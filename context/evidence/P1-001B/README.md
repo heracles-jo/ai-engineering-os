@@ -96,3 +96,4 @@ smoke script의 첫 실행은 script 자체의 잘못(curl 인자 조립)으로 
 - [linux_flake_repro.txt](linux_flake_repro.txt): Linux container(arm64, uid 1000)에서 수정 전 600회 중 26회 실패, 수정 뒤 3000회 통과, `internal/gateway` 전체 40회 통과, root에서 `TestEnrollThatCannotBeRecorded`가 SKIP되는 것.
 - 같은 방법으로 단위 test package 13개를 15회씩 돌려 모두 통과했다(출력은 남기지 않았다).
 - 이 증거 묶음의 앞부분이 말하는 "CI 통과"는 PR의 run 둘(50499372487, 50499704212)이고 그 둘은 실제로 통과했다. 같은 test가 그때는 운 좋게 지나갔다.
+- PR #13의 CI run 50518396860 (commit `2b581d5`): Linux amd64 success(2분 46초), macOS arm64 success(45초).
