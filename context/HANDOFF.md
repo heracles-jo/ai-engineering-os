@@ -2,7 +2,7 @@
 
 ## 지금 상태
 - main은 `f64c08c`(PR #9, P1-005A).
-- **P1-005B IN_REVIEW**: branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. [ADR-012](../docs/adr/ADR-012.md)는 "제안"이다. **사용자가 ADR-012를 승인하고 PR을 merge해야 끝난다.** merge는 사용자 명시 승인 후에만 한다.
+- **P1-005B IN_REVIEW**: [PR #10](https://github.com/heracles-jo/ai-engineering-os/pull/10), branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. [ADR-012](../docs/adr/ADR-012.md)는 "제안"이다. **사용자가 ADR-012를 승인하고 PR을 merge해야 끝난다.** merge는 사용자 명시 승인 후에만 한다.
 - 사용자 결정 (2026-12-19): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지.
 - 사용자 결정 (2026-12-19, 이전): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
@@ -19,6 +19,7 @@
   - 실제 binary smoke: migrate → 첫 identity → project 생성·재전송·충돌 → 조직 생성 → 전환 → 격리 확인. server log에 비밀값 0건.
   - reviewer agent(같은 세션, 독립 검토 아님): critical·high 없음, 결함 5건과 의심 4건. 6건 수정, 나머지는 ADR-012의 한계로 기록.
   - 구현 중 테스트가 잡은 결함 1건: membership이 사라진 세션으로 tenant 전환이 가능했다. 고쳤다.
+  - CI run 50467214768 (commit `9c869dc`): Linux amd64 `make check`·`make test-integration`·`make contract-breaking`(oasdiff 포함) success(2분 16초), macOS arm64 `make go-check` success(36초).
 - 미검증·한계 (자세한 것은 ADR-012의 "한계" 15개):
   - DB는 역할을 판단하지 않는다. 애플리케이션 DB role로 임의 SQL을 실행하는 공격자가 구성원이면 역할을 올릴 수 있다.
   - 제품에 초대가 없어 조직의 구성원은 만든 사람 하나다. member 403은 테스트가 DB에 넣은 사용자로만 확인했다.

@@ -29,6 +29,7 @@
 | 변형 검사 (보호 조건을 하나씩 망가뜨림) | 44개 중 44개 검출, 원본 복원 확인 | [mutation_check.txt](mutation_check.txt) |
 | 실제 binary smoke (migrate → serve → API) | exit 0 | [smoke_local.txt](smoke_local.txt) |
 | vacuum lint (`make contract-check`에 포함) | 100/100, 오류·경고 0 | make_check_local.txt |
+| CI run 50467214768 (commit `9c869dc`) | Linux amd64 success (`make check`, `make test-integration`, `make contract-breaking`: oasdiff가 CI에서 받아져 실행되었고 깨는 변경 없음), macOS arm64 success | GitHub Actions |
 
 ### 변형 검사
 보호 조건 44개를 하나씩 없애거나 뒤집고, 지정한 테스트가 실패하는지 봤다. 단위 13개, 통합 31개. 전부 검출되었고 끝난 뒤 원본 파일의 checksum이 같았다.
