@@ -389,6 +389,7 @@ func TestConfigErrors(t *testing.T) {
 		"too large":                  {configrepo.ErrTooLarge, http.StatusRequestEntityTooLarge, "bundle_too_large", false},
 		"cut short":                  {errors.Join(configrepo.ErrIncomplete, errors.New("read tcp: "+secret)), http.StatusBadRequest, "invalid_request", true},
 		"the rules are broken":       {rejection, http.StatusUnprocessableEntity, "config_rejected", false},
+		"too many at once":           {configrepo.ErrBusy, http.StatusServiceUnavailable, "unavailable", true},
 		"the scan could not be done": {configrepo.ErrScanner, http.StatusServiceUnavailable, "unavailable", true},
 		"the scan failed, wrapped":   {errors.Join(configrepo.ErrScanner, errors.New("gitleaks: "+secret)), http.StatusServiceUnavailable, "unavailable", true},
 		"not allowed":                {authz.ErrForbidden, http.StatusForbidden, "forbidden", false},

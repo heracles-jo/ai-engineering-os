@@ -6,7 +6,7 @@ POL-004,REQ-004,docs/specifications/WORKER.md,P1,AT-004,NAT 뒤 연결 및 재�
 POL-005,REQ-005,docs/specifications/RUNTIME.md,P2,AT-005,OAuth 원문이 중앙·로그·Git에 없고 인증 미지원 실행 차단,NOT_RUN
 POL-006,REQ-006,docs/specifications/ORCHESTRATION.md,P3,AT-006,제약 충족 후보만 배치하고 평가 실패 시 대안 제안,NOT_RUN
 POL-007,REQ-007,docs/specifications/SDLC.md,P3,AT-007,"동시 작업 충돌 격리, 경로·symlink 탈출 거부",NOT_RUN
-POL-008,REQ-008,docs/specifications/SYNC.md,P1,AT-008,"두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",NOT_RUN
+POL-008,REQ-008,docs/specifications/SYNC.md,P1,AT-008,"두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",PARTIAL
 POL-009,REQ-009,docs/specifications/ORCHESTRATION.md,P3,AT-009,임시 팀 해체 후 결과/기억 유지 및 권한 폐기,NOT_RUN
 POL-010,REQ-010,docs/specifications/ORCHESTRATION.md,P3,AT-010,동적 재계획에도 DAG 순환·중복 부작용 없음,NOT_RUN
 POL-011,REQ-011,docs/specifications/SECURITY.md,P3,AT-011,고위험 작업 승인 없이는 실행 불가,NOT_RUN

@@ -117,6 +117,7 @@ func TestInspectPack(t *testing.T) {
 	// A stream that holds more, or less, than the object says it is.
 	longer := packObject(packBlob, 3, nil, []byte("hello\n"))
 	shorter := packObject(packBlob, 30, nil, []byte("hello\n"))
+	aLittleShorter := packObject(packBlob, 30, nil, []byte("twenty-five bytes of text"))
 	notADelta := packObject(packRefDelta, 1, make([]byte, 20), []byte{0x85})
 
 	many := make([][]byte, 0, 20)
@@ -129,30 +130,31 @@ func TestInspectPack(t *testing.T) {
 		pack []byte
 		want string
 	}{
-		"a pack of one file":                    {packOf(1, blob), ""},
-		"an empty pack":                         {packOf(0), ""},
-		"an empty file":                         {packOf(1, plainObject(packBlob, nil)), ""},
-		"a delta that makes a megabyte":         {packOf(2, plainObject(packBlob, megabyte), growingDelta(base, 1<<20, 1)), ""},
-		"an object at the limit":                {packOf(1, plainObject(packBlob, make([]byte, maxObjectBytes))), ""},
-		"an object over the limit":              {packOf(1, plainObject(packBlob, make([]byte, maxObjectBytes+1))), "bundle.object_too_large"},
-		"a delta that makes a gigabyte":         {packOf(2, plainObject(packBlob, megabyte), growingDelta(base, 1<<20, 1024)), "bundle.object_too_large"},
-		"a delta against a gigabyte":            {packOf(1, growingDelta(base, 1<<30, 1)), "bundle.object_too_large"},
-		"objects that come to too much":         {packOf(len(many), many...), "bundle.unpacked_too_large"},
-		"deltas that come to too much":          {packOf(21, append([][]byte{plainObject(packBlob, megabyte)}, repeat(growingDelta(base, 1<<20, 4), 20)...)...), "bundle.unpacked_too_large"},
-		"deltas against much of the repository": {packOf(80, repeat(smallDelta(base, 1<<20, 1), 80)...), "bundle.unpacked_too_large"},
-		"more objects than a revision has":      {sum(append([]byte("PACK\x00\x00\x00\x02"), 0x00, 0x01, 0x00, 0x00)), "bundle.unpacked_too_large"},
-		"a tag":                                 {packOf(2, blob, tag), "bundle.invalid"},
-		"a type git does not have":              {packOf(1, plainObject(5, []byte("x"))), "bundle.invalid"},
-		"an object longer than it says":         {packOf(1, longer), "bundle.invalid"},
-		"an object shorter than it says":        {packOf(1, shorter), "bundle.invalid"},
-		"a delta without its sizes":             {packOf(1, notADelta), "bundle.invalid"},
-		"fewer objects than it says":            {packOf(2, blob), "bundle.invalid"},
-		"more objects than it says":             {packOf(1, blob, blob), "bundle.invalid"},
-		"something after the pack":              {append(packOf(1, blob), "more"...), "bundle.invalid"},
-		"a pack cut short":                      {packOf(1, blob)[:20], "bundle.invalid"},
-		"another version":                       {append([]byte("PACK\x00\x00\x00\x03"), packOf(1, blob)[8:]...), "bundle.invalid"},
-		"not a pack":                            {[]byte("PICK\x00\x00\x00\x02\x00\x00\x00\x00"), "bundle.invalid"},
-		"nothing":                               {nil, "bundle.invalid"},
+		"a pack of one file":                      {packOf(1, blob), ""},
+		"an empty pack":                           {packOf(0), ""},
+		"an empty file":                           {packOf(1, plainObject(packBlob, nil)), ""},
+		"a delta that makes a megabyte":           {packOf(2, plainObject(packBlob, megabyte), growingDelta(base, 1<<20, 1)), ""},
+		"an object at the limit":                  {packOf(1, plainObject(packBlob, make([]byte, maxObjectBytes))), ""},
+		"an object over the limit":                {packOf(1, plainObject(packBlob, make([]byte, maxObjectBytes+1))), "bundle.object_too_large"},
+		"a delta that makes a gigabyte":           {packOf(2, plainObject(packBlob, megabyte), growingDelta(base, 1<<20, 1024)), "bundle.object_too_large"},
+		"a delta against a gigabyte":              {packOf(1, growingDelta(base, 1<<30, 1)), "bundle.object_too_large"},
+		"objects that come to too much":           {packOf(len(many), many...), "bundle.unpacked_too_large"},
+		"deltas that come to too much":            {packOf(21, append([][]byte{plainObject(packBlob, megabyte)}, repeat(growingDelta(base, 1<<20, 4), 20)...)...), "bundle.unpacked_too_large"},
+		"deltas against much of the repository":   {packOf(80, repeat(smallDelta(base, 1<<20, 1), 80)...), "bundle.unpacked_too_large"},
+		"more objects than a revision has":        {sum(append([]byte("PACK\x00\x00\x00\x02"), 0x00, 0x01, 0x00, 0x00)), "bundle.unpacked_too_large"},
+		"a tag":                                   {packOf(2, blob, tag), "bundle.invalid"},
+		"a type git does not have":                {packOf(1, plainObject(5, []byte("x"))), "bundle.invalid"},
+		"an object longer than it says":           {packOf(1, longer), "bundle.invalid"},
+		"an object shorter than it says":          {packOf(1, shorter), "bundle.invalid"},
+		"an object a little shorter than it says": {packOf(1, aLittleShorter), "bundle.invalid"},
+		"a delta without its sizes":               {packOf(1, notADelta), "bundle.invalid"},
+		"fewer objects than it says":              {packOf(2, blob), "bundle.invalid"},
+		"more objects than it says":               {packOf(1, blob, blob), "bundle.invalid"},
+		"something after the pack":                {append(packOf(1, blob), "more"...), "bundle.invalid"},
+		"a pack cut short":                        {packOf(1, blob)[:20], "bundle.invalid"},
+		"another version":                         {append([]byte("PACK\x00\x00\x00\x03"), packOf(1, blob)[8:]...), "bundle.invalid"},
+		"not a pack":                              {[]byte("PICK\x00\x00\x00\x02\x00\x00\x00\x00"), "bundle.invalid"},
+		"nothing":                                 {nil, "bundle.invalid"},
 	} {
 		if got := inspect(tt.pack); got != tt.want {
 			t.Errorf("%s: %q, want %q", name, got, tt.want)
@@ -536,6 +538,11 @@ func TestReceiveWaitsItsTurn(t *testing.T) {
 	if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
 		t.Fatalf("%d entries left in staging", len(left))
 	}
+	// Nor does it wait for ever when its request goes on.
+	s.turnWait = 100 * time.Millisecond
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); !errors.Is(err, ErrBusy) {
+		t.Fatalf("with every place taken and the wait over: %v", err)
+	}
 	<-s.checks
 	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); err != nil {
 		t.Fatalf("with a place free: %v", err)
@@ -588,6 +595,7 @@ func TestDevicePaths(t *testing.T) {
 		`/Users/josé/x`:                true,
 		`PATH=/usr/bin:/home/bob/bin`:  true,
 		`file:///Users/alice/notes.md`: true,
+		`file:///home/bob/notes.md`:    true,
 		`C:\Users\carol\x`:             true,
 		`c:\users\carol\x`:             true,
 		`C:/Users/carol/x`:             true,

@@ -303,6 +303,8 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnprocessableEntity, "policy_changed", "The rules changed since the commit was checked. Upload its bundle again.", false)
 	case errors.Is(err, configrepo.ErrTooLarge), errors.As(err, &bodyTooLarge):
 		writeError(w, r, http.StatusRequestEntityTooLarge, "bundle_too_large", "The bundle is larger than the limit.", false)
+	case errors.Is(err, configrepo.ErrBusy):
+		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The server is busy. Try again.", true)
 	case errors.Is(err, configrepo.ErrIncomplete):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", "The bundle did not arrive whole. Send it again.", true)
 	case errors.Is(err, identity.ErrInvalidSetupCode):

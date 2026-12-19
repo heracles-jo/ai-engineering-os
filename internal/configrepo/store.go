@@ -72,6 +72,9 @@ var (
 	ErrIncomplete = errors.New("configrepo: the bundle did not arrive whole")
 	// ErrTooLarge means the bundle is larger than the limit.
 	ErrTooLarge = errors.New("configrepo: the bundle is larger than the limit")
+	// ErrBusy means the upload waited for its turn to be checked and did
+	// not get one. It says nothing about the content.
+	ErrBusy = errors.New("configrepo: too many uploads are being checked")
 )
 
 // RepoKey names the repository of one scope.
@@ -99,8 +102,10 @@ type Store struct {
 	git     git
 	scanner scanner
 	now     func() time.Time
-	// checks holds a place for each upload being checked.
-	checks chan struct{}
+	// checks holds a place for each upload being checked, and turnWait
+	// is how long an upload waits for one.
+	checks   chan struct{}
+	turnWait time.Duration
 	// mu guards the names commits wait under and lastSweep.
 	mu        sync.Mutex
 	lastSweep time.Time
@@ -140,7 +145,7 @@ func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
 	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
 		return nil, err
 	}
-	store := &Store{root: root, git: g, scanner: s, now: time.Now, checks: make(chan struct{}, maxChecks)}
+	store := &Store{root: root, git: g, scanner: s, now: time.Now, checks: make(chan struct{}, maxChecks), turnWait: CheckTimeout}
 	store.sweepAll()
 	store.lastSweep = store.now()
 	return store, nil
@@ -235,7 +240,7 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	limited := &limitedReader{r: bundle, left: maxBundleBytes}
 	_, err = io.Copy(spool, limited)
 	switch {
-	case limited.exceeded:
+	case errors.Is(err, ErrTooLarge):
 		// Some of the rest is read, so that a client still sending gets
 		// the answer instead of a closed connection.
 		_, _ = io.CopyN(io.Discard, bundle, 1<<20)
@@ -247,10 +252,15 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	}
 
 	// From here on the work is the server's, and only so much of it is
-	// done at once.
+	// done at once. An upload waits for its turn as long as a check may
+	// take, not longer: the answer has a deadline too.
+	turn := time.NewTimer(s.turnWait)
+	defer turn.Stop()
 	select {
 	case s.checks <- struct{}{}:
 		defer func() { <-s.checks }()
+	case <-turn.C:
+		return Staged{}, ErrBusy
 	case <-ctx.Done():
 		return Staged{}, ctx.Err()
 	}
@@ -421,13 +431,12 @@ func (s *Store) forgetTheOldest(staging, added string) {
 	}
 }
 
-// limitedReader reads up to a limit and remembers that there was more, or
-// that reading failed.
+// limitedReader reads up to a limit. When there is more it fails with
+// ErrTooLarge, and it remembers when reading itself failed.
 type limitedReader struct {
-	r        io.Reader
-	left     int
-	exceeded bool
-	failed   error
+	r      io.Reader
+	left   int
+	failed error
 }
 
 func (l *limitedReader) Read(p []byte) (int, error) {
@@ -435,7 +444,6 @@ func (l *limitedReader) Read(p []byte) (int, error) {
 		// Is there more? One byte tells.
 		var one [1]byte
 		if n, _ := l.r.Read(one[:]); n > 0 {
-			l.exceeded = true
 			return 0, ErrTooLarge
 		}
 		return 0, io.EOF
