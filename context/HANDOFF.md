@@ -20,6 +20,7 @@
   - 변형 검사: 62개 모두 검출. 처음에는 6개의 테스트 공백이 있었고 메웠다(하나는 필요 없는 코드여서 지웠다).
   - 실제 binary smoke: 통과. git client 둘이 한 scope에 올려 늦은 쪽이 409를 받는 것, 거부 사례 21가지, 43초 걸린 upload, key 교체 뒤 OpenSSL 검증, `git fsck --strict`.
   - Linux container(Debian 13, git 2.47.3)에서 테스트 binary 반복: 통과.
+  - PR #14의 CI run 50539446978(commit `34d9c8a`): Linux amd64, macOS arm64 모두 success.
 - 찾은 결함: 통합 테스트가 1건(순서 CHECK가 NULL에서 통과), reviewer agent가 10건(high 2: tag를 tip으로 올려 검사 우회, 1 KB bundle이 git에 GiB 단위 memory를 쓰게 함). 9건을 고쳤고 1건(SQL을 실행하는 구성원이 scope를 막는다)은 ADR-012의 구조적 한계로 적었다. **reviewer agent는 같은 세션이 띄운 것이고 독립 검토가 아니다.**
 - **승인받을 것** (ADR-014 "승인받는 것" 7개): 검사 규칙과 제한 값, 게시 응답을 202로 둔 것, 올리기를 `Idempotency-Key` 예외로 둔 것(계약 테스트 규칙 변경), owner·admin이 구성원의 개인 scope를 읽지 못하는 것, 서명 key가 암호화되지 않은 0600 파일인 것, 한계 1번(규칙이 모르는 비밀은 들어가고 지울 수 없다)과 4번, host에 git·gitleaks가 있어야 하는 것.
 - 미검증: 두 PC, 실제 Linux host의 서버 binary, gitleaks 규칙 우회, 아주 큰 저장소, 독립 검토.

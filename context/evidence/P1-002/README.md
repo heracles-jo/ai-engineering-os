@@ -27,6 +27,7 @@
 | 변형 검사 (보호 조건을 하나씩 망가뜨림) | 단위 50개, DB 12개 모두 검출. 원본 복원 확인 | [mutation_check.txt](mutation_check.txt) |
 | 실제 binary smoke (`config init` → serve → git client 둘이 올리고 게시 → 거부 사례 → 느린 upload → key 교체 → 저장소와 DB 대조) | exit 0 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 테스트 binary 반복 | 모두 통과 (아래) | [linux_container.txt](linux_container.txt) |
+| CI run 50539446978 (commit `34d9c8a`, PR #14) | Linux amd64 success (`make check`, `make test-integration`, `make contract-breaking`: runner의 git과 mise가 설치한 gitleaks 8.30.1로), macOS arm64 success | GitHub Actions |
 
 모두 검토 지적을 고친 뒤의 최종 소스에서 돌린 결과다.
 
