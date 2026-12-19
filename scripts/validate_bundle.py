@@ -6,10 +6,28 @@ assert len(p)==30 and {x['id'] for x in p}=={f'POL-{i:03}' for i in range(1,31)}
 trace=list(csv.DictReader((r/'docs/TRACEABILITY.csv').open(encoding='utf-8-sig')))
 cases=json.loads((r/'evals/CASES.json').read_text())
 assert len(trace)==len(cases)==30
+# Acceptance status (ADR-008). A result other than NOT_RUN must name evidence that
+# exists in the repository, who verified it and when. PARTIAL must say what is left.
+STATUSES=('NOT_RUN','PARTIAL','PASSED','FAILED')
+RESULT_FIELDS={'remaining','verified_by','verified_at'}
+def check_status(c,t):
+ i,s=c['id'],c['status']
+ assert s in STATUSES, f'{i}: unknown status {s!r}'
+ assert t['Status']==s, f"{i}: TRACEABILITY.csv says {t['Status']!r}, CASES.json says {s!r}"
+ if s=='NOT_RUN':
+  assert not c['evidence'] and not RESULT_FIELDS&set(c), f'{i}: NOT_RUN must carry no evidence or result fields'
+  return
+ assert c['evidence'], f'{i}: {s} needs evidence'
+ for e in c['evidence']:
+  assert not e.startswith('/') and '..' not in e and (r/e).exists(), f'{i}: evidence not found in repository: {e}'
+ assert c.get('verified_by') in ('self','independent'), f'{i}: verified_by must be self or independent'
+ assert re.fullmatch(r'\d{4}-\d{2}-\d{2}',c.get('verified_at','')), f'{i}: verified_at must be YYYY-MM-DD'
+ assert bool(c.get('remaining'))==(s=='PARTIAL'), f"{i}: 'remaining' is required for PARTIAL and only for PARTIAL"
 for x,t,c in zip(p,trace,cases):
  assert x['id']==t['Policy']==c['policy_id']
  assert (r/t['Specification']).is_file()
- assert t['Acceptance test ID']==c['id'] and c['status']=='NOT_RUN'
+ assert t['Acceptance test ID']==c['id']
+ check_status(c,t)
  assert x['id'] in (r/'docs/PROJECT_CONSTITUTION.md').read_text()
 for i in range(8): assert (r/f'prompts/phases/P{i}.md').is_file()
 for file in ['README.md','AGENTS.md','CLAUDE.md','GEMINI.md','prompts/MASTER_PROMPT.md','docs/PRD.md','docs/architecture/ARCHITECTURE.md']:
@@ -21,4 +39,5 @@ spec=json.loads((r/'api/openapi/openapi.yaml').read_text())
 for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
  assert v in spec['components']['schemas']
 assert len({v['operationId'] for path in spec['paths'].values() for v in path.values()}) == sum(len(v) for v in spec['paths'].values())
-print('PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. No product runtime tests executed.')
+counts=', '.join(f'{n} {s}' for s in STATUSES if (n:=sum(c['status']==s for c in cases)))
+print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. This validator checks records and runs no product tests.')

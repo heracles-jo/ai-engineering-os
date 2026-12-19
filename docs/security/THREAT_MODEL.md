@@ -62,7 +62,7 @@ flowchart LR
 | 교차 tenant | RLS, scope 조건, 동일한 404, event scope (T-01, T-15, T-16) | P0-003 통합 테스트: 읽기·쓰기·수정·삭제 거부, 문맥 없으면 0행, 조직 활성화 후 개인 데이터 비노출 | API, 검색, event stream 경로 (P1, P3, P4) |
 | secret 전송 | 계약에 값 필드 없음, redaction, egress 허용 목록, credential 참조 (T-10, T-11, T-12) | 계약 테스트: 요청·응답 schema에 credential로 보이는 필드가 없다. Worker protocol 메시지에 명령·비밀 필드가 없다 | 실제 redaction, secret scanner, provider 전송 차단은 구현도 테스트도 없다 (P2) |
 
-세 사례 모두 일부 계층만 증명되었다. 그래서 AT-019는 `NOT_RUN`으로 둔다.
+세 사례 모두 일부 계층만 증명되었다. 그래서 AT-019는 `PARTIAL`이다(ADR-008).
 
 ## 열려 있는 위험
 1. 개발 PC의 shell alias `claude --dangerously-skip-permissions`가 "권한 승인 우회 옵션 사용 금지"와 충돌한다. 사용자 판단 대기.

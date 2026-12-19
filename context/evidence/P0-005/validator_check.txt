@@ -1,0 +1,16 @@
+$ python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 24 NOT_RUN, 5 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit=0
+
+# 규칙을 어긴 기록을 validator가 거부하는지 (원본은 매번 복원). exit는 validator의 종료 코드
+V1 unknown status -> exit 1 | AssertionError: AT-002: unknown status 'DONE'
+V2 PASSED without evidence -> exit 1 | AssertionError: AT-030: PASSED needs evidence
+V3 evidence path does not exist -> exit 1 | AssertionError: AT-001: evidence not found in repository: context/evidence/nope.txt
+V4 evidence path escapes repository -> exit 1 | AssertionError: AT-001: evidence not found in repository: ../outside.txt
+V5 PARTIAL without remaining -> exit 1 | AssertionError: AT-019: 'remaining' is required for PARTIAL and only for PARTIAL
+V6 PASSED with remaining -> exit 1 | AssertionError: AT-030: 'remaining' is required for PARTIAL and only for PARTIAL
+V7 missing verified_by -> exit 1 | AssertionError: AT-026: verified_by must be self or independent
+V8 bad verified_at -> exit 1 | AssertionError: AT-028: verified_at must be YYYY-MM-DD
+V9 NOT_RUN with evidence -> exit 1 | AssertionError: AT-003: NOT_RUN must carry no evidence or result fields
+V10 CASES and TRACEABILITY disagree -> exit 1 | AssertionError: AT-029: TRACEABILITY.csv says 'PARTIAL', CASES.json says 'PASSED'
+originals restored: identical
