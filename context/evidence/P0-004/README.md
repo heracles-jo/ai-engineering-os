@@ -9,7 +9,7 @@
 | `mutation_check.txt` | 계약 규칙을 하나씩 어긴 뒤 `go test ./api/...` | 15건 모두 테스트 실패로 검출, 원본 복원 확인(sha256) |
 | `make_check_local.txt` | `mise exec -- make check` | exit 0 |
 | `test_integration_local.txt` | `mise exec -- make test-integration` | exit 0 (P0-003 회귀 확인) |
-| `ci_run.txt` | PR의 GitHub Actions run | PR 생성 후 기록 |
+| `ci_run.txt` | PR #4의 GitHub Actions run 50451570165 | Linux amd64(`make check`, `make test-integration`, `make contract-breaking`)와 macOS arm64 success |
 
 ## 기준선과 비교
 - 변경 전 `buf lint`(기본 규칙): 4건(package와 디렉터리 불일치, service 접미사, RPC 요청·응답 이름). 지금: 0건. 뒤의 3건은 `buf.yaml`에서 이유와 함께 예외로 뒀다.

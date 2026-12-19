@@ -1,0 +1,22 @@
+GitHub Actions run 50451570165 (pull request #4, head 1c95ab0)
+https://github.com/heracles-jo/ai-engineering-os/actions/runs/50451570165
+conclusion: success
+
+linux amd64 (go, web, docs): success, 2026-12-19T05:57:07Z – 05:58:34Z (87 s)
+  make check:             success, 43 s (includes contract-check)
+  make test-integration:  success, 24 s
+  make contract-breaking: success, under 1 s
+macos arm64 (go): success, 2026-12-19T05:57:08Z – 05:57:47Z (39 s)
+  make go-check: success, 23 s
+
+Contract steps as they ran on the Linux runner:
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ | Quality Score: 100/100 [A+]
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
+buf breaking --against '.git#ref=origin/main'
+
+Billing: each job rounds up to whole minutes, so this run counts as 2 Linux minutes and 1 macOS minute.

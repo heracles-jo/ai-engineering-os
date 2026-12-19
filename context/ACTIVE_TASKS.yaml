@@ -120,6 +120,7 @@
       "evidence": "context/evidence/P0-004/",
       "branch": "agent/P0-004-1",
       "base_sha": "084e98f",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/4",
       "blocked_on": [
         "사용자: ADR-007 승인 및 PR merge 명시 승인"
       ],

@@ -1,7 +1,7 @@
 # 인계 — 2026-12-19, P0-004 검토 대기
 
 ## P0-004 (IN_REVIEW)
-- base `084e98f`(main), branch `agent/P0-004-1`, worktree `.claude/worktrees/P0-004-1`. **merge는 사용자 명시 승인 대기.** [ADR-007](../docs/adr/ADR-007.md)은 제안 상태이며 같이 승인받아야 한다.
+- base `084e98f`(main), branch `agent/P0-004-1`, worktree `.claude/worktrees/P0-004-1`, [PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4). **merge는 사용자 명시 승인 대기.** [ADR-007](../docs/adr/ADR-007.md)은 제안 상태이며 같이 승인받아야 한다.
 - 추가: `buf.yaml`, `vacuum-ruleset.yaml`, `api/contract_test.go`, `docs/adr/ADR-007.md`, `docs/security/THREAT_MODEL.md`.
 - 수정: `api/openapi/openapi.yaml`(0.2.0: typed list 7개와 `Decision`, 오류·parameter를 `components`로, tag와 설명), `api/protobuf/worker.proto` → `api/protobuf/engineering/worker/v1/worker.proto`(경로, `go_package`, 주석. 필드는 그대로), `api/CONTRACTS.md`(버전·호환성 규칙), `mise.toml`(buf 1.76.0, vacuum 0.43.2), `go.mod`/`go.sum`(jsonschema v6.0.3), `Makefile`(`contract-check`, `contract-breaking`, `check`에 포함), `.github/workflows/ci.yml`(pull request에서 `make contract-breaking`, Linux job `fetch-depth: 0`).
 - 실행한 검증과 결과 (로그는 `context/evidence/P0-004/`):
@@ -9,6 +9,7 @@
   - `mise exec -- make contract-breaking` → exit 0. 필드 번호·타입을 바꾼 변형은 exit 100으로 검출.
   - 변형 검사: 계약 규칙을 하나씩 어긴 변형을 Go 테스트가 모두 검출(`mutation_check.txt`).
   - `mise exec -- make check`, `mise exec -- make test-integration` → exit 0.
+  - CI run 50451570165: Linux amd64 `make check`·`make test-integration`·`make contract-breaking` success(job 87초), macOS arm64 `make go-check` success(39초).
 - 미검증·한계: 계약을 구현한 서버가 없어 계약과 구현의 일치는 검증하지 않았다. REST 호환성 자동 검사 없음. event의 type별 `data` schema, WSS fallback, WS terminal 계약 없음. threat model의 통제 대부분은 계획 상태다(표의 상태 열 참고). 독립 reviewer 검토 없음.
 - 비용: AI API 0. CI는 Linux job에 buf·vacuum 설치와 검사 시간이 더해진다.
 - 실행 방법: `mise install` 후 `mise exec -- make contract-check`.
