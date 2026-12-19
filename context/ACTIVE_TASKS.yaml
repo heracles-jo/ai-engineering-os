@@ -1,6 +1,12 @@
 {
   "phase": "P0",
   "updated": "2026-12-19",
+  "gate": {
+    "phase": "P0",
+    "status": "AWAITING_HUMAN_APPROVAL",
+    "report": "context/gates/P0_GATE.md",
+    "next_phase_allowed": false
+  },
   "plan": "docs/P0_PLAN.md",
   "tasks": [
     {
@@ -115,15 +121,14 @@
     {
       "id": "P0-004",
       "title": "Versioned API/events/worker contracts 및 bootstrap threat model",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "acceptance_result": "make contract-check exit 0: buf format/lint/build, vacuum lint(권장 규칙, 경고 0), 계약 규칙·event envelope Go 테스트. buf breaking은 main 대비 통과하고 필드 번호·타입 변경은 검출. 계약 규칙을 어긴 변형 15건 모두 테스트가 검출. threat model은 POL-019의 세 거부 사례별 거부 지점과 현재 증거·남은 것을 기록. AT-019, AT-030 상태는 NOT_RUN 유지(구현된 서버 없음)",
       "evidence": "context/evidence/P0-004/",
       "branch": "agent/P0-004-1",
       "base_sha": "084e98f",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/4",
-      "blocked_on": [
-        "사용자: ADR-007 승인 및 PR merge 명시 승인"
-      ],
+      "blocked_on": [],
+      "approved": "ADR-007 및 PR #4 merge 사용자 승인 (2026-12-19), main 19b6285",
       "depends_on": [
         "P0-002"
       ],
