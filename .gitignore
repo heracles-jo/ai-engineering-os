@@ -1,0 +1,16 @@
+# build output
+/bin/
+*.test
+*.out
+
+# local agent worktrees
+/.claude/worktrees/
+
+# OS / editor
+.DS_Store
+
+# secrets must never be committed
+.env
+.env.*
+*.pem
+*.key

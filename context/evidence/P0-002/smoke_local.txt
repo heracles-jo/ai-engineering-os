@@ -1,0 +1,12 @@
+## smoke 2026-12-19T05:11:36Z
+aeos-controlplane 0.0.0-dev (commit f552893)
+aeos-worker 0.0.0-dev (commit f552893)
+Error: worker runtime is disabled in P0: enrollment, mTLS and execution arrive in P1
+worker-run-exit=1 (expected 1: disabled)
+/healthz -> {"status":"ok","version":"0.0.0-dev","commit":"f552893"} [200]
+/readyz -> {"status":"ready","version":"0.0.0-dev","commit":"f552893"} [200]
+/nope -> 404 page not found [404]
+serve-exit-after-SIGTERM=0
+{"time":"2026-12-19T14:11:37.873683+09:00","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:18080","version":"0.0.0-dev"}
+{"time":"2026-12-19T14:11:38.921873+09:00","level":"INFO","msg":"control plane stopped"}
+bin/linux-amd64/controlplane: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=0_dmFIh
