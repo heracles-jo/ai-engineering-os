@@ -1,0 +1,20 @@
+# Protobuf lint and compatibility rules (ADR-007). Run: make contract-check
+version: v2
+modules:
+  - path: api/protobuf
+lint:
+  use:
+    - STANDARD
+  except:
+    # The gateway has one bidirectional stream. Its two message types are named
+    # for the direction they travel (WorkerEnvelope, ControlEnvelope), which
+    # says more than ConnectRequest/ConnectResponse on a stream that both sides
+    # write to. RPC_REQUEST_RESPONSE_UNIQUE still applies.
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+    - SERVICE_SUFFIX
+breaking:
+  # Wire and JSON compatibility: field numbers, types and names may not change
+  # within engineering.worker.v1. File layout and Go options may.
+  use:
+    - WIRE_JSON

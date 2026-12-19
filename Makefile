@@ -3,8 +3,10 @@
 GO      ?= go
 PNPM    ?= pnpm
 PYTHON  ?= python3
-GO_PKGS := ./cmd/... ./internal/... ./db/...
-GO_DIRS := cmd internal db
+BUF     ?= buf
+VACUUM  ?= vacuum
+GO_PKGS := ./cmd/... ./internal/... ./db/... ./api/...
+GO_DIRS := cmd internal db api
 
 MODULE  := github.com/heracles-jo/ai-engineering-os
 VERSION ?= 0.0.0-dev
@@ -14,7 +16,8 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/interna
 export NEXT_TELEMETRY_DISABLED := 1
 
 .PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
-	web-install web-lint web-build web-check docs-check check clean
+	web-install web-lint web-build web-check docs-check \
+	contract-check contract-breaking check clean
 
 fmt:
 	gofmt -w $(GO_DIRS)
@@ -55,7 +58,21 @@ web-check: web-install web-lint web-build
 docs-check:
 	$(PYTHON) scripts/validate_bundle.py
 
-check: go-check web-check docs-check
+# Contracts (ADR-007): protobuf format/lint/compile, OpenAPI lint, and the
+# contract rules and event schema tests in api/.
+contract-check:
+	$(BUF) format --diff --exit-code
+	$(BUF) lint
+	$(BUF) build
+	$(VACUUM) lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+	$(GO) test ./api/...
+
+# Wire compatibility of the worker protocol against a base ref.
+CONTRACT_BASE ?= origin/main
+contract-breaking:
+	$(BUF) breaking --against '.git#ref=$(CONTRACT_BASE)'
+
+check: go-check web-check docs-check contract-check
 
 clean:
 	rm -rf bin web/.next

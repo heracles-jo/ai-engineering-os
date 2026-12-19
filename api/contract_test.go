@@ -1,0 +1,317 @@
+// Package api holds the versioned contracts: the REST API (openapi), the
+// worker stream (protobuf) and the event envelope (events). These tests pin
+// the rules in CONTRACTS.md that a general-purpose linter does not know.
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+type object = map[string]any
+
+func loadJSON(t *testing.T, path string) object {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc object
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return doc
+}
+
+// at follows keys into nested objects and fails the test if one is missing.
+func at(t *testing.T, doc object, keys ...string) any {
+	t.Helper()
+	var cur any = doc
+	for _, k := range keys {
+		m, ok := cur.(object)
+		if !ok || m[k] == nil {
+			t.Fatalf("missing %s", strings.Join(keys, "."))
+		}
+		cur = m[k]
+	}
+	return cur
+}
+
+// resolve follows a local "#/a/b" reference, or returns node if it has none.
+func resolve(t *testing.T, doc object, node any) object {
+	t.Helper()
+	m, ok := node.(object)
+	if !ok {
+		t.Fatalf("not an object: %v", node)
+	}
+	ref, ok := m["$ref"].(string)
+	if !ok {
+		return m
+	}
+	return at(t, doc, strings.Split(strings.TrimPrefix(ref, "#/"), "/")...).(object)
+}
+
+func walk(node any, path string, visit func(path string, m object)) {
+	switch x := node.(type) {
+	case object:
+		visit(path, x)
+		for k, child := range x {
+			walk(child, path+"/"+k, visit)
+		}
+	case []any:
+		for i, child := range x {
+			walk(child, fmt.Sprintf("%s/%d", path, i), visit)
+		}
+	}
+}
+
+type operation struct {
+	method, path string
+	spec         object
+}
+
+func operations(t *testing.T, doc object) []operation {
+	t.Helper()
+	var ops []operation
+	for path, item := range at(t, doc, "paths").(object) {
+		for method, spec := range item.(object) {
+			ops = append(ops, operation{method, path, spec.(object)})
+		}
+	}
+	sort.Slice(ops, func(i, j int) bool { return ops[i].path+ops[i].method < ops[j].path+ops[j].method })
+	if len(ops) == 0 {
+		t.Fatal("no operations found")
+	}
+	return ops
+}
+
+const openAPIPath = "openapi/openapi.yaml" // JSON syntax, see CONTRACTS.md
+
+func TestOpenAPIVersioning(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	version := at(t, doc, "info", "version").(string)
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(version) {
+		t.Errorf("info.version %q is not MAJOR.MINOR.PATCH", version)
+	}
+	for _, op := range operations(t, doc) {
+		if !strings.HasPrefix(op.path, "/v1/") {
+			t.Errorf("%s: path must carry the major version prefix /v1/", op.path)
+		}
+	}
+}
+
+func TestOpenAPIOperationRules(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	if sec, _ := doc["security"].([]any); len(sec) == 0 {
+		t.Fatal("no global security requirement: operations would be anonymous by default")
+	}
+	errorCodes := []string{"400", "401", "403", "404", "409", "422", "429", "503"}
+
+	for _, op := range operations(t, doc) {
+		name := strings.ToUpper(op.method) + " " + op.path
+		if _, overridden := op.spec["security"]; overridden {
+			t.Errorf("%s: overrides the global security requirement", name)
+		}
+
+		responses := at(t, op.spec, "responses").(object)
+		for _, code := range errorCodes {
+			if responses[code] == nil {
+				t.Errorf("%s: missing %s response", name, code)
+				continue
+			}
+			schema := at(t, resolve(t, doc, responses[code]), "content", "application/json", "schema")
+			if ref, _ := schema.(object)["$ref"].(string); ref != "#/components/schemas/Error" {
+				t.Errorf("%s: %s response must use the Error schema, got %v", name, code, schema)
+			}
+		}
+
+		mutation := op.method != "get" && op.method != "head" && op.method != "options"
+		hasKey := false
+		params, _ := op.spec["parameters"].([]any)
+		for _, p := range params {
+			param := resolve(t, doc, p)
+			if param["name"] == "Idempotency-Key" && param["in"] == "header" && param["required"] == true {
+				hasKey = true
+			}
+		}
+		if mutation && !hasKey {
+			t.Errorf("%s: a mutation must require the Idempotency-Key header", name)
+		}
+	}
+}
+
+// Tenant and actor come from the authenticated session. A request body that
+// could name them would invite the server to trust it.
+func TestOpenAPIRequestsCarryNoIdentity(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	bodies := 0
+	for _, op := range operations(t, doc) {
+		if op.spec["requestBody"] == nil {
+			continue
+		}
+		bodies++
+		schema := resolve(t, doc, at(t, op.spec, "requestBody", "content", "application/json", "schema"))
+		if schema["additionalProperties"] != false {
+			t.Errorf("%s %s: request body must reject unknown fields", op.method, op.path)
+		}
+		for _, field := range []string{"tenantId", "actorId", "userId", "ownerId"} {
+			if at(t, schema, "properties").(object)[field] != nil {
+				t.Errorf("%s %s: request body must not carry %q", op.method, op.path, field)
+			}
+		}
+	}
+	if bodies == 0 {
+		t.Fatal("no request bodies found")
+	}
+}
+
+func TestOpenAPIErrorShape(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	schema := at(t, doc, "components", "schemas", "Error").(object)
+	required := fmt.Sprint(schema["required"])
+	for _, field := range []string{"code", "message", "traceId"} {
+		if !strings.Contains(required, field) {
+			t.Errorf("Error must require %q, has %s", field, required)
+		}
+	}
+	at(t, schema, "properties", "retryable")
+}
+
+// Response and request bodies must be described field by field, and must have
+// no field that could carry a credential value.
+func TestOpenAPISchemasAreTypedAndCarryNoCredentials(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	credential := regexp.MustCompile(`(?i)(secret|passw|token|api_?key|private_?key)`)
+	visited := 0
+	walk(at(t, doc, "components", "schemas"), "components/schemas", func(path string, m object) {
+		visited++
+		if m["type"] == "object" && m["properties"] == nil && m["additionalProperties"] == nil {
+			t.Errorf("%s: untyped object", path)
+		}
+		if m["type"] == "array" && m["items"] == nil {
+			t.Errorf("%s: array without item schema", path)
+		}
+		if props, ok := m["properties"].(object); ok {
+			for name := range props {
+				if credential.MatchString(name) {
+					t.Errorf("%s: property %q looks like a credential value", path, name)
+				}
+			}
+		}
+	})
+	if visited == 0 {
+		t.Fatal("no schemas visited")
+	}
+}
+
+// The worker stream carries references and leases. A field that could hold a
+// command line, environment or credential would turn it into remote execution.
+func TestWorkerProtocolCarriesNoCommandOrSecret(t *testing.T) {
+	proto, err := os.ReadFile("protobuf/engineering/worker/v1/worker.proto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := regexp.MustCompile(`(?m)^\s*(?:repeated\s+)?[\w.]+\s+(\w+)\s*=\s*\d+;`)
+	forbidden := regexp.MustCompile(`(?i)(command|cmd|shell|script|args|env|secret|passw|token|api_?key|private_?key)`)
+	fields := field.FindAllSubmatch(proto, -1)
+	if len(fields) < 20 {
+		t.Fatalf("found only %d fields; the field pattern no longer matches the file", len(fields))
+	}
+	for _, m := range fields {
+		if name := string(m[1]); forbidden.MatchString(name) {
+			t.Errorf("worker.proto: field %q could carry a command or a credential", name)
+		}
+	}
+}
+
+func TestContractVersionMarkers(t *testing.T) {
+	proto, err := os.ReadFile("protobuf/engineering/worker/v1/worker.proto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"package engineering.worker.v1;",
+		`option go_package = "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1";`,
+		"string protocol_version = 1;",
+	} {
+		if !bytes.Contains(proto, []byte(want)) {
+			t.Errorf("worker.proto: missing %q", want)
+		}
+	}
+
+	event := loadJSON(t, "events/event.schema.json")
+	if v := at(t, event, "properties", "schemaVersion", "const"); v != float64(1) {
+		t.Errorf("event schemaVersion const = %v, want 1", v)
+	}
+	if at(t, event, "additionalProperties") != false {
+		t.Error("event envelope must be closed: a new envelope field needs a new schemaVersion")
+	}
+}
+
+func TestEventEnvelopeSchema(t *testing.T) {
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	schema, err := compiler.Compile("events/event.schema.json")
+	if err != nil {
+		t.Fatalf("event schema does not compile against its metaschema: %v", err)
+	}
+
+	valid := func() object {
+		return object{
+			"eventId":       "0193d0a8-7c1e-7b2a-9f3e-000000000001",
+			"tenantId":      "0193d0a8-7c1e-7b2a-9f3e-0000000000aa",
+			"type":          "task.created",
+			"schemaVersion": 1,
+			"aggregateId":   "0193d0a8-7c1e-7b2a-9f3e-0000000000bb",
+			"sequence":      1,
+			"occurredAt":    "2026-12-19T05:00:00Z",
+			"traceId":       "4bf92f3577b34da6a3ce929d0e0e4736",
+			"data":          object{"projectRef": "0193d0a8-7c1e-7b2a-9f3e-0000000000cc"},
+		}
+	}
+	cases := []struct {
+		name   string
+		mutate func(e object)
+		ok     bool
+	}{
+		{"complete envelope", func(object) {}, true},
+		{"unknown optional field inside data", func(e object) { e["data"].(object)["addedLater"] = true }, true},
+		{"missing tenantId", func(e object) { delete(e, "tenantId") }, false},
+		{"empty tenantId", func(e object) { e["tenantId"] = "" }, false},
+		{"unknown event type", func(e object) { e["type"] = "task.deleted" }, false},
+		{"unsupported schemaVersion", func(e object) { e["schemaVersion"] = 2 }, false},
+		{"sequence below 1", func(e object) { e["sequence"] = 0 }, false},
+		{"occurredAt is not a timestamp", func(e object) { e["occurredAt"] = "yesterday" }, false},
+		{"data is not an object", func(e object) { e["data"] = "raw text" }, false},
+		{"extra envelope field", func(e object) { e["credential"] = "x" }, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			event := valid()
+			tc.mutate(event)
+			raw, err := json.Marshal(event)
+			if err != nil {
+				t.Fatal(err)
+			}
+			instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = schema.Validate(instance)
+			if tc.ok && err != nil {
+				t.Errorf("want valid, got %v", err)
+			}
+			if !tc.ok && err == nil {
+				t.Error("want rejected, but the schema accepted it")
+			}
+		})
+	}
+}

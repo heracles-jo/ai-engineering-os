@@ -1,0 +1,23 @@
+$ mise exec -- make contract-check
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.313s
+exit=0
+
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+exit=0
