@@ -182,6 +182,17 @@ func wantCount(t *testing.T, what string, got, want int) {
 
 var scopedTables = []string{"users", "tenants", "memberships", "projects", "audit_log"}
 
+// Identity tables (ADR-010). They hold no tenant data; their own access tests
+// are in internal/identity.
+var identityTables = []string{"local_credentials", "setup_codes", "sessions"}
+
+// Tables where row security is enabled but not forced on the table owner,
+// each for a stated reason in its migration.
+var notForced = map[string]bool{
+	"memberships": true, // read by the owner-run membership functions
+	"setup_codes": true, // managed by the operator CLI as the owner
+}
+
 // --- tests -----------------------------------------------------------------
 
 func TestRolesAndTablesAreHardened(t *testing.T) {
@@ -219,15 +230,14 @@ func TestRolesAndTablesAreHardened(t *testing.T) {
 		if ownedByApp {
 			t.Errorf("%s: owned by the application role", name)
 		}
-		// memberships is intentionally not forced (see migration).
-		if wantForced := name != "memberships"; forced != wantForced {
+		if wantForced := !notForced[name]; forced != wantForced {
 			t.Errorf("%s: force row security = %v, want %v", name, forced, wantForced)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	wantCount(t, "tables in public", seen, len(scopedTables))
+	wantCount(t, "tables in public", seen, len(scopedTables)+len(identityTables))
 
 	var canCreate bool
 	if err := appPool.QueryRow(ctx,

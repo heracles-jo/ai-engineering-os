@@ -1,0 +1,315 @@
+package controlplane
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+const (
+	maxBodyBytes = 64 << 10
+
+	// The __Host- prefix makes browsers refuse the cookie unless it is
+	// Secure, has Path=/ and no Domain. It cannot be used over plain HTTP.
+	secureCookieName   = "__Host-aeos_session"
+	loopbackCookieName = "aeos_session"
+)
+
+type handler struct {
+	identity     IdentityService
+	log          *slog.Logger
+	cookieSecure bool
+}
+
+type contextKey int
+
+const (
+	traceKey contextKey = iota
+	principalKey
+)
+
+// errorBody is the Error schema of the API contract.
+type errorBody struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	TraceID   string `json:"traceId"`
+	Retryable bool   `json:"retryable"`
+}
+
+func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string, retryable bool) {
+	traceID, _ := r.Context().Value(traceKey).(string)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(errorBody{Code: code, Message: message, TraceID: traceID, Retryable: retryable})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// --- middleware --------------------------------------------------------------
+
+// trace gives the request an id, returned as traceId in errors, and logs the
+// outcome. It logs the route pattern, never the body, a cookie or a header.
+func (h *handler) trace(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw := make([]byte, 16)
+		if _, err := rand.Read(raw); err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		traceID := hex.EncodeToString(raw)
+		r = r.WithContext(context.WithValue(r.Context(), traceKey, traceID))
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		start := time.Now()
+		next.ServeHTTP(ww, r)
+		h.log.Info("request",
+			"traceId", traceID,
+			"method", r.Method,
+			"route", chi.RouteContext(r.Context()).RoutePattern(),
+			"status", ww.Status(),
+			"durationMs", time.Since(start).Milliseconds())
+	})
+}
+
+func (h *handler) recover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				traceID, _ := r.Context().Value(traceKey).(string)
+				h.log.Error("panic", "traceId", traceID)
+				writeError(w, r, http.StatusInternalServerError, "internal", "Internal error.", false)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sameOrigin rejects state-changing requests that a browser sends from
+// another origin (CSRF). No origin is trusted: the web UI reaches the API
+// through the same origin. Requests from non-browser clients carry neither
+// Sec-Fetch-Site nor Origin and pass; they still need a session.
+func (h *handler) sameOrigin(next http.Handler) http.Handler {
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, http.StatusForbidden, "cross_origin_rejected", "Cross-origin requests are not accepted.", false)
+	}))
+	return protection.Handler(next)
+}
+
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (h *handler) requireSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(h.cookieName())
+		if err != nil {
+			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
+			return
+		}
+		principal, err := h.identity.Authenticate(r.Context(), cookie.Value)
+		if errors.Is(err, identity.ErrUnauthenticated) {
+			h.clearCookie(w)
+			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
+			return
+		}
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey, principal)))
+	})
+}
+
+// --- handlers ----------------------------------------------------------------
+
+type setupRequest struct {
+	Code        string `json:"code"`
+	LoginName   string `json:"loginName"`
+	DisplayName string `json:"displayName"`
+	Passphrase  string `json:"passphrase"`
+}
+
+type loginRequest struct {
+	LoginName  string `json:"loginName"`
+	Passphrase string `json:"passphrase"`
+}
+
+type sessionResponse struct {
+	User      sessionUser   `json:"user"`
+	Tenant    sessionTenant `json:"tenant"`
+	Role      string        `json:"role"`
+	ExpiresAt time.Time     `json:"expiresAt"`
+}
+
+type sessionUser struct {
+	ID          string `json:"id"`
+	LoginName   string `json:"loginName,omitempty"`
+	DisplayName string `json:"displayName"`
+}
+
+type sessionTenant struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+func newSessionResponse(p identity.Principal) sessionResponse {
+	return sessionResponse{
+		User:      sessionUser{ID: tenant.FormatID(p.UserID), LoginName: p.LoginName, DisplayName: p.DisplayName},
+		Tenant:    sessionTenant{ID: tenant.FormatID(p.TenantID), Name: p.TenantName, Type: p.TenantType},
+		Role:      p.Role,
+		ExpiresAt: p.ExpiresAt.UTC(),
+	}
+}
+
+func (h *handler) setup(w http.ResponseWriter, r *http.Request) {
+	var req setupRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	session, err := h.identity.RedeemSetupCode(r.Context(), identity.SetupInput{
+		Code: req.Code, LoginName: req.LoginName, DisplayName: req.DisplayName, Passphrase: req.Passphrase,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.setCookie(w, session)
+	writeJSON(w, http.StatusOK, newSessionResponse(session.Principal))
+}
+
+func (h *handler) login(w http.ResponseWriter, r *http.Request) {
+	var req loginRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	session, err := h.identity.Login(r.Context(), req.LoginName, req.Passphrase)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.setCookie(w, session)
+	writeJSON(w, http.StatusOK, newSessionResponse(session.Principal))
+}
+
+func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(h.cookieName())
+	if err == nil {
+		if err := h.identity.Logout(r.Context(), cookie.Value); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	h.clearCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) session(w http.ResponseWriter, r *http.Request) {
+	principal, _ := r.Context().Value(principalKey).(identity.Principal)
+	writeJSON(w, http.StatusOK, newSessionResponse(principal))
+}
+
+// fail maps an identity error to the contract. Messages never repeat input.
+func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var input *identity.InputError
+	switch {
+	case errors.As(err, &input):
+		writeError(w, r, http.StatusBadRequest, "invalid_request", input.Field+" "+input.Reason+".", false)
+	case errors.Is(err, identity.ErrInvalidSetupCode):
+		writeError(w, r, http.StatusUnauthorized, "invalid_setup_code", "The setup code is invalid, expired or already used.", false)
+	case errors.Is(err, identity.ErrInvalidCredentials):
+		writeError(w, r, http.StatusUnauthorized, "invalid_credentials", "The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.", false)
+	case errors.Is(err, identity.ErrBusy):
+		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The server is busy. Try again.", true)
+	case errors.Is(err, identity.ErrUnauthenticated):
+		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
+	default:
+		traceID, _ := r.Context().Value(traceKey).(string)
+		h.log.Error("request failed", "traceId", traceID, "error", err.Error())
+		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The request could not be completed. Try again.", true)
+	}
+}
+
+// decode reads one JSON object with known fields only. On failure it writes
+// the error response and returns false.
+func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "Content-Type must be application/json.", false)
+		return false
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "The body is not valid JSON for this operation.", false)
+		return false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "The body must be a single JSON object.", false)
+		return false
+	}
+	return true
+}
+
+// --- cookie --------------------------------------------------------------------
+
+func (h *handler) cookieName() string {
+	if h.cookieSecure {
+		return secureCookieName
+	}
+	return loopbackCookieName
+}
+
+func (h *handler) setCookie(w http.ResponseWriter, s identity.Session) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.cookieName(),
+		Value:    s.Token,
+		Path:     "/",
+		MaxAge:   int(time.Until(s.ExpiresAt).Seconds()),
+		HttpOnly: true,
+		Secure:   h.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (h *handler) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.cookieName(),
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   h.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}

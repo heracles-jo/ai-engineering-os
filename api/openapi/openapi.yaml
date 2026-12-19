@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.2.0",
-    "description": "Draft contract (P0). No server implements it yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
+    "version": "0.3.0",
+    "description": "Contract of the control plane API. Implemented so far: sign-in and the session resource (tag `auth`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -12,10 +12,14 @@
   ],
   "security": [
     {
-      "bearerAuth": []
+      "sessionCookie": []
     }
   ],
   "tags": [
+    {
+      "name": "auth",
+      "description": "Sign-in and the caller's own session."
+    },
     {
       "name": "tasks",
       "description": "Plan requests and their state."
@@ -58,6 +62,207 @@
     }
   ],
   "paths": {
+    "/v1/auth/setup": {
+      "post": {
+        "operationId": "redeemSetupCode",
+        "summary": "Redeem a setup code",
+        "description": "Redeems a one-time code issued by the operator on the host (`aeos-controlplane setup-code`). A bootstrap code creates the first identity and its personal tenant. A reset code replaces the passphrase and revokes the other sessions of that identity. On success a session is opened. A wrong, expired or used code answers 401.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "The code and the new passphrase.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalSetup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The passphrase is set and a session is open. The token is in the Set-Cookie header only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "signIn",
+        "summary": "Sign in",
+        "description": "Opens a session for a local identity. An unknown login name, a wrong passphrase and a login name that is locked after repeated failures all answer the same 401, so the answer does not tell which names exist. A locked name opens again after a while (1 to 15 minutes) or when the operator issues a reset code.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "Login name and passphrase.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalLogin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The caller is signed in. The token is in the Set-Cookie header only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "signOut",
+        "summary": "Sign out",
+        "description": "Revokes the caller's session and clears the cookie.",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "204": {
+            "description": "The session is revoked."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/session": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "Read the caller's session",
+        "description": "Returns who the caller is, the tenant the session acts in and the caller's role there.",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/v1/tasks": {
       "post": {
         "operationId": "createTask",
@@ -810,10 +1015,11 @@
   },
   "components": {
     "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "Credential of an authenticated session. Tenant and actor come from it, never from a request field."
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-aeos_session",
+        "description": "Opaque session token set by the sign-in operations as an HttpOnly, Secure, SameSite=Lax cookie. It is never returned in a body and is not readable by scripts. State-changing requests from another origin are rejected. A server reached over plain HTTP on a loopback host uses the name `aeos_session` without the Secure attribute."
       }
     },
     "parameters": {
@@ -1679,6 +1885,136 @@
           },
           "nextCursor": {
             "type": "string"
+          }
+        }
+      },
+      "LocalSetup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "passphrase"
+        ],
+        "description": "Redeems a setup code. `loginName` and `displayName` are required with a bootstrap code and must be absent with a reset code.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "writeOnly": true,
+            "description": "The one-time code as printed. Case and separators are ignored."
+          },
+          "loginName": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
+            "description": "Name used to sign in. Upper case is folded to lower case."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "passphrase": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 256,
+            "writeOnly": true,
+            "description": "12 to 256 characters. No composition rules. Compared after Unicode NFKC normalization."
+          }
+        }
+      },
+      "LocalLogin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "loginName",
+          "passphrase"
+        ],
+        "description": "Credentials of a local identity.",
+        "properties": {
+          "loginName": {
+            "type": "string",
+            "maxLength": 63
+          },
+          "passphrase": {
+            "type": "string",
+            "maxLength": 1024,
+            "writeOnly": true
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "user",
+          "tenant",
+          "role",
+          "expiresAt"
+        ],
+        "description": "The caller's session. It never contains the session token.",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/SessionTenant"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "description": "The caller's role in the tenant."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session ends at the latest. It ends earlier after 30 minutes without use."
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "description": "The signed-in user.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "loginName": {
+            "type": "string",
+            "description": "Present for a local identity."
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "SessionTenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "description": "The tenant the session acts in.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "organization"
+            ]
           }
         }
       }

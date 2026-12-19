@@ -1,16 +1,44 @@
 // Package controlplane holds the HTTP surface of the control plane.
-// P0 exposes liveness and readiness only; every other capability is absent
-// until its phase gate is passed.
+//
+// P1-005A serves liveness, readiness, local sign-in and the session resource.
+// Every other /v1 path answers 401 without a session and 404 with one: an
+// operation that is not implemented is absent, not half present.
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
+
+// IdentityService is what the HTTP layer needs from sign-in and sessions.
+// *identity.Service implements it.
+type IdentityService interface {
+	Ready(ctx context.Context) error
+	RedeemSetupCode(ctx context.Context, in identity.SetupInput) (identity.Session, error)
+	Login(ctx context.Context, loginName, passphrase string) (identity.Session, error)
+	Authenticate(ctx context.Context, token string) (identity.Principal, error)
+	Logout(ctx context.Context, token string) error
+}
+
+// Options configures the router.
+type Options struct {
+	Identity IdentityService
+	Logger   *slog.Logger
+	// CookieSecure marks the session cookie Secure. See CookiePolicy.
+	CookieSecure bool
+}
 
 type statusResponse struct {
 	Status  string `json:"status"`
@@ -18,24 +46,90 @@ type statusResponse struct {
 	Commit  string `json:"commit"`
 }
 
+const readyTimeout = 2 * time.Second
+
 // NewRouter returns the control plane HTTP handler.
-func NewRouter() http.Handler {
+func NewRouter(o Options) http.Handler {
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	h := &handler{identity: o.Identity, log: o.Logger, cookieSecure: o.CookieSecure}
+
 	r := chi.NewRouter()
-	r.Get("/healthz", status("ok"))
-	// No external dependency exists in P0. Database readiness is added with
-	// the tenant schema (P0-003).
-	r.Get("/readyz", status("ready"))
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
+	r.Get("/readyz", h.ready)
+	r.Route("/v1", func(r chi.Router) {
+		r.Use(h.trace, h.recover, noStore, h.sameOrigin, limitBody)
+		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "The method is not allowed for this path.", false)
+		})
+		// The only operations without a session.
+		r.Post("/auth/setup", h.setup)
+		r.Post("/auth/login", h.login)
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireSession)
+			r.Post("/auth/logout", h.logout)
+			r.Get("/session", h.session)
+			r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
+			}))
+		})
+	})
 	return r
 }
 
-func status(state string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(statusResponse{
-			Status:  state,
-			Version: version.Version,
-			Commit:  version.Commit,
-		})
+func (h *handler) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
+	defer cancel()
+	if err := h.identity.Ready(ctx); err != nil {
+		h.log.Warn("not ready", "error", err.Error())
+		writeStatus(w, http.StatusServiceUnavailable, "unavailable")
+		return
 	}
+	writeStatus(w, http.StatusOK, "ready")
+}
+
+func writeStatus(w http.ResponseWriter, code int, state string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(statusResponse{Status: state, Version: version.Version, Commit: version.Commit})
+}
+
+// CookiePolicy reports whether the session cookie must carry the Secure
+// attribute, given the listen address and the origin browsers use to reach
+// the server (empty when they reach the listen address directly). Sessions
+// over plain HTTP are accepted on a loopback host only; anything else is an
+// error, so a misconfigured server does not start.
+func CookiePolicy(listenAddr, publicOrigin string) (secure bool, err error) {
+	if publicOrigin == "" {
+		host, _, err := net.SplitHostPort(listenAddr)
+		if err != nil {
+			return false, fmt.Errorf("listen address: %w", err)
+		}
+		if !isLoopback(host) {
+			return false, errors.New("listening on a non-loopback address requires --public-origin with an https origin")
+		}
+		return false, nil
+	}
+	u, err := url.Parse(publicOrigin)
+	if err != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return false, errors.New("public origin must be scheme://host[:port] with nothing else")
+	}
+	switch {
+	case u.Scheme == "https":
+		return true, nil
+	case u.Scheme == "http" && isLoopback(u.Hostname()):
+		return false, nil
+	default:
+		return false, errors.New("public origin must be https unless its host is loopback")
+	}
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

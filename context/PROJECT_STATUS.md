@@ -15,4 +15,8 @@
 - 2026-12-19: **현재 P1 / 계획 검토 대기.** [P1 계획](../docs/P1_PLAN.md)에 task 12개와 순서, 사용자 결정이 필요한 항목을 적었다. P1 코드는 아직 없다.
 - 2026-12-19: 사용자가 PR #6(P0-005, `92932c0`)과 PR #7(P1 계획, `5fdc250`)을 merge했다. P0-005 DONE, ADR-008 승인, P1 계획 확인.
 - 2026-12-19: **P1-000 IN_REVIEW.** [ADR-009](../docs/adr/ADR-009.md)(제안)에 P1 의존성의 버전·라이선스와 S23·S29 재검증 결과를 적었다. ADR-004의 pin은 전부 지금도 최신이다. 아무것도 설치하지 않았고 `go.mod`·`package.json`·`mise.toml`은 그대로다. 발견: headless Linux에는 OS 보호 저장소(Secret Service)가 없을 수 있어 Worker private key 보관 방식에 사용자 결정이 필요하다.
-- 다음: ADR-009 승인 → P1-005 (로컬 bootstrap 인증과 인증된 API 뼈대, ADR-010).
+- 2026-12-19: 사용자가 PR #8(P1-000, `dc3b34a`)을 merge했다. P1-000 DONE, ADR-009 승인.
+- 2026-12-19: 사용자 결정 — 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일에 두고 보호 수준을 "약함"으로 보고한다.
+- 2026-12-19: P1-005를 **P1-005A**(로그인과 세션)와 **P1-005B**(tenant 범위 API와 역할 권한)로 나눴다.
+- 2026-12-19: **P1-005A IN_REVIEW** ([PR #9](https://github.com/heracles-jo/ai-engineering-os/pull/9)). [ADR-010](../docs/adr/ADR-010.md)(제안). Control Plane이 처음으로 DB에 붙는다: `migrate`·`setup-code`·`serve` 명령, 설정 code로 첫 identity 생성, passphrase 로그인(argon2id, 잠금), cookie 세션과 cross-origin 거부, `/v1` 전체에 세션 요구, `/readyz`의 DB 검사. OpenAPI 0.3.0은 bearer를 빼고 cookie 인증으로 바꿨다. `make check`와 `make test-integration` exit 0, 변형 20건 검출, 실제 binary smoke 통과. reviewer agent가 결함 8건을 지적해 6건을 고쳤다. **남은 한계**: 애플리케이션 DB role로 임의 SQL을 실행하면 인증이 무너진다(ADR-010 한계 1번), TLS 없음, 웹 화면 없음, 독립 검토 없음.
+- 다음: ADR-010 승인과 PR merge 승인 → P1-005B.

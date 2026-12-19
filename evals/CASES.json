@@ -177,9 +177,10 @@
     "evidence": [
       "docs/security/THREAT_MODEL.md",
       "context/evidence/P0-003/README.md",
-      "context/evidence/P0-004/README.md"
+      "context/evidence/P0-004/README.md",
+      "context/evidence/P1-005A/README.md"
     ],
-    "remaining": "세션 위조, 역할 상승, Worker 신원 위조, 실제 redaction과 provider 전송 차단. 지금은 DB의 위조 문맥·교차 tenant 거부와 계약의 credential 필드 부재만 증명했다",
+    "remaining": "역할 상승, API 경로의 교차 tenant, Worker 신원 위조, 실제 redaction과 provider 전송 차단. 지금은 DB의 위조 문맥·교차 tenant 거부, 세션 위조 거부(P1-005A), 계약의 credential 응답 필드 부재만 증명했다",
     "verified_by": "self",
     "verified_at": "2026-12-19"
   },

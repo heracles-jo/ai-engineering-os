@@ -95,6 +95,22 @@ func operations(t *testing.T, doc object) []operation {
 
 const openAPIPath = "openapi/openapi.yaml" // JSON syntax, see CONTRACTS.md
 
+// Operations a caller can reach without a session: the two ways to get one.
+// Nothing else may be anonymous.
+var anonymousOperations = map[string]bool{"redeemSetupCode": true, "signIn": true}
+
+// Operations on the caller's own session. They change no tenant resource, so
+// the Idempotency-Key rule does not apply: a setup code works once, signing
+// in twice opens two sessions and signing out twice equals once.
+var sessionOperations = map[string]bool{"redeemSetupCode": true, "signIn": true, "signOut": true}
+
+// The only schemas that may carry a credential, and only in a request: what
+// the user types to sign in (ADR-010).
+var credentialInputs = map[string]bool{
+	"components/schemas/LocalSetup": true,
+	"components/schemas/LocalLogin": true,
+}
+
 func TestOpenAPIVersioning(t *testing.T) {
 	doc := loadJSON(t, openAPIPath)
 	version := at(t, doc, "info", "version").(string)
@@ -115,9 +131,18 @@ func TestOpenAPIOperationRules(t *testing.T) {
 	}
 	errorCodes := []string{"400", "401", "403", "404", "409", "422", "429", "503"}
 
+	anonymous := 0
 	for _, op := range operations(t, doc) {
 		name := strings.ToUpper(op.method) + " " + op.path
-		if _, overridden := op.spec["security"]; overridden {
+		id, _ := op.spec["operationId"].(string)
+		override, overridden := op.spec["security"]
+		switch {
+		case anonymousOperations[id]:
+			anonymous++
+			if list, ok := override.([]any); !overridden || !ok || len(list) != 0 {
+				t.Errorf("%s: a sign-in operation must declare an empty security requirement", name)
+			}
+		case overridden:
 			t.Errorf("%s: overrides the global security requirement", name)
 		}
 
@@ -142,8 +167,55 @@ func TestOpenAPIOperationRules(t *testing.T) {
 				hasKey = true
 			}
 		}
-		if mutation && !hasKey {
+		if mutation && !hasKey && !sessionOperations[id] {
 			t.Errorf("%s: a mutation must require the Idempotency-Key header", name)
+		}
+	}
+	if anonymous != len(anonymousOperations) {
+		t.Errorf("found %d of the %d sign-in operations", anonymous, len(anonymousOperations))
+	}
+}
+
+// ADR-010: the API authenticates with a session cookie that scripts cannot
+// read. There is no bearer scheme, and what the user types to sign in never
+// comes back in a response.
+func TestOpenAPIAuthenticationIsASessionCookie(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	schemes := at(t, doc, "components", "securitySchemes").(object)
+	scheme, _ := schemes["sessionCookie"].(object)
+	cookieName, _ := scheme["name"].(string)
+	if len(schemes) != 1 || scheme["type"] != "apiKey" || scheme["in"] != "cookie" || !strings.HasPrefix(cookieName, "__Host-") {
+		t.Errorf("securitySchemes = %v, want only a __Host- prefixed cookie", schemes)
+	}
+	global, _ := json.Marshal(doc["security"])
+	if string(global) != `[{"sessionCookie":[]}]` {
+		t.Errorf("global security = %s, want the session cookie", global)
+	}
+
+	for path := range credentialInputs {
+		name := path[strings.LastIndex(path, "/")+1:]
+		schema := at(t, doc, "components", "schemas", name).(object)
+		if at(t, schema, "properties", "passphrase").(object)["writeOnly"] != true {
+			t.Errorf("%s: passphrase must be writeOnly", name)
+		}
+		ref := `"#/components/schemas/` + name + `"`
+		for _, op := range operations(t, doc) {
+			responses, _ := json.Marshal(op.spec["responses"])
+			if bytes.Contains(responses, []byte(ref)) {
+				t.Errorf("%s %s: a response refers to the credential input %s", op.method, op.path, name)
+			}
+		}
+		for other, schema := range at(t, doc, "components", "schemas").(object) {
+			raw, _ := json.Marshal(schema)
+			if other != name && bytes.Contains(raw, []byte(ref)) {
+				t.Errorf("schema %s refers to the credential input %s", other, name)
+			}
+		}
+		for responseName, response := range at(t, doc, "components", "responses").(object) {
+			raw, _ := json.Marshal(response)
+			if bytes.Contains(raw, []byte(ref)) {
+				t.Errorf("response %s refers to the credential input %s", responseName, name)
+			}
 		}
 	}
 }
@@ -189,7 +261,7 @@ func TestOpenAPIErrorShape(t *testing.T) {
 // no field that could carry a credential value.
 func TestOpenAPISchemasAreTypedAndCarryNoCredentials(t *testing.T) {
 	doc := loadJSON(t, openAPIPath)
-	credential := regexp.MustCompile(`(?i)(secret|passw|token|api_?key|private_?key)`)
+	credential := regexp.MustCompile(`(?i)(secret|passw|passphrase|token|api_?key|private_?key)`)
 	visited := 0
 	walk(at(t, doc, "components", "schemas"), "components/schemas", func(path string, m object) {
 		visited++
@@ -201,7 +273,7 @@ func TestOpenAPISchemasAreTypedAndCarryNoCredentials(t *testing.T) {
 		}
 		if props, ok := m["properties"].(object); ok {
 			for name := range props {
-				if credential.MatchString(name) {
+				if credential.MatchString(name) && !credentialInputs[path] {
 					t.Errorf("%s: property %q looks like a credential value", path, name)
 				}
 			}

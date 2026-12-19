@@ -177,6 +177,24 @@ func createTenant(ctx context.Context, tx pgx.Tx, s Scope, kind, name string) er
 	return audit(ctx, tx, s, "tenant.created", "tenant:"+FormatID(s.TenantID))
 }
 
+// WithSubject runs fn in a transaction that can see the user row of subject
+// and nothing else. Authentication uses it to resolve a subject to a user
+// before any scope exists. It grants no access to tenant data.
+func WithSubject(ctx context.Context, db Beginner, subject string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if err := setContext(ctx, tx, Scope{}, subject); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+
+// Audit appends an audit record in the tenant of s. tx must already be in
+// scope s. action and target must not contain secrets.
+func Audit(ctx context.Context, tx pgx.Tx, s Scope, action, target string) error {
+	return audit(ctx, tx, s, action, target)
+}
+
 func audit(ctx context.Context, tx pgx.Tx, s Scope, action, target string) error {
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO audit_log (tenant_id, actor_user_id, action, target) VALUES ($1, $2, $3, $4)`,
