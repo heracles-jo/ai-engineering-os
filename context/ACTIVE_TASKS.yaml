@@ -78,15 +78,14 @@
     {
       "id": "P0-003",
       "title": "Tenant/schema/security boundary integration",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "acceptance_result": "PostgreSQL 18.7 container에서 make test-integration exit 0: 교차 tenant 읽기·쓰기·수정·삭제 거부, 문맥 없는 접근 0행, 위조 tenant 문맥 거부, 조직 활성화 후 개인 데이터 비노출, audit log 불변, up→down→up. 정책 약화 변형 7건 모두 테스트가 검출. AT-001은 DB 경계까지만(API·UI 없음), AT-019는 교차 tenant 부분만, AT-026은 접근 테스트 부분만(백업 복원 미실시). evals 상태는 NOT_RUN 유지",
       "evidence": "context/evidence/P0-003/",
       "branch": "agent/P0-003-1",
       "base_sha": "ef0ca1d",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/3",
-      "blocked_on": [
-        "사용자: ADR-006 승인 및 PR merge 명시 승인"
-      ],
+      "blocked_on": [],
+      "approved": "ADR-006 및 PR #3 merge 사용자 승인 (2026-12-19)",
       "depends_on": [
         "P0-002"
       ],
