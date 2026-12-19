@@ -82,3 +82,25 @@
 - MinIO 저장소가 2026-04-25 archived되어 object store 후보에서 제외(ADR-004 표 C).
 - 위 "미확정" 3번째 항목의 P0 dependency matrix는 ADR-004로 제안되었고 사용자 승인 대기 중이다. SBOM 검증은 P0-002로 남는다.
 - 계정 plan별 무인 호출 허용 범위, 실제 CLI smoke는 여전히 미확정이다.
+
+## P1-000 재검증 — 2026-12-19 06:31–06:34 UTC
+
+표기는 위 P0-001 절과 같다. 근거는 [증거](../context/evidence/P1-000/README.md), 결정은 [ADR-009](adr/ADR-009.md).
+
+| ID | 결과 | 재검증 내용 |
+|---|---|---|
+| S20 | 확인 | go1.27.5가 여전히 최신 stable, 이전 major는 go1.26.12 |
+| S21 | 확인 | next 16.5.3이 여전히 최신, engines `node >=20.9.0` |
+| S23 | 확인 | OpenTelemetry는 무엇이 민감한지 스스로 판단하지 못하고, 계측 라이브러리가 내보내는 데이터의 검토도 구현자 책임이다. data minimization 원칙. Collector processor `attribute`, `filter`, `redaction`, `transform`으로 사후 처리 가능 |
+| S29 | 확인 | profile 없는 service는 항상 활성. 비활성 profile의 service를 `depends_on` 등으로 참조하면 오류, `required: false`면 무시. network·volume·config·secret은 항상 활성. 명령에서 직접 지정한 service는 자기 profile을 켠다 |
+| S13, S15, S19, S30 | 미재검증 | P1에서 쓰지 않는다. 각각 P3, P2, 필요 시, P7 |
+
+P1에서 새로 참조한 출처:
+
+| 출처 | 결과 | 내용 |
+|---|---|---|
+| [gRPC authentication](https://grpc.io/docs/guides/auth/) | 확인 (일부) | SSL/TLS에서 client 인증서로 상호 인증 가능. Go 세부는 grpc-go 예제에 있고 대조하지 않았다 |
+| [go-keyring README](https://github.com/zalando/go-keyring) | 확인 | macOS는 `/usr/bin/security`, Linux·BSD는 D-Bus Secret Service, Windows는 Credential Manager에 의존 |
+| [go-git COMPATIBILITY](https://github.com/go-git/go-git/blob/main/COMPATIBILITY.md) | 확인 | `merge`는 fast-forward만 지원 |
+| [Go `net/http.CrossOriginProtection`](https://pkg.go.dev/net/http#CrossOriginProtection) | 확인 (로컬 `go doc`) | `Sec-Fetch-Site` 또는 `Origin`으로 cross-origin의 non-safe 요청을 거부. 두 header가 모두 없는 요청은 허용 |
+| [oasdiff](https://github.com/oasdiff/oasdiff/blob/main/docs/README.md) | 확인 (문서만) | OpenAPI 3.1·3.2 지원 항목이 있다. 실행해 보지 않았다 |

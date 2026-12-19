@@ -13,4 +13,6 @@
 - 2026-12-19: **P0 gate 승인 (사용자).** 함께 결정: 수용시험 상태 값을 확장한다(P0-005, ADR-008), shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거한다(제거 여부는 아직 확인하지 않았다).
 - 2026-12-19: P0-005 IN_REVIEW ([PR #6](https://github.com/heracles-jo/ai-engineering-os/pull/6)). validator가 수용시험 상태 4종과 증거 경로를 검사하고, P0 결과(PARTIAL 5건, PASSED 1건, 모두 자체 검증)를 기록한다.
 - 2026-12-19: **현재 P1 / 계획 검토 대기.** [P1 계획](../docs/P1_PLAN.md)에 task 12개와 순서, 사용자 결정이 필요한 항목을 적었다. P1 코드는 아직 없다.
-- 다음: 사용자의 계획 확인 → P1-000 (P1 의존성·공식 문서 검증, ADR-009).
+- 2026-12-19: 사용자가 PR #6(P0-005, `92932c0`)과 PR #7(P1 계획, `5fdc250`)을 merge했다. P0-005 DONE, ADR-008 승인, P1 계획 확인.
+- 2026-12-19: **P1-000 IN_REVIEW.** [ADR-009](../docs/adr/ADR-009.md)(제안)에 P1 의존성의 버전·라이선스와 S23·S29 재검증 결과를 적었다. ADR-004의 pin은 전부 지금도 최신이다. 아무것도 설치하지 않았고 `go.mod`·`package.json`·`mise.toml`은 그대로다. 발견: headless Linux에는 OS 보호 저장소(Secret Service)가 없을 수 있어 Worker private key 보관 방식에 사용자 결정이 필요하다.
+- 다음: ADR-009 승인 → P1-005 (로컬 bootstrap 인증과 인증된 API 뼈대, ADR-010).

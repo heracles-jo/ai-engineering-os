@@ -1,0 +1,37 @@
+# queried 2026-12-19T06:31:29Z via gh api (public repository metadata, read-only)
+repo | latest release | SPDX | archived | pushed_at
+grpc/grpc-go | v1.86.0 | Apache-2.0 | false | 2026-12-17T17:45:04Z
+protocolbuffers/protobuf-go | v1.36.12 | BSD-3-Clause | false | 2026-12-17T19:14:11Z
+coreos/go-oidc | v3.22.0 | Apache-2.0 | false | 2026-12-03T17:44:17Z
+golang/oauth2 | (no GitHub release published) | BSD-3-Clause | false | 2026-11-09T12:02:35Z
+golang/crypto | (no GitHub release published) | BSD-3-Clause | false | 2026-12-16T13:12:27Z
+go-webauthn/webauthn | v0.18.2 | BSD-3-Clause | false | 2026-12-18T21:35:45Z
+zalando/go-keyring | v0.2.9 | MIT | false | 2026-12-18T00:42:45Z
+99designs/keyring | v1.2.2 | MIT | false | 2024-05-07T14:55:29Z
+go-git/go-git | v5.19.5 | Apache-2.0 | false | 2026-12-18T15:04:16Z
+open-telemetry/opentelemetry-go | v1.48.0 | Apache-2.0 | false | 2026-12-18T21:16:49Z
+open-telemetry/opentelemetry-go-contrib | v1.48.0 | Apache-2.0 | false | 2026-12-19T01:47:15Z
+coder/websocket | v1.8.17 | ISC | false | 2026-12-19T00:14:10Z
+gorilla/websocket | v1.5.3 | BSD-2-Clause | false | 2025-03-19T13:29:08Z
+knadh/koanf | v2.4.1 | MIT | false | 2026-12-12T23:03:06Z
+sqlc-dev/sqlc | v1.31.1 | MIT | false | 2026-12-15T10:06:30Z
+oasdiff/oasdiff | v1.46.0 | Apache-2.0 | false | 2026-12-18T19:43:23Z
+golang/vuln | v1.1.4 | BSD-3-Clause | false | 2026-12-10T15:27:38Z
+google/go-licenses | v2.0.1 | Apache-2.0 | false | 2026-07-09T18:03:15Z
+alexedwards/scs | v2.9.0 | MIT | false | 2026-11-19T17:49:00Z
+gorilla/csrf | v1.7.3 | BSD-3-Clause | false | 2025-04-14T02:56:35Z
+FiloSottile/csrf | (no GitHub release published) | NOASSERTION | false | 2025-08-10T21:52:35Z
+anchore/syft | v1.58.0 | Apache-2.0 | false | 2026-12-18T20:23:48Z
+anchore/grype | v0.124.0 | Apache-2.0 | false | 2026-12-18T20:37:58Z
+aquasecurity/trivy | v0.77.0 | Apache-2.0 | false | 2026-12-18T12:14:29Z
+google/osv-scanner | v2.8.0 | Apache-2.0 | false | 2026-12-19T00:45:24Z
+gitleaks/gitleaks | v8.30.1 | MIT | false | 2026-12-09T04:11:55Z
+trufflesecurity/trufflehog | v3.100.2 | AGPL-3.0 | false | 2026-12-19T00:01:08Z
+CycloneDX/cyclonedx-gomod | v1.12.0 | Apache-2.0 | false | 2026-11-23T09:57:35Z
+bufbuild/buf | v1.76.0 | Apache-2.0 | false | 2026-12-18T19:41:05Z
+TanStack/query | release-2026-12-18-1846 | MIT | false | 2026-12-18T18:46:41Z
+TanStack/table | @tanstack/vue-table-devtools@9.3.2 | MIT | false | 2026-12-18T15:32:49Z
+vitest-dev/vitest | v5.1.2 | MIT | false | 2026-12-18T12:05:41Z
+microsoft/playwright | v1.66.1 | Apache-2.0 | false | 2026-12-19T02:53:30Z
+GoogleContainerTools/distroless | (no GitHub release published) | Apache-2.0 | false | 2026-12-19T02:01:45Z
+seaweedfs/seaweedfs | 4.58 | Apache-2.0 | false | 2026-12-19T05:30:33Z
