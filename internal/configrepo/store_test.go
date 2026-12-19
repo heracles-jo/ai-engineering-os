@@ -413,6 +413,36 @@ func TestReceiveRefusesABundleThatIsTooLarge(t *testing.T) {
 	}
 }
 
+// An upload that breaks off is not a judgement on its content.
+func TestReceiveOfABrokenUpload(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	bundle := c.bundle("")
+	for name, cut := range map[string]int{"in the header": 20, "in the pack": len(bundle) - 30} {
+		body := io.MultiReader(bytes.NewReader(bundle[:cut]), failingReader{})
+		_, err := s.Receive(context.Background(), testKey, "", body)
+		var rejection *RejectedError
+		if !errors.Is(err, ErrIncomplete) || errors.As(err, &rejection) {
+			t.Fatalf("cut %s: %v, want ErrIncomplete", name, err)
+		}
+	}
+	// Cut short without an error, it is a bundle that is not one.
+	_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(bundle[:len(bundle)-30]))
+	if got := rules(t, err); !slices.Contains(got, "bundle.invalid") {
+		t.Fatalf("refused for %v", got)
+	}
+	if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
+		t.Fatalf("%d entries left in staging", len(left))
+	}
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(bundle)); err != nil {
+		t.Fatalf("the whole bundle: %v", err)
+	}
+}
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, errors.New("connection reset") }
+
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) {

@@ -49,6 +49,9 @@ var (
 	// ErrUnknownCommit means no commit with that id passed the checks
 	// and is waiting to be published.
 	ErrUnknownCommit = errors.New("configrepo: no such commit is waiting to be published")
+	// ErrIncomplete means the bundle could not be read to its end: the
+	// upload was cut short. It says nothing about the content.
+	ErrIncomplete = errors.New("configrepo: the bundle did not arrive whole")
 	// ErrTooLarge means the bundle is larger than the limit.
 	ErrTooLarge = errors.New("configrepo: the bundle is larger than the limit")
 )
@@ -204,10 +207,10 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	in := bufio.NewReaderSize(limited, 4096)
 	header, ok := readBundleHeader(in)
 	if !ok {
-		return Staged{}, tooLargeOr(limited, rejected("bundle.invalid"))
+		return Staged{}, uploadFault(limited, rejected("bundle.invalid"))
 	}
 	if len(header.tips) != 1 || len(header.prerequisites) > 1 {
-		return Staged{}, rejected("bundle.history")
+		return Staged{}, uploadFault(limited, rejected("bundle.history"))
 	}
 	tip := header.tips[0]
 	if _, err := s.git.run(ctx, quarantine, in, "index-pack", "--stdin", "--fix-thin", "--strict",
@@ -217,10 +220,12 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 		}
 		// A pack git cannot read, one that is not what the header said,
 		// and one that took too long are all the client's.
-		return Staged{}, tooLargeOr(limited, rejected("bundle.invalid"))
+		return Staged{}, uploadFault(limited, rejected("bundle.invalid"))
 	}
-	if limited.exceeded {
-		return Staged{}, ErrTooLarge
+	// git stops reading where the pack ends. Bytes after it are not kept
+	// anywhere, but they count against the limit like the rest.
+	if err := uploadFault(limited, nil); err != nil {
+		return Staged{}, err
 	}
 
 	staged, err := s.check(ctx, quarantine, tmp, tip, header.prerequisites, head)
@@ -254,22 +259,29 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 
 const incomingPrefix = "incoming-"
 
-// tooLargeOr returns ErrTooLarge when the bundle was longer than the limit,
-// and err otherwise. git may have stopped reading early, so the rest is
-// read to find out; that is at most the limit.
-func tooLargeOr(l *limitedReader, err error) error {
+// uploadFault says what was wrong with the upload itself, before anything
+// is said about its content: ErrTooLarge when the bundle was longer than
+// the limit, ErrIncomplete when it could not be read to its end, and err
+// otherwise. git may have stopped reading early, so the rest is read to
+// find out; that is at most the limit.
+func uploadFault(l *limitedReader, err error) error {
 	_, _ = io.Copy(io.Discard, l)
-	if l.exceeded {
+	switch {
+	case l.exceeded:
 		return ErrTooLarge
+	case l.failed != nil:
+		return fmt.Errorf("%w: %w", ErrIncomplete, l.failed)
 	}
 	return err
 }
 
-// limitedReader reads up to a limit and remembers that there was more.
+// limitedReader reads up to a limit and remembers that there was more, or
+// that reading failed.
 type limitedReader struct {
 	r        io.Reader
 	left     int
 	exceeded bool
+	failed   error
 }
 
 func (l *limitedReader) Read(p []byte) (int, error) {
@@ -287,6 +299,9 @@ func (l *limitedReader) Read(p []byte) (int, error) {
 	}
 	n, err := l.r.Read(p)
 	l.left -= n
+	if err != nil && err != io.EOF {
+		l.failed = err
+	}
 	return n, err
 }
 

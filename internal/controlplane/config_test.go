@@ -1,0 +1,417 @@
+package controlplane
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+const (
+	testScopeID    = "0190a1b2-0000-7000-8000-0000000000c1"
+	testRevisionID = "0190a1b2-0000-7000-8000-0000000000c2"
+	testParentID   = "0190a1b2-0000-7000-8000-0000000000c3"
+)
+
+var (
+	testCommit   = strings.Repeat("ab", 20)
+	testManifest = strings.Repeat("cd", 32)
+	publishBody  = `{"scopeId":"` + testScopeID + `","expectedParent":"` + testParentID + `","manifestHash":"` + testManifest + `","gitCommit":"` + testCommit + `"}`
+	firstBody    = `{"scopeId":"` + testScopeID + `","expectedParent":"","manifestHash":"` + testManifest + `","gitCommit":"` + testCommit + `"}`
+	configAt     = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+)
+
+type fakeConfig struct {
+	failWith error
+	replayed bool
+	calls    []string
+	scopes   []tenant.Scope
+	scopeID  tenant.ID
+	after    tenant.ID
+	limit    int
+	mutation tenant.Mutation
+	input    configrepo.PublishInput
+	bundle   []byte
+	// readErr is what reading the bundle ended with.
+	readErr error
+	next    tenant.ID
+}
+
+func (f *fakeConfig) revision() configrepo.Revision {
+	return configrepo.Revision{
+		ID: mustID(testRevisionID), TenantID: tenant.ID{2}, ScopeID: mustID(testScopeID), Seq: 2, ParentID: mustID(testParentID),
+		GitCommit: testCommit, ManifestHash: testManifest, PolicyVersion: "1",
+		KeyID: "sha256:" + strings.Repeat("ef", 32), Signature: bytes.Repeat([]byte{7}, 64),
+		CreatedBy: tenant.ID{1}, CreatedAt: configAt.In(time.FixedZone("KST", 9*3600)),
+	}
+}
+
+func (f *fakeConfig) ListScopes(_ context.Context, s tenant.Scope) ([]configrepo.Scope, error) {
+	f.calls, f.scopes = append(f.calls, "ListScopes"), append(f.scopes, s)
+	if f.failWith != nil {
+		return nil, f.failWith
+	}
+	head := f.revision()
+	return []configrepo.Scope{
+		{ID: mustID(testScopeID), Kind: configrepo.KindUser, OwnerUserID: s.UserID, Head: &head, CanPublish: true},
+		{ID: tenant.ID{0xc4}, Kind: configrepo.KindTenant},
+	}, nil
+}
+
+func (f *fakeConfig) Upload(_ context.Context, s tenant.Scope, scopeID tenant.ID, bundle io.Reader) (configrepo.Staged, error) {
+	f.calls, f.scopes, f.scopeID = append(f.calls, "Upload"), append(f.scopes, s), scopeID
+	f.bundle, f.readErr = nil, nil
+	f.bundle, f.readErr = io.ReadAll(bundle)
+	if f.failWith != nil {
+		return configrepo.Staged{}, f.failWith
+	}
+	if f.readErr != nil {
+		return configrepo.Staged{}, f.readErr
+	}
+	return configrepo.Staged{Commit: testCommit, ManifestHash: testManifest, PolicyVersion: "1", Files: 3, StagedAt: configAt}, nil
+}
+
+func (f *fakeConfig) Publish(_ context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.PublishInput) (configrepo.Revision, bool, error) {
+	f.calls, f.scopes, f.mutation, f.input = append(f.calls, "Publish"), append(f.scopes, s), m, in
+	if f.failWith != nil {
+		return configrepo.Revision{}, false, f.failWith
+	}
+	rev := f.revision()
+	if in.ExpectedParent == (tenant.ID{}) {
+		rev.Seq, rev.ParentID = 1, tenant.ID{}
+	}
+	return rev, f.replayed, nil
+}
+
+func (f *fakeConfig) ListRevisions(_ context.Context, s tenant.Scope, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error) {
+	f.calls, f.scopes, f.scopeID, f.after, f.limit = append(f.calls, "ListRevisions"), append(f.scopes, s), scopeID, after, limit
+	if f.failWith != nil {
+		return nil, tenant.ID{}, f.failWith
+	}
+	return []configrepo.Revision{f.revision()}, f.next, nil
+}
+
+func newConfigRouter(t *testing.T) (http.Handler, *fakeConfig, *fakeIdentity, *http.Cookie) {
+	t.Helper()
+	fake, config := newFakeIdentity(), &fakeConfig{}
+	fake.sessions[testToken] = fake.principal()
+	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Config: config, Policy: authz.RolePolicy{}})
+	return router, config, fake, &http.Cookie{Name: loopbackCookieName, Value: testToken}
+}
+
+// upload sends a body as a bundle.
+func upload(h http.Handler, cookie *http.Cookie, path string, body io.Reader, contentType string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, body)
+	if contentType != "" {
+		r.Header.Set("Content-Type", contentType)
+	}
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+const bundlePath = "/v1/config/scopes/" + testScopeID + "/bundles"
+
+func TestConfigNeedsASessionAndAStore(t *testing.T) {
+	router, config, _, cookie := newConfigRouter(t)
+	for _, req := range []request{
+		{method: http.MethodGet, path: "/v1/config/scopes"},
+		{method: http.MethodGet, path: "/v1/config/revisions?scopeId=" + testScopeID},
+		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey},
+		{method: http.MethodPost, path: bundlePath, body: "x"},
+	} {
+		wantError(t, do(router, req), http.StatusUnauthorized, "unauthenticated")
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached without a session: %v", config.calls)
+	}
+	// From another origin a browser's request is refused.
+	rec := do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie,
+		header: map[string]string{"Idempotency-Key": testKey, "Sec-Fetch-Site": "cross-site"}})
+	wantError(t, rec, http.StatusForbidden, "cross_origin_rejected")
+
+	// A server without a configuration store has none of the paths.
+	fake := newFakeIdentity()
+	fake.sessions[testToken] = fake.principal()
+	bare := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Policy: authz.RolePolicy{}})
+	for _, req := range []request{
+		{method: http.MethodGet, path: "/v1/config/scopes", cookie: cookie},
+		{method: http.MethodGet, path: "/v1/config/revisions", cookie: cookie},
+		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey, cookie: cookie},
+		{method: http.MethodPost, path: bundlePath, body: "x", cookie: cookie},
+	} {
+		wantError(t, do(bare, req), http.StatusNotFound, "not_found")
+	}
+}
+
+func TestListConfigScopes(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	rec := do(router, request{method: http.MethodGet, path: "/v1/config/scopes", cookie: cookie})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	var got configScopeList
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 2 || got.Items[0].ID != testScopeID || got.Items[0].Kind != "user" || !got.Items[0].CanPublish ||
+		got.Items[0].Head == nil || got.Items[0].Head.ID != testRevisionID ||
+		got.Items[1].Kind != "tenant" || got.Items[1].CanPublish || got.Items[1].Head != nil {
+		t.Fatalf("scopes: %s", rec.Body)
+	}
+	// Whose scope it is is not said: it is the caller's or nobody's.
+	if strings.Contains(rec.Body.String(), "owner") {
+		t.Fatalf("the answer names an owner: %s", rec.Body)
+	}
+	// The tenant and the actor are the session's.
+	if want := fake.principal().Scope(); len(config.scopes) != 1 || config.scopes[0] != want {
+		t.Fatalf("scope = %+v, want %+v", config.scopes, want)
+	}
+}
+
+func TestUploadConfigBundle(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	bundle := append([]byte("# v2 git bundle\n"), bytes.Repeat([]byte{0, 1, 2, 0xff}, 40<<10)...) // 160 KiB: more than a JSON body may be
+	rec := upload(router, cookie, bundlePath, bytes.NewReader(bundle), "application/octet-stream")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	var got configUploadView
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.GitCommit != testCommit || got.ManifestHash != testManifest || got.PolicyVersion != "1" || got.Files != 3 ||
+		!got.ExpiresAt.Equal(configAt.Add(configrepo.StagingTTL)) {
+		t.Fatalf("receipt: %s", rec.Body)
+	}
+	if !bytes.Equal(config.bundle, bundle) || config.scopeID != mustID(testScopeID) || config.scopes[0] != fake.principal().Scope() {
+		t.Fatalf("the store got %d bytes for scope %x", len(config.bundle), config.scopeID)
+	}
+
+	// Anything else that is large is still cut at the limit for JSON.
+	big := `{"scopeId":"` + strings.Repeat("a", maxBodyBytes) + `"}`
+	rec = do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: big, cookie: cookie, header: withKey})
+	wantError(t, rec, http.StatusBadRequest, "invalid_request")
+	// So is a path that only looks like the upload's.
+	for _, path := range []string{"/v1/projects?x=/v1/config/scopes/a/bundles", "/v1/config/scopes/" + testScopeID + "/bundles/x"} {
+		rec = upload(router, cookie, path, strings.NewReader(big), "application/json")
+		if rec.Code == http.StatusCreated || len(config.calls) != 1 {
+			t.Fatalf("%s: status %d, store calls %v", path, rec.Code, config.calls)
+		}
+	}
+
+	// A bundle past the store's limit is the store's to refuse: the HTTP
+	// layer lets through a little more than that limit, and no more.
+	config.calls = nil
+	rec = upload(router, cookie, bundlePath, io.LimitReader(zeroReader{}, configrepo.MaxBundleBytes+1), "application/octet-stream")
+	if rec.Code != http.StatusCreated || len(config.bundle) != configrepo.MaxBundleBytes+1 {
+		t.Fatalf("one byte over the store's limit: status %d, %d bytes reached the store", rec.Code, len(config.bundle))
+	}
+	rec = upload(router, cookie, bundlePath, io.LimitReader(zeroReader{}, configrepo.MaxBundleBytes+maxBodyBytes+1), "application/octet-stream")
+	var tooLarge *http.MaxBytesError
+	if !errors.As(config.readErr, &tooLarge) || len(config.bundle) != configrepo.MaxBundleBytes+maxBodyBytes {
+		t.Fatalf("past the HTTP limit: read %d bytes, err %v", len(config.bundle), config.readErr)
+	}
+	wantError(t, rec, http.StatusRequestEntityTooLarge, "bundle_too_large")
+
+	for name, tt := range map[string]struct {
+		path, contentType string
+		status            int
+		code              string
+	}{
+		"JSON instead of a bundle":   {bundlePath, "application/json", http.StatusBadRequest, "invalid_request"},
+		"no content type":            {bundlePath, "", http.StatusBadRequest, "invalid_request"},
+		"a content type that is not": {bundlePath, "application/", http.StatusBadRequest, "invalid_request"},
+		"a scope id that is not one": {"/v1/config/scopes/main/bundles", "application/octet-stream", http.StatusNotFound, "not_found"},
+	} {
+		config.calls = nil
+		wantError(t, upload(router, cookie, tt.path, strings.NewReader("x"), tt.contentType), tt.status, tt.code)
+		if len(config.calls) != 0 {
+			t.Fatalf("%s: the store was reached", name)
+		}
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+func TestPublishConfig(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	rec := do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || rec.Header().Get(replayedHeader) != "" {
+		t.Fatalf("status = %d, replayed %q (%s)", rec.Code, rec.Header().Get(replayedHeader), rec.Body)
+	}
+	var got configPublishView
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	rev := got.Revision
+	sig, err := base64.StdEncoding.DecodeString(rev.Signature)
+	if got.ID != testRevisionID || got.Status != "published" || len(got.TraceID) != 32 ||
+		rev.ID != testRevisionID || rev.ScopeID != testScopeID || rev.Seq != 2 || rev.Parent != testParentID ||
+		rev.GitCommit != testCommit || rev.ManifestHash != testManifest || rev.PolicyVersion != "1" ||
+		!strings.HasPrefix(rev.KeyID, "sha256:") || err != nil || len(sig) != 64 || !rev.CreatedAt.Equal(configAt) {
+		t.Fatalf("answer: %s", rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"createdAt":"2026-12-20T09:00:00Z"`) {
+		t.Fatalf("createdAt is not in UTC: %s", rec.Body)
+	}
+	want := configrepo.PublishInput{ScopeID: mustID(testScopeID), ExpectedParent: mustID(testParentID), ManifestHash: testManifest, GitCommit: testCommit}
+	if config.input != want || config.scopes[0] != fake.principal().Scope() {
+		t.Fatalf("input = %+v", config.input)
+	}
+	if config.mutation.Key != testKey || config.mutation.Method != http.MethodPost || config.mutation.Path != "/v1/config/revisions" ||
+		config.mutation.BodyHash == ([32]byte{}) {
+		t.Fatalf("mutation = %+v", config.mutation)
+	}
+
+	// The first revision of a scope: no parent expected, none in the answer.
+	rec = do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: firstBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || config.input.ExpectedParent != (tenant.ID{}) || strings.Contains(rec.Body.String(), `"parent"`) {
+		t.Fatalf("first revision: status %d, %s", rec.Code, rec.Body)
+	}
+	// A replay says that it is one.
+	config.replayed = true
+	rec = do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || rec.Header().Get(replayedHeader) != "true" {
+		t.Fatalf("replay: status %d, header %q", rec.Code, rec.Header().Get(replayedHeader))
+	}
+
+	config.calls = nil
+	for name, tt := range map[string]struct {
+		body   string
+		header map[string]string
+	}{
+		"no body":                        {"", withKey},
+		"not JSON":                       {"{", withKey},
+		"a field that is not there":      {strings.Replace(publishBody, `{`, `{"tenantId":"`+testOrgID+`",`, 1), withKey},
+		"a scope id that is not one":     {strings.Replace(publishBody, testScopeID, "mine", 1), withKey},
+		"a parent that is not an id":     {strings.Replace(publishBody, testParentID, "HEAD", 1), withKey},
+		"two documents":                  {publishBody + publishBody, withKey},
+		"a parent that is null":          {strings.Replace(publishBody, `"`+testParentID+`"`, "null", 1), withKey},
+		"no parent at all":               {strings.Replace(publishBody, `"expectedParent":"`+testParentID+`",`, "", 1), withKey},
+		"no commit":                      {strings.Replace(publishBody, `,"gitCommit":"`+testCommit+`"`, "", 1), withKey},
+		"no manifest hash":               {strings.Replace(publishBody, `"manifestHash":"`+testManifest+`",`, "", 1), withKey},
+		"nothing":                        {`{}`, withKey},
+		"the wrong type for gitCommit":   {strings.Replace(publishBody, `"`+testCommit+`"`, "1", 1), withKey},
+		"the wrong type for the hash":    {strings.Replace(publishBody, `"`+testManifest+`"`, "[]", 1), withKey},
+		"a scope id that is not a value": {strings.Replace(publishBody, `"`+testScopeID+`"`, "{}", 1), withKey},
+	} {
+		rec := do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: tt.body, cookie: cookie, header: tt.header})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d (%s)", name, rec.Code, rec.Body)
+		}
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached by invalid requests: %v", config.calls)
+	}
+}
+
+func TestListRevisions(t *testing.T) {
+	router, config, _, cookie := newConfigRouter(t)
+	config.next = mustID(testParentID)
+	rec := do(router, request{method: http.MethodGet, path: "/v1/config/revisions?scopeId=" + testScopeID + "&limit=1", cookie: cookie})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	var got configRevisionList
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 1 || got.Items[0].ID != testRevisionID || got.NextCursor == "" || config.scopeID != mustID(testScopeID) || config.limit != 1 {
+		t.Fatalf("list: %s; scope %x limit %d", rec.Body, config.scopeID, config.limit)
+	}
+	// The cursor of a page is what the next request sends back.
+	config.next = tenant.ID{}
+	rec = do(router, request{method: http.MethodGet, path: "/v1/config/revisions?scopeId=" + testScopeID + "&cursor=" + got.NextCursor, cookie: cookie})
+	if rec.Code != http.StatusOK || config.after != mustID(testParentID) || strings.Contains(rec.Body.String(), "nextCursor") {
+		t.Fatalf("second page: status %d, after %x, %s", rec.Code, config.after, rec.Body)
+	}
+	// Without a scope the caller's own is meant.
+	rec = do(router, request{method: http.MethodGet, path: "/v1/config/revisions", cookie: cookie})
+	if rec.Code != http.StatusOK || config.scopeID != (tenant.ID{}) {
+		t.Fatalf("no scope: status %d, scope %x", rec.Code, config.scopeID)
+	}
+	config.calls = nil
+	for _, query := range []string{"scopeId=mine", "scopeId=" + testScopeID + "&limit=0", "scopeId=" + testScopeID + "&limit=101", "scopeId=" + testScopeID + "&cursor=!!"} {
+		rec := do(router, request{method: http.MethodGet, path: "/v1/config/revisions?" + query, cookie: cookie})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d", query, rec.Code)
+		}
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached by invalid requests: %v", config.calls)
+	}
+}
+
+// What the store refuses, and how the API says so.
+func TestConfigErrors(t *testing.T) {
+	router, config, _, cookie := newConfigRouter(t)
+	secret := "ghp_" + strings.Repeat("x", 36)
+	rejection := &configrepo.RejectedError{Violations: []configrepo.Violation{
+		{Rule: "secret.github-pat", Path: "codex/config.toml", Line: 3},
+		{Rule: "path.secret_name", Path: "codex/auth.json"},
+		{Rule: "manifest.missing"},
+	}}
+	for name, tt := range map[string]struct {
+		err       error
+		status    int
+		code      string
+		retryable bool
+	}{
+		"built on a stale head":      {configrepo.ErrParentMismatch, http.StatusConflict, "parent_mismatch", false},
+		"a commit that is not there": {configrepo.ErrUnknownCommit, http.StatusUnprocessableEntity, "unknown_commit", false},
+		"another manifest":           {configrepo.ErrManifestMismatch, http.StatusUnprocessableEntity, "manifest_mismatch", false},
+		"the rules changed":          {configrepo.ErrPolicyChanged, http.StatusUnprocessableEntity, "policy_changed", false},
+		"too large":                  {configrepo.ErrTooLarge, http.StatusRequestEntityTooLarge, "bundle_too_large", false},
+		"cut short":                  {errors.Join(configrepo.ErrIncomplete, errors.New("read tcp: "+secret)), http.StatusBadRequest, "invalid_request", true},
+		"the rules are broken":       {rejection, http.StatusUnprocessableEntity, "config_rejected", false},
+		"the scan could not be done": {configrepo.ErrScanner, http.StatusServiceUnavailable, "unavailable", true},
+		"the scan failed, wrapped":   {errors.Join(configrepo.ErrScanner, errors.New("gitleaks: "+secret)), http.StatusServiceUnavailable, "unavailable", true},
+		"not allowed":                {authz.ErrForbidden, http.StatusForbidden, "forbidden", false},
+		"not there":                  {tenant.ErrNotFound, http.StatusNotFound, "not_found", false},
+		"the key was used":           {tenant.ErrKeyReused, http.StatusConflict, "idempotency_key_reused", false},
+		"a bad field":                {&tenant.InputError{Field: "gitCommit", Reason: "must be a commit id"}, http.StatusBadRequest, "invalid_request", false},
+		"git failed":                 {errors.New("git index-pack: fatal: " + secret), http.StatusServiceUnavailable, "unavailable", true},
+	} {
+		config.failWith = tt.err
+		for _, rec := range []*httptest.ResponseRecorder{
+			upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream"),
+			do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie, header: withKey}),
+		} {
+			body := wantError(t, rec, tt.status, tt.code)
+			if body.Retryable != tt.retryable {
+				t.Errorf("%s: retryable = %v", name, body.Retryable)
+			}
+			// What went wrong inside is for the log, not the answer.
+			if strings.Contains(rec.Body.String(), secret) || strings.Contains(rec.Body.String(), "index-pack") {
+				t.Errorf("%s: the answer repeats the error: %s", name, rec.Body)
+			}
+			if tt.err == rejection {
+				if len(body.Violations) != 3 || body.Violations[0] != rejection.Violations[0] || body.Violations[2].Path != "" {
+					t.Errorf("violations: %s", rec.Body)
+				}
+			} else if strings.Contains(rec.Body.String(), "violations") {
+				t.Errorf("%s: violations in the answer: %s", name, rec.Body)
+			}
+		}
+	}
+}

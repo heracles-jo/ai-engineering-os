@@ -68,20 +68,37 @@ type configUploadView struct {
 	ExpiresAt     time.Time `json:"expiresAt"`
 }
 
+// configPublishView is the draft contract's acknowledgement of a command
+// (id, status, traceId) with the revision the command made.
+type configPublishView struct {
+	ID       string             `json:"id"`
+	Status   string             `json:"status"`
+	TraceID  string             `json:"traceId,omitempty"`
+	Revision configRevisionView `json:"revision"`
+}
+
+// Every field is required by the contract. Pointers tell a field that was
+// left out, or sent as null, from an empty one: an empty expectedParent
+// means "the scope has no revision yet", and that must be said, not implied.
 type configPublishRequest struct {
-	ScopeID        string `json:"scopeId"`
-	ExpectedParent string `json:"expectedParent"`
-	ManifestHash   string `json:"manifestHash"`
-	GitCommit      string `json:"gitCommit"`
+	ScopeID        *string `json:"scopeId"`
+	ExpectedParent *string `json:"expectedParent"`
+	ManifestHash   *string `json:"manifestHash"`
+	GitCommit      *string `json:"gitCommit"`
 }
 
 func newConfigRevisionView(r configrepo.Revision) configRevisionView {
-	return configRevisionView{
+	view := configRevisionView{
 		ID: tenant.FormatID(r.ID), TenantID: tenant.FormatID(r.TenantID), ScopeID: tenant.FormatID(r.ScopeID),
-		Seq: r.Seq, Parent: tenant.FormatID(r.ParentID), GitCommit: r.GitCommit, ManifestHash: r.ManifestHash,
+		Seq: r.Seq, GitCommit: r.GitCommit, ManifestHash: r.ManifestHash,
 		PolicyVersion: r.PolicyVersion, KeyID: r.KeyID, Signature: base64.StdEncoding.EncodeToString(r.Signature),
 		CreatedBy: tenant.FormatID(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
 	}
+	// The first revision has no parent, and says so by saying nothing.
+	if r.ParentID != (tenant.ID{}) {
+		view.Parent = tenant.FormatID(r.ParentID)
+	}
+	return view
 }
 
 // isBundleUpload reports whether r is an upload of a configuration bundle,
@@ -112,7 +129,7 @@ func (h *handler) listConfigScopes(w http.ResponseWriter, r *http.Request) {
 // uploadConfigBundle receives a Git bundle with one commit. The commit is
 // checked and, if it passes, waits to be published.
 func (h *handler) uploadConfigBundle(w http.ResponseWriter, r *http.Request) {
-	scopeID, ok := parseID(chi.URLParam(r, "scopeId"))
+	scopeID, ok := parseID(chi.URLParam(r, "id"))
 	if !ok {
 		writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
 		return
@@ -146,14 +163,18 @@ func (h *handler) publishConfig(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	scopeID, ok := parseID(req.ScopeID)
+	if req.ScopeID == nil || req.ExpectedParent == nil || req.ManifestHash == nil || req.GitCommit == nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "scopeId, expectedParent, manifestHash and gitCommit are required.", false)
+		return
+	}
+	scopeID, ok := parseID(*req.ScopeID)
 	if !ok {
 		writeError(w, r, http.StatusBadRequest, "invalid_request", "scopeId must be an id.", false)
 		return
 	}
-	in := configrepo.PublishInput{ScopeID: scopeID, ManifestHash: req.ManifestHash, GitCommit: req.GitCommit}
-	if req.ExpectedParent != "" {
-		if in.ExpectedParent, ok = parseID(req.ExpectedParent); !ok {
+	in := configrepo.PublishInput{ScopeID: scopeID, ManifestHash: *req.ManifestHash, GitCommit: *req.GitCommit}
+	if *req.ExpectedParent != "" {
+		if in.ExpectedParent, ok = parseID(*req.ExpectedParent); !ok {
 			writeError(w, r, http.StatusBadRequest, "invalid_request", "expectedParent must be a revision id, or empty for the first revision.", false)
 			return
 		}
@@ -166,14 +187,26 @@ func (h *handler) publishConfig(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	writeCreated(w, newConfigRevisionView(revision), replayed)
+	if replayed {
+		w.Header().Set(replayedHeader, "true")
+	}
+	traceID, _ := r.Context().Value(traceKey).(string)
+	// 202 is the draft contract's answer to a command. Nothing is left to
+	// wait for: the revision is published when this is sent.
+	writeJSON(w, http.StatusAccepted, configPublishView{
+		ID: tenant.FormatID(revision.ID), Status: "published", TraceID: traceID, Revision: newConfigRevisionView(revision),
+	})
 }
 
 func (h *handler) listRevisions(w http.ResponseWriter, r *http.Request) {
-	scopeID, ok := parseID(r.URL.Query().Get("scopeId"))
-	if !ok {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "scopeId must be an id.", false)
-		return
+	// Without a scope the caller's own is listed.
+	var scopeID tenant.ID
+	if raw := r.URL.Query().Get("scopeId"); raw != "" {
+		var ok bool
+		if scopeID, ok = parseID(raw); !ok {
+			writeError(w, r, http.StatusBadRequest, "invalid_request", "scopeId must be an id.", false)
+			return
+		}
 	}
 	after, limit, ok := parsePage(w, r)
 	if !ok {

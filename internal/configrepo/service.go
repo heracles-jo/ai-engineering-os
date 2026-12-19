@@ -410,7 +410,8 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 
 // ListRevisions returns revisions of a scope, newest first: up to limit of
 // those older than the revision after (zero for the newest). next is the
-// revision to pass as after for the following page, zero on the last.
+// revision to pass as after for the following page, zero on the last. A
+// zero scopeID is the caller's own scope.
 func (s *Service) ListRevisions(ctx context.Context, scope tenant.Scope, scopeID, after tenant.ID, limit int) (items []Revision, next tenant.ID, err error) {
 	if limit < 1 || limit > tenant.MaxPageSize {
 		return nil, tenant.ID{}, &tenant.InputError{Field: "limit", Reason: "is out of range"}
@@ -424,7 +425,19 @@ func (s *Service) ListRevisions(ctx context.Context, scope tenant.Scope, scopeID
 		if err := authz.Check(s.policy, role, authz.ConfigRead); err != nil {
 			return err
 		}
-		if _, err := loadScope(ctx, tx, scope, scopeID); err != nil {
+		if scopeID == (tenant.ID{}) {
+			// The caller's own scope. It is made when the scopes are
+			// first listed; until then it has no revisions.
+			err := tx.QueryRow(ctx,
+				`SELECT id FROM config_scopes WHERE tenant_id = $1 AND kind = 'user' AND owner_user_id = $2`,
+				scope.TenantID, scope.UserID).Scan(&scopeID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("configrepo: read the caller's scope: %w", err)
+			}
+		} else if _, err := loadScope(ctx, tx, scope, scopeID); err != nil {
 			return err
 		}
 		var cursor any

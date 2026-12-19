@@ -265,6 +265,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var input *identity.InputError
 	var tenantInput *tenant.InputError
 	var rejection *configrepo.RejectedError
+	var bodyTooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &input):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", input.Field+" "+input.Reason+".", false)
@@ -300,8 +301,10 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnprocessableEntity, "manifest_mismatch", "manifestHash is not the SHA-256 of the manifest in the commit.", false)
 	case errors.Is(err, configrepo.ErrPolicyChanged):
 		writeError(w, r, http.StatusUnprocessableEntity, "policy_changed", "The rules changed since the commit was checked. Upload its bundle again.", false)
-	case errors.Is(err, configrepo.ErrTooLarge):
+	case errors.Is(err, configrepo.ErrTooLarge), errors.As(err, &bodyTooLarge):
 		writeError(w, r, http.StatusRequestEntityTooLarge, "bundle_too_large", "The bundle is larger than the limit.", false)
+	case errors.Is(err, configrepo.ErrIncomplete):
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "The bundle did not arrive whole. Send it again.", true)
 	case errors.Is(err, identity.ErrInvalidSetupCode):
 		writeError(w, r, http.StatusUnauthorized, "invalid_setup_code", "The setup code is invalid, expired or already used.", false)
 	case errors.Is(err, identity.ErrInvalidCredentials):
