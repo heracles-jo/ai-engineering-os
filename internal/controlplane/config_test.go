@@ -202,10 +202,15 @@ func TestUploadConfigBundle(t *testing.T) {
 		t.Fatalf("the store got %d bytes for scope %x", len(config.bundle), config.scopeID)
 	}
 
-	// Anything else that is large is still cut at the limit for JSON.
-	big := `{"scopeId":"` + strings.Repeat("a", maxBodyBytes) + `"}`
+	// Anything else that is large is still cut at the limit for JSON: a
+	// request that would be accepted whole is refused when it is padded
+	// past the limit.
+	big := publishBody + strings.Repeat(" ", maxBodyBytes)
 	rec = do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: big, cookie: cookie, header: withKey})
 	wantError(t, rec, http.StatusBadRequest, "invalid_request")
+	if len(config.calls) != 1 {
+		t.Fatalf("a JSON body past the limit reached the store: %v", config.calls)
+	}
 	// So is a path that only looks like the upload's.
 	for _, path := range []string{"/v1/projects?x=/v1/config/scopes/a/bundles", "/v1/config/scopes/" + testScopeID + "/bundles/x"} {
 		rec = upload(router, cookie, path, strings.NewReader(big), "application/json")

@@ -132,6 +132,48 @@ func TestOpenRefusesAGitleaksThatDoesNotWork(t *testing.T) {
 	})
 }
 
+// Whatever gitleaks does that is not "clean" or "found these", the scan is
+// an error. The report alone is not believed, nor the exit status alone.
+func TestGitleaksThatMisbehaves(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(dir, "a.txt")
+	for name, tt := range map[string]struct {
+		script string
+		want   int // findings; -1 for an error
+	}{
+		"clean":                         {"echo '[]'; exit 0", 0},
+		"one finding":                   {`echo '[{"RuleID":"r","File":"` + inside + `","StartLine":2}]'; exit 3`, 1},
+		"an empty report and a failure": {"echo '[]'; exit 1", -1},
+		"an empty report, exit 2":       {"echo '[]'; exit 2", -1},
+		"findings and exit 0":           {`echo '[{"RuleID":"r","File":"` + inside + `","StartLine":2}]'; exit 0`, -1},
+		"findings and a failure":        {`echo '[{"RuleID":"r","File":"` + inside + `","StartLine":2}]'; exit 1`, -1},
+		"exit 3 and nothing found":      {"echo '[]'; exit 3", -1},
+		"no report":                     {"exit 0", -1},
+		"a report that is not JSON":     {"echo 'no leaks found'; exit 0", -1},
+		"a finding somewhere else":      {`echo '[{"RuleID":"r","File":"/etc/passwd","StartLine":1}]'; exit 3`, -1},
+		"a finding above the directory": {`echo '[{"RuleID":"r","File":"` + dir + `/../x","StartLine":1}]'; exit 3`, -1},
+		"killed":                        {"kill -9 $$", -1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), "gitleaks")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tt.script+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
+			found, err := g.scan(context.Background(), dir)
+			switch {
+			case tt.want == -1 && !errors.Is(err, ErrScanner):
+				t.Fatalf("got %d findings, %v; want ErrScanner", len(found), err)
+			case tt.want >= 0 && (err != nil || len(found) != tt.want):
+				t.Fatalf("got %d findings, %v; want %d", len(found), err, tt.want)
+			}
+		})
+	}
+}
+
 func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 	work := t.TempDir()
 	g, err := findGitleaks(filepath.Join(work, "scanner"))

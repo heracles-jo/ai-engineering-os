@@ -368,6 +368,22 @@ func TestPublishIsCompareAndSwap(t *testing.T) {
 			t.Fatalf("a stale publish, %s: %v", name, err)
 		}
 	}
+	// The other half of the comparison: a commit that is built on the
+	// head, from a client that believes the head is something else. The
+	// client's belief is what expectedParent states, and it must be right.
+	pc3 := newClient(t)
+	pc3.git("pull", "--quiet", pc1.dir, "main")
+	pc3.revision(map[string]string{"a.md": "from a third machine\n"})
+	onHead, err := f.store.Receive(ctx, key, second.GitCommit, bytes.NewReader(pc3.bundle(second.GitCommit)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, parent := range map[string]tenant.ID{"an older revision": first.ID, "no revision": {}, "not a revision": own.ID} {
+		in := PublishInput{ScopeID: own.ID, ExpectedParent: parent, ManifestHash: onHead.ManifestHash, GitCommit: onHead.Commit}
+		if _, _, err := f.svc.Publish(ctx, alice, mutation(in), in); !errors.Is(err, ErrParentMismatch) {
+			t.Fatalf("a commit on the head, expecting %s: %v", name, err)
+		}
+	}
 	// Nothing changed: the head is the first machine's revision.
 	got := f.revisions(alice, own.ID)
 	if len(got) != 2 || got[0].ID != second.ID {
@@ -803,7 +819,7 @@ func TestRevisionsAreImmutableInTheDatabase(t *testing.T) {
 }
 
 // The database decides the head. A repository whose branch disagrees is put
-// right by the next publication.
+// right by the next publication, which never reads the branch.
 func TestTheRepositoryFollowsTheDatabase(t *testing.T) {
 	f := setup(t)
 	alice := f.user("alice")

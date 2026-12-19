@@ -356,11 +356,6 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		case staged.Parent != headCommit:
 			return Revision{}, ErrParentMismatch
 		}
-		// The repository's branch follows the database. If an earlier
-		// publication stopped between the two, it is put right here.
-		if err := s.store.SetHead(ctx, key, headCommit); err != nil {
-			return Revision{}, err
-		}
 		// The objects go in before the row: a revision in the database
 		// always has its commit in the repository.
 		if err := s.store.Promote(ctx, key, staged); err != nil {
@@ -398,8 +393,9 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		return Revision{}, false, err
 	}
 	if !replayed {
-		// The database has the revision. The branch is moved to it now;
-		// if that fails the next upload or publication moves it.
+		// The database has the revision, and the database decides the
+		// head. The repository's branch is moved to it now, wherever it
+		// was; if that fails, the next publication moves it.
 		if err := s.store.SetHead(ctx, key, rev.GitCommit); err != nil {
 			s.log.Warn("the repository's branch was not moved to the new revision", "scope", tenant.FormatID(in.ScopeID), "error", err.Error())
 		}
