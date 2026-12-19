@@ -8,7 +8,7 @@
 | `test_integration_verbose.txt` | `mise exec -- bash scripts/test-integration.sh -v` | exit 0, 테스트별 PASS |
 | `make_check_local.txt` | `mise exec -- make check` | exit 0 |
 | `mutation_check.txt` | migration의 규칙을 하나씩 약화시킨 뒤 통합 테스트 실행 | 7건 모두 테스트 실패로 검출, 원본 복원 확인 |
-| `ci_run.txt` | PR의 GitHub Actions run | PR 생성 후 기록 |
+| `ci_run.txt` | PR #3의 GitHub Actions run 50449460588 | Linux amd64(`make check`, `make test-integration`)와 macOS arm64 success |
 
 ## 통합 테스트가 확인하는 것
 - 접속 role은 table 소유자가 아니고 superuser도 `BYPASSRLS`도 아니며 `public` schema에 객체를 만들 수 없다.
@@ -21,6 +21,6 @@
 - migration은 up → down(0) → up이 되고 down 뒤 `public`에 table과 함수가 남지 않는다.
 
 ## 확인하지 않은 것
-- API·인증 경로(아직 없음), 백업 복원, 동시성 경합, Linux amd64 로컬 실행(CI에서만), 성능.
+- API·인증 경로(아직 없음), 백업 복원, 동시성 경합, 성능. Linux amd64는 CI runner에서만 실행했다.
 - 변형 검사는 7건뿐이며 정책 전체를 망라하지 않는다. 검사 스크립트는 저장소에 없다.
 - 독립 reviewer 검토 없음. 모두 자체 검증이다.
