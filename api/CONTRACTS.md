@@ -1,9 +1,9 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 14개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. 나머지 REST operation과 Worker stream, event는 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 14개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.5.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.6.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |
 
@@ -34,8 +34,32 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - 응답은 Worker 기록, client 인증서(7일), 신뢰할 CA 인증서들이다. 모두 공개 정보다. private key는 계약 어디에도 없다(계약 테스트가 `Worker`와 `WorkerCredential`에 key로 보이는 필드를 금지한다).
 - 모르는·만료된·이미 쓴 code는 구분 없이 401 `invalid_enrollment_code`. 인증서를 받은 적 있는 key는 409 `public_key_reused`. 서버가 거절한 요청은 code를 쓰지 않는다. 서버가 등록을 끝낸 뒤 응답만 잃은 경우에는 code가 쓰인 것이다: 그 Worker를 폐기하고 새 code와 새 key로 다시 등록한다.
 - `listWorkers`는 member에게 자기 Worker를, owner·admin에게 tenant의 모든 Worker를 준다. `revokeWorker`도 같은 범위이고, 범위 밖의 Worker는 404다. 폐기는 되돌릴 수 없다.
-- `Worker.connected`는 Worker stream이 구현될 때까지(P1-001B) 항상 `false`다.
+- `Worker.connected`는 Worker가 지금 stream을 쥐고 있는지다: 폐기되지 않았고, stream이 닫히지 않았고, 마지막 heartbeat가 60초 안이다. `lastSeenAt`은 마지막 heartbeat 시각이고 `protocolVersion`·`workerVersion`·`osArch`·`capabilityIds`는 Worker가 마지막으로 접속할 때 스스로 밝힌 값이다(주장이지 사실이 아니다). 한 번도 접속하지 않은 Worker에는 이 다섯 필드가 없다.
+- `createWorkerEnrollmentCode`의 응답에 `serverFingerprint`가 있으면 code와 함께 Worker에 준다. gateway가 스스로 만든 인증서의 fingerprint이고 비밀이 아니다. gateway가 공인 인증서를 쓰거나 gateway가 없으면 이 필드는 없다.
 - CA 없이 띄운 서버에는 이 네 operation이 없다(404).
+
+## Worker gateway와 stream (ADR-013)
+- gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3만 받는다. 여기서 되는 것은 둘뿐이다: `enrollWorker`(`POST /v1/workers/enroll`)와 gRPC `engineering.worker.v1.WorkerGateway/Connect`. 나머지 REST path는 404다.
+- Worker는 서버를 먼저 확인한다. 등록할 때 `serverFingerprint`를 받았으면 그 fingerprint의 인증서만 받아들이고(어떤 CA가 보증해도 다른 인증서는 거부), 받지 않았으면 system의 root로 이름을 검증한다. 확인에 실패하면 code도 인증서도 보내지 않는다.
+- `Connect`는 client 인증서가 있어야 한다. 인증서는 stream을 열 때와 heartbeat마다 다시 판정한다.
+- 첫 message는 `Hello`이고 10초 안에 와야 한다. 모든 message의 `scope`는 인증서의 tenant·Worker와 같아야 하고, `seq`는 1 이상에서 시작해 늘기만 한다. gateway는 `Hello`와 모든 `Heartbeat`에 `Ack`로 답한다.
+- Worker는 15초마다 heartbeat를 보낸다. gateway는 60초 동안 heartbeat가 없으면 stream을 닫는다. Worker는 heartbeat 두 번에 답이 없으면 연결이 죽은 것으로 보고 다시 접속한다.
+- 한 Worker의 stream은 하나다. 새 stream이 열리면 이전 stream은 다음 heartbeat에서 끝난다.
+- stream이 끝날 때의 gRPC status:
+
+| status | 뜻 | Worker가 할 일 |
+|---|---|---|
+| `Unauthenticated` | client 인증서가 없거나 받아들여지지 않는다(폐기, 만료, 소유자가 tenant를 떠남). 이유는 응답에 없고 서버 log에 있다 | 멈춘다. 다시 등록해야 한다 |
+| `PermissionDenied` | `scope`가 인증서와 다르다 | 멈춘다 |
+| `FailedPrecondition` | `Hello.protocol_version`을 gateway가 지원하지 않는다 | 멈춘다. build를 맞춘다 |
+| `InvalidArgument` | 순서나 형식이 틀렸다(첫 message가 `Hello`가 아님, `seq`가 늘지 않음, `Result`처럼 아직 없는 것) | 멈춘다 |
+| `DeadlineExceeded` | `Hello`나 heartbeat가 제때 오지 않았다 | 다시 접속 |
+| `ResourceExhausted` | message가 64 KiB를 넘거나, heartbeat가 앞의 것에서 5초도 안 되어 왔다 | 다시 접속 |
+| `Aborted` | 같은 Worker의 새 stream이 이 stream을 대신했다 | 다시 접속(같은 key로 두 process가 돌고 있는지 확인) |
+| `Unavailable` | gateway가 지금 기록을 읽거나 쓸 수 없다 | 다시 접속 |
+
+- 재접속 간격은 1초에서 시작해 두 배씩 60초까지 늘고(±20%), stream이 한 번 받아들여지면 처음으로 돌아간다.
+- 아직 없는 것(P1-001D): 재접속 때 `seq`·`Ack`로 놓친 message를 다시 보내는 것, 인증서 자동 갱신, 바뀐 gateway fingerprint의 전달. `Assign`·`Result`·`Cancel`은 P3이다.
 
 ## Idempotency-Key (ADR-012)
 - 범위는 tenant, actor, method, path다. 값은 16–128자의 공백 없는 ASCII. 없거나 형식이 틀리면 400.

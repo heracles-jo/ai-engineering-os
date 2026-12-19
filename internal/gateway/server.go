@@ -1,0 +1,383 @@
+package gateway
+
+import (
+	"context"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
+
+	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
+)
+
+// Registry is what the gateway needs from the Worker registry.
+// *enrollment.Service implements it.
+type Registry interface {
+	VerifyPeer(ctx context.Context, cert *x509.Certificate) (enrollment.Peer, error)
+	OpenSession(ctx context.Context, peer enrollment.Peer, h enrollment.Hello) (int64, error)
+	Heartbeat(ctx context.Context, peer enrollment.Peer, epoch int64) error
+	CloseSession(ctx context.Context, peer enrollment.Peer, epoch int64) error
+}
+
+// Options configures a Server.
+type Options struct {
+	Registry Registry
+	Logger   *slog.Logger
+	// The timing defaults to the values of workerproto. Tests shorten it.
+	Lease                time.Duration
+	HelloTimeout         time.Duration
+	MinHeartbeatInterval time.Duration
+}
+
+// Server implements WorkerGateway.
+type Server struct {
+	workerv1.UnimplementedWorkerGatewayServer
+	registry     Registry
+	log          *slog.Logger
+	lease        time.Duration
+	helloTimeout time.Duration
+	minBeat      time.Duration
+	// streams counts the streams being served, for Drain.
+	streams atomic.Int64
+}
+
+// maxMessageBytes bounds one message of a Worker. Envelopes carry ids and
+// references, never logs or artifacts.
+const maxMessageBytes = 64 << 10
+
+// closeTimeout bounds recording the end of a stream, which happens after
+// the stream's own context is gone.
+const closeTimeout = 5 * time.Second
+
+// New returns a Server.
+func New(o Options) (*Server, error) {
+	if o.Registry == nil {
+		return nil, errors.New("gateway: a registry is required")
+	}
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	if o.Lease <= 0 {
+		o.Lease = workerproto.Lease
+	}
+	if o.HelloTimeout <= 0 {
+		o.HelloTimeout = workerproto.HelloTimeout
+	}
+	if o.MinHeartbeatInterval <= 0 {
+		o.MinHeartbeatInterval = workerproto.MinHeartbeatInterval
+	}
+	return &Server{registry: o.Registry, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout, minBeat: o.MinHeartbeatInterval}, nil
+}
+
+// GRPCServer returns a gRPC server that serves s.
+func (s *Server) GRPCServer() *grpc.Server {
+	server := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessageBytes))
+	workerv1.RegisterWorkerGatewayServer(server, s)
+	return server
+}
+
+// EnrollPath is the one REST operation the gateway listener serves: a
+// Worker that enrolls reaches the Control Plane through the listener whose
+// certificate it can check.
+const EnrollPath = "/v1/workers/enroll"
+
+// enrollTimeout bounds reading and answering one enrollment request. The
+// listener itself has no such deadline, because streams stay open.
+const enrollTimeout = 30 * time.Second
+
+// Handler serves the gateway listener: gRPC for the Worker stream, and
+// enrollment through api (the Control Plane's router). Nothing else of the
+// REST API is reachable here: it is for browsers with a session.
+func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc"):
+			grpcServer.ServeHTTP(w, r)
+		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:
+			deadline := time.Now().Add(enrollTimeout)
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(deadline)
+			_ = rc.SetWriteDeadline(deadline)
+			api.ServeHTTP(w, r)
+		default:
+			http.Error(w, "not found", http.StatusNotFound)
+		}
+	})
+}
+
+// HTTPServer returns the server of the gateway listener at addr. Start it
+// with ListenAndServeTLS("", ""): the certificate is in its configuration.
+// It has no read or write deadline of its own, because a Worker's stream
+// stays open; a stream ends when its lease does.
+func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool, api http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           Handler(s.GRPCServer(), api),
+		TLSConfig:         id.TLSConfig(clientCAs),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          log.New(errorLog{s.log}, "", 0),
+	}
+}
+
+// errorLog is where the HTTP server of the listener writes. A handshake or
+// HTTP/2 framing error is the client's doing and may quote what it sent:
+// those go to the debug level. Anything else, a panic in a handler above
+// all, is this server's fault and is logged as an error.
+type errorLog struct{ log *slog.Logger }
+
+func (e errorLog) Write(p []byte) (int, error) {
+	line := strings.TrimSpace(string(p))
+	if strings.HasPrefix(line, "http: TLS handshake error") || strings.HasPrefix(line, "http2: ") {
+		e.log.Debug("gateway connection", "error", line)
+	} else {
+		e.log.Error("gateway listener", "error", line)
+	}
+	return len(p), nil
+}
+
+// Drain waits until no stream is being served, or until ctx ends. A server
+// that stops calls it after closing the listener's connections and before
+// closing the database: each stream that ends records that its Worker is no
+// longer connected, and without that record the Worker would be shown as
+// connected until its lease ran out.
+func (s *Server) Drain(ctx context.Context) error {
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for s.streams.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("gateway: %d streams were still open: %w", s.streams.Load(), ctx.Err())
+		case <-tick.C:
+		}
+	}
+	return nil
+}
+
+type received struct {
+	msg *workerv1.WorkerEnvelope
+	err error
+}
+
+// Connect serves one Worker stream.
+//
+// The Worker is who its certificate says, checked against the registry
+// when the stream opens and again at every heartbeat, so a revoked Worker
+// loses its stream within one heartbeat interval. The scope a Worker sends
+// is compared with the certificate and never used in its place.
+//
+// What the Worker is told when it is refused is a status code and a fixed
+// sentence. The reason a certificate was refused goes to the log only.
+func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope, workerv1.ControlEnvelope]) error {
+	s.streams.Add(1)
+	defer s.streams.Add(-1)
+	ctx := stream.Context()
+	cert := peerCertificate(ctx)
+	if cert == nil {
+		return status.Error(codes.Unauthenticated, "a client certificate is required")
+	}
+	worker, err := s.verify(ctx, cert)
+	if err != nil {
+		return err
+	}
+	log := s.log.With("tenantId", tenant.FormatID(worker.TenantID), "workerId", tenant.FormatID(worker.WorkerID))
+
+	// Recv blocks, so it runs on its own. It ends when the handler does:
+	// the stream's context is cancelled then and Recv returns.
+	done := make(chan struct{})
+	defer close(done)
+	inbox := make(chan received)
+	go func() {
+		for {
+			msg, err := stream.Recv()
+			select {
+			case inbox <- received{msg, err}:
+			case <-done:
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+
+	timer := time.NewTimer(s.helloTimeout)
+	defer timer.Stop()
+	first, err := next(ctx, inbox, timer, "no Hello arrived in time")
+	if errors.Is(err, io.EOF) {
+		return status.Error(codes.InvalidArgument, "the stream ended before Hello")
+	}
+	if err != nil {
+		return err
+	}
+	hello := first.GetHello()
+	switch {
+	case hello == nil:
+		return status.Error(codes.InvalidArgument, "the first message must be Hello")
+	case !scopeMatches(first.GetScope(), worker):
+		return status.Error(codes.PermissionDenied, "the scope does not match the certificate")
+	case first.GetSeq() == 0:
+		return status.Error(codes.InvalidArgument, "seq starts at 1")
+	case !workerproto.Supported(hello.GetProtocolVersion()):
+		return status.Errorf(codes.FailedPrecondition, "the protocol version is not supported; this gateway speaks %s", workerproto.Version)
+	}
+	epoch, err := s.registry.OpenSession(ctx, worker, enrollment.Hello{
+		ProtocolVersion: hello.GetProtocolVersion(),
+		WorkerVersion:   hello.GetWorkerVersion(),
+		OSArch:          hello.GetOsArch(),
+		CapabilityIDs:   hello.GetCapabilityIds(),
+	})
+	var input *tenant.InputError
+	if errors.As(err, &input) {
+		return status.Errorf(codes.InvalidArgument, "Hello: %s %s", input.Field, input.Reason)
+	}
+	if err != nil {
+		log.Error("open session", "error", err.Error())
+		return status.Error(codes.Unavailable, "the gateway cannot open a session now")
+	}
+	defer func() {
+		// The stream's context is cancelled by now.
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
+		defer cancel()
+		if err := s.registry.CloseSession(closeCtx, worker, epoch); err != nil {
+			log.Warn("close session", "epoch", epoch, "error", err.Error())
+		}
+	}()
+	log.Info("worker connected", "epoch", epoch, "workerVersion", hello.GetWorkerVersion(), "osArch", hello.GetOsArch())
+
+	lastSeq, controlSeq := first.GetSeq(), uint64(0)
+	ack := func(seq uint64) error {
+		controlSeq++
+		return stream.Send(&workerv1.ControlEnvelope{
+			Seq:     controlSeq,
+			Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq}},
+		})
+	}
+	if err := ack(lastSeq); err != nil {
+		return err
+	}
+	end := func(reason string, err error) error {
+		log.Info("worker disconnected", "epoch", epoch, "reason", reason)
+		return err
+	}
+
+	timer.Reset(s.lease)
+	lastBeat := time.Now()
+	for {
+		msg, err := next(ctx, inbox, timer, "no heartbeat arrived within the lease")
+		if errors.Is(err, io.EOF) {
+			return end("closed by the worker", nil)
+		}
+		if err != nil {
+			return end(status.Code(err).String(), err)
+		}
+		switch {
+		case !scopeMatches(msg.GetScope(), worker):
+			return end("scope", status.Error(codes.PermissionDenied, "the scope does not match the certificate"))
+		case msg.GetSeq() <= lastSeq:
+			return end("sequence", status.Error(codes.InvalidArgument, "seq must increase"))
+		}
+		lastSeq = msg.GetSeq()
+		switch msg.GetPayload().(type) {
+		case *workerv1.WorkerEnvelope_Heartbeat:
+			// Each heartbeat costs a look at the registry. A Worker on
+			// time sends one per interval; one that floods is cut off
+			// before it costs anything.
+			now := time.Now()
+			if now.Sub(lastBeat) < s.minBeat {
+				return end("flood", status.Error(codes.ResourceExhausted, "heartbeats arrive too often"))
+			}
+			lastBeat = now
+			// The certificate is judged again: it may have been revoked,
+			// or its owner may have left the tenant, since the last time.
+			if _, err := s.verify(ctx, cert); err != nil {
+				return end("certificate no longer accepted", err)
+			}
+			err := s.registry.Heartbeat(ctx, worker, epoch)
+			if errors.Is(err, enrollment.ErrSessionReplaced) {
+				return end("replaced", status.Error(codes.Aborted, "the stream was replaced by a newer one of this Worker"))
+			}
+			if err != nil {
+				log.Error("heartbeat", "epoch", epoch, "error", err.Error())
+				return end("registry", status.Error(codes.Unavailable, "the gateway cannot record the heartbeat now"))
+			}
+			timer.Reset(s.lease)
+			if err := ack(lastSeq); err != nil {
+				return end("send", err)
+			}
+		case *workerv1.WorkerEnvelope_Ack:
+			// Nothing the gateway sends needs an ack yet (P1-001D).
+		case *workerv1.WorkerEnvelope_Hello:
+			return end("protocol", status.Error(codes.InvalidArgument, "Hello is sent once"))
+		case *workerv1.WorkerEnvelope_Result:
+			return end("protocol", status.Error(codes.InvalidArgument, "no attempt is assigned to this Worker"))
+		default:
+			return end("protocol", status.Error(codes.InvalidArgument, "the message carries no payload this gateway knows"))
+		}
+	}
+}
+
+// next returns the Worker's next message, or the status to end the stream
+// with: the Worker's own error, the context's, or DeadlineExceeded with
+// late when the timer fires first.
+func next(ctx context.Context, inbox <-chan received, timer *time.Timer, late string) (*workerv1.WorkerEnvelope, error) {
+	select {
+	case r := <-inbox:
+		return r.msg, r.err
+	case <-timer.C:
+		return nil, status.Error(codes.DeadlineExceeded, late)
+	case <-ctx.Done():
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+}
+
+// verify asks the registry whether cert may hold a stream now.
+func (s *Server) verify(ctx context.Context, cert *x509.Certificate) (enrollment.Peer, error) {
+	worker, err := s.registry.VerifyPeer(ctx, cert)
+	if errors.Is(err, enrollment.ErrCertificateRejected) {
+		s.log.Info("certificate refused", "reason", err.Error(), "fingerprint", Pin(cert))
+		return enrollment.Peer{}, status.Error(codes.Unauthenticated, "the certificate is not accepted")
+	}
+	if err != nil {
+		s.log.Error("verify certificate", "error", err.Error())
+		return enrollment.Peer{}, status.Error(codes.Unavailable, "the gateway cannot check the certificate now")
+	}
+	return worker, nil
+}
+
+// peerCertificate returns the client certificate of the connection, if the
+// client presented one and the TLS layer verified its chain.
+func peerCertificate(ctx context.Context) *x509.Certificate {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
+		return nil
+	}
+	info, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(info.State.VerifiedChains) == 0 || len(info.State.PeerCertificates) == 0 {
+		return nil
+	}
+	return info.State.PeerCertificates[0]
+}
+
+// scopeMatches reports whether the scope a Worker claims is the identity
+// of its certificate. Every message must carry it.
+func scopeMatches(scope *workerv1.Scope, worker enrollment.Peer) bool {
+	return scope != nil &&
+		scope.GetTenantId() == tenant.FormatID(worker.TenantID) &&
+		scope.GetWorkerId() == tenant.FormatID(worker.WorkerID)
+}

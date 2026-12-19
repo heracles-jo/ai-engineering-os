@@ -1,0 +1,283 @@
+DETECTED   [unit] remove a client certificate must chain to the Worker CA
+              internal/gateway/identity.go, internal/gateway/server.go -> TestConnectRequiresAClientCertificate, TestInitIdentity
+DETECTED   [unit] remove a refused certificate is Unauthenticated
+              internal/gateway/server.go -> TestConnectRefusesWhatTheRegistryRefuses, TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/revoked_since
+DETECTED   [unit] remove the certificate is judged again on every heartbeat
+              internal/gateway/server.go -> TestRunStopsWhenRevoked, TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/revoked_since
+DETECTED   [unit] remove the first message must be Hello
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/the_first_message_is_no_Hello
+DETECTED   [unit] remove Hello's scope must match the certificate
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/no_scope, TestHelloIsCheckedBeforeASessionOpens/the_scope_of_another_tenant, TestHelloIsCheckedBeforeASessionOpens/the_scope_of_another_worker
+DETECTED   [unit] remove seq starts at 1
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/seq_0
+DETECTED   [unit] remove an unsupported protocol version ends the stream
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/a_protocol_version_not_spoken, TestHelloIsCheckedBeforeASessionOpens/no_protocol_version
+DETECTED   [unit] remove a version mismatch is FailedPrecondition
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/a_protocol_version_not_spoken, TestHelloIsCheckedBeforeASessionOpens/no_protocol_version
+DETECTED   [unit] remove every message's scope must match the certificate
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/another_scope, TestStreamEndsOnAProtocolViolationOrARefusal/no_scope
+DETECTED   [unit] remove seq must increase
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/seq_does_not_increase
+DETECTED   [unit] remove a replaced stream is Aborted
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/replaced_by_a_newer
+DETECTED   [unit] remove a heartbeat renews the lease
+              internal/gateway/server.go -> TestLease
+DETECTED   [unit] remove a stream without heartbeats ends (lease and Hello timeout)
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/nothing_is_sent, TestLease
+DETECTED   [unit] remove Hello must arrive in time
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/nothing_is_sent
+DETECTED   [unit] remove a Result with no attempt ends the stream
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/a_result_with_no_attempt
+DETECTED   [unit] remove a second Hello ends the stream
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/a_second_Hello
+DETECTED   [unit] remove a message without a payload ends the stream
+              internal/gateway/server.go -> TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/no_payload
+DETECTED   [unit] remove a stream that ends closes its session
+              internal/gateway/server.go -> TestDrain, TestHeartbeatsAreAcknowledged, TestLease, TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/a_result_with_no_attempt, TestStreamEndsOnAProtocolViolationOrARefusal/a_second_Hello, TestStreamEndsOnAProtocolViolationOrARefusal/another_scope, TestStreamEndsOnAProtocolViolationOrARefusal/no_payload, TestStreamEndsOnAProtocolViolationOrARefusal/no_scope, TestStreamEndsOnAProtocolViolationOrARefusal/replaced_by_a_newer, TestStreamEndsOnAProtocolViolationOrARefusal/revoked_since, TestStreamEndsOnAProtocolViolationOrARefusal/seq_does_not_increase, TestStreamEndsOnAProtocolViolationOrARefusal/the_registry_is_down
+DETECTED   [unit] remove Hello is acknowledged
+              internal/gateway/server.go -> TestHeartbeatsAreAcknowledged
+DETECTED   [unit] remove a heartbeat is acknowledged
+              internal/gateway/server.go -> TestHeartbeatsAreAcknowledged, TestLease
+DETECTED   [unit] remove a heartbeat is recorded
+              internal/gateway/server.go -> TestHeartbeatsAreAcknowledged, TestStreamEndsOnAProtocolViolationOrARefusal, TestStreamEndsOnAProtocolViolationOrARefusal/replaced_by_a_newer, TestStreamEndsOnAProtocolViolationOrARefusal/the_registry_is_down
+DETECTED   [unit] remove the gateway listener serves no other REST path
+              internal/gateway/server.go -> TestHandlerServesEnrollmentOnly
+DETECTED   [unit] remove only POST reaches enrollment on the gateway
+              internal/gateway/server.go -> TestHandlerServesEnrollmentOnly
+DETECTED   [unit] remove the size limit of a Worker's message
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens, TestHelloIsCheckedBeforeASessionOpens/a_message_larger_than_allowed
+DETECTED   [unit] remove a malformed Hello is InvalidArgument
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens
+DETECTED   [unit] remove Drain waits for open streams
+              internal/gateway/server.go -> TestDrain
+DETECTED   [unit] remove streams are counted
+              internal/gateway/server.go -> TestDrain
+DETECTED   [unit] remove the gateway certificate is a server certificate only
+              internal/gateway/identity.go -> TestInitIdentity
+DETECTED   [unit] remove the gateway certificate signs nothing
+              internal/gateway/identity.go -> TestInitIdentity
+DETECTED   [unit] remove the lifetime of the gateway certificate
+              internal/gateway/identity.go -> TestInitIdentity
+DETECTED   [unit] remove gateway init refuses to replace a certificate
+              internal/gateway/identity.go -> TestGatewayCommands, TestInitIdentity
+DETECTED   [unit] remove an expired gateway certificate is refused
+              internal/gateway/identity.go -> TestLoadIdentityRefusals
+DETECTED   [unit] remove an expired operator certificate is refused
+              internal/gateway/identity.go -> TestLoadOperatorIdentity
+DETECTED   [unit] remove gateway.pem holds what init wrote
+              internal/gateway/identity.go -> TestLoadIdentityRefusals
+DETECTED   [unit] remove an operator certificate must not be self-signed
+              internal/gateway/identity.go -> TestLoadOperatorIdentity
+DETECTED   [unit] remove an operator certificate must name a host
+              internal/gateway/identity.go -> TestLoadOperatorIdentity
+DETECTED   [unit] remove the gateway certificate must be a server certificate
+              internal/gateway/identity.go -> TestLoadOperatorIdentity
+DETECTED   [unit] remove an operator key file others can read is refused
+              internal/gateway/identity.go -> TestLoadOperatorIdentity
+DETECTED   [unit] remove TLS 1.3 on the gateway listener
+              internal/gateway/identity.go -> TestInitIdentity, TestListenerRefusesOldTLS
+DETECTED   [unit] remove a self-made certificate has a pin
+              internal/gateway/identity.go -> TestInitIdentity
+DETECTED   [unit] remove a key file others can read is refused
+              internal/keyfile/keyfile.go -> TestLoadIdentityRefusals, TestReadRefusesAnExposedFile, TestRunNeedsAUsableEnrollment, TestRunNeedsAUsableEnrollment/a_certificate_file_others_can_write, TestRunNeedsAUsableEnrollment/a_key_file_others_can_read, TestRunNeedsAUsableEnrollment/a_state_file_others_can_write
+DETECTED   [unit] remove a key file must be a regular file
+              internal/keyfile/keyfile.go -> TestReadRefusesAnExposedFile, TestReadRefusesAnExposedFile/symbolic_link
+DETECTED   [unit] remove key files are written with mode 0600
+              internal/keyfile/keyfile.go -> TestCreateWritesAnOwnerOnlyFile, TestEnroll, TestEnrollChecksTheServerFirst, TestEnrollRefusedOrAnsweredWrongly, TestEnrollThatCannotBeRecorded, TestInitIdentity
+DETECTED   [unit] remove Create never replaces a file
+              internal/keyfile/keyfile.go -> TestCreateIsExclusive, TestInitIdentity
+DETECTED   [unit] remove a directory others can write is refused
+              internal/keyfile/keyfile.go -> TestReadRefusesAnExposedFile, TestReadRefusesAnExposedFile/directory_others_can_write
+DETECTED   [unit] remove the Worker accepts only the pinned certificate
+              internal/worker/state.go -> TestEnrollChecksTheServerFirst, TestEnrollChecksTheServerFirst/the_pin_of_another_server, TestRunAfterTheGatewayCertificateChanged
+DETECTED   [unit] remove a pinned certificate must be valid now
+              internal/worker/state.go -> TestEnrollChecksTheServerFirst, TestEnrollChecksTheServerFirst/a_certificate_that_has_expired, TestEnrollChecksTheServerFirst/a_certificate_that_is_not_valid_yet
+DETECTED   [unit] remove without a pin the server is verified with system roots
+              internal/worker/state.go -> TestEnrollChecksTheServerFirst, TestEnrollChecksTheServerFirst/no_pin_and_a_certificate_no_authority_signed, TestRunAfterTheGatewayCertificateChanged, TestSystemRoots
+DETECTED   [unit] remove a malformed pin in the state file is refused
+              internal/worker/state.go -> TestState
+DETECTED   [unit] remove trust-server takes only a fingerprint
+              internal/worker/state.go -> TestRunAfterTheGatewayCertificateChanged
+DETECTED   [unit] remove a state file others can write is refused
+              internal/worker/state.go -> TestRunNeedsAUsableEnrollment, TestRunNeedsAUsableEnrollment/a_state_file_others_can_write
+DETECTED   [unit] remove an unknown key storage in the state file is refused
+              internal/worker/state.go -> TestState
+DETECTED   [unit] remove a key id is never used as a path as it is
+              internal/worker/keystore.go -> TestState
+DETECTED   [unit] remove auto prefers the OS keychain
+              internal/worker/keystore.go -> TestKeyStorage, TestKeyStorageChecksTheKeychain, TestKeyStorageChecksTheKeychain/another_key_is_returned, TestKeyStorageChecksTheKeychain/the_key_is_not_returned
+DETECTED   [unit] remove the Worker reports weak key protection as weak
+              internal/worker/keystore.go -> TestKeyStorage, TestRunConnectsAndHeartbeats
+DETECTED   [unit] remove a keychain that loses the key keeps no copy
+              internal/worker/keystore.go -> TestKeyStorageChecksTheKeychain, TestKeyStorageChecksTheKeychain/another_key_is_returned, TestKeyStorageChecksTheKeychain/the_key_is_not_returned
+DETECTED   [unit] remove the keychain must give the same key back
+              internal/worker/keystore.go -> TestKeyStorageChecksTheKeychain, TestKeyStorageChecksTheKeychain/another_key_is_returned
+DETECTED   [unit] remove a keychain that cannot be read is not used
+              internal/worker/keystore.go -> TestKeyStorageChecksTheKeychain, TestKeyStorageChecksTheKeychain/the_key_is_not_returned
+DETECTED   [unit] remove an existing enrollment is not replaced
+              internal/worker/enroll.go -> TestEnroll
+SETUP ERROR  [('internal/worker/enroll.go', 0)]: pattern not found exactly once (a refused enrollment leaves no key)
+DETECTED   [unit] remove an enrollment whose certificate cannot be stored leaves no key
+              internal/worker/enroll.go -> TestEnrollThatCannotBeRecorded
+DETECTED   [unit] remove an enrollment that cannot be recorded leaves no key
+              internal/worker/enroll.go -> TestEnrollThatCannotBeRecorded
+DETECTED   [unit] remove an enrollment that cannot be recorded leaves no certificate
+              internal/worker/enroll.go -> TestEnrollThatCannotBeRecorded
+DETECTED   [unit] remove the replaced certificate is removed
+              internal/worker/enroll.go -> TestEnroll
+DETECTED   [unit] remove a stream closed before Hello is the Worker's mistake
+              internal/gateway/server.go -> TestHelloIsCheckedBeforeASessionOpens
+NOT DETECTED  [unit] remove heartbeats that come too often end the stream
+              internal/gateway/server.go -> exit 1, no test failed
+              | ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.365s [no tests to run]
+              | ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	0.522s [no tests to run]
+              | ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.721s [no tests to run]
+              | FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane [build failed]
+              | ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.962s [no tests to run]
+              | FAIL
+              | # github.com/heracles-jo/ai-engineering-os/internal/gateway
+              | internal/gateway/server.go:280:2: declared and not used: lastBeat
+DETECTED   [unit] remove each heartbeat is measured from the one before
+              internal/gateway/server.go -> TestHeartbeatsThatFloodEndTheStream
+DETECTED   [unit] remove the first heartbeat is measured from Hello
+              internal/gateway/server.go -> TestHeartbeatsThatFloodEndTheStream
+DETECTED   [unit] remove the default least time between heartbeats
+              internal/gateway/server.go -> TestNewRequiresARegistry
+DETECTED   [unit] remove a fault of the listener is logged as an error
+              internal/gateway/server.go -> TestErrorLog
+DETECTED   [unit] remove a client's handshake error stays at debug
+              internal/gateway/server.go -> TestErrorLog
+DETECTED   [unit] remove the 5-second least time between heartbeats
+              internal/workerproto/workerproto.go -> TestTiming
+DETECTED   [unit] remove the server's answer is checked
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key, TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired
+DETECTED   [unit] remove the certificate must be for the Worker's key
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key
+DETECTED   [unit] remove an expired certificate is not kept
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired
+DETECTED   [unit] remove no redirect is followed with the code
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed
+DETECTED   [unit] remove the size limit of the server's answer
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads
+DETECTED   [unit] remove a refusal is reported as the server's
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed, TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused
+DETECTED   [unit] remove the replaced key is removed
+              internal/worker/enroll.go -> TestEnroll, TestKeyStorage
+DETECTED   [unit] remove no request without a code
+              internal/worker/enroll.go -> TestEnrollChecksTheServerFirst, TestEnrollChecksTheServerFirst/no_code
+DETECTED   [unit] remove enrollment goes to the pinned server
+              internal/worker/enroll.go -> TestEnroll, TestEnrollChecksTheServerFirst, TestEnrollChecksTheServerFirst/a_certificate_that_has_expired, TestEnrollChecksTheServerFirst/a_certificate_that_is_not_valid_yet, TestEnrollChecksTheServerFirst/the_pin_of_another_server, TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key, TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired, TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed, TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads, TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused, TestEnrollThatCannotBeRecorded
+DETECTED   [unit] remove a refused Worker stops
+              internal/worker/client.go -> TestRunStopsWhenRevoked, TestRunTellsRefusalsFromFaults, TestRunTellsRefusalsFromFaults/no_client_certificate_accepted
+DETECTED   [unit] remove a scope refusal stops the Worker
+              internal/worker/client.go -> TestRunTellsRefusalsFromFaults, TestRunTellsRefusalsFromFaults/the_scope_of_another_worker
+DETECTED   [unit] remove a version mismatch stops the Worker
+              internal/worker/client.go -> TestRunTellsRefusalsFromFaults, TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken
+DETECTED   [unit] remove a fault is tried again
+              internal/worker/client.go -> TestRunReconnects, TestRunReconnectsWhenHeartbeatsGoUnanswered, TestRunTellsRefusalsFromFaults, TestRunTellsRefusalsFromFaults/the_registry_is_down
+DETECTED   [unit] remove an expired certificate is not presented
+              internal/worker/client.go -> TestRunNeedsAUsableEnrollment
+DETECTED   [unit] remove the wait starts over after a stream was accepted
+              internal/worker/client.go -> TestRunBacksOff
+DETECTED   [unit] remove the wait has a ceiling
+              internal/worker/client.go -> TestRunBacksOff
+DETECTED   [unit] remove the wait doubles
+              internal/worker/client.go -> TestRunBacksOff
+DETECTED   [unit] remove unanswered heartbeats end the connection
+              internal/worker/client.go -> TestRunReconnectsWhenHeartbeatsGoUnanswered
+DETECTED   [unit] remove an answer keeps the connection
+              internal/worker/client.go -> TestRunConnectsAndHeartbeats
+DETECTED   [unit] remove the key must belong to the certificate
+              internal/worker/client.go -> TestRunNeedsAUsableEnrollment, TestRunNeedsAUsableEnrollment/the_key_of_another_Worker
+DETECTED   [unit] remove a version that is no label is not sent
+              internal/worker/client.go -> TestRunConnectsAndHeartbeats
+DETECTED   [unit] remove a replaced stream is reported as a second copy
+              internal/worker/client.go -> TestRunTellsRefusalsFromFaults, TestRunTellsRefusalsFromFaults/replaced_by_a_newer_stream, TestRunTellsRefusalsFromFaults/the_registry_is_down
+DETECTED   [unit] remove the Worker reports how its key is kept
+              internal/worker/client.go -> TestKeyStorage, TestRunConnectsAndHeartbeats
+DETECTED   [unit] remove the stream goes to the pinned server
+              internal/worker/client.go -> TestRunConnectsAndHeartbeats
+DETECTED   [unit] remove the code comes with the gateway fingerprint
+              internal/controlplane/workers.go -> TestEnrollmentCodeCarriesTheGatewayFingerprint
+DETECTED   [unit] remove connected is what the registry says
+              internal/controlplane/workers.go -> TestListShowsTheSession
+DETECTED   [unit] remove lastSeenAt leaves in UTC
+              internal/controlplane/workers.go -> TestListShowsTheSession
+DETECTED   [unit] remove a gateway needs the Worker CA
+              cmd/controlplane/main.go -> TestServeRefusesAnUnusableGateway
+DETECTED   [unit] remove a certificate and its key go together
+              cmd/controlplane/main.go -> TestServeRefusesAnUnusableGateway
+DETECTED   [unit] remove the code may come from the environment
+              cmd/worker/main.go -> TestEnrollArguments
+DETECTED   [unit] remove trust-server takes one of its two flags
+              cmd/worker/main.go -> TestCommandsNeedAnEnrollment
+DETECTED   [unit] remove (control) nothing new: the library refuses a missing server too
+              cmd/worker/main.go -> TestEnrollArguments
+DETECTED   [unit] remove the 60-second lease
+              internal/workerproto/workerproto.go -> TestTiming
+baseline     [integration] unmodified source -> exit 0
+DETECTED   [integration] remove a revoked Worker is not connected
+              internal/enrollment/enrollment.go -> TestRevokedWorkerHasNoSession, TestWorkerConnectsThroughTheGateway
+DETECTED   [integration] remove a closed stream is not connected
+              internal/enrollment/enrollment.go -> TestWorkerConnectsThroughTheGateway, TestWorkerSession
+DETECTED   [integration] remove the lease is 60 seconds when read
+              internal/enrollment/enrollment.go -> TestWorkerSessionLease
+DETECTED   [integration] remove without a heartbeat for the lease a Worker is not connected
+              internal/enrollment/enrollment.go -> TestWorkerSessionLease
+DETECTED   [integration] remove a session belongs to one Worker
+              internal/enrollment/enrollment.go -> TestWorkerSession
+DETECTED   [integration] remove each stream has its own epoch
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove a replaced stream's heartbeat is refused
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove a closed stream's heartbeat is refused
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove closing a replaced stream leaves the newer one
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove a Worker that connects again is connected
+              internal/enrollment/session.go -> TestWorkerConnectsThroughTheGateway, TestWorkerSession
+DETECTED   [integration] remove Hello is validated before it is stored
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove (control) a session is opened by presenting the certificate
+              internal/enrollment/session.go -> TestWorkerSession
+DETECTED   [integration] remove forced row security on worker_sessions
+              db/migrations/00005_worker_sessions.sql -> TestRolesAndTablesAreHardened
+DETECTED   [integration] remove row security on worker_sessions
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions, TestRolesAndTablesAreHardened
+DETECTED   [integration] remove sessions are confined to their tenant
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a session records the certificate that was shown
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a revoked certificate opens no session (database)
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a revoked certificate keeps no session alive (database)
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions, TestRevokedWorkerHasNoSession
+DETECTED   [integration] remove a certificate writes only its own Worker's session
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a certificate opens only its own Worker's session
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a session cannot be given another certificate
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a session cannot be moved to another Worker
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove a session's times are in order
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove at most 32 capabilities (database)
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove epoch is positive
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove the length of a version (database)
+              db/migrations/00005_worker_sessions.sql -> TestDatabaseGuardsWorkerSessions
+DETECTED   [integration] remove the code comes with the gateway fingerprint (over HTTP)
+              internal/controlplane/workers.go -> TestWorkerConnectsThroughTheGateway
+
+132 mutations, 2 not detected. Sources restored: True
+exit=1
+
+--- follow-up run: the two mutations above that were not valid (one pattern did not match the source, one did not compile), corrected ---
+DETECTED   [unit] remove a refused enrollment leaves no key
+              internal/worker/enroll.go -> TestEnrollRefusedOrAnsweredWrongly, TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key, TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired, TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed, TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads, TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused, TestKeyStorage
+DETECTED   [unit] remove heartbeats that come too often end the stream
+              internal/gateway/server.go -> TestHeartbeatsThatFloodEndTheStream
+
+2 mutations, 0 not detected. Sources restored: True

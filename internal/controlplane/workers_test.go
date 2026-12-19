@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,8 @@ type fakeWorkers struct {
 	failWith error
 	replayed bool
 	revoked  bool
+	// session makes the Worker one that holds a stream.
+	session  bool
 	next     tenant.ID
 	calls    []string
 	scopes   []tenant.Scope
@@ -58,9 +61,15 @@ func (f *fakeWorkers) worker() enrollment.Worker {
 		ID: mustID(testWorkerID), TenantID: tenant.ID{2}, OwnerUserID: tenant.ID{1}, Name: "laptop",
 		Status: enrollment.StatusActive, CreatedAt: workerCreated, CertFingerprint: fingerprintHex, CertNotAfter: &expires,
 	}
+	if f.session {
+		seen := workerCreated.Add(time.Minute).In(time.FixedZone("KST", 9*3600))
+		w.Connected, w.LastSeenAt = true, &seen
+		w.ProtocolVersion, w.WorkerVersion, w.OSArch = "1", "1.2.3", "linux/amd64"
+		w.CapabilityIDs = []string{"key_protection.weak"}
+	}
 	if f.revoked {
 		at := workerCreated.Add(time.Hour)
-		w.Status, w.RevokedAt = enrollment.StatusRevoked, &at
+		w.Status, w.RevokedAt, w.Connected = enrollment.StatusRevoked, &at, false
 	}
 	return w
 }
@@ -225,6 +234,57 @@ func TestEnrollWorkerNeedsNoSession(t *testing.T) {
 	}
 }
 
+const testGatewayPin = "sha256:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+
+// ADR-013: what a Worker needs to recognize the gateway comes with the
+// code, and only when the gateway made its own certificate.
+func TestEnrollmentCodeCarriesTheGatewayFingerprint(t *testing.T) {
+	router, _, cookie := workerRouter("member", authz.RolePolicy{})
+	rec := do(router, request{method: http.MethodPost, path: "/v1/workers/enrollment-codes", cookie: cookie, body: workerNameBody})
+	if rec.Code != http.StatusCreated || strings.Contains(rec.Body.String(), "serverFingerprint") {
+		t.Fatalf("without a gateway certificate of its own: %d %s", rec.Code, rec.Body)
+	}
+
+	ids := newFakeIdentity()
+	ids.sessions[testToken] = ids.principal()
+	pinned := NewRouter(Options{Identity: ids, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, GatewayPin: testGatewayPin, Policy: authz.RolePolicy{}})
+	rec = do(pinned, request{method: http.MethodPost, path: "/v1/workers/enrollment-codes", cookie: cookie, body: workerNameBody})
+	var view enrollmentCodeView
+	decodeBody(t, rec.Body.Bytes(), &view)
+	if rec.Code != http.StatusCreated || view.ServerFingerprint != testGatewayPin || view.Code != testEnrollmentCode {
+		t.Fatalf("with a gateway certificate of its own: %d %+v", rec.Code, view)
+	}
+}
+
+// A Worker that holds a stream is shown with what it said about itself.
+func TestListShowsTheSession(t *testing.T) {
+	router, workers, cookie := workerRouter("member", authz.RolePolicy{})
+	workers.session = true
+	rec := do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie})
+	var list workerList
+	decodeBody(t, rec.Body.Bytes(), &list)
+	if rec.Code != http.StatusOK || len(list.Items) != 1 {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	item := list.Items[0]
+	if !item.Connected || item.LastSeenAt == nil || !item.LastSeenAt.Equal(workerCreated.Add(time.Minute)) || item.ProtocolVersion != "1" ||
+		item.WorkerVersion != "1.2.3" || item.OSArch != "linux/amd64" || !reflect.DeepEqual(item.CapabilityIDs, []string{"key_protection.weak"}) {
+		t.Fatalf("item = %+v", item)
+	}
+	// Times leave in UTC whatever zone the database connection is in.
+	if !strings.Contains(rec.Body.String(), `"lastSeenAt":"2026-12-19T09:01:00Z"`) {
+		t.Fatalf("lastSeenAt is not in UTC: %s", rec.Body)
+	}
+	// Revoked: what it last said stays, and it is not connected.
+	rec = do(router, request{method: http.MethodPost, path: "/v1/workers/" + testWorkerID + "/revoke", cookie: cookie,
+		header: map[string]string{"Idempotency-Key": testKey}})
+	var revoked workerView
+	decodeBody(t, rec.Body.Bytes(), &revoked)
+	if rec.Code != http.StatusOK || revoked.Connected || revoked.LastSeenAt == nil || revoked.WorkerVersion != "1.2.3" {
+		t.Fatalf("revoked = %d %+v", rec.Code, revoked)
+	}
+}
+
 func TestListWorkers(t *testing.T) {
 	router, workers, cookie := workerRouter("member", authz.RolePolicy{})
 	workers.next = tenant.ID{9}
@@ -243,7 +303,7 @@ func TestListWorkers(t *testing.T) {
 		OwnerUserID: tenant.FormatID(tenant.ID{1}), Connected: false, CreatedAt: workerCreated,
 		CertFingerprint: fingerprintHex, CertExpiresAt: item.CertExpiresAt,
 	}
-	if item != want || item.CertExpiresAt == nil || !item.CertExpiresAt.Equal(workerExpires) || item.RevokedAt != nil {
+	if !reflect.DeepEqual(item, want) || item.CertExpiresAt == nil || !item.CertExpiresAt.Equal(workerExpires) || item.RevokedAt != nil {
 		t.Fatalf("item = %+v", item)
 	}
 	if workers.scopes[0] != sessionScope || workers.limit != 7 || workers.after != (tenant.ID{}) {

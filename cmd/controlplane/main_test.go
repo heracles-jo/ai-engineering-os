@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 )
 
 // run executes the command line and returns what it printed.
@@ -162,4 +163,122 @@ func TestServeRefusesAnUnusableCA(t *testing.T) {
 		t.Fatalf("serve started with an exposed CA file:\n%s", out)
 	}
 	wantNoKey(t, out, dir)
+}
+
+// ADR-013: the gateway commands print the fingerprint Workers pin, never
+// the key.
+func TestGatewayCommands(t *testing.T) {
+	t.Setenv(envCADir, "")
+	if out, err := run(t, "gateway", "init"); err == nil || !strings.Contains(out, envCADir) {
+		t.Fatalf("without a directory: %v\n%s", err, out)
+	}
+	dir := filepath.Join(t.TempDir(), "ca")
+	if out, err := run(t, "gateway", "init", "--ca-dir", dir); err == nil {
+		t.Fatalf("gateway init made a certificate where there is no CA directory:\n%s", out)
+	}
+	if _, err := run(t, "ca", "init", "--ca-dir", dir); err != nil {
+		t.Fatal(err)
+	}
+	noGatewayKey := func(output string) {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, gateway.IdentityFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(output, "BEGIN") {
+			t.Fatalf("the output holds PEM:\n%s", output)
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			if len(line) > 20 && !strings.HasPrefix(line, "-----") && strings.Contains(output, line) {
+				t.Fatalf("the output holds a line of %s:\n%s", gateway.IdentityFile, output)
+			}
+		}
+	}
+
+	out, err := run(t, "gateway", "init", "--ca-dir", dir)
+	if err != nil {
+		t.Fatalf("gateway init: %v\n%s", err, out)
+	}
+	created, err := gateway.LoadIdentity(dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "fingerprint: "+created.Pin()) || !strings.Contains(out, "Valid until") {
+		t.Fatalf("gateway init does not print the fingerprint %s:\n%s", created.Pin(), out)
+	}
+	noGatewayKey(out)
+
+	// A second init refuses and leaves the certificate alone.
+	if out, err := run(t, "gateway", "init", "--ca-dir", dir); err == nil {
+		t.Fatalf("a second gateway init succeeded:\n%s", out)
+	}
+	if again, err := gateway.LoadIdentity(dir, time.Now()); err != nil || again.Pin() != created.Pin() {
+		t.Fatalf("after a refused init: %v", err)
+	}
+
+	// rotate, with the directory from the environment.
+	t.Setenv(envCADir, dir)
+	out, err = run(t, "gateway", "rotate")
+	if err != nil {
+		t.Fatalf("gateway rotate: %v\n%s", err, out)
+	}
+	rotated, err := gateway.LoadIdentity(dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rotated.Pin() == created.Pin() || !strings.Contains(out, rotated.Pin()) || strings.Contains(out, created.Pin()) ||
+		!strings.Contains(out, "trust-server") {
+		t.Fatalf("gateway rotate:\n%s", out)
+	}
+	noGatewayKey(out)
+	// The CA is untouched by either command.
+	if _, err := enrollment.LoadAuthority(dir, time.Now()); err != nil {
+		t.Fatalf("the CA after the gateway commands: %v", err)
+	}
+}
+
+// A gateway that is asked for and cannot start stops the server.
+func TestServeRefusesAnUnusableGateway(t *testing.T) {
+	t.Setenv(envAppDatabaseURL, "postgres://nobody@127.0.0.1:1/none?sslmode=disable&connect_timeout=1")
+	t.Setenv(envCADir, "")
+	t.Setenv(envGatewayAddr, "")
+	dir := filepath.Join(t.TempDir(), "ca")
+	if _, err := run(t, "ca", "init", "--ca-dir", dir); err != nil {
+		t.Fatal(err)
+	}
+	serve := func(args ...string) (string, error) {
+		return run(t, append([]string{"serve", "--addr", "127.0.0.1:0"}, args...)...)
+	}
+	for name, tt := range map[string]struct {
+		args []string
+		want string
+	}{
+		"a gateway without a CA":          {[]string{"--gateway-addr", "127.0.0.1:0"}, "needs the Worker CA"},
+		"a certificate without a gateway": {[]string{"--ca-dir", dir, "--gateway-tls-cert", "tls.crt", "--gateway-tls-key", "tls.key"}, "need --gateway-addr"},
+		"a certificate without its key":   {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0", "--gateway-tls-cert", "tls.crt"}, "go together"},
+		"a key without its certificate":   {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0", "--gateway-tls-key", "tls.key"}, "go together"},
+		"a certificate file that is not there": {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0",
+			"--gateway-tls-cert", filepath.Join(dir, "none.crt"), "--gateway-tls-key", filepath.Join(dir, "none.key")}, "none"},
+		"no certificate made yet": {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0"}, "gateway init"},
+	} {
+		out, err := serve(tt.args...)
+		if err == nil || !strings.Contains(out, tt.want) {
+			t.Errorf("%s: %v, want an error about %q\n%s", name, err, tt.want, out)
+		}
+	}
+	// The address may come from the environment.
+	t.Setenv(envGatewayAddr, "127.0.0.1:0")
+	if out, err := serve("--ca-dir", dir); err == nil || !strings.Contains(out, "gateway init") {
+		t.Errorf("with %s set: %v\n%s", envGatewayAddr, err, out)
+	}
+	if _, err := run(t, "gateway", "init", "--ca-dir", dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dir, gateway.IdentityFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := serve("--ca-dir", dir)
+	if err == nil || !strings.Contains(out, "0600") || strings.Contains(out, "BEGIN") {
+		t.Fatalf("serve with an exposed gateway file: %v\n%s", err, out)
+	}
 }

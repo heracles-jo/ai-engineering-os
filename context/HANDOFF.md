@@ -1,14 +1,62 @@
-# 인계 — 2026-12-19, P1-001A 검토 대기
+# 인계 — 2026-12-19, P1-001B 검토 대기
 
 ## 지금 상태
-- main은 `fdd9383`(PR #10, P1-005B). 사용자가 merge했고 ADR-012는 승인되었다.
-- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 구현과 검증이 끝났고 [PR #11](https://github.com/heracles-jo/ai-engineering-os/pull/11)이 열려 있다(CI 통과). **ADR-011(제안) 승인과 PR merge 승인을 기다린다.** merge는 사용자가 명시적으로 승인한 뒤에만 한다.
-- **사용자에게 물을 것**: 구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할 것인가. 지금은 거부만 하고 폐기하지 않는다(다시 넣으면 같은 인증서가 통한다). ADR-011 "승인받는 것" 8번.
-- 사용자 결정 (2026-12-19, P1-001A): CA private key는 Control Plane host의 0600 파일(D5), Worker 인증서는 7일(D7), 구성원은 자기 Worker만 등록·폐기하고 owner·admin은 tenant의 모든 Worker를 폐기(D8).
-- 사용자 결정 (2026-12-19, 이전): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지. 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적었다, 구현은 P1-001B). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- main은 `443825d`(PR #11, P1-001A). main의 CI run 50482674829는 success다.
+- **P1-001B** (Worker mTLS stream과 heartbeat): branch `agent/P1-001B-1`, worktree `.claude/worktrees/P1-001B-1`, base `443825d`. **IN_REVIEW**: [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12). 구현과 검증이 끝났고 PR의 사용자 검토와 [ADR-013](../docs/adr/ADR-013.md)(제안) 승인을 기다린다. merge는 사용자의 명시 승인 뒤에만 한다.
+- 사용자 결정 (2026-12-19, P1-001B): Worker가 Control Plane을 확인하는 방법은 둘 다 지원, task는 둘로 나눈다(P1-001D가 새로 생겼다: 재접속 replay와 인증서 자동 갱신).
+- 승인을 받아야 하는 것은 ADR-013의 "승인받는 것" 11개다. 특히 처음 설계에 없던 `aeos-worker trust-server` 명령(3번)과 한계 25개.
+- 사용자 결정 (2026-12-19, 이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-001A (IN_REVIEW)
+## P1-001B (IN_REVIEW)
+- 추가: `internal/gateway/`(`identity.go`: gateway 인증서, `server.go`: listener·`Connect`·`Drain`), `internal/worker/`(`state.go`·`keystore.go`·`enroll.go`·`client.go`), `internal/workerproto/`(양쪽이 함께 쓰는 version·시간 상수), `internal/keyfile/`(소유자만 읽는 파일), `internal/enrollment/session.go`(접속 기록), `db/migrations/00005_worker_sessions.sql`, `api/gen/worker/v1/`(생성된 코드), `buf.gen.yaml`, 테스트 파일들, `docs/adr/ADR-013.md`, `context/evidence/P1-001B/`.
+- 수정: `cmd/controlplane/main.go`(`gateway init`·`gateway rotate`, `serve --gateway-addr`/`AEOS_GATEWAY_ADDR`, `--gateway-tls-cert`·`--gateway-tls-key`, 종료 순서), `cmd/worker/main.go`(`enroll`·`run`·`status`·`trust-server`), `internal/enrollment/enrollment.go`(목록에 접속 기록), `internal/controlplane/workers.go`·`router.go`·`auth.go`(`connected` 등 필드, `serverFingerprint`), `api/openapi/openapi.yaml`(0.6.0), `api/CONTRACTS.md`, `Makefile`(`gen`, `gen-check`), `mise.toml`(코드 생성 plugin 둘), `go.mod`(grpc, protobuf, go-keyring), `docs/security/THREAT_MODEL.md`(T-07, T-25, T-26, 열린 위험 15·16·19~23), `docs/runbooks/RECOVERY.md`(Worker gateway와 Worker), `docs/P1_PLAN.md`(D9, D10, P1-001D), `evals/CASES.json`(AT-004, AT-028 증거), `context/ACTIVE_TASKS.yaml`(P1-001D).
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-001B/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 23 NOT_RUN, 6 PARTIAL, 1 PASSED.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=America/New_York`과 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0.
+  - `mise exec -- go test -race -count=1 ./internal/... ./api/... ./cmd/...` → exit 0.
+  - 변형 검사: 132개 모두 검출(단위 105, 통합 27). 도중에 테스트 공백 1건을 찾아 메웠다(key를 돌려주지 않는 keychain).
+  - 실제 binary smoke (macOS arm64): Worker 2개 등록·접속, 연결 중 폐기(12초 뒤 process 종료), 서버 재시작 뒤 재접속, `gateway rotate`와 `trust-server`, log와 DB에 비밀 0건.
+  - smoke가 찾은 결함 1건: 서버가 멈출 때 접속 기록을 닫지 못했다. 고쳤다(`Drain`).
+  - reviewer agent(같은 세션, 독립 검토 아님): 인증 우회 없음, critical·high 없음, 결함 8건(medium 2). 6건 수정(등록 뒤 기록 실패 때의 정리와 옛 등록 보존, heartbeat 빈도 제한, listener 오류 log, 종료 시간, proxy, Hello 전 종료), 1건은 결함이 아님을 Go 소스로 확인, 나머지는 ADR-013의 한계로 기록. 테스트 6개 추가.
+  - 흔들리는 통합 테스트 1건을 찾아 고쳤다(테스트의 heartbeat 간격이 너무 짧았다). 제품 코드의 문제는 아니었다.
+  - CI run 50499372487 (commit `1e63aea`): Linux amd64 `make check`·`make test-integration`·`make contract-breaking` success(2분 49초), macOS arm64 `make go-check` success(46초).
+- 미검증·한계 (자세한 것은 ADR-013의 "한계" 25개):
+  - **인증서 갱신이 없다.** Worker는 7일마다 새 code로 다시 등록한다(P1-001D).
+  - **Linux에서 binary를 실행하지 않았다.** 두 PC·NAT 연결도 하지 않았다. 그래서 AT-004와 AT-028은 PARTIAL이다.
+  - 실제 macOS Keychain·Linux Secret Service는 써 보지 않았다(테스트는 mock, smoke는 파일 보관). 사용자 login keychain을 건드리는 일이라 묻지 않고 하지 않았다.
+  - `gateway rotate`에는 겹치는 기간이 없다: Worker마다 `trust-server`를 실행하고 다시 띄운다.
+  - 폐기는 다음 heartbeat에서 끊는다(최대 15초, heartbeat를 멈춘 Worker는 60초).
+  - 접속·끊김은 log에만 있고 감사 기록이 없다. gateway에 연결 수 제한이 없다.
+  - fingerprint는 TLS가 없는 브라우저용 API 응답으로 전해진다(P1-006이 TLS를 놓는다).
+  - 독립 검토 없음.
+- 비용: AI API 0.
+- 실행 방법 (P1-001A의 실행 방법에 더해서):
+  1. `bin/controlplane gateway init --ca-dir <dir>` (한 번. fingerprint가 출력된다).
+  2. `AEOS_DATABASE_URL=… bin/controlplane serve --ca-dir <dir> --gateway-addr 0.0.0.0:<port>`.
+  3. 로그인한 구성원이 `POST /v1/workers/enrollment-codes {"name": "…"}` → `code`와 `serverFingerprint`.
+  4. Worker PC에서 `AEOS_ENROLLMENT_CODE=<code> bin/worker enroll --server <host>:<port> --server-fingerprint <sha256:…>` (code는 표준 입력으로도 받는다. 인자로는 받지 않는다).
+  5. `bin/worker run`. `GET /v1/workers`에서 `connected: true`.
+
+## 다음 task(P1-002)를 시작할 때 알아야 할 것
+- 다음은 P1-002(Git 버전 저장소와 manifest CAS)다. P1-001D(재접속 replay, 인증서 갱신)는 stream으로 내려가는 message가 생긴 뒤(P1-003 다음)에 둔다. Worker는 그때까지 7일마다 다시 등록한다.
+- Control Plane이 Worker에 무엇을 보내려면 `internal/gateway/server.go`의 `Connect` loop에 보내는 길을 만들어야 한다. 지금 gateway가 보내는 것은 `Ack`뿐이고, Worker(`internal/worker/client.go`)는 `Ack` 말고는 무시한다. **보내기 직전에 인증서를 다시 확인한다**(ADR-013 한계 3번: 폐기된 Worker의 stream은 최대 15초 열려 있다).
+- stream의 `seq`는 stream마다 처음부터 센다. 끊김 너머로 이어지는 sequence와 replay는 P1-001D다. `ControlEnvelope.seq`는 gateway가 1부터 센다.
+- Worker가 붙어 있는지는 `enrollment.Service.List`가 돌려주는 `Worker.Connected`를 본다(행이 닫히지 않았고 마지막 heartbeat가 60초 안). 접속 기록은 Worker의 인증서를 제시해야만 쓸 수 있다: 서버 코드가 대신 쓸 길은 없다.
+- `worker.proto`를 고치면 `make gen`으로 `api/gen`을 다시 만들어 함께 commit한다. `make check`의 `gen-check`가 다르면 실패한다. `buf breaking`이 깨는 변경을 막는다.
+- Worker의 state directory: `worker.json`, `<key id>.crt`, 파일 보관이면 `<key id>.key`. 인증서를 갱신하는 코드(P1-001D)는 새 key와 새 인증서를 옆에 놓고 `worker.json`을 rename 한 번으로 바꾼다(`internal/worker/enroll.go`와 같은 방식).
+- 소유자만 읽는 파일은 `internal/keyfile`로 읽고 쓴다(`Create`는 있으면 거부, `Replace`는 원자적 교체, `Read`는 권한을 확인).
+- 시간에 기대는 테스트는 간격을 넉넉히 둔다. Worker는 응답이 두 간격 없으면 끊고 다시 붙으므로, 테스트의 heartbeat 간격이 DB 왕복보다 충분히 길어야 한다(통합 테스트는 250ms).
+- gateway 테스트의 가짜 registry는 `internal/gateway/helpers_test.go`, Worker 테스트의 가짜 Control Plane은 `internal/worker/helpers_test.go`(제품의 gateway를 그대로 쓴다)에 있다.
+- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. 변경 operation은 `tenant.Idempotent`를 거친다(예외는 `api/contract_test.go`의 목록에 넣고 CONTRACTS.md에 이유를 적는다). 새 action은 `internal/authz`의 표에 넣는다.
+- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`).
+- advisory lock 번호: 1001 idempotency, 1002 membership, 1003 enrollment code. 새 용도는 새 번호를 쓴다.
+- DB의 기간 CHECK는 `interval 'N hours'`로 쓴다. `'N days'`는 세션 시간대의 달력 날짜다.
+- 통합 테스트의 소유자 연결도 FORCE RLS를 받는다. 모든 행을 보려면 transaction 안에서 `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` 뒤 rollback한다(`asOwner` helper).
+
+## P1-001A (DONE)
 - 추가: `db/migrations/00004_worker_enrollment.sql`(workers, worker_enrollment_codes, worker_certificates, RLS), `internal/enrollment/`(`ca.go`: CA 파일·CSR·서명, `enrollment.go`: code 발급·등록·목록·폐기·`VerifyPeer`), `internal/controlplane/workers.go`(handler 4개), 테스트 파일들(`cmd/controlplane/main_test.go` 포함), `docs/adr/ADR-011.md`, `context/evidence/P1-001A/`.
 - 수정: `cmd/controlplane/main.go`(`ca init`·`ca rotate`, `serve --ca-dir`/`AEOS_CA_DIR`), `internal/controlplane/router.go`·`auth.go`·`tenants.go`(route, 오류 mapping 401·409·429, cursor), `internal/authz/authz.go`(`worker.enroll`, `worker.manage`), `internal/tenant/service.go`(`Idempotent`·`LockRole` 공개), `api/openapi/openapi.yaml`(0.5.0, `workers` tag 구현), `api/contract_test.go`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-07, T-24, 열린 위험 14~18), `docs/runbooks/RECOVERY.md`(Worker CA), `docs/P1_PLAN.md`(D5·D7·D8), `evals/CASES.json`·`docs/TRACEABILITY.csv`(AT-004 PARTIAL).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-001A/README.md)):
@@ -32,18 +80,6 @@
   1. `bin/controlplane ca init --ca-dir <dir>` (한 번. `ca.pem`을 backup한다).
   2. `AEOS_DATABASE_URL=… bin/controlplane serve --ca-dir <dir>` (또는 `AEOS_CA_DIR`). 없으면 Worker 경로는 404다.
   3. 로그인한 구성원이 `POST /v1/workers/enrollment-codes {"name": "…"}` → code. Worker 쪽에서 P-256 key와 CSR을 만들어 `POST /v1/workers/enroll {"code": "…", "csr": "<PEM>"}`.
-
-## 다음 task(P1-001B)를 시작할 때 알아야 할 것
-- gateway는 TLS handshake의 `VerifyConnection`에서 `enrollment.Service.VerifyPeer(ctx, leaf)`를 부른다. `ClientCAs`는 `Authority.Pool()`. 예는 `TestRevokedCertificateCannotConnect`에 있다. `VerifyPeer`는 연결할 때만 확인하므로, 폐기 때 연결 중인 stream을 끊거나 주기적으로 다시 확인하는 것은 P1-001B가 만든다(ADR-011 한계 4번).
-- Worker의 신원은 인증서의 URI SAN `urn:aeos:worker:<tenant>:<worker>` 하나다. `VerifyPeer`가 `Identity`로 돌려준다. stream의 message로 받은 tenant·worker ID를 믿지 않는다.
-- 갱신은 새 key와 새 CSR이다. 같은 key는 409다(`worker_certificates.public_key_hash` UNIQUE). 갱신 endpoint는 mTLS로 인증한 Worker가 부르게 되므로 등록 code와 다른 경로다.
-- Worker의 key 보관: macOS Keychain, headless Linux는 0600 파일 + 보호 수준 "약함" 보고(사용자 결정 C-3, ADR-011).
-- 이 CA는 client 인증서만 보증한다. gateway의 server 인증서는 별개이고 아직 정해지지 않았다(Worker가 Control Plane을 확인하는 방법, ADR-011 한계 2번).
-- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. 변경 operation은 `tenant.Idempotent`를 거친다(예외는 `api/contract_test.go`의 목록에 넣고 CONTRACTS.md에 이유를 적는다). 새 action은 `internal/authz`의 표에 넣는다.
-- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`).
-- advisory lock 번호: 1001 idempotency, 1002 membership, 1003 enrollment code. 새 용도는 새 번호를 쓴다.
-- DB의 기간 CHECK는 `interval 'N hours'`로 쓴다. `'N days'`는 세션 시간대의 달력 날짜다.
-- 통합 테스트의 소유자 연결도 FORCE RLS를 받는다. 모든 행을 보려면 transaction 안에서 `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` 뒤 rollback한다(`asOwner` helper).
 
 ## P1-005B (DONE)
 - 추가: `db/migrations/00003_tenant_api.sql`(idempotency_keys, 마지막 owner trigger, membership은 역할 column만 UPDATE), `internal/authz/`(역할 표), `internal/tenant/service.go`(project·조직·idempotency), `internal/tenant/members.go`(역할 변경·제거), `internal/controlplane/tenants.go`(handler), `scripts/rest-breaking.sh`, `scripts/openapi_implemented.py`, 테스트 파일들, `docs/adr/ADR-012.md`, `context/evidence/P1-005B/`.
