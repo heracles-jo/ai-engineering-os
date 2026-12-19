@@ -121,6 +121,29 @@ func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
 	return handler(grpcServer, api, func() time.Duration { return configCallTimeout })
 }
 
+// callLimit is the deadline of one call about configuration.
+type callLimit struct {
+	rc      *http.ResponseController
+	timeout time.Duration
+}
+
+type callLimitKey struct{}
+
+// restart gives the call its whole time from now.
+func (l *callLimit) restart() {
+	deadline := time.Now().Add(l.timeout)
+	_ = l.rc.SetReadDeadline(deadline)
+	_ = l.rc.SetWriteDeadline(deadline)
+}
+
+// restartCallLimit gives the call of ctx its whole time from now: a call
+// that waited its turn is not short of time for what it waited for.
+func restartCallLimit(ctx context.Context) {
+	if l, ok := ctx.Value(callLimitKey{}).(*callLimit); ok {
+		l.restart()
+	}
+}
+
 // configMethods is the path every method of WorkerConfig starts with.
 var configMethods = "/" + workerv1.WorkerConfig_ServiceDesc.ServiceName + "/"
 
@@ -129,10 +152,9 @@ func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() tim
 		switch {
 		case r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc"):
 			if strings.HasPrefix(r.URL.Path, configMethods) {
-				deadline := time.Now().Add(configTimeout())
-				rc := http.NewResponseController(w)
-				_ = rc.SetReadDeadline(deadline)
-				_ = rc.SetWriteDeadline(deadline)
+				limit := &callLimit{rc: http.NewResponseController(w), timeout: configTimeout()}
+				limit.restart()
+				r = r.WithContext(context.WithValue(r.Context(), callLimitKey{}, limit))
 			}
 			grpcServer.ServeHTTP(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:

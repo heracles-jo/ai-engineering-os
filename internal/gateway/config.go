@@ -44,9 +44,10 @@ const (
 	// call may last: a Worker that asks and does not read costs the
 	// gateway one pack for that long, and no more.
 	packsInFlight = 4
-	// configCallTimeout is how long one call of WorkerConfig may last,
-	// waiting for room and sending a pack included. The listener ends
-	// the call's stream when it is over (see Handler).
+	// configCallTimeout is how long one call of WorkerConfig may last;
+	// a call for a pack, that long waiting for room and that long again
+	// once it has it. The listener ends the call's stream when the time
+	// is over (see Handler).
 	configCallTimeout = 2 * time.Minute
 )
 
@@ -208,15 +209,17 @@ func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc
 	if err != nil {
 		return err
 	}
+	defer release()
+	// The time of the call starts again here: it is the time a pack is
+	// held for, and a call that waited for room has it in full.
+	restartCallLimit(ctx)
 	pack, err := c.config.WorkerPack(ctx, p, scopeID, req.GetGitCommit())
 	if err != nil {
-		release()
 		return c.fail(ctx, p, "pack a revision", err)
 	}
 	// Send waits for as long as the Worker does not read. It does not
-	// wait for ever: the listener ends the stream of a call that lasts
-	// longer than configCallTimeout, and Send fails then.
-	defer release()
+	// wait for ever: the listener ends the stream when the time of the
+	// call is over, and Send fails then.
 	for len(pack) > 0 {
 		n := min(len(pack), packChunkBytes)
 		if err := stream.Send(&workerv1.FetchConfigResponse{Pack: pack[:n]}); err != nil {
