@@ -472,20 +472,39 @@ func TestPromoteTakesOnlyWhatTheCommitReaches(t *testing.T) {
 	}
 	bundle := append([]byte("# v2 git bundle\n"+commit+" refs/heads/main\n\n"), pack...)
 
+	if listed := c.git("verify-pack", "-v", strings.TrimSuffix(packs[0], ".pack")+".idx"); !strings.Contains(listed, stray) {
+		t.Fatal("the test's stray object is not in the pack: the test proves nothing")
+	}
+
 	ctx := context.Background()
 	staged, err := s.Receive(ctx, testKey, "", bytes.NewReader(bundle))
 	if err != nil {
 		t.Fatal(err)
 	}
+	// What waits is the revision and nothing else that came with it.
 	q := view{gitDir: s.repoDir(testKey), quarantine: filepath.Join(s.stagingDir(testKey), commit, "objects")}
-	if ok, _ := s.git.ok(ctx, q, "cat-file", "-e", stray); !ok {
-		t.Fatal("the test's stray object did not arrive in quarantine: the test proves nothing")
+	if ok, _ := s.git.ok(ctx, q, "cat-file", "-e", stray); ok {
+		t.Fatal("an object the commit does not reach waits with it")
 	}
+	if ok, _ := s.git.ok(ctx, q, "cat-file", "-e", commit); !ok {
+		t.Fatal("the commit does not wait")
+	}
+	if _, err := os.Stat(filepath.Join(s.stagingDir(testKey), commit, spoolFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the uploaded file is kept beside the commit: %v", err)
+	}
+	// And should something else get beside it all the same, publishing
+	// takes only what the commit reaches.
+	planted, err := s.git.run(ctx, q, strings.NewReader("planted\n"), "hash-object", "-w", "--stdin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.TrimSpace(string(planted))
 	if err := s.Promote(ctx, testKey, staged); err != nil {
 		t.Fatal(err)
 	}
-	if !inRepo(t, s, commit) || inRepo(t, s, stray) {
-		t.Fatalf("in the repository: commit %v, stray object %v", inRepo(t, s, commit), inRepo(t, s, stray))
+	if !inRepo(t, s, commit) || inRepo(t, s, stray) || inRepo(t, s, other) {
+		t.Fatalf("in the repository: commit %v, stray object %v, planted object %v",
+			inRepo(t, s, commit), inRepo(t, s, stray), inRepo(t, s, other))
 	}
 }
 

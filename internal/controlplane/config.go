@@ -25,9 +25,13 @@ type ConfigService interface {
 	ListRevisions(ctx context.Context, s tenant.Scope, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error)
 }
 
-// An upload may take this long to arrive and to be checked. The server's
-// own timeouts are for small JSON requests.
-const bundleTimeout = 3 * time.Minute
+// An upload may take this long to arrive, and its answer may take as long
+// again as the checks are given, with room for the wait before them. The
+// server's own timeouts are for small JSON requests.
+const (
+	bundleTimeout = 3 * time.Minute
+	answerTimeout = bundleTimeout + 2*configrepo.CheckTimeout
+)
 
 type configRevisionView struct {
 	ID            string    `json:"id"`
@@ -142,7 +146,7 @@ func (h *handler) uploadConfigBundle(w http.ResponseWriter, r *http.Request) {
 	// A recorder in a test has no deadlines to move; a server does.
 	control := http.NewResponseController(w)
 	_ = control.SetReadDeadline(time.Now().Add(bundleTimeout))
-	_ = control.SetWriteDeadline(time.Now().Add(bundleTimeout))
+	_ = control.SetWriteDeadline(time.Now().Add(answerTimeout))
 
 	staged, err := h.config.Upload(r.Context(), principalOf(r).Scope(), scopeID, r.Body)
 	if err != nil {

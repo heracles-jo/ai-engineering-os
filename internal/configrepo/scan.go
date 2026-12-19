@@ -1,12 +1,12 @@
 package configrepo
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +23,10 @@ const (
 	// The exit status asked of gitleaks when it finds something, so that a
 	// finding is told apart from a failure (which is 1).
 	leaksFound = 3
+	// maxLeaks is how many findings are read from one report. A rejection
+	// names fifty; past this many the scan is stopped, since it has found
+	// what it was run to find.
+	maxLeaks = 500
 )
 
 // finding is one secret the scanner saw: which rule, in which file of the
@@ -94,23 +98,71 @@ func (g *gitleaks) scan(ctx context.Context, dir string) ([]finding, error) {
 	cmd.Env = []string{"PATH=" + filepath.Dir(g.path), "LC_ALL=C", "HOME=" + g.ignoreDir}
 	cmd.Dir = g.ignoreDir
 	cmd.WaitDelay = time.Second
-	stdout := &capped{limit: 8 << 20}
-	stderr := &capped{limit: gitStderrLimit, quiet: true}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
+	cmd.Stderr = &capped{limit: gitStderrLimit, quiet: true}
+	report, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrScanner, err)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("%w: gitleaks did not start (%v)", ErrScanner, err)
+	}
+	// The report is read as it is written. A file full of secrets makes a
+	// report of any length, and the first findings say all that is needed.
+	leaks, whole, readErr := readLeaks(report, maxLeaks)
+	if !whole && readErr == nil {
+		_ = cmd.Process.Kill()
+	}
+	_, _ = io.Copy(io.Discard, report)
+	err = cmd.Wait()
+	if !whole && readErr == nil && ctx.Err() == nil {
+		// Stopped here with findings in hand: the exit status is the
+		// stop's and says nothing.
+		return located(dir, leaks)
+	}
 	var exit *exec.ExitError
 	found := errors.As(err, &exit) && exit.ExitCode() == leaksFound
-	if stdout.over || ctx.Err() != nil || (err != nil && !found) {
+	if ctx.Err() != nil || (err != nil && !found) {
 		// What gitleaks wrote is not repeated: it may quote what it read.
-		return nil, fmt.Errorf("%w: gitleaks did not finish (%v)", ErrScanner, firstNonNil(ctx.Err(), err, errOutputLimit))
+		return nil, fmt.Errorf("%w: gitleaks did not finish (%v)", ErrScanner, firstNonNil(ctx.Err(), err))
 	}
-	var leaks []leak
-	if err := json.Unmarshal(bytes.TrimSpace(stdout.buf.Bytes()), &leaks); err != nil {
+	if readErr != nil {
 		return nil, fmt.Errorf("%w: gitleaks wrote a report that cannot be read", ErrScanner)
 	}
 	if found != (len(leaks) > 0) {
 		return nil, fmt.Errorf("%w: gitleaks' exit status and its report disagree", ErrScanner)
 	}
+	return located(dir, leaks)
+}
+
+// readLeaks reads a report: a JSON array of findings and nothing else. It
+// stops after limit findings and then says the report was not read whole.
+func readLeaks(r io.Reader, limit int) (leaks []leak, whole bool, err error) {
+	dec := json.NewDecoder(r)
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
+		return nil, false, errors.New("not an array")
+	}
+	for dec.More() {
+		if len(leaks) == limit {
+			return leaks, false, nil
+		}
+		var l leak
+		if err := dec.Decode(&l); err != nil {
+			return nil, false, err
+		}
+		leaks = append(leaks, l)
+	}
+	if tok, err := dec.Token(); err != nil || tok != json.Delim(']') {
+		return nil, false, errors.New("not an array")
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, false, errors.New("something after the array")
+	}
+	return leaks, true, nil
+}
+
+// located turns what gitleaks reported into findings named by their place
+// in dir. A report about a file outside dir is not believed.
+func located(dir string, leaks []leak) ([]finding, error) {
 	root, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrScanner, err)

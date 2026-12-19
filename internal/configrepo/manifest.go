@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"slices"
 )
 
 // Manifest is the file at ManifestPath: what the commit holds, by SHA-256.
@@ -34,6 +35,11 @@ const (
 
 // parseManifest reads a manifest. Unknown fields are refused: a field this
 // version does not know may carry a meaning it would ignore.
+//
+// The manifest is signed by its hash, so it must read the same to every
+// program that reads it. A name given twice (which one counts?), a name
+// in other letter case (is it the field?) and entries that are null are
+// refused for that reason, though Go would read them.
 func parseManifest(raw []byte) (Manifest, bool) {
 	var m Manifest
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -44,7 +50,55 @@ func parseManifest(raw []byte) (Manifest, bool) {
 	if _, err := dec.Token(); err != io.EOF {
 		return Manifest{}, false
 	}
+	if m.Entries == nil || !exactNames(json.NewDecoder(bytes.NewReader(raw)), 0) {
+		return Manifest{}, false
+	}
 	return m, true
+}
+
+// The names a manifest may use, by how deep the object is: the manifest
+// itself, then an entry.
+var manifestNames = [][]string{
+	{"schemaVersion", "policyVersion", "entries"},
+	{"path", "sha256", "type", "mode"},
+}
+
+// exactNames reads one JSON value and reports whether every object in it
+// uses only the names of its depth, spelled exactly, each at most once.
+func exactNames(dec *json.Decoder, depth int) bool {
+	tok, err := dec.Token()
+	if err != nil {
+		return false
+	}
+	delim, _ := tok.(json.Delim)
+	switch delim {
+	case '{':
+		if depth >= len(manifestNames) {
+			return false
+		}
+		seen := map[string]bool{}
+		for dec.More() {
+			name, err := dec.Token()
+			key, isName := name.(string)
+			if err != nil || !isName || seen[key] || !slices.Contains(manifestNames[depth], key) {
+				return false
+			}
+			seen[key] = true
+			if !exactNames(dec, depth+1) {
+				return false
+			}
+		}
+	case '[':
+		for dec.More() {
+			if !exactNames(dec, depth) {
+				return false
+			}
+		}
+	default:
+		return true // a string, a number, true, false or null
+	}
+	_, err = dec.Token() // the closing bracket
+	return err == nil
 }
 
 // checkManifest adds what the manifest breaks against the files of the

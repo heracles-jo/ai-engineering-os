@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // These tests run the real gitleaks (pinned in mise.toml), as the server
@@ -171,6 +172,85 @@ func TestGitleaksThatMisbehaves(t *testing.T) {
 				t.Fatalf("got %d findings, %v; want %d", len(found), err, tt.want)
 			}
 		})
+	}
+}
+
+// Files full of secrets make a report of any length. The scan stops when
+// it has seen enough, and what it says is "refused", not "try again".
+func TestGitleaksWithMoreFindingsThanItReads(t *testing.T) {
+	s, c := newRealStore(t), newClient(t)
+	var lines strings.Builder
+	for range 3000 {
+		lines.WriteString("token = \"" + fakeToken() + "\"\n")
+	}
+	c.revision(map[string]string{"a.toml": lines.String(), "b.toml": lines.String(), "c.toml": lines.String()})
+	_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	rejection, ok := err.(*RejectedError)
+	if !ok || len(rejection.Violations) != MaxViolations {
+		t.Fatalf("got %v", err)
+	}
+	for _, v := range rejection.Violations {
+		if !strings.HasPrefix(v.Rule, "secret.") {
+			t.Fatalf("violation %+v", v)
+		}
+	}
+}
+
+// A scanner that never stops writing findings is stopped, and what it
+// found counts.
+func TestGitleaksReportWithoutEnd(t *testing.T) {
+	dir := t.TempDir()
+	inside := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(inside, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `printf '['; while :; do printf '{"RuleID":"r","File":"` + inside + `","StartLine":2},'; done`
+	bin := filepath.Join(t.TempDir(), "gitleaks")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
+	done := make(chan struct{})
+	var found []finding
+	var err error
+	go func() {
+		defer close(done)
+		found, err = g.scan(context.Background(), dir)
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the scan did not end")
+	}
+	if err != nil || len(found) != maxLeaks {
+		t.Fatalf("got %d findings, %v; want %d", len(found), err, maxLeaks)
+	}
+}
+
+func TestReadLeaks(t *testing.T) {
+	one := `{"RuleID":"r","File":"f","StartLine":1}`
+	for name, tt := range map[string]struct {
+		report string
+		count  int
+		whole  bool
+		ok     bool
+	}{
+		"none":                    {`[]`, 0, true, true},
+		"none, with a line end":   {"[]\n", 0, true, true},
+		"two":                     {`[` + one + `,` + one + `]`, 2, true, true},
+		"as many as are read":     {`[` + one + `,` + one + `,` + one + `]`, 3, true, true},
+		"more than are read":      {`[` + one + `,` + one + `,` + one + `,` + one + `]`, 3, false, true},
+		"nothing":                 {``, 0, false, false},
+		"words":                   {`no leaks found`, 0, false, false},
+		"an object":               {one, 0, false, false},
+		"cut short":               {`[` + one + `,`, 0, false, false},
+		"something after":         {`[]` + one, 0, false, false},
+		"a finding of other form": {`["x"]`, 0, false, false},
+	} {
+		leaks, whole, err := readLeaks(strings.NewReader(tt.report), 3)
+		if (err == nil) != tt.ok || (tt.ok && (len(leaks) != tt.count || whole != tt.whole)) {
+			t.Errorf("%s: %d findings, whole %v, %v", name, len(leaks), whole, err)
+		}
 	}
 }
 
