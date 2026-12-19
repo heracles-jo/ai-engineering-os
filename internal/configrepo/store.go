@@ -1,0 +1,719 @@
+// Package configrepo is the versioned store of configuration (POL-008,
+// ADR-014): one bare Git repository per scope, the checks a revision must
+// pass before it gets there, and the signature of the control plane on
+// what it accepted.
+//
+// A client makes a commit and uploads it as a Git bundle. The bundle is
+// unpacked in a quarantine directory, outside the repository, and checked
+// there: the shape of its objects, its paths, its content, secrets, and
+// its manifest. What fails is deleted and never reaches the repository.
+// What passes waits to be published (service.go).
+package configrepo
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+const (
+	// StagingTTL is how long a commit that passed the checks waits to be
+	// published.
+	StagingTTL = time.Hour
+	headRef    = "refs/heads/main"
+	stagedFile = "staged.json"
+	// commitName is how the commit object itself (author, committer and
+	// message) is named in a violation. No file can have this path.
+	commitName = ".git/commit"
+)
+
+var (
+	// ErrParentMismatch means the commit was not built on the head of
+	// its scope.
+	ErrParentMismatch = errors.New("configrepo: the commit is not built on the head of the scope")
+	// ErrUnknownCommit means no commit with that id passed the checks
+	// and is waiting to be published.
+	ErrUnknownCommit = errors.New("configrepo: no such commit is waiting to be published")
+	// ErrTooLarge means the bundle is larger than the limit.
+	ErrTooLarge = errors.New("configrepo: the bundle is larger than the limit")
+)
+
+// RepoKey names the repository of one scope.
+type RepoKey struct {
+	TenantID tenant.ID
+	ScopeID  tenant.ID
+}
+
+// Staged is a commit that passed the checks and waits to be published.
+type Staged struct {
+	Commit        string    `json:"commit"`
+	Parent        string    `json:"parent"`
+	ManifestHash  string    `json:"manifestHash"`
+	PolicyVersion string    `json:"policyVersion"`
+	Files         int       `json:"files"`
+	StagedAt      time.Time `json:"stagedAt"`
+}
+
+// ExpiresAt is when the commit stops waiting.
+func (s Staged) ExpiresAt() time.Time { return s.StagedAt.Add(StagingTTL) }
+
+// Store keeps the repositories and the commits that wait to be published.
+type Store struct {
+	root    string
+	git     git
+	scanner scanner
+	now     func() time.Time
+}
+
+// Open prepares the store under root, which must exist. It needs git and
+// gitleaks, and it checks that the secret scan works before it returns: a
+// store whose scan finds nothing would accept what it must refuse.
+func Open(ctx context.Context, root string) (*Store, error) {
+	g, err := findGit()
+	if err != nil {
+		return nil, err
+	}
+	if err := prepareRoot(root); err != nil {
+		return nil, err
+	}
+	leaks, err := findGitleaks(filepath.Join(root, "scanner"))
+	if err != nil {
+		return nil, err
+	}
+	return open(ctx, root, g, leaks)
+}
+
+func prepareRoot(root string) error {
+	if err := keyfile.CheckDir(root); err != nil {
+		return err
+	}
+	for _, dir := range []string{"repos", "staging", "scanner"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			return fmt.Errorf("configrepo: prepare %s: %w", dir, err)
+		}
+	}
+	return nil
+}
+
+func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
+	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
+		return nil, err
+	}
+	store := &Store{root: root, git: g, scanner: s, now: time.Now}
+	store.sweepAll()
+	return store, nil
+}
+
+func (s *Store) repoDir(k RepoKey) string {
+	return filepath.Join(s.root, "repos", tenant.FormatID(k.TenantID), tenant.FormatID(k.ScopeID)+".git")
+}
+
+func (s *Store) stagingDir(k RepoKey) string {
+	return filepath.Join(s.root, "staging", tenant.FormatID(k.TenantID), tenant.FormatID(k.ScopeID))
+}
+
+// ensureRepo creates the bare repository of k when it is not there.
+func (s *Store) ensureRepo(ctx context.Context, k RepoKey) error {
+	if k.TenantID == (tenant.ID{}) || k.ScopeID == (tenant.ID{}) {
+		return errors.New("configrepo: a repository needs a tenant and a scope")
+	}
+	dir := s.repoDir(k)
+	if _, err := os.Stat(filepath.Join(dir, "HEAD")); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		return fmt.Errorf("configrepo: create the repository: %w", err)
+	}
+	// Made beside its place and moved there complete, so a repository is
+	// never seen half made.
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".new-")
+	if err != nil {
+		return fmt.Errorf("configrepo: create the repository: %w", err)
+	}
+	defer os.RemoveAll(tmp)
+	if _, err := s.git.run(ctx, view{}, nil, "init", "--bare", "--quiet", tmp); err != nil {
+		return err
+	}
+	if _, err := s.git.run(ctx, view{gitDir: tmp}, nil, "symbolic-ref", "HEAD", headRef); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		if _, statErr := os.Stat(filepath.Join(dir, "HEAD")); statErr == nil {
+			return nil // someone else made it first
+		}
+		return fmt.Errorf("configrepo: create the repository: %w", err)
+	}
+	return nil
+}
+
+// Receive unpacks a bundle in quarantine and checks the one commit it
+// carries. head is the commit of the scope's head revision ("" when the
+// scope has none): the commit must be built on it. A commit that breaks a
+// rule is a *RejectedError and nothing of it is kept.
+func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.Reader) (Staged, error) {
+	if head != "" && !isObjectID(head) {
+		return Staged{}, errors.New("configrepo: the head is not a commit id")
+	}
+	if err := s.ensureRepo(ctx, k); err != nil {
+		return Staged{}, err
+	}
+	repo := view{gitDir: s.repoDir(k)}
+	if head != "" {
+		if ok, err := s.git.ok(ctx, repo, "cat-file", "-e", head+"^{commit}"); err != nil {
+			return Staged{}, err
+		} else if !ok {
+			return Staged{}, fmt.Errorf("configrepo: the head %s is not in the repository", head)
+		}
+	}
+	staging := s.stagingDir(k)
+	if err := os.MkdirAll(staging, 0o700); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	s.sweep(staging)
+	tmp, err := os.MkdirTemp(staging, incomingPrefix)
+	if err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+
+	quarantine := view{gitDir: repo.gitDir, quarantine: filepath.Join(tmp, "objects")}
+	if err := os.Mkdir(quarantine.quarantine, 0o700); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	limited := &limitedReader{r: bundle, left: maxBundleBytes}
+	in := bufio.NewReaderSize(limited, 4096)
+	header, ok := readBundleHeader(in)
+	if !ok {
+		return Staged{}, tooLargeOr(limited, rejected("bundle.invalid"))
+	}
+	if len(header.tips) != 1 || len(header.prerequisites) > 1 {
+		return Staged{}, rejected("bundle.history")
+	}
+	tip := header.tips[0]
+	if _, err := s.git.run(ctx, quarantine, in, "index-pack", "--stdin", "--fix-thin", "--strict",
+		"--max-input-size="+strconv.Itoa(maxBundleBytes)); err != nil {
+		if ctx.Err() != nil {
+			return Staged{}, ctx.Err()
+		}
+		// A pack git cannot read, one that is not what the header said,
+		// and one that took too long are all the client's.
+		return Staged{}, tooLargeOr(limited, rejected("bundle.invalid"))
+	}
+	if limited.exceeded {
+		return Staged{}, ErrTooLarge
+	}
+
+	staged, err := s.check(ctx, quarantine, tmp, tip, header.prerequisites, head)
+	if err != nil {
+		return Staged{}, err
+	}
+	staged.StagedAt = s.now().UTC().Truncate(time.Second)
+	encoded, err := json.Marshal(staged)
+	if err != nil {
+		return Staged{}, fmt.Errorf("configrepo: record the staged commit: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, stagedFile), encoded, 0o600); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: record the staged commit: %w", err)
+	}
+	final := filepath.Join(staging, tip)
+	// The same commit uploaded again: the one that waits stays, so that a
+	// publication reading it is not disturbed.
+	if waiting, err := s.Staged(k, tip); err == nil {
+		return waiting, nil
+	}
+	_ = os.RemoveAll(final) // an expired or broken one
+	if err := os.Rename(tmp, final); err != nil {
+		if waiting, stagedErr := s.Staged(k, tip); stagedErr == nil {
+			return waiting, nil
+		}
+		return Staged{}, fmt.Errorf("configrepo: keep the staged commit: %w", err)
+	}
+	keep = true
+	return staged, nil
+}
+
+const incomingPrefix = "incoming-"
+
+// tooLargeOr returns ErrTooLarge when the bundle was longer than the limit,
+// and err otherwise. git may have stopped reading early, so the rest is
+// read to find out; that is at most the limit.
+func tooLargeOr(l *limitedReader, err error) error {
+	_, _ = io.Copy(io.Discard, l)
+	if l.exceeded {
+		return ErrTooLarge
+	}
+	return err
+}
+
+// limitedReader reads up to a limit and remembers that there was more.
+type limitedReader struct {
+	r        io.Reader
+	left     int
+	exceeded bool
+}
+
+func (l *limitedReader) Read(p []byte) (int, error) {
+	if l.left <= 0 {
+		// Is there more? One byte tells.
+		var one [1]byte
+		if n, _ := l.r.Read(one[:]); n > 0 {
+			l.exceeded = true
+			return 0, ErrTooLarge
+		}
+		return 0, io.EOF
+	}
+	if len(p) > l.left {
+		p = p[:l.left]
+	}
+	n, err := l.r.Read(p)
+	l.left -= n
+	return n, err
+}
+
+type bundleHeader struct {
+	prerequisites []string
+	tips          []string
+}
+
+// readBundleHeader reads the header of a Git bundle (version 2, or 3 with
+// SHA-1 objects and no filter) and leaves r at the pack.
+func readBundleHeader(r *bufio.Reader) (bundleHeader, bool) {
+	var h bundleHeader
+	line, ok := headerLine(r)
+	if !ok || (line != "# v2 git bundle" && line != "# v3 git bundle") {
+		return h, false
+	}
+	v3 := line == "# v3 git bundle"
+	for range 16 {
+		line, ok := headerLine(r)
+		switch {
+		case !ok:
+			return h, false
+		case line == "":
+			return h, true
+		case v3 && line == "@object-format=sha1":
+		case line[0] == '-':
+			id, _, _ := strings.Cut(line[1:], " ")
+			if !isObjectID(id) {
+				return h, false
+			}
+			h.prerequisites = append(h.prerequisites, id)
+		default:
+			id, ref, found := strings.Cut(line, " ")
+			if !isObjectID(id) || !found || ref == "" {
+				return h, false
+			}
+			h.tips = append(h.tips, id)
+		}
+	}
+	return h, false
+}
+
+func headerLine(r *bufio.Reader) (string, bool) {
+	line, err := r.ReadSlice('\n')
+	if err != nil {
+		return "", false
+	}
+	return string(line[:len(line)-1]), true
+}
+
+type treeEntry struct {
+	path string
+	oid  string
+	size int
+}
+
+// check applies the rules to the commit tip, whose objects are in the
+// quarantine q. work is a directory of this upload.
+func (s *Store) check(ctx context.Context, q view, work, tip string, prerequisites []string, head string) (Staged, error) {
+	var v violations
+
+	// The commit object.
+	raw, err := s.git.run(ctx, q, nil, "cat-file", "commit", tip)
+	if err != nil {
+		return Staged{}, clientFault(ctx, err, "bundle.invalid")
+	}
+	if len(raw) > maxCommitBytes {
+		return Staged{}, rejected("commit.too_large")
+	}
+	parents, headersOK := commitParents(raw)
+	if !headersOK {
+		return Staged{}, rejected("commit.header")
+	}
+	if len(parents) > 1 {
+		return Staged{}, rejected("commit.parents")
+	}
+	// The bundle carries this one commit: what it is built on is named as
+	// the prerequisite, not sent along.
+	if strings.Join(parents, " ") != strings.Join(prerequisites, " ") {
+		return Staged{}, rejected("bundle.history")
+	}
+	parent := strings.Join(parents, "")
+	if parent != head {
+		return Staged{}, ErrParentMismatch
+	}
+	checkContent(&v, commitName, raw)
+
+	// The tree.
+	listing, err := s.git.run(ctx, q, nil, "ls-tree", "-r", "-z", "-l", "--full-tree", tip)
+	if errors.Is(err, errOutputLimit) {
+		return Staged{}, rejected("tree.too_many_files")
+	}
+	if err != nil {
+		return Staged{}, clientFault(ctx, err, "bundle.invalid")
+	}
+	var entries []treeEntry
+	var manifest *treeEntry
+	total, pathsOK := 0, true
+	for _, item := range bytes.Split(listing, []byte{0}) {
+		if len(item) == 0 {
+			continue
+		}
+		meta, path, found := strings.Cut(string(item), "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) != 4 {
+			return Staged{}, rejected("bundle.invalid")
+		}
+		if len(entries) >= maxFiles+1 {
+			return Staged{}, rejected("tree.too_many_files")
+		}
+		if rule := checkPath(path); rule != "" {
+			v.add(rule, path, 0)
+			pathsOK = false
+		}
+		if fields[0] != "100644" || fields[1] != "blob" {
+			v.add("tree.mode", path, 0)
+			pathsOK = false
+			continue
+		}
+		size, err := strconv.Atoi(fields[3])
+		if err != nil || size < 0 {
+			return Staged{}, rejected("bundle.invalid")
+		}
+		if size > maxFileBytes {
+			v.add("file.too_large", path, 0)
+			pathsOK = false
+			continue
+		}
+		total += size
+		entries = append(entries, treeEntry{path: path, oid: fields[2], size: size})
+	}
+	if total > maxTotalBytes {
+		return Staged{}, rejected("tree.too_large")
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].path < entries[j].path })
+	paths := make([]string, len(entries))
+	for i, e := range entries {
+		paths[i] = e.path
+	}
+	for _, path := range caseConflicts(paths) {
+		v.add("path.case_conflict", path, 0)
+		pathsOK = false
+	}
+	for i := range entries {
+		if entries[i].path == ManifestPath {
+			manifest = &entries[i]
+		}
+	}
+
+	// The content: read once, hashed, checked, and laid out for the scan.
+	contents, err := s.readBlobs(ctx, q, entries)
+	if err != nil {
+		return Staged{}, clientFault(ctx, err, "bundle.invalid")
+	}
+	neutral, real := filepath.Join(work, "scan-neutral"), filepath.Join(work, "scan-paths")
+	if err := os.Mkdir(neutral, 0o700); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+	}
+	defer os.RemoveAll(neutral)
+	defer os.RemoveAll(real)
+	files := make(map[string][32]byte, len(entries))
+	names := map[string]string{neutralName(len(entries)): commitName}
+	if err := os.WriteFile(filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+	}
+	var manifestRaw []byte
+	for i, e := range entries {
+		content := contents[i]
+		checkContent(&v, e.path, content)
+		if e.path == ManifestPath {
+			manifestRaw = content
+		} else {
+			files[e.path] = sha256.Sum256(content)
+		}
+		names[neutralName(i)] = e.path
+		if err := os.WriteFile(filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
+			return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+		}
+		// Under its own name too, for the rules that look at names. Only
+		// when every path passed: then each is plain and inside real.
+		if pathsOK {
+			target := filepath.Join(real, filepath.FromSlash(e.path))
+			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+				return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+			}
+			if err := os.WriteFile(target, content, 0o600); err != nil {
+				return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+			}
+		}
+	}
+
+	// The manifest.
+	if manifest == nil {
+		v.add("manifest.missing", ManifestPath, 0)
+	} else {
+		checkManifest(&v, manifestRaw, files)
+	}
+
+	// Secrets. Twice: under neutral names, where no rule about names can
+	// excuse a file, and under the real names, for the rules that only
+	// fire on certain names.
+	seen := map[Violation]bool{}
+	report := func(found []finding, name func(string) string) {
+		for _, f := range found {
+			hit := Violation{Rule: "secret." + f.Rule, Path: printable(name(f.File)), Line: f.Line}
+			if !seen[hit] {
+				seen[hit] = true
+				v.add(hit.Rule, hit.Path, hit.Line)
+			}
+		}
+	}
+	found, err := s.scanner.scan(ctx, neutral)
+	if err != nil {
+		return Staged{}, err
+	}
+	report(found, func(file string) string { return names[file] })
+	if pathsOK && len(entries) > 0 {
+		if found, err = s.scanner.scan(ctx, real); err != nil {
+			return Staged{}, err
+		}
+		report(found, func(file string) string { return file })
+	}
+
+	if err := v.err(); err != nil {
+		return Staged{}, err
+	}
+	return Staged{
+		Commit: tip, Parent: parent,
+		ManifestHash:  hex.EncodeToString(sha256Sum(manifestRaw)),
+		PolicyVersion: PolicyVersion,
+		Files:         len(entries) - 1,
+	}, nil
+}
+
+func sha256Sum(b []byte) []byte {
+	sum := sha256.Sum256(b)
+	return sum[:]
+}
+
+func neutralName(i int) string { return fmt.Sprintf("%06d.txt", i) }
+
+// clientFault turns a git failure on the client's objects into a
+// rejection. A cancelled request and a git that could not run stay errors.
+func clientFault(ctx context.Context, err error, rule string) error {
+	var failed *gitError
+	if ctx.Err() == nil && errors.As(err, &failed) {
+		return rejected(rule)
+	}
+	return err
+}
+
+// commitParents reads the header of a commit object and returns its
+// parents. Only the four headers every commit has are accepted: tree,
+// parent, author and committer. A signature or any other header is
+// refused, since nothing here would check what it says.
+func commitParents(raw []byte) (parents []string, ok bool) {
+	head, _, found := bytes.Cut(raw, []byte("\n\n"))
+	if !found {
+		return nil, false
+	}
+	count := map[string]int{}
+	for _, line := range strings.Split(string(head), "\n") {
+		key, value, found := strings.Cut(line, " ")
+		if !found {
+			return nil, false
+		}
+		count[key]++
+		switch key {
+		case "tree":
+			if !isObjectID(value) {
+				return nil, false
+			}
+		case "parent":
+			if !isObjectID(value) {
+				return nil, false
+			}
+			parents = append(parents, value)
+		case "author", "committer":
+		default:
+			return nil, false
+		}
+	}
+	if count["tree"] != 1 || count["author"] != 1 || count["committer"] != 1 {
+		return nil, false
+	}
+	return parents, true
+}
+
+// readBlobs returns the content of each entry, in order.
+func (s *Store) readBlobs(ctx context.Context, q view, entries []treeEntry) ([][]byte, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	var request bytes.Buffer
+	for _, e := range entries {
+		request.WriteString(e.oid + "\n")
+	}
+	out, err := s.git.run(ctx, q, &request, "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	contents := make([][]byte, len(entries))
+	for i, e := range entries {
+		line, rest, found := bytes.Cut(out, []byte("\n"))
+		want := fmt.Sprintf("%s blob %d", e.oid, e.size)
+		if !found || string(line) != want || len(rest) < e.size+1 || rest[e.size] != '\n' {
+			return nil, &gitError{command: "cat-file", err: errors.New("unexpected answer"), stderr: "an object is not what the tree said"}
+		}
+		contents[i] = rest[:e.size]
+		out = rest[e.size+1:]
+	}
+	return contents, nil
+}
+
+// Staged returns the commit of k that waits to be published.
+func (s *Store) Staged(k RepoKey, commit string) (Staged, error) {
+	if !isObjectID(commit) {
+		return Staged{}, ErrUnknownCommit
+	}
+	raw, err := os.ReadFile(filepath.Join(s.stagingDir(k), commit, stagedFile))
+	if err != nil {
+		return Staged{}, ErrUnknownCommit
+	}
+	var st Staged
+	if err := json.Unmarshal(raw, &st); err != nil || st.Commit != commit || !s.now().Before(st.ExpiresAt()) {
+		return Staged{}, ErrUnknownCommit
+	}
+	return st, nil
+}
+
+// Promote copies the objects of a staged commit into the repository: the
+// objects the commit reaches that its parent does not, and nothing else
+// that came in the bundle. It does not move the head.
+func (s *Store) Promote(ctx context.Context, k RepoKey, st Staged) error {
+	repo := view{gitDir: s.repoDir(k)}
+	q := view{gitDir: repo.gitDir, quarantine: filepath.Join(s.stagingDir(k), st.Commit, "objects")}
+	revs := st.Commit + "\n"
+	if st.Parent != "" {
+		revs += "^" + st.Parent + "\n"
+	}
+	pack, err := s.git.run(ctx, q, strings.NewReader(revs), "pack-objects", "--revs", "--stdout", "-q")
+	if err != nil {
+		return err
+	}
+	if _, err := s.git.run(ctx, repo, bytes.NewReader(pack), "index-pack", "--stdin", "--strict"); err != nil {
+		return err
+	}
+	if ok, err := s.git.ok(ctx, repo, "cat-file", "-e", st.Commit+"^{commit}"); err != nil {
+		return err
+	} else if !ok {
+		return fmt.Errorf("configrepo: the commit %s did not reach the repository", st.Commit)
+	}
+	return nil
+}
+
+// SetHead makes the repository's branch point at commit ("" for a scope
+// without revisions). The database decides what the head is; this makes
+// the repository say the same.
+func (s *Store) SetHead(ctx context.Context, k RepoKey, commit string) error {
+	if err := s.ensureRepo(ctx, k); err != nil {
+		return err
+	}
+	repo := view{gitDir: s.repoDir(k)}
+	out, err := s.git.run(ctx, repo, nil, "for-each-ref", "--format=%(objectname)", headRef)
+	if err != nil {
+		return err
+	}
+	current := strings.TrimSpace(string(out))
+	switch {
+	case current == commit:
+		return nil
+	case commit == "":
+		_, err = s.git.run(ctx, repo, nil, "update-ref", "-d", headRef)
+	default:
+		_, err = s.git.run(ctx, repo, nil, "update-ref", headRef, commit)
+	}
+	return err
+}
+
+// Head returns the commit the repository's branch points at, "" when the
+// repository has none or does not exist.
+func (s *Store) Head(ctx context.Context, k RepoKey) (string, error) {
+	if _, err := os.Stat(filepath.Join(s.repoDir(k), "HEAD")); err != nil {
+		return "", nil
+	}
+	out, err := s.git.run(ctx, view{gitDir: s.repoDir(k)}, nil, "for-each-ref", "--format=%(objectname)", headRef)
+	return strings.TrimSpace(string(out)), err
+}
+
+// Discard forgets a staged commit.
+func (s *Store) Discard(k RepoKey, commit string) {
+	if isObjectID(commit) {
+		_ = os.RemoveAll(filepath.Join(s.stagingDir(k), commit))
+	}
+}
+
+// sweep removes what no longer waits in one staging directory: commits
+// past their time and uploads that were left unfinished.
+func (s *Store) sweep(staging string) {
+	entries, err := os.ReadDir(staging)
+	if err != nil {
+		return
+	}
+	now := s.now()
+	for _, e := range entries {
+		path := filepath.Join(staging, e.Name())
+		if strings.HasPrefix(e.Name(), incomingPrefix) {
+			// An upload in progress is younger than any request lasts.
+			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 15*time.Minute {
+				_ = os.RemoveAll(path)
+			}
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(path, stagedFile))
+		var st Staged
+		if err != nil || json.Unmarshal(raw, &st) != nil || !now.Before(st.ExpiresAt()) {
+			_ = os.RemoveAll(path)
+		}
+	}
+}
+
+func (s *Store) sweepAll() {
+	tenants, _ := os.ReadDir(filepath.Join(s.root, "staging"))
+	for _, t := range tenants {
+		scopes, _ := os.ReadDir(filepath.Join(s.root, "staging", t.Name()))
+		for _, sc := range scopes {
+			s.sweep(filepath.Join(s.root, "staging", t.Name(), sc.Name()))
+		}
+	}
+}
