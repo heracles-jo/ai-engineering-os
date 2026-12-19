@@ -19,6 +19,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
 const (
@@ -71,6 +72,16 @@ type Worker struct {
 	// The newest certificate: hex SHA-256 fingerprint and expiry.
 	CertFingerprint string
 	CertNotAfter    *time.Time
+	// Connected says whether the Worker holds a stream to the gateway now:
+	// its newest session is open and its last heartbeat is younger than
+	// the lease. The rest is that session, zero if there never was one;
+	// what the Worker said about itself is its own claim.
+	Connected       bool
+	LastSeenAt      *time.Time
+	ProtocolVersion string
+	WorkerVersion   string
+	OSArch          string
+	CapabilityIDs   []string
 }
 
 // Code is a one-time enrollment code. Code.Code is shown to the member once
@@ -299,19 +310,30 @@ func activeMember(ctx context.Context, tx pgx.Tx, scope tenant.Scope) error {
 	return nil
 }
 
-const workerColumns = `w.id, w.tenant_id, w.owner_user_id, w.name, w.status, w.created_at, w.revoked_at,
-	COALESCE(encode(c.fingerprint, 'hex'), ''), c.not_after`
+// A Worker is connected while its session is open and its last heartbeat is
+// younger than the lease. A revoked Worker is never connected, whatever its
+// session says.
+var workerColumns = `w.id, w.tenant_id, w.owner_user_id, w.name, w.status, w.created_at, w.revoked_at,
+	COALESCE(encode(c.fingerprint, 'hex'), ''), c.not_after,
+	COALESCE(w.status = 'active' AND s.disconnected_at IS NULL AND s.last_heartbeat_at > now() - ` + leaseInterval + `, false),
+	s.last_heartbeat_at, COALESCE(s.protocol_version, ''), COALESCE(s.worker_version, ''), COALESCE(s.os_arch, ''),
+	COALESCE(s.capability_ids, '{}')`
 
-// The newest certificate of each Worker.
-const newestCertificate = `LEFT JOIN LATERAL (
+// The lease as SQL. It is a constant of this build, not input.
+var leaseInterval = fmt.Sprintf("interval '%d seconds'", int(workerproto.Lease.Seconds()))
+
+// The newest certificate and the session of each Worker.
+const workerJoins = `LEFT JOIN LATERAL (
 	SELECT fingerprint, not_after FROM worker_certificates
 	WHERE tenant_id = w.tenant_id AND worker_id = w.id
-	ORDER BY issued_at DESC, fingerprint LIMIT 1) c ON true`
+	ORDER BY issued_at DESC, fingerprint LIMIT 1) c ON true
+	LEFT JOIN worker_sessions s ON s.tenant_id = w.tenant_id AND s.worker_id = w.id`
 
 func scanWorker(row pgx.Row) (Worker, error) {
 	var w Worker
 	err := row.Scan(&w.ID, &w.TenantID, &w.OwnerUserID, &w.Name, &w.Status, &w.CreatedAt, &w.RevokedAt,
-		&w.CertFingerprint, &w.CertNotAfter)
+		&w.CertFingerprint, &w.CertNotAfter,
+		&w.Connected, &w.LastSeenAt, &w.ProtocolVersion, &w.WorkerVersion, &w.OSArch, &w.CapabilityIDs)
 	return w, err
 }
 
@@ -329,7 +351,7 @@ func (s *Service) List(ctx context.Context, scope tenant.Scope, after tenant.ID,
 			return err
 		}
 		rows, err := tx.Query(ctx,
-			`SELECT `+workerColumns+` FROM workers w `+newestCertificate+`
+			`SELECT `+workerColumns+` FROM workers w `+workerJoins+`
 			 WHERE w.tenant_id = $1 AND w.id > $2 AND ($3 OR w.owner_user_id = $4)
 			 ORDER BY w.id LIMIT $5`,
 			scope.TenantID, after, all, scope.UserID, limit+1)
@@ -373,7 +395,7 @@ func (s *Service) Revoke(ctx context.Context, scope tenant.Scope, m tenant.Mutat
 	return tenant.Idempotent(ctx, s.db, scope, m, authorize, func(tx pgx.Tx) (Worker, error) {
 		load := func() (Worker, error) {
 			w, err := scanWorker(tx.QueryRow(ctx,
-				`SELECT `+workerColumns+` FROM workers w `+newestCertificate+`
+				`SELECT `+workerColumns+` FROM workers w `+workerJoins+`
 				 WHERE w.tenant_id = $1 AND w.id = $2`, scope.TenantID, id))
 			if errors.Is(err, pgx.ErrNoRows) {
 				return Worker{}, tenant.ErrNotFound

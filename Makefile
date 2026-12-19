@@ -17,7 +17,7 @@ export NEXT_TELEMETRY_DISABLED := 1
 
 .PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
 	web-install web-lint web-build web-check docs-check \
-	contract-check contract-breaking check clean
+	gen gen-check contract-check contract-breaking check clean
 
 fmt:
 	gofmt -w $(GO_DIRS)
@@ -58,9 +58,21 @@ web-check: web-install web-lint web-build
 docs-check:
 	$(PYTHON) scripts/validate_bundle.py
 
-# Contracts (ADR-007): protobuf format/lint/compile, OpenAPI lint, and the
-# contract rules and event schema tests in api/.
-contract-check:
+# Go code of the worker protocol (ADR-013), checked in under api/gen. The
+# plugins are pinned in mise.toml.
+gen:
+	$(BUF) generate
+
+# Fails when api/gen is not what the contract generates. The comparison copy
+# goes to bin/, which is not checked in; the leading dot keeps it out of
+# the Go package patterns.
+gen-check:
+	$(BUF) generate -o bin/.gen-check
+	@diff -r bin/.gen-check/api/gen api/gen || { echo "api/gen is out of date: run 'make gen'"; exit 1; }
+
+# Contracts (ADR-007): protobuf format/lint/compile, the generated code,
+# OpenAPI lint, and the contract rules and event schema tests in api/.
+contract-check: gen-check
 	$(BUF) format --diff --exit-code
 	$(BUF) lint
 	$(BUF) build

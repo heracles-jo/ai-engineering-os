@@ -2,31 +2,69 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker"
 )
 
-const binary = "aeos-worker"
+const (
+	binary = "aeos-worker"
 
-// errDisabled is returned for capabilities that belong to a later phase.
-var errDisabled = errors.New("worker runtime is disabled in P0: enrollment, mTLS and execution arrive in P1")
+	// Where the enrollment is kept. A path, not a secret.
+	envStateDir = "AEOS_WORKER_STATE_DIR"
+	// The one-time enrollment code. It is read from here or from standard
+	// input and never from a flag: a flag shows in the process list and
+	// stays in the shell history.
+	envEnrollmentCode = "AEOS_ENROLLMENT_CODE"
+)
 
 func main() {
-	if err := newRootCmd().Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := newRootCmd().ExecuteContext(ctx); err != nil {
 		os.Exit(1)
 	}
 }
 
+func defaultStateDir() string {
+	if dir := os.Getenv(envStateDir); dir != "" {
+		return dir
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, binary)
+}
+
 func newRootCmd() *cobra.Command {
+	var stateDir string
 	root := &cobra.Command{
 		Use:          binary,
 		Short:        "AI Engineering OS native worker",
 		SilenceUsage: true,
+	}
+	root.PersistentFlags().StringVar(&stateDir, "state-dir", defaultStateDir(),
+		"directory that holds this Worker's enrollment (default $"+envStateDir+" or the user's configuration directory)")
+	requireDir := func() error {
+		if stateDir == "" {
+			return fmt.Errorf("--state-dir or %s is required", envStateDir)
+		}
+		return nil
 	}
 	root.AddCommand(
 		&cobra.Command{
@@ -37,14 +75,167 @@ func newRootCmd() *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), version.String(binary))
 			},
 		},
+		newEnrollCmd(&stateDir, requireDir),
 		&cobra.Command{
 			Use:   "run",
-			Short: "Connect to the control plane and execute leases (disabled in P0)",
-			Args:  cobra.NoArgs,
-			RunE: func(*cobra.Command, []string) error {
-				return errDisabled
+			Short: "Connect to the Control Plane and stay connected",
+			Long: "Holds a stream to the Control Plane and reports this Worker as alive. It\n" +
+				"reconnects when the connection breaks, and stops when the Control Plane no\n" +
+				"longer accepts this Worker's certificate. It runs no task: execution arrives in\n" +
+				"a later phase.",
+			Args: cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				if err := requireDir(); err != nil {
+					return err
+				}
+				return worker.Run(cmd.Context(), worker.RunOptions{
+					StateDir: stateDir,
+					Version:  version.Version,
+					Logger:   slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), nil)),
+				})
 			},
 		},
+		&cobra.Command{
+			Use:   "status",
+			Short: "Show this Worker's enrollment",
+			Args:  cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				if err := requireDir(); err != nil {
+					return err
+				}
+				status, err := worker.ReadStatus(stateDir)
+				if err != nil {
+					return err
+				}
+				describe(cmd.OutOrStdout(), status, stateDir)
+				return nil
+			},
+		},
+		newTrustServerCmd(&stateDir, requireDir),
 	)
 	return root
+}
+
+func describe(out io.Writer, s worker.Status, stateDir string) {
+	fmt.Fprintf(out, "Worker %s (%s), tenant %s\n", s.WorkerID, s.Name, s.TenantID)
+	fmt.Fprintf(out, "Control Plane: %s, %s\n", s.Server, serverTrust(s.ServerPin))
+	state := "valid until"
+	if !time.Now().Before(s.CertNotAfter) {
+		state = "EXPIRED"
+	}
+	fmt.Fprintf(out, "Certificate %s: %s %s\n", s.CertFingerprint, state, s.CertNotAfter.Local().Format(time.RFC3339))
+	if s.KeyStorage == worker.StorageOS {
+		fmt.Fprintln(out, "Private key: in the OS keychain")
+	} else {
+		fmt.Fprintf(out, "Private key: in a file only its owner can read, in %s (weak protection: anyone who can read this account's files can copy it)\n", stateDir)
+	}
+}
+
+func serverTrust(pin string) string {
+	if pin == "" {
+		return "verified by name with this system's certificate roots"
+	}
+	return "trusted by fingerprint " + pin
+}
+
+func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
+	var o worker.EnrollOptions
+	cmd := &cobra.Command{
+		Use:   "enroll",
+		Short: "Enroll this machine as a Worker with a one-time code",
+		Long: "Makes a key pair on this machine and has the Control Plane sign a certificate\n" +
+			"for it. The private key never leaves this machine.\n\n" +
+			"The code is read from $" + envEnrollmentCode + " or from standard input, not from a\n" +
+			"flag. Give --server-fingerprint when the Control Plane shows one with the code.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			if o.Server == "" {
+				return errors.New("--server is required")
+			}
+			code, err := readCode(cmd)
+			if err != nil {
+				return err
+			}
+			o.StateDir, o.Code = *stateDir, code
+			_, err = worker.Enroll(cmd.Context(), o)
+			if errors.Is(err, worker.ErrAlreadyEnrolled) {
+				return fmt.Errorf("%w; --replace enrolls again as a new Worker (revoke the old one in the Control Plane)", err)
+			}
+			if err != nil {
+				if o.ServerPin == "" && strings.Contains(err.Error(), "certificate") {
+					fmt.Fprintln(cmd.ErrOrStderr(), "If the Control Plane shows a server fingerprint with the code, pass it with --server-fingerprint.")
+				}
+				return err
+			}
+			status, err := worker.ReadStatus(*stateDir)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Enrolled. The enrollment is in %s\n", *stateDir)
+			describe(cmd.OutOrStdout(), status, *stateDir)
+			fmt.Fprintln(cmd.OutOrStdout(), "Connect with: "+binary+" run")
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&o.Server, "server", "", "host:port of the Control Plane's Worker gateway")
+	cmd.Flags().StringVar(&o.ServerPin, "server-fingerprint", "",
+		"fingerprint of the gateway certificate, as shown with the code; without it the gateway is verified by name")
+	cmd.Flags().StringVar(&o.KeyStorage, "key-storage", worker.StorageAuto,
+		"where to keep the private key: os (the OS keychain), file (a file only its owner can read), or auto (os, else file)")
+	cmd.Flags().BoolVar(&o.Replace, "replace", false, "enroll again as a new Worker where an enrollment exists")
+	return cmd
+}
+
+// readCode returns the enrollment code from the environment or from the
+// first line of standard input.
+func readCode(cmd *cobra.Command) (string, error) {
+	if code := strings.TrimSpace(os.Getenv(envEnrollmentCode)); code != "" {
+		return code, nil
+	}
+	in := cmd.InOrStdin()
+	if f, ok := in.(*os.File); ok {
+		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+			fmt.Fprint(cmd.ErrOrStderr(), "Enrollment code: ")
+		}
+	}
+	line, err := bufio.NewReader(io.LimitReader(in, 256)).ReadString('\n')
+	if code := strings.TrimSpace(line); code != "" {
+		return code, nil
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", errors.New("the enrollment code could not be read")
+	}
+	return "", fmt.Errorf("an enrollment code is required: set %s or type it on standard input", envEnrollmentCode)
+}
+
+func newTrustServerCmd(stateDir *string, requireDir func() error) *cobra.Command {
+	var fingerprint string
+	var systemRoots bool
+	cmd := &cobra.Command{
+		Use:   "trust-server",
+		Short: "Change which gateway certificate this Worker trusts",
+		Long: "Use it after the Control Plane's gateway certificate was replaced. Read the new\n" +
+			"fingerprint from the Control Plane itself, not from a message someone sent.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			if (fingerprint == "") == !systemRoots {
+				return errors.New("give either --fingerprint or --system-roots")
+			}
+			state, err := worker.TrustServer(*stateDir, fingerprint)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Control Plane %s is now %s\n", state.Server, serverTrust(state.ServerPin))
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&fingerprint, "fingerprint", "", "the new fingerprint of the gateway certificate")
+	cmd.Flags().BoolVar(&systemRoots, "system-roots", false, "verify the gateway by name with this system's certificate roots instead")
+	return cmd
 }

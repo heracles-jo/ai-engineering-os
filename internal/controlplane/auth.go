@@ -32,6 +32,7 @@ type handler struct {
 	identity     IdentityService
 	tenants      TenantService
 	workers      WorkerService
+	gatewayPin   string
 	policy       authz.Policy
 	log          *slog.Logger
 	cookieSecure bool

@@ -2,7 +2,8 @@
 //
 // It serves liveness, readiness, local sign-in and the session resource
 // (P1-005A), tenants and projects (P1-005B), and Worker enrollment
-// (P1-001A). Every other /v1 path
+// (P1-001A). The Worker stream is not here: it is gRPC on its own listener
+// (internal/gateway, P1-001B). Every other /v1 path
 // answers 401 without a session and 404 with one: an operation that is not
 // implemented is absent, not half present.
 package controlplane
@@ -44,6 +45,11 @@ type Options struct {
 	Tenants TenantService
 	// Workers serves Worker enrollment. Without it those paths are absent.
 	Workers WorkerService
+	// GatewayPin is the fingerprint of the certificate the Worker gateway
+	// made for itself ("sha256:<hex>"), shown with every enrollment code so
+	// that the member can give it to the Worker. Empty when there is no
+	// gateway or its certificate comes from an authority Workers trust.
+	GatewayPin string
 	// Policy decides what a role may do. Without it every role-checked
 	// operation is refused.
 	Policy authz.Policy
@@ -65,7 +71,7 @@ func NewRouter(o Options) http.Handler {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
+	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, gatewayPin: o.GatewayPin, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
 
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })

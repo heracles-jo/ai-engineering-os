@@ -1,0 +1,11 @@
+# Go code for the worker protocol (ADR-013). Run: make gen
+# The plugins are pinned in mise.toml. The output is checked in;
+# make contract-check fails when it is out of date.
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: .
+    opt: module=github.com/heracles-jo/ai-engineering-os
+  - local: protoc-gen-go-grpc
+    out: .
+    opt: module=github.com/heracles-jo/ai-engineering-os

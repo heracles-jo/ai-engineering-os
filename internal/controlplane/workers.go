@@ -31,12 +31,18 @@ type workerView struct {
 	Name        string `json:"name"`
 	Status      string `json:"status"`
 	OwnerUserID string `json:"ownerUserId"`
-	// No Worker can connect before the stream exists (P1-001B).
+	// Connected says whether the Worker holds a stream to the gateway now.
 	Connected       bool       `json:"connected"`
 	CreatedAt       time.Time  `json:"createdAt"`
 	RevokedAt       *time.Time `json:"revokedAt,omitempty"`
+	LastSeenAt      *time.Time `json:"lastSeenAt,omitempty"`
 	CertFingerprint string     `json:"certFingerprint,omitempty"`
 	CertExpiresAt   *time.Time `json:"certExpiresAt,omitempty"`
+	// What the Worker said about itself when it last connected.
+	ProtocolVersion string   `json:"protocolVersion,omitempty"`
+	WorkerVersion   string   `json:"workerVersion,omitempty"`
+	OSArch          string   `json:"osArch,omitempty"`
+	CapabilityIDs   []string `json:"capabilityIds,omitempty"`
 }
 
 type workerList struct {
@@ -51,6 +57,8 @@ type enrollmentCodeRequest struct {
 type enrollmentCodeView struct {
 	Code      string    `json:"code"`
 	ExpiresAt time.Time `json:"expiresAt"`
+	// Public: the fingerprint the Worker checks the gateway against.
+	ServerFingerprint string `json:"serverFingerprint,omitempty"`
 }
 
 type enrollRequest struct {
@@ -69,6 +77,12 @@ func newWorkerView(w enrollment.Worker) workerView {
 	view := workerView{
 		ID: tenant.FormatID(w.ID), TenantID: tenant.FormatID(w.TenantID), Name: w.Name, Status: w.Status,
 		OwnerUserID: tenant.FormatID(w.OwnerUserID), CreatedAt: w.CreatedAt.UTC(), CertFingerprint: w.CertFingerprint,
+		Connected: w.Connected, ProtocolVersion: w.ProtocolVersion, WorkerVersion: w.WorkerVersion, OSArch: w.OSArch,
+		CapabilityIDs: w.CapabilityIDs,
+	}
+	if w.LastSeenAt != nil {
+		at := w.LastSeenAt.UTC()
+		view.LastSeenAt = &at
 	}
 	if w.RevokedAt != nil {
 		at := w.RevokedAt.UTC()
@@ -98,7 +112,7 @@ func (h *handler) createEnrollmentCode(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, enrollmentCodeView{Code: code.Code, ExpiresAt: code.ExpiresAt.UTC()})
+	writeJSON(w, http.StatusCreated, enrollmentCodeView{Code: code.Code, ExpiresAt: code.ExpiresAt.UTC(), ServerFingerprint: h.gatewayPin})
 }
 
 // enrollWorker is called by a Worker, without a session. The tenant and the

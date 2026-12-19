@@ -56,8 +56,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	_, compiler := loadContract(t)
 	fake := newFakeIdentity()
 	tenants := newFakeTenants()
-	workers := &fakeWorkers{next: tenant.ID{9}}
-	router := NewRouter(Options{Identity: fake, Tenants: tenants, Workers: workers, Policy: authz.RolePolicy{}})
+	workers := &fakeWorkers{next: tenant.ID{9}, session: true}
+	router := NewRouter(Options{Identity: fake, Tenants: tenants, Workers: workers, GatewayPin: testGatewayPin, Policy: authz.RolePolicy{}})
 	setup := `{"code":"` + testCode + `","loginName":"alice","displayName":"Alice Kim","passphrase":"` + testPassphrase + `"}`
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 

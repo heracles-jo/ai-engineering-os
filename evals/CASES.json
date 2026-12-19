@@ -41,9 +41,10 @@
     "acceptance": "NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패",
     "status": "PARTIAL",
     "evidence": [
-      "context/evidence/P1-001A/README.md"
+      "context/evidence/P1-001A/README.md",
+      "context/evidence/P1-001B/README.md"
     ],
-    "remaining": "NAT 뒤 연결과 재연결 전부(gateway와 Worker의 연결이 없다), 실제 gateway에서의 폐기 후 접속 실패, 연결 중인 stream의 차단, 인증서 갱신. 지금은 등록(일회성 code, CSR, 7일 인증서)과 폐기, 그리고 폐기된 인증서가 테스트가 띄운 mutual TLS 서버에서 handshake에 실패하는 것만 증명했다 (P1-001A)",
+    "remaining": "NAT 뒤의 Worker와 두 PC 사이의 연결(P1 gate), 재접속 때 놓친 message의 replay와 인증서 갱신(P1-001D), WSS fallback(P1-001C), Linux에서의 Worker binary 실행(P1-006). 지금은 한 PC에서 실제 binary로: gateway가 client 인증서 없는 stream과 폐기된 인증서를 거부한다, 연결 중에 폐기하면 다음 heartbeat에서 끊긴다, 서버가 죽었다 살아나면 Worker가 다시 붙는다 (P1-001A, P1-001B)",
     "verified_by": "self",
     "verified_at": "2026-12-19"
   },
@@ -280,9 +281,10 @@
     "evidence": [
       "context/evidence/P0-002/make_check_local.txt",
       "context/evidence/P0-002/smoke_local.txt",
-      "context/evidence/P0-004/README.md"
+      "context/evidence/P0-004/README.md",
+      "context/evidence/P1-001B/README.md"
     ],
-    "remaining": "Linux에서의 실행 smoke와 계약을 구현한 핵심 모듈. 지금은 macOS arm64·Linux amd64 빌드, macOS smoke, 계약 3종의 lint·compile만 있다",
+    "remaining": "Linux에서의 실행 smoke(P1-006)와 나머지 핵심 모듈의 계약 구현. 지금은 macOS arm64·Linux amd64 빌드, macOS smoke, 계약 3종의 lint·compile, 그리고 Worker protocol 계약에서 생성한 코드로 gateway와 Worker가 실제로 통신하는 것(Hello, heartbeat, ack)까지 있다. Assignment·Cancel·Result는 계약에만 있다",
     "verified_by": "self",
     "verified_at": "2026-12-19"
   },

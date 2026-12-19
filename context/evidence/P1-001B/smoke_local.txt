@@ -1,0 +1,133 @@
+
+## 1. CA and gateway certificate
+CA created in <tmp>/ca
+CA certificate SHA-256: <sha256>
+Valid until <time>.
+Back up ca.pem somewhere safe. Without it every Worker must enroll again.
+ca init exit=0
+gateway init exit=0
+Gateway certificate created in <tmp>/ca
+Gateway certificate fingerprint: sha256:<fingerprint>
+Valid until <time>.
+gateway.pem -rw-------; PEM blocks: CERTIFICATE,PRIVATE KEY
+fingerprint printed = openssl's: yes
+  X509v3 Key Usage: critical
+      Digital Signature
+  X509v3 Extended Key Usage: 
+      TLS Web Server Authentication
+  X509v3 Basic Constraints: critical
+      CA:FALSE
+Error: gateway: the directory already holds a gateway certificate; use rotate to replace it
+a second gateway init: exit=1
+
+## 2. database, migration, server with a gateway
+migrations applied
+migrate exit=0
+schema version: 5
+serve --gateway-addr without a CA: did not start
+  last log line: Error: --gateway-addr needs the Worker CA: give --ca-dir or AEOS_CA_DIR
+serve --ca-dir --gateway-addr: started
+  log: workerEnrollment=True gatewayPinned=True
+first identity: 200
+
+## 3. a code comes with the gateway fingerprint; the Worker enrolls through the gateway
+issue code: 201
+serverFingerprint = the one gateway init printed: yes
+-- wrong fingerprint first:
+  Error: worker: the server could not be reached: Post "https://127.0.0.1:<port>/v1/workers/enroll": worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)
+  exit=1; files left: 0
+-- no fingerprint (system roots do not know this certificate):
+  If the Control Plane shows a server fingerprint with the code, pass it with --server-fingerprint.
+  Error: worker: the server could not be reached: Post "https://127.0.0.1:<port>/v1/workers/enroll": tls: failed to verify certificate: x509: “AEOS gateway” certificate is not standards compliant
+  exit=1; files left: 0
+-- the same code with the right fingerprint (it was never sent before), read from standard input:
+  Enrolled. The enrollment is in <tmp>/worker-a
+  Worker <uuid> (laptop), tenant <uuid>
+  Control Plane: 127.0.0.1:<port>, trusted by fingerprint sha256:<fingerprint>
+  Certificate <sha256>: valid until <time>
+  Private key: in a file only its owner can read, in <tmp>/worker-a (weak protection: anyone who can read this account's files can copy it)
+  Connect with: aeos-worker run
+  exit=0
+  state directory drwx------:
+    -rw------- <keyid>.crt
+    -rw------- <keyid>.key
+    -rw------- worker.json
+  worker.json keys: keyId,keyStorage,name,server,serverPin,tenantId,version,workerId
+  PRIVATE in worker.json: 0; the code in the state directory: 0
+-- the code again:
+  Error: worker: the server refused: The enrollment code is invalid, expired or already used. (invalid_enrollment_code)
+  exit=1
+-- a second Worker on this machine:
+  exit=0
+  Worker <uuid> (desktop), tenant <uuid>
+  Control Plane: 127.0.0.1:<port>, trusted by fingerprint sha256:<fingerprint>
+  Certificate <sha256>: valid until <time>
+  Private key: in a file only its owner can read, in <tmp>/worker-b (weak protection: anyone who can read this account's files can copy it)
+before any stream:
+  desktop  status=active   connected=False lastSeenAt=no  protocol=- version=- osArch=- capabilities=-
+  laptop   status=active   connected=False lastSeenAt=no  protocol=- version=- osArch=- capabilities=-
+
+## 4. both connect and report in
+  laptop: connected=True
+  desktop: connected=True
+  desktop  status=active   connected=True  lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+  laptop   status=active   connected=True  lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+sessions in the database: 2
+waiting for a heartbeat (15 s interval) ...
+last heartbeat moved on: yes
+
+## 5. the gateway listener: TLS 1.3 only, enrollment and the stream only
+TLS 1.2 handshake: refused
+TLS 1.3 handshake: accepted
+GET https://gateway/v1/workers -> 404
+GET https://gateway/v1/session -> 404
+GET https://gateway/healthz -> 404
+POST https://gateway/v1/auth/login -> 404
+POST https://gateway/v1/workers/enroll (bad code) -> 400
+curl without -k (system roots): exit=60
+
+## 6. revoked while connected
+revoke: 200
+the Worker process ended by itself: exit=1 after 12 s
+  its last log line: level=ERROR msg=refused by the Control Plane reason=the certificate is not accepted
+  what it printed last: Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+started again: exit=1
+  desktop  status=active   connected=True  lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+  laptop   status=revoked  connected=False lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+
+## 7. the server stops and comes back; the Worker connects again
+server stopped (SIGTERM)
+sessions the server left open: 0
+the Worker noticed: yes
+server started again
+  desktop: connected=True
+sessions opened by the desktop so far (epoch): 2
+
+## 8. the gateway certificate is replaced
+gateway rotate exit=0
+  Gateway certificate replaced in <tmp>/ca
+  Gateway certificate fingerprint: sha256:<fingerprint>
+  Valid until <time>.
+  Restart the server. Workers that trusted the old certificate will not connect
+  until each is given the new fingerprint: aeos-worker trust-server --fingerprint ...
+the fingerprint changed: yes
+server started with the new certificate
+the Worker refuses the new certificate: yes; still running: yes; connected=False
+the Worker stopped on SIGTERM: exit=0
+  Control Plane 127.0.0.1:<port> is now trusted by fingerprint sha256:<fingerprint>
+  desktop: connected=True
+
+## 9. stopped: disconnected at once
+SIGTERM: exit=0
+  desktop: connected=False
+  desktop  status=active   connected=False lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+  laptop   status=revoked  connected=False lastSeenAt=yes protocol=1 version=0.0.0-dev osArch=darwin/arm64 capabilities=key_protection.weak
+
+## 10. nothing secret in logs or rows
+secrets (codes, passphrase, database passwords, key PEM) in the three logs: 0
+the same in a dump of every row: 0 (dump has 28 rows)
+worker_sessions columns: tenant_id,worker_id,epoch,cert_fingerprint,protocol_version,worker_version,os_arch,capability_ids,connected_at,last_heartbeat_at,disconnected_at
+server log lines at level ERROR: 0
+server log messages: <not json> x1, certificate refused x2, control plane listening x3, control plane stopped x3, request x22, worker connected x4, worker disconnected x4
+
+smoke finished

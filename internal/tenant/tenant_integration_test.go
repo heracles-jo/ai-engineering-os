@@ -188,7 +188,7 @@ var identityTables = []string{"local_credentials", "setup_codes", "sessions"}
 
 // Tables of the tenant API (ADR-012). Their access tests are in
 // service_integration_test.go.
-var apiTables = []string{"idempotency_keys", "workers", "worker_enrollment_codes", "worker_certificates"}
+var apiTables = []string{"idempotency_keys", "workers", "worker_enrollment_codes", "worker_certificates", "worker_sessions"}
 
 // Tables where row security is enabled but not forced on the table owner,
 // each for a stated reason in its migration.

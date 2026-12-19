@@ -1,0 +1,234 @@
+package gateway
+
+import (
+	"crypto"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+)
+
+func caDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "ca")
+	if err := keyfile.MakeDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// ADR-013: the gateway's own certificate is a server certificate that
+// vouches for nothing, in a file only its owner can read, and a Worker
+// trusts it by its fingerprint.
+func TestInitIdentity(t *testing.T) {
+	dir := caDir(t)
+	id, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, IdentityFile)
+	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%s: %v, mode %v; want 0600", IdentityFile, err, info.Mode().Perm())
+	}
+	leaf := id.leaf
+	if leaf.IsCA || leaf.KeyUsage&x509.KeyUsageCertSign != 0 {
+		t.Error("the gateway certificate can sign certificates")
+	}
+	if len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageServerAuth {
+		t.Errorf("extended key usage = %v, want server authentication only", leaf.ExtKeyUsage)
+	}
+	// A certificate keeps whole seconds.
+	if life := leaf.NotAfter.Sub(testNow); !leaf.NotBefore.Before(testNow) || life > identityLifetime || life < identityLifetime-time.Second {
+		t.Errorf("validity %s to %s", leaf.NotBefore, leaf.NotAfter)
+	}
+	pin := id.Pin()
+	if pin != "sha256:"+id.Fingerprint() || len(pin) != len("sha256:")+64 || pin != Pin(leaf) {
+		t.Errorf("Pin = %q, Fingerprint = %q", pin, id.Fingerprint())
+	}
+	if !id.NotAfter().Equal(leaf.NotAfter) {
+		t.Error("NotAfter is not the certificate's")
+	}
+
+	// The listener: TLS 1.3, its own certificate, and a client certificate
+	// that is optional but must chain to the Worker CA when given.
+	ca := newTestCA(t)
+	cfg := id.TLSConfig(ca.pool())
+	if cfg.MinVersion != tls.VersionTLS13 || cfg.ClientAuth != tls.VerifyClientCertIfGiven || cfg.ClientCAs == nil {
+		t.Errorf("TLS config: min version %x, client auth %v", cfg.MinVersion, cfg.ClientAuth)
+	}
+	if len(cfg.Certificates) != 1 || cfg.Certificates[0].Leaf != leaf {
+		t.Error("the listener does not present the gateway certificate")
+	}
+
+	// A second init refuses and leaves the certificate alone.
+	if _, err := InitIdentity(dir, testNow); err != ErrIdentityExists {
+		t.Fatalf("a second init: %v, want ErrIdentityExists", err)
+	}
+	again, err := LoadIdentity(dir, testNow)
+	if err != nil || again.Pin() != pin {
+		t.Fatalf("after a refused init: %v, pin %q", err, again.Pin())
+	}
+
+	// Rotation gives another certificate and another key.
+	rotated, err := RotateIdentity(dir, testNow.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rotated.Pin() == pin || rotated.leaf.PublicKey.(interface{ Equal(crypto.PublicKey) bool }).Equal(leaf.PublicKey) {
+		t.Error("rotation kept the certificate or the key")
+	}
+	if info, _ := os.Stat(file); info.Mode().Perm() != 0o600 {
+		t.Errorf("after rotation the file has mode %v", info.Mode().Perm())
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("the directory holds %d entries, want only %s", len(entries), IdentityFile)
+	}
+}
+
+func TestLoadIdentityRefusals(t *testing.T) {
+	dir := caDir(t)
+	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "gateway init") {
+		t.Fatalf("no certificate: %v", err)
+	}
+	if _, err := RotateIdentity(dir, testNow); err == nil {
+		t.Fatal("rotating a certificate that does not exist succeeded")
+	}
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, IdentityFile)
+
+	// Outside its validity period it is refused, and rotation is the way out.
+	for name, at := range map[string]time.Time{
+		"expired":       testNow.Add(identityLifetime),
+		"not yet valid": testNow.Add(-time.Hour),
+	} {
+		if _, err := LoadIdentity(dir, at); err == nil || !strings.Contains(err.Error(), "not valid now") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if fresh, err := RotateIdentity(dir, testNow.Add(identityLifetime+time.Hour)); err != nil {
+		t.Errorf("rotating an expired certificate: %v", err)
+	} else if _, err := LoadIdentity(dir, fresh.NotAfter().Add(-time.Hour)); err != nil {
+		t.Errorf("the certificate after rotating an expired one: %v", err)
+	}
+
+	// A file others can read is refused, by load and by rotate.
+	if err := os.Chmod(file, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "0600") {
+		t.Errorf("an exposed file: %v", err)
+	}
+	if _, err := RotateIdentity(dir, testNow); err == nil {
+		t.Error("an exposed file was rotated")
+	}
+
+	// What is in the file must be what init writes.
+	ca := newTestCA(t)
+	certPEM, keyPEM := ca.server(t)
+	_, clientPEM, clientKey := ca.issue(t, &x509.Certificate{
+		Subject: pkix.Name{CommonName: "client"}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	})
+	_, _, otherKey := ca.issue(t, &x509.Certificate{Subject: pkix.Name{CommonName: "other"}})
+	own, err := newIdentity(testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string][]byte{
+		"a certificate an authority signed": append(append([]byte{}, certPEM...), keyPEM...),
+		"a client certificate":              append(append([]byte{}, clientPEM...), clientKey...),
+		"a key of another certificate":      append(append([]byte{}, certPEM...), otherKey...),
+		"no key":                            certPEM,
+		"not PEM":                           []byte("gateway"),
+		"two certificates":                  append(append([]byte{}, certPEM...), own...),
+	} {
+		if err := keyfile.Replace(file, content); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadIdentity(dir, testNow); err == nil {
+			t.Errorf("%s: loaded", name)
+		} else if strings.Contains(err.Error(), "PRIVATE KEY") || strings.Contains(err.Error(), "BEGIN") {
+			t.Errorf("%s: the error quotes the file: %v", name, err)
+		}
+	}
+}
+
+// A certificate from an authority Workers trust is verified by name, so it
+// has no pin and must be one a Worker can verify.
+func TestLoadOperatorIdentity(t *testing.T) {
+	dir := caDir(t)
+	ca := newTestCA(t)
+	certPEM, keyPEM := ca.server(t)
+	certFile, keyFile := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
+	write := func(cert, key []byte) {
+		t.Helper()
+		// The certificate is public and may be readable by anyone.
+		if err := os.WriteFile(certFile, cert, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := keyfile.Replace(keyFile, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(certPEM, keyPEM)
+	id, err := LoadOperatorIdentity(certFile, keyFile, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id.Pin() != "" {
+		t.Errorf("an operator's certificate has pin %q, want none", id.Pin())
+	}
+	if id.Fingerprint() == "" || id.TLSConfig(ca.pool()).Certificates[0].Leaf.Subject.CommonName != "gateway.test" {
+		t.Error("the identity is not the operator's certificate")
+	}
+
+	if err := os.Chmod(keyFile, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadOperatorIdentity(certFile, keyFile, testNow); err == nil || !strings.Contains(err.Error(), "0600") {
+		t.Errorf("a key file others can read: %v", err)
+	}
+	if _, err := LoadOperatorIdentity(certFile, filepath.Join(dir, "none.key"), testNow); err == nil {
+		t.Error("a missing key file was accepted")
+	}
+	if _, err := LoadOperatorIdentity(filepath.Join(dir, "none.crt"), keyFile, testNow); err == nil {
+		t.Error("a missing certificate file was accepted")
+	}
+
+	own, err := newIdentity(testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, clientPEM, clientKey := ca.issue(t, &x509.Certificate{
+		Subject: pkix.Name{CommonName: "client"}, DNSNames: []string{"gateway.test"},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	})
+	_, namelessPEM, namelessKey := ca.issue(t, &x509.Certificate{
+		Subject: pkix.Name{CommonName: "gateway.test"}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+	_, expiredPEM, expiredKey := ca.issue(t, &x509.Certificate{
+		Subject: pkix.Name{CommonName: "gateway.test"}, DNSNames: []string{"gateway.test"},
+		NotBefore: testNow.Add(-2 * time.Hour), NotAfter: testNow.Add(-time.Hour),
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+	_, _, otherKey := ca.issue(t, &x509.Certificate{Subject: pkix.Name{CommonName: "other"}})
+	for name, files := range map[string][2][]byte{
+		"a self-signed certificate":        {own, own},
+		"a client certificate":             {clientPEM, clientKey},
+		"a certificate that names no host": {namelessPEM, namelessKey},
+		"an expired certificate":           {expiredPEM, expiredKey},
+		"a key of another certificate":     {certPEM, otherKey},
+	} {
+		write(files[0], files[1])
+		if _, err := LoadOperatorIdentity(certFile, keyFile, testNow); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

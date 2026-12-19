@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`) and Worker enrollment (`workers`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
@@ -1422,7 +1422,7 @@
       "post": {
         "operationId": "enrollWorker",
         "summary": "Enroll a Worker",
-        "description": "Called by a Worker, without a session. It redeems a one-time enrollment code and gets a client certificate for the key of its certificate signing request. The tenant and the owner come from the code. The Worker makes the key pair itself and the private key never leaves it. Only the public key of the request is used: the names and extensions it asks for are ignored. An unknown, expired or used code is 401; a key that already has a certificate is 409. A request the server refuses leaves the code unused. If the response is lost after the server enrolled the Worker, the code is used and the key has its certificate: revoke that Worker and enroll again with a new code and a new key.",
+        "description": "Called by a Worker, without a session. It redeems a one-time enrollment code and gets a client certificate for the key of its certificate signing request. The tenant and the owner come from the code. The Worker makes the key pair itself and the private key never leaves it. Only the public key of the request is used: the names and extensions it asks for are ignored. An unknown, expired or used code is 401; a key that already has a certificate is 409. A request the server refuses leaves the code unused. If the response is lost after the server enrolled the Worker, the code is used and the key has its certificate: revoke that Worker and enroll again with a new code and a new key. A Worker reaches this operation on the Worker gateway's listener, over TLS it verifies before it sends the code; that listener serves this operation and the Worker stream and nothing else.",
         "tags": [
           "workers"
         ],
@@ -2003,7 +2003,7 @@
           },
           "connected": {
             "type": "boolean",
-            "description": "Whether the Worker holds a stream now. Always false until the Worker stream exists."
+            "description": "Whether the Worker holds a stream to the gateway now: it is not revoked, its stream is not closed, and its last heartbeat is younger than 60 seconds."
           },
           "createdAt": {
             "type": "string",
@@ -2015,7 +2015,8 @@
           },
           "lastSeenAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the Worker's last heartbeat arrived. Absent for a Worker that never connected."
           },
           "certFingerprint": {
             "type": "string",
@@ -2028,19 +2029,23 @@
             "description": "When the newest client certificate expires."
           },
           "protocolVersion": {
-            "type": "string"
+            "type": "string",
+            "description": "The protocol version of the Worker's newest stream. This and the three fields after it are what the Worker said about itself when it last connected; absent for a Worker that never connected."
           },
           "workerVersion": {
-            "type": "string"
+            "type": "string",
+            "description": "The Worker's build version, as it reported it."
           },
           "osArch": {
-            "type": "string"
+            "type": "string",
+            "description": "The Worker's platform, as it reported it, such as linux/amd64."
           },
           "capabilityIds": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The capabilities the Worker reported. key_protection.os means its private key is in the OS keychain, key_protection.weak that it is in a file only its owner can read."
           }
         }
       },
@@ -2792,6 +2797,11 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "serverFingerprint": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "Fingerprint of the certificate the Worker gateway made for itself. Not a secret. Give it to the Worker with the code: the Worker talks to no server whose certificate has another fingerprint. Absent when the gateway presents a certificate from an authority Workers already trust, or when this server runs no gateway."
           }
         }
       },

@@ -1,0 +1,212 @@
+// Package worker is the Worker's side of enrollment and of the stream to
+// the Control Plane (ADR-011, ADR-013).
+package worker
+
+import (
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+)
+
+const (
+	stateFile = "worker.json"
+	// The certificate of a key is in <key id>.crt. Named after its key, a
+	// new certificate never overwrites the one in use: the enrollment
+	// changes hands when worker.json does, in one rename.
+	certFileSuffix = ".crt"
+
+	stateVersion = 1
+)
+
+// ErrNotEnrolled is returned when the state directory holds no enrollment.
+var ErrNotEnrolled = errors.New("worker: not enrolled; run `enroll` first")
+
+// State is what a Worker remembers between runs. It holds no secret: the
+// private key is in the key store it names.
+type State struct {
+	Version int `json:"version"`
+	// Server is the host:port of the Control Plane's gateway.
+	Server string `json:"server"`
+	// ServerPin is the fingerprint of the gateway certificate this Worker
+	// trusts, "sha256:<hex>". Empty means the gateway is verified by name
+	// with the roots of this system.
+	ServerPin string `json:"serverPin,omitempty"`
+	TenantID  string `json:"tenantId"`
+	WorkerID  string `json:"workerId"`
+	Name      string `json:"name"`
+	// KeyStorage says where the private key is: "os" or "file".
+	KeyStorage string `json:"keyStorage"`
+	// KeyID names the key in that store.
+	KeyID string `json:"keyId"`
+}
+
+var pinPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// NormalizePin accepts a fingerprint as the Control Plane prints it, with
+// or without the "sha256:" prefix, in either case, with or without the
+// colons openssl puts between bytes, and returns it as "sha256:<hex>".
+func NormalizePin(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimPrefix(s, "sha256:")
+	s = "sha256:" + strings.ReplaceAll(s, ":", "")
+	if !pinPattern.MatchString(s) {
+		return "", errors.New("worker: the server fingerprint must be the 64 hex digits of a SHA-256")
+	}
+	return s, nil
+}
+
+func checkServer(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || host == "" || port == "" {
+		return errors.New("worker: the server must be host:port")
+	}
+	return nil
+}
+
+func (s State) validate() error {
+	switch {
+	case s.Version != stateVersion:
+		return fmt.Errorf("worker: %s has version %d; this build reads version %d", stateFile, s.Version, stateVersion)
+	case checkServer(s.Server) != nil:
+		return fmt.Errorf("worker: %s names no server", stateFile)
+	case s.ServerPin != "" && !pinPattern.MatchString(s.ServerPin):
+		return fmt.Errorf("worker: %s holds a malformed server fingerprint", stateFile)
+	case s.TenantID == "" || s.WorkerID == "" || s.KeyID == "":
+		return fmt.Errorf("worker: %s is incomplete", stateFile)
+	case s.KeyStorage != StorageOS && s.KeyStorage != StorageFile:
+		return fmt.Errorf("worker: %s names an unknown key storage", stateFile)
+	}
+	return nil
+}
+
+// LoadState reads the enrollment in dir.
+func LoadState(dir string) (State, error) {
+	raw, err := keyfile.Read(filepath.Join(dir, stateFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return State{}, ErrNotEnrolled
+	}
+	if err != nil {
+		// A state directory that does not exist is no enrollment either.
+		if _, statErr := os.Stat(dir); errors.Is(statErr, os.ErrNotExist) {
+			return State{}, ErrNotEnrolled
+		}
+		return State{}, err
+	}
+	var s State
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return State{}, fmt.Errorf("worker: %s cannot be parsed", stateFile)
+	}
+	if err := s.validate(); err != nil {
+		return State{}, err
+	}
+	return s, nil
+}
+
+func saveState(dir string, s State) error {
+	raw, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return fmt.Errorf("worker: encode state: %w", err)
+	}
+	return keyfile.Replace(filepath.Join(dir, stateFile), append(raw, '\n'))
+}
+
+func certPath(dir, keyID string) (string, error) {
+	if !keyIDPattern.MatchString(keyID) {
+		return "", errors.New("worker: malformed key id")
+	}
+	return filepath.Join(dir, keyID+certFileSuffix), nil
+}
+
+// loadCertificate reads the certificate of the key with keyID from dir.
+func loadCertificate(dir, keyID string) (*x509.Certificate, error) {
+	path, err := certPath(dir, keyID)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := keyfile.Read(path)
+	if err != nil {
+		return nil, err
+	}
+	return parseCertificate(raw)
+}
+
+func parseCertificate(raw []byte) (*x509.Certificate, error) {
+	block, rest := pem.Decode(raw)
+	if block == nil || block.Type != "CERTIFICATE" || len(strings.TrimSpace(string(rest))) != 0 {
+		return nil, errors.New("worker: the certificate is not one PEM certificate")
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, errors.New("worker: the certificate cannot be parsed")
+	}
+	return cert, nil
+}
+
+// systemRoots is nil, which means the roots of the system. Tests put
+// their own authority here; nothing else writes it.
+var systemRoots *x509.CertPool
+
+// serverTLS is how this Worker checks the gateway. With a pin it accepts
+// exactly the certificate with that fingerprint, inside its validity
+// period, and nothing else: no authority can vouch for another one. Without
+// a pin it verifies the certificate by name with the roots of the system.
+func serverTLS(pin string, now func() time.Time) *tls.Config {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
+	if pin == "" {
+		cfg.RootCAs = systemRoots
+		return cfg
+	}
+	// The chain is not verified by the TLS library, because a pinned
+	// certificate chains to nothing. VerifyConnection takes its place and
+	// runs on every handshake, resumed ones too.
+	cfg.InsecureSkipVerify = true
+	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 {
+			return errors.New("worker: the server presented no certificate")
+		}
+		leaf := cs.PeerCertificates[0]
+		sum := sha256.Sum256(leaf.Raw)
+		if "sha256:"+hex.EncodeToString(sum[:]) != pin {
+			return errors.New("worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)")
+		}
+		if t := now(); t.Before(leaf.NotBefore) || !t.Before(leaf.NotAfter) {
+			return errors.New("worker: the server's certificate is not valid now")
+		}
+		return nil
+	}
+	return cfg
+}
+
+// TrustServer changes how this Worker checks the gateway: by the
+// fingerprint pin, or with an empty pin by name with the roots of the
+// system. It is what a Worker is told after the gateway certificate
+// changed.
+func TrustServer(dir, pin string) (State, error) {
+	state, err := LoadState(dir)
+	if err != nil {
+		return State{}, err
+	}
+	if pin != "" {
+		if pin, err = NormalizePin(pin); err != nil {
+			return State{}, err
+		}
+	}
+	state.ServerPin = pin
+	if err := saveState(dir, state); err != nil {
+		return State{}, err
+	}
+	return state, nil
+}

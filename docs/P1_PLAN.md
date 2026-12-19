@@ -3,6 +3,7 @@
 - 작성: 2026-12-19. 근거: P0 gate 사용자 승인([보고서](../context/gates/P0_GATE.md)), [P1 prompt](../prompts/phases/P1.md), [로드맵](ROADMAP.md), [TASK_CATALOG](TASK_CATALOG.md).
 - 상태: **사용자 확인 (2026-12-19, PR #7 merge).** 결정 D1, D2, D4와 ADR-009 C-3은 답을 받았다(아래 표). D3(WSS fallback 시기)은 묻지 않았고 POL-004대로 P1에 둔다. 진행 상태는 ACTIVE_TASKS를 본다.
 - 2026-12-19 변경: P1-005를 P1-005A(로그인과 세션)와 P1-005B(tenant 범위 API와 역할 권한)로 나눴다. 한 PR로 검토하기에 범위가 컸다.
+- 2026-12-19 변경: P1-001B에서 재접속 replay와 인증서 자동 갱신을 떼어 **P1-001D**로 만들었다(사용자 결정, [ADR-013](adr/ADR-013.md) 결정 7).
 - 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인, 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
 - 기계 판독용 상태는 [ACTIVE_TASKS](../context/ACTIVE_TASKS.yaml)가 원본이다.
 
@@ -42,7 +43,8 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 2a | **P1-005A** 로컬 로그인과 세션 (P0 이월) | 설정 code로 첫 identity 생성, passphrase 로그인, cookie 세션과 CSRF 방어, `/v1` 전체에 세션 요구, `migrate`·`setup-code` 명령, `/readyz`의 DB 검사, 계약을 cookie 인증으로 정리 | POL-019 · AT-019 | 인증 없는 요청 401, 위조·만료·폐기된 세션 401, 다른 origin의 변경 요청 403, 반복 실패 시 잠금, 비밀값이 log와 응답에 없음. ADR-010 승인 |
 | 2b | **P1-005B** tenant 범위 API와 역할 권한 (P0 이월) | 세션 → `tenant.Scope` middleware, tenant 전환, tenant 안의 역할 권한, idempotency 저장소, project API, 마지막 owner 보호 | POL-019, POL-001 · AT-019, AT-001 | 남의 tenant resource 404, 역할 없는 변경 403, 마지막 owner 제거 거부, 같은 key 다른 body 409 |
 | 3 | **P1-001A** Worker enrollment와 인증서 | 일회성 code 발급(10분, tenant·user 범위), CSR로 단기 인증서 발급, 폐기 목록 | POL-004, POL-019 · AT-004, AT-019 | code 재사용·만료 거부, 폐기된 인증서 거부. ADR-011(CA key 보관) 승인 |
-| 4 | **P1-001B** Worker mTLS stream과 heartbeat | `WorkerGateway` 서버와 Worker client, version 협상, heartbeat, sequence·ack와 재접속 replay, private key의 OS 보호 저장소 보관 | POL-004, POL-028 · AT-004, AT-028 | mTLS 없는 접속 거부, version 불일치 종료, heartbeat 끊김 감지, 폐기 후 접속 실패 |
+| 4 | **P1-001B** Worker mTLS stream과 heartbeat | `WorkerGateway` 서버(따로 여는 TLS listener와 그 인증서), Worker의 등록·접속 명령, version 확인, heartbeat와 lease, 접속 기록, private key의 OS 보호 저장소 보관 | POL-004, POL-028 · AT-004, AT-028 | mTLS 없는 접속 거부, version 불일치 종료, heartbeat 끊김 감지, 폐기 후 접속 실패. ADR-013 승인 |
+| 4b | **P1-001D** 재접속 replay와 인증서 갱신 (P1-001B에서 나눔) | sequence·ack를 끊김 너머로 이어 놓친 message를 다시 보내기, 연결된 동안 새 key로 인증서 자동 갱신, 바뀐 gateway fingerprint 전달 | POL-004 · AT-004 | 재접속 시 sequence replay, 만료 전에 갱신되어 7일을 넘겨 연결 유지 |
 | 5 | **P1-002** Git 버전 저장소와 manifest CAS | scope별 canonical 저장소, manifest(revision, parent, entries, 서명), `publishConfig`·`listRevisions` 구현, 비밀·기기 경로 제외 | POL-008 · AT-008 | expected parent 불일치 409, 비밀 포함 revision 거부, manifest hash·서명 검증 |
 | 6 | **P1-003** Worker 원자적 적용, 충돌, rollback | 서명 검증 → staging → 경로 검사 → 원자 rename → readback → ack, 3-way merge와 충돌 객체, 삭제 tombstone | POL-008 · AT-008 | 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 적용 실패 시 이전 revision 복구, traversal·symlink 거부 |
 | 7 | **P1-004A** Dashboard | 로그인·첫 설정 화면(P1-005A의 API 사용, API와 같은 origin), `/overview`, `/workers`(등록 code, 상태, 폐기), `/settings/sync`(revision, diff, 충돌), SSE 재접속 재생 | POL-023 · AT-023 | 화면이 실제 API로 동작, 끊겼다 붙으면 놓친 event를 재생 |
@@ -55,7 +57,7 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승인/중단 UI"와 AT-024의 "실행-판단-평가 연결"은 task 실행이 생기는 P3에서 완성된다. AT-025의 "파생 리빌드"는 파생 저장소가 생기는 P4다. P1에서는 해당 부분을 `PARTIAL`로 기록한다.
 
 ## 사용자 결정이 필요한 것
-남은 것은 D3이다. D5, D7, D8은 2026-12-19에 답을 받았고 세부는 [ADR-011](adr/ADR-011.md)에 있다(승인됨).
+남은 것은 D3이다. D5, D7, D8은 2026-12-19에 답을 받았고 세부는 [ADR-011](adr/ADR-011.md)에 있다(승인됨). D9와 D10도 같은 날 답을 받았고 세부는 [ADR-013](adr/ADR-013.md)에 있다(제안).
 
 | | 결정 | 언제 | 선택지 |
 |---|---|---|---|
@@ -64,9 +66,11 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 | D3 | WSS fallback을 P1에서 할지 | P1-001C 전 | POL-004는 P1에 넣었다. 계약(ADR-007 한계)부터 정의해야 해서 gRPC 경로보다 뒤에 뒀다. P2 이후로 미루려면 정책 변경 승인이 필요하다 |
 | D4 | bearer와 cookie·CSRF 중 무엇을 계약으로 둘지 | P1-005A (ADR-010) | **결정 (2026-12-19): cookie 세션만.** OpenAPI에서 bearer를 뺐다 |
 | D5 | 내부 CA private key를 어디에 둘지 | P1-001A (ADR-011) | **결정 (2026-12-19): Control Plane host의 0600 파일.** 암호화나 KMS는 없다. 소유자 외에 읽을 수 있으면 서버가 시작하지 않는다. 교체는 `controlplane ca rotate`이고 옛 CA의 인증서는 만료까지 유효하다 |
-| D7 | Worker 인증서의 유효 기간 | P1-001A (ADR-011) | **결정 (2026-12-19): 7일.** 연결된 동안 자동 갱신한다(P1-001B). 7일 넘게 꺼 둔 Worker는 다시 등록한다. 폐기는 기간과 상관없이 즉시다 |
+| D7 | Worker 인증서의 유효 기간 | P1-001A (ADR-011) | **결정 (2026-12-19): 7일.** 연결된 동안 자동 갱신한다(P1-001D). 7일 넘게 꺼 둔 Worker는 다시 등록한다. 폐기는 기간과 상관없이 즉시다 |
 | D8 | 누가 Worker를 등록하고 폐기하는지 | P1-001A (ADR-011) | **결정 (2026-12-19): 구성원은 자기 것만.** 누구나 자기 Worker를 등록·폐기하고, owner·admin은 tenant의 모든 Worker를 폐기할 수 있다 |
 | C-3 | desktop 세션이 없는 Linux에서 Worker private key 보관 (ADR-009 C-3) | P1-001A (ADR-011), P1-001B | **결정 (2026-12-19): 소유자만 읽는 0600 파일에 두고 보호 수준을 "약함"으로 보고한다.** ADR-011에 적는다 |
+| D9 | Worker가 Control Plane을 확인하는 방법 | P1-001B (ADR-013) | **결정 (2026-12-19): 둘 다 지원.** 운영자가 준 인증서는 Worker가 시스템 root로 검증하고, 없으면 gateway가 만든 인증서의 fingerprint를 등록 code와 함께 받아 그 인증서만 받는다 |
+| D10 | P1-001B의 범위 | P1-001B (ADR-013) | **결정 (2026-12-19): 둘로 나눈다.** P1-001B는 gateway와 등록·접속·heartbeat, P1-001D는 재접속 replay와 인증서 자동 갱신 |
 | D6 | 역할 권한을 어디서 판단할지 | P1-005B (ADR-012) | **결정 (2026-12-19): Go 코드의 역할 표. OPA는 P3에서 다시 본다.** project 생성·수정은 owner·admin만. 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다 |
 
 ## P0에서 넘어온 항목의 배치
@@ -90,4 +94,4 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 - 두 PC smoke와 NAT 뒤 연결은 한 대의 개발 PC로는 증명할 수 없다.
 
 ## 다음
-P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). 다음은 P1-001B다.
+P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). P1-001B는 검토 중이다(ADR-013 제안). 그다음은 P1-002이고, P1-001D는 stream으로 내려가는 message가 생긴 뒤(P1-003 다음)에 한다.
