@@ -1,11 +1,19 @@
-# 인계 — 2026-12-19, P0 gate 승인 대기
+# 인계 — 2026-12-19, P1 계획 검토 대기
 
-## P0 gate (사람 승인 대기)
+## 지금 상태
+- P0 gate는 사용자가 승인했다(2026-12-19). 결정 내용은 [gate 보고서](gates/P0_GATE.md) 맨 아래에 있다.
+- **P1 계획**: [docs/P1_PLAN.md](../docs/P1_PLAN.md). branch `agent/P1-PLAN-1`, worktree `.claude/worktrees/P1-PLAN-1`. 문서와 context만 바꾼다. task 12개가 `ACTIVE_TASKS.yaml`에 TODO로 들어 있다.
+- **P0-005** (수용시험 상태 형식, ADR-008): [PR #6](https://github.com/heracles-jo/ai-engineering-os/pull/6), branch `agent/P0-005-1`. merge 승인 대기. 이 PR과 파일이 겹치지 않아 어느 쪽을 먼저 merge해도 된다. PR #6이 merge되면 `ACTIVE_TASKS.yaml`의 P0-005를 DONE으로 고친다.
+- 다음 작업: 사용자가 계획을 확인하면 **P1-000**(P1 의존성·공식 문서 검증, ADR-009)을 `agent/P1-000-1`에서 시작한다. 새로 쓸 의존성은 ADR-009 승인 전에 추가하지 않는다.
+- 사용자에게 물어야 하는 것: 두 번째 PC가 있는지(D2), WSS fallback을 P1에서 할지(D3). 나머지 결정(D1, D4, D5)은 해당 task의 ADR에서 다룬다.
+- shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다.
+
+## P0 gate (승인됨)
 - 보고서: [context/gates/P0_GATE.md](gates/P0_GATE.md). branch `agent/P0-GATE-1`, worktree `.claude/worktrees/P0-GATE-1`. 문서와 context만 바꾼다(코드 변경 없음).
 - 이 branch에 함께 실은 것: PR #4 merge 뒤에 남은 승인 기록(ADR-007 상태 "승인", P0-004 DONE).
 - main `19b6285` 상태에서 `mise exec -- make check`와 `mise exec -- make test-integration`을 다시 실행해 exit 0을 확인했다. 로그 `context/evidence/P0-GATE/full_check_main.txt`.
-- **P1은 gate 승인 전 착수 금지.** 승인되면 `prompts/phases/P1.md`와 `docs/TASK_CATALOG.md`의 P1 항목으로 task를 분해하고, 보고서의 "P1로 넘기는 항목"을 반영한다.
-- 사용자 결정 대기: gate 승인, 수용시험 상태 기록 방식(validator가 전 항목 `NOT_RUN`을 단언), shell alias 충돌.
+- 사용자가 2026-12-19에 승인했다. 보고서의 "P1로 넘기는 항목"은 [P1 계획](../docs/P1_PLAN.md)의 task에 배치했다.
+- 보고서의 결정 사항 세 가지(gate 승인, 수용시험 상태 기록 방식, shell alias)는 모두 답을 받았다. 위 "지금 상태" 참조.
 
 ## P0-004 (DONE)
 - base `084e98f`(main), branch `agent/P0-004-1`, worktree `.claude/worktrees/P0-004-1`, [PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4). 사용자가 [ADR-007](../docs/adr/ADR-007.md)을 승인하고 merge했다(2026-12-19, main `19b6285`).

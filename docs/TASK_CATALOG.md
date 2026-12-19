@@ -11,6 +11,8 @@
 - P1-002: Git version repository + manifest CAS
 - P1-003: worker atomic config apply, conflict and rollback
 - P1-004: dashboard, audit, backup/restore drill
+
+P1 진입 시 세분화([P1 계획](P1_PLAN.md)): P1-001은 A(enrollment·인증서)·B(mTLS stream·heartbeat)·C(WSS fallback), P1-004는 A(dashboard)·B(감사·trace)·C(백업·복구)로 나눴다. 추가한 task: P1-000(의존성·공식 문서 검증), P1-005(로컬 bootstrap 인증과 인증된 API 뼈대, P0 이월), P1-006(Compose 배포와 공급망 점검).
 ## P2
 - P2-001: adapter contract and fake fixture
 - P2-002: Claude Code native interactive capability

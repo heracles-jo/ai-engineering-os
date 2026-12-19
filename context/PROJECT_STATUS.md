@@ -10,4 +10,7 @@
 - 2026-12-19: **P0-004 IN_REVIEW** ([PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4), CI 통과). 세 계약(OpenAPI, worker protobuf, event envelope)의 lint·compile·규칙 테스트와 `make contract-check`, [ADR-007](../docs/adr/ADR-007.md)(제안 상태, 승인 필요), [bootstrap threat model](../docs/security/THREAT_MODEL.md). 계약을 구현한 서버는 아직 없다.
 - 2026-12-19: P0-004 DONE (사용자가 ADR-007 승인, PR #4 merge, main `19b6285`). P0의 task 4개가 모두 끝났다.
 - 2026-12-19: **P0 gate 보고 제출, 사람 승인 대기** ([보고서](gates/P0_GATE.md)). gate 6개 항목은 증거와 함께 충족으로 판정했고 한계를 같이 적었다. P0 도입 정책의 수용시험은 일부만 증명되어 `NOT_RUN`으로 둔다.
-- 다음: 사용자의 gate 승인 → P1 계획. 승인 전에는 P1 작업을 시작하지 않는다.
+- 2026-12-19: **P0 gate 승인 (사용자).** 함께 결정: 수용시험 상태 값을 확장한다(P0-005, ADR-008), shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거한다(제거 여부는 아직 확인하지 않았다).
+- 2026-12-19: P0-005 IN_REVIEW ([PR #6](https://github.com/heracles-jo/ai-engineering-os/pull/6)). validator가 수용시험 상태 4종과 증거 경로를 검사하고, P0 결과(PARTIAL 5건, PASSED 1건, 모두 자체 검증)를 기록한다.
+- 2026-12-19: **현재 P1 / 계획 검토 대기.** [P1 계획](../docs/P1_PLAN.md)에 task 12개와 순서, 사용자 결정이 필요한 항목을 적었다. P1 코드는 아직 없다.
+- 다음: 사용자의 계획 확인 → P1-000 (P1 의존성·공식 문서 검증, ADR-009).

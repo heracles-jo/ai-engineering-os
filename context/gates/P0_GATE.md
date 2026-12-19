@@ -1,6 +1,6 @@
 # P0 gate 보고 (2026-12-19)
 
-- 상태: **사람 승인 대기.** 승인 전에는 P1 작업을 시작하지 않는다 (POL-029).
+- 상태: **승인 (2026-12-19, 사용자).** 결정 내용은 맨 아래 "사용자 결정 (2026-12-19)" 절에 있다. 그 위의 보고 본문은 승인을 요청한 시점 그대로다.
 - 대상: main `19b6285`. 기준은 [docs/ROADMAP.md](../../docs/ROADMAP.md)의 P0 gate 6개 항목.
 - 모든 검증은 작업한 agent의 자체 검증이다. 독립 reviewer 검토는 없었다.
 
@@ -60,6 +60,11 @@ main `19b6285` 상태의 worktree에서 2026-12-19에 실행했다. 로그는 [`
 - SBOM·취약점·전이 라이선스 스캔, Linux 실행 smoke.
 - protobuf Go 코드 생성 plugin 버전, REST 호환성 자동 검사 도입 여부 (ADR-007).
 - SOURCE_VALIDATION의 S23, S29 재검증(P1 진입 시).
+
+## 사용자 결정 (2026-12-19)
+1. **P0 gate 승인.** P1 계획부터 시작한다 → [P1 계획](../../docs/P1_PLAN.md).
+2. **수용시험 상태 값을 확장한다.** validator와 `evals/CASES.json` 형식을 바꾼다 → P0-005, ADR-008 ([PR #6](https://github.com/heracles-jo/ai-engineering-os/pull/6)).
+3. **shell alias는 사용자가 직접 제거한다.** 제거되었는지는 아직 확인하지 않았다. 확인되면 threat model의 열린 위험 1번을 닫는다.
 
 ## 비용
 AI API 0. GitHub Actions는 run당 Linux 2분과 pull request일 때 macOS 1분으로 계산된다. P0 전체 합계는 집계하지 않았다. ROADMAP의 기간 추정은 고치지 않았다.

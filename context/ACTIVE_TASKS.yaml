@@ -1,13 +1,18 @@
 {
-  "phase": "P0",
+  "phase": "P1",
   "updated": "2026-12-19",
   "gate": {
     "phase": "P0",
-    "status": "AWAITING_HUMAN_APPROVAL",
+    "status": "APPROVED",
+    "approved_by": "user",
+    "approved_at": "2026-12-19",
     "report": "context/gates/P0_GATE.md",
-    "next_phase_allowed": false
+    "next_phase_allowed": true
   },
-  "plan": "docs/P0_PLAN.md",
+  "plan": "docs/P1_PLAN.md",
+  "previous_plans": [
+    "docs/P0_PLAN.md"
+  ],
   "tasks": [
     {
       "id": "P0-001",
@@ -152,6 +157,172 @@
       ],
       "estimated_cost": "0",
       "note": "docs/TASK_CATALOG.md와 prompts/phases/P0.md에 있으나 기존 목록에 없어 P0-001에서 추가"
+    },
+    {
+      "id": "P0-005",
+      "title": "수용시험 상태 기록 형식 (ADR-008)",
+      "status": "IN_REVIEW",
+      "depends_on": ["P0-004"],
+      "policies": ["POL-030"],
+      "requirements": ["REQ-030"],
+      "acceptance_tests": ["AT-030"],
+      "acceptance": "validator가 상태 4종과 증거 경로를 검사하고 규칙을 어긴 기록을 거부",
+      "acceptance_result": "python3 scripts/validate_bundle.py PASS(24 NOT_RUN, 5 PARTIAL, 1 PASSED), 규칙 위반 기록 10건 모두 exit 1로 거부, make check exit 0",
+      "expected_files": ["scripts/validate_bundle.py", "evals/CASES.json", "docs/TRACEABILITY.csv", "docs/adr/ADR-008.md"],
+      "estimated_cost": "0",
+      "evidence": "context/evidence/P0-005/",
+      "branch": "agent/P0-005-1",
+      "base_sha": "2c9fd4c",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/6",
+      "blocked_on": ["사용자: PR #6 merge 명시 승인"],
+      "note": "P0 gate 결정 사항. 증거와 ADR은 PR #6에 있고 이 branch에는 없다"
+    },
+    {
+      "id": "P1-000",
+      "title": "P1 의존성·공식 문서 검증 (ADR-009)",
+      "status": "TODO",
+      "depends_on": [],
+      "policies": ["POL-002", "POL-004", "POL-008", "POL-023", "POL-024", "POL-025"],
+      "requirements": ["REQ-002", "REQ-004", "REQ-008", "REQ-023", "REQ-024", "REQ-025"],
+      "acceptance_tests": [],
+      "acceptance": "P1 신규 의존성의 정확한 버전·라이선스와 SOURCE_VALIDATION S23·S29 재검증 결과를 ADR-009로 승인",
+      "expected_files": ["docs/adr/ADR-009.md", "docs/SOURCE_VALIDATION.md", "context/evidence/P1-000/"],
+      "estimated_cost": "0",
+      "blocked_on": ["사용자: P1 계획 확인"]
+    },
+    {
+      "id": "P1-005",
+      "title": "로컬 bootstrap 인증과 인증된 API 뼈대 (P0 이월)",
+      "status": "TODO",
+      "depends_on": ["P1-000"],
+      "policies": ["POL-019", "POL-001"],
+      "requirements": ["REQ-019", "REQ-001"],
+      "acceptance_tests": ["AT-019", "AT-001"],
+      "acceptance": "인증 없는 요청 401, 남의 tenant resource 404, 역할 없는 변경 403, 마지막 owner 제거 거부, /readyz가 DB 장애를 반영, migrate 명령. ADR-010 승인",
+      "expected_files": ["internal/identity/", "internal/controlplane/", "cmd/controlplane/", "db/migrations/", "api/openapi/openapi.yaml", "docs/adr/ADR-010.md"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-001A",
+      "title": "Worker enrollment와 인증서 발급·폐기",
+      "status": "TODO",
+      "depends_on": ["P1-005"],
+      "policies": ["POL-004", "POL-019"],
+      "requirements": ["REQ-004", "REQ-019"],
+      "acceptance_tests": ["AT-004", "AT-019"],
+      "acceptance": "일회성 code 재사용·만료 거부, CSR로 단기 인증서 발급, 폐기된 인증서 거부. ADR-011 승인",
+      "expected_files": ["internal/enrollment/", "db/migrations/", "api/openapi/openapi.yaml", "docs/adr/ADR-011.md"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-001B",
+      "title": "Worker mTLS stream과 heartbeat",
+      "status": "TODO",
+      "depends_on": ["P1-001A"],
+      "policies": ["POL-004", "POL-028"],
+      "requirements": ["REQ-004", "REQ-028"],
+      "acceptance_tests": ["AT-004", "AT-028"],
+      "acceptance": "mTLS 없는 접속 거부, protocol version 불일치 종료, heartbeat 끊김 감지, 재접속 시 sequence replay, 폐기 후 접속 실패",
+      "expected_files": ["api/gen/", "internal/gateway/", "internal/worker/", "cmd/worker/", "buf.gen.yaml"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-002",
+      "title": "Git 버전 저장소와 manifest CAS",
+      "status": "TODO",
+      "depends_on": ["P1-001B"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "expected parent 불일치 409, 비밀·기기 경로가 든 revision 거부, manifest hash·서명 검증",
+      "expected_files": ["internal/configrepo/", "db/migrations/", "internal/controlplane/"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-003",
+      "title": "Worker 원자적 설정 적용, 충돌, rollback",
+      "status": "TODO",
+      "depends_on": ["P1-002"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "두 Worker 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 삭제 tombstone 유지, 적용 실패 시 이전 revision 복구, traversal·symlink 거부",
+      "expected_files": ["internal/worker/sync/", "internal/configrepo/"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-004A",
+      "title": "Dashboard (overview, workers, settings/sync)와 SSE 재생",
+      "status": "TODO",
+      "depends_on": ["P1-003"],
+      "policies": ["POL-023"],
+      "requirements": ["REQ-023"],
+      "acceptance_tests": ["AT-023"],
+      "acceptance": "화면이 실제 API로 동작하고 재접속 시 놓친 event를 재생. 승인/중단 UI는 P3",
+      "expected_files": ["web/", "internal/controlplane/"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-004B",
+      "title": "감사 hash chain과 trace 기반",
+      "status": "TODO",
+      "depends_on": ["P1-004A"],
+      "policies": ["POL-024", "POL-019"],
+      "requirements": ["REQ-024", "REQ-019"],
+      "acceptance_tests": ["AT-024", "AT-019"],
+      "acceptance": "감사 행을 고치면 검증 실패, API에서 Worker stream까지 trace 연결, span·log에 비밀값 없음. 판단·평가 연결은 P3",
+      "expected_files": ["internal/audit/", "internal/telemetry/", "db/migrations/"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-006",
+      "title": "Compose 배포와 공급망 점검",
+      "status": "TODO",
+      "depends_on": ["P1-004B"],
+      "policies": ["POL-002"],
+      "requirements": ["REQ-002", "REQ-028"],
+      "acceptance_tests": ["AT-002", "AT-028"],
+      "acceptance": "Compose로 control·web·db 기동 후 별도 Worker 연결, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에서 실행, Linux 실행 smoke",
+      "expected_files": ["deploy/compose/", "Makefile", ".github/workflows/ci.yml"],
+      "estimated_cost": "0. GitHub Actions 사용량 증가"
+    },
+    {
+      "id": "P1-004C",
+      "title": "백업 manifest와 복구 훈련",
+      "status": "TODO",
+      "depends_on": ["P1-006"],
+      "policies": ["POL-025", "POL-026"],
+      "requirements": ["REQ-025", "REQ-026"],
+      "acceptance_tests": ["AT-025", "AT-026"],
+      "acceptance": "백업 manifest 생성, 격리 환경 복원 후 hash·tenant 격리 검증, RPO/RTO 실측 기록. 파생 리빌드는 P4",
+      "expected_files": ["internal/backup/", "docs/runbooks/RECOVERY.md", "Makefile"],
+      "estimated_cost": "0"
+    },
+    {
+      "id": "P1-001C",
+      "title": "인증된 WSS fallback",
+      "status": "TODO",
+      "depends_on": ["P1-001B"],
+      "policies": ["POL-004"],
+      "requirements": ["REQ-004"],
+      "acceptance_tests": ["AT-004"],
+      "acceptance": "gRPC와 WSS가 같은 schema·인증·replay·fencing 계약 테스트를 통과",
+      "expected_files": ["api/", "internal/gateway/", "internal/worker/"],
+      "estimated_cost": "0",
+      "note": "P1에서 할지 사용자 결정 필요 (P1 계획 D3)"
+    },
+    {
+      "id": "P1-GATE",
+      "title": "P1 gate 보고",
+      "status": "TODO",
+      "depends_on": ["P1-004C", "P1-001C"],
+      "policies": ["POL-029"],
+      "requirements": ["REQ-029"],
+      "acceptance_tests": ["AT-029"],
+      "acceptance": "두 PC virtual/real worker smoke, conflicting revisions, secret exclusions, offline, revoke, backup restore, latency/memory 측정의 증거와 사람 승인",
+      "expected_files": ["context/gates/P1_GATE.md"],
+      "estimated_cost": "0",
+      "note": "real worker smoke에는 사용자의 두 번째 PC가 필요 (P1 계획 D2)"
     }
   ]
 }
