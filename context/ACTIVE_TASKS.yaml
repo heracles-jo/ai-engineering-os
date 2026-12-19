@@ -219,6 +219,7 @@
       "evidence": "context/evidence/P1-005A/",
       "branch": "agent/P1-005-1",
       "base_sha": "dc3b34a",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/9",
       "blocked_on": ["사용자: ADR-010 승인과 PR merge 명시 승인"],
       "note": "P1-005를 A와 B로 나눴다. 사용자 결정(2026-12-19): 설정 code + passphrase, cookie 세션만. 자체 검증과 같은 세션의 reviewer agent 검토만 있고 독립 검토는 없었다"
     },

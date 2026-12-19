@@ -2,7 +2,7 @@
 
 ## 지금 상태
 - main은 `dc3b34a`(PR #8, P1-000). ADR-009는 승인되었다.
-- **P1-005A** (로컬 로그인과 세션): branch `agent/P1-005-1`, worktree `.claude/worktrees/P1-005-1`, base `dc3b34a`. [ADR-010](../docs/adr/ADR-010.md)은 **제안** 상태다. 사용자 승인과 PR merge 승인을 기다린다.
+- **P1-005A** (로컬 로그인과 세션): branch `agent/P1-005-1`, worktree `.claude/worktrees/P1-005-1`, base `dc3b34a`, [PR #9](https://github.com/heracles-jo/ai-engineering-os/pull/9). [ADR-010](../docs/adr/ADR-010.md)은 **제안** 상태다. 사용자 승인과 PR merge 승인을 기다린다.
 - P1-005는 A와 B로 나눴다. **P1-005B**(tenant 범위 API, 역할 권한, tenant 전환, idempotency 저장소, project API, 마지막 owner 보호)는 A가 승인된 뒤 `agent/P1-005B-1`에서 시작한다.
 - 사용자 결정 (2026-12-19): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
