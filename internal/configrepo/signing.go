@@ -106,7 +106,13 @@ func InitKeys(root string) (*Signer, error) {
 // RotateKey makes a new signing key. The old private key is gone with it;
 // its public key stays, so that what it signed can still be verified.
 func RotateKey(root string) (*Signer, error) {
-	if _, err := LoadSigner(root); err != nil {
+	old, err := LoadSigner(root)
+	if err != nil {
+		return nil, err
+	}
+	// The old public key is on disk before the old private key goes:
+	// without it nobody could verify what the old key signed.
+	if err := writePublicKey(filepath.Join(root, keysDir), old.PublicKey()); err != nil {
 		return nil, err
 	}
 	return makeKey(root, true)
@@ -125,11 +131,6 @@ func makeKey(root string, replace bool) (*Signer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configrepo: encode the signing key: %w", err)
 	}
-	// The public key first: a private key whose public key was never
-	// written would sign revisions nobody could verify later.
-	if err := writePublicKey(dir, pub); err != nil {
-		return nil, err
-	}
 	encoded := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 	path := filepath.Join(dir, signingKeyFile)
 	if replace {
@@ -138,6 +139,12 @@ func makeKey(root string, replace bool) (*Signer, error) {
 		return nil, errors.New("configrepo: there is a signing key already; 'controlplane config rotate-key' replaces it")
 	}
 	if err != nil {
+		return nil, err
+	}
+	// The public key of the key in use can always be had from the private
+	// key (LoadSigner does that); the file is for people and for the day
+	// the key is replaced. Nothing is written for a key that was refused.
+	if err := writePublicKey(dir, pub); err != nil {
 		return nil, err
 	}
 	return LoadSigner(root)

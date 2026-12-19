@@ -48,9 +48,11 @@ CREATE TABLE config_revisions (
   UNIQUE (tenant_id, scope_id, git_commit),
   FOREIGN KEY (tenant_id, scope_id) REFERENCES config_scopes (tenant_id, id),
   FOREIGN KEY (tenant_id, scope_id, parent_seq) REFERENCES config_revisions (tenant_id, scope_id, seq),
-  CONSTRAINT config_revisions_chain CHECK (
-    (seq = 1 AND parent_seq IS NULL) OR (seq > 1 AND parent_seq = seq - 1)
-  )
+  -- IS NOT DISTINCT FROM, not =: a comparison with NULL is neither true nor
+  -- false, and a CHECK lets through what is not false. Written with =, a
+  -- revision 7 without a parent would pass, and the reference above does
+  -- not look at a parent that is NULL.
+  CONSTRAINT config_revisions_chain CHECK (parent_seq IS NOT DISTINCT FROM NULLIF(seq - 1, 0))
 );
 
 ALTER TABLE config_scopes    ENABLE ROW LEVEL SECURITY;
