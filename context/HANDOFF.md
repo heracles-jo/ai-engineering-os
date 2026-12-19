@@ -1,7 +1,14 @@
-# 인계 — 2026-12-19, P0-004 검토 대기
+# 인계 — 2026-12-19, P0 gate 승인 대기
 
-## P0-004 (IN_REVIEW)
-- base `084e98f`(main), branch `agent/P0-004-1`, worktree `.claude/worktrees/P0-004-1`, [PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4). **merge는 사용자 명시 승인 대기.** [ADR-007](../docs/adr/ADR-007.md)은 제안 상태이며 같이 승인받아야 한다.
+## P0 gate (사람 승인 대기)
+- 보고서: [context/gates/P0_GATE.md](gates/P0_GATE.md). branch `agent/P0-GATE-1`, worktree `.claude/worktrees/P0-GATE-1`. 문서와 context만 바꾼다(코드 변경 없음).
+- 이 branch에 함께 실은 것: PR #4 merge 뒤에 남은 승인 기록(ADR-007 상태 "승인", P0-004 DONE).
+- main `19b6285` 상태에서 `mise exec -- make check`와 `mise exec -- make test-integration`을 다시 실행해 exit 0을 확인했다. 로그 `context/evidence/P0-GATE/full_check_main.txt`.
+- **P1은 gate 승인 전 착수 금지.** 승인되면 `prompts/phases/P1.md`와 `docs/TASK_CATALOG.md`의 P1 항목으로 task를 분해하고, 보고서의 "P1로 넘기는 항목"을 반영한다.
+- 사용자 결정 대기: gate 승인, 수용시험 상태 기록 방식(validator가 전 항목 `NOT_RUN`을 단언), shell alias 충돌.
+
+## P0-004 (DONE)
+- base `084e98f`(main), branch `agent/P0-004-1`, worktree `.claude/worktrees/P0-004-1`, [PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4). 사용자가 [ADR-007](../docs/adr/ADR-007.md)을 승인하고 merge했다(2026-12-19, main `19b6285`).
 - 추가: `buf.yaml`, `vacuum-ruleset.yaml`, `api/contract_test.go`, `docs/adr/ADR-007.md`, `docs/security/THREAT_MODEL.md`.
 - 수정: `api/openapi/openapi.yaml`(0.2.0: typed list 7개와 `Decision`, 오류·parameter를 `components`로, tag와 설명), `api/protobuf/worker.proto` → `api/protobuf/engineering/worker/v1/worker.proto`(경로, `go_package`, 주석. 필드는 그대로), `api/CONTRACTS.md`(버전·호환성 규칙), `mise.toml`(buf 1.76.0, vacuum 0.43.2), `go.mod`/`go.sum`(jsonschema v6.0.3), `Makefile`(`contract-check`, `contract-breaking`, `check`에 포함), `.github/workflows/ci.yml`(pull request에서 `make contract-breaking`, Linux job `fetch-depth: 0`).
 - 실행한 검증과 결과 (로그는 `context/evidence/P0-004/`):

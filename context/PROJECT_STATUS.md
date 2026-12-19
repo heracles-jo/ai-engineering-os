@@ -8,4 +8,6 @@
 - 2026-12-19: PR merge는 task마다 사용자 명시 승인 후 진행하기로 결정.
 - 2026-12-19: **P0-003 DONE** ([PR #3](https://github.com/heracles-jo/ai-engineering-os/pull/3), CI 통과, 사용자 승인 후 merge). tenant 최소 schema(users, tenants, memberships, projects, audit_log), RLS, DB role 분리, personal tenant 자동 생성, [ADR-006](../docs/adr/ADR-006.md)(승인). PostgreSQL 18.7 container 통합 테스트 통과. API 연결과 `/readyz`의 DB 검사는 아직 없다.
 - 2026-12-19: **P0-004 IN_REVIEW** ([PR #4](https://github.com/heracles-jo/ai-engineering-os/pull/4), CI 통과). 세 계약(OpenAPI, worker protobuf, event envelope)의 lint·compile·규칙 테스트와 `make contract-check`, [ADR-007](../docs/adr/ADR-007.md)(제안 상태, 승인 필요), [bootstrap threat model](../docs/security/THREAT_MODEL.md). 계약을 구현한 서버는 아직 없다.
-- 다음: ADR-007 승인과 P0-004 PR merge 승인 → P0 gate 보고. P1 진입은 사람 gate 승인 필요.
+- 2026-12-19: P0-004 DONE (사용자가 ADR-007 승인, PR #4 merge, main `19b6285`). P0의 task 4개가 모두 끝났다.
+- 2026-12-19: **P0 gate 보고 제출, 사람 승인 대기** ([보고서](gates/P0_GATE.md)). gate 6개 항목은 증거와 함께 충족으로 판정했고 한계를 같이 적었다. P0 도입 정책의 수용시험은 일부만 증명되어 `NOT_RUN`으로 둔다.
+- 다음: 사용자의 gate 승인 → P1 계획. 승인 전에는 P1 작업을 시작하지 않는다.
