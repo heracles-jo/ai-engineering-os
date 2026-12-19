@@ -1,0 +1,84 @@
+# base: HEAD (dd748be), command per case: make contract-breaking CONTRACT_BASE=HEAD
+== unchanged contract
+   No changes detected
+   -> make exit 0: accepted (as expected)
+== BREAKING  response field Tenant.role removed
+   2 changes: 2 error, 0 warning, 0 info
+   error	[response-required-property-removed] at <tmp>/base.json
+   	in API GET /v1/tenants
+   		removed the required property `items/items/role` from the response with the `200` status
+   error	[response-required-property-removed] at <tmp>/base.json
+   	in API POST /v1/tenants
+   		removed the required property `role` from the response with the `201` status
+   exit status 1
+   make: *** [contract-breaking] Error 1
+   -> make exit 2: refused (as expected)
+== BREAKING  new required request field ProjectCreate.owner
+   1 changes: 1 error, 0 warning, 0 info
+   error	[new-required-request-property] at <tmp>/head.json
+   	in API POST /v1/projects
+   		added the new required request property `owner`
+   exit status 1
+   make: *** [contract-breaking] Error 1
+   -> make exit 2: refused (as expected)
+== BREAKING  operation getProject removed
+   1 changes: 1 error, 0 warning, 0 info
+   error	[api-path-removed-without-deprecation] at <tmp>/base.json
+   	in API GET /v1/projects/{id}
+   		API path removed without deprecation
+   exit status 1
+   make: *** [contract-breaking] Error 1
+   -> make exit 2: refused (as expected)
+== BREAKING  response field Project.version retyped to string
+   6 changes: 6 error, 0 warning, 0 info
+   error	[response-property-min-unset] at <tmp>/base.json
+   	in API GET /v1/projects
+   		the `items/items/version` response property's min was unset from `1.00` for the response status `200`
+   error	[response-property-type-changed] at <tmp>/head.json
+   	in API GET /v1/projects
+   		the `items/items/version` response's property `type` changed from `integer` to `string` for status `200`
+   error	[response-property-min-unset] at <tmp>/base.json
+   	in API POST /v1/projects
+   		the `version` response property's min was unset from `1.00` for the response status `201`
+   error	[response-property-type-changed] at <tmp>/head.json
+   	in API POST /v1/projects
+   		the `version` response's property `type` changed from `integer` to `string` for status `201`
+   error	[response-property-min-unset] at <tmp>/base.json
+   	in API GET /v1/projects/{id}
+   		the `version` response property's min was unset from `1.00` for the response status `200`
+   error	[response-property-type-changed] at <tmp>/head.json
+   	in API GET /v1/projects/{id}
+   		the `version` response's property `type` changed from `integer` to `string` for status `200`
+   exit status 1
+   make: *** [contract-breaking] Error 1
+   -> make exit 2: refused (as expected)
+== BREAKING  getProject removed and its tag taken off x-implemented-tags
+   1 changes: 1 error, 0 warning, 0 info
+   error	[api-path-removed-without-deprecation] at <tmp>/base.json
+   	in API GET /v1/projects/{id}
+   		API path removed without deprecation
+   exit status 1
+   make: *** [contract-breaking] Error 1
+   -> make exit 2: refused (as expected)
+== ALLOWED   new optional response field Project.archivedAt
+   No breaking changes to report, but the specs are different.
+   Run 'oasdiff diff' to see structural differences.
+   -> make exit 0: accepted (as expected)
+== ALLOWED   new optional request field ProjectCreate.description
+   No breaking changes to report, but the specs are different.
+   Run 'oasdiff diff' to see structural differences.
+   -> make exit 0: accepted (as expected)
+== ALLOWED   a draft (not implemented) operation removed
+   (removed draft operation POST /v1/tasks)
+   No changes detected
+   -> make exit 0: accepted (as expected)
+
+9 cases, 0 unexpected. Contract restored: True
+exit status: 0
+
+== guard: no x-implemented-tags at all
+no x-implemented-tags in any --tags-from file
+   -> openapi_implemented.py exit 2
+== guard: tags that match no operation
+<tmp>/notags2.json: no operation carries an implemented tag
+   -> openapi_implemented.py exit 2

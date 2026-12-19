@@ -25,7 +25,7 @@
 | `mise exec -- env GO=go scripts/test-integration.sh -race` | exit 0 | [race_integration_local.txt](race_integration_local.txt) |
 | `mise exec -- go test -race -count=1 ./internal/... ./api/...` | exit 0 | [race_local.txt](race_local.txt) |
 | `mise exec -- make contract-breaking` (base `origin/main`) | exit 0, 깨는 변경 없음 | [contract_breaking_local.txt](contract_breaking_local.txt) |
-| REST 호환성 검사가 깨는 변경을 잡는지 (일부러 깬 계약 7가지) | 깨는 변경 4개 검출, 허용되는 변경 3개 통과 | [contract_breaking_trial.txt](contract_breaking_trial.txt) |
+| REST 호환성 검사가 깨는 변경을 잡는지 (base를 이 branch의 commit `dd748be`로 두고 계약을 일부러 바꾼 9가지) | 깨는 변경 5개 거부, 허용되는 변경 3개와 변경 없음 1개 통과 | [contract_breaking_trial.txt](contract_breaking_trial.txt) |
 | 변형 검사 (보호 조건을 하나씩 망가뜨림) | 44개 중 44개 검출, 원본 복원 확인 | [mutation_check.txt](mutation_check.txt) |
 | 실제 binary smoke (migrate → serve → API) | exit 0 | [smoke_local.txt](smoke_local.txt) |
 | vacuum lint (`make contract-check`에 포함) | 100/100, 오류·경고 0 | make_check_local.txt |
@@ -39,7 +39,15 @@
 - `TestTriggerSerialisesOwnerRemoval`과 `TestOwnersCannotRemoveEachOtherAtOnce`는 경합을 12번 되풀이해 잡는다. 확률에 기대는 테스트다. lock을 뺀 변형은 이번 실행에서 검출되었다.
 
 ### REST 호환성 검사
-oasdiff v1.46.0을 처음 실제로 돌렸다(ADR-009는 실행 없이 권고만 했다). 이 저장소의 계약(OpenAPI 3.1, JSON 문법)을 읽고, 이 PR의 추가 변경을 통과시키고, 구현된 operation의 깨는 변경을 잡는다. 초안 operation의 변경은 비교하지 않는다.
+oasdiff v1.46.0을 처음 실제로 돌렸다(ADR-009는 실행 없이 권고만 했다). 이 저장소의 계약(OpenAPI 3.1, JSON 문법)을 읽고, 이 PR의 추가 변경을 통과시킨다.
+
+`make contract-breaking CONTRACT_BASE=HEAD`로 시험한 것:
+- 거부: 응답 필드 삭제, 요청의 새 필수 필드, operation 삭제, 응답 필드 타입 변경, operation을 지우면서 그 tag를 `x-implemented-tags`에서 빼기.
+- 통과: 응답의 새 optional 필드, 요청의 새 optional 필드, 초안 operation 삭제.
+- 구현된 operation이 하나도 없는 비교는 script가 실패한다(빈 비교로 통과하지 않는다).
+- 시험 뒤 계약 파일은 원래대로다(`git status`로 확인).
+
+앞서 `origin/main`을 base로 한 탐색에서 본 것: 응답 enum에 값을 더하는 것도 oasdiff는 깨는 변경으로 본다. `api/CONTRACTS.md`의 규칙보다 엄격하고, 그대로 둔다. 이 탐색의 출력은 보관하지 않았다.
 
 ### smoke에서 본 것
 migrate 두 번(schema version 3), 세션 없이는 401, 첫 identity, key 없는 생성 400, 생성 201, 같은 요청 재전송 201 + `Idempotency-Replayed: true`, 다른 body 409, 이름 중복 409, 모르는 필드 400, 조직 생성과 재전송, 전환 뒤 새 cookie(HttpOnly)·옛 cookie 401, 조직에서 개인 project 목록 비어 있음·ID 조회 404, 없는 tenant와 형식이 틀린 ID로의 전환 404, cross-site 전환 403, 돌아오면 개인 project가 다시 보임. DB: idempotency 기록 3개(보관 1일), 감사 기록, superuser의 마지막 owner 삭제도 거부. 서버 log에 passphrase·code·DB password·세션 token 0건.
