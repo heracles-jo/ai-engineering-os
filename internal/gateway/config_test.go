@@ -89,7 +89,8 @@ func (f *fakeConfigStore) WorkerPack(_ context.Context, p configrepo.WorkerPeer,
 	if err := f.note("WorkerPack", p); err != nil {
 		return nil, err
 	}
-	return f.pack, nil
+	// A pack of its own for every call, as the store makes one.
+	return append([]byte(nil), f.pack...), nil
 }
 
 func (f *fakeConfigStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error {
@@ -405,13 +406,109 @@ func TestConfigWindowPasses(t *testing.T) {
 	if !c.allow("a", now.Add(configWindow)) {
 		t.Fatal("a call was refused after the window passed")
 	}
-	// The table of callers does not grow without end.
+	// Callers whose window passed are forgotten once there are many. The
+	// table is as large as the callers of one window are: certificates
+	// the CA issued, since a call is counted only for one of those.
 	for i := 0; i < 5000; i++ {
 		c.allow(strings.Repeat("x", 3)+string(rune('a'+i%26))+string(rune('0'+i/26%10))+string(rune('A'+i/260)), now)
 	}
 	c.allow("late", now.Add(2*configWindow))
-	if len(c.calls) > 4096+1 {
-		t.Fatalf("%d callers are remembered", len(c.calls))
+	if len(c.calls) != 1 {
+		t.Fatalf("%d callers are remembered after their windows passed", len(c.calls))
+	}
+}
+
+// A pack is held from when it is made until the Worker took it. A Worker
+// that asks and does not read holds one pack, for a limited time; however
+// many ask, only a few packs are held at once.
+func TestFetchConfigHoldsFewPacksAndNotForLong(t *testing.T) {
+	store := &fakeConfigStore{pack: bytes.Repeat([]byte{5}, 4<<20)}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	h.gw.configTimeout.Store(int64(1500 * time.Millisecond))
+	req := &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit}
+	packsMade := func() (n int) {
+		for _, call := range store.called() {
+			if call == "WorkerPack" {
+				n++
+			}
+		}
+		return n
+	}
+
+	// As many Workers as packs may be held ask, and read nothing.
+	var idle []grpc.ServerStreamingClient[workerv1.FetchConfigResponse]
+	var first workerv1.WorkerConfigClient
+	var firstCtx context.Context
+	for i := 0; i < packsInFlight; i++ {
+		cert := h.ca.client(t)
+		c, ctx := h.configClient(&cert)
+		stream, err := c.FetchConfig(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idle = append(idle, stream)
+		if i == 0 {
+			first, firstCtx = c, ctx
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for packsMade() < packsInFlight && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := packsMade(); got != packsInFlight {
+		t.Fatalf("%d packs were made for %d Workers", got, packsInFlight)
+	}
+	started := time.Now()
+
+	// The same Worker again: refused, and no pack is made for it.
+	if _, _, err := fetch(firstCtx, first, req); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a second pack for one certificate: %v", err)
+	}
+	// One Worker more waits; no pack is made for it while it does.
+	late := h.ca.client(t)
+	lateClient, lateCtx := h.configClient(&late)
+	type result struct {
+		pack []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		pack, _, err := fetch(lateCtx, lateClient, req)
+		done <- result{pack, err}
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if got := packsMade(); got != packsInFlight {
+		t.Fatalf("%d packs are held, more than %d", got, packsInFlight)
+	}
+	// It is served when the time of the idle ones is up.
+	select {
+	case r := <-done:
+		if r.err != nil || !bytes.Equal(r.pack, store.pack) {
+			t.Fatalf("the Worker that waited: %d bytes, %v", len(r.pack), r.err)
+		}
+		if waited := time.Since(started); waited < time.Second {
+			t.Fatalf("it was served after %v, while the others still held their packs", waited)
+		}
+	case <-time.After(8 * time.Second):
+		t.Fatal("the Worker that waited was never served")
+	}
+	// The idle ones were ended, each short of its pack.
+	for i, stream := range idle {
+		var got int
+		var err error
+		for err == nil {
+			var piece *workerv1.FetchConfigResponse
+			if piece, err = stream.Recv(); err == nil {
+				got += len(piece.GetPack())
+			}
+		}
+		if errors.Is(err, io.EOF) || got >= len(store.pack) {
+			t.Errorf("idle Worker %d: %d bytes, %v", i, got, err)
+		}
+	}
+	// And a Worker that was ended may ask again.
+	if pack, _, err := fetch(firstCtx, first, req); err != nil || !bytes.Equal(pack, store.pack) {
+		t.Fatalf("after its stream was ended: %d bytes, %v", len(pack), err)
 	}
 }
 

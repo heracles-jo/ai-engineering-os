@@ -117,9 +117,10 @@ func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"a later phase.\n\n" +
 			"With --sync-dir it also follows its owner's configuration: the newest revision\n" +
 			"of the owner's own scope is applied to <dir>/personal and that of the\n" +
-			"organization's shared scope to <dir>/shared. Only files a revision put there are\n" +
-			"ever replaced or removed; a file that was changed there, or that was there\n" +
-			"before, is left as it is and counted as different. This needs git in PATH.",
+			"organization's shared scope to <dir>/shared. A file is replaced or removed only\n" +
+			"while it holds what the revision before put there; a file that holds anything\n" +
+			"else, whether it was changed or was there before, is left as it is and counted\n" +
+			"as different. Use a directory of its own for this. This needs git in PATH.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireDir(); err != nil {

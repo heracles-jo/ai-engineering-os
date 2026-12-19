@@ -126,13 +126,18 @@ type Syncer struct {
 	now func() time.Time
 }
 
-// statement is the SHA-256 of everything a head says, signature included.
-func statement(h Revision) string {
+// statement is the SHA-256 of everything a judgement of a head rests on:
+// all the head says, signature included, the key shown for it (none when
+// key is nil), and the rules this build checks by. A refusal is remembered
+// for a statement; when any of these is another, the head is judged anew.
+func statement(h Revision, key ed25519.PublicKey) string {
 	sum := sha256.New()
-	for _, field := range []string{h.ID, strconv.FormatInt(h.Seq, 10), h.ParentID, h.GitCommit, h.ManifestHash, h.PolicyVersion, h.KeyID} {
+	for _, field := range []string{
+		h.ID, strconv.FormatInt(h.Seq, 10), h.ParentID, h.GitCommit, h.ManifestHash, h.PolicyVersion, h.KeyID,
+		string(h.Signature), string(key), configspec.PolicyVersion,
+	} {
 		fmt.Fprintf(sum, "%d:%s\n", len(field), field)
 	}
-	sum.Write(h.Signature)
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
@@ -205,12 +210,23 @@ func realDir(dir string) error {
 // Run looks at the heads now and then every interval until ctx ends. A
 // look that fails is logged and the next one tries again.
 func (s *Syncer) Run(ctx context.Context) {
+	busy := false
 	for {
 		err := s.Once(ctx)
 		wait := s.o.Interval
+		if busy && !errors.Is(err, ErrBusy) {
+			busy = false
+			s.log.Info("the other Worker process is gone; configuration is followed again")
+		}
 		switch {
 		case ctx.Err() != nil:
 			return
+		case errors.Is(err, ErrBusy):
+			// Said once, not at every look for as long as it lasts.
+			if !busy {
+				busy = true
+				s.log.Warn("configuration is not followed while another Worker process follows with this state directory")
+			}
 		case errors.Is(err, ErrUnavailable):
 			// Nothing to follow. Ask again, but rarely.
 			s.log.Info("the Control Plane has no configuration store; configuration is not followed")
@@ -232,6 +248,13 @@ func (s *Syncer) Run(ctx context.Context) {
 // What goes wrong with one scope does not stop the others; the first such
 // error is returned.
 func (s *Syncer) Once(ctx context.Context) error {
+	// One process at a time: two that follow with the same record would
+	// each undo and overwrite what the other is doing.
+	unlock, err := lockDir(filepath.Join(s.o.StateDir, ledgerDir))
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	listing, err := s.o.Source.List(ctx)
 	if err != nil {
 		return err
@@ -397,7 +420,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 // head is not fetched and judged again at every look; a failure to apply
 // it is not, and is tried again.
 func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) error {
-	said := statement(head)
+	said := statement(head, keys[head.KeyID])
 	if r := l.Refused; r != nil && r.Statement == said {
 		if age := s.now().Sub(r.At); age >= 0 && age < refusalRetry {
 			return refuse(r.Reason)
@@ -429,15 +452,29 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if err != nil {
 		return ledger{}, err
 	}
-	if have, err := r.has(ctx, head.GitCommit); err != nil {
-		return ledger{}, err
-	} else if !have {
+	// The pack the revision is known to be in, if the repository still
+	// has it there whole.
+	pack := ""
+	switch {
+	case l.Fetched != nil && l.Fetched.GitCommit == head.GitCommit:
+		pack = l.Fetched.Pack
+	case l.GitCommit == head.GitCommit:
+		pack = l.Pack
+	}
+	if pack != "" {
+		if whole, err := r.whole(ctx, head.GitCommit, pack); err != nil {
+			return ledger{}, err
+		} else if !whole {
+			pack = ""
+		}
+	}
+	fetchedNow := pack == ""
+	if fetchedNow {
 		raw, err := s.o.Source.Fetch(ctx, l.ScopeID, head.GitCommit, maxPackBytes)
 		if err != nil {
 			return ledger{}, fmt.Errorf("configsync: fetch: %w", err)
 		}
-		pack, err := r.ingest(ctx, raw)
-		if err != nil {
+		if pack, err = r.ingest(ctx, raw); err != nil {
 			return ledger{}, err
 		}
 		// Which pack holds the revision is written down at once: an
@@ -451,16 +488,20 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if err != nil {
 		return ledger{}, err
 	}
+	if fetchedNow {
+		// The revision could be read, but perhaps only with what the
+		// repository had before. It must be in its own pack whole: the
+		// other packs are removed once it is applied.
+		if whole, err := r.whole(ctx, head.GitCommit, pack); err != nil {
+			return ledger{}, err
+		} else if !whole {
+			return ledger{}, refuse("pack.incomplete")
+		}
+	}
 	next := ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		RevisionID: head.ID, Seq: head.Seq, GitCommit: head.GitCommit,
+		RevisionID: head.ID, Seq: head.Seq, GitCommit: head.GitCommit, Pack: pack,
 		Files: make(map[string]string, len(files)),
-	}
-	switch {
-	case l.Fetched != nil && l.Fetched.GitCommit == head.GitCommit:
-		next.Pack = l.Fetched.Pack
-	case l.GitCommit == head.GitCommit:
-		next.Pack = l.Pack
 	}
 	blobOf := map[string]string{} // SHA-256 to blob id, of the new revision
 	for path, f := range files {
@@ -474,11 +515,8 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf); err != nil {
 		return ledger{}, err
 	}
-	// The packs of other revisions are no longer needed. When it is not
-	// known which pack holds this one, all are kept.
-	if next.Pack != "" {
-		r.keepOnly(next.Pack)
-	}
+	// The packs of other revisions are no longer needed.
+	r.keepOnly(next.Pack)
 	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes))
 	return next, nil
 }
@@ -536,9 +574,12 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 
 // undo puts back what changes replaced, from the revision of from.
 func (s *Syncer) undo(ctx context.Context, t tree, r repo, from ledger, changes []change) error {
-	// Undoing must not be cut short by the caller giving up.
-	ctx = context.WithoutCancel(ctx)
-	old, err := s.contentOf(ctx, r, from, changes)
+	// Undoing must not be cut short by the caller giving up: what the
+	// Worker reads of its own repository is read to the end. Asking the
+	// Control Plane again, when the repository lost the revision, is
+	// not: that waits for another, and the journal keeps the undoing
+	// for the next look.
+	old, err := s.contentOf(context.WithoutCancel(ctx), ctx, r, from, changes)
 	if err != nil {
 		return err
 	}
@@ -547,7 +588,7 @@ func (s *Syncer) undo(ctx context.Context, t tree, r repo, from ledger, changes 
 
 // contentOf returns the content the revision of l has for what the
 // changes replaced, by SHA-256.
-func (s *Syncer) contentOf(ctx context.Context, r repo, l ledger, changes []change) (func(string) ([]byte, bool), error) {
+func (s *Syncer) contentOf(ctx, net context.Context, r repo, l ledger, changes []change) (func(string) ([]byte, bool), error) {
 	need := map[string]bool{}
 	for _, c := range changes {
 		if c.Before != absent {
@@ -557,7 +598,7 @@ func (s *Syncer) contentOf(ctx context.Context, r repo, l ledger, changes []chan
 	if len(need) == 0 {
 		return func(string) ([]byte, bool) { return nil, false }, nil
 	}
-	contents, err := s.contents(ctx, r, l, need)
+	contents, err := s.contents(ctx, net, r, l, need)
 	if err != nil {
 		return nil, err
 	}
@@ -568,20 +609,27 @@ func (s *Syncer) contentOf(ctx context.Context, r repo, l ledger, changes []chan
 }
 
 // contents reads, from the revision of l, the files with the given
-// SHA-256s. The revision is fetched again if the repository lost it.
-func (s *Syncer) contents(ctx context.Context, r repo, l ledger, need map[string]bool) (map[string][]byte, error) {
+// SHA-256s. The revision is fetched again if the repository lost it; net
+// is the context of that, ctx of everything else.
+func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[string]bool) (map[string][]byte, error) {
 	if l.GitCommit == "" {
 		return nil, errors.New("configsync: no revision is applied to read from")
 	}
 	if have, err := r.has(ctx, l.GitCommit); err != nil {
 		return nil, err
 	} else if !have {
-		raw, err := s.o.Source.Fetch(ctx, l.ScopeID, l.GitCommit, maxPackBytes)
+		raw, err := s.o.Source.Fetch(net, l.ScopeID, l.GitCommit, maxPackBytes)
 		if err != nil {
 			return nil, fmt.Errorf("configsync: fetch the applied revision again: %w", err)
 		}
-		if _, err := r.ingest(ctx, raw); err != nil {
+		pack, err := r.ingest(ctx, raw)
+		if err != nil {
 			return nil, err
+		}
+		if whole, err := r.whole(ctx, l.GitCommit, pack); err != nil {
+			return nil, err
+		} else if !whole {
+			return nil, errors.New("configsync: the applied revision was not sent whole")
 		}
 	}
 	listing, err := r.git.Run(ctx, r.view(), nil, "ls-tree", "-r", "-z", l.GitCommit)
@@ -652,7 +700,7 @@ func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, err
 	for _, c := range changes {
 		need[c.After] = true
 	}
-	contents, err := s.contents(ctx, r, l, need)
+	contents, err := s.contents(ctx, ctx, r, l, need)
 	if err != nil {
 		return 0, err
 	}

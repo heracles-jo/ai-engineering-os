@@ -153,6 +153,33 @@ func (a *Author) Pack(commit string) []byte {
 	return pack
 }
 
+// PackWithout returns the pack of commit with the file at path left out,
+// as a pack made for a client that is taken to have it already.
+func (a *Author) PackWithout(commit, path string) []byte {
+	a.t.Helper()
+	objects, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, nil, "rev-list", "--objects", "--no-walk", commit)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	var kept []byte
+	left := false
+	for _, line := range bytes.SplitAfter(objects, []byte("\n")) {
+		if _, name, _ := bytes.Cut(bytes.TrimSuffix(line, []byte("\n")), []byte(" ")); string(name) == path {
+			left = true
+			continue
+		}
+		kept = append(kept, line...)
+	}
+	if !left {
+		a.t.Fatalf("the commit has no %s to leave out", path)
+	}
+	pack, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(kept), "pack-objects", "--stdout", "-q")
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return pack
+}
+
 // PackWithTag returns the pack of commit with an annotated tag of it
 // added: an object no revision has.
 func (a *Author) PackWithTag(commit string) []byte {

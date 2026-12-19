@@ -38,6 +38,16 @@ const (
 	// before the registry is asked about it.
 	configCalls  = 40
 	configWindow = 10 * time.Second
+	// A pack is held in memory from the moment it is made until the
+	// Worker has taken the last of it. No more than packsInFlight are
+	// held at once, one for a certificate, and none for longer than a
+	// call may last: a Worker that asks and does not read costs the
+	// gateway one pack for that long, and no more.
+	packsInFlight = 4
+	// configCallTimeout is how long one call of WorkerConfig may last,
+	// waiting for room and sending a pack included. The listener ends
+	// the call's stream when it is over (see Handler).
+	configCallTimeout = 2 * time.Minute
 )
 
 // configServer implements WorkerConfig (ADR-015). Every call is
@@ -50,6 +60,11 @@ type configServer struct {
 
 	mu    sync.Mutex
 	calls map[string]*callWindow
+	swept time.Time
+	// fetching holds the certificates a pack is being served to.
+	fetching map[string]bool
+	// packs is the room for packs in flight; made at the first use.
+	packs chan struct{}
 }
 
 type callWindow struct {
@@ -65,7 +80,10 @@ func (c *configServer) allow(pin string, now time.Time) bool {
 	if c.calls == nil {
 		c.calls = map[string]*callWindow{}
 	}
-	if len(c.calls) > 4096 {
+	// Windows that passed are dropped, once in a window at most: when
+	// every one is live there is nothing to drop and no use in looking.
+	if len(c.calls) > 4096 && now.Sub(c.swept) >= configWindow {
+		c.swept = now
 		for k, w := range c.calls {
 			if now.Sub(w.start) >= configWindow {
 				delete(c.calls, k)
@@ -186,10 +204,19 @@ func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc
 	if !ok || !gitexec.IsObjectID(req.GetGitCommit()) {
 		return status.Error(codes.InvalidArgument, "scope_id is a UUID and git_commit a commit id")
 	}
+	release, err := c.packRoom(ctx, Pin(peerCertificate(ctx)))
+	if err != nil {
+		return err
+	}
 	pack, err := c.config.WorkerPack(ctx, p, scopeID, req.GetGitCommit())
 	if err != nil {
+		release()
 		return c.fail(ctx, p, "pack a revision", err)
 	}
+	// Send waits for as long as the Worker does not read. It does not
+	// wait for ever: the listener ends the stream of a call that lasts
+	// longer than configCallTimeout, and Send fails then.
+	defer release()
 	for len(pack) > 0 {
 		n := min(len(pack), packChunkBytes)
 		if err := stream.Send(&workerv1.FetchConfigResponse{Pack: pack[:n]}); err != nil {
@@ -198,6 +225,37 @@ func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc
 		pack = pack[n:]
 	}
 	return nil
+}
+
+// packRoom waits for room to hold one pack for the certificate named pin
+// and returns what gives the room back. A certificate that is being served
+// a pack is refused a second one.
+func (c *configServer) packRoom(ctx context.Context, pin string) (release func(), err error) {
+	c.mu.Lock()
+	if c.packs == nil {
+		c.packs = make(chan struct{}, packsInFlight)
+		c.fetching = map[string]bool{}
+	}
+	busy := c.fetching[pin]
+	if !busy {
+		c.fetching[pin] = true
+	}
+	c.mu.Unlock()
+	if busy {
+		return nil, status.Error(codes.ResourceExhausted, "a pack is already being served to this Worker")
+	}
+	free := func() {
+		c.mu.Lock()
+		delete(c.fetching, pin)
+		c.mu.Unlock()
+	}
+	select {
+	case c.packs <- struct{}{}:
+		return func() { <-c.packs; free() }, nil
+	case <-ctx.Done():
+		free()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
 }
 
 func (c *configServer) ReportConfig(ctx context.Context, req *workerv1.ReportConfigRequest) (*workerv1.ReportConfigResponse, error) {

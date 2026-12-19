@@ -51,7 +51,9 @@ func (t tree) check(step, path string) error {
 // look returns what is at path: absent, unsafe, or the SHA-256 of a
 // regular file. A link anywhere on the way is unsafe, whether or not it
 // stays inside the directory: the Worker writes plain files in plain
-// directories and reads nothing else as its own.
+// directories and reads nothing else as its own. What the Worker is not
+// allowed to read is unsafe too: somebody made it so, and one such file
+// does not stop the rest of the directory from being followed.
 func (t tree) look(name string) (string, error) {
 	for i := 0; i < len(name); i++ {
 		if name[i] != '/' {
@@ -61,6 +63,8 @@ func (t tree) look(name string) (string, error) {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			return absent, nil
+		case errors.Is(err, fs.ErrPermission):
+			return unsafe, nil
 		case err != nil:
 			return "", err
 		case !info.IsDir():
@@ -71,12 +75,17 @@ func (t tree) look(name string) (string, error) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return absent, nil
+	case errors.Is(err, fs.ErrPermission):
+		return unsafe, nil
 	case err != nil:
 		return "", err
 	case !info.Mode().IsRegular() || info.Size() > configspec.MaxFileBytes:
 		return unsafe, nil
 	}
 	f, err := t.root.Open(name)
+	if errors.Is(err, fs.ErrPermission) {
+		return unsafe, nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -182,8 +191,12 @@ func (t tree) write(name string, content []byte) error {
 
 // commit moves every staged file into place and removes what is to go,
 // in order, and returns how many changes it made before it stopped. Each
-// file is looked at again first: one that changed since the plan was made
-// stops the application. Each file moved is read back.
+// file is looked at again first, and so is what was staged for it: one
+// that changed since stops the application. Each file moved is read back.
+//
+// A file that does not read back as it was staged is still what this put
+// there. Its change is then made to say what is there, so that undoing
+// takes it back like any other and it is not taken for the user's.
 func (t tree) commit(changes []change) (done int, err error) {
 	for i, c := range changes {
 		if err := t.check("commit", c.Path); err != nil {
@@ -207,6 +220,9 @@ func (t tree) commit(changes []change) (done int, err error) {
 				return i, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
 			}
 		}
+		if got, err := t.look(staged(i)); err != nil || got != c.After {
+			return i, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
+		}
 		if err := t.root.Rename(staged(i), c.Path); err != nil {
 			return i, fmt.Errorf("configsync: put %s in place: %w", c.Path, err)
 		}
@@ -216,6 +232,9 @@ func (t tree) commit(changes []change) (done int, err error) {
 			return i + 1, err
 		}
 		if got, err := t.look(c.Path); err != nil || got != c.After {
+			if err == nil && got != unsafe {
+				changes[i].After = got
+			}
 			return i + 1, fmt.Errorf("configsync: %s does not read back as it was written", c.Path)
 		}
 	}
@@ -280,6 +299,14 @@ func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) err
 // replace writes content at name through the staging directory, so that
 // the file is whole whenever it is seen.
 func (t tree) replace(name string, content []byte, sum string) error {
+	// A link in the place of the staging directory would lead what
+	// follows to another directory of the scope: it is removed, the
+	// link and not what it names.
+	if info, err := t.root.Lstat(tmpDir); err == nil && !info.IsDir() {
+		if err := t.root.Remove(tmpDir); err != nil {
+			return err
+		}
+	}
 	if err := t.root.MkdirAll(tmpDir, 0o700); err != nil {
 		return err
 	}

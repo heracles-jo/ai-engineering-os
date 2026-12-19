@@ -16,6 +16,9 @@ const (
 	ledgerFile  = "state.json"
 	journalFile = "journal.json"
 	repoDir     = "repo.git"
+	// lockFile, in the directory of all scopes, is what one process at
+	// a time holds while it follows.
+	lockFile = "lock"
 	// ledgerVersion is the form of the two files below.
 	ledgerVersion = 1
 )

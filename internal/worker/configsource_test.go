@@ -8,6 +8,7 @@ import (
 	"io"
 	"reflect"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -19,6 +20,8 @@ import (
 
 // fakeConfigClient answers as a gateway would, without one.
 type fakeConfigClient struct {
+	// hangs makes every call wait until its caller gives up.
+	hangs   bool
 	list    *workerv1.ListConfigResponse
 	err     error
 	pieces  [][]byte
@@ -28,31 +31,49 @@ type fakeConfigClient struct {
 	report  *workerv1.ReportConfigRequest
 }
 
-func (f *fakeConfigClient) ListConfig(_ context.Context, in *workerv1.ListConfigRequest, _ ...grpc.CallOption) (*workerv1.ListConfigResponse, error) {
+func (f *fakeConfigClient) ListConfig(ctx context.Context, in *workerv1.ListConfigRequest, _ ...grpc.CallOption) (*workerv1.ListConfigResponse, error) {
 	f.listed = in
+	if f.hangs {
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
 	return f.list, f.err
 }
 
-func (f *fakeConfigClient) ReportConfig(_ context.Context, in *workerv1.ReportConfigRequest, _ ...grpc.CallOption) (*workerv1.ReportConfigResponse, error) {
+func (f *fakeConfigClient) ReportConfig(ctx context.Context, in *workerv1.ReportConfigRequest, _ ...grpc.CallOption) (*workerv1.ReportConfigResponse, error) {
 	f.report = in
+	if f.hangs {
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
 	return &workerv1.ReportConfigResponse{}, f.err
 }
 
-func (f *fakeConfigClient) FetchConfig(_ context.Context, in *workerv1.FetchConfigRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[workerv1.FetchConfigResponse], error) {
+func (f *fakeConfigClient) FetchConfig(ctx context.Context, in *workerv1.FetchConfigRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[workerv1.FetchConfigResponse], error) {
 	f.fetched = in
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &fakePackStream{pieces: f.pieces, err: f.recvErr}, nil
+	stream := &fakePackStream{pieces: f.pieces, err: f.recvErr}
+	if f.hangs {
+		stream.ctx = ctx
+	}
+	return stream, nil
 }
 
 type fakePackStream struct {
 	grpc.ClientStream
 	pieces [][]byte
 	err    error
+	// ctx, when set, is what the stream waits on once its pieces are out.
+	ctx context.Context
 }
 
 func (s *fakePackStream) Recv() (*workerv1.FetchConfigResponse, error) {
+	if len(s.pieces) == 0 && s.ctx != nil {
+		<-s.ctx.Done()
+		return nil, status.FromContextError(s.ctx.Err()).Err()
+	}
 	if len(s.pieces) == 0 {
 		if s.err != nil {
 			return nil, s.err
@@ -176,5 +197,39 @@ func TestConfigSourceReport(t *testing.T) {
 	client.err = status.Error(codes.Unavailable, "later")
 	if err := source.Report(ctx, configsync.Report{ScopeID: "s1"}); err == nil {
 		t.Fatal("a report that was not taken returned no error")
+	}
+}
+
+// A gateway that takes a call and never answers is not waited for without
+// end: the Worker goes on, and can stop.
+func TestConfigSourceDoesNotWaitWithoutEnd(t *testing.T) {
+	client := &fakeConfigClient{hangs: true, pieces: [][]byte{[]byte("PACK")}}
+	source := configSource{client: client, scope: sourceScope, ask: 50 * time.Millisecond, fetch: 80 * time.Millisecond}
+	for name, call := range map[string]func() error{
+		"list":   func() error { _, err := source.List(ctx); return err },
+		"report": func() error { return source.Report(ctx, configsync.Report{ScopeID: "s1"}) },
+		"fetch": func() error {
+			got, err := source.Fetch(ctx, "s1", "commit", 9)
+			if got != nil {
+				t.Errorf("a fetch that never ended returned %q", got)
+			}
+			return err
+		},
+	} {
+		done := make(chan error, 1)
+		go func() { done <- call() }()
+		select {
+		case err := <-done:
+			if status.Code(err) != codes.DeadlineExceeded {
+				t.Errorf("%s: %v", name, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s still waits for a gateway that does not answer", name)
+		}
+	}
+	// The waits themselves: longer for a pack than for an answer, and
+	// longer than the gateway gives a call.
+	if configAskTimeout <= 0 || configFetchTimeout <= 2*time.Minute {
+		t.Fatalf("the waits are %s and %s", configAskTimeout, configFetchTimeout)
 	}
 }

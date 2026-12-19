@@ -34,6 +34,8 @@ type configStore struct {
 	fetches []string
 	peers   map[configrepo.WorkerPeer]bool
 	states  []configrepo.WorkerState
+	// by is the certificate each state came with, in the same order.
+	by [][32]byte
 }
 
 func newConfigStore(t *testing.T) *configStore {
@@ -112,8 +114,22 @@ func (c *configStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, s
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.peers[p] = true
-	c.states = append(c.states, st)
+	c.states, c.by = append(c.states, st), append(c.by, p.Fingerprint)
 	return nil
+}
+
+// saidBy returns how many Workers, told apart by their certificates,
+// reported a state that matches.
+func (c *configStore) saidBy(match func(configrepo.WorkerState) bool) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	who := map[[32]byte]bool{}
+	for i, st := range c.states {
+		if match(st) {
+			who[c.by[i]] = true
+		}
+	}
+	return len(who)
 }
 
 // said reports whether a Worker reported st, the newest report first.
@@ -168,15 +184,16 @@ func TestRunFollowsConfiguration(t *testing.T) {
 		waitFor(t, name+" to apply the rest of it", holds(dir, "personal/notes.md", "v1\n"))
 		waitFor(t, name+" to apply the shared scope", holds(dir, "shared/team.md", "v1\n"))
 	}
+	// Each of the two Workers reports for itself.
 	applied := func(rev configrepo.Revision) func() bool {
 		return func() bool {
-			return store.said(func(st configrepo.WorkerState) bool {
+			return store.saidBy(func(st configrepo.WorkerState) bool {
 				return st.ScopeID == rev.ScopeID && st.AppliedRevisionID == rev.ID && st.Status == configrepo.StateApplied && st.WorkerID == testWorker
-			})
+			}) == 2
 		}
 	}
-	waitFor(t, "a report of the personal scope", applied(mine))
-	waitFor(t, "a report of the shared scope", applied(ours))
+	waitFor(t, "both reports of the personal scope", applied(mine))
+	waitFor(t, "both reports of the shared scope", applied(ours))
 
 	// A new revision reaches both: one file changed, one removed, one new.
 	next := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":2}\n", "agents/review.md": "new\n"})
@@ -208,13 +225,15 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(laptop, "personal", "agents", "review.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the changed file to be reported", func() bool {
-		return store.said(func(st configrepo.WorkerState) bool { return st.ScopeID == next.ScopeID && st.DriftCount == 1 })
-	})
+	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == next.ScopeID && st.DriftCount == 1 }
+	waitFor(t, "the changed file to be reported", func() bool { return store.saidBy(changed) == 1 })
 	last := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":3}\n", "agents/review.md": "newer\n"})
 	waitFor(t, "the desktop to follow", holds(desktop, "personal/agents/review.md", "newer\n"))
 	waitFor(t, "the laptop to follow the rest", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
-	waitFor(t, "a report of the last revision", applied(last))
+	waitFor(t, "both reports of the last revision", applied(last))
+	if n := store.saidBy(changed); n != 1 {
+		t.Fatalf("%d Workers reported a changed file; one has one", n)
+	}
 	if !holds(laptop, "personal/agents/review.md", "edited on the laptop\n")() {
 		t.Fatal("the file changed on the laptop was replaced")
 	}

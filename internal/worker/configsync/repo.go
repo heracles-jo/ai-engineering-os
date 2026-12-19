@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -78,7 +79,18 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 	}
 	out, err := r.git.Run(ctx, r.view(), bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
 	var failed *gitexec.Error
+	var exit *exec.ExitError
 	if errors.As(err, &failed) && ctx.Err() == nil {
+		// git said no. That is its judgement of the pack only if git
+		// ran to its end and the repository can be written: a full or
+		// read-only disk, or a git that was killed, fails the same way
+		// and says nothing about the pack.
+		if !errors.As(failed.Err, &exit) || exit.ExitCode() <= 0 {
+			return "", err
+		}
+		if probeErr := r.writable(); probeErr != nil {
+			return "", fmt.Errorf("configsync: the Worker's repository cannot be written: %w", probeErr)
+		}
 		return "", refuse("pack.invalid")
 	}
 	if err != nil {
@@ -90,6 +102,72 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 		return "", errors.New("configsync: git did not name the pack it stored")
 	}
 	return name, nil
+}
+
+// writable reports whether a pack could be written to the repository now.
+func (r repo) writable() error {
+	f, err := os.CreateTemp(filepath.Join(r.dir, "objects", "pack"), ".probe-")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(make([]byte, 4096))
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if removeErr := os.Remove(f.Name()); err == nil {
+		err = removeErr
+	}
+	return err
+}
+
+// whole reports whether the pack named name holds all of commit by
+// itself: the commit, its trees and its files. A revision is sent whole.
+// A pack that leaves out what the Worker already has would be accepted by
+// git, and the revision would be lost in part when the older packs go.
+func (r repo) whole(ctx context.Context, commit, name string) (bool, error) {
+	if !gitexec.IsObjectID(commit) || !gitexec.IsObjectID(name) {
+		return false, nil
+	}
+	idx, err := os.Open(filepath.Join(r.dir, "objects", "pack", "pack-"+name+".idx"))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("configsync: read the index of a pack: %w", err)
+	}
+	defer idx.Close()
+	listing, err := r.git.Run(ctx, r.view(), idx, "show-index")
+	if err != nil {
+		return false, err
+	}
+	in := map[string]bool{}
+	for _, line := range strings.Split(string(listing), "\n") {
+		// "<offset> <object id> (<crc>)"
+		if fields := strings.Fields(line); len(fields) >= 2 {
+			in[fields[1]] = true
+		}
+	}
+	if !in[commit] {
+		return false, nil
+	}
+	objects, err := r.git.Run(ctx, r.view(), nil, "rev-list", "--objects", "--no-walk", commit)
+	var failed *gitexec.Error
+	if errors.As(err, &failed) && ctx.Err() == nil {
+		return false, nil // a tree of it is in no pack at all
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(objects)), "\n") {
+		// "<object id>" or "<object id> <path>"
+		if id, _, _ := strings.Cut(line, " "); !in[id] {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // keepOnly removes every pack but the named ones. A pack holds one

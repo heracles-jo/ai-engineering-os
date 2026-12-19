@@ -30,7 +30,9 @@ type plane struct {
 	reports []Report
 	// Errors to answer with, when set.
 	listErr, fetchErr, reportErr error
-	revisions                    int
+	// fetchHangs makes a fetch wait until its caller gives up.
+	fetchHangs bool
+	revisions  int
 }
 
 func (p *plane) List(context.Context) (Listing, error) {
@@ -44,8 +46,12 @@ func (p *plane) List(context.Context) (Listing, error) {
 	return out, nil
 }
 
-func (p *plane) Fetch(_ context.Context, scopeID, commit string, limit int) ([]byte, error) {
+func (p *plane) Fetch(ctx context.Context, scopeID, commit string, limit int) ([]byte, error) {
 	p.fetched = append(p.fetched, commit)
+	if p.fetchHangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if p.fetchErr != nil {
 		return nil, p.fetchErr
 	}

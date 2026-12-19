@@ -143,6 +143,58 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 }
 
 // What is in the way of a file and is no file is left as it is.
+// Undoing after a stop writes through the staging directory too. A link
+// put in its place, to a directory of the scope, is not followed: what
+// that directory holds is the user's.
+func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
+	e, first, _ := atFirst(t)
+	if !e.crashAt("record", "") {
+		t.Fatal("the application did not stop where the test stops it")
+	}
+	if err := os.RemoveAll(e.path("personal/" + tmpDir)); err != nil {
+		t.Fatal(err)
+	}
+	e.write("personal/mine/undo", "the user's own file\n")
+	e.write("personal/mine/0", "another\n")
+	link(t, "mine", e.path("personal/"+tmpDir))
+	e.syncer = e.newSyncer()
+	e.personal.Head = first
+	e.mustOnce()
+	want := map[string]string{"personal/mine/undo": "the user's own file\n", "personal/mine/0": "another\n"}
+	for path, content := range withFirst {
+		want[path] = content
+	}
+	e.wantFiles(want)
+}
+
+// A file the Worker may not read is somebody's own: it is left, counted,
+// and the rest of the revision is applied.
+func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads what it is not allowed to")
+	}
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "other.md": "v1\n", "d/in.md": "v1\n"})
+	e.mustOnce()
+	for _, p := range []string{"personal/notes.md", "personal/d"} {
+		if err := os.Chmod(e.path(p), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { _ = os.Chmod(e.path("personal/notes.md"), 0o644); _ = os.Chmod(e.path("personal/d"), 0o755) })
+	second := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n", "other.md": "v2\n", "d/in.md": "v2\n"})
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2})
+	if err := os.Chmod(e.path("personal/notes.md"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(e.path("personal/d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n", "personal/other.md": "v2\n", "personal/d/in.md": "v1\n"})
+}
+
 func TestADirectoryWhereAFileGoes(t *testing.T) {
 	e := newEnv(t)
 	e.write("personal/notes.md/inner.md", "mine\n")

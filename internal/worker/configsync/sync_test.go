@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"os"
 	"path/filepath"
@@ -338,6 +339,8 @@ func TestARefusalIsOfWhatTheHeadSaid(t *testing.T) {
 
 func TestStatement(t *testing.T) {
 	base := Revision{ID: "a", Seq: 1, ParentID: "b", GitCommit: "c", ManifestHash: "d", PolicyVersion: "e", KeyID: "f", Signature: []byte("g")}
+	key := ed25519.PublicKey("k")
+	statement := func(r Revision) string { return statement(r, key) }
 	seen := map[string]string{statement(base): "the same"}
 	for name, change := range map[string]func(r *Revision){
 		"id": func(r *Revision) { r.ID = "x" }, "seq": func(r *Revision) { r.Seq = 2 }, "parent": func(r *Revision) { r.ParentID = "x" },
@@ -357,6 +360,148 @@ func TestStatement(t *testing.T) {
 	}
 	if statement(base) != statement(base) {
 		t.Fatal("the statement of a head is not stable")
+	}
+	// The key shown for the head is part of what a judgement rests on.
+	for name, other := range map[string]ed25519.PublicKey{"no key": nil, "another key": ed25519.PublicKey("x")} {
+		if got := statementWith(base, other); seen[got] != "" {
+			t.Errorf("a head shown with %s says the same as %s", name, seen[got])
+		} else {
+			seen[got] = name
+		}
+	}
+	moved := base
+	moved.Signature, key = []byte("g\n1:k"), nil
+	if got := statement(moved); seen[got] != "" {
+		t.Errorf("a signature that runs into the key says the same as %s", seen[got])
+	}
+}
+
+func statementWith(r Revision, key ed25519.PublicKey) string { return statement(r, key) }
+
+// A head refused because its key was not shown is judged again as soon as
+// the key is: the Worker does not wait out the refusal.
+func TestARefusalForAKeyThatWasNotShown(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	keys := e.plane.keys
+	e.plane.keys = map[string]ed25519.PublicKey{}
+	if got := e.reason(e.personal); got != "signature.unknown_key" {
+		t.Fatalf("refused for %q", got)
+	}
+	e.mustOnce()
+	if l := e.ledger(e.personal); l.Refused == nil || len(e.plane.reports) != 1 {
+		t.Fatalf("the refusal was not remembered: %+v, %d reports", l.Refused, len(e.plane.reports))
+	}
+	e.plane.keys = keys
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+}
+
+// A revision is sent whole. A pack that leaves out what the Worker has of
+// an older revision reads well enough while the older pack is there; it is
+// refused, because that pack goes when the revision is applied.
+func TestAPackMustHoldTheRevisionWhole(t *testing.T) {
+	e := newEnv(t)
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	e.syncer.now = func() time.Time { return now }
+	e.plane.scopes = []*Scope{e.personal}
+	first := e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
+	e.mustOnce()
+	second := e.plane.publish(e.personal, map[string]string{"a.md": "a2\n", "b.md": "b1\n"})
+	whole := e.plane.packs[second.GitCommit]
+	e.plane.packs[second.GitCommit] = e.plane.author.PackWithout(second.GitCommit, "b.md")
+	if got := e.reason(e.personal); got != "pack.incomplete" {
+		t.Fatalf("refused for %q", got)
+	}
+	e.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "pack.incomplete"})
+	if n := e.packs(e.personal); n != 1 {
+		t.Fatalf("the Worker's repository holds %d packs, want that of the applied revision", n)
+	}
+	// The applied revision is still all there: a file that goes missing
+	// is written again from it.
+	e.remove("personal/b.md")
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"})
+
+	// Sent whole, it is applied, and what it shares with the first
+	// revision is in its own pack: the first one's is gone.
+	e.plane.packs[second.GitCommit] = whole
+	now = now.Add(refusalRetry)
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+	e.remove("personal/b.md")
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/a.md": "a2\n", "personal/b.md": "b1\n"})
+	if n := e.packs(e.personal); n != 1 {
+		t.Fatalf("the Worker's repository holds %d packs", n)
+	}
+
+	// A Worker that has nothing cannot read such a revision at all: the
+	// tree names a file that is nowhere.
+	fresh := newEnv(t)
+	head := fresh.plane.publish(fresh.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
+	fresh.plane.packs[head.GitCommit] = fresh.plane.author.PackWithout(head.GitCommit, "b.md")
+	if got := fresh.reason(fresh.personal); got != "tree.invalid" {
+		t.Fatalf("a Worker with nothing refused for %q", got)
+	}
+	fresh.wantFiles(map[string]string{})
+}
+
+// A repository the Worker cannot write to fails git as a bad pack does. It
+// is not the revision's fault: nothing is said against the revision, and
+// it is applied when the repository can be written again.
+func TestARepositoryThatCannotBeWrittenIsNotTheRevisionsFault(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes where it is not allowed to")
+	}
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	first := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.mustOnce()
+	packs := filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir, "objects", "pack")
+	if err := os.Chmod(packs, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(packs, 0o700) })
+	second := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed"})
+	if l := e.ledger(e.personal); l.Refused != nil {
+		t.Fatalf("the revision was refused: %+v", l.Refused)
+	}
+	if err := os.Chmod(packs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+}
+
+// One process follows with a state directory at a time.
+func TestOneProcessAtATime(t *testing.T) {
+	e := newEnv(t)
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.once(); !errors.Is(err, ErrBusy) {
+		t.Fatalf("a look while another holds the lock: %v", err)
+	}
+	e.wantFiles(map[string]string{})
+	if len(e.plane.reports) != 0 || len(e.plane.fetched) != 0 {
+		t.Fatal("a Worker that did not have the lock asked or reported")
+	}
+	unlock()
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	// The lock is no scope: the status does not trip over it.
+	if st, err := ReadStatus(e.stateDir); err != nil || len(st) != 1 {
+		t.Fatalf("status: %+v, %v", st, err)
 	}
 }
 
@@ -550,8 +695,14 @@ func TestScopesThatAreNotFollowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != e.personal.ID {
-		t.Fatalf("records were made for %d scopes", len(entries))
+	var records []string
+	for _, entry := range entries {
+		if entry.Name() != lockFile {
+			records = append(records, entry.Name())
+		}
+	}
+	if len(records) != 1 || records[0] != e.personal.ID {
+		t.Fatalf("records were made for %v", records)
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(e.stateDir), "escape")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a scope id was used as a path: %v", err)

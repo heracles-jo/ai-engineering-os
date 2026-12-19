@@ -1,10 +1,12 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 )
@@ -122,6 +124,91 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What was staged, or what was put in place, is not what was sent: as when
+// another process writes in the directory at that moment. The application
+// fails and the file is put back as the previous revision had it; it is
+// not left there to be taken for a file the user changed.
+func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
+	for name, tt := range map[string]struct {
+		step   string
+		spoil  func(e *env)
+		before bool // whether the file was still the previous revision's when it was seen
+	}{
+		"the staged file was changed before it was put in place": {"commit", func(e *env) {
+			found, _ := filepath.Glob(e.path("personal/" + tmpDir + "/*"))
+			if len(found) == 0 {
+				e.t.Fatal("nothing is staged")
+			}
+			for _, f := range found {
+				if err := os.WriteFile(f, []byte("not what was signed\n"), 0o644); err != nil {
+					e.t.Fatal(err)
+				}
+			}
+		}, true},
+		"the file was changed right after it was put in place": {"readback", func(e *env) {
+			if err := os.WriteFile(e.path("personal/a.md"), []byte("not what was signed\n"), 0o644); err != nil {
+				e.t.Fatal(err)
+			}
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, first, second := atFirst(t)
+			hit := false
+			e.syncer.fault = func(step, path string) error {
+				if step == tt.step && path == "a.md" && !hit {
+					hit = true
+					tt.spoil(e)
+				}
+				return nil
+			}
+			e.mustOnce()
+			if !hit {
+				t.Fatal("the application never reached the step the test spoils")
+			}
+			e.wantFiles(withFirst)
+			e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
+			if e.journalLeft(e.personal) {
+				t.Fatal("the journal of an application that was undone is still there")
+			}
+			e.mustOnce()
+			e.wantFiles(withSecond)
+			e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
+		})
+	}
+}
+
+// Undoing reads the Worker's own repository to the end, whoever gave up;
+// it does not wait for the Control Plane on behalf of one who did.
+func TestUndoingDoesNotWaitForAFetchNobodyWaitsFor(t *testing.T) {
+	e, first, _ := atFirst(t)
+	if !e.crashAt("record", "") {
+		t.Fatal("the application did not stop where the test stops it")
+	}
+	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir)); err != nil {
+		t.Fatal(err)
+	}
+	e.syncer = e.newSyncer()
+	e.plane.fetchHangs = true
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- e.syncer.Once(ctx) }()
+	time.Sleep(200 * time.Millisecond)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the look still waits after its caller gave up")
+	}
+	// The journal kept the undoing for the next look.
+	if !e.journalLeft(e.personal) {
+		t.Fatal("the journal is gone though nothing was undone")
+	}
+	e.plane.fetchHangs = false
+	e.personal.Head = first
+	e.mustOnce()
+	e.wantFiles(withFirst)
 }
 
 type crash struct{}

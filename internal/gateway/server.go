@@ -59,6 +59,9 @@ type Server struct {
 	minBeat      time.Duration
 	// streams counts the streams being served, for Drain.
 	streams atomic.Int64
+	// configTimeout, in nanoseconds, replaces configCallTimeout. Zero
+	// means the default. Tests set it.
+	configTimeout atomic.Int64
 }
 
 // maxMessageBytes bounds one message of a Worker. Envelopes carry ids and
@@ -109,10 +112,28 @@ const enrollTimeout = 30 * time.Second
 // Handler serves the gateway listener: gRPC for the Worker stream, and
 // enrollment through api (the Control Plane's router). Nothing else of the
 // REST API is reachable here: it is for browsers with a session.
+//
+// A Worker's stream stays open, so it has no deadline here. A call about
+// configuration is short, and has one: gRPC is served through this HTTP
+// server, where a write that the client does not take waits until the
+// stream ends, and nothing but a deadline of the stream ends it.
 func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
+	return handler(grpcServer, api, func() time.Duration { return configCallTimeout })
+}
+
+// configMethods is the path every method of WorkerConfig starts with.
+var configMethods = "/" + workerv1.WorkerConfig_ServiceDesc.ServiceName + "/"
+
+func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc"):
+			if strings.HasPrefix(r.URL.Path, configMethods) {
+				deadline := time.Now().Add(configTimeout())
+				rc := http.NewResponseController(w)
+				_ = rc.SetReadDeadline(deadline)
+				_ = rc.SetWriteDeadline(deadline)
+			}
 			grpcServer.ServeHTTP(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:
 			deadline := time.Now().Add(enrollTimeout)
@@ -132,8 +153,13 @@ func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
 // stays open; a stream ends when its lease does.
 func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool, api http.Handler) *http.Server {
 	return &http.Server{
-		Addr:              addr,
-		Handler:           Handler(s.GRPCServer(), api),
+		Addr: addr,
+		Handler: handler(s.GRPCServer(), api, func() time.Duration {
+			if d := time.Duration(s.configTimeout.Load()); d > 0 {
+				return d
+			}
+			return configCallTimeout
+		}),
 		TLSConfig:         id.TLSConfig(clientCAs),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
