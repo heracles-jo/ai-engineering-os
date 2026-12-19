@@ -41,3 +41,44 @@
 - 모델/effort list, app-server schema, auth CLI status, cancellation/resume behavior, 실제 사용량 visibility. 증거는 redacted version/test log와 official URL로 저장. 모델 ID와 exact patch는 고정하지 않았다.
 - P0 dependency matrix: OS/arch Go, Node, Next, PostgreSQL, Temporal, NATS, OPA, Neo4j edition, Qdrant, object implementation, Redis, ClickHouse 및 UI libs. 공식 release/support/license 문서와 SBOM 검증 후 ADR lock. 현재 전부의 최신 버전/라이선스를 검증했다는 의미가 아니다.
 - CLI 연계는 사용자 소유 계정으로 실제 실행 테스트 필요, 계정 확인 없이 자동 실행 금지. 운영 환경 비용/성능/RPO/RTO 벤치마크 미실시.
+
+## P0-001 재검증 — 2026-12-19 04:31–04:38 UTC
+
+결과 표기: `확인` = 이 세션에서 원문 또는 공식 레지스트리를 직접 대조, `보고` = 조사 에이전트가 페이지를 읽고 인용을 보고(원문 미대조), `미재검증` = 이번에 다루지 않음. 근거는 [증거](../context/evidence/P0-001/README.md), 결정은 [ADR-004](adr/ADR-004.md), CLI 세부는 [CLI capability matrix](CLI_CAPABILITY_MATRIX.md).
+
+| ID | 결과 | 재검증 내용 |
+|---|---|---|
+| S01 | 확인 | URL 유효. `developers.openai.com/codex/*`는 `learn.chatgpt.com/docs/*`로 영구 redirect. ChatGPT 로그인/API key 2종, credential은 `~/.codex/auth.json`(평문) 또는 OS credential store |
+| S02 | 확인 | **추가**: "App-server authentication has never been permitted for commercial or hosted services." websocket transport는 experimental and unsupported. 자동화는 SDK 안내 |
+| S03 | 확인 | `codex exec` 기본 read-only sandbox. **`--full-auto`는 더 이상 지원되지 않음** |
+| S04 | 보고 | AGENTS.md 계층·override·크기 제한 |
+| S05 | 확인 | 제3자의 Claude.ai 로그인 제공, 구독 credential 경유 중계, credential 수집·저장·중개 금지. 제품은 API key 또는 지원 cloud provider |
+| S06 | 확인 | 원격 시스템 효과는 checkpoint 불가 |
+| S07 | 확인 | 우선순위: Managed > CLI `--settings` > project local > shared project > user |
+| S08 | 확인 | headless 문서 기준: `-p`에서 승인 필요 호출은 hook 등이 승인하지 않으면 거부. hooks 문서 본문은 미대조 |
+| S09 | 보고 | 인증 방식. **추가(확인)**: 2026-06-18부로 무료·Google AI Pro/Ultra 계정은 Antigravity CLI로 이전, Gemini CLI는 Code Assist Standard/Enterprise와 기존 유료 API/Vertex key 대상 |
+| S10 | 확인 | 제3자 도구가 CLI OAuth로 내부 서비스에 직접 접근하면 약관 위반, 계정 정지 사유 |
+| S11 | 보고 | headless `-p`, `--output-format json\|stream-json` |
+| S12 | 보고 | GEMINI.md 계층, `context.fileName` |
+| S13 | 미재검증 | P3 진입 시 |
+| S14 | 보고 | at-least-once. exactly-once 조건은 해당 페이지에 없음 |
+| S15 | 미재검증 | P2 진입 시 |
+| S16 | 보고 | `current`는 PostgreSQL 19 문서. 정책 없는 RLS table은 default-deny. `FORCE ROW LEVEL SECURITY`는 table 소유자에만 적용되고 superuser·`BYPASSRLS` role은 항상 우회 → P0-003 role 설계 입력 |
+| S17 | 보고 | snapshot 복원은 같은 minor 또는 다음 minor만 |
+| S18 | 보고 | online backup은 Enterprise 전용, Community는 GPL-3.0 |
+| S19 | 미재검증 | |
+| S20 | 확인 | go1.27.5 (2026-12-08), 이전 major 최신 go1.26.12 |
+| S21 | 확인 | next 16.5.3 engines `node >=20.9.0`. 16.x Active LTS, 15.x Maintenance LTS(지원 정책은 보고) |
+| S22 | 보고 | decision log masking 기본 경로 `data.system.log.mask` |
+| S23 | 미재검증 | P1 진입 시 |
+| S24 | 보고 | 배포 workload는 project service account key |
+| S25 | 확인 | `model/list`가 `supportedReasoningEfforts`, `defaultReasoningEffort` 반환 |
+| S26 | 확인 | effort 값과 모델별 차이, alias가 provider·시점에 따라 달라짐 |
+| S27 | 보고 | 선택 모델이 sub-agent 모델을 바꾸지 않음. effort 제어는 문서에 없음 |
+| S28 | 확인 | Redis 8+는 RSALv2/SSPLv1/AGPLv3 택1, 7.2 이하는 BSD-3-Clause (저장소 LICENSE.txt) |
+| S29, S30 | 미재검증 | P1, P7 진입 시 |
+
+신규 확인 사항:
+- MinIO 저장소가 2026-04-25 archived되어 object store 후보에서 제외(ADR-004 표 C).
+- 위 "미확정" 3번째 항목의 P0 dependency matrix는 ADR-004로 제안되었고 사용자 승인 대기 중이다. SBOM 검증은 P0-002로 남는다.
+- 계정 plan별 무인 호출 허용 범위, 실제 CLI smoke는 여전히 미확정이다.

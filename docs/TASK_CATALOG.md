@@ -15,7 +15,7 @@
 - P2-001: adapter contract and fake fixture
 - P2-002: Claude Code native interactive capability
 - P2-003: Codex official App Server/CLI integration
-- P2-004: Gemini CLI integration and authentication policy
+- P2-004: Antigravity CLI integration and authentication policy (ADR-005로 Gemini CLI 대체)
 - P2-005: approved automation API path, plugin quarantine and PTY
 ## P3
 - P3-001: Temporal workflow and outbox/inbox

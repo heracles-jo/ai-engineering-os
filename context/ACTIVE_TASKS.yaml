@@ -1,16 +1,38 @@
 {
   "phase": "P0",
+  "updated": "2026-12-19",
+  "plan": "docs/P0_PLAN.md",
   "tasks": [
     {
       "id": "P0-001",
       "title": "공식 release/auth/license 검증 및 exact version ADR",
-      "status": "TODO",
+      "status": "DONE",
+      "approved": "2026-12-19 사용자: ADR-004 그대로 승인, ADR-005 결정, commit/PR/merge 지시",
       "policies": [
         "POL-005",
         "POL-022",
         "POL-028"
       ],
-      "acceptance": "버전/라이선스/CLI capability matrix 및 미지원 flag 기록"
+      "requirements": [
+        "REQ-005",
+        "REQ-022",
+        "REQ-028"
+      ],
+      "acceptance_tests": [],
+      "acceptance": "버전/라이선스/CLI capability matrix 및 미지원 flag 기록",
+      "acceptance_result": "기록 완료. AT-005/AT-022/AT-028은 제품 코드가 필요해 미실행(NOT_RUN 유지)",
+      "expected_files": [
+        "docs/adr/ADR-004.md",
+        "docs/CLI_CAPABILITY_MATRIX.md",
+        "docs/P0_PLAN.md",
+        "docs/SOURCE_VALIDATION.md",
+        "context/evidence/P0-001/"
+      ],
+      "estimated_cost": "AI API 0, 유료 서비스 0",
+      "evidence": "context/evidence/P0-001/README.md",
+      "branch": "agent/P0-001-1",
+      "base_sha": "21cb083e216ad0af61cd2ebb7690a6a2cc14b652",
+      "blocked_on": []
     },
     {
       "id": "P0-002",
@@ -23,7 +45,31 @@
         "POL-028",
         "POL-030"
       ],
-      "acceptance": "fmt, vet, test, web build 실제 통과"
+      "requirements": [
+        "REQ-028",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-028",
+        "AT-030"
+      ],
+      "acceptance": "fmt, vet, test, web build 실제 통과",
+      "expected_files": [
+        "go.mod",
+        "go.sum",
+        "cmd/",
+        "internal/version/",
+        "web/",
+        "Makefile",
+        ".github/workflows/ci.yml",
+        ".gitignore",
+        ".node-version"
+      ],
+      "estimated_cost": "AI API 0. private 저장소 GitHub Actions 사용량 발생(runner 구성 승인 필요)",
+      "blocked_on": [
+        "사용자: GitHub Actions runner 구성(과금) 승인 — CI workflow 추가 시점에 필요"
+      ],
+      "toolchain": "mise exec go@1.27.5 / node@26.15.1 (2026-12-19 설치 확인)"
     },
     {
       "id": "P0-003",
@@ -37,7 +83,51 @@
         "POL-019",
         "POL-026"
       ],
-      "acceptance": "교차 tenant RLS E2E 거부"
+      "requirements": [
+        "REQ-001",
+        "REQ-019",
+        "REQ-026"
+      ],
+      "acceptance_tests": [
+        "AT-001",
+        "AT-019",
+        "AT-026"
+      ],
+      "acceptance": "교차 tenant RLS E2E 거부",
+      "expected_files": [
+        "db/migrations/",
+        "internal/tenant/",
+        "docs/adr/ADR-006.md"
+      ],
+      "estimated_cost": "0. Docker 필요"
+    },
+    {
+      "id": "P0-004",
+      "title": "Versioned API/events/worker contracts 및 bootstrap threat model",
+      "status": "TODO",
+      "depends_on": [
+        "P0-002"
+      ],
+      "policies": [
+        "POL-019",
+        "POL-030"
+      ],
+      "requirements": [
+        "REQ-019",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-019",
+        "AT-030"
+      ],
+      "acceptance": "OpenAPI lint, protobuf compile, event schema 검증 실제 통과 및 threat model 작성",
+      "expected_files": [
+        "api/",
+        "docs/security/THREAT_MODEL.md",
+        "Makefile"
+      ],
+      "estimated_cost": "0",
+      "note": "docs/TASK_CATALOG.md와 prompts/phases/P0.md에 있으나 기존 목록에 없어 P0-001에서 추가"
     }
   ]
 }
