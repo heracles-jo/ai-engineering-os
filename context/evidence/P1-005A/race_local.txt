@@ -1,0 +1,7 @@
+$ mise exec -- go test -race -count=1 ./internal/... ./api/...   # 2026-12-19T07:26:20Z
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	1.654s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	3.789s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.703s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	3.023s
+ok  	github.com/heracles-jo/ai-engineering-os/api	2.056s
+exit=0

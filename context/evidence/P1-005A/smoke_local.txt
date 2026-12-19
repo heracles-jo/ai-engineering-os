@@ -1,0 +1,87 @@
+$ make build && smoke script (one-off, kept outside the repository)
+# 2026-12-19T07:22:40Z macOS arm64, aeos-controlplane 0.0.0-dev (commit dc3b34a)
+
+## 1. commands refuse to run without their database URL
+Error: AEOS_OWNER_DATABASE_URL is not set
+exit=1
+Error: AEOS_DATABASE_URL is not set
+exit=1
+
+## 2. migrate as the owner role
+migrations applied
+exit=0
+migrations applied
+second run exit=0
+
+## 3. serve refuses a non-loopback address without an https public origin
+Error: listening on a non-loopback address requires --public-origin with an https origin
+exit=1
+Error: public origin must be https unless its host is loopback
+exit=1
+
+## 4. serve on loopback
+GET /healthz -> 200 0.000831s {"status":"ok","version":"0.0.0-dev","commit":"dc3b34a"}
+GET /readyz -> 200 0.010530s {"status":"ready","version":"0.0.0-dev","commit":"dc3b34a"}
+GET /v1/session -> 401 0.000981s {"code":"unauthenticated","message":"Sign in to continue.","traceId":"<id>","retryable":false}
+GET /v1/tasks -> 401 0.000685s {"code":"unauthenticated","message":"Sign in to continue.","traceId":"<id>","retryable":false}
+POST /v1/auth/login -> 401 0.078681s {"code":"invalid_credentials","message":"The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.","traceId":"<id>","retryable":false}
+
+## 5. setup code from the operator CLI, then the first identity
+setup-code exit=0
+Setup code: <redacted, 39 characters>
+Valid until <time>. It can be used once.
+code length 39 (8 groups of 4)
+Error: identity: expire older codes: ERROR: permission denied for table setup_codes (SQLSTATE 42501)
+setup-code as the application role exit=1
+POST /v1/auth/setup -> 400 0.003956s {"code":"invalid_request","message":"passphrase must be 12 to 256 characters.","traceId":"<id>","retryable":false}
+POST /v1/auth/setup -> 200 0.088942s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+cookie: name=aeos_session, httponly=yes, secure=FALSE, value length=43
+POST /v1/auth/setup -> 401 0.002763s {"code":"invalid_setup_code","message":"The setup code is invalid, expired or already used.","traceId":"<id>","retryable":false}
+Error: identity: the first identity already exists
+second bootstrap code exit=1
+
+## 6. session, logout, login (argon2id with the default parameters)
+GET /v1/session -> 200 0.009415s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+GET /v1/tasks -> 404 0.008331s {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+cross-site POST /v1/auth/logout -> 403 {"code":"cross_origin_rejected","message":"Cross-origin requests are not accepted.","traceId":"<id>","retryable":false}
+POST /v1/auth/logout -> 204 0.011367s 
+GET /v1/session -> 401 0.000498s {"code":"unauthenticated","message":"Sign in to continue.","traceId":"<id>","retryable":false}
+POST /v1/auth/login -> 401 0.083259s {"code":"invalid_credentials","message":"The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.","traceId":"<id>","retryable":false}
+POST /v1/auth/login -> 200 0.146974s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+GET /v1/session -> 200 0.008445s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+server memory after sign-ins: 211 MiB RSS
+
+## 6b. five wrong passphrases lock the name; the answer stays the same 401
+wrong passphrase 1 -> 401
+wrong passphrase 2 -> 401
+wrong passphrase 3 -> 401
+wrong passphrase 4 -> 401
+wrong passphrase 5 -> 401
+right passphrase while locked -> 401 {"code":"invalid_credentials","message":"The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.","traceId":"<id>","retryable":false}
+unknown name                  -> 401 {"code":"invalid_credentials","message":"The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.","traceId":"<id>","retryable":false}
+GET /v1/session -> 200 0.016613s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+
+## 7. passphrase reset (also lifts the lock)
+Error: identity: no user with this login name
+reset for an unknown name exit=1
+POST /v1/auth/setup -> 200 0.070426s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+session from before the reset -> 401
+POST /v1/auth/login -> 401 0.054274s {"code":"invalid_credentials","message":"The login name or passphrase is wrong, or sign-in for this name is paused after repeated failures.","traceId":"<id>","retryable":false}
+POST /v1/auth/login -> 200 0.064774s {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+
+## 8. database stops
+GET /healthz -> 200 0.003250s {"status":"ok","version":"0.0.0-dev","commit":"dc3b34a"}
+GET /readyz -> 503 0.002569s {"status":"unavailable","version":"0.0.0-dev","commit":"dc3b34a"}
+GET /v1/session -> 503 0.003574s {"code":"unavailable","message":"The request could not be completed. Try again.","traceId":"<id>","retryable":true}
+
+## 9. the server log holds no credential
+log lines: 31
+credentials found in the log (passphrases, codes, database passwords, session tokens): 0
+sample lines:
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/session","status":401,"durationMs":0}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/*","status":401,"durationMs":0}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"POST","route":"/v1/auth/login","status":401,"durationMs":77}
+error lines: 1
+{"time":"<time>","level":"ERROR","msg":"request failed","traceId":"<id>","error":"identity: authenticate: failed to connect to `user=aeos_login database=aeos`: 127.0.0.1:<port> (127.0.0.1): dial error: dial tcp 127.0.0.1:<port>: connect: connection refused"}
+
+smoke exit=0

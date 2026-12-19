@@ -1,18 +1,44 @@
-# 인계 — 2026-12-19, P1-000 검토 대기
+# 인계 — 2026-12-19, P1-005A 검토 대기
 
 ## 지금 상태
-- P0 gate는 사용자가 승인했다(2026-12-19). 결정 내용은 [gate 보고서](gates/P0_GATE.md) 맨 아래에 있다.
-- PR #6(P0-005, ADR-008)과 PR #7([P1 계획](../docs/P1_PLAN.md))은 사용자가 merge했다. main은 `5fdc250`.
-- **P1-000** (P1 의존성·공식 문서 검증): branch `agent/P1-000-1`, worktree `.claude/worktrees/P1-000-1`. 산출물은 [ADR-009](../docs/adr/ADR-009.md)(제안), [증거](evidence/P1-000/README.md), SOURCE_VALIDATION의 P1-000 절이다. 문서와 context만 바꿨다.
-  - 아무것도 설치·빌드하지 않았다. `go.mod`, `package.json`, `mise.toml`, CI는 그대로다.
-  - ADR-004의 pin은 전부 지금도 최신이다.
-  - ADR-009가 승인되기 전에는 표 A의 의존성을 추가하지 않는다. 승인 뒤에도 각 항목은 그것을 처음 쓰는 task의 PR에서 추가하고, 그때 최신 patch를 다시 확인한다.
-- 다음 작업: ADR-009가 승인되면 **P1-005**(로컬 bootstrap 인증과 인증된 API 뼈대)를 `agent/P1-005-1`에서 시작한다. 먼저 ADR-010(로그인 방식, bearer와 cookie 정리)을 제안해 승인받는다. ADR-009 C-1과 표 B가 입력이다.
-- 사용자에게 물어야 하는 것:
-  - 두 번째 PC가 있는지(P1 계획 D2), WSS fallback을 P1에서 할지(D3).
-  - desktop 세션이 없는 Linux에서 Worker private key를 어디에 둘지(ADR-009 C-3). P1-001A 전에 필요하다.
-  - 나머지 결정(D1, D4, D5)은 해당 task의 ADR에서 다룬다.
-- shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다.
+- main은 `dc3b34a`(PR #8, P1-000). ADR-009는 승인되었다.
+- **P1-005A** (로컬 로그인과 세션): branch `agent/P1-005-1`, worktree `.claude/worktrees/P1-005-1`, base `dc3b34a`. [ADR-010](../docs/adr/ADR-010.md)은 **제안** 상태다. 사용자 승인과 PR merge 승인을 기다린다.
+- P1-005는 A와 B로 나눴다. **P1-005B**(tenant 범위 API, 역할 권한, tenant 전환, idempotency 저장소, project API, 마지막 owner 보호)는 A가 승인된 뒤 `agent/P1-005B-1`에서 시작한다.
+- 사용자 결정 (2026-12-19): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
+
+## P1-005A (IN_REVIEW)
+- 추가: `db/migrations/00002_local_identity.sql`, `internal/identity/`(passphrase, 설정 code, 로그인, 세션), `internal/controlplane/auth.go`, `internal/testdb/`(통합 테스트용 DB), 테스트 파일들, `docs/adr/ADR-010.md`, `context/evidence/P1-005A/`.
+- 수정: `internal/controlplane/router.go`(`NewRouter(Options)`, `/v1` 구성, `/readyz`의 DB 검사, `CookiePolicy`), `cmd/controlplane/main.go`(`serve`가 DB를 요구, `migrate`, `setup-code`), `internal/tenant/tenant.go`(`WithSubject`, `Audit` 공개), `api/openapi/openapi.yaml`(0.3.0), `api/contract_test.go`, `api/CONTRACTS.md`, `go.mod`/`go.sum`(x/crypto v0.62.0, x/text v0.45.0 직접, x/sys 간접), threat model, P1 계획, ACTIVE_TASKS, `evals/CASES.json`(AT-019 증거 추가, 상태는 PARTIAL 그대로).
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-005A/README.md)):
+  - `mise exec -- make check` → exit 0.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container).
+  - `mise exec -- make contract-breaking` → exit 0.
+  - `mise exec -- go test -race -count=1 ./internal/... ./api/...` → exit 0.
+  - 변형 검사: 보안 조건을 하나씩 뺀 20개를 테스트가 모두 검출.
+  - 실제 binary smoke: migrate → setup-code → 첫 identity → 세션 → 로그아웃 → 로그인 → 잠금 → reset → DB 중단. server log에 비밀값 0건.
+  - reviewer agent(같은 세션, 독립 검토 아님)가 8건 지적. 6건 수정, 1건 일부 보강 + 한계 기록, 1건 남은 위험으로 기록.
+- 미검증·한계 (자세한 것은 ADR-010의 "한계와 남은 위험"):
+  - 애플리케이션 DB role로 임의 SQL을 실행하면 인증이 무너진다. RLS는 애플리케이션 실수를 막는 것이다.
+  - TLS 없음. 웹 로그인 화면 없음(P1-004A). 브라우저에서 확인하지 않았다. Linux에서 binary를 실행하지 않았다.
+  - reset과 겹친 로그인의 경합은 코드로만 확인했고 테스트가 없다.
+  - IP별 제한 없음. login name을 아는 사람이 그 이름을 잠글 수 있다.
+  - REST 호환성 자동 검사(oasdiff)를 넣지 않았다. P1-005B에서 넣는다.
+  - 독립 검토 없음.
+- 비용: AI API 0. CI는 통합 테스트가 늘어난 만큼 길어진다.
+- 실행 방법:
+  1. PostgreSQL에 소유자 role(로그인, `CREATEROLE`)과 database를 만든다.
+  2. `AEOS_OWNER_DATABASE_URL=… bin/controlplane migrate`
+  3. `aeos_app`에 속한 로그인 role을 만든다(`CREATE ROLE … LOGIN IN ROLE aeos_app`).
+  4. `AEOS_DATABASE_URL=… bin/controlplane serve` (기본 `127.0.0.1:8080`)
+  5. `AEOS_OWNER_DATABASE_URL=… bin/controlplane setup-code` → 출력된 code로 `POST /v1/auth/setup`.
+  - 이 절차를 묶은 Compose와 `dev-up`은 아직 없다(P1-006).
+
+## P1-005B를 시작할 때 알아야 할 것
+- 세션은 tenant 하나에 묶여 있다(`identity.Principal.Scope()`). handler는 `requireSession`이 context에 넣은 principal에서 scope를 얻는다. 요청 값으로 scope를 만들지 않는다.
+- `/v1`의 catch-all은 세션 group 안에 있다. 새 route는 그 group에 넣는다. `internal/controlplane/contract_test.go`의 `TestRoutesMatchTheContract`가 "계약의 `auth` tag = 구현됨"으로 가정하므로, 다른 tag의 operation을 구현하면 그 테스트의 구분 기준을 바꿔야 한다.
+- 계약 테스트의 `Idempotency-Key` 예외는 세션 operation 셋뿐이다. tenant 전환(`PUT /v1/session/tenant`)을 넣을 때 예외에 넣을지 정해야 한다.
+- 역할 권한은 DB가 판단하지 않는다(ADR-006 한계). 애플리케이션 계층에서 막고 테스트로 고정한다.
 
 ## P0 gate (승인됨)
 - 보고서: [context/gates/P0_GATE.md](gates/P0_GATE.md). branch `agent/P0-GATE-1`, worktree `.claude/worktrees/P0-GATE-1`. 문서와 context만 바꾼다(코드 변경 없음).

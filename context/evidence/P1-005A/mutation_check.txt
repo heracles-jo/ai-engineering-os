@@ -1,0 +1,45 @@
+$ python3 mutate_p1005a.py   # one-off, kept outside the repository; 2026-12-19T07:20:26Z
+DETECTED   [unit] remove cross-origin check
+              internal/controlplane/router.go -> TestCrossOriginRequestsAreRejected
+DETECTED   [unit] remove HttpOnly on the session cookie
+              internal/controlplane/auth.go -> TestLoginSetsTheSessionCookie, TestLoginSetsTheSessionCookie/https, TestLoginSetsTheSessionCookie/loopback_http
+DETECTED   [unit] remove SameSite=Lax on the session cookie
+              internal/controlplane/auth.go -> TestLoginSetsTheSessionCookie, TestLoginSetsTheSessionCookie/https, TestLoginSetsTheSessionCookie/loopback_http
+DETECTED   [unit] remove rejection of unknown request fields
+              internal/controlplane/auth.go -> TestRequestBodiesAreValidated
+DETECTED   [unit] remove fixed message for unexpected errors (internal text leaks instead)
+              internal/controlplane/auth.go -> TestAPIRequiresASession, TestSignInFailuresMapToTheContract, TestSignInFailuresMapToTheContract/database_error
+DETECTED   [unit] remove bound on the wait for a hash slot
+              internal/identity/identity.go -> (test timed out)
+baseline     [integration] unmodified source -> exit 0
+DETECTED   [integration] remove refusal to check a passphrase while the name is locked
+              internal/identity/identity.go -> TestLoginAndLockout
+DETECTED   [integration] remove row lock while an attempt is counted
+              internal/identity/identity.go -> TestSignInAttemptsAreCountedOneAtATime
+DETECTED   [integration] remove revocation check on a session
+              internal/identity/identity.go -> TestPassphraseResetRevokesSessions, TestSessionLifecycle, TestSessionLifecycle/logout
+DETECTED   [integration] remove absolute timeout check
+              internal/identity/identity.go -> TestSessionLifecycle, TestSessionLifecycle/absolute_timeout
+DETECTED   [integration] remove idle timeout check
+              internal/identity/identity.go -> TestSessionLifecycle, TestSessionLifecycle/idle_timeout
+DETECTED   [integration] remove one-time use of a setup code
+              internal/identity/identity.go -> TestSetupCodeConcurrentRedemption
+DETECTED   [integration] remove session revocation on passphrase reset
+              internal/identity/identity.go -> TestPassphraseResetRevokesSessions
+DETECTED   [integration] remove policy that a revoked session cannot be updated
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove absolute timeout constraint
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove column limit on session inserts
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove session read policy
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove credential read policy
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove ban on the application creating setup codes
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined
+DETECTED   [integration] remove forced row security on sessions
+              db/migrations/00002_local_identity.sql -> TestApplicationRoleIsConfined, TestRolesAndTablesAreHardened
+
+20 mutations, 0 not detected. Sources restored: True
+exit=0
