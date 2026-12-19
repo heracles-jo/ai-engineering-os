@@ -25,4 +25,5 @@
 - 2026-12-19: 사용자가 PR #10(P1-005B, `fdd9383`)을 merge했다. P1-005B DONE, ADR-012 승인.
 - 2026-12-19: 사용자 결정 — 내부 CA private key는 Control Plane host의 0600 파일, Worker 인증서는 7일, 구성원은 자기 Worker만 등록·폐기하고 owner·admin은 tenant의 모든 Worker를 폐기한다.
 - 2026-12-19: **P1-001A IN_REVIEW** ([PR #11](https://github.com/heracles-jo/ai-engineering-os/pull/11), CI 통과). [ADR-011](../docs/adr/ADR-011.md)(제안). 일회성 enrollment code(10분, 한 번, DB에는 hash만), Worker가 만든 key의 CSR로 7일 client 인증서 발급, 발급 기록(`worker_certificates`)에 없는 인증서는 거부, Worker 폐기, 내부 CA(`ca init`·`ca rotate`, `serve --ca-dir`), migration 00004, OpenAPI 0.5.0(구현된 operation 14개). `make check`·`make test-integration`·`make contract-breaking` exit 0, 변형 99건 검출, binary smoke 통과. **Worker binary의 등록과 mTLS gateway는 없다(P1-001B)**: 폐기된 인증서의 접속 거부는 테스트가 띄운 TLS 서버까지 증명했다. AT-004는 `NOT_RUN`에서 `PARTIAL`로, AT-019는 `PARTIAL` 그대로 증거를 더했다([증거](evidence/P1-001A/README.md)).
-- 다음: 사용자의 ADR-011 승인과 PR merge 승인. 그 뒤 P1-001B (Worker mTLS stream과 heartbeat).
+- 2026-12-19: 사용자가 PR #11(P1-001A, `443825d`)을 merge했다. P1-001A DONE, ADR-011 승인. 구성원 제거 때 Worker를 폐기하지 않는 동작은 바꾸라는 말 없이 승인되었다.
+- 다음: P1-001B (Worker mTLS stream과 heartbeat).

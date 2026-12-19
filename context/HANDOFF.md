@@ -1,14 +1,14 @@
-# 인계 — 2026-12-19, P1-001A 검토 대기
+# 인계 — 2026-12-19, P1-001B 시작 전
 
 ## 지금 상태
-- main은 `fdd9383`(PR #10, P1-005B). 사용자가 merge했고 ADR-012는 승인되었다.
-- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 구현과 검증이 끝났고 [PR #11](https://github.com/heracles-jo/ai-engineering-os/pull/11)이 열려 있다(CI 통과). **ADR-011(제안) 승인과 PR merge 승인을 기다린다.** merge는 사용자가 명시적으로 승인한 뒤에만 한다.
-- **사용자에게 물을 것**: 구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할 것인가. 지금은 거부만 하고 폐기하지 않는다(다시 넣으면 같은 인증서가 통한다). ADR-011 "승인받는 것" 8번.
+- main은 `443825d`(PR #11, P1-001A). 사용자가 merge했고 ADR-011은 승인되었다.
+- **P1-001B** (Worker mTLS stream과 heartbeat): branch `agent/P1-001B-1`, worktree `.claude/worktrees/P1-001B-1`, base `443825d`. 코드는 아직 없다. 이 branch의 첫 commit은 PR #11 merge 뒤에 남은 승인 기록이다.
+- 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 그대로 승인되었다(바꾸라는 말이 없었다). 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.
 - 사용자 결정 (2026-12-19, P1-001A): CA private key는 Control Plane host의 0600 파일(D5), Worker 인증서는 7일(D7), 구성원은 자기 Worker만 등록·폐기하고 owner·admin은 tenant의 모든 Worker를 폐기(D8).
 - 사용자 결정 (2026-12-19, 이전): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지. 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적었다, 구현은 P1-001B). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-001A (IN_REVIEW)
+## P1-001A (DONE)
 - 추가: `db/migrations/00004_worker_enrollment.sql`(workers, worker_enrollment_codes, worker_certificates, RLS), `internal/enrollment/`(`ca.go`: CA 파일·CSR·서명, `enrollment.go`: code 발급·등록·목록·폐기·`VerifyPeer`), `internal/controlplane/workers.go`(handler 4개), 테스트 파일들(`cmd/controlplane/main_test.go` 포함), `docs/adr/ADR-011.md`, `context/evidence/P1-001A/`.
 - 수정: `cmd/controlplane/main.go`(`ca init`·`ca rotate`, `serve --ca-dir`/`AEOS_CA_DIR`), `internal/controlplane/router.go`·`auth.go`·`tenants.go`(route, 오류 mapping 401·409·429, cursor), `internal/authz/authz.go`(`worker.enroll`, `worker.manage`), `internal/tenant/service.go`(`Idempotent`·`LockRole` 공개), `api/openapi/openapi.yaml`(0.5.0, `workers` tag 구현), `api/contract_test.go`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-07, T-24, 열린 위험 14~18), `docs/runbooks/RECOVERY.md`(Worker CA), `docs/P1_PLAN.md`(D5·D7·D8), `evals/CASES.json`·`docs/TRACEABILITY.csv`(AT-004 PARTIAL).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-001A/README.md)):
