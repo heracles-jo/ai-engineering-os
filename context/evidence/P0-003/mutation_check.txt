@@ -1,0 +1,8 @@
+M1 projects policy without membership check: caught, exit 1, failing: TestForgedTenantScopeIsDenied, TestOrganizationDoesNotExposePersonalData
+M2 projects without row security: caught, exit 1, failing: TestCrossTenantAccessIsDenied, TestCrossTenantAccessIsDenied/delete, TestCrossTenantAccessIsDenied/insert, TestCrossTenantAccessIsDenied/read, TestCrossTenantAccessIsDenied/update, TestCrossTenantAccessIsDenied/victim_data_is_intact, TestForgedTenantScopeIsDenied, TestNoScopeSeesNothing, TestOrganizationDoesNotExposePersonalData, TestOwnerWithoutScopeSeesNothing, TestRolesAndTablesAreHardened
+M3 audit_log without FORCE: caught, exit 1, failing: TestOwnerWithoutScopeSeesNothing, TestRolesAndTablesAreHardened
+M4 audit_log writable (UPDATE, DELETE granted): caught, exit 1, failing: TestAuditLogIsAppendOnly
+M5 any user may join a tenant that already has members: caught, exit 1, failing: TestForgedTenantScopeIsDenied
+M6 unset scope matches everything (tenant check dropped on audit_log select): caught, exit 1, failing: TestAuditLogIsAppendOnly, TestCrossTenantAccessIsDenied, TestCrossTenantAccessIsDenied/read, TestForgedTenantScopeIsDenied, TestNoScopeSeesNothing, TestOrganizationDoesNotExposePersonalData, TestOwnerWithoutScopeSeesNothing
+M7 application may rewrite users.subject: caught, exit 1, failing: TestIdentityColumnsAreNotWritable
+survived=0 of 7

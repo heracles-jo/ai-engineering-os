@@ -1,0 +1,62 @@
+$ mise exec -- bash scripts/test-integration.sh -v
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:50665
+?   	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	[no test files]
+=== RUN   TestRunIsDisabled
+--- PASS: TestRunIsDisabled (0.00s)
+=== RUN   TestVersion
+--- PASS: TestVersion (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.306s
+=== RUN   TestRouter
+=== RUN   TestRouter/health
+=== RUN   TestRouter/ready
+=== RUN   TestRouter/unknown_path
+=== RUN   TestRouter/wrong_method
+--- PASS: TestRouter (0.00s)
+    --- PASS: TestRouter/health (0.00s)
+    --- PASS: TestRouter/ready (0.00s)
+    --- PASS: TestRouter/unknown_path (0.00s)
+    --- PASS: TestRouter/wrong_method (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.349s
+=== RUN   TestFormatID
+--- PASS: TestFormatID (0.00s)
+=== RUN   TestRolesAndTablesAreHardened
+--- PASS: TestRolesAndTablesAreHardened (0.00s)
+=== RUN   TestIdentityColumnsAreNotWritable
+--- PASS: TestIdentityColumnsAreNotWritable (0.02s)
+=== RUN   TestEnsurePersonalTenantIsIdempotent
+--- PASS: TestEnsurePersonalTenantIsIdempotent (0.02s)
+=== RUN   TestCrossTenantAccessIsDenied
+=== RUN   TestCrossTenantAccessIsDenied/read
+=== RUN   TestCrossTenantAccessIsDenied/update
+=== RUN   TestCrossTenantAccessIsDenied/delete
+=== RUN   TestCrossTenantAccessIsDenied/insert
+=== RUN   TestCrossTenantAccessIsDenied/victim_data_is_intact
+--- PASS: TestCrossTenantAccessIsDenied (0.05s)
+    --- PASS: TestCrossTenantAccessIsDenied/read (0.01s)
+    --- PASS: TestCrossTenantAccessIsDenied/update (0.00s)
+    --- PASS: TestCrossTenantAccessIsDenied/delete (0.00s)
+    --- PASS: TestCrossTenantAccessIsDenied/insert (0.01s)
+    --- PASS: TestCrossTenantAccessIsDenied/victim_data_is_intact (0.01s)
+=== RUN   TestNoScopeSeesNothing
+--- PASS: TestNoScopeSeesNothing (0.02s)
+=== RUN   TestForgedTenantScopeIsDenied
+--- PASS: TestForgedTenantScopeIsDenied (0.03s)
+=== RUN   TestOrganizationDoesNotExposePersonalData
+--- PASS: TestOrganizationDoesNotExposePersonalData (0.04s)
+=== RUN   TestAuditLogIsAppendOnly
+--- PASS: TestAuditLogIsAppendOnly (0.01s)
+=== RUN   TestOwnerWithoutScopeSeesNothing
+--- PASS: TestOwnerWithoutScopeSeesNothing (0.02s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.781s
+=== RUN   TestString
+--- PASS: TestString (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.300s
+=== RUN   TestUpDownUp
+--- PASS: TestUpDownUp (0.16s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.578s
+exit=0

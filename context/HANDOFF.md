@@ -1,7 +1,20 @@
-# 인계 — 2026-12-19, P0-002 검토 대기
+# 인계 — 2026-12-19, P0-003 검토 대기
 
-## P0-002 (IN_REVIEW)
-- base `f552893`(main), branch `agent/P0-002-1`, worktree `.claude/worktrees/P0-002-1`, [PR #2](https://github.com/heracles-jo/ai-engineering-os/pull/2). merge는 사용자 지시 대기.
+## P0-003 (IN_REVIEW)
+- base `ef0ca1d`(main), branch `agent/P0-003-1`, worktree `.claude/worktrees/P0-003-1`, [PR #3](https://github.com/heracles-jo/ai-engineering-os/pull/3). **merge는 사용자 명시 승인 대기**(schema·보안 경계 변경). [ADR-006](../docs/adr/ADR-006.md)은 제안 상태이며 같이 승인받아야 한다.
+- 추가: `db/migrations/00001_tenant_core.sql`(users, tenants, memberships, projects, audit_log, RLS 정책, `aeos_app` role과 grant), `db/migrations/migrations.go`(goose embed, `Up`), `internal/tenant`(`InScope`, `EnsurePersonalTenant`, `CreateOrganization`, `AddMember`), 통합 테스트 2개 파일, `scripts/test-integration.sh`, `docs/adr/ADR-006.md`.
+- 수정: `go.mod`/`go.sum`(pgx v5.13.0, goose v3.30.2), `Makefile`(`test-integration`, Go 대상에 `db` 추가), `.github/workflows/ci.yml`(Linux job에 `make test-integration`).
+- 실행한 검증과 결과 (로그는 `context/evidence/P0-003/`):
+  - `mise exec -- make test-integration` → exit 0. `postgres:18.7@sha256:3eab16bc…9ac9` container, 애플리케이션 role(비소유자, superuser 아님, `BYPASSRLS` 없음)로 접속. 교차 tenant 읽기·쓰기·수정·삭제 거부, 문맥 없는 접근 0행, 위조 tenant 문맥 거부, 조직 활성화 후 개인 데이터 비노출, audit log 수정·삭제 거부, 신원 column 수정 거부, 소유자도 문맥 없이 0행, migration up → down → up.
+  - 변형 검사: 정책을 하나씩 약화시킨 7건 모두 테스트가 실패로 검출(`mutation_check.txt`). 검사 스크립트는 저장소에 넣지 않았다.
+  - `mise exec -- make check` → exit 0.
+  - CI run 50449460588: Linux amd64 `make check`와 `make test-integration` success(job 96초), macOS arm64 `make go-check` success(32초).
+- 미검증·한계: tenant 안의 역할 권한은 DB가 판단하지 않는다(구성원이면 membership 역할 변경 가능, 정책 계층에서 막아야 함). 구성원이 0명이 된 tenant는 tenant ID를 아는 사용자가 첫 구성원이 될 수 있다. API·인증 연결 없음(문맥을 인증 claim에서 유도하는 코드는 아직 없다). 백업 복원(AT-026의 나머지) 미실시. 동시 요청에서의 `EnsurePersonalTenant` 경합은 테스트하지 않았다(unique 제약으로 한쪽이 오류를 받는다). 독립 reviewer 검토 없음.
+- 비용: AI API 0. CI Linux job이 통합 테스트 25초만큼 길어져 2분으로 계산된다(run당 Linux 2분 + macOS 1분).
+- 실행 방법: Docker를 켠 상태에서 `mise exec -- make test-integration`.
+
+## P0-002 (DONE)
+- base `f552893`(main), branch `agent/P0-002-1`, [PR #2](https://github.com/heracles-jo/ai-engineering-os/pull/2), 사용자가 merge(main `ef0ca1d`).
 - 추가: `go.mod`/`go.sum`, `cmd/controlplane`(`version`, `serve`: `/healthz`·`/readyz`만, 기본 bind `127.0.0.1:8080`), `cmd/worker`(`version`, `run`은 P1까지 disabled 오류 반환), `internal/version`, `internal/controlplane`, `web/`(Next.js 16.5.3 공식 템플릿 `--empty`), `mise.toml`, `Makefile`, `.gitignore`, `.github/workflows/ci.yml`.
 - 수정: `scripts/validate_bundle.py`(JSON 파싱을 `api`, `configs`, `context`, `evals`, `policies`로 한정. `web/node_modules`와 `pnpm-lock.yaml` 때문에 필요), `docs/adr/ADR-004.md`(구현 기록).
 - 실행한 검증과 결과:

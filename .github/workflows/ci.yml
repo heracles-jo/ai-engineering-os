@@ -28,6 +28,7 @@ jobs:
         with:
           version: 2026.12.12
       - run: make check
+      - run: make test-integration
 
   macos:
     # macOS minutes cost about 10x Linux, so this runs on pull requests only

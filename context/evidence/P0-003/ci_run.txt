@@ -1,0 +1,22 @@
+GitHub Actions run 50449460588 (pull request #3, head 35b5b909f3817a30af31b7c72248bedecb1578a4)
+https://github.com/heracles-jo/ai-engineering-os/actions/runs/50449460588
+conclusion: success
+
+linux amd64 (go, web, docs): success, 2026-12-19T05:33:20Z – 05:34:56Z (96 s)
+  make check:            success, 60 s
+  make test-integration: success, 25 s
+macos arm64 (go): success, 2026-12-19T05:33:20Z – 05:33:52Z (32 s)
+  make go-check: success, 17 s
+
+"make test-integration" step output on the Linux runner:
+go vet -tags integration ./cmd/... ./internal/... ./db/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:32768
+?   	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.003s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.003s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.202s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.002s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.302s
+
+Billing: each job rounds up to whole minutes, so this run counts as 2 Linux minutes and 1 macOS minute.
