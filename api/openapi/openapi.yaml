@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.1.0",
-    "description": "Draft contract P0. Identity resolved from authenticated scope. Idempotency conflict returns 409. No credential values."
+    "version": "0.2.0",
+    "description": "Draft contract (P0). No server implements it yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -15,116 +15,64 @@
       "bearerAuth": []
     }
   ],
+  "tags": [
+    {
+      "name": "tasks",
+      "description": "Plan requests and their state."
+    },
+    {
+      "name": "approvals",
+      "description": "Human decisions bound to an exact specification."
+    },
+    {
+      "name": "workers",
+      "description": "Enrolled workers and their health."
+    },
+    {
+      "name": "config",
+      "description": "Versioned configuration revisions."
+    },
+    {
+      "name": "providers",
+      "description": "AI runtimes and discovered capabilities."
+    },
+    {
+      "name": "decisions",
+      "description": "Routing decision records."
+    },
+    {
+      "name": "events",
+      "description": "Read-only event stream."
+    },
+    {
+      "name": "evaluations",
+      "description": "Evaluation evidence."
+    },
+    {
+      "name": "knowledge",
+      "description": "Knowledge sources."
+    },
+    {
+      "name": "budgets",
+      "description": "Budgets, reservations and actual usage."
+    }
+  ],
   "paths": {
     "/v1/tasks": {
       "post": {
         "operationId": "createTask",
         "summary": "Create plan request",
-        "responses": {
-          "202": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Task"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
+        "description": "Submits a goal for planning. The task belongs to the caller's tenant, and `projectId` must be a project the caller may use. Repeating the call with the same Idempotency-Key and body returns the same task.",
+        "tags": [
+          "tasks"
+        ],
         "parameters": [
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
+          "description": "The goal, the project it belongs to and the budget ceiling.",
           "required": true,
           "content": {
             "application/json": {
@@ -133,121 +81,10 @@
               }
             }
           }
-        }
-      },
-      "get": {
-        "operationId": "listTasks",
-        "summary": "List scoped tasks",
-        "responses": {
-          "200": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/List"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
         },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/v1/tasks/{id}": {
-      "get": {
-        "operationId": "getTask",
-        "summary": "Get task state",
         "responses": {
-          "200": {
-            "description": "Accepted or returned",
+          "202": {
+            "description": "The task was accepted, or the result of an earlier identical request is returned.",
             "content": {
               "application/json": {
                 "schema": {
@@ -257,105 +94,151 @@
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listTasks",
+        "summary": "List scoped tasks",
+        "description": "Lists tasks in the caller's scope with keyset pagination.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of tasks.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/TaskList"
                 }
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "503": {
-            "description": "Standard error",
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}": {
+      "get": {
+        "operationId": "getTask",
+        "summary": "Get task state",
+        "description": "Returns the current state of one task.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/Task"
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
+        }
       }
     },
     "/v1/tasks/{id}/cancel": {
       "post": {
         "operationId": "cancelTask",
         "summary": "Request cancellation",
+        "description": "Requests cancellation of a task. Cancellation is asynchronous: read the task to see the resulting state.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "responses": {
           "202": {
-            "description": "Accepted or returned",
+            "description": "The cancellation request was recorded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -365,225 +248,50 @@
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          }
-        ]
+        }
       }
     },
     "/v1/approvals/{id}": {
       "post": {
         "operationId": "decideApproval",
         "summary": "Bind approval to exact digest/version",
-        "responses": {
-          "202": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
+        "description": "Approves or denies one pending approval. The decision is bound to the exact `specHash` and `version` the approver saw. If either has changed the call fails with 409 and a new approval is required.",
+        "tags": [
+          "approvals"
+        ],
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/ResourceId"
           },
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
+          "description": "The decision, with the specification hash and version it applies to.",
           "required": true,
           "content": {
             "application/json": {
@@ -592,123 +300,10 @@
               }
             }
           }
-        }
-      }
-    },
-    "/v1/workers": {
-      "get": {
-        "operationId": "listWorkers",
-        "summary": "List worker health",
-        "responses": {
-          "200": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/List"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
         },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/v1/config/revisions": {
-      "post": {
-        "operationId": "publishConfig",
-        "summary": "Publish CAS revision",
         "responses": {
           "202": {
-            "description": "Accepted or returned",
+            "description": "The decision was recorded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -718,99 +313,98 @@
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/workers": {
+      "get": {
+        "operationId": "listWorkers",
+        "summary": "List worker health",
+        "description": "Lists enrolled workers with their last reported health.",
+        "tags": [
+          "workers"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of workers.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/WorkerList"
                 }
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
+        }
+      }
+    },
+    "/v1/config/revisions": {
+      "post": {
+        "operationId": "publishConfig",
+        "summary": "Publish CAS revision",
+        "description": "Publishes a configuration revision by compare-and-swap. It succeeds only while `expectedParent` is still the head of the scope; otherwise it fails with 409.",
+        "tags": [
+          "config"
+        ],
         "parameters": [
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
+          "description": "The revision to publish and the parent it was built on.",
           "required": true,
           "content": {
             "application/json": {
@@ -819,228 +413,10 @@
               }
             }
           }
-        }
-      },
-      "get": {
-        "operationId": "listRevisions",
-        "summary": "List scoped revisions",
-        "responses": {
-          "200": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/List"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
         },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/v1/providers": {
-      "get": {
-        "operationId": "listProviders",
-        "summary": "Report capabilities, no raw credentials",
         "responses": {
-          "200": {
-            "description": "Accepted or returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/List"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/v1/decisions/{id}": {
-      "get": {
-        "operationId": "getDecision",
-        "summary": "Read redacted decision record",
-        "responses": {
-          "200": {
-            "description": "Accepted or returned",
+          "202": {
+            "description": "The revision was accepted for publication.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1050,105 +426,199 @@
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listRevisions",
+        "summary": "List scoped revisions",
+        "description": "Lists configuration revisions in the caller's scope.",
+        "tags": [
+          "config"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of revisions.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ConfigRevisionList"
                 }
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "503": {
-            "description": "Standard error",
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/providers": {
+      "get": {
+        "operationId": "listProviders",
+        "summary": "Report capabilities, no raw credentials",
+        "description": "Lists AI runtimes and the capabilities discovered for them. Credential values are never returned.",
+        "tags": [
+          "providers"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of runtimes.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/ProviderList"
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
+        }
+      }
+    },
+    "/v1/decisions/{id}": {
+      "get": {
+        "operationId": "getDecision",
+        "summary": "Read redacted decision record",
+        "description": "Returns one routing decision record, redacted. It holds inputs, candidates and the choice, never model reasoning.",
+        "tags": [
+          "decisions"
+        ],
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/ResourceId"
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "The decision record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
       }
     },
     "/v1/events": {
       "get": {
         "operationId": "streamEvents",
         "summary": "SSE replay using authorized cursor",
+        "description": "Server-sent events for the caller's scope. Each `data` line is one event envelope as defined in api/events/event.schema.json. Send Last-Event-ID to resume; when the gap can no longer be replayed the stream tells the client to resync.",
+        "tags": [
+          "events"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LastEventId"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Accepted or returned",
+            "description": "The event stream.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -1158,416 +628,183 @@
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "Last-Event-ID",
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
+        }
       }
     },
     "/v1/evaluations": {
       "get": {
         "operationId": "listEvaluations",
         "summary": "List evidence",
+        "description": "Lists evaluation records in the caller's scope.",
+        "tags": [
+          "evaluations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Accepted or returned",
+            "description": "One page of evaluation records.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/List"
+                  "$ref": "#/components/schemas/EvaluationList"
                 }
               }
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
+        }
       }
     },
     "/v1/knowledge/sources": {
       "get": {
         "operationId": "listSources",
         "summary": "List permitted sources",
+        "description": "Lists knowledge sources the caller is permitted to read.",
+        "tags": [
+          "knowledge"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Accepted or returned",
+            "description": "One page of sources.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/List"
+                  "$ref": "#/components/schemas/KnowledgeSourceList"
                 }
               }
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
+        }
       }
     },
     "/v1/budgets": {
       "get": {
         "operationId": "listBudgets",
         "summary": "List reservations and actuals",
+        "description": "Lists budgets with their reserved and actual amounts.",
+        "tags": [
+          "budgets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Accepted or returned",
+            "description": "One page of budgets.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/List"
+                  "$ref": "#/components/schemas/BudgetList"
                 }
               }
             }
           },
           "400": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
-            "description": "Standard error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Unavailable"
           }
-        },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
+        }
       }
     }
   },
@@ -1575,12 +812,139 @@
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
-        "scheme": "bearer"
+        "scheme": "bearer",
+        "description": "Credential of an authenticated session. Tenant and actor come from it, never from a request field."
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Client-chosen key that makes the mutation safe to retry. It is scoped to tenant, actor, method and path. Reusing it with a different body returns 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "description": "Opaque keyset cursor from `nextCursor` of the previous page.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ResourceId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Identifier of the resource. It is looked up within the caller's tenant only.",
+        "schema": {
+          "$ref": "#/components/schemas/Id"
+        }
+      },
+      "LastEventId": {
+        "name": "Last-Event-ID",
+        "in": "header",
+        "description": "Identifier of the last event the client processed. It is validated against the caller's scope.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request is malformed or fails schema validation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "There is no valid authenticated identity.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Policy denied this action for the actor, tenant or resource.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The resource does not exist in the caller's scope. A resource of another tenant is reported the same way.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Version conflict, or the Idempotency-Key was reused with a different body.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "The request is well-formed but asks for an unsupported capability, model or effort.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "A budget or rate limit was reached.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "A dependency is unavailable. Retry only if `retryable` is true.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "schemas": {
+      "Id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Resource identifier (UUIDv7, ADR-006). Knowing an identifier grants nothing: every lookup is scoped to the caller's tenant."
+      },
       "Error": {
         "type": "object",
+        "description": "Body of every error response. `code` is stable and machine-readable. `message` is for people and never contains secrets.",
         "required": [
           "code",
           "message",
@@ -1601,8 +965,28 @@
           }
         }
       },
+      "CommandResult": {
+        "type": "object",
+        "description": "Acknowledgement of an accepted command.",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
       "TaskCreate": {
         "type": "object",
+        "description": "A goal to plan. Budget is given in minor currency units. The tenant is taken from the session, not from this body.",
         "required": [
           "projectId",
           "goal",
@@ -1612,7 +996,7 @@
         "additionalProperties": false,
         "properties": {
           "projectId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "goal": {
             "type": "string",
@@ -1648,6 +1032,7 @@
       },
       "Task": {
         "type": "object",
+        "description": "A plan request and its state. `version` increases on every change and is used for optimistic concurrency.",
         "required": [
           "id",
           "tenantId",
@@ -1657,19 +1042,19 @@
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "tenantId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "projectId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "traceId": {
             "type": "string"
           },
           "decisionId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "state": {
             "enum": [
@@ -1696,8 +1081,27 @@
           }
         }
       },
+      "TaskList": {
+        "type": "object",
+        "description": "One page of tasks. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
       "Approval": {
         "type": "object",
+        "description": "An approval decision bound to the specification hash and version the approver reviewed.",
         "required": [
           "decision",
           "specHash",
@@ -1725,6 +1129,7 @@
       },
       "ConfigPublish": {
         "type": "object",
+        "description": "A configuration revision to publish. `expectedParent` is the revision the client built on.",
         "required": [
           "scopeId",
           "expectedParent",
@@ -1734,7 +1139,7 @@
         "additionalProperties": false,
         "properties": {
           "scopeId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Id"
           },
           "expectedParent": {
             "type": "string"
@@ -1747,26 +1152,44 @@
           }
         }
       },
-      "CommandResult": {
+      "ConfigRevision": {
         "type": "object",
+        "description": "A published configuration revision.",
         "required": [
           "id",
-          "status"
+          "tenantId",
+          "scopeId",
+          "manifestHash",
+          "gitCommit"
         ],
         "properties": {
           "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scopeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "parent": {
             "type": "string"
           },
-          "status": {
+          "manifestHash": {
             "type": "string"
           },
-          "traceId": {
+          "gitCommit": {
             "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
-      "List": {
+      "ConfigRevisionList": {
         "type": "object",
+        "description": "One page of configuration revisions. `nextCursor` is absent on the last page.",
         "required": [
           "items"
         ],
@@ -1774,7 +1197,484 @@
           "items": {
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/ConfigRevision"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "Worker": {
+        "type": "object",
+        "description": "An enrolled worker and its last reported health. The private key of its certificate never leaves the worker.",
+        "required": [
+          "id",
+          "tenantId",
+          "connected"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "certFingerprint": {
+            "type": "string",
+            "description": "SHA-256 fingerprint of the current client certificate."
+          },
+          "protocolVersion": {
+            "type": "string"
+          },
+          "workerVersion": {
+            "type": "string"
+          },
+          "osArch": {
+            "type": "string"
+          },
+          "capabilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WorkerList": {
+        "type": "object",
+        "description": "One page of workers. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Worker"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderModel": {
+        "type": "object",
+        "description": "A model a runtime reported or documented, with the options discovered for it.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "effortValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contextLimit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "toolCapabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "discoveredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the capability was learned: a probe, official documentation or a verified manual entry."
+          }
+        }
+      },
+      "Provider": {
+        "type": "object",
+        "description": "An AI runtime and its discovered capabilities. A runtime stays disabled until its account and usage policy are verified.",
+        "required": [
+          "providerId",
+          "runtimeId",
+          "policyStatus"
+        ],
+        "properties": {
+          "providerId": {
+            "type": "string"
+          },
+          "runtimeId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "string"
+          },
+          "authKinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "interactive",
+                "automation"
+              ]
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderModel"
+            }
+          },
+          "quotaVisibility": {
+            "type": "string"
+          },
+          "policyStatus": {
+            "type": "string"
+          },
+          "dataRegion": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderList": {
+        "type": "object",
+        "description": "One page of runtimes. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "DecisionCandidate": {
+        "type": "object",
+        "description": "One option the router considered, with its score or the reason it was rejected.",
+        "required": [
+          "runtimeId"
+        ],
+        "properties": {
+          "runtimeId": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "rejectReason": {
+            "type": "string"
+          }
+        }
+      },
+      "DecisionChoice": {
+        "type": "object",
+        "description": "The option the router chose.",
+        "required": [
+          "runtimeId"
+        ],
+        "properties": {
+          "runtimeId": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "authProfileId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workerId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "description": "A routing decision record. It records what was decided and on which inputs, never the model's private reasoning.",
+        "required": [
+          "id",
+          "tenantId",
+          "inputDigest",
+          "policyVersion"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "inputDigest": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionCandidate"
+            }
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/DecisionChoice"
+          },
+          "budgetEstimateMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "userOverride": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Evaluation": {
+        "type": "object",
+        "description": "An evaluation record. Missing evidence is never a pass.",
+        "required": [
+          "id",
+          "tenantId",
+          "verdict"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "attemptId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "decisionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "datasetVersion": {
+            "type": "string"
+          },
+          "evaluator": {
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "INCONCLUSIVE"
+            ]
+          },
+          "scores": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "costKnown": {
+            "type": "boolean",
+            "description": "False when the cost could not be determined. An unknown cost is not zero."
+          },
+          "costMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "artifactHashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EvaluationList": {
+        "type": "object",
+        "description": "One page of evaluation records. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evaluation"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "KnowledgeSource": {
+        "type": "object",
+        "description": "A knowledge source. Only references and hashes are returned, not the content.",
+        "required": [
+          "id",
+          "tenantId",
+          "originalRef",
+          "contentHash"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scopeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "originalRef": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "KnowledgeSourceList": {
+        "type": "object",
+        "description": "One page of knowledge sources. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeSource"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "Budget": {
+        "type": "object",
+        "description": "A budget with its reserved and actual amounts in minor currency units.",
+        "required": [
+          "id",
+          "tenantId",
+          "scopeId",
+          "currency",
+          "limitMinor"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scopeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "period": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "limitMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reservedMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actualMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknownUsage": {
+            "type": "boolean",
+            "description": "True when some usage could not be priced. Such usage is never counted as zero."
+          }
+        }
+      },
+      "BudgetList": {
+        "type": "object",
+        "description": "One page of budgets. `nextCursor` is absent on the last page.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Budget"
             }
           },
           "nextCursor": {

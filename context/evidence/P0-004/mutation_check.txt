@@ -1,0 +1,19 @@
+C1 mutation without Idempotency-Key: caught, failing: TestOpenAPIOperationRules
+C2 operation without 403 response: caught, failing: TestOpenAPIOperationRules
+C3 operation made anonymous (security: []): caught, failing: TestOpenAPIOperationRules
+C4 list items untyped: caught, failing: TestOpenAPISchemasAreTypedAndCarryNoCredentials
+C5 credential-like field in a response: caught, failing: TestOpenAPISchemasAreTypedAndCarryNoCredentials
+C6 path without /v1/ prefix: caught, failing: TestOpenAPIVersioning
+C7 Error no longer requires traceId: caught, failing: TestOpenAPIErrorShape
+C8 error response not using Error schema: caught, failing: TestOpenAPIOperationRules
+C9 event tenantId optional: caught, failing: TestEventEnvelopeSchema
+C10 event envelope open to extra fields: caught, failing: TestContractVersionMarkers, TestEventEnvelopeSchema
+C11 event schema invalid against metaschema: caught, failing: TestEventEnvelopeSchema
+C12 request body names the tenant: caught, failing: TestOpenAPIRequestsCarryNoIdentity
+C13 request body accepts unknown fields: caught, failing: TestOpenAPIRequestsCarryNoIdentity
+C14 worker assignment embeds a command: caught, failing: TestWorkerProtocolCarriesNoCommandOrSecret
+C15 worker protocol version marker removed: caught, failing: TestContractVersionMarkers
+survived=0 of 15
+api/openapi/openapi.yaml: OK
+api/events/event.schema.json: OK
+api/protobuf/engineering/worker/v1/worker.proto: OK

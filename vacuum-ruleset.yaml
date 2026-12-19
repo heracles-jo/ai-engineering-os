@@ -1,0 +1,7 @@
+# OpenAPI lint rules (ADR-007). Run: make contract-check
+extends: [[vacuum:oas, recommended]]
+rules:
+  # Examples are added together with each handler and its contract test, so
+  # that they are real responses and not invented ones. No operation is
+  # implemented yet.
+  oas3-missing-example: off

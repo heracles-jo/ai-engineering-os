@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package engineering.worker.v1;
+
+option go_package = "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1";
+
+// WorkerGateway is the only channel between a Worker and the Control Plane.
+// The Worker dials out; the stream is authenticated by mTLS. The server
+// validates every identity, sequence and lease itself and never trusts the
+// values a Worker sends in Scope.
+service WorkerGateway {
+  rpc Connect(stream WorkerEnvelope) returns (stream ControlEnvelope);
+}
+
+// Scope is the Worker's claim of who it is. It must match the certificate.
+message Scope {
+  string tenant_id = 1;
+  string worker_id = 2;
+}
+
+// Hello opens a stream. protocol_version is negotiated: the server closes the
+// stream if it does not support it.
+message Hello {
+  string protocol_version = 1;
+  string worker_version = 2;
+  string os_arch = 3;
+  repeated string capability_ids = 4;
+  // Last control sequence the Worker processed, for bounded replay.
+  uint64 last_control_seq = 5;
+}
+
+message Heartbeat {
+  string attempt_id = 1;
+  uint64 lease_epoch = 2;
+}
+
+// Result carries references only. Logs, artifacts and secrets never travel in
+// this message.
+message Result {
+  string attempt_id = 1;
+  // A result with a stale lease_epoch is recorded but has no effect.
+  uint64 lease_epoch = 2;
+  string event_id = 3;
+  string status = 4;
+  string checkpoint_ref = 5;
+  string artifact_manifest_ref = 6;
+}
+
+message Ack {
+  uint64 seq = 1;
+}
+
+// Assignment grants a lease. The run spec is fetched by reference and checked
+// against run_spec_hash; no command line or secret is embedded here.
+message Assignment {
+  string task_id = 1;
+  string attempt_id = 2;
+  uint64 lease_epoch = 3;
+  // The deadline is the server's lease, not a Worker-side timer.
+  int64 deadline_unix_ms = 4;
+  string run_spec_ref = 5;
+  string run_spec_hash = 6;
+}
+
+message Cancel {
+  string attempt_id = 1;
+  uint64 lease_epoch = 2;
+  string reason_code = 3;
+}
+
+// WorkerEnvelope travels Worker to Control Plane. seq is persisted per
+// authenticated stream identity.
+message WorkerEnvelope {
+  Scope scope = 1;
+  uint64 seq = 2;
+  string trace_id = 3;
+  oneof payload {
+    Hello hello = 10;
+    Heartbeat heartbeat = 11;
+    Result result = 12;
+    Ack ack = 13;
+  }
+}
+
+// ControlEnvelope travels Control Plane to Worker.
+message ControlEnvelope {
+  uint64 seq = 1;
+  string trace_id = 2;
+  oneof payload {
+    Assignment assignment = 10;
+    Cancel cancel = 11;
+    Ack ack = 12;
+  }
+}

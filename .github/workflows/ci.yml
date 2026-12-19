@@ -24,11 +24,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # contract-breaking compares against origin/main
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
       - run: make check
       - run: make test-integration
+      - name: worker protocol compatibility against main
+        if: github.event_name == 'pull_request'
+        run: make contract-breaking
 
   macos:
     # macOS minutes cost about 10x Linux, so this runs on pull requests only

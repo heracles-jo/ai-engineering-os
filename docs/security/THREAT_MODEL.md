@@ -1,0 +1,75 @@
+# Bootstrap threat model (P0)
+
+- 상태: P0 기준선, 2026-12-19. Task P0-004 · POL-019 · 원본 명세 [SECURITY](../specifications/SECURITY.md), [TENANT](../specifications/TENANT.md), [WORKER](../specifications/WORKER.md), [RUNTIME](../specifications/RUNTIME.md).
+- **지금 구현되어 검증된 통제는 DB의 tenant 격리(P0-003)와 계약 규칙 테스트(P0-004)뿐이다.** 나머지는 명세에 정한 통제와 그것을 구현·검증할 task의 목록이다. 이 문서는 통제가 있다는 증거가 아니라 무엇을 막아야 하는지와 지금 어디까지 막았는지의 기록이다.
+- 갱신: 각 phase gate에서, 그리고 신뢰 경계가 바뀌는 PR에서 고친다. 상태를 "구현"으로 바꾸려면 통과한 테스트를 적는다.
+
+## 보호 대상
+| 자산 | 왜 중요한가 |
+|---|---|
+| tenant 데이터 (project, task, 지식, 감사 기록) | tenant 사이, 그리고 개인 tenant와 조직 사이에 새면 안 된다 (POL-001, POL-026) |
+| credential (AI provider 로그인 상태, API key, Worker 인증서 private key, DB 비밀번호) | 탈취되면 사용자의 계정과 비용으로 실행된다 |
+| 사용자 PC의 실행 권한 | Worker는 사용자 UID로 명령을 실행한다 |
+| source code와 비공개 문서 | 외부 AI provider로 나가는 유일한 경로가 통제되어야 한다 |
+| 승인과 감사 기록의 무결성 | 고위험 행위의 근거다 |
+| 예산 | 유료 호출이 승인 없이 일어나면 안 된다 |
+
+## 신뢰 경계
+~~~mermaid
+flowchart LR
+ B[Browser / Operator<br/>신뢰하지 않음] -->|B1 HTTPS, 세션| G[Control Plane API]
+ G -->|B2 application role, RLS| D[(PostgreSQL)]
+ G <-->|B3 outbound mTLS stream| W[Worker<br/>사용자 PC]
+ W -->|B4 공식 CLI / SDK| A[AI provider<br/>외부]
+ W -->|B5 sandbox, worktree| X[Repo · 문서 · MCP tool<br/>신뢰하지 않는 데이터]
+ G -->|B6 내부 event| E[Event bus / SSE]
+ C[CI · 의존성 · plugin] -.->|B7 공급망| G
+~~~
+모든 경계의 기본값은 거부다. Browser는 명령 권한을 직접 갖지 않고, Worker가 보낸 신원 값은 서버가 인증서와 대조해 다시 확인한다.
+
+## 위협과 통제
+상태 표기 — **구현**: 코드가 있고 테스트가 통과했다. **계약**: API·protocol 계약에 반영되어 있고 계약 테스트가 고정한다(동작하는 서버는 없다). **계획**: 명세에만 있다.
+
+| ID | 위협 | 경계 | 통제 | 상태 | 검증 / 담당 task |
+|---|---|---|---|---|---|
+| T-01 | 다른 tenant의 행을 읽거나 쓴다 (ID 추측, IDOR) | B1, B2 | 인증된 membership에서 문맥 유도, RLS가 tenant와 구성원 여부 확인, 남의 resource는 404로 동일하게 응답 | DB 구현 · API 계획 | `internal/tenant` 통합 테스트, 변형 검사 7건 (P0-003). API 경로는 P1 |
+| T-02 | 코드가 요청 값으로 tenant 문맥을 만든다 (confused deputy) | B1, B2 | RLS가 구성원 여부를 다시 확인. 요청 body에 tenant·actor 식별자를 둘 수 없다 | DB 구현 · 계약 | `TestForgedTenantScopeIsDenied`, `TestOpenAPIRequestsCarryNoIdentity` |
+| T-03 | 세션을 위조하거나 훔친다 | B1 | OIDC, HttpOnly·Secure·SameSite cookie와 CSRF 방어, 짧은 TTL. 익명 operation 없음 | 계약 (인증 구현 없음) | `TestOpenAPIOperationRules`. 인증 구현과 테스트는 P1 |
+| T-04 | 자기 권한을 올린다 (member가 owner로, 요청자가 자기 요청을 승인) | B1, B2 | RBAC+ABAC 정책 결정, 요청자와 승인자 분리. DB는 신원 column 수정을 막는다 | 일부 구현 | `TestIdentityColumnsAreNotWritable`. 역할 권한은 DB가 막지 않는다(ADR-006 한계). 정책 계층은 P1, P3 |
+| T-05 | 오래된 승인을 다른 내용에 재사용한다 | B1 | 승인을 `specHash`와 `version`에 묶고, 바뀌면 409와 재승인. 만료 시간 | 계약 | `Approval` schema. stale approval 테스트는 P3-005 |
+| T-06 | 요청이나 Worker 메시지를 재전송한다 | B1, B3 | `Idempotency-Key`(tenant·actor·method·path 범위, 다른 body는 409). Worker sequence 영속, lease epoch으로 늦은 결과 무효화 | 계약 | `TestOpenAPIOperationRules`. 동작은 P1-001, P3-003 |
+| T-07 | 탈취되었거나 가짜인 Worker가 접속한다 | B3 | 일회성 enrollment code, Worker가 만든 keypair와 CSR, 단기 인증서, device binding, revoke registry, 서버가 `Scope`를 인증서와 대조 | 계획 | P1-001 (revoke, 재등록 replay 테스트) |
+| T-08 | Control Plane이 탈취되어 Worker에 임의 명령을 내린다 | B3 | `Assignment`는 run spec의 참조와 hash만 싣는다. 허용 목록의 실행 파일, 인자 배열(shell 해석 금지), sandbox 확인, 원격 root shell 없음 | 계약 (메시지에 명령·비밀 필드 없음) | Worker 실행 통제는 P1, P2 |
+| T-09 | repo, 문서, MCP tool 출력에 심은 지시가 agent를 조종한다 (prompt injection) | B5 | 모든 입력은 데이터로 취급하고 지시의 우선순위는 정책이 정한다. sandbox, egress 허용 목록, secret 접근 거부, tool 목록이 바뀌면 재승인. 코드 리뷰로 격리를 대신하지 않는다 | 계획 | P2-005, P3 (injected docs 테스트) |
+| T-10 | 비밀값이 API 응답, event, log, workflow history, provider 전송에 섞여 나간다 | 전체 | 계약에 credential 값 필드가 없다. event `data`는 참조와 가린 metadata만. credential은 참조만 저장. 가리기에 실패하면 보내지 않는다. terminal 원문 log는 기본 off | 계약 · 나머지 계획 | `TestOpenAPISchemasAreTypedAndCarryNoCredentials`. redaction과 scanner는 P2 |
+| T-11 | 구독 로그인을 무인 자동화에 쓰거나 token을 중계한다 | B4 | 사용자가 공식 CLI에 직접 로그인, `-p` 기본 off, token 수집·이동 금지, API 자동 전환 금지 | 정책 (runtime 전부 disabled) | [CLI capability matrix](../CLI_CAPABILITY_MATRIX.md). P2 |
+| T-12 | 등급이 높은 데이터를 승인 없이 외부로 보낸다 | B4 | 데이터 등급, 승인된 provider·계약·region 확인, egress 허용 목록 | 계획 (`projects.classification` column만 있음) | P2, P4 |
+| T-13 | workspace 밖의 파일을 건드린다 (path traversal, symlink) | B5 | 경로 검증, task별 작업 디렉터리, worktree | 계획 | P3-003 (malicious symlink 테스트) |
+| T-14 | 감사 기록을 고치거나 지운다 | B2 | 애플리케이션 role은 추가와 조회만 가능. hash chain과 서명 export, 별도 append credential | 일부 구현 | `TestAuditLogIsAppendOnly`. hash chain은 P1-004 |
+| T-15 | 소유자·superuser·`BYPASSRLS` role로 접속해 RLS를 건너뛴다 | B2 | role 분리, `FORCE ROW LEVEL SECURITY` | 구현 | `TestRolesAndTablesAreHardened`, `TestOwnerWithoutScopeSeesNothing`. 배포 구성 점검은 P1 |
+| T-16 | event stream으로 다른 scope의 사건을 본다 | B6 | `Last-Event-ID`를 scope로 검증, bus subject를 tenant로 제한, Browser의 bus 직접 접속 금지 | 계약 | P3-001 |
+| T-17 | 의존성, CI action, 도구, plugin이 오염된다 | B7 | 정확한 버전 고정(ADR-004, ADR-007), action은 commit SHA, DB image는 digest. plugin은 격리 → 검사 → 서명 → 승인 | 일부 구현 (고정만) | SBOM과 취약점 스캔 미실시. P5-003 |
+| T-18 | 예산을 우회하거나 소진시킨다 | B1 | 예산 예약 transaction, 429, 알 수 없는 비용을 0으로 치지 않는다 | 계약 | `Budget.unknownUsage`, `Evaluation.costKnown`. P3-002 |
+| T-19 | 자체 진화가 보안 설정을 바꾼다 | B7 | 별도 외부 repo와 CI reviewer, 사람 gate | 정책 | P3-005, P5-004 |
+| T-20 | 개발에 쓰는 AI agent가 권한 확인을 건너뛰고 실행된다 | 개발 환경 | AGENTS.md, task별 worktree, PR과 사람 승인 | 정책 · 미해결 | 아래 "열려 있는 위험" 1번 |
+
+## POL-019 수용 기준과의 대응
+수용 기준은 "권한 위조·교차 tenant·secret 전송 모두 거부"다. 사례마다 어디서 거부하는지, 지금 있는 증거, 남은 것을 적는다.
+
+| 거부 사례 | 거부하는 곳 | 지금 있는 증거 | 남은 것 |
+|---|---|---|---|
+| 권한 위조 | 세션 인증, 정책 결정, DB의 구성원 재확인, Worker mTLS (T-02, T-03, T-04, T-07) | 위조한 tenant 문맥을 DB가 거부한다. 신원 column은 고칠 수 없다. 계약에 익명 operation이 없고 요청 body로 신원을 줄 수 없다 | 세션 위조, 역할 상승, Worker 신원 위조는 구현도 테스트도 없다 (P1) |
+| 교차 tenant | RLS, scope 조건, 동일한 404, event scope (T-01, T-15, T-16) | P0-003 통합 테스트: 읽기·쓰기·수정·삭제 거부, 문맥 없으면 0행, 조직 활성화 후 개인 데이터 비노출 | API, 검색, event stream 경로 (P1, P3, P4) |
+| secret 전송 | 계약에 값 필드 없음, redaction, egress 허용 목록, credential 참조 (T-10, T-11, T-12) | 계약 테스트: 요청·응답 schema에 credential로 보이는 필드가 없다. Worker protocol 메시지에 명령·비밀 필드가 없다 | 실제 redaction, secret scanner, provider 전송 차단은 구현도 테스트도 없다 (P2) |
+
+세 사례 모두 일부 계층만 증명되었다. 그래서 AT-019는 `NOT_RUN`으로 둔다.
+
+## 열려 있는 위험
+1. 개발 PC의 shell alias `claude --dangerously-skip-permissions`가 "권한 승인 우회 옵션 사용 금지"와 충돌한다. 사용자 판단 대기.
+2. tenant 안의 역할 권한을 DB가 판단하지 않는다. 구성원이면 membership 역할을 바꿀 수 있다 (ADR-006).
+3. 구성원이 0명이 된 tenant는 그 ID를 아는 사용자가 첫 구성원이 될 수 있다 (ADR-006).
+4. 인증이 구현되어 있지 않다. 지금 binary는 loopback에서 health endpoint만 평문 HTTP로 연다.
+5. OpenAPI는 bearer 인증을, SECURITY 명세는 Browser에 cookie와 CSRF 방어를 적고 있다. 인증을 구현하는 P1 task에서 하나로 정리해야 한다.
+6. SBOM, 취약점 스캔, 전이 라이선스 스캔을 하지 않았다.
+7. Antigravity CLI의 인증·이용 조건은 공식 문서로 검증하지 않았다 (ADR-005, runtime disabled).
+8. 독립된 보안 검토가 없었다. 이 문서와 그 근거 테스트는 모두 자체 검증이다.

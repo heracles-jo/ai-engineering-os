@@ -1,0 +1,67 @@
+$ mise exec -- make check
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+?   	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.461s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	1.119s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	1.687s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.715s
+?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/api	1.318s
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=771dae8' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=771dae8' -o bin/linux-amd64/ ./cmd/...
+cd web && pnpm install --frozen-lockfile
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 344, reused 344, downloaded 0, added 344, done
+Packages: +344 (100% reused)
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 1.2s using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 2.4s
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1712ms
+  Running TypeScript ...
+  Finished TypeScript in 1044ms ...
+  Collecting page data using 4 workers ...
+  Generating static pages using 4 workers (0/3) ...
+✓ Generating static pages using 4 workers (3/3) in 87ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+└ ○ /_not-found
+
+
+○  (Static)  prerendered as static content
+
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. No product runtime tests executed.
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
+exit=0
