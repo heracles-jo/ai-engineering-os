@@ -1,0 +1,26 @@
+# TestConnectRequiresAClientCertificate on Linux, before and after the test fix
+# test binaries cross-compiled on macOS arm64 (CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c), run in the pinned postgres:18.7 image (Linux arm64) as uid 1000
+# date: 2026-12-19T17:33:23Z
+
+== before (main 682f4b5): -test.run TestConnectRequiresAClientCertificate -test.count=600
+  22     server_test.go:212: a certificate of another authority: rpc error: code = Unavailable desc = write tcp 127.0.0.1:<port>->127.0.0.1:<port>: write: broken pipe, want a failed TLS handshake
+  19 --- FAIL: TestConnectRequiresAClientCertificate (0.01s)
+   4     server_test.go:212: a certificate of another authority: rpc error: code = Unavailable desc = write tcp 127.0.0.1:<port>->127.0.0.1:<port>: write: connection reset by peer, want a failed TLS handshake
+   3 --- FAIL: TestConnectRequiresAClientCertificate (0.02s)
+   1 FAIL
+   1 --- FAIL: TestConnectRequiresAClientCertificate (0.09s)
+   1 --- FAIL: TestConnectRequiresAClientCertificate (0.05s)
+   1 --- FAIL: TestConnectRequiresAClientCertificate (0.03s)
+   1 --- FAIL: TestConnectRequiresAClientCertificate (0.00s)
+
+== after: -test.run TestConnectRequiresAClientCertificate -test.count=3000
+   1 PASS
+
+== after: every test of internal/gateway, -test.count=40
+   1 PASS
+
+== after: every test of internal/worker as root (uid 0), -test.count=3 -test.v, the skipped test only
+   3     worker_test.go:392: root can write to a directory that takes no new file; the rest needs a user who cannot
+   2 --- SKIP: TestEnrollThatCannotBeRecorded (0.01s)
+   1 --- SKIP: TestEnrollThatCannotBeRecorded (0.02s)
+   1 PASS

@@ -388,6 +388,9 @@ func TestEnrollThatCannotBeRecorded(t *testing.T) {
 
 	// The certificate cannot be written: the directory takes no new file.
 	// The key is in the keychain, so storing it does not fail first.
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to a directory that takes no new file; the rest needs a user who cannot")
+	}
 	dir = filepath.Join(t.TempDir(), "state")
 	old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageOS})
 	if err != nil {

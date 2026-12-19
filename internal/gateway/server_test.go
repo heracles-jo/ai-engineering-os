@@ -203,14 +203,22 @@ func TestConnectRequiresAClientCertificate(t *testing.T) {
 	wantEnd(t, s, codes.Unauthenticated)
 
 	// A certificate of an authority the gateway does not know fails the
-	// TLS handshake.
+	// TLS handshake. In TLS 1.3 the client has finished its side of the
+	// handshake before the gateway reads the certificate, so what the
+	// client sees depends on timing: the gateway's alert, or a write to a
+	// connection the gateway has already closed. Either way there is no
+	// connection, and the gateway's own log says where it refused.
 	stranger := newTestCA(t).client(t)
 	if s, err := h.tryConnect(&stranger); err == nil {
 		_ = s.Send(hello(workerproto.Version))
 		wantEnd(t, s, codes.Unavailable)
-	} else if status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), "tls") {
-		t.Fatalf("a certificate of another authority: %v, want a failed TLS handshake", err)
+	} else if status.Code(err) != codes.Unavailable {
+		t.Fatalf("a certificate of another authority: %v, want no connection", err)
 	}
+	waitFor(t, "the gateway to refuse the certificate in the handshake", func() bool {
+		logs := h.logs.String()
+		return strings.Contains(logs, "TLS handshake error") && strings.Contains(logs, "unknown authority")
+	})
 
 	if verified, _, opened, _ := h.reg.snapshot(); verified != 0 || len(opened) != 0 {
 		t.Fatalf("the registry was asked %d times and %d sessions were opened", verified, len(opened))
