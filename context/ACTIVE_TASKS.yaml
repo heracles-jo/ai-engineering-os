@@ -37,7 +37,12 @@
     {
       "id": "P0-002",
       "title": "Go/Next repository 초기화 및 CI",
-      "status": "TODO",
+      "status": "IN_REVIEW",
+      "acceptance_result": "로컬 make check exit 0 (macOS arm64), CI run 50447495411 linux amd64·macOS arm64 success. AT-028은 빌드·smoke 부분만 충족(핵심 모듈 계약 없음), AT-030은 validator를 CI에 연결. evals 상태는 NOT_RUN 유지",
+      "evidence": "context/evidence/P0-002/",
+      "branch": "agent/P0-002-1",
+      "base_sha": "f552893bdbd2937eab3bf45fb6171bb81778a926",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/2",
       "depends_on": [
         "P0-001"
       ],
@@ -67,7 +72,7 @@
       ],
       "estimated_cost": "AI API 0. private 저장소 GitHub Actions 사용량 발생(runner 구성 승인 필요)",
       "blocked_on": [
-        "사용자: GitHub Actions runner 구성(과금) 승인 — CI workflow 추가 시점에 필요"
+        "사용자: PR #2 merge 지시"
       ],
       "toolchain": "mise exec go@1.27.5 / node@26.15.1 (2026-12-19 설치 확인)"
     },
