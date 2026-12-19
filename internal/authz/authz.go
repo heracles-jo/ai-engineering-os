@@ -35,6 +35,11 @@ const (
 	MemberManage Action = "member.manage"
 	// OwnerManage grants or takes away the owner role, or removes an owner.
 	OwnerManage Action = "owner.manage"
+	// WorkerEnroll enrolls a Worker of one's own, and lists and revokes
+	// one's own Workers.
+	WorkerEnroll Action = "worker.enroll"
+	// WorkerManage lists and revokes any Worker of the tenant.
+	WorkerManage Action = "worker.manage"
 )
 
 // Policy decides whether a role may perform an action.
@@ -51,6 +56,8 @@ var grants = map[Action][]string{
 	ProjectUpdate: {Owner, Admin},
 	MemberManage:  {Owner, Admin},
 	OwnerManage:   {Owner},
+	WorkerEnroll:  {Owner, Admin, Member},
+	WorkerManage:  {Owner, Admin},
 }
 
 // Allow reports whether role may perform action.

@@ -1,13 +1,51 @@
-# 인계 — 2026-12-19, P1-005B 검토 대기
+# 인계 — 2026-12-19, P1-001A 검토 대기
 
 ## 지금 상태
-- main은 `f64c08c`(PR #9, P1-005A).
-- **P1-005B IN_REVIEW**: [PR #10](https://github.com/heracles-jo/ai-engineering-os/pull/10), branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. [ADR-012](../docs/adr/ADR-012.md)는 "제안"이다. **사용자가 ADR-012를 승인하고 PR을 merge해야 끝난다.** merge는 사용자 명시 승인 후에만 한다.
-- 사용자 결정 (2026-12-19): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지.
-- 사용자 결정 (2026-12-19, 이전): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- main은 `fdd9383`(PR #10, P1-005B). 사용자가 merge했고 ADR-012는 승인되었다.
+- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 구현과 검증이 끝났고 [PR #11](https://github.com/heracles-jo/ai-engineering-os/pull/11)이 열려 있다(CI 통과). **ADR-011(제안) 승인과 PR merge 승인을 기다린다.** merge는 사용자가 명시적으로 승인한 뒤에만 한다.
+- **사용자에게 물을 것**: 구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할 것인가. 지금은 거부만 하고 폐기하지 않는다(다시 넣으면 같은 인증서가 통한다). ADR-011 "승인받는 것" 8번.
+- 사용자 결정 (2026-12-19, P1-001A): CA private key는 Control Plane host의 0600 파일(D5), Worker 인증서는 7일(D7), 구성원은 자기 Worker만 등록·폐기하고 owner·admin은 tenant의 모든 Worker를 폐기(D8).
+- 사용자 결정 (2026-12-19, 이전): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지. 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적었다, 구현은 P1-001B). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-005B (IN_REVIEW)
+## P1-001A (IN_REVIEW)
+- 추가: `db/migrations/00004_worker_enrollment.sql`(workers, worker_enrollment_codes, worker_certificates, RLS), `internal/enrollment/`(`ca.go`: CA 파일·CSR·서명, `enrollment.go`: code 발급·등록·목록·폐기·`VerifyPeer`), `internal/controlplane/workers.go`(handler 4개), 테스트 파일들(`cmd/controlplane/main_test.go` 포함), `docs/adr/ADR-011.md`, `context/evidence/P1-001A/`.
+- 수정: `cmd/controlplane/main.go`(`ca init`·`ca rotate`, `serve --ca-dir`/`AEOS_CA_DIR`), `internal/controlplane/router.go`·`auth.go`·`tenants.go`(route, 오류 mapping 401·409·429, cursor), `internal/authz/authz.go`(`worker.enroll`, `worker.manage`), `internal/tenant/service.go`(`Idempotent`·`LockRole` 공개), `api/openapi/openapi.yaml`(0.5.0, `workers` tag 구현), `api/contract_test.go`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-07, T-24, 열린 위험 14~18), `docs/runbooks/RECOVERY.md`(Worker CA), `docs/P1_PLAN.md`(D5·D7·D8), `evals/CASES.json`·`docs/TRACEABILITY.csv`(AT-004 PARTIAL).
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-001A/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 23 NOT_RUN, 6 PARTIAL, 1 PASSED.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=America/New_York`과 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0.
+  - `mise exec -- go test -race -count=1 ./internal/... ./api/... ./cmd/...` → exit 0.
+  - 변형 검사: 1차 100개 중 89개 검출(8개는 compile되지 않는 변형, 1개는 결과가 같을 수밖에 없는 변형, **2개는 실제 테스트 공백**). 공백 2건에 테스트를 넣고 script를 고친 2차에서 99개 모두 검출.
+  - 실제 binary smoke: `ca init` → migrate → serve → code 발급 → openssl로 만든 key·CSR로 등록 → 재사용·만료·key 재사용 거부 → 폐기 → `ca rotate` → 옛 인증서 유지. DB와 server log에 credential 0건.
+  - CI run 50481690238 (commit `4fa2f7e`): Linux amd64 `make check`·`make test-integration`·`make contract-breaking` success(2분 4초), macOS arm64 `make go-check` success(41초).
+  - reviewer agent(같은 세션, 독립 검토 아님): critical·high 없음, 결함 9건(medium 1)과 테스트 공백 9건. 결함 7건 수정, 공백 8건 추가, 나머지는 ADR-011의 한계로 기록. medium은 DB의 `interval '7 days'`가 서머타임 주간에 167시간이 되어 등록이 전부 실패하는 것이었다.
+- 미검증·한계 (자세한 것은 ADR-011의 "한계" 20개):
+  - **gateway가 없다.** `VerifyPeer`는 함수다. 폐기된 인증서의 접속 거부는 테스트가 띄운 mutual TLS 서버에서만 봤다. Worker binary는 등록하지 않는다. NAT·재연결은 손대지 않았다. 그래서 AT-004는 PARTIAL이다.
+  - CA key는 암호화되지 않은 파일이다. 등록 요청은 TLS가 없으면 code가 노출된다(P1-006).
+  - 구성원 제거는 Worker를 폐기하지 않는다. DB는 "자기 Worker만"을 지키지 않는다(Go 코드의 규칙).
+  - 응답을 잃은 등록은 code와 key를 쓴다. 등록 endpoint에 요청 수 제한이 없다. 인증서 갱신이 없다.
+  - `serve --ca-dir`의 정상 기동은 smoke로만 봤다. Linux에서 binary를 실행하지 않았다.
+  - 독립 검토 없음.
+- 비용: AI API 0.
+- 실행 방법 (P1-005A의 실행 방법에 더해서):
+  1. `bin/controlplane ca init --ca-dir <dir>` (한 번. `ca.pem`을 backup한다).
+  2. `AEOS_DATABASE_URL=… bin/controlplane serve --ca-dir <dir>` (또는 `AEOS_CA_DIR`). 없으면 Worker 경로는 404다.
+  3. 로그인한 구성원이 `POST /v1/workers/enrollment-codes {"name": "…"}` → code. Worker 쪽에서 P-256 key와 CSR을 만들어 `POST /v1/workers/enroll {"code": "…", "csr": "<PEM>"}`.
+
+## 다음 task(P1-001B)를 시작할 때 알아야 할 것
+- gateway는 TLS handshake의 `VerifyConnection`에서 `enrollment.Service.VerifyPeer(ctx, leaf)`를 부른다. `ClientCAs`는 `Authority.Pool()`. 예는 `TestRevokedCertificateCannotConnect`에 있다. `VerifyPeer`는 연결할 때만 확인하므로, 폐기 때 연결 중인 stream을 끊거나 주기적으로 다시 확인하는 것은 P1-001B가 만든다(ADR-011 한계 4번).
+- Worker의 신원은 인증서의 URI SAN `urn:aeos:worker:<tenant>:<worker>` 하나다. `VerifyPeer`가 `Identity`로 돌려준다. stream의 message로 받은 tenant·worker ID를 믿지 않는다.
+- 갱신은 새 key와 새 CSR이다. 같은 key는 409다(`worker_certificates.public_key_hash` UNIQUE). 갱신 endpoint는 mTLS로 인증한 Worker가 부르게 되므로 등록 code와 다른 경로다.
+- Worker의 key 보관: macOS Keychain, headless Linux는 0600 파일 + 보호 수준 "약함" 보고(사용자 결정 C-3, ADR-011).
+- 이 CA는 client 인증서만 보증한다. gateway의 server 인증서는 별개이고 아직 정해지지 않았다(Worker가 Control Plane을 확인하는 방법, ADR-011 한계 2번).
+- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. 변경 operation은 `tenant.Idempotent`를 거친다(예외는 `api/contract_test.go`의 목록에 넣고 CONTRACTS.md에 이유를 적는다). 새 action은 `internal/authz`의 표에 넣는다.
+- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`).
+- advisory lock 번호: 1001 idempotency, 1002 membership, 1003 enrollment code. 새 용도는 새 번호를 쓴다.
+- DB의 기간 CHECK는 `interval 'N hours'`로 쓴다. `'N days'`는 세션 시간대의 달력 날짜다.
+- 통합 테스트의 소유자 연결도 FORCE RLS를 받는다. 모든 행을 보려면 transaction 안에서 `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` 뒤 rollback한다(`asOwner` helper).
+
+## P1-005B (DONE)
 - 추가: `db/migrations/00003_tenant_api.sql`(idempotency_keys, 마지막 owner trigger, membership은 역할 column만 UPDATE), `internal/authz/`(역할 표), `internal/tenant/service.go`(project·조직·idempotency), `internal/tenant/members.go`(역할 변경·제거), `internal/controlplane/tenants.go`(handler), `scripts/rest-breaking.sh`, `scripts/openapi_implemented.py`, 테스트 파일들, `docs/adr/ADR-012.md`, `context/evidence/P1-005B/`.
 - 수정: `internal/identity/identity.go`(`SwitchTenant`), `internal/controlplane/router.go`·`auth.go`(route 6개, 오류 mapping, **401이 cookie를 지우지 않게 됨**), `cmd/controlplane/main.go`, `api/openapi/openapi.yaml`(0.4.0, `x-implemented-tags`), `api/contract_test.go`, `api/CONTRACTS.md`, `Makefile`·`ci.yml`(`contract-breaking`에 REST 검사), `internal/testdb/testdb.go`(`AddLocalUser`), `docs/security/THREAT_MODEL.md`, `evals/CASES.json`(AT-001·AT-019 증거 추가, 상태는 PARTIAL 그대로).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-005B/README.md)):
@@ -27,13 +65,6 @@
   - 변경 중 membership 잠금(`FOR SHARE`)은 테스트가 없다. 브라우저와 Linux binary 실행은 확인하지 않았다.
   - 독립 검토 없음.
 - 비용: AI API 0. CI의 `contract-breaking`이 `go run`으로 oasdiff를 받아 빌드하는 만큼 길어진다.
-
-## 다음 task(P1-001A)를 시작할 때 알아야 할 것
-- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. route·응답 계약 테스트와 REST 호환성 검사가 이 목록을 읽는다. 목록에서 tag를 빼도 base의 목록과 합쳐 비교하므로 검사를 피할 수 없다.
-- 변경 operation은 `tenant.Service`의 `idempotent`를 거친다. 역할 확인은 handler(빠른 거절)와 service(transaction 안, 권한의 근거) 두 곳이다. 새 action은 `internal/authz`의 표에 넣는다. 표에 없는 action은 거부된다.
-- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`). 구현된 operation의 enum을 늘릴 때는 계약 버전과 함께 다룬다.
-- advisory lock 번호: 1001 idempotency, 1002 membership. 새 용도는 새 번호를 쓴다.
-- Worker 인증서 관련 사용자 결정(C-3)과 미결정(D5: 내부 CA private key 위치)은 [P1 계획](../docs/P1_PLAN.md)의 표에 있다. D5는 P1-001A를 시작하기 전에 묻는다.
 
 ## P1-005A (DONE)
 - 추가: `db/migrations/00002_local_identity.sql`, `internal/identity/`(passphrase, 설정 code, 로그인, 세션), `internal/controlplane/auth.go`, `internal/testdb/`(통합 테스트용 DB), 테스트 파일들, `docs/adr/ADR-010.md`, `context/evidence/P1-005A/`.

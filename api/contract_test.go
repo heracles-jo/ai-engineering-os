@@ -95,15 +95,21 @@ func operations(t *testing.T, doc object) []operation {
 
 const openAPIPath = "openapi/openapi.yaml" // JSON syntax, see CONTRACTS.md
 
-// Operations a caller can reach without a session: the two ways to get one.
-// Nothing else may be anonymous.
-var anonymousOperations = map[string]bool{"redeemSetupCode": true, "signIn": true}
+// Operations a caller can reach without a session: the two ways to get one,
+// and a Worker redeeming its one-time enrollment code (ADR-011). Nothing
+// else may be anonymous.
+var anonymousOperations = map[string]bool{"redeemSetupCode": true, "signIn": true, "enrollWorker": true}
 
 // Operations on the caller's own session. They change no tenant resource, so
 // the Idempotency-Key rule does not apply: a setup code works once, signing
 // in twice opens two sessions, signing out twice equals once and switching
 // to a tenant twice ends in that tenant.
 var sessionOperations = map[string]bool{"redeemSetupCode": true, "signIn": true, "signOut": true, "switchTenant": true}
+
+// Operations around a one-time enrollment code (ADR-011). Neither takes an
+// Idempotency-Key: the response that issues a code holds the code and must
+// not be stored for replay, and a code is redeemed once.
+var enrollmentCodeOperations = map[string]bool{"createWorkerEnrollmentCode": true, "enrollWorker": true}
 
 // The only schemas that may carry a credential, and only in a request: what
 // the user types to sign in (ADR-010).
@@ -183,7 +189,7 @@ func TestOpenAPIOperationRules(t *testing.T) {
 		case anonymousOperations[id]:
 			anonymous++
 			if list, ok := override.([]any); !overridden || !ok || len(list) != 0 {
-				t.Errorf("%s: a sign-in operation must declare an empty security requirement", name)
+				t.Errorf("%s: an anonymous operation must declare an empty security requirement", name)
 			}
 		case overridden:
 			t.Errorf("%s: overrides the global security requirement", name)
@@ -210,12 +216,16 @@ func TestOpenAPIOperationRules(t *testing.T) {
 				hasKey = true
 			}
 		}
-		if mutation && !hasKey && !sessionOperations[id] {
+		exempt := sessionOperations[id] || enrollmentCodeOperations[id]
+		if mutation && !hasKey && !exempt {
 			t.Errorf("%s: a mutation must require the Idempotency-Key header", name)
+		}
+		if hasKey && enrollmentCodeOperations[id] {
+			t.Errorf("%s: its response would be stored for replay, with the code in it", name)
 		}
 	}
 	if anonymous != len(anonymousOperations) {
-		t.Errorf("found %d of the %d sign-in operations", anonymous, len(anonymousOperations))
+		t.Errorf("found %d of the %d anonymous operations", anonymous, len(anonymousOperations))
 	}
 }
 
@@ -258,6 +268,82 @@ func TestOpenAPIAuthenticationIsASessionCookie(t *testing.T) {
 			raw, _ := json.Marshal(response)
 			if bytes.Contains(raw, []byte(ref)) {
 				t.Errorf("response %s refers to the credential input %s", responseName, name)
+			}
+		}
+	}
+}
+
+// ADR-011: a one-time enrollment code is the only credential a response
+// carries, and only the response that issues it. It goes back to the server
+// write-only. What an enrolled Worker gets is public: certificates, never a
+// key.
+func TestOpenAPIEnrollmentCode(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	schemas := at(t, doc, "components", "schemas").(object)
+
+	issued := `"#/components/schemas/WorkerEnrollmentCode"`
+	redeemed := `"#/components/schemas/WorkerEnrollment"`
+	issuers := 0
+	for _, op := range operations(t, doc) {
+		id, _ := op.spec["operationId"].(string)
+		responses, _ := json.Marshal(op.spec["responses"])
+		request, _ := json.Marshal(op.spec["requestBody"])
+		if bytes.Contains(responses, []byte(issued)) {
+			issuers++
+			if id != "createWorkerEnrollmentCode" {
+				t.Errorf("%s %s: a response carries an enrollment code", op.method, op.path)
+			}
+			if _, overridden := op.spec["security"]; overridden {
+				t.Errorf("%s %s: issuing a code must need a session", op.method, op.path)
+			}
+		}
+		if bytes.Contains(responses, []byte(redeemed)) {
+			t.Errorf("%s %s: a response refers to the request that redeems a code", op.method, op.path)
+		}
+		if bytes.Contains(request, []byte(redeemed)) != (id == "enrollWorker") {
+			t.Errorf("%s %s: only enrollWorker takes a code", op.method, op.path)
+		}
+	}
+	if issuers != 1 {
+		t.Errorf("%d operations issue an enrollment code, want 1", issuers)
+	}
+	for name, schema := range schemas {
+		raw, _ := json.Marshal(schema)
+		if bytes.Contains(raw, []byte(issued)) || bytes.Contains(raw, []byte(redeemed)) {
+			t.Errorf("schema %s refers to an enrollment code schema", name)
+		}
+	}
+	for name, response := range at(t, doc, "components", "responses").(object) {
+		raw, _ := json.Marshal(response)
+		if bytes.Contains(raw, []byte(issued)) || bytes.Contains(raw, []byte(redeemed)) {
+			t.Errorf("response %s refers to an enrollment code schema", name)
+		}
+	}
+
+	if at(t, schemas, "WorkerEnrollment", "properties", "code").(object)["writeOnly"] != true {
+		t.Error("WorkerEnrollment: code must be writeOnly")
+	}
+	if at(t, schemas, "WorkerEnrollmentCode", "properties", "code").(object)["readOnly"] != true {
+		t.Error("WorkerEnrollmentCode: code must be readOnly")
+	}
+	// The Worker names itself in nothing: its tenant, owner and name come
+	// from the code.
+	request := at(t, schemas, "WorkerEnrollment", "properties").(object)
+	if len(request) != 2 || request["csr"] == nil {
+		t.Errorf("WorkerEnrollment has properties %v, want only code and csr", request)
+	}
+	credential := at(t, schemas, "WorkerCredential", "properties").(object)
+	for name := range credential {
+		switch name {
+		case "worker", "certificate", "caCertificates", "expiresAt":
+		default:
+			t.Errorf("WorkerCredential: unexpected property %q; only public material may be returned", name)
+		}
+	}
+	for _, name := range []string{"Worker", "WorkerCredential"} {
+		for property := range at(t, schemas, name, "properties").(object) {
+			if strings.Contains(strings.ToLower(property), "key") {
+				t.Errorf("%s: property %q; a Worker's key is never part of the API", name, property)
 			}
 		}
 	}

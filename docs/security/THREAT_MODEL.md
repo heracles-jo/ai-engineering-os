@@ -8,7 +8,7 @@
 | 자산 | 왜 중요한가 |
 |---|---|
 | tenant 데이터 (project, task, 지식, 감사 기록) | tenant 사이, 그리고 개인 tenant와 조직 사이에 새면 안 된다 (POL-001, POL-026) |
-| credential (AI provider 로그인 상태, API key, Worker 인증서 private key, DB 비밀번호) | 탈취되면 사용자의 계정과 비용으로 실행된다 |
+| credential (AI provider 로그인 상태, API key, Worker 인증서 private key, 내부 CA의 private key, DB 비밀번호) | 탈취되면 사용자의 계정과 비용으로 실행된다 |
 | 사용자 PC의 실행 권한 | Worker는 사용자 UID로 명령을 실행한다 |
 | source code와 비공개 문서 | 외부 AI provider로 나가는 유일한 경로가 통제되어야 한다 |
 | 승인과 감사 기록의 무결성 | 고위험 행위의 근거다 |
@@ -34,14 +34,14 @@ flowchart LR
 |---|---|---|---|---|---|
 | T-01 | 다른 tenant의 행을 읽거나 쓴다 (ID 추측, IDOR) | B1, B2 | 인증된 membership에서 문맥 유도, RLS가 tenant와 구성원 여부 확인, 남의 resource는 404로 동일하게 응답 | DB 구현 · tenant·project API 구현 | `internal/tenant` 통합 테스트, 변형 검사 7건 (P0-003). API: `TestTenantsAndProjectsOverHTTP`, `TestProjectsAreScopedToTheTenant`, `TestScopeComesFromTheSession` (P1-005B). task·event·검색 API는 아직 없다 |
 | T-02 | 코드가 요청 값으로 tenant 문맥을 만든다 (confused deputy) | B1, B2 | RLS가 구성원 여부를 다시 확인. 요청 body에 tenant·actor 식별자를 둘 수 없다 | DB 구현 · 계약 | `TestForgedTenantScopeIsDenied`, `TestOpenAPIRequestsCarryNoIdentity` |
-| T-03 | 세션을 위조하거나 훔친다 | B1 | 무작위 256 bit token을 HttpOnly·Secure·SameSite=Lax cookie로만 전달, DB에는 hash만, 미사용 30분·최대 12시간, 로그아웃과 reset 때 폐기, 다른 origin의 변경 요청 거부. 익명 operation은 세션을 얻는 둘뿐 | 구현 (TLS와 브라우저 확인은 없음) | `TestAPIRequiresASession`, `TestLoginSetsTheSessionCookie`, `TestCrossOriginRequestsAreRejected`, `TestSessionLifecycle`, `TestSignInOverHTTP`, 변형 검사 20건 (P1-005A). TLS는 P1-006 |
+| T-03 | 세션을 위조하거나 훔친다 | B1 | 무작위 256 bit token을 HttpOnly·Secure·SameSite=Lax cookie로만 전달, DB에는 hash만, 미사용 30분·최대 12시간, 로그아웃과 reset 때 폐기, 다른 origin의 변경 요청 거부. 익명 operation은 세션을 얻는 둘과 Worker 등록 하나뿐 | 구현 (TLS와 브라우저 확인은 없음) | `TestAPIRequiresASession`, `TestLoginSetsTheSessionCookie`, `TestCrossOriginRequestsAreRejected`, `TestSessionLifecycle`, `TestSignInOverHTTP`, 변형 검사 20건 (P1-005A). TLS는 P1-006 |
 | T-04 | 자기 권한을 올린다 (member가 owner로, 요청자가 자기 요청을 승인) | B1, B2 | RBAC+ABAC 정책 결정, 요청자와 승인자 분리. DB는 신원 column 수정을 막는다 | 일부 구현 | `TestIdentityColumnsAreNotWritable`. 역할 표는 Go 코드(ADR-012): `TestRolePolicy`, `TestRolesGateProjectMutations`, `TestServiceChecksTheRole`, `TestMemberManagementFollowsTheRolePolicy`, `TestLastOwnerIsProtected`. DB는 마지막 owner만 지키고 역할은 막지 않는다(ADR-012 한계 1번). 승인자 분리와 OPA는 P3 |
 | T-05 | 오래된 승인을 다른 내용에 재사용한다 | B1 | 승인을 `specHash`와 `version`에 묶고, 바뀌면 409와 재승인. 만료 시간 | 계약 | `Approval` schema. stale approval 테스트는 P3-005 |
 | T-06 | 요청이나 Worker 메시지를 재전송한다 | B1, B3 | `Idempotency-Key`(tenant·actor·method·path 범위, 다른 body는 409). Worker sequence 영속, lease epoch으로 늦은 결과 무효화 | REST 구현 · Worker 계약 | `TestOpenAPIOperationRules`. REST: `TestMutationsAreIdempotent`, `TestConcurrentRequestsWithOneKeyRunOnce` (P1-005B). Worker는 P1-001, P3-003 |
-| T-07 | 탈취되었거나 가짜인 Worker가 접속한다 | B3 | 일회성 enrollment code, Worker가 만든 keypair와 CSR, 단기 인증서, device binding, revoke registry, 서버가 `Scope`를 인증서와 대조 | 계획 | P1-001 (revoke, 재등록 replay 테스트) |
+| T-07 | 탈취되었거나 가짜인 Worker가 접속한다 | B3 | 일회성 enrollment code(160 bit, 10분, 한 번, DB에는 hash만), Worker가 만든 keypair와 CSR(서버는 공개키만 쓴다), 7일 인증서, key는 한 번만 인증서를 받는다, 발급 기록에 없는 인증서는 CA 서명이 맞아도 거부, 폐기는 즉시이고 되돌릴 수 없다, 소유자가 구성원이 아니게 되면 거부 (ADR-011). 서버가 `Scope`를 인증서와 대조하는 것은 stream과 함께 | 등록·발급·폐기·접속 검사 함수 구현. **gateway와 Worker 쪽은 없음** (P1-001B) | `TestEnrollmentCodeWorksOnce`, `TestOneCodeEnrollsOneWorkerUnderRace`, `TestCodeOfSomeoneWhoLeft`, `TestVerifyPeer`, `TestRevokedCertificateCannotConnect`(실제 mutual TLS handshake), `TestIssueSetsEveryFieldItself`, `TestParseRequest`, `TestDatabaseGuardsWorkers`, `TestWorkerEnrollmentOverHTTP`, 변형 검사 (P1-001A). device binding은 key까지다(ADR-011 한계 9번) |
 | T-08 | Control Plane이 탈취되어 Worker에 임의 명령을 내린다 | B3 | `Assignment`는 run spec의 참조와 hash만 싣는다. 허용 목록의 실행 파일, 인자 배열(shell 해석 금지), sandbox 확인, 원격 root shell 없음 | 계약 (메시지에 명령·비밀 필드 없음) | Worker 실행 통제는 P1, P2 |
 | T-09 | repo, 문서, MCP tool 출력에 심은 지시가 agent를 조종한다 (prompt injection) | B5 | 모든 입력은 데이터로 취급하고 지시의 우선순위는 정책이 정한다. sandbox, egress 허용 목록, secret 접근 거부, tool 목록이 바뀌면 재승인. 코드 리뷰로 격리를 대신하지 않는다 | 계획 | P2-005, P3 (injected docs 테스트) |
-| T-10 | 비밀값이 API 응답, event, log, workflow history, provider 전송에 섞여 나간다 | 전체 | 계약의 응답에 credential 값 필드가 없다(로그인 요청 schema 둘만 `writeOnly`로 받는다). API log는 route pattern과 상태만 남긴다. event `data`는 참조와 가린 metadata만. credential은 참조만 저장. 가리기에 실패하면 보내지 않는다. terminal 원문 log는 기본 off | 계약 · 로그인 경로 구현 · 나머지 계획 | `TestOpenAPISchemasAreTypedAndCarryNoCredentials`, `TestOpenAPIAuthenticationIsASessionCookie`, `TestLogsCarryNoCredentials`, `TestSignInFailuresMapToTheContract`. redaction과 scanner는 P2 |
+| T-10 | 비밀값이 API 응답, event, log, workflow history, provider 전송에 섞여 나간다 | 전체 | 계약의 응답에 credential 값 필드가 없다(로그인 요청 schema 둘만 `writeOnly`로 받는다). 예외는 enrollment code를 발급하는 응답 하나이고, 그 응답은 저장하지 않으며(`Idempotency-Key` 없음) 다른 operation이 그 schema를 참조할 수 없다. Worker의 private key는 계약에 없다. API log는 route pattern과 상태만 남긴다. event `data`는 참조와 가린 metadata만. credential은 참조만 저장. 가리기에 실패하면 보내지 않는다. terminal 원문 log는 기본 off | 계약 · 로그인 경로 구현 · 나머지 계획 | `TestOpenAPISchemasAreTypedAndCarryNoCredentials`, `TestOpenAPIAuthenticationIsASessionCookie`, `TestLogsCarryNoCredentials`, `TestSignInFailuresMapToTheContract`, `TestOpenAPIEnrollmentCode`, `TestWorkerLogsCarryNoCredentials`. redaction과 scanner는 P2 |
 | T-11 | 구독 로그인을 무인 자동화에 쓰거나 token을 중계한다 | B4 | 사용자가 공식 CLI에 직접 로그인, `-p` 기본 off, token 수집·이동 금지, API 자동 전환 금지 | 정책 (runtime 전부 disabled) | [CLI capability matrix](../CLI_CAPABILITY_MATRIX.md). P2 |
 | T-12 | 등급이 높은 데이터를 승인 없이 외부로 보낸다 | B4 | 데이터 등급, 승인된 provider·계약·region 확인, egress 허용 목록 | 계획 (`projects.classification` column만 있음) | P2, P4 |
 | T-13 | workspace 밖의 파일을 건드린다 (path traversal, symlink) | B5 | 경로 검증, task별 작업 디렉터리, worktree | 계획 | P3-003 (malicious symlink 테스트) |
@@ -55,13 +55,14 @@ flowchart LR
 | T-21 | passphrase를 추측한다 (online 대입, DB 유출 뒤 offline 대입) | B1, B2 | argon2id verifier만 저장. 연속 5회 실패하면 잠금(1–15분), 시도는 검사 전에 row lock 아래에서 센다. 실패 응답은 이름이 없든 틀렸든 잠겼든 같다 | 구현 (IP별 제한 없음) | `TestLoginAndLockout`, `TestSignInAttemptsAreCountedOneAtATime`, `TestHashAndVerify` (P1-005A) |
 | T-22 | 설정 code를 가로채거나 먼저 써서 첫 계정을 차지한다 | B1 | code는 host의 운영 명령만 발급(소유자 DB role), 160 bit, 10분, 한 번, DB에는 hash만. 첫 identity는 한 번만 만들어진다 | 구현 | `TestBootstrapCreatesTheFirstIdentityOnce`, `TestSetupCodeConcurrentRedemption`, `TestSetupCodeExpiresAndIsSuperseded` (P1-005A) |
 | T-23 | 애플리케이션 DB role로 임의 SQL을 실행해(SQL injection) 남으로 로그인한 상태를 만든다 | B2 | 모든 query는 parameter로 값을 넘긴다. RLS와 grant는 실수를 막을 뿐이고 이 공격자는 문맥 설정을 스스로 바꾼다. 세션 12시간 상한과 폐기 불가역만 DB가 강제한다 | **미해결** | ADR-010 한계 1번, 아래 "열려 있는 위험" 9번 |
+| T-24 | 내부 CA의 private key를 훔치거나 바꿔치기한다 | Control Plane host | key는 host의 파일 하나(0600)에만 있고 DB·log·응답에 쓰지 않는다. 소유자 외에 읽을 수 있거나 directory를 남이 쓸 수 있으면 서버가 시작하지 않는다. CA는 client 인증서만 보증한다(`pathlen:0`, client 용도). 발급 기록에 없는 인증서는 거부하므로 key만으로는 접속할 수 없다. 교체 명령과 overlap | 구현 (암호화·KMS 없음) | `TestInitAuthorityWritesAnOwnerOnlyFile`, `TestLoadAuthorityRefusesAnExposedOrBrokenCA`, `TestRotationKeepsOldCertificatesValid`, `TestVerifyPeer`(기록에 없는 인증서), binary smoke (P1-001A). ADR-011 한계 1번, 아래 "열려 있는 위험" 14번 |
 
 ## POL-019 수용 기준과의 대응
 수용 기준은 "권한 위조·교차 tenant·secret 전송 모두 거부"다. 사례마다 어디서 거부하는지, 지금 있는 증거, 남은 것을 적는다.
 
 | 거부 사례 | 거부하는 곳 | 지금 있는 증거 | 남은 것 |
 |---|---|---|---|
-| 권한 위조 | 세션 인증, 정책 결정, DB의 구성원 재확인, Worker mTLS (T-02, T-03, T-04, T-07) | 위조한 tenant 문맥을 DB가 거부한다. 신원 column은 고칠 수 없다. 요청 body로 신원을 줄 수 없다. 세션 없는 요청, 위조·만료·폐기된 세션, 다른 origin의 변경 요청을 API가 거부한다 (P1-005A). member의 변경은 403, 구성원이 아닌 tenant로의 전환은 404, 마지막 owner는 어떤 경로로도 제거되지 않는다 (P1-005B) | Worker 신원 위조(P1-001), 승인자 분리(P3)는 구현도 테스트도 없다. 임의 SQL을 실행하는 공격자의 역할 상승은 막지 못한다 (열린 위험 2) |
+| 권한 위조 | 세션 인증, 정책 결정, DB의 구성원 재확인, Worker 인증서와 발급 기록 (T-02, T-03, T-04, T-07, T-24) | 위조한 tenant 문맥을 DB가 거부한다. 신원 column은 고칠 수 없다. 요청 body로 신원을 줄 수 없다. 세션 없는 요청, 위조·만료·폐기된 세션, 다른 origin의 변경 요청을 API가 거부한다 (P1-005A). member의 변경은 403, 구성원이 아닌 tenant로의 전환은 404, 마지막 owner는 어떤 경로로도 제거되지 않는다 (P1-005B). Worker 신원: CSR이 요청한 이름·SAN·CA 여부는 버리고 서버가 정한 신원만 서명한다. 쓴·만료된·남의 code, 인증서를 받은 적 있는 key, 발급 기록에 없는 인증서, 폐기된 인증서·Worker, 구성원이 아닌 소유자의 Worker, 신뢰하지 않는 CA의 인증서를 거부한다. member는 남의 Worker를 폐기하지 못한다 (P1-001A) | Worker 인증서를 검사하는 gateway가 없다: 거부는 함수와 테스트가 띄운 TLS 서버까지다(P1-001B). 승인자 분리(P3)는 구현도 테스트도 없다. 임의 SQL을 실행하는 공격자의 역할 상승과 남의 Worker 폐기는 막지 못한다 (열린 위험 2, 16, 17) |
 | 교차 tenant | RLS, scope 조건, 동일한 404, event scope (T-01, T-15, T-16) | P0-003 통합 테스트: 읽기·쓰기·수정·삭제 거부, 문맥 없으면 0행, 조직 활성화 후 개인 데이터 비노출. P1-005B: tenant·project API에서 남의 자원은 404, 조직으로 전환하면 개인 project가 목록과 ID 조회에 나오지 않는다 | task, 검색, event stream 경로 (P1, P3, P4) |
 | secret 전송 | 계약에 값 필드 없음, redaction, egress 허용 목록, credential 참조 (T-10, T-11, T-12) | 계약 테스트: 요청·응답 schema에 credential로 보이는 필드가 없다. Worker protocol 메시지에 명령·비밀 필드가 없다 | 실제 redaction, secret scanner, provider 전송 차단은 구현도 테스트도 없다 (P2) |
 
@@ -75,9 +76,14 @@ flowchart LR
 5. (닫음, P1-005A) OpenAPI의 인증을 cookie 세션 하나로 정리했다 (ADR-010).
 6. SBOM, 취약점 스캔, 전이 라이선스 스캔을 하지 않았다.
 7. Antigravity CLI의 인증·이용 조건은 공식 문서로 검증하지 않았다 (ADR-005, runtime disabled).
-8. 독립된 보안 검토가 없었다. 이 문서와 그 근거 테스트는 모두 자체 검증이다. P1-005A에서는 같은 세션의 reviewer agent가 구현을 읽어 결함 8건을, P1-005B에서는 결함 5건과 의심 4건을 지적했지만 이것도 독립 검토가 아니다.
+8. 독립된 보안 검토가 없었다. 이 문서와 그 근거 테스트는 모두 자체 검증이다. P1-005A에서는 같은 세션의 reviewer agent가 구현을 읽어 결함 8건을, P1-005B에서는 결함 5건과 의심 4건을, P1-001A에서는 결함 9건(medium 1, low 8)과 테스트 공백 9건을 지적했지만 이것도 독립 검토가 아니다.
 9. 애플리케이션 DB role로 임의 SQL을 실행할 수 있으면 누구로든 로그인한 상태를 만들 수 있다 (T-23, ADR-010 한계 1번). ADR-006의 구조에서 오는 한계이고, 이제 그 뒤에 credential과 세션이 있다.
 10. login name을 아는 사람은 그 이름을 계속 잠글 수 있고, 로그인 요청을 쏟아부으면 다른 로그인이 503을 받는다. IP별 제한이 없다 (ADR-010 한계 4번).
 11. 로그인 화면이 없고 브라우저에서 cookie와 cross-origin 동작을 확인하지 않았다 (P1-004A).
 12. 요청 수 제한이 없다. 로그인한 사용자는 조직을 계속 만들 수 있고, idempotency 기록을 24시간 동안 쌓을 수 있다 (ADR-012 한계 5·9번).
 13. 제품에 초대가 없어 조직의 구성원은 만든 사람 하나다. 역할 구분(member 403)은 테스트가 DB에 넣은 두 번째 사용자로만 확인했다 (ADR-012 한계 3번).
+14. Worker CA의 private key는 Control Plane host의 암호화되지 않은 0600 파일이다 (T-24, ADR-011 한계 1번). host의 소유자 계정·root·backup을 얻으면 읽는다. 그 key만으로는 접속하지 못하고(발급 기록에 없는 인증서는 거부) DB에 기록을 넣을 수 있어야 한다. 탈취를 알아채는 수단은 없다.
+15. Worker 등록은 code와 CSR을 요청 body로 보낸다. TLS가 없으면 code를 가로챈 쪽이 먼저 자기 key로 등록할 수 있다 (위험 4번과 같은 원인, ADR-011 한계 2번). Worker가 Control Plane을 확인하는 방법은 정해지지 않았다 (P1-001B).
+16. Worker 인증서를 검사하는 gateway가 없다. `VerifyPeer`는 함수이고, 폐기된 인증서의 접속 거부는 테스트가 띄운 mutual TLS 서버에서만 확인했다. 이미 연결된 stream을 폐기로 끊는 것도 없다 (ADR-011 한계 3·4번, P1-001B).
+17. 구성원을 tenant에서 빼면 그 사람의 Worker는 거부되지만 폐기되지는 않는다. 다시 구성원이 되면 같은 인증서가 통한다. DB는 tenant 구성원이면 그 tenant의 어느 Worker든 폐기하게 둔다: "자기 것만"은 Go 코드의 규칙이다 (ADR-011 한계 5·6번).
+18. 등록 endpoint는 세션도 요청 수 제한도 없다 (ADR-011 한계 8번, 위험 12번과 같은 종류).

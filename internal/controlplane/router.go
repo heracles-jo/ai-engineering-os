@@ -1,7 +1,8 @@
 // Package controlplane holds the HTTP surface of the control plane.
 //
 // It serves liveness, readiness, local sign-in and the session resource
-// (P1-005A), and tenants and projects (P1-005B). Every other /v1 path
+// (P1-005A), tenants and projects (P1-005B), and Worker enrollment
+// (P1-001A). Every other /v1 path
 // answers 401 without a session and 404 with one: an operation that is not
 // implemented is absent, not half present.
 package controlplane
@@ -41,6 +42,8 @@ type Options struct {
 	Identity IdentityService
 	// Tenants serves tenants and projects. Without it those paths are absent.
 	Tenants TenantService
+	// Workers serves Worker enrollment. Without it those paths are absent.
+	Workers WorkerService
 	// Policy decides what a role may do. Without it every role-checked
 	// operation is refused.
 	Policy authz.Policy
@@ -62,7 +65,7 @@ func NewRouter(o Options) http.Handler {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	h := &handler{identity: o.Identity, tenants: o.Tenants, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
+	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
 
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
@@ -72,9 +75,14 @@ func NewRouter(o Options) http.Handler {
 		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "The method is not allowed for this path.", false)
 		})
-		// The only operations without a session.
+		// The operations without a session: the two ways to get one, and
+		// below a Worker redeeming its enrollment code.
 		r.Post("/auth/setup", h.setup)
 		r.Post("/auth/login", h.login)
+		if h.workers != nil {
+			// A Worker has no session. Its one-time code is the authority.
+			r.Post("/workers/enroll", h.enrollWorker)
+		}
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireSession)
 			r.Post("/auth/logout", h.logout)
@@ -86,6 +94,11 @@ func NewRouter(o Options) http.Handler {
 				r.Get("/projects", h.listProjects)
 				r.Post("/projects", h.createProject)
 				r.Get("/projects/{id}", h.getProject)
+			}
+			if h.workers != nil {
+				r.Post("/workers/enrollment-codes", h.createEnrollmentCode)
+				r.Get("/workers", h.listWorkers)
+				r.Post("/workers/{id}/revoke", h.revokeWorker)
 			}
 			r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)

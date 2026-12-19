@@ -11,6 +11,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -55,13 +56,15 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	_, compiler := loadContract(t)
 	fake := newFakeIdentity()
 	tenants := newFakeTenants()
-	router := NewRouter(Options{Identity: fake, Tenants: tenants, Policy: authz.RolePolicy{}})
+	workers := &fakeWorkers{next: tenant.ID{9}}
+	router := NewRouter(Options{Identity: fake, Tenants: tenants, Workers: workers, Policy: authz.RolePolicy{}})
 	setup := `{"code":"` + testCode + `","loginName":"alice","displayName":"Alice Kim","passphrase":"` + testPassphrase + `"}`
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 
 	// The requests the tests send are themselves valid by the contract.
 	for schema, body := range map[string]string{
 		"LocalSetup": setup, "LocalLogin": loginBody, "TenantCreate": tenantBody, "ProjectCreate": projectBody,
+		"WorkerEnrollmentCodeCreate": workerNameBody, "WorkerEnrollment": enrollBody,
 	} {
 		if err := validate(t, compiler, schema, []byte(body)); err != nil {
 			t.Fatalf("test request does not match %s: %v", schema, err)
@@ -70,6 +73,12 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	// The validator does reject what the contract forbids.
 	if err := validate(t, compiler, "LocalLogin", []byte(`{"loginName":"alice","passphrase":"x","tenantId":"1"}`)); err == nil {
 		t.Fatal("the contract accepts an unknown request field")
+	}
+	// A Worker cannot say which tenant or member it belongs to.
+	for _, extra := range []string{`"tenantId":"` + testOrgID + `"`, `"ownerUserId":"` + testOrgID + `"`, `"name":"mine"`} {
+		if err := validate(t, compiler, "WorkerEnrollment", []byte(`{"code":"x","csr":"y",`+extra+`}`)); err == nil {
+			t.Fatalf("the contract accepts %s in a Worker's enrollment request", extra)
+		}
 	}
 
 	// In order: the session read needs the session the sign-in opened.
@@ -100,6 +109,11 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{request{method: http.MethodPost, path: "/v1/projects", cookie: cookie, body: projectBody, header: key}, http.StatusCreated, "Project"},
 		{request{method: http.MethodGet, path: "/v1/projects?limit=1", cookie: cookie}, http.StatusOK, "ProjectList"},
 		{request{method: http.MethodGet, path: "/v1/projects/" + testProjectID, cookie: cookie}, http.StatusOK, "Project"},
+		{request{method: http.MethodPost, path: "/v1/workers/enrollment-codes", cookie: cookie, body: workerNameBody}, http.StatusCreated, "WorkerEnrollmentCode"},
+		{request{method: http.MethodPost, path: "/v1/workers/enroll", body: enrollBody}, http.StatusCreated, "WorkerCredential"},
+		{request{method: http.MethodGet, path: "/v1/workers?limit=1", cookie: cookie}, http.StatusOK, "WorkerList"},
+		{request{method: http.MethodPost, path: revokePath, cookie: cookie, header: key}, http.StatusOK, "Worker"},
+		{request{method: http.MethodGet, path: "/v1/workers", cookie: cookie}, http.StatusOK, "WorkerList"},
 		{request{method: http.MethodPut, path: "/v1/session/tenant/" + testOrgID, cookie: cookie}, http.StatusOK, "Session"},
 	} {
 		rec := do(router, tt.req)
@@ -120,6 +134,23 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		rec := do(router, request{method: http.MethodPost, path: "/v1/projects", cookie: cookie, body: projectBody, header: key})
 		if err := validate(t, compiler, "Error", rec.Body.Bytes()); err != nil {
 			t.Errorf("%s: response does not match Error: %v\n%s", name, err, rec.Body)
+		}
+	}
+
+	for status, failure := range map[int]error{
+		http.StatusUnauthorized: enrollment.ErrInvalidCode, http.StatusConflict: enrollment.ErrKeyReused,
+		http.StatusTooManyRequests: enrollment.ErrTooManyCodes,
+		http.StatusBadRequest:      &tenant.InputError{Field: "csr", Reason: "must be one PEM certificate signing request"},
+	} {
+		workers.failWith = failure
+		for _, req := range []request{
+			{method: http.MethodPost, path: "/v1/workers/enroll", body: enrollBody},
+			{method: http.MethodPost, path: "/v1/workers/enrollment-codes", cookie: cookie, body: workerNameBody},
+		} {
+			rec := do(router, req)
+			if err := validate(t, compiler, "Error", rec.Body.Bytes()); err != nil || rec.Code != status {
+				t.Errorf("%s: status %d, want %d; response against Error: %v\n%s", req.path, rec.Code, status, err, rec.Body)
+			}
 		}
 	}
 
@@ -159,11 +190,11 @@ func TestRoutesMatchTheContract(t *testing.T) {
 	for _, tag := range doc["x-implemented-tags"].([]any) {
 		implementedTags[tag.(string)] = true
 	}
-	if len(implementedTags) != 3 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] {
-		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants and projects", doc["x-implemented-tags"])
+	if len(implementedTags) != 4 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] || !implementedTags["workers"] {
+		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants, projects and workers", doc["x-implemented-tags"])
 	}
 	fake := newFakeIdentity()
-	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Policy: authz.RolePolicy{}})
+	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, Policy: authz.RolePolicy{}})
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 
 	implemented, drafts := 0, 0
@@ -195,7 +226,7 @@ func TestRoutesMatchTheContract(t *testing.T) {
 			}
 		}
 	}
-	if implemented != 10 || drafts == 0 {
-		t.Fatalf("checked %d implemented and %d draft operations; want 10 implemented and some drafts", implemented, drafts)
+	if implemented != 14 || drafts == 0 {
+		t.Fatalf("checked %d implemented and %d draft operations; want 14 implemented and some drafts", implemented, drafts)
 	}
 }

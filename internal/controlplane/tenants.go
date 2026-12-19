@@ -151,37 +151,53 @@ func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
 	if !h.allow(w, r, authz.ProjectRead) {
 		return
 	}
-	limit := defaultPageSize
-	if raw := r.URL.Query().Get("limit"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > tenant.MaxPageSize {
-			writeError(w, r, http.StatusBadRequest, "invalid_request", "limit must be 1 to "+strconv.Itoa(tenant.MaxPageSize)+".", false)
-			return
-		}
-		limit = n
-	}
-	var after tenant.ID
-	if raw := r.URL.Query().Get("cursor"); raw != "" {
-		decoded, err := base64.RawURLEncoding.DecodeString(raw)
-		if err != nil || len(decoded) != len(after) {
-			writeError(w, r, http.StatusBadRequest, "invalid_request", "cursor is not valid.", false)
-			return
-		}
-		copy(after[:], decoded)
+	after, limit, ok := parsePage(w, r)
+	if !ok {
+		return
 	}
 	projects, next, err := h.tenants.ListProjects(r.Context(), principalOf(r).Scope(), after, limit)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out := projectList{Items: make([]projectView, 0, len(projects))}
+	out := projectList{Items: make([]projectView, 0, len(projects)), NextCursor: encodeCursor(next)}
 	for _, p := range projects {
 		out.Items = append(out.Items, newProjectView(p))
 	}
-	if next != (tenant.ID{}) {
-		out.NextCursor = base64.RawURLEncoding.EncodeToString(next[:])
-	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// parsePage reads the limit and cursor of a list request. On failure it
+// writes the error response and returns false. Every list has the same
+// page size limit.
+func parsePage(w http.ResponseWriter, r *http.Request) (after tenant.ID, limit int, ok bool) {
+	limit = defaultPageSize
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > tenant.MaxPageSize {
+			writeError(w, r, http.StatusBadRequest, "invalid_request", "limit must be 1 to "+strconv.Itoa(tenant.MaxPageSize)+".", false)
+			return tenant.ID{}, 0, false
+		}
+		limit = n
+	}
+	if raw := r.URL.Query().Get("cursor"); raw != "" {
+		decoded, err := base64.RawURLEncoding.DecodeString(raw)
+		if err != nil || len(decoded) != len(after) {
+			writeError(w, r, http.StatusBadRequest, "invalid_request", "cursor is not valid.", false)
+			return tenant.ID{}, 0, false
+		}
+		copy(after[:], decoded)
+	}
+	return after, limit, true
+}
+
+// encodeCursor renders the id a list resumes after. Zero, the last page,
+// is the empty string.
+func encodeCursor(next tenant.ID) string {
+	if next == (tenant.ID{}) {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(next[:])
 }
 
 func (h *handler) getProject(w http.ResponseWriter, r *http.Request) {

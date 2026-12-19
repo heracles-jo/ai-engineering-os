@@ -33,6 +33,7 @@ const (
 	// Namespaces of the advisory locks (the two-key form), so that a
 	// client-chosen Idempotency-Key can never collide with the lock on a
 	// tenant's memberships. The migration uses lockMemberships too.
+	// internal/enrollment uses 1003 for a member's enrollment codes.
 	lockIdempotency = 1001
 	lockMemberships = 1002
 )
@@ -122,17 +123,29 @@ func NewService(db Beginner, policy authz.Policy) *Service {
 // change or removal waits for it. Someone who is not a member is refused
 // like a member whose role is not enough.
 func requireRole(ctx context.Context, tx pgx.Tx, s Scope, policy authz.Policy, action authz.Action) error {
+	role, err := LockRole(ctx, tx, s)
+	if err != nil {
+		return err
+	}
+	return authz.Check(policy, role, action)
+}
+
+// LockRole returns the role of the actor of s in the tenant of s and locks
+// the membership until the transaction ends, so the role cannot change
+// under a decision made with it. Someone who is not a member gets
+// authz.ErrForbidden. tx must be in scope s.
+func LockRole(ctx context.Context, tx pgx.Tx, s Scope) (string, error) {
 	var role string
 	err := tx.QueryRow(ctx,
 		`SELECT role FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR SHARE`,
 		s.TenantID, s.UserID).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return authz.ErrForbidden
+		return "", authz.ErrForbidden
 	}
 	if err != nil {
-		return fmt.Errorf("tenant: read role: %w", err)
+		return "", fmt.Errorf("tenant: read role: %w", err)
 	}
-	return authz.Check(policy, role, action)
+	return role, nil
 }
 
 // ListTenants returns the active tenants userID belongs to, the personal
@@ -290,6 +303,12 @@ func cleanName(field, name string) (string, error) {
 		return "", &InputError{Field: field, Reason: "must be 1 to 200 characters"}
 	}
 	return name, nil
+}
+
+// Idempotent is the idempotency store for other tenant-scoped services
+// (internal/enrollment). See idempotent.
+func Idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, authorize func(tx pgx.Tx) error, fn func(tx pgx.Tx) (T, error)) (result T, replayed bool, err error) {
+	return idempotent(ctx, db, s, m, authorize, fn)
 }
 
 // idempotent runs fn at most once for the mutation m in scope s. The first

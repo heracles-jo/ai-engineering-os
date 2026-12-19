@@ -1,0 +1,173 @@
+package controlplane
+
+import (
+	"context"
+	"crypto/sha256"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+// WorkerService is what the HTTP layer needs from Worker enrollment.
+// *enrollment.Service implements it. Every Scope passed to it comes from
+// the authenticated session; Enroll takes none, because a Worker has no
+// session and its one-time code is the authority.
+type WorkerService interface {
+	IssueCode(ctx context.Context, s tenant.Scope, name string) (enrollment.Code, error)
+	Enroll(ctx context.Context, code, csr string) (enrollment.Enrollment, error)
+	List(ctx context.Context, s tenant.Scope, after tenant.ID, limit int) ([]enrollment.Worker, tenant.ID, error)
+	Revoke(ctx context.Context, s tenant.Scope, m tenant.Mutation, id tenant.ID) (enrollment.Worker, bool, error)
+}
+
+type workerView struct {
+	ID          string `json:"id"`
+	TenantID    string `json:"tenantId"`
+	Name        string `json:"name"`
+	Status      string `json:"status"`
+	OwnerUserID string `json:"ownerUserId"`
+	// No Worker can connect before the stream exists (P1-001B).
+	Connected       bool       `json:"connected"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	RevokedAt       *time.Time `json:"revokedAt,omitempty"`
+	CertFingerprint string     `json:"certFingerprint,omitempty"`
+	CertExpiresAt   *time.Time `json:"certExpiresAt,omitempty"`
+}
+
+type workerList struct {
+	Items      []workerView `json:"items"`
+	NextCursor string       `json:"nextCursor,omitempty"`
+}
+
+type enrollmentCodeRequest struct {
+	Name string `json:"name"`
+}
+
+type enrollmentCodeView struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type enrollRequest struct {
+	Code string `json:"code"`
+	CSR  string `json:"csr"`
+}
+
+type enrollView struct {
+	Worker         workerView `json:"worker"`
+	Certificate    string     `json:"certificate"`
+	CACertificates string     `json:"caCertificates"`
+	ExpiresAt      time.Time  `json:"expiresAt"`
+}
+
+func newWorkerView(w enrollment.Worker) workerView {
+	view := workerView{
+		ID: tenant.FormatID(w.ID), TenantID: tenant.FormatID(w.TenantID), Name: w.Name, Status: w.Status,
+		OwnerUserID: tenant.FormatID(w.OwnerUserID), CreatedAt: w.CreatedAt.UTC(), CertFingerprint: w.CertFingerprint,
+	}
+	if w.RevokedAt != nil {
+		at := w.RevokedAt.UTC()
+		view.RevokedAt = &at
+	}
+	if w.CertNotAfter != nil {
+		at := w.CertNotAfter.UTC()
+		view.CertExpiresAt = &at
+	}
+	return view
+}
+
+// createEnrollmentCode issues the one-time code that enrolls one Worker of
+// the caller. The code is in this response and nowhere else, which is why
+// the operation takes no Idempotency-Key: a stored response would keep the
+// code. Asking twice gives two codes; each expires on its own.
+func (h *handler) createEnrollmentCode(w http.ResponseWriter, r *http.Request) {
+	if !h.allow(w, r, authz.WorkerEnroll) {
+		return
+	}
+	var req enrollmentCodeRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	code, err := h.workers.IssueCode(r.Context(), principalOf(r).Scope(), req.Name)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, enrollmentCodeView{Code: code.Code, ExpiresAt: code.ExpiresAt.UTC()})
+}
+
+// enrollWorker is called by a Worker, without a session. The tenant and the
+// owner come from the code, never from the request.
+func (h *handler) enrollWorker(w http.ResponseWriter, r *http.Request) {
+	var req enrollRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	enrolled, err := h.workers.Enroll(r.Context(), req.Code, req.CSR)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, enrollView{
+		Worker:         newWorkerView(enrolled.Worker),
+		Certificate:    string(enrolled.Certificate.PEM()),
+		CACertificates: string(enrolled.CABundlePEM),
+		ExpiresAt:      enrolled.Certificate.NotAfter.UTC(),
+	})
+}
+
+func (h *handler) listWorkers(w http.ResponseWriter, r *http.Request) {
+	if !h.allow(w, r, authz.WorkerEnroll) {
+		return
+	}
+	after, limit, ok := parsePage(w, r)
+	if !ok {
+		return
+	}
+	workers, next, err := h.workers.List(r.Context(), principalOf(r).Scope(), after, limit)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out := workerList{Items: make([]workerView, 0, len(workers)), NextCursor: encodeCursor(next)}
+	for _, worker := range workers {
+		out.Items = append(out.Items, newWorkerView(worker))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handler) revokeWorker(w http.ResponseWriter, r *http.Request) {
+	if !h.allow(w, r, authz.WorkerEnroll) {
+		return
+	}
+	id, ok := parseID(chi.URLParam(r, "id"))
+	if !ok {
+		writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
+		return
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil || len(body) != 0 {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "This operation takes no body.", false)
+		return
+	}
+	mutation := tenant.Mutation{
+		Key:      r.Header.Get("Idempotency-Key"),
+		Method:   r.Method,
+		Path:     r.URL.Path,
+		BodyHash: sha256.Sum256(nil),
+	}
+	worker, replayed, err := h.workers.Revoke(r.Context(), principalOf(r).Scope(), mutation, id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if replayed {
+		w.Header().Set(replayedHeader, "true")
+	}
+	writeJSON(w, http.StatusOK, newWorkerView(worker))
+}

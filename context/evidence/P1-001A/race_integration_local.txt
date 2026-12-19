@@ -1,0 +1,12 @@
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:51516
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	2.235s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.471s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	1.474s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	4.905s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	7.075s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	6.796s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.933s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	1.466s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	2.358s
+exit 0

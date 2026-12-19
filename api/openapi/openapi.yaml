@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.4.0",
-    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`) and projects (`projects`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
+    "version": "0.5.0",
+    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`) and Worker enrollment (`workers`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -38,7 +38,7 @@
     },
     {
       "name": "workers",
-      "description": "Enrolled workers and their health."
+      "description": "Worker enrollment, the enrolled Workers and their revocation."
     },
     {
       "name": "config",
@@ -72,7 +72,8 @@
   "x-implemented-tags": [
     "auth",
     "tenants",
-    "projects"
+    "projects",
+    "workers"
   ],
   "paths": {
     "/v1/auth/setup": {
@@ -892,14 +893,17 @@
     "/v1/workers": {
       "get": {
         "operationId": "listWorkers",
-        "summary": "List worker health",
-        "description": "Lists enrolled workers with their last reported health.",
+        "summary": "List enrolled Workers",
+        "description": "Lists the Workers of the tenant the session acts in that the caller may see: a member sees the Workers they enrolled, an owner or admin sees all of them. Ordered by id. `connected` is false for every Worker until the Worker stream exists.",
         "tags": [
           "workers"
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
           }
         ],
         "responses": {
@@ -1326,6 +1330,180 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BudgetList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/workers/enrollment-codes": {
+      "post": {
+        "operationId": "createWorkerEnrollmentCode",
+        "summary": "Issue a Worker enrollment code",
+        "description": "Issues a one-time code with which the caller enrolls one Worker of their own in the tenant the session acts in. Any member may. The code is valid for 10 minutes and is shown in this response only; the server keeps a hash. The operation takes no Idempotency-Key, because a stored response would keep the code: calling it again issues another code, also when a client sends the header anyway. At most 5 codes of one member wait at a time; a sixth is 429.",
+        "tags": [
+          "workers"
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The name the new Worker gets.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerEnrollmentCodeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The code. It cannot be read again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerEnrollmentCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/workers/enroll": {
+      "post": {
+        "operationId": "enrollWorker",
+        "summary": "Enroll a Worker",
+        "description": "Called by a Worker, without a session. It redeems a one-time enrollment code and gets a client certificate for the key of its certificate signing request. The tenant and the owner come from the code. The Worker makes the key pair itself and the private key never leaves it. Only the public key of the request is used: the names and extensions it asks for are ignored. An unknown, expired or used code is 401; a key that already has a certificate is 409. A request the server refuses leaves the code unused. If the response is lost after the server enrolled the Worker, the code is used and the key has its certificate: revoke that Worker and enroll again with a new code and a new key.",
+        "tags": [
+          "workers"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "The code and the signing request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerEnrollment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Worker is enrolled. The certificate is valid for 7 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerCredential"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/workers/{id}/revoke": {
+      "post": {
+        "operationId": "revokeWorker",
+        "summary": "Revoke a Worker",
+        "description": "Revokes a Worker and every certificate it holds; its connections are refused from then on. A member may revoke the Workers they enrolled, an owner or admin any Worker of the tenant. A Worker the caller may not see is 404. Revoking a revoked Worker changes nothing. It cannot be undone: the machine enrolls again as a new Worker.",
+        "tags": [
+          "workers"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Worker, revoked, or the result of an earlier identical request.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worker"
                 }
               }
             }
@@ -1790,11 +1968,15 @@
       },
       "Worker": {
         "type": "object",
-        "description": "An enrolled worker and its last reported health. The private key of its certificate never leaves the worker.",
+        "description": "An enrolled Worker. The private key of its certificate never leaves the Worker.",
         "required": [
           "id",
           "tenantId",
-          "connected"
+          "name",
+          "status",
+          "ownerUserId",
+          "connected",
+          "createdAt"
         ],
         "properties": {
           "id": {
@@ -1803,8 +1985,33 @@
           "tenantId": {
             "$ref": "#/components/schemas/Id"
           },
+          "name": {
+            "type": "string",
+            "description": "The name given when its enrollment code was issued."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked"
+            ],
+            "description": "A revoked Worker cannot connect and stays revoked."
+          },
+          "ownerUserId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The member who enrolled it."
+          },
           "connected": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the Worker holds a stream now. Always false until the Worker stream exists."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "lastSeenAt": {
             "type": "string",
@@ -1812,7 +2019,13 @@
           },
           "certFingerprint": {
             "type": "string",
-            "description": "SHA-256 fingerprint of the current client certificate."
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 fingerprint of the newest client certificate, in hex."
+          },
+          "certExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the newest client certificate expires."
           },
           "protocolVersion": {
             "type": "string"
@@ -2544,6 +2757,91 @@
             ],
             "default": "INTERNAL",
             "description": "Defaults to INTERNAL."
+          }
+        }
+      },
+      "WorkerEnrollmentCodeCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "Asks for an enrollment code.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Name of the Worker the code enrolls, for example the machine's name."
+          }
+        }
+      },
+      "WorkerEnrollmentCode": {
+        "type": "object",
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "description": "A one-time enrollment code. This is the only response that carries a credential, and only once.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The code to give to the Worker. It works once."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkerEnrollment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "csr"
+        ],
+        "description": "Redeems an enrollment code.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "writeOnly": true,
+            "description": "The one-time code as issued. Case and separators are ignored."
+          },
+          "csr": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "One PEM certificate signing request, signed by its own ECDSA P-256 key."
+          }
+        }
+      },
+      "WorkerCredential": {
+        "type": "object",
+        "required": [
+          "worker",
+          "certificate",
+          "caCertificates",
+          "expiresAt"
+        ],
+        "description": "What an enrolled Worker gets: its record and its client certificate. Certificates are public; the private key stays on the Worker.",
+        "properties": {
+          "worker": {
+            "$ref": "#/components/schemas/Worker"
+          },
+          "certificate": {
+            "type": "string",
+            "description": "The client certificate, PEM."
+          },
+          "caCertificates": {
+            "type": "string",
+            "description": "The CA certificates the client certificate chains to, PEM, the current one first."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the client certificate expires."
           }
         }
       }

@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -30,6 +31,7 @@ const (
 type handler struct {
 	identity     IdentityService
 	tenants      TenantService
+	workers      WorkerService
 	policy       authz.Policy
 	log          *slog.Logger
 	cookieSecure bool
@@ -262,6 +264,12 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusConflict, "conflict", "The name is already in use.", false)
 	case errors.Is(err, tenant.ErrKeyReused):
 		writeError(w, r, http.StatusConflict, "idempotency_key_reused", "The Idempotency-Key was already used for a different request.", false)
+	case errors.Is(err, enrollment.ErrInvalidCode):
+		writeError(w, r, http.StatusUnauthorized, "invalid_enrollment_code", "The enrollment code is invalid, expired or already used.", false)
+	case errors.Is(err, enrollment.ErrKeyReused):
+		writeError(w, r, http.StatusConflict, "public_key_reused", "The key in the signing request already has a certificate. Make a new key.", false)
+	case errors.Is(err, enrollment.ErrTooManyCodes):
+		writeError(w, r, http.StatusTooManyRequests, "too_many_enrollment_codes", "Too many enrollment codes are waiting to be used. Use one or wait until they expire.", true)
 	case errors.Is(err, identity.ErrInvalidSetupCode):
 		writeError(w, r, http.StatusUnauthorized, "invalid_setup_code", "The setup code is invalid, expired or already used.", false)
 	case errors.Is(err, identity.ErrInvalidCredentials):
