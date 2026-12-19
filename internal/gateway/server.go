@@ -37,7 +37,11 @@ type Registry interface {
 // Options configures a Server.
 type Options struct {
 	Registry Registry
-	Logger   *slog.Logger
+	// Config is the configuration store Workers follow (ADR-015). Nil
+	// when the Control Plane has none: the configuration calls then
+	// answer Unimplemented.
+	Config Config
+	Logger *slog.Logger
 	// The timing defaults to the values of workerproto. Tests shorten it.
 	Lease                time.Duration
 	HelloTimeout         time.Duration
@@ -48,6 +52,7 @@ type Options struct {
 type Server struct {
 	workerv1.UnimplementedWorkerGatewayServer
 	registry     Registry
+	config       Config
 	log          *slog.Logger
 	lease        time.Duration
 	helloTimeout time.Duration
@@ -81,13 +86,14 @@ func New(o Options) (*Server, error) {
 	if o.MinHeartbeatInterval <= 0 {
 		o.MinHeartbeatInterval = workerproto.MinHeartbeatInterval
 	}
-	return &Server{registry: o.Registry, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout, minBeat: o.MinHeartbeatInterval}, nil
+	return &Server{registry: o.Registry, config: o.Config, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout, minBeat: o.MinHeartbeatInterval}, nil
 }
 
 // GRPCServer returns a gRPC server that serves s.
 func (s *Server) GRPCServer() *grpc.Server {
 	server := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessageBytes))
 	workerv1.RegisterWorkerGatewayServer(server, s)
+	workerv1.RegisterWorkerConfigServer(server, &configServer{gateway: s, config: s.config})
 	return server
 }
 

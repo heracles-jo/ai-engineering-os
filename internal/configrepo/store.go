@@ -106,6 +106,8 @@ type Store struct {
 	// is how long an upload waits for one.
 	checks   chan struct{}
 	turnWait time.Duration
+	// packs holds a place for each pack being made for a Worker.
+	packs chan struct{}
 	// mu guards the names commits wait under and lastSweep.
 	mu        sync.Mutex
 	lastSweep time.Time
@@ -145,7 +147,8 @@ func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
 	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
 		return nil, err
 	}
-	store := &Store{root: root, git: g, scanner: s, now: time.Now, checks: make(chan struct{}, maxChecks), turnWait: CheckTimeout}
+	store := &Store{root: root, git: g, scanner: s, now: time.Now, checks: make(chan struct{}, maxChecks), turnWait: CheckTimeout,
+		packs: make(chan struct{}, maxPacks)}
 	store.sweepAll()
 	store.lastSweep = store.now()
 	return store, nil
@@ -796,12 +799,43 @@ func (s *Store) readBlobs(ctx context.Context, q view, entries []treeEntry) ([][
 		line, rest, found := bytes.Cut(out, []byte("\n"))
 		want := fmt.Sprintf("%s blob %d", e.oid, e.size)
 		if !found || string(line) != want || len(rest) < e.size+1 || rest[e.size] != '\n' {
-			return nil, &gitError{command: "cat-file", err: errors.New("unexpected answer"), stderr: "an object is not what the tree said"}
+			return nil, &gitError{Command: "cat-file", Err: errors.New("unexpected answer"), Stderr: "an object is not what the tree said"}
 		}
 		contents[i] = rest[:e.size]
 		out = rest[e.size+1:]
 	}
 	return contents, nil
+}
+
+// maxPacks is how many packs are made at once. Each is held in memory
+// whole, and none is larger than the limit on git's output.
+const maxPacks = 4
+
+// Pack returns what a commit of the repository holds as a Git pack: the
+// commit, its directories and its files, and nothing of its history. It is
+// what a Worker needs to apply the revision (ADR-015). The caller has
+// established that the commit is a revision of k.
+func (s *Store) Pack(ctx context.Context, k RepoKey, commit string) ([]byte, error) {
+	if !isObjectID(commit) {
+		return nil, ErrUnknownCommit
+	}
+	select {
+	case s.packs <- struct{}{}:
+		defer func() { <-s.packs }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	repo := view{gitDir: s.repoDir(k)}
+	if ok, err := s.isCommit(ctx, repo, commit); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, ErrUnknownCommit
+	}
+	objects, err := s.git.run(ctx, repo, nil, "rev-list", "--objects", "--no-walk", commit)
+	if err != nil {
+		return nil, err
+	}
+	return s.git.run(ctx, repo, bytes.NewReader(objects), "pack-objects", "--stdout", "-q")
 }
 
 // Staged returns the commit of k that waits to be published.
