@@ -1,9 +1,9 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 10개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. 나머지 REST operation과 Worker stream, event는 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 14개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. 나머지 REST operation과 Worker stream, event는 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.4.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.5.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |
 
@@ -16,9 +16,9 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 
 ## 인증 (ADR-010)
 - REST API는 세션 cookie로만 인증한다. bearer token은 없다. cookie는 `__Host-aeos_session`(HttpOnly, Secure, SameSite=Lax)이고 값은 응답 body에 나오지 않는다. loopback의 평문 HTTP에서만 이름이 `aeos_session`이고 Secure가 빠진다.
-- 익명 operation은 세션을 얻는 두 개뿐이다: `redeemSetupCode`, `signIn`. 계약 테스트가 이 목록을 고정한다.
+- 익명 operation은 셋뿐이다: 세션을 얻는 `redeemSetupCode`와 `signIn`, 그리고 Worker가 일회성 code로 등록하는 `enrollWorker`(ADR-011). 계약 테스트가 이 목록을 고정한다.
 - 다른 origin에서 온 상태 변경 요청은 403 `cross_origin_rejected`로 거부한다. 웹은 API와 같은 origin에서 불러야 한다.
-- `Idempotency-Key` 규칙은 tenant resource를 바꾸는 operation에 적용한다. 세션 자체를 다루는 `redeemSetupCode`, `signIn`, `signOut`, `switchTenant`는 예외다.
+- `Idempotency-Key` 규칙은 tenant resource를 바꾸는 operation에 적용한다. 세션 자체를 다루는 `redeemSetupCode`, `signIn`, `signOut`, `switchTenant`는 예외다. enrollment code를 다루는 `createWorkerEnrollmentCode`와 `enrollWorker`도 예외이고, 계약은 이 둘에 header를 선언할 수 없다(계약 테스트, 아래 "Worker 등록"). client가 보내도 서버는 무시한다.
 - credential로 보이는 필드는 두 요청 schema(`LocalSetup`, `LocalLogin`)에만 있을 수 있고 `writeOnly`다. 응답과 다른 schema는 이 둘을 참조할 수 없다.
 
 ## tenant와 역할 (ADR-012)
@@ -27,6 +27,15 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - 다른 tenant의 resource는 404다. 자기 tenant 안에서 역할이 모자란 변경은 403 `forbidden`이다.
 - 역할: `owner`와 `admin`은 project를 만들 수 있고 `member`는 읽기만 한다. 조직 생성은 로그인한 누구나 할 수 있고 만든 사람이 owner가 된다.
 - 구성원을 다루는 operation은 계약에 없다. 초대가 생기는 task에서 넣는다.
+
+## Worker 등록 (ADR-011)
+- 구성원이 `createWorkerEnrollmentCode`로 일회성 code를 받는다(10분, 한 번). **이 응답이 credential을 싣는 유일한 응답이다.** 그래서 `Idempotency-Key`를 받지 않는다: 저장된 응답이 code를 품게 된다. 다시 부르면 다른 code가 나온다. 한 구성원이 기다리게 둘 수 있는 code는 5개이고 넘으면 429 `too_many_enrollment_codes`다.
+- Worker는 세션 없이 `enrollWorker`에 code와 CSR(PEM, ECDSA P-256)을 보낸다. tenant·소유자·이름은 code에서 온다. 요청에 다른 필드는 둘 수 없다. 서버는 CSR에서 공개키만 쓴다.
+- 응답은 Worker 기록, client 인증서(7일), 신뢰할 CA 인증서들이다. 모두 공개 정보다. private key는 계약 어디에도 없다(계약 테스트가 `Worker`와 `WorkerCredential`에 key로 보이는 필드를 금지한다).
+- 모르는·만료된·이미 쓴 code는 구분 없이 401 `invalid_enrollment_code`. 인증서를 받은 적 있는 key는 409 `public_key_reused`. 서버가 거절한 요청은 code를 쓰지 않는다. 서버가 등록을 끝낸 뒤 응답만 잃은 경우에는 code가 쓰인 것이다: 그 Worker를 폐기하고 새 code와 새 key로 다시 등록한다.
+- `listWorkers`는 member에게 자기 Worker를, owner·admin에게 tenant의 모든 Worker를 준다. `revokeWorker`도 같은 범위이고, 범위 밖의 Worker는 404다. 폐기는 되돌릴 수 없다.
+- `Worker.connected`는 Worker stream이 구현될 때까지(P1-001B) 항상 `false`다.
+- CA 없이 띄운 서버에는 이 네 operation이 없다(404).
 
 ## Idempotency-Key (ADR-012)
 - 범위는 tenant, actor, method, path다. 값은 16–128자의 공백 없는 ASCII. 없거나 형식이 틀리면 400.

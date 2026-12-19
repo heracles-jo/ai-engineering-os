@@ -1,0 +1,202 @@
+DETECTED   [unit] remove refusal of a CA file others can read
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rw----r--, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rw-r-----, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rw-r--r--, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rw-rw----, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rw-rw-rw-, TestLoadAuthorityRefusesAnExposedOrBrokenCA/file_mode_-rwxr-----
+DETECTED   [unit] remove refusal of a CA directory others can write
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/an_earlier_CA_certificate_others_can_write, TestLoadAuthorityRefusesAnExposedOrBrokenCA/directory_mode_-rwx----w-, TestLoadAuthorityRefusesAnExposedOrBrokenCA/directory_mode_-rwx-w----, TestLoadAuthorityRefusesAnExposedOrBrokenCA/directory_mode_-rwxrwxrwx
+DETECTED   [unit] remove refusal of an earlier CA certificate others can write
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/an_earlier_CA_certificate_others_can_write
+DETECTED   [unit] remove the CA key must belong to the CA certificate
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/key_of_another_CA
+DETECTED   [unit] remove the CA certificate must be a CA
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/not_a_CA_certificate
+DETECTED   [unit] remove the CA certificate must be valid now
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/outside_its_validity, TestRotationKeepsOldCertificatesValid
+DETECTED   [unit] remove an expired CA can be rotated
+              internal/enrollment/ca.go -> TestRotationKeepsOldCertificatesValid
+DETECTED   [unit] remove an earlier CA must be a CA certificate
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/an_earlier_CA_that_is_not_a_CA_certificate
+DETECTED   [unit] remove one certificate in the CA file
+              internal/enrollment/ca.go -> TestLoadAuthorityRefusesAnExposedOrBrokenCA, TestLoadAuthorityRefusesAnExposedOrBrokenCA/two_certificates
+DETECTED   [unit] remove the CA file is created with mode 0600
+              internal/enrollment/ca.go -> TestInitAuthorityWritesAnOwnerOnlyFile
+DETECTED   [unit] remove the CA may not make another CA
+              internal/enrollment/ca.go -> TestInitAuthorityWritesAnOwnerOnlyFile
+DETECTED   [unit] remove the CA vouches for client certificates only
+              internal/enrollment/ca.go -> TestInitAuthorityWritesAnOwnerOnlyFile
+DETECTED   [unit] remove two inits at once make one CA
+              internal/enrollment/ca.go -> TestInitAuthorityIsExclusive
+DETECTED   [unit] remove init refuses to replace an existing CA
+              internal/enrollment/ca.go -> TestCACommands, TestInitAuthorityWritesAnOwnerOnlyFile
+DETECTED   [unit] remove rotation keeps the old CA certificate trusted
+              internal/enrollment/ca.go -> TestRotationKeepsOldCertificatesValid
+DETECTED   [unit] remove proof that the sender holds the private key
+              internal/enrollment/ca.go -> TestParseRequest
+DETECTED   [unit] remove P-256 only
+              internal/enrollment/ca.go -> TestParseRequest
+DETECTED   [unit] remove exactly one signing request
+              internal/enrollment/ca.go -> TestParseRequest
+DETECTED   [unit] remove size limit of a signing request
+              internal/enrollment/ca.go -> TestParseRequest
+DETECTED   [unit] remove the 7-day lifetime
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove a certificate ends CertificateLifetime after it is issued
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove a certificate does not outlive its CA
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove one hash per key, however the request spells it
+              internal/enrollment/ca.go -> TestParseRequest
+DETECTED   [unit] remove a Worker certificate is a client certificate only
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove a Worker certificate is not a CA
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove no certificate without a tenant and a worker
+              internal/enrollment/ca.go -> TestIssueSetsEveryFieldItself
+DETECTED   [unit] remove exactly one identity in a certificate
+              internal/enrollment/ca.go -> TestIdentityOfRejectsOtherNames
+DETECTED   [unit] remove the zero id names nobody
+              internal/enrollment/ca.go -> TestIdentityOfRejectsOtherNames
+DETECTED   [unit] remove role check before issuing a code
+              internal/controlplane/workers.go -> TestRolesGateWorkerOperations
+DETECTED   [unit] remove role check before listing workers
+              internal/controlplane/workers.go -> TestRolesGateWorkerOperations
+DETECTED   [unit] remove role check before revoking
+              internal/controlplane/workers.go -> TestRolesGateWorkerOperations
+DETECTED   [unit] remove a member may enroll their own Worker
+              internal/authz/authz.go -> TestRolePolicy, TestRolesGateWorkerOperations
+DETECTED   [unit] remove only owner and admin manage every Worker
+              internal/authz/authz.go -> TestRolePolicy
+DETECTED   [unit] remove no enrollment route without a CA
+              internal/controlplane/router.go -> TestWorkerPathsAreAbsentWithoutAService
+DETECTED   [unit] remove the server answers only what the contract lists
+              internal/controlplane/router.go -> TestRevokeWorker
+DETECTED   [unit] remove a revoke request has no body
+              internal/controlplane/workers.go -> TestRevokeWorker
+DETECTED   [unit] remove the client's Idempotency-Key on revoke
+              internal/controlplane/workers.go -> TestRevokeWorker
+DETECTED   [unit] remove the replay header on a repeated revoke
+              internal/controlplane/workers.go -> TestRevokeWorker
+DETECTED   [unit] remove the list is scoped to the session's tenant
+              internal/controlplane/workers.go -> TestListWorkers
+DETECTED   [unit] remove 401 for a bad code
+              internal/controlplane/auth.go -> TestWorkerFailuresMapToTheContract
+DETECTED   [unit] remove 409 for a key that has a certificate
+              internal/controlplane/auth.go -> TestWorkerFailuresMapToTheContract
+DETECTED   [unit] remove 429 for too many waiting codes
+              internal/controlplane/auth.go -> TestWorkerFailuresMapToTheContract
+DETECTED   [unit] remove the enroll response does not repeat the code
+              internal/controlplane/workers.go -> TestEnrollWorkerNeedsNoSession
+DETECTED   [unit] remove the code is write-only in the contract
+              api/openapi/openapi.yaml -> TestOpenAPIEnrollmentCode
+DETECTED   [unit] remove no stored replay of an enrollment
+              api/openapi/openapi.yaml -> TestOpenAPIOperationRules
+baseline     [integration] unmodified source -> exit 0
+DETECTED   [integration] remove a code works once (Go and database together)
+              db/migrations/00004_worker_enrollment.sql, internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce, TestOneCodeEnrollsOneWorkerUnderRace, TestWorkerEnrollmentOverHTTP
+DETECTED   [integration] remove a used code cannot be reset (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove an expired code is refused
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce
+DETECTED   [integration] remove the issuer must still be an active member of an active tenant
+              internal/enrollment/enrollment.go -> TestCodeOfSomeoneWhoLeft
+DETECTED   [integration] remove the issuer's role must still allow enrolling
+              internal/enrollment/enrollment.go -> TestCodeOfSomeoneWhoLeft
+DETECTED   [integration] remove a reused key is reported as such
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce, TestWorkerEnrollmentOverHTTP
+DETECTED   [integration] remove a key is certified once
+              db/migrations/00004_worker_enrollment.sql -> TestEnrollmentCodeWorksOnce, TestWorkerEnrollmentOverHTTP
+DETECTED   [integration] remove the cap on waiting codes
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove the lock that makes the cap hold under parallel requests
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove clearing of the member's dead codes
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove used and expired codes do not count toward the cap
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove the 10-minute life of a code (Go and database together)
+              db/migrations/00004_worker_enrollment.sql, internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce, TestWorkerEnrollmentOverHTTP
+DETECTED   [integration] remove the 10-minute bound in the database
+              db/migrations/00004_worker_enrollment.sql -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove the 7-day bound in the database
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove the bound counted in hours, not calendar days of the session time zone
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove the audit record of an enrollment
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce
+DETECTED   [integration] remove the audit record of an issued code
+              internal/enrollment/enrollment.go -> TestEnrollmentCodeWorksOnce
+DETECTED   [integration] remove a member lists only their own Workers
+              internal/enrollment/enrollment.go -> TestWorkerVisibilityAndRevocation
+DETECTED   [integration] remove only owner and admin reach every Worker
+              internal/enrollment/enrollment.go -> TestWorkerVisibilityAndRevocation
+DETECTED   [integration] remove a member revokes only their own Workers
+              internal/enrollment/enrollment.go -> TestWorkerVisibilityAndRevocation
+DETECTED   [integration] remove no second audit record for an already revoked Worker
+              internal/enrollment/enrollment.go -> TestWorkerVisibilityAndRevocation
+DETECTED   [integration] remove the audit record of a revocation
+              internal/enrollment/enrollment.go -> TestWorkerVisibilityAndRevocation
+DETECTED   [integration] remove revoking a Worker revokes its certificates
+              internal/enrollment/enrollment.go -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a new certificate of a revoked Worker is refused
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove a revoked Worker cannot connect (both checks together)
+              internal/enrollment/enrollment.go -> TestRevokedCertificateCannotConnect, TestVerifyPeer, TestWorkerEnrollmentOverHTTP
+DETECTED   [integration] remove a revoked certificate of an active Worker is refused
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove a certificate that was never recorded is refused
+              internal/enrollment/enrollment.go -> TestRevokedCertificateCannotConnect, TestVerifyPeer
+DETECTED   [integration] remove the registry's expiry is checked
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove the certificate names the Worker it was recorded for
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove the validity period is checked against the service clock
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove the chain to a trusted CA is checked
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove the owner must still be an active member
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove a suspended tenant's Workers and codes are refused
+              internal/enrollment/enrollment.go -> TestCodeOfSomeoneWhoLeft, TestVerifyPeer
+DETECTED   [integration] remove a disabled user's Workers are refused
+              internal/enrollment/enrollment.go -> TestVerifyPeer
+DETECTED   [integration] remove a revoked Worker cannot be revived (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a revoked certificate cannot be revived (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a revocation is in the name of who did it (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a Worker is created in its owner's name (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a code is issued in the issuer's name (database)
+              db/migrations/00004_worker_enrollment.sql -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove a member sees only their own codes (database)
+              db/migrations/00004_worker_enrollment.sql -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove a live code cannot be deleted (database)
+              db/migrations/00004_worker_enrollment.sql -> TestEnrollmentCodeLimits
+DETECTED   [integration] remove a member clears only their own codes (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a code is used up only by presenting it (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove forced row security on workers
+              db/migrations/00004_worker_enrollment.sql -> TestRolesAndTablesAreHardened
+DETECTED   [integration] remove forced row security on worker_certificates
+              db/migrations/00004_worker_enrollment.sql -> TestRolesAndTablesAreHardened
+DETECTED   [integration] remove row security on worker_enrollment_codes
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers, TestRolesAndTablesAreHardened
+DETECTED   [integration] remove a Worker's name and owner cannot be rewritten
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a certificate record cannot be rewritten
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a code's issuer and expiry cannot be rewritten
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers, TestEnrollmentCodeLimits
+DETECTED   [integration] remove workers and certificates are never deleted
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove certificates are confined to their tenant (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove workers are confined to their tenant (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a certificate is recorded only in its tenant's scope (database)
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+DETECTED   [integration] remove a revoked Worker records when and by whom
+              db/migrations/00004_worker_enrollment.sql -> TestDatabaseGuardsWorkers
+
+99 mutations, 0 not detected. Sources restored: True
+exit 0

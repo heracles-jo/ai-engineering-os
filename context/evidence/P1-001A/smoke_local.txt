@@ -1,0 +1,122 @@
+
+## 1. the CA file
+Error: --ca-dir or AEOS_CA_DIR is required
+without a directory: exit=1
+CA created in <tmp>/ca
+CA certificate SHA-256: <sha256>
+Valid until <time>.
+Back up ca.pem somewhere safe. Without it every Worker must enroll again.
+exit=0
+directory drwx------, ca.pem -rw-------, entries: ca.pem 
+PEM blocks in ca.pem: 2 (CERTIFICATE,PRIVATE KEY)
+Error: enrollment: the directory already holds a CA; use rotate to replace it
+a second init: exit=1
+  subject=CN=AEOS Worker CA 7b090987
+  X509v3 Key Usage: critical
+      Certificate Sign
+  X509v3 Extended Key Usage: 
+      TLS Web Client Authentication
+  X509v3 Basic Constraints: critical
+      CA:TRUE, pathlen:0
+
+## 2. database, migration, first identity
+migrations applied
+migrate exit=0
+schema version: 4
+
+## 3. without a CA there is no enrollment; an exposed CA file stops the server
+serve without --ca-dir: started
+POST /v1/workers/enroll (no session) -> 401
+POST /v1/auth/setup -> 200 <session>
+GET /v1/workers -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+POST /v1/workers/enrollment-codes -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+serve with ca.pem -rw-r--r--: did not start
+server exit=1
+  last log line: Error: enrollment: the CA file is readable by others (mode 0644); it must be 0600
+serve with ca.pem -rw-------: started
+
+## 4. a member issues a code; the Worker makes its key and enrolls
+GET /v1/workers -> 200 {"items":[]}
+POST /v1/workers/enrollment-codes -> 201 {"code":"<one-time code>","expiresAt":"<time>"}
+POST /v1/workers/enrollment-codes -> 400 {"code":"invalid_request","message":"The body is not valid JSON for this operation.","traceId":"<id>","retryable":false}
+POST /v1/workers/enrollment-codes -> 400 {"code":"invalid_request","message":"name must be 1 to 100 characters without control characters.","traceId":"<id>","retryable":false}
+worker (laptop): POST /v1/workers/enroll -> 201 {"worker":{"id":"<uuid>","tenantId":"<uuid>","name":"laptop","status":"active","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"},"certificate":"<pem>","caCertificates":"<pem>","expiresAt":"<time>"}
+response holds a private key: 0, holds the code: 0
+openssl verify (client purpose): <tmp>/worker/laptop.crt: OK
+openssl verify (server purpose): error <tmp>/worker/laptop.crt: verification failed
+certificate key = the Worker's key: yes
+  subject=CN=worker <uuid>
+  X509v3 Key Usage: critical
+      Digital Signature
+  X509v3 Extended Key Usage: 
+      TLS Web Client Authentication
+  X509v3 Basic Constraints: critical
+      CA:FALSE
+  X509v3 Subject Alternative Name: 
+      URI:urn:aeos:worker:<uuid>:<uuid>
+  validity: 7 days, 0:05:00 in all; ends 7.0 days from now; started 5 minutes ago
+GET /v1/workers -> 200 {"items":[{"id":"<uuid>","tenantId":"<uuid>","name":"laptop","status":"active","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"}]}
+
+## 5. a code works once; bad requests
+worker (the same code, a new key): POST /v1/workers/enroll -> 401 {"code":"invalid_enrollment_code","message":"The enrollment code is invalid, expired or already used.","traceId":"<id>","retryable":false}
+worker (a code never issued): POST /v1/workers/enroll -> 401 {"code":"invalid_enrollment_code","message":"The enrollment code is invalid, expired or already used.","traceId":"<id>","retryable":false}
+worker (a key that already has a certificate): POST /v1/workers/enroll -> 409 {"code":"public_key_reused","message":"The key in the signing request already has a certificate. Make a new key.","traceId":"<id>","retryable":false}
+worker (an RSA key): POST /v1/workers/enroll -> 400 {"code":"invalid_request","message":"csr must use an ECDSA P-256 key.","traceId":"<id>","retryable":false}
+worker (a certificate instead of a request): POST /v1/workers/enroll -> 400 {"code":"invalid_request","message":"csr must be one PEM certificate signing request.","traceId":"<id>","retryable":false}
+worker (the code, after it expired): POST /v1/workers/enroll -> 401 {"code":"invalid_enrollment_code","message":"The enrollment code is invalid, expired or already used.","traceId":"<id>","retryable":false}
+worker (desktop): POST /v1/workers/enroll -> 201 {"worker":{"id":"<uuid>","tenantId":"<uuid>","name":"desktop","status":"active","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"},"certificate":"<pem>","caCertificates":"<pem>","expiresAt":"<time>"}
+
+## 6. revocation
+POST /v1/workers/<uuid>/revoke -> 400 {"code":"invalid_request","message":"Idempotency-Key must be 16 to 128 characters.","traceId":"<id>","retryable":false}
+POST /v1/workers/<uuid>/revoke -> 200 {"id":"<uuid>","tenantId":"<uuid>","name":"laptop","status":"revoked","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","revokedAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"}
+POST /v1/workers/<uuid>/revoke -> 200 [Idempotency-Replayed: true] {"id":"<uuid>","tenantId":"<uuid>","name":"laptop","status":"revoked","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","revokedAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"}
+POST /v1/workers/<uuid>/revoke -> 400 {"code":"invalid_request","message":"This operation takes no body.","traceId":"<id>","retryable":false}
+POST /v1/workers/<uuid>/revoke -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+DELETE /v1/workers/<uuid> -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+workers: desktop=active, laptop=revoked
+certificates: desktop=valid, laptop=revoked
+as the application role in the owner's scope, visible workers: rows=2
+  reviving the revoked Worker: UPDATE 0
+  reviving its certificate: UPDATE 0
+  deleting workers: ERROR:  permission denied for table workers
+  renaming a worker: ERROR:  permission denied for table workers
+workers after the attempt: desktop=active, laptop=revoked
+
+## 7. CA rotation
+CA replaced in <tmp>/ca
+CA certificate SHA-256: <sha256>
+Valid until <time>.
+Start the server again now. A server that was running during the rotation keeps
+signing with the old CA until it restarts.
+The previous CA certificate is kept in trusted/. Remove it 7 days after that restart
+(after <time> if the server was stopped), then restart once more.
+exit=0
+directory drwx------, ca.pem -rw-------, trusted/: 1 file(s), private keys under trusted/: 0
+PEM blocks in ca.pem: 2; CA changed: yes
+server restarted
+worker (after the rotation): POST /v1/workers/enroll -> 201 {"worker":{"id":"<uuid>","tenantId":"<uuid>","name":"server","status":"active","ownerUserId":"<uuid>","connected":false,"createdAt":"<time>","certFingerprint":"<sha256>","certExpiresAt":"<time>"},"certificate":"<pem>","caCertificates":"<pem>","expiresAt":"<time>"}
+CA certificates in the new bundle: 2
+new certificate, new bundle: <tmp>/worker/third.crt: OK
+old certificate (desktop), new bundle: <tmp>/worker/desktop.crt: OK
+new certificate, old bundle: error <tmp>/worker/third.crt: verification failed
+issuers on record: 2
+
+## 8. what the database holds
+tables: worker_certificates(rls=true,forced=true), worker_enrollment_codes(rls=true,forced=true), workers(rls=true,forced=true)
+codes: 1 rows, hash bytes 32, longest life 00:10:00
+certificates: 3 rows, longest life 6 days 23:59:59.423356
+rows inspected: 19; rows with a private key: 0; rows with one of the 4 codes: 0
+audit actions: worker.enrolled=3, worker.enrollment_code_issued=4, worker.revoked=1
+
+## 9. the server log holds no credential
+log lines: 34
+credentials found in the log (passphrase, 5 codes, database passwords, session token, CA key lines, signing request, PEM): 0
+error lines: 0
+sample lines:
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:<port>","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":false}
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:<port>","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":true}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/workers","status":200,"durationMs":17}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"POST","route":"/v1/workers/enrollment-codes","status":201,"durationMs":12}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"POST","route":"/v1/workers/enrollment-codes","status":400,"durationMs":4}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"POST","route":"/v1/workers/enrollment-codes","status":400,"durationMs":4}
+exit 0

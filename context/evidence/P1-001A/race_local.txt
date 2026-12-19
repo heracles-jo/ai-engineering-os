@@ -1,0 +1,10 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	1.500s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	1.647s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.373s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	2.861s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.690s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	3.066s
+ok  	github.com/heracles-jo/ai-engineering-os/api	3.581s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	4.508s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	4.268s
+exit 0

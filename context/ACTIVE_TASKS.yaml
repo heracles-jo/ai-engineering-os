@@ -245,17 +245,20 @@
     {
       "id": "P1-001A",
       "title": "Worker enrollment와 인증서 발급·폐기",
-      "status": "IN_PROGRESS",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-005B"],
       "policies": ["POL-004", "POL-019"],
       "requirements": ["REQ-004", "REQ-019"],
       "acceptance_tests": ["AT-004", "AT-019"],
       "acceptance": "일회성 code 재사용·만료 거부, CSR로 단기 인증서 발급, 폐기된 인증서 거부. ADR-011 승인",
-      "expected_files": ["internal/enrollment/", "db/migrations/", "api/openapi/openapi.yaml", "docs/adr/ADR-011.md"],
+      "acceptance_result": "mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7, TZ=America/New_York와 -race로도), make contract-breaking exit 0, 보호 조건을 하나씩 뺀 변형 99건 모두 test가 검출(1차에서 드러난 test 공백 2건을 메운 뒤), 실제 binary smoke 통과. 폐기된 인증서의 접속 거부는 test가 띄운 mutual TLS 서버까지다(gateway는 P1-001B). reviewer agent 지적(결함 9, test 공백 9) 중 결함 7건 수정·공백 8건 추가, 나머지는 한계로 기록.",
+      "expected_files": ["internal/enrollment/", "internal/controlplane/workers.go", "cmd/controlplane/main.go", "db/migrations/00004_worker_enrollment.sql", "api/openapi/openapi.yaml", "docs/adr/ADR-011.md"],
       "estimated_cost": "0",
+      "evidence": "context/evidence/P1-001A/",
       "branch": "agent/P1-001A-1",
       "base_sha": "fdd9383",
-      "blocked_on": ["사용자: 내부 CA private key 보관 위치(D5) 결정"]
+      "blocked_on": ["사용자: ADR-011 승인과 PR merge 승인", "사용자: 구성원을 빼면 그 사람의 Worker를 폐기할지(ADR-011 승인받는 것 8번)"],
+      "note": "사용자 결정(2026-12-19): CA private key는 host의 0600 파일(D5), 인증서 7일(D7), 구성원은 자기 Worker만·owner와 admin은 tenant의 모든 Worker를 폐기(D8). 자체 검증과 같은 세션의 reviewer agent 검토만 있고 독립 검토는 없다"
     },
     {
       "id": "P1-001B",

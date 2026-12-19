@@ -1,0 +1,14 @@
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:53612
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.510s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.280s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.256s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	2.793s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.853s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	4.240s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.089s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.278s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.313s
+exit 0

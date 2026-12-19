@@ -13,6 +13,8 @@ func TestRolePolicy(t *testing.T) {
 		ProjectUpdate: {Owner: true, Admin: true, Member: false},
 		MemberManage:  {Owner: true, Admin: true, Member: false},
 		OwnerManage:   {Owner: true, Admin: false, Member: false},
+		WorkerEnroll:  {Owner: true, Admin: true, Member: true},
+		WorkerManage:  {Owner: true, Admin: true, Member: false},
 	}
 	if len(want) != len(grants) {
 		t.Fatalf("the test covers %d actions, the policy has %d", len(want), len(grants))

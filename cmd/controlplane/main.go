@@ -21,6 +21,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/db/migrations"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
@@ -33,6 +34,10 @@ const (
 	// appears in a process listing. They are never printed.
 	envAppDatabaseURL   = "AEOS_DATABASE_URL"       // application role (member of aeos_app)
 	envOwnerDatabaseURL = "AEOS_OWNER_DATABASE_URL" // migration owner role
+
+	// Directory of the CA that signs Worker certificates (ADR-011). A path,
+	// not a secret: the key inside is protected by its file mode.
+	envCADir = "AEOS_CA_DIR"
 )
 
 func main() {
@@ -49,7 +54,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd())
+	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd())
 	return root
 }
 
@@ -64,19 +69,92 @@ func newVersionCmd() *cobra.Command {
 	}
 }
 
+func newCACmd() *cobra.Command {
+	var dir string
+	cmd := &cobra.Command{
+		Use:   "ca",
+		Short: "Manage the internal CA that signs Worker certificates",
+		Long: "The CA lives in one directory on this host: ca.pem holds the CA certificate and\n" +
+			"its private key (mode 0600), trusted/ the certificates of earlier CAs. The\n" +
+			"private key is never printed and never stored anywhere else.",
+	}
+	cmd.PersistentFlags().StringVar(&dir, "ca-dir", os.Getenv(envCADir), "CA directory (default $"+envCADir+")")
+	requireDir := func() error {
+		if dir == "" {
+			return fmt.Errorf("--ca-dir or %s is required", envCADir)
+		}
+		return nil
+	}
+	describe := func(cmd *cobra.Command, ca *enrollment.Authority) {
+		fingerprint := ca.Fingerprint()
+		out := cmd.OutOrStdout()
+		fmt.Fprintf(out, "CA certificate SHA-256: %x\n", fingerprint)
+		fmt.Fprintf(out, "Valid until %s.\n", ca.NotAfter().Local().Format(time.RFC3339))
+	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "init",
+		Short: "Create the CA. Refuses if the directory already holds one",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			ca, err := enrollment.InitAuthority(dir, time.Now())
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "CA created in %s\n", dir)
+			describe(cmd, ca)
+			fmt.Fprintln(cmd.OutOrStdout(), "Back up ca.pem somewhere safe. Without it every Worker must enroll again.")
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "rotate",
+		Short: "Replace the CA. Stop the server first. Certificates of the old one stay valid until they expire",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			now := time.Now()
+			ca, err := enrollment.RotateAuthority(dir, now)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "CA replaced in %s\n", dir)
+			describe(cmd, ca)
+			fmt.Fprintln(out, "Start the server again now. A server that was running during the rotation keeps")
+			fmt.Fprintln(out, "signing with the old CA until it restarts.")
+			fmt.Fprintf(out, "The previous CA certificate is kept in trusted/. Remove it %s after that restart\n",
+				formatDays(enrollment.CertificateLifetime))
+			fmt.Fprintf(out, "(after %s if the server was stopped), then restart once more.\n",
+				now.Add(enrollment.CertificateLifetime).Local().Format(time.RFC3339))
+			return nil
+		},
+	})
+	return cmd
+}
+
+func formatDays(d time.Duration) string {
+	return fmt.Sprintf("%d days", int(d.Hours()/24))
+}
+
 func newServeCmd() *cobra.Command {
-	var addr, publicOrigin string
+	var addr, publicOrigin, caDir string
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the API (" + envAppDatabaseURL + " must be set)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return serve(cmd.Context(), addr, publicOrigin)
+			return serve(cmd.Context(), addr, publicOrigin, caDir)
 		},
 	}
 	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8080", "listen address")
 	cmd.Flags().StringVar(&publicOrigin, "public-origin", "",
 		"origin browsers use to reach this server, e.g. https://aeos.example; required unless listening on loopback")
+	cmd.Flags().StringVar(&caDir, "ca-dir", os.Getenv(envCADir),
+		"directory of the Worker CA (default $"+envCADir+"); without it Worker enrollment is off")
 	return cmd
 }
 
@@ -145,7 +223,7 @@ func requireEnv(name string) (string, error) {
 	return value, nil
 }
 
-func serve(ctx context.Context, addr, publicOrigin string) error {
+func serve(ctx context.Context, addr, publicOrigin, caDir string) error {
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
 	cookieSecure, err := controlplane.CookiePolicy(addr, publicOrigin)
@@ -168,11 +246,28 @@ func serve(ctx context.Context, addr, publicOrigin string) error {
 		return err
 	}
 
+	// Without a CA the enrollment paths are absent. A CA that cannot be
+	// loaded stops the server: it would otherwise run with enrollment
+	// silently off.
+	var workers controlplane.WorkerService
+	if caDir != "" {
+		ca, err := enrollment.LoadAuthority(caDir, time.Now())
+		if err != nil {
+			return err
+		}
+		service, err := enrollment.NewService(pool, ca, authz.RolePolicy{})
+		if err != nil {
+			return err
+		}
+		workers = service
+	}
+
 	srv := &http.Server{
 		Addr: addr,
 		Handler: controlplane.NewRouter(controlplane.Options{
 			Identity:     identities,
 			Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
+			Workers:      workers,
 			Policy:       authz.RolePolicy{},
 			Logger:       logger,
 			CookieSecure: cookieSecure,
@@ -185,7 +280,8 @@ func serve(ctx context.Context, addr, publicOrigin string) error {
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
-	logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure)
+	logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure,
+		"workerEnrollment", workers != nil)
 
 	select {
 	case err := <-errCh:
