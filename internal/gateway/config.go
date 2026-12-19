@@ -17,6 +17,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -182,7 +183,7 @@ func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc
 		return err
 	}
 	scopeID, ok := parseID(req.GetScopeId(), false)
-	if _, err := hex.DecodeString(req.GetGitCommit()); !ok || err != nil || len(req.GetGitCommit()) != 40 {
+	if !ok || !gitexec.IsObjectID(req.GetGitCommit()) {
 		return status.Error(codes.InvalidArgument, "scope_id is a UUID and git_commit a commit id")
 	}
 	pack, err := c.config.WorkerPack(ctx, p, scopeID, req.GetGitCommit())

@@ -23,6 +23,7 @@ type ConfigService interface {
 	Upload(ctx context.Context, s tenant.Scope, scopeID tenant.ID, bundle io.Reader) (configrepo.Staged, error)
 	Publish(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.PublishInput) (configrepo.Revision, bool, error)
 	ListRevisions(ctx context.Context, s tenant.Scope, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error)
+	WorkerStates(ctx context.Context, s tenant.Scope) (map[tenant.ID][]configrepo.WorkerState, error)
 }
 
 // An upload may take this long to arrive, and its answer may take as long

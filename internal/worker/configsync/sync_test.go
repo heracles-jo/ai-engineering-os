@@ -1,0 +1,501 @@
+package configsync
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
+)
+
+func TestAppliesTheHeadOfEachScope(t *testing.T) {
+	e := newEnv(t)
+	// Nothing published: nothing applied, and the Worker says so once.
+	e.mustOnce()
+	e.wantFiles(map[string]string{})
+	e.wantReport(e.personal, Report{})
+	e.wantReport(e.shared, Report{})
+	if n := len(e.plane.reports); n != 2 {
+		t.Fatalf("%d reports for two scopes with nothing in them", n)
+	}
+	e.mustOnce()
+	if n := len(e.plane.reports); n != 2 {
+		t.Fatalf("a look that changed nothing was reported: %d reports", n)
+	}
+
+	mine := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "{\"a\":1}\n", "notes.md": "mine\n"})
+	ours := e.plane.publish(e.shared, map[string]string{"codex/config.toml": "model = \"x\"\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/claude/settings.json": "{\"a\":1}\n",
+		"personal/notes.md":             "mine\n",
+		"shared/codex/config.toml":      "model = \"x\"\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: mine.ID})
+	e.wantReport(e.shared, Report{AppliedRevisionID: ours.ID})
+	if l := e.ledger(e.personal); l.Seq != 1 || l.GitCommit != mine.GitCommit || len(l.Files) != 2 {
+		t.Fatalf("the record of the personal scope: %+v", l)
+	}
+	// The manifest is the platform's and is not written to the directory.
+	if _, err := os.Stat(e.path("personal/.aeos")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the manifest's directory was written: %v", err)
+	}
+	if _, err := os.Stat(e.path("personal/" + tmpDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the staging directory was left behind: %v", err)
+	}
+
+	// The next revision changes one file, removes one and adds one. A
+	// directory that is left empty goes too.
+	next := e.plane.publish(e.personal, map[string]string{"notes.md": "mine, again\n", "agents/review.md": "review\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/notes.md":         "mine, again\n",
+		"personal/agents/review.md": "review\n",
+		"shared/codex/config.toml":  "model = \"x\"\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: next.ID})
+	for _, dir := range e.dirs() {
+		if dir == "personal/claude" {
+			t.Fatal("the directory a removed file left empty is still there")
+		}
+	}
+	// Each revision was fetched once.
+	if len(e.plane.fetched) != 3 {
+		t.Fatalf("fetched %d times for three revisions: %v", len(e.plane.fetched), e.plane.fetched)
+	}
+
+	// A Worker that starts again knows where it stands and fetches
+	// nothing, and says where it stands to the stream it is on now.
+	reports := len(e.plane.reports)
+	e.syncer = e.newSyncer()
+	e.mustOnce()
+	if len(e.plane.fetched) != 3 {
+		t.Fatal("a restart fetched a revision again")
+	}
+	if len(e.plane.reports) != reports+2 {
+		t.Fatalf("a restart reported %d times, want once for each scope", len(e.plane.reports)-reports)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: next.ID})
+}
+
+// What a person changed in the directory, and what the platform did not
+// put there, is never replaced or removed.
+func TestLeavesWhatWasChangedHere(t *testing.T) {
+	e := newEnv(t)
+	e.write("personal/local-only.md", "not the platform's\n")
+	e.write("personal/taken.md", "was here before\n")
+	first := e.plane.publish(e.personal, map[string]string{
+		"keep.md": "v1\n", "edit.md": "v1\n", "gone.md": "v1\n", "gone-edited.md": "v1\n", "taken.md": "the platform's\n",
+	})
+	e.mustOnce()
+	// A file that was there before the revision named it stays.
+	e.wantFiles(map[string]string{
+		"personal/local-only.md": "not the platform's\n", "personal/taken.md": "was here before\n",
+		"personal/keep.md": "v1\n", "personal/edit.md": "v1\n", "personal/gone.md": "v1\n", "personal/gone-edited.md": "v1\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 1})
+
+	e.write("personal/edit.md", "edited here\n")
+	e.write("personal/gone-edited.md", "edited here\n")
+	second := e.plane.publish(e.personal, map[string]string{
+		"keep.md": "v2\n", "edit.md": "v2\n", "taken.md": "the platform's\n", "new.md": "v2\n",
+	})
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/local-only.md":  "not the platform's\n",
+		"personal/taken.md":       "was here before\n",
+		"personal/keep.md":        "v2\n",
+		"personal/edit.md":        "edited here\n", // changed here: left
+		"personal/gone-edited.md": "edited here\n", // removed by the revision, changed here: left, the user's now
+		"personal/new.md":         "v2\n",
+	})
+	// taken.md and edit.md differ from the revision.
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2})
+	if l := e.ledger(e.personal); l.Drift != 2 {
+		t.Fatalf("the record says %d files differ", l.Drift)
+	}
+
+	// The way to drop a difference is to remove the file: the revision's
+	// is written at the next look.
+	e.remove("personal/edit.md")
+	e.remove("personal/taken.md")
+	e.remove("personal/keep.md")
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/local-only.md":  "not the platform's\n",
+		"personal/taken.md":       "the platform's\n",
+		"personal/keep.md":        "v2\n",
+		"personal/edit.md":        "v2\n",
+		"personal/gone-edited.md": "edited here\n",
+		"personal/new.md":         "v2\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+
+	// A file the revision dropped and nobody changed goes with a later
+	// revision; one that is the user's now is not looked at again.
+	third := e.plane.publish(e.personal, map[string]string{"keep.md": "v2\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/local-only.md": "not the platform's\n", "personal/gone-edited.md": "edited here\n", "personal/keep.md": "v2\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: third.ID})
+}
+
+// A revision is applied only as the Control Plane signed it.
+func TestRefusesWhatIsNotSigned(t *testing.T) {
+	other := spectest.NewAuthor(t)
+	for name, tt := range map[string]struct {
+		change func(e *env, head *Revision)
+		rule   string
+	}{
+		"another number": {func(_ *env, h *Revision) { h.Seq = 9; h.ParentID = spectest.ID('r', 77) }, "signature.invalid"},
+		"another commit": {func(e *env, h *Revision) {
+			h.GitCommit, _ = e.plane.author.Commit("", map[string]string{"x.md": "x\n"})
+		}, "signature.invalid"},
+		"another manifest hash":  {func(_ *env, h *Revision) { h.ManifestHash = strings.Repeat("ab", 32) }, "signature.invalid"},
+		"another revision id":    {func(_ *env, h *Revision) { h.ID = spectest.ID('r', 99) }, "signature.invalid"},
+		"another policy version": {func(_ *env, h *Revision) { h.PolicyVersion = "2" }, "signature.invalid"},
+		"a signature cut short":  {func(_ *env, h *Revision) { h.Signature = h.Signature[:32] }, "signature.invalid"},
+		"no signature":           {func(_ *env, h *Revision) { h.Signature = nil }, "signature.invalid"},
+		"a key that is not the Control Plane's": {func(e *env, h *Revision) {
+			h.KeyID = other.KeyID
+			h.Signature = other.Sign(e.plane.record(e.personal.ID, *h))
+		}, "signature.unknown_key"},
+		"a key under another key's name": {func(e *env, h *Revision) {
+			e.plane.keys[h.KeyID] = other.Public()
+			h.Signature = other.Sign(e.plane.record(e.personal.ID, *h))
+		}, "signature.unknown_key"},
+		"signed for another scope": {func(e *env, h *Revision) {
+			h.Signature = e.plane.author.Sign(e.plane.record(e.shared.ID, *h))
+		}, "signature.invalid"},
+		"signed for another tenant": {func(e *env, h *Revision) {
+			rec := e.plane.record(e.personal.ID, *h)
+			rec.TenantID = spectest.ID('t', 2)
+			h.Signature = e.plane.author.Sign(rec)
+		}, "signature.invalid"},
+		"a field with a line break in it": {func(e *env, h *Revision) {
+			h.PolicyVersion = "1\nseq:2"
+			e.plane.resign(e.personal)
+		}, "revision.malformed"},
+		"a commit id that is none": {func(e *env, h *Revision) {
+			h.GitCommit = "HEAD"
+			e.plane.resign(e.personal)
+		}, "revision.malformed"},
+		"a manifest hash in capitals": {func(e *env, h *Revision) {
+			h.ManifestHash = strings.ToUpper(h.ManifestHash)
+		}, "revision.malformed"},
+		"a first revision with a parent": {func(e *env, h *Revision) {
+			h.ParentID = spectest.ID('r', 5)
+			e.plane.resign(e.personal)
+		}, "revision.malformed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			tt.change(e, head)
+			if got := e.reason(e.personal); got != tt.rule {
+				t.Fatalf("refused for %q, want %s", got, tt.rule)
+			}
+			e.wantFiles(map[string]string{})
+			e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: tt.rule})
+			if len(e.plane.fetched) != 0 {
+				t.Fatal("a revision that is not signed was fetched")
+			}
+			// The refusal is remembered: the same head is not judged
+			// again, also after a restart.
+			e.syncer = e.newSyncer()
+			if got := e.reason(e.personal); got != tt.rule {
+				t.Fatalf("second look: refused for %q", got)
+			}
+			if len(e.plane.fetched) != 0 {
+				t.Fatal("a refused revision was fetched after a restart")
+			}
+			if l := e.ledger(e.personal); l.Refused == nil || l.Refused.RevisionID != head.ID || l.Refused.Reason != tt.rule {
+				t.Fatalf("the refusal is not in the record: %+v", l.Refused)
+			}
+		})
+	}
+}
+
+// The line of a scope only grows: an older revision shown again, or
+// another under the applied number, is refused though it is signed.
+func TestRefusesToGoBack(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+
+	e.personal.Head = &first
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: first.ID, Reason: "revision.older_than_applied"})
+
+	// Another revision under the number that is applied.
+	commit, hash := e.plane.author.Commit(first.GitCommit, map[string]string{"notes.md": "another v2\n"})
+	e.personal.Head = &first
+	fork := e.plane.head(e.personal, commit, hash)
+	if fork.Seq != second.Seq {
+		t.Fatalf("the test's fork has number %d", fork.Seq)
+	}
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: fork.ID, Reason: "revision.replaced"})
+
+	// The line goes on from what is applied: that is taken.
+	e.personal.Head = second
+	third := e.plane.publish(e.personal, map[string]string{"notes.md": "v3\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v3\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: third.ID})
+}
+
+// A Worker checks what a revision holds itself: it does not count on the
+// Control Plane having done so.
+func TestRefusesContentThatBreaksTheRules(t *testing.T) {
+	manifestOf := func(files map[string]string) spectest.Entry {
+		contents := map[string][]byte{}
+		for p, c := range files {
+			contents[p] = []byte(c)
+		}
+		raw, _ := configspec.BuildManifest(contents)
+		return spectest.Entry{Path: configspec.ManifestPath, Content: string(raw)}
+	}
+	plain := map[string]string{"notes.md": "v1\n"}
+	for name, tt := range map[string]struct {
+		entries []spectest.Entry
+		rule    string
+	}{
+		"a link":        {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Mode: "120000", Content: "/etc/passwd"}}, "tree.mode"},
+		"an executable": {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Mode: "100755", Content: "v1\n"}}, "tree.mode"},
+		"a submodule":   {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Mode: "160000"}}, "tree.mode"},
+		"a hidden file": {[]spectest.Entry{manifestOf(map[string]string{".ssh/config": "x\n"}), {Path: ".ssh/config", Content: "x\n"}}, "path.hidden"},
+		"a second file in the platform's directory": {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Content: "v1\n"}, {Path: ".aeos/other.json", Content: "{}\n"}}, "path.hidden"},
+		"a name with a space":                       {[]spectest.Entry{manifestOf(map[string]string{"my notes.md": "x\n"}), {Path: "my notes.md", Content: "x\n"}}, "path.charset"},
+		"a name Windows keeps":                      {[]spectest.Entry{manifestOf(map[string]string{"NUL.txt": "x\n"}), {Path: "NUL.txt", Content: "x\n"}}, "path.reserved"},
+		"a credential by its name":                  {[]spectest.Entry{manifestOf(map[string]string{"codex/auth.json": "{}\n"}), {Path: "codex/auth.json", Content: "{}\n"}}, "path.secret_name"},
+		"names that differ in case only": {[]spectest.Entry{
+			manifestOf(map[string]string{"Notes.md": "a\n", "notes.md": "b\n"}), {Path: "Notes.md", Content: "a\n"}, {Path: "notes.md", Content: "b\n"}}, "path.case_conflict"},
+		"no manifest":                               {[]spectest.Entry{{Path: "notes.md", Content: "v1\n"}}, "manifest.missing"},
+		"a file the manifest does not name":         {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Content: "v1\n"}, {Path: "extra.md", Content: "x\n"}}, "manifest.entries"},
+		"a file the manifest names is not there":    {[]spectest.Entry{manifestOf(map[string]string{"notes.md": "v1\n", "more.md": "x\n"}), {Path: "notes.md", Content: "v1\n"}}, "manifest.entries"},
+		"a file that is not what the manifest says": {[]spectest.Entry{manifestOf(plain), {Path: "notes.md", Content: "something else\n"}}, "manifest.hash_mismatch"},
+		"a manifest that is not JSON":               {[]spectest.Entry{{Path: configspec.ManifestPath, Content: "not json"}, {Path: "notes.md", Content: "v1\n"}}, "manifest.invalid"},
+		"a file larger than a file may be": {[]spectest.Entry{
+			manifestOf(map[string]string{"big.md": strings.Repeat("x", configspec.MaxFileBytes+1)}), {Path: "big.md", Content: strings.Repeat("x", configspec.MaxFileBytes+1)}}, "file.too_large"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			good := e.plane.publish(e.personal, map[string]string{"notes.md": "good\n"})
+			e.mustOnce()
+
+			commit := e.plane.author.CommitEntries(good.GitCommit, tt.entries)
+			// The Control Plane signs the hash of whatever manifest the
+			// commit has, so that only the content is at fault.
+			var hash [32]byte
+			for _, entry := range tt.entries {
+				if entry.Path == configspec.ManifestPath {
+					hash = sha256Sum(entry.Content)
+				}
+			}
+			bad := e.plane.head(e.personal, commit, hash)
+			if got := e.reason(e.personal); got != tt.rule {
+				t.Fatalf("refused for %q, want %s", got, tt.rule)
+			}
+			e.wantFiles(map[string]string{"personal/notes.md": "good\n"})
+			e.wantReport(e.personal, Report{AppliedRevisionID: good.ID, Failed: true, FailedRevisionID: bad.ID, Reason: tt.rule})
+			fetched := len(e.plane.fetched)
+			if got := e.reason(e.personal); got != tt.rule || len(e.plane.fetched) != fetched {
+				t.Fatalf("second look: refused for %q, fetched %d more times", got, len(e.plane.fetched)-fetched)
+			}
+
+			// A sound revision after it is applied.
+			next := e.plane.publish(e.personal, map[string]string{"notes.md": "good again\n"})
+			e.mustOnce()
+			e.wantFiles(map[string]string{"personal/notes.md": "good again\n"})
+			e.wantReport(e.personal, Report{AppliedRevisionID: next.ID})
+		})
+	}
+}
+
+func TestRefusesAManifestThatIsNotTheSignedOne(t *testing.T) {
+	e := newEnv(t)
+	commit, _ := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
+	head := e.plane.head(e.personal, commit, sha256Sum("another manifest"))
+	e.mustOnce()
+	e.wantFiles(map[string]string{})
+	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "manifest.not_the_signed_one"})
+}
+
+// What arrives as the pack is read before git reads it, and must hold the
+// commit that was asked for.
+func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
+	for name, tt := range map[string]struct {
+		pack func(e *env, good []byte) []byte
+		rule string
+	}{
+		"not a pack":         {func(*env, []byte) []byte { return []byte("not a pack at all") }, "pack.invalid"},
+		"nothing":            {func(*env, []byte) []byte { return nil }, "pack.invalid"},
+		"a pack cut short":   {func(_ *env, good []byte) []byte { return good[:len(good)-7] }, "pack.invalid"},
+		"bytes after a pack": {func(_ *env, good []byte) []byte { return append(append([]byte(nil), good...), "more"...) }, "pack.invalid"},
+		"a byte changed":     {func(_ *env, good []byte) []byte { b := append([]byte(nil), good...); b[len(b)/2] ^= 0x40; return b }, "pack.invalid"},
+		"the pack of another commit": {func(e *env, _ []byte) []byte {
+			other, _ := e.plane.author.Commit("", map[string]string{"other.md": "other\n"})
+			return e.plane.author.Pack(other)
+		}, "revision.missing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			e.plane.packs[head.GitCommit] = tt.pack(e, e.plane.packs[head.GitCommit])
+			if got := e.reason(e.personal); got != tt.rule {
+				t.Fatalf("refused for %q, want %s", got, tt.rule)
+			}
+			e.wantFiles(map[string]string{})
+			e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: tt.rule})
+		})
+	}
+}
+
+// A revision that cannot be fetched now is not refused for good: the
+// Worker asks again.
+func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
+	e := newEnv(t)
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.plane.fetchErr = errors.New("the network is down")
+	// What the Control Plane is told is a code, never the error's text.
+	e.mustOnce()
+	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "apply.failed"})
+	if l := e.ledger(e.personal); l.Refused != nil {
+		t.Fatalf("a failure of the network was remembered as a refusal: %+v", l.Refused)
+	}
+	e.plane.fetchErr = nil
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+}
+
+func TestAReportThatFailsIsSentAgain(t *testing.T) {
+	e := newEnv(t)
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.plane.reportErr = errors.New("the network is down")
+	if err := e.once(); err == nil {
+		t.Fatal("a look whose report failed returned no error")
+	}
+	// The revision is applied all the same.
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	e.plane.reportErr = nil
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+}
+
+func TestWithoutAConfigurationStore(t *testing.T) {
+	e := newEnv(t)
+	e.plane.listErr = ErrUnavailable
+	if err := e.once(); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("look: %v", err)
+	}
+	e.wantFiles(map[string]string{})
+}
+
+// A scope the Worker cannot place is not followed, and its id never
+// becomes a path.
+func TestScopesThatAreNotFollowed(t *testing.T) {
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	unknown := &Scope{ID: spectest.ID('s', 3), Kind: "project"}
+	e.plane.publish(unknown, map[string]string{"x.md": "x\n"})
+	second := &Scope{ID: spectest.ID('s', 4), Kind: "user"}
+	e.plane.publish(second, map[string]string{"second.md": "x\n"})
+	escaping := &Scope{ID: "../../../escape", Kind: "tenant"}
+	e.plane.scopes = []*Scope{escaping, unknown, e.personal, second}
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	entries, err := os.ReadDir(filepath.Join(e.stateDir, ledgerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != e.personal.ID {
+		t.Fatalf("records were made for %d scopes", len(entries))
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(e.stateDir), "escape")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a scope id was used as a path: %v", err)
+	}
+}
+
+func TestNewRequiresItsDirectories(t *testing.T) {
+	e := newEnv(t)
+	for name, o := range map[string]Options{
+		"no source":              {StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant},
+		"no state directory":     {SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: e.plane},
+		"no directory":           {StateDir: e.stateDir, TenantID: e.plane.tenant, Source: e.plane},
+		"a tenant that is no id": {StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: "tenant", Source: e.plane},
+	} {
+		if _, err := New(o); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// The directory to apply to may not be a link.
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	if _, err := New(Options{StateDir: e.stateDir, SyncDir: link, TenantID: e.plane.tenant, Source: e.plane}); err == nil {
+		t.Error("a link was accepted as the directory to apply to")
+	}
+}
+
+func TestReadStatus(t *testing.T) {
+	e := newEnv(t)
+	if got, err := ReadStatus(t.TempDir()); err != nil || got != nil {
+		t.Fatalf("a Worker that never followed anything: %v, %v", got, err)
+	}
+	e.plane.publish(e.personal, map[string]string{"a.md": "a\n", "b.md": "b\n"})
+	e.plane.publish(e.shared, map[string]string{"c.md": "c\n"})
+	e.mustOnce()
+	e.write("personal/a.md", "changed here\n")
+	commit, _ := e.plane.author.Commit(e.shared.Head.GitCommit, map[string]string{"c.md": "c2\n"})
+	e.plane.head(e.shared, commit, sha256Sum("not its manifest"))
+	_ = e.once()
+	got, err := ReadStatus(e.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ScopeStatus{
+		{ScopeID: e.personal.ID, Name: "personal", Seq: 1, Files: 2, Drift: 1},
+		{ScopeID: e.shared.ID, Name: "shared", Seq: 1, Files: 1, RefusedReason: "manifest.not_the_signed_one"},
+	}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("status:\n got  %+v\n want %+v", got, want)
+	}
+}
+
+func TestRunStopsWithItsContext(t *testing.T) {
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.syncer.Run(ctx)
+	}()
+	deadline := make(chan struct{})
+	go func() {
+		defer close(deadline)
+		for i := 0; i < 500; i++ {
+			if _, err := os.Stat(e.path("personal/notes.md")); err == nil {
+				return
+			}
+			sleep()
+		}
+	}()
+	<-deadline
+	cancel()
+	<-done
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+}

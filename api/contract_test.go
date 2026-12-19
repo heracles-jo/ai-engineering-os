@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -504,20 +506,80 @@ func TestOpenAPISchemasAreTypedAndCarryNoCredentials(t *testing.T) {
 // The worker stream carries references and leases. A field that could hold a
 // command line, environment or credential would turn it into remote execution.
 func TestWorkerProtocolCarriesNoCommandOrSecret(t *testing.T) {
-	proto, err := os.ReadFile("protobuf/engineering/worker/v1/worker.proto")
+	field := regexp.MustCompile(`(?m)^\s*(?:repeated\s+)?[\w.]+\s+(\w+)\s*=\s*\d+;`)
+	forbidden := regexp.MustCompile(`(?i)(command|cmd|shell|script|args|env|secret|passw|token|api_?key|private_?key)`)
+	for _, file := range workerProtos(t) {
+		proto, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := field.FindAllSubmatch(proto, -1)
+		if len(fields) < 20 {
+			t.Fatalf("%s: found only %d fields; the field pattern no longer matches the file", file, len(fields))
+		}
+		for _, m := range fields {
+			if name := string(m[1]); forbidden.MatchString(name) {
+				t.Errorf("%s: field %q could carry a command or a credential", file, name)
+			}
+		}
+	}
+}
+
+// workerProtos returns every file of the Worker protocol: a file added to
+// the package is held to its rules without anyone listing it here.
+func workerProtos(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob("protobuf/engineering/worker/v1/*.proto")
 	if err != nil {
 		t.Fatal(err)
 	}
-	field := regexp.MustCompile(`(?m)^\s*(?:repeated\s+)?[\w.]+\s+(\w+)\s*=\s*\d+;`)
-	forbidden := regexp.MustCompile(`(?i)(command|cmd|shell|script|args|env|secret|passw|token|api_?key|private_?key)`)
-	fields := field.FindAllSubmatch(proto, -1)
-	if len(fields) < 20 {
-		t.Fatalf("found only %d fields; the field pattern no longer matches the file", len(fields))
+	if len(files) != 2 {
+		t.Fatalf("the Worker protocol has %d files, want worker.proto and config.proto: %v", len(files), files)
 	}
-	for _, m := range fields {
-		if name := string(m[1]); forbidden.MatchString(name) {
-			t.Errorf("worker.proto: field %q could carry a command or a credential", name)
+	return files
+}
+
+// A Worker reads configuration and says where it stands (ADR-015). It
+// cannot send a revision or any content over this service: the only bytes
+// it receives are a pack, and the only bytes in the whole file besides are
+// a signature and a public key.
+func TestWorkerConfigIsReadAndReport(t *testing.T) {
+	proto, err := os.ReadFile("protobuf/engineering/worker/v1/config.proto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rpc := regexp.MustCompile(`(?m)^\s*rpc\s+(\w+)\((stream\s+)?(\w+)\)\s+returns\s+\((stream\s+)?(\w+)\)`)
+	got := map[string]string{}
+	for _, m := range rpc.FindAllSubmatch(proto, -1) {
+		if len(m[2]) > 0 {
+			t.Errorf("%s takes a stream from the Worker", m[1])
 		}
+		got[string(m[1])] = string(m[3]) + " -> " + string(m[4]) + string(m[5])
+	}
+	want := map[string]string{
+		"ListConfig":   "ListConfigRequest -> ListConfigResponse",
+		"FetchConfig":  "FetchConfigRequest -> stream FetchConfigResponse",
+		"ReportConfig": "ReportConfigRequest -> ReportConfigResponse",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("WorkerConfig = %v\nwant         %v", got, want)
+	}
+	message := regexp.MustCompile(`(?ms)^message\s+(\w+)\s*\{(.*?)^\}`)
+	bytesField := regexp.MustCompile(`(?m)^\s*bytes\s+(\w+)\s*=`)
+	holds := map[string]bool{}
+	for _, m := range message.FindAllSubmatch(proto, -1) {
+		for _, f := range bytesField.FindAllSubmatch(m[2], -1) {
+			holds[string(m[1])+"."+string(f[1])] = true
+		}
+		// Every request names the Worker's scope, which the gateway
+		// holds against the certificate.
+		if name := string(m[1]); strings.HasSuffix(name, "Request") && !bytes.Contains(m[2], []byte("Scope scope = 1;")) {
+			t.Errorf("%s does not carry the Worker's scope as field 1", name)
+		}
+	}
+	wantBytes := map[string]bool{"ConfigRevision.signature": true, "ConfigSigningKey.public_key": true, "FetchConfigResponse.pack": true}
+	if !reflect.DeepEqual(holds, wantBytes) {
+		t.Fatalf("bytes fields = %v, want %v", holds, wantBytes)
 	}
 }
 

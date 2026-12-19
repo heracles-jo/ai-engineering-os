@@ -1,0 +1,156 @@
+package configsync
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// outside makes a directory that is not under the directory configuration
+// is applied to, with one file in it.
+func outside(t *testing.T) (dir, file string) {
+	t.Helper()
+	dir = t.TempDir()
+	file = filepath.Join(dir, "target.md")
+	if err := os.WriteFile(file, []byte("outside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir, file
+}
+
+func link(t *testing.T, target, at string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, at); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+}
+
+func wantOutside(t *testing.T, dir string, want map[string]string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != len(want) {
+		t.Fatalf("the directory outside holds %d entries, want %d", len(entries), len(want))
+	}
+	for name, content := range want {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || string(raw) != content {
+			t.Fatalf("%s outside: %q, %v", name, raw, err)
+		}
+	}
+}
+
+// Nothing is written, replaced or removed through a link, wherever it
+// points: what is behind a link is not the platform's.
+func TestNothingIsDoneThroughALink(t *testing.T) {
+	t.Run("a link where a file goes", func(t *testing.T) {
+		e := newEnv(t)
+		dir, file := outside(t)
+		link(t, file, e.path("personal/notes.md"))
+		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "other.md": "v1\n"})
+		e.mustOnce()
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		e.wantFiles(map[string]string{"personal/notes.md": "-> " + file, "personal/other.md": "v1\n"})
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1})
+	})
+	t.Run("a link where a directory goes", func(t *testing.T) {
+		for name, inside := range map[string]bool{"to outside": false, "to another directory of the scope": true} {
+			t.Run(name, func(t *testing.T) {
+				e := newEnv(t)
+				dir, _ := outside(t)
+				if inside {
+					dir = e.path("personal/elsewhere")
+					if err := os.MkdirAll(dir, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(dir, "target.md"), []byte("outside\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				link(t, dir, e.path("personal/claude"))
+				head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "{}\n", "claude/deep/more.md": "x\n", "other.md": "v1\n"})
+				e.mustOnce()
+				wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+				e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2})
+			})
+		}
+	})
+	t.Run("a directory of the revision replaced by a link", func(t *testing.T) {
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"claude/settings.json": "v1\n", "claude/gone.md": "v1\n"})
+		e.mustOnce()
+		// The directory outside holds the same files, byte for byte: by
+		// content alone they would pass for the platform's.
+		dir := t.TempDir()
+		for name, content := range map[string]string{"settings.json": "v1\n", "gone.md": "v1\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.RemoveAll(e.path("personal/claude")); err != nil {
+			t.Fatal(err)
+		}
+		link(t, dir, e.path("personal/claude"))
+		head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "v2\n"})
+		e.mustOnce()
+		wantOutside(t, dir, map[string]string{"settings.json": "v1\n", "gone.md": "v1\n"})
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1})
+	})
+	t.Run("a file of the revision replaced by a link to its own content", func(t *testing.T) {
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "gone.md": "outside\n"})
+		e.mustOnce()
+		dir, file := outside(t)
+		e.remove("personal/gone.md")
+		link(t, file, e.path("personal/gone.md"))
+		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+		e.mustOnce()
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		e.wantFiles(map[string]string{"personal/notes.md": "v2\n", "personal/gone.md": "-> " + file})
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	})
+	t.Run("the staging directory is a link", func(t *testing.T) {
+		e := newEnv(t)
+		dir, _ := outside(t)
+		link(t, dir, e.path("personal/"+tmpDir))
+		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+		e.mustOnce()
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	})
+	t.Run("the directory of the scope is a link", func(t *testing.T) {
+		e := newEnv(t)
+		dir, _ := outside(t)
+		link(t, dir, e.path("personal"))
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+		shared := e.plane.publish(e.shared, map[string]string{"ours.md": "v1\n"})
+		if err := e.once(); err == nil {
+			t.Fatal("a scope whose directory is a link was followed")
+		}
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		// The other scope is followed all the same.
+		e.wantReport(e.shared, Report{AppliedRevisionID: shared.ID})
+		if l := e.ledger(e.personal); l.RevisionID != "" {
+			t.Fatal("the record says a revision was applied")
+		}
+	})
+}
+
+// What is in the way of a file and is no file is left as it is.
+func TestADirectoryWhereAFileGoes(t *testing.T) {
+	e := newEnv(t)
+	e.write("personal/notes.md/inner.md", "mine\n")
+	e.write("personal/dir", "a file where a directory goes\n")
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "dir/file.md": "v1\n", "ok.md": "v1\n"})
+	e.mustOnce()
+	e.wantFiles(map[string]string{
+		"personal/notes.md/inner.md": "mine\n", "personal/dir": "a file where a directory goes\n", "personal/ok.md": "v1\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2})
+}

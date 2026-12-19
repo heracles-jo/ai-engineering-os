@@ -66,13 +66,19 @@ func start(t *testing.T, api http.Handler) *harness {
 // minBeat. The other tests send theirs as fast as they like.
 func startWith(t *testing.T, api http.Handler, minBeat time.Duration) *harness {
 	t.Helper()
+	return startConfig(t, api, minBeat, nil)
+}
+
+// startConfig starts a gateway with a configuration store, or with none.
+func startConfig(t *testing.T, api http.Handler, minBeat time.Duration, config Config) *harness {
+	t.Helper()
 	h := &harness{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, logs: &syncBuffer{}}
 	var err error
 	if h.id, err = InitIdentity(caDir(t), testNow); err != nil {
 		t.Fatal(err)
 	}
 	gw, err := New(Options{
-		Registry: h.reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: minBeat,
+		Registry: h.reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: minBeat, Config: config,
 		Logger: slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
