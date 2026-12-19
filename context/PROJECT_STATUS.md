@@ -22,4 +22,5 @@
 - 2026-12-19: 사용자가 PR #9(P1-005A, `f64c08c`)를 merge했다. P1-005A DONE, ADR-010 승인. main CI 통과.
 - 2026-12-19: 사용자 결정 — 역할 판단은 Go 코드로 하고 OPA는 P3에서 다시 본다, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다.
 - 2026-12-19: **P1-005B IN_REVIEW** ([PR #10](https://github.com/heracles-jo/ai-engineering-os/pull/10), CI 통과). [ADR-012](../docs/adr/ADR-012.md)(제안). tenant 목록·조직 생성·tenant 전환·project 목록/생성/조회 API(OpenAPI 0.4.0, 구현된 operation 10개), 역할 표(`internal/authz`), `Idempotency-Key` 저장소(24시간), 마지막 owner를 지키는 DB trigger(migration 00003), `make contract-breaking`에 REST 호환성 검사(oasdiff v1.46.0). AT-001과 AT-019는 API 계층까지 증명했고 상태는 `PARTIAL` 그대로다. [증거](evidence/P1-005B/README.md). 독립 검토 없음.
-- 다음: 사용자가 ADR-012를 승인하고 PR을 merge하면 P1-001A (Worker enrollment와 인증서, ADR-011).
+- 2026-12-19: 사용자가 PR #10(P1-005B, `fdd9383`)을 merge했다. P1-005B DONE, ADR-012 승인.
+- 다음: P1-001A (Worker enrollment와 인증서, ADR-011). 시작 전에 내부 CA private key 보관 위치(D5)를 사용자에게 묻는다.

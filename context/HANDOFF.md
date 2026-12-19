@@ -1,13 +1,14 @@
-# 인계 — 2026-12-19, P1-005B 검토 대기
+# 인계 — 2026-12-19, P1-001A 시작 전 결정 대기
 
 ## 지금 상태
-- main은 `f64c08c`(PR #9, P1-005A).
-- **P1-005B IN_REVIEW**: [PR #10](https://github.com/heracles-jo/ai-engineering-os/pull/10), branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. [ADR-012](../docs/adr/ADR-012.md)는 "제안"이다. **사용자가 ADR-012를 승인하고 PR을 merge해야 끝난다.** merge는 사용자 명시 승인 후에만 한다.
+- main은 `fdd9383`(PR #10, P1-005B). 사용자가 merge했고 ADR-012는 승인되었다.
+- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 코드는 아직 없다. 이 branch의 첫 commit은 PR #10 merge 뒤에 남은 승인 기록이다.
+- **사용자 결정 대기**: 내부 CA private key를 어디에 둘지(D5).
 - 사용자 결정 (2026-12-19): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지.
 - 사용자 결정 (2026-12-19, 이전): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-005B (IN_REVIEW)
+## P1-005B (DONE)
 - 추가: `db/migrations/00003_tenant_api.sql`(idempotency_keys, 마지막 owner trigger, membership은 역할 column만 UPDATE), `internal/authz/`(역할 표), `internal/tenant/service.go`(project·조직·idempotency), `internal/tenant/members.go`(역할 변경·제거), `internal/controlplane/tenants.go`(handler), `scripts/rest-breaking.sh`, `scripts/openapi_implemented.py`, 테스트 파일들, `docs/adr/ADR-012.md`, `context/evidence/P1-005B/`.
 - 수정: `internal/identity/identity.go`(`SwitchTenant`), `internal/controlplane/router.go`·`auth.go`(route 6개, 오류 mapping, **401이 cookie를 지우지 않게 됨**), `cmd/controlplane/main.go`, `api/openapi/openapi.yaml`(0.4.0, `x-implemented-tags`), `api/contract_test.go`, `api/CONTRACTS.md`, `Makefile`·`ci.yml`(`contract-breaking`에 REST 검사), `internal/testdb/testdb.go`(`AddLocalUser`), `docs/security/THREAT_MODEL.md`, `evals/CASES.json`(AT-001·AT-019 증거 추가, 상태는 PARTIAL 그대로).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-005B/README.md)):
