@@ -32,8 +32,9 @@ Worker 쪽 테스트(`internal/worker`)는 가짜 Control Plane에 붙는데, �
 | 변형 검사 (보호 조건을 하나씩 망가뜨림) | 132개 모두 검출(본 실행 130개 + 잘못 쓴 변형 2개를 고친 추가 실행), 원본 복원 확인 | [mutation_check.txt](mutation_check.txt) |
 | 실제 binary smoke (`ca init` → `gateway init` → serve → Worker 2개 등록·접속 → 폐기 → 서버 재시작 → `gateway rotate` → `trust-server`) | exit 0 | [smoke_local.txt](smoke_local.txt) |
 | vacuum lint (`make contract-check`에 포함) | 100/100 | make_check_local.txt |
+| CI run 50499372487 (commit `1e63aea`) | Linux amd64 success (`make check`, `make test-integration`, `make contract-breaking`), macOS arm64 success | GitHub Actions |
 
-변형 검사를 뺀 나머지는 검토 지적을 고친 뒤의 최종 소스에서 돌린 결과다. 변형 검사의 본 실행도 최종 소스에서 돌렸다. CI 결과는 PR에 있다(HANDOFF에 적는다).
+변형 검사를 뺀 나머지는 검토 지적을 고친 뒤의 최종 소스에서 돌린 결과다. 변형 검사의 본 실행도 최종 소스에서 돌렸다.
 
 ### 실제 binary smoke에서 본 것
 `bin/controlplane`과 `bin/worker`를 실제로 띄웠다. Worker key는 `--key-storage file`로 임시 directory에 뒀다(사용자의 login keychain을 건드리지 않는다).

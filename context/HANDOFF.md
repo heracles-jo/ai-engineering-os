@@ -2,7 +2,7 @@
 
 ## 지금 상태
 - main은 `443825d`(PR #11, P1-001A). main의 CI run 50482674829는 success다.
-- **P1-001B** (Worker mTLS stream과 heartbeat): branch `agent/P1-001B-1`, worktree `.claude/worktrees/P1-001B-1`, base `443825d`. **IN_REVIEW**: 구현과 검증이 끝났고 PR의 사용자 검토와 [ADR-013](../docs/adr/ADR-013.md)(제안) 승인을 기다린다. merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-001B** (Worker mTLS stream과 heartbeat): branch `agent/P1-001B-1`, worktree `.claude/worktrees/P1-001B-1`, base `443825d`. **IN_REVIEW**: [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12). 구현과 검증이 끝났고 PR의 사용자 검토와 [ADR-013](../docs/adr/ADR-013.md)(제안) 승인을 기다린다. merge는 사용자의 명시 승인 뒤에만 한다.
 - 사용자 결정 (2026-12-19, P1-001B): Worker가 Control Plane을 확인하는 방법은 둘 다 지원, task는 둘로 나눈다(P1-001D가 새로 생겼다: 재접속 replay와 인증서 자동 갱신).
 - 승인을 받아야 하는 것은 ADR-013의 "승인받는 것" 11개다. 특히 처음 설계에 없던 `aeos-worker trust-server` 명령(3번)과 한계 25개.
 - 사용자 결정 (2026-12-19, 이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
@@ -22,6 +22,7 @@
   - smoke가 찾은 결함 1건: 서버가 멈출 때 접속 기록을 닫지 못했다. 고쳤다(`Drain`).
   - reviewer agent(같은 세션, 독립 검토 아님): 인증 우회 없음, critical·high 없음, 결함 8건(medium 2). 6건 수정(등록 뒤 기록 실패 때의 정리와 옛 등록 보존, heartbeat 빈도 제한, listener 오류 log, 종료 시간, proxy, Hello 전 종료), 1건은 결함이 아님을 Go 소스로 확인, 나머지는 ADR-013의 한계로 기록. 테스트 6개 추가.
   - 흔들리는 통합 테스트 1건을 찾아 고쳤다(테스트의 heartbeat 간격이 너무 짧았다). 제품 코드의 문제는 아니었다.
+  - CI run 50499372487 (commit `1e63aea`): Linux amd64 `make check`·`make test-integration`·`make contract-breaking` success(2분 49초), macOS arm64 `make go-check` success(46초).
 - 미검증·한계 (자세한 것은 ADR-013의 "한계" 25개):
   - **인증서 갱신이 없다.** Worker는 7일마다 새 code로 다시 등록한다(P1-001D).
   - **Linux에서 binary를 실행하지 않았다.** 두 PC·NAT 연결도 하지 않았다. 그래서 AT-004와 AT-028은 PARTIAL이다.

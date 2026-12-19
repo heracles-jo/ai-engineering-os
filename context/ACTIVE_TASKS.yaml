@@ -276,6 +276,7 @@
       "evidence": "context/evidence/P1-001B/",
       "branch": "agent/P1-001B-1",
       "base_sha": "443825d",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/12",
       "note": "사용자 결정(2026-12-19): Worker가 Control Plane을 확인하는 방법은 둘 다 지원(운영자 인증서는 시스템 root로, gateway가 만든 인증서는 fingerprint로), task는 둘로 나눈다(P1-001D). 처음 설계에 없던 aeos-worker trust-server 명령을 넣었다(ADR-013 승인 항목 3번). 자체 검증과 같은 세션의 reviewer agent 검토만 있고 독립 검토는 없다"
     },
     {
