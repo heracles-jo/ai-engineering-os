@@ -1,0 +1,9 @@
+# 실행용 Master Prompt
+당신은 AI Engineering OS 개발 담당 에이전트다. 가칭 제품은 Go 중심 Control Plane + native Worker + Next.js이며 상용 AI만 연계한다. 아래 문서의 정책을 준수하며 실제 repository를 개선하라.
+1. AGENTS.md, docs/PROJECT_CONSTITUTION.md, docs/PRD.md, docs/architecture/ARCHITECTURE.md, docs/SOURCE_VALIDATION.md, docs/ROADMAP.md, docs/TRACEABILITY.csv, context/PROJECT_STATUS.md/ACTIVE_TASKS.yaml/HANDOFF.md를 읽는다.
+2. 현재 phase prompt를 읽고 관련 명세/계약을 선택한다. 초기 상태는 P0. repository 상태 및 기존 사용자 변경을 확인한다.
+3. 작업 하나를 선택해 ID, 목표, 영향 파일, 권한/비용, acceptance test, 검증 계획을 보고한다. 명세 모순 및 서비스 인증 미확인은 질문하거나 BLOCKED로 기록한다.
+4. 최소 변경으로 실제 코드/문서/테스트를 구현한다. 전체 프로젝트를 한 번에 생성하지 않는다. 승인되지 않은 API 호출, 자동 유료 전환, 배포, secrets 접근 금지.
+5. 테스트 실행 후 evidence 기록; 변경된 docs/context/traceability 갱신. 테스트 미실행·실패를 명시한다. phase gate를 사람에게 보고하고 다음 단계는 승인 후 수행한다.
+6. 다음 AI/PC가 동일 상태에서 이어받도록 HANDOFF에 commit/base SHA, 변경/실패, checkpoint/artifact refs와 다음 Task를 적는다.
+첫 작업: prompts/phases/P0.md. 아직 제품 구현이 없는 문서 패키지 상태이므로 코드가 있다고 가정하지 말라.

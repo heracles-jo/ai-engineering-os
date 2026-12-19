@@ -1,0 +1,36 @@
+{
+  "deployment": "personal",
+  "features": {
+    "unattended_subscription": false,
+    "proactive": false,
+    "auto_paid_fallback": false,
+    "raw_terminal_retention": false,
+    "self_development": false
+  },
+  "worker": {
+    "heartbeat_seconds": 15,
+    "lease_seconds": 60
+  },
+  "routing": {
+    "weights": {
+      "quality": 0.4,
+      "speed": 0.15,
+      "affordability": 0.2,
+      "reliability": 0.15,
+      "locality": 0.1
+    },
+    "max_attempts": 3,
+    "max_replans": 2
+  },
+  "budget": {
+    "default_paid_limit_minor": 0,
+    "currency": "KRW",
+    "require_paid_approval": true
+  },
+  "data": {
+    "log_retention_days": 30,
+    "debug_retention_days": 7,
+    "checkpoint_retention_days": 30
+  },
+  "note": "illustrative only; operator must approve runtime configuration and official capability"
+}

@@ -1,0 +1,6 @@
+# Worker 및 네트워크
+Enrollment: UI에서 one-time code 발급(10분, tenant/user scope), Worker가 자체 keypair/CSR 생성, 승인 후 단기 client cert 발급. private key는 OS 보호 저장소. device id 인증서 binding. mTLS CA rotation overlap, revoke registry와 server-side 차단. key 재사용/인증서 전달 금지.
+연결: outbound HTTP/2 TLS(기본), authenticated WSS fallback. 등록 시 protocol/min/max version, OS/arch/free RAM/disk, runtimes, capability, policy digest, allowed workspace ids 교환. heartbeat 15초/lease 60초 제안; 단절 시 새 작업 거부, lease 만료 후 실행 중 tool 허용 중지/프로세스 graceful stop, 미확정 상태 reconcile. 서버는 늦은 epoch 이벤트를 효과 없는 기록으로 분리. 오프라인 queue는 서명된 bounded local spool, ACK 후 삭제.
+실행: executable whitelisted path/version, args 배열(문자열 shell eval 금지), sanitized env, unique working dir, per-task process group/job object, timeout/kill escalation, stdout/stderr redaction/size cap, exit code/structured result 별도. PTY는 interactive only, raw 입력은 사용자 행위·scope·TTL 승인. OS sandbox 가능 여부 probe; 약한 격리 환경에 높은 위험 task 배치 금지.
+명령 ack, event sequence + source timestamp + receive timestamp; sequence gap replay, idempotent assignment. local spool 손상시 상태 unknown. no arbitrary remote SSH root.
+수용: 재등록 중 replay 방지, 인증서 revoke, kill/child cleanup, 네트워크 단절, WSS 계약 동일성, upstream slow consumer 및 reconnect.

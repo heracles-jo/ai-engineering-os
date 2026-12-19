@@ -1,0 +1,272 @@
+[
+  {
+    "id": "AT-001",
+    "policy_id": "POL-001",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "개인 설치 후 별도 조직 활성화 시 개인 데이터가 노출되지 않는다",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-002",
+    "policy_id": "POL-002",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "로컬 설치와 별도 Worker 연결, 설정 기반 배포 검증",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-003",
+    "policy_id": "POL-003",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "저장소 Adapter 시험 및 파생 인덱스 재구축",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-004",
+    "policy_id": "POL-004",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-005",
+    "policy_id": "POL-005",
+    "phase": "P2",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "OAuth 원문이 중앙·로그·Git에 없고 인증 미지원 실행 차단",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-006",
+    "policy_id": "POL-006",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "제약 충족 후보만 배치하고 평가 실패 시 대안 제안",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-007",
+    "policy_id": "POL-007",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "동시 작업 충돌 격리, 경로·symlink 탈출 거부",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-008",
+    "policy_id": "POL-008",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-009",
+    "policy_id": "POL-009",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "임시 팀 해체 후 결과/기억 유지 및 권한 폐기",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-010",
+    "policy_id": "POL-010",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "동적 재계획에도 DAG 순환·중복 부작용 없음",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-011",
+    "policy_id": "POL-011",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "고위험 작업 승인 없이는 실행 불가",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-012",
+    "policy_id": "POL-012",
+    "phase": "P2",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "서로 다른 어댑터가 동일 계약 및 중단 semantics 통과",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-013",
+    "policy_id": "POL-013",
+    "phase": "P4",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "기억 검색 출처 표시 및 tenant 필터 검증",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-014",
+    "policy_id": "POL-014",
+    "phase": "P4",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "원본 갱신시 파생 지식 stale 표기/재생성",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-015",
+    "policy_id": "POL-015",
+    "phase": "P6",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "회귀 후보는 승격 거부, 안정 버전 복원",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-016",
+    "policy_id": "POL-016",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "정책 위반 또는 테스트 실패 결과 merge 차단",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-017",
+    "policy_id": "POL-017",
+    "phase": "P6",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "idle 상태 LLM 호출 없음, 중지·예산 초과 처리",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-018",
+    "policy_id": "POL-018",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "Worker kill 후 새 attempt, 같은 부작용 두 번 실행하지 않음",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-019",
+    "policy_id": "POL-019",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "권한 위조·교차 tenant·secret 전송 모두 거부",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-020",
+    "policy_id": "POL-020",
+    "phase": "P3",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "budget reservation 충돌 방지 및 무단 과금 금지",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-021",
+    "policy_id": "POL-021",
+    "phase": "P5",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "독립 리뷰/CI 없이 보호 브랜치 merge 차단",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-022",
+    "policy_id": "POL-022",
+    "phase": "P2",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-023",
+    "policy_id": "POL-023",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "작업 이벤트 재접속 재생 및 승인/중단 UI 검증",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-024",
+    "policy_id": "POL-024",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "Trace로 실행-판단-평가 연결, secret redaction",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-025",
+    "policy_id": "POL-025",
+    "phase": "P1",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-026",
+    "policy_id": "POL-026",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "다중 테넌트 접근 테스트와 독립 백업 복원",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-027",
+    "policy_id": "POL-027",
+    "phase": "P5",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "관리자 gate 변경 불가, 독립 복구 도구 검증",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-028",
+    "policy_id": "POL-028",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "핵심 모듈의 독립 계약, macOS/Linux 빌드 및 smoke",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-029",
+    "policy_id": "POL-029",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "Phase gate 미충족 시 다음 단계 착수 금지",
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  {
+    "id": "AT-030",
+    "policy_id": "POL-030",
+    "phase": "P0",
+    "given": "격리된 테스트 환경과 승인된 fixture",
+    "acceptance": "모든 정책 ID가 명세 및 검증 케이스에 대응",
+    "status": "NOT_RUN",
+    "evidence": []
+  }
+]

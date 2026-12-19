@@ -1,0 +1,302 @@
+[
+  {
+    "id": "POL-001",
+    "name": "개인용으로 시작하고 기업용으로 확장",
+    "requirement": "개인 기본 Tenant를 자동 생성하고 기업 조직 및 권한 경계를 최초 스키마에 반영",
+    "first_phase": "P0",
+    "spec": "TENANT",
+    "acceptance": "개인 설치 후 별도 조직 활성화 시 개인 데이터가 노출되지 않는다",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-002",
+    "name": "Hybrid Deployment",
+    "requirement": "Compose Control Plane + Native Worker, 기업 Helm/Kubernetes 선택; 외부 의존성 옵션화",
+    "first_phase": "P1",
+    "spec": "DEPLOY",
+    "acceptance": "로컬 설치와 별도 Worker 연결, 설정 기반 배포 검증",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-003",
+    "name": "전문 저장소 분리 구성",
+    "requirement": "PostgreSQL 원본 상태, Git 설정, Object 원문; Neo4j/Qdrant/Redis 및 분석 저장소는 단계적으로 도입",
+    "first_phase": "P0",
+    "spec": "DATA",
+    "acceptance": "저장소 Adapter 시험 및 파생 인덱스 재구축",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-004",
+    "name": "Hybrid Network",
+    "requirement": "Worker outbound mTLS 스트림, LAN/VPN/원격; 인증된 WS fallback",
+    "first_phase": "P1",
+    "spec": "WORKER",
+    "acceptance": "NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-005",
+    "name": "정책 기반 통합 인증 프로필 관리",
+    "requirement": "OAuth 공식 로그인 로컬 보존, API key vault reference, 지원 매트릭스; 무단 전환 금지",
+    "first_phase": "P2",
+    "spec": "RUNTIME",
+    "acceptance": "OAuth 원문이 중앙·로그·Git에 없고 인증 미지원 실행 차단",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-006",
+    "name": "Adaptive Optimization",
+    "requirement": "작업/예산/품질/시간/가용성으로 후보 점수 및 결과 학습; 정책 필터 우선",
+    "first_phase": "P3",
+    "spec": "ORCHESTRATION",
+    "acceptance": "제약 충족 후보만 배치하고 평가 실패 시 대안 제안",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-007",
+    "name": "Intelligent Hybrid Workspace",
+    "requirement": "로컬/원격/격리 실행; Git worktree와 자원/OS/데이터 위치 고려",
+    "first_phase": "P3",
+    "spec": "SDLC",
+    "acceptance": "동시 작업 충돌 격리, 경로·symlink 탈출 거부",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-008",
+    "name": "전체 설정 동일 동기화",
+    "requirement": "동일 tenant/user 범위 공통 논리 설정의 전 PC 수렴; 인증 비밀과 기기 경로 제외; adapter 변환",
+    "first_phase": "P1",
+    "spec": "SYNC",
+    "acceptance": "두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-009",
+    "name": "Hybrid Agent Lifecycle",
+    "requirement": "템플릿·상시·임시 Agent 구성, lease 및 lifecycle 종료, 지식 보존",
+    "first_phase": "P3",
+    "spec": "ORCHESTRATION",
+    "acceptance": "임시 팀 해체 후 결과/기억 유지 및 권한 폐기",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-010",
+    "name": "Adaptive Hybrid Orchestration",
+    "requirement": "정적 DAG와 동적 계획 보완, 모델·추론·runtime·worker 정책 기반 선택",
+    "first_phase": "P3",
+    "spec": "ORCHESTRATION",
+    "acceptance": "동적 재계획에도 DAG 순환·중복 부작용 없음",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-011",
+    "name": "Adaptive Autonomy",
+    "requirement": "위험·예산에 따라 자동/승인/차단; 권한 상승 금지",
+    "first_phase": "P3",
+    "spec": "SECURITY",
+    "acceptance": "고위험 작업 승인 없이는 실행 불가",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-012",
+    "name": "Adaptive Hybrid Harness",
+    "requirement": "공통 이벤트/툴/권한/상태 계약, native CLI/공식 SDK 차이 유지",
+    "first_phase": "P2",
+    "spec": "RUNTIME",
+    "acceptance": "서로 다른 어댑터가 동일 계약 및 중단 semantics 통과",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-013",
+    "name": "Adaptive Collective Memory",
+    "requirement": "작업 기억, 사용자 학습, 개인/팀 기억; provenance·검증·삭제 추적",
+    "first_phase": "P4",
+    "spec": "KNOWLEDGE",
+    "acceptance": "기억 검색 출처 표시 및 tenant 필터 검증",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-014",
+    "name": "Self-Evolving Knowledge Engineering",
+    "requirement": "소스·diff·학습자료 수집, ontology/wiki/vector 생성 및 검증",
+    "first_phase": "P4",
+    "spec": "KNOWLEDGE",
+    "acceptance": "원본 갱신시 파생 지식 stale 표기/재생성",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-015",
+    "name": "Adaptive Collective Evolution",
+    "requirement": "Skill/전략/팀 조합 후보 버전 평가 및 승격/롤백",
+    "first_phase": "P6",
+    "spec": "EVOLUTION",
+    "acceptance": "회귀 후보는 승격 거부, 안정 버전 복원",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-016",
+    "name": "Adaptive Multi-Layer Evaluation",
+    "requirement": "작업/코드/agent/팀/모델/지식/비용 평가; 독립 검증과 holdout",
+    "first_phase": "P3",
+    "spec": "EVALUATION",
+    "acceptance": "정책 위반 또는 테스트 실패 결과 merge 차단",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-017",
+    "name": "Adaptive Proactive Agent",
+    "requirement": "이벤트/스케줄/목표에 기반한 제한적 배경 실행; budget 및 중복 방지",
+    "first_phase": "P6",
+    "spec": "EVOLUTION",
+    "acceptance": "idle 상태 LLM 호출 없음, 중지·예산 초과 처리",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-018",
+    "name": "Adaptive Task Continuity",
+    "requirement": "체크포인트/작업 상태 기반 인계, worker fencing 및 불확실 부작용 확인",
+    "first_phase": "P3",
+    "spec": "CONTINUITY",
+    "acceptance": "Worker kill 후 새 attempt, 같은 부작용 두 번 실행하지 않음",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-019",
+    "name": "Adaptive Zero Trust Security",
+    "requirement": "신원·최소권한·격리·데이터 등급·감사; 고위험 승인",
+    "first_phase": "P0",
+    "spec": "SECURITY",
+    "acceptance": "권한 위조·교차 tenant·secret 전송 모두 거부",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-020",
+    "name": "Adaptive AI Resource Optimization",
+    "requirement": "사용량/비용/예산/동시성/품질 통합; unknown 값 명시; API 비용 승인",
+    "first_phase": "P3",
+    "spec": "ORCHESTRATION",
+    "acceptance": "budget reservation 충돌 방지 및 무단 과금 금지",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-021",
+    "name": "Adaptive Autonomous SDLC",
+    "requirement": "요구→설계→개발→검증→PR→배포→학습; 위험 기반 승인",
+    "first_phase": "P5",
+    "spec": "SDLC",
+    "acceptance": "독립 리뷰/CI 없이 보호 브랜치 merge 차단",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-022",
+    "name": "Adaptive Extensible Ecosystem",
+    "requirement": "Adapter/Plugin/MCP/REST/SDK/CLI registry 및 version, 권한 검증",
+    "first_phase": "P2",
+    "spec": "RUNTIME",
+    "acceptance": "새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-023",
+    "name": "Adaptive AI Command Center",
+    "requirement": "실시간 관제, 자연어 정책 경유, 터미널/그래프/지식/진화 UI",
+    "first_phase": "P1",
+    "spec": "UI",
+    "acceptance": "작업 이벤트 재접속 재생 및 승인/중단 UI 검증",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-024",
+    "name": "Adaptive AI Observability & Decision Traceability",
+    "requirement": "OTel, 입력/후보 점수/정책/결과의 관측, 비공개 사고과정 제외",
+    "first_phase": "P1",
+    "spec": "OBSERVABILITY",
+    "acceptance": "Trace로 실행-판단-평가 연결, secret redaction",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-025",
+    "name": "Adaptive Data Lifecycle & Resilience",
+    "requirement": "데이터 분류/보존/삭제, 백업 manifest, 복구 테스트, 기억 보존",
+    "first_phase": "P1",
+    "spec": "CONTINUITY",
+    "acceptance": "복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-026",
+    "name": "Adaptive Multi-Tenant Organization",
+    "requirement": "개인/기업/팀 격리 및 공유 승인, 논리→물리 분리 가능",
+    "first_phase": "P0",
+    "spec": "TENANT",
+    "acceptance": "다중 테넌트 접근 테스트와 독립 백업 복원",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-027",
+    "name": "Governed Self-Evolving Platform",
+    "requirement": "자체 repo 등록, 격리 개발, 외부 CI/승인/서명/롤백",
+    "first_phase": "P5",
+    "spec": "EVOLUTION",
+    "acceptance": "관리자 gate 변경 불가, 독립 복구 도구 검증",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-028",
+    "name": "Go-First Modular Distributed Architecture",
+    "requirement": "Go modular monolith, native Worker, Next.js, Temporal/NATS/전문 저장소 단계 도입",
+    "first_phase": "P0",
+    "spec": "DEPLOY",
+    "acceptance": "핵심 모듈의 독립 계약, macOS/Linux 빌드 및 smoke",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-029",
+    "name": "Evolutionary Bootstrap Development",
+    "requirement": "P0–P7 수직 slice, P3 후 제한된 self-development, 진입 gate",
+    "first_phase": "P0",
+    "spec": "ROADMAP",
+    "acceptance": "Phase gate 미충족 시 다음 단계 착수 금지",
+    "status": "confirmed",
+    "implementation": "not_started"
+  },
+  {
+    "id": "POL-030",
+    "name": "Living Specification-Driven Development",
+    "requirement": "공통 헌법/명세/작업/ADR/테스트 추적, AI 지침 동기화",
+    "first_phase": "P0",
+    "spec": "SDLC",
+    "acceptance": "모든 정책 ID가 명세 및 검증 케이스에 대응",
+    "status": "confirmed",
+    "implementation": "not_started"
+  }
+]

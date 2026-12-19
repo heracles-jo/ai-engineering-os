@@ -1,0 +1,5 @@
+# 동기화 계약
+Canonical Git repository에 scope/user/tenant별 manifest {revision,parent,entries[path,sha256,type,mode],policyVersion,signature} 저장. 내용은 UTF-8, LF 권장; 공통 논리 설정은 canonical IR로 유지하고 각 Runtime adapter가 지원되는 형식으로 render한다. 디바이스별 절대경로, OS 환경변수, 비밀 값, 세션 기록, executable hook은 기본 제외. 사용자 승인된 Skill/MCP executable은 hash/거래처/권한 명시.
+Worker는 lastAppliedRevision을 보고, 변경 감시 debounce 후 patch 제안. 서버 compare-and-swap expected parent를 확인; 동일 파일 3-way merge가 깨끗하면 proposal, 충돌이면 conflict 객체와 diff 표시. 삭제 tombstone을 이전 offline worker가 되살리지 못하게 한다. 서명 검증→staging→스키마·경로 검사→원자 rename→readback checksum→ack. 실패 시 이전 revision 복구. 사용자 기존 파일 import는 dry-run/backup/확인 후 적용한다. 플랫폼이 관리하지 않는 로컬 설정은 덮어쓰지 않는다.
+경로 traversal, symlink, case-fold 충돌, 예약 파일명, 지나친 크기, 외부 명령 포함 여부 검사. Runtime이 지원하지 않는 설정은 drift/unmapped로 표시하며 성공으로 위장하지 않는다. 저장소는 secret scanner 적용. “전체 설정 동일”은 지원 가능한 논리 설정의 수렴이며 개인/기업 권한과 실제 환경 차이를 넘어서지 않는다.
+수용: 두 Worker 변경 순서 역전, offline reconnect, 동일 파일 충돌, 비밀 제외, 삭제/rollback, unknown runtime key. 감사에는 hash/path/결정만 포함.

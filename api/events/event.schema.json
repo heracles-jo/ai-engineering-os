@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engineering event envelope v1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "tenantId",
+    "type",
+    "schemaVersion",
+    "aggregateId",
+    "sequence",
+    "occurredAt",
+    "traceId",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "worker.connected",
+        "worker.disconnected",
+        "config.published",
+        "config.applied",
+        "task.created",
+        "task.state_changed",
+        "attempt.assigned",
+        "attempt.result",
+        "decision.recorded",
+        "approval.decided",
+        "artifact.created",
+        "evaluation.completed",
+        "evolution.promoted",
+        "knowledge.updated"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "aggregateId": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "traceId": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "description": "Type-specific data; refs and redacted metadata only, no secrets"
+    }
+  },
+  "additionalProperties": false
+}

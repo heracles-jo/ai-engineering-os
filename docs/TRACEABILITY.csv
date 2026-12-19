@@ -1,0 +1,31 @@
+﻿Policy,Requirement,Specification,First phase,Acceptance test ID,Acceptance,Status
+POL-001,REQ-001,docs/specifications/TENANT.md,P0,AT-001,개인 설치 후 별도 조직 활성화 시 개인 데이터가 노출되지 않는다,NOT_RUN
+POL-002,REQ-002,docs/specifications/DEPLOY.md,P1,AT-002,"로컬 설치와 별도 Worker 연결, 설정 기반 배포 검증",NOT_RUN
+POL-003,REQ-003,docs/specifications/DATA.md,P0,AT-003,저장소 Adapter 시험 및 파생 인덱스 재구축,NOT_RUN
+POL-004,REQ-004,docs/specifications/WORKER.md,P1,AT-004,NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패,NOT_RUN
+POL-005,REQ-005,docs/specifications/RUNTIME.md,P2,AT-005,OAuth 원문이 중앙·로그·Git에 없고 인증 미지원 실행 차단,NOT_RUN
+POL-006,REQ-006,docs/specifications/ORCHESTRATION.md,P3,AT-006,제약 충족 후보만 배치하고 평가 실패 시 대안 제안,NOT_RUN
+POL-007,REQ-007,docs/specifications/SDLC.md,P3,AT-007,"동시 작업 충돌 격리, 경로·symlink 탈출 거부",NOT_RUN
+POL-008,REQ-008,docs/specifications/SYNC.md,P1,AT-008,"두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",NOT_RUN
+POL-009,REQ-009,docs/specifications/ORCHESTRATION.md,P3,AT-009,임시 팀 해체 후 결과/기억 유지 및 권한 폐기,NOT_RUN
+POL-010,REQ-010,docs/specifications/ORCHESTRATION.md,P3,AT-010,동적 재계획에도 DAG 순환·중복 부작용 없음,NOT_RUN
+POL-011,REQ-011,docs/specifications/SECURITY.md,P3,AT-011,고위험 작업 승인 없이는 실행 불가,NOT_RUN
+POL-012,REQ-012,docs/specifications/RUNTIME.md,P2,AT-012,서로 다른 어댑터가 동일 계약 및 중단 semantics 통과,NOT_RUN
+POL-013,REQ-013,docs/specifications/KNOWLEDGE.md,P4,AT-013,기억 검색 출처 표시 및 tenant 필터 검증,NOT_RUN
+POL-014,REQ-014,docs/specifications/KNOWLEDGE.md,P4,AT-014,원본 갱신시 파생 지식 stale 표기/재생성,NOT_RUN
+POL-015,REQ-015,docs/specifications/EVOLUTION.md,P6,AT-015,"회귀 후보는 승격 거부, 안정 버전 복원",NOT_RUN
+POL-016,REQ-016,docs/specifications/EVALUATION.md,P3,AT-016,정책 위반 또는 테스트 실패 결과 merge 차단,NOT_RUN
+POL-017,REQ-017,docs/specifications/EVOLUTION.md,P6,AT-017,"idle 상태 LLM 호출 없음, 중지·예산 초과 처리",NOT_RUN
+POL-018,REQ-018,docs/specifications/CONTINUITY.md,P3,AT-018,"Worker kill 후 새 attempt, 같은 부작용 두 번 실행하지 않음",NOT_RUN
+POL-019,REQ-019,docs/specifications/SECURITY.md,P0,AT-019,권한 위조·교차 tenant·secret 전송 모두 거부,NOT_RUN
+POL-020,REQ-020,docs/specifications/ORCHESTRATION.md,P3,AT-020,budget reservation 충돌 방지 및 무단 과금 금지,NOT_RUN
+POL-021,REQ-021,docs/specifications/SDLC.md,P5,AT-021,독립 리뷰/CI 없이 보호 브랜치 merge 차단,NOT_RUN
+POL-022,REQ-022,docs/specifications/RUNTIME.md,P2,AT-022,"새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단",NOT_RUN
+POL-023,REQ-023,docs/specifications/UI.md,P1,AT-023,작업 이벤트 재접속 재생 및 승인/중단 UI 검증,NOT_RUN
+POL-024,REQ-024,docs/specifications/OBSERVABILITY.md,P1,AT-024,"Trace로 실행-판단-평가 연결, secret redaction",NOT_RUN
+POL-025,REQ-025,docs/specifications/CONTINUITY.md,P1,AT-025,"복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지",NOT_RUN
+POL-026,REQ-026,docs/specifications/TENANT.md,P0,AT-026,다중 테넌트 접근 테스트와 독립 백업 복원,NOT_RUN
+POL-027,REQ-027,docs/specifications/EVOLUTION.md,P5,AT-027,"관리자 gate 변경 불가, 독립 복구 도구 검증",NOT_RUN
+POL-028,REQ-028,docs/specifications/DEPLOY.md,P0,AT-028,"핵심 모듈의 독립 계약, macOS/Linux 빌드 및 smoke",NOT_RUN
+POL-029,REQ-029,docs/specifications/ROADMAP.md,P0,AT-029,Phase gate 미충족 시 다음 단계 착수 금지,NOT_RUN
+POL-030,REQ-030,docs/specifications/SDLC.md,P0,AT-030,모든 정책 ID가 명세 및 검증 케이스에 대응,NOT_RUN

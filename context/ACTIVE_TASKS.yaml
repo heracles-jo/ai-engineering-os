@@ -1,0 +1,43 @@
+{
+  "phase": "P0",
+  "tasks": [
+    {
+      "id": "P0-001",
+      "title": "공식 release/auth/license 검증 및 exact version ADR",
+      "status": "TODO",
+      "policies": [
+        "POL-005",
+        "POL-022",
+        "POL-028"
+      ],
+      "acceptance": "버전/라이선스/CLI capability matrix 및 미지원 flag 기록"
+    },
+    {
+      "id": "P0-002",
+      "title": "Go/Next repository 초기화 및 CI",
+      "status": "TODO",
+      "depends_on": [
+        "P0-001"
+      ],
+      "policies": [
+        "POL-028",
+        "POL-030"
+      ],
+      "acceptance": "fmt, vet, test, web build 실제 통과"
+    },
+    {
+      "id": "P0-003",
+      "title": "Tenant/schema/security boundary integration",
+      "status": "TODO",
+      "depends_on": [
+        "P0-002"
+      ],
+      "policies": [
+        "POL-001",
+        "POL-019",
+        "POL-026"
+      ],
+      "acceptance": "교차 tenant RLS E2E 거부"
+    }
+  ]
+}
