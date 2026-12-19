@@ -40,6 +40,15 @@ const (
 	WorkerEnroll Action = "worker.enroll"
 	// WorkerManage lists and revokes any Worker of the tenant.
 	WorkerManage Action = "worker.manage"
+	// ConfigRead lists the configuration scopes one can reach and their
+	// revisions. Which scopes those are is row security's answer, not this
+	// table's: the tenant's shared scope and one's own.
+	ConfigRead Action = "config.read"
+	// ConfigPublishOwn uploads and publishes revisions of one's own scope.
+	ConfigPublishOwn Action = "config.publish.own"
+	// ConfigPublishShared uploads and publishes revisions of the tenant's
+	// shared scope.
+	ConfigPublishShared Action = "config.publish.shared"
 )
 
 // Policy decides whether a role may perform an action.
@@ -58,6 +67,10 @@ var grants = map[Action][]string{
 	OwnerManage:   {Owner},
 	WorkerEnroll:  {Owner, Admin, Member},
 	WorkerManage:  {Owner, Admin},
+
+	ConfigRead:          {Owner, Admin, Member},
+	ConfigPublishOwn:    {Owner, Admin, Member},
+	ConfigPublishShared: {Owner, Admin},
 }
 
 // Allow reports whether role may perform action.

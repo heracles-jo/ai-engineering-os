@@ -16,12 +16,15 @@ const PolicyVersion = "1"
 // ManifestPath is where a commit carries its manifest.
 const ManifestPath = ".aeos/manifest.json"
 
+// MaxBundleBytes is the largest bundle an upload may be.
+const MaxBundleBytes = 16 << 20
+
 // Limits of one revision (ADR-014).
 const (
 	maxFileBytes   = 1 << 20
 	maxFiles       = 2000
 	maxTotalBytes  = 16 << 20
-	maxBundleBytes = 16 << 20
+	maxBundleBytes = MaxBundleBytes
 	maxPathBytes   = 400
 	maxSegment     = 100
 	maxDepth       = 16

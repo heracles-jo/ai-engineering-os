@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -32,6 +33,7 @@ type handler struct {
 	identity     IdentityService
 	tenants      TenantService
 	workers      WorkerService
+	config       ConfigService
 	gatewayPin   string
 	policy       authz.Policy
 	log          *slog.Logger
@@ -51,6 +53,9 @@ type errorBody struct {
 	Message   string `json:"message"`
 	TraceID   string `json:"traceId"`
 	Retryable bool   `json:"retryable"`
+	// Violations says which rules a refused configuration revision broke
+	// and where. It never repeats the content.
+	Violations []configrepo.Violation `json:"violations,omitempty"`
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string, retryable bool) {
@@ -127,9 +132,16 @@ func (h *handler) sameOrigin(next http.Handler) http.Handler {
 	return protection.Handler(next)
 }
 
+// limitBody bounds what a request may send. A configuration bundle is the
+// one large body; the store counts it against its own limit, which is
+// lower than this one, so that the answer is the store's.
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if isBundleUpload(r) {
+			limit = configrepo.MaxBundleBytes + maxBodyBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -252,6 +264,7 @@ func (h *handler) session(w http.ResponseWriter, r *http.Request) {
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var input *identity.InputError
 	var tenantInput *tenant.InputError
+	var rejection *configrepo.RejectedError
 	switch {
 	case errors.As(err, &input):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", input.Field+" "+input.Reason+".", false)
@@ -271,6 +284,24 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusConflict, "public_key_reused", "The key in the signing request already has a certificate. Make a new key.", false)
 	case errors.Is(err, enrollment.ErrTooManyCodes):
 		writeError(w, r, http.StatusTooManyRequests, "too_many_enrollment_codes", "Too many enrollment codes are waiting to be used. Use one or wait until they expire.", true)
+	case errors.As(err, &rejection):
+		traceID, _ := r.Context().Value(traceKey).(string)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_ = json.NewEncoder(w).Encode(errorBody{
+			Code: "config_rejected", Message: "The revision breaks the rules for configuration. See violations.",
+			TraceID: traceID, Violations: rejection.Violations,
+		})
+	case errors.Is(err, configrepo.ErrParentMismatch):
+		writeError(w, r, http.StatusConflict, "parent_mismatch", "The revision is not built on the head of the scope. Read the head and build on it.", false)
+	case errors.Is(err, configrepo.ErrUnknownCommit):
+		writeError(w, r, http.StatusUnprocessableEntity, "unknown_commit", "No such commit is waiting to be published. Upload its bundle first.", false)
+	case errors.Is(err, configrepo.ErrManifestMismatch):
+		writeError(w, r, http.StatusUnprocessableEntity, "manifest_mismatch", "manifestHash is not the SHA-256 of the manifest in the commit.", false)
+	case errors.Is(err, configrepo.ErrPolicyChanged):
+		writeError(w, r, http.StatusUnprocessableEntity, "policy_changed", "The rules changed since the commit was checked. Upload its bundle again.", false)
+	case errors.Is(err, configrepo.ErrTooLarge):
+		writeError(w, r, http.StatusRequestEntityTooLarge, "bundle_too_large", "The bundle is larger than the limit.", false)
 	case errors.Is(err, identity.ErrInvalidSetupCode):
 		writeError(w, r, http.StatusUnauthorized, "invalid_setup_code", "The setup code is invalid, expired or already used.", false)
 	case errors.Is(err, identity.ErrInvalidCredentials):
