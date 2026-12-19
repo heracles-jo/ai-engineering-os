@@ -1,15 +1,24 @@
-# 인계 — 2026-12-19, P1-001B 검토 대기
+# 인계 — 2026-12-20, P1-001B merge 뒤 main CI 수정 대기
 
 ## 지금 상태
-- main은 `443825d`(PR #11, P1-001A). main의 CI run 50482674829는 success다.
-- **P1-001B** (Worker mTLS stream과 heartbeat): branch `agent/P1-001B-1`, worktree `.claude/worktrees/P1-001B-1`, base `443825d`. **IN_REVIEW**: [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12). 구현과 검증이 끝났고 PR의 사용자 검토와 [ADR-013](../docs/adr/ADR-013.md)(제안) 승인을 기다린다. merge는 사용자의 명시 승인 뒤에만 한다.
+- main은 `682f4b5`(PR #12, P1-001B). **main의 CI run 50515701363은 failure다** (Linux job의 `make check`, test 1건). 고친 것이 branch `agent/P1-001B-2`(worktree `.claude/worktrees/P1-001B-2`, base `682f4b5`)의 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에 있고 merge 승인을 기다린다. PR의 CI run 50518396860은 두 job 모두 success다(Linux 2분 46초, macOS 45초). merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** 사용자가 [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12)를 merge하고(2026-12-19 17:12 UTC) [ADR-013](../docs/adr/ADR-013.md)을 승인했다(2026-12-20). 처음 설계에 없던 `aeos-worker trust-server` 명령과 한계 25개도 함께 승인되었다.
+- **P1-002를 시작하기 전에**: PR #13이 merge되고 main CI가 success인지 `gh run list --branch main`으로 확인한다. 빨간 main 위에서 다음 task를 시작하지 않는다.
 - 사용자 결정 (2026-12-19, P1-001B): Worker가 Control Plane을 확인하는 방법은 둘 다 지원, task는 둘로 나눈다(P1-001D가 새로 생겼다: 재접속 replay와 인증서 자동 갱신).
-- 승인을 받아야 하는 것은 ADR-013의 "승인받는 것" 11개다. 특히 처음 설계에 없던 `aeos-worker trust-server` 명령(3번)과 한계 25개.
 - 사용자 결정 (2026-12-19, 이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-001B (IN_REVIEW)
+## merge 뒤 main CI 실패와 수정 (`agent/P1-001B-2`)
+- 무엇이 실패했나: `internal/gateway`의 `TestConnectRequiresAClientCertificate`. gateway가 모르는 CA의 client 인증서를 handshake에서 거부하는 것을 보는 test다.
+- 왜: TLS 1.3에서는 client가 자기 쪽 handshake를 먼저 끝낸다. gateway가 인증서를 읽고 거부해 연결을 닫을 때 client(gRPC)는 이미 다음 것을 쓰고 있을 수 있고, 그러면 client가 보는 오류는 TLS alert가 아니라 `write: broken pipe`나 `connection reset by peer`다. test는 오류 문구에 "tls"가 있기를 요구했다. macOS에서는 400회 돌려도 나오지 않았고 PR의 Linux CI 두 번도 통과했다.
+- 제품 코드는 고치지 않았다. 어느 쪽이든 연결은 거부되고 registry는 불리지 않는다. Worker는 이 오류를 `Unavailable`로 받아 다시 시도한다(전과 같다).
+- 고친 것: test가 client 쪽 문구 대신 gateway의 log(`TLS handshake error … unknown authority`)를 기다린다. code `Unavailable`과 "registry가 불리지 않았다"는 그대로 본다.
+- 함께 고친 것: `internal/worker`의 `TestEnrollThatCannotBeRecorded` 뒷부분은 쓰기를 막은 directory에 기대는데 root는 거기에 쓸 수 있다. root일 때 건너뛴다(CI runner는 root가 아니라서 CI에서는 그대로 돈다).
+- 검증 ([log](evidence/P1-001B/linux_flake_repro.txt)): Linux container(arm64, uid 1000)에서 수정 전 600회 중 26회 실패 → 수정 뒤 3000회 통과. 단위 test package 13개 전부를 같은 container에서 15회씩 돌려 통과(다른 흔들리는 test는 나오지 않았다). 통합 test는 container 안에서 반복하지 않았다.
+- 배운 것: macOS에서의 반복 실행은 Linux의 socket timing을 대신하지 못한다. network 오류 문구를 보는 test는 Linux container에서도 반복해 본다(`CGO_ENABLED=0 GOOS=linux go test -c`로 만든 binary를 pin된 postgres image에서 실행하면 새 image가 필요 없다).
+
+## P1-001B (DONE)
 - 추가: `internal/gateway/`(`identity.go`: gateway 인증서, `server.go`: listener·`Connect`·`Drain`), `internal/worker/`(`state.go`·`keystore.go`·`enroll.go`·`client.go`), `internal/workerproto/`(양쪽이 함께 쓰는 version·시간 상수), `internal/keyfile/`(소유자만 읽는 파일), `internal/enrollment/session.go`(접속 기록), `db/migrations/00005_worker_sessions.sql`, `api/gen/worker/v1/`(생성된 코드), `buf.gen.yaml`, 테스트 파일들, `docs/adr/ADR-013.md`, `context/evidence/P1-001B/`.
 - 수정: `cmd/controlplane/main.go`(`gateway init`·`gateway rotate`, `serve --gateway-addr`/`AEOS_GATEWAY_ADDR`, `--gateway-tls-cert`·`--gateway-tls-key`, 종료 순서), `cmd/worker/main.go`(`enroll`·`run`·`status`·`trust-server`), `internal/enrollment/enrollment.go`(목록에 접속 기록), `internal/controlplane/workers.go`·`router.go`·`auth.go`(`connected` 등 필드, `serverFingerprint`), `api/openapi/openapi.yaml`(0.6.0), `api/CONTRACTS.md`, `Makefile`(`gen`, `gen-check`), `mise.toml`(코드 생성 plugin 둘), `go.mod`(grpc, protobuf, go-keyring), `docs/security/THREAT_MODEL.md`(T-07, T-25, T-26, 열린 위험 15·16·19~23), `docs/runbooks/RECOVERY.md`(Worker gateway와 Worker), `docs/P1_PLAN.md`(D9, D10, P1-001D), `evals/CASES.json`(AT-004, AT-028 증거), `context/ACTIVE_TASKS.yaml`(P1-001D).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-001B/README.md)):

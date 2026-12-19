@@ -264,19 +264,20 @@
     {
       "id": "P1-001B",
       "title": "Worker mTLS stream과 heartbeat",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["P1-001A"],
       "policies": ["POL-004", "POL-028"],
       "requirements": ["REQ-004", "REQ-028"],
       "acceptance_tests": ["AT-004", "AT-028"],
       "acceptance": "mTLS 없는 접속 거부, protocol version 불일치 종료, heartbeat 끊김 감지, 폐기 후 접속 실패. ADR-013 승인 (재접속 시 sequence replay는 P1-001D로 옮겼다)",
-      "acceptance_result": "mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7, TZ=America/New_York와 -race로도), make contract-breaking exit 0, 보호 조건을 하나씩 뺀 변형 132건 모두 test가 검출(test 공백 1건을 메운 뒤), 실제 binary smoke 통과(macOS, Worker 2개, 연결 중 폐기, 서버 재시작, gateway 인증서 교체). smoke가 결함 1건(서버 종료 때 접속 기록이 닫히지 않음)을, reviewer agent가 결함 8건(medium 2)을 찾았다: 6건 수정, 1건은 결함이 아님을 확인, 나머지는 한계로 기록. 남은 것: Linux binary 실행, 두 PC·NAT, 실제 OS keychain, 인증서 갱신(P1-001D). ADR-013 사용자 승인 대기.",
+      "acceptance_result": "mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7, TZ=America/New_York와 -race로도), make contract-breaking exit 0, 보호 조건을 하나씩 뺀 변형 132건 모두 test가 검출(test 공백 1건을 메운 뒤), 실제 binary smoke 통과(macOS, Worker 2개, 연결 중 폐기, 서버 재시작, gateway 인증서 교체). smoke가 결함 1건(서버 종료 때 접속 기록이 닫히지 않음)을, reviewer agent가 결함 8건(medium 2)을 찾았다: 6건 수정, 1건은 결함이 아님을 확인, 나머지는 한계로 기록. 남은 것: Linux binary 실행, 두 PC·NAT, 실제 OS keychain, 인증서 갱신(P1-001D). merge 뒤 main CI run 50515701363이 test 1건(TestConnectRequiresAClientCertificate)으로 실패했다: Linux에서만 드러나는 test의 timing 가정이었고 제품 코드는 그대로다. Linux container에서 재현(600회 중 26회)하고 test를 고쳐 3000회 통과를 확인했다(agent/P1-001B-2, PR #13, CI run 50518396860 success).",
       "expected_files": ["api/gen/", "internal/gateway/", "internal/worker/", "internal/workerproto/", "internal/keyfile/", "internal/enrollment/session.go", "cmd/worker/", "cmd/controlplane/main.go", "db/migrations/00005_worker_sessions.sql", "buf.gen.yaml", "docs/adr/ADR-013.md"],
       "estimated_cost": "0",
       "evidence": "context/evidence/P1-001B/",
       "branch": "agent/P1-001B-1",
       "base_sha": "443825d",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/12",
+      "merged": "682f4b5 (사용자가 2026-12-19 17:12 UTC에 merge, 2026-12-20 ADR-013 승인)",
       "note": "사용자 결정(2026-12-19): Worker가 Control Plane을 확인하는 방법은 둘 다 지원(운영자 인증서는 시스템 root로, gateway가 만든 인증서는 fingerprint로), task는 둘로 나눈다(P1-001D). 처음 설계에 없던 aeos-worker trust-server 명령을 넣었다(ADR-013 승인 항목 3번). 자체 검증과 같은 세션의 reviewer agent 검토만 있고 독립 검토는 없다"
     },
     {

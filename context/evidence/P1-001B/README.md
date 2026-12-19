@@ -89,3 +89,11 @@ smoke script의 첫 실행은 script 자체의 잘못(curl 인자 조립)으로 
 - 운영자 인증서 방식: 테스트용 CA로만 확인했다. 공인 인증서와 실제 시스템 root로는 하지 않았다.
 - Worker 수가 많을 때의 부하, 긴 시간(시간 단위)의 연결 유지, 실제 network 단절(cable, NAT timeout)은 재지 않았다. 60초 lease와 15초 heartbeat는 테스트에서 줄인 값으로 돌렸고 실제 값은 smoke에서 heartbeat 한두 번만 봤다.
 - 한계 25개는 ADR-013에 있다.
+
+## merge 뒤 main CI 실패와 수정 (2026-12-20, branch `agent/P1-001B-2`)
+- main CI run 50515701363 (merge commit `682f4b5`): Linux job의 `make check`가 `TestConnectRequiresAClientCertificate`로 실패. macOS job과 뒤 단계는 건너뛰어졌다.
+- 원인은 test의 가정이다: 모르는 CA의 인증서로 붙은 client가 보는 오류에 "tls"가 있기를 요구했는데, Linux에서는 timing에 따라 `write: broken pipe`나 `connection reset by peer`가 된다. 제품 코드는 바꾸지 않았다.
+- [linux_flake_repro.txt](linux_flake_repro.txt): Linux container(arm64, uid 1000)에서 수정 전 600회 중 26회 실패, 수정 뒤 3000회 통과, `internal/gateway` 전체 40회 통과, root에서 `TestEnrollThatCannotBeRecorded`가 SKIP되는 것.
+- 같은 방법으로 단위 test package 13개를 15회씩 돌려 모두 통과했다(출력은 남기지 않았다).
+- 이 증거 묶음의 앞부분이 말하는 "CI 통과"는 PR의 run 둘(50499372487, 50499704212)이고 그 둘은 실제로 통과했다. 같은 test가 그때는 운 좋게 지나갔다.
+- PR #13의 CI run 50518396860 (commit `2b581d5`): Linux amd64 success(2분 46초), macOS arm64 success(45초).
