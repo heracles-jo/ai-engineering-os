@@ -1,0 +1,187 @@
+
+## 1. signing key
+Error: configrepo: there is no signing key; run 'controlplane config init'
+show-key before init: exit=1
+config init exit=0
+Signing key created in <tmp>/config
+Signing key id: sha256:<keyid>
+Public key (Ed25519, base64): <public key>
+keys/ drwx------:
+  -rw-r--r-- <sha256>.pub
+  -rw------- signing.pem
+PEM blocks in signing.pem: 1 (PRIVATE KEY)
+the private key in init's output: 0
+Error: configrepo: there is a signing key already; 'controlplane config rotate-key' replaces it
+a second config init: exit=1
+key unchanged by the second init: yes; files in keys/: 2
+
+## 2. database, migration, server
+migrations applied
+migrate exit=0
+schema version: 6
+serve without --config-dir: started
+first identity: 200
+GET /v1/config/scopes without a store: 404 not_found
+serve --config-dir without gitleaks in PATH: did not start
+  last log line: Error: configrepo: gitleaks is not installed or not in PATH
+serve with a gitleaks that finds nothing: did not start
+  last log line: Error: configrepo: scanner self-test: the scanner did not find the test secret
+serve --config-dir: started (gitleaks 8.30.1, git version 2.56.1)
+  log: policyVersion=1 signingKey=sha256:<keyid>
+
+## 3. scopes
+list scopes: 200
+  kind=user   canPublish=True head=none
+  kind=tenant canPublish=True head=none
+revisions of an empty scope: 200 items=0
+
+## 4. the first machine publishes revision 1
+bundle: 1054 bytes, # v2 git bundle
+upload without a session: 401
+publish before upload: 422 unknown_commit
+upload: 201
+  receipt: files=3 policyVersion=1 commit matches=yes manifestHash matches=yes
+  revisions after an upload alone: 0
+publish with another manifest hash: 422 manifest_mismatch
+publish without Idempotency-Key: 400 invalid_request
+publish: 202
+  status=published seq=1 parent=(none) keyId is init's: yes
+  openssl on the signature: Signature Verified Successfully
+  the same signature over a record with seq 2: does not verify
+the same request again: 202 replayed=true same revision=yes
+the same key, another body: 409 idempotency_key_reused
+
+## 5. two machines change revision 1; the second to publish is refused (AT-008: stale parent 409)
+machine 2 uploads first (both are built on revision 1): 201
+machine 1 uploads: 201
+machine 1 publishes: 202 seq=2
+  openssl on the signature: Signature Verified Successfully
+machine 2 publishes on revision 1: 409
+  code=parent_mismatch retryable=False
+machine 2 says the new head instead: 409
+  code=parent_mismatch retryable=False
+machine 2 uploads the same bundle again: 409
+  code=parent_mismatch retryable=False
+head is still machine 1's revision: yes
+machine 2 takes the head, puts its change on it and publishes:
+  parents of its commit: 1 (the head's commit: yes)
+  upload: 201  publish: 202 seq=3
+  openssl on the signature: Signature Verified Successfully
+revisions, newest first: [3, 2] True
+without scopeId (the caller's own): [3, 2, 1]
+
+## 6. what is refused (AT-008: secrets and paths of one machine)
+a token in a settings file: 422
+  code=config_rejected retryable=False
+    secret.github-pat        codex/config.toml:3
+the same with a comment asking the scanner to let it by: 422
+  code=config_rejected retryable=False
+    secret.github-pat        shared/extra.toml:1
+the same in a file the scanner skips by name: 422
+  code=config_rejected retryable=False
+    secret.github-pat        package-lock.json:1
+a path of one machine: 422
+  code=config_rejected retryable=False
+    content.device_path      claude/paths.json:1
+the Codex token file, by its name: 422
+  code=config_rejected retryable=False
+    path.secret_name         codex/auth.json
+a session record: 422
+  code=config_rejected retryable=False
+    path.session             codex/sessions/a.jsonl
+a hidden file: 422
+  code=config_rejected retryable=False
+    path.hidden              .env
+an executable file: 422
+  code=config_rejected retryable=False
+    tree.mode                shared/run.sh
+    manifest.entry_unknown   shared/run.sh
+a symbolic link: 422
+  code=config_rejected retryable=False
+    tree.mode                shared/passwd
+    manifest.entry_unknown   shared/passwd
+a file that is not text: 422
+  code=config_rejected retryable=False
+    content.not_text         shared/blob.bin
+two commits at once: 422
+  code=config_rejected retryable=False
+    bundle.history           -
+a token in the commit message: 422
+  code=config_rejected retryable=False
+    secret.github-pat        .git/commit:6
+no manifest: 422
+  code=config_rejected retryable=False
+    manifest.missing         .aeos/manifest.json
+a tag as the tip, a token in the tag: 422
+  code=config_rejected retryable=False
+    bundle.invalid           -
+an empty directory named .ssh: 422
+  code=config_rejected retryable=False
+    tree.empty               .ssh
+a file of mode 100664: 422
+  code=config_rejected retryable=False
+    bundle.invalid           -
+a bundle of 1830 bytes whose delta makes a gigabyte: 422 after 1 s
+  code=config_rejected retryable=False
+    bundle.object_too_large  -
+bytes after the pack: 422
+  code=config_rejected retryable=False
+    bundle.invalid           -
+a manifest that names entries twice: 422
+  code=config_rejected retryable=False
+    manifest.invalid         .aeos/manifest.json
+a bundle of 17 MiB: 413
+  code=bundle_too_large retryable=False
+something that is not a bundle: 422
+  code=config_rejected retryable=False
+    bundle.invalid           -
+a bundle sent as JSON: 400
+  code=invalid_request retryable=False
+to a scope that is not there: 404
+  code=not_found retryable=False
+revisions after all of that: 3
+where the generated token is found:
+  server log: 0   audit_log: 0   idempotency_keys: 0
+  files under the store: 0   objects in the repository holding it: 0
+audit records: config.published x3 config.rejected x20
+  a config.rejected record: config_scope:<uuid> rules:secret.github-pat
+staging after refusals (commits waiting): 1
+
+## 7. an upload slower than the server's read timeout (15 s) and than the time one git command gets (30 s)
+upload of 2466 KiB at 60 KiB/s: 201 after 43 s, files=603
+publish: 202 seq=4
+
+## 8. the key is replaced
+rotate-key exit=0
+Signing key replaced in <tmp>/config
+Signing key id: sha256:<keyid>
+Public key (Ed25519, base64): <public key>
+Restart the server to sign with the new key. Give the new public key to
+whoever verifies revisions; the old one still verifies the old revisions.
+keys/:
+  -rw-r--r-- <sha256>.pub
+  -rw-r--r-- <sha256>.pub
+  -rw------- signing.pem
+server restarted
+upload: 201  publish: 202 seq=5
+  signed with the new key: yes;  openssl: Signature Verified Successfully
+  seq 5 new key: Signature Verified Successfully
+  seq 4 old key: Signature Verified Successfully
+  seq 3 old key: Signature Verified Successfully
+  seq 2 old key: Signature Verified Successfully
+  seq 1 old key: Signature Verified Successfully
+
+## 9. the repository on the host and the database
+repository: <tmp>/config/repos/<uuid>/<uuid>.git, drwx------
+  commits on main: 5; head is revision 5's commit: yes
+  git fsck --strict: 0 problems, exit=0
+  hooks that could run: 0
+  repositories: 1 (the shared scope has none until something is uploaded to it)
+database rows: 2 scopes, 5 revisions; line: 1<-- 2<-1 3<-2 4<-3 5<-4
+as the application role, with SQL:
+  UPDATE config_revisions: ERROR:  permission denied for table config_revisions
+  DELETE config_revisions: ERROR:  permission denied for table config_revisions
+  SELECT without a scope set: 0
+the cookie, a passphrase or a private key in the server log: 0
+log lines at ERROR: 0
+done

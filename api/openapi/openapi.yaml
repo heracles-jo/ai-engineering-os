@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.6.0",
-    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`) and Worker enrollment (`workers`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
+    "version": "0.7.0",
+    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`) and versioned configuration (`config`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -42,7 +42,7 @@
     },
     {
       "name": "config",
-      "description": "Versioned configuration revisions."
+      "description": "Versioned configuration: scopes, bundle upload and signed revisions published by compare-and-swap (ADR-014)."
     },
     {
       "name": "providers",
@@ -73,7 +73,8 @@
     "auth",
     "tenants",
     "projects",
-    "workers"
+    "workers",
+    "config"
   ],
   "paths": {
     "/v1/auth/setup": {
@@ -944,37 +945,21 @@
         }
       }
     },
-    "/v1/config/revisions": {
-      "post": {
-        "operationId": "publishConfig",
-        "summary": "Publish CAS revision",
-        "description": "Publishes a configuration revision by compare-and-swap. It succeeds only while `expectedParent` is still the head of the scope; otherwise it fails with 409.",
+    "/v1/config/scopes": {
+      "get": {
+        "operationId": "listConfigScopes",
+        "summary": "List configuration scopes",
+        "description": "Lists the configuration scopes the caller can reach in the tenant the session acts in: the caller's own scope (`user`) and the tenant's shared scope (`tenant`). Both exist from the first call. Another member's own scope is never listed, whatever the caller's role. `canPublish` says whether the caller may upload and publish to the scope: always for their own, and for the shared scope only as owner or admin. Without a configuration store the `config` operations are absent (404).",
         "tags": [
           "config"
         ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "description": "The revision to publish and the parent it was built on.",
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfigPublish"
-              }
-            }
-          }
-        },
         "responses": {
-          "202": {
-            "description": "The revision was accepted for publication.",
+          "200": {
+            "description": "The caller's scopes.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
+                  "$ref": "#/components/schemas/ConfigScopeList"
                 }
               }
             }
@@ -1004,17 +989,183 @@
             "$ref": "#/components/responses/Unavailable"
           }
         }
-      },
-      "get": {
-        "operationId": "listRevisions",
-        "summary": "List scoped revisions",
-        "description": "Lists configuration revisions in the caller's scope.",
+      }
+    },
+    "/v1/config/scopes/{id}/bundles": {
+      "post": {
+        "operationId": "uploadConfigBundle",
+        "summary": "Upload a revision as a Git bundle",
+        "description": "Uploads one commit as a Git bundle (`git bundle create`, format v2 or v3 with SHA-1 object ids, at most 16 MiB). The bundle must hold exactly one branch tip and one commit: the first revision of a scope has no parent, every later one has the commit of the scope's head as its only parent and names it as the bundle's prerequisite. The commit must carry `.aeos/manifest.json`. The server checks the commit in quarantine against the rules of `policyVersion` (paths, file modes, sizes, text only, no secrets, no session records, no paths of one machine) and keeps a commit that passes for one hour, waiting for `publishConfig`. At most eight commits of a scope wait at once: one more and the one that has waited longest is forgotten. Nothing is published by this call. It takes no `Idempotency-Key`: the result depends on the bytes of the bundle alone, and sending the same bundle again gives the same answer. A commit that breaks a rule is refused with 422 `config_rejected` and `violations`, which name the rule, the path and the line but never the content. A commit not built on the head of the scope is 409 `parent_mismatch`.",
         "tags": [
           "config"
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/ResourceId"
+          }
+        ],
+        "requestBody": {
+          "description": "The Git bundle.",
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "maxLength": 16777216
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The commit passed the checks and waits to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigBundleReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "description": "The bundle is larger than 16 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The commit breaks the rules for configuration. `violations` says which and where.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/config/revisions": {
+      "post": {
+        "operationId": "publishConfig",
+        "summary": "Publish a revision by compare-and-swap",
+        "description": "Makes an uploaded commit the next revision of its scope. It succeeds only while `expectedParent` is still the head of the scope (an empty string when the scope is expected to have no revision yet); otherwise it fails with 409 `parent_mismatch` and changes nothing. `gitCommit` must be a commit accepted by `uploadConfigBundle` within the last hour (422 `unknown_commit` otherwise) and `manifestHash` the SHA-256 of its manifest (422 `manifest_mismatch`). The answer carries the revision with the control plane's signature. Only the owner of a `user` scope, and an owner or admin for the `tenant` scope, may publish.",
+        "tags": [
+          "config"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "description": "The commit to publish and the revision it was built on.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigPublish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The revision was published, or the result of an earlier identical request is returned. Publication is decided within the request: nothing is left to wait for.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigPublishResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "description": "The commit is not waiting to be published (`unknown_commit`), `manifestHash` is not that of its manifest (`manifest_mismatch`) or the rules changed since it was checked (`policy_changed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listRevisions",
+        "summary": "List the revisions of a scope",
+        "description": "Lists the revisions of one scope, newest first. Without `scopeId` it lists the caller's own scope. A scope the caller cannot reach is 404, like one that does not exist.",
+        "tags": [
+          "config"
+        ],
+        "parameters": [
+          {
+            "name": "scopeId",
+            "in": "query",
+            "description": "The scope to list. Default: the caller's own scope.",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
             "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
           }
         ],
         "responses": {
@@ -1705,7 +1856,7 @@
       },
       "Error": {
         "type": "object",
-        "description": "Body of every error response. `code` is stable and machine-readable. `message` is for people and never contains secrets.",
+        "description": "Body of every error response. `code` is stable and machine-readable. `message` is for people and never contains secrets. `violations` is present only on 422 `config_rejected`.",
         "required": [
           "code",
           "message",
@@ -1723,6 +1874,13 @@
           },
           "retryable": {
             "type": "boolean"
+          },
+          "violations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ConfigViolation"
+            }
           }
         }
       },
@@ -1890,7 +2048,7 @@
       },
       "ConfigPublish": {
         "type": "object",
-        "description": "A configuration revision to publish. `expectedParent` is the revision the client built on.",
+        "description": "A commit to publish as the next revision of a scope. `expectedParent` is the id of the revision the commit was built on, or an empty string for the first revision of the scope.",
         "required": [
           "scopeId",
           "expectedParent",
@@ -1903,25 +2061,60 @@
             "$ref": "#/components/schemas/Id"
           },
           "expectedParent": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of the revision that must still be the head of the scope. Empty for the first revision."
           },
           "manifestHash": {
-            "type": "string"
+            "type": "string",
+            "description": "SHA-256 of `.aeos/manifest.json` in the commit: 64 lower-case hex digits."
           },
           "gitCommit": {
+            "type": "string",
+            "description": "Id of the uploaded commit: 40 lower-case hex digits."
+          }
+        }
+      },
+      "ConfigPublishResult": {
+        "type": "object",
+        "description": "Acknowledgement of a publication, with the revision it made. `id` is the id of the revision.",
+        "required": [
+          "id",
+          "status",
+          "revision"
+        ],
+        "properties": {
+          "id": {
             "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "published"
+            ]
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/ConfigRevision"
           }
         }
       },
       "ConfigRevision": {
         "type": "object",
-        "description": "A published configuration revision.",
+        "description": "A published configuration revision: a commit's place in the line of its scope, signed by the control plane. `signature` is an Ed25519 signature (base64) by the key `keyId` over the text `aeos-config-revision-v1`, `tenant:<tenantId>`, `scope:<scopeId>`, `revision:<id>`, `seq:<seq>`, `parent:<parent or empty>`, `commit:<gitCommit>`, `manifest-sha256:<manifestHash>`, `policy:<policyVersion>`, each line ended by a line feed. Revisions are never changed or removed.",
         "required": [
           "id",
           "tenantId",
           "scopeId",
+          "seq",
           "manifestHash",
-          "gitCommit"
+          "gitCommit",
+          "policyVersion",
+          "keyId",
+          "signature",
+          "createdBy",
+          "createdAt"
         ],
         "properties": {
           "id": {
@@ -1933,14 +2126,41 @@
           "scopeId": {
             "$ref": "#/components/schemas/Id"
           },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Position in the scope: 1 for the first revision, then one more each time."
+          },
           "parent": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of the revision before this one. Absent on the first revision."
           },
           "manifestHash": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the manifest in the commit."
           },
           "gitCommit": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "Id of the commit that holds the content."
+          },
+          "policyVersion": {
+            "type": "string",
+            "description": "Version of the rules the revision was accepted under."
+          },
+          "keyId": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "Id of the signing key: the SHA-256 of its public key."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Ed25519 signature over the revision record, base64."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/Id"
           },
           "createdAt": {
             "type": "string",
@@ -1963,6 +2183,106 @@
           },
           "nextCursor": {
             "type": "string"
+          }
+        }
+      },
+      "ConfigScope": {
+        "type": "object",
+        "description": "One line of configuration revisions. `user` is the caller's own scope; `tenant` is shared by the members of the tenant.",
+        "required": [
+          "id",
+          "kind",
+          "canPublish"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "tenant"
+            ]
+          },
+          "canPublish": {
+            "type": "boolean",
+            "description": "Whether the caller may upload and publish to this scope."
+          },
+          "head": {
+            "$ref": "#/components/schemas/ConfigRevision"
+          }
+        }
+      },
+      "ConfigScopeList": {
+        "type": "object",
+        "description": "The scopes the caller can reach. `head` is absent on a scope without a revision.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfigScope"
+            }
+          }
+        }
+      },
+      "ConfigBundleReceipt": {
+        "type": "object",
+        "description": "A commit that passed the checks and waits to be published until `expiresAt`.",
+        "required": [
+          "gitCommit",
+          "manifestHash",
+          "policyVersion",
+          "files",
+          "expiresAt"
+        ],
+        "properties": {
+          "gitCommit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "Id of the commit the bundle carried."
+          },
+          "manifestHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of `.aeos/manifest.json` as the server read it from the commit. Send it back in `publishConfig`."
+          },
+          "policyVersion": {
+            "type": "string",
+            "description": "Version of the rules the commit was checked against."
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of files in the commit, the manifest not counted."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConfigViolation": {
+        "type": "object",
+        "description": "One rule a refused commit breaks. It says where, never what: no content is repeated.",
+        "required": [
+          "rule"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "description": "Stable id of the rule, such as `path.secret_name`, `content.device_path` or `secret.<scanner rule>`."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path of the file in the commit. `.git/commit` is the commit itself."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       },

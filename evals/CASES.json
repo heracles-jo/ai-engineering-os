@@ -81,8 +81,13 @@
     "phase": "P1",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P1-002/README.md"
+    ],
+    "remaining": "두 PC가 같은 revision으로 수렴하는 것, 충돌 표시(충돌 객체와 diff), offline 재접속, 삭제 tombstone, rollback: Worker가 revision을 내려받아 적용하는 코드가 없다(P1-003). 화면(P1-004A). 지금은 Control Plane 쪽만: 한 PC의 실제 binary에 git client 둘이 올려, 옛 revision 위에 쓴 변경이 409 parent_mismatch로 거부되고 아무것도 덮어쓰지 않는다, 다시 읽어 그 위에 지은 변경은 다음 revision이 된다, 비밀·세션 기록·기기 경로가 든 revision은 거부된다, revision은 순서대로만 쌓이고 서명된다 (P1-002)",
+    "verified_by": "self",
+    "verified_at": "2026-12-20"
   },
   {
     "id": "AT-009",

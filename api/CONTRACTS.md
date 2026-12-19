@@ -1,9 +1,9 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 14개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 18개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 4개(P1-002, [ADR-014](../docs/adr/ADR-014.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.6.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.7.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |
 
@@ -18,7 +18,7 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - REST API는 세션 cookie로만 인증한다. bearer token은 없다. cookie는 `__Host-aeos_session`(HttpOnly, Secure, SameSite=Lax)이고 값은 응답 body에 나오지 않는다. loopback의 평문 HTTP에서만 이름이 `aeos_session`이고 Secure가 빠진다.
 - 익명 operation은 셋뿐이다: 세션을 얻는 `redeemSetupCode`와 `signIn`, 그리고 Worker가 일회성 code로 등록하는 `enrollWorker`(ADR-011). 계약 테스트가 이 목록을 고정한다.
 - 다른 origin에서 온 상태 변경 요청은 403 `cross_origin_rejected`로 거부한다. 웹은 API와 같은 origin에서 불러야 한다.
-- `Idempotency-Key` 규칙은 tenant resource를 바꾸는 operation에 적용한다. 세션 자체를 다루는 `redeemSetupCode`, `signIn`, `signOut`, `switchTenant`는 예외다. enrollment code를 다루는 `createWorkerEnrollmentCode`와 `enrollWorker`도 예외이고, 계약은 이 둘에 header를 선언할 수 없다(계약 테스트, 아래 "Worker 등록"). client가 보내도 서버는 무시한다.
+- `Idempotency-Key` 규칙은 tenant resource를 바꾸는 operation에 적용한다. 세션 자체를 다루는 `redeemSetupCode`, `signIn`, `signOut`, `switchTenant`는 예외다. enrollment code를 다루는 `createWorkerEnrollmentCode`와 `enrollWorker`도 예외이고, 계약은 이 둘에 header를 선언할 수 없다(계약 테스트, 아래 "Worker 등록"). client가 보내도 서버는 무시한다. Git bundle을 올리는 `uploadConfigBundle`도 예외다(아래 "설정 저장소"): 결과가 bundle의 byte로만 정해지고, 아무것도 게시하지 않는다.
 - credential로 보이는 필드는 두 요청 schema(`LocalSetup`, `LocalLogin`)에만 있을 수 있고 `writeOnly`다. 응답과 다른 schema는 이 둘을 참조할 수 없다.
 
 ## tenant와 역할 (ADR-012)
@@ -37,6 +37,35 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - `Worker.connected`는 Worker가 지금 stream을 쥐고 있는지다: 폐기되지 않았고, stream이 닫히지 않았고, 마지막 heartbeat가 60초 안이다. `lastSeenAt`은 마지막 heartbeat 시각이고 `protocolVersion`·`workerVersion`·`osArch`·`capabilityIds`는 Worker가 마지막으로 접속할 때 스스로 밝힌 값이다(주장이지 사실이 아니다). 한 번도 접속하지 않은 Worker에는 이 다섯 필드가 없다.
 - `createWorkerEnrollmentCode`의 응답에 `serverFingerprint`가 있으면 code와 함께 Worker에 준다. gateway가 스스로 만든 인증서의 fingerprint이고 비밀이 아니다. gateway가 공인 인증서를 쓰거나 gateway가 없으면 이 필드는 없다.
 - CA 없이 띄운 서버에는 이 네 operation이 없다(404).
+
+## 설정 저장소 (ADR-014)
+- 설정은 scope마다 한 줄로 쌓인다. `listConfigScopes`가 호출자가 닿을 수 있는 scope 둘을 준다: 자기 것(`user`)과 tenant 공용(`tenant`). 다른 구성원의 개인 scope는 역할이 무엇이든 목록에 없고, id를 알아도 404다. `canPublish`는 호출자가 그 scope에 게시할 수 있는지다: 자기 scope는 항상, 공용 scope는 owner·admin만.
+- revision 하나는 Git commit 하나다. client가 commit을 만든다. 순서는 **올리기 → 게시** 둘이다.
+  1. `uploadConfigBundle`(`POST /v1/config/scopes/{id}/bundles`, body는 `application/octet-stream`): `git bundle create`로 만든 bundle(v2, 또는 v3의 SHA-1), 16 MiB 이하. tip 하나, commit 하나. scope의 첫 revision은 부모가 없고, 그 뒤로는 head의 commit이 유일한 부모이며 bundle의 prerequisite로 적혀 있어야 한다. commit에는 `.aeos/manifest.json`이 있어야 한다. 통과하면 201과 `{gitCommit, manifestHash, policyVersion, files, expiresAt}`이고, commit은 1시간 동안 게시를 기다린다. 한 scope에서 기다리는 commit은 8개까지다: 하나 더 올리면 가장 오래 기다린 것이 잊힌다(그것을 게시하면 422 `unknown_commit`). **이 호출은 아무것도 게시하지 않는다.**
+  2. `publishConfig`(`POST /v1/config/revisions`, `Idempotency-Key` 필수): `{scopeId, expectedParent, manifestHash, gitCommit}`. 네 필드 모두 있어야 한다. `expectedParent`는 client가 head라고 믿는 revision의 id이고, scope에 revision이 없다고 믿으면 빈 문자열이다.
+- 게시는 compare-and-swap이다. `expectedParent`가 지금 head가 아니거나 commit이 head 위에 지어지지 않았으면 **409 `parent_mismatch`**이고 아무것도 바뀌지 않는다. client는 head를 다시 읽고, 그 위에 commit을 새로 만들어, 다시 올리고 게시한다. head 위에 지어지지 않은 commit은 올릴 때 이미 409다.
+- 게시 응답은 **202**와 `{id, status: "published", traceId, revision}`이다. 202는 초안이 command에 준 응답 그대로인데, 기다릴 것은 없다: 응답이 왔으면 게시된 것이다. `revision`이 서명이 붙은 revision이다.
+- `listRevisions`는 한 scope의 revision을 새 것부터 준다. `scopeId`가 없으면 호출자 자신의 scope다. cursor는 다른 목록과 같다.
+- 거부(422 `config_rejected`)는 `violations`에 어긴 규칙·경로·줄 번호를 최대 50개 싣는다. **어긴 내용은 싣지 않는다.** 규칙 id는 안정적이다: `bundle.invalid`, `bundle.history`, `bundle.object_too_large`, `bundle.unpacked_too_large`, `commit.header`, `commit.parents`, `commit.too_large`, `tree.mode`, `tree.empty`, `tree.too_many_files`, `tree.too_large`, `file.too_large`, `path.charset`, `path.hidden`, `path.reserved`, `path.length`, `path.depth`, `path.case_conflict`, `path.secret_name`, `path.session`, `content.not_text`, `content.device_path`, `manifest.missing`, `manifest.invalid`, `manifest.policy_version`, `manifest.entry_missing`, `manifest.entry_unknown`, `manifest.entry_duplicate`, `manifest.entry_type`, `manifest.hash_mismatch`, `secret.<gitleaks 규칙 id>`. commit 자체(message 포함)에서 걸린 것은 경로가 `.git/commit`이다. 규칙의 내용은 ADR-014 결정 4에 있다.
+- 다른 오류: 413 `bundle_too_large`, 422 `unknown_commit`(올린 적 없거나 1시간이 지난 commit), 422 `manifest_mismatch`, 422 `policy_changed`(검사 뒤 서버의 규칙 버전이 바뀜: 다시 올린다), 400 `invalid_request`(bundle이 끝까지 오지 않았을 때는 `retryable: true`), 503 `unavailable`(비밀 검사를 끝내지 못함: 검사 없이 받아들이지 않는다).
+- bundle은 `git bundle create`가 만드는 그대로여야 한다. 서버는 pack을 git에 넘기기 전에 직접 읽는다: 객체 하나(풀린 크기, delta가 만드는 크기)는 4 MiB, 전체는 64 MiB, 객체 수는 50,000까지이고, tag 객체와 pack 뒤에 붙은 byte는 `bundle.invalid`다. 파일이 없는 directory(`tree.empty`)와 `100644`가 아닌 파일 mode(git이 `100644`로 읽어 주는 `100664` 등도)는 거부한다.
+- **manifest** (`.aeos/manifest.json`, client가 만든다): `{"schemaVersion": 1, "policyVersion": "1", "entries": [{"path", "sha256", "type": "file", "mode": "0644"}]}`. 모르는 필드는 거부한다. 이름은 위의 철자 그대로, 한 object에 한 번씩만 나와야 하고(`"ENTRIES"`나 두 번 나온 `"entries"`는 거부) `entries`는 배열이어야 한다: manifest는 hash로 서명되므로 어느 parser가 읽어도 같은 뜻이어야 한다. entries는 manifest를 뺀 commit의 모든 파일과 정확히 같아야 한다. `manifestHash`는 이 파일 byte의 SHA-256(hex 소문자)이다.
+- **서명**: `revision.signature`는 아래 text에 대한 Ed25519 서명(base64)이고 `keyId`는 `sha256:<public key의 SHA-256 hex>`다. 줄 끝은 LF이고 마지막 줄에도 있다. 첫 revision의 `parent:` 뒤는 비어 있다.
+  ```
+  aeos-config-revision-v1
+  tenant:<tenantId>
+  scope:<scopeId>
+  revision:<id>
+  seq:<seq>
+  parent:<parent>
+  commit:<gitCommit>
+  manifest-sha256:<manifestHash>
+  policy:<policyVersion>
+  ```
+  public key를 주는 operation은 아직 없다. 운영자가 `controlplane config show-key`로 본다(P1-003에서 Worker에 전하는 길을 정한다).
+- revision은 고치거나 지울 수 없다. 되돌리기는 새 revision이다(P1-003).
+- 설정 저장소 없이 띄운 서버(`serve`에 `--config-dir`가 없음)에는 이 네 operation이 없다(404).
+- 아직 없는 것(P1-003): revision의 내용을 내려받는 operation, Worker가 gateway로 올리는 길, 충돌 객체, tombstone, rollback.
 
 ## Worker gateway와 stream (ADR-013)
 - gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3만 받는다. 여기서 되는 것은 둘뿐이다: `enrollWorker`(`POST /v1/workers/enroll`)와 gRPC `engineering.worker.v1.WorkerGateway/Connect`. 나머지 REST path는 404다.

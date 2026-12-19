@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -57,7 +59,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	fake := newFakeIdentity()
 	tenants := newFakeTenants()
 	workers := &fakeWorkers{next: tenant.ID{9}, session: true}
-	router := NewRouter(Options{Identity: fake, Tenants: tenants, Workers: workers, GatewayPin: testGatewayPin, Policy: authz.RolePolicy{}})
+	config := &fakeConfig{next: tenant.ID{8}}
+	router := NewRouter(Options{Identity: fake, Tenants: tenants, Workers: workers, Config: config, GatewayPin: testGatewayPin, Policy: authz.RolePolicy{}})
 	setup := `{"code":"` + testCode + `","loginName":"alice","displayName":"Alice Kim","passphrase":"` + testPassphrase + `"}`
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 
@@ -65,7 +68,9 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	for schema, body := range map[string]string{
 		"LocalSetup": setup, "LocalLogin": loginBody, "TenantCreate": tenantBody, "ProjectCreate": projectBody,
 		"WorkerEnrollmentCodeCreate": workerNameBody, "WorkerEnrollment": enrollBody,
+		"ConfigPublish": publishBody, "ConfigPublish (first revision)": firstBody,
 	} {
+		schema, _, _ = strings.Cut(schema, " ")
 		if err := validate(t, compiler, schema, []byte(body)); err != nil {
 			t.Fatalf("test request does not match %s: %v", schema, err)
 		}
@@ -114,6 +119,13 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{request{method: http.MethodGet, path: "/v1/workers?limit=1", cookie: cookie}, http.StatusOK, "WorkerList"},
 		{request{method: http.MethodPost, path: revokePath, cookie: cookie, header: key}, http.StatusOK, "Worker"},
 		{request{method: http.MethodGet, path: "/v1/workers", cookie: cookie}, http.StatusOK, "WorkerList"},
+		{request{method: http.MethodGet, path: "/v1/config/scopes", cookie: cookie}, http.StatusOK, "ConfigScopeList"},
+		{request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: publishBody, header: key}, http.StatusAccepted, "ConfigPublishResult"},
+		{request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: firstBody, header: key}, http.StatusAccepted, "ConfigPublishResult"},
+		// The draft's acknowledgement of a command still describes the answer.
+		{request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: publishBody, header: key}, http.StatusAccepted, "CommandResult"},
+		{request{method: http.MethodGet, path: "/v1/config/revisions?limit=1&scopeId=" + testScopeID, cookie: cookie}, http.StatusOK, "ConfigRevisionList"},
+		{request{method: http.MethodGet, path: "/v1/config/revisions", cookie: cookie}, http.StatusOK, "ConfigRevisionList"},
 		{request{method: http.MethodPut, path: "/v1/session/tenant/" + testOrgID, cookie: cookie}, http.StatusOK, "Session"},
 	} {
 		rec := do(router, tt.req)
@@ -135,6 +147,33 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		if err := validate(t, compiler, "Error", rec.Body.Bytes()); err != nil {
 			t.Errorf("%s: response does not match Error: %v\n%s", name, err, rec.Body)
 		}
+	}
+
+	// An upload is not JSON, so it is sent apart from the table above.
+	rec := upload(router, cookie, bundlePath, strings.NewReader("a bundle"), "application/octet-stream")
+	if err := validate(t, compiler, "ConfigBundleReceipt", rec.Body.Bytes()); err != nil || rec.Code != http.StatusCreated {
+		t.Errorf("upload: status %d; response against ConfigBundleReceipt: %v\n%s", rec.Code, err, rec.Body)
+	}
+	for name, failure := range map[string]error{
+		"409": configrepo.ErrParentMismatch, "413": configrepo.ErrTooLarge, "422 commit": configrepo.ErrUnknownCommit,
+		"422 rules": &configrepo.RejectedError{Violations: []configrepo.Violation{
+			{Rule: "secret.github-pat", Path: "a.toml", Line: 2}, {Rule: "path.hidden", Path: ".env"}, {Rule: "manifest.missing"},
+		}},
+		"503": configrepo.ErrScanner,
+	} {
+		config.failWith = failure
+		for _, rec := range []*httptest.ResponseRecorder{
+			upload(router, cookie, bundlePath, strings.NewReader("a bundle"), "application/octet-stream"),
+			do(router, request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: publishBody, header: key}),
+		} {
+			if err := validate(t, compiler, "Error", rec.Body.Bytes()); err != nil {
+				t.Errorf("config %s: response does not match Error: %v\n%s", name, err, rec.Body)
+			}
+		}
+	}
+	// A violation with anything but a rule, a path and a line is not one.
+	if err := validate(t, compiler, "ConfigViolation", []byte(`{"rule":"secret.x","path":"a","line":0}`)); err == nil {
+		t.Fatal("the contract accepts line 0")
 	}
 
 	for status, failure := range map[int]error{
@@ -190,11 +229,12 @@ func TestRoutesMatchTheContract(t *testing.T) {
 	for _, tag := range doc["x-implemented-tags"].([]any) {
 		implementedTags[tag.(string)] = true
 	}
-	if len(implementedTags) != 4 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] || !implementedTags["workers"] {
-		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants, projects and workers", doc["x-implemented-tags"])
+	if len(implementedTags) != 5 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] ||
+		!implementedTags["workers"] || !implementedTags["config"] {
+		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants, projects, workers and config", doc["x-implemented-tags"])
 	}
 	fake := newFakeIdentity()
-	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, Policy: authz.RolePolicy{}})
+	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, Config: &fakeConfig{}, Policy: authz.RolePolicy{}})
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 
 	implemented, drafts := 0, 0
@@ -226,7 +266,7 @@ func TestRoutesMatchTheContract(t *testing.T) {
 			}
 		}
 	}
-	if implemented != 14 || drafts == 0 {
-		t.Fatalf("checked %d implemented and %d draft operations; want 14 implemented and some drafts", implemented, drafts)
+	if implemented != 18 || drafts == 0 {
+		t.Fatalf("checked %d implemented and %d draft operations; want 18 implemented and some drafts", implemented, drafts)
 	}
 }

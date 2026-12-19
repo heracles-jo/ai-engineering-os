@@ -111,6 +111,13 @@ var sessionOperations = map[string]bool{"redeemSetupCode": true, "signIn": true,
 // not be stored for replay, and a code is redeemed once.
 var enrollmentCodeOperations = map[string]bool{"createWorkerEnrollmentCode": true, "enrollWorker": true}
 
+// Operations whose request body is not JSON but a file, sent as it is
+// (ADR-014). The only one is the upload of a Git bundle. It takes no
+// Idempotency-Key: its result depends on the bytes of the bundle alone, the
+// same bundle gives the same answer, and it publishes nothing —
+// publishConfig does, and that one requires the key.
+var binaryUploads = map[string]bool{"uploadConfigBundle": true}
+
 // The only schemas that may carry a credential, and only in a request: what
 // the user types to sign in (ADR-010).
 var credentialInputs = map[string]bool{
@@ -216,7 +223,7 @@ func TestOpenAPIOperationRules(t *testing.T) {
 				hasKey = true
 			}
 		}
-		exempt := sessionOperations[id] || enrollmentCodeOperations[id]
+		exempt := sessionOperations[id] || enrollmentCodeOperations[id] || binaryUploads[id]
 		if mutation && !hasKey && !exempt {
 			t.Errorf("%s: a mutation must require the Idempotency-Key header", name)
 		}
@@ -353,12 +360,23 @@ func TestOpenAPIEnrollmentCode(t *testing.T) {
 // could name them would invite the server to trust it.
 func TestOpenAPIRequestsCarryNoIdentity(t *testing.T) {
 	doc := loadJSON(t, openAPIPath)
-	bodies := 0
+	bodies, uploads := 0, 0
 	for _, op := range operations(t, doc) {
 		if op.spec["requestBody"] == nil {
 			continue
 		}
 		bodies++
+		if id, _ := op.spec["operationId"].(string); binaryUploads[id] {
+			// A file has no fields to carry an identity in. It must be
+			// declared as nothing but a bounded run of bytes.
+			content := at(t, op.spec, "requestBody", "content").(object)
+			schema, _ := at(t, content, "application/octet-stream", "schema").(object)
+			if len(content) != 1 || schema["type"] != "string" || schema["format"] != "binary" || schema["maxLength"] == nil {
+				t.Errorf("%s %s: an upload must be one bounded application/octet-stream body, got %v", op.method, op.path, content)
+			}
+			uploads++
+			continue
+		}
 		schema := resolve(t, doc, at(t, op.spec, "requestBody", "content", "application/json", "schema"))
 		if schema["additionalProperties"] != false {
 			t.Errorf("%s %s: request body must reject unknown fields", op.method, op.path)
@@ -371,6 +389,76 @@ func TestOpenAPIRequestsCarryNoIdentity(t *testing.T) {
 	}
 	if bodies == 0 {
 		t.Fatal("no request bodies found")
+	}
+	if uploads != len(binaryUploads) {
+		t.Errorf("found %d of the %d binary uploads", uploads, len(binaryUploads))
+	}
+}
+
+// ADR-014: versioned configuration. What a refused revision is told must
+// not be able to repeat its content; a revision carries what a verifier
+// needs to check the signature; publication is the draft's compare-and-swap.
+func TestOpenAPIConfig(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	schemas := at(t, doc, "components", "schemas").(object)
+
+	// A violation says which rule and where. A field for anything else
+	// (a match, an excerpt, a message) could carry the secret back out.
+	violation := at(t, schemas, "ConfigViolation", "properties").(object)
+	for name := range violation {
+		if name != "rule" && name != "path" && name != "line" {
+			t.Errorf("ConfigViolation: property %q; it may only say which rule and where", name)
+		}
+	}
+	if len(violation) != 3 || at(t, violation, "line", "type") != "integer" {
+		t.Errorf("ConfigViolation properties = %v", violation)
+	}
+	if ref := at(t, schemas, "Error", "properties", "violations", "items", "$ref"); ref != "#/components/schemas/ConfigViolation" {
+		t.Errorf("Error.violations items = %v", ref)
+	}
+	if at(t, schemas, "Error", "properties", "violations", "maxItems") == nil {
+		t.Error("Error.violations must be bounded")
+	}
+
+	required := fmt.Sprint(at(t, schemas, "ConfigRevision", "required"))
+	for _, field := range []string{"id", "tenantId", "scopeId", "seq", "manifestHash", "gitCommit", "policyVersion", "keyId", "signature", "createdBy", "createdAt"} {
+		if !strings.Contains(required, field) {
+			t.Errorf("ConfigRevision must require %q: a verifier needs every signed field", field)
+		}
+	}
+	publish := at(t, schemas, "ConfigPublish").(object)
+	if fmt.Sprint(publish["required"]) != "[scopeId expectedParent manifestHash gitCommit]" || publish["additionalProperties"] != false {
+		t.Errorf("ConfigPublish required = %v", publish["required"])
+	}
+
+	seen := map[string]bool{}
+	for _, op := range operations(t, doc) {
+		id, _ := op.spec["operationId"].(string)
+		tags, _ := json.Marshal(op.spec["tags"])
+		if string(tags) != `["config"]` {
+			continue
+		}
+		seen[id] = true
+		responses := at(t, op.spec, "responses").(object)
+		switch id {
+		case "publishConfig":
+			if ref := at(t, responses, "202", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/ConfigPublishResult" {
+				t.Errorf("publishConfig 202 = %v", ref)
+			}
+			at(t, responses, "202", "headers", "Idempotency-Replayed")
+		case "uploadConfigBundle":
+			if responses["413"] == nil {
+				t.Error("uploadConfigBundle must declare 413")
+			}
+			for _, p := range op.spec["parameters"].([]any) {
+				if resolve(t, doc, p)["name"] == "Idempotency-Key" {
+					t.Error("uploadConfigBundle takes no Idempotency-Key: a bundle would have to be held to compare it")
+				}
+			}
+		}
+	}
+	if len(seen) != 4 || !seen["listConfigScopes"] || !seen["uploadConfigBundle"] || !seen["publishConfig"] || !seen["listRevisions"] {
+		t.Errorf("config operations = %v", seen)
 	}
 }
 

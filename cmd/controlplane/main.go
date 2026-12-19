@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/db/migrations"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
@@ -41,6 +43,9 @@ const (
 	envCADir = "AEOS_CA_DIR"
 	// Address of the listener Workers dial (ADR-013).
 	envGatewayAddr = "AEOS_GATEWAY_ADDR"
+	// Directory of the configuration store: its repositories and the key
+	// that signs revisions (ADR-014). A path, not a secret.
+	envConfigDir = "AEOS_CONFIG_DIR"
 )
 
 func main() {
@@ -57,7 +62,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd())
+	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 
@@ -201,6 +206,82 @@ func newGatewayCmd() *cobra.Command {
 	return cmd
 }
 
+func newConfigCmd() *cobra.Command {
+	var dir string
+	cmd := &cobra.Command{
+		Use:   "config",
+		Short: "Manage the configuration store and the key that signs its revisions",
+		Long: "The configuration store keeps one Git repository per scope and signs every\n" +
+			"revision it accepts. Its directory holds the repositories and, in keys/, the\n" +
+			"Ed25519 signing key (signing.pem, mode 0600) and the public key of every key\n" +
+			"that ever signed. The private key is never printed.",
+	}
+	cmd.PersistentFlags().StringVar(&dir, "config-dir", os.Getenv(envConfigDir), "configuration store directory (default $"+envConfigDir+")")
+	requireDir := func() error {
+		if dir == "" {
+			return fmt.Errorf("--config-dir or %s is required", envConfigDir)
+		}
+		return nil
+	}
+	describe := func(cmd *cobra.Command, signer *configrepo.Signer) {
+		out := cmd.OutOrStdout()
+		fmt.Fprintf(out, "Signing key id: %s\n", signer.KeyID())
+		fmt.Fprintf(out, "Public key (Ed25519, base64): %s\n", base64.StdEncoding.EncodeToString(signer.PublicKey()))
+	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "init",
+		Short: "Create the signing key. Refuses if the directory already holds one",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			signer, err := configrepo.InitKeys(dir)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Signing key created in %s\n", dir)
+			describe(cmd, signer)
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "rotate-key",
+		Short: "Replace the signing key. Revisions signed with the old one stay verifiable",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			signer, err := configrepo.RotateKey(dir)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Signing key replaced in %s\n", dir)
+			describe(cmd, signer)
+			fmt.Fprintln(out, "Restart the server to sign with the new key. Give the new public key to")
+			fmt.Fprintln(out, "whoever verifies revisions; the old one still verifies the old revisions.")
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "show-key",
+		Short: "Show the id and the public key of the signing key",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			signer, err := configrepo.LoadSigner(dir)
+			if err != nil {
+				return err
+			}
+			describe(cmd, signer)
+			return nil
+		},
+	})
+	return cmd
+}
+
 func formatDays(d time.Duration) string {
 	return fmt.Sprintf("%d days", int(d.Hours()/24))
 }
@@ -226,12 +307,15 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&o.gatewayCert, "gateway-tls-cert", "",
 		"certificate chain for the gateway from an authority Workers trust; without it the gateway uses the certificate of `gateway init`")
 	cmd.Flags().StringVar(&o.gatewayKey, "gateway-tls-key", "", "private key of --gateway-tls-cert, in a file only its owner can read")
+	cmd.Flags().StringVar(&o.configDir, "config-dir", os.Getenv(envConfigDir),
+		"directory of the configuration store (default $"+envConfigDir+"); without it the configuration API is off. Needs git and gitleaks")
 	return cmd
 }
 
 type serveOptions struct {
 	addr, publicOrigin, caDir            string
 	gatewayAddr, gatewayCert, gatewayKey string
+	configDir                            string
 }
 
 // gatewayIdentity returns the certificate the gateway presents: the
@@ -368,10 +452,29 @@ func serve(ctx context.Context, o serveOptions) error {
 		gatewayPin = gatewayID.Pin()
 	}
 
+	// And for the configuration store: it needs its signing key, git, and
+	// a secret scan that is shown to work, or the server does not start.
+	var config controlplane.ConfigService
+	if o.configDir != "" {
+		signer, err := configrepo.LoadSigner(o.configDir)
+		if err != nil {
+			return err
+		}
+		store, err := configrepo.Open(ctx, o.configDir)
+		if err != nil {
+			return err
+		}
+		if config, err = configrepo.NewService(pool, authz.RolePolicy{}, store, signer, logger); err != nil {
+			return err
+		}
+		logger.Info("configuration store ready", "signingKey", signer.KeyID(), "policyVersion", configrepo.PolicyVersion)
+	}
+
 	api := controlplane.NewRouter(controlplane.Options{
 		Identity:     identities,
 		Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
 		Workers:      workers,
+		Config:       config,
 		GatewayPin:   gatewayPin,
 		Policy:       authz.RolePolicy{},
 		Logger:       logger,
@@ -397,7 +500,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		go func() { errCh <- srv.ListenAndServeTLS("", "") }()
 	}
 	logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure,
-		"workerEnrollment", workers != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "")
+		"workerEnrollment", workers != nil, "configuration", config != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "")
 
 	var failed error
 	select {

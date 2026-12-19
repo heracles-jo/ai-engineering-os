@@ -1,0 +1,471 @@
+package configrepo
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+// The kinds of scope.
+const (
+	KindUser   = "user"
+	KindTenant = "tenant"
+)
+
+const (
+	// The first key of the advisory lock that lets one publication at a
+	// time through per scope. 1001 to 1003 are taken (internal/tenant,
+	// internal/enrollment).
+	lockScopes      = 1004
+	uniqueViolation = "23505"
+)
+
+var (
+	// ErrManifestMismatch means the manifest hash in the request is not
+	// the hash of the manifest in the commit.
+	ErrManifestMismatch = errors.New("configrepo: the manifest hash is not that of the commit's manifest")
+	// ErrPolicyChanged means the commit was checked under rules that are
+	// no longer the server's. It must be uploaded again.
+	ErrPolicyChanged = errors.New("configrepo: the rules changed since the commit was checked")
+)
+
+// Scope is one line of revisions.
+type Scope struct {
+	ID   tenant.ID
+	Kind string
+	// OwnerUserID is whose scope it is. Zero for the shared scope.
+	OwnerUserID tenant.ID
+	// Head is the newest revision, nil when there is none.
+	Head *Revision
+	// CanPublish says whether the caller may publish to it.
+	CanPublish bool
+}
+
+// Revision is an accepted commit: its place in the line of its scope and
+// the control plane's signature on that.
+type Revision struct {
+	ID       tenant.ID
+	TenantID tenant.ID
+	ScopeID  tenant.ID
+	Seq      int64
+	// ParentID is the revision before it. Zero for the first.
+	ParentID  tenant.ID
+	GitCommit string
+	// ManifestHash is the SHA-256 of the commit's manifest, in hex.
+	ManifestHash  string
+	PolicyVersion string
+	KeyID         string
+	Signature     []byte
+	CreatedBy     tenant.ID
+	CreatedAt     time.Time
+}
+
+// Record returns what the signature of r is over.
+func (r Revision) Record() (Record, error) {
+	rec := Record{
+		TenantID: r.TenantID, ScopeID: r.ScopeID, RevisionID: r.ID, Seq: r.Seq, ParentID: r.ParentID,
+		GitCommit: r.GitCommit, PolicyVersion: r.PolicyVersion,
+	}
+	raw, err := hex.DecodeString(r.ManifestHash)
+	if err != nil || len(raw) != len(rec.ManifestHash) {
+		return Record{}, errors.New("configrepo: the manifest hash is not a SHA-256 in hex")
+	}
+	copy(rec.ManifestHash[:], raw)
+	return rec, nil
+}
+
+// PublishInput asks to make a staged commit the next revision of a scope.
+type PublishInput struct {
+	ScopeID tenant.ID
+	// ExpectedParent is the head the commit was built on. Zero when the
+	// scope is expected to have no revision.
+	ExpectedParent tenant.ID
+	ManifestHash   string
+	GitCommit      string
+}
+
+// Service is the configuration store behind the API. db must be a pool of
+// the application role. Callers pass a Scope from an authenticated session.
+type Service struct {
+	db     tenant.Beginner
+	policy authz.Policy
+	store  *Store
+	signer *Signer
+	log    *slog.Logger
+}
+
+// NewService returns the service. A nil policy allows nothing.
+func NewService(db tenant.Beginner, policy authz.Policy, store *Store, signer *Signer, logger *slog.Logger) (*Service, error) {
+	if db == nil || store == nil || signer == nil {
+		return nil, errors.New("configrepo: the service needs a database, a store and a signing key")
+	}
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	return &Service{db: db, policy: policy, store: store, signer: signer, log: logger}, nil
+}
+
+// canPublish is the rule of ADR-014: one's own scope is one's own, and the
+// shared scope is the owners' and admins'.
+func (s *Service) canPublish(role string, sc Scope, caller tenant.ID) bool {
+	if s.policy == nil {
+		return false
+	}
+	switch sc.Kind {
+	case KindUser:
+		return sc.OwnerUserID == caller && s.policy.Allow(role, authz.ConfigPublishOwn)
+	case KindTenant:
+		return s.policy.Allow(role, authz.ConfigPublishShared)
+	}
+	return false
+}
+
+// ListScopes returns the scopes the caller can reach: the tenant's shared
+// scope and their own. Each is created on first use.
+func (s *Service) ListScopes(ctx context.Context, scope tenant.Scope) ([]Scope, error) {
+	var out []Scope
+	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		out = nil
+		role, err := tenant.LockRole(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		if err := authz.Check(s.policy, role, authz.ConfigRead); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO config_scopes (tenant_id, kind) VALUES ($1, 'tenant') ON CONFLICT DO NOTHING`,
+			scope.TenantID); err != nil {
+			return fmt.Errorf("configrepo: create the shared scope: %w", err)
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO config_scopes (tenant_id, kind, owner_user_id) VALUES ($1, 'user', $2) ON CONFLICT DO NOTHING`,
+			scope.TenantID, scope.UserID); err != nil {
+			return fmt.Errorf("configrepo: create the caller's scope: %w", err)
+		}
+		rows, err := tx.Query(ctx,
+			`SELECT id, kind, owner_user_id FROM config_scopes WHERE tenant_id = $1 ORDER BY kind DESC, id`,
+			scope.TenantID)
+		if err != nil {
+			return fmt.Errorf("configrepo: list scopes: %w", err)
+		}
+		scopes, err := pgx.CollectRows(rows, scanScope)
+		if err != nil {
+			return fmt.Errorf("configrepo: list scopes: %w", err)
+		}
+		for _, sc := range scopes {
+			if sc.Head, err = headOf(ctx, tx, scope.TenantID, sc.ID); err != nil {
+				return err
+			}
+			sc.CanPublish = s.canPublish(role, sc, scope.UserID)
+			out = append(out, sc)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func scanScope(row pgx.CollectableRow) (Scope, error) {
+	var sc Scope
+	var owner pgtype.UUID
+	err := row.Scan(&sc.ID, &sc.Kind, &owner)
+	if owner.Valid {
+		sc.OwnerUserID = owner.Bytes
+	}
+	return sc, err
+}
+
+// loadScope returns the scope id as the caller sees it. A scope that is
+// not there and one the caller cannot reach are the same: tenant.ErrNotFound.
+func loadScope(ctx context.Context, tx pgx.Tx, scope tenant.Scope, id tenant.ID) (Scope, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT id, kind, owner_user_id FROM config_scopes WHERE tenant_id = $1 AND id = $2`,
+		scope.TenantID, id)
+	if err != nil {
+		return Scope{}, fmt.Errorf("configrepo: read the scope: %w", err)
+	}
+	sc, err := pgx.CollectExactlyOneRow(rows, scanScope)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Scope{}, tenant.ErrNotFound
+	}
+	if err != nil {
+		return Scope{}, fmt.Errorf("configrepo: read the scope: %w", err)
+	}
+	return sc, nil
+}
+
+const revisionColumns = `r.id, r.tenant_id, r.scope_id, r.seq, p.id, r.git_commit, r.manifest_hash,
+	r.policy_version, r.key_id, r.signature, r.created_by, r.created_at`
+
+const revisionFrom = ` FROM config_revisions r
+	LEFT JOIN config_revisions p
+	  ON p.tenant_id = r.tenant_id AND p.scope_id = r.scope_id AND p.seq = r.parent_seq`
+
+func scanRevision(row pgx.CollectableRow) (Revision, error) {
+	var r Revision
+	var parent pgtype.UUID
+	var hash []byte
+	err := row.Scan(&r.ID, &r.TenantID, &r.ScopeID, &r.Seq, &parent, &r.GitCommit, &hash,
+		&r.PolicyVersion, &r.KeyID, &r.Signature, &r.CreatedBy, &r.CreatedAt)
+	if parent.Valid {
+		r.ParentID = parent.Bytes
+	}
+	r.ManifestHash = hex.EncodeToString(hash)
+	r.CreatedAt = r.CreatedAt.UTC()
+	return r, err
+}
+
+// headOf returns the newest revision of a scope, nil when it has none.
+func headOf(ctx context.Context, tx pgx.Tx, tenantID, scopeID tenant.ID) (*Revision, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT `+revisionColumns+revisionFrom+`
+		 WHERE r.tenant_id = $1 AND r.scope_id = $2 ORDER BY r.seq DESC LIMIT 1`,
+		tenantID, scopeID)
+	if err != nil {
+		return nil, fmt.Errorf("configrepo: read the head: %w", err)
+	}
+	head, err := pgx.CollectExactlyOneRow(rows, scanRevision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("configrepo: read the head: %w", err)
+	}
+	return &head, nil
+}
+
+// Upload receives a bundle for a scope the caller may publish to, checks
+// the commit in it and keeps it waiting to be published. A commit that
+// breaks the rules is a *RejectedError; that it was refused, and for which
+// rules, is audited.
+func (s *Service) Upload(ctx context.Context, scope tenant.Scope, scopeID tenant.ID, bundle io.Reader) (Staged, error) {
+	head := ""
+	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		head = ""
+		if err := s.authorizePublish(ctx, tx, scope, scopeID); err != nil {
+			return err
+		}
+		h, err := headOf(ctx, tx, scope.TenantID, scopeID)
+		if h != nil {
+			head = h.GitCommit
+		}
+		return err
+	})
+	if err != nil {
+		return Staged{}, err
+	}
+	staged, err := s.store.Receive(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, head, bundle)
+	var rejection *RejectedError
+	if errors.As(err, &rejection) {
+		s.auditRejection(ctx, scope, scopeID, rejection)
+	}
+	return staged, err
+}
+
+// authorizePublish checks, with the caller's membership locked, that the
+// caller may publish to the scope.
+func (s *Service) authorizePublish(ctx context.Context, tx pgx.Tx, scope tenant.Scope, scopeID tenant.ID) error {
+	role, err := tenant.LockRole(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	sc, err := loadScope(ctx, tx, scope, scopeID)
+	if err != nil {
+		return err
+	}
+	if !s.canPublish(role, sc, scope.UserID) {
+		return authz.ErrForbidden
+	}
+	return nil
+}
+
+// auditRejection records that an upload was refused: the scope and the
+// rules, never a path or content. A record that cannot be written is
+// logged; the upload stays refused either way.
+func (s *Service) auditRejection(ctx context.Context, scope tenant.Scope, scopeID tenant.ID, rejection *RejectedError) {
+	target := "config_scope:" + tenant.FormatID(scopeID) + " rules:" + strings.Join(rejection.Rules(), ",")
+	if len(target) > 500 {
+		target = target[:500]
+	}
+	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		return tenant.Audit(ctx, tx, scope, "config.rejected", target)
+	})
+	if err != nil {
+		s.log.Error("a refused configuration upload was not audited", "scope", tenant.FormatID(scopeID), "error", err.Error())
+	}
+}
+
+// Publish makes a staged commit the next revision of its scope, if the
+// scope's head is still the revision the commit was built on
+// (ErrParentMismatch otherwise). The request is idempotent in m.
+func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Mutation, in PublishInput) (Revision, bool, error) {
+	if !isObjectID(in.GitCommit) {
+		return Revision{}, false, &tenant.InputError{Field: "gitCommit", Reason: "must be a commit id: 40 lower-case hex digits"}
+	}
+	if raw, err := hex.DecodeString(in.ManifestHash); err != nil || len(raw) != 32 || strings.ToLower(in.ManifestHash) != in.ManifestHash {
+		return Revision{}, false, &tenant.InputError{Field: "manifestHash", Reason: "must be a SHA-256: 64 lower-case hex digits"}
+	}
+	key := RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}
+	authorize := func(tx pgx.Tx) error { return s.authorizePublish(ctx, tx, scope, in.ScopeID) }
+
+	rev, replayed, err := tenant.Idempotent(ctx, s.db, scope, m, authorize, func(tx pgx.Tx) (Revision, error) {
+		// One publication per scope at a time: what follows reads the
+		// head, touches the repository and writes the next revision.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
+			lockScopes, tenant.FormatID(scope.TenantID)+"/"+tenant.FormatID(in.ScopeID)); err != nil {
+			return Revision{}, fmt.Errorf("configrepo: lock the scope: %w", err)
+		}
+		head, err := headOf(ctx, tx, scope.TenantID, in.ScopeID)
+		if err != nil {
+			return Revision{}, err
+		}
+		rev := Revision{
+			TenantID: scope.TenantID, ScopeID: in.ScopeID, Seq: 1,
+			GitCommit: in.GitCommit, ManifestHash: in.ManifestHash, PolicyVersion: PolicyVersion,
+			KeyID: s.signer.KeyID(), CreatedBy: scope.UserID,
+		}
+		headCommit := ""
+		var parentSeq any
+		if head != nil {
+			rev.Seq, rev.ParentID, headCommit, parentSeq = head.Seq+1, head.ID, head.GitCommit, head.Seq
+		}
+		if in.ExpectedParent != rev.ParentID {
+			return Revision{}, ErrParentMismatch
+		}
+		staged, err := s.store.Staged(key, in.GitCommit)
+		if err != nil {
+			return Revision{}, err
+		}
+		switch {
+		case staged.PolicyVersion != PolicyVersion:
+			return Revision{}, ErrPolicyChanged
+		case staged.ManifestHash != in.ManifestHash:
+			return Revision{}, ErrManifestMismatch
+		case staged.Parent != headCommit:
+			return Revision{}, ErrParentMismatch
+		}
+		// The objects go in before the row: a revision in the database
+		// always has its commit in the repository.
+		if err := s.store.Promote(ctx, key, staged); err != nil {
+			return Revision{}, err
+		}
+		if err := tx.QueryRow(ctx, `SELECT uuidv7()`).Scan(&rev.ID); err != nil {
+			return Revision{}, fmt.Errorf("configrepo: new revision id: %w", err)
+		}
+		record, err := rev.Record()
+		if err != nil {
+			return Revision{}, err
+		}
+		rev.Signature = s.signer.Sign(record)
+		err = tx.QueryRow(ctx,
+			`INSERT INTO config_revisions
+			   (tenant_id, scope_id, seq, parent_seq, id, git_commit, manifest_hash, policy_version, key_id, signature, created_by)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			 RETURNING created_at`,
+			rev.TenantID, rev.ScopeID, rev.Seq, parentSeq, rev.ID, rev.GitCommit, record.ManifestHash[:],
+			rev.PolicyVersion, rev.KeyID, rev.Signature, rev.CreatedBy).Scan(&rev.CreatedAt)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+			// Someone took the place first, whatever the lock above says.
+			return Revision{}, ErrParentMismatch
+		}
+		if err != nil {
+			return Revision{}, fmt.Errorf("configrepo: record the revision: %w", err)
+		}
+		rev.CreatedAt = rev.CreatedAt.UTC()
+		target := fmt.Sprintf("config_scope:%s seq:%d commit:%s manifest:%s",
+			tenant.FormatID(rev.ScopeID), rev.Seq, rev.GitCommit, rev.ManifestHash)
+		return rev, tenant.Audit(ctx, tx, scope, "config.published", target)
+	})
+	if err != nil {
+		return Revision{}, false, err
+	}
+	if !replayed {
+		// The database has the revision, and the database decides the
+		// head. The repository's branch is moved to it now, wherever it
+		// was; if that fails, the next publication moves it.
+		if err := s.store.SetHead(ctx, key, rev.GitCommit); err != nil {
+			s.log.Warn("the repository's branch was not moved to the new revision", "scope", tenant.FormatID(in.ScopeID), "error", err.Error())
+		}
+		s.store.Discard(key, rev.GitCommit)
+	}
+	return rev, replayed, nil
+}
+
+// ListRevisions returns revisions of a scope, newest first: up to limit of
+// those older than the revision after (zero for the newest). next is the
+// revision to pass as after for the following page, zero on the last. A
+// zero scopeID is the caller's own scope.
+func (s *Service) ListRevisions(ctx context.Context, scope tenant.Scope, scopeID, after tenant.ID, limit int) (items []Revision, next tenant.ID, err error) {
+	if limit < 1 || limit > tenant.MaxPageSize {
+		return nil, tenant.ID{}, &tenant.InputError{Field: "limit", Reason: "is out of range"}
+	}
+	err = tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		items, next = nil, tenant.ID{}
+		role, err := tenant.LockRole(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		if err := authz.Check(s.policy, role, authz.ConfigRead); err != nil {
+			return err
+		}
+		if scopeID == (tenant.ID{}) {
+			// The caller's own scope. It is made when the scopes are
+			// first listed; until then it has no revisions.
+			err := tx.QueryRow(ctx,
+				`SELECT id FROM config_scopes WHERE tenant_id = $1 AND kind = 'user' AND owner_user_id = $2`,
+				scope.TenantID, scope.UserID).Scan(&scopeID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("configrepo: read the caller's scope: %w", err)
+			}
+		} else if _, err := loadScope(ctx, tx, scope, scopeID); err != nil {
+			return err
+		}
+		var cursor any
+		if after != (tenant.ID{}) {
+			cursor = after
+		}
+		rows, err := tx.Query(ctx,
+			`SELECT `+revisionColumns+revisionFrom+`
+			 WHERE r.tenant_id = $1 AND r.scope_id = $2
+			   AND ($3::uuid IS NULL OR r.seq < (
+			     SELECT c.seq FROM config_revisions c WHERE c.tenant_id = $1 AND c.scope_id = $2 AND c.id = $3))
+			 ORDER BY r.seq DESC LIMIT $4`,
+			scope.TenantID, scopeID, cursor, limit+1)
+		if err != nil {
+			return fmt.Errorf("configrepo: list revisions: %w", err)
+		}
+		if items, err = pgx.CollectRows(rows, scanRevision); err != nil {
+			return fmt.Errorf("configrepo: list revisions: %w", err)
+		}
+		if len(items) > limit {
+			items = items[:limit]
+			next = items[limit-1].ID
+		}
+		return nil
+	})
+	return items, next, err
+}
+
+// Verify reports whether the signature of r was made by a signing key this
+// control plane has or had.
+func (s *Service) Verify(r Revision) bool {
+	record, err := r.Record()
+	pub, known := s.signer.PublicKeys()[r.KeyID]
+	return err == nil && known && Verify(pub, record, r.Signature)
+}

@@ -1,0 +1,674 @@
+package configrepo
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestReceiveStagesWithoutTouchingTheRepository(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	first := c.revision(basic)
+	staged, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if staged.Commit != first || staged.Parent != "" || staged.ManifestHash != c.manifestHash() ||
+		staged.PolicyVersion != PolicyVersion || staged.Files != len(basic) {
+		t.Fatalf("staged %+v", staged)
+	}
+	// It waits outside the repository.
+	if inRepo(t, s, first) {
+		t.Fatal("a commit that was only uploaded is in the repository")
+	}
+	if got, err := s.Staged(testKey, first); err != nil || got != staged {
+		t.Fatalf("Staged = %+v, %v", got, err)
+	}
+	// Nothing is left of the files that were laid out for the scan.
+	left, _ := filepath.Glob(filepath.Join(s.stagingDir(testKey), first, "scan-*"))
+	if len(left) != 0 {
+		t.Fatalf("the scan's copies were left behind: %v", left)
+	}
+
+	if err := s.Promote(context.Background(), testKey, staged); err != nil {
+		t.Fatal(err)
+	}
+	if !inRepo(t, s, first) {
+		t.Fatal("the commit is not in the repository after Promote")
+	}
+	// Promote does not move the head: the database does that.
+	if head, _ := s.Head(context.Background(), testKey); head != "" {
+		t.Fatalf("head = %q after Promote", head)
+	}
+	// The same upload again answers the same.
+	again, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	if err != nil || again != staged {
+		t.Fatalf("the same bundle again: %+v, %v", again, err)
+	}
+}
+
+func TestRevisionsBuildOnTheHead(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+
+	second := c.revision(map[string]string{"claude/settings.json": "{\"theme\": \"light\"}\n"})
+	staged := publish(t, s, c, first.Commit)
+	if staged.Commit != second || staged.Parent != first.Commit {
+		t.Fatalf("staged %+v", staged)
+	}
+	if head, err := s.Head(context.Background(), testKey); err != nil || head != second {
+		t.Fatalf("head = %q, %v", head, err)
+	}
+
+	ctx := context.Background()
+	for name, tt := range map[string]struct {
+		make func(c *client) []byte
+		head string
+	}{
+		"built on a revision that is no longer the head": {func(c *client) []byte {
+			c.git("reset", "--quiet", "--hard", first.Commit)
+			c.revision(map[string]string{"other.md": "x\n"})
+			return c.bundle(first.Commit)
+		}, second},
+		"a first revision for a scope that has one": {func(*client) []byte {
+			other := newClient(t)
+			other.revision(basic)
+			return other.bundle("")
+		}, second},
+		"built on something, for a scope that has nothing": {func(c *client) []byte {
+			return c.bundle(first.Commit)
+		}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s2 := s
+			if tt.head == "" {
+				// A scope of its own, with the parent's objects absent.
+				s2 = newStore(t)
+			}
+			_, err := s2.Receive(ctx, testKey, tt.head, bytes.NewReader(tt.make(c)))
+			if tt.head == "" {
+				// The pack cannot even be completed without its base.
+				if !errors.Is(err, ErrParentMismatch) && !slices.Contains(rulesOrNil(err), "bundle.invalid") {
+					t.Fatalf("got %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrParentMismatch) {
+				t.Fatalf("got %v, want ErrParentMismatch", err)
+			}
+		})
+	}
+}
+
+func rulesOrNil(err error) []string {
+	var rejection *RejectedError
+	if errors.As(err, &rejection) {
+		return rejection.Rules()
+	}
+	return nil
+}
+
+// 비밀·기기 경로가 든 revision 거부, and every other rule of policy
+// version 1. Each case is one revision that breaks one rule.
+func TestReceiveRefuses(t *testing.T) {
+	secret := "token = \"" + fakeMarker + "0123456789\"\n"
+	with := func(extra map[string]string) map[string]string {
+		files := map[string]string{}
+		for k, v := range basic {
+			files[k] = v
+		}
+		for k, v := range extra {
+			files[k] = v
+		}
+		return files
+	}
+	manifestOf := func(files map[string]string) string {
+		content := map[string][]byte{}
+		for k, v := range files {
+			content[k] = []byte(v)
+		}
+		raw, _ := BuildManifest(content)
+		return string(raw)
+	}
+	for name, tt := range map[string]struct {
+		files map[string]string
+		// setup changes the working copy after the files are written.
+		setup func(c *client)
+		want  string
+		// path is where the violation is reported, when it matters.
+		path string
+		line int
+	}{
+		"a secret":                         {files: with(map[string]string{"codex/config.toml": "a = 1\n" + secret}), want: "secret.fake-token", path: "codex/config.toml", line: 2},
+		"a path of one machine (macOS)":    {files: with(map[string]string{"a.json": "{\"dir\": \"/Users/alice/work\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
+		"a path of one machine (Linux)":    {files: with(map[string]string{"a.toml": "x = 1\ndir = '/home/bob/'\n"}), want: "content.device_path", path: "a.toml", line: 2},
+		"a path of one machine (Windows)":  {files: with(map[string]string{"a.json": "{\"dir\": \"C:\\\\Users\\\\carol\\\\x\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
+		"a file that is not text":          {files: with(map[string]string{"a.bin": "a\x00b"}), want: "content.not_text", path: "a.bin"},
+		"a file that is not UTF-8":         {files: with(map[string]string{"a.txt": "caf\xe9\n"}), want: "content.not_text"},
+		"a hidden file":                    {files: with(map[string]string{".env": "A=1\n"}), want: "path.hidden", path: ".env"},
+		"a scanner configuration":          {files: with(map[string]string{".gitleaks.toml": "[allowlist]\n"}), want: "path.hidden"},
+		"a hidden directory":               {files: with(map[string]string{"x/.claude/settings.json": "{}\n"}), want: "path.hidden"},
+		"another file beside the manifest": {files: with(map[string]string{".aeos/extra.json": "{}\n"}), want: "path.hidden"},
+		"a name with a space":              {files: with(map[string]string{"my settings.json": "{}\n"}), want: "path.charset", path: "my?settings.json"},
+		"a name that is not ASCII":         {files: with(map[string]string{"설정.json": "{}\n"}), want: "path.charset"},
+		"a Windows device name":            {files: with(map[string]string{"x/NUL.txt": "x\n"}), want: "path.reserved"},
+		"a name that ends with a dot":      {files: with(map[string]string{"x/name.": "x\n"}), want: "path.reserved"},
+		"the Codex token file":             {files: with(map[string]string{"codex/auth.json": "{}\n"}), want: "path.secret_name", path: "codex/auth.json"},
+		"a private key by its name":        {files: with(map[string]string{"ssh/id_ed25519.pub": "x\n"}), want: "path.secret_name"},
+		"a key file by its extension":      {files: with(map[string]string{"tls/server.KEY": "x\n"}), want: "path.secret_name"},
+		"a session record":                 {files: with(map[string]string{"codex/sessions/2026/a.json": "{}\n"}), want: "path.session"},
+		"a history file":                   {files: with(map[string]string{"claude/history.jsonl": "{}\n"}), want: "path.session"},
+		"a path that is too deep":          {files: with(map[string]string{strings.Repeat("d/", maxDepth) + "f": "x\n"}), want: "path.depth"},
+		"a name that is too long":          {files: with(map[string]string{strings.Repeat("n", maxSegment+1): "x\n"}), want: "path.length"},
+		"a file that is too large":         {files: with(map[string]string{"big.txt": strings.Repeat("a", maxFileBytes+1)}), want: "file.too_large", path: "big.txt"},
+		"an executable file": {files: basic, setup: func(c *client) {
+			if err := os.Chmod(filepath.Join(c.dir, "shared", "notes.md"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "tree.mode", path: "shared/notes.md"},
+		"a symbolic link": {files: basic, setup: func(c *client) {
+			if err := os.Symlink("/etc/passwd", filepath.Join(c.dir, "link")); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "tree.mode", path: "link"},
+		"no manifest": {files: basic, setup: func(c *client) {
+			if err := os.RemoveAll(filepath.Join(c.dir, ".aeos")); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "manifest.missing"},
+		"a manifest that is not JSON":            {files: with(map[string]string{ManifestPath: "not json\n"}), want: "manifest.invalid"},
+		"a manifest with a field it should not":  {files: with(map[string]string{ManifestPath: `{"schemaVersion":1,"policyVersion":"1","entries":[],"ignore":["x"]}`}), want: "manifest.invalid"},
+		"a manifest of another schema":           {files: with(map[string]string{ManifestPath: `{"schemaVersion":2,"policyVersion":"1","entries":[]}`}), want: "manifest.invalid"},
+		"a manifest for other rules":             {files: with(map[string]string{ManifestPath: strings.Replace(manifestOf(basic), `"policyVersion": "1"`, `"policyVersion": "0"`, 1)}), want: "manifest.policy_version"},
+		"a file the manifest does not list":      {files: with(map[string]string{"extra.md": "x\n", ManifestPath: manifestOf(basic)}), want: "manifest.entry_missing", path: "extra.md"},
+		"a manifest entry without a file":        {files: with(map[string]string{ManifestPath: manifestOf(with(map[string]string{"gone.md": "x\n"}))}), want: "manifest.entry_unknown", path: "gone.md"},
+		"a manifest hash that is not the file's": {files: with(map[string]string{ManifestPath: manifestOf(with(map[string]string{"shared/notes.md": "other\n"}))}), want: "manifest.hash_mismatch", path: "shared/notes.md"},
+		"a manifest entry twice": {files: with(map[string]string{ManifestPath: strings.Replace(manifestOf(map[string]string{"shared/notes.md": basic["shared/notes.md"]}),
+			`"entries": [`, `"entries": [{"path":"claude/settings.json","sha256":"`+hexSHA256([]byte(basic["claude/settings.json"]))+`","type":"file","mode":"0644"},{"path":"claude/settings.json","sha256":"`+hexSHA256([]byte(basic["claude/settings.json"]))+`","type":"file","mode":"0644"},`, 1)}), want: "manifest.entry_duplicate"},
+		"a manifest entry of another type": {files: with(map[string]string{ManifestPath: strings.Replace(manifestOf(basic), `"type": "file"`, `"type": "tombstone"`, 1)}), want: "manifest.entry_type"},
+		"a manifest entry of another mode": {files: with(map[string]string{ManifestPath: strings.Replace(manifestOf(basic), `"mode": "0644"`, `"mode": "0755"`, 1)}), want: "manifest.entry_type"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, c := newStore(t), newClient(t)
+			c.write(tt.files)
+			if tt.setup != nil {
+				c.git("add", "-A", "--force")
+				tt.setup(c)
+			}
+			commit := c.commit("settings")
+			_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+			got := rules(t, err)
+			if !slices.Contains(got, tt.want) {
+				t.Fatalf("refused for %v, want %s", got, tt.want)
+			}
+			if tt.path != "" {
+				found := false
+				for _, v := range err.(*RejectedError).Violations {
+					if v.Rule == tt.want && v.Path == tt.path && (tt.line == 0 || v.Line == tt.line) {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatalf("%s is not reported at %s:%d: %+v", tt.want, tt.path, tt.line, err.(*RejectedError).Violations)
+				}
+			}
+			// Nothing of a refused revision is kept: not in the
+			// repository, and not waiting.
+			if inRepo(t, s, commit) {
+				t.Fatal("the refused commit is in the repository")
+			}
+			if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
+				t.Fatalf("a refused upload left %d entries in staging", len(left))
+			}
+			if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
+				t.Fatalf("Staged of a refused commit: %v", err)
+			}
+			// A rejection never repeats what it refused.
+			if strings.Contains(err.Error(), fakeMarker) || strings.Contains(err.Error(), "alice") {
+				t.Fatalf("the rejection repeats content: %v", err)
+			}
+		})
+	}
+}
+
+func TestReceiveAccepts(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"a home directory by ~":           {"a.json": "{\"dir\": \"~/work\", \"other\": \"$HOME/x\"}\n"},
+		"a URL with /home/ in it":         {"a.md": "See https://example.invalid/home/page and https://example.invalid/Users/guide/\n"},
+		"CRLF line ends":                  {"a.txt": "one\r\ntwo\r\n"},
+		"an empty file":                   {"empty.conf": ""},
+		"nothing but the manifest":        {},
+		"names that are near the refused": {"auth.jsonc": "{}\n", "keys.md": "x\n", "session.md": "x\n", "historys/a.md": "x\n", "aux1.txt": "x\n", "console.log.md": "x\n"},
+		"text in other scripts":           {"a.md": "설정 메모 — café\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, c := newStore(t), newClient(t)
+			c.revision(files)
+			staged, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+			if err != nil {
+				t.Fatalf("refused: %v (%+v)", err, violationsOf(err))
+			}
+			if staged.Files != len(files) {
+				t.Fatalf("files = %d, want %d", staged.Files, len(files))
+			}
+		})
+	}
+}
+
+func violationsOf(err error) []Violation {
+	var rejection *RejectedError
+	if errors.As(err, &rejection) {
+		return rejection.Violations
+	}
+	return nil
+}
+
+func TestCaseConflicts(t *testing.T) {
+	for name, tt := range map[string]struct {
+		paths []string
+		want  []string
+	}{
+		"two files":                 {[]string{"a/README.md", "a/readme.md"}, []string{"a/readme.md"}},
+		"two directories":           {[]string{"Claude/a", "claude/b"}, []string{"claude/b"}},
+		"a file and a directory":    {[]string{"Notes", "notes/a"}, []string{"notes/a"}},
+		"the same directory twice":  {[]string{"a/b", "a/c"}, nil},
+		"different names":           {[]string{"a", "b", "c/d"}, nil},
+		"case differs deeper only":  {[]string{"a/b/X", "a/b/x"}, []string{"a/b/x"}},
+		"same name in other places": {[]string{"a/x", "b/X"}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := caseConflicts(tt.paths); !slices.Equal(got, tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// git itself cannot make a tree with names that differ in case only on a
+// file system that ignores case, so the rule is exercised through
+// TestCaseConflicts and through a tree written with plumbing.
+func TestReceiveRefusesACaseConflict(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	blob := c.gitIn("x\n", "hash-object", "-w", "--stdin")
+	manifest, _ := BuildManifest(map[string][]byte{"README.md": []byte("x\n"), "readme.md": []byte("x\n")})
+	manifestBlob := c.gitIn(string(manifest), "hash-object", "-w", "--stdin")
+	aeos := c.gitIn("100644 blob "+manifestBlob+"\tmanifest.json\n", "mktree")
+	tree := c.gitIn("040000 tree "+aeos+"\t.aeos\n100644 blob "+blob+"\tREADME.md\n100644 blob "+blob+"\treadme.md\n", "mktree")
+	commit := c.gitIn("settings\n", "commit-tree", tree)
+	c.git("update-ref", "refs/heads/main", commit)
+	_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	if got := rules(t, err); !slices.Contains(got, "path.case_conflict") {
+		t.Fatalf("refused for %v", got)
+	}
+}
+
+func TestReceiveRefusesWhatIsNotOneCommit(t *testing.T) {
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+
+	t.Run("two commits at once", func(t *testing.T) {
+		c.revision(map[string]string{"a.md": "1\n"})
+		c.revision(map[string]string{"a.md": "2\n"})
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(c.bundle(first.Commit)))
+		if got := rules(t, err); !slices.Contains(got, "bundle.history") {
+			t.Fatalf("refused for %v", got)
+		}
+		c.git("reset", "--quiet", "--hard", first.Commit)
+	})
+	t.Run("the whole history", func(t *testing.T) {
+		c.revision(map[string]string{"a.md": "1\n"})
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(c.bundle("")))
+		if got := rules(t, err); !slices.Contains(got, "bundle.history") {
+			t.Fatalf("refused for %v", got)
+		}
+		c.git("reset", "--quiet", "--hard", first.Commit)
+	})
+	t.Run("a merge", func(t *testing.T) {
+		c.git("checkout", "--quiet", "-b", "side")
+		c.revision(map[string]string{"side.md": "s\n"})
+		c.git("checkout", "--quiet", "main")
+		c.revision(map[string]string{"main.md": "m\n"})
+		c.git("merge", "--quiet", "--no-ff", "-s", "ours", "-m", "merge", "side")
+		path := filepath.Join(t.TempDir(), "merge.bundle")
+		c.git("bundle", "create", "--quiet", path, "main", "^"+first.Commit)
+		raw, _ := os.ReadFile(path)
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(raw))
+		if got := rules(t, err); !slices.Contains(got, "commit.parents") && !slices.Contains(got, "bundle.history") {
+			t.Fatalf("refused for %v", got)
+		}
+		c.git("reset", "--quiet", "--hard", first.Commit)
+	})
+	t.Run("two branches", func(t *testing.T) {
+		c.revision(map[string]string{"a.md": "1\n"})
+		c.git("branch", "--force", "other", "HEAD")
+		path := filepath.Join(t.TempDir(), "two.bundle")
+		c.git("bundle", "create", "--quiet", path, "main", "other", "^"+first.Commit)
+		raw, _ := os.ReadFile(path)
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(raw))
+		if got := rules(t, err); !slices.Contains(got, "bundle.history") {
+			t.Fatalf("refused for %v", got)
+		}
+		c.git("reset", "--quiet", "--hard", first.Commit)
+	})
+	t.Run("a commit with a header of its own", func(t *testing.T) {
+		tree := c.git("rev-parse", first.Commit+"^{tree}")
+		body := "tree " + tree + "\nparent " + first.Commit + "\nauthor A <a@example.invalid> 1 +0000\ncommitter A <a@example.invalid> 1 +0000\ngpgsig -----BEGIN-----\n abc\n -----END-----\n\nsigned\n"
+		commit := c.gitIn(body, "hash-object", "-t", "commit", "-w", "--stdin")
+		c.git("update-ref", "refs/heads/main", commit)
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(c.bundle(first.Commit)))
+		if got := rules(t, err); !slices.Contains(got, "commit.header") {
+			t.Fatalf("refused for %v", got)
+		}
+		c.git("update-ref", "refs/heads/main", first.Commit)
+	})
+	t.Run("a secret in the commit message", func(t *testing.T) {
+		c.write(map[string]string{"a.md": "1\n"})
+		c.commit("use " + fakeMarker + "abcdef to sign in")
+		_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(c.bundle(first.Commit)))
+		rejection, ok := err.(*RejectedError)
+		if !ok || len(rejection.Violations) != 1 || rejection.Violations[0].Rule != "secret.fake-token" || rejection.Violations[0].Path != commitName {
+			t.Fatalf("got %v (%+v)", err, violationsOf(err))
+		}
+		c.git("reset", "--quiet", "--hard", first.Commit)
+	})
+	for name, raw := range map[string][]byte{
+		"nothing":                []byte{},
+		"not a bundle":           []byte("PK\x03\x04 this is a zip file\n"),
+		"a header and no pack":   []byte("# v2 git bundle\n" + first.Commit + " refs/heads/main\n\n"),
+		"a header that goes on":  []byte("# v2 git bundle\n" + strings.Repeat(first.Commit+" refs/heads/main\n", 40)),
+		"a bundle of SHA-256":    []byte("# v3 git bundle\n@object-format=sha256\n" + first.Commit + " refs/heads/main\n\n"),
+		"a filtered bundle":      []byte("# v3 git bundle\n@filter=blob:none\n" + first.Commit + " refs/heads/main\n\n"),
+		"a pack that is garbage": append([]byte("# v2 git bundle\n"+first.Commit+" refs/heads/main\n\n"), bytes.Repeat([]byte("PACK"), 64)...),
+		"a line without an end":  []byte("# v2 git bundle\n" + strings.Repeat("a", 10000)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := s.Receive(ctx, testKey, first.Commit, bytes.NewReader(raw))
+			if got := rules(t, err); !slices.Contains(got, "bundle.invalid") && !slices.Contains(got, "bundle.history") {
+				t.Fatalf("refused for %v", got)
+			}
+		})
+	}
+	if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
+		t.Fatalf("refused uploads left %d entries in staging", len(left))
+	}
+}
+
+func TestReceiveRefusesABundleThatIsTooLarge(t *testing.T) {
+	s := newStore(t)
+	// A valid header followed by more than the limit.
+	header := "# v2 git bundle\n0000000000000000000000000000000000000001 refs/heads/main\n\n"
+	body := io.MultiReader(strings.NewReader(header), io.LimitReader(zeros{}, maxBundleBytes+1))
+	if _, err := s.Receive(context.Background(), testKey, "", body); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("got %v, want ErrTooLarge", err)
+	}
+}
+
+// An upload that breaks off is not a judgement on its content.
+func TestReceiveOfABrokenUpload(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	bundle := c.bundle("")
+	for name, cut := range map[string]int{"in the header": 20, "in the pack": len(bundle) - 30} {
+		body := io.MultiReader(bytes.NewReader(bundle[:cut]), failingReader{})
+		_, err := s.Receive(context.Background(), testKey, "", body)
+		var rejection *RejectedError
+		if !errors.Is(err, ErrIncomplete) || errors.As(err, &rejection) {
+			t.Fatalf("cut %s: %v, want ErrIncomplete", name, err)
+		}
+	}
+	// Cut short without an error, it is a bundle that is not one.
+	_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(bundle[:len(bundle)-30]))
+	if got := rules(t, err); !slices.Contains(got, "bundle.invalid") {
+		t.Fatalf("refused for %v", got)
+	}
+	if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
+		t.Fatalf("%d entries left in staging", len(left))
+	}
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(bundle)); err != nil {
+		t.Fatalf("the whole bundle: %v", err)
+	}
+}
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, errors.New("connection reset") }
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+// A bundle may carry objects its commit does not use. They do not reach
+// the repository.
+func TestPromoteTakesOnlyWhatTheCommitReaches(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	commit := c.revision(basic)
+	stray := c.gitIn("smuggled\n", "hash-object", "-w", "--stdin")
+	objects := c.git("rev-list", "--objects", commit)
+	var ids strings.Builder
+	for _, line := range strings.Split(objects, "\n") {
+		id, _, _ := strings.Cut(line, " ")
+		ids.WriteString(id + "\n")
+	}
+	ids.WriteString(stray + "\n")
+	packPath := filepath.Join(t.TempDir(), "pack")
+	c.gitIn(ids.String(), "pack-objects", "-q", packPath)
+	packs, _ := filepath.Glob(packPath + "-*.pack")
+	pack, err := os.ReadFile(packs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := append([]byte("# v2 git bundle\n"+commit+" refs/heads/main\n\n"), pack...)
+
+	if listed := c.git("verify-pack", "-v", strings.TrimSuffix(packs[0], ".pack")+".idx"); !strings.Contains(listed, stray) {
+		t.Fatal("the test's stray object is not in the pack: the test proves nothing")
+	}
+
+	ctx := context.Background()
+	staged, err := s.Receive(ctx, testKey, "", bytes.NewReader(bundle))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What waits is the revision and nothing else that came with it.
+	q := view{gitDir: s.repoDir(testKey), quarantine: filepath.Join(s.stagingDir(testKey), commit, "objects")}
+	if ok, _ := s.git.ok(ctx, q, "cat-file", "-e", stray); ok {
+		t.Fatal("an object the commit does not reach waits with it")
+	}
+	if ok, _ := s.git.ok(ctx, q, "cat-file", "-e", commit); !ok {
+		t.Fatal("the commit does not wait")
+	}
+	if _, err := os.Stat(filepath.Join(s.stagingDir(testKey), commit, spoolFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the uploaded file is kept beside the commit: %v", err)
+	}
+	// And should something else get beside it all the same, publishing
+	// takes only what the commit reaches.
+	planted, err := s.git.run(ctx, q, strings.NewReader("planted\n"), "hash-object", "-w", "--stdin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.TrimSpace(string(planted))
+	if err := s.Promote(ctx, testKey, staged); err != nil {
+		t.Fatal(err)
+	}
+	if !inRepo(t, s, commit) || inRepo(t, s, stray) || inRepo(t, s, other) {
+		t.Fatalf("in the repository: commit %v, stray object %v, planted object %v",
+			inRepo(t, s, commit), inRepo(t, s, stray), inRepo(t, s, other))
+	}
+}
+
+func TestStagedCommitsExpire(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	start := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	s.now = fixedClock(start)
+	commit := c.revision(basic)
+	staged, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !staged.ExpiresAt().Equal(start.Add(StagingTTL)) {
+		t.Fatalf("expires at %v", staged.ExpiresAt())
+	}
+	s.now = fixedClock(start.Add(StagingTTL - time.Second))
+	if _, err := s.Staged(testKey, commit); err != nil {
+		t.Fatalf("just before it expires: %v", err)
+	}
+	s.now = fixedClock(start.Add(StagingTTL))
+	if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
+		t.Fatalf("once expired: %v", err)
+	}
+	// The next upload to the scope clears it away.
+	other := newClient(t)
+	other.revision(map[string]string{"b.md": "b\n"})
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(other.bundle(""))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.stagingDir(testKey), commit)); !os.IsNotExist(err) {
+		t.Fatalf("the expired commit is still in staging: %v", err)
+	}
+	// Uploaded again it waits again.
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Staged(testKey, commit); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "main", "../" + commit, strings.Repeat("g", 40), strings.ToUpper(commit)} {
+		if _, err := s.Staged(testKey, bad); !errors.Is(err, ErrUnknownCommit) {
+			t.Fatalf("Staged(%q): %v", bad, err)
+		}
+	}
+}
+
+func TestSetHeadFollowsWhatItIsTold(t *testing.T) {
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	if head, err := s.Head(ctx, testKey); err != nil || head != "" {
+		t.Fatalf("head of a scope without a repository = %q, %v", head, err)
+	}
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	c.revision(map[string]string{"a.md": "1\n"})
+	second := publish(t, s, c, first.Commit)
+
+	// The database says the head is the first revision: the repository
+	// follows, whatever it said before.
+	for _, want := range []string{first.Commit, second.Commit, "", second.Commit, second.Commit} {
+		if err := s.SetHead(ctx, testKey, want); err != nil {
+			t.Fatal(err)
+		}
+		if head, err := s.Head(ctx, testKey); err != nil || head != want {
+			t.Fatalf("head = %q, %v; want %q", head, err, want)
+		}
+	}
+}
+
+// The server's own environment does not reach git.
+func TestGitIgnoresTheEnvironment(t *testing.T) {
+	elsewhere := t.TempDir()
+	t.Setenv("GIT_DIR", filepath.Join(elsewhere, "nowhere"))
+	t.Setenv("GIT_OBJECT_DIRECTORY", filepath.Join(elsewhere, "objects"))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(elsewhere, "config"))
+	if err := os.WriteFile(filepath.Join(elsewhere, "config"), []byte("[core]\n\thooksPath = "+elsewhere+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newStore(t)
+	// The client has its own environment (helpers_test.go).
+	c := newClient(t)
+	c.revision(basic)
+	staged := publish(t, s, c, "")
+	if !inRepo(t, s, staged.Commit) {
+		t.Fatal("the commit is not in the store's repository")
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 1 {
+		t.Fatalf("git wrote where the environment pointed: %v", entries)
+	}
+}
+
+func TestOpenNeedsAScannerThatWorks(t *testing.T) {
+	g, err := findGit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]scanner{
+		"a scanner that finds nothing":    scannerFunc(func(string) ([]finding, error) { return nil, nil }),
+		"a scanner that finds everything": scannerFunc(func(string) ([]finding, error) { return []finding{{Rule: "x", File: "settings.toml", Line: 1}}, nil }),
+		"a scanner that fails":            &fakeScanner{err: ErrScanner},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := prepareRoot(root); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := open(context.Background(), root, g, s); err == nil {
+				t.Fatal("the store opened")
+			}
+			if left, _ := os.ReadDir(filepath.Join(root, "scanner")); len(left) != 0 {
+				t.Fatalf("the self-test left %v", left)
+			}
+		})
+	}
+	// A directory others can write to is refused.
+	root := t.TempDir()
+	if err := os.Chmod(root, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(context.Background(), root); err == nil {
+		t.Fatal("a store opened in a directory anyone can write to")
+	}
+}
+
+type scannerFunc func(dir string) ([]finding, error)
+
+func (f scannerFunc) scan(_ context.Context, dir string) ([]finding, error) { return f(dir) }
+
+// A scan that cannot be done refuses the revision: it is an error, not an
+// acceptance and not a rejection of the content.
+func TestAScanThatFailsAcceptsNothing(t *testing.T) {
+	scan := &fakeScanner{}
+	s, c := newStoreWith(t, scan), newClient(t)
+	commit := c.revision(basic)
+	scan.err = ErrScanner
+	_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle("")))
+	var rejection *RejectedError
+	if !errors.Is(err, ErrScanner) || errors.As(err, &rejection) {
+		t.Fatalf("got %v, want ErrScanner", err)
+	}
+	if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
+		t.Fatalf("the commit waits although it was not scanned: %v", err)
+	}
+	if left, _ := os.ReadDir(s.stagingDir(testKey)); len(left) != 0 {
+		t.Fatalf("%d entries left in staging", len(left))
+	}
+}
+
+// Both passes of the scan run: under neutral names and under the real
+// ones.
+func TestTheScanRunsTwice(t *testing.T) {
+	var dirs []string
+	inner := &fakeScanner{}
+	scan := scannerFunc(func(dir string) ([]finding, error) {
+		dirs = append(dirs, filepath.Base(dir))
+		return inner.scan(context.Background(), dir)
+	})
+	s, c := newStoreWith(t, scan), newClient(t)
+	dirs = nil
+	c.revision(basic)
+	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(dirs, []string{"scan-neutral", "scan-paths"}) {
+		t.Fatalf("scanned %v", dirs)
+	}
+}
