@@ -1,0 +1,30 @@
+## extra fetched_at_utc 2026-12-19T04:37:46Z
+## node v26/v24 recent releases (security flag)
+v26.15.1 2026-12-17 lts=Lithium security=false
+v26.15.0 2026-12-07 lts=Lithium security=true
+v26.14.0 2026-11-30 lts=Lithium security=false
+v26.13.1 2026-11-10 lts=Lithium security=true
+v26.13.0 2026-10-28 lts=Lithium security=false
+v26.12.1 2026-10-21 lts=false security=true
+v24.24.0 2026-12-07 lts=Krypton security=true
+v24.23.0 2026-11-30 lts=Krypton security=false
+v24.22.3 2026-11-10 lts=Krypton security=true
+v24.22.2 2026-10-27 lts=Krypton security=false
+v24.22.1 2026-10-20 lts=Krypton security=true
+## node v26.15.1 / v24.24.0 SHASUMS (darwin-arm64 tar.gz, linux-x64 tar.xz)
+61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515  node-v26.15.1-darwin-arm64.tar.gz
+382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae  node-v26.15.1-linux-x64.tar.xz
+a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-darwin-arm64.tar.gz
+e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  node-v24.24.0-linux-x64.tar.xz
+## licenses
+protocolbuffers/protobuf-go  BSD-3-Clause
+golang/protobuf              BSD-3-Clause
+TanStack/table               MIT
+## pnpm@12.30.1 integrity
+sha512-0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ==
+## claude cli-reference permission-mode row
+126:| `--permission-mode` | Begin in a specified [permission mode](https://code.claude.com/docs/en/permission-modes.md). Accepts `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`, or `manual` as an alias for `default`. The `manual` alias selects the permission mode the UI labels Manual and requires Claude Code v2.1.200 or later; `claud
+## gemini model.md sub-agent
+11:> model used by sub-agents. Consequently, even when using the `/model` flag you
+## codex app-server SDK mention
+8:  [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) instead.

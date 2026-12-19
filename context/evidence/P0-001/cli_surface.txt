@@ -1,0 +1,142 @@
+## local CLI surface fetched_at_utc 2026-12-19T04:35:02Z
+claude 2.1.352 (Claude Code)
+  claude -p, --print : present
+  claude --output-format : present
+  claude --input-format : present
+  claude --model : present
+  claude --effort : present
+  claude --fallback-model : present
+  claude --permission-mode : present
+  claude --dangerously-skip-permissions : present
+  claude --max-turns : ABSENT in --help
+  claude --max-budget-usd : present
+  claude --resume : present
+  claude --bare : present
+  claude --json-schema : present
+  claude --append-system-prompt : present
+  claude --no-session-persistence : present
+--- claude --effort / --permission-mode lines
+  --effort <level>                      Effort level for the current session
+                                        (low, medium, high, xhigh, max)
+  --environment <environment_id>        Create a new cloud session that runs on
+                                        the given self-hosted environment
+--
+  --permission-mode <mode>              Permission mode to use for the session
+                                        (choices: "acceptEdits", "auto",
+                                        "bypassPermissions", "manual",
+                                        "dontAsk", "plan")
+--- claude auth subcommands
+Commands:
+  help [command]    display help for command
+  login [options]   Sign in to your Anthropic account
+  logout [options]  Log out from your Anthropic account
+  status [options]  Show authentication status
+codex codex-cli 0.179.0
+--- codex exec flags
+  -c, --config <key=value>
+      --subagents
+      --enable <FEATURE>
+      --no-subagents
+      --disable <FEATURE>
+      --cloud
+      --env <ENV_ID>
+      --remote <ADDR>
+      --remote-auth-token-env <ENV_VAR>
+      --strict-config
+  -i, --image <FILE>...
+  -m, --model <MODEL>
+      --oss
+      --local-provider <OSS_PROVIDER>
+  -p, --profile <CONFIG_PROFILE_V2>
+  -s, --sandbox <SANDBOX_MODE>
+      --approve-for-me
+      --dangerously-bypass-approvals-and-sandbox
+      --dangerously-bypass-hook-trust
+  -C, --cd <DIR>
+      --worktree
+      --add-dir <DIR>
+      --thread-source <SOURCE>
+      --cyber-access-program <PROGRAM>
+      --skip-git-repo-check
+      --trust
+      --ephemeral
+      --ignore-user-config
+      --ignore-rules
+      --output-schema <FILE>
+      --color <COLOR>
+      --json
+  -o, --output-last-message <FILE>
+  -h, --help
+  -V, --version
+--- codex app-server
+[experimental] Run the app server or related tooling
+
+Usage: codex app-server [OPTIONS] [COMMAND]
+
+Commands:
+  daemon                Manage the local app-server daemon
+  proxy                 Proxy stdio bytes to the running app-server control socket
+  generate-ts           [experimental] Generate TypeScript bindings for the app server protocol
+  generate-json-schema  [experimental] Generate JSON Schema for the app server protocol
+  help                  Print this message or the help of the given subcommand(s)
+
+Options:
+  -c, --config <key=value>
+          Deprecated. Override a legacy configuration key.
+          
+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.
+          Values are parsed as TOML or, if parsing fails, as literal strings.
+
+      --log-dir <DIR>
+          Directory for this server's SQLite logs
+
+      --enable <FEATURE>
+          Enable a feature (repeatable)
+
+      --startup-sign-out
+          Sign out using the managed auth path before loading fresh startup requirements
+
+      --disable <FEATURE>
+          Disable a feature (repeatable)
+
+      --startup-oauth
+          Serve startup requirements and configuration-server OAuth requests over standard input and
+          output
+
+      --print-startup-config
+          Validate configuration and print requirements as JSON without starting the app server
+
+      --startup-client-info <STARTUP_CLIENT_INFO>
+          ClientInfo JSON used for configuration/auth request identity
+
+--- codex login
+Manage login
+
+Usage: codex login [OPTIONS] [COMMAND]
+
+Commands:
+  status  Show login status
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -c, --config <key=value>
+          Deprecated. Override a legacy configuration key.
+          
+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.
+          Values are parsed as TOML or, if parsing fails, as literal strings.
+
+      --with-api-key
+          Read the API key from stdin (e.g. `printenv OPENAI_API_KEY | codex login --with-api-key`)
+
+      --enable <FEATURE>
+          Enable a feature (repeatable)
+
+      --with-access-token
+          Read the access token from stdin (e.g. `printenv CODEX_ACCESS_TOKEN | codex login
+          --with-access-token`)
+
+      --disable <FEATURE>
+          Disable a feature (repeatable)
+
+      --device-auth
+          

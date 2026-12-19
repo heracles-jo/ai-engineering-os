@@ -1,0 +1,56 @@
+## fetched_at_utc 2026-12-19T04:31:39Z
+## go (go.dev/dl/?mode=json)
+go1.27.5 stable=true darwin-arm64=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 linux-amd64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+go1.26.12 stable=true darwin-arm64=8b4ad658d0e26c675a8ea1577dd19720e0abaa71d1b74745fb780e271889674d linux-amd64=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+## node (nodejs.org/dist/index.json)
+v27.0.0-alpha.0.4.0 date=2026-12-17 lts=false npm=12.2.3 security=false
+v26.15.1 date=2026-12-17 lts=Lithium npm=11.21.3 security=false
+v24.24.0 date=2026-12-07 lts=Krypton npm=11.21.3 security=true
+v22.24.0 date=2026-12-07 lts=Jod npm=10.9.9 security=true
+v25.9.0 date=2026-03-31 lts=false npm=11.12.1 security=false
+## node schedule
+{"key":"v20","value":{"start":"2023-04-18","lts":"2023-10-24","maintenance":"2024-10-22","end":"2026-04-30","codename":"Iron"}}
+{"key":"v22","value":{"start":"2024-04-24","lts":"2024-10-29","maintenance":"2025-10-21","end":"2027-04-30","codename":"Jod"}}
+{"key":"v24","value":{"start":"2025-05-06","lts":"2025-10-28","maintenance":"2026-10-20","end":"2028-04-30","codename":"Krypton"}}
+{"key":"v25","value":{"start":"2025-10-15","maintenance":"2026-04-01","end":"2026-06-01"}}
+{"key":"v26","value":{"start":"2026-05-05","lts":"2026-10-28","maintenance":"2027-10-20","end":"2029-04-30","codename":"Lithium"}}
+{"key":"v27","value":{"alpha":"2026-10-28","start":"2027-04-22","lts":"2027-10-20","end":"2030-04-30","codename":""}}
+## postgresql (versions.json)
+{"major":"15","latestMinor":"20","relDate":"2026-11-12","eolDate":"2027-11-11","current":false,"supported":true}
+{"major":"16","latestMinor":"16","relDate":"2026-11-12","eolDate":"2028-11-09","current":false,"supported":true}
+{"major":"17","latestMinor":"12","relDate":"2026-11-12","eolDate":"2029-11-08","current":false,"supported":true}
+{"major":"18","latestMinor":"7","relDate":"2026-11-12","eolDate":"2030-11-14","current":false,"supported":true}
+{"major":"19","latestMinor":"0","relDate":"2026-11-19","eolDate":"2031-11-19","current":true,"supported":true}
+## npm
+{"name":"next","version":"16.5.3","license":"MIT","engines":{"node":">=20.9.0"}}
+{"name":"react","version":"19.3.1","license":"MIT","engines":{"node":">=0.10.0"}}
+{"name":"react-dom","version":"19.3.1","license":"MIT","engines":null}
+{"name":"typescript","version":"7.1.2","license":"Apache-2.0","engines":{"node":">=16.20.0"}}
+{"name":"tailwindcss","version":"4.3.5","license":"MIT","engines":null}
+{"name":"@tanstack/react-query","version":"5.108.9","license":"MIT","engines":null}
+{"name":"@tanstack/react-table","version":"9.3.1","license":"MIT","engines":{"node":">=20"}}
+{"name":"@xyflow/react","version":"13.1.0","license":"MIT","engines":{"node":">=20"}}
+{"name":"sigma","version":"4.1.2","license":"MIT","engines":null}
+{"name":"@xterm/xterm","version":"6.0.0","license":"MIT","engines":null}
+{"name":"echarts","version":"6.1.0","license":"Apache-2.0","engines":null}
+{"name":"pnpm","version":"12.30.1","license":"MIT","engines":{"node":">=18"}}
+{"name":"eslint","version":"10.17.0","license":"MIT","engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}}
+{"name":"@anthropic-ai/claude-code","version":"2.1.353","license":"SEE LICENSE IN README.md","engines":{"node":">=18.0.0"}}
+{"name":"@openai/codex","version":"0.179.0","license":"Apache-2.0","engines":{"node":">=16"}}
+{"name":"@google/gemini-cli","version":"0.74.1","license":"Apache-2.0","engines":{"node":">=20"}}
+## next dist-tags + publish time
+{"tags":{"latest":"16.5.3","canary":"16.6.0-canary.26","next-15-5":null,"backport":"15.5.31"},"latest_time":"2026-12-17T05:48:56.883Z"}
+## go modules (proxy.golang.org)
+github.com/go-chi/chi/v5 {"Version":"v5.5.0","Time":"2026-10-14T13:20:04Z"}
+github.com/jackc/pgx/v5 {"Version":"v5.13.0","Time":"2026-11-11T18:26:18Z"}
+github.com/sqlc-dev/sqlc {"Version":"v1.31.1","Time":"2026-04-22T14:52:15Z"}
+github.com/pressly/goose/v3 {"Version":"v3.30.2","Time":"2026-11-25T19:10:50Z"}
+github.com/spf13/cobra {"Version":"v1.10.2","Time":"2025-12-03T23:51:15Z"}
+github.com/knadh/koanf/v2 {"Version":"v2.4.1","Time":"2026-10-18T06:33:00Z"}
+go.temporal.io/sdk {"Version":"v1.53.0","Time":"2026-12-08T20:03:49Z"}
+github.com/nats-io/nats.go {"Version":"v1.56.0","Time":"2026-11-17T10:50:49Z"}
+github.com/open-policy-agent/opa {"Version":"v1.23.3","Time":"2026-12-16T18:44:38Z"}
+go.opentelemetry.io/otel {"Version":"v1.48.0","Time":"2026-12-03T21:50:38Z"}
+google.golang.org/grpc {"Version":"v1.86.0","Time":"2026-12-11T09:00:37Z"}
+google.golang.org/protobuf {"Version":"v1.36.12","Time":"2026-08-10T13:29:45Z"}
+github.com/testcontainers/testcontainers-go {"Version":"v0.45.0","Time":"2026-11-05T17:31:58Z"}

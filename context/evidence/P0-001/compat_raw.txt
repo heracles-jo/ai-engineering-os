@@ -1,0 +1,59 @@
+## compat fetched_at_utc 2026-12-19T04:35:14Z
+## go directive in go.mod (proxy.golang.org)
+github.com/go-chi/chi/v5                         v5.5.0    go 1.24 
+github.com/jackc/pgx/v5                          v5.13.0   go 1.25.0 
+github.com/sqlc-dev/sqlc                         v1.31.1   go 1.26.0 toolchain go1.26.2 
+github.com/pressly/goose/v3                      v3.30.2   go 1.26.0 
+github.com/spf13/cobra                           v1.10.2   go 1.15 
+github.com/knadh/koanf/v2                        v2.4.1    go 1.23.0 
+go.temporal.io/sdk                               v1.53.0   go 1.26.0 
+github.com/nats-io/nats.go                       v1.56.0   go 1.26.0 
+github.com/open-policy-agent/opa                 v1.23.3   go 1.26.0 
+go.opentelemetry.io/otel                         v1.48.0   go 1.26.0 
+google.golang.org/grpc                           v1.86.0   go 1.26.0 
+google.golang.org/protobuf                       v1.36.12  go 1.23 
+github.com/testcontainers/testcontainers-go      v0.45.0   go 1.26.0 toolchain go1.26.10 
+## next@16.5.3 peerDependencies
+{"peerDependencies":{"sass":"^1.3.0","react":"^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0","react-dom":"^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0","@playwright/test":"^1.51.1","@opentelemetry/api":"^1.1.0","babel-plugin-react-compiler":"*"},"dist":{"integrity":"sha512-B70cRnJcU6bYtTNOp3dA2kQypTQ1hLvqUvKqK/nsuRDXOj6dMpsC3KLk2AFCE3ZAM22/9ZRRbnOkuonQN4k1tA=="}}
+## create-next-app template (v16.5.3 tag) app-tw/ts package.json
+base64: stdin: (null): error decoding base64 input stream
+## typescript dist-tags
+{"dev":"3.9.4","tag-for-publishing-older-releases":"4.1.6","insiders":"4.6.2-insiders.20220225","latest":"7.1.2","beta":"7.1.0-beta","rc":"7.1.1-rc","next":"7.2.0-dev.20261217.1"}
+## pnpm dist-tags
+{"latest-1":"1.43.1","latest-2":"2.25.7","latest-3":"3.8.1","latest-4":"4.14.4","latest-5":"5.18.10","latest-6":"6.35.1","next-6":"6.35.1","latest-7":"7.33.5","next-7":"7.33.7","next-8":"8.15.9","latest-8":"8.15.9","next-9":"9.15.9","latest-9":"9.15.9","latest":"12.30.1","next-10":"10.34.10","latest-10":"10.34.10","next-11":"11.29.1","latest-11":"11.29.1","next-13":"13.0.0-alpha.0","next-12":"12.30.1","latest-12":"12.30.1"}
+## license names for NOASSERTION repos
+pressly/goose            LICENSE | LICENSE
+nodejs/node              LICENSE | LICENSE
+postgres/postgres        COPYRIGHT | COPYRIGHT
+redis/redis              LICENSE.txt | LICENSE.txt
+anthropics/claude-code   {"message":"Not Found","documentation_url":"https://docs.github.com/rest/licenses/licenses#get-the-license-for-a-repository","status":"404"}no LICENSE file via API
+--- goose LICENSE head
+MIT License
+
+Original work Copyright (c) 2012 Liam Staskawicz
+Modified work Copyright (c) 2016 Vojtech Vitek
+Modified work Copyright (c) 2021 Michael Fridman, Vojtech Vitek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+--- redis LICENSE.txt head
+Starting with Redis 8, Redis Open Source is moving to a tri-licensing model with all new Redis code
+contributions governed by the updated Redis Software Grant and Contributor License Agreement.
+After this release, contributions are subject to your choice of: (a) the Redis Source Available License v2
+(RSALv2);or (b) the Server Side Public License v1 (SSPLv1); or (c) the GNU Affero General Public License v3 (AGPLv3).
+Redis Open Source 7.2 and prior releases remain subject to the BSDv3 clause license as referenced
+in the REDISCONTRIBUTIONS.txt file.
+
+The licensing structure for Redis 8.0 and subsequent releases is as follows:
+
+
+1. Redis Source Available License 2.0 (RSALv2) Agreement
+========================================================
+--- claude-code LICENSE.md
+© Anthropic PBC. All rights reserved. Use is subject to Anthropic's [Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms).
+## docker official image digests (hub API)
+postgres:18.7            sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9  pushed=2026-12-19T04:09:15.11666Z  arch=386,amd64,arm,arm64,ppc64le,riscv64,s390x
+postgres:18.7-trixie     sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9  pushed=2026-12-19T04:09:24.452204Z  arch=386,amd64,arm,arm64,ppc64le,riscv64,s390x
+postgres:18.7-bookworm   sha256:7a4bf9c1a7b850dfb1fc0851ef60bd4c0bd9ddce8e1d3627ba96cfef4753f3f3  pushed=2026-12-19T04:09:21.640051Z  arch=386,amd64,arm,arm64,ppc64le
+postgres:19.0            sha256:063f4a764cad949f953a00cc1495682c3f4cffdf8412b2c9270984041e274027  pushed=2026-12-19T04:09:47.709805Z  arch=386,amd64,arm,arm64,ppc64le,riscv64,s390x
+postgres:17.12           sha256:6525076e7f52379c00944325cbe0c01d649cc01a505e24d9873b2a5199cadb30  pushed=2026-12-19T04:08:41.271754Z  arch=386,amd64,arm,arm64,ppc64le,riscv64,s390x
