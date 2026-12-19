@@ -1,15 +1,16 @@
-# 인계 — 2026-12-20, P1-002 검토 대기
+# 인계 — 2026-12-20, P1-002 완료, P1-003 준비
 
 ## 지금 상태
-- main은 `a9a578e`(PR #13). main의 CI run 50519437281은 success다.
-- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_REVIEW**([PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)). [ADR-014](../docs/adr/ADR-014.md)는 **제안** 상태이고 사용자 승인이 필요하다. **merge는 사용자의 명시 승인 뒤에만 한다.**
+- main은 `879f753`(PR #14). main의 CI run 50543947761은 success다.
+- **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
+- **P1-003** (Worker 원자적 설정 적용, 충돌, rollback): branch `agent/P1-003-1`, worktree `.claude/worktrees/P1-003-1`, base `879f753`. 명세를 읽고 사용자 결정이 필요한 것을 묻는 단계다. 코드는 아직 없다.
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
 - **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12), [ADR-013](../docs/adr/ADR-013.md) 승인. merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에서 고쳤다(사용자 승인으로 merge).
 - 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-002 (IN_REVIEW)
+## P1-002 (DONE)
 - 무엇이 생겼나: Control Plane의 **설정 저장소**. 로그인한 구성원이 git commit 하나를 Git bundle로 올리면(`uploadConfigBundle`) 서버가 저장소 밖에서 검사하고, 통과한 commit을 compare-and-swap으로 게시한다(`publishConfig`). 게시된 revision은 scope마다 1, 2, 3…으로만 쌓이고 Ed25519로 서명된다. `listConfigScopes`, `listRevisions`. OpenAPI 0.7.0, 구현된 operation 18개.
 - 추가: `internal/configrepo/`(`git.go` git 실행, `pack.go` pack을 git보다 먼저 읽는 검사, `policy.go` 경로·내용 규칙, `manifest.go`, `scan.go` gitleaks, `signing.go` 서명 key, `store.go` 저장소·격리·staging, `service.go` scope·권한·CAS·감사), `db/migrations/00006_config_revisions.sql`, `internal/controlplane/config.go`, [ADR-014](../docs/adr/ADR-014.md).
 - 수정: `cmd/controlplane/main.go`(`config init`·`rotate-key`·`show-key`, `serve --config-dir`/`AEOS_CONFIG_DIR`), `internal/controlplane/auth.go`·`router.go`(route, 올리기의 body 제한, 오류 대응), `internal/authz`(action 셋), `api/openapi/openapi.yaml`, `api/contract_test.go`(**`uploadConfigBundle`을 `Idempotency-Key` 규칙의 예외로**), `mise.toml`(gitleaks 8.30.1).
@@ -27,7 +28,7 @@
 - 실패한 것: Linux container에서 `internal/tenant` 통합 테스트를 `-test.count=2`로 돌리면 실패한다. 그 package가 process마다 DB 하나를 같이 써서 생기는 일이고(이전 task부터), 한 번 실행은 통과한다. 고치지 않았다.
 
 ## 다음 task(P1-003)를 시작할 때 알아야 할 것
-- 다음은 P1-003(Worker 원자적 설정 적용, 충돌, rollback)이다. **P1-002의 PR과 ADR-014가 승인된 뒤에** 시작한다. P1-001D(재접속 replay, 인증서 갱신)는 그 뒤다.
+- 다음은 P1-003(Worker 원자적 설정 적용, 충돌, rollback)이다. P1-002의 PR과 ADR-014는 승인되었다. P1-001D(재접속 replay, 인증서 갱신)는 그 뒤다.
 - P1-003이 정해야 하는 것(사용자 결정이 필요할 수 있다): revision의 내용을 Worker가 어떻게 받는가(bundle을 내려받는 REST operation인가, gateway stream인가), Worker가 mTLS로 올리는 길(지금 올리기는 세션 cookie만 받는다), 서명 public key를 Worker에 전하는 길, 개인 scope와 공용 scope를 한 PC에서 겹치는 순서, 충돌 객체의 계약, tombstone, rollback.
 - Worker는 revision을 받으면 **서명을 검증하고 서버의 목록과 대조해야 한다.** 서버는 읽을 때 서명을 검증하지 않고, SQL로 넣은 가짜 행을 걸러 내지 않는다(ADR-014 한계 3·4번).
 - client가 지켜야 하는 것: commit 하나(부모는 head 하나), `.aeos/manifest.json`(이름 철자 그대로, 한 번씩), 파일은 `100644`와 UTF-8 text, 경로는 `[A-Za-z0-9._-]`, 빈 directory 없음, tag 없음. 규칙 전체는 ADR-014 결정 4와 `api/CONTRACTS.md` "설정 저장소". manifest는 `configrepo.BuildManifest`가 만든다(Worker가 그대로 쓸 수 있다).
