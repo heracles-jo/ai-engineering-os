@@ -32,6 +32,7 @@
 | 변형 검사 (보호 조건을 하나씩 망가뜨림) | 99개 중 99개 검출, 원본 복원 확인 | [mutation_check.txt](mutation_check.txt) |
 | 실제 binary smoke (`ca init` → migrate → serve → 등록 → 폐기 → `ca rotate`) | exit 0 | [smoke_local.txt](smoke_local.txt) |
 | vacuum lint (`make contract-check`에 포함) | 100/100, 오류·경고 0 | make_check_local.txt |
+| CI run 50481690238 (commit `4fa2f7e`) | Linux amd64 success (`make check`, `make test-integration`, `make contract-breaking`), macOS arm64 success | GitHub Actions |
 
 모두 검토 지적을 고친 뒤의 최종 소스에서 다시 돌린 결과다.
 

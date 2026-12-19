@@ -2,7 +2,7 @@
 
 ## 지금 상태
 - main은 `fdd9383`(PR #10, P1-005B). 사용자가 merge했고 ADR-012는 승인되었다.
-- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 구현과 검증이 끝났고 **ADR-011(제안) 승인과 PR merge 승인을 기다린다.** merge는 사용자가 명시적으로 승인한 뒤에만 한다.
+- **P1-001A** (Worker enrollment와 인증서): branch `agent/P1-001A-1`, worktree `.claude/worktrees/P1-001A-1`, base `fdd9383`. 구현과 검증이 끝났고 [PR #11](https://github.com/heracles-jo/ai-engineering-os/pull/11)이 열려 있다(CI 통과). **ADR-011(제안) 승인과 PR merge 승인을 기다린다.** merge는 사용자가 명시적으로 승인한 뒤에만 한다.
 - **사용자에게 물을 것**: 구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할 것인가. 지금은 거부만 하고 폐기하지 않는다(다시 넣으면 같은 인증서가 통한다). ADR-011 "승인받는 것" 8번.
 - 사용자 결정 (2026-12-19, P1-001A): CA private key는 Control Plane host의 0600 파일(D5), Worker 인증서는 7일(D7), 구성원은 자기 Worker만 등록·폐기하고 owner·admin은 tenant의 모든 Worker를 폐기(D8).
 - 사용자 결정 (2026-12-19, 이전): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지. 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적었다, 구현은 P1-001B). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
@@ -18,6 +18,7 @@
   - `mise exec -- go test -race -count=1 ./internal/... ./api/... ./cmd/...` → exit 0.
   - 변형 검사: 1차 100개 중 89개 검출(8개는 compile되지 않는 변형, 1개는 결과가 같을 수밖에 없는 변형, **2개는 실제 테스트 공백**). 공백 2건에 테스트를 넣고 script를 고친 2차에서 99개 모두 검출.
   - 실제 binary smoke: `ca init` → migrate → serve → code 발급 → openssl로 만든 key·CSR로 등록 → 재사용·만료·key 재사용 거부 → 폐기 → `ca rotate` → 옛 인증서 유지. DB와 server log에 credential 0건.
+  - CI run 50481690238 (commit `4fa2f7e`): Linux amd64 `make check`·`make test-integration`·`make contract-breaking` success(2분 4초), macOS arm64 `make go-check` success(41초).
   - reviewer agent(같은 세션, 독립 검토 아님): critical·high 없음, 결함 9건(medium 1)과 테스트 공백 9건. 결함 7건 수정, 공백 8건 추가, 나머지는 ADR-011의 한계로 기록. medium은 DB의 `interval '7 days'`가 서머타임 주간에 167시간이 되어 등록이 전부 실패하는 것이었다.
 - 미검증·한계 (자세한 것은 ADR-011의 "한계" 20개):
   - **gateway가 없다.** `VerifyPeer`는 함수다. 폐기된 인증서의 접속 거부는 테스트가 띄운 mutual TLS 서버에서만 봤다. Worker binary는 등록하지 않는다. NAT·재연결은 손대지 않았다. 그래서 AT-004는 PARTIAL이다.
