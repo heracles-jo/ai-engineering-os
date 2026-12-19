@@ -153,6 +153,22 @@ func (a *Author) Pack(commit string) []byte {
 	return pack
 }
 
+// PackWithTag returns the pack of commit with an annotated tag of it
+// added: an object no revision has.
+func (a *Author) PackWithTag(commit string) []byte {
+	a.t.Helper()
+	tag := a.Git([]byte("object "+commit+"\ntype commit\ntag v1\ntagger author <author@example.invalid> 0 +0000\n\ntagged\n"), "hash-object", "-t", "tag", "-w", "--stdin")
+	objects, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, nil, "rev-list", "--objects", "--no-walk", commit)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	pack, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(append(objects, []byte(tag+"\n")...)), "pack-objects", "--stdout", "-q")
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return pack
+}
+
 // Sign signs r as the Control Plane does.
 func (a *Author) Sign(r configspec.Record) []byte { return ed25519.Sign(a.Key, r.Bytes()) }
 

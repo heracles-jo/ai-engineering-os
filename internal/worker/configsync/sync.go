@@ -10,6 +10,7 @@ package configsync
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,6 +90,12 @@ const (
 	// most configspec.MaxTotalBytes of files.
 	maxPackBytes = 2 * configspec.MaxTotalBytes
 	ledgerDir    = "config"
+	// refusalRetry is how long a refused head is not judged again. A
+	// revision never changes, so a head that was refused stays refused;
+	// but what was sent for it may have been at fault, and a repository
+	// of the Control Plane that was repaired should not need every Worker
+	// restarted.
+	refusalRetry = time.Hour
 )
 
 // Options configures a Syncer.
@@ -114,6 +122,18 @@ type Syncer struct {
 	sent map[string]Report
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
+	// now is the clock. Tests set it.
+	now func() time.Time
+}
+
+// statement is the SHA-256 of everything a head says, signature included.
+func statement(h Revision) string {
+	sum := sha256.New()
+	for _, field := range []string{h.ID, strconv.FormatInt(h.Seq, 10), h.ParentID, h.GitCommit, h.ManifestHash, h.PolicyVersion, h.KeyID} {
+		fmt.Fprintf(sum, "%d:%s\n", len(field), field)
+	}
+	sum.Write(h.Signature)
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 var uuidText = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -157,7 +177,7 @@ func New(o Options) (*Syncer, error) {
 	if err := keyfile.MakeDir(filepath.Join(o.StateDir, ledgerDir)); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, now: time.Now}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -308,7 +328,18 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
-	if head := sc.Head; head != nil && head.ID != l.RevisionID {
+	// The head is what is applied when it names the same revision and
+	// the same commit. The same revision with another commit is not: a
+	// revision does not change, so somebody changed what is said of it.
+	current := sc.Head == nil || (sc.Head.ID == l.RevisionID && sc.Head.GitCommit == l.GitCommit)
+	if current && l.Refused != nil {
+		// The head that was refused is no longer shown.
+		l.Refused, l.Fetched = nil, nil
+		if err := l.save(dir); err != nil {
+			return err
+		}
+	}
+	if head := sc.Head; !current {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		rule := ruleOf(err)
 		switch {
@@ -317,15 +348,21 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		case contextErr(ctx, err):
 			return err
 		default:
+			cause := ""
 			if rule == "" {
 				// Not a judgement of the revision: the disk, git.
 				// It is tried again at the next look.
-				rule = "apply.failed"
-				s.log.Warn("a revision was not applied", "scope", sc.ID, "seq", head.Seq, "error", err.Error())
-			} else {
-				s.log.Warn("a revision was refused", "scope", sc.ID, "seq", head.Seq, "rule", rule)
+				rule, cause = "apply.failed", err.Error()
 			}
 			report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
+			// Said once, not at every look for as long as it lasts.
+			if last, ok := s.sent[sc.ID]; !ok || !last.Failed || last.FailedRevisionID != head.ID || last.Reason != rule {
+				if cause != "" {
+					s.log.Warn("a revision was not applied", "scope", sc.ID, "seq", head.Seq, "error", cause)
+				} else {
+					s.log.Warn("a revision was refused", "scope", sc.ID, "seq", head.Seq, "rule", rule)
+				}
+			}
 		}
 	}
 
@@ -360,8 +397,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 // head is not fetched and judged again at every look; a failure to apply
 // it is not, and is tried again.
 func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) error {
-	if l.Refused != nil && l.Refused.RevisionID == head.ID {
-		return refuse(l.Refused.Reason)
+	said := statement(head)
+	if r := l.Refused; r != nil && r.Statement == said {
+		if age := s.now().Sub(r.At); age >= 0 && age < refusalRetry {
+			return refuse(r.Reason)
+		}
 	}
 	next, err := s.apply(ctx, dir, t, r, l, head, keys)
 	if rule := ruleOf(err); rule != "" && !strings.HasPrefix(rule, "apply.") {
@@ -372,7 +412,7 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 		case l.Pack != "":
 			r.keepOnly(l.Pack)
 		}
-		l.Refused, l.Fetched = &refused{RevisionID: head.ID, Reason: rule}, nil
+		l.Refused, l.Fetched = &refused{RevisionID: head.ID, Statement: said, Reason: rule, At: s.now().UTC()}, nil
 		if saveErr := l.save(dir); saveErr != nil {
 			return saveErr
 		}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -254,6 +255,111 @@ func TestRefusesToGoBack(t *testing.T) {
 	e.wantReport(e.personal, Report{AppliedRevisionID: third.ID})
 }
 
+// A revision does not change. The applied revision shown with another
+// commit is somebody changing what is said of it: nothing is fetched and
+// the directory stays as it is, and when the head is as it was the Worker
+// says so again.
+func TestTheAppliedRevisionShownWithAnotherCommit(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	fetched := len(e.plane.fetched)
+
+	changed := second
+	changed.GitCommit = first.GitCommit
+	e.personal.Head = &changed
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: second.ID, Reason: "revision.replaced"})
+	if len(e.plane.fetched) != fetched {
+		t.Fatal("the changed head was fetched")
+	}
+	// Signed anew for the other commit, it is still another revision
+	// under the applied number.
+	e.plane.resign(e.personal)
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: second.ID, Reason: "revision.replaced"})
+
+	e.personal.Head = &second
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+	if l := e.ledger(e.personal); l.Refused != nil {
+		t.Fatalf("the refusal of a head that is no longer shown is still in the record: %+v", l.Refused)
+	}
+}
+
+// A refusal is remembered for what the head said. A head that says
+// something else is judged anew, and after a while so is the same one.
+func TestARefusalIsOfWhatTheHeadSaid(t *testing.T) {
+	e := newEnv(t)
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	e.syncer.now = func() time.Time { return now }
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	good := e.plane.packs[head.GitCommit]
+	other, _ := e.plane.author.Commit("", map[string]string{"other.md": "other\n"})
+	e.plane.packs[head.GitCommit] = e.plane.author.Pack(other)
+	if got := e.reason(e.personal); got != "revision.missing" {
+		t.Fatalf("refused for %q", got)
+	}
+	// The Control Plane's repository is repaired. The Worker does not
+	// ask again at once, nor just short of the wait; then it does.
+	e.plane.packs[head.GitCommit] = good
+	for _, later := range []time.Duration{0, refusalRetry - time.Second} {
+		now = now.Add(later)
+		e.mustOnce()
+		if len(e.plane.fetched) != 1 {
+			t.Fatalf("after %s the refused head was fetched again", later)
+		}
+	}
+	// A clock that went back does not hold the refusal for longer.
+	now = now.Add(time.Second)
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+
+	// A head refused for its signature, shown again with the right one.
+	next := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	signature := next.Signature
+	next.Signature = append([]byte(nil), signature...)
+	next.Signature[0] ^= 1
+	if got := e.reason(e.personal); got != "signature.invalid" {
+		t.Fatalf("refused for %q", got)
+	}
+	next.Signature = signature
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: next.ID})
+	if l := e.ledger(e.personal); l.Refused != nil {
+		t.Fatalf("the record still holds a refusal: %+v", l.Refused)
+	}
+}
+
+func TestStatement(t *testing.T) {
+	base := Revision{ID: "a", Seq: 1, ParentID: "b", GitCommit: "c", ManifestHash: "d", PolicyVersion: "e", KeyID: "f", Signature: []byte("g")}
+	seen := map[string]string{statement(base): "the same"}
+	for name, change := range map[string]func(r *Revision){
+		"id": func(r *Revision) { r.ID = "x" }, "seq": func(r *Revision) { r.Seq = 2 }, "parent": func(r *Revision) { r.ParentID = "x" },
+		"commit": func(r *Revision) { r.GitCommit = "x" }, "manifest": func(r *Revision) { r.ManifestHash = "x" },
+		"policy": func(r *Revision) { r.PolicyVersion = "x" }, "key": func(r *Revision) { r.KeyID = "x" },
+		"signature": func(r *Revision) { r.Signature = []byte("x") },
+		// Fields that run into each other must not read the same.
+		"a field moved into the next": func(r *Revision) { r.ID, r.ParentID = "a\n1:b", "" },
+		"the id and the seq swapped":  func(r *Revision) { r.ID, r.ParentID = "", "ab" },
+	} {
+		r := base
+		change(&r)
+		if other, dup := seen[statement(r)]; dup {
+			t.Errorf("a head with another %s says the same as %s", name, other)
+		}
+		seen[statement(r)] = name
+	}
+	if statement(base) != statement(base) {
+		t.Fatal("the statement of a head is not stable")
+	}
+}
+
 // A Worker checks what a revision holds itself: it does not count on the
 // Control Plane having done so.
 func TestRefusesContentThatBreaksTheRules(t *testing.T) {
@@ -322,6 +428,19 @@ func TestRefusesContentThatBreaksTheRules(t *testing.T) {
 	}
 }
 
+// A revision checked under rules this build does not know is not applied,
+// though it is signed: the Worker cannot check it itself.
+func TestRefusesAPolicyVersionItDoesNotKnow(t *testing.T) {
+	e := newEnv(t)
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	head.PolicyVersion = "2"
+	e.plane.resign(e.personal)
+	if got := e.reason(e.personal); got != "policy.unknown_version" {
+		t.Fatalf("refused for %q", got)
+	}
+	e.wantFiles(map[string]string{})
+}
+
 func TestRefusesAManifestThatIsNotTheSignedOne(t *testing.T) {
 	e := newEnv(t)
 	commit, _ := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
@@ -347,6 +466,16 @@ func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
 			other, _ := e.plane.author.Commit("", map[string]string{"other.md": "other\n"})
 			return e.plane.author.Pack(other)
 		}, "revision.missing"},
+		// Refused by the Worker's own reading of the pack, before git
+		// unpacks anything: git would take it.
+		"an object larger than an object may be": {func(e *env, _ []byte) []byte {
+			big, _ := e.plane.author.Commit("", map[string]string{"big.md": strings.Repeat("x", configspec.MaxObjectBytes+1)})
+			return e.plane.author.Pack(big)
+		}, "pack.object_too_large"},
+		"a tag in the pack": {func(e *env, good []byte) []byte {
+			commit, _ := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
+			return e.plane.author.PackWithTag(commit)
+		}, "pack.invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEnv(t)
@@ -411,7 +540,9 @@ func TestScopesThatAreNotFollowed(t *testing.T) {
 	e.plane.publish(unknown, map[string]string{"x.md": "x\n"})
 	second := &Scope{ID: spectest.ID('s', 4), Kind: "user"}
 	e.plane.publish(second, map[string]string{"second.md": "x\n"})
-	escaping := &Scope{ID: "../../../escape", Kind: "tenant"}
+	// Under the state directory this would name a directory next to it.
+	escaping := &Scope{ID: "../../escape", Kind: "tenant"}
+	e.plane.publish(escaping, map[string]string{"escaped.md": "x\n"})
 	e.plane.scopes = []*Scope{escaping, unknown, e.personal, second}
 	e.mustOnce()
 	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
@@ -424,6 +555,9 @@ func TestScopesThatAreNotFollowed(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(e.stateDir), "escape")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a scope id was used as a path: %v", err)
+	}
+	if len(e.plane.fetched) != 1 {
+		t.Fatalf("fetched %d revisions for one scope that is followed", len(e.plane.fetched))
 	}
 }
 

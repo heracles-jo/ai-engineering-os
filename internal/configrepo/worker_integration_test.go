@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"reflect"
 	"strings"
@@ -206,6 +207,26 @@ func TestAWorkerReadsAsItsOwner(t *testing.T) {
 		if pack, err := f.svc.WorkerPack(ctx, tt.peer, tt.scopeID, tt.commit); !errors.Is(err, tt.want) || pack != nil {
 			t.Errorf("%s: %d bytes, %v; want %v", name, len(pack), err, tt.want)
 		}
+	}
+
+	// A commit that is in the repository and is no revision, as a
+	// publish that stopped half way could leave: it is not served.
+	git, err := gitexec.Find()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := gitexec.View{GitDir: f.store.repoDir(RepoKey{TenantID: bob.TenantID, ScopeID: bobOwn.ID})}
+	out, err := git.Run(ctx, repo, nil, "-c", "user.name=x", "-c", "user.email=x@example.invalid",
+		"commit-tree", bobSecond.GitCommit+"^{tree}", "-p", bobSecond.GitCommit, "-m", "not a revision")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan := strings.TrimSpace(string(out))
+	if ok, err := git.OK(ctx, repo, "cat-file", "-e", orphan+"^{commit}"); err != nil || !ok {
+		t.Fatalf("the test's commit is not in the repository: %v", err)
+	}
+	if pack, err := f.svc.WorkerPack(ctx, worker, bobOwn.ID, orphan); !errors.Is(err, ErrUnknownCommit) || pack != nil {
+		t.Fatalf("a commit of the repository that is no revision: %d bytes, %v", len(pack), err)
 	}
 
 	// A Worker whose owner left the tenant reads nothing more.
@@ -460,6 +481,138 @@ func TestAStateNeedsTheWorkersCertificate(t *testing.T) {
 		var pg *pgconn.PgError
 		if !errors.As(err, &pg) || (pg.Code != "23503" && pg.Code != "23514") {
 			t.Errorf("%s: %v, want a constraint to refuse it", name, err)
+		}
+	}
+}
+
+// as runs one statement as s, with a certificate presented or none (""),
+// and returns how many rows it touched.
+func (f *fixture) as(s tenant.Scope, cert string, sql string, args ...any) (int64, error) {
+	var affected int64
+	err := tenant.InScope(ctx, f.db.App, s, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.auth_hash', $1, true)`, cert); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, sql, args...)
+		affected = tag.RowsAffected()
+		return err
+	})
+	return affected, err
+}
+
+func (f *fixture) visibleStates(s tenant.Scope, cert string) int {
+	f.t.Helper()
+	var n int
+	err := tenant.InScope(ctx, f.db.App, s, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.auth_hash', $1, true)`, cert); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM worker_config_states`).Scan(&n)
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return n
+}
+
+func hexOf(fingerprint [32]byte) string { return hex.EncodeToString(fingerprint[:]) }
+
+// Each condition of the policies of migration 00007, alone: every case
+// below is refused by one condition and by nothing else.
+func TestStatePoliciesOneByOne(t *testing.T) {
+	f := setup(t)
+	alice, bobHome, carol := f.user("alice"), f.user("bob"), f.user("carol")
+	org := f.org(alice, "acme")
+	bob := f.join(org, bobHome, "member")
+	aliceOwn, shared := f.scopes(org)
+	bobOwn, _ := f.scopes(bob)
+	worker, second := f.worker(bob, "bob's laptop"), f.worker(bob, "bob's desktop")
+	revoked := f.certificate(second)
+	f.revoke(revoked)
+
+	insert := `INSERT INTO worker_config_states (tenant_id, worker_id, scope_id, status, cert_fingerprint) VALUES ($1, $2, $3, 'applied', $4)`
+	if n, err := f.as(bob, hexOf(worker.Fingerprint), insert, org.TenantID, worker.WorkerID, shared.ID, worker.Fingerprint[:]); err != nil || n != 1 {
+		t.Fatalf("with the Worker's certificate, as its owner: %d rows, %v", n, err)
+	}
+	if n, err := f.as(bob, hexOf(worker.Fingerprint), insert, org.TenantID, worker.WorkerID, bobOwn.ID, worker.Fingerprint[:]); err != nil || n != 1 {
+		t.Fatalf("for the owner's own scope: %d rows, %v", n, err)
+	}
+	for name, tt := range map[string]struct {
+		who   tenant.Scope
+		cert  [32]byte
+		w     WorkerPeer
+		scope tenant.ID
+		named [32]byte
+	}{
+		"the row names another certificate than the one presented": {bob, second.Fingerprint, second, shared.ID, worker.Fingerprint},
+		"a revoked certificate":                               {bob, revoked, second, shared.ID, revoked},
+		"another member presents the Worker's certificate":    {org, second.Fingerprint, second, shared.ID, second.Fingerprint},
+		"a scope the owner does not reach":                    {bob, second.Fingerprint, second, aliceOwn.ID, second.Fingerprint},
+		"the certificate of another Worker of the same owner": {bob, worker.Fingerprint, second, shared.ID, worker.Fingerprint},
+		"a member of another tenant":                          {carol, second.Fingerprint, second, shared.ID, second.Fingerprint},
+	} {
+		if _, err := f.as(tt.who, hexOf(tt.cert), insert, org.TenantID, tt.w.WorkerID, tt.scope, tt.named[:]); !denied(err) {
+			t.Errorf("insert, %s: %v", name, err)
+		}
+	}
+	// The same row with nothing wrong is taken, so each refusal above is
+	// of what the case names.
+	if n, err := f.as(bob, hexOf(second.Fingerprint), insert, org.TenantID, second.WorkerID, shared.ID, second.Fingerprint[:]); err != nil || n != 1 {
+		t.Fatalf("the second Worker's own state: %d rows, %v", n, err)
+	}
+
+	update := `UPDATE worker_config_states SET drift_count = drift_count + 1 WHERE worker_id = $1 AND scope_id = $2`
+	if n, err := f.as(bob, hexOf(worker.Fingerprint), update, worker.WorkerID, shared.ID); err != nil || n != 1 {
+		t.Fatalf("update with the Worker's certificate: %d rows, %v", n, err)
+	}
+	renewed := f.certificate(worker)
+	if n, err := f.as(bob, hexOf(renewed), `UPDATE worker_config_states SET drift_count = drift_count + 1, cert_fingerprint = $3 WHERE worker_id = $1 AND scope_id = $2`,
+		worker.WorkerID, shared.ID, renewed[:]); err != nil || n != 1 {
+		t.Fatalf("update with a newer certificate of the Worker: %d rows, %v", n, err)
+	}
+	f.revoke(renewed)
+	for name, tt := range map[string]struct {
+		who  tenant.Scope
+		cert string
+	}{
+		"no certificate":                      {bob, ""},
+		"a revoked certificate":               {bob, hexOf(renewed)},
+		"the certificate of another Worker":   {bob, hexOf(second.Fingerprint)},
+		"another member with the certificate": {org, hexOf(worker.Fingerprint)},
+		"a member of another tenant":          {carol, hexOf(worker.Fingerprint)},
+		"a certificate nobody has":            {bob, hexOf([32]byte{9})},
+	} {
+		if n, err := f.as(tt.who, tt.cert, update, worker.WorkerID, shared.ID); err != nil || n != 0 {
+			t.Errorf("update, %s: %d rows, %v", name, n, err)
+		}
+	}
+	// A row cannot be left naming a certificate that was not presented.
+	if _, err := f.as(bob, hexOf(worker.Fingerprint), `UPDATE worker_config_states SET cert_fingerprint = $3 WHERE worker_id = $1 AND scope_id = $2`,
+		worker.WorkerID, shared.ID, second.Fingerprint[:]); !denied(err) {
+		t.Errorf("update to another certificate: %v", err)
+	}
+	var drift int
+	f.asOwner([]string{"worker_config_states"}, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT drift_count FROM worker_config_states WHERE worker_id = $1 AND scope_id = $2`, worker.WorkerID, shared.ID).Scan(&drift)
+	})
+	if drift != 2 {
+		t.Fatalf("the row was updated %d times, want the two that were allowed", drift)
+	}
+
+	// Reading: through the scope, whatever certificate is presented.
+	for name, tt := range map[string]struct {
+		who  tenant.Scope
+		cert string
+		want int
+	}{
+		"the member sees the states of his Workers on both scopes": {bob, "", 3},
+		"the owner of the tenant sees those of the shared scope":   {org, "", 2},
+		"and no more with the Worker's certificate":                {org, hexOf(worker.Fingerprint), 2},
+		"another tenant sees none":                                 {carol, hexOf(worker.Fingerprint), 0},
+		"nor does the member in his own tenant":                    {bobHome, "", 0},
+	} {
+		if got := f.visibleStates(tt.who, tt.cert); got != tt.want {
+			t.Errorf("%s: %d rows, want %d", name, got, tt.want)
 		}
 	}
 }

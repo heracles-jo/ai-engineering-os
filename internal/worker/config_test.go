@@ -291,6 +291,9 @@ func TestRunWithoutConfiguration(t *testing.T) {
 			t.Fatal("a Worker that follows nothing asked for configuration")
 		}
 		r.stop()
+		if strings.Contains(r.logs.String(), "configuration") {
+			t.Fatalf("a Worker that was given no directory spoke of configuration:\n%s", r.logs)
+		}
 	})
 	t.Run("a Control Plane with no store", func(t *testing.T) {
 		p := startPlane(t)

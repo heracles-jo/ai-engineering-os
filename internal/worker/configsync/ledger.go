@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"time"
 )
 
 const (
@@ -53,7 +54,12 @@ type fetched struct {
 
 type refused struct {
 	RevisionID string `json:"revisionId"`
-	Reason     string `json:"reason"`
+	// Statement is the SHA-256 of everything the Control Plane said of
+	// the head. A head that says anything else is judged anew.
+	Statement string `json:"statement"`
+	Reason    string `json:"reason"`
+	// At is when it was refused. After refusalRetry it is judged again.
+	At time.Time `json:"at"`
 }
 
 // change is one thing an application does to the directory. Before says
