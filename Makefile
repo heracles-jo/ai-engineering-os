@@ -67,10 +67,12 @@ contract-check:
 	$(VACUUM) lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
 	$(GO) test ./api/...
 
-# Wire compatibility of the worker protocol against a base ref.
+# Compatibility against a base ref: the worker protocol on the wire, and the
+# implemented operations of the REST contract.
 CONTRACT_BASE ?= origin/main
 contract-breaking:
 	$(BUF) breaking --against '.git#ref=$(CONTRACT_BASE)'
+	GO="$(GO)" PYTHON="$(PYTHON)" scripts/rest-breaking.sh '$(CONTRACT_BASE)'
 
 check: go-check web-check docs-check contract-check
 

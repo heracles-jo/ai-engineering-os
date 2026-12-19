@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.3.0",
-    "description": "Contract of the control plane API. Implemented so far: sign-in and the session resource (tag `auth`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
+    "version": "0.4.0",
+    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`) and projects (`projects`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -19,6 +19,14 @@
     {
       "name": "auth",
       "description": "Sign-in and the caller's own session."
+    },
+    {
+      "name": "tenants",
+      "description": "The tenants the caller belongs to."
+    },
+    {
+      "name": "projects",
+      "description": "Projects of the tenant the session acts in."
     },
     {
       "name": "tasks",
@@ -60,6 +68,11 @@
       "name": "budgets",
       "description": "Budgets, reservations and actual usage."
     }
+  ],
+  "x-implemented-tags": [
+    "auth",
+    "tenants",
+    "projects"
   ],
   "paths": {
     "/v1/auth/setup": {
@@ -232,6 +245,338 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/session/tenant/{id}": {
+      "put": {
+        "operationId": "switchTenant",
+        "summary": "Switch the session to another tenant",
+        "description": "Makes a tenant the caller belongs to the tenant the session acts in. The current session is revoked and a new one is opened, with a new cookie and the same latest end time. A tenant the caller is not a member of is reported as 404, like one that does not exist, and the current session stays valid.",
+        "tags": [
+          "auth"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new session in the chosen tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/tenants": {
+      "get": {
+        "operationId": "listTenants",
+        "summary": "List the caller's tenants",
+        "description": "Lists the active tenants the caller is a member of, the personal tenant first, with the caller's role in each.",
+        "tags": [
+          "tenants"
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's tenants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTenant",
+        "summary": "Create an organization",
+        "description": "Creates an organization tenant. The caller becomes its owner. The session keeps acting in its current tenant; nothing of that tenant becomes visible in the organization. Repeating the call with the same Idempotency-Key and body returns the same organization.",
+        "tags": [
+          "tenants"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "description": "The name of the organization.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The organization was created, or the result of an earlier identical request is returned.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List projects",
+        "description": "Lists the projects of the tenant the session acts in, oldest first, with keyset pagination.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of projects.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "summary": "Create a project",
+        "description": "Creates a project in the tenant the session acts in. Owners and admins may; a member gets 403. A name already used in the tenant is 409. Repeating the call with the same Idempotency-Key and body returns the same project.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "description": "The name and data classification of the project.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The project was created, or the result of an earlier identical request is returned.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}": {
+      "get": {
+        "operationId": "getProject",
+        "summary": "Get a project",
+        "description": "Returns one project of the tenant the session acts in. A project of another tenant is reported as 404.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             }
@@ -1027,11 +1372,12 @@
         "name": "Idempotency-Key",
         "in": "header",
         "required": true,
-        "description": "Client-chosen key that makes the mutation safe to retry. It is scoped to tenant, actor, method and path. Reusing it with a different body returns 409.",
+        "description": "Client-chosen key that makes the mutation safe to retry: 16 to 128 visible ASCII characters without spaces. It is scoped to tenant, actor, method and path. Reusing it with a different body returns 409.",
         "schema": {
           "type": "string",
           "minLength": 16,
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^[!-~]+$"
         }
       },
       "Cursor": {
@@ -1057,6 +1403,37 @@
         "description": "Identifier of the last event the client processed. It is validated against the caller's scope.",
         "schema": {
           "type": "string"
+        }
+      },
+      "TenantId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Identifier of a tenant. Naming a tenant grants nothing: the caller must be a member of it.",
+        "schema": {
+          "$ref": "#/components/schemas/Id"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "description": "Maximum number of items in the page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      }
+    },
+    "headers": {
+      "IdempotencyReplayed": {
+        "description": "Present with the value `true` when the response repeats the stored result of an earlier request with the same Idempotency-Key.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true"
+          ]
         }
       }
     },
@@ -2015,6 +2392,158 @@
               "personal",
               "organization"
             ]
+          }
+        }
+      },
+      "Tenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "role"
+        ],
+        "description": "A tenant the caller belongs to, with the caller's role in it.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "organization"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ]
+          }
+        }
+      },
+      "TenantList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "description": "The caller's tenants. The list is not paged and holds at most 500 tenants.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tenant"
+            }
+          }
+        }
+      },
+      "TenantCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "A new organization. Its owner is the caller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Display name. It does not have to be unique."
+          }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "classification",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "description": "A project of a tenant.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "INTERNAL",
+              "CONFIDENTIAL",
+              "RESTRICTED"
+            ],
+            "description": "Data classification of what the project holds."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Increases with every change of the project."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProjectList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "description": "One page of projects. `nextCursor` is absent on the last page.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "A new project.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Unique within the tenant."
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "INTERNAL",
+              "CONFIDENTIAL",
+              "RESTRICTED"
+            ],
+            "default": "INTERNAL",
+            "description": "Defaults to INTERNAL."
           }
         }
       }

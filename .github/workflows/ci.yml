@@ -30,7 +30,7 @@ jobs:
           version: 2026.12.12
       - run: make check
       - run: make test-integration
-      - name: worker protocol compatibility against main
+      - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
 

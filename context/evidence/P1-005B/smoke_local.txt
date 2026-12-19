@@ -1,0 +1,63 @@
+
+## 1. migrate as the owner role (twice)
+migrations applied
+exit=0
+migrations applied
+second run exit=0
+schema version: 3
+
+## 2. serve on loopback, first identity
+GET /v1/tenants -> 401 {"code":"unauthenticated","message":"Sign in to continue.","traceId":"<id>","retryable":false}
+GET /v1/projects -> 401 {"code":"unauthenticated","message":"Sign in to continue.","traceId":"<id>","retryable":false}
+POST /v1/auth/setup -> 200 {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+GET /v1/tenants -> 200 {"items":[{"id":"<uuid>","name":"Smoke Test","type":"personal","role":"owner"}]}
+
+## 3. projects and the Idempotency-Key
+GET /v1/projects -> 200 {"items":[]}
+POST /v1/projects -> 400 {"code":"invalid_request","message":"Idempotency-Key must be 16 to 128 characters.","traceId":"<id>","retryable":false}
+POST /v1/projects -> 201 {"id":"<uuid>","name":"diary","classification":"RESTRICTED","version":1,"createdAt":"<time>","updatedAt":"<time>"}
+POST /v1/projects -> 201 [Idempotency-Replayed: true] {"id":"<uuid>","name":"diary","classification":"RESTRICTED","version":1,"createdAt":"<time>","updatedAt":"<time>"}
+POST /v1/projects -> 409 {"code":"idempotency_key_reused","message":"The Idempotency-Key was already used for a different request.","traceId":"<id>","retryable":false}
+POST /v1/projects -> 409 {"code":"conflict","message":"The name is already in use.","traceId":"<id>","retryable":false}
+POST /v1/projects -> 400 {"code":"invalid_request","message":"The body is not valid JSON for this operation.","traceId":"<id>","retryable":false}
+GET /v1/projects/<uuid> -> 200 {"id":"<uuid>","name":"diary","classification":"RESTRICTED","version":1,"createdAt":"<time>","updatedAt":"<time>"}
+GET /v1/projects?limit=1 -> 200 {"items":[{"id":"<uuid>","name":"diary","classification":"RESTRICTED","version":1,"createdAt":"<time>","updatedAt":"<time>"}]}
+GET /v1/projects?limit=0 -> 400 {"code":"invalid_request","message":"limit must be 1 to 100.","traceId":"<id>","retryable":false}
+DELETE /v1/projects/<uuid> -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+
+## 4. an organization: the personal project does not follow
+POST /v1/tenants -> 201 {"id":"<uuid>","name":"Acme","type":"organization","role":"owner"}
+POST /v1/tenants -> 201 [Idempotency-Replayed: true] {"id":"<uuid>","name":"Acme","type":"organization","role":"owner"}
+GET /v1/tenants -> 200 {"items":[{"id":"<uuid>","name":"Smoke Test","type":"personal","role":"owner"},{"id":"<uuid>","name":"Acme","type":"organization","role":"owner"}]}
+PUT /v1/session/tenant/<uuid> -> 200 {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Acme","type":"organization"},"role":"owner","expiresAt":"<time>"}
+cookie after the switch: name=aeos_session, httponly=yes, value length=43, changed=yes
+cookie from before the switch -> 401
+GET /v1/projects -> 200 {"items":[]}
+GET /v1/projects/<uuid> -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+POST /v1/projects -> 201 {"id":"<uuid>","name":"diary","classification":"INTERNAL","version":1,"createdAt":"<time>","updatedAt":"<time>"}
+PUT /v1/session/tenant/<uuid> -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+PUT /v1/session/tenant/not-a-uuid -> 404 {"code":"not_found","message":"No such resource.","traceId":"<id>","retryable":false}
+cross-site PUT /v1/session/tenant/<uuid> -> 403 {"code":"cross_origin_rejected","message":"Cross-origin requests are not accepted.","traceId":"<id>","retryable":false}
+GET /v1/session -> 200 {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Acme","type":"organization"},"role":"owner","expiresAt":"<time>"}
+PUT /v1/session/tenant/<uuid> -> 200 {"user":{"id":"<uuid>","loginName":"smoke","displayName":"Smoke Test"},"tenant":{"id":"<uuid>","name":"Smoke Test","type":"personal"},"role":"owner","expiresAt":"<time>"}
+GET /v1/projects -> 200 {"items":[{"id":"<uuid>","name":"diary","classification":"RESTRICTED","version":1,"createdAt":"<time>","updatedAt":"<time>"}]}
+
+## 5. what the database holds
+tenants: organization=1, personal=1
+projects per tenant type: organization=1, personal=1
+idempotency records: 3, longest retention: 1 day
+audit actions: identity.created=1, project.created=2, session.created=3, session.revoked=2, tenant.created=2
+live sessions: 1, revoked: 2
+last owner, as the database superuser: ERROR:  a tenant must keep at least one owner
+
+## 6. the server log holds no credential
+log lines: 31
+credentials found in the log (passphrase, code, database passwords, session tokens): 0
+error lines: 0
+sample lines:
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/tenants","status":401,"durationMs":0}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/projects","status":401,"durationMs":0}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/tenants","status":200,"durationMs":16}
+{"time":"<time>","level":"INFO","msg":"request","traceId":"<id>","method":"GET","route":"/v1/projects","status":200,"durationMs":13}
+
+exit status: 0

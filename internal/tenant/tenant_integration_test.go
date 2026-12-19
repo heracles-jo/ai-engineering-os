@@ -186,6 +186,10 @@ var scopedTables = []string{"users", "tenants", "memberships", "projects", "audi
 // are in internal/identity.
 var identityTables = []string{"local_credentials", "setup_codes", "sessions"}
 
+// Tables of the tenant API (ADR-012). Their access tests are in
+// service_integration_test.go.
+var apiTables = []string{"idempotency_keys"}
+
 // Tables where row security is enabled but not forced on the table owner,
 // each for a stated reason in its migration.
 var notForced = map[string]bool{
@@ -237,7 +241,7 @@ func TestRolesAndTablesAreHardened(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	wantCount(t, "tables in public", seen, len(scopedTables)+len(identityTables))
+	wantCount(t, "tables in public", seen, len(scopedTables)+len(identityTables)+len(apiTables))
 
 	var canCreate bool
 	if err := appPool.QueryRow(ctx,

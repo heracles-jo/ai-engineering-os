@@ -101,8 +101,9 @@ var anonymousOperations = map[string]bool{"redeemSetupCode": true, "signIn": tru
 
 // Operations on the caller's own session. They change no tenant resource, so
 // the Idempotency-Key rule does not apply: a setup code works once, signing
-// in twice opens two sessions and signing out twice equals once.
-var sessionOperations = map[string]bool{"redeemSetupCode": true, "signIn": true, "signOut": true}
+// in twice opens two sessions, signing out twice equals once and switching
+// to a tenant twice ends in that tenant.
+var sessionOperations = map[string]bool{"redeemSetupCode": true, "signIn": true, "signOut": true, "switchTenant": true}
 
 // The only schemas that may carry a credential, and only in a request: what
 // the user types to sign in (ADR-010).
@@ -121,6 +122,48 @@ func TestOpenAPIVersioning(t *testing.T) {
 		if !strings.HasPrefix(op.path, "/v1/") {
 			t.Errorf("%s: path must carry the major version prefix /v1/", op.path)
 		}
+	}
+}
+
+// x-implemented-tags names the tags whose operations a server implements.
+// The compatibility check (make contract-breaking) and the server's own
+// contract test read it, so it must name real tags, and an operation must
+// not be half in: all of its tags are implemented or none is.
+func TestOpenAPIImplementedTags(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	declared := map[string]bool{}
+	for _, tag := range at(t, doc, "tags").([]any) {
+		declared[tag.(object)["name"].(string)] = true
+	}
+	implemented := map[string]bool{}
+	for _, tag := range at(t, doc, "x-implemented-tags").([]any) {
+		name, _ := tag.(string)
+		if !declared[name] || implemented[name] {
+			t.Errorf("x-implemented-tags: %q is not a declared tag or is listed twice", tag)
+		}
+		implemented[name] = true
+	}
+	if len(implemented) == 0 {
+		t.Fatal("x-implemented-tags is empty")
+	}
+	covered := 0
+	for _, op := range operations(t, doc) {
+		tags, _ := op.spec["tags"].([]any)
+		in := 0
+		for _, tag := range tags {
+			if name, _ := tag.(string); implemented[name] {
+				in++
+			}
+		}
+		if in != 0 && in != len(tags) {
+			t.Errorf("%s %s: tags %v mix implemented and draft", op.method, op.path, tags)
+		}
+		if in != 0 {
+			covered++
+		}
+	}
+	if covered == 0 {
+		t.Fatal("no operation carries an implemented tag")
 	}
 }
 

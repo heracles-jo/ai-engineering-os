@@ -8,9 +8,10 @@
     "status": "PARTIAL",
     "evidence": [
       "context/evidence/P0-003/README.md",
-      "internal/tenant/tenant_integration_test.go"
+      "internal/tenant/tenant_integration_test.go",
+      "context/evidence/P1-005B/README.md"
     ],
-    "remaining": "설치, API, UI 경로에서의 비노출. 지금은 DB 경계에서만 증명했다",
+    "remaining": "설치와 UI 경로에서의 비노출. 지금은 DB 경계(P0-003)와 API 경로(P1-005B: 조직 생성·전환 뒤 개인 project가 목록과 ID 조회에 나오지 않음)에서 증명했다",
     "verified_by": "self",
     "verified_at": "2026-12-19"
   },
@@ -178,9 +179,10 @@
       "docs/security/THREAT_MODEL.md",
       "context/evidence/P0-003/README.md",
       "context/evidence/P0-004/README.md",
-      "context/evidence/P1-005A/README.md"
+      "context/evidence/P1-005A/README.md",
+      "context/evidence/P1-005B/README.md"
     ],
-    "remaining": "역할 상승, API 경로의 교차 tenant, Worker 신원 위조, 실제 redaction과 provider 전송 차단. 지금은 DB의 위조 문맥·교차 tenant 거부, 세션 위조 거부(P1-005A), 계약의 credential 응답 필드 부재만 증명했다",
+    "remaining": "Worker 신원 위조, 실제 redaction과 provider 전송 차단, 검색·event stream 경로의 교차 tenant, 승인 정책(요청자와 승인자 분리). 지금은 DB의 위조 문맥·교차 tenant 거부, 세션 위조 거부(P1-005A), tenant·project API의 교차 tenant 404와 역할 없는 변경 403·마지막 owner 보호(P1-005B), 계약의 credential 응답 필드 부재만 증명했다",
     "verified_by": "self",
     "verified_at": "2026-12-19"
   },

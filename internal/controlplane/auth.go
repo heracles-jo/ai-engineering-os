@@ -6,15 +6,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
-	"mime"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -30,6 +29,8 @@ const (
 
 type handler struct {
 	identity     IdentityService
+	tenants      TenantService
+	policy       authz.Policy
 	log          *slog.Logger
 	cookieSecure bool
 }
@@ -139,7 +140,11 @@ func (h *handler) requireSession(next http.Handler) http.Handler {
 		}
 		principal, err := h.identity.Authenticate(r.Context(), cookie.Value)
 		if errors.Is(err, identity.ErrUnauthenticated) {
-			h.clearCookie(w)
+			// The cookie is not cleared here. A tenant switch replaces
+			// the session, and a request that was still on its way with
+			// the old cookie would otherwise delete the new one when its
+			// 401 arrives after the switch. A dead cookie is harmless:
+			// its token resolves to nothing.
 			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
 			return
 		}
@@ -243,9 +248,20 @@ func (h *handler) session(w http.ResponseWriter, r *http.Request) {
 // fail maps an identity error to the contract. Messages never repeat input.
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var input *identity.InputError
+	var tenantInput *tenant.InputError
 	switch {
 	case errors.As(err, &input):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", input.Field+" "+input.Reason+".", false)
+	case errors.As(err, &tenantInput):
+		writeError(w, r, http.StatusBadRequest, "invalid_request", tenantInput.Field+" "+tenantInput.Reason+".", false)
+	case errors.Is(err, authz.ErrForbidden):
+		writeError(w, r, http.StatusForbidden, "forbidden", "Your role in this tenant does not allow this.", false)
+	case errors.Is(err, tenant.ErrNotFound), errors.Is(err, identity.ErrTenantNotFound):
+		writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
+	case errors.Is(err, tenant.ErrNameTaken):
+		writeError(w, r, http.StatusConflict, "conflict", "The name is already in use.", false)
+	case errors.Is(err, tenant.ErrKeyReused):
+		writeError(w, r, http.StatusConflict, "idempotency_key_reused", "The Idempotency-Key was already used for a different request.", false)
 	case errors.Is(err, identity.ErrInvalidSetupCode):
 		writeError(w, r, http.StatusUnauthorized, "invalid_setup_code", "The setup code is invalid, expired or already used.", false)
 	case errors.Is(err, identity.ErrInvalidCredentials):
@@ -264,22 +280,8 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 // decode reads one JSON object with known fields only. On failure it writes
 // the error response and returns false.
 func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "Content-Type must be application/json.", false)
-		return false
-	}
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "The body is not valid JSON for this operation.", false)
-		return false
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "The body must be a single JSON object.", false)
-		return false
-	}
-	return true
+	_, ok := readJSON(w, r, dst)
+	return ok
 }
 
 // --- cookie --------------------------------------------------------------------

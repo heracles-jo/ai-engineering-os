@@ -1,11 +1,38 @@
-# 인계 — 2026-12-19, P1-005B 시작 전 결정 대기
+# 인계 — 2026-12-19, P1-005B 검토 대기
 
 ## 지금 상태
-- main은 `f64c08c`(PR #9, P1-005A). 사용자가 merge했고 ADR-010은 승인되었다. main CI 통과.
-- **P1-005B** (tenant 범위 API와 역할 권한): branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. 코드는 아직 없다. 이 branch의 첫 commit은 PR #9 merge 뒤에 남은 승인 기록이다.
-- **사용자 결정 대기**: 역할 권한을 어디서 판단할지. 아키텍처와 ADR-004는 정책 엔진으로 OPA를 적고 있고(도입 시점 "P0-004 이후"), ADR-006은 tenant 안의 역할 권한을 "정책 계층(OPA)의 일"이라고 적었다. ADR-009(P1 의존성)에는 OPA가 없다. 2026-12-19 확인: OPA 최신은 v1.23.3(Apache-2.0)이고, `opa/v1/rego`를 내장하면 module 24개가 늘고 빈 program의 binary가 24.5 MiB다(지금 controlplane은 17.7 MiB).
+- main은 `f64c08c`(PR #9, P1-005A).
+- **P1-005B IN_REVIEW**: branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. [ADR-012](../docs/adr/ADR-012.md)는 "제안"이다. **사용자가 ADR-012를 승인하고 PR을 merge해야 끝난다.** merge는 사용자 명시 승인 후에만 한다.
+- 사용자 결정 (2026-12-19): 역할 판단은 Go 코드로 하고 OPA는 P3, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지.
 - 사용자 결정 (2026-12-19, 이전): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
+
+## P1-005B (IN_REVIEW)
+- 추가: `db/migrations/00003_tenant_api.sql`(idempotency_keys, 마지막 owner trigger, membership은 역할 column만 UPDATE), `internal/authz/`(역할 표), `internal/tenant/service.go`(project·조직·idempotency), `internal/tenant/members.go`(역할 변경·제거), `internal/controlplane/tenants.go`(handler), `scripts/rest-breaking.sh`, `scripts/openapi_implemented.py`, 테스트 파일들, `docs/adr/ADR-012.md`, `context/evidence/P1-005B/`.
+- 수정: `internal/identity/identity.go`(`SwitchTenant`), `internal/controlplane/router.go`·`auth.go`(route 6개, 오류 mapping, **401이 cookie를 지우지 않게 됨**), `cmd/controlplane/main.go`, `api/openapi/openapi.yaml`(0.4.0, `x-implemented-tags`), `api/contract_test.go`, `api/CONTRACTS.md`, `Makefile`·`ci.yml`(`contract-breaking`에 REST 검사), `internal/testdb/testdb.go`(`AddLocalUser`), `docs/security/THREAT_MODEL.md`, `evals/CASES.json`(AT-001·AT-019 증거 추가, 상태는 PARTIAL 그대로).
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-005B/README.md)):
+  - `mise exec -- make check` → exit 0.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=UTC`와 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0 (buf + oasdiff v1.46.0). 일부러 깬 계약은 검출.
+  - `mise exec -- go test -race -count=1 ./internal/... ./api/...` → exit 0.
+  - 변형 검사: 보호 조건을 하나씩 뺀 44개를 테스트가 모두 검출.
+  - 실제 binary smoke: migrate → 첫 identity → project 생성·재전송·충돌 → 조직 생성 → 전환 → 격리 확인. server log에 비밀값 0건.
+  - reviewer agent(같은 세션, 독립 검토 아님): critical·high 없음, 결함 5건과 의심 4건. 6건 수정, 나머지는 ADR-012의 한계로 기록.
+  - 구현 중 테스트가 잡은 결함 1건: membership이 사라진 세션으로 tenant 전환이 가능했다. 고쳤다.
+- 미검증·한계 (자세한 것은 ADR-012의 "한계" 15개):
+  - DB는 역할을 판단하지 않는다. 애플리케이션 DB role로 임의 SQL을 실행하는 공격자가 구성원이면 역할을 올릴 수 있다.
+  - 제품에 초대가 없어 조직의 구성원은 만든 사람 하나다. member 403은 테스트가 DB에 넣은 사용자로만 확인했다.
+  - project 수정·삭제 API, 구성원 REST API 없음. 요청 수 제한 없음. idempotency 기록의 주기 청소 없음(P1-006).
+  - 변경 중 membership 잠금(`FOR SHARE`)은 테스트가 없다. 브라우저와 Linux binary 실행은 확인하지 않았다.
+  - 독립 검토 없음.
+- 비용: AI API 0. CI의 `contract-breaking`이 `go run`으로 oasdiff를 받아 빌드하는 만큼 길어진다.
+
+## 다음 task(P1-001A)를 시작할 때 알아야 할 것
+- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. route·응답 계약 테스트와 REST 호환성 검사가 이 목록을 읽는다. 목록에서 tag를 빼도 base의 목록과 합쳐 비교하므로 검사를 피할 수 없다.
+- 변경 operation은 `tenant.Service`의 `idempotent`를 거친다. 역할 확인은 handler(빠른 거절)와 service(transaction 안, 권한의 근거) 두 곳이다. 새 action은 `internal/authz`의 표에 넣는다. 표에 없는 action은 거부된다.
+- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`). 구현된 operation의 enum을 늘릴 때는 계약 버전과 함께 다룬다.
+- advisory lock 번호: 1001 idempotency, 1002 membership. 새 용도는 새 번호를 쓴다.
+- Worker 인증서 관련 사용자 결정(C-3)과 미결정(D5: 내부 CA private key 위치)은 [P1 계획](../docs/P1_PLAN.md)의 표에 있다. D5는 P1-001A를 시작하기 전에 묻는다.
 
 ## P1-005A (DONE)
 - 추가: `db/migrations/00002_local_identity.sql`, `internal/identity/`(passphrase, 설정 code, 로그인, 세션), `internal/controlplane/auth.go`, `internal/testdb/`(통합 테스트용 DB), 테스트 파일들, `docs/adr/ADR-010.md`, `context/evidence/P1-005A/`.
@@ -23,7 +50,7 @@
   - TLS 없음. 웹 로그인 화면 없음(P1-004A). 브라우저에서 확인하지 않았다. Linux에서 binary를 실행하지 않았다.
   - reset과 겹친 로그인의 경합은 코드로만 확인했고 테스트가 없다.
   - IP별 제한 없음. login name을 아는 사람이 그 이름을 잠글 수 있다.
-  - REST 호환성 자동 검사(oasdiff)를 넣지 않았다. P1-005B에서 넣는다.
+  - REST 호환성 자동 검사(oasdiff)를 넣지 않았다. P1-005B에서 넣었다.
   - 독립 검토 없음.
 - 비용: AI API 0. CI는 통합 테스트가 늘어난 만큼 길어진다.
 - 실행 방법:
@@ -33,12 +60,6 @@
   4. `AEOS_DATABASE_URL=… bin/controlplane serve` (기본 `127.0.0.1:8080`)
   5. `AEOS_OWNER_DATABASE_URL=… bin/controlplane setup-code` → 출력된 code로 `POST /v1/auth/setup`.
   - 이 절차를 묶은 Compose와 `dev-up`은 아직 없다(P1-006).
-
-## P1-005B를 시작할 때 알아야 할 것
-- 세션은 tenant 하나에 묶여 있다(`identity.Principal.Scope()`). handler는 `requireSession`이 context에 넣은 principal에서 scope를 얻는다. 요청 값으로 scope를 만들지 않는다.
-- `/v1`의 catch-all은 세션 group 안에 있다. 새 route는 그 group에 넣는다. `internal/controlplane/contract_test.go`의 `TestRoutesMatchTheContract`가 "계약의 `auth` tag = 구현됨"으로 가정하므로, 다른 tag의 operation을 구현하면 그 테스트의 구분 기준을 바꿔야 한다.
-- 계약 테스트의 `Idempotency-Key` 예외는 세션 operation 셋뿐이다. tenant 전환(`PUT /v1/session/tenant`)을 넣을 때 예외에 넣을지 정해야 한다.
-- 역할 권한은 DB가 판단하지 않는다(ADR-006 한계). 애플리케이션 계층에서 막고 테스트로 고정한다.
 
 ## P0 gate (승인됨)
 - 보고서: [context/gates/P0_GATE.md](gates/P0_GATE.md). branch `agent/P0-GATE-1`, worktree `.claude/worktrees/P0-GATE-1`. 문서와 context만 바꾼다(코드 변경 없음).

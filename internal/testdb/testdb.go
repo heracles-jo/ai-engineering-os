@@ -21,6 +21,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/heracles-jo/ai-engineering-os/db/migrations"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
 // DB is one migrated database with its two connection pools.
@@ -77,6 +78,34 @@ func New(t testing.TB) *DB {
 		t.Fatalf("ping as application role: %v", err)
 	}
 	return db
+}
+
+// AddLocalUser creates a second local identity that signs in with the same
+// passphrase as the user like. The product creates exactly one identity
+// (ADR-010), so tests that need two people seed the second one here; it then
+// signs in through the real sign-in path.
+func AddLocalUser(t testing.TB, db *DB, loginName, displayName string, like tenant.ID) tenant.Scope {
+	t.Helper()
+	ctx := context.Background()
+	scope, err := tenant.EnsurePersonalTenant(ctx, db.App, "local:"+loginName, displayName)
+	if err != nil {
+		t.Fatalf("add local user %s: %v", loginName, err)
+	}
+	var verifier string
+	err = tenant.InScope(ctx, db.App, tenant.Scope{UserID: like}, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT passphrase_hash FROM local_credentials WHERE user_id = $1`, like).Scan(&verifier)
+	})
+	if err != nil {
+		t.Fatalf("read the verifier to copy: %v", err)
+	}
+	err = tenant.InScope(ctx, db.App, scope, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO local_credentials (user_id, passphrase_hash) VALUES ($1, $2)`, scope.UserID, verifier)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("add local credential for %s: %v", loginName, err)
+	}
+	return scope
 }
 
 func mustExec(t testing.TB, conn *pgx.Conn, stmt string) {
