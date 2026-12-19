@@ -1,0 +1,11 @@
+# Debian 13 container (linux/arm64, uid 1000), test binaries cross-built from the final source.
+# First run, before the review fixes: internal/tenant with -test.count=2 failed (the package shares one database per process); it passes run once.
+environment: Linux aarch64 git version 2.47.3 1000 
+configrepo unit x5: exit=0  PASS
+controlplane unit x20: exit=0  PASS
+authz unit x20: exit=0  PASS
+configrepo integration x3: exit=0  PASS
+configrepo concurrent publish x40: exit=0  PASS
+tenant integration x1: exit=0  PASS
+controlplane integration x2: exit=0  PASS
+done

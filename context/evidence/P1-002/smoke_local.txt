@@ -121,7 +121,7 @@ an empty directory named .ssh: 422
 a file of mode 100664: 422
   code=config_rejected retryable=False
     bundle.invalid           -
-a bundle of 1832 bytes whose delta makes a gigabyte: 422 after 1 s
+a bundle of 1830 bytes whose delta makes a gigabyte: 422 after 1 s
   code=config_rejected retryable=False
     bundle.object_too_large  -
 bytes after the pack: 422

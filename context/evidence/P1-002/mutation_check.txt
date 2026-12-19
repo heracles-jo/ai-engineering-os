@@ -1,0 +1,70 @@
+# Mutation check on the final source: one protecting line of product code is broken at a time and the named tests are run.
+# 'killed' means a test failed. The source is restored after each one (git status on the product directories was clean afterwards).
+
+## Without a database (go test -run <tests> <package>)
+killed       scan: gitleaks:allow comments are honoured again  <- TestGitleaksLetsOrdinarySettingsThrough, TestGitleaksRefusesASecretInTheCommitMessage, TestGitleaksRefusesSecretsHoweverTheyAreDressed
+killed       scan: a gitleaks that fails counts as clean  <- TestGitleaksThatMisbehaves
+killed       store: no scan under neutral names  <- TestGitleaksRefusesASecretInTheCommitMessage, TestGitleaksRefusesSecretsHoweverTheyAreDressed, TestReceiveRefusesWhatIsNotOneCommit
+killed       store: no scan under the real names  <- TestTheScanRunsTwice
+killed       store: the scanner is not tried at start  <- TestOpenNeedsAScannerThatWorks, TestOpenRefusesAGitleaksThatDoesNotWork
+killed       store: any file mode is accepted  <- TestReceiveRefuses
+killed       store: the commit need not be built on the head  <- TestRevisionsBuildOnTheHead
+killed       store: commits with other headers are accepted  <- TestReceiveRefusesWhatIsNotOneCommit
+killed       store: a bundle may carry history  <- TestReceiveRefusesWhatIsNotOneCommit
+killed       store: staged commits never expire  <- TestStagedCommitsExpire
+killed       scan: findings with exit status 0 are believed to be none  <- TestGitleaksLetsOrdinarySettingsThrough, TestGitleaksRefusesASecretInTheCommitMessage, TestGitleaksRefusesSecretsHoweverTheyAreDressed
+killed       store: the size limit is not enforced  <- TestReceiveRefusesABundleThatIsTooLarge
+killed       store: a broken upload is taken for a whole one  <- TestReceiveOfABrokenUpload
+killed       store: the pack is not looked at before git  <- TestReceiveRefusesACommitThatIsTooLarge, TestReceiveRefusesAPackThatUnpacksToTooMuch
+killed       pack: an object may be of any size  <- TestInspectPack, TestReceiveRefusesACommitThatIsTooLarge
+killed       pack: a delta may make an object of any size  <- TestInspectPack, TestReceiveRefusesAPackThatUnpacksToTooMuch
+killed       pack: what a delta makes is not counted  <- TestInspectPack, TestReceiveRefusesAPackThatUnpacksToTooMuch
+killed       pack: what a thin pack copies is not counted  <- TestInspectPack
+killed       pack: the objects are not counted together  <- TestInspectPack
+killed       pack: any number of objects  <- TestInspectPack
+killed       pack: tags pass  <- TestInspectPack
+killed       pack: bytes after the pack pass  <- TestInspectPack
+killed       pack: an object may be shorter than it says  <- TestInspectPack
+killed       store: a tag counts as a commit  <- TestIsCommit
+killed       store: git only mentions odd file modes  <- TestReceiveRefusesAFileModeGitWouldTidy
+killed       store: directories without a file are kept  <- TestReceiveRefusesAnEmptyDirectory
+killed       store: what the bundle brought waits as it came  <- TestPromoteTakesOnlyWhatTheCommitReaches, TestWhatWaitsIsNoLargerThanTheRevision
+killed       store: any number of commits wait  <- TestStagingIsBounded
+killed       store: other scopes are never swept  <- TestStagingIsBounded
+killed       store: any number of uploads are checked at once  <- TestReceiveWaitsItsTurn
+killed       store: an upload waits for its turn without end  <- 
+killed       store: a place in the checks is never given back  <- TestReceiveWaitsItsTurn
+killed       scan: a long report is a failed scan  <- TestGitleaksReportWithoutEnd, TestGitleaksWithMoreFindingsThanItReads
+killed       manifest: a name may come twice or in any case  <- TestManifestReadsOneWay
+killed       manifest: entries may be null  <- TestManifestReadsOneWay
+killed       policy: a home directory inside an absolute path passes  <- TestDevicePaths
+killed       policy: a file URL passes  <- TestDevicePaths
+killed       policy: the path of any URL is a device path  <- TestDevicePaths
+killed       policy: paths of one machine are let through  <- TestReceiveRefuses
+killed       policy: hidden files are let through  <- TestReceiveRefuses
+killed       policy: auth.json is let through  <- TestReceiveRefuses
+killed       policy: session directories are let through  <- TestReceiveRefuses
+killed       manifest: hashes are not compared  <- TestReceiveRefuses
+killed       signing: seq is not signed  <- TestASignatureCoversEveryField, TestRecordText
+killed       http: every body may be as large as a bundle  <- TestUploadConfigBundle
+killed       http: a bundle is cut like JSON  <- TestUploadConfigBundle
+killed       http: a missing expectedParent means the first revision  <- TestPublishConfig
+killed       http: violations are left out of the answer  <- TestConfigErrors
+killed       service: anyone publishes to a scope of someone else  <- TestCanPublish
+killed       authz: members publish to the shared scope  <- TestRolePolicy
+50 mutations, 50 killed, 0 not killed
+
+## With PostgreSQL 18.7 (go test -tags integration ./internal/configrepo/)
+killed       service: expectedParent is not compared  <- TestPublishIsCompareAndSwap
+killed       service: the manifest hash is not compared  <- TestPublishRefuses
+killed       service: the role is not asked for the shared scope  <- TestScopesAreMadeOnFirstUse, TestWhoMayReadAndPublish
+killed       service: the signature is over another record  <- TestPublishSignsAndRecords
+killed       service: refusals are not audited  <- TestUploadRefusesAndAudits
+killed       service: the branch is not moved after a publication  <- TestPublishSignsAndRecords, TestTheRepositoryFollowsTheDatabase
+killed       service: the commit's own parent is not compared  <- TestPublishIsCompareAndSwap
+killed       migration: the chain check compares with =  <- TestRevisionsAreImmutableInTheDatabase
+killed       migration: an owner's scope is visible to the whole tenant  <- TestScopesAreMadeOnFirstUse, TestWhoMayReadAndPublish
+killed       migration: the application role may update revisions  <- TestRevisionsAreImmutableInTheDatabase
+killed       migration: no reference to the revision before  <- TestRevisionsAreImmutableInTheDatabase
+killed       migration: a revision may be written in another's name  <- TestRevisionsAreImmutableInTheDatabase
+12 mutations, 12 killed, 0 not killed

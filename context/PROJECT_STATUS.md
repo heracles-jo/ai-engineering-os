@@ -33,4 +33,5 @@
 - 2026-12-20: 사용자 승인으로 PR #13을 merge했다(main `a9a578e`). main CI run 50519437281 success. main이 다시 초록이다.
 - 2026-12-20: 사용자 결정 (P1-002) — 설정 내용은 client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), Git 저장과 비밀 검사는 git·gitleaks 실행 파일(ADR-009 C-2).
 - 2026-12-20: **P1-002 IN_PROGRESS** (branch `agent/P1-002-1`, base `a9a578e`). [ADR-014](../docs/adr/ADR-014.md) 초안을 썼다. 코드는 아직 없다.
-- 다음: P1-002 구현과 검증, PR, ADR-014 승인(사용자).
+- 2026-12-20: **P1-002 IN_REVIEW** (PR_LINK). [ADR-014](../docs/adr/ADR-014.md)(제안). Control Plane에 설정 저장소가 생겼다: 로그인한 구성원이 git commit 하나를 Git bundle로 올리면 서버가 저장소 밖에서 검사하고(경로·mode·크기·text·기기 경로·gitleaks 두 번·manifest 일치), 통과한 commit을 compare-and-swap으로 게시한다. 옛 revision 위에 쓴 변경은 409다. revision은 scope(개인, tenant 공용)마다 순서대로만 쌓이고 Ed25519로 서명된다. `controlplane config init`·`rotate-key`·`show-key`, `serve --config-dir`, migration 00006, OpenAPI 0.7.0(구현된 operation 18개). `make check`·`make test-integration`(`-race`로도)·`make contract-breaking` exit 0, 변형 62개 모두 검출, 실제 binary smoke 통과, Linux container에서 테스트 통과. 같은 세션의 reviewer agent가 결함 10건을 재현했다(high 2: tag를 tip으로 올려 검사 우회, 1 KB bundle로 git에 GiB 단위 memory를 쓰게 함): 9건을 고치고 1건은 한계로 적었다. AT-008은 `PARTIAL`: **두 PC는 아직 수렴하지 않는다**(Worker가 받아 적용하는 것은 P1-003). 한계 15개는 ADR-014에 있다.
+- 다음: 사용자의 ADR-014 승인과 PR merge 승인. 그 뒤 P1-003.

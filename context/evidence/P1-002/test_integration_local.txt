@@ -1,0 +1,19 @@
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:50838
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.760s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.655s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.453s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	132.262s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.689s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	17.617s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	3.495s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	7.313s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.246s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.703s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.449s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	5.487s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.503s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.232s
+exit=0

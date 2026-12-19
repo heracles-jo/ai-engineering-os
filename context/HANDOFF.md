@@ -1,14 +1,48 @@
-# 인계 — 2026-12-20, P1-002 진행 중
+# 인계 — 2026-12-20, P1-002 검토 대기
 
 ## 지금 상태
 - main은 `a9a578e`(PR #13). main의 CI run 50519437281은 success다.
-- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_PROGRESS.** 설계는 [ADR-014](../docs/adr/ADR-014.md)(제안)에 있다. merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_REVIEW**(PR_LINK). [ADR-014](../docs/adr/ADR-014.md)는 **제안** 상태이고 사용자 승인이 필요하다. **merge는 사용자의 명시 승인 뒤에만 한다.**
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
-- **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** 사용자가 [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12)를 merge하고(2026-12-19 17:12 UTC) [ADR-013](../docs/adr/ADR-013.md)을 승인했다(2026-12-20). merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)으로 고쳤고, 사용자가 "Claude가 merge"를 골라 PR #13에 한해 Claude가 merge했다. **이것은 그 PR 하나의 승인이다**: 다른 PR의 merge는 전처럼 매번 명시 승인이 필요하다.
-- 사용자 결정 (2026-12-19, P1-001B): Worker가 Control Plane을 확인하는 방법은 둘 다 지원, task는 둘로 나눈다(P1-001D가 새로 생겼다: 재접속 replay와 인증서 자동 갱신).
-- 사용자 결정 (2026-12-19, 이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
-- 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.
+- **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12), [ADR-013](../docs/adr/ADR-013.md) 승인. merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에서 고쳤다(사용자 승인으로 merge).
+- 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
+
+## P1-002 (IN_REVIEW)
+- 무엇이 생겼나: Control Plane의 **설정 저장소**. 로그인한 구성원이 git commit 하나를 Git bundle로 올리면(`uploadConfigBundle`) 서버가 저장소 밖에서 검사하고, 통과한 commit을 compare-and-swap으로 게시한다(`publishConfig`). 게시된 revision은 scope마다 1, 2, 3…으로만 쌓이고 Ed25519로 서명된다. `listConfigScopes`, `listRevisions`. OpenAPI 0.7.0, 구현된 operation 18개.
+- 추가: `internal/configrepo/`(`git.go` git 실행, `pack.go` pack을 git보다 먼저 읽는 검사, `policy.go` 경로·내용 규칙, `manifest.go`, `scan.go` gitleaks, `signing.go` 서명 key, `store.go` 저장소·격리·staging, `service.go` scope·권한·CAS·감사), `db/migrations/00006_config_revisions.sql`, `internal/controlplane/config.go`, [ADR-014](../docs/adr/ADR-014.md).
+- 수정: `cmd/controlplane/main.go`(`config init`·`rotate-key`·`show-key`, `serve --config-dir`/`AEOS_CONFIG_DIR`), `internal/controlplane/auth.go`·`router.go`(route, 올리기의 body 제한, 오류 대응), `internal/authz`(action 셋), `api/openapi/openapi.yaml`, `api/contract_test.go`(**`uploadConfigBundle`을 `Idempotency-Key` 규칙의 예외로**), `mise.toml`(gitleaks 8.30.1).
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-002/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED (AT-008이 PARTIAL이 되었다).
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=Asia/Seoul`과 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0.
+  - 변형 검사: 62개 모두 검출. 처음에는 6개의 테스트 공백이 있었고 메웠다(하나는 필요 없는 코드여서 지웠다).
+  - 실제 binary smoke: 통과. git client 둘이 한 scope에 올려 늦은 쪽이 409를 받는 것, 거부 사례 21가지, 43초 걸린 upload, key 교체 뒤 OpenSSL 검증, `git fsck --strict`.
+  - Linux container(Debian 13, git 2.47.3)에서 테스트 binary 반복: 통과.
+- 찾은 결함: 통합 테스트가 1건(순서 CHECK가 NULL에서 통과), reviewer agent가 10건(high 2: tag를 tip으로 올려 검사 우회, 1 KB bundle이 git에 GiB 단위 memory를 쓰게 함). 9건을 고쳤고 1건(SQL을 실행하는 구성원이 scope를 막는다)은 ADR-012의 구조적 한계로 적었다. **reviewer agent는 같은 세션이 띄운 것이고 독립 검토가 아니다.**
+- **승인받을 것** (ADR-014 "승인받는 것" 7개): 검사 규칙과 제한 값, 게시 응답을 202로 둔 것, 올리기를 `Idempotency-Key` 예외로 둔 것(계약 테스트 규칙 변경), owner·admin이 구성원의 개인 scope를 읽지 못하는 것, 서명 key가 암호화되지 않은 0600 파일인 것, 한계 1번(규칙이 모르는 비밀은 들어가고 지울 수 없다)과 4번, host에 git·gitleaks가 있어야 하는 것.
+- 미검증: 두 PC, 실제 Linux host의 서버 binary, gitleaks 규칙 우회, 아주 큰 저장소, 독립 검토.
+- 실패한 것: Linux container에서 `internal/tenant` 통합 테스트를 `-test.count=2`로 돌리면 실패한다. 그 package가 process마다 DB 하나를 같이 써서 생기는 일이고(이전 task부터), 한 번 실행은 통과한다. 고치지 않았다.
+
+## 다음 task(P1-003)를 시작할 때 알아야 할 것
+- 다음은 P1-003(Worker 원자적 설정 적용, 충돌, rollback)이다. **P1-002의 PR과 ADR-014가 승인된 뒤에** 시작한다. P1-001D(재접속 replay, 인증서 갱신)는 그 뒤다.
+- P1-003이 정해야 하는 것(사용자 결정이 필요할 수 있다): revision의 내용을 Worker가 어떻게 받는가(bundle을 내려받는 REST operation인가, gateway stream인가), Worker가 mTLS로 올리는 길(지금 올리기는 세션 cookie만 받는다), 서명 public key를 Worker에 전하는 길, 개인 scope와 공용 scope를 한 PC에서 겹치는 순서, 충돌 객체의 계약, tombstone, rollback.
+- Worker는 revision을 받으면 **서명을 검증하고 서버의 목록과 대조해야 한다.** 서버는 읽을 때 서명을 검증하지 않고, SQL로 넣은 가짜 행을 걸러 내지 않는다(ADR-014 한계 3·4번).
+- client가 지켜야 하는 것: commit 하나(부모는 head 하나), `.aeos/manifest.json`(이름 철자 그대로, 한 번씩), 파일은 `100644`와 UTF-8 text, 경로는 `[A-Za-z0-9._-]`, 빈 directory 없음, tag 없음. 규칙 전체는 ADR-014 결정 4와 `api/CONTRACTS.md` "설정 저장소". manifest는 `configrepo.BuildManifest`가 만든다(Worker가 그대로 쓸 수 있다).
+- 409 `parent_mismatch`를 받은 client는 head를 다시 읽고(`listConfigScopes`의 `head`), 그 위에 commit을 새로 만들어 다시 올린다. 3-way merge는 client(Worker)의 일이다.
+- `internal/configrepo`의 구조: `Store`는 DB를 모른다(파일과 git만). `Service`가 DB·권한·감사를 맡는다. **head는 DB가 정한다**: 저장소의 `refs/heads/main`은 따라갈 뿐이고 서버는 읽지 않는다.
+- git을 새로 부를 때는 `git.run`을 쓴다(인자 배열, 새 환경, hook 없음, 30초). client가 준 객체를 git에 넘기기 전에 `inspectPack`을 거친다. commit을 묻는 곳에서는 `isCommit`을 쓴다: git은 tag를 commit으로 읽어 준다.
+- 테스트 도구: `internal/configrepo/helpers_test.go`의 `client`(실제 git으로 commit과 bundle을 만든다), `newStore`(가짜 scanner), `newRealStore`(실제 gitleaks). git client가 만들지 않는 bundle은 `hardening_test.go`의 `packOf`·`withObjects`·`treeOf`로 만든다.
+- 테스트의 비밀은 실행할 때 만든다(`fakeToken()`). **소스나 증거 파일에 token 모양의 문자열을 두지 않는다.**
+- gitleaks 실행이 느리다(한 번에 0.4초, 올리기마다 두 번). `internal/configrepo` 단위 테스트가 1분, 통합 테스트가 2분쯤 걸린다.
+- advisory lock 번호: 1001 idempotency, 1002 membership, 1003 enrollment code, **1004 config scope**. 새 용도는 새 번호를 쓴다.
+- DB CHECK에서 NULL일 수 있는 column을 `=`로 비교하면 NULL일 때 통과한다. `IS NOT DISTINCT FROM`을 쓴다(migration 00006이 이것으로 한 번 틀렸다).
+- macOS에서의 반복 실행은 Linux를 대신하지 못한다. `CGO_ENABLED=0 GOOS=linux go test -c`로 만든 binary를 container에서 돌린다. configrepo 테스트는 git과 gitleaks가 PATH에 있어야 하므로 git이 든 image(이번에는 `debian:13`에 git을 설치)와 linux용으로 build한 gitleaks가 필요하다. 그 image와 script는 저장소에 없다(필요할 때 다시 만든다).
+- Control Plane이 Worker에 무엇을 보내려면 `internal/gateway/server.go`의 `Connect` loop에 보내는 길을 만들어야 한다. 지금 gateway가 보내는 것은 `Ack`뿐이다. **보내기 직전에 인증서를 다시 확인한다**(ADR-013 한계 3번).
+- Worker의 state directory, `internal/keyfile`, `worker.proto`를 고칠 때의 `make gen`, heartbeat 간격에 기대는 테스트에 대한 주의는 아래 "P1-001B" 절과 ADR-013에 있다.
+- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. 변경 operation은 `tenant.Idempotent`를 거친다(예외는 `api/contract_test.go`의 목록에 넣고 CONTRACTS.md에 이유를 적는다). 새 action은 `internal/authz`의 표에 넣는다. oasdiff는 응답 status를 없애는 것과 응답 enum에 값을 더하는 것을 깨는 변경으로 본다.
+- 통합 테스트의 소유자 연결도 FORCE RLS를 받는다(`asOwner` helper).
 
 ## merge 뒤 main CI 실패와 수정 (`agent/P1-001B-2`)
 - 무엇이 실패했나: `internal/gateway`의 `TestConnectRequiresAClientCertificate`. gateway가 모르는 CA의 client 인증서를 handshake에서 거부하는 것을 보는 test다.
@@ -49,22 +83,6 @@
   3. 로그인한 구성원이 `POST /v1/workers/enrollment-codes {"name": "…"}` → `code`와 `serverFingerprint`.
   4. Worker PC에서 `AEOS_ENROLLMENT_CODE=<code> bin/worker enroll --server <host>:<port> --server-fingerprint <sha256:…>` (code는 표준 입력으로도 받는다. 인자로는 받지 않는다).
   5. `bin/worker run`. `GET /v1/workers`에서 `connected: true`.
-
-## 다음 task(P1-002)를 시작할 때 알아야 할 것
-- 다음은 P1-002(Git 버전 저장소와 manifest CAS)다. P1-001D(재접속 replay, 인증서 갱신)는 stream으로 내려가는 message가 생긴 뒤(P1-003 다음)에 둔다. Worker는 그때까지 7일마다 다시 등록한다.
-- Control Plane이 Worker에 무엇을 보내려면 `internal/gateway/server.go`의 `Connect` loop에 보내는 길을 만들어야 한다. 지금 gateway가 보내는 것은 `Ack`뿐이고, Worker(`internal/worker/client.go`)는 `Ack` 말고는 무시한다. **보내기 직전에 인증서를 다시 확인한다**(ADR-013 한계 3번: 폐기된 Worker의 stream은 최대 15초 열려 있다).
-- stream의 `seq`는 stream마다 처음부터 센다. 끊김 너머로 이어지는 sequence와 replay는 P1-001D다. `ControlEnvelope.seq`는 gateway가 1부터 센다.
-- Worker가 붙어 있는지는 `enrollment.Service.List`가 돌려주는 `Worker.Connected`를 본다(행이 닫히지 않았고 마지막 heartbeat가 60초 안). 접속 기록은 Worker의 인증서를 제시해야만 쓸 수 있다: 서버 코드가 대신 쓸 길은 없다.
-- `worker.proto`를 고치면 `make gen`으로 `api/gen`을 다시 만들어 함께 commit한다. `make check`의 `gen-check`가 다르면 실패한다. `buf breaking`이 깨는 변경을 막는다.
-- Worker의 state directory: `worker.json`, `<key id>.crt`, 파일 보관이면 `<key id>.key`. 인증서를 갱신하는 코드(P1-001D)는 새 key와 새 인증서를 옆에 놓고 `worker.json`을 rename 한 번으로 바꾼다(`internal/worker/enroll.go`와 같은 방식).
-- 소유자만 읽는 파일은 `internal/keyfile`로 읽고 쓴다(`Create`는 있으면 거부, `Replace`는 원자적 교체, `Read`는 권한을 확인).
-- 시간에 기대는 테스트는 간격을 넉넉히 둔다. Worker는 응답이 두 간격 없으면 끊고 다시 붙으므로, 테스트의 heartbeat 간격이 DB 왕복보다 충분히 길어야 한다(통합 테스트는 250ms).
-- gateway 테스트의 가짜 registry는 `internal/gateway/helpers_test.go`, Worker 테스트의 가짜 Control Plane은 `internal/worker/helpers_test.go`(제품의 gateway를 그대로 쓴다)에 있다.
-- 새 REST operation을 구현하면 그 tag를 `api/openapi/openapi.yaml`의 `x-implemented-tags`에 넣는다. 변경 operation은 `tenant.Idempotent`를 거친다(예외는 `api/contract_test.go`의 목록에 넣고 CONTRACTS.md에 이유를 적는다). 새 action은 `internal/authz`의 표에 넣는다.
-- oasdiff는 응답 enum에 값을 더하는 것도 깨는 변경으로 본다(`api/CONTRACTS.md`).
-- advisory lock 번호: 1001 idempotency, 1002 membership, 1003 enrollment code. 새 용도는 새 번호를 쓴다.
-- DB의 기간 CHECK는 `interval 'N hours'`로 쓴다. `'N days'`는 세션 시간대의 달력 날짜다.
-- 통합 테스트의 소유자 연결도 FORCE RLS를 받는다. 모든 행을 보려면 transaction 안에서 `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` 뒤 rollback한다(`asOwner` helper).
 
 ## P1-001A (DONE)
 - 추가: `db/migrations/00004_worker_enrollment.sql`(workers, worker_enrollment_codes, worker_certificates, RLS), `internal/enrollment/`(`ca.go`: CA 파일·CSR·서명, `enrollment.go`: code 발급·등록·목록·폐기·`VerifyPeer`), `internal/controlplane/workers.go`(handler 4개), 테스트 파일들(`cmd/controlplane/main_test.go` 포함), `docs/adr/ADR-011.md`, `context/evidence/P1-001A/`.
