@@ -1,0 +1,91 @@
+DETECTED   [unit] remove a 401 leaves the cookie alone (it is cleared instead)
+              internal/controlplane/auth.go -> TestAPIRequiresASession
+DETECTED   [unit] remove role check before creating a project
+              internal/controlplane/tenants.go -> TestRolesGateProjectMutations
+DETECTED   [unit] remove role check before reading a project
+              internal/controlplane/tenants.go -> TestRolesGateProjectMutations
+DETECTED   [unit] remove member excluded from creating projects
+              internal/authz/authz.go -> TestRolePolicy, TestRolesGateProjectMutations
+DETECTED   [unit] remove owner-only management of owners
+              internal/authz/authz.go -> TestRolePolicy
+DETECTED   [unit] remove deny when there is no policy
+              internal/authz/authz.go -> TestCheck, TestRolesGateProjectMutations
+DETECTED   [unit] remove scope from the session only (a tenant header is trusted instead)
+              internal/controlplane/tenants.go -> TestScopeComesFromTheSession
+DETECTED   [unit] remove body digest of the request
+              internal/controlplane/tenants.go -> TestCreateProjectPassesTheMutation
+DETECTED   [unit] remove the client's Idempotency-Key
+              internal/controlplane/tenants.go -> TestCreateProjectPassesTheMutation
+DETECTED   [unit] remove 409 for a reused key
+              internal/controlplane/auth.go -> TestTenantErrorsMapToTheContract, TestTenantErrorsMapToTheContract/key_reused_with_another_body
+DETECTED   [unit] remove 403 for a refused role
+              internal/controlplane/auth.go -> TestRolesGateProjectMutations, TestTenantErrorsMapToTheContract, TestTenantErrorsMapToTheContract/forbidden_by_the_service
+DETECTED   [unit] remove 404 for a tenant without membership
+              internal/controlplane/auth.go -> TestSwitchTenant
+DETECTED   [unit] remove rejection of a malformed tenant id
+              internal/controlplane/tenants.go -> TestSwitchTenant
+baseline     [integration] unmodified source -> exit 0
+DETECTED   [integration] remove role check inside the mutation's transaction
+              internal/tenant/service.go -> TestProjectsAreScopedToTheTenant, TestServiceChecksTheRole
+DETECTED   [integration] remove refusal of a caller who is not a member (row security still refuses the insert)
+              internal/tenant/service.go -> TestProjectsAreScopedToTheTenant, TestServiceChecksTheRole
+DETECTED   [integration] remove role check before a stored result is replayed
+              internal/tenant/service.go -> TestServiceChecksTheRole
+DETECTED   [integration] remove clearing of the actor's expired idempotency records
+              internal/tenant/service.go -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/expired_records_are_cleared_by_the_actor's_next_mutation
+DETECTED   [integration] remove conflict when a key is reused with another body
+              internal/tenant/service.go -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/the_same_key_with_another_body_is_a_conflict, TestTenantsAndProjectsOverHTTP
+DETECTED   [integration] remove lock that serialises requests with one key
+              internal/tenant/service.go -> TestConcurrentRequestsWithOneKeyRunOnce
+DETECTED   [integration] remove expiry of an idempotency record
+              internal/tenant/service.go -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/an_expired_record_is_forgotten
+DETECTED   [integration] remove audit record of a project creation
+              internal/tenant/service.go -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/the_same_request_again_returns_the_first_result, TestProjectsAreScopedToTheTenant
+DETECTED   [integration] remove suspended tenants left out of the list
+              internal/tenant/service.go -> TestOrganizationThroughTheService
+DETECTED   [integration] remove name conflict reported as such
+              internal/tenant/service.go -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/a_failed_request_stores_nothing, TestProjectsAreScopedToTheTenant, TestTenantsAndProjectsOverHTTP
+DETECTED   [integration] remove role check on member management
+              internal/tenant/members.go -> TestLastOwnerIsProtected, TestMemberManagementFollowsTheRolePolicy, TestMemberManagementFollowsTheRolePolicy/a_member_manages_nobody, TestMemberManagementFollowsTheRolePolicy/an_admin_manages_members_and_admins,_never_owners, TestMemberManagementFollowsTheRolePolicy/an_owner_manages_everyone,_with_an_audit_trail, TestMemberManagementFollowsTheRolePolicy/bad_requests, TestMemberManagementFollowsTheRolePolicy/nothing_changed_by_the_refusals
+DETECTED   [integration] remove owner-only granting of the owner role
+              internal/tenant/members.go -> TestMemberManagementFollowsTheRolePolicy, TestMemberManagementFollowsTheRolePolicy/an_admin_manages_members_and_admins,_never_owners, TestMemberManagementFollowsTheRolePolicy/an_owner_manages_everyone,_with_an_audit_trail, TestMemberManagementFollowsTheRolePolicy/nothing_changed_by_the_refusals
+DETECTED   [integration] remove owner-only demotion and removal of owners
+              internal/tenant/members.go -> TestLastOwnerIsProtected, TestMemberManagementFollowsTheRolePolicy, TestMemberManagementFollowsTheRolePolicy/an_admin_manages_members_and_admins,_never_owners
+DETECTED   [integration] remove last-owner refusal reported as such
+              internal/tenant/members.go -> TestLastOwnerIsProtected
+DETECTED   [integration] remove last owner cannot be demoted
+              db/migrations/00003_tenant_api.sql -> TestLastOwnerIsProtected
+DETECTED   [integration] remove last owner cannot be removed
+              db/migrations/00003_tenant_api.sql -> TestLastOwnerIsProtected
+DETECTED   [integration] remove lock that serialises owner removal in the trigger
+              db/migrations/00003_tenant_api.sql -> TestTriggerSerialisesOwnerRemoval
+DETECTED   [integration] remove first member must be the owner
+              db/migrations/00003_tenant_api.sql -> TestFirstMemberMustBeTheOwner
+DETECTED   [integration] remove role is the only updatable membership column
+              db/migrations/00003_tenant_api.sql -> TestMemberManagementFollowsTheRolePolicy, TestMemberManagementFollowsTheRolePolicy/a_membership_cannot_be_moved
+DETECTED   [integration] remove live idempotency records cannot be deleted
+              db/migrations/00003_tenant_api.sql -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/an_expired_record_is_forgotten, TestMutationsAreIdempotent/the_application_cannot_rewrite_or_drop_a_live_record
+DETECTED   [integration] remove an actor reads only their own idempotency records
+              db/migrations/00003_tenant_api.sql -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/an_expired_record_is_forgotten, TestMutationsAreIdempotent/expired_records_are_cleared_by_the_actor's_next_mutation, TestMutationsAreIdempotent/the_key_is_scoped_to_actor,_tenant,_method_and_path
+DETECTED   [integration] remove an idempotency record cannot be planted for another actor
+              db/migrations/00003_tenant_api.sql -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/the_application_cannot_rewrite_or_drop_a_live_record
+DETECTED   [integration] remove retention bound of idempotency records
+              db/migrations/00003_tenant_api.sql -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/the_application_cannot_rewrite_or_drop_a_live_record
+DETECTED   [integration] remove forced row security on idempotency_keys
+              db/migrations/00003_tenant_api.sql -> TestRolesAndTablesAreHardened
+DETECTED   [integration] remove idempotency records cannot be rewritten
+              db/migrations/00003_tenant_api.sql -> TestMutationsAreIdempotent, TestMutationsAreIdempotent/the_application_cannot_rewrite_or_drop_a_live_record
+DETECTED   [integration] remove membership check before a tenant switch (the database still refuses)
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/not_into_a_suspended_tenant, TestSwitchTenant/only_into_a_tenant_the_user_belongs_to, TestTenantsAndProjectsOverHTTP
+DETECTED   [integration] remove a switch keeps the end of the sign-in
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/replaces_the_session_and_keeps_its_end
+DETECTED   [integration] remove the old session is revoked by a switch
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/replaces_the_session_and_keeps_its_end, TestTenantsAndProjectsOverHTTP
+DETECTED   [integration] remove idle timeout check on a switch
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/not_with_a_dead_session
+DETECTED   [integration] remove a session without membership cannot switch
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/membership_is_re-checked_on_every_request
+DETECTED   [integration] remove no switch into a suspended tenant (session load still refuses)
+              internal/identity/identity.go -> TestSwitchTenant, TestSwitchTenant/not_into_a_suspended_tenant
+
+44 mutations, 0 not detected. Sources restored: True

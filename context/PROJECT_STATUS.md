@@ -19,4 +19,7 @@
 - 2026-12-19: 사용자 결정 — 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일에 두고 보호 수준을 "약함"으로 보고한다.
 - 2026-12-19: P1-005를 **P1-005A**(로그인과 세션)와 **P1-005B**(tenant 범위 API와 역할 권한)로 나눴다.
 - 2026-12-19: **P1-005A IN_REVIEW** ([PR #9](https://github.com/heracles-jo/ai-engineering-os/pull/9)). [ADR-010](../docs/adr/ADR-010.md)(제안). Control Plane이 처음으로 DB에 붙는다: `migrate`·`setup-code`·`serve` 명령, 설정 code로 첫 identity 생성, passphrase 로그인(argon2id, 잠금), cookie 세션과 cross-origin 거부, `/v1` 전체에 세션 요구, `/readyz`의 DB 검사. OpenAPI 0.3.0은 bearer를 빼고 cookie 인증으로 바꿨다. `make check`와 `make test-integration` exit 0, 변형 20건 검출, 실제 binary smoke 통과. reviewer agent가 결함 8건을 지적해 6건을 고쳤다. **남은 한계**: 애플리케이션 DB role로 임의 SQL을 실행하면 인증이 무너진다(ADR-010 한계 1번), TLS 없음, 웹 화면 없음, 독립 검토 없음.
-- 다음: ADR-010 승인과 PR merge 승인 → P1-005B.
+- 2026-12-19: 사용자가 PR #9(P1-005A, `f64c08c`)를 merge했다. P1-005A DONE, ADR-010 승인. main CI 통과.
+- 2026-12-19: 사용자 결정 — 역할 판단은 Go 코드로 하고 OPA는 P3에서 다시 본다, project 생성·수정은 owner·admin만, 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다.
+- 2026-12-19: **P1-005B IN_REVIEW** ([PR #10](https://github.com/heracles-jo/ai-engineering-os/pull/10), CI 통과). [ADR-012](../docs/adr/ADR-012.md)(제안). tenant 목록·조직 생성·tenant 전환·project 목록/생성/조회 API(OpenAPI 0.4.0, 구현된 operation 10개), 역할 표(`internal/authz`), `Idempotency-Key` 저장소(24시간), 마지막 owner를 지키는 DB trigger(migration 00003), `make contract-breaking`에 REST 호환성 검사(oasdiff v1.46.0). AT-001과 AT-019는 API 계층까지 증명했고 상태는 `PARTIAL` 그대로다. [증거](evidence/P1-005B/README.md). 독립 검토 없음.
+- 다음: 사용자가 ADR-012를 승인하고 PR을 merge하면 P1-001A (Worker enrollment와 인증서, ADR-011).

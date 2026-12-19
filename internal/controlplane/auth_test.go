@@ -13,12 +13,14 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
 const (
 	testPassphrase = "correct horse battery staple"
 	testCode       = "abcd-efgh-ijkl-mnop-qrst-uvwx-yz23-4567"
 	testToken      = "dGVzdC10b2tlbi10aGF0LWlzLW5vdC1yZWFsLXZhbHVlLTAwMDA"
+	switchedToken  = "dGVzdC10b2tlbi1hZnRlci1hLXRlbmFudC1zd2l0Y2gtMDAwMDE"
 )
 
 // fakeIdentity stands in for the database-backed service.
@@ -80,6 +82,21 @@ func (f *fakeIdentity) Logout(_ context.Context, token string) error {
 	f.loggedOut = append(f.loggedOut, token)
 	delete(f.sessions, token)
 	return nil
+}
+
+func (f *fakeIdentity) SwitchTenant(_ context.Context, token string, tenantID tenant.ID) (identity.Session, error) {
+	f.calls = append(f.calls, "switch")
+	if f.failWith != nil {
+		return identity.Session{}, f.failWith
+	}
+	p, ok := f.sessions[token]
+	if !ok {
+		return identity.Session{}, identity.ErrUnauthenticated
+	}
+	delete(f.sessions, token)
+	p.TenantID, p.TenantName, p.TenantType = tenantID, "Acme", "organization"
+	f.sessions[switchedToken] = p
+	return identity.Session{Token: switchedToken, Principal: p}, nil
 }
 
 // --- helpers -----------------------------------------------------------------
@@ -158,11 +175,13 @@ func TestAPIRequiresASession(t *testing.T) {
 		wantError(t, rec, http.StatusUnauthorized, "unauthenticated")
 	}
 
-	// A cookie that does not resolve is refused and cleared.
+	// A cookie that does not resolve is refused. The response sets no
+	// cookie: after a tenant switch a late 401 for the old cookie must
+	// not delete the new one.
 	rec := do(router, request{method: http.MethodGet, path: "/v1/session", cookie: &http.Cookie{Name: loopbackCookieName, Value: "forged"}})
 	wantError(t, rec, http.StatusUnauthorized, "unauthenticated")
-	if c := sessionCookie(t, rec, loopbackCookieName); c.MaxAge >= 0 || c.Value != "" {
-		t.Fatalf("the rejected cookie was not cleared: %+v", c)
+	if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+		t.Fatalf("a 401 set a cookie: %v", cookies)
 	}
 	// The cookie of the other mode is not read.
 	rec = do(router, request{method: http.MethodGet, path: "/v1/session", cookie: &http.Cookie{Name: secureCookieName, Value: testToken}})

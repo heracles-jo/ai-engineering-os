@@ -19,8 +19,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/heracles-jo/ai-engineering-os/db/migrations"
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
 
@@ -170,6 +172,8 @@ func serve(ctx context.Context, addr, publicOrigin string) error {
 		Addr: addr,
 		Handler: controlplane.NewRouter(controlplane.Options{
 			Identity:     identities,
+			Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
+			Policy:       authz.RolePolicy{},
 			Logger:       logger,
 			CookieSecure: cookieSecure,
 		}),

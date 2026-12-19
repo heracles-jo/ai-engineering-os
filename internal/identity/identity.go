@@ -68,6 +68,9 @@ var (
 	ErrAlreadyBootstrapped = errors.New("identity: the first identity already exists")
 	// ErrUnknownLoginName is returned to the operator CLI only.
 	ErrUnknownLoginName = errors.New("identity: no user with this login name")
+	// ErrTenantNotFound means the tenant does not exist, is not active or the
+	// caller is not a member of it. The three are not told apart.
+	ErrTenantNotFound = errors.New("identity: no such tenant")
 	// ErrBusy means the request gave up waiting for a hashing slot.
 	ErrBusy = errors.New("identity: too many sign-in attempts in progress")
 )
@@ -548,6 +551,87 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	return principal, nil
 }
 
+// SwitchTenant moves the caller to another tenant they belong to. The
+// session of token is revoked and a new one is opened in tenantID. The new
+// session keeps the absolute expiry of the old one, so switching tenants
+// does not extend a sign-in. The membership is checked here and again by
+// the row security policy on sessions.
+func (s *Service) SwitchTenant(ctx context.Context, token string, tenantID tenant.ID) (Session, error) {
+	hash, ok := tokenHash(token)
+	if !ok {
+		return Session{}, ErrUnauthenticated
+	}
+	token, newHash, err := newToken()
+	if err != nil {
+		return Session{}, err
+	}
+	var principal Principal
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := setAuthHash(ctx, tx, hash); err != nil {
+			return err
+		}
+		var oldID tenant.ID
+		var old tenant.Scope
+		var expiresAt time.Time
+		err := tx.QueryRow(ctx,
+			`UPDATE sessions SET revoked_at = now()
+			 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
+			   AND last_seen_at > now() - make_interval(secs => $2)
+			 RETURNING id, user_id, tenant_id, expires_at`,
+			hash, IdleTimeout.Seconds()).Scan(&oldID, &old.UserID, &old.TenantID, &expiresAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnauthenticated
+		}
+		if err != nil {
+			return err
+		}
+
+		// The session must be one Authenticate accepts: its user active
+		// and still a member of the tenant it is leaving.
+		err = tenant.InScope(ctx, tx, old, func(tx pgx.Tx) error {
+			_, err := loadPrincipal(ctx, tx, oldID, old)
+			return err
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnauthenticated
+		}
+		if err != nil {
+			return err
+		}
+
+		next := tenant.Scope{TenantID: tenantID, UserID: old.UserID}
+		err = tenant.InScope(ctx, tx, next, func(tx pgx.Tx) error {
+			var member int
+			return tx.QueryRow(ctx,
+				`SELECT 1 FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+				 WHERE m.tenant_id = $1 AND m.user_id = $2 AND t.status = 'active'`,
+				next.TenantID, next.UserID).Scan(&member)
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTenantNotFound
+		}
+		if err != nil {
+			return err
+		}
+
+		err = tenant.InScope(ctx, tx, old, func(tx pgx.Tx) error {
+			return tenant.Audit(ctx, tx, old, "session.revoked", "session:"+tenant.FormatID(oldID))
+		})
+		if err != nil {
+			return err
+		}
+		principal, err = openSessionUntil(ctx, tx, next, newHash, &expiresAt)
+		return err
+	})
+	switch {
+	case errors.Is(err, ErrUnauthenticated), errors.Is(err, ErrTenantNotFound):
+		return Session{}, err
+	case err != nil:
+		return Session{}, fmt.Errorf("identity: switch tenant: %w", err)
+	}
+	return Session{Token: token, Principal: principal}, nil
+}
+
 // Logout revokes the session of token. An unknown or already revoked token
 // is not an error.
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -616,13 +700,19 @@ func personalScope(ctx context.Context, tx pgx.Tx, userID tenant.ID) (tenant.Sco
 // openSession inserts a session for scope and records events in the audit
 // log, followed by session.created.
 func openSession(ctx context.Context, tx pgx.Tx, scope tenant.Scope, tokenHash []byte, events ...string) (Principal, error) {
+	return openSessionUntil(ctx, tx, scope, tokenHash, nil, events...)
+}
+
+// openSessionUntil is openSession with an upper bound on the expiry. A nil
+// bound means the full AbsoluteTimeout.
+func openSessionUntil(ctx context.Context, tx pgx.Tx, scope tenant.Scope, tokenHash []byte, until *time.Time, events ...string) (Principal, error) {
 	var principal Principal
 	err := tenant.InScope(ctx, tx, scope, func(tx pgx.Tx) error {
 		var sessionID tenant.ID
 		if err := tx.QueryRow(ctx,
 			`INSERT INTO sessions (token_hash, user_id, tenant_id, expires_at)
-			 VALUES ($1, $2, $3, now() + make_interval(secs => $4)) RETURNING id`,
-			tokenHash, scope.UserID, scope.TenantID, AbsoluteTimeout.Seconds()).Scan(&sessionID); err != nil {
+			 VALUES ($1, $2, $3, LEAST(now() + make_interval(secs => $4), $5::timestamptz)) RETURNING id`,
+			tokenHash, scope.UserID, scope.TenantID, AbsoluteTimeout.Seconds(), until).Scan(&sessionID); err != nil {
 			return err
 		}
 		for _, event := range events {

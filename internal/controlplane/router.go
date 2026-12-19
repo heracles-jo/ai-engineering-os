@@ -1,8 +1,9 @@
 // Package controlplane holds the HTTP surface of the control plane.
 //
-// P1-005A serves liveness, readiness, local sign-in and the session resource.
-// Every other /v1 path answers 401 without a session and 404 with one: an
-// operation that is not implemented is absent, not half present.
+// It serves liveness, readiness, local sign-in and the session resource
+// (P1-005A), and tenants and projects (P1-005B). Every other /v1 path
+// answers 401 without a session and 404 with one: an operation that is not
+// implemented is absent, not half present.
 package controlplane
 
 import (
@@ -18,7 +19,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
 
@@ -30,12 +33,18 @@ type IdentityService interface {
 	Login(ctx context.Context, loginName, passphrase string) (identity.Session, error)
 	Authenticate(ctx context.Context, token string) (identity.Principal, error)
 	Logout(ctx context.Context, token string) error
+	SwitchTenant(ctx context.Context, token string, tenantID tenant.ID) (identity.Session, error)
 }
 
 // Options configures the router.
 type Options struct {
 	Identity IdentityService
-	Logger   *slog.Logger
+	// Tenants serves tenants and projects. Without it those paths are absent.
+	Tenants TenantService
+	// Policy decides what a role may do. Without it every role-checked
+	// operation is refused.
+	Policy authz.Policy
+	Logger *slog.Logger
 	// CookieSecure marks the session cookie Secure. See CookiePolicy.
 	CookieSecure bool
 }
@@ -53,7 +62,7 @@ func NewRouter(o Options) http.Handler {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	h := &handler{identity: o.Identity, log: o.Logger, cookieSecure: o.CookieSecure}
+	h := &handler{identity: o.Identity, tenants: o.Tenants, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
 
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
@@ -70,6 +79,14 @@ func NewRouter(o Options) http.Handler {
 			r.Use(h.requireSession)
 			r.Post("/auth/logout", h.logout)
 			r.Get("/session", h.session)
+			if h.tenants != nil {
+				r.Put("/session/tenant/{id}", h.switchTenant)
+				r.Get("/tenants", h.listTenants)
+				r.Post("/tenants", h.createTenant)
+				r.Get("/projects", h.listProjects)
+				r.Post("/projects", h.createProject)
+				r.Get("/projects/{id}", h.getProject)
+			}
 			r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
 			}))

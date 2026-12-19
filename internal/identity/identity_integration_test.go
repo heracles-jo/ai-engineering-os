@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/testdb"
@@ -475,6 +476,149 @@ func TestSessionLifecycle(t *testing.T) {
 		wantErr(t, "session of a disabled user", err, identity.ErrUnauthenticated)
 		_, err = svc.Login(ctx, "alice", passphrase)
 		wantErr(t, "login of a disabled user", err, identity.ErrInvalidCredentials)
+	})
+}
+
+// P1-005B: a session moves to another tenant only when its user is a member
+// there, and moving does not extend the sign-in.
+func TestSwitchTenant(t *testing.T) {
+	db := testdb.New(t)
+	svc := newService(t, db)
+	first := bootstrap(t, db, svc)
+	alice := first.Scope()
+	org, err := tenant.CreateOrganization(ctx, db.App, alice.UserID, "Acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob := testdb.AddLocalUser(t, db, "bob", "Bob Lee", alice.UserID)
+	bobOrg, err := tenant.CreateOrganization(ctx, db.App, bob.UserID, "Bob's company")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("only into a tenant the user belongs to", func(t *testing.T) {
+		s := login(t, svc)
+		for name, target := range map[string]tenant.ID{
+			"another user's personal tenant": bob.TenantID,
+			"another user's organization":    bobOrg.TenantID,
+			"a tenant that does not exist":   {0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80},
+			"the zero id":                    {},
+		} {
+			_, err := svc.SwitchTenant(ctx, s.Token, target)
+			wantErr(t, name, err, identity.ErrTenantNotFound)
+		}
+		// A refused switch leaves the session as it was.
+		p, err := svc.Authenticate(ctx, s.Token)
+		if err != nil || p.TenantID != alice.TenantID {
+			t.Fatalf("after refused switches: tenant %x, err %v", p.TenantID, err)
+		}
+		if n := count(t, db.App, tenant.Scope{UserID: alice.UserID}, `SELECT count(*) FROM sessions WHERE tenant_id = ANY($1)`,
+			[]tenant.ID{bob.TenantID, bobOrg.TenantID}); n != 0 {
+			t.Fatalf("%d sessions exist in tenants alice is not a member of", n)
+		}
+	})
+
+	t.Run("replaces the session and keeps its end", func(t *testing.T) {
+		s := login(t, svc)
+		asOwner(t, db, alice.UserID, `UPDATE sessions SET expires_at = now() + interval '1 hour' WHERE id = $1`, s.SessionID)
+		before, err := svc.Authenticate(ctx, s.Token)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		moved, err := svc.SwitchTenant(ctx, s.Token, org.TenantID)
+		if err != nil {
+			t.Fatalf("SwitchTenant: %v", err)
+		}
+		if moved.Token == s.Token || moved.SessionID == s.SessionID {
+			t.Fatal("the session was not replaced")
+		}
+		if moved.TenantID != org.TenantID || moved.TenantType != "organization" || moved.TenantName != "Acme" ||
+			moved.Role != "owner" || moved.UserID != alice.UserID || moved.LoginName != "alice" {
+			t.Fatalf("unexpected principal after the switch: %+v", moved.Principal)
+		}
+		if !moved.ExpiresAt.Equal(before.ExpiresAt) || time.Until(moved.ExpiresAt) > time.Hour {
+			t.Fatalf("the switch changed the end of the sign-in: %v, was %v", moved.ExpiresAt, before.ExpiresAt)
+		}
+		_, err = svc.Authenticate(ctx, s.Token)
+		wantErr(t, "the old token after the switch", err, identity.ErrUnauthenticated)
+		_, err = svc.SwitchTenant(ctx, s.Token, alice.TenantID)
+		wantErr(t, "switching with the old token", err, identity.ErrUnauthenticated)
+		p, err := svc.Authenticate(ctx, moved.Token)
+		if err != nil || p.TenantID != org.TenantID {
+			t.Fatalf("the new token: tenant %x, err %v", p.TenantID, err)
+		}
+		if n := count(t, db.App, alice, `SELECT count(*) FROM audit_log WHERE action = 'session.revoked' AND target = $1`,
+			"session:"+tenant.FormatID(s.SessionID)); n != 1 {
+			t.Fatalf("%d audit records for the revoked session, want 1", n)
+		}
+		if n := count(t, db.App, org, `SELECT count(*) FROM audit_log WHERE action = 'session.created' AND target = $1`,
+			"session:"+tenant.FormatID(moved.SessionID)); n != 1 {
+			t.Fatalf("%d audit records for the new session, want 1", n)
+		}
+
+		// And back again.
+		back, err := svc.SwitchTenant(ctx, moved.Token, alice.TenantID)
+		if err != nil || back.TenantType != "personal" {
+			t.Fatalf("switch back: %+v, %v", back.Principal, err)
+		}
+	})
+
+	t.Run("not with a dead session", func(t *testing.T) {
+		s := login(t, svc)
+		if err := svc.Logout(ctx, s.Token); err != nil {
+			t.Fatal(err)
+		}
+		_, err := svc.SwitchTenant(ctx, s.Token, org.TenantID)
+		wantErr(t, "revoked", err, identity.ErrUnauthenticated)
+		_, err = svc.SwitchTenant(ctx, "garbage", org.TenantID)
+		wantErr(t, "garbage", err, identity.ErrUnauthenticated)
+
+		idle := login(t, svc)
+		asOwner(t, db, alice.UserID, `UPDATE sessions SET last_seen_at = now() - make_interval(secs => $2) WHERE id = $1`,
+			idle.SessionID, (identity.IdleTimeout + time.Second).Seconds())
+		_, err = svc.SwitchTenant(ctx, idle.Token, org.TenantID)
+		wantErr(t, "idle", err, identity.ErrUnauthenticated)
+	})
+
+	t.Run("membership is re-checked on every request", func(t *testing.T) {
+		if err := tenant.AddMember(ctx, db.App, org, bob.UserID, "member"); err != nil {
+			t.Fatal(err)
+		}
+		s, err := svc.Login(ctx, "bob", passphrase)
+		if err != nil {
+			t.Fatalf("bob signs in: %v", err)
+		}
+		inOrg, err := svc.SwitchTenant(ctx, s.Token, org.TenantID)
+		if err != nil || inOrg.Role != "member" {
+			t.Fatalf("bob switches to the organization: %+v, %v", inOrg.Principal, err)
+		}
+		if err := tenant.ChangeRole(ctx, db.App, org, authz.RolePolicy{}, bob.UserID, "admin"); err != nil {
+			t.Fatal(err)
+		}
+		if p, err := svc.Authenticate(ctx, inOrg.Token); err != nil || p.Role != "admin" {
+			t.Fatalf("after the role change: role %q, err %v", p.Role, err)
+		}
+		if err := tenant.RemoveMember(ctx, db.App, org, authz.RolePolicy{}, bob.UserID); err != nil {
+			t.Fatal(err)
+		}
+		_, err = svc.Authenticate(ctx, inOrg.Token)
+		wantErr(t, "bob's organization session after removal", err, identity.ErrUnauthenticated)
+		_, err = svc.SwitchTenant(ctx, inOrg.Token, org.TenantID)
+		wantErr(t, "bob switching with the dead session", err, identity.ErrUnauthenticated)
+	})
+
+	t.Run("not into a suspended tenant", func(t *testing.T) {
+		s := login(t, svc)
+		err := tenant.InScope(ctx, db.App, org, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE tenants SET status = 'suspended' WHERE id = $1`, org.TenantID)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = svc.SwitchTenant(ctx, s.Token, org.TenantID)
+		wantErr(t, "suspended", err, identity.ErrTenantNotFound)
 	})
 }
 
