@@ -283,14 +283,17 @@
     {
       "id": "P1-002",
       "title": "Git 버전 저장소와 manifest CAS",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "depends_on": ["P1-001B"],
       "policies": ["POL-008"],
       "requirements": ["REQ-008"],
       "acceptance_tests": ["AT-008"],
-      "acceptance": "expected parent 불일치 409, 비밀·기기 경로가 든 revision 거부, manifest hash·서명 검증",
-      "expected_files": ["internal/configrepo/", "db/migrations/", "internal/controlplane/"],
-      "estimated_cost": "0"
+      "acceptance": "expected parent 불일치 409, 비밀·기기 경로가 든 revision 거부, manifest hash·서명 검증. ADR-014 승인",
+      "expected_files": ["internal/configrepo/", "db/migrations/00006_config_revisions.sql", "internal/controlplane/config.go", "cmd/controlplane/main.go", "api/openapi/openapi.yaml", "mise.toml", "docs/adr/ADR-014.md"],
+      "estimated_cost": "0",
+      "branch": "agent/P1-002-1",
+      "base_sha": "a9a578e",
+      "note": "사용자 결정(2026-12-20): client가 commit을 만들어 Git으로 올린다(초안 계약 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git과 gitleaks는 실행 파일(ADR-009 C-2). Worker가 올리고 내려받는 길은 P1-003"
     },
     {
       "id": "P1-003",

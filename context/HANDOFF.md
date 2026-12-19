@@ -1,9 +1,10 @@
-# 인계 — 2026-12-20, P1-001B merge 뒤 main CI 수정 대기
+# 인계 — 2026-12-20, P1-002 진행 중
 
 ## 지금 상태
-- main은 `682f4b5`(PR #12, P1-001B). **main의 CI run 50515701363은 failure다** (Linux job의 `make check`, test 1건). 고친 것이 branch `agent/P1-001B-2`(worktree `.claude/worktrees/P1-001B-2`, base `682f4b5`)의 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에 있고 merge 승인을 기다린다. PR의 CI run 50518396860은 두 job 모두 success다(Linux 2분 46초, macOS 45초). merge는 사용자의 명시 승인 뒤에만 한다.
-- **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** 사용자가 [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12)를 merge하고(2026-12-19 17:12 UTC) [ADR-013](../docs/adr/ADR-013.md)을 승인했다(2026-12-20). 처음 설계에 없던 `aeos-worker trust-server` 명령과 한계 25개도 함께 승인되었다.
-- **P1-002를 시작하기 전에**: PR #13이 merge되고 main CI가 success인지 `gh run list --branch main`으로 확인한다. 빨간 main 위에서 다음 task를 시작하지 않는다.
+- main은 `a9a578e`(PR #13). main의 CI run 50519437281은 success다.
+- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_PROGRESS.** 설계는 [ADR-014](../docs/adr/ADR-014.md)(제안)에 있다. merge는 사용자의 명시 승인 뒤에만 한다.
+- 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
+- **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** 사용자가 [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12)를 merge하고(2026-12-19 17:12 UTC) [ADR-013](../docs/adr/ADR-013.md)을 승인했다(2026-12-20). merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)으로 고쳤고, 사용자가 "Claude가 merge"를 골라 PR #13에 한해 Claude가 merge했다. **이것은 그 PR 하나의 승인이다**: 다른 PR의 merge는 전처럼 매번 명시 승인이 필요하다.
 - 사용자 결정 (2026-12-19, P1-001B): Worker가 Control Plane을 확인하는 방법은 둘 다 지원, task는 둘로 나눈다(P1-001D가 새로 생겼다: 재접속 replay와 인증서 자동 갱신).
 - 사용자 결정 (2026-12-19, 이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.
