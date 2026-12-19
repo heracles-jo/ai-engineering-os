@@ -2,7 +2,7 @@
 
 ## 지금 상태
 - main은 `a9a578e`(PR #13). main의 CI run 50519437281은 success다.
-- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_REVIEW**(PR_LINK). [ADR-014](../docs/adr/ADR-014.md)는 **제안** 상태이고 사용자 승인이 필요하다. **merge는 사용자의 명시 승인 뒤에만 한다.**
+- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_REVIEW**([PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)). [ADR-014](../docs/adr/ADR-014.md)는 **제안** 상태이고 사용자 승인이 필요하다. **merge는 사용자의 명시 승인 뒤에만 한다.**
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
 - **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12), [ADR-013](../docs/adr/ADR-013.md) 승인. merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에서 고쳤다(사용자 승인으로 merge).
 - 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
