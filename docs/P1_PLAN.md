@@ -46,7 +46,8 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 4 | **P1-001B** Worker mTLS stream과 heartbeat | `WorkerGateway` 서버(따로 여는 TLS listener와 그 인증서), Worker의 등록·접속 명령, version 확인, heartbeat와 lease, 접속 기록, private key의 OS 보호 저장소 보관 | POL-004, POL-028 · AT-004, AT-028 | mTLS 없는 접속 거부, version 불일치 종료, heartbeat 끊김 감지, 폐기 후 접속 실패. ADR-013 승인 |
 | 4b | **P1-001D** 재접속 replay와 인증서 갱신 (P1-001B에서 나눔) | sequence·ack를 끊김 너머로 이어 놓친 message를 다시 보내기, 연결된 동안 새 key로 인증서 자동 갱신, 바뀐 gateway fingerprint 전달 | POL-004 · AT-004 | 재접속 시 sequence replay, 만료 전에 갱신되어 7일을 넘겨 연결 유지 |
 | 5 | **P1-002** Git 버전 저장소와 manifest CAS | scope별 canonical 저장소, manifest(revision, parent, entries, 서명), `publishConfig`·`listRevisions` 구현, 비밀·기기 경로 제외 | POL-008 · AT-008 | expected parent 불일치 409, 비밀 포함 revision 거부, manifest hash·서명 검증 |
-| 6 | **P1-003** Worker 원자적 적용, 충돌, rollback | 서명 검증 → staging → 경로 검사 → 원자 rename → readback → ack, 3-way merge와 충돌 객체, 삭제 tombstone | POL-008 · AT-008 | 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 적용 실패 시 이전 revision 복구, traversal·symlink 거부 |
+| 6a | **P1-003A** Worker가 revision을 받아 원자적으로 적용 (P1-003에서 나눔) | gateway의 설정 RPC, 서명 검증 → staging → 경로 검사 → 원자 rename → readback → 보고, 실패 시 이전 revision 복구 | POL-008 · AT-008 | 서명·manifest·hash가 맞는 revision만 적용, 적용 실패 시 이전 revision 복구, traversal·symlink 거부, 사람이 고친 파일은 덮어쓰지 않음. ADR-015 승인 |
+| 6b | **P1-003B** Worker가 PC의 변경을 올리기, 충돌, tombstone | 변경 감지, 개인 scope 자동 게시, 3-way merge와 충돌 객체, 삭제 tombstone | POL-008 · AT-008 | 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 삭제 tombstone 유지 |
 | 7 | **P1-004A** Dashboard | 로그인·첫 설정 화면(P1-005A의 API 사용, API와 같은 origin), `/overview`, `/workers`(등록 code, 상태, 폐기), `/settings/sync`(revision, diff, 충돌), SSE 재접속 재생 | POL-023 · AT-023 | 화면이 실제 API로 동작, 끊겼다 붙으면 놓친 event를 재생 |
 | 8 | **P1-004B** 감사 hash chain과 trace | 감사 기록의 변조 검출과 export, API에서 Worker stream까지 trace 연결, span·log의 비밀값 차단 | POL-024, POL-019 · AT-024, AT-019 | 감사 행을 고치면 검증 실패, trace가 이어짐, 비밀값이 span에 없음 |
 | 9 | **P1-006** Compose 배포와 공급망 점검 | control·web·db Compose, `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
@@ -57,7 +58,7 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승인/중단 UI"와 AT-024의 "실행-판단-평가 연결"은 task 실행이 생기는 P3에서 완성된다. AT-025의 "파생 리빌드"는 파생 저장소가 생기는 P4다. P1에서는 해당 부분을 `PARTIAL`로 기록한다.
 
 ## 사용자 결정이 필요한 것
-남은 것은 D3이다. D5, D7, D8은 2026-12-19에 답을 받았고 세부는 [ADR-011](adr/ADR-011.md)에 있다(승인됨). D9와 D10도 같은 날 답을 받았고 세부는 [ADR-013](adr/ADR-013.md)에 있다(승인됨). D11~D13과 C-2는 2026-12-20에 답을 받았고 세부는 [ADR-014](adr/ADR-014.md)에 있다(승인됨).
+남은 것은 D3이다. D5, D7, D8은 2026-12-19에 답을 받았고 세부는 [ADR-011](adr/ADR-011.md)에 있다(승인됨). D9와 D10도 같은 날 답을 받았고 세부는 [ADR-013](adr/ADR-013.md)에 있다(승인됨). D11~D13과 C-2는 2026-12-20에 답을 받았고 세부는 [ADR-014](adr/ADR-014.md)에 있다(승인됨). D14~D17은 2026-12-20에 답을 받았고 세부는 [ADR-015](adr/ADR-015.md)에 있다(제안).
 
 | | 결정 | 언제 | 선택지 |
 |---|---|---|---|
@@ -74,6 +75,10 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 | D11 | 설정 내용을 Control Plane에 올리는 방법 | P1-002 (ADR-014) | **결정 (2026-12-20): client가 commit을 만들어 Git으로 올린다.** 계약 초안(`publishConfig`가 `gitCommit`을 받는다) 그대로다. 서버가 파일을 받아 commit을 만드는 방식은 택하지 않았다 |
 | D12 | Git 전송의 형태 | P1-002 (ADR-014) | **결정 (2026-12-20): Git bundle 업로드.** 서버가 격리된 곳에 풀어 검사하고 통과한 것만 저장소에 넣는다. 표준 `git push`(smart HTTP)는 택하지 않았다 |
 | D13 | 설정 scope와 게시 권한 | P1-002 (ADR-014) | **결정 (2026-12-20): 개인 + tenant 공용.** 개인 scope는 본인만 읽고 게시, 공용 scope는 구성원이 읽고 owner·admin만 게시 |
+| D14 | P1-003의 범위 | P1-003A (ADR-015) | **결정 (2026-12-20): 둘로 나눈다.** P1-003A는 받아서 적용하는 쪽, P1-003B는 PC의 변경을 올리는 쪽과 충돌·tombstone |
+| D15 | P1에서 Worker가 동기화하는 대상 | P1-003A (ADR-015) | **결정 (2026-12-20): Worker 전용 directory만.** 실제 Runtime 설정(`~/.claude`, `~/.codex` 등)은 건드리지 않는다. 그 연결은 P2 adapter다 |
+| D16 | PC에서 고친 설정을 게시하는 방식 | P1-003B | **결정 (2026-12-20): 개인은 자동, 공용은 로그인으로만.** 개인 scope는 충돌이 없으면 Worker가 자동으로 게시한다. 공용 scope는 Worker가 받아 적용만 하고 PC에서 고친 것은 "다름"으로 보고만 한다 |
+| D17 | Worker PC의 Git 기능 | P1-003A (ADR-015) | **결정 (2026-12-20): PC에 git 실행 파일이 필요하다.** 없으면 설정 동기화만 꺼지고 그렇게 보고한다 |
 | C-2 | Git 처리 방식 (ADR-009 C-2) | P1-002 (ADR-014) | **결정 (2026-12-20): git·gitleaks 실행 파일.** Control Plane host에 둘이 있어야 하고 없으면 서버가 시작하지 않는다 |
 | D6 | 역할 권한을 어디서 판단할지 | P1-005B (ADR-012) | **결정 (2026-12-19): Go 코드의 역할 표. OPA는 P3에서 다시 본다.** project 생성·수정은 owner·admin만. 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다 |
 
@@ -98,4 +103,4 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 - 두 PC smoke와 NAT 뒤 연결은 한 대의 개발 PC로는 증명할 수 없다.
 
 ## 다음
-P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). P1-001B도 끝났다(ADR-013 승인, PR #12). P1-002도 끝났다(ADR-014 승인, PR #14). P1-003을 준비하고 있다. P1-002가 남긴 것: Worker가 revision을 받는 길과 올리는 길, 서명 public key를 전하는 길, 두 scope를 겹치는 순서는 P1-003이 정한다. 그다음은 P1-003이고, P1-001D는 stream으로 내려가는 message가 생긴 뒤(P1-003 다음)에 한다.
+P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). P1-001B도 끝났다(ADR-013 승인, PR #12). P1-002도 끝났다(ADR-014 승인, PR #14). P1-003은 둘로 나눴고 P1-003A를 하고 있다(ADR-015 제안). P1-002가 남긴 것: Worker가 revision을 받는 길과 올리는 길, 서명 public key를 전하는 길, 두 scope를 겹치는 순서는 P1-003이 정한다. 그다음은 P1-003이고, P1-001D는 stream으로 내려가는 message가 생긴 뒤(P1-003 다음)에 한다.
