@@ -186,6 +186,7 @@
       "evidence": "context/evidence/P1-000/",
       "branch": "agent/P1-000-1",
       "base_sha": "5fdc250",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/8",
       "policies": ["POL-002", "POL-004", "POL-008", "POL-023", "POL-024", "POL-025"],
       "requirements": ["REQ-002", "REQ-004", "REQ-008", "REQ-023", "REQ-024", "REQ-025"],
       "acceptance_tests": [],
