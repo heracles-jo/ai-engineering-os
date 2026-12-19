@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -89,11 +90,11 @@ func (c configSource) Report(ctx context.Context, r configsync.Report) error {
 // followConfig applies the owner's configuration to syncDir for as long as
 // ctx lasts, which is as long as the stream does: a Worker whose stream
 // the Control Plane ended follows nothing.
-func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, log *slog.Logger) {
+func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, interval time.Duration, log *slog.Logger) {
 	syncer, err := configsync.New(configsync.Options{
 		StateDir: stateDir, SyncDir: syncDir, TenantID: scope.GetTenantId(),
 		Source: configSource{client: workerv1.NewWorkerConfigClient(conn), scope: scope},
-		Logger: log,
+		Logger: log, Interval: interval,
 	})
 	if errors.Is(err, gitexec.ErrNotInstalled) {
 		log.Error("configuration is not followed: git is not installed or not in PATH")

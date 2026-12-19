@@ -11,6 +11,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
 func TestVersion(t *testing.T) {
@@ -132,5 +133,52 @@ func TestStateDirDefault(t *testing.T) {
 	t.Setenv(envStateDir, "")
 	if got := defaultStateDir(); filepath.Base(got) != binary || !filepath.IsAbs(got) {
 		t.Errorf("default state directory = %q", got)
+	}
+}
+
+// ADR-015: configuration is followed only when a directory is named, and
+// nothing is made there before the Worker is enrolled.
+func TestSyncDirFlag(t *testing.T) {
+	t.Setenv(envStateDir, filepath.Join(t.TempDir(), "state"))
+	t.Setenv(envSyncDir, "")
+	sync := filepath.Join(t.TempDir(), "sync")
+	if _, err := run(t, "", "run", "--sync-dir", sync); !errors.Is(err, worker.ErrNotEnrolled) {
+		t.Fatalf("run --sync-dir without an enrollment: %v", err)
+	}
+	if _, err := os.Stat(sync); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the directory was made before the Worker was enrolled: %v", err)
+	}
+	help, err := run(t, "", "run", "--help")
+	if err != nil || !strings.Contains(help, "--sync-dir") || !strings.Contains(help, envSyncDir) ||
+		!strings.Contains(help, "configuration is not followed") || !strings.Contains(help, "git in PATH") {
+		t.Fatalf("run --help: %v\n%s", err, help)
+	}
+	// The directory may come from the environment; there is no default.
+	if flag := newRunCmd(new(string), func() error { return nil }).Flags().Lookup("sync-dir"); flag.DefValue != "" {
+		t.Fatalf("--sync-dir defaults to %q", flag.DefValue)
+	}
+	t.Setenv(envSyncDir, sync)
+	if flag := newRunCmd(new(string), func() error { return nil }).Flags().Lookup("sync-dir"); flag.DefValue != sync {
+		t.Fatalf("with %s set, --sync-dir defaults to %q", envSyncDir, flag.DefValue)
+	}
+}
+
+func TestDescribeConfig(t *testing.T) {
+	var out bytes.Buffer
+	describeConfig(&out, nil)
+	if !strings.Contains(out.String(), "nothing applied yet") {
+		t.Fatalf("with no record: %q", out.String())
+	}
+	out.Reset()
+	describeConfig(&out, []configsync.ScopeStatus{
+		{Name: "personal", Seq: 4, Files: 12, Drift: 2},
+		{Name: "shared", Seq: 1, Files: 3, RefusedReason: "signature.invalid"},
+		{Name: "shared", RefusedReason: "manifest.missing"},
+	})
+	want := "Configuration, personal scope: revision 4 (12 files), 2 changed here and left alone\n" +
+		"Configuration, shared scope: revision 1 (3 files); the newest revision was refused (signature.invalid)\n" +
+		"Configuration, shared scope: nothing applied; the newest revision was refused (manifest.missing)\n"
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }

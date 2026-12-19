@@ -240,10 +240,13 @@ func nullableText(s string) any {
 	return s
 }
 
-// WorkerStates returns what the Workers of the caller's tenant said of
-// the scopes the caller reaches, by Worker. The state of another member's
-// own scope is not among them.
-func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope) (map[tenant.ID][]WorkerState, error) {
+// WorkerStates returns what the named Workers of the caller's tenant said
+// of the scopes the caller reaches, by Worker. The state of another
+// member's own scope is not among them.
+func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope, workers []tenant.ID) (map[tenant.ID][]WorkerState, error) {
+	if len(workers) == 0 {
+		return map[tenant.ID][]WorkerState{}, nil
+	}
 	var out map[tenant.ID][]WorkerState
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		out = map[tenant.ID][]WorkerState{}
@@ -261,8 +264,8 @@ func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope) (map[ten
 			 JOIN config_scopes s ON s.tenant_id = w.tenant_id AND s.id = w.scope_id
 			 LEFT JOIN config_revisions r
 			   ON r.tenant_id = w.tenant_id AND r.scope_id = w.scope_id AND r.id = w.applied_revision_id
-			 WHERE w.tenant_id = $1
-			 ORDER BY w.worker_id, s.kind DESC, w.scope_id`, scope.TenantID)
+			 WHERE w.tenant_id = $1 AND w.worker_id = ANY($2)
+			 ORDER BY w.worker_id, s.kind DESC, w.scope_id`, scope.TenantID, workers)
 		if err != nil {
 			return fmt.Errorf("configrepo: list worker states: %w", err)
 		}

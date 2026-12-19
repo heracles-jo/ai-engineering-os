@@ -134,6 +134,10 @@ func TestListWorkersShowsConfiguration(t *testing.T) {
 	if got := config.scopes[len(config.scopes)-1]; got != sessionScope {
 		t.Fatalf("the states were read as %+v", got)
 	}
+	// Only for the Workers of this page.
+	if len(config.workers) != 1 || config.workers[0] != mustID(testWorkerID) {
+		t.Fatalf("the states were read for %v", config.workers)
+	}
 	// Times are UTC, and a state the Worker has none of is left out, not null.
 	body := rec.Body.String()
 	if !strings.Contains(body, `"reportedAt":"2026-12-20T09:00:00Z"`) || strings.Contains(body, "null") ||

@@ -46,14 +46,16 @@ type fakeConfig struct {
 	// readErr is what reading the bundle ended with.
 	readErr error
 	next    tenant.ID
-	// statesErr is what reading the Workers' states ends with.
+	// statesErr is what reading the Workers' states ends with, and
+	// workers the Workers they were read for.
 	statesErr error
+	workers   []tenant.ID
 }
 
 // The states the fake has for the Worker the fake enrollment service
 // lists: one scope applied with a file changed there, one refused.
-func (f *fakeConfig) WorkerStates(_ context.Context, s tenant.Scope) (map[tenant.ID][]configrepo.WorkerState, error) {
-	f.calls, f.scopes = append(f.calls, "WorkerStates"), append(f.scopes, s)
+func (f *fakeConfig) WorkerStates(_ context.Context, s tenant.Scope, workers []tenant.ID) (map[tenant.ID][]configrepo.WorkerState, error) {
+	f.calls, f.scopes, f.workers = append(f.calls, "WorkerStates"), append(f.scopes, s), workers
 	if f.statesErr != nil {
 		return nil, f.statesErr
 	}

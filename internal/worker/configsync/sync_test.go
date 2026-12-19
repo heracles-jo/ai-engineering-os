@@ -439,6 +439,19 @@ func TestNewRequiresItsDirectories(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+	// The Worker's own directory and the one it writes to are apart.
+	for name, sync := range map[string]string{
+		"the state directory itself": e.stateDir,
+		"inside the state directory": filepath.Join(e.stateDir, "sync"),
+		"around the state directory": filepath.Dir(e.stateDir),
+	} {
+		if _, err := New(Options{StateDir: e.stateDir, SyncDir: sync, TenantID: e.plane.tenant, Source: e.plane}); err == nil {
+			t.Errorf("%s was accepted as the directory to apply to", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.stateDir, "sync")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a directory that was refused was made: %v", err)
+	}
 	// The directory to apply to may not be a link.
 	real := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")

@@ -30,6 +30,9 @@ type RunOptions struct {
 	// SyncDir is the directory the owner's configuration is applied to
 	// (ADR-015). Empty means configuration is not followed.
 	SyncDir string
+	// SyncInterval is how often the Control Plane is asked for a newer
+	// revision. Zero means configsync.DefaultInterval.
+	SyncInterval time.Duration
 	// The timing defaults to workerproto and to a backoff of one second to
 	// one minute. Tests shorten it.
 	HeartbeatInterval time.Duration
@@ -115,6 +118,7 @@ func Run(ctx context.Context, o RunOptions) error {
 		log:      log,
 		stateDir: o.StateDir,
 		syncDir:  o.SyncDir,
+		syncWait: o.SyncInterval,
 	}
 	backoff := o.MinBackoff
 	for {
@@ -182,6 +186,7 @@ type session struct {
 	// is up.
 	stateDir string
 	syncDir  string
+	syncWait time.Duration
 }
 
 // run holds one stream until it breaks. connected says whether the gateway
@@ -279,7 +284,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						following = make(chan struct{})
 						go func() {
 							defer close(following)
-							followConfig(ctx, conn, s.scope, s.stateDir, s.syncDir, s.log)
+							followConfig(ctx, conn, s.scope, s.stateDir, s.syncDir, s.syncWait, s.log)
 						}()
 					}
 				}

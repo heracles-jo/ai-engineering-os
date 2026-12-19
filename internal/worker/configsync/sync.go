@@ -140,7 +140,17 @@ func New(o Options) (*Syncer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configsync: the directory to apply to: %w", err)
 	}
-	o.SyncDir = sync
+	state, err := filepath.Abs(o.StateDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	// The state directory holds the Worker's key and its record of what
+	// it applied. A revision must have no way to write there, and the
+	// record must not be a file of the directory it describes.
+	if within(sync, state) || within(state, sync) {
+		return nil, errors.New("configsync: the directory to apply to and the state directory must be apart")
+	}
+	o.SyncDir, o.StateDir = sync, state
 	if err := realDir(o.SyncDir); err != nil {
 		return nil, err
 	}
@@ -152,6 +162,12 @@ func New(o Options) (*Syncer, error) {
 
 // realDir makes dir if it is not there and requires it to be a directory
 // itself, not a link to one.
+// within reports whether dir is base or under it.
+func within(dir, base string) bool {
+	rel, err := filepath.Rel(base, dir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 func realDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("configsync: make %s: %w", dir, err)

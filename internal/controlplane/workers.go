@@ -184,7 +184,11 @@ func (h *handler) listWorkers(w http.ResponseWriter, r *http.Request) {
 	// configuration store and the caller may read it.
 	var states map[tenant.ID][]configrepo.WorkerState
 	if h.config != nil && len(workers) > 0 {
-		states, err = h.config.WorkerStates(r.Context(), principalOf(r).Scope())
+		ids := make([]tenant.ID, len(workers))
+		for i, worker := range workers {
+			ids[i] = worker.ID
+		}
+		states, err = h.config.WorkerStates(r.Context(), principalOf(r).Scope(), ids)
 		if err != nil && !errors.Is(err, authz.ErrForbidden) {
 			h.fail(w, r, err)
 			return
