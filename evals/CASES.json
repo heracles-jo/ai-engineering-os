@@ -5,8 +5,14 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "개인 설치 후 별도 조직 활성화 시 개인 데이터가 노출되지 않는다",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P0-003/README.md",
+      "internal/tenant/tenant_integration_test.go"
+    ],
+    "remaining": "설치, API, UI 경로에서의 비노출. 지금은 DB 경계에서만 증명했다",
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   },
   {
     "id": "AT-002",
@@ -167,8 +173,15 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "권한 위조·교차 tenant·secret 전송 모두 거부",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "docs/security/THREAT_MODEL.md",
+      "context/evidence/P0-003/README.md",
+      "context/evidence/P0-004/README.md"
+    ],
+    "remaining": "세션 위조, 역할 상승, Worker 신원 위조, 실제 redaction과 provider 전송 차단. 지금은 DB의 위조 문맥·교차 tenant 거부와 계약의 credential 필드 부재만 증명했다",
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   },
   {
     "id": "AT-020",
@@ -230,8 +243,14 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "다중 테넌트 접근 테스트와 독립 백업 복원",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P0-003/README.md",
+      "internal/tenant/tenant_integration_test.go"
+    ],
+    "remaining": "API 경로의 접근 테스트와 독립 백업 복원. 지금은 DB 계층의 접근 테스트만 있다",
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   },
   {
     "id": "AT-027",
@@ -248,8 +267,15 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "핵심 모듈의 독립 계약, macOS/Linux 빌드 및 smoke",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P0-002/make_check_local.txt",
+      "context/evidence/P0-002/smoke_local.txt",
+      "context/evidence/P0-004/README.md"
+    ],
+    "remaining": "Linux에서의 실행 smoke와 계약을 구현한 핵심 모듈. 지금은 macOS arm64·Linux amd64 빌드, macOS smoke, 계약 3종의 lint·compile만 있다",
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   },
   {
     "id": "AT-029",
@@ -257,8 +283,13 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "Phase gate 미충족 시 다음 단계 착수 금지",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/gates/P0_GATE.md"
+    ],
+    "remaining": "P1 이후 gate에서의 준수와 착수 금지를 자동으로 강제하는 장치. 지금은 P0 gate 한 번을 절차로 지킨 기록뿐이다",
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   },
   {
     "id": "AT-030",
@@ -266,7 +297,12 @@
     "phase": "P0",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "모든 정책 ID가 명세 및 검증 케이스에 대응",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PASSED",
+    "evidence": [
+      "scripts/validate_bundle.py",
+      "context/evidence/P0-GATE/full_check_main.txt"
+    ],
+    "verified_by": "self",
+    "verified_at": "2026-12-19"
   }
 ]
