@@ -3,8 +3,8 @@
 GO      ?= go
 PNPM    ?= pnpm
 PYTHON  ?= python3
-GO_PKGS := ./cmd/... ./internal/...
-GO_DIRS := cmd internal
+GO_PKGS := ./cmd/... ./internal/... ./db/...
+GO_DIRS := cmd internal db
 
 MODULE  := github.com/heracles-jo/ai-engineering-os
 VERSION ?= 0.0.0-dev
@@ -13,7 +13,7 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/interna
 
 export NEXT_TELEMETRY_DISABLED := 1
 
-.PHONY: fmt fmt-check vet test build build-linux go-check \
+.PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
 	web-install web-lint web-build web-check docs-check check clean
 
 fmt:
@@ -27,6 +27,11 @@ vet:
 
 test:
 	$(GO) test $(GO_PKGS)
+
+# Needs Docker: starts a digest-pinned PostgreSQL container (ADR-006).
+test-integration:
+	$(GO) vet -tags integration $(GO_PKGS)
+	GO="$(GO)" scripts/test-integration.sh
 
 build:
 	$(GO) build -ldflags '$(LDFLAGS)' -o bin/ ./cmd/...

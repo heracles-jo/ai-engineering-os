@@ -1,0 +1,11 @@
+$ mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:63922
+?   	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.475s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.342s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.977s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.301s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.748s
+exit=0
