@@ -1,13 +1,13 @@
-# 인계 — 2026-12-19, P1-005A 검토 대기
+# 인계 — 2026-12-19, P1-005B 시작 전 결정 대기
 
 ## 지금 상태
-- main은 `dc3b34a`(PR #8, P1-000). ADR-009는 승인되었다.
-- **P1-005A** (로컬 로그인과 세션): branch `agent/P1-005-1`, worktree `.claude/worktrees/P1-005-1`, base `dc3b34a`, [PR #9](https://github.com/heracles-jo/ai-engineering-os/pull/9). [ADR-010](../docs/adr/ADR-010.md)은 **제안** 상태다. 사용자 승인과 PR merge 승인을 기다린다.
-- P1-005는 A와 B로 나눴다. **P1-005B**(tenant 범위 API, 역할 권한, tenant 전환, idempotency 저장소, project API, 마지막 owner 보호)는 A가 승인된 뒤 `agent/P1-005B-1`에서 시작한다.
-- 사용자 결정 (2026-12-19): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
+- main은 `f64c08c`(PR #9, P1-005A). 사용자가 merge했고 ADR-010은 승인되었다. main CI 통과.
+- **P1-005B** (tenant 범위 API와 역할 권한): branch `agent/P1-005B-1`, worktree `.claude/worktrees/P1-005B-1`, base `f64c08c`. 코드는 아직 없다. 이 branch의 첫 commit은 PR #9 merge 뒤에 남은 승인 기록이다.
+- **사용자 결정 대기**: 역할 권한을 어디서 판단할지. 아키텍처와 ADR-004는 정책 엔진으로 OPA를 적고 있고(도입 시점 "P0-004 이후"), ADR-006은 tenant 안의 역할 권한을 "정책 계층(OPA)의 일"이라고 적었다. ADR-009(P1 의존성)에는 OPA가 없다. 2026-12-19 확인: OPA 최신은 v1.23.3(Apache-2.0)이고, `opa/v1/rego`를 내장하면 module 24개가 늘고 빈 program의 binary가 24.5 MiB다(지금 controlplane은 17.7 MiB).
+- 사용자 결정 (2026-12-19, 이전): 로그인은 설정 code + passphrase, 인증 계약은 cookie 세션만, 두 번째 PC는 macOS가 있다, headless Linux의 Worker private key는 0600 파일 + 보호 수준 "약함" 보고(ADR-011에 적는다). WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-005A (IN_REVIEW)
+## P1-005A (DONE)
 - 추가: `db/migrations/00002_local_identity.sql`, `internal/identity/`(passphrase, 설정 code, 로그인, 세션), `internal/controlplane/auth.go`, `internal/testdb/`(통합 테스트용 DB), 테스트 파일들, `docs/adr/ADR-010.md`, `context/evidence/P1-005A/`.
 - 수정: `internal/controlplane/router.go`(`NewRouter(Options)`, `/v1` 구성, `/readyz`의 DB 검사, `CookiePolicy`), `cmd/controlplane/main.go`(`serve`가 DB를 요구, `migrate`, `setup-code`), `internal/tenant/tenant.go`(`WithSubject`, `Audit` 공개), `api/openapi/openapi.yaml`(0.3.0), `api/contract_test.go`, `api/CONTRACTS.md`, `go.mod`/`go.sum`(x/crypto v0.62.0, x/text v0.45.0 직접, x/sys 간접), threat model, P1 계획, ACTIVE_TASKS, `evals/CASES.json`(AT-019 증거 추가, 상태는 PARTIAL 그대로).
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-005A/README.md)):
