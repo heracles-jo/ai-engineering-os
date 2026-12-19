@@ -1,11 +1,17 @@
-# 인계 — 2026-12-19, P1 계획 검토 대기
+# 인계 — 2026-12-19, P1-000 검토 대기
 
 ## 지금 상태
 - P0 gate는 사용자가 승인했다(2026-12-19). 결정 내용은 [gate 보고서](gates/P0_GATE.md) 맨 아래에 있다.
-- **P1 계획**: [docs/P1_PLAN.md](../docs/P1_PLAN.md). branch `agent/P1-PLAN-1`, worktree `.claude/worktrees/P1-PLAN-1`. 문서와 context만 바꾼다. task 12개가 `ACTIVE_TASKS.yaml`에 TODO로 들어 있다.
-- **P0-005** (수용시험 상태 형식, ADR-008): [PR #6](https://github.com/heracles-jo/ai-engineering-os/pull/6), branch `agent/P0-005-1`. merge 승인 대기. 이 PR과 파일이 겹치지 않아 어느 쪽을 먼저 merge해도 된다. PR #6이 merge되면 `ACTIVE_TASKS.yaml`의 P0-005를 DONE으로 고친다.
-- 다음 작업: 사용자가 계획을 확인하면 **P1-000**(P1 의존성·공식 문서 검증, ADR-009)을 `agent/P1-000-1`에서 시작한다. 새로 쓸 의존성은 ADR-009 승인 전에 추가하지 않는다.
-- 사용자에게 물어야 하는 것: 두 번째 PC가 있는지(D2), WSS fallback을 P1에서 할지(D3). 나머지 결정(D1, D4, D5)은 해당 task의 ADR에서 다룬다.
+- PR #6(P0-005, ADR-008)과 PR #7([P1 계획](../docs/P1_PLAN.md))은 사용자가 merge했다. main은 `5fdc250`.
+- **P1-000** (P1 의존성·공식 문서 검증): branch `agent/P1-000-1`, worktree `.claude/worktrees/P1-000-1`. 산출물은 [ADR-009](../docs/adr/ADR-009.md)(제안), [증거](evidence/P1-000/README.md), SOURCE_VALIDATION의 P1-000 절이다. 문서와 context만 바꿨다.
+  - 아무것도 설치·빌드하지 않았다. `go.mod`, `package.json`, `mise.toml`, CI는 그대로다.
+  - ADR-004의 pin은 전부 지금도 최신이다.
+  - ADR-009가 승인되기 전에는 표 A의 의존성을 추가하지 않는다. 승인 뒤에도 각 항목은 그것을 처음 쓰는 task의 PR에서 추가하고, 그때 최신 patch를 다시 확인한다.
+- 다음 작업: ADR-009가 승인되면 **P1-005**(로컬 bootstrap 인증과 인증된 API 뼈대)를 `agent/P1-005-1`에서 시작한다. 먼저 ADR-010(로그인 방식, bearer와 cookie 정리)을 제안해 승인받는다. ADR-009 C-1과 표 B가 입력이다.
+- 사용자에게 물어야 하는 것:
+  - 두 번째 PC가 있는지(P1 계획 D2), WSS fallback을 P1에서 할지(D3).
+  - desktop 세션이 없는 Linux에서 Worker private key를 어디에 둘지(ADR-009 C-3). P1-001A 전에 필요하다.
+  - 나머지 결정(D1, D4, D5)은 해당 task의 ADR에서 다룬다.
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다.
 
 ## P0 gate (승인됨)

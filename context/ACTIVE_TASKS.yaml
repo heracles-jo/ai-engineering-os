@@ -161,7 +161,7 @@
     {
       "id": "P0-005",
       "title": "수용시험 상태 기록 형식 (ADR-008)",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["P0-004"],
       "policies": ["POL-030"],
       "requirements": ["REQ-030"],
@@ -174,21 +174,26 @@
       "branch": "agent/P0-005-1",
       "base_sha": "2c9fd4c",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/6",
-      "blocked_on": ["사용자: PR #6 merge 명시 승인"],
-      "note": "P0 gate 결정 사항. 증거와 ADR은 PR #6에 있고 이 branch에는 없다"
+      "merged": "92932c0 (사용자가 2026-12-19 merge)",
+      "note": "P0 gate 결정 사항. 자체 검증만 있고 독립 검토는 없었다"
     },
     {
       "id": "P1-000",
       "title": "P1 의존성·공식 문서 검증 (ADR-009)",
-      "status": "TODO",
+      "status": "IN_REVIEW",
       "depends_on": [],
+      "acceptance_result": "ADR-009 제안 작성. Go module 31개·npm package 10개·저장소 35개의 버전과 라이선스 조회, ADR-004 pin 전부 최신 확인, S23·S29 원문 대조. 아무것도 설치·빌드하지 않음. ADR-009 사용자 승인 전이라 DONE 아님",
+      "evidence": "context/evidence/P1-000/",
+      "branch": "agent/P1-000-1",
+      "base_sha": "5fdc250",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/8",
       "policies": ["POL-002", "POL-004", "POL-008", "POL-023", "POL-024", "POL-025"],
       "requirements": ["REQ-002", "REQ-004", "REQ-008", "REQ-023", "REQ-024", "REQ-025"],
       "acceptance_tests": [],
       "acceptance": "P1 신규 의존성의 정확한 버전·라이선스와 SOURCE_VALIDATION S23·S29 재검증 결과를 ADR-009로 승인",
       "expected_files": ["docs/adr/ADR-009.md", "docs/SOURCE_VALIDATION.md", "context/evidence/P1-000/"],
       "estimated_cost": "0",
-      "blocked_on": ["사용자: P1 계획 확인"]
+      "blocked_on": ["사용자: ADR-009 승인과 PR merge 명시 승인"]
     },
     {
       "id": "P1-005",

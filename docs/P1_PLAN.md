@@ -1,7 +1,7 @@
 # P1 구현 계획 — Core & Synchronization
 
 - 작성: 2026-12-19. 근거: P0 gate 사용자 승인([보고서](../context/gates/P0_GATE.md)), [P1 prompt](../prompts/phases/P1.md), [로드맵](ROADMAP.md), [TASK_CATALOG](TASK_CATALOG.md).
-- 상태: **계획 검토 대기.** 이 문서는 task 분해와 순서다. P1 코드는 아직 한 줄도 없다.
+- 상태: **사용자 확인 (2026-12-19, PR #7 merge).** 결정 D2(두 번째 PC)와 D3(WSS fallback 시기)은 아직 답을 받지 않았다. 진행 상태는 ACTIVE_TASKS를 본다.
 - 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인, 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
 - 기계 판독용 상태는 [ACTIVE_TASKS](../context/ACTIVE_TASKS.yaml)가 원본이다.
 
