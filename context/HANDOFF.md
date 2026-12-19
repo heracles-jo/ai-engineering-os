@@ -1,7 +1,7 @@
-# 인계 — 2026-12-19, P0-003 검토 대기
+# 인계 — 2026-12-19, P0-003 완료, 다음은 P0-004
 
-## P0-003 (IN_REVIEW)
-- base `ef0ca1d`(main), branch `agent/P0-003-1`, worktree `.claude/worktrees/P0-003-1`, [PR #3](https://github.com/heracles-jo/ai-engineering-os/pull/3). **merge는 사용자 명시 승인 대기**(schema·보안 경계 변경). [ADR-006](../docs/adr/ADR-006.md)은 제안 상태이며 같이 승인받아야 한다.
+## P0-003 (DONE)
+- base `ef0ca1d`(main), branch `agent/P0-003-1`, worktree `.claude/worktrees/P0-003-1`, [PR #3](https://github.com/heracles-jo/ai-engineering-os/pull/3). 사용자가 [ADR-006](../docs/adr/ADR-006.md)과 merge를 명시 승인했다(2026-12-19). merge commit은 `git log main`에서 확인한다.
 - 추가: `db/migrations/00001_tenant_core.sql`(users, tenants, memberships, projects, audit_log, RLS 정책, `aeos_app` role과 grant), `db/migrations/migrations.go`(goose embed, `Up`), `internal/tenant`(`InScope`, `EnsurePersonalTenant`, `CreateOrganization`, `AddMember`), 통합 테스트 2개 파일, `scripts/test-integration.sh`, `docs/adr/ADR-006.md`.
 - 수정: `go.mod`/`go.sum`(pgx v5.13.0, goose v3.30.2), `Makefile`(`test-integration`, Go 대상에 `db` 추가), `.github/workflows/ci.yml`(Linux job에 `make test-integration`).
 - 실행한 검증과 결과 (로그는 `context/evidence/P0-003/`):
