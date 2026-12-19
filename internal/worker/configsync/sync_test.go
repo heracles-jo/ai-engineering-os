@@ -314,11 +314,24 @@ func TestARefusalIsOfWhatTheHeadSaid(t *testing.T) {
 			t.Fatalf("after %s the refused head was fetched again", later)
 		}
 	}
-	// A clock that went back does not hold the refusal for longer.
 	now = now.Add(time.Second)
 	e.mustOnce()
 	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+
+	// A clock that went back does not hold a refusal for longer: a
+	// refusal from what is now the future is not waited out.
+	bad := e.plane.publish(e.personal, map[string]string{"notes.md": "v1b\n"})
+	sound := e.plane.packs[bad.GitCommit]
+	e.plane.packs[bad.GitCommit] = e.plane.author.Pack(other)
+	if got := e.reason(e.personal); got != "revision.missing" {
+		t.Fatalf("refused for %q", got)
+	}
+	e.plane.packs[bad.GitCommit] = sound
+	now = now.Add(-24 * time.Hour)
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/notes.md": "v1b\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: bad.ID})
 
 	// A head refused for its signature, shown again with the right one.
 	next := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
@@ -448,6 +461,20 @@ func TestAPackMustHoldTheRevisionWhole(t *testing.T) {
 		t.Fatalf("a Worker with nothing refused for %q", got)
 	}
 	fresh.wantFiles(map[string]string{})
+}
+
+// git is asked to check every object of a pack, not only to store it. A
+// commit git calls broken is refused, though its tree and its manifest are
+// in order and it is signed.
+func TestRefusesObjectsGitCallsBroken(t *testing.T) {
+	e := newEnv(t)
+	sound, hash := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
+	head := e.plane.head(e.personal, e.plane.author.CommitWithoutAuthor(sound), hash)
+	if got := e.reason(e.personal); got != "pack.invalid" {
+		t.Fatalf("refused for %q", got)
+	}
+	e.wantFiles(map[string]string{})
+	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "pack.invalid"})
 }
 
 // A repository the Worker cannot write to fails git as a bad pack does. It

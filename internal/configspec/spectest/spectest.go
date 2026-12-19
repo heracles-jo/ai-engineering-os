@@ -153,6 +153,15 @@ func (a *Author) Pack(commit string) []byte {
 	return pack
 }
 
+// CommitWithoutAuthor returns a commit of the tree of commit that has no
+// author line: an object git calls broken, though it can read the tree.
+func (a *Author) CommitWithoutAuthor(commit string) string {
+	a.t.Helper()
+	tree := a.Git(nil, "rev-parse", commit+"^{tree}")
+	return a.Git([]byte("tree "+tree+"\ncommitter author <author@example.invalid> 0 +0000\n\nrevision\n"),
+		"hash-object", "-t", "commit", "-w", "--stdin", "--literally")
+}
+
 // PackWithout returns the pack of commit with the file at path left out,
 // as a pack made for a client that is taken to have it already.
 func (a *Author) PackWithout(commit, path string) []byte {

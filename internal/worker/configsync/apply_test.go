@@ -155,17 +155,22 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, first, second := atFirst(t)
-			hit := false
+			hit, placed := false, false
 			e.syncer.fault = func(step, path string) error {
 				if step == tt.step && path == "a.md" && !hit {
 					hit = true
 					tt.spoil(e)
+				} else if step == "readback" && path == "a.md" {
+					placed = true
 				}
 				return nil
 			}
 			e.mustOnce()
 			if !hit {
 				t.Fatal("the application never reached the step the test spoils")
+			}
+			if tt.before && placed {
+				t.Fatal("what was staged was put in place though it was not what was sent")
 			}
 			e.wantFiles(withFirst)
 			e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
@@ -176,6 +181,67 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 			e.wantFiles(withSecond)
 			e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
 		})
+	}
+}
+
+// A Worker told to stop in the middle of an application undoes it before
+// it stops: the directory is not left between two revisions until the
+// next start.
+func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
+	e, first, _ := atFirst(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e.syncer.fault = func(step, path string) error {
+		if step == "commit" && path == "d/e.md" {
+			cancel()
+			return ctx.Err()
+		}
+		return nil
+	}
+	if err := e.syncer.Once(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a look that was stopped: %v", err)
+	}
+	e.wantFiles(withFirst)
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal of an application that was undone is still there")
+	}
+	if l := e.ledger(e.personal); l.RevisionID != first.ID {
+		t.Fatalf("the record names revision %s", l.RevisionID)
+	}
+}
+
+// Undoing puts back what the record says a file held, or nothing: content
+// of the repository that is not that is not written in its place.
+func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
+	e, _, second := atFirst(t)
+	// The record says a.md held something the first revision does not
+	// have, and the directory agrees with the record.
+	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
+	l := e.ledger(e.personal)
+	l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
+	if err := l.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	e.write("personal/a.md", "not of the first revision\n")
+	e.syncer.fault = func(step, path string) error {
+		if step == "record" {
+			return errors.New("the disk said no")
+		}
+		return nil
+	}
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: l.RevisionID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.not_undone", Drift: 2})
+	// a.md could not be put back and holds what the application wrote;
+	// the first revision's a.md, which the record does not name, was
+	// not written over it. Everything else was put back.
+	want := map[string]string{}
+	for path, content := range withFirst {
+		want[path] = content
+	}
+	want["personal/a.md"] = "a2\n"
+	e.wantFiles(want)
+	if !e.journalLeft(e.personal) {
+		t.Fatal("the journal of an application that was not undone is gone")
 	}
 }
 

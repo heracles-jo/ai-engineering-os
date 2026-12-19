@@ -473,8 +473,29 @@ func TestFetchConfigHoldsFewPacksAndNotForLong(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		pack, _, err := fetch(lateCtx, lateClient, req)
-		done <- result{pack, err}
+		// It takes its pack slowly: the time it has for that is counted
+		// from when it had room, not from when it asked.
+		stream, err := lateClient.FetchConfig(lateCtx, req)
+		if err != nil {
+			done <- result{nil, err}
+			return
+		}
+		var pack []byte
+		for {
+			piece, err := stream.Recv()
+			if errors.Is(err, io.EOF) {
+				done <- result{pack, nil}
+				return
+			}
+			if err != nil {
+				done <- result{nil, err}
+				return
+			}
+			if len(pack) == 0 {
+				time.Sleep(700 * time.Millisecond)
+			}
+			pack = append(pack, piece.GetPack()...)
+		}
 	}()
 	time.Sleep(300 * time.Millisecond)
 	if got := packsMade(); got != packsInFlight {
