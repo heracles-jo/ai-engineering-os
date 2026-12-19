@@ -14,7 +14,9 @@ for x,t,c in zip(p,trace,cases):
 for i in range(8): assert (r/f'prompts/phases/P{i}.md').is_file()
 for file in ['README.md','AGENTS.md','CLAUDE.md','GEMINI.md','prompts/MASTER_PROMPT.md','docs/PRD.md','docs/architecture/ARCHITECTURE.md']:
  assert (r/file).is_file()
-for f in list(r.rglob('*.yaml'))+list(r.rglob('*.json')):json.loads(f.read_text())
+# Design-bundle documents only: product trees (web/, node_modules, lockfiles) hold real YAML and third-party JSON.
+for d in ('api','configs','context','evals','policies'):
+ for f in list((r/d).rglob('*.yaml'))+list((r/d).rglob('*.json')):json.loads(f.read_text())
 spec=json.loads((r/'api/openapi/openapi.yaml').read_text())
 for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
  assert v in spec['components']['schemas']

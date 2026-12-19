@@ -1,0 +1,14 @@
+## CI run 50447495411 (pull_request, head 5513020) fetched 2026-12-19T05:13:15Z
+https://github.com/heracles-jo/ai-engineering-os/actions/runs/50447495411
+linux amd64 (go, web, docs): success (2026-12-19T05:12:04Z → 2026-12-19T05:12:55Z)
+macos arm64 (go): success (2026-12-19T05:12:03Z → 2026-12-19T05:12:31Z)
+## selected log lines
+linux amd64 (go, web, docs) | ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.003s
+linux amd64 (go, web, docs) | ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.003s
+linux amd64 (go, web, docs) | ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.001s
+linux amd64 (go, web, docs) | ▲ Next.js 16.5.3 (Turbopack)
+linux amd64 (go, web, docs) | ✓ Compiled successfully in 2.5s
+linux amd64 (go, web, docs) | PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. No produ
+macos arm64 (go) | ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.006s
+macos arm64 (go) | ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.007s
+macos arm64 (go) | ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.005s
