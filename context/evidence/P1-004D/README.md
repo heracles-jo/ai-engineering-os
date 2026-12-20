@@ -1,7 +1,7 @@
 # P1-004D 증거
 
 - Task: P1-004D 화면 기반, 로그인·첫 설정, `/overview`, `/workers`, SSE 재접속 재생 · 결정: [ADR-021](../../../docs/adr/ADR-021.md) (제안, 승인 필요) · 날짜: 2026-12-21
-- 환경: macOS arm64, Go 1.27.5, Node 26.15.1, pnpm 12.30.1, Next.js 16.5.3(정적 export), React 19.3.1, `@tanstack/react-query` 5.108.9, vitest 5.1.2, `@playwright/test` 1.66.1(Chrome Headless Shell 161.0.8219.4), PostgreSQL 18.7(digest 고정 container), Docker 29.6.2, gitleaks 8.30.1. 잰 것은 [versions.out](versions.out).
+- 환경: macOS arm64, Go 1.27.5, Node 26.15.1, pnpm 12.30.1, Next.js 16.5.3(정적 export), React 19.3.1, `@tanstack/react-query` 5.108.9, vitest 5.1.2, `@playwright/test` 1.66.1(Chrome Headless Shell 161.0.8219.4), PostgreSQL 18.7(digest 고정 container), Docker 29.6.2, gitleaks 8.30.1. 잰 것은 [versions.txt](versions.txt).
 - 구현과 아래의 검증은 같은 세션이 했다. 독립 리뷰는 따로 둘이 했다(아래 "독립 리뷰"): 그 둘의 결과만 독립 검증이다.
 - 이 directory의 출력에는 passphrase, 세션 cookie, 설정 code, 등록 code, private key, DB password가 없다(e2e는 실행할 때 passphrase를 만든다). 변형 검사 script는 저장소에 넣지 않았다.
 - **브라우저는 Chromium 하나다.** Firefox와 Safari로는 보지 않았다(ADR-021 한계 1). 그리고 승인/중단 UI는 P3다: 그래서 AT-023은 `PARTIAL`로 남는다.
@@ -24,7 +24,7 @@ e2e는 실제 `controlplane`·`worker` binary(화면이 들어 있다), 일회�
 | 화면의 type이 계약과 맞는다 | vitest `lib/contract.test.ts`(화면이 쓰는 field와 operation이 OpenAPI와 event schema에 있다) | 계약 |
 
 ## 실행한 명령과 결과
-제품 code의 마지막 commit은 `3379b90`이다(`agent/P1-004A-1`의 `7d3a2c9` 위의 아홉 번째 commit). 아래의 결과는 모두 그 commit에서, 차례로 한 번에 돌려 얻었다([summary.txt](summary.txt)). 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `evals/CASES.json`)만 바꾼다. `make check`는 기록을 더한 뒤에 다시 돌렸다(아래 표의 둘째 줄).
+제품 code의 마지막 commit은 `3379b90`이다(`agent/P1-004A-1`의 `7d3a2c9` 위의 아홉 번째 commit). 아래의 결과는 모두 그 commit에서, 차례로 한 번에 돌려 얻었다([summary.txt](summary.txt)). 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `evals/CASES.json`), 그리고 ADR-021과 위협 모델의 문장만 바꾼다(code와 test는 그대로다). 어느 commit의 어떤 tree에서 돌렸는지는 [summary.txt](summary.txt)의 첫 두 줄이다. `make check`는 기록을 더한 뒤에 다시 돌렸다(아래 표의 둘째 줄).
 
 | 명령 | 결과 | 출력 |
 |---|---|---|
@@ -36,12 +36,12 @@ e2e는 실제 `controlplane`·`worker` binary(화면이 들어 있다), 일회�
 | `mise exec -- make test-e2e`, 세 번 | 세 번 모두 exit 0, 13 passed | [test_e2e_1.txt](test_e2e_1.txt), [test_e2e_2.txt](test_e2e_2.txt), [test_e2e_3.txt](test_e2e_3.txt) |
 | 변형 검사, 단위: 보호 조건을 하나씩 빼거나 뒤집은 code에서 vitest(또는 Go test)를 돌린다 | 140건 가운데 140건을 test가 검출, 살아남은 것 0건 | [mutation_unit.txt](mutation_unit.txt) |
 | 변형 검사, 브라우저: 같은 방식으로 `make test-e2e`를 돌린다 | 34건 가운데 34건을 test가 검출, 살아남은 것 0건 | [mutation_e2e.txt](mutation_e2e.txt) |
-| Playwright의 시계가 `AbortSignal.timeout`을 움직이는가 (5차 리뷰의 물음) | 움직인다: 31초를 돌리면 30초 signal이 울린다 | [abort_clock.out](abort_clock.out) |
-| `gitleaks git --log-opts="7d3a2c9..3379b90"`(이 task의 code commit 전부), `gitleaks protect --staged`(이 기록을 commit하기 전), `gitleaks dir context/evidence/P1-004D` | 셋 다 no leaks found | — (출력을 따로 두지 않았다: 결과가 그 한 줄이다) |
+| Playwright의 시계가 `AbortSignal.timeout`을 움직이는가 (5차 리뷰의 물음) | 움직인다: 31초를 돌리면 30초 signal이 울린다 | [abort_clock.txt](abort_clock.txt) |
+| `gitleaks git --log-opts="7d3a2c9..3379b90"`(이 task의 code commit 전부), `gitleaks git --log-opts="3379b90..efefe62"`(기록의 첫 commit), `gitleaks dir context/evidence/P1-004D` | 셋 다 no leaks found, exit 0. 이 파일이 든 commit 자신은 `gitleaks protect --staged`로 commit 전에 보았다(출력을 둘 수 없다) | [gitleaks.txt](gitleaks.txt) |
 | CI (GitHub Actions) | PR에 적는다. **지금은 돌지 못한다**: 계정의 GitHub Actions 무료 제공량이 소진되어 GitHub-hosted runner의 job이 시작되지 않는다(PR #21의 마지막 run도 그렇게 실패로 표시되어 있다: test가 실패한 것이 아니다). CI를 self-hosted runner로 옮기는 일이 따로 진행 중이다(OPS-003, PR #22). 그것이 main에 들어간 뒤 이 branch에 반영해 돌린다. 이 task가 workflow에 더한 e2e 단계(Playwright의 Chromium)가 그 runner에서 도는지는 그때 처음 확인된다 | — |
 
 ## 독립 리뷰
-두 reviewer가 여덟 round를 읽었다: **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소의 고정된 checkout과 지시문을 받았다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3). reviewer는 commit한 뒤 따로 둔 checkout(`P1-004D-review-1`)을 읽었고, 읽는 동안 그 checkout은 움직이지 않았다.
+두 reviewer가 아홉 round를 읽었다(그 뒤의 마지막 확인은 PR에 있다: 아래): **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소의 고정된 checkout과 지시문을 받았다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3). reviewer는 commit한 뒤 따로 둔 checkout(`P1-004D-review-1`)을 읽었고, 읽는 동안 그 checkout은 움직이지 않았다.
 
 | round | 읽은 것 | Codex CLI | Claude reviewer | 보고서 |
 |---|---|---|---|---|
@@ -53,17 +53,20 @@ e2e는 실제 `controlplane`·`worker` binary(화면이 들어 있다), 일회�
 | 6 | `9ea3223..d9d387e` | medium 2, low 2 | high·medium 없음, low 4 | [codex](codex_review_6.md), [claude](claude_review_6.md) |
 | 7 | `d9d387e..498011b` | medium 2, low 4 | high·medium 없음, low 3 | [codex](codex_review_7.md), [claude](claude_review_7.md) |
 | 8 | `498011b..5193e3b` | **high·medium 없음**, low 3 | **high·medium 없음**, low 2 | [codex](codex_review_8.md), [claude](claude_review_8.md) |
+| 9 | `5193e3b..efefe62` (8차의 low를 고친 `3379b90`과 이 기록의 첫 commit) | **high·medium 없음**, low 4, 기록 부정확 | **high·medium 없음**, low 3, 기록 부정확 | [codex](codex_review_9.md), [claude](claude_review_9.md) |
 
+- **9차가 낸 것과 한 일** (모두 low이거나 기록이다. code와 test는 고치지 않았다): (1) 이 README가 가리킨 `versions.out`과 `abort_clock.out`이 저장소에 없었다(`.gitignore`의 `*.out`): 이름을 `.txt`로 바꿔 넣었다. (2) 어느 commit에서 돌렸는지가 [summary.txt](summary.txt)에 없었고 gitleaks의 출력이 없었다: 넣었다. (3) 상태 문서가 마지막 확인을 이미 끝난 일처럼 적었다: 고쳤다. (4) "로그인이 앞 세션을 끝내지 않는다"를 P1-001의 동작이라고 적었다: 로그인 handler는 P1-005A의 것이다. 고쳤다. (5) 로그인 test가 버려진 두 물음에 "세션 없음"으로만 답해서, 그 답을 받아 적되 기다림은 끝내지 않는 결함은 가리지 못한다(둘이 같이 냈다): ADR-021 한계 16에 적었다. (6) click을 만드는 code를 찾는 단위 test는 글자 그대로의 두 꼴만 찾는다: 결정 6에 그렇게 적었다. (7) T-42와 결정 4의 문장 둘, Claude reviewer의 1차 보고서 사본에서 글자 하나(`>`)가 바뀌어 있던 것: 고쳤다.
+- **마지막 확인**: 위 9차의 것을 고친 commit은 같은 두 reviewer가 한 번 더 읽는다. 그 결과(읽은 commit, 기록이 정확한지, high·medium이 있는지)는 이 파일에 적을 수 없어 **PR의 설명에 적는다**.
 - **지적 하나하나의 처리**는 다음 round의 보고서 A절에 그 reviewer가 직접 판정해 적었다(해결, 부분 해결, 한계로 기록, 미해결). 구현한 쪽의 요약은 [ADR-021](../../../docs/adr/ADR-021.md)의 "독립 리뷰에서 고친 것"(round마다 표 하나)이다.
 - **1차의 high**(Codex): 로그인과 첫 설정의 form이 `method` 없이 있어, script가 넘겨받기 전에 보내면 passphrase가 주소에 실렸다. form을 모두 POST로 하고 화면의 handler가 POST를 405로 거부하게 했다. 2차에 해결로 판정되었다. Codex의 1차 지적 가운데 하나(e2e가 재생 test 전에 멈춘다)는 틀린 것이었고 2차에 Codex가 그렇게 적었다.
 - **medium의 흐름**: 2차부터 7차까지 Codex가 round마다 medium 둘을 냈다. 거의 모두 한 줄기다: **브라우저의 cookie 하나를 여러 탭이 나눠 쓸 때, 한 탭이 세션을 바꾼 것을 다른 탭이 언제 어떻게 아는가, 그리고 세션에 관한 여러 답 가운데 어느 것을 믿는가.** 고칠 때마다 그 수정의 가장자리에서 다음 것이 나왔다(다른 탭에 알리기 → 알림을 들은 탭이 답을 기다리는 동안 쓸 수 없게 → 답들의 순서 → 이 탭 자신의 변경이 추월당할 때 → 그때 기다리는 것이 물음 하나가 아니라 의심의 끝 → 사람이 바뀌면 화면 전체를 새로). 3차의 medium 하나는 2차의 수정이 만든 결함이었다(의심이 오갈 때 stream이 새로 열려 자리를 잃었다: 둘이 같이 찾았다).
 - **두 reviewer의 차이**: Claude reviewer는 2차와 4차부터 8차까지 high·medium 없음으로 판정했고, 그 round들에서 Codex가 medium으로 낸 것 가운데 여럿을 low로 냈거나(6·7차) 내지 않았다(2·4·5차). 통과의 기준은 둘 다이므로 Codex가 medium을 내는 동안에는 통과로 치지 않았다. 두 reviewer를 쓰는 까닭이 이것이다.
-- **고치지 않고 기록한 것** 가운데 사용자가 알아야 할 것은 ADR-021의 "승인받는 것"과 한계 15, 위협 모델의 열린 위험 54다. 특히 7차에 Codex가 기록의 어긋남으로 낸 것 하나: **로그인은 그 브라우저가 가지고 있던 세션을 끝내지 않는다**(P1-001의 서버 동작). 고치는 것은 인증의 변경이어서 이 task에서 하지 않았다.
+- **고치지 않고 기록한 것** 가운데 사용자가 알아야 할 것은 ADR-021의 "승인받는 것"과 한계 15, 위협 모델의 열린 위험 54다. 특히 7차에 Codex가 기록의 어긋남으로 낸 것 하나: **로그인은 그 브라우저가 가지고 있던 세션을 끝내지 않는다**(P1-005A가 만든 로그인 handler의 동작). 고치는 것은 인증의 변경이어서 이 task에서 하지 않았다.
 
 **절차에서 어긋난 것** (구현한 쪽의 일이다):
 1. 전체 검증을 네 번 시작했다가 멈췄다(`3369dd7`, `9ea3223`, `498011b`, `5193e3b`에서). 리뷰의 지적으로 code가 바뀌게 되어서다. 이 기록의 결과는 마지막 code commit에서 처음부터 끝까지 돌린 한 번의 것이다.
 2. 2차의 수정이 결함을 만들었다(위). 3차에 두 reviewer가 찾았다.
-3. 고치는 중에 e2e 하나("a console nobody is at…")가 가끔 실패했다. test가 시계를 돌리는 순서의 문제였고(가는 중이던 읽기가 30초 한도를 넘겨 다시 나갔다) 화면의 결함은 아니었다. 고쳤고, 까닭은 따로 재어 확인했다([abort_clock.out](abort_clock.out)).
+3. 고치는 중에 e2e 하나("a console nobody is at…")가 가끔 실패했다. test가 시계를 돌리는 순서의 문제였고(가는 중이던 읽기가 30초 한도를 넘겨 다시 나갔다) 화면의 결함은 아니었다. 고쳤고, 까닭은 따로 재어 확인했다([abort_clock.txt](abort_clock.txt)).
 4. 살아남은 변형이 있었다. "의심 중에도 읽는다"는 변형을 처음 더한 확인이 다른 까닭으로 통과시켰고(4차 뒤), "추월당한 답을 그대로 적는다"는 변형은 변형 자체를 잘못 써서 살아남았다(6차 뒤). 둘 다 확인과 변형을 고쳐 잡히게 했다. 세션이 **다른 사람**의 것으로 바로 바뀌는 경우는 e2e에 계정이 하나뿐이어서 볼 수 없다(ADR-021 한계 16).
 5. reviewer에게 준 지시문은 구현한 쪽이 썼다. "저자의 주장이니 code로 확인하라"고 적었지만 무엇을 보라고 했는지는 지시문이 정했다. 5차 지시문의 초안에 구현한 쪽이 심각도의 기준을 적었다가 보내기 전에 뺐다(기준은 reviewer의 것이다).
 

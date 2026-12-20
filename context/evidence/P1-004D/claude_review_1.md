@@ -110,7 +110,7 @@ The missing signal also means no request has a timeout. A `signedIn()` probe tha
 
 - **`web/e2e/console.spec.ts:98`.** "The page ran its scripts" is asserted by the sign-in button being enabled, which is already true of the prerendered HTML. Later steps (the `/overview` to `/login` redirect) do need scripts, so the suite as a whole still fails if scripts are blocked.
 - **`web/e2e/console.spec.ts:200-304`.** The replay and refusal tests need `present()` to be true: no input for under 2 real minutes since the `page.goto` at line 201. Otherwise the refused stream waits for a person and the state is not re-read. Nothing in the tests says so. Typical run is well under that, but a slow runner or an added step fails it obscurely. The replay test also needs the cut to stay under about 35 s (MEDIUM-2).
-- **`web/e2e/link.ts:33-39`.** A stream is recorded only if the whole request head arrives in one TCP chunk. Otherwise `resumed.length &gt; 0` fails. This is a false failure, not a false pass.
+- **`web/e2e/link.ts:33-39`.** A stream is recorded only if the whole request head arrives in one TCP chunk. Otherwise `resumed.length > 0` fails. This is a false failure, not a false pass.
 - **`web/lib/contract.test.ts:16-22` with `web/lib/api.ts:65-85`.** The test holds the hand-kept `usedFields` list against the contract, not the interfaces the pages use. A field added to `Worker` but not to the list passes. `Envelope`'s fields are not held against `event.schema.json` at all.
 - **`internal/webui/webui_test.go:264-271`.** `TestTheBuiltConsole` is the only Go check of real Next.js output and is skipped without `dist`. CI's Linux job builds `dist` first, so it runs there. It does not run on the macOS job or in a plain `go test`.
 

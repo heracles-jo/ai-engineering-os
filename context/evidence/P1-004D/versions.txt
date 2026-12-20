@@ -1,0 +1,25 @@
+$ uname -sm
+Darwin arm64
+$ go version
+go version go1.27.5 darwin/arm64
+$ node --version
+v26.15.1
+$ pnpm --version
+12.30.1
+$ (cd web && pnpm exec playwright --version)
+Version 1.66.1
+$ (cd web && pnpm exec playwright install --dry-run chromium)
+Chrome for Testing 161.0.8219.4 (playwright chromium v1260)
+
+FFmpeg (playwright ffmpeg v1013)
+
+Chrome Headless Shell 161.0.8219.4 (playwright chromium-headless-shell v1260)
+
+$ (cd web && pnpm ls --depth 0)
+├── @tanstack/react-query@5.108.9
+├── @playwright/test@1.66.1
+└── vitest@5.1.2
+$ gitleaks version
+8.30.1
+$ docker --version
+Docker version 29.6.2, build dfc4efb
