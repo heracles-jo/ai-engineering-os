@@ -10,7 +10,6 @@ function harness() {
   const reads: string[] = [];
   const shown: ActivityItem[] = [];
   const states: string[] = [];
-  let signedOut = 0;
   let returned = 0;
   presence.onReturn(() => returned++);
   const deps = {
@@ -19,11 +18,10 @@ function harness() {
     deferred: () => presence.defer(),
     show: (item: ActivityItem) => shown.push(item),
     state: (s: string) => states.push(s),
-    signedOut: () => signedOut++,
   };
   const receive = receiver(deps, "t");
   const tick = refresher(deps);
-  return { world, presence, reads, shown, states, receive, tick, signedOut: () => signedOut, returned: () => returned };
+  return { world, presence, reads, shown, states, receive, tick, returned: () => returned };
 }
 
 const event = (id: string, type: string): StreamMessage => ({
@@ -245,13 +243,12 @@ describe("what the console does with the stream", () => {
     expect(h.shown.map((i) => i.kind)).toEqual(["resync"]);
   });
 
-  it("passes the state on, and the end of the session once", () => {
+  it("passes the state on, and reads nothing for it", () => {
     const h = harness();
     h.receive({ kind: "state", state: "connecting" });
     h.receive({ kind: "state", state: "live" });
-    expect(h.signedOut()).toBe(0);
     h.receive({ kind: "state", state: "signed-out" });
     expect(h.states).toEqual(["connecting", "live", "signed-out"]);
-    expect(h.signedOut()).toBe(1);
+    expect(h.reads).toEqual([]);
   });
 });

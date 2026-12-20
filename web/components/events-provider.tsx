@@ -1,12 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, type ReactNode } from "react";
 
-import { notSession, sessionKey, usePresence, useSessionCheck } from "@/app/providers";
-import { api } from "@/lib/api";
+import { notSession, sessionKey, useDoubt, usePresence, useSessionWatch } from "@/app/providers";
+import { api, type Session } from "@/lib/api";
 import { browserSource, EventStream, type StreamState } from "@/lib/events";
-import { receiver, refresher, refreshEveryMs, refreshing, type ActivityItem, type LiveDeps, type Wide } from "@/lib/live";
+import { reader, receiver, refresher, refreshEveryMs, refreshing, type ActivityItem, type LiveDeps, type Wide } from "@/lib/live";
 
 export type { ActivityItem };
 
@@ -51,8 +51,22 @@ const everything = { predicate: notSession };
 export function EventsProvider({ tenantId, children }: { tenantId: string; children: ReactNode }) {
   const client = useQueryClient();
   const presence = usePresence();
-  const { wonder } = useSessionCheck();
+  const watch = useSessionWatch();
+  const doubt = useDoubt();
   const [live, dispatch] = useReducer(reduce, initial);
+  // What reads everything again, under the rule for every reading the
+  // console does on its own. Set while the stream is held open.
+  const reread = useRef<() => void>(() => {});
+  const was = useRef(doubt);
+  useEffect(() => {
+    // The doubt about the session is over. If these are still the pages
+    // of its tenant, what they were reading when it came up, and what
+    // they were asked to read while it lasted, is read now. (If they are
+    // not, they are about to be taken down: nothing is read for them.)
+    const over = doubt === "none" && was.current !== "none";
+    was.current = doubt;
+    if (over && client.getQueryData<Session | null>(sessionKey)?.tenant.id === tenantId) reread.current();
+  }, [client, doubt, tenantId]);
 
   useEffect(() => {
     const filter = (scope: Wide) => (scope === "workers" ? workers : everything);
@@ -82,22 +96,29 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
       read: (scope, now) => {
         if (scope === "session") {
           // Asked now, or when somebody is back (lib/doubt.ts).
-          wonder();
+          watch.wonder();
           return;
         }
-        if (now) queue.ask(scope);
+        // While the session is in doubt nothing is read for these pages:
+        // the cookie may be another tenant's. It is read when the doubt
+        // is over (above).
+        if (now && watch.sure()) queue.ask(scope);
         else old(scope);
       },
       deferred: behind,
       show: (item) => dispatch({ type: "add", item }),
       state: (state) => dispatch({ type: "state", state }),
-      signedOut: () => client.setQueryData(sessionKey, null),
     };
+    reread.current = () => reader(deps)("all");
     const stream = new EventStream("/v1/events", receiver(deps, tenantId), {
       source: browserSource,
-      // Asked only when the stream was refused: is the session over?
+      // Asked only when the stream was refused: is the session over? It
+      // is asked through the session's own query: the answer is where
+      // the console has its session from (no session: it goes to sign
+      // in), and it is given up like any other when another tab says
+      // the session changed. No answer: the stream goes on trying.
       signedIn: () =>
-        api.session().then(
+        client.fetchQuery({ queryKey: sessionKey, queryFn: () => api.session(), staleTime: 0, gcTime: Infinity }).then(
           (session) => session !== null,
           () => true,
         ),
@@ -107,19 +128,22 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
     });
     const offReturn = presence.onReturn(() => {
       dispatch({ type: "behind", behind: false });
-      void client.invalidateQueries({ predicate: notSession });
+      // The session is asked about first (app/providers.tsx). While it is
+      // in doubt the pages wait for its answer (above).
+      if (watch.sure()) queue.ask("all");
     });
     const offInput = presence.onInput(() => stream.wake());
     const tick = window.setInterval(refresher(deps), refreshEveryMs);
     stream.open();
     return () => {
       window.clearInterval(tick);
+      reread.current = () => {};
       queue.stop();
       offReturn();
       offInput();
       stream.close();
     };
-  }, [client, presence, tenantId, wonder]);
+  }, [client, presence, tenantId, watch]);
 
   return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
 }

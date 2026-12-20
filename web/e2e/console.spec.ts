@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { expect, request, test, type APIRequestContext, type BrowserContext, type Page, type Response } from "@playwright/test";
+import { expect, request, test, type APIRequestContext, type BrowserContext, type Page, type Request, type Response } from "@playwright/test";
 
 import { Link } from "./link";
 
@@ -417,6 +417,12 @@ test("what was being read when the stream began is read again, and the older ans
     await streamHeld;
     await route.continue();
   });
+  const cut: string[] = [];
+  const noteCut = (r: Request) => {
+    const path = new URL(r.url()).pathname;
+    if (path === "/v1/workers") cut.push(path);
+  };
+  page.on("requestfailed", noteCut);
   const opened = Date.now();
   await page.goto("/overview");
   await listTaken;
@@ -433,7 +439,10 @@ test("what was being read when the stream began is read again, and the older ans
   // It was the stream that had it read, and not the reading the page
   // makes every half minute: that one was not due yet.
   expect(Date.now() - opened).toBeLessThan(25_000);
-  // The older answer arrives last. It is not shown.
+  // The reading that was under way was given up: its request was cut.
+  // Its answer, let go now, has nowhere to arrive.
+  expect(cut).toEqual(["/v1/workers"]);
+  page.off("requestfailed", noteCut);
   releaseList();
   await page.waitForTimeout(1_000);
   await expect(page.getByTestId("count-connected")).toHaveText("1");
@@ -458,6 +467,58 @@ test("another tenant is another console: nothing of the first is shown in it", a
   await other.goto("/workers");
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
   await expect(other.getByLabel("Worker 이름")).toBeEnabled();
+  await expect(other.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
+  // The other tab is told that the session changed when nothing did (the
+  // word carries nothing: this is all another tab ever says). It asks
+  // about its session, finds it as it was, reads its pages again, and
+  // goes on with the stream it had: a doubt that comes and goes does not
+  // start the stream anew, which would lose its place.
+  const streams: string[] = [];
+  const sessions: string[] = [];
+  const lists: string[] = [];
+  const noteRequest = (r: Request) => {
+    const path = new URL(r.url()).pathname;
+    if (path === "/v1/events") streams.push(path);
+    if (path === "/v1/session") sessions.push(path);
+    if (path === "/v1/workers") lists.push(path);
+  };
+  other.on("request", noteRequest);
+  let find = () => {};
+  const unfound = new Promise<void>((resolve) => (find = resolve));
+  await other.route("**/v1/session", async (route) => {
+    await unfound;
+    await route.continue();
+  });
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel("aeos-session");
+    channel.postMessage("changed");
+    channel.close();
+  });
+  await expect.poll(() => sessions.length).toBe(1);
+  await expect(other.getByTestId("session-unsure")).toBeVisible();
+  // While its session is in doubt the tab reads nothing, whatever
+  // happens: the Worker (which was stopped) connects, and the tab, which
+  // reads its list at such an event, does not.
+  lists.length = 0;
+  startWorker();
+  await connected(true);
+  await other.waitForTimeout(1_500);
+  expect(lists).toEqual([]);
+  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "offline");
+  // The session answers as it was: now the tab reads, and shows it.
+  find();
+  await expect(other.getByTestId("session-unsure")).toHaveCount(0);
+  await expect.poll(() => lists.length).toBeGreaterThan(0);
+  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "connected");
+  await other.unroute("**/v1/session");
+  await stopWorker();
+  await connected(false);
+  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
+  await expect(other.getByLabel("Worker 이름")).toBeEnabled();
+  await other.waitForTimeout(1_000);
+  other.off("request", noteRequest);
+  expect(streams).toEqual([]);
+  await expect(other.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
   // What the other tab will be told about its session is held back.
   let answer = () => {};
   const unanswered = new Promise<void>((resolve) => (answer = resolve));
@@ -499,6 +560,14 @@ test("another tenant is another console: nothing of the first is shown in it", a
   await expect(other.getByLabel("Worker 이름")).toBeDisabled();
   await expect(other.getByRole("button", { name: "등록 code 만들기" })).toBeDisabled();
   await expect(other.getByRole("button", { name: "로그아웃" })).toBeDisabled();
+  // No link of it can be followed either: a click where the link is goes
+  // nowhere.
+  await expect(other.locator("fieldset[inert]")).toHaveCount(1);
+  const link = await other.getByRole("navigation").getByRole("link", { name: "개요" }).boundingBox();
+  expect(link).not.toBeNull();
+  await other.mouse.click(link!.x + link!.width / 2, link!.y + link!.height / 2);
+  await other.waitForTimeout(500);
+  expect(new URL(other.url()).pathname).toBe("/workers");
   // Its session answers. Nobody touched the tab: it is in the new tenant
   // too, shows that tenant's data under that tenant's name, and can be
   // used again.
@@ -557,6 +626,11 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   await expect(window.getByTestId("activity-gap")).toHaveCount(1);
   await expect(window.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
   await expect(window.getByTestId("behind")).toBeVisible();
+  // A stream that began again is a reason to ask about the session. For
+  // a window nobody is at the question waits, and until it is answered
+  // nothing in the window can be used.
+  await expect(window.getByTestId("session-unsure")).toHaveAttribute("data-doubt", "asking");
+  await expect(window.getByRole("button", { name: "로그아웃" })).toBeDisabled();
   await stopWorker();
   // The event arrives all the same: the stream is not a use of the
   // session. The state is not read: that would be one.
@@ -566,10 +640,25 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   expect(reads).toEqual([]);
   await expect(window.getByTestId("count-connected")).toHaveText("1");
 
-  // Somebody is back: it is read at once.
-  await window.getByRole("heading", { name: "개요", level: 1 }).click();
+  // Somebody is back (a click anywhere in the window): the session is
+  // asked about first, and once it has answered the state is read.
+  let tell = () => {};
+  const untold = new Promise<void>((resolve) => (tell = resolve));
+  await window.route("**/v1/session", async (route) => {
+    await untold;
+    await route.continue();
+  });
+  await window.mouse.click(20, 20);
+  await expect.poll(() => reads).toEqual(["/v1/session"]);
+  await window.waitForTimeout(1_000);
+  expect(reads).toEqual(["/v1/session"]);
+  await expect(window.getByTestId("count-connected")).toHaveText("1");
+  tell();
   await expect(window.getByTestId("count-connected")).toHaveText("0");
   await expect(window.getByTestId("behind")).toHaveCount(0);
+  await expect(window.getByTestId("session-unsure")).toHaveCount(0);
+  await expect(window.getByRole("button", { name: "로그아웃" })).toBeEnabled();
+  expect(reads[0]).toBe("/v1/session");
   expect(reads).toContain("/v1/workers");
   await idle.close();
   startWorker();

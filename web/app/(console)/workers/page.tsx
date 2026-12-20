@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { useDoubt } from "@/app/providers";
 import { fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
 import { formatDate, formatDateTime } from "@/components/format";
@@ -262,6 +263,7 @@ function Enroll() {
 function Workers({ session }: { session: Session }) {
   const workers = useWorkers(session);
   const [target, setTarget] = useState<Revocation | null>(null);
+  const unsure = useDoubt() !== "none";
   const list = workers.data?.items ?? [];
   return (
     <>
@@ -289,7 +291,10 @@ function Workers({ session }: { session: Session }) {
         ) : null}
       </div>
       <Enroll />
-      <RevokeDialog target={target} session={session} onClose={() => setTarget(null)} />
+      {/* A revocation that was being confirmed is put away when the session
+          comes into doubt: it was for a Worker of the session that was, and
+          the open dialog would stand in front of everything else. */}
+      <RevokeDialog target={unsure ? null : target} session={session} onClose={() => setTarget(null)} />
     </>
   );
 }

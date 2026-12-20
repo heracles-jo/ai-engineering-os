@@ -118,6 +118,20 @@ const maxWorkerPages = 20;
 // waiting for ever on a connection that hangs.
 export const requestLimitMs = 30_000;
 
+// either is a signal that fires when one of the two does. given is the
+// one of whoever asked, if there is one.
+export function either(given: AbortSignal | undefined, limit: AbortSignal): AbortSignal {
+  if (!given) return limit;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([given, limit]);
+  // A browser without AbortSignal.any.
+  const both = new AbortController();
+  const fire = () => both.abort();
+  if (given.aborted || limit.aborted) fire();
+  given.addEventListener("abort", fire, { once: true });
+  limit.addEventListener("abort", fire, { once: true });
+  return both.signal;
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -129,7 +143,8 @@ async function request<T>(
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  const limit = AbortSignal.timeout(requestLimitMs);
+  // The call ends at its limit, or when whoever asked gives it up.
+  const signal = either(options.signal, AbortSignal.timeout(requestLimitMs));
   let res: Response;
   try {
     res = await (options.fetch ?? fetch)(path, {
@@ -139,8 +154,7 @@ async function request<T>(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      // The call ends at its limit, or when whoever asked gives it up.
-      signal: options.signal ? AbortSignal.any([options.signal, limit]) : limit,
+      signal,
     });
   } catch {
     throw new ApiError(0, "unreachable", "The server could not be reached.");
@@ -211,8 +225,8 @@ export const api = {
   signOut(f?: Fetch) {
     return request<void>("POST", "/v1/auth/logout", { fetch: f });
   },
-  tenants(f?: Fetch) {
-    return request<{ items: Tenant[] }>("GET", "/v1/tenants", { fetch: f });
+  tenants(f?: Fetch, signal?: AbortSignal) {
+    return request<{ items: Tenant[] }>("GET", "/v1/tenants", { fetch: f, signal });
   },
   switchTenant(id: string, f?: Fetch) {
     return request<Session>("PUT", `/v1/session/tenant/${encodeURIComponent(id)}`, { fetch: f });

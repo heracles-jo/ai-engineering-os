@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { api, ApiError, isSessionMoved, isUnauthenticated } from "./api";
+import { api, ApiError, either, isSessionMoved, isUnauthenticated } from "./api";
 
 interface Call {
   url: string;
@@ -88,6 +88,32 @@ describe("the API client", () => {
     const part = await api.allWorkers(endless.f);
     expect([part.items.length, part.more]).toEqual([20, true]);
     expect(endless.calls).toHaveLength(20);
+  });
+
+  it("has a signal for two that fires when either does, with or without the browser's own", () => {
+    const any = AbortSignal.any;
+    for (const own of [true, false]) {
+      // A browser that has no AbortSignal.any.
+      if (!own) (AbortSignal as { any?: unknown }).any = undefined;
+      try {
+        const limit = new AbortController();
+        expect(either(undefined, limit.signal)).toBe(limit.signal);
+        for (const which of ["given", "limit"] as const) {
+          const given = new AbortController();
+          const other = new AbortController();
+          const both = either(given.signal, other.signal);
+          expect(both.aborted, `${own} ${which}`).toBe(false);
+          (which === "given" ? given : other).abort();
+          expect(both.aborted, `${own} ${which}`).toBe(true);
+        }
+        const gone = new AbortController();
+        gone.abort();
+        expect(either(gone.signal, limit.signal).aborted).toBe(true);
+        expect(either(new AbortController().signal, AbortSignal.abort()).aborted).toBe(true);
+      } finally {
+        AbortSignal.any = any;
+      }
+    }
   });
 
   it("asks for no further page of a list once the reading is given up", async () => {

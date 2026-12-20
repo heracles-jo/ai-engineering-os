@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { useSessionCheck, useTabs } from "@/app/providers";
+import { useDoubt, useSessionWatch, useTabs } from "@/app/providers";
 import { ErrorNote } from "@/components/error-note";
 import { useLive } from "@/components/events-provider";
 import { setSession } from "@/components/session";
@@ -53,13 +53,14 @@ function Behind() {
 // Shown while the session is in doubt (app/providers.tsx). It stands
 // outside what is disabled: asking again must stay possible.
 function Unsure() {
-  const { doubt, check } = useSessionCheck();
+  const doubt = useDoubt();
+  const watch = useSessionWatch();
   if (doubt === "none") return null;
   return (
     <div role="status" data-testid="session-unsure" data-doubt={doubt} className="flex flex-wrap items-center gap-3 border-b border-amber-300 bg-amber-50 px-6 py-2 text-sm text-amber-900">
       <p>{doubt === "failed" ? m.shell.unsureFailed : m.shell.unsure}</p>
       {doubt === "failed" ? (
-        <button type="button" className="rounded border border-amber-400 bg-white px-3 py-1 text-sm" onClick={check}>
+        <button type="button" className="rounded border border-amber-400 bg-white px-3 py-1 text-sm" onClick={() => watch.returned()}>
           {m.common.retry}
         </button>
       ) : null}
@@ -70,7 +71,7 @@ function Unsure() {
 function TenantSwitcher({ session }: { session: Session }) {
   const client = useQueryClient();
   const tabs = useTabs();
-  const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api.tenants() });
+  const tenants = useQuery({ queryKey: ["tenants"], queryFn: ({ signal }) => api.tenants(undefined, signal) });
   const change = useMutation({
     mutationFn: async (id: string) => {
       // What is in flight was asked with the cookie this replaces: the
@@ -114,7 +115,7 @@ export function Shell({ session, children }: { session: Session; children: React
   const router = useRouter();
   const client = useQueryClient();
   const tabs = useTabs();
-  const { doubt } = useSessionCheck();
+  const unsure = useDoubt() !== "none";
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
     onSuccess: async () => {
@@ -128,9 +129,9 @@ export function Shell({ session, children }: { session: Session; children: React
         {m.shell.skip}
       </a>
       <Unsure />
-      {/* Every control of the console is in here: while the session is in
-          doubt none of them can be used. */}
-      <fieldset disabled={doubt !== "none"} className="m-0 min-w-0 border-0 p-0">
+      {/* Everything of the console is in here: while the session is in
+          doubt no control of it can be used and no link followed. */}
+      <fieldset disabled={unsure} inert={unsure} aria-label={m.shell.console} className="m-0 min-w-0 border-0 p-0">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-x-8 gap-y-3 px-6 py-3">
           <p className="pb-1 text-base font-semibold">{m.product}</p>

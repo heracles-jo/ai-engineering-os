@@ -30,6 +30,11 @@ export class SessionDoubt {
 
   constructor(private readonly deps: DoubtDeps) {}
 
+  // sure: is the session taken for what this tab knows of it?
+  sure(): boolean {
+    return this.doubt === "none";
+  }
+
   private set(doubt: Doubt): void {
     if (this.doubt === doubt) return;
     this.doubt = doubt;

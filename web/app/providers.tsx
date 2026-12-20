@@ -1,7 +1,7 @@
 "use client";
 
-import { isCancelledError, MutationCache, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isCancelledError, MutationCache, notifyManager, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { ApiError, isSessionMoved, isUnauthenticated } from "@/lib/api";
 import { SessionDoubt, type Doubt } from "@/lib/doubt";
@@ -20,19 +20,21 @@ export function usePresence(): Presence {
   return presence;
 }
 
-export interface SessionCheck {
-  // Whether the session is in doubt (lib/doubt.ts).
-  doubt: Doubt;
-  // check asks about the session anew.
-  check(): void;
-  // wonder is for what gives a reason to think the session changed.
-  wonder(): void;
+// Whether the session is in doubt (lib/doubt.ts), and the one that keeps
+// track of it. Two contexts: the first changes, the second never does,
+// so that what holds the stream of events open is not started anew when
+// the doubt comes and goes.
+const DoubtContext = createContext<Doubt>("none");
+const WatchContext = createContext<SessionDoubt | null>(null);
+
+export function useDoubt(): Doubt {
+  return useContext(DoubtContext);
 }
 
-const CheckContext = createContext<SessionCheck>({ doubt: "none", check: () => {}, wonder: () => {} });
-
-export function useSessionCheck(): SessionCheck {
-  return useContext(CheckContext);
+export function useSessionWatch(): SessionDoubt {
+  const watch = useContext(WatchContext);
+  if (!watch) throw new Error("useSessionWatch outside Providers");
+  return watch;
 }
 
 export function useTabs(): Tabs {
@@ -47,7 +49,8 @@ function makeClient(): QueryClient {
   // tenant than the page asked for says the session has moved. Either
   // way the session is asked again: it says what is so.
   const unauthenticated = (err: unknown) => {
-    if (isUnauthenticated(err) || isSessionMoved(err)) void client.invalidateQueries({ queryKey: sessionKey });
+    // An answer about the session that is on its way is the answer.
+    if (isUnauthenticated(err) || isSessionMoved(err)) void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: false });
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: unauthenticated }),
@@ -97,26 +100,23 @@ export function Providers({ children }: { children: ReactNode }) {
     () =>
       // What becomes of a question about the session, whoever put it: an
       // answer ends the doubt, and so does what this tab itself makes of
-      // the session (components/session.ts).
+      // the session (components/session.ts). Every question goes through
+      // this one query, so that being told of a change (lib/doubt.ts,
+      // told) can give up every answer that was asked for before it.
       client.getQueryCache().subscribe((event) => {
         if (event.type !== "updated" || event.query.queryKey[0] !== sessionKey[0]) return;
         const action = event.action;
-        if (action.type === "fetch") watch.asking();
-        else if (action.type === "success") watch.answered();
-        else if (action.type === "error" && !isCancelledError(action.error)) watch.failed();
+        // Said together with what the pages hear of the same answer, so
+        // that the doubt does not end one rendering before the pages
+        // have the session it ended with.
+        notifyManager.schedule(() => {
+          if (action.type === "fetch") watch.asking();
+          else if (action.type === "success") watch.answered();
+          else if (action.type === "error" && !isCancelledError(action.error)) watch.failed();
+        });
       }),
     [client, watch],
   );
-  const was = useRef<Doubt>("none");
-  useEffect(() => {
-    // What the pages were reading when the doubt came up was given up.
-    // The session has answered: the pages, by now those of the session
-    // that is, read again.
-    if (doubt === "none" && was.current !== "none" && client.getQueryData(sessionKey)) {
-      void client.invalidateQueries({ predicate: notSession });
-    }
-    was.current = doubt;
-  }, [client, doubt]);
   useEffect(() => {
     const input = () => presence.input();
     const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
@@ -136,12 +136,13 @@ export function Providers({ children }: { children: ReactNode }) {
       offReturn();
     };
   }, [presence, tabs, watch]);
-  const sessionCheck = useMemo(() => ({ doubt, check: () => watch.returned(), wonder: () => watch.wonder() }), [doubt, watch]);
   return (
     <QueryClientProvider client={client}>
       <PresenceContext.Provider value={presence}>
         <TabsContext.Provider value={tabs}>
-          <CheckContext.Provider value={sessionCheck}>{children}</CheckContext.Provider>
+          <WatchContext.Provider value={watch}>
+            <DoubtContext.Provider value={doubt}>{children}</DoubtContext.Provider>
+          </WatchContext.Provider>
         </TabsContext.Provider>
       </PresenceContext.Provider>
     </QueryClientProvider>

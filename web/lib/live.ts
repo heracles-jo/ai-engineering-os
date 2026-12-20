@@ -25,7 +25,6 @@ export interface LiveDeps {
   deferred(): void;
   show(item: ActivityItem): void;
   state(state: StreamState): void;
-  signedOut(): void;
 }
 
 export type Reading = Pick<LiveDeps, "present" | "read" | "deferred">;
@@ -126,8 +125,10 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
   return (message) => {
     switch (message.kind) {
       case "state":
+        // That the session is over is not taken from here: the stream
+        // found it out by asking about the session, and that answer is
+        // where the console has it from (components/events-provider.tsx).
         deps.state(message.state);
-        if (message.state === "signed-out") deps.signedOut();
         return;
       case "ready":
         // Whatever was read before this may be older than the stream.

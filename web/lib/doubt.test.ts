@@ -19,7 +19,9 @@ function harness(present = true) {
 describe("a session that may have changed", () => {
   it("is in doubt from the moment another tab says so until it has answered", () => {
     const h = harness();
+    expect(h.doubt.sure()).toBe(true);
     h.doubt.told();
+    expect(h.doubt.sure()).toBe(false);
     expect(h.shown).toEqual(["asking"]);
     // What was under way is given up before the session is asked about
     // anew: an answer already on its way was to the cookie that is gone.
@@ -51,12 +53,14 @@ describe("a session that may have changed", () => {
     h.doubt.told();
     h.doubt.failed();
     expect(h.shown).toEqual(["asking", "failed"]);
+    expect(h.doubt.sure()).toBe(false);
     // Asked again.
     h.doubt.returned();
     h.doubt.asking();
     expect(h.shown).toEqual(["asking", "failed", "asking"]);
     h.doubt.answered();
     expect(h.shown.at(-1)).toBe("none");
+    expect(h.doubt.sure()).toBe(true);
   });
 
   it("is asked about, with no doubt, when the stream gives a reason and somebody is there", () => {
