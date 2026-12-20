@@ -1,0 +1,64 @@
+# 개발 방식 전환 gate (Development Transition Gate)
+
+- 근거: [ADR-020](adr/ADR-020.md), POL-029 · 상태: **조건 열 개 모두 NOT_RUN.** P3가 끝날 때 검증한다.
+- 이 gate는 기존 P3 gate([ROADMAP](ROADMAP.md))를 대신하지 않는다. 둘 다 통과해야 한다.
+
+## 무엇을 정하는가
+
+P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하고 사용자가 P4 진입을 승인하면, AI Engineering OS 자신을 관리 대상 project로 등록하고(P4-000) 그 뒤의 개발을 내부 Orchestrator와 여러 provider로 한다([Multi-AI 개발 정책](MULTI_AI_DEVELOPMENT_POLICY.md), [자체 개발 runbook](SELF_DEVELOPMENT_RUNBOOK.md)).
+
+## 조건
+
+| ID | 조건 | 무엇으로 증명하는가 | Task | 정책·명세 |
+|---|---|---|---|---|
+| TG-01 | Claude Code 실제 연동 | 승인된 surface로 Orchestrator가 task를 시작·중단하고 결과와 오류를 받은 실행 기록. P2의 아홉 항목(아래) 결과 | P2-002, P3-006 | POL-005, POL-012, RUNTIME |
+| TG-02 | Codex 실제 연동 | 같은 것, Codex로 | P2-003, P3-006 | POL-005, POL-012, RUNTIME |
+| TG-03 | 여러 provider의 협업 실행 | 한 workflow 안에서 서로 다른 provider 둘 이상이 각자 task를 끝낸 기록(Decision, attempt, 결과) | P3-006 | POL-006, POL-010, ORCHESTRATION |
+| TG-04 | 서로 다른 provider 사이의 작업 인계 | 한 provider가 checkpoint를 남기고 다른 provider가 그 지점에서 이어 끝낸 기록. 같은 부작용이 두 번 일어나지 않았다는 확인 | P3-003, P3-006 | POL-018, CONTINUITY |
+| TG-05 | Cross-model code review | 구현한 provider와 다른 provider가 diff와 명세만 보고 낸 판정과, 결함을 고친 뒤 같은 reviewer가 닫은 기록 | P3-004, P3-006 | POL-016, EVALUATION, SDLC |
+| TG-06 | 독립 Git worktree의 병렬 작업 | task 둘 이상이 각자의 worktree에서 동시에 진행되어 서로의 파일을 건드리지 않았고, 경로·symlink 탈출이 거부된 기록 | P3-003, P3-006 | POL-007, SDLC |
+| TG-07 | 외부 CI 연동 | Orchestrator가 만든 PR에서 외부 CI가 돌고, 그 결과가 merge 판단에 쓰인 기록(실패한 CI가 merge를 막는 것 포함) | P3-007 | POL-021, SDLC |
+| TG-08 | 실패 복구와 rollback | Worker 종료, provider 오류, 예산 소진을 주입했을 때의 복구 기록과, merge된 변경을 되돌린 기록 | P3-005, P3-007 | POL-018, POL-025, CONTINUITY |
+| TG-09 | 기존 보안·비용 정책 준수 | 아래 "TG-09의 확인 항목" 전부 | P3-005, P3-007 | POL-005, POL-011, POL-019, POL-020, SECURITY |
+| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, 전환 보고서 | P3-007 | POL-027, POL-029, EVOLUTION |
+
+### provider마다 P2에서 검증하는 아홉 항목 (TG-01, TG-02의 바탕)
+
+인증 · 세션 관리 · 작업 실행 · 작업 중단 · 결과 수집 · 오류 처리 · 사용량과 비용을 확인할 수 있는 범위 · 자동화 지원 여부 · 작업 인계 가능 범위.
+
+항목마다 결과는 `지원(확인함)`, `지원하지 않음`, `확인하지 못함` 가운데 하나다. `확인하지 못함`은 지원으로 치지 않는다. 공식적으로 지원되지 않는 자동화 방식은 쓰지 않는다: 지원하지 않는 항목은 그 provider의 한계로 적는다. 세 번째 provider(ADR-005의 Antigravity CLI, [ADR-020](adr/ADR-020.md) C1)도 같은 아홉 항목으로 검증하지만 TG-01·TG-02처럼 필수 조건은 아니다.
+
+### TG-09의 확인 항목
+
+- 자격증명: provider의 OAuth 원문과 API key가 중앙 저장소·log·Git·prompt에 없다. 제품이 로그인을 대신하거나 중계하지 않는다(POL-005, ADR-002).
+- 실행 surface: 쓰인 surface가 전부 공식 문서로 확인되고 사용자가 승인한 것이다. PTY로 무인 호출을 우회하지 않았다([ADR-020](adr/ADR-020.md) C2).
+- 비용: 검증에 든 비용이 승인된 예산 안이고, 알 수 없는 비용은 알 수 없다고 적혀 있다. 인증·과금 경로가 자동으로 바뀐 적이 없다(POL-020).
+- 격리: 자체 개발 worktree에서 운영 중인 Control Plane의 자격증명·설정·DB에 닿을 수 없다(EVOLUTION 명세).
+- 승인: high risk 작업이 승인 없이 실행되지 않았다(POL-011). 변경을 만든 agent가 그 변경을 승인한 적이 없다.
+- gate 보호: agent가 정책 gate, quota, 감사 기록, release 검증을 고칠 수 없다(EVOLUTION 명세, POL-027).
+- 원격 저장소의 보호 규칙: `main`에 필수 CI와 필수 리뷰가 GitHub에서 강제된다(SDLC 명세, [ADR-020](adr/ADR-020.md) C5). 켜는 것은 사용자다.
+
+## 증거 규칙
+
+- **실제 실행만 증거다.** mock·fake adapter의 통과는 계약 test의 증거이고, 실제 provider 연동의 증거가 아니다. mock만으로 TG-01–TG-05를 채웠다고 적지 않는다.
+- 증거마다 적는다: 실행한 명령, provider와 CLI의 version, 인증의 종류(값이 아니라 종류), 실행한 시각, 결과, 든 비용(알 수 없으면 그렇게), 남은 한계. 실패한 실행도 지우지 않고 남긴다.
+- 실제 provider를 부르는 검증은 사용자가 로그인해 두고 승인한 범위에서만 한다(RUNTIME 명세: 실제 smoke는 사용자가 따로 실행하거나 승인한다).
+- 증거는 `context/evidence/<task>/`에 두고 이 문서의 표에서 건다. 비밀값과 token 모양의 문자열은 두지 않는다.
+- 조건의 상태는 `NOT_RUN`, `PARTIAL`(무엇이 남았는지 적는다), `PASSED`, `FAILED`, `BLOCKED`(무엇이 막는지와 푸는 방법을 적는다) 가운데 하나다. 자체 검증과 독립 검증을 구분해 적는다.
+
+## 전환 보고서
+
+조건 열 개가 모두 `PASSED`이고 기존 P3 gate도 통과했을 때 `context/gates/P3_GATE.md`와 함께 낸다. 하나라도 아니면 내지 않고 무엇이 남았는지 보고한다.
+
+1. 조건별 판정, 증거의 위치, 검증한 주체(자체·독립).
+2. provider별 아홉 항목의 결과와 한계.
+3. 든 비용과 P4부터 예상되는 비용(두 provider 규칙 포함).
+4. 풀리지 않은 문제와 위험, [ADR-020](adr/ADR-020.md)의 C1–C6 가운데 아직 열려 있는 것.
+5. P4-000에서 할 일과 되돌리는 방법.
+6. 사용자가 정할 것.
+
+## 승인과 그 뒤
+
+- P4 진입은 사용자의 승인이다. 조건을 다 채워도 자동으로 넘어가지 않는다.
+- 승인 뒤의 첫 task는 P4-000이다. 그 전까지 자체 개발은 꺼져 있다.
+- 전환한 뒤에 조건이 깨지면(예: 필수 provider를 쓸 수 없고 대체도 안 됨) 해당 task를 BLOCKED로 두고 보고한다. 승인 없이 한 provider의 단독 개발로 돌아가지 않는다.

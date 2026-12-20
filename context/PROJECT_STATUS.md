@@ -54,4 +54,6 @@
 - 2026-12-20: **P1-004A IN_PROGRESS** (branch `agent/P1-004A-1`, base `835fc6d`). 코드는 아직 없다.
 - 2026-12-20: 사용자 지시 (운영 방식) — 개발 과정의 사용자 개입을 최소화하고 자율적으로 진행한다, 조건 아홉을 채운 PR은 기존 정책이 허용하는 범위에서 확인 없이 merge한다, 독립 리뷰는 Codex와 새 문맥의 Claude reviewer 둘 다, 이것을 AGENTS.md와 CLAUDE.md에 영구 지침으로 반영한다.
 - 2026-12-20: **OPS-001 IN_REVIEW** (branch `agent/OPS-001-1`, base `835fc6d`). [ADR-018](../docs/adr/ADR-018.md): 결정 1~3은 사용자 지시, 결정 4~6은 제안. 정책 30개와 충돌 없음. SDLC 명세가 자동 merge를 low risk로 한정하므로 migration·인증·gate 자체를 건드리는 PR은 계속 명시 승인이다. main에 GitHub 보호 규칙이 없다(ADR-018 한계 1번). 이 PR은 agent가 merge하지 않는다.
+- 2026-12-20: 사용자 지시 (개발 주체의 전환) — Evolutionary Bootstrap: P3까지 Claude Code 중심, P2·P3에서 Multi-AI 실행과 orchestration을 실제로 검증, P3 gate와 Development Transition Gate, 사용자의 P4 승인 뒤 자체 개발로 전환. 지금은 정책·계획·명세·검증 기준만 반영한다.
+- 2026-12-20: **OPS-002 IN_REVIEW** (branch `agent/OPS-002-1`, base `agent/OPS-001-1`). [ADR-020](../docs/adr/ADR-020.md), [전환 gate](../docs/DEVELOPMENT_TRANSITION.md), [Multi-AI 개발 정책](../docs/MULTI_AI_DEVELOPMENT_POLICY.md), [자체 개발 runbook](../docs/SELF_DEVELOPMENT_RUNBOOK.md), task P3-006·P3-007·P4-000. 정책 30개를 바꾸는 것은 없다. 사용자의 답이 필요한 것 여섯(ADR-020 C1–C6).
 - 다음: P1-004A의 ADR-019 초안, 구현과 검증, PR.

@@ -1,6 +1,8 @@
 # 인계 — 2026-12-20, P1-004A IN_PROGRESS
 
 ## 지금 상태
+- **개발 주체의 전환이 정해졌다 (사용자 지시 2026-12-20, [ADR-020](../docs/adr/ADR-020.md), AGENTS.md "개발 주체의 전환")**: P3까지는 Claude Code 중심으로 개발한다. P2에서 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 실제로 검증한다. P3 gate와 [전환 gate](../docs/DEVELOPMENT_TRANSITION.md)의 조건 열 개, 사용자의 P4 승인 뒤에 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다. **지금은 문서뿐이다: P2·P3·P4의 기능을 앞당겨 만들지 않는다.** 사용자의 답을 기다리는 것 여섯(ADR-020 C1–C6): 세 번째 provider(지시는 Gemini CLI, 승인된 ADR-005는 Antigravity CLI), Orchestrator가 provider를 실행할 surface(`-p` 기본 off, 구독 로그인의 무인 호출 금지와 맞닿는다), POL-027의 최초 도입 Phase, 대체 provider 표, main의 보호 규칙, "제한된 self-development"의 해석.
+- **OPS-002** (개발 주체의 전환 반영): **IN_REVIEW.** branch `agent/OPS-002-1`, base는 `agent/OPS-001-1`(`4b91749`). 문서만 바꾼다. gate 자체(AGENTS.md, CLAUDE.md, prompts/)를 바꾸는 PR이라 agent가 merge하지 않는다. `docs/TRACEABILITY.csv`는 고치지 않았다: 정책 하나에 한 줄이고 validator가 30줄을 확인한다. 이 결정은 POL-029의 구체화다.
 - **운영 방식이 바뀌었다 (사용자 지시 2026-12-20, [ADR-018](../docs/adr/ADR-018.md), AGENTS.md "운영 방식")**: 상세 설계는 묻지 않고 정해 ADR에 적는다. 멈추는 경우는 AGENTS.md의 여덟 가지다. 독립 리뷰는 Codex CLI와 새 문맥의 reviewer 둘 다다. low risk이고 조건 아홉을 채운 PR은 agent가 merge한다. **migration·인증·gate 자체를 건드리는 PR은 계속 사용자의 명시 승인이다**: 리뷰와 CI까지 마치고, 기다리는 동안 다음 task를 그 branch 위에 쌓는다. Phase 전환은 사람 승인이다.
 - **OPS-001** (운영 지침 반영): **IN_REVIEW.** branch `agent/OPS-001-1`, base `835fc6d`. 문서만 바꾼다. gate 자체를 바꾸는 PR이라 agent가 merge하지 않는다. main에 GitHub 보호 규칙이 없다는 것을 ADR-018 한계 1번에 적었다(켜는 것은 사용자의 결정).
 - main은 `835fc6d`(PR #17). main의 CI run 50605525768은 success다.

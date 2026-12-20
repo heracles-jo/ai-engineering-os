@@ -25,12 +25,17 @@ P1 진입 시 세분화([P1 계획](P1_PLAN.md)): P1-001은 A(enrollment·인증
 - P3-003: leases, worktree and checkpoint handoff
 - P3-004: independent evaluation and quality gate
 - P3-005: failure injection, self-dev permission gate
+- P3-006: Multi-AI collaboration verification (ADR-020; 서로 다른 실제 provider의 협업·인계·cross-model review·병렬 worktree, TG-01–TG-06)
+- P3-007: self-development transition readiness (ADR-020; 외부 CI, 실패 복구와 rollback, 정책 준수 확인, 대체 provider 표, 전환 보고서, TG-07–TG-10)
 ## P4
+- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate·사용자 승인 뒤. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
 - P4-001: source inventory and metadata/consent
 - P4-002: semantic/episodic/procedural memory and provenance
 - P4-003: commercial embeddings + Qdrant adapter
 - P4-004: Neo4j + ontology/wiki projection
 - P4-005: retrieval and deletion/stale source tests
+
+ADR-020으로 더한 task: P3-006, P3-007, P4-000([전환 gate](DEVELOPMENT_TRANSITION.md)). P4-000 뒤의 task는 [자체 개발 runbook](SELF_DEVELOPMENT_RUNBOOK.md)으로 개발한다. P5-004의 "self development repo"에서 등록은 P4-000이 하고 canary·rollback은 P5-004에 남는다.
 ## P5
 - P5-001: requirements-to-test linkage and project workflow
 - P5-002: GitHub/GitLab PR and protection policy
