@@ -5,7 +5,8 @@
 // versioned configuration (P1-002) and the stream of events (P1-004A). The Worker stream is not here: it is gRPC on its own listener
 // (internal/gateway, P1-001B). Every other /v1 path
 // answers 401 without a session and 404 with one: an operation that is not
-// implemented is absent, not half present.
+// implemented is absent, not half present. Paths outside /v1 and the probes
+// are the console's (internal/webui, P1-004D), when the router is given one.
 package controlplane
 
 import (
@@ -73,6 +74,9 @@ type Options struct {
 	Logger *slog.Logger
 	// CookieSecure marks the session cookie Secure. See CookiePolicy.
 	CookieSecure bool
+	// UI serves the console (internal/webui): every path that is not the
+	// API's or a probe's. Without it those paths are absent.
+	UI http.Handler
 }
 
 type statusResponse struct {
@@ -104,6 +108,11 @@ func NewRouter(o Options) http.Handler {
 	}
 
 	r := chi.NewRouter()
+	if o.UI != nil {
+		// What no route below takes is the console's: its pages and files.
+		// Nothing under /v1 gets here: /v1 answers every path itself.
+		r.NotFound(o.UI.ServeHTTP)
+	}
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
 	r.Get("/readyz", h.ready)
 	r.Route("/v1", func(r chi.Router) {

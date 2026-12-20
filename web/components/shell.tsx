@@ -1,0 +1,155 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { sessionKey } from "@/app/providers";
+import { ErrorNote } from "@/components/error-note";
+import { useLive } from "@/components/events-provider";
+import { api, type Session } from "@/lib/api";
+import { m } from "@/lib/messages";
+
+const nav = [
+  { href: "/overview", label: m.nav.overview },
+  { href: "/workers", label: m.nav.workers },
+] as const;
+
+const streamColor: Record<string, string> = {
+  live: "bg-emerald-500",
+  connecting: "bg-amber-500",
+  reconnecting: "bg-amber-500",
+  closed: "bg-slate-400",
+  "signed-out": "bg-slate-400",
+};
+
+function StreamStatus() {
+  const { stream } = useLive();
+  return (
+    <p className="flex items-center gap-2 text-sm text-slate-700" aria-live="polite" data-testid="stream-status" data-state={stream}>
+      <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${streamColor[stream] ?? "bg-slate-400"}`} />
+      <span>
+        {m.stream.label}: {m.stream[stream] ?? stream}
+      </span>
+    </p>
+  );
+}
+
+// Shown when something changed while nobody was at the console: what is
+// on the page was not read again, so that an unattended tab does not keep
+// its session alive. Doing anything in the page reads it.
+function Behind() {
+  const { behind } = useLive();
+  if (!behind) return null;
+  return (
+    <p role="status" data-testid="behind" className="mb-6 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      {m.shell.behind}
+    </p>
+  );
+}
+
+function TenantSwitcher({ session }: { session: Session }) {
+  const client = useQueryClient();
+  const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api.tenants() });
+  const change = useMutation({
+    mutationFn: async (id: string) => {
+      // What is in flight was asked with the cookie this replaces.
+      await client.cancelQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+      return api.switchTenant(id);
+    },
+    onSuccess: (next) => client.setQueryData(sessionKey, next),
+  });
+  const items = tenants.data?.items ?? [];
+  const known = items.some((t) => t.id === session.tenant.id);
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="tenant" className="text-xs font-medium text-slate-600">
+        {m.shell.tenant}
+      </label>
+      <select
+        id="tenant"
+        className="rounded border border-slate-300 bg-white px-2 py-1 text-sm"
+        value={session.tenant.id}
+        disabled={change.isPending}
+        onChange={(e) => change.mutate(e.target.value)}
+      >
+        {known ? null : <option value={session.tenant.id}>{session.tenant.name}</option>}
+        {items.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name} ({m.tenantType[t.type] ?? t.type} · {m.role[t.role] ?? t.role})
+          </option>
+        ))}
+      </select>
+      {change.isPending ? <p className="text-xs text-slate-600">{m.shell.switching}</p> : null}
+      <ErrorNote error={change.error ?? tenants.error} />
+    </div>
+  );
+}
+
+export function Shell({ session, children }: { session: Session; children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const client = useQueryClient();
+  const signOut = useMutation({
+    mutationFn: () => api.signOut(),
+    onSuccess: () => {
+      client.setQueryData(sessionKey, null);
+      router.replace("/login");
+    },
+  });
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">
+        {m.shell.skip}
+      </a>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-x-8 gap-y-3 px-6 py-3">
+          <p className="pb-1 text-base font-semibold">{m.product}</p>
+          <nav aria-label={m.product} className="flex gap-1 pb-0.5">
+            {nav.map((item) => {
+              const current = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={current ? "page" : undefined}
+                  className={`rounded px-3 py-1.5 text-sm ${current ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex flex-wrap items-end gap-x-6 gap-y-3">
+            <StreamStatus />
+            <TenantSwitcher session={session} />
+            <div className="text-sm">
+              <p className="text-xs font-medium text-slate-600">{m.shell.signedInAs}</p>
+              <p data-testid="signed-in-as">
+                {session.user.displayName} · {m.role[session.role] ?? session.role}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60"
+              onClick={() => signOut.mutate()}
+              disabled={signOut.isPending}
+            >
+              {m.auth.signOut}
+            </button>
+          </div>
+        </div>
+        {signOut.error ? (
+          <div className="mx-auto max-w-6xl px-6 pb-3">
+            <ErrorNote error={signOut.error} />
+          </div>
+        ) : null}
+      </header>
+      <main id="main" className="mx-auto max-w-6xl px-6 py-8">
+        <Behind />
+        {children}
+      </main>
+    </div>
+  );
+}

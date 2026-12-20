@@ -19,7 +19,7 @@ jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +30,10 @@ jobs:
           version: 2026.12.12
       - run: make check
       - run: make test-integration
+      # The console in a real browser, against the real binaries (ADR-021).
+      - name: browser for the end-to-end test
+        run: cd web && pnpm exec playwright install --with-deps chromium
+      - run: make test-e2e
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking

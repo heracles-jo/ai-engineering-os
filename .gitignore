@@ -3,6 +3,10 @@
 *.test
 *.out
 
+# the console, built into the binary by `make web-dist`
+/internal/webui/dist/*
+!/internal/webui/dist/.placeholder
+
 # local agent worktrees
 /.claude/worktrees/
 

@@ -1,0 +1,97 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { sessionKey } from "@/app/providers";
+import { AuthFrame, fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
+import { ErrorNote } from "@/components/error-note";
+import { api } from "@/lib/api";
+import { m } from "@/lib/messages";
+
+export default function SetupPage() {
+  const client = useQueryClient();
+  const router = useRouter();
+  const [problem, setProblem] = useState("");
+  const setup = useMutation({
+    mutationFn: (input: Parameters<typeof api.setup>[0]) => api.setup(input),
+    onSuccess: (session) => {
+      client.clear();
+      client.setQueryData(sessionKey, session);
+      router.replace("/overview");
+    },
+  });
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const passphrase = String(form.get("passphrase") ?? "");
+    // The server decides what a passphrase may be. These two are said
+    // here because the server cannot know the second field.
+    if (passphrase.length < 12) return setProblem(m.auth.passphraseTooShort);
+    if (passphrase !== String(form.get("passphraseAgain") ?? "")) return setProblem(m.auth.passphraseMismatch);
+    setProblem("");
+    setup.mutate({
+      code: String(form.get("code") ?? ""),
+      loginName: String(form.get("loginName") ?? ""),
+      displayName: String(form.get("displayName") ?? ""),
+      passphrase,
+    });
+  };
+  return (
+    <AuthFrame title={m.auth.setupTitle}>
+      <p className="text-sm text-slate-700">{m.auth.setupLead}</p>
+      <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        <div>
+          <label htmlFor="code" className={labelClass}>
+            {m.auth.setupCode}
+          </label>
+          <input id="code" name="code" className={fieldClass} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} required />
+        </div>
+        <div>
+          <label htmlFor="loginName" className={labelClass}>
+            {m.auth.loginName}
+          </label>
+          <input id="loginName" name="loginName" className={fieldClass} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={63} required />
+        </div>
+        <div>
+          <label htmlFor="displayName" className={labelClass}>
+            {m.auth.displayName}
+          </label>
+          <input id="displayName" name="displayName" className={fieldClass} autoComplete="name" maxLength={200} required />
+        </div>
+        <div>
+          <label htmlFor="passphrase" className={labelClass}>
+            {m.auth.passphrase}
+          </label>
+          <input id="passphrase" name="passphrase" type="password" className={fieldClass} autoComplete="new-password" maxLength={256} aria-describedby="passphrase-hint" required />
+          <p id="passphrase-hint" className="mt-1 text-xs text-slate-600">
+            {m.auth.passphraseHint}
+          </p>
+        </div>
+        <div>
+          <label htmlFor="passphraseAgain" className={labelClass}>
+            {m.auth.passphraseAgain}
+          </label>
+          <input id="passphraseAgain" name="passphraseAgain" type="password" className={fieldClass} autoComplete="new-password" maxLength={256} required />
+        </div>
+        {problem ? (
+          <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+            {problem}
+          </p>
+        ) : (
+          <ErrorNote error={setup.error} known={{ invalid_setup_code: m.auth.invalidSetupCode }} />
+        )}
+        <button type="submit" className={primaryButton} disabled={setup.isPending}>
+          {setup.isPending ? m.auth.creating : m.auth.createAccount}
+        </button>
+      </form>
+      <p className="mt-6 text-sm">
+        <Link href="/login" className="text-blue-700 underline">
+          {m.auth.toLogin}
+        </Link>
+      </p>
+    </AuthFrame>
+  );
+}
