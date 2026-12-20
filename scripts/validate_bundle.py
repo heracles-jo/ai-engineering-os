@@ -39,5 +39,19 @@ spec=json.loads((r/'api/openapi/openapi.yaml').read_text())
 for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
  assert v in spec['components']['schemas']
 assert len({v['operationId'] for path in spec['paths'].values() for v in path.values()}) == sum(len(v) for v in spec['paths'].values())
+# CI runs on the owner's self-hosted runners only (ADR-022). A job that names
+# a GitHub-hosted runner, or lets a failed step pass, changes what CI costs or
+# what it proves: every runs-on is a list that begins with self-hosted, written
+# on one line, and no step continues after an error.
+workflows=sorted((r/'.github/workflows').glob('*.y*ml'))
+assert workflows, 'no CI workflow'
+for f in workflows:
+ text=f.read_text()
+ runs=re.findall(r'^[ \t]*runs-on:(.*)$',text,re.M)
+ assert runs, f'{f.name}: no job'
+ assert len(runs)==len(re.findall(r'runs-on',text)), f'{f.name}: runs-on outside a job line'
+ for v in runs:
+  assert re.fullmatch(r' \[self-hosted(, [A-Za-z0-9_-]+)+\]',v), f'{f.name}: a job must name self-hosted runners by label, got runs-on:{v}'
+ assert 'continue-on-error' not in text, f'{f.name}: continue-on-error lets a failed check pass'
 counts=', '.join(f'{n} {s}' for s in STATUSES if (n:=sum(c['status']==s for c in cases)))
 print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. This validator checks records and runs no product tests.')

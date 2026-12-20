@@ -65,7 +65,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # contract-breaking compares against origin/main
       - run: scripts/ci-preflight.sh docker
-        continue-on-error: true # TEMPORARY (OPS-003): to see the rest on a runner that fails it
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
