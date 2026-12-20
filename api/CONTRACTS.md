@@ -1,10 +1,11 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 18개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 4개(P1-002, [ADR-014](../docs/adr/ADR-014.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 18개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 4개(P1-002, [ADR-014](../docs/adr/ADR-014.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋도 구현했다(P1-003A, [ADR-015](../docs/adr/ADR-015.md)). 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.7.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.8.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
+| Worker의 설정 | `protobuf/engineering/worker/v1/config.proto` | 같은 package. service `WorkerConfig` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |
 
 ## 검증
@@ -62,13 +63,41 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
   manifest-sha256:<manifestHash>
   policy:<policyVersion>
   ```
-  public key를 주는 operation은 아직 없다. 운영자가 `controlplane config show-key`로 본다(P1-003에서 Worker에 전하는 길을 정한다).
-- revision은 고치거나 지울 수 없다. 되돌리기는 새 revision이다(P1-003).
+  public key를 주는 REST operation은 없다. 운영자는 `controlplane config show-key`로 보고, Worker는 gateway의 `ListConfig`로 받는다(아래).
+- revision은 고치거나 지울 수 없다. 되돌리기는 새 revision이다(P1-003B).
 - 설정 저장소 없이 띄운 서버(`serve`에 `--config-dir`가 없음)에는 이 네 operation이 없다(404).
-- 아직 없는 것(P1-003): revision의 내용을 내려받는 operation, Worker가 gateway로 올리는 길, 충돌 객체, tombstone, rollback.
+- 아직 없는 것(P1-003B): Worker가 gateway로 올리는 길, 충돌 객체, tombstone, rollback. revision의 내용을 REST로 내려받는 operation도 없다(Worker는 gateway로 받는다).
+
+## Worker의 설정 동기화 (ADR-015)
+gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`와 같은 client 인증서로 부르고, 호출마다 인증서를 다시 판정한다. Worker는 **주인의 권한으로 읽기만** 한다: 주인의 개인 scope와 tenant 공용 scope.
+
+| RPC | 요청 | 응답 |
+|---|---|---|
+| `ListConfig` | `scope` | Worker가 따르는 scope들(`scope_id`, `kind`), 각 scope의 head revision(없으면 비어 있다), revision에 서명한 public key들 |
+| `FetchConfig` (server stream) | `scope`, `scope_id`, `git_commit` | 그 revision 하나의 commit·tree·blob을 담은 Git pack. 256 KiB 조각으로 온다. 그 scope의 revision인 commit만 준다 |
+| `ReportConfig` | `scope`, `scope_id`, `applied_revision_id`, `status`(`applied`\|`failed`), `failed_revision_id`, `reason_code`, `drift_count` | 없음 |
+
+- 모든 요청의 `scope`는 인증서의 tenant·Worker와 같아야 한다. 요청에 다른 Worker를 가리키는 필드는 없다: 상태는 인증서의 Worker 것으로 기록된다.
+- Worker는 stream이 붙어 있는 동안 15초마다(±20%) `ListConfig`를 부른다. 알림은 없다.
+- `failed_revision_id`와 `reason_code`는 `status`가 `failed`일 때만, 그리고 그때는 둘 다 있다. `reason_code`는 규칙의 이름이다(소문자·숫자·`_`·`.`, 64자까지). 경로와 내용은 넣지 않는다. `drift_count`는 0–100000.
+- 상한: 인증서 하나당 10초에 40번. `FetchConfig`는 인증서 하나에 동시에 하나, gateway 전체에 동시에 넷(넘으면 자리를 기다린다). 호출 하나는 2분(자리를 기다리는 데 2분, 얻은 뒤 다시 2분)을 넘으면 stream이 끊긴다.
+- gRPC status:
+
+| status | 뜻 | Worker가 할 일 |
+|---|---|---|
+| `Unimplemented` | 이 Control Plane에는 설정 저장소가 없다 | 드물게 다시 묻는다 |
+| `Unauthenticated` | 인증서가 없거나 받아들여지지 않는다 | stream도 같은 이유로 끝난다. 멈춘다 |
+| `PermissionDenied` | `scope`가 인증서와 다르다. 또는 주인의 역할로는 설정을 읽지 못한다 | 다음 주기에 다시 |
+| `NotFound` | 그런 scope나 revision이 없다(주인이 볼 수 없는 것도 같다) | 다음 주기에 다시 |
+| `InvalidArgument` | id나 commit의 형식, 상태의 조합이 틀렸다 | 다음 주기에 다시 |
+| `ResourceExhausted` | 너무 자주 불렀다. 또는 이 Worker에게 보내는 pack이 이미 있다 | 다음 주기에 다시 |
+| `Unavailable` | gateway가 지금 읽거나 쓸 수 없다 | 다음 주기에 다시 |
+
+- REST `listWorkers`의 Worker마다 `config`(선택)가 붙는다: scope별로 `status`, `appliedRevisionId`·`appliedSeq`, 실패했으면 `failedRevisionId`·`reasonCode`, `driftCount`, `reportedAt`. Worker가 보고한 것이고, 읽는 사람이 볼 수 있는 scope의 것만 있다. 설정 저장소가 없는 서버와 아직 보고하지 않은 Worker에는 이 필드가 없다.
+- 아직 없는 것: Worker가 올리는 RPC(P1-003B), head가 바뀌었다는 알림, WSS fallback으로 이 RPC를 부르는 길(P1-001C).
 
 ## Worker gateway와 stream (ADR-013)
-- gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3만 받는다. 여기서 되는 것은 둘뿐이다: `enrollWorker`(`POST /v1/workers/enroll`)와 gRPC `engineering.worker.v1.WorkerGateway/Connect`. 나머지 REST path는 404다.
+- gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3만 받는다. 여기서 되는 것은 셋뿐이다: `enrollWorker`(`POST /v1/workers/enroll`), gRPC `engineering.worker.v1.WorkerGateway/Connect`, gRPC `engineering.worker.v1.WorkerConfig`(위). 나머지 REST path는 404다.
 - Worker는 서버를 먼저 확인한다. 등록할 때 `serverFingerprint`를 받았으면 그 fingerprint의 인증서만 받아들이고(어떤 CA가 보증해도 다른 인증서는 거부), 받지 않았으면 system의 root로 이름을 검증한다. 확인에 실패하면 code도 인증서도 보내지 않는다.
 - `Connect`는 client 인증서가 있어야 한다. 인증서는 stream을 열 때와 heartbeat마다 다시 판정한다.
 - 첫 message는 `Hello`이고 10초 안에 와야 한다. 모든 message의 `scope`는 인증서의 tenant·Worker와 같아야 하고, `seq`는 1 이상에서 시작해 늘기만 한다. gateway는 `Hello`와 모든 `Heartbeat`에 `Ack`로 답한다.

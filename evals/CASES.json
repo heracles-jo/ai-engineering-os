@@ -83,9 +83,10 @@
     "acceptance": "두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인",
     "status": "PARTIAL",
     "evidence": [
-      "context/evidence/P1-002/README.md"
+      "context/evidence/P1-002/README.md",
+      "context/evidence/P1-003A/README.md"
     ],
-    "remaining": "두 PC가 같은 revision으로 수렴하는 것, 충돌 표시(충돌 객체와 diff), offline 재접속, 삭제 tombstone, rollback: Worker가 revision을 내려받아 적용하는 코드가 없다(P1-003). 화면(P1-004A). 지금은 Control Plane 쪽만: 한 PC의 실제 binary에 git client 둘이 올려, 옛 revision 위에 쓴 변경이 409 parent_mismatch로 거부되고 아무것도 덮어쓰지 않는다, 다시 읽어 그 위에 지은 변경은 다음 revision이 된다, 비밀·세션 기록·기기 경로가 든 revision은 거부된다, revision은 순서대로만 쌓이고 서명된다 (P1-002)",
+    "remaining": "양방향과 충돌 표시가 없다: PC에서 고친 것을 올리는 것, 충돌 표시(충돌 객체와 diff), 변경 순서 역전, offline 동안의 변경, 삭제 tombstone, rollback (P1-003B). 실제 Runtime 설정으로의 변환(P2 adapter). 화면(P1-004A). 지금은 Control Plane에서 PC로만: 같은 구성원의 Worker 둘(실제 binary, 실제 PostgreSQL)이 revision 7개를 거치며 byte 단위로 같은 파일에 이르고 listWorkers에 같은 revision으로 보인다, 죽었다 살아난 Worker가 따라잡는다, 한 PC에서 고친 파일은 덮어쓰이지 않고 '다름'으로 세어진다, 서명이 틀리거나 DB에서 바뀐 head는 적용되지 않고 사유 code로 보고된다, 적용이 실패하거나 Worker가 죽으면 이전 revision으로 되돌아간다, link를 통해서는 아무것도 하지 않는다 (P1-003A). Control Plane 쪽: 옛 revision 위에 쓴 변경은 409 parent_mismatch로 거부되고, 비밀·세션 기록·기기 경로가 든 revision은 거부되고, revision은 순서대로만 쌓이고 서명된다 (P1-002)",
     "verified_by": "self",
     "verified_at": "2026-12-20"
   },
