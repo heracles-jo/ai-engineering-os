@@ -54,6 +54,39 @@ var (
 	ErrIncompatible = errors.New("worker: this build cannot talk to the Control Plane")
 )
 
+// enrolled reads what enrolling left in stateDir: where the Control Plane
+// is, the Worker's certificate, and the TLS configuration that presents the
+// certificate and holds the server to what the Worker trusts.
+func enrolled(stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
+	state, err := LoadState(stateDir)
+	if err != nil {
+		return State{}, nil, nil, err
+	}
+	cert, err := loadCertificate(stateDir, state.KeyID)
+	if err != nil {
+		return State{}, nil, nil, err
+	}
+	store, err := openKeyStore(state.KeyStorage, stateDir)
+	if err != nil {
+		return State{}, nil, nil, err
+	}
+	pkcs8, err := store.Get(state.KeyID)
+	if err != nil {
+		return State{}, nil, nil, err
+	}
+	parsed, err := x509.ParsePKCS8PrivateKey(pkcs8)
+	if err != nil {
+		return State{}, nil, nil, errors.New("worker: the private key cannot be parsed")
+	}
+	key, ok := parsed.(*ecdsa.PrivateKey)
+	if public, isECDSA := cert.PublicKey.(*ecdsa.PublicKey); !ok || !isECDSA || !public.Equal(&key.PublicKey) {
+		return State{}, nil, nil, errors.New("worker: the private key does not belong to the certificate")
+	}
+	tlsConfig := serverTLS(state.ServerPin, now)
+	tlsConfig.Certificates = []tls.Certificate{{Certificate: [][]byte{cert.Raw}, PrivateKey: key, Leaf: cert}}
+	return state, cert, tlsConfig, nil
+}
+
 // Run holds a stream to the Control Plane until ctx ends, reconnecting when
 // it breaks. It returns nil when ctx ends, and an error when connecting
 // again cannot help: ErrRefused, ErrCertificateExpired or ErrIncompatible.
@@ -76,33 +109,10 @@ func Run(ctx context.Context, o RunOptions) error {
 	if o.Version == "" || !workerproto.ValidLabel(o.Version) {
 		o.Version = "unknown"
 	}
-	state, err := LoadState(o.StateDir)
+	state, cert, tlsConfig, err := enrolled(o.StateDir, o.Now)
 	if err != nil {
 		return err
 	}
-	cert, err := loadCertificate(o.StateDir, state.KeyID)
-	if err != nil {
-		return err
-	}
-	store, err := openKeyStore(state.KeyStorage, o.StateDir)
-	if err != nil {
-		return err
-	}
-	pkcs8, err := store.Get(state.KeyID)
-	if err != nil {
-		return err
-	}
-	parsed, err := x509.ParsePKCS8PrivateKey(pkcs8)
-	if err != nil {
-		return errors.New("worker: the private key cannot be parsed")
-	}
-	key, ok := parsed.(*ecdsa.PrivateKey)
-	if public, isECDSA := cert.PublicKey.(*ecdsa.PublicKey); !ok || !isECDSA || !public.Equal(&key.PublicKey) {
-		return errors.New("worker: the private key does not belong to the certificate")
-	}
-
-	tlsConfig := serverTLS(state.ServerPin, o.Now)
-	tlsConfig.Certificates = []tls.Certificate{{Certificate: [][]byte{cert.Raw}, PrivateKey: key, Leaf: cert}}
 	log := o.Logger.With("workerId", state.WorkerID, "server", state.Server)
 	w := &session{
 		server: state.Server,

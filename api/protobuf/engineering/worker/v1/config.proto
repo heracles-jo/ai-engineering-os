@@ -7,7 +7,8 @@ import "engineering/worker/v1/worker.proto";
 option go_package = "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1";
 
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// (ADR-015), sends what was changed on its PC (ADR-016), and shows and
+// rolls back the history of its owner's own scope (ADR-017). It is served by
 // the gateway listener and authenticated by the same mTLS as WorkerGateway.
 // A Worker sees what its owner sees: the owner's own scope and the scope of
 // the tenant. It writes to the owner's own scope only. The server takes the
@@ -28,6 +29,15 @@ service WorkerConfig {
   // commit was built on. The commit comes as a Git bundle (ADR-014) and is
   // checked by the rules every upload is checked by.
   rpc PublishConfig(stream PublishConfigRequest) returns (PublishConfigResponse);
+  // ListConfigRevisions returns revisions of a scope the Worker follows,
+  // newest first, a page at a time.
+  rpc ListConfigRevisions(ListConfigRevisionsRequest) returns (ListConfigRevisionsResponse);
+  // RollbackConfig makes what an earlier revision of the owner's own scope
+  // holds the next revision of that scope, if the scope's head is still the
+  // revision the Worker saw. The Control Plane makes the commit and checks
+  // it by the rules every upload is checked by. Nothing of the history is
+  // changed or removed.
+  rpc RollbackConfig(RollbackConfigRequest) returns (RollbackConfigResponse);
 }
 
 // ConfigRevision is a revision as the Control Plane signed it. The signed
@@ -167,3 +177,57 @@ message ConfigViolation {
   string path = 2;
   uint32 line = 3;
 }
+
+message ListConfigRevisionsRequest {
+  Scope scope = 1;
+  string scope_id = 2;
+  // The revision to continue after: next_after_id of the page before.
+  // Empty for the newest revisions.
+  string after_id = 3;
+  // How many revisions to return, 1 to 100. 0 is the server's choice.
+  uint32 limit = 4;
+}
+
+message ListConfigRevisionsResponse {
+  repeated ConfigHistoryEntry entries = 1;
+  // Empty on the last page.
+  string next_after_id = 2;
+}
+
+// ConfigHistoryEntry is a revision with what the Control Plane recorded
+// about it and did not sign.
+message ConfigHistoryEntry {
+  ConfigRevision revision = 1;
+  int64 created_at_unix_ms = 2;
+  // The seq of the revision whose content this one restores, when it was
+  // made by a rollback. 0 otherwise.
+  int64 restores_seq = 3;
+}
+
+message RollbackConfigRequest {
+  Scope scope = 1;
+  string scope_id = 2;
+  // The head the Worker saw. The rollback is refused when the scope has
+  // another head by now.
+  string expected_parent_id = 3;
+  // The seq of the revision of this scope to restore.
+  int64 target_seq = 4;
+}
+
+// RollbackConfigResponse says what became of the rollback.
+message RollbackConfigResponse {
+  oneof outcome {
+    // The revision the rollback made. It is the head now.
+    ConfigRevision revision = 1;
+    // The scope's head is not the revision the Worker saw. Nothing was
+    // published.
+    ConfigParentMismatch parent_mismatch = 2;
+    // What the revision holds breaks the rules as they are now. It cannot
+    // be restored.
+    ConfigRejection rejected = 3;
+    // The revision holds what the head holds. Nothing was published.
+    ConfigNothingToRestore nothing_to_restore = 4;
+  }
+}
+
+message ConfigNothingToRestore {}

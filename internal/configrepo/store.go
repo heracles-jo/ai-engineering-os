@@ -75,7 +75,14 @@ var (
 	// ErrBusy means the upload waited for its turn to be checked and did
 	// not get one. It says nothing about the content.
 	ErrBusy = errors.New("configrepo: too many uploads are being checked")
+	// ErrNothingToRestore means the revision to restore holds what the
+	// head of its scope holds.
+	ErrNothingToRestore = errors.New("configrepo: the scope already holds that content")
 )
+
+// restorer is the author of the commits the control plane makes itself:
+// those of a rollback (ADR-017). Every other commit is made by a client.
+const restorer = "aeos-control-plane <control-plane@aeos.invalid>"
 
 // RepoKey names the repository of one scope.
 type RepoKey struct {
@@ -317,20 +324,29 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	if err != nil {
 		return Staged{}, err
 	}
-	if err := s.keepWhatTheCommitAdds(ctx, repo, tmp, staged); err != nil {
-		return Staged{}, err
-	}
 	_ = spool.Close()
 	if err := os.Remove(spool.Name()); err != nil {
 		return Staged{}, fmt.Errorf("configrepo: keep the staged commit: %w", err)
 	}
+	staged, keep, err = s.wait(ctx, k, tmp, staged)
+	return staged, err
+}
+
+// wait keeps a commit that passed the checks waiting to be published. work
+// is the directory its objects were checked in; moved says whether it is
+// now the commit's place and no longer the caller's to remove.
+func (s *Store) wait(ctx context.Context, k RepoKey, work string, staged Staged) (_ Staged, moved bool, err error) {
+	repo, staging, tmp, tip := view{gitDir: s.repoDir(k)}, s.stagingDir(k), work, staged.Commit
+	if err := s.keepWhatTheCommitAdds(ctx, repo, tmp, staged); err != nil {
+		return Staged{}, false, err
+	}
 	staged.StagedAt = s.now().UTC().Truncate(time.Second)
 	encoded, err := json.Marshal(staged)
 	if err != nil {
-		return Staged{}, fmt.Errorf("configrepo: record the staged commit: %w", err)
+		return Staged{}, false, fmt.Errorf("configrepo: record the staged commit: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, stagedFile), encoded, 0o600); err != nil {
-		return Staged{}, fmt.Errorf("configrepo: record the staged commit: %w", err)
+		return Staged{}, false, fmt.Errorf("configrepo: record the staged commit: %w", err)
 	}
 	final := filepath.Join(staging, tip)
 	// One upload at a time takes a name, so that two of the same commit
@@ -340,15 +356,106 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	// The same commit uploaded again: the one that waits stays, so that a
 	// publication reading it is not disturbed.
 	if waiting, err := s.Staged(k, tip); err == nil {
-		return waiting, nil
+		return waiting, false, nil
 	}
 	_ = os.RemoveAll(final) // an expired or broken one
 	if err := os.Rename(tmp, final); err != nil {
-		return Staged{}, fmt.Errorf("configrepo: keep the staged commit: %w", err)
+		return Staged{}, false, fmt.Errorf("configrepo: keep the staged commit: %w", err)
 	}
-	keep = true
 	s.forgetTheOldest(staging, tip)
-	return staged, nil
+	return staged, true, nil
+}
+
+// Restore makes a commit that holds what the commit target holds, built on
+// head, checks it by the rules every upload is checked by and keeps it
+// waiting to be published (ADR-017). head and target are commits of the
+// repository of k: the caller has established that they are revisions of
+// its scope. message is the commit's.
+//
+// The content was accepted once. It is checked again because the rules of
+// then need not be the rules of now: what they refuse today is a
+// *RejectedError, and nothing is kept. A target that holds what head holds
+// is ErrNothingToRestore.
+func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message string) (Staged, error) {
+	if !isObjectID(head) || !isObjectID(target) {
+		return Staged{}, errors.New("configrepo: a rollback needs the commits of two revisions")
+	}
+	repo := view{gitDir: s.repoDir(k)}
+	trees := make([]string, 0, 2)
+	for _, commit := range []string{head, target} {
+		if ok, err := s.isCommit(ctx, repo, commit); err != nil {
+			return Staged{}, err
+		} else if !ok {
+			return Staged{}, fmt.Errorf("configrepo: the revision's commit %s is not in the repository", commit)
+		}
+		out, err := s.git.run(ctx, repo, nil, "rev-parse", "--verify", "--quiet", commit+"^{tree}")
+		if err != nil {
+			return Staged{}, err
+		}
+		tree := strings.TrimSpace(string(out))
+		if !isObjectID(tree) {
+			return Staged{}, fmt.Errorf("configrepo: the commit %s names no tree", commit)
+		}
+		trees = append(trees, tree)
+	}
+	if trees[0] == trees[1] {
+		return Staged{}, ErrNothingToRestore
+	}
+
+	staging := s.stagingDir(k)
+	if err := os.MkdirAll(staging, 0o700); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	s.sweepDue()
+	s.sweep(staging)
+	tmp, err := os.MkdirTemp(staging, incomingPrefix)
+	if err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+
+	// A check like any other: it takes a turn, and has the time of one.
+	turn := time.NewTimer(s.turnWait)
+	defer turn.Stop()
+	select {
+	case s.checks <- struct{}{}:
+		defer func() { <-s.checks }()
+	case <-turn.C:
+		return Staged{}, ErrBusy
+	case <-ctx.Done():
+		return Staged{}, ctx.Err()
+	}
+	ctx, cancel := context.WithTimeout(ctx, CheckTimeout)
+	defer cancel()
+
+	// The commit is written where an uploaded one would be unpacked: in a
+	// quarantine of its own, beside the repository and not in it.
+	quarantine := view{gitDir: repo.gitDir, quarantine: filepath.Join(tmp, "objects")}
+	if err := os.Mkdir(quarantine.quarantine, 0o700); err != nil {
+		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	at := s.now().Unix()
+	raw := fmt.Sprintf("tree %s\nparent %s\nauthor %s %d +0000\ncommitter %s %d +0000\n\n%s\n",
+		trees[1], head, restorer, at, restorer, at, message)
+	out, err := s.git.run(ctx, quarantine, strings.NewReader(raw), "hash-object", "-t", "commit", "-w", "--stdin")
+	if err != nil {
+		return Staged{}, err
+	}
+	tip := strings.TrimSpace(string(out))
+	if !isObjectID(tip) {
+		return Staged{}, errors.New("configrepo: git did not name the commit it wrote")
+	}
+	staged, err := s.check(ctx, quarantine, tmp, tip, []string{head}, head)
+	if err != nil {
+		return Staged{}, err
+	}
+	staged, keep, err = s.wait(ctx, k, tmp, staged)
+	return staged, err
 }
 
 const incomingPrefix = "incoming-"

@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -193,4 +194,200 @@ func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *wor
 		return
 	}
 	syncer.Run(ctx)
+}
+
+// What a person asks of the Control Plane about the configuration, from the
+// command line (ADR-017). Unlike the commands that read what the Worker
+// recorded, these open a connection of their own to the gateway, with the
+// Worker's certificate, and need no Worker running.
+
+var (
+	// ErrNoConfiguration means the Control Plane keeps no configuration,
+	// or is a build that does not know what was asked.
+	ErrNoConfiguration = errors.New("worker: the Control Plane has no configuration store, or does not know this request")
+	// ErrNoSuchRevision means the scope has no revision with that number.
+	ErrNoSuchRevision = errors.New("worker: the configuration has no revision with that number")
+	// ErrNoRevisions means the scope has no revision yet.
+	ErrNoRevisions = errors.New("worker: the configuration has no revision yet")
+)
+
+// ConfigRevisionInfo is a revision of a scope as the Control Plane lists
+// it.
+type ConfigRevisionInfo struct {
+	ID        string
+	Seq       int64
+	CreatedAt time.Time
+	// RestoresSeq is the number of the revision whose content this one
+	// restores, when it was made by a rollback. Zero otherwise.
+	RestoresSeq int64
+}
+
+// ConfigHistory is the newest revisions of a scope.
+type ConfigHistory struct {
+	// Kind is "user" for the owner's own scope and "tenant" for the
+	// shared one.
+	Kind      string
+	Revisions []ConfigRevisionInfo
+	// More says there are older revisions that were not asked for.
+	More bool
+}
+
+// ConfigRollbackResult says what became of a rollback. Exactly one of the
+// four is set.
+type ConfigRollbackResult struct {
+	// Revision is the revision the rollback made. It is the head now.
+	Revision *ConfigRevisionInfo
+	// HeadMoved means the scope got a new revision between the question
+	// for its head and the rollback. Nothing was changed.
+	HeadMoved bool
+	// NothingToRestore means the revision holds what the head holds.
+	NothingToRestore bool
+	// Violations are the rules what the revision holds breaks today. It
+	// cannot be restored.
+	Violations []configsync.Violation
+}
+
+// askConfig runs fn with the gateway's configuration service, on a
+// connection that presents the certificate of the Worker enrolled in
+// stateDir.
+func askConfig(ctx context.Context, stateDir string, fn func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope) error) error {
+	state, cert, tlsConfig, err := enrolled(stateDir, time.Now)
+	if err != nil {
+		return err
+	}
+	if !time.Now().Before(cert.NotAfter) {
+		return ErrCertificateExpired
+	}
+	conn, err := grpc.NewClient(state.Server, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
+	if err != nil {
+		return errors.New("worker: the server address cannot be used")
+	}
+	defer conn.Close()
+	err = fn(ctx, workerv1.NewWorkerConfigClient(conn), &workerv1.Scope{TenantId: state.TenantID, WorkerId: state.WorkerID})
+	switch status.Code(err) {
+	case codes.OK:
+		return err
+	case codes.Unimplemented:
+		return ErrNoConfiguration
+	case codes.Unauthenticated:
+		return ErrRefused
+	}
+	if s, ok := status.FromError(err); ok {
+		return errors.New("worker: the Control Plane did not answer the request: " + s.Code().String() + ": " + s.Message())
+	}
+	return err
+}
+
+// scopeOf returns the scope of the kind asked for among those the Worker
+// follows.
+func scopeOf(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope, kind string) (*workerv1.ConfigScope, error) {
+	ctx, cancel := context.WithTimeout(ctx, configAskTimeout)
+	defer cancel()
+	res, err := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: scope})
+	if err != nil {
+		return nil, err
+	}
+	for _, sc := range res.GetScopes() {
+		if sc.GetKind() == kind {
+			return sc, nil
+		}
+	}
+	return nil, ErrNoRevisions
+}
+
+// ReadConfigHistory asks the Control Plane for the newest revisions of the
+// owner's own scope, or of the shared one: at most limit of them (1 to
+// 100), newest first.
+func ReadConfigHistory(ctx context.Context, stateDir string, shared bool, limit int) (ConfigHistory, error) {
+	if limit < 1 || limit > 100 {
+		return ConfigHistory{}, errors.New("worker: between 1 and 100 revisions can be listed")
+	}
+	out := ConfigHistory{Kind: "user"}
+	if shared {
+		out.Kind = "tenant"
+	}
+	err := askConfig(ctx, stateDir, func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) error {
+		sc, err := scopeOf(ctx, c, scope, out.Kind)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(ctx, configAskTimeout)
+		defer cancel()
+		res, err := c.ListConfigRevisions(ctx, &workerv1.ListConfigRevisionsRequest{Scope: scope, ScopeId: sc.GetScopeId(), Limit: uint32(limit)})
+		if err != nil {
+			return err
+		}
+		for _, e := range res.GetEntries() {
+			r := e.GetRevision()
+			out.Revisions = append(out.Revisions, ConfigRevisionInfo{
+				ID: r.GetRevisionId(), Seq: r.GetSeq(), CreatedAt: time.UnixMilli(e.GetCreatedAtUnixMs()).UTC(), RestoresSeq: e.GetRestoresSeq(),
+			})
+		}
+		out.More = res.GetNextAfterId() != ""
+		return nil
+	})
+	if errors.Is(err, ErrNoRevisions) {
+		return out, nil
+	}
+	return out, err
+}
+
+// RollbackConfig asks the Control Plane to make what the revision numbered
+// targetSeq of the owner's own scope holds the next revision of that scope
+// (ADR-017). It changes nothing on this PC: a running Worker receives the
+// new revision at its next look, as every other PC of the owner does.
+func RollbackConfig(ctx context.Context, stateDir string, targetSeq int64) (ConfigRollbackResult, error) {
+	if targetSeq < 1 {
+		return ConfigRollbackResult{}, ErrNoSuchRevision
+	}
+	var out ConfigRollbackResult
+	err := askConfig(ctx, stateDir, func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) error {
+		sc, err := scopeOf(ctx, c, scope, "user")
+		if err != nil {
+			return err
+		}
+		head := sc.GetHead()
+		switch {
+		case head == nil:
+			return ErrNoRevisions
+		case targetSeq > head.GetSeq():
+			return ErrNoSuchRevision
+		case targetSeq == head.GetSeq():
+			out.NothingToRestore = true
+			return nil
+		}
+		// The gateway ends a call of its own after two minutes; the
+		// checks of the commit are within that.
+		ctx, cancel := context.WithTimeout(ctx, configFetchTimeout)
+		defer cancel()
+		res, err := c.RollbackConfig(ctx, &workerv1.RollbackConfigRequest{
+			Scope: scope, ScopeId: sc.GetScopeId(), ExpectedParentId: head.GetRevisionId(), TargetSeq: targetSeq,
+		})
+		if status.Code(err) == codes.NotFound {
+			return ErrNoSuchRevision
+		}
+		if err != nil {
+			return err
+		}
+		switch {
+		case res.GetRevision() != nil:
+			r := res.GetRevision()
+			out.Revision = &ConfigRevisionInfo{ID: r.GetRevisionId(), Seq: r.GetSeq(), RestoresSeq: targetSeq}
+		case res.GetParentMismatch() != nil:
+			out.HeadMoved = true
+		case res.GetNothingToRestore() != nil:
+			out.NothingToRestore = true
+		case res.GetRejected() != nil:
+			for _, v := range res.GetRejected().GetViolations() {
+				out.Violations = append(out.Violations, configsync.Violation{Rule: v.GetRule(), Path: v.GetPath()})
+			}
+			if len(out.Violations) == 0 {
+				out.Violations = []configsync.Violation{{Rule: "rejected"}}
+			}
+		default:
+			return errors.New("worker: the gateway answered a rollback with nothing")
+		}
+		return nil
+	})
+	return out, err
 }

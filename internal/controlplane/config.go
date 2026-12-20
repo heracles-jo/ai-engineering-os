@@ -22,6 +22,7 @@ type ConfigService interface {
 	ListScopes(ctx context.Context, s tenant.Scope) ([]configrepo.Scope, error)
 	Upload(ctx context.Context, s tenant.Scope, scopeID tenant.ID, bundle io.Reader) (configrepo.Staged, error)
 	Publish(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.PublishInput) (configrepo.Revision, bool, error)
+	Rollback(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.RollbackInput) (configrepo.Revision, bool, error)
 	ListRevisions(ctx context.Context, s tenant.Scope, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error)
 	WorkerStates(ctx context.Context, s tenant.Scope, workers []tenant.ID) (map[tenant.ID][]configrepo.WorkerState, error)
 }
@@ -47,6 +48,9 @@ type configRevisionView struct {
 	Signature     string    `json:"signature"`
 	CreatedBy     string    `json:"createdBy"`
 	CreatedAt     time.Time `json:"createdAt"`
+	// RestoresSeq is set on a revision a rollback made: the number of the
+	// revision whose content it restores.
+	RestoresSeq int64 `json:"restoresSeq,omitempty"`
 }
 
 type configRevisionList struct {
@@ -92,12 +96,19 @@ type configPublishRequest struct {
 	GitCommit      *string `json:"gitCommit"`
 }
 
+// Both fields are required. expectedParent is the head the caller saw: a
+// scope with a revision to restore has one.
+type configRollbackRequest struct {
+	ExpectedParent   *string `json:"expectedParent"`
+	TargetRevisionID *string `json:"targetRevisionId"`
+}
+
 func newConfigRevisionView(r configrepo.Revision) configRevisionView {
 	view := configRevisionView{
 		ID: tenant.FormatID(r.ID), TenantID: tenant.FormatID(r.TenantID), ScopeID: tenant.FormatID(r.ScopeID),
 		Seq: r.Seq, GitCommit: r.GitCommit, ManifestHash: r.ManifestHash,
 		PolicyVersion: r.PolicyVersion, KeyID: r.KeyID, Signature: base64.StdEncoding.EncodeToString(r.Signature),
-		CreatedBy: tenant.FormatID(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
+		CreatedBy: tenant.FormatID(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(), RestoresSeq: r.RestoresSeq,
 	}
 	// The first revision has no parent, and says so by saying nothing.
 	if r.ParentID != (tenant.ID{}) {
@@ -198,6 +209,51 @@ func (h *handler) publishConfig(w http.ResponseWriter, r *http.Request) {
 	traceID, _ := r.Context().Value(traceKey).(string)
 	// 202 is the draft contract's answer to a command. Nothing is left to
 	// wait for: the revision is published when this is sent.
+	writeJSON(w, http.StatusAccepted, configPublishView{
+		ID: tenant.FormatID(revision.ID), Status: "published", TraceID: traceID, Revision: newConfigRevisionView(revision),
+	})
+}
+
+// rollbackConfig makes what an earlier revision of a scope holds its next
+// revision, by compare-and-swap on the scope's head (ADR-017). The server
+// makes the commit and checks it as it checks an uploaded one.
+func (h *handler) rollbackConfig(w http.ResponseWriter, r *http.Request) {
+	scopeID, ok := parseID(chi.URLParam(r, "id"))
+	if !ok {
+		writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
+		return
+	}
+	var req configRollbackRequest
+	mutation, ok := decodeMutation(w, r, &req)
+	if !ok {
+		return
+	}
+	if req.ExpectedParent == nil || req.TargetRevisionID == nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "expectedParent and targetRevisionId are required.", false)
+		return
+	}
+	in := configrepo.RollbackInput{ScopeID: scopeID}
+	if in.ExpectedParent, ok = parseID(*req.ExpectedParent); !ok {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "expectedParent must be a revision id.", false)
+		return
+	}
+	if in.TargetID, ok = parseID(*req.TargetRevisionID); !ok {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "targetRevisionId must be a revision id.", false)
+		return
+	}
+	// The answer waits for the checks, as that to an upload does.
+	control := http.NewResponseController(w)
+	_ = control.SetWriteDeadline(time.Now().Add(answerTimeout))
+
+	revision, replayed, err := h.config.Rollback(r.Context(), principalOf(r).Scope(), mutation, in)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if replayed {
+		w.Header().Set(replayedHeader, "true")
+	}
+	traceID, _ := r.Context().Value(traceKey).(string)
 	writeJSON(w, http.StatusAccepted, configPublishView{
 		ID: tenant.FormatID(revision.ID), Status: "published", TraceID: traceID, Revision: newConfigRevisionView(revision),
 	})

@@ -112,6 +112,7 @@ func NewRouter(o Options) http.Handler {
 			if h.config != nil {
 				r.Get("/config/scopes", h.listConfigScopes)
 				r.Post("/config/scopes/{id}/bundles", h.uploadConfigBundle)
+				r.Post("/config/scopes/{id}/rollback", h.rollbackConfig)
 				r.Post("/config/revisions", h.publishConfig)
 				r.Get("/config/revisions", h.listRevisions)
 			}

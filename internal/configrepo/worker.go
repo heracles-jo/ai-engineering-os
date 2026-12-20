@@ -252,6 +252,42 @@ func (s *Service) publishStaged(ctx context.Context, p WorkerPeer, scopeID, expe
 	return rev, err
 }
 
+// WorkerRevisions returns revisions of a scope the Worker's owner reaches,
+// newest first, as ListRevisions does.
+func (s *Service) WorkerRevisions(ctx context.Context, p WorkerPeer, scopeID, after tenant.ID, limit int) ([]Revision, tenant.ID, error) {
+	if scopeID == (tenant.ID{}) {
+		return nil, tenant.ID{}, tenant.ErrNotFound
+	}
+	return s.ListRevisions(ctx, p.as(), scopeID, after, limit)
+}
+
+// WorkerRollback makes what the revision numbered targetSeq holds the next
+// revision of the scope, as Rollback does, for a Worker: the scope must be
+// the own scope of the Worker's owner (ADR-017, decision 4), and the
+// revision is recorded as published by the Worker.
+func (s *Service) WorkerRollback(ctx context.Context, p WorkerPeer, scopeID, expectedParent tenant.ID, targetSeq int64) (Revision, error) {
+	if targetSeq < 1 {
+		return Revision{}, &tenant.InputError{Field: "target_seq", Reason: "must be the number of a revision"}
+	}
+	scope := p.as()
+	in := RollbackInput{ScopeID: scopeID, ExpectedParent: expectedParent, TargetSeq: targetSeq}
+	staged, target, err := s.prepareRollback(ctx, scope, in, true)
+	if err != nil {
+		return Revision{}, err
+	}
+	// One request for this commit: it was made for this call, at this
+	// second, and no other call names it.
+	m := tenant.Mutation{
+		Key: "worker-rollback:" + staged.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/RollbackConfig/" + tenant.FormatID(scopeID),
+		BodyHash: sha256.Sum256([]byte(staged.Commit + " " + tenant.FormatID(expectedParent))),
+	}
+	rev, _, err := s.publish(ctx, scope, m, PublishInput{
+		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
+		byWorker: p.WorkerID, workerCert: p.Fingerprint, restores: target.Seq,
+	}, nil)
+	return rev, s.afterRollback(scope, scopeID, staged, err)
+}
+
 // authorizeWorkerPublish checks, with the owner's membership locked, that
 // the scope is the owner's own and that the owner may publish to it.
 func (s *Service) authorizeWorkerPublish(ctx context.Context, tx pgx.Tx, scope tenant.Scope, scopeID tenant.ID) error {

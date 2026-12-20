@@ -448,6 +448,23 @@ func TestOpenAPIConfig(t *testing.T) {
 				t.Errorf("publishConfig 202 = %v", ref)
 			}
 			at(t, responses, "202", "headers", "Idempotency-Replayed")
+		case "rollbackConfig":
+			// A rollback is a publication the server makes: the same
+			// answer, and the same refusals when the head moved (409) or
+			// the content breaks today's rules (422).
+			if ref := at(t, responses, "202", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/ConfigPublishResult" {
+				t.Errorf("rollbackConfig 202 = %v", ref)
+			}
+			at(t, responses, "202", "headers", "Idempotency-Replayed")
+			for _, code := range []string{"403", "404", "409", "422"} {
+				if responses[code] == nil {
+					t.Errorf("rollbackConfig must declare %s", code)
+				}
+			}
+			body := at(t, doc, "components", "schemas", "ConfigRollback").(object)
+			if fmt.Sprint(body["required"]) != "[expectedParent targetRevisionId]" || body["additionalProperties"] != false {
+				t.Errorf("ConfigRollback must require expectedParent and targetRevisionId and nothing else: %v", body["required"])
+			}
 		case "uploadConfigBundle":
 			if responses["413"] == nil {
 				t.Error("uploadConfigBundle must declare 413")
@@ -459,7 +476,7 @@ func TestOpenAPIConfig(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 4 || !seen["listConfigScopes"] || !seen["uploadConfigBundle"] || !seen["publishConfig"] || !seen["listRevisions"] {
+	if len(seen) != 5 || !seen["listConfigScopes"] || !seen["uploadConfigBundle"] || !seen["publishConfig"] || !seen["listRevisions"] || !seen["rollbackConfig"] {
 		t.Errorf("config operations = %v", seen)
 	}
 }
@@ -545,7 +562,9 @@ func workerProtos(t *testing.T) []string {
 // a signature and a public key.
 // What a Worker may ask of the configuration store: read, say where it
 // stands, and send one commit to become the next revision of its owner's
-// own scope (ADR-016). Nothing else is added without this test changing.
+// own scope (ADR-016), read the history of a scope and ask for a rollback
+// of its owner's own scope, in which it sends no content at all: a number
+// (ADR-017). Nothing else is added without this test changing.
 func TestWorkerConfigOperations(t *testing.T) {
 	proto, err := os.ReadFile("protobuf/engineering/worker/v1/config.proto")
 	if err != nil {
@@ -559,10 +578,12 @@ func TestWorkerConfigOperations(t *testing.T) {
 	// One operation takes a stream from the Worker: the bundle of a
 	// commit, in pieces.
 	want := map[string]string{
-		"ListConfig":    "ListConfigRequest -> ListConfigResponse",
-		"FetchConfig":   "FetchConfigRequest -> stream FetchConfigResponse",
-		"ReportConfig":  "ReportConfigRequest -> ReportConfigResponse",
-		"PublishConfig": "stream PublishConfigRequest -> PublishConfigResponse",
+		"ListConfig":          "ListConfigRequest -> ListConfigResponse",
+		"FetchConfig":         "FetchConfigRequest -> stream FetchConfigResponse",
+		"ReportConfig":        "ReportConfigRequest -> ReportConfigResponse",
+		"PublishConfig":       "stream PublishConfigRequest -> PublishConfigResponse",
+		"ListConfigRevisions": "ListConfigRevisionsRequest -> ListConfigRevisionsResponse",
+		"RollbackConfig":      "RollbackConfigRequest -> RollbackConfigResponse",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("WorkerConfig = %v\nwant         %v", got, want)

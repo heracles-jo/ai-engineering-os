@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`) and versioned configuration (`config`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
@@ -1072,6 +1072,83 @@
         }
       }
     },
+    "/v1/config/scopes/{id}/rollback": {
+      "post": {
+        "operationId": "rollbackConfig",
+        "summary": "Roll a scope back to an earlier revision",
+        "description": "Makes what an earlier revision of the scope holds the next revision of the scope. Nothing of the history is changed or removed: the server makes a commit with the files of `targetRevisionId` on top of the head, checks it by the rules of today's `policyVersion` as it checks an uploaded commit, and publishes it. It succeeds only while `expectedParent` is still the head of the scope; otherwise it fails with 409 `parent_mismatch` and changes nothing. A revision that is not one of this scope is 422 `unknown_revision`. A revision that holds what the head holds, the head itself included, is 422 `nothing_to_restore`. A content that the rules of today refuse is 422 `config_rejected` with `violations`: that revision cannot be restored. The new revision carries `restoresSeq`. Only the owner of a `user` scope, and an owner or admin for the `tenant` scope, may roll back.",
+        "tags": [
+          "config"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "description": "The revision to restore and the head the caller saw.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigRollback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The revision was published, or the result of an earlier identical request is returned. Nothing is left to wait for.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigPublishResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "description": "The revision is not one of the scope (`unknown_revision`), it holds what the head holds (`nothing_to_restore`), or its content breaks the rules for configuration as they are now (`config_rejected`; `violations` says which and where).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/v1/config/revisions": {
       "post": {
         "operationId": "publishConfig",
@@ -2100,9 +2177,28 @@
           }
         }
       },
+      "ConfigRollback": {
+        "type": "object",
+        "description": "A rollback of a scope: the revision whose content becomes the next revision, and the head the caller saw.",
+        "required": [
+          "expectedParent",
+          "targetRevisionId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "expectedParent": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Id of the revision that must still be the head of the scope."
+          },
+          "targetRevisionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Id of the revision of this scope to restore."
+          }
+        }
+      },
       "ConfigRevision": {
         "type": "object",
-        "description": "A published configuration revision: a commit's place in the line of its scope, signed by the control plane. `signature` is an Ed25519 signature (base64) by the key `keyId` over the text `aeos-config-revision-v2`, `tenant:<tenantId>`, `scope:<scopeId>`, `kind:<kind of that scope, user or tenant>`, `revision:<id>`, `seq:<seq>`, `parent:<parent or empty>`, `commit:<gitCommit>`, `manifest-sha256:<manifestHash>`, `policy:<policyVersion>`, each line ended by a line feed. Revisions are never changed or removed.",
+        "description": "A published configuration revision: a commit's place in the line of its scope, signed by the control plane. `signature` is an Ed25519 signature (base64) by the key `keyId` over the text `aeos-config-revision-v2`, `tenant:<tenantId>`, `scope:<scopeId>`, `kind:<kind of that scope, user or tenant>`, `revision:<id>`, `seq:<seq>`, `parent:<parent or empty>`, `commit:<gitCommit>`, `manifest-sha256:<manifestHash>`, `policy:<policyVersion>`, each line ended by a line feed. Revisions are never changed or removed. `restoresSeq` is not signed: it is a record for people, and a Worker follows a revision made by a rollback like any other.",
         "required": [
           "id",
           "tenantId",
@@ -2165,6 +2261,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "restoresSeq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Present on a revision made by `rollbackConfig`: the `seq` of the revision whose content it restores."
           }
         }
       },
