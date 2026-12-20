@@ -137,7 +137,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 
 ## Event stream (ADR-019)
 - `GET /v1/events`(`streamEvents`)는 세션의 tenant에서 일어난 일을 server-sent events로 보낸다. 읽기만 한다. tenant나 사람을 고르는 parameter가 없다(계약 테스트).
-- message는 네 가지다. `event:` 필드가 없는 것이 event 하나이고 `data`는 envelope(`events/event.schema.json`)이다. 이름 붙은 것은 stream 자신의 신호다: `ready`(`{"resumed": bool}`), `resync`(`{"reason": "gap" | "scope" | "unknown"}`), `keepalive`(`{}`, 보낼 것이 없는 동안 15초마다). client는 모르는 이름과 모르는 reason을 무시한다.
+- message는 네 가지다. `event:` 필드가 없는 것이 event 하나이고 `data`는 envelope(`events/event.schema.json`)이다. 이름 붙은 것은 stream 자신의 신호다: `ready`(`{"resumed": bool}`), `resync`(`{"reason": "gap" | "scope" | "unknown"}`), `keepalive`(`{}`, 보낼 것이 없는 동안 15초쯤마다: 읽기나 세션 확인이 느리면 더 늦다). client는 모르는 이름과 모르는 reason을 무시한다.
 - **자리**: 모든 message의 `id`는 `<tenant id>:<epoch>:<순번>`이다(event가 한 번도 없던 tenant의 자리는 순번 0이다). epoch는 번호 매김 한 벌의 이름이고(서버의 database에 하나), 번호가 다시 시작되면 달라진다. database를 복구한 뒤에는 운영자가 새로 매긴다(저절로 달라지지 않는다: `docs/runbooks/RECOVERY.md`). client는 뜻을 모르는 문자열로 다루고, 다시 붙을 때 받은 그대로 `Last-Event-ID`로 보낸다(브라우저의 EventSource가 스스로 한다). `keepalive`의 `id`는 이 client에게 보낼 것이 아닌 event를 지나 자리를 옮긴다.
 - **재생**: `Last-Event-ID`가 이 tenant의 것이고 서버가 아직 가진 범위 안이면 `ready`(`resumed: true`) 뒤에 그 다음 event부터 온다. 없으면 지금부터다(`resumed: false`): 과거는 오지 않는다.
 - **`resync`**: 재생할 수 없으면 event 대신 `resync`가 온다. 다른 tenant의 자리(`scope`: tenant를 옮긴 뒤), 서버가 쓰는 표기가 아니거나 지금 stream의 것이 아니거나 아직 오지 않은 자리(`unknown`), 서버가 이미 버린 자리(`gap`). client는 상태를 API로 다시 읽고 이 message의 `id`부터 이어 간다. 자리에 적힌 tenant는 무엇을 읽을지 정하지 않는다. `resync`는 읽는 도중에도 올 수 있다(뒤처진 reader, 열려 있는 동안 새로 매겨진 stream).

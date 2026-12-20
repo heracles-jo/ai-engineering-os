@@ -1,0 +1,7 @@
+-- smoke_local.txt의 실행에서 서버 log의 마지막 줄들이다(10b: 다시 띄운 뒤부터 끝까지). trace id, key id, port만 가렸다.
+{"time":"2026-12-20T22:17:47.16361+09:00","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:<port>","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":true,"configuration":true,"gatewayAddr":"127.0.0.1:<port>","gatewayPinned":true}
+{"time":"2026-12-20T22:17:58.259514+09:00","level":"ERROR","msg":"request failed","traceId":"<trace>","error":"identity: authenticate: context canceled"}
+{"time":"2026-12-20T22:17:58.259831+09:00","level":"INFO","msg":"request","traceId":"<trace>","method":"GET","route":"/v1/events","status":503,"durationMs":10484}
+{"time":"2026-12-20T22:17:58.260053+09:00","level":"ERROR","msg":"request failed","traceId":"<trace>","error":"identity: authenticate: context canceled"}
+{"time":"2026-12-20T22:17:58.260111+09:00","level":"INFO","msg":"request","traceId":"<trace>","method":"POST","route":"/v1/auth/logout","status":503,"durationMs":10485}
+Error: shutdown: context deadline exceeded

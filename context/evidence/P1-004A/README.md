@@ -16,14 +16,14 @@
 | 그 tenant의 구독자에게 SSE로 간다 | `TestEventsOverHTTP`(실제 DB, 실제 로그인, 실제 `LISTEN`: keepalive가 한 시간인 서버에서 event가 commit과 함께 온다), `TestTheHubHearsWhatCommits`, `TestAStreamStartsFromNow`, `TestTheHubTellsTheReadersOfATenant`. smoke 3번 | API + DB, binary |
 | `Last-Event-ID`로 끊긴 사이의 event를 재생 | `TestEventsOverHTTP`(끊긴 사이의 둘을 순서대로, 그 뒤로 live), `TestAStreamReplaysWhatWasMissed`, `TestEventsAreNumberedPerTenant`, `TestConcurrentEventsLeaveNoGap`(동시에 쓴 event의 번호에 빈 곳과 겹침이 없다). smoke 5번 | API + DB, binary |
 | 재생할 수 없으면 resync | `TestAStreamThatCannotResumeSaysResync`(모양이 틀린 자리, head보다 큰 자리, 다른 tenant의 자리, 버려진 자리), `TestAStreamThatFallsBehindSaysResync`, `TestOnlyTheNewestEventsAreKept`(1000개와 floor), `TestCursorIDs`. smoke 6번 | API, DB, binary |
-| 다른 tenant의 event는 가지 않는다 (T-16) | `TestWhoIsToldOfAnEvent`(RLS: 다른 tenant, 남의 개인 event; Go: 관리자용), `TestTheDatabaseGuardsEvents`(application role은 번호·id·시각을 정하지 못하고 고치거나 지우지 못한다; 소유자도 RLS 아래; 설정을 켜도 얻는 것이 없다), `TestEventsOverHTTP`(다른 tenant의 stream은 조용하다; 다른 tenant의 자리를 대도 event가 오지 않는다; member에게 남의 Worker event가 오지 않는다, 나중에 재생을 청해도), `TestWhatARoleMayBeToldIsDecidedFromTheSession`, `TestRolesAndTablesAreHardened`(두 표 모두 FORCE) | DB, API + DB |
+| 다른 tenant의 event는 가지 않는다 (T-16) | `TestWhoIsToldOfAnEvent`(RLS: 다른 tenant, 남의 개인 event; Go: 관리자용), `TestTheDatabaseGuardsEvents`(application role은 번호·id·시각을 정하지 못하고 고치거나 지우지 못한다; 소유자도 RLS 아래; 설정을 켜도 얻는 것이 없다), `TestEventsOverHTTP`(다른 tenant의 stream은 조용하다; 다른 tenant의 자리를 대도 event가 오지 않는다; member에게 남의 Worker event가 오지 않는다, 나중에 재생을 청해도), `TestWhatARoleMayBeToldIsDecidedFromTheSession`, `TestRolesAndTablesAreHardened`(세 표 모두 FORCE) | DB, API + DB |
 | stream과 세션 (ADR-019 결정 7, T-41) | `TestCheckDoesNotUseTheSession`, `TestAStreamDoesNotUseItsSession`, `TestAStreamEndsWithItsSession`, `TestEventsOverHTTP`(idle 직전의 세션이 stream으로 연장되지 않는다; idle·로그아웃·tenant 전환·구성원 제거에 stream이 닫힌다), `TestEventsNeedASession`. smoke 2·9번 | identity + DB, API |
 | 오래 사는 응답과 한도 (결정 8) | `TestAStreamOutlivesTheLimitsOfTheServer`, `TestStreamsAreBounded`, `TestClosingTheHubEndsEveryStream`, `TestAStreamEndsWhenTheStoreFails`, `TestTheListenerKeepsTrying`. smoke 4번(36초 뒤에도 열려 있고 event가 온다), 7번(`LISTEN` 연결을 끊어도 다시 잇는다), 8번(9번째 stream은 429), 10번(SIGTERM에 바로 끝난다) | API, binary |
 | 독립 리뷰에서 더한 것 (번호의 이름, 세션 확인의 때, 멈춤) | `TestTheRunOfNumbersHasAName`, `TestWithoutANameNoPlaceIsTold`, `TestAStreamThatIsHiddenIsNotARunThatEnded`, `TestABusyStreamEndsWithItsSession`, `TestWhatWasReadForARoleThatWasLostIsNotSent`, `TestTheFirstEventsAreNotSentOnTheLookThatLetTheStreamIn`, `TestAStreamThatWasSlowToOpenIsNotOpenedOnAnOldLook`, `TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn`, `TestLooksAreAKeepaliveApartFromWhenTheyBegan`, `TestAStreamThatOpensQuicklyLooksAtItsSessionOnce`, `TestALookAfterAReadIsFollowedByAKeepalive`, `TestAReaderThatDoesNotReadIsCutOff`, `TestClosingTheHubEndsAStreamThatWaitsOnTheStore`, `TestClosingTheHubEndsAStreamThatWaitsOnItsReader`, `TestAStreamLimitsItsLooksAtTheStore`. smoke 6·6b·10b번 | API, DB, binary |
 | 계약 | `TestOpenAPIEvents`, `TestEventEnvelopeSchema`, `TestRoutesMatchTheContract`, `TestEveryTypeIsInTheContract`, `TestAnEnvelopeMatchesTheContract`, 통합 test의 `eventstest.Valid`(실제로 쓰인 event를 type별 schema로 검사) | 계약 |
 
 ## 실행한 명령과 결과
-제품 code의 commit은 `199bfac`이다(main `ffd1b29` 위의 여섯 번째 commit). 아래의 결과는 모두 그 commit에서 얻었다. 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `docs/TRACEABILITY.csv`, `evals/CASES.json`)만 바꾼다: `make check`는 그 commit에서 다시 돌렸다.
+제품 code의 commit은 `199bfac`이다(main `ffd1b29` 위의 여섯 번째 commit). 아래의 결과는 모두 그 commit에서 얻었다. 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `docs/TRACEABILITY.csv`, `evals/CASES.json`), 그리고 6차 리뷰의 low로 고친 문서의 표현과 단위 test 하나(`TestALookAfterAReadIsFollowedByAKeepalive`)만 바꾼다. 제품 code는 `199bfac` 그대로다. `make check`는 마지막 commit에서 다시 돌렸다(단위 test를 포함한다).
 
 | 명령 | 결과 | 출력 |
 |---|---|---|
@@ -47,15 +47,15 @@
 5. stream을 끊고, 두 번째 Worker를 등록해 띄운 뒤, 마지막 자리로 다시 붙는다: `ready`(`resumed: true`)와 놓친 둘이 순서대로 온다. DB의 event 목록과 같다.
 6. 재생할 수 없는 자리: head보다 큰 자리, 다른 run의 이름을 단 자리(순번이 0이어도), 이름이 없는 옛 모양(`<tenant>:1`, `<tenant>::1`, `<tenant>::0`), 숫자의 다른 표기, 모양이 틀린 자리는 `unknown`, 다른 tenant의 자리는 `scope`. event는 0개. 첫 event 전의 자리(`<tenant>:<이름>:0`)에서는 전부 재생된다.
 6b. 복구 runbook의 문장으로 run의 이름을 새로 만든다(표의 소유자로): 열린 stream이 `resync gap`을 받고, 옛 자리로 다시 붙으면 `resync unknown`이다. 번호는 이어진다.
-7. DB에서 `LISTEN` 연결을 끊는다: 서버가 경고를 남기고 1초 뒤 다시 듣는다. 그 뒤의 event가 열린 stream에 온다.
+7. DB에서 `LISTEN` 연결을 끊는다: 서버가 경고를 남기고 1초마다 다시 잇기를 시도한다. 이 실행에서는 2초 뒤에 다시 들었다. 그 뒤의 event가 열린 stream에 온다.
 8. 한 사람의 stream 8개 뒤 9번째는 429 `too_many_streams`(`Retry-After: 5`). 닫으면 다시 받는다.
 9. stream이 열려 있던 세션의 `last_seen_at`이 갱신되지 않았다. 로그아웃하면 서버가 stream을 닫는다(15초 안). 옛 cookie의 새 stream은 401.
 10. stream이 열린 채 SIGTERM: 서버가 바로 끝나고(exit 0) stream이 닫힌다.
-10b. 소유자가 `sessions` 표를 잠근 채 stream 요청 하나와 body가 있는 `POST /v1/auth/logout` 하나를 보내면 둘 다 세션 확인에서 database를 기다린다. 그 상태에서 SIGTERM: 서버는 10초(요청이 끝나기를 기다리는 한도) 뒤 두 요청을 끊는다(서버 log: 두 요청이 10.5초 만에 503, `context canceled`). process는 두 번 돌려 SIGTERM에서 15초 뒤(이 출력)와 10초 뒤(두 번째 실행)에 끝났다. 5초의 차이가 어디서 나는지는 재지 않았다(요청을 끊은 뒤 남는 일은 database 연결을 닫는 것이다): ADR-019 한계 19에 적었다. exit 1, `shutdown` 오류. 세 번째 리뷰 뒤의 수정 전 binary(`4c06c91`)는 같은 단계에서 40초 뒤에도 끝나지 않았다(body를 읽기 전인 POST가 남았다: ADR-019 결정 8).
+10b. 소유자가 `sessions` 표를 잠근 채 stream 요청 하나와 body가 있는 `POST /v1/auth/logout` 하나를 보내면 둘 다 세션 확인에서 database를 기다린다. 그 상태에서 SIGTERM: 서버는 10초(요청이 끝나기를 기다리는 한도) 뒤 두 요청을 끊는다(서버 log [smoke_local_shutdown_log.txt](smoke_local_shutdown_log.txt): 두 요청이 10.5초 만에 503, `context canceled`). process는 두 번 돌려 SIGTERM에서 15초 뒤(이 출력)와 10초 뒤(두 번째 실행, [smoke_local_2.txt](smoke_local_2.txt))에 끝났다. 5초의 차이가 어디서 나는지는 재지 않았다(요청을 끊은 뒤 남는 일은 database 연결을 닫는 것이다): ADR-019 한계 19에 적었다. exit 1, `shutdown` 오류. 세 번째 리뷰 뒤의 수정 전 binary(`4c06c91`)는 같은 단계에서 40초 뒤에도 끝나지 않았다([smoke_before_shutdown_fix.txt](smoke_before_shutdown_fix.txt). body를 읽기 전인 POST가 남았다: ADR-019 결정 8).
 11. 서버 log: WARN 1(7번의 것), ERROR 2(10b에서 끊긴 두 요청의 `request failed`). 출력 파일에 passphrase·DB password 없음.
 
 ## 독립 리뷰
-두 reviewer가 다섯 round를 읽었다: **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소와 지시문만 받았다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3).
+두 reviewer가 여섯 round를 읽었다: **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소와 지시문을 받았다. reviewer는 자기 환경이 작업 방식에 관한 짧은 memory 색인도 읽어 들였고 판정에는 쓰이지 않았다고 6차에 적었다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3).
 
 **commit의 이름.** reviewer들은 main 위로 옮기기 전의 commit을 읽었다(그때의 밑은 옛 OPS-002 commit `ac5f9d1`이었다). PR #20이 merge된 뒤 branch를 main `ffd1b29` 위로 옮겼다. 올린 적이 없는 branch여서 force push가 아니다. `git range-diff`는 여섯 commit 모두 `=`(patch가 같다)였고, 옮기기 전과 뒤의 tree의 차이는 `ac5f9d1`과 main의 차이와 같았다. 보고서와 ADR-019의 "독립 리뷰에서 고친 것"에 나오는 이름은 옮기기 전의 것이다.
 
@@ -75,12 +75,20 @@
 | 3 | `b49fc84..4c06c91` | medium 1 | medium 1 (같은 결함. test로 재현) | [codex](codex_review_3.md), [claude](claude_review_3.md) |
 | 4 | `4c06c91..c2221ee` | medium 1 | high·medium 없음 (low) | [codex](codex_review_4.md), [claude](claude_review_4.md) |
 | 5 | `c2221ee..2027ca0` | **high·medium 없음** (low) | **high·medium 없음** (low) | [codex](codex_review_5.md), [claude](claude_review_5.md) |
+| 6 | 옮긴 뒤의 branch: 옮김, `aa58f8d..199bfac`(5차의 low 수정), `199bfac..9d8e276`(이 기록) | **high·medium 없음**. 옮긴 patch 여섯이 같다. 기록은 두 곳이 정확하지 않다(low) | **high·medium 없음**. 옮긴 patch 여섯이 같다. 기록은 두 곳이 정확하지 않다(low) | [codex](codex_review_6.md), [claude](claude_review_6.md) |
 
 - **지적 하나하나의 처리**는 다음 round의 보고서 A절에 그 reviewer가 직접 판정해 적었다(해결, 부분 해결, 한계로 기록, 미해결). 구현한 쪽의 요약은 [ADR-019](../../../docs/adr/ADR-019.md)의 "독립 리뷰에서 고친 것"이다.
-- **1차의 high**(Codex): 밀린 것을 쉬지 않고 받는 stream은 세션이 끝난 뒤에도 계속 받았다. 2차에 부분 해결, 3차에 해결로 판정되었다(읽은 뒤, 보내기 전에 세션을 본다).
+- **1차의 high**(Codex): 밀린 것을 쉬지 않고 받는 stream은 세션이 끝난 뒤에도 계속 받았다. 2차와 3차에 부분 해결, 4차에 해결로 판정되었다(읽은 뒤, 보내기 전에 세션을 본다. 시작할 때의 나머지는 5차에 해결).
 - **medium의 흐름**(모두 같은 줄기다: 세션 확인이 얼마나 낡았을 때 보내는가): 2차 "읽는 동안 낡은 확인으로 보내는 batch" → 3차 "여는 확인의 나이를 보내기 시작한 때부터 센다" → 4차 "첫 message와 한가한 stream의 첫 확인". 5차에 둘 다 해결로 판정했다. 그 밖의 medium(멈출 때 database를 기다리는 요청, event가 없던 tenant의 자리, 폐기와 접속의 순서, 첫 보고 둘의 순서, migration을 내렸다 올린 뒤의 옛 자리, Worker가 고른 글이 event에 실리는 것)은 2·3차에 해결로 판정되었다. 알림이 tenant id와 때를 database의 다른 login에게 보인다는 medium은 고치지 않았다: 배포의 전제(다른 login이 접속하지 못한다)로 두고 ADR-019 한계 12와 "승인받는 것"에 적었다. Codex는 2차에 "문서화한 한계로 방어 가능, database 접근 경계가 조건"이라고 판정했고 5차에도 그 조건을 확인하지 못했다고 적었다.
 - **4차에 Claude reviewer가 놓친 것**: Codex의 4차 medium 중 "한가한 stream의 첫 확인이 늦다"를 Claude reviewer는 내지 않고 통과로 판정했다. 5차 보고서에 스스로 "놓친 medium"이라고 적었다. 두 reviewer를 쓰는 까닭이 이것이다.
-- **5차의 low**: 둘이 같이 낸 것은 4차의 수정이 만든 것이다(읽기 뒤의 확인이 그 주기의 keepalive를 없앤다). `199bfac`에서 고쳤다. 그 commit과 이 기록은 두 reviewer가 마지막으로 다시 읽는다: 결과는 PR에 적는다(이 파일을 읽은 판정을 이 파일에 적을 수는 없다).
+- **5차의 low**: 둘이 같이 낸 것은 4차의 수정이 만든 것이다(읽기 뒤의 확인이 그 주기의 keepalive를 없앤다). `199bfac`에서 고쳤다.
+- **6차**: 두 reviewer가 옮긴 뒤의 branch, 5차의 low 수정, 이 기록의 첫 판을 읽었다. 둘 다 high·medium 없음이고, 옮긴 patch가 읽었던 것과 같다고 확인했다. 기록에서 정확하지 않다고 한 것(모두 low)과 고친 것:
+  - 1차의 high가 "3차에 해결"이라고 적었다. 3차는 부분 해결이었고 해결은 4차다(Claude reviewer). 고쳤다.
+  - smoke 7번을 "1초 뒤 다시 듣는다"고 적었다. 출력은 2초다(Codex). 고쳤다.
+  - 10b의 값 셋(두 요청의 503, 두 번째 실행의 10초, 고치기 전 binary의 40초)에 출력이 없었다(둘 다). 출력 셋을 이 directory에 더했다.
+  - "두 표 모두 FORCE"(셋이다), reviewer가 받은 것의 서술, `docs/P1_PLAN.md`의 "리뷰를 마치고", HANDOFF의 "15초 안에"(Claude reviewer). 고쳤다.
+  - 그 밖의 low: 새 test 하나가 여는 데 300 ms 넘게 걸리면 실패할 수 있다(둘 다. 고쳤다: 읽기 뒤의 확인 다음 것을 붙든다), ADR-019 결정 8의 "`ready`까지"(Codex. 고쳤다), keepalive가 "15초마다"라는 계약의 말(Codex: 읽기가 느리면 더 늦다. "15초쯤마다"로 고쳤다). 고치지 않고 ADR-019에 적은 것: 서버가 멈추는 순간 keepalive 하나가 더 나갈 수 있다, 한가한 stream의 test는 750 ms의 여유에 기댄다.
+- 이 수정(`9d8e276` 뒤의 commit)은 같은 두 reviewer가 다시 읽는다. 그 마지막 확인은 PR에 적는다(이 파일을 읽은 판정을 이 파일에 적을 수는 없다).
 
 **절차에서 어긋난 것** (구현한 쪽의 잘못이다):
 1. 3차에 Claude reviewer가 읽는 동안 worktree를 고쳤다. reviewer는 그것을 알아채고 commit을 따로 꺼내(`git archive`) 판정했다. 그 뒤로는 commit한 다음 두 보고서가 올 때까지 worktree를 건드리지 않았다.

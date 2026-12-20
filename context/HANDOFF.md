@@ -10,7 +10,7 @@
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
 - **P1-003C** (설정 rollback): **DONE.** [PR #17](https://github.com/heracles-jo/ai-engineering-os/pull/17)을 사용자가 merge했고(`835fc6d`) [ADR-017](../docs/adr/ADR-017.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
-- **P1-004A** (event 저장과 SSE 재생): **IN_REVIEW.** [PR #21](https://github.com/heracles-jo/ai-engineering-os/pull/21), branch `agent/P1-004A-1`(base main `ffd1b29`), worktree `.claude/worktrees/P1-004A-1`. [ADR-019](../docs/adr/ADR-019.md)는 제안이다("승인받는 것" 여섯). 독립 리뷰 다섯 round를 마쳤다(5차에 두 reviewer 모두 high·medium 없음). migration·RLS·세션 확인 code·서버 종료 처리를 건드리므로 **agent가 merge하지 않는다**: 사용자의 명시 승인을 기다린다. 아래 "P1-004A (IN_REVIEW)"를 본다.
+- **P1-004A** (event 저장과 SSE 재생): **IN_REVIEW.** [PR #21](https://github.com/heracles-jo/ai-engineering-os/pull/21), branch `agent/P1-004A-1`(base main `ffd1b29`), worktree `.claude/worktrees/P1-004A-1`. [ADR-019](../docs/adr/ADR-019.md)는 제안이다("승인받는 것" 여섯). 독립 리뷰 여섯 round(5차와 6차에 두 reviewer 모두 high·medium 없음). migration·RLS·세션 확인 code·서버 종료 처리를 건드리므로 **agent가 merge하지 않는다**: 사용자의 명시 승인을 기다린다. 아래 "P1-004A (IN_REVIEW)"를 본다.
 - 사용자 결정 (2026-12-20, P1-004A): task를 셋으로 나눈다(D25: P1-004A는 서버의 event 저장과 `/v1/events`, P1-004D는 화면 기반·로그인·`/overview`·`/workers`와 SSE 재접속 재생, P1-004E는 `/settings/sync`). 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다(D26).
 - 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
@@ -32,7 +32,7 @@
   - `mise exec -- make contract-breaking` → exit 0. `mise exec -- make build` → exit 0. gitleaks → no leaks.
   - 변형 검사: database 없이 40건, database 쪽 36건 모두 test가 검출했다.
   - 실제 binary smoke(macOS) → exit 0. 단계는 증거 README에 있다.
-  - 독립 리뷰: Codex CLI와 새 문맥의 Claude reviewer, 다섯 round. 1차 high 1(바쁜 stream이 세션이 끝난 뒤에도 받는다)과 medium들을 고쳤다. 5차에 둘 다 high·medium 없음. 보고서 열 개가 증거에 있다.
+  - 독립 리뷰: Codex CLI와 새 문맥의 Claude reviewer, 여섯 round. 1차 high 1(바쁜 stream이 세션이 끝난 뒤에도 받는다)과 medium들을 고쳤다. 5차와 6차에 둘 다 high·medium 없음. 보고서 열두 개가 증거에 있다.
 - 하지 않은 것: 브라우저 확인, Linux에서 binary 실행(CI의 Linux job은 단위·통합 test를 돌린다), proxy 뒤의 buffering, Control Plane 여러 개, 부하. 서버 종료 때 요청을 끊는 것에는 Go test가 없다(smoke로만 보였다).
 - 받아들인 한계는 ADR-019 한계 1–19다. 사용자가 알아야 할 것 둘: (1) database의 알림(`NOTIFY`)은 tenant id와 때를 그 database에 접속한 모든 login에게 보인다. 접속할 수 있는 role이 소유자와 application role뿐이라는 배포의 전제 위에서 받아들였다(한계 12: 독립 리뷰가 medium으로 낸 것이다). (2) 세션이 끝난 뒤에도 마지막 확인에서 15초 안에는 쓰기가 시작될 수 있다(한계 5).
 
@@ -104,7 +104,7 @@
   - event의 `sequence`는 tenant 전체의 번호라 구성원에게 빈 곳이 보인다(남의 event의 수와 때를 짐작할 수 있다: 한계 13).
   - "Worker가 붙어 있다"는 event가 아니라 `Worker.connected`(heartbeat 60초)로 판단한다: 죽은 gateway는 `worker.disconnected`를 내지 못하고(한계 1), 폐기도 내지 않는다(한계 2).
   - 탭을 닫으면 서버 log에 `request failed`(ERROR)가 남을 수 있다(세션 확인 중에 끊긴 요청. 있던 동작이다): log 수준은 P1-004D에서 정한다.
-  - tenant를 바꾸면 세션이 새것이 되어 옛 stream은 15초 안에 닫힌다. 새 세션으로 연 stream에 옛 자리를 대면 `resync scope`다.
+  - tenant를 바꾸면 세션이 새것이 되어 옛 stream은 15초쯤 뒤에 닫힌다(하던 쓰기와 읽기가 있으면 그만큼 더). 새 세션으로 연 stream에 옛 자리를 대면 `resync scope`다.
 - rollback의 구조: `Service.Rollback`(REST)과 `Service.WorkerRollback`(gateway)이 `prepareRollback`(권한 → head가 `expectedParent`인가 → 대상 찾기 → `Store.Restore`)을 부르고, 만든 commit을 게시와 같은 `publish`에 넘긴다. `Store.Restore`는 commit object 하나를 격리 directory에 쓰고 `Store.check`를 돌린다. **`Promote`는 `pack-objects --local`이다: 저장소에 있는 object는 다시 쓰지 않고, 빈 pack은 `index-pack`에 넘기지 않는다**(넘기면 실패한다).
 - P1-004E가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.
 - `PolicyVersion`을 올리는 task는 옛 revision의 rollback을 어떻게 할지 정해야 한다(ADR-017 한계 2번: 지금은 그 전 revision 전부가 `config_rejected`가 된다).

@@ -1100,21 +1100,24 @@ func TestLooksAreAKeepaliveApartFromWhenTheyBegan(t *testing.T) {
 func TestALookAfterAReadIsFollowedByAKeepalive(t *testing.T) {
 	const keepalive = 300 * time.Millisecond
 	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
+	// The look after the one that follows the first read does not come
+	// back until the test is over: a keepalive seen before that followed
+	// the look after the read. (Which look that is depends on how long
+	// the stream took to open: one before the first message, or none.)
+	var held atomic.Int64
 	s.events.mu.Lock()
 	s.events.onRead = func(n int) {
 		if n == 1 {
+			held.Store(s.identity.checks.Load() + 2)
 			time.Sleep(keepalive + 50*time.Millisecond) // the look falls due during the read
 		}
 	}
 	s.events.mu.Unlock()
-	// The third look does not come back until the test is over: a
-	// keepalive seen before that followed the second, the one after the
-	// read.
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	s.identity.mu.Lock()
 	s.identity.checked = func(n int64) {
-		if n == 3 {
+		if n == held.Load() {
 			<-release
 		}
 	}
@@ -1127,8 +1130,8 @@ func TestALookAfterAReadIsFollowedByAKeepalive(t *testing.T) {
 	if !open || f.event != "keepalive" {
 		t.Fatalf("got %+v (open %t), want a keepalive after the look that followed the read", f, open)
 	}
-	if n := s.identity.checks.Load(); n < 2 {
-		t.Fatalf("a keepalive after %d looks, want it after the second", n)
+	if n, h := s.identity.checks.Load(), held.Load(); h == 0 || n < h-1 {
+		t.Fatalf("a keepalive after %d looks, want it after look %d, the one that followed the read", n, h-1)
 	}
 }
 
