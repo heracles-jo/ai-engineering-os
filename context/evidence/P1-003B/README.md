@@ -34,7 +34,7 @@
 | 변형 검사 (PostgreSQL) | 30개 모두 검출 (migration 00008의 SQL 변형 10개 포함). 실행 뒤 바뀐 채 남은 소스 파일 0개 | [mutation_check_db.txt](mutation_check_db.txt) |
 | 실제 binary smoke (Control Plane 1, Worker 3, PostgreSQL) | exit 0: 기다린 조건이 모두 시한 안에 찼다 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 test binary | 12개 묶음 모두 exit 0 | [linux_container.txt](linux_container.txt) |
-| `gitleaks git`(이 branch의 commit), `gitleaks dir context/evidence/P1-003B` | @@LEAKS@@ | 아래 "gitleaks" |
+| `gitleaks git`(이 branch의 commit), `gitleaks dir context/evidence/P1-003B` | 0건 | 아래 "gitleaks" |
 | `go list -deps ./cmd/worker` | Worker binary에 DB driver와 `internal/tenant`가 들어가지 않는다 | - |
 
 ### reviewer agent가 낸 결함과 처리
@@ -122,7 +122,9 @@ reviewer가 결함이 없다고 적은 곳: 공용 scope와 `settle`, `recover`�
 Debian 13(arm64), git 2.47.3, uid 1000. macOS에서 `GOOS=linux`로 만든 test binary를 돌렸다: `configsync` 3회, `worker`(실제 gateway에 Worker 둘, 게시) 3회, `gateway` 3회, `cmd/worker` 3회, `configspec` 3회, `controlplane` 5회, `api` 계약 test 1회, `configrepo` 통합 중 Worker 부분 3회·전체 1회, `tenant`·`controlplane`·`db/migrations` 통합 1회씩. 모두 exit 0. 대소문자를 구분하는 file system이어서 `TestANewFileInTheWayOfAFileOfTheRevision`의 "대소문자만 다른 이름" 사례가 건너뛰지 않고 돌았다(macOS에서는 두 이름을 같이 둘 수 없어 건너뛴다). Linux에서 실제 binary smoke는 하지 않았다.
 
 ### gitleaks
-@@LEAKSDETAIL@@
+- `gitleaks git --log-opts="61091c6..HEAD"`: 이 branch의 commit에서 0건.
+- `gitleaks dir context/evidence/P1-003B`: 0건.
+- working directory 전체(`gitleaks dir .`)는 이번에 돌리지 않았다. P1-003A 때 낸 12건(build 산출물 8건, 이전 task의 test 파일에 있는 시험용 상수 4건)은 이 branch가 바꾼 파일이 아니다.
 
 ## 하지 않은 것
 - **독립 리뷰.** reviewer agent 둘은 같은 세션의 것이다. 리뷰를 두 번 했고 두 번 다 high가 나왔다(3건, 2건: 모두 "아무도 지우거나 만들지 않은 것을 게시하는" 길). 리뷰를 세 번 했고 앞의 두 번은 high가 나왔다(3건, 2건: 모두 "아무도 지우거나 만들지 않은 것을 게시하는" 길). 세 번째(두 번째를 고친 diff만)는 low뿐이었다. 셋 다 code를 읽은 것이고 test를 돌리지 않았다. 이 영역(대소문자를 구분하지 않는 file system, directory가 바뀌는 경우)에 남은 결함이 없다는 근거로는 약하다.
