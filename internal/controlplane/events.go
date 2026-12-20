@@ -198,6 +198,11 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	checked, _ := r.Context().Value(sessionLookKey).(time.Time)
 	due := time.NewTimer(time.Until(checked.Add(h.keepalive)))
 	defer due.Stop()
+	// owed: a look was made since the last message. Every look is
+	// followed by a message, a keepalive when there is nothing else, so
+	// that a stream is not silent for longer than a keepalive because
+	// its looks fell after reads that had nothing for it.
+	owed := false
 	// look says whether the session still stands; an error is a look that
 	// could not be made.
 	look := func() (bool, error) {
@@ -215,6 +220,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		managers = authz.Check(h.policy, p.Role, authz.WorkerManage) == nil
 		checked = began
 		due.Reset(time.Until(checked.Add(h.keepalive)))
+		owed = true
 		return true, nil
 	}
 	current := func() bool {
@@ -304,6 +310,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		if _, err := w.Write(frame); err != nil {
 			return err
 		}
+		owed = false
 		return rc.Flush()
 	}
 
@@ -385,6 +392,15 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 					at.seq = pos.Head
 				}
 				break
+			}
+		}
+		if owed {
+			// The look fell after a read, and what was read had
+			// nothing for this reader.
+			out.Reset()
+			control(&out, "keepalive", at.String(), "{}")
+			if err := send(out.Bytes()); err != nil {
+				return
 			}
 		}
 

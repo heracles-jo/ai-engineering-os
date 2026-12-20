@@ -287,6 +287,7 @@ func (s *stream) close() {
 // next returns the next message that is not a keepalive.
 func (s *stream) next() frame {
 	s.t.Helper()
+	began := time.Now()
 	for {
 		f, open := s.wait(2 * time.Second)
 		if !open {
@@ -294,6 +295,9 @@ func (s *stream) next() frame {
 		}
 		if f.event != "keepalive" {
 			return f
+		}
+		if time.Since(began) > 20*time.Second {
+			s.t.Fatal("nothing but keepalives for 20 s")
 		}
 	}
 }
@@ -1021,26 +1025,37 @@ func TestAStreamThatWasSlowToOpenIsNotOpenedOnAnOldLook(t *testing.T) {
 // A stream with nothing to say looks at its session a keepalive after the
 // look that let it in began, not a keepalive after it began to send.
 func TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn(t *testing.T) {
-	const keepalive, slow = time.Second, 800 * time.Millisecond
+	const keepalive, slow = 2 * time.Second, 1500 * time.Millisecond
 	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
 	s.identity.mu.Lock()
 	s.identity.checked = func(n int64) {
 		if n == 1 {
-			time.Sleep(slow) // the look that lets the stream in
+			// The look that lets the stream in read a good session.
+			// The session ends while its answer is on the way.
+			s.identity.put(testToken, identity.Principal{}, false)
+			time.Sleep(slow)
 		}
 	}
 	s.identity.mu.Unlock()
-	st := s.open(t, "")
-	st.next() // ready, most of a keepalive after the look that let the request in began
-	said := time.Now()
-	s.identity.put(testToken, identity.Principal{}, false)
-	if _, open := st.wait(5 * time.Second); open {
-		t.Fatal("the stream said something after its session ended")
+	began := time.Now()
+	st, status := s.connect(t, testToken, "")
+	if status == http.StatusUnauthorized && time.Since(began) >= keepalive {
+		return // this run was slower still: the old look was not opened on
 	}
-	// The look is due about 200 ms after ready. Counted from ready, or
-	// from when the first look ended, it would come a whole second after.
-	if took := time.Since(said); took > keepalive-slow+400*time.Millisecond {
-		t.Fatalf("the stream ended %s after it started: its session was not looked at a keepalive after the look that let it in began", took)
+	if status != http.StatusOK {
+		t.Fatalf("GET /v1/events: status %d", status)
+	}
+	if f, open := st.wait(5 * time.Second); !open || f.event != "ready" {
+		t.Fatalf("got %+v (open %t), want ready", f, open)
+	}
+	if f, open := st.wait(10 * time.Second); open {
+		t.Fatalf("got %+v after the session ended, want the stream to end", f)
+	}
+	// The look is due 2 s after the first began. Counted from when the
+	// stream began to send, or from when the first look ended, it would
+	// be due at 3.5 s.
+	if took := time.Since(began); took > keepalive+750*time.Millisecond {
+		t.Fatalf("the stream ended %s after the look that let it in began: its session was not looked at a keepalive (%s) after that", took, keepalive)
 	}
 }
 
@@ -1048,19 +1063,72 @@ func TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn(t *testing.T) {
 // from when it ended: a session that is slow to answer is not looked at
 // less often for it.
 func TestLooksAreAKeepaliveApartFromWhenTheyBegan(t *testing.T) {
-	const keepalive, slow = 400 * time.Millisecond, 300 * time.Millisecond
+	const keepalive, slow = 600 * time.Millisecond, 500 * time.Millisecond
 	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
+	looks := make(chan time.Time, 16)
 	s.identity.mu.Lock()
-	s.identity.checked = func(int64) { time.Sleep(slow) }
+	s.identity.checked = func(int64) {
+		select {
+		case looks <- time.Now():
+		default:
+		}
+		time.Sleep(slow)
+	}
 	s.identity.mu.Unlock()
-	began := time.Now()
 	st := s.open(t, "")
 	st.next() // ready
-	// Looks begin at 0, 0.4, 0.8, 1.2 and 1.6 s. Counted from when each
-	// ended they would begin at 0, 0.4, 1.1 and 1.8 s.
-	time.Sleep(time.Until(began.Add(1900 * time.Millisecond)))
-	if n := s.identity.checks.Load(); n < 5 {
-		t.Fatalf("%d looks at the session in 1.9 s, want 5: one every %s from when the last began", n, keepalive)
+	var at [4]time.Time
+	for i := range at {
+		select {
+		case at[i] = <-looks:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%d looks at the session in 10 s, want 4", i)
+		}
+	}
+	// From the second look to the fourth: 1.2 s. Counted from when each
+	// ended it would be 2.2 s; the upper bound is half way. (The lower
+	// bound only catches looks that are not spaced at all: a look that
+	// takes 500 ms hides one that is due a little too early.)
+	if d := at[3].Sub(at[1]); d < keepalive || d > 2*keepalive+slow {
+		t.Fatalf("two looks took %s, want about %s: one every %s from when the last began", d, 2*keepalive, keepalive)
+	}
+}
+
+// Every look is followed by a message. A look that fell after a read is
+// one too: when the read had nothing for this reader a keepalive is said,
+// or a stream whose looks keep falling after reads would say nothing.
+func TestALookAfterAReadIsFollowedByAKeepalive(t *testing.T) {
+	const keepalive = 300 * time.Millisecond
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
+	s.events.mu.Lock()
+	s.events.onRead = func(n int) {
+		if n == 1 {
+			time.Sleep(keepalive + 50*time.Millisecond) // the look falls due during the read
+		}
+	}
+	s.events.mu.Unlock()
+	// The third look does not come back until the test is over: a
+	// keepalive seen before that followed the second, the one after the
+	// read.
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	s.identity.mu.Lock()
+	s.identity.checked = func(n int64) {
+		if n == 3 {
+			<-release
+		}
+	}
+	s.identity.mu.Unlock()
+	st := s.open(t, "")
+	if f, open := st.wait(5 * time.Second); !open || f.event != "ready" {
+		t.Fatalf("got %+v (open %t), want ready", f, open)
+	}
+	f, open := st.wait(5 * time.Second)
+	if !open || f.event != "keepalive" {
+		t.Fatalf("got %+v (open %t), want a keepalive after the look that followed the read", f, open)
+	}
+	if n := s.identity.checks.Load(); n < 2 {
+		t.Fatalf("a keepalive after %d looks, want it after the second", n)
 	}
 }
 
@@ -1188,6 +1256,11 @@ func TestAStreamLimitsItsLooksAtTheStore(t *testing.T) {
 	}
 	// The limit itself: a look is over before the next one is due, and
 	// before a server that stops gives up waiting for its requests (10 s).
+	// The documents name the value (ADR-019 decision 8, T-41): it changes
+	// with them.
+	if eventStoreTimeout != 5*time.Second {
+		t.Fatalf("a look may take %s, the documents say 5 s", eventStoreTimeout)
+	}
 	if eventStoreTimeout >= defaultEventKeepalive || eventStoreTimeout >= 10*time.Second {
 		t.Fatalf("a look may take %s: longer than a keepalive (%s) or than the server waits when it stops", eventStoreTimeout, defaultEventKeepalive)
 	}

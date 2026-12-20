@@ -522,7 +522,7 @@ func TestEventsOverHTTP(t *testing.T) {
 	if _, err := db.App.Exec(ctx, `SELECT pg_notify('aeos_events', $1)`, orgID); err != nil {
 		t.Fatal(err)
 	}
-	unlooked.quiet(500 * time.Millisecond)
+	unlooked.quiet(time.Second)
 	unlooked.close()
 	if f := bob.events(ticking.URL, start(orgID)); f.status != http.StatusUnauthorized {
 		t.Fatalf("a stream of a removed member: status %d", f.status)
