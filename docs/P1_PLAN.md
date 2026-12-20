@@ -48,6 +48,7 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 5 | **P1-002** Git 버전 저장소와 manifest CAS | scope별 canonical 저장소, manifest(revision, parent, entries, 서명), `publishConfig`·`listRevisions` 구현, 비밀·기기 경로 제외 | POL-008 · AT-008 | expected parent 불일치 409, 비밀 포함 revision 거부, manifest hash·서명 검증 |
 | 6a | **P1-003A** Worker가 revision을 받아 원자적으로 적용 (P1-003에서 나눔) | gateway의 설정 RPC, 서명 검증 → staging → 경로 검사 → 원자 rename → readback → 보고, 실패 시 이전 revision 복구 | POL-008 · AT-008 | 서명·manifest·hash가 맞는 revision만 적용, 적용 실패 시 이전 revision 복구, traversal·symlink 거부, 사람이 고친 파일은 덮어쓰지 않음. ADR-015 승인 |
 | 6b | **P1-003B** Worker가 PC의 변경을 올리기, 충돌, tombstone | 변경 감지, 개인 scope 자동 게시, 3-way merge와 충돌 객체, 삭제 tombstone | POL-008 · AT-008 | 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 삭제 tombstone 유지 |
+| 6c | **P1-003C** 설정 rollback (P1-003B에서 나눔) | 옛 revision의 내용으로 새 revision을 만든다(이력은 앞으로만 간다) | POL-008 · AT-008 | rollback 뒤 모든 Worker가 그 내용으로 수렴, 권한 없는 rollback 거부 |
 | 7 | **P1-004A** Dashboard | 로그인·첫 설정 화면(P1-005A의 API 사용, API와 같은 origin), `/overview`, `/workers`(등록 code, 상태, 폐기), `/settings/sync`(revision, diff, 충돌), SSE 재접속 재생 | POL-023 · AT-023 | 화면이 실제 API로 동작, 끊겼다 붙으면 놓친 event를 재생 |
 | 8 | **P1-004B** 감사 hash chain과 trace | 감사 기록의 변조 검출과 export, API에서 Worker stream까지 trace 연결, span·log의 비밀값 차단 | POL-024, POL-019 · AT-024, AT-019 | 감사 행을 고치면 검증 실패, trace가 이어짐, 비밀값이 span에 없음 |
 | 9 | **P1-006** Compose 배포와 공급망 점검 | control·web·db Compose, `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
@@ -79,6 +80,10 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 | D15 | P1에서 Worker가 동기화하는 대상 | P1-003A (ADR-015) | **결정 (2026-12-20): Worker 전용 directory만.** 실제 Runtime 설정(`~/.claude`, `~/.codex` 등)은 건드리지 않는다. 그 연결은 P2 adapter다 |
 | D16 | PC에서 고친 설정을 게시하는 방식 | P1-003B | **결정 (2026-12-20): 개인은 자동, 공용은 로그인으로만.** 개인 scope는 충돌이 없으면 Worker가 자동으로 게시한다. 공용 scope는 Worker가 받아 적용만 하고 PC에서 고친 것은 "다름"으로 보고만 한다 |
 | D17 | Worker PC의 Git 기능 | P1-003A (ADR-015) | **결정 (2026-12-20): PC에 git 실행 파일이 필요하다.** 없으면 설정 동기화만 꺼지고 그렇게 보고한다 |
+| D18 | Worker가 "올릴 변경"으로 보는 것 | P1-003B (ADR-016) | **결정 (2026-12-20): 고침·새 파일·삭제 모두.** 개인 scope의 전용 directory는 동기화 폴더처럼 동작한다. 한 PC에서 지우면 모든 PC에서 지워진다(이력에는 남는다). 고친 것을 버리는 명령을 따로 둔다 |
+| D19 | 같은 파일을 두 PC가 다르게 고쳤을 때 | P1-003B (ADR-016) | **결정 (2026-12-20): 깨끗하면 자동 병합.** 줄 단위 3-way merge가 겹치지 않으면 병합한 결과를 게시하고, 겹치면 충돌로 표시한다(SYNC 명세 그대로) |
+| D20 | 충돌한 내용을 두는 곳 | P1-003B (ADR-016) | **결정 (2026-12-20): 그 PC에 둔다.** 서버에는 충돌 객체(경로와 base·내 것·서버 것의 hash)만 보고한다. diff와 선택은 그 PC에서 `aeos-worker` 명령으로 한다 |
+| D21 | rollback을 하는 task | P1-003C | **결정 (2026-12-20): P1-003C로 뗀다** |
 | C-2 | Git 처리 방식 (ADR-009 C-2) | P1-002 (ADR-014) | **결정 (2026-12-20): git·gitleaks 실행 파일.** Control Plane host에 둘이 있어야 하고 없으면 서버가 시작하지 않는다 |
 | D6 | 역할 권한을 어디서 판단할지 | P1-005B (ADR-012) | **결정 (2026-12-19): Go 코드의 역할 표. OPA는 P3에서 다시 본다.** project 생성·수정은 owner·admin만. 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다 |
 

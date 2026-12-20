@@ -330,13 +330,27 @@
       "expected_files": ["internal/worker/", "internal/gateway/", "internal/configrepo/", "api/protobuf/engineering/worker/v1/config.proto"],
       "estimated_cost": "0",
       "branch": "agent/P1-003B-1",
-      "base_sha": "61091c6"
+      "base_sha": "61091c6",
+      "note": "사용자 결정(2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다"
+    },
+    {
+      "id": "P1-003C",
+      "title": "설정 rollback (이전 revision의 내용으로 되돌리기)",
+      "status": "TODO",
+      "depends_on": ["P1-003B"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "옛 revision의 내용으로 새 revision을 만든다(이력은 앞으로만 간다), 모든 Worker가 그 내용으로 수렴, 권한 없는 rollback 거부, 감사 기록",
+      "expected_files": ["internal/configrepo/", "internal/controlplane/", "api/openapi/openapi.yaml"],
+      "estimated_cost": "0",
+      "note": "사용자 결정(2026-12-20): P1-003B에서 떼어 따로 한다"
     },
     {
       "id": "P1-004A",
       "title": "Dashboard (overview, workers, settings/sync)와 SSE 재생",
       "status": "TODO",
-      "depends_on": ["P1-003B"],
+      "depends_on": ["P1-003C"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
       "acceptance_tests": ["AT-023"],
