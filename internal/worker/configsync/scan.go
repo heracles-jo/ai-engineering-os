@@ -28,17 +28,27 @@ const maxScanned = 8 * configspec.MaxFiles
 const markFile = ".aeos-dir"
 
 // mark returns what the mark of the directory says, "" when there is
-// none that the Worker wrote.
-func (t tree) mark() string {
+// none that the Worker wrote. A mark that could not be read for a reason
+// that may pass is an error: the look is given up, and the record is not
+// begun anew for it.
+func (t tree) mark() (string, error) {
 	info, err := t.root.Lstat(markFile)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 128 {
-		return ""
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
+	case !info.Mode().IsRegular() || info.Size() > 128:
+		return "", nil
 	}
 	data, _, err := t.read(markFile)
-	if err != nil {
-		return ""
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
 	}
-	return strings.TrimSpace(string(data))
+	return strings.TrimSpace(string(data)), nil
 }
 
 // setMark marks the directory with a new id and returns it.
@@ -198,6 +208,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// never put the file of this name here: then something is in its
 	// way.
 	sp := t.spelling()
+	respelled := map[string]bool{} // held files that have another spelling now
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
@@ -207,7 +218,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			if err != nil {
 				return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
 			}
-			if now != absent && now != unsafe {
+			switch {
+			case now == unsafe:
+			case now != absent:
 				how, err := sp.of(p)
 				switch {
 				case err != nil:
@@ -216,12 +229,37 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 					// It came to be since the walk.
 				case how == aliased && !l.Unplaced[p]:
 					now = absent
+					if l.Held[p] {
+						respelled[p] = true
+					}
 				default:
+					now = unsafe
+				}
+			case l.Unplaced[p]:
+				// Still to be written, and not under a directory of
+				// another spelling: there it would be another file.
+				how, err := sp.way(p)
+				if err != nil {
+					return local{}, false, err
+				}
+				if how != spelled {
 					now = unsafe
 				}
 			}
 			if now != absent {
 				found[p] = now
+			}
+		}
+	}
+
+	// A held file under another spelling of its name is the file that was
+	// held: nobody asked for it to be published since. (Its owner may
+	// have given a directory the spelling a revision has for it.)
+	for p := range respelled {
+		for q := range found {
+			if _, platform := l.Files[q]; !platform && !l.Held[q] && strings.EqualFold(p, q) {
+				l.Held[q] = true
+				changed = true
 			}
 		}
 	}

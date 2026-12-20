@@ -118,7 +118,10 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 		if err != nil {
 			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
 		}
-		if (tree{root: opened}).mark() != l.Dir {
+		if mark, err := (tree{root: opened}).mark(); err != nil {
+			opened.Close()
+			return nil, err
+		} else if mark != l.Dir {
 			// Not the directory the record is of. The Worker finds out
 			// what is in it at its next look.
 			opened.Close()
@@ -203,7 +206,7 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 		return d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
-	now, err := d.t.look(p)
+	now, err := d.t.here(p)
 	if err != nil {
 		return err
 	}
@@ -211,7 +214,7 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 	case !known && !conflicting:
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
-		return fmt.Errorf("configsync: %s is a link, a directory or something that cannot be read: it is left as it is", p)
+		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}
@@ -280,13 +283,13 @@ func Diff(ctx context.Context, stateDir, name string) (string, error) {
 		return "", err
 	}
 	want := d.l.Files[p]
-	now, err := d.t.look(p)
+	now, err := d.t.here(p)
 	if err != nil {
 		return "", err
 	}
 	switch {
 	case now == unsafe:
-		return "", fmt.Errorf("configsync: %s is a link, a directory or something that cannot be read", p)
+		return "", fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name", p)
 	case now == want && now == absent:
 		return "", fmt.Errorf("configsync: there is no file at %s, here or in the scope", p)
 	case now == want:

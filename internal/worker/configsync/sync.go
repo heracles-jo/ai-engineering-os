@@ -407,7 +407,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return err
 	}
 	own := sc.Kind == "user"
-	if own && (l.Dir == "" || t.mark() != l.Dir) {
+	mark, err := t.mark()
+	if err != nil {
+		return err
+	}
+	if own && (l.Dir == "" || mark != l.Dir) {
 		// Not the directory the record is of: another path was given,
 		// a volume is not mounted, the directory was made anew, or the
 		// record is new. Nothing that is absent here was removed
@@ -786,6 +790,14 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			// A held file the revision now has a file for is no longer
 			// held: it is the platform's, or it conflicts.
 			if _, has := next.Files[p]; !has {
+				next.Held[p] = true
+			}
+		}
+		for p := range found.stray {
+			// A file that was here where the platform never put its
+			// own, and the revision has none now: nobody asked for it
+			// to be published. It may be what was removed elsewhere.
+			if _, conflicting := l.Conflicts[p]; !conflicting {
 				next.Held[p] = true
 			}
 		}

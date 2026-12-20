@@ -1,0 +1,89 @@
+killed       first look: nothing is held  <- TestALostRecordNeitherRemovesNorBringsBack, TestFilesThatWereThereBeforeAreHeld
+killed       survey: a held file is published  <- TestALostRecordNeitherRemovesNorBringsBack, TestFilesThatWereThereBeforeAreHeld
+killed       survey: a file in conflict is published  <- TestAConflictFollowsTheRevision, TestAConflictIsResolved, TestRemovedOnOnePCAndChangedOnAnother
+killed       survey: a link is read as a file that was removed  <- TestADirectoryWhereAFileGoes, TestAFileThatCannotBeReadIsLeft, TestFilesThatCannotBePublishedAreLeftOut
+killed       survey: the path of a new file is not checked  <- TestFilesThatCannotBePublishedAreLeftOut
+killed       survey: the content of a file is not checked  <- TestFilesThatCannotBePublishedAreLeftOut
+killed       survey: a file that changed while it was read is published  <- TestAFileThatChangesWhileItIsRead
+killed       survey: a file that moves does not hold the publication back  <- TestAFileThatChangesWhileItIsRead
+killed       survey: a refused file is sent again as it is  <- TestAFileTheControlPlaneRefuses
+killed       survey: a refused file stays refused after it was changed  <- TestAFileTheControlPlaneRefuses
+killed       survey: more files than a revision holds are published  <- TestMoreFilesThanARevisionHolds
+killed       survey: a conflict does not end when the file is the revision's  <- TestAConflictIsResolved
+killed       survey: what a conflict says of this PC's file is not kept up  <- TestAConflictFollowsTheRevision, TestAConflictIsResolved, TestTheSameLinesChangedOnTwoPCsConflict
+killed       survey: a held file that is gone stays held  <- TestWhatIsHeldIsTheFileThatWasThere
+killed       follow: changes are published at the first look  <- TestWaitsUntilTheChangesAreStill
+killed       follow: changes are published while a file is being written  <- TestAFileThatChangesWhileItIsRead
+killed       follow: changes are published on a head that is not applied  <- TestAScopeShownAsAnotherKind, TestAScopeShownWithoutItsHead
+killed       follow: the shared scope is treated as the owner's own  <- TestLeavesWhatWasChangedHere, TestTheSharedScopeIsNotPublished
+killed       publish: changes refused as a whole are sent at every look  <- TestChangesRefusedAsAWhole
+killed       publish: changes refused as a whole are never sent again  <- TestChangesRefusedAsAWhole
+killed       publish: other changes do not lift a refusal  <- TestChangesRefusedAsAWhole
+killed       publish: what is sent is not written down  <- TestAnAnswerThatDidNotArrive, TestAnAnswerThatDidNotArriveAndAnotherPCWentOn
+killed       publish: a file the Control Plane names is not left out  <- TestAFileTheControlPlaneRefuses
+killed       publish: any text is taken for a rule  <- TestAFileTheControlPlaneRefuses
+killed       apply: what this Worker sent is joined with itself  <- TestAnAnswerThatDidNotArrive, TestAnAnswerThatDidNotArriveAndAnotherPCWentOn
+killed       apply: a file in conflict is merged at the next revision  <- TestTheSameLinesChangedOnTwoPCsConflict
+killed       apply: a removal there is merged with a change here  <- TestRemovedOnOnePCAndChangedOnAnother
+killed       apply: a removal here is merged with a change there  <- TestRemovedOnOnePCAndChangedOnAnother
+killed       apply: the same new file on both sides is merged from nothing  <- TestTheSameNewFileOnTwoPCs
+killed       apply: a conflict forgets what it began from  <- TestTheSameLinesChangedOnTwoPCsConflict
+killed       apply: a conflict the revision says nothing new of is dropped  <- TestAConflictFollowsTheRevision, TestTheSameLinesChangedOnTwoPCsConflict
+killed       apply: a held file stays held when the revision has a file there  <- TestWhatIsHeldIsTheFileThatWasThere
+killed       merge: lines that overlap are joined all the same  <- TestTheSameLinesChangedOnTwoPCsConflict
+killed       merge: a merged file may break the rules for content  <- TestAMergeThatBreaksTheRulesIsAConflict
+killed       apply: what was sent is forgotten only when it is published  <- TestAnAnswerThatDidNotArriveAndAnotherPCWentOn, TestPublishesWhatWasChangedHere
+killed       merge: a merged file may be larger than a file  <- TestAMergeThatBreaksTheRulesIsAConflict
+killed       merge: what was here is not kept for the undoing  <- TestAMergeIsUndoneWithTheApplication
+SURVIVED     merge: a file that changed since it was looked at is merged
+killed       merge: what is no text is given to git  <- TestAMergeThatBreaksTheRulesIsAConflict
+killed       plan: a file changed on both sides is overwritten  <- TestRemovedOnOnePCAndChangedOnAnother, TestTheSameFileChangedInTwoPlacesIsMerged, TestTheSameLinesChangedOnTwoPCsConflict
+SURVIVED     plan: a file changed only here is overwritten
+killed       plan: a link in the owner's directory is replaced  <- TestADirectoryWhereAFileGoes, TestAFileThatCannotBeReadIsLeft, TestNothingIsDoneThroughALink
+killed       propose: the bundle names no revision it is made on  <- TestTheStoreTakesWhatAWorkerSends
+killed       add: a file that is not held is added  <- TestFilesThatWereThereBeforeAreHeld
+killed       resolve --mine: of a file that is not in conflict  <- TestAConflictIsResolved
+killed       resolve --theirs: of a file the scope does not have  <- TestAConflictIsResolved
+killed       resolve --theirs: a link is replaced  <- TestTheCommandsDoNothingThroughALink
+killed       commands: run while an application did not end  <- TestTheCommandsAndTheWorker
+killed       commands: a path that leaves the directory  <- TestFilesThatWereThereBeforeAreHeld
+killed       commands: an absolute path  <- TestFilesThatWereThereBeforeAreHeld
+killed       commands: a record of the version before is used  <- TestARecordOfTheVersionBefore
+killed       record: the kind of the scope is not signed  <- TestRecordBytes, TestVerifyAndKeyID
+killed       record: the kind of the scope is not signed (Worker)  <- TestAScopeShownAsAnotherKind, TestRefusesWhatIsNotSigned
+killed       record: any kind is a kind  <- TestRecordValid
+killed       record: the text of before is accepted  <- TestRecordBytes
+killed       gateway: two publications of a certificate at once  <- TestOnePublicationAtATime
+killed       gateway: a first message with bundle bytes  <- TestPublishConfig
+killed       gateway: ids of a publication are not checked  <- TestPublishConfig
+killed       gateway: a count out of range is passed on  <- TestReportConfig
+killed       gateway: more conflicts than a state holds are passed on  <- TestReportConfig
+killed       gateway: the slot of a publication is never given back  <- TestOnePublicationAtATime, TestPublishConfig
+killed       worker: pieces larger than the gateway takes  <- TestConfigSourcePublish
+killed       review: the mark of the directory is not compared  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: a record without a mark is taken as bound  <- TestADirectoryThatIsNotTheOneOfTheRecord, TestARecordOfTheVersionBefore
+killed       review: in another directory the files count as placed  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: in another directory what was held stays so  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: a link in the place of the mark is the mark  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: the mark is a file of the directory  <- TestAConflictFollowsTheRevision, TestAConflictIsResolved, TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: the look after a new directory holds nothing back  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: a conflict with a link in the file's place takes the link for this side  <- TestAConflictFollowsTheRevision
+killed       review: a file never placed is published as removed  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: a file never placed is not written  <- TestADirectoryThatIsNotTheOneOfTheRecord, TestARevisionMakesAFileADirectory
+killed       review: another file where one was never placed is a change  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: the commands act on another directory  <- TestADirectoryThatIsNotTheOneOfTheRecord
+killed       review: plan takes a file under another spelling for the file [case-insensitive file systems]  <- TestAFileRenamedToAnotherSpelling
+killed       review: survey takes a file under another spelling for the file [case-insensitive file systems]  <- TestAFileRenamedToAnotherSpelling
+killed       review: a renamed file that was never placed is gone [case-insensitive file systems]  <- TestAFileRenamedToAnotherSpelling
+killed       review: a file that could not be placed is not written down  <- TestARevisionMakesAFileADirectory
+killed       review: a new path in the way of the revision's is not left out  <- TestANewFileInTheWayOfAFileOfTheRevision, TestCollisions
+killed       review: of two spellings the new one stays  <- TestANewFileInTheWayOfAFileOfTheRevision, TestCollisions
+killed       review: content is read without a limit to all of it  <- TestMoreContentThanARevisionHolds
+killed       review: the files of the revision do not count to the limit  <- TestMoreContentThanARevisionHolds
+killed       review: a pack over git's limit is built at every look  <- TestChangesTooLargeToSend
+killed       review: the bundle is sent whatever its size  <- TestChangesTooLargeToSend
+killed       review: a conflict keeps the other side it began with (survey)  <- TestAConflictFollowsTheRevision
+killed       review: a new head makes the changes wait again  <- TestAScopeThatMovesDoesNotKeepAPCFromPublishing
+killed       review: a scope shown without its head is published to  <- TestAScopeShownWithoutItsHead
+killed       review: a forbidden publication is a call that failed  <- TestConfigSourcePublish
+88 mutations, 86 killed, 2 not killed

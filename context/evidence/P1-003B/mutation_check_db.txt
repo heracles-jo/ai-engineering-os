@@ -1,0 +1,31 @@
+killed       worker.go: a Worker publishes wherever its owner may  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       worker.go: the head is not compared before the bundle is read  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       worker.go: a refusal of a Worker's bundle is not audited  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       service.go: the row does not name the Worker  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       service.go: the Worker's certificate is not presented  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       service.go: the audit does not name the Worker  <- TestAWorkerPublishesToItsOwnersOwnScope
+killed       service.go: every revision is signed as one of a member's own scope  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: a count of waiting changes is not checked  <- TestAWorkerReportsItsChanges
+killed       worker.go: a count of conflicts is not checked  <- TestAWorkerReportsItsChanges
+killed       worker.go: a count of unsent files is not checked  <- TestAWorkerReportsItsChanges
+killed       worker.go: more conflicts are listed than counted  <- TestAWorkerReportsItsChanges
+killed       worker.go: more conflicts are listed than a state holds  <- TestAWorkerReportsItsChanges
+killed       worker.go: the path of a conflict is any text  <- TestAWorkerReportsItsChanges
+killed       worker.go: the manifest is a path of a conflict  <- TestAWorkerReportsItsChanges
+killed       worker.go: conflicts in any order, a path twice  <- TestAWorkerReportsItsChanges
+killed       worker.go: a hash of a conflict is any text  <- TestAWorkerReportsItsChanges
+killed       worker.go: a conflict of a file that is the same on both sides  <- TestAWorkerReportsItsChanges
+killed       worker.go: conflicts are audited at every report  <- TestAWorkerReportsItsChanges
+killed       worker.go: conflicts are never audited  <- TestAWorkerReportsItsChanges
+killed       worker.go: the end of conflicts is audited as their beginning  <- TestAWorkerReportsItsChanges
+killed       00008: a Worker is named without a certificate of it  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: a Worker is named with a revoked certificate  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: a Worker is named with the certificate of another  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: a Worker of another member is named  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: a Worker publishes to the shared scope  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: the policy only adds to what is allowed  <- TestAWorkersPublicationNeedsItsCertificate
+killed       00008: no bound on the count of waiting changes  <- TestAWorkerReportsItsChanges
+killed       00008: no bound on the count of unsent files  <- TestAWorkerReportsItsChanges
+killed       00008: conflicts may be something that is no list  <- TestAWorkerReportsItsChanges
+killed       00008: no bound on the list of conflicts  <- TestAWorkerReportsItsChanges
+30 mutations, 30 killed, 0 not killed

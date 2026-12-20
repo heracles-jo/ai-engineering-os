@@ -141,6 +141,33 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		other.wantFiles(want)
 	})
 
+	t.Run("and the scope has moved on", func(t *testing.T) {
+		// Another PC removed a file. This PC comes back with a
+		// directory that is not the one of its record and still holds
+		// that file, in an older form: the record and the head change
+		// at the same look. The file is not the platform's, and nobody
+		// asked for it to be published: it would bring back what was
+		// removed.
+		e, other := twoPCs(t, files)
+		other.remove("personal/a.md")
+		other.looks(2)
+		published := len(e.plane.published)
+		if err := os.RemoveAll(e.path("personal")); err != nil {
+			t.Fatal(err)
+		}
+		e.write("personal/a.md", "an older one\n")
+		e.looks(4)
+		if n := len(e.plane.published); n != published {
+			t.Fatalf("published %d times more: %s", n-published, e.commitText(e.plane.published[n-1].commit))
+		}
+		e.wantFiles(map[string]string{"personal/a.md": "an older one\n", "personal/d/b.md": "b\n"})
+		if l := e.ledger(e.personal); !reflect.DeepEqual(l.Held, map[string]bool{"a.md": true}) || len(l.Unplaced) != 0 || len(l.Conflicts) != 0 {
+			t.Fatalf("held %+v, not placed %+v, conflicts %+v", l.Held, l.Unplaced, l.Conflicts)
+		}
+		other.looks(2)
+		other.wantFiles(map[string]string{"personal/d/b.md": "b\n"})
+	})
+
 	t.Run("the directory was empty at the first look", func(t *testing.T) {
 		// What comes to be in it later, without the mark, was there
 		// before: it is held, not published.
@@ -284,6 +311,81 @@ func TestAFileRenamedToAnotherSpelling(t *testing.T) {
 		e.wantFiles(want)
 		other.mustOnce()
 		other.wantFiles(want)
+	})
+}
+
+// A directory that is there under another spelling of its name is not the
+// directory of the revision: nothing is written through it, and so
+// nothing of the revision is taken for a file under another name, or for
+// one that was removed.
+func TestADirectoryUnderAnotherSpelling(t *testing.T) {
+	if !insensitive(t) {
+		t.Skip("the file system tells one spelling from another: the two are two directories")
+	}
+	settle := func(t *testing.T, e *env, from, to string) {
+		t.Helper()
+		if err := os.Rename(e.path(from), e.path(to)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("of the user's, before the revision", func(t *testing.T) {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.write("personal/Claude/b.json", "mine\n")
+		e.plane.publish(e.personal, map[string]string{"claude/a.json": "a\n", "claude/b.json": "b\n", "k.md": "k\n"})
+		e.looks(4)
+		e.nothingPublished()
+		e.wantFiles(map[string]string{"personal/Claude/b.json": "mine\n", "personal/k.md": "k\n"})
+		l := e.ledger(e.personal)
+		if !reflect.DeepEqual(l.Unplaced, map[string]bool{"claude/a.json": true, "claude/b.json": true}) {
+			t.Fatalf("not placed: %+v", l.Unplaced)
+		}
+		if not := e.unsynced(); not["claude/a.json"] != whyUnsafe || not["claude/b.json"] != whyUnsafe {
+			t.Fatalf("not sent: %+v", not)
+		}
+		// The commands do not write through it either.
+		if err := Resolve(context.Background(), e.stateDir, "claude/a.json", false); err == nil {
+			t.Fatal("resolve wrote a file under another spelling of its directory")
+		}
+		if err := Resolve(context.Background(), e.stateDir, "claude/b.json", false); err == nil {
+			t.Fatal("resolve replaced a file under another spelling")
+		}
+		e.wantFiles(map[string]string{"personal/Claude/b.json": "mine\n", "personal/k.md": "k\n"})
+		// Its owner gives the directory the name the revision has.
+		settle(t, e, "personal/Claude", "personal/claude")
+		e.looks(4)
+		e.nothingPublished()
+		e.wantFiles(map[string]string{"personal/claude/a.json": "a\n", "personal/claude/b.json": "mine\n", "personal/k.md": "k\n"})
+		l = e.ledger(e.personal)
+		if c := l.Conflicts["claude/b.json"]; c != (conflict{Mine: hashOf("mine\n"), Theirs: hashOf("b\n")}) || len(l.Unplaced) != 0 {
+			t.Fatalf("conflicts %+v, not placed %+v", l.Conflicts, l.Unplaced)
+		}
+	})
+
+	t.Run("renamed by a revision while a file of the user's is in it", func(t *testing.T) {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.write("personal/Dir/keep.md", "the user's\n")
+		e.plane.publish(e.personal, map[string]string{"Dir/x.md": "x\n"})
+		e.looks(2)
+		e.plane.publish(e.personal, map[string]string{"dir/x.md": "x\n"})
+		e.looks(3)
+		// A later revision adds a file there.
+		e.plane.publish(e.personal, map[string]string{"dir/x.md": "x\n", "dir/new.md": "new\n"})
+		e.looks(4)
+		e.nothingPublished()
+		e.wantFiles(map[string]string{"personal/Dir/keep.md": "the user's\n"})
+		if l := e.ledger(e.personal); !reflect.DeepEqual(l.Unplaced, map[string]bool{"dir/x.md": true, "dir/new.md": true}) {
+			t.Fatalf("not placed: %+v", l.Unplaced)
+		}
+		settle(t, e, "personal/Dir", "personal/dir")
+		e.looks(4)
+		e.nothingPublished()
+		e.wantFiles(map[string]string{"personal/dir/keep.md": "the user's\n", "personal/dir/x.md": "x\n", "personal/dir/new.md": "new\n"})
+		if l := e.ledger(e.personal); len(l.Unplaced) != 0 || !l.Held["dir/keep.md"] {
+			t.Fatalf("not placed %+v, held %+v", l.Unplaced, l.Held)
+		}
 	})
 }
 

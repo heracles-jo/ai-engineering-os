@@ -141,6 +141,73 @@ func (s *spelling) of(name string) (int, error) {
 	return spelled, nil
 }
 
+// way tells how the directories on the way to name are spelled, for a
+// name look found nothing at: aliased when one of them is there under
+// another spelling. A file written at name would lie in that one, and be
+// no file of this path.
+func (s *spelling) way(name string) (int, error) {
+	dir, segs := ".", strings.Split(name, "/")
+	for _, seg := range segs[:len(segs)-1] {
+		names, err := s.list(dir)
+		switch {
+		case err != nil:
+			return 0, err
+		case names == nil:
+			return unlisted, nil
+		case !names[seg]:
+			// Not there, or there under another name.
+			_, err := s.t.root.Lstat(path.Join(dir, seg))
+			switch {
+			case err == nil:
+				return aliased, nil
+			case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+				return spelled, nil
+			case errors.Is(err, fs.ErrPermission):
+				return unlisted, nil
+			default:
+				return 0, fmt.Errorf("configsync: look at %s: %w", path.Join(dir, seg), err)
+			}
+		}
+		dir = path.Join(dir, seg)
+	}
+	return spelled, nil
+}
+
+// fit takes what look found at name, a file or nothing, for unsafe when
+// it is not at name itself: a file under another spelling of name, or
+// nothing at all under a directory of another spelling.
+func (s *spelling) fit(name, now string) (string, error) {
+	var (
+		how int
+		err error
+	)
+	switch now {
+	case unsafe:
+		return unsafe, nil
+	case absent:
+		how, err = s.way(name)
+	default:
+		how, err = s.of(name)
+	}
+	if err != nil {
+		return "", err
+	}
+	if how != spelled {
+		return unsafe, nil
+	}
+	return now, nil
+}
+
+// here is look for a path that is to be read as, or written at, name
+// itself (see fit).
+func (t tree) here(name string) (string, error) {
+	now, err := t.look(name)
+	if err != nil {
+		return "", fmt.Errorf("configsync: look at %s: %w", name, err)
+	}
+	return t.spelling().fit(name, now)
+}
+
 func (s *spelling) list(dir string) (map[string]bool, error) {
 	if names, done := s.dirs[dir]; done {
 		return names, nil
@@ -188,6 +255,10 @@ type outcome struct {
 	// of this path is there. They are not in the directory, and that is
 	// not because somebody removed them.
 	blocked map[string]bool
+	// stray are the files that are in the directory where applied had
+	// a file it never put there, and target has none: not the
+	// platform's, and not made from anything of it. They are held.
+	stray map[string]bool
 }
 
 // plan compares the directory with the revision it follows (applied) and
@@ -219,9 +290,11 @@ type outcome struct {
 // of, when a revision makes a file a directory, a directory a file, or
 // renames a file to another spelling: the old file goes with this
 // application, the new one is blocked, and the look that follows writes
-// it (ledger.Unplaced).
+// it (ledger.Unplaced). A file is not written under a directory of
+// another spelling either: it would be found under that name, and be
+// missing under its own.
 func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
-	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}}
+	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
 		paths = append(paths, p)
@@ -234,25 +307,25 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 	sort.Strings(paths)
 	sp := t.spelling()
 	for _, p := range paths {
+		want, was := target[p], applied[p]
 		now, err := t.look(p)
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
-		if now != absent && now != unsafe {
-			// A file under another spelling is another file.
-			how, err := sp.of(p)
-			if err != nil {
+		if now != absent || want != absent {
+			// A file under another spelling is another file, and a
+			// file to write is not written under another directory.
+			if now, err = sp.fit(p, now); err != nil {
 				return outcome{}, err
 			}
-			if how != spelled {
-				now = unsafe
-			}
 		}
-		want, was := target[p], applied[p]
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or
 			// removed: applied never had its file here.
 			was = absent
+			if now != absent && want == absent {
+				out.stray[p] = true
+			}
 		}
 		switch {
 		case own && now == want:

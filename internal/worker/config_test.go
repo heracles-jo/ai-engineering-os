@@ -329,7 +329,7 @@ func TestRunFollowsConfiguration(t *testing.T) {
 func TestRunPublishesWhatWasChanged(t *testing.T) {
 	store := newConfigStore(t)
 	p := startConfigPlane(t, store)
-	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
+	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
 	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 	laptopState, desktopState := p.enroll(), p.enroll()
 	// The gateway takes forty calls in ten seconds from a certificate. A
@@ -340,8 +340,31 @@ func TestRunPublishesWhatWasChanged(t *testing.T) {
 	}
 	first := start(t, laptopState, followOptions(laptop))
 	second := start(t, desktopState, followOptions(desktop))
+	// What the Workers said, when this fails: a wait that runs out says
+	// only what did not happen.
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the laptop's Worker:\n%s\nthe desktop's Worker:\n%s", first.logs, second.logs)
+			for name, at := range map[string][2]string{"the laptop": {laptop, laptopState}, "the desktop": {desktop, desktopState}} {
+				notes, err := os.ReadFile(filepath.Join(at[0], "personal", "notes.md"))
+				status, statusErr := configsync.ReadStatus(at[1])
+				t.Logf("%s: notes.md %q (%v); status %+v (%v)", name, notes, err, status, statusErr)
+			}
+		}
+	})
+	// Both have applied the first revision and said so. A file that
+	// appears says less: the Worker is still putting the others there,
+	// and what is written into the directory at that moment is lost to
+	// it (ADR-015, limit 8; ADR-016, limit 19).
+	waitFor(t, "both Workers to report the first revision", func() bool {
+		return store.saidBy(func(st configrepo.WorkerState) bool {
+			return st.ScopeID == base.ScopeID && st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+		}) == 2
+	})
 	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
-		waitFor(t, name+" to apply the first revision", holds(dir, "personal/gone.md", "v1\n"))
+		if !holds(dir, "personal/gone.md", "v1\n")() {
+			t.Fatalf("%s reported the first revision without its files", name)
+		}
 	}
 	write := func(dir, rel, content string) {
 		t.Helper()
