@@ -173,18 +173,18 @@ func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision 
 	if sc.Head != nil {
 		rev.Seq, rev.ParentID = sc.Head.Seq+1, sc.Head.ID
 	}
-	rev.Signature = p.author.Sign(p.record(sc.ID, *rev))
+	rev.Signature = p.author.Sign(p.record(sc, *rev))
 	p.packs[commit] = p.author.Pack(commit)
 	sc.Head = rev
 	return rev
 }
 
-func (p *plane) record(scopeID string, rev Revision) configspec.Record {
+func (p *plane) record(sc *Scope, rev Revision) configspec.Record {
 	var hash [32]byte
 	raw, _ := hex.DecodeString(rev.ManifestHash)
 	copy(hash[:], raw)
 	return configspec.Record{
-		TenantID: p.tenant, ScopeID: scopeID, RevisionID: rev.ID, Seq: rev.Seq, ParentID: rev.ParentID,
+		TenantID: p.tenant, ScopeID: sc.ID, Kind: sc.Kind, RevisionID: rev.ID, Seq: rev.Seq, ParentID: rev.ParentID,
 		GitCommit: rev.GitCommit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 	}
 }
@@ -202,7 +202,7 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 
 // resign signs the head of sc again after a test changed it.
 func (p *plane) resign(sc *Scope) {
-	sc.Head.Signature = p.author.Sign(p.record(sc.ID, *sc.Head))
+	sc.Head.Signature = p.author.Sign(p.record(sc, *sc.Head))
 }
 
 type env struct {

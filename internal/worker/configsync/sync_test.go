@@ -168,17 +168,30 @@ func TestRefusesWhatIsNotSigned(t *testing.T) {
 		"no signature":           {func(_ *env, h *Revision) { h.Signature = nil }, "signature.invalid"},
 		"a key that is not the Control Plane's": {func(e *env, h *Revision) {
 			h.KeyID = other.KeyID
-			h.Signature = other.Sign(e.plane.record(e.personal.ID, *h))
+			h.Signature = other.Sign(e.plane.record(e.personal, *h))
 		}, "signature.unknown_key"},
 		"a key under another key's name": {func(e *env, h *Revision) {
 			e.plane.keys[h.KeyID] = other.Public()
-			h.Signature = other.Sign(e.plane.record(e.personal.ID, *h))
+			h.Signature = other.Sign(e.plane.record(e.personal, *h))
 		}, "signature.unknown_key"},
 		"signed for another scope": {func(e *env, h *Revision) {
-			h.Signature = e.plane.author.Sign(e.plane.record(e.shared.ID, *h))
+			rec := e.plane.record(e.personal, *h)
+			rec.ScopeID = e.shared.ID
+			h.Signature = e.plane.author.Sign(rec)
+		}, "signature.invalid"},
+		"signed for a scope of the other kind": {func(e *env, h *Revision) {
+			rec := e.plane.record(e.personal, *h)
+			rec.Kind = "tenant"
+			h.Signature = e.plane.author.Sign(rec)
+		}, "signature.invalid"},
+		"signed without the kind of the scope, as the text was before": {func(e *env, h *Revision) {
+			rec := e.plane.record(e.personal, *h)
+			old := strings.Replace(string(rec.Bytes()), "-v2\n", "-v1\n", 1)
+			old = strings.Replace(old, "kind:user\n", "", 1)
+			h.Signature = ed25519.Sign(e.plane.author.Key, []byte(old))
 		}, "signature.invalid"},
 		"signed for another tenant": {func(e *env, h *Revision) {
-			rec := e.plane.record(e.personal.ID, *h)
+			rec := e.plane.record(e.personal, *h)
 			rec.TenantID = spectest.ID('t', 2)
 			h.Signature = e.plane.author.Sign(rec)
 		}, "signature.invalid"},
@@ -221,6 +234,46 @@ func TestRefusesWhatIsNotSigned(t *testing.T) {
 			}
 			if l := e.ledger(e.personal); l.Refused == nil || l.Refused.RevisionID != head.ID || l.Refused.Reason != tt.rule {
 				t.Fatalf("the refusal is not in the record: %+v", l.Refused)
+			}
+		})
+	}
+}
+
+// ADR-016: the signature names the kind of the scope. A Worker that is
+// shown the shared scope as its owner's own (the kind was changed in the
+// database) does not put the shared files into the owner's directory, from
+// where it would publish them, and the other way round.
+func TestAScopeShownAsAnotherKind(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		real func(e *env) *Scope
+		as   string
+	}{
+		{"the shared scope as the owner's own", func(e *env) *Scope { return e.shared }, "user"},
+		{"the owner's own scope as the shared one", func(e *env) *Scope { return e.personal }, "tenant"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			sc := tt.real(e)
+			head := e.plane.publish(sc, map[string]string{"notes.md": "v1\n"})
+			// The scope is shown as the other kind, alone: a Worker
+			// follows one scope of a kind.
+			shown := *sc
+			shown.Kind = tt.as
+			e.plane.scopes = []*Scope{&shown}
+			if got := e.reason(&shown); got != "signature.invalid" {
+				t.Fatalf("refused for %q, want signature.invalid", got)
+			}
+			e.wantFiles(map[string]string{})
+			e.wantReport(&shown, Report{Failed: true, FailedRevisionID: head.ID, Reason: "signature.invalid"})
+			if len(e.plane.fetched) != 0 || len(e.plane.published) != 0 {
+				t.Fatal("a scope shown as another kind was fetched or published to")
+			}
+			// Files that are in the directory are not sent to it either.
+			e.write(kindDirs[tt.as]+"/mine.md", "mine\n")
+			e.looks(3)
+			if len(e.plane.published) != 0 {
+				t.Fatal("a Worker published to a scope whose head it refuses")
 			}
 		})
 	}

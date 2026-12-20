@@ -12,7 +12,7 @@ import (
 
 func testRecord() Record {
 	r := Record{
-		TenantID: testTenant, ScopeID: testScope, RevisionID: testScope, Seq: 2, ParentID: testTenant,
+		TenantID: testTenant, ScopeID: testScope, Kind: KindUser, RevisionID: testScope, Seq: 2, ParentID: testTenant,
 		GitCommit: strings.Repeat("ab", 20), PolicyVersion: PolicyVersion,
 	}
 	copy(r.ManifestHash[:], bytes.Repeat([]byte{0xcd}, 32))
@@ -22,9 +22,10 @@ func testRecord() Record {
 // The signed text is part of the contract (ADR-014): a verifier in another
 // language rebuilds it from the fields of a revision.
 func TestRecordText(t *testing.T) {
-	want := "aeos-config-revision-v1\n" +
+	want := "aeos-config-revision-v2\n" +
 		"tenant:01930000-0000-7000-8000-000000000001\n" +
 		"scope:01930000-0000-7000-8000-000000000002\n" +
+		"kind:user\n" +
 		"revision:01930000-0000-7000-8000-000000000002\n" +
 		"seq:2\n" +
 		"parent:01930000-0000-7000-8000-000000000001\n" +
@@ -54,6 +55,7 @@ func TestASignatureCoversEveryField(t *testing.T) {
 	for name, change := range map[string]func(r *Record){
 		"tenant":   func(r *Record) { r.TenantID[15]++ },
 		"scope":    func(r *Record) { r.ScopeID[15]++ },
+		"kind":     func(r *Record) { r.Kind = KindTenant },
 		"revision": func(r *Record) { r.RevisionID[15]++ },
 		"seq":      func(r *Record) { r.Seq++ },
 		"parent":   func(r *Record) { r.ParentID[15]++ },

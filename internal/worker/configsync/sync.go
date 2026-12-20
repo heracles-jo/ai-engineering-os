@@ -338,15 +338,18 @@ func (s *Syncer) Once(ctx context.Context) error {
 // verify checks the head as a statement of the Control Plane: its form,
 // that it does not go back, and the signature. It returns the hash of the
 // manifest the signature covers.
-func (s *Syncer) verify(scopeID string, head Revision, l ledger, keys map[string]ed25519.PublicKey) ([32]byte, error) {
+func (s *Syncer) verify(head Revision, l ledger, keys map[string]ed25519.PublicKey) ([32]byte, error) {
 	var hash [32]byte
 	raw, err := hex.DecodeString(head.ManifestHash)
 	if err != nil || len(raw) != len(hash) || hex.EncodeToString(raw) != head.ManifestHash {
 		return hash, refuse("revision.malformed")
 	}
 	copy(hash[:], raw)
+	// The scope and its kind are the ones of the record this Worker
+	// keeps, which is where the files go: a head signed for the shared
+	// scope is no head of the owner's own, whatever the answer says.
 	record := configspec.Record{
-		TenantID: s.o.TenantID, ScopeID: scopeID, RevisionID: head.ID, Seq: head.Seq, ParentID: head.ParentID,
+		TenantID: s.o.TenantID, ScopeID: l.ScopeID, Kind: l.Kind, RevisionID: head.ID, Seq: head.Seq, ParentID: head.ParentID,
 		GitCommit: head.GitCommit, ManifestHash: hash, PolicyVersion: head.PolicyVersion,
 	}
 	if !record.Valid() {
@@ -648,7 +651,7 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 }
 
 func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) (ledger, error) {
-	hash, err := s.verify(l.ScopeID, head, *l, keys)
+	hash, err := s.verify(head, *l, keys)
 	if err != nil {
 		return ledger{}, err
 	}

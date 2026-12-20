@@ -72,10 +72,11 @@ type Revision struct {
 	CreatedAt     time.Time
 }
 
-// Record returns what the signature of r is over.
-func (r Revision) Record() (Record, error) {
+// Record returns what the signature of r is over. kind is the kind of the
+// scope r is a revision of: the signature says it, the revision does not.
+func (r Revision) Record(kind string) (Record, error) {
 	rec := Record{
-		TenantID: r.TenantID, ScopeID: r.ScopeID, RevisionID: r.ID, Seq: r.Seq, ParentID: r.ParentID,
+		TenantID: r.TenantID, ScopeID: r.ScopeID, Kind: kind, RevisionID: r.ID, Seq: r.Seq, ParentID: r.ParentID,
 		GitCommit: r.GitCommit, PolicyVersion: r.PolicyVersion,
 	}
 	raw, err := hex.DecodeString(r.ManifestHash)
@@ -376,7 +377,15 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		if err := tx.QueryRow(ctx, `SELECT uuidv7()`).Scan(&rev.ID); err != nil {
 			return Revision{}, fmt.Errorf("configrepo: new revision id: %w", err)
 		}
-		record, err := rev.Record()
+		// The kind the signature says is the kind the scope has now,
+		// in this transaction, which is the kind the caller was
+		// allowed to publish to.
+		var kind string
+		if err := tx.QueryRow(ctx, `SELECT kind FROM config_scopes WHERE tenant_id = $1 AND id = $2`,
+			scope.TenantID, in.ScopeID).Scan(&kind); err != nil {
+			return Revision{}, fmt.Errorf("configrepo: read the kind of the scope: %w", err)
+		}
+		record, err := rev.Record(kind)
 		if err != nil {
 			return Revision{}, err
 		}
@@ -488,10 +497,10 @@ func (s *Service) ListRevisions(ctx context.Context, scope tenant.Scope, scopeID
 	return items, next, err
 }
 
-// Verify reports whether the signature of r was made by a signing key this
-// control plane has or had.
-func (s *Service) Verify(r Revision) bool {
-	record, err := r.Record()
+// Verify reports whether the signature of r, as a revision of a scope of
+// that kind, was made by a signing key this control plane has or had.
+func (s *Service) Verify(kind string, r Revision) bool {
+	record, err := r.Record(kind)
 	pub, known := s.signer.PublicKeys()[r.KeyID]
 	return err == nil && known && Verify(pub, record, r.Signature)
 }

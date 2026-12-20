@@ -11,7 +11,7 @@ import (
 
 func record() configspec.Record {
 	return configspec.Record{
-		TenantID: spectest.ID('t', 1), ScopeID: spectest.ID('s', 1), RevisionID: spectest.ID('r', 2), Seq: 2,
+		TenantID: spectest.ID('t', 1), ScopeID: spectest.ID('s', 1), Kind: "user", RevisionID: spectest.ID('r', 2), Seq: 2,
 		ParentID: spectest.ID('r', 1), GitCommit: strings.Repeat("ab", 20), ManifestHash: [32]byte{1, 2, 3}, PolicyVersion: "1",
 	}
 }
@@ -36,6 +36,10 @@ func TestRecordValid(t *testing.T) {
 		"no tenant":                       func(r *configspec.Record) { r.TenantID = "" },
 		"a scope without its dashes":      func(r *configspec.Record) { r.ScopeID = strings.ReplaceAll(r.ScopeID, "-", "") },
 		"a scope with a path in it":       func(r *configspec.Record) { r.ScopeID = "../" + r.ScopeID[3:] },
+		"no kind of scope":                func(r *configspec.Record) { r.Kind = "" },
+		"a kind nobody knows":             func(r *configspec.Record) { r.Kind = "project" },
+		"a kind with a line after it":     func(r *configspec.Record) { r.Kind = "user\nkind:tenant" },
+		"a kind in capitals":              func(r *configspec.Record) { r.Kind = "User" },
 		"a revision that is a word":       func(r *configspec.Record) { r.RevisionID = "head" },
 		"number zero":                     func(r *configspec.Record) { r.Seq = 0 },
 		"a negative number":               func(r *configspec.Record) { r.Seq = -1 },
@@ -63,9 +67,10 @@ func TestRecordValid(t *testing.T) {
 // The text is fixed: a Worker and a Control Plane of different builds
 // must read the same bytes.
 func TestRecordBytes(t *testing.T) {
-	want := "aeos-config-revision-v1\n" +
+	want := "aeos-config-revision-v2\n" +
 		"tenant:74000000-0000-7000-8000-000000000001\n" +
 		"scope:73000000-0000-7000-8000-000000000001\n" +
+		"kind:user\n" +
 		"revision:72000000-0000-7000-8000-000000000002\n" +
 		"seq:2\n" +
 		"parent:72000000-0000-7000-8000-000000000001\n" +
@@ -89,11 +94,16 @@ func TestVerifyAndKeyID(t *testing.T) {
 	if !configspec.Verify(a.Public(), r, sig) {
 		t.Fatal("the signature does not verify with its key")
 	}
-	changed := r
+	changed, shared := r, r
 	changed.Seq++
+	shared.Kind = "tenant"
+	if !shared.Valid() {
+		t.Fatal("a record of the shared scope is not valid")
+	}
 	for name, ok := range map[string]bool{
 		"another key":         configspec.Verify(b.Public(), r, sig),
 		"another record":      configspec.Verify(a.Public(), changed, sig),
+		"another kind":        configspec.Verify(a.Public(), shared, sig),
 		"a signature cut":     configspec.Verify(a.Public(), r, sig[:63]),
 		"no signature":        configspec.Verify(a.Public(), r, nil),
 		"a key cut short":     configspec.Verify(a.Public()[:31], r, sig),

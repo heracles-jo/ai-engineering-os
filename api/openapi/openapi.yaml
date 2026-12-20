@@ -2102,7 +2102,7 @@
       },
       "ConfigRevision": {
         "type": "object",
-        "description": "A published configuration revision: a commit's place in the line of its scope, signed by the control plane. `signature` is an Ed25519 signature (base64) by the key `keyId` over the text `aeos-config-revision-v1`, `tenant:<tenantId>`, `scope:<scopeId>`, `revision:<id>`, `seq:<seq>`, `parent:<parent or empty>`, `commit:<gitCommit>`, `manifest-sha256:<manifestHash>`, `policy:<policyVersion>`, each line ended by a line feed. Revisions are never changed or removed.",
+        "description": "A published configuration revision: a commit's place in the line of its scope, signed by the control plane. `signature` is an Ed25519 signature (base64) by the key `keyId` over the text `aeos-config-revision-v2`, `tenant:<tenantId>`, `scope:<scopeId>`, `kind:<kind of that scope, user or tenant>`, `revision:<id>`, `seq:<seq>`, `parent:<parent or empty>`, `commit:<gitCommit>`, `manifest-sha256:<manifestHash>`, `policy:<policyVersion>`, each line ended by a line feed. Revisions are never changed or removed.",
         "required": [
           "id",
           "tenantId",
@@ -3289,8 +3289,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 400,
-            "pattern": "^[A-Za-z0-9._/-]+$",
-            "description": "The path of the file in the scope."
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "description": "The path of the file in the scope: names joined by '/', never a path of a PC."
           },
           "baseSha256": {
             "type": "string",

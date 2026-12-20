@@ -151,7 +151,7 @@ func TestAWorkerReadsAsItsOwner(t *testing.T) {
 		t.Fatalf("the Worker's scopes: %+v", scopes)
 	}
 	for _, sc := range scopes {
-		if !f.svc.Verify(*sc.Head) {
+		if !f.svc.Verify(sc.Kind, *sc.Head) {
 			t.Fatalf("the head of the %s scope does not verify", sc.Kind)
 		}
 		if _, known := f.svc.SigningKeys()[sc.Head.KeyID]; !known {

@@ -75,7 +75,7 @@ func (c *configStore) publish(kind string, files map[string]string) configrepo.R
 		commit, hash := c.author.Commit(parent, files)
 		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
 		rev.Signature = c.author.Sign(configspec.Record{
-			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), RevisionID: tenant.FormatID(rev.ID),
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), Kind: sc.Kind, RevisionID: tenant.FormatID(rev.ID),
 			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 		})
 		c.packs[commit] = c.author.Pack(commit)
@@ -163,7 +163,7 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 		rev.ID = tenant.ID{0xb2, 15: byte(c.n)}
 		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
 		rev.Signature = c.author.Sign(configspec.Record{
-			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), RevisionID: tenant.FormatID(rev.ID),
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), Kind: sc.Kind, RevisionID: tenant.FormatID(rev.ID),
 			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 		})
 		c.packs[commit] = c.author.Pack(commit)
@@ -332,6 +332,12 @@ func TestRunPublishesWhatWasChanged(t *testing.T) {
 	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
 	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 	laptopState, desktopState := p.enroll(), p.enroll()
+	// The gateway takes forty calls in ten seconds from a certificate. A
+	// Worker looks every fifteen seconds; one that looks as often as the
+	// other tests make it would be refused for most of this test.
+	followOptions := func(dir string) func(*RunOptions) {
+		return func(o *RunOptions) { o.SyncDir, o.SyncInterval = dir, 400*time.Millisecond }
+	}
 	first := start(t, laptopState, followOptions(laptop))
 	second := start(t, desktopState, followOptions(desktop))
 	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
