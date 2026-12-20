@@ -1,0 +1,48 @@
+killed       restore: a revision with the files of the head is restored  <- TestRestoreOfWhatTheHeadHolds
+killed       restore: the commit holds the head's files, not the revision's  <- TestRestoreChecksTheContentAgain, TestRestoreFromARepositoryThatLostAnObject, TestRestoreMakesACommitOfTheOldContent
+killed       restore: the commit is built on the revision restored, not on the head  <- TestRestoreChecksItsOwnCommit, TestRestoreChecksTheContentAgain, TestRestoreFromARepositoryThatLostAnObject
+killed       restore: what is not a commit is taken for a revision's  <- TestRestoreNeedsCommitsOfTheRepository
+killed       restore: the commit is dated by the host's clock, not the store's  <- TestRestoreMakesACommitOfTheOldContent
+killed       restore: the commit is checked against no head  <- TestRestoreChecksItsOwnCommit, TestRestoreChecksTheContentAgain, TestRestoreFromARepositoryThatLostAnObject
+killed       restore: a wait that ran out is no error  <- TestRestoreWaitsItsTurn
+killed       restore: the author is somebody else  <- TestRestoreMakesACommitOfTheOldContent
+killed       promote: an object the repository has is written again  <- TestARestoredCommitAddsOnlyItself
+killed       promote: a pack of nothing is given to git  <- TestARestoredCommitAddsOnlyItself
+killed       restore: a fault of the repository is said to be the content's  <- TestRestoreFromARepositoryThatLostAnObject
+killed       restore: the files the commit brings back wait with it  <- TestARestoredCommitAddsOnlyItself
+killed       command: a head that moved is no error  <- TestDescribeRollback
+killed       command: a revision the rules refuse is no error  <- TestDescribeRollback
+killed       command: what waits in the shared directory is said after a rollback  <- TestDescribeRollback
+killed       rest: a head that is no id reaches the store  <- TestRollbackConfig
+killed       rest: a revision that is no id reaches the store  <- TestRollbackConfig
+killed       rest: the scope of the path is not the scope rolled back  <- TestRollbackConfig
+killed       rest: a replay is not said to be one  <- TestRollbackConfig
+killed       rest: an unknown revision is a failure of the server  <- TestConfigErrors
+killed       rest: nothing to restore is a failure of the server  <- TestConfigErrors
+killed       rest: the path is not there  <- TestRollbackConfig, TestRoutesMatchTheContract
+killed       gateway: a rollback without a number reaches the store  <- TestRollbackConfig
+killed       gateway: a rollback without a head reaches the store  <- TestRollbackConfig
+killed       gateway: rollbacks of one certificate run side by side  <- TestOneRollbackAtATime
+killed       gateway: a turn that was taken is not given back  <- TestOnePublicationAtATime, TestOneRollbackAtATime
+killed       gateway: nothing to restore is a failure  <- TestRollbackConfig
+killed       gateway: a head that moved is a failure of a rollback  <- TestRollbackConfig
+killed       gateway: a history of any length is asked of the store  <- TestListConfigRevisions
+killed       gateway: the usual page is the largest  <- TestListConfigRevisions
+killed       gateway: the history does not say what was restored  <- TestListConfigRevisions
+killed       gateway: the history is always read from the start  <- TestListConfigRevisions
+killed       gateway: the history says there is no more  <- TestListConfigRevisions
+killed       worker: a number past the head is asked of the Control Plane  <- TestRollbackAnswers
+killed       worker: the head's own number is asked of the Control Plane  <- TestRollbackAnswers
+killed       worker: the rollback names no head  <- TestARollbackReachesEveryPC, TestRollbackAnswers
+killed       worker: a revision the store does not have is an error without a name  <- TestRollbackAnswers
+killed       worker: a head that moved is not said  <- TestRollbackAnswers
+killed       worker: a Control Plane without configuration is any error  <- TestRollbackAnswers
+killed       worker: a refused certificate is any error  <- TestRollbackAnswers
+killed       worker: a history of any length is asked for  <- TestRollbackAnswers
+killed       worker: the shared history is the owner's own  <- TestARollbackReachesEveryPC
+killed       worker: the history never says there is more  <- TestARollbackReachesEveryPC
+killed       worker: the history does not say what was restored  <- TestARollbackReachesEveryPC
+killed       worker: no revision yet is an error of the history  <- TestRollbackAnswers
+killed       command: a rollback without --to is sent  <- TestConfigHistoryAndRollbackArguments
+46 mutations, 46 killed, 0 not killed
+exit=0

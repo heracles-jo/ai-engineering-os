@@ -1,0 +1,14 @@
+environment: Linux aarch64 git version 2.47.3 1000 
+configrepo unit and integration, the rollback x3 (Restore, Rollback, the Worker's rollback): exit=0  PASS
+configrepo unit and integration, all x1: exit=0  PASS
+worker unit x3 (two Workers over the real gateway, history and rollback): exit=0  PASS
+gateway unit x3: exit=0  PASS
+cmd/worker unit x3: exit=0  PASS
+controlplane unit x5: exit=0  PASS
+api contract x1: exit=0  PASS
+configsync unit x1: exit=0  PASS
+tenant integration x1: exit=0  PASS
+controlplane integration x1: exit=0  PASS
+migrations integration x1: exit=0  PASS
+done
+exit=0

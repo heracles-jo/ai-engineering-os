@@ -86,7 +86,7 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 | D21 | rollback을 하는 task | P1-003C | **결정 (2026-12-20): P1-003C로 뗀다** |
 | D22 | rollback을 요청하는 길 | P1-003C (ADR-017) | **결정 (2026-12-20): REST와 Worker 명령 둘 다.** 로그인한 사람은 REST로(개인·공용 scope), PC에서는 `aeos-worker config rollback`으로 자기 개인 scope를 되돌린다. 공용 scope는 Worker가 게시하지 않으므로(D16) Worker 명령으로 되돌리지 못한다 |
 | D23 | rollback할 수 있는 사람 | P1-003C (ADR-017) | **결정 (2026-12-20): 게시와 같은 규칙.** 개인 scope는 주인만, 공용 scope는 owner·admin. 새 action을 두지 않는다 |
-| D24 | 옛 revision의 내용이 지금의 검사 규칙을 통과하지 못할 때 | P1-003C (ADR-017) | **결정 (2026-12-20): 다시 검사하고 거부한다.** rollback도 게시다. 규칙을 조인 뒤에는 옛 revision 일부로는 되돌릴 수 없다 |
+| D24 | 옛 revision의 내용이 지금의 검사 규칙을 통과하지 못할 때 | P1-003C (ADR-017) | **결정 (2026-12-20): 다시 검사하고 거부한다.** rollback도 게시다. 규칙을 조인 뒤에는 그 규칙에 걸리는 옛 revision으로는 되돌릴 수 없다. 구현하며 드러난 귀결: `PolicyVersion`을 올리면 그 전의 revision 전부가 그렇게 된다(ADR-017 한계 2번, 승인받는 것 3번) |
 | C-2 | Git 처리 방식 (ADR-009 C-2) | P1-002 (ADR-014) | **결정 (2026-12-20): git·gitleaks 실행 파일.** Control Plane host에 둘이 있어야 하고 없으면 서버가 시작하지 않는다 |
 | D6 | 역할 권한을 어디서 판단할지 | P1-005B (ADR-012) | **결정 (2026-12-19): Go 코드의 역할 표. OPA는 P3에서 다시 본다.** project 생성·수정은 owner·admin만. 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다 |
 
