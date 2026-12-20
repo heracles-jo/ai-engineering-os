@@ -85,66 +85,68 @@ func TestAppliesTheHeadOfEachScope(t *testing.T) {
 }
 
 // What a person changed in the directory, and what the platform did not
-// put there, is never replaced or removed.
+// put there, is never replaced or removed. In the shared scope that is
+// all there is to it: it is only received (ADR-015). What the owner's own
+// scope does with a change is in own_test.go.
 func TestLeavesWhatWasChangedHere(t *testing.T) {
 	e := newEnv(t)
-	e.write("personal/local-only.md", "not the platform's\n")
-	e.write("personal/taken.md", "was here before\n")
-	first := e.plane.publish(e.personal, map[string]string{
+	e.write("shared/local-only.md", "not the platform's\n")
+	e.write("shared/taken.md", "was here before\n")
+	first := e.plane.publish(e.shared, map[string]string{
 		"keep.md": "v1\n", "edit.md": "v1\n", "gone.md": "v1\n", "gone-edited.md": "v1\n", "taken.md": "the platform's\n",
 	})
 	e.mustOnce()
 	// A file that was there before the revision named it stays.
 	e.wantFiles(map[string]string{
-		"personal/local-only.md": "not the platform's\n", "personal/taken.md": "was here before\n",
-		"personal/keep.md": "v1\n", "personal/edit.md": "v1\n", "personal/gone.md": "v1\n", "personal/gone-edited.md": "v1\n",
+		"shared/local-only.md": "not the platform's\n", "shared/taken.md": "was here before\n",
+		"shared/keep.md": "v1\n", "shared/edit.md": "v1\n", "shared/gone.md": "v1\n", "shared/gone-edited.md": "v1\n",
 	})
-	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 1})
+	e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Drift: 1})
 
-	e.write("personal/edit.md", "edited here\n")
-	e.write("personal/gone-edited.md", "edited here\n")
-	second := e.plane.publish(e.personal, map[string]string{
+	e.write("shared/edit.md", "edited here\n")
+	e.write("shared/gone-edited.md", "edited here\n")
+	second := e.plane.publish(e.shared, map[string]string{
 		"keep.md": "v2\n", "edit.md": "v2\n", "taken.md": "the platform's\n", "new.md": "v2\n",
 	})
 	e.mustOnce()
 	e.wantFiles(map[string]string{
-		"personal/local-only.md":  "not the platform's\n",
-		"personal/taken.md":       "was here before\n",
-		"personal/keep.md":        "v2\n",
-		"personal/edit.md":        "edited here\n", // changed here: left
-		"personal/gone-edited.md": "edited here\n", // removed by the revision, changed here: left, the user's now
-		"personal/new.md":         "v2\n",
+		"shared/local-only.md":  "not the platform's\n",
+		"shared/taken.md":       "was here before\n",
+		"shared/keep.md":        "v2\n",
+		"shared/edit.md":        "edited here\n", // changed here: left
+		"shared/gone-edited.md": "edited here\n", // removed by the revision, changed here: left, the user's now
+		"shared/new.md":         "v2\n",
 	})
 	// taken.md and edit.md differ from the revision.
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2})
-	if l := e.ledger(e.personal); l.Drift != 2 {
+	e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 2})
+	if l := e.ledger(e.shared); l.Drift != 2 {
 		t.Fatalf("the record says %d files differ", l.Drift)
 	}
 
 	// The way to drop a difference is to remove the file: the revision's
 	// is written at the next look.
-	e.remove("personal/edit.md")
-	e.remove("personal/taken.md")
-	e.remove("personal/keep.md")
+	e.remove("shared/edit.md")
+	e.remove("shared/taken.md")
+	e.remove("shared/keep.md")
 	e.mustOnce()
 	e.wantFiles(map[string]string{
-		"personal/local-only.md":  "not the platform's\n",
-		"personal/taken.md":       "the platform's\n",
-		"personal/keep.md":        "v2\n",
-		"personal/edit.md":        "v2\n",
-		"personal/gone-edited.md": "edited here\n",
-		"personal/new.md":         "v2\n",
+		"shared/local-only.md":  "not the platform's\n",
+		"shared/taken.md":       "the platform's\n",
+		"shared/keep.md":        "v2\n",
+		"shared/edit.md":        "v2\n",
+		"shared/gone-edited.md": "edited here\n",
+		"shared/new.md":         "v2\n",
 	})
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+	e.wantReport(e.shared, Report{AppliedRevisionID: second.ID})
 
 	// A file the revision dropped and nobody changed goes with a later
 	// revision; one that is the user's now is not looked at again.
-	third := e.plane.publish(e.personal, map[string]string{"keep.md": "v2\n"})
+	third := e.plane.publish(e.shared, map[string]string{"keep.md": "v2\n"})
 	e.mustOnce()
 	e.wantFiles(map[string]string{
-		"personal/local-only.md": "not the platform's\n", "personal/gone-edited.md": "edited here\n", "personal/keep.md": "v2\n",
+		"shared/local-only.md": "not the platform's\n", "shared/gone-edited.md": "edited here\n", "shared/keep.md": "v2\n",
 	})
-	e.wantReport(e.personal, Report{AppliedRevisionID: third.ID})
+	e.wantReport(e.shared, Report{AppliedRevisionID: third.ID})
 }
 
 // A revision is applied only as the Control Plane signed it.
@@ -419,36 +421,36 @@ func TestAPackMustHoldTheRevisionWhole(t *testing.T) {
 	e := newEnv(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	e.syncer.now = func() time.Time { return now }
-	e.plane.scopes = []*Scope{e.personal}
-	first := e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
+	e.plane.scopes = []*Scope{e.shared}
+	first := e.plane.publish(e.shared, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
 	e.mustOnce()
-	second := e.plane.publish(e.personal, map[string]string{"a.md": "a2\n", "b.md": "b1\n"})
+	second := e.plane.publish(e.shared, map[string]string{"a.md": "a2\n", "b.md": "b1\n"})
 	whole := e.plane.packs[second.GitCommit]
 	e.plane.packs[second.GitCommit] = e.plane.author.PackWithout(second.GitCommit, "b.md")
-	if got := e.reason(e.personal); got != "pack.incomplete" {
+	if got := e.reason(e.shared); got != "pack.incomplete" {
 		t.Fatalf("refused for %q", got)
 	}
-	e.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"})
-	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "pack.incomplete"})
-	if n := e.packs(e.personal); n != 1 {
+	e.wantFiles(map[string]string{"shared/a.md": "a1\n", "shared/b.md": "b1\n"})
+	e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "pack.incomplete"})
+	if n := e.packs(e.shared); n != 1 {
 		t.Fatalf("the Worker's repository holds %d packs, want that of the applied revision", n)
 	}
 	// The applied revision is still all there: a file that goes missing
 	// is written again from it.
-	e.remove("personal/b.md")
+	e.remove("shared/b.md")
 	e.mustOnce()
-	e.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"})
+	e.wantFiles(map[string]string{"shared/a.md": "a1\n", "shared/b.md": "b1\n"})
 
 	// Sent whole, it is applied, and what it shares with the first
 	// revision is in its own pack: the first one's is gone.
 	e.plane.packs[second.GitCommit] = whole
 	now = now.Add(refusalRetry)
 	e.mustOnce()
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
-	e.remove("personal/b.md")
+	e.wantReport(e.shared, Report{AppliedRevisionID: second.ID})
+	e.remove("shared/b.md")
 	e.mustOnce()
-	e.wantFiles(map[string]string{"personal/a.md": "a2\n", "personal/b.md": "b1\n"})
-	if n := e.packs(e.personal); n != 1 {
+	e.wantFiles(map[string]string{"shared/a.md": "a2\n", "shared/b.md": "b1\n"})
+	if n := e.packs(e.shared); n != 1 {
 		t.Fatalf("the Worker's repository holds %d packs", n)
 	}
 
@@ -724,7 +726,7 @@ func TestScopesThatAreNotFollowed(t *testing.T) {
 	}
 	var records []string
 	for _, entry := range entries {
-		if entry.Name() != lockFile {
+		if entry.Name() != lockFile && entry.Name() != whereFile {
 			records = append(records, entry.Name())
 		}
 	}

@@ -1,10 +1,13 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -36,6 +40,10 @@ type configStore struct {
 	states  []configrepo.WorkerState
 	// by is the certificate each state came with, in the same order.
 	by [][32]byte
+	// publications are the commits Workers sent that became revisions.
+	publications []string
+	// refuse, when set, is what a publication is answered with.
+	refuse error
 }
 
 func newConfigStore(t *testing.T) *configStore {
@@ -108,6 +116,62 @@ func (c *configStore) WorkerPack(_ context.Context, p configrepo.WorkerPeer, _ t
 		return nil, configrepo.ErrUnknownCommit
 	}
 	return pack, nil
+}
+
+// WorkerPublish takes a bundle as the store does, as far as a Worker can
+// tell: on the head of the owner's own scope, or not at all. The rules a
+// commit is checked against are the store's and are tested there.
+func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.peers[p] = true
+	raw, err := io.ReadAll(bundle)
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	if c.refuse != nil {
+		return configrepo.Revision{}, c.refuse
+	}
+	for i := range c.scopes {
+		sc := &c.scopes[i]
+		if sc.ID != scopeID {
+			continue
+		}
+		if sc.Kind != configrepo.KindUser {
+			return configrepo.Revision{}, authz.ErrForbidden
+		}
+		rev := configrepo.Revision{TenantID: testTenant, ScopeID: sc.ID, Seq: 1, PolicyVersion: configspec.PolicyVersion, KeyID: c.author.KeyID}
+		var head tenant.ID
+		if sc.Head != nil {
+			head, rev.Seq, rev.ParentID = sc.Head.ID, sc.Head.Seq+1, sc.Head.ID
+		}
+		if head != parent {
+			return configrepo.Revision{}, configrepo.ErrParentMismatch
+		}
+		header, _, _ := bytes.Cut(raw, []byte("\n\n"))
+		lines := strings.Split(string(header), "\n")
+		commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
+		file := filepath.Join(c.t.TempDir(), "sent.bundle")
+		if err := os.WriteFile(file, raw, 0o600); err != nil {
+			return configrepo.Revision{}, err
+		}
+		c.author.Git(nil, "bundle", "unbundle", file)
+		c.author.Git(nil, "fsck", "--strict", "--no-dangling", commit)
+		manifest := c.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
+		hash := sha256.Sum256([]byte(manifest + "\n"))
+		c.n++
+		rev.ID = tenant.ID{0xb2, 15: byte(c.n)}
+		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
+		rev.Signature = c.author.Sign(configspec.Record{
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), RevisionID: tenant.FormatID(rev.ID),
+			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
+		})
+		c.packs[commit] = c.author.Pack(commit)
+		c.publications = append(c.publications, commit)
+		sc.Head = &rev
+		return rev, nil
+	}
+	return configrepo.Revision{}, authz.ErrForbidden
 }
 
 func (c *configStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error {

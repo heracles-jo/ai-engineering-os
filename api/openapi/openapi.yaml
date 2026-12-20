@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`) and versioned configuration (`config`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
@@ -3185,12 +3185,15 @@
       },
       "WorkerConfigState": {
         "type": "object",
-        "description": "What a Worker reported of one configuration scope. `applied`: its directory follows `appliedRevisionId`. `failed`: it could not apply `failedRevisionId` and stays at `appliedRevisionId`.",
+        "description": "What a Worker reported of one configuration scope. `applied`: its directory follows `appliedRevisionId`. `failed`: it could not apply `failedRevisionId` and stays at `appliedRevisionId`. The counts say what of the directory is not in the scope yet (ADR-016).",
         "required": [
           "scopeId",
           "kind",
           "status",
           "driftCount",
+          "pendingCount",
+          "conflictCount",
+          "unsyncedCount",
           "reportedAt"
         ],
         "properties": {
@@ -3237,9 +3240,72 @@
             "maximum": 100000,
             "description": "How many files of the applied revision differ in the Worker's directory because they were changed there. The Worker leaves them as they are."
           },
+          "pendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many changes made in the Worker's directory wait to be published. Always 0 for the shared scope: a Worker publishes to its owner's own scope only."
+          },
+          "conflictCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many files were changed both in the Worker's directory and in the scope in ways that do not merge. They stay as they are on the PC and are not published until their owner chooses there."
+          },
+          "unsyncedCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many files of the Worker's directory are not sent: held until their owner adds them, or against a rule."
+          },
+          "conflicts": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "The first conflicts by path. Absent when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/WorkerConfigConflict"
+            }
+          },
           "reportedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "WorkerConfigConflict": {
+        "type": "object",
+        "description": "One file a Worker's PC and the scope changed in ways that do not merge. Each hash is the SHA-256 of a content in hex; an empty string means there is no file on that side. No content is ever reported.",
+        "required": [
+          "path",
+          "baseSha256",
+          "mineSha256",
+          "theirsSha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "pattern": "^[A-Za-z0-9._/-]+$",
+            "description": "The path of the file in the scope."
+          },
+          "baseSha256": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{64})?$",
+            "description": "What the file was when both sides started from it."
+          },
+          "mineSha256": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{64})?$",
+            "description": "What the Worker's directory holds."
+          },
+          "theirsSha256": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{64})?$",
+            "description": "What the revision the Worker follows holds."
           }
         }
       }

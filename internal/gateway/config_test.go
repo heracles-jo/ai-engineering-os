@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -42,6 +43,8 @@ type fakeConfigStore struct {
 	scopeID tenant.ID
 	commit  string
 	state   configrepo.WorkerState
+	// publish answers a publication, when set.
+	publish func(scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error)
 }
 
 func (f *fakeConfigStore) note(call string, p configrepo.WorkerPeer) error {
@@ -98,6 +101,19 @@ func (f *fakeConfigStore) ReportWorker(_ context.Context, p configrepo.WorkerPee
 	defer f.mu.Unlock()
 	f.state = st
 	return f.note("ReportWorker", p)
+}
+
+func (f *fakeConfigStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+	if err := f.note("publish", p); err != nil {
+		return configrepo.Revision{}, err
+	}
+	f.mu.Lock()
+	publish := f.publish
+	f.mu.Unlock()
+	if publish == nil {
+		return configrepo.Revision{}, errors.New("no publication is expected")
+	}
+	return publish(scopeID, parent, bundle)
 }
 
 func (f *fakeConfigStore) called() []string {
@@ -304,7 +320,7 @@ func TestReportConfig(t *testing.T) {
 		FailedRevisionID: testRevision, ReasonCode: "signature.invalid", DriftCount: 4,
 	}
 	store.set(func(f *fakeConfigStore) {
-		if f.state != want {
+		if !reflect.DeepEqual(f.state, want) {
 			t.Fatalf("recorded %+v", f.state)
 		}
 	})

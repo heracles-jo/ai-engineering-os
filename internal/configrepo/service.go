@@ -94,6 +94,10 @@ type PublishInput struct {
 	ExpectedParent tenant.ID
 	ManifestHash   string
 	GitCommit      string
+	// ByWorker is the Worker that publishes in its owner's name, zero
+	// when the owner does. A Worker publishes to its owner's own scope
+	// only.
+	ByWorker tenant.ID
 }
 
 // Service is the configuration store behind the API. db must be a pool of
@@ -318,7 +322,12 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		return Revision{}, false, &tenant.InputError{Field: "manifestHash", Reason: "must be a SHA-256: 64 lower-case hex digits"}
 	}
 	key := RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}
-	authorize := func(tx pgx.Tx) error { return s.authorizePublish(ctx, tx, scope, in.ScopeID) }
+	authorize := func(tx pgx.Tx) error {
+		if in.ByWorker != (tenant.ID{}) {
+			return s.authorizeWorkerPublish(ctx, tx, scope, in.ScopeID)
+		}
+		return s.authorizePublish(ctx, tx, scope, in.ScopeID)
+	}
 
 	rev, replayed, err := tenant.Idempotent(ctx, s.db, scope, m, authorize, func(tx pgx.Tx) (Revision, error) {
 		// One publication per scope at a time: what follows reads the
@@ -387,6 +396,9 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		rev.CreatedAt = rev.CreatedAt.UTC()
 		target := fmt.Sprintf("config_scope:%s seq:%d commit:%s manifest:%s",
 			tenant.FormatID(rev.ScopeID), rev.Seq, rev.GitCommit, rev.ManifestHash)
+		if in.ByWorker != (tenant.ID{}) {
+			target += " worker:" + tenant.FormatID(in.ByWorker)
+		}
 		return rev, tenant.Audit(ctx, tx, scope, "config.published", target)
 	})
 	if err != nil {

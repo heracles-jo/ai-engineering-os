@@ -3,9 +3,12 @@ package configrepo
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"time"
 
@@ -17,7 +20,7 @@ import (
 
 // A Worker follows the configuration of its owner (ADR-015): it sees the
 // scopes its owner sees, reads their revisions, and says where it stands.
-// It writes no revision.
+// It publishes to one scope: its owner's own (ADR-016).
 
 // WorkerPeer is a Worker whose certificate the gateway verified against
 // the registry.
@@ -38,9 +41,22 @@ func (p WorkerPeer) as() tenant.Scope {
 const (
 	StateApplied = "applied"
 	StateFailed  = "failed"
-	// MaxDrift is the largest count of differing files a state holds.
+	// MaxDrift is the largest count of differing files a state holds,
+	// and the largest of each other count.
 	MaxDrift = 100000
+	// MaxConflicts is how many conflicts a state lists.
+	MaxConflicts = 50
 )
+
+// Conflict is one file a Worker's PC and the scope changed in ways that
+// do not merge. Each of the three is the SHA-256 of a content in hex, ""
+// where there is no file.
+type Conflict struct {
+	Path   string `json:"path"`
+	Base   string `json:"base"`
+	Mine   string `json:"mine"`
+	Theirs string `json:"theirs"`
+}
 
 // ErrUnknownRevision means a state names a revision that is not one of
 // its scope.
@@ -66,8 +82,20 @@ type WorkerState struct {
 	// DriftCount is how many files of the revision differ in the
 	// directory because they were changed there.
 	DriftCount int
-	ReportedAt time.Time
+	// PendingCount is how many changes of the directory wait to be
+	// published, ConflictCount how many files conflict with the scope and
+	// UnsyncedCount how many files of the directory are not sent
+	// (ADR-016). Conflicts lists the first conflicts by path.
+	PendingCount  int
+	ConflictCount int
+	UnsyncedCount int
+	Conflicts     []Conflict
+	ReportedAt    time.Time
 }
+
+var sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func validSum(s string) bool { return s == "" || sha256Text.MatchString(s) }
 
 var reasonCode = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
 
@@ -84,6 +112,28 @@ func (st WorkerState) validate() error {
 		return &tenant.InputError{Field: "reasonCode", Reason: "is not a rule id"}
 	case st.DriftCount < 0 || st.DriftCount > MaxDrift:
 		return &tenant.InputError{Field: "driftCount", Reason: "is out of range"}
+	case st.PendingCount < 0 || st.PendingCount > MaxDrift:
+		return &tenant.InputError{Field: "pendingCount", Reason: "is out of range"}
+	case st.ConflictCount < 0 || st.ConflictCount > MaxDrift:
+		return &tenant.InputError{Field: "conflictCount", Reason: "is out of range"}
+	case st.UnsyncedCount < 0 || st.UnsyncedCount > MaxDrift:
+		return &tenant.InputError{Field: "unsyncedCount", Reason: "is out of range"}
+	case len(st.Conflicts) > MaxConflicts || len(st.Conflicts) > st.ConflictCount:
+		return &tenant.InputError{Field: "conflicts", Reason: "lists more than there are or than a state holds"}
+	}
+	for i, c := range st.Conflicts {
+		// A path of a revision, and three hashes that are not all the
+		// same thing: a conflict is between contents that differ.
+		switch {
+		case checkPath(c.Path) != "" || c.Path == ManifestPath:
+			return &tenant.InputError{Field: "conflicts", Reason: "names a path no revision can hold"}
+		case i > 0 && st.Conflicts[i-1].Path >= c.Path:
+			return &tenant.InputError{Field: "conflicts", Reason: "must be sorted by path, each path once"}
+		case !validSum(c.Base) || !validSum(c.Mine) || !validSum(c.Theirs):
+			return &tenant.InputError{Field: "conflicts", Reason: "a hash is not a SHA-256 in hex"}
+		case c.Mine == c.Theirs:
+			return &tenant.InputError{Field: "conflicts", Reason: "names a file that is the same on both sides"}
+		}
 	}
 	return nil
 }
@@ -134,6 +184,79 @@ func (s *Service) WorkerPack(ctx context.Context, p WorkerPeer, scopeID tenant.I
 	return s.store.Pack(ctx, RepoKey{TenantID: p.TenantID, ScopeID: scopeID}, commit)
 }
 
+// WorkerPublish receives a bundle from a Worker and makes the commit in
+// it the next revision of the scope, if the scope's head is still
+// expectedParent (ErrParentMismatch otherwise). The scope must be the own
+// scope of the Worker's owner: a Worker publishes nowhere else, whatever
+// its owner may do when logged in (ADR-016, decision 5). The commit is
+// checked by the rules every upload is checked by; one that breaks them
+// is a *RejectedError.
+func (s *Service) WorkerPublish(ctx context.Context, p WorkerPeer, scopeID, expectedParent tenant.ID, bundle io.Reader) (Revision, error) {
+	scope := p.as()
+	head := ""
+	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		head = ""
+		if err := s.authorizeWorkerPublish(ctx, tx, scope, scopeID); err != nil {
+			return err
+		}
+		h, err := headOf(ctx, tx, scope.TenantID, scopeID)
+		if err != nil {
+			return err
+		}
+		var parent tenant.ID
+		if h != nil {
+			head, parent = h.GitCommit, h.ID
+		}
+		// Known before anything is received: a Worker that is behind
+		// is told so without its bundle being checked.
+		if parent != expectedParent {
+			return ErrParentMismatch
+		}
+		return nil
+	})
+	if err != nil {
+		return Revision{}, err
+	}
+	staged, err := s.store.Receive(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, head, bundle)
+	var rejection *RejectedError
+	if errors.As(err, &rejection) {
+		s.auditRejection(ctx, scope, scopeID, rejection)
+	}
+	if err != nil {
+		return Revision{}, err
+	}
+	// One request of this Worker for this commit on this parent. A commit
+	// that was published is the head and is refused above when it is sent
+	// again, so nothing is ever replayed here; the key only has to be
+	// one no other request of the owner uses.
+	m := tenant.Mutation{
+		Key: "worker:" + staged.Commit, Method: "WORKER", Path: "/worker/config/" + tenant.FormatID(scopeID),
+		BodyHash: sha256.Sum256([]byte(tenant.FormatID(p.WorkerID) + " " + staged.Commit + " " + tenant.FormatID(expectedParent))),
+	}
+	rev, _, err := s.Publish(ctx, scope, m, PublishInput{
+		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
+		ByWorker: p.WorkerID,
+	})
+	return rev, err
+}
+
+// authorizeWorkerPublish checks, with the owner's membership locked, that
+// the scope is the owner's own and that the owner may publish to it.
+func (s *Service) authorizeWorkerPublish(ctx context.Context, tx pgx.Tx, scope tenant.Scope, scopeID tenant.ID) error {
+	role, err := tenant.LockRole(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	sc, err := loadScope(ctx, tx, scope, scopeID)
+	if err != nil {
+		return err
+	}
+	if sc.Kind != KindUser || !s.canPublish(role, sc, scope.UserID) {
+		return authz.ErrForbidden
+	}
+	return nil
+}
+
 // ReportWorker records where a Worker stands on a scope. The row is
 // written in the Worker's name: the database accepts it only with the
 // Worker's certificate (migration 00007). A change of what the Worker
@@ -176,9 +299,9 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 			var applied, failed *tenant.ID
 			var reason *string
 			err = tx.QueryRow(ctx,
-				`SELECT applied_revision_id, status, failed_revision_id, reason_code FROM worker_config_states
+				`SELECT applied_revision_id, status, failed_revision_id, reason_code, conflict_count FROM worker_config_states
 				 WHERE tenant_id = $1 AND worker_id = $2 AND scope_id = $3 FOR UPDATE`,
-				p.TenantID, p.WorkerID, st.ScopeID).Scan(&applied, &before.Status, &failed, &reason)
+				p.TenantID, p.WorkerID, st.ScopeID).Scan(&applied, &before.Status, &failed, &reason, &before.ConflictCount)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("configrepo: read the worker's state: %w", err)
 			}
@@ -192,19 +315,45 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 			if reason != nil {
 				before.ReasonCode = *reason
 			}
+			conflicts := st.Conflicts
+			if conflicts == nil {
+				conflicts = []Conflict{}
+			}
+			listed, err := json.Marshal(conflicts)
+			if err != nil {
+				return fmt.Errorf("configrepo: record the worker's state: %w", err)
+			}
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO worker_config_states AS w
 				   (tenant_id, worker_id, scope_id, applied_revision_id, status, failed_revision_id, reason_code,
-				    drift_count, cert_fingerprint)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				    drift_count, cert_fingerprint, pending_count, conflict_count, unsynced_count, conflicts)
+				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
 				 ON CONFLICT (tenant_id, worker_id, scope_id) DO UPDATE SET
 				   applied_revision_id = EXCLUDED.applied_revision_id, status = EXCLUDED.status,
 				   failed_revision_id = EXCLUDED.failed_revision_id, reason_code = EXCLUDED.reason_code,
 				   drift_count = EXCLUDED.drift_count, cert_fingerprint = EXCLUDED.cert_fingerprint,
+				   pending_count = EXCLUDED.pending_count, conflict_count = EXCLUDED.conflict_count,
+				   unsynced_count = EXCLUDED.unsynced_count, conflicts = EXCLUDED.conflicts,
 				   reported_at = now()`,
 				p.TenantID, p.WorkerID, st.ScopeID, nullable(st.AppliedRevisionID), st.Status,
-				nullable(st.FailedRevisionID), nullableText(st.ReasonCode), st.DriftCount, p.Fingerprint[:]); err != nil {
+				nullable(st.FailedRevisionID), nullableText(st.ReasonCode), st.DriftCount, p.Fingerprint[:],
+				st.PendingCount, st.ConflictCount, st.UnsyncedCount, string(listed)); err != nil {
 				return fmt.Errorf("configrepo: record the worker's state: %w", err)
+			}
+			// That files began to conflict, or no longer do, is audited
+			// by the count. The paths are not: an owner of the tenant
+			// reads the audit log, and the paths of a member's own scope
+			// are that member's.
+			if had, has := known && before.ConflictCount > 0, st.ConflictCount > 0; had != has {
+				action := "config.conflict_resolved"
+				if has {
+					action = "config.conflict"
+				}
+				target := fmt.Sprintf("worker:%s config_scope:%s conflicts:%d",
+					tenant.FormatID(p.WorkerID), tenant.FormatID(st.ScopeID), st.ConflictCount)
+				if err := tenant.Audit(ctx, tx, scope, action, target); err != nil {
+					return err
+				}
 			}
 			same := known && before.AppliedRevisionID == st.AppliedRevisionID && before.Status == st.Status &&
 				before.FailedRevisionID == st.FailedRevisionID && before.ReasonCode == st.ReasonCode
@@ -259,7 +408,8 @@ func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope, workers 
 		}
 		rows, err := tx.Query(ctx,
 			`SELECT w.worker_id, w.scope_id, s.kind, w.applied_revision_id, COALESCE(r.seq, 0), w.status,
-			        w.failed_revision_id, COALESCE(w.reason_code, ''), w.drift_count, w.reported_at
+			        w.failed_revision_id, COALESCE(w.reason_code, ''), w.drift_count, w.reported_at,
+			        w.pending_count, w.conflict_count, w.unsynced_count, w.conflicts
 			 FROM worker_config_states w
 			 JOIN config_scopes s ON s.tenant_id = w.tenant_id AND s.id = w.scope_id
 			 LEFT JOIN config_revisions r
@@ -272,8 +422,13 @@ func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope, workers 
 		states, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (WorkerState, error) {
 			var st WorkerState
 			var applied, failed *tenant.ID
+			var listed []byte
 			err := row.Scan(&st.WorkerID, &st.ScopeID, &st.Kind, &applied, &st.AppliedSeq, &st.Status,
-				&failed, &st.ReasonCode, &st.DriftCount, &st.ReportedAt)
+				&failed, &st.ReasonCode, &st.DriftCount, &st.ReportedAt,
+				&st.PendingCount, &st.ConflictCount, &st.UnsyncedCount, &listed)
+			if err == nil {
+				err = json.Unmarshal(listed, &st.Conflicts)
+			}
 			if applied != nil {
 				st.AppliedRevisionID = *applied
 			}

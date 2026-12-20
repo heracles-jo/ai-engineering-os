@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -33,6 +35,64 @@ type plane struct {
 	// fetchHangs makes a fetch wait until its caller gives up.
 	fetchHangs bool
 	revisions  int
+	// What the Worker sent to be published, and what to answer instead
+	// of publishing it, when set.
+	published  []sent
+	publishErr error
+	answer     *Published
+}
+
+// sent is one commit a Worker sent to be published.
+type sent struct {
+	scopeID, parentID, commit string
+	bundle                    []byte
+}
+
+// Publish takes a bundle as the Control Plane does, as far as a Worker
+// can tell: the commit is on the head or it is not taken, and what is
+// taken becomes the head. The rules are the Control Plane's and are
+// tested there; a test that needs a refusal sets answer.
+func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
+	p.t.Helper()
+	if p.publishErr != nil {
+		return Published{}, p.publishErr
+	}
+	header, _, found := bytes.Cut(bundle, []byte("\n\n"))
+	if !found {
+		p.t.Fatal("a bundle without a header was sent")
+	}
+	lines := strings.Split(string(header), "\n")
+	commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
+	p.published = append(p.published, sent{scopeID: scopeID, parentID: parentID, commit: commit, bundle: bundle})
+	if p.answer != nil {
+		return *p.answer, nil
+	}
+	var sc *Scope
+	for _, known := range p.scopes {
+		if known.ID == scopeID {
+			sc = known
+		}
+	}
+	if sc == nil || sc.Kind != "user" {
+		return Published{}, errors.New("permission denied")
+	}
+	head := ""
+	if sc.Head != nil {
+		head = sc.Head.ID
+	}
+	if head != parentID {
+		return Published{ParentMismatch: true}, nil
+	}
+	file := filepath.Join(p.t.TempDir(), "sent.bundle")
+	if err := os.WriteFile(file, bundle, 0o600); err != nil {
+		p.t.Fatal(err)
+	}
+	p.author.Git(nil, "bundle", "unbundle", file)
+	p.author.Git(nil, "fsck", "--strict", "--no-dangling", commit)
+	manifest := p.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
+	// What git printed lost its last newline; a manifest ends with one.
+	rev := p.head(sc, commit, sha256Sum(manifest+"\n"))
+	return Published{Revision: rev}, nil
 }
 
 func (p *plane) List(context.Context) (Listing, error) {
@@ -285,7 +345,7 @@ func (e *env) last(sc *Scope) Report {
 func (e *env) wantReport(sc *Scope, want Report) {
 	e.t.Helper()
 	want.ScopeID = sc.ID
-	if got := e.last(sc); got != want {
+	if got := e.last(sc); !reflect.DeepEqual(got, want) {
 		e.t.Fatalf("report of the %s scope:\n got  %+v\n want %+v", sc.Kind, got, want)
 	}
 }

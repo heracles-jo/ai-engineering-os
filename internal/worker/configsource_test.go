@@ -29,6 +29,44 @@ type fakeConfigClient struct {
 	fetched *workerv1.FetchConfigRequest
 	listed  *workerv1.ListConfigRequest
 	report  *workerv1.ReportConfigRequest
+	// What a publication was sent as, and what it is answered with.
+	sent      []*workerv1.PublishConfigRequest
+	published *workerv1.PublishConfigResponse
+	// sendErr ends the sending after that many messages, as a gateway
+	// that answered early does.
+	sendEnds int
+}
+
+func (f *fakeConfigClient) PublishConfig(ctx context.Context, _ ...grpc.CallOption) (grpc.ClientStreamingClient[workerv1.PublishConfigRequest, workerv1.PublishConfigResponse], error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &fakePublishStream{f: f, ctx: ctx}, nil
+}
+
+type fakePublishStream struct {
+	grpc.ClientStream
+	f   *fakeConfigClient
+	ctx context.Context
+}
+
+func (s *fakePublishStream) Send(m *workerv1.PublishConfigRequest) error {
+	if s.f.sendEnds > 0 && len(s.f.sent) >= s.f.sendEnds {
+		return io.EOF
+	}
+	s.f.sent = append(s.f.sent, m)
+	return nil
+}
+
+func (s *fakePublishStream) CloseAndRecv() (*workerv1.PublishConfigResponse, error) {
+	if s.f.hangs {
+		<-s.ctx.Done()
+		return nil, status.FromContextError(s.ctx.Err()).Err()
+	}
+	if s.f.recvErr != nil {
+		return nil, s.f.recvErr
+	}
+	return s.f.published, nil
 }
 
 func (f *fakeConfigClient) ListConfig(ctx context.Context, in *workerv1.ListConfigRequest, _ ...grpc.CallOption) (*workerv1.ListConfigResponse, error) {

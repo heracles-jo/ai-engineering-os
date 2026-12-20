@@ -97,16 +97,48 @@ func (t tree) look(name string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// both is a file that was changed in the directory and in the revision to
+// follow, in different ways: now is what the directory holds, was what
+// the applied revision has, want what the new one has.
+type both struct{ path, now, was, want string }
+
+// outcome is what comparing the directory with two revisions finds.
+type outcome struct {
+	// changes are what to do to the directory.
+	changes []change
+	// drift is how many files are left alone though the revision has
+	// something else for them.
+	drift int
+	// both are the files changed here and in the revision to follow.
+	// Only the owner's own scope has any (see plan).
+	both []both
+	// kept are the files changed here that the revision to follow does
+	// not change: they stay, and in the owner's own scope they are what
+	// is published next.
+	kept map[string]bool
+}
+
 // plan compares the directory with the revision it follows (applied) and
-// the revision it is to follow (target), each a map of path to SHA-256,
-// and returns what to change and how many files are left alone because
-// they were changed in the directory (ADR-015, decision 5):
+// the revision it is to follow (target), each a map of path to SHA-256.
+//
+// For the shared scope (ADR-015, decision 5) the directory only receives:
 //
 //   - a file of target that is not there is written;
 //   - a file that is as applied left it is replaced, or removed when
 //     target no longer has it;
-//   - anything else is not the platform's to touch.
-func (t tree) plan(applied, target map[string]string) (changes []change, drift int, err error) {
+//   - anything else is not the platform's to touch, and counts as drift.
+//
+// For the owner's own scope (own; ADR-016, decision 6) what was changed
+// here is a change to publish, a file that is gone included, so each path
+// is judged three ways:
+//
+//   - the directory is as applied left it: it takes what target has;
+//   - target has what applied had: what the directory holds stays;
+//   - the directory already holds what target has: nothing to do;
+//   - otherwise both changed it, and the caller merges or records a
+//     conflict.
+func (t tree) plan(applied, target map[string]string, own bool) (outcome, error) {
+	out := outcome{kept: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
 		paths = append(paths, p)
@@ -120,24 +152,35 @@ func (t tree) plan(applied, target map[string]string) (changes []change, drift i
 	for _, p := range paths {
 		now, err := t.look(p)
 		if err != nil {
-			return nil, 0, fmt.Errorf("configsync: look at %s: %w", p, err)
+			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
 		want, was := target[p], applied[p]
 		switch {
+		case own && now == want:
+		case own && now == unsafe:
+			// Not a file the Worker reads or replaces.
+			out.drift++
+			out.kept[p] = true
+		case own && now == was:
+			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
+		case own && want == was:
+			out.kept[p] = true
+		case own:
+			out.both = append(out.both, both{path: p, now: now, was: was, want: want})
 		case want == "":
 			// No longer in the revision. It goes if it is as the
 			// platform left it; otherwise it is the user's now.
 			if now == was && now != absent {
-				changes = append(changes, change{Path: p, Before: now})
+				out.changes = append(out.changes, change{Path: p, Before: now})
 			}
 		case now == want:
 		case now == absent || (now == was && was != ""):
-			changes = append(changes, change{Path: p, Before: now, After: want})
+			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
 		default:
-			drift++
+			out.drift++
 		}
 	}
-	return changes, drift, nil
+	return out, nil
 }
 
 // stage writes the new content of every change under tmpDir and reads it

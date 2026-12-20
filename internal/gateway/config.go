@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/hex"
 	"errors"
+	"io"
 	"sort"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ type Config interface {
 	SigningKeys() map[string]ed25519.PublicKey
 	WorkerPack(ctx context.Context, p configrepo.WorkerPeer, scopeID tenant.ID, commit string) ([]byte, error)
 	ReportWorker(ctx context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error
+	WorkerPublish(ctx context.Context, p configrepo.WorkerPeer, scopeID, expectedParent tenant.ID, bundle io.Reader) (configrepo.Revision, error)
 }
 
 const (
@@ -62,8 +64,10 @@ type configServer struct {
 	mu    sync.Mutex
 	calls map[string]*callWindow
 	swept time.Time
-	// fetching holds the certificates a pack is being served to.
-	fetching map[string]bool
+	// fetching holds the certificates a pack is being served to, and
+	// publishing those a bundle is being received from.
+	fetching   map[string]bool
+	publishing map[string]bool
 	// packs is the room for packs in flight; made at the first use.
 	packs chan struct{}
 }
@@ -137,7 +141,13 @@ func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, what s
 	case errors.Is(err, tenant.ErrNotFound), errors.Is(err, configrepo.ErrUnknownCommit), errors.Is(err, configrepo.ErrUnknownRevision):
 		return status.Error(codes.NotFound, "no such scope or revision")
 	case errors.Is(err, authz.ErrForbidden):
-		return status.Error(codes.PermissionDenied, "the Worker's owner may not read the configuration")
+		return status.Error(codes.PermissionDenied, "the Worker's owner may not do this with the configuration")
+	case errors.Is(err, configrepo.ErrTooLarge):
+		return status.Error(codes.InvalidArgument, "the bundle is larger than the limit")
+	case errors.Is(err, configrepo.ErrIncomplete):
+		return status.Error(codes.Aborted, "the bundle did not arrive whole")
+	case errors.Is(err, configrepo.ErrBusy):
+		return status.Error(codes.ResourceExhausted, "too many uploads are being checked; try again")
 	case errors.As(err, &input):
 		return status.Errorf(codes.InvalidArgument, "%s %s", input.Field, input.Reason)
 	}
@@ -272,15 +282,127 @@ func (c *configServer) ReportConfig(ctx context.Context, req *workerv1.ReportCon
 	if !okScope || !okApplied || !okFailed {
 		return nil, status.Error(codes.InvalidArgument, "scope_id and the revision ids are UUIDs")
 	}
-	if req.GetDriftCount() > configrepo.MaxDrift {
-		return nil, status.Error(codes.InvalidArgument, "driftCount is out of range")
+	for _, n := range []uint32{req.GetDriftCount(), req.GetPendingCount(), req.GetConflictCount(), req.GetUnsyncedCount()} {
+		if n > configrepo.MaxDrift {
+			return nil, status.Error(codes.InvalidArgument, "a count is out of range")
+		}
+	}
+	if len(req.GetConflicts()) > configrepo.MaxConflicts {
+		return nil, status.Error(codes.InvalidArgument, "conflicts lists more than a state holds")
+	}
+	var conflicts []configrepo.Conflict
+	for _, cf := range req.GetConflicts() {
+		conflicts = append(conflicts, configrepo.Conflict{
+			Path: cf.GetPath(), Base: cf.GetBaseSha256(), Mine: cf.GetMineSha256(), Theirs: cf.GetTheirsSha256(),
+		})
 	}
 	err = c.config.ReportWorker(ctx, p, configrepo.WorkerState{
 		WorkerID: p.WorkerID, ScopeID: scopeID, AppliedRevisionID: applied, Status: req.GetStatus(),
 		FailedRevisionID: failed, ReasonCode: req.GetReasonCode(), DriftCount: int(req.GetDriftCount()),
+		PendingCount: int(req.GetPendingCount()), ConflictCount: int(req.GetConflictCount()),
+		UnsyncedCount: int(req.GetUnsyncedCount()), Conflicts: conflicts,
 	})
 	if err != nil {
 		return nil, c.fail(ctx, p, "record a worker's configuration state", err)
 	}
 	return &workerv1.ReportConfigResponse{}, nil
+}
+
+// bundleReader reads the bundle of a PublishConfig call, piece by piece.
+// A message that carries anything but a piece ends it with an error.
+type bundleReader struct {
+	stream grpc.ClientStreamingServer[workerv1.PublishConfigRequest, workerv1.PublishConfigResponse]
+	rest   []byte
+	err    error
+}
+
+func (b *bundleReader) Read(p []byte) (int, error) {
+	for len(b.rest) == 0 {
+		if b.err != nil {
+			return 0, b.err
+		}
+		msg, err := b.stream.Recv()
+		switch {
+		case err == io.EOF:
+			// The Worker has sent all of it. The time of the call starts
+			// again: what is left is the check, which is the server's.
+			restartCallLimit(b.stream.Context())
+			b.err = io.EOF
+		case err != nil:
+			b.err = err
+		case msg.GetStart() != nil:
+			b.err = errors.New("gateway: a second start in a publication")
+		default:
+			b.rest = msg.GetBundle()
+		}
+	}
+	n := copy(p, b.rest)
+	b.rest = b.rest[n:]
+	return n, nil
+}
+
+// PublishConfig receives a commit a Worker built on the head of its
+// owner's own scope and publishes it (ADR-016). One publication at a time
+// for a certificate: a bundle is kept on disk while it is received and
+// checked.
+func (c *configServer) PublishConfig(stream grpc.ClientStreamingServer[workerv1.PublishConfigRequest, workerv1.PublishConfigResponse]) error {
+	ctx := stream.Context()
+	first, err := stream.Recv()
+	if err != nil {
+		return status.Error(codes.InvalidArgument, "a publication begins with start")
+	}
+	start := first.GetStart()
+	if start == nil || len(first.GetBundle()) > 0 {
+		return status.Error(codes.InvalidArgument, "a publication begins with start and nothing else")
+	}
+	p, err := c.peer(ctx, start.GetScope())
+	if err != nil {
+		return err
+	}
+	scopeID, okScope := parseID(start.GetScopeId(), false)
+	parent, okParent := parseID(start.GetExpectedParentId(), true)
+	if !okScope || !okParent {
+		return status.Error(codes.InvalidArgument, "scope_id and expected_parent_id are UUIDs")
+	}
+	pin := Pin(peerCertificate(ctx))
+	c.mu.Lock()
+	if c.publishing == nil {
+		c.publishing = map[string]bool{}
+	}
+	busy := c.publishing[pin]
+	if !busy {
+		c.publishing[pin] = true
+	}
+	c.mu.Unlock()
+	if busy {
+		return status.Error(codes.ResourceExhausted, "a publication of this Worker is already being received")
+	}
+	defer func() {
+		c.mu.Lock()
+		delete(c.publishing, pin)
+		c.mu.Unlock()
+	}()
+	rev, err := c.config.WorkerPublish(ctx, p, scopeID, parent, &bundleReader{stream: stream})
+	var rejection *configrepo.RejectedError
+	switch {
+	case err == nil:
+		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Revision{
+			Revision: &workerv1.ConfigRevision{
+				RevisionId: tenant.FormatID(rev.ID), Seq: rev.Seq, ParentId: tenant.FormatID(rev.ParentID),
+				GitCommit: rev.GitCommit, ManifestHash: rev.ManifestHash, PolicyVersion: rev.PolicyVersion,
+				KeyId: rev.KeyID, Signature: rev.Signature,
+			},
+		}})
+	case errors.Is(err, configrepo.ErrParentMismatch):
+		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_ParentMismatch{
+			ParentMismatch: &workerv1.ConfigParentMismatch{},
+		}})
+	case errors.As(err, &rejection):
+		out := &workerv1.ConfigRejection{}
+		for _, v := range rejection.Violations {
+			out.Violations = append(out.Violations, &workerv1.ConfigViolation{Rule: v.Rule, Path: v.Path, Line: uint32(max(v.Line, 0))})
+		}
+		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Rejected{Rejected: out}})
+	}
+	return c.fail(ctx, p, "publish a worker's configuration", err)
 }

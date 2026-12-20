@@ -8,8 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
 const (
@@ -19,8 +20,22 @@ const (
 	// lockFile, in the directory of all scopes, is what one process at
 	// a time holds while it follows.
 	lockFile = "lock"
-	// ledgerVersion is the form of the two files below.
-	ledgerVersion = 1
+	// keptDir holds, while an application lasts, the content of the
+	// user's files a merge replaces, by SHA-256: what undoing puts back.
+	keptDir = "kept"
+	// outgoingDir is where a commit to publish is built. Nothing of it
+	// stays.
+	outgoingDir = "outgoing"
+	// whereFile, in the directory of all scopes, names the directory
+	// configuration is applied to, for the commands a person runs.
+	whereFile = "where.json"
+	// ledgerVersion is the form of the ledger. Version 1 was that of
+	// ADR-015: it is read and brought forward. A Worker of that version
+	// does not read this one, and so does not follow with a record it
+	// would misread.
+	ledgerVersion = 2
+	// journalVersion is the form of the journal.
+	journalVersion = 1
 )
 
 // ledger is what the Worker knows of one scope between runs: the revision
@@ -48,6 +63,76 @@ type ledger struct {
 	// Drift is how many files of the revision differed in the directory
 	// at the last look.
 	Drift int `json:"drift"`
+
+	// What follows is of the owner's own scope only (ADR-016).
+
+	// Surveyed says the directory was looked at for the files that were
+	// in it before this record was kept. Held names them: they are not
+	// the platform's and are not published until their owner adds them.
+	Surveyed bool            `json:"surveyed,omitempty"`
+	Held     map[string]bool `json:"held,omitempty"`
+	// Conflicts are the files changed here and in the scope in ways that
+	// do not merge, by path. They stay as they are and are not published.
+	Conflicts map[string]conflict `json:"conflicts,omitempty"`
+	// RefusedFiles are the files the Control Plane would not take, by
+	// path, with the content it refused: they are left out while they
+	// hold it.
+	RefusedFiles map[string]refusedFile `json:"refusedFiles,omitempty"`
+	// RefusedProposal is a set of changes the Control Plane refused
+	// without naming a file of it.
+	RefusedProposal *refusedProposal `json:"refusedProposal,omitempty"`
+	// Proposed is the commit this Worker sent last, with the changes it
+	// holds: when it is the head, what it changed is not somebody else's
+	// change, whatever became of the files since.
+	Proposed *proposed `json:"proposed,omitempty"`
+	// Pending and Unsynced are how many changes waited to be published
+	// and how many files were not sent, at the last look. Why is the
+	// rule each file not sent breaks, by path.
+	Pending  int               `json:"pending,omitempty"`
+	Unsynced int               `json:"unsynced,omitempty"`
+	Why      map[string]string `json:"why,omitempty"`
+}
+
+// conflict is one file that was changed here and in the scope. Each of
+// the three is the SHA-256 of a content, "" where there is no file.
+type conflict struct {
+	Base   string `json:"base"`
+	Mine   string `json:"mine"`
+	Theirs string `json:"theirs"`
+}
+
+// proposed is a commit the Worker sent to be published. Changes is by
+// path the SHA-256 of the content sent, "" for a file it removes.
+type proposed struct {
+	Commit  string            `json:"commit"`
+	Changes map[string]string `json:"changes"`
+}
+
+type refusedFile struct {
+	SHA256 string `json:"sha256"`
+	Rule   string `json:"rule"`
+}
+
+// where is whereFile: the directory configuration is applied to.
+type where struct {
+	SyncDir string `json:"syncDir"`
+}
+
+type refusedProposal struct {
+	// Statement is the SHA-256 of the changes and what they were made on.
+	Statement string    `json:"statement"`
+	Rule      string    `json:"rule"`
+	At        time.Time `json:"at"`
+}
+
+// carry returns a ledger for another revision of the same scope with
+// everything of l that is not about the revision it follows.
+func (l ledger) carry() ledger {
+	return ledger{
+		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
+		Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, RefusedFiles: l.RefusedFiles,
+		Proposed: l.Proposed,
+	}
 }
 
 type fetched struct {
@@ -116,9 +201,13 @@ func loadLedger(dir, scopeID, kind string) (ledger, error) {
 	if !found {
 		return ledger{Version: ledgerVersion, ScopeID: scopeID, Kind: kind}, nil
 	}
-	if l.Version != ledgerVersion || l.ScopeID != scopeID || l.Kind != kind {
+	if (l.Version != ledgerVersion && l.Version != 1) || l.ScopeID != scopeID || l.Kind != kind {
 		return ledger{}, errors.New("configsync: the record of this scope is of another scope or another version")
 	}
+	// A record of version 1 says nothing of what version 2 added, and
+	// that reads here as "not yet": the directory is surveyed at the
+	// next look, as it is for a new record.
+	l.Version = ledgerVersion
 	return l, nil
 }
 
@@ -130,7 +219,7 @@ func loadJournal(dir string) (*journal, error) {
 	if err != nil || !found {
 		return nil, err
 	}
-	if j.Version != ledgerVersion {
+	if j.Version != journalVersion {
 		return nil, errors.New("configsync: the journal is of another version")
 	}
 	return &j, nil
