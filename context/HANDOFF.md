@@ -1,10 +1,10 @@
-# 인계 — 2026-12-20, P1-003A 검토 대기
+# 인계 — 2026-12-20, P1-003A 완료, P1-003B 준비
 
 ## 지금 상태
-- main은 `879f753`(PR #14). main의 CI run 50543947761은 success다.
+- main은 `61091c6`(PR #15). main의 CI run 50560638469는 success다.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
-- **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **IN_REVIEW.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15), branch `agent/P1-003-1`, worktree `.claude/worktrees/P1-003-1`, base `879f753`. [ADR-015](../docs/adr/ADR-015.md)는 "제안"이다. **사용자가 ADR-015와 PR을 승인해야 merge한다. merge는 명시 승인 뒤에만 한다.**
-- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): TODO. P1-003A 승인 뒤에 시작한다.
+- **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
+- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): branch `agent/P1-003B-1`, worktree `.claude/worktrees/P1-003B-1`, base `61091c6`. 명세를 읽고 사용자 결정이 필요한 것을 묻는 단계다. 코드는 아직 없다.
 - 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
 - **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12), [ADR-013](../docs/adr/ADR-013.md) 승인. merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에서 고쳤다(사용자 승인으로 merge).
@@ -12,7 +12,7 @@
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-003A (IN_REVIEW)
+## P1-003A (DONE)
 - 무엇이 생겼나: **Worker가 설정을 따른다.** `aeos-worker run --sync-dir <dir>`로 띄우면 stream이 붙어 있는 동안 15초(±20%)마다 gateway의 새 gRPC service `engineering.worker.v1.WorkerConfig`에 묻는다: `ListConfig`(따를 scope들의 서명된 head와 서명 public key), `FetchConfig`(한 revision 전체의 Git pack, 256 KiB 조각의 stream), `ReportConfig`(적용 결과). Worker는 받은 것을 스스로 검증하고 `<dir>/personal`·`<dir>/shared`에 전부 아니면 전무로 놓는다. Control Plane은 보고를 `worker_config_states`에 적고 `listWorkers`의 `config`로 보여 준다(OpenAPI 0.8.0). 화면은 없다(P1-004A).
 - 추가: `api/protobuf/engineering/worker/v1/config.proto`와 생성 code, `internal/configspec/`(서버와 Worker가 같이 쓰는 규칙: 서명 대상, 경로·mode·크기, manifest, pack 검사. `internal/configrepo`에서 옮겼다), `internal/gitexec/`(git 실행: 인자 배열, 새 환경, hook 없음. 같은 곳에서 옮겼다), `internal/worker/configsync/`(Worker 쪽 전부: `sync.go` 판단, `repo.go` Worker의 bare 저장소, `apply.go` 계획·준비·놓기·되돌리기, `ledger.go` 장부와 journal, `lock_unix.go`), `internal/worker/config.go`(gateway client), `internal/gateway/config.go`(service), `internal/configrepo/worker.go`(Worker의 권한으로 읽기와 상태 기록), `db/migrations/00007_worker_config_states.sql`, [ADR-015](../docs/adr/ADR-015.md).
 - 수정: `internal/gateway/server.go`(설정 호출의 시한), `internal/worker/client.go`·`cmd/worker/main.go`(`--sync-dir`, `status`가 설정 상태를 보여 준다), `internal/controlplane/workers.go`·`api/openapi/openapi.yaml`(`Worker.config`), `cmd/controlplane/main.go`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-32~T-35, 열린 위험 28~32), `docs/runbooks/RECOVERY.md`("Worker의 설정 동기화").
@@ -30,7 +30,7 @@
 - 실패한 것: 없다. 변형 하나("준비한 파일을 쓰고 나서 다시 읽는 것"을 뺀 것)는 test가 검출하지 못한다: 놓기 직전의 확인과 놓은 뒤의 확인이 같은 것을 잡기 때문이다. code는 그대로 두었다.
 
 ## 다음 task(P1-003B)를 시작할 때 알아야 할 것
-- P1-003B는 **ADR-015와 PR이 승인된 뒤** 시작한다. 범위: PC에서 고친 것을 감지해 올리기, 개인 scope는 충돌이 없으면 자동 게시(공용 scope는 Worker가 게시하지 않는다: 사용자 결정), 3-way merge와 충돌 객체, 삭제 tombstone, 변경 순서 역전과 offline.
+- ADR-015와 PR #15는 승인되었다. P1-003B의 범위: PC에서 고친 것을 감지해 올리기, 개인 scope는 충돌이 없으면 자동 게시(공용 scope는 Worker가 게시하지 않는다: 사용자 결정), 3-way merge와 충돌 객체, 삭제 tombstone, 변경 순서 역전과 offline.
 - 정해야 하는 것(사용자 결정이 필요할 수 있다): Worker가 mTLS로 올리는 길(지금 올리기는 세션 cookie의 REST뿐이다: `WorkerConfig`에 RPC를 더할지), Worker가 만든 commit의 서버 쪽 검사(지금의 bundle 검사를 pack에도 쓸 수 있다), 충돌 객체의 계약과 저장 위치, tombstone의 형태와 보존 기간, "다름"인 파일 중 무엇을 올릴 변경으로 볼지(지금은 sync directory의 플랫폼이 넣지 않은 파일은 세지도 않는다), scope 종류를 서명에 넣을지(ADR-015 한계 6번: 서명 형식을 바꾸는 일이라 key id나 서명 version이 필요하다).
 - Worker 쪽 구조: `configsync.Syncer.Once`가 한 번의 look이다(lock → scope마다 `advance`: journal 복구 → head 판단 → 받기 → 검증 → `apply` → 보고). 판단의 근거는 `statement`(head의 모든 필드 + key + build의 policy version)이고 거부는 그것으로 기억한다. 파일은 `os.Root`로만 연다. **`look`이 파일의 지금 상태를 분류하는 유일한 곳이다**(없음·같음·다름·안전하지 않음): 올릴 변경을 찾는 것도 여기서 시작하면 된다.
 - 장부(`state.json`)의 `Files`는 "플랫폼이 넣은 내용의 hash"다. 사람이 고친 파일은 장부에 옛 hash로 남고 `drift`로 세어진다. revision에서 빠진 파일을 사람이 고쳤으면 장부에서 빠지고 파일은 남는다(그때부터 플랫폼의 파일이 아니다).
