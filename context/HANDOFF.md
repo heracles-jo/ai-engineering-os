@@ -1,4 +1,4 @@
-# 인계 — 2026-12-20, P1-004A IN_REVIEW
+# 인계 — 2026-12-21, P1-004D IN_REVIEW
 
 ## 지금 상태
 - **개발 주체의 전환이 정해졌다 (사용자 지시 2026-12-20, [ADR-020](../docs/adr/ADR-020.md), AGENTS.md "개발 주체의 전환")**: P3까지는 Claude Code 중심으로 개발한다. P2에서 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 실제로 검증한다. P3 gate와 [전환 gate](../docs/DEVELOPMENT_TRANSITION.md)의 조건 열 개, 사용자의 P4 승인 뒤에 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다. **지금은 문서뿐이다: P2·P3·P4의 기능을 앞당겨 만들지 않는다.** 사용자의 답을 기다리는 것 여덟(ADR-020 C1–C8; C7·C8은 독립 리뷰에서 나왔다): 세 번째 provider(지시는 Gemini CLI, 승인된 ADR-005는 Antigravity CLI), Orchestrator가 provider를 실행할 surface(`-p` 기본 off, 구독 로그인의 무인 호출 금지와 맞닿는다), POL-027의 최초 도입 Phase, 대체 provider 표, main의 보호 규칙, "제한된 self-development"의 해석, Codex가 구현한 변경의 첫 reviewer, 경미한 작업의 리뷰.
@@ -11,6 +11,8 @@
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
 - **P1-003C** (설정 rollback): **DONE.** [PR #17](https://github.com/heracles-jo/ai-engineering-os/pull/17)을 사용자가 merge했고(`835fc6d`) [ADR-017](../docs/adr/ADR-017.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
 - **P1-004A** (event 저장과 SSE 재생): **IN_REVIEW.** [PR #21](https://github.com/heracles-jo/ai-engineering-os/pull/21), branch `agent/P1-004A-1`(base main `ffd1b29`), worktree `.claude/worktrees/P1-004A-1`. [ADR-019](../docs/adr/ADR-019.md)는 제안이다("승인받는 것" 여섯). 독립 리뷰 일곱 round(5차부터 7차까지 두 reviewer 모두 high·medium 없음). migration·RLS·세션 확인 code·서버 종료 처리를 건드리므로 **agent가 merge하지 않는다**: 사용자의 명시 승인을 기다린다. 아래 "P1-004A (IN_REVIEW)"를 본다.
+- **P1-004D** (화면 기반, 로그인·첫 설정, `/overview`, `/workers`, SSE 재접속 재생): **IN_REVIEW.** [PR #23](https://github.com/heracles-jo/ai-engineering-os/pull/23), branch `agent/P1-004D-1`(base `agent/P1-004A-1` `7d3a2c9`: **쌓은 PR이다**), worktree `.claude/worktrees/P1-004D-1`. [ADR-021](../docs/adr/ADR-021.md)은 제안이다("승인받는 것" 일곱). 독립 리뷰 여덟 round와 마지막 확인(8차에 두 reviewer 모두 high·medium 없음). 새 의존성, `.github/workflows/ci.yml`, Makefile의 검증 target을 건드리므로 **agent가 merge하지 않는다**: 사용자의 명시 승인을 기다린다. 아래 "P1-004D" 절.
+- **PR #21과 이 PR의 CI가 돌지 못한다**: GitHub Actions의 무료 제공량이 소진되어 GitHub-hosted runner의 job이 시작되지 않는다(annotation: "recent account payments have failed or your spending limit needs to be increased"). PR #21의 마지막 run(50633744230)이 그렇게 실패로 표시되어 있다: test가 실패한 것이 아니다. 사용자 지시(2026-12-21)로 CI를 self-hosted runner로 옮기는 중이다(OPS-003, PR #22, branch `agent/OPS-003-1`: main 기준의 별도 작업이고 그 기록은 그 branch에 있다). OPS-003이 main에 들어가면 `agent/P1-004A-1`과 이 branch에 main을 merge해 반영하고 다시 돌린다(force push 없이). **이 task의 `ci.yml` 변경(e2e 단계)은 OPS-003의 변경과 같은 파일을 고친다: 합칠 때 e2e 단계를 self-hosted 형태에 맞추고, NAS의 runner에서 Playwright의 Chromium이 도는지 그때 처음 확인한다.**
 - 사용자 결정 (2026-12-20, P1-004A): task를 셋으로 나눈다(D25: P1-004A는 서버의 event 저장과 `/v1/events`, P1-004D는 화면 기반·로그인·`/overview`·`/workers`와 SSE 재접속 재생, P1-004E는 `/settings/sync`). 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다(D26).
 - 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
@@ -21,9 +23,23 @@
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
+## P1-004D (IN_REVIEW)
+- 무엇이 생겼나: **화면이 생겼다.** Control Plane binary가 Next.js의 정적 export를 품고(`internal/webui`, `//go:embed`) API와 같은 origin에서 낸다. 실행 중에 Node가 없다. page는 다섯이다: `/login`, `/setup`(첫 설정 code), `/overview`, `/workers`(등록 code 만들기, 상태, 폐기), 그리고 `/`(세션에 따라 보낸다). 화면은 `/v1/events`를 열어 두고, event가 말하는 것을 다시 읽어 새로 고치지 않아도 바뀐 것을 보인다. `/settings/sync`는 없다(P1-004E).
+- 만드는 법: `mise exec -- make web-dist build`(화면을 build해 `internal/webui/dist`에 복사한 뒤 binary를 만든다. `dist`는 git에 없다: `make build`만 하면 화면 없는 binary가 되고, 그 binary는 뜰 때 log로 그렇게 말하고 화면의 경로에 404를 낸다). 브라우저 test: `mise exec -- make test-e2e`(Docker와 `cd web && pnpm exec playwright install chromium`이 필요하다. 1분 남짓).
+- 추가: `internal/webui/`(handler, CSP, test), `web/app/`(page와 `providers.tsx`), `web/components/`, `web/lib/`(`api.ts`, `events.ts`, `live.ts`, `presence.ts`, `doubt.ts`, `held.ts`, `tabs.ts`, `messages.ts`와 단위 test), `web/e2e/console.spec.ts`, `scripts/test-e2e.sh`, [ADR-021](../docs/adr/ADR-021.md), 증거 `context/evidence/P1-004D/`.
+- 수정: `internal/controlplane/router.go`(API가 아닌 경로를 화면에 넘긴다), `cmd/controlplane/main.go`(화면이 있는지 log), `Makefile`(`web-dist`, `web-check`, `test-e2e`; `check`가 화면의 lint·test·build를 포함한다), `.github/workflows/ci.yml`(e2e 단계), `go.mod`(`golang.org/x/net`을 직접 의존으로), `web/package.json`(의존성 넷), 위협 모델(T-42, T-43, 열린 위험), `docs/P1_PLAN.md`, ADR-009.
+- 실행한 검증과 결과 (제품 code의 commit `3379b90`, 차례로 한 번에. log는 [증거](evidence/P1-004D/README.md)):
+  - `mise exec -- make check` → exit 0(vitest 70건). `make test-integration` → exit 0(package 18개). `make contract-breaking` → exit 0. `go test -race`(webui·controlplane) → exit 0.
+  - `mise exec -- make test-e2e` 세 번 → 모두 exit 0, 13 passed.
+  - 변형 검사: 단위 140건, 브라우저 34건 모두 test가 검출했다.
+  - 독립 리뷰: Codex CLI와 새 문맥의 Claude reviewer, 여덟 round와 마지막 확인. 1차의 high 1(script가 뜨기 전에 보낸 form이 passphrase를 주소에 싣는다)을 고쳤다. 2차부터 7차까지 Codex가 round마다 medium 둘을 냈고(거의 모두 "여러 탭이 cookie 하나를 나눠 쓸 때 세션에 관한 어느 답을 믿는가") 고쳤다. 8차에 둘 다 high·medium 없음. 보고서가 증거에 있다.
+  - **CI는 돌지 못했다**(위 "지금 상태").
+- 하지 않은 것: Firefox·Safari, screen reader, Linux에서의 e2e(CI가 돌려야 한다), proxy 뒤, 계정이 둘 이상인 e2e. P1-004A가 넘긴 "탭을 닫을 때의 `request failed` log 수준"은 정하지 않았다(P1-004B로 넘긴다).
+- 받아들인 한계는 ADR-021 한계 1–17이다. 사용자가 알아야 할 것 셋: (1) **지켜보기만 하는 화면은 2분 뒤 스스로 읽기를 멈춘다**(결정 6: 세션의 idle 만료가 뜻을 갖게 하려는 것이다. 화면에 "오래된 것"이라고 표시하고, 사람이 돌아오면 다시 읽는다). (2) **로그인은 그 브라우저가 가지고 있던 세션을 끝내지 않는다**(P1-001의 서버 동작. 한계 15, 열린 위험 54): 고치는 것은 인증의 변경이어서 사용자의 결정이 필요하다. (3) 브라우저 test는 Chromium 하나다.
+
 ## P1-004A (IN_REVIEW)
 - 무엇이 생겼나: **tenant 안에서 바뀐 것이 event로 남고, 브라우저가 그것을 받아 볼 길이 생겼다.** 상태를 바꾸는 transaction이 같은 transaction에서 event를 쓴다(`events.Emit`): Worker의 등록·접속·끊김·폐기, 설정의 게시(rollback 포함)·적용·실패·충돌·충돌 해소, 아홉 type. `GET /v1/events`(SSE, `streamEvents`)는 로그인한 사람의 tenant의 event를 commit된 순서로 보낸다. message는 네 가지다: event 하나(envelope), `ready`, `resync`, `keepalive`. 자리는 `<tenant>:<epoch>:<순번>`이고 브라우저의 EventSource가 `Last-Event-ID`로 돌려보낸다: 끊긴 사이의 event를 재생하고, 재생할 수 없으면(다른 tenant, 다른 epoch, 버려진 자리, 틀린 모양) `resync`를 보낸다. tenant마다 최신 1000개를 둔다. 받는 사람은 셋이다: tenant의 모든 구성원, 한 사람, 관리자(owner·admin)와 그 Worker의 주인.
-- **화면은 없다.** 화면은 P1-004D(기반·로그인·`/overview`·`/workers`)와 P1-004E(`/settings/sync`)다. stream을 읽어 본 것은 Go의 HTTP client와 curl이다: 실제 EventSource의 재접속은 P1-004D의 Playwright test가 본다. 그래서 AT-023은 `PARTIAL`이다.
+- **이 task에는 화면이 없다.** 화면은 P1-004D(기반·로그인·`/overview`·`/workers`: 위 절)와 P1-004E(`/settings/sync`)다. stream을 읽어 본 것은 Go의 HTTP client와 curl이다: 실제 EventSource의 재접속은 P1-004D의 Playwright test가 본다. 그래서 AT-023은 `PARTIAL`이다.
 - 추가: `db/migrations/00010_events.sql`(표 `events`·`event_streams`·`event_epoch`, 모두 FORCE RLS, 번호를 매기는 trigger, `pg_notify`), `internal/events/`(`events.go` 저장소, `hub.go` `LISTEN`과 구독, `eventstest/`), `internal/controlplane/events.go`(SSE handler), `api/events/`의 type별 schema, [ADR-019](../docs/adr/ADR-019.md), 증거 `context/evidence/P1-004A/`.
 - 수정: `internal/identity`(`Check`: 세션을 쓰지 않는 확인. `last_seen_at`을 고치지 않는다), `internal/controlplane/router.go`·`auth.go`(`/v1/events`, `sessionLookTime`), `internal/enrollment`·`internal/configrepo`·`internal/tenant`(event를 쓰는 곳), `cmd/controlplane/main.go`(hub, **서버가 멈출 때 한도 10초 뒤에 모든 browser API 요청의 context를 취소하고 연결을 닫는다**), `api/openapi/openapi.yaml`, `api/CONTRACTS.md`, `docs/runbooks/RECOVERY.md`(복구 뒤 epoch를 새로 매기는 문장), `docs/security/THREAT_MODEL.md`(T-16, T-41).
 - 실행한 검증과 결과 (제품 code의 commit `199bfac`, log는 [증거](evidence/P1-004A/README.md)):
@@ -94,8 +110,18 @@
 - **최종 검증에서 `make check`가 한 번 실패했다**: `TestRunPublishesWhatWasChanged`(`internal/worker`, 실제 gateway에 Worker 둘)가 시한을 넘겼다. 원인은 test였다: 첫 파일이 보이자마자 같은 directory를 고쳐서, Worker가 revision 1을 놓는 도중의 짧은 틈(ADR-015 한계 8번)에 들어가 고친 내용을 잃었다. test가 "적용했다"는 보고를 기다리게 고쳤고(부하를 준 48회 통과, 고치기 전에는 36회 중 5회 실패), 그 틈의 정확한 동작을 ADR-016 한계 19번에 적었다. **P2 adapter가 이 directory에 자동으로 쓰기 전에 이 틈을 닫을지 정해야 한다.**
 
 ## 다음 task를 시작할 때 알아야 할 것
-- P1-004A의 PR(#21)과 ADR-019는 승인을 기다린다. 다음은 P1-004D(화면 기반)이고 `agent/P1-004A-1` 위에 쌓는다. 그 뒤 P1-004E(`/settings/sync`), P1-004B(감사 hash chain), P1-006, P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다. **쌓은 PR의 base branch를 지우면 그 PR이 닫힌다**(PR #19가 그랬다): #21을 merge한 뒤 branch를 지우기 전에 그 위의 PR의 base를 main으로 바꾼다.
-- P1-004D가 알아야 하는 것 (`/v1/events`를 쓰는 화면):
+- PR #21(P1-004A, ADR-019)과 PR #23(P1-004D, ADR-021)은 승인을 기다린다. 다음은 P1-004E(`/settings/sync`)이고 `agent/P1-004D-1` 위에 쌓는다. 그 뒤 P1-004B(감사 hash chain), P1-006, P1-004C, P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다. **쌓은 PR의 base branch를 지우면 그 PR이 닫힌다**(PR #19가 그랬다): #21을 merge한 뒤 `agent/P1-004A-1`을 지우기 전에 #23의 base를 main으로 바꾼다. 이 저장소는 squash merge여서, 그렇게 바꾼 PR에는 아래 PR의 변경이 다시 보일 수 있다: 그때는 main에서 새 branch를 만들어 고유 commit만 cherry-pick해 새 PR을 연다(옛 branch와 PR은 지우지 않는다).
+- P1-004E가 알아야 하는 것 (화면에 page를 더할 때):
+  - page는 `web/app/(console)/` 아래에 둔다. 그 layout이 세션을 확인하고, 화면을 **사람과 tenant**로 key를 주어 세운다(둘 중 하나가 바뀌면 page, stream, page의 state가 모두 새로 선다).
+  - **읽은 것(query)의 key는 그 사람의 것이거나 tenant id를 담아야 한다.** 세션이 다른 사람의 것이 되면 세션 말고는 모두 버린다(`lib/held.ts`, `providers.tsx`). tenant id가 없는 key로 tenant의 것을 읽으면 tenant를 바꾼 뒤 옛 tenant의 것이 보인다.
+  - API는 `lib/api.ts`로만 부른다(`usedFields`·`usedOperations`에 쓰는 것을 적는다: `lib/contract.test.ts`가 OpenAPI와 맞춘다). 화면의 글은 `lib/messages.ts`에 둔다.
+  - 상태를 바꾸는 요청(mutation)은 세션이 의심스러운 동안 보낼 수 없어야 한다: console의 `fieldset`이 잠그지만, dialog는 그 밖에 뜨므로 따로 닫는다(`workers/page.tsx`의 `RevokeDialog`가 본보기다). 요청이 끝난 뒤의 다시 읽기는 `watch.sure()`일 때만 한다.
+  - event가 왔을 때 무엇을 다시 읽을지는 `lib/live.ts`가 정한다(지금은 `worker.*`와 `config.*` event 모두 Worker 목록을 다시 읽는다: `/settings/sync`가 읽을 것을 거기에 더한다). 스스로 하는 읽기는 사람이 있을 때만 한다(`lib/presence.ts`).
+  - **화면의 code는 스스로 click하지 않는다**(`.click()`, `dispatchEvent`): click은 누가 만들었든 사람의 조작으로 센다. 단위 test가 막는다.
+  - inline script나 style을 더하면 CSP가 막는다(page의 hash는 build된 HTML에서 계산한다: `internal/webui`). `style` 속성과 바깥 origin의 것은 쓸 수 없다.
+  - e2e는 한 file에 차례로 돈다(`web/e2e/console.spec.ts`, 계정 하나, 서버 하나). test가 route를 붙잡으면 끝에 반드시 푼다.
+  - 변형 검사 script는 저장소에 없다(scratchpad에 있었다).
+- `/v1/events`를 쓰는 화면이 알아야 하는 것 (P1-004D가 이대로 만들었다: `web/lib/events.ts`, `web/lib/live.ts`):
   - 순서: stream을 먼저 열고 `ready`를 받은 뒤에 REST로 상태를 읽는다. 반대로 하면 읽은 뒤 붙기 전의 event를 놓친다. `resync`를 받으면 상태를 다시 읽는다.
   - 자리(`id`)는 뜻을 모르는 문자열로 다룬다. EventSource가 스스로 `Last-Event-ID`로 보낸다.
   - **EventSource는 거절(401, 429, 5xx)을 받으면 다시 붙지 않는다.** 시작한 뒤 끊긴 stream에만 스스로 다시 붙는다(`retry: 3000`). 401이면 로그인으로 보내고, 429(`too_many_streams`, 한 사람 8개)와 5xx는 화면이 직접 다시 연다.
@@ -103,7 +129,7 @@
   - `config.apply_failed`에는 이유가 없다(Worker가 고른 글을 event에 싣지 않는다: ADR-019 결정 9). 이유는 REST로 읽는다.
   - event의 `sequence`는 tenant 전체의 번호라 구성원에게 빈 곳이 보인다(남의 event의 수와 때를 짐작할 수 있다: 한계 13).
   - "Worker가 붙어 있다"는 event가 아니라 `Worker.connected`(heartbeat 60초)로 판단한다: 죽은 gateway는 `worker.disconnected`를 내지 못하고(한계 1), 폐기도 내지 않는다(한계 2).
-  - 탭을 닫으면 서버 log에 `request failed`(ERROR)가 남을 수 있다(세션 확인 중에 끊긴 요청. 있던 동작이다): log 수준은 P1-004D에서 정한다.
+  - 탭을 닫으면 서버 log에 `request failed`(ERROR)가 남을 수 있다(세션 확인 중에 끊긴 요청. 있던 동작이다): log 수준은 P1-004D에서 정하지 않았다. P1-004B(감사와 trace)에서 정한다.
   - tenant를 바꾸면 세션이 새것이 되어 옛 stream은 15초쯤 뒤에 닫힌다(하던 쓰기와 읽기가 있으면 그만큼 더). 새 세션으로 연 stream에 옛 자리를 대면 `resync scope`다.
 - rollback의 구조: `Service.Rollback`(REST)과 `Service.WorkerRollback`(gateway)이 `prepareRollback`(권한 → head가 `expectedParent`인가 → 대상 찾기 → `Store.Restore`)을 부르고, 만든 commit을 게시와 같은 `publish`에 넘긴다. `Store.Restore`는 commit object 하나를 격리 directory에 쓰고 `Store.check`를 돌린다. **`Promote`는 `pack-objects --local`이다: 저장소에 있는 object는 다시 쓰지 않고, 빈 pack은 `index-pack`에 넘기지 않는다**(넘기면 실패한다).
 - P1-004E가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.

@@ -409,15 +409,20 @@
     {
       "id": "P1-004D",
       "title": "화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생",
-      "status": "TODO",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-004A"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
       "acceptance_tests": ["AT-023"],
       "acceptance": "Control Plane이 화면을 API와 같은 origin에서 낸다, 화면이 실제 API로 동작(로그인·첫 설정, tenant 전환, Worker 등록 code·상태·폐기), 끊겼다 붙으면 놓친 event를 재생하는 것을 브라우저 test로 보인다. 승인/중단 UI는 P3",
-      "expected_files": ["web/", "internal/controlplane/", "cmd/controlplane/", "Makefile", ".github/workflows/"],
+      "expected_files": ["web/", "internal/webui/", "internal/controlplane/", "cmd/controlplane/", "scripts/test-e2e.sh", "Makefile", ".github/workflows/", "docs/adr/ADR-021.md"],
       "estimated_cost": "0",
-      "note": "P1-004A에서 나눴다(D25). 사용자 결정(2026-12-20, D26): 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다. 실행 중에 Node가 없다. scaffold의 cacheComponents와 partialPrefetching은 끈다(Next.js 16.5.3 문서: 정적 export에서 지원하지 않는다)"
+      "branch": "agent/P1-004D-1",
+      "base_sha": "7d3a2c9",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/23",
+      "evidence": "context/evidence/P1-004D/",
+      "acceptance_result": "제품 code의 commit 3379b90에서 차례로 한 번에: mise exec -- make check exit 0(vitest 70건, next build, Go 단위 test, 기록 검사), make test-integration exit 0(PostgreSQL 18.7, package 18개), make contract-breaking exit 0, go test -race(webui·controlplane) exit 0, make test-e2e 세 번 모두 exit 0(실제 binary와 일회용 PostgreSQL, Playwright의 Chromium, 13 passed), 보호 조건을 하나씩 빼거나 뒤집은 변형 174건(단위 140, 브라우저 34)을 모두 test가 검출, gitleaks no leaks. 독립 리뷰(Codex CLI와 새 문맥의 Claude reviewer): 8차에 둘 다 high·medium 없음, 그 low를 고친 것과 기록은 PR에 적은 마지막 확인이 보았다. AT-023은 PARTIAL로 남는다(승인/중단 UI는 P3, 브라우저는 Chromium 하나). CI는 돌지 못했다: GitHub-hosted runner의 무료 제공량 소진. self-hosted runner로 옮기는 OPS-003(PR #22)이 main에 들어간 뒤 반영해 돌린다",
+      "note": "P1-004A에서 나눴다(D25). 사용자 결정(2026-12-20, D26): 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다. 실행 중에 Node가 없다. scaffold의 cacheComponents와 partialPrefetching은 끈다(Next.js 16.5.3 문서: 정적 export에서 지원하지 않는다). branch는 agent/P1-004A-1(`7d3a2c9`) 위에 쌓았다: PR #21이 merge된 뒤 그 branch를 지우면 이 PR이 닫힌다(지우기 전에 이 PR의 base를 main으로 바꾼다). 새 의존성(@tanstack/react-query, vitest, vite, @playwright/test, 그리고 golang.org/x/net을 직접 의존으로), .github/workflows/ci.yml의 e2e 단계, Makefile의 검증 target을 건드리므로 agent가 merge하지 않는다(ADR-018 결정 5): ADR-021의 승인받는 것 일곱과 함께 사용자의 명시 승인을 기다린다. 고치지 않고 적어 둔 것 하나는 사용자의 결정이 필요하다: 로그인이 그 브라우저가 가지고 있던 세션을 끝내지 않는다(P1-001의 서버 동작, ADR-021 한계 15, 위협 모델 열린 위험 54)"
     },
     {
       "id": "P1-004E",

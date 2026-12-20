@@ -1,0 +1,143 @@
+KILLED  an event that arrives twice is delivered twice   <- × does not deliver an event twice 6ms
+KILLED  a lost connection is treated as a refusal   <- × leaves reconnecting to the browser when the connection is lost, and keeps the same source 9ms
+KILLED  a refusal for an absent person asks about the session anyway   <- × does not ask about the session for a tab nobody is at, until somebody is 6ms
+KILLED  the end of the session is retried like any refusal   <- × stays closed when the refusal was the end of the session 7ms
+KILLED  the wait after a refusal does not grow   <- × opens a new source after a refusal when the session is still there, waiting longer each time 17ms
+KILLED  the wait after a refusal has no upper bound   <- × opens a new source after a refusal when the session is still there, waiting longer each time 22ms
+KILLED  the waits do not start over once the stream is live   <- × opens a new source after a refusal when the session is still there, waiting longer each time 33ms
+KILLED  a source that gives no sign of life is never replaced   <- × opens the stream again when it has been silent too long 4ms
+KILLED  a failed attempt of the browser to connect again is not taken for a sign of life   <- × leaves a source whose attempts to connect again keep failing, however long that goes on 6ms
+KILLED  a keepalive does not count as hearing from the server   <- × opens the stream again when it has been silent too long 5ms
+KILLED  a source that was left is still listened to   <- × hears nothing from a source it has left 4ms
+KILLED  a stream closed while the session was asked about comes back   <- × does not come back after it was closed while the session was being asked about 7ms
+KILLED  a question without an answer is waited on for ever   <- × goes on when the question about the session gets no answer 9ms
+KILLED  a question that fails stops the stream   <- × goes on when the question about the session fails 7ms
+KILLED  the first wait is shorter than the server asks   <- × opens a new source after a refusal when the session is still there, waiting longer each time 22ms
+KILLED  a call has no limit   <- × gives every call a limit, and says a call that ran into it could not reach the server 9ms
+KILLED  an event of another tenant is shown   <- × shows nothing of another tenant, and asks about the session instead 7ms
+KILLED  an event of another tenant does not ask about the session   <- × shows nothing of another tenant, and asks about the session instead 4ms
+KILLED  a stream that begins again does not ask about the session   <- × reads nothing while nobody is there, and has it read when somebody is back 4ms
+KILLED  a resync of a stream that had begun does not ask about the session   <- × reads everything again at ready and at resync, and the Workers at an event about one 5ms
+KILLED  the first start of a stream asks about the session   <- × reads everything again at ready and at resync, and the Workers at an event about one 4ms
+KILLED  a first resync asks about the session   <- × asks about the session whenever the stream begins again, and not at its first start 6ms
+KILLED  a stream that begins again takes a question put before it for the answer   <- × reads nothing while nobody is there, and has it read when somebody is back 4ms
+KILLED  a resync takes a question put before it for the answer   <- × reads everything again at ready and at resync, and the Workers at an event about one 7ms
+KILLED  the first start of a stream leaves a question on its way as it is   <- × reads everything again at ready and at resync, and the Workers at an event about one 4ms
+KILLED  a first resync leaves a question on its way as it is   <- × asks about the session whenever the stream begins again, and not at its first start 5ms
+KILLED  the first start of a stream puts the question whether or not one is on its way   <- × has a question that was on its way put again when the stream first begins, and asks nothing otherwise 4ms
+KILLED  the first start of a stream leaves a question on its way to be answered   <- × has a question that was on its way put again when the stream first begins, and asks nothing otherwise 5ms
+KILLED  the first start of a stream takes the question on its way for the answer   <- × has a question that was on its way put again when the stream first begins, and asks nothing otherwise 4ms
+KILLED  what this tab made of the session is the session whatever came meanwhile   <- × takes what this tab made of the session for the session, unless there was a reason to doubt since it set out
+KILLED  a change of this tab's that was overtaken asks nothing   <- × takes what this tab made of the session for the session, unless there was a reason to doubt since it set out
+KILLED  what was being read goes on when a question is put off   <- × is in doubt, and not asked about, when the stream gives a reason and nobody is there 4ms
+KILLED  what is held stays when the session is another person's   <- × goes when the session ends 3ms
+KILLED  the first answer about the session takes away what is held   <- × is kept while the session is the same person's, whatever the tenant 4ms
+KILLED  whose the session was is not remembered   <- × goes when the session ends 3ms
+KILLED  the focus of an element counts as something a person did   <- × takes the window's focus for something a person did, and not the focus of an element in it 3ms
+KILLED  the window's focus does not count as something a person did   <- × takes the window's focus for something a person did, and not the focus of an element in it 3ms
+KILLED  what a script made counts as something a person did   <- × does not take what a script made for something a person did 3ms
+KILLED  the tab being shown counts only when the browser says so   <- × does not take what a script made for something a person did 3ms
+KILLED  a click counts only when the browser marks it as a person's   <- × takes every click for something a person did, and the console itself never clicks 3ms
+KILLED  whoever waits is told while the session is still asked about   <- × tells whoever waits that no answer came, and waits on while the question is put again 4ms
+KILLED  whoever waits is told that the session answered when it did not   <- × tells whoever waits that no answer came, and waits on while the question is put again 4ms
+KILLED  whoever waits is told at once though the session is in doubt   <- × tells whoever waits how the doubt ended: by the answer to the last reason, not by one before it 4ms
+KILLED  every event of another tenant puts the question anew   <- × shows nothing of another tenant, and asks about the session instead 4ms
+KILLED  the reading that follows is made while readings are held back   <- × reads nothing while readings are held back, neither at once nor after the one under way 6ms
+KILLED  the reading that follows is forgotten, not marked old, while readings are held back   <- × reads nothing while readings are held back, neither at once nor after the one under way 7ms
+KILLED  a reading is begun while readings are held back   <- × reads nothing while readings are held back, neither at once nor after the one under way 4ms
+KILLED  a reading under way is not waited for   <- × is done once more after it, and no reading is cut short 6ms
+KILLED  what is asked for meanwhile is narrowed to the Workers   <- × reads everything after it if any of them asked for everything, and no more than was asked 10ms
+KILLED  what is asked for meanwhile is widened to everything   <- × is done once more after it, and no reading is cut short 8ms
+KILLED  a reading that follows is made for somebody who has left   <- × does not read for somebody who has left meanwhile: that waits like any other reading 5ms
+KILLED  a stopped queue still reads when asked   <- × reads nothing more once it is stopped 5ms
+KILLED  a reading that was given up goes on asking for pages   <- × asks for no further page of a list once the reading is given up 3ms
+KILLED  a call that somebody may give up has no limit of its own   <- × has a signal for two that fires when either does, with or without the browser's own 4ms
+KILLED  without the browser's own, the signal for two does not fire with the limit   <- × has a signal for two that fires when either does, with or without the browser's own 11ms
+KILLED  without the browser's own, the signal for two does not fire with the one given   <- × has a signal for two that fires when either does, with or without the browser's own 4ms
+KILLED  without the browser's own, a signal that has fired is not seen   <- × has a signal for two that fires when either does, with or without the browser's own 4ms
+KILLED  a reading asked for meanwhile is forgotten   <- × is done once more after it, and no reading is cut short 10ms
+KILLED  a tab that stopped listening still announces   <- × hears nothing and says nothing once it has stopped 13ms
+KILLED  wake asks even when nothing is waiting   <- × does not ask about the session for a tab nobody is at, until somebody is 7ms
+KILLED  a resync does not make the stream live   <- × passes a resync on with its reason 6ms
+KILLED  what is not an event is delivered   <- × drops what is not an event, and goes on 7ms
+KILLED  resumed is taken for granted   <- × is live once the server says ready, and delivers events in order 8ms
+KILLED  a hidden page counts as a person there   <- × is not there while the page is hidden, whatever was done 4ms
+KILLED  a person is there for ever after one input   <- × holds for a while after the page is opened or something is done, and no longer 5ms
+KILLED  input to a hidden page counts   <- × is not there while the page is hidden, whatever was done 4ms
+KILLED  what was deferred is read at every input   <- × calls back once when somebody returns to something deferred 4ms
+KILLED  what was deferred stays owed   <- × calls back once when somebody returns to something deferred 4ms
+KILLED  an absent console reads at once   <- × reads nothing while nobody is there, and has it read when somebody is back 5ms
+KILLED  an absent console does not note that reading is owed   <- × reads nothing while nobody is there, and has it read when somebody is back 8ms
+KILLED  the tick reads nothing   <- × reads the Workers again on the tick only while somebody is there 4ms
+KILLED  the tick reads everything   <- × reads the Workers again on the tick only while somebody is there 4ms
+KILLED  ready reads nothing   <- × reads everything again at ready and at resync, and the Workers at an event about one 5ms
+KILLED  resync reads nothing   <- × reads everything again at ready and at resync, and the Workers at an event about one 6ms
+KILLED  an event about a Worker reads nothing   <- × reads everything again at ready and at resync, and the Workers at an event about one 11ms
+KILLED  a configuration event reads nothing   <- × reads everything again at ready and at resync, and the Workers at an event about one 4ms
+KILLED  every event reads   <- × shows an event it does not know and reads nothing for it 6ms
+KILLED  the first ready is called a gap   <- × shows an event it does not know and reads nothing for it 5ms
+KILLED  a resumed ready is called a gap   <- × says that events may be missing only when a stream that had started starts anew 4ms
+KILLED  the first resync is called a loss   <- × does not call a first resync a loss: nothing had been shown 5ms
+KILLED  any 401 is the end of the session   <- × says there is no session as null, and anything else as an error 5ms
+KILLED  the cookie goes to other origins too   <- × sends the cookie of this origin only, and never follows a redirect or keeps an answer 21ms
+KILLED  a redirect is followed   <- × sends the cookie of this origin only, and never follows a redirect or keeps an answer 26ms
+KILLED  an answer may be kept by the browser   <- × sends the cookie of this origin only, and never follows a redirect or keeps an answer 24ms
+KILLED  a tab that is told of a change does not doubt its session   <- × is in doubt from the moment another tab says so until it has answered 4ms
+KILLED  a tab nobody is at asks about its session when told   <- × is not asked about for a tab nobody is at, which stays in doubt until somebody is back 4ms
+KILLED  an answer on its way is taken for the answer after being told   <- × is in doubt from the moment another tab says so until it has answered 5ms
+KILLED  what was being read is kept after being told   <- × is in doubt from the moment another tab says so until it has answered 5ms
+KILLED  a question put off leaves the tab usable   <- × is in doubt, and not asked about, when the stream gives a reason and nobody is there 4ms
+KILLED  a reason from the stream is asked about for a tab nobody is at   <- × is asked about, with no doubt, when the stream gives a reason and somebody is there 5ms
+KILLED  every reason from the stream cuts the question before it short   <- × is asked about, with no doubt, when the stream gives a reason and somebody is there 4ms
+KILLED  no reason from the stream puts the question anew   <- × is asked about, with no doubt, when the stream gives a reason and somebody is there 3ms
+KILLED  an answer given before another tab said so counts   <- × takes what this tab made of the session for the session, unless there was a reason to doubt since it set out
+KILLED  an answer given before the stream's reason counts   <- × has a question that was on its way put again when the stream first begins, and asks nothing otherwise 8ms
+KILLED  an answer counts whenever it was given   <- × is not answered by what became of a question before there was the reason to doubt 4ms
+KILLED  a failure counts whenever it happened   <- × is not answered by what became of a question before there was the reason to doubt 4ms
+KILLED  a question counts as put whenever it was   <- × is not answered by what became of a question before there was the reason to doubt 9ms
+KILLED  a question about the session has the limit of any call   <- × gives a question about the session less time than any other call 4ms
+KILLED  the caller's signal is listened to after the limit fired   <- × does not go on listening to the one signal once the other has fired, where the browser has no signal for two
+KILLED  the limit is listened to after the caller's signal fired   <- × does not go on listening to the one signal once the other has fired, where the browser has no signal for two
+KILLED  a signal that has fired is listened to   <- × does not go on listening to the one signal once the other has fired, where the browser has no signal for two
+KILLED  a question that fails puts a sure session in doubt   <- × is asked about, with no doubt, when the stream gives a reason and somebody is there 5ms
+KILLED  a question that fails leaves the doubt as it was   <- × stays in doubt when the question gets no answer, and says so 5ms
+KILLED  an answer does not end the doubt   <- × is in doubt from the moment another tab says so until it has answered 9ms
+KILLED  asking again does not say so   <- × stays in doubt when the question gets no answer, and says so 4ms
+KILLED  the list of Workers is read without end   <- × reads the list of Workers to its end, and not forever 5ms
+KILLED  a list that went on is said to be whole   <- × reads the list of Workers to its end, and not forever 8ms
+KILLED  the list of another tenant is taken for this one's   <- × does not take the list of another tenant for the one it asked for 2ms
+KILLED  the Worker's id goes into the path as it is   <- × carries the body as JSON and the key of a revocation as a header 5ms
+KILLED  a revocation carries no key   <- × carries the body as JSON and the key of a revocation as a header 4ms
+KILLED  no session is an error   <- × says there is no session as null, and anything else as an error 3ms
+KILLED  a field the contract lacks   <- × uses only fields the contract has 4ms
+KILLED  an operation the contract lacks   <- × calls only operations the contract has 3ms
+KILLED  a page allows inline scripts by 'unsafe-inline'   <- --- FAIL: TestAPageAllowsItsOwnInlineScriptsAndNoOthers (0.00s)
+KILLED  a page's policy leaves out its hashes   <- --- FAIL: TestAPageAllowsItsOwnInlineScriptsAndNoOthers (0.00s)
+KILLED  a file that is not a page has no policy   <- --- FAIL: TestWhatIsNotAPageAllowsNothing (0.00s)
+KILLED  the file of a page is served under its own name   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  a path that is the API's once decoded goes to the console   <- --- FAIL: TestTheConsoleTakesNothingOfTheAPI (0.00s)
+KILLED  a path that is a probe's once decoded goes to the console   <- --- FAIL: TestTheConsoleTakesNothingOfTheAPI (0.00s)
+KILLED  a path that is /v1 once decoded goes to the console   <- --- FAIL: TestTheConsoleTakesNothingOfTheAPI (0.00s)
+KILLED  external scripts are hashed as empty inline ones   <- --- FAIL: TestTheHashIsOfWhatABrowserRuns (0.00s)
+KILLED  the hash is of the bytes before newlines are read   <- --- FAIL: TestTheHashIsOfWhatABrowserRuns (0.00s)
+KILLED  a script that appears twice is listed twice   <- --- FAIL: TestAPageAllowsItsOwnInlineScriptsAndNoOthers (0.00s)
+KILLED  every file is kept for ever by the browser   <- --- FAIL: TestOnlyNamedFilesAreKeptForever (0.00s)
+KILLED  no file is kept by the browser   <- --- FAIL: TestOnlyNamedFilesAreKeptForever (0.00s)
+KILLED  the placeholder is served   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  the index is a page of its own name   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  the not-found page is a page of its own name   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  a missing file is answered with a page   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  a missing page is answered 200   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  a 404 may be cached   <- --- FAIL: TestWhatIsNotThereIsNotFound (0.00s)
+KILLED  a write to the console is taken as a read   <- --- FAIL: TestOnlyReadingIsAllowed (0.00s)
+KILLED  a HEAD of a missing page has a body   <- --- FAIL: TestOnlyReadingIsAllowed (0.00s)
+KILLED  no ETag   <- --- FAIL: TestAnUnchangedFileIsNotSentAgain (0.00s)
+KILLED  nosniff is left off   <- --- FAIL: TestAPathNamesAPageOrAFile (0.00s)
+KILLED  a page may be framed   <- --- FAIL: TestAPageAllowsItsOwnInlineScriptsAndNoOthers (0.00s)
+KILLED  a trailing slash is another page   <- --- FAIL: TestAPathNamesAPageOrAFile (0.00s)
+KILLED  a binary without a console says nothing of it   <- --- FAIL: TestABinaryWithoutAConsoleSaysSo (0.00s)
+KILLED  the console is not given what the router does not take   <- --- FAIL: TestPathsOutsideTheAPIAreTheConsoles (0.00s)
+KILLED  the console is given the router's paths even when there is none   <- --- FAIL: TestWithoutAConsoleThosePathsAreAbsent (0.00s)
+
+140 killed, 0 survived, 0 setup errors
+exit 0 (99 s)
