@@ -23,7 +23,7 @@
   - 변형 검사: 87개 중 86개를 test가 검출(1개는 같은 것을 다른 확인이 잡는 중복 검사).
   - 실제 binary smoke: 통과. Worker 둘이 revision 7개를 거치며 byte 단위로 같은 파일에 이른다, 고친 파일은 남는다, link는 따라가지 않는다, kill -9 뒤 따라잡는다, DB에서 바꾼 head는 `revision.replaced`·`signature.invalid`로 거부된다, 폐기된 Worker는 받지 못한다.
   - Linux container(Debian 13, git 2.47.3, uid 1000)에서 테스트 binary: 통과.
-  - PR #15의 CI: 아래 "P1-003A의 CI"에 적는다.
+  - PR #15의 CI run 50559208636(commit `085e8dd`): Linux amd64(`make check`, `make test-integration`, `make contract-breaking`)와 macOS arm64(`make go-check`) 모두 success. 이 기록을 더한 commit은 문서만 바꾼다.
 - 찾은 결함: 같은 세션의 reviewer agent가 13건(high 1: 받지 않는 `FetchConfig` 30개로 gateway가 582 MiB를 쥔다). 8건을 고쳤고, 1건은 일부만, 4건은 ADR-015의 한계로 적었다. **reviewer agent는 같은 세션이 띄운 것이고 독립 검토가 아니다.**
 - **승인받을 것** (ADR-015 "승인받는 것" 5개): Worker가 주인의 권한으로 읽는 것과 gateway의 `WorkerConfig` service, Worker의 검증 규칙·사유 code·거부를 기억하는 방식(1시간 뒤 다시 본다), 적용 규칙(내용으로 판단, 사람이 고친 파일은 그대로, 실패하면 되돌림), migration 00007과 OpenAPI 0.8.0, 한계(특히 6번 scope 종류가 서명에 없음, 7번 한 sync directory에 두 Worker, 13번).
 - 미검증: **실제 두 PC**(smoke는 한 PC에서 directory를 나눈 Worker 셋), 실제 Keychain, 실제 홈 directory, Linux host의 실제 binary, Windows, 같은 state directory의 실제 두 process, 큰 revision과 많은 Worker, 적대적인 delta pack과 Worker의 pack 검사 한도, 독립 검토.

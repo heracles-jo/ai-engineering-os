@@ -31,6 +31,7 @@
 | 실제 binary smoke (Control Plane 1, Worker 3, PostgreSQL) | 통과: 기다린 조건이 모두 시한 안에 찼다 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 test binary | 10개 묶음 모두 exit 0 | [linux_container.txt](linux_container.txt) |
 | `gitleaks git`(이 branch의 commit), `gitleaks dir context/evidence/P1-003A` | 0건 | 아래 "gitleaks" |
+| PR #15의 CI run 50559208636 (commit `085e8dd`) | Linux amd64(`make check`, `make test-integration`, `make contract-breaking`), macOS arm64(`make go-check`) 모두 success | GitHub Actions |
 | `go list -deps ./cmd/worker` | Worker binary에 DB driver와 `internal/tenant`가 들어가지 않는다 | - |
 
 `make check`·`make test-integration`·`-race`·변형 검사·Linux 실행은 test를 모두 더한 최종 소스(`5ffce5a`)에서 돌린 출력이다. smoke는 `f4606be`에서 만든 binary로 돌렸다(그 뒤 제품 code는 바뀌지 않았다).
@@ -107,4 +108,3 @@ Debian 13(arm64), git 2.47.3, uid 1000. macOS에서 `GOOS=linux`로 만든 test 
 - migration 00007을 되돌린 schema에 새 binary를 띄우는 것(runbook에 "읽은 것"이라고 적었다).
 - 큰 revision(16 MiB 가까이)을 느린 link로 받는 것, Worker 수십 대가 한꺼번에 받는 것.
 - 적대적인 revision이 서버의 `pack-objects`로 하여금 Worker의 pack 검사 한도를 넘는 pack을 만들게 할 수 있는지.
-- PR의 CI는 push 뒤에 돈다. 결과는 `context/HANDOFF.md`에 적는다.
