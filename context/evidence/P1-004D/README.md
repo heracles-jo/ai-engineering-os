@@ -1,7 +1,7 @@
 # P1-004D 증거
 
 - Task: P1-004D 화면 기반, 로그인·첫 설정, `/overview`, `/workers`, SSE 재접속 재생 · 결정: [ADR-021](../../../docs/adr/ADR-021.md) (제안, 승인 필요) · 날짜: 2026-12-21
-- 환경: macOS arm64, Go 1.27.5, Node 26.15.1, pnpm 12.30.1, Next.js 16.5.3(정적 export), React 19.3.1, `@tanstack/react-query` 5.108.9, vitest 5.1.2, `@playwright/test` 1.66.1(Chrome Headless Shell 161.0.8219.4), PostgreSQL 18.7(digest 고정 container), Docker 29.6.2, gitleaks 8.30.1. 이 가운데 [versions.txt](versions.txt)에 있는 것은 Go, Node, pnpm, Playwright, 이 task가 더한 의존성 셋(`pnpm ls`의 출력에서 그 셋만 골라 적었다: 전체 목록이 아니다), gitleaks, Docker다. Chrome Headless Shell의 version은 Playwright가 설치하겠다고 말한 것(`install --dry-run`)이고 실행 중에 잰 것이 아니다. Next.js와 React의 version은 `web/package.json`에, PostgreSQL의 image는 `scripts/test-integration.sh`와 통합 test의 출력에 있다.
+- 환경: macOS arm64, Go 1.27.5, Node 26.15.1, pnpm 12.30.1, Next.js 16.5.3(정적 export), React 19.3.1, `@tanstack/react-query` 5.108.9, vitest 5.1.2, `@playwright/test` 1.66.1(Chrome Headless Shell 161.0.8219.4), PostgreSQL 18.7(digest 고정 container), Docker 29.6.2, gitleaks 8.30.1. 이 가운데 [versions.txt](versions.txt)에 있는 것은 Go, Node, pnpm, Playwright, 이 task가 더한 의존성 넷 가운데 셋(`pnpm ls`의 출력에서 그 셋만 골라 적었다: 전체 목록이 아니고 `vite`는 없다), gitleaks, Docker다. Chrome Headless Shell의 version은 Playwright가 설치하겠다고 말한 것(`install --dry-run`)이고 실행 중에 잰 것이 아니다. Next.js, React, `vite`의 version은 `web/package.json`에 있다. PostgreSQL의 image와 digest는 `scripts/test-integration.sh`에 있고, 통합 test의 출력에는 server가 말한 version(18.7)만 있다.
 - 구현과 아래의 검증은 같은 세션이 했다. 독립 리뷰는 따로 둘이 했다(아래 "독립 리뷰"): 그 둘의 결과만 독립 검증이다.
 - 이 directory의 출력에는 passphrase, 세션 cookie, 설정 code, 등록 code, private key, DB password가 없다(e2e는 실행할 때 passphrase를 만든다). 변형 검사 script는 저장소에 넣지 않았다.
 - **브라우저는 Chromium 하나다.** Firefox와 Safari로는 보지 않았다(ADR-021 한계 1). 그리고 승인/중단 UI는 P3다: 그래서 AT-023은 `PARTIAL`로 남는다.
@@ -41,7 +41,7 @@ e2e는 실제 `controlplane`·`worker` binary(화면이 들어 있다), 일회�
 | CI (GitHub Actions) | PR에 적는다. **지금은 돌지 못한다**: 계정의 GitHub Actions 무료 제공량이 소진되어 GitHub-hosted runner의 job이 시작되지 않는다(PR #21의 마지막 run도 그렇게 실패로 표시되어 있다: test가 실패한 것이 아니다). CI를 self-hosted runner로 옮기는 일이 따로 진행 중이다(OPS-003, PR #22). 그것이 main에 들어간 뒤 이 branch에 반영해 돌린다. 이 task가 workflow에 더한 e2e 단계(Playwright의 Chromium)가 그 runner에서 도는지는 그때 처음 확인된다 | — |
 
 ## 독립 리뷰
-두 reviewer가 아홉 round를 읽었다(그 뒤의 마지막 확인은 PR에 있다: 아래): **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소의 고정된 checkout과 지시문을 받았다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3). reviewer는 commit한 뒤 따로 둔 checkout(`P1-004D-review-1`)을 읽었고, 읽는 동안 그 checkout은 움직이지 않았다.
+두 reviewer가 아홉 round를 읽었다(그 뒤의 마지막 확인은 아래에 적었고, 그 끝의 결과는 PR에 적는다): **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소의 고정된 checkout과 지시문을 받았다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3). reviewer는 commit한 뒤 따로 둔 checkout(`P1-004D-review-1`)을 읽었고, 읽는 동안 그 checkout은 움직이지 않았다.
 
 | round | 읽은 것 | Codex CLI | Claude reviewer | 보고서 |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ e2e는 실제 `controlplane`·`worker` binary(화면이 들어 있다), 일회�
 - **고치지 않고 기록한 것** 가운데 사용자가 알아야 할 것은 ADR-021의 "승인받는 것"과 한계 15, 위협 모델의 열린 위험 54다. 특히 7차에 Codex가 기록의 어긋남으로 낸 것 하나: **로그인은 그 브라우저가 가지고 있던 세션을 끝내지 않는다**(P1-005A가 만든 로그인 handler의 동작). 고치는 것은 인증의 변경이어서 이 task에서 하지 않았다.
 
 **절차에서 어긋난 것** (구현한 쪽의 일이다):
-1. 전체 검증을 네 번 시작했다가 멈췄다(`3369dd7`, `9ea3223`, `498011b`, `5193e3b`에서). 리뷰의 지적으로 code가 바뀌게 되어서다. 이 기록의 결과는 마지막 code commit에서 처음부터 끝까지 돌린 한 번의 것이다.
+1. 전체 검증을 네 번 시작했다가 멈췄다(`3369dd7`, `9ea3223`, `498011b`, `5193e3b`에서). 리뷰의 지적으로 code가 바뀌게 되어서다. [summary.txt](summary.txt)의 아홉 결과는 마지막 code commit에서 처음부터 끝까지 돌린 한 번의 것이다(따로 돌린 것은 위 "실행한 명령과 결과"에 적었다).
 2. 2차의 수정이 결함을 만들었다(위). 3차에 두 reviewer가 찾았다.
 3. 고치는 중에 e2e 하나("a console nobody is at…")가 가끔 실패했다. test가 시계를 돌리는 순서의 문제였고(가는 중이던 읽기가 30초 한도를 넘겨 다시 나갔다) 화면의 결함은 아니었다. 고쳤고, 까닭은 따로 재어 확인했다([abort_clock.txt](abort_clock.txt)).
 4. 살아남은 변형이 있었다. "의심 중에도 읽는다"는 변형을 처음 더한 확인이 다른 까닭으로 통과시켰고(4차 뒤), "추월당한 답을 그대로 적는다"는 변형은 변형 자체를 잘못 써서 살아남았다(6차 뒤). 둘 다 확인과 변형을 고쳐 잡히게 했다. 세션이 **다른 사람**의 것으로 바로 바뀌는 경우는 e2e에 계정이 하나뿐이어서 볼 수 없다(ADR-021 한계 16).
