@@ -14,70 +14,111 @@ concurrency:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
+  # A self-hosted runner keeps what earlier jobs left, Go's test cache
+  # among it. A clean machine ran every test every time: so does this.
+  GOFLAGS: -count=1
 
+# Both jobs run on the owner's self-hosted runners (ADR-022,
+# docs/runbooks/CI_RUNNERS.md). There is no other runner to fall back to: a
+# job whose runner is not online waits, and fails after a day. `make
+# docs-check` fails when a job names anything but self-hosted runners.
 jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: [self-hosted, linux, x64, aeos-linux]
-    timeout-minutes: 15
+    timeout-minutes: 45 # TEMPORARY (OPS-003): 15, raised to measure the runner
     steps:
-      # TEMPORARY (OPS-003): what the runner is. Prints no environment
-      # variables and nothing of the container's configuration but the
-      # fields named here.
+      # TEMPORARY (OPS-003): how the runner's container is set up. Prints the
+      # fields named here and no environment variables.
       - name: runner probe (temporary)
         run: |
           set +e
-          echo "== system"; uname -srm; id; nproc; free -m 2>/dev/null | head -2; df -h . | tail -1
-          echo "== in a container"; ls -la /.dockerenv 2>&1; cat /proc/1/comm 2>&1
-          echo "== tools"; for t in git make gcc cc python3 openssl curl tar xz unzip sudo docker mise go node; do printf '%s: ' "$t"; command -v "$t" || echo missing; done
-          git --version; make --version | head -1; python3 --version; openssl version; gcc --version 2>&1 | head -1
-          echo "== docker"; ls -l /var/run/docker.sock 2>&1; if [ -n "${DOCKER_HOST:-}" ]; then echo "DOCKER_HOST is set"; else echo "DOCKER_HOST is not set"; fi
-          docker version --format 'client {{.Client.Version}} server {{.Server.Version}}' 2>&1
-          docker info --format 'os={{.OperatingSystem}} kernel={{.KernelVersion}} cpus={{.NCPU}} mem={{.MemTotal}} rootless={{range .SecurityOptions}}{{.}} {{end}}' 2>&1
-          echo "== this container, as the daemon sees it"
-          docker inspect "$(hostname)" --format 'image={{.Config.Image}} user={{.Config.User}} network={{.HostConfig.NetworkMode}} privileged={{.HostConfig.Privileged}} capadd={{.HostConfig.CapAdd}} secopt={{.HostConfig.SecurityOpt}} pid={{.HostConfig.PidMode}}' 2>&1
-          docker inspect "$(hostname)" --format '{{range .Mounts}}{{.Type}} {{.Destination}} rw={{.RW}}{{println}}{{end}}' 2>&1
-          docker inspect "$(hostname)" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>&1
-          echo "== what is left of earlier runs"; docker ps -a --filter name=aeos- --format '{{.Names}} {{.Status}}' 2>&1
-          echo "== workspace"; pwd; ls -la . | head -5
+          echo "tool cache: ${RUNNER_TOOL_CACHE:-unset}; temp: ${RUNNER_TEMP:-unset}; workspace: ${GITHUB_WORKSPACE:-unset}"
+          for c in $(docker ps --format '{{.Names}}' | grep -i runner); do
+            echo "== container $c"
+            docker inspect "$c" --format 'image={{.Config.Image}} user={{.Config.User}} network={{.HostConfig.NetworkMode}} privileged={{.HostConfig.Privileged}} capadd={{.HostConfig.CapAdd}} secopt={{.HostConfig.SecurityOpt}} pid={{.HostConfig.PidMode}} restart={{.HostConfig.RestartPolicy.Name}} memory={{.HostConfig.Memory}} cpus={{.HostConfig.NanoCpus}}'
+            docker inspect "$c" --format '{{range .Mounts}}{{.Type}} {{.Source}} -> {{.Destination}} rw={{.RW}}{{println}}{{end}}'
+          done
+          echo "== other containers on this daemon: $(docker ps -q | wc -l) running"
           exit 0
+      # What the job installs and caches stays inside the runner's own
+      # directory, not in the home of the account the runner runs as.
+      - name: keep tools and caches inside the runner's directory
+        run: |
+          base="${RUNNER_TOOL_CACHE:?}/aeos"
+          mkdir -p "$base"
+          {
+            echo "MISE_DATA_DIR=$base/mise"
+            echo "MISE_CACHE_DIR=$base/mise-cache"
+            echo "MISE_STATE_DIR=$base/mise-state"
+            echo "GOPATH=$base/go"
+            echo "GOCACHE=$base/go-build"
+            echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
+          } >> "$GITHUB_ENV"
+      # A hosted runner's machine went away with the job. Here a test
+      # database of a run that was cancelled or killed would stay: only
+      # containers this runner's own jobs labelled are removed.
+      - name: remove test containers an earlier job of this runner left
+        run: docker ps -aq --filter "label=aeos.owner=$AEOS_TEST_OWNER" | xargs -r docker rm -f
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # contract-breaking compares against origin/main
+      - run: scripts/ci-preflight.sh docker
+        continue-on-error: true # TEMPORARY (OPS-003): to see the rest on a runner that fails it
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
+          cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make check
       - run: make test-integration
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
+      # TEMPORARY (OPS-003): what `make check` did not reach on this runner.
+      - name: the checks after the failed one (temporary)
+        if: failure()
+        run: |
+          set +e
+          for target in web-check docs-check contract-check test-integration contract-breaking; do
+            start=$(date +%s); make "$target"; echo "TEMPORARY $target: exit $? ($(( $(date +%s) - start )) s)"
+          done
+          exit 1
+      - name: remove this job's test containers
+        if: always()
+        run: docker ps -aq --filter "label=aeos.owner=$AEOS_TEST_OWNER" | xargs -r docker rm -f
+      - name: leave nothing in the workspace but the checkout
+        if: always()
+        run: if [ -d .git ]; then git clean -ffdxq; fi
 
   macos:
-    # Runs on pull requests only and skips the web build (as it did on the
-    # GitHub-hosted runner, where macOS minutes cost about 10x Linux).
+    # Runs on pull requests only and skips the web build, as it did on the
+    # GitHub-hosted runner (where macOS minutes cost about 10x Linux).
     name: macos arm64 (go)
     if: github.event_name == 'pull_request'
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 10
     steps:
-      # TEMPORARY (OPS-003): what the runner is. Prints no environment variables.
-      - name: runner probe (temporary)
+      - name: keep tools and caches inside the runner's directory
         run: |
-          set +e
-          echo "== system"; uname -srm; sw_vers; sysctl -n hw.ncpu hw.memsize; df -h . | tail -1
-          echo "== account"; id -un; id -Gn | tr ' ' '\n' | grep -c '^admin$'; echo "shell: $SHELL"
-          echo "== path"; echo "$PATH" | tr ':' '\n'
-          echo "== tools"; for t in git make cc python3 openssl curl brew docker mise go node; do printf '%s: ' "$t"; command -v "$t" || echo missing; done
-          git --version; make --version | head -1; python3 --version; xcode-select -p
-          echo "== how the runner is started"; launchctl list 2>/dev/null | grep -i actions.runner | awk '{print $3}'; ps -o user=,comm= -p "$PPID" 2>&1
-          echo "== workspace"; pwd; ls -la . | head -5
-          exit 0
+          base="${RUNNER_TOOL_CACHE:?}/aeos"
+          mkdir -p "$base"
+          {
+            echo "MISE_DATA_DIR=$base/mise"
+            echo "MISE_CACHE_DIR=$base/mise-cache"
+            echo "MISE_STATE_DIR=$base/mise-state"
+            echo "GOPATH=$base/go"
+            echo "GOCACHE=$base/go-build"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: scripts/ci-preflight.sh
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
+          cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make go-check
+      - name: leave nothing in the workspace but the checkout
+        if: always()
+        run: if [ -d .git ]; then git clean -ffdxq; fi

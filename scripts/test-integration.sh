@@ -11,7 +11,11 @@ PASSWORD="$(openssl rand -hex 16)"
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD="$PASSWORD" -p 127.0.0.1::5432 "$IMAGE" >/dev/null
+# The label says whose container this is, so that a CI runner can remove what
+# a job that was killed left behind without touching anything else on its
+# machine (.github/workflows/ci.yml).
+docker run -d --name "$NAME" --label "aeos.owner=${AEOS_TEST_OWNER:-local}" \
+  -e POSTGRES_PASSWORD="$PASSWORD" -p 127.0.0.1::5432 "$IMAGE" >/dev/null
 PORT="$(docker port "$NAME" 5432/tcp | head -n 1 | sed 's/.*://')"
 
 # The image runs a socket-only bootstrap server first; -h 127.0.0.1 waits for the real one.
