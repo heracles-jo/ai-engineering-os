@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { useDoubt, useSessionWatch } from "@/app/providers";
 import { fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
@@ -84,7 +84,9 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
     onError: (error, r) => setFailed((all) => [...all.filter((f) => f.key !== r.key), { key: r.key, name: r.worker.name, error }]),
   });
   const { reset } = revoke;
-  useEffect(() => {
+  // Before anything else of the browser has its turn: the dialog is open
+  // exactly while there is something to confirm.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (target && !dialog.open) {
@@ -121,7 +123,12 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
       ref={ref}
       aria-labelledby="revoke-title"
       onCancel={dismiss}
-      onClose={() => onClose()}
+      onClose={() => {
+        // The browser says later that the dialog was closed. If it is
+        // open by then, it is open for another revocation: that one is
+        // not put away for this.
+        if (!ref.current?.open) onClose();
+      }}
       className="m-auto w-full max-w-md rounded-lg border border-slate-200 p-6 shadow-lg backdrop:bg-slate-900/40"
     >
       <h2 id="revoke-title" className="text-lg font-semibold">

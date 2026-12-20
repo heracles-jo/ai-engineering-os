@@ -79,9 +79,8 @@ function TenantSwitcher({ session }: { session: Session }) {
       // What is in flight was asked with the cookie this replaces: the
       // question about the session too.
       await client.cancelQueries();
-      return { at, next: await api.switchTenant(id) };
+      return setSession(client, tabs, watch, at, await api.switchTenant(id));
     },
-    onSuccess: ({ at, next }) => setSession(client, tabs, watch, at, next),
     // What was given up for the switch is read again, the session too.
     // If the session has come into doubt meanwhile, nothing is read: the
     // pages are read when the doubt is over (components/events-provider.tsx).
@@ -137,14 +136,15 @@ export function Shell({ session, children }: { session: Session; children: React
   }, [unsure]);
   const watch = useSessionWatch();
   const signOut = useMutation({
+    // What it ends with is the session there is then: not null if
+    // another tab has signed in meanwhile.
     mutationFn: async () => {
       const at = watch.mark();
       await api.signOut();
-      return at;
+      return setSession(client, tabs, watch, at, null);
     },
-    onSuccess: async (at) => {
-      // Signed out: unless another tab has signed in meanwhile.
-      if ((await setSession(client, tabs, watch, at, null)) === null) router.replace("/login");
+    onSuccess: (session) => {
+      if (session === null) router.replace("/login");
     },
   });
   return (

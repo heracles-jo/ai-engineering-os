@@ -18,14 +18,14 @@ export default function LoginPage() {
   const tabs = useTabs();
   const watch = useSessionWatch();
   const signIn = useMutation({
+    // What it ends with is the session there is then: null if another
+    // tab has changed it meanwhile and it is not there any longer.
     mutationFn: async (input: { loginName: string; passphrase: string }) => {
       const at = watch.mark();
-      return { at, session: await api.signIn(input.loginName, input.passphrase) };
+      return setSession(client, tabs, watch, at, await api.signIn(input.loginName, input.passphrase));
     },
-    onSuccess: async ({ at, session }) => {
-      // Signed in: unless another tab has changed the session meanwhile
-      // and it is not so any longer.
-      if (await setSession(client, tabs, watch, at, session)) router.replace("/overview");
+    onSuccess: (session) => {
+      if (session) router.replace("/overview");
     },
   });
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -49,6 +49,11 @@ export default function LoginPage() {
           <input id="passphrase" name="passphrase" type="password" className={fieldClass} autoComplete="current-password" maxLength={1024} required />
         </div>
         <ErrorNote error={signIn.error} known={{ invalid_credentials: m.auth.invalidCredentials }} />
+        {signIn.isSuccess && signIn.data === null ? (
+          <p role="alert" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {m.auth.overtaken}
+          </p>
+        ) : null}
         <button type="submit" className={primaryButton} disabled={signIn.isPending}>
           {signIn.isPending ? m.auth.signingIn : m.auth.signIn}
         </button>

@@ -22,7 +22,10 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   if (session.data) {
     return (
-      <EventsProvider key={session.data.tenant.id} tenantId={session.data.tenant.id}>
+      // Another person, or another tenant, is another console: nothing
+      // that the one before had on its pages (a list, an enrollment code
+      // that was made, what was typed) is carried over.
+      <EventsProvider key={`${session.data.user.id}:${session.data.tenant.id}`} tenantId={session.data.tenant.id}>
         <Shell session={session.data}>{children}</Shell>
       </EventsProvider>
     );

@@ -7,9 +7,6 @@ import { api, type Session } from "@/lib/api";
 import type { SessionDoubt } from "@/lib/doubt";
 import type { Tabs } from "@/lib/tabs";
 
-// The session's query, as everything that asks about the session puts it.
-const question = { queryKey: sessionKey, queryFn: () => api.session(), staleTime: 0, gcTime: Infinity };
-
 // setSession writes what a sign-in, a sign-out or a tenant switch has
 // just made of the session, tells the other tabs, and returns what the
 // session is now. A reading of the session that is still on its way was
@@ -20,9 +17,11 @@ const question = { queryKey: sessionKey, queryFn: () => api.session(), staleTime
 // at is the mark (lib/doubt.ts) taken before the call was sent. If a
 // reason to doubt the session has come since (another tab changed it
 // too), what the call answered is not written: which of the two was
-// last is not known. The session is asked about, and what is returned is
-// the answer: whoever called goes by that, not by what its own call
-// said. No answer: this fails, and the caller says so.
+// last is not known. The tab is in doubt then, and the session is asked
+// about by the rule of every doubt (not for a tab nobody is at). What
+// is returned is what the doubt ended with: whoever called goes by
+// that, not by what its own call said. If the question gets no answer
+// this fails, and the caller says so.
 export async function setSession(
   client: QueryClient,
   tabs: Tabs,
@@ -39,10 +38,10 @@ export async function setSession(
     return next;
   }
   tabs.announce();
-  // The question the doubt has just put, or one put here if it put none
-  // (it puts none for a tab nobody is at: but somebody has just done
-  // this).
-  return client.fetchQuery<Session | null>(question);
+  // Not the answer of one question: a question may be given up for a
+  // later reason, and what it is given up with is what was known before.
+  if (await watch.settled()) return client.getQueryData<Session | null>(sessionKey) ?? null;
+  throw client.getQueryState(sessionKey)?.error ?? new Error("the session did not answer");
 }
 
 // useSession is the session: undefined while it is being asked, null when

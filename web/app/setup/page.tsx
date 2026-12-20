@@ -19,14 +19,15 @@ export default function SetupPage() {
   const watch = useSessionWatch();
   const [problem, setProblem] = useState("");
   const setup = useMutation({
+    // What it ends with is the session there is then: null if another
+    // tab has changed it meanwhile and it is not there any longer (the
+    // account is made all the same).
     mutationFn: async (input: Parameters<typeof api.setup>[0]) => {
       const at = watch.mark();
-      return { at, session: await api.setup(input) };
+      return setSession(client, tabs, watch, at, await api.setup(input));
     },
-    onSuccess: async ({ at, session }) => {
-      // Signed in: unless another tab has changed the session meanwhile
-      // and it is not so any longer.
-      if (await setSession(client, tabs, watch, at, session)) router.replace("/overview");
+    onSuccess: (session) => {
+      if (session) router.replace("/overview");
     },
   });
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -89,6 +90,11 @@ export default function SetupPage() {
         ) : (
           <ErrorNote error={setup.error} known={{ invalid_setup_code: m.auth.invalidSetupCode }} />
         )}
+        {setup.isSuccess && setup.data === null ? (
+          <p role="alert" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {m.auth.overtakenSetup}
+          </p>
+        ) : null}
         <button type="submit" className={primaryButton} disabled={setup.isPending}>
           {setup.isPending ? m.auth.creating : m.auth.createAccount}
         </button>

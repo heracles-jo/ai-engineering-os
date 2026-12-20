@@ -199,12 +199,15 @@ test("signing out ends the session, and signing in needs the passphrase", async 
 
   // While the sign-in is on its way, another tab says that the session
   // changed. What the sign-in answers is then not taken for the session
-  // (which of the two came last is not known): the tab asks.
-  const asked: string[] = [];
-  const ask = (request: Request) => {
-    if (new URL(request.url()).pathname === "/v1/session") asked.push(request.method());
-  };
-  page.on("request", ask);
+  // (which of the two came last is not known): the tab asks, and goes by
+  // the answer. Every question about the session is held back here until
+  // the test lets it go.
+  const questions: Array<() => void> = [];
+  await page.route("**/v1/session", async (route) => {
+    await new Promise<void>((resolve) => questions.push(resolve));
+    // (One that was given up meanwhile cannot go on.)
+    await route.continue().catch(() => {});
+  });
   let arrived!: () => void;
   const answered = new Promise<void>((resolve) => (arrived = resolve));
   let release!: () => void;
@@ -223,22 +226,39 @@ test("signing out ends the session, and signing in needs the passphrase", async 
     await listHeld;
     await route.continue().catch(() => {});
   });
+  const announce = () =>
+    page.evaluate(() => {
+      const channel = new BroadcastChannel("aeos-session");
+      channel.postMessage("changed");
+      channel.close();
+    });
+  const signingIn = page.getByRole("button", { name: "로그인하는 중…" });
   await page.getByLabel("암호문").fill(passphrase);
   await page.getByRole("button", { name: "로그인" }).click();
   await answered;
-  await page.evaluate(() => {
-    const channel = new BroadcastChannel("aeos-session");
-    channel.postMessage("changed");
-    channel.close();
-  });
-  // Told, it asks at once (somebody is at it). Nothing more after that.
-  await expect.poll(() => asked.length).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
-  const before = asked.length;
+  // Told, the tab asks (somebody is at it).
+  await announce();
+  await expect.poll(() => questions.length).toBe(1);
+  // The sign-in answers. That is not written: the question under way is
+  // given up (it was asked before) and the session is asked about again.
   release();
-  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  await expect.poll(() => questions.length).toBe(2);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(signingIn).toBeDisabled();
+  // Another change is announced before that is answered. The question is
+  // given up once more; what it is given up with (what was known before:
+  // no session) is not taken for the answer.
+  await announce();
+  await expect.poll(() => questions.length).toBe(3);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(signingIn).toBeDisabled();
+  expect(questions).toHaveLength(3);
+  // The answer: there is a session, and the page goes on.
+  for (const go of questions) go();
   await expect(page).toHaveURL(/\/overview$/);
-  page.off("request", ask);
+  await page.unroute("**/v1/session");
   await page.unroute("**/v1/auth/login");
   // What this window had read for the session that ended went with it:
   // the list is being read, and the one read before is not shown
@@ -704,11 +724,14 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   // The readings of the list of Workers: how many were begun, how many
   // are over.
   const list = { begun: 0, over: 0, read: 0 };
+  const answers = new Map<Request, number>();
+  window.on("response", (r) => void answers.set(r.request(), r.status()));
   const ofList = (r: Request) => new URL(r.url()).pathname === "/v1/workers";
   window.on("request", (r) => void (ofList(r) && list.begun++));
-  // read: answered in full. A reading that failed is over too, and is
-  // made again a second later: it is not one to go on after.
-  window.on("requestfinished", (r) => void (ofList(r) && (list.over++, list.read++)));
+  // read: answered in full, with the list. A reading that failed or was
+  // refused is over too, and is made again a second later: it is not
+  // one to go on after.
+  window.on("requestfinished", (r) => void (ofList(r) && (list.over++, answers.get(r) === 200 && list.read++)));
   window.on("requestfailed", (r) => void (ofList(r) && list.over++));
   await window.goto("/overview");
   await expect(window.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
@@ -829,15 +852,18 @@ test("a Worker is revoked from the console, after the person confirms", async ()
   await expect(note).toHaveCount(1);
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(dialog).toBeHidden();
-  await note.getByRole("button", { name: "닫기" }).click();
-  await expect(note).toHaveCount(0);
   await page.unroute("**/v1/workers/*/revoke");
   await expect(row()).toHaveAttribute("data-presence", "connected");
 
+  // The revocation that goes through is another intent: sending it does
+  // not put the note of the one that failed away. The person does.
   await row().getByRole("button", { name: `폐기: ${workerName}` }).click();
   await dialog.getByRole("button", { name: "폐기합니다" }).click();
   await expect(dialog).toBeHidden();
   await expect(row()).toHaveAttribute("data-presence", "revoked");
+  await expect(note).toHaveCount(1);
+  await note.getByRole("button", { name: "닫기" }).click();
+  await expect(note).toHaveCount(0);
   await expect(row().getByRole("button")).toHaveCount(0);
   await stopWorker();
 });

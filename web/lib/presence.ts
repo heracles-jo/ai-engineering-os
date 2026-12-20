@@ -17,8 +17,16 @@ export const presentForMs = 2 * 60_000;
 // when it is the window's own (the person came back to the window): an
 // element of the page is given focus by the page itself as well
 // (components/shell.tsx).
-export function isInput(type: string, onWindow: boolean): boolean {
-  return type !== "focus" || onWindow;
+//
+// trusted: the browser made the event for something the person did. A
+// click, a key, a pointer or a focus that a script made
+// (element.click()) is not that. The tab being shown is taken as it
+// comes: the page does not make that event, and whether the tab is
+// visible is read from the document (Presence, visible).
+export function isInput(type: string, onWindow: boolean, trusted: boolean): boolean {
+  if (type === "visibilitychange") return true;
+  if (type === "focus" && !onWindow) return false;
+  return trusted;
 }
 
 export interface PresenceDeps {

@@ -60,13 +60,20 @@ describe("presence", () => {
 
   it("takes the window's focus for something a person did, and not the focus of an element in it", () => {
     for (const type of ["pointerdown", "keydown", "click", "visibilitychange"]) {
-      expect(isInput(type, false), type).toBe(true);
-      expect(isInput(type, true), type).toBe(true);
+      expect(isInput(type, false, true), type).toBe(true);
+      expect(isInput(type, true, true), type).toBe(true);
     }
     // The person came back to the window.
-    expect(isInput("focus", true)).toBe(true);
+    expect(isInput("focus", true, true)).toBe(true);
     // The page gave an element focus (it does so itself when the console
     // is back in use): nobody need be there.
-    expect(isInput("focus", false)).toBe(false);
+    expect(isInput("focus", false, true)).toBe(false);
+  });
+
+  it("does not take what a script made for something a person did", () => {
+    for (const type of ["pointerdown", "keydown", "click"]) expect(isInput(type, false, false), type).toBe(false);
+    expect(isInput("focus", true, false)).toBe(false);
+    // The tab being shown is not something the page makes.
+    expect(isInput("visibilitychange", false, false)).toBe(true);
   });
 });

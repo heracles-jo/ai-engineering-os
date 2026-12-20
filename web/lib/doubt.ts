@@ -31,6 +31,8 @@ export class SessionDoubt {
   private doubt: Doubt = "none";
   // How many reasons to doubt there have been.
   private reasons = 0;
+  // Who waits to hear how the doubt ends.
+  private waiting: Array<(answered: boolean) => void> = [];
 
   constructor(private readonly deps: DoubtDeps) {}
 
@@ -51,6 +53,21 @@ export class SessionDoubt {
     if (this.doubt === doubt) return;
     this.doubt = doubt;
     this.deps.show(doubt);
+    if (doubt === "asking") return;
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const tell of waiting) tell(doubt === "none");
+  }
+
+  // settled: how the doubt ends. True: the session has answered, and what
+  // is known of it is the answer. False: it was asked about and no answer
+  // came. At once when there is no doubt. An answer that a later reason
+  // overtook does not end the doubt (below), and so is not told here:
+  // whoever waits is told of the answer to the last reason, however many
+  // came. For a tab nobody is at that is when somebody is back.
+  settled(): Promise<boolean> {
+    if (this.doubt === "none") return Promise.resolve(true);
+    return new Promise((resolve) => this.waiting.push(resolve));
   }
 
   // told: another tab says that it changed the session. What this tab

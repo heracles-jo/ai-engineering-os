@@ -148,7 +148,7 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     // What a person does (lib/presence.ts, isInput).
     const input = (e: Event) => {
-      if (isInput(e.type, e.target === window)) presence.input();
+      if (isInput(e.type, e.target === window, e.isTrusted)) presence.input();
     };
     const events = ["pointerdown", "keydown", "click", "focus", "visibilitychange"] as const;
     for (const name of events) window.addEventListener(name, input, { passive: true, capture: true });

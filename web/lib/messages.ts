@@ -39,6 +39,8 @@ export const m = {
     creating: "만드는 중…",
     invalidCredentials: "로그인 이름이나 암호문이 맞지 않습니다. 여러 번 틀리면 잠시 잠깁니다.",
     invalidSetupCode: "설정 code가 맞지 않거나, 만료되었거나, 이미 쓰였습니다.",
+    overtaken: "로그인은 되었지만 그 사이 다른 탭에서 세션이 바뀌어 지금은 세션이 없습니다. 다시 로그인하세요.",
+    overtakenSetup: "계정은 만들어졌지만 그 사이 다른 탭에서 세션이 바뀌어 지금은 세션이 없습니다. 로그인 화면에서 로그인하세요.",
     sessionEnded: "세션이 끝났습니다. 다시 로그인하세요.",
   },
   errors: {

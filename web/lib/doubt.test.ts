@@ -165,4 +165,66 @@ describe("a session that may have changed", () => {
       expect(w.doubt.sure(), `${present}`).toBe(true);
     }
   });
+
+  it("tells whoever waits how the doubt ended: by the answer to the last reason, not by one before it", async () => {
+    const h = harness();
+    expect(await h.doubt.settled()).toBe(true);
+    h.doubt.told();
+    const heard: boolean[] = [];
+    void h.doubt.settled().then((answered) => heard.push(answered));
+    const first = h.doubt.mark();
+    // Another reason comes before the first question is answered: its
+    // answer is not the one waited for.
+    h.doubt.told();
+    h.doubt.answered(first);
+    await Promise.resolve();
+    expect(heard).toEqual([]);
+    h.doubt.answered(h.doubt.mark());
+    await Promise.resolve();
+    expect(heard).toEqual([true]);
+    // Told once.
+    h.doubt.told();
+    h.doubt.answered(h.doubt.mark());
+    await Promise.resolve();
+    expect(heard).toEqual([true]);
+  });
+
+  it("tells whoever waits that no answer came, and waits on while the question is put again", async () => {
+    const h = harness();
+    h.doubt.told();
+    const heard: boolean[] = [];
+    void h.doubt.settled().then((answered) => heard.push(answered));
+    h.doubt.asking(h.doubt.mark());
+    await Promise.resolve();
+    expect(heard).toEqual([]);
+    h.doubt.failed(h.doubt.mark());
+    await Promise.resolve();
+    expect(heard).toEqual([false]);
+    // Asked again after the failure: whoever waits from now on hears of
+    // that question.
+    const later: boolean[] = [];
+    void h.doubt.settled().then((answered) => later.push(answered));
+    h.doubt.returned();
+    h.doubt.asking(h.doubt.mark());
+    await Promise.resolve();
+    expect(later).toEqual([]);
+    h.doubt.answered(h.doubt.mark());
+    await Promise.resolve();
+    expect(later).toEqual([true]);
+  });
+
+  it("keeps whoever waits waiting while nobody is at the tab", async () => {
+    const h = harness(false);
+    h.doubt.told();
+    const heard: boolean[] = [];
+    void h.doubt.settled().then((answered) => heard.push(answered));
+    await Promise.resolve();
+    expect(heard).toEqual([]);
+    expect(h.did).toEqual(["drop readings", "drop question", "defer"]);
+    h.world.present = true;
+    h.doubt.returned();
+    h.doubt.answered(h.doubt.mark());
+    await Promise.resolve();
+    expect(heard).toEqual([true]);
+  });
 });
