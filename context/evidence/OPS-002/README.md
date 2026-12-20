@@ -29,7 +29,7 @@ PR #19를 다시 쓰지 않은 이유: 그 head에는 squash 전의 OPS-001 comm
 
 reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소를 고치지 않았다(읽기 전용).
 
-- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md), [5차](codex_review_5.md), [6차](codex_review_6.md), [7차](codex_review_7.md).
+- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md), [5차](codex_review_5.md), [6차](codex_review_6.md), [7차](codex_review_7.md), [8차](codex_review_8.md).
 - **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차부터는 같은 reviewer가 이어서 보았다.
 
 ### 1차 — `origin/main..5fdc9e2`
@@ -96,6 +96,15 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 | Claude | **high·medium 없음** | 6차의 기록은 맞다. 전체 변경(`origin/main..e28c1ed`)에서 자기가 낸 medium 넷은 모두 닫혔다(high는 낸 적이 없다). `37bb6e4` 뒤로 이 directory 밖은 바뀌지 않았다 |
 
 처리(이 commit, 이 directory만 바꾼다): 아래 4의 마지막 문장을 ADR-018 결정 3의 기준 그대로 적었다(low는 고치거나 한계로 적는다).
+
+### 8차 — `e28c1ed..3cac783` (이 directory만 바꾼 commit)
+
+| reviewer | 판정 | 찾은 것 |
+|---|---|---|
+| Codex | **high·medium 없음** | 자기 7차의 medium은 해결, 7차의 기록은 맞다. 이 commit이 새로 만든 결함은 없다. 전체 변경(`origin/main..3cac783`)에서 자기 1–7차의 high·medium 가운데 열린 것은 없다 |
+| Claude | **high·medium 없음** | 7차의 기록은 맞다. 이 commit이 새로 만든 결함은 없다. 전체 변경에서 자기가 낸 medium 넷은 모두 닫혀 있다. `37bb6e4` 뒤로 이 directory 밖은 바뀌지 않았다 |
+
+두 reviewer가 같은 commit(`3cac783`)에서 high·medium 결함을 내지 않았다. 이 표를 더한 commit은 판정을 옮겨 적기만 한다: 아래 3의 마지막 확인을 받는다.
 
 ### 기록의 대조
 
