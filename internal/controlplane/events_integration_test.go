@@ -207,6 +207,26 @@ func (f *feed) ended(what string) {
 	}
 }
 
+// endedQuietly waits for the server to end the stream, and requires that it
+// said nothing but keepalives before it did.
+func (f *feed) endedQuietly(what string) {
+	f.t.Helper()
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case m, open := <-f.messages:
+			if !open {
+				return
+			}
+			if m.event != "keepalive" {
+				f.t.Fatalf("got %+v before the stream ended %s, want nothing", m, what)
+			}
+		case <-deadline:
+			f.t.Fatalf("the stream was not ended %s", what)
+		}
+	}
+}
+
 func (f *feed) close() { f.cancel() }
 
 func (c *client) enroll(name string) string {
@@ -480,7 +500,9 @@ func TestEventsOverHTTP(t *testing.T) {
 	if err := tenant.RemoveMember(ctx, db.App, orgScope, authz.RolePolicy{}, bobScope.UserID); err != nil {
 		t.Fatal(err)
 	}
-	removed.ended("when its member was removed")
+	// Nothing is said first: to the one who was removed the stream looks
+	// empty, and an empty stream is not a run of numbers that ended.
+	removed.endedQuietly("when its member was removed")
 	if f := bob.events(ticking.URL, start(orgID)); f.status != http.StatusUnauthorized {
 		t.Fatalf("a stream of a removed member: status %d", f.status)
 	}

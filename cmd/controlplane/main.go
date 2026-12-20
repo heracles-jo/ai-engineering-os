@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -494,9 +495,14 @@ func serve(ctx context.Context, o serveOptions) error {
 		Logger:       logger,
 		CookieSecure: cookieSecure,
 	})
+	// Every request of the browser API lives in this context, so that
+	// what is left when the server has stopped waiting can be given up.
+	requests, cutRequests := context.WithCancel(context.Background())
+	defer cutRequests()
 	servers := []*http.Server{{
 		Addr:              addr,
 		Handler:           api,
+		BaseContext:       func(net.Listener) context.Context { return requests },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -548,9 +554,13 @@ func serve(ctx context.Context, o serveOptions) error {
 	if err := servers[0].Shutdown(shutdownCtx); err != nil {
 		// What did not end in time is cut off. A request that waits on
 		// the database (a stream of events that is still being let in,
-		// like any other) ends with its connection; left alone it would
-		// keep its database connection, and the pool, which is closed
-		// next, would wait for it without end.
+		// like any other) would keep its database connection, and the
+		// pool, which is closed next, would wait for it without end.
+		// Closing the connections is not enough for that: net/http only
+		// notices a closed connection once it has read the request's
+		// body, and a handler that waits has often not read it. So the
+		// context of every request is cancelled as well.
+		cutRequests()
 		_ = servers[0].Close()
 		return fmt.Errorf("shutdown: %w", err)
 	}

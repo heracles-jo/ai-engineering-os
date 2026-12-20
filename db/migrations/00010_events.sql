@@ -62,8 +62,9 @@ CREATE TABLE events (
 -- commits: the notice carries the tenant's id and nothing of the event.
 -- PostgreSQL has no permission on listening: any role that can connect to
 -- this database learns from the notices which tenant had an event and when
--- (ADR-019, limit 12). The roles that can are the application's and the
--- owner's.
+-- (ADR-019, limit 12). That is accepted on one condition, which this
+-- migration does not enforce: that only the application's login and the
+-- owner can connect (docs/runbooks/RECOVERY.md).
 --
 -- SECURITY DEFINER: the application role cannot write event_streams and
 -- cannot delete events; this function does, as the owner of the tables.

@@ -53,6 +53,9 @@ type contextKey int
 const (
 	traceKey contextKey = iota
 	principalKey
+	// sessionLookKey: when the look at the session of a request for the
+	// stream of events began (sessionLookTime).
+	sessionLookKey
 )
 
 // errorBody is the Error schema of the API contract.

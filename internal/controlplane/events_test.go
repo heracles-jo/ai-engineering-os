@@ -46,7 +46,10 @@ type fakeEvents struct {
 	// begins, with its number.
 	slow   time.Duration
 	onRead func(n int)
-	reads  int
+	// onPosition is called as each look at where the stream stands
+	// begins.
+	onPosition func()
+	reads      int
 	// left counts the streams that ended: each gives its subscription up.
 	left atomic.Int64
 }
@@ -106,6 +109,12 @@ func (f *fakeEvents) add(kind string, change func(*fakeEvent)) int64 {
 }
 
 func (f *fakeEvents) Position(ctx context.Context, s tenant.Scope) (events.Position, error) {
+	f.mu.Lock()
+	onPosition := f.onPosition
+	f.mu.Unlock()
+	if onPosition != nil {
+		onPosition()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.limited(ctx)
@@ -887,6 +896,9 @@ func TestABusyStreamEndsWithItsSession(t *testing.T) {
 			t.Fatalf("got %+v, want events until the stream ends", f)
 		}
 		last = c.seq
+		if last > 10*eventBatch {
+			t.Fatalf("event %d was sent: the stream goes on after its session ended", last)
+		}
 	}
 	// The first two batches were read while the session stood. The third
 	// was read after it ended.
@@ -924,6 +936,34 @@ func TestWhatWasReadForARoleThatWasLostIsNotSent(t *testing.T) {
 	}
 	if asked := s.events.asked(); asked[len(asked)-1] {
 		t.Fatalf("the store was last asked as a manager: %v", asked)
+	}
+}
+
+// The look that let a request in is as old as the request, not as young as
+// the stream: when saying where the stream starts took longer than a
+// keepalive, the first events wait for a new look at the session too.
+func TestTheFirstEventsAreNotSentOnTheLookThatLetTheStreamIn(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = 30 * time.Millisecond })
+	p := s.identity.principal()
+	p.Role = authz.Admin
+	s.identity.put(testToken, p, true)
+	hidden := s.events.add(events.WorkerConnected, func(e *fakeEvent) { e.managersOnly = true })
+	shown := s.events.add(events.ConfigPublished, nil)
+	s.events.mu.Lock()
+	s.events.onPosition = func() {
+		// The request is in as an admin. Its member loses the role
+		// while the store is slow to say where the stream stands.
+		p.Role = authz.Member
+		s.identity.put(testToken, p, true)
+		time.Sleep(50 * time.Millisecond)
+	}
+	s.events.mu.Unlock()
+	st := s.open(t, at(s.events.tenant, 0))
+	if f := st.next(); f.event != "ready" {
+		t.Fatalf("got %+v, want ready", f)
+	}
+	if f := st.next(); f.event != "" || f.id != at(s.events.tenant, shown) {
+		t.Fatalf("got %+v, want only event %d: event %d is for a manager and the member was none when it was read", f, shown, hidden)
 	}
 }
 
@@ -1033,6 +1073,11 @@ func TestAStreamLimitsItsLooksAtTheStore(t *testing.T) {
 	}
 	if got := time.Duration(s.identity.longest.Load()); got <= 0 || got > eventStoreTimeout {
 		t.Fatalf("the longest limit of a look at the session is %s, want at most %s", got, eventStoreTimeout)
+	}
+	// The limit itself: a look is over before the next one is due, and
+	// before a server that stops gives up waiting for its requests (10 s).
+	if eventStoreTimeout >= defaultEventKeepalive || eventStoreTimeout >= 10*time.Second {
+		t.Fatalf("a look may take %s: longer than a keepalive (%s) or than the server waits when it stops", eventStoreTimeout, defaultEventKeepalive)
 	}
 	// All but the one that opened the stream, which is the request's own
 	// and waits like any other request.

@@ -686,6 +686,21 @@ func TestTheRunOfNumbersHasAName(t *testing.T) {
 			return err
 		})
 		wantSQL(t, "renaming the run as the application, setting "+setting, refused, insufficientPrivilege)
+		// Nor can it take the name away or add one: without the row no
+		// stream could say where it stands.
+		for what, statement := range map[string]string{
+			"removing the name": `DELETE FROM event_epoch`,
+			"adding a name":     `INSERT INTO event_epoch (single) VALUES (true)`,
+		} {
+			refused := tenant.InScope(ctx, f.db.App, alice, func(tx pgx.Tx) error {
+				if _, err := tx.Exec(ctx, `SELECT set_config('app.events_assign', $1, true)`, setting); err != nil {
+					return err
+				}
+				_, err := tx.Exec(ctx, statement)
+				return err
+			})
+			wantSQL(t, what+" as the application, setting "+setting, refused, insufficientPrivilege)
+		}
 	}
 }
 

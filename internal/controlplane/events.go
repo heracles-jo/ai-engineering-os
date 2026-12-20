@@ -137,6 +137,15 @@ func (c cursor) follows(pos events.Position) bool {
 	return c.epoch == pos.Epoch && c.seq <= pos.Head
 }
 
+// sessionLookTime notes, before the session of a request for the stream
+// is looked at, when that look began. The stream counts the age of what it
+// knows about the session from there, not from when it starts to send.
+func sessionLookTime(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionLookKey, time.Now())))
+	})
+}
+
 // streamEvents serves GET /v1/events: the events of the session's tenant
 // that the member may be told of, as server-sent events, from now on or
 // from the event the browser names in Last-Event-ID.
@@ -271,8 +280,11 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// what was read from the store waits for a new look first, so that a
 	// reader with much to catch up on, or a store that answers slowly, is
 	// not told more after its session ended, moved to another tenant or
-	// changed its role. checked is when the last good look began.
-	checked := time.Now()
+	// changed its role. checked is when the last good look began: at
+	// first that is the look that let the request in, which is older
+	// than the stream by as long as it took to say where it starts.
+	// (Without that time the first read waits for a look of its own.)
+	checked, _ := r.Context().Value(sessionLookKey).(time.Time)
 	current := func() bool {
 		began := time.Now()
 		p, err := h.checkSession(ctx, cookie.Value)

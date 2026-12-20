@@ -121,7 +121,7 @@ func NewRouter(o Options) http.Handler {
 		}
 		if h.events != nil {
 			// The stream needs a session and does not keep it alive.
-			r.With(h.requireSessionBy(h.identity.Check)).Get("/events", h.streamEvents)
+			r.With(sessionLookTime, h.requireSessionBy(h.identity.Check)).Get("/events", h.streamEvents)
 		}
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireSession)
