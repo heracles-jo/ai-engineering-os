@@ -4,6 +4,7 @@
 - 상태: **사용자 확인 (2026-12-19, PR #7 merge).** 결정 D1, D2, D4와 ADR-009 C-3은 답을 받았다(아래 표). D3(WSS fallback 시기)은 묻지 않았고 POL-004대로 P1에 둔다. 진행 상태는 ACTIVE_TASKS를 본다.
 - 2026-12-19 변경: P1-005를 P1-005A(로그인과 세션)와 P1-005B(tenant 범위 API와 역할 권한)로 나눴다. 한 PR로 검토하기에 범위가 컸다.
 - 2026-12-19 변경: P1-001B에서 재접속 replay와 인증서 자동 갱신을 떼어 **P1-001D**로 만들었다(사용자 결정, [ADR-013](adr/ADR-013.md) 결정 7).
+- 2026-12-20 변경: P1-004A를 셋으로 나눴다(사용자 결정 D25): **P1-004A**(event 저장과 SSE 재생, 서버), **P1-004D**(화면 기반·로그인·`/overview`·`/workers`), **P1-004E**(`/settings/sync`). 화면은 Control Plane binary가 같이 낸다(D26).
 - 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인, 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
 - 기계 판독용 상태는 [ACTIVE_TASKS](../context/ACTIVE_TASKS.yaml)가 원본이다.
 
@@ -49,9 +50,11 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 6a | **P1-003A** Worker가 revision을 받아 원자적으로 적용 (P1-003에서 나눔) | gateway의 설정 RPC, 서명 검증 → staging → 경로 검사 → 원자 rename → readback → 보고, 실패 시 이전 revision 복구 | POL-008 · AT-008 | 서명·manifest·hash가 맞는 revision만 적용, 적용 실패 시 이전 revision 복구, traversal·symlink 거부, 사람이 고친 파일은 덮어쓰지 않음. ADR-015 승인 |
 | 6b | **P1-003B** Worker가 PC의 변경을 올리기, 충돌, tombstone | 변경 감지, 개인 scope 자동 게시, 3-way merge와 충돌 객체, 삭제 tombstone | POL-008 · AT-008 | 변경 순서 역전, offline 재접속, 같은 파일 충돌 표시, 삭제 tombstone 유지 |
 | 6c | **P1-003C** 설정 rollback (P1-003B에서 나눔) | 옛 revision의 내용으로 새 revision을 만든다(이력은 앞으로만 간다) | POL-008 · AT-008 | rollback 뒤 모든 Worker가 그 내용으로 수렴, 권한 없는 rollback 거부 |
-| 7 | **P1-004A** Dashboard | 로그인·첫 설정 화면(P1-005A의 API 사용, API와 같은 origin), `/overview`, `/workers`(등록 code, 상태, 폐기), `/settings/sync`(revision, diff, 충돌), SSE 재접속 재생 | POL-023 · AT-023 | 화면이 실제 API로 동작, 끊겼다 붙으면 놓친 event를 재생 |
+| 7a | **P1-004A** Event 저장과 SSE 재생 (P1-004A에서 나눔) | Worker와 설정의 상태 변경을 event로 남기기, `GET /v1/events`(SSE, `Last-Event-ID` 재생, resync) | POL-023 · AT-023 | 끊긴 사이의 event를 재생, 재생할 수 없으면 resync 지시, 다른 tenant의 event는 가지 않는다 |
+| 7b | **P1-004D** 화면 기반, `/overview`, `/workers` | Control Plane이 정적 화면을 같은 origin에서 낸다(D26), 로그인·첫 설정 화면(P1-005A의 API 사용), tenant 전환, `/overview`, `/workers`(등록 code, 상태, 폐기), SSE 재접속 재생 | POL-023 · AT-023 | 화면이 실제 API로 동작, 끊겼다 붙으면 놓친 event를 재생(브라우저 test) |
+| 7c | **P1-004E** `/settings/sync` | revision 목록, 차이, 충돌 표시, rollback | POL-023, POL-008 · AT-023, AT-008 | revision의 차이와 충돌이 보이고 rollback이 실제 API로 동작 |
 | 8 | **P1-004B** 감사 hash chain과 trace | 감사 기록의 변조 검출과 export, API에서 Worker stream까지 trace 연결, span·log의 비밀값 차단 | POL-024, POL-019 · AT-024, AT-019 | 감사 행을 고치면 검증 실패, trace가 이어짐, 비밀값이 span에 없음 |
-| 9 | **P1-006** Compose 배포와 공급망 점검 | control·web·db Compose, `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
+| 9 | **P1-006** Compose 배포와 공급망 점검 | control·db Compose(화면은 Control Plane이 낸다: D26), `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
 | 10 | **P1-004C** 백업 manifest와 복구 훈련 | PostgreSQL·Git 백업과 manifest, 격리 환경 복원, hash와 tenant 격리 검증, `restore-test` | POL-025, POL-026 · AT-025, AT-026 | 복원 후 통합 테스트 통과, RPO/RTO 실측 기록 |
 | 11 | **P1-001C** 인증된 WSS fallback | gRPC와 같은 schema·인증·replay·fencing 계약 | POL-004 · AT-004 | 두 전송 방식이 같은 계약 테스트를 통과 (결정 D3) |
 | 12 | **P1 gate 보고** | 위 표의 증거 수집, 두 PC smoke, latency·memory 실측 | POL-029 | 사람 승인 |
@@ -87,6 +90,8 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 | D22 | rollback을 요청하는 길 | P1-003C (ADR-017) | **결정 (2026-12-20): REST와 Worker 명령 둘 다.** 로그인한 사람은 REST로(개인·공용 scope), PC에서는 `aeos-worker config rollback`으로 자기 개인 scope를 되돌린다. 공용 scope는 Worker가 게시하지 않으므로(D16) Worker 명령으로 되돌리지 못한다 |
 | D23 | rollback할 수 있는 사람 | P1-003C (ADR-017) | **결정 (2026-12-20): 게시와 같은 규칙.** 개인 scope는 주인만, 공용 scope는 owner·admin. 새 action을 두지 않는다 |
 | D24 | 옛 revision의 내용이 지금의 검사 규칙을 통과하지 못할 때 | P1-003C (ADR-017) | **결정 (2026-12-20): 다시 검사하고 거부한다.** rollback도 게시다. 규칙을 조인 뒤에는 그 규칙에 걸리는 옛 revision으로는 되돌릴 수 없다. 구현하며 드러난 귀결: `PolicyVersion`을 올리면 그 전의 revision 전부가 그렇게 된다(ADR-017 한계 2번, 승인받는 것 3번) |
+| D25 | 화면 task(P1-004A)의 크기 | P1-004A | **결정 (2026-12-20): 셋으로 나눈다.** P1-004A(event 저장과 `/v1/events` SSE 재생, 서버만), P1-004D(화면 기반·로그인·첫 설정·`/overview`·`/workers`와 SSE 재접속 재생), P1-004E(`/settings/sync`). 각각 PR과 승인 |
+| D26 | 화면을 API와 같은 origin에서 내는 방법 | P1-004D | **결정 (2026-12-20): Control Plane이 같이 낸다.** Next.js를 정적 파일로 build해 Go binary에 넣는다. 실행 중에 Node가 없고 SSE가 Go에 바로 붙는다. 서버 rendering은 쓰지 않는다. scaffold의 `cacheComponents`·`partialPrefetching`은 끈다(정적 export에서 지원하지 않는다). Compose(P1-006)에 web container가 없다 |
 | C-2 | Git 처리 방식 (ADR-009 C-2) | P1-002 (ADR-014) | **결정 (2026-12-20): git·gitleaks 실행 파일.** Control Plane host에 둘이 있어야 하고 없으면 서버가 시작하지 않는다 |
 | D6 | 역할 권한을 어디서 판단할지 | P1-005B (ADR-012) | **결정 (2026-12-19): Go 코드의 역할 표. OPA는 P3에서 다시 본다.** project 생성·수정은 owner·admin만. 구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다 |
 
@@ -111,4 +116,4 @@ P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승�
 - 두 PC smoke와 NAT 뒤 연결은 한 대의 개발 PC로는 증명할 수 없다.
 
 ## 다음
-P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). P1-001B도 끝났다(ADR-013 승인, PR #12). P1-002도 끝났다(ADR-014 승인, PR #14). P1-003은 둘로 나눴고 P1-003A는 끝났다(ADR-015 승인, PR #15): Worker가 revision을 받는 길, 서명 public key를 전하는 길, 두 scope를 놓는 자리를 정했다. Worker가 올리는 길·충돌·tombstone은 P1-003B가 정한다. P1-003B도 끝났다(ADR-016 승인, PR #16): Worker가 PC의 변경을 올리고, 3-way로 합치거나 충돌로 두고, 지운 파일이 되살아나지 않는다. rollback인 P1-003C를 하고 있고(D22~D24), P1-001D는 그 뒤에 한다.
+P1-000과 P1-005A는 끝났다(ADR-009, ADR-010 승인). P1-005B도 끝났다(ADR-012 승인, PR #10). P1-001A도 끝났다(ADR-011 승인, PR #11). P1-001B도 끝났다(ADR-013 승인, PR #12). P1-002도 끝났다(ADR-014 승인, PR #14). P1-003은 둘로 나눴고 P1-003A는 끝났다(ADR-015 승인, PR #15): Worker가 revision을 받는 길, 서명 public key를 전하는 길, 두 scope를 놓는 자리를 정했다. Worker가 올리는 길·충돌·tombstone은 P1-003B가 정한다. P1-003B도 끝났다(ADR-016 승인, PR #16): Worker가 PC의 변경을 올리고, 3-way로 합치거나 충돌로 두고, 지운 파일이 되살아나지 않는다. P1-003C도 끝났다(ADR-017 승인, PR #17): 옛 revision의 내용으로 새 revision을 만든다. 화면인 P1-004A는 셋으로 나눴고(D25, D26) 그 첫째(event 저장과 SSE 재생)를 하고 있다.
