@@ -23,7 +23,7 @@
 | 계약 | `TestOpenAPIEvents`, `TestEventEnvelopeSchema`, `TestRoutesMatchTheContract`, `TestEveryTypeIsInTheContract`, `TestAnEnvelopeMatchesTheContract`, 통합 test의 `eventstest.Valid`(실제로 쓰인 event를 type별 schema로 검사) | 계약 |
 
 ## 실행한 명령과 결과
-제품 code의 commit은 `199bfac`이다(main `ffd1b29` 위의 여섯 번째 commit). 아래의 결과는 모두 그 commit에서 얻었다. 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `docs/TRACEABILITY.csv`, `evals/CASES.json`), 그리고 6차 리뷰의 low로 고친 문서의 표현과 단위 test 하나(`TestALookAfterAReadIsFollowedByAKeepalive`)만 바꾼다. 제품 code는 `199bfac` 그대로다. `make check`는 마지막 commit에서 다시 돌렸다(단위 test를 포함한다).
+제품 code의 commit은 `199bfac`이다(main `ffd1b29` 위의 여섯 번째 commit). 아래의 결과는 모두 그 commit에서 얻었다. 그 뒤의 commit은 이 기록과 상태 문서(`context/`, `docs/TRACEABILITY.csv`, `evals/CASES.json`), 그리고 6차 리뷰의 low로 고친 문서의 표현과 단위 test 하나(`TestALookAfterAReadIsFollowedByAKeepalive`)만 바꾼다. 제품 code는 `199bfac` 그대로다. `make check`는 마지막 commit의 내용에서, commit하기 직전에 다시 돌렸다(단위 test를 포함한다. 그래서 출력에 찍힌 build의 이름은 그 앞 commit의 것이다).
 
 | 명령 | 결과 | 출력 |
 |---|---|---|
@@ -55,7 +55,7 @@
 11. 서버 log: WARN 1(7번의 것), ERROR 2(10b에서 끊긴 두 요청의 `request failed`). 출력 파일에 passphrase·DB password 없음.
 
 ## 독립 리뷰
-두 reviewer가 여섯 round를 읽었다: **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소와 지시문을 받았다. reviewer는 자기 환경이 작업 방식에 관한 짧은 memory 색인도 읽어 들였고 판정에는 쓰이지 않았다고 6차에 적었다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3).
+두 reviewer가 일곱 round를 읽었다: **Codex CLI**(`codex exec -s read-only`, model `gpt-6.2-sol`)와 **새 문맥의 Claude reviewer**(이 대화를 보지 않은 agent. 저장소와 지시문을 받았다. reviewer는 자기 환경이 작업 방식에 관한 짧은 memory 색인도 읽어 들였고 판정에는 쓰이지 않았다고 6차에 적었다). 둘 다 읽기만 했다. 구현한 세션은 판정하지 않았다(ADR-018 결정 3).
 
 **commit의 이름.** reviewer들은 main 위로 옮기기 전의 commit을 읽었다(그때의 밑은 옛 OPS-002 commit `ac5f9d1`이었다). PR #20이 merge된 뒤 branch를 main `ffd1b29` 위로 옮겼다. 올린 적이 없는 branch여서 force push가 아니다. `git range-diff`는 여섯 commit 모두 `=`(patch가 같다)였고, 옮기기 전과 뒤의 tree의 차이는 `ac5f9d1`과 main의 차이와 같았다. 보고서와 ADR-019의 "독립 리뷰에서 고친 것"에 나오는 이름은 옮기기 전의 것이다.
 
@@ -76,6 +76,7 @@
 | 4 | `4c06c91..c2221ee` | medium 1 | high·medium 없음 (low) | [codex](codex_review_4.md), [claude](claude_review_4.md) |
 | 5 | `c2221ee..2027ca0` | **high·medium 없음** (low) | **high·medium 없음** (low) | [codex](codex_review_5.md), [claude](claude_review_5.md) |
 | 6 | 옮긴 뒤의 branch: 옮김, `aa58f8d..199bfac`(5차의 low 수정), `199bfac..9d8e276`(이 기록) | **high·medium 없음**. 옮긴 patch 여섯이 같다. 기록은 두 곳이 정확하지 않다(low) | **high·medium 없음**. 옮긴 patch 여섯이 같다. 기록은 두 곳이 정확하지 않다(low) | [codex](codex_review_6.md), [claude](claude_review_6.md) |
+| 7 | `9d8e276..d6d184d` (6차의 기록 수정, test 하나, 문서의 표현) | **high·medium 없음**. 제품 code는 바뀌지 않았다. 기록은 한 곳이 정확하지 않다(low) | **high·medium 없음**. 제품 code는 바뀌지 않았다. 기록은 한 곳이 정확하지 않다(low) | [codex](codex_review_7.md), [claude](claude_review_7.md) |
 
 - **지적 하나하나의 처리**는 다음 round의 보고서 A절에 그 reviewer가 직접 판정해 적었다(해결, 부분 해결, 한계로 기록, 미해결). 구현한 쪽의 요약은 [ADR-019](../../../docs/adr/ADR-019.md)의 "독립 리뷰에서 고친 것"이다.
 - **1차의 high**(Codex): 밀린 것을 쉬지 않고 받는 stream은 세션이 끝난 뒤에도 계속 받았다. 2차와 3차에 부분 해결, 4차에 해결로 판정되었다(읽은 뒤, 보내기 전에 세션을 본다. 시작할 때의 나머지는 5차에 해결).
@@ -88,7 +89,8 @@
   - 10b의 값 셋(두 요청의 503, 두 번째 실행의 10초, 고치기 전 binary의 40초)에 출력이 없었다(둘 다). 출력 셋을 이 directory에 더했다.
   - "두 표 모두 FORCE"(셋이다), reviewer가 받은 것의 서술, `docs/P1_PLAN.md`의 "리뷰를 마치고", HANDOFF의 "15초 안에"(Claude reviewer). 고쳤다.
   - 그 밖의 low: 새 test 하나가 여는 데 300 ms 넘게 걸리면 실패할 수 있다(둘 다. 고쳤다: 읽기 뒤의 확인 다음 것을 붙든다), ADR-019 결정 8의 "`ready`까지"(Codex. 고쳤다), keepalive가 "15초마다"라는 계약의 말(Codex: 읽기가 느리면 더 늦다. "15초쯤마다"로 고쳤다). 고치지 않고 ADR-019에 적은 것: 서버가 멈추는 순간 keepalive 하나가 더 나갈 수 있다, 한가한 stream의 test는 750 ms의 여유에 기댄다.
-- 이 수정(`9d8e276` 뒤의 commit)은 같은 두 reviewer가 다시 읽는다. 그 마지막 확인은 PR에 적는다(이 파일을 읽은 판정을 이 파일에 적을 수는 없다).
+- **7차**: 두 reviewer가 그 수정(`d6d184d`)을 읽었다. 둘 다 high·medium 없음이고, 제품 code가 바뀌지 않았다는 것과 6차에 지적한 기록이 모두 고쳐졌다는 것을 확인했다. 둘이 같이 찾은 것 하나(low): **그 commit이 `smoke_local.txt`를 빈 파일로 만들었다.** 줄 끝의 공백 하나를 지우려던 script가 파일을 읽기 전에 비웠다(구현한 쪽의 잘못이다). 그 앞 commit(`9d8e276`)의 내용을 줄 끝 공백만 지워 되돌렸다. Claude reviewer는 고친 test를 느리게 열리는 경우까지 돌려 보았고(120개를 동시에, race로), keepalive를 빼면 그 test가 실패한다는 것을 확인했다.
+- 이 복구는 같은 두 reviewer가 다시 읽는다. 그 마지막 확인은 PR에 적는다(이 파일을 읽은 판정을 이 파일에 적을 수는 없다).
 
 **절차에서 어긋난 것** (구현한 쪽의 잘못이다):
 1. 3차에 Claude reviewer가 읽는 동안 worktree를 고쳤다. reviewer는 그것을 알아채고 commit을 따로 꺼내(`git archive`) 판정했다. 그 뒤로는 commit한 다음 두 보고서가 올 때까지 worktree를 건드리지 않았다.

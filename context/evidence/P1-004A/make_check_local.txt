@@ -6,7 +6,7 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	6.865s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/events	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
@@ -20,32 +20,32 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	(cached)
 ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/api	0.539s
+ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
-go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=9d8e276' -o bin/ ./cmd/...
-GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=9d8e276' -o bin/linux-amd64/ ./cmd/...
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d6d184d' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d6d184d' -o bin/linux-amd64/ ./cmd/...
 cd web && pnpm install --frozen-lockfile
 
 ✓ Lockfile passes supply-chain policies
 · Lockfile is up to date, resolution step is skipped
 
-Done in 47ms using pnpm v12.30.1
+Done in 41ms using pnpm v12.30.1
 cd web && pnpm lint
 $ eslint
 cd web && pnpm build
 $ next build
 ▲ Next.js 16.5.3 (Turbopack)
-✓ Running next.config.ts took 70ms
+✓ Running next.config.ts took 66ms
 - Cache Components enabled
 - Partial Prefetching enabled
 
   Creating an optimized production build ...
-✓ Compiled successfully in 232ms
+✓ Compiled successfully in 134ms
   Running TypeScript ...
-  Finished TypeScript in 879ms ...
+  Finished TypeScript in 772ms ...
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 70ms
+✓ Generating static pages using 4 workers (3/3) in 72ms
   Finalizing page optimization ...
 
 Route (app)
