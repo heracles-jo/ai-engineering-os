@@ -145,6 +145,13 @@ func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID str
 		return configsync.Published{}, err
 	}
 	res, err := stream.CloseAndRecv()
+	switch status.Code(err) {
+	case codes.PermissionDenied, codes.NotFound:
+		// The owner may not publish to this scope, or it is gone. That
+		// is an answer about these changes, not a call that failed:
+		// they are not built and sent again at every look.
+		return configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}, nil
+	}
 	if err != nil {
 		return configsync.Published{}, err
 	}

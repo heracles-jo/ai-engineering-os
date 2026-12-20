@@ -299,20 +299,25 @@ func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
 	other.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n"})
 }
 
-// A record of the version before (ADR-015) is brought forward: what is in
-// the directory and is not the platform's was there before, and is held.
+// A record of the version before (ADR-015) is brought forward. It says
+// nothing of the directory: what is there and is not the platform's was
+// there before, and is held; what was changed there conflicts; what is
+// missing is written. Nothing is published unasked.
 func TestARecordOfTheVersionBefore(t *testing.T) {
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
-	head := e.plane.publish(e.personal, map[string]string{"a.md": "a\n"})
+	head := e.plane.publish(e.personal, map[string]string{"a.md": "a\n", "b.md": "b\n", "c.md": "c\n"})
 	e.mustOnce()
 	l := e.ledger(e.personal)
-	l.Version, l.Surveyed, l.Held = 1, false, nil
+	l.Version, l.Surveyed, l.Held, l.Dir = 1, false, nil, ""
 	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 	if err := l.save(dir); err != nil {
 		t.Fatal(err)
 	}
+	e.remove("personal/" + markFile)
 	e.write("personal/mine.md", "was here under the version before\n")
+	e.write("personal/a.md", "changed under the version before\n")
+	e.remove("personal/b.md")
 	// The commands do not work with a record the Worker has not brought
 	// forward: nothing in it says what is held.
 	if _, err := Add(context.Background(), e.stateDir, nil, true); err != ErrNoOwnScope {
@@ -326,10 +331,16 @@ func TestARecordOfTheVersionBefore(t *testing.T) {
 	if len(e.plane.published) != 0 {
 		t.Fatal("a file from before the record was brought forward was published")
 	}
-	if l := e.ledger(e.personal); l.Version != ledgerVersion || !l.Surveyed || !l.Held["mine.md"] {
+	if l := e.ledger(e.personal); l.Version != ledgerVersion || !l.Surveyed || !l.Held["mine.md"] || l.Dir == "" || len(l.Unplaced) != 0 {
 		t.Fatalf("the record: %+v", l)
 	}
-	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
+	e.wantFiles(map[string]string{
+		"personal/a.md": "changed under the version before\n", "personal/b.md": "b\n", "personal/c.md": "c\n",
+		"personal/mine.md": "was here under the version before\n",
+	})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 1, Conflicts: []Conflict{
+		{Path: "a.md", Mine: hashOf("changed under the version before\n"), Theirs: hashOf("a\n")},
+	}})
 }
 
 // AT-008 (reordering): two PCs change different files at the same time.
@@ -1011,39 +1022,108 @@ func TestMoreFilesThanARevisionHolds(t *testing.T) {
 	}
 }
 
-// Changes that make a bundle larger than the Control Plane takes are not
-// sent, and that is said.
-func TestChangesTooLargeToSend(t *testing.T) {
+// More content than a revision may hold in all is not read to be sent:
+// what is over is left out, file by file, and the rest goes. (The Control
+// Plane counts the whole revision, which the Worker does not.)
+func TestMoreContentThanARevisionHolds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("writes twenty megabytes")
 	}
-	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
 	// Text that does not compress much: a megabyte of hashes in base64
-	// to a file. More of it than a revision may hold, which only the
-	// Control Plane counts: the bundle is over its limit before that.
-	const files = 24
-	for i := range files {
+	// to a file.
+	large := func(i int) string {
 		var b strings.Builder
 		for j := 0; b.Len() < configspec.MaxFileBytes-45; j++ {
 			sum := sha256.Sum256(fmt.Appendf(nil, "%d %d", i, j))
 			b.WriteString(base64.RawStdEncoding.EncodeToString(sum[:]) + "\n")
 		}
-		e.write(fmt.Sprintf("personal/big/%02d.md", i), b.String())
+		return b.String()
 	}
-	e.looks(3)
-	if len(e.plane.published) != 0 {
-		t.Fatalf("a bundle larger than the limit was sent (%d bytes)", len(e.plane.published[0].bundle))
-	}
-	if st, err := ReadStatus(e.stateDir); err != nil || st[0].ProposalRefused != "publish.too_large" || st[0].Pending != files {
-		t.Fatalf("status: %+v, %v", st, err)
-	}
-	// With fewer of them it goes.
-	for i := 8; i < files; i++ {
-		e.remove(fmt.Sprintf("personal/big/%02d.md", i))
+	// The revision holds two megabytes already: they count. The other
+	// PC, which checks a revision as a whole, takes what is sent.
+	e, other := twoPCs(t, map[string]string{"a.md": large(-1), "b.md": large(-2)})
+	const files = 24
+	for i := range files {
+		e.write(fmt.Sprintf("personal/big/%02d.md", i), large(i))
 	}
 	e.looks(2)
-	if len(e.plane.published) != 1 {
-		t.Fatalf("published %d times", len(e.plane.published))
+	st, err := ReadStatus(e.stateDir)
+	if err != nil || len(e.plane.published) != 1 {
+		t.Fatalf("published %d times, %v", len(e.plane.published), err)
+	}
+	left := 0
+	for p, why := range st[0].Unsynced {
+		if why != "tree.too_large" || !strings.HasPrefix(p, "big/") {
+			t.Fatalf("not sent: %s (%s)", p, why)
+		}
+		left++
+	}
+	other.mustOnce()
+	sentBytes, got := 0, other.listing()
+	for p, content := range got {
+		if strings.HasPrefix(p, "personal/big/") {
+			sentBytes += len(content)
+		}
+	}
+	if left < files-14 || left == files || len(got) != 2+files-left || sentBytes > configspec.MaxTotalBytes-2*(configspec.MaxFileBytes-100) {
+		t.Fatalf("%d files left out, %d bytes in %d files sent (%+v)", left, sentBytes, len(got)-2, other.last(e.personal))
+	}
+	// They go when there is room: here, when the others are gone.
+	for p := range got {
+		if strings.HasPrefix(p, "personal/big/") {
+			e.remove(p)
+		}
+	}
+	e.looks(4)
+	other.mustOnce()
+	if st, _ := ReadStatus(e.stateDir); len(st[0].Unsynced) != 0 || len(other.listing()) != 2+left {
+		t.Fatalf("after the first ones were removed: %+v, %d files on the other PC", st[0], len(other.listing()))
+	}
+}
+
+// A bundle the Control Plane would not take for its size is not sent, and
+// the changes are not built again at every look.
+func TestChangesTooLargeToSend(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		limit func(s *Syncer)
+	}{
+		{"the bundle", func(s *Syncer) { s.maxBundle = 2000 }},
+		// git is stopped when it writes more than the Worker lets it.
+		{"the pack", func(s *Syncer) { s.git.OutputLimit = 2000 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+			var b strings.Builder
+			for j := 0; b.Len() < 8000; j++ {
+				sum := sha256.Sum256(fmt.Appendf(nil, "%d", j))
+				b.WriteString(base64.RawStdEncoding.EncodeToString(sum[:]) + "\n")
+			}
+			e.write("personal/big.md", b.String())
+			limit := e.syncer.git.OutputLimit
+			tc.limit(e.syncer)
+			built := 0
+			e.syncer.fault = func(step, _ string) error {
+				if step == "read" {
+					built++
+				}
+				return nil
+			}
+			e.looks(4)
+			if len(e.plane.published) != 0 {
+				t.Fatalf("a bundle larger than the limit was sent (%d bytes)", len(e.plane.published[0].bundle))
+			}
+			if st, err := ReadStatus(e.stateDir); err != nil || st[0].ProposalRefused != "publish.too_large" || st[0].Pending != 1 {
+				t.Fatalf("status: %+v, %v", st, err)
+			}
+			// With the limit as it is, and the changes another, it goes.
+			e.syncer.maxBundle, e.syncer.git.OutputLimit = maxBundleBytes, limit
+			e.write("personal/big.md", "small now\n")
+			e.looks(2)
+			if len(e.plane.published) != 1 {
+				t.Fatalf("published %d times", len(e.plane.published))
+			}
+		})
 	}
 }
 

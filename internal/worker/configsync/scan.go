@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -18,12 +19,59 @@ import (
 // times that is not one the Worker can follow changes in.
 const maxScanned = 8 * configspec.MaxFiles
 
+// markFile, in the directory of the owner's own scope, holds what the
+// record of the scope says in Dir. A directory without it, or with
+// another, is not the one the record describes: another path given to the
+// Worker, a volume that is not mounted, a directory made anew. It is the
+// platform's like tmpDir, and no file of a revision: a revision holds no
+// hidden name.
+const markFile = ".aeos-dir"
+
+// mark returns what the mark of the directory says, "" when there is
+// none that the Worker wrote.
+func (t tree) mark() string {
+	info, err := t.root.Lstat(markFile)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 128 {
+		return ""
+	}
+	data, _, err := t.read(markFile)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+// setMark marks the directory with a new id and returns it.
+func (t tree) setMark(id string) error {
+	if err := t.root.RemoveAll(markFile); err != nil {
+		return fmt.Errorf("configsync: mark the directory: %w", err)
+	}
+	if err := t.write(markFile, []byte(id+"\n")); err != nil {
+		return fmt.Errorf("configsync: mark the directory: %w", err)
+	}
+	return nil
+}
+
+func newMark() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
 // scan returns what look finds of everything under the directory, by
 // path. Directories are walked and a link is not followed: it is listed
 // as unsafe, and so is a directory deeper than a path may be. The staging
 // directory is the platform's and is left out.
 func (t tree) scan() (map[string]string, error) {
-	found := map[string]string{}
+	found, _, err := t.walk()
+	return found, err
+}
+
+// walk is scan, with the size of each file it read.
+func (t tree) walk() (map[string]string, map[string]int64, error) {
+	found, sizes := map[string]string{}, map[string]int64{}
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		entries, err := fs.ReadDir(t.root.FS(), dir)
@@ -40,7 +88,7 @@ func (t tree) scan() (map[string]string, error) {
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir {
+			} else if name == tmpDir || name == markFile {
 				continue
 			}
 			if len(found) >= maxScanned {
@@ -58,21 +106,21 @@ func (t tree) scan() (map[string]string, error) {
 					return err
 				}
 			default:
-				sum, err := t.look(name)
+				sum, size, err := t.measure(name)
 				if err != nil {
 					return fmt.Errorf("configsync: look at %s: %w", name, err)
 				}
 				if sum != absent {
-					found[name] = sum
+					found[name], sizes[name] = sum, size
 				}
 			}
 		}
 		return nil
 	}
 	if err := walk(".", 1); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return found, nil
+	return found, sizes, nil
 }
 
 // read returns the content of the file at name and its SHA-256. The
@@ -122,6 +170,10 @@ type local struct {
 	// moving says a file changed while it was read: nothing is published
 	// at this look.
 	moving bool
+	// missing are the files of the revision that were never put in the
+	// directory and have nothing in their place now: they are written,
+	// not published as removed (see ledger.Unplaced).
+	missing []string
 }
 
 // survey compares the directory with the revision l follows and returns
@@ -129,7 +181,7 @@ type local struct {
 // conflicts and held files up to what the directory holds now; changed
 // reports whether l is another than before.
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
-	found, err := t.scan()
+	found, sizes, err := t.walk()
 	if err != nil {
 		return local{}, false, err
 	}
@@ -138,6 +190,14 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// listed" is not "gone". Under a directory that cannot be read, or
 	// that is a link now, a file is unsafe and not a file that was
 	// removed.
+	//
+	// A file that is found though it is not listed is there under
+	// another spelling ("Foo" for "foo", where the file system takes
+	// one for the other): it was renamed, the walk came by it under the
+	// name it has now, and under this one it is gone. Unless the Worker
+	// never put the file of this name here: then something is in its
+	// way.
+	sp := t.spelling()
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
@@ -147,11 +207,49 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			if err != nil {
 				return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
 			}
+			if now != absent && now != unsafe {
+				how, err := sp.of(p)
+				switch {
+				case err != nil:
+					return local{}, false, err
+				case how == spelled:
+					// It came to be since the walk.
+				case how == aliased && !l.Unplaced[p]:
+					now = absent
+				default:
+					now = unsafe
+				}
+			}
 			if now != absent {
 				found[p] = now
 			}
 		}
 	}
+
+	// A file of the revision that was never put here: with nothing in
+	// its place it is still to be written; with the revision's content
+	// it is in place; with another, the two were made apart.
+	for p := range l.Unplaced {
+		want, has := l.Files[p]
+		switch now := found[p]; {
+		case !has || now == want:
+			delete(l.Unplaced, p)
+			changed = true
+		case now == absent:
+			lc.missing = append(lc.missing, p)
+		case now == unsafe:
+		default:
+			if _, already := l.Conflicts[p]; !already {
+				if l.Conflicts == nil {
+					l.Conflicts = map[string]conflict{}
+				}
+				l.Conflicts[p] = conflict{Mine: now, Theirs: want}
+			}
+			delete(l.Unplaced, p)
+			changed = true
+		}
+	}
+	sort.Strings(lc.missing)
 
 	// A held file that is gone is no longer held; a conflict is over when
 	// the file is what the revision has for it.
@@ -162,13 +260,19 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 	for p, c := range l.Conflicts {
-		now := found[p]
+		// This side is what the file is now, unless something that is
+		// no file is there; the other side is what the revision has
+		// now. When they are the same the conflict is over.
+		mine, theirs := c.Mine, l.Files[p]
+		if now := found[p]; now != unsafe {
+			mine = now
+		}
 		switch {
-		case now == l.Files[p]:
+		case mine == theirs:
 			delete(l.Conflicts, p)
 			changed = true
-		case now != unsafe && now != c.Mine:
-			c.Mine = now
+		case mine != c.Mine || theirs != c.Theirs:
+			c.Mine, c.Theirs = mine, theirs
 			l.Conflicts[p] = c
 			changed = true
 		}
@@ -197,6 +301,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	for p := range l.Files {
 		holds[p] = true
 	}
+	// What a revision of these changes would hold in all, as far as it
+	// is known here: the files of the revision that are as it has them,
+	// and its manifest (a line to a file). More than a revision may hold
+	// is not read to be sent.
+	total := int64(256)
+	for p, was := range l.Files {
+		if total += int64(len(p)) + 80; found[p] == was {
+			total += sizes[p]
+		}
+	}
 	for _, p := range paths {
 		now, was := found[p], l.Files[p]
 		if now == was {
@@ -211,6 +325,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		switch {
 		case now == unsafe:
 			lc.unsynced[p] = whyUnsafe
+			continue
+		case now == absent && l.Unplaced[p]:
+			// Never here, so not removed: it is written (missing).
 			continue
 		case now == absent:
 			lc.changes[p] = ""
@@ -252,6 +369,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.unsynced[p] = r.Rule
 			continue
 		}
+		size := int64(len(data)) + int64(len(p)) + 80
+		if total+size > configspec.MaxTotalBytes {
+			lc.unsynced[p] = "tree.too_large"
+			continue
+		}
+		total += size
 		lc.changes[p], lc.content[p] = now, data
 		holds[p] = true
 	}
@@ -271,7 +394,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.unsynced[p] = why
 		}
 	}
-	for _, p := range configspec.CaseConflicts(append([]string(nil), names...)) {
+	// Two names that differ only in case, or a file where the other has
+	// a directory: the Control Plane names the later of the two, which
+	// may be the revision's. The new one is what is left out.
+	for _, p := range collisions(names, func(p string) bool {
+		_, added := lc.changes[p]
+		return added && l.Files[p] == ""
+	}) {
 		drop(p, "path.case_conflict")
 	}
 	if len(holds) > configspec.MaxFiles {
@@ -289,6 +418,77 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 	return lc, changed, nil
+}
+
+// collisions returns the new paths among names that cannot be in one
+// revision with the rest: a name on the way that another path spells in
+// another case, or has as a file where this one has a directory
+// (configspec.CaseConflicts). Of the spellings of one name, the one a path
+// that is not new has stays; where all are new, the first.
+func collisions(names []string, isNew func(string) bool) []string {
+	type variant struct {
+		name string
+		dir  bool
+	}
+	groups := map[string]map[variant][]string{}
+	note := func(name string, dir bool, p string) {
+		lower := strings.ToLower(name)
+		if groups[lower] == nil {
+			groups[lower] = map[variant][]string{}
+		}
+		v := variant{name, dir}
+		groups[lower][v] = append(groups[lower][v], p)
+	}
+	for _, p := range names {
+		for i := 0; i < len(p); i++ {
+			if p[i] == '/' {
+				note(p[:i], true, p)
+			}
+		}
+		note(p, false, p)
+	}
+	drop := map[string]bool{}
+	for _, variants := range groups {
+		if len(variants) < 2 {
+			continue
+		}
+		ordered := make([]variant, 0, len(variants))
+		for v := range variants {
+			ordered = append(ordered, v)
+		}
+		sort.Slice(ordered, func(i, j int) bool {
+			if ordered[i].name != ordered[j].name {
+				return ordered[i].name < ordered[j].name
+			}
+			return !ordered[i].dir && ordered[j].dir
+		})
+		keep := ordered[0]
+	search:
+		for _, v := range ordered {
+			for _, p := range variants[v] {
+				if !isNew(p) {
+					keep = v
+					break search
+				}
+			}
+		}
+		for v, paths := range variants {
+			if v == keep {
+				continue
+			}
+			for _, p := range paths {
+				if isNew(p) {
+					drop[p] = true
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(drop))
+	for p := range drop {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func sameText(a, b map[string]string) bool {

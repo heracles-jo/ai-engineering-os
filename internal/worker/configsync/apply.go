@@ -12,6 +12,8 @@ import (
 	"path"
 	"sort"
 	"strconv"
+	"strings"
+	"syscall"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
@@ -55,6 +57,12 @@ func (t tree) check(step, path string) error {
 // allowed to read is unsafe too: somebody made it so, and one such file
 // does not stop the rest of the directory from being followed.
 func (t tree) look(name string) (string, error) {
+	sum, _, err := t.measure(name)
+	return sum, err
+}
+
+// measure is look, with the size of what was read when it is a file.
+func (t tree) measure(name string) (string, int64, error) {
 	for i := 0; i < len(name); i++ {
 		if name[i] != '/' {
 			continue
@@ -62,39 +70,98 @@ func (t tree) look(name string) (string, error) {
 		info, err := t.root.Lstat(name[:i])
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			return absent, nil
+			return absent, 0, nil
 		case errors.Is(err, fs.ErrPermission):
-			return unsafe, nil
+			return unsafe, 0, nil
 		case err != nil:
-			return "", err
+			return "", 0, err
 		case !info.IsDir():
-			return unsafe, nil
+			return unsafe, 0, nil
 		}
 	}
 	info, err := t.root.Lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return absent, nil
+		return absent, 0, nil
 	case errors.Is(err, fs.ErrPermission):
-		return unsafe, nil
+		return unsafe, 0, nil
 	case err != nil:
-		return "", err
+		return "", 0, err
 	case !info.Mode().IsRegular() || info.Size() > configspec.MaxFileBytes:
-		return unsafe, nil
+		return unsafe, 0, nil
 	}
 	f, err := t.root.Open(name)
 	if errors.Is(err, fs.ErrPermission) {
-		return unsafe, nil
+		return unsafe, 0, nil
 	}
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, io.LimitReader(f, configspec.MaxFileBytes+1)); err != nil {
-		return "", err
+	size, err := io.Copy(h, io.LimitReader(f, configspec.MaxFileBytes+1))
+	if err != nil {
+		return "", 0, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil)), size, nil
+}
+
+// spelling tells whether a path is in the directory under the very name
+// it is asked by. On a file system that takes "Foo" for "foo", look finds
+// a file under either name; the Worker's record is of one of them, and a
+// revision may rename one to the other. A directory is listed once.
+type spelling struct {
+	t    tree
+	dirs map[string]map[string]bool // by directory, the names in it; nil for one that cannot be listed
+}
+
+// How a path that look found is spelled in the directory.
+const (
+	spelled  = iota // under this name
+	aliased         // under another: what look found is not this path
+	unlisted        // a directory on the way cannot be listed: unknown
+)
+
+func (t tree) spelling() *spelling { return &spelling{t: t, dirs: map[string]map[string]bool{}} }
+
+func (s *spelling) of(name string) (int, error) {
+	dir := "."
+	for _, seg := range strings.Split(name, "/") {
+		names, err := s.list(dir)
+		switch {
+		case err != nil:
+			return 0, err
+		case names == nil:
+			return unlisted, nil
+		case !names[seg]:
+			return aliased, nil
+		}
+		dir = path.Join(dir, seg)
+	}
+	return spelled, nil
+}
+
+func (s *spelling) list(dir string) (map[string]bool, error) {
+	if names, done := s.dirs[dir]; done {
+		return names, nil
+	}
+	var names map[string]bool
+	entries, err := fs.ReadDir(s.t.root.FS(), dir)
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+		// Gone since it was looked at: nothing is spelled in it.
+		names = map[string]bool{}
+	case err != nil:
+		return nil, fmt.Errorf("configsync: list %s: %w", dir, err)
+	default:
+		names = make(map[string]bool, len(entries))
+		for _, e := range entries {
+			names[e.Name()] = true
+		}
+	}
+	s.dirs[dir] = names
+	return names, nil
 }
 
 // both is a file that was changed in the directory and in the revision to
@@ -116,6 +183,11 @@ type outcome struct {
 	// not change: they stay, and in the owner's own scope they are what
 	// is published next.
 	kept map[string]bool
+	// blocked are the files of the revision to follow that could not be
+	// put in place, in the owner's own scope: something that is no file
+	// of this path is there. They are not in the directory, and that is
+	// not because somebody removed them.
+	blocked map[string]bool
 }
 
 // plan compares the directory with the revision it follows (applied) and
@@ -137,8 +209,19 @@ type outcome struct {
 //   - the directory already holds what target has: nothing to do;
 //   - otherwise both changed it, and the caller merges or records a
 //     conflict.
-func (t tree) plan(applied, target map[string]string, own bool) (outcome, error) {
-	out := outcome{kept: map[string]bool{}}
+//
+// unplaced are the files of applied that were never put in the directory
+// (see ledger.Unplaced): nothing there was made from what applied has.
+//
+// A file that is in the directory under another spelling of its name is
+// not the file of this path: something else is in its place, as a link
+// would be. So it is with a path that a file of applied lies on the way
+// of, when a revision makes a file a directory, a directory a file, or
+// renames a file to another spelling: the old file goes with this
+// application, the new one is blocked, and the look that follows writes
+// it (ledger.Unplaced).
+func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
+	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
 		paths = append(paths, p)
@@ -149,18 +232,37 @@ func (t tree) plan(applied, target map[string]string, own bool) (outcome, error)
 		}
 	}
 	sort.Strings(paths)
+	sp := t.spelling()
 	for _, p := range paths {
 		now, err := t.look(p)
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
+		if now != absent && now != unsafe {
+			// A file under another spelling is another file.
+			how, err := sp.of(p)
+			if err != nil {
+				return outcome{}, err
+			}
+			if how != spelled {
+				now = unsafe
+			}
+		}
 		want, was := target[p], applied[p]
+		if unplaced[p] && now != unsafe && now != was {
+			// What is here is not what applied had, changed or
+			// removed: applied never had its file here.
+			was = absent
+		}
 		switch {
 		case own && now == want:
 		case own && now == unsafe:
 			// Not a file the Worker reads or replaces.
 			out.drift++
 			out.kept[p] = true
+			if want != absent {
+				out.blocked[p] = true
+			}
 		case own && now == was:
 			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
 		case own && want == was:

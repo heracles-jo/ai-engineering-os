@@ -312,9 +312,21 @@ func TestConfigSourcePublish(t *testing.T) {
 	if _, err := source.Publish(ctx, "s1", "r2", bundle); err == nil {
 		t.Fatal("an empty answer was taken")
 	}
-	client.recvErr = status.Error(codes.PermissionDenied, "not yours")
-	if _, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("a status: %v", err)
+	// "Not yours" and "no such scope" are answers about the changes: the
+	// Worker does not build and send them again at every look.
+	for _, code := range []codes.Code{codes.PermissionDenied, codes.NotFound} {
+		client.recvErr = status.Error(code, "not yours")
+		got, err := source.Publish(ctx, "s1", "r2", bundle)
+		if err != nil || !reflect.DeepEqual(got, configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}) {
+			t.Fatalf("%s: %+v, %v", code, got, err)
+		}
+	}
+	// Anything else is a call that failed, and is tried again.
+	for _, code := range []codes.Code{codes.ResourceExhausted, codes.Unauthenticated, codes.DeadlineExceeded, codes.Internal} {
+		client.recvErr = status.Error(code, "later")
+		if got, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != code || len(got.Violations) != 0 {
+			t.Fatalf("%s: %+v, %v", code, got, err)
+		}
 	}
 	client.recvErr, client.err = nil, status.Error(codes.Unavailable, "later")
 	if _, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.Unavailable {

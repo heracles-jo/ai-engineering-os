@@ -95,10 +95,11 @@ func (v *violations) err() error {
 }
 
 // printable makes a path safe to show: what is not a path character
-// becomes '?', and a long one is cut.
+// becomes '?', and one longer than a path may be is cut. A path the rules
+// allow is shown whole: a Worker finds its file by it.
 func printable(path string) string {
-	if len(path) > 200 {
-		path = path[:200]
+	if len(path) > 400 {
+		path = path[:400]
 	}
 	out := []byte(path)
 	for i, c := range out {

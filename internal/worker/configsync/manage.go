@@ -23,6 +23,10 @@ import (
 // a conflict stays. None of it asks anything of the Control Plane; the
 // Worker publishes what follows from it at its next look.
 
+// ErrOtherDirectory says the personal directory is not the one the
+// Worker's record is of: the Worker has not looked at it yet.
+var ErrOtherDirectory = errors.New("configsync: the personal directory is not the one the Worker last looked at; run the Worker so that it looks at it, then try again")
+
 // ErrNoOwnScope says no record of the owner's own scope is kept here.
 var ErrNoOwnScope = errors.New("configsync: this Worker has not followed its owner's own scope yet (run it with --sync-dir first)")
 
@@ -113,6 +117,12 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 		opened, err := os.OpenRoot(target)
 		if err != nil {
 			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
+		}
+		if (tree{root: opened}).mark() != l.Dir {
+			// Not the directory the record is of. The Worker finds out
+			// what is in it at its next look.
+			opened.Close()
+			return nil, ErrOtherDirectory
 		}
 		git, err := gitexec.Find()
 		if err != nil {

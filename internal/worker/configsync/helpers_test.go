@@ -324,6 +324,8 @@ func (e *env) listing() map[string]string {
 			target, _ := os.Readlink(path)
 			out[rel] = "-> " + target
 		case d.IsDir():
+		case rel == "personal/"+markFile:
+			// The Worker's mark of the directory, not a file of it.
 		default:
 			raw, err := os.ReadFile(path)
 			if err != nil {

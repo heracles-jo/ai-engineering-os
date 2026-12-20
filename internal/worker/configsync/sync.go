@@ -168,6 +168,8 @@ type Syncer struct {
 	// They are published when the next look finds the same (ADR-016,
 	// decision 4).
 	seen map[string]string
+	// maxBundle is the largest bundle that is sent. Tests set it.
+	maxBundle int
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
 	// now is the clock. Tests set it.
@@ -234,7 +236,7 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, seen: map[string]string{}, now: time.Now}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -405,6 +407,27 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return err
 	}
 	own := sc.Kind == "user"
+	if own && (l.Dir == "" || t.mark() != l.Dir) {
+		// Not the directory the record is of: another path was given,
+		// a volume is not mounted, the directory was made anew, or the
+		// record is new. Nothing that is absent here was removed
+		// (ADR-016, decision 11).
+		if l.RevisionID != "" {
+			s.log.Warn("the directory is not the one the record of the scope is of; it is taken as a new one", "scope", sc.ID)
+		}
+		id, err := newMark()
+		if err != nil {
+			return err
+		}
+		l.rebind(id)
+		if err := l.save(dir); err != nil {
+			return err
+		}
+		if err := t.setMark(id); err != nil {
+			return err
+		}
+		delete(s.seen, sc.ID)
+	}
 	if own && !l.Surveyed {
 		// The first look at this directory with a record of this form.
 		// What is in it and is not the platform's was there before, and
@@ -430,7 +453,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// The head is what is applied when it names the same revision and
 	// the same commit. The same revision with another commit is not: a
 	// revision does not change, so somebody changed what is said of it.
-	current := sc.Head == nil || (sc.Head.ID == l.RevisionID && sc.Head.GitCommit == l.GitCommit)
+	// A scope shown without a head when a revision of it is applied is
+	// not followed further, and nothing is published on it.
+	current := (sc.Head == nil && l.RevisionID == "") ||
+		(sc.Head != nil && sc.Head.ID == l.RevisionID && sc.Head.GitCommit == l.GitCommit)
 	if current && l.Refused != nil {
 		// The head that was refused is no longer shown.
 		l.Refused, l.Fetched = nil, nil
@@ -438,7 +464,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if head := sc.Head; !current {
+	if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
 		case err == nil:
@@ -458,9 +484,26 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
+		if len(lc.missing) > 0 {
+			// Files of the revision that were never put here.
+			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
+				if contextErr(ctx, err) {
+					return err
+				}
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "error", err.Error())
+			}
+			if lc, _, err = t.survey(&l); err != nil {
+				return err
+			}
+			changed = true
+		}
+		// Whether the changes are the ones of the look before does not
+		// depend on the revision they are made on: a scope that moves
+		// often does not keep this PC from publishing.
+		quiet := statementOf("", lc.changes)
+		stable := s.seen[sc.ID] == quiet && !lc.moving
+		s.seen[sc.ID] = quiet
 		said := statementOf(l.GitCommit, lc.changes)
-		stable := s.seen[sc.ID] == said && !lc.moving
-		s.seen[sc.ID] = said
 		if current && stable && len(lc.changes) > 0 {
 			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
 			switch {
@@ -477,7 +520,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
 			}
-			s.seen[sc.ID] = statementOf(l.GitCommit, lc.changes)
+			s.seen[sc.ID] = statementOf("", lc.changes)
 			changed = true
 		}
 		if changed {
@@ -565,6 +608,10 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return l.save(dir)
 	}
 	made, err := s.propose(ctx, dir, r, *l, lc)
+	if errors.Is(err, gitexec.ErrOutputLimit) {
+		// The pack alone is more than git is let to write here.
+		err = refuse("publish.too_large")
+	}
 	if rule := ruleOf(err); rule != "" {
 		return Revision{}, refuseAll(rule)
 	}
@@ -710,7 +757,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		blobOf[f.sha256] = f.blob
 	}
 	own := l.Kind == "user"
-	found, err := t.plan(l.Files, next.Files, own)
+	found, err := t.plan(l.Files, next.Files, own, l.Unplaced)
 	if err != nil {
 		return ledger{}, err
 	}
@@ -727,7 +774,14 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	next.Proposed = nil
 	if own {
 		// What was changed here and there (ADR-016, decisions 6 and 7).
-		next.Held, next.Conflicts = map[string]bool{}, map[string]conflict{}
+		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
+		// A file that cannot be put in place is not in the directory:
+		// the next look at it says what became of it. (One that was
+		// not placed before is written now, conflicts, or is blocked
+		// again.)
+		for p := range found.blocked {
+			next.Unplaced[p] = true
+		}
 		for p := range l.Held {
 			// A held file the revision now has a file for is no longer
 			// held: it is the platform's, or it conflicts.
@@ -744,6 +798,8 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			// it is. One it does is judged below, and one that is over
 			// (the file is what the revision has now) is dropped.
 			if !visited || found.kept[p] {
+				// The look that follows makes its other side what the
+				// revision has now (survey).
 				next.Conflicts[p] = c
 			}
 		}
@@ -1044,21 +1100,41 @@ func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledg
 // revision that is: files that went missing are written again. It returns
 // how many files differ because they were changed here.
 func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, error) {
-	found, err := t.plan(l.Files, l.Files, false)
+	found, err := t.plan(l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
 	}
-	changes, drift := found.changes, found.drift
-	if len(changes) == 0 {
-		return drift, nil
+	if len(found.changes) == 0 {
+		return found.drift, nil
 	}
+	return found.drift, s.put(ctx, t, r, l, found.changes)
+}
+
+// place writes the files of the revision of l at paths, where nothing is:
+// files of the owner's own scope that were never put in the directory.
+func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []string) error {
+	changes := make([]change, 0, len(paths))
+	for _, p := range paths {
+		if want := l.Files[p]; want != absent {
+			changes = append(changes, change{Path: p, After: want})
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	return s.put(ctx, t, r, l, changes)
+}
+
+// put makes changes that each write a file of the revision of l where
+// none is.
+func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []change) error {
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true
 	}
 	contents, err := s.contents(ctx, ctx, r, l, need)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	content := func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
@@ -1069,13 +1145,13 @@ func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, err
 	// revision's.
 	if err := t.stage(changes, content); err != nil {
 		_ = t.root.RemoveAll(tmpDir)
-		return 0, err
+		return err
 	}
 	_, err = t.commit(changes)
 	_ = t.root.RemoveAll(tmpDir)
 	if err != nil && ruleOf(err) == "" {
-		return 0, err
+		return err
 	}
 	s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", len(changes))
-	return drift, nil
+	return nil
 }

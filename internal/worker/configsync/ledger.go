@@ -66,6 +66,18 @@ type ledger struct {
 
 	// What follows is of the owner's own scope only (ADR-016).
 
+	// Dir is what the mark in the directory says when the directory is
+	// the one this record is of (see markFile). Absence means something
+	// only there: a file that is not in the directory this record
+	// describes was not removed.
+	Dir string `json:"dir,omitempty"`
+	// Unplaced are the files of the revision that the Worker did not put
+	// in the directory: something was in the way, or the directory is
+	// another than the one the record was of. Where one is absent it is
+	// written, and not taken for a file that was removed; where another
+	// file is, the two conflict.
+	Unplaced map[string]bool `json:"unplaced,omitempty"`
+
 	// Surveyed says the directory was looked at for the files that were
 	// in it before this record was kept. Held names them: they are not
 	// the platform's and are not published until their owner adds them.
@@ -130,9 +142,22 @@ type refusedProposal struct {
 func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, RefusedFiles: l.RefusedFiles,
+		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed,
 	}
+}
+
+// rebind makes l the record of a directory it was not the record of: one
+// that is marked id from now on. What l says of the revision stays. What
+// it says of the directory does not: no file of the revision is known to
+// be there, and which files were there before is found out anew.
+func (l *ledger) rebind(id string) {
+	l.Dir, l.Unplaced = id, nil
+	if len(l.Files) > 0 {
+		l.Unplaced = keys(l.Files)
+	}
+	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal, l.Proposed = false, nil, nil, nil, nil, nil
+	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
 }
 
 type fetched struct {

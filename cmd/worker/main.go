@@ -128,7 +128,11 @@ func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"file changed both here and elsewhere is merged or kept as a conflict (see\n" +
 			"'config --help'). <dir>/shared is only received: a change there is left alone,\n" +
 			"counted as different and published nowhere. Use a directory of its own for\n" +
-			"this. This needs git in PATH.",
+			"this. This needs git in PATH.\n\n" +
+			"The Worker marks <dir>/personal with a file named .aeos-dir. In a directory\n" +
+			"without its mark (another path, a volume that is not mounted, a directory made\n" +
+			"anew) no file is taken for removed: the files of the configuration are written\n" +
+			"there, a file that differs is kept as a conflict, and the rest is held back.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireDir(); err != nil {

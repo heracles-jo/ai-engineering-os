@@ -310,7 +310,7 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	}
 	bundle.WriteString(id + " refs/heads/main\n\n")
 	bundle.Write(pack)
-	if bundle.Len() > maxBundleBytes {
+	if bundle.Len() > s.maxBundle {
 		return proposal{}, refuse("publish.too_large")
 	}
 	return proposal{commit: id, bundle: bundle.Bytes()}, nil
