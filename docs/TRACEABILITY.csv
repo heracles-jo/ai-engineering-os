@@ -21,7 +21,7 @@ POL-019,REQ-019,docs/specifications/SECURITY.md,P0,AT-019,권한 위조·교차 
 POL-020,REQ-020,docs/specifications/ORCHESTRATION.md,P3,AT-020,budget reservation 충돌 방지 및 무단 과금 금지,NOT_RUN
 POL-021,REQ-021,docs/specifications/SDLC.md,P5,AT-021,독립 리뷰/CI 없이 보호 브랜치 merge 차단,NOT_RUN
 POL-022,REQ-022,docs/specifications/RUNTIME.md,P2,AT-022,"새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단",NOT_RUN
-POL-023,REQ-023,docs/specifications/UI.md,P1,AT-023,작업 이벤트 재접속 재생 및 승인/중단 UI 검증,NOT_RUN
+POL-023,REQ-023,docs/specifications/UI.md,P1,AT-023,작업 이벤트 재접속 재생 및 승인/중단 UI 검증,PARTIAL
 POL-024,REQ-024,docs/specifications/OBSERVABILITY.md,P1,AT-024,"Trace로 실행-판단-평가 연결, secret redaction",NOT_RUN
 POL-025,REQ-025,docs/specifications/CONTINUITY.md,P1,AT-025,"복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지",NOT_RUN
 POL-026,REQ-026,docs/specifications/TENANT.md,P0,AT-026,다중 테넌트 접근 테스트와 독립 백업 복원,PARTIAL
