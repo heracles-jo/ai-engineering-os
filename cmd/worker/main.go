@@ -19,6 +19,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
 const (
@@ -26,6 +27,8 @@ const (
 
 	// Where the enrollment is kept. A path, not a secret.
 	envStateDir = "AEOS_WORKER_STATE_DIR"
+	// envSyncDir names the directory configuration is applied to.
+	envSyncDir = "AEOS_WORKER_SYNC_DIR"
 	// The one-time enrollment code. It is read from here or from standard
 	// input and never from a flag: a flag shows in the process list and
 	// stays in the shell history.
@@ -76,25 +79,7 @@ func newRootCmd() *cobra.Command {
 			},
 		},
 		newEnrollCmd(&stateDir, requireDir),
-		&cobra.Command{
-			Use:   "run",
-			Short: "Connect to the Control Plane and stay connected",
-			Long: "Holds a stream to the Control Plane and reports this Worker as alive. It\n" +
-				"reconnects when the connection breaks, and stops when the Control Plane no\n" +
-				"longer accepts this Worker's certificate. It runs no task: execution arrives in\n" +
-				"a later phase.",
-			Args: cobra.NoArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				if err := requireDir(); err != nil {
-					return err
-				}
-				return worker.Run(cmd.Context(), worker.RunOptions{
-					StateDir: stateDir,
-					Version:  version.Version,
-					Logger:   slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), nil)),
-				})
-			},
-		},
+		newRunCmd(&stateDir, requireDir),
 		&cobra.Command{
 			Use:   "status",
 			Short: "Show this Worker's enrollment",
@@ -108,12 +93,72 @@ func newRootCmd() *cobra.Command {
 					return err
 				}
 				describe(cmd.OutOrStdout(), status, stateDir)
+				scopes, err := configsync.ReadStatus(stateDir)
+				if err != nil {
+					return err
+				}
+				describeConfig(cmd.OutOrStdout(), scopes)
 				return nil
 			},
 		},
 		newTrustServerCmd(&stateDir, requireDir),
 	)
 	return root
+}
+
+func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
+	var syncDir string
+	cmd := &cobra.Command{
+		Use:   "run",
+		Short: "Connect to the Control Plane and stay connected",
+		Long: "Holds a stream to the Control Plane and reports this Worker as alive. It\n" +
+			"reconnects when the connection breaks, and stops when the Control Plane no\n" +
+			"longer accepts this Worker's certificate. It runs no task: execution arrives in\n" +
+			"a later phase.\n\n" +
+			"With --sync-dir it also follows its owner's configuration: the newest revision\n" +
+			"of the owner's own scope is applied to <dir>/personal and that of the\n" +
+			"organization's shared scope to <dir>/shared. A file is replaced or removed only\n" +
+			"while it holds what the revision before put there; a file that holds anything\n" +
+			"else, whether it was changed or was there before, is left as it is and counted\n" +
+			"as different. Use a directory of its own for this. This needs git in PATH.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			return worker.Run(cmd.Context(), worker.RunOptions{
+				StateDir: *stateDir,
+				Version:  version.Version,
+				Logger:   slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), nil)),
+				SyncDir:  syncDir,
+			})
+		},
+	}
+	cmd.Flags().StringVar(&syncDir, "sync-dir", os.Getenv(envSyncDir),
+		"directory to apply the owner's configuration to (env "+envSyncDir+"); empty: configuration is not followed")
+	return cmd
+}
+
+func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
+	if len(scopes) == 0 {
+		fmt.Fprintln(out, "Configuration: nothing applied yet (run with --sync-dir to follow it)")
+		return
+	}
+	for _, sc := range scopes {
+		line := fmt.Sprintf("Configuration, %s scope: ", sc.Name)
+		if sc.Seq == 0 {
+			line += "nothing applied"
+		} else {
+			line += fmt.Sprintf("revision %d (%d files)", sc.Seq, sc.Files)
+		}
+		if sc.Drift > 0 {
+			line += fmt.Sprintf(", %d changed here and left alone", sc.Drift)
+		}
+		if sc.RefusedReason != "" {
+			line += fmt.Sprintf("; the newest revision was refused (%s)", sc.RefusedReason)
+		}
+		fmt.Fprintln(out, line)
+	}
 }
 
 func describe(out io.Writer, s worker.Status, stateDir string) {

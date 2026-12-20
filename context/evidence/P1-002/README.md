@@ -1,6 +1,6 @@
 # P1-002 증거
 
-- Task: P1-002 Git 버전 저장소와 manifest CAS · 결정: [ADR-014](../../../docs/adr/ADR-014.md) (제안) · 날짜: 2026-12-20
+- Task: P1-002 Git 버전 저장소와 manifest CAS · 결정: [ADR-014](../../../docs/adr/ADR-014.md) (2026-12-20 승인, PR #14 merge `879f753`) · 날짜: 2026-12-20
 - 환경: macOS arm64, Go 1.27.5, PostgreSQL 18.7 (digest 고정 container), git 2.56.1, gitleaks 8.30.1, oasdiff v1.46.0, OpenSSL(smoke에서 서명 검증). Linux 실행은 Debian 13 container(arm64, uid 1000, git 2.47.3, gitleaks 8.30.1을 linux/arm64로 build).
 - 모든 검증은 구현한 같은 세션이 했다. **독립 검증이 아니다.** reviewer agent도 이 세션이 띄운 것이다.
 - 이 directory의 출력에는 passphrase, 세션 cookie, private key, DB password, 시험용 token이 없다. smoke 출력은 UUID·시각·key id·commit id·임시 경로를 가렸다. 시험용 token은 실행할 때마다 새로 만들고 출력하지 않는다.

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`) and versioned configuration (`config`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
@@ -2366,6 +2366,14 @@
               "type": "string"
             },
             "description": "The capabilities the Worker reported. key_protection.os means its private key is in the OS keychain, key_protection.weak that it is in a file only its owner can read."
+          },
+          "config": {
+            "type": "array",
+            "maxItems": 8,
+            "description": "Where the Worker says it stands on each configuration scope the caller reaches: the tenant's shared scope and, for the caller's own Workers, the caller's own scope. Absent for a Worker that follows no configuration or has not reported yet. It is what the Worker reported, not something the server checked.",
+            "items": {
+              "$ref": "#/components/schemas/WorkerConfigState"
+            }
           }
         }
       },
@@ -3172,6 +3180,66 @@
             "type": "string",
             "format": "date-time",
             "description": "When the client certificate expires."
+          }
+        }
+      },
+      "WorkerConfigState": {
+        "type": "object",
+        "description": "What a Worker reported of one configuration scope. `applied`: its directory follows `appliedRevisionId`. `failed`: it could not apply `failedRevisionId` and stays at `appliedRevisionId`.",
+        "required": [
+          "scopeId",
+          "kind",
+          "status",
+          "driftCount",
+          "reportedAt"
+        ],
+        "properties": {
+          "scopeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "tenant"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "failed"
+            ]
+          },
+          "appliedRevisionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The revision the Worker's directory follows. Absent while nothing is applied."
+          },
+          "appliedSeq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "The number of that revision in its scope."
+          },
+          "failedRevisionId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The revision that was not applied. Present exactly when the status is `failed`."
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+            "description": "The rule that stopped the revision, for example `signature.invalid` or `apply.failed`. Present exactly when the status is `failed`. Never a path or content."
+          },
+          "driftCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many files of the applied revision differ in the Worker's directory because they were changed there. The Worker leaves them as they are."
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

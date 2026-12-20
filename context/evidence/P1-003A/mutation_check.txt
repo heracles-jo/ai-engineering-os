@@ -1,0 +1,97 @@
+# mutation check, P1-003A, final source 5ffce5a (2026-12-20)
+# each mutation removes or weakens one protection; 'killed' = a test failed, named after <-
+
+## without a database (go test of the packages named in the script)
+killed       verify: an older head is taken  <- TestRefusesToGoBack
+killed       verify: another revision under the applied number is taken  <- TestRefusesToGoBack, TestTheAppliedRevisionShownWithAnotherCommit
+killed       verify: a key the listing does not have verifies  <- TestRefusesWhatIsNotSigned
+killed       verify: the signature is not checked  <- TestRefusesWhatIsNotSigned
+killed       verify: the record's form is not checked  <- TestRefusesWhatIsNotSigned
+killed       follow: the same revision with another commit is taken for the applied one  <- TestTheAppliedRevisionShownWithAnotherCommit
+killed       advance: a refusal is remembered for the revision, whatever is said of it  <- TestARefusalForAKeyThatWasNotShown, TestARefusalIsOfWhatTheHeadSaid
+killed       advance: a refusal never runs out  <- TestAPackMustHoldTheRevisionWhole, TestARefusalIsOfWhatTheHeadSaid
+killed       advance: a clock that went back holds a refusal  <- TestARefusalIsOfWhatTheHeadSaid
+killed       advance: the pack of a refused revision is kept  <- TestAPackMustHoldTheRevisionWhole
+killed       advance: a failed application is remembered as a refusal  <- TestAFileChangedDuringTheApplicationIsLeft
+killed       statement: the key shown is no part of it  <- TestARefusalForAKeyThatWasNotShown, TestStatement
+killed       apply: a revision need not be whole in its pack  <- TestAPackMustHoldTheRevisionWhole
+killed       apply: the packs of older revisions are kept  <- TestAFailedApplicationRestoresThePreviousRevision, TestTheWorkersRepository
+killed       once: no lock is taken  <- TestOneProcessAtATime
+killed       once: an id that is none is used as a scope  <- TestScopesThatAreNotFollowed
+killed       once: a second scope of a kind is followed  <- TestScopesThatAreNotFollowed
+killed       new: the two directories may be one inside the other  <- TestNewRequiresItsDirectories
+killed       undo: the caller giving up cuts the undoing short  <- TestStoppingInTheMiddleUndoesTheApplication
+killed       undo: a fetch nobody waits for is waited for  <- TestUndoingDoesNotWaitForAFetchNobodyWaitsFor
+killed       recover: a journal is never undone  <- TestAnApplicationThatWasCutOffIsUndone
+killed       contents: what is put back is not checked against the record  <- TestUndoingPutsBackOnlyWhatTheRecordSays
+killed       look: a link is read through  <- TestNothingIsDoneThroughALink
+killed       look: a file that cannot be read stops the scope  <- TestAFileThatCannotBeReadIsLeft
+killed       plan: a file changed here is replaced  <- TestLeavesWhatWasChangedHere, TestNothingIsDoneThroughALink
+killed       plan: a file changed here is removed with the revision  <- TestLeavesWhatWasChangedHere
+SURVIVED     stage: what was staged is not read back
+killed       commit: a file changed since the plan is replaced  <- TestAFileChangedDuringTheApplicationIsLeft
+killed       commit: what was staged is not looked at again  <- TestAFileThatIsNotWhatWasSentIsTakenBack
+killed       commit: a file put in place is not read back  <- TestAFileThatIsNotWhatWasSentIsTakenBack
+killed       commit: a file that reads back wrong is taken for the user's  <- TestAFileThatIsNotWhatWasSentIsTakenBack
+killed       undo: a file changed since is put back over  <- TestUndoingLeavesWhatWasChangedSince
+killed       replace: a link in the place of the staging directory is followed  <- TestUndoingDoesNotGoThroughALinkedStagingDirectory
+killed       ingest: the pack is not looked at before git  <- TestRefusesAPackThatIsNotTheRevision
+killed       ingest: git is not asked to check the objects  <- TestRefusesObjectsGitCallsBroken
+killed       ingest: a repository that cannot be written is the revision's fault  <- TestARepositoryThatCannotBeWrittenIsNotTheRevisionsFault
+killed       whole: objects of the commit need not be in the pack  <- TestAPackMustHoldTheRevisionWhole
+killed       files: any file mode is written  <- TestRefusesContentThatBreaksTheRules
+killed       files: paths are not checked  <- TestRefusesContentThatBreaksTheRules
+killed       files: names that differ in case only pass  <- TestRefusesContentThatBreaksTheRules
+killed       files: the manifest need not be the signed one  <- TestRefusesAManifestThatIsNotTheSignedOne
+killed       files: the manifest's hashes are not compared  <- TestRefusesContentThatBreaksTheRules
+killed       files: a file the manifest does not list passes  <- TestRefusesContentThatBreaksTheRules
+killed       files: an unknown policy version passes  <- TestRefusesAPolicyVersionItDoesNotKnow
+killed       files: a file of any size  <- TestRefusesContentThatBreaksTheRules
+killed       gateway: config calls are not limited  <- TestConfigCallsAreLimited
+killed       gateway: the scope of a call need not be the certificate's  <- TestConfigCallsAreAuthenticated
+killed       gateway: the registry is not asked about a config call  <- TestConfigCallsAreAuthenticated
+killed       gateway: any text is a commit id  <- TestFetchConfig
+killed       gateway: any number of packs for one certificate  <- TestFetchConfigHoldsFewPacksAndNotForLong
+killed       gateway: any number of packs in flight  <- TestFetchConfigHoldsFewPacksAndNotForLong
+killed       gateway: a config call has no deadline  <- TestFetchConfigHoldsFewPacksAndNotForLong
+killed       gateway: a call that waited for room is short of time  <- TestFetchConfigHoldsFewPacksAndNotForLong
+killed       gateway: a drift count of any size  <- TestReportConfig
+killed       gateway: an unknown error is told to the Worker  <- TestConfigErrors
+killed       worker: a pack of any size is taken  <- TestConfigSourceFetch
+killed       worker: a key of any length is a key  <- TestConfigSourceList
+killed       worker: a reason is sent without a failure  <- TestConfigSourceReport
+killed       worker: a gateway without the service is an error  <- TestConfigSourceList
+killed       worker: a gateway that does not answer is waited for  <- TestConfigSourceDoesNotWaitWithoutEnd
+killed       worker: following goes on after the stream ended  <- TestRunFollowsAgainAfterReconnecting, TestRunFollowsConfiguration, TestRunStopsFollowingWhenRevoked
+killed       controlplane: a failure to read states is shown as none  <- TestListWorkersShowsConfiguration
+62 mutations, 61 killed, 1 not killed
+
+## with PostgreSQL 18.7 (integration tests)
+killed       migration: a state may name a certificate that was not presented  <- TestStatePoliciesOneByOne
+killed       migration: a revoked certificate writes a state  <- TestStatePoliciesOneByOne
+killed       migration: any member writes a state with the Worker's certificate  <- TestAStateNeedsTheWorkersCertificate, TestStatePoliciesOneByOne
+killed       migration: a state for a scope the owner does not reach  <- TestStatePoliciesOneByOne
+killed       migration: the certificate of another Worker writes a state  <- TestStatePoliciesOneByOne
+killed       migration: a state is updated without a certificate  <- TestStatePoliciesOneByOne
+killed       migration: a revoked certificate updates a state  <- TestStatePoliciesOneByOne
+killed       migration: another member updates a state with the certificate  <- TestStatePoliciesOneByOne
+killed       migration: an updated state may name another certificate  <- TestStatePoliciesOneByOne
+killed       migration: the state of a member's own scope is the tenant's to read  <- TestStatePoliciesOneByOne
+killed       migration: states are read without row security  <- TestRolesAndTablesAreHardened
+killed       migration: the application role deletes states  <- TestAStateNeedsTheWorkersCertificate
+killed       migration: a failed state without a reason  <- TestAStateNeedsTheWorkersCertificate
+killed       migration: a state may name a revision of another scope  <- TestAStateNeedsTheWorkersCertificate
+killed       worker.go: a commit that is no revision is packed  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: a pack of a scope the owner does not reach  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: the role is not checked before a pack  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: the role is not checked before a report  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: the role is not checked before states are read  <- TestAWorkerReadsAsItsOwner
+killed       worker.go: a state names a revision of another scope  <- TestAWorkerReportsWhereItStands
+killed       worker.go: a state is not validated  <- TestAWorkerReportsWhereItStands
+killed       worker.go: every report is audited  <- TestAWorkerReportsWhereItStands
+killed       worker.go: no report is audited  <- TestAWorkerReportsWhereItStands
+killed       worker.go: the certificate is not presented  <- TestAStateNeedsTheWorkersCertificate, TestAWorkerReportsWhereItStands
+killed       worker.go: states of every Worker are read  <- TestStatePoliciesOneByOne
+25 mutations, 25 killed, 0 not killed
+
+## source files left changed after the run: 0

@@ -37,7 +37,11 @@ type Registry interface {
 // Options configures a Server.
 type Options struct {
 	Registry Registry
-	Logger   *slog.Logger
+	// Config is the configuration store Workers follow (ADR-015). Nil
+	// when the Control Plane has none: the configuration calls then
+	// answer Unimplemented.
+	Config Config
+	Logger *slog.Logger
 	// The timing defaults to the values of workerproto. Tests shorten it.
 	Lease                time.Duration
 	HelloTimeout         time.Duration
@@ -48,12 +52,16 @@ type Options struct {
 type Server struct {
 	workerv1.UnimplementedWorkerGatewayServer
 	registry     Registry
+	config       Config
 	log          *slog.Logger
 	lease        time.Duration
 	helloTimeout time.Duration
 	minBeat      time.Duration
 	// streams counts the streams being served, for Drain.
 	streams atomic.Int64
+	// configTimeout, in nanoseconds, replaces configCallTimeout. Zero
+	// means the default. Tests set it.
+	configTimeout atomic.Int64
 }
 
 // maxMessageBytes bounds one message of a Worker. Envelopes carry ids and
@@ -81,13 +89,14 @@ func New(o Options) (*Server, error) {
 	if o.MinHeartbeatInterval <= 0 {
 		o.MinHeartbeatInterval = workerproto.MinHeartbeatInterval
 	}
-	return &Server{registry: o.Registry, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout, minBeat: o.MinHeartbeatInterval}, nil
+	return &Server{registry: o.Registry, config: o.Config, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout, minBeat: o.MinHeartbeatInterval}, nil
 }
 
 // GRPCServer returns a gRPC server that serves s.
 func (s *Server) GRPCServer() *grpc.Server {
 	server := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessageBytes))
 	workerv1.RegisterWorkerGatewayServer(server, s)
+	workerv1.RegisterWorkerConfigServer(server, &configServer{gateway: s, config: s.config})
 	return server
 }
 
@@ -103,10 +112,50 @@ const enrollTimeout = 30 * time.Second
 // Handler serves the gateway listener: gRPC for the Worker stream, and
 // enrollment through api (the Control Plane's router). Nothing else of the
 // REST API is reachable here: it is for browsers with a session.
+//
+// A Worker's stream stays open, so it has no deadline here. A call about
+// configuration is short, and has one: gRPC is served through this HTTP
+// server, where a write that the client does not take waits until the
+// stream ends, and nothing but a deadline of the stream ends it.
 func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
+	return handler(grpcServer, api, func() time.Duration { return configCallTimeout })
+}
+
+// callLimit is the deadline of one call about configuration.
+type callLimit struct {
+	rc      *http.ResponseController
+	timeout time.Duration
+}
+
+type callLimitKey struct{}
+
+// restart gives the call its whole time from now.
+func (l *callLimit) restart() {
+	deadline := time.Now().Add(l.timeout)
+	_ = l.rc.SetReadDeadline(deadline)
+	_ = l.rc.SetWriteDeadline(deadline)
+}
+
+// restartCallLimit gives the call of ctx its whole time from now: a call
+// that waited its turn is not short of time for what it waited for.
+func restartCallLimit(ctx context.Context) {
+	if l, ok := ctx.Value(callLimitKey{}).(*callLimit); ok {
+		l.restart()
+	}
+}
+
+// configMethods is the path every method of WorkerConfig starts with.
+var configMethods = "/" + workerv1.WorkerConfig_ServiceDesc.ServiceName + "/"
+
+func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc"):
+			if strings.HasPrefix(r.URL.Path, configMethods) {
+				limit := &callLimit{rc: http.NewResponseController(w), timeout: configTimeout()}
+				limit.restart()
+				r = r.WithContext(context.WithValue(r.Context(), callLimitKey{}, limit))
+			}
 			grpcServer.ServeHTTP(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:
 			deadline := time.Now().Add(enrollTimeout)
@@ -126,8 +175,13 @@ func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
 // stays open; a stream ends when its lease does.
 func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool, api http.Handler) *http.Server {
 	return &http.Server{
-		Addr:              addr,
-		Handler:           Handler(s.GRPCServer(), api),
+		Addr: addr,
+		Handler: handler(s.GRPCServer(), api, func() time.Duration {
+			if d := time.Duration(s.configTimeout.Load()); d > 0 {
+				return d
+			}
+			return configCallTimeout
+		}),
 		TLSConfig:         id.TLSConfig(clientCAs),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,

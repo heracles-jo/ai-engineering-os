@@ -1,0 +1,307 @@
+package configsync
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/hex"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
+)
+
+// plane is the Control Plane as a Worker sees it, in memory: scopes with
+// heads, signed by the author's key, and the packs of their commits.
+type plane struct {
+	t      *testing.T
+	author *spectest.Author
+	tenant string
+	scopes []*Scope
+	keys   map[string]ed25519.PublicKey
+	packs  map[string][]byte
+	// What the Worker asked for and said.
+	fetched []string
+	reports []Report
+	// Errors to answer with, when set.
+	listErr, fetchErr, reportErr error
+	// fetchHangs makes a fetch wait until its caller gives up.
+	fetchHangs bool
+	revisions  int
+}
+
+func (p *plane) List(context.Context) (Listing, error) {
+	if p.listErr != nil {
+		return Listing{}, p.listErr
+	}
+	out := Listing{Keys: p.keys}
+	for _, sc := range p.scopes {
+		out.Scopes = append(out.Scopes, *sc)
+	}
+	return out, nil
+}
+
+func (p *plane) Fetch(ctx context.Context, scopeID, commit string, limit int) ([]byte, error) {
+	p.fetched = append(p.fetched, commit)
+	if p.fetchHangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if p.fetchErr != nil {
+		return nil, p.fetchErr
+	}
+	pack, ok := p.packs[commit]
+	if !ok {
+		return nil, errors.New("no such revision")
+	}
+	if len(pack) > limit {
+		return nil, errors.New("too large")
+	}
+	return pack, nil
+}
+
+func (p *plane) Report(_ context.Context, r Report) error {
+	if p.reportErr != nil {
+		return p.reportErr
+	}
+	p.reports = append(p.reports, r)
+	return nil
+}
+
+// head makes commit the next revision of sc, signed.
+func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision {
+	p.t.Helper()
+	p.revisions++
+	rev := &Revision{
+		ID: spectest.ID('r', p.revisions), Seq: 1, GitCommit: commit,
+		ManifestHash: hex.EncodeToString(manifestHash[:]), PolicyVersion: configspec.PolicyVersion, KeyID: p.author.KeyID,
+	}
+	if sc.Head != nil {
+		rev.Seq, rev.ParentID = sc.Head.Seq+1, sc.Head.ID
+	}
+	rev.Signature = p.author.Sign(p.record(sc.ID, *rev))
+	p.packs[commit] = p.author.Pack(commit)
+	sc.Head = rev
+	return rev
+}
+
+func (p *plane) record(scopeID string, rev Revision) configspec.Record {
+	var hash [32]byte
+	raw, _ := hex.DecodeString(rev.ManifestHash)
+	copy(hash[:], raw)
+	return configspec.Record{
+		TenantID: p.tenant, ScopeID: scopeID, RevisionID: rev.ID, Seq: rev.Seq, ParentID: rev.ParentID,
+		GitCommit: rev.GitCommit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
+	}
+}
+
+// publish makes files the next revision of sc.
+func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
+	p.t.Helper()
+	parent := ""
+	if sc.Head != nil {
+		parent = sc.Head.GitCommit
+	}
+	commit, hash := p.author.Commit(parent, files)
+	return p.head(sc, commit, hash)
+}
+
+// resign signs the head of sc again after a test changed it.
+func (p *plane) resign(sc *Scope) {
+	sc.Head.Signature = p.author.Sign(p.record(sc.ID, *sc.Head))
+}
+
+type env struct {
+	t        *testing.T
+	plane    *plane
+	syncer   *Syncer
+	stateDir string
+	syncDir  string
+	personal *Scope
+	shared   *Scope
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	author := spectest.NewAuthor(t)
+	p := &plane{
+		t: t, author: author, tenant: spectest.ID('t', 1),
+		keys:  map[string]ed25519.PublicKey{author.KeyID: author.Public()},
+		packs: map[string][]byte{},
+	}
+	e := &env{
+		t: t, plane: p, stateDir: t.TempDir(), syncDir: filepath.Join(t.TempDir(), "sync"),
+		personal: &Scope{ID: spectest.ID('s', 1), Kind: "user"},
+		shared:   &Scope{ID: spectest.ID('s', 2), Kind: "tenant"},
+	}
+	p.scopes = []*Scope{e.shared, e.personal}
+	e.syncer = e.newSyncer()
+	return e
+}
+
+// newSyncer returns a Syncer on the same directories, as after a restart.
+func (e *env) newSyncer() *Syncer {
+	e.t.Helper()
+	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: e.plane})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return s
+}
+
+// once looks once and returns the error of the look.
+func (e *env) once() error {
+	e.t.Helper()
+	return e.syncer.Once(context.Background())
+}
+
+func (e *env) mustOnce() {
+	e.t.Helper()
+	if err := e.once(); err != nil {
+		e.t.Fatalf("look: %v", err)
+	}
+}
+
+// reason looks once and returns the rule the newest report of sc names: a
+// refused revision is no error of the look, it is what the look found.
+func (e *env) reason(sc *Scope) string {
+	e.t.Helper()
+	e.mustOnce()
+	return e.last(sc).Reason
+}
+
+func (e *env) path(rel string) string { return filepath.Join(e.syncDir, filepath.FromSlash(rel)) }
+
+func (e *env) write(rel, content string) {
+	e.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(e.path(rel)), 0o755); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := os.WriteFile(e.path(rel), []byte(content), 0o644); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) remove(rel string) {
+	e.t.Helper()
+	if err := os.Remove(e.path(rel)); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// listing returns every file under the directory configuration is applied
+// to, by path, with its content. A link is listed as "-> target".
+func (e *env) listing() map[string]string {
+	e.t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(e.syncDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(e.syncDir, path)
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.Type()&fs.ModeSymlink != 0:
+			target, _ := os.Readlink(path)
+			out[rel] = "-> " + target
+		case d.IsDir():
+		default:
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			out[rel] = string(raw)
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+// dirs returns every directory under the directory configuration is
+// applied to.
+func (e *env) dirs() []string {
+	e.t.Helper()
+	var out []string
+	_ = filepath.WalkDir(e.syncDir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && path != e.syncDir {
+			rel, _ := filepath.Rel(e.syncDir, path)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	sort.Strings(out)
+	return out
+}
+
+func (e *env) wantFiles(want map[string]string) {
+	e.t.Helper()
+	got := e.listing()
+	var problems []string
+	for path, content := range want {
+		if g, ok := got[path]; !ok {
+			problems = append(problems, "missing "+path)
+		} else if g != content {
+			problems = append(problems, path+" holds "+quote(g)+", want "+quote(content))
+		}
+	}
+	for path := range got {
+		if _, ok := want[path]; !ok {
+			problems = append(problems, "unexpected "+path)
+		}
+	}
+	if len(problems) > 0 {
+		sort.Strings(problems)
+		e.t.Fatalf("the directory is not as expected:\n  %s", strings.Join(problems, "\n  "))
+	}
+}
+
+func quote(s string) string {
+	if len(s) > 40 {
+		s = s[:40] + "..."
+	}
+	return `"` + s + `"`
+}
+
+// last returns the newest report of a scope.
+func (e *env) last(sc *Scope) Report {
+	e.t.Helper()
+	for i := len(e.plane.reports) - 1; i >= 0; i-- {
+		if e.plane.reports[i].ScopeID == sc.ID {
+			return e.plane.reports[i]
+		}
+	}
+	e.t.Fatalf("no report of scope %s", sc.Kind)
+	return Report{}
+}
+
+func (e *env) wantReport(sc *Scope, want Report) {
+	e.t.Helper()
+	want.ScopeID = sc.ID
+	if got := e.last(sc); got != want {
+		e.t.Fatalf("report of the %s scope:\n got  %+v\n want %+v", sc.Kind, got, want)
+	}
+}
+
+func (e *env) ledger(sc *Scope) ledger {
+	e.t.Helper()
+	l, err := loadLedger(filepath.Join(e.stateDir, ledgerDir, sc.ID), sc.ID, sc.Kind)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return l
+}
+
+func sha256Sum(s string) [32]byte {
+	var out [32]byte
+	raw, _ := hex.DecodeString(sha256Hex([]byte(s)))
+	copy(out[:], raw)
+	return out
+}

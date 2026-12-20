@@ -1,0 +1,10 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	162.918s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.661s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	13.711s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	48.015s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	10.127s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.549s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	8.522s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.727s
+exit 0

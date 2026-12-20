@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package engineering.worker.v1;
+
+import "engineering/worker/v1/worker.proto";
+
+option go_package = "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1";
+
+// WorkerConfig is how a Worker follows the configuration of its owner
+// (ADR-015). It is served by the gateway listener and authenticated by the
+// same mTLS as WorkerGateway. A Worker sees what its owner sees: the owner's
+// own scope and the scope of the tenant. The server takes the Worker's
+// identity from its certificate, checks the certificate against the
+// registry at every call and never trusts the values in Scope.
+service WorkerConfig {
+  // ListConfig returns the scopes the Worker follows with the newest
+  // revision of each, and the keys revisions are signed with.
+  rpc ListConfig(ListConfigRequest) returns (ListConfigResponse);
+  // FetchConfig returns what one revision holds as a Git pack: its commit,
+  // its trees and its files, without its history. Only a commit that is a
+  // revision of the scope is served.
+  rpc FetchConfig(FetchConfigRequest) returns (stream FetchConfigResponse);
+  // ReportConfig records where the Worker stands on one scope.
+  rpc ReportConfig(ReportConfigRequest) returns (ReportConfigResponse);
+}
+
+// ConfigRevision is a revision as the Control Plane signed it. The signed
+// text is that of ADR-014; the Worker builds it from these fields, its own
+// tenant and the scope it asked about, and verifies signature with the key
+// key_id names.
+message ConfigRevision {
+  string revision_id = 1;
+  int64 seq = 2;
+  // The revision before this one; empty for the first of a scope.
+  string parent_id = 3;
+  string git_commit = 4;
+  // SHA-256 of the commit's manifest, in hex.
+  string manifest_hash = 5;
+  string policy_version = 6;
+  string key_id = 7;
+  bytes signature = 8;
+}
+
+// ConfigScope is one line of revisions the Worker follows.
+message ConfigScope {
+  string scope_id = 1;
+  // "user" for the owner's own scope, "tenant" for the shared one.
+  string kind = 2;
+  // Absent while the scope has no revision.
+  ConfigRevision head = 3;
+}
+
+// ConfigSigningKey is an Ed25519 public key of the Control Plane: the one
+// it signs with now, or one it signed with before.
+message ConfigSigningKey {
+  string key_id = 1;
+  bytes public_key = 2;
+}
+
+message ListConfigRequest {
+  Scope scope = 1;
+}
+
+message ListConfigResponse {
+  repeated ConfigScope scopes = 1;
+  repeated ConfigSigningKey signing_keys = 2;
+}
+
+message FetchConfigRequest {
+  Scope scope = 1;
+  string scope_id = 2;
+  string git_commit = 3;
+}
+
+// FetchConfigResponse is the next piece of the pack.
+message FetchConfigResponse {
+  bytes pack = 1;
+}
+
+// ReportConfigRequest says what the Worker's directory of a scope holds.
+// status is "applied" when the directory follows applied_revision_id, and
+// "failed" when the Worker could not apply failed_revision_id and stays at
+// applied_revision_id; reason_code then names the rule that stopped it.
+// Neither a path nor any content is reported.
+message ReportConfigRequest {
+  Scope scope = 1;
+  string scope_id = 2;
+  // Empty while nothing is applied.
+  string applied_revision_id = 3;
+  string status = 4;
+  string failed_revision_id = 5;
+  string reason_code = 6;
+  // How many files of the revision differ in the directory because they
+  // were changed there. The Worker leaves them as they are.
+  uint32 drift_count = 7;
+}
+
+message ReportConfigResponse {}

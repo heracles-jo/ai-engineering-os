@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -43,6 +45,36 @@ type workerView struct {
 	WorkerVersion   string   `json:"workerVersion,omitempty"`
 	OSArch          string   `json:"osArch,omitempty"`
 	CapabilityIDs   []string `json:"capabilityIds,omitempty"`
+	// Where the Worker says it stands on each configuration scope the
+	// caller reaches (ADR-015).
+	Config []workerConfigView `json:"config,omitempty"`
+}
+
+// workerConfigView is what a Worker reported of one scope. A claim of the
+// Worker: nothing here was checked against its directory.
+type workerConfigView struct {
+	ScopeID           string    `json:"scopeId"`
+	Kind              string    `json:"kind"`
+	Status            string    `json:"status"`
+	AppliedRevisionID string    `json:"appliedRevisionId,omitempty"`
+	AppliedSeq        int64     `json:"appliedSeq,omitempty"`
+	FailedRevisionID  string    `json:"failedRevisionId,omitempty"`
+	ReasonCode        string    `json:"reasonCode,omitempty"`
+	DriftCount        int       `json:"driftCount"`
+	ReportedAt        time.Time `json:"reportedAt"`
+}
+
+func newWorkerConfigViews(states []configrepo.WorkerState) []workerConfigView {
+	out := make([]workerConfigView, 0, len(states))
+	for _, st := range states {
+		out = append(out, workerConfigView{
+			ScopeID: tenant.FormatID(st.ScopeID), Kind: st.Kind, Status: st.Status,
+			AppliedRevisionID: tenant.FormatID(st.AppliedRevisionID), AppliedSeq: st.AppliedSeq,
+			FailedRevisionID: tenant.FormatID(st.FailedRevisionID), ReasonCode: st.ReasonCode,
+			DriftCount: st.DriftCount, ReportedAt: st.ReportedAt.UTC(),
+		})
+	}
+	return out
 }
 
 type workerList struct {
@@ -148,9 +180,27 @@ func (h *handler) listWorkers(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	// What each Worker says of the configuration, where there is a
+	// configuration store and the caller may read it.
+	var states map[tenant.ID][]configrepo.WorkerState
+	if h.config != nil && len(workers) > 0 {
+		ids := make([]tenant.ID, len(workers))
+		for i, worker := range workers {
+			ids[i] = worker.ID
+		}
+		states, err = h.config.WorkerStates(r.Context(), principalOf(r).Scope(), ids)
+		if err != nil && !errors.Is(err, authz.ErrForbidden) {
+			h.fail(w, r, err)
+			return
+		}
+	}
 	out := workerList{Items: make([]workerView, 0, len(workers)), NextCursor: encodeCursor(next)}
 	for _, worker := range workers {
-		out.Items = append(out.Items, newWorkerView(worker))
+		view := newWorkerView(worker)
+		if reported := states[worker.ID]; len(reported) > 0 {
+			view.Config = newWorkerConfigViews(reported)
+		}
+		out.Items = append(out.Items, view)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

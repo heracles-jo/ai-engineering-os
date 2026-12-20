@@ -109,6 +109,63 @@ func workerRouter(role string, policy authz.Policy) (http.Handler, *fakeWorkers,
 	return router, workers, &http.Cookie{Name: loopbackCookieName, Value: testToken}
 }
 
+// With a configuration store, each Worker of the list says where it
+// stands on the scopes the caller reaches.
+func TestListWorkersShowsConfiguration(t *testing.T) {
+	ids, workers, config := newFakeIdentity(), &fakeWorkers{}, &fakeConfig{}
+	ids.sessions[testToken] = ids.principal()
+	router := NewRouter(Options{Identity: ids, Tenants: newFakeTenants(), Workers: workers, Config: config, Policy: authz.RolePolicy{}})
+	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
+
+	rec := do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	var list workerList
+	decodeBody(t, rec.Body.Bytes(), &list)
+	want := []workerConfigView{
+		{ScopeID: testScopeID, Kind: "user", Status: "applied", AppliedRevisionID: testRevisionID, AppliedSeq: 2, DriftCount: 3, ReportedAt: configAt},
+		{ScopeID: tenant.FormatID(tenant.ID{0xc4}), Kind: "tenant", Status: "failed", FailedRevisionID: testParentID, ReasonCode: "signature.invalid", ReportedAt: configAt},
+	}
+	if len(list.Items) != 1 || !reflect.DeepEqual(list.Items[0].Config, want) {
+		t.Fatalf("config = %+v\nwant     %+v", list.Items, want)
+	}
+	// The states are read as the caller, never as anyone the request names.
+	if got := config.scopes[len(config.scopes)-1]; got != sessionScope {
+		t.Fatalf("the states were read as %+v", got)
+	}
+	// Only for the Workers of this page.
+	if len(config.workers) != 1 || config.workers[0] != mustID(testWorkerID) {
+		t.Fatalf("the states were read for %v", config.workers)
+	}
+	// Times are UTC, and a state the Worker has none of is left out, not null.
+	body := rec.Body.String()
+	if !strings.Contains(body, `"reportedAt":"2026-12-20T09:00:00Z"`) || strings.Contains(body, "null") ||
+		strings.Count(body, `"appliedRevisionId"`) != 1 || strings.Count(body, `"driftCount":0`) != 1 {
+		t.Fatalf("body = %s", body)
+	}
+
+	// A caller who may list Workers but not read configuration gets the
+	// list without it.
+	config.statesErr = authz.ErrForbidden
+	rec = do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"config"`) {
+		t.Fatalf("without the right to read configuration: %d %s", rec.Code, rec.Body)
+	}
+	// Anything else is a failure of the request, not an empty answer.
+	config.statesErr = errors.New("the database is away")
+	wantError(t, do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie}), http.StatusServiceUnavailable, "unavailable")
+
+	// No Worker, nothing to read.
+	config.statesErr = nil
+	workers.failWith = nil
+	before := len(config.calls)
+	wantError(t, do(router, request{method: http.MethodGet, path: "/v1/workers?limit=0", cookie: cookie}), http.StatusBadRequest, "invalid_request")
+	if len(config.calls) != before {
+		t.Fatal("the states were read for a request that was refused")
+	}
+}
+
 func decodeBody(t *testing.T, body []byte, dst any) {
 	t.Helper()
 	dec := json.NewDecoder(bytes.NewReader(body))

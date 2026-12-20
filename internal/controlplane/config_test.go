@@ -46,6 +46,29 @@ type fakeConfig struct {
 	// readErr is what reading the bundle ended with.
 	readErr error
 	next    tenant.ID
+	// statesErr is what reading the Workers' states ends with, and
+	// workers the Workers they were read for.
+	statesErr error
+	workers   []tenant.ID
+}
+
+// The states the fake has for the Worker the fake enrollment service
+// lists: one scope applied with a file changed there, one refused.
+func (f *fakeConfig) WorkerStates(_ context.Context, s tenant.Scope, workers []tenant.ID) (map[tenant.ID][]configrepo.WorkerState, error) {
+	f.calls, f.scopes, f.workers = append(f.calls, "WorkerStates"), append(f.scopes, s), workers
+	if f.statesErr != nil {
+		return nil, f.statesErr
+	}
+	at := configAt.In(time.FixedZone("KST", 9*3600))
+	return map[tenant.ID][]configrepo.WorkerState{
+		mustID(testWorkerID): {
+			{WorkerID: mustID(testWorkerID), ScopeID: mustID(testScopeID), Kind: configrepo.KindUser, Status: configrepo.StateApplied,
+				AppliedRevisionID: mustID(testRevisionID), AppliedSeq: 2, DriftCount: 3, ReportedAt: at},
+			{WorkerID: mustID(testWorkerID), ScopeID: tenant.ID{0xc4}, Kind: configrepo.KindTenant, Status: configrepo.StateFailed,
+				FailedRevisionID: mustID(testParentID), ReasonCode: "signature.invalid", ReportedAt: at},
+		},
+		{0x77}: {{WorkerID: tenant.ID{0x77}, ScopeID: mustID(testScopeID), Kind: configrepo.KindUser, Status: configrepo.StateApplied, ReportedAt: at}},
+	}, nil
 }
 
 func (f *fakeConfig) revision() configrepo.Revision {

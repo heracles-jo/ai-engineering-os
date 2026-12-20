@@ -1,0 +1,12 @@
+environment: Linux aarch64 git version 2.47.3 1000 
+configsync unit x3: exit=0  PASS
+worker unit x3 (two Workers over the real gateway): exit=0  PASS
+gateway unit x3: exit=0  PASS
+cmd/worker unit x3: exit=0  PASS
+configspec unit x3: exit=0  PASS
+controlplane unit x5: exit=0  PASS
+configrepo integration, the Worker's part x3: exit=0  PASS
+configrepo integration, all x1: exit=0  PASS
+tenant integration x1: exit=0  PASS
+controlplane integration x1: exit=0  PASS
+done

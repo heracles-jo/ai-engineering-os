@@ -1,0 +1,384 @@
+package worker
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
+)
+
+// configStore is the Control Plane's configuration store as the gateway
+// sees it: two scopes whose revisions are real commits with real
+// signatures. It records who asked and what the Workers said.
+type configStore struct {
+	t      *testing.T
+	author *spectest.Author
+
+	mu      sync.Mutex
+	scopes  []configrepo.Scope
+	packs   map[string][]byte
+	n       int
+	lists   int
+	fetches []string
+	peers   map[configrepo.WorkerPeer]bool
+	states  []configrepo.WorkerState
+	// by is the certificate each state came with, in the same order.
+	by [][32]byte
+}
+
+func newConfigStore(t *testing.T) *configStore {
+	return &configStore{
+		t: t, author: spectest.NewAuthor(t), packs: map[string][]byte{}, peers: map[configrepo.WorkerPeer]bool{},
+		scopes: []configrepo.Scope{
+			{ID: tenant.ID{0xa1, 15: 1}, Kind: configrepo.KindUser},
+			{ID: tenant.ID{0xa1, 15: 2}, Kind: configrepo.KindTenant},
+		},
+	}
+}
+
+// publish makes files the next revision of the scope of kind.
+func (c *configStore) publish(kind string, files map[string]string) configrepo.Revision {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.scopes {
+		sc := &c.scopes[i]
+		if sc.Kind != kind {
+			continue
+		}
+		parent, rev := "", configrepo.Revision{TenantID: testTenant, ScopeID: sc.ID, Seq: 1, PolicyVersion: configspec.PolicyVersion, KeyID: c.author.KeyID}
+		if sc.Head != nil {
+			parent, rev.Seq, rev.ParentID = sc.Head.GitCommit, sc.Head.Seq+1, sc.Head.ID
+		}
+		c.n++
+		rev.ID = tenant.ID{0xb2, 15: byte(c.n)}
+		commit, hash := c.author.Commit(parent, files)
+		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
+		rev.Signature = c.author.Sign(configspec.Record{
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), RevisionID: tenant.FormatID(rev.ID),
+			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
+		})
+		c.packs[commit] = c.author.Pack(commit)
+		sc.Head = &rev
+		return rev
+	}
+	c.t.Fatalf("no scope of kind %s", kind)
+	return configrepo.Revision{}
+}
+
+func (c *configStore) WorkerScopes(_ context.Context, p configrepo.WorkerPeer) ([]configrepo.Scope, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lists++
+	c.peers[p] = true
+	out := make([]configrepo.Scope, len(c.scopes))
+	for i, sc := range c.scopes {
+		out[i] = sc
+		if sc.Head != nil {
+			head := *sc.Head
+			out[i].Head = &head
+		}
+	}
+	return out, nil
+}
+
+func (c *configStore) SigningKeys() map[string]ed25519.PublicKey {
+	return map[string]ed25519.PublicKey{c.author.KeyID: c.author.Public()}
+}
+
+func (c *configStore) WorkerPack(_ context.Context, p configrepo.WorkerPeer, _ tenant.ID, commit string) ([]byte, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fetches = append(c.fetches, commit)
+	c.peers[p] = true
+	pack, ok := c.packs[commit]
+	if !ok {
+		return nil, configrepo.ErrUnknownCommit
+	}
+	return pack, nil
+}
+
+func (c *configStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.peers[p] = true
+	c.states, c.by = append(c.states, st), append(c.by, p.Fingerprint)
+	return nil
+}
+
+// saidBy returns how many Workers, told apart by their certificates,
+// reported a state that matches.
+func (c *configStore) saidBy(match func(configrepo.WorkerState) bool) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	who := map[[32]byte]bool{}
+	for i, st := range c.states {
+		if match(st) {
+			who[c.by[i]] = true
+		}
+	}
+	return len(who)
+}
+
+// said reports whether a Worker reported st, the newest report first.
+func (c *configStore) said(match func(configrepo.WorkerState) bool) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := len(c.states) - 1; i >= 0; i-- {
+		if match(c.states[i]) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *configStore) counts() (lists, fetches, reports int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lists, len(c.fetches), len(c.states)
+}
+
+func holds(dir, rel, content string) func() bool {
+	return func() bool {
+		raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+		return err == nil && string(raw) == content
+	}
+}
+
+func gone(dir, rel string) func() bool {
+	return func() bool {
+		_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel)))
+		return errors.Is(err, os.ErrNotExist)
+	}
+}
+
+func followOptions(syncDir string) func(*RunOptions) {
+	return func(o *RunOptions) { o.SyncDir, o.SyncInterval = syncDir, 30*time.Millisecond }
+}
+
+// AT-008: two Workers of one member, each with its own directory, come to
+// the same revision, over the real gateway with their own certificates.
+func TestRunFollowsConfiguration(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	mine := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":1}\n", "notes.md": "v1\n"})
+	ours := store.publish(configrepo.KindTenant, map[string]string{"team.md": "v1\n"})
+
+	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
+	first := start(t, p.enroll(), followOptions(laptop))
+	second := start(t, p.enroll(), followOptions(desktop))
+	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
+		waitFor(t, name+" to apply the personal scope", holds(dir, "personal/claude/settings.json", "{\"a\":1}\n"))
+		waitFor(t, name+" to apply the rest of it", holds(dir, "personal/notes.md", "v1\n"))
+		waitFor(t, name+" to apply the shared scope", holds(dir, "shared/team.md", "v1\n"))
+	}
+	// Each of the two Workers reports for itself.
+	applied := func(rev configrepo.Revision) func() bool {
+		return func() bool {
+			return store.saidBy(func(st configrepo.WorkerState) bool {
+				return st.ScopeID == rev.ScopeID && st.AppliedRevisionID == rev.ID && st.Status == configrepo.StateApplied && st.WorkerID == testWorker
+			}) == 2
+		}
+	}
+	waitFor(t, "both reports of the personal scope", applied(mine))
+	waitFor(t, "both reports of the shared scope", applied(ours))
+
+	// A new revision reaches both: one file changed, one removed, one new.
+	next := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":2}\n", "agents/review.md": "new\n"})
+	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
+		waitFor(t, name+" to change a file", holds(dir, "personal/claude/settings.json", "{\"a\":2}\n"))
+		waitFor(t, name+" to write a new file", holds(dir, "personal/agents/review.md", "new\n"))
+		waitFor(t, name+" to remove a file", gone(dir, "personal/notes.md"))
+	}
+	waitFor(t, "a report of the new revision", applied(next))
+	first.stillRunning()
+	second.stillRunning()
+
+	// The gateway named each caller by its certificate: the tenant and
+	// Worker of the registry, and two fingerprints for two Workers.
+	store.mu.Lock()
+	fingerprints := map[[32]byte]bool{}
+	for peer := range store.peers {
+		if peer.TenantID != testTenant || peer.WorkerID != testWorker {
+			t.Errorf("the store was asked as %+v", peer)
+		}
+		fingerprints[peer.Fingerprint] = true
+	}
+	store.mu.Unlock()
+	if len(fingerprints) != 2 {
+		t.Errorf("the store saw %d certificates for two Workers", len(fingerprints))
+	}
+	// A file changed on one PC stays changed there and is counted; the
+	// other PC is not touched by it.
+	if err := os.WriteFile(filepath.Join(laptop, "personal", "agents", "review.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == next.ScopeID && st.DriftCount == 1 }
+	waitFor(t, "the changed file to be reported", func() bool { return store.saidBy(changed) == 1 })
+	last := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":3}\n", "agents/review.md": "newer\n"})
+	waitFor(t, "the desktop to follow", holds(desktop, "personal/agents/review.md", "newer\n"))
+	waitFor(t, "the laptop to follow the rest", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
+	waitFor(t, "both reports of the last revision", applied(last))
+	if n := store.saidBy(changed); n != 1 {
+		t.Fatalf("%d Workers reported a changed file; one has one", n)
+	}
+	if !holds(laptop, "personal/agents/review.md", "edited on the laptop\n")() {
+		t.Fatal("the file changed on the laptop was replaced")
+	}
+
+	// A Worker that is stopped stops following.
+	first.stop()
+	second.stop()
+	lists, _, _ := store.counts()
+	store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":4}\n"})
+	time.Sleep(200 * time.Millisecond)
+	if after, _, _ := store.counts(); after != lists {
+		t.Fatalf("a stopped Worker asked %d more times", after-lists)
+	}
+	if !holds(desktop, "personal/claude/settings.json", "{\"a\":3}\n")() {
+		t.Fatal("a stopped Worker applied a revision")
+	}
+}
+
+// A Worker whose certificate is no longer accepted stops following with
+// its stream: it applies nothing that is published after.
+func TestRunStopsFollowingWhenRevoked(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	dir := filepath.Join(t.TempDir(), "sync")
+	r := start(t, p.enroll(), followOptions(dir))
+	waitFor(t, "the first revision", holds(dir, "personal/notes.md", "v1\n"))
+	p.reg.set(func(f *fakeRegistry) { f.verifyErr = rejected("it is revoked") })
+	if err := r.wait(); !errors.Is(err, ErrRefused) {
+		t.Fatalf("Run after revocation: %v", err)
+	}
+	lists, fetches, _ := store.counts()
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v2\n"})
+	time.Sleep(200 * time.Millisecond)
+	if after, fetched, _ := store.counts(); after != lists || fetched != fetches {
+		t.Fatal("the store was asked for a Worker whose certificate is refused")
+	}
+	if !holds(dir, "personal/notes.md", "v1\n")() {
+		t.Fatal("a revoked Worker applied a revision")
+	}
+}
+
+// Following survives a connection that breaks: the next stream follows on
+// from the record.
+func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	dir := filepath.Join(t.TempDir(), "sync")
+	r := start(t, p.enroll(), followOptions(dir))
+	waitFor(t, "the first revision", holds(dir, "personal/notes.md", "v1\n"))
+	p.stop()
+	waitFor(t, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") >= 1 })
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v2\n"})
+	p.serveSame()
+	waitFor(t, "the revision published meanwhile", holds(dir, "personal/notes.md", "v2\n"))
+	_, fetches, _ := store.counts()
+	if fetches != 2 {
+		t.Errorf("fetched %d times for two revisions", fetches)
+	}
+	r.stop()
+}
+
+// Without --sync-dir nothing is asked; with it but without a store, git,
+// or a usable directory the Worker says so and stays connected.
+func TestRunWithoutConfiguration(t *testing.T) {
+	t.Run("no directory given", func(t *testing.T) {
+		store := newConfigStore(t)
+		p := startConfigPlane(t, store)
+		store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+		r := start(t, p.enroll(), nil)
+		waitFor(t, "three heartbeats", func() bool { _, _, beats, _ := p.reg.counts(); return beats >= 3 })
+		if lists, _, _ := store.counts(); lists != 0 {
+			t.Fatal("a Worker that follows nothing asked for configuration")
+		}
+		r.stop()
+		if strings.Contains(r.logs.String(), "configuration") {
+			t.Fatalf("a Worker that was given no directory spoke of configuration:\n%s", r.logs)
+		}
+	})
+	t.Run("a Control Plane with no store", func(t *testing.T) {
+		p := startPlane(t)
+		dir := filepath.Join(t.TempDir(), "sync")
+		r := start(t, p.enroll(), followOptions(dir))
+		waitFor(t, "the Worker to say so", func() bool { return strings.Contains(r.logs.String(), "has no configuration store") })
+		_, _, beats, _ := p.reg.counts()
+		waitFor(t, "more heartbeats", func() bool { _, _, now, _ := p.reg.counts(); return now >= beats+2 })
+		r.stillRunning()
+		r.stop()
+	})
+	t.Run("a directory that is a link", func(t *testing.T) {
+		store := newConfigStore(t)
+		p := startConfigPlane(t, store)
+		store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+		real, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
+		if err := os.Symlink(real, link); err != nil {
+			t.Skip("no symbolic links here")
+		}
+		r := start(t, p.enroll(), followOptions(link))
+		waitFor(t, "the Worker to say so", func() bool { return strings.Contains(r.logs.String(), "configuration is not followed") })
+		_, _, beats, _ := p.reg.counts()
+		waitFor(t, "more heartbeats", func() bool { _, _, now, _ := p.reg.counts(); return now >= beats+2 })
+		if entries, err := os.ReadDir(real); err != nil || len(entries) != 0 {
+			t.Fatalf("something was written behind the link: %v, %v", entries, err)
+		}
+		r.stop()
+	})
+	t.Run("no git", func(t *testing.T) {
+		store := newConfigStore(t)
+		p := startConfigPlane(t, store)
+		store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+		state := p.enroll()
+		dir := filepath.Join(t.TempDir(), "sync")
+		t.Setenv("PATH", t.TempDir())
+		r := start(t, state, followOptions(dir))
+		waitFor(t, "the Worker to say so", func() bool { return strings.Contains(r.logs.String(), "git is not installed") })
+		_, _, beats, _ := p.reg.counts()
+		waitFor(t, "more heartbeats", func() bool { _, _, now, _ := p.reg.counts(); return now >= beats+2 })
+		if lists, _, _ := store.counts(); lists != 0 {
+			t.Fatal("a Worker without git asked for configuration")
+		}
+		r.stillRunning()
+		r.stop()
+	})
+}
+
+// The record of what was applied is readable without the Control Plane.
+func TestConfigurationStatus(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	store.publish(configrepo.KindUser, map[string]string{"a.md": "a\n", "b.md": "b\n"})
+	state, dir := p.enroll(), filepath.Join(t.TempDir(), "sync")
+	if got, err := configsync.ReadStatus(state); err != nil || len(got) != 0 {
+		t.Fatalf("before anything was followed: %v, %v", got, err)
+	}
+	r := start(t, state, followOptions(dir))
+	waitFor(t, "the revision", holds(dir, "personal/b.md", "b\n"))
+	waitFor(t, "the record", func() bool {
+		got, err := configsync.ReadStatus(state)
+		// The shared scope has no revision, so there is no record of it.
+		return err == nil && len(got) == 1 && got[0].Name == "personal" && got[0].Seq == 1 && got[0].Files == 2 && got[0].Drift == 0
+	})
+	r.stop()
+	// The log names no file and holds nothing of a file.
+	if logs := r.logs.String(); strings.Contains(logs, "a.md") || !strings.Contains(logs, "a revision was applied") {
+		t.Errorf("the log:\n%s", logs)
+	}
+}

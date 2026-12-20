@@ -1,15 +1,46 @@
-# 인계 — 2026-12-20, P1-002 검토 대기
+# 인계 — 2026-12-20, P1-003A 검토 대기
 
 ## 지금 상태
-- main은 `a9a578e`(PR #13). main의 CI run 50519437281은 success다.
-- **P1-002** (Git 버전 저장소와 manifest CAS): branch `agent/P1-002-1`, worktree `.claude/worktrees/P1-002-1`, base `a9a578e`. **IN_REVIEW**([PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)). [ADR-014](../docs/adr/ADR-014.md)는 **제안** 상태이고 사용자 승인이 필요하다. **merge는 사용자의 명시 승인 뒤에만 한다.**
+- main은 `879f753`(PR #14). main의 CI run 50543947761은 success다.
+- **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
+- **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **IN_REVIEW.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15), branch `agent/P1-003-1`, worktree `.claude/worktrees/P1-003-1`, base `879f753`. [ADR-015](../docs/adr/ADR-015.md)는 "제안"이다. **사용자가 ADR-015와 PR을 승인해야 merge한다. merge는 명시 승인 뒤에만 한다.**
+- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): TODO. P1-003A 승인 뒤에 시작한다.
+- 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
 - **P1-001B** (Worker mTLS stream과 heartbeat): **DONE.** [PR #12](https://github.com/heracles-jo/ai-engineering-os/pull/12), [ADR-013](../docs/adr/ADR-013.md) 승인. merge 뒤 main CI를 실패시킨 test는 [PR #13](https://github.com/heracles-jo/ai-engineering-os/pull/13)에서 고쳤다(사용자 승인으로 merge).
 - 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-002 (IN_REVIEW)
+## P1-003A (IN_REVIEW)
+- 무엇이 생겼나: **Worker가 설정을 따른다.** `aeos-worker run --sync-dir <dir>`로 띄우면 stream이 붙어 있는 동안 15초(±20%)마다 gateway의 새 gRPC service `engineering.worker.v1.WorkerConfig`에 묻는다: `ListConfig`(따를 scope들의 서명된 head와 서명 public key), `FetchConfig`(한 revision 전체의 Git pack, 256 KiB 조각의 stream), `ReportConfig`(적용 결과). Worker는 받은 것을 스스로 검증하고 `<dir>/personal`·`<dir>/shared`에 전부 아니면 전무로 놓는다. Control Plane은 보고를 `worker_config_states`에 적고 `listWorkers`의 `config`로 보여 준다(OpenAPI 0.8.0). 화면은 없다(P1-004A).
+- 추가: `api/protobuf/engineering/worker/v1/config.proto`와 생성 code, `internal/configspec/`(서버와 Worker가 같이 쓰는 규칙: 서명 대상, 경로·mode·크기, manifest, pack 검사. `internal/configrepo`에서 옮겼다), `internal/gitexec/`(git 실행: 인자 배열, 새 환경, hook 없음. 같은 곳에서 옮겼다), `internal/worker/configsync/`(Worker 쪽 전부: `sync.go` 판단, `repo.go` Worker의 bare 저장소, `apply.go` 계획·준비·놓기·되돌리기, `ledger.go` 장부와 journal, `lock_unix.go`), `internal/worker/config.go`(gateway client), `internal/gateway/config.go`(service), `internal/configrepo/worker.go`(Worker의 권한으로 읽기와 상태 기록), `db/migrations/00007_worker_config_states.sql`, [ADR-015](../docs/adr/ADR-015.md).
+- 수정: `internal/gateway/server.go`(설정 호출의 시한), `internal/worker/client.go`·`cmd/worker/main.go`(`--sync-dir`, `status`가 설정 상태를 보여 준다), `internal/controlplane/workers.go`·`api/openapi/openapi.yaml`(`Worker.config`), `cmd/controlplane/main.go`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-32~T-35, 열린 위험 28~32), `docs/runbooks/RECOVERY.md`("Worker의 설정 동기화").
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-003A/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=Asia/Seoul`과 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0.
+  - 변형 검사: 87개 중 86개를 test가 검출(1개는 같은 것을 다른 확인이 잡는 중복 검사).
+  - 실제 binary smoke: 통과. Worker 둘이 revision 7개를 거치며 byte 단위로 같은 파일에 이른다, 고친 파일은 남는다, link는 따라가지 않는다, kill -9 뒤 따라잡는다, DB에서 바꾼 head는 `revision.replaced`·`signature.invalid`로 거부된다, 폐기된 Worker는 받지 못한다.
+  - Linux container(Debian 13, git 2.47.3, uid 1000)에서 테스트 binary: 통과.
+  - PR #15의 CI run 50559208636(commit `085e8dd`): Linux amd64(`make check`, `make test-integration`, `make contract-breaking`)와 macOS arm64(`make go-check`) 모두 success. 이 기록을 더한 commit은 문서만 바꾼다.
+- 찾은 결함: 같은 세션의 reviewer agent가 13건(high 1: 받지 않는 `FetchConfig` 30개로 gateway가 582 MiB를 쥔다). 8건을 고쳤고, 1건은 일부만, 4건은 ADR-015의 한계로 적었다. **reviewer agent는 같은 세션이 띄운 것이고 독립 검토가 아니다.**
+- **승인받을 것** (ADR-015 "승인받는 것" 5개): Worker가 주인의 권한으로 읽는 것과 gateway의 `WorkerConfig` service, Worker의 검증 규칙·사유 code·거부를 기억하는 방식(1시간 뒤 다시 본다), 적용 규칙(내용으로 판단, 사람이 고친 파일은 그대로, 실패하면 되돌림), migration 00007과 OpenAPI 0.8.0, 한계(특히 6번 scope 종류가 서명에 없음, 7번 한 sync directory에 두 Worker, 13번).
+- 미검증: **실제 두 PC**(smoke는 한 PC에서 directory를 나눈 Worker 셋), 실제 Keychain, 실제 홈 directory, Linux host의 실제 binary, Windows, 같은 state directory의 실제 두 process, 큰 revision과 많은 Worker, 적대적인 delta pack과 Worker의 pack 검사 한도, 독립 검토.
+- 실패한 것: 없다. 변형 하나("준비한 파일을 쓰고 나서 다시 읽는 것"을 뺀 것)는 test가 검출하지 못한다: 놓기 직전의 확인과 놓은 뒤의 확인이 같은 것을 잡기 때문이다. code는 그대로 두었다.
+
+## 다음 task(P1-003B)를 시작할 때 알아야 할 것
+- P1-003B는 **ADR-015와 PR이 승인된 뒤** 시작한다. 범위: PC에서 고친 것을 감지해 올리기, 개인 scope는 충돌이 없으면 자동 게시(공용 scope는 Worker가 게시하지 않는다: 사용자 결정), 3-way merge와 충돌 객체, 삭제 tombstone, 변경 순서 역전과 offline.
+- 정해야 하는 것(사용자 결정이 필요할 수 있다): Worker가 mTLS로 올리는 길(지금 올리기는 세션 cookie의 REST뿐이다: `WorkerConfig`에 RPC를 더할지), Worker가 만든 commit의 서버 쪽 검사(지금의 bundle 검사를 pack에도 쓸 수 있다), 충돌 객체의 계약과 저장 위치, tombstone의 형태와 보존 기간, "다름"인 파일 중 무엇을 올릴 변경으로 볼지(지금은 sync directory의 플랫폼이 넣지 않은 파일은 세지도 않는다), scope 종류를 서명에 넣을지(ADR-015 한계 6번: 서명 형식을 바꾸는 일이라 key id나 서명 version이 필요하다).
+- Worker 쪽 구조: `configsync.Syncer.Once`가 한 번의 look이다(lock → scope마다 `advance`: journal 복구 → head 판단 → 받기 → 검증 → `apply` → 보고). 판단의 근거는 `statement`(head의 모든 필드 + key + build의 policy version)이고 거부는 그것으로 기억한다. 파일은 `os.Root`로만 연다. **`look`이 파일의 지금 상태를 분류하는 유일한 곳이다**(없음·같음·다름·안전하지 않음): 올릴 변경을 찾는 것도 여기서 시작하면 된다.
+- 장부(`state.json`)의 `Files`는 "플랫폼이 넣은 내용의 hash"다. 사람이 고친 파일은 장부에 옛 hash로 남고 `drift`로 세어진다. revision에서 빠진 파일을 사람이 고쳤으면 장부에서 빠지고 파일은 남는다(그때부터 플랫폼의 파일이 아니다).
+- gateway의 설정 호출은 2분 시한이 있고(`configCallTimeout`), pack은 동시에 4개·인증서 하나에 1개다. 올리기 RPC를 더하면 같은 틀(`handler`의 `callLimit`)에 넣는다. **gateway는 gRPC를 `net/http`로 받는다**: handler가 끝나도 막힌 `Send`는 풀리지 않는다. 시한은 `http.ResponseController`의 deadline으로만 걸린다.
+- WSS fallback(P1-001C)은 `WorkerConfig`의 RPC도 같이 날라야 한다. P1-001D(재접속 replay, 인증서 갱신)는 P1-003B 뒤다.
+- 테스트 도구: `internal/configspec/spectest`(실제 git으로 revision·pack을 만든다: `PackWithTag`, `PackWithout`, `CommitWithoutAuthor` 등), `internal/worker/configsync/helpers_test.go`의 `plane`(가짜 Control Plane: 서명, head, 실패 주입, `fetchHangs`)과 `env`, `internal/worker/config_test.go`(실제 gateway에 Worker 둘).
+- `internal/worker/configsync` 통합 성격의 단위 테스트가 git을 많이 부른다(49초쯤). `internal/configrepo` 통합 테스트는 2분 남짓이다.
+- 변형 검사 script와 smoke script는 저장소에 없다(scratchpad에 있었고 재부팅하면 사라진다). smoke의 단계는 증거 README에 적었다.
+
+## P1-002 (DONE)
 - 무엇이 생겼나: Control Plane의 **설정 저장소**. 로그인한 구성원이 git commit 하나를 Git bundle로 올리면(`uploadConfigBundle`) 서버가 저장소 밖에서 검사하고, 통과한 commit을 compare-and-swap으로 게시한다(`publishConfig`). 게시된 revision은 scope마다 1, 2, 3…으로만 쌓이고 Ed25519로 서명된다. `listConfigScopes`, `listRevisions`. OpenAPI 0.7.0, 구현된 operation 18개.
 - 추가: `internal/configrepo/`(`git.go` git 실행, `pack.go` pack을 git보다 먼저 읽는 검사, `policy.go` 경로·내용 규칙, `manifest.go`, `scan.go` gitleaks, `signing.go` 서명 key, `store.go` 저장소·격리·staging, `service.go` scope·권한·CAS·감사), `db/migrations/00006_config_revisions.sql`, `internal/controlplane/config.go`, [ADR-014](../docs/adr/ADR-014.md).
 - 수정: `cmd/controlplane/main.go`(`config init`·`rotate-key`·`show-key`, `serve --config-dir`/`AEOS_CONFIG_DIR`), `internal/controlplane/auth.go`·`router.go`(route, 올리기의 body 제한, 오류 대응), `internal/authz`(action 셋), `api/openapi/openapi.yaml`, `api/contract_test.go`(**`uploadConfigBundle`을 `Idempotency-Key` 규칙의 예외로**), `mise.toml`(gitleaks 8.30.1).
@@ -26,8 +57,8 @@
 - 미검증: 두 PC, 실제 Linux host의 서버 binary, gitleaks 규칙 우회, 아주 큰 저장소, 독립 검토.
 - 실패한 것: Linux container에서 `internal/tenant` 통합 테스트를 `-test.count=2`로 돌리면 실패한다. 그 package가 process마다 DB 하나를 같이 써서 생기는 일이고(이전 task부터), 한 번 실행은 통과한다. 고치지 않았다.
 
-## 다음 task(P1-003)를 시작할 때 알아야 할 것
-- 다음은 P1-003(Worker 원자적 설정 적용, 충돌, rollback)이다. **P1-002의 PR과 ADR-014가 승인된 뒤에** 시작한다. P1-001D(재접속 replay, 인증서 갱신)는 그 뒤다.
+## P1-003을 시작할 때 적어 둔 것 (지난 것)
+- 다음은 P1-003(Worker 원자적 설정 적용, 충돌, rollback)이다. P1-002의 PR과 ADR-014는 승인되었다. P1-001D(재접속 replay, 인증서 갱신)는 그 뒤다.
 - P1-003이 정해야 하는 것(사용자 결정이 필요할 수 있다): revision의 내용을 Worker가 어떻게 받는가(bundle을 내려받는 REST operation인가, gateway stream인가), Worker가 mTLS로 올리는 길(지금 올리기는 세션 cookie만 받는다), 서명 public key를 Worker에 전하는 길, 개인 scope와 공용 scope를 한 PC에서 겹치는 순서, 충돌 객체의 계약, tombstone, rollback.
 - Worker는 revision을 받으면 **서명을 검증하고 서버의 목록과 대조해야 한다.** 서버는 읽을 때 서명을 검증하지 않고, SQL로 넣은 가짜 행을 걸러 내지 않는다(ADR-014 한계 3·4번).
 - client가 지켜야 하는 것: commit 하나(부모는 head 하나), `.aeos/manifest.json`(이름 철자 그대로, 한 번씩), 파일은 `100644`와 UTF-8 text, 경로는 `[A-Za-z0-9._-]`, 빈 directory 없음, tag 없음. 규칙 전체는 ADR-014 결정 4와 `api/CONTRACTS.md` "설정 저장소". manifest는 `configrepo.BuildManifest`가 만든다(Worker가 그대로 쓸 수 있다).

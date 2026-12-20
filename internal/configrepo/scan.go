@@ -98,7 +98,9 @@ func (g *gitleaks) scan(ctx context.Context, dir string) ([]finding, error) {
 	cmd.Env = []string{"PATH=" + filepath.Dir(g.path), "LC_ALL=C", "HOME=" + g.ignoreDir}
 	cmd.Dir = g.ignoreDir
 	cmd.WaitDelay = time.Second
-	cmd.Stderr = &capped{limit: gitStderrLimit, quiet: true}
+	// What gitleaks says on its standard error is not read: it may repeat
+	// what it found.
+	cmd.Stderr = io.Discard
 	report, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrScanner, err)

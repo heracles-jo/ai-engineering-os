@@ -138,6 +138,24 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	}
 	// The page above was cut short, so it carries the optional nextCursor.
 	fake.sessions[testToken] = fake.principal()
+	// The list of Workers carries what each says of the configuration,
+	// applied and refused, and that too is as the contract has it.
+	states := do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie})
+	if !strings.Contains(states.Body.String(), `"reasonCode":"signature.invalid"`) || !strings.Contains(states.Body.String(), `"appliedSeq":2`) {
+		t.Fatalf("the list of Workers carries no configuration state: %s", states.Body)
+	}
+	if err := validate(t, compiler, "WorkerList", states.Body.Bytes()); err != nil {
+		t.Errorf("a Worker with configuration states does not match WorkerList: %v\n%s", err, states.Body)
+	}
+	for name, bad := range map[string]string{
+		"a status the contract does not have": `{"scopeId":"` + testScopeID + `","kind":"user","status":"pending","driftCount":0,"reportedAt":"2026-12-20T09:00:00Z"}`,
+		"a reason that is not a code":         `{"scopeId":"` + testScopeID + `","kind":"user","status":"failed","reasonCode":"open /home/alice/x: denied","driftCount":0,"reportedAt":"2026-12-20T09:00:00Z"}`,
+		"no count of changed files":           `{"scopeId":"` + testScopeID + `","kind":"user","status":"applied","reportedAt":"2026-12-20T09:00:00Z"}`,
+	} {
+		if err := validate(t, compiler, "WorkerConfigState", []byte(bad)); err == nil {
+			t.Errorf("the contract accepts %s", name)
+		}
+	}
 	for name, failure := range map[string]error{
 		"403": authz.ErrForbidden, "404": tenant.ErrNotFound, "409 name": tenant.ErrNameTaken, "409 key": tenant.ErrKeyReused,
 		"400": &tenant.InputError{Field: "name", Reason: "must be 1 to 200 characters"},

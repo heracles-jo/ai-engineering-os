@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
@@ -169,7 +170,9 @@ func (f *fakeRegistry) VerifyPeer(_ context.Context, cert *x509.Certificate) (en
 	if f.verifyErr != nil {
 		return enrollment.Peer{}, f.verifyErr
 	}
-	return enrollment.Peer{Identity: enrollment.Identity{TenantID: testTenant, WorkerID: testWorker}, NotAfter: cert.NotAfter}, nil
+	return enrollment.Peer{
+		Identity: enrollment.Identity{TenantID: testTenant, WorkerID: testWorker}, Fingerprint: sha256.Sum256(cert.Raw), NotAfter: cert.NotAfter,
+	}, nil
 }
 
 func (f *fakeRegistry) OpenSession(_ context.Context, _ enrollment.Peer, h enrollment.Hello) (int64, error) {
@@ -206,6 +209,8 @@ type plane struct {
 
 	// script, when set, serves the stream in place of the gateway.
 	script workerv1.WorkerGatewayServer
+	// config, when set, is the gateway's configuration store.
+	config gateway.Config
 
 	mu       sync.Mutex
 	srv      *http.Server
@@ -297,7 +302,13 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // so that Workers trust it by p.pin.
 func startPlane(t *testing.T) *plane {
 	t.Helper()
-	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca")}
+	return startConfigPlane(t, nil)
+}
+
+// startConfigPlane runs a Control Plane with a configuration store.
+func startConfigPlane(t *testing.T, config gateway.Config) *plane {
+	t.Helper()
+	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), config: config}
 	if err := keyfile.MakeDir(p.dir); err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +375,9 @@ func (p *plane) serve(id *gateway.Identity) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	gw, err := gateway.New(gateway.Options{Registry: p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond})
+	gw, err := gateway.New(gateway.Options{
+		Registry: p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
+	})
 	if err != nil {
 		p.t.Fatal(err)
 	}

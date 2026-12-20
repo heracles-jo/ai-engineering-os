@@ -6,28 +6,29 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // PolicyVersion names the rules below. A manifest states the version it
 // was written for, and a revision records the version it was accepted
 // under. Any change to what is accepted is a new version.
-const PolicyVersion = "1"
+const PolicyVersion = configspec.PolicyVersion
 
 // ManifestPath is where a commit carries its manifest.
-const ManifestPath = ".aeos/manifest.json"
+const ManifestPath = configspec.ManifestPath
 
 // MaxBundleBytes is the largest bundle an upload may be.
 const MaxBundleBytes = 16 << 20
 
 // Limits of one revision (ADR-014).
 const (
-	maxFileBytes   = 1 << 20
-	maxFiles       = 2000
-	maxTotalBytes  = 16 << 20
+	maxFileBytes   = configspec.MaxFileBytes
+	maxFiles       = configspec.MaxFiles
+	maxTotalBytes  = configspec.MaxTotalBytes
 	maxBundleBytes = MaxBundleBytes
-	maxPathBytes   = 400
-	maxSegment     = 100
-	maxDepth       = 16
+	maxSegment     = configspec.MaxSegment
+	maxDepth       = configspec.MaxDepth
 	maxCommitBytes = 8 << 10
 	// MaxViolations is how many violations a rejection reports.
 	MaxViolations = 50
@@ -111,118 +112,15 @@ func printable(path string) string {
 	return string(out)
 }
 
-func pathChar(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-'
-}
+func pathChar(c byte) bool { return configspec.PathChar(c) }
 
-var (
-	// Names Windows keeps for devices, with or without an extension.
-	reservedNames = map[string]bool{
-		"CON": true, "PRN": true, "AUX": true, "NUL": true,
-		"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true, "COM6": true, "COM7": true, "COM8": true, "COM9": true,
-		"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true, "LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
-	}
-	// Files that hold a credential by name. auth.json is the Codex CLI's
-	// plain-text token file (docs/CLI_CAPABILITY_MATRIX.md).
-	secretNames      = map[string]bool{"auth.json": true, "credentials.json": true, "oauth_creds.json": true}
-	secretPrefixes   = []string{"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"}
-	secretExtensions = []string{".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"}
-	// Where the AI tools keep what was said in a session.
-	sessionDirs  = map[string]bool{"sessions": true, "transcripts": true}
-	sessionFiles = map[string]bool{"history.jsonl": true}
-)
-
-// checkPath returns the rule a path breaks, or "".
-func checkPath(path string) string {
-	if path == "" || len(path) > maxPathBytes {
-		return "path.length"
-	}
-	segments := strings.Split(path, "/")
-	if len(segments) > maxDepth {
-		return "path.depth"
-	}
-	for i, seg := range segments {
-		last := i == len(segments)-1
-		if seg == "" {
-			return "path.charset"
-		}
-		if len(seg) > maxSegment {
-			return "path.length"
-		}
-		for j := 0; j < len(seg); j++ {
-			if !pathChar(seg[j]) {
-				return "path.charset"
-			}
-		}
-		if seg[0] == '.' {
-			// The one hidden name is the platform's own directory, and
-			// the manifest is the one thing in it.
-			if path != ManifestPath {
-				return "path.hidden"
-			}
-			continue
-		}
-		if seg[len(seg)-1] == '.' {
-			return "path.reserved"
-		}
-		stem, _, _ := strings.Cut(seg, ".")
-		if reservedNames[strings.ToUpper(stem)] {
-			return "path.reserved"
-		}
-		lower := strings.ToLower(seg)
-		if !last {
-			if sessionDirs[lower] {
-				return "path.session"
-			}
-			continue
-		}
-		if sessionFiles[lower] {
-			return "path.session"
-		}
-		if secretNames[lower] {
-			return "path.secret_name"
-		}
-		for _, p := range secretPrefixes {
-			if strings.HasPrefix(lower, p) {
-				return "path.secret_name"
-			}
-		}
-		for _, ext := range secretExtensions {
-			if strings.HasSuffix(lower, ext) {
-				return "path.secret_name"
-			}
-		}
-	}
-	return ""
-}
+// checkPath returns the rule a path breaks, or "". The rules are in
+// configspec: a Worker applies the same ones (ADR-015).
+func checkPath(path string) string { return configspec.CheckPath(path) }
 
 // caseConflicts returns the paths that collide with an earlier one on a
-// file system that ignores case: two files, two directories, or a file and
-// a directory whose names differ in case only. paths must be sorted.
-func caseConflicts(paths []string) []string {
-	spelling := map[string]string{} // lower-case name -> the spelling first seen
-	isDir := map[string]bool{}
-	var out []string
-	note := func(name string, dir bool, path string) {
-		lower := strings.ToLower(name)
-		seen, ok := spelling[lower]
-		switch {
-		case !ok:
-			spelling[lower], isDir[lower] = name, dir
-		case seen != name || isDir[lower] != dir:
-			out = append(out, path)
-		}
-	}
-	for _, path := range paths {
-		for i := 0; i < len(path); i++ {
-			if path[i] == '/' {
-				note(path[:i], true, path)
-			}
-		}
-		note(path, false, path)
-	}
-	return dedupe(out)
-}
+// file system that ignores case. paths must be sorted.
+func caseConflicts(paths []string) []string { return configspec.CaseConflicts(paths) }
 
 // A path that only exists on one machine: a home directory by its full
 // name. "~/" and "$HOME" mean the same on every machine and are accepted.

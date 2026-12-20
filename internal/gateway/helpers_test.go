@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -119,6 +120,7 @@ func (ca *testCA) server(t *testing.T) (certPEM, keyPEM []byte) {
 var (
 	testTenant = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x0a}
 	testWorker = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x0b}
+	testOwner  = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x0c}
 )
 
 // fakeRegistry stands in for the Worker registry. It accepts every
@@ -154,7 +156,10 @@ func (f *fakeRegistry) VerifyPeer(_ context.Context, cert *x509.Certificate) (en
 	if f.verifyErr != nil {
 		return enrollment.Peer{}, f.verifyErr
 	}
-	return enrollment.Peer{Identity: enrollment.Identity{TenantID: testTenant, WorkerID: testWorker}, NotAfter: cert.NotAfter}, nil
+	return enrollment.Peer{
+		Identity: enrollment.Identity{TenantID: testTenant, WorkerID: testWorker}, OwnerUserID: testOwner,
+		Fingerprint: sha256.Sum256(cert.Raw), NotAfter: cert.NotAfter,
+	}, nil
 }
 
 func (f *fakeRegistry) OpenSession(_ context.Context, _ enrollment.Peer, h enrollment.Hello) (int64, error) {

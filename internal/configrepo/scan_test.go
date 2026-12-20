@@ -116,14 +116,14 @@ func TestOpenRefusesAGitleaksThatDoesNotWork(t *testing.T) {
 				t.Fatal(err)
 			}
 			// git stays reachable; gitleaks is the stand-in.
-			t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(real.path)+string(os.PathListSeparator)+"/usr/bin:/bin")
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(real.exec.Path)+string(os.PathListSeparator)+"/usr/bin:/bin")
 			if _, err := Open(context.Background(), t.TempDir()); err == nil {
 				t.Fatal("the store opened")
 			}
 		})
 	}
 	t.Run("is not installed", func(t *testing.T) {
-		t.Setenv("PATH", filepath.Dir(real.path)+string(os.PathListSeparator)+"/usr/bin:/bin")
+		t.Setenv("PATH", filepath.Dir(real.exec.Path)+string(os.PathListSeparator)+"/usr/bin:/bin")
 		if _, lookErr := findGitleaks(t.TempDir()); lookErr == nil {
 			t.Skip("gitleaks is in a system directory here")
 		}

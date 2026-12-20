@@ -1,0 +1,546 @@
+package gateway
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/tls"
+	"errors"
+	"io"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
+
+	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+)
+
+var (
+	testConfigScope = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x51}
+	testRevision    = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x52}
+	testParent      = tenant.ID{0x01, 0x90, 0xa1, 0xb2, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x53}
+	testCommit      = strings.Repeat("ab", 20)
+)
+
+// fakeConfigStore stands in for the configuration store and records who
+// the gateway said was asking.
+type fakeConfigStore struct {
+	mu      sync.Mutex
+	failure error
+	pack    []byte
+	peers   []configrepo.WorkerPeer
+	calls   []string
+	scopeID tenant.ID
+	commit  string
+	state   configrepo.WorkerState
+}
+
+func (f *fakeConfigStore) note(call string, p configrepo.WorkerPeer) error {
+	f.calls, f.peers = append(f.calls, call), append(f.peers, p)
+	return f.failure
+}
+
+func (f *fakeConfigStore) set(fn func(*fakeConfigStore)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn(f)
+}
+
+func (f *fakeConfigStore) WorkerScopes(_ context.Context, p configrepo.WorkerPeer) ([]configrepo.Scope, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.note("WorkerScopes", p); err != nil {
+		return nil, err
+	}
+	head := configrepo.Revision{
+		ID: testRevision, TenantID: p.TenantID, ScopeID: testConfigScope, Seq: 2, ParentID: testParent, GitCommit: testCommit,
+		ManifestHash: strings.Repeat("cd", 32), PolicyVersion: "1", KeyID: "sha256:" + strings.Repeat("ef", 32),
+		Signature: bytes.Repeat([]byte{7}, 64),
+	}
+	first := head
+	first.Seq, first.ParentID = 1, tenant.ID{}
+	return []configrepo.Scope{
+		{ID: testConfigScope, Kind: configrepo.KindUser, OwnerUserID: p.OwnerUserID, Head: &head},
+		{ID: tenant.ID{0xc4}, Kind: configrepo.KindTenant, Head: &first},
+		{ID: tenant.ID{0xc5}, Kind: configrepo.KindTenant},
+	}, nil
+}
+
+func (f *fakeConfigStore) SigningKeys() map[string]ed25519.PublicKey {
+	return map[string]ed25519.PublicKey{
+		"sha256:" + strings.Repeat("ef", 32): bytes.Repeat([]byte{1}, ed25519.PublicKeySize),
+		"sha256:" + strings.Repeat("aa", 32): bytes.Repeat([]byte{2}, ed25519.PublicKeySize),
+	}
+}
+
+func (f *fakeConfigStore) WorkerPack(_ context.Context, p configrepo.WorkerPeer, scopeID tenant.ID, commit string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.scopeID, f.commit = scopeID, commit
+	if err := f.note("WorkerPack", p); err != nil {
+		return nil, err
+	}
+	// A pack of its own for every call, as the store makes one.
+	return append([]byte(nil), f.pack...), nil
+}
+
+func (f *fakeConfigStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = st
+	return f.note("ReportWorker", p)
+}
+
+func (f *fakeConfigStore) called() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.calls...)
+}
+
+// configClient returns a client of the WorkerConfig service on a new
+// connection with cert, or with no certificate.
+func (h *harness) configClient(cert *tls.Certificate) (workerv1.WorkerConfigClient, context.Context) {
+	h.t.Helper()
+	conn, err := grpc.NewClient(h.addr, grpc.WithTransportCredentials(credentials.NewTLS(h.clientTLS(cert))))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	h.t.Cleanup(func() { cancel(); _ = conn.Close() })
+	return workerv1.NewWorkerConfigClient(conn), ctx
+}
+
+func fetch(ctx context.Context, c workerv1.WorkerConfigClient, req *workerv1.FetchConfigRequest) (pack []byte, pieces int, err error) {
+	stream, err := c.FetchConfig(ctx, req)
+	if err != nil {
+		return nil, 0, err
+	}
+	for {
+		piece, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return pack, pieces, nil
+		}
+		if err != nil {
+			return nil, pieces, err
+		}
+		pieces++
+		pack = append(pack, piece.GetPack()...)
+	}
+}
+
+// each calls the three operations and returns the status of each.
+func each(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) map[string]codes.Code {
+	_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: scope})
+	_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
+	_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
+	return map[string]codes.Code{"ListConfig": status.Code(list), "FetchConfig": status.Code(fetched), "ReportConfig": status.Code(report)}
+}
+
+func wantEach(t *testing.T, got map[string]codes.Code, want codes.Code) {
+	t.Helper()
+	for op, code := range got {
+		if code != want {
+			t.Errorf("%s: %v, want %v", op, code, want)
+		}
+	}
+}
+
+// Every call is authenticated like a stream, and the store is asked only
+// as the Worker the registry named.
+func TestConfigCallsAreAuthenticated(t *testing.T) {
+	store := &fakeConfigStore{pack: []byte("PACK")}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+
+	t.Run("no certificate", func(t *testing.T) {
+		c, ctx := h.configClient(nil)
+		wantEach(t, each(ctx, c, testScope), codes.Unauthenticated)
+	})
+	t.Run("a certificate the registry refuses", func(t *testing.T) {
+		h.reg.set(func(f *fakeRegistry) { f.verifyErr = rejected("revoked") })
+		defer h.reg.set(func(f *fakeRegistry) { f.verifyErr = nil })
+		c, ctx := h.configClient(&cert)
+		wantEach(t, each(ctx, c, testScope), codes.Unauthenticated)
+	})
+	t.Run("a registry that cannot answer", func(t *testing.T) {
+		h.reg.set(func(f *fakeRegistry) { f.verifyErr = errors.New("database away") })
+		defer h.reg.set(func(f *fakeRegistry) { f.verifyErr = nil })
+		c, ctx := h.configClient(&cert)
+		wantEach(t, each(ctx, c, testScope), codes.Unavailable)
+	})
+	t.Run("a scope that is not the certificate's", func(t *testing.T) {
+		c, ctx := h.configClient(&cert)
+		for name, scope := range map[string]*workerv1.Scope{
+			"none":           nil,
+			"another tenant": {TenantId: tenant.FormatID(testOwner), WorkerId: testScope.WorkerId},
+			"another worker": {TenantId: testScope.TenantId, WorkerId: tenant.FormatID(testOwner)},
+		} {
+			for op, code := range each(ctx, c, scope) {
+				if code != codes.PermissionDenied {
+					t.Errorf("%s, %s: %v", name, op, code)
+				}
+			}
+		}
+	})
+	if calls := store.called(); len(calls) != 0 {
+		t.Fatalf("the store was asked for a caller that was refused: %v", calls)
+	}
+
+	c, ctx := h.configClient(&cert)
+	before, _, _, _ := h.reg.snapshot()
+	wantEach(t, each(ctx, c, testScope), codes.OK)
+	if after, _, _, _ := h.reg.snapshot(); after != before+3 {
+		t.Fatalf("the registry was asked %d times for three calls", after-before)
+	}
+	want := configrepo.WorkerPeer{TenantID: testTenant, WorkerID: testWorker, OwnerUserID: testOwner, Fingerprint: sha256.Sum256(cert.Leaf.Raw)}
+	store.set(func(f *fakeConfigStore) {
+		if len(f.peers) != 3 {
+			t.Fatalf("the store was asked %d times", len(f.peers))
+		}
+		for i, p := range f.peers {
+			if p != want {
+				t.Errorf("%s was asked as %+v", f.calls[i], p)
+			}
+		}
+	})
+}
+
+func TestListConfig(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	res, err := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.GetScopes()) != 3 || len(res.GetSigningKeys()) != 2 {
+		t.Fatalf("answer = %v", res)
+	}
+	mine, ours, empty := res.GetScopes()[0], res.GetScopes()[1], res.GetScopes()[2]
+	head := mine.GetHead()
+	if mine.GetScopeId() != tenant.FormatID(testConfigScope) || mine.GetKind() != "user" ||
+		head.GetRevisionId() != tenant.FormatID(testRevision) || head.GetSeq() != 2 || head.GetParentId() != tenant.FormatID(testParent) ||
+		head.GetGitCommit() != testCommit || head.GetManifestHash() != strings.Repeat("cd", 32) || head.GetPolicyVersion() != "1" ||
+		head.GetKeyId() != "sha256:"+strings.Repeat("ef", 32) || !bytes.Equal(head.GetSignature(), bytes.Repeat([]byte{7}, 64)) {
+		t.Fatalf("the caller's scope = %v", mine)
+	}
+	// The first revision of a scope has no parent, and a scope with no
+	// revision has no head.
+	if ours.GetKind() != "tenant" || ours.GetHead().GetSeq() != 1 || ours.GetHead().GetParentId() != "" || empty.GetHead() != nil {
+		t.Fatalf("the shared scopes = %v, %v", ours, empty)
+	}
+	// Keys come in a fixed order.
+	if a, b := res.GetSigningKeys()[0], res.GetSigningKeys()[1]; a.GetKeyId() >= b.GetKeyId() || len(a.GetPublicKey()) != ed25519.PublicKeySize {
+		t.Fatalf("keys = %v", res.GetSigningKeys())
+	}
+}
+
+func TestFetchConfig(t *testing.T) {
+	pack := make([]byte, 2*packChunkBytes+17)
+	for i := range pack {
+		pack[i] = byte(i * 31)
+	}
+	store := &fakeConfigStore{pack: pack}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	req := &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit}
+	got, pieces, err := fetch(ctx, c, req)
+	if err != nil || !bytes.Equal(got, pack) || pieces != 3 {
+		t.Fatalf("fetched %d bytes in %d pieces: %v", len(got), pieces, err)
+	}
+	store.set(func(f *fakeConfigStore) {
+		if f.scopeID != testConfigScope || f.commit != testCommit {
+			t.Fatalf("the store was asked for %v %s", f.scopeID, f.commit)
+		}
+	})
+
+	// What is no scope id or no commit id never reaches the store.
+	before := len(store.called())
+	for name, bad := range map[string]*workerv1.FetchConfigRequest{
+		"no scope":              {Scope: testScope, GitCommit: testCommit},
+		"a scope that is no id": {Scope: testScope, ScopeId: "../" + tenant.FormatID(testConfigScope)[3:], GitCommit: testCommit},
+		"an id in capitals":     {Scope: testScope, ScopeId: strings.ToUpper(tenant.FormatID(testConfigScope)), GitCommit: testCommit},
+		"a ref":                 {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: "refs/heads/main"},
+		"an option":             {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: "--all" + strings.Repeat("a", 35)},
+		"a short id":            {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit[:39]},
+		"a commit in capitals":  {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: strings.ToUpper(testCommit)},
+	} {
+		if _, _, err := fetch(ctx, c, bad); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(store.called()) != before {
+		t.Fatal("the store was asked for a request that was malformed")
+	}
+}
+
+func TestReportConfig(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	_, err := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{
+		Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), AppliedRevisionId: tenant.FormatID(testParent),
+		Status: "failed", FailedRevisionId: tenant.FormatID(testRevision), ReasonCode: "signature.invalid", DriftCount: 4,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The Worker the state is of is the certificate's: the request has no
+	// field to name another.
+	want := configrepo.WorkerState{
+		WorkerID: testWorker, ScopeID: testConfigScope, AppliedRevisionID: testParent, Status: "failed",
+		FailedRevisionID: testRevision, ReasonCode: "signature.invalid", DriftCount: 4,
+	}
+	store.set(func(f *fakeConfigStore) {
+		if f.state != want {
+			t.Fatalf("recorded %+v", f.state)
+		}
+	})
+	before := len(store.called())
+	for name, bad := range map[string]*workerv1.ReportConfigRequest{
+		"no scope":                    {Scope: testScope, Status: "applied"},
+		"a revision that is no id":    {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", AppliedRevisionId: "head"},
+		"a failed one that is no id":  {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "failed", FailedRevisionId: "x", ReasonCode: "a.b"},
+		"more files than a scope has": {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", DriftCount: configrepo.MaxDrift + 1},
+	} {
+		if _, err := c.ReportConfig(ctx, bad); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(store.called()) != before {
+		t.Fatal("the store was asked for a report that was malformed")
+	}
+}
+
+// What the store refuses is told to the Worker as a status and nothing
+// more: no path, no SQL, no text of the error.
+func TestConfigErrors(t *testing.T) {
+	store := &fakeConfigStore{pack: []byte("PACK")}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	const inside = "pq: relation config_revisions at /srv/aeos/config"
+	for name, tt := range map[string]struct {
+		failure error
+		want    codes.Code
+	}{
+		"no such scope":    {tenant.ErrNotFound, codes.NotFound},
+		"no such commit":   {configrepo.ErrUnknownCommit, codes.NotFound},
+		"no such revision": {configrepo.ErrUnknownRevision, codes.NotFound},
+		"not allowed":      {authz.ErrForbidden, codes.PermissionDenied},
+		"bad input":        {&tenant.InputError{Field: "reasonCode", Reason: "is not a code"}, codes.InvalidArgument},
+		"anything else":    {errors.New(inside), codes.Unavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store.set(func(f *fakeConfigStore) { f.failure = tt.failure })
+			c, ctx := h.configClient(&cert)
+			_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
+			_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
+			_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
+			for op, err := range map[string]error{"ListConfig": list, "FetchConfig": fetched, "ReportConfig": report} {
+				if status.Code(err) != tt.want {
+					t.Errorf("%s: %v, want %v", op, err, tt.want)
+				}
+				if strings.Contains(err.Error(), "pq:") || strings.Contains(err.Error(), "/srv/") {
+					t.Errorf("%s: the status carries the error of the store: %v", op, err)
+				}
+			}
+		})
+	}
+	if !strings.Contains(h.logs.String(), inside) {
+		t.Fatal("the error of the store is not in the log")
+	}
+}
+
+// One certificate may ask only so often; another is not held back by it.
+func TestConfigCallsAreLimited(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert, other := h.ca.client(t), h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	for i := 0; i < configCalls; i++ {
+		if _, err := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope}); err != nil {
+			t.Fatalf("call %d: %v", i+1, err)
+		}
+	}
+	verified, _, _, _ := h.reg.snapshot()
+	asked := len(store.called())
+	wantEach(t, each(ctx, c, testScope), codes.ResourceExhausted)
+	// A new connection with the same certificate is the same caller.
+	again, ctx2 := h.configClient(&cert)
+	wantEach(t, each(ctx2, again, testScope), codes.ResourceExhausted)
+	if after, _, _, _ := h.reg.snapshot(); after != verified || len(store.called()) != asked {
+		t.Fatal("a call over the limit reached the registry or the store")
+	}
+	c2, ctx3 := h.configClient(&other)
+	if _, err := c2.ListConfig(ctx3, &workerv1.ListConfigRequest{Scope: testScope}); err != nil {
+		t.Fatalf("another certificate: %v", err)
+	}
+}
+
+func TestConfigWindowPasses(t *testing.T) {
+	c := &configServer{}
+	now := time.Now()
+	for i := 0; i < configCalls; i++ {
+		if !c.allow("a", now) {
+			t.Fatalf("call %d refused", i+1)
+		}
+	}
+	if c.allow("a", now.Add(configWindow-time.Millisecond)) {
+		t.Fatal("a call over the limit was let through inside the window")
+	}
+	if !c.allow("b", now) {
+		t.Fatal("another certificate was refused")
+	}
+	if !c.allow("a", now.Add(configWindow)) {
+		t.Fatal("a call was refused after the window passed")
+	}
+	// Callers whose window passed are forgotten once there are many. The
+	// table is as large as the callers of one window are: certificates
+	// the CA issued, since a call is counted only for one of those.
+	for i := 0; i < 5000; i++ {
+		c.allow(strings.Repeat("x", 3)+string(rune('a'+i%26))+string(rune('0'+i/26%10))+string(rune('A'+i/260)), now)
+	}
+	c.allow("late", now.Add(2*configWindow))
+	if len(c.calls) != 1 {
+		t.Fatalf("%d callers are remembered after their windows passed", len(c.calls))
+	}
+}
+
+// A pack is held from when it is made until the Worker took it. A Worker
+// that asks and does not read holds one pack, for a limited time; however
+// many ask, only a few packs are held at once.
+func TestFetchConfigHoldsFewPacksAndNotForLong(t *testing.T) {
+	store := &fakeConfigStore{pack: bytes.Repeat([]byte{5}, 4<<20)}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	h.gw.configTimeout.Store(int64(1500 * time.Millisecond))
+	req := &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit}
+	packsMade := func() (n int) {
+		for _, call := range store.called() {
+			if call == "WorkerPack" {
+				n++
+			}
+		}
+		return n
+	}
+
+	// As many Workers as packs may be held ask, and read nothing.
+	var idle []grpc.ServerStreamingClient[workerv1.FetchConfigResponse]
+	var first workerv1.WorkerConfigClient
+	var firstCtx context.Context
+	for i := 0; i < packsInFlight; i++ {
+		cert := h.ca.client(t)
+		c, ctx := h.configClient(&cert)
+		stream, err := c.FetchConfig(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idle = append(idle, stream)
+		if i == 0 {
+			first, firstCtx = c, ctx
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for packsMade() < packsInFlight && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := packsMade(); got != packsInFlight {
+		t.Fatalf("%d packs were made for %d Workers", got, packsInFlight)
+	}
+	started := time.Now()
+
+	// The same Worker again: refused, and no pack is made for it.
+	if _, _, err := fetch(firstCtx, first, req); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a second pack for one certificate: %v", err)
+	}
+	// One Worker more waits; no pack is made for it while it does.
+	late := h.ca.client(t)
+	lateClient, lateCtx := h.configClient(&late)
+	type result struct {
+		pack []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		// It takes its pack slowly: the time it has for that is counted
+		// from when it had room, not from when it asked.
+		stream, err := lateClient.FetchConfig(lateCtx, req)
+		if err != nil {
+			done <- result{nil, err}
+			return
+		}
+		var pack []byte
+		for {
+			piece, err := stream.Recv()
+			if errors.Is(err, io.EOF) {
+				done <- result{pack, nil}
+				return
+			}
+			if err != nil {
+				done <- result{nil, err}
+				return
+			}
+			if len(pack) == 0 {
+				time.Sleep(700 * time.Millisecond)
+			}
+			pack = append(pack, piece.GetPack()...)
+		}
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if got := packsMade(); got != packsInFlight {
+		t.Fatalf("%d packs are held, more than %d", got, packsInFlight)
+	}
+	// It is served when the time of the idle ones is up.
+	select {
+	case r := <-done:
+		if r.err != nil || !bytes.Equal(r.pack, store.pack) {
+			t.Fatalf("the Worker that waited: %d bytes, %v", len(r.pack), r.err)
+		}
+		if waited := time.Since(started); waited < time.Second {
+			t.Fatalf("it was served after %v, while the others still held their packs", waited)
+		}
+	case <-time.After(8 * time.Second):
+		t.Fatal("the Worker that waited was never served")
+	}
+	// The idle ones were ended, each short of its pack.
+	for i, stream := range idle {
+		var got int
+		var err error
+		for err == nil {
+			var piece *workerv1.FetchConfigResponse
+			if piece, err = stream.Recv(); err == nil {
+				got += len(piece.GetPack())
+			}
+		}
+		if errors.Is(err, io.EOF) || got >= len(store.pack) {
+			t.Errorf("idle Worker %d: %d bytes, %v", i, got, err)
+		}
+	}
+	// And a Worker that was ended may ask again.
+	if pack, _, err := fetch(firstCtx, first, req); err != nil || !bytes.Equal(pack, store.pack) {
+		t.Fatalf("after its stream was ended: %d bytes, %v", len(pack), err)
+	}
+}
+
+// A Control Plane without a configuration store has the service, and
+// says of every call that it does nothing.
+func TestConfigWithoutAStore(t *testing.T) {
+	h := start(t, nil)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	wantEach(t, each(ctx, c, testScope), codes.Unimplemented)
+	// Without a certificate too: what is not there is not there for anyone.
+	anon, ctx2 := h.configClient(nil)
+	wantEach(t, each(ctx2, anon, testScope), codes.Unimplemented)
+}

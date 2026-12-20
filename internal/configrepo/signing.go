@@ -3,17 +3,15 @@ package configrepo
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -22,7 +20,6 @@ const (
 	keysDir        = "keys"
 	signingKeyFile = "signing.pem"
 	publicKeyExt   = ".pub"
-	recordHeader   = "aeos-config-revision-v1"
 )
 
 // ErrNoKey means the directory has no signing key yet.
@@ -42,33 +39,26 @@ type Record struct {
 	PolicyVersion string
 }
 
+// text is r as the text that is signed (configspec.Record).
+func (r Record) text() configspec.Record {
+	return configspec.Record{
+		TenantID: tenant.FormatID(r.TenantID), ScopeID: tenant.FormatID(r.ScopeID), RevisionID: tenant.FormatID(r.RevisionID),
+		Seq: r.Seq, ParentID: tenant.FormatID(r.ParentID), GitCommit: r.GitCommit,
+		ManifestHash: r.ManifestHash, PolicyVersion: r.PolicyVersion,
+	}
+}
+
 // Bytes is the text that is signed. Each field is on its own line and
 // every line ends with a line feed.
-func (r Record) Bytes() []byte {
-	lines := []string{
-		recordHeader,
-		"tenant:" + tenant.FormatID(r.TenantID),
-		"scope:" + tenant.FormatID(r.ScopeID),
-		"revision:" + tenant.FormatID(r.RevisionID),
-		"seq:" + strconv.FormatInt(r.Seq, 10),
-		"parent:" + tenant.FormatID(r.ParentID),
-		"commit:" + r.GitCommit,
-		"manifest-sha256:" + hex.EncodeToString(r.ManifestHash[:]),
-		"policy:" + r.PolicyVersion,
-	}
-	return []byte(strings.Join(lines, "\n") + "\n")
-}
+func (r Record) Bytes() []byte { return r.text().Bytes() }
 
 // Verify reports whether sig is the signature of r by the key pub.
 func Verify(pub ed25519.PublicKey, r Record, sig []byte) bool {
-	return len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, r.Bytes(), sig)
+	return configspec.Verify(pub, r.text(), sig)
 }
 
 // KeyID names a public key: "sha256:" and the hash of its 32 bytes.
-func KeyID(pub ed25519.PublicKey) string {
-	sum := sha256.Sum256(pub)
-	return "sha256:" + hex.EncodeToString(sum[:])
-}
+func KeyID(pub ed25519.PublicKey) string { return configspec.KeyID(pub) }
 
 // Signer holds the key that signs revisions and the public keys of every
 // key that ever did.

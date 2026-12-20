@@ -27,6 +27,12 @@ type RunOptions struct {
 	// Version is this build's version, reported to the Control Plane.
 	Version string
 	Logger  *slog.Logger
+	// SyncDir is the directory the owner's configuration is applied to
+	// (ADR-015). Empty means configuration is not followed.
+	SyncDir string
+	// SyncInterval is how often the Control Plane is asked for a newer
+	// revision. Zero means configsync.DefaultInterval.
+	SyncInterval time.Duration
 	// The timing defaults to workerproto and to a backoff of one second to
 	// one minute. Tests shorten it.
 	HeartbeatInterval time.Duration
@@ -110,6 +116,9 @@ func Run(ctx context.Context, o RunOptions) error {
 		},
 		interval: o.HeartbeatInterval,
 		log:      log,
+		stateDir: o.StateDir,
+		syncDir:  o.SyncDir,
+		syncWait: o.SyncInterval,
 	}
 	backoff := o.MinBackoff
 	for {
@@ -173,6 +182,11 @@ type session struct {
 	hello    *workerv1.Hello
 	interval time.Duration
 	log      *slog.Logger
+	// With syncDir set, the configuration is followed while the stream
+	// is up.
+	stateDir string
+	syncDir  string
+	syncWait time.Duration
 }
 
 // run holds one stream until it breaks. connected says whether the gateway
@@ -187,6 +201,15 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 		return false, status.Error(codes.InvalidArgument, "the server address cannot be used")
 	}
 	defer conn.Close()
+	// What follows the configuration ends before this returns, so that
+	// the next stream's does not find it still at work in the directory.
+	var following chan struct{}
+	defer func() {
+		cancel()
+		if following != nil {
+			<-following
+		}
+	}()
 	stream, err := workerv1.NewWorkerGatewayClient(conn).Connect(ctx)
 	if err != nil {
 		return false, err
@@ -257,6 +280,13 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				if !connected {
 					connected = true
 					s.log.Info("connected")
+					if s.syncDir != "" {
+						following = make(chan struct{})
+						go func() {
+							defer close(following)
+							followConfig(ctx, conn, s.scope, s.stateDir, s.syncDir, s.syncWait, s.log)
+						}()
+					}
 				}
 				silence.Reset(2 * s.interval)
 			}

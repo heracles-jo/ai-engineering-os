@@ -455,6 +455,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	// And for the configuration store: it needs its signing key, git, and
 	// a secret scan that is shown to work, or the server does not start.
 	var config controlplane.ConfigService
+	var workerConfig gateway.Config
 	if o.configDir != "" {
 		signer, err := configrepo.LoadSigner(o.configDir)
 		if err != nil {
@@ -464,9 +465,11 @@ func serve(ctx context.Context, o serveOptions) error {
 		if err != nil {
 			return err
 		}
-		if config, err = configrepo.NewService(pool, authz.RolePolicy{}, store, signer, logger); err != nil {
+		service, err := configrepo.NewService(pool, authz.RolePolicy{}, store, signer, logger)
+		if err != nil {
 			return err
 		}
+		config, workerConfig = service, service
 		logger.Info("configuration store ready", "signingKey", signer.KeyID(), "policyVersion", configrepo.PolicyVersion)
 	}
 
@@ -492,7 +495,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	go func() { errCh <- servers[0].ListenAndServe() }()
 	var gw *gateway.Server
 	if gatewayID != nil {
-		if gw, err = gateway.New(gateway.Options{Registry: registry, Logger: logger}); err != nil {
+		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger}); err != nil {
 			return err
 		}
 		srv := gw.HTTPServer(o.gatewayAddr, gatewayID, ca.Pool(), api)
