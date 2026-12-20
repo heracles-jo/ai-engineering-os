@@ -1,0 +1,125 @@
+# run 50666261400 (commit fcda80a): what the temporary probe step printed. The owner's account name and the NAS's host name are replaced by <owner> and <nas>.
+
+## macOS job: the probe's commands
+echo "== system"; uname -srm; sw_vers; sysctl -n hw.ncpu hw.memsize; df -h . | tail -1
+echo "== account"; id -un; id -Gn | tr ' ' '\n' | grep -c '^admin$'; echo "shell: $SHELL"
+echo "== path"; echo "$PATH" | tr ':' '\n'
+echo "== tools"; for t in git make cc python3 openssl curl brew docker mise go node; do printf '%s: ' "$t"; command -v "$t" || echo missing; done
+git --version; make --version | head -1; python3 --version; xcode-select -p
+echo "== how the runner is started"; launchctl list 2>/dev/null | grep -i actions.runner | awk '{print $3}'; ps -o user=,comm= -p "$PPID" 2>&1
+echo "== workspace"; pwd; ls -la . | head -5
+
+## macOS job: output
+== system
+Darwin 27.0.0 arm64
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+10
+17179869184
+/dev/disk3s5   228Gi   118Gi    77Gi    61%    2.2M  803M    0%   /System/Volumes/Data
+== account
+<owner>
+1
+shell: /bin/zsh
+== path
+/Users/<owner>/.local/bin
+/Users/<owner>/.local/share/zinit/polaris/bin
+/Users/<owner>/.local/bin
+/opt/homebrew/bin
+/opt/homebrew/sbin
+/usr/local/bin
+/System/Cryptexes/App/usr/bin
+/usr/bin
+/bin
+/usr/sbin
+/sbin
+/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin
+/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin
+/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin
+/pkg/env/global/bin
+/opt/homebrew/bin
+/Users/<owner>/.local/bin
+/Applications/Ghostty.app/Contents/MacOS
+/Users/<owner>/.docker/bin
+== tools
+git: /usr/bin/git
+make: /usr/bin/make
+cc: /usr/bin/cc
+python3: /usr/bin/python3
+openssl: /opt/homebrew/bin/openssl
+curl: /usr/bin/curl
+brew: /opt/homebrew/bin/brew
+docker: /usr/local/bin/docker
+mise: missing
+go: /opt/homebrew/bin/go
+node: /Users/<owner>/.local/bin/node
+git version 2.54.0 (Apple Git-157)
+GNU Make 3.81
+Python 3.9.6
+/Library/Developer/CommandLineTools
+== how the runner is started
+<owner> /Users/<owner>/project/github/actions-runner/bin/Runner.Worker
+
+## Linux job: the probe's commands
+echo "== system"; uname -srm; id; nproc; free -m 2>/dev/null | head -2; df -h . | tail -1
+echo "== in a container"; ls -la /.dockerenv 2>&1; cat /proc/1/comm 2>&1
+echo "== tools"; for t in git make gcc cc python3 openssl curl tar xz unzip sudo docker mise go node; do printf '%s: ' "$t"; command -v "$t" || echo missing; done
+git --version; make --version | head -1; python3 --version; openssl version; gcc --version 2>&1 | head -1
+echo "== docker"; ls -l /var/run/docker.sock 2>&1; if [ -n "${DOCKER_HOST:-}" ]; then echo "DOCKER_HOST is set"; else echo "DOCKER_HOST is not set"; fi
+docker version --format 'client {{.Client.Version}} server {{.Server.Version}}' 2>&1
+docker info --format 'os={{.OperatingSystem}} kernel={{.KernelVersion}} cpus={{.NCPU}} mem={{.MemTotal}} rootless={{range .SecurityOptions}}{{.}} {{end}}' 2>&1
+echo "== this container, as the daemon sees it"
+docker inspect "$(hostname)" --format 'image={{.Config.Image}} user={{.Config.User}} network={{.HostConfig.NetworkMode}} privileged={{.HostConfig.Privileged}} capadd={{.HostConfig.CapAdd}} secopt={{.HostConfig.SecurityOpt}} pid={{.HostConfig.PidMode}}' 2>&1
+docker inspect "$(hostname)" --format '{{range .Mounts}}{{.Type}} {{.Destination}} rw={{.RW}}{{println}}{{end}}' 2>&1
+docker inspect "$(hostname)" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>&1
+echo "== what is left of earlier runs"; docker ps -a --filter name=aeos- --format '{{.Names}} {{.Status}}' 2>&1
+echo "== workspace"; pwd; ls -la . | head -5
+
+## Linux job: output
+== system
+Linux 4.4.302+ x86_64
+uid=0(root) gid=0(root) groups=0(root)
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15854        3291         202        1298       12360       10843
+/dev/mapper/cachedev_0  5.3T  1.3T  4.0T  25% /
+== in a container
+-rwxr-xr-x 1 root root 0 Dec 20 18:35 /.dockerenv
+docker-init
+== tools
+git: /usr/bin/git
+make: /usr/bin/make
+gcc: /usr/bin/gcc
+cc: /usr/bin/cc
+python3: /usr/bin/python3
+openssl: /usr/bin/openssl
+curl: /usr/bin/curl
+tar: /usr/bin/tar
+xz: /usr/bin/xz
+unzip: /usr/bin/unzip
+sudo: /usr/bin/sudo
+docker: /usr/bin/docker
+mise: missing
+go: missing
+node: /usr/bin/node
+git version 2.34.1
+GNU Make 4.3
+Python 3.10.12
+OpenSSL 3.0.2 15 Mar 2022 (Library: OpenSSL 3.0.2 15 Mar 2022)
+gcc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0
+== docker
+srw-rw---- 1 root root 0 Nov 23 00:46 /var/run/docker.sock
+DOCKER_HOST is not set
+client 29.10.2 server 24.0.2
+os=DiskStation
+ (containerized) kernel=4.4.302+ cpus=4 mem=16624128000 rootless=name=apparmor 
+== this container, as the daemon sees it
+
+error: no such object: <nas>
+
+error: no such object: <nas>
+
+error: no such object: <nas>
+== what is left of earlier runs
+aeos-linux-runner Up 21 minutes

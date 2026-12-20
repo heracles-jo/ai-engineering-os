@@ -9,7 +9,8 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 | 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `heracless-Mac-mini` |
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
 | 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
-| 어디서 | Synology NAS의 Docker container (x86_64) | Mac mini의 macOS (arm64) |
+| 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |
+| 걸리는 시간 (2026-12-21) | 27분쯤 (`make check` 8분, `make test-integration` 18분, `make contract-breaking` 1분). 한도 45분 | 2분쯤. 한도 10분 |
 
 라벨은 대소문자를 가리지 않고 맞춰진다(등록된 것은 `Linux`, `X64`이고 workflow는 `linux`, `x64`다: 그대로 job이 배정되었다). 라벨을 더하거나 바꾸면 workflow의 `runs-on`과 `scripts/validate_bundle.py`의 검사를 같이 본다.
 
@@ -21,7 +22,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 | 도구 | 조건 | 왜 |
 |---|---|---|
-| git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 2.38 전의 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다(2.38.0의 release note). 잰 것: 2.34.1·2.36.2·2.36.3은 받아들이고 2.39.5·2.40.1·2.43.0은 거부한다. 낮으면 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다 |
+| git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 2.38 전의 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다(2.38.0의 release note). 잰 것: 2.34.1과 2.36.6은 받아들이고 2.39.5·2.40.4·2.43.0은 거부한다. 낮으면 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다 |
 | make, C compiler(`cc`), python3, openssl, curl, tar | 있어야 한다 | `Makefile`, Go의 cgo, `scripts/*.py`(표준 library만 쓴다), `scripts/test-integration.sh`의 password 생성, mise의 설치 |
 | Docker (Linux runner만) | CLI가 있고 daemon이 답한다. **job이 띄운 container의 `127.0.0.1:<port>`에 job이 닿아야 한다** | `scripts/test-integration.sh`가 digest로 고정한 PostgreSQL을 `-p 127.0.0.1::5432`로 띄우고 그 port로 붙는다. runner가 container이고 host의 Docker를 쓰면(socket), runner container가 host의 network를 같이 써야 닿는다 |
 | 밖으로 나가는 network | GitHub, mise가 받는 곳(go.dev, nodejs.org, GitHub release), Go module proxy, npm registry, Docker Hub | 처음 한 번 받고 그 뒤에는 runner에 남은 것을 쓴다 |
@@ -38,11 +39,13 @@ hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. �
 - **test container는 표시를 달고, 자기 것만 지운다**: `scripts/test-integration.sh`가 띄우는 PostgreSQL은 label `aeos.owner=ci-<runner 이름>`을 단다(local에서는 `aeos.owner=local`). job은 시작할 때와 끝날 때(실패·취소여도) 그 label의 container만 지운다. **이름으로 지우지 않는다**: NAS에는 `aeos-`로 시작하는 다른 container가 있다(runner 자신이 `aeos-linux-runner`다).
 - **workspace에는 checkout만 남긴다**: 끝날 때 추적하지 않는 파일을 모두 지운다. 다음 job의 `actions/checkout`도 시작할 때 같은 것을 한다.
 
+Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 비고, 다음 job이 도구를 다시 받는다(25초쯤). Mac mini에서는 runner directory의 `_work/_tool`이다.
+
 runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner`.
 
 ## runner가 꺼져 있으면
 
-job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공으로 끝나는 길은 없고, 다른 runner로 넘어가지도 않는다.** 기다리는 CI는 통과한 CI가 아니다: merge의 조건(AGENTS.md "조건부 merge"의 CI 통과)을 채우지 못한다. runner가 job을 돌리던 중에 꺼지면 그 job은 실패로 끝난다: runner가 돌아온 뒤 다시 돌린다(`gh run rerun <id> --failed`).
+job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공으로 끝나는 길은 없고, 다른 runner로 넘어가지도 않는다.** 기다리는 CI는 통과한 CI가 아니다: merge의 조건(AGENTS.md "조건부 merge"의 CI 통과)을 채우지 못한다. runner가 job을 돌리던 중에 꺼지면 그 job은 성공으로 끝나지 않는다. 한 번 본 것(2026-12-21, runner를 다시 띄웠을 때): 돌던 job이 GitHub에 "진행 중"으로 8분쯤 남아 같은 branch의 다음 run을 막았고, `gh run cancel <id>`로는 풀리지 않았다. `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/force-cancel` 뒤에 "취소됨"으로 끝났고 다음 run이 시작되었다. 끝난 run을 다시 돌리려면 `gh run rerun <id> --failed`.
 
 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`). runner 하나는 job을 하나씩 돈다: PR 둘이 같이 올라오면 뒤의 것이 기다린다.
 
@@ -50,7 +53,7 @@ job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공
 
 **job은 PR의 code를 그 기계에서 그대로 실행한다**(test, build script, 의존성의 설치 script). hosted runner에서는 버려지는 가상 기계 안의 일이었다. 지금은 아니다(위협 모델 T-44).
 
-- **Linux runner**: container 안에서 root로 돌고 host의 Docker socket을 쓴다. Docker socket을 쓸 수 있으면 그 host의 root와 같다: NAS의 어느 directory든 mount한 container를 띄울 수 있다. **PR의 code는 NAS 전체를 읽고 쓸 수 있다고 보아야 한다.**
+- **Linux runner**: container 안에서 root로 돌고 host의 Docker socket을 쓴다(2026-12-21에 본 것: `privileged` 아님, 더한 capability 없음, host network, memory·CPU 한도 없음, mount는 Docker socket과 runner의 data volume). Docker socket을 쓸 수 있으면 그 host의 root와 같다: NAS의 어느 directory든 mount한 container를 띄울 수 있다. **PR의 code는 NAS 전체를 읽고 쓸 수 있다고 보아야 한다.** 한도가 없으므로 job이 NAS의 memory와 CPU를 다 쓸 수 있다(같은 daemon에 다른 container 여덟이 돈다).
 - **macOS runner**: runner가 Mac mini의 사용자 계정으로 돈다(2026-12-21: 관리자 group의 계정이고, launchd service가 아니라 terminal에서 띄운 것으로 보인다). **PR의 code는 그 계정이 읽을 수 있는 모든 것을 읽을 수 있다**: home의 파일, SSH key, 로그인해 둔 CLI의 token, 그 terminal의 환경 변수.
 - runner는 job 사이에 남는다: 한 job이 남긴 것(바꿔 놓은 도구, cache)이 다음 job에 영향을 줄 수 있다.
 

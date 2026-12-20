@@ -14,7 +14,7 @@ set -euo pipefail
 # The configuration store has git refuse a file mode git would tidy
 # (index-pack --strict=badFilemode=error, internal/configrepo). git before
 # 2.38 does not see such a mode at all: it reads the tree's modes already
-# tidied (release notes of 2.38.0; measured: 2.36.3 accepts, 2.39.5 refuses).
+# tidied (release notes of 2.38.0; measured: 2.36.6 accepts, 2.39.5 refuses).
 GIT_MIN_MAJOR=2
 GIT_MIN_MINOR=38
 

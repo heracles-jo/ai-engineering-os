@@ -1,0 +1,5 @@
+$ GOFLAGS="-count=1 -timeout=20m" go vet ./internal/version/ ; go build ./cmd/... ; go test ./internal/version/ (twice) ; go env GOFLAGS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.592s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.285s
+-count=1 -timeout=20m
+exit 0

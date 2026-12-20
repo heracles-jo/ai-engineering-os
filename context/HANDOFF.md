@@ -1,6 +1,7 @@
 # 인계 — 2026-12-20, P1-004A IN_PROGRESS
 
 ## 지금 상태
+- **CI는 주인의 self-hosted runner 둘에서 돈다 (사용자 지시 2026-12-21, [ADR-022](../docs/adr/ADR-022.md), [runbook](../docs/runbooks/CI_RUNNERS.md))**: GitHub-hosted runner는 쓰지 않고 그리로 넘어가는 길도 없다(`make docs-check`가 workflow를 본다). Linux job은 NAS에서 27분쯤 걸리고 runner는 job을 하나씩 돈다. runner가 꺼져 있으면 job은 기다린다: 기다리는 CI는 통과가 아니다. **OPS-003: IN_REVIEW**, [PR #22](https://github.com/heracles-jo/ai-engineering-os/pull/22). 사용자가 merge를 승인했다("정상이면 머지 진행해줘"): 독립 리뷰와 마지막 commit의 CI 뒤에 merge하고, 그 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 다시 검증한다.
 - **개발 주체의 전환이 정해졌다 (사용자 지시 2026-12-20, [ADR-020](../docs/adr/ADR-020.md), AGENTS.md "개발 주체의 전환")**: P3까지는 Claude Code 중심으로 개발한다. P2에서 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 실제로 검증한다. P3 gate와 [전환 gate](../docs/DEVELOPMENT_TRANSITION.md)의 조건 열 개, 사용자의 P4 승인 뒤에 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다. **지금은 문서뿐이다: P2·P3·P4의 기능을 앞당겨 만들지 않는다.** 사용자의 답을 기다리는 것 여덟(ADR-020 C1–C8; C7·C8은 독립 리뷰에서 나왔다): 세 번째 provider(지시는 Gemini CLI, 승인된 ADR-005는 Antigravity CLI), Orchestrator가 provider를 실행할 surface(`-p` 기본 off, 구독 로그인의 무인 호출 금지와 맞닿는다), POL-027의 최초 도입 Phase, 대체 provider 표, main의 보호 규칙, "제한된 self-development"의 해석, Codex가 구현한 변경의 첫 reviewer, 경미한 작업의 리뷰.
 - **OPS-002** (개발 주체의 전환 반영): **IN_REVIEW.** branch `agent/OPS-002-2`, base는 main(`da0e3fc`). 처음의 PR #19(branch `agent/OPS-002-1`, base `agent/OPS-001-1`)는 PR #18이 merge된 뒤 base branch가 지워져 merge되지 않고 닫혔다. 같은 변경(`ac5f9d1`)을 main 위에 다시 올리고(옛 branch와 commit은 그대로 있다) 독립 리뷰에서 찾은 것을 고쳤다([증거](evidence/OPS-002/README.md)). PR은 #20이다. 사용자의 답이 필요한 것은 ADR-020 C1–C8이다. 뒤에 쌓는 branch는 `agent/OPS-002-2`나 main에서 시작한다. 문서만 바꾼다. gate 자체(AGENTS.md, CLAUDE.md, prompts/)를 바꾸는 PR이라 agent가 merge하지 않는다. `docs/TRACEABILITY.csv`는 고치지 않았다: 정책 하나에 한 줄이고 validator가 30줄을 확인한다. 이 결정은 POL-029의 구체화다.
 - **운영 방식이 바뀌었다 (사용자 지시 2026-12-20, [ADR-018](../docs/adr/ADR-018.md), AGENTS.md "운영 방식")**: 상세 설계는 묻지 않고 정해 ADR에 적는다. 멈추는 경우는 AGENTS.md의 여덟 가지다. 독립 리뷰는 Codex CLI와 새 문맥의 reviewer 둘 다다. low risk이고 조건 아홉을 채운 PR은 agent가 merge한다. **migration·인증·gate 자체를 건드리는 PR은 계속 사용자의 명시 승인이다**: 리뷰와 CI까지 마치고, 기다리는 동안 다음 task를 그 branch 위에 쌓는다. Phase 전환은 사람 승인이다.
@@ -20,6 +21,22 @@
 - 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
+
+## OPS-003 (IN_REVIEW)
+- 무엇이 바뀌었나: `.github/workflows/ci.yml`의 두 job이 self-hosted runner에서 돈다. job의 이름, 돌리는 `make` target, 권한, action의 SHA는 그대로다. 제품 code는 바꾸지 않았다.
+- 추가: `scripts/ci-preflight.sh`(runner의 도구를 확인: git 2.38 이상, make, cc, python3, openssl, curl, tar, Linux job은 Docker), [ADR-022](../docs/adr/ADR-022.md), [CI runner runbook](../docs/runbooks/CI_RUNNERS.md).
+- 수정: `ci.yml`(`runs-on`, `GOFLAGS=-count=1 -timeout=20m`, 도구와 cache를 `$RUNNER_TOOL_CACHE/aeos`에, `cache: false`, label로 test container 정리, workspace 정리, Linux job의 한도 45분), `scripts/test-integration.sh`(container에 label `aeos.owner`), `scripts/validate_bundle.py`(workflow 검사), 위협 모델(T-44, 열린 위험 55–57), ADR-004(runner 문장).
+- 실행한 검증과 결과 ([증거](evidence/OPS-003/README.md)):
+  - 실제 runner: run 50670230500(commit `5d937b8`) 두 job success. Linux 27분 30초(`make check` 8분 17초, `make test-integration` 17분 37초, `make contract-breaking` 49초), macOS 1분 41초.
+  - 그 앞의 run 50666261400은 Linux job이 실패했다: runner의 git이 2.34.1이었다. 사용자가 runner의 image(Ubuntu 24.04, git 2.43.0)를 올렸다.
+  - local: `mise exec -- make check` exit 0. workflow 검사에 여섯 꼴을 넣어 모두 거부되는 것, preflight가 낮은 git과 없는 도구에서 실패하는 것을 보았다.
+- 다음 사람이 알아야 하는 것:
+  - **workflow를 고칠 때**: `runs-on`은 한 줄의 `[self-hosted, 라벨…]`이어야 하고 `continue-on-error`는 쓸 수 없다(`make docs-check`가 거부한다). 새 job을 더하면 도구와 cache의 자리, 정리 단계를 같이 넣는다(runbook).
+  - **test container를 띄우는 script를 더할 때**: label `aeos.owner=${AEOS_TEST_OWNER:-local}`을 단다. CI는 그 label의 것만 지운다. 이름으로 지우지 않는다(NAS에 `aeos-`로 시작하는 다른 container가 있다).
+  - **runner가 갖춰야 하는 도구를 늘릴 때**(예: P1-004D의 브라우저 test): `scripts/ci-preflight.sh`와 runbook의 표에 더한다. NAS의 kernel은 4.4다.
+  - PR의 code는 NAS에서 root와 같은 권한으로, Mac mini에서 주인의 계정으로 돈다(ADR-022 결정 7). 저장소를 public으로 바꾸거나 collaborator를 더하기 전에 runner를 떼거나 격리한다.
+  - Go test의 package 하나가 NAS에서 9분 15초 걸린다(`internal/configrepo`의 통합 test). 한도는 20분이다. git을 많이 부르는 test를 더하면 이 시간을 본다.
+  - 제품은 git의 version을 확인하지 않는다: task P1-002B.
 
 ## P1-003C (DONE)
 - 무엇이 생겼나: **설정을 옛 revision의 내용으로 되돌린다.** rollback은 이력을 뒤로 돌리지 않는다: Control Plane이 대상 revision의 tree로 commit을 만들어(부모는 지금 head, author `aeos-control-plane`) 올라온 commit과 같은 검사(`Store.check`)를 지금의 규칙으로 거친 뒤 **다음 revision**으로 게시한다. revision 행의 `restores_seq`가 되돌린 순번이다. 길은 둘: REST `POST /v1/config/scopes/{id}/rollback`(`rollbackConfig`), PC의 `aeos-worker config rollback --to <순번>`(gateway `RollbackConfig`, 주인의 개인 scope만). `aeos-worker config history [--shared] [--limit n]`. Worker에게 rollback은 보통의 새 revision이어서 `internal/worker/configsync`는 바뀌지 않았다.

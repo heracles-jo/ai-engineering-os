@@ -16,7 +16,9 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
   # A self-hosted runner keeps what earlier jobs left, Go's test cache
   # among it. A clean machine ran every test every time: so does this.
-  GOFLAGS: -count=1
+  # The limit for one package's tests is Go's default of 10 minutes doubled:
+  # on the NAS the integration tests of internal/configrepo took 9m15s.
+  GOFLAGS: -count=1 -timeout=20m
 
 # Both jobs run on the owner's self-hosted runners (ADR-022,
 # docs/runbooks/CI_RUNNERS.md). There is no other runner to fall back to: a
@@ -26,21 +28,10 @@ jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: [self-hosted, linux, x64, aeos-linux]
-    timeout-minutes: 45 # TEMPORARY (OPS-003): 15, raised to measure the runner
+    # 15 on the GitHub-hosted runner, where the job took about 7 minutes. On
+    # the NAS it took 27 (ADR-022 decision 8).
+    timeout-minutes: 45
     steps:
-      # TEMPORARY (OPS-003): how the runner's container is set up. Prints the
-      # fields named here and no environment variables.
-      - name: runner probe (temporary)
-        run: |
-          set +e
-          echo "tool cache: ${RUNNER_TOOL_CACHE:-unset}; temp: ${RUNNER_TEMP:-unset}; workspace: ${GITHUB_WORKSPACE:-unset}"
-          for c in $(docker ps --format '{{.Names}}' | grep -i runner); do
-            echo "== container $c"
-            docker inspect "$c" --format 'image={{.Config.Image}} user={{.Config.User}} network={{.HostConfig.NetworkMode}} privileged={{.HostConfig.Privileged}} capadd={{.HostConfig.CapAdd}} secopt={{.HostConfig.SecurityOpt}} pid={{.HostConfig.PidMode}} restart={{.HostConfig.RestartPolicy.Name}} memory={{.HostConfig.Memory}} cpus={{.HostConfig.NanoCpus}}'
-            docker inspect "$c" --format '{{range .Mounts}}{{.Type}} {{.Source}} -> {{.Destination}} rw={{.RW}}{{println}}{{end}}'
-          done
-          echo "== other containers on this daemon: $(docker ps -q | wc -l) running"
-          exit 0
       # What the job installs and caches stays inside the runner's own
       # directory, not in the home of the account the runner runs as.
       - name: keep tools and caches inside the runner's directory
@@ -74,15 +65,6 @@ jobs:
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
-      # TEMPORARY (OPS-003): what `make check` did not reach on this runner.
-      - name: the checks after the failed one (temporary)
-        if: failure()
-        run: |
-          set +e
-          for target in web-check docs-check contract-check test-integration contract-breaking; do
-            start=$(date +%s); make "$target"; echo "TEMPORARY $target: exit $? ($(( $(date +%s) - start )) s)"
-          done
-          exit 1
       - name: remove this job's test containers
         if: always()
         run: docker ps -aq --filter "label=aeos.owner=$AEOS_TEST_OWNER" | xargs -r docker rm -f

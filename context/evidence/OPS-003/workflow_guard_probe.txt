@@ -1,0 +1,22 @@
+# scripts/validate_bundle.py against changed copies of .github/workflows/ci.yml (the file is restored after each)
+--- the workflow as committed
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. This validator c
+exit 0
+--- runs-on: macos-15
+AssertionError: ci.yml: a job must name self-hosted runners by label, got runs-on: macos-15
+exit 1
+--- runs-on: [macos-15, self-hosted]
+AssertionError: ci.yml: a job must name self-hosted runners by label, got runs-on: [macos-15, self-hosted]
+exit 1
+--- runs-on: ${{ vars.RUNNER }}
+AssertionError: ci.yml: a job must name self-hosted runners by label, got runs-on: ${{ vars.RUNNER }}
+exit 1
+--- runs-on: [self-hosted]
+AssertionError: ci.yml: a job must name self-hosted runners by label, got runs-on: [self-hosted]
+exit 1
+--- continue-on-error on a step
+AssertionError: ci.yml: continue-on-error lets a failed check pass
+exit 1
+--- runs-on written over several lines
+AssertionError: ci.yml: a job must name self-hosted runners by label, got runs-on:
+exit 1
