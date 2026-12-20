@@ -29,7 +29,7 @@ PR #19를 다시 쓰지 않은 이유: 그 head에는 squash 전의 OPS-001 comm
 
 reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소를 고치지 않았다(읽기 전용).
 
-- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md), [5차](codex_review_5.md), [6차](codex_review_6.md).
+- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md), [5차](codex_review_5.md), [6차](codex_review_6.md), [7차](codex_review_7.md).
 - **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차부터는 같은 reviewer가 이어서 보았다.
 
 ### 1차 — `origin/main..5fdc9e2`
@@ -88,6 +88,15 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 
 처리(이 commit, 이 directory만 바꾼다): 아래 "기록의 대조" 3을 고치고 4를 더했다. 이 commit은 리뷰의 절차를 적은 글을 바꾸므로 보통의 리뷰 판정을 받는다.
 
+### 7차 — `e30ccfe..e28c1ed` (이 directory만 바꾼 commit)
+
+| reviewer | 판정 | 찾은 것 |
+|---|---|---|
+| Codex | medium 1 | 자기 6차의 medium은 해결, 6차의 기록은 맞다. 1–6차의 high·medium 가운데 열린 것은 없다. 새로: 아래 4의 마지막 문장이 "결함을 내면 고치고 다시 본다"고만 적어, ADR-018이 한계로 적어도 된다고 한 low까지 닫기를 막는 것으로 읽힐 수 있다 |
+| Claude | **high·medium 없음** | 6차의 기록은 맞다. 전체 변경(`origin/main..e28c1ed`)에서 자기가 낸 medium 넷은 모두 닫혔다(high는 낸 적이 없다). `37bb6e4` 뒤로 이 directory 밖은 바뀌지 않았다 |
+
+처리(이 commit, 이 directory만 바꾼다): 아래 4의 마지막 문장을 ADR-018 결정 3의 기준 그대로 적었다(low는 고치거나 한계로 적는다).
+
 ### 기록의 대조
 
 reviewer가 읽는 commit 안에 그 reviewer의 판정을 적을 수는 없다. 그래서 이렇게 한다.
@@ -95,7 +104,7 @@ reviewer가 읽는 commit 안에 그 reviewer의 판정을 적을 수는 없다.
 1. 어느 round의 판정은 다음 commit이 이 문서에 적는다(ADR-018 결정 3: PR과 증거 문서 둘 다). Codex의 보고서는 그대로 옮겨 둔다.
 2. 그 commit도 **같은 reviewer 둘이 읽는다**: 변경이 있으면 그 변경을, 그리고 이 문서에 적힌 자기 판정이 자기가 낸 것과 같은지를. 리뷰하지 않는 commit은 없다.
 3. **끝내는 조건.** 마지막 commit은 이 directory만 바꾸고 앞 round의 판정을 옮겨 적기만 한다. 그 commit에 대해 두 reviewer가 각각 셋을 확인해야 끝난다: (가) 자기가 본 마지막 commit의 SHA, (나) 그 diff가 앞선 판정을 틀림없이 옮겨 적기만 한다는 것, (다) **열려 있는 high·medium 결함이 없고 그 commit이 새로 만든 것도 없다는 것**. 이 마지막 확인만은 이 문서에 없고 [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문에 있다(그것까지 적으면 끝나지 않는다). PR 본문은 두 reviewer의 round별 판정과 그 마지막 확인을 적는다.
-4. "기록이 맞다"는 답은 리뷰 통과가 아니다: 열린 medium을 정확히 적은 기록은 맞는 기록이지만 통과가 아니다. 리뷰의 절차를 적은 글을 바꾸거나 결함을 만드는 commit은 "옮겨 적기만 한" commit이 아니고 보통의 리뷰 판정을 받는다. reviewer가 틀린 곳이나 결함을 내면 그것을 적고 고친 뒤 **그 reviewer가 고친 diff를 다시 본다**(ADR-018 결정 3 그대로).
+4. "기록이 맞다"는 답은 리뷰 통과가 아니다: 열린 medium을 정확히 적은 기록은 맞는 기록이지만 통과가 아니다. 리뷰의 절차를 적은 글을 바꾸거나 결함을 만드는 commit은 "옮겨 적기만 한" commit이 아니고 보통의 리뷰 판정을 받는다. 통과의 기준은 ADR-018 결정 3 그대로이고 이 문서는 거기에 더하거나 빼지 않는다: reviewer가 high·medium 결함을 내거나 기록이 틀렸다고 하면 그것을 적고 고친 뒤 **그 reviewer가 고친 diff를 다시 본다**. low는 고치거나 한계로 적는다.
 
 사용자가 merge 전에 확인할 수 있는 것: `git diff 37bb6e4..HEAD --stat`이 `context/evidence/OPS-002/`만 보이는지(`37bb6e4`는 이 directory 밖을 바꾼 마지막 commit이다).
 
