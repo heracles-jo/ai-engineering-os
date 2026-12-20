@@ -1,10 +1,12 @@
-# 인계 — 2026-12-20, P1-003B IN_REVIEW (승인 대기)
+# 인계 — 2026-12-20, P1-003C IN_PROGRESS
 
 ## 지금 상태
-- main은 `61091c6`(PR #15). main의 CI run 50560638469는 success다.
+- main은 `464bedd`(PR #16). main의 CI run 50594035834는 success다.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
-- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **IN_REVIEW.** branch `agent/P1-003B-1`, worktree `.claude/worktrees/P1-003B-1`, base `61091c6`, [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16). [ADR-016](../docs/adr/ADR-016.md)은 **제안 상태다(승인 필요)**. merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
+- **P1-003C** (설정 rollback): **IN_PROGRESS.** branch `agent/P1-003C-1`, worktree `.claude/worktrees/P1-003C-1`, base `464bedd`. 코드는 아직 없다. merge는 사용자의 명시 승인 뒤에만 한다.
+- 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
 - 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
@@ -30,7 +32,7 @@
 - 미검증: **실제 두 PC**(smoke는 한 PC에서 directory를 나눈 Worker 셋), 실제 Keychain, 실제 홈 directory, Linux host의 실제 binary, Windows, 같은 state directory의 실제 두 process, 큰 revision과 많은 Worker, 적대적인 delta pack과 Worker의 pack 검사 한도, 독립 검토.
 - 실패한 것: 없다. 변형 하나("준비한 파일을 쓰고 나서 다시 읽는 것"을 뺀 것)는 test가 검출하지 못한다: 놓기 직전의 확인과 놓은 뒤의 확인이 같은 것을 잡기 때문이다. code는 그대로 두었다.
 
-## P1-003B (IN_REVIEW)
+## P1-003B (DONE)
 - 무엇이 생겼나: **Worker가 PC에서 고친 것을 올린다.** `<sync-dir>/personal`에서 고치고 만들고 지운 것이 두 번의 look(15초 간격) 동안 그대로이면, Worker가 적용된 revision 위에 commit을 만들어 gateway의 새 RPC `PublishConfig`(client stream, Git bundle을 32 KiB 조각으로)로 보낸다. Control Plane은 로그인한 사람이 올릴 때와 같은 검사를 하고 compare-and-swap으로 게시한다(게시자는 Worker의 주인, `published_by_worker`에 Worker). 그 사이 head가 바뀌었으면 Worker가 3-way로 본다: 다른 파일은 그대로 얹고, 같은 파일의 다른 줄은 `git merge-file`로 합치고, 겹치면 **충돌**로 그 PC에 둔다(파일은 그대로, 장부에 경로와 base·내 것·서버 것의 hash, Control Plane에는 그 hash만). 사람이 `aeos-worker config status|diff|resolve --mine|--theirs|add`로 보고 고른다. 공용 scope는 Worker가 올리지 않는다. OpenAPI 0.9.0(`Worker.config`에 `unsynced`·`conflicts`), migration 00008, 서명 text v2(scope의 종류). 화면은 없다(P1-004A).
 - 추가: `internal/worker/configsync/scan.go`(directory를 보고 올릴 변경·보류·충돌·빠지는 파일을 가린다: `survey`), `propose.go`(commit과 bundle을 손으로 만든다), `manage.go`(명령), `status.go`, `cmd/worker/config.go`, `internal/configspec/content.go`(text·기기 경로 검사를 서버와 같이 쓴다), `db/migrations/00008_worker_config_changes.sql`, [ADR-016](../docs/adr/ADR-016.md), test `own_test.go`·`bound_test.go`.
 - 수정: `internal/worker/configsync/sync.go`(`follow`: 받기 → 보기 → 올리기), `apply.go`(`plan`이 3-way 판단, 철자 확인), `ledger.go`(version 2: `held`, `conflicts`, `refusedFiles`, `refusedProposal`, `proposed`, `dir`, `unplaced`), `internal/worker/config.go`, `internal/gateway/config.go`(`PublishConfig`, 인증서 하나에 게시 하나), `internal/configrepo/worker.go`·`service.go`(`WorkerPublish`, `publishStaged`), `signing.go`·`internal/configspec/record.go`(v2), `policy.go`, `internal/controlplane/workers.go`, `api/protobuf/engineering/worker/v1/config.proto`, `api/openapi/openapi.yaml`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-36~T-38, 열린 위험 33~39, 29번 닫음), `docs/runbooks/RECOVERY.md`.
@@ -53,8 +55,8 @@
 - **최종 검증에서 `make check`가 한 번 실패했다**: `TestRunPublishesWhatWasChanged`(`internal/worker`, 실제 gateway에 Worker 둘)가 시한을 넘겼다. 원인은 test였다: 첫 파일이 보이자마자 같은 directory를 고쳐서, Worker가 revision 1을 놓는 도중의 짧은 틈(ADR-015 한계 8번)에 들어가 고친 내용을 잃었다. test가 "적용했다"는 보고를 기다리게 고쳤고(부하를 준 48회 통과, 고치기 전에는 36회 중 5회 실패), 그 틈의 정확한 동작을 ADR-016 한계 19번에 적었다. **P2 adapter가 이 directory에 자동으로 쓰기 전에 이 틈을 닫을지 정해야 한다.**
 
 ## 다음 task를 시작할 때 알아야 할 것
-- **P1-003B의 PR과 ADR-016은 아직 승인되지 않았다.** 승인 전에는 다음 task를 시작하지 않는다. 승인되면 다음은 P1-003C(rollback)이고, 그 뒤 P1-004A(화면), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
-- P1-003C가 알아야 하는 것: rollback은 "옛 revision의 내용으로 새 revision을 만드는 것"이다(이력은 앞으로만). Worker 쪽에서는 보통의 새 revision이다: 사람이 그 뒤 고친 파일은 3-way로 보고 충돌이 될 수 있다. **rollback으로 지워지는 파일이 어떤 PC에서 고쳐져 있으면 그 PC에서는 "지움 대 고침" 충돌이 된다**(지금 동작). 누가 rollback할 수 있는지(개인 scope는 주인, 공용은 owner·admin일 것이다)와 Worker가 요청할 수 있는지(명령 `aeos-worker config rollback`?)는 사용자에게 묻는다.
+- P1-003B의 PR과 ADR-016은 승인되었다. 지금은 P1-003C(rollback)이고, 그 뒤 P1-004A(화면), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
+- P1-003C가 알아야 하는 것: rollback은 "옛 revision의 내용으로 새 revision을 만드는 것"이다(이력은 앞으로만). Worker 쪽에서는 보통의 새 revision이다: 사람이 그 뒤 고친 파일은 3-way로 보고 충돌이 될 수 있다. **rollback으로 지워지는 파일이 어떤 PC에서 고쳐져 있으면 그 PC에서는 "지움 대 고침" 충돌이 된다**(지금 동작). 누가 rollback할 수 있는지와 Worker가 요청할 수 있는지는 사용자가 정했다(위 "사용자 결정 (2026-12-20, P1-003C)", P1 계획 D22~D24).
 - Worker 쪽 구조: `Syncer.Once` → scope마다 `follow`(journal 복구 → directory 표식 확인 → head가 새것이면 `advance`(받기·검증·`apply`) → 개인 scope면 `survey` → 놓지 못한 파일 `place` → 변경이 두 look 동안 같으면 `publish` → 보고). **없는 파일을 "지운 파일"로 보는 곳은 `survey`의 한 곳이고, 그 전에 표식과 `unplaced`가 걸러 낸다**: 이 순서를 바꾸면 리뷰의 high 1~3이 돌아온다(`bound_test.go`가 잡는다).
 - 장부(`state.json`, version 2)의 `files`는 "플랫폼이 이 directory에 넣은 내용의 hash"다. `unplaced`는 그중 아직 놓지 못한 것, `held`는 장부 없이 본 파일, `proposed`는 보냈지만 답을 못 받은 commit(경로별 내용 hash)이다. 장부의 version을 올릴 때는 `carry()`가 옛 것을 옮긴다.
 - 서명 text는 v2다(`aeos-config-revision-v2`, `kind:` 줄). 서명 형식을 다시 바꾸려면 v3를 만들고 옛 revision을 어떻게 할지 정한다(ADR-016 한계 12번: 지금은 scope마다 새 revision을 하나 게시해야 한다).
