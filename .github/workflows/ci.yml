@@ -45,29 +45,32 @@ jobs:
     # the NAS it took 27 (ADR-022 decision 8).
     timeout-minutes: 45
     steps:
-      # What the job installs and caches stays inside the runner's own
-      # directory, not in the home of the account the runner runs as.
-      # mise's own configuration directory too, and mise looks no higher than
-      # the workspace's parent for a configuration file: it does not read the
-      # settings of the account the runner runs as.
+      # Where the job installs and caches is pointed at the runner's own
+      # directory, not at the home of the account the runner runs as. mise's
+      # own configuration directory too, and mise looks no higher than the
+      # workspace's parent for a configuration file. These are the default
+      # places: a variable the runner's process inherited (GOMODCACHE, say)
+      # still wins.
       - name: keep tools and caches inside the runner's directory
         run: |
           base="${RUNNER_TOOL_CACHE:?}/aeos"
+          above="$(dirname "${GITHUB_WORKSPACE:?}")"
           mkdir -p "$base"
           {
             echo "MISE_DATA_DIR=$base/mise"
             echo "MISE_CACHE_DIR=$base/mise-cache"
             echo "MISE_STATE_DIR=$base/mise-state"
             echo "MISE_CONFIG_DIR=$base/mise-config"
-            echo "MISE_CEILING_PATHS=$(dirname "${GITHUB_WORKSPACE:?}")"
+            echo "MISE_CEILING_PATHS=$above"
             echo "GOPATH=$base/go"
             echo "GOCACHE=$base/go-build"
             echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
           } >> "$GITHUB_ENV"
       # A hosted runner's machine went away with the job. Here a test
-      # database of a run that was cancelled or killed would stay: only
-      # containers this runner's own jobs labelled are removed, with the
-      # anonymous volumes they made (-v). The label is spelled out here and
+      # database of a run that was cancelled or killed would stay: every
+      # container that carries this runner's label is removed, with the
+      # anonymous volumes it made (-v). The label is the runner's, not one
+      # job's: the runner runs one job at a time. It is spelled out here and
       # not read from the step above, so that this cannot run with an empty
       # one. If Docker does not answer, the step fails.
       - name: remove test containers an earlier job of this runner left
@@ -95,10 +98,10 @@ jobs:
           ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
           if [ -n "$ids" ]; then docker rm -f -v $ids; fi
       # Back to the commit the checkout fetched, and nothing untracked. Only
-      # when this job's own checkout happened: otherwise what is in the
-      # directory is an earlier job's, and the next checkout cleans it. And
-      # only when the workspace is a repository itself: without its own .git,
-      # git would act on a repository above it.
+      # when this job's own checkout succeeded and the workspace is a
+      # repository itself: without its own .git, git would act on a repository
+      # above it. Otherwise nothing is done here, and the next job's checkout
+      # cleans the directory.
       - name: leave the workspace as the checkout made it
         if: always() && steps.checkout.outcome == 'success'
         run: |
@@ -118,13 +121,14 @@ jobs:
       - name: keep tools and caches inside the runner's directory
         run: |
           base="${RUNNER_TOOL_CACHE:?}/aeos"
+          above="$(dirname "${GITHUB_WORKSPACE:?}")"
           mkdir -p "$base"
           {
             echo "MISE_DATA_DIR=$base/mise"
             echo "MISE_CACHE_DIR=$base/mise-cache"
             echo "MISE_STATE_DIR=$base/mise-state"
             echo "MISE_CONFIG_DIR=$base/mise-config"
-            echo "MISE_CEILING_PATHS=$(dirname "${GITHUB_WORKSPACE:?}")"
+            echo "MISE_CEILING_PATHS=$above"
             echo "GOPATH=$base/go"
             echo "GOCACHE=$base/go-build"
           } >> "$GITHUB_ENV"

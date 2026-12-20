@@ -17,8 +17,8 @@
 | hosted runner로 넘어가지 않는다. runner가 없을 때 성공으로 치지 않는다 | 넘어가는 길이 없다. `runs-on` 줄이 한 줄의 self-hosted 목록이 아니면 `make docs-check`가 실패한다 | [workflow_guard_probe.txt](workflow_guard_probe.txt) |
 | 돈이 드는 것을 더하지 않는다. 필요 없는 cache와 artifact를 두지 않는다 | self-hosted runner는 무료다(GitHub의 billing 문서, 2026-12-21). `cache: false`. 첫 run의 두 job이 cache를 하나씩 올렸고(log의 "Cache saved") 지웠다: 지운 명령의 출력은 두지 않았고, 지금의 목록에 self-hosted의 key가 없다 | [other_runs_and_caches.txt](other_runs_and_caches.txt) (남은 27개는 그 전의 것이다) |
 | Docker socket의 위험을 검토한다. 임의로 권한을 더하지 않는다 | runner container는 `privileged`가 아니고 Docker socket을 mount했다: job은 NAS의 root와 같다. workflow는 권한을 요구하지 않는다. ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57 | [run_50670230500.txt](run_50670230500.txt), [run_50666261400_probe.txt](run_50666261400_probe.txt) |
-| NAS의 기존 서비스와 data를 보호. 남은 test 자원을 정리 | test container는 label `aeos.owner`로 표시하고 그 label의 것만, 익명 volume과 함께 지운다(이름으로 지우지 않는다). workspace를 돌려놓는다. **독립 리뷰가 찾은 것**: 지울 때 `-v`가 없어 run마다 volume이 남았다. 고쳤고 재었다 | [volume_probe.txt](volume_probe.txt), [test_integration_local.txt](test_integration_local.txt), [start_failure_probe.txt](start_failure_probe.txt) |
-| macOS: 사용자의 개발 환경과 격리 | **격리되어 있지 않다**: runner가 주인의 계정(관리자 group)으로 돈다. workflow는 도구와 cache를 runner의 directory 안에 두고, 그 계정의 Go 설정 file과 mise 설정(설정 directory, 작업 directory 위의 file)을 읽지 않게 했다. runner가 물려받은 환경 변수는 그대로 온다. home에 쓰이는 것이 남아 있다(runbook). 전용 계정은 주인이 정할 일로 적었다 | [run_50666261400_probe.txt](run_50666261400_probe.txt), [env_isolation_probe.txt](env_isolation_probe.txt), [mise_ceiling_probe.txt](mise_ceiling_probe.txt), runbook |
+| NAS의 기존 서비스와 data를 보호. 남은 test 자원을 정리 | test container는 runner의 label `aeos.owner`로 표시하고 그 label의 것을 익명 volume과 함께 지운다(이름으로 지우지 않는다). workspace를 checkout이 가져온 commit으로 돌려놓는다(checkout이 되고 `.git`이 있을 때). runner가 꺼지거나 run이 강제로 취소되면 끝의 단계들은 돌지 않고, container는 다음 job의 앞쪽 단계가 지운다. **독립 리뷰가 찾은 것**: 지울 때 `-v`가 없어 run마다 volume이 남았다. 고쳤고 재었다 | [volume_probe.txt](volume_probe.txt), [test_integration_local.txt](test_integration_local.txt), [start_failure_probe.txt](start_failure_probe.txt) |
+| macOS: 사용자의 개발 환경과 격리 | **격리되어 있지 않다**: runner가 주인의 계정(관리자 group)으로 돈다. workflow는 도구와 cache의 기본 자리를 runner의 directory로 정하고, 그 계정의 Go 설정 file과 mise 설정(설정 directory, 작업 directory 위의 file)을 읽지 않게 했다. runner가 물려받은 환경 변수는 그대로 오고 그것들을 이긴다. home에 쓰이는 것이 남아 있다(runbook). 전용 계정은 주인이 정할 일로 적었다 | [run_50666261400_probe.txt](run_50666261400_probe.txt), [env_isolation_probe.txt](env_isolation_probe.txt), [mise_ceiling_probe.txt](mise_ceiling_probe.txt), runbook |
 | 실제 runner에서 CI를 돌리고 결과를 확인 | 아래 | |
 
 ## 실제 runner에서 돌린 것
@@ -30,11 +30,12 @@
 | 50670230500 | `5d937b8` (이 변경의 그때 workflow에 임시 단계 둘: probe, 실패한 뒤에만 도는 단계. 한도는 45분, `GOFLAGS`는 `-count=1`뿐이어서 Go의 기본 10분) | **success**, 27분 30초. git 2.43.0. `make check` 8분 17초, `make test-integration` 17분 37초(PostgreSQL 18.7, `127.0.0.1`의 port로 붙었다), `make contract-breaking` 49초 | **success**, 1분 41초 | [run_50670230500.txt](run_50670230500.txt) |
 | 50674865581 | `f827831` (임시 단계를 뺀 것, `-timeout=20m`. 독립 리뷰의 지적을 고치기 전) | **success**, 24분 12초(새로 받은 것이 없다). `make check` 6분 31초, `make test-integration` 17분 15초, 가장 긴 package 553.3초 | **success**, 1분 41초 | [run_50674865581.txt](run_50674865581.txt) |
 | 50678638306 | `8aee69c` (독립 리뷰 1차의 지적을 고친 것: `-v`, `pipefail`, `GOENV=off`, `MISE_CONFIG_DIR`) | **success**, 23분 24초. `make check` 5분 38초, `make test-integration` 17분 22초, 가장 긴 package 553.3초 | **success**, 1분 40초 | [run_50678638306.txt](run_50678638306.txt) |
-| 마지막 commit | 독립 리뷰 2차의 지적을 고친 것(`docker create`와 `start`, preflight, `MISE_CEILING_PATHS`, workspace 단계) | PR #22에 적는다 | PR #22에 적는다 | — |
+| 50681788671 | `e4c7fd8` (독립 리뷰 2차의 지적을 고친 것: `docker create`와 `start`, preflight, `MISE_CEILING_PATHS`, workspace 단계) | **success**, 23분 35초. `make check` 6분 1초, `make test-integration` 17분 10초, 가장 긴 package 554.7초 | **success**, 1분 41초 | [run_50681788671.txt](run_50681788671.txt) |
+| 마지막 commit | 3차의 지적을 고친 것: 주석과 기록, 그리고 workflow의 한 줄(`GITHUB_WORKSPACE`가 없으면 단계가 실패하게) | PR #22에 적는다 | PR #22에 적는다 | — |
 
 - **첫 실패의 까닭**: git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다. 일회용 container에서 재었다: 2.34.1과 2.36.6은 mode `100664`의 tree를 받아들이고 2.39.5·2.40.4·2.43.0은 거부한다([git_filemode_probe.txt](git_filemode_probe.txt)). test가 맞고 runner의 git이 낮았다. 사용자가 runner의 image를 올렸다(Ubuntu 24.04, git 2.43.0).
 - GitHub-hosted runner에서 마지막으로 돈 run과, 시작되지 않은 run(2026-12-20T13:52Z)의 알림: [runs_hosted.txt](runs_hosted.txt). 알림은 결제 실패나 지출 한도라고만 말한다. 무료 제공량이 소진되었다는 것은 사용자가 알린 것이다.
-- run 50670230500의 Linux job은 임시 단계가 있는 workflow로 돌았다. 그 가운데 "실패한 뒤에만 도는 단계"는 건너뛰었고(실패가 없었다), probe는 읽기만 했다. 그 run은 사용자가 runner를 다시 띄운 뒤의 첫 run이고 도구, Go의 module, npm의 package를 모두 새로 받았다(그 file의 끝). 다음 run은 받은 것이 없다. 임시 단계를 빼고 `-timeout=20m`을 준 workflow는 run 50674865581이 돌았다. 독립 리뷰 1차의 지적을 고친 것(정리 단계와 script의 수정, `GOENV`, `MISE_CONFIG_DIR`)은 run 50678638306이 돌았다. 2차의 지적을 고친 것의 결과는 마지막 commit의 run이다.
+- run 50670230500의 Linux job은 임시 단계가 있는 workflow로 돌았다. 그 가운데 "실패한 뒤에만 도는 단계"는 건너뛰었고(실패가 없었다), probe는 읽기만 했다. 그 run은 사용자가 runner를 다시 띄운 뒤의 첫 run이고 도구, Go의 module, npm의 package를 모두 새로 받았다(그 file의 끝). 다음 run은 받은 것이 없다. 임시 단계를 빼고 `-timeout=20m`을 준 workflow는 run 50674865581이 돌았다. 독립 리뷰 1차의 지적을 고친 것(정리 단계와 script의 수정, `GOENV`, `MISE_CONFIG_DIR`)은 run 50678638306이 돌았다. 2차의 지적을 고친 것은 run 50681788671이 돌았다. 그 뒤의 commit이 바꾼 것은 주석, 기록, workflow의 한 줄이고 그 결과는 마지막 commit의 run이다.
 
 ## local에서 돌린 것
 
@@ -62,7 +63,7 @@ local의 명령에는 `MISE_CONFIG_DIR`를 주지 않았다(runner의 것이다)
 - **test database의 port가 LAN에서 보이는지**(NAS의 Docker 24.0.2, Docker 문서의 경고): 재지 않았다.
 - NAS에 남은 익명 volume의 수: NAS의 Docker를 보지 않았다. `-v` 전에 database를 띄운 run을 셋으로 추정한다(50670230500, 50674865581, 그리고 끊긴 50668080334).
 - **P1-004D가 더하는 브라우저 test**(Chromium, NAS의 kernel 4.4): 그 PR에서 처음 확인된다.
-- NAS가 바쁠 때 얼마나 느려지는지. 잰 것은 세 번이다(27분 30초, 24분 12초, 23분 24초).
+- NAS가 바쁠 때 얼마나 느려지는지. 잰 것은 네 번이다(27분 30초, 24분 12초, 23분 24초, 23분 35초).
 - macOS runner가 어떻게 뜨는지는 probe의 출력으로 미루어 적었다(launchd에 `actions.runner`가 없고, job의 `PATH`에 terminal emulator의 것이 있었다: 그 항목은 이 사본에서 뺐다). 주인에게 확인하지 않았다.
 
 ## 주인의 기계에 남은 것과 주인이 정할 것
