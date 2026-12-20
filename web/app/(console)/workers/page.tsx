@@ -312,6 +312,11 @@ function Workers({ session }: { session: Session }) {
   const workers = useWorkers(session);
   const [target, setTarget] = useState<Revocation | null>(null);
   const unsure = useDoubt() !== "none";
+  // A revocation that was being confirmed is put away when the session
+  // comes into doubt, and for good: it was for a Worker of the session
+  // that was, and the open dialog would stand in front of everything
+  // else. It does not come back when the doubt is over.
+  if (unsure && target) setTarget(null);
   const list = workers.data?.items ?? [];
   return (
     <>
@@ -339,11 +344,8 @@ function Workers({ session }: { session: Session }) {
         ) : null}
       </div>
       <Enroll />
-      {/* A revocation that was being confirmed is put away when the session
-          comes into doubt: it was for a Worker of the session that was, and
-          the open dialog would stand in front of everything else. */}
       <RevokeDialog
-        target={unsure ? null : target}
+        target={target}
         session={session}
         onClose={(key) => setTarget((open) => (key === undefined || open?.key === key ? null : open))}
       />

@@ -19,12 +19,16 @@ export const presentForMs = 2 * 60_000;
 // (components/shell.tsx).
 //
 // trusted: the browser made the event for something the person did. A
-// click, a key, a pointer or a focus that a script made
-// (element.click()) is not that. The tab being shown is taken as it
-// comes: the page does not make that event, and whether the tab is
-// visible is read from the document (Presence, visible).
+// key, a pointer or a focus that a script made is not that. Two are
+// taken as they come. The tab being shown: the page does not make that
+// event, and whether the tab is visible is read from the document
+// (Presence, visible). And a click: when a screen reader or a voice
+// presses something, the browser may make the click without marking it
+// as the person's. So that this does not let the console take itself
+// for a person, the console's own code never clicks anything
+// (presence.test.ts holds it to that).
 export function isInput(type: string, onWindow: boolean, trusted: boolean): boolean {
-  if (type === "visibilitychange") return true;
+  if (type === "visibilitychange" || type === "click") return true;
   if (type === "focus" && !onWindow) return false;
   return trusted;
 }

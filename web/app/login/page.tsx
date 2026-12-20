@@ -9,7 +9,7 @@ import { useSessionWatch, useTabs } from "@/app/providers";
 import { AuthFrame, fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
 import { setSession } from "@/components/session";
-import { api } from "@/lib/api";
+import { api, type Session } from "@/lib/api";
 import { m } from "@/lib/messages";
 
 export default function LoginPage() {
@@ -22,7 +22,16 @@ export default function LoginPage() {
     // tab has changed it meanwhile and it is not there any longer.
     mutationFn: async (input: { loginName: string; passphrase: string }) => {
       const at = watch.mark();
-      return setSession(client, tabs, watch, at, await api.signIn(input.loginName, input.passphrase));
+      let session: Session;
+      try {
+        session = await api.signIn(input.loginName, input.passphrase);
+      } finally {
+        // The call has its answer. What was typed is not kept by this
+        // mutation after that: it may wait for the session a long time
+        // (for somebody to be back at the tab).
+        input.passphrase = "";
+      }
+      return setSession(client, tabs, watch, at, session);
     },
     onSuccess: (session) => {
       if (session) router.replace("/overview");

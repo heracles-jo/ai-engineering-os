@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { isInput, Presence, presentForMs } from "./presence";
@@ -71,9 +74,27 @@ describe("presence", () => {
   });
 
   it("does not take what a script made for something a person did", () => {
-    for (const type of ["pointerdown", "keydown", "click"]) expect(isInput(type, false, false), type).toBe(false);
+    for (const type of ["pointerdown", "keydown"]) expect(isInput(type, false, false), type).toBe(false);
     expect(isInput("focus", true, false)).toBe(false);
     // The tab being shown is not something the page makes.
     expect(isInput("visibilitychange", false, false)).toBe(true);
+  });
+
+  it("takes every click for something a person did, and the console itself never clicks", () => {
+    // What a screen reader or a voice presses may come as a click the
+    // browser does not mark as the person's.
+    expect(isInput("click", false, false)).toBe(true);
+    // So the console's own code must not make one.
+    const clicking: string[] = [];
+    const look = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) look(path);
+        else if (/\.tsx?$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) && /\.click\(|dispatchEvent\(/.test(readFileSync(path, "utf8"))) clicking.push(path);
+      }
+    };
+    const web = fileURLToPath(new URL("..", import.meta.url));
+    for (const dir of ["app", "components", "lib"]) look(`${web}${dir}`);
+    expect(clicking).toEqual([]);
   });
 });

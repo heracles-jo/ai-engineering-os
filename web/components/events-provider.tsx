@@ -46,8 +46,9 @@ const everything = { predicate: notSession };
 
 // EventsProvider holds the stream of one tenant open while the console is
 // shown, and has the console read again what an event says has changed
-// (lib/live.ts). Give it the tenant as its key too: another tenant is
-// another stream.
+// (lib/live.ts). Give it the person and the tenant as its key
+// (app/(console)/layout.tsx): another tenant is another stream, and so
+// is another person.
 export function EventsProvider({ tenantId, children }: { tenantId: string; children: ReactNode }) {
   const client = useQueryClient();
   const presence = usePresence();
@@ -60,7 +61,8 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
   const was = useRef(doubt);
   useEffect(() => {
     // The doubt about the session is over. If these are still the pages
-    // of its tenant, what they were reading when it came up, and what
+    // of its tenant (and person: otherwise this is not drawn again), what
+    // they were reading when it came up, and what
     // they were asked to read while it lasted, is read now. (If they are
     // not, they are about to be taken down: nothing is read for them.)
     const over = doubt === "none" && was.current !== "none";

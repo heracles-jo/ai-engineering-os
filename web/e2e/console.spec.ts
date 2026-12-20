@@ -202,11 +202,18 @@ test("signing out ends the session, and signing in needs the passphrase", async 
   // (which of the two came last is not known): the tab asks, and goes by
   // the answer. Every question about the session is held back here until
   // the test lets it go.
-  const questions: Array<() => void> = [];
+  // Each is answered as the test says: with what the server answers, or
+  // with "no session" (what a question that was asked too early might
+  // have been answered).
+  const questions: Array<(how: "server" | "none") => void> = [];
   await page.route("**/v1/session", async (route) => {
-    await new Promise<void>((resolve) => questions.push(resolve));
-    // (One that was given up meanwhile cannot go on.)
-    await route.continue().catch(() => {});
+    const how = await new Promise<"server" | "none">((resolve) => questions.push(resolve));
+    const answer =
+      how === "server"
+        ? route.continue()
+        : route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "unauthenticated", message: "no session" }) });
+    // (The page may have let go of one that it gave up.)
+    await answer.catch(() => {});
   });
   let arrived!: () => void;
   const answered = new Promise<void>((resolve) => (arrived = resolve));
@@ -255,9 +262,20 @@ test("signing out ends the session, and signing in needs the passphrase", async 
   await expect(page).toHaveURL(/\/login$/);
   await expect(signingIn).toBeDisabled();
   expect(questions).toHaveLength(3);
-  // The answer: there is a session, and the page goes on.
-  for (const go of questions) go();
+  // The two questions that were given up are answered now, with "no
+  // session". Nothing is made of that: the sign-in is neither over nor
+  // said to have ended without a session.
+  questions[0]("none");
+  questions[1]("none");
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(signingIn).toBeDisabled();
+  await expect(page.getByText("지금은 세션이 없습니다")).toHaveCount(0);
+  // The last one is answered by the server: there is a session, and
+  // the page goes on.
+  questions[2]("server");
   await expect(page).toHaveURL(/\/overview$/);
+  expect(questions).toHaveLength(3);
   await page.unroute("**/v1/session");
   await page.unroute("**/v1/auth/login");
   // What this window had read for the session that ended went with it:
