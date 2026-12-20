@@ -13,7 +13,9 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -226,6 +228,8 @@ func TestRollbackRefuses(t *testing.T) {
 // although by now it would be refused: the head is the revision it made.
 func TestRollbackIsIdempotent(t *testing.T) {
 	f := setup(t)
+	scan := &laterScanner{}
+	f.store.scanner = scan
 	alice := f.user("alice")
 	own, _ := f.scopes(alice)
 	c := newClient(t)
@@ -269,13 +273,18 @@ func TestRollbackIsIdempotent(t *testing.T) {
 	if left := f.staged(alice, own.ID); len(left) != 0 {
 		t.Fatalf("staging holds %v", left)
 	}
-	// A key that is not one is refused, and what was made for it is not kept.
+	// A key that is not one is refused before a commit is made and
+	// checked for it (found in review: the check came first).
 	bad := RollbackInput{ScopeID: own.ID, ExpectedParent: rev.ID, TargetID: second.ID}
 	short := rollbackMutation(bad)
 	short.Key = "short"
+	checks := scan.calls
 	var input *tenant.InputError
-	if _, _, err := f.svc.Rollback(ctx, alice, short, bad); !errors.As(err, &input) {
+	if _, _, err := f.svc.Rollback(ctx, alice, short, bad); !errors.As(err, &input) || input.Field != "Idempotency-Key" {
 		t.Fatalf("a key that is too short: %v", err)
+	}
+	if scan.calls != checks {
+		t.Fatalf("%d scans were run for a request without a usable key", scan.calls-checks)
 	}
 	if left := f.staged(alice, own.ID); len(left) != 0 {
 		t.Fatalf("staging holds %v after a refused request", left)
@@ -289,6 +298,8 @@ func TestRollbackIsIdempotent(t *testing.T) {
 // scope may roll it back, and nobody else.
 func TestWhoMayRollBack(t *testing.T) {
 	f := setup(t)
+	scan := &laterScanner{}
+	f.store.scanner = scan
 	alice := f.user("alice")
 	org := f.org(alice, "Acme")
 	bob := f.join(org, f.user("bob"), authz.Member)
@@ -307,6 +318,7 @@ func TestWhoMayRollBack(t *testing.T) {
 		rev, _, err := f.svc.Rollback(ctx, who, rollbackMutation(in), in)
 		return rev, err
 	}
+	checks := scan.calls
 	// The shared scope: not a member, who reads it.
 	if _, err := try(bob, shared.ID, sharedThird, sharedFirst); !errors.Is(err, authz.ErrForbidden) {
 		t.Fatalf("a member rolls the shared scope back: %v", err)
@@ -337,6 +349,11 @@ func TestWhoMayRollBack(t *testing.T) {
 	}
 	if left := append(f.staged(org, shared.ID), f.staged(org, bobOwn.ID)...); len(left) != 0 {
 		t.Fatalf("staging holds %v: a refused caller had the server make a commit", left)
+	}
+	// Who may not roll back does not have the server make and check a
+	// commit either: the checks are what an upload waits for.
+	if scan.calls != checks {
+		t.Fatalf("%d scans were run for callers that were refused", scan.calls-checks)
 	}
 
 	// Who may: an admin for the shared scope, the member for their own.
@@ -419,39 +436,20 @@ func TestRollbackChecksByTheRulesOfNow(t *testing.T) {
 	}
 }
 
-// Two rollbacks of one head, and a rollback against a publication: one of
-// the three makes the next revision and the others are told the head moved.
+// ADR-017, decision 2: of the requests that see one head, one makes the
+// next revision, whether they are rollbacks, the same rollback sent twice
+// or a publication. The others are told the head moved, and no commit that
+// was made for them stays waiting.
 func TestConcurrentRollbacksHaveOneWinner(t *testing.T) {
 	f := setup(t)
 	alice := f.user("alice")
 	own, _ := f.scopes(alice)
 	c := newClient(t)
 	first, second, third := f.three(alice, own.ID, c)
+	olds := []Revision{first, second, third}
 
-	head := third
-	for round := range 3 {
-		c.revision(map[string]string{"round.md": fmt.Sprint(round, "\n")})
-		staged, err := f.upload(alice, own.ID, c, &head)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pub := PublishInput{ScopeID: own.ID, ExpectedParent: head.ID, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit}
-		attempts := []func() (Revision, error){
-			func() (Revision, error) {
-				in := RollbackInput{ScopeID: own.ID, ExpectedParent: head.ID, TargetID: first.ID}
-				rev, _, err := f.svc.Rollback(ctx, alice, rollbackMutation(in), in)
-				return rev, err
-			},
-			func() (Revision, error) {
-				in := RollbackInput{ScopeID: own.ID, ExpectedParent: head.ID, TargetSeq: second.Seq}
-				rev, _, err := f.svc.Rollback(ctx, alice, rollbackMutation(in), in)
-				return rev, err
-			},
-			func() (Revision, error) {
-				rev, _, err := f.svc.Publish(ctx, alice, mutation(pub), pub)
-				return rev, err
-			},
-		}
+	race := func(round int, head Revision, attempts []func() (Revision, error)) Revision {
+		t.Helper()
 		revs, errs := make([]Revision, len(attempts)), make([]error, len(attempts))
 		var wg sync.WaitGroup
 		for i, attempt := range attempts {
@@ -462,27 +460,155 @@ func TestConcurrentRollbacksHaveOneWinner(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		won := -1
+		got := f.revisions(alice, own.ID)
+		if len(got) != 4+round || got[0].ParentID != head.ID {
+			t.Fatalf("round %d: %d revisions, head %+v; the attempts: %v", round, len(got), got[0], errs)
+		}
+		answered := 0
 		for i, err := range errs {
 			switch {
-			case err == nil && won < 0:
-				won = i
+			case err == nil && revs[i].ID == got[0].ID:
+				answered++
 			case err == nil:
-				t.Fatalf("round %d: two of the three made revision %d", round, revs[i].Seq)
+				t.Fatalf("round %d, attempt %d: answered with revision %d, which is not the head", round, i, revs[i].Seq)
 			case !errors.Is(err, ErrParentMismatch):
 				t.Fatalf("round %d, attempt %d: %v", round, i, err)
 			}
 		}
-		if won < 0 {
-			t.Fatalf("round %d: nobody won: %v", round, errs)
+		if answered == 0 {
+			t.Fatalf("round %d: a revision was made and nobody was told: %v", round, errs)
 		}
-		got := f.revisions(alice, own.ID)
-		if len(got) != 4+round || got[0].ID != revs[won].ID || got[0].ParentID != head.ID {
-			t.Fatalf("round %d: %d revisions, head %+v", round, len(got), got[0])
+		if left := f.staged(alice, own.ID); len(left) != 0 {
+			t.Fatalf("round %d: staging holds %v", round, left)
 		}
-		head = got[0]
-		// The client follows the head, so that its next commit is built on it.
-		f.follow(c, alice, own.ID, head)
+		return got[0]
+	}
+	rollback := func(head, target Revision, m *tenant.Mutation) func() (Revision, error) {
+		in := RollbackInput{ScopeID: own.ID, ExpectedParent: head.ID, TargetID: target.ID}
+		if m == nil {
+			fresh := rollbackMutation(in)
+			m = &fresh
+		}
+		return func() (Revision, error) {
+			rev, _, err := f.svc.Rollback(ctx, alice, *m, in)
+			return rev, err
+		}
+	}
+
+	// Rollbacks alone, so that one of them wins: two revisions to restore,
+	// one of them asked for three times, twice under one key.
+	head, holds := third, third.Seq
+	rollbacksWon := 0
+	for round := range 4 {
+		var targets []Revision
+		for _, old := range olds {
+			if old.Seq != holds {
+				targets = append(targets, old)
+			}
+		}
+		in := RollbackInput{ScopeID: own.ID, ExpectedParent: head.ID, TargetID: targets[0].ID}
+		shared := rollbackMutation(in)
+		next := race(round, head, []func() (Revision, error){
+			rollback(head, targets[0], &shared),
+			rollback(head, targets[0], &shared),
+			rollback(head, targets[0], nil),
+			rollback(head, targets[1], nil),
+		})
+		if next.RestoresSeq != targets[0].Seq && next.RestoresSeq != targets[1].Seq {
+			t.Fatalf("round %d: the head restores %d, which nobody asked for", round, next.RestoresSeq)
+		}
+		rollbacksWon++
+		head, holds = next, next.RestoresSeq
+	}
+	if rollbacksWon != 4 {
+		t.Fatalf("%d rollbacks won", rollbacksWon)
+	}
+
+	// And against a publication that waits on the same head.
+	f.follow(c, alice, own.ID, head)
+	c.revision(map[string]string{"round.md": "last\n"})
+	staged, err := f.upload(alice, own.ID, c, &head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := PublishInput{ScopeID: own.ID, ExpectedParent: head.ID, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit}
+	var targets []Revision
+	for _, old := range olds {
+		if old.Seq != holds {
+			targets = append(targets, old)
+		}
+	}
+	last := race(4, head, []func() (Revision, error){
+		rollback(head, targets[0], nil),
+		rollback(head, targets[1], nil),
+		func() (Revision, error) {
+			rev, _, err := f.svc.Publish(ctx, alice, mutation(pub), pub)
+			return rev, err
+		},
+	})
+	if last.RestoresSeq == 0 && last.GitCommit != staged.Commit {
+		t.Fatalf("the head is neither a rollback nor the publication: %+v", last)
+	}
+}
+
+// Two requests under one key that are both being checked when neither is
+// published yet: one makes the revision, the other is answered with it, and
+// the commit that was made for the other does not stay waiting. (Found in
+// review: it stayed until it expired.)
+func TestARollbackAnsweredAsAnEarlierOneLeavesNothing(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	own, _ := f.scopes(alice)
+	c := newClient(t)
+	first, _, third := f.three(alice, own.ID, c)
+
+	// Every look at the clock is a second later, so that the two requests
+	// make two commits; and the scan lets nobody through until both are in.
+	var ticks atomic.Int64
+	began := time.Now()
+	f.store.now = func() time.Time { return began.Add(time.Duration(ticks.Add(1)) * time.Second) }
+	entered, open := make(chan struct{}, 8), make(chan struct{})
+	f.store.scanner = scannerFunc(func(string) ([]finding, error) {
+		entered <- struct{}{}
+		<-open
+		return nil, nil
+	})
+
+	in := RollbackInput{ScopeID: own.ID, ExpectedParent: third.ID, TargetID: first.ID}
+	m := rollbackMutation(in)
+	type answer struct {
+		rev      Revision
+		replayed bool
+		err      error
+	}
+	answers := make(chan answer, 2)
+	for range 2 {
+		go func() {
+			rev, replayed, err := f.svc.Rollback(ctx, alice, m, in)
+			answers <- answer{rev, replayed, err}
+		}()
+	}
+	for range 2 {
+		select {
+		case <-entered:
+		case <-time.After(30 * time.Second):
+			t.Fatal("the two requests are not both being checked")
+		}
+	}
+	close(open)
+	one, two := <-answers, <-answers
+	if one.err != nil || two.err != nil {
+		t.Fatalf("the two answers: %v, %v", one.err, two.err)
+	}
+	if one.replayed == two.replayed || !same(one.rev, two.rev) || one.rev.Seq != 4 || one.rev.RestoresSeq != 1 {
+		t.Fatalf("one made the revision and one was answered with it: %+v (replayed %v), %+v (replayed %v)",
+			one.rev, one.replayed, two.rev, two.replayed)
+	}
+	if got := f.revisions(alice, own.ID); len(got) != 4 {
+		t.Fatalf("%d revisions", len(got))
+	}
+	if left := f.staged(alice, own.ID); len(left) != 0 {
+		t.Fatalf("staging holds %v: the commit of the request that was answered as the other", left)
 	}
 }
 
@@ -500,6 +626,8 @@ func (f *fixture) follow(c *client, s tenant.Scope, scopeID tenant.ID, head Revi
 // only with the Worker's certificate.
 func TestAWorkerRollsBackItsOwnersOwnScope(t *testing.T) {
 	f := setup(t)
+	scan := &laterScanner{}
+	f.store.scanner = scan
 	alice, bobHome := f.user("alice"), f.user("bob")
 	org := f.org(alice, "acme")
 	bob := f.join(org, bobHome, authz.Member)
@@ -532,6 +660,21 @@ func TestAWorkerRollsBackItsOwnersOwnScope(t *testing.T) {
 		t.Fatalf("no scope named: %v", err)
 	}
 
+	// The shared scope is not a Worker's to roll back, whoever its owner
+	// is: no commit is made and checked for it.
+	checks := scan.calls
+	for name, p := range map[string]WorkerPeer{"a member's Worker": worker, "the Worker of the organization's owner": aliceWorker} {
+		if rev, err := f.svc.WorkerRollback(ctx, p, shared.ID, sharedThird.ID, 1); !errors.Is(err, authz.ErrForbidden) || rev.Seq != 0 {
+			t.Errorf("the shared scope, %s: %+v, %v", name, rev, err)
+		}
+	}
+	if _, err := f.svc.WorkerRollback(ctx, aliceWorker, bobOwn.ID, third.ID, 1); !errors.Is(err, tenant.ErrNotFound) {
+		t.Errorf("another member's scope: %v", err)
+	}
+	if scan.calls != checks {
+		t.Fatalf("%d scans were run for Workers that were refused", scan.calls-checks)
+	}
+
 	// Where a Worker does not roll back.
 	var input *tenant.InputError
 	is := func(target error) func(error) bool {
@@ -549,9 +692,6 @@ func TestAWorkerRollsBackItsOwnersOwnScope(t *testing.T) {
 		seq   int64
 		want  func(error) bool
 	}{
-		"the shared scope, a member's Worker":    {worker, shared.ID, sharedThird.ID, 1, is(authz.ErrForbidden)},
-		"the shared scope, the owner's Worker":   {aliceWorker, shared.ID, sharedThird.ID, 1, is(authz.ErrForbidden)},
-		"another member's scope":                 {aliceWorker, bobOwn.ID, third.ID, 1, is(tenant.ErrNotFound)},
 		"a head that is not the head":            {worker, bobOwn.ID, first.ID, 2, is(ErrParentMismatch)},
 		"a number nobody has":                    {worker, bobOwn.ID, third.ID, 9, is(ErrUnknownRevision)},
 		"the head itself":                        {worker, bobOwn.ID, third.ID, 3, is(ErrNothingToRestore)},

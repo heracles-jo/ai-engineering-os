@@ -107,7 +107,7 @@ func TestRestoreMakesACommitOfTheOldContent(t *testing.T) {
 	if !ok || len(parents) != 1 || parents[0] != third.Commit {
 		t.Fatalf("parents %v (headers ok: %v)", parents, ok)
 	}
-	who := fmt.Sprintf("%s %d +0000", restorer, at.Unix())
+	who := fmt.Sprintf("aeos-control-plane <control-plane@aeos.invalid> %d +0000", at.Unix())
 	for _, want := range []string{"\nauthor " + who + "\n", "\ncommitter " + who + "\n", "\n\nconfiguration restored to revision 1\n"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("the commit lacks %q:\n%s", want, raw)
@@ -286,6 +286,179 @@ func TestRestoreNeedsCommitsOfTheRepository(t *testing.T) {
 		if err == nil || errors.Is(err, ErrNothingToRestore) || len(violationsOf(err)) != 0 {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if got := waiting(t, s); len(got) != 0 {
+		t.Fatalf("staging holds %v", got)
+	}
+}
+
+// stored says how many times each object is kept in the repository: once
+// for each pack that holds it.
+func stored(t *testing.T, s *Store) map[string]int {
+	t.Helper()
+	objects := filepath.Join(s.repoDir(testKey), "objects")
+	if loose, _ := filepath.Glob(filepath.Join(objects, "[0-9a-f][0-9a-f]", "*")); len(loose) != 0 {
+		t.Fatalf("the repository holds objects outside its packs: %v", loose)
+	}
+	indexes, err := filepath.Glob(filepath.Join(objects, "pack", "*.idx"))
+	if err != nil || len(indexes) == 0 {
+		t.Fatalf("the packs of the repository: %v, %v", indexes, err)
+	}
+	out := map[string]int{}
+	for _, name := range indexes {
+		index, err := os.Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		listing, err := s.git.run(context.Background(), view{gitDir: s.repoDir(testKey)}, index, "show-index")
+		_ = index.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(listing)), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 || !isObjectID(fields[1]) {
+				t.Fatalf("show-index said %q", line)
+			}
+			out[fields[1]]++
+		}
+	}
+	return out
+}
+
+func twice(objects map[string]int) []string {
+	var out []string
+	for id, n := range objects {
+		if n > 1 {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// A rollback is asked with a few bytes, so it must not cost the server the
+// size of a revision: what it adds to the disk is the commit, and not a
+// second copy of the files the commit brings back. (Found in review: the
+// pack of "the commit, less its parent" holds every file the parent does
+// not, although the repository has them from the revision restored.)
+func TestARestoredCommitAddsOnlyItself(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	ctx := context.Background()
+	first, _, third := history(t, s, c)
+	before := stored(t, s)
+	if again := twice(before); len(again) != 0 {
+		t.Fatalf("before any rollback %v are stored twice", again)
+	}
+
+	staged, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What waits is one object.
+	var kept []string
+	root := filepath.Join(s.stagingDir(testKey), staged.Commit, "objects")
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			kept = append(kept, strings.TrimPrefix(path, root))
+		}
+		return err
+	})
+	if want := string(filepath.Separator) + filepath.Join(staged.Commit[:2], staged.Commit[2:]); err != nil || len(kept) != 1 || kept[0] != want {
+		t.Fatalf("what waits: %v, %v; want the commit %s alone", kept, err, want)
+	}
+	if err := s.Promote(ctx, testKey, staged); err != nil {
+		t.Fatal(err)
+	}
+	after := stored(t, s)
+	if len(after) != len(before)+1 || after[staged.Commit] != 1 {
+		t.Fatalf("the rollback added %d objects to the %d there were", len(after)-len(before), len(before))
+	}
+	if again := twice(after); len(again) != 0 {
+		t.Fatalf("after the rollback %v are stored twice", again)
+	}
+	// A Worker that has nothing still gets the revision whole.
+	if pack, err := s.Pack(ctx, testKey, staged.Commit); err != nil || len(pack) == 0 {
+		t.Fatalf("Pack: %d bytes, %v", len(pack), err)
+	}
+	// Promoted again, as after a publication whose transaction failed: the
+	// repository has it all, and nothing is written.
+	if err := s.Promote(ctx, testKey, staged); err != nil {
+		t.Fatalf("Promote of a commit the repository has: %v", err)
+	}
+	if again := stored(t, s); len(again) != len(after) || len(twice(again)) != 0 {
+		t.Fatalf("promoted twice: %d objects, twice %v", len(again), twice(again))
+	}
+	if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
+		t.Fatal(err)
+	}
+	s.Discard(testKey, staged.Commit)
+
+	// An uploaded commit that brings a file of an earlier revision back
+	// does not store that file a second time either. The client builds
+	// on the head, which it fetches: the server made that commit.
+	c.git("fetch", "--quiet", s.repoDir(testKey), "main")
+	c.git("reset", "--quiet", "--hard", staged.Commit)
+	c.revision(map[string]string{
+		"claude/settings.json": basic["claude/settings.json"],
+		"shared/notes.md":      basic["shared/notes.md"],
+		"codex/config.toml":    "model = \"x\"\n",
+	})
+	publish(t, s, c, staged.Commit)
+	if again := twice(stored(t, s)); len(again) != 0 {
+		t.Fatalf("after an upload that brings a file back %v are stored twice", again)
+	}
+	if problems, err := s.git.run(ctx, view{gitDir: s.repoDir(testKey)}, nil, "fsck", "--strict", "--no-dangling"); err != nil {
+		t.Fatalf("git fsck: %v\n%s", err, problems)
+	}
+}
+
+// The objects a rollback reads are the repository's own. If one is gone,
+// that is a fault of the server, not a content that breaks the rules: the
+// caller is not told that the revision cannot be restored, and no refusal
+// is recorded. (Found in review.)
+func TestRestoreFromARepositoryThatLostAnObject(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	ctx := context.Background()
+	first, _, third := history(t, s, c)
+	repo := view{gitDir: s.repoDir(testKey)}
+	// The packs become single files, so that one object can be taken away.
+	packs, err := filepath.Glob(filepath.Join(repo.gitDir, "objects", "pack", "*"))
+	if err != nil || len(packs) == 0 {
+		t.Fatalf("the packs: %v, %v", packs, err)
+	}
+	var contents [][]byte
+	for _, name := range packs {
+		if strings.HasSuffix(name, ".pack") {
+			raw, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			contents = append(contents, raw)
+		}
+		if err := os.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, raw := range contents {
+		if _, err := s.git.run(ctx, repo, strings.NewReader(string(raw)), "unpack-objects", "-q"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := s.git.run(ctx, repo, nil, "rev-parse", "--verify", first.Commit+":claude/settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.TrimSpace(string(out))
+	if err := os.Remove(filepath.Join(repo.gitDir, "objects", blob[:2], blob[2:])); err != nil {
+		t.Fatalf("take the file of the first revision away: %v", err)
+	}
+
+	_, err = s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
+	if err == nil || len(violationsOf(err)) != 0 || errors.Is(err, ErrNothingToRestore) || errors.Is(err, ErrBusy) {
+		t.Fatalf("a revision with a file that is gone: %v (%+v)", err, violationsOf(err))
+	}
+	if !strings.Contains(err.Error(), first.Commit) {
+		t.Errorf("the error does not name the commit that is not whole: %v", err)
 	}
 	if got := waiting(t, s); len(got) != 0 {
 		t.Fatalf("staging holds %v", got)

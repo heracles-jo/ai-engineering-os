@@ -356,8 +356,10 @@ func RollbackConfig(ctx context.Context, stateDir string, targetSeq int64) (Conf
 			out.NothingToRestore = true
 			return nil
 		}
-		// The gateway ends a call of its own after two minutes; the
-		// checks of the commit are within that.
+		// The gateway ends a call of its own after two minutes. The
+		// checks of the commit take seconds; a call that waited longer
+		// than that for its turn is cut off, and may have been done:
+		// asked again, the command says so ("Nothing to do").
 		ctx, cancel := context.WithTimeout(ctx, configFetchTimeout)
 		defer cancel()
 		res, err := c.RollbackConfig(ctx, &workerv1.RollbackConfigRequest{

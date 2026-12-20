@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -198,11 +199,15 @@ func TestARollbackReachesEveryPC(t *testing.T) {
 		t.Fatalf("the shared history: %+v, %v", history, err)
 	}
 
-	// The desktop is off, and a file is changed there. A rollback asked
-	// for on the laptop changes that file too: the desktop keeps its own
-	// and says so, as with any revision (ADR-016).
+	// The desktop is off, and two files are changed there. A rollback
+	// asked for on the laptop changes one of them and removes the other:
+	// the desktop keeps its own of both and says so, as with any revision
+	// (ADR-016; ADR-017, decision 7).
 	second.stop()
 	if err := os.WriteFile(filepath.Join(desktop, "personal", "notes.md"), []byte("edited on the desktop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(desktop, "personal", "old.md"), []byte("kept on the desktop\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	res, err = RollbackConfig(ctx, laptopState, 3)
@@ -212,14 +217,24 @@ func TestARollbackReachesEveryPC(t *testing.T) {
 	waitFor(t, "the laptop to follow", holds(laptop, "personal/notes.md", "v3\n"))
 	waitFor(t, "the laptop to lose the file again", gone(laptop, "personal/old.md"))
 	second = start(t, desktopState, follow(desktop))
-	waitFor(t, "the desktop to report the conflict", func() bool {
+	waitFor(t, "the desktop to report the two conflicts", func() bool {
 		return store.said(func(st configrepo.WorkerState) bool {
-			return st.ConflictCount == 1 && len(st.Conflicts) == 1 && st.Conflicts[0].Path == "notes.md"
+			if st.ConflictCount != 2 || len(st.Conflicts) != 2 {
+				return false
+			}
+			paths := []string{st.Conflicts[0].Path, st.Conflicts[1].Path}
+			slices.Sort(paths)
+			return paths[0] == "notes.md" && paths[1] == "old.md"
 		})
 	})
 	if !holds(desktop, "personal/notes.md", "edited on the desktop\n")() || !holds(laptop, "personal/notes.md", "v3\n")() {
 		t.Fatal("a file changed on a PC was replaced by a rollback, or reached the other PC")
 	}
+	if !holds(desktop, "personal/old.md", "kept on the desktop\n")() || !gone(laptop, "personal/old.md")() {
+		t.Fatal("a file changed on a PC was removed by a rollback, or came back on the other PC")
+	}
+	// What the rollback does to files nobody changed there is done.
+	waitFor(t, "the desktop to get the file the rollback brings back", holds(desktop, "personal/added.md", "since the second\n"))
 	if _, publications := store.asked(); publications != 0 {
 		t.Fatalf("a file in conflict was published: %d publications", publications)
 	}
@@ -258,6 +273,18 @@ func TestRollbackAnswers(t *testing.T) {
 	if h, err := ReadConfigHistory(ctx, state, false, 20); err != nil || len(h.Revisions) != 0 || h.More {
 		t.Fatalf("the history of no revision: %+v, %v", h, err)
 	}
+	// A Control Plane that lists no scope of the kind: there is no history
+	// to show, which is not a failure.
+	store.mu.Lock()
+	both := store.scopes
+	store.scopes = both[:1]
+	store.mu.Unlock()
+	if h, err := ReadConfigHistory(ctx, state, true, 20); err != nil || h.Kind != "tenant" || len(h.Revisions) != 0 || h.More {
+		t.Fatalf("the history of a scope that is not listed: %+v, %v", h, err)
+	}
+	store.mu.Lock()
+	store.scopes = both
+	store.mu.Unlock()
 
 	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
 	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v2\n"})

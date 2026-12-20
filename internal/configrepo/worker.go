@@ -281,11 +281,11 @@ func (s *Service) WorkerRollback(ctx context.Context, p WorkerPeer, scopeID, exp
 		Key: "worker-rollback:" + staged.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/RollbackConfig/" + tenant.FormatID(scopeID),
 		BodyHash: sha256.Sum256([]byte(staged.Commit + " " + tenant.FormatID(expectedParent))),
 	}
-	rev, _, err := s.publish(ctx, scope, m, PublishInput{
+	rev, replayed, err := s.publish(ctx, scope, m, PublishInput{
 		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
 		byWorker: p.WorkerID, workerCert: p.Fingerprint, restores: target.Seq,
 	}, nil)
-	return rev, s.afterRollback(scope, scopeID, staged, err)
+	return rev, s.afterRollback(scope, scopeID, staged, replayed, err)
 }
 
 // authorizeWorkerPublish checks, with the owner's membership locked, that

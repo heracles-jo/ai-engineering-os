@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -328,18 +330,18 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 	if err := os.Remove(spool.Name()); err != nil {
 		return Staged{}, fmt.Errorf("configrepo: keep the staged commit: %w", err)
 	}
-	staged, keep, err = s.wait(ctx, k, tmp, staged)
+	if err := s.keepWhatTheCommitAdds(ctx, repo, tmp, staged); err != nil {
+		return Staged{}, err
+	}
+	staged, keep, err = s.wait(k, tmp, staged)
 	return staged, err
 }
 
 // wait keeps a commit that passed the checks waiting to be published. work
-// is the directory its objects were checked in; moved says whether it is
-// now the commit's place and no longer the caller's to remove.
-func (s *Store) wait(ctx context.Context, k RepoKey, work string, staged Staged) (_ Staged, moved bool, err error) {
-	repo, staging, tmp, tip := view{gitDir: s.repoDir(k)}, s.stagingDir(k), work, staged.Commit
-	if err := s.keepWhatTheCommitAdds(ctx, repo, tmp, staged); err != nil {
-		return Staged{}, false, err
-	}
+// is the directory that holds the objects the commit adds; moved says
+// whether it is now the commit's place and no longer the caller's to remove.
+func (s *Store) wait(k RepoKey, work string, staged Staged) (_ Staged, moved bool, err error) {
+	staging, tmp, tip := s.stagingDir(k), work, staged.Commit
 	staged.StagedAt = s.now().UTC().Truncate(time.Second)
 	encoded, err := json.Marshal(staged)
 	if err != nil {
@@ -451,10 +453,19 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 		return Staged{}, errors.New("configrepo: git did not name the commit it wrote")
 	}
 	staged, err := s.check(ctx, quarantine, tmp, tip, []string{head}, head)
+	var refused *RejectedError
+	if errors.As(err, &refused) && slices.Contains(refused.Rules(), "bundle.invalid") {
+		// Nobody sent these objects: they are the repository's own. What
+		// git could not read of them is a fault here, and not a content
+		// that breaks the rules.
+		return Staged{}, fmt.Errorf("configrepo: the repository does not hold the commit %s whole", target)
+	}
 	if err != nil {
 		return Staged{}, err
 	}
-	staged, keep, err = s.wait(ctx, k, tmp, staged)
+	// What waits is the one object the commit adds, itself: its tree and
+	// everything under it are the repository's already.
+	staged, keep, err = s.wait(k, tmp, staged)
 	return staged, err
 }
 
@@ -963,7 +974,10 @@ func (s *Store) Staged(k RepoKey, commit string) (Staged, error) {
 
 // Promote copies the objects of a staged commit into the repository: the
 // objects the commit reaches that its parent does not, and nothing else
-// that came in the bundle. It does not move the head.
+// that came in the bundle. An object the repository holds already is not
+// written a second time (--local leaves out what is found there): a commit
+// that brings back files of an earlier revision, as a rollback does, adds
+// little more than itself. It does not move the head.
 func (s *Store) Promote(ctx context.Context, k RepoKey, st Staged) error {
 	repo := view{gitDir: s.repoDir(k)}
 	q := view{gitDir: repo.gitDir, quarantine: filepath.Join(s.stagingDir(k), st.Commit, "objects")}
@@ -971,12 +985,19 @@ func (s *Store) Promote(ctx context.Context, k RepoKey, st Staged) error {
 	if st.Parent != "" {
 		revs += "^" + st.Parent + "\n"
 	}
-	pack, err := s.git.run(ctx, q, strings.NewReader(revs), "pack-objects", "--revs", "--stdout", "-q")
+	pack, err := s.git.run(ctx, q, strings.NewReader(revs), "pack-objects", "--revs", "--local", "--stdout", "-q")
 	if err != nil {
 		return err
 	}
-	if _, err := s.git.run(ctx, repo, bytes.NewReader(pack), "index-pack", "--stdin", strictObjects); err != nil {
-		return err
+	// A pack says after its signature and version how many objects it
+	// holds. None: the repository has them all, the commit included.
+	if len(pack) < 12 {
+		return errors.New("configrepo: git wrote no pack of the staged commit")
+	}
+	if binary.BigEndian.Uint32(pack[8:12]) > 0 {
+		if _, err := s.git.run(ctx, repo, bytes.NewReader(pack), "index-pack", "--stdin", strictObjects); err != nil {
+			return err
+		}
 	}
 	if ok, err := s.isCommit(ctx, repo, st.Commit); err != nil {
 		return err

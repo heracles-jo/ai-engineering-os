@@ -500,22 +500,32 @@ func (s *Service) Rollback(ctx context.Context, scope tenant.Scope, m tenant.Mut
 	if in.TargetID == (tenant.ID{}) && in.TargetSeq < 1 {
 		return Revision{}, false, &tenant.InputError{Field: "targetRevisionId", Reason: "must name a revision"}
 	}
+	// Before a commit is made and checked: a request that could not be
+	// kept under its key costs the server nothing.
+	if err := m.Validate(); err != nil {
+		return Revision{}, false, err
+	}
 	staged, target, failed := s.prepareRollback(ctx, scope, in, false)
 	rev, replayed, err := s.publish(ctx, scope, m, PublishInput{
 		ScopeID: in.ScopeID, ExpectedParent: in.ExpectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
 		restores: target.Seq,
 	}, failed)
-	return rev, replayed, s.afterRollback(scope, in.ScopeID, staged, err)
+	return rev, replayed, s.afterRollback(scope, in.ScopeID, staged, replayed, err)
 }
 
 // afterRollback forgets a commit that was made for a rollback and not
-// published, and says of one that stopped waiting before it could be that
+// published: one whose request failed, and one made for a request that was
+// then answered as an earlier one of the same key was (replayed). Of a
+// commit that stopped waiting before it could be published it says that
 // the server was too busy: there is no bundle its caller could send again.
-func (s *Service) afterRollback(scope tenant.Scope, scopeID tenant.ID, staged Staged, err error) error {
-	if err == nil {
+func (s *Service) afterRollback(scope tenant.Scope, scopeID tenant.ID, staged Staged, replayed bool, err error) error {
+	if err == nil && !replayed {
 		return nil
 	}
 	s.store.Discard(RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, staged.Commit)
+	if err == nil {
+		return nil
+	}
 	if errors.Is(err, ErrUnknownCommit) {
 		return ErrBusy
 	}

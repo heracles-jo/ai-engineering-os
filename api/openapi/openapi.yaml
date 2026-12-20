@@ -2266,7 +2266,7 @@
             "type": "integer",
             "format": "int64",
             "minimum": 1,
-            "description": "Present on a revision made by `rollbackConfig`: the `seq` of the revision whose content it restores."
+            "description": "Present on a revision made by a rollback (`rollbackConfig`, or a Worker's `RollbackConfig`): the `seq` of the revision whose content it restores."
           }
         }
       },

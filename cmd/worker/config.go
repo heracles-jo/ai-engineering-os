@@ -147,27 +147,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
-			switch {
-			case res.Revision != nil:
-				fmt.Fprintf(out, "Revision %d now holds what revision %d held.\n", res.Revision.Seq, to)
-				fmt.Fprintln(out, "This PC and the owner's other PCs receive it at their Workers' next look.")
-				describeWaiting(out, *stateDir)
-				return nil
-			case res.NothingToRestore:
-				fmt.Fprintf(out, "Nothing to do: the configuration already holds what revision %d holds.\n", to)
-				return nil
-			case res.HeadMoved:
-				return errors.New("the configuration got a new revision just now; nothing was changed. Look at 'config history' and run the command again")
-			}
-			for _, v := range res.Violations {
-				if v.Path == "" {
-					fmt.Fprintf(out, "  %s\n", v.Rule)
-				} else {
-					fmt.Fprintf(out, "  %s: %s\n", v.Path, v.Rule)
-				}
-			}
-			return fmt.Errorf("revision %d cannot be restored: what it holds breaks the rules for configuration as they are now", to)
+			return describeRollback(cmd.OutOrStdout(), *stateDir, to, res)
 		},
 	}
 	rollback.Flags().Int64Var(&to, "to", 0, "the number of the revision to restore")
@@ -244,13 +224,40 @@ func describeHistory(out io.Writer, h worker.ConfigHistory, applied int64) {
 	}
 }
 
+// describeRollback says what a rollback to revision to came to. A rollback
+// that made nothing because the head moved, or because the rules of now
+// refuse what the revision holds, is an error of the command.
+func describeRollback(out io.Writer, stateDir string, to int64, res worker.ConfigRollbackResult) error {
+	switch {
+	case res.Revision != nil:
+		fmt.Fprintf(out, "Revision %d now holds what revision %d held.\n", res.Revision.Seq, to)
+		fmt.Fprintln(out, "This PC and the owner's other PCs receive it at their Workers' next look.")
+		// What this PC has of its own is read from its record. A record
+		// that cannot be read keeps nothing of the rollback from being
+		// said: it was made.
+		if scopes, err := configsync.ReadStatus(stateDir); err == nil {
+			describeWaiting(out, scopes)
+		}
+		return nil
+	case res.NothingToRestore:
+		fmt.Fprintf(out, "Nothing to do: the configuration already holds what revision %d holds.\n", to)
+		return nil
+	case res.HeadMoved:
+		return errors.New("the configuration got a new revision just now; nothing was changed. Look at 'config history' and run the command again")
+	}
+	for _, v := range res.Violations {
+		if v.Path == "" {
+			fmt.Fprintf(out, "  %s\n", v.Rule)
+		} else {
+			fmt.Fprintf(out, "  %s: %s\n", v.Path, v.Rule)
+		}
+	}
+	return fmt.Errorf("revision %d cannot be restored: what it holds breaks the rules for configuration as they are now", to)
+}
+
 // describeWaiting says, after a rollback, what of this PC is not undone by
 // it: changes that wait to be published and conflicts.
-func describeWaiting(out io.Writer, stateDir string) {
-	scopes, err := configsync.ReadStatus(stateDir)
-	if err != nil {
-		return
-	}
+func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 	for _, sc := range scopes {
 		if sc.Name != "personal" || (sc.Pending == 0 && len(sc.Conflicts) == 0) {
 			continue

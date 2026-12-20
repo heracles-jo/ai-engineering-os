@@ -273,3 +273,54 @@ func TestDescribeHistory(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
+
+// What 'config rollback' says of each answer. A rollback that made nothing
+// for a reason the user must act on is an error of the command; one that
+// had nothing to make is not.
+func TestDescribeRollback(t *testing.T) {
+	state := t.TempDir() // no record: nothing of this PC to speak of
+	var out bytes.Buffer
+	err := describeRollback(&out, state, 3, worker.ConfigRollbackResult{Revision: &worker.ConfigRevisionInfo{Seq: 9}})
+	want := "Revision 9 now holds what revision 3 held.\n" +
+		"This PC and the owner's other PCs receive it at their Workers' next look.\n"
+	if err != nil || out.String() != want {
+		t.Fatalf("a rollback that was made: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	if err := describeRollback(&out, state, 3, worker.ConfigRollbackResult{NothingToRestore: true}); err != nil ||
+		out.String() != "Nothing to do: the configuration already holds what revision 3 holds.\n" {
+		t.Fatalf("nothing to restore: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	if err := describeRollback(&out, state, 3, worker.ConfigRollbackResult{HeadMoved: true}); err == nil ||
+		!strings.Contains(err.Error(), "nothing was changed") || out.Len() != 0 {
+		t.Fatalf("a head that moved: %v\n%s", err, out.String())
+	}
+	out.Reset()
+	err = describeRollback(&out, state, 3, worker.ConfigRollbackResult{Violations: []configsync.Violation{
+		{Rule: "secret.detected", Path: "claude/settings.json"}, {Rule: "commit.header"},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "revision 3 cannot be restored") ||
+		out.String() != "  claude/settings.json: secret.detected\n  commit.header\n" {
+		t.Fatalf("a revision the rules refuse: %v\n%s", err, out.String())
+	}
+
+	// What waits on this PC is said after a rollback, and only of the
+	// owner's own scope: the rollback does not undo it.
+	out.Reset()
+	describeWaiting(&out, []configsync.ScopeStatus{
+		{Name: "shared", Pending: 4},
+		{Name: "personal"},
+	})
+	if out.Len() != 0 {
+		t.Fatalf("with nothing waiting: %s", out.String())
+	}
+	describeWaiting(&out, []configsync.ScopeStatus{
+		{Name: "personal", Pending: 2, Conflicts: []configsync.Conflict{{Path: "claude/settings.json"}}},
+	})
+	want = "On this PC 2 change(s) wait to be published and 1 file(s) are in conflict.\n" +
+		"They are not undone: they are joined with the restored revision. See 'config status'.\n"
+	if out.String() != want {
+		t.Fatalf("with changes waiting:\n%s", out.String())
+	}
+}
