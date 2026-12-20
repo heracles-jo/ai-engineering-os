@@ -12,10 +12,14 @@ export type ActivityItem =
   | { kind: "resync"; key: string };
 
 // What is read again: the list of Workers, everything a page shows but
-// the session, or the session itself. The session is asked about either
-// way: "session" takes a question that is already on its way for the
-// answer, "session-anew" puts it again.
-export type Scope = "workers" | "all" | "session" | "session-anew";
+// the session, or the session itself. "session" asks about it, and takes
+// a question that is already on its way for the answer. "session-anew"
+// asks, and puts such a question again. "session-pending" does not ask:
+// it only puts again a question that is on its way.
+export type Scope = "workers" | "all" | "session" | "session-anew" | "session-pending";
+
+// The scopes that are about the session.
+export type Asked = "session" | "session-anew" | "session-pending";
 
 export interface LiveDeps {
   // present: is a person at the console (lib/presence.ts)?
@@ -60,7 +64,7 @@ export function refresher(deps: Reading): () => void {
 
 // What the pages show and is read again as a whole: the list of Workers,
 // or everything but the session.
-export type Wide = Exclude<Scope, "session" | "session-anew">;
+export type Wide = Exclude<Scope, Asked>;
 
 export interface RefreshDeps {
   present(): boolean;
@@ -153,7 +157,10 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
         // these pages were read for is not known (another tab may have
         // signed in anew or moved to another tenant): it is asked, and
         // not answered by a question put before the stream began again.
-        if (started) read("session-anew");
+        // At its first start nothing is asked (the session was read to
+        // show these pages), but a question that happens to be on its
+        // way is put again for the same reason.
+        read(started ? "session-anew" : "session-pending");
         // The first ready of a stream is its start. A later one that does
         // not resume is a new start: the events in between were not sent.
         if (started && !message.resumed) deps.show({ kind: "gap", key: `gap-${++marks}` });
@@ -161,7 +168,7 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
         return;
       case "resync":
         read("all");
-        if (started) read("session-anew");
+        read(started ? "session-anew" : "session-pending");
         if (started) deps.show({ kind: "resync", key: `resync-${++marks}` });
         started = true;
         return;

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { useTabs } from "@/app/providers";
+import { useSessionWatch, useTabs } from "@/app/providers";
 import { AuthFrame, fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
 import { setSession } from "@/components/session";
@@ -16,11 +16,15 @@ export default function SetupPage() {
   const client = useQueryClient();
   const router = useRouter();
   const tabs = useTabs();
+  const watch = useSessionWatch();
   const [problem, setProblem] = useState("");
   const setup = useMutation({
-    mutationFn: (input: Parameters<typeof api.setup>[0]) => api.setup(input),
-    onSuccess: async (session) => {
-      await setSession(client, tabs, session, true);
+    mutationFn: async (input: Parameters<typeof api.setup>[0]) => {
+      const at = watch.mark();
+      return { at, session: await api.setup(input) };
+    },
+    onSuccess: async ({ at, session }) => {
+      await setSession(client, tabs, watch, at, session, true);
       router.replace("/overview");
     },
   });

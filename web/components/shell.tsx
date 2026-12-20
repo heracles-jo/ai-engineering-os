@@ -75,12 +75,13 @@ function TenantSwitcher({ session }: { session: Session }) {
   const tenants = useQuery({ queryKey: ["tenants"], queryFn: ({ signal }) => api.tenants(undefined, signal) });
   const change = useMutation({
     mutationFn: async (id: string) => {
+      const at = watch.mark();
       // What is in flight was asked with the cookie this replaces: the
       // question about the session too.
       await client.cancelQueries();
-      return api.switchTenant(id);
+      return { at, next: await api.switchTenant(id) };
     },
-    onSuccess: (next) => setSession(client, tabs, next, false),
+    onSuccess: ({ at, next }) => setSession(client, tabs, watch, at, next, false),
     // What was given up for the switch is read again, the session too.
     // If the session has come into doubt meanwhile, nothing is read: the
     // pages are read when the doubt is over (components/events-provider.tsx).
@@ -132,12 +133,17 @@ export function Shell({ session, children }: { session: Session; children: React
     }
     const was = focused.current;
     focused.current = null;
-    if (was?.isConnected && (document.activeElement === null || document.activeElement === document.body)) was.focus();
+    if (was?.isConnected && (document.activeElement === null || document.activeElement === document.body)) was.focus({ preventScroll: true });
   }, [unsure]);
+  const watch = useSessionWatch();
   const signOut = useMutation({
-    mutationFn: () => api.signOut(),
-    onSuccess: async () => {
-      await setSession(client, tabs, null, true);
+    mutationFn: async () => {
+      const at = watch.mark();
+      await api.signOut();
+      return at;
+    },
+    onSuccess: async (at) => {
+      await setSession(client, tabs, watch, at, null, true);
       router.replace("/login");
     },
   });

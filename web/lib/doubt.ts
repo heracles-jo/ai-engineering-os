@@ -23,6 +23,8 @@ export interface DoubtDeps {
   // question asks about the session. With fresh, an answer that is on
   // its way is not waited for; without, it is taken as the answer.
   question(fresh: boolean): void;
+  // pending: is a question about the session on its way?
+  pending(): boolean;
 }
 
 export class SessionDoubt {
@@ -78,10 +80,34 @@ export class SessionDoubt {
       return;
     }
     // The question waits for somebody to be there. Whoever that is must
-    // not act on what the console shows before it is answered.
+    // not act on what the console shows before it is answered. Nor is
+    // anything that is being read for the pages read to its end.
     this.set("asking");
+    this.deps.drop("readings");
     this.deps.drop("question");
     this.deps.defer();
+  }
+
+  // began: the stream of events has begun for the first time. That alone
+  // is no reason to doubt: the session was read to show these pages. But
+  // a question that is on its way was put before the stream began, and
+  // what it answers may be older than the session the stream was let in
+  // with (a stream that was refused, and let in after a sign-in in
+  // another tab): it is put again.
+  began(): void {
+    if (this.deps.pending()) this.wonder(true);
+  }
+
+  // changed: this tab has changed the session itself (a sign-in, a
+  // sign-out, a tenant switch), with a call it sent at the mark at. If no
+  // reason to doubt has come since, what the call answered is the
+  // session, and that is said (true). If one has, it is not known which
+  // was last, this tab's change or the other: the tab asks, as when it
+  // is told.
+  changed(at: number): boolean {
+    if (at === this.reasons) return true;
+    this.told();
+    return false;
   }
 
   // returned: somebody is at the console again after something waited,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Presence, presentForMs } from "./presence";
+import { isInput, Presence, presentForMs } from "./presence";
 
 function harness() {
   const world = { now: 1_000_000, visible: true };
@@ -56,5 +56,17 @@ describe("presence", () => {
     world.visible = true;
     presence.input();
     expect([returned, inputs]).toEqual([2, 3]);
+  });
+
+  it("takes the window's focus for something a person did, and not the focus of an element in it", () => {
+    for (const type of ["pointerdown", "keydown", "visibilitychange"]) {
+      expect(isInput(type, false), type).toBe(true);
+      expect(isInput(type, true), type).toBe(true);
+    }
+    // The person came back to the window.
+    expect(isInput("focus", true)).toBe(true);
+    // The page gave an element focus (it does so itself when the console
+    // is back in use): nobody need be there.
+    expect(isInput("focus", false)).toBe(false);
   });
 });

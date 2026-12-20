@@ -4,6 +4,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { notSession, sessionKey } from "@/app/providers";
 import { api, type Session } from "@/lib/api";
+import type { SessionDoubt } from "@/lib/doubt";
 import type { Tabs } from "@/lib/tabs";
 
 // setSession writes what a sign-in, a sign-out or a tenant switch has
@@ -13,7 +14,23 @@ import type { Tabs } from "@/lib/tabs";
 // this one. With fresh, everything else the console holds goes too: it
 // was read for another session. It goes after the session is written, so
 // that what showed it is taken down and does not read it again.
-export async function setSession(client: QueryClient, tabs: Tabs, next: Session | null, fresh: boolean): Promise<void> {
+//
+// at is the mark (lib/doubt.ts) taken before the call was sent. If a
+// reason to doubt the session has come since (another tab changed it
+// too), what the call answered is not written: which of the two was
+// last is not known, and the session is asked about instead.
+export async function setSession(
+  client: QueryClient,
+  tabs: Tabs,
+  watch: SessionDoubt,
+  at: number,
+  next: Session | null,
+  fresh: boolean,
+): Promise<void> {
+  if (!watch.changed(at)) {
+    tabs.announce();
+    return;
+  }
   await client.cancelQueries({ queryKey: sessionKey });
   client.setQueryData(sessionKey, next);
   if (fresh) client.removeQueries({ predicate: notSession });

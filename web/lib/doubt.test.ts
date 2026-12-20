@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SessionDoubt, type Doubt } from "./doubt";
 
 function harness(present = true) {
-  const world = { present };
+  const world = { present, pending: false };
   const did: string[] = [];
   const shown: Doubt[] = [];
   const doubt = new SessionDoubt({
@@ -12,6 +12,7 @@ function harness(present = true) {
     show: (d) => shown.push(d),
     drop: (what) => did.push(`drop ${what}`),
     question: (fresh) => did.push(fresh ? "ask anew" : "ask"),
+    pending: () => world.pending,
   });
   return { world, did, shown, doubt };
 }
@@ -87,8 +88,52 @@ describe("a session that may have changed", () => {
       const h = harness(false);
       h.doubt.wonder(anew);
       expect(h.shown).toEqual(["asking"]);
-      expect(h.did).toEqual(["drop question", "defer"]);
+      // What was being read for the pages is given up too: it would be
+      // read to its end, or taken up again, while the session is in doubt.
+      expect(h.did).toEqual(["drop readings", "drop question", "defer"]);
     }
+  });
+
+  it("has a question that was on its way put again when the stream first begins, and asks nothing otherwise", () => {
+    const h = harness();
+    h.doubt.began();
+    expect(h.did).toEqual([]);
+    expect(h.doubt.mark()).toBe(0);
+    h.world.pending = true;
+    h.doubt.began();
+    expect(h.did).toEqual(["ask anew"]);
+    // What becomes of the question that was on its way no longer counts.
+    expect(h.doubt.mark()).toBe(1);
+    // Nobody there: the question is given up and waits.
+    const a = harness(false);
+    a.world.pending = true;
+    a.doubt.began();
+    expect(a.did).toEqual(["drop readings", "drop question", "defer"]);
+    expect(a.shown).toEqual(["asking"]);
+  });
+
+  it("takes what this tab made of the session for the session, unless there was a reason to doubt since it set out to", () => {
+    const h = harness();
+    const sent = h.doubt.mark();
+    expect(h.doubt.changed(sent)).toBe(true);
+    expect(h.did).toEqual([]);
+    expect(h.shown).toEqual([]);
+    // Another tab changed the session while this tab's own change was
+    // on its way: which was last is not known. The tab asks, as when it
+    // is told.
+    h.doubt.told();
+    h.did.length = 0;
+    expect(h.doubt.changed(sent)).toBe(false);
+    expect(h.did).toEqual(["drop readings", "drop question", "ask anew"]);
+    expect(h.doubt.sure()).toBe(false);
+    // The same when the reason came from the stream, and the tab was not
+    // in doubt for it.
+    const w = harness();
+    const before = w.doubt.mark();
+    w.doubt.wonder(true);
+    expect(w.doubt.sure()).toBe(true);
+    expect(w.doubt.changed(before)).toBe(false);
+    expect(w.shown).toEqual(["asking"]);
   });
 
   it("is not answered by what became of a question before there was the reason to doubt", () => {

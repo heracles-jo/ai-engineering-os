@@ -166,14 +166,14 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive(event("b", "config.applied"));
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:now", "workers:now", "all:now", "session-anew:now"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now", "workers:now", "workers:now", "all:now", "session-anew:now"]);
   });
 
   it("shows an event it does not know and reads nothing for it", () => {
     const h = harness();
     h.receive({ kind: "ready", resumed: false });
     h.receive(event("a", "task.created"));
-    expect(h.reads).toEqual(["all:now"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now"]);
     expect(h.shown.map((i) => i.key)).toEqual(["a"]);
   });
 
@@ -184,7 +184,7 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive({ kind: "ready", resumed: true });
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:later", "all:later", "session-anew:later", "all:later", "session-anew:later"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now", "workers:later", "all:later", "session-anew:later", "all:later", "session-anew:later"]);
     // It is still shown: the stream is not a use of the session.
     expect(h.shown.filter((i) => i.kind === "event")).toHaveLength(1);
     expect(h.returned()).toBe(0);
@@ -199,7 +199,7 @@ describe("what the console does with the stream", () => {
     h.world.visible = false;
     h.receive({ kind: "ready", resumed: false });
     h.receive(event("a", "worker.connected"));
-    expect(h.reads).toEqual(["all:later", "workers:later"]);
+    expect(h.reads).toEqual(["all:later", "session-pending:later", "workers:later"]);
   });
 
   it("shows nothing of another tenant, and asks about the session instead", () => {
@@ -209,7 +209,7 @@ describe("what the console does with the stream", () => {
     if (stray.kind === "event") stray.event.tenantId = "another";
     h.receive(stray);
     expect(h.shown).toEqual([]);
-    expect(h.reads).toEqual(["all:now", "session:now"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now", "session:now"]);
     // Nobody there: the question waits like any other reading.
     h.world.now += presentForMs;
     h.receive(stray);
@@ -221,14 +221,16 @@ describe("what the console does with the stream", () => {
     for (const first of [{ kind: "ready", resumed: false }, { kind: "resync", reason: "unknown" }] as const) {
       const h = harness();
       h.receive(first);
-      expect(h.reads).toEqual(["all:now"]);
+      // At its first start it asks nothing: it only has a question that
+      // is on its way put again.
+      expect(h.reads).toEqual(["all:now", "session-pending:now"]);
       h.receive({ kind: "ready", resumed: true });
       h.receive({ kind: "ready", resumed: false });
       h.receive({ kind: "resync", reason: "scope" });
-      expect(h.reads.filter((r) => r.startsWith("session"))).toEqual(["session-anew:now", "session-anew:now", "session-anew:now"]);
+      expect(h.reads.filter((r) => r.startsWith("session")).slice(1)).toEqual(["session-anew:now", "session-anew:now", "session-anew:now"]);
       // An event of this tenant is no reason to ask.
       h.receive(event("a", "worker.connected"));
-      expect(h.reads.filter((r) => r.startsWith("session"))).toHaveLength(3);
+      expect(h.reads.filter((r) => r.startsWith("session"))).toHaveLength(4);
     }
   });
 
@@ -269,7 +271,7 @@ describe("what the console does with the stream", () => {
     const h = harness();
     h.receive({ kind: "resync", reason: "unknown" });
     expect(h.shown).toEqual([]);
-    expect(h.reads).toEqual(["all:now"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now"]);
     h.receive({ kind: "resync", reason: "gap" });
     expect(h.shown.map((i) => i.kind)).toEqual(["resync"]);
   });

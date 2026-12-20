@@ -516,34 +516,45 @@ test("another tenant is another console: nothing of the first is shown in it", a
   await other.waitForTimeout(1_000);
   expect(sessions).toEqual([]);
   expect(lists).toEqual([]);
+  // The Worker (which was stopped) connects, and the tab's stream says
+  // so: nothing is read for that either.
+  startWorker();
+  await connected(true);
+  await expect.poll(() => sent.some((data) => data.includes('"worker.connected"'))).toBe(true);
+  await other.waitForTimeout(500);
+  expect(sessions).toEqual([]);
+  expect(lists).toEqual([]);
   // The person comes back to it. Coming back to a window is a reason to
   // read what is old: but the session is asked about first, and until it
   // has answered nothing else is read.
   await show("visible");
   await expect.poll(() => sessions.length).toBe(1);
-  await other.waitForTimeout(1_000);
+  await other.waitForTimeout(500);
   expect(lists).toEqual([]);
-  // Nor is anything read for what happens meanwhile: the Worker (which
-  // was stopped) connects, the tab's stream says so, and the tab, which
-  // reads its list at such an event, does not.
-  startWorker();
-  await connected(true);
-  await expect.poll(() => sent.some((data) => data.includes('"worker.connected"'))).toBe(true);
+  // What had the keyboard does not have it while the console is out of
+  // use.
+  await expect(other.getByLabel("Worker 이름")).not.toBeFocused();
+  // Nor is anything read for what happens while the question is on its
+  // way, with somebody there: the Worker goes away, the tab's stream
+  // says so, and the tab, which reads its list at such an event, does
+  // not. (The question has eight seconds: the Worker is stopped here,
+  // and not started, because that takes no time.)
+  await stopWorker();
+  await expect.poll(() => sent.some((data) => data.includes('"worker.disconnected"'))).toBe(true);
   await other.waitForTimeout(500);
   expect(lists).toEqual([]);
   expect(sessions).toHaveLength(1);
-  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "offline");
-  // The session answers as it was: now the tab reads, and shows it. What
-  // had the keyboard has it again.
+  await expect(other.getByTestId("session-unsure")).toHaveAttribute("data-doubt", "asking");
+  // The session answers as it was: now the tab reads. What had the
+  // keyboard has it again.
   find();
   await expect(other.getByTestId("session-unsure")).toHaveCount(0);
   await expect.poll(() => lists.length).toBeGreaterThan(0);
-  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "connected");
+  await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "offline");
   await expect(other.getByLabel("Worker 이름")).toBeFocused();
   expect(sessions).toHaveLength(1);
   await other.unroute("**/v1/session");
   await wire.detach();
-  await stopWorker();
   await connected(false);
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
   await expect(other.getByLabel("Worker 이름")).toBeEnabled();
@@ -648,15 +659,17 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   await expect(window.getByTestId("count-connected")).toHaveText("1");
   // The window read the list when it opened and again when its stream
   // began. Both are over before the clock is moved: a call that is under
-  // way when half a minute passes at once is past its limit, fails, and
-  // is made again, which is not what is looked at here.
+  // way when half a minute passes at once is past its limit (the test's
+  // clock moves AbortSignal.timeout too), fails, and is made again,
+  // which is not what is looked at here.
   await expect.poll(() => list.begun >= 2 && list.over === list.begun).toBe(true);
 
   // While somebody is there the list of Workers is read again every half
   // minute, event or no event: not every change is told by one.
-  const ticked = window.waitForResponse((r) => new URL(r.url()).pathname === "/v1/workers");
+  // That reading is over, too, before the clock is moved again.
+  const before = list.begun;
   await window.clock.fastForward(31_000);
-  await ticked;
+  await expect.poll(() => list.begun > before && list.over === list.begun).toBe(true);
   const reads: string[] = [];
   window.on("request", (r) => {
     const pathname = new URL(r.url()).pathname;

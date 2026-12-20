@@ -99,6 +99,10 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
     const deps: LiveDeps = {
       present: () => presence.present(),
       read: (scope, now) => {
+        if (scope === "session-pending") {
+          watch.began();
+          return;
+        }
         if (scope === "session" || scope === "session-anew") {
           // Asked now, or when somebody is back (lib/doubt.ts).
           watch.wonder(scope === "session-anew");

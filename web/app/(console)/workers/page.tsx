@@ -63,25 +63,29 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
   const watch = useSessionWatch();
   // A revocation that was sent, and whose dialog was put away before the
   // answer came (the session came into doubt): if it failed, that is
-  // said on the page, where the dialog no longer can.
+  // said on the page, where the dialog no longer can. showing is the key
+  // of the revocation the dialog is open for.
   const [late, setLate] = useState<{ name: string; error: unknown } | null>(null);
+  const showing = useRef<string | null>(null);
   const revoke = useMutation({
     mutationFn: (r: Revocation) => api.revokeWorker(r.worker.id, r.key),
     onMutate: () => setLate(null),
-    onSuccess: () => {
+    onSuccess: (_done, r) => {
       // While the session is in doubt the list is not read (it is read
       // when the doubt is over, components/events-provider.tsx).
       void client.invalidateQueries({ queryKey: ["workers", session.tenant.id], refetchType: watch.sure() ? "active" : "none" });
-      onClose();
+      // The dialog that is open may be another revocation's by now.
+      if (showing.current === r.key) onClose();
     },
     onError: (error, r) => {
-      if (!ref.current?.open) setLate({ name: r.worker.name, error });
+      if (showing.current !== r.key) setLate({ name: r.worker.name, error });
     },
   });
   const { reset } = revoke;
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    showing.current = target?.key ?? null;
     if (target && !dialog.open) {
       reset();
       dialog.showModal();
@@ -98,6 +102,9 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
         <div className="mt-2">
           <ErrorNote error={late.error} />
         </div>
+        <button type="button" className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm" onClick={() => setLate(null)}>
+          {m.common.close}
+        </button>
       </div>
     ) : null}
     <dialog

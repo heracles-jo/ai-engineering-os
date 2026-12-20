@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 import { ApiError, isSessionMoved, isUnauthenticated } from "@/lib/api";
 import { SessionDoubt, type Doubt } from "@/lib/doubt";
-import { Presence } from "@/lib/presence";
+import { isInput, Presence } from "@/lib/presence";
 import { Tabs } from "@/lib/tabs";
 
 export const sessionKey = ["session"] as const;
@@ -44,14 +44,16 @@ export function useTabs(): Tabs {
 }
 
 // sure: is the session taken for what this tab knows of it (lib/doubt.ts)?
-function makeClient(sure: () => boolean): QueryClient {
+// wonder: something says that it may have changed.
+function makeClient(sure: () => boolean, wonder: () => void): QueryClient {
   // A 401 on any call may be the end of the session, or an answer to a
   // cookie that a tenant switch has since replaced. An answer for another
   // tenant than the page asked for says the session has moved. Either
-  // way the session is asked again: it says what is so.
+  // way the session is asked again: it says what is so. It is asked as
+  // for any reason to doubt: when somebody is there, and an answer that
+  // is on its way is the answer.
   const unauthenticated = (err: unknown) => {
-    // An answer about the session that is on its way is the answer.
-    if (isUnauthenticated(err) || isSessionMoved(err)) void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: false });
+    if (isUnauthenticated(err) || isSessionMoved(err)) wonder();
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: unauthenticated }),
@@ -94,13 +96,17 @@ export function Providers({ children }: { children: ReactNode }) {
     // The client asks the watch whether the session is in doubt, and the
     // watch is made with the client.
     const made: { watch?: SessionDoubt } = {};
-    const client = makeClient(() => made.watch?.sure() ?? true);
+    const client = makeClient(
+      () => made.watch?.sure() ?? true,
+      () => made.watch?.wonder(false),
+    );
     const watch = new SessionDoubt({
       present: () => presence.present(),
       defer: () => presence.defer(),
       show: (next) => setDoubt(next),
       drop: (what) => void client.cancelQueries(what === "question" ? { queryKey: sessionKey } : { predicate: notSession }),
       question: (fresh) => void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: fresh }),
+      pending: () => client.isFetching({ queryKey: sessionKey }) > 0,
     });
     made.watch = watch;
     return { client, watch };
@@ -130,7 +136,10 @@ export function Providers({ children }: { children: ReactNode }) {
     [client, watch],
   );
   useEffect(() => {
-    const input = () => presence.input();
+    // What a person does (lib/presence.ts, isInput).
+    const input = (e: Event) => {
+      if (isInput(e.type, e.target === window)) presence.input();
+    };
     const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
     for (const name of events) window.addEventListener(name, input, { passive: true, capture: true });
     return () => {
