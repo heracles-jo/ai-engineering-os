@@ -52,3 +52,7 @@ by key prefix and runner part of the key:
 # the two counts GitHub gives for the caches
 GET actions/cache/usage: 26 caches, 6737188906 bytes
 GET actions/caches: 27 caches, 6737188906 bytes
+
+# the caches the first self-hosted run (50666261400) stored: the line of each job's log, the key cut short. The commands that deleted them were not kept; the list above has no such key.
+Cache saved from /root/.local/share/mise with key: mise-v1-linux-x64-self-hosted-2026.12.12-...
+Cache saved from /Users/<owner>/.local/share/mise with key: mise-v1-macos-arm64-self-hosted-2026.12.12-...

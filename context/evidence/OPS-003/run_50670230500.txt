@@ -110,3 +110,8 @@ git version 2.54.0 (Apple Git-157)
 ## the step "remove test containers an earlier job of this runner left" of the Linux job printed one line, the id of the container it removed
 ## (a container labelled aeos.owner=ci-aeos-synology-linux-01 that the cut-off run 50668080334 had left):
 c2fc49de1408
+
+## was the runner's container fresh? counts in the Linux job's log
+lines 'go: downloading ...': 51
+mise ████████████████ 8/8 · installed 8 tools in 15.7s
+pnpm: Progress: resolved 344, reused 0, downloaded 344, added 344, done

@@ -101,3 +101,8 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	80.355s
 ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.250s
 ok  	github.com/heracles-jo/ai-engineering-os/api	0.266s
 git version 2.54.0 (Apple Git-157)
+
+## was the runner's container fresh? counts in the Linux job's log
+lines 'go: downloading ...': 0
+mise: lines '... already installed': 9
+pnpm: Progress: resolved 344, reused 344, downloaded 0, added 344, done

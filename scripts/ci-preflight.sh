@@ -32,20 +32,25 @@ done
 
 # The first line of what a command prints. Not `command | head -n 1`: with
 # pipefail, a command that is still writing when head leaves fails the script.
+# A tool that cannot say its version is a problem.
 first_line() {
   local out
-  out="$("$@" 2>&1)" || true
+  if ! out="$("$@" 2>&1)"; then problem "'$*' failed"; fi
   printf '%s\n' "${out%%$'\n'*}"
 }
 
 if command -v git >/dev/null 2>&1; then
-  version="$(git --version)"
+  if ! version="$(git --version 2>&1)"; then problem "'git --version' failed"; fi
+  version="${version%%$'\n'*}"
   echo "$version"
-  # "git version 2.54.0 (Apple Git-157)", "git version 2.38.0.rc0".
-  if [[ "$version" =~ ^git\ version\ ([0-9]+)\.([0-9]+)\.([0-9]+)(.*)$ ]]; then
+  # "git version 2.54.0 (Apple Git-157)", "git version 2.38.0.rc0",
+  # "git version 2.39.5.windows.1": three numbers, then nothing, or a part
+  # that begins with a dot or a hyphen, or a note in brackets.
+  version_form='^git version ([0-9]+)\.([0-9]+)\.([0-9]+)([.-][0-9A-Za-z.-]+)?( \(.*\))?$'
+  if [[ "$version" =~ $version_form ]]; then
     major=$((10#${BASH_REMATCH[1]}))
     minor=$((10#${BASH_REMATCH[2]}))
-    suffix="${BASH_REMATCH[4]}"
+    suffix="${BASH_REMATCH[4]:-}"
     if [ "$major" -lt "$GIT_MIN_MAJOR" ] || { [ "$major" -eq "$GIT_MIN_MAJOR" ] && [ "$minor" -lt "$GIT_MIN_MINOR" ]; }; then
       problem "git $major.$minor is older than $GIT_MIN_MAJOR.$GIT_MIN_MINOR: it does not refuse a non-canonical file mode, and the tests of internal/configrepo fail"
     elif [ "$major" -eq "$GIT_MIN_MAJOR" ] && [ "$minor" -eq "$GIT_MIN_MINOR" ] && [[ "$suffix" == *rc* ]]; then

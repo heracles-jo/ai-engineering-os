@@ -1,0 +1,26 @@
+# does mise read a file above the workspace? a scratch tree: top/.tool-versions names a tool the repository does not (deno 2.0.0),
+# top/_work/repo/repo/mise.toml is the repository's. mise 2026.12.12. Tool and version only.
+$ mise ls --current   (in top/_work/repo/repo)
+buf 1.76.0
+deno 2.0.0
+gitleaks 8.30.1
+go 1.27.5
+node 26.15.1
+pnpm 12.30.1
+protoc-gen-go 1.36.12
+protoc-gen-go-grpc 1.6.2
+vacuum 0.43.2
+
+$ MISE_CEILING_PATHS=<top/_work/repo> mise ls --current   (the workspace's parent, as the workflow sets it)
+buf 1.76.0
+gitleaks 8.30.1
+go 1.27.5
+node 26.15.1
+pnpm 12.30.1
+protoc-gen-go 1.36.12
+protoc-gen-go-grpc 1.6.2
+vacuum 0.43.2
+
+$ MISE_CEILING_PATHS=<top/_work/repo> mise exec -- go version
+go version go1.27.5 darwin/arm64
+exit 0

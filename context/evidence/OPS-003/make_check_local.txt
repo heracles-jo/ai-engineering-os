@@ -1,34 +1,34 @@
 $ GOENV=off GOFLAGS="-count=1 -timeout=20m" mise exec -- make check   (the two settings of the workflow, so no test result comes from the cache)
 go vet ./cmd/... ./internal/... ./db/... ./api/...
 go test ./cmd/... ./internal/... ./db/... ./api/...
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.809s
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	2.210s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.631s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	66.433s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	3.701s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	2.979s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.591s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.975s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	64.465s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	3.131s
 ?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	2.469s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.456s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	8.515s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	4.003s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.882s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	8.657s
 ?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	4.540s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	4.683s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	4.161s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/version	3.310s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	20.330s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	119.135s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	3.912s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.756s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	4.978s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.963s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	4.117s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	20.617s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	116.161s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	3.326s
 ?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/api	3.095s
+ok  	github.com/heracles-jo/ai-engineering-os/api	3.571s
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
-go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=f827831' -o bin/ ./cmd/...
-GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=f827831' -o bin/linux-amd64/ ./cmd/...
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=8aee69c' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=8aee69c' -o bin/linux-amd64/ ./cmd/...
 cd web && pnpm install --frozen-lockfile
 
 ✓ Lockfile passes supply-chain policies
 · Lockfile is up to date, resolution step is skipped
 
-Done in 48ms using pnpm v12.30.1
+Done in 50ms using pnpm v12.30.1
 cd web && pnpm lint
 $ eslint
 cd web && pnpm build
@@ -39,12 +39,12 @@ $ next build
 - Partial Prefetching enabled
 
   Creating an optimized production build ...
-✓ Compiled successfully in 224ms
+✓ Compiled successfully in 183ms
   Running TypeScript ...
-  Finished TypeScript in 874ms ...
+  Finished TypeScript in 931ms ...
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 80ms
+✓ Generating static pages using 4 workers (3/3) in 73ms
   Finalizing page optimization ...
 
 Route (app)
@@ -73,6 +73,6 @@ vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
  use --debug if you want to enable developer logging
 
 go test ./api/...
-ok  	github.com/heracles-jo/ai-engineering-os/api	0.462s
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.449s
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
 exit 0
