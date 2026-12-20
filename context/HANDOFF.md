@@ -35,14 +35,18 @@
 - 추가: `internal/worker/configsync/scan.go`(directory를 보고 올릴 변경·보류·충돌·빠지는 파일을 가린다: `survey`), `propose.go`(commit과 bundle을 손으로 만든다), `manage.go`(명령), `status.go`, `cmd/worker/config.go`, `internal/configspec/content.go`(text·기기 경로 검사를 서버와 같이 쓴다), `db/migrations/00008_worker_config_changes.sql`, [ADR-016](../docs/adr/ADR-016.md), test `own_test.go`·`bound_test.go`.
 - 수정: `internal/worker/configsync/sync.go`(`follow`: 받기 → 보기 → 올리기), `apply.go`(`plan`이 3-way 판단, 철자 확인), `ledger.go`(version 2: `held`, `conflicts`, `refusedFiles`, `refusedProposal`, `proposed`, `dir`, `unplaced`), `internal/worker/config.go`, `internal/gateway/config.go`(`PublishConfig`, 인증서 하나에 게시 하나), `internal/configrepo/worker.go`·`service.go`(`WorkerPublish`, `publishStaged`), `signing.go`·`internal/configspec/record.go`(v2), `policy.go`, `internal/controlplane/workers.go`, `api/protobuf/engineering/worker/v1/config.proto`, `api/openapi/openapi.yaml`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-36~T-38, 열린 위험 33~39, 29번 닫음), `docs/runbooks/RECOVERY.md`.
 - 실행한 검증과 결과 (log는 [증거](evidence/P1-003B/README.md)):
-  - `mise exec -- make check` → @@CHECK@@
-  - `mise exec -- make test-integration` → @@IT@@ `TZ=Asia/Seoul`과 `-race`로도 @@RACE@@
-  - `mise exec -- make contract-breaking` → @@CB@@
-  - 변형 검사: @@MUT@@ PostgreSQL 쪽 30개는 모두 검출.
+  - `mise exec -- make check` → exit 0 (첫 실행은 test 하나의 경합으로 exit 2였다: 아래). validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container). `TZ=Asia/Seoul`과 `-race`로도 exit 0.
+  - `mise exec -- make contract-breaking` → exit 0.
+  - 변형 검사: 95개 중 93개 검출(남은 둘은 아래 "실패한 것"). PostgreSQL 쪽 30개는 모두 검출.
   - 실제 binary smoke: exit 0. Worker 둘이 revision 17개를 거친다: 고침·삭제·새 파일의 양방향, 같은 순간의 다른 파일, offline 뒤의 병합, 같은 줄의 충돌과 `resolve` 양쪽, tombstone(장부를 잃은 PC), 공용 scope는 올리지 않음, 올릴 수 없는 파일 넷이 빠짐, **다른 directory와 새로 만든 directory에서 아무것도 지워지지 않음**, 폐기된 Worker.
   - Linux container(Debian 13, git 2.47.3, uid 1000, 대소문자를 구분하는 file system)에서 test binary 12묶음: 통과.
   - @@CI@@
-- 찾은 결함: 같은 세션의 reviewer agent가 9건(**high 3**: 장부가 directory에 묶이지 않아 다른 directory를 보면 모든 파일을 삭제로 게시, 대소문자만 바꾼 이름의 revision이 macOS에서 파일을 잃게 함, 파일↔directory로 바뀐 revision 뒤 삭제를 게시). 7건과 8번의 일부를 고쳤고, 나머지(번갈아 게시의 감쇠, unix 아닌 OS의 lock)는 ADR-016 한계 16·17번으로 적었다. **reviewer agent는 같은 세션이 띄운 것이고 독립 검토가 아니다. 고친 뒤의 code는 다시 리뷰받지 않았다.**
+- 찾은 결함: 같은 세션의 reviewer agent에게 세 번 읽혔다. **독립 검토가 아니다.**
+  - 첫 번째: 9건(**high 3**: 장부가 directory에 묶이지 않아 다른 directory를 보면 모든 파일을 삭제로 게시, 대소문자만 바꾼 이름의 revision이 macOS에서 파일을 잃게 함, 파일↔directory로 바뀐 revision 뒤 삭제를 게시). 7건과 8번의 일부를 고쳤고, 나머지(번갈아 게시의 감쇠, unix 아닌 OS의 lock)는 ADR-016 한계 16·17번.
+  - 두 번째(고친 code): 6건(**high 2**: 다른 directory를 head가 바뀐 것과 같은 look에 보면 다른 PC가 지운 파일의 옛 사본을 보류 없이 게시, macOS에서 다른 철자의 directory를 거쳐 쓴 파일을 삭제로 게시). 둘 다 이 PC에서 test로 재현한 뒤 고쳤다. low 4건 중 2건을 고쳤다.
+  - 세 번째(두 번째를 고친 diff): low 3건, high·medium 없음. 1건을 고치고 2건은 한계 15번.
+  - 고친 것은 모두 "아무도 지우거나 만들지 않은 것을 게시하는" 길이었다. **이 영역을 다음에 고칠 때는 `bound_test.go`를 먼저 읽는다.**
 - **승인받을 것** (ADR-016 "승인받는 것" 9개): Worker의 인증서가 주인의 개인 scope에 대한 쓰기 권한이 되는 것, 처음 보는 파일은 보류하고 `config add`로만 올리는 것, 올릴 수 없는 파일은 그 파일만 빼는 것(숨김 이름 포함), 깨끗한 줄 단위 병합은 묻지 않고 하는 것, 충돌한 경로와 hash를 Control Plane에 보고하는 것, `resolve --theirs`가 내 것을 보관하지 않는 것, **서명 text v2(v1으로 서명된 revision은 새 Worker에서 검증되지 않는다)**, **directory의 표식 `.aeos-dir`**, 한계 19개(특히 2·14·16·19번).
 - 미검증: **실제 두 PC**, 실제 Keychain, 실제 홈 directory, 실제로 mount되지 않은 volume, Linux host의 실제 binary, Windows, 큰 revision과 느린 link, 독립 검토.
 - 실패한 것: 없다. 변형 둘은 test가 검출하지 못한다: 하나는 같은 것을 다른 확인이 잡는 중복 검사(병합 직전에 파일을 다시 읽는 것), 하나는 빼도 결과가 같은 지름길(여기서만 고친 파일은 병합을 거쳐도 그대로 남는다). code는 그대로 두었다.

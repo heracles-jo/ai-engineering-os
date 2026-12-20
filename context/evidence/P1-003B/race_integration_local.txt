@@ -1,11 +1,11 @@
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	138.719s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.419s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	17.692s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	174.208s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	6.976s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.566s
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	7.394s
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.763s
-ok  	github.com/heracles-jo/ai-engineering-os/api	1.693s
-ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	2.041s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	147.747s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.498s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	17.161s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	193.753s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	6.995s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.583s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	6.178s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.734s
+ok  	github.com/heracles-jo/ai-engineering-os/api	1.735s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	2.133s
 exit=0

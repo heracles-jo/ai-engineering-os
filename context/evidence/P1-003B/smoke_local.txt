@@ -12,7 +12,7 @@ first identity: 200
 ## 2. two Workers of the member enroll, each with its own directories
 pc1: enrollment code 201, enroll exit=0
 pc2: enrollment code 201, enroll exit=0
-both Workers connected: after 1 s
+both Workers connected: after 0 s
 sync directories before any revision: pc1=1 files, pc2=1 files
 
 ## 3. revision 1 of the member's own scope and of the shared scope reach both PCs (AT-008)
@@ -30,27 +30,27 @@ pc1 and pc2 hold the same files, byte for byte: yes
 both Workers reported seq 1 of both scopes: after 0 s
 
 ## 4. pc1 changes a file, removes one and adds one: pc2 gets all three (AT-008, both ways)
-the scope is at revision 2 and both PCs hold the same files: after 42 s
+the scope is at revision 2 and both PCs hold the same files: after 43 s
 pc2: theme=1 codex gone=yes skill=yes
 who published: 1:person 2:pc1
 audit: config_scope:<uuid> seq:2 commit:<commit> manifest:<sha256> worker:<uuid>
 revisions 1 (by the person) and 2 (by pc1) are in the name of: 1 user
 
 ## 5. both PCs change different files at the same moment (order of arrival does not matter)
-the scope is at revision 4 and both PCs hold the same files: after 45 s
+the scope is at revision 4 and both PCs hold the same files: after 36 s
 pc1 has pc2's change: 1; pc2 has pc1's: 1
 who published: 1:person 2:pc1 3:pc1 4:pc2
 
 ## 6. pc2 is offline; both change different lines of one file; pc2 comes back: merged
-the checklist reached pc2 (revision 5): after 35 s
-pc1's change is revision 6: after 28 s
-pc2 merged and published revision 7; both PCs the same: after 27 s
+the checklist reached pc2 (revision 5): after 37 s
+pc1's change is revision 6: after 33 s
+pc2 merged and published revision 7; both PCs the same: after 18 s
 the file on pc1: one (pc2, offline)|two|three|four|five|six|seven|eight|nine (pc1)
 who published: 1:person 2:pc1 3:pc1 4:pc2 5:pc1 6:pc1 7:pc2
 
 ## 7. both change the same line: a conflict, kept on the PC, shown, and settled by the person
-pc1's change is revision 8: after 33 s
-pc2 reported one conflict: after 0 s
+pc1's change is revision 8: after 35 s
+pc2 reported one conflict: after 1 s
   pc1 active connected=True | user: seq 8, tenant: seq 1
   pc2 active connected=True | user: seq 8 drift=1 conflict=1 [agents/checklist.md base=08ef2367 mine=e705c98c theirs=fe6ca063], tenant: seq 1
 pc2's file is untouched: 1; pc1's is its own: 1; the scope did not move: seq 8
@@ -71,24 +71,24 @@ aeos-worker config diff agents/checklist.md on pc2:
      six
      seven
      eight
-another file still reaches pc2 (revision 9): after 34 s
+another file still reaches pc2 (revision 9): after 39 s
 aeos-worker config resolve --mine on pc2:
     agents/checklist.md: this PC's file stays and is published at the Worker's next look.
 pc2's file is revision 10 and both PCs the same: after 40 s
 pc1 now has pc2's line: 1
 pc2 reported no conflict: after 0 s
-pc2's change is revision 11: after 22 s
+pc2's change is revision 11: after 24 s
 pc1 reported one conflict: after 1 s
 aeos-worker config resolve --theirs on pc1:
     agents/checklist.md: now as the configuration has it.
 both PCs the same, with no new revision: after 0 s
 pc1 took pc2's line: 1; pc1's own is gone: 0
-pc1 reported no conflict: after 17 s
+pc1 reported no conflict: after 13 s
 audit: config.conflict x2 config.conflict_resolved x2
   worker:<uuid> config_scope:<uuid> conflicts:1
 
 ## 8. a removed file stays removed (tombstone)
-the removal is revision 12 and pc2 lost the file: after 43 s
+the removal is revision 12 and pc2 lost the file: after 50 s
 gone on pc2: yes
 pc2 lost its record of the scope and has the removed file again, as from a backup
 pc2 reported one file that is not sent: after 1 s
@@ -100,9 +100,9 @@ aeos-worker config status on pc2:
 aeos-worker config add on pc2 (the person says: publish it):
     added agents/review.md
     They are published at the Worker's next look, if they pass the rules for configuration.
-now it is revision 13 and pc1 has it: after 32 s
-pc1's removal is revision 14: after 28 s
-pc2 reported a conflict: removed there, changed here: after 1 s
+now it is revision 13 and pc1 has it: after 44 s
+pc1's removal is revision 14: after 34 s
+pc2 reported a conflict: removed there, changed here: after 0 s
 aeos-worker config status on pc2:
     Configuration, personal scope: revision 14 (4 files), 1 in conflict
     Configuration, shared scope: revision 1 (1 files)
@@ -110,17 +110,17 @@ aeos-worker config status on pc2:
       Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.
 pc2 still has its file: 1
     agents/checklist.md: now as the configuration has it.
-both PCs the same, the file gone on both: after 0 s
+both PCs the same, the file gone on both: after 1 s
 gone on pc2: yes
 
 ## 9. the shared scope is not published by a Worker
 pc1 reported one changed file of the shared scope: after 15 s
 after 40 s more: the shared scope is at seq 1; pc2's shared file is unchanged: 1; pc2 has no mine.md: yes
 revisions of the shared scope that name a Worker: 0
-the shared file was written again on pc1: after 10 s
+the shared file was written again on pc1: after 5 s
 
 ## 10. files that cannot be published are left out, one by one; the rest goes
-the file that is fine reached pc2: after 63 s
+the file that is fine reached pc2: after 60 s
 pc1 reported four files that are not sent: after 0 s
 on pc2: tokens.md=absent .DS_Store=absent where.md=absent image.bin=absent 
 aeos-worker config status on pc1:
@@ -132,21 +132,21 @@ aeos-worker config status on pc1:
       not sent: where.md (content.device_path)
 audit of the refusal: 1 record(s): config_scope:<uuid> rules:secret.github-pat
 the token in the server's repository, the logs, the audit log or the states: 0+0+0
-with the token taken out, the file is revision 16 on both: after 31 s
-pc1 reported nothing unsent: after 1 s
+with the token taken out, the file is revision 16 on both: after 35 s
+pc1 reported nothing unsent: after 0 s
 
 ## 11. another directory, and a directory made anew: nothing in them was removed
 files of the scope on pc2 before: 6
-pc1, started on an empty directory, wrote the files of the revision there: after 0 s
+pc1, started on an empty directory, wrote the files of the revision there: after 1 s
 after 45 s more: the scope is at seq 16; files on pc2: 6
-pc2, whose directory was taken away, made it anew with the files of the revision: after 1 s
+pc2, whose directory was taken away, made it anew with the files of the revision: after 4 s
 after 45 s more: the scope is at seq 16; files on pc1: 6; the mark of pc2's new directory is a new one: yes
-a file made on pc2 afterwards is revision 17 on both: after 30 s
+a file made on pc2 afterwards is revision 17 on both: after 33 s
 warnings in the Worker logs: 3
 
 ## 12. a revoked Worker publishes nothing
 revoke pc2: 200
-the pc2 process ended: after 2 s
+the pc2 process ended: after 1 s
 pc2 started again: exit=1
 the scope is still at seq 17 (17); pc1 has no late.md: yes
 
@@ -156,7 +156,7 @@ audit records: config.applied x35 config.conflict x3 config.conflict_resolved x3
 revisions verify on a new PC (signed text v2): 
   pc3 (a new PC): enroll exit=0
   pc3 holds what pc1 holds: after 1 s
-Worker state directories: <certificate id>.crt <certificate id>.key config/<scope>/state.json config/lock config/where.json <certificate id>.crt <certificate id>.key worker.json
+Worker state directories: <certificate id>.crt <certificate id>.key <certificate id>.crt <certificate id>.key config/<scope>/state.json config/lock config/where.json worker.json
   left in pc1's outgoing and kept directories: 0 files
 file content or paths of the sync directory in the Worker logs: 0
 a private key or the cookie in any log: 0
@@ -167,7 +167,6 @@ Worker log lines by message:
   INFO  x16  changes were published
   INFO  x9   connected
   INFO  x4   files that went missing were written again
-  WARN  x1   configuration was not followed this time
   WARN  x1   files were refused and are left out
   WARN  x3   the directory is not the one the record of the scope is of; it is taken as a new one
 Control Plane log lines at ERROR: 0

@@ -22,15 +22,15 @@
 | 서명 text v2: scope의 종류 (ADR-016 결정 10) | `TestRecordBytes`·`TestVerifyAndKeyID`(`internal/configspec`), `TestRecordText`, `TestRefusesWhatIsNotSigned`의 두 사례(다른 종류로 서명, 종류 없는 옛 text), `TestAScopeShownAsAnotherKind`, 통합 test의 `Verify(KindTenant, …)`. smoke 13번(새 PC가 v2 서명을 검증하고 따른다) | 규칙, Worker, service + DB, binary |
 
 ## 실행한 명령과 결과
-제품 code의 최종 commit은 `bcb1164`이다(두 번째 리뷰의 결함을 고친 것). 그 뒤의 commit은 문서와 이 기록만 바꾼다. 아래의 출력은 모두 그 소스에서 돌린 것이다. 예외는 PostgreSQL 쪽 변형 검사다: `39f0c46`에서 돌렸고, 그 뒤 바뀐 제품 code는 `internal/worker/configsync`뿐이어서(그 검사가 바꾸는 `internal/configrepo`·`internal/gateway`·migration은 그대로다) 다시 돌리지 않았다.
+제품 code의 최종 commit은 `466e5f3`이다(두 번째와 세 번째 리뷰의 결함을 고친 것). 그 뒤의 commit은 문서와 이 기록만 바꾼다. 아래의 출력은 모두 그 소스에서 돌린 것이다. 예외는 PostgreSQL 쪽 변형 검사다: `39f0c46`에서 돌렸고, 그 뒤 바뀐 제품 code는 `internal/worker/configsync`뿐이어서(그 검사가 바꾸는 `internal/configrepo`·`internal/gateway`·migration은 그대로다) 다시 돌리지 않았다.
 
 | 명령 | 결과 | 출력 |
 |---|---|---|
-| `mise exec -- make check` | **첫 실행은 exit 2**(test 하나가 시한을 넘김: 아래 "최종 검증에서 찾은 것"). test를 고친 뒤 exit 0. validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. 출력의 `(cached)`는 같은 소스로 바로 앞에 돌린 결과다(`go test -count=1 ./...`를 따로 네 번 돌려 모두 exit 0) | [make_check_local.txt](make_check_local.txt) |
+| `mise exec -- make check` | **첫 실행은 exit 2**(test 하나가 시한을 넘김: 아래 "최종 검증에서 찾은 것"). test를 고친 뒤 exit 0. validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. 출력의 `(cached)`는 같은 소스로 바로 앞에 돌린 결과다(그 뒤 바뀐 `internal/worker`와 `internal/worker/configsync`는 새로 돌았다) | [make_check_local.txt](make_check_local.txt) |
 | `mise exec -- make test-integration` | exit 0 (package 16개, PostgreSQL 18.7 container) | [test_integration_local.txt](test_integration_local.txt) |
 | 같은 통합 test를 `TZ=Asia/Seoul`, `-race`로 (`configrepo`, `gateway`, `worker/...`, `controlplane`, `configspec`, `cmd/...`, `api`, `db/migrations`) | exit 0 (package 10개), race 없음 | [race_integration_local.txt](race_integration_local.txt) |
 | `mise exec -- make contract-breaking` | exit 0 (`buf breaking` 통과, oasdiff "No breaking changes": `origin/main` 대비) | [contract_breaking_local.txt](contract_breaking_local.txt) |
-| 변형 검사 (DB 없이) | 88개 중 86개 검출. 실행 뒤 바뀐 채 남은 소스 파일 0개 | [mutation_check.txt](mutation_check.txt) |
+| 변형 검사 (DB 없이) | 95개 중 93개 검출(둘은 변형의 text가 고치기 전 code의 것이어서 고쳐 다시 돌렸다: 출력의 끝). 실행 뒤 바뀐 채 남은 소스 파일 0개 | [mutation_check.txt](mutation_check.txt) |
 | 변형 검사 (PostgreSQL) | 30개 모두 검출 (migration 00008의 SQL 변형 10개 포함). 실행 뒤 바뀐 채 남은 소스 파일 0개 | [mutation_check_db.txt](mutation_check_db.txt) |
 | 실제 binary smoke (Control Plane 1, Worker 3, PostgreSQL) | exit 0: 기다린 조건이 모두 시한 안에 찼다 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 test binary | 12개 묶음 모두 exit 0 | [linux_container.txt](linux_container.txt) |
@@ -67,12 +67,12 @@
 고치면서 하나를 더 찾았다: directory 이름을 revision과 맞추면 그 안의 보류 파일이 "새 이름의 새 파일"이 되어 게시되었다. 보류는 바뀐 철자로 이어지게 했다(같은 test의 두 번째 사례).
 
 #### 세 번째 리뷰 (두 번째를 고친 diff만)
-`39f0c46..bcb1164`의 제품 code 150줄쯤을 같은 방식으로 읽혔다. **독립 리뷰가 아니다.** high·medium은 없었고 low 3건이다(셋 다 아무것도 게시하지 않는 쪽).
+`39f0c46..bcb1164`의 제품 code 150줄쯤을 같은 방식으로 읽혔다(그 뒤의 제품 변경은 아래 17번의 몇 줄뿐이다). **독립 리뷰가 아니다.** high·medium은 없었고 low 3건이다(셋 다 아무것도 게시하지 않는 쪽).
 
 | # | 심각도 | 결함 | 처리 |
 |---|---|---|---|
 | 16 | low | directory의 철자를 바꾸고 그 안의 revision 파일을 지웠는데, 그 삭제가 게시되기 전에 새 head가 오면 삭제가 잊힌다(파일은 "놓지 못한 것"이 되고, directory 이름을 되돌리면 다시 써진다) | 고치지 않았다. ADR-016 한계 15번에 적었다 |
-| 17 | low | 표식을 공용 scope의 directory에서도 읽었다(거기에는 표식이 없다): 그 이름의 파일이 I/O 오류를 내면 공용 scope를 따르지 못한다 | 고쳤다(`d-final`): 개인 scope에서만 읽는다 |
+| 17 | low | 표식을 공용 scope의 directory에서도 읽었다(거기에는 표식이 없다): 그 이름의 파일이 I/O 오류를 내면 공용 scope를 따르지 못한다 | 고쳤다(`466e5f3`): 개인 scope에서만 읽는다 |
 | 18 | low | directory의 철자를 바꾼 사이에 새 head가 그 안의 파일을 고치면, 이름을 되돌렸을 때 고치지 않은 파일이 충돌로 보인다(이번 diff 이전부터) | 고치지 않았다. 한계 15번에 적었다 |
 
 reviewer가 결함이 없다고 적은 곳: 공용 scope와 `settle`, `recover`·`undo`, 철자 목록의 cache(쓰는 동안에는 쓰지 않는다), 없는 윗 directory, 대소문자를 구분하는 file system(`way`가 틀리게 답하지 않는다), 남은 쓰는 길(`merge`, `place`, `put`, `resolve --theirs`), 이름을 맞춘 뒤의 써 넣기, 보류로 넘긴 파일, `EqualFold`로 잇는 보류.
@@ -94,7 +94,7 @@ reviewer가 결함이 없다고 적은 곳: 공용 scope와 `settle`, `recover`�
 
 ### 변형 검사
 제품 code의 한 곳을 틀리게 바꾸고 test가 실패하는지 본다.
-- DB 없이: 88개 중 86개 검출. 그중 26개는 리뷰에서 고친 것을 되돌리는 변형이다(표식 확인을 뺀다, 놓지 못한 파일을 삭제로 본다, 다른 철자의 파일을 그 파일로 본다, 새 쪽 대신 revision 쪽을 뺀다, 크기를 세지 않는다 등): 모두 검출된다. 검출되지 않는 둘은 code를 그대로 두었다.
+- DB 없이: 95개 중 93개 검출. 그중 33개는 세 번의 리뷰에서 고친 것을 되돌리는 변형이다(표식 확인을 뺀다, 놓지 못한 파일을 삭제로 본다, 다른 철자의 파일을 그 파일로 본다, 다른 철자의 directory를 거쳐 쓴다, head에서 빠진 파일을 보류하지 않는다, 새 쪽 대신 revision 쪽을 뺀다, 크기를 세지 않는다 등): 모두 검출된다. 검출되지 않는 둘은 code를 그대로 두었다.
   - "병합 직전에 파일을 다시 읽지 않는다": 병합한 내용을 놓을 때의 확인(`apply.changed_meanwhile`)이 같은 것을 잡는다. 중복이지만 병합에 쓸 내용과 놓을 때 비교할 내용이 같은 읽기에서 나오게 하려고 남겼다.
   - "여기서만 고친 파일이라는 지름길을 뺀다": 빼면 3-way 병합으로 가는데, 서버 쪽이 base와 같으므로 결과가 내 파일 그대로다. 결과가 같은 변형이다.
 - 변형 검사가 찾은 test 공백(리뷰에서 고친 code): 표식이 link인 경우, 써 넣기가 실패하는 동안에도 삭제로 게시하지 않는 것, 그대로인 revision 파일이 전체 크기에 들어가는 것, 충돌한 파일 자리에 link가 있을 때의 "내 것", 새 directory를 본 뒤 보류가 다시 서는 것. test를 더했다.
