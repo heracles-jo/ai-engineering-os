@@ -1,4 +1,4 @@
-# run 50681788671, commit e4c7fd8 (the fixes of the second round of the independent review: docker create and start, the workspace step, MISE_CEILING_PATHS, the preflight). The commits after it change comments and records only.
+# run 50681788671, commit e4c7fd8 (the fixes of the second round of the independent review: docker create and start, the workspace step, MISE_CEILING_PATHS, the preflight). The commit after it (515f270) changes comments, records, and one place in each job of the workflow: the workspace's parent is assigned before the settings are written.
 linux amd64 (go, web, docs): success, runner aeos-synology-linux-01, 2026-12-20T21:23:30Z to 2026-12-20T21:47:05Z
    1 Set up job: success 21:23:33 21:23:36
    2 keep tools and caches inside the runner's directory: success 21:23:36 21:23:37

@@ -24,3 +24,9 @@ vacuum 0.43.2
 $ MISE_CEILING_PATHS=<top/_work/repo> mise exec -- go version
 go version go1.27.5 darwin/arm64
 exit 0
+
+# and a file in the workspace's parent itself (top/_work/repo/.tool-versions names deno 2.0.0; top/.tool-versions removed). Tool names only.
+$ mise ls --current
+buf deno gitleaks go node pnpm protoc-gen-go protoc-gen-go-grpc vacuum
+$ MISE_CEILING_PATHS=<top/_work/repo> mise ls --current
+buf gitleaks go node pnpm protoc-gen-go protoc-gen-go-grpc vacuum

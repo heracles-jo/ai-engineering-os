@@ -25,18 +25,18 @@
 ## OPS-003 (IN_REVIEW)
 - 무엇이 바뀌었나: `.github/workflows/ci.yml`의 두 job이 self-hosted runner에서 돈다. job의 이름, 돌리는 `make` target, 권한, action의 SHA는 그대로다. 제품 code는 바꾸지 않았다.
 - 추가: `scripts/ci-preflight.sh`(runner의 도구를 확인: git 2.38 이상, make, cc, python3, openssl, curl, tar, Linux job은 Docker), [ADR-022](../docs/adr/ADR-022.md), [CI runner runbook](../docs/runbooks/CI_RUNNERS.md).
-- 수정: `ci.yml`(`runs-on`, 모든 `run` step을 `bash -eo pipefail`로, `GOFLAGS=-count=1 -timeout=20m`, `GOENV=off`, 도구와 cache와 mise의 설정 directory의 기본 자리를 `$RUNNER_TOOL_CACHE/aeos`로(runner가 물려받은 환경 변수가 이긴다), `MISE_CEILING_PATHS`, `cache: false`, runner의 label을 단 test container와 그 volume 정리, checkout이 되고 `.git`이 있으면 workspace를 checkout의 commit으로, Linux job의 한도 45분), `scripts/test-integration.sh`(container에 label `aeos.owner`, 만들고 trap을 건 뒤에 띄운다, id로 `-v`와 함께 지운다), `scripts/validate_bundle.py`(workflow 검사), 위협 모델(T-44, 열린 위험 55–57), ADR-004(runner 문장).
+- 수정: `ci.yml`(`runs-on`, 모든 `run` step을 `bash -eo pipefail`로, `GOFLAGS=-count=1 -timeout=20m`, `GOENV=off`, 도구와 cache와 mise의 설정 directory의 기본 자리를 `$RUNNER_TOOL_CACHE/aeos`로(workflow가 정하지 않은 Go나 mise의 변수를 runner가 물려받았으면 그것이 쓰인다), `MISE_CEILING_PATHS`, `cache: false`, runner의 label을 단 test container와 그 volume 정리, checkout이 되고 `.git`이 있으면 workspace를 checkout의 commit으로(runner가 꺼지거나 강제로 취소되면 끝의 단계들은 돌지 않는다), Linux job의 한도 45분), `scripts/test-integration.sh`(container에 label `aeos.owner`, 만들고 trap을 건 뒤에 띄운다, id로 `-v`와 함께 지운다), `scripts/validate_bundle.py`(workflow 검사), 위협 모델(T-44, 열린 위험 55–57), ADR-004(runner 문장).
 - 실행한 검증과 결과 ([증거](evidence/OPS-003/README.md)):
   - 실제 runner: run 50670230500(commit `5d937b8`) 두 job success. Linux 27분 30초(`make check` 8분 17초, `make test-integration` 17분 37초, `make contract-breaking` 49초), macOS 1분 41초.
   - 그 앞의 run 50666261400은 Linux job이 실패했다: runner의 git이 2.34.1이었다. 사용자가 runner의 image(Ubuntu 24.04, git 2.43.0)를 올렸다.
-  - 그 뒤의 run 50674865581(`f827831`, `-timeout=20m`), 50678638306(`8aee69c`), 50681788671(`e4c7fd8`)도 두 job success: Linux 24분 12초, 23분 24초, 23분 35초. 마지막 commit의 run은 PR #22에 적는다.
+  - 그 뒤의 run 50674865581(`f827831`, `-timeout=20m`), 50678638306(`8aee69c`), 50681788671(`e4c7fd8`), 50684841816(`515f270`)도 두 job success: Linux 24분 12초, 23분 24초, 23분 35초, 23분 22초. 마지막 commit의 run은 PR #22에 적는다.
   - local: `GOENV=off GOFLAGS="-count=1 -timeout=20m" mise exec -- make check` exit 0, `GOENV=off mise exec -- make test-integration` exit 0(volume이 남지 않는다). Docker가 container를 띄우지 못할 때도 남지 않는 것을 stub으로 보았다. workflow 검사에 일곱 꼴을 넣어 모두 거부되는 것(잡지 못하는 셋도 적었다), preflight가 낮은 git과 없는 도구에서 실패하는 것을 보았다.
 - 다음 사람이 알아야 하는 것:
   - **workflow를 고칠 때**: `runs-on`은 한 줄의 `[self-hosted, 라벨…]`이어야 하고 `continue-on-error`는 쓸 수 없다(`make docs-check`가 글자로 본다: 주석에 `runs-on`이라고 써도 거부한다. 꺼 놓은 job이나 `|| true`는 잡지 못하니 리뷰에서 본다). 새 job을 더하면 도구와 cache의 자리, 정리 단계를 같이 넣는다(runbook).
   - **test container를 띄우는 script를 더할 때**: label `aeos.owner=${AEOS_TEST_OWNER:-local}`을 달고, `docker create` → 지우는 trap → `docker start`의 차례로 띄우고(`docker run`은 만들고 나서 띄우기에 실패할 수 있다), Docker가 돌려준 id로 `docker rm -f -v`한다(`-v`가 없으면 image가 선언한 익명 volume이 남는다). CI는 그 label의 것만 지운다. 이름으로 지우지 않는다(NAS에 `aeos-`로 시작하는 다른 container가 있다). **P1-004D의 `scripts/test-e2e.sh`도 같은 것을 고쳐야 한다.**
   - **runner가 갖춰야 하는 도구를 늘릴 때**(예: P1-004D의 브라우저 test): `scripts/ci-preflight.sh`와 runbook의 표에 더한다. NAS의 kernel은 4.4다.
   - PR의 code는 NAS에서 root와 같은 권한으로, Mac mini에서 주인의 계정으로 돈다(ADR-022 결정 7). 저장소를 public으로 바꾸거나 collaborator를 더하기 전에 runner를 떼거나 격리한다.
-  - Go test의 package 하나가 NAS에서 9분 15초 걸린다(`internal/configrepo`의 통합 test). 한도는 20분이다. git을 많이 부르는 test를 더하면 이 시간을 본다.
+  - Go test의 package 하나가 NAS에서 9분 13초에서 9분 16초 걸린다(`internal/configrepo`의 통합 test). 한도는 20분이다. git을 많이 부르는 test를 더하면 이 시간을 본다.
   - 제품은 git의 version을 확인하지 않는다: task P1-002B.
 
 ## P1-003C (DONE)

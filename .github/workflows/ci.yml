@@ -47,10 +47,10 @@ jobs:
     steps:
       # Where the job installs and caches is pointed at the runner's own
       # directory, not at the home of the account the runner runs as. mise's
-      # own configuration directory too, and mise looks no higher than the
-      # workspace's parent for a configuration file. These are the default
-      # places: a variable the runner's process inherited (GOMODCACHE, say)
-      # still wins.
+      # own configuration directory too, and mise reads no configuration file
+      # above the workspace. The names written here replace what the runner's
+      # process inherited under the same names. A variable of another name
+      # that it inherited (GOMODCACHE, say) is still used.
       - name: keep tools and caches inside the runner's directory
         run: |
           base="${RUNNER_TOOL_CACHE:?}/aeos"
@@ -92,7 +92,7 @@ jobs:
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
-      - name: remove this job's test containers
+      - name: remove the test containers that carry this runner's label
         if: always()
         run: |
           ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
