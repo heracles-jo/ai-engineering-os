@@ -1807,7 +1807,7 @@
       "LastEventId": {
         "name": "Last-Event-ID",
         "in": "header",
-        "description": "The `id` of the last message the client received, as the browser sends it when it connects again. It names a tenant, the run of event numbers of the server and a place in the tenant's stream (`<tenant id>:<epoch>:<sequence>`; the place of a tenant that never had an event is sequence 0); clients treat it as opaque and send it back unchanged. A value of another tenant, of a run that has since ended (the numbers started over, or the database was restored), of a place the stream has not reached or no longer keeps, or one that is not spelled as this server writes it, is answered with `resync`, never with events.",
+        "description": "The `id` of the last message the client received, as the browser sends it when it connects again. It names a tenant, the run of event numbers of the server and a place in the tenant's stream (`<tenant id>:<epoch>:<sequence>`; the place of a tenant that never had an event is sequence 0); clients treat it as opaque and send it back unchanged. A value of another tenant, of a run that has since ended (the numbers started over, or the operator renamed the run after restoring the database), of a place the stream has not reached or no longer keeps, or one that is not spelled as this server writes it, is answered with `resync`, never with events.",
         "schema": {
           "type": "string"
         }

@@ -40,6 +40,9 @@ type feed struct {
 	status   int
 	messages chan message
 	cancel   context.CancelFunc
+	// err is how reading the stream ended, set before messages is closed:
+	// nil when the server ended the response as a whole.
+	err error
 }
 
 // events opens the stream at base as this client, as a browser that saw
@@ -76,6 +79,7 @@ func (c *client) events(base, last string) *feed {
 		var m message
 		var data string
 		lines := bufio.NewScanner(resp.Body)
+		defer func() { f.err = lines.Err() }()
 		for lines.Scan() {
 			line := lines.Text()
 			switch {
@@ -216,6 +220,9 @@ func (f *feed) endedQuietly(what string) {
 		select {
 		case m, open := <-f.messages:
 			if !open {
+				if f.err != nil {
+					f.t.Fatalf("the stream broke %s instead of being ended: %v", what, f.err)
+				}
 				return
 			}
 			if m.event != "keepalive" {
@@ -497,12 +504,26 @@ func TestEventsOverHTTP(t *testing.T) {
 	if m := removed.next(); m.event != "ready" || !at(m.id, orgID, 1) {
 		t.Fatalf("bob's stream in the organization: %+v", m)
 	}
+	// A second stream of bob's, on the server that looks at a session
+	// once an hour: it stays open, and shows what a stream reads between
+	// the removal and its next look.
+	unlooked := bob.events(live.URL, "")
+	if m := unlooked.next(); m.event != "ready" || !at(m.id, orgID, 1) {
+		t.Fatalf("bob's second stream in the organization: %+v", m)
+	}
 	if err := tenant.RemoveMember(ctx, db.App, orgScope, authz.RolePolicy{}, bobScope.UserID); err != nil {
 		t.Fatal(err)
 	}
 	// Nothing is said first: to the one who was removed the stream looks
 	// empty, and an empty stream is not a run of numbers that ended.
 	removed.endedQuietly("when its member was removed")
+	// The same when the stream reads before it looks: a notice for the
+	// tenant makes it read, and what it reads is a stream it cannot see.
+	if _, err := db.App.Exec(ctx, `SELECT pg_notify('aeos_events', $1)`, orgID); err != nil {
+		t.Fatal(err)
+	}
+	unlooked.quiet(500 * time.Millisecond)
+	unlooked.close()
 	if f := bob.events(ticking.URL, start(orgID)); f.status != http.StatusUnauthorized {
 		t.Fatalf("a stream of a removed member: status %d", f.status)
 	}

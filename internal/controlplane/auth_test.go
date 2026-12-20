@@ -45,6 +45,10 @@ type fakeIdentity struct {
 	// the longest limit one had, in nanoseconds.
 	unbounded atomic.Int64
 	longest   atomic.Int64
+	// checked, when set, is called by each Check with its number once
+	// the session was read, before the answer goes back: a look that
+	// takes its time, and what happens to the session meanwhile.
+	checked func(n int64)
 }
 
 // put makes token resolve to p; with ok false it resolves to nothing.
@@ -112,13 +116,20 @@ func (f *fakeIdentity) resolve(token string) (identity.Principal, error) {
 // Check answers like Authenticate and counts the calls: a test of the
 // event stream reads how often the session was looked at without use.
 func (f *fakeIdentity) Check(ctx context.Context, token string) (identity.Principal, error) {
-	f.checks.Add(1)
+	n := f.checks.Add(1)
 	if until, limited := ctx.Deadline(); !limited {
 		f.unbounded.Add(1)
 	} else if d := int64(time.Until(until)); d > f.longest.Load() {
 		f.longest.Store(d)
 	}
-	return f.resolve(token)
+	p, err := f.resolve(token)
+	f.mu.Lock()
+	checked := f.checked
+	f.mu.Unlock()
+	if checked != nil {
+		checked(n)
+	}
+	return p, err
 }
 
 func (f *fakeIdentity) Logout(_ context.Context, token string) error {

@@ -883,10 +883,14 @@ func TestABusyStreamEndsWithItsSession(t *testing.T) {
 	st := s.open(t, at(s.events.tenant, 0))
 	st.next() // ready
 	last := int64(0)
+	began := time.Now()
 	for {
 		f, open := st.wait(2 * time.Second)
 		if !open {
 			break
+		}
+		if time.Since(began) > 20*time.Second {
+			t.Fatal("the stream is still open 20 s after its session ended")
 		}
 		if f.event == "keepalive" {
 			continue
@@ -940,30 +944,138 @@ func TestWhatWasReadForARoleThatWasLostIsNotSent(t *testing.T) {
 }
 
 // The look that let a request in is as old as the request, not as young as
-// the stream: when saying where the stream starts took longer than a
-// keepalive, the first events wait for a new look at the session too.
+// the stream: when the look itself was slow, or saying where the stream
+// starts was, the first events wait for a new look at the session too.
 func TestTheFirstEventsAreNotSentOnTheLookThatLetTheStreamIn(t *testing.T) {
+	for name, slow := range map[string]func(s *eventServer, lose func()){
+		"the look was slow to answer": func(s *eventServer, lose func()) {
+			s.identity.mu.Lock()
+			s.identity.checked = func(n int64) {
+				if n == 1 {
+					// The look read an admin. The answer is on its way
+					// while the member loses the role.
+					lose()
+					time.Sleep(50 * time.Millisecond)
+				}
+			}
+			s.identity.mu.Unlock()
+		},
+		"the store was slow to say where the stream stands": func(s *eventServer, lose func()) {
+			s.events.mu.Lock()
+			s.events.onPosition = func() {
+				lose()
+				time.Sleep(50 * time.Millisecond)
+			}
+			s.events.mu.Unlock()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// A keepalive of 40 ms: what follows the slow step takes
+			// far less, so only the age of the first look can call for
+			// a new one.
+			s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = 40 * time.Millisecond })
+			p := s.identity.principal()
+			p.Role = authz.Admin
+			s.identity.put(testToken, p, true)
+			hidden := s.events.add(events.WorkerConnected, func(e *fakeEvent) { e.managersOnly = true })
+			shown := s.events.add(events.ConfigPublished, nil)
+			slow(s, func() {
+				member := p
+				member.Role = authz.Member
+				s.identity.put(testToken, member, true)
+			})
+			st := s.open(t, at(s.events.tenant, 0))
+			if f := st.next(); f.event != "ready" {
+				t.Fatalf("got %+v, want ready", f)
+			}
+			if f := st.next(); f.event != "" || f.id != at(s.events.tenant, shown) {
+				t.Fatalf("got %+v, want only event %d: event %d is for a manager and the member was none when it was read", f, shown, hidden)
+			}
+		})
+	}
+}
+
+// Not even where the stream starts is said on an old look: a request that
+// took a keepalive or more to get there has its session looked at again
+// first, and is refused like any other when the session is over.
+func TestAStreamThatWasSlowToOpenIsNotOpenedOnAnOldLook(t *testing.T) {
 	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = 30 * time.Millisecond })
-	p := s.identity.principal()
-	p.Role = authz.Admin
-	s.identity.put(testToken, p, true)
-	hidden := s.events.add(events.WorkerConnected, func(e *fakeEvent) { e.managersOnly = true })
-	shown := s.events.add(events.ConfigPublished, nil)
 	s.events.mu.Lock()
 	s.events.onPosition = func() {
-		// The request is in as an admin. Its member loses the role
-		// while the store is slow to say where the stream stands.
-		p.Role = authz.Member
-		s.identity.put(testToken, p, true)
+		s.identity.put(testToken, identity.Principal{}, false)
 		time.Sleep(50 * time.Millisecond)
 	}
 	s.events.mu.Unlock()
-	st := s.open(t, at(s.events.tenant, 0))
-	if f := st.next(); f.event != "ready" {
-		t.Fatalf("got %+v, want ready", f)
+	st, status := s.connect(t, testToken, "")
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status %d, want 401: the session ended while the stream was being opened", status)
 	}
-	if f := st.next(); f.event != "" || f.id != at(s.events.tenant, shown) {
-		t.Fatalf("got %+v, want only event %d: event %d is for a manager and the member was none when it was read", f, shown, hidden)
+	if got := st.resp.Header.Get("Content-Type"); strings.HasPrefix(got, "text/event-stream") {
+		t.Fatalf("Content-Type %q: a stream was started", got)
+	}
+	if n := s.events.Readers(); n != 0 {
+		t.Fatalf("%d readers left", n)
+	}
+}
+
+// A stream with nothing to say looks at its session a keepalive after the
+// look that let it in began, not a keepalive after it began to send.
+func TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn(t *testing.T) {
+	const keepalive, slow = time.Second, 800 * time.Millisecond
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
+	s.identity.mu.Lock()
+	s.identity.checked = func(n int64) {
+		if n == 1 {
+			time.Sleep(slow) // the look that lets the stream in
+		}
+	}
+	s.identity.mu.Unlock()
+	st := s.open(t, "")
+	st.next() // ready, most of a keepalive after the look that let the request in began
+	said := time.Now()
+	s.identity.put(testToken, identity.Principal{}, false)
+	if _, open := st.wait(5 * time.Second); open {
+		t.Fatal("the stream said something after its session ended")
+	}
+	// The look is due about 200 ms after ready. Counted from ready, or
+	// from when the first look ended, it would come a whole second after.
+	if took := time.Since(said); took > keepalive-slow+400*time.Millisecond {
+		t.Fatalf("the stream ended %s after it started: its session was not looked at a keepalive after the look that let it in began", took)
+	}
+}
+
+// The looks of a stream are a keepalive apart from when each began, not
+// from when it ended: a session that is slow to answer is not looked at
+// less often for it.
+func TestLooksAreAKeepaliveApartFromWhenTheyBegan(t *testing.T) {
+	const keepalive, slow = 400 * time.Millisecond, 300 * time.Millisecond
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
+	s.identity.mu.Lock()
+	s.identity.checked = func(int64) { time.Sleep(slow) }
+	s.identity.mu.Unlock()
+	began := time.Now()
+	st := s.open(t, "")
+	st.next() // ready
+	// Looks begin at 0, 0.4, 0.8, 1.2 and 1.6 s. Counted from when each
+	// ended they would begin at 0, 0.4, 1.1 and 1.8 s.
+	time.Sleep(time.Until(began.Add(1900 * time.Millisecond)))
+	if n := s.identity.checks.Load(); n < 5 {
+		t.Fatalf("%d looks at the session in 1.9 s, want 5: one every %s from when the last began", n, keepalive)
+	}
+}
+
+// A stream that opens quickly is let in on one look: the time of that look
+// reaches the stream (sessionLookTime), so none is due at once.
+func TestAStreamThatOpensQuicklyLooksAtItsSessionOnce(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = time.Hour })
+	st := s.open(t, "")
+	st.next() // ready
+	n := s.events.add(events.ConfigPublished, nil)
+	if f := st.next(); f.id != at(s.events.tenant, n) {
+		t.Fatalf("got %+v, want event %d", f, n)
+	}
+	if got := s.identity.checks.Load(); got != 1 {
+		t.Fatalf("the session was looked at %d times, want once: the look that let the stream in", got)
 	}
 }
 

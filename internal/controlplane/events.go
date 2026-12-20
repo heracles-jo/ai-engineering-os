@@ -181,6 +181,50 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
+	managers := authz.Check(h.policy, principal.Role, authz.WorkerManage) == nil
+	// The session is looked at again, without being used, once in every
+	// keepalive: checked is when the last good look began, and the next
+	// one is due a keepalive after that. Nothing starts to be sent on a
+	// look older than a keepalive: what was read from the store waits
+	// for a new look first, so that a reader with much to catch up on,
+	// or a store that answers slowly, is not told more after its session
+	// ended, moved to another tenant or changed its role.
+	//
+	// At first the last good look is the one that let the request in. It
+	// is older than the stream by as long as it took to say where the
+	// stream starts, so its age is counted from when it began
+	// (sessionLookTime), not from when the stream begins to send.
+	// (Without that time a look is due at once.)
+	checked, _ := r.Context().Value(sessionLookKey).(time.Time)
+	due := time.NewTimer(time.Until(checked.Add(h.keepalive)))
+	defer due.Stop()
+	// look says whether the session still stands; an error is a look that
+	// could not be made.
+	look := func() (bool, error) {
+		began := time.Now()
+		p, err := h.checkSession(ctx, cookie.Value)
+		if errors.Is(err, identity.ErrUnauthenticated) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if p.TenantID != scope.TenantID || p.UserID != scope.UserID {
+			return false, nil
+		}
+		managers = authz.Check(h.policy, p.Role, authz.WorkerManage) == nil
+		checked = began
+		due.Reset(time.Until(checked.Add(h.keepalive)))
+		return true, nil
+	}
+	current := func() bool {
+		ok, err := look()
+		if err != nil && ctx.Err() == nil {
+			h.log.Warn("event stream ended", "error", err.Error())
+		}
+		return ok
+	}
+
 	// Subscribed before the first read: an event that commits between the
 	// read and the wait is one the stream is told of.
 	wake, unsubscribe := h.events.Subscribe(scope.TenantID)
@@ -205,6 +249,21 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			first, reason = "resync", resyncGap
 		default:
 			at.seq, resumed = c.seq, true
+		}
+	}
+
+	// Where the stream starts is not said on an old look either: when
+	// the request took a keepalive or more to get here, its session is
+	// looked at again before the first word.
+	if time.Since(checked) >= h.keepalive {
+		ok, err := look()
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		if !ok {
+			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
+			return
 		}
 	}
 
@@ -274,32 +333,6 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	managers := authz.Check(h.policy, principal.Role, authz.WorkerManage) == nil
-	// The session is looked at again, without being used, once in every
-	// keepalive. Nothing starts to be sent on a look older than that:
-	// what was read from the store waits for a new look first, so that a
-	// reader with much to catch up on, or a store that answers slowly, is
-	// not told more after its session ended, moved to another tenant or
-	// changed its role. checked is when the last good look began: at
-	// first that is the look that let the request in, which is older
-	// than the stream by as long as it took to say where it starts.
-	// (Without that time the first read waits for a look of its own.)
-	checked, _ := r.Context().Value(sessionLookKey).(time.Time)
-	current := func() bool {
-		began := time.Now()
-		p, err := h.checkSession(ctx, cookie.Value)
-		if err != nil || p.TenantID != scope.TenantID || p.UserID != scope.UserID {
-			if err != nil && !errors.Is(err, identity.ErrUnauthenticated) && ctx.Err() == nil {
-				h.log.Warn("event stream ended", "error", err.Error())
-			}
-			return false
-		}
-		managers = authz.Check(h.policy, p.Role, authz.WorkerManage) == nil
-		checked = began
-		return true
-	}
-	tick := time.NewTicker(h.keepalive)
-	defer tick.Stop()
 	for {
 		// Everything after the cursor, until the store has no more.
 		for {
@@ -362,7 +395,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return // the server is stopping
 			}
-		case <-tick.C:
+		case <-due.C:
 			if !current() {
 				return
 			}
