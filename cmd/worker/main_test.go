@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zalando/go-keyring"
 
@@ -198,6 +199,76 @@ func TestDescribeConfig(t *testing.T) {
 		"  not sent: big.bin (file.binary)\n" +
 		"  not sent: old.md (was here before; 'config add' publishes it)\n" +
 		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
+// ADR-017: the commands that ask the Control Plane name what they need
+// before they ask, and ask nothing on a PC that is not enrolled.
+func TestConfigHistoryAndRollbackArguments(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	t.Setenv(envStateDir, dir)
+	for _, args := range [][]string{
+		{"config", "history"}, {"config", "history", "--shared", "--limit", "5"}, {"config", "rollback", "--to", "3"},
+	} {
+		if _, err := run(t, "", args...); !errors.Is(err, worker.ErrNotEnrolled) {
+			t.Errorf("%v: %v, want ErrNotEnrolled", args, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"config", "rollback"}, {"config", "rollback", "--to", "0"}, {"config", "rollback", "--to", "-2"},
+	} {
+		if _, err := run(t, "", args...); err == nil || !strings.Contains(err.Error(), "--to") || errors.Is(err, worker.ErrNotEnrolled) {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	// A revision is named by --to and by nothing else: not by a word, and
+	// not by the shared scope, which a person rolls back.
+	for _, args := range [][]string{
+		{"config", "rollback", "3"}, {"config", "rollback", "--to", "latest"}, {"config", "rollback", "--to", "3", "--shared"},
+		{"config", "history", "3"},
+	} {
+		if _, err := run(t, "", args...); err == nil || errors.Is(err, worker.ErrNotEnrolled) {
+			t.Errorf("%v: %v, want the arguments refused", args, err)
+		}
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a command that needs an enrollment made the state directory: %v", err)
+	}
+	help, err := run(t, "", "config", "rollback", "--help")
+	if err != nil || !strings.Contains(help, "Nothing of the history is removed") || !strings.Contains(help, "is not undone") ||
+		!strings.Contains(help, "by the rules of today") {
+		t.Fatalf("the help of rollback: %v\n%s", err, help)
+	}
+}
+
+func TestDescribeHistory(t *testing.T) {
+	var out bytes.Buffer
+	describeHistory(&out, worker.ConfigHistory{Kind: "user"}, 0)
+	if out.String() != "No revision of the owner's own configuration yet.\n" {
+		t.Fatalf("with no revision: %q", out.String())
+	}
+	out.Reset()
+	// The times are said in UTC, whatever the PC's zone is.
+	at := time.Date(2026, 12, 20, 18, 30, 0, 0, time.FixedZone("KST", 9*3600))
+	describeHistory(&out, worker.ConfigHistory{Kind: "user", More: true, Revisions: []worker.ConfigRevisionInfo{
+		{Seq: 12, CreatedAt: at, RestoresSeq: 9},
+		{Seq: 11, CreatedAt: at.Add(-time.Hour)},
+		{Seq: 10, CreatedAt: at.Add(-2 * time.Hour), RestoresSeq: 3},
+	}}, 10)
+	want := "Revisions of the owner's own configuration, newest first:\n" +
+		"    12  2026-12-20T09:30:00Z  restores revision 9\n" +
+		"    11  2026-12-20T08:30:00Z\n" +
+		"    10  2026-12-20T07:30:00Z  restores revision 3  (this PC follows it)\n" +
+		"  Older revisions are not listed; --limit lists up to 100.\n"
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	out.Reset()
+	describeHistory(&out, worker.ConfigHistory{Kind: "tenant", Revisions: []worker.ConfigRevisionInfo{{Seq: 1, CreatedAt: at}}}, 0)
+	want = "Revisions of the shared configuration, newest first:\n" +
+		"     1  2026-12-20T09:30:00Z\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

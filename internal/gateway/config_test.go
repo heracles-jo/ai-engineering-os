@@ -45,6 +45,14 @@ type fakeConfigStore struct {
 	state   configrepo.WorkerState
 	// publish answers a publication, when set.
 	publish func(scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error)
+	// after and limit are what the history was last asked with, history
+	// what it answers and next where it says the rest begins.
+	after   tenant.ID
+	limit   int
+	history []configrepo.Revision
+	next    tenant.ID
+	// rollback answers a rollback, when set.
+	rollback func(scopeID, parent tenant.ID, seq int64) (configrepo.Revision, error)
 }
 
 func (f *fakeConfigStore) note(call string, p configrepo.WorkerPeer) error {
@@ -118,6 +126,29 @@ func (f *fakeConfigStore) WorkerPublish(_ context.Context, p configrepo.WorkerPe
 	return publish(scopeID, parent, bundle)
 }
 
+func (f *fakeConfigStore) WorkerRevisions(_ context.Context, p configrepo.WorkerPeer, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.scopeID, f.after, f.limit = scopeID, after, limit
+	if err := f.note("WorkerRevisions", p); err != nil {
+		return nil, tenant.ID{}, err
+	}
+	return f.history, f.next, nil
+}
+
+func (f *fakeConfigStore) WorkerRollback(_ context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, seq int64) (configrepo.Revision, error) {
+	f.mu.Lock()
+	err, rollback := f.note("rollback", p), f.rollback
+	f.mu.Unlock()
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	if rollback == nil {
+		return configrepo.Revision{}, nil
+	}
+	return rollback(scopeID, parent, seq)
+}
+
 func (f *fakeConfigStore) called() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -181,15 +212,24 @@ func startOf(scope *workerv1.Scope) *workerv1.PublishConfigStart {
 	return &workerv1.PublishConfigStart{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), ExpectedParentId: tenant.FormatID(testParent)}
 }
 
-// each calls the four operations and returns the status of each.
+func rollbackOf(scope *workerv1.Scope) *workerv1.RollbackConfigRequest {
+	return &workerv1.RollbackConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), ExpectedParentId: tenant.FormatID(testParent), TargetSeq: 1}
+}
+
+// operations is how many operations the service has: what each calls.
+const operations = 6
+
+// each calls every operation and returns the status of each.
 func each(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) map[string]codes.Code {
 	_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: scope})
 	_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
 	_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
 	_, published := publish(ctx, c, startOf(scope), []byte("BUNDLE"))
+	_, history := c.ListConfigRevisions(ctx, &workerv1.ListConfigRevisionsRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope)})
+	_, rolledBack := c.RollbackConfig(ctx, rollbackOf(scope))
 	return map[string]codes.Code{
 		"ListConfig": status.Code(list), "FetchConfig": status.Code(fetched), "ReportConfig": status.Code(report),
-		"PublishConfig": status.Code(published),
+		"PublishConfig": status.Code(published), "ListConfigRevisions": status.Code(history), "RollbackConfig": status.Code(rolledBack),
 	}
 }
 
@@ -246,12 +286,12 @@ func TestConfigCallsAreAuthenticated(t *testing.T) {
 	c, ctx := h.configClient(&cert)
 	before, _, _, _ := h.reg.snapshot()
 	wantEach(t, each(ctx, c, testScope), codes.OK)
-	if after, _, _, _ := h.reg.snapshot(); after != before+4 {
-		t.Fatalf("the registry was asked %d times for four calls", after-before)
+	if after, _, _, _ := h.reg.snapshot(); after != before+operations {
+		t.Fatalf("the registry was asked %d times for %d calls", after-before, operations)
 	}
 	want := configrepo.WorkerPeer{TenantID: testTenant, WorkerID: testWorker, OwnerUserID: testOwner, Fingerprint: sha256.Sum256(cert.Leaf.Raw)}
 	store.set(func(f *fakeConfigStore) {
-		if len(f.peers) != 4 {
+		if len(f.peers) != operations {
 			t.Fatalf("the store was asked %d times", len(f.peers))
 		}
 		for i, p := range f.peers {
@@ -542,12 +582,233 @@ func TestOnePublicationAtATime(t *testing.T) {
 	}
 }
 
+// The history of a scope, as the store lists it for the Worker's owner: a
+// page of the newest, what each restores, and where the rest begins.
+func TestListConfigRevisions(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	at := time.Date(2026, 12, 20, 9, 0, 0, 123e6, time.FixedZone("KST", 9*3600))
+	store.set(func(f *fakeConfigStore) {
+		f.history = []configrepo.Revision{
+			{ID: testRevision, Seq: 3, ParentID: testParent, GitCommit: testCommit, ManifestHash: strings.Repeat("cd", 32), PolicyVersion: "1",
+				KeyID: "k1", Signature: []byte("signature"), CreatedAt: at, RestoresSeq: 1},
+			{ID: testParent, Seq: 2, GitCommit: strings.Repeat("ef", 20), CreatedAt: at.Add(-time.Hour)},
+		}
+		f.next = tenant.ID{0x77}
+	})
+	req := &workerv1.ListConfigRevisionsRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope)}
+	res, err := c.ListConfigRevisions(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.GetEntries()) != 2 || res.GetNextAfterId() != tenant.FormatID(tenant.ID{0x77}) {
+		t.Fatalf("answer = %v", res)
+	}
+	newest, older := res.GetEntries()[0], res.GetEntries()[1]
+	if r := newest.GetRevision(); r.GetRevisionId() != tenant.FormatID(testRevision) || r.GetSeq() != 3 || r.GetParentId() != tenant.FormatID(testParent) ||
+		r.GetGitCommit() != testCommit || r.GetManifestHash() != strings.Repeat("cd", 32) || r.GetKeyId() != "k1" || string(r.GetSignature()) != "signature" ||
+		newest.GetRestoresSeq() != 1 || newest.GetCreatedAtUnixMs() != at.UnixMilli() {
+		t.Fatalf("the newest = %v", newest)
+	}
+	if older.GetRevision().GetSeq() != 2 || older.GetRestoresSeq() != 0 || older.GetRevision().GetParentId() != "" ||
+		older.GetCreatedAtUnixMs() != at.Add(-time.Hour).UnixMilli() {
+		t.Fatalf("the older = %v", older)
+	}
+	// Asked of the store for the scope named, from the start, a page of the usual size.
+	store.set(func(f *fakeConfigStore) {
+		if f.scopeID != testConfigScope || f.after != (tenant.ID{}) || f.limit != historyPage {
+			t.Fatalf("the store was asked for %s after %s, %d", tenant.FormatID(f.scopeID), tenant.FormatID(f.after), f.limit)
+		}
+		f.next = tenant.ID{}
+	})
+	// The rest: after what the answer named, as many as asked.
+	req.AfterId, req.Limit = res.GetNextAfterId(), historyPageMost
+	res, err = c.ListConfigRevisions(ctx, req)
+	if err != nil || res.GetNextAfterId() != "" {
+		t.Fatalf("the last page: %v, %v", res, err)
+	}
+	store.set(func(f *fakeConfigStore) {
+		if f.after != (tenant.ID{0x77}) || f.limit != historyPageMost {
+			t.Fatalf("the store was asked after %s, %d", tenant.FormatID(f.after), f.limit)
+		}
+	})
+
+	before := len(store.called())
+	for name, change := range map[string]func(*workerv1.ListConfigRevisionsRequest){
+		"no scope id":            func(r *workerv1.ListConfigRevisionsRequest) { r.ScopeId = "" },
+		"a scope id that is not": func(r *workerv1.ListConfigRevisionsRequest) { r.ScopeId = "personal" },
+		"a cursor that is not":   func(r *workerv1.ListConfigRevisionsRequest) { r.AfterId = "2" },
+		"more than a page":       func(r *workerv1.ListConfigRevisionsRequest) { r.Limit = historyPageMost + 1 },
+		"far more than a page":   func(r *workerv1.ListConfigRevisionsRequest) { r.Limit = 1 << 31 },
+	} {
+		bad := &workerv1.ListConfigRevisionsRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope)}
+		change(bad)
+		if _, err := c.ListConfigRevisions(ctx, bad); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(store.called()) != before {
+		t.Fatal("the store was asked for a history that was asked for wrongly")
+	}
+}
+
+// A rollback is a number: the store is asked, as the Worker of the
+// certificate, for the scope and on the revision the request named.
+func TestRollbackConfig(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	rev := configrepo.Revision{
+		ID: testRevision, Seq: 7, ParentID: testParent, GitCommit: testCommit, ManifestHash: strings.Repeat("cd", 32),
+		PolicyVersion: "1", KeyID: "k1", Signature: []byte("signature"), RestoresSeq: 4,
+	}
+	var scopeID, parent tenant.ID
+	var seq int64
+	answer := func(err error) {
+		store.set(func(f *fakeConfigStore) {
+			f.rollback = func(s, p tenant.ID, n int64) (configrepo.Revision, error) {
+				scopeID, parent, seq = s, p, n
+				if err != nil {
+					return configrepo.Revision{}, err
+				}
+				return rev, nil
+			}
+		})
+	}
+
+	answer(nil)
+	req := rollbackOf(testScope)
+	req.TargetSeq = 4
+	res, err := c.RollbackConfig(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scopeID != testConfigScope || parent != testParent || seq != 4 {
+		t.Fatalf("the store was asked for %s on %s, revision %d", tenant.FormatID(scopeID), tenant.FormatID(parent), seq)
+	}
+	if r := res.GetRevision(); r.GetRevisionId() != tenant.FormatID(testRevision) || r.GetSeq() != 7 || r.GetParentId() != tenant.FormatID(testParent) ||
+		r.GetGitCommit() != testCommit || r.GetManifestHash() != rev.ManifestHash || r.GetPolicyVersion() != "1" || r.GetKeyId() != "k1" ||
+		string(r.GetSignature()) != "signature" {
+		t.Fatalf("the answer: %+v", res)
+	}
+	want := configrepo.WorkerPeer{TenantID: testTenant, WorkerID: testWorker, OwnerUserID: testOwner, Fingerprint: sha256.Sum256(cert.Leaf.Raw)}
+	store.set(func(f *fakeConfigStore) {
+		if len(f.peers) != 1 || f.peers[0] != want {
+			t.Fatalf("the store was asked as %+v", f.peers)
+		}
+	})
+
+	// What the store says of a rollback that makes nothing is an answer,
+	// each its own.
+	answer(configrepo.ErrParentMismatch)
+	if res, err := c.RollbackConfig(ctx, rollbackOf(testScope)); err != nil || res.GetParentMismatch() == nil || res.GetRevision() != nil {
+		t.Fatalf("on another head: %+v, %v", res, err)
+	}
+	answer(configrepo.ErrNothingToRestore)
+	if res, err := c.RollbackConfig(ctx, rollbackOf(testScope)); err != nil || res.GetNothingToRestore() == nil || res.GetRevision() != nil {
+		t.Fatalf("to what the head holds: %+v, %v", res, err)
+	}
+	answer(&configrepo.RejectedError{Violations: []configrepo.Violation{
+		{Rule: "secret.generic", Path: "leak.md", Line: 3}, {Rule: "tree.too_many_files"},
+	}})
+	res, err = c.RollbackConfig(ctx, rollbackOf(testScope))
+	if v := res.GetRejected().GetViolations(); err != nil || len(v) != 2 || v[0].GetRule() != "secret.generic" || v[0].GetPath() != "leak.md" ||
+		v[0].GetLine() != 3 || v[1].GetRule() != "tree.too_many_files" || v[1].GetPath() != "" {
+		t.Fatalf("refused: %+v, %v", res, err)
+	}
+	// A revision the scope does not have, and a scope that is not the owner's own.
+	answer(configrepo.ErrUnknownRevision)
+	if _, err := c.RollbackConfig(ctx, rollbackOf(testScope)); status.Code(err) != codes.NotFound {
+		t.Fatalf("a revision nobody has: %v", err)
+	}
+	answer(authz.ErrForbidden)
+	if _, err := c.RollbackConfig(ctx, rollbackOf(testScope)); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("the shared scope: %v", err)
+	}
+
+	// What is no rollback does not reach the store.
+	before := len(store.called())
+	for name, change := range map[string]func(*workerv1.RollbackConfigRequest){
+		"no scope id":              func(r *workerv1.RollbackConfigRequest) { r.ScopeId = "" },
+		"a scope id that is not":   func(r *workerv1.RollbackConfigRequest) { r.ScopeId = "personal" },
+		"no head":                  func(r *workerv1.RollbackConfigRequest) { r.ExpectedParentId = "" },
+		"a head that is no id":     func(r *workerv1.RollbackConfigRequest) { r.ExpectedParentId = "head" },
+		"no revision":              func(r *workerv1.RollbackConfigRequest) { r.TargetSeq = 0 },
+		"a revision below the one": func(r *workerv1.RollbackConfigRequest) { r.TargetSeq = -1 },
+	} {
+		bad := rollbackOf(testScope)
+		change(bad)
+		if _, err := c.RollbackConfig(ctx, bad); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(store.called()) != before {
+		t.Fatal("the store was asked for a rollback that was malformed")
+	}
+}
+
+// One publication or rollback at a time for a certificate: each has the
+// Control Plane check a commit.
+func TestOneRollbackAtATime(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert, other := h.ca.client(t), h.ca.client(t)
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	store.set(func(f *fakeConfigStore) {
+		f.rollback = func(_, _ tenant.ID, _ int64) (configrepo.Revision, error) {
+			entered <- struct{}{}
+			<-release
+			return configrepo.Revision{ID: testRevision, Seq: 3, GitCommit: testCommit}, nil
+		}
+	})
+	c, ctx := h.configClient(&cert)
+	done := make(chan error, 2)
+	go func() {
+		_, err := c.RollbackConfig(ctx, rollbackOf(testScope))
+		done <- err
+	}()
+	<-entered
+	again, ctx2 := h.configClient(&cert)
+	if _, err := again.RollbackConfig(ctx2, rollbackOf(testScope)); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a second rollback of the same certificate: %v", err)
+	}
+	// A publication of the same certificate waits for it too.
+	if _, err := publish(ctx2, again, startOf(testScope), []byte("B")); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a publication while a rollback is made: %v", err)
+	}
+	// Reading is not held back, nor is another Worker.
+	if _, err := again.ListConfigRevisions(ctx2, &workerv1.ListConfigRevisionsRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope)}); err != nil {
+		t.Fatalf("the history while a rollback is made: %v", err)
+	}
+	oc, octx := h.configClient(&other)
+	go func() {
+		_, err := oc.RollbackConfig(octx, rollbackOf(testScope))
+		done <- err
+	}()
+	<-entered
+	close(release)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// And the turn is given back: to a rollback, and to a publication.
+	if _, err := c.RollbackConfig(ctx, rollbackOf(testScope)); err != nil {
+		t.Fatalf("after the first ended: %v", err)
+	}
+	if _, err := publish(ctx, c, startOf(testScope), []byte("B")); err != nil {
+		t.Fatalf("a publication after the rollback ended: %v", err)
+	}
+}
+
 // What the store refuses is told to the Worker as a status and nothing
 // more: no path, no SQL, no text of the error.
 func TestConfigErrors(t *testing.T) {
 	store := &fakeConfigStore{pack: []byte("PACK")}
 	h := startConfig(t, nil, time.Nanosecond, store)
-	cert := h.ca.client(t)
 	const inside = "pq: relation config_revisions at /srv/aeos/config"
 	for name, tt := range map[string]struct {
 		failure error
@@ -565,12 +826,19 @@ func TestConfigErrors(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store.set(func(f *fakeConfigStore) { f.failure = tt.failure })
+			// A certificate for each: one may ask only so often.
+			cert := h.ca.client(t)
 			c, ctx := h.configClient(&cert)
 			_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
 			_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
 			_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
 			_, published := publish(ctx, c, startOf(testScope), []byte("BUNDLE"))
-			for op, err := range map[string]error{"ListConfig": list, "FetchConfig": fetched, "ReportConfig": report, "PublishConfig": published} {
+			_, history := c.ListConfigRevisions(ctx, &workerv1.ListConfigRevisionsRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope)})
+			_, rolledBack := c.RollbackConfig(ctx, rollbackOf(testScope))
+			for op, err := range map[string]error{
+				"ListConfig": list, "FetchConfig": fetched, "ReportConfig": report, "PublishConfig": published,
+				"ListConfigRevisions": history, "RollbackConfig": rolledBack,
+			} {
 				if status.Code(err) != tt.want {
 					t.Errorf("%s: %v, want %v", op, err, tt.want)
 				}

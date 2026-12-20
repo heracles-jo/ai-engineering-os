@@ -42,13 +42,26 @@ type configStore struct {
 	by [][32]byte
 	// publications are the commits Workers sent that became revisions.
 	publications []string
-	// refuse, when set, is what a publication is answered with.
+	// refuse, when set, is what a publication or a rollback is answered
+	// with.
 	refuse error
+	// history holds every revision of a scope, the oldest first, and
+	// rollbacks how often a rollback was asked for.
+	history   map[tenant.ID][]configrepo.Revision
+	rollbacks int
+}
+
+// keep makes rev the head of sc and a part of its history.
+func (c *configStore) keep(sc *configrepo.Scope, rev *configrepo.Revision) {
+	rev.CreatedAt = time.Date(2026, 12, 20, 9, c.n, 0, 0, time.UTC)
+	sc.Head = rev
+	c.history[sc.ID] = append(c.history[sc.ID], *rev)
 }
 
 func newConfigStore(t *testing.T) *configStore {
 	return &configStore{
 		t: t, author: spectest.NewAuthor(t), packs: map[string][]byte{}, peers: map[configrepo.WorkerPeer]bool{},
+		history: map[tenant.ID][]configrepo.Revision{},
 		scopes: []configrepo.Scope{
 			{ID: tenant.ID{0xa1, 15: 1}, Kind: configrepo.KindUser},
 			{ID: tenant.ID{0xa1, 15: 2}, Kind: configrepo.KindTenant},
@@ -79,7 +92,7 @@ func (c *configStore) publish(kind string, files map[string]string) configrepo.R
 			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 		})
 		c.packs[commit] = c.author.Pack(commit)
-		sc.Head = &rev
+		c.keep(sc, &rev)
 		return rev
 	}
 	c.t.Fatalf("no scope of kind %s", kind)
@@ -168,7 +181,7 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 		})
 		c.packs[commit] = c.author.Pack(commit)
 		c.publications = append(c.publications, commit)
-		sc.Head = &rev
+		c.keep(sc, &rev)
 		return rev, nil
 	}
 	return configrepo.Revision{}, authz.ErrForbidden

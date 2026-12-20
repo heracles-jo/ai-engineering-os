@@ -305,7 +305,7 @@ func TestRoutesMatchTheContract(t *testing.T) {
 			}
 		}
 	}
-	if implemented != 18 || drafts == 0 {
-		t.Fatalf("checked %d implemented and %d draft operations; want 18 implemented and some drafts", implemented, drafts)
+	if implemented != 19 || drafts == 0 {
+		t.Fatalf("checked %d implemented and %d draft operations; want 19 implemented and some drafts", implemented, drafts)
 	}
 }
