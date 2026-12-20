@@ -18,6 +18,68 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
+// Two first reports of a Worker on a scope, at once (it has two streams
+// for a moment when one replaces the other): the second is told as what
+// follows the first, not as another first. Before the first report there
+// is no row to lock, so the reports wait on a lock of their own.
+func TestTwoFirstReportsAreToldInOrder(t *testing.T) {
+	f := setup(t)
+	bob := f.user("bob")
+	bobOwn, _ := f.scopes(bob)
+	c := newClient(t)
+	c.revision(basic)
+	first := f.publish(bob, bobOwn.ID, c, nil) // 1
+	worker := f.worker(bob, "bob's laptop")
+	id, own := tenant.FormatID(worker.WorkerID), tenant.FormatID(bobOwn.ID)
+
+	h := func(c string) string { return strings.Repeat(c, 64) }
+	conflicting := WorkerState{WorkerID: worker.WorkerID, ScopeID: bobOwn.ID, Status: StateApplied, AppliedRevisionID: first.ID,
+		ConflictCount: 2, Conflicts: []Conflict{
+			{Path: "claude/settings.json", Base: h("1"), Mine: h("2"), Theirs: h("3")},
+			{Path: "notes.md", Mine: h("2"), Theirs: h("3")},
+		}}
+	settled := WorkerState{WorkerID: worker.WorkerID, ScopeID: bobOwn.ID, Status: StateApplied, AppliedRevisionID: first.ID}
+
+	// The first report is stopped where it tells of itself, with its row
+	// written and not committed; the second arrives while it waits.
+	release := eventstest.HoldStream(t, f.db.Owner, bob.TenantID)
+	done := make(chan error, 2)
+	go func() { done <- f.svc.ReportWorker(ctx, worker, conflicting) }()
+	eventstest.Waiting(t, f.db.Owner, 1)
+	go func() { done <- f.svc.ReportWorker(ctx, worker, settled) }()
+	eventstest.Waiting(t, f.db.Owner, 2)
+	release()
+	for i := 0; i < 2; i++ {
+		if err := <-done; err != nil {
+			t.Fatalf("ReportWorker: %v", err)
+		}
+	}
+
+	event := func(seq int64, kind string, data map[string]any) told {
+		data["workerId"], data["scopeId"] = id, own
+		return told{Seq: seq, Type: kind, Aggregate: "worker:" + id, Data: data}
+	}
+	want := []told{
+		event(2, events.ConfigConflict, map[string]any{"conflicts": float64(2)}),
+		event(3, events.ConfigApplied, map[string]any{"revisionId": tenant.FormatID(first.ID)}),
+		// The second report: the conflicts are gone, and the revision is
+		// not applied a second time.
+		event(4, events.ConfigConflictResolved, map[string]any{"conflicts": float64(0)}),
+	}
+	got := f.told(bob, true)
+	if len(got) != 4 || !reflect.DeepEqual(got[1:], want) {
+		t.Fatalf("told\n got %s\nwant %s", seqs(got), seqs(want))
+	}
+	if got := f.states(bob, worker)[worker.WorkerID]; len(got) != 1 || got[0].ConflictCount != 0 {
+		t.Fatalf("the state after both reports: %+v", got)
+	}
+	for action, n := range map[string]int{"config.conflict": 1, "config.conflict_resolved": 1, "config.applied": 1} {
+		if got := f.audits(bob, action); len(got) != n {
+			t.Errorf("%d audit records of %s, want %d: %v", len(got), action, n, got)
+		}
+	}
+}
+
 // told is an event as a reader gets it, without what the database chose.
 type told struct {
 	Seq       int64
@@ -224,7 +286,7 @@ func TestWhatAWorkerReportsIsTold(t *testing.T) {
 
 	want := []told{
 		event(4, events.ConfigApplied, own, map[string]any{"revisionId": tenant.FormatID(first.ID)}),
-		event(5, events.ConfigApplyFailed, own, map[string]any{"revisionId": tenant.FormatID(second.ID), "reason": "signature.invalid"}),
+		event(5, events.ConfigApplyFailed, own, map[string]any{"revisionId": tenant.FormatID(second.ID)}),
 		event(6, events.ConfigConflict, own, map[string]any{"conflicts": float64(2)}),
 		event(7, events.ConfigConflictResolved, own, map[string]any{"conflicts": float64(0)}),
 		event(8, events.ConfigApplied, sharedID, map[string]any{"revisionId": tenant.FormatID(sharedRev.ID)}),

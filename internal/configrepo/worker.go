@@ -369,6 +369,13 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 					return ErrUnknownRevision
 				}
 			}
+			// One report per Worker and scope at a time. The lock on the row
+			// below is not enough: before the first report there is no row,
+			// and two first reports would each take what they say for new.
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
+				lockWorkerStates, tenant.FormatID(p.WorkerID)+"/"+tenant.FormatID(st.ScopeID)); err != nil {
+				return fmt.Errorf("configrepo: lock the worker's state: %w", err)
+			}
 			var before WorkerState
 			var applied, failed *tenant.ID
 			var reason *string
@@ -445,7 +452,9 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 				action = "config.apply_failed"
 				target = fmt.Sprintf("worker:%s config_scope:%s revision:%s reason:%s",
 					tenant.FormatID(p.WorkerID), tenant.FormatID(st.ScopeID), tenant.FormatID(st.FailedRevisionID), st.ReasonCode)
-				data = map[string]any{"revisionId": tenant.FormatID(st.FailedRevisionID), "reason": st.ReasonCode}
+				// Why it failed is a word the Worker chose. It is in the
+				// state the event points to, not in the event.
+				data = map[string]any{"revisionId": tenant.FormatID(st.FailedRevisionID)}
 			}
 			if err := tenant.Audit(ctx, tx, scope, action, target); err != nil {
 				return err

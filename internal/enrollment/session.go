@@ -51,7 +51,9 @@ func (h Hello) validate() error {
 // epoch is no longer current, so its Heartbeat and CloseSession do nothing.
 //
 // peer must come from VerifyPeer. The database refuses the write unless the
-// certificate of peer belongs to the Worker and is not revoked.
+// certificate of peer belongs to the Worker and is not revoked. A
+// certificate that was revoked while the session was being opened opens
+// none: ErrCertificateRejected.
 func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch int64, err error) {
 	if err := h.validate(); err != nil {
 		return 0, err
@@ -79,7 +81,26 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 		if err != nil {
 			return fmt.Errorf("enrollment: open session: %w", err)
 		}
-		return emit(ctx, tx, peer.TenantID, events.WorkerConnected, peer.WorkerID, peer.OwnerUserID)
+		if err := emit(ctx, tx, peer.TenantID, events.WorkerConnected, peer.WorkerID, peer.OwnerUserID); err != nil {
+			return err
+		}
+		// The statements above saw the certificate as it was when each of
+		// them started. A revocation that was committing meanwhile held the
+		// tenant's stream of events, and the emit waited for it: only now,
+		// with the stream held here, is the answer final. Without this look
+		// a revoked Worker would be told as connected after it was told as
+		// revoked.
+		var valid bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM worker_certificates
+			  WHERE tenant_id = $1 AND worker_id = $2 AND fingerprint = $3 AND revoked_at IS NULL)`,
+			peer.TenantID, peer.WorkerID, peer.Fingerprint[:]).Scan(&valid); err != nil {
+			return fmt.Errorf("enrollment: open session: read the certificate: %w", err)
+		}
+		if !valid {
+			return reject("revoked while the session was being opened")
+		}
+		return nil
 	})
 	return epoch, err
 }

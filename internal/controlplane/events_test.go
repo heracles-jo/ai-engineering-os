@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,12 +26,35 @@ type fakeEvents struct {
 	*events.Hub
 	mu       sync.Mutex
 	tenant   tenant.ID
+	stream   tenant.ID // the run of numbers; zero: the tenant had no event yet
 	log      []fakeEvent
 	head     int64
 	floor    int64
 	readErr  error
 	managers []bool // what each Read was asked with
+	// endless: there is always a full batch more to read.
+	endless bool
+	// stuck: a Read waits until its context ends, and says so on waiting
+	// and on released.
+	stuck             bool
+	waiting, released chan struct{}
+	// unbounded counts the looks at the store that had no limit of time.
+	unbounded int
+	// left counts the streams that ended: each gives its subscription up.
+	left atomic.Int64
 }
+
+// Subscribe is the hub's, and counts the subscriptions given up.
+func (f *fakeEvents) Subscribe(tenantID tenant.ID) (<-chan struct{}, func()) {
+	wake, unsubscribe := f.Hub.Subscribe(tenantID)
+	return wake, func() {
+		unsubscribe()
+		f.left.Add(1)
+	}
+}
+
+// testStream is the stream of the tenant of a fakeEvents.
+var testStream = tenant.ID{0x5e}
 
 type fakeEvent struct {
 	events.Stored
@@ -39,7 +63,8 @@ type fakeEvent struct {
 }
 
 func newFakeEvents(tenantID tenant.ID) *fakeEvents {
-	return &fakeEvents{Hub: events.NewHub(), tenant: tenantID}
+	return &fakeEvents{Hub: events.NewHub(), tenant: tenantID, stream: testStream,
+		waiting: make(chan struct{}, 1), released: make(chan struct{}, 1)}
 }
 
 // add appends an event and tells the readers, as a commit would.
@@ -61,18 +86,33 @@ func (f *fakeEvents) add(kind string, change func(*fakeEvent)) int64 {
 	return seq
 }
 
-func (f *fakeEvents) Position(_ context.Context, s tenant.Scope) (events.Position, error) {
+func (f *fakeEvents) Position(ctx context.Context, s tenant.Scope) (events.Position, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, limited := ctx.Deadline(); !limited {
+		f.unbounded++
+	}
 	if s.TenantID != f.tenant {
 		return events.Position{}, nil
 	}
-	return events.Position{Head: f.head, Floor: f.floor}, nil
+	return events.Position{Stream: f.stream, Head: f.head, Floor: f.floor}, nil
 }
 
-func (f *fakeEvents) Read(_ context.Context, s tenant.Scope, managers bool, after int64, limit int) ([]events.Stored, events.Position, error) {
+func (f *fakeEvents) Read(ctx context.Context, s tenant.Scope, managers bool, after int64, limit int) ([]events.Stored, events.Position, error) {
+	f.mu.Lock()
+	stuck := f.stuck
+	f.mu.Unlock()
+	if stuck {
+		f.waiting <- struct{}{}
+		<-ctx.Done()
+		f.released <- struct{}{}
+		return nil, events.Position{}, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, limited := ctx.Deadline(); !limited {
+		f.unbounded++
+	}
 	f.managers = append(f.managers, managers)
 	if f.readErr != nil {
 		return nil, events.Position{}, f.readErr
@@ -81,6 +121,13 @@ func (f *fakeEvents) Read(_ context.Context, s tenant.Scope, managers bool, afte
 		return nil, events.Position{}, nil
 	}
 	var out []events.Stored
+	if f.endless {
+		for seq := after + 1; seq <= after+int64(limit); seq++ {
+			out = append(out, events.Stored{Seq: seq, TenantID: f.tenant, Type: events.WorkerConnected,
+				AggregateID: events.Worker(tenant.ID{7}), OccurredAt: time.Unix(1700000000, 0), Data: json.RawMessage(`{}`)})
+		}
+		return out, events.Position{Stream: f.stream, Head: after + int64(limit) + 1}, nil
+	}
 	for _, e := range f.log {
 		if e.Seq <= after || e.Seq <= f.floor || e.hidden || (e.managersOnly && !managers) {
 			continue
@@ -90,7 +137,7 @@ func (f *fakeEvents) Read(_ context.Context, s tenant.Scope, managers bool, afte
 		}
 		out = append(out, e.Stored)
 	}
-	return out, events.Position{Head: f.head, Floor: f.floor}, nil
+	return out, events.Position{Stream: f.stream, Head: f.head, Floor: f.floor}, nil
 }
 
 func (f *fakeEvents) asked() []bool {
@@ -258,7 +305,15 @@ func (s *stream) ended() {
 	}
 }
 
-func at(tenantID tenant.ID, seq int64) string { return cursorID(tenantID, seq) }
+// at is the id of the event numbered seq in the stream of a fakeEvents.
+func at(tenantID tenant.ID, seq int64) string {
+	return cursor{tenant: tenantID, stream: testStream, seq: seq}.String()
+}
+
+// stem is an id of the stream without its number.
+func stem(tenantID tenant.ID) string {
+	return tenant.FormatID(tenantID) + ":" + tenant.FormatID(testStream)
+}
 
 func TestEventsNeedASession(t *testing.T) {
 	s := newEventServer(t, nil)
@@ -361,11 +416,30 @@ func TestAStreamThatCannotResumeSaysResync(t *testing.T) {
 		"the event of another tenant":     {func(tenant.ID) string { return at(other, 3) }, "scope"},
 		"an event that is no longer kept": {func(id tenant.ID) string { return at(id, 1) }, "gap"},
 		"an event that was never sent":    {func(id tenant.ID) string { return at(id, 99) }, "unknown"},
-		"not an event id":                 {func(tenant.ID) string { return "last" }, "unknown"},
-		"a number that is none":           {func(id tenant.ID) string { return tenant.FormatID(id) + ":-1" }, "unknown"},
-		"a number with a sign":            {func(id tenant.ID) string { return tenant.FormatID(id) + ":+3" }, "unknown"},
-		"no tenant":                       {func(tenant.ID) string { return ":3" }, "unknown"},
-		"a number too long":               {func(id tenant.ID) string { return tenant.FormatID(id) + ":99999999999999999999" }, "unknown"},
+		// The numbers started over: this one is kept, and is another event.
+		"an event of the stream before it was made anew": {func(id tenant.ID) string {
+			return cursor{tenant: id, stream: tenant.ID{0x77}, seq: 3}.String()
+		}, "unknown"},
+		"an event of no stream that is not the start": {func(id tenant.ID) string {
+			return cursor{tenant: id, seq: 3}.String()
+		}, "unknown"},
+		"the start, when the first events are gone": {func(id tenant.ID) string {
+			return cursor{tenant: id}.String()
+		}, "gap"},
+		"not an event id":              {func(tenant.ID) string { return "last" }, "unknown"},
+		"an id without a stream":       {func(id tenant.ID) string { return tenant.FormatID(id) + ":3" }, "unknown"},
+		"a number that is none":        {func(id tenant.ID) string { return stem(id) + ":-1" }, "unknown"},
+		"a number with a sign":         {func(id tenant.ID) string { return stem(id) + ":+3" }, "unknown"},
+		"a number spelled another way": {func(id tenant.ID) string { return stem(id) + ":03" }, "unknown"},
+		"a stream spelled another way": {func(id tenant.ID) string {
+			return tenant.FormatID(id) + ":" + strings.ToUpper(tenant.FormatID(testStream)) + ":3"
+		}, "unknown"},
+		"a stream of zeros": {func(id tenant.ID) string { return tenant.FormatID(id) + ":00000000-0000-0000-0000-000000000000:0" }, "unknown"},
+		"no tenant":         {func(tenant.ID) string { return ":" + tenant.FormatID(testStream) + ":3" }, "unknown"},
+		"a number too long": {func(id tenant.ID) string { return stem(id) + ":99999999999999999999" }, "unknown"},
+		"the event of another tenant, of a stream never seen": {func(tenant.ID) string {
+			return cursor{tenant: other, stream: tenant.ID{0x77}, seq: 3}.String()
+		}, "scope"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newEventServer(t, nil)
@@ -657,15 +731,224 @@ func TestAStreamEndsWhenTheStoreFails(t *testing.T) {
 
 func TestCursorIDs(t *testing.T) {
 	id := tenant.ID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
-	for _, seq := range []int64{0, 1, 1000, 1<<63 - 1} {
-		gotTenant, gotSeq, ok := parseCursor(cursorID(id, seq))
-		if !ok || gotTenant != id || gotSeq != seq {
-			t.Fatalf("parseCursor(cursorID(%d)) = %v, %d, %v", seq, gotTenant, gotSeq, ok)
+	for _, stream := range []tenant.ID{{}, testStream} {
+		for _, seq := range []int64{0, 1, 1000, 1<<63 - 1} {
+			want := cursor{tenant: id, stream: stream, seq: seq}
+			got, ok := parseCursor(want.String())
+			if !ok || got != want {
+				t.Fatalf("parseCursor(%q) = %+v, %v", want, got, ok)
+			}
 		}
 	}
-	for _, bad := range []string{"", ":", "1", tenant.FormatID(id), tenant.FormatID(id) + ":", tenant.FormatID(id) + ":1:2", tenant.FormatID(id) + ": 1", tenant.FormatID(id) + ":0x1", "zz" + tenant.FormatID(id)[2:] + ":1"} {
-		if _, _, ok := parseCursor(bad); ok {
+	if got, want := (cursor{tenant: id, stream: testStream, seq: 7}).String(),
+		"01020304-0506-0708-090a-0b0c0d0e0f10:5e000000-0000-0000-0000-000000000000:7"; got != want {
+		t.Fatalf("an id is written %q, want %q", got, want)
+	}
+	if got, want := (cursor{tenant: id}).String(), "01020304-0506-0708-090a-0b0c0d0e0f10::0"; got != want {
+		t.Fatalf("the start is written %q, want %q", got, want)
+	}
+	good := stem(id)
+	for _, bad := range []string{"", ":", "::", "1", tenant.FormatID(id), tenant.FormatID(id) + ":1", good, good + ":", good + ":1:2",
+		good + ": 1", good + ":0x1", good + ":01", good + ":+1", good + ":-1", good + ":9223372036854775808",
+		"zz" + good[2:] + ":1", strings.ToUpper(good) + ":1", ":" + tenant.FormatID(testStream) + ":1",
+		tenant.FormatID(id) + ":00000000-0000-0000-0000-000000000000:0"} {
+		if _, ok := parseCursor(bad); ok {
 			t.Errorf("parseCursor(%q) was accepted", bad)
 		}
+	}
+}
+
+// A reader that saw the tenant before its first event names no stream. It
+// is told everything from the first event on, whatever stream that is of.
+func TestAReaderFromBeforeTheFirstEvent(t *testing.T) {
+	s := newEventServer(t, nil)
+	tenantID := s.events.tenant
+	s.events.mu.Lock()
+	s.events.stream = tenant.ID{}
+	s.events.mu.Unlock()
+	start := cursor{tenant: tenantID}.String()
+
+	st := s.open(t, "")
+	if f := st.next(); f.event != "ready" || f.id != start || f.data != `{"resumed":false}` {
+		t.Fatalf("before the first event: %+v", f)
+	}
+	s.events.mu.Lock()
+	s.events.stream = testStream
+	s.events.mu.Unlock()
+	seq := s.events.add(events.WorkerConnected, nil)
+	if f := st.next(); f.event != "" || f.id != at(tenantID, seq) {
+		t.Fatalf("the first event arrived as %+v", f)
+	}
+	// And one that was away while the first events happened.
+	s.events.add(events.WorkerDisconnected, nil)
+	back := s.open(t, start)
+	if f := back.next(); f.event != "ready" || f.data != `{"resumed":true}` {
+		t.Fatalf("back from before the first event: %+v", f)
+	}
+	for seq := int64(1); seq <= 2; seq++ {
+		if f := back.next(); f.event != "" || f.id != at(tenantID, seq) {
+			t.Fatalf("replay from the start: got %+v, want event %d", f, seq)
+		}
+	}
+}
+
+// The numbers of a stream that is made anew while a reader is connected
+// say nothing about what the reader saw: it is told to read the state.
+func TestAStreamThatIsMadeAnewSaysResync(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = time.Hour })
+	tenantID := s.events.tenant
+	for i := 0; i < 3; i++ {
+		s.events.add(events.WorkerConnected, nil)
+	}
+	st := s.open(t, "")
+	st.next() // ready at 3
+	anew := tenant.ID{0x77}
+	s.events.mu.Lock()
+	s.events.stream, s.events.head, s.events.floor = anew, 4, 0
+	s.events.log = nil
+	for seq := int64(1); seq <= 4; seq++ {
+		s.events.log = append(s.events.log, fakeEvent{Stored: events.Stored{Seq: seq, TenantID: tenantID, Type: events.WorkerConnected, Data: json.RawMessage(`{}`)}})
+	}
+	s.events.mu.Unlock()
+	s.events.Notify(tenantID)
+	// Event 4 of the new stream is not sent as "the one after 3".
+	want := cursor{tenant: tenantID, stream: anew, seq: 4}.String()
+	if f := st.next(); f.event != "resync" || f.id != want || f.data != `{"reason":"gap"}` {
+		t.Fatalf("got %+v, want a resync at %s", f, want)
+	}
+	seq := s.events.add(events.WorkerDisconnected, nil)
+	if f := st.next(); f.event != "" || f.id != (cursor{tenant: tenantID, stream: anew, seq: seq}).String() {
+		t.Fatalf("after the resync: %+v", f)
+	}
+}
+
+// A reader with much to catch up on is sent batch after batch without a
+// pause. Its session is looked at all the same: what ends an idle stream
+// ends a busy one.
+func TestABusyStreamEndsWithItsSession(t *testing.T) {
+	s := newEventServer(t, nil)
+	s.events.mu.Lock()
+	s.events.endless = true
+	s.events.mu.Unlock()
+	st := s.open(t, at(s.events.tenant, 0))
+	for i := 0; i < 3*eventBatch; i++ {
+		st.next() // it is being sent events, and no keepalive comes between
+	}
+	before := s.identity.checks.Load()
+	s.identity.put(testToken, identity.Principal{}, false)
+	st.ended()
+	if n := s.identity.checks.Load(); n == before {
+		t.Fatal("the stream ended without a look at its session")
+	}
+	if n := s.events.Readers(); n != 0 {
+		t.Fatalf("%d readers left after the stream ended", n)
+	}
+}
+
+// A reader that takes nothing of what it is sent does not hold its stream
+// open: the write that waits on it is given up.
+func TestAReaderThatDoesNotReadIsCutOff(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) {
+		o.EventKeepalive = time.Hour // nothing but the write ends this stream
+		o.EventWriteTimeout = 100 * time.Millisecond
+	})
+	s.events.mu.Lock()
+	s.events.endless = true
+	s.events.mu.Unlock()
+	st := s.open(t, at(s.events.tenant, 0))
+	st.next() // ready; nothing more is read, and the connection stays open
+	deadline := time.Now().Add(10 * time.Second)
+	for s.events.Readers() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the stream of a reader that does not read stayed open")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A stream that waits on the database when the server stops does not keep
+// the server from stopping.
+func TestClosingTheHubEndsAStreamThatWaitsOnTheStore(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = time.Hour })
+	st := s.open(t, "")
+	st.next()
+	s.events.mu.Lock()
+	s.events.stuck = true
+	s.events.mu.Unlock()
+	s.events.Notify(s.events.tenant)
+	select {
+	case <-s.events.waiting:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the stream did not read the store")
+	}
+	s.events.Close()
+	select {
+	case <-s.events.released:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the read of the store was not given up when the server stopped")
+	}
+	st.ended()
+}
+
+// And one that waits on a reader that takes nothing: the write is given up
+// when the server stops, long before its own limit.
+func TestClosingTheHubEndsAStreamThatWaitsOnItsReader(t *testing.T) {
+	s := newEventServer(t, func(o *Options, _ *http.Server) {
+		o.EventKeepalive, o.EventWriteTimeout = time.Hour, time.Hour
+	})
+	s.events.mu.Lock()
+	s.events.endless = true
+	s.events.mu.Unlock()
+	st := s.open(t, at(s.events.tenant, 0))
+	st.next() // ready; nothing more is read
+	// The stream writes until the connection takes no more: the store is
+	// no longer read.
+	reads := func() int {
+		s.events.mu.Lock()
+		defer s.events.mu.Unlock()
+		return len(s.events.managers)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for n, still := reads(), 0; still < 10; {
+		if time.Now().After(deadline) {
+			t.Fatal("the stream never came to wait on its reader")
+		}
+		time.Sleep(20 * time.Millisecond)
+		if now := reads(); now == n && now > 0 {
+			still++
+		} else {
+			n, still = now, 0
+		}
+	}
+	if n := s.events.left.Load(); n != 0 {
+		t.Fatalf("%d streams ended before the server stopped", n)
+	}
+	s.events.Close()
+	deadline = time.Now().Add(2 * time.Second)
+	for s.events.left.Load() != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the write that waited on the reader was not given up when the server stopped")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// No look of a stream at the store waits without end.
+func TestAStreamLimitsItsLooksAtTheStore(t *testing.T) {
+	s := newEventServer(t, nil)
+	st := s.open(t, "")
+	st.next()
+	s.events.add(events.WorkerConnected, nil)
+	st.next()
+	st.keepalive()
+	s.events.mu.Lock()
+	defer s.events.mu.Unlock()
+	if s.events.unbounded != 0 {
+		t.Fatalf("%d looks at the store had no limit of time", s.events.unbounded)
+	}
+	// All but the one that opened the stream, which is the request's own
+	// and waits like any other request.
+	if n := s.identity.unbounded.Load(); n != 1 {
+		t.Fatalf("%d looks at the session had no limit of time, want only the one that opened the stream", n)
 	}
 }

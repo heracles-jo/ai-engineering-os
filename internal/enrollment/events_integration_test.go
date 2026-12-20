@@ -3,6 +3,7 @@
 package enrollment
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -160,12 +161,28 @@ func TestACertificateWritesOnlyItsWorkersConnection(t *testing.T) {
 	peer := f.peer(laptop)
 	before := f.eventRows()
 
-	const insert = `INSERT INTO events (tenant_id, type, aggregate_id, audience, audience_user_id, data) VALUES ($1, $2, $3, $4, $5, '{}')`
-	try := func(tenantID tenant.ID, kind string, worker tenant.ID, audience string, user any) error {
+	const insert = `INSERT INTO events (tenant_id, type, aggregate_id, audience, audience_user_id, data, trace_id)
+	                VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`
+	write := func(tenantID tenant.ID, kind string, worker tenant.ID, audience string, user any, data, trace string) error {
 		return f.presenting(peer.Fingerprint[:], func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, insert, tenantID, kind, events.Worker(worker), audience, user)
+			_, err := tx.Exec(ctx, insert, tenantID, kind, events.Worker(worker), audience, user, data, trace)
 			return err
 		})
+	}
+	// The data of such an event is the Worker's id and nothing else.
+	try := func(tenantID tenant.ID, kind string, worker tenant.ID, audience string, user any) error {
+		return write(tenantID, kind, worker, audience, user, fmt.Sprintf(`{"workerId":%q}`, tenant.FormatID(worker)), "")
+	}
+	own := fmt.Sprintf(`{"workerId":%q}`, tenant.FormatID(laptop.ID))
+	for what, err := range map[string]error{
+		"no data":           write(org.TenantID, events.WorkerConnected, laptop.ID, "user_and_managers", bob.UserID, `{}`, ""),
+		"the id of another": write(org.TenantID, events.WorkerConnected, laptop.ID, "user_and_managers", bob.UserID, fmt.Sprintf(`{"workerId":%q}`, tenant.FormatID(other.ID)), ""),
+		"more than its id":  write(org.TenantID, events.WorkerConnected, laptop.ID, "user_and_managers", bob.UserID, own[:len(own)-1]+`,"note":"a word of its own"}`, ""),
+		"a trace id":        write(org.TenantID, events.WorkerConnected, laptop.ID, "user_and_managers", bob.UserID, own, "a-word-of-its-own"),
+		// Its own id as data does not make another Worker its own.
+		"another Worker as what it is about": write(org.TenantID, events.WorkerConnected, other.ID, "user_and_managers", bob.UserID, own, ""),
+	} {
+		wantSQL(t, "a certificate writing its connection with "+what, err, "42501", "")
 	}
 	for what, err := range map[string]error{
 		"that it was revoked":              try(org.TenantID, events.WorkerRevoked, laptop.ID, "user_and_managers", bob.UserID),
@@ -208,8 +225,88 @@ func TestACertificateWritesOnlyItsWorkersConnection(t *testing.T) {
 	wantSQL(t, "a revoked certificate", try(org.TenantID, events.WorkerDisconnected, laptop.ID, "user_and_managers", bob.UserID), "42501", "")
 	// And a fingerprint that is no certificate's neither.
 	err := f.presenting(make([]byte, 32), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, insert, org.TenantID, events.WorkerConnected, events.Worker(laptop.ID), "user_and_managers", bob.UserID)
+		_, err := tx.Exec(ctx, insert, org.TenantID, events.WorkerConnected, events.Worker(laptop.ID), "user_and_managers", bob.UserID, own, "")
 		return err
 	})
 	wantSQL(t, "a fingerprint of no certificate", err, "42501", "")
+}
+
+// A Worker whose certificate is revoked while it opens a session is not
+// told as connected after it was told as revoked. The statements that open
+// the session see the certificate as it was when they started; the
+// revocation that commits meanwhile holds the tenant's stream of events,
+// and the session waits for it where it tells of itself.
+func TestASessionIsNotOpenedAcrossARevocation(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	org := f.org(alice, "Acme")
+	laptop := f.enroll(org, "laptop")
+	peer := f.peer(laptop)
+
+	// What Service.Revoke writes, by hand, so that it can be held before
+	// it commits.
+	held, commit, revoked := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		first := true
+		revoked <- tenant.InScope(ctx, f.db.App, org, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx,
+				`UPDATE workers SET status = 'revoked', revoked_at = now(), revoked_by = $3 WHERE tenant_id = $1 AND id = $2`,
+				org.TenantID, laptop.ID, org.UserID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx,
+				`UPDATE worker_certificates SET revoked_at = now() WHERE tenant_id = $1 AND worker_id = $2`,
+				org.TenantID, laptop.ID); err != nil {
+				return err
+			}
+			if err := emit(ctx, tx, org.TenantID, events.WorkerRevoked, laptop.ID, org.UserID); err != nil {
+				return err
+			}
+			if first {
+				first = false
+				close(held)
+			}
+			<-commit
+			return nil
+		})
+	}()
+	select {
+	case <-held:
+	case err := <-revoked:
+		t.Fatalf("the revocation ended early: %v", err)
+	}
+
+	opened := make(chan error, 1)
+	go func() {
+		_, err := f.svc.OpenSession(ctx, peer, testHello)
+		opened <- err
+	}()
+	// The session has written its row and waits to tell of it.
+	eventstest.Waiting(t, f.db.Owner, 1)
+	close(commit)
+	if err := <-revoked; err != nil {
+		t.Fatalf("the revocation: %v", err)
+	}
+	if err := <-opened; !errors.Is(err, ErrCertificateRejected) {
+		t.Fatalf("a session opened across a revocation: %v, want ErrCertificateRejected", err)
+	}
+
+	id := tenant.FormatID(laptop.ID)
+	if got, want := f.told(org, true), "1:worker.enrolled:"+id+" 2:worker.revoked:"+id; got != want {
+		t.Fatalf("told\n got %s\nwant %s", got, want)
+	}
+	if n := f.count(org, `SELECT count(*) FROM worker_sessions WHERE tenant_id = $1 AND worker_id = $2`, org.TenantID, laptop.ID); n != 0 {
+		t.Fatalf("%d sessions of the revoked Worker were opened", n)
+	}
+
+	// The other order needs no care: a session that told of itself first
+	// is followed by the revocation.
+	desktop := f.enroll(org, "desktop")
+	f.open(f.peer(desktop))
+	f.revoke(org, desktop.ID)
+	other := tenant.FormatID(desktop.ID)
+	if got, want := f.told(org, true), "1:worker.enrolled:"+id+" 2:worker.revoked:"+id+
+		" 3:worker.enrolled:"+other+" 4:worker.connected:"+other+" 5:worker.revoked:"+other; got != want {
+		t.Fatalf("told\n got %s\nwant %s", got, want)
+	}
 }

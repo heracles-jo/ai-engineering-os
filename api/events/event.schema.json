@@ -257,8 +257,7 @@
       "required": [
         "workerId",
         "scopeId",
-        "revisionId",
-        "reason"
+        "revisionId"
       ],
       "properties": {
         "workerId": {
@@ -270,12 +269,9 @@
         "revisionId": {
           "type": "string",
           "description": "The revision the Worker could not put in place."
-        },
-        "reason": {
-          "type": "string",
-          "description": "Name of the rule that refused it. No path, no content."
         }
-      }
+      },
+      "description": "Why it failed is not here: it is in the state of the Worker (listWorkers, config.reasonCode)."
     },
     "configConflictData": {
       "type": "object",

@@ -300,6 +300,11 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 	if errors.As(err, &input) {
 		return status.Errorf(codes.InvalidArgument, "Hello: %s %s", input.Field, input.Reason)
 	}
+	if errors.Is(err, enrollment.ErrCertificateRejected) {
+		// Revoked between the check of the certificate and here.
+		log.Info("certificate refused", "reason", err.Error())
+		return status.Error(codes.Unauthenticated, "the certificate is not accepted")
+	}
 	if err != nil {
 		log.Error("open session", "error", err.Error())
 		return status.Error(codes.Unavailable, "the gateway cannot open a session now")

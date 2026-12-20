@@ -42,6 +42,7 @@ type handler struct {
 	cookieSecure bool
 
 	keepalive         time.Duration
+	writeTimeout      time.Duration
 	maxStreams        int
 	maxStreamsPerUser int
 	streams           streamCounter

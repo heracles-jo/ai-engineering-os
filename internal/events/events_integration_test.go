@@ -118,6 +118,12 @@ func published(scope tenant.ID, to events.Audience, n int) events.Event {
 	return events.Event{Type: events.ConfigPublished, AggregateID: events.ConfigScope(scope), Audience: to, Data: map[string]any{"n": n}}
 }
 
+// stands says whether pos is of a stream that exists and stands at head
+// and floor.
+func stands(pos events.Position, head, floor int64) bool {
+	return pos.Stream != (tenant.ID{}) && pos.Head == head && pos.Floor == floor
+}
+
 func types(got []events.Stored) string {
 	out := make([]string, len(got))
 	for i, e := range got {
@@ -186,7 +192,7 @@ func TestEventsAreNumberedPerTenant(t *testing.T) {
 	}
 
 	got, pos := f.read(alice, true, 0)
-	if types(got) != "1:config.published 2:worker.revoked 3:config.published 4:config.published" || pos != (events.Position{Head: 4}) {
+	if types(got) != "1:config.published 2:worker.revoked 3:config.published 4:config.published" || !stands(pos, 4, 0) {
 		t.Fatalf("alice's stream: %s, %+v", types(got), pos)
 	}
 	seen := map[tenant.ID]bool{}
@@ -468,7 +474,7 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 		"one member and managers, unnamed": {events.ConfigPublished, aggregate, "user_and_managers", nil, `{}`},
 		"data that is a list":              {events.ConfigPublished, aggregate, "members", nil, `[]`},
 		"data that is a text":              {events.ConfigPublished, aggregate, "members", nil, `"x"`},
-		"data too large":                   {events.ConfigPublished, aggregate, "members", nil, `{"x":"` + strings.Repeat("y", events.MaxDataBytes) + `"}`},
+		"data too large":                   {events.ConfigPublished, aggregate, "members", nil, `{"x":"` + strings.Repeat("y", 2*events.MaxDataBytes) + `"}`},
 	} {
 		wantSQL(t, what, f.exec(org, insert, org.TenantID, row[0], row[1], row[2], row[3], row[4]), checkViolation)
 	}
@@ -490,11 +496,26 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 		}
 	}
 
+	// What the code lets through, the database does too, however the data
+	// is spelled there: jsonb as text is longer than the compact form the
+	// code measures.
+	wide := map[string]any{}
+	for i := 0; len(wide) < 220; i++ {
+		wide[fmt.Sprintf("k%03d", i)] = 1
+	}
+	if raw, _ := json.Marshal(wide); len(raw) > events.MaxDataBytes || len(raw) < events.MaxDataBytes-100 {
+		t.Fatalf("the widest data is %d bytes", len(raw))
+	}
+	widest := events.Event{Type: events.ConfigPublished, AggregateID: aggregate, Audience: events.ToUser(bob.UserID), Data: wide}
+	if err := f.tryEmit(bob, widest); err != nil {
+		t.Fatalf("data of many small parts, within the bound of the code: %v", err)
+	}
+
 	// Nothing of all that was written, and the stream did not move.
-	if n := f.ownerCount(`SELECT count(*) FROM events`); n != 1 {
+	if n := f.ownerCount(`SELECT count(*) FROM events WHERE tenant_id = $1`, org.TenantID); n != 1 {
 		t.Fatalf("%d events after the refused writes, want 1", n)
 	}
-	if pos, err := f.store.Position(ctx, org); err != nil || pos != (events.Position{Head: 1}) {
+	if pos, err := f.store.Position(ctx, org); err != nil || !stands(pos, 1, 0) {
 		t.Fatalf("the stream after the refused writes: %+v, %v", pos, err)
 	}
 
@@ -510,6 +531,14 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 	}
 	if err := f.exec(org, `SELECT events_assign()`); err == nil {
 		t.Fatal("the application called events_assign()")
+	}
+	// (PostgreSQL refuses a call of a trigger function by hand whoever
+	// asks, so the privilege is read as well.)
+	for _, role := range []string{"aeos_app", "public"} {
+		var may bool
+		if err := f.db.Owner.QueryRow(ctx, `SELECT has_function_privilege($1, 'events_assign()', 'EXECUTE')`, role).Scan(&may); err != nil || may {
+			t.Fatalf("%s may execute events_assign(): %v, %v", role, may, err)
+		}
 	}
 
 	// Row security holds for the owner of the tables too (T-15): one that
@@ -557,6 +586,16 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 		})
 		wantSQL(t, "with the setting, to "+what, refused, insufficientPrivilege)
 	}
+	// Nor may it write, with the setting, an event it may not write
+	// without: the one thing it has the privilege to try.
+	refused := tenant.InScope(ctx, f.db.App, mallory, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.events_assign', 'on', true)`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, insert, org.TenantID, events.ConfigPublished, aggregate, "members", nil, `{}`)
+		return err
+	})
+	wantSQL(t, "with the setting, to write an event of another tenant", refused, insufficientPrivilege)
 	// The setting does not outlive the function inside a transaction.
 	var left string
 	err = tenant.InScope(ctx, f.db.App, org, func(tx pgx.Tx) error {
@@ -568,6 +607,52 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 	if err != nil || left != "off" {
 		t.Fatalf("after an event the setting is %q: %v", left, err)
 	}
+}
+
+// The numbers of a stream are of one run, and the run has an id: a reader
+// that names an event of a run that is over is not answered from the next
+// one. The id stays while the stream counts on, differs between tenants,
+// and changes when the stream is renewed (docs/runbooks/RECOVERY.md).
+func TestAStreamHasAnID(t *testing.T) {
+	f := setup(t)
+	alice, bob := f.user("alice"), f.user("bob")
+	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 1))
+	f.emit(bob, published(tenant.ID{1}, events.ToMembers(), 1))
+	first, err := f.store.Position(ctx, alice)
+	if err != nil || !stands(first, 1, 0) {
+		t.Fatalf("after the first event: %+v, %v", first, err)
+	}
+	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 2))
+	_, read := f.read(alice, true, 0)
+	if pos, _ := f.store.Position(ctx, alice); pos.Stream != first.Stream || read != pos || !stands(pos, 2, 0) {
+		t.Fatalf("after the second event: Position %+v, Read %+v, first %+v", pos, read, first)
+	}
+	if other, _ := f.store.Position(ctx, bob); other.Stream == first.Stream || !stands(other, 1, 0) {
+		t.Fatalf("another tenant's stream: %+v, alice's %+v", other, first)
+	}
+
+	// What the runbook says to run after a restore, as the owner.
+	err = eventstest.AllRows(ctx, f.db.Owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE event_streams SET id = gen_random_uuid()`)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("renew the streams: %v", err)
+	}
+	renewed, _ := f.store.Position(ctx, alice)
+	if renewed.Stream == first.Stream || !stands(renewed, 2, 0) {
+		t.Fatalf("the renewed stream: %+v, before %+v", renewed, first)
+	}
+	if other, _ := f.store.Position(ctx, bob); other.Stream == renewed.Stream {
+		t.Fatalf("two streams were given one id: %+v", other)
+	}
+	// It counts on from where it stood.
+	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 3))
+	if pos, _ := f.store.Position(ctx, alice); pos.Stream != renewed.Stream || !stands(pos, 3, 0) {
+		t.Fatalf("after an event in the renewed stream: %+v", pos)
+	}
+	// The application cannot renew a stream.
+	wantSQL(t, "renewing a stream", f.exec(alice, `UPDATE event_streams SET id = gen_random_uuid() WHERE tenant_id = $1`, alice.TenantID), insufficientPrivilege)
 }
 
 // AT-023: the newest 1000 events of a tenant are kept. A reader that was
@@ -593,7 +678,7 @@ func TestOnlyTheNewestEventsAreKept(t *testing.T) {
 		}
 	}
 	emitMany(kept)
-	if pos, _ := f.store.Position(ctx, alice); pos != (events.Position{Head: kept}) {
+	if pos, _ := f.store.Position(ctx, alice); !stands(pos, kept, 0) {
 		t.Fatalf("with %d events: %+v", kept, pos)
 	}
 	if n := f.ownerCount(`SELECT count(*) FROM events WHERE tenant_id = $1`, alice.TenantID); n != kept {
@@ -601,7 +686,7 @@ func TestOnlyTheNewestEventsAreKept(t *testing.T) {
 	}
 	emitMany(extra)
 	pos, err := f.store.Position(ctx, alice)
-	if err != nil || pos != (events.Position{Head: kept + extra, Floor: extra}) {
+	if err != nil || !stands(pos, kept+extra, extra) {
 		t.Fatalf("with %d events: %+v, %v", kept+extra, pos, err)
 	}
 	var lowest, highest, n int64
@@ -626,7 +711,7 @@ func TestOnlyTheNewestEventsAreKept(t *testing.T) {
 	if n := f.ownerCount(`SELECT count(*) FROM events WHERE tenant_id = $1`, bob.TenantID); n != 1 {
 		t.Fatalf("bob has %d events, want 1", n)
 	}
-	if pos, _ := f.store.Position(ctx, bob); pos != (events.Position{Head: 1}) {
+	if pos, _ := f.store.Position(ctx, bob); !stands(pos, 1, 0) {
 		t.Fatalf("bob's stream: %+v", pos)
 	}
 }

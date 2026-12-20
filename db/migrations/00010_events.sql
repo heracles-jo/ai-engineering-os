@@ -11,8 +11,14 @@
 -- event takes this row's lock until the transaction ends, so the events of
 -- a tenant are numbered in the order they commit and without a gap: a
 -- reader that has seen number n has seen everything up to n.
+--
+-- id names this run of numbers. A stream that is made anew (this migration
+-- taken down and up) or renewed after a restore (docs/runbooks/RECOVERY.md)
+-- counts from where it stands with another id, so a reader that names an
+-- event of the old run is not answered from the new one.
 CREATE TABLE event_streams (
   tenant_id uuid PRIMARY KEY REFERENCES tenants (id),
+  id        uuid NOT NULL DEFAULT gen_random_uuid(),
   last_seq  bigint NOT NULL DEFAULT 0 CHECK (last_seq >= 0),
   -- Events numbered floor_seq or lower are gone.
   floor_seq bigint NOT NULL DEFAULT 0 CHECK (floor_seq >= 0 AND floor_seq <= last_seq)
@@ -31,9 +37,11 @@ CREATE TABLE events (
   audience         text NOT NULL CHECK (audience IN ('members', 'user', 'user_and_managers')),
   audience_user_id uuid REFERENCES users (id),
   trace_id     text NOT NULL DEFAULT '' CHECK (length(trace_id) <= 64),
-  -- References and counts. No content, no path, no secret.
+  -- References and counts. No content, no path, no secret. The
+  -- application keeps it to 2048 bytes of compact JSON; the bound here is
+  -- wider because jsonb is spelled with a space after each ':' and ','.
   data         jsonb NOT NULL DEFAULT '{}'::jsonb
-               CHECK (jsonb_typeof(data) = 'object' AND octet_length(data::text) <= 2048),
+               CHECK (jsonb_typeof(data) = 'object' AND octet_length(data::text) <= 4096),
   occurred_at  timestamptz NOT NULL,
   PRIMARY KEY (tenant_id, seq),
   CONSTRAINT events_audience_names_a_user CHECK ((audience = 'members') = (audience_user_id IS NULL))
@@ -44,6 +52,10 @@ CREATE TABLE events (
 -- falls out is removed here, so no job has to. Every session listening on
 -- aeos_events is told the tenant has something new when the transaction
 -- commits: the notice carries the tenant's id and nothing of the event.
+-- PostgreSQL has no permission on listening: any role that can connect to
+-- this database learns from the notices which tenant had an event and when
+-- (ADR-019, limit 12). The roles that can are the application's and the
+-- owner's.
 --
 -- SECURITY DEFINER: the application role cannot write event_streams and
 -- cannot delete events; this function does, as the owner of the tables.
@@ -108,18 +120,20 @@ CREATE POLICY events_select ON events FOR SELECT USING (
 -- An event is written in the scope of its tenant by a member, with what
 -- the event is about. A stream of a Worker has no such scope: it writes,
 -- by presenting a certificate of the Worker that is not revoked, that this
--- Worker connected or disconnected, addressed to the Worker's owner, and
--- nothing else.
+-- Worker connected or disconnected, addressed to the Worker's owner, with
+-- the Worker's id as its only data and no trace id, and nothing else.
 CREATE POLICY events_insert ON events FOR INSERT WITH CHECK (
   (tenant_id = app_tenant_id() AND app_scope_is_member())
   OR (
     type IN ('worker.connected', 'worker.disconnected')
     AND audience = 'user_and_managers'
+    AND trace_id = ''
     AND EXISTS (
       SELECT 1 FROM worker_certificates c JOIN workers w ON w.tenant_id = c.tenant_id AND w.id = c.worker_id
       WHERE c.tenant_id = events.tenant_id AND c.fingerprint = app_auth_hash() AND c.revoked_at IS NULL
         AND events.aggregate_id = 'worker:' || c.worker_id::text
         AND events.audience_user_id = w.owner_user_id
+        AND events.data = jsonb_build_object('workerId', c.worker_id::text)
     )
   )
 );

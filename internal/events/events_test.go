@@ -25,7 +25,7 @@ func sample(kind string) string {
 	case ConfigApplied:
 		return `{"workerId":` + id + `,"scopeId":` + id + `,"revisionId":""}`
 	case ConfigApplyFailed:
-		return `{"workerId":` + id + `,"scopeId":` + id + `,"revisionId":` + id + `,"reason":"content.secret"}`
+		return `{"workerId":` + id + `,"scopeId":` + id + `,"revisionId":` + id + `}`
 	case ConfigConflict, ConfigConflictResolved:
 		return `{"workerId":` + id + `,"scopeId":` + id + `,"conflicts":0}`
 	default:

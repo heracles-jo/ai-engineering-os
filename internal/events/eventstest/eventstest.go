@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,6 +27,55 @@ func AllRows(ctx context.Context, owner *pgxpool.Pool, fn func(tx pgx.Tx) error)
 		}
 		return fn(tx)
 	})
+}
+
+// HoldStream takes the lock of the stream of events of tenantID, as a
+// transaction that has written an event and has not committed holds it,
+// and returns the function that lets it go. Until then every transaction
+// that writes an event of the tenant waits where it writes it: a test
+// uses that to stop two of them at a known place. The tenant must have
+// had an event. owner must be a pool of the role that owns the tables.
+func HoldStream(t testing.TB, owner *pgxpool.Pool, tenantID [16]byte) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatalf("hold the stream: %v", err)
+	}
+	var held bool
+	if _, err = tx.Exec(ctx, `SELECT set_config('app.events_assign', 'on', true)`); err == nil {
+		err = tx.QueryRow(ctx, `SELECT true FROM event_streams WHERE tenant_id = $1 FOR UPDATE`, tenantID).Scan(&held)
+	}
+	if err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("hold the stream: %v", err)
+	}
+	var let sync.Once
+	release = func() { let.Do(func() { _ = tx.Rollback(ctx) }) }
+	t.Cleanup(release)
+	return release
+}
+
+// Waiting returns once n transactions of this database wait for a lock.
+func Waiting(t testing.TB, db *pgxpool.Pool, n int) {
+	t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := db.QueryRow(ctx,
+			`SELECT count(DISTINCT l.pid) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+			 WHERE NOT l.granted AND a.datname = current_database()`).Scan(&waiting); err != nil {
+			t.Fatalf("count the waiting transactions: %v", err)
+		}
+		if waiting >= n {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d transactions wait for a lock, want %d", waiting, n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 var (

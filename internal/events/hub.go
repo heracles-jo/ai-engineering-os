@@ -27,11 +27,12 @@ type Hub struct {
 	mu     sync.Mutex
 	subs   map[tenant.ID]map[chan struct{}]struct{}
 	closed bool
+	done   chan struct{}
 }
 
 // NewHub returns a Hub with no reader.
 func NewHub() *Hub {
-	return &Hub{subs: map[tenant.ID]map[chan struct{}]struct{}{}}
+	return &Hub{subs: map[tenant.ID]map[chan struct{}]struct{}{}, done: make(chan struct{})}
 }
 
 // Subscribe returns a channel that receives when the tenant may have new
@@ -87,6 +88,10 @@ func wake(ch chan struct{}) {
 	}
 }
 
+// Done is closed when the Hub is. A reader that is busy, and so is not
+// looking at its subscription, stops what it is doing when it is.
+func (h *Hub) Done() <-chan struct{} { return h.done }
+
 // Close ends every subscription. Readers see their channel closed and
 // stop; later subscriptions are closed at once.
 func (h *Hub) Close() {
@@ -96,6 +101,7 @@ func (h *Hub) Close() {
 		return
 	}
 	h.closed = true
+	close(h.done)
 	for _, subs := range h.subs {
 		for ch := range subs {
 			close(ch)

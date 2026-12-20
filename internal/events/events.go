@@ -49,8 +49,9 @@ func Types() []string {
 // SchemaVersion is the version of the envelope (event.schema.json).
 const SchemaVersion = 1
 
-// MaxDataBytes bounds the data of one event. The database has the same
-// bound.
+// MaxDataBytes bounds the data of one event, as compact JSON. The bound of
+// the database is wider (migration 00010): it measures jsonb as text, which
+// is longer than the compact form, so what passes here passes there.
 const MaxDataBytes = 2048
 
 const (
@@ -189,6 +190,10 @@ func (s Stored) Envelope() ([]byte, error) {
 
 // Position is where the stream of a tenant stands.
 type Position struct {
+	// Stream names the run of numbers Head and Floor are of. It changes
+	// when the stream is made anew: a number of another run says nothing
+	// about this one. Zero: the tenant never had an event.
+	Stream tenant.ID
 	// Head is the number of the newest event. Zero: there was none yet.
 	Head int64
 	// Floor is the highest number that is no longer kept. A reader whose
@@ -229,7 +234,7 @@ func (s *Store) Read(ctx context.Context, scope tenant.Scope, managers bool, aft
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		out, pos = nil, Position{}
 		rows, err := tx.Query(ctx,
-			`SELECT s.last_seq, s.floor_seq, e.seq, e.id, e.type, e.aggregate_id, e.trace_id, e.occurred_at, e.data
+			`SELECT s.id, s.last_seq, s.floor_seq, e.seq, e.id, e.type, e.aggregate_id, e.trace_id, e.occurred_at, e.data
 			 FROM event_streams s
 			 LEFT JOIN events e ON e.tenant_id = s.tenant_id AND e.seq > $2 AND e.seq <= s.last_seq
 			   AND (e.audience = 'members' OR e.audience_user_id = $3 OR (e.audience = 'user_and_managers' AND $4))
@@ -246,7 +251,7 @@ func (s *Store) Read(ctx context.Context, scope tenant.Scope, managers bool, aft
 			var typ, aggregate, trace *string
 			var at *time.Time
 			var data []byte
-			if err := rows.Scan(&pos.Head, &pos.Floor, &seq, &id, &typ, &aggregate, &trace, &at, &data); err != nil {
+			if err := rows.Scan(&pos.Stream, &pos.Head, &pos.Floor, &seq, &id, &typ, &aggregate, &trace, &at, &data); err != nil {
 				return fmt.Errorf("events: read: %w", err)
 			}
 			if seq == nil {
@@ -271,8 +276,8 @@ func (s *Store) Position(ctx context.Context, scope tenant.Scope) (Position, err
 	var pos Position
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		pos = Position{}
-		err := tx.QueryRow(ctx, `SELECT last_seq, floor_seq FROM event_streams WHERE tenant_id = $1`, scope.TenantID).
-			Scan(&pos.Head, &pos.Floor)
+		err := tx.QueryRow(ctx, `SELECT id, last_seq, floor_seq FROM event_streams WHERE tenant_id = $1`, scope.TenantID).
+			Scan(&pos.Stream, &pos.Head, &pos.Floor)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

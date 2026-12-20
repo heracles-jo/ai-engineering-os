@@ -29,8 +29,11 @@ const (
 	// The first key of the advisory lock that lets one publication at a
 	// time through per scope. 1001 to 1003 are taken (internal/tenant,
 	// internal/enrollment).
-	lockScopes      = 1004
-	uniqueViolation = "23505"
+	lockScopes = 1004
+	// The first key of the advisory lock that lets one report at a time
+	// through per Worker and scope.
+	lockWorkerStates = 1005
+	uniqueViolation  = "23505"
 )
 
 var (

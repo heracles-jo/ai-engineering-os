@@ -55,6 +55,9 @@ type Options struct {
 	// EventKeepalive is how often an idle event stream speaks and looks at
 	// its session again. Zero means 15 seconds. Tests shorten it.
 	EventKeepalive time.Duration
+	// EventWriteTimeout is how long one write to the reader of an event
+	// stream may take. Zero means 10 seconds. Tests shorten it.
+	EventWriteTimeout time.Duration
 	// MaxEventStreams and MaxEventStreamsPerUser bound the event streams
 	// open at once. Zero means 256 and 8.
 	MaxEventStreams        int
@@ -86,9 +89,12 @@ func NewRouter(o Options) http.Handler {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, config: o.Config, gatewayPin: o.GatewayPin, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure,
-		events: o.Events, keepalive: o.EventKeepalive, maxStreams: o.MaxEventStreams, maxStreamsPerUser: o.MaxEventStreamsPerUser}
+		events: o.Events, keepalive: o.EventKeepalive, writeTimeout: o.EventWriteTimeout, maxStreams: o.MaxEventStreams, maxStreamsPerUser: o.MaxEventStreamsPerUser}
 	if h.keepalive <= 0 {
 		h.keepalive = defaultEventKeepalive
+	}
+	if h.writeTimeout <= 0 {
+		h.writeTimeout = defaultEventWriteTimeout
 	}
 	if h.maxStreams <= 0 {
 		h.maxStreams = defaultMaxEventStreams
