@@ -3,8 +3,9 @@
 import { isCancelledError, MutationCache, notifyManager, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { ApiError, isSessionMoved, isUnauthenticated } from "@/lib/api";
+import { ApiError, isSessionMoved, isUnauthenticated, type Session } from "@/lib/api";
 import { SessionDoubt, type Doubt } from "@/lib/doubt";
+import { Held } from "@/lib/held";
 import { isInput, Presence } from "@/lib/presence";
 import { Tabs } from "@/lib/tabs";
 
@@ -92,6 +93,7 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   const [tabs] = useState(() => new Tabs());
   const [doubt, setDoubt] = useState<Doubt>("none");
+  const [held] = useState(() => new Held());
   const [{ client, watch }] = useState(() => {
     // The client asks the watch whether the session is in doubt, and the
     // watch is made with the client.
@@ -121,6 +123,14 @@ export function Providers({ children }: { children: ReactNode }) {
       client.getQueryCache().subscribe((event) => {
         if (event.type !== "updated" || event.query.queryKey[0] !== sessionKey[0]) return;
         const action = event.action;
+        // Another person's session, or nobody's: what was read for the
+        // one before goes (lib/held.ts). It goes now, before the pages
+        // hear of the session: what showed it is taken down then, and
+        // does not read it again.
+        if (action.type === "success") {
+          const now = action.data as Session | null | undefined;
+          if (now !== undefined && held.seen(now?.user.id ?? null)) client.removeQueries({ predicate: notSession });
+        }
         // Said together with what the pages hear of the same answer, so
         // that the doubt does not end one rendering before the pages
         // have the session it ended with. That is later than now: a
@@ -133,14 +143,14 @@ export function Providers({ children }: { children: ReactNode }) {
           else if (action.type === "error" && !isCancelledError(action.error)) watch.failed(at);
         });
       }),
-    [client, watch],
+    [client, held, watch],
   );
   useEffect(() => {
     // What a person does (lib/presence.ts, isInput).
     const input = (e: Event) => {
       if (isInput(e.type, e.target === window)) presence.input();
     };
-    const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
+    const events = ["pointerdown", "keydown", "click", "focus", "visibilitychange"] as const;
     for (const name of events) window.addEventListener(name, input, { passive: true, capture: true });
     return () => {
       for (const name of events) window.removeEventListener(name, input, { capture: true });

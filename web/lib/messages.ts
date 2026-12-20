@@ -133,7 +133,7 @@ export const m = {
     revokeBody:
       "이 Worker와 그 인증서가 모두 폐기되고, 그 PC의 연결은 그때부터 거부됩니다. 되돌릴 수 없습니다: 그 PC는 새 Worker로 다시 등록해야 합니다.",
     revokeConfirm: "폐기합니다",
-    revokeLate: "보낸 폐기 요청이 실패했습니다. 목록에서 상태를 확인하세요",
+    revokeFailed: "폐기 요청이 실패했습니다. 목록에서 상태를 확인하세요",
     revoking: "폐기하는 중…",
     enrollTitle: "Worker 등록",
     enrollLead: "등록할 PC의 이름을 넣고 일회용 등록 code를 만드세요. code는 10분 동안 한 번만 쓸 수 있습니다.",

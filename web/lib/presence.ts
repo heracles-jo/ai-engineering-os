@@ -12,9 +12,11 @@
 export const presentForMs = 2 * 60_000;
 
 // isInput: is this event of the window something a person did? A
-// pointer, a key and the tab being shown are. Focus is when it is the
-// window's own (the person came back to the window): an element of the
-// page is given focus by the page itself as well (components/shell.tsx).
+// pointer, a key, a click (which is all that some ways of working a page
+// send: a screen reader, a voice) and the tab being shown are. Focus is
+// when it is the window's own (the person came back to the window): an
+// element of the page is given focus by the page itself as well
+// (components/shell.tsx).
 export function isInput(type: string, onWindow: boolean): boolean {
   return type !== "focus" || onWindow;
 }

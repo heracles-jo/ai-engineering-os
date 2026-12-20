@@ -24,8 +24,9 @@ export default function SetupPage() {
       return { at, session: await api.setup(input) };
     },
     onSuccess: async ({ at, session }) => {
-      await setSession(client, tabs, watch, at, session, true);
-      router.replace("/overview");
+      // Signed in: unless another tab has changed the session meanwhile
+      // and it is not so any longer.
+      if (await setSession(client, tabs, watch, at, session)) router.replace("/overview");
     },
   });
   const submit = (e: FormEvent<HTMLFormElement>) => {

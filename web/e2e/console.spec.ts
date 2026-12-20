@@ -183,8 +183,13 @@ test("signing out ends the session, and signing in needs the passphrase", async 
   await page.waitForTimeout(500);
   page.off("response", note);
   expect(refused).toEqual([]);
-  await page.goto("/workers");
-  await expect(page).toHaveURL(/\/login$/);
+  // Who has no session is sent to sign in. (Seen in another window: this
+  // one is not loaded anew, so that it keeps what it has in memory for
+  // what is looked at below.)
+  const elsewhere = await newWindow();
+  await elsewhere.goto("/workers");
+  await expect(elsewhere).toHaveURL(/\/login$/);
+  await elsewhere.close();
 
   await page.getByLabel("로그인 이름").fill(loginName);
   await page.getByLabel("암호문").fill(`${passphrase} wrong`);
@@ -192,10 +197,59 @@ test("signing out ends the session, and signing in needs the passphrase", async 
   await expect(alert()).toContainText("로그인 이름이나 암호문이 맞지 않습니다.");
   await expect(page).toHaveURL(/\/login$/);
 
+  // While the sign-in is on its way, another tab says that the session
+  // changed. What the sign-in answers is then not taken for the session
+  // (which of the two came last is not known): the tab asks.
+  const asked: string[] = [];
+  const ask = (request: Request) => {
+    if (new URL(request.url()).pathname === "/v1/session") asked.push(request.method());
+  };
+  page.on("request", ask);
+  let arrived!: () => void;
+  const answered = new Promise<void>((resolve) => (arrived = resolve));
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/auth/login", async (route) => {
+    const response = await route.fetch();
+    arrived();
+    await held;
+    await route.fulfill({ response });
+  });
+  // The list of Workers is held back, to see what the console shows
+  // before it has read it.
+  let show!: () => void;
+  const listHeld = new Promise<void>((resolve) => (show = resolve));
+  await page.route("**/v1/workers*", async (route) => {
+    await listHeld;
+    await route.continue().catch(() => {});
+  });
   await page.getByLabel("암호문").fill(passphrase);
   await page.getByRole("button", { name: "로그인" }).click();
+  await answered;
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel("aeos-session");
+    channel.postMessage("changed");
+    channel.close();
+  });
+  // Told, it asks at once (somebody is at it). Nothing more after that.
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const before = asked.length;
+  release();
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
   await expect(page).toHaveURL(/\/overview$/);
+  page.off("request", ask);
+  await page.unroute("**/v1/auth/login");
+  // What this window had read for the session that ended went with it:
+  // the list is being read, and the one read before is not shown
+  // meanwhile.
+  await expect(page.getByText("불러오는 중…").first()).toBeVisible();
+  await expect(page.getByText("등록된 Worker가 없습니다.")).toHaveCount(0);
+  show();
+  await expect(page.getByText("등록된 Worker가 없습니다.")).toBeVisible();
+  await page.unroute("**/v1/workers*");
   await expect(stream()).toHaveAttribute("data-state", "live");
+  await expect(page.getByTestId("session-unsure")).toHaveCount(0);
   // Who is signed in is not shown the sign-in page.
   await page.goto("/login");
   await expect(page).toHaveURL(/\/overview$/);
@@ -649,10 +703,12 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   await window.clock.install();
   // The readings of the list of Workers: how many were begun, how many
   // are over.
-  const list = { begun: 0, over: 0 };
+  const list = { begun: 0, over: 0, read: 0 };
   const ofList = (r: Request) => new URL(r.url()).pathname === "/v1/workers";
   window.on("request", (r) => void (ofList(r) && list.begun++));
-  window.on("requestfinished", (r) => void (ofList(r) && list.over++));
+  // read: answered in full. A reading that failed is over too, and is
+  // made again a second later: it is not one to go on after.
+  window.on("requestfinished", (r) => void (ofList(r) && (list.over++, list.read++)));
   window.on("requestfailed", (r) => void (ofList(r) && list.over++));
   await window.goto("/overview");
   await expect(window.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
@@ -667,9 +723,9 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   // While somebody is there the list of Workers is read again every half
   // minute, event or no event: not every change is told by one.
   // That reading is over, too, before the clock is moved again.
-  const before = list.begun;
+  const before = { ...list };
   await window.clock.fastForward(31_000);
-  await expect.poll(() => list.begun > before && list.over === list.begun).toBe(true);
+  await expect.poll(() => list.read > before.read && list.over === list.begun).toBe(true);
   const reads: string[] = [];
   window.on("request", (r) => {
     const pathname = new URL(r.url()).pathname;
@@ -729,6 +785,53 @@ test("a Worker is revoked from the console, after the person confirms", async ()
   await expect(dialog).toContainText("되돌릴 수 없습니다");
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(dialog).toBeHidden();
+  await expect(row()).toHaveAttribute("data-presence", "connected");
+
+  // A revocation that fails says so where the person is: in the dialog
+  // while it is open for that revocation, on the page otherwise.
+  const keys: string[] = [];
+  let fail!: () => void;
+  const failing = new Promise<void>((resolve) => (fail = resolve));
+  await page.route("**/v1/workers/*/revoke", async (route) => {
+    keys.push(route.request().headers()["idempotency-key"] ?? "");
+    // The first is answered at once, the second when the test says.
+    if (keys.length > 1) await failing;
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+  });
+  const note = page.getByTestId("revoke-failed");
+  await row().getByRole("button", { name: `폐기: ${workerName}` }).click();
+  await dialog.getByRole("button", { name: "폐기합니다" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(note).toHaveCount(0);
+  // The person has seen it and puts the dialog away: it is not said
+  // again on the page.
+  await dialog.getByRole("button", { name: "취소" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(note).toHaveCount(0);
+  // The dialog is gone before the answer comes (Esc): the failure is
+  // said on the page, with the Worker's name.
+  await row().getByRole("button", { name: `폐기: ${workerName}` }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "폐기합니다" }).click();
+  await expect.poll(() => keys.length).toBe(2);
+  // Another intent, another key.
+  expect(keys[1]).not.toBe(keys[0]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(note).toHaveCount(0);
+  fail();
+  await expect(note).toContainText(workerName);
+  await expect(note.getByRole("alert")).toBeVisible();
+  // It is not the failure of the revocation the dialog is opened for
+  // next, and stays where it is until the person closes it.
+  await row().getByRole("button", { name: `폐기: ${workerName}` }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(note).toHaveCount(1);
+  await dialog.getByRole("button", { name: "취소" }).click();
+  await expect(dialog).toBeHidden();
+  await note.getByRole("button", { name: "닫기" }).click();
+  await expect(note).toHaveCount(0);
+  await page.unroute("**/v1/workers/*/revoke");
   await expect(row()).toHaveAttribute("data-presence", "connected");
 
   await row().getByRole("button", { name: `폐기: ${workerName}` }).click();

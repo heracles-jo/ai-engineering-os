@@ -59,7 +59,7 @@ describe("presence", () => {
   });
 
   it("takes the window's focus for something a person did, and not the focus of an element in it", () => {
-    for (const type of ["pointerdown", "keydown", "visibilitychange"]) {
+    for (const type of ["pointerdown", "keydown", "click", "visibilitychange"]) {
       expect(isInput(type, false), type).toBe(true);
       expect(isInput(type, true), type).toBe(true);
     }

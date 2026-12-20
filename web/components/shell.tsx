@@ -81,7 +81,7 @@ function TenantSwitcher({ session }: { session: Session }) {
       await client.cancelQueries();
       return { at, next: await api.switchTenant(id) };
     },
-    onSuccess: ({ at, next }) => setSession(client, tabs, watch, at, next, false),
+    onSuccess: ({ at, next }) => setSession(client, tabs, watch, at, next),
     // What was given up for the switch is read again, the session too.
     // If the session has come into doubt meanwhile, nothing is read: the
     // pages are read when the doubt is over (components/events-provider.tsx).
@@ -143,8 +143,8 @@ export function Shell({ session, children }: { session: Session; children: React
       return at;
     },
     onSuccess: async (at) => {
-      await setSession(client, tabs, watch, at, null, true);
-      router.replace("/login");
+      // Signed out: unless another tab has signed in meanwhile.
+      if ((await setSession(client, tabs, watch, at, null)) === null) router.replace("/login");
     },
   });
   return (

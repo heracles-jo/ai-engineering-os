@@ -57,60 +57,71 @@ interface Revocation {
   key: string;
 }
 
-function RevokeDialog({ target, session, onClose }: { target: Revocation | null; session: Session; onClose: () => void }) {
+// The dialog a revocation is confirmed in. onClose puts it away: with a
+// key, only if it is still open for that revocation (an answer that
+// comes late does not put away the dialog of another).
+function RevokeDialog({ target, session, onClose }: { target: Revocation | null; session: Session; onClose: (key?: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const client = useQueryClient();
   const watch = useSessionWatch();
-  // A revocation that was sent, and whose dialog was put away before the
-  // answer came (the session came into doubt): if it failed, that is
-  // said on the page, where the dialog no longer can. showing is the key
-  // of the revocation the dialog is open for.
-  const [late, setLate] = useState<{ name: string; error: unknown } | null>(null);
-  const showing = useRef<string | null>(null);
+  // The revocations that failed. One is said in the dialog while the
+  // dialog is open for it, and on the page otherwise: the dialog may be
+  // gone when the answer comes (the session came into doubt, Esc), or be
+  // open for another Worker. Which of the two is decided when the page
+  // is drawn, from what is open then. One stays until the person puts
+  // it away, or sends that revocation again.
+  const [failed, setFailed] = useState<{ key: string; name: string; error: unknown }[]>([]);
+  const forget = (key: string) => setFailed((all) => all.filter((f) => f.key !== key));
   const revoke = useMutation({
     mutationFn: (r: Revocation) => api.revokeWorker(r.worker.id, r.key),
-    onMutate: () => setLate(null),
+    onMutate: (r) => forget(r.key),
     onSuccess: (_done, r) => {
       // While the session is in doubt the list is not read (it is read
       // when the doubt is over, components/events-provider.tsx).
       void client.invalidateQueries({ queryKey: ["workers", session.tenant.id], refetchType: watch.sure() ? "active" : "none" });
-      // The dialog that is open may be another revocation's by now.
-      if (showing.current === r.key) onClose();
+      onClose(r.key);
     },
-    onError: (error, r) => {
-      if (showing.current !== r.key) setLate({ name: r.worker.name, error });
-    },
+    onError: (error, r) => setFailed((all) => [...all.filter((f) => f.key !== r.key), { key: r.key, name: r.worker.name, error }]),
   });
   const { reset } = revoke;
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    showing.current = target?.key ?? null;
     if (target && !dialog.open) {
       reset();
       dialog.showModal();
     }
     if (!target && dialog.open) dialog.close();
   }, [target, reset]);
+  // The person puts the dialog away (Cancel, Esc): what it said of a
+  // failure they have seen.
+  const dismiss = () => {
+    if (target) forget(target.key);
+    onClose();
+  };
+  const here = failed.find((f) => f.key === target?.key);
   return (
     <>
-    {late ? (
-      <div className="mt-6" data-testid="revoke-unanswered">
-        <p className="text-sm font-medium text-slate-900">
-          {m.workers.revokeLate}: {late.name}
-        </p>
-        <div className="mt-2">
-          <ErrorNote error={late.error} />
+    {failed
+      .filter((f) => f !== here)
+      .map((f) => (
+        <div key={f.key} className="mt-6" data-testid="revoke-failed">
+          <p className="text-sm font-medium text-slate-900">
+            {m.workers.revokeFailed}: {f.name}
+          </p>
+          <div className="mt-2">
+            <ErrorNote error={f.error} />
+          </div>
+          <button type="button" className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm" onClick={() => forget(f.key)}>
+            {m.common.close}
+          </button>
         </div>
-        <button type="button" className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm" onClick={() => setLate(null)}>
-          {m.common.close}
-        </button>
-      </div>
-    ) : null}
+      ))}
     <dialog
       ref={ref}
       aria-labelledby="revoke-title"
-      onClose={onClose}
+      onCancel={dismiss}
+      onClose={() => onClose()}
       className="m-auto w-full max-w-md rounded-lg border border-slate-200 p-6 shadow-lg backdrop:bg-slate-900/40"
     >
       <h2 id="revoke-title" className="text-lg font-semibold">
@@ -118,10 +129,10 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
       </h2>
       <p className="mt-3 text-sm text-slate-700">{m.workers.revokeBody}</p>
       <div className="mt-3">
-        <ErrorNote error={revoke.error} />
+        <ErrorNote error={here?.error} />
       </div>
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={onClose} disabled={revoke.isPending}>
+        <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={dismiss} disabled={revoke.isPending}>
           {m.common.cancel}
         </button>
         <button
@@ -324,7 +335,11 @@ function Workers({ session }: { session: Session }) {
       {/* A revocation that was being confirmed is put away when the session
           comes into doubt: it was for a Worker of the session that was, and
           the open dialog would stand in front of everything else. */}
-      <RevokeDialog target={unsure ? null : target} session={session} onClose={() => setTarget(null)} />
+      <RevokeDialog
+        target={unsure ? null : target}
+        session={session}
+        onClose={(key) => setTarget((open) => (key === undefined || open?.key === key ? null : open))}
+      />
     </>
   );
 }
