@@ -10,7 +10,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
 | 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |
-| 걸리는 시간 (2026-12-21) | 27분쯤 (`make check` 8분, `make test-integration` 18분, `make contract-breaking` 1분). 한도 45분 | 2분쯤. 한도 10분 |
+| 걸리는 시간 (2026-12-21) | 24–28분 (두 번 잰 것: 다시 만든 빈 container에서 27분 30초, 도구와 cache가 남은 container에서 24분 12초. 그중 `make test-integration`이 17분쯤). 한도 45분 | 2분쯤. 한도 10분 |
 
 라벨은 대소문자를 가리지 않고 맞춰진다(등록된 것은 `Linux`, `X64`이고 workflow는 `linux`, `x64`다: 그대로 job이 배정되었다). 라벨을 더하거나 바꾸면 workflow의 `runs-on`과 `scripts/validate_bundle.py`의 검사를 같이 본다.
 
@@ -18,7 +18,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 ## runner가 갖춰야 하는 것
 
-`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다.
+`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
 
 | 도구 | 조건 | 왜 |
 |---|---|---|
@@ -33,19 +33,19 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. 그래서 workflow가 아래를 한다.
 
-- **도구와 cache는 runner의 directory 안에 둔다**: `$RUNNER_TOOL_CACHE/aeos/` 아래에 mise가 받은 도구(`mise/`, `mise-cache/`, `mise-state/`), Go module(`go/`), Go build cache(`go-build/`). runner를 돌리는 계정의 home(`~/.local/share/mise`, `~/go`, `~/Library/Caches/go-build`)에는 쓰지 않는다. pnpm의 store만은 그 계정의 기본 자리에 남는다(Linux job만 쓴다).
+- **도구와 cache는 runner의 directory 안에 둔다**: `$RUNNER_TOOL_CACHE/aeos/` 아래에 mise가 받은 도구(`mise/`, `mise-cache/`, `mise-state/`), mise의 설정 directory(`mise-config/`: 비어 있다), Go module(`go/`), Go build cache(`go-build/`). runner를 돌리는 계정의 `~/.local/share/mise`, `~/go`, `~/Library/Caches/go-build`에는 쓰지 않고, 그 계정의 mise 설정(`~/.config/mise`)과 Go 설정(`go env -w`의 file: `GOENV=off`)을 읽지 않는다. **그 계정의 home에 쓰이는 것이 남아 있다**: pnpm의 store(Linux job만 쓴다), Go가 적는 telemetry counter(macOS에서는 `~/Library/Application Support/go/telemetry`. 기본 mode는 밖으로 보내지 않는다), buf의 cache.
 - **GitHub의 cache에 올리지 않는다**(`jdx/mise-action`의 `cache: false`). artifact도 없다. GitHub에 남는 것은 job의 log뿐이다.
 - **test는 매번 전부 돈다**(`GOFLAGS=-count=1`): 남아 있는 Go test cache가 "(cached)"로 답하지 않는다. build cache는 쓴다.
-- **test container는 표시를 달고, 자기 것만 지운다**: `scripts/test-integration.sh`가 띄우는 PostgreSQL은 label `aeos.owner=ci-<runner 이름>`을 단다(local에서는 `aeos.owner=local`). job은 시작할 때와 끝날 때(실패·취소여도) 그 label의 container만 지운다. **이름으로 지우지 않는다**: NAS에는 `aeos-`로 시작하는 다른 container가 있다(runner 자신이 `aeos-linux-runner`다).
-- **workspace에는 checkout만 남긴다**: 끝날 때 추적하지 않는 파일을 모두 지운다. 다음 job의 `actions/checkout`도 시작할 때 같은 것을 한다.
+- **test container는 표시를 달고, 자기 것만 지운다**: `scripts/test-integration.sh`가 띄우는 PostgreSQL은 label `aeos.owner=ci-<runner 이름>`을 단다(local에서는 `aeos.owner=local`). job은 시작할 때와 끝날 때(실패·취소여도) 그 label의 container만, 그것이 만든 익명 volume과 함께 지운다(`docker rm -f -v`). **이름으로 지우지 않는다**: NAS에는 `aeos-`로 시작하는 다른 container가 있다(runner 자신이 `aeos-linux-runner`다). Docker가 답하지 않으면 정리 단계가 실패한다.
+- **workspace를 checkout이 만든 대로 돌려놓는다**: 끝날 때 추적하는 파일의 변경을 되돌리고 추적하지 않는 파일을 모두 지운다(이 job의 checkout이 된 때에만). 다음 job의 `actions/checkout`도 시작할 때 같은 것을 한다.
 
-Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 비고, 다음 job이 도구를 다시 받는다(25초쯤). Mac mini에서는 runner directory의 `_work/_tool`이다.
+Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 비고, 다음 job이 도구(25초쯤)와 Go의 module, npm의 package를 다시 받는다: job이 3분쯤 길어진다. Mac mini에서는 runner directory의 `_work/_tool`이다.
 
 runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner`.
 
 ## runner가 꺼져 있으면
 
-job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공으로 끝나는 길은 없고, 다른 runner로 넘어가지도 않는다.** 기다리는 CI는 통과한 CI가 아니다: merge의 조건(AGENTS.md "조건부 merge"의 CI 통과)을 채우지 못한다. runner가 job을 돌리던 중에 꺼지면 그 job은 성공으로 끝나지 않는다. 한 번 본 것(2026-12-21, runner를 다시 띄웠을 때): 돌던 job이 GitHub에 "진행 중"으로 8분쯤 남아 같은 branch의 다음 run을 막았고, `gh run cancel <id>`로는 풀리지 않았다. `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/force-cancel` 뒤에 "취소됨"으로 끝났고 다음 run이 시작되었다. 끝난 run을 다시 돌리려면 `gh run rerun <id> --failed`.
+job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공으로 끝나는 길은 없고, 다른 runner로 넘어가지도 않는다.** 기다리는 CI는 통과한 CI가 아니다: merge의 조건(AGENTS.md "조건부 merge"의 CI 통과)을 채우지 못한다. runner가 job을 돌리던 중에 꺼지면 그 job은 성공으로 끝나지 않는다. 한 번 본 것(2026-12-21, runner를 다시 띄웠을 때): 돌던 job이 GitHub에 "진행 중"으로 남아 같은 branch의 다음 run을 막았고, `gh run cancel <id>`로는 풀리지 않았다. `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/force-cancel` 뒤에 "취소됨"으로 끝났고 다음 run이 시작되었다. 끝난 run을 다시 돌리려면 `gh run rerun <id> --failed`.
 
 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`). runner 하나는 job을 하나씩 돈다: PR 둘이 같이 올라오면 뒤의 것이 기다린다.
 
@@ -53,8 +53,8 @@ job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공
 
 **job은 PR의 code를 그 기계에서 그대로 실행한다**(test, build script, 의존성의 설치 script). hosted runner에서는 버려지는 가상 기계 안의 일이었다. 지금은 아니다(위협 모델 T-44).
 
-- **Linux runner**: container 안에서 root로 돌고 host의 Docker socket을 쓴다(2026-12-21에 본 것: `privileged` 아님, 더한 capability 없음, host network, memory·CPU 한도 없음, mount는 Docker socket과 runner의 data volume). Docker socket을 쓸 수 있으면 그 host의 root와 같다: NAS의 어느 directory든 mount한 container를 띄울 수 있다. **PR의 code는 NAS 전체를 읽고 쓸 수 있다고 보아야 한다.** 한도가 없으므로 job이 NAS의 memory와 CPU를 다 쓸 수 있다(같은 daemon에 다른 container 여덟이 돈다).
-- **macOS runner**: runner가 Mac mini의 사용자 계정으로 돈다(2026-12-21: 관리자 group의 계정이고, launchd service가 아니라 terminal에서 띄운 것으로 보인다). **PR의 code는 그 계정이 읽을 수 있는 모든 것을 읽을 수 있다**: home의 파일, SSH key, 로그인해 둔 CLI의 token, 그 terminal의 환경 변수.
+- **Linux runner**: container 안에서 root로 돌고 host의 Docker socket을 쓴다(2026-12-21에 본 것: `privileged` 아님, 더한 capability 없음, host network, memory·CPU 한도 없음, mount는 Docker socket과 runner의 data volume). Docker socket을 쓸 수 있으면 그 host의 root와 같다: NAS의 어느 directory든 mount한 container를 띄울 수 있다. **PR의 code는 NAS 전체를 읽고 쓸 수 있다고 보아야 한다.** 한도가 없으므로 job이 NAS의 memory와 CPU를 다 쓸 수 있다(그 daemon에 container 여덟이 돌고 있었다: runner를 포함한 수다). **host network를 쓰므로 job은 NAS의 `localhost`에서 듣는 서비스와 LAN의 다른 기계에 닿는다.** NAS의 Docker server는 24.0.2다: Docker의 문서는 28 전의 version에서 `127.0.0.1`에 내놓은 port가 같은 network segment의 다른 기계에서 닿을 수 있다고 경고한다(통합 test의 database가 test 동안 그렇게 내놓인다. password는 run마다 새로 만든다. LAN에서 닿는지는 재지 않았다). **job은 runner container 자신도 들여다볼 수 있다**(`docker inspect`가 보이는 환경 변수, data volume): runner를 오래가는 personal access token으로 등록했다면 PR의 code가 그것을 읽는다.
+- **macOS runner**: runner가 Mac mini의 사용자 계정으로 돈다(2026-12-21: 관리자 group의 계정이고, launchd service가 아니라 terminal에서 띄운 것으로 보인다). **PR의 code는 그 계정이 읽을 수 있는 모든 것을 읽고, 쓸 수 있는 모든 것을 고칠 수 있다**: home의 파일, SSH key, 로그인해 둔 CLI의 token, 그 terminal의 환경 변수, shell의 설정, 다른 저장소의 checkout. 그 Mac에서 닿는 network에도 닿는다. 로그인해 둔 `gh`나 SSH key로는 push, merge, 저장소 설정의 변경까지 할 수 있다(아래 1–3이 기대는 설정이다).
 - runner는 job 사이에 남는다: 한 job이 남긴 것(바꿔 놓은 도구, cache)이 다음 job에 영향을 줄 수 있다.
 
 그래서 지켜야 하는 것:
@@ -67,9 +67,11 @@ job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공
 주인이 정할 수 있는 강화(이 저장소의 변경이 아니다):
 
 - macOS: runner 전용의 표준(관리자가 아닌) 계정을 만들고 그 계정의 launchd service로 돌린다. 그러면 job이 주인의 home과 token을 읽지 못하고, terminal을 닫아도 runner가 남는다.
-- Linux: runner container에 host의 Docker socket을 주는 대신, 그 runner만 쓰는 Docker daemon이나 NAS의 가상 기계 안에서 runner를 돌린다. 그러면 job이 닿는 것이 그 daemon이나 가상 기계에 그친다.
+- Linux: runner container에 host의 Docker socket을 주는 대신, rootless Docker daemon이나 NAS의 가상 기계 안에서 runner를 돌린다. 그러면 job이 닿는 것이 그 daemon의 사용자나 가상 기계에 그친다(같은 NAS에서 root로 도는 daemon을 하나 더 두는 것은 격리가 아니다). runner container에 memory와 CPU의 한도를 준다. NAS의 Docker를 28 이상으로 올리면 `127.0.0.1`에 내놓은 port가 LAN에 보이지 않는다.
+- **먼저 확인할 것**: Linux runner를 무엇으로 등록했는지. 오래가는 personal access token이 container의 환경 변수나 data volume에 있으면 job이 읽을 수 있다(이 저장소의 작업은 그것을 보지 않았다). 한 번 쓰는 등록 token으로 등록하거나, 그 token이 할 수 있는 것을 runner의 등록에 한정한다. Mac mini의 그 계정에 로그인해 둔 `gh`와 SSH key도 같다: CI만 도는 계정이면 두지 않는다.
 
 ## 처음 옮길 때 남은 것 (2026-12-21)
 
 - 첫 실행이 Mac mini의 `~/.local/share/mise`에 mise와 도구 여덟을 받았다(workflow가 runner의 directory를 쓰게 하기 전이다). 그 뒤의 job은 쓰지 않는다. 지워도 된다.
-- GitHub의 cache에 hosted runner 때의 것 26개(6.7 GB)가 남아 있다. 더는 쓰이지 않고, GitHub가 일주일 동안 쓰이지 않은 cache를 지운다. 먼저 지우는 것은 주인의 선택이다.
+- GitHub의 cache에 hosted runner 때의 것 27개(6.7 GB)가 남아 있다. 더는 쓰이지 않고, GitHub가 일주일 동안 쓰이지 않은 cache를 지운다. 먼저 지우는 것은 주인의 선택이다.
+- **NAS에 익명 volume이 셋 남았을 것이다**(NAS에서 세어 보지는 않았다): `-v`를 넣기 전의 run이 통합 test의 database를 띄울 때마다 PostgreSQL의 data volume 하나를 남겼다. `docker volume ls -f dangling=true`가 어느 container도 쓰지 않는 volume을 보인다: NAS의 다른 것도 섞여 있을 수 있으니 만든 때(`docker volume inspect`의 `CreatedAt`: 2026-12-20 19시와 20시 UTC)를 보고 지운다. 개발 기계에도 같은 것이 쌓여 있다(2026-12-21에 쓰이지 않는 volume이 503개였다. 이 project의 것이 몇인지는 가리지 않았다).

@@ -402,7 +402,7 @@
       "base_sha": "ffd1b29",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/22",
       "evidence": "context/evidence/OPS-003/",
-      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다: 사용자가 2026-12-21에 \"정상이면 머지 진행해줘\"라고 했다. Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
     },
     {
       "id": "P1-002B",

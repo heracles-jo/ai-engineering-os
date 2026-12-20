@@ -7,25 +7,41 @@ Python 3.9.6
 OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)
 exit 0
 
-$ docker run --rm -v <repo>/scripts/ci-preflight.sh:/p.sh:ro ubuntu:22.04 sh -c "apt-get install -y git make gcc python3 openssl; bash /p.sh"
+$ in ubuntu:22.04 with git, make, gcc, python3, openssl and curl installed (git 2.34.1)
 runner: not a runner (Linux aarch64), Linux 6.12.76-linuxkit aarch64
-preflight: curl is not installed
 git version 2.34.1
-preflight: git 2.34.1 is older than 2.38: it does not refuse a non-canonical file mode, and the tests of internal/configrepo fail
+preflight: git 2.34 is older than 2.38: it does not refuse a non-canonical file mode, and the tests of internal/configrepo fail
 GNU Make 4.3
 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0
 Python 3.10.12
-OpenSSL 3.0.2 15 Mar 2022 (Library: OpenSSL 3.0.2 15 Mar 2022)
 preflight: this runner cannot run the checks (docs/runbooks/CI_RUNNERS.md)
+OpenSSL 3.0.2 15 Mar 2022 (Library: OpenSSL 3.0.2 15 Mar 2022)
 exit 1
 
-$ the same in debian:12 without make
+$ in debian:12 with git, gcc, python3, openssl and curl installed, and no make
 runner: not a runner (Linux aarch64), Linux 6.12.76-linuxkit aarch64
 preflight: make is not installed
-preflight: curl is not installed
 git version 2.39.5
 cc (Debian 12.2.0-14+deb12u1) 12.2.0
 Python 3.11.2
+preflight: this runner cannot run the checks (docs/runbooks/CI_RUNNERS.md)
 OpenSSL 3.0.22 25 Aug 2026 (Library: OpenSSL 3.0.22 25 Aug 2026)
+exit 1
+
+$ in ubuntu:24.04 with all of them (git 2.43.0), asked for Docker too: there is none in the container
+runner: not a runner (Linux aarch64), Linux 6.12.76-linuxkit aarch64
+git version 2.43.0
+GNU Make 4.3
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Python 3.12.3
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+exit 0
+runner: not a runner (Linux aarch64), Linux 6.12.76-linuxkit aarch64
+git version 2.43.0
+GNU Make 4.3
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Python 3.12.3
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+preflight: docker is not installed
 preflight: this runner cannot run the checks (docs/runbooks/CI_RUNNERS.md)
 exit 1

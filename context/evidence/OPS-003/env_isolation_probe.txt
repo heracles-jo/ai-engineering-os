@@ -1,0 +1,25 @@
+# does GOENV=off keep Go from reading the account's 'go env -w' file? go: go version go1.27.5 darwin/arm64. A scratch HOME, so the real file is not touched.
+$ HOME=<scratch> go env -w GONOSUMDB=example.invalid
+exit 0
+$ HOME=<scratch> go env GONOSUMDB
+example.invalid
+$ HOME=<scratch> GOENV=off go env GONOSUMDB   (an empty line: not read)
+
+$ HOME=<scratch> GOENV=off go env -w GONOSUMDB=x   (exit 0: reading is off, writing is not. The file below now holds x. Nothing in this repository runs 'go env -w')
+exit 0
+$ cat '<scratch>/Library/Application Support/go/env'
+GONOSUMDB=x
+
+# what Go wrote under the scratch HOME (the env file, and the telemetry counters GOENV does not move):
+./Library/Application Support/go/env
+./Library/Application Support/go/telemetry/local/go@go1.27.5-go1.27.5-darwin-arm64-<date>.v1.count
+./Library/Application Support/go/telemetry/local/upload.token
+./Library/Application Support/go/telemetry/local/weekends
+
+# mise with a configuration directory of its own (MISE_CONFIG_DIR=<an empty scratch directory>), in this repository:
+$ mise exec -- go version
+go version go1.27.5 darwin/arm64
+exit 0
+$ mise ls --current | wc -l   (with it, then without it)
+       8
+       8

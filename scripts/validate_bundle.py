@@ -41,8 +41,12 @@ for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
 assert len({v['operationId'] for path in spec['paths'].values() for v in path.values()}) == sum(len(v) for v in spec['paths'].values())
 # CI runs on the owner's self-hosted runners only (ADR-022). A job that names
 # a GitHub-hosted runner, or lets a failed step pass, changes what CI costs or
-# what it proves: every runs-on is a list that begins with self-hosted, written
-# on one line, and no step continues after an error.
+# what it proves. This reads the workflows as text and catches the slip, not
+# every way around it: each line that says runs-on must be a one-line list that
+# begins with self-hosted and names a label, and the words continue-on-error
+# must not appear. It does not see a job that is switched off, a command whose
+# failure is swallowed, a step that was taken out or a reusable workflow
+# (ADR-022 decision 5).
 workflows=sorted((r/'.github/workflows').glob('*.y*ml'))
 assert workflows, 'no CI workflow'
 for f in workflows:

@@ -1,4 +1,4 @@
-# run 50666261400 (commit fcda80a): what the temporary probe step printed. The owner's account name and the NAS's host name are replaced by <owner> and <nas>.
+# run 50666261400 (commit fcda80a): what the temporary probe step printed. The owner's account name and the NAS's host name are replaced by <owner> and <nas>; the entries of PATH, the value of SHELL and the lines about the disks are left out. The log at GitHub still has them.
 
 ## macOS job: the probe's commands
 echo "== system"; uname -srm; sw_vers; sysctl -n hw.ncpu hw.memsize; df -h . | tail -1
@@ -17,31 +17,13 @@ ProductVersion:		27.0.1
 BuildVersion:		26A434
 10
 17179869184
-/dev/disk3s5   228Gi   118Gi    77Gi    61%    2.2M  803M    0%   /System/Volumes/Data
+(the line of the disk is left out of this copy)
 == account
 <owner>
 1
-shell: /bin/zsh
+shell: (left out of this copy)
 == path
-/Users/<owner>/.local/bin
-/Users/<owner>/.local/share/zinit/polaris/bin
-/Users/<owner>/.local/bin
-/opt/homebrew/bin
-/opt/homebrew/sbin
-/usr/local/bin
-/System/Cryptexes/App/usr/bin
-/usr/bin
-/bin
-/usr/sbin
-/sbin
-/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin
-/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin
-/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin
-/pkg/env/global/bin
-/opt/homebrew/bin
-/Users/<owner>/.local/bin
-/Applications/Ghostty.app/Contents/MacOS
-/Users/<owner>/.docker/bin
+(the entries are left out of this copy: they are a value of the environment. Among them was the directory of a terminal emulator.)
 == tools
 git: /usr/bin/git
 make: /usr/bin/make
@@ -83,7 +65,7 @@ uid=0(root) gid=0(root) groups=0(root)
 4
                total        used        free      shared  buff/cache   available
 Mem:           15854        3291         202        1298       12360       10843
-/dev/mapper/cachedev_0  5.3T  1.3T  4.0T  25% /
+(the line of the disk is left out of this copy)
 == in a container
 -rwxr-xr-x 1 root root 0 Dec 20 18:35 /.dockerenv
 docker-init
@@ -113,7 +95,7 @@ srw-rw---- 1 root root 0 Nov 23 00:46 /var/run/docker.sock
 DOCKER_HOST is not set
 client 29.10.2 server 24.0.2
 os=DiskStation
- (containerized) kernel=4.4.302+ cpus=4 mem=16624128000 rootless=name=apparmor 
+ (containerized) kernel=4.4.302+ cpus=4 mem=16624128000 rootless=name=apparmor
 == this container, as the daemon sees it
 
 error: no such object: <nas>

@@ -1,0 +1,31 @@
+$ docker volume ls -q | wc -l ; docker ps -aq --filter label=aeos.owner | wc -l   (before)
+     523
+       0
+$ mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:63263
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.248s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.661s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.468s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	182.034s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.604s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	5.136s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	8.429s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.733s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	5.581s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.314s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.992s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.434s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	17.248s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	122.631s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.594s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.002s
+exit 0
+$ the same counts (after), and the volumes that were not there before
+     523
+       0
+new volumes: 0
