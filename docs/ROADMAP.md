@@ -19,33 +19,52 @@
 - Gate: mock adapter full conformance; 실제 계정별 approved auth/session/cancel smoke; unsupported blocked; cost switch approval
 - 다음: P3
 - 제한: only verified surfaces
+- 개발 방식 (ADR-020): Claude Code 중심. provider마다 아홉 항목(인증, 세션, 실행, 중단, 결과 수집, 오류 처리, 사용량·비용 확인 범위, 자동화 지원, 인계 범위)을 실제로 검증한다
 
 ## P3 Adaptive Orchestration (4–6주)
 - 구현: Temporal/NATS, DAG, model/effort/worker routing, budget ledger, git worktree, evaluation, checkpoint
 - Gate: deterministic replay, idempotency/unknown external effect, budget concurrency, independent QA, worker failover; external CI ready
 - 다음: P4
 - 제한: self-dev isolated PR only after gate
+- 개발 방식 (ADR-020): Claude Code 중심. 끝날 때 이 Gate와 함께 [Development Transition Gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개를 검증한다(P3-006, P3-007). 통과와 사용자 승인 전에는 P4로 가지 않는다
 
 ## P4 Memory & Knowledge (4–6주)
 - 구현: source ingest/diff/learning, provenance, PG+lexical, authorized commercial embeddings/Qdrant, Neo4j projection/wiki
 - Gate: citation accuracy, correction/delete, scope isolation, stale projection recovery, contradictory source tests
 - 다음: P5
 - 제한: no local LLM
+- 개발 방식 (ADR-020): P4-000으로 이 저장소를 관리 대상 project로 등록한 뒤, 내부 Orchestrator와 서로 다른 provider 둘 이상(구현과 독립 검토)으로 개발한다. 개발 경험·실패 사례·검증된 절차를 쌓는다
 
 ## P5 Autonomous SDLC & Self-Development (4–6주)
 - 구현: PR/MR and branch protection, artifact sync, CI deploy, platform self-project, independent security gate
 - Gate: integration tests on test repo/CI, risk approvals, canary and rollback drill, signed build
 - 다음: P6
 - 제한: no self approval
+- 개발 방식 (ADR-020): Multi-AI 자체 개발. 요구사항 기반 개발, test, PR/MR, CI/CD, canary와 rollback 검증을 자동화한다
 
 ## P6 Collective Evolution & Proactive (4–8주)
 - 구현: candidate version eval, goal scheduler, cost optimization, anomaly detection, memory learning
 - Gate: holdout baseline vs candidate, hard gate, rollback, idle no LLM, budget caps & stop switch
 - 다음: P7
 - 제한: proactive off by default
+- 개발 방식 (ADR-020): Multi-AI 자체 개발. provider·agent별 평가, prompt·Skill·routing·비용 개선, 검증된 개선안의 version 관리와 승격
 
 ## P7 Enterprise Platform (8–12주+)
 - 구현: SSO/org/physical isolation, Helm HA, tenant billing/DR, observability scale
 - Gate: multi-tenant cross access tests, load/HA and RPO/RTO measured, edition/license review and upgrade compatibility
 - 다음: release
 - 제한: enterprise deployment requires operator acceptance
+
+## 개발 주체의 전환 (Evolutionary Bootstrap, [ADR-020](adr/ADR-020.md))
+POL-029를 풀어 적은 것이다. Phase의 범위와 Gate는 위 그대로다.
+
+| Phase | 누가 개발하는가 | 전환을 위해 하는 일 |
+|---|---|---|
+| P0–P1 | Claude Code 중심 | 기반 인프라, Worker, 개발 환경 동기화, 보안과 실행 기반 |
+| P2 | Claude Code 중심 | Claude Code·Codex·세 번째 provider(ADR-005)의 실제 실행 기반과 아홉 항목 검증. adapter 구조 유지 |
+| P3 | Claude Code 중심 | Multi-AI orchestration의 구현과 실제 검증. 끝에 [Development Transition Gate](DEVELOPMENT_TRANSITION.md) |
+| P4 이후 | 내부 Orchestrator + 서로 다른 provider 둘 이상 | P4-000으로 자체 project 등록. [Multi-AI 개발 정책](MULTI_AI_DEVELOPMENT_POLICY.md), [자체 개발 runbook](SELF_DEVELOPMENT_RUNBOOK.md) |
+
+- 전환은 P3 gate와 전환 gate의 조건 열 개, 사용자의 P4 승인이 모두 있어야 한다. 조건은 실제 provider로 검증한다(mock만으로는 안 된다).
+- 전환 뒤에도 자기 변경의 최종 승인 금지, high risk의 사람 승인, Phase gate는 그대로다.
+- 기간 추정은 바꾸지 않았다. P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다.

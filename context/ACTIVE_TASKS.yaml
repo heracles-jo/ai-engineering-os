@@ -372,6 +372,21 @@
       "note": "첫 commit은 P1-003C의 승인 기록과 P1-004A의 결정(D25, D26)이다. 제품 code 변경 없음. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다(ADR-018 결정 6). 정책 30개와 충돌 없음. SDLC 명세가 자동 merge를 low risk로 한정하므로 migration·인증을 건드리는 PR은 계속 명시 승인이다(ADR-018 결정 5)"
     },
     {
+      "id": "OPS-002",
+      "title": "개발 주체의 전환: Evolutionary Bootstrap과 Multi-AI 개발 정책",
+      "status": "IN_REVIEW",
+      "depends_on": ["OPS-001"],
+      "policies": ["POL-029", "POL-027", "POL-021", "POL-016", "POL-012", "POL-022", "POL-030"],
+      "requirements": ["REQ-029", "REQ-030"],
+      "acceptance_tests": ["AT-029", "AT-030"],
+      "acceptance": "사용자 지시(2026-12-20)를 AGENTS.md, CLAUDE.md, MASTER_PROMPT, P2–P6 prompt, ROADMAP, TASK_CATALOG, EVOLUTION 명세, HANDOFF에 반영. 정책 30개와의 충돌 확인. 뒤 Phase의 기능을 만들지 않는다. ADR-020 승인",
+      "expected_files": ["AGENTS.md", "CLAUDE.md", "prompts/", "docs/ROADMAP.md", "docs/TASK_CATALOG.md", "docs/specifications/EVOLUTION.md", "docs/adr/ADR-020.md", "docs/DEVELOPMENT_TRANSITION.md", "docs/MULTI_AI_DEVELOPMENT_POLICY.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "context/"],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-002-1",
+      "base_sha": "4b91749",
+      "note": "문서만 바꾼다. base는 agent/OPS-001-1이다(AGENTS.md와 CLAUDE.md를 그 branch가 고쳤다). gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 사용자의 답이 필요한 것: ADR-020 C1–C6. 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
+    },
+    {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
       "status": "IN_PROGRESS",
