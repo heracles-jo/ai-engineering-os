@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { useDoubt } from "@/app/providers";
+import { useDoubt, useSessionWatch } from "@/app/providers";
 import { fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
 import { formatDate, formatDateTime } from "@/components/format";
@@ -60,11 +60,22 @@ interface Revocation {
 function RevokeDialog({ target, session, onClose }: { target: Revocation | null; session: Session; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const client = useQueryClient();
+  const watch = useSessionWatch();
+  // A revocation that was sent, and whose dialog was put away before the
+  // answer came (the session came into doubt): if it failed, that is
+  // said on the page, where the dialog no longer can.
+  const [late, setLate] = useState<{ name: string; error: unknown } | null>(null);
   const revoke = useMutation({
     mutationFn: (r: Revocation) => api.revokeWorker(r.worker.id, r.key),
+    onMutate: () => setLate(null),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["workers", session.tenant.id] });
+      // While the session is in doubt the list is not read (it is read
+      // when the doubt is over, components/events-provider.tsx).
+      void client.invalidateQueries({ queryKey: ["workers", session.tenant.id], refetchType: watch.sure() ? "active" : "none" });
       onClose();
+    },
+    onError: (error, r) => {
+      if (!ref.current?.open) setLate({ name: r.worker.name, error });
     },
   });
   const { reset } = revoke;
@@ -78,6 +89,17 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
     if (!target && dialog.open) dialog.close();
   }, [target, reset]);
   return (
+    <>
+    {late ? (
+      <div className="mt-6" data-testid="revoke-unanswered">
+        <p className="text-sm font-medium text-slate-900">
+          {m.workers.revokeLate}: {late.name}
+        </p>
+        <div className="mt-2">
+          <ErrorNote error={late.error} />
+        </div>
+      </div>
+    ) : null}
     <dialog
       ref={ref}
       aria-labelledby="revoke-title"
@@ -105,6 +127,7 @@ function RevokeDialog({ target, session, onClose }: { target: Revocation | null;
         </button>
       </div>
     </dialog>
+    </>
   );
 }
 

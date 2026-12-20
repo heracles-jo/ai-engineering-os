@@ -43,7 +43,8 @@ export function useTabs(): Tabs {
   return tabs;
 }
 
-function makeClient(): QueryClient {
+// sure: is the session taken for what this tab knows of it (lib/doubt.ts)?
+function makeClient(sure: () => boolean): QueryClient {
   // A 401 on any call may be the end of the session, or an answer to a
   // cookie that a tenant switch has since replaced. An answer for another
   // tenant than the page asked for says the session has moved. Either
@@ -64,6 +65,10 @@ function makeClient(): QueryClient {
         // back.
         refetchOnReconnect: false,
         refetchInterval: false,
+        // Coming back to the window is something a person did, and what
+        // is old is read then: but not while the session is in doubt
+        // (it is read when the doubt is over, components/events-provider.tsx).
+        refetchOnWindowFocus: () => sure(),
         // A call is made when it is asked for, network or no network: one
         // that waited for the network would be made whenever it is back,
         // with nobody there.
@@ -80,22 +85,26 @@ function makeClient(): QueryClient {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(makeClient);
   const [presence] = useState(
     () => new Presence({ now: () => Date.now(), visible: () => document.visibilityState === "visible" }),
   );
   const [tabs] = useState(() => new Tabs());
   const [doubt, setDoubt] = useState<Doubt>("none");
-  const [watch] = useState(
-    () =>
-      new SessionDoubt({
-        present: () => presence.present(),
-        defer: () => presence.defer(),
-        show: (next) => setDoubt(next),
-        drop: (what) => void client.cancelQueries(what === "question" ? { queryKey: sessionKey } : { predicate: notSession }),
-        question: (fresh) => void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: fresh }),
-      }),
-  );
+  const [{ client, watch }] = useState(() => {
+    // The client asks the watch whether the session is in doubt, and the
+    // watch is made with the client.
+    const made: { watch?: SessionDoubt } = {};
+    const client = makeClient(() => made.watch?.sure() ?? true);
+    const watch = new SessionDoubt({
+      present: () => presence.present(),
+      defer: () => presence.defer(),
+      show: (next) => setDoubt(next),
+      drop: (what) => void client.cancelQueries(what === "question" ? { queryKey: sessionKey } : { predicate: notSession }),
+      question: (fresh) => void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: fresh }),
+    });
+    made.watch = watch;
+    return { client, watch };
+  });
   useEffect(
     () =>
       // What becomes of a question about the session, whoever put it: an
@@ -108,11 +117,14 @@ export function Providers({ children }: { children: ReactNode }) {
         const action = event.action;
         // Said together with what the pages hear of the same answer, so
         // that the doubt does not end one rendering before the pages
-        // have the session it ended with.
+        // have the session it ended with. That is later than now: a
+        // reason to doubt that comes in between is not answered by this
+        // (the mark).
+        const at = watch.mark();
         notifyManager.schedule(() => {
-          if (action.type === "fetch") watch.asking();
-          else if (action.type === "success") watch.answered();
-          else if (action.type === "error" && !isCancelledError(action.error)) watch.failed();
+          if (action.type === "fetch") watch.asking(at);
+          else if (action.type === "success") watch.answered(at);
+          else if (action.type === "error" && !isCancelledError(action.error)) watch.failed(at);
         });
       }),
     [client, watch],
@@ -129,7 +141,8 @@ export function Providers({ children }: { children: ReactNode }) {
     // Another tab changed the session (lib/doubt.ts).
     const stop = tabs.listen(() => watch.told());
     // Whoever comes back to something that waited has the session asked
-    // about first of all.
+    // about. If it is in doubt, nothing else is read before the answer
+    // (components/events-provider.tsx).
     const offReturn = presence.onReturn(() => watch.returned());
     return () => {
       stop();

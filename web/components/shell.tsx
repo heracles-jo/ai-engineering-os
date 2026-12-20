@@ -3,9 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { useDoubt, useSessionWatch, useTabs } from "@/app/providers";
+import { notSession, useDoubt, useSessionWatch, useTabs } from "@/app/providers";
 import { ErrorNote } from "@/components/error-note";
 import { useLive } from "@/components/events-provider";
 import { setSession } from "@/components/session";
@@ -71,6 +71,7 @@ function Unsure() {
 function TenantSwitcher({ session }: { session: Session }) {
   const client = useQueryClient();
   const tabs = useTabs();
+  const watch = useSessionWatch();
   const tenants = useQuery({ queryKey: ["tenants"], queryFn: ({ signal }) => api.tenants(undefined, signal) });
   const change = useMutation({
     mutationFn: async (id: string) => {
@@ -80,8 +81,10 @@ function TenantSwitcher({ session }: { session: Session }) {
       return api.switchTenant(id);
     },
     onSuccess: (next) => setSession(client, tabs, next, false),
-    // What was given up for the switch is read again.
-    onError: () => void client.invalidateQueries(),
+    // What was given up for the switch is read again, the session too.
+    // If the session has come into doubt meanwhile, nothing is read: the
+    // pages are read when the doubt is over (components/events-provider.tsx).
+    onError: () => void (watch.sure() ? client.invalidateQueries() : client.invalidateQueries({ predicate: notSession, refetchType: "none" })),
   });
   const items = tenants.data?.items ?? [];
   const known = items.some((t) => t.id === session.tenant.id);
@@ -116,6 +119,21 @@ export function Shell({ session, children }: { session: Session; children: React
   const client = useQueryClient();
   const tabs = useTabs();
   const unsure = useDoubt() !== "none";
+  // What had the keyboard when the console was taken out of use (below)
+  // has it again when the console is back in use: if it is still there,
+  // and nothing else has it by then.
+  const area = useRef<HTMLFieldSetElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (unsure) {
+      const active = document.activeElement;
+      focused.current = active instanceof HTMLElement && area.current?.contains(active) ? active : null;
+      return;
+    }
+    const was = focused.current;
+    focused.current = null;
+    if (was?.isConnected && (document.activeElement === null || document.activeElement === document.body)) was.focus();
+  }, [unsure]);
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
     onSuccess: async () => {
@@ -125,13 +143,16 @@ export function Shell({ session, children }: { session: Session; children: React
   });
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">
-        {m.shell.skip}
-      </a>
+      {/* Where it leads cannot be used while the session is in doubt. */}
+      {unsure ? null : (
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">
+          {m.shell.skip}
+        </a>
+      )}
       <Unsure />
       {/* Everything of the console is in here: while the session is in
           doubt no control of it can be used and no link followed. */}
-      <fieldset disabled={unsure} inert={unsure} aria-label={m.shell.console} className="m-0 min-w-0 border-0 p-0">
+      <fieldset ref={area} disabled={unsure} inert={unsure} aria-label={m.shell.console} className="m-0 min-w-0 border-0 p-0">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-x-8 gap-y-3 px-6 py-3">
           <p className="pb-1 text-base font-semibold">{m.product}</p>

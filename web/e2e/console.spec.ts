@@ -464,25 +464,42 @@ test("another tenant is another console: nothing of the first is shown in it", a
   // Another tab of the same browser, on the same tenant. It shares the
   // session cookie with the first.
   const other = await newWindow();
+  // What the other tab's stream of events is sent, as the browser has it.
+  const wire = await other.context().newCDPSession(other);
+  await wire.send("Network.enable");
+  const sent: string[] = [];
+  wire.on("Network.eventSourceMessageReceived", (message) => sent.push(message.data));
   await other.goto("/workers");
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
   await expect(other.getByLabel("Worker 이름")).toBeEnabled();
   await expect(other.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
   // The other tab is told that the session changed when nothing did (the
-  // word carries nothing: this is all another tab ever says). It asks
-  // about its session, finds it as it was, reads its pages again, and
-  // goes on with the stream it had: a doubt that comes and goes does not
-  // start the stream anew, which would lose its place.
+  // word carries nothing: this is all another tab ever says; the first
+  // tab, from which it is sent here, hears it too). It asks about its
+  // session, finds it as it was, reads its pages again, and goes on with
+  // the stream it had: a doubt that comes and goes does not start the
+  // stream anew, which would lose its place.
   const streams: string[] = [];
   const sessions: string[] = [];
+  // What it reads for its pages.
   const lists: string[] = [];
   const noteRequest = (r: Request) => {
     const path = new URL(r.url()).pathname;
     if (path === "/v1/events") streams.push(path);
-    if (path === "/v1/session") sessions.push(path);
-    if (path === "/v1/workers") lists.push(path);
+    else if (path === "/v1/session") sessions.push(path);
+    else if (path.startsWith("/v1/")) lists.push(path);
   };
   other.on("request", noteRequest);
+  // The person was typing in the other tab, and went to the first: the
+  // other is hidden when it is told.
+  await other.getByLabel("Worker 이름").focus();
+  const show = (state: "visible" | "hidden") =>
+    other.evaluate((to) => {
+      Object.defineProperty(document, "visibilityState", { value: to, configurable: true });
+      Object.defineProperty(document, "hidden", { value: to === "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    }, state);
+  await show("hidden");
   let find = () => {};
   const unfound = new Promise<void>((resolve) => (find = resolve));
   await other.route("**/v1/session", async (route) => {
@@ -494,23 +511,38 @@ test("another tenant is another console: nothing of the first is shown in it", a
     channel.postMessage("changed");
     channel.close();
   });
+  // Nobody is at it: it is in doubt, and asks nothing.
+  await expect(other.getByTestId("session-unsure")).toHaveAttribute("data-doubt", "asking");
+  await other.waitForTimeout(1_000);
+  expect(sessions).toEqual([]);
+  expect(lists).toEqual([]);
+  // The person comes back to it. Coming back to a window is a reason to
+  // read what is old: but the session is asked about first, and until it
+  // has answered nothing else is read.
+  await show("visible");
   await expect.poll(() => sessions.length).toBe(1);
-  await expect(other.getByTestId("session-unsure")).toBeVisible();
-  // While its session is in doubt the tab reads nothing, whatever
-  // happens: the Worker (which was stopped) connects, and the tab, which
+  await other.waitForTimeout(1_000);
+  expect(lists).toEqual([]);
+  // Nor is anything read for what happens meanwhile: the Worker (which
+  // was stopped) connects, the tab's stream says so, and the tab, which
   // reads its list at such an event, does not.
-  lists.length = 0;
   startWorker();
   await connected(true);
-  await other.waitForTimeout(1_500);
+  await expect.poll(() => sent.some((data) => data.includes('"worker.connected"'))).toBe(true);
+  await other.waitForTimeout(500);
   expect(lists).toEqual([]);
+  expect(sessions).toHaveLength(1);
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "offline");
-  // The session answers as it was: now the tab reads, and shows it.
+  // The session answers as it was: now the tab reads, and shows it. What
+  // had the keyboard has it again.
   find();
   await expect(other.getByTestId("session-unsure")).toHaveCount(0);
   await expect.poll(() => lists.length).toBeGreaterThan(0);
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toHaveAttribute("data-presence", "connected");
+  await expect(other.getByLabel("Worker 이름")).toBeFocused();
+  expect(sessions).toHaveLength(1);
   await other.unroute("**/v1/session");
+  await wire.detach();
   await stopWorker();
   await connected(false);
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
@@ -604,9 +636,21 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   });
   const window = await idle.newPage();
   await window.clock.install();
+  // The readings of the list of Workers: how many were begun, how many
+  // are over.
+  const list = { begun: 0, over: 0 };
+  const ofList = (r: Request) => new URL(r.url()).pathname === "/v1/workers";
+  window.on("request", (r) => void (ofList(r) && list.begun++));
+  window.on("requestfinished", (r) => void (ofList(r) && list.over++));
+  window.on("requestfailed", (r) => void (ofList(r) && list.over++));
   await window.goto("/overview");
   await expect(window.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
   await expect(window.getByTestId("count-connected")).toHaveText("1");
+  // The window read the list when it opened and again when its stream
+  // began. Both are over before the clock is moved: a call that is under
+  // way when half a minute passes at once is past its limit, fails, and
+  // is made again, which is not what is looked at here.
+  await expect.poll(() => list.begun >= 2 && list.over === list.begun).toBe(true);
 
   // While somebody is there the list of Workers is read again every half
   // minute, event or no event: not every change is told by one.

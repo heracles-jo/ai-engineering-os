@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, either, isSessionMoved, isUnauthenticated } from "./api";
+import { api, ApiError, either, isSessionMoved, isUnauthenticated, requestLimitMs, sessionLimitMs } from "./api";
 
 interface Call {
   url: string;
@@ -113,6 +113,68 @@ describe("the API client", () => {
       } finally {
         AbortSignal.any = any;
       }
+    }
+  });
+
+  it("does not go on listening to the one signal once the other has fired, where the browser has no signal for two", () => {
+    const any = AbortSignal.any;
+    (AbortSignal as { any?: unknown }).any = undefined;
+    try {
+      // Who listens to a signal, counted.
+      const counted = () => {
+        const c = new AbortController();
+        let listeners = 0;
+        const add = c.signal.addEventListener.bind(c.signal);
+        const remove = c.signal.removeEventListener.bind(c.signal);
+        c.signal.addEventListener = ((...args: Parameters<typeof add>) => {
+          listeners++;
+          add(...args);
+        }) as typeof add;
+        c.signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
+          listeners--;
+          remove(...args);
+        }) as typeof remove;
+        return { c, listeners: () => listeners };
+      };
+      // One reading asks for many pages: each call has its own limit,
+      // all have the reading's signal.
+      const given = counted();
+      for (let page = 0; page < 3; page++) {
+        const limit = counted();
+        const both = either(given.c.signal, limit.c.signal);
+        expect(given.listeners()).toBe(1);
+        limit.c.abort();
+        expect(both.aborted).toBe(true);
+        expect(given.listeners()).toBe(0);
+        expect(limit.listeners()).toBe(0);
+      }
+      const limit = counted();
+      either(given.c.signal, limit.c.signal);
+      given.c.abort();
+      expect(limit.listeners()).toBe(0);
+      // One that has fired already is not listened to at all.
+      const late = counted();
+      expect(either(given.c.signal, late.c.signal).aborted).toBe(true);
+      expect(late.listeners()).toBe(0);
+    } finally {
+      AbortSignal.any = any;
+    }
+  });
+
+  it("gives a question about the session less time than any other call", async () => {
+    const limits: number[] = [];
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      limits.push(ms);
+      return new AbortController().signal;
+    });
+    try {
+      const { f } = server(new Response(JSON.stringify({ items: [] }), { status: 200 }), new Response("{}", { status: 200 }));
+      await api.tenants(f);
+      await api.session(f);
+      expect(limits).toEqual([requestLimitMs, sessionLimitMs]);
+      expect(sessionLimitMs).toBeLessThan(requestLimitMs);
+    } finally {
+      timeout.mockRestore();
     }
   });
 

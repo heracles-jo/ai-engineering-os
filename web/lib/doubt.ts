@@ -27,8 +27,18 @@ export interface DoubtDeps {
 
 export class SessionDoubt {
   private doubt: Doubt = "none";
+  // How many reasons to doubt there have been.
+  private reasons = 0;
 
   constructor(private readonly deps: DoubtDeps) {}
+
+  // mark is taken when something becomes of a question (below). What
+  // became of it counts only if no reason to doubt has come since: an
+  // answer that was given before the reason says nothing about it, even
+  // when this tab hears of that answer after it.
+  mark(): number {
+    return this.reasons;
+  }
 
   // sure: is the session taken for what this tab knows of it?
   sure(): boolean {
@@ -45,6 +55,7 @@ export class SessionDoubt {
   // has under way was asked with a cookie that is gone, an answer about
   // the session too.
   told(): void {
+    this.reasons++;
     this.set("asking");
     this.deps.drop("readings");
     this.deps.drop("question");
@@ -54,10 +65,16 @@ export class SessionDoubt {
   }
 
   // wonder: something says that the session may have changed (the stream
-  // of events began again, an event of another tenant arrived).
-  wonder(): void {
+  // of events began again, an event of another tenant arrived). With
+  // anew, a question that is on its way was put before there was this
+  // reason for it, and is not waited for (the stream began again).
+  // Without, it is taken as the answer (events of another tenant come as
+  // fast as they happen there: each putting the question anew, none of
+  // them might ever be answered).
+  wonder(anew: boolean): void {
+    this.reasons++;
     if (this.deps.present()) {
-      this.deps.question(false);
+      this.deps.question(anew);
       return;
     }
     // The question waits for somebody to be there. Whoever that is must
@@ -73,16 +90,20 @@ export class SessionDoubt {
     this.deps.question(true);
   }
 
-  // What becomes of a question about the session, whoever put it.
-  asking(): void {
+  // What becomes of a question about the session, whoever put it. at is
+  // the mark taken when it became so.
+  asking(at: number): void {
+    if (at !== this.reasons) return;
     if (this.doubt === "failed") this.set("asking");
   }
 
-  answered(): void {
+  answered(at: number): void {
+    if (at !== this.reasons) return;
     this.set("none");
   }
 
-  failed(): void {
+  failed(at: number): void {
+    if (at !== this.reasons) return;
     // A session that was not in doubt is not put in doubt by a question
     // that got no answer.
     if (this.doubt !== "none") this.set("failed");

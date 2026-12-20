@@ -12,8 +12,10 @@ export type ActivityItem =
   | { kind: "resync"; key: string };
 
 // What is read again: the list of Workers, everything a page shows but
-// the session, or the session itself.
-export type Scope = "workers" | "all" | "session";
+// the session, or the session itself. The session is asked about either
+// way: "session" takes a question that is already on its way for the
+// answer, "session-anew" puts it again.
+export type Scope = "workers" | "all" | "session" | "session-anew";
 
 export interface LiveDeps {
   // present: is a person at the console (lib/presence.ts)?
@@ -58,10 +60,15 @@ export function refresher(deps: Reading): () => void {
 
 // What the pages show and is read again as a whole: the list of Workers,
 // or everything but the session.
-export type Wide = Exclude<Scope, "session">;
+export type Wide = Exclude<Scope, "session" | "session-anew">;
 
 export interface RefreshDeps {
   present(): boolean;
+  // held: nothing is to be read for the pages now (the session is in
+  // doubt, lib/doubt.ts). old marks the scope as old and no more: who
+  // holds the readings back has them read when it no longer does.
+  held(): boolean;
+  old(scope: Wide): void;
   // fetch drops what is being read of the scope and reads it anew.
   fetch(scope: Wide): Promise<unknown>;
   // later marks the scope as old, to be read when somebody is back.
@@ -80,7 +87,8 @@ export interface Refreshing {
 // after it was asked for, a reading is never cut short by the next, and
 // a burst of events is two readings. The reading that follows is a
 // reading like any other: it is not made for somebody who has left
-// meanwhile, and not at all once this is stopped.
+// meanwhile, not while readings are held back, and not at all once this
+// is stopped.
 export function refreshing(deps: RefreshDeps): Refreshing {
   let running = false;
   let next: Wide | null = null;
@@ -90,6 +98,10 @@ export function refreshing(deps: RefreshDeps): Refreshing {
     const scope = next;
     next = null;
     if (scope === null) return;
+    if (deps.held()) {
+      deps.old(scope);
+      return;
+    }
     if (!deps.present()) {
       deps.later(scope);
       return;
@@ -103,6 +115,10 @@ export function refreshing(deps: RefreshDeps): Refreshing {
   return {
     ask(scope) {
       if (stopped) return;
+      if (deps.held()) {
+        deps.old(scope);
+        return;
+      }
       if (!running) {
         go(scope);
         return;
@@ -135,8 +151,9 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
         read("all");
         // The stream began again. Whether the session is still the one
         // these pages were read for is not known (another tab may have
-        // signed in anew or moved to another tenant): it is asked.
-        if (started) read("session");
+        // signed in anew or moved to another tenant): it is asked, and
+        // not answered by a question put before the stream began again.
+        if (started) read("session-anew");
         // The first ready of a stream is its start. A later one that does
         // not resume is a new start: the events in between were not sent.
         if (started && !message.resumed) deps.show({ kind: "gap", key: `gap-${++marks}` });
@@ -144,7 +161,7 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
         return;
       case "resync":
         read("all");
-        if (started) read("session");
+        if (started) read("session-anew");
         if (started) deps.show({ kind: "resync", key: `resync-${++marks}` });
         started = true;
         return;

@@ -118,6 +118,11 @@ const maxWorkerPages = 20;
 // waiting for ever on a connection that hangs.
 export const requestLimitMs = 30_000;
 
+// A question about the session has a shorter limit. Its answer says what
+// the session was when the server gave it, and the console acts on it
+// when it arrives: one that was this long on its way is not acted on.
+export const sessionLimitMs = 8_000;
+
 // either is a signal that fires when one of the two does. given is the
 // one of whoever asked, if there is one.
 export function either(given: AbortSignal | undefined, limit: AbortSignal): AbortSignal {
@@ -125,17 +130,27 @@ export function either(given: AbortSignal | undefined, limit: AbortSignal): Abor
   if (typeof AbortSignal.any === "function") return AbortSignal.any([given, limit]);
   // A browser without AbortSignal.any.
   const both = new AbortController();
-  const fire = () => both.abort();
-  if (given.aborted || limit.aborted) fire();
-  given.addEventListener("abort", fire, { once: true });
-  limit.addEventListener("abort", fire, { once: true });
+  if (given.aborted || limit.aborted) {
+    both.abort();
+    return both.signal;
+  }
+  // Whichever fires, neither is listened to any longer. (If neither
+  // does, the listeners go with the two signals: the limit is of this
+  // call alone, the other of one reading.)
+  const fire = () => {
+    given.removeEventListener("abort", fire);
+    limit.removeEventListener("abort", fire);
+    both.abort();
+  };
+  given.addEventListener("abort", fire);
+  limit.addEventListener("abort", fire);
   return both.signal;
 }
 
 async function request<T>(
   method: string,
   path: string,
-  options: { body?: unknown; headers?: Record<string, string>; fetch?: Fetch; signal?: AbortSignal } = {},
+  options: { body?: unknown; headers?: Record<string, string>; fetch?: Fetch; signal?: AbortSignal; limitMs?: number } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   let body: string | undefined;
@@ -144,7 +159,7 @@ async function request<T>(
     body = JSON.stringify(options.body);
   }
   // The call ends at its limit, or when whoever asked gives it up.
-  const signal = either(options.signal, AbortSignal.timeout(requestLimitMs));
+  const signal = either(options.signal, AbortSignal.timeout(options.limitMs ?? requestLimitMs));
   let res: Response;
   try {
     res = await (options.fetch ?? fetch)(path, {
@@ -210,7 +225,7 @@ export const api = {
   // session is the session, or null when there is none.
   async session(f?: Fetch): Promise<Session | null> {
     try {
-      return await request<Session>("GET", "/v1/session", { fetch: f });
+      return await request<Session>("GET", "/v1/session", { fetch: f, limitMs: sessionLimitMs });
     } catch (err) {
       if (isUnauthenticated(err)) return null;
       throw err;

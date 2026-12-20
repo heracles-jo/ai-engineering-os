@@ -82,6 +82,11 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
     // at a time (lib/live.ts, refreshing).
     const queue = refreshing({
       present: () => presence.present(),
+      // While the session is in doubt nothing is read for these pages:
+      // the cookie may be another tenant's. It is read when the doubt is
+      // over (above).
+      held: () => !watch.sure(),
+      old,
       fetch: async (scope) => {
         await client.cancelQueries(filter(scope));
         await client.invalidateQueries(filter(scope));
@@ -94,43 +99,48 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
     const deps: LiveDeps = {
       present: () => presence.present(),
       read: (scope, now) => {
-        if (scope === "session") {
+        if (scope === "session" || scope === "session-anew") {
           // Asked now, or when somebody is back (lib/doubt.ts).
-          watch.wonder();
+          watch.wonder(scope === "session-anew");
           return;
         }
-        // While the session is in doubt nothing is read for these pages:
-        // the cookie may be another tenant's. It is read when the doubt
-        // is over (above).
-        if (now && watch.sure()) queue.ask(scope);
+        if (now) queue.ask(scope);
         else old(scope);
       },
       deferred: behind,
       show: (item) => dispatch({ type: "add", item }),
       state: (state) => dispatch({ type: "state", state }),
     };
-    reread.current = () => reader(deps)("all");
+    reread.current = () => {
+      if (presence.present()) dispatch({ type: "behind", behind: false });
+      reader(deps)("all");
+    };
     const stream = new EventStream("/v1/events", receiver(deps, tenantId), {
       source: browserSource,
       // Asked only when the stream was refused: is the session over? It
       // is asked through the session's own query: the answer is where
       // the console has its session from (no session: it goes to sign
       // in), and it is given up like any other when another tab says
-      // the session changed. No answer: the stream goes on trying.
-      signedIn: () =>
-        client.fetchQuery({ queryKey: sessionKey, queryFn: () => api.session(), staleTime: 0, gcTime: Infinity }).then(
+      // the session changed. It is asked anew: a question on its way was
+      // put before the stream was refused. No answer (the question has
+      // its own limit, lib/api.ts): the stream goes on trying.
+      signedIn: async () => {
+        await client.cancelQueries({ queryKey: sessionKey });
+        return client.fetchQuery({ queryKey: sessionKey, queryFn: () => api.session(), staleTime: 0, gcTime: Infinity }).then(
           (session) => session !== null,
           () => true,
-        ),
+        );
+      },
       present: () => presence.present(),
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
       clearTimeout: (handle) => window.clearTimeout(handle as number),
     });
     const offReturn = presence.onReturn(() => {
-      dispatch({ type: "behind", behind: false });
-      // The session is asked about first (app/providers.tsx). While it is
-      // in doubt the pages wait for its answer (above).
-      if (watch.sure()) queue.ask("all");
+      // The session is asked about as well (app/providers.tsx). While it
+      // is in doubt the pages wait for its answer (the queue holds the
+      // reading back), and are still behind.
+      if (watch.sure()) dispatch({ type: "behind", behind: false });
+      queue.ask("all");
     });
     const offInput = presence.onInput(() => stream.wake());
     const tick = window.setInterval(refresher(deps), refreshEveryMs);

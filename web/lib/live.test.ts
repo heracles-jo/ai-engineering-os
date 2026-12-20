@@ -32,19 +32,22 @@ const event = (id: string, type: string): StreamMessage => ({
 
 describe("a reading that is asked for while one is under way", () => {
   function queue(fails = false) {
-    const world = { present: true };
+    const world = { present: true, held: false };
     const ends: Array<() => void> = [];
     const fetched: string[] = [];
     const later: string[] = [];
+    const olds: string[] = [];
     const q = refreshing({
       present: () => world.present,
+      held: () => world.held,
+      old: (scope) => olds.push(scope),
       fetch: (scope) => {
         fetched.push(scope);
         return new Promise<void>((resolve, reject) => ends.push(fails ? () => reject(new Error("failed")) : resolve));
       },
       later: (scope) => later.push(scope),
     });
-    return { q, world, ends, fetched, later };
+    return { q, world, ends, fetched, later, olds };
   }
   const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -115,6 +118,34 @@ describe("a reading that is asked for while one is under way", () => {
     expect(later).toHaveLength(1);
   });
 
+  it("reads nothing while readings are held back, neither at once nor after the one under way", async () => {
+    const { q, world, ends, fetched, later, olds } = queue();
+    world.held = true;
+    q.ask("workers");
+    expect(fetched).toEqual([]);
+    expect(olds).toEqual(["workers"]);
+    world.held = false;
+    q.ask("workers");
+    q.ask("all");
+    expect(fetched).toEqual(["workers"]);
+    // Held back while the first is under way: the one that would follow
+    // is not made, whoever is there. It is not put off either: who holds
+    // the readings back reads when it no longer does.
+    world.held = true;
+    ends[0]();
+    await turn();
+    expect(fetched).toEqual(["workers"]);
+    expect(olds).toEqual(["workers", "all"]);
+    expect(later).toEqual([]);
+    // Nothing of it is left over for the next one.
+    world.held = false;
+    q.ask("workers");
+    expect(fetched).toEqual(["workers", "workers"]);
+    ends[1]();
+    await turn();
+    expect(fetched).toHaveLength(2);
+  });
+
   it("reads nothing more once it is stopped", async () => {
     const { q, ends, fetched, later } = queue();
     q.ask("workers");
@@ -135,7 +166,7 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive(event("b", "config.applied"));
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:now", "workers:now", "all:now", "session:now"]);
+    expect(h.reads).toEqual(["all:now", "workers:now", "workers:now", "all:now", "session-anew:now"]);
   });
 
   it("shows an event it does not know and reads nothing for it", () => {
@@ -153,7 +184,7 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive({ kind: "ready", resumed: true });
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:later", "all:later", "session:later", "all:later", "session:later"]);
+    expect(h.reads).toEqual(["all:now", "workers:later", "all:later", "session-anew:later", "all:later", "session-anew:later"]);
     // It is still shown: the stream is not a use of the session.
     expect(h.shown.filter((i) => i.kind === "event")).toHaveLength(1);
     expect(h.returned()).toBe(0);
@@ -194,7 +225,7 @@ describe("what the console does with the stream", () => {
       h.receive({ kind: "ready", resumed: true });
       h.receive({ kind: "ready", resumed: false });
       h.receive({ kind: "resync", reason: "scope" });
-      expect(h.reads.filter((r) => r.startsWith("session"))).toEqual(["session:now", "session:now", "session:now"]);
+      expect(h.reads.filter((r) => r.startsWith("session"))).toEqual(["session-anew:now", "session-anew:now", "session-anew:now"]);
       // An event of this tenant is no reason to ask.
       h.receive(event("a", "worker.connected"));
       expect(h.reads.filter((r) => r.startsWith("session"))).toHaveLength(3);
