@@ -7,7 +7,7 @@ import { api, type Session, type Worker } from "@/lib/api";
 // The Workers of the tenant the session is in, as the caller may see
 // them. The tenant is part of the key: another tenant is another list.
 export function useWorkers(session: Session) {
-  return useQuery({ queryKey: ["workers", session.tenant.id], queryFn: () => api.allWorkers() });
+  return useQuery({ queryKey: ["workers", session.tenant.id], queryFn: () => api.workersOf(session.tenant.id) });
 }
 
 export type Presence = "revoked" | "connected" | "offline" | "never";

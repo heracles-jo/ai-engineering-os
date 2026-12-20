@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { usedFields, usedOperations } from "./api";
+import { envelopeFields } from "./events";
 import { m } from "./messages";
 
 // The console's types are written by hand. This holds them against the
@@ -19,6 +20,10 @@ describe("the console and the contract", () => {
       expect(properties, `schema ${schema}`).toBeTypeOf("object");
       for (const field of fields) expect(Object.keys(properties), `${schema}.${field}`).toContain(field);
     }
+  });
+
+  it("reads only fields of an event that the contract has", () => {
+    for (const field of envelopeFields) expect(Object.keys(eventSchema.properties), field).toContain(field);
   });
 
   it("calls only operations the contract has", () => {

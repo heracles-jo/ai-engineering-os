@@ -22,7 +22,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
   if (session.data) {
     return (
-      <EventsProvider key={session.data.tenant.id}>
+      <EventsProvider key={session.data.tenant.id} tenantId={session.data.tenant.id}>
         <Shell session={session.data}>{children}</Shell>
       </EventsProvider>
     );

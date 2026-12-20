@@ -114,6 +114,10 @@ type Fetch = typeof fetch;
 // 100 a page: the console lists up to 2000 Workers of a tenant.
 const maxWorkerPages = 20;
 
+// A call that gets no answer in this long has failed: a page is not left
+// waiting for ever on a connection that hangs.
+export const requestLimitMs = 30_000;
+
 async function request<T>(
   method: string,
   path: string,
@@ -134,6 +138,7 @@ async function request<T>(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
+      signal: AbortSignal.timeout(requestLimitMs),
     });
   } catch {
     throw new ApiError(0, "unreachable", "The server could not be reached.");
@@ -163,6 +168,20 @@ async function request<T>(
     // Not the API's error body: a proxy's page, or nothing.
   }
   throw new ApiError(res.status, code, message, traceId, retryAfterSeconds);
+}
+
+// What the console read, as far as it reads.
+export interface Workers {
+  items: Worker[];
+  more: boolean;
+}
+
+// An answer that was for another tenant than the page asked for: the
+// session has moved since the page asked about it.
+const sessionMovedCode = "session_moved";
+
+export function isSessionMoved(err: unknown): boolean {
+  return err instanceof ApiError && err.code === sessionMovedCode;
 }
 
 // newKey makes an Idempotency-Key: one per thing the person asked for, the
@@ -201,18 +220,30 @@ export const api = {
     if (cursor) query.set("cursor", cursor);
     return request<WorkerList>("GET", `/v1/workers?${query}`, { fetch: f });
   },
-  // allWorkers reads the list to its end. The pages are bounded so that a
-  // server that never ends the list cannot keep the console reading.
-  async allWorkers(f?: Fetch): Promise<Worker[]> {
+  // allWorkers reads the list to its end, or as far as the console goes:
+  // the pages are bounded so that a list without an end cannot keep the
+  // console reading. more says that the list went on.
+  async allWorkers(f?: Fetch): Promise<Workers> {
     const items: Worker[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < maxWorkerPages; page++) {
       const list = await api.workers(cursor, f);
       items.push(...list.items);
       cursor = list.nextCursor;
-      if (!cursor) return items;
+      if (!cursor) return { items, more: false };
     }
-    throw new ApiError(0, "too_many_workers", "There are more Workers than the console lists.");
+    return { items, more: true };
+  },
+  // workersOf is the list for the pages of one tenant. The server answers
+  // for the tenant of the cookie, which another tab may have changed
+  // since this one asked about its session: a list of another tenant is
+  // not taken for this one's.
+  async workersOf(tenantId: string, f?: Fetch): Promise<Workers> {
+    const list = await api.allWorkers(f);
+    if (list.items.some((w) => w.tenantId !== tenantId)) {
+      throw new ApiError(409, sessionMovedCode, "The session is in another tenant now.");
+    }
+    return list;
   },
   createEnrollmentCode(name: string, f?: Fetch) {
     return request<EnrollmentCode>("POST", "/v1/workers/enrollment-codes", { body: { name }, fetch: f });

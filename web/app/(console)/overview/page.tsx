@@ -115,7 +115,7 @@ function Activity({ workers }: { workers: Worker[] }) {
 
 function Overview({ session }: { session: Session }) {
   const workers = useWorkers(session);
-  const list = workers.data ?? [];
+  const list = workers.data?.items ?? [];
   return (
     <>
       <h1 className="text-2xl font-semibold">{m.overview.title}</h1>
@@ -129,13 +129,18 @@ function Overview({ session }: { session: Session }) {
         <p role="status" className="mt-6 text-sm text-slate-700">
           {m.common.loading}
         </p>
-      ) : (
+      ) : workers.data ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <WorkersCard workers={list} />
           <ConfigCard workers={list} />
           <Activity workers={list} />
         </div>
-      )}
+      ) : null}
+      {workers.data?.more ? (
+        <p role="status" className="mt-3 text-sm text-slate-700">
+          {m.workers.more}
+        </p>
+      ) : null}
       <p className="mt-6 text-sm text-slate-600">{m.overview.later}</p>
     </>
   );

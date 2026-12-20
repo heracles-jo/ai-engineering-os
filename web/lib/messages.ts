@@ -103,6 +103,7 @@ export const m = {
     title: "Worker",
     lead: "이 tenant에 등록된 PC입니다. 구성원은 자기가 등록한 Worker를, 소유자와 관리자는 모두를 봅니다.",
     empty: "등록된 Worker가 없습니다. 아래에서 등록 code를 만들어 PC에서 등록하세요.",
+    more: "Worker가 더 있습니다. 이 화면은 처음 2000개까지만 읽습니다: 수와 목록에 나머지는 없습니다.",
     name: "이름",
     state: "상태",
     lastSeen: "마지막 신호",

@@ -66,7 +66,6 @@ func TestAPathNamesAPageOrAFile(t *testing.T) {
 		{"/", "<p>index</p>", "text/html; charset=utf-8"},
 		{"/workers", "<p>workers</p>", "text/html; charset=utf-8"},
 		{"/workers/", "<p>workers</p>", "text/html; charset=utf-8"},
-		{"/workers.html", "<p>workers</p>", "text/html; charset=utf-8"},
 		{"/workers?x=1", "<p>workers</p>", "text/html; charset=utf-8"},
 		{"/settings/sync", "<p>sync</p>", "text/html; charset=utf-8"},
 		{"/workers.txt", "1:payload", "text/plain; charset=utf-8"},
@@ -93,6 +92,7 @@ func TestWhatIsNotThereIsNotFound(t *testing.T) {
 	for _, target := range []string{
 		"/nothing", "/workers/more", "/.placeholder", "/../webui.go", "/%2e%2e/%2e%2e/etc/passwd",
 		"/workers/../../etc/passwd", "//workers", "/_next/static", "/_next/static/chunks", "/index", "/index/", "/404", "/404x", "/_not-found",
+		"/index.html", "/404.html", "/workers.html", "/_not-found.html", "/settings/sync.html",
 	} {
 		res, body := get(t, h, http.MethodGet, target)
 		if res.StatusCode != http.StatusNotFound {
@@ -272,7 +272,7 @@ func TestTheBuiltConsole(t *testing.T) {
 	// Found another way than the handler finds them, so that the two can
 	// disagree: the build writes no ">" inside a script tag's attributes.
 	script := regexp.MustCompile(`(?s)<script((?:\s[^>]*)?)>(.*?)</script>`)
-	pages, scripts := 0, 0
+	pages, scripts, forms := 0, 0, 0
 	for _, name := range h.Paths() {
 		if !strings.HasSuffix(name, ".html") {
 			continue
@@ -294,6 +294,18 @@ func TestTheBuiltConsole(t *testing.T) {
 		if strings.Contains(string(a.body), " style=\"") || strings.Contains(string(a.body), "<style") {
 			t.Errorf("%s holds inline style, which the policy refuses", name)
 		}
+		// A form that the browser sends before the page's script has
+		// taken it over goes as GET unless it says otherwise, with what
+		// was typed (a passphrase) in the address.
+		for _, form := range regexp.MustCompile(`(?i)<form\b[^>]*>`).FindAllString(string(a.body), -1) {
+			forms++
+			if !strings.Contains(strings.ToLower(form), `method="post"`) {
+				t.Errorf("%s: a form would be sent with its fields in the address: %s", name, form)
+			}
+		}
+	}
+	if forms < 2 {
+		t.Errorf("%d forms in the built pages, want those of sign-in and first setup at least", forms)
 	}
 	for _, want := range []string{"index.html", "404.html", "login.html", "setup.html", "overview.html", "workers.html"} {
 		if h.assets[want] == nil {
@@ -303,5 +315,5 @@ func TestTheBuiltConsole(t *testing.T) {
 	if scripts == 0 {
 		t.Error("no inline script was found in any page: this test looks for them the wrong way")
 	}
-	t.Logf("%d pages, %d inline scripts, %d files", pages, scripts, len(h.Paths()))
+	t.Logf("%d pages, %d inline scripts, %d forms, %d files", pages, scripts, forms, len(h.Paths()))
 }

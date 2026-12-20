@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   EventStream,
+  firstRetryMs,
   maxRetryMs,
+  probeLimitMs,
   silenceLimitMs,
   sourceClosed,
   type Source,
@@ -26,8 +28,9 @@ class FakeSource implements Source {
     this.closed = true;
     this.readyState = sourceClosed;
   }
-  // What the server sends.
+  // What the server sends. It arrives on an open connection.
   send(name: string, data: unknown, id = "") {
+    if (!this.closed) this.readyState = 1;
     const e = { data: typeof data === "string" ? data : JSON.stringify(data), lastEventId: id };
     if (name === "message") this.onmessage?.(e);
     else this.named.get(name)?.(e);
@@ -194,14 +197,38 @@ describe("the event stream", () => {
       expect(h.fire(wait)).toBe(true);
       expect(h.sources).toHaveLength(i + 2);
     }
-    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, maxRetryMs, maxRetryMs]);
+    // The first wait is what the server asks of a refused stream (Retry-After: 5).
+    expect(firstRetryMs).toBe(5000);
+    expect(waits).toEqual([5000, 10000, 20000, maxRetryMs, maxRetryMs, maxRetryMs, maxRetryMs]);
     expect(h.asked()).toBe(7);
     expect(h.states()).toEqual(["connecting", "live", "reconnecting"]);
     // Once it is live again the waits start over.
     h.last().send("ready", { resumed: false });
     h.last().refuse();
     await settle();
-    expect(h.waiting().filter((ms) => ms !== silenceLimitMs)).toEqual([1000]);
+    expect(h.waiting().filter((ms) => ms !== silenceLimitMs)).toEqual([firstRetryMs]);
+  });
+
+  it("goes on when the question about the session gets no answer", async () => {
+    const h = harness({ signedIn: () => new Promise<boolean>(() => {}) });
+    h.stream.open();
+    h.last().send("ready", { resumed: false });
+    h.last().refuse();
+    await settle();
+    expect(h.waiting()).toEqual([probeLimitMs]);
+    expect(h.fire(probeLimitMs)).toBe(true);
+    expect(h.waiting()).toEqual([firstRetryMs]);
+    expect(h.fire(firstRetryMs)).toBe(true);
+    expect(h.sources).toHaveLength(2);
+    expect(h.states()).toEqual(["connecting", "live", "reconnecting"]);
+  });
+
+  it("goes on when the question about the session fails", async () => {
+    const h = harness({ signedIn: () => Promise.reject(new Error("no answer")) });
+    h.stream.open();
+    h.last().refuse();
+    await settle();
+    expect(h.waiting()).toEqual([firstRetryMs]);
   });
 
   it("stays closed when the refusal was the end of the session", async () => {
@@ -230,7 +257,7 @@ describe("the event stream", () => {
     h.stream.wake();
     await settle();
     expect(h.asked()).toBe(1);
-    expect(h.fire(1000)).toBe(true);
+    expect(h.fire(firstRetryMs)).toBe(true);
     expect(h.sources).toHaveLength(2);
     h.stream.wake();
     await settle();
@@ -252,6 +279,28 @@ describe("the event stream", () => {
     expect(h.sources).toHaveLength(2);
     expect(h.sources[0].closed).toBe(true);
     expect(h.states()).toEqual(["connecting", "live", "reconnecting"]);
+    expect(h.asked()).toBe(0);
+  });
+
+  it("leaves a source the browser is connecting again, however long it takes", () => {
+    const h = harness();
+    h.stream.open();
+    h.last().send("ready", { resumed: false });
+    h.last().send("message", event("a"), "t:e:1");
+    h.last().lose();
+    // Minutes pass without a word. The source is the only one that knows
+    // where the stream was: it is not replaced.
+    for (let i = 0; i < 5; i++) {
+      expect(h.fire(silenceLimitMs)).toBe(true);
+      expect(h.sources).toHaveLength(1);
+      expect(h.last().closed).toBe(false);
+      expect(h.waiting()).toEqual([silenceLimitMs]);
+    }
+    // The connection is back, on the same source: the server replays.
+    h.last().send("ready", { resumed: true });
+    h.last().send("message", event("b"), "t:e:2");
+    expect(h.events()).toEqual(["a", "b"]);
+    expect(h.states()).toEqual(["connecting", "live", "reconnecting", "live"]);
     expect(h.asked()).toBe(0);
   });
 

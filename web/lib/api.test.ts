@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { api, ApiError, isUnauthenticated } from "./api";
+import { api, ApiError, isSessionMoved, isUnauthenticated } from "./api";
 
 interface Call {
   url: string;
@@ -40,6 +40,19 @@ describe("the API client", () => {
     expect(calls[0].init.body).toBeUndefined();
   });
 
+  it("gives every call a limit, and says a call that ran into it could not reach the server", async () => {
+    const { f, calls } = server(json(200, { items: [] }));
+    await api.tenants(f);
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    expect(calls[0].init.signal?.aborted).toBe(false);
+    const hung: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+        reject(new DOMException("The operation timed out.", "TimeoutError"));
+      });
+    await expect(api.tenants(hung)).rejects.toMatchObject({ status: 0, code: "unreachable" });
+  });
+
   it("says there is no session as null, and anything else as an error", async () => {
     const none = server(json(401, { code: "unauthenticated", message: "Sign in to continue.", traceId: "t1" }));
     expect(await api.session(none.f)).toBeNull();
@@ -67,12 +80,25 @@ describe("the API client", () => {
 
   it("reads the list of Workers to its end, and not forever", async () => {
     const two = server(json(200, { items: [{ id: "a" }], nextCursor: "n1" }), json(200, { items: [{ id: "b" }] }));
-    expect((await api.allWorkers(two.f)).map((w) => w.id)).toEqual(["a", "b"]);
+    const whole = await api.allWorkers(two.f);
+    expect([whole.items.map((w) => w.id), whole.more]).toEqual([["a", "b"], false]);
     expect(two.calls.map((c) => c.url)).toEqual(["/v1/workers?limit=100", "/v1/workers?limit=100&cursor=n1"]);
-    const endless = server(...Array.from({ length: 25 }, () => json(200, { items: [], nextCursor: "again" })));
-    const err = await failure(api.allWorkers(endless.f));
-    expect(err.code).toBe("too_many_workers");
+    // A list that goes on: what was read is shown, and that there is more.
+    const endless = server(...Array.from({ length: 25 }, (_, i) => json(200, { items: [{ id: `w${i}` }], nextCursor: "again" })));
+    const part = await api.allWorkers(endless.f);
+    expect([part.items.length, part.more]).toEqual([20, true]);
     expect(endless.calls).toHaveLength(20);
+  });
+
+  it("does not take the list of another tenant for the one it asked for", async () => {
+    const own = server(json(200, { items: [{ id: "a", tenantId: "t1" }] }));
+    expect((await api.workersOf("t1", own.f)).items).toHaveLength(1);
+    const none = server(json(200, { items: [] }));
+    expect((await api.workersOf("t1", none.f)).items).toEqual([]);
+    const moved = server(json(200, { items: [{ id: "a", tenantId: "t1" }, { id: "b", tenantId: "t2" }] }));
+    const err = await failure(api.workersOf("t1", moved.f));
+    expect(isSessionMoved(err)).toBe(true);
+    expect(isUnauthenticated(err)).toBe(false);
   });
 
   it("makes an error of what is not the API's answer", async () => {

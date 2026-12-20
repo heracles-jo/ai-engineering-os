@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -110,8 +111,20 @@ func NewRouter(o Options) http.Handler {
 	r := chi.NewRouter()
 	if o.UI != nil {
 		// What no route below takes is the console's: its pages and files.
-		// Nothing under /v1 gets here: /v1 answers every path itself.
-		r.NotFound(o.UI.ServeHTTP)
+		// /v1 answers every path under it itself. A path that only reads
+		// as one of the API's once it is decoded (/v1%2Fsession,
+		// /%76%31/session) matches no route: it is not the console's
+		// either.
+		notFound := h.trace(noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
+		})))
+		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			if p := r.URL.Path; p == "/v1" || strings.HasPrefix(p, "/v1/") || p == "/healthz" || p == "/readyz" {
+				notFound.ServeHTTP(w, r)
+				return
+			}
+			o.UI.ServeHTTP(w, r)
+		})
 	}
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
 	r.Get("/readyz", h.ready)

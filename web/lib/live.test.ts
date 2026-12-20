@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Envelope, StreamMessage } from "./events";
-import { receiver, refresher, refreshEveryMs, type ActivityItem } from "./live";
+import { coalesced, receiver, refresher, refreshEveryMs, type ActivityItem, type Scope } from "./live";
 import { Presence, presentForMs } from "./presence";
 
 function harness() {
@@ -15,13 +15,13 @@ function harness() {
   presence.onReturn(() => returned++);
   const deps = {
     present: () => presence.present(),
-    read: (scope: "workers" | "all", now: boolean) => reads.push(`${scope}:${now ? "now" : "later"}`),
+    read: (scope: Scope, now: boolean) => reads.push(`${scope}:${now ? "now" : "later"}`),
     deferred: () => presence.defer(),
     show: (item: ActivityItem) => shown.push(item),
     state: (s: string) => states.push(s),
     signedOut: () => signedOut++,
   };
-  const receive = receiver(deps);
+  const receive = receiver(deps, "t");
   const tick = refresher(deps);
   return { world, presence, reads, shown, states, receive, tick, signedOut: () => signedOut, returned: () => returned };
 }
@@ -32,6 +32,44 @@ const event = (id: string, type: string): StreamMessage => ({
   event: { eventId: id, type, tenantId: "t", aggregateId: "", sequence: 1, occurredAt: "", traceId: "", data: {} } as Envelope,
 });
 
+describe("a reading that is asked for while one is under way", () => {
+  it("is done once more after it, and no reading is cut short", async () => {
+    const ends: Array<() => void> = [];
+    const read = coalesced(() => new Promise<void>((resolve) => ends.push(resolve)));
+    const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    read();
+    expect(ends).toHaveLength(1);
+    // Three more are asked for while the first is under way: one follows.
+    read();
+    read();
+    read();
+    expect(ends).toHaveLength(1);
+    ends[0]();
+    await turn();
+    expect(ends).toHaveLength(2);
+    ends[1]();
+    await turn();
+    expect(ends).toHaveLength(2);
+    // Idle again: the next one starts at once.
+    read();
+    expect(ends).toHaveLength(3);
+  });
+
+  it("goes on after a reading that failed", async () => {
+    let runs = 0;
+    const read = coalesced(() => {
+      runs++;
+      return Promise.reject(new Error("failed"));
+    });
+    read();
+    read();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(runs).toBe(2);
+    read();
+    expect(runs).toBe(3);
+  });
+});
+
 describe("what the console does with the stream", () => {
   it("reads everything again at ready and at resync, and the Workers at an event about one", () => {
     const h = harness();
@@ -39,7 +77,7 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive(event("b", "config.applied"));
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:now", "workers:now", "all:now"]);
+    expect(h.reads).toEqual(["all:now", "workers:now", "workers:now", "all:now", "session:now"]);
   });
 
   it("shows an event it does not know and reads nothing for it", () => {
@@ -57,7 +95,7 @@ describe("what the console does with the stream", () => {
     h.receive(event("a", "worker.connected"));
     h.receive({ kind: "ready", resumed: true });
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "workers:later", "all:later", "all:later"]);
+    expect(h.reads).toEqual(["all:now", "workers:later", "all:later", "session:later", "all:later", "session:later"]);
     // It is still shown: the stream is not a use of the session.
     expect(h.shown.filter((i) => i.kind === "event")).toHaveLength(1);
     expect(h.returned()).toBe(0);
@@ -73,6 +111,36 @@ describe("what the console does with the stream", () => {
     h.receive({ kind: "ready", resumed: false });
     h.receive(event("a", "worker.connected"));
     expect(h.reads).toEqual(["all:later", "workers:later"]);
+  });
+
+  it("shows nothing of another tenant, and asks about the session instead", () => {
+    const h = harness();
+    h.receive({ kind: "ready", resumed: false });
+    const stray = event("a", "worker.connected");
+    if (stray.kind === "event") stray.event.tenantId = "another";
+    h.receive(stray);
+    expect(h.shown).toEqual([]);
+    expect(h.reads).toEqual(["all:now", "session:now"]);
+    // Nobody there: the question waits like any other reading.
+    h.world.now += presentForMs;
+    h.receive(stray);
+    expect(h.reads[h.reads.length - 1]).toBe("session:later");
+    expect(h.shown).toEqual([]);
+  });
+
+  it("asks about the session whenever the stream begins again, and not at its first start", () => {
+    for (const first of [{ kind: "ready", resumed: false }, { kind: "resync", reason: "unknown" }] as const) {
+      const h = harness();
+      h.receive(first);
+      expect(h.reads).toEqual(["all:now"]);
+      h.receive({ kind: "ready", resumed: true });
+      h.receive({ kind: "ready", resumed: false });
+      h.receive({ kind: "resync", reason: "scope" });
+      expect(h.reads.filter((r) => r.startsWith("session"))).toEqual(["session:now", "session:now", "session:now"]);
+      // An event of this tenant is no reason to ask.
+      h.receive(event("a", "worker.connected"));
+      expect(h.reads.filter((r) => r.startsWith("session"))).toHaveLength(3);
+    }
   });
 
   it("reads the Workers again on the tick only while somebody is there", () => {
@@ -110,7 +178,7 @@ describe("what the console does with the stream", () => {
 
   it("does not call a first resync a loss: nothing had been shown", () => {
     const h = harness();
-    h.receive({ kind: "resync", reason: "scope" });
+    h.receive({ kind: "resync", reason: "unknown" });
     expect(h.shown).toEqual([]);
     expect(h.reads).toEqual(["all:now"]);
     h.receive({ kind: "resync", reason: "gap" });

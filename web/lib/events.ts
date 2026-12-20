@@ -56,6 +56,7 @@ export interface Source {
   close(): void;
 }
 
+export const sourceConnecting = 0; // EventSource.CONNECTING
 export const sourceClosed = 2; // EventSource.CLOSED
 
 // browserSource is the browser's EventSource. The session cookie goes with
@@ -92,11 +93,18 @@ export interface StreamDeps {
 }
 
 // The server speaks about every 15 seconds on an idle stream. A stream
-// that has been silent this long is taken for dead and opened again.
+// that is open and has been silent this long is taken for dead and opened
+// again. One that the browser is connecting again is not: only that
+// source knows where the stream was (Last-Event-ID), however long the
+// connection is away.
 export const silenceLimitMs = 50_000;
 // Opening again after a refusal waits, longer each time, up to this.
 export const maxRetryMs = 30_000;
-const firstRetryMs = 1_000;
+// The first wait is the server's Retry-After for a full house (429,
+// ADR-019): the browser's EventSource does not tell why it was refused.
+export const firstRetryMs = 5_000;
+// The question about the session is not waited on longer than this.
+export const probeLimitMs = 8_000;
 // Events the stream has shown, to drop one that arrives twice.
 const rememberedEvents = 2_000;
 
@@ -108,6 +116,10 @@ function parse(data: string): Record<string, unknown> | null {
     return null;
   }
 }
+
+// The fields of an event the console reads (held against the contract in
+// contract.test.ts).
+export const envelopeFields = ["eventId", "tenantId", "type", "aggregateId", "sequence", "occurredAt", "traceId", "data"] as const;
 
 function envelope(data: string): Envelope | null {
   const v = parse(data);
@@ -132,6 +144,7 @@ export class EventStream {
   private wasLive = false;
   private refusals = 0;
   private retry: unknown = null;
+  private probe: unknown = null;
   // Refused while nobody was there: wake() goes on from here.
   private waiting = false;
   private silence: unknown = null;
@@ -174,8 +187,13 @@ export class EventStream {
   private ask(generation: number): void {
     const delay = Math.min(maxRetryMs, firstRetryMs * 2 ** this.refusals);
     this.refusals++;
-    void this.deps.signedIn().then((signedIn) => {
+    let answered = false;
+    const go = (signedIn: boolean) => {
+      if (answered) return;
+      answered = true;
       if (generation !== this.generation) return;
+      if (this.probe !== null) this.deps.clearTimeout(this.probe);
+      this.probe = null;
       if (!signedIn) {
         this.setState("signed-out");
         return;
@@ -184,13 +202,18 @@ export class EventStream {
         this.retry = null;
         if (generation === this.generation) this.connect();
       }, delay);
-    });
+    };
+    // A question that gets no answer is not waited on for ever: the stream
+    // goes on as it does when the server cannot be asked.
+    this.probe = this.deps.setTimeout(() => go(true), probeLimitMs);
+    void this.deps.signedIn().then(go, () => go(true));
   }
 
   private drop(): void {
     if (this.retry !== null) this.deps.clearTimeout(this.retry);
+    if (this.probe !== null) this.deps.clearTimeout(this.probe);
     if (this.silence !== null) this.deps.clearTimeout(this.silence);
-    this.retry = this.silence = null;
+    this.retry = this.probe = this.silence = null;
     if (this.source) {
       this.source.onopen = this.source.onerror = this.source.onmessage = null;
       this.source.close();
@@ -214,8 +237,14 @@ export class EventStream {
     const heard = () => {
       if (this.silence !== null) this.deps.clearTimeout(this.silence);
       this.silence = this.deps.setTimeout(() => {
-        // Nothing for too long: the connection is taken for dead.
-        if (current()) this.connect();
+        if (!current()) return;
+        if (source.readyState === sourceConnecting) {
+          // The browser is at it: looked at again later.
+          heard();
+          return;
+        }
+        // Open, and nothing for too long: the connection is taken for dead.
+        this.connect();
       }, silenceLimitMs);
     };
     const live = () => {

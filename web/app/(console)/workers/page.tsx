@@ -239,7 +239,7 @@ function Enroll() {
         {m.workers.enrollTitle}
       </h2>
       <p className="mt-1 text-sm text-slate-600">{m.workers.enrollLead}</p>
-      <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
+      <form method="post" onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
           <label htmlFor="worker-name" className={labelClass}>
             {m.workers.enrollName}
@@ -262,7 +262,7 @@ function Enroll() {
 function Workers({ session }: { session: Session }) {
   const workers = useWorkers(session);
   const [target, setTarget] = useState<Revocation | null>(null);
-  const list = workers.data ?? [];
+  const list = workers.data?.items ?? [];
   return (
     <>
       <h1 className="text-2xl font-semibold">{m.workers.title}</h1>
@@ -275,13 +275,18 @@ function Workers({ session }: { session: Session }) {
           <p role="status" className="text-sm text-slate-700">
             {m.common.loading}
           </p>
-        ) : list.length === 0 ? (
+        ) : !workers.data ? null : list.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-700" data-testid="no-workers">
             {m.workers.empty}
           </p>
         ) : (
           <WorkerTable workers={list} session={session} onRevoke={(worker) => setTarget({ worker, key: newKey() })} />
         )}
+        {workers.data?.more ? (
+          <p role="status" className="mt-3 text-sm text-slate-700" data-testid="more-workers">
+            {m.workers.more}
+          </p>
+        ) : null}
       </div>
       <Enroll />
       <RevokeDialog target={target} session={session} onClose={() => setTarget(null)} />

@@ -30,12 +30,25 @@ export class Link {
         s.on("error", end);
         s.on("close", end);
       }
+      // What the browser has sent and this has not yet looked at whole: a
+      // request's header may come in more than one piece.
+      let unread = "";
       client.on("data", (chunk: Buffer) => {
-        const text = chunk.toString("latin1");
-        for (const request of text.matchAll(/GET \/v1\/events HTTP\/1\.1\r\n([\s\S]*?)\r\n\r\n/g)) {
-          const id = /(?:^|\r\n)Last-Event-ID: ([^\r\n]*)/i.exec(request[1]);
+        unread += chunk.toString("latin1");
+        for (;;) {
+          const end = unread.indexOf("\r\n\r\n");
+          if (end < 0) break;
+          const head = unread.slice(0, end);
+          unread = unread.slice(end + 4);
+          // A body of the request before it may stand in front.
+          const at = head.lastIndexOf("GET /v1/events HTTP/1.1\r\n");
+          if (at < 0) continue;
+          const id = /\r\nLast-Event-ID: ([^\r\n]*)/i.exec(head.slice(at));
           this.streams.push(id ? id[1] : "");
         }
+        // The console sends no long bodies: what is left is the start of
+        // a header, or a small body that the next header follows.
+        if (unread.length > 65536) unread = unread.slice(-4096);
       });
       client.pipe(upstream);
       upstream.pipe(client);

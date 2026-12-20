@@ -15,6 +15,10 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/interna
 
 export NEXT_TELEMETRY_DISABLED := 1
 
+# One target at a time, in the order written: `check` builds the console
+# before the binaries that embed it, and a parallel make would not.
+.NOTPARALLEL:
+
 .PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
 	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { sessionKey } from "@/app/providers";
+import { useTabs } from "@/app/providers";
 import { ErrorNote } from "@/components/error-note";
 import { useLive } from "@/components/events-provider";
+import { setSession } from "@/components/session";
 import { api, type Session } from "@/lib/api";
 import { m } from "@/lib/messages";
 
@@ -51,14 +52,16 @@ function Behind() {
 
 function TenantSwitcher({ session }: { session: Session }) {
   const client = useQueryClient();
+  const tabs = useTabs();
   const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api.tenants() });
   const change = useMutation({
     mutationFn: async (id: string) => {
-      // What is in flight was asked with the cookie this replaces.
-      await client.cancelQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+      // What is in flight was asked with the cookie this replaces: the
+      // question about the session too.
+      await client.cancelQueries();
       return api.switchTenant(id);
     },
-    onSuccess: (next) => client.setQueryData(sessionKey, next),
+    onSuccess: (next) => setSession(client, tabs, next, false),
   });
   const items = tenants.data?.items ?? [];
   const known = items.some((t) => t.id === session.tenant.id);
@@ -91,10 +94,11 @@ export function Shell({ session, children }: { session: Session; children: React
   const pathname = usePathname();
   const router = useRouter();
   const client = useQueryClient();
+  const tabs = useTabs();
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
-    onSuccess: () => {
-      client.setQueryData(sessionKey, null);
+    onSuccess: async () => {
+      await setSession(client, tabs, null, true);
       router.replace("/login");
     },
   });

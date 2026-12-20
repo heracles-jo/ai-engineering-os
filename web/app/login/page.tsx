@@ -5,20 +5,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 
-import { sessionKey } from "@/app/providers";
+import { useTabs } from "@/app/providers";
 import { AuthFrame, fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
+import { setSession } from "@/components/session";
 import { api } from "@/lib/api";
 import { m } from "@/lib/messages";
 
 export default function LoginPage() {
   const client = useQueryClient();
   const router = useRouter();
+  const tabs = useTabs();
   const signIn = useMutation({
     mutationFn: (input: { loginName: string; passphrase: string }) => api.signIn(input.loginName, input.passphrase),
-    onSuccess: (session) => {
-      client.clear();
-      client.setQueryData(sessionKey, session);
+    onSuccess: async (session) => {
+      await setSession(client, tabs, session, true);
       router.replace("/overview");
     },
   });
@@ -29,7 +30,7 @@ export default function LoginPage() {
   };
   return (
     <AuthFrame title={m.auth.loginTitle}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form method="post" onSubmit={submit} className="flex flex-col gap-4">
         <div>
           <label htmlFor="loginName" className={labelClass}>
             {m.auth.loginName}

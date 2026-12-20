@@ -198,6 +198,12 @@ func (h *Handler) find(p string) *asset {
 	if name == "" {
 		return h.assets[indexPage]
 	}
+	// A page has one address, the one without ".html": the files of the
+	// pages are not served under their own names (the index would have
+	// two addresses, and the not-found page would be found).
+	if path.Ext(name) == ".html" {
+		return nil
+	}
 	if a := h.assets[name]; a != nil {
 		return a
 	}

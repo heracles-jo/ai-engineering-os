@@ -5,21 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { sessionKey } from "@/app/providers";
+import { useTabs } from "@/app/providers";
 import { AuthFrame, fieldClass, labelClass, primaryButton } from "@/components/auth-frame";
 import { ErrorNote } from "@/components/error-note";
+import { setSession } from "@/components/session";
 import { api } from "@/lib/api";
 import { m } from "@/lib/messages";
 
 export default function SetupPage() {
   const client = useQueryClient();
   const router = useRouter();
+  const tabs = useTabs();
   const [problem, setProblem] = useState("");
   const setup = useMutation({
     mutationFn: (input: Parameters<typeof api.setup>[0]) => api.setup(input),
-    onSuccess: (session) => {
-      client.clear();
-      client.setQueryData(sessionKey, session);
+    onSuccess: async (session) => {
+      await setSession(client, tabs, session, true);
       router.replace("/overview");
     },
   });
@@ -42,7 +43,7 @@ export default function SetupPage() {
   return (
     <AuthFrame title={m.auth.setupTitle}>
       <p className="text-sm text-slate-700">{m.auth.setupLead}</p>
-      <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
+      <form method="post" onSubmit={submit} className="mt-4 flex flex-col gap-4">
         <div>
           <label htmlFor="code" className={labelClass}>
             {m.auth.setupCode}

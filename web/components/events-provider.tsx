@@ -1,12 +1,12 @@
 "use client";
 
-import { useQueryClient, type Query } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
 
-import { sessionKey, usePresence } from "@/app/providers";
+import { notSession, sessionKey, usePresence } from "@/app/providers";
 import { api } from "@/lib/api";
 import { browserSource, EventStream, type StreamState } from "@/lib/events";
-import { receiver, refresher, refreshEveryMs, type ActivityItem, type LiveDeps } from "@/lib/live";
+import { coalesced, receiver, refresher, refreshEveryMs, type ActivityItem, type LiveDeps } from "@/lib/live";
 
 export type { ActivityItem };
 
@@ -41,23 +41,43 @@ export function useLive(): Live {
   return useContext(LiveContext);
 }
 
-const notSession = (q: Query) => q.queryKey[0] !== sessionKey[0];
+const workers = { queryKey: ["workers"] };
+const everything = { predicate: notSession };
 
 // EventsProvider holds the stream of one tenant open while the console is
 // shown, and has the console read again what an event says has changed
-// (lib/live.ts). Give it the tenant as its key: another tenant is another
-// stream.
-export function EventsProvider({ children }: { children: ReactNode }) {
+// (lib/live.ts). Give it the tenant as its key too: another tenant is
+// another stream.
+export function EventsProvider({ tenantId, children }: { tenantId: string; children: ReactNode }) {
   const client = useQueryClient();
   const presence = usePresence();
   const [live, dispatch] = useReducer(reduce, initial);
 
   useEffect(() => {
+    // A reading that began before the event that asks for this one may
+    // hold what was so before it: it is dropped, not waited for, and the
+    // state is read anew. One such reading runs at a time (coalesced).
+    const again = (filter: typeof workers | typeof everything) =>
+      coalesced(async () => {
+        await client.cancelQueries(filter);
+        await client.invalidateQueries(filter);
+      });
+    const readWorkers = again(workers);
+    const readEverything = again(everything);
     const deps: LiveDeps = {
       present: () => presence.present(),
       read: (scope, now) => {
-        const filter = scope === "workers" ? { queryKey: ["workers"] } : { predicate: notSession };
-        void client.invalidateQueries(now ? filter : { ...filter, refetchType: "none" });
+        if (scope === "session") {
+          // When nobody is there it waits: whoever is back has the
+          // session asked about (app/providers.tsx).
+          if (now) void client.invalidateQueries({ queryKey: sessionKey });
+          return;
+        }
+        if (!now) {
+          void client.invalidateQueries({ ...(scope === "workers" ? workers : everything), refetchType: "none" });
+          return;
+        }
+        (scope === "workers" ? readWorkers : readEverything)();
       },
       deferred: () => {
         presence.defer();
@@ -67,7 +87,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
       state: (state) => dispatch({ type: "state", state }),
       signedOut: () => client.setQueryData(sessionKey, null),
     };
-    const stream = new EventStream("/v1/events", receiver(deps), {
+    const stream = new EventStream("/v1/events", receiver(deps, tenantId), {
       source: browserSource,
       // Asked only when the stream was refused: is the session over?
       signedIn: () =>
@@ -92,7 +112,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
       offInput();
       stream.close();
     };
-  }, [client, presence]);
+  }, [client, presence, tenantId]);
 
   return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
 }

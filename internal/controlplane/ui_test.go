@@ -73,6 +73,15 @@ func TestTheConsoleTakesNothingOfTheAPI(t *testing.T) {
 		}
 		wantError(t, rec, c.status, c.code)
 	}
+	// A path that is one of the API's or a probe's only once it is decoded
+	// matches no route. It is not handed to the console.
+	for _, path := range []string{"/v1%2Fsession", "/%76%31/session", "/%76%31", "/v1%2f", "/%68ealthz", "/ready%7A"} {
+		rec := do(router, request{method: http.MethodGet, path: path})
+		if rec.Header().Get("X-Console") != "" {
+			t.Errorf("GET %s was answered by the console", path)
+		}
+		wantError(t, rec, http.StatusNotFound, "not_found")
+	}
 	// The probes are not the console's.
 	rec := do(router, request{method: http.MethodGet, path: "/healthz"})
 	if rec.Code != http.StatusOK || rec.Header().Get("X-Console") != "" || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
