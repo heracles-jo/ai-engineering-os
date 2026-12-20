@@ -41,7 +41,7 @@
   - 변형 검사: 95개 중 93개 검출(남은 둘은 아래 "실패한 것"). PostgreSQL 쪽 30개는 모두 검출.
   - 실제 binary smoke: exit 0. Worker 둘이 revision 17개를 거친다: 고침·삭제·새 파일의 양방향, 같은 순간의 다른 파일, offline 뒤의 병합, 같은 줄의 충돌과 `resolve` 양쪽, tombstone(장부를 잃은 PC), 공용 scope는 올리지 않음, 올릴 수 없는 파일 넷이 빠짐, **다른 directory와 새로 만든 directory에서 아무것도 지워지지 않음**, 폐기된 Worker.
   - Linux container(Debian 13, git 2.47.3, uid 1000, 대소문자를 구분하는 file system)에서 test binary 12묶음: 통과.
-  - @@CI@@
+  - PR #16의 CI: 첫 run 50592570367(commit `84fdf8c`)은 **Linux job의 `make check`가 실패**했다(macOS job은 success). `internal/gateway`의 `TestConnectRefusesWhatTheRegistryRefuses`(P1-001B의 test, 이 branch가 바꾸지 않은 파일)가 `Send: EOF`로 끝났다: gateway가 Hello를 읽기 전에 거절하므로 거절이 먼저 닿으면 Send가 EOF를 낸다. test만 고쳤다(같은 파일의 다른 test가 이미 쓰는 방식: Send의 결과를 보지 않고 Recv가 말하는 끝을 본다). run 50592845369(commit `b3e1556`): Linux amd64(`make check`, `make test-integration`, `make contract-breaking`)와 macOS arm64(`make go-check`) 모두 success. 그 뒤의 commit은 문서만 바꾼다.
 - 찾은 결함: 같은 세션의 reviewer agent에게 세 번 읽혔다. **독립 검토가 아니다.**
   - 첫 번째: 9건(**high 3**: 장부가 directory에 묶이지 않아 다른 directory를 보면 모든 파일을 삭제로 게시, 대소문자만 바꾼 이름의 revision이 macOS에서 파일을 잃게 함, 파일↔directory로 바뀐 revision 뒤 삭제를 게시). 7건과 8번의 일부를 고쳤고, 나머지(번갈아 게시의 감쇠, unix 아닌 OS의 lock)는 ADR-016 한계 16·17번.
   - 두 번째(고친 code): 6건(**high 2**: 다른 directory를 head가 바뀐 것과 같은 look에 보면 다른 PC가 지운 파일의 옛 사본을 보류 없이 게시, macOS에서 다른 철자의 directory를 거쳐 쓴 파일을 삭제로 게시). 둘 다 이 PC에서 test로 재현한 뒤 고쳤다. low 4건 중 2건을 고쳤다.

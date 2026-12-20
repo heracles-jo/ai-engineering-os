@@ -35,6 +35,7 @@
 | 실제 binary smoke (Control Plane 1, Worker 3, PostgreSQL) | exit 0: 기다린 조건이 모두 시한 안에 찼다 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 test binary | 12개 묶음 모두 exit 0 | [linux_container.txt](linux_container.txt) |
 | `gitleaks git`(이 branch의 commit), `gitleaks dir context/evidence/P1-003B` | 0건 | 아래 "gitleaks" |
+| PR #16의 CI | 첫 run 50592570367(`84fdf8c`): **Linux job 실패**, macOS job success. run 50592845369(`b3e1556`): 둘 다 success (Linux: `make check`, `make test-integration`, `make contract-breaking`. macOS: `make go-check`) | 아래 "CI에서 찾은 것" |
 | `go list -deps ./cmd/worker` | Worker binary에 DB driver와 `internal/tenant`가 들어가지 않는다 | - |
 
 ### reviewer agent가 낸 결함과 처리
@@ -91,6 +92,12 @@ reviewer가 결함이 없다고 적은 곳: 공용 scope와 `settle`, `recover`�
 - **제품의 새 결함이 아니다**: ADR-015 한계 8번에 적혀 승인된 틈이다. 다만 그 한계는 "되돌릴 때는 그 파일을 건드리지 않는다"고만 적었고, rename 직후에 쓴 내용은 되돌릴 때 같이 치워진다는 것은 적지 않았다. ADR-016 한계 19번에 정확히 적었고 "승인받는 것" 9번에 넣었다. P2 adapter가 이 directory에 자동으로 쓰기 전에 닫을지 정해야 한다.
 - test의 전제를 고쳤다: 두 Worker가 revision 1을 **적용했다고 보고한 뒤**에 고친다. 그 test만 `GOMAXPROCS=2`로 여섯 process에서 동시에, 다른 무거운 test와 같이 돌렸을 때 고치기 전에는 36회 중 5회 실패했고 고친 뒤에는 48회 모두 통과했다. 실패할 때 log와 상태를 찍는 것은 남겼다.
 - 이 실패는 리뷰 전에도 한 번 있었고 그때는 부하 탓으로 넘겼다. 틀린 판단이었다.
+
+### CI에서 찾은 것
+- 첫 CI run에서 Linux job의 `make check`가 실패했다: `internal/gateway`의 `TestConnectRefusesWhatTheRegistryRefuses`가 `server_test.go:252: Send: EOF`. P1-001B의 test이고 이 branch가 바꾸지 않은 파일이다.
+- 원인: gateway는 인증서를 registry에 확인하고 거절할 때 Worker의 Hello를 **읽기 전에** stream을 끝낸다. test는 Hello를 보내고 그 결과가 오류가 아니기를 요구했는데, 거절이 먼저 닿으면 gRPC의 Send는 EOF를 낸다(stream이 어떻게 끝났는지는 Recv가 말한다). 이 PC에서는 한 번도 나지 않았다.
+- test만 고쳤다(제품 code 변경 없음): Send의 결과를 보지 않고 Recv가 말하는 끝(`Unauthenticated`, `Unavailable`)을 본다. 같은 파일의 `TestConnectRequiresAClientCertificate`가 PR #13에서 같은 이유로 이미 그렇게 쓴다. 이 PC에서 20회 반복 통과, CI의 다음 run success.
+- Worker의 `PublishConfig` client와 그 test helper는 같은 경우(보내는 도중 gateway가 답하고 끝냄)를 처음부터 다룬다(`io.EOF`면 `CloseAndRecv`의 답을 본다).
 
 ### 변형 검사
 제품 code의 한 곳을 틀리게 바꾸고 test가 실패하는지 본다.
