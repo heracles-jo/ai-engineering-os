@@ -5,7 +5,7 @@
 - 2026-12-19 변경: P1-005를 P1-005A(로그인과 세션)와 P1-005B(tenant 범위 API와 역할 권한)로 나눴다. 한 PR로 검토하기에 범위가 컸다.
 - 2026-12-19 변경: P1-001B에서 재접속 replay와 인증서 자동 갱신을 떼어 **P1-001D**로 만들었다(사용자 결정, [ADR-013](adr/ADR-013.md) 결정 7).
 - 2026-12-20 변경: P1-004A를 셋으로 나눴다(사용자 결정 D25): **P1-004A**(event 저장과 SSE 재생, 서버), **P1-004D**(화면 기반·로그인·`/overview`·`/workers`), **P1-004E**(`/settings/sync`). 화면은 Control Plane binary가 같이 낸다(D26).
-- 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인, 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
+- 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인(2026-12-20부터: low risk이고 조건을 모두 채운 PR은 조건부 merge, [ADR-018](adr/ADR-018.md)), 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
 - 기계 판독용 상태는 [ACTIVE_TASKS](../context/ACTIVE_TASKS.yaml)가 원본이다.
 
 ## P1이 끝나면 되는 것

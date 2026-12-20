@@ -357,6 +357,21 @@
       "note": "사용자 결정(2026-12-20): P1-003B에서 떼어 따로 한다. 사용자 결정(2026-12-20, P1-003C): 요청은 REST와 Worker 명령(aeos-worker config rollback, 자기 개인 scope) 둘 다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부. Worker 명령이 들어가 expected_files에 proto·gateway·worker를 더했다. 구현하며 더한 것: migration 00009(restores_seq), internal/tenant/service.go(Mutation.Validate: key를 commit을 만들기 전에 본다)"
     },
     {
+      "id": "OPS-001",
+      "title": "개발 운영 지침: 자율 진행, 독립 리뷰, 조건부 merge",
+      "status": "IN_REVIEW",
+      "depends_on": [],
+      "policies": ["POL-021", "POL-030", "POL-011", "POL-016", "POL-027", "POL-029"],
+      "requirements": ["REQ-021", "REQ-030"],
+      "acceptance_tests": ["AT-021", "AT-030"],
+      "acceptance": "사용자 지시 셋(2026-12-20)을 AGENTS.md와 CLAUDE.md에 반영, 정책 30개와의 충돌 확인, Phase gate 유지, 기존 문서는 보완만. ADR-018 승인",
+      "expected_files": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "prompts/roles/review.md", "docs/specifications/SDLC.md", "docs/adr/ADR-018.md", "docs/P1_PLAN.md", "context/"],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-001-1",
+      "base_sha": "835fc6d",
+      "note": "첫 commit은 P1-003C의 승인 기록과 P1-004A의 결정(D25, D26)이다. 제품 code 변경 없음. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다(ADR-018 결정 6). 정책 30개와 충돌 없음. SDLC 명세가 자동 merge를 low risk로 한정하므로 migration·인증을 건드리는 PR은 계속 명시 승인이다(ADR-018 결정 5)"
+    },
+    {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
       "status": "IN_PROGRESS",
@@ -365,7 +380,7 @@
       "requirements": ["REQ-023"],
       "acceptance_tests": ["AT-023"],
       "acceptance": "Worker와 설정의 상태 변경이 event로 남고 그 tenant의 구독자에게 SSE로 간다, Last-Event-ID로 끊긴 사이의 event를 재생, 재생할 수 없으면 resync 지시, 다른 tenant의 event는 가지 않는다. 화면은 P1-004D",
-      "expected_files": ["internal/events/", "internal/controlplane/", "db/migrations/", "api/openapi/openapi.yaml", "api/events/", "docs/adr/ADR-018.md"],
+      "expected_files": ["internal/events/", "internal/controlplane/", "db/migrations/", "api/openapi/openapi.yaml", "api/events/", "docs/adr/ADR-019.md"],
       "estimated_cost": "0",
       "branch": "agent/P1-004A-1",
       "base_sha": "835fc6d",

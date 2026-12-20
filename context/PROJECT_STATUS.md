@@ -52,4 +52,6 @@
 - 2026-12-20: **P1-003C DONE.** 사용자가 PR #17을 merge했고(`835fc6d`) ADR-017을 승인했다("승인받는 것" 9개 포함). merge 뒤 main의 CI run 50605525768은 success다.
 - 2026-12-20: 사용자 결정 (P1-004A) — task를 셋으로 나눈다(D25: P1-004A event 저장과 SSE 재생, P1-004D 화면 기반·`/overview`·`/workers`, P1-004E `/settings/sync`), 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다(D26).
 - 2026-12-20: **P1-004A IN_PROGRESS** (branch `agent/P1-004A-1`, base `835fc6d`). 코드는 아직 없다.
-- 다음: ADR-018 초안, 구현과 검증, PR.
+- 2026-12-20: 사용자 지시 (운영 방식) — 개발 과정의 사용자 개입을 최소화하고 자율적으로 진행한다, 조건 아홉을 채운 PR은 기존 정책이 허용하는 범위에서 확인 없이 merge한다, 독립 리뷰는 Codex와 새 문맥의 Claude reviewer 둘 다, 이것을 AGENTS.md와 CLAUDE.md에 영구 지침으로 반영한다.
+- 2026-12-20: **OPS-001 IN_REVIEW** (branch `agent/OPS-001-1`, base `835fc6d`). [ADR-018](../docs/adr/ADR-018.md): 결정 1~3은 사용자 지시, 결정 4~6은 제안. 정책 30개와 충돌 없음. SDLC 명세가 자동 merge를 low risk로 한정하므로 migration·인증·gate 자체를 건드리는 PR은 계속 명시 승인이다. main에 GitHub 보호 규칙이 없다(ADR-018 한계 1번). 이 PR은 agent가 merge하지 않는다.
+- 다음: P1-004A의 ADR-019 초안, 구현과 검증, PR.
