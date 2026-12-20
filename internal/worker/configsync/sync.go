@@ -407,9 +407,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return err
 	}
 	own := sc.Kind == "user"
-	mark, err := t.mark()
-	if err != nil {
-		return err
+	mark := ""
+	if own {
+		// Only the owner's own directory has a mark.
+		if mark, err = t.mark(); err != nil {
+			return err
+		}
 	}
 	if own && (l.Dir == "" || mark != l.Dir) {
 		// Not the directory the record is of: another path was given,

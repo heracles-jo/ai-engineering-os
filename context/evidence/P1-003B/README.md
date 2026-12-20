@@ -16,13 +16,13 @@
 | offline 재접속 | `TestTheSameFileChangedInTwoPlacesIsMerged`(다른 줄: 합쳐서 올린다), `TestAMergeIsUndoneWithTheApplication`(적용이 실패하면 합치기 전으로), `TestAMergeThatBreaksTheRulesIsAConflict`, `TestAnAnswerThatDidNotArrive`, `TestAnAnswerThatDidNotArriveAndAnotherPCWentOn`. smoke 6번(Worker를 멈춘 동안 두 PC가 한 파일의 다른 줄을 고친다 → 돌아오면 두 줄이 다 든 revision) | Worker, binary |
 | 같은 파일 충돌 표시 | `TestTheSameLinesChangedOnTwoPCsConflict`(파일은 그대로, 장부와 보고에 경로와 세 hash, 다른 파일은 계속 동기화), `TestAConflictIsResolved`(`--mine`, `--theirs`, 저절로), `TestAConflictFollowsTheRevision`, `TestTheSameNewFileOnTwoPCs`, `TestTheCommandsAndTheWorker`, `TestTheCommandsDoNothingThroughALink`, `TestAWorkerReportsItsChanges`(DB: 수와 충돌 목록의 검증 11가지, 감사는 시작과 끝만), `TestListWorkersShowsConfiguration`·계약 test(OpenAPI 0.9.0 `WorkerConfigConflict`). smoke 7번(`listWorkers`·`config status`·`config diff`에 보이고, `resolve --mine`은 게시되고 `--theirs`는 받는다) | Worker, service + DB, API, binary |
 | 삭제 tombstone 유지 | `TestPublishesWhatWasChangedHere`(삭제가 게시된다), `TestRemovedOnOnePCAndChangedOnAnother`(지움 대 고침은 충돌), `TestALostRecordNeitherRemovesNorBringsBack`·`TestFilesThatWereThereBeforeAreHeld`·`TestWhatIsHeldIsTheFileThatWasThere`(장부 없이 본 파일은 보류: 지운 파일이 되살아나지 않는다), `TestARecordOfTheVersionBefore`. smoke 8번(장부를 잃고 지운 파일을 backup에서 되돌린 PC: 45초 뒤에도 게시되지 않는다, `config add` 뒤에야 게시) | Worker, binary |
-| **없는 파일은 거기 놓인 적이 있을 때만 "지운 파일"이다** (리뷰에서 나온 것, ADR-016 결정 11) | `TestADirectoryThatIsNotTheOneOfTheRecord`(다른 `--sync-dir`, 새로 만든 directory, 잠깐 비어 있던 directory, 다른 내용이 든 directory, 처음 볼 때 비어 있던 directory, link인 표식, 쓰기가 실패하는 동안), `TestAFileRenamedToAnotherSpelling`(revision이 대소문자만 바꾼 이름: 파일·directory·되돌리기·고친 파일, 이 PC에서 바꾼 이름), `TestARevisionMakesAFileADirectory`(파일↔directory, 적용 실패, 사용자의 파일이 든 directory). smoke 11번 | Worker, binary |
+| **없는 파일은 거기 놓인 적이 있을 때만 "지운 파일"이다** (리뷰에서 나온 것, ADR-016 결정 11) | `TestADirectoryThatIsNotTheOneOfTheRecord`(다른 `--sync-dir`, 새로 만든 directory, 잠깐 비어 있던 directory, 다른 내용이 든 directory, 처음 볼 때 비어 있던 directory, link인 표식, 쓰기가 실패하는 동안), `TestAFileRenamedToAnotherSpelling`(revision이 대소문자만 바꾼 이름: 파일·directory·되돌리기·고친 파일, 이 PC에서 바꾼 이름), `TestARevisionMakesAFileADirectory`(파일↔directory, 적용 실패, 사용자의 파일이 든 directory), `TestADirectoryUnderAnotherSpelling`(다른 철자의 directory를 거쳐 쓰지 않는다: macOS에서 돈다). smoke 11번 | Worker, binary |
 | 공용 scope는 Worker가 게시하지 않는다 | `TestTheSharedScopeIsNotPublished`, `TestAWorkerPublishesToItsOwnersOwnScope`(공용 scope·남의 scope는 `Forbidden`/`NotFound`), `TestAWorkersPublicationNeedsItsCertificate`(migration 00008의 RESTRICTIVE 정책을 SQL로: 인증서 없음·폐기된 인증서·다른 Worker의 인증서·남의 Worker·공용 scope), `TestPublishConfig`·`TestOnePublicationAtATime`(gateway). smoke 9번(공용 scope의 seq 그대로, Worker 이름이 붙은 revision 0개) | Worker, service + DB, DB(SQL), gateway, binary |
 | 올릴 수 없는 파일은 그 파일만 빠진다 (ADR-016 결정 3) | `TestFilesThatCannotBePublishedAreLeftOut`, `TestAFileTheControlPlaneRefuses`(서버가 짚은 파일만), `TestChangesRefusedAsAWhole`, `TestMoreFilesThanARevisionHolds`, `TestMoreContentThanARevisionHolds`, `TestChangesTooLargeToSend`, `TestANewFileInTheWayOfAFileOfTheRevision`, `TestCollisions`, `TestConfigSourcePublish`, `TestReceiveRefuses`(긴 경로도 그대로 답한다). smoke 10번(비밀·숨김 이름·기기 경로·binary 넷이 빠지고 나머지는 간다. token은 서버 저장소·log·감사 기록·상태 어디에도 없다) | Worker, service, binary |
 | 서명 text v2: scope의 종류 (ADR-016 결정 10) | `TestRecordBytes`·`TestVerifyAndKeyID`(`internal/configspec`), `TestRecordText`, `TestRefusesWhatIsNotSigned`의 두 사례(다른 종류로 서명, 종류 없는 옛 text), `TestAScopeShownAsAnotherKind`, 통합 test의 `Verify(KindTenant, …)`. smoke 13번(새 PC가 v2 서명을 검증하고 따른다) | 규칙, Worker, service + DB, binary |
 
 ## 실행한 명령과 결과
-제품 code의 최종 commit은 `39f0c46`이다. 그 뒤의 commit은 test 하나(`internal/worker/config_test.go`: 아래 "최종 검증에서 찾은 것")와 문서, 이 기록만 바꾼다. 아래의 출력은 그 test까지 고친 소스에서 돌린 것이다(변형 검사와 smoke는 `39f0c46`에서: 제품 code가 같다).
+제품 code의 최종 commit은 `bcb1164`이다(두 번째 리뷰의 결함을 고친 것). 그 뒤의 commit은 문서와 이 기록만 바꾼다. 아래의 출력은 모두 그 소스에서 돌린 것이다. 예외는 PostgreSQL 쪽 변형 검사다: `39f0c46`에서 돌렸고, 그 뒤 바뀐 제품 code는 `internal/worker/configsync`뿐이어서(그 검사가 바꾸는 `internal/configrepo`·`internal/gateway`·migration은 그대로다) 다시 돌리지 않았다.
 
 | 명령 | 결과 | 출력 |
 |---|---|---|
@@ -52,7 +52,32 @@
 | 8 | low | (a) 번갈아 게시하는 것을 막는 장치가 없다. (b) 다른 PC가 자주 올리면 head가 바뀔 때마다 기다림이 다시 시작되어 이 PC가 올리지 못했다. (c) head 없이 보이는 scope에 look마다 제안을 보냈다 | (b)(c)는 고쳤다. (a)는 고치지 않았다: ADR-016 한계 16번, threat model 열린 위험 38번(P2 adapter에서 정한다) |
 | 9 | low | unix가 아닌 OS에서는 명령과 실행 중인 Worker 사이의 lock이 없다 | 고치지 않았다(Windows는 아직 지원 대상이 아니다). ADR-016 한계 17번 |
 
-reviewer가 결함을 찾지 못했다고 적은 곳: 서버의 권한 확인과 migration 00008의 정책, 요청 기록(같은 commit의 재전송), `PublishConfig`의 자원과 동시성, `ReportConfig`의 검증, 명령의 경로·link·git 인자, Worker가 손으로 만드는 Git 객체(tree의 순서, mode, bundle header), 3-way 판단·merge·undo·recover(2·3번 말고는).
+#### 두 번째 리뷰 (고친 code를 다시 읽힘)
+위의 것을 고친 뒤(`b7927ca..39f0c46`) 같은 세션의 다른 agent에게 고친 code만 다시 읽혔다. **독립 리뷰가 아니다.** high 2건이 더 나왔고, 둘 다 이 PC(APFS)에서 test로 재현한 뒤 고쳤다.
+
+| # | 심각도 | 결함 | 처리 |
+|---|---|---|---|
+| 10 | high | 표식이 다른 directory를 **head가 바뀐 것과 같은 look**에 보면, 장부의 revision에는 있었고 새 head에는 없는 파일(다른 PC가 지운 파일의 옛 사본)이 보류도 충돌도 아니게 되어 `config add` 없이 새 파일로 게시되었다: 지운 파일이 모든 PC에 되살아난다. P1-003A의 장부에서 올라오는 PC는 반드시 이 길을 지난다(서명 v2 때문에 head가 새로 게시되어야 한다) | 고쳤다: 그런 파일은 보류한다. `TestADirectoryThatIsNotTheOneOfTheRecord`의 "and the scope has moved on" |
+| 11 | high | 대소문자를 구분하지 않는 file system에서 revision의 directory(`claude/`)와 철자만 다른 directory(`Claude/`)가 PC에 있으면, Worker가 revision의 파일을 그 directory를 거쳐 썼다. 다음 look에 그 파일은 "`claude/a.json`은 없고 `Claude/a.json`이라는 새 파일"로 보여 **삭제가 게시**되었다(아무도 지우지 않았다) | 고쳤다: 다른 철자의 directory를 거쳐서는 쓰지 않는다(놓지 못한 것으로 적는다). ADR-016 결정 6, 한계 15번. `TestADirectoryUnderAnotherSpelling` |
+| 12 | low | `resolve --theirs`와 `diff`가 철자를 확인하지 않아, 다른 철자로 있는 사용자의 파일을 덮어쓸 수 있었다 | 고쳤다: 같은 확인을 한다 |
+| 13 | low | 끝나지 않은 적용의 되돌리기가 표식 확인보다 먼저다: directory가 바뀌어 있으면 거기서 revision과 같은 내용인 파일이 한 번 치워졌다가 다시 써진다 | 고치지 않았다(잃는 것이 없다). ADR-016 한계 18번 |
+| 14 | low | 표식을 읽다가 난 모든 오류를 "표식 없음"으로 보았다: 잠깐의 I/O 오류에 보류·충돌의 기억을 지운다(안전한 쪽이지만 기억을 잃는다) | 고쳤다: 없음·권한 없음만 "표식 없음"이고, 다른 오류는 그 look을 그만둔다. 이 오류 경로를 일으키는 test는 없다 |
+| 15 | low | 대소문자를 구분하는 file system에서 새 파일 둘이 서로, 그리고 revision의 directory와 철자만 다르면(`A/b`, `a/B`, revision에 `a/…`) 둘 다 빠진다(하나는 올릴 수 있었다) | 고치지 않았다: 덜 올리는 쪽이고 `config status`에 이유가 보인다 |
+
+고치면서 하나를 더 찾았다: directory 이름을 revision과 맞추면 그 안의 보류 파일이 "새 이름의 새 파일"이 되어 게시되었다. 보류는 바뀐 철자로 이어지게 했다(같은 test의 두 번째 사례).
+
+#### 세 번째 리뷰 (두 번째를 고친 diff만)
+`39f0c46..bcb1164`의 제품 code 150줄쯤을 같은 방식으로 읽혔다. **독립 리뷰가 아니다.** high·medium은 없었고 low 3건이다(셋 다 아무것도 게시하지 않는 쪽).
+
+| # | 심각도 | 결함 | 처리 |
+|---|---|---|---|
+| 16 | low | directory의 철자를 바꾸고 그 안의 revision 파일을 지웠는데, 그 삭제가 게시되기 전에 새 head가 오면 삭제가 잊힌다(파일은 "놓지 못한 것"이 되고, directory 이름을 되돌리면 다시 써진다) | 고치지 않았다. ADR-016 한계 15번에 적었다 |
+| 17 | low | 표식을 공용 scope의 directory에서도 읽었다(거기에는 표식이 없다): 그 이름의 파일이 I/O 오류를 내면 공용 scope를 따르지 못한다 | 고쳤다(`d-final`): 개인 scope에서만 읽는다 |
+| 18 | low | directory의 철자를 바꾼 사이에 새 head가 그 안의 파일을 고치면, 이름을 되돌렸을 때 고치지 않은 파일이 충돌로 보인다(이번 diff 이전부터) | 고치지 않았다. 한계 15번에 적었다 |
+
+reviewer가 결함이 없다고 적은 곳: 공용 scope와 `settle`, `recover`·`undo`, 철자 목록의 cache(쓰는 동안에는 쓰지 않는다), 없는 윗 directory, 대소문자를 구분하는 file system(`way`가 틀리게 답하지 않는다), 남은 쓰는 길(`merge`, `place`, `put`, `resolve --theirs`), 이름을 맞춘 뒤의 써 넣기, 보류로 넘긴 파일, `EqualFold`로 잇는 보류.
+
+첫 리뷰에서 reviewer가 결함을 찾지 못했다고 적은 곳: 서버의 권한 확인과 migration 00008의 정책, 요청 기록(같은 commit의 재전송), `PublishConfig`의 자원과 동시성, `ReportConfig`의 검증, 명령의 경로·link·git 인자, Worker가 손으로 만드는 Git 객체(tree의 순서, mode, bundle header), 3-way 판단·merge·undo·recover(2·3번 말고는).
 
 ### 구현하면서 찾은 것
 - **ADR-015가 P1-003B로 미룬 것이 빠져 있었다**: scope의 종류가 서명에 없었다(ADR-015 한계 6번, threat model 열린 위험 29번). 서명 text v2로 넣었다(ADR-016 결정 10). v1은 받지 않는다.
@@ -100,7 +125,7 @@ Debian 13(arm64), git 2.47.3, uid 1000. macOS에서 `GOOS=linux`로 만든 test 
 @@LEAKSDETAIL@@
 
 ## 하지 않은 것
-- **독립 리뷰.** reviewer agent는 같은 세션의 것이다. reviewer가 찾은 것을 고친 뒤의 code(`b7927ca..`)는 다시 리뷰받지 않았다: test, 변형 검사, smoke로만 확인했다.
+- **독립 리뷰.** reviewer agent 둘은 같은 세션의 것이다. 리뷰를 두 번 했고 두 번 다 high가 나왔다(3건, 2건: 모두 "아무도 지우거나 만들지 않은 것을 게시하는" 길). 리뷰를 세 번 했고 앞의 두 번은 high가 나왔다(3건, 2건: 모두 "아무도 지우거나 만들지 않은 것을 게시하는" 길). 세 번째(두 번째를 고친 diff만)는 low뿐이었다. 셋 다 code를 읽은 것이고 test를 돌리지 않았다. 이 영역(대소문자를 구분하지 않는 file system, directory가 바뀌는 경우)에 남은 결함이 없다는 근거로는 약하다.
 - **실제 두 PC.** smoke는 한 PC에서 directory를 나눈 Worker 셋이다. 두 번째 macOS PC에서의 실행은 사용자가 해야 한다.
 - 실제 Keychain(물어보기 전에는 건드리지 않는다), 실제 홈 directory, 실제 Runtime 설정(P2).
 - Linux host에서의 실제 binary smoke, Windows.
