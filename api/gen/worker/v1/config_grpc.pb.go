@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkerConfig_ListConfig_FullMethodName   = "/engineering.worker.v1.WorkerConfig/ListConfig"
-	WorkerConfig_FetchConfig_FullMethodName  = "/engineering.worker.v1.WorkerConfig/FetchConfig"
-	WorkerConfig_ReportConfig_FullMethodName = "/engineering.worker.v1.WorkerConfig/ReportConfig"
+	WorkerConfig_ListConfig_FullMethodName    = "/engineering.worker.v1.WorkerConfig/ListConfig"
+	WorkerConfig_FetchConfig_FullMethodName   = "/engineering.worker.v1.WorkerConfig/FetchConfig"
+	WorkerConfig_ReportConfig_FullMethodName  = "/engineering.worker.v1.WorkerConfig/ReportConfig"
+	WorkerConfig_PublishConfig_FullMethodName = "/engineering.worker.v1.WorkerConfig/PublishConfig"
 )
 
 // WorkerConfigClient is the client API for WorkerConfig service.
@@ -29,11 +30,12 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015). It is served by the gateway listener and authenticated by the
-// same mTLS as WorkerGateway. A Worker sees what its owner sees: the owner's
-// own scope and the scope of the tenant. The server takes the Worker's
-// identity from its certificate, checks the certificate against the
-// registry at every call and never trusts the values in Scope.
+// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// the gateway listener and authenticated by the same mTLS as WorkerGateway.
+// A Worker sees what its owner sees: the owner's own scope and the scope of
+// the tenant. It writes to the owner's own scope only. The server takes the
+// Worker's identity from its certificate, checks the certificate against
+// the registry at every call and never trusts the values in Scope.
 type WorkerConfigClient interface {
 	// ListConfig returns the scopes the Worker follows with the newest
 	// revision of each, and the keys revisions are signed with.
@@ -44,6 +46,11 @@ type WorkerConfigClient interface {
 	FetchConfig(ctx context.Context, in *FetchConfigRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[FetchConfigResponse], error)
 	// ReportConfig records where the Worker stands on one scope.
 	ReportConfig(ctx context.Context, in *ReportConfigRequest, opts ...grpc.CallOption) (*ReportConfigResponse, error)
+	// PublishConfig makes a commit the Worker built the next revision of its
+	// owner's own scope, if the scope's head is still the revision the
+	// commit was built on. The commit comes as a Git bundle (ADR-014) and is
+	// checked by the rules every upload is checked by.
+	PublishConfig(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[PublishConfigRequest, PublishConfigResponse], error)
 }
 
 type workerConfigClient struct {
@@ -93,16 +100,30 @@ func (c *workerConfigClient) ReportConfig(ctx context.Context, in *ReportConfigR
 	return out, nil
 }
 
+func (c *workerConfigClient) PublishConfig(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[PublishConfigRequest, PublishConfigResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &WorkerConfig_ServiceDesc.Streams[1], WorkerConfig_PublishConfig_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[PublishConfigRequest, PublishConfigResponse]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type WorkerConfig_PublishConfigClient = grpc.ClientStreamingClient[PublishConfigRequest, PublishConfigResponse]
+
 // WorkerConfigServer is the server API for WorkerConfig service.
 // All implementations must embed UnimplementedWorkerConfigServer
 // for forward compatibility.
 //
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015). It is served by the gateway listener and authenticated by the
-// same mTLS as WorkerGateway. A Worker sees what its owner sees: the owner's
-// own scope and the scope of the tenant. The server takes the Worker's
-// identity from its certificate, checks the certificate against the
-// registry at every call and never trusts the values in Scope.
+// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// the gateway listener and authenticated by the same mTLS as WorkerGateway.
+// A Worker sees what its owner sees: the owner's own scope and the scope of
+// the tenant. It writes to the owner's own scope only. The server takes the
+// Worker's identity from its certificate, checks the certificate against
+// the registry at every call and never trusts the values in Scope.
 type WorkerConfigServer interface {
 	// ListConfig returns the scopes the Worker follows with the newest
 	// revision of each, and the keys revisions are signed with.
@@ -113,6 +134,11 @@ type WorkerConfigServer interface {
 	FetchConfig(*FetchConfigRequest, grpc.ServerStreamingServer[FetchConfigResponse]) error
 	// ReportConfig records where the Worker stands on one scope.
 	ReportConfig(context.Context, *ReportConfigRequest) (*ReportConfigResponse, error)
+	// PublishConfig makes a commit the Worker built the next revision of its
+	// owner's own scope, if the scope's head is still the revision the
+	// commit was built on. The commit comes as a Git bundle (ADR-014) and is
+	// checked by the rules every upload is checked by.
+	PublishConfig(grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]) error
 	mustEmbedUnimplementedWorkerConfigServer()
 }
 
@@ -131,6 +157,9 @@ func (UnimplementedWorkerConfigServer) FetchConfig(*FetchConfigRequest, grpc.Ser
 }
 func (UnimplementedWorkerConfigServer) ReportConfig(context.Context, *ReportConfigRequest) (*ReportConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportConfig not implemented")
+}
+func (UnimplementedWorkerConfigServer) PublishConfig(grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]) error {
+	return status.Error(codes.Unimplemented, "method PublishConfig not implemented")
 }
 func (UnimplementedWorkerConfigServer) mustEmbedUnimplementedWorkerConfigServer() {}
 func (UnimplementedWorkerConfigServer) testEmbeddedByValue()                      {}
@@ -200,6 +229,13 @@ func _WorkerConfig_ReportConfig_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerConfig_PublishConfig_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(WorkerConfigServer).PublishConfig(&grpc.GenericServerStream[PublishConfigRequest, PublishConfigResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type WorkerConfig_PublishConfigServer = grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]
+
 // WorkerConfig_ServiceDesc is the grpc.ServiceDesc for WorkerConfig service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -221,6 +257,11 @@ var WorkerConfig_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "FetchConfig",
 			Handler:       _WorkerConfig_FetchConfig_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "PublishConfig",
+			Handler:       _WorkerConfig_PublishConfig_Handler,
+			ClientStreams: true,
 		},
 	},
 	Metadata: "engineering/worker/v1/config.proto",

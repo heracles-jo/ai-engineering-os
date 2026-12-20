@@ -141,20 +141,41 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	// The list of Workers carries what each says of the configuration,
 	// applied and refused, and that too is as the contract has it.
 	states := do(router, request{method: http.MethodGet, path: "/v1/workers", cookie: cookie})
-	if !strings.Contains(states.Body.String(), `"reasonCode":"signature.invalid"`) || !strings.Contains(states.Body.String(), `"appliedSeq":2`) {
+	if !strings.Contains(states.Body.String(), `"reasonCode":"signature.invalid"`) || !strings.Contains(states.Body.String(), `"appliedSeq":2`) ||
+		!strings.Contains(states.Body.String(), `"conflictCount":60`) || !strings.Contains(states.Body.String(), `"path":"claude/settings.json"`) {
 		t.Fatalf("the list of Workers carries no configuration state: %s", states.Body)
 	}
 	if err := validate(t, compiler, "WorkerList", states.Body.Bytes()); err != nil {
 		t.Errorf("a Worker with configuration states does not match WorkerList: %v\n%s", err, states.Body)
 	}
+	const counts = `,"pendingCount":0,"conflictCount":0,"unsyncedCount":0`
+	sum := strings.Repeat("ab", 32)
+	state := func(fields string) string {
+		return `{"scopeId":"` + testScopeID + `","kind":"user",` + fields + `,"reportedAt":"2026-12-20T09:00:00Z"}`
+	}
+	conflict := func(path, mine string) string {
+		return `{"path":"` + path + `","baseSha256":"","mineSha256":"` + mine + `","theirsSha256":""}`
+	}
 	for name, bad := range map[string]string{
-		"a status the contract does not have": `{"scopeId":"` + testScopeID + `","kind":"user","status":"pending","driftCount":0,"reportedAt":"2026-12-20T09:00:00Z"}`,
-		"a reason that is not a code":         `{"scopeId":"` + testScopeID + `","kind":"user","status":"failed","reasonCode":"open /home/alice/x: denied","driftCount":0,"reportedAt":"2026-12-20T09:00:00Z"}`,
-		"no count of changed files":           `{"scopeId":"` + testScopeID + `","kind":"user","status":"applied","reportedAt":"2026-12-20T09:00:00Z"}`,
+		"a status the contract does not have": state(`"status":"pending","driftCount":0` + counts),
+		"a reason that is not a code":         state(`"status":"failed","reasonCode":"open /home/alice/x: denied","driftCount":0` + counts),
+		"no count of changed files":           state(`"status":"applied"` + counts),
+		"no count of waiting changes":         state(`"status":"applied","driftCount":0,"conflictCount":0,"unsyncedCount":0`),
+		"no count of conflicts":               state(`"status":"applied","driftCount":0,"pendingCount":0,"unsyncedCount":0`),
+		"no count of files not sent":          state(`"status":"applied","driftCount":0,"pendingCount":0,"conflictCount":0`),
+		"a conflict at a path of a PC":        state(`"status":"applied","driftCount":0` + counts + `,"conflicts":[` + conflict("/home/alice/x.md", sum) + `]`),
+		"a conflict whose hash is content":    state(`"status":"applied","driftCount":0` + counts + `,"conflicts":[` + conflict("a.md", "the content itself") + `]`),
+		"more conflicts than a state lists":   state(`"status":"applied","driftCount":0` + counts + `,"conflicts":[` + strings.Repeat(conflict("a.md", sum)+",", 50) + conflict("a.md", sum) + `]`),
 	} {
 		if err := validate(t, compiler, "WorkerConfigState", []byte(bad)); err == nil {
 			t.Errorf("the contract accepts %s", name)
 		}
+	}
+	// The same state with nothing wrong is one the contract has, so each
+	// refusal above is of what the case names.
+	good := state(`"status":"applied","driftCount":0` + counts + `,"conflicts":[` + conflict("a/b.md", sum) + `]`)
+	if err := validate(t, compiler, "WorkerConfigState", []byte(good)); err != nil {
+		t.Errorf("a state with a conflict does not match the contract: %v", err)
 	}
 	for name, failure := range map[string]error{
 		"403": authz.ErrForbidden, "404": tenant.ErrNotFound, "409 name": tenant.ErrNameTaken, "409 key": tenant.ErrKeyReused,

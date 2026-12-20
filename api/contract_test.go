@@ -543,7 +543,10 @@ func workerProtos(t *testing.T) []string {
 // cannot send a revision or any content over this service: the only bytes
 // it receives are a pack, and the only bytes in the whole file besides are
 // a signature and a public key.
-func TestWorkerConfigIsReadAndReport(t *testing.T) {
+// What a Worker may ask of the configuration store: read, say where it
+// stands, and send one commit to become the next revision of its owner's
+// own scope (ADR-016). Nothing else is added without this test changing.
+func TestWorkerConfigOperations(t *testing.T) {
 	proto, err := os.ReadFile("protobuf/engineering/worker/v1/config.proto")
 	if err != nil {
 		t.Fatal(err)
@@ -551,33 +554,46 @@ func TestWorkerConfigIsReadAndReport(t *testing.T) {
 	rpc := regexp.MustCompile(`(?m)^\s*rpc\s+(\w+)\((stream\s+)?(\w+)\)\s+returns\s+\((stream\s+)?(\w+)\)`)
 	got := map[string]string{}
 	for _, m := range rpc.FindAllSubmatch(proto, -1) {
-		if len(m[2]) > 0 {
-			t.Errorf("%s takes a stream from the Worker", m[1])
-		}
-		got[string(m[1])] = string(m[3]) + " -> " + string(m[4]) + string(m[5])
+		got[string(m[1])] = string(m[2]) + string(m[3]) + " -> " + string(m[4]) + string(m[5])
 	}
+	// One operation takes a stream from the Worker: the bundle of a
+	// commit, in pieces.
 	want := map[string]string{
-		"ListConfig":   "ListConfigRequest -> ListConfigResponse",
-		"FetchConfig":  "FetchConfigRequest -> stream FetchConfigResponse",
-		"ReportConfig": "ReportConfigRequest -> ReportConfigResponse",
+		"ListConfig":    "ListConfigRequest -> ListConfigResponse",
+		"FetchConfig":   "FetchConfigRequest -> stream FetchConfigResponse",
+		"ReportConfig":  "ReportConfigRequest -> ReportConfigResponse",
+		"PublishConfig": "stream PublishConfigRequest -> PublishConfigResponse",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("WorkerConfig = %v\nwant         %v", got, want)
 	}
+	// A message without fields is written on one line and has no line
+	// that closes it: left in, it would be read as holding the fields of
+	// the message after it.
+	bodies := regexp.MustCompile(`(?m)^message\s+\w+\s*\{\}\s*$`).ReplaceAll(proto, nil)
 	message := regexp.MustCompile(`(?ms)^message\s+(\w+)\s*\{(.*?)^\}`)
 	bytesField := regexp.MustCompile(`(?m)^\s*bytes\s+(\w+)\s*=`)
 	holds := map[string]bool{}
-	for _, m := range message.FindAllSubmatch(proto, -1) {
+	for _, m := range message.FindAllSubmatch(bodies, -1) {
 		for _, f := range bytesField.FindAllSubmatch(m[2], -1) {
 			holds[string(m[1])+"."+string(f[1])] = true
 		}
 		// Every request names the Worker's scope, which the gateway
-		// holds against the certificate.
-		if name := string(m[1]); strings.HasSuffix(name, "Request") && !bytes.Contains(m[2], []byte("Scope scope = 1;")) {
+		// holds against the certificate. A publication names it in the
+		// message it begins with.
+		name := string(m[1])
+		carries := "Scope scope = 1;"
+		if name == "PublishConfigRequest" {
+			carries = "PublishConfigStart start = 1;"
+		}
+		if (strings.HasSuffix(name, "Request") || name == "PublishConfigStart") && !bytes.Contains(m[2], []byte(carries)) {
 			t.Errorf("%s does not carry the Worker's scope as field 1", name)
 		}
 	}
-	wantBytes := map[string]bool{"ConfigRevision.signature": true, "ConfigSigningKey.public_key": true, "FetchConfigResponse.pack": true}
+	wantBytes := map[string]bool{
+		"ConfigRevision.signature": true, "ConfigSigningKey.public_key": true, "FetchConfigResponse.pack": true,
+		"PublishConfigRequest.bundle": true,
+	}
 	if !reflect.DeepEqual(holds, wantBytes) {
 		t.Fatalf("bytes fields = %v, want %v", holds, wantBytes)
 	}

@@ -23,7 +23,25 @@ type ScopeStatus struct {
 	// RefusedReason names the rule the newest revision was refused for,
 	// "" when it was not.
 	RefusedReason string
+
+	// Of the owner's own scope, as of the Worker's last look.
+
+	// Pending is how many changes of this PC wait to be published.
+	Pending int
+	// Conflicts are the files changed here and in the scope, by path.
+	Conflicts []Conflict
+	// Unsynced are the files that are not sent, by path, with the rule
+	// each breaks; "held" is a file that was here before the Worker
+	// kept a record and was not added.
+	Unsynced map[string]string
+	// ProposalRefused names the rule the changes as a whole were refused
+	// for by the Control Plane, "" when they were not.
+	ProposalRefused string
 }
+
+// Held is why a file that was in the directory before the Worker kept a
+// record of it is not sent.
+const Held = whyHeld
 
 // ReadStatus reads the records under the Worker's state directory. It
 // asks nothing of the Control Plane and looks at no file of the directory
@@ -53,6 +71,12 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		st := ScopeStatus{ScopeID: l.ScopeID, Name: kindDirs[l.Kind], Seq: l.Seq, Files: len(l.Files), Drift: l.Drift}
 		if l.Refused != nil {
 			st.RefusedReason = l.Refused.Reason
+		}
+		if l.Kind == "user" {
+			st.Pending, st.Conflicts, st.Unsynced = l.Pending, l.conflicts(), l.Why
+			if l.RefusedProposal != nil {
+				st.ProposalRefused = l.RefusedProposal.Rule
+			}
 		}
 		out = append(out, st)
 	}

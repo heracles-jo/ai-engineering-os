@@ -7,11 +7,12 @@ import "engineering/worker/v1/worker.proto";
 option go_package = "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1";
 
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015). It is served by the gateway listener and authenticated by the
-// same mTLS as WorkerGateway. A Worker sees what its owner sees: the owner's
-// own scope and the scope of the tenant. The server takes the Worker's
-// identity from its certificate, checks the certificate against the
-// registry at every call and never trusts the values in Scope.
+// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// the gateway listener and authenticated by the same mTLS as WorkerGateway.
+// A Worker sees what its owner sees: the owner's own scope and the scope of
+// the tenant. It writes to the owner's own scope only. The server takes the
+// Worker's identity from its certificate, checks the certificate against
+// the registry at every call and never trusts the values in Scope.
 service WorkerConfig {
   // ListConfig returns the scopes the Worker follows with the newest
   // revision of each, and the keys revisions are signed with.
@@ -22,6 +23,11 @@ service WorkerConfig {
   rpc FetchConfig(FetchConfigRequest) returns (stream FetchConfigResponse);
   // ReportConfig records where the Worker stands on one scope.
   rpc ReportConfig(ReportConfigRequest) returns (ReportConfigResponse);
+  // PublishConfig makes a commit the Worker built the next revision of its
+  // owner's own scope, if the scope's head is still the revision the
+  // commit was built on. The commit comes as a Git bundle (ADR-014) and is
+  // checked by the rules every upload is checked by.
+  rpc PublishConfig(stream PublishConfigRequest) returns (PublishConfigResponse);
 }
 
 // ConfigRevision is a revision as the Control Plane signed it. The signed
@@ -93,6 +99,71 @@ message ReportConfigRequest {
   // How many files of the revision differ in the directory because they
   // were changed there. The Worker leaves them as they are.
   uint32 drift_count = 7;
+  // How many changes of the directory wait to be published.
+  uint32 pending_count = 8;
+  // How many files were changed both here and in the scope in ways that
+  // do not merge. conflicts lists them, the first 50 by path.
+  uint32 conflict_count = 9;
+  // How many files of the directory are not sent: held until their owner
+  // adds them, or against a rule.
+  uint32 unsynced_count = 10;
+  repeated ConfigConflict conflicts = 11;
+}
+
+// ConfigConflict is one file that was changed on the Worker's PC and in
+// the scope in ways that do not merge. Each hash is the SHA-256 of a
+// content in hex, empty where there is no file. No content is reported.
+message ConfigConflict {
+  string path = 1;
+  // What the file was when both sides started from it.
+  string base_sha256 = 2;
+  // What the Worker's directory holds.
+  string mine_sha256 = 3;
+  // What the applied revision holds.
+  string theirs_sha256 = 4;
 }
 
 message ReportConfigResponse {}
+
+// PublishConfigRequest is start in the first message of a call and the
+// next piece of the bundle in every one after it.
+message PublishConfigRequest {
+  PublishConfigStart start = 1;
+  bytes bundle = 2;
+}
+
+message PublishConfigStart {
+  Scope scope = 1;
+  string scope_id = 2;
+  // The revision the commit is built on. Empty when the scope is expected
+  // to have no revision.
+  string expected_parent_id = 3;
+}
+
+// PublishConfigResponse says what became of the commit.
+message PublishConfigResponse {
+  oneof outcome {
+    // The commit is this revision now.
+    ConfigRevision revision = 1;
+    // The scope's head is not the revision the commit was built on.
+    // Nothing was published.
+    ConfigParentMismatch parent_mismatch = 2;
+    // The commit breaks the rules. Nothing of it was kept.
+    ConfigRejection rejected = 3;
+  }
+}
+
+message ConfigParentMismatch {}
+
+message ConfigRejection {
+  repeated ConfigViolation violations = 1;
+}
+
+// ConfigViolation is one rule a commit breaks and where. path is empty
+// when the rule is about the commit as a whole. The content that broke the
+// rule is never repeated.
+message ConfigViolation {
+  string rule = 1;
+  string path = 2;
+  uint32 line = 3;
+}

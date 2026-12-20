@@ -237,7 +237,11 @@ func TestConnectRefusesWhatTheRegistryRefuses(t *testing.T) {
 	h := start(t, nil)
 	h.reg.set(func(f *fakeRegistry) { f.verifyErr = rejected("it is revoked") })
 	s := h.worker()
-	send(t, s, hello(workerproto.Version))
+	// The gateway refuses before it reads anything. A Hello that is
+	// sent after the refusal has arrived is not sent at all (Send says
+	// EOF): which comes first is a matter of timing, and how the stream
+	// ended is what Recv says.
+	_ = s.Send(hello(workerproto.Version))
 	if msg := wantEnd(t, s, codes.Unauthenticated); strings.Contains(msg, "revoked") {
 		t.Errorf("the Worker was told why: %q", msg)
 	}
@@ -249,7 +253,7 @@ func TestConnectRefusesWhatTheRegistryRefuses(t *testing.T) {
 	// again. It still gets no stream.
 	h.reg.set(func(f *fakeRegistry) { f.verifyErr = errors.New("connection refused to 10.0.0.5") })
 	s = h.worker()
-	send(t, s, hello(workerproto.Version))
+	_ = s.Send(hello(workerproto.Version))
 	if msg := wantEnd(t, s, codes.Unavailable); strings.Contains(msg, "10.0.0.5") {
 		t.Errorf("the Worker was shown an internal error: %q", msg)
 	}

@@ -124,7 +124,11 @@ func TestListWorkersShowsConfiguration(t *testing.T) {
 	var list workerList
 	decodeBody(t, rec.Body.Bytes(), &list)
 	want := []workerConfigView{
-		{ScopeID: testScopeID, Kind: "user", Status: "applied", AppliedRevisionID: testRevisionID, AppliedSeq: 2, DriftCount: 3, ReportedAt: configAt},
+		{ScopeID: testScopeID, Kind: "user", Status: "applied", AppliedRevisionID: testRevisionID, AppliedSeq: 2, DriftCount: 3, ReportedAt: configAt,
+			PendingCount: 2, ConflictCount: 60, UnsyncedCount: 1, Conflicts: []workerConflictView{
+				{Path: "claude/settings.json", Base: strings.Repeat("1", 64), Mine: strings.Repeat("2", 64), Theirs: strings.Repeat("3", 64)},
+				{Path: "gone.md", Base: strings.Repeat("1", 64), Mine: strings.Repeat("2", 64)},
+			}},
 		{ScopeID: tenant.FormatID(tenant.ID{0xc4}), Kind: "tenant", Status: "failed", FailedRevisionID: testParentID, ReasonCode: "signature.invalid", ReportedAt: configAt},
 	}
 	if len(list.Items) != 1 || !reflect.DeepEqual(list.Items[0].Config, want) {
@@ -142,6 +146,12 @@ func TestListWorkersShowsConfiguration(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `"reportedAt":"2026-12-20T09:00:00Z"`) || strings.Contains(body, "null") ||
 		strings.Count(body, `"appliedRevisionId"`) != 1 || strings.Count(body, `"driftCount":0`) != 1 {
+		t.Fatalf("body = %s", body)
+	}
+	// The counts are always there; the list of conflicts only where
+	// there is one, and a side that has no file is "", not left out.
+	if strings.Count(body, `"pendingCount"`) != 2 || strings.Count(body, `"conflictCount":0`) != 1 || strings.Count(body, `"unsyncedCount"`) != 2 ||
+		strings.Count(body, `"conflicts"`) != 1 || !strings.Contains(body, `"path":"gone.md","baseSha256":"`+strings.Repeat("1", 64)+`","mineSha256":"`+strings.Repeat("2", 64)+`","theirsSha256":""`) {
 		t.Fatalf("body = %s", body)
 	}
 

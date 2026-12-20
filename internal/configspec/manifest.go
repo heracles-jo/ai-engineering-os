@@ -106,14 +106,24 @@ func exactNames(dec *json.Decoder, depth int) bool {
 // bytes to commit at ManifestPath, and its hash. It is what a client does;
 // the control plane only ever checks a manifest.
 func BuildManifest(files map[string][]byte) (raw []byte, hash [32]byte) {
+	sums := make(map[string]string, len(files))
+	for path, content := range files {
+		sum := sha256.Sum256(content)
+		sums[path] = hex.EncodeToString(sum[:])
+	}
+	return BuildManifestOfSums(sums)
+}
+
+// BuildManifestOfSums is BuildManifest for files that are known by the
+// SHA-256 of their content, in hex.
+func BuildManifestOfSums(sums map[string]string) (raw []byte, hash [32]byte) {
 	m := Manifest{SchemaVersion: ManifestSchema, PolicyVersion: PolicyVersion, Entries: []ManifestEntry{}}
-	paths := make([]string, 0, len(files))
-	for path := range files {
+	paths := make([]string, 0, len(sums))
+	for path := range sums {
 		paths = append(paths, path)
 	}
 	for _, path := range sortedUnique(paths) {
-		sum := sha256.Sum256(files[path])
-		m.Entries = append(m.Entries, ManifestEntry{Path: path, SHA256: hex.EncodeToString(sum[:]), Type: EntryTypeFile, Mode: EntryModeFile})
+		m.Entries = append(m.Entries, ManifestEntry{Path: path, SHA256: sums[path], Type: EntryTypeFile, Mode: EntryModeFile})
 	}
 	raw, _ = json.MarshalIndent(m, "", "  ")
 	raw = append(raw, '\n')

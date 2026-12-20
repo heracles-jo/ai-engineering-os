@@ -1,10 +1,13 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -36,6 +40,10 @@ type configStore struct {
 	states  []configrepo.WorkerState
 	// by is the certificate each state came with, in the same order.
 	by [][32]byte
+	// publications are the commits Workers sent that became revisions.
+	publications []string
+	// refuse, when set, is what a publication is answered with.
+	refuse error
 }
 
 func newConfigStore(t *testing.T) *configStore {
@@ -67,7 +75,7 @@ func (c *configStore) publish(kind string, files map[string]string) configrepo.R
 		commit, hash := c.author.Commit(parent, files)
 		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
 		rev.Signature = c.author.Sign(configspec.Record{
-			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), RevisionID: tenant.FormatID(rev.ID),
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), Kind: sc.Kind, RevisionID: tenant.FormatID(rev.ID),
 			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 		})
 		c.packs[commit] = c.author.Pack(commit)
@@ -108,6 +116,62 @@ func (c *configStore) WorkerPack(_ context.Context, p configrepo.WorkerPeer, _ t
 		return nil, configrepo.ErrUnknownCommit
 	}
 	return pack, nil
+}
+
+// WorkerPublish takes a bundle as the store does, as far as a Worker can
+// tell: on the head of the owner's own scope, or not at all. The rules a
+// commit is checked against are the store's and are tested there.
+func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.peers[p] = true
+	raw, err := io.ReadAll(bundle)
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	if c.refuse != nil {
+		return configrepo.Revision{}, c.refuse
+	}
+	for i := range c.scopes {
+		sc := &c.scopes[i]
+		if sc.ID != scopeID {
+			continue
+		}
+		if sc.Kind != configrepo.KindUser {
+			return configrepo.Revision{}, authz.ErrForbidden
+		}
+		rev := configrepo.Revision{TenantID: testTenant, ScopeID: sc.ID, Seq: 1, PolicyVersion: configspec.PolicyVersion, KeyID: c.author.KeyID}
+		var head tenant.ID
+		if sc.Head != nil {
+			head, rev.Seq, rev.ParentID = sc.Head.ID, sc.Head.Seq+1, sc.Head.ID
+		}
+		if head != parent {
+			return configrepo.Revision{}, configrepo.ErrParentMismatch
+		}
+		header, _, _ := bytes.Cut(raw, []byte("\n\n"))
+		lines := strings.Split(string(header), "\n")
+		commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
+		file := filepath.Join(c.t.TempDir(), "sent.bundle")
+		if err := os.WriteFile(file, raw, 0o600); err != nil {
+			return configrepo.Revision{}, err
+		}
+		c.author.Git(nil, "bundle", "unbundle", file)
+		c.author.Git(nil, "fsck", "--strict", "--no-dangling", commit)
+		manifest := c.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
+		hash := sha256.Sum256([]byte(manifest + "\n"))
+		c.n++
+		rev.ID = tenant.ID{0xb2, 15: byte(c.n)}
+		rev.GitCommit, rev.ManifestHash = commit, hex.EncodeToString(hash[:])
+		rev.Signature = c.author.Sign(configspec.Record{
+			TenantID: tenant.FormatID(testTenant), ScopeID: tenant.FormatID(sc.ID), Kind: sc.Kind, RevisionID: tenant.FormatID(rev.ID),
+			Seq: rev.Seq, ParentID: tenant.FormatID(rev.ParentID), GitCommit: commit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
+		})
+		c.packs[commit] = c.author.Pack(commit)
+		c.publications = append(c.publications, commit)
+		sc.Head = &rev
+		return rev, nil
+	}
+	return configrepo.Revision{}, authz.ErrForbidden
 }
 
 func (c *configStore) ReportWorker(_ context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error {
@@ -220,22 +284,29 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	if len(fingerprints) != 2 {
 		t.Errorf("the store saw %d certificates for two Workers", len(fingerprints))
 	}
-	// A file changed on one PC stays changed there and is counted; the
-	// other PC is not touched by it.
-	if err := os.WriteFile(filepath.Join(laptop, "personal", "agents", "review.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
+	// A file of the shared scope changed on one PC stays changed there
+	// and is counted; it is published nowhere and the other PC is not
+	// touched by it.
+	if err := os.WriteFile(filepath.Join(laptop, "shared", "team.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == next.ScopeID && st.DriftCount == 1 }
+	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == ours.ScopeID && st.DriftCount == 1 }
 	waitFor(t, "the changed file to be reported", func() bool { return store.saidBy(changed) == 1 })
 	last := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":3}\n", "agents/review.md": "newer\n"})
 	waitFor(t, "the desktop to follow", holds(desktop, "personal/agents/review.md", "newer\n"))
-	waitFor(t, "the laptop to follow the rest", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
+	waitFor(t, "the laptop to follow", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
 	waitFor(t, "both reports of the last revision", applied(last))
 	if n := store.saidBy(changed); n != 1 {
 		t.Fatalf("%d Workers reported a changed file; one has one", n)
 	}
-	if !holds(laptop, "personal/agents/review.md", "edited on the laptop\n")() {
-		t.Fatal("the file changed on the laptop was replaced")
+	if !holds(laptop, "shared/team.md", "edited on the laptop\n")() || !holds(desktop, "shared/team.md", "v1\n")() {
+		t.Fatal("the file changed on the laptop was replaced, or reached the desktop")
+	}
+	store.mu.Lock()
+	sent := len(store.publications)
+	store.mu.Unlock()
+	if sent != 0 {
+		t.Fatalf("%d publications with nothing changed in the personal scope", sent)
 	}
 
 	// A Worker that is stopped stops following.
@@ -250,6 +321,116 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	if !holds(desktop, "personal/claude/settings.json", "{\"a\":3}\n")() {
 		t.Fatal("a stopped Worker applied a revision")
 	}
+}
+
+// AT-008: what is changed on one PC reaches the other through the real
+// gateway; a PC that was off while the same file changed elsewhere keeps
+// its own, says so, and publishes it once its owner chose it.
+func TestRunPublishesWhatWasChanged(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
+	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
+	laptopState, desktopState := p.enroll(), p.enroll()
+	// The gateway takes forty calls in ten seconds from a certificate. A
+	// Worker looks every fifteen seconds; one that looks as often as the
+	// other tests make it would be refused for most of this test.
+	followOptions := func(dir string) func(*RunOptions) {
+		return func(o *RunOptions) { o.SyncDir, o.SyncInterval = dir, 400*time.Millisecond }
+	}
+	first := start(t, laptopState, followOptions(laptop))
+	second := start(t, desktopState, followOptions(desktop))
+	// What the Workers said, when this fails: a wait that runs out says
+	// only what did not happen.
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the laptop's Worker:\n%s\nthe desktop's Worker:\n%s", first.logs, second.logs)
+			for name, at := range map[string][2]string{"the laptop": {laptop, laptopState}, "the desktop": {desktop, desktopState}} {
+				notes, err := os.ReadFile(filepath.Join(at[0], "personal", "notes.md"))
+				status, statusErr := configsync.ReadStatus(at[1])
+				t.Logf("%s: notes.md %q (%v); status %+v (%v)", name, notes, err, status, statusErr)
+			}
+		}
+	})
+	// Both have applied the first revision and said so. A file that
+	// appears says less: the Worker is still putting the others there,
+	// and what is written into the directory at that moment is lost to
+	// it (ADR-015, limit 8; ADR-016, limit 19).
+	waitFor(t, "both Workers to report the first revision", func() bool {
+		return store.saidBy(func(st configrepo.WorkerState) bool {
+			return st.ScopeID == base.ScopeID && st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+		}) == 2
+	})
+	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
+		if !holds(dir, "personal/gone.md", "v1\n")() {
+			t.Fatalf("%s reported the first revision without its files", name)
+		}
+	}
+	write := func(dir, rel, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	published := func() int {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return len(store.publications)
+	}
+
+	// Changed, added and removed on the laptop: the desktop follows. A
+	// bundle larger than one message of a Worker goes in pieces.
+	large := strings.Repeat("a line of a larger file\n", 6000)
+	write(laptop, "personal/notes.md", "edited on the laptop\n")
+	write(laptop, "personal/large.md", large)
+	if err := os.Remove(filepath.Join(laptop, "personal", "gone.md")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the desktop to get the change", holds(desktop, "personal/notes.md", "edited on the laptop\n"))
+	waitFor(t, "the desktop to get the new file", holds(desktop, "personal/large.md", large))
+	waitFor(t, "the desktop to lose the removed file", gone(desktop, "personal/gone.md"))
+	if n := published(); n != 1 {
+		t.Fatalf("%d publications for one set of changes", n)
+	}
+
+	// The desktop is off; the same line is changed on both.
+	second.stop()
+	write(desktop, "personal/notes.md", "edited on the desktop\n")
+	write(laptop, "personal/notes.md", "edited on the laptop again\n")
+	waitFor(t, "the laptop to publish", func() bool { return published() == 2 })
+	second = start(t, desktopState, followOptions(desktop))
+	conflict := func(st configrepo.WorkerState) bool {
+		return st.ConflictCount == 1 && len(st.Conflicts) == 1 && st.Conflicts[0].Path == "notes.md" &&
+			st.Conflicts[0].Mine != "" && st.Conflicts[0].Theirs != "" && st.Conflicts[0].Base != ""
+	}
+	waitFor(t, "the desktop to report the conflict", func() bool { return store.said(conflict) })
+	if !holds(desktop, "personal/notes.md", "edited on the desktop\n")() || !holds(laptop, "personal/notes.md", "edited on the laptop again\n")() {
+		t.Fatal("a file in conflict was replaced")
+	}
+	if n := published(); n != 2 {
+		t.Fatalf("a file in conflict was published: %d publications", n)
+	}
+
+	// Its owner keeps the desktop's: it is published, and the conflict is
+	// reported as over. The command runs while the Worker does.
+	if err := configsync.Resolve(ctx, desktopState, "notes.md", true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the laptop to get the desktop's file", holds(laptop, "personal/notes.md", "edited on the desktop\n"))
+	waitFor(t, "the conflict to be reported as over", func() bool {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		for i := len(store.states) - 1; i >= 0; i-- {
+			if st := store.states[i]; st.ScopeID == store.scopes[0].ID && st.ConflictCount > 0 {
+				return false
+			} else if st.ScopeID == store.scopes[0].ID && store.scopes[0].Head != nil && st.AppliedRevisionID == store.scopes[0].Head.ID {
+				return true
+			}
+		}
+		return false
+	})
+	first.stop()
+	second.stop()
 }
 
 // A Worker whose certificate is no longer accepted stops following with

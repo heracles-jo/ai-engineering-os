@@ -118,6 +118,9 @@ func rulesOrNil(err error) []string {
 
 // 비밀·기기 경로가 든 revision 거부, and every other rule of policy
 // version 1. Each case is one revision that breaks one rule.
+// longPath is a path of the greatest length the rules allow.
+var longPath = strings.Repeat(strings.Repeat("d", 99)+"/", 3) + strings.Repeat("f", 95) + ".toml"
+
 func TestReceiveRefuses(t *testing.T) {
 	secret := "token = \"" + fakeMarker + "0123456789\"\n"
 	with := func(extra map[string]string) map[string]string {
@@ -147,28 +150,30 @@ func TestReceiveRefuses(t *testing.T) {
 		path string
 		line int
 	}{
-		"a secret":                         {files: with(map[string]string{"codex/config.toml": "a = 1\n" + secret}), want: "secret.fake-token", path: "codex/config.toml", line: 2},
-		"a path of one machine (macOS)":    {files: with(map[string]string{"a.json": "{\"dir\": \"/Users/alice/work\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
-		"a path of one machine (Linux)":    {files: with(map[string]string{"a.toml": "x = 1\ndir = '/home/bob/'\n"}), want: "content.device_path", path: "a.toml", line: 2},
-		"a path of one machine (Windows)":  {files: with(map[string]string{"a.json": "{\"dir\": \"C:\\\\Users\\\\carol\\\\x\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
-		"a file that is not text":          {files: with(map[string]string{"a.bin": "a\x00b"}), want: "content.not_text", path: "a.bin"},
-		"a file that is not UTF-8":         {files: with(map[string]string{"a.txt": "caf\xe9\n"}), want: "content.not_text"},
-		"a hidden file":                    {files: with(map[string]string{".env": "A=1\n"}), want: "path.hidden", path: ".env"},
-		"a scanner configuration":          {files: with(map[string]string{".gitleaks.toml": "[allowlist]\n"}), want: "path.hidden"},
-		"a hidden directory":               {files: with(map[string]string{"x/.claude/settings.json": "{}\n"}), want: "path.hidden"},
-		"another file beside the manifest": {files: with(map[string]string{".aeos/extra.json": "{}\n"}), want: "path.hidden"},
-		"a name with a space":              {files: with(map[string]string{"my settings.json": "{}\n"}), want: "path.charset", path: "my?settings.json"},
-		"a name that is not ASCII":         {files: with(map[string]string{"설정.json": "{}\n"}), want: "path.charset"},
-		"a Windows device name":            {files: with(map[string]string{"x/NUL.txt": "x\n"}), want: "path.reserved"},
-		"a name that ends with a dot":      {files: with(map[string]string{"x/name.": "x\n"}), want: "path.reserved"},
-		"the Codex token file":             {files: with(map[string]string{"codex/auth.json": "{}\n"}), want: "path.secret_name", path: "codex/auth.json"},
-		"a private key by its name":        {files: with(map[string]string{"ssh/id_ed25519.pub": "x\n"}), want: "path.secret_name"},
-		"a key file by its extension":      {files: with(map[string]string{"tls/server.KEY": "x\n"}), want: "path.secret_name"},
-		"a session record":                 {files: with(map[string]string{"codex/sessions/2026/a.json": "{}\n"}), want: "path.session"},
-		"a history file":                   {files: with(map[string]string{"claude/history.jsonl": "{}\n"}), want: "path.session"},
-		"a path that is too deep":          {files: with(map[string]string{strings.Repeat("d/", maxDepth) + "f": "x\n"}), want: "path.depth"},
-		"a name that is too long":          {files: with(map[string]string{strings.Repeat("n", maxSegment+1): "x\n"}), want: "path.length"},
-		"a file that is too large":         {files: with(map[string]string{"big.txt": strings.Repeat("a", maxFileBytes+1)}), want: "file.too_large", path: "big.txt"},
+		"a secret": {files: with(map[string]string{"codex/config.toml": "a = 1\n" + secret}), want: "secret.fake-token", path: "codex/config.toml", line: 2},
+		// A Worker finds the file it is to leave out by the path.
+		"a secret, at a path as long as one may be": {files: with(map[string]string{longPath: secret}), want: "secret.fake-token", path: longPath, line: 1},
+		"a path of one machine (macOS)":             {files: with(map[string]string{"a.json": "{\"dir\": \"/Users/alice/work\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
+		"a path of one machine (Linux)":             {files: with(map[string]string{"a.toml": "x = 1\ndir = '/home/bob/'\n"}), want: "content.device_path", path: "a.toml", line: 2},
+		"a path of one machine (Windows)":           {files: with(map[string]string{"a.json": "{\"dir\": \"C:\\\\Users\\\\carol\\\\x\"}\n"}), want: "content.device_path", path: "a.json", line: 1},
+		"a file that is not text":                   {files: with(map[string]string{"a.bin": "a\x00b"}), want: "content.not_text", path: "a.bin"},
+		"a file that is not UTF-8":                  {files: with(map[string]string{"a.txt": "caf\xe9\n"}), want: "content.not_text"},
+		"a hidden file":                             {files: with(map[string]string{".env": "A=1\n"}), want: "path.hidden", path: ".env"},
+		"a scanner configuration":                   {files: with(map[string]string{".gitleaks.toml": "[allowlist]\n"}), want: "path.hidden"},
+		"a hidden directory":                        {files: with(map[string]string{"x/.claude/settings.json": "{}\n"}), want: "path.hidden"},
+		"another file beside the manifest":          {files: with(map[string]string{".aeos/extra.json": "{}\n"}), want: "path.hidden"},
+		"a name with a space":                       {files: with(map[string]string{"my settings.json": "{}\n"}), want: "path.charset", path: "my?settings.json"},
+		"a name that is not ASCII":                  {files: with(map[string]string{"설정.json": "{}\n"}), want: "path.charset"},
+		"a Windows device name":                     {files: with(map[string]string{"x/NUL.txt": "x\n"}), want: "path.reserved"},
+		"a name that ends with a dot":               {files: with(map[string]string{"x/name.": "x\n"}), want: "path.reserved"},
+		"the Codex token file":                      {files: with(map[string]string{"codex/auth.json": "{}\n"}), want: "path.secret_name", path: "codex/auth.json"},
+		"a private key by its name":                 {files: with(map[string]string{"ssh/id_ed25519.pub": "x\n"}), want: "path.secret_name"},
+		"a key file by its extension":               {files: with(map[string]string{"tls/server.KEY": "x\n"}), want: "path.secret_name"},
+		"a session record":                          {files: with(map[string]string{"codex/sessions/2026/a.json": "{}\n"}), want: "path.session"},
+		"a history file":                            {files: with(map[string]string{"claude/history.jsonl": "{}\n"}), want: "path.session"},
+		"a path that is too deep":                   {files: with(map[string]string{strings.Repeat("d/", maxDepth) + "f": "x\n"}), want: "path.depth"},
+		"a name that is too long":                   {files: with(map[string]string{strings.Repeat("n", maxSegment+1): "x\n"}), want: "path.length"},
+		"a file that is too large":                  {files: with(map[string]string{"big.txt": strings.Repeat("a", maxFileBytes+1)}), want: "file.too_large", path: "big.txt"},
 		"an executable file": {files: basic, setup: func(c *client) {
 			if err := os.Chmod(filepath.Join(c.dir, "shared", "notes.md"), 0o755); err != nil {
 				t.Fatal(err)

@@ -56,7 +56,8 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
 		e.wantFiles(map[string]string{"personal/notes.md": "-> " + file, "personal/other.md": "v1\n"})
-		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1})
+		// A link is not read either: it is not sent.
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 1})
 	})
 	t.Run("a link where a directory goes", func(t *testing.T) {
 		for name, inside := range map[string]bool{"to outside": false, "to another directory of the scope": true} {
@@ -76,7 +77,14 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 				head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "{}\n", "claude/deep/more.md": "x\n", "other.md": "v1\n"})
 				e.mustOnce()
 				wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
-				e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2})
+				// Not sent: the link, the two files of the revision
+				// behind it and, inside the scope, the file that was
+				// there before.
+				unsynced := 3
+				if inside {
+					unsynced = 4
+				}
+				e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2, Unsynced: unsynced})
 			})
 		}
 	})
@@ -99,7 +107,11 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "v2\n"})
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"settings.json": "v1\n", "gone.md": "v1\n"})
-		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1})
+		// Neither read as changed nor as removed: nothing is published.
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 2})
+		if len(e.plane.published) != 0 {
+			t.Fatal("what is behind a link was published")
+		}
 	})
 	t.Run("a file of the revision replaced by a link to its own content", func(t *testing.T) {
 		e := newEnv(t)
@@ -112,7 +124,7 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
 		e.wantFiles(map[string]string{"personal/notes.md": "v2\n", "personal/gone.md": "-> " + file})
-		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
 	})
 	t.Run("the staging directory is a link", func(t *testing.T) {
 		e := newEnv(t)
@@ -151,16 +163,16 @@ func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
 	if !e.crashAt("record", "") {
 		t.Fatal("the application did not stop where the test stops it")
 	}
-	if err := os.RemoveAll(e.path("personal/" + tmpDir)); err != nil {
+	if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
 		t.Fatal(err)
 	}
-	e.write("personal/mine/undo", "the user's own file\n")
-	e.write("personal/mine/0", "another\n")
-	link(t, "mine", e.path("personal/"+tmpDir))
+	e.write("shared/mine/undo", "the user's own file\n")
+	e.write("shared/mine/0", "another\n")
+	link(t, "mine", e.path("shared/"+tmpDir))
 	e.syncer = e.newSyncer()
-	e.personal.Head = first
+	e.shared.Head = first
 	e.mustOnce()
-	want := map[string]string{"personal/mine/undo": "the user's own file\n", "personal/mine/0": "another\n"}
+	want := map[string]string{"shared/mine/undo": "the user's own file\n", "shared/mine/0": "another\n"}
 	for path, content := range withFirst {
 		want[path] = content
 	}
@@ -185,7 +197,11 @@ func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(e.path("personal/notes.md"), 0o644); _ = os.Chmod(e.path("personal/d"), 0o755) })
 	second := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n", "other.md": "v2\n", "d/in.md": "v2\n"})
 	e.mustOnce()
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2})
+	// Not sent: the file, the directory and the file in it.
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2, Unsynced: 3})
+	if len(e.plane.published) != 0 {
+		t.Fatal("a file that cannot be read was published as removed")
+	}
 	if err := os.Chmod(e.path("personal/notes.md"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -204,5 +220,7 @@ func TestADirectoryWhereAFileGoes(t *testing.T) {
 	e.wantFiles(map[string]string{
 		"personal/notes.md/inner.md": "mine\n", "personal/dir": "a file where a directory goes\n", "personal/ok.md": "v1\n",
 	})
-	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2})
+	// Not sent: the two that are in the way, the file under one of them
+	// and the file of the revision under the other.
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 2, Unsynced: 4})
 }

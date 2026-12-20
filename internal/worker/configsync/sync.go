@@ -4,7 +4,13 @@
 // Plane's signature and the content against it, and applies it to a
 // directory of its own. An application is whole or undone, and a file that
 // was changed in the directory, or that the platform did not put there, is
-// never touched.
+// never overwritten.
+//
+// In the owner's own scope it also sends what was changed in the
+// directory (ADR-016): a file that was changed, added or removed there
+// becomes the next revision. Where the scope changed meanwhile, the two
+// are merged, or the file is recorded as a conflict and left for its owner
+// to decide.
 package configsync
 
 import (
@@ -18,7 +24,9 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -65,6 +73,38 @@ type Report struct {
 	FailedRevisionID string
 	Reason           string
 	Drift            int
+	// Of the owner's own scope (ADR-016): how many changes wait to be
+	// published, how many files are not sent, and the files that
+	// conflict, sorted by path.
+	Pending   int
+	Unsynced  int
+	Conflicts []Conflict
+}
+
+// Conflict is one file that was changed here and in the scope in ways
+// that do not merge. Each of the three is the SHA-256 of a content in
+// hex, "" where there is no file.
+type Conflict struct {
+	Path   string
+	Base   string
+	Mine   string
+	Theirs string
+}
+
+// Violation is a rule a commit the Worker sent breaks, and where. Path is
+// empty when the rule is about the commit as a whole.
+type Violation struct {
+	Rule string
+	Path string
+}
+
+// Published is the Control Plane's answer to a commit the Worker sent:
+// the revision it became, or that the scope's head is another than the
+// commit was made on, or the rules it breaks.
+type Published struct {
+	Revision       *Revision
+	ParentMismatch bool
+	Violations     []Violation
 }
 
 // Source is the Control Plane as the Worker's configuration needs it.
@@ -74,6 +114,10 @@ type Source interface {
 	// bytes of it.
 	Fetch(ctx context.Context, scopeID, commit string, limit int) ([]byte, error)
 	Report(ctx context.Context, r Report) error
+	// Publish sends a commit, as a bundle, to become the next revision
+	// of the owner's own scope after the revision expectedParentID ("" for
+	// a scope without one).
+	Publish(ctx context.Context, scopeID, expectedParentID string, bundle []byte) (Published, error)
 }
 
 // ErrUnavailable is returned by a Source when the Control Plane has no
@@ -120,6 +164,12 @@ type Syncer struct {
 	git  gitexec.Git
 	log  *slog.Logger
 	sent map[string]Report
+	// seen is, by scope, the changes of the directory at the last look.
+	// They are published when the next look finds the same (ADR-016,
+	// decision 4).
+	seen map[string]string
+	// maxBundle is the largest bundle that is sent. Tests set it.
+	maxBundle int
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
 	// now is the clock. Tests set it.
@@ -182,7 +232,11 @@ func New(o Options) (*Syncer, error) {
 	if err := keyfile.MakeDir(filepath.Join(o.StateDir, ledgerDir)); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, now: time.Now}, nil
+	// The commands a person runs find the directory by this.
+	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
+		return nil, err
+	}
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -225,7 +279,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			// Said once, not at every look for as long as it lasts.
 			if !busy {
 				busy = true
-				s.log.Warn("configuration is not followed while another Worker process follows with this state directory")
+				s.log.Warn("configuration is not followed while another process works with this state directory")
 			}
 		case errors.Is(err, ErrUnavailable):
 			// Nothing to follow. Ask again, but rarely.
@@ -286,15 +340,18 @@ func (s *Syncer) Once(ctx context.Context) error {
 // verify checks the head as a statement of the Control Plane: its form,
 // that it does not go back, and the signature. It returns the hash of the
 // manifest the signature covers.
-func (s *Syncer) verify(scopeID string, head Revision, l ledger, keys map[string]ed25519.PublicKey) ([32]byte, error) {
+func (s *Syncer) verify(head Revision, l ledger, keys map[string]ed25519.PublicKey) ([32]byte, error) {
 	var hash [32]byte
 	raw, err := hex.DecodeString(head.ManifestHash)
 	if err != nil || len(raw) != len(hash) || hex.EncodeToString(raw) != head.ManifestHash {
 		return hash, refuse("revision.malformed")
 	}
 	copy(hash[:], raw)
+	// The scope and its kind are the ones of the record this Worker
+	// keeps, which is where the files go: a head signed for the shared
+	// scope is no head of the owner's own, whatever the answer says.
 	record := configspec.Record{
-		TenantID: s.o.TenantID, ScopeID: scopeID, RevisionID: head.ID, Seq: head.Seq, ParentID: head.ParentID,
+		TenantID: s.o.TenantID, ScopeID: l.ScopeID, Kind: l.Kind, RevisionID: head.ID, Seq: head.Seq, ParentID: head.ParentID,
 		GitCommit: head.GitCommit, ManifestHash: hash, PolicyVersion: head.PolicyVersion,
 	}
 	if !record.Valid() {
@@ -349,12 +406,64 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := s.recover(ctx, dir, t, r, l); err != nil {
 		return err
 	}
+	own := sc.Kind == "user"
+	mark := ""
+	if own {
+		// Only the owner's own directory has a mark.
+		if mark, err = t.mark(); err != nil {
+			return err
+		}
+	}
+	if own && (l.Dir == "" || mark != l.Dir) {
+		// Not the directory the record is of: another path was given,
+		// a volume is not mounted, the directory was made anew, or the
+		// record is new. Nothing that is absent here was removed
+		// (ADR-016, decision 11).
+		if l.RevisionID != "" {
+			s.log.Warn("the directory is not the one the record of the scope is of; it is taken as a new one", "scope", sc.ID)
+		}
+		id, err := newMark()
+		if err != nil {
+			return err
+		}
+		l.rebind(id)
+		if err := l.save(dir); err != nil {
+			return err
+		}
+		if err := t.setMark(id); err != nil {
+			return err
+		}
+		delete(s.seen, sc.ID)
+	}
+	if own && !l.Surveyed {
+		// The first look at this directory with a record of this form.
+		// What is in it and is not the platform's was there before, and
+		// is held: nothing says it is to be published (ADR-016,
+		// decision 2).
+		found, err := t.scan()
+		if err != nil {
+			return err
+		}
+		l.Held = map[string]bool{}
+		for p := range found {
+			if _, platform := l.Files[p]; !platform {
+				l.Held[p] = true
+			}
+		}
+		l.Surveyed = true
+		if err := l.save(dir); err != nil {
+			return err
+		}
+	}
 
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
 	// The head is what is applied when it names the same revision and
 	// the same commit. The same revision with another commit is not: a
 	// revision does not change, so somebody changed what is said of it.
-	current := sc.Head == nil || (sc.Head.ID == l.RevisionID && sc.Head.GitCommit == l.GitCommit)
+	// A scope shown without a head when a revision of it is applied is
+	// not followed further, and nothing is published on it.
+	current := (sc.Head == nil && l.RevisionID == "") ||
+		(sc.Head != nil && sc.Head.ID == l.RevisionID && sc.Head.GitCommit == l.GitCommit)
 	if current && l.Refused != nil {
 		// The head that was refused is no longer shown.
 		l.Refused, l.Fetched = nil, nil
@@ -362,50 +471,90 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if head := sc.Head; !current {
+	if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
-		rule := ruleOf(err)
 		switch {
 		case err == nil:
-			report.AppliedRevisionID = l.RevisionID
+			current = true
 		case contextErr(ctx, err):
 			return err
 		default:
-			cause := ""
-			if rule == "" {
-				// Not a judgement of the revision: the disk, git.
-				// It is tried again at the next look.
-				rule, cause = "apply.failed", err.Error()
-			}
-			report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
-			// Said once, not at every look for as long as it lasts.
-			if last, ok := s.sent[sc.ID]; !ok || !last.Failed || last.FailedRevisionID != head.ID || last.Reason != rule {
-				if cause != "" {
-					s.log.Warn("a revision was not applied", "scope", sc.ID, "seq", head.Seq, "error", cause)
-				} else {
-					s.log.Warn("a revision was refused", "scope", sc.ID, "seq", head.Seq, "rule", rule)
-				}
-			}
+			s.fail(&report, sc.ID, *head, err)
 		}
 	}
 
-	// Whatever happened above, the directory is brought to the revision
-	// it follows: a file that went missing is written again, and what was
-	// changed here is counted and left.
-	if l.RevisionID != "" {
+	if own {
+		// What was changed here. It is published when the directory
+		// follows the head and the changes are what the look before
+		// found: a file that is being written is not sent half way.
+		lc, changed, err := t.survey(&l)
+		if err != nil {
+			return err
+		}
+		if len(lc.missing) > 0 {
+			// Files of the revision that were never put here.
+			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
+				if contextErr(ctx, err) {
+					return err
+				}
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "error", err.Error())
+			}
+			if lc, _, err = t.survey(&l); err != nil {
+				return err
+			}
+			changed = true
+		}
+		// Whether the changes are the ones of the look before does not
+		// depend on the revision they are made on: a scope that moves
+		// often does not keep this PC from publishing.
+		quiet := statementOf("", lc.changes)
+		stable := s.seen[sc.ID] == quiet && !lc.moving
+		s.seen[sc.ID] = quiet
+		said := statementOf(l.GitCommit, lc.changes)
+		if current && stable && len(lc.changes) > 0 {
+			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
+			switch {
+			case err == nil:
+			case contextErr(ctx, err):
+				return err
+			case became.ID != "":
+				// The revision the changes became was not applied.
+				current = false
+				s.fail(&report, sc.ID, became, err)
+			default:
+				s.log.Warn("changes were not published this time", "scope", sc.ID, "error", err.Error())
+			}
+			if lc, _, err = t.survey(&l); err != nil {
+				return err
+			}
+			s.seen[sc.ID] = statementOf("", lc.changes)
+			changed = true
+		}
+		if changed {
+			if err := l.save(dir); err != nil {
+				return err
+			}
+		}
+		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
+		report.Conflicts = l.conflicts()
+	} else if l.RevisionID != "" {
+		// The shared scope is only received: the directory is brought to
+		// the revision it follows. A file that went missing is written
+		// again, and what was changed here is counted and left.
 		drift, err := s.settle(ctx, t, r, l)
 		if err != nil {
 			return err
 		}
 		report.Drift = drift
-	}
-	if l.Drift != report.Drift {
-		l.Drift = report.Drift
-		if err := l.save(dir); err != nil {
-			return err
+		if l.Drift != drift {
+			l.Drift = drift
+			if err := l.save(dir); err != nil {
+				return err
+			}
 		}
 	}
-	if last, ok := s.sent[sc.ID]; ok && last == report {
+	report.AppliedRevisionID = l.RevisionID
+	if last, ok := s.sent[sc.ID]; ok && reflect.DeepEqual(last, report) {
 		return nil
 	}
 	if err := s.o.Source.Report(ctx, report); err != nil {
@@ -414,6 +563,114 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	s.sent[sc.ID] = report
 	return nil
 }
+
+// fail makes report say that head was not applied, and why. It is logged
+// once, not at every look for as long as it lasts.
+func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
+	rule, cause := ruleOf(err), ""
+	if rule == "" {
+		// Not a judgement of the revision: the disk, git. It is tried
+		// again at the next look.
+		rule, cause = "apply.failed", err.Error()
+	}
+	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
+	if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule {
+		return
+	}
+	if cause != "" {
+		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "error", cause)
+	} else {
+		s.log.Warn("a revision was refused", "scope", scopeID, "seq", head.Seq, "rule", rule)
+	}
+}
+
+// conflicts lists the conflicts of l by path.
+func (l ledger) conflicts() []Conflict {
+	if len(l.Conflicts) == 0 {
+		return nil
+	}
+	out := make([]Conflict, 0, len(l.Conflicts))
+	for p, c := range l.Conflicts {
+		out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// publish sends the changes of lc as a commit on the revision l follows
+// and, when the Control Plane made it the next revision, follows that one
+// like any other: fetched from the Control Plane and verified. said is
+// the statement of the changes. An error that is a refusal names the
+// revision the changes became, in failed.
+func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *ledger, lc local, said string, keys map[string]ed25519.PublicKey) (failed Revision, err error) {
+	if rp := l.RefusedProposal; rp != nil {
+		if age := s.now().Sub(rp.At); rp.Statement == said && age >= 0 && age < refusalRetry {
+			return Revision{}, nil
+		}
+		l.RefusedProposal = nil
+	}
+	refuseAll := func(rule string) error {
+		l.RefusedProposal = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}
+		s.log.Warn("changes were refused", "scope", l.ScopeID, "rule", rule)
+		return l.save(dir)
+	}
+	made, err := s.propose(ctx, dir, r, *l, lc)
+	if errors.Is(err, gitexec.ErrOutputLimit) {
+		// The pack alone is more than git is let to write here.
+		err = refuse("publish.too_large")
+	}
+	if rule := ruleOf(err); rule != "" {
+		return Revision{}, refuseAll(rule)
+	}
+	if err != nil {
+		return Revision{}, err
+	}
+	// Written down before it is sent: the answer may not arrive, and the
+	// commit may be the head all the same.
+	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes}
+	if err := l.save(dir); err != nil {
+		return Revision{}, err
+	}
+	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, made.bundle)
+	switch {
+	case err != nil:
+		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
+	case answer.Revision != nil:
+		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
+		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case answer.ParentMismatch:
+		// The scope moved on. The next look follows it and tries again.
+		return Revision{}, nil
+	}
+	// Refused. A file that is named and is one of the changes is left
+	// out from now on, for as long as it holds this content; the rest is
+	// sent again at the next look. Anything else is about the whole.
+	named := 0
+	for _, v := range answer.Violations {
+		if sum := lc.changes[v.Path]; sum != "" {
+			if l.RefusedFiles == nil {
+				l.RefusedFiles = map[string]refusedFile{}
+			}
+			if _, already := l.RefusedFiles[v.Path]; !already && reasonText.MatchString(v.Rule) {
+				l.RefusedFiles[v.Path] = refusedFile{SHA256: sum, Rule: v.Rule}
+				named++
+			}
+		}
+	}
+	if named == 0 {
+		rule := "publish.rejected"
+		if len(answer.Violations) > 0 && reasonText.MatchString(answer.Violations[0].Rule) {
+			rule = answer.Violations[0].Rule
+		}
+		return Revision{}, refuseAll(rule)
+	}
+	s.log.Warn("files were refused and are left out", "scope", l.ScopeID, "files", named)
+	return Revision{}, l.save(dir)
+}
+
+// reasonText is what a rule of the Control Plane looks like. The rules of
+// its secret scan are named by the scanner, with hyphens.
+var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 
 // advance applies head in place of the revision of l and makes l say so.
 // A refusal of the revision itself is remembered in l, so that the same
@@ -448,7 +705,7 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 }
 
 func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) (ledger, error) {
-	hash, err := s.verify(l.ScopeID, head, *l, keys)
+	hash, err := s.verify(head, *l, keys)
 	if err != nil {
 		return ledger{}, err
 	}
@@ -498,36 +755,169 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			return ledger{}, refuse("pack.incomplete")
 		}
 	}
-	next := ledger{
-		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		RevisionID: head.ID, Seq: head.Seq, GitCommit: head.GitCommit, Pack: pack,
-		Files: make(map[string]string, len(files)),
-	}
+	next := l.carry()
+	next.RevisionID, next.Seq, next.GitCommit, next.Pack = head.ID, head.Seq, head.GitCommit, pack
+	next.Files = make(map[string]string, len(files))
 	blobOf := map[string]string{} // SHA-256 to blob id, of the new revision
 	for path, f := range files {
 		next.Files[path] = f.sha256
 		blobOf[f.sha256] = f.blob
 	}
-	changes, _, err := t.plan(l.Files, next.Files)
+	own := l.Kind == "user"
+	found, err := t.plan(l.Files, next.Files, own, l.Unplaced)
 	if err != nil {
 		return ledger{}, err
 	}
-	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf); err != nil {
+	changes, merged := found.changes, map[string][]byte{}
+	// What this Worker sent last. The answer may not have arrived, and
+	// the commit may be the head, or under the head, all the same: where
+	// the revision has what was sent of a file, the file is not judged
+	// against it (below).
+	var sent map[string]string
+	if l.Proposed != nil {
+		sent = l.Proposed.Changes
+	}
+	// A commit that was sent is of no use once the scope has moved.
+	next.Proposed = nil
+	if own {
+		// What was changed here and there (ADR-016, decisions 6 and 7).
+		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
+		// A file that cannot be put in place is not in the directory:
+		// the next look at it says what became of it. (One that was
+		// not placed before is written now, conflicts, or is blocked
+		// again.)
+		for p := range found.blocked {
+			next.Unplaced[p] = true
+		}
+		for p := range l.Held {
+			// A held file the revision now has a file for is no longer
+			// held: it is the platform's, or it conflicts.
+			if _, has := next.Files[p]; !has {
+				next.Held[p] = true
+			}
+		}
+		for p := range found.stray {
+			// A file that was here where the platform never put its
+			// own, and the revision has none now: nobody asked for it
+			// to be published. It may be what was removed elsewhere.
+			if _, conflicting := l.Conflicts[p]; !conflicting {
+				next.Held[p] = true
+			}
+		}
+		for p, c := range l.Conflicts {
+			_, visited := l.Files[p]
+			if _, also := next.Files[p]; also {
+				visited = true
+			}
+			// One that the new revision says nothing new about stays as
+			// it is. One it does is judged below, and one that is over
+			// (the file is what the revision has now) is dropped.
+			if !visited || found.kept[p] {
+				// The look that follows makes its other side what the
+				// revision has now (survey).
+				next.Conflicts[p] = c
+			}
+		}
+		for _, b := range found.both {
+			if was, mine := sent[b.path]; mine && was == b.want {
+				// The revision has what this Worker sent of the file,
+				// and the file was changed again since: that is the
+				// next change to send, not two changes to join. Which
+				// commit brought it does not matter: what is here was
+				// made from that content.
+				continue
+			}
+			before, conflicting := l.Conflicts[b.path]
+			mergeable := !conflicting && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
+			if mergeable {
+				into, content, err := s.merge(ctx, dir, t, r, *l, b, blobOf[b.want])
+				if err != nil {
+					return ledger{}, err
+				}
+				switch {
+				case into == "":
+					mergeable = false
+				case into == b.now:
+					// What is here holds what the revision changed.
+				default:
+					changes = append(changes, change{Path: b.path, Before: b.now, After: into})
+					if into != b.want {
+						merged[into] = content
+					}
+				}
+			}
+			if !mergeable {
+				c := conflict{Base: b.was, Mine: b.now, Theirs: b.want}
+				if conflicting {
+					// It began with what both sides started from then.
+					c.Base = before.Base
+				}
+				next.Conflicts[b.path] = c
+			}
+		}
+	}
+	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf, merged); err != nil {
 		return ledger{}, err
 	}
 	// The packs of other revisions are no longer needed.
 	r.keepOnly(next.Pack)
-	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes))
+	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes),
+		"conflicts", len(next.Conflicts))
 	return next, nil
+}
+
+// merge joins what the directory holds at b.path with what the revision
+// to follow has for it (the blob theirs), from what the applied revision
+// had. It returns the SHA-256 of the merged content and the content, or ""
+// when the two do not merge. What the directory holds is written down
+// first, so that the application can be undone.
+func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger, b both, theirs string) (string, []byte, error) {
+	mine, sum, err := t.read(b.path)
+	if err != nil {
+		return "", nil, fmt.Errorf("configsync: read %s: %w", b.path, err)
+	}
+	if sum != b.now {
+		return "", nil, refuse("apply.changed_meanwhile")
+	}
+	if !configspec.IsText(mine) {
+		// Lines of something that is no text are not joined.
+		return "", nil, nil
+	}
+	base, err := s.contents(ctx, ctx, r, l, map[string]bool{b.was: true})
+	if err != nil {
+		return "", nil, err
+	}
+	other, err := r.blobs(ctx, []string{theirs})
+	if err != nil {
+		return "", nil, err
+	}
+	if _, ok := base[b.was]; !ok {
+		return "", nil, errors.New("configsync: the applied revision no longer has what a file was")
+	}
+	content, clean, err := r.merge(ctx, dir, mine, base[b.was], other[theirs])
+	if err != nil {
+		return "", nil, err
+	}
+	// A merged file is a file of a revision like any other.
+	if !clean || len(content) > configspec.MaxFileBytes || len(configspec.CheckContent(content)) > 0 {
+		return "", nil, nil
+	}
+	if err := keep(dir, b.now, mine); err != nil {
+		return "", nil, err
+	}
+	return sha256Hex(content), content, nil
 }
 
 // change makes the changes and records next as applied: all of it, or
 // none. The journal is on disk before the directory is touched and gone
 // only after the ledger is.
-func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, next ledger, changes []change, blobOf map[string]string) error {
+//
+// The new content of a change is a file of the new revision, by blobOf,
+// or what a merge made, in merged.
+func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
 	var want []string
 	for _, c := range changes {
-		if c.After != "" {
+		if _, made := merged[c.After]; c.After != "" && !made {
 			want = append(want, blobOf[c.After])
 		}
 	}
@@ -536,15 +926,18 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		return err
 	}
 	content := func(sum string) ([]byte, bool) {
+		if data, made := merged[sum]; made {
+			return data, true
+		}
 		data, ok := contents[blobOf[sum]]
 		return data, ok
 	}
-	j := journal{Version: ledgerVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, Changes: changes}
+	j := journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, Changes: changes}
 	if err := j.save(dir); err != nil {
 		return err
 	}
 	fail := func(cause error, done []change) error {
-		if undoErr := s.undo(ctx, t, r, from, done); undoErr != nil {
+		if undoErr := s.undo(ctx, dir, t, r, from, done); undoErr != nil {
 			// The journal stays: the next look tries to undo again
 			// before it does anything else.
 			s.log.Error("an application could not be undone", "scope", from.ScopeID, "error", undoErr.Error())
@@ -553,6 +946,9 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		if err := removeJournal(dir); err != nil {
 			return err
 		}
+		// What a merge replaced was kept for this undoing, and for the
+		// one after a stop: with the journal gone it has no use.
+		dropKept(dir)
 		return cause
 	}
 	if err := t.stage(changes, content); err != nil {
@@ -569,38 +965,51 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		return fail(err, changes)
 	}
 	_ = t.root.RemoveAll(tmpDir)
-	return removeJournal(dir)
+	if err := removeJournal(dir); err != nil {
+		return err
+	}
+	dropKept(dir)
+	return nil
 }
 
 // undo puts back what changes replaced, from the revision of from.
-func (s *Syncer) undo(ctx context.Context, t tree, r repo, from ledger, changes []change) error {
+func (s *Syncer) undo(ctx context.Context, dir string, t tree, r repo, from ledger, changes []change) error {
 	// Undoing must not be cut short by the caller giving up: what the
 	// Worker reads of its own repository is read to the end. Asking the
 	// Control Plane again, when the repository lost the revision, is
 	// not: that waits for another, and the journal keeps the undoing
 	// for the next look.
-	old, err := s.contentOf(context.WithoutCancel(ctx), ctx, r, from, changes)
+	old, err := s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, changes)
 	if err != nil {
 		return err
 	}
 	return t.undo(changes, old)
 }
 
-// contentOf returns the content the revision of l has for what the
-// changes replaced, by SHA-256.
-func (s *Syncer) contentOf(ctx, net context.Context, r repo, l ledger, changes []change) (func(string) ([]byte, bool), error) {
+// contentOf returns the content of what the changes replaced, by
+// SHA-256: a file of the revision of l, or a file of the user's that a
+// merge replaced and that was written down under dir before.
+func (s *Syncer) contentOf(ctx, net context.Context, dir string, r repo, l ledger, changes []change) (func(string) ([]byte, bool), error) {
 	need := map[string]bool{}
+	contents := map[string][]byte{}
 	for _, c := range changes {
-		if c.Before != absent {
-			need[c.Before] = true
+		if c.Before == absent {
+			continue
 		}
+		if data, ok := keptContent(dir, c.Before); ok {
+			contents[c.Before] = data
+			continue
+		}
+		need[c.Before] = true
 	}
-	if len(need) == 0 {
-		return func(string) ([]byte, bool) { return nil, false }, nil
-	}
-	contents, err := s.contents(ctx, net, r, l, need)
-	if err != nil {
-		return nil, err
+	if len(need) > 0 {
+		of, err := s.contents(ctx, net, r, l, need)
+		if err != nil {
+			return nil, err
+		}
+		for sum, data := range of {
+			contents[sum] = data
+		}
 	}
 	return func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
@@ -608,29 +1017,38 @@ func (s *Syncer) contentOf(ctx, net context.Context, r repo, l ledger, changes [
 	}, nil
 }
 
+// ensureApplied makes sure the repository holds the revision of l, whole.
+// It is fetched again if the repository lost it; net is the context of
+// that, ctx of everything else.
+func (s *Syncer) ensureApplied(ctx, net context.Context, r repo, l ledger) error {
+	if l.GitCommit == "" {
+		return errors.New("configsync: no revision is applied to read from")
+	}
+	if have, err := r.has(ctx, l.GitCommit); err != nil || have {
+		return err
+	}
+	raw, err := s.o.Source.Fetch(net, l.ScopeID, l.GitCommit, maxPackBytes)
+	if err != nil {
+		return fmt.Errorf("configsync: fetch the applied revision again: %w", err)
+	}
+	pack, err := r.ingest(ctx, raw)
+	if err != nil {
+		return err
+	}
+	if whole, err := r.whole(ctx, l.GitCommit, pack); err != nil {
+		return err
+	} else if !whole {
+		return errors.New("configsync: the applied revision was not sent whole")
+	}
+	return nil
+}
+
 // contents reads, from the revision of l, the files with the given
 // SHA-256s. The revision is fetched again if the repository lost it; net
 // is the context of that, ctx of everything else.
 func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[string]bool) (map[string][]byte, error) {
-	if l.GitCommit == "" {
-		return nil, errors.New("configsync: no revision is applied to read from")
-	}
-	if have, err := r.has(ctx, l.GitCommit); err != nil {
+	if err := s.ensureApplied(ctx, net, r, l); err != nil {
 		return nil, err
-	} else if !have {
-		raw, err := s.o.Source.Fetch(net, l.ScopeID, l.GitCommit, maxPackBytes)
-		if err != nil {
-			return nil, fmt.Errorf("configsync: fetch the applied revision again: %w", err)
-		}
-		pack, err := r.ingest(ctx, raw)
-		if err != nil {
-			return nil, err
-		}
-		if whole, err := r.whole(ctx, l.GitCommit, pack); err != nil {
-			return nil, err
-		} else if !whole {
-			return nil, errors.New("configsync: the applied revision was not sent whole")
-		}
 	}
 	listing, err := r.git.Run(ctx, r.view(), nil, "ls-tree", "-r", "-z", l.GitCommit)
 	if err != nil {
@@ -669,19 +1087,27 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 // recover undoes an application that did not end.
 func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledger) error {
 	j, err := loadJournal(dir)
-	if err != nil || j == nil {
+	if err != nil {
 		return err
+	}
+	if j == nil {
+		// What a merge wrote down is of an application, and there is
+		// none.
+		dropKept(dir)
+		return nil
 	}
 	if j.ToCommit == l.GitCommit {
 		// The ledger was written: the application ended and only the
 		// journal was left behind.
 		_ = t.root.RemoveAll(tmpDir)
+		dropKept(dir)
 		return removeJournal(dir)
 	}
 	s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
-	if err := s.undo(ctx, t, r, l, j.Changes); err != nil {
+	if err := s.undo(ctx, dir, t, r, l, j.Changes); err != nil {
 		return fmt.Errorf("configsync: undo the unfinished application: %w", err)
 	}
+	dropKept(dir)
 	return removeJournal(dir)
 }
 
@@ -689,20 +1115,41 @@ func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledg
 // revision that is: files that went missing are written again. It returns
 // how many files differ because they were changed here.
 func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, error) {
-	changes, drift, err := t.plan(l.Files, l.Files)
+	found, err := t.plan(l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
 	}
-	if len(changes) == 0 {
-		return drift, nil
+	if len(found.changes) == 0 {
+		return found.drift, nil
 	}
+	return found.drift, s.put(ctx, t, r, l, found.changes)
+}
+
+// place writes the files of the revision of l at paths, where nothing is:
+// files of the owner's own scope that were never put in the directory.
+func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []string) error {
+	changes := make([]change, 0, len(paths))
+	for _, p := range paths {
+		if want := l.Files[p]; want != absent {
+			changes = append(changes, change{Path: p, After: want})
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	return s.put(ctx, t, r, l, changes)
+}
+
+// put makes changes that each write a file of the revision of l where
+// none is.
+func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []change) error {
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true
 	}
 	contents, err := s.contents(ctx, ctx, r, l, need)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	content := func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
@@ -713,13 +1160,13 @@ func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, err
 	// revision's.
 	if err := t.stage(changes, content); err != nil {
 		_ = t.root.RemoveAll(tmpDir)
-		return 0, err
+		return err
 	}
 	_, err = t.commit(changes)
 	_ = t.root.RemoveAll(tmpDir)
 	if err != nil && ruleOf(err) == "" {
-		return 0, err
+		return err
 	}
 	s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", len(changes))
-	return drift, nil
+	return nil
 }

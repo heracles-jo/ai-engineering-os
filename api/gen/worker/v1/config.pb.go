@@ -461,7 +461,16 @@ type ReportConfigRequest struct {
 	ReasonCode        string `protobuf:"bytes,6,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
 	// How many files of the revision differ in the directory because they
 	// were changed there. The Worker leaves them as they are.
-	DriftCount    uint32 `protobuf:"varint,7,opt,name=drift_count,json=driftCount,proto3" json:"drift_count,omitempty"`
+	DriftCount uint32 `protobuf:"varint,7,opt,name=drift_count,json=driftCount,proto3" json:"drift_count,omitempty"`
+	// How many changes of the directory wait to be published.
+	PendingCount uint32 `protobuf:"varint,8,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
+	// How many files were changed both here and in the scope in ways that
+	// do not merge. conflicts lists them, the first 50 by path.
+	ConflictCount uint32 `protobuf:"varint,9,opt,name=conflict_count,json=conflictCount,proto3" json:"conflict_count,omitempty"`
+	// How many files of the directory are not sent: held until their owner
+	// adds them, or against a rule.
+	UnsyncedCount uint32            `protobuf:"varint,10,opt,name=unsynced_count,json=unsyncedCount,proto3" json:"unsynced_count,omitempty"`
+	Conflicts     []*ConfigConflict `protobuf:"bytes,11,rep,name=conflicts,proto3" json:"conflicts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -545,6 +554,108 @@ func (x *ReportConfigRequest) GetDriftCount() uint32 {
 	return 0
 }
 
+func (x *ReportConfigRequest) GetPendingCount() uint32 {
+	if x != nil {
+		return x.PendingCount
+	}
+	return 0
+}
+
+func (x *ReportConfigRequest) GetConflictCount() uint32 {
+	if x != nil {
+		return x.ConflictCount
+	}
+	return 0
+}
+
+func (x *ReportConfigRequest) GetUnsyncedCount() uint32 {
+	if x != nil {
+		return x.UnsyncedCount
+	}
+	return 0
+}
+
+func (x *ReportConfigRequest) GetConflicts() []*ConfigConflict {
+	if x != nil {
+		return x.Conflicts
+	}
+	return nil
+}
+
+// ConfigConflict is one file that was changed on the Worker's PC and in
+// the scope in ways that do not merge. Each hash is the SHA-256 of a
+// content in hex, empty where there is no file. No content is reported.
+type ConfigConflict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// What the file was when both sides started from it.
+	BaseSha256 string `protobuf:"bytes,2,opt,name=base_sha256,json=baseSha256,proto3" json:"base_sha256,omitempty"`
+	// What the Worker's directory holds.
+	MineSha256 string `protobuf:"bytes,3,opt,name=mine_sha256,json=mineSha256,proto3" json:"mine_sha256,omitempty"`
+	// What the applied revision holds.
+	TheirsSha256  string `protobuf:"bytes,4,opt,name=theirs_sha256,json=theirsSha256,proto3" json:"theirs_sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigConflict) Reset() {
+	*x = ConfigConflict{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigConflict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigConflict) ProtoMessage() {}
+
+func (x *ConfigConflict) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigConflict.ProtoReflect.Descriptor instead.
+func (*ConfigConflict) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ConfigConflict) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ConfigConflict) GetBaseSha256() string {
+	if x != nil {
+		return x.BaseSha256
+	}
+	return ""
+}
+
+func (x *ConfigConflict) GetMineSha256() string {
+	if x != nil {
+		return x.MineSha256
+	}
+	return ""
+}
+
+func (x *ConfigConflict) GetTheirsSha256() string {
+	if x != nil {
+		return x.TheirsSha256
+	}
+	return ""
+}
+
 type ReportConfigResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -553,7 +664,7 @@ type ReportConfigResponse struct {
 
 func (x *ReportConfigResponse) Reset() {
 	*x = ReportConfigResponse{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[8]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +676,7 @@ func (x *ReportConfigResponse) String() string {
 func (*ReportConfigResponse) ProtoMessage() {}
 
 func (x *ReportConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[8]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +689,369 @@ func (x *ReportConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportConfigResponse.ProtoReflect.Descriptor instead.
 func (*ReportConfigResponse) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{8}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{9}
+}
+
+// PublishConfigRequest is start in the first message of a call and the
+// next piece of the bundle in every one after it.
+type PublishConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Start         *PublishConfigStart    `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	Bundle        []byte                 `protobuf:"bytes,2,opt,name=bundle,proto3" json:"bundle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishConfigRequest) Reset() {
+	*x = PublishConfigRequest{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishConfigRequest) ProtoMessage() {}
+
+func (x *PublishConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishConfigRequest.ProtoReflect.Descriptor instead.
+func (*PublishConfigRequest) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PublishConfigRequest) GetStart() *PublishConfigStart {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+func (x *PublishConfigRequest) GetBundle() []byte {
+	if x != nil {
+		return x.Bundle
+	}
+	return nil
+}
+
+type PublishConfigStart struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Scope   *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	ScopeId string                 `protobuf:"bytes,2,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
+	// The revision the commit is built on. Empty when the scope is expected
+	// to have no revision.
+	ExpectedParentId string `protobuf:"bytes,3,opt,name=expected_parent_id,json=expectedParentId,proto3" json:"expected_parent_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PublishConfigStart) Reset() {
+	*x = PublishConfigStart{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishConfigStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishConfigStart) ProtoMessage() {}
+
+func (x *PublishConfigStart) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishConfigStart.ProtoReflect.Descriptor instead.
+func (*PublishConfigStart) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *PublishConfigStart) GetScope() *Scope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *PublishConfigStart) GetScopeId() string {
+	if x != nil {
+		return x.ScopeId
+	}
+	return ""
+}
+
+func (x *PublishConfigStart) GetExpectedParentId() string {
+	if x != nil {
+		return x.ExpectedParentId
+	}
+	return ""
+}
+
+// PublishConfigResponse says what became of the commit.
+type PublishConfigResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Outcome:
+	//
+	//	*PublishConfigResponse_Revision
+	//	*PublishConfigResponse_ParentMismatch
+	//	*PublishConfigResponse_Rejected
+	Outcome       isPublishConfigResponse_Outcome `protobuf_oneof:"outcome"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishConfigResponse) Reset() {
+	*x = PublishConfigResponse{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishConfigResponse) ProtoMessage() {}
+
+func (x *PublishConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishConfigResponse.ProtoReflect.Descriptor instead.
+func (*PublishConfigResponse) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PublishConfigResponse) GetOutcome() isPublishConfigResponse_Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *PublishConfigResponse) GetRevision() *ConfigRevision {
+	if x != nil {
+		if x, ok := x.Outcome.(*PublishConfigResponse_Revision); ok {
+			return x.Revision
+		}
+	}
+	return nil
+}
+
+func (x *PublishConfigResponse) GetParentMismatch() *ConfigParentMismatch {
+	if x != nil {
+		if x, ok := x.Outcome.(*PublishConfigResponse_ParentMismatch); ok {
+			return x.ParentMismatch
+		}
+	}
+	return nil
+}
+
+func (x *PublishConfigResponse) GetRejected() *ConfigRejection {
+	if x != nil {
+		if x, ok := x.Outcome.(*PublishConfigResponse_Rejected); ok {
+			return x.Rejected
+		}
+	}
+	return nil
+}
+
+type isPublishConfigResponse_Outcome interface {
+	isPublishConfigResponse_Outcome()
+}
+
+type PublishConfigResponse_Revision struct {
+	// The commit is this revision now.
+	Revision *ConfigRevision `protobuf:"bytes,1,opt,name=revision,proto3,oneof"`
+}
+
+type PublishConfigResponse_ParentMismatch struct {
+	// The scope's head is not the revision the commit was built on.
+	// Nothing was published.
+	ParentMismatch *ConfigParentMismatch `protobuf:"bytes,2,opt,name=parent_mismatch,json=parentMismatch,proto3,oneof"`
+}
+
+type PublishConfigResponse_Rejected struct {
+	// The commit breaks the rules. Nothing of it was kept.
+	Rejected *ConfigRejection `protobuf:"bytes,3,opt,name=rejected,proto3,oneof"`
+}
+
+func (*PublishConfigResponse_Revision) isPublishConfigResponse_Outcome() {}
+
+func (*PublishConfigResponse_ParentMismatch) isPublishConfigResponse_Outcome() {}
+
+func (*PublishConfigResponse_Rejected) isPublishConfigResponse_Outcome() {}
+
+type ConfigParentMismatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigParentMismatch) Reset() {
+	*x = ConfigParentMismatch{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigParentMismatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigParentMismatch) ProtoMessage() {}
+
+func (x *ConfigParentMismatch) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigParentMismatch.ProtoReflect.Descriptor instead.
+func (*ConfigParentMismatch) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{13}
+}
+
+type ConfigRejection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Violations    []*ConfigViolation     `protobuf:"bytes,1,rep,name=violations,proto3" json:"violations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigRejection) Reset() {
+	*x = ConfigRejection{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigRejection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigRejection) ProtoMessage() {}
+
+func (x *ConfigRejection) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigRejection.ProtoReflect.Descriptor instead.
+func (*ConfigRejection) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ConfigRejection) GetViolations() []*ConfigViolation {
+	if x != nil {
+		return x.Violations
+	}
+	return nil
+}
+
+// ConfigViolation is one rule a commit breaks and where. path is empty
+// when the rule is about the commit as a whole. The content that broke the
+// rule is never repeated.
+type ConfigViolation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          string                 `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Line          uint32                 `protobuf:"varint,3,opt,name=line,proto3" json:"line,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigViolation) Reset() {
+	*x = ConfigViolation{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigViolation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigViolation) ProtoMessage() {}
+
+func (x *ConfigViolation) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigViolation.ProtoReflect.Descriptor instead.
+func (*ConfigViolation) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ConfigViolation) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *ConfigViolation) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ConfigViolation) GetLine() uint32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
 }
 
 var File_engineering_worker_v1_config_proto protoreflect.FileDescriptor
@@ -616,7 +1089,7 @@ const file_engineering_worker_v1_config_proto_rawDesc = "" +
 	"\n" +
 	"git_commit\x18\x03 \x01(\tR\tgitCommit\")\n" +
 	"\x13FetchConfigResponse\x12\x12\n" +
-	"\x04pack\x18\x01 \x01(\fR\x04pack\"\x9c\x02\n" +
+	"\x04pack\x18\x01 \x01(\fR\x04pack\"\xd4\x03\n" +
 	"\x13ReportConfigRequest\x122\n" +
 	"\x05scope\x18\x01 \x01(\v2\x1c.engineering.worker.v1.ScopeR\x05scope\x12\x19\n" +
 	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12.\n" +
@@ -626,13 +1099,47 @@ const file_engineering_worker_v1_config_proto_rawDesc = "" +
 	"\vreason_code\x18\x06 \x01(\tR\n" +
 	"reasonCode\x12\x1f\n" +
 	"\vdrift_count\x18\a \x01(\rR\n" +
-	"driftCount\"\x16\n" +
-	"\x14ReportConfigResponse2\xc2\x02\n" +
+	"driftCount\x12#\n" +
+	"\rpending_count\x18\b \x01(\rR\fpendingCount\x12%\n" +
+	"\x0econflict_count\x18\t \x01(\rR\rconflictCount\x12%\n" +
+	"\x0eunsynced_count\x18\n" +
+	" \x01(\rR\runsyncedCount\x12C\n" +
+	"\tconflicts\x18\v \x03(\v2%.engineering.worker.v1.ConfigConflictR\tconflicts\"\x8b\x01\n" +
+	"\x0eConfigConflict\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
+	"\vbase_sha256\x18\x02 \x01(\tR\n" +
+	"baseSha256\x12\x1f\n" +
+	"\vmine_sha256\x18\x03 \x01(\tR\n" +
+	"mineSha256\x12#\n" +
+	"\rtheirs_sha256\x18\x04 \x01(\tR\ftheirsSha256\"\x16\n" +
+	"\x14ReportConfigResponse\"o\n" +
+	"\x14PublishConfigRequest\x12?\n" +
+	"\x05start\x18\x01 \x01(\v2).engineering.worker.v1.PublishConfigStartR\x05start\x12\x16\n" +
+	"\x06bundle\x18\x02 \x01(\fR\x06bundle\"\x91\x01\n" +
+	"\x12PublishConfigStart\x122\n" +
+	"\x05scope\x18\x01 \x01(\v2\x1c.engineering.worker.v1.ScopeR\x05scope\x12\x19\n" +
+	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12,\n" +
+	"\x12expected_parent_id\x18\x03 \x01(\tR\x10expectedParentId\"\x85\x02\n" +
+	"\x15PublishConfigResponse\x12C\n" +
+	"\brevision\x18\x01 \x01(\v2%.engineering.worker.v1.ConfigRevisionH\x00R\brevision\x12V\n" +
+	"\x0fparent_mismatch\x18\x02 \x01(\v2+.engineering.worker.v1.ConfigParentMismatchH\x00R\x0eparentMismatch\x12D\n" +
+	"\brejected\x18\x03 \x01(\v2&.engineering.worker.v1.ConfigRejectionH\x00R\brejectedB\t\n" +
+	"\aoutcome\"\x16\n" +
+	"\x14ConfigParentMismatch\"Y\n" +
+	"\x0fConfigRejection\x12F\n" +
+	"\n" +
+	"violations\x18\x01 \x03(\v2&.engineering.worker.v1.ConfigViolationR\n" +
+	"violations\"M\n" +
+	"\x0fConfigViolation\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04line\x18\x03 \x01(\rR\x04line2\xb0\x03\n" +
 	"\fWorkerConfig\x12a\n" +
 	"\n" +
 	"ListConfig\x12(.engineering.worker.v1.ListConfigRequest\x1a).engineering.worker.v1.ListConfigResponse\x12f\n" +
 	"\vFetchConfig\x12).engineering.worker.v1.FetchConfigRequest\x1a*.engineering.worker.v1.FetchConfigResponse0\x01\x12g\n" +
-	"\fReportConfig\x12*.engineering.worker.v1.ReportConfigRequest\x1a+.engineering.worker.v1.ReportConfigResponseBEZCgithub.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1b\x06proto3"
+	"\fReportConfig\x12*.engineering.worker.v1.ReportConfigRequest\x1a+.engineering.worker.v1.ReportConfigResponse\x12l\n" +
+	"\rPublishConfig\x12+.engineering.worker.v1.PublishConfigRequest\x1a,.engineering.worker.v1.PublishConfigResponse(\x01BEZCgithub.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1b\x06proto3"
 
 var (
 	file_engineering_worker_v1_config_proto_rawDescOnce sync.Once
@@ -646,37 +1153,53 @@ func file_engineering_worker_v1_config_proto_rawDescGZIP() []byte {
 	return file_engineering_worker_v1_config_proto_rawDescData
 }
 
-var file_engineering_worker_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_engineering_worker_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_engineering_worker_v1_config_proto_goTypes = []any{
-	(*ConfigRevision)(nil),       // 0: engineering.worker.v1.ConfigRevision
-	(*ConfigScope)(nil),          // 1: engineering.worker.v1.ConfigScope
-	(*ConfigSigningKey)(nil),     // 2: engineering.worker.v1.ConfigSigningKey
-	(*ListConfigRequest)(nil),    // 3: engineering.worker.v1.ListConfigRequest
-	(*ListConfigResponse)(nil),   // 4: engineering.worker.v1.ListConfigResponse
-	(*FetchConfigRequest)(nil),   // 5: engineering.worker.v1.FetchConfigRequest
-	(*FetchConfigResponse)(nil),  // 6: engineering.worker.v1.FetchConfigResponse
-	(*ReportConfigRequest)(nil),  // 7: engineering.worker.v1.ReportConfigRequest
-	(*ReportConfigResponse)(nil), // 8: engineering.worker.v1.ReportConfigResponse
-	(*Scope)(nil),                // 9: engineering.worker.v1.Scope
+	(*ConfigRevision)(nil),        // 0: engineering.worker.v1.ConfigRevision
+	(*ConfigScope)(nil),           // 1: engineering.worker.v1.ConfigScope
+	(*ConfigSigningKey)(nil),      // 2: engineering.worker.v1.ConfigSigningKey
+	(*ListConfigRequest)(nil),     // 3: engineering.worker.v1.ListConfigRequest
+	(*ListConfigResponse)(nil),    // 4: engineering.worker.v1.ListConfigResponse
+	(*FetchConfigRequest)(nil),    // 5: engineering.worker.v1.FetchConfigRequest
+	(*FetchConfigResponse)(nil),   // 6: engineering.worker.v1.FetchConfigResponse
+	(*ReportConfigRequest)(nil),   // 7: engineering.worker.v1.ReportConfigRequest
+	(*ConfigConflict)(nil),        // 8: engineering.worker.v1.ConfigConflict
+	(*ReportConfigResponse)(nil),  // 9: engineering.worker.v1.ReportConfigResponse
+	(*PublishConfigRequest)(nil),  // 10: engineering.worker.v1.PublishConfigRequest
+	(*PublishConfigStart)(nil),    // 11: engineering.worker.v1.PublishConfigStart
+	(*PublishConfigResponse)(nil), // 12: engineering.worker.v1.PublishConfigResponse
+	(*ConfigParentMismatch)(nil),  // 13: engineering.worker.v1.ConfigParentMismatch
+	(*ConfigRejection)(nil),       // 14: engineering.worker.v1.ConfigRejection
+	(*ConfigViolation)(nil),       // 15: engineering.worker.v1.ConfigViolation
+	(*Scope)(nil),                 // 16: engineering.worker.v1.Scope
 }
 var file_engineering_worker_v1_config_proto_depIdxs = []int32{
-	0, // 0: engineering.worker.v1.ConfigScope.head:type_name -> engineering.worker.v1.ConfigRevision
-	9, // 1: engineering.worker.v1.ListConfigRequest.scope:type_name -> engineering.worker.v1.Scope
-	1, // 2: engineering.worker.v1.ListConfigResponse.scopes:type_name -> engineering.worker.v1.ConfigScope
-	2, // 3: engineering.worker.v1.ListConfigResponse.signing_keys:type_name -> engineering.worker.v1.ConfigSigningKey
-	9, // 4: engineering.worker.v1.FetchConfigRequest.scope:type_name -> engineering.worker.v1.Scope
-	9, // 5: engineering.worker.v1.ReportConfigRequest.scope:type_name -> engineering.worker.v1.Scope
-	3, // 6: engineering.worker.v1.WorkerConfig.ListConfig:input_type -> engineering.worker.v1.ListConfigRequest
-	5, // 7: engineering.worker.v1.WorkerConfig.FetchConfig:input_type -> engineering.worker.v1.FetchConfigRequest
-	7, // 8: engineering.worker.v1.WorkerConfig.ReportConfig:input_type -> engineering.worker.v1.ReportConfigRequest
-	4, // 9: engineering.worker.v1.WorkerConfig.ListConfig:output_type -> engineering.worker.v1.ListConfigResponse
-	6, // 10: engineering.worker.v1.WorkerConfig.FetchConfig:output_type -> engineering.worker.v1.FetchConfigResponse
-	8, // 11: engineering.worker.v1.WorkerConfig.ReportConfig:output_type -> engineering.worker.v1.ReportConfigResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: engineering.worker.v1.ConfigScope.head:type_name -> engineering.worker.v1.ConfigRevision
+	16, // 1: engineering.worker.v1.ListConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	1,  // 2: engineering.worker.v1.ListConfigResponse.scopes:type_name -> engineering.worker.v1.ConfigScope
+	2,  // 3: engineering.worker.v1.ListConfigResponse.signing_keys:type_name -> engineering.worker.v1.ConfigSigningKey
+	16, // 4: engineering.worker.v1.FetchConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	16, // 5: engineering.worker.v1.ReportConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	8,  // 6: engineering.worker.v1.ReportConfigRequest.conflicts:type_name -> engineering.worker.v1.ConfigConflict
+	11, // 7: engineering.worker.v1.PublishConfigRequest.start:type_name -> engineering.worker.v1.PublishConfigStart
+	16, // 8: engineering.worker.v1.PublishConfigStart.scope:type_name -> engineering.worker.v1.Scope
+	0,  // 9: engineering.worker.v1.PublishConfigResponse.revision:type_name -> engineering.worker.v1.ConfigRevision
+	13, // 10: engineering.worker.v1.PublishConfigResponse.parent_mismatch:type_name -> engineering.worker.v1.ConfigParentMismatch
+	14, // 11: engineering.worker.v1.PublishConfigResponse.rejected:type_name -> engineering.worker.v1.ConfigRejection
+	15, // 12: engineering.worker.v1.ConfigRejection.violations:type_name -> engineering.worker.v1.ConfigViolation
+	3,  // 13: engineering.worker.v1.WorkerConfig.ListConfig:input_type -> engineering.worker.v1.ListConfigRequest
+	5,  // 14: engineering.worker.v1.WorkerConfig.FetchConfig:input_type -> engineering.worker.v1.FetchConfigRequest
+	7,  // 15: engineering.worker.v1.WorkerConfig.ReportConfig:input_type -> engineering.worker.v1.ReportConfigRequest
+	10, // 16: engineering.worker.v1.WorkerConfig.PublishConfig:input_type -> engineering.worker.v1.PublishConfigRequest
+	4,  // 17: engineering.worker.v1.WorkerConfig.ListConfig:output_type -> engineering.worker.v1.ListConfigResponse
+	6,  // 18: engineering.worker.v1.WorkerConfig.FetchConfig:output_type -> engineering.worker.v1.FetchConfigResponse
+	9,  // 19: engineering.worker.v1.WorkerConfig.ReportConfig:output_type -> engineering.worker.v1.ReportConfigResponse
+	12, // 20: engineering.worker.v1.WorkerConfig.PublishConfig:output_type -> engineering.worker.v1.PublishConfigResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_engineering_worker_v1_config_proto_init() }
@@ -685,13 +1208,18 @@ func file_engineering_worker_v1_config_proto_init() {
 		return
 	}
 	file_engineering_worker_v1_worker_proto_init()
+	file_engineering_worker_v1_config_proto_msgTypes[12].OneofWrappers = []any{
+		(*PublishConfigResponse_Revision)(nil),
+		(*PublishConfigResponse_ParentMismatch)(nil),
+		(*PublishConfigResponse_Rejected)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_engineering_worker_v1_config_proto_rawDesc), len(file_engineering_worker_v1_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -53,26 +53,45 @@ type workerView struct {
 // workerConfigView is what a Worker reported of one scope. A claim of the
 // Worker: nothing here was checked against its directory.
 type workerConfigView struct {
-	ScopeID           string    `json:"scopeId"`
-	Kind              string    `json:"kind"`
-	Status            string    `json:"status"`
-	AppliedRevisionID string    `json:"appliedRevisionId,omitempty"`
-	AppliedSeq        int64     `json:"appliedSeq,omitempty"`
-	FailedRevisionID  string    `json:"failedRevisionId,omitempty"`
-	ReasonCode        string    `json:"reasonCode,omitempty"`
-	DriftCount        int       `json:"driftCount"`
-	ReportedAt        time.Time `json:"reportedAt"`
+	ScopeID           string `json:"scopeId"`
+	Kind              string `json:"kind"`
+	Status            string `json:"status"`
+	AppliedRevisionID string `json:"appliedRevisionId,omitempty"`
+	AppliedSeq        int64  `json:"appliedSeq,omitempty"`
+	FailedRevisionID  string `json:"failedRevisionId,omitempty"`
+	ReasonCode        string `json:"reasonCode,omitempty"`
+	DriftCount        int    `json:"driftCount"`
+	// What of the directory is not in the scope yet (ADR-016).
+	PendingCount  int                  `json:"pendingCount"`
+	ConflictCount int                  `json:"conflictCount"`
+	UnsyncedCount int                  `json:"unsyncedCount"`
+	Conflicts     []workerConflictView `json:"conflicts,omitempty"`
+	ReportedAt    time.Time            `json:"reportedAt"`
+}
+
+// workerConflictView is one file that conflicts: its path and three
+// hashes, never content.
+type workerConflictView struct {
+	Path   string `json:"path"`
+	Base   string `json:"baseSha256"`
+	Mine   string `json:"mineSha256"`
+	Theirs string `json:"theirsSha256"`
 }
 
 func newWorkerConfigViews(states []configrepo.WorkerState) []workerConfigView {
 	out := make([]workerConfigView, 0, len(states))
 	for _, st := range states {
-		out = append(out, workerConfigView{
+		view := workerConfigView{
 			ScopeID: tenant.FormatID(st.ScopeID), Kind: st.Kind, Status: st.Status,
 			AppliedRevisionID: tenant.FormatID(st.AppliedRevisionID), AppliedSeq: st.AppliedSeq,
 			FailedRevisionID: tenant.FormatID(st.FailedRevisionID), ReasonCode: st.ReasonCode,
 			DriftCount: st.DriftCount, ReportedAt: st.ReportedAt.UTC(),
-		})
+			PendingCount: st.PendingCount, ConflictCount: st.ConflictCount, UnsyncedCount: st.UnsyncedCount,
+		}
+		for _, c := range st.Conflicts {
+			view.Conflicts = append(view.Conflicts, workerConflictView{Path: c.Path, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
+		}
+		out = append(out, view)
 	}
 	return out
 }

@@ -170,14 +170,34 @@ func TestDescribeConfig(t *testing.T) {
 		t.Fatalf("with no record: %q", out.String())
 	}
 	out.Reset()
-	describeConfig(&out, []configsync.ScopeStatus{
-		{Name: "personal", Seq: 4, Files: 12, Drift: 2},
-		{Name: "shared", Seq: 1, Files: 3, RefusedReason: "signature.invalid"},
+	scopes := []configsync.ScopeStatus{
+		{Name: "personal", Seq: 4, Files: 12, Drift: 3, Pending: 2, ProposalRefused: "publish.too_large",
+			Conflicts: []configsync.Conflict{
+				{Path: "a.md", Base: "b", Mine: "m", Theirs: "t"},
+				{Path: "gone.md", Base: "b", Mine: "m"},
+				{Path: "new.md", Mine: "m", Theirs: "t"},
+			},
+			Unsynced: map[string]string{"old.md": configsync.Held, "big.bin": "file.binary"}},
+		{Name: "shared", Seq: 1, Files: 3, Drift: 2, RefusedReason: "signature.invalid"},
 		{Name: "shared", RefusedReason: "manifest.missing"},
-	})
-	want := "Configuration, personal scope: revision 4 (12 files), 2 changed here and left alone\n" +
-		"Configuration, shared scope: revision 1 (3 files); the newest revision was refused (signature.invalid)\n" +
+	}
+	describeConfig(&out, scopes)
+	// In the personal scope what differs is said as what becomes of it;
+	// in the shared scope it is left alone.
+	want := "Configuration, personal scope: revision 4 (12 files), 2 changes waiting to be published, 3 in conflict, 2 not sent; the changes were refused (publish.too_large)\n" +
+		"Configuration, shared scope: revision 1 (3 files), 2 changed here and left alone; the newest revision was refused (signature.invalid)\n" +
 		"Configuration, shared scope: nothing applied; the newest revision was refused (manifest.missing)\n"
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	out.Reset()
+	describeChanges(&out, scopes)
+	want = "  conflict: a.md (this PC changed it, the configuration changed it)\n" +
+		"  conflict: gone.md (this PC changed it, the configuration removed it)\n" +
+		"  conflict: new.md (this PC added it, the configuration added it)\n" +
+		"  not sent: big.bin (file.binary)\n" +
+		"  not sent: old.md (was here before; 'config add' publishes it)\n" +
+		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

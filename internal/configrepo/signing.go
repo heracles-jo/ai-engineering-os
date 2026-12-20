@@ -31,6 +31,7 @@ var ErrNoKey = errors.New("configrepo: there is no signing key; run 'controlplan
 type Record struct {
 	TenantID      tenant.ID
 	ScopeID       tenant.ID
+	Kind          string // of the scope: KindUser or KindTenant
 	RevisionID    tenant.ID
 	Seq           int64
 	ParentID      tenant.ID // zero for the first revision
@@ -42,7 +43,7 @@ type Record struct {
 // text is r as the text that is signed (configspec.Record).
 func (r Record) text() configspec.Record {
 	return configspec.Record{
-		TenantID: tenant.FormatID(r.TenantID), ScopeID: tenant.FormatID(r.ScopeID), RevisionID: tenant.FormatID(r.RevisionID),
+		TenantID: tenant.FormatID(r.TenantID), ScopeID: tenant.FormatID(r.ScopeID), Kind: r.Kind, RevisionID: tenant.FormatID(r.RevisionID),
 		Seq: r.Seq, ParentID: tenant.FormatID(r.ParentID), GitCommit: r.GitCommit,
 		ManifestHash: r.ManifestHash, PolicyVersion: r.PolicyVersion,
 	}

@@ -23,6 +23,12 @@ import (
 const (
 	configAskTimeout   = 30 * time.Second
 	configFetchTimeout = 3 * time.Minute
+	// A publication is sent, checked and recorded by the gateway before
+	// it answers: the time of a fetch and that of a check.
+	configPublishTimeout = 5 * time.Minute
+	// publishChunkBytes is how much of a bundle one message carries. The
+	// gateway takes no message of a Worker larger than 64 KiB.
+	publishChunkBytes = 32 << 10
 )
 
 // configSource is the gateway's WorkerConfig service as configsync needs
@@ -30,8 +36,8 @@ const (
 type configSource struct {
 	client workerv1.WorkerConfigClient
 	scope  *workerv1.Scope
-	// ask and fetch replace the two timeouts above. Tests set them.
-	ask, fetch time.Duration
+	// ask, fetch and publish replace the timeouts above. Tests set them.
+	ask, fetch, publish time.Duration
 }
 
 func (c configSource) within(ctx context.Context, set, usual time.Duration) (context.Context, context.CancelFunc) {
@@ -95,9 +101,19 @@ func (c configSource) Fetch(ctx context.Context, scopeID, commit string, limit i
 }
 
 func (c configSource) Report(ctx context.Context, r configsync.Report) error {
+	// What is counted is bounded by what the gateway takes; the list of
+	// conflicts is its first fifty, the count says how many there are.
+	const most, listed = 100000, 50
 	req := &workerv1.ReportConfigRequest{
 		Scope: c.scope, ScopeId: r.ScopeID, AppliedRevisionId: r.AppliedRevisionID,
-		Status: "applied", DriftCount: uint32(min(r.Drift, 100000)),
+		Status: "applied", DriftCount: uint32(min(r.Drift, most)),
+		PendingCount: uint32(min(r.Pending, most)), UnsyncedCount: uint32(min(r.Unsynced, most)),
+		ConflictCount: uint32(min(len(r.Conflicts), most)),
+	}
+	for _, k := range r.Conflicts[:min(len(r.Conflicts), listed)] {
+		req.Conflicts = append(req.Conflicts, &workerv1.ConfigConflict{
+			Path: k.Path, BaseSha256: k.Base, MineSha256: k.Mine, TheirsSha256: k.Theirs,
+		})
 	}
 	if r.Failed {
 		req.Status, req.FailedRevisionId, req.ReasonCode = "failed", r.FailedRevisionID, r.Reason
@@ -106,6 +122,57 @@ func (c configSource) Report(ctx context.Context, r configsync.Report) error {
 	defer cancel()
 	_, err := c.client.ReportConfig(ctx, req)
 	return err
+}
+
+func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID string, bundle []byte) (configsync.Published, error) {
+	ctx, cancel := c.within(ctx, c.publish, configPublishTimeout)
+	defer cancel()
+	stream, err := c.client.PublishConfig(ctx)
+	if err != nil {
+		return configsync.Published{}, err
+	}
+	err = stream.Send(&workerv1.PublishConfigRequest{Start: &workerv1.PublishConfigStart{
+		Scope: c.scope, ScopeId: scopeID, ExpectedParentId: expectedParentID,
+	}})
+	for len(bundle) > 0 && err == nil {
+		n := min(len(bundle), publishChunkBytes)
+		err = stream.Send(&workerv1.PublishConfigRequest{Bundle: bundle[:n]})
+		bundle = bundle[n:]
+	}
+	// A gateway that answered before it had all of it ended the sending:
+	// the answer, or why there is none, is what closing returns.
+	if err != nil && !errors.Is(err, io.EOF) {
+		return configsync.Published{}, err
+	}
+	res, err := stream.CloseAndRecv()
+	switch status.Code(err) {
+	case codes.PermissionDenied, codes.NotFound:
+		// The owner may not publish to this scope, or it is gone. That
+		// is an answer about these changes, not a call that failed:
+		// they are not built and sent again at every look.
+		return configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}, nil
+	}
+	if err != nil {
+		return configsync.Published{}, err
+	}
+	switch {
+	case res.GetRevision() != nil:
+		h := res.GetRevision()
+		return configsync.Published{Revision: &configsync.Revision{
+			ID: h.GetRevisionId(), Seq: h.GetSeq(), ParentID: h.GetParentId(), GitCommit: h.GetGitCommit(),
+			ManifestHash: h.GetManifestHash(), PolicyVersion: h.GetPolicyVersion(),
+			KeyID: h.GetKeyId(), Signature: h.GetSignature(),
+		}}, nil
+	case res.GetParentMismatch() != nil:
+		return configsync.Published{ParentMismatch: true}, nil
+	case res.GetRejected() != nil:
+		out := configsync.Published{}
+		for _, v := range res.GetRejected().GetViolations() {
+			out.Violations = append(out.Violations, configsync.Violation{Rule: v.GetRule(), Path: v.GetPath()})
+		}
+		return out, nil
+	}
+	return configsync.Published{}, errors.New("worker: the gateway answered a publication with nothing")
 }
 
 // followConfig applies the owner's configuration to syncDir for as long as

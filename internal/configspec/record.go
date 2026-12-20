@@ -9,16 +9,22 @@ import (
 	"strings"
 )
 
-const recordHeader = "aeos-config-revision-v1"
+// The text is version 2 (ADR-016): it names the kind of the scope. Version
+// 1 did not, and whoever could change the kind of a scope in the database
+// could have a Worker treat the shared scope as its owner's own. No text
+// of version 1 is accepted.
+const recordHeader = "aeos-config-revision-v2"
 
 // Record is what the Control Plane signs when it accepts a revision: this
 // commit is revision Seq of this scope. The content is bound by the commit
 // and, in SHA-256, by the manifest hash. Ids are UUIDs as the API prints
 // them. ParentID is empty for the first revision of a scope and for no
-// other.
+// other. Kind is the kind of the scope, "user" or "tenant": a Worker puts
+// the two in different directories and publishes to one of them only.
 type Record struct {
 	TenantID      string
 	ScopeID       string
+	Kind          string
 	RevisionID    string
 	Seq           int64
 	ParentID      string
@@ -39,6 +45,7 @@ var (
 func (r Record) Valid() bool {
 	first := r.Seq == 1
 	return uuidText.MatchString(r.TenantID) && uuidText.MatchString(r.ScopeID) &&
+		(r.Kind == "user" || r.Kind == "tenant") &&
 		uuidText.MatchString(r.RevisionID) && r.Seq >= 1 &&
 		first == (r.ParentID == "") && (first || uuidText.MatchString(r.ParentID)) &&
 		commitText.MatchString(r.GitCommit) && policyText.MatchString(r.PolicyVersion)
@@ -51,6 +58,7 @@ func (r Record) Bytes() []byte {
 		recordHeader,
 		"tenant:" + r.TenantID,
 		"scope:" + r.ScopeID,
+		"kind:" + r.Kind,
 		"revision:" + r.RevisionID,
 		"seq:" + strconv.FormatInt(r.Seq, 10),
 		"parent:" + r.ParentID,

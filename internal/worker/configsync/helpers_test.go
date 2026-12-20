@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -33,6 +35,89 @@ type plane struct {
 	// fetchHangs makes a fetch wait until its caller gives up.
 	fetchHangs bool
 	revisions  int
+	// What the Worker sent to be published, and what to answer instead
+	// of publishing it, when set.
+	published  []sent
+	publishErr error
+	answer     *Published
+	// loseAnswer makes a publication happen and its answer not arrive.
+	loseAnswer bool
+	// origin is the plane this one is another seat at: see peer.
+	origin *plane
+	// onPublish, when set, runs when a publication arrives, before it is
+	// judged.
+	onPublish func()
+	// receive, when set, judges a bundle made on the commit head before
+	// it is taken: what it returns, if anything, is the answer.
+	receive func(head string, bundle []byte) *Published
+}
+
+// sent is one commit a Worker sent to be published.
+type sent struct {
+	scopeID, parentID, commit string
+	bundle                    []byte
+}
+
+// Publish takes a bundle as the Control Plane does, as far as a Worker
+// can tell: the commit is on the head or it is not taken, and what is
+// taken becomes the head. The rules are the Control Plane's and are
+// tested there; a test that needs a refusal sets answer.
+func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
+	p.t.Helper()
+	if p.publishErr != nil {
+		return Published{}, p.publishErr
+	}
+	if p.onPublish != nil {
+		p.onPublish()
+	}
+	header, _, found := bytes.Cut(bundle, []byte("\n\n"))
+	if !found {
+		p.t.Fatal("a bundle without a header was sent")
+	}
+	lines := strings.Split(string(header), "\n")
+	commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
+	p.published = append(p.published, sent{scopeID: scopeID, parentID: parentID, commit: commit, bundle: bundle})
+	if p.answer != nil {
+		return *p.answer, nil
+	}
+	var sc *Scope
+	for _, known := range p.scopes {
+		if known.ID == scopeID {
+			sc = known
+		}
+	}
+	if sc == nil || sc.Kind != "user" {
+		return Published{}, errors.New("permission denied")
+	}
+	head := ""
+	if sc.Head != nil {
+		head = sc.Head.ID
+	}
+	if head != parentID {
+		return Published{ParentMismatch: true}, nil
+	}
+	if p.receive != nil {
+		on := ""
+		if sc.Head != nil {
+			on = sc.Head.GitCommit
+		}
+		if refused := p.receive(on, bundle); refused != nil {
+			return *refused, nil
+		}
+	}
+	file := filepath.Join(p.t.TempDir(), "sent.bundle")
+	if err := os.WriteFile(file, bundle, 0o600); err != nil {
+		p.t.Fatal(err)
+	}
+	p.author.Git(nil, "bundle", "unbundle", file)
+	p.author.Git(nil, "fsck", "--strict", "--no-dangling", commit)
+	manifest := p.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
+	// What git printed lost its last newline; a manifest ends with one.
+	rev := p.head(sc, commit, sha256Sum(manifest+"\n"))
+	if p.loseAnswer {
+		return Published{}, errors.New("the connection broke before the answer")
+	}
+	return Published{Revision: rev}, nil
 }
 
 func (p *plane) List(context.Context) (Listing, error) {
@@ -76,26 +161,30 @@ func (p *plane) Report(_ context.Context, r Report) error {
 // head makes commit the next revision of sc, signed.
 func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision {
 	p.t.Helper()
-	p.revisions++
+	first := p
+	if p.origin != nil {
+		first = p.origin
+	}
+	first.revisions++
 	rev := &Revision{
-		ID: spectest.ID('r', p.revisions), Seq: 1, GitCommit: commit,
+		ID: spectest.ID('r', first.revisions), Seq: 1, GitCommit: commit,
 		ManifestHash: hex.EncodeToString(manifestHash[:]), PolicyVersion: configspec.PolicyVersion, KeyID: p.author.KeyID,
 	}
 	if sc.Head != nil {
 		rev.Seq, rev.ParentID = sc.Head.Seq+1, sc.Head.ID
 	}
-	rev.Signature = p.author.Sign(p.record(sc.ID, *rev))
+	rev.Signature = p.author.Sign(p.record(sc, *rev))
 	p.packs[commit] = p.author.Pack(commit)
 	sc.Head = rev
 	return rev
 }
 
-func (p *plane) record(scopeID string, rev Revision) configspec.Record {
+func (p *plane) record(sc *Scope, rev Revision) configspec.Record {
 	var hash [32]byte
 	raw, _ := hex.DecodeString(rev.ManifestHash)
 	copy(hash[:], raw)
 	return configspec.Record{
-		TenantID: p.tenant, ScopeID: scopeID, RevisionID: rev.ID, Seq: rev.Seq, ParentID: rev.ParentID,
+		TenantID: p.tenant, ScopeID: sc.ID, Kind: sc.Kind, RevisionID: rev.ID, Seq: rev.Seq, ParentID: rev.ParentID,
 		GitCommit: rev.GitCommit, ManifestHash: hash, PolicyVersion: rev.PolicyVersion,
 	}
 }
@@ -113,7 +202,7 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 
 // resign signs the head of sc again after a test changed it.
 func (p *plane) resign(sc *Scope) {
-	sc.Head.Signature = p.author.Sign(p.record(sc.ID, *sc.Head))
+	sc.Head.Signature = p.author.Sign(p.record(sc, *sc.Head))
 }
 
 type env struct {
@@ -142,6 +231,31 @@ func newEnv(t *testing.T) *env {
 	p.scopes = []*Scope{e.shared, e.personal}
 	e.syncer = e.newSyncer()
 	return e
+}
+
+// peer returns another PC of the same owner: directories of its own, the
+// same Control Plane. What it asked, said and sent is counted apart.
+func (e *env) peer() *env {
+	e.t.Helper()
+	p := &plane{
+		t: e.t, author: e.plane.author, tenant: e.plane.tenant, scopes: e.plane.scopes,
+		keys: e.plane.keys, packs: e.plane.packs, origin: e.plane,
+	}
+	other := &env{
+		t: e.t, plane: p, stateDir: e.t.TempDir(), syncDir: filepath.Join(e.t.TempDir(), "sync"),
+		personal: e.personal, shared: e.shared,
+	}
+	other.syncer = other.newSyncer()
+	return other
+}
+
+// looks looks n times: a change is published at the second look that
+// finds it.
+func (e *env) looks(n int) {
+	e.t.Helper()
+	for range n {
+		e.mustOnce()
+	}
 }
 
 // newSyncer returns a Syncer on the same directories, as after a restart.
@@ -210,6 +324,8 @@ func (e *env) listing() map[string]string {
 			target, _ := os.Readlink(path)
 			out[rel] = "-> " + target
 		case d.IsDir():
+		case rel == "personal/"+markFile:
+			// The Worker's mark of the directory, not a file of it.
 		default:
 			raw, err := os.ReadFile(path)
 			if err != nil {
@@ -285,7 +401,7 @@ func (e *env) last(sc *Scope) Report {
 func (e *env) wantReport(sc *Scope, want Report) {
 	e.t.Helper()
 	want.ScopeID = sc.ID
-	if got := e.last(sc); got != want {
+	if got := e.last(sc); !reflect.DeepEqual(got, want) {
 		e.t.Fatalf("report of the %s scope:\n got  %+v\n want %+v", sc.Kind, got, want)
 	}
 }

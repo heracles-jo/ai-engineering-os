@@ -257,8 +257,13 @@ func TestPublishSignsAndRecords(t *testing.T) {
 		first.TenantID != alice.TenantID || first.ScopeID != own.ID || first.CreatedAt.IsZero() {
 		t.Fatalf("first revision: %+v", first)
 	}
-	if !f.svc.Verify(first) {
+	if !f.svc.Verify(KindUser, first) {
 		t.Fatal("the signature of the first revision does not verify")
+	}
+	// The signature says which kind of scope the revision is of
+	// (ADR-016): shown as a revision of the shared scope it is none.
+	if f.svc.Verify(KindTenant, first) {
+		t.Fatal("a revision of a member's own scope verifies as one of the shared scope")
 	}
 	key := RepoKey{TenantID: alice.TenantID, ScopeID: own.ID}
 	if head, err := f.store.Head(ctx, key); err != nil || head != commit {
@@ -271,18 +276,18 @@ func TestPublishSignsAndRecords(t *testing.T) {
 
 	commit2 := c.revision(map[string]string{"claude/settings.json": "{\"theme\": \"light\"}\n"})
 	second := f.publish(alice, own.ID, c, &first)
-	if second.Seq != 2 || second.ParentID != first.ID || second.GitCommit != commit2 || !f.svc.Verify(second) {
+	if second.Seq != 2 || second.ParentID != first.ID || second.GitCommit != commit2 || !f.svc.Verify(KindUser, second) {
 		t.Fatalf("second revision: %+v", second)
 	}
 	// A signature is for one revision: changed in any field it fails.
 	forged := second
 	forged.Seq = 3
-	if f.svc.Verify(forged) {
+	if f.svc.Verify(KindUser, forged) {
 		t.Fatal("a changed revision verifies")
 	}
 	forged = second
 	forged.KeyID = "sha256:" + strings.Repeat("0", 64)
-	if f.svc.Verify(forged) {
+	if f.svc.Verify(KindUser, forged) {
 		t.Fatal("a revision of an unknown key verifies")
 	}
 
@@ -322,7 +327,7 @@ func TestPublishSignsAndRecords(t *testing.T) {
 		t.Fatalf("key of the third revision: %s", third.KeyID)
 	}
 	for _, r := range f.revisions(alice, own.ID) {
-		if !svc.Verify(r) {
+		if !svc.Verify(KindUser, r) {
 			t.Fatalf("revision %d does not verify after the key was replaced", r.Seq)
 		}
 	}
@@ -487,7 +492,7 @@ func TestPublishIsIdempotent(t *testing.T) {
 	if err != nil || !replayed {
 		t.Fatalf("the same request again: %v %v", replayed, err)
 	}
-	if again.ID != first.ID || again.Seq != 1 || !bytes.Equal(again.Signature, first.Signature) || !again.CreatedAt.Equal(first.CreatedAt) || !f.svc.Verify(again) {
+	if again.ID != first.ID || again.Seq != 1 || !bytes.Equal(again.Signature, first.Signature) || !again.CreatedAt.Equal(first.CreatedAt) || !f.svc.Verify(KindUser, again) {
 		t.Fatalf("replayed %+v, first %+v", again, first)
 	}
 	if got := f.revisions(alice, own.ID); len(got) != 1 {
@@ -789,8 +794,8 @@ func TestRevisionsAreImmutableInTheDatabase(t *testing.T) {
 		t.Fatalf("the next revision by SQL: %v", err)
 	}
 	got := f.revisions(alice, own.ID)
-	if len(got) != 3 || f.svc.Verify(got[0]) || !f.svc.Verify(got[1]) || !f.svc.Verify(got[2]) {
-		t.Fatalf("revisions: %d; the forged one verifies: %v", len(got), f.svc.Verify(got[0]))
+	if len(got) != 3 || f.svc.Verify(KindUser, got[0]) || !f.svc.Verify(KindUser, got[1]) || !f.svc.Verify(KindUser, got[2]) {
+		t.Fatalf("revisions: %d; the forged one verifies: %v", len(got), f.svc.Verify(KindUser, got[0]))
 	}
 	// Nothing was changed above.
 	if got[2].GitCommit != first.GitCommit || got[1].Seq != 2 || got[1].GitCommit != second.GitCommit {

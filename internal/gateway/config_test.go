@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -42,6 +43,8 @@ type fakeConfigStore struct {
 	scopeID tenant.ID
 	commit  string
 	state   configrepo.WorkerState
+	// publish answers a publication, when set.
+	publish func(scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error)
 }
 
 func (f *fakeConfigStore) note(call string, p configrepo.WorkerPeer) error {
@@ -100,6 +103,21 @@ func (f *fakeConfigStore) ReportWorker(_ context.Context, p configrepo.WorkerPee
 	return f.note("ReportWorker", p)
 }
 
+func (f *fakeConfigStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+	f.mu.Lock()
+	err, publish := f.note("publish", p), f.publish
+	f.mu.Unlock()
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	if publish == nil {
+		// Taken whole, and made a revision of nothing in particular.
+		_, err := io.Copy(io.Discard, bundle)
+		return configrepo.Revision{}, err
+	}
+	return publish(scopeID, parent, bundle)
+}
+
 func (f *fakeConfigStore) called() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -137,12 +155,42 @@ func fetch(ctx context.Context, c workerv1.WorkerConfigClient, req *workerv1.Fet
 	}
 }
 
-// each calls the three operations and returns the status of each.
+// publish sends a publication: start, then each piece, and returns the
+// answer. A nil start sends none.
+func publish(ctx context.Context, c workerv1.WorkerConfigClient, start *workerv1.PublishConfigStart, pieces ...[]byte) (*workerv1.PublishConfigResponse, error) {
+	stream, err := c.PublishConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if start != nil {
+		err = stream.Send(&workerv1.PublishConfigRequest{Start: start})
+	}
+	for _, piece := range pieces {
+		if err != nil {
+			break
+		}
+		err = stream.Send(&workerv1.PublishConfigRequest{Bundle: piece})
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return stream.CloseAndRecv()
+}
+
+func startOf(scope *workerv1.Scope) *workerv1.PublishConfigStart {
+	return &workerv1.PublishConfigStart{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), ExpectedParentId: tenant.FormatID(testParent)}
+}
+
+// each calls the four operations and returns the status of each.
 func each(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) map[string]codes.Code {
 	_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: scope})
 	_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
 	_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: scope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
-	return map[string]codes.Code{"ListConfig": status.Code(list), "FetchConfig": status.Code(fetched), "ReportConfig": status.Code(report)}
+	_, published := publish(ctx, c, startOf(scope), []byte("BUNDLE"))
+	return map[string]codes.Code{
+		"ListConfig": status.Code(list), "FetchConfig": status.Code(fetched), "ReportConfig": status.Code(report),
+		"PublishConfig": status.Code(published),
+	}
 }
 
 func wantEach(t *testing.T, got map[string]codes.Code, want codes.Code) {
@@ -198,12 +246,12 @@ func TestConfigCallsAreAuthenticated(t *testing.T) {
 	c, ctx := h.configClient(&cert)
 	before, _, _, _ := h.reg.snapshot()
 	wantEach(t, each(ctx, c, testScope), codes.OK)
-	if after, _, _, _ := h.reg.snapshot(); after != before+3 {
-		t.Fatalf("the registry was asked %d times for three calls", after-before)
+	if after, _, _, _ := h.reg.snapshot(); after != before+4 {
+		t.Fatalf("the registry was asked %d times for four calls", after-before)
 	}
 	want := configrepo.WorkerPeer{TenantID: testTenant, WorkerID: testWorker, OwnerUserID: testOwner, Fingerprint: sha256.Sum256(cert.Leaf.Raw)}
 	store.set(func(f *fakeConfigStore) {
-		if len(f.peers) != 3 {
+		if len(f.peers) != 4 {
 			t.Fatalf("the store was asked %d times", len(f.peers))
 		}
 		for i, p := range f.peers {
@@ -293,6 +341,11 @@ func TestReportConfig(t *testing.T) {
 	_, err := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{
 		Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), AppliedRevisionId: tenant.FormatID(testParent),
 		Status: "failed", FailedRevisionId: tenant.FormatID(testRevision), ReasonCode: "signature.invalid", DriftCount: 4,
+		PendingCount: 3, ConflictCount: 2, UnsyncedCount: 1,
+		Conflicts: []*workerv1.ConfigConflict{
+			{Path: "a.md", BaseSha256: strings.Repeat("1", 64), MineSha256: strings.Repeat("2", 64), TheirsSha256: strings.Repeat("3", 64)},
+			{Path: "b.md", MineSha256: strings.Repeat("2", 64)},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -302,9 +355,14 @@ func TestReportConfig(t *testing.T) {
 	want := configrepo.WorkerState{
 		WorkerID: testWorker, ScopeID: testConfigScope, AppliedRevisionID: testParent, Status: "failed",
 		FailedRevisionID: testRevision, ReasonCode: "signature.invalid", DriftCount: 4,
+		PendingCount: 3, ConflictCount: 2, UnsyncedCount: 1,
+		Conflicts: []configrepo.Conflict{
+			{Path: "a.md", Base: strings.Repeat("1", 64), Mine: strings.Repeat("2", 64), Theirs: strings.Repeat("3", 64)},
+			{Path: "b.md", Mine: strings.Repeat("2", 64)},
+		},
 	}
 	store.set(func(f *fakeConfigStore) {
-		if f.state != want {
+		if !reflect.DeepEqual(f.state, want) {
 			t.Fatalf("recorded %+v", f.state)
 		}
 	})
@@ -314,6 +372,11 @@ func TestReportConfig(t *testing.T) {
 		"a revision that is no id":    {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", AppliedRevisionId: "head"},
 		"a failed one that is no id":  {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "failed", FailedRevisionId: "x", ReasonCode: "a.b"},
 		"more files than a scope has": {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", DriftCount: configrepo.MaxDrift + 1},
+		"more waiting than that":      {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", PendingCount: configrepo.MaxDrift + 1},
+		"more in conflict than that":  {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", ConflictCount: configrepo.MaxDrift + 1},
+		"more not sent than that":     {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", UnsyncedCount: configrepo.MaxDrift + 1},
+		"more conflicts than are listed": {Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied", ConflictCount: configrepo.MaxConflicts + 1,
+			Conflicts: make([]*workerv1.ConfigConflict, configrepo.MaxConflicts+1)},
 	} {
 		if _, err := c.ReportConfig(ctx, bad); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%s: %v", name, err)
@@ -321,6 +384,161 @@ func TestReportConfig(t *testing.T) {
 	}
 	if len(store.called()) != before {
 		t.Fatal("the store was asked for a report that was malformed")
+	}
+}
+
+// A publication is a start and then the bundle, in pieces; the store gets
+// the bundle whole, for the scope and on the revision the start named,
+// as the Worker of the certificate.
+func TestPublishConfig(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	rev := configrepo.Revision{
+		ID: testRevision, Seq: 7, ParentID: testParent, GitCommit: testCommit, ManifestHash: strings.Repeat("cd", 32),
+		PolicyVersion: "1", KeyID: "k1", Signature: []byte("signature"),
+	}
+	var got []byte
+	var scopeID, parent tenant.ID
+	answer := func(err error) {
+		store.set(func(f *fakeConfigStore) {
+			f.publish = func(s, p tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+				scopeID, parent = s, p
+				var readErr error
+				if got, readErr = io.ReadAll(bundle); readErr != nil {
+					return configrepo.Revision{}, readErr
+				}
+				return rev, err
+			}
+		})
+	}
+
+	answer(nil)
+	large := bytes.Repeat([]byte{7}, 48<<10)
+	res, err := publish(ctx, c, startOf(testScope), []byte("BUN"), nil, []byte("DLE"), large, large)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := append(append([]byte("BUNDLE"), large...), large...); !bytes.Equal(got, want) || scopeID != testConfigScope || parent != testParent {
+		t.Fatalf("the store got %d bytes for %s on %s", len(got), tenant.FormatID(scopeID), tenant.FormatID(parent))
+	}
+	if r := res.GetRevision(); r.GetRevisionId() != tenant.FormatID(testRevision) || r.GetSeq() != 7 || r.GetParentId() != tenant.FormatID(testParent) ||
+		r.GetGitCommit() != testCommit || r.GetManifestHash() != rev.ManifestHash || r.GetPolicyVersion() != "1" || r.GetKeyId() != "k1" ||
+		string(r.GetSignature()) != "signature" {
+		t.Fatalf("the answer: %+v", res)
+	}
+	// A scope without a revision: no parent is named, and none is shown.
+	first := startOf(testScope)
+	first.ExpectedParentId = ""
+	rev.ParentID = tenant.ID{}
+	if res, err := publish(ctx, c, first, []byte("B")); err != nil || parent != (tenant.ID{}) || res.GetRevision().GetParentId() != "" {
+		t.Fatalf("on no revision: %+v, %v", res, err)
+	}
+
+	answer(configrepo.ErrParentMismatch)
+	if res, err := publish(ctx, c, startOf(testScope), []byte("B")); err != nil || res.GetParentMismatch() == nil {
+		t.Fatalf("on another head: %+v, %v", res, err)
+	}
+	answer(&configrepo.RejectedError{Violations: []configrepo.Violation{
+		{Rule: "secret.generic", Path: "leak.md", Line: 3}, {Rule: "tree.too_many_files"},
+	}})
+	res, err = publish(ctx, c, startOf(testScope), []byte("B"))
+	if v := res.GetRejected().GetViolations(); err != nil || len(v) != 2 || v[0].GetRule() != "secret.generic" || v[0].GetPath() != "leak.md" ||
+		v[0].GetLine() != 3 || v[1].GetRule() != "tree.too_many_files" || v[1].GetPath() != "" {
+		t.Fatalf("refused: %+v, %v", res, err)
+	}
+
+	// A piece is a message of a Worker, and no larger than any other.
+	if _, err := publish(ctx, c, startOf(testScope), bytes.Repeat([]byte{7}, maxMessageBytes)); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a piece larger than a message may be: %v", err)
+	}
+
+	// What is no publication does not reach the store.
+	before := len(store.called())
+	bad := func(name string, want codes.Code, start *workerv1.PublishConfigStart, pieces ...[]byte) {
+		t.Helper()
+		if _, err := publish(ctx, c, start, pieces...); status.Code(err) != want {
+			t.Errorf("%s: %v, want %v", name, err, want)
+		}
+	}
+	bad("no start", codes.InvalidArgument, nil, []byte("B"))
+	bad("nothing at all", codes.InvalidArgument, nil)
+	noScope, noParent := startOf(testScope), startOf(testScope)
+	noScope.ScopeId, noParent.ExpectedParentId = "", "head"
+	bad("no scope id", codes.InvalidArgument, noScope, []byte("B"))
+	bad("a parent that is no id", codes.InvalidArgument, noParent, []byte("B"))
+	stream, err := c.PublishConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	both := &workerv1.PublishConfigRequest{Start: startOf(testScope), Bundle: []byte("B")}
+	if err := stream.Send(both); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.CloseAndRecv(); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("a start that carries a piece: %v", err)
+	}
+	if len(store.called()) != before {
+		t.Fatal("the store was asked for a publication that was malformed")
+	}
+	// A second start in the middle ends it: the store is told the bundle
+	// did not arrive, and makes nothing of it.
+	answer(nil)
+	stream, err = c.PublishConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []*workerv1.PublishConfigRequest{{Start: startOf(testScope)}, {Bundle: []byte("B")}, {Start: startOf(testScope)}} {
+		_ = stream.Send(m)
+	}
+	if _, err := stream.CloseAndRecv(); err == nil {
+		t.Error("a publication with two starts was answered")
+	}
+}
+
+// One publication at a time for a certificate: a bundle is kept on disk
+// while it is received and checked.
+func TestOnePublicationAtATime(t *testing.T) {
+	store := &fakeConfigStore{}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert, other := h.ca.client(t), h.ca.client(t)
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	store.set(func(f *fakeConfigStore) {
+		f.publish = func(_, _ tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+			entered <- struct{}{}
+			<-release
+			_, err := io.Copy(io.Discard, bundle)
+			return configrepo.Revision{ID: testRevision, Seq: 1, GitCommit: testCommit}, err
+		}
+	})
+	c, ctx := h.configClient(&cert)
+	done := make(chan error, 2)
+	go func() {
+		_, err := publish(ctx, c, startOf(testScope), []byte("B"))
+		done <- err
+	}()
+	<-entered
+	again, ctx2 := h.configClient(&cert)
+	if _, err := publish(ctx2, again, startOf(testScope), []byte("B")); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("a second publication of the same certificate: %v", err)
+	}
+	// Another Worker is not held back by it.
+	oc, octx := h.configClient(&other)
+	go func() {
+		_, err := publish(octx, oc, startOf(testScope), []byte("B"))
+		done <- err
+	}()
+	<-entered
+	close(release)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// And the first one's turn is given back.
+	if _, err := publish(ctx, c, startOf(testScope), []byte("B")); err != nil {
+		t.Fatalf("after the first ended: %v", err)
 	}
 }
 
@@ -340,6 +558,9 @@ func TestConfigErrors(t *testing.T) {
 		"no such revision": {configrepo.ErrUnknownRevision, codes.NotFound},
 		"not allowed":      {authz.ErrForbidden, codes.PermissionDenied},
 		"bad input":        {&tenant.InputError{Field: "reasonCode", Reason: "is not a code"}, codes.InvalidArgument},
+		"too large":        {configrepo.ErrTooLarge, codes.InvalidArgument},
+		"cut short":        {configrepo.ErrIncomplete, codes.Aborted},
+		"too many at once": {configrepo.ErrBusy, codes.ResourceExhausted},
 		"anything else":    {errors.New(inside), codes.Unavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -348,7 +569,8 @@ func TestConfigErrors(t *testing.T) {
 			_, list := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
 			_, _, fetched := fetch(ctx, c, &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit})
 			_, report := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), Status: "applied"})
-			for op, err := range map[string]error{"ListConfig": list, "FetchConfig": fetched, "ReportConfig": report} {
+			_, published := publish(ctx, c, startOf(testScope), []byte("BUNDLE"))
+			for op, err := range map[string]error{"ListConfig": list, "FetchConfig": fetched, "ReportConfig": report, "PublishConfig": published} {
 				if status.Code(err) != tt.want {
 					t.Errorf("%s: %v, want %v", op, err, tt.want)
 				}

@@ -40,12 +40,12 @@ var (
 		"a.md": "a2\n", "c.md": "c1\n", "d/e.md": "e2\n", "f/g.md": "g2\n", "edited.md": "v2\n",
 	}
 	withFirst = map[string]string{
-		"personal/a.md": "a1\n", "personal/b.md": "b1\n", "personal/c.md": "c1\n", "personal/d/e.md": "e1\n",
-		"personal/edited.md": "edited here\n", "personal/mine.md": "mine\n",
+		"shared/a.md": "a1\n", "shared/b.md": "b1\n", "shared/c.md": "c1\n", "shared/d/e.md": "e1\n",
+		"shared/edited.md": "edited here\n", "shared/mine.md": "mine\n",
 	}
 	withSecond = map[string]string{
-		"personal/a.md": "a2\n", "personal/c.md": "c1\n", "personal/d/e.md": "e2\n", "personal/f/g.md": "g2\n",
-		"personal/edited.md": "edited here\n", "personal/mine.md": "mine\n",
+		"shared/a.md": "a2\n", "shared/c.md": "c1\n", "shared/d/e.md": "e2\n", "shared/f/g.md": "g2\n",
+		"shared/edited.md": "edited here\n", "shared/mine.md": "mine\n",
 	}
 )
 
@@ -54,15 +54,15 @@ var (
 func atFirst(t *testing.T) (e *env, first, second *Revision) {
 	t.Helper()
 	e = newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	first = e.plane.publish(e.personal, firstFiles)
+	e.plane.scopes = []*Scope{e.shared}
+	first = e.plane.publish(e.shared, firstFiles)
 	e.mustOnce()
-	e.write("personal/edited.md", "edited here\n")
-	e.write("personal/mine.md", "mine\n")
+	e.write("shared/edited.md", "edited here\n")
+	e.write("shared/mine.md", "mine\n")
 	e.mustOnce()
 	e.wantFiles(withFirst)
-	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 1})
-	second = e.plane.publish(e.personal, secondFiles)
+	e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Drift: 1})
+	second = e.plane.publish(e.shared, secondFiles)
 	return e, first, second
 }
 
@@ -96,15 +96,15 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 				t.Fatal("the application never reached the step the test breaks")
 			}
 			e.wantFiles(withFirst)
-			e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
-			if l := e.ledger(e.personal); l.RevisionID != first.ID || l.Refused != nil {
+			e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
+			if l := e.ledger(e.shared); l.RevisionID != first.ID || l.Refused != nil {
 				t.Fatalf("the record after a failed application: revision %s, refused %+v", l.RevisionID, l.Refused)
 			}
-			if e.journalLeft(e.personal) {
+			if e.journalLeft(e.shared) {
 				t.Fatal("the journal of an application that was undone is still there")
 			}
 			for _, dir := range e.dirs() {
-				if dir == "personal/"+tmpDir || dir == "personal/f" {
+				if dir == "shared/"+tmpDir || dir == "shared/f" {
 					t.Fatalf("%s was left behind", dir)
 				}
 			}
@@ -115,11 +115,11 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 			e.syncer.fault = nil
 			e.mustOnce()
 			e.wantFiles(withSecond)
-			e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
+			e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
 			if len(e.plane.fetched) != fetched {
 				t.Fatal("the revision was fetched again")
 			}
-			if n := e.packs(e.personal); n != 1 {
+			if n := e.packs(e.shared); n != 1 {
 				t.Fatalf("the Worker's repository holds %d packs, want that of the applied revision", n)
 			}
 		})
@@ -137,7 +137,7 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 		before bool // whether the file was still the previous revision's when it was seen
 	}{
 		"the staged file was changed before it was put in place": {"commit", func(e *env) {
-			found, _ := filepath.Glob(e.path("personal/" + tmpDir + "/*"))
+			found, _ := filepath.Glob(e.path("shared/" + tmpDir + "/*"))
 			if len(found) == 0 {
 				e.t.Fatal("nothing is staged")
 			}
@@ -148,7 +148,7 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 			}
 		}, true},
 		"the file was changed right after it was put in place": {"readback", func(e *env) {
-			if err := os.WriteFile(e.path("personal/a.md"), []byte("not what was signed\n"), 0o644); err != nil {
+			if err := os.WriteFile(e.path("shared/a.md"), []byte("not what was signed\n"), 0o644); err != nil {
 				e.t.Fatal(err)
 			}
 		}, false},
@@ -173,13 +173,13 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 				t.Fatal("what was staged was put in place though it was not what was sent")
 			}
 			e.wantFiles(withFirst)
-			e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
-			if e.journalLeft(e.personal) {
+			e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
+			if e.journalLeft(e.shared) {
 				t.Fatal("the journal of an application that was undone is still there")
 			}
 			e.mustOnce()
 			e.wantFiles(withSecond)
-			e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
+			e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
 		})
 	}
 }
@@ -202,10 +202,10 @@ func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
 		t.Fatalf("a look that was stopped: %v", err)
 	}
 	e.wantFiles(withFirst)
-	if e.journalLeft(e.personal) {
+	if e.journalLeft(e.shared) {
 		t.Fatal("the journal of an application that was undone is still there")
 	}
-	if l := e.ledger(e.personal); l.RevisionID != first.ID {
+	if l := e.ledger(e.shared); l.RevisionID != first.ID {
 		t.Fatalf("the record names revision %s", l.RevisionID)
 	}
 }
@@ -216,13 +216,13 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	e, _, second := atFirst(t)
 	// The record says a.md held something the first revision does not
 	// have, and the directory agrees with the record.
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
-	l := e.ledger(e.personal)
+	dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
+	l := e.ledger(e.shared)
 	l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
 	if err := l.save(dir); err != nil {
 		t.Fatal(err)
 	}
-	e.write("personal/a.md", "not of the first revision\n")
+	e.write("shared/a.md", "not of the first revision\n")
 	e.syncer.fault = func(step, path string) error {
 		if step == "record" {
 			return errors.New("the disk said no")
@@ -230,7 +230,7 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 		return nil
 	}
 	e.mustOnce()
-	e.wantReport(e.personal, Report{AppliedRevisionID: l.RevisionID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.not_undone", Drift: 2})
+	e.wantReport(e.shared, Report{AppliedRevisionID: l.RevisionID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.not_undone", Drift: 2})
 	// a.md could not be put back and holds what the application wrote;
 	// the first revision's a.md, which the record does not name, was
 	// not written over it. Everything else was put back.
@@ -238,9 +238,9 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	for path, content := range withFirst {
 		want[path] = content
 	}
-	want["personal/a.md"] = "a2\n"
+	want["shared/a.md"] = "a2\n"
 	e.wantFiles(want)
-	if !e.journalLeft(e.personal) {
+	if !e.journalLeft(e.shared) {
 		t.Fatal("the journal of an application that was not undone is gone")
 	}
 }
@@ -252,7 +252,7 @@ func TestUndoingDoesNotWaitForAFetchNobodyWaitsFor(t *testing.T) {
 	if !e.crashAt("record", "") {
 		t.Fatal("the application did not stop where the test stops it")
 	}
-	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir)); err != nil {
+	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
 		t.Fatal(err)
 	}
 	e.syncer = e.newSyncer()
@@ -268,11 +268,11 @@ func TestUndoingDoesNotWaitForAFetchNobodyWaitsFor(t *testing.T) {
 		t.Fatal("the look still waits after its caller gave up")
 	}
 	// The journal kept the undoing for the next look.
-	if !e.journalLeft(e.personal) {
+	if !e.journalLeft(e.shared) {
 		t.Fatal("the journal is gone though nothing was undone")
 	}
 	e.plane.fetchHangs = false
-	e.personal.Head = first
+	e.shared.Head = first
 	e.mustOnce()
 	e.wantFiles(withFirst)
 }
@@ -315,25 +315,25 @@ func TestAnApplicationThatWasCutOffIsUndone(t *testing.T) {
 			if !e.crashAt(at.step, at.path) {
 				t.Fatal("the application never reached the step the test stops it at")
 			}
-			if !e.journalLeft(e.personal) {
+			if !e.journalLeft(e.shared) {
 				t.Fatal("no journal was written before the directory was changed")
 			}
 
 			// The Worker starts again. The Control Plane shows the
 			// revision it follows, so that only the undoing is seen.
 			e.syncer = e.newSyncer()
-			e.personal.Head = first
+			e.shared.Head = first
 			e.mustOnce()
 			e.wantFiles(withFirst)
-			e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 1})
-			if e.journalLeft(e.personal) {
+			e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Drift: 1})
+			if e.journalLeft(e.shared) {
 				t.Fatal("the journal is still there")
 			}
 
-			e.personal.Head = second
+			e.shared.Head = second
 			e.mustOnce()
 			e.wantFiles(withSecond)
-			e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
+			e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
 		})
 	}
 }
@@ -344,18 +344,18 @@ func TestUndoingLeavesWhatWasChangedSince(t *testing.T) {
 	if !e.crashAt("record", "") {
 		t.Fatal("the application was not stopped")
 	}
-	e.write("personal/a.md", "changed after the stop\n")
-	e.write("personal/b.md", "written after the stop\n") // the application had removed it
+	e.write("shared/a.md", "changed after the stop\n")
+	e.write("shared/b.md", "written after the stop\n") // the application had removed it
 	e.syncer = e.newSyncer()
-	e.personal.Head = first
+	e.shared.Head = first
 	e.mustOnce()
 	want := map[string]string{}
 	for k, v := range withFirst {
 		want[k] = v
 	}
-	want["personal/a.md"], want["personal/b.md"] = "changed after the stop\n", "written after the stop\n"
+	want["shared/a.md"], want["shared/b.md"] = "changed after the stop\n", "written after the stop\n"
 	e.wantFiles(want)
-	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 3})
+	e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Drift: 3})
 	_ = second
 }
 
@@ -365,9 +365,9 @@ func TestAJournalOfAFinishedApplicationIsDropped(t *testing.T) {
 	e, _, second := atFirst(t)
 	e.mustOnce()
 	e.wantFiles(withSecond)
-	l := e.ledger(e.personal)
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
-	j := journal{Version: ledgerVersion, FromCommit: "0000000000000000000000000000000000000000", ToCommit: l.GitCommit,
+	l := e.ledger(e.shared)
+	dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
+	j := journal{Version: journalVersion, FromCommit: "0000000000000000000000000000000000000000", ToCommit: l.GitCommit,
 		Changes: []change{{Path: "a.md", Before: sha256Hex([]byte("a1\n")), After: sha256Hex([]byte("a2\n"))}}}
 	if err := j.save(dir); err != nil {
 		t.Fatal(err)
@@ -375,8 +375,8 @@ func TestAJournalOfAFinishedApplicationIsDropped(t *testing.T) {
 	e.syncer = e.newSyncer()
 	e.mustOnce()
 	e.wantFiles(withSecond)
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 1})
-	if e.journalLeft(e.personal) {
+	e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
+	if e.journalLeft(e.shared) {
 		t.Fatal("the journal is still there")
 	}
 }
@@ -390,7 +390,7 @@ func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
 		if step == "commit" && path == "b.md" {
 			// a.md is replaced by now; d/e.md comes after b.md.
 			changed = true
-			e.write("personal/d/e.md", "changed just now\n")
+			e.write("shared/d/e.md", "changed just now\n")
 		}
 		return nil
 	}
@@ -402,10 +402,10 @@ func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
 	for k, v := range withFirst {
 		want[k] = v
 	}
-	want["personal/d/e.md"] = "changed just now\n"
+	want["shared/d/e.md"] = "changed just now\n"
 	e.wantFiles(want)
-	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.changed_meanwhile", Drift: 2})
-	if l := e.ledger(e.personal); l.Refused != nil {
+	e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.changed_meanwhile", Drift: 2})
+	if l := e.ledger(e.shared); l.Refused != nil {
 		t.Fatalf("a revision that is sound was remembered as refused: %+v", l.Refused)
 	}
 
@@ -417,9 +417,9 @@ func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
 	for k, v := range withSecond {
 		want[k] = v
 	}
-	want["personal/d/e.md"] = "changed just now\n"
+	want["shared/d/e.md"] = "changed just now\n"
 	e.wantFiles(want)
-	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Drift: 2})
+	e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 2})
 }
 
 // Only the pack of the applied revision is kept, and it is enough to
@@ -428,21 +428,21 @@ func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
 func TestTheWorkersRepository(t *testing.T) {
 	e, _, second := atFirst(t)
 	e.mustOnce()
-	if n := e.packs(e.personal); n != 1 {
+	if n := e.packs(e.shared); n != 1 {
 		t.Fatalf("%d packs after the second revision", n)
 	}
 	fetched := len(e.plane.fetched)
-	e.remove("personal/a.md")
+	e.remove("shared/a.md")
 	e.mustOnce()
 	e.wantFiles(withSecond)
 	if len(e.plane.fetched) != fetched {
 		t.Fatal("a file of the applied revision was fetched to write it again")
 	}
 
-	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir)); err != nil {
+	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
 		t.Fatal(err)
 	}
-	e.remove("personal/f/g.md")
+	e.remove("shared/f/g.md")
 	e.mustOnce()
 	e.wantFiles(withSecond)
 	if len(e.plane.fetched) != fetched+1 || e.plane.fetched[fetched] != second.GitCommit {
@@ -451,16 +451,16 @@ func TestTheWorkersRepository(t *testing.T) {
 
 	// What is fetched again is checked like anything fetched: a pack of
 	// something else does not become the applied revision.
-	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir)); err != nil {
+	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
 		t.Fatal(err)
 	}
 	other, _ := e.plane.author.Commit("", map[string]string{"a.md": "not a2\n"})
 	e.plane.packs[second.GitCommit] = e.plane.author.Pack(other)
-	e.remove("personal/a.md")
+	e.remove("shared/a.md")
 	if err := e.once(); err == nil {
 		t.Fatal("a look that could not read the applied revision returned no error")
 	}
-	if _, err := os.Stat(e.path("personal/a.md")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(e.path("shared/a.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a file was written from a pack that is not the revision's: %v", err)
 	}
 }
@@ -469,14 +469,14 @@ func TestTheWorkersRepository(t *testing.T) {
 func TestTheRefusedRevisionIsNotKept(t *testing.T) {
 	e := newEnv(t)
 	commit := e.plane.author.CommitEntries("", []spectest.Entry{{Path: "notes.md", Content: "no manifest\n"}})
-	e.plane.head(e.personal, commit, sha256Sum(""))
-	if got := e.reason(e.personal); got != "manifest.missing" {
+	e.plane.head(e.shared, commit, sha256Sum(""))
+	if got := e.reason(e.shared); got != "manifest.missing" {
 		t.Fatalf("refused for %q", got)
 	}
-	if n := e.packs(e.personal); n != 0 {
+	if n := e.packs(e.shared); n != 0 {
 		t.Fatalf("%d packs kept of a revision that was refused", n)
 	}
-	if l := e.ledger(e.personal); l.Fetched != nil {
+	if l := e.ledger(e.shared); l.Fetched != nil {
 		t.Fatalf("the record still names it as fetched: %+v", l.Fetched)
 	}
 }

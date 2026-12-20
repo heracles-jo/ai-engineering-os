@@ -102,6 +102,7 @@ func newRootCmd() *cobra.Command {
 			},
 		},
 		newTrustServerCmd(&stateDir, requireDir),
+		newConfigCmd(&stateDir, requireDir),
 	)
 	return root
 }
@@ -119,8 +120,19 @@ func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"of the owner's own scope is applied to <dir>/personal and that of the\n" +
 			"organization's shared scope to <dir>/shared. A file is replaced or removed only\n" +
 			"while it holds what the revision before put there; a file that holds anything\n" +
-			"else, whether it was changed or was there before, is left as it is and counted\n" +
-			"as different. Use a directory of its own for this. This needs git in PATH.",
+			"else is never overwritten.\n\n" +
+			"What is changed, added or removed under <dir>/personal is published as the next\n" +
+			"revision of the owner's own scope: removing a file there removes it from the\n" +
+			"configuration, on every PC of the owner. Files that were there before the Worker\n" +
+			"first followed the directory are held back until 'config add' names them, and a\n" +
+			"file changed both here and elsewhere is merged or kept as a conflict (see\n" +
+			"'config --help'). <dir>/shared is only received: a change there is left alone,\n" +
+			"counted as different and published nowhere. Use a directory of its own for\n" +
+			"this. This needs git in PATH.\n\n" +
+			"The Worker marks <dir>/personal with a file named .aeos-dir. In a directory\n" +
+			"without its mark (another path, a volume that is not mounted, a directory made\n" +
+			"anew) no file is taken for removed: the files of the configuration are written\n" +
+			"there, a file that differs is kept as a conflict, and the rest is held back.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireDir(); err != nil {
@@ -151,8 +163,22 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 		} else {
 			line += fmt.Sprintf("revision %d (%d files)", sc.Seq, sc.Files)
 		}
-		if sc.Drift > 0 {
+		// In the owner's own scope what was changed here is a change to
+		// publish or a conflict, and is said as that below.
+		if sc.Drift > 0 && sc.Name != "personal" {
 			line += fmt.Sprintf(", %d changed here and left alone", sc.Drift)
+		}
+		if sc.Pending > 0 {
+			line += fmt.Sprintf(", %d changes waiting to be published", sc.Pending)
+		}
+		if n := len(sc.Conflicts); n > 0 {
+			line += fmt.Sprintf(", %d in conflict", n)
+		}
+		if n := len(sc.Unsynced); n > 0 {
+			line += fmt.Sprintf(", %d not sent", n)
+		}
+		if sc.ProposalRefused != "" {
+			line += fmt.Sprintf("; the changes were refused (%s)", sc.ProposalRefused)
 		}
 		if sc.RefusedReason != "" {
 			line += fmt.Sprintf("; the newest revision was refused (%s)", sc.RefusedReason)

@@ -63,7 +63,11 @@ func (f *fakeConfig) WorkerStates(_ context.Context, s tenant.Scope, workers []t
 	return map[tenant.ID][]configrepo.WorkerState{
 		mustID(testWorkerID): {
 			{WorkerID: mustID(testWorkerID), ScopeID: mustID(testScopeID), Kind: configrepo.KindUser, Status: configrepo.StateApplied,
-				AppliedRevisionID: mustID(testRevisionID), AppliedSeq: 2, DriftCount: 3, ReportedAt: at},
+				AppliedRevisionID: mustID(testRevisionID), AppliedSeq: 2, DriftCount: 3, ReportedAt: at,
+				PendingCount: 2, ConflictCount: 60, UnsyncedCount: 1, Conflicts: []configrepo.Conflict{
+					{Path: "claude/settings.json", Base: strings.Repeat("1", 64), Mine: strings.Repeat("2", 64), Theirs: strings.Repeat("3", 64)},
+					{Path: "gone.md", Base: strings.Repeat("1", 64), Mine: strings.Repeat("2", 64)},
+				}},
 			{WorkerID: mustID(testWorkerID), ScopeID: tenant.ID{0xc4}, Kind: configrepo.KindTenant, Status: configrepo.StateFailed,
 				FailedRevisionID: mustID(testParentID), ReasonCode: "signature.invalid", ReportedAt: at},
 		},
