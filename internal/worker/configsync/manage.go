@@ -1,0 +1,334 @@
+package configsync
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+)
+
+// What a person does with the owner's own scope on this PC (ADR-016,
+// decisions 2 and 7): add the files that were held, and say which side of
+// a conflict stays. None of it asks anything of the Control Plane; the
+// Worker publishes what follows from it at its next look.
+
+// ErrNoOwnScope says no record of the owner's own scope is kept here.
+var ErrNoOwnScope = errors.New("configsync: this Worker has not followed its owner's own scope yet (run it with --sync-dir first)")
+
+// lockWait is how long a command waits for a Worker that is looking.
+const lockWait = 20 * time.Second
+
+// desk is the owner's own scope as a command works with it: its record,
+// its directory and its repository, with the lock held.
+type desk struct {
+	dir    string // of the record
+	l      ledger
+	t      tree
+	r      repo
+	closer func()
+}
+
+func (d *desk) close() { d.closer() }
+
+// openDesk takes the lock and opens the owner's own scope. A Worker that
+// is running holds the lock while it looks, which is short: the command
+// waits for it.
+func openDesk(ctx context.Context, stateDir string) (*desk, error) {
+	root := filepath.Join(stateDir, ledgerDir)
+	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNoOwnScope
+	}
+	var unlock func()
+	for until := time.Now().Add(lockWait); ; {
+		var err error
+		if unlock, err = lockDir(root); err == nil {
+			break
+		}
+		if !errors.Is(err, ErrBusy) || time.Now().After(until) {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	d, err := openLocked(ctx, root)
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	closer := d.closer
+	d.closer = func() { closer(); unlock() }
+	return d, nil
+}
+
+func openLocked(ctx context.Context, root string) (*desk, error) {
+	var w where
+	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil {
+		return nil, err
+	} else if !found || !filepath.IsAbs(w.SyncDir) {
+		return nil, ErrNoOwnScope
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !uuidText.MatchString(e.Name()) {
+			continue
+		}
+		dir := filepath.Join(root, e.Name())
+		var l ledger
+		if found, err := readJSON(filepath.Join(dir, ledgerFile), &l); err != nil {
+			return nil, err
+		} else if !found || l.ScopeID != e.Name() || l.Kind != "user" {
+			continue
+		}
+		if l.Version != ledgerVersion || !l.Surveyed {
+			// Written by a Worker of before: the one of now brings it
+			// forward at its first look.
+			return nil, ErrNoOwnScope
+		}
+		if j, err := loadJournal(dir); err != nil {
+			return nil, err
+		} else if j != nil {
+			return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
+		}
+		target := filepath.Join(w.SyncDir, kindDirs[l.Kind])
+		if err := realDir(target); err != nil {
+			return nil, err
+		}
+		opened, err := os.OpenRoot(target)
+		if err != nil {
+			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
+		}
+		git, err := gitexec.Find()
+		if err != nil {
+			opened.Close()
+			return nil, err
+		}
+		git.OutputLimit = maxPackBytes
+		return &desk{dir: dir, l: l, t: tree{root: opened}, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
+	}
+	return nil, ErrNoOwnScope
+}
+
+// ownPath checks a path a person named: of the scope's directory, with
+// slashes, as the record has it.
+func ownPath(name string) (string, error) {
+	name = filepath.ToSlash(name)
+	if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == "." || name == ".." || strings.HasPrefix(name, "../") {
+		return "", fmt.Errorf("configsync: %q is not a path under the personal directory (write it like claude/settings.json)", name)
+	}
+	return name, nil
+}
+
+// Add lets the files at paths, which were in the directory before the
+// Worker kept a record of it, be published: all of them when all is set.
+// It returns the paths it added.
+func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
+	d, err := openDesk(ctx, stateDir)
+	if err != nil {
+		return nil, err
+	}
+	defer d.close()
+	var added []string
+	if all {
+		for p := range d.l.Held {
+			added = append(added, p)
+		}
+	}
+	for _, name := range paths {
+		p, err := ownPath(name)
+		if err != nil {
+			return nil, err
+		}
+		if !d.l.Held[p] {
+			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
+		}
+		added = append(added, p)
+	}
+	sort.Strings(added)
+	for _, p := range added {
+		delete(d.l.Held, p)
+	}
+	if len(added) == 0 {
+		return nil, nil
+	}
+	return added, d.l.save(d.dir)
+}
+
+// Resolve ends the conflict at name. With mine, the file stays as it is
+// here and is published over what the scope has. Without, the file is
+// made what the scope has for it, removed if the scope has none: that also
+// takes back a change of this PC that conflicts with nothing.
+func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
+	d, err := openDesk(ctx, stateDir)
+	if err != nil {
+		return err
+	}
+	defer d.close()
+	p, err := ownPath(name)
+	if err != nil {
+		return err
+	}
+	_, conflicting := d.l.Conflicts[p]
+	if mine {
+		if !conflicting {
+			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
+		}
+		delete(d.l.Conflicts, p)
+		return d.l.save(d.dir)
+	}
+	want, known := d.l.Files[p]
+	now, err := d.t.look(p)
+	if err != nil {
+		return err
+	}
+	switch {
+	case !known && !conflicting:
+		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
+	case now == unsafe:
+		return fmt.Errorf("configsync: %s is a link, a directory or something that cannot be read: it is left as it is", p)
+	}
+	if now != want {
+		c := []change{{Path: p, Before: now, After: want}}
+		content := func(string) ([]byte, bool) { return nil, false }
+		if want != absent {
+			data, err := d.theirs(ctx, p)
+			if err != nil {
+				return err
+			}
+			content = func(sum string) ([]byte, bool) { return data, sum == want }
+		}
+		if err := d.t.stage(c, content); err != nil {
+			return err
+		}
+		if _, err := d.t.commit(c); err != nil {
+			return err
+		}
+		_ = d.t.root.RemoveAll(tmpDir)
+	}
+	if conflicting {
+		delete(d.l.Conflicts, p)
+		return d.l.save(d.dir)
+	}
+	return nil
+}
+
+// theirs returns what the applied revision has at p. It is read from the
+// Worker's repository: a command asks nothing of the Control Plane.
+func (d *desk) theirs(ctx context.Context, p string) ([]byte, error) {
+	lost := errors.New("configsync: the applied revision is not on this PC whole; run the Worker while it is connected, then try again")
+	if have, err := d.r.has(ctx, d.l.GitCommit); err != nil {
+		return nil, err
+	} else if !have {
+		return nil, lost
+	}
+	files, err := d.r.tree(ctx, d.l.GitCommit)
+	if err != nil {
+		return nil, err
+	}
+	blob, ok := files[p]
+	if !ok {
+		return nil, lost
+	}
+	contents, err := d.r.blobs(ctx, []string{blob})
+	if err != nil {
+		return nil, err
+	}
+	data, ok := contents[blob]
+	if !ok || sha256Hex(data) != d.l.Files[p] {
+		return nil, lost
+	}
+	return data, nil
+}
+
+// Diff returns how the file at name differs here from what the scope has
+// for it, as a unified diff from the scope's to this PC's. It is empty
+// when they are the same.
+func Diff(ctx context.Context, stateDir, name string) (string, error) {
+	d, err := openDesk(ctx, stateDir)
+	if err != nil {
+		return "", err
+	}
+	defer d.close()
+	p, err := ownPath(name)
+	if err != nil {
+		return "", err
+	}
+	want := d.l.Files[p]
+	now, err := d.t.look(p)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case now == unsafe:
+		return "", fmt.Errorf("configsync: %s is a link, a directory or something that cannot be read", p)
+	case now == want && now == absent:
+		return "", fmt.Errorf("configsync: there is no file at %s, here or in the scope", p)
+	case now == want:
+		return "", nil
+	}
+	var theirs, here []byte
+	if want != absent {
+		if theirs, err = d.theirs(ctx, p); err != nil {
+			return "", err
+		}
+	}
+	if now != absent {
+		if here, _, err = d.t.read(p); err != nil {
+			return "", err
+		}
+	}
+	tmp := filepath.Join(d.dir, outgoingDir)
+	if err := os.RemoveAll(tmp); err != nil {
+		return "", err
+	}
+	if err := keyfile.MakeDir(tmp); err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	a, b := filepath.Join(tmp, "scope"), filepath.Join(tmp, "here")
+	if err := os.WriteFile(a, theirs, 0o600); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(b, here, 0o600); err != nil {
+		return "", err
+	}
+	// git says "they differ" by ending with 1, which is no failure here.
+	ctx, cancel := context.WithTimeout(ctx, gitexec.DefaultTimeout)
+	defer cancel()
+	cmd := d.r.git.Command(ctx, gitexec.View{}, "diff", "--no-index", "--no-color", "--no-ext-diff", "--", a, b)
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
+		return "", fmt.Errorf("configsync: git diff: %w", err)
+	}
+	// The names git printed are of the two copies: they say nothing. The
+	// lines from the first hunk on are the difference.
+	_, hunks, found := bytes.Cut(out, []byte("\n@@"))
+	if !found {
+		return "", errors.New("configsync: git printed no difference for two files that differ")
+	}
+	left, right := "the scope: "+p, "this PC: "+p
+	if want == absent {
+		left = "the scope has no such file"
+	}
+	if now == absent {
+		right = "removed on this PC"
+	}
+	return "--- " + left + "\n+++ " + right + "\n@@" + string(hunks), nil
+}

@@ -240,12 +240,95 @@ func TestConfigSourceReport(t *testing.T) {
 
 // A gateway that takes a call and never answers is not waited for without
 // end: the Worker goes on, and can stop.
+func TestConfigSourceReportsChanges(t *testing.T) {
+	client := &fakeConfigClient{}
+	source := configSource{client: client, scope: sourceScope}
+	conflicts := make([]configsync.Conflict, 60)
+	for i := range conflicts {
+		conflicts[i] = configsync.Conflict{Path: "f" + string(rune('a'+i%26)) + ".md", Base: "b", Mine: "m", Theirs: "t"}
+	}
+	if err := source.Report(ctx, configsync.Report{ScopeID: "s1", Pending: 4, Unsynced: 5_000_000, Conflicts: conflicts}); err != nil {
+		t.Fatal(err)
+	}
+	// All of them are counted; the first fifty are listed.
+	r := client.report
+	if r.GetPendingCount() != 4 || r.GetUnsyncedCount() != 100000 || r.GetConflictCount() != 60 || len(r.GetConflicts()) != 50 {
+		t.Fatalf("reported %d waiting, %d not sent, %d in conflict, %d listed", r.GetPendingCount(), r.GetUnsyncedCount(), r.GetConflictCount(), len(r.GetConflicts()))
+	}
+	if c := r.GetConflicts()[0]; c.GetPath() != "fa.md" || c.GetBaseSha256() != "b" || c.GetMineSha256() != "m" || c.GetTheirsSha256() != "t" {
+		t.Fatalf("a conflict: %v", c)
+	}
+}
+
+func TestConfigSourcePublish(t *testing.T) {
+	bundle := bytes.Repeat([]byte("0123456789abcdef"), 5000) // 80 000 bytes
+	client := &fakeConfigClient{published: &workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Revision{
+		Revision: &workerv1.ConfigRevision{RevisionId: "r3", Seq: 3, ParentId: "r2", GitCommit: "c", ManifestHash: "m", PolicyVersion: "1", KeyId: "k", Signature: []byte("sig")},
+	}}}
+	source := configSource{client: client, scope: sourceScope}
+	got, err := source.Publish(ctx, "s1", "r2", bundle)
+	want := &configsync.Revision{ID: "r3", Seq: 3, ParentID: "r2", GitCommit: "c", ManifestHash: "m", PolicyVersion: "1", KeyID: "k", Signature: []byte("sig")}
+	if err != nil || !reflect.DeepEqual(got.Revision, want) || got.ParentMismatch || got.Violations != nil {
+		t.Fatalf("published: %+v, %v", got, err)
+	}
+	// The start first and by itself, then the bundle in pieces the
+	// gateway takes: it takes no message of a Worker over 64 KiB.
+	start := client.sent[0].GetStart()
+	if start.GetScope() != sourceScope || start.GetScopeId() != "s1" || start.GetExpectedParentId() != "r2" || len(client.sent[0].GetBundle()) != 0 {
+		t.Fatalf("the first message: %v", client.sent[0])
+	}
+	var sent []byte
+	for _, m := range client.sent[1:] {
+		if m.GetStart() != nil || len(m.GetBundle()) == 0 || len(m.GetBundle()) > 48<<10 {
+			t.Fatalf("a piece of %d bytes, start %v", len(m.GetBundle()), m.GetStart())
+		}
+		sent = append(sent, m.GetBundle()...)
+	}
+	if !bytes.Equal(sent, bundle) || len(client.sent) < 3 {
+		t.Fatalf("sent %d bytes in %d messages", len(sent), len(client.sent))
+	}
+
+	// The other answers.
+	client.published = &workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_ParentMismatch{ParentMismatch: &workerv1.ConfigParentMismatch{}}}
+	if got, err := source.Publish(ctx, "s1", "r2", bundle); err != nil || !got.ParentMismatch || got.Revision != nil {
+		t.Fatalf("on another head: %+v, %v", got, err)
+	}
+	client.published = &workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Rejected{Rejected: &workerv1.ConfigRejection{
+		Violations: []*workerv1.ConfigViolation{{Rule: "secret.generic", Path: "leak.md", Line: 2}, {Rule: "tree.too_large"}},
+	}}}
+	got, err = source.Publish(ctx, "s1", "r2", bundle)
+	if err != nil || !reflect.DeepEqual(got.Violations, []configsync.Violation{{Rule: "secret.generic", Path: "leak.md"}, {Rule: "tree.too_large"}}) {
+		t.Fatalf("refused: %+v, %v", got, err)
+	}
+	// A gateway that answers before it has all of it ends the sending:
+	// its answer is the answer.
+	client.sent, client.sendEnds = nil, 2
+	if got, err := source.Publish(ctx, "s1", "r2", bundle); err != nil || len(got.Violations) != 2 || len(client.sent) != 2 {
+		t.Fatalf("answered early: %+v, %v after %d messages", got, err, len(client.sent))
+	}
+	client.sendEnds = 0
+	// An answer that says nothing is no answer.
+	client.published = &workerv1.PublishConfigResponse{}
+	if _, err := source.Publish(ctx, "s1", "r2", bundle); err == nil {
+		t.Fatal("an empty answer was taken")
+	}
+	client.recvErr = status.Error(codes.PermissionDenied, "not yours")
+	if _, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("a status: %v", err)
+	}
+	client.recvErr, client.err = nil, status.Error(codes.Unavailable, "later")
+	if _, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.Unavailable {
+		t.Fatalf("a call that could not start: %v", err)
+	}
+}
+
 func TestConfigSourceDoesNotWaitWithoutEnd(t *testing.T) {
 	client := &fakeConfigClient{hangs: true, pieces: [][]byte{[]byte("PACK")}}
-	source := configSource{client: client, scope: sourceScope, ask: 50 * time.Millisecond, fetch: 80 * time.Millisecond}
+	source := configSource{client: client, scope: sourceScope, ask: 50 * time.Millisecond, fetch: 80 * time.Millisecond, publish: 60 * time.Millisecond}
 	for name, call := range map[string]func() error{
-		"list":   func() error { _, err := source.List(ctx); return err },
-		"report": func() error { return source.Report(ctx, configsync.Report{ScopeID: "s1"}) },
+		"list":    func() error { _, err := source.List(ctx); return err },
+		"publish": func() error { _, err := source.Publish(ctx, "s1", "", []byte("BUNDLE")); return err },
+		"report":  func() error { return source.Report(ctx, configsync.Report{ScopeID: "s1"}) },
 		"fetch": func() error {
 			got, err := source.Fetch(ctx, "s1", "commit", 9)
 			if got != nil {
@@ -267,7 +350,7 @@ func TestConfigSourceDoesNotWaitWithoutEnd(t *testing.T) {
 	}
 	// The waits themselves: longer for a pack than for an answer, and
 	// longer than the gateway gives a call.
-	if configAskTimeout <= 0 || configFetchTimeout <= 2*time.Minute {
-		t.Fatalf("the waits are %s and %s", configAskTimeout, configFetchTimeout)
+	if configAskTimeout <= 0 || configFetchTimeout <= 2*time.Minute || configPublishTimeout <= 2*2*time.Minute {
+		t.Fatalf("the waits are %s, %s and %s", configAskTimeout, configFetchTimeout, configPublishTimeout)
 	}
 }

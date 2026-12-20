@@ -26,8 +26,9 @@ const (
 	// A publication is sent, checked and recorded by the gateway before
 	// it answers: the time of a fetch and that of a check.
 	configPublishTimeout = 5 * time.Minute
-	// publishChunkBytes is how much of a bundle one message carries.
-	publishChunkBytes = 256 << 10
+	// publishChunkBytes is how much of a bundle one message carries. The
+	// gateway takes no message of a Worker larger than 64 KiB.
+	publishChunkBytes = 32 << 10
 )
 
 // configSource is the gateway's WorkerConfig service as configsync needs

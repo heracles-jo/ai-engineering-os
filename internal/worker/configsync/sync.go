@@ -611,7 +611,9 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	return Revision{}, l.save(dir)
 }
 
-var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+// reasonText is what a rule of the Control Plane looks like. The rules of
+// its secret scan are named by the scanner, with hyphens.
+var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 
 // advance applies head in place of the revision of l and makes l say so.
 // A refusal of the revision itself is remembered in l, so that the same
@@ -739,7 +741,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 				next.Conflicts[p] = c
 			}
 		}
-		defer dropKept(dir)
 		for _, b := range found.both {
 			if was, mine := sent[b.path]; mine && was == b.want {
 				// The revision has what this Worker sent of the file,
@@ -798,6 +799,10 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 	}
 	if sum != b.now {
 		return "", nil, refuse("apply.changed_meanwhile")
+	}
+	if !configspec.IsText(mine) {
+		// Lines of something that is no text are not joined.
+		return "", nil, nil
 	}
 	base, err := s.contents(ctx, ctx, r, l, map[string]bool{b.was: true})
 	if err != nil {
@@ -862,6 +867,9 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		if err := removeJournal(dir); err != nil {
 			return err
 		}
+		// What a merge replaced was kept for this undoing, and for the
+		// one after a stop: with the journal gone it has no use.
+		dropKept(dir)
 		return cause
 	}
 	if err := t.stage(changes, content); err != nil {
@@ -878,7 +886,11 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		return fail(err, changes)
 	}
 	_ = t.root.RemoveAll(tmpDir)
-	return removeJournal(dir)
+	if err := removeJournal(dir); err != nil {
+		return err
+	}
+	dropKept(dir)
+	return nil
 }
 
 // undo puts back what changes replaced, from the revision of from.

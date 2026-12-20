@@ -1,0 +1,898 @@
+package configsync
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+)
+
+// The owner's own scope (ADR-016, AT-008): what is changed in the
+// directory becomes the next revision, and what was changed in two places
+// is joined or kept as a conflict. Nothing is lost on the way.
+
+func hashOf(content string) string { return sha256Hex([]byte(content)) }
+
+// commitText returns a commit of the author's repository as git stores it.
+func (e *env) commitText(commit string) string {
+	e.t.Helper()
+	return e.plane.author.Git(nil, "cat-file", "commit", commit)
+}
+
+// AT-008: a file that was changed, added or removed on a PC reaches the
+// owner's other PC: the removal too.
+func TestPublishesWhatWasChangedHere(t *testing.T) {
+	e := newEnv(t)
+	first := e.plane.publish(e.personal, map[string]string{"edit.md": "v1\n", "gone.md": "v1\n", "d/keep.md": "v1\n"})
+	e.mustOnce()
+	other := e.peer()
+	other.mustOnce()
+
+	e.write("personal/edit.md", "edited here\n")
+	e.write("personal/d/deep/new.md", "new here\n")
+	e.remove("personal/gone.md")
+	e.mustOnce()
+	// Seen once: nothing is sent yet.
+	if len(e.plane.published) != 0 {
+		t.Fatal("changes were published at the look that found them")
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 2, Pending: 3})
+	e.mustOnce()
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
+	}
+	sent := e.plane.published[0]
+	if sent.scopeID != e.personal.ID || sent.parentID != first.ID {
+		t.Fatalf("published to %s on %s", sent.scopeID, sent.parentID)
+	}
+	head := e.personal.Head
+	if head.GitCommit != sent.commit || head.Seq != 2 {
+		t.Fatalf("the head is %+v", head)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	want := map[string]string{"personal/edit.md": "edited here\n", "personal/d/deep/new.md": "new here\n", "personal/d/keep.md": "v1\n"}
+	e.wantFiles(want)
+	if l := e.ledger(e.personal); l.RevisionID != head.ID || len(l.Files) != 3 || l.Files["d/deep/new.md"] != hashOf("new here\n") || l.Proposed != nil {
+		t.Fatalf("the record: %+v", l)
+	}
+
+	// The commit is on the revision it was made from, and says nothing of
+	// the PC it was made on: neither a name nor a time zone.
+	text := e.commitText(sent.commit)
+	if !strings.Contains(text, "parent "+first.GitCommit+"\n") ||
+		strings.Count(text, "aeos-worker <worker@aeos.invalid> ") != 2 || strings.Count(text, " +0000\n") != 2 {
+		t.Fatalf("the commit:\n%s", text)
+	}
+	if host, err := os.Hostname(); err == nil && host != "" && strings.Contains(text, host) {
+		t.Fatal("the commit names the PC")
+	}
+	// Only what is new was sent: the file that did not change is not in
+	// the bundle.
+	if bytes.Contains(sent.bundle, []byte("-"+first.GitCommit+" ")) == false {
+		t.Fatal("the bundle does not name the revision it is made on")
+	}
+
+	// Nothing is left to send.
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatal("published again with nothing changed")
+	}
+
+	// The other PC: the edit, the new file, and the file is gone.
+	other.mustOnce()
+	other.wantFiles(want)
+	other.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	other.looks(2)
+	if len(other.plane.published) != 0 {
+		t.Fatal("the PC that only received published something")
+	}
+}
+
+// A scope that has no revision yet gets its first from a PC.
+func TestPublishesTheFirstRevision(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.mustOnce()
+	e.write("personal/claude/settings.json", "{}\n")
+	e.looks(2)
+	if len(e.plane.published) != 1 || e.plane.published[0].parentID != "" {
+		t.Fatalf("published: %+v", e.plane.published)
+	}
+	if text := e.commitText(e.personal.Head.GitCommit); strings.Contains(text, "parent ") {
+		t.Fatalf("the first commit has a parent:\n%s", text)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	other := e.peer()
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/claude/settings.json": "{}\n"})
+}
+
+// A file that is still being written is not sent half way: the changes
+// are sent when two looks find the same.
+func TestWaitsUntilTheChangesAreStill(t *testing.T) {
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"a.md": "v1\n"})
+	e.mustOnce()
+	for _, content := range []string{"h", "ha", "hal", "half\n"} {
+		e.write("personal/a.md", content)
+		e.mustOnce()
+	}
+	if len(e.plane.published) != 0 {
+		t.Fatal("a file that changed between every two looks was published")
+	}
+	e.mustOnce()
+	if len(e.plane.published) != 1 {
+		t.Fatal("the changes were not published once they were still")
+	}
+	other := e.peer()
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/a.md": "half\n"})
+}
+
+// The shared scope is only received: a change there is published nowhere.
+func TestTheSharedScopeIsNotPublished(t *testing.T) {
+	e := newEnv(t)
+	head := e.plane.publish(e.shared, map[string]string{"ours.md": "v1\n", "gone.md": "v1\n"})
+	e.mustOnce()
+	e.write("shared/ours.md", "edited here\n")
+	e.write("shared/new.md", "new here\n")
+	e.remove("shared/gone.md")
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatalf("published %d times from the shared scope", len(e.plane.published))
+	}
+	// The file that went missing is written again; the edit is left.
+	e.wantFiles(map[string]string{"shared/ours.md": "edited here\n", "shared/new.md": "new here\n", "shared/gone.md": "v1\n"})
+	e.wantReport(e.shared, Report{AppliedRevisionID: head.ID, Drift: 1})
+}
+
+// Files that were in the directory before the Worker kept a record of it
+// are not published until their owner adds them: nobody said they are
+// configuration.
+func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/before.md", "was here\n")
+	e.write("personal/d/also.md", "was here too\n")
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatal("files that were there before were published")
+	}
+	e.wantReport(e.personal, Report{Unsynced: 2})
+	if st, err := ReadStatus(e.stateDir); err != nil || len(st) != 1 || st[0].Unsynced["before.md"] != Held || st[0].Unsynced["d/also.md"] != Held {
+		t.Fatalf("status: %+v, %v", st, err)
+	}
+	// A file made after that is published, and the held ones still not.
+	e.write("personal/after.md", "new\n")
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatal("a file made later was not published")
+	}
+	other := e.peer()
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/after.md": "new\n"})
+
+	// A held file that is changed is still held.
+	e.write("personal/before.md", "was here, changed\n")
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatal("a held file was published once it changed")
+	}
+
+	if _, err := Add(context.Background(), e.stateDir, []string{"nothing.md"}, false); err == nil {
+		t.Fatal("a file that is not held was added")
+	}
+	if _, err := Add(context.Background(), e.stateDir, []string{"../before.md"}, false); err == nil {
+		t.Fatal("a path outside the directory was taken")
+	}
+	added, err := Add(context.Background(), e.stateDir, []string{"before.md"}, false)
+	if err != nil || len(added) != 1 || added[0] != "before.md" {
+		t.Fatalf("added %v, %v", added, err)
+	}
+	e.looks(2)
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/after.md": "new\n", "personal/before.md": "was here, changed\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Unsynced: 1})
+
+	added, err = Add(context.Background(), e.stateDir, nil, true)
+	if err != nil || len(added) != 1 || added[0] != "d/also.md" {
+		t.Fatalf("added %v, %v", added, err)
+	}
+	e.looks(2)
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/after.md": "new\n", "personal/before.md": "was here, changed\n", "personal/d/also.md": "was here too\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	// A held file that is removed is no longer held, and nothing more.
+	if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added) != 0 {
+		t.Fatalf("added %v, %v", added, err)
+	}
+}
+
+// AT-008 (tombstone): a PC that lost its record does not bring back what
+// was removed, and does not remove what it merely lacks.
+func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "a\n", "b.md": "b\n", "removed.md": "old\n"})
+	e.mustOnce()
+	other := e.peer()
+	other.mustOnce()
+	// The file is removed on the other PC while this one is off.
+	other.remove("personal/removed.md")
+	other.looks(2)
+	head := e.personal.Head
+	if head.Seq != 2 {
+		t.Fatalf("the removal was not published: %+v", head)
+	}
+
+	// This PC lost its record, and a file with it.
+	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir)); err != nil {
+		t.Fatal(err)
+	}
+	e.remove("personal/b.md")
+	e.syncer = e.newSyncer()
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatalf("a PC without a record published: %+v", e.plane.published)
+	}
+	// What it lacked is written again; what was removed elsewhere stays
+	// here as a file of this PC, held, and is in no revision.
+	e.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n", "personal/removed.md": "old\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
+	if e.personal.Head != head {
+		t.Fatal("the head moved")
+	}
+	other.looks(2)
+	other.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n"})
+}
+
+// A record of the version before (ADR-015) is brought forward: what is in
+// the directory and is not the platform's was there before, and is held.
+func TestARecordOfTheVersionBefore(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	head := e.plane.publish(e.personal, map[string]string{"a.md": "a\n"})
+	e.mustOnce()
+	l := e.ledger(e.personal)
+	l.Version, l.Surveyed, l.Held = 1, false, nil
+	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
+	if err := l.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	e.write("personal/mine.md", "was here under the version before\n")
+	e.syncer = e.newSyncer()
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatal("a file from before the record was brought forward was published")
+	}
+	if l := e.ledger(e.personal); l.Version != ledgerVersion || !l.Surveyed || !l.Held["mine.md"] {
+		t.Fatalf("the record: %+v", l)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
+}
+
+// AT-008 (reordering): two PCs change different files at the same time.
+// Whoever is second builds on the first, and both end with both changes.
+func TestTwoPCsChangeDifferentFiles(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
+	e.mustOnce()
+	other := e.peer()
+	other.mustOnce()
+
+	e.write("personal/a.md", "a2\n")
+	other.write("personal/b.md", "b2\n")
+	other.write("personal/c.md", "c2\n")
+	e.mustOnce()
+	other.mustOnce()
+	e.mustOnce() // publishes
+	other.mustOnce()
+	// The other PC was told the scope moved, or followed first: either
+	// way it has not lost its changes and publishes them on the new head.
+	other.looks(3)
+	e.looks(2)
+	want := map[string]string{"personal/a.md": "a2\n", "personal/b.md": "b2\n", "personal/c.md": "c2\n"}
+	e.wantFiles(want)
+	other.wantFiles(want)
+	if e.personal.Head.Seq != 3 {
+		t.Fatalf("the head is revision %d, want one from each PC after the first", e.personal.Head.Seq)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	other.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+// A commit made on a head that is no longer the head is not taken: the
+// Worker follows and sends again.
+func TestAPublicationOnAnOldHeadIsSentAgain(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	first := e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
+	e.mustOnce()
+	e.write("personal/a.md", "a2\n")
+	e.mustOnce()
+	// The scope moves after this PC was shown its head and before its
+	// commit arrives.
+	var moved *Revision
+	e.plane.onPublish = func() {
+		e.plane.onPublish = nil
+		moved = e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b2\n"})
+	}
+	e.mustOnce()
+	if len(e.plane.published) != 1 || e.plane.published[0].parentID != first.ID || moved == nil || e.personal.Head != moved {
+		t.Fatalf("published: %+v, head %+v", e.plane.published, e.personal.Head)
+	}
+	// Nothing was lost and nothing was taken.
+	e.wantFiles(map[string]string{"personal/a.md": "a2\n", "personal/b.md": "b1\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: first.ID, Drift: 1, Pending: 1})
+	e.looks(3)
+	e.wantFiles(map[string]string{"personal/a.md": "a2\n", "personal/b.md": "b2\n"})
+	if head := e.personal.Head; head.Seq != 3 || head.ParentID != moved.ID || len(e.plane.published) != 2 {
+		t.Fatalf("the head: %+v, sent %d times", head, len(e.plane.published))
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+const (
+	poemBase   = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n"
+	poemTop    = "ONE\ntwo\nthree\nfour\nfive\nsix\nseven\n"
+	poemBottom = "one\ntwo\nthree\nfour\nfive\nsix\nSEVEN\n"
+	poemBoth   = "ONE\ntwo\nthree\nfour\nfive\nsix\nSEVEN\n"
+	poemOther  = "uno\ntwo\nthree\nfour\nfive\nsix\nseven\n"
+)
+
+// twoPCs returns two PCs of one owner that follow the same revision of
+// the owner's own scope.
+func twoPCs(t *testing.T, files map[string]string) (e, other *env) {
+	t.Helper()
+	e = newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, files)
+	e.mustOnce()
+	other = e.peer()
+	other.mustOnce()
+	return e, other
+}
+
+// AT-008: the same file changed on two PCs in places that do not touch is
+// joined, and the joined file reaches both.
+func TestTheSameFileChangedInTwoPlacesIsMerged(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x\n"})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	e.write("personal/poem.md", poemBottom)
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x\n"})
+	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Files["poem.md"] != hashOf(poemTop) {
+		t.Fatalf("the record after the merge: %+v", l)
+	}
+	// What was kept for undoing is gone.
+	if _, err := os.Stat(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, keptDir)); !os.IsNotExist(err) {
+		t.Fatalf("the content kept for undoing is still there: %v", err)
+	}
+	e.looks(2)
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x\n"})
+	if e.personal.Head.Seq != 3 {
+		t.Fatalf("the head is revision %d", e.personal.Head.Seq)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+// AT-008: the same lines changed on two PCs are a conflict. The file
+// stays as it is here, is not published, and the rest is.
+func TestTheSameLinesChangedOnTwoPCsConflict(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x\n"})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	theirs := e.personal.Head
+	e.write("personal/poem.md", poemOther)
+	e.write("personal/x.md", "x changed here\n")
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/poem.md": poemOther, "personal/x.md": "x changed here\n"})
+	conflict := Conflict{Path: "poem.md", Base: hashOf(poemBase), Mine: hashOf(poemOther), Theirs: hashOf(poemTop)}
+	e.wantReport(e.personal, Report{AppliedRevisionID: theirs.ID, Drift: 2, Pending: 1, Conflicts: []Conflict{conflict}})
+	e.looks(2)
+	// The change that conflicts with nothing was published; the file in
+	// conflict is in the revision as the other PC left it.
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
+	}
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/poem.md": poemTop, "personal/x.md": "x changed here\n"})
+	e.wantFiles(map[string]string{"personal/poem.md": poemOther, "personal/x.md": "x changed here\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
+	if st, err := ReadStatus(e.stateDir); err != nil || len(st[0].Conflicts) != 1 || st[0].Conflicts[0] != conflict {
+		t.Fatalf("status: %+v, %v", st, err)
+	}
+
+	// The scope changes the file again: the conflict stays, with what
+	// the scope has now.
+	other.write("personal/poem.md", poemBoth)
+	other.looks(2)
+	e.looks(3)
+	e.wantFiles(map[string]string{"personal/poem.md": poemOther, "personal/x.md": "x changed here\n"})
+	conflict.Theirs = hashOf(poemBoth)
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
+	if len(e.plane.published) != 1 {
+		t.Fatal("a file in conflict was published")
+	}
+
+	// The difference can be read, from the scope's to this PC's.
+	diff, err := Diff(context.Background(), e.stateDir, "poem.md")
+	if err != nil || !strings.Contains(diff, "-ONE\n+uno\n") || !strings.Contains(diff, "-SEVEN\n+seven\n") ||
+		!strings.HasPrefix(diff, "--- the scope: poem.md\n+++ this PC: poem.md\n@@") || strings.Contains(diff, e.stateDir) {
+		t.Fatalf("diff: %v\n%s", err, diff)
+	}
+	if diff, err := Diff(context.Background(), e.stateDir, "x.md"); err != nil || diff != "" {
+		t.Fatalf("diff of a file that does not differ: %q, %v", diff, err)
+	}
+}
+
+// A conflict ends when its owner chooses a side, or makes the file what
+// the scope has.
+func TestAConflictIsResolved(t *testing.T) {
+	start := func(t *testing.T) (e, other *env) {
+		e, other = twoPCs(t, map[string]string{"poem.md": poemBase})
+		other.write("personal/poem.md", poemTop)
+		other.looks(2)
+		e.write("personal/poem.md", poemOther)
+		e.looks(3)
+		if l := e.ledger(e.personal); len(l.Conflicts) != 1 {
+			t.Fatalf("no conflict to resolve: %+v", l)
+		}
+		if len(e.plane.published) != 0 {
+			t.Fatal("a file in conflict was published")
+		}
+		return e, other
+	}
+	ctx := context.Background()
+	t.Run("mine", func(t *testing.T) {
+		e, other := start(t)
+		if err := Resolve(ctx, e.stateDir, "poem.md", true); err != nil {
+			t.Fatal(err)
+		}
+		e.looks(2)
+		other.mustOnce()
+		other.wantFiles(map[string]string{"personal/poem.md": poemOther})
+		e.wantFiles(map[string]string{"personal/poem.md": poemOther})
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+		if err := Resolve(ctx, e.stateDir, "poem.md", true); err == nil {
+			t.Fatal("a file that is not in conflict was resolved as mine")
+		}
+	})
+	t.Run("theirs", func(t *testing.T) {
+		e, other := start(t)
+		if err := Resolve(ctx, e.stateDir, "poem.md", false); err != nil {
+			t.Fatal(err)
+		}
+		e.wantFiles(map[string]string{"personal/poem.md": poemTop})
+		e.looks(3)
+		if len(e.plane.published) != 0 {
+			t.Fatal("taking the scope's side published something")
+		}
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+		other.mustOnce()
+		other.wantFiles(map[string]string{"personal/poem.md": poemTop})
+	})
+	t.Run("the file is made what the scope has", func(t *testing.T) {
+		e, _ := start(t)
+		e.write("personal/poem.md", poemTop)
+		e.looks(3)
+		if l := e.ledger(e.personal); len(l.Conflicts) != 0 {
+			t.Fatalf("the conflict is still recorded: %+v", l.Conflicts)
+		}
+		if len(e.plane.published) != 0 {
+			t.Fatal("published though nothing differs")
+		}
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	})
+	t.Run("theirs takes back a change that conflicts with nothing", func(t *testing.T) {
+		e, _ := twoPCs(t, map[string]string{"poem.md": poemBase, "gone.md": "v1\n"})
+		e.write("personal/poem.md", poemOther)
+		e.remove("personal/gone.md")
+		e.mustOnce()
+		for _, p := range []string{"poem.md", "gone.md"} {
+			if err := Resolve(ctx, e.stateDir, p, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.wantFiles(map[string]string{"personal/poem.md": poemBase, "personal/gone.md": "v1\n"})
+		e.looks(3)
+		if len(e.plane.published) != 0 {
+			t.Fatal("a change that was taken back was published")
+		}
+		if err := Resolve(ctx, e.stateDir, "nothing.md", false); err == nil {
+			t.Fatal("a file the scope does not have was resolved")
+		}
+	})
+}
+
+// AT-008 (tombstone): a file removed on one PC and changed on another is
+// a conflict, whichever way round; a file removed on one and untouched on
+// the other is removed.
+func TestRemovedOnOnePCAndChangedOnAnother(t *testing.T) {
+	ctx := context.Background()
+	t.Run("removed there, changed here", func(t *testing.T) {
+		e, other := twoPCs(t, map[string]string{"f.md": "v1\n", "plain.md": "v1\n"})
+		other.remove("personal/f.md")
+		other.remove("personal/plain.md")
+		other.looks(2)
+		e.write("personal/f.md", "changed here\n")
+		e.looks(3)
+		// The untouched file went; the changed one stays, in conflict.
+		e.wantFiles(map[string]string{"personal/f.md": "changed here\n"})
+		conflict := Conflict{Path: "f.md", Base: hashOf("v1\n"), Mine: hashOf("changed here\n")}
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Conflicts: []Conflict{conflict}})
+		if len(e.plane.published) != 0 {
+			t.Fatal("the file that was removed elsewhere was published again")
+		}
+		diff, err := Diff(ctx, e.stateDir, "f.md")
+		if err != nil || !strings.HasPrefix(diff, "--- the scope has no such file\n+++ this PC: f.md\n") {
+			t.Fatalf("diff: %v\n%s", err, diff)
+		}
+		if err := Resolve(ctx, e.stateDir, "f.md", false); err != nil {
+			t.Fatal(err)
+		}
+		e.wantFiles(map[string]string{})
+		e.looks(2)
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	})
+	t.Run("removed here, changed there", func(t *testing.T) {
+		e, other := twoPCs(t, map[string]string{"f.md": "v1\n"})
+		other.write("personal/f.md", "changed there\n")
+		other.looks(2)
+		e.remove("personal/f.md")
+		e.looks(3)
+		e.wantFiles(map[string]string{})
+		conflict := Conflict{Path: "f.md", Base: hashOf("v1\n"), Theirs: hashOf("changed there\n")}
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
+		if len(e.plane.published) != 0 {
+			t.Fatal("a removal in conflict was published")
+		}
+		// Mine: the removal is published.
+		if err := Resolve(ctx, e.stateDir, "f.md", true); err != nil {
+			t.Fatal(err)
+		}
+		e.looks(2)
+		other.mustOnce()
+		other.wantFiles(map[string]string{})
+	})
+	t.Run("removed on both", func(t *testing.T) {
+		e, other := twoPCs(t, map[string]string{"f.md": "v1\n", "k.md": "k\n"})
+		other.remove("personal/f.md")
+		other.looks(2)
+		e.remove("personal/f.md")
+		e.looks(3)
+		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+		if len(e.plane.published) != 0 {
+			t.Fatal("the same removal was published twice")
+		}
+	})
+}
+
+// The same new file on two PCs: the same content is no conflict, another
+// content is one.
+func TestTheSameNewFileOnTwoPCs(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"k.md": "k\n"})
+	other.write("personal/same.md", "the same\n")
+	other.write("personal/differs.md", "theirs\n")
+	other.looks(2)
+	e.write("personal/same.md", "the same\n")
+	e.write("personal/differs.md", "mine\n")
+	e.looks(3)
+	e.wantFiles(map[string]string{"personal/k.md": "k\n", "personal/same.md": "the same\n", "personal/differs.md": "mine\n"})
+	conflict := Conflict{Path: "differs.md", Mine: hashOf("mine\n"), Theirs: hashOf("theirs\n")}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
+	if len(e.plane.published) != 0 {
+		t.Fatal("published though the only difference is a conflict")
+	}
+}
+
+// A file that could not be in a revision is left out by itself, with the
+// rule it breaks, and the rest is published.
+func TestFilesThatCannotBePublishedAreLeftOut(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"k.md": "k\n", "Readme.md": "r\n"})
+	e.mustOnce()
+	e.write("personal/good.md", "good\n")
+	e.write("personal/binary.bin", "a\x00b")
+	e.write("personal/.hidden/x.md", "x\n")
+	e.write("personal/has space.md", "x\n")
+	e.write("personal/home.md", "see /Users/someone/notes\n")
+	// Where the names of files differ by case alone. Not everywhere:
+	// the usual file system of a Mac has one file for both names.
+	_, err := os.Stat(e.path("personal/README.MD"))
+	cased := err != nil
+	if cased {
+		e.write("personal/readme.md", "another case\n")
+	}
+	e.write("personal/large.md", strings.Repeat("x", configspec.MaxFileBytes+1))
+	e.write("personal/"+configspec.ManifestPath, "{}\n")
+	e.write("personal/k.md", "k with C:\\Users\\someone\\file\n")
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
+	}
+	st, err := ReadStatus(e.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"binary.bin": "content.not_text", ".hidden/x.md": "path.hidden", "has space.md": "path.charset",
+		"home.md": "content.device_path", "large.md": whyUnsafe,
+		configspec.ManifestPath: "path.reserved", "k.md": "content.device_path",
+	}
+	if cased {
+		want["readme.md"] = "path.case_conflict"
+	}
+	if !sameText(st[0].Unsynced, want) {
+		t.Fatalf("not sent:\n got  %v\n want %v", st[0].Unsynced, want)
+	}
+	other := e.peer()
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/k.md": "k\n", "personal/Readme.md": "r\n", "personal/good.md": "good\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Unsynced: len(want)})
+	// Made right, a file is published.
+	e.write("personal/home.md", "see the notes\n")
+	e.looks(2)
+	other.mustOnce()
+	if got := other.listing()["personal/home.md"]; got != "see the notes\n" {
+		t.Fatalf("the file that was made right: %q", got)
+	}
+}
+
+// What only the Control Plane can judge comes back with the file it is
+// about: that file is left out while it holds that content.
+func TestAFileTheControlPlaneRefuses(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"k.md": "k\n"})
+	e.mustOnce()
+	e.write("personal/good.md", "good\n")
+	e.write("personal/leak.md", "something only the Control Plane finds\n")
+	e.mustOnce()
+	e.plane.answer = &Published{Violations: []Violation{{Rule: "secret.github-pat", Path: "leak.md"}, {Rule: "Not A Rule", Path: "good.md"}}}
+	e.mustOnce()
+	if len(e.plane.published) != 1 {
+		t.Fatalf("sent %d times", len(e.plane.published))
+	}
+	e.plane.answer = nil
+	e.looks(2)
+	if len(e.plane.published) != 2 {
+		t.Fatalf("the rest was sent %d times", len(e.plane.published)-1)
+	}
+	other := e.peer()
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/k.md": "k\n", "personal/good.md": "good\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Unsynced: 1})
+	if st, _ := ReadStatus(e.stateDir); st[0].Unsynced["leak.md"] != "secret.github-pat" {
+		t.Fatalf("status: %+v", st)
+	}
+	e.looks(3)
+	if len(e.plane.published) != 2 {
+		t.Fatal("the refused file was sent again as it was")
+	}
+	// Changed, it is tried again.
+	e.write("personal/leak.md", "nothing to find\n")
+	e.looks(2)
+	if len(e.plane.published) != 3 {
+		t.Fatal("the file was not sent again once it changed")
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+// A refusal that names no file of the changes is about all of them: they
+// are not sent again for a while, unless they change.
+func TestChangesRefusedAsAWhole(t *testing.T) {
+	e := newEnv(t)
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	e.syncer.now = func() time.Time { return now }
+	e.plane.scopes = []*Scope{e.personal}
+	head := e.plane.publish(e.personal, map[string]string{"k.md": "k\n"})
+	e.mustOnce()
+	e.write("personal/a.md", "a\n")
+	e.mustOnce()
+	e.plane.answer = &Published{Violations: []Violation{{Rule: "tree.too_large"}}}
+	e.looks(4)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("sent %d times", len(e.plane.published))
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Pending: 1})
+	if st, _ := ReadStatus(e.stateDir); st[0].ProposalRefused != "tree.too_large" {
+		t.Fatalf("status: %+v", st)
+	}
+	now = now.Add(refusalRetry)
+	e.mustOnce()
+	if len(e.plane.published) != 2 {
+		t.Fatal("not sent again after the wait")
+	}
+	// Other changes are another proposal.
+	e.write("personal/b.md", "b\n")
+	e.plane.answer = nil
+	e.looks(2)
+	if len(e.plane.published) != 3 || e.personal.Head.Seq != 2 {
+		t.Fatalf("sent %d times, head %d", len(e.plane.published), e.personal.Head.Seq)
+	}
+}
+
+// A publication whose answer did not arrive may have happened. The file
+// it changed, changed again since, is the next change and no conflict.
+func TestAnAnswerThatDidNotArrive(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "gone.md": "v1\n"})
+	e.write("personal/poem.md", poemTop)
+	e.remove("personal/gone.md")
+	e.mustOnce()
+	e.plane.loseAnswer = true
+	e.mustOnce()
+	e.plane.loseAnswer = false
+	if e.personal.Head.Seq != 2 {
+		t.Fatal("the publication did not happen")
+	}
+	// Before the Worker sees the head: the same lines again, and the
+	// removed file is back.
+	e.write("personal/poem.md", poemOther)
+	e.write("personal/gone.md", "back\n")
+	e.looks(3)
+	if l := e.ledger(e.personal); len(l.Conflicts) != 0 {
+		t.Fatalf("the Worker conflicts with itself: %+v", l.Conflicts)
+	}
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/poem.md": poemOther, "personal/gone.md": "back\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+// A merge is part of the application: when the application fails or is
+// cut off, the file is again what its owner wrote.
+func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
+	start := func(t *testing.T) *env {
+		e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n", "z.md": "z1\n"})
+		other.write("personal/poem.md", poemTop)
+		other.write("personal/z.md", "z2\n")
+		other.looks(2)
+		e.write("personal/poem.md", poemBottom)
+		return e
+	}
+	before := map[string]string{"personal/poem.md": poemBottom, "personal/x.md": "x1\n", "personal/z.md": "z1\n"}
+	after := map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n", "personal/z.md": "z2\n"}
+	kept := func(e *env) bool {
+		_, err := os.Stat(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, keptDir))
+		return err == nil
+	}
+	t.Run("it fails", func(t *testing.T) {
+		e := start(t)
+		hit := false
+		e.syncer.fault = func(step, path string) error {
+			if step == "record" {
+				hit = true
+				return os.ErrPermission
+			}
+			return nil
+		}
+		e.mustOnce()
+		if !hit {
+			t.Fatal("the application never reached the step the test breaks")
+		}
+		e.wantFiles(before)
+		if kept(e) {
+			t.Fatal("what was kept for undoing is still there")
+		}
+		e.syncer.fault = nil
+		e.mustOnce()
+		e.wantFiles(after)
+	})
+	t.Run("it is cut off", func(t *testing.T) {
+		e := start(t)
+		if !e.crashAt("record", "") {
+			t.Fatal("the application did not stop where the test stops it")
+		}
+		// The merged file is in place and the record does not say so.
+		e.wantFiles(after)
+		if !kept(e) {
+			t.Fatal("nothing was kept to undo the merge with")
+		}
+		e.syncer = e.newSyncer()
+		// The head is hidden, so that the look only undoes.
+		head := e.personal.Head
+		e.personal.Head = nil
+		e.plane.scopes = []*Scope{{ID: e.personal.ID, Kind: "user", Head: nil}}
+		_ = e.once()
+		e.personal.Head = head
+		e.wantFiles(before)
+		if kept(e) {
+			t.Fatal("what was kept for undoing is still there")
+		}
+		e.plane.scopes = []*Scope{e.personal}
+		e.mustOnce()
+		e.wantFiles(after)
+	})
+}
+
+// A merged file is a file of a revision like any other: one that would
+// break the rules is a conflict.
+func TestAMergeThatBreaksTheRulesIsAConflict(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	// Not text any more: it would not be published either.
+	e.write("personal/poem.md", "one\ntwo\nthree\nfour\nfive\nsix\nsev\x00en\n")
+	e.looks(2)
+	if l := e.ledger(e.personal); len(l.Conflicts) != 1 {
+		t.Fatalf("the record: %+v", l)
+	}
+	if got := e.listing()["personal/poem.md"]; !strings.Contains(got, "sev\x00en") {
+		t.Fatalf("the file was replaced: %q", got)
+	}
+}
+
+// The commands wait for a Worker that is looking, and do not work around
+// an application that did not end.
+func TestTheCommandsAndTheWorker(t *testing.T) {
+	ctx := context.Background()
+	if _, err := Add(ctx, t.TempDir(), nil, true); err != ErrNoOwnScope {
+		t.Fatalf("with no record: %v", err)
+	}
+	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+	unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- Resolve(ctx, e.stateDir, "a.md", false) }()
+	select {
+	case err := <-done:
+		t.Fatalf("a command did not wait for the lock: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	unlock()
+	if err := <-done; err != nil {
+		t.Fatalf("after the lock was given back: %v", err)
+	}
+	// A command gives up with its caller.
+	unlock, err = lockDir(filepath.Join(e.stateDir, ledgerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer cancel()
+	if err := Resolve(short, e.stateDir, "a.md", false); err == nil {
+		t.Fatal("a command worked while another process held the lock")
+	}
+	unlock()
+
+	j := journal{Version: journalVersion, FromCommit: e.ledger(e.personal).GitCommit, ToCommit: strings.Repeat("0", 40)}
+	if err := j.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+		t.Fatal(err)
+	}
+	e.write("personal/a.md", "changed\n")
+	if err := Resolve(ctx, e.stateDir, "a.md", false); err == nil {
+		t.Fatal("a command worked around an application that did not end")
+	}
+	e.wantFiles(map[string]string{"personal/a.md": "changed\n"})
+}
+
+// The commands do nothing through a link.
+func TestTheCommandsDoNothingThroughALink(t *testing.T) {
+	ctx := context.Background()
+	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+	dir, file := outside(t)
+	e.remove("personal/a.md")
+	link(t, file, e.path("personal/a.md"))
+	if err := Resolve(ctx, e.stateDir, "a.md", false); err == nil {
+		t.Fatal("a link was replaced")
+	}
+	if _, err := Diff(ctx, e.stateDir, "a.md"); err == nil {
+		t.Fatal("a link was read")
+	}
+	wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatal("a link was published, or the file as removed")
+	}
+}

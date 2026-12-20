@@ -284,22 +284,29 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	if len(fingerprints) != 2 {
 		t.Errorf("the store saw %d certificates for two Workers", len(fingerprints))
 	}
-	// A file changed on one PC stays changed there and is counted; the
-	// other PC is not touched by it.
-	if err := os.WriteFile(filepath.Join(laptop, "personal", "agents", "review.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
+	// A file of the shared scope changed on one PC stays changed there
+	// and is counted; it is published nowhere and the other PC is not
+	// touched by it.
+	if err := os.WriteFile(filepath.Join(laptop, "shared", "team.md"), []byte("edited on the laptop\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == next.ScopeID && st.DriftCount == 1 }
+	changed := func(st configrepo.WorkerState) bool { return st.ScopeID == ours.ScopeID && st.DriftCount == 1 }
 	waitFor(t, "the changed file to be reported", func() bool { return store.saidBy(changed) == 1 })
 	last := store.publish(configrepo.KindUser, map[string]string{"claude/settings.json": "{\"a\":3}\n", "agents/review.md": "newer\n"})
 	waitFor(t, "the desktop to follow", holds(desktop, "personal/agents/review.md", "newer\n"))
-	waitFor(t, "the laptop to follow the rest", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
+	waitFor(t, "the laptop to follow", holds(laptop, "personal/claude/settings.json", "{\"a\":3}\n"))
 	waitFor(t, "both reports of the last revision", applied(last))
 	if n := store.saidBy(changed); n != 1 {
 		t.Fatalf("%d Workers reported a changed file; one has one", n)
 	}
-	if !holds(laptop, "personal/agents/review.md", "edited on the laptop\n")() {
-		t.Fatal("the file changed on the laptop was replaced")
+	if !holds(laptop, "shared/team.md", "edited on the laptop\n")() || !holds(desktop, "shared/team.md", "v1\n")() {
+		t.Fatal("the file changed on the laptop was replaced, or reached the desktop")
+	}
+	store.mu.Lock()
+	sent := len(store.publications)
+	store.mu.Unlock()
+	if sent != 0 {
+		t.Fatalf("%d publications with nothing changed in the personal scope", sent)
 	}
 
 	// A Worker that is stopped stops following.
@@ -314,6 +321,87 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	if !holds(desktop, "personal/claude/settings.json", "{\"a\":3}\n")() {
 		t.Fatal("a stopped Worker applied a revision")
 	}
+}
+
+// AT-008: what is changed on one PC reaches the other through the real
+// gateway; a PC that was off while the same file changed elsewhere keeps
+// its own, says so, and publishes it once its owner chose it.
+func TestRunPublishesWhatWasChanged(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlane(t, store)
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
+	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
+	laptopState, desktopState := p.enroll(), p.enroll()
+	first := start(t, laptopState, followOptions(laptop))
+	second := start(t, desktopState, followOptions(desktop))
+	for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
+		waitFor(t, name+" to apply the first revision", holds(dir, "personal/gone.md", "v1\n"))
+	}
+	write := func(dir, rel, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	published := func() int {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return len(store.publications)
+	}
+
+	// Changed, added and removed on the laptop: the desktop follows. A
+	// bundle larger than one message of a Worker goes in pieces.
+	large := strings.Repeat("a line of a larger file\n", 6000)
+	write(laptop, "personal/notes.md", "edited on the laptop\n")
+	write(laptop, "personal/large.md", large)
+	if err := os.Remove(filepath.Join(laptop, "personal", "gone.md")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the desktop to get the change", holds(desktop, "personal/notes.md", "edited on the laptop\n"))
+	waitFor(t, "the desktop to get the new file", holds(desktop, "personal/large.md", large))
+	waitFor(t, "the desktop to lose the removed file", gone(desktop, "personal/gone.md"))
+	if n := published(); n != 1 {
+		t.Fatalf("%d publications for one set of changes", n)
+	}
+
+	// The desktop is off; the same line is changed on both.
+	second.stop()
+	write(desktop, "personal/notes.md", "edited on the desktop\n")
+	write(laptop, "personal/notes.md", "edited on the laptop again\n")
+	waitFor(t, "the laptop to publish", func() bool { return published() == 2 })
+	second = start(t, desktopState, followOptions(desktop))
+	conflict := func(st configrepo.WorkerState) bool {
+		return st.ConflictCount == 1 && len(st.Conflicts) == 1 && st.Conflicts[0].Path == "notes.md" &&
+			st.Conflicts[0].Mine != "" && st.Conflicts[0].Theirs != "" && st.Conflicts[0].Base != ""
+	}
+	waitFor(t, "the desktop to report the conflict", func() bool { return store.said(conflict) })
+	if !holds(desktop, "personal/notes.md", "edited on the desktop\n")() || !holds(laptop, "personal/notes.md", "edited on the laptop again\n")() {
+		t.Fatal("a file in conflict was replaced")
+	}
+	if n := published(); n != 2 {
+		t.Fatalf("a file in conflict was published: %d publications", n)
+	}
+
+	// Its owner keeps the desktop's: it is published, and the conflict is
+	// reported as over. The command runs while the Worker does.
+	if err := configsync.Resolve(ctx, desktopState, "notes.md", true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the laptop to get the desktop's file", holds(laptop, "personal/notes.md", "edited on the desktop\n"))
+	waitFor(t, "the conflict to be reported as over", func() bool {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		for i := len(store.states) - 1; i >= 0; i-- {
+			if st := store.states[i]; st.ScopeID == store.scopes[0].ID && st.ConflictCount > 0 {
+				return false
+			} else if st.ScopeID == store.scopes[0].ID && store.scopes[0].Head != nil && st.AppliedRevisionID == store.scopes[0].Head.ID {
+				return true
+			}
+		}
+		return false
+	})
+	first.stop()
+	second.stop()
 }
 
 // A Worker whose certificate is no longer accepted stops following with

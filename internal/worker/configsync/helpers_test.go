@@ -40,6 +40,16 @@ type plane struct {
 	published  []sent
 	publishErr error
 	answer     *Published
+	// loseAnswer makes a publication happen and its answer not arrive.
+	loseAnswer bool
+	// origin is the plane this one is another seat at: see peer.
+	origin *plane
+	// onPublish, when set, runs when a publication arrives, before it is
+	// judged.
+	onPublish func()
+	// receive, when set, judges a bundle made on the commit head before
+	// it is taken: what it returns, if anything, is the answer.
+	receive func(head string, bundle []byte) *Published
 }
 
 // sent is one commit a Worker sent to be published.
@@ -56,6 +66,9 @@ func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []by
 	p.t.Helper()
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
+	}
+	if p.onPublish != nil {
+		p.onPublish()
 	}
 	header, _, found := bytes.Cut(bundle, []byte("\n\n"))
 	if !found {
@@ -83,6 +96,15 @@ func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []by
 	if head != parentID {
 		return Published{ParentMismatch: true}, nil
 	}
+	if p.receive != nil {
+		on := ""
+		if sc.Head != nil {
+			on = sc.Head.GitCommit
+		}
+		if refused := p.receive(on, bundle); refused != nil {
+			return *refused, nil
+		}
+	}
 	file := filepath.Join(p.t.TempDir(), "sent.bundle")
 	if err := os.WriteFile(file, bundle, 0o600); err != nil {
 		p.t.Fatal(err)
@@ -92,6 +114,9 @@ func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []by
 	manifest := p.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
 	// What git printed lost its last newline; a manifest ends with one.
 	rev := p.head(sc, commit, sha256Sum(manifest+"\n"))
+	if p.loseAnswer {
+		return Published{}, errors.New("the connection broke before the answer")
+	}
 	return Published{Revision: rev}, nil
 }
 
@@ -136,9 +161,13 @@ func (p *plane) Report(_ context.Context, r Report) error {
 // head makes commit the next revision of sc, signed.
 func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision {
 	p.t.Helper()
-	p.revisions++
+	first := p
+	if p.origin != nil {
+		first = p.origin
+	}
+	first.revisions++
 	rev := &Revision{
-		ID: spectest.ID('r', p.revisions), Seq: 1, GitCommit: commit,
+		ID: spectest.ID('r', first.revisions), Seq: 1, GitCommit: commit,
 		ManifestHash: hex.EncodeToString(manifestHash[:]), PolicyVersion: configspec.PolicyVersion, KeyID: p.author.KeyID,
 	}
 	if sc.Head != nil {
@@ -202,6 +231,31 @@ func newEnv(t *testing.T) *env {
 	p.scopes = []*Scope{e.shared, e.personal}
 	e.syncer = e.newSyncer()
 	return e
+}
+
+// peer returns another PC of the same owner: directories of its own, the
+// same Control Plane. What it asked, said and sent is counted apart.
+func (e *env) peer() *env {
+	e.t.Helper()
+	p := &plane{
+		t: e.t, author: e.plane.author, tenant: e.plane.tenant, scopes: e.plane.scopes,
+		keys: e.plane.keys, packs: e.plane.packs, origin: e.plane,
+	}
+	other := &env{
+		t: e.t, plane: p, stateDir: e.t.TempDir(), syncDir: filepath.Join(e.t.TempDir(), "sync"),
+		personal: e.personal, shared: e.shared,
+	}
+	other.syncer = other.newSyncer()
+	return other
+}
+
+// looks looks n times: a change is published at the second look that
+// finds it.
+func (e *env) looks(n int) {
+	e.t.Helper()
+	for range n {
+		e.mustOnce()
+	}
 }
 
 // newSyncer returns a Syncer on the same directories, as after a restart.

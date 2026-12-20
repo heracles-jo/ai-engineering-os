@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -794,10 +795,11 @@ func TestReadStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ScopeStatus{
-		{ScopeID: e.personal.ID, Name: "personal", Seq: 1, Files: 2, Drift: 1},
+		// What was changed here waits to be published.
+		{ScopeID: e.personal.ID, Name: "personal", Seq: 1, Files: 2, Drift: 1, Pending: 1},
 		{ScopeID: e.shared.ID, Name: "shared", Seq: 1, Files: 1, RefusedReason: "manifest.not_the_signed_one"},
 	}
-	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("status:\n got  %+v\n want %+v", got, want)
 	}
 }
