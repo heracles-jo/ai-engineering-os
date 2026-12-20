@@ -23,13 +23,13 @@ PR #19를 다시 쓰지 않은 이유: 그 head에는 squash 전의 OPS-001 comm
 | 바뀐 markdown의 상대 link가 가리키는 파일 | 17개 파일, 없는 것 0. 글로 적힌 경로 가운데 `context/gates/P3_GATE.md`는 P3 gate에서 쓸 파일이다 |
 | 건드리지 않은 것 | `git diff origin/main -- policies/ docs/PROJECT_CONSTITUTION.md docs/adr/ADR-002.md docs/adr/ADR-005.md docs/adr/ADR-018.md .github/ GEMINI.md docs/TRACEABILITY.csv evals/ scripts/` → 비어 있다 |
 | `gitleaks git --log-opts="origin/main..HEAD"` | no leaks found |
-| PR #20의 CI (`gh pr checks 20`) | `5fdc9e2`, `6fcd0c0`, `409866a`: linux amd64, macos arm64 모두 pass. 그 뒤 commit의 결과는 아래 "마지막 확인"대로 적는다 |
+| PR #20의 CI (`gh pr checks 20`) | `5fdc9e2`, `6fcd0c0`, `409866a`: linux amd64, macos arm64 모두 pass. 그 뒤 commit의 결과는 PR의 checks가 적는다: merge의 조건은 PR의 최신 commit에서 돈 CI다(AGENTS.md "운영 방식") |
 
 ## 독립 리뷰
 
 reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소를 고치지 않았다(읽기 전용).
 
-- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md).
+- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md), [5차](codex_review_5.md).
 - **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차부터는 같은 reviewer가 이어서 보았다.
 
 ### 1차 — `origin/main..5fdc9e2`
@@ -70,9 +70,24 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 
 처리(다음 commit): TG-10은 산출물이 요구를 채운다는 확인을 요구하고, 채우지 못하면 `PASSED`가 아니다. 대체 규칙은 첫 reviewer에만 걸린다(둘째는 ADR-018 그대로). P1-004A의 branch를 PR 전에 옮겨야 한다는 것을 적었다. 마지막 확인의 기록은 아래대로다.
 
-### 마지막 확인
+### 5차 — `eccf906..37bb6e4`
 
-reviewer가 읽는 commit 안에 그 reviewer의 판정을 적을 수는 없다. 그래서 마지막 확인의 결과(어느 reviewer가 어느 commit 범위를 보고 무엇을 냈는지)는 [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문과, **그 뒤에 이 directory만 바꾸는 commit**에 적는다(ADR-018 결정 3: PR과 증거 문서 둘 다). 그 commit은 기록만 더하므로 다시 리뷰하지 않는다. 그 기록이 이 directory에 없으면 독립 리뷰의 기록은 끝나지 않은 것이다.
+| reviewer | 판정 | 찾은 것 |
+|---|---|---|
+| Codex | medium 1, low 1 | 자기 4차의 셋은 모두 해결. 새로: 이 문서가 "마지막 확인을 적는 commit은 다시 리뷰하지 않는다"고 적음. 그 commit이 리뷰가 끝났다는 근거인데 적힌 판정이 맞는지 아무도 보지 않는다 · (low) CI 줄이 CI를 적지 않는 절을 가리킴 |
+| Claude | **high·medium 없음**, low 2 | 자기 4차의 셋은 모두 해결. (low) Codex의 둘과 같은 것: 기록만 담은 commit을 아무 reviewer도 읽지 않는다, CI 줄 |
+
+처리(이 commit, 이 directory만 바꾼다): 리뷰하지 않는다는 문장을 뺐다. 아래 "기록의 대조"로 바꿨다. CI 줄은 PR의 checks를 가리킨다.
+
+### 기록의 대조
+
+reviewer가 읽는 commit 안에 그 reviewer의 판정을 적을 수는 없다. 그래서 이렇게 한다.
+
+1. 어느 round의 판정은 다음 commit이 이 문서에 적는다(ADR-018 결정 3: PR과 증거 문서 둘 다). Codex의 보고서는 그대로 옮겨 둔다.
+2. 그 commit도 **같은 reviewer 둘이 읽는다**: 변경이 있으면 그 변경을, 그리고 이 문서에 적힌 자기 판정이 자기가 낸 것과 같은지를. 리뷰하지 않는 commit은 없다.
+3. 마지막 commit은 이 directory만 바꾸고 판정을 적기만 한다. 그 commit에 대한 reviewer의 답은 "기록이 맞다" 또는 "틀리다"뿐이다. 틀리면 고치고 2로 돌아간다. 맞으면 끝난다: **그 마지막 답만은 이 문서에 없고 [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문에 있다**(그것까지 적으면 끝나지 않는다). PR 본문은 두 reviewer의 round별 판정과 그 마지막 답을 적는다.
+
+사용자가 merge 전에 확인할 수 있는 것: `git diff 37bb6e4..HEAD --stat`이 `context/evidence/OPS-002/`만 보이는지(`37bb6e4`는 이 directory 밖을 바꾼 마지막 commit이다).
 
 ## 한계
 
