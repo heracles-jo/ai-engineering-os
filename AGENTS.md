@@ -17,3 +17,13 @@
 - 조건부 merge: 모두 만족하면 사용자 확인 없이 작업 PR을 merge한다 — 수용 기준 충족, 단위·통합 테스트 통과, 회귀 테스트 통과, CI 통과(최신 commit), 독립 리뷰 통과, 보안·아키텍처 정책 준수, conflict 없음(base가 지금의 main), 변경 이력과 rollback 가능, 대상 branch의 보호 규칙·필수 승인 충족. 하나라도 아니면 merge하지 않고 보고한다. merge 뒤 main의 CI를 확인하고 context 문서를 갱신한 다음 같은 Phase의 다음 승인된 task로 간다.
 - 조건을 채워도 명시 승인이 필요한 변경(SDLC 명세의 high risk, 애매하면 여기에 넣는다): db/migrations와 되돌리기 어려운 데이터 변경, 인증·세션·권한·RLS·인증서·서명·비밀 처리, 운영 배포, 승인된 ADR에 없는 새 의존성·기술 스택과 공개 계약의 breaking change, 그리고 gate 자체(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI.md, prompts/, .github/workflows/, 검증 target과 script). 이런 PR은 리뷰와 CI까지 마치고 승인을 기다리되 멈추지 않는다: 다음 task를 그 branch 위에 쌓아 이어 간다.
 - 금지 그대로: 자기 변경의 승인, reviewer 판정의 변경·누락, 필수 리뷰·검증 우회, force push, 보호 규칙 변경, 검증 실패 상태의 merge, 이 지침을 바꿔 자기 권한을 넓히는 것. 정책 변경과 Phase 전환은 사람 승인이다.
+
+## 개발 주체의 전환 (사용자 결정 2026-12-20, docs/adr/ADR-020.md)
+POL-029(Evolutionary Bootstrap)를 풀어 적은 것이다. 정책 30개, 보안·인증·비용 정책, Phase gate는 바뀌지 않는다.
+- P0–P1은 Claude Code 중심으로 개발한다. P2는 상용 provider(Claude Code, Codex, ADR-005의 Google 계열 CLI, 나중의 승인된 provider)의 실제 실행 기반을 특정 provider에 묶이지 않는 adapter 구조로 확보하고, provider마다 인증·세션 관리·작업 실행·작업 중단·결과 수집·오류 처리·사용량과 비용의 확인 범위·자동화 지원 여부·작업 인계 범위를 실제로 검증한다. P3는 Multi-AI orchestration을 구현하고 실제로 검증한다.
+- 공식적으로 지원되지 않는 자동화 방식은 쓰지 않는다. mock test만으로 실제 provider 연동이 끝났다고 적지 않는다.
+- P3가 끝날 때 기존 P3 gate와 함께 Development Transition Gate의 조건 열 개를 검증하고(docs/DEVELOPMENT_TRANSITION.md) 개발 방식 전환 보고서를 낸다. 사용자가 P4 진입을 승인하기 전에는 넘어가지 않는다.
+- P4부터(P4-000 뒤): 이 저장소를 관리 대상 project로 등록하고 개발은 원칙적으로 내부 Orchestrator로 한다. 실질적인 구현 task에는 서로 다른 provider가 적어도 둘, 구현과 독립 검토에 참여한다. 단순한 문서 수정과 경미한 작업은 한 provider로 해도 된다. 역할(Orchestrator, Architecture, Planning, Coding, Code Review, QA, Security Audit, Evaluation, Documentation)에 provider를 하드코딩하지 않는다(docs/MULTI_AI_DEVELOPMENT_POLICY.md, docs/SELF_DEVELOPMENT_RUNBOOK.md).
+- 필수 provider를 쓸 수 없으면 승인된 대체 provider 정책을 적용한다. 대체는 인증·과금 경로를 바꾸지 않는다. 대체할 수 없으면 BLOCKED로 기록하고 원인과 해결 방법을 보고한다. 승인 없이 단독 개발로 돌아가지 않는다.
+- 자기가 만든 변경을 그 agent가 최종 승인하지 않는다. 모든 자기 개선은 평가·검증·rollback이 가능해야 한다.
+- 지금 Phase에서는 이 방식의 정책·계획·명세·검증 기준만 둔다. P2·P3·P4의 기능을 앞당겨 만들지 않는다. 전환 전까지의 개발 방식은 위 "운영 방식"이다. 전환 뒤에도 "운영 방식"의 멈추는 경우, 독립 리뷰 둘, merge 조건, 명시 승인이 필요한 변경, 금지는 그대로다: 바뀌는 것은 누가 구현하고 누가 검토하는가이다.

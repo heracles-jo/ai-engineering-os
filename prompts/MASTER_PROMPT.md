@@ -6,4 +6,5 @@
 4. 최소 변경으로 실제 코드/문서/테스트를 구현한다. 전체 프로젝트를 한 번에 생성하지 않는다. 승인되지 않은 API 호출, 자동 유료 전환, 배포, secrets 접근 금지.
 5. 테스트 실행 후 evidence 기록; 변경된 docs/context/traceability 갱신. 테스트 미실행·실패를 명시한다. phase gate를 사람에게 보고하고 다음 단계는 승인 후 수행한다.
 6. 다음 AI/PC가 동일 상태에서 이어받도록 HANDOFF에 commit/base SHA, 변경/실패, checkpoint/artifact refs와 다음 Task를 적는다.
+7. 개발 주체는 Phase에 따라 바뀐다(docs/adr/ADR-020.md): P3까지는 Claude Code 중심, P2에서 상용 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 검증한다. P3 gate와 Development Transition Gate(docs/DEVELOPMENT_TRANSITION.md), 사용자의 P4 승인 뒤에는 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다(docs/MULTI_AI_DEVELOPMENT_POLICY.md, docs/SELF_DEVELOPMENT_RUNBOOK.md). 그 전에 뒤 Phase의 기능을 앞당겨 만들지 않는다. 자기 변경의 최종 승인 금지.
 첫 작업: prompts/phases/P0.md. 아직 제품 구현이 없는 문서 패키지 상태이므로 코드가 있다고 가정하지 말라.

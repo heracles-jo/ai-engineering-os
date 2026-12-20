@@ -8,3 +8,9 @@ AGENTS.md의 "운영 방식"을 따른다(자율 진행, 독립 리뷰, 조건�
 - 독립 리뷰는 Codex CLI(사용자가 로그인한 상태 그대로)와, 이 세션의 문맥을 넘기지 않은 새 subagent로 한다. fork한 agent나 내 결론을 받은 agent는 독립 reviewer가 아니다. reviewer에게는 diff 범위와 명세만 준다.
 - 조건부 merge 전에 diff를 AGENTS.md의 high risk 목록에 대어 본다. 해당하면 merge하지 않고 보고한 뒤 다음 task를 그 branch 위에서 이어 간다.
 - 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
+
+## 개발 주체의 전환
+AGENTS.md의 "개발 주체의 전환"을 따른다(docs/adr/ADR-020.md). Claude Code에서는:
+- P3까지는 지금처럼 Claude Code가 구현하고 독립 리뷰를 받는다. P4-000 뒤에는 Claude Code도 Orchestrator가 역할을 배정하는 provider 가운데 하나다: 배정받은 역할만 하고, 자기가 구현한 변경의 리뷰·평가·승인을 맡지 않는다.
+- `-p` 기본 비활성과 권한 승인 우회 금지는 전환 뒤에도 그대로다. Orchestrator가 Claude Code를 실행하는 길은 P2에서 검증하고 사용자가 승인한 surface뿐이다(ADR-020 C2).
+- P2·P3·P4의 기능을 지금 만들지 않는다. 전환 조건과 그 증거의 기준은 docs/DEVELOPMENT_TRANSITION.md다.
