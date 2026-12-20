@@ -233,6 +233,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				continue
 			}
 		}
+		// Read once, and what is read is what is sent. (Tests change the
+		// file between the look and the read.)
+		if err := t.check("read", p); err != nil {
+			return local{}, false, err
+		}
 		data, sum, err := t.read(p)
 		if err != nil || sum != now {
 			lc.unsynced[p] = whyMoving

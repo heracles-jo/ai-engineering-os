@@ -729,6 +729,24 @@ func TestAWorkerPublishesToItsOwnersOwnScope(t *testing.T) {
 		t.Fatalf("the rows name %q", got)
 	}
 
+	// Another Worker of the same owner made the same commit and sent it
+	// at the same moment: it passed the look at the head before the
+	// first one published. It is answered with the revision there is,
+	// and no second one is made.
+	desktop := f.worker(bob, "bob's desktop")
+	staged := Staged{Commit: first.GitCommit, ManifestHash: first.ManifestHash}
+	again, err := f.svc.publishStaged(ctx, desktop, bobOwn.ID, tenant.ID{}, staged)
+	if err != nil || again.ID != first.ID || !bytes.Equal(again.Signature, first.Signature) {
+		t.Fatalf("the same commit from the owner's other Worker: %+v, %v", again, err)
+	}
+	// Not so for a Worker of somebody else, which has no such scope.
+	if _, err := f.svc.publishStaged(ctx, aliceWorker, bobOwn.ID, tenant.ID{}, staged); !errors.Is(err, tenant.ErrNotFound) && !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("the same commit from another member's Worker: %v", err)
+	}
+	if got := f.publishers(bobOwn.ID); !reflect.DeepEqual(got, []string{id}) {
+		t.Fatalf("the rows name %q", got)
+	}
+
 	// The next one, on the first.
 	bc.revision(map[string]string{"claude/settings.json": "{\"theme\": \"light\"}\n", "new.md": "new\n"})
 	second, err := send(worker, bobOwn.ID, &first, bc)

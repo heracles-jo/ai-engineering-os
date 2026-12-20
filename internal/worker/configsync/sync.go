@@ -715,9 +715,12 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	// What this Worker sent itself, when the revision is that commit.
+	// What this Worker sent last. The answer may not have arrived, and
+	// the commit may be the head, or under the head, all the same: where
+	// the revision has what was sent of a file, the file is not judged
+	// against it (below).
 	var sent map[string]string
-	if l.Proposed != nil && l.Proposed.Commit == head.GitCommit {
+	if l.Proposed != nil {
 		sent = l.Proposed.Changes
 	}
 	// A commit that was sent is of no use once the scope has moved.
@@ -748,7 +751,9 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			if was, mine := sent[b.path]; mine && was == b.want {
 				// The revision has what this Worker sent of the file,
 				// and the file was changed again since: that is the
-				// next change to send, not two changes to join.
+				// next change to send, not two changes to join. Which
+				// commit brought it does not matter: what is here was
+				// made from that content.
 				continue
 			}
 			before, conflicting := l.Conflicts[b.path]

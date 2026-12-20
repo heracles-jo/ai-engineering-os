@@ -3,6 +3,9 @@ package configsync
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,6 +202,11 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 	other.wantFiles(map[string]string{"personal/after.md": "new\n", "personal/before.md": "was here, changed\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Unsynced: 1})
 
+	for _, name := range []string{"/before.md", e.path("personal/d/also.md"), "..", "d/../d/also.md", ""} {
+		if _, err := Add(context.Background(), e.stateDir, []string{name}, false); err == nil || !strings.Contains(err.Error(), "not a path under") {
+			t.Fatalf("Add(%q): %v", name, err)
+		}
+	}
 	added, err = Add(context.Background(), e.stateDir, nil, true)
 	if err != nil || len(added) != 1 || added[0] != "d/also.md" {
 		t.Fatalf("added %v, %v", added, err)
@@ -211,6 +219,46 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 	if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added) != 0 {
 		t.Fatalf("added %v, %v", added, err)
 	}
+}
+
+// A file is held as long as it is the file that was there. Removed, it is
+// held no more, and a file made at its path later is a new file like any
+// other; a file a revision brings to its path is the platform's.
+func TestWhatIsHeldIsTheFileThatWasThere(t *testing.T) {
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/old.md", "was here\n")
+	e.write("personal/same.md", "the same on both PCs\n")
+	e.looks(2)
+	if l := e.ledger(e.personal); !l.Held["old.md"] || !l.Held["same.md"] {
+		t.Fatalf("held: %+v", l.Held)
+	}
+	e.remove("personal/old.md")
+	e.mustOnce()
+	if l := e.ledger(e.personal); l.Held["old.md"] {
+		t.Fatal("a file that is gone is still held")
+	}
+	e.write("personal/old.md", "made anew\n")
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
+	}
+	// Another PC publishes a file at the path of the held one, with the
+	// same content: it is a file of the revision now, and a change to it
+	// is published.
+	other := e.peer()
+	other.mustOnce()
+	other.write("personal/same.md", "the same on both PCs\n")
+	other.looks(2)
+	e.mustOnce()
+	if l := e.ledger(e.personal); len(l.Held) != 0 || l.Files["same.md"] == "" {
+		t.Fatalf("held %+v, files %+v", l.Held, l.Files)
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	e.write("personal/same.md", "changed here\n")
+	e.looks(2)
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/old.md": "made anew\n", "personal/same.md": "changed here\n"})
 }
 
 // AT-008 (tombstone): a PC that lost its record does not bring back what
@@ -265,6 +313,14 @@ func TestARecordOfTheVersionBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.write("personal/mine.md", "was here under the version before\n")
+	// The commands do not work with a record the Worker has not brought
+	// forward: nothing in it says what is held.
+	if _, err := Add(context.Background(), e.stateDir, nil, true); err != ErrNoOwnScope {
+		t.Fatalf("a command with a record of the version before: %v", err)
+	}
+	if err := Resolve(context.Background(), e.stateDir, "a.md", false); err != ErrNoOwnScope {
+		t.Fatalf("a command with a record of the version before: %v", err)
+	}
 	e.syncer = e.newSyncer()
 	e.looks(3)
 	if len(e.plane.published) != 0 {
@@ -410,6 +466,16 @@ func TestTheSameLinesChangedOnTwoPCsConflict(t *testing.T) {
 	if st, err := ReadStatus(e.stateDir); err != nil || len(st[0].Conflicts) != 1 || st[0].Conflicts[0] != conflict {
 		t.Fatalf("status: %+v, %v", st, err)
 	}
+	// The file is changed again here: the conflict says what it holds
+	// now, and from what both sides began.
+	e.write("personal/poem.md", poemOther+"and one more line\n")
+	e.mustOnce()
+	conflict.Mine = hashOf(poemOther + "and one more line\n")
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
+	e.write("personal/poem.md", poemOther)
+	e.mustOnce()
+	conflict.Mine = hashOf(poemOther)
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Conflicts: []Conflict{conflict}})
 
 	// The scope changes the file again: the conflict stays, with what
 	// the scope has now.
@@ -686,6 +752,10 @@ func TestAFileTheControlPlaneRefuses(t *testing.T) {
 		t.Fatal("the file was not sent again once it changed")
 	}
 	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+	// And what was refused of it is forgotten.
+	if l := e.ledger(e.personal); len(l.RefusedFiles) != 0 {
+		t.Fatalf("the record still says a file is refused: %+v", l.RefusedFiles)
+	}
 }
 
 // A refusal that names no file of the changes is about all of them: they
@@ -745,6 +815,34 @@ func TestAnAnswerThatDidNotArrive(t *testing.T) {
 	}
 	other.mustOnce()
 	other.wantFiles(map[string]string{"personal/poem.md": poemOther, "personal/gone.md": "back\n"})
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
+}
+
+// The same when another PC published on top before this Worker saw its
+// own revision: the head is another commit, and it still has what this
+// Worker sent of the file.
+func TestAnAnswerThatDidNotArriveAndAnotherPCWentOn(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	e.write("personal/poem.md", poemTop)
+	e.mustOnce()
+	e.plane.loseAnswer = true
+	e.mustOnce()
+	e.plane.loseAnswer = false
+	other.mustOnce()
+	other.write("personal/x.md", "x2\n")
+	other.looks(2)
+	if e.personal.Head.Seq != 3 {
+		t.Fatalf("the head is revision %d", e.personal.Head.Seq)
+	}
+	e.write("personal/poem.md", poemOther)
+	e.looks(3)
+	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil {
+		t.Fatalf("the Worker conflicts with itself: %+v, %+v", l.Conflicts, l.Proposed)
+	}
+	other.mustOnce()
+	want := map[string]string{"personal/poem.md": poemOther, "personal/x.md": "x2\n"}
+	other.wantFiles(want)
+	e.wantFiles(want)
 	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
 }
 
@@ -815,19 +913,137 @@ func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
 }
 
 // A merged file is a file of a revision like any other: one that would
-// break the rules is a conflict.
+// break the rules is a conflict, and the file is left as it is.
 func TestAMergeThatBreaksTheRulesIsAConflict(t *testing.T) {
-	e, other := twoPCs(t, map[string]string{"poem.md": poemBase})
-	other.write("personal/poem.md", poemTop)
-	other.looks(2)
-	// Not text any more: it would not be published either.
-	e.write("personal/poem.md", "one\ntwo\nthree\nfour\nfive\nsix\nsev\x00en\n")
-	e.looks(2)
-	if l := e.ledger(e.personal); len(l.Conflicts) != 1 {
-		t.Fatalf("the record: %+v", l)
+	// Lines that make a megabyte with what either side adds, and more
+	// than a file may hold with both.
+	line := func(i int) string { return fmt.Sprintf("%06d %s\n", i, strings.Repeat("abcdefghij", 9)) }
+	var base, top, bottom strings.Builder
+	for i := range 4000 {
+		base.WriteString(line(i))
 	}
-	if got := e.listing()["personal/poem.md"]; !strings.Contains(got, "sev\x00en") {
-		t.Fatalf("the file was replaced: %q", got)
+	for i := range 4000 {
+		top.WriteString(line(100000 + i))
+		bottom.WriteString(line(200000 + i))
+	}
+	if n := top.Len() + base.Len(); n > configspec.MaxFileBytes || n+bottom.Len() <= configspec.MaxFileBytes {
+		t.Fatalf("the test's files are %d and %d bytes", n, n+bottom.Len())
+	}
+	for name, tt := range map[string]struct{ base, theirs, mine string }{
+		"what is here is no text":                 {poemBase, poemTop, "one\ntwo\nthree\nfour\nfive\nsix\nsev\x00en\n"},
+		"the merged file names a path of this PC": {poemBase, poemTop, strings.Replace(poemBase, "seven", "see /Users/alice/notes", 1)},
+		"the merged file is larger than a file":   {base.String(), top.String() + base.String(), base.String() + bottom.String()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, other := twoPCs(t, map[string]string{"poem.md": tt.base})
+			other.write("personal/poem.md", tt.theirs)
+			other.looks(2)
+			e.write("personal/poem.md", tt.mine)
+			e.looks(2)
+			if l := e.ledger(e.personal); len(l.Conflicts) != 1 || l.Conflicts["poem.md"].Theirs != hashOf(tt.theirs) || l.Conflicts["poem.md"].Mine != hashOf(tt.mine) {
+				t.Fatalf("the record: %+v", l.Conflicts)
+			}
+			if got := e.listing()["personal/poem.md"]; got != tt.mine {
+				t.Fatalf("the file was replaced (%d bytes, was %d)", len(got), len(tt.mine))
+			}
+		})
+	}
+}
+
+// A file that changes while the Worker reads it is not sent, and nothing
+// else is at that look: a set of changes is sent as it was at one moment.
+func TestAFileThatChangesWhileItIsRead(t *testing.T) {
+	e, other := twoPCs(t, map[string]string{"a.md": "a\n"})
+	e.write("personal/a.md", "being written 0\n")
+	e.write("personal/still.md", "still\n")
+	n := 0
+	e.syncer.fault = func(step, path string) error {
+		if step == "read" && path == "a.md" {
+			n++
+			e.write("personal/a.md", fmt.Sprintf("being written %d\n", n))
+		}
+		return nil
+	}
+	e.looks(4)
+	if n < 4 {
+		t.Fatalf("the file was read %d times", n)
+	}
+	if len(e.plane.published) != 0 {
+		t.Fatal("changes were published while a file was being written")
+	}
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 1, Pending: 1, Unsynced: 1})
+	if st, err := ReadStatus(e.stateDir); err != nil || st[0].Unsynced["a.md"] != "file.changing" {
+		t.Fatalf("status: %+v, %v", st, err)
+	}
+	// It is still: at the second look that finds it so, both are sent.
+	e.syncer.fault = nil
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times once the file was still", len(e.plane.published))
+	}
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/a.md": fmt.Sprintf("being written %d\n", n), "personal/still.md": "still\n"})
+}
+
+// A revision holds so many files and no more: the new files over that are
+// left out, and the rest is published.
+func TestMoreFilesThanARevisionHolds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("writes two thousand files")
+	}
+	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+	for i := range configspec.MaxFiles + 1 {
+		e.write(fmt.Sprintf("personal/n/%04d.md", i), fmt.Sprintf("%d\n", i))
+	}
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
+	}
+	l := e.ledger(e.personal)
+	last, before := fmt.Sprintf("n/%04d.md", configspec.MaxFiles), fmt.Sprintf("n/%04d.md", configspec.MaxFiles-2)
+	if len(l.Files) != configspec.MaxFiles || l.Files["a.md"] == "" || l.Files[before] == "" || l.Files[last] != "" {
+		t.Fatalf("the revision holds %d files", len(l.Files))
+	}
+	// Two are over: the file of the revision counts, and it stays.
+	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Unsynced: 2})
+	if st, err := ReadStatus(e.stateDir); err != nil || st[0].Unsynced[last] != "tree.too_many_files" {
+		t.Fatalf("status: %v, %v", st[0].Unsynced, err)
+	}
+}
+
+// Changes that make a bundle larger than the Control Plane takes are not
+// sent, and that is said.
+func TestChangesTooLargeToSend(t *testing.T) {
+	if testing.Short() {
+		t.Skip("writes twenty megabytes")
+	}
+	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+	// Text that does not compress much: a megabyte of hashes in base64
+	// to a file. More of it than a revision may hold, which only the
+	// Control Plane counts: the bundle is over its limit before that.
+	const files = 24
+	for i := range files {
+		var b strings.Builder
+		for j := 0; b.Len() < configspec.MaxFileBytes-45; j++ {
+			sum := sha256.Sum256(fmt.Appendf(nil, "%d %d", i, j))
+			b.WriteString(base64.RawStdEncoding.EncodeToString(sum[:]) + "\n")
+		}
+		e.write(fmt.Sprintf("personal/big/%02d.md", i), b.String())
+	}
+	e.looks(3)
+	if len(e.plane.published) != 0 {
+		t.Fatalf("a bundle larger than the limit was sent (%d bytes)", len(e.plane.published[0].bundle))
+	}
+	if st, err := ReadStatus(e.stateDir); err != nil || st[0].ProposalRefused != "publish.too_large" || st[0].Pending != files {
+		t.Fatalf("status: %+v, %v", st, err)
+	}
+	// With fewer of them it goes.
+	for i := 8; i < files; i++ {
+		e.remove(fmt.Sprintf("personal/big/%02d.md", i))
+	}
+	e.looks(2)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times", len(e.plane.published))
 	}
 }
 

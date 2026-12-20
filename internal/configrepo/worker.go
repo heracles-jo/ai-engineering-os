@@ -225,17 +225,27 @@ func (s *Service) WorkerPublish(ctx context.Context, p WorkerPeer, scopeID, expe
 	if err != nil {
 		return Revision{}, err
 	}
-	// One request of this Worker for this commit on this parent. A commit
-	// that was published is the head and is refused above when it is sent
-	// again, so nothing is ever replayed here; the key only has to be
-	// one no other request of the owner uses.
+	return s.publishStaged(ctx, p, scopeID, expectedParent, staged)
+}
+
+// publishStaged makes a commit that was received from the Worker p the
+// next revision of its owner's own scope.
+func (s *Service) publishStaged(ctx context.Context, p WorkerPeer, scopeID, expectedParent tenant.ID, staged Staged) (Revision, error) {
+	// One request for this commit on this parent. A commit that was
+	// published is the head, and WorkerPublish refuses it before it gets
+	// here when it is sent again.
+	// What is left is two Workers of one owner that made the same commit
+	// (the same change, on the same revision, in the same second) and
+	// sent it at the same moment: the second is answered with the
+	// revision the first one made, which is the commit it sent. So the
+	// request does not say which Worker asks.
 	m := tenant.Mutation{
 		// The method is one the store of requests knows; the path is the
 		// gRPC method's, which no request of the REST API has.
 		Key: "worker:" + staged.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/PublishConfig/" + tenant.FormatID(scopeID),
-		BodyHash: sha256.Sum256([]byte(tenant.FormatID(p.WorkerID) + " " + staged.Commit + " " + tenant.FormatID(expectedParent))),
+		BodyHash: sha256.Sum256([]byte(staged.Commit + " " + tenant.FormatID(expectedParent))),
 	}
-	rev, _, err := s.Publish(ctx, scope, m, PublishInput{
+	rev, _, err := s.Publish(ctx, p.as(), m, PublishInput{
 		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
 		byWorker: p.WorkerID, workerCert: p.Fingerprint,
 	})
