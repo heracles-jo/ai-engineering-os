@@ -26,4 +26,4 @@ POL-029(Evolutionary Bootstrap)를 풀어 적은 것이다. 정책 30개, 보안
 - P4부터(P4-000 뒤): 이 저장소를 관리 대상 project로 등록하고 개발은 원칙적으로 내부 Orchestrator로 한다. 실질적인 구현 task에는 서로 다른 provider가 적어도 둘, 구현과 독립 검토에 참여한다. 단순한 문서 수정과 경미한 작업은 한 provider로 해도 된다. 역할(Orchestrator, Architecture, Planning, Coding, Code Review, QA, Security Audit, Evaluation, Documentation)에 provider를 하드코딩하지 않는다(docs/MULTI_AI_DEVELOPMENT_POLICY.md, docs/SELF_DEVELOPMENT_RUNBOOK.md).
 - 필수 provider를 쓸 수 없으면 승인된 대체 provider 정책을 적용한다. 대체는 인증·과금 경로를 바꾸지 않는다. 대체할 수 없으면 BLOCKED로 기록하고 원인과 해결 방법을 보고한다. 승인 없이 단독 개발로 돌아가지 않는다.
 - 자기가 만든 변경을 그 agent가 최종 승인하지 않는다. 모든 자기 개선은 평가·검증·rollback이 가능해야 한다.
-- 지금 Phase에서는 이 방식의 정책·계획·명세·검증 기준만 둔다. P2·P3·P4의 기능을 앞당겨 만들지 않는다. 전환 전까지의 개발 방식은 위 "운영 방식"이다.
+- 지금 Phase에서는 이 방식의 정책·계획·명세·검증 기준만 둔다. P2·P3·P4의 기능을 앞당겨 만들지 않는다. 전환 전까지의 개발 방식은 위 "운영 방식"이다. 전환 뒤에도 "운영 방식"의 멈추는 경우, 독립 리뷰 둘, merge 조건, 명시 승인이 필요한 변경, 금지는 그대로다: 바뀌는 것은 누가 구현하고 누가 검토하는가이다.

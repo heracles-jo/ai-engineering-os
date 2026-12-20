@@ -5,7 +5,7 @@
 - **OPS-002** (개발 주체의 전환 반영): **IN_REVIEW.** branch `agent/OPS-002-2`, base는 main(`da0e3fc`). 처음의 PR #19(branch `agent/OPS-002-1`, base `agent/OPS-001-1`)는 PR #18이 merge된 뒤 base branch가 지워져 merge되지 않고 닫혔다. 같은 변경(`ac5f9d1`)을 main 위에 다시 올렸다(옛 branch와 commit은 그대로 있다). 뒤에 쌓는 branch는 `agent/OPS-002-2`나 main에서 시작한다. 문서만 바꾼다. gate 자체(AGENTS.md, CLAUDE.md, prompts/)를 바꾸는 PR이라 agent가 merge하지 않는다. `docs/TRACEABILITY.csv`는 고치지 않았다: 정책 하나에 한 줄이고 validator가 30줄을 확인한다. 이 결정은 POL-029의 구체화다.
 - **운영 방식이 바뀌었다 (사용자 지시 2026-12-20, [ADR-018](../docs/adr/ADR-018.md), AGENTS.md "운영 방식")**: 상세 설계는 묻지 않고 정해 ADR에 적는다. 멈추는 경우는 AGENTS.md의 여덟 가지다. 독립 리뷰는 Codex CLI와 새 문맥의 reviewer 둘 다다. low risk이고 조건 아홉을 채운 PR은 agent가 merge한다. **migration·인증·gate 자체를 건드리는 PR은 계속 사용자의 명시 승인이다**: 리뷰와 CI까지 마치고, 기다리는 동안 다음 task를 그 branch 위에 쌓는다. Phase 전환은 사람 승인이다.
 - **OPS-001** (운영 지침 반영): **DONE.** 사용자가 PR #18을 merge했다(2026-12-20, main `da0e3fc`). 문서만 바꿨다. main에 GitHub 보호 규칙이 없다는 것을 ADR-018 한계 1번에 적었다(켜는 것은 사용자의 결정).
-- main은 `835fc6d`(PR #17). main의 CI run 50605525768은 success다.
+- main은 `da0e3fc`(PR #18). main의 CI run 50611030979는 success다.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).

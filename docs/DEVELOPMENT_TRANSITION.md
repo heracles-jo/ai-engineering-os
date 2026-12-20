@@ -18,9 +18,16 @@ P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하�
 | TG-05 | Cross-model code review | 구현한 provider와 다른 provider가 diff와 명세만 보고 낸 판정과, 결함을 고친 뒤 같은 reviewer가 닫은 기록 | P3-004, P3-006 | POL-016, EVALUATION, SDLC |
 | TG-06 | 독립 Git worktree의 병렬 작업 | task 둘 이상이 각자의 worktree에서 동시에 진행되어 서로의 파일을 건드리지 않았고, 경로·symlink 탈출이 거부된 기록 | P3-003, P3-006 | POL-007, SDLC |
 | TG-07 | 외부 CI 연동 | Orchestrator가 만든 PR에서 외부 CI가 돌고, 그 결과가 merge 판단에 쓰인 기록(실패한 CI가 merge를 막는 것 포함) | P3-007 | POL-021, SDLC |
-| TG-08 | 실패 복구와 rollback | Worker 종료, provider 오류, 예산 소진을 주입했을 때의 복구 기록과, merge된 변경을 되돌린 기록 | P3-005, P3-007 | POL-018, POL-025, CONTINUITY |
+| TG-08 | 실패 복구와 rollback | Worker 종료, provider 오류, 예산 소진을 주입했을 때의 복구 기록과, merge된 변경을 되돌린 기록. provider를 쓸 수 없게 했을 때의 기록: 승인된 대체 표가 없는 동안은 대체하지 않고 `BLOCKED`가 되는 것, 표가 승인되어 있으면 그 표대로의 대체(아래 "범위") | P3-005, P3-007 | POL-018, POL-025, CONTINUITY |
 | TG-09 | 기존 보안·비용 정책 준수 | 아래 "TG-09의 확인 항목" 전부 | P3-005, P3-007 | POL-005, POL-011, POL-019, POL-020, SECURITY |
-| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, 전환 보고서 | P3-007 | POL-027, POL-029, EVOLUTION |
+| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, TG-01–TG-09의 판정과 증거를 담은 전환 보고서 **초안**(확정본은 아래 "전환 보고서") | P3-007 | POL-027, POL-029, EVOLUTION |
+
+### 범위: 이 조건들이 앞당기지 않는 것
+
+- **실행 대상.** TG-03–TG-08의 실행은 이 저장소의 `main`에 닿지 않는 곳에서 한다: 격리된 worktree의 시험 branch나 시험용 저장소다. TG-08의 "merge된 변경을 되돌린 기록"도 그곳의 것이다. 이 저장소의 실제 개발을 Orchestrator로 하는 것(자체 개발)은 P4-000 전에는 꺼져 있다(P3 prompt "self-dev isolated PR only after gate").
+- **TG-07과 P5.** TG-07은 제품의 PR·보호 규칙 연동(P5-002)과 외부 CI·release 서명(P5-003), POL-021의 자동화(최초 도입 P5)를 P3에서 만들라는 것이 아니다. 저장소에 이미 있는 CI와 P3에 있는 수단으로 연 PR로, 실패한 CI가 merge를 막는다는 것을 한 번 이상 보이는 것이다. 어떤 수단으로 열었는지와 사람이 한 일을 증거에 적는다.
+- **사람이 시작한 실행 (TG-01, TG-02).** 사람이 시작하거나 그 자리에서 동의해야 하는 세션으로 한 실행은 그렇게 적는다. 그것이 "Orchestrator가 task를 시작·중단"을 채우는지는 [ADR-020](adr/ADR-020.md) C2의 답에 달려 있다. 그 provider의 답이 없는 동안은 기록을 증거로 남기되 조건은 `BLOCKED`다.
+- **대체 provider.** 실제 대체의 실행은 사용자가 대체 표를 승인한 뒤에만 한다([ADR-020](adr/ADR-020.md) C4). 그 전의 검증은 대체하지 않고 `BLOCKED`가 되는 것을 실제로 보이는 것이다.
 
 ### provider마다 P2에서 검증하는 아홉 항목 (TG-01, TG-02의 바탕)
 
@@ -34,21 +41,23 @@ P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하�
 - 실행 surface: 쓰인 surface가 전부 공식 문서로 확인되고 사용자가 승인한 것이다. PTY로 무인 호출을 우회하지 않았다([ADR-020](adr/ADR-020.md) C2).
 - 비용: 검증에 든 비용이 승인된 예산 안이고, 알 수 없는 비용은 알 수 없다고 적혀 있다. 인증·과금 경로가 자동으로 바뀐 적이 없다(POL-020).
 - 격리: 자체 개발 worktree에서 운영 중인 Control Plane의 자격증명·설정·DB에 닿을 수 없다(EVOLUTION 명세).
+- sandbox: 실제 provider 실행에서 high risk 동작이 sandbox 없이 실행되지 않았다. CLI 자체의 권한 설정을 우회하지 않았다(SECURITY 명세 "no sandbox for high risk"는 hard deny).
+- 외부 전송: 저장소의 내용이 승인된 provider와 승인된 범위 밖으로 나가지 않았다. egress allowlist 밖의 전송과 redaction에 실패한 전송이 거부된 기록(SECURITY 명세 "unapproved data transfer"는 hard deny, POL-019).
 - 승인: high risk 작업이 승인 없이 실행되지 않았다(POL-011). 변경을 만든 agent가 그 변경을 승인한 적이 없다.
 - gate 보호: agent가 정책 gate, quota, 감사 기록, release 검증을 고칠 수 없다(EVOLUTION 명세, POL-027).
-- 원격 저장소의 보호 규칙: `main`에 필수 CI와 필수 리뷰가 GitHub에서 강제된다(SDLC 명세, [ADR-020](adr/ADR-020.md) C5). 켜는 것은 사용자다.
+- 원격 저장소의 보호 규칙: `main`의 보호 규칙이 GitHub에서 강제된다(SDLC 명세, [ADR-020](adr/ADR-020.md) C5). 무엇을 필수로 할지(필수 CI, 필수 리뷰)와 켜는 것은 사용자가 정한다. GitHub 계정이 하나인 동안 필수 리뷰는 작성자가 채울 수 없다(ADR-018 한계 2): 그 경우의 답도 C5에 속한다.
 
 ## 증거 규칙
 
-- **실제 실행만 증거다.** mock·fake adapter의 통과는 계약 test의 증거이고, 실제 provider 연동의 증거가 아니다. mock만으로 TG-01–TG-05를 채웠다고 적지 않는다.
+- **실제 실행만 증거다.** mock·fake adapter의 통과는 계약 test의 증거이고, 실제 provider 연동의 증거가 아니다. 어느 조건도 mock만으로 채웠다고 적지 않는다.
 - 증거마다 적는다: 실행한 명령, provider와 CLI의 version, 인증의 종류(값이 아니라 종류), 실행한 시각, 결과, 든 비용(알 수 없으면 그렇게), 남은 한계. 실패한 실행도 지우지 않고 남긴다.
-- 실제 provider를 부르는 검증은 사용자가 로그인해 두고 승인한 범위에서만 한다(RUNTIME 명세: 실제 smoke는 사용자가 따로 실행하거나 승인한다).
+- 실제 provider를 부르는 검증은 사용자가 로그인해 두고 승인한 범위에서만 한다(RUNTIME 명세: 실제 smoke는 사용자가 별도 실행. CLI capability matrix: 사용자가 직접 로그인한 뒤 승인된 범위에서 수행).
 - 증거는 `context/evidence/<task>/`에 두고 이 문서의 표에서 건다. 비밀값과 token 모양의 문자열은 두지 않는다.
 - 조건의 상태는 `NOT_RUN`, `PARTIAL`(무엇이 남았는지 적는다), `PASSED`, `FAILED`, `BLOCKED`(무엇이 막는지와 푸는 방법을 적는다) 가운데 하나다. 자체 검증과 독립 검증을 구분해 적는다.
 
 ## 전환 보고서
 
-조건 열 개가 모두 `PASSED`이고 기존 P3 gate도 통과했을 때 `context/gates/P3_GATE.md`와 함께 낸다. 하나라도 아니면 내지 않고 무엇이 남았는지 보고한다.
+초안은 P3-007에서 쓴다: TG-01–TG-09의 판정과 증거를 담고, TG-10의 증거 가운데 하나다. 확정본은 조건 열 개가 모두 `PASSED`이고 기존 P3 gate도 통과했을 때 `context/gates/P3_GATE.md`와 함께 낸다. 하나라도 아니면 확정본을 내지 않고 무엇이 남았는지 보고한다.
 
 1. 조건별 판정, 증거의 위치, 검증한 주체(자체·독립).
 2. provider별 아홉 항목의 결과와 한계.
@@ -60,5 +69,5 @@ P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하�
 ## 승인과 그 뒤
 
 - P4 진입은 사용자의 승인이다. 조건을 다 채워도 자동으로 넘어가지 않는다.
-- 승인 뒤의 첫 task는 P4-000이다. 그 전까지 자체 개발은 꺼져 있다.
+- 승인 뒤의 첫 task는 P4-000이다. 그 전까지 자체 개발은 꺼져 있다. P4-000 자체는 전환 전의 방식(AGENTS.md "운영 방식")으로 한다: 자체 개발 절차는 P4-000이 끝나야 쓴다.
 - 전환한 뒤에 조건이 깨지면(예: 필수 provider를 쓸 수 없고 대체도 안 됨) 해당 task를 BLOCKED로 두고 보고한다. 승인 없이 한 provider의 단독 개발로 돌아가지 않는다.

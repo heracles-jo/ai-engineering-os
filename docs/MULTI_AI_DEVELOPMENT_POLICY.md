@@ -45,7 +45,8 @@
 - **실질적인 구현 task**에는 서로 다른 provider가 적어도 둘 참여한다: 하나가 구현하고 다른 하나가 독립 검토한다.
 - 실질적인 구현 task는 다음 가운데 하나라도 바꾸는 것이다: 제품 code, DB schema와 migration, 공개 계약(API·event·protobuf), test, CI와 build, 배포 설정, 보안 설정. 그리고 gate 자체(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI.md, prompts/, 검증 script).
 - **한 provider로 해도 되는 것**: 위에 들지 않는 단순한 문서 수정(오탈자, 문장, link), context 상태 문서의 갱신, 형식만 바꾸는 변경. 애매하면 실질적인 것으로 본다.
-- 한 provider로 한 변경도 merge의 조건(CI, 독립 리뷰가 필요한 종류면 독립 리뷰, high risk면 사람 승인)은 그대로다.
+- 이 예외가 없애는 것은 Orchestrator가 그 task에 두 provider를 배정할 의무뿐이다. merge의 조건은 줄지 않는다: 한 provider로 한 변경도 agent가 merge하려면 AGENTS.md "운영 방식"의 조건 전부(CI, 독립 리뷰 둘, high risk면 사람의 명시 승인)를 채워야 한다. 독립 리뷰가 필요 없는 종류의 변경은 없다.
+- **전환 뒤의 독립 리뷰.** ADR-018 결정 3의 reviewer 둘은 그대로다: (1) 구현한 provider와 다른 provider의 model, (2) 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer. 구현한 provider가 Codex면 (1)은 Codex가 아닌 provider다. 두 provider 규칙의 "독립 검토"는 (1)을 채우고, (2)를 대신하지 않는다. 통과와 기록의 기준도 ADR-018 결정 3 그대로다.
 - 같은 provider의 다른 모델, 같은 provider의 새 세션은 "서로 다른 provider"가 아니다.
 
 ## Provider를 쓸 수 없을 때
@@ -60,7 +61,7 @@
 
 ## 금지
 
-- 자기가 만든 변경의 최종 승인. reviewer 판정의 변경·누락.
+- 자기가 만든 변경의 승인(최종이든 아니든: AGENTS.md "운영 방식"의 금지를 좁히지 않는다). reviewer 판정의 변경·누락.
 - 공식적으로 지원되지 않는 자동화 방식, 로그인의 대행·중계, PTY 우회.
 - 승인 없는 유료 전환, 계정·과금의 자동 순환.
 - 정책 gate, quota, 감사 기록, release 검증을 agent가 고치는 것.
