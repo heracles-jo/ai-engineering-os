@@ -94,10 +94,13 @@ type PublishInput struct {
 	ExpectedParent tenant.ID
 	ManifestHash   string
 	GitCommit      string
-	// ByWorker is the Worker that publishes in its owner's name, zero
+	// byWorker is the Worker that publishes in its owner's name, zero
 	// when the owner does. A Worker publishes to its owner's own scope
-	// only.
-	ByWorker tenant.ID
+	// only. It is set by WorkerPublish, with the certificate the Worker
+	// presented: the two are not fields a caller outside this package
+	// can fill.
+	byWorker   tenant.ID
+	workerCert [32]byte
 }
 
 // Service is the configuration store behind the API. db must be a pool of
@@ -323,7 +326,7 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 	}
 	key := RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}
 	authorize := func(tx pgx.Tx) error {
-		if in.ByWorker != (tenant.ID{}) {
+		if in.byWorker != (tenant.ID{}) {
 			return s.authorizeWorkerPublish(ctx, tx, scope, in.ScopeID)
 		}
 		return s.authorizePublish(ctx, tx, scope, in.ScopeID)
@@ -378,13 +381,24 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 			return Revision{}, err
 		}
 		rev.Signature = s.signer.Sign(record)
+		// A revision a Worker published names the Worker, and the
+		// database takes the name only with the Worker's certificate
+		// (migration 00008).
+		var byWorker any
+		if in.byWorker != (tenant.ID{}) {
+			byWorker = in.byWorker
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.auth_hash', $1, true)`, hex.EncodeToString(in.workerCert[:])); err != nil {
+				return Revision{}, fmt.Errorf("configrepo: present the certificate: %w", err)
+			}
+		}
 		err = tx.QueryRow(ctx,
 			`INSERT INTO config_revisions
-			   (tenant_id, scope_id, seq, parent_seq, id, git_commit, manifest_hash, policy_version, key_id, signature, created_by)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			   (tenant_id, scope_id, seq, parent_seq, id, git_commit, manifest_hash, policy_version, key_id, signature, created_by,
+			    published_by_worker)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			 RETURNING created_at`,
 			rev.TenantID, rev.ScopeID, rev.Seq, parentSeq, rev.ID, rev.GitCommit, record.ManifestHash[:],
-			rev.PolicyVersion, rev.KeyID, rev.Signature, rev.CreatedBy).Scan(&rev.CreatedAt)
+			rev.PolicyVersion, rev.KeyID, rev.Signature, rev.CreatedBy, byWorker).Scan(&rev.CreatedAt)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
 			// Someone took the place first, whatever the lock above says.
@@ -396,8 +410,8 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		rev.CreatedAt = rev.CreatedAt.UTC()
 		target := fmt.Sprintf("config_scope:%s seq:%d commit:%s manifest:%s",
 			tenant.FormatID(rev.ScopeID), rev.Seq, rev.GitCommit, rev.ManifestHash)
-		if in.ByWorker != (tenant.ID{}) {
-			target += " worker:" + tenant.FormatID(in.ByWorker)
+		if in.byWorker != (tenant.ID{}) {
+			target += " worker:" + tenant.FormatID(in.byWorker)
 		}
 		return rev, tenant.Audit(ctx, tx, scope, "config.published", target)
 	})

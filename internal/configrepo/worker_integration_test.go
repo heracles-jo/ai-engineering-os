@@ -326,7 +326,7 @@ func TestAWorkerReportsWhereItStands(t *testing.T) {
 	got[0].ReportedAt = time.Time{}
 	want := refusal
 	want.WorkerID, want.Kind, want.AppliedSeq = worker.WorkerID, KindUser, 1
-	if got[0] != want {
+	if !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("the state:\n got  %+v\n want %+v", got[0], want)
 	}
 
@@ -654,4 +654,385 @@ type noConfigRead struct{ authz.RolePolicy }
 
 func (p noConfigRead) Allow(role string, action authz.Action) bool {
 	return action != authz.ConfigRead && p.RolePolicy.Allow(role, action)
+}
+
+// revisionRows returns how many revisions the scope has, and which Worker
+// each says published it ("" for a person), by number.
+func (f *fixture) publishers(scopeID tenant.ID) []string {
+	f.t.Helper()
+	var out []string
+	f.asOwner([]string{"config_revisions"}, func(tx pgx.Tx) error {
+		out = nil
+		rows, err := tx.Query(ctx, `SELECT coalesce(published_by_worker::text, '') FROM config_revisions WHERE scope_id = $1 ORDER BY seq`, scopeID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var by string
+			if err := rows.Scan(&by); err != nil {
+				return err
+			}
+			out = append(out, by)
+		}
+		return rows.Err()
+	})
+	return out
+}
+
+// ADR-016: a Worker publishes what was changed on its PC as the next
+// revision of its owner's own scope, in its owner's name, and nowhere
+// else.
+func TestAWorkerPublishesToItsOwnersOwnScope(t *testing.T) {
+	f := setup(t)
+	alice, bobHome := f.user("alice"), f.user("bob")
+	org := f.org(alice, "acme")
+	bob := f.join(org, bobHome, "member")
+	aliceOwn, shared := f.scopes(org)
+	bobOwn, _ := f.scopes(bob)
+	worker, aliceWorker := f.worker(bob, "bob's laptop"), f.worker(org, "alice's laptop")
+	id := tenant.FormatID(worker.WorkerID)
+	send := func(p WorkerPeer, scopeID tenant.ID, parent *Revision, c *client) (Revision, error) {
+		t.Helper()
+		base, on := "", tenant.ID{}
+		if parent != nil {
+			base, on = parent.GitCommit, parent.ID
+		}
+		return f.svc.WorkerPublish(ctx, p, scopeID, on, bytes.NewReader(c.bundle(base)))
+	}
+
+	// The first revision of the scope.
+	bc := newClient(t)
+	commit := bc.revision(basic)
+	first, err := send(worker, bobOwn.ID, nil, bc)
+	if err != nil {
+		t.Fatalf("the first publication: %v (%+v)", err, violationsOf(err))
+	}
+	if first.Seq != 1 || first.ParentID != (tenant.ID{}) || first.GitCommit != commit || first.ManifestHash != bc.manifestHash() ||
+		first.CreatedBy != bob.UserID || len(first.Signature) != 64 {
+		t.Fatalf("the first revision: %+v", first)
+	}
+	// It is the head a Worker is shown, and its content can be fetched.
+	scopes, err := f.svc.WorkerScopes(ctx, worker)
+	if err != nil || scopes[0].ID != bobOwn.ID || scopes[0].Head == nil || scopes[0].Head.ID != first.ID {
+		t.Fatalf("the head after the publication: %+v, %v", scopes, err)
+	}
+	if _, err := f.svc.WorkerPack(ctx, worker, bobOwn.ID, commit); err != nil {
+		t.Fatal(err)
+	}
+	// Audited as the owner's, with the Worker named; the row names it too.
+	audits := f.audits(bob, "config.published")
+	if len(audits) != 1 || !strings.HasSuffix(audits[0], " worker:"+id) || !strings.Contains(audits[0], "commit:"+commit) {
+		t.Fatalf("audits: %q", audits)
+	}
+	if got := f.publishers(bobOwn.ID); !reflect.DeepEqual(got, []string{id}) {
+		t.Fatalf("the rows name %q", got)
+	}
+
+	// The next one, on the first.
+	bc.revision(map[string]string{"claude/settings.json": "{\"theme\": \"light\"}\n", "new.md": "new\n"})
+	second, err := send(worker, bobOwn.ID, &first, bc)
+	if err != nil || second.Seq != 2 || second.ParentID != first.ID {
+		t.Fatalf("the second publication: %+v, %v", second, err)
+	}
+	// Sent again, the same commit is not the next revision: the scope
+	// has moved, to that very commit. Nothing is replayed.
+	if _, err := send(worker, bobOwn.ID, &first, bc); !errors.Is(err, ErrParentMismatch) {
+		t.Fatalf("the same commit again: %v", err)
+	}
+	// A Worker that thinks the scope has no revision.
+	if _, err := send(worker, bobOwn.ID, nil, bc); !errors.Is(err, ErrParentMismatch) {
+		t.Fatalf("on no revision: %v", err)
+	}
+	// The head is named, but the commit is built on the one before it.
+	stale := newClient(t)
+	stale.gitIn("", "pull", "--quiet", bc.dir, first.GitCommit)
+	if _, err := f.svc.WorkerPublish(ctx, worker, bobOwn.ID, second.ID, bytes.NewReader(bc.bundle(first.GitCommit))); !errors.Is(err, ErrParentMismatch) {
+		t.Fatalf("a commit that is already in the scope: %v", err)
+	}
+
+	// What breaks the rules is refused with the rule and the file, and
+	// audited like any upload that was refused.
+	bc.revision(map[string]string{"new.md": "see /Users/bob/notes\n", "fine.md": "fine\n"})
+	_, err = send(worker, bobOwn.ID, &second, bc)
+	var rejection *RejectedError
+	if !errors.As(err, &rejection) || len(rejection.Violations) != 1 || rejection.Violations[0].Rule != "content.device_path" || rejection.Violations[0].Path != "new.md" {
+		t.Fatalf("a file with a path of a PC: %v (%+v)", err, violationsOf(err))
+	}
+	if got := f.audits(bob, "config.rejected"); len(got) != 1 || !strings.Contains(got[0], "content.device_path") {
+		t.Fatalf("audits of the refusal: %q", got)
+	}
+
+	// A person publishes in between: the Worker builds on that.
+	pc := newClient(t)
+	pc.gitIn("", "pull", "--quiet", bc.dir, second.GitCommit)
+	pc.revision(map[string]string{"by-hand.md": "by hand\n"})
+	third := f.publish(bob, bobOwn.ID, pc, &second)
+	wc := newClient(t)
+	wc.gitIn("", "pull", "--quiet", pc.dir, third.GitCommit)
+	wc.revision(map[string]string{"by-hand.md": "by hand\n", "from-the-pc.md": "from the PC\n"})
+	fourth, err := send(worker, bobOwn.ID, &third, wc)
+	if err != nil || fourth.Seq != 4 {
+		t.Fatalf("on a person's revision: %+v, %v", fourth, err)
+	}
+	if got := f.publishers(bobOwn.ID); !reflect.DeepEqual(got, []string{id, id, "", id}) {
+		t.Fatalf("the rows name %q", got)
+	}
+
+	// Nowhere else. The shared scope: not for a member's Worker, and not
+	// for the Worker of an owner who may publish there in person.
+	sc := newClient(t)
+	sc.revision(map[string]string{"shared.md": "ours\n"})
+	for name, p := range map[string]WorkerPeer{"a member's Worker": worker, "the owner's Worker": aliceWorker} {
+		if _, err := send(p, shared.ID, nil, sc); !errors.Is(err, authz.ErrForbidden) {
+			t.Errorf("%s, to the shared scope: %v", name, err)
+		}
+	}
+	// Another member's own scope is not there for this Worker's owner.
+	if _, err := send(worker, aliceOwn.ID, nil, sc); !errors.Is(err, tenant.ErrNotFound) && !errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("to another member's scope: %v", err)
+	}
+	if got := len(f.publishers(shared.ID)) + len(f.publishers(aliceOwn.ID)); got != 0 {
+		t.Fatalf("%d revisions were published where a Worker may not publish", got)
+	}
+	// The owner still publishes to the shared scope in person.
+	f.publish(org, shared.ID, sc, nil)
+}
+
+// The database takes a revision that names a Worker only with a
+// certificate of that Worker, for the scope of the Worker's owner
+// (migration 00008).
+func TestAWorkersPublicationNeedsItsCertificate(t *testing.T) {
+	f := setup(t)
+	alice, bobHome := f.user("alice"), f.user("bob")
+	org := f.org(alice, "acme")
+	bob := f.join(org, bobHome, "member")
+	aliceOwn, shared := f.scopes(org)
+	bobOwn, _ := f.scopes(bob)
+	worker, second := f.worker(bob, "bob's laptop"), f.worker(bob, "bob's desktop")
+	aliceWorker := f.worker(org, "alice's laptop")
+	revoked := worker
+	revoked.Fingerprint = f.certificate(worker)
+	f.revoke(revoked.Fingerprint)
+
+	// Through the service, with a peer the gateway would not have named.
+	bc := newClient(t)
+	bc.revision(basic)
+	for name, forge := range map[string]func(p *WorkerPeer){
+		"a fingerprint that is no certificate":       func(p *WorkerPeer) { p.Fingerprint = [32]byte{1, 2, 3} },
+		"no fingerprint":                             func(p *WorkerPeer) { p.Fingerprint = [32]byte{} },
+		"the certificate of another Worker":          func(p *WorkerPeer) { p.Fingerprint = second.Fingerprint },
+		"the certificate of another member's Worker": func(p *WorkerPeer) { p.Fingerprint = aliceWorker.Fingerprint },
+		"a revoked certificate":                      func(p *WorkerPeer) { p.Fingerprint = revoked.Fingerprint },
+	} {
+		p := worker
+		forge(&p)
+		if _, err := f.svc.WorkerPublish(ctx, p, bobOwn.ID, tenant.ID{}, bytes.NewReader(bc.bundle(""))); !denied(err) {
+			t.Errorf("%s: %v, want the database to refuse the row", name, err)
+		}
+	}
+	if got := f.publishers(bobOwn.ID); len(got) != 0 {
+		t.Fatalf("%d revisions were recorded without the Worker's certificate", len(got))
+	}
+
+	// By SQL, each condition alone. The row is one the database takes
+	// when nothing is wrong: the last statement shows it.
+	insert := `INSERT INTO config_revisions
+	             (tenant_id, scope_id, seq, git_commit, manifest_hash, policy_version, key_id, signature, created_by, published_by_worker)
+	           VALUES ($1, $2, 1, $3, $4, '1', $5, $6, $7, $8)`
+	keyID := "sha256:" + strings.Repeat("ab", 32)
+	row := func(who tenant.Scope, scopeID tenant.ID, by any) []any {
+		return []any{org.TenantID, scopeID, strings.Repeat("cd", 20), bytes.Repeat([]byte{1}, 32), keyID, bytes.Repeat([]byte{2}, 64), who.UserID, by}
+	}
+	for name, tt := range map[string]struct {
+		who   tenant.Scope
+		cert  string
+		scope tenant.ID
+		by    tenant.ID
+	}{
+		"no certificate is presented":                           {bob, "", bobOwn.ID, worker.WorkerID},
+		"the certificate of another Worker":                     {bob, hexOf(second.Fingerprint), bobOwn.ID, worker.WorkerID},
+		"a revoked certificate":                                 {bob, hexOf(revoked.Fingerprint), bobOwn.ID, worker.WorkerID},
+		"another member presents the certificate":               {org, hexOf(worker.Fingerprint), aliceOwn.ID, worker.WorkerID},
+		"the shared scope, a member's Worker":                   {bob, hexOf(worker.Fingerprint), shared.ID, worker.WorkerID},
+		"the shared scope, the Worker of who may publish there": {org, hexOf(aliceWorker.Fingerprint), shared.ID, aliceWorker.WorkerID},
+	} {
+		if _, err := f.as(tt.who, tt.cert, insert, row(tt.who, tt.scope, tt.by)...); !denied(err) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if n, err := f.as(bob, hexOf(worker.Fingerprint), insert, row(bob, bobOwn.ID, worker.WorkerID)...); err != nil || n != 1 {
+		t.Fatalf("with the Worker's certificate, as its owner, to the owner's scope: %d rows, %v", n, err)
+	}
+	// A revision a person publishes names no Worker, and needs none.
+	if n, err := f.as(org, "", insert, row(org, shared.ID, nil)...); err != nil || n != 1 {
+		t.Fatalf("a person's revision: %d rows, %v", n, err)
+	}
+	// A Worker that does not exist cannot be named.
+	var pg *pgconn.PgError
+	if _, err := f.as(org, hexOf(aliceWorker.Fingerprint), insert, row(org, aliceOwn.ID, tenant.ID{9})...); !denied(err) && !(errors.As(err, &pg) && pg.Code == "23503") {
+		t.Errorf("a Worker nobody has: %v", err)
+	}
+}
+
+// ADR-016: what a Worker says of the changes on its PC is recorded with
+// its state, read through the scope, and audited by count.
+func TestAWorkerReportsItsChanges(t *testing.T) {
+	f := setup(t)
+	alice, bobHome := f.user("alice"), f.user("bob")
+	org := f.org(alice, "acme")
+	bob := f.join(org, bobHome, "member")
+	bobOwn, _ := f.scopes(bob)
+	bc := newClient(t)
+	bc.revision(basic)
+	first := f.publish(bob, bobOwn.ID, bc, nil)
+	worker := f.worker(bob, "bob's laptop")
+	id, own := tenant.FormatID(worker.WorkerID), tenant.FormatID(bobOwn.ID)
+	h := func(c string) string { return strings.Repeat(c, 64) }
+	state := func(change func(*WorkerState)) WorkerState {
+		st := WorkerState{WorkerID: worker.WorkerID, ScopeID: bobOwn.ID, Status: StateApplied, AppliedRevisionID: first.ID}
+		change(&st)
+		return st
+	}
+	must := func(st WorkerState) {
+		t.Helper()
+		if err := f.svc.ReportWorker(ctx, worker, st); err != nil {
+			t.Fatalf("ReportWorker(%+v): %v", st, err)
+		}
+	}
+	read := func() WorkerState {
+		t.Helper()
+		got := f.states(bob, worker)[worker.WorkerID]
+		if len(got) != 1 {
+			t.Fatalf("states: %+v", got)
+		}
+		got[0].ReportedAt = time.Time{}
+		return got[0]
+	}
+	wantAudits := func(action string, want ...string) {
+		t.Helper()
+		if got := f.audits(bob, action); !reflect.DeepEqual(got, want) && (len(got) != 0 || len(want) != 0) {
+			t.Fatalf("%s audits:\n got  %q\n want %q", action, got, want)
+		}
+	}
+
+	// Changes that wait and files that are not sent are a state like the
+	// count of changed files: recorded, not audited.
+	waiting := state(func(st *WorkerState) { st.PendingCount, st.UnsyncedCount, st.DriftCount = 2, 1, 2 })
+	must(waiting)
+	want := waiting
+	want.Kind, want.AppliedSeq = KindUser, 1
+	if got := read(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the state:\n got  %+v\n want %+v", got, want)
+	}
+	wantAudits("config.conflict")
+
+	conflicts := []Conflict{
+		{Path: "claude/settings.json", Base: h("1"), Mine: h("2"), Theirs: h("3")},
+		{Path: "gone.md", Base: h("1"), Mine: h("2")},
+		{Path: "new.md", Mine: h("2"), Theirs: h("3")},
+	}
+	conflicting := state(func(st *WorkerState) { st.ConflictCount, st.Conflicts = 3, conflicts })
+	must(conflicting)
+	began := "worker:" + id + " config_scope:" + own + " conflicts:3"
+	wantAudits("config.conflict", began)
+	want = conflicting
+	want.Kind, want.AppliedSeq = KindUser, 1
+	if got := read(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the state:\n got  %+v\n want %+v", got, want)
+	}
+	// More or fewer of them, while there are some, is not audited again.
+	must(state(func(st *WorkerState) { st.ConflictCount, st.Conflicts = 70, conflicts[:1] }))
+	must(state(func(st *WorkerState) { st.ConflictCount = 1 }))
+	wantAudits("config.conflict", began)
+	wantAudits("config.conflict_resolved")
+	must(state(func(st *WorkerState) {}))
+	wantAudits("config.conflict_resolved", "worker:"+id+" config_scope:"+own+" conflicts:0")
+	if got := read(); got.ConflictCount != 0 || got.Conflicts != nil || got.PendingCount != 0 {
+		t.Fatalf("after the conflicts ended: %+v", got)
+	}
+	// The audit log, which an owner of the tenant reads, names no path.
+	for _, action := range []string{"config.conflict", "config.conflict_resolved"} {
+		for _, line := range f.audits(bob, action) {
+			if strings.Contains(line, "settings.json") || strings.Contains(line, h("2")) {
+				t.Fatalf("the audit names a file: %q", line)
+			}
+		}
+	}
+	// The paths of a member's own scope are that member's to see.
+	must(conflicting)
+	if got := f.states(org, worker); len(got) != 0 {
+		t.Fatalf("the owner of the tenant sees %+v", got)
+	}
+
+	rows := f.stateRows()
+	many := make([]Conflict, MaxConflicts+1)
+	for i := range many {
+		many[i] = Conflict{Path: "f" + strings.Repeat("a", i) + ".md", Mine: h("2")}
+	}
+	for name, change := range map[string]func(*WorkerState){
+		"fewer than none waiting":          func(st *WorkerState) { st.PendingCount = -1 },
+		"more waiting than a scope has":    func(st *WorkerState) { st.PendingCount = MaxDrift + 1 },
+		"fewer than none in conflict":      func(st *WorkerState) { st.ConflictCount = -1 },
+		"more in conflict than that":       func(st *WorkerState) { st.ConflictCount = MaxDrift + 1 },
+		"fewer than none not sent":         func(st *WorkerState) { st.UnsyncedCount = -1 },
+		"more not sent than that":          func(st *WorkerState) { st.UnsyncedCount = MaxDrift + 1 },
+		"more listed than counted":         func(st *WorkerState) { st.ConflictCount, st.Conflicts = 1, conflicts[:2] },
+		"more listed than a state holds":   func(st *WorkerState) { st.ConflictCount, st.Conflicts = len(many), many },
+		"not sorted":                       func(st *WorkerState) { st.ConflictCount, st.Conflicts = 2, []Conflict{conflicts[1], conflicts[0]} },
+		"a path twice":                     func(st *WorkerState) { st.ConflictCount, st.Conflicts = 2, []Conflict{conflicts[0], conflicts[0]} },
+		"a path that leaves the directory": func(st *WorkerState) { st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: "../x.md", Mine: h("2")}} },
+		"a path of a PC": func(st *WorkerState) {
+			st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: "/Users/bob/x.md", Mine: h("2")}}
+		},
+		"the manifest": func(st *WorkerState) {
+			st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: ManifestPath, Mine: h("2")}}
+		},
+		"a hash that is none": func(st *WorkerState) {
+			st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: "a.md", Mine: "the content itself"}}
+		},
+		"a hash in capitals": func(st *WorkerState) { st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: "a.md", Mine: h("A")}} },
+		"the same on both sides": func(st *WorkerState) {
+			st.ConflictCount, st.Conflicts = 1, []Conflict{{Path: "a.md", Base: h("1"), Mine: h("2"), Theirs: h("2")}}
+		},
+	} {
+		var input *tenant.InputError
+		if err := f.svc.ReportWorker(ctx, worker, state(change)); !errors.As(err, &input) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if f.stateRows() != rows || !reflect.DeepEqual(read().Conflicts, conflicts) {
+		t.Fatal("a report that was refused changed the state")
+	}
+
+	// The database holds the same bounds, whoever writes the row.
+	cert := hexOf(worker.Fingerprint)
+	var long strings.Builder
+	long.WriteString("[")
+	for i := 0; i <= MaxConflicts; i++ {
+		if i > 0 {
+			long.WriteString(",")
+		}
+		long.WriteString(`{"path":"a.md"}`)
+	}
+	long.WriteString("]")
+	for name, set := range map[string]string{
+		"a count below none":  `pending_count = -1`,
+		"a count above most":  `unsynced_count = 100001`,
+		"conflicts, no list":  `conflicts = '{"path":"a.md"}'::jsonb`,
+		"conflicts, too many": `conflicts = '` + long.String() + `'::jsonb`,
+	} {
+		var pg *pgconn.PgError
+		if _, err := f.as(bob, cert, `UPDATE worker_config_states SET `+set+` WHERE worker_id = $1`, worker.WorkerID); !errors.As(err, &pg) || pg.Code != "23514" {
+			t.Errorf("%s: %v, want a constraint to refuse it", name, err)
+		}
+	}
+	// And the columns are written like the rest of the row: only with
+	// the Worker's certificate.
+	if n, err := f.exec(bob, `UPDATE worker_config_states SET pending_count = 9, conflicts = '[]' WHERE worker_id = $1`, worker.WorkerID); err == nil && n != 0 {
+		t.Error("the member changed what the Worker said, without its certificate")
+	}
+	if n, err := f.as(bob, cert, `UPDATE worker_config_states SET pending_count = 9 WHERE worker_id = $1`, worker.WorkerID); err != nil || n != 1 {
+		t.Errorf("with the Worker's certificate: %d rows, %v", n, err)
+	}
 }

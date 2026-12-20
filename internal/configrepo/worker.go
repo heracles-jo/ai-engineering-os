@@ -230,12 +230,14 @@ func (s *Service) WorkerPublish(ctx context.Context, p WorkerPeer, scopeID, expe
 	// again, so nothing is ever replayed here; the key only has to be
 	// one no other request of the owner uses.
 	m := tenant.Mutation{
-		Key: "worker:" + staged.Commit, Method: "WORKER", Path: "/worker/config/" + tenant.FormatID(scopeID),
+		// The method is one the store of requests knows; the path is the
+		// gRPC method's, which no request of the REST API has.
+		Key: "worker:" + staged.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/PublishConfig/" + tenant.FormatID(scopeID),
 		BodyHash: sha256.Sum256([]byte(tenant.FormatID(p.WorkerID) + " " + staged.Commit + " " + tenant.FormatID(expectedParent))),
 	}
 	rev, _, err := s.Publish(ctx, scope, m, PublishInput{
 		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
-		ByWorker: p.WorkerID,
+		byWorker: p.WorkerID, workerCert: p.Fingerprint,
 	})
 	return rev, err
 }
@@ -428,6 +430,9 @@ func (s *Service) WorkerStates(ctx context.Context, scope tenant.Scope, workers 
 				&st.PendingCount, &st.ConflictCount, &st.UnsyncedCount, &listed)
 			if err == nil {
 				err = json.Unmarshal(listed, &st.Conflicts)
+			}
+			if len(st.Conflicts) == 0 {
+				st.Conflicts = nil
 			}
 			if applied != nil {
 				st.AppliedRevisionID = *applied
