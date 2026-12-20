@@ -23,13 +23,13 @@ PR #19를 다시 쓰지 않은 이유: 그 head에는 squash 전의 OPS-001 comm
 | 바뀐 markdown의 상대 link가 가리키는 파일 | 17개 파일, 없는 것 0. 글로 적힌 경로 가운데 `context/gates/P3_GATE.md`는 P3 gate에서 쓸 파일이다 |
 | 건드리지 않은 것 | `git diff origin/main -- policies/ docs/PROJECT_CONSTITUTION.md docs/adr/ADR-002.md docs/adr/ADR-005.md docs/adr/ADR-018.md .github/ GEMINI.md docs/TRACEABILITY.csv evals/ scripts/` → 비어 있다 |
 | `gitleaks git --log-opts="origin/main..HEAD"` | no leaks found |
-| PR #20의 CI | 아래 "CI" |
+| PR #20의 CI (`gh pr checks 20`) | `5fdc9e2`, `6fcd0c0`, `409866a`: linux amd64, macos arm64 모두 pass. 마지막 commit의 결과는 PR의 본문이 적는다 |
 
 ## 독립 리뷰
 
 reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소를 고치지 않았다(읽기 전용).
 
-- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md).
+- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md).
 - **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차와 3차는 같은 reviewer가 이어서 보았다.
 
 ### 1차 — `origin/main..5fdc9e2`
@@ -39,7 +39,7 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 | Codex | medium 6, low 3 | TG-10이 전환 보고서를 증거이자 결과로 요구 · P4 runbook에서 ADR-018의 reviewer 둘이 하나로 읽힐 수 있음 · C2의 사람이 지켜보는 실행에 대한 답이 둘 · P3 prompt의 "실제 대체 검증"과 C4의 "승인 전 대체 금지" · TG-07이 P5의 PR/CI 자동화를 당기는 것으로 읽힘 · TG-09에 sandbox와 외부 전송의 증거가 없음 · (low) P2-004의 Gemini 표기, P3-007의 산출물 차이, handoff의 옛 main SHA |
 | Claude | medium 2, low 9 | 전환 뒤 독립 리뷰가 둘인지 하나인지, 한 provider 예외가 리뷰 면제로 읽힘 · EVOLUTION 명세에 더한 문장과 C3이 자체 개발의 통제 목록을 말없이 줄임 · (low) OPS-001 DONE과 ADR-018 승인 기록, RUNTIME 인용, TG-10의 순환, gate 증거를 만드는 곳, mock 규칙의 범위, high risk 목록, "최종 승인"의 폭, 그 밖의 표기 |
 
-처리: 전부 고쳤다(`6fcd0c0`). 어느 것도 C1–C6을 정하지 않게, 두 가지로 읽히던 곳은 보수적인 쪽으로 적었다.
+처리: 전부에 수정을 넣었다(`6fcd0c0`). 어느 것도 C1–C6을 정하지 않게, 두 가지로 읽히던 곳은 보수적인 쪽으로 적었다. 닫혔는지는 reviewer가 정한다: 2차에서 Codex는 자기 아홉 가운데 여섯을 해결, 셋(TG-07, TG-09, P3-007의 역할 prompt)을 부분 해결로 판정했고, Claude reviewer는 medium 둘 가운데 하나를 해결, 하나(C3)를 부분 해결로, low 가운데 OPS-001의 승인 기록을 부분 해결로 판정했다.
 
 ### 2차 — `5fdc9e2..6fcd0c0`
 
@@ -52,9 +52,18 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 
 처리(다음 commit): C3과 EVOLUTION 문장을 사실대로 고쳤다(SBOM·scan은 P1-006, artifact 서명은 P5-003, P4-000은 C3의 답이 있어야 시작). TG-07은 Orchestrator의 task가 연 PR만 PASSED의 증거이고 실행은 시험용 저장소에서. TG-09의 sandbox는 거부의 기록을 요구하고 보호 규칙은 다시 "필수 CI와 독립 승인"이며 답이 없으면 BLOCKED. C2의 한계는 필수 provider에만. 그리고 **정하지 않고 사용자에게 넘긴 것 둘을 ADR-020에 더했다**: C7(Codex가 구현한 변경의 첫 reviewer: ADR-018은 Codex CLI라고 적었다), C8(경미한 작업을 한 provider로 한다는 지시와 ADR-018의 독립 리뷰 둘).
 
-### 3차
+### 3차 — `6fcd0c0..409866a`
 
-아래 "3차"에 적는다.
+| reviewer | 판정 | 찾은 것 |
+|---|---|---|
+| Codex | medium 5, low 2 | 자기 2차의 아홉 가운데 여섯 해결, 셋 부분 해결. 새로: "구현한 provider는 자기 변경의 reviewer가 아니다"가 ADR-018이 허용하는 둘째 reviewer(작성자와 같은 model의 새 문맥)를 막는 것으로 읽힘 · P4-000의 시작 조건이 "답이 있다"만 보고 "답이 요구하는 것이 채워졌다"를 보지 않음 · P1-004A의 상태를 그 branch의 문서로 넘겼는데 그 문서는 옛 상태 · 열린 항목의 수가 여섯과 여덟으로 섞임 · 이 문서가 1차의 처리를 "전부 고쳤다"고 적음 · (low) 전환 보고서의 예가 첫 대체의 시점을 가정, 이 문서의 3차 자리가 자기를 가리킴 |
+| Claude | medium 1, low 2 | 자기 2차의 것은 모두 해결. 새로: Codex의 첫째와 같은 것("구현한 provider는 자기 변경의 reviewer가 아니다"가 ADR-018과 runbook에 어긋남) · (low) P3-007이 P1-006의 산출물을 확인한다는 말이 task와 gate에 없음, 빠진 역할 prompt에 Orchestrator가 들어가는지 · (low, context) 열린 항목의 수, 이 문서의 3차 자리와 없는 "CI" 절, 1차 처리의 과장. reviewer가 읽는 동안 작성한 agent가 worktree를 고쳤다: reviewer는 commit의 내용만으로 판정했다고 적었다 |
+
+처리(다음 commit): reviewer 문장을 ADR-018이 정한 것만 적도록 고쳤다(첫 reviewer는 구현한 provider와 다른 공급자의 model, 둘째는 ADR-018 그대로). P4-000의 시작 조건은 "답이 있고 그 답이 요구하는 것이 채워져 있다"이고, EVOLUTION 명세는 그 조건을 전환 gate로 넘긴다. P1-004A의 상태는 사실대로 적었다(local branch, 그 branch의 `context/`는 아직 고치지 않음). 열린 항목의 수를 여덟으로 맞췄다. 위 1차의 처리 문장을 고쳤다. P3-007의 산출물과 TG-10의 증거에 P1-006 산출물의 확인과 Orchestrator prompt를 더했다.
+
+### 마지막 확인
+
+이 파일을 담은 commit을 reviewer가 읽으므로, 마지막 확인의 결과는 이 파일에 들어올 수 없다. [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문이 적는다: 어느 reviewer가 어느 commit 범위를 보고 무엇을 냈는지.
 
 ## 한계
 

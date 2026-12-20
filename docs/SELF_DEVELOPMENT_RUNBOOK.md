@@ -6,7 +6,7 @@
 ## 전제
 
 - [전환 gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개가 PASSED이고 사용자가 P4 진입을 승인했다.
-- [ADR-020](adr/ADR-020.md)의 C3, C7, C8에 사용자의 답이 있다. 없으면 P4-000을 시작하지 않는다.
+- [ADR-020](adr/ADR-020.md)의 C3, C7, C8에 사용자의 답이 있고 그 답이 요구하는 것이 채워져 있다([전환 gate](DEVELOPMENT_TRANSITION.md) "승인과 그 뒤"). 아니면 P4-000을 시작하지 않는다.
 - 자체 개발 project가 등록되어 있다(P4-000): 저장소, 격리된 worktree의 위치, 쓸 수 있는 권한, 승인자.
 - 자체 개발 작업은 운영 중인 Control Plane의 자격증명·설정·DB에 닿지 않는다. 변경은 PR로만 들어간다.
 - `main`에 필수 CI와 독립 승인이 원격 저장소에서 강제된다(독립 승인을 무엇으로 강제할지는 [ADR-020](adr/ADR-020.md) C5).

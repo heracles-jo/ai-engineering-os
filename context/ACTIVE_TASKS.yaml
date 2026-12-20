@@ -384,7 +384,7 @@
       "estimated_cost": "0",
       "branch": "agent/OPS-002-2",
       "base_sha": "da0e3fc",
-      "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C8이다(C7, C8은 리뷰에서 나왔다). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 사용자의 답이 필요한 것: ADR-020 C1–C6. 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
+      "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C8이다(C7, C8은 리뷰에서 나왔다). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
     },
     {
       "id": "P1-004A",
