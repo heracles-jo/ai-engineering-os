@@ -20,7 +20,7 @@ P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하�
 | TG-07 | 외부 CI 연동 | Orchestrator가 실행한 task가 연 PR에서 외부 CI가 돌고, 그 결과가 merge 판단에 쓰인 기록(실패한 CI가 merge를 막는 것 포함). 사람이 대신 연 PR은 `PASSED`의 증거가 아니다(아래 "범위") | P3-007 | POL-021, SDLC |
 | TG-08 | 실패 복구와 rollback | Worker 종료, provider 오류, 예산 소진을 주입했을 때의 복구 기록과, merge된 변경을 되돌린 기록. provider를 쓸 수 없게 했을 때의 기록: 승인된 대체 표가 없는 동안은 대체하지 않고 `BLOCKED`가 되는 것, 표가 승인되어 있으면 그 표대로의 대체(아래 "범위") | P3-005, P3-007 | POL-018, POL-025, CONTINUITY |
 | TG-09 | 기존 보안·비용 정책 준수 | 아래 "TG-09의 확인 항목" 전부 | P3-005, P3-007 | POL-005, POL-011, POL-019, POL-020, SECURITY |
-| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, 빠진 역할 prompt(Orchestrator, Planning, QA: [정책](MULTI_AI_DEVELOPMENT_POLICY.md)의 역할 표에 "없음"으로 적힌 것), P1-006의 SBOM·scan 산출물이 EVOLUTION 명세의 요구를 채우는지 확인한 기록, TG-01–TG-09의 판정과 증거를 담은 전환 보고서 **초안**(확정본은 아래 "전환 보고서") | P3-007 | POL-027, POL-029, EVOLUTION |
+| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, 빠진 역할 prompt(Orchestrator, Planning, QA: [정책](MULTI_AI_DEVELOPMENT_POLICY.md)의 역할 표에 "없음"으로 적힌 것), P1-006의 SBOM·scan 산출물이 EVOLUTION 명세의 요구(SBOM, dependency/license scanning)를 채운다는 확인의 기록(채우지 못하는 것이 있으면 TG-10은 `PASSED`가 아니다: 무엇이 빠졌는지 보고서에 적는다), TG-01–TG-09의 판정과 증거를 담은 전환 보고서 **초안**(확정본은 아래 "전환 보고서") | P3-007 | POL-027, POL-029, EVOLUTION |
 
 ### 범위: 이 조건들이 앞당기지 않는 것
 

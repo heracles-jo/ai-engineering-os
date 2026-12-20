@@ -23,14 +23,14 @@ PR #19를 다시 쓰지 않은 이유: 그 head에는 squash 전의 OPS-001 comm
 | 바뀐 markdown의 상대 link가 가리키는 파일 | 17개 파일, 없는 것 0. 글로 적힌 경로 가운데 `context/gates/P3_GATE.md`는 P3 gate에서 쓸 파일이다 |
 | 건드리지 않은 것 | `git diff origin/main -- policies/ docs/PROJECT_CONSTITUTION.md docs/adr/ADR-002.md docs/adr/ADR-005.md docs/adr/ADR-018.md .github/ GEMINI.md docs/TRACEABILITY.csv evals/ scripts/` → 비어 있다 |
 | `gitleaks git --log-opts="origin/main..HEAD"` | no leaks found |
-| PR #20의 CI (`gh pr checks 20`) | `5fdc9e2`, `6fcd0c0`, `409866a`: linux amd64, macos arm64 모두 pass. 마지막 commit의 결과는 PR의 본문이 적는다 |
+| PR #20의 CI (`gh pr checks 20`) | `5fdc9e2`, `6fcd0c0`, `409866a`: linux amd64, macos arm64 모두 pass. 그 뒤 commit의 결과는 아래 "마지막 확인"대로 적는다 |
 
 ## 독립 리뷰
 
 reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소를 고치지 않았다(읽기 전용).
 
-- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md).
-- **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차와 3차는 같은 reviewer가 이어서 보았다.
+- **Codex CLI** 0.179.0, model `gpt-6.2-sol`, `codex exec -s read-only`, 사용자가 로그인한 상태 그대로. 보고서: [1차](codex_review_1.md), [2차](codex_review_2.md), [3차](codex_review_3.md), [4차](codex_review_4.md).
+- **새 문맥의 Claude reviewer**: 이 세션의 문맥을 받지 않은 subagent. 받은 것은 review 지시문과 저장소뿐이다. 2차부터는 같은 reviewer가 이어서 보았다.
 
 ### 1차 — `origin/main..5fdc9e2`
 
@@ -61,9 +61,18 @@ reviewer 둘(ADR-018 결정 3). 둘 다 diff, 명세, ADR만 받았고 저장소
 
 처리(다음 commit): reviewer 문장을 ADR-018이 정한 것만 적도록 고쳤다(첫 reviewer는 구현한 provider와 다른 공급자의 model, 둘째는 ADR-018 그대로). P4-000의 시작 조건은 "답이 있고 그 답이 요구하는 것이 채워져 있다"이고, EVOLUTION 명세는 그 조건을 전환 gate로 넘긴다. P1-004A의 상태는 사실대로 적었다(local branch, 그 branch의 `context/`는 아직 고치지 않음). 열린 항목의 수를 여덟으로 맞췄다. 위 1차의 처리 문장을 고쳤다. P3-007의 산출물과 TG-10의 증거에 P1-006 산출물의 확인과 Orchestrator prompt를 더했다.
 
+### 4차 — `409866a..eccf906`
+
+| reviewer | 판정 | 찾은 것 |
+|---|---|---|
+| Codex | medium 3 | 자기 3차까지의 열셋은 모두 해결. 새로: TG-10이 P1-006 산출물을 "확인한 기록"만 요구해 부족이 적혀도 통과로 읽힘 · 대체 규칙("구현과 검토가 같은 provider가 되면 대체가 아니다")이 같은 model의 둘째 reviewer를 허용한 문장과 어긋남 · 이 문서가 마지막 확인의 결과를 PR 본문에만 적는다고 함(ADR-018 결정 3은 PR과 증거 문서 둘 다) |
+| Claude | **high·medium 없음**, low 3 | 자기 3차의 것은 모두 해결. (low) Codex의 첫째·셋째와 같은 것 둘, 그리고 P1-004A의 local branch가 옛 OPS-002 commit 위에 있다는 것이 상태 문서에 없음 |
+
+처리(다음 commit): TG-10은 산출물이 요구를 채운다는 확인을 요구하고, 채우지 못하면 `PASSED`가 아니다. 대체 규칙은 첫 reviewer에만 걸린다(둘째는 ADR-018 그대로). P1-004A의 branch를 PR 전에 옮겨야 한다는 것을 적었다. 마지막 확인의 기록은 아래대로다.
+
 ### 마지막 확인
 
-이 파일을 담은 commit을 reviewer가 읽으므로, 마지막 확인의 결과는 이 파일에 들어올 수 없다. [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문이 적는다: 어느 reviewer가 어느 commit 범위를 보고 무엇을 냈는지.
+reviewer가 읽는 commit 안에 그 reviewer의 판정을 적을 수는 없다. 그래서 마지막 확인의 결과(어느 reviewer가 어느 commit 범위를 보고 무엇을 냈는지)는 [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)의 본문과, **그 뒤에 이 directory만 바꾸는 commit**에 적는다(ADR-018 결정 3: PR과 증거 문서 둘 다). 그 commit은 기록만 더하므로 다시 리뷰하지 않는다. 그 기록이 이 directory에 없으면 독립 리뷰의 기록은 끝나지 않은 것이다.
 
 ## 한계
 

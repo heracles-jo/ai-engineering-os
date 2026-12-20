@@ -399,7 +399,7 @@
       "estimated_cost": "0",
       "branch": "agent/P1-004A-1",
       "base_sha": "835fc6d",
-      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E"
+      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E. base_sha는 main과의 merge-base다: local branch의 첫 commit은 옛 OPS-002 commit(`ac5f9d1`) 위에 있어서, PR을 올리기 전에 agent/OPS-002-2나 main 위로 옮긴다(push한 적이 없으므로 force push가 아니다)"
     },
     {
       "id": "P1-004D",
