@@ -24,10 +24,15 @@
     },
     "type": {
       "enum": [
+        "worker.enrolled",
+        "worker.revoked",
         "worker.connected",
         "worker.disconnected",
         "config.published",
         "config.applied",
+        "config.apply_failed",
+        "config.conflict",
+        "config.conflict_resolved",
         "task.created",
         "task.state_changed",
         "attempt.assigned",
@@ -44,11 +49,13 @@
       "const": 1
     },
     "aggregateId": {
-      "type": "string"
+      "type": "string",
+      "description": "What the event is about: `<kind>:<id>`, such as `worker:<id>` or `config_scope:<id>`."
     },
     "sequence": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "description": "Place of the event in its tenant's stream. It grows by one with every event of the tenant; a reader sees gaps where events are not for it."
     },
     "occurredAt": {
       "type": "string",
@@ -59,8 +66,237 @@
     },
     "data": {
       "type": "object",
-      "description": "Type-specific data; refs and redacted metadata only, no secrets"
+      "description": "Type-specific data; refs and redacted metadata only, no secrets. The types under allOf say which fields their data always has; data may hold more, and a consumer ignores what it does not know."
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "worker.enrolled",
+              "worker.revoked",
+              "worker.connected",
+              "worker.disconnected"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/workerData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "config.published"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/configPublishedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "config.applied"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/configAppliedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "config.apply_failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/configApplyFailedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "config.conflict",
+              "config.conflict_resolved"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/configConflictData"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "workerData": {
+      "type": "object",
+      "required": [
+        "workerId"
+      ],
+      "properties": {
+        "workerId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "configPublishedData": {
+      "type": "object",
+      "required": [
+        "scopeId",
+        "scopeKind",
+        "revisionId",
+        "seq"
+      ],
+      "properties": {
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeKind": {
+          "type": "string",
+          "description": "`tenant` for the scope every member shares, `user` for a member's own."
+        },
+        "revisionId": {
+          "$ref": "#/$defs/id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of the revision in its scope."
+        },
+        "restoresSeq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Present when the revision restores an earlier one."
+        },
+        "workerId": {
+          "$ref": "#/$defs/id",
+          "description": "Present when a Worker published the revision."
+        }
+      }
+    },
+    "configAppliedData": {
+      "type": "object",
+      "required": [
+        "workerId",
+        "scopeId",
+        "revisionId"
+      ],
+      "properties": {
+        "workerId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "revisionId": {
+          "type": "string",
+          "description": "The revision the Worker now has in place; empty when it has none."
+        }
+      }
+    },
+    "configApplyFailedData": {
+      "type": "object",
+      "required": [
+        "workerId",
+        "scopeId",
+        "revisionId",
+        "reason"
+      ],
+      "properties": {
+        "workerId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "revisionId": {
+          "type": "string",
+          "description": "The revision the Worker could not put in place."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Name of the rule that refused it. No path, no content."
+        }
+      }
+    },
+    "configConflictData": {
+      "type": "object",
+      "required": [
+        "workerId",
+        "scopeId",
+        "conflicts"
+      ],
+      "properties": {
+        "workerId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many files conflict now."
+        }
+      }
+    }
+  }
 }

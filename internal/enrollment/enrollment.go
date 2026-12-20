@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
@@ -278,6 +279,9 @@ func (s *Service) Enroll(ctx context.Context, code, csrPEM string) (Enrollment, 
 			if err := tenant.Audit(ctx, tx, scope, "worker.enrolled", "worker:"+tenant.FormatID(workerID)); err != nil {
 				return err
 			}
+			if err := emit(ctx, tx, scope.TenantID, events.WorkerEnrolled, workerID, scope.UserID); err != nil {
+				return err
+			}
 			worker.CertFingerprint = hex.EncodeToString(cert.Fingerprint[:])
 			worker.CertNotAfter = &cert.NotAfter
 			out = Enrollment{Worker: worker, Certificate: cert, CABundlePEM: s.ca.BundlePEM()}
@@ -433,6 +437,9 @@ func (s *Service) Revoke(ctx context.Context, scope tenant.Scope, m tenant.Mutat
 		if err := tenant.Audit(ctx, tx, scope, "worker.revoked", "worker:"+tenant.FormatID(id)); err != nil {
 			return Worker{}, err
 		}
+		if err := emit(ctx, tx, scope.TenantID, events.WorkerRevoked, id, worker.OwnerUserID); err != nil {
+			return Worker{}, err
+		}
 		return load()
 	})
 }
@@ -505,6 +512,16 @@ func (s *Service) VerifyPeer(ctx context.Context, cert *x509.Certificate) (Peer,
 		return Peer{}, err
 	}
 	return peer, nil
+}
+
+// emit tells the owner of a Worker, and the members who manage the
+// tenant's Workers, what happened to it: the people who see it in the
+// list of Workers.
+func emit(ctx context.Context, tx pgx.Tx, tenantID tenant.ID, kind string, workerID, owner tenant.ID) error {
+	return events.Emit(ctx, tx, tenantID, events.Event{
+		Type: kind, AggregateID: events.Worker(workerID), Audience: events.ToUserAndManagers(owner),
+		Data: map[string]any{"workerId": tenant.FormatID(workerID)},
+	})
 }
 
 func setAuthHash(ctx context.Context, tx pgx.Tx, hash []byte) error {

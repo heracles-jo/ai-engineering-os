@@ -1,9 +1,9 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 18개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 4개(P1-002, [ADR-014](../docs/adr/ADR-014.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. 나머지 REST operation, stream의 Assign·Result·Cancel, event는 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 20개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 5개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md)), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.10.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.11.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
 | Worker의 설정 | `protobuf/engineering/worker/v1/config.proto` | 같은 package. service `WorkerConfig` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |
@@ -135,6 +135,20 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 - 재접속 간격은 1초에서 시작해 두 배씩 60초까지 늘고(±20%), stream이 한 번 받아들여지면 처음으로 돌아간다.
 - 아직 없는 것(P1-001D): 재접속 때 `seq`·`Ack`로 놓친 message를 다시 보내는 것, 인증서 자동 갱신, 바뀐 gateway fingerprint의 전달. `Assign`·`Result`·`Cancel`은 P3이다.
 
+## Event stream (ADR-019)
+- `GET /v1/events`(`streamEvents`)는 세션의 tenant에서 일어난 일을 server-sent events로 보낸다. 읽기만 한다. tenant나 사람을 고르는 parameter가 없다(계약 테스트).
+- message는 다섯 가지다. `event:` 필드가 없는 것이 event 하나이고 `data`는 envelope(`events/event.schema.json`)이다. 이름 붙은 것은 stream 자신의 신호다: `ready`(`{"resumed": bool}`), `resync`(`{"reason": "gap" | "scope" | "unknown"}`), `keepalive`(`{}`, 15초마다). client는 모르는 이름과 모르는 reason을 무시한다.
+- **자리**: 모든 message의 `id`는 `<tenant id>:<순번>`이다. client는 뜻을 모르는 문자열로 다루고, 다시 붙을 때 `Last-Event-ID`로 보낸다(브라우저의 EventSource가 스스로 한다). `keepalive`의 `id`는 이 client에게 보낼 것이 아닌 event를 지나 자리를 옮긴다.
+- **재생**: `Last-Event-ID`가 이 tenant의 것이고 서버가 아직 가진 범위 안이면 `ready`(`resumed: true`) 뒤에 그 다음 event부터 온다. 없으면 지금부터다(`resumed: false`): 과거는 오지 않는다.
+- **`resync`**: 재생할 수 없으면 event 대신 `resync`가 온다. 다른 tenant의 자리(`scope`: tenant를 옮긴 뒤), 서버가 보낸 적 없는 자리(`unknown`), 서버가 이미 버린 자리(`gap`). client는 상태를 API로 다시 읽고 이 message의 `id`부터 이어 간다. 자리에 적힌 tenant는 무엇을 읽을지 정하지 않는다. `resync`는 읽는 도중에도 올 수 있다(뒤처진 reader).
+- 서버는 tenant마다 최근 1000개를 둔다.
+- **누가 받는가**: 모든 구성원에게 가는 것(공용 scope의 게시), 한 사람에게만 가는 것(자기 개인 scope의 일), 그 사람과 owner·admin에게 가는 것(Worker의 일). API가 보여 주는 것과 같은 범위다. 받지 못하는 event 때문에 `sequence`에 빈 곳이 보인다: client는 번호가 이어지는지 검사하지 않는다.
+- **세션**: 열린 stream은 세션을 쓰는 것으로 치지 않는다(idle timeout을 미루지 않는다). 세션이 끝나거나 다른 tenant로 옮기면 서버가 stream을 닫는다(15초 안). 다시 붙은 요청이 401이면 로그인이 필요하다.
+- 한 사람이 열 수 있는 stream은 8개다. 넘으면 429 `too_many_streams`와 `Retry-After`.
+- event의 `data`는 id와 수만 싣는다. 경로·이름·내용·비밀값은 없다. type마다 `data`에 늘 있는 필드는 schema의 `allOf`에 있다.
+- event는 알림이다. 놓쳐도 상태는 API에 있다. Worker가 붙어 있는지는 event가 아니라 `Worker.connected`가 답한다: gateway가 죽으면 `worker.disconnected`는 오지 않고, 폐기는 `worker.revoked`만 낸다.
+- gateway에서 생긴 event(Worker의 접속·끊김·보고)의 `traceId`는 지금 빈 문자열이다.
+
 ## Idempotency-Key (ADR-012)
 - 범위는 tenant, actor, method, path다. 값은 16–128자의 공백 없는 ASCII. 없거나 형식이 틀리면 400.
 - 같은 key와 같은 body를 다시 보내면 처음 결과를 그대로 돌려주고 응답 header `Idempotency-Replayed: true`를 붙인다. 같은 key에 다른 body는 409 `idempotency_key_reused`다. body는 byte 단위로 비교한다: 같은 내용이라도 필드 순서가 다르면 다른 body다.
@@ -145,7 +159,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 ## 버전과 호환성 규칙
 - **REST**: major는 URL에 둔다. 구현된 operation은 같은 major 안에서 추가만 한다: 새 endpoint, 요청의 새 optional 필드, 응답의 새 필드. 필드 삭제·이름 변경·타입 변경, 요청의 새 필수 필드, 요청 enum 값 삭제는 금지이고 `/v2`로 간다. client는 응답의 모르는 필드와 모르는 enum 값을 무시한다. 아직 구현되지 않은 operation은 초안이며 ADR과 PR 검토를 거쳐 바꿀 수 있다.
 - **Worker stream**: `engineering.worker.v1` 안에서 필드 번호·타입·이름은 바꾸지 않는다. 필드는 추가만 하고, 지우면 번호와 이름을 `reserved`로 남긴다. 서버는 `Hello.protocol_version`이 지원 범위 밖이면 stream을 닫는다. 깨는 변경은 `v2` package로 한다.
-- **Event**: envelope은 닫혀 있다(`additionalProperties: false`). envelope 필드를 바꾸려면 `schemaVersion`을 올린다. 같은 major에서는 `data` 안의 optional 필드 추가만 한다. consumer는 `data`의 모르는 필드를 무시하고, 지원하지 않는 major는 dead-letter로 보내고 알린다.
+- **Event**: envelope은 닫혀 있다(`additionalProperties: false`). envelope 필드를 바꾸려면 `schemaVersion`을 올린다. 같은 major에서는 `data` 안의 optional 필드 추가와 `type` enum의 값 추가만 한다(consumer는 모르는 type을 무시한다). 서버가 내는 type은 `data`에 늘 있는 필드를 schema의 `allOf`에 적는다: 그 필드를 빼거나 타입을 바꾸는 것은 major 변경이다. consumer는 `data`의 모르는 필드를 무시하고, 지원하지 않는 major는 dead-letter로 보내고 알린다.
 
 ## 원칙
 OpenAPI/Protobuf/JSON Schema는 작동 서버가 아니다. OpenAPI YAML 파일은 JSON 문법(YAML subset). 모든 오류는 code/message/traceId/retryable, 409 version/idempotency conflict, 429 budget/rate, 403 policy, 422 unsupported. Mutation idempotency key는 tenant/actor/method/path + body digest scope; 동일 key 다른 body는 409; result retained TTL. SSE Last-Event-ID scope-validated, gap returns resync instruction. Protobuf sequence persisted per authenticated worker stream identity; ack/replay bounded, deadline is server lease. Internal run spec fetch requires scoped artifact ref/hash and lease; no raw command or secret embedded. 

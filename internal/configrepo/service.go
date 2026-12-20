@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -470,7 +471,25 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		if in.byWorker != (tenant.ID{}) {
 			target += " worker:" + tenant.FormatID(in.byWorker)
 		}
-		return rev, tenant.Audit(ctx, tx, scope, action, target)
+		if err := tenant.Audit(ctx, tx, scope, action, target); err != nil {
+			return Revision{}, err
+		}
+		// A rollback is a publication to whoever follows the scope: the
+		// event is the same, and says what it restores.
+		data := map[string]any{
+			"scopeId": tenant.FormatID(rev.ScopeID), "scopeKind": kind,
+			"revisionId": tenant.FormatID(rev.ID), "seq": rev.Seq,
+		}
+		if in.restores != 0 {
+			data["restoresSeq"] = in.restores
+		}
+		if in.byWorker != (tenant.ID{}) {
+			data["workerId"] = tenant.FormatID(in.byWorker)
+		}
+		return rev, events.Emit(ctx, tx, scope.TenantID, events.Event{
+			Type: events.ConfigPublished, AggregateID: events.ConfigScope(rev.ScopeID),
+			Audience: audienceOf(kind, scope.UserID), Data: data,
+		})
 	})
 	if err != nil {
 		return Revision{}, false, err
@@ -660,4 +679,15 @@ func (s *Service) Verify(kind string, r Revision) bool {
 	record, err := r.Record(kind)
 	pub, known := s.signer.PublicKeys()[r.KeyID]
 	return err == nil && known && Verify(pub, record, r.Signature)
+}
+
+// audienceOf is who is told of what happens to a scope of kind: every
+// member for the tenant's shared scope, the owner alone for a member's
+// own. In a member's own scope the actor is the owner: nobody else
+// reaches it.
+func audienceOf(kind string, actor tenant.ID) events.Audience {
+	if kind == KindTenant {
+		return events.ToMembers()
+	}
+	return events.ToUser(actor)
 }

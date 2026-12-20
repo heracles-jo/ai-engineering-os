@@ -24,6 +24,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -473,11 +474,21 @@ func serve(ctx context.Context, o serveOptions) error {
 		logger.Info("configuration store ready", "signingKey", signer.KeyID(), "policyVersion", configrepo.PolicyVersion)
 	}
 
+	// The stream of events: a store the handler reads in the caller's
+	// scope, and a hub that one connection of its own keeps told of what
+	// commits. The hub is closed before the server waits for its requests
+	// to end: a stream ends only when it is told to.
+	hub := events.NewHub()
+	listenCtx, stopListening := context.WithCancel(ctx)
+	defer stopListening()
+	go func() { _ = hub.Listen(listenCtx, events.FromPool(pool), logger) }()
+
 	api := controlplane.NewRouter(controlplane.Options{
 		Identity:     identities,
 		Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
 		Workers:      workers,
 		Config:       config,
+		Events:       &events.Service{Store: events.NewStore(pool), Hub: hub},
 		GatewayPin:   gatewayPin,
 		Policy:       authz.RolePolicy{},
 		Logger:       logger,
@@ -491,6 +502,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}}
+	servers[0].RegisterOnShutdown(hub.Close)
 	errCh := make(chan error, 2)
 	go func() { errCh <- servers[0].ListenAndServe() }()
 	var gw *gateway.Server

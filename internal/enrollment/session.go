@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
@@ -78,7 +79,7 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 		if err != nil {
 			return fmt.Errorf("enrollment: open session: %w", err)
 		}
-		return nil
+		return emit(ctx, tx, peer.TenantID, events.WorkerConnected, peer.WorkerID, peer.OwnerUserID)
 	})
 	return epoch, err
 }
@@ -88,23 +89,27 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 func (s *Service) Heartbeat(ctx context.Context, peer Peer, epoch int64) error {
 	return s.touchSession(ctx, peer, epoch,
 		`UPDATE worker_sessions SET last_heartbeat_at = now()
-		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "heartbeat")
+		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "heartbeat", "")
 }
 
 // CloseSession records that the stream with epoch ended. Closing a stream
 // that was replaced changes nothing and is not an error: the Worker is
-// connected through its newer stream.
+// connected through its newer stream. Only a close that changed the row
+// is told as an event.
 func (s *Service) CloseSession(ctx context.Context, peer Peer, epoch int64) error {
 	err := s.touchSession(ctx, peer, epoch,
 		`UPDATE worker_sessions SET disconnected_at = now()
-		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "close session")
+		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "close session",
+		events.WorkerDisconnected)
 	if errors.Is(err, ErrSessionReplaced) {
 		return nil
 	}
 	return err
 }
 
-func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql, what string) error {
+// touchSession changes the row of the stream with epoch and, when event is
+// not empty, says so as an event in the same transaction.
+func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql, what, event string) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := setAuthHash(ctx, tx, peer.Fingerprint[:]); err != nil {
 			return err
@@ -116,6 +121,9 @@ func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql,
 		if tag.RowsAffected() == 0 {
 			return ErrSessionReplaced
 		}
-		return nil
+		if event == "" {
+			return nil
+		}
+		return emit(ctx, tx, peer.TenantID, event, peer.WorkerID, peer.OwnerUserID)
 	})
 }

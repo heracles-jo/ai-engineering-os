@@ -511,6 +511,19 @@ func (s *Service) auditLock(ctx context.Context, userID tenant.ID) error {
 // Authenticate resolves a session token to its principal. Any failure that
 // is not a database error is ErrUnauthenticated.
 func (s *Service) Authenticate(ctx context.Context, token string) (Principal, error) {
+	return s.authenticate(ctx, token, true)
+}
+
+// Check resolves a session token like Authenticate, but does not count as
+// use of the session: the idle timeout keeps running. A connection that
+// stays open and asks again by itself (the event stream) uses it, so that
+// a browser nobody touches is signed out when it would be without the
+// stream.
+func (s *Service) Check(ctx context.Context, token string) (Principal, error) {
+	return s.authenticate(ctx, token, false)
+}
+
+func (s *Service) authenticate(ctx context.Context, token string, use bool) (Principal, error) {
 	hash, ok := tokenHash(token)
 	if !ok {
 		return Principal{}, ErrUnauthenticated
@@ -534,6 +547,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 			var err error
 			if principal, err = loadPrincipal(ctx, tx, sessionID, scope); err != nil {
 				return err
+			}
+			if !use {
+				return nil
 			}
 			_, err = tx.Exec(ctx,
 				`UPDATE sessions SET last_seen_at = now()
