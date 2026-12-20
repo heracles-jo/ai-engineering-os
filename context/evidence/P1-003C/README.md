@@ -1,6 +1,6 @@
 # P1-003C 증거
 
-- Task: P1-003C 설정 rollback · 결정: [ADR-017](../../../docs/adr/ADR-017.md) (**제안, 승인 전**) · 날짜: 2026-12-20
+- Task: P1-003C 설정 rollback · 결정: [ADR-017](../../../docs/adr/ADR-017.md) (승인: 사용자, 2026-12-20, PR #17 merge `835fc6d`) · 날짜: 2026-12-20
 - 환경: macOS arm64(APFS), Go 1.27.5, PostgreSQL 18.7 (digest 고정 container), git 2.56.1, gitleaks 8.30.1, buf 1.76.0, oasdiff(`make contract-breaking`이 돌린다). Linux 실행은 Debian 13 container(arm64, uid 1000, git 2.47.3).
 - 모든 검증은 구현한 같은 세션이 했다. **독립 검증이 아니다.** reviewer agent도 이 세션이 띄운 것이다.
 - 이 directory의 출력에는 passphrase, 세션 cookie, private key, DB password, 등록 code가 없다. smoke 출력은 UUID·hash·시각·port를 가렸다. smoke script와 변형 검사 script는 저장소에 넣지 않았다(smoke script는 실행할 때 passphrase를 만든다. 단계는 아래에 적었다).

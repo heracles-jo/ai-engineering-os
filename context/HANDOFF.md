@@ -1,11 +1,15 @@
-# 인계 — 2026-12-20, P1-003C IN_REVIEW
+# 인계 — 2026-12-20, P1-004A IN_PROGRESS
 
 ## 지금 상태
-- main은 `464bedd`(PR #16). main의 CI run 50594035834는 success다.
+- **운영 방식이 바뀌었다 (사용자 지시 2026-12-20, [ADR-018](../docs/adr/ADR-018.md), AGENTS.md "운영 방식")**: 상세 설계는 묻지 않고 정해 ADR에 적는다. 멈추는 경우는 AGENTS.md의 여덟 가지다. 독립 리뷰는 Codex CLI와 새 문맥의 reviewer 둘 다다. low risk이고 조건 아홉을 채운 PR은 agent가 merge한다. **migration·인증·gate 자체를 건드리는 PR은 계속 사용자의 명시 승인이다**: 리뷰와 CI까지 마치고, 기다리는 동안 다음 task를 그 branch 위에 쌓는다. Phase 전환은 사람 승인이다.
+- **OPS-001** (운영 지침 반영): **IN_REVIEW.** branch `agent/OPS-001-1`, base `835fc6d`. 문서만 바꾼다. gate 자체를 바꾸는 PR이라 agent가 merge하지 않는다. main에 GitHub 보호 규칙이 없다는 것을 ADR-018 한계 1번에 적었다(켜는 것은 사용자의 결정).
+- main은 `835fc6d`(PR #17). main의 CI run 50605525768은 success다.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
-- **P1-003C** (설정 rollback): **IN_REVIEW.** branch `agent/P1-003C-1`, worktree `.claude/worktrees/P1-003C-1`, base `464bedd`, PR [#17](https://github.com/heracles-jo/ai-engineering-os/pull/17). [ADR-017](../docs/adr/ADR-017.md)은 **제안**이다: 사용자의 승인을 기다린다. **merge는 사용자의 명시 승인 뒤에만 한다**(CI가 통과해도).
+- **P1-003C** (설정 rollback): **DONE.** [PR #17](https://github.com/heracles-jo/ai-engineering-os/pull/17)을 사용자가 merge했고(`835fc6d`) [ADR-017](../docs/adr/ADR-017.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
+- **P1-004A** (event 저장과 SSE 재생): **IN_PROGRESS.** branch `agent/P1-004A-1`, worktree `.claude/worktrees/P1-004A-1`, base `835fc6d`. 코드는 아직 없다. merge는 사용자의 명시 승인 뒤에만 한다.
+- 사용자 결정 (2026-12-20, P1-004A): task를 셋으로 나눈다(D25: P1-004A는 서버의 event 저장과 `/v1/events`, P1-004D는 화면 기반·로그인·`/overview`·`/workers`와 SSE 재접속 재생, P1-004E는 `/settings/sync`). 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다(D26).
 - 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
 - 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
@@ -15,7 +19,7 @@
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
-## P1-003C (IN_REVIEW)
+## P1-003C (DONE)
 - 무엇이 생겼나: **설정을 옛 revision의 내용으로 되돌린다.** rollback은 이력을 뒤로 돌리지 않는다: Control Plane이 대상 revision의 tree로 commit을 만들어(부모는 지금 head, author `aeos-control-plane`) 올라온 commit과 같은 검사(`Store.check`)를 지금의 규칙으로 거친 뒤 **다음 revision**으로 게시한다. revision 행의 `restores_seq`가 되돌린 순번이다. 길은 둘: REST `POST /v1/config/scopes/{id}/rollback`(`rollbackConfig`), PC의 `aeos-worker config rollback --to <순번>`(gateway `RollbackConfig`, 주인의 개인 scope만). `aeos-worker config history [--shared] [--limit n]`. Worker에게 rollback은 보통의 새 revision이어서 `internal/worker/configsync`는 바뀌지 않았다.
 - 추가: `db/migrations/00009_config_rollback.sql`, [ADR-017](../docs/adr/ADR-017.md), test `internal/configrepo/restore_test.go`·`rollback_integration_test.go`, `internal/worker/rollback_test.go`.
 - 수정: `internal/configrepo/store.go`(`Restore`, `wait`를 `Receive`에서 떼어 냄, **`Promote`가 저장소에 이미 있는 object를 다시 쓰지 않는다**), `service.go`(`Rollback`, `prepareRollback`, `afterRollback`, `publish`가 `failed`를 받는다), `worker.go`(`WorkerRevisions`, `WorkerRollback`), `internal/tenant/service.go`(`Mutation.Validate`), `internal/controlplane/config.go`·`router.go`·`auth.go`, `api/openapi/openapi.yaml`(0.10.0), `api/protobuf/engineering/worker/v1/config.proto`와 생성 code, `internal/gateway/config.go`(`ListConfigRevisions`, `RollbackConfig`, 게시와 rollback을 합쳐 인증서 하나에 하나), `internal/worker/config.go`·`client.go`, `cmd/worker/config.go`.
@@ -72,9 +76,9 @@
 - **최종 검증에서 `make check`가 한 번 실패했다**: `TestRunPublishesWhatWasChanged`(`internal/worker`, 실제 gateway에 Worker 둘)가 시한을 넘겼다. 원인은 test였다: 첫 파일이 보이자마자 같은 directory를 고쳐서, Worker가 revision 1을 놓는 도중의 짧은 틈(ADR-015 한계 8번)에 들어가 고친 내용을 잃었다. test가 "적용했다"는 보고를 기다리게 고쳤고(부하를 준 48회 통과, 고치기 전에는 36회 중 5회 실패), 그 틈의 정확한 동작을 ADR-016 한계 19번에 적었다. **P2 adapter가 이 directory에 자동으로 쓰기 전에 이 틈을 닫을지 정해야 한다.**
 
 ## 다음 task를 시작할 때 알아야 할 것
-- P1-003C(rollback)는 PR과 ADR-017의 승인을 기다린다. 승인되면 그 뒤는 P1-004A(화면), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
+- P1-003C의 PR과 ADR-017은 승인되었다. 지금은 P1-004A(event 저장과 SSE 재생)이고, 그 뒤 P1-004D(화면 기반), P1-004E(`/settings/sync`), P1-004B(감사 hash chain), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
 - rollback의 구조: `Service.Rollback`(REST)과 `Service.WorkerRollback`(gateway)이 `prepareRollback`(권한 → head가 `expectedParent`인가 → 대상 찾기 → `Store.Restore`)을 부르고, 만든 commit을 게시와 같은 `publish`에 넘긴다. `Store.Restore`는 commit object 하나를 격리 directory에 쓰고 `Store.check`를 돌린다. **`Promote`는 `pack-objects --local`이다: 저장소에 있는 object는 다시 쓰지 않고, 빈 pack은 `index-pack`에 넘기지 않는다**(넘기면 실패한다).
-- P1-004A가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.
+- P1-004E가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.
 - `PolicyVersion`을 올리는 task는 옛 revision의 rollback을 어떻게 할지 정해야 한다(ADR-017 한계 2번: 지금은 그 전 revision 전부가 `config_rejected`가 된다).
 - Worker 쪽 구조: `Syncer.Once` → scope마다 `follow`(journal 복구 → directory 표식 확인 → head가 새것이면 `advance`(받기·검증·`apply`) → 개인 scope면 `survey` → 놓지 못한 파일 `place` → 변경이 두 look 동안 같으면 `publish` → 보고). **없는 파일을 "지운 파일"로 보는 곳은 `survey`의 한 곳이고, 그 전에 표식과 `unplaced`가 걸러 낸다**: 이 순서를 바꾸면 리뷰의 high 1~3이 돌아온다(`bound_test.go`가 잡는다).
 - 장부(`state.json`, version 2)의 `files`는 "플랫폼이 이 directory에 넣은 내용의 hash"다. `unplaced`는 그중 아직 놓지 못한 것, `held`는 장부 없이 본 파일, `proposed`는 보냈지만 답을 못 받은 commit(경로별 내용 hash)이다. 장부의 version을 올릴 때는 `carry()`가 옛 것을 옮긴다.

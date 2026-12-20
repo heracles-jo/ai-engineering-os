@@ -1,3 +1,10 @@
 # Claude Code entry
 공통 규칙은 @AGENTS.md 를 먼저 읽는다. 자동 import가 지원되는지 현재 CLI에서 확인하고, 지원하지 않으면 AGENTS.md를 직접 읽는다.
 공식 로그인 사용, OAuth 비밀 수집/이동 금지. -p 기본 비활성, 권한 승인 우회 옵션 사용 금지. 작업은 prompts/MASTER_PROMPT.md와 현재 Phase 파일에 맞춘다.
+
+## 운영 방식
+AGENTS.md의 "운영 방식"을 따른다(자율 진행, 독립 리뷰, 조건부 merge, docs/adr/ADR-018.md). Claude Code에서는:
+- 방향을 묻는 질문 대신 결정을 ADR에 근거와 대안으로 적는다. 질문은 AGENTS.md가 정한 "멈추고 확인하는 경우"에만 한다.
+- 독립 리뷰는 Codex CLI(사용자가 로그인한 상태 그대로)와, 이 세션의 문맥을 넘기지 않은 새 subagent로 한다. fork한 agent나 내 결론을 받은 agent는 독립 reviewer가 아니다. reviewer에게는 diff 범위와 명세만 준다.
+- 조건부 merge 전에 diff를 AGENTS.md의 high risk 목록에 대어 본다. 해당하면 merge하지 않고 보고한 뒤 다음 task를 그 branch 위에서 이어 간다.
+- 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
