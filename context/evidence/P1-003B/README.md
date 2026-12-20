@@ -1,6 +1,6 @@
 # P1-003B 증거
 
-- Task: P1-003B Worker가 PC의 변경을 올리기, 충돌, tombstone · 결정: [ADR-016](../../../docs/adr/ADR-016.md) (제안, 승인 전) · 날짜: 2026-12-20
+- Task: P1-003B Worker가 PC의 변경을 올리기, 충돌, tombstone · 결정: [ADR-016](../../../docs/adr/ADR-016.md) (2026-12-20 승인, PR #16 merge `464bedd`) · 날짜: 2026-12-20
 - 환경: macOS arm64(APFS, 대소문자를 구분하지 않는다), Go 1.27.5, PostgreSQL 18.7 (digest 고정 container), git 2.56.1, gitleaks 8.30.1, buf 1.76.0, oasdiff v1.46.0. Linux 실행은 Debian 13 container(arm64, uid 1000, git 2.47.3, 대소문자를 구분하는 file system).
 - 모든 검증은 구현한 같은 세션이 했다. **독립 검증이 아니다.** reviewer agent도 이 세션이 띄운 것이다.
 - 이 directory의 출력에는 passphrase, 세션 cookie, private key, DB password, 등록 code, 시험용 token이 없다. smoke 출력은 UUID·hash·시각·port를 가렸다. smoke script와 변형 검사 script는 저장소에 넣지 않았다(smoke script에는 시험용 passphrase가 있다. 단계는 아래에 적었다).

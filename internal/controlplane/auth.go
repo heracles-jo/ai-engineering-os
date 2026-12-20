@@ -297,6 +297,10 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusConflict, "parent_mismatch", "The revision is not built on the head of the scope. Read the head and build on it.", false)
 	case errors.Is(err, configrepo.ErrUnknownCommit):
 		writeError(w, r, http.StatusUnprocessableEntity, "unknown_commit", "No such commit is waiting to be published. Upload its bundle first.", false)
+	case errors.Is(err, configrepo.ErrUnknownRevision):
+		writeError(w, r, http.StatusUnprocessableEntity, "unknown_revision", "No such revision in the scope.", false)
+	case errors.Is(err, configrepo.ErrNothingToRestore):
+		writeError(w, r, http.StatusUnprocessableEntity, "nothing_to_restore", "The scope already holds what that revision holds.", false)
 	case errors.Is(err, configrepo.ErrManifestMismatch):
 		writeError(w, r, http.StatusUnprocessableEntity, "manifest_mismatch", "manifestHash is not the SHA-256 of the manifest in the commit.", false)
 	case errors.Is(err, configrepo.ErrPolicyChanged):

@@ -20,6 +20,9 @@ import (
 
 // fakeConfigClient answers as a gateway would, without one.
 type fakeConfigClient struct {
+	// The operations a Worker that follows does not call (the history
+	// and a rollback, which the commands ask for) are not answered.
+	workerv1.WorkerConfigClient
 	// hangs makes every call wait until its caller gives up.
 	hangs   bool
 	list    *workerv1.ListConfigResponse

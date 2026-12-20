@@ -54,6 +54,23 @@ gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 �
 - **올리기가 503이다**: 검사가 60초 안에 끝나지 않았거나 gitleaks가 실패했다. 서버 log에서 응답의 `traceId`를 가진 `request failed` 줄을 본다(`the secret scan could not be completed: …`). 받아들여진 것은 없다. 다시 올리면 된다.
 - **disk가 찬다**: 서버는 `git gc`를 돌리지 않는다. 게시마다 pack이 하나씩 생긴다. 서버를 멈추고 scope마다 `git -C repos/<tenant>/<scope>.git gc`를 돌릴 수 있다(게시된 commit은 `refs/heads/main`에서 닿으므로 지워지지 않는다. ref가 뒤처진 scope가 있으면 먼저 ref를 DB의 head로 옮긴다: `git update-ref refs/heads/main <git_commit>`). `staging/`은 서버가 치운다: 1시간이 지난 것을 다음 올리기 때(모든 scope는 10분에 한 번)와 시작할 때. 서버가 멈춰 있으면 `staging/` 전체를 지워도 된다(기다리던 commit은 다시 올리면 된다).
 
+## 설정 rollback (ADR-017)
+rollback은 scope **전체**를 옛 revision의 내용으로 되돌리는 **새 revision**이다. 이력은 지워지지 않는다: 되돌린 것도 다시 되돌릴 수 있다. 파일 하나만 되돌리는 명령과 이력에서 내용을 지우는 명령은 없다.
+
+- **개인 설정을 되돌린다 (PC에서)**: `aeos-worker config history`로 순번을 보고 `aeos-worker config rollback --to <순번>`. 명령은 Control Plane에 요청만 한다: 이 PC의 파일은 실행 중인 Worker가 다음 look(15~35초)에 바꾼다. Worker가 돌고 있지 않아도 요청은 되고, 파일은 Worker를 띄울 때 바뀐다. `history`는 20개까지 보여 준다(`--limit`로 100개까지. 그보다 옛것은 REST `listRevisions`로 본다).
+- **공용 설정을 되돌린다**: PC의 명령으로는 안 된다(`history --shared`로 보기만 한다). owner·admin이 로그인해서 `GET /v1/config/scopes/{id}/revisions`로 대상 revision의 id를 찾고 `POST /v1/config/scopes/{id}/rollback`에 `{"expectedParent": "<지금 head의 id>", "targetRevisionId": "<대상의 id>"}`와 `Idempotency-Key`를 보낸다. 개인 scope도 같은 요청으로 된다(주인만).
+- **`nothing_to_restore`(명령은 `Nothing to do`)**: 그 revision의 파일들이 지금 head와 같다. head 자신이거나, 이미 그 내용으로 되돌린 뒤다. 할 일이 없다.
+- **`parent_mismatch`(명령은 `the configuration got a new revision just now`)**: 요청하는 사이 다른 revision이 게시되었다. 만들어진 것은 없다. `history`를 다시 보고 다시 한다.
+- **`config_rejected`(명령은 `revision <n> cannot be restored`와 걸린 경로·규칙을 보여 준다)**: 그 옛 revision의 내용이 **지금의 검사**를 통과하지 못한다(그 뒤에 규칙이 엄격해졌거나 gitleaks가 그 비밀을 알게 되었다). 그 revision으로는 되돌릴 수 없고, 우회하는 option은 없다. 통과하는 다른 revision으로 되돌린 뒤 필요한 파일을 고쳐서 올린다. 감사 기록에 `config.rejected`가 남는다.
+- **`unknown_revision`(명령은 `no revision with that number`)**: 그 scope에 그 revision이 없다. 다른 scope의 revision id를 보냈을 때도 같다.
+- **파일 하나만 옛 내용으로 되돌린다**: 그 파일이 맞던 revision으로 rollback → PC에 놓인 그 파일을 sync directory 밖에 복사 → 방금 전의 head였던 revision으로 다시 rollback → 복사해 둔 파일을 `personal/`에 넣는다(Worker가 올린다). revision이 셋 생긴다. 공용 scope는 같은 순서를 로그인한 owner·admin이 한다(마지막은 고친 내용을 올려 게시).
+- **줄 단위 병합이 파일을 깨뜨렸다**(ADR-016 한계 2번): 병합으로 생긴 revision의 바로 앞 순번은 한쪽 PC의 변경만 있는 내용이다. 거기로 되돌리면 다른 쪽 PC의 변경은 없어진다: 그 PC에서 다시 고친다.
+- **올리지 않은 변경이 있는 PC에서는 rollback이 그 변경을 지우지 않는다**(ADR-017 결정 7): rollback이 건드리지 않는 파일의 변경은 그대로 다음 revision으로 올라가고, 같은 파일이면 합쳐지거나 충돌이다. `rollback` 명령이 "이 PC에 기다리는 변경·충돌이 있다"고 말해 준다. 정확히 그 revision의 내용만 원하면 먼저 그 PC의 변경을 정리한다(`config status`, `config resolve --theirs <path>`).
+- **rollback이 한 PC에서 충돌로 보인다**: 그 PC가 offline인 동안 고친 파일을 rollback이 바꿨다. 여느 충돌과 같다: `config diff <path>`, `config resolve --mine|--theirs <path>`.
+- **누가 무엇을 되돌렸는지 찾는다**: 감사 기록 `config.rolled_back`(target에 `seq:<새 순번>`, `restores_seq:<대상>`, Worker가 요청했으면 `worker:<id>`), DB의 `config_revisions.restores_seq`·`published_by`·`published_by_worker`, REST `listRevisions`의 `restoresSeq`. rollback으로 만든 revision에는 `config.published` 기록이 따로 없다. 저장소에서 그 commit의 author는 `aeos-control-plane`이다.
+- **잘못 올린 비밀은 rollback으로 없어지지 않는다**: rollback은 그 파일을 모든 PC의 directory에서 치울 뿐이고, 내용은 이력과 그 revision을 받았던 PC의 `repo.git`에 남는다. 위 "비밀이 저장소에 들어갔다"를 따른다(발급한 곳에서 폐기가 먼저).
+- **도둑맞은 Worker가 옛 revision으로 되돌려 놓았다**: Worker를 폐기하고(`revokeWorker`), `config.rolled_back`의 `worker:<id>`로 그 revision을 찾아, 그 앞 순번으로 되돌린다.
+
 ## Worker의 설정 동기화 (ADR-015, ADR-016)
 Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따른다. `<dir>/personal`과 `<dir>/shared`에 파일을 쓰고, 장부는 `<state-dir>/config/<scope id>/`에 둔다: `state.json`(적용한 revision과 파일별 SHA-256, 보류·충돌·거부된 것), `journal.json`(적용하다 만 일이 있을 때만), `repo.git`(적용한 revision의 Git 객체), `kept/`(병합하기 전의 내 파일, 적용하는 동안만), `outgoing/`(올리는 commit을 만드는 동안만). `<state-dir>/config/where.json`은 sync directory의 위치다. `<dir>/personal/.aeos-dir`는 Worker의 표식이다(장부가 이 directory의 것임을 확인한다. 지우지 않는다. 지워도 파일을 잃지는 않는다: 아래). PC에 `git`이 있어야 한다. 지금 상태는 그 PC에서 `aeos-worker status`와 `aeos-worker config status`로, 전체는 `listWorkers`의 `config`로 본다.
 
@@ -67,7 +84,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - `apply.changed_meanwhile`: 적용하는 순간에 그 파일이 바뀌었다. 다음 주기에 다시 시도한다.
   - `apply.not_undone`: 실패한 적용을 되돌리지 못했다. sync directory가 두 revision 사이에 있다. Worker log의 `an application could not be undone` 줄을 본다(대개 PC의 권한이나 disk). 원인을 없애면 다음 주기에 Worker가 journal로 되돌린 뒤 다시 적용한다.
 - **`shared/`에서 "다름"을 없앤다**: 그 파일을 지운다. 다음 주기에 Worker가 revision의 내용으로 다시 쓴다. 고친 내용을 살리려면 다른 곳에 옮겨 두고 로그인해서 게시한다(공용 scope는 Worker가 올리지 않는다). **`personal/`에서는 이렇게 하지 않는다**: 지우면 삭제가 게시된다. 고친 것을 버리려면 `aeos-worker config resolve --theirs <path>`.
-- **`personal/`에서 지운 파일을 되살린다**: 삭제가 이미 게시되었으면 그 파일을 다시 만들어 넣는다(새 파일로 올라간다). 내용은 서버의 저장소 이력에 있다. 되돌리는 명령은 P1-003C다.
+- **`personal/`에서 지운 파일을 되살린다**: 삭제가 이미 게시되었으면 그 파일을 다시 만들어 넣는다(새 파일로 올라간다). 내용은 서버의 저장소 이력에 있다. 파일 하나만 되돌리는 명령은 없다: scope 전체를 되돌리는 법은 아래 "설정 rollback"에 있다.
 - **`pendingCount`가 0이 되지 않는다**: 그 PC에서 `aeos-worker config status`. 파일이 계속 바뀌고 있거나(15초 넘게 그대로여야 올린다), Control Plane에 닿지 않거나, 제안 전체가 거부된 것이다(`aeos-worker status`에 `the changes were refused (<규칙>)`이 나온다. Worker는 변경이 달라지거나 1시간이 지나면 다시 올린다).
 - **`unsyncedCount`가 0이 아니다**: `config status`가 파일마다 이유를 말한다.
   - `held`: Worker가 그 directory를 처음 볼 때 이미 있던 파일이다. 올리려면 `aeos-worker config add <path>` 또는 `--all`. 올리지 않을 것이면 sync directory 밖으로 옮긴다.
@@ -86,7 +103,8 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
 - **`config status`에 `file.unsafe`인 파일이 있는데 그 자리에 directory나 대소문자만 다른 이름의 파일이 있다**: revision이 그 자리에 둘 파일을 놓지 못한 것이다(ADR-016 결정 6). 그 directory나 파일을 옮기면 다음 look에 Worker가 revision의 파일을 써 넣는다(지운 것으로 올라가지 않는다). **윗 directory의 철자가 다를 때도 같다**(revision은 `claude/…`인데 PC에는 `Claude/`가 있다: macOS는 둘을 한 이름으로 본다): directory 이름을 revision과 맞춘다(`mv Claude tmp && mv tmp claude`). 그 안에 있던 보류 파일은 그대로 보류다. `path.case_conflict`는 이 PC에서 새로 만든 파일이 revision의 다른 파일과 한 revision에 들어갈 수 없다는 뜻이다(대소문자만 다른 이름, 파일과 같은 이름의 directory): 이름을 바꾼다. 파일을 같은 이름의 directory로 바꾸려면 먼저 파일을 지우고, 삭제가 게시된 뒤에 directory를 만든다.
 - **`config status`에 `tree.too_large`인 파일이나 `the changes were refused (publish.too_large | publish.forbidden | tree.too_large)`가 있다**: revision 하나는 전체 16 MiB까지다. 큰 파일을 줄이거나 지운다. `publish.forbidden`은 주인이 그 scope에 게시할 권한이 없다는 답이다(역할·정책을 본다). 변경이 달라지거나 1시간이 지나면 다시 시도한다.
 - **`signature.invalid`가 P1-003B로 올린 뒤부터 난다**: 서명 text가 v2로 바뀌었다(ADR-016 결정 10). 그 전에 게시된 revision은 검증되지 않는다. scope마다 새 revision을 하나 게시한다(로그인해서, 또는 개인 scope는 올린 Worker가 변경을 올리면 된다. 단 Worker는 head를 적용하지 못한 scope에는 올리지 않으므로 처음 한 번은 로그인해서 게시한다).
-- **Worker가 올린 revision을 찾는다**: 감사 기록 `config.published`의 `worker:<id>`, 또는 DB의 `config_revisions.published_by_worker`. Worker를 도둑맞았으면 폐기하고(`revokeWorker`), 그 Worker가 올린 revision 뒤의 내용을 본다. 되돌리는 것은 고친 내용을 다시 게시하는 것이다(P1-003C 전까지).
+- **Worker가 올린 revision을 찾는다**: 감사 기록 `config.published`의 `worker:<id>`, 또는 DB의 `config_revisions.published_by_worker`. Worker를 도둑맞았으면 폐기하고(`revokeWorker`), 그 Worker가 올린 revision 뒤의 내용을 본다. 되돌리는 법은 아래 "설정 rollback"에 있다(그 Worker가 한 rollback은 `config.rolled_back`의 `worker:<id>`로 찾는다).
+- **migration 00009를 되돌린다**: `goose down`은 `config_revisions.restores_seq`를 지운다. 잃는 것은 "어느 revision이 어느 revision을 되돌린 것인가"뿐이다(감사 기록 `config.rolled_back`의 `restores_seq:`에는 남는다). revision, 서명, 저장소는 그대로이고 rollback으로 만든 revision도 보통의 revision으로 남는다. **서버 binary도 이전 것으로 되돌린다**: 이 binary는 그 column을 읽고 쓴다(code를 읽은 것이고, 그렇게 띄워 보지는 않았다). Worker는 되돌리지 않아도 된다: 이전 gateway는 `history`와 `rollback`에 "지원하지 않는다"고 답할 뿐이다.
 - **Worker가 `configuration is not followed while another Worker process follows with this state directory`를 남긴다**: 같은 state directory로 Worker가 둘 돌고 있다. 하나를 멈춘다(같은 key의 두 process는 stream도 서로 끊는다).
 - **Worker가 `configuration is not followed: git is not installed or not in PATH`를 남긴다**: PC에 git을 설치하고 Worker를 다시 띄운다. stream과 heartbeat는 그와 무관하게 동작한다.
 - **Worker를 폐기했다**: stream이 끝나면서 따르는 것도 끝난다. sync directory의 파일과 장부는 PC에 그대로 남는다(Control Plane이 지우게 할 길은 없다). 그 PC에서 지운다.

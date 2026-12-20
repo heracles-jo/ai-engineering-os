@@ -1,10 +1,12 @@
-# 인계 — 2026-12-20, P1-003B IN_REVIEW (승인 대기)
+# 인계 — 2026-12-20, P1-003C IN_REVIEW
 
 ## 지금 상태
-- main은 `61091c6`(PR #15). main의 CI run 50560638469는 success다.
+- main은 `464bedd`(PR #16). main의 CI run 50594035834는 success다.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
-- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **IN_REVIEW.** branch `agent/P1-003B-1`, worktree `.claude/worktrees/P1-003B-1`, base `61091c6`, [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16). [ADR-016](../docs/adr/ADR-016.md)은 **제안 상태다(승인 필요)**. merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
+- **P1-003C** (설정 rollback): **IN_REVIEW.** branch `agent/P1-003C-1`, worktree `.claude/worktrees/P1-003C-1`, base `464bedd`, PR [#17](https://github.com/heracles-jo/ai-engineering-os/pull/17). [ADR-017](../docs/adr/ADR-017.md)은 **제안**이다: 사용자의 승인을 기다린다. **merge는 사용자의 명시 승인 뒤에만 한다**(CI가 통과해도).
+- 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
 - 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
 - 사용자 결정 (2026-12-20, P1-002): client가 commit을 만들어 Git으로 올린다(계약 초안 그대로), 전송 형태는 Git bundle 업로드, scope는 개인 + tenant 공용(공용은 owner·admin만 게시), git·gitleaks는 실행 파일.
@@ -12,6 +14,23 @@
 - 사용자 결정 (이전): CA private key는 host의 0600 파일, Worker 인증서 7일, 구성원은 자기 Worker만. Worker가 Control Plane을 확인하는 방법은 둘 다 지원. 역할 판단은 Go 코드, 로그인은 설정 code + passphrase, cookie 세션만, 두 번째 PC는 macOS. WSS fallback 시기(D3)는 묻지 않았고 POL-004대로 P1에 둔다.
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
+
+## P1-003C (IN_REVIEW)
+- 무엇이 생겼나: **설정을 옛 revision의 내용으로 되돌린다.** rollback은 이력을 뒤로 돌리지 않는다: Control Plane이 대상 revision의 tree로 commit을 만들어(부모는 지금 head, author `aeos-control-plane`) 올라온 commit과 같은 검사(`Store.check`)를 지금의 규칙으로 거친 뒤 **다음 revision**으로 게시한다. revision 행의 `restores_seq`가 되돌린 순번이다. 길은 둘: REST `POST /v1/config/scopes/{id}/rollback`(`rollbackConfig`), PC의 `aeos-worker config rollback --to <순번>`(gateway `RollbackConfig`, 주인의 개인 scope만). `aeos-worker config history [--shared] [--limit n]`. Worker에게 rollback은 보통의 새 revision이어서 `internal/worker/configsync`는 바뀌지 않았다.
+- 추가: `db/migrations/00009_config_rollback.sql`, [ADR-017](../docs/adr/ADR-017.md), test `internal/configrepo/restore_test.go`·`rollback_integration_test.go`, `internal/worker/rollback_test.go`.
+- 수정: `internal/configrepo/store.go`(`Restore`, `wait`를 `Receive`에서 떼어 냄, **`Promote`가 저장소에 이미 있는 object를 다시 쓰지 않는다**), `service.go`(`Rollback`, `prepareRollback`, `afterRollback`, `publish`가 `failed`를 받는다), `worker.go`(`WorkerRevisions`, `WorkerRollback`), `internal/tenant/service.go`(`Mutation.Validate`), `internal/controlplane/config.go`·`router.go`·`auth.go`, `api/openapi/openapi.yaml`(0.10.0), `api/protobuf/engineering/worker/v1/config.proto`와 생성 code, `internal/gateway/config.go`(`ListConfigRevisions`, `RollbackConfig`, 게시와 rollback을 합쳐 인증서 하나에 하나), `internal/worker/config.go`·`client.go`, `cmd/worker/config.go`.
+- 실행한 검증과 결과 (log는 [증거](evidence/P1-003C/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 22 NOT_RUN, 7 PARTIAL, 1 PASSED.
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container, package 16개). `TZ=Asia/Seoul`과 `-race`로도 exit 0(package 11개).
+  - `mise exec -- make contract-breaking` → exit 0.
+  - 변형 검사: DB 없이 46개 모두 검출, PostgreSQL 24개 중 23개 검출(남은 하나는 아래 "실패한 것").
+  - 실제 binary smoke: exit 0. Worker 둘이 개인 scope의 revision 9개를 거친다: REST의 rollback, PC의 `rollback --to`, 같은 key의 재전송, 거절 아홉 가지, 올리지 않은 변경이 있는 PC(지워지지 않고 다음 revision으로), 같은 파일을 고친 PC(충돌), 공용 scope의 rollback, 새 PC. 저장소에 두 번 저장된 object 0.
+  - Linux container(Debian 13, git 2.47.3, uid 1000)에서 test binary 11묶음: 통과.
+  - PR의 CI: run 50604055619(`d59c84d`): Linux amd64·macOS arm64 모두 success. 그 뒤의 commit은 이 기록만 바꾼다.
+- 찾은 결함: 같은 세션의 reviewer agent에게 한 번 읽혔다. **독립 검토가 아니다.** 11건(high 없음, medium 3, low 8). 고친 것: rollback마다 되살리는 파일이 저장소에 한 벌 더 쓰이던 것(재서 확인: 첫 smoke의 저장소에서 blob 13종 중 11종이 중복. 고친 뒤 0), rollback이 이기는 경우를 돌리지 않던 동시성 test, 쓸 수 없는 key의 요청도 검사를 돌리던 것, replay로 답한 요청의 commit이 staging에 남던 것, 저장소의 고장을 내용 거부로 답하던 것, 명령 출력의 test. 고치지 않고 적은 것: `PolicyVersion`을 올리면 그 전 revision 전부가 rollback 대상에서 빠진다(ADR-017 한계 2번), 같은 초의 같은 rollback 둘이 staging의 한 자리를 같이 쓴다(9번), gateway의 2분 한도(12번), client가 서버와 같은 author의 commit을 올릴 수 있다(결정 1).
+- **승인받을 것** (ADR-017 "승인받는 것" 9개): rollback이 새 revision이고 서버가 commit을 만드는 것, scope 전체만 되돌리고 미리 보는 길이 없는 것, **지금의 검사에 걸리는 옛 revision은 되돌릴 수 없고 `PolicyVersion`을 올리면 그 전 revision 전부가 그렇게 되는 것**, **Worker의 인증서가 주인의 개인 scope를 되돌릴 수 있는 것**, `history`·`rollback` 명령이 Control Plane에 직접 연결하는 것, 올리지 않은 변경이 있는 PC에서 rollback이 그 변경을 지우지 않는 것, 감사 기록이 `config.rolled_back` 하나인 것, **`Promote`의 변경이 올리기의 길에도 적용되는 것**, 한계 17개(특히 3·7·9·12번).
+- 미검증: **실제 두 PC**, D24를 실제 gitleaks로(규칙을 바꿀 수 있는 가짜 scanner로만 보였다), `PolicyVersion`이 바뀐 뒤의 rollback, 검사 자리가 2분 넘게 밀릴 때, migration 00009를 되돌린 schema, 큰 revision·긴 이력, Linux host의 실제 binary, Windows, 독립 검토. 리뷰 뒤에 고친 code는 다시 읽히지 않았다.
+- 실패한 것: 없다. 변형 하나는 test가 검출하지 못한다: "대상이 head 자신이면 저장소에 묻기 전에 `nothing_to_restore`"를 빼도 저장소가 같은 답을 낸다(지름길). code는 그대로 두었다. 처음 쓴 smoke script의 한 줄이 bash 3.2에서 두 번 찍혔다(script의 결함, 고쳤다).
 
 ## P1-003A (DONE)
 - 무엇이 생겼나: **Worker가 설정을 따른다.** `aeos-worker run --sync-dir <dir>`로 띄우면 stream이 붙어 있는 동안 15초(±20%)마다 gateway의 새 gRPC service `engineering.worker.v1.WorkerConfig`에 묻는다: `ListConfig`(따를 scope들의 서명된 head와 서명 public key), `FetchConfig`(한 revision 전체의 Git pack, 256 KiB 조각의 stream), `ReportConfig`(적용 결과). Worker는 받은 것을 스스로 검증하고 `<dir>/personal`·`<dir>/shared`에 전부 아니면 전무로 놓는다. Control Plane은 보고를 `worker_config_states`에 적고 `listWorkers`의 `config`로 보여 준다(OpenAPI 0.8.0). 화면은 없다(P1-004A).
@@ -30,7 +49,7 @@
 - 미검증: **실제 두 PC**(smoke는 한 PC에서 directory를 나눈 Worker 셋), 실제 Keychain, 실제 홈 directory, Linux host의 실제 binary, Windows, 같은 state directory의 실제 두 process, 큰 revision과 많은 Worker, 적대적인 delta pack과 Worker의 pack 검사 한도, 독립 검토.
 - 실패한 것: 없다. 변형 하나("준비한 파일을 쓰고 나서 다시 읽는 것"을 뺀 것)는 test가 검출하지 못한다: 놓기 직전의 확인과 놓은 뒤의 확인이 같은 것을 잡기 때문이다. code는 그대로 두었다.
 
-## P1-003B (IN_REVIEW)
+## P1-003B (DONE)
 - 무엇이 생겼나: **Worker가 PC에서 고친 것을 올린다.** `<sync-dir>/personal`에서 고치고 만들고 지운 것이 두 번의 look(15초 간격) 동안 그대로이면, Worker가 적용된 revision 위에 commit을 만들어 gateway의 새 RPC `PublishConfig`(client stream, Git bundle을 32 KiB 조각으로)로 보낸다. Control Plane은 로그인한 사람이 올릴 때와 같은 검사를 하고 compare-and-swap으로 게시한다(게시자는 Worker의 주인, `published_by_worker`에 Worker). 그 사이 head가 바뀌었으면 Worker가 3-way로 본다: 다른 파일은 그대로 얹고, 같은 파일의 다른 줄은 `git merge-file`로 합치고, 겹치면 **충돌**로 그 PC에 둔다(파일은 그대로, 장부에 경로와 base·내 것·서버 것의 hash, Control Plane에는 그 hash만). 사람이 `aeos-worker config status|diff|resolve --mine|--theirs|add`로 보고 고른다. 공용 scope는 Worker가 올리지 않는다. OpenAPI 0.9.0(`Worker.config`에 `unsynced`·`conflicts`), migration 00008, 서명 text v2(scope의 종류). 화면은 없다(P1-004A).
 - 추가: `internal/worker/configsync/scan.go`(directory를 보고 올릴 변경·보류·충돌·빠지는 파일을 가린다: `survey`), `propose.go`(commit과 bundle을 손으로 만든다), `manage.go`(명령), `status.go`, `cmd/worker/config.go`, `internal/configspec/content.go`(text·기기 경로 검사를 서버와 같이 쓴다), `db/migrations/00008_worker_config_changes.sql`, [ADR-016](../docs/adr/ADR-016.md), test `own_test.go`·`bound_test.go`.
 - 수정: `internal/worker/configsync/sync.go`(`follow`: 받기 → 보기 → 올리기), `apply.go`(`plan`이 3-way 판단, 철자 확인), `ledger.go`(version 2: `held`, `conflicts`, `refusedFiles`, `refusedProposal`, `proposed`, `dir`, `unplaced`), `internal/worker/config.go`, `internal/gateway/config.go`(`PublishConfig`, 인증서 하나에 게시 하나), `internal/configrepo/worker.go`·`service.go`(`WorkerPublish`, `publishStaged`), `signing.go`·`internal/configspec/record.go`(v2), `policy.go`, `internal/controlplane/workers.go`, `api/protobuf/engineering/worker/v1/config.proto`, `api/openapi/openapi.yaml`, `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md`(T-36~T-38, 열린 위험 33~39, 29번 닫음), `docs/runbooks/RECOVERY.md`.
@@ -53,13 +72,15 @@
 - **최종 검증에서 `make check`가 한 번 실패했다**: `TestRunPublishesWhatWasChanged`(`internal/worker`, 실제 gateway에 Worker 둘)가 시한을 넘겼다. 원인은 test였다: 첫 파일이 보이자마자 같은 directory를 고쳐서, Worker가 revision 1을 놓는 도중의 짧은 틈(ADR-015 한계 8번)에 들어가 고친 내용을 잃었다. test가 "적용했다"는 보고를 기다리게 고쳤고(부하를 준 48회 통과, 고치기 전에는 36회 중 5회 실패), 그 틈의 정확한 동작을 ADR-016 한계 19번에 적었다. **P2 adapter가 이 directory에 자동으로 쓰기 전에 이 틈을 닫을지 정해야 한다.**
 
 ## 다음 task를 시작할 때 알아야 할 것
-- **P1-003B의 PR과 ADR-016은 아직 승인되지 않았다.** 승인 전에는 다음 task를 시작하지 않는다. 승인되면 다음은 P1-003C(rollback)이고, 그 뒤 P1-004A(화면), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
-- P1-003C가 알아야 하는 것: rollback은 "옛 revision의 내용으로 새 revision을 만드는 것"이다(이력은 앞으로만). Worker 쪽에서는 보통의 새 revision이다: 사람이 그 뒤 고친 파일은 3-way로 보고 충돌이 될 수 있다. **rollback으로 지워지는 파일이 어떤 PC에서 고쳐져 있으면 그 PC에서는 "지움 대 고침" 충돌이 된다**(지금 동작). 누가 rollback할 수 있는지(개인 scope는 주인, 공용은 owner·admin일 것이다)와 Worker가 요청할 수 있는지(명령 `aeos-worker config rollback`?)는 사용자에게 묻는다.
+- P1-003C(rollback)는 PR과 ADR-017의 승인을 기다린다. 승인되면 그 뒤는 P1-004A(화면), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
+- rollback의 구조: `Service.Rollback`(REST)과 `Service.WorkerRollback`(gateway)이 `prepareRollback`(권한 → head가 `expectedParent`인가 → 대상 찾기 → `Store.Restore`)을 부르고, 만든 commit을 게시와 같은 `publish`에 넘긴다. `Store.Restore`는 commit object 하나를 격리 directory에 쓰고 `Store.check`를 돌린다. **`Promote`는 `pack-objects --local`이다: 저장소에 있는 object는 다시 쓰지 않고, 빈 pack은 `index-pack`에 넘기지 않는다**(넘기면 실패한다).
+- P1-004A가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.
+- `PolicyVersion`을 올리는 task는 옛 revision의 rollback을 어떻게 할지 정해야 한다(ADR-017 한계 2번: 지금은 그 전 revision 전부가 `config_rejected`가 된다).
 - Worker 쪽 구조: `Syncer.Once` → scope마다 `follow`(journal 복구 → directory 표식 확인 → head가 새것이면 `advance`(받기·검증·`apply`) → 개인 scope면 `survey` → 놓지 못한 파일 `place` → 변경이 두 look 동안 같으면 `publish` → 보고). **없는 파일을 "지운 파일"로 보는 곳은 `survey`의 한 곳이고, 그 전에 표식과 `unplaced`가 걸러 낸다**: 이 순서를 바꾸면 리뷰의 high 1~3이 돌아온다(`bound_test.go`가 잡는다).
 - 장부(`state.json`, version 2)의 `files`는 "플랫폼이 이 directory에 넣은 내용의 hash"다. `unplaced`는 그중 아직 놓지 못한 것, `held`는 장부 없이 본 파일, `proposed`는 보냈지만 답을 못 받은 commit(경로별 내용 hash)이다. 장부의 version을 올릴 때는 `carry()`가 옛 것을 옮긴다.
 - 서명 text는 v2다(`aeos-config-revision-v2`, `kind:` 줄). 서명 형식을 다시 바꾸려면 v3를 만들고 옛 revision을 어떻게 할지 정한다(ADR-016 한계 12번: 지금은 scope마다 새 revision을 하나 게시해야 한다).
 - gateway의 `PublishConfig`는 인증서 하나에 동시에 하나, 전체 16 MiB, 2분이다. 요청 기록의 key는 `worker:<commit>`이고 body hash에 Worker id가 없다(한 사람의 두 PC가 같은 commit을 보내면 같은 revision을 받는다).
-- WSS fallback(P1-001C)은 `WorkerConfig`의 RPC 넷(`ListConfig`, `FetchConfig`, `ReportConfig`, `PublishConfig`)을 같이 날라야 한다.
+- WSS fallback(P1-001C)은 `WorkerConfig`의 RPC 여섯(`ListConfig`, `FetchConfig`, `ReportConfig`, `PublishConfig`, `ListConfigRevisions`, `RollbackConfig`)을 같이 날라야 한다. 뒤의 둘은 실행 중인 Worker가 아니라 명령(`aeos-worker config history|rollback`)이 새 연결로 부른다.
 - 테스트 도구: `internal/worker/configsync/helpers_test.go`의 `plane`(가짜 Control Plane: 실제 git으로 bundle을 검사하고 서명한다, 실패 주입 `fetchErr`·`publishErr`·`dropAnswer`)과 `env`(`twoPCs`, `looks`, `wantFiles`, `wantReport`), `Syncer.fault`(적용 단계의 실패 주입), `bound_test.go`의 `insensitive`(file system이 대소문자를 구분하는지).
 - `internal/worker/configsync` 단위 test는 git을 많이 부른다(2분쯤). `internal/configrepo` 통합 test는 2분 남짓이다.
 - 변형 검사 script와 smoke script는 저장소에 없다(scratchpad에 있었고 재부팅하면 사라진다). smoke의 단계는 증거 README에 적었다.

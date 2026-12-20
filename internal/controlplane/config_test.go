@@ -42,6 +42,7 @@ type fakeConfig struct {
 	limit    int
 	mutation tenant.Mutation
 	input    configrepo.PublishInput
+	rollback configrepo.RollbackInput
 	bundle   []byte
 	// readErr is what reading the bundle ended with.
 	readErr error
@@ -121,6 +122,18 @@ func (f *fakeConfig) Publish(_ context.Context, s tenant.Scope, m tenant.Mutatio
 	return rev, f.replayed, nil
 }
 
+// A rollback of the fake makes revision 3 on the head it is given, with
+// what revision 1 holds.
+func (f *fakeConfig) Rollback(_ context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.RollbackInput) (configrepo.Revision, bool, error) {
+	f.calls, f.scopes, f.mutation, f.rollback = append(f.calls, "Rollback"), append(f.scopes, s), m, in
+	if f.failWith != nil {
+		return configrepo.Revision{}, false, f.failWith
+	}
+	rev := f.revision()
+	rev.Seq, rev.ParentID, rev.RestoresSeq = 3, in.ExpectedParent, 1
+	return rev, f.replayed, nil
+}
+
 func (f *fakeConfig) ListRevisions(_ context.Context, s tenant.Scope, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error) {
 	f.calls, f.scopes, f.scopeID, f.after, f.limit = append(f.calls, "ListRevisions"), append(f.scopes, s), scopeID, after, limit
 	if f.failWith != nil {
@@ -151,7 +164,11 @@ func upload(h http.Handler, cookie *http.Cookie, path string, body io.Reader, co
 	return rec
 }
 
-const bundlePath = "/v1/config/scopes/" + testScopeID + "/bundles"
+const (
+	bundlePath   = "/v1/config/scopes/" + testScopeID + "/bundles"
+	rollbackPath = "/v1/config/scopes/" + testScopeID + "/rollback"
+	rollbackBody = `{"expectedParent":"` + testParentID + `","targetRevisionId":"` + testRevisionID + `"}`
+)
 
 func TestConfigNeedsASessionAndAStore(t *testing.T) {
 	router, config, _, cookie := newConfigRouter(t)
@@ -160,6 +177,7 @@ func TestConfigNeedsASessionAndAStore(t *testing.T) {
 		{method: http.MethodGet, path: "/v1/config/revisions?scopeId=" + testScopeID},
 		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey},
 		{method: http.MethodPost, path: bundlePath, body: "x"},
+		{method: http.MethodPost, path: rollbackPath, body: rollbackBody, header: withKey},
 	} {
 		wantError(t, do(router, req), http.StatusUnauthorized, "unauthenticated")
 	}
@@ -170,6 +188,12 @@ func TestConfigNeedsASessionAndAStore(t *testing.T) {
 	rec := do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie,
 		header: map[string]string{"Idempotency-Key": testKey, "Sec-Fetch-Site": "cross-site"}})
 	wantError(t, rec, http.StatusForbidden, "cross_origin_rejected")
+	rec = do(router, request{method: http.MethodPost, path: rollbackPath, body: rollbackBody, cookie: cookie,
+		header: map[string]string{"Idempotency-Key": testKey, "Sec-Fetch-Site": "cross-site"}})
+	wantError(t, rec, http.StatusForbidden, "cross_origin_rejected")
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached from another origin: %v", config.calls)
+	}
 
 	// A server without a configuration store has none of the paths.
 	fake := newFakeIdentity()
@@ -180,6 +204,7 @@ func TestConfigNeedsASessionAndAStore(t *testing.T) {
 		{method: http.MethodGet, path: "/v1/config/revisions", cookie: cookie},
 		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey, cookie: cookie},
 		{method: http.MethodPost, path: bundlePath, body: "x", cookie: cookie},
+		{method: http.MethodPost, path: rollbackPath, body: rollbackBody, header: withKey, cookie: cookie},
 	} {
 		wantError(t, do(bare, req), http.StatusNotFound, "not_found")
 	}
@@ -357,6 +382,94 @@ func TestPublishConfig(t *testing.T) {
 	}
 }
 
+// ADR-017: a rollback is asked for by the head the caller saw and the
+// revision to restore, and answered like a publication.
+func TestRollbackConfig(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	rec := do(router, request{method: http.MethodPost, path: rollbackPath, body: rollbackBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || rec.Header().Get(replayedHeader) != "" {
+		t.Fatalf("status = %d, replayed %q (%s)", rec.Code, rec.Header().Get(replayedHeader), rec.Body)
+	}
+	var got configPublishView
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	rev := got.Revision
+	if got.ID != testRevisionID || got.Status != "published" || len(got.TraceID) != 32 ||
+		rev.ID != testRevisionID || rev.ScopeID != testScopeID || rev.Seq != 3 || rev.Parent != testParentID || rev.RestoresSeq != 1 ||
+		rev.GitCommit != testCommit || rev.ManifestHash != testManifest || !rev.CreatedAt.Equal(configAt) {
+		t.Fatalf("answer: %s", rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"restoresSeq":1`) {
+		t.Fatalf("the answer does not say what was restored: %s", rec.Body)
+	}
+	want := configrepo.RollbackInput{ScopeID: mustID(testScopeID), ExpectedParent: mustID(testParentID), TargetID: mustID(testRevisionID)}
+	if config.rollback != want || config.scopes[0] != fake.principal().Scope() || len(config.calls) != 1 || config.calls[0] != "Rollback" {
+		t.Fatalf("input = %+v, calls %v", config.rollback, config.calls)
+	}
+	// The key covers the path, and so the scope, and the body.
+	if config.mutation.Key != testKey || config.mutation.Method != http.MethodPost || config.mutation.Path != rollbackPath ||
+		config.mutation.BodyHash == ([32]byte{}) {
+		t.Fatalf("mutation = %+v", config.mutation)
+	}
+	hash := config.mutation.BodyHash
+	other := strings.Replace(rollbackBody, testRevisionID, testParentID, 1)
+	do(router, request{method: http.MethodPost, path: rollbackPath, body: other, cookie: cookie, header: withKey})
+	if config.mutation.BodyHash == hash || config.rollback.TargetID != mustID(testParentID) {
+		t.Fatalf("another revision to restore is the same request: %+v", config.mutation)
+	}
+	// A replay says that it is one.
+	config.replayed = true
+	rec = do(router, request{method: http.MethodPost, path: rollbackPath, body: rollbackBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || rec.Header().Get(replayedHeader) != "true" {
+		t.Fatalf("replay: status %d, header %q", rec.Code, rec.Header().Get(replayedHeader))
+	}
+	// A revision that restores nothing does not say that it does.
+	rec = do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie, header: withKey})
+	if rec.Code != http.StatusAccepted || strings.Contains(rec.Body.String(), "restoresSeq") {
+		t.Fatalf("a publication: status %d, %s", rec.Code, rec.Body)
+	}
+
+	config.calls = nil
+	for name, tt := range map[string]struct {
+		path   string
+		body   string
+		header map[string]string
+		status int
+	}{
+		"no body":                     {rollbackPath, "", withKey, http.StatusBadRequest},
+		"not JSON":                    {rollbackPath, "{", withKey, http.StatusBadRequest},
+		"nothing":                     {rollbackPath, `{}`, withKey, http.StatusBadRequest},
+		"two documents":               {rollbackPath, rollbackBody + rollbackBody, withKey, http.StatusBadRequest},
+		"a field that is not there":   {rollbackPath, strings.Replace(rollbackBody, `{`, `{"scopeId":"`+testScopeID+`",`, 1), withKey, http.StatusBadRequest},
+		"a number instead of an id":   {rollbackPath, `{"expectedParent":"` + testParentID + `","targetSeq":1}`, withKey, http.StatusBadRequest},
+		"no head":                     {rollbackPath, `{"targetRevisionId":"` + testRevisionID + `"}`, withKey, http.StatusBadRequest},
+		"a head that is null":         {rollbackPath, strings.Replace(rollbackBody, `"`+testParentID+`"`, "null", 1), withKey, http.StatusBadRequest},
+		"an empty head":               {rollbackPath, strings.Replace(rollbackBody, testParentID, "", 1), withKey, http.StatusBadRequest},
+		"a head that is not an id":    {rollbackPath, strings.Replace(rollbackBody, testParentID, "HEAD", 1), withKey, http.StatusBadRequest},
+		"no revision":                 {rollbackPath, `{"expectedParent":"` + testParentID + `"}`, withKey, http.StatusBadRequest},
+		"a revision that is null":     {rollbackPath, strings.Replace(rollbackBody, `"`+testRevisionID+`"`, "null", 1), withKey, http.StatusBadRequest},
+		"a revision that is a number": {rollbackPath, strings.Replace(rollbackBody, `"`+testRevisionID+`"`, "1", 1), withKey, http.StatusBadRequest},
+		"a revision that is not one":  {rollbackPath, strings.Replace(rollbackBody, testRevisionID, "HEAD~1", 1), withKey, http.StatusBadRequest},
+		"a scope that is not an id":   {"/v1/config/scopes/mine/rollback", rollbackBody, withKey, http.StatusNotFound},
+	} {
+		rec := do(router, request{method: http.MethodPost, path: tt.path, body: tt.body, cookie: cookie, header: tt.header})
+		if rec.Code != tt.status {
+			t.Errorf("%s: status = %d (%s)", name, rec.Code, rec.Body)
+		}
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached by invalid requests: %v", config.calls)
+	}
+	// Only POST.
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		rec := do(router, request{method: method, path: rollbackPath, body: rollbackBody, cookie: cookie, header: withKey})
+		if (rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed) || len(config.calls) != 0 {
+			t.Errorf("%s: status = %d, calls %v", method, rec.Code, config.calls)
+		}
+	}
+}
+
 func TestListRevisions(t *testing.T) {
 	router, config, _, cookie := newConfigRouter(t)
 	config.next = mustID(testParentID)
@@ -411,6 +524,8 @@ func TestConfigErrors(t *testing.T) {
 	}{
 		"built on a stale head":      {configrepo.ErrParentMismatch, http.StatusConflict, "parent_mismatch", false},
 		"a commit that is not there": {configrepo.ErrUnknownCommit, http.StatusUnprocessableEntity, "unknown_commit", false},
+		"a revision that is not one": {configrepo.ErrUnknownRevision, http.StatusUnprocessableEntity, "unknown_revision", false},
+		"what the head holds":        {configrepo.ErrNothingToRestore, http.StatusUnprocessableEntity, "nothing_to_restore", false},
 		"another manifest":           {configrepo.ErrManifestMismatch, http.StatusUnprocessableEntity, "manifest_mismatch", false},
 		"the rules changed":          {configrepo.ErrPolicyChanged, http.StatusUnprocessableEntity, "policy_changed", false},
 		"too large":                  {configrepo.ErrTooLarge, http.StatusRequestEntityTooLarge, "bundle_too_large", false},
@@ -429,6 +544,7 @@ func TestConfigErrors(t *testing.T) {
 		for _, rec := range []*httptest.ResponseRecorder{
 			upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream"),
 			do(router, request{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, cookie: cookie, header: withKey}),
+			do(router, request{method: http.MethodPost, path: rollbackPath, body: rollbackBody, cookie: cookie, header: withKey}),
 		} {
 			body := wantError(t, rec, tt.status, tt.code)
 			if body.Retryable != tt.retryable {

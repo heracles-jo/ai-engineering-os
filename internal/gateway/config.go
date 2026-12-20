@@ -30,6 +30,8 @@ type Config interface {
 	WorkerPack(ctx context.Context, p configrepo.WorkerPeer, scopeID tenant.ID, commit string) ([]byte, error)
 	ReportWorker(ctx context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error
 	WorkerPublish(ctx context.Context, p configrepo.WorkerPeer, scopeID, expectedParent tenant.ID, bundle io.Reader) (configrepo.Revision, error)
+	WorkerRevisions(ctx context.Context, p configrepo.WorkerPeer, scopeID, after tenant.ID, limit int) ([]configrepo.Revision, tenant.ID, error)
+	WorkerRollback(ctx context.Context, p configrepo.WorkerPeer, scopeID, expectedParent tenant.ID, targetSeq int64) (configrepo.Revision, error)
 }
 
 const (
@@ -51,6 +53,10 @@ const (
 	// once it has it. The listener ends the call's stream when the time
 	// is over (see Handler).
 	configCallTimeout = 2 * time.Minute
+	// historyPage is how many revisions a Worker is listed when it does
+	// not say how many, and historyPageMost the most it may ask for.
+	historyPage     = 20
+	historyPageMost = 100
 )
 
 // configServer implements WorkerConfig (ADR-015). Every call is
@@ -65,7 +71,8 @@ type configServer struct {
 	calls map[string]*callWindow
 	swept time.Time
 	// fetching holds the certificates a pack is being served to, and
-	// publishing those a bundle is being received from.
+	// publishing those a bundle is being received from or a rollback is
+	// being made for.
 	fetching   map[string]bool
 	publishing map[string]bool
 	// packs is the room for packs in flight; made at the first use.
@@ -172,6 +179,16 @@ func parseID(s string, optional bool) (tenant.ID, bool) {
 	return id, true
 }
 
+// revisionMessage is a revision as a Worker is told it: what the Control
+// Plane signed, and the signature.
+func revisionMessage(r configrepo.Revision) *workerv1.ConfigRevision {
+	return &workerv1.ConfigRevision{
+		RevisionId: tenant.FormatID(r.ID), Seq: r.Seq, ParentId: tenant.FormatID(r.ParentID),
+		GitCommit: r.GitCommit, ManifestHash: r.ManifestHash, PolicyVersion: r.PolicyVersion,
+		KeyId: r.KeyID, Signature: r.Signature,
+	}
+}
+
 func (c *configServer) ListConfig(ctx context.Context, req *workerv1.ListConfigRequest) (*workerv1.ListConfigResponse, error) {
 	p, err := c.peer(ctx, req.GetScope())
 	if err != nil {
@@ -185,11 +202,7 @@ func (c *configServer) ListConfig(ctx context.Context, req *workerv1.ListConfigR
 	for _, sc := range scopes {
 		item := &workerv1.ConfigScope{ScopeId: tenant.FormatID(sc.ID), Kind: sc.Kind}
 		if h := sc.Head; h != nil {
-			item.Head = &workerv1.ConfigRevision{
-				RevisionId: tenant.FormatID(h.ID), Seq: h.Seq, ParentId: tenant.FormatID(h.ParentID),
-				GitCommit: h.GitCommit, ManifestHash: h.ManifestHash, PolicyVersion: h.PolicyVersion,
-				KeyId: h.KeyID, Signature: h.Signature,
-			}
+			item.Head = revisionMessage(*h)
 		}
 		out.Scopes = append(out.Scopes, item)
 	}
@@ -341,6 +354,27 @@ func (b *bundleReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// publishRoom lets one publication or rollback of the certificate named
+// pin through at a time, and returns what lets the next one through. Each
+// has the Control Plane check a commit, and a bundle is kept on disk while
+// it is received.
+func (c *configServer) publishRoom(pin string) (release func(), err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.publishing == nil {
+		c.publishing = map[string]bool{}
+	}
+	if c.publishing[pin] {
+		return nil, status.Error(codes.ResourceExhausted, "a publication of this Worker is already being received")
+	}
+	c.publishing[pin] = true
+	return func() {
+		c.mu.Lock()
+		delete(c.publishing, pin)
+		c.mu.Unlock()
+	}, nil
+}
+
 // PublishConfig receives a commit a Worker built on the head of its
 // owner's own scope and publishes it (ADR-016). One publication at a time
 // for a certificate: a bundle is kept on disk while it is received and
@@ -364,34 +398,17 @@ func (c *configServer) PublishConfig(stream grpc.ClientStreamingServer[workerv1.
 	if !okScope || !okParent {
 		return status.Error(codes.InvalidArgument, "scope_id and expected_parent_id are UUIDs")
 	}
-	pin := Pin(peerCertificate(ctx))
-	c.mu.Lock()
-	if c.publishing == nil {
-		c.publishing = map[string]bool{}
+	release, err := c.publishRoom(Pin(peerCertificate(ctx)))
+	if err != nil {
+		return err
 	}
-	busy := c.publishing[pin]
-	if !busy {
-		c.publishing[pin] = true
-	}
-	c.mu.Unlock()
-	if busy {
-		return status.Error(codes.ResourceExhausted, "a publication of this Worker is already being received")
-	}
-	defer func() {
-		c.mu.Lock()
-		delete(c.publishing, pin)
-		c.mu.Unlock()
-	}()
+	defer release()
 	rev, err := c.config.WorkerPublish(ctx, p, scopeID, parent, &bundleReader{stream: stream})
 	var rejection *configrepo.RejectedError
 	switch {
 	case err == nil:
 		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Revision{
-			Revision: &workerv1.ConfigRevision{
-				RevisionId: tenant.FormatID(rev.ID), Seq: rev.Seq, ParentId: tenant.FormatID(rev.ParentID),
-				GitCommit: rev.GitCommit, ManifestHash: rev.ManifestHash, PolicyVersion: rev.PolicyVersion,
-				KeyId: rev.KeyID, Signature: rev.Signature,
-			},
+			Revision: revisionMessage(rev),
 		}})
 	case errors.Is(err, configrepo.ErrParentMismatch):
 		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_ParentMismatch{
@@ -405,4 +422,81 @@ func (c *configServer) PublishConfig(stream grpc.ClientStreamingServer[workerv1.
 		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Rejected{Rejected: out}})
 	}
 	return c.fail(ctx, p, "publish a worker's configuration", err)
+}
+
+// ListConfigRevisions lists the history of a scope the Worker's owner
+// reaches, newest first (ADR-017).
+func (c *configServer) ListConfigRevisions(ctx context.Context, req *workerv1.ListConfigRevisionsRequest) (*workerv1.ListConfigRevisionsResponse, error) {
+	p, err := c.peer(ctx, req.GetScope())
+	if err != nil {
+		return nil, err
+	}
+	scopeID, okScope := parseID(req.GetScopeId(), false)
+	after, okAfter := parseID(req.GetAfterId(), true)
+	if !okScope || !okAfter {
+		return nil, status.Error(codes.InvalidArgument, "scope_id and after_id are UUIDs")
+	}
+	limit := int(req.GetLimit())
+	switch {
+	case req.GetLimit() == 0:
+		limit = historyPage
+	case req.GetLimit() > historyPageMost:
+		return nil, status.Error(codes.InvalidArgument, "limit is 1 to 100")
+	}
+	revisions, next, err := c.config.WorkerRevisions(ctx, p, scopeID, after, limit)
+	if err != nil {
+		return nil, c.fail(ctx, p, "list a scope's revisions", err)
+	}
+	out := &workerv1.ListConfigRevisionsResponse{}
+	for _, r := range revisions {
+		out.Entries = append(out.Entries, &workerv1.ConfigHistoryEntry{
+			Revision: revisionMessage(r), CreatedAtUnixMs: r.CreatedAt.UnixMilli(), RestoresSeq: r.RestoresSeq,
+		})
+	}
+	if next != (tenant.ID{}) {
+		out.NextAfterId = tenant.FormatID(next)
+	}
+	return out, nil
+}
+
+// RollbackConfig makes what an earlier revision of the owner's own scope
+// holds the next revision of that scope (ADR-017). The Worker sends a
+// number and no content: the Control Plane makes the commit and checks it.
+// One at a time for a certificate, publications included.
+func (c *configServer) RollbackConfig(ctx context.Context, req *workerv1.RollbackConfigRequest) (*workerv1.RollbackConfigResponse, error) {
+	p, err := c.peer(ctx, req.GetScope())
+	if err != nil {
+		return nil, err
+	}
+	scopeID, okScope := parseID(req.GetScopeId(), false)
+	parent, okParent := parseID(req.GetExpectedParentId(), false)
+	if !okScope || !okParent || req.GetTargetSeq() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "scope_id and expected_parent_id are UUIDs and target_seq the number of a revision")
+	}
+	release, err := c.publishRoom(Pin(peerCertificate(ctx)))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rev, err := c.config.WorkerRollback(ctx, p, scopeID, parent, req.GetTargetSeq())
+	var rejection *configrepo.RejectedError
+	switch {
+	case err == nil:
+		return &workerv1.RollbackConfigResponse{Outcome: &workerv1.RollbackConfigResponse_Revision{Revision: revisionMessage(rev)}}, nil
+	case errors.Is(err, configrepo.ErrParentMismatch):
+		return &workerv1.RollbackConfigResponse{Outcome: &workerv1.RollbackConfigResponse_ParentMismatch{
+			ParentMismatch: &workerv1.ConfigParentMismatch{},
+		}}, nil
+	case errors.Is(err, configrepo.ErrNothingToRestore):
+		return &workerv1.RollbackConfigResponse{Outcome: &workerv1.RollbackConfigResponse_NothingToRestore{
+			NothingToRestore: &workerv1.ConfigNothingToRestore{},
+		}}, nil
+	case errors.As(err, &rejection):
+		out := &workerv1.ConfigRejection{}
+		for _, v := range rejection.Violations {
+			out.Violations = append(out.Violations, &workerv1.ConfigViolation{Rule: v.Rule, Path: v.Path, Line: uint32(max(v.Line, 0))})
+		}
+		return &workerv1.RollbackConfigResponse{Outcome: &workerv1.RollbackConfigResponse_Rejected{Rejected: out}}, nil
+	}
+	return nil, c.fail(ctx, p, "roll a worker's configuration back", err)
 }

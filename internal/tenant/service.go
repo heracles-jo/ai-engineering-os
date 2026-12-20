@@ -84,6 +84,11 @@ type Mutation struct {
 	BodyHash [32]byte
 }
 
+// Validate says whether the mutation can be used at all. Idempotent
+// refuses the same ones; a caller that does work before it gets there asks
+// first, so that the work is not done for a request that cannot be kept.
+func (m Mutation) Validate() error { return m.validate() }
+
 func (m Mutation) validate() error {
 	if len(m.Key) < 16 || len(m.Key) > 128 {
 		return &InputError{Field: "Idempotency-Key", Reason: "must be 16 to 128 characters"}

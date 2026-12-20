@@ -1,0 +1,168 @@
+
+## 1. Control Plane: database, CA, gateway certificate, signing key
+migrations applied
+migrate exit=0
+schema version: 9
+ca init exit=0
+gateway init exit=0
+config init exit=0
+serve: started (git version 2.56.1)
+first identity: 200
+
+## 2. two Workers of the member enroll, each with its own directories
+pc1: enrollment code 201, enroll exit=0
+pc2: enrollment code 201, enroll exit=0
+both Workers connected: after 0 s
+
+## 3. three revisions of the member's own scope, by the person; both PCs follow (AT-008)
+published (revision 1): upload 201, publish 202, seq=1
+published (shared rules 1): upload 201, publish 202, seq=1
+published (revision 2: a file changed, one removed, one added): upload 201, publish 202, seq=2
+published (revision 3: a file changed, one added): upload 201, publish 202, seq=3
+both PCs hold the files of revision 3: after 10 s
+both Workers reported seq 3: after 0 s
+  pc1/sync/personal:
+    4fdbc441ea7b ./agents/checklist.md
+    fa33ba4ce249 ./agents/review.md
+    e937bf3930b8 ./claude/settings.json
+    b6285c57e879 ./notes/keep.md
+    365d0b84ae63 ./skills/notes/SKILL.md
+aeos-worker config history on pc1:
+    Revisions of the owner's own configuration, newest first:
+         3  <time>  (this PC follows it)
+         2  <time>
+         1  <time>
+aeos-worker config history --limit 2 on pc1:
+    Revisions of the owner's own configuration, newest first:
+         3  <time>  (this PC follows it)
+         2  <time>
+      Older revisions are not listed; --limit lists up to 100.
+aeos-worker config history --shared on pc2:
+    Revisions of the shared configuration, newest first:
+         1  <time>  (this PC follows it)
+
+## 4. the person rolls the scope back to revision 1 over REST: revision 4, on both PCs
+rollback to revision 1: 202 seq=4 restoresSeq=1 status=published replayed=0
+both PCs hold exactly the files of revision 1 (added files gone, the removed file back): after 14 s
+  pc2/sync/personal:
+    e27a9a4a4ee1 ./agents/review.md
+    9adb2ffdfce8 ./claude/settings.json
+    179e3ee2b68e ./codex/config.toml
+    b6285c57e879 ./notes/keep.md
+both Workers reported seq 4: after 0 s
+revisions: 1:person 2:person 3:person 4:person(restores 1)
+revision 4 has the manifest of revision 1 and a commit of its own: true, true
+the commit: tree of revision 1: yes; parent is revision 3: yes; by: aeos-control-plane <control-plane@aeos.invalid> | configuration restored to revision 1
+audit: config.rolled_back config_scope:<uuid> seq:4 commit:<commit> manifest:<sha256> restores_seq:1
+config.published records: 4 (three of this scope and one of the shared one)
+the same request again (same key): 202 seq=4 restoresSeq=1 status=published replayed=1; the head is still seq 4
+what is refused, and nothing is made:
+  on a head that moved on: 409 parent_mismatch
+  the head itself: 422 nothing_to_restore
+  a revision with the files of the head (1): 422 nothing_to_restore
+  a revision nobody has: 422 unknown_revision
+  a revision of the shared scope: 422 unknown_revision
+  a scope nobody has: 404 not_found
+  the key of another request: 409 idempotency_key_reused
+  without a key: 400 invalid_request
+  without a session: 401 unauthenticated
+after the refusals: seq 4, 0 commits left waiting
+
+## 5. the member rolls back from a PC: aeos-worker config rollback --to 3 (revision 5, by pc2)
+aeos-worker config rollback --to 3 on pc2:
+    Revision 5 now holds what revision 3 held.
+    This PC and the owner's other PCs receive it at their Workers' next look.
+both PCs hold exactly the files of revision 3: after 10 s
+both Workers reported seq 5: after 0 s
+revisions: 1:person 2:person 3:person 4:person(restores 1) 5:pc2(restores 3)
+audit: config.rolled_back config_scope:<uuid> seq:5 commit:<commit> manifest:<sha256> restores_seq:3 worker:<uuid>
+in the name of: 1 user
+aeos-worker config history on pc1:
+    Revisions of the owner's own configuration, newest first:
+         5  <time>  restores revision 3  (this PC follows it)
+         4  <time>  restores revision 1
+         3  <time>
+         2  <time>
+         1  <time>
+what the command refuses:
+  --to 5 (the head):
+    Nothing to do: the configuration already holds what revision 5 holds.
+  --to 3 (the files of the head):
+    Nothing to do: the configuration already holds what revision 3 holds.
+  --to 99:
+    Error: worker: the configuration has no revision with that number
+  no --to:
+    Error: name the revision to restore with --to, by its number in 'config history'
+after the refusals: seq 5, 0 commits left waiting
+20 s later the scope is still at seq 5: a PC does not publish what it was given
+
+## 6. a PC with a change that was not published: the rollback does not undo it
+rollback to revision 1 while pc1 is off: 202 seq=6 restoresSeq=1 status=published replayed=0
+pc2 holds the files of revision 1: after 4 s
+pc1 took revision 6 and published its own change as revision 7; it reached pc2: after 17 s
+the scope is at seq 7: after 0 s
+pc1 holds revision 1 but for its own change: theme dark=1 codex back=yes checklist gone=yes its line=1
+both PCs the same: yes
+revisions: 1:person 2:person 3:person 4:person(restores 1) 5:pc2(restores 3) 6:person(restores 1) 7:pc1
+
+## 7. a PC that changed a file the rollback changes: a conflict, kept, and said by the command
+both Workers reported seq 7: after 0 s
+aeos-worker config rollback --to 3 on pc1 (pc2 is off):
+    Revision 8 now holds what revision 3 held.
+    This PC and the owner's other PCs receive it at their Workers' next look.
+pc1 holds the files of revision 3: after 12 s
+pc2 reported one conflict: after 1 s
+  pc1 active connected=True | user: seq 8, tenant: seq 1
+  pc2 active connected=True | user: seq 8 drift=1 conflict=1 [claude/settings.json], tenant: seq 1
+pc2's file is untouched: 1; the rest of revision 3 is there: checklist=yes codex gone=yes
+aeos-worker config status on pc2:
+    Configuration, personal scope: revision 8 (5 files), 1 in conflict
+    Configuration, shared scope: revision 1 (1 files)
+      conflict: claude/settings.json (this PC changed it, the configuration changed it)
+      Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.
+aeos-worker config rollback --to 2 on pc2, which has a conflict:
+    Revision 9 now holds what revision 2 held.
+    This PC and the owner's other PCs receive it at their Workers' next look.
+    On this PC 0 change(s) wait to be published and 1 file(s) are in conflict.
+    They are not undone: they are joined with the restored revision. See 'config status'.
+pc1 holds the files of revision 2: after 10 s
+pc2 still reports the conflict, on revision 9: after 2 s
+pc2's file is untouched: 1; the scope is at seq 9
+aeos-worker config resolve --theirs on pc2:
+    claude/settings.json: now as the configuration has it.
+both PCs hold exactly the files of revision 2: after 0 s
+pc2 reported no conflict: after 13 s
+the scope is at seq 9: settling the conflict made no revision
+
+## 8. the shared scope: rolled back by the person, not by a PC
+published (shared rules 2): upload 201, publish 202, seq=2
+both PCs hold the shared revision 2: after 15 s
+rollback of the shared scope to revision 1: 202 seq=3 restoresSeq=1 status=published replayed=0
+both PCs hold the shared revision 1 again: after 14 s
+revisions of the shared scope: 1:person 2:person 3:person(restores 1)
+aeos-worker config history --shared on pc1:
+    Revisions of the shared configuration, newest first:
+         3  <time>  restores revision 1  (this PC follows it)
+         2  <time>
+         1  <time>
+the help of the command says where the shared scope is rolled back: 1
+
+## 9. what was recorded
+revisions of the member's own scope: 1:person 2:person 3:person 4:person(restores 1) 5:pc2(restores 3) 6:person(restores 1) 7:pc1 8:pc1(restores 3) 9:pc2(restores 2)
+audit records: config.applied x20 config.conflict x1 config.conflict_resolved x1 config.published x6 config.rolled_back x6
+restores_seq names an earlier revision of the same scope: 6 of 6
+commits the Control Plane made: 5 in the member's repository; git fsck: ok
+objects in the member's repository: 39 in 9 packs; stored more than once: 0
+commits left waiting: 0; temporary directories left in staging: 0
+a new PC follows the history as it is:
+  pc3: enroll exit=0
+  pc3 holds what pc1 holds: after 1 s
+file content or paths of the sync directory in the Worker logs: 0
+a private key, the cookie or the passphrase in any log: 0
+Worker log lines by message:
+  INFO  x20  a revision was applied
+  INFO  x1   changes were published
+  INFO  x4   connected
+Control Plane log lines at ERROR: 0; at WARN: 0
+
+done: every wait ended in time

@@ -19,10 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkerConfig_ListConfig_FullMethodName    = "/engineering.worker.v1.WorkerConfig/ListConfig"
-	WorkerConfig_FetchConfig_FullMethodName   = "/engineering.worker.v1.WorkerConfig/FetchConfig"
-	WorkerConfig_ReportConfig_FullMethodName  = "/engineering.worker.v1.WorkerConfig/ReportConfig"
-	WorkerConfig_PublishConfig_FullMethodName = "/engineering.worker.v1.WorkerConfig/PublishConfig"
+	WorkerConfig_ListConfig_FullMethodName          = "/engineering.worker.v1.WorkerConfig/ListConfig"
+	WorkerConfig_FetchConfig_FullMethodName         = "/engineering.worker.v1.WorkerConfig/FetchConfig"
+	WorkerConfig_ReportConfig_FullMethodName        = "/engineering.worker.v1.WorkerConfig/ReportConfig"
+	WorkerConfig_PublishConfig_FullMethodName       = "/engineering.worker.v1.WorkerConfig/PublishConfig"
+	WorkerConfig_ListConfigRevisions_FullMethodName = "/engineering.worker.v1.WorkerConfig/ListConfigRevisions"
+	WorkerConfig_RollbackConfig_FullMethodName      = "/engineering.worker.v1.WorkerConfig/RollbackConfig"
 )
 
 // WorkerConfigClient is the client API for WorkerConfig service.
@@ -30,7 +32,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// (ADR-015), sends what was changed on its PC (ADR-016), and shows and
+// rolls back the history of its owner's own scope (ADR-017). It is served by
 // the gateway listener and authenticated by the same mTLS as WorkerGateway.
 // A Worker sees what its owner sees: the owner's own scope and the scope of
 // the tenant. It writes to the owner's own scope only. The server takes the
@@ -51,6 +54,15 @@ type WorkerConfigClient interface {
 	// commit was built on. The commit comes as a Git bundle (ADR-014) and is
 	// checked by the rules every upload is checked by.
 	PublishConfig(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[PublishConfigRequest, PublishConfigResponse], error)
+	// ListConfigRevisions returns revisions of a scope the Worker follows,
+	// newest first, a page at a time.
+	ListConfigRevisions(ctx context.Context, in *ListConfigRevisionsRequest, opts ...grpc.CallOption) (*ListConfigRevisionsResponse, error)
+	// RollbackConfig makes what an earlier revision of the owner's own scope
+	// holds the next revision of that scope, if the scope's head is still the
+	// revision the Worker saw. The Control Plane makes the commit and checks
+	// it by the rules every upload is checked by. Nothing of the history is
+	// changed or removed.
+	RollbackConfig(ctx context.Context, in *RollbackConfigRequest, opts ...grpc.CallOption) (*RollbackConfigResponse, error)
 }
 
 type workerConfigClient struct {
@@ -113,12 +125,33 @@ func (c *workerConfigClient) PublishConfig(ctx context.Context, opts ...grpc.Cal
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkerConfig_PublishConfigClient = grpc.ClientStreamingClient[PublishConfigRequest, PublishConfigResponse]
 
+func (c *workerConfigClient) ListConfigRevisions(ctx context.Context, in *ListConfigRevisionsRequest, opts ...grpc.CallOption) (*ListConfigRevisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConfigRevisionsResponse)
+	err := c.cc.Invoke(ctx, WorkerConfig_ListConfigRevisions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerConfigClient) RollbackConfig(ctx context.Context, in *RollbackConfigRequest, opts ...grpc.CallOption) (*RollbackConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RollbackConfigResponse)
+	err := c.cc.Invoke(ctx, WorkerConfig_RollbackConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkerConfigServer is the server API for WorkerConfig service.
 // All implementations must embed UnimplementedWorkerConfigServer
 // for forward compatibility.
 //
 // WorkerConfig is how a Worker follows the configuration of its owner
-// (ADR-015) and sends what was changed on its PC (ADR-016). It is served by
+// (ADR-015), sends what was changed on its PC (ADR-016), and shows and
+// rolls back the history of its owner's own scope (ADR-017). It is served by
 // the gateway listener and authenticated by the same mTLS as WorkerGateway.
 // A Worker sees what its owner sees: the owner's own scope and the scope of
 // the tenant. It writes to the owner's own scope only. The server takes the
@@ -139,6 +172,15 @@ type WorkerConfigServer interface {
 	// commit was built on. The commit comes as a Git bundle (ADR-014) and is
 	// checked by the rules every upload is checked by.
 	PublishConfig(grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]) error
+	// ListConfigRevisions returns revisions of a scope the Worker follows,
+	// newest first, a page at a time.
+	ListConfigRevisions(context.Context, *ListConfigRevisionsRequest) (*ListConfigRevisionsResponse, error)
+	// RollbackConfig makes what an earlier revision of the owner's own scope
+	// holds the next revision of that scope, if the scope's head is still the
+	// revision the Worker saw. The Control Plane makes the commit and checks
+	// it by the rules every upload is checked by. Nothing of the history is
+	// changed or removed.
+	RollbackConfig(context.Context, *RollbackConfigRequest) (*RollbackConfigResponse, error)
 	mustEmbedUnimplementedWorkerConfigServer()
 }
 
@@ -160,6 +202,12 @@ func (UnimplementedWorkerConfigServer) ReportConfig(context.Context, *ReportConf
 }
 func (UnimplementedWorkerConfigServer) PublishConfig(grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]) error {
 	return status.Error(codes.Unimplemented, "method PublishConfig not implemented")
+}
+func (UnimplementedWorkerConfigServer) ListConfigRevisions(context.Context, *ListConfigRevisionsRequest) (*ListConfigRevisionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConfigRevisions not implemented")
+}
+func (UnimplementedWorkerConfigServer) RollbackConfig(context.Context, *RollbackConfigRequest) (*RollbackConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RollbackConfig not implemented")
 }
 func (UnimplementedWorkerConfigServer) mustEmbedUnimplementedWorkerConfigServer() {}
 func (UnimplementedWorkerConfigServer) testEmbeddedByValue()                      {}
@@ -236,6 +284,42 @@ func _WorkerConfig_PublishConfig_Handler(srv interface{}, stream grpc.ServerStre
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkerConfig_PublishConfigServer = grpc.ClientStreamingServer[PublishConfigRequest, PublishConfigResponse]
 
+func _WorkerConfig_ListConfigRevisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConfigRevisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerConfigServer).ListConfigRevisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerConfig_ListConfigRevisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerConfigServer).ListConfigRevisions(ctx, req.(*ListConfigRevisionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerConfig_RollbackConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerConfigServer).RollbackConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerConfig_RollbackConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerConfigServer).RollbackConfig(ctx, req.(*RollbackConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkerConfig_ServiceDesc is the grpc.ServiceDesc for WorkerConfig service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -250,6 +334,14 @@ var WorkerConfig_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportConfig",
 			Handler:    _WorkerConfig_ReportConfig_Handler,
+		},
+		{
+			MethodName: "ListConfigRevisions",
+			Handler:    _WorkerConfig_ListConfigRevisions_Handler,
+		},
+		{
+			MethodName: "RollbackConfig",
+			Handler:    _WorkerConfig_RollbackConfig_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

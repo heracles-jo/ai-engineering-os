@@ -70,6 +70,9 @@ type Revision struct {
 	Signature     []byte
 	CreatedBy     tenant.ID
 	CreatedAt     time.Time
+	// RestoresSeq is the number of the revision whose content this one
+	// restores, when it was made by a rollback (ADR-017). Zero otherwise.
+	RestoresSeq int64
 }
 
 // Record returns what the signature of r is over. kind is the kind of the
@@ -102,6 +105,22 @@ type PublishInput struct {
 	// can fill.
 	byWorker   tenant.ID
 	workerCert [32]byte
+	// restores is the number of the revision the commit restores, when
+	// the commit is one Rollback made. Zero otherwise.
+	restores int64
+}
+
+// RollbackInput asks to make what an earlier revision of a scope holds the
+// next revision of that scope.
+type RollbackInput struct {
+	ScopeID tenant.ID
+	// ExpectedParent is the head the caller saw. The rollback is refused
+	// when the scope has another head by now.
+	ExpectedParent tenant.ID
+	// TargetID is the revision to restore. When it is zero the revision is
+	// named by its number, TargetSeq.
+	TargetID  tenant.ID
+	TargetSeq int64
 }
 
 // Service is the configuration store behind the API. db must be a pool of
@@ -215,7 +234,7 @@ func loadScope(ctx context.Context, tx pgx.Tx, scope tenant.Scope, id tenant.ID)
 }
 
 const revisionColumns = `r.id, r.tenant_id, r.scope_id, r.seq, p.id, r.git_commit, r.manifest_hash,
-	r.policy_version, r.key_id, r.signature, r.created_by, r.created_at`
+	r.policy_version, r.key_id, r.signature, r.created_by, r.created_at, r.restores_seq`
 
 const revisionFrom = ` FROM config_revisions r
 	LEFT JOIN config_revisions p
@@ -225,10 +244,14 @@ func scanRevision(row pgx.CollectableRow) (Revision, error) {
 	var r Revision
 	var parent pgtype.UUID
 	var hash []byte
+	var restores pgtype.Int8
 	err := row.Scan(&r.ID, &r.TenantID, &r.ScopeID, &r.Seq, &parent, &r.GitCommit, &hash,
-		&r.PolicyVersion, &r.KeyID, &r.Signature, &r.CreatedBy, &r.CreatedAt)
+		&r.PolicyVersion, &r.KeyID, &r.Signature, &r.CreatedBy, &r.CreatedAt, &restores)
 	if parent.Valid {
 		r.ParentID = parent.Bytes
+	}
+	if restores.Valid {
+		r.RestoresSeq = restores.Int64
 	}
 	r.ManifestHash = hex.EncodeToString(hash)
 	r.CreatedAt = r.CreatedAt.UTC()
@@ -325,6 +348,15 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 	if raw, err := hex.DecodeString(in.ManifestHash); err != nil || len(raw) != 32 || strings.ToLower(in.ManifestHash) != in.ManifestHash {
 		return Revision{}, false, &tenant.InputError{Field: "manifestHash", Reason: "must be a SHA-256: 64 lower-case hex digits"}
 	}
+	return s.publish(ctx, scope, m, in, nil)
+}
+
+// publish is Publish for a commit this package staged or was given. failed,
+// when not nil, is why there is no commit to publish: it is what a request
+// that was not answered before is answered with. One that was is answered
+// as it was then, so a rollback sent twice gets its revision twice and not
+// a refusal for the head having moved.
+func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Mutation, in PublishInput, failed error) (Revision, bool, error) {
 	key := RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}
 	authorize := func(tx pgx.Tx) error {
 		if in.byWorker != (tenant.ID{}) {
@@ -334,6 +366,9 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 	}
 
 	rev, replayed, err := tenant.Idempotent(ctx, s.db, scope, m, authorize, func(tx pgx.Tx) (Revision, error) {
+		if failed != nil {
+			return Revision{}, failed
+		}
 		// One publication per scope at a time: what follows reads the
 		// head, touches the repository and writes the next revision.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
@@ -347,7 +382,7 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		rev := Revision{
 			TenantID: scope.TenantID, ScopeID: in.ScopeID, Seq: 1,
 			GitCommit: in.GitCommit, ManifestHash: in.ManifestHash, PolicyVersion: PolicyVersion,
-			KeyID: s.signer.KeyID(), CreatedBy: scope.UserID,
+			KeyID: s.signer.KeyID(), CreatedBy: scope.UserID, RestoresSeq: in.restores,
 		}
 		headCommit := ""
 		var parentSeq any
@@ -400,14 +435,20 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 				return Revision{}, fmt.Errorf("configrepo: present the certificate: %w", err)
 			}
 		}
+		// A revision a rollback made names the revision it restores
+		// (migration 00009).
+		var restores any
+		if in.restores != 0 {
+			restores = in.restores
+		}
 		err = tx.QueryRow(ctx,
 			`INSERT INTO config_revisions
 			   (tenant_id, scope_id, seq, parent_seq, id, git_commit, manifest_hash, policy_version, key_id, signature, created_by,
-			    published_by_worker)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			    published_by_worker, restores_seq)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 			 RETURNING created_at`,
 			rev.TenantID, rev.ScopeID, rev.Seq, parentSeq, rev.ID, rev.GitCommit, record.ManifestHash[:],
-			rev.PolicyVersion, rev.KeyID, rev.Signature, rev.CreatedBy, byWorker).Scan(&rev.CreatedAt)
+			rev.PolicyVersion, rev.KeyID, rev.Signature, rev.CreatedBy, byWorker, restores).Scan(&rev.CreatedAt)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
 			// Someone took the place first, whatever the lock above says.
@@ -417,12 +458,19 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 			return Revision{}, fmt.Errorf("configrepo: record the revision: %w", err)
 		}
 		rev.CreatedAt = rev.CreatedAt.UTC()
+		// One record for a revision: that it was published, or that it
+		// was made by a rollback and of which revision.
+		action := "config.published"
 		target := fmt.Sprintf("config_scope:%s seq:%d commit:%s manifest:%s",
 			tenant.FormatID(rev.ScopeID), rev.Seq, rev.GitCommit, rev.ManifestHash)
+		if in.restores != 0 {
+			action = "config.rolled_back"
+			target += fmt.Sprintf(" restores_seq:%d", in.restores)
+		}
 		if in.byWorker != (tenant.ID{}) {
 			target += " worker:" + tenant.FormatID(in.byWorker)
 		}
-		return rev, tenant.Audit(ctx, tx, scope, "config.published", target)
+		return rev, tenant.Audit(ctx, tx, scope, action, target)
 	})
 	if err != nil {
 		return Revision{}, false, err
@@ -437,6 +485,115 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		s.store.Discard(key, rev.GitCommit)
 	}
 	return rev, replayed, nil
+}
+
+// Rollback makes what an earlier revision of a scope holds the next
+// revision of that scope (ADR-017): a new commit with that revision's
+// files, built on the head, checked by the rules of now and published like
+// any other. Nothing of the history is changed or removed. It is allowed to
+// whoever may publish to the scope, and refused with ErrParentMismatch when
+// the head is no longer in.ExpectedParent. A revision that is not one of the
+// scope is ErrUnknownRevision, one that holds what the head holds
+// ErrNothingToRestore, and a content today's rules refuse a *RejectedError.
+// The request is idempotent in m.
+func (s *Service) Rollback(ctx context.Context, scope tenant.Scope, m tenant.Mutation, in RollbackInput) (Revision, bool, error) {
+	if in.TargetID == (tenant.ID{}) && in.TargetSeq < 1 {
+		return Revision{}, false, &tenant.InputError{Field: "targetRevisionId", Reason: "must name a revision"}
+	}
+	// Before a commit is made and checked: a request that could not be
+	// kept under its key costs the server nothing.
+	if err := m.Validate(); err != nil {
+		return Revision{}, false, err
+	}
+	staged, target, failed := s.prepareRollback(ctx, scope, in, false)
+	rev, replayed, err := s.publish(ctx, scope, m, PublishInput{
+		ScopeID: in.ScopeID, ExpectedParent: in.ExpectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
+		restores: target.Seq,
+	}, failed)
+	return rev, replayed, s.afterRollback(scope, in.ScopeID, staged, replayed, err)
+}
+
+// afterRollback forgets a commit that was made for a rollback and not
+// published: one whose request failed, and one made for a request that was
+// then answered as an earlier one of the same key was (replayed). Of a
+// commit that stopped waiting before it could be published it says that
+// the server was too busy: there is no bundle its caller could send again.
+func (s *Service) afterRollback(scope tenant.Scope, scopeID tenant.ID, staged Staged, replayed bool, err error) error {
+	if err == nil && !replayed {
+		return nil
+	}
+	s.store.Discard(RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, staged.Commit)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrUnknownCommit) {
+		return ErrBusy
+	}
+	return err
+}
+
+// prepareRollback checks that the caller may roll the scope back and that
+// its head is the one the caller saw, finds the revision to restore and
+// has the store make and check the commit. byWorker says the caller is a
+// Worker, which rolls back its owner's own scope and no other.
+func (s *Service) prepareRollback(ctx context.Context, scope tenant.Scope, in RollbackInput, byWorker bool) (Staged, Revision, error) {
+	var head, target Revision
+	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+		head, target = Revision{}, Revision{}
+		authorize := s.authorizePublish
+		if byWorker {
+			authorize = s.authorizeWorkerPublish
+		}
+		if err := authorize(ctx, tx, scope, in.ScopeID); err != nil {
+			return err
+		}
+		h, err := headOf(ctx, tx, scope.TenantID, in.ScopeID)
+		if err != nil {
+			return err
+		}
+		if h != nil {
+			head = *h
+		}
+		// Before the revision is looked for: a caller that is behind is
+		// told so, whatever it asked to restore.
+		if head.ID != in.ExpectedParent {
+			return ErrParentMismatch
+		}
+		where, arg := `r.id = $3`, any(in.TargetID)
+		if in.TargetID == (tenant.ID{}) {
+			where, arg = `r.seq = $3`, in.TargetSeq
+		}
+		rows, err := tx.Query(ctx,
+			`SELECT `+revisionColumns+revisionFrom+` WHERE r.tenant_id = $1 AND r.scope_id = $2 AND `+where,
+			scope.TenantID, in.ScopeID, arg)
+		if err != nil {
+			return fmt.Errorf("configrepo: read the revision to restore: %w", err)
+		}
+		target, err = pgx.CollectExactlyOneRow(rows, scanRevision)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnknownRevision
+		}
+		if err != nil {
+			return fmt.Errorf("configrepo: read the revision to restore: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Staged{}, Revision{}, err
+	}
+	if target.Seq == head.Seq {
+		return Staged{}, Revision{}, ErrNothingToRestore
+	}
+	staged, err := s.store.Restore(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}, head.GitCommit, target.GitCommit,
+		fmt.Sprintf("configuration restored to revision %d", target.Seq))
+	var rejection *RejectedError
+	if errors.As(err, &rejection) {
+		s.auditRejection(ctx, scope, in.ScopeID, rejection)
+	}
+	if err != nil {
+		return Staged{}, Revision{}, err
+	}
+	return staged, target, nil
 }
 
 // ListRevisions returns revisions of a scope, newest first: up to limit of

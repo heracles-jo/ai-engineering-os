@@ -1,0 +1,26 @@
+killed       rollback: the head the caller saw is not looked at first  <- TestRollbackIsIdempotent, TestRollbackRefuses
+killed       rollback: a revision of another scope is restored  <- TestRollbackRefuses
+killed       rollback: who may not publish has a commit made and checked  <- TestAWorkerRollsBackItsOwnersOwnScope, TestWhoMayRollBack
+killed       rollback: a Worker is allowed what its owner is  <- TestAWorkerRollsBackItsOwnersOwnScope
+SURVIVED     rollback: the head itself is made a revision of
+killed       rollback: a refusal of the content is not audited  <- TestRollbackChecksByTheRulesOfNow
+killed       rollback: a commit that was not published stays waiting  <- TestAWorkerRollsBackItsOwnersOwnScope
+killed       rollback: a request without a revision goes on  <- TestRollbackRefuses
+killed       rollback: the same request again is refused for the head it moved  <- TestRollbackIsIdempotent
+killed       rollback: a failed preparation is forgotten  <- TestRollbackChecksByTheRulesOfNow, TestRollbackIsIdempotent, TestRollbackRefuses
+killed       rollback: the key is looked at after the commit is made  <- TestRollbackIsIdempotent
+killed       rollback: the commit of a request answered as an earlier one stays waiting  <- TestARollbackAnsweredAsAnEarlierOneLeavesNothing
+killed       record: the row does not say what it restores  <- TestRollbackMakesTheNextRevision
+killed       record: a rollback is audited as a publication  <- TestRollbackIsIdempotent, TestRollbackMakesTheNextRevision
+killed       record: the audit does not say what was restored  <- TestRollbackMakesTheNextRevision
+killed       record: what is read back forgets what it restores  <- TestRollbackMakesTheNextRevision
+killed       worker: the revision does not name the Worker  <- TestAWorkerRollsBackItsOwnersOwnScope
+killed       worker: the revision does not say what it restores  <- TestAWorkerRollsBackItsOwnersOwnScope
+killed       worker: a rollback without a number goes on  <- TestAWorkerRollsBackItsOwnersOwnScope
+killed       worker: the history without a scope is the owner's own  <- TestAWorkerRollsBackItsOwnersOwnScope
+killed       sql: a revision may restore itself  <- TestWhatARevisionRestoresInTheDatabase
+killed       sql: a revision may restore one that is not there  <- TestWhatARevisionRestoresInTheDatabase
+killed       sql: what a revision restores can be changed  <- TestWhatARevisionRestoresInTheDatabase
+killed       sql: the application cannot write what a revision restores  <- TestRollbackMakesTheNextRevision
+24 mutations, 23 killed, 1 not killed
+exit=1
