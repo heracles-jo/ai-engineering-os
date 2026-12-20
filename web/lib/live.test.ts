@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Envelope, StreamMessage } from "./events";
-import { coalesced, receiver, refresher, refreshEveryMs, type ActivityItem, type Scope } from "./live";
+import { receiver, refresher, refreshEveryMs, refreshing, type ActivityItem, type Scope } from "./live";
 import { Presence, presentForMs } from "./presence";
 
 function harness() {
@@ -33,40 +33,100 @@ const event = (id: string, type: string): StreamMessage => ({
 });
 
 describe("a reading that is asked for while one is under way", () => {
-  it("is done once more after it, and no reading is cut short", async () => {
+  function queue(fails = false) {
+    const world = { present: true };
     const ends: Array<() => void> = [];
-    const read = coalesced(() => new Promise<void>((resolve) => ends.push(resolve)));
-    const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-    read();
-    expect(ends).toHaveLength(1);
+    const fetched: string[] = [];
+    const later: string[] = [];
+    const q = refreshing({
+      present: () => world.present,
+      fetch: (scope) => {
+        fetched.push(scope);
+        return new Promise<void>((resolve, reject) => ends.push(fails ? () => reject(new Error("failed")) : resolve));
+      },
+      later: (scope) => later.push(scope),
+    });
+    return { q, world, ends, fetched, later };
+  }
+  const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  it("is done once more after it, and no reading is cut short", async () => {
+    const { q, ends, fetched } = queue();
+    q.ask("workers");
+    expect(fetched).toEqual(["workers"]);
     // Three more are asked for while the first is under way: one follows.
-    read();
-    read();
-    read();
-    expect(ends).toHaveLength(1);
+    q.ask("workers");
+    q.ask("workers");
+    q.ask("workers");
+    expect(fetched).toHaveLength(1);
     ends[0]();
     await turn();
-    expect(ends).toHaveLength(2);
+    expect(fetched).toEqual(["workers", "workers"]);
     ends[1]();
     await turn();
-    expect(ends).toHaveLength(2);
+    expect(fetched).toHaveLength(2);
     // Idle again: the next one starts at once.
-    read();
-    expect(ends).toHaveLength(3);
+    q.ask("all");
+    expect(fetched).toEqual(["workers", "workers", "all"]);
+  });
+
+  it("reads everything after it if any of them asked for everything, and no more than was asked", async () => {
+    const { q, ends, fetched } = queue();
+    q.ask("workers");
+    q.ask("workers");
+    q.ask("all");
+    q.ask("workers");
+    ends[0]();
+    await turn();
+    expect(fetched).toEqual(["workers", "all"]);
+    q.ask("workers");
+    ends[1]();
+    await turn();
+    expect(fetched).toEqual(["workers", "all", "workers"]);
   });
 
   it("goes on after a reading that failed", async () => {
-    let runs = 0;
-    const read = coalesced(() => {
-      runs++;
-      return Promise.reject(new Error("failed"));
-    });
-    read();
-    read();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(runs).toBe(2);
-    read();
-    expect(runs).toBe(3);
+    const { q, ends, fetched } = queue(true);
+    q.ask("workers");
+    q.ask("workers");
+    ends[0]();
+    await turn();
+    expect(fetched).toHaveLength(2);
+    ends[1]();
+    await turn();
+    q.ask("workers");
+    expect(fetched).toHaveLength(3);
+  });
+
+  it("does not read for somebody who has left meanwhile: that waits like any other reading", async () => {
+    const { q, world, ends, fetched, later } = queue();
+    q.ask("workers");
+    q.ask("all");
+    world.present = false;
+    ends[0]();
+    await turn();
+    expect(fetched).toEqual(["workers"]);
+    expect(later).toEqual(["all"]);
+    // Nothing of it is left over for the next one.
+    world.present = true;
+    q.ask("workers");
+    expect(fetched).toEqual(["workers", "workers"]);
+    ends[1]();
+    await turn();
+    expect(fetched).toHaveLength(2);
+    expect(later).toHaveLength(1);
+  });
+
+  it("reads nothing more once it is stopped", async () => {
+    const { q, ends, fetched, later } = queue();
+    q.ask("workers");
+    q.ask("all");
+    q.stop();
+    ends[0]();
+    await turn();
+    q.ask("workers");
+    expect(fetched).toEqual(["workers"]);
+    expect(later).toEqual([]);
   });
 });
 

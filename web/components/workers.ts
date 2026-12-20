@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Session, type Worker } from "@/lib/api";
 
 // The Workers of the tenant the session is in, as the caller may see
-// them. The tenant is part of the key: another tenant is another list.
+// them. The tenant is part of the key: another tenant is another list. A
+// reading that is dropped (cancelQueries) stops asking for further pages.
 export function useWorkers(session: Session) {
-  return useQuery({ queryKey: ["workers", session.tenant.id], queryFn: () => api.workersOf(session.tenant.id) });
+  return useQuery({ queryKey: ["workers", session.tenant.id], queryFn: ({ signal }) => api.workersOf(session.tenant.id, undefined, signal) });
 }
 
 export type Presence = "revoked" | "connected" | "offline" | "never";

@@ -2,7 +2,7 @@
 
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
-import { sessionKey } from "@/app/providers";
+import { notSession, sessionKey } from "@/app/providers";
 import { api, type Session } from "@/lib/api";
 import type { Tabs } from "@/lib/tabs";
 
@@ -11,11 +11,12 @@ import type { Tabs } from "@/lib/tabs";
 // session that is still on its way was asked with the cookie this
 // replaces: it is dropped first, so that its answer is not written over
 // this one. With fresh, everything else the console holds goes too: it
-// was read for another session.
+// was read for another session. It goes after the session is written, so
+// that what showed it is taken down and does not read it again.
 export async function setSession(client: QueryClient, tabs: Tabs, next: Session | null, fresh: boolean): Promise<void> {
   await client.cancelQueries({ queryKey: sessionKey });
-  if (fresh) client.clear();
   client.setQueryData(sessionKey, next);
+  if (fresh) client.removeQueries({ predicate: notSession });
   tabs.announce();
 }
 

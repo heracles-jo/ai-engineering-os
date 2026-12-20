@@ -121,7 +121,7 @@ export const requestLimitMs = 30_000;
 async function request<T>(
   method: string,
   path: string,
-  options: { body?: unknown; headers?: Record<string, string>; fetch?: Fetch } = {},
+  options: { body?: unknown; headers?: Record<string, string>; fetch?: Fetch; signal?: AbortSignal } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   let body: string | undefined;
@@ -129,6 +129,7 @@ async function request<T>(
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
+  const limit = AbortSignal.timeout(requestLimitMs);
   let res: Response;
   try {
     res = await (options.fetch ?? fetch)(path, {
@@ -138,7 +139,8 @@ async function request<T>(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(requestLimitMs),
+      // The call ends at its limit, or when whoever asked gives it up.
+      signal: options.signal ? AbortSignal.any([options.signal, limit]) : limit,
     });
   } catch {
     throw new ApiError(0, "unreachable", "The server could not be reached.");
@@ -215,19 +217,20 @@ export const api = {
   switchTenant(id: string, f?: Fetch) {
     return request<Session>("PUT", `/v1/session/tenant/${encodeURIComponent(id)}`, { fetch: f });
   },
-  workers(cursor?: string, f?: Fetch) {
+  workers(cursor?: string, f?: Fetch, signal?: AbortSignal) {
     const query = new URLSearchParams({ limit: "100" });
     if (cursor) query.set("cursor", cursor);
-    return request<WorkerList>("GET", `/v1/workers?${query}`, { fetch: f });
+    return request<WorkerList>("GET", `/v1/workers?${query}`, { fetch: f, signal });
   },
   // allWorkers reads the list to its end, or as far as the console goes:
   // the pages are bounded so that a list without an end cannot keep the
-  // console reading. more says that the list went on.
-  async allWorkers(f?: Fetch): Promise<Workers> {
+  // console reading. more says that the list went on. signal is how the
+  // one who asked gives the reading up: no further page is asked for.
+  async allWorkers(f?: Fetch, signal?: AbortSignal): Promise<Workers> {
     const items: Worker[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < maxWorkerPages; page++) {
-      const list = await api.workers(cursor, f);
+      const list = await api.workers(cursor, f, signal);
       items.push(...list.items);
       cursor = list.nextCursor;
       if (!cursor) return { items, more: false };
@@ -238,8 +241,8 @@ export const api = {
   // for the tenant of the cookie, which another tab may have changed
   // since this one asked about its session: a list of another tenant is
   // not taken for this one's.
-  async workersOf(tenantId: string, f?: Fetch): Promise<Workers> {
-    const list = await api.allWorkers(f);
+  async workersOf(tenantId: string, f?: Fetch, signal?: AbortSignal): Promise<Workers> {
+    const list = await api.allWorkers(f, signal);
     if (list.items.some((w) => w.tenantId !== tenantId)) {
       throw new ApiError(409, sessionMovedCode, "The session is in another tenant now.");
     }

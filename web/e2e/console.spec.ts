@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { expect, request, test, type APIRequestContext, type BrowserContext, type Page, type Response } from "@playwright/test";
 
 import { Link } from "./link";
 
@@ -41,6 +41,18 @@ let worker: ChildProcess | null = null;
 // refused, or an error nothing caught.
 const complaints: string[] = [];
 
+// newWindow opens another window of the same browser (the same cookie),
+// whose complaints are collected like the first one's.
+async function newWindow(): Promise<Page> {
+  const opened = await context.newPage();
+  opened.on("console", (message) => {
+    const text = message.text();
+    if (/Content Security Policy|Refused to/i.test(text)) complaints.push(text);
+  });
+  opened.on("pageerror", (err) => complaints.push(String(err)));
+  return opened;
+}
+
 function startWorker(): void {
   worker = spawn(workerBinary, ["run", "--state-dir", stateDir], { stdio: "ignore" });
 }
@@ -70,12 +82,7 @@ test.beforeAll(async ({ browser }) => {
   link = new Link(serverPort);
   await link.up();
   context = await browser.newContext({ baseURL: `http://127.0.0.1:${link.port}`, locale: "ko-KR" });
-  page = await context.newPage();
-  page.on("console", (message) => {
-    const text = message.text();
-    if (/Content Security Policy|Refused to/i.test(text)) complaints.push(text);
-  });
-  page.on("pageerror", (err) => complaints.push(String(err)));
+  page = await newWindow();
 });
 
 test.afterAll(async () => {
@@ -164,8 +171,18 @@ test("the first person sets up their account with the one-time code", async () =
 });
 
 test("signing out ends the session, and signing in needs the passphrase", async () => {
+  // Once signed out the console asks for nothing that needs a session.
+  const refused: string[] = [];
+  const note = (response: Response) => {
+    if (response.status() === 401) refused.push(new URL(response.url()).pathname);
+  };
+  page.on("response", note);
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "로그인" })).toBeVisible();
+  await page.waitForTimeout(500);
+  page.off("response", note);
+  expect(refused).toEqual([]);
   await page.goto("/workers");
   await expect(page).toHaveURL(/\/login$/);
 
@@ -227,7 +244,7 @@ test("what happened while the connection was cut is replayed when it is back", a
   await expect(page.getByText("아직 일어난 일이 없습니다.")).toBeVisible();
   // A second window of the same session, with a clock the test can move:
   // for it the connection will have been away for more than a minute.
-  const long = await context.newPage();
+  const long = await newWindow();
   await long.clock.install();
   await long.goto("/overview");
   await expect(long.getByTestId("stream-status")).toHaveAttribute("data-state", "live");
@@ -256,12 +273,18 @@ test("what happened while the connection was cut is replayed when it is back", a
   await expect.poll(connected).toBe(true);
   await expect(activity()).toHaveCount(1);
   await expect(stream()).toHaveAttribute("data-state", "reconnecting");
-  // In the second window more than a minute passes meanwhile: longer than
-  // the console waits on an open stream that has gone silent. The browser
-  // is still trying, and only it knows where the stream was: its
-  // connection is not given up for a new one.
+  // In the second window a minute passes meanwhile: longer than the
+  // console waits for a sign of life from a stream. The browser is still
+  // trying, and says so each time an attempt fails (about every three
+  // seconds): that is a sign of life, and its connection, the only one
+  // that knows where the stream was, is not given up for a new one. The
+  // window's clock is moved in steps with real seconds in between, in
+  // which the browser tries again.
   await expect(long.getByTestId("stream-status")).toHaveAttribute("data-state", "reconnecting");
-  await long.clock.fastForward("01:10");
+  for (let step = 0; step < 4; step++) {
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await long.clock.fastForward(15_000);
+  }
   await expect(long.getByTestId("stream-status")).toHaveAttribute("data-state", "reconnecting");
 
   await link.up();
@@ -378,6 +401,9 @@ test("what was being read when the stream began is read again, and the older ans
   const streamHeld = new Promise<void>((resolve) => (releaseStream = resolve));
   let taken = () => {};
   const listTaken = new Promise<void>((resolve) => (taken = resolve));
+  // The page of the test before is put away first: a reading of its own
+  // must not be the one that is held.
+  await page.goto("about:blank");
   let first = true;
   await page.route("**/v1/workers*", async (route) => {
     if (!first) return route.continue();
@@ -391,6 +417,7 @@ test("what was being read when the stream began is read again, and the older ans
     await streamHeld;
     await route.continue();
   });
+  const opened = Date.now();
   await page.goto("/overview");
   await listTaken;
 
@@ -403,6 +430,9 @@ test("what was being read when the stream began is read again, and the older ans
   // The stream is ready: whatever was read before may be older than it,
   // so the page reads again and shows that.
   await expect(page.getByTestId("count-connected")).toHaveText("1");
+  // It was the stream that had it read, and not the reading the page
+  // makes every half minute: that one was not due yet.
+  expect(Date.now() - opened).toBeLessThan(25_000);
   // The older answer arrives last. It is not shown.
   releaseList();
   await page.waitForTimeout(1_000);
@@ -424,9 +454,17 @@ test("another tenant is another console: nothing of the first is shown in it", a
   await expect(row()).toBeVisible();
   // Another tab of the same browser, on the same tenant. It shares the
   // session cookie with the first.
-  const other = await context.newPage();
+  const other = await newWindow();
   await other.goto("/workers");
   await expect(other.locator(`[data-testid="worker"][data-name="${workerName}"]`)).toBeVisible();
+  await expect(other.getByLabel("Worker 이름")).toBeEnabled();
+  // What the other tab will be told about its session is held back.
+  let answer = () => {};
+  const unanswered = new Promise<void>((resolve) => (answer = resolve));
+  await other.route("**/v1/session", async (route) => {
+    await unanswered;
+    await route.continue();
+  });
   const switcher = page.getByLabel("Tenant");
   await expect(switcher.locator("option")).toHaveCount(2);
   // The list of the new tenant is held back. Until it arrives the page
@@ -446,14 +484,30 @@ test("another tenant is another console: nothing of the first is shown in it", a
   await expect(page.getByTestId("no-workers")).toBeVisible();
   await expect(row()).toHaveCount(0);
   await page.unroute("**/v1/workers*");
-  // The other tab was told that the session changed. Nobody touched it:
-  // it asked about its session and is in the new tenant too, and does
-  // not show the new tenant's data under the name of the first. (Without
-  // being told it would find out from its stream, a quarter of a minute
-  // later: the short limit is what tells the two apart.)
+  // The other tab was told that the session changed, and nothing but
+  // that. Until it knows what its session is now, nothing in it can be
+  // used: what it shows is of the first tenant, and what it would do
+  // would be done in the second. (Only being told puts it in this state:
+  // what its stream may tell it later does not.)
   const org = await switcher.locator("option", { hasText: "E2E 조직" }).getAttribute("value");
+  const personalBefore = await other.getByLabel("Tenant").inputValue();
+  expect(personalBefore).not.toBe(org);
+  await expect(other.getByTestId("session-unsure")).toBeVisible({ timeout: 5_000 });
+  await expect(other.getByTestId("session-unsure")).toHaveAttribute("data-doubt", "asking");
+  await expect(other.getByLabel("Tenant")).toBeDisabled();
+  await expect(other.getByLabel("Tenant")).toHaveValue(personalBefore);
+  await expect(other.getByLabel("Worker 이름")).toBeDisabled();
+  await expect(other.getByRole("button", { name: "등록 code 만들기" })).toBeDisabled();
+  await expect(other.getByRole("button", { name: "로그아웃" })).toBeDisabled();
+  // Its session answers. Nobody touched the tab: it is in the new tenant
+  // too, shows that tenant's data under that tenant's name, and can be
+  // used again.
+  answer();
   await expect(other.getByLabel("Tenant")).toHaveValue(org ?? "", { timeout: 5_000 });
+  await expect(other.getByTestId("session-unsure")).toHaveCount(0);
   await expect(other.getByTestId("no-workers")).toBeVisible({ timeout: 5_000 });
+  await expect(other.getByLabel("Worker 이름")).toBeEnabled();
+  await other.unroute("**/v1/session");
   await other.close();
   await expect(stream()).toHaveAttribute("data-state", "live");
   await page.getByRole("navigation").getByRole("link", { name: "개요" }).click();

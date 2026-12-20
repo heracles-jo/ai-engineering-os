@@ -90,6 +90,30 @@ describe("the API client", () => {
     expect(endless.calls).toHaveLength(20);
   });
 
+  it("asks for no further page of a list once the reading is given up", async () => {
+    const given = new AbortController();
+    const urls: string[] = [];
+    const f = ((url: string, init: RequestInit) => {
+      urls.push(url);
+      // What the call goes by is not only the signal it was given: it has
+      // its own limit as well.
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      expect(init.signal).not.toBe(given.signal);
+      // As a browser does: a call whose signal has fired fails.
+      if (init.signal?.aborted) return Promise.reject(new DOMException("Aborted.", "AbortError"));
+      // The one who asked gives up while the first page is on its way.
+      given.abort();
+      return Promise.resolve(json(200, { items: [{ id: "a", tenantId: "t1" }], nextCursor: "c1" }));
+    }) as unknown as typeof fetch;
+    const err = await failure(api.workersOf("t1", f, given.signal));
+    expect(err.code).toBe("unreachable");
+    expect(urls).toHaveLength(2);
+    // Without anybody to give it up, a call still has its own limit.
+    const alone = server(json(200, { items: [] }));
+    await api.workersOf("t1", alone.f);
+    expect(alone.calls[0].init.signal?.aborted).toBe(false);
+  });
+
   it("does not take the list of another tenant for the one it asked for", async () => {
     const own = server(json(200, { items: [{ id: "a", tenantId: "t1" }] }));
     expect((await api.workersOf("t1", own.f)).items).toHaveLength(1);

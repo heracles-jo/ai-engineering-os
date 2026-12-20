@@ -1,10 +1,10 @@
 "use client";
 
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { isCancelledError, MutationCache, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ApiError, isSessionMoved, isUnauthenticated } from "@/lib/api";
-import { reader } from "@/lib/live";
+import { SessionDoubt, type Doubt } from "@/lib/doubt";
 import { Presence } from "@/lib/presence";
 import { Tabs } from "@/lib/tabs";
 
@@ -18,6 +18,21 @@ export function usePresence(): Presence {
   const presence = useContext(PresenceContext);
   if (!presence) throw new Error("usePresence outside Providers");
   return presence;
+}
+
+export interface SessionCheck {
+  // Whether the session is in doubt (lib/doubt.ts).
+  doubt: Doubt;
+  // check asks about the session anew.
+  check(): void;
+  // wonder is for what gives a reason to think the session changed.
+  wonder(): void;
+}
+
+const CheckContext = createContext<SessionCheck>({ doubt: "none", check: () => {}, wonder: () => {} });
+
+export function useSessionCheck(): SessionCheck {
+  return useContext(CheckContext);
 }
 
 export function useTabs(): Tabs {
@@ -67,6 +82,41 @@ export function Providers({ children }: { children: ReactNode }) {
     () => new Presence({ now: () => Date.now(), visible: () => document.visibilityState === "visible" }),
   );
   const [tabs] = useState(() => new Tabs());
+  const [doubt, setDoubt] = useState<Doubt>("none");
+  const [watch] = useState(
+    () =>
+      new SessionDoubt({
+        present: () => presence.present(),
+        defer: () => presence.defer(),
+        show: (next) => setDoubt(next),
+        drop: (what) => void client.cancelQueries(what === "question" ? { queryKey: sessionKey } : { predicate: notSession }),
+        question: (fresh) => void client.refetchQueries({ queryKey: sessionKey }, { cancelRefetch: fresh }),
+      }),
+  );
+  useEffect(
+    () =>
+      // What becomes of a question about the session, whoever put it: an
+      // answer ends the doubt, and so does what this tab itself makes of
+      // the session (components/session.ts).
+      client.getQueryCache().subscribe((event) => {
+        if (event.type !== "updated" || event.query.queryKey[0] !== sessionKey[0]) return;
+        const action = event.action;
+        if (action.type === "fetch") watch.asking();
+        else if (action.type === "success") watch.answered();
+        else if (action.type === "error" && !isCancelledError(action.error)) watch.failed();
+      }),
+    [client, watch],
+  );
+  const was = useRef<Doubt>("none");
+  useEffect(() => {
+    // What the pages were reading when the doubt came up was given up.
+    // The session has answered: the pages, by now those of the session
+    // that is, read again.
+    if (doubt === "none" && was.current !== "none" && client.getQueryData(sessionKey)) {
+      void client.invalidateQueries({ predicate: notSession });
+    }
+    was.current = doubt;
+  }, [client, doubt]);
   useEffect(() => {
     const input = () => presence.input();
     const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
@@ -76,34 +126,23 @@ export function Providers({ children }: { children: ReactNode }) {
     };
   }, [presence]);
   useEffect(() => {
-    // Asking about the session is a use of it: like every reading the
-    // console does on its own, only while a person is there.
-    const ask = reader({
-      present: () => presence.present(),
-      read: (_scope, now) => {
-        if (now) void client.invalidateQueries({ queryKey: sessionKey });
-      },
-      deferred: () => presence.defer(),
-    });
-    // Another tab changed the session: what this tab has under way was
-    // asked with a cookie that is gone, and what it shows may be of a
-    // tenant the session is no longer in.
-    const stop = tabs.listen(() => {
-      void client.cancelQueries({ predicate: notSession });
-      ask("session");
-    });
+    // Another tab changed the session (lib/doubt.ts).
+    const stop = tabs.listen(() => watch.told());
     // Whoever comes back to something that waited has the session asked
     // about first of all.
-    const offReturn = presence.onReturn(() => void client.invalidateQueries({ queryKey: sessionKey }));
+    const offReturn = presence.onReturn(() => watch.returned());
     return () => {
       stop();
       offReturn();
     };
-  }, [client, presence, tabs]);
+  }, [presence, tabs, watch]);
+  const sessionCheck = useMemo(() => ({ doubt, check: () => watch.returned(), wonder: () => watch.wonder() }), [doubt, watch]);
   return (
     <QueryClientProvider client={client}>
       <PresenceContext.Provider value={presence}>
-        <TabsContext.Provider value={tabs}>{children}</TabsContext.Provider>
+        <TabsContext.Provider value={tabs}>
+          <CheckContext.Provider value={sessionCheck}>{children}</CheckContext.Provider>
+        </TabsContext.Provider>
       </PresenceContext.Provider>
     </QueryClientProvider>
   );

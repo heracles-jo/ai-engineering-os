@@ -1,4 +1,4 @@
-import { ApiError } from "@/lib/api";
+import { ApiError, isSessionMoved } from "@/lib/api";
 import { m } from "@/lib/messages";
 
 // describe turns an error into what the person is told. Texts for codes
@@ -7,6 +7,7 @@ import { m } from "@/lib/messages";
 export function describe(err: unknown, known: Record<string, string> = {}): string {
   if (!(err instanceof ApiError)) return m.errors.generic;
   if (known[err.code]) return known[err.code];
+  if (isSessionMoved(err)) return m.errors.sessionMoved;
   if (err.status === 0) return m.errors.unreachable;
   if (err.status === 403) return m.errors.forbidden;
   if (err.status === 404) return m.errors.notFound;

@@ -3,10 +3,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
 
-import { notSession, sessionKey, usePresence } from "@/app/providers";
+import { notSession, sessionKey, usePresence, useSessionCheck } from "@/app/providers";
 import { api } from "@/lib/api";
 import { browserSource, EventStream, type StreamState } from "@/lib/events";
-import { coalesced, receiver, refresher, refreshEveryMs, type ActivityItem, type LiveDeps } from "@/lib/live";
+import { receiver, refresher, refreshEveryMs, refreshing, type ActivityItem, type LiveDeps, type Wide } from "@/lib/live";
 
 export type { ActivityItem };
 
@@ -51,38 +51,44 @@ const everything = { predicate: notSession };
 export function EventsProvider({ tenantId, children }: { tenantId: string; children: ReactNode }) {
   const client = useQueryClient();
   const presence = usePresence();
+  const { wonder } = useSessionCheck();
   const [live, dispatch] = useReducer(reduce, initial);
 
   useEffect(() => {
+    const filter = (scope: Wide) => (scope === "workers" ? workers : everything);
+    // What is on the pages is marked as old and not read: nobody is there.
+    const old = (scope: Wide) => void client.invalidateQueries({ ...filter(scope), refetchType: "none" });
+    const behind = () => {
+      presence.defer();
+      dispatch({ type: "behind", behind: true });
+    };
     // A reading that began before the event that asks for this one may
-    // hold what was so before it: it is dropped, not waited for, and the
-    // state is read anew. One such reading runs at a time (coalesced).
-    const again = (filter: typeof workers | typeof everything) =>
-      coalesced(async () => {
-        await client.cancelQueries(filter);
-        await client.invalidateQueries(filter);
-      });
-    const readWorkers = again(workers);
-    const readEverything = again(everything);
+    // hold what was so before it: it is dropped (its requests are cut),
+    // not waited for, and the state is read anew. One such reading runs
+    // at a time (lib/live.ts, refreshing).
+    const queue = refreshing({
+      present: () => presence.present(),
+      fetch: async (scope) => {
+        await client.cancelQueries(filter(scope));
+        await client.invalidateQueries(filter(scope));
+      },
+      later: (scope) => {
+        old(scope);
+        behind();
+      },
+    });
     const deps: LiveDeps = {
       present: () => presence.present(),
       read: (scope, now) => {
         if (scope === "session") {
-          // When nobody is there it waits: whoever is back has the
-          // session asked about (app/providers.tsx).
-          if (now) void client.invalidateQueries({ queryKey: sessionKey });
+          // Asked now, or when somebody is back (lib/doubt.ts).
+          wonder();
           return;
         }
-        if (!now) {
-          void client.invalidateQueries({ ...(scope === "workers" ? workers : everything), refetchType: "none" });
-          return;
-        }
-        (scope === "workers" ? readWorkers : readEverything)();
+        if (now) queue.ask(scope);
+        else old(scope);
       },
-      deferred: () => {
-        presence.defer();
-        dispatch({ type: "behind", behind: true });
-      },
+      deferred: behind,
       show: (item) => dispatch({ type: "add", item }),
       state: (state) => dispatch({ type: "state", state }),
       signedOut: () => client.setQueryData(sessionKey, null),
@@ -108,11 +114,12 @@ export function EventsProvider({ tenantId, children }: { tenantId: string; child
     stream.open();
     return () => {
       window.clearInterval(tick);
+      queue.stop();
       offReturn();
       offInput();
       stream.close();
     };
-  }, [client, presence, tenantId]);
+  }, [client, presence, tenantId, wonder]);
 
   return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
 }

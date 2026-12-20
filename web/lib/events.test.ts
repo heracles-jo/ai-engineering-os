@@ -282,26 +282,49 @@ describe("the event stream", () => {
     expect(h.asked()).toBe(0);
   });
 
-  it("leaves a source the browser is connecting again, however long it takes", () => {
+  it("leaves a source whose attempts to connect again keep failing, however long that goes on", () => {
     const h = harness();
     h.stream.open();
     h.last().send("ready", { resumed: false });
     h.last().send("message", event("a"), "t:e:1");
-    h.last().lose();
-    // Minutes pass without a word. The source is the only one that knows
-    // where the stream was: it is not replaced.
-    for (let i = 0; i < 5; i++) {
-      expect(h.fire(silenceLimitMs)).toBe(true);
-      expect(h.sources).toHaveLength(1);
-      expect(h.last().closed).toBe(false);
+    // The browser tries again and again and says so each time. Each time
+    // the wait starts over: the source, the only one that knows where the
+    // stream was, is not replaced.
+    for (let i = 0; i < 100; i++) {
+      const before = h.timers();
+      h.last().lose();
+      expect(h.timers()).not.toEqual(before);
       expect(h.waiting()).toEqual([silenceLimitMs]);
     }
+    expect(h.sources).toHaveLength(1);
+    expect(h.last().closed).toBe(false);
     // The connection is back, on the same source: the server replays.
     h.last().send("ready", { resumed: true });
     h.last().send("message", event("b"), "t:e:2");
     expect(h.events()).toEqual(["a", "b"]);
     expect(h.states()).toEqual(["connecting", "live", "reconnecting", "live"]);
     expect(h.asked()).toBe(0);
+  });
+
+  it("replaces a source whose attempt to connect neither succeeds nor fails", () => {
+    // The first connection: the request is taken and never answered.
+    const first = harness();
+    first.stream.open();
+    expect(first.waiting()).toEqual([silenceLimitMs]);
+    expect(first.fire(silenceLimitMs)).toBe(true);
+    expect(first.sources).toHaveLength(2);
+    expect(first.sources[0].closed).toBe(true);
+    expect(first.states()).toEqual(["connecting"]);
+    // A later one: after the last failure nothing more is heard.
+    const later = harness();
+    later.stream.open();
+    later.last().send("ready", { resumed: false });
+    later.last().lose();
+    expect(later.fire(silenceLimitMs)).toBe(true);
+    expect(later.sources).toHaveLength(2);
+    expect(later.sources[0].closed).toBe(true);
+    expect(later.states()).toEqual(["connecting", "live", "reconnecting"]);
+    expect(later.asked()).toBe(0);
   });
 
   it("hears nothing from a source it has left", async () => {

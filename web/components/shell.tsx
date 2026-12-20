@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { useTabs } from "@/app/providers";
+import { useSessionCheck, useTabs } from "@/app/providers";
 import { ErrorNote } from "@/components/error-note";
 import { useLive } from "@/components/events-provider";
 import { setSession } from "@/components/session";
@@ -50,6 +50,23 @@ function Behind() {
   );
 }
 
+// Shown while the session is in doubt (app/providers.tsx). It stands
+// outside what is disabled: asking again must stay possible.
+function Unsure() {
+  const { doubt, check } = useSessionCheck();
+  if (doubt === "none") return null;
+  return (
+    <div role="status" data-testid="session-unsure" data-doubt={doubt} className="flex flex-wrap items-center gap-3 border-b border-amber-300 bg-amber-50 px-6 py-2 text-sm text-amber-900">
+      <p>{doubt === "failed" ? m.shell.unsureFailed : m.shell.unsure}</p>
+      {doubt === "failed" ? (
+        <button type="button" className="rounded border border-amber-400 bg-white px-3 py-1 text-sm" onClick={check}>
+          {m.common.retry}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function TenantSwitcher({ session }: { session: Session }) {
   const client = useQueryClient();
   const tabs = useTabs();
@@ -62,6 +79,8 @@ function TenantSwitcher({ session }: { session: Session }) {
       return api.switchTenant(id);
     },
     onSuccess: (next) => setSession(client, tabs, next, false),
+    // What was given up for the switch is read again.
+    onError: () => void client.invalidateQueries(),
   });
   const items = tenants.data?.items ?? [];
   const known = items.some((t) => t.id === session.tenant.id);
@@ -95,6 +114,7 @@ export function Shell({ session, children }: { session: Session; children: React
   const router = useRouter();
   const client = useQueryClient();
   const tabs = useTabs();
+  const { doubt } = useSessionCheck();
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
     onSuccess: async () => {
@@ -107,6 +127,10 @@ export function Shell({ session, children }: { session: Session; children: React
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         {m.shell.skip}
       </a>
+      <Unsure />
+      {/* Every control of the console is in here: while the session is in
+          doubt none of them can be used. */}
+      <fieldset disabled={doubt !== "none"} className="m-0 min-w-0 border-0 p-0">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-x-8 gap-y-3 px-6 py-3">
           <p className="pb-1 text-base font-semibold">{m.product}</p>
@@ -154,6 +178,7 @@ export function Shell({ session, children }: { session: Session; children: React
         <Behind />
         {children}
       </main>
+      </fieldset>
     </div>
   );
 }

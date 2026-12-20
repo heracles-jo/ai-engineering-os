@@ -56,7 +56,6 @@ export interface Source {
   close(): void;
 }
 
-export const sourceConnecting = 0; // EventSource.CONNECTING
 export const sourceClosed = 2; // EventSource.CLOSED
 
 // browserSource is the browser's EventSource. The session cookie goes with
@@ -92,11 +91,14 @@ export interface StreamDeps {
   clearTimeout(handle: unknown): void;
 }
 
-// The server speaks about every 15 seconds on an idle stream. A stream
-// that is open and has been silent this long is taken for dead and opened
-// again. One that the browser is connecting again is not: only that
-// source knows where the stream was (Last-Event-ID), however long the
-// connection is away.
+// The server speaks about every 15 seconds on an idle stream, and a
+// browser that is connecting again says so every time an attempt of its
+// fails (an error event; it tries about every 3 seconds). A source from
+// which nothing of either kind has come for this long is taken for dead
+// and replaced: an open connection that went silent, or an attempt that
+// neither succeeds nor fails. A source whose attempts keep failing is
+// left alone however long that goes on: only it knows where the stream
+// was (Last-Event-ID).
 export const silenceLimitMs = 50_000;
 // Opening again after a refusal waits, longer each time, up to this.
 export const maxRetryMs = 30_000;
@@ -237,14 +239,8 @@ export class EventStream {
     const heard = () => {
       if (this.silence !== null) this.deps.clearTimeout(this.silence);
       this.silence = this.deps.setTimeout(() => {
-        if (!current()) return;
-        if (source.readyState === sourceConnecting) {
-          // The browser is at it: looked at again later.
-          heard();
-          return;
-        }
-        // Open, and nothing for too long: the connection is taken for dead.
-        this.connect();
+        // Not a sign of life for too long: the source is taken for dead.
+        if (current()) this.connect();
       }, silenceLimitMs);
     };
     const live = () => {
@@ -286,6 +282,8 @@ export class EventStream {
       if (!current()) return;
       if (source.readyState !== sourceClosed) {
         // The browser is connecting again by itself, from where it was.
+        // That it says so is a sign of life.
+        heard();
         this.setState(this.wasLive ? "reconnecting" : "connecting");
         return;
       }

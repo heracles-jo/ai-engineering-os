@@ -57,25 +57,63 @@ export function refresher(deps: Reading): () => void {
   return () => read("workers");
 }
 
-// coalesced returns a function that has run() run, one run at a time. A
-// call while it runs is answered by one more run after it, however many
-// such calls there were: what the last call wanted read is read after
-// it was asked for, and a run is never cut short by the next call.
-export function coalesced(run: () => Promise<unknown>): () => void {
+// What the pages show and is read again as a whole: the list of Workers,
+// or everything but the session.
+export type Wide = Exclude<Scope, "session">;
+
+export interface RefreshDeps {
+  present(): boolean;
+  // fetch drops what is being read of the scope and reads it anew.
+  fetch(scope: Wide): Promise<unknown>;
+  // later marks the scope as old, to be read when somebody is back.
+  later(scope: Wide): void;
+}
+
+export interface Refreshing {
+  ask(scope: Wide): void;
+  stop(): void;
+}
+
+// refreshing has the pages' state read again, one reading at a time. What
+// is asked for while a reading is under way is answered by one more
+// reading after it, however often it was asked: of everything if any of
+// them asked for everything. So what the last one wanted read is read
+// after it was asked for, a reading is never cut short by the next, and
+// a burst of events is two readings. The reading that follows is a
+// reading like any other: it is not made for somebody who has left
+// meanwhile, and not at all once this is stopped.
+export function refreshing(deps: RefreshDeps): Refreshing {
   let running = false;
-  let again = false;
+  let next: Wide | null = null;
+  let stopped = false;
   const done = () => {
     running = false;
-    if (again) go();
+    const scope = next;
+    next = null;
+    if (scope === null) return;
+    if (!deps.present()) {
+      deps.later(scope);
+      return;
+    }
+    go(scope);
   };
-  const go = () => {
+  const go = (scope: Wide) => {
     running = true;
-    again = false;
-    void run().then(done, done);
+    void deps.fetch(scope).then(done, done);
   };
-  return () => {
-    if (running) again = true;
-    else go();
+  return {
+    ask(scope) {
+      if (stopped) return;
+      if (!running) {
+        go(scope);
+        return;
+      }
+      next = next === "all" || scope === "all" ? "all" : "workers";
+    },
+    stop() {
+      stopped = true;
+      next = null;
+    },
   };
 }
 
