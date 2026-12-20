@@ -229,6 +229,29 @@ func TestAWorkerReadsAsItsOwner(t *testing.T) {
 		t.Fatalf("a commit of the repository that is no revision: %d bytes, %v", len(pack), err)
 	}
 
+	// A Worker is held to the policy as its owner is: under one that
+	// lets nobody read configuration, it lists, fetches and reports
+	// nothing, and nobody reads what Workers said.
+	strict, err := NewService(f.db.App, noConfigRead{}, f.store, f.signer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := strict.WorkerScopes(ctx, worker); !errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("list under a policy that forbids reading: %v", err)
+	}
+	if pack, err := strict.WorkerPack(ctx, worker, bobOwn.ID, bobSecond.GitCommit); !errors.Is(err, authz.ErrForbidden) || pack != nil {
+		t.Errorf("fetch under a policy that forbids reading: %d bytes, %v", len(pack), err)
+	}
+	if err := strict.ReportWorker(ctx, worker, WorkerState{WorkerID: worker.WorkerID, ScopeID: bobOwn.ID, Status: StateApplied}); !errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("report under a policy that forbids reading: %v", err)
+	}
+	if _, err := strict.WorkerStates(ctx, bob, []tenant.ID{worker.WorkerID}); !errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("states under a policy that forbids reading: %v", err)
+	}
+	if n := f.stateRows(); n != 0 {
+		t.Fatalf("%d states were recorded under a policy that forbids it", n)
+	}
+
 	// A Worker whose owner left the tenant reads nothing more.
 	if err := tenant.RemoveMember(ctx, f.db.App, org, authz.RolePolicy{}, bob.UserID); err != nil {
 		t.Fatal(err)
@@ -599,6 +622,14 @@ func TestStatePoliciesOneByOne(t *testing.T) {
 		t.Fatalf("the row was updated %d times, want the two that were allowed", drift)
 	}
 
+	// The states of the Workers asked for, and of no other.
+	if got := f.states(bob, worker); len(got) != 1 || len(got[worker.WorkerID]) != 2 {
+		t.Fatalf("the states of one Worker: %+v", got)
+	}
+	if got := f.states(bob, worker, second); len(got) != 2 || len(got[second.WorkerID]) != 1 {
+		t.Fatalf("the states of both Workers: %+v", got)
+	}
+
 	// Reading: through the scope, whatever certificate is presented.
 	for name, tt := range map[string]struct {
 		who  tenant.Scope
@@ -615,4 +646,12 @@ func TestStatePoliciesOneByOne(t *testing.T) {
 			t.Errorf("%s: %d rows, want %d", name, got, tt.want)
 		}
 	}
+}
+
+// noConfigRead is the policy of the server with reading configuration
+// taken from every role.
+type noConfigRead struct{ authz.RolePolicy }
+
+func (p noConfigRead) Allow(role string, action authz.Action) bool {
+	return action != authz.ConfigRead && p.RolePolicy.Allow(role, action)
 }
