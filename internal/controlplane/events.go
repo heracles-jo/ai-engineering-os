@@ -95,18 +95,19 @@ func (c *streamCounter) leave(user tenant.ID) {
 // cursor is a place in the events of a tenant: the id of an event on the
 // wire, the value a browser sends back as Last-Event-ID. The tenant is
 // there so that a number of one tenant is never read as a number of
-// another after the session moved; the stream, so that a number of a
-// stream that was made anew is never read as a number of the old one.
+// another after the session moved; the epoch, the name of the run of
+// numbers (events.Position), so that a number of a run that ended is never
+// read as a number of the one that followed it. A tenant that had no event
+// yet has a place too: number zero of the run.
 type cursor struct {
 	tenant tenant.ID
-	stream tenant.ID // zero: the tenant had no event yet
+	epoch  tenant.ID
 	seq    int64
 }
 
-// String spells the cursor "<tenant>:<stream>:<number>", with nothing for
-// the stream when the tenant had no event yet.
+// String spells the cursor "<tenant>:<epoch>:<number>".
 func (c cursor) String() string {
-	return tenant.FormatID(c.tenant) + ":" + tenant.FormatID(c.stream) + ":" + strconv.FormatInt(c.seq, 10)
+	return tenant.FormatID(c.tenant) + ":" + tenant.FormatID(c.epoch) + ":" + strconv.FormatInt(c.seq, 10)
 }
 
 // parseCursor reads a Last-Event-ID. ok is false for anything this server
@@ -121,25 +122,19 @@ func parseCursor(s string) (c cursor, ok bool) {
 		return cursor{}, false
 	}
 	tenantID, okTenant := parseID(parts[0])
-	stream, okStream := tenant.ID{}, parts[1] == ""
-	if !okStream {
-		stream, okStream = parseID(parts[1])
-	}
-	c = cursor{tenant: tenantID, stream: stream, seq: seq}
-	if !okTenant || !okStream || c.String() != s {
+	epoch, okEpoch := parseID(parts[1])
+	c = cursor{tenant: tenantID, epoch: epoch, seq: seq}
+	if !okTenant || !okEpoch || c.String() != s {
 		return cursor{}, false
 	}
 	return c, true
 }
 
 // follows says whether a reader whose last place is c can be told what came
-// after it in the stream at pos. A reader that saw the tenant before its
-// first event follows whatever stream the tenant has now.
+// after it in the stream at pos: the place is of the same run of numbers
+// and not beyond its newest one.
 func (c cursor) follows(pos events.Position) bool {
-	if c.stream == (tenant.ID{}) {
-		return c.seq == 0
-	}
-	return c.stream == pos.Stream && c.seq <= pos.Head
+	return c.epoch == pos.Epoch && c.seq <= pos.Head
 }
 
 // streamEvents serves GET /v1/events: the events of the session's tenant
@@ -187,7 +182,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	at := cursor{tenant: scope.TenantID, stream: pos.Stream, seq: pos.Head}
+	at := cursor{tenant: scope.TenantID, epoch: pos.Epoch, seq: pos.Head}
 	first, reason, resumed := "ready", "", false
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		switch c, ok := parseCursor(last); {
@@ -272,11 +267,14 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 
 	managers := authz.Check(h.policy, principal.Role, authz.WorkerManage) == nil
 	// The session is looked at again, without being used, once in every
-	// keepalive: also while the stream is busy sending, so that a reader
-	// with much to catch up on is not told more than that long after its
-	// session ended, moved to another tenant or changed its role.
+	// keepalive. Nothing starts to be sent on a look older than that:
+	// what was read from the store waits for a new look first, so that a
+	// reader with much to catch up on, or a store that answers slowly, is
+	// not told more after its session ended, moved to another tenant or
+	// changed its role. checked is when the last good look began.
 	checked := time.Now()
 	current := func() bool {
+		began := time.Now()
 		p, err := h.checkSession(ctx, cookie.Value)
 		if err != nil || p.TenantID != scope.TenantID || p.UserID != scope.UserID {
 			if err != nil && !errors.Is(err, identity.ErrUnauthenticated) && ctx.Err() == nil {
@@ -285,7 +283,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		managers = authz.Check(h.policy, p.Role, authz.WorkerManage) == nil
-		checked = time.Now()
+		checked = began
 		return true
 	}
 	tick := time.NewTicker(h.keepalive)
@@ -293,9 +291,6 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	for {
 		// Everything after the cursor, until the store has no more.
 		for {
-			if time.Since(checked) >= h.keepalive && !current() {
-				return
-			}
 			batch, pos, err := h.readEvents(ctx, scope, managers, at.seq)
 			if err != nil {
 				if ctx.Err() == nil {
@@ -303,14 +298,21 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 				}
 				return
 			}
+			if time.Since(checked) >= h.keepalive {
+				was := managers
+				if !current() {
+					return
+				}
+				if managers != was {
+					continue // read for the role the member has now
+				}
+			}
 			out.Reset()
-			renewed := pos.Stream != at.stream && !at.follows(pos)
-			at.stream = pos.Stream
-			if renewed || at.seq < pos.Floor {
-				// What came after the cursor is partly gone, or the stream
-				// was made anew. Nothing of the rest is sent: the reader
-				// starts over from now.
-				at.seq = pos.Head
+			if pos.Epoch != at.epoch || at.seq < pos.Floor {
+				// What came after the cursor is partly gone, or the run
+				// of numbers ended. Nothing of the rest is sent: the
+				// reader starts over from now.
+				at.epoch, at.seq = pos.Epoch, pos.Head
 				control(&out, "resync", at.String(), fmt.Sprintf(`{"reason":%q}`, resyncGap))
 				if err := send(out.Bytes()); err != nil {
 					return

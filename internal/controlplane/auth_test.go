@@ -41,8 +41,10 @@ type fakeIdentity struct {
 	mu     sync.Mutex
 	auths  atomic.Int64
 	checks atomic.Int64
-	// unbounded counts the checks that had no limit of time.
+	// unbounded counts the checks that had no limit of time; longest is
+	// the longest limit one had, in nanoseconds.
 	unbounded atomic.Int64
+	longest   atomic.Int64
 }
 
 // put makes token resolve to p; with ok false it resolves to nothing.
@@ -111,8 +113,10 @@ func (f *fakeIdentity) resolve(token string) (identity.Principal, error) {
 // event stream reads how often the session was looked at without use.
 func (f *fakeIdentity) Check(ctx context.Context, token string) (identity.Principal, error) {
 	f.checks.Add(1)
-	if _, limited := ctx.Deadline(); !limited {
+	if until, limited := ctx.Deadline(); !limited {
 		f.unbounded.Add(1)
+	} else if d := int64(time.Until(until)); d > f.longest.Load() {
+		f.longest.Store(d)
 	}
 	return f.resolve(token)
 }

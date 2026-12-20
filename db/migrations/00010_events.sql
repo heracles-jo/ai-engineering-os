@@ -6,19 +6,27 @@
 -- written with, in the same transaction; nothing is rebuilt from events,
 -- and they are not the audit log.
 
+-- One row for the whole database: the name of this run of event numbers.
+-- Every place a reader is given carries it (the id of a message of GET
+-- /v1/events). When the numbers cannot be trusted to go on from where a
+-- reader left them (this migration taken down and up, a database restored
+-- from a backup: docs/runbooks/RECOVERY.md), the run gets another name,
+-- and a reader that names a place of the run before is told to read the
+-- state again instead of being answered from this one. It is one name for
+-- all tenants, so that it also covers a tenant that had no event yet.
+CREATE TABLE event_epoch (
+  single boolean PRIMARY KEY DEFAULT true CHECK (single),
+  id     uuid NOT NULL DEFAULT gen_random_uuid()
+);
+INSERT INTO event_epoch DEFAULT VALUES;
+
 -- One row per tenant that has had an event: the number of its newest
 -- event, and the number below which events are no longer kept. Writing an
 -- event takes this row's lock until the transaction ends, so the events of
 -- a tenant are numbered in the order they commit and without a gap: a
 -- reader that has seen number n has seen everything up to n.
---
--- id names this run of numbers. A stream that is made anew (this migration
--- taken down and up) or renewed after a restore (docs/runbooks/RECOVERY.md)
--- counts from where it stands with another id, so a reader that names an
--- event of the old run is not answered from the new one.
 CREATE TABLE event_streams (
   tenant_id uuid PRIMARY KEY REFERENCES tenants (id),
-  id        uuid NOT NULL DEFAULT gen_random_uuid(),
   last_seq  bigint NOT NULL DEFAULT 0 CHECK (last_seq >= 0),
   -- Events numbered floor_seq or lower are gone.
   floor_seq bigint NOT NULL DEFAULT 0 CHECK (floor_seq >= 0 AND floor_seq <= last_seq)
@@ -89,6 +97,8 @@ REVOKE ALL ON FUNCTION events_assign() FROM PUBLIC;
 CREATE TRIGGER events_assign BEFORE INSERT ON events
   FOR EACH ROW EXECUTE FUNCTION events_assign();
 
+ALTER TABLE event_epoch   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE event_epoch   FORCE ROW LEVEL SECURITY;
 ALTER TABLE event_streams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE event_streams FORCE ROW LEVEL SECURITY;
 ALTER TABLE events        ENABLE ROW LEVEL SECURITY;
@@ -102,6 +112,13 @@ CREATE POLICY event_streams_assign ON event_streams FOR ALL TO CURRENT_USER
   USING (current_setting('app.events_assign', true) = 'on')
   WITH CHECK (current_setting('app.events_assign', true) = 'on');
 CREATE POLICY events_assign ON events FOR ALL TO CURRENT_USER
+  USING (current_setting('app.events_assign', true) = 'on')
+  WITH CHECK (current_setting('app.events_assign', true) = 'on');
+
+-- The name of the run is no tenant's and says nothing of any: whoever may
+-- read events reads it. The owner renews it by hand, under the setting.
+CREATE POLICY event_epoch_select ON event_epoch FOR SELECT USING (true);
+CREATE POLICY event_epoch_assign ON event_epoch FOR ALL TO CURRENT_USER
   USING (current_setting('app.events_assign', true) = 'on')
   WITH CHECK (current_setting('app.events_assign', true) = 'on');
 
@@ -140,10 +157,11 @@ CREATE POLICY events_insert ON events FOR INSERT WITH CHECK (
 
 -- Least privilege: events are added and never changed or removed by the
 -- application, and it does not choose their number, id or time.
-GRANT SELECT ON event_streams, events TO aeos_app;
+GRANT SELECT ON event_epoch, event_streams, events TO aeos_app;
 GRANT INSERT (tenant_id, type, aggregate_id, audience, audience_user_id, trace_id, data) ON events TO aeos_app;
 
 -- +goose Down
 DROP TABLE events;
 DROP FUNCTION events_assign();
 DROP TABLE event_streams;
+DROP TABLE event_epoch;

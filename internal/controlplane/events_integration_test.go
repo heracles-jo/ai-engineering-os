@@ -119,9 +119,9 @@ func (f *feed) next() message {
 	}
 }
 
-// place splits the id of a message into its tenant, its stream and its
-// number.
-func place(id string) (tenantID, stream, seq string) {
+// place splits the id of a message into its tenant, the name of the run of
+// numbers and its number.
+func place(id string) (tenantID, epoch, seq string) {
 	parts := strings.Split(id, ":")
 	if len(parts) != 3 {
 		return "", "", ""
@@ -129,17 +129,17 @@ func place(id string) (tenantID, stream, seq string) {
 	return parts[0], parts[1], parts[2]
 }
 
-// at says whether the id of a message is the place seq in a stream of the
-// tenant that has had an event.
+// at says whether the id of a message is the place seq in the stream of
+// the tenant.
 func at(id, tenantID string, seq int) bool {
-	gotTenant, stream, number := place(id)
-	return gotTenant == tenantID && stream != "" && number == strings.TrimSpace(jsonNumber(seq))
+	gotTenant, epoch, number := place(id)
+	return gotTenant == tenantID && epoch != "" && number == strings.TrimSpace(jsonNumber(seq))
 }
 
 // elsewhere is the id with another number: a place in the same stream.
 func elsewhere(id string, seq int) string {
-	tenantID, stream, _ := place(id)
-	return tenantID + ":" + stream + ":" + strings.TrimSpace(jsonNumber(seq))
+	tenantID, epoch, _ := place(id)
+	return tenantID + ":" + epoch + ":" + strings.TrimSpace(jsonNumber(seq))
 }
 
 // event returns the next event of the tenant and checks what every
@@ -296,11 +296,15 @@ func TestEventsOverHTTP(t *testing.T) {
 
 	// --- live: an event arrives as its change commits ---------------------
 	aliceFeed, bobFeed := alice.events(live.URL, ""), bob.events(live.URL, "")
-	// A tenant that never had an event has no stream to name yet.
-	if m := aliceFeed.next(); m.event != "ready" || m.id != personalID+"::0" || m.data["resumed"] != false {
-		t.Fatalf("alice's stream starts with %+v", m)
+	// A tenant that never had an event has a place too: the start of the
+	// run of numbers, which has one name for every tenant.
+	ready := aliceFeed.next()
+	_, epoch, _ := place(ready.id)
+	start := func(tenantID string) string { return tenantID + ":" + epoch + ":0" }
+	if ready.event != "ready" || epoch == "" || ready.id != start(personalID) || ready.data["resumed"] != false {
+		t.Fatalf("alice's stream starts with %+v", ready)
 	}
-	if m := bobFeed.next(); m.event != "ready" || m.id != bobPersonal+"::0" {
+	if m := bobFeed.next(); m.event != "ready" || m.id != start(bobPersonal) {
 		t.Fatalf("bob's stream starts with %+v", m)
 	}
 	laptop := alice.enroll("laptop")
@@ -339,7 +343,7 @@ func TestEventsOverHTTP(t *testing.T) {
 	fourth := again.event(personalID, events.WorkerEnrolled, 4).id
 	again.close()
 	// One that was away since before the first event is told all of it.
-	whole := alice.events(live.URL, personalID+"::0")
+	whole := alice.events(live.URL, start(personalID))
 	if m := whole.next(); m.event != "ready" || m.data["resumed"] != true {
 		t.Fatalf("from before the first event: %+v", m)
 	}
@@ -347,12 +351,14 @@ func TestEventsOverHTTP(t *testing.T) {
 		whole.event(personalID, kind, seq+1)
 	}
 	whole.close()
-	// A place this server never gave out, a place in no stream, a place
-	// in the form of an earlier version, and the place of another tenant:
-	// told to read the state again, and nothing is replayed.
+	// A place this server never gave out, a place in no run, a place in
+	// the form of an earlier version, a place and the start of a run that
+	// is not this one, and the place of another tenant: told to read the
+	// state again, and nothing is replayed.
 	for last, reason := range map[string]string{
-		elsewhere(first, 99): "unknown", personalID + "::2": "unknown", personalID + ":2": "unknown",
-		personalID + ":" + bobPersonal + ":2": "unknown", bobPersonal + "::0": "scope", "nonsense": "unknown",
+		elsewhere(first, 99): "unknown", personalID + "::2": "unknown", personalID + "::0": "unknown", personalID + ":2": "unknown",
+		personalID + ":" + bobPersonal + ":2": "unknown", personalID + ":" + bobPersonal + ":0": "unknown",
+		start(bobPersonal): "scope", "nonsense": "unknown",
 	} {
 		f := alice.events(live.URL, last)
 		if m := f.next(); m.event != "resync" || m.id != fourth || m.data["reason"] != reason {
@@ -363,7 +369,7 @@ func TestEventsOverHTTP(t *testing.T) {
 	}
 	// Bob cannot resume in alice's stream by naming her tenant.
 	f := bob.events(live.URL, first)
-	if m := f.next(); m.event != "resync" || m.id != bobPersonal+"::0" || m.data["reason"] != "scope" {
+	if m := f.next(); m.event != "resync" || m.id != start(bobPersonal) || m.data["reason"] != "scope" {
 		t.Fatalf("bob naming alice's tenant: %+v", m)
 	}
 	f.quiet(200 * time.Millisecond)
@@ -389,7 +395,7 @@ func TestEventsOverHTTP(t *testing.T) {
 	}
 	ownerFeed, bobFeed, carolFeed := alice.events(live.URL, ""), bob.events(live.URL, ""), carol.events(live.URL, "")
 	for who, f := range map[string]*feed{"alice": ownerFeed, "bob": bobFeed, "carol": carolFeed} {
-		if m := f.next(); m.event != "ready" || m.id != orgID+"::0" {
+		if m := f.next(); m.event != "ready" || m.id != start(orgID) {
 			t.Fatalf("%s's stream in the organization starts with %+v", who, m)
 		}
 	}
@@ -404,7 +410,7 @@ func TestEventsOverHTTP(t *testing.T) {
 	bobFeed.close()
 	carolFeed.close()
 	// Carol comes back later and asks for everything: still nothing.
-	f = carol.events(live.URL, orgID+"::0")
+	f = carol.events(live.URL, start(orgID))
 	if m := f.next(); m.event != "ready" || m.data["resumed"] != true {
 		t.Fatalf("carol resuming: %+v", m)
 	}
@@ -475,7 +481,7 @@ func TestEventsOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	removed.ended("when its member was removed")
-	if f := bob.events(ticking.URL, orgID+"::0"); f.status != http.StatusUnauthorized {
+	if f := bob.events(ticking.URL, start(orgID)); f.status != http.StatusUnauthorized {
 		t.Fatalf("a stream of a removed member: status %d", f.status)
 	}
 
@@ -501,31 +507,42 @@ func TestEventsOverHTTP(t *testing.T) {
 	}
 	moved.close()
 
-	// The streams are renewed, as the runbook says to after a restore: the
-	// numbers go on, and a place in the run before is no place in this
-	// one. A browser that is connected is told to read the state again,
-	// and so is one that comes back with what it last saw.
+	// The run of numbers is renamed, as the runbook says to after a
+	// restore: the numbers go on, and a place in the run before is no
+	// place in this one. A browser that is connected is told to read the
+	// state again, and so is one that comes back with what it last saw:
+	// also one whose tenant never had an event, which may have read state
+	// that the restore took away.
+	carolPersonal := tenant.FormatID(carolScope.TenantID)
+	carol.want(http.MethodPost, "/v1/auth/login", `{"loginName":"carol","passphrase":"`+passphrase+`"}`, http.StatusOK, "")
+	carol.want(http.MethodPut, "/v1/session/tenant/"+carolPersonal, "", http.StatusOK, "")
+	none := carol.events(live.URL, "")
+	if m := none.next(); m.event != "ready" || m.id != start(carolPersonal) {
+		t.Fatalf("carol's stream before the renaming: %+v", m)
+	}
+	none.close()
 	open := alice.events(ticking.URL, "")
 	if m := open.next(); m.event != "ready" || m.id != fourth {
-		t.Fatalf("alice's stream before the renewal: %+v", m)
+		t.Fatalf("alice's stream before the renaming: %+v", m)
 	}
-	err = eventstest.AllRows(ctx, db.Owner, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE event_streams SET id = gen_random_uuid()`)
-		return err
-	})
-	if err != nil {
-		t.Fatalf("renew the streams: %v", err)
+	if err := eventstest.RenewEpoch(ctx, db.Owner); err != nil {
+		t.Fatalf("rename the run: %v", err)
 	}
 	renewed := open.next()
-	if _, stream, _ := place(fourth); renewed.event != "resync" || renewed.data["reason"] != "gap" ||
-		!at(renewed.id, personalID, 4) || strings.Contains(renewed.id, stream) {
-		t.Fatalf("a stream that was open across the renewal: %+v", renewed)
+	_, after, _ := place(renewed.id)
+	if renewed.event != "resync" || renewed.data["reason"] != "gap" || !at(renewed.id, personalID, 4) || after == epoch {
+		t.Fatalf("a stream that was open across the renaming: %+v", renewed)
 	}
 	open.close()
 	back := alice.events(live.URL, fourth)
 	if m := back.next(); m.event != "resync" || m.data["reason"] != "unknown" || m.id != renewed.id {
 		t.Fatalf("back with a place of the run before: %+v", m)
 	}
+	none = carol.events(live.URL, start(carolPersonal))
+	if m := none.next(); m.event != "resync" || m.data["reason"] != "unknown" || m.id != carolPersonal+":"+after+":0" {
+		t.Fatalf("back with the start of the run before, in a tenant without events: %+v", m)
+	}
+	none.close()
 	back.quiet(100 * time.Millisecond)
 	alice.enroll("phone")
 	back.event(personalID, events.WorkerEnrolled, 5)

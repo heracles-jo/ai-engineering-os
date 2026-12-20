@@ -51,7 +51,10 @@ const SchemaVersion = 1
 
 // MaxDataBytes bounds the data of one event, as compact JSON. The bound of
 // the database is wider (migration 00010): it measures jsonb as text, which
-// is longer than the compact form, so what passes here passes there.
+// is longer than the compact form. Ids, counts and short words, which is
+// what events carry, pass there when they pass here; data that the database
+// spells much longer (a number written with a large exponent) is refused
+// there, and the transaction with it.
 const MaxDataBytes = 2048
 
 const (
@@ -110,9 +113,10 @@ func WithTraceID(ctx context.Context, id string) context.Context {
 // tenant, or the certificate of the Worker that connected or disconnected
 // (migration 00010).
 //
-// Emit takes the lock of the tenant's stream until tx ends. Call it after
-// the other writes of the transaction, so that two transactions never wait
-// for each other with this lock held.
+// Emit takes the lock of the tenant's stream until tx ends. A transaction
+// takes no lock on a row after it: what follows an Emit only reads, or
+// writes a row no other transaction waits for (ADR-019 decision 2), so
+// that two transactions never wait for each other with this lock held.
 func Emit(ctx context.Context, tx pgx.Tx, tenantID tenant.ID, e Event) error {
 	if !known(e.Type) {
 		return fmt.Errorf("events: unknown type %q", e.Type)
@@ -190,10 +194,11 @@ func (s Stored) Envelope() ([]byte, error) {
 
 // Position is where the stream of a tenant stands.
 type Position struct {
-	// Stream names the run of numbers Head and Floor are of. It changes
-	// when the stream is made anew: a number of another run says nothing
-	// about this one. Zero: the tenant never had an event.
-	Stream tenant.ID
+	// Epoch names the run of numbers Head and Floor are of: one name for
+	// every tenant of the database. It changes when the numbers cannot be
+	// trusted to go on from where a reader left them (migration 00010): a
+	// number of another run says nothing about this one.
+	Epoch tenant.ID
 	// Head is the number of the newest event. Zero: there was none yet.
 	Head int64
 	// Floor is the highest number that is no longer kept. A reader whose
@@ -234,24 +239,27 @@ func (s *Store) Read(ctx context.Context, scope tenant.Scope, managers bool, aft
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		out, pos = nil, Position{}
 		rows, err := tx.Query(ctx,
-			`SELECT s.id, s.last_seq, s.floor_seq, e.seq, e.id, e.type, e.aggregate_id, e.trace_id, e.occurred_at, e.data
-			 FROM event_streams s
+			`SELECT p.id, COALESCE(s.last_seq, 0), COALESCE(s.floor_seq, 0),
+			        e.seq, e.id, e.type, e.aggregate_id, e.trace_id, e.occurred_at, e.data
+			 FROM event_epoch p
+			 LEFT JOIN event_streams s ON s.tenant_id = $1
 			 LEFT JOIN events e ON e.tenant_id = s.tenant_id AND e.seq > $2 AND e.seq <= s.last_seq
 			   AND (e.audience = 'members' OR e.audience_user_id = $3 OR (e.audience = 'user_and_managers' AND $4))
-			 WHERE s.tenant_id = $1
 			 ORDER BY e.seq LIMIT $5`,
 			scope.TenantID, after, scope.UserID, managers, limit)
 		if err != nil {
 			return fmt.Errorf("events: read: %w", err)
 		}
 		defer rows.Close()
+		named := false
 		for rows.Next() {
+			named = true
 			var seq *int64
 			var id *tenant.ID
 			var typ, aggregate, trace *string
 			var at *time.Time
 			var data []byte
-			if err := rows.Scan(&pos.Stream, &pos.Head, &pos.Floor, &seq, &id, &typ, &aggregate, &trace, &at, &data); err != nil {
+			if err := rows.Scan(&pos.Epoch, &pos.Head, &pos.Floor, &seq, &id, &typ, &aggregate, &trace, &at, &data); err != nil {
 				return fmt.Errorf("events: read: %w", err)
 			}
 			if seq == nil {
@@ -262,7 +270,13 @@ func (s *Store) Read(ctx context.Context, scope tenant.Scope, managers bool, aft
 				TraceID: *trace, OccurredAt: *at, Data: json.RawMessage(data),
 			})
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if !named {
+			return errNoEpoch
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, Position{}, err
@@ -270,16 +284,22 @@ func (s *Store) Read(ctx context.Context, scope tenant.Scope, managers bool, aft
 	return out, pos, nil
 }
 
+// errNoEpoch: the run of numbers has no name (the row of migration 00010 is
+// gone). No place can be told then, so nothing is.
+var errNoEpoch = errors.New("events: the run of event numbers has no name")
+
 // Position returns where the stream of the tenant of scope stands. A
-// tenant that never had an event stands at zero.
+// tenant that never had an event stands at zero of the run.
 func (s *Store) Position(ctx context.Context, scope tenant.Scope) (Position, error) {
 	var pos Position
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		pos = Position{}
-		err := tx.QueryRow(ctx, `SELECT id, last_seq, floor_seq FROM event_streams WHERE tenant_id = $1`, scope.TenantID).
-			Scan(&pos.Stream, &pos.Head, &pos.Floor)
+		err := tx.QueryRow(ctx,
+			`SELECT p.id, COALESCE(s.last_seq, 0), COALESCE(s.floor_seq, 0)
+			 FROM event_epoch p LEFT JOIN event_streams s ON s.tenant_id = $1`, scope.TenantID).
+			Scan(&pos.Epoch, &pos.Head, &pos.Floor)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+			return errNoEpoch
 		}
 		return err
 	})

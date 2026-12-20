@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -246,6 +247,11 @@ func TestASessionIsNotOpenedAcrossARevocation(t *testing.T) {
 	// What Service.Revoke writes, by hand, so that it can be held before
 	// it commits.
 	held, commit, revoked := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	// The revocation is let go however the test ends: a transaction left
+	// waiting would keep its connection, and the pool from closing.
+	var let sync.Once
+	release := func() { let.Do(func() { close(commit) }) }
+	t.Cleanup(release)
 	go func() {
 		first := true
 		revoked <- tenant.InScope(ctx, f.db.App, org, func(tx pgx.Tx) error {
@@ -283,7 +289,7 @@ func TestASessionIsNotOpenedAcrossARevocation(t *testing.T) {
 	}()
 	// The session has written its row and waits to tell of it.
 	eventstest.Waiting(t, f.db.Owner, 1)
-	close(commit)
+	release()
 	if err := <-revoked; err != nil {
 		t.Fatalf("the revocation: %v", err)
 	}

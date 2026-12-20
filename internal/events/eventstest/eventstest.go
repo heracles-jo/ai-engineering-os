@@ -4,6 +4,7 @@ package eventstest
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -26,6 +27,19 @@ func AllRows(ctx context.Context, owner *pgxpool.Pool, fn func(tx pgx.Tx) error)
 			return err
 		}
 		return fn(tx)
+	})
+}
+
+// RenewEpoch gives the run of event numbers another name, with the
+// statement docs/runbooks/RECOVERY.md says to run after a restore. owner
+// must be a pool of the role that owns the tables.
+func RenewEpoch(ctx context.Context, owner *pgxpool.Pool) error {
+	return AllRows(ctx, owner, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE event_epoch SET id = gen_random_uuid()`)
+		if err == nil && tag.RowsAffected() != 1 {
+			err = fmt.Errorf("the run of numbers was renamed in %d rows, want 1", tag.RowsAffected())
+		}
+		return err
 	})
 }
 

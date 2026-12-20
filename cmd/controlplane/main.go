@@ -546,6 +546,12 @@ func serve(ctx context.Context, o serveOptions) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := servers[0].Shutdown(shutdownCtx); err != nil {
+		// What did not end in time is cut off. A request that waits on
+		// the database (a stream of events that is still being let in,
+		// like any other) ends with its connection; left alone it would
+		// keep its database connection, and the pool, which is closed
+		// next, would wait for it without end.
+		_ = servers[0].Close()
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {

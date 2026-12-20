@@ -118,10 +118,10 @@ func published(scope tenant.ID, to events.Audience, n int) events.Event {
 	return events.Event{Type: events.ConfigPublished, AggregateID: events.ConfigScope(scope), Audience: to, Data: map[string]any{"n": n}}
 }
 
-// stands says whether pos is of a stream that exists and stands at head
+// stands says whether pos is of a run that has a name and stands at head
 // and floor.
 func stands(pos events.Position, head, floor int64) bool {
-	return pos.Stream != (tenant.ID{}) && pos.Head == head && pos.Floor == floor
+	return pos.Epoch != (tenant.ID{}) && pos.Head == head && pos.Floor == floor
 }
 
 func types(got []events.Stored) string {
@@ -154,11 +154,13 @@ func TestEventsAreNumberedPerTenant(t *testing.T) {
 	alice, bob := f.user("alice"), f.user("bob")
 	scopeID := tenant.ID{0x5c}
 
-	if got, pos := f.read(alice, true, 0); len(got) != 0 || pos != (events.Position{}) {
-		t.Fatalf("a tenant without events: %v, %+v", got, pos)
+	// A tenant without events stands at the start of the run.
+	got, start := f.read(alice, true, 0)
+	if len(got) != 0 || !stands(start, 0, 0) {
+		t.Fatalf("a tenant without events: %v, %+v", got, start)
 	}
-	if pos, err := f.store.Position(ctx, alice); err != nil || pos != (events.Position{}) {
-		t.Fatalf("Position of a tenant without events: %+v, %v", pos, err)
+	if pos, err := f.store.Position(ctx, alice); err != nil || pos != start {
+		t.Fatalf("Position of a tenant without events: %+v, %v, Read said %+v", pos, err, start)
 	}
 
 	before := time.Now().Add(-time.Second)
@@ -609,13 +611,14 @@ func TestTheDatabaseGuardsEvents(t *testing.T) {
 	}
 }
 
-// The numbers of a stream are of one run, and the run has an id: a reader
-// that names an event of a run that is over is not answered from the next
-// one. The id stays while the stream counts on, differs between tenants,
-// and changes when the stream is renewed (docs/runbooks/RECOVERY.md).
-func TestAStreamHasAnID(t *testing.T) {
+// The numbers of events are of one run, and the run has a name: a reader
+// that names a place of a run that is over is not answered from the next
+// one. The name is one for every tenant, also one that had no event yet;
+// it stays while the streams count on, and changes when the owner renames
+// the run (docs/runbooks/RECOVERY.md).
+func TestTheRunOfNumbersHasAName(t *testing.T) {
 	f := setup(t)
-	alice, bob := f.user("alice"), f.user("bob")
+	alice, bob, carol := f.user("alice"), f.user("bob"), f.user("carol")
 	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 1))
 	f.emit(bob, published(tenant.ID{1}, events.ToMembers(), 1))
 	first, err := f.store.Position(ctx, alice)
@@ -624,35 +627,86 @@ func TestAStreamHasAnID(t *testing.T) {
 	}
 	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 2))
 	_, read := f.read(alice, true, 0)
-	if pos, _ := f.store.Position(ctx, alice); pos.Stream != first.Stream || read != pos || !stands(pos, 2, 0) {
+	if pos, _ := f.store.Position(ctx, alice); pos.Epoch != first.Epoch || read != pos || !stands(pos, 2, 0) {
 		t.Fatalf("after the second event: Position %+v, Read %+v, first %+v", pos, read, first)
 	}
-	if other, _ := f.store.Position(ctx, bob); other.Stream == first.Stream || !stands(other, 1, 0) {
-		t.Fatalf("another tenant's stream: %+v, alice's %+v", other, first)
+	// One name for every tenant, with events or without.
+	if other, _ := f.store.Position(ctx, bob); other.Epoch != first.Epoch || !stands(other, 1, 0) {
+		t.Fatalf("another tenant: %+v, alice's %+v", other, first)
+	}
+	if none, _ := f.store.Position(ctx, carol); none.Epoch != first.Epoch || !stands(none, 0, 0) {
+		t.Fatalf("a tenant without events: %+v, alice's %+v", none, first)
 	}
 
+	// The owner does not rename the run by accident: without the setting
+	// the statement changes nothing.
+	if _, err := f.db.Owner.Exec(ctx, `UPDATE event_epoch SET id = gen_random_uuid()`); err != nil {
+		t.Fatalf("the statement without the setting: %v", err)
+	}
+	if pos, _ := f.store.Position(ctx, alice); pos != read {
+		t.Fatalf("the run was renamed without the setting: %+v, before %+v", pos, read)
+	}
 	// What the runbook says to run after a restore, as the owner.
+	if err := eventstest.RenewEpoch(ctx, f.db.Owner); err != nil {
+		t.Fatalf("rename the run: %v", err)
+	}
+	renewed, _ := f.store.Position(ctx, alice)
+	if renewed.Epoch == first.Epoch || !stands(renewed, 2, 0) {
+		t.Fatalf("the renamed run: %+v, before %+v", renewed, first)
+	}
+	// Also for the tenant that had no event: its start is another place.
+	if none, _ := f.store.Position(ctx, carol); none.Epoch != renewed.Epoch || !stands(none, 0, 0) {
+		t.Fatalf("a tenant without events after the renaming: %+v, alice's %+v", none, renewed)
+	}
+	// The numbers count on from where they stood.
+	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 3))
+	if pos, _ := f.store.Position(ctx, alice); pos.Epoch != renewed.Epoch || !stands(pos, 3, 0) {
+		t.Fatalf("after an event in the renamed run: %+v", pos)
+	}
+
+	// The run has one name: a second row is refused.
 	err = eventstest.AllRows(ctx, f.db.Owner, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE event_streams SET id = gen_random_uuid()`)
+		_, err := tx.Exec(ctx, `INSERT INTO event_epoch (single) VALUES (true)`)
+		return err
+	})
+	wantSQL(t, "a second name", err, "23505")
+	err = eventstest.AllRows(ctx, f.db.Owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO event_epoch (single) VALUES (false)`)
+		return err
+	})
+	wantSQL(t, "a row that is not the one", err, "23514")
+	// The application reads the name and cannot change it, with the
+	// setting or without.
+	for _, setting := range []string{"off", "on"} {
+		refused := tenant.InScope(ctx, f.db.App, alice, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.events_assign', $1, true)`, setting); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `UPDATE event_epoch SET id = gen_random_uuid()`)
+			return err
+		})
+		wantSQL(t, "renaming the run as the application, setting "+setting, refused, insufficientPrivilege)
+	}
+}
+
+// A database whose run has no name tells no place.
+func TestWithoutANameNoPlaceIsTold(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 1))
+	err := eventstest.AllRows(ctx, f.db.Owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM event_epoch`)
 		return err
 	})
 	if err != nil {
-		t.Fatalf("renew the streams: %v", err)
+		t.Fatalf("remove the name: %v", err)
 	}
-	renewed, _ := f.store.Position(ctx, alice)
-	if renewed.Stream == first.Stream || !stands(renewed, 2, 0) {
-		t.Fatalf("the renewed stream: %+v, before %+v", renewed, first)
+	if pos, err := f.store.Position(ctx, alice); err == nil {
+		t.Fatalf("Position without a name: %+v", pos)
 	}
-	if other, _ := f.store.Position(ctx, bob); other.Stream == renewed.Stream {
-		t.Fatalf("two streams were given one id: %+v", other)
+	if got, pos, err := f.store.Read(ctx, alice, true, 0, 10); err == nil {
+		t.Fatalf("Read without a name: %v, %+v", got, pos)
 	}
-	// It counts on from where it stood.
-	f.emit(alice, published(tenant.ID{1}, events.ToMembers(), 3))
-	if pos, _ := f.store.Position(ctx, alice); pos.Stream != renewed.Stream || !stands(pos, 3, 0) {
-		t.Fatalf("after an event in the renewed stream: %+v", pos)
-	}
-	// The application cannot renew a stream.
-	wantSQL(t, "renewing a stream", f.exec(alice, `UPDATE event_streams SET id = gen_random_uuid() WHERE tenant_id = $1`, alice.TenantID), insufficientPrivilege)
 }
 
 // AT-023: the newest 1000 events of a tenant are kept. A reader that was
