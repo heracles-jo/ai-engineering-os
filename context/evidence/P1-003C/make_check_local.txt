@@ -20,30 +20,30 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
 ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
-go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=cb3545a' -o bin/ ./cmd/...
-GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=cb3545a' -o bin/linux-amd64/ ./cmd/...
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d59c84d' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d59c84d' -o bin/linux-amd64/ ./cmd/...
 cd web && pnpm install --frozen-lockfile
 
 ✓ Lockfile passes supply-chain policies
 · Lockfile is up to date, resolution step is skipped
 
-Done in 18ms using pnpm v12.30.1
+Done in 39ms using pnpm v12.30.1
 cd web && pnpm lint
 $ eslint
 cd web && pnpm build
 $ next build
 ▲ Next.js 16.5.3 (Turbopack)
-✓ Running next.config.ts took 20ms
+✓ Running next.config.ts took 80ms
 - Cache Components enabled
 - Partial Prefetching enabled
 
   Creating an optimized production build ...
-✓ Compiled successfully in 78ms
+✓ Compiled successfully in 160ms
   Running TypeScript ...
-  Finished TypeScript in 664ms ...
+  Finished TypeScript in 749ms ...
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 72ms
+✓ Generating static pages using 4 workers (3/3) in 77ms
   Finalizing page optimization ...
 
 Route (app)

@@ -5,7 +5,7 @@
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
-- **P1-003C** (설정 rollback): **IN_REVIEW.** branch `agent/P1-003C-1`, worktree `.claude/worktrees/P1-003C-1`, base `464bedd`. [ADR-017](../docs/adr/ADR-017.md)은 **제안**이다: 사용자의 승인을 기다린다. **merge는 사용자의 명시 승인 뒤에만 한다**(CI가 통과해도).
+- **P1-003C** (설정 rollback): **IN_REVIEW.** branch `agent/P1-003C-1`, worktree `.claude/worktrees/P1-003C-1`, base `464bedd`, PR [#17](https://github.com/heracles-jo/ai-engineering-os/pull/17). [ADR-017](../docs/adr/ADR-017.md)은 **제안**이다: 사용자의 승인을 기다린다. **merge는 사용자의 명시 승인 뒤에만 한다**(CI가 통과해도).
 - 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
 - 사용자 결정 (2026-12-20, P1-003): task를 둘로 나눈다, 동기화 대상은 Worker 전용 directory만(실제 Runtime 설정은 P2), 게시는 개인 scope는 자동·공용 scope는 로그인으로만, Worker PC에 git이 필요하다.
@@ -26,7 +26,7 @@
   - 변형 검사: DB 없이 46개 모두 검출, PostgreSQL 24개 중 23개 검출(남은 하나는 아래 "실패한 것").
   - 실제 binary smoke: exit 0. Worker 둘이 개인 scope의 revision 9개를 거친다: REST의 rollback, PC의 `rollback --to`, 같은 key의 재전송, 거절 아홉 가지, 올리지 않은 변경이 있는 PC(지워지지 않고 다음 revision으로), 같은 파일을 고친 PC(충돌), 공용 scope의 rollback, 새 PC. 저장소에 두 번 저장된 object 0.
   - Linux container(Debian 13, git 2.47.3, uid 1000)에서 test binary 11묶음: 통과.
-  - PR의 CI: PR을 연 뒤 다음 commit에서 적는다
+  - PR의 CI: run 50604055619(`d59c84d`): Linux amd64·macOS arm64 모두 success. 그 뒤의 commit은 이 기록만 바꾼다.
 - 찾은 결함: 같은 세션의 reviewer agent에게 한 번 읽혔다. **독립 검토가 아니다.** 11건(high 없음, medium 3, low 8). 고친 것: rollback마다 되살리는 파일이 저장소에 한 벌 더 쓰이던 것(재서 확인: 첫 smoke의 저장소에서 blob 13종 중 11종이 중복. 고친 뒤 0), rollback이 이기는 경우를 돌리지 않던 동시성 test, 쓸 수 없는 key의 요청도 검사를 돌리던 것, replay로 답한 요청의 commit이 staging에 남던 것, 저장소의 고장을 내용 거부로 답하던 것, 명령 출력의 test. 고치지 않고 적은 것: `PolicyVersion`을 올리면 그 전 revision 전부가 rollback 대상에서 빠진다(ADR-017 한계 2번), 같은 초의 같은 rollback 둘이 staging의 한 자리를 같이 쓴다(9번), gateway의 2분 한도(12번), client가 서버와 같은 author의 commit을 올릴 수 있다(결정 1).
 - **승인받을 것** (ADR-017 "승인받는 것" 9개): rollback이 새 revision이고 서버가 commit을 만드는 것, scope 전체만 되돌리고 미리 보는 길이 없는 것, **지금의 검사에 걸리는 옛 revision은 되돌릴 수 없고 `PolicyVersion`을 올리면 그 전 revision 전부가 그렇게 되는 것**, **Worker의 인증서가 주인의 개인 scope를 되돌릴 수 있는 것**, `history`·`rollback` 명령이 Control Plane에 직접 연결하는 것, 올리지 않은 변경이 있는 PC에서 rollback이 그 변경을 지우지 않는 것, 감사 기록이 `config.rolled_back` 하나인 것, **`Promote`의 변경이 올리기의 길에도 적용되는 것**, 한계 17개(특히 3·7·9·12번).
 - 미검증: **실제 두 PC**, D24를 실제 gitleaks로(규칙을 바꿀 수 있는 가짜 scanner로만 보였다), `PolicyVersion`이 바뀐 뒤의 rollback, 검사 자리가 2분 넘게 밀릴 때, migration 00009를 되돌린 schema, 큰 revision·긴 이력, Linux host의 실제 binary, Windows, 독립 검토. 리뷰 뒤에 고친 code는 다시 읽히지 않았다.

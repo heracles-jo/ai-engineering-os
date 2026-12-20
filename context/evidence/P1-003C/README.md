@@ -33,7 +33,7 @@
 | 실제 binary smoke (Control Plane 1, Worker 2 + 새 PC 1, PostgreSQL) | exit 0: 기다린 조건이 모두 시한 안에 찼다 | [smoke_local.txt](smoke_local.txt) |
 | Linux container에서 test binary | 11개 묶음 모두 exit 0 | [linux_container.txt](linux_container.txt) |
 | `gitleaks git`(이 branch의 commit), `gitleaks dir context/evidence/P1-003C` | 0건 | 아래 "gitleaks" |
-| PR의 CI | PR을 연 뒤 다음 commit에서 적는다 | - |
+| PR의 CI ([#17](https://github.com/heracles-jo/ai-engineering-os/pull/17)) | run 50604055619(`d59c84d`): Linux amd64·macOS arm64 모두 success. 그 뒤의 commit은 이 기록만 바꾼다 | - |
 
 ### reviewer agent가 낸 결함과 처리
 같은 세션이 띄운 agent가 `464bedd..6b7db3b`를 읽고 냈다(단위 test와 build는 돌렸고 통합 test는 돌리지 않았다). **독립 리뷰가 아니다.** high는 없었다: "rollback은 같은 호출자의 게시가 할 수 없는 일을 하지 못한다"가 결론이었다.
