@@ -21,8 +21,15 @@ What it shows, and what it does not:
 * A pull request that was closed without merging is CLOSED_UNRESOLVED until
   context/audits/CLOSED_UNMERGED.json records, for that head commit, what
   became of it.
-* For an open pull request it prints the check runs of the head commit. It
-  does not know about reviews or approvals: those are in the task records.
+* A pull request that GitHub shows as merged, but into another branch than
+  main, did not reach main by that merge: it is NOT_VERIFIED until the same
+  file records which pull request brought its change to main (then
+  MERGED_ELSEWHERE_REPLACED) or that it was given up.
+* For an open pull request it prints what GitHub says about merging it
+  (dirty: it conflicts with its base) and the check runs of the head commit,
+  and says so when its base is not main: merging such a pull request does not
+  reach main, and deleting its base branch closes it. It does not know about
+  reviews or approvals: those are in the task records.
 
 It reads `gh api` and git and writes no file, ref, object or setting.
 origin/main is refs/remotes/origin/main, resolved once. It runs
@@ -166,6 +173,12 @@ def check_runs(sha):
     return ', '.join(sorted(out.decode().splitlines())) or 'no check runs'
 
 
+def merge_state(number):
+    """What GitHub says about merging an open pull request into its base: clean, dirty (it conflicts), blocked, ..."""
+    _, out = run('gh', 'api', f'repos/{{owner}}/{{repo}}/pulls/{number}', '--jq', '.mergeable_state // "unknown"')
+    return out.decode().strip() or 'unknown'
+
+
 def validate(prs):
     """Refuse a listing that is not what the GitHub API gives for pull requests."""
     if not isinstance(prs, list):
@@ -229,7 +242,7 @@ def worktrees():
     return found
 
 
-def audit(prs, acks, out=print, checks=None):
+def audit(prs, acks, out=print, checks=None, mergeable=None):
     validate(prs)
     if not isinstance(acks, dict):
         raise Failed('CLOSED_UNMERGED.json is not an object')
@@ -250,6 +263,8 @@ def audit(prs, acks, out=print, checks=None):
             why = 'merge commit is not in this clone'
         elif not is_ancestor(merge, tip):
             why = 'merge commit is not an ancestor of origin/main'
+            if p['base'] != 'main':
+                why = f"it was merged into {p['base']}, not into main, and its merge commit is not an ancestor of origin/main"
         elif merge not in line_of_main:
             why = 'merge commit is not on the first-parent history of origin/main'
         elif not exists(head):
@@ -257,15 +272,27 @@ def audit(prs, acks, out=print, checks=None):
         elif not same_change(merge, head):
             why = 'the merge commit does not replace exactly what the head commit replaces'
         verdict[p['number']] = 'NOT_VERIFIED: ' + why if why else 'MERGED_INTO_MAIN'
-    closed = set()
+    closed, stacked = set(), {}
     for p in prs:
         n, head = p['number'], p['head_sha']
         line = f"#{n} {p['head']} -> {p['base']} head {head[:7]} "
         if p['merged_at']:
             line += f"merge {str(p['merge'])[:7]} {verdict[n]}"
-            problems += verdict[n] != 'MERGED_INTO_MAIN'
+            elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and p['base'] != 'main' and str(n) in acks
+            if elsewhere:
+                # Merged into a branch that is not main: its change can still have reached main by another pull request.
+                closed.add(str(n))
+                became, why = closure(p, acks[str(n)], verdict)
+                line += f"; {became.replace('CLOSED_', 'MERGED_ELSEWHERE_')}" if became else f'; {why}'
+                problems += became is None
+            else:
+                problems += verdict[n] != 'MERGED_INTO_MAIN'
         elif p['state'] == 'open':
-            line += 'OPEN' + (' draft' if p['draft'] else '') + (f' checks: {checks(head)}' if checks else '')
+            line += 'OPEN' + (' draft' if p['draft'] else '') + (f' mergeable: {mergeable(n)}' if mergeable else '')
+            line += f' checks: {checks(head)}' if checks else ''
+            if p['base'] != 'main':
+                stacked.setdefault(p['base'], []).append(n)
+                line += f" (its base is not main: merging it does not reach main, and deleting {p['base']} closes it)"
         else:
             closed.add(str(n))
             if exists(head) and exists(p['base_sha']):
@@ -280,8 +307,12 @@ def audit(prs, acks, out=print, checks=None):
             problems += became is None
         out(line)
     for key in sorted(set(acks) - closed):
-        out(f'CLOSED_UNMERGED.json has a record for {key}, which is not a pull request closed without merging')
+        out(f'CLOSED_UNMERGED.json has a record for {key}, which is neither a pull request closed without merging'
+            ' nor one merged into another branch than main that is not verified')
         problems += 1
+    out('branches that open pull requests are based on (deleting one closes those pull requests without merging them):')
+    for name in sorted(stacked):
+        out(f"  {name} is the base of {', '.join('#' + str(n) for n in stacked[name])}")
     heads = {}
     for p in prs:
         heads.setdefault(p['head'], set()).add(p['head_sha'])
@@ -337,7 +368,7 @@ def main(prs=None, acks=None, out=print):
             prs = list_prs()
             if not prs:
                 raise Failed('gh listed no pull request')
-            return audit(prs, acks, out, check_runs)
+            return audit(prs, acks, out, check_runs, merge_state)
         return audit(prs, acks, out)
     except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
         print(f'pr-audit: {e}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)

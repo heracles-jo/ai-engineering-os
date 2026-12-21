@@ -101,6 +101,13 @@ MUTATIONS = {
     'list the reverts of the first parents only': ("git('rev-list', '--encoding=UTF-8',", "git('rev-list', '--first-parent', '--encoding=UTF-8',"),
     'end a commit message at a control character': ("'--format=%h %s%x00%B%x00', tip)[1].split('\\x00')", "'--format=%h %s%x00%B%x00', tip)[1].replace('\\x01', '\\x00').split('\\x00')"),
     'compare a closed pull request with its base': ("set(replaced(head, tip))", "set(replaced(head, base))"),
+    'do not say into which branch it was merged': ("            if p['base'] != 'main':\n                why = f\"it was merged", "            if False:\n                why = f\"it was merged"),
+    'take a record for any merge that is not verified': ("elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and p['base'] != 'main' and str(n) in acks", "elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and str(n) in acks"),
+    'let a record of a merge elsewhere pass unchecked': ("                problems += became is None\n            else:\n                problems += verdict[n] != 'MERGED_INTO_MAIN'", "                problems += 0\n            else:\n                problems += verdict[n] != 'MERGED_INTO_MAIN'"),
+    'do not say that an open pull request is not based on main': ("            if p['base'] != 'main':\n                stacked.setdefault", "            if False:\n                stacked.setdefault"),
+    'say of every open pull request that it is not based on main': ("            if p['base'] != 'main':\n                stacked.setdefault", "            if True:\n                stacked.setdefault"),
+    'do not ask GitHub whether an open pull request can be merged': ("return audit(prs, acks, out, check_runs, merge_state)", "return audit(prs, acks, out, check_runs)"),
+    'do not print what GitHub says about merging': ("(f' mergeable: {mergeable(n)}' if mergeable else '')", "''"),
 }
 
 # The same for what keeps the tests themselves apart from whoever runs them: here the copy of the tests is changed.
@@ -120,7 +127,7 @@ def attempt(item, sources):
         scripts.mkdir()
         for file, text in sources.items():
             (scripts / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
-        r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True)
+        r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True, stdin=subprocess.DEVNULL)
     last = r.stderr.decode(errors='replace').strip().splitlines()[-1]
     return name, ('failures=' in last) if r.returncode else False, last
 
@@ -131,7 +138,7 @@ def main():
              + [(name, 'test_pr_audit.py', change) for name, change in TEST_MUTATIONS.items()])
     version = subprocess.run(['git', '--version'], capture_output=True).stdout.decode().strip()
     print(f'{len(MUTATIONS)} mutations of scripts/pr-audit.py and {len(TEST_MUTATIONS)} of scripts/test_pr_audit.py, each run with scripts/test_pr_audit.py ({version}, python {sys.version.split()[0]})')
-    baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True)
+    baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL)
     last = baseline.stderr.decode(errors='replace').strip().splitlines()[-1]
     print(f"{'the script as it is':52s} {'PASSES' if baseline.returncode == 0 else 'FAILS'}  {last}", flush=True)
     if baseline.returncode:
