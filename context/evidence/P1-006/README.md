@@ -27,9 +27,11 @@ agent/P1-006-1, .claude/worktrees/P1-006-1, #25 eedf860 위 구현 820a49f. [설
 | 위 Claude reviewer(새 문맥) | `937828c..fa98b8e` | FAIL: medium 1(D1), low 7(D2–D7, R2). D1은 Codex H1과 같아 high로 다뤘다 |
 | 교차 공급자: Codex CLI | `fa98b8e..70713f6` | FAIL: medium 3(M12·M13의 남은 부분, M18), low 5(L22, L35–L38) |
 | 위 Claude reviewer(새 문맥) | `fa98b8e..70713f6` | FAIL: medium 1(E1), low 3(E2, E3, R2) |
-| 교차 공급자: Codex CLI | `70713f6..f418d8e` | PASS: low 7(L39–L45) |
-| 위 Claude reviewer(새 문맥) | `70713f6..f418d8e` | PASS: low 5(F1–F4, R2 이월) |
-| — | main 쪽으로 옮긴 diff(`de88c86..`, 맨 아래 절 "main 쪽으로 옮기기") | **아직 리뷰받지 않았다** |
+| 교차 공급자: Codex CLI 0.179.0 (model `gpt-6.3-astra`, 실행 log의 머리줄) | `70713f6..f418d8e` | PASS: low 7(L39–L45) |
+| 새 문맥의 Claude reviewer (`claude-fable-5-2`) | `70713f6..f418d8e` | PASS: low 5(F1–F4, R2 이월) |
+| 교차 공급자: Codex CLI 0.179.0 (`gpt-6.3-astra`) | main 쪽으로 옮긴 diff `de88c86..2f7f1b2` | PASS: low 3(L46–L48) |
+| 새 문맥의 Claude reviewer (`claude-fable-5-2`) | main 쪽으로 옮긴 diff `de88c86..2f7f1b2` | PASS: low 2(G1, G2) |
+| — | `2f7f1b2` 뒤: base `a50a524`를 합친 merge와 low를 다룬 문서 commit | 확인은 PR에 적는다 |
 
 구현 commit: `820a49f`(Codex), 1차 수정 `6a1e0c0`·`c1a0770`(Claude Code), 2차 수정 `3a8f5fb`·`b3b84a8`·`57201e6`, 3차 수정 `933a962`·`902f04e`·`06a9af2`와 이 기록의 commit(Claude Code). 4차 수정 `19fb442`·`bee08f5`, 재는 script `1c4abca`·`d678ac2`와 이 기록의 commit(Claude Code). 5차 수정 `f5e1c01`·`fd33f02`, 재는 script `f086e9b`·`f41e3a5`·`3c468d7`과 이 기록의 commit(Claude Code). 6차 분류 `3adc3b3`, 수정 `4f91a00`, 재는 script `9119605`·`96a4818`·`9f818fd`와 이 기록의 commit(Claude Code). 7차 수정 `937d80e`·`6f81fd7`, 재는 script `c0a0ab6`, 문서와 비교 script `bd9e1ad`, 이 기록의 commit(Claude Code). CI: PR head였던 `4791f49`(`820a49f`를 담은 commit)는 run 50719360575에서 성공했다. **그 뒤의 commit(1차–7차 수정)은 CI를 거치지 않았다.** 2026-12-21에 PR #26은 `4791f49`의 내용으로 `agent/P1-004B-1`에 merge됐고(base가 main이 아니었다) origin의 `agent/P1-006-1`은 지워졌다: 수정 commit(`6a1e0c0`부터)은 그 merge에 없다.
 
@@ -398,6 +400,11 @@ commit은 분류 `3adc3b3`, code와 문서 `4f91a00`, 재는 script `9119605`, L
 | F3 (Claude) | 배포 명령의 `--env-file /dev/null`, 깨끗한 환경, mode의 others bit에 test가 없다 | 열림 |
 | F4 (Claude) | ADR-025에 7차에 지운 것을 아직 말하는 문장 | **고쳤다** (`95d2618`): 5차 절에 7차 표시, 한계 2의 낡은 문장 삭제 |
 | R2 (Claude, 이월) | context 문서 셋이 낡았다 | 이 branch의 `95d2618`이 썼다 |
+| L46 (Codex, 옮긴 diff) | 리뷰 기록에 첫 reviewer의 model이 없다(ADR-027) | **고쳤다**: 리뷰 표에 tool과 model |
+| L47 (Codex, 옮긴 diff) | 돌리지 않은 측정의 까닭이 글의 동일함을 과하게 말한다 | **고쳤다**: "main 쪽으로 옮기기"의 "돌리지 않은 것" |
+| L48 (Codex, 옮긴 diff) | `No vulnerabilities found.`를 OSV의 것으로 적었다(govulncheck의 것) | **고쳤다**: 검증 표의 supply-chain 줄 |
+| G1 (Claude, 옮긴 diff) | base branch가 한 commit 앞에 있다 | base `a50a524`를 merge로 합쳤다(`807b37c`). `base_sha`를 고쳤다 |
+| G2 (Claude, 옮긴 diff) | `context/HANDOFF.md`가 P1-006의 최신 인계를 `agent/P1-006-1`이라 적는다 | **고쳤다** |
 
 ## main 쪽으로 옮기기 · Claude Code (claude-opus-5-5) · 2026-12-22
 
@@ -423,7 +430,7 @@ P1-006은 P1-004B에 의존한다. P1-004B는 main 위로 옮긴 복구 branch `
 | `mise exec -- make check` | exit 0, 313s. compose suite Ran 67 tests OK, PASS compose check(Compose 5.3.1로 두 profile 조합) | `move_make_check.txt` |
 | `mise exec -- make docs-check` | exit 0, 69s. PASS(30 policies / 30 trace rows / 30 acceptance cases), Ran 60 tests OK | `move_docs_check.txt` |
 | `env AEOS_TEST_OWNER=p1-006-fix mise exec -- make test-compose` | exit 0, 53s. PASS Linux control, embedded console, DB and two native mTLS Workers | `move_test_compose.txt` |
-| `mise exec -- make supply-chain` | exit 0, 25s. No vulnerabilities found(OSV), govulncheck 통과, SBOM Go 33·npm 501 | `move_supply_chain.txt` |
+| `mise exec -- make supply-chain` | exit 0, 25s. govulncheck: No vulnerabilities found. OSV: 찾은 것 0(`osv.json`의 `results`가 빈 배열, Codex의 옮긴 diff 리뷰가 읽은 것). SBOM Go 33·npm 501 | `move_supply_chain.txt` |
 | `env GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-006-rec mise exec -- make test-integration` | exit 0, 1102s. PostgreSQL 18.7, package 21개 모두 ok | `move_test_integration.txt` |
 | `mise exec -- make test-e2e` | exit 0, 163s. Chromium 16 passed | `move_test_e2e.txt` |
 | `mise exec -- make contract-breaking` | exit 0, 9s. No changes detected(`origin/main` 대비) | `move_contract_breaking.txt` |
@@ -432,6 +439,6 @@ P1-006은 P1-004B에 의존한다. P1-004B는 main 위로 옮긴 복구 branch `
 | `python3 -I context/evidence/P1-006/mutation_compose_checker.py` | exit 0, 405s. 281 changes, 0 survived | `move_mutation_compose_checker.txt` |
 | `git diff --check agent/P1-004B-2...HEAD` | exit 0, 출력 없음 | `move_diff_check.txt` |
 
-돌리지 않은 것: 실제 CI(push 전), `mutation_browser_tls.py`·`mutation_compose_smoke.py`·`probe_compose_errors.py`·`rendering_before_after.py`(지시된 목록 밖이고 이 옮기기에서 그 대상 파일의 +/- 줄이 바뀌지 않았다), Linux host에서의 Compose 배포.
+돌리지 않은 것: 실제 CI(push 전), `mutation_browser_tls.py`·`mutation_compose_smoke.py`·`probe_compose_errors.py`·`rendering_before_after.py`(지시된 목록 밖이다. `68f7463`에서는 그 script들과 그것이 부르는 `scripts/compose.py`의 +/- 줄이 리뷰받은 변경과 같았다. 그 뒤 `95d2618`이 `scripts/compose.py`의 주석을 바꿨다(5줄 더하고 3줄 지움): 글은 같지 않고 동작이 같다. `f418d8e`와 이 branch의 `scripts/compose.py`를 `ast.parse`로 읽어 `ast.dump`가 같은 것을 확인했다), Linux host에서의 Compose 배포.
 
 이 절의 Docker 자원: smoke project(label `aeos.owner=p1-006-fix`), 통합 test의 PostgreSQL(owner `p1-006-rec`), suite container(`--rm`). 끝난 뒤 두 label의 container·volume은 0이다. `docker:cli` image는 이 절을 위해 pull했고 끝에 지웠다.
