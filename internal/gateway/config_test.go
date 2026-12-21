@@ -22,6 +22,7 @@ import (
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -848,8 +849,24 @@ func TestConfigErrors(t *testing.T) {
 			}
 		})
 	}
-	if strings.Contains(h.logs.String(), inside) || !strings.Contains(h.logs.String(), "errorClass") {
+	if strings.Contains(h.logs.String(), inside) || !strings.Contains(h.logs.String(), `"errorClass":"internal"`) {
 		t.Fatal("expected only the class of the store error")
+	}
+
+	// A cause the store names reaches the gateway's log as its code, with
+	// who asked, so that the operator can tell it from any other 503
+	// (docs/runbooks/RECOVERY.md).
+	store.set(func(f *fakeConfigStore) {
+		f.failure = telemetry.WithCode(errors.New("configrepo: the head "+inside+" is not in the repository"), telemetry.CodeHeadMissing)
+	})
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	if _, err := publish(ctx, c, startOf(testScope), []byte("BUNDLE")); status.Code(err) != codes.Unavailable || strings.Contains(err.Error(), "repository") {
+		t.Fatalf("an upload on a head that is missing: %v", err)
+	}
+	logs := h.logs.String()
+	if !strings.Contains(logs, `"errorClass":"store.head_missing"`) || !strings.Contains(logs, `"workerId":"`) || strings.Contains(logs, inside) || strings.Contains(logs, "is not in the repository") {
+		t.Fatalf("the log of a missing head:\n%s", logs)
 	}
 }
 

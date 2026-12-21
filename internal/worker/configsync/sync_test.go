@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 )
@@ -727,11 +730,13 @@ func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	var logs bytes.Buffer
 	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
-	e.plane.fetchErr = errors.New("private-fixture")
+	e.plane.fetchErr = status.Error(codes.NotFound, "private-fixture")
 	// Neither the report nor the log should include the upstream message.
+	// The log says what kind of failure it was: docs/runbooks/RECOVERY.md
+	// sends the operator to this line for the cause of apply.failed.
 	e.mustOnce()
-	if strings.Contains(logs.String(), "private-fixture") || !strings.Contains(logs.String(), "errorClass") {
-		t.Fatal("expected only an error class")
+	if out := logs.String(); strings.Contains(out, "private-fixture") || !strings.Contains(out, `"msg":"a revision was not applied"`) || !strings.Contains(out, `"errorClass":"rpc.NotFound"`) {
+		t.Fatalf("expected the class of the failure and nothing of its text:\n%s", out)
 	}
 	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "apply.failed"})
 	if l := e.ledger(e.personal); l.Refused != nil {

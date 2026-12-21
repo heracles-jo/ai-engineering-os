@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 func TestReceiveStagesWithoutTouchingTheRepository(t *testing.T) {
@@ -675,5 +677,25 @@ func TestTheScanRunsTwice(t *testing.T) {
 	}
 	if !slices.Equal(dirs, []string{"scan-neutral", "scan-paths"}) {
 		t.Fatalf("scanned %v", dirs)
+	}
+}
+
+// docs/runbooks/RECOVERY.md: a head or a revision whose commit the
+// repository does not hold has a cause of its own in the log. The error's
+// text names the commit; the log says the code (telemetry.Class).
+func TestAMissingCommitHasACauseForTheLog(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	gone := strings.Repeat("a", 40)
+	_, err := s.Receive(context.Background(), testKey, gone, bytes.NewReader(c.bundle("")))
+	if err == nil || !strings.Contains(err.Error(), "the head "+gone+" is not in the repository") || telemetry.Class(err) != telemetry.CodeHeadMissing {
+		t.Fatalf("an upload on a head the repository does not hold: %v (%s)", err, telemetry.Class(err))
+	}
+	for name, pair := range map[string][2]string{"the head": {gone, first.Commit}, "the target": {first.Commit, gone}} {
+		_, err := s.Restore(context.Background(), testKey, pair[0], pair[1], "back")
+		if err == nil || !strings.Contains(err.Error(), gone) || telemetry.Class(err) != telemetry.CodeCommitMissing {
+			t.Fatalf("a rollback when %s is not in the repository: %v (%s)", name, err, telemetry.Class(err))
+		}
 	}
 }

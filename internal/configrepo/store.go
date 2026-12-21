@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -221,7 +222,7 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 		if ok, err := s.isCommit(ctx, repo, head); err != nil {
 			return Staged{}, err
 		} else if !ok {
-			return Staged{}, fmt.Errorf("configrepo: the head %s is not in the repository", head)
+			return Staged{}, telemetry.WithCode(fmt.Errorf("configrepo: the head %s is not in the repository", head), telemetry.CodeHeadMissing)
 		}
 	}
 	staging := s.stagingDir(k)
@@ -388,7 +389,7 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 		if ok, err := s.isCommit(ctx, repo, commit); err != nil {
 			return Staged{}, err
 		} else if !ok {
-			return Staged{}, fmt.Errorf("configrepo: the revision's commit %s is not in the repository", commit)
+			return Staged{}, telemetry.WithCode(fmt.Errorf("configrepo: the revision's commit %s is not in the repository", commit), telemetry.CodeCommitMissing)
 		}
 		out, err := s.git.run(ctx, repo, nil, "rev-parse", "--verify", "--quiet", commit+"^{tree}")
 		if err != nil {

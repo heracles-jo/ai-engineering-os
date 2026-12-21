@@ -245,8 +245,13 @@ func TestConnectRefusesWhatTheRegistryRefuses(t *testing.T) {
 	if msg := wantEnd(t, s, codes.Unauthenticated); strings.Contains(msg, "revoked") {
 		t.Errorf("the Worker was told why: %q", msg)
 	}
-	if !strings.Contains(h.logs.String(), "it is revoked") {
-		t.Errorf("the reason is not in the log:\n%s", h.logs.String())
+	// The log says which certificate, and of the reason only a sentence
+	// the registry wrote itself (enrollment.RejectionReason): the text of
+	// any other error is not repeated. The real sentences are checked
+	// against the real registry (TestWorkerConnectsThroughTheGateway).
+	logs := h.logs.String()
+	if !strings.Contains(logs, `"msg":"certificate refused","reason":"rejected","fingerprint":"sha256:`) || strings.Contains(logs, "it is revoked") {
+		t.Errorf("the log of the refusal:\n%s", logs)
 	}
 
 	// A registry that cannot answer is not a refusal: the Worker may try
@@ -367,6 +372,13 @@ func TestHeartbeatsAreAcknowledged(t *testing.T) {
 	})
 	if !strings.Contains(h.logs.String(), "worker connected") || !strings.Contains(h.logs.String(), "closed by the worker") {
 		t.Errorf("the log does not tell the connection's story:\n%s", h.logs.String())
+	}
+	// What the Worker says of itself in Hello is its own text: it is kept
+	// with the session and not put in the log.
+	for _, said := range []string{"1.2.3", "linux/amd64"} {
+		if strings.Contains(h.logs.String(), said) {
+			t.Errorf("the log repeats the Worker's Hello (%q):\n%s", said, h.logs.String())
+		}
 	}
 }
 
@@ -516,6 +528,30 @@ func TestErrorLog(t *testing.T) {
 	_, _ = w.Write([]byte("http: panic serving 127.0.0.1:1: boom\ngoroutine 1 [running]:\n"))
 	if got := logs.String(); !strings.Contains(got, `"level":"ERROR"`) || !strings.Contains(got, "panic serving") {
 		t.Fatalf("a panic in a handler is not logged as an error:\n%s", got)
+	}
+
+	// What net/http wrote is not repeated at any level: a line quotes what
+	// the peer sent and where it came from. The log keeps a fixed message
+	// and, for a certificate of an unknown authority, a fixed reason.
+	var all syncBuffer
+	w = errorLog{slog.New(slog.NewJSONHandler(&all, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	for _, line := range []string{
+		"http: TLS handshake error from 127.0.0.1:1: tls: failed to verify certificate: x509: certificate signed by unknown authority (\"private-fixture\")\n",
+		"http: TLS handshake error from 127.0.0.1:1: remote error: tls: bad certificate private-fixture\n",
+		"http2: server: error reading preface from client 127.0.0.1:1: bogus greeting \"private-fixture\"\n",
+		"http: panic serving 127.0.0.1:1: private-fixture\ngoroutine 1 [running]:\n",
+		"http: Accept error: private-fixture; retrying in 5ms\n",
+	} {
+		_, _ = w.Write([]byte(line))
+	}
+	got := all.String()
+	if strings.Count(got, "\n") != 5 || !strings.Contains(got, `"msg":"TLS handshake error","reason":"unknown authority"`) {
+		t.Fatalf("five lines were written:\n%s", got)
+	}
+	for _, raw := range []string{"private-fixture", "127.0.0.1", "goroutine", "preface", "Accept"} {
+		if strings.Contains(got, raw) {
+			t.Errorf("the log repeats what net/http wrote (%q):\n%s", raw, got)
+		}
 	}
 }
 

@@ -18,12 +18,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
@@ -372,9 +374,25 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 			t.Errorf("a log holds %q", secret)
 		}
 	}
-	for _, want := range []string{"worker connected", "certificate refused"} {
+	// The refusal names the certificate by its pin and says why in the
+	// registry's own sentence.
+	for _, want := range []string{"worker connected", `"msg":"certificate refused","reason":"it is revoked","fingerprint":"sha256:`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("the gateway log has no %q", want)
 		}
+	}
+
+	// --- the audit chain after real use ----------------------------------------
+	// The setup, the codes, two enrollments and a revocation wrote their
+	// audit records through the API. Every one of them is in the chain: a
+	// record the trigger had missed would have no link, and the chain
+	// would not verify (ADR-024).
+	tenantID, _, _ := alice.session()
+	var key pgtype.UUID
+	if err := key.Scan(tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if cp, err := audit.Export(ctx, db.Owner, key.Bytes, nil); err != nil || cp.Count < 4 {
+		t.Errorf("the audit chain after the flow: %+v, %v", cp, err)
 	}
 }

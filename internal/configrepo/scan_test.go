@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // These tests run the real gitleaks (pinned in mise.toml), as the server
@@ -296,5 +298,44 @@ func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 	cancel()
 	if _, err := g.scan(ctx, dir); !errors.Is(err, ErrScanner) {
 		t.Fatalf("a cancelled scan: %v", err)
+	}
+}
+
+// docs/runbooks/RECOVERY.md: a scan that ran out of time and a scan that
+// failed are told apart in the log, by a code and not by what gitleaks said.
+func TestAScanThatFailsHasACauseForTheLog(t *testing.T) {
+	dir := t.TempDir()
+	scanWith := func(ctx context.Context, script string) error {
+		t.Helper()
+		bin := filepath.Join(t.TempDir(), "gitleaks")
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
+		_, err := g.scan(ctx, dir)
+		if !errors.Is(err, ErrScanner) {
+			t.Fatalf("%s: %v, want ErrScanner", script, err)
+		}
+		return err
+	}
+	for _, script := range []string{"echo 'private-fixture' >&2; exit 1", "echo 'no leaks found'; exit 0", "kill -9 $$"} {
+		if err := scanWith(context.Background(), script); telemetry.Class(err) != telemetry.CodeScanFailed {
+			t.Errorf("%s: the log would say %q, want %q", script, telemetry.Class(err), telemetry.CodeScanFailed)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if err := scanWith(ctx, "exec sleep 30"); telemetry.Class(err) != telemetry.CodeScanTimeout {
+		t.Errorf("a scan out of time: the log would say %q, want %q", telemetry.Class(err), telemetry.CodeScanTimeout)
+	}
+	// Stopped by whoever asked, not by the clock: not a timeout.
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	if err := scanWith(stopped, "exec sleep 30"); telemetry.Class(err) != telemetry.CodeScanFailed {
+		t.Errorf("a scan that was cancelled: the log would say %q, want %q", telemetry.Class(err), telemetry.CodeScanFailed)
+	}
+	// The sentinel alone, as a caller sees it.
+	if telemetry.Class(ErrScanner) != telemetry.CodeScanFailed {
+		t.Errorf("ErrScanner: the log would say %q", telemetry.Class(ErrScanner))
 	}
 }

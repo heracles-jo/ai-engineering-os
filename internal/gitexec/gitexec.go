@@ -33,6 +33,10 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// LogCode is what a log says of this error in place of its text, which
+// repeats what git wrote (telemetry.Class, ADR-024).
+func (e *Error) LogCode() string { return "git.failed" }
+
 // ErrNotInstalled means there is no git executable in PATH.
 var ErrNotInstalled = errors.New("git is not installed or not in PATH")
 

@@ -420,7 +420,10 @@ func next(ctx context.Context, inbox <-chan received, timer *time.Timer, late st
 func (s *Server) verify(ctx context.Context, cert *x509.Certificate) (enrollment.Peer, error) {
 	worker, err := s.registry.VerifyPeer(ctx, cert)
 	if errors.Is(err, enrollment.ErrCertificateRejected) {
-		s.log.Info("certificate refused", "reason", certificateReason(err))
+		// Before the registry names a Worker, the pin of the certificate
+		// (a hash of what the peer presented, made here) is the one thing
+		// that says which certificate this was.
+		s.log.Info("certificate refused", "reason", certificateReason(err), "fingerprint", Pin(cert))
 		return enrollment.Peer{}, status.Error(codes.Unauthenticated, "the certificate is not accepted")
 	}
 	if err != nil {
@@ -452,13 +455,11 @@ func scopeMatches(scope *workerv1.Scope, worker enrollment.Peer) bool {
 		scope.GetWorkerId() == tenant.FormatID(worker.WorkerID)
 }
 
+// certificateReason is what the log says of a refusal: a sentence the
+// registry wrote itself, never the text of an error.
 func certificateReason(err error) string {
-	if errors.Is(err, enrollment.ErrCertificateRejected) {
-		for _, reason := range []string{"no certificate", "it does not chain to a trusted CA, is not a client certificate or is not valid now", "it names no worker", "it is not in the registry", "it is revoked", "it has expired", "its name does not match the registry", "its owner is no longer an active member of an active tenant"} {
-			if strings.HasSuffix(err.Error(), ": "+reason) {
-				return reason
-			}
-		}
+	if reason := enrollment.RejectionReason(err); reason != "" {
+		return reason
 	}
 	return "rejected"
 }

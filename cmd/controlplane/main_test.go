@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 )
@@ -298,5 +301,27 @@ func TestAuditRejectsInvalidArguments(t *testing.T) {
 		if out, err := run(t, args...); err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(out, "Error: ") {
 			t.Errorf("%v: want rejection before DB access, got %q, %v", args, out, err)
 		}
+	}
+}
+
+// A chain that does not verify ends the process with a status of its own
+// (ADR-024): a script tells it from a check that could not be done.
+func TestExitCode(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+	}{
+		"done":                        {nil, 0},
+		"the chain does not verify":   {audit.ErrIntegrity, 3},
+		"the same, wrapped":           {fmt.Errorf("tenant x: %w", audit.ErrIntegrity), 3},
+		"the check could not be done": {errors.New("audit unavailable"), 1},
+		"any other command's failure": {errors.New("give a canonical --tenant UUID"), 1},
+	} {
+		if got := exitCode(tt.err); got != tt.want {
+			t.Errorf("%s: exit status %d, want %d", name, got, tt.want)
+		}
+	}
+	if out, err := run(t, "audit", "--help"); err != nil || !strings.Contains(out, "Exit status: 0") || !strings.Contains(out, "3 it does not") {
+		t.Errorf("the help does not say what the exit status means: %v\n%s", err, out)
 	}
 }

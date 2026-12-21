@@ -620,7 +620,7 @@ func TestVerifyPeer(t *testing.T) {
 	rejected := func(what string, cert *x509.Certificate, reason string) {
 		t.Helper()
 		peer, err := f.svc.VerifyPeer(ctx, cert)
-		if !errors.Is(err, ErrCertificateRejected) || !strings.Contains(err.Error(), reason) || peer != (Peer{}) {
+		if !errors.Is(err, ErrCertificateRejected) || !strings.Contains(err.Error(), reason) || !strings.Contains(RejectionReason(err), reason) || peer != (Peer{}) {
 			t.Fatalf("%s: peer = %+v, err = %v; want a rejection saying %q", what, peer, err, reason)
 		}
 	}
@@ -1076,6 +1076,21 @@ func TestDatabaseGuardsWorkers(t *testing.T) {
 	_, err = f.exec(bobOrg,
 		`INSERT INTO workers (tenant_id, id, owner_user_id, name) VALUES ($1, uuidv7(), $2, 'in the owner''s name')`, org.TenantID, alice.UserID)
 	wantSQL(t, "a worker in another member's name", err, denied, "")
+
+	// The reference to the enrollment's trace comes from a setting of the
+	// transaction (ADR-024). One that is no trace reference stops the
+	// insert: nothing else is kept in that column, and the gateway and its
+	// log read it.
+	for _, reference := range []string{"private-fixture", strings.Repeat("a", 32), strings.Repeat("A", 32) + "/" + strings.Repeat("a", 16)} {
+		err = tenant.InScope(ctx, f.db.App, bobOrg, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.enrollment_trace', $1, true)`, reference); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO workers (tenant_id, id, owner_user_id, name) VALUES ($1, uuidv7(), $2, 'traced')`, org.TenantID, bob.UserID)
+			return err
+		})
+		wantSQL(t, "a worker whose trace reference is "+reference, err, checkViolation, "workers_trace_format")
+	}
 
 	// Identity and the certificate record cannot be rewritten or deleted.
 	for what, stmt := range map[string]string{

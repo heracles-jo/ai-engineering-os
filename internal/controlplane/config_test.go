@@ -6,15 +6,21 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -581,5 +587,51 @@ func TestRollbackRejectsChangedUser(t *testing.T) {
 	wantError(t, rec, http.StatusConflict, "session_moved")
 	if len(config.calls) != 0 {
 		t.Fatal("unexpected rollback after a change of user")
+	}
+}
+
+type sqlFailure struct{ text string }
+
+func (e sqlFailure) Error() string    { return e.text }
+func (e sqlFailure) SQLState() string { return "53300" }
+
+// docs/runbooks/RECOVERY.md sends the operator from a 503 to the
+// `request failed` line of the same traceId. That line names the cause by
+// a class of a fixed list, and nothing of the error's own text (ADR-024).
+func TestAFailureIsLoggedByItsClass(t *testing.T) {
+	var logs bytes.Buffer
+	fake, config := newFakeIdentity(), &fakeConfig{}
+	fake.sessions[testToken] = fake.principal()
+	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Config: config, Policy: authz.RolePolicy{},
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
+	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
+	secret := "ghp_" + strings.Repeat("x", 36)
+	inside := "/srv/aeos/config/repos " + secret
+	for name, tt := range map[string]struct {
+		err   error
+		class string
+	}{
+		"the head is not in the repository": {telemetry.WithCode(errors.New("configrepo: the head "+inside+" is not in the repository"), telemetry.CodeHeadMissing), "store.head_missing"},
+		"a commit of a rollback is missing": {telemetry.WithCode(errors.New(inside), telemetry.CodeCommitMissing), "store.commit_missing"},
+		"the scan failed":                   {fmt.Errorf("%w: gitleaks said %s", configrepo.ErrScanner, inside), "scan.failed"},
+		"the scan ran out of time":          {telemetry.WithCode(fmt.Errorf("%w: %s", configrepo.ErrScanner, inside), telemetry.CodeScanTimeout), "scan.timeout"},
+		"git failed":                        {&gitexec.Error{Command: "index-pack", Stderr: "fatal: " + inside, Err: errors.New("exit status 128")}, "git.failed"},
+		"the database refused":              {fmt.Errorf("publish: %w", sqlFailure{inside}), "db.53300"},
+		"the disk is full":                  {&fs.PathError{Op: "write", Path: inside, Err: syscall.ENOSPC}, "fs.no_space"},
+		"anything else":                     {errors.New(inside), "internal"},
+	} {
+		logs.Reset()
+		config.failWith = tt.err
+		rec := upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream")
+		body := wantError(t, rec, http.StatusServiceUnavailable, "unavailable")
+		want := `"msg":"request failed","traceId":"` + body.TraceID + `","errorClass":"` + tt.class + `"`
+		if out := logs.String(); !strings.Contains(out, want) {
+			t.Errorf("%s: the log lacks %s:\n%s", name, want, out)
+		}
+		for _, raw := range []string{secret, "/srv/", "gitleaks said", "index-pack", "is not in the repository"} {
+			if strings.Contains(logs.String(), raw) || strings.Contains(rec.Body.String(), raw) {
+				t.Errorf("%s: the log or the answer repeats the error (%q):\n%s\n%s", name, raw, logs.String(), rec.Body)
+			}
+		}
 	}
 }

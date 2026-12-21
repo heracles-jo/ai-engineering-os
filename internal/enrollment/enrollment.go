@@ -60,7 +60,26 @@ var (
 
 func invalid(field, reason string) error { return &tenant.InputError{Field: field, Reason: reason} }
 
-func reject(reason string) error { return fmt.Errorf("%w: %s", ErrCertificateRejected, reason) }
+// rejection is a refusal of a certificate. Only this package makes one, and
+// only with a sentence written here: nothing of the certificate, the
+// registry or a database error is in it.
+type rejection struct{ reason string }
+
+func (r *rejection) Error() string { return ErrCertificateRejected.Error() + ": " + r.reason }
+func (r *rejection) Unwrap() error { return ErrCertificateRejected }
+
+func reject(reason string) error { return &rejection{reason} }
+
+// RejectionReason is why this package refused a certificate, for the
+// server's log: one of its fixed sentences, or "" when err is not a refusal
+// this package made.
+func RejectionReason(err error) string {
+	var r *rejection
+	if errors.As(err, &r) {
+		return r.reason
+	}
+	return ""
+}
 
 // Worker is an enrolled Worker.
 type Worker struct {

@@ -5,8 +5,6 @@ package telemetry
 
 import (
 	"context"
-	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -81,17 +79,4 @@ func CheckedID(value string) string {
 		return ""
 	}
 	return id.String()
-}
-
-func Class(err error) string {
-	switch {
-	case errors.Is(err, context.Canceled):
-		return "cancelled"
-	case errors.Is(err, context.DeadlineExceeded):
-		return "timeout"
-	case errors.Is(err, io.EOF):
-		return "eof"
-	default:
-		return "internal"
-	}
 }

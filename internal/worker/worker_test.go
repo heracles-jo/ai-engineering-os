@@ -652,6 +652,59 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 	}
 }
 
+// What the gateway sends is another program's text. Of an acknowledgement
+// the log keeps a trace id that is one; of a status, its code.
+func TestTheLogDoesNotRepeatTheGateway(t *testing.T) {
+	const said = "private-fixture"
+	trace := strings.Repeat("ab", 16)
+	p, script := startScripted(t, func(attempt int, stream serverStream) error {
+		id := said
+		if attempt > 1 {
+			id = trace
+		}
+		err := stream.Send(&workerv1.ControlEnvelope{Seq: 1, TraceId: id, Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: 1}}})
+		if err != nil {
+			return err
+		}
+		return status.Error(codes.Unavailable, said)
+	})
+	r := start(t, p.enroll(), nil)
+	waitFor(t, "a third attempt", func() bool { return len(script.times()) >= 3 })
+	r.stillRunning()
+	r.stop()
+	logs := r.logs.String()
+	for _, want := range []string{`"traceId":""`, `"traceId":"` + trace + `"`, `"error":"Unavailable"`} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("the log lacks %s:\n%s", want, logs)
+		}
+	}
+	if strings.Contains(logs, said) {
+		t.Errorf("the log repeats what the gateway sent:\n%s", logs)
+	}
+}
+
+// What the log says of a lost connection is a gRPC code, one of three fixed
+// sentences or a class (telemetry.Class): never the text of the error, which
+// may name a path, an address or what the other side wrote.
+func TestALostConnectionIsDescribedWithoutItsText(t *testing.T) {
+	const private = "private-fixture"
+	for name, c := range map[string]struct {
+		err  error
+		want string
+	}{
+		"the stream ended":      {nil, "the server closed the stream"},
+		"no heartbeats":         {errStalled, "no answer to the last heartbeats"},
+		"a status":              {status.Error(codes.PermissionDenied, private), "PermissionDenied"},
+		"another certificate":   {errors.New(private + ": fingerprint mismatch"), "fingerprint mismatch"},
+		"a file it cannot read": {&os.PathError{Op: "open", Path: private, Err: os.ErrPermission}, "fs.permission"},
+		"anything else":         {errors.New(private), "internal"},
+	} {
+		if got := describe(c.err); got != c.want {
+			t.Errorf("%s: the log would say %q, want %q", name, got, c.want)
+		}
+	}
+}
+
 // AT-004, heartbeat 끊김 감지: a gateway that stops answering is taken for
 // gone after two intervals, though the connection is still open.
 func TestRunReconnectsWhenHeartbeatsGoUnanswered(t *testing.T) {
