@@ -723,7 +723,7 @@
       "estimated_cost": "0. GitHub Actions 사용량 증가",
       "delivery": {
         "implemented": "YES agent/P1-006-1의 eedf860..f418d8e(Codex의 구현 820a49f와 Claude Code의 일곱 round 수정, 36 commit, 101 파일)를 agent/P1-006-2로 옮긴 것: 68f7463(eedf860을 base로 한 3-way 한 번과 충돌 넷의 해소), 그 위의 문서 commit과 증거 commit",
-        "tested": "YES 명령과 exit status는 context/evidence/P1-006/README.md의 \"main 쪽으로 옮기기\". 모두 구현한 세션이 돌렸다(독립 검증 아님)",
+        "tested": "YES context/evidence/P1-006/ — 95d2618(base de88c86)의 깨끗한 tree에서 make check, make docs-check, make test-compose, make supply-chain, make test-integration(GOFLAGS='-count=1 -timeout=20m', PostgreSQL 18.7), make test-e2e(Chromium 16 passed), make contract-breaking, suite_in_linux_container.sh(root·uid 1000 67 OK, 수정을 뺀 실행은 FAILED), 변형 121건·281건(0 생존), git diff --check 모두 exit 0(move_*.txt, README의 \"main 쪽으로 옮기기\"). 모두 구현한 세션이 돌렸다(독립 검증 아님)",
         "pr": "PENDING push 전. 처음의 PR #26은 merge된 것으로 보이지만 main이 아니라 base branch agent/P1-004B-1로 들어갔다(note). 새 PR은 조정하는 세션이 base main으로 연다",
         "ci": "NO push 전",
         "review": "NO 리뷰받은 head f418d8e는 두 reviewer 모두 PASS(Codex CLI low 7, 새 문맥 reviewer low 5). 옮긴 diff의 리뷰는 아직. 일곱 round의 경위는 context/evidence/P1-006/README.md",

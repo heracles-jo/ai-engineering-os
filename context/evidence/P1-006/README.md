@@ -7,6 +7,8 @@ agent/P1-006-1, .claude/worktrees/P1-006-1, #25 eedf860 위 구현 820a49f. [설
 - 새 문맥 reviewer review_006이 eedf860 대비 구현을 검토했다. 최초 FAIL. medium 5건(웹 설치 누락, 초기화 재시도, HTTPS, Git 경로에 비밀 생성, Worker의 동기화 경로 상속), low 2건(원격 Docker 접속 순서, 인증서 갱신)을 수정하고 같은 reviewer가 PASS로 닫았다. 호스트의 동기화 경로는 미설정이었다. 최종 경로 차단은 `scratch=$(mktemp -d) && AEOS_WORKER_SYNC_DIR="$scratch" mise exec -- python3 -I scripts/compose.py smoke && rmdir "$scratch"`로 빈 디렉터리 유지와 재기동·연결을 확인했다. git diff --check와 make docs-check, bash -n도 통과했다.
 - 교차 공급자 리뷰는 이 기록을 쓸 때 BLOCKED였다(Claude Code 한도, ADR-020 C7). **그 뒤에 리뷰가 있었다: 아래 "리뷰 기록".** 최신 self-hosted CI, workflow·인증·비밀 처리의 사용자 승인 전 병합 금지. 실기 두 대 검증과 P1-GATE는 별도다.
 
+**task의 실제 범위**: `eedf860..f418d8e`(36 commit, 101 파일). `eedf860`은 `agent/P1-006-1`이 쌓여 있던 옛 P1-004B head다. 5차부터의 리뷰 지시문이 적은 "task 전체는 `ce4b208..`"은 조정하는 세션의 잘못이다: `ce4b208`은 이 task의 commit이고, 1–3차 리뷰(원래 PR #26)가 본 범위는 그 앞(`eedf860..ce4b208`)이다.
+
 ## 리뷰 기록
 
 | 누가 | 본 것 | 판정 |
@@ -25,7 +27,9 @@ agent/P1-006-1, .claude/worktrees/P1-006-1, #25 eedf860 위 구현 820a49f. [설
 | 위 Claude reviewer(새 문맥) | `937828c..fa98b8e` | FAIL: medium 1(D1), low 7(D2–D7, R2). D1은 Codex H1과 같아 high로 다뤘다 |
 | 교차 공급자: Codex CLI | `fa98b8e..70713f6` | FAIL: medium 3(M12·M13의 남은 부분, M18), low 5(L22, L35–L38) |
 | 위 Claude reviewer(새 문맥) | `fa98b8e..70713f6` | FAIL: medium 1(E1), low 3(E2, E3, R2) |
-| — | `70713f6..` 7차 수정(맨 아래 절) | **아직 리뷰받지 않았다** |
+| 교차 공급자: Codex CLI | `70713f6..f418d8e` | PASS: low 7(L39–L45) |
+| 위 Claude reviewer(새 문맥) | `70713f6..f418d8e` | PASS: low 5(F1–F4, R2 이월) |
+| — | main 쪽으로 옮긴 diff(`de88c86..`, 맨 아래 절 "main 쪽으로 옮기기") | **아직 리뷰받지 않았다** |
 
 구현 commit: `820a49f`(Codex), 1차 수정 `6a1e0c0`·`c1a0770`(Claude Code), 2차 수정 `3a8f5fb`·`b3b84a8`·`57201e6`, 3차 수정 `933a962`·`902f04e`·`06a9af2`와 이 기록의 commit(Claude Code). 4차 수정 `19fb442`·`bee08f5`, 재는 script `1c4abca`·`d678ac2`와 이 기록의 commit(Claude Code). 5차 수정 `f5e1c01`·`fd33f02`, 재는 script `f086e9b`·`f41e3a5`·`3c468d7`과 이 기록의 commit(Claude Code). 6차 분류 `3adc3b3`, 수정 `4f91a00`, 재는 script `9119605`·`96a4818`·`9f818fd`와 이 기록의 commit(Claude Code). 7차 수정 `937d80e`·`6f81fd7`, 재는 script `c0a0ab6`, 문서와 비교 script `bd9e1ad`, 이 기록의 commit(Claude Code). CI: PR head였던 `4791f49`(`820a49f`를 담은 commit)는 run 50719360575에서 성공했다. **그 뒤의 commit(1차–7차 수정)은 CI를 거치지 않았다.** 2026-12-21에 PR #26은 `4791f49`의 내용으로 `agent/P1-004B-1`에 merge됐고(base가 main이 아니었다) origin의 `agent/P1-006-1`은 지워졌다: 수정 commit(`6a1e0c0`부터)은 그 merge에 없다.
 
@@ -375,3 +379,59 @@ commit은 분류 `3adc3b3`, code와 문서 `4f91a00`, 재는 script `9119605`, L
 - Compose 5.3.1과 5.8.1(container) 밖의 version에서 stdin과 `--project-directory`로 준 렌더링.
 
 이 round에 만든 Docker 자원: `suite_in_linux_container.sh`의 container(`--rm`, label `aeos.owner=p1-006-fix`)와 `docker:cli`에서 binary를 꺼낸 container(같은 label, 지웠다), `make test-compose`의 smoke project(volume까지 내렸다). 끝난 뒤 그 label의 container는 0이다. `docker:cli` image는 이 round에 pull했고 끝에 지웠다.
+
+## 열린 low · 2026-12-22
+
+`f418d8e`의 두 리뷰(둘 다 PASS)가 낸 low 가운데 고치지 않고 기록만 하는 것. 원문은 리뷰 보고서(`P1-006_fix_codex_7`, `P1-006_claude_8`)다. test의 정밀도에 드는 것은 제안 task P1-006B가 함께 본다.
+
+| low | 무엇 | 처리 |
+|---|---|---|
+| L39 (Codex) | 검사한 bytes를 Compose에 주는 길의 test가 그 길 전체를 지키지 않는다: `render()`·`Stack.sql()`·`check_problems()`가 다시 읽은 bytes를 쓰거나, `call()`이 빈 bytes를 쓰거나, 명령의 환경·psql 출력 정책을 빼도 suite가 통과한다 | 열림. 동작은 맞다 |
+| L40 (Codex) | smoke의 점검과 suite의 렌더링 앞 검사(`accepted_problems`)를 바꾸거나 빼도 suite가 통과한다 | 열림. 검사는 있다 |
+| L41 (Codex) | 개발 directory 조건 가운데 test가 가르지 못하는 것: mode mask `0o040`, `.git` 이름 토막, 고른 directory 자체가 worktree, 중간 link, `aeos-` 접두사 | 열림 |
+| L42 (Codex) | local socket test가 `DOCKER_CONTEXT`의 우선과 inspect한 endpoint의 평가를 보지 않는다 | 열림 |
+| L43 (Codex) | 풀어 적은 뒤 `MUTATIONS`의 여섯이 의도한 값 비교가 아니라 "key가 두 번" 거부로 죽는다 | 열림. 121건의 거부 자체는 맞다 |
+| L44 (Codex) | 16 KiB가 렌더링의 크기를 묶는다는 기록이 틀렸다 | **고쳤다** (`95d2618`): ADR-025 7차 절과 한계 2, 이 README의 제안 1, `compose.py`의 `LARGEST` 주석. 렌더링에 시간과 출력 한도가 없는 것은 한계로 남는다 |
+| L45 (Codex) | 새 M18 probe가 원래의 실패(merge 안에서 anchor를 다시 정의)를 재현하지 않는다 | 열림 |
+| F1 (Claude) | E3의 Z13(적힌 꼴이 거부한 파일의 `check` 끝줄 문구)이 닫히지 않았는데 기록은 닫혔다고 적었다 | 열림. 문구뿐이다 |
+| F2 (Claude) | 새 길에서 빼도 suite가 통과하는 조건 넷(N5, N29, N24, N24b). L39와 겹친다 | 열림 |
+| F3 (Claude) | 배포 명령의 `--env-file /dev/null`, 깨끗한 환경, mode의 others bit에 test가 없다 | 열림 |
+| F4 (Claude) | ADR-025에 7차에 지운 것을 아직 말하는 문장 | **고쳤다** (`95d2618`): 5차 절에 7차 표시, 한계 2의 낡은 문장 삭제 |
+| R2 (Claude, 이월) | context 문서 셋이 낡았다 | 이 branch의 `95d2618`이 썼다 |
+
+## main 쪽으로 옮기기 · Claude Code (claude-opus-5-5) · 2026-12-22
+
+P1-006은 P1-004B에 의존한다. P1-004B는 main 위로 옮긴 복구 branch `agent/P1-004B-2`(`de88c86`, main `7f1d88d`를 담는다, PR #30, 승인 대기)에 있다. 그래서 이 task의 변경을 그 branch 위로 옮겼다: branch `agent/P1-006-2`, worktree `.claude/worktrees/P1-006-2`. 리뷰받은 head `agent/P1-006-1`(`f418d8e`)은 그대로 둔다. push하지 않았다.
+
+**방법**: `eedf860`을 base로 한 3-way 한 번. `git commit-tree 'f418d8e^{tree}' -p eedf860`으로 만든 commit(`13c8af2`)을 `git cherry-pick -n`으로 적용했다. 먼저 `git merge-tree --write-tree --name-only --merge-base=eedf860 agent/P1-004B-2 f418d8e`로 쟀고 결과는 같았다.
+
+**commit**: `68f7463`(옮기기와 충돌의 해소), `95d2618`(context 문서, F4·L44의 문장), 그리고 이 증거의 commit. log 줄은 맞출 것이 없었다: 이 task의 새 log 줄(브라우저 listener의 셋)은 오류의 글을 싣지 않고, `TestNoLogCallCarriesAnError`가 통과한다(`make check`). ADR-025는 그래서 바꾸지 않았다(F4·L44 말고).
+
+**충돌과 해소** (넷):
+- `cmd/controlplane/main_test.go`: 같은 자리에 양쪽이 test를 하나씩 더했다(P1-004B의 `TestExitCode`, 이 task의 `TestBrowserTLSRequiresAPairAndSecureOrigin`). 서로 독립이라 둘 다 남겼다.
+- `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`: hunk마다 `agent/P1-004B-2` 쪽을 남겼다(이 task 쪽은 Codex 때의 낡은 줄). 자동 병합이 P1-004B 항목에 `pull_request` 줄을 한 번 더 넣어 JSON key가 겹쳐서 그 줄을 지웠다. 그래서 `68f7463`에서 세 파일은 `agent/P1-004B-2`와 같고, 이 task의 줄은 `95d2618`이 썼다.
+
+**자동 병합의 확인**: 충돌 넷 말고 `Makefile`, `cmd/controlplane/main.go`, `docs/runbooks/CI_RUNNERS.md`, `docs/security/THREAT_MODEL.md`가 양쪽에서 바뀐 파일이었다. 읽어 보았고 고친 곳은 없다(위 JSON key 하나 말고). `.github/workflows/ci.yml`의 `runs-on`은 `[self-hosted, linux, x64, aeos-linux]`와 `[self-hosted, macOS, ARM64]` 둘뿐이고 OPS-003의 구성 위에 이 task의 단계만 더해졌다. `Makefile`의 `docs-check`에는 #27의 `test_pr_audit.py` 줄이 남아 있다. 이 task가 바꾼 `mise.toml`, `scripts/*`, `docs/TRACEABILITY.csv`, `evals/CASES.json`, `ci.yml`은 `eedf860..de88c86`에서 바뀌지 않았다(양쪽에서 바뀐 파일은 위 여덟뿐이다: `comm -12`로 쟀다).
+
+**두 diff의 대조**: 파일마다 `git diff -U0`의 +/- 줄을 견주었다(hunk 머리줄 제외). `68f7463`에서: `git diff de88c86 68f7463`은 98 파일, `git diff eedf860 f418d8e`는 101 파일. 98 파일 모두 +/- 줄이 같다. 차이 셋은 context 문서 셋이다(위). `95d2618` 뒤에 다른 것은 의도한 것뿐이다: context 문서 셋, `docs/adr/ADR-025.md`와 이 README(F4·L44), `scripts/compose.py`의 주석 6줄(L44. code는 바꾸지 않았다), 그리고 이 증거 commit의 출력 파일.
+
+**검증** (`95d2618`의 깨끗한 tree, 한 번에 하나씩, scratchpad의 기록 도구로. host의 load average는 시작 때 43–49였고 다른 agent의 통합 test가 같이 돌았다. 시간 초과는 없었다).
+
+| 명령 | 결과 | 출력 |
+|---|---|---|
+| `git fetch origin` | exit 0 | `move_git_fetch.txt` |
+| `mise exec -- make check` | exit 0, 313s. compose suite Ran 67 tests OK, PASS compose check(Compose 5.3.1로 두 profile 조합) | `move_make_check.txt` |
+| `mise exec -- make docs-check` | exit 0, 69s. PASS(30 policies / 30 trace rows / 30 acceptance cases), Ran 60 tests OK | `move_docs_check.txt` |
+| `env AEOS_TEST_OWNER=p1-006-fix mise exec -- make test-compose` | exit 0, 53s. PASS Linux control, embedded console, DB and two native mTLS Workers | `move_test_compose.txt` |
+| `mise exec -- make supply-chain` | exit 0, 25s. No vulnerabilities found(OSV), govulncheck 통과, SBOM Go 33·npm 501 | `move_supply_chain.txt` |
+| `env GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-006-rec mise exec -- make test-integration` | exit 0, 1102s. PostgreSQL 18.7, package 21개 모두 ok | `move_test_integration.txt` |
+| `mise exec -- make test-e2e` | exit 0, 163s. Chromium 16 passed | `move_test_e2e.txt` |
+| `mise exec -- make contract-breaking` | exit 0, 9s. No changes detected(`origin/main` 대비) | `move_contract_breaking.txt` |
+| `sh context/evidence/P1-006/suite_in_linux_container.sh` | exit 0, 119s. root Ran 67 OK, uid 1000 Ran 67 OK, 수정을 뺀 root FAILED (failures=5, errors=1), "failed as a suite: yes"(`docker:cli`의 Compose 5.8.1) | `move_compose_suite_linux.txt` |
+| `python3 -I context/evidence/P1-006/mutation_compose_check.py` | exit 0, 44s. 121 mutations, 0 survived | `move_mutation_compose_check.txt` |
+| `python3 -I context/evidence/P1-006/mutation_compose_checker.py` | exit 0, 405s. 281 changes, 0 survived | `move_mutation_compose_checker.txt` |
+| `git diff --check agent/P1-004B-2...HEAD` | exit 0, 출력 없음 | `move_diff_check.txt` |
+
+돌리지 않은 것: 실제 CI(push 전), `mutation_browser_tls.py`·`mutation_compose_smoke.py`·`probe_compose_errors.py`·`rendering_before_after.py`(지시된 목록 밖이고 이 옮기기에서 그 대상 파일의 +/- 줄이 바뀌지 않았다), Linux host에서의 Compose 배포.
+
+이 절의 Docker 자원: smoke project(label `aeos.owner=p1-006-fix`), 통합 test의 PostgreSQL(owner `p1-006-rec`), suite container(`--rm`). 끝난 뒤 두 label의 container·volume은 0이다. `docker:cli` image는 이 절을 위해 pull했고 끝에 지웠다.
