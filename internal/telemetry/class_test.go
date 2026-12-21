@@ -126,25 +126,72 @@ func TestClassAsksForTheCodeOnce(t *testing.T) {
 	}
 }
 
+// tableCells returns the cells of a line of a table that is written as the
+// runbook writes its table: the line begins and ends with "|".
+func tableCells(line string) ([]string, bool) {
+	line = strings.TrimSpace(line)
+	if len(line) < 2 || !strings.HasPrefix(line, "|") || !strings.HasSuffix(line, "|") {
+		return nil, false
+	}
+	cells := strings.Split(line[1:len(line)-1], "|")
+	for i := range cells {
+		cells[i] = strings.TrimSpace(cells[i])
+	}
+	return cells, true
+}
+
+// ruleCell is a cell of the rule under the head of a table.
+var ruleCell = regexp.MustCompile(`^:?-+:?$`)
+
+// tableRule reports whether line is the rule under the head of some table,
+// however that table is written: bars and dashes and nothing else.
+func tableRule(line string) bool {
+	line = strings.TrimSpace(line)
+	return strings.Contains(line, "|") && strings.Contains(line, "-") && strings.Trim(line, "|-: \t") == ""
+}
+
 // tableRows returns the first cell of every row of the one table in the
-// section: every line of the section that begins with "|", but for the
-// table's head (`errorClass`) and the rule under it. A row is not passed
-// over for the way it is written: its first cell is a class written as
-// code and nothing else, or reading the table fails.
+// section. The table is the line headed `errorClass`, the rule on the very
+// next line, cell for cell, and every line from there to the first empty
+// one. No line of it is passed over for the way it is written (the third
+// review's L-11, the fourth's L-17): each begins and ends with "|", has as
+// many cells as the head, and has for its first cell a class written as
+// code and nothing else, or reading the table fails. So does it when the
+// section holds anything else that is a table or a line of one: a second
+// rule, or a line that begins with "|" outside the table.
 func tableRows(section string) (map[string]bool, error) {
-	rows, heads := map[string]bool{}, 0
-	for _, line := range strings.Split(section, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "|") {
-			continue
+	lines := strings.Split(section, "\n")
+	head, heads := 0, 0
+	for i, line := range lines {
+		if cells, ok := tableCells(line); ok && cells[0] == "`errorClass`" {
+			head, heads = i, heads+1
 		}
-		first, _, _ := strings.Cut(line[1:], "|")
-		first = strings.TrimSpace(first)
+	}
+	if heads != 1 {
+		return nil, fmt.Errorf("the section on the classes has %d tables headed `errorClass`, want one", heads)
+	}
+	width, _ := tableCells(lines[head])
+	rule := []string(nil)
+	if head+1 < len(lines) {
+		rule, _ = tableCells(lines[head+1])
+	}
+	if len(rule) != len(width) {
+		return nil, fmt.Errorf("the head of the runbook's table is not followed by a rule of its %d cells", len(width))
+	}
+	for _, cell := range rule {
+		if !ruleCell.MatchString(cell) {
+			return nil, fmt.Errorf("the head of the runbook's table is not followed by its rule: %s", lines[head+1])
+		}
+	}
+	rows, end := map[string]bool{}, head+2
+	for ; end < len(lines) && strings.TrimSpace(lines[end]) != ""; end++ {
+		line := lines[end]
+		cells, ok := tableCells(line)
+		if !ok || len(cells) != len(width) {
+			return nil, fmt.Errorf("the runbook's table has a line that is not a row of %d cells between bars: %s", len(width), line)
+		}
+		first := cells[0]
 		switch class := strings.Trim(first, "`"); {
-		case first == "`errorClass`":
-			heads++
-		case first != "" && strings.Trim(first, "-:") == "":
-			// the rule between the head and the rows
 		case first != "`"+class+"`" || class == "" || strings.ContainsAny(class, "` "):
 			return nil, fmt.Errorf("the runbook's table has a row whose first cell is not one class written as code: %s", line)
 		case rows[class]:
@@ -153,30 +200,62 @@ func tableRows(section string) (map[string]bool, error) {
 			rows[class] = true
 		}
 	}
-	if heads != 1 {
-		return nil, fmt.Errorf("the section on the classes has %d tables headed `errorClass`, want one", heads)
+	for i, line := range lines {
+		if (i < head || i >= end) && (strings.HasPrefix(strings.TrimSpace(line), "|") || tableRule(line)) {
+			return nil, fmt.Errorf("the section on the classes has a line of a table outside its one table: %s", line)
+		}
 	}
 	return rows, nil
 }
 
-// A row of the table is read however it is written (the third review's
-// L-11): one that names its class without the marks of code, or names
-// nothing, is not passed over.
+// A line of the table is read however it is written (the third review's
+// L-11, the fourth's L-17): one that names its class without the marks of
+// code, names nothing, has no bar before it, or is a second rule, is not
+// passed over.
 func TestTheRunbooksTableIsReadWhole(t *testing.T) {
-	const head = "words\n\n| `errorClass` | 뜻 | 볼 곳 |\n|---|---|---|\n"
-	rows, err := tableRows(head + "| `net` | a | b |\n| `fs.other` | c | d |\n\nmore words | with a bar\n")
-	if err != nil || len(rows) != 2 || !rows["net"] || !rows["fs.other"] {
-		t.Fatalf("a table of two rows: %v, %v", rows, err)
+	const (
+		title = "words\n\n| `errorClass` | 뜻 | 볼 곳 |\n"
+		head  = title + "|---|---|---|\n"
+	)
+	for name, table := range map[string]string{
+		"a table of two rows":                 head + "| `net` | a | b |\n| `fs.other` | c | d |\n\nmore words | with a bar\n",
+		"a rule that says how to align":       title + "| :--- | :-: | --: |\n| `net` | a | b |\n| `fs.other` | c | d |\n",
+		"lines that are set in":               title + "  |---|---|---|\n  | `net` | a | b |\n | `fs.other` | c | d |\n",
+		"a table the section ends with":       head + "| `net` | a | b |\n| `fs.other` | c | d |",
+		"words with a dash and a bar in them": head + "| `net` | a | b |\n| `fs.other` | c | d |\n\nnot a rule - but | words\n",
+	} {
+		if rows, err := tableRows(table); err != nil || len(rows) != 2 || !rows["net"] || !rows["fs.other"] {
+			t.Errorf("%s: %v, %v", name, rows, err)
+		}
 	}
 	for name, table := range map[string]string{
-		"a class without the marks of code": head + "| `net` | a | b |\n| fs.gone | c | d |\n",
-		"a row that begins with a space":    head + "| `net` | a | b |\n |  fs.gone | c | d |\n",
-		"a first cell with more in it":      head + "| `net` | a | b |\n| `fs.other` or `fs.gone` | c | d |\n",
-		"an empty first cell":               head + "| `net` | a | b |\n| | c | d |\n",
-		"a row of one cell":                 head + "| `net` | a | b |\n| fs.gone\n",
-		"the same class twice":              head + "| `net` | a | b |\n| `net` | c | d |\n",
-		"no table":                          "words\n",
-		"two tables":                        head + "| `net` | a | b |\n\n" + head,
+		"a class without the marks of code":     head + "| `net` | a | b |\n| fs.gone | c | d |\n",
+		"a row that begins with a space":        head + "| `net` | a | b |\n |  fs.gone | c | d |\n",
+		"a first cell with more in it":          head + "| `net` | a | b |\n| `fs.other` or `fs.gone` | c | d |\n",
+		"an empty first cell":                   head + "| `net` | a | b |\n| | c | d |\n",
+		"a row of one cell":                     head + "| `net` | a | b |\n| fs.gone\n",
+		"the same class twice":                  head + "| `net` | a | b |\n| `net` | c | d |\n",
+		"no table":                              "words\n",
+		"two tables":                            head + "| `net` | a | b |\n\n" + head,
+		"a row without a bar before it":         head + "| `net` | a | b |\nfs.gone | c | d |\n",
+		"a class without a bar before it":       head + "| `net` | a | b |\n`fs.gone` | c | d |\n",
+		"a row without a bar after it":          head + "| `net` | a | b |\n| `fs.gone` | c | d\n",
+		"a row whose first cell is a dash":      head + "| `net` | a | b |\n| - | c | d |\n",
+		"a row whose first cell is a colon":     head + "| `net` | a | b |\n| : | c | d |\n",
+		"a second rule":                         head + "| `net` | a | b |\n|---|---|---|\n| `fs.other` | c | d |\n",
+		"a row of fewer cells":                  head + "| `net` | a | b |\n| `fs.other` | c |\n",
+		"a row of more cells":                   head + "| `net` | a | b |\n| `fs.other` | c | d | e |\n",
+		"no rule":                               title + "| `net` | a | b |\n",
+		"a rule of fewer cells":                 title + "|---|---|\n| `net` | a | b |\n",
+		"a rule with a cell that is none":       title + "|---| x |---|\n| `net` | a | b |\n",
+		"a rule with a cell of colons":          title + "|---| :: |---|\n| `net` | a | b |\n",
+		"a rule that is not the next line":      title + "\n|---|---|---|\n| `net` | a | b |\n",
+		"nothing under the head":                "words\n\n| `errorClass` | 뜻 | 볼 곳 |",
+		"a row after an empty line":             head + "| `net` | a | b |\n\n| `fs.gone` | c | d |\n",
+		"a row before the table":                "| `fs.gone` | c | d |\n\n" + head + "| `net` | a | b |\n",
+		"another table, written without bars":   head + "| `net` | a | b |\n\nclass | 뜻\n--- | ---\nfs.gone | c\n",
+		"another table, written with its bars":  head + "| `net` | a | b |\n\n| class | 뜻 |\n|---|---|\n| `fs.gone` | c |\n",
+		"another table above, without its bars": "class | 뜻\n:-- | --:\nfs.gone | c\n\n" + head + "| `net` | a | b |\n",
 	} {
 		if rows, err := tableRows(table); err == nil {
 			t.Errorf("%s: the table was read as %v", name, rows)
@@ -190,8 +269,8 @@ func TestTheRunbooksTableIsReadWhole(t *testing.T) {
 // The classes are read from class.go (every string constant of the file),
 // not listed here again, and are held against the first column of the
 // table under "log의 오류 분류": a class without a row fails, and so does a
-// row without a class. Every line of the section that begins with "|" is
-// of the table (tableRows). What the rows say of each class is not checked.
+// row without a class. The section holds that one table and every line of
+// it is read (tableRows). What the rows say of each class is not checked.
 func TestTheRunbookNamesEveryClass(t *testing.T) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "class.go", nil, parser.SkipObjectResolution)

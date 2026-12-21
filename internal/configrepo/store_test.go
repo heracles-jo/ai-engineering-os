@@ -1037,24 +1037,32 @@ func TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays(t *testing.T) {
 	}
 
 	spectest.MakeRepository(t, repo)
+	// The same command typed in a shell the runbook does not say to type it
+	// in, whose GIT_DEFAULT_HASH and git configuration ask for SHA-256 (the
+	// fourth review's L-16): the command names its hash itself.
+	elsewhere := filepath.Join(t.TempDir(), "users-shell", "scope.git")
+	spectest.MakeRepositoryInTheUsersShell(t, elsewhere)
 
 	// It is what the server makes for a scope: the same HEAD and the same
-	// configuration, in directories only their owner enters.
+	// configuration (SHA-1 objects among it), in directories only their
+	// owner enters.
 	served := RepoKey{TenantID: testTenant, ScopeID: tenant.ID{0x01, 0x93, 0x00, 0x00, 0x00, 0x00, 0x70, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03}}
 	if err := s.ensureRepo(ctx, served); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"HEAD", "config"} {
-		made, err := os.ReadFile(filepath.Join(repo, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		servers, err := os.ReadFile(filepath.Join(s.repoDir(served), name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(made, servers) {
-			t.Errorf("%s of the repository the runbook makes is not that of one the server makes:\n%s\nthe server's:\n%s", name, made, servers)
+	for _, made := range []string{repo, elsewhere} {
+		for _, name := range []string{"HEAD", "config"} {
+			got, err := os.ReadFile(filepath.Join(made, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			servers, err := os.ReadFile(filepath.Join(s.repoDir(served), name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, servers) {
+				t.Errorf("%s of the repository the runbook makes (%s) is not that of one the server makes:\n%s\nthe server's:\n%s", name, made, got, servers)
+			}
 		}
 	}
 	for _, dir := range []string{filepath.Dir(repo), repo, filepath.Join(repo, "objects"), filepath.Join(repo, "refs")} {
@@ -1083,5 +1091,133 @@ func TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays(t *testing.T) {
 	spectest.Recover(t, filepath.Join(c.dir, ".git"), repo, first.Commit)
 	if _, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "back to the first"); err != nil {
 		t.Fatalf("a rollback to a revision that was put back: %v", err)
+	}
+}
+
+// packsOf returns the names of the packs in the repository, without "pack-"
+// and ".pack", and the names of their indexes the same way.
+func packsOf(t *testing.T, repo string) (packs, indexes []string) {
+	t.Helper()
+	for suffix, into := range map[string]*[]string{".pack": &packs, ".idx": &indexes} {
+		found, err := filepath.Glob(filepath.Join(repo, "objects", "pack", "pack-*"+suffix))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range found {
+			*into = append(*into, strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "pack-"), suffix))
+		}
+		slices.Sort(*into)
+	}
+	return packs, indexes
+}
+
+// docs/runbooks/RECOVERY.md, "errorClass가 store.unreadable이다": a pack
+// and its index that are no longer a pair, mended with the runbook's
+// commands (the fourth review's Q-1 and L-15). Until then every question
+// about a commit the repository does not hold is store.unreadable, again
+// and again: it does not pass by itself.
+//
+// A pack without its index is what a publication that was cut off leaves
+// (git names the .pack first): its index is made again from it. An index
+// without its pack is what a backup without the pack leaves; once the
+// commits are brought back, in a pack of another make and name, the index
+// still has no pack, and the runbook lists what it held and moves it out.
+func TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays(t *testing.T) {
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	repo := s.repoDir(testKey)
+	before, _ := packsOf(t, repo)
+	// The second revision keeps a file of the first: its pack holds only
+	// what the second adds, and the pack the runbook makes of it holds its
+	// whole tree.
+	c.revision(map[string]string{"claude/settings.json": basic["claude/settings.json"], "shared/notes.md": "# Second\n"})
+	second := publish(t, s, c, first.Commit)
+	after, _ := packsOf(t, repo)
+	var made []string
+	for _, p := range after {
+		if !slices.Contains(before, p) {
+			made = append(made, p)
+		}
+	}
+	if len(made) != 1 {
+		t.Fatalf("the second publication made the packs %v, want one", made)
+	}
+	pack := made[0]
+	packFile := filepath.Join(repo, "objects", "pack", "pack-"+pack)
+	// A commit that is in no repository of the server.
+	absent := c.revision(map[string]string{"shared/notes.md": "# Never published\n"})
+
+	lost := func(when string, want string) {
+		t.Helper()
+		for i := 1; i <= 2; i++ {
+			_, packErr := s.Pack(ctx, testKey, absent)
+			_, restoreErr := s.Restore(ctx, testKey, second.Commit, absent, "back")
+			if want == telemetry.CodeStoreUnreadable {
+				if telemetry.Class(packErr) != want || telemetry.Class(restoreErr) != want {
+					t.Errorf("%s, asked %d times: a commit the repository does not hold: the pack %v, a rollback %v; want %s", when, i, packErr, restoreErr, want)
+				}
+			} else if !errors.Is(packErr, ErrUnknownCommit) || telemetry.Class(restoreErr) != telemetry.CodeCommitMissing {
+				t.Errorf("%s, asked %d times: a commit the repository does not hold: the pack %v, a rollback %v (%q); want it unknown", when, i, packErr, restoreErr, telemetry.Class(restoreErr))
+			}
+		}
+	}
+	lost("with every pack a pair", "")
+
+	// A publication cut off between the pack and its index.
+	if err := os.Remove(packFile + ".idx"); err != nil {
+		t.Fatal(err)
+	}
+	lost("a pack without its index", telemetry.CodeStoreUnreadable)
+	spectest.IndexAgain(t, repo, pack)
+	if packs, indexes := packsOf(t, repo); !slices.Equal(packs, indexes) {
+		t.Fatalf("after the runbook made the index again: packs %v, indexes %v", packs, indexes)
+	}
+	lost("the index made again", "")
+	if _, err := s.Pack(ctx, testKey, second.Commit); err != nil {
+		t.Fatalf("the pack of the commit whose index was made again: %v", err)
+	}
+
+	// A backup without the pack: its index is all that is left of it.
+	if err := os.Remove(packFile + ".pack"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pack(ctx, testKey, second.Commit); telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+		t.Fatalf("the pack of a commit whose pack is gone and whose index is not: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	// The commit is brought back from a PC: the pack the runbook makes of
+	// it has the whole of its tree, and another name.
+	spectest.Recover(t, filepath.Join(c.dir, ".git"), repo, second.Commit)
+	if packs, _ := packsOf(t, repo); slices.Contains(packs, pack) {
+		t.Fatalf("the pack brought back has the name of the one that was lost, %s: this test is of one that has not", pack)
+	}
+	if _, err := s.Pack(ctx, testKey, second.Commit); err != nil {
+		t.Fatalf("the pack of the commit that was brought back: %v", err)
+	}
+	lost("the commit brought back and the index of the lost pack still there", telemetry.CodeStoreUnreadable)
+
+	aside := t.TempDir()
+	held := spectest.SetAside(t, repo, pack, aside)
+	if len(held) == 0 {
+		t.Fatal("the index held nothing")
+	}
+	for _, line := range held {
+		if fields := strings.Fields(line); len(fields) != 3 || fields[1] == "missing" {
+			t.Errorf("an object the index of the lost pack held is not in the repository now: %q", line)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(aside, "pack-"+pack+".idx")); err != nil {
+		t.Fatalf("the index was not moved aside: %v", err)
+	}
+	if packs, indexes := packsOf(t, repo); !slices.Equal(packs, indexes) {
+		t.Fatalf("after the index was moved aside: packs %v, indexes %v", packs, indexes)
+	}
+	lost("the index of the lost pack moved aside", "")
+	if _, err := s.Pack(ctx, testKey, second.Commit); err != nil {
+		t.Fatalf("the pack of the commit that was brought back, the index moved aside: %v", err)
+	}
+	if _, err := s.Restore(ctx, testKey, second.Commit, first.Commit, "back to the first"); err != nil {
+		t.Fatalf("a rollback once the repository is whole again: %v", err)
 	}
 }

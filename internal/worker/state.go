@@ -100,21 +100,32 @@ func (s State) validate() error {
 	return nil
 }
 
-// LoadState reads the enrollment in dir.
-func LoadState(dir string) (State, error) {
-	raw, err := keyfile.Read(filepath.Join(dir, stateFile))
+// readStateFile reads worker.json. Tests put their own reader here, to
+// have something happen at a known moment after the file was read; nothing
+// else writes it.
+var readStateFile = keyfile.Read
+
+// readRecord reads worker.json in dir, once, as it is. A directory without
+// one, or no directory, is ErrNotEnrolled.
+func readRecord(dir string) ([]byte, error) {
+	raw, err := readStateFile(filepath.Join(dir, stateFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return State{}, ErrNotEnrolled
+		return nil, ErrNotEnrolled
 	}
 	if err != nil {
 		// A state directory that does not exist is no enrollment either.
 		if _, statErr := os.Stat(dir); errors.Is(statErr, os.ErrNotExist) {
-			return State{}, ErrNotEnrolled
+			return nil, ErrNotEnrolled
 		}
-		return State{}, err
+		return nil, err
 	}
+	return raw, nil
+}
+
+// decodeState is the enrollment a worker.json records, or why it is none.
+func decodeState(record []byte) (State, error) {
 	var s State
-	if err := json.Unmarshal(raw, &s); err != nil {
+	if err := json.Unmarshal(record, &s); err != nil {
 		return State{}, fmt.Errorf("worker: %s cannot be parsed", stateFile)
 	}
 	if err := s.validate(); err != nil {
@@ -123,23 +134,37 @@ func LoadState(dir string) (State, error) {
 	return s, nil
 }
 
-// recordedKey returns where worker.json in dir says the private key is and
-// which key it is, or nothing. It is for removing that key and its
-// certificate once another enrollment has taken the place of this one, and
-// asks less than LoadState does: the two values must be what a key store
-// and a key id are, and nothing else in the file is looked at. A file that
-// names a Worker by something that is no id does not start a Worker
-// (LoadState), and its key is still the key to remove.
-func recordedKey(dir string) (storage, keyID string) {
-	raw, err := keyfile.Read(filepath.Join(dir, stateFile))
+// LoadState reads the enrollment in dir.
+func LoadState(dir string) (State, error) {
+	record, err := readRecord(dir)
 	if err != nil {
+		return State{}, err
+	}
+	return decodeState(record)
+}
+
+// replacedKey returns the key that goes once an enrollment has taken the
+// place of the one record describes: where that worker.json says the
+// private key is and which key it is. It returns nothing unless the
+// enrollment was asked to replace (--replace): an enrollment that was not
+// removes no key but its own, whatever is in the directory by then.
+//
+// record is the worker.json as Enroll read it, the one time it reads it,
+// and never a later reading: what another enrollment wrote in the meantime
+// is not what this one was asked to replace. It asks less of the record
+// than decodeState does: the two values must be what a key store and a key
+// id are, and nothing else is looked at. A record that names a Worker by
+// something that is no id does not start a Worker (LoadState), and its key
+// is still the key to remove.
+func replacedKey(record []byte, replace bool) (storage, keyID string) {
+	if !replace {
 		return "", ""
 	}
 	var s struct {
 		KeyStorage string `json:"keyStorage"`
 		KeyID      string `json:"keyId"`
 	}
-	if json.Unmarshal(raw, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
+	if json.Unmarshal(record, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
 		return "", ""
 	}
 	return s.KeyStorage, s.KeyID

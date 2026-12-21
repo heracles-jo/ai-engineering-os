@@ -92,17 +92,22 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
-	_, err := LoadState(o.StateDir)
+	// worker.json is read once. Whether this enrollment may go on, and
+	// which key it replaces if it was asked to replace one, are both said
+	// by that one reading (the fourth review's M-8): read twice, another
+	// enrollment that finished between the two readings would be let
+	// through by the first and lose its key by the second.
+	record, err := readRecord(o.StateDir)
+	if err == nil {
+		_, err = decodeState(record)
+	}
 	switch {
 	case err == nil && !o.Replace:
 		return State{}, ErrAlreadyEnrolled
 	case err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:
 		return State{}, err
 	}
-	// Where the key of the enrollment that is here now is kept. It is read
-	// by itself: a worker.json that LoadState refuses, for an id in it that
-	// is not an id, still says which key is to go once it is replaced.
-	oldStorage, oldKeyID := recordedKey(o.StateDir)
+	oldStorage, oldKeyID := replacedKey(record, o.Replace)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -163,8 +168,10 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 		_ = store.Delete(keyID)
 		return State{}, err
 	}
-	// The key and certificate of the enrollment this one replaced are of
-	// no use any more.
+	// The key and certificate of the enrollment this one was asked to
+	// replace are of no use any more. Nothing else is removed: not what an
+	// enrollment without --replace finds here, and not what another
+	// enrollment put here after this one read worker.json.
 	if oldKeyID != "" && oldKeyID != keyID {
 		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
 			_ = old.Delete(oldKeyID)

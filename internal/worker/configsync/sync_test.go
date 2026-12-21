@@ -858,6 +858,59 @@ func TestAFailureIsLoggedOnceWhateverBecomesOfItsReport(t *testing.T) {
 	}
 }
 
+// A failure is over when a look finds none, whether or not anything was
+// sent at that look (the fourth review's Q-2): a failure whose report never
+// arrived leaves, when it ends, a report that is the one last sent, and
+// nothing is sent. The same failure, back again, is logged again.
+//
+// What was logged is the memory of one Syncer, and a Worker makes a Syncer
+// for every stream it opens (the fourth review's L-14): after connecting
+// again a failure that still lasts is logged once more, and once only.
+func TestAFailureIsForgottenWhenItIsOverAndByANewSyncer(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	refused := func() int { return strings.Count(logs.String(), `"msg":"a revision was refused"`) }
+
+	// Refused, and the report of it does not arrive.
+	e.personal.Head = &first
+	e.plane.reportErr = errors.New("the network is down")
+	if err := e.once(); err == nil {
+		t.Fatal("a look whose report failed returned no error")
+	}
+	// Over: the report is the one that arrived last, and nothing is sent.
+	// With the network still down, a look that sent one would fail.
+	e.personal.Head = &second
+	if err := e.once(); err != nil {
+		t.Fatalf("the look that found the failure over: %v; this case is the one that sends nothing", err)
+	}
+	// Back.
+	e.personal.Head = &first
+	for look := 1; look <= 2; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := refused(); got != 2 {
+			t.Fatalf("look %d of a refusal that was over, unreported, and is back: logged %d times in all, want 2:\n%s", look, got, logs.String())
+		}
+	}
+
+	// Another stream: another Syncer on the same directories.
+	e.syncer = e.newSyncer()
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	for look := 1; look <= 2; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := refused(); got != 3 {
+			t.Fatalf("look %d of a new Syncer at a refusal that lasts: logged %d times in all, want 3:\n%s", look, got, logs.String())
+		}
+	}
+}
+
 func TestAReportThatFailsIsSentAgain(t *testing.T) {
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
