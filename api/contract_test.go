@@ -476,7 +476,7 @@ func TestOpenAPIConfig(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 5 || !seen["listConfigScopes"] || !seen["uploadConfigBundle"] || !seen["publishConfig"] || !seen["listRevisions"] || !seen["rollbackConfig"] {
+	if len(seen) != 6 || !seen["listRevisionFiles"] || !seen["listConfigScopes"] || !seen["uploadConfigBundle"] || !seen["publishConfig"] || !seen["listRevisions"] || !seen["rollbackConfig"] {
 		t.Errorf("config operations = %v", seen)
 	}
 }

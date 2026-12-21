@@ -1,0 +1,186 @@
+# The first run of this command on this commit. It FAILED: internal/configrepo ran into go test's limit of ten
+# minutes for a package (no test had failed before it; the load average of the machine was about 60).
+# The second run, test-integration.txt, passed.
+# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:16 +0900, macOS arm64
+# command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:52758
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	2.050s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.681s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.467s
+panic: test timed out after 10m0s
+	running tests:
+		TestAWorkerReportsItsChanges (2s)
+
+goroutine 18558 [running]:
+testing.(*M).startAlarm.func1()
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2961 +0x2c4
+created by time.goFunc
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/time/sleep.go:182 +0x38
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x3d4d652b7208, {0x103285d9f?, 0x3d4d6539fa88?}, 0x1038e1788)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2268 +0x3cc
+testing.runTests.func1(0x3d4d652b7208)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2744 +0x38
+testing.tRunner(0x3d4d652b7208, 0x3d4d6539fbb8)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2195 +0xc4
+testing.runTests({0x103291a6b, 0x28}, {0x10329d28a, 0x3c}, 0x3d4d64fa3308, {0x103952410, 0x5a, 0x5a}, {0x3d4d6539fc58?, 0x3d4d6527fc60?, ...})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2742 +0x400
+testing.(*M).Run(0x3d4d650597c0)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2602 +0x578
+main.main()
+	_testmain.go:224 +0x80
+
+goroutine 18588 [select]:
+os/exec.(*Cmd).watchCtx(0x3d4d650ba9c0, 0x3d4d64fe70a0)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:808 +0x74
+created by os/exec.(*Cmd).Start in goroutine 18501
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:794 +0x6ac
+
+goroutine 18501 [syscall]:
+syscall.syscalln(0x102de6a50, {0x3d4d64fefaa8, 0x6, 0x6})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/sys_darwin.go:27 +0x20
+syscall.syscall6(0x164fefc78?, 0x1110d2100?, 0x105a1b4f8?, 0x90?, 0x1039594e0?, 0x3d4d650ecea0?, 0x3d4d64fefb48?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/syscall/syscall_darwin.go:407 +0x28
+syscall.wait4(0x3d4d64fefb78?, 0x102e04d2c?, 0x90?, 0x1038cc418?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/syscall/zsyscall_darwin_arm64.go:44 +0x4c
+syscall.Wait4(0x3d4d64fefba8?, 0x3d4d64fefbb4, 0x3d4d65048930?, 0x3d4d64fe70a0?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/syscall/syscall_bsd.go:144 +0x28
+os.(*Process).pidWait.func1(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec_unix.go:64
+os.ignoringEINTR2[...](...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file_posix.go:273
+os.(*Process).pidWait(0x3d4d65324740)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec_unix.go:63 +0x9c
+os.(*Process).wait(0x0?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec_unix.go:28 +0x24
+os.(*Process).Wait(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec.go:347
+os/exec.(*Cmd).Wait(0x3d4d650ba9c0)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:944 +0x34
+os/exec.(*Cmd).Run(0x3d4d650ba9c0)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:643 +0x38
+github.com/heracles-jo/ai-engineering-os/internal/gitexec.Git.Run({{0x3d4d65218420?, 0x0?}, 0x8c?, 0x96?}, {0x1038de898?, 0x103980020?}, {{0x3d4d65214000?, 0x86?}, {0x0?, 0x3d4d650ecd80?}}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/gitexec/gitexec.go:133 +0x1c4
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.git.run({{{0x3d4d65218420?, 0x86?}, 0x103275369?, 0x5?}}, {0x1038de898?, 0x103980020?}, {{0x3d4d65214000?, 0x3d4d6553e440?}, {0x0?, 0x102f1adb4?}}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/git.go:63 +0x40
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.(*Store).ensureRepo(0x3d4d65412380, {0x1038de898, 0x103980020}, {{0x1, 0xa2, 0x97, 0x4f, 0x2a, 0xd5, 0x78, ...}, ...})
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/store.go:196 +0x350
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.(*Store).Receive(0x3d4d65412380, {0x1038de898, 0x103980020}, {{0x1, 0xa2, 0x97, 0x4f, 0x2a, 0xd5, 0x78, ...}, ...}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/store.go:216 +0x94
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.(*Service).Upload(0x3d4d6553e4c0, {0x1038de898, 0x103980020}, {{0x1, 0xa2, 0x97, 0x4f, 0x2a, 0xd5, 0x78, ...}, ...}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/service.go:304 +0x184
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.(*fixture).upload(0x3d4d6553e500, {{0x1, 0xa2, 0x97, 0x4f, 0x2a, 0xd5, 0x78, 0x74, 0xb2, ...}, ...}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/service_integration_test.go:168 +0x110
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.(*fixture).publish(_, {{0x1, 0xa2, 0x97, 0x4f, 0x2a, 0xd5, 0x78, 0x74, 0xb2, ...}, ...}, ...)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/service_integration_test.go:174 +0x88
+github.com/heracles-jo/ai-engineering-os/internal/configrepo.TestAWorkerReportsItsChanges(0x3d4d6511c488)
+	/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/internal/configrepo/worker_integration_test.go:906 +0x1e0
+testing.tRunner(0x3d4d6511c488, 0x1038e1788)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/testing/testing.go:2260 +0x3b8
+
+goroutine 18564 [select]:
+github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck(0x3d4d653400e0)
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:523 +0xa0
+github.com/jackc/pgx/v5/pgxpool.NewWithConfig.func5()
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:350 +0x6c
+created by github.com/jackc/pgx/v5/pgxpool.NewWithConfig in goroutine 18501
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:347 +0x3f8
+
+goroutine 18587 [IO wait]:
+internal/poll.runtime_pollWait(0x1111d0600, 0x72)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/netpoll.go:351 +0xa0
+internal/poll.(*pollDesc).wait(0x3d4d651a6a20?, 0x3d4d65344000?, 0x1)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_poll_runtime.go:84 +0x28
+internal/poll.(*pollDesc).waitRead(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_poll_runtime.go:89
+internal/poll.(*FD).Read(0x3d4d651a6a20, {0x3d4d65344000, 0x8000, 0x8000})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_unix.go:170 +0x22c
+os.(*File).read(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file_posix.go:30
+os.(*File).Read(0x3d4d653a01b8, {0x3d4d65344000?, 0x3d4d65383d01?, 0x3d4d65383ebc?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:144 +0x68
+io.copyBuffer({0x1038d7c10, 0x3d4d653246c0}, {0x1038d7430, 0x3d4d653a01b8}, {0x0, 0x0, 0x0})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:429 +0x18c
+io.Copy(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:388
+os.genericWriteTo(0x3d4d655165b0?, {0x1038d7c10?, 0x3d4d653246c0?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:295 +0x44
+os.(*File).WriteTo(0x3d4d65383fa8?, {0x1038d7c10?, 0x3d4d653246c0?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:273 +0x5c
+io.copyBuffer({0x1038d7c10, 0x3d4d653246c0}, {0x1038d74f0, 0x3d4d653a01b8}, {0x0, 0x0, 0x0})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:411 +0x98
+io.Copy(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:388
+os/exec.(*Cmd).writerDescriptor.func1()
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:613 +0x40
+os/exec.(*Cmd).Start.func2(0x3d4d65063520?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:768 +0x30
+created by os/exec.(*Cmd).Start in goroutine 18501
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:767 +0x6d8
+
+goroutine 18586 [IO wait]:
+internal/poll.runtime_pollWait(0x105d25400, 0x72)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/netpoll.go:351 +0xa0
+internal/poll.(*pollDesc).wait(0x3d4d651a6960?, 0x3d4d65578000?, 0x1)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_poll_runtime.go:84 +0x28
+internal/poll.(*pollDesc).waitRead(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_poll_runtime.go:89
+internal/poll.(*FD).Read(0x3d4d651a6960, {0x3d4d65578000, 0x8000, 0x8000})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/internal/poll/fd_unix.go:170 +0x22c
+os.(*File).read(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file_posix.go:30
+os.(*File).Read(0x3d4d653a01a0, {0x3d4d65578000?, 0x2ac530ae8f1801?, 0x3d4d653b4808?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:144 +0x68
+io.copyBuffer({0x1038d7c10, 0x3d4d65324680}, {0x1038d7430, 0x3d4d653a01a0}, {0x0, 0x0, 0x0})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:429 +0x18c
+io.Copy(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:388
+os.genericWriteTo(0x3d4d650e1668?, {0x1038d7c10?, 0x3d4d65324680?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:295 +0x44
+os.(*File).WriteTo(0x3d4d650e1698?, {0x1038d7c10?, 0x3d4d65324680?})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/file.go:273 +0x5c
+io.copyBuffer({0x1038d7c10, 0x3d4d65324680}, {0x1038d74f0, 0x3d4d653a01a0}, {0x0, 0x0, 0x0})
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:411 +0x98
+io.Copy(...)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/io/io.go:388
+os/exec.(*Cmd).writerDescriptor.func1()
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:613 +0x40
+os/exec.(*Cmd).Start.func2(0x1038de898?)
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:768 +0x30
+created by os/exec.(*Cmd).Start in goroutine 18501
+	/Users/heracles/.local/share/mise/installs/go/1.27.5/src/os/exec/exec.go:767 +0x6d8
+
+goroutine 18565 [select]:
+github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck(0x3d4d653401c0)
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:523 +0xa0
+github.com/jackc/pgx/v5/pgxpool.NewWithConfig.func5()
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:350 +0x6c
+created by github.com/jackc/pgx/v5/pgxpool.NewWithConfig in goroutine 18501
+	/Users/heracles/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/pgxpool/pool.go:347 +0x3f8
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	601.209s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.682s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	26.360s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	21.489s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	11.493s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.113s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	25.563s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.712s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	21.739s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.537s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.536s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	27.605s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	278.197s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.797s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	5.331s
+FAIL
+make: *** [test-integration] Error 1
+# exit status: 2

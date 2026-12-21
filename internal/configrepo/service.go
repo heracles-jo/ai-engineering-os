@@ -135,6 +135,8 @@ type Service struct {
 	store  *Store
 	signer *Signer
 	log    *slog.Logger
+	// How long the record of a refused revision may take (revision_files.go).
+	unverifiedWait time.Duration
 }
 
 // NewService returns the service. A nil policy allows nothing.
@@ -145,7 +147,7 @@ func NewService(db tenant.Beginner, policy authz.Policy, store *Store, signer *S
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	return &Service{db: db, policy: policy, store: store, signer: signer, log: logger}, nil
+	return &Service{db: db, policy: policy, store: store, signer: signer, log: logger, unverifiedWait: unverifiedAuditWait}, nil
 }
 
 // canPublish is the rule of ADR-014: one's own scope is one's own, and the

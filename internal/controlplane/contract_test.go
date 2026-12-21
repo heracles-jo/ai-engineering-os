@@ -120,6 +120,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{request{method: http.MethodPost, path: revokePath, cookie: cookie, header: key}, http.StatusOK, "Worker"},
 		{request{method: http.MethodGet, path: "/v1/workers", cookie: cookie}, http.StatusOK, "WorkerList"},
 		{request{method: http.MethodGet, path: "/v1/config/scopes", cookie: cookie}, http.StatusOK, "ConfigScopeList"},
+		{request{method: http.MethodGet, path: "/v1/config/revisions/" + testRevisionID + "/files?scopeId=" + testScopeID, cookie: cookie}, http.StatusOK, "ConfigFileList"},
 		{request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: publishBody, header: key}, http.StatusAccepted, "ConfigPublishResult"},
 		{request{method: http.MethodPost, path: "/v1/config/revisions", cookie: cookie, body: firstBody, header: key}, http.StatusAccepted, "ConfigPublishResult"},
 		// The draft's acknowledgement of a command still describes the answer.
@@ -311,8 +312,8 @@ func TestRoutesMatchTheContract(t *testing.T) {
 			}
 		}
 	}
-	if implemented != 20 || drafts == 0 {
-		t.Fatalf("checked %d implemented and %d draft operations; want 20 implemented and some drafts", implemented, drafts)
+	if implemented != 21 || drafts == 0 {
+		t.Fatalf("checked %d implemented and %d draft operations; want 21 implemented and some drafts", implemented, drafts)
 	}
 
 	// The stream is of the contract's media type, and its events are
