@@ -657,7 +657,8 @@ var sealedConfig = map[string]bool{
 // password of a URL where the name would be, and no check of the form of
 // a key tells such a key from one of the form section.name (6th review
 // B-M2, 7th review B-M2, 8th review A1, B-M2, R5). It names the repository;
-// git config --list --local there shows the key.
+// git config --file config --no-includes --list there shows the key as the
+// check read it (and its value: 8th review B-L16).
 func ownConfig(ctx context.Context, g gitexec.Git, root, rel string) error {
 	out, err := g.Run(ctx, gitexec.View{}, nil, "config", "--file", filepath.Join(root, rel, "config"), "--no-includes", "--name-only", "--list")
 	if err != nil {
@@ -665,7 +666,7 @@ func ownConfig(ctx context.Context, g gitexec.Git, root, rel string) error {
 	}
 	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if key != "" && !sealedConfig[strings.ToLower(key)] {
-			return invalid("%s has a git setting that no repository of a set may have (only what git init writes): see it with git config --list --local in that repository", rel)
+			return invalid("%s has a git setting that no repository of a set may have (only what git init writes): see it with git config --file config --no-includes --list in that repository", rel)
 		}
 	}
 	return nil

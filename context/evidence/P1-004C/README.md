@@ -1,6 +1,6 @@
 # P1-004C · Claude Code · 2026-12-21
 
-agent/P1-004C-1, .claude/worktrees/P1-004C-1. agent/P1-006-1의 4791f49 위에 605fe48(첫 구현), 0f77b4a(첫 리뷰 반영), d54a0b5(그 증거), 8b5fb35(둘째 리뷰 반영), ca05722(변형 검사가 찾은 훈련의 빈 곳), 9b850fa(그 증거), 624c625(셋째 리뷰 반영), 3005980(그 증거), a927392(넷째 리뷰 반영), 51c6716(그 증거), 1e26a75·a81d717(다섯째 리뷰 반영), ee36c3e(그 증거), c08de7c(여섯째 리뷰 반영), d378fbb(그 증거), a219ca7(일곱째 리뷰 반영), 05e7ff8(그 증거), 971fb32(여덟째 리뷰 반영), 그리고 이 증거 commit. push하지 않았고 PR은 없다. [설계와 한계](../../../docs/adr/ADR-026.md)(제안 상태), [복구 절차](../../../docs/runbooks/RECOVERY.md)의 "P1-004C", 위협 모델 T-45. 새 의존성, migration, `.github/workflows` 변경은 없다. `scripts/test-integration.sh`의 순 변경(이 task 앞의 4791f49와 견주어)은 세 줄을 더한 것이다: `export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"`와 그 위의 주석 두 줄. 605fe48에서 함께 더한 `AEOS_TEST_CONTAINER` export는 0f77b4a에서 다시 뺐다(앞의 이 문서는 뺀 것만 적었다: 셋째 리뷰 L13).
+agent/P1-004C-1, .claude/worktrees/P1-004C-1. agent/P1-006-1의 4791f49 위에 605fe48(첫 구현), 0f77b4a(첫 리뷰 반영), d54a0b5(그 증거), 8b5fb35(둘째 리뷰 반영), ca05722(변형 검사가 찾은 훈련의 빈 곳), 9b850fa(그 증거), 624c625(셋째 리뷰 반영), 3005980(그 증거), a927392(넷째 리뷰 반영), 51c6716(그 증거), 1e26a75·a81d717(다섯째 리뷰 반영), ee36c3e(그 증거), c08de7c(여섯째 리뷰 반영), d378fbb(그 증거), a219ca7(일곱째 리뷰 반영), 05e7ff8(그 증거), 971fb32(여덟째 리뷰 반영), 그리고 이 증거 commit. push하지 않았고 PR은 없다. [설계와 한계](../../../docs/adr/ADR-026.md)(제안 상태), [복구 절차](../../../docs/runbooks/RECOVERY.md)의 "P1-004C", 위협 모델 T-46(처음에는 T-45였다: main 쪽으로 옮길 때 P1-004E가 그 번호를 먼저 써서 바꿨다. 아래의 옛 round 기록과 그 출력 파일은 T-45라고 적은 그대로 둔다). 새 의존성, migration, `.github/workflows` 변경은 없다. `scripts/test-integration.sh`의 순 변경(이 task 앞의 4791f49와 견주어)은 세 줄을 더한 것이다: `export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"`와 그 위의 주석 두 줄. 605fe48에서 함께 더한 `AEOS_TEST_CONTAINER` export는 0f77b4a에서 다시 뺐다(앞의 이 문서는 뺀 것만 적었다: 셋째 리뷰 L13).
 
 여덟째 리뷰 뒤의 수(971fb32)는 아래 "여덟째 리뷰의 결함과 조치"에, 일곱째 리뷰 뒤의 수(a219ca7)는 "일곱째 리뷰의 결함과 조치"에, 여섯째 리뷰 뒤의 수(c08de7c)는 "여섯째 리뷰의 결함 분류와 조치"에, 다섯째 리뷰 뒤의 수(a81d717: 6차 리뷰 L24, 앞의 이 줄은 1e26a75라고 했다)는 "다섯째 리뷰의 결함과 조치"에, 넷째 리뷰 뒤의 수(a927392)는 "넷째 리뷰의 결함과 조치"에 따로 있다. 그 밖의 수는 따로 적지 않으면 commit 624c625ae297a2ca4f45cb3d523d16523fdcd871의 tree에서(출력 파일마다 첫 줄에 commit과 `git status`의 줄 수가 있다), macOS arm64(Apple M1 Max)의 Docker 29.6.2, go1.27.5, `postgres:18.7@sha256:3eab16bc…9ac9`로 잰 것이다. 같은 기계에서 다른 작업들이 함께 돌고 있었다(출력 파일의 `load:` 줄: 1분 load average 40.3–61.2): 시간은 한가한 기계보다 길게 나왔다. Linux와 CI의 self-hosted runner에서는 돌리지 않았다. 출력 파일은 줄 끝의 공백만 지웠다.
 
@@ -67,7 +67,7 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 | A5 (low): 다시 만든 `roles.sql`이 실패할 때 보고를 읽는 오류를 버린다 | 확인됨(code 읽기) | **고침.** 그 오류도 실패 문장에 낸다(`(reading it: …)`. step의 오류는 명령 이름과 바이트 수만 담는다) | r8a5(장애 주입: 둘째 `roles.sql`도 틀리게, 보고 읽기도 실패하게): 훈련이 `roles.sql: psql failed …`와 `(reading it: grep failed: exit status 2 (stderr bytes 47))`로 실패 |
 | B-L10 (low): 진단의 오류 처리에 회귀 test가 없다 | — | **한계로 옮김.** ADR-026 한계 28: 진단 경로는 변형으로 한 번 확인했고(r8a5, 7차 r7l4b) 회귀 test는 없다. 장애 주입 장치를 더하는 것은 이 round의 범위 밖이다 | — |
 | B-L11 (low): 6단계의 확인이 shell 변수만 보고, `if shell != ""`를 통째로 빼도 통과한다 | 돌려서 재현하지는 않았다(code 읽기: 고치기 전 code에는 shell이 돌았는지 보는 것이 없다) | **고침.** 확인을 자식 process(`sh -c '[ "$PGOPTIONS" = … ]'`)로 하고(export되었는지), shell이 돌았다는 파일을 남겨 test가 본다 | r8l11a(export 없이 shell 변수만), r8l11b(cliIn이 shell을 돌리지 않음) 모두 실패 |
-| B-L12 (low): 형식이 없는 것, 0, JSON이 아닌 것, 파일이 없는 manifest를 test하지 않는다 | 확인됨(code 읽기: 네 경우의 test가 없었다) | **고침(test).** 맞는 digest로 넷 모두 `backup roles`와 `verify`가 "the manifest is of another format"으로 거부하는지 본다 | r8l12a(파일 없음을 받음), r8l12b(형식 없음·0을 받음) 실패. r8l12c(`json.Unmarshal`의 오류를 보지 않음)는 **통과**: 잘린 JSON은 m을 비운 채 두고 형식 검사가 거부한다. 그 조건은 형식 검사와 겹친다 |
+| B-L12 (low): 형식이 없는 것, 0, JSON이 아닌 것, 파일이 없는 manifest를 test하지 않는다 | 확인됨(code 읽기: 네 경우의 test가 없었다) | **고침(test).** 맞는 digest로 넷 모두 `backup roles`와 `verify`가 "the manifest is of another format"으로 거부하는지 본다 | r8l12a(파일 없음을 받음), r8l12b(형식 없음·0을 받음) 실패. r8l12c(`json.Unmarshal`의 오류를 보지 않음)는 **통과**: test의 JSON 아닌 경우는 잘린 JSON 하나이고, 잘린 JSON은 m을 비운 채 두어 형식 검사가 거부한다. 겹치는 것은 이 경우뿐이다: 타입이 틀린 JSON(예: `Files`가 배열)은 앞의 field를 채운 채 오류를 낼 수 있어 형식 검사가 대신하지 못하고, 그런 경우의 test는 없다(새 문맥 reviewer 9차의 권고, Codex 8차 B-L12: 열린 low) |
 
 ADR-026의 "승인받는 것"은 열 가지 그대로이고 모두 사용자 승인을 기다린다: 이 round는 7번(명령이 거부하는 것)의 문장과, 10번이 따르는 runbook 3·1단계의 글에 닿는다. 새 의존성, migration, `.github/workflows`, `Makefile`, `scripts/` 변경은 없다.
 
@@ -154,9 +154,9 @@ a219ca7을 commit하기 전 작업 tree에서 훈련을 한 번 돌렸다(종료
 ### 제안 task (이 task에서 고치지 않고 옮긴 결함)
 
 1. **P1-004C 후속 A: 복구 절차와 훈련의 충실도.** 옮긴 결함: M24(Part A; 원본 운영자를 3단계 끝에 끄고, 창 안에서는 대조만 한다), A-B-L1과 B-L3(runbook 검사에 backup 명령 넷, 4→5단계의 순서, 6단계의 대조와 끄는 문장, 보이지 않는 글을 넣는다), R2·B-L5(`'`가 든 비밀번호와 값), B-L6(목록 값의 설정), B-M6(따옴표가 필요한 parameter 이름의 옮기기). 지금은 ADR-026 한계 23·26·27이다.
-2. **P1-004C 후속 B: inventory와 검사의 강화.** 옮긴 결함: B-M4(inventory session에서 `quote_all_identifiers`를 끈다), B-M5(default ACL 항목의 있음과 범위를 줄로 적는다), B-B-L1(허용 목록 밖의 key마다 따로 된 test: `remote.*.url`, `extensions.worktreeconfig`, `core.hookspath`, `core.sshcommand`, `core.attributesfile`), B-L2(parameter가 둘인 권한 순서의 test). 지금은 ADR-026 한계 24·25와 이 목록이다.
+2. **P1-004C 후속 B: inventory와 검사의 강화.** 옮긴 결함: B-M4(inventory session에서 `quote_all_identifiers`를 끈다), B-M5(default ACL 항목의 있음과 범위를 줄로 적는다), B-B-L1(허용 목록 밖의 key마다 따로 된 test: `remote.*.url`, `extensions.worktreeconfig`, `core.hookspath`, `core.sshcommand`, `core.attributesfile`), B-L2(parameter가 둘인 권한 순서의 test), 그리고 Codex 8차 B-L18(허용된 key에 이상한 값이 있으면 뒤의 git 명령이 그 값을 오류 문장에 되풀이한다: git의 stderr를 그대로 싣지 않는 문장). 지금은 ADR-026 한계 24·25와 이 목록이다.
 
-둘 다 사용자가 task로 올릴지 정한다. ACTIVE_TASKS에는 넣지 않았다.
+둘 다 사용자가 task로 올릴지 정한다. main 쪽으로 옮길 때 ACTIVE_TASKS에 제안 task P1-004I(후속 A)와 P1-004J(후속 B)로 넣었다(title 앞에 "제안(승인 전): ", status TODO).
 
 ### c08de7c에서 실행한 명령
 

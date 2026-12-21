@@ -974,7 +974,7 @@ func TestRoleNamesThatNeedQuotes(t *testing.T) {
 // not in sealedConfig. It says no text of the key: git may give a key cut
 // at a NUL, or with a password where the name would be (6th review B-M2,
 // 7th review B-M2, 8th review A1, B-M2, R5).
-const refusedSetting = "has a git setting that no repository of a set may have (only what git init writes): see it with git config --list --local in that repository"
+const refusedSetting = "has a git setting that no repository of a set may have (only what git init writes): see it with git config --file config --no-includes --list in that repository"
 
 // A refusal of a git setting repeats no part of the key, the section
 // included, in Create and in Verify: keys git cuts at a NUL in a quoted
