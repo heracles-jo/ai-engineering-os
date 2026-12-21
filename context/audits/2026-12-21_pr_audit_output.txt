@@ -25,25 +25,20 @@ origin/main e996a77, 28 pull requests
 #24 agent/P1-004E-1 -> agent/P1-004D-1 head 9007a00 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #25 agent/P1-004B-1 -> agent/P1-004E-1 head eedf860 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
-#27 agent/OPS-004-1 -> main head b73267d OPEN checks: linux amd64 (go, web, docs)=in_progress, macos arm64 (go)=success
-#28 agent/P1-002B-1 -> main head dc950f2 OPEN checks: linux amd64 (go, web, docs)=queued, macos arm64 (go)=success
+#27 agent/OPS-004-1 -> main head 36683b4 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
+#28 agent/P1-002B-1 -> main head 6885dc4 OPEN checks: linux amd64 (go, web, docs)=in_progress, macos arm64 (go)=success
 remote branches without a pull request, or whose tip is not the head of their pull request:
   agent/P0-003-1 69f9d27 is not the head of its pull request
 local branches and detached work trees with commits that are on no origin branch and in no pull request:
-  agent/OPS-004-1 8e1fd52 1 commits
+  agent/OPS-004-1 afe2613 1 commits
   agent/P1-001D-1 605fe48 1 commits
-  agent/P1-002B-1 dabe88f 1 commits
-  agent/P1-004B-1 d40578b 2 commits
-  agent/P1-004C-1 d54a0b5 3 commits
-  agent/P1-004E-1 1cdcbef 3 commits
-  agent/P1-006-1 06a9af2 8 commits
+  agent/P1-004B-1 f3fc4f1 3 commits
+  agent/P1-004C-1 8b5fb35 4 commits
+  agent/P1-004E-1 56da446 4 commits
+  agent/P1-006-1 ce4b208 9 commits
   backup/P1-004A-1-before-rebase 3afd598 6 commits
 work trees with uncommitted changes:
   /Users/heracles/project/ai-engineering-os (2 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/OPS-004-1 (2 paths)
   /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004C-1 (6 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1 (1 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-006-1 (10 paths)
 commits on origin/main that call themselves a revert (read them before a phase gate):
 merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 0
