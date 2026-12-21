@@ -88,7 +88,7 @@ func newRootCmd() *cobra.Command {
 				if err := requireDir(); err != nil {
 					return err
 				}
-				status, err := worker.ReadStatus(stateDir)
+				status, err := worker.ReadStatus(cmd.Context(), stateDir)
 				if err != nil {
 					return err
 				}
@@ -235,19 +235,27 @@ func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if errors.Is(err, worker.ErrAlreadyEnrolled) {
 				return fmt.Errorf("%w; --replace enrolls again as a new Worker (revoke the old one in the Control Plane)", err)
 			}
-			if err != nil {
+			// An enrollment that succeeded and could not remove what it
+			// replaced is an enrollment: it is described, and what is left
+			// is said after it (ADR-024, the fifth review's M-10).
+			var left *worker.LeftCredentials
+			leftOver := errors.As(err, &left) && left.Err == nil
+			if err != nil && !leftOver {
 				if o.ServerPin == "" && strings.Contains(err.Error(), "certificate") {
 					fmt.Fprintln(cmd.ErrOrStderr(), "If the Control Plane shows a server fingerprint with the code, pass it with --server-fingerprint.")
 				}
 				return err
 			}
-			status, err := worker.ReadStatus(*stateDir)
+			status, err := worker.ReadStatus(cmd.Context(), *stateDir)
 			if err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Enrolled. The enrollment is in %s\n", *stateDir)
 			describe(cmd.OutOrStdout(), status, *stateDir)
 			fmt.Fprintln(cmd.OutOrStdout(), "Connect with: "+binary+" run")
+			if leftOver {
+				fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+left.Error())
+			}
 			return nil
 		},
 	}
@@ -298,7 +306,7 @@ func newTrustServerCmd(stateDir *string, requireDir func() error) *cobra.Command
 			if (fingerprint == "") == !systemRoots {
 				return errors.New("give either --fingerprint or --system-roots")
 			}
-			state, err := worker.TrustServer(*stateDir, fingerprint)
+			state, err := worker.TrustServer(cmd.Context(), *stateDir, fingerprint)
 			if err != nil {
 				return err
 			}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -1111,6 +1112,109 @@ func packsOf(t *testing.T, repo string) (packs, indexes []string) {
 	return packs, indexes
 }
 
+// indexedObjects is the ids of the objects the index at idx holds, sorted.
+func indexedObjects(t *testing.T, idx string) []string {
+	t.Helper()
+	in, err := os.Open(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	cmd := exec.Command("git", "show-index", "--object-format=sha1")
+	cmd.Stdin = in
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git show-index: %v", err)
+	}
+	var ids []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 {
+			ids = append(ids, fields[1])
+		}
+	}
+	slices.Sort(ids)
+	if len(ids) == 0 {
+		t.Fatalf("the index %s holds nothing", idx)
+	}
+	return ids
+}
+
+// everyObjectIsThere holds what the runbook listed of an index against
+// what the index held: an object a line each, every one of them and no
+// other, and each in the repository now.
+func everyObjectIsThere(t *testing.T, held, want []string) {
+	t.Helper()
+	var got []string
+	for _, line := range held {
+		fields := strings.Fields(line)
+		if len(fields) != 3 || fields[1] == "missing" {
+			t.Errorf("an object the index of the lost pack held is not in the repository now: %q", line)
+		}
+		if len(fields) > 0 {
+			got = append(got, fields[0])
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("the runbook listed %d objects of the index, which held %d: the list is not what the index held", len(got), len(want))
+	}
+}
+
+// The fifth review's M-9. The pack brought back may be the very pack that
+// was lost, by its name: the first revision of a scope has no parent to
+// leave out, and the publication and the runbook make a pack of the same
+// objects. The index that was left is then the pair of the pack again,
+// and the runbook leaves it where it is: moving it, as the runbook said
+// before, would leave the pack without its index, and every question
+// about a commit the repository does not hold store.unreadable again.
+func TestAnIndexWhosePackComesBackByItsNameStays(t *testing.T) {
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	repo := s.repoDir(testKey)
+	packs, _ := packsOf(t, repo)
+	if len(packs) != 1 {
+		t.Fatalf("the first publication left the packs %v, want one", packs)
+	}
+	pack := packs[0]
+	packFile := filepath.Join(repo, "objects", "pack", "pack-"+pack)
+	want := indexedObjects(t, packFile+".idx")
+	absent := c.revision(map[string]string{"shared/notes.md": "# Never published\n"})
+
+	if err := os.Remove(packFile + ".pack"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pack(ctx, testKey, first.Commit); telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+		t.Fatalf("the pack of a commit whose pack is gone and whose index is not: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	spectest.Recover(t, filepath.Join(c.dir, ".git"), repo, first.Commit)
+	if packs, indexes := packsOf(t, repo); !slices.Contains(packs, pack) || !slices.Equal(packs, indexes) {
+		t.Fatalf("after the recovery: packs %v, indexes %v; this test is of a pack that comes back by the name %s", packs, indexes, pack)
+	}
+
+	aside := filepath.Join(t.TempDir(), "aside")
+	held := spectest.SetAside(t, repo, pack, aside)
+	everyObjectIsThere(t, held, want)
+	if _, err := os.Stat(filepath.Join(aside, "pack-"+pack+".idx")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the index of a pack that is there was moved aside: %v", err)
+	}
+	if packs, indexes := packsOf(t, repo); !slices.Equal(packs, indexes) {
+		t.Fatalf("after the runbook's last command: packs %v, indexes %v", packs, indexes)
+	}
+	for i := 1; i <= 2; i++ {
+		_, packErr := s.Pack(ctx, testKey, absent)
+		_, restoreErr := s.Restore(ctx, testKey, first.Commit, absent, "back")
+		if !errors.Is(packErr, ErrUnknownCommit) || telemetry.Class(restoreErr) != telemetry.CodeCommitMissing {
+			t.Errorf("asked %d times: a commit the repository does not hold: the pack %v, a rollback %v (%q); want it unknown", i, packErr, restoreErr, telemetry.Class(restoreErr))
+		}
+	}
+	if _, err := s.Pack(ctx, testKey, first.Commit); err != nil {
+		t.Fatalf("the pack of the commit that was brought back: %v", err)
+	}
+}
+
 // docs/runbooks/RECOVERY.md, "errorClass가 store.unreadable이다": a pack
 // and its index that are no longer a pair, mended with the runbook's
 // commands (the fourth review's Q-1 and L-15). Until then every question
@@ -1180,6 +1284,9 @@ func TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays(t *testing.T) {
 	}
 
 	// A backup without the pack: its index is all that is left of it.
+	// What the index holds is read before, to be held against what the
+	// runbook lists (the fifth review's L-20).
+	want := indexedObjects(t, packFile+".idx")
 	if err := os.Remove(packFile + ".pack"); err != nil {
 		t.Fatal(err)
 	}
@@ -1197,16 +1304,9 @@ func TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays(t *testing.T) {
 	}
 	lost("the commit brought back and the index of the lost pack still there", telemetry.CodeStoreUnreadable)
 
-	aside := t.TempDir()
+	aside := filepath.Join(t.TempDir(), "aside")
 	held := spectest.SetAside(t, repo, pack, aside)
-	if len(held) == 0 {
-		t.Fatal("the index held nothing")
-	}
-	for _, line := range held {
-		if fields := strings.Fields(line); len(fields) != 3 || fields[1] == "missing" {
-			t.Errorf("an object the index of the lost pack held is not in the repository now: %q", line)
-		}
-	}
+	everyObjectIsThere(t, held, want)
 	if _, err := os.Stat(filepath.Join(aside, "pack-"+pack+".idx")); err != nil {
 		t.Fatalf("the index was not moved aside: %v", err)
 	}

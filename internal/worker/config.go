@@ -6,7 +6,11 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"regexp"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -248,11 +252,31 @@ type ConfigRollbackResult struct {
 	Violations []configsync.Violation
 }
 
+// ruleText is what a rule of the configuration is named by (configsync
+// keeps no other either).
+var ruleText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
+
+// shownViolation is a violation the gateway answered, as `config rollback`
+// prints it (the fifth review's M-11): a rule that is not named as rules
+// are is "rejected", and a path that is not text one could show (not
+// UTF-8, a control character, longer than a path of a revision may be) is
+// left out. What the command prints of the answer is then the names of
+// rules and of the scope's own files, and nothing else the server wrote.
+func shownViolation(rule, path string) configsync.Violation {
+	if !ruleText.MatchString(rule) {
+		rule = "rejected"
+	}
+	if len(path) > 4096 || !utf8.ValidString(path) || strings.ContainsFunc(path, unicode.IsControl) {
+		path = ""
+	}
+	return configsync.Violation{Rule: rule, Path: path}
+}
+
 // askConfig runs fn with the gateway's configuration service, on a
 // connection that presents the certificate of the Worker enrolled in
 // stateDir.
 func askConfig(ctx context.Context, stateDir string, fn func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope) error) error {
-	state, cert, tlsConfig, err := enrolled(stateDir, time.Now)
+	state, cert, tlsConfig, err := enrolled(ctx, stateDir, time.Now)
 	if err != nil {
 		return err
 	}
@@ -264,7 +288,12 @@ func askConfig(ctx context.Context, stateDir string, fn func(context.Context, wo
 		return errors.New("worker: the server address cannot be used")
 	}
 	defer conn.Close()
-	err = fn(ctx, workerv1.NewWorkerConfigClient(conn), &workerv1.Scope{TenantId: state.TenantID, WorkerId: state.WorkerID})
+	return askFailure(fn(ctx, workerv1.NewWorkerConfigClient(conn), &workerv1.Scope{TenantId: state.TenantID, WorkerId: state.WorkerID}))
+}
+
+// askFailure is what a command says of how a call of the gateway's
+// configuration service ended.
+func askFailure(err error) error {
 	switch status.Code(err) {
 	case codes.OK:
 		return err
@@ -273,8 +302,11 @@ func askConfig(ctx context.Context, stateDir string, fn func(context.Context, wo
 	case codes.Unauthenticated:
 		return ErrRefused
 	}
+	// The gRPC code, and not the status message: what a command prints is
+	// in this Worker's words, never in the server's (the fifth review's
+	// M-11).
 	if s, ok := status.FromError(err); ok {
-		return errors.New("worker: the Control Plane did not answer the request: " + s.Code().String() + ": " + s.Message())
+		return errors.New("worker: the Control Plane did not answer the request: " + s.Code().String())
 	}
 	return err
 }
@@ -382,7 +414,7 @@ func RollbackConfig(ctx context.Context, stateDir string, targetSeq int64) (Conf
 			out.NothingToRestore = true
 		case res.GetRejected() != nil:
 			for _, v := range res.GetRejected().GetViolations() {
-				out.Violations = append(out.Violations, configsync.Violation{Rule: v.GetRule(), Path: v.GetPath()})
+				out.Violations = append(out.Violations, shownViolation(v.GetRule(), v.GetPath()))
 			}
 			if len(out.Violations) == 0 {
 				out.Violations = []configsync.Violation{{Rule: "rejected"}}

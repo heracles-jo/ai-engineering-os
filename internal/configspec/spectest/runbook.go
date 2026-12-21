@@ -19,8 +19,17 @@ import (
 // they hold, not their parents, and has no branch: `git bundle` needs a
 // named ref and walks the parents, and cannot take a commit out of it.
 // These do not walk.
+//
+// No command of the runbook is a pipeline (the fifth review's L-19): /bin/sh
+// gives a pipeline the status of its last command, so a step that failed
+// before it (a commit that is not there, an index that cannot be read)
+// would end in success with less than was asked for. Each step writes a
+// file and the next reads it, joined by &&: the command stops at the step
+// that failed and ends with its status. What they write is for its owner
+// only (umask 077: the fifth review's L-24), as it is the content of a
+// configuration.
 const (
-	RunbookTakeOut = "git -C <repo.git> rev-list --objects --no-walk <git_commit> | git -C <repo.git> pack-objects --stdout > revision.pack"
+	RunbookTakeOut = "(umask 077 && git -C <repo.git> rev-list --objects --no-walk <git_commit> > revision.objects && git -C <repo.git> pack-objects --stdout < revision.objects > revision.pack)"
 	RunbookPutIn   = "git -C repos/<tenant>/<scope>.git index-pack --stdin --fsck-objects < revision.pack"
 	RunbookIsThere = "git -C repos/<tenant>/<scope>.git cat-file -t <git_commit>"
 	RunbookIsWhole = "git -C repos/<tenant>/<scope>.git rev-list --objects --no-walk <git_commit>"
@@ -52,10 +61,16 @@ const RunbookMakeRepo = "(umask 077 && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/
 // names, the runbook says to list what the index held and whether each is
 // there now, and to move the index out of the repository. <hash> is the
 // name of that pack, <aside> a directory that is not in the repository.
+//
+// The index is moved only while its pack is not there (the fifth review's
+// M-9): what was brought back may be the very pack that was lost, with its
+// name (the pack of a scope's first revision is made of the same objects
+// by the publication and by the runbook), and then the index is its pair
+// again and moving it would break the pair the recovery made.
 const (
 	RunbookIndexAgain = "git -C repos/<tenant>/<scope>.git index-pack objects/pack/pack-<hash>.pack"
-	RunbookWhatItHeld = "git show-index --object-format=sha1 < repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx | cut -d' ' -f2 | git -C repos/<tenant>/<scope>.git cat-file --batch-check"
-	RunbookSetAside   = "mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/"
+	RunbookWhatItHeld = "(umask 077 && mkdir -p <aside> && git show-index --object-format=sha1 < repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx > <aside>/pack-<hash>.held && cut -d' ' -f2 < <aside>/pack-<hash>.held > <aside>/pack-<hash>.ids && git -C repos/<tenant>/<scope>.git cat-file --batch-check < <aside>/pack-<hash>.ids)"
+	RunbookSetAside   = `if [ -e repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.pack ]; then echo "pack-<hash>.pack is there: the index is its pair and stays"; else mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/; fi`
 )
 
 // Recover does what the runbook says: it takes commit out of the
@@ -64,14 +79,25 @@ const (
 // last check printed: the commit and what it holds.
 func Recover(t testing.TB, from, to, commit string) string {
 	t.Helper()
-	run := runner(t, true, []string{"<repo.git>", quoted(from), "repos/<tenant>/<scope>.git", quoted(to), "<git_commit>", commit},
+	sh := runner(t, true, []string{"<repo.git>", quoted(from), "repos/<tenant>/<scope>.git", quoted(to), "<git_commit>", commit},
 		RunbookTakeOut, RunbookPutIn, RunbookIsThere, RunbookIsWhole)
-	run(RunbookTakeOut)
-	run(RunbookPutIn)
-	if kind := run(RunbookIsThere); kind != "commit" {
+	sh.run(RunbookTakeOut)
+	// The shell it was typed in leaves what it writes readable by others
+	// (umask 022); the command does not.
+	for _, written := range []string{"revision.objects", "revision.pack"} {
+		info, err := os.Stat(filepath.Join(sh.dir, written))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("the runbook's command wrote %s with mode %04o: others can read the configuration in it", written, info.Mode().Perm())
+		}
+	}
+	sh.run(RunbookPutIn)
+	if kind := sh.run(RunbookIsThere); kind != "commit" {
 		t.Fatalf("after the runbook's commands %s is %q in %s, not a commit", commit, kind, to)
 	}
-	return run(RunbookIsWhole)
+	return sh.run(RunbookIsWhole)
 }
 
 // MakeRepository does what the runbook says for a scope without a
@@ -81,7 +107,7 @@ func Recover(t testing.TB, from, to, commit string) string {
 // repository, somewhere else.
 func MakeRepository(t testing.TB, to string) {
 	t.Helper()
-	runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to)}, RunbookMakeRepo)(RunbookMakeRepo)
+	runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to)}, RunbookMakeRepo).run(RunbookMakeRepo)
 }
 
 // MakeRepositoryInTheUsersShell types the same command where the runbook
@@ -91,7 +117,7 @@ func MakeRepository(t testing.TB, to string) {
 // only the runbook's shell does.
 func MakeRepositoryInTheUsersShell(t testing.TB, to string) {
 	t.Helper()
-	runner(t, false, []string{"repos/<tenant>/<scope>.git", quoted(to)}, RunbookMakeRepo)(RunbookMakeRepo)
+	runner(t, false, []string{"repos/<tenant>/<scope>.git", quoted(to)}, RunbookMakeRepo).run(RunbookMakeRepo)
 }
 
 // IndexAgain does what the runbook says for a pack of the repository to
@@ -99,26 +125,67 @@ func MakeRepositoryInTheUsersShell(t testing.TB, to string) {
 // the pack without "pack-" and ".pack".
 func IndexAgain(t testing.TB, to, pack string) {
 	t.Helper()
-	runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to), "<hash>", pack}, RunbookIndexAgain)(RunbookIndexAgain)
+	runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to), "<hash>", pack}, RunbookIndexAgain).run(RunbookIndexAgain)
 }
 
 // SetAside does what the runbook says for an index of the repository to
-// that has no pack: it lists the objects the index held, each with what
+// that had no pack: it lists the objects the index held, each with what
 // the repository says of it now, and moves the index to the directory
-// aside. It returns the list, a line for an object: "<id> <type> <size>"
-// for one that is in the repository, "<id> missing" for one that is not.
+// aside unless its pack is there again. It returns the list, a line for an
+// object: "<id> <type> <size>" for one that is in the repository, "<id>
+// missing" for one that is not. A list of nothing is no line.
 func SetAside(t testing.TB, to, pack, aside string) []string {
 	t.Helper()
-	run := runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to), "<hash>", pack, "<aside>", quoted(aside)}, RunbookWhatItHeld, RunbookSetAside)
-	held := run(RunbookWhatItHeld)
-	run(RunbookSetAside)
+	sh := runner(t, true, []string{"repos/<tenant>/<scope>.git", quoted(to), "<hash>", pack, "<aside>", quoted(aside)}, RunbookWhatItHeld, RunbookSetAside)
+	held := sh.run(RunbookWhatItHeld)
+	sh.run(RunbookSetAside)
+	if held == "" {
+		return nil
+	}
 	return strings.Split(held, "\n")
 }
 
-// runner returns what types one of the runbook's commands as it is
-// written, with the places of this test for the ones the runbook leaves
-// open (places: what is written, what is typed for it, and so on). It
-// fails when the runbook does not hold each of the commands word for word.
+// shell types the runbook's commands, as runner made it.
+type shell struct {
+	t      testing.TB
+	clean  bool
+	places *strings.Replacer
+	env    []string
+	// dir is where the commands are typed: revision.pack is written and
+	// read here.
+	dir string
+}
+
+// run types command and fails the test when it fails. It returns what the
+// command printed.
+func (sh shell) run(command string) string {
+	sh.t.Helper()
+	out, err := sh.try(command)
+	if err != nil {
+		sh.t.Fatalf("the runbook's command failed: %s\n%v\n%s", command, err, out)
+	}
+	return out
+}
+
+// try types command and returns what it printed and how it ended.
+func (sh shell) try(command string) (string, error) {
+	line := sh.places.Replace(command)
+	if sh.clean {
+		line = RunbookCleanShell + " -c " + quoted(line)
+	}
+	// The one who types has a shell that leaves what it writes readable
+	// by others, as many have.
+	cmd := exec.Command("/bin/sh", "-c", "umask 022; "+line)
+	cmd.Dir = sh.dir
+	cmd.Env = sh.env
+	out, err := cmd.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// runner returns what types the runbook's commands as they are written,
+// with the places of this test for the ones the runbook leaves open
+// (places: what is written, what is typed for it, and so on). It fails
+// when the runbook does not hold each of commands word for word.
 //
 // The one who types has a shell that inherited a good deal: a git
 // configuration of the user and environment variables of git, each of
@@ -126,7 +193,7 @@ func SetAside(t testing.TB, to, pack, aside string) []string {
 // With clean the command is typed as the runbook says, in the shell it
 // gives; without, in the user's own, where only the configuration and
 // GIT_DEFAULT_HASH are in the way.
-func runner(t testing.TB, clean bool, places []string, commands ...string) func(command string) string {
+func runner(t testing.TB, clean bool, places []string, commands ...string) shell {
 	t.Helper()
 	_, here, _, ok := runtime.Caller(0)
 	if !ok {
@@ -169,21 +236,7 @@ func runner(t testing.TB, clean bool, places []string, commands ...string) func(
 			"GIT_CONFIG_KEY_1=init.defaultBranch", "GIT_CONFIG_VALUE_1=other",
 		)
 	}
-	return func(command string) string {
-		t.Helper()
-		line := strings.NewReplacer(places...).Replace(command)
-		if clean {
-			line = RunbookCleanShell + " -c " + quoted(line)
-		}
-		cmd := exec.Command("/bin/sh", "-c", line)
-		cmd.Dir = dir // revision.pack is written and read here
-		cmd.Env = env
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("the runbook's command failed: %s\n%v\n%s", command, err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
+	return shell{t: t, clean: clean, places: strings.NewReplacer(places...), env: env, dir: dir}
 }
 
 func quoted(path string) string { return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'" }

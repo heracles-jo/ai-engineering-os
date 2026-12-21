@@ -223,6 +223,13 @@ type plane struct {
 	flood    bool          // answer more than a Worker reads
 	// What the answer names in place of the Worker and the tenant.
 	answerWorker, answerTenant string
+	// What the answer names the Worker in place of "laptop", when set.
+	answerName *string
+	// What a refusal says in place of the usual code and message.
+	refuseCode, refuseMessage string
+	// arrived, when set, is called with each enrollment request as it
+	// arrives, before it is answered.
+	arrived func(map[string]string)
 }
 
 func (p *plane) set(fn func(*plane)) {
@@ -247,6 +254,11 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.requests = append(p.requests, req)
 	refuse, redirect, otherKey, lifetime, flood := p.refuse, p.redirect, p.otherKey, p.lifetime, p.flood
+	refuseCode, refuseMessage, arrived := p.refuseCode, p.refuseMessage, p.arrived
+	name := "laptop"
+	if p.answerName != nil {
+		name = *p.answerName
+	}
 	worker, tenantID := tenant.FormatID(testWorker), tenant.FormatID(testTenant)
 	if p.answerWorker != "" {
 		worker = p.answerWorker
@@ -255,14 +267,20 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		tenantID = p.answerTenant
 	}
 	p.mu.Unlock()
+	if arrived != nil {
+		arrived(req)
+	}
 	w.Header().Set("Content-Type", "application/json")
+	if refuseCode == "" && refuseMessage == "" {
+		refuseCode, refuseMessage = "invalid_enrollment_code", "The code is not valid."
+	}
 	switch {
 	case redirect != "":
 		http.Redirect(w, r, redirect, http.StatusTemporaryRedirect)
 		return
 	case refuse != 0:
 		w.WriteHeader(refuse)
-		_ = json.NewEncoder(w).Encode(map[string]any{"code": "invalid_enrollment_code", "message": "The code is not valid."})
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": refuseCode, "message": refuseMessage})
 		return
 	case flood:
 		w.WriteHeader(http.StatusCreated)
@@ -302,7 +320,7 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"worker":      map[string]string{"id": worker, "tenantId": tenantID, "name": "laptop"},
+		"worker":      map[string]string{"id": worker, "tenantId": tenantID, "name": name},
 		"certificate": string(cert),
 	})
 }
