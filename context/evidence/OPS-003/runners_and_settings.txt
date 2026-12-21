@@ -1,0 +1,13 @@
+$ gh api repos/<owner>/<repo>/actions/runners
+aeos-synology-linux-01 status=online os=Linux labels=self-hosted,Linux,X64,aeos-linux
+heracless-Mac-mini status=online os=macOS labels=self-hosted,macOS,ARM64
+
+$ gh api repos/<owner>/<repo> (visibility), collaborators, Actions settings
+private=true visibility=private
+collaborators=1 admin=1
+default_workflow_permissions=read can_approve_pull_request_reviews=false
+run_workflows_from_fork_pull_requests=false
+repository secrets=0
+repository variables=0
+actions caches=26 bytes=6737188906
+{"message":"Branch not protected","documentation_url":"https://docs.github.com/r

@@ -5,27 +5,43 @@
 set -euo pipefail
 
 IMAGE="postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9"
-NAME="aeos-it-$$"
+NAME="aeos-it-$$-$(openssl rand -hex 4)"
 PASSWORD="$(openssl rand -hex 16)"
 
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+# The label marks the container for whoever runs this: a CI runner's name, or
+# "local". A CI runner removes every container that carries its label, so
+# what a killed job left behind is removed when the next job's cleanup step
+# runs and succeeds. Nothing is removed by name (.github/workflows/ci.yml).
+# The label is a mark, not proof of who made the container.
+#
+# The container is removed by the id Docker returned for it, and only once it
+# exists: if the name were taken, the container of that name is not this
+# run's. -v removes the anonymous volume the image declares for its data,
+# which would otherwise stay on the machine after every run. Created first
+# and started after the trap is set: `docker run` can create a container and
+# then fail to start it, and that container would stay.
+CID="$(docker create --name "$NAME" --label "aeos.owner=${AEOS_TEST_OWNER:-local}" \
+  -e POSTGRES_PASSWORD="$PASSWORD" -p 127.0.0.1::5432 "$IMAGE")"
+cleanup() {
+  docker rm -f -v "$CID" >/dev/null 2>&1 ||
+    echo "test-integration: could not remove the container $CID and its volume" >&2
+}
 trap cleanup EXIT
-
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD="$PASSWORD" -p 127.0.0.1::5432 "$IMAGE" >/dev/null
-PORT="$(docker port "$NAME" 5432/tcp | head -n 1 | sed 's/.*://')"
+docker start "$CID" >/dev/null
+PORT="$(docker port "$CID" 5432/tcp | sed -n '1s/.*://p')"
 
 # The image runs a socket-only bootstrap server first; -h 127.0.0.1 waits for the real one.
 ready=""
 for _ in $(seq 1 60); do
-  if docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U postgres; then ready=1; break; fi
+  if docker exec "$CID" pg_isready -q -h 127.0.0.1 -U postgres; then ready=1; break; fi
   sleep 1
 done
 if [ -z "$ready" ]; then
   echo "postgres did not become ready" >&2
-  docker logs "$NAME" >&2 || true
+  docker logs "$CID" >&2 || true
   exit 1
 fi
-echo "postgres: $(docker exec "$NAME" postgres --version) on 127.0.0.1:$PORT"
+echo "postgres: $(docker exec "$CID" postgres --version) on 127.0.0.1:$PORT"
 
 export AEOS_TEST_DATABASE_URL="postgres://postgres:${PASSWORD}@127.0.0.1:${PORT}/postgres?sslmode=disable"
 # -p 1: packages share the cluster-wide aeos_app role, so they must not race to create it.

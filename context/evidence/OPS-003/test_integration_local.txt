@@ -1,0 +1,33 @@
+$ docker volume ls -q | wc -l ; docker volume ls -qf dangling=true | wc -l ; docker ps -aq --filter label=aeos.owner | wc -l   (before: all volumes of the development machine, those no container uses, labelled containers)
+     523
+     503
+       0
+$ GOENV=off mise exec -- make test-integration   (the script of this commit: docker create, the trap, docker start)
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:54253
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.288s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.674s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.469s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	167.858s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.668s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	4.938s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	8.229s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.728s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	5.711s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.418s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.315s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.471s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	16.986s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	114.160s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.622s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.082s
+exit 0
+$ the same counts (after), and the volumes that were not there before
+     523
+     503
+       0
+new volumes: 0

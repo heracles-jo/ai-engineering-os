@@ -1,0 +1,13 @@
+# what is left when Docker creates the test database's container and then cannot start it? (the development machine's Docker;
+# a stub in front of the real docker makes the start fail; GO=true, so no test runs)
+
+## the script as it was in 8aee69c (docker run -d, the trap set after it)
+docker: Error response from daemon: (stub) the container cannot be started
+exit 125
+containers labelled aeos.owner=<this probe> left: 1; volumes: 523 before, 524 after
+(removed the probe's own container and volume: 0 left, 523 volumes)
+
+## the script of this commit (docker create, the trap, docker start)
+Error response from daemon: (stub) the container cannot be started
+exit 1
+containers labelled aeos.owner=<this probe> left: 0; volumes: 523 before, 523 after

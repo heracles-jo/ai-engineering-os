@@ -389,6 +389,38 @@
       "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C8이다(C7, C8은 리뷰에서 나왔다). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
     },
     {
+      "id": "OPS-003",
+      "title": "CI를 self-hosted runner로 전환",
+      "status": "DONE",
+      "merged": "a6b2c85 (#22, 2026-12-21, CI 50706914783 성공)",
+      "depends_on": [],
+      "policies": ["POL-021", "POL-019", "POL-020", "POL-016"],
+      "requirements": ["REQ-021", "REQ-019", "REQ-020"],
+      "acceptance_tests": ["AT-021", "AT-019", "AT-020"],
+      "acceptance": "사용자 지시(2026-12-21): CI의 두 job을 주인의 self-hosted runner(라벨 그대로)에서 돌린다. 검증·check 이름·SHA 고정·최소 권한·concurrency는 그대로. CI를 끄거나 실패를 무시하거나 hosted runner로 넘어가지 않는다. 돈이 드는 것을 더하지 않는다. 실제 runner에서 모든 필수 검증의 결과를 확인한다. ADR-022 승인",
+      "acceptance_result": "실제 runner에서 두 job 성공(run 50670230500, commit 5d937b8: Linux 27분 30초, macOS 1분 41초). 처음에는 Linux job이 runner의 git 2.34.1 때문에 실패했고(run 50666261400) 사용자가 runner의 image와 git을 올렸다. 마지막 commit의 run과 독립 리뷰의 결과는 PR #22에 적는다",
+      "expected_files": [".github/workflows/ci.yml", "scripts/ci-preflight.sh", "scripts/test-integration.sh", "scripts/validate_bundle.py", "docs/adr/ADR-022.md", "docs/runbooks/CI_RUNNERS.md", "docs/security/THREAT_MODEL.md", "docs/adr/ADR-004.md", "context/"],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-003-1",
+      "base_sha": "ffd1b29",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/22",
+      "evidence": "context/evidence/OPS-003/",
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
+    },
+    {
+      "id": "P1-002B",
+      "title": "Control Plane이 git의 version을 확인한다",
+      "status": "TODO",
+      "depends_on": ["P1-002"],
+      "policies": ["POL-008", "POL-019"],
+      "requirements": ["REQ-008", "REQ-019"],
+      "acceptance_tests": ["AT-008", "AT-019"],
+      "acceptance": "Control Plane이 뜰 때 git의 version을 확인하고 2.38보다 낮으면 이유를 말하고 뜨지 않는다(설정 저장소를 쓰지 않는 구성이면 경고). Worker가 쓰는 git에도 같은 조건이 필요한지 정한다",
+      "expected_files": ["internal/configrepo/", "cmd/controlplane/", "docs/runbooks/"],
+      "estimated_cost": "0",
+      "note": "OPS-003에서 찾았다(ADR-022 한계 2): git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다(잰 것: 2.34.1과 2.36.6은 받아들인다). 그런 host에서 Control Plane을 돌리면 설정 저장소가 그 mode의 tree를 받아들인다. 지금 CI는 preflight가 runner의 git을 확인한다. 제안한 task이고 순서는 P1의 남은 task와 같이 정한다"
+    },
+    {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
       "status": "IN_REVIEW",

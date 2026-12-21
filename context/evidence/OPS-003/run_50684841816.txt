@@ -1,0 +1,111 @@
+# run 50684841816, commit 515f270 (the fixes of the third round of the independent review: comments, records, and the workspace's parent assigned before the settings are written). The commit after it changes comments, records and the name of one step.
+macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T21:52:39Z to 2026-12-20T21:54:21Z
+   1 Set up job: success 21:52:41 21:52:44
+   2 keep tools and caches inside the runner's directory: success 21:52:44 21:52:44
+   3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 21:52:44 21:52:46
+   4 Run scripts/ci-preflight.sh: success 21:52:46 21:52:46
+   5 Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 21:52:46 21:52:46
+   6 Run make go-check: success 21:52:46 21:54:12
+   7 leave the workspace as the checkout made it: success 21:54:12 21:54:12
+   13 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 21:54:12 21:54:12
+   14 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 21:54:12 21:54:12
+   15 Complete job: success 21:54:12 21:54:18
+linux amd64 (go, web, docs): success, runner aeos-synology-linux-01, 2026-12-20T21:52:39Z to 2026-12-20T22:16:01Z
+   1 Set up job: success 21:52:42 21:52:45
+   2 keep tools and caches inside the runner's directory: success 21:52:45 21:52:46
+   3 remove test containers an earlier job of this runner left: success 21:52:46 21:52:46
+   4 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 21:52:46 21:52:48
+   5 Run scripts/ci-preflight.sh docker: success 21:52:48 21:52:48
+   6 Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 21:52:48 21:52:51
+   7 Run make check: success 21:52:51 21:58:37
+   8 Run make test-integration: success 21:58:37 22:15:48
+   9 worker protocol and REST contract compatibility against main: success 22:15:48 22:15:52
+   10 remove this job's test containers: success 22:15:52 22:15:52
+   11 leave the workspace as the checkout made it: success 22:15:52 22:15:54
+   21 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 22:15:54 22:15:54
+   22 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 22:15:54 22:15:55
+   23 Complete job: success 22:15:55 22:15:55
+
+## lines of the Linux job's log (each setting once)
+shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+  GOFLAGS: -count=1 -timeout=20m
+  GOENV: off
+  MISE_CONFIG_DIR: /opt/hostedtoolcache/aeos/mise-config
+  MISE_CEILING_PATHS: /_work/ai-engineering-os
+git version 2.43.0
+runner: aeos-synology-linux-01 (Linux X64), Linux 4.4.302+ x86_64
+git version 2.43.0
+GNU Make 4.3
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Python 3.12.3
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+docker: client 29.10.2, server 24.0.2
+mise all tools are installed
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.906s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.472s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.004s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	152.500s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.048s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.355s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	5.844s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	10.617s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.717s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	3.099s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.014s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.003s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	47.670s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	298.469s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.003s
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.098s
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.076s
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:32773
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	2.297s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.132s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.004s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	556.439s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.029s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	24.753s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	41.017s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	8.634s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	24.942s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.864s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	12.763s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.005s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	33.733s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	286.254s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.003s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	2.390s
+git version 2.43.0
+
+## lines of the macOS job's log (each setting once)
+shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+  GOFLAGS: -count=1 -timeout=20m
+  GOENV: off
+  MISE_CONFIG_DIR: /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise-config
+  MISE_CEILING_PATHS: /Users/<owner>/project/github/actions-runner/_work/ai-engineering-os
+git version 2.54.0 (Apple Git-157)
+runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+git version 2.54.0 (Apple Git-157)
+GNU Make 3.81
+Apple clang version 21.0.0 (clang-2100.3.34.2)
+Python 3.9.6
+OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)
+mise all tools are installed
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.342s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.758s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.514s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	42.400s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.426s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.888s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.905s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.786s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.676s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.621s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.254s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.241s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	14.968s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	80.414s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.256s
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.282s
+git version 2.54.0 (Apple Git-157)

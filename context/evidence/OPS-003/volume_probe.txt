@@ -1,0 +1,10 @@
+# does removing the test database's container leave its anonymous volume? (the development machine's Docker)
+$ docker image inspect <image> --format {{.Config.Volumes}}
+map[/var/lib/postgresql:{}]
+
+$ docker run -d --label aeos.owner=probe -e POSTGRES_PASSWORD=<random> <image>; docker rm -f  <container>
+volumes left by this container: 1
+(removed the probe's own volume)
+
+$ docker run -d --label aeos.owner=probe -e POSTGRES_PASSWORD=<random> <image>; docker rm -f -v <container>
+volumes left by this container: 0
