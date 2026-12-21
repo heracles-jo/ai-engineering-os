@@ -71,3 +71,4 @@
 - 2026-12-21: **P1-004D IN_REVIEW**. Codex가 #21의 `ff9fba8`을 #23에 반영하고 E2E DB 정리를 ADR-022에 맞췄다. 독립 리뷰와 사용자 승인 대기.
 - 2026-12-21: **P1-004E IN_REVIEW**. Codex가 #23 위에서 `9cd168a`로 설정 파일 비교·충돌·복원을 구현했다. [검증](evidence/P1-004E/README.md). 교차 공급자 리뷰 BLOCKED. 다음은 P1-004B.
 - 2026-12-21: **P1-004B IN_REVIEW**. Codex가 #24 위 3a77810에서 tenant별 감사 검증 및 등록 API와 Worker 추적을 구현했다. [검증](evidence/P1-004B/README.md). 타 공급자 리뷰 BLOCKED. ADR-024, migration, 민감 데이터 처리 변경은 사용자 승인 전 병합 금지. 다음 P1-006.
+- 2026-12-21: **P1-006 IN_REVIEW**, Codex, #25 위 820a49f, [로컬 검증](evidence/P1-006/README.md) 성공. 교차 공급자 리뷰 BLOCKED, CI 및 사용자 승인 대기. 다음 P1-004C.
