@@ -1,0 +1,128 @@
+# Linux (arm64 containers on the macOS host), 2026-12-21, second round. Binaries built on macOS with GOOS=linux GOARCH=arm64 CGO_ENABLED=0.
+
+## 1. The tests of gitexec and the TestServe... tests of cmd/controlplane, as test binaries, in the Debian 13 image earlier tasks used (uid 1000, no gitleaks in it)
+environment: Linux aarch64, git version 2.47.3, uid 1000
+--- PASS: TestParseVersion (0.00s)
+--- PASS: TestVersionBefore (0.00s)
+--- PASS: TestRequire (0.38s)
+--- PASS: TestRequireRepeatsNothingGitWrote (0.29s)
+PASS
+gitexec.test -test.count=1 -test.v: exit 0
+--- PASS: TestServeRefusesAnUnusableCA (0.62s)
+--- PASS: TestServeRefusesAnUnusableGateway (2.64s)
+--- PASS: TestServeRefusesAnOldGit (2.44s)
+--- PASS: TestServeWithoutTheStoreStartsWithAnOldGit (0.87s)
+PASS
+controlplane.test -test.count=1 -test.v -test.run TestServe: exit 0
+docker run: exit 0
+
+## 2. The built server with the real git of two distributions (no stand-in). git comes from the image's package repository.
+##    The store directory is made in the container; the key id and the public key are left out.
+
+=== ubuntu:22.04
+git version 2.34.1
+/usr/bin/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/usr/bin/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+$ ls /store
+keys
+docker run: exit 0
+
+=== debian:12
+git version 2.39.5
+/usr/bin/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: gitleaks is not installed or not in PATH
+exit 1
+$ ls /store
+keys
+repos
+scanner
+staging
+docker run: exit 0
+
+## 3. The built server with real gits at the boundary: releases built from the tarballs of kernel.org by the first
+##    independent reviewer (debian:12-slim, not built by the implementing session), each first in PATH. No gitleaks in the image:
+##    a git that passes the check stops the server at the next thing the store needs.
+
+=== debian:12-slim, PATH=/gits/git-2.37.2:$PATH
+git version 2.37.2
+/gits/git-2.37.2/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/gits/git-2.37.2/git" is git 2.37.2; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+$ ls /store
+keys
+docker run: exit 0
+
+=== debian:12-slim, PATH=/gits/git-2.37.3:$PATH
+git version 2.37.3
+/gits/git-2.37.3/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/gits/git-2.37.3/git" is git 2.37.3; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+$ ls /store
+keys
+docker run: exit 0
+
+=== debian:12-slim, PATH=/gits/git-2.37.7:$PATH
+git version 2.37.7
+/gits/git-2.37.7/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/gits/git-2.37.7/git" is git 2.37.7; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+$ ls /store
+keys
+docker run: exit 0
+
+=== debian:12-slim, PATH=/gits/git-2.38.0.rc0:$PATH
+git version 2.38.0.rc0
+/gits/git-2.38.0.rc0/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/gits/git-2.38.0.rc0/git" is git 2.38.0 (release candidate); the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+$ ls /store
+keys
+docker run: exit 0
+
+=== debian:12-slim, PATH=/gits/git-2.38.0:$PATH
+git version 2.38.0
+/gits/git-2.38.0/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: gitleaks is not installed or not in PATH
+exit 1
+$ ls /store
+keys
+repos
+scanner
+staging
+docker run: exit 0

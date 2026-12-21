@@ -1,0 +1,102 @@
+# What does a rollback do with a revision whose tree holds a file mode that is not canonical? (P1-002B, second round, 2026-12-21)
+# Found by the Codex reviewer of round 1 by reading the code (Store.Restore, check, Promote). Measured here by the
+# implementing session with a test that is NOT part of the repository: the file below was given to the package with
+#   go test -count=1 -overlay <overlay.json> -run TestProbeRollbackToATreeAnOlderGitAccepted -v ./internal/configrepo/
+# (overlay.json maps internal/configrepo/zz_probe_test.go to the file; nothing was written into the worktree).
+# The store here runs git 2.56.1, which refuses such a tree at the door (step 1). An older git would have let it in:
+# step 2 puts the same objects into the repository without --strict, as such a store would hold them.
+# Source at the time of the run: the working tree of the second-round commit (the product code of this path did not change in it).
+
+=== RUN   TestProbeRollbackToATreeAnOlderGitAccepted
+    zz_probe_test.go:18: git of this store: git version 2.56.1
+    zz_probe_test.go:36: 1. Receive of the revision with a 100664 entry: rules [bundle.invalid]
+    zz_probe_test.go:56: 2. the revision is in the repository as an older git would have left it (commit 60f77dadd932, tree 8344cf166955)
+    zz_probe_test.go:61: 3. a second revision is published on it: 2e37808bb3be
+    zz_probe_test.go:69: 4. Restore: accepted, staged commit 17f60806eb04
+    zz_probe_test.go:77: 5. Promote and SetHead: done. tree of the new head 8344cf166955, tree with the 100664 entry 8344cf166955
+    zz_probe_test.go:79: 6. git -c fsck.badFilemode=error fsck --strict on the repository: "", git -c: exit status 1: error in tree 8344cf1669558b1c1eef97230dfd554a8cb068da: badFilemode: contains bad file modes
+--- PASS: TestProbeRollbackToATreeAnOlderGitAccepted (1.66s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.195s
+
+# ---- the test (zz_probe_test.go) ----
+package configrepo
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Not part of the repository: run through `go test -overlay`. It asks what
+// a rollback does with a revision whose tree holds a file mode that is not
+// canonical, as a store run with a git before 2.37.3 could have accepted.
+func TestProbeRollbackToATreeAnOlderGitAccepted(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	ctx := context.Background()
+	t.Logf("git of this store: %s", strings.TrimSpace(c.git("version")))
+	c.revision(map[string]string{"notes.md": "# Notes\n", "odd.md": "x\n"})
+	var entries [][2]string
+	for _, line := range strings.Split(c.git("ls-tree", "main"), "\n") {
+		meta, path, _ := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		mode := strings.TrimPrefix(fields[0], "0")
+		if path == "odd.md" {
+			mode = "100664"
+		}
+		entries = append(entries, [2]string{mode + " " + path, fields[2]})
+	}
+	sortTree(entries)
+	odd := c.commitOf(c.treeOf(entries...))
+	oddTree := c.git("rev-parse", odd+"^{tree}")
+
+	// 1. This git, through the door: refused.
+	_, err := s.Receive(ctx, testKey, "", bytes.NewReader(c.bundle("")))
+	t.Logf("1. Receive of the revision with a 100664 entry: rules %v", rulesOrNil(err))
+
+	// 2. As a store run with an older git would hold it: the same objects
+	// in the repository, put there without --strict, and the head on them.
+	if err := s.ensureRepo(ctx, testKey); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	name := c.gitIn(c.git("rev-list", "--objects", "--no-walk", odd)+"\n", "pack-objects", "-q", filepath.Join(dir, "p"))
+	pack, err := os.ReadFile(filepath.Join(dir, "p-"+name+".pack"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := view{gitDir: s.repoDir(testKey)}
+	if _, err := s.git.run(ctx, repo, bytes.NewReader(pack), "index-pack", "--stdin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHead(ctx, testKey, odd); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("2. the revision is in the repository as an older git would have left it (commit %s, tree %s)", odd[:12], oddTree[:12])
+
+	// 3. A later, ordinary revision.
+	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n"})
+	second := publish(t, s, c, odd)
+	t.Logf("3. a second revision is published on it: %s", second.Commit[:12])
+
+	// 4. Rollback to the first.
+	staged, err := s.Restore(ctx, testKey, second.Commit, odd, "configuration restored to revision 1")
+	if err != nil {
+		t.Logf("4. Restore: refused: %v rules %v", err, rulesOrNil(err))
+		return
+	}
+	t.Logf("4. Restore: accepted, staged commit %s", staged.Commit[:12])
+	if err := s.Promote(ctx, testKey, staged); err != nil {
+		t.Logf("5. Promote: refused: %v", err)
+		return
+	}
+	if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("5. Promote and SetHead: done. tree of the new head %s, tree with the 100664 entry %s", s.treeOf(t, repo, staged.Commit)[:12], oddTree[:12])
+	out, err := s.git.run(ctx, repo, nil, "-c", "fsck.badFilemode=error", "fsck", "--strict", "--no-dangling")
+	t.Logf("6. git -c fsck.badFilemode=error fsck --strict on the repository: %q, %v", strings.TrimSpace(string(out)), err)
+}

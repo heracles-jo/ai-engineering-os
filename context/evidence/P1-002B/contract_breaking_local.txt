@@ -1,0 +1,13 @@
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+exit 0
+
+# 'the specs are different': origin/main moved to e996a77 (P1-004A, #21) after this branch was cut from a6b2c85, and that commit changes api/.
+# This branch changes nothing under api/:
+$ git diff --stat a6b2c85 -- api/ | wc -l
+0
+$ git diff --stat HEAD origin/main -- api/ | tail -1
+ 4 files changed, 336 insertions(+), 15 deletions(-)

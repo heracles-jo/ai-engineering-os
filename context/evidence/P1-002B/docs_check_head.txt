@@ -1,0 +1,18 @@
+# After the records of the third round were written (P1-002B, 2026-12-21): the work tree that the evidence commit
+# holds, staged and not yet committed (HEAD is dabe88f; this file is the one thing added after these commands ran).
+# git diff --cached --stat dabe88f -- . ':!context' prints nothing: only context/ differs from dabe88f.
+$ git diff --cached --stat dabe88f -- . ':!context' | wc -l
+0
+$ python3 -B scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit 0
+$ mise exec -- make docs-check
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit 0
+$ git diff --check --cached origin/main   (origin/main is e996a77, which this branch holds)
+exit 0
+$ mise exec -- gofmt -l cmd internal db api
+exit 0
+$ mise exec -- go vet ./cmd/... ./internal/... ./db/... ./api/...
+exit 0

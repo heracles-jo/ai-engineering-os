@@ -1,0 +1,102 @@
+$ go test -count=1 -v ./internal/gitexec/   (top-level and sub-test results)
+--- PASS: TestParseVersion (0.00s)
+--- PASS: TestVersionBefore (0.00s)
+--- PASS: TestRequire (9.20s)
+    --- PASS: TestRequire/killed (0.53s)
+    --- PASS: TestRequire/of_Apple (0.44s)
+    --- PASS: TestRequire/a_candidate_of_the_oldest (0.41s)
+    --- PASS: TestRequire/no_numbers (0.44s)
+    --- PASS: TestRequire/a_version_on_the_second_line (0.43s)
+    --- PASS: TestRequire/hyphens_at_the_end (0.44s)
+    --- PASS: TestRequire/newer (0.43s)
+    --- PASS: TestRequire/a_build_between_releases (0.50s)
+    --- PASS: TestRequire/a_later_release_candidate (0.46s)
+    --- PASS: TestRequire/older (0.23s)
+    --- PASS: TestRequire/an_empty_part_at_the_end (0.44s)
+    --- PASS: TestRequire/a_name_and_nothing_after_it (0.43s)
+    --- PASS: TestRequire/a_failure (0.43s)
+    --- PASS: TestRequire/the_oldest (0.41s)
+    --- PASS: TestRequire/for_Windows (0.40s)
+    --- PASS: TestRequire/a_candidate_in_capitals (0.22s)
+    --- PASS: TestRequire/a_version_and_a_failure (0.42s)
+    --- PASS: TestRequire/a_version_and_much_more (0.42s)
+    --- PASS: TestRequire/one_minor_older (0.41s)
+    --- PASS: TestRequire/two_numbers (0.42s)
+    --- PASS: TestRequire/nothing (0.25s)
+    --- PASS: TestRequire/something_else (0.43s)
+    --- PASS: TestRequire/not_there (0.00s)
+    --- PASS: TestRequire/not_a_program (0.00s)
+    --- PASS: TestRequire/does_not_answer (0.20s)
+    --- PASS: TestRequire/asked_by_a_caller_that_has_gone (0.00s)
+    --- PASS: TestRequire/the_git_of_this_host (0.01s)
+    --- PASS: TestRequire/no_git_in_PATH (0.00s)
+--- PASS: TestRequireRepeatsNothingGitWrote (6.00s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/in_a_version_that_is_not_one (0.41s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/before_a_version (0.99s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/on_its_standard_output,_and_fails (0.42s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/on_its_standard_error,_and_fails (0.41s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/on_its_standard_error,_with_no_version (0.42s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/on_both,_and_is_too_old (0.42s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/on_its_standard_output (0.46s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/after_a_version_that_is_too_old (0.42s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/in_the_tail_of_a_version (0.42s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/in_the_note_of_a_version (0.91s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/in_the_note_of_a_version_that_is_new_enough (0.48s)
+    --- PASS: TestRequireRepeatsNothingGitWrote/in_the_name_of_its_directory (0.25s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	15.676s
+exit 0
+
+$ go test -count=1 -v -run 'TestOpenRefusesAGitThatIsTooOld|TestARefusedOpenLeavesTheStoreAsItWas|TestTheStoreRunsTheGitItChecked|TestReceiveRefusesAFileModeGitWouldTidy' ./internal/configrepo/
+--- PASS: TestReceiveRefusesAFileModeGitWouldTidy (2.03s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/100664 (0.35s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/100600 (0.39s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/100640 (0.31s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/100666 (0.35s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/100000 (0.34s)
+    --- PASS: TestReceiveRefusesAFileModeGitWouldTidy/0100644 (0.29s)
+--- PASS: TestOpenRefusesAGitThatIsTooOld (9.21s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_git_that_writes_and_fails (0.44s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/an_old_git_that_writes_beside (0.43s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/the_newest_measured_to_accept (0.42s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/with_the_check,_and_older (0.25s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_candidate_of_the_oldest (0.25s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_tail_with_an_empty_part (0.29s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_git_that_says_nothing (0.25s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_git_that_fails (0.25s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_version_on_the_second_line (0.43s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_git_that_writes_no_version (0.42s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/measured_to_accept_the_mode (0.24s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_candidate_in_capitals (0.23s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_version_that_is_not_read (0.26s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/the_oldest (1.07s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/newer (1.05s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/of_Apple (0.93s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/for_Windows (1.70s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/a_git_that_does_not_answer (0.30s)
+    --- PASS: TestOpenRefusesAGitThatIsTooOld/no_git (0.00s)
+--- PASS: TestARefusedOpenLeavesTheStoreAsItWas (5.20s)
+    --- PASS: TestARefusedOpenLeavesTheStoreAsItWas/too_old (0.30s)
+    --- PASS: TestARefusedOpenLeavesTheStoreAsItWas/no_version (0.70s)
+    --- PASS: TestARefusedOpenLeavesTheStoreAsItWas/fails (0.24s)
+    --- PASS: TestARefusedOpenLeavesTheStoreAsItWas/with_the_check (0.42s)
+--- PASS: TestTheStoreRunsTheGitItChecked (2.09s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	19.072s
+exit 0
+
+$ go test -count=1 -v -run 'TestServeRefusesAnOldGit|TestServeWithoutTheStoreStartsWithAnOldGit' ./cmd/controlplane/
+--- PASS: TestServeRefusesAnOldGit (6.29s)
+--- PASS: TestServeWithoutTheStoreStartsWithAnOldGit (3.10s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	10.136s
+exit 0
+
+$ go test -count=3 -race ./cmd/controlplane/ ./internal/gitexec/
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	87.721s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	35.026s
+exit 0
+
+$ go test -count=1 -race -run 'TestOpenRefusesAGitThatIsTooOld|TestARefusedOpenLeavesTheStoreAsItWas|TestTheStoreRunsTheGitItChecked' ./internal/configrepo/
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	26.297s
+exit 0

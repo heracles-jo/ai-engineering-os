@@ -1,0 +1,206 @@
+# 90ec39f (main dfdb573을 합친 merge commit)에서 구현한 세션이 2026-12-21 밤에 차례로 돌린 것. macOS arm64, git 2.56.1. 독립 검증이 아니다.
+# 각 명령의 exit status는 0이었다. 아래는 그 출력이다(줄 끝의 공백만 지웠다).
+
+$ GOFLAGS=-count=1 mise exec -- make check
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 188ms using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-002B-1/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  21:55:42
+   Duration  1.29s (transform 48%, import 38%, tests 11%, worker 3%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 241ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.6s
+  Running TypeScript ...
+  Finished TypeScript in 10.3s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 418ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	28.790s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	4.040s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	2.167s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	258.466s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.466s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	9.582s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	5.357s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	5.194s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	11.802s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	32.654s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	5.548s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	5.377s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.477s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	1.744s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	2.042s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	38.989s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	460.961s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	2.757s
+?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/api	2.552s
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=90ec39f' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=90ec39f' -o bin/linux-amd64/ ./cmd/...
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+buf generate -o bin/.gen-check
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.621s
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+exit 0
+
+$ mise exec -- make docs-check
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit 0
+
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
+exit 0
+
+$ GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-002b-merge mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:59930
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	28.712s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.837s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.566s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	1096.889s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.543s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	29.242s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	36.492s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	16.392s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.941s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	15.729s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	11.556s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.488s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	18.929s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.484s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.528s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	26.093s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	298.579s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.529s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	11.723s
+exit 0
+
+$ AEOS_TEST_OWNER=p1-002b-merge mise exec -- make test-e2e
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 488ms using pnpm v12.30.1
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 703ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 3.9s
+  Running TypeScript ...
+  Finished TypeScript in 7.8s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 429ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=90ec39f' -o bin/ ./cmd/...
+PNPM="pnpm" scripts/test-e2e.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:57405
+
+Running 16 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/console.spec.ts:95:1 › the console comes from the Control Plane, under a policy that allows only its own scripts (399ms)
+  ✓   2 [chromium] › e2e/console.spec.ts:124:1 › a form sent before the console's script runs does not put what was typed in the address (526ms)
+  ✓   3 [chromium] › e2e/console.spec.ts:148:1 › the first person sets up their account with the one-time code (1.2s)
+  ✓   4 [chromium] › e2e/console.spec.ts:174:1 › signing out ends the session, and signing in needs the passphrase (4.6s)
+  ✓   5 [chromium] › e2e/console.spec.ts:297:1 › a Worker is enrolled with a code from the console and shows up as it happens (4.7s)
+  ✓   6 [chromium] › e2e/console.spec.ts:334:1 › what happened while the connection was cut is replayed when it is back (19.8s)
+  ✓   7 [chromium] › e2e/console.spec.ts:443:1 › a stream that was refused starts anew, reads the state again and says that events may be missing (8.7s)
+  ✓   8 [chromium] › e2e/console.spec.ts:487:1 › what was being read when the stream began is read again, and the older answer is not shown (3.2s)
+  ✓   9 [chromium] › e2e/console.spec.ts:549:1 › another tenant is another console: nothing of the first is shown in it (16.0s)
+  ✓  10 [chromium] › e2e/console.spec.ts:734:1 › a console nobody is at reads nothing, and reads again when somebody is back (5.6s)
+  ✓  11 [chromium] › e2e/console.spec.ts:822:1 › compare published revisions and confirm a rollback to make a new head (13.1s)
+  ✓  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (18.1s)
+  ✓  13 [chromium] › e2e/console.spec.ts:1056:1 › a reported conflict stays with the Worker and scope that reported it (1.1s)
+  ✓  14 [chromium] › e2e/console.spec.ts:1085:1 › a Worker is revoked from the console, after the person confirms (2.4s)
+  ✓  15 [chromium] › e2e/console.spec.ts:1153:1 › when the session ends elsewhere the open console goes to sign in (18.7s)
+  ✓  16 [chromium] › e2e/console.spec.ts:1168:1 › the browser refused nothing of the console and nothing in it failed (2ms)
+
+  16 passed (2.0m)
+exit 0

@@ -1,0 +1,167 @@
+# Where is the boundary? Releases of git between 2.36.6 and 2.38.0 (P1-002B, second round, 2026-12-21)
+# The eight gits were built by the first independent reviewer (fresh-context reviewer, round 1) from the release
+# tarballs of kernel.org in debian:12-slim (Linux arm64); the implementing session did not build them. What follows
+# is the implementing session's own run: its own four packs (the ones of worker_git_probe.txt) and its own script
+# (the one at the head of worker_git_probe.txt), given to each of those binaries in a fresh debian:12-slim container:
+#   docker run --rm -e PACKS=/packs -v <packs>:/packs:ro -v <probe.sh>:/probe.sh:ro -v <boundary.sh>:/boundary.sh:ro -v <the reviewer's builds>:/gits:ro debian:12-slim sh /boundary.sh
+#   boundary.sh:  for v in 2.36.6 2.37.0 2.37.1 2.37.2 2.37.3 2.37.7 2.38.0.rc0 2.38.0; do echo "=== /gits/git-$v/git"; PATH=/gits/git-$v:$PATH sh /probe.sh 2>&1; done
+# Correction of this header (third round, after the second independent review, Codex L4): the command line above
+# first stood here without "-v <boundary.sh>:/boundary.sh:ro", and could not run as written. The mount was in the
+# command that was run: it was read again from the record of the session that ran it (its shell command, with the
+# three host paths written here as <packs>, <probe.sh>, <boundary.sh>) and from the boundary.sh that session left.
+# Nothing below this header was changed and nothing was run again for this correction.
+# The reviewer's record of the tarballs (sha256, from the build log; not checked again here):
+#   0d537b4cf930e04c2cf5524caa8140f6996426e96a2ea6e8cf64283adebf3823  git-2.38.0.rc0.tar.xz
+#   1c3d9c821c4538e7a6dac30a4af8bd8dcfe4f651f95474c526b52f83406db003  git-2.37.2.tar.xz
+#   3a54356dd0a6b23d7d0742952d5c86958ad8f797cbe41bd1952bc83ec429ea94  git-2.36.6.tar.xz
+#   814641d7f61659cfbc17825d0462499ca1403e39ff53d76a8512050e6483e87a  git-2.37.3.tar.xz
+#   923eade26b1814de78d06bda8e0a9f5da8b7c4b304b3f9050ffb464f0310320a  git-2.38.0.tar.xz
+#   979916049b8c60e66d6542e19c5de3b131f2cb9a6a5419307e939bbe0760f490  git-2.37.7.tar.xz
+#   9f7fa1711bd00c4ec3dde2fe44407dc13f12e4772b5e3c72a58db4c07495411f  git-2.37.0.tar.xz
+#   c8162c6b8b8f1c5db706ab01b4ee29e31061182135dc27c4860224aaec1b3500  git-2.37.1.tar.xz
+# container exit status: 0
+
+=== /gits/git-2.36.6/git
+git version 2.36.6
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.37.0/git
+git version 2.37.0
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.37.1/git
+git version 2.37.1
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.37.2/git
+git version 2.37.2
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.37.3/git
+git version 2.37.3
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.37.7/git
+git version 2.37.7
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.38.0.rc0/git
+git version 2.38.0.rc0
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== /gits/git-2.38.0/git
+git version 2.38.0
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+warning: templates not found in /root/share/git-core/templates
+warning: templates not found in /root/share/git-core/templates
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)

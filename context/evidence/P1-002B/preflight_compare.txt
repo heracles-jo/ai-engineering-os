@@ -1,0 +1,108 @@
+# The same output of `git --version`, given to scripts/ci-preflight.sh (the runners of CI) and to the product (P1-002B, second round, 2026-12-21)
+# Each line of the first column was printed by a stand-in git (a two-line /bin/sh script: echo "<the line>").
+# preflight: PATH=<stand-in>:$PATH bash scripts/ci-preflight.sh, on the macOS host; what is shown is its exit status and its first line about git.
+#            (With the real git 2.56.1 of this host the same command exits 0.) The script was not changed.
+# product:   gitexec.Git.Require(ctx, 2.38.0) of that stand-in, asked by a test that is not part of the repository
+#            (go test -count=1 -v -overlay <overlay.json> -run TestProbeWhatTheProductSays ./internal/gitexec/; source at the end of this file).
+# The last line: a stand-in that writes "warning: x" on its standard error and the version on its standard output.
+
+## preflight
+git version 2.38.0                       | preflight exit 0 | (no problem with git)
+git version 2.47.3                       | preflight exit 0 | (no problem with git)
+git version 2.39.5 (Apple Git-154)       | preflight exit 0 | (no problem with git)
+git version 2.45.1.windows.1             | preflight exit 0 | (no problem with git)
+git version 2.37.7                       | preflight exit 1 | preflight: git 2.37 is older than 2.38: it does not refuse a non-canonical file mode, and the tests of internal/configrepo fail
+git version 2.37.3                       | preflight exit 1 | preflight: git 2.37 is older than 2.38: it does not refuse a non-canonical file mode, and the tests of internal/configrepo fail
+git version 2.38.0.rc0                   | preflight exit 1 | preflight: git 2.38.rc0 is a release candidate of 2.38: use a release
+git version 2.38.0-rc2                   | preflight exit 1 | preflight: git 2.38-rc2 is a release candidate of 2.38: use a release
+git version 2.39.0.rc1                   | preflight exit 0 | (no problem with git)
+git version 2.38.1.rc0                   | preflight exit 1 | preflight: git 2.38.rc0 is a release candidate of 2.38: use a release
+git version 2.38.0.RC1                   | preflight exit 0 | (no problem with git)
+git version 2.38.0.source                | preflight exit 1 | preflight: git 2.38.source is a release candidate of 2.38: use a release
+git version 2.38.0..                     | preflight exit 0 | (no problem with git)
+git version 2.38.0---                    | preflight exit 0 | (no problem with git)
+git version 2.38.0.windows.              | preflight exit 0 | (no problem with git)
+git version 2.47.GIT                     | preflight exit 1 | preflight: cannot read the git version from 'git version 2.47.GIT'
+git version 99999999999999999999.1.1     | preflight exit 0 | (no problem with git)
+git version 2.0000000038.0               | preflight exit 0 | (no problem with git)
+(stderr: warning: x) git version 2.47.3  | preflight exit 1 | preflight: cannot read the git version from 'warning: x'
+
+## product
+git version 2.38.0                       | product: accepted
+git version 2.47.3                       | product: accepted
+git version 2.39.5 (Apple Git-154)       | product: accepted
+git version 2.45.1.windows.1             | product: accepted
+git version 2.37.7                       | product: REFUSED: is git 2.37.7
+git version 2.37.3                       | product: REFUSED: is git 2.37.3
+git version 2.38.0.rc0                   | product: REFUSED: is git 2.38.0 (release candidate)
+git version 2.38.0-rc2                   | product: REFUSED: is git 2.38.0 (release candidate)
+git version 2.39.0.rc1                   | product: accepted
+git version 2.38.1.rc0                   | product: accepted
+git version 2.38.0.RC1                   | product: REFUSED: is git 2.38.0 (release candidate)
+git version 2.38.0.source                | product: accepted
+git version 2.38.0..                     | product: REFUSED: said no version that can be read
+git version 2.38.0---                    | product: REFUSED: said no version that can be read
+git version 2.38.0.windows.              | product: REFUSED: said no version that can be read
+git version 2.47.GIT                     | product: REFUSED: said no version that can be read
+git version 99999999999999999999.1.1     | product: REFUSED: said no version that can be read
+git version 2.0000000038.0               | product: REFUSED: said no version that can be read
+(stderr: warning: x) git version 2.47.3  | product: accepted
+
+## side by side (where the two differ: DIFFERENT)
+git version 2.38.0                       | preflight accepts  | product accepts  | same
+git version 2.47.3                       | preflight accepts  | product accepts  | same
+git version 2.39.5 (Apple Git-154)       | preflight accepts  | product accepts  | same
+git version 2.45.1.windows.1             | preflight accepts  | product accepts  | same
+git version 2.37.7                       | preflight refuses  | product refuses  | same
+git version 2.37.3                       | preflight refuses  | product refuses  | same
+git version 2.38.0.rc0                   | preflight refuses  | product refuses  | same
+git version 2.38.0-rc2                   | preflight refuses  | product refuses  | same
+git version 2.39.0.rc1                   | preflight accepts  | product accepts  | same
+git version 2.38.1.rc0                   | preflight refuses  | product accepts  | DIFFERENT
+git version 2.38.0.RC1                   | preflight accepts  | product refuses  | DIFFERENT
+git version 2.38.0.source                | preflight refuses  | product accepts  | DIFFERENT
+git version 2.38.0..                     | preflight accepts  | product refuses  | DIFFERENT
+git version 2.38.0---                    | preflight accepts  | product refuses  | DIFFERENT
+git version 2.38.0.windows.              | preflight accepts  | product refuses  | DIFFERENT
+git version 2.47.GIT                     | preflight refuses  | product refuses  | same
+git version 99999999999999999999.1.1     | preflight accepts  | product refuses  | DIFFERENT
+git version 2.0000000038.0               | preflight accepts  | product refuses  | DIFFERENT
+(stderr: warning: x) git version 2.47.3  | preflight refuses  | product accepts  | DIFFERENT
+lines: 19, different: 9
+
+# ---- the test (zz_compare_test.go) ----
+package gitexec
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+// Not part of the repository: run through `go test -overlay`. For each line
+// of the file named by CASES, what Require says of a git that prints it.
+func TestProbeWhatTheProductSays(t *testing.T) {
+	f, err := os.Open(os.Getenv("CASES"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	say := func(label, script string) {
+		g := standIn(t, script)
+		err := g.Require(context.Background(), Version{Major: 2, Minor: 38})
+		verdict := "accepted"
+		if err != nil {
+			_, ending, _ := strings.Cut(err.Error(), fmt.Sprintf("%q ", g.Path))
+			verdict = "REFUSED: " + ending
+		}
+		fmt.Printf("%-40s | product: %s\n", label, verdict)
+	}
+	lines := bufio.NewScanner(f)
+	for lines.Scan() {
+		say(lines.Text(), "echo '"+lines.Text()+"'")
+	}
+	say("(stderr: warning: x) git version 2.47.3", "echo 'warning: x' >&2\necho 'git version 2.47.3'")
+}

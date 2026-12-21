@@ -1,0 +1,88 @@
+# make test-integration and make contract-breaking on the head after the merge of main (P1-002B, third round, 2026-12-21)
+# Run by the implementing session in the worktree at dabe88f with nothing uncommitted. macOS arm64, Go 1.27.5,
+# PostgreSQL 18.7 in the container scripts/test-integration.sh starts and removes (docker ps -a --filter
+# label=aeos.owner=local: after the first run only the second run's own container, after the second run none).
+#
+# The first run FAILED, exit 2: the test binary of internal/configrepo ran into the limit Go gives a package by
+# default (10 minutes) while the host was busy with other sessions (uptime, looked at twice during the run, said
+# load averages of 62 and 90). It is a
+# timeout and not a failed assertion: no "--- FAIL" line was printed, and the test that was running had just begun
+# (0s). On a quieter host that package took 462.6 s with the same tag (test_integration_local.txt, second round).
+# Every other package passed in that run.
+# The second run uses the flags the CI workflow sets (GOFLAGS: -count=1 -timeout=20m, .github/workflows/ci.yml)
+# and passed, exit 0: internal/configrepo took 418.8 s.
+
+## first run (timed out)
+# HEAD dabe88fa00a9f72595ebd24908bfec8a533105ef, git status --short: 0 lines, 2026-12-21 16:13:20 +0900
+$ GOFLAGS=-count=1 mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:49839
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	15.198s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.814s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.513s
+panic: test timed out after 10m0s
+	running tests:
+		TestGitleaksRefusesSecretsHoweverTheyAreDressed (0s)
+		TestGitleaksRefusesSecretsHoweverTheyAreDressed/in_a_settings_file (0s)
+[112 lines of the goroutine dump of the timed-out test binary are left out here: stacks only, with paths of this host]
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	600.716s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.739s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	113.391s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	92.385s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	46.565s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.792s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	18.852s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	57.031s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	2.241s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	15.460s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.537s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	35.915s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	214.312s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.476s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.347s
+FAIL
+make: *** [test-integration] Error 1
+exit 2
+# ended 2026-12-21 16:34:37 +0900
+
+## contract-breaking (run once, right after the first run)
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
+exit 0
+# git status --short: 0 lines
+
+## second run, with the time limit CI gives a package
+# HEAD dabe88fa00a9f72595ebd24908bfec8a533105ef, git status --short: 0 lines, 2026-12-21 16:35:46 +0900
+$ GOFLAGS='-count=1 -timeout=20m' mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:49601
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	14.592s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.720s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.547s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	418.837s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.557s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	28.099s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	29.578s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	22.523s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.214s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	17.989s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	30.401s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.499s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	17.882s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.524s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	24.505s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	248.310s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.483s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	4.354s
+exit 0
+# ended 2026-12-21 16:50:38 +0900, git status --short: 0 lines

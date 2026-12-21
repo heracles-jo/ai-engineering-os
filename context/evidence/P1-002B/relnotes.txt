@@ -1,0 +1,20 @@
+# The release notes of git that say when the check began to see the mode that is stored.
+# Read from the documentation installed with git 2.56.1 on this host (Homebrew: share/doc/git-doc/RelNotes), 2026-12-21.
+
+$ grep -n -A6 'canonicalizes the mode' RelNotes/2.37.3.adoc
+34: * "git fsck" reads mode from tree objects but canonicalizes the mode
+35-   before passing it to the logic to check object sanity, which has
+36-   hid broken tree objects from the checking logic.  This has been
+37-   corrected, but to help exiting projects with broken tree objects
+38-   that they cannot fix retroactively, the severity of anomalies this
+39-   code detects has been demoted to "info" for now.
+40-
+
+$ grep -n -A6 'canonicalizes the mode' RelNotes/2.38.0.adoc
+306: * "git fsck" reads mode from tree objects but canonicalizes the mode
+307-   before passing it to the logic to check object sanity, which has
+308-   hid broken tree objects from the checking logic.  This has been
+309-   corrected, but to help existing projects with broken tree objects
+310-   that they cannot fix retroactively, the severity of anomalies this
+311-   code detects has been demoted to "info" for now.
+312-
