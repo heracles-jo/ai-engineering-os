@@ -235,10 +235,10 @@
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "작업 이벤트 재접속 재생 및 승인/중단 UI 검증",
     "status": "PARTIAL",
-    "evidence": ["context/evidence/P1-004A/README.md", "internal/controlplane/events_integration_test.go", "internal/events/events_integration_test.go"],
-    "remaining": "브라우저(EventSource)의 재접속 재생(P1-004D의 Playwright test), 작업·attempt·승인 event와 승인/중단 UI(P3). 지금은 서버에서 증명했다(P1-004A): Worker와 설정의 상태 변경이 event로 남고, Last-Event-ID로 끊긴 사이의 event를 재생하고, 재생할 수 없으면 resync를 지시하고, 다른 tenant의 event는 가지 않는다. stream을 읽은 것은 Go의 HTTP client와 curl이다",
+    "evidence": ["context/evidence/P1-004A/README.md", "internal/controlplane/events_integration_test.go", "internal/events/events_integration_test.go", "context/evidence/P1-004D/README.md", "web/e2e/console.spec.ts"],
+    "remaining": "작업·attempt·승인 event와 승인/중단 UI(P3). 재접속 재생은 두 곳에서 증명했다. 서버(P1-004A): Worker와 설정의 상태 변경이 event로 남고, Last-Event-ID로 끊긴 사이의 event를 재생하고, 재생할 수 없으면 resync를 지시하고, 다른 tenant의 event는 가지 않는다. 브라우저(P1-004D, Playwright의 Chromium): 연결이 끊긴 동안 생긴 event 둘이, 다시 이어진 뒤 화면에 순서대로 한 번씩 나타나고, 그 재접속 요청에 Last-Event-ID가 있다. Firefox와 Safari로는 보지 않았다",
     "verified_by": "self",
-    "verified_at": "2026-12-20"
+    "verified_at": "2026-12-21"
   },
   {
     "id": "AT-024",

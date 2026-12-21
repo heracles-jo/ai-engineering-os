@@ -31,6 +31,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
+	"github.com/heracles-jo/ai-engineering-os/internal/webui"
 )
 
 const (
@@ -493,7 +494,20 @@ func serve(ctx context.Context, o serveOptions) error {
 	defer stopListening()
 	go func() { _ = hub.Listen(listenCtx, events.FromPool(pool), logger) }()
 
+	// The console is part of this binary (D26). A binary built without it
+	// serves the API all the same and says so here.
+	console, err := webui.New(webui.Files())
+	if err != nil {
+		return err
+	}
+	if console.Built() {
+		logger.Info("console ready", "files", len(console.Paths()))
+	} else {
+		logger.Warn("this binary holds no console: build it with make web-dist, then make build")
+	}
+
 	api := controlplane.NewRouter(controlplane.Options{
+		UI:           console,
 		Identity:     identities,
 		Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
 		Workers:      workers,

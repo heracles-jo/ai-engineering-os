@@ -1,0 +1,3 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	1.625s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	9.025s
+exit 0 (10 s)
