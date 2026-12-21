@@ -3,7 +3,8 @@
 ## P1-004B 인계
 - **DONE이 아니다.** 구현(Codex, `3a77810`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex(Part A·Part B)와 Claude Code 새 문맥 reviewer가 `076edb9`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004B-1`(`076edb9`, base `9007a00`, worktree `.claude/worktrees/P1-004B-1`)이고 그대로 둔다.
 - 그 branch는 squash 전의 P1-004D/E branch 위에 있어서, 변경(`9007a00..076edb9`)을 main `c6d7813` 위로 옮긴 복구 branch가 `agent/P1-004B-2`(worktree `.claude/worktrees/P1-004B-2`)다. 옮기다 main에 그 뒤 들어온 log 줄 셋(P1-004E의 `revision_unverified`, P1-002B의 git version 경고, P1-004E의 감사하지 못한 거부)을 이 task의 규칙(오류의 글을 log에 싣지 않는다)에 맞췄다: [ADR-024](../docs/adr/ADR-024.md) 결정 35. 승인된 ADR-028과 ADR-023의 log 줄의 꼴이 바뀌므로 명시 승인 요청에 따로 적는다.
-- 다음: 옮긴 diff의 독립 리뷰, push와 PR, 최신 CI, 사람의 명시 승인(migration 00011, 감사·인증·비밀 처리, OpenTelemetry 의존성, ADR-028·ADR-023의 log 줄). PR #27(OPS-004)이 main에 들어와(`7f1d88d`) 이 branch에 합쳤다(merge commit, P1-004B 항목에 `delivery` 기록을 더했다).
+- 복구 PR은 [#30](https://github.com/heracles-jo/ai-engineering-os/pull/30)(`agent/P1-004B-2`, base main)이고 열려 있다. PR #27(OPS-004)이 main에 들어와(`7f1d88d`) 이 branch에 합쳤다(merge commit `a5301f9`, P1-004B 항목에 `delivery` 기록을 더했다). 옮긴 diff(`7f1d88d..de88c86`)의 독립 리뷰 둘은 PASS(Codex CLI Part A low 4·Part B low 5, 새 문맥 reviewer low 1)이고, 그 low 가운데 문서의 것은 문서 commit으로 고쳤다(증거 README의 "아홉째" 절).
+- 다음: 최신 commit의 CI, 사람의 명시 승인(migration 00011, 감사·인증·비밀 처리와 log의 가림을 바꾼 호출하는 쪽, OpenTelemetry 의존성, ADR-028·ADR-023의 log 줄), merge 뒤 main의 CI. #30이 main에 들어간 뒤의 문서 PR에서 `context/audits/CLOSED_UNMERGED.json`에 #25의 기록(`replaced_by` 30)을 더한다: `scripts/pr-audit.py`는 `replaced_by`가 `MERGED_INTO_MAIN`인 PR일 때만 그 기록을 받으므로 그 전에는 넣을 수 없다.
 - 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-004B/README.md)의 "열린 low". 뺀 강화는 제안 task P1-004F·P1-004G·P1-004H(승인 전)다.
 
 ## 사용자의 요청을 받는 방식 (사용자 지시 2026-12-21, [원문](audits/2026-12-21_OWNER_INSTRUCTION_5.md) 첫째·둘째 글)
