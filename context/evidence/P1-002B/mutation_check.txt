@@ -1,114 +1,250 @@
-# Mutation check, P1-002B, 2026-12-21. macOS arm64, git 2.56.1. One protection is taken away at a time, these are run, and the
-# source is put back:
+# Mutation check, second round (P1-002B, 2026-12-21). macOS arm64, git 2.56.1; the Linux column is a Debian 13 container (git 2.47.3).
+# One protection is taken away or made wrong at a time; the tests are run; a mutation is killed when a test fails.
+# The script is not part of the repository. It reads each source file whole, writes the changed text, runs
 #   go test -count=1 ./internal/gitexec/
-#   go test -count=1 -run 'TestOpenRefuses|TestReceiveRefusesAFileModeGitWouldTidy' ./internal/configrepo/
+#   go test -count=1 -run 'TestOpenRefuses|TestARefusedOpen|TestTheStoreRunsTheGit|TestReceiveRefusesAFileModeGitWouldTidy' ./internal/configrepo/
 #   go test -count=1 -run TestServe ./cmd/controlplane/
-# 'killed' names the tests that failed. The script is not in the repository; what each mutation replaces is listed below.
-# A first run killed 24 of 25: the 25th ('serve: a host without git is warned') did not compile as written (it left an
-# import unused), so it proved nothing. It was rewritten to compile and the whole check was run again: this output.
+# and, for a mutation of a file of internal/gitexec, the tests of that package built for linux/arm64 and run in the container,
+# then writes the file back from what it read. Each line: the mutation <- the tests that failed on macOS | what failed on Linux.
+# After this run two sub-tests of TestOpenRefusesAGitThatIsTooOld were renamed ("the last that accepts it" ->
+# "the newest measured to accept", "the last before the oldest" -> "with the check, and older"): names only.
+# The first round ran 25 mutations; two of them did not do what their names said (found in review). Those two are
+# here as "gitexec: a version that cannot be read is accepted" and "gitexec: a git that failed is accepted", which return nil.
 
-unchanged source: failing tests [], build broken False
-killed       store: Open does not ask git for its version  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit
-killed       store: the directory is prepared before git is checked  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit
-killed       store: the oldest git is 2.37  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit
-killed       store: the oldest git is 2.39  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit
-killed       store: a release candidate of 2.38 is the oldest  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit
-killed       store: no git is not said to be no git  <- TestOpenRefusesAGitThatIsTooOld
-killed       store: CheckGit asks nothing of the git it found  <- TestOpenRefusesAGitThatIsTooOld, TestServeWithoutTheStoreStartsWithAnOldGit
-killed       gitexec: a git that is too old is accepted  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit
-killed       gitexec: a version that cannot be read is accepted  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit
-killed       gitexec: a git that failed is believed  <- TestOpenRefusesAGitThatIsTooOld, TestRequire
-killed       gitexec: what git said is repeated whole  <- TestRequire
-killed       gitexec: a release candidate is the release  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit, TestVersionBefore
-killed       gitexec: a release candidate is not noticed  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestServeRefusesAnOldGit, TestVersionBefore
-killed       gitexec: the minor number is not compared  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit, TestVersionBefore
-killed       gitexec: the major number is not compared  <- TestVersionBefore
-killed       gitexec: the patch number is not compared  <- TestVersionBefore
-killed       gitexec: older and newer are swapped  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit, TestVersionBefore
-killed       gitexec: the form may begin anywhere  <- TestParseVersion
-killed       gitexec: the form may end anywhere  <- TestParseVersion, TestRequire
-killed       gitexec: two numbers are a version  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire
-killed       gitexec: the last line is read, not the first  <- TestParseVersion
-killed       serve: no warning without the store  <- TestServeWithoutTheStoreStartsWithAnOldGit
-killed       serve: an old git stops a server without the store  <- TestServeWithoutTheStoreStartsWithAnOldGit
-killed       serve: a host without git is warned  <- TestServeWithoutTheStoreStartsWithAnOldGit
-killed       serve: the help does not say which git  <- TestServeRefusesAnOldGit
-25 of 25 mutations killed. Source files left changed: 0
+unchanged source (macOS): failing tests [], did not build 0
+unchanged source (Linux container, gitexec): failing tests []
+killed       store: Open does not ask git for its version  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: the directory is prepared before git is checked  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: after the check, git is looked for in PATH at every command  <- TestTheStoreRunsTheGitItChecked  | Linux: not run (not a file of gitexec)
+killed       store: the oldest git is 2.37  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: the oldest git is 2.37.3  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: the oldest git is 2.39  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: a release candidate of 2.38 is the oldest  <- TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       store: no git is not said to be no git  <- TestOpenRefusesAGitThatIsTooOld  | Linux: not run (not a file of gitexec)
+killed       store: CheckGit asks nothing of the git it found  <- TestOpenRefusesAGitThatIsTooOld, TestServeWithoutTheStoreStartsWithAnOldGit, TestTheStoreRunsTheGitItChecked  | Linux: not run (not a file of gitexec)
+killed       store: git is given as long to say its version as for any command  <- TestOpenRefusesAGitThatIsTooOld  | Linux: not run (not a file of gitexec)
+killed       gitexec: a git that is too old is accepted  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit, TestTheStoreRunsTheGitItChecked  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: a version that cannot be read is accepted  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: a git that failed is accepted  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: a git that cannot be run is accepted  <- TestRequire  | Linux: TestRequire
+killed       gitexec: a git that does not answer is accepted  <- TestOpenRefusesAGitThatIsTooOld, TestRequire  | Linux: TestRequire
+killed       gitexec: a git that was not asked to its end is accepted  <- TestRequire  | Linux: TestRequire
+killed       gitexec: a git that wrote more than a version is accepted  <- TestRequire  | Linux: TestRequire
+killed       gitexec: a version may be as long as any output  <- TestRequire  | Linux: TestRequire
+killed       gitexec: a git that does not answer is waited for as long as any command  <- TestOpenRefusesAGitThatIsTooOld, TestRequire  | Linux: TestRequire
+killed       gitexec: what git wrote on its standard error is in the refusal  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: what git wrote on its standard output is in the refusal  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: the first 80 bytes of what git wrote are in the refusal  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: the path of the executable is not quoted  <- TestRequire, TestRequireRepeatsNothingGitWrote  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: a release candidate is the release  <- TestOpenRefusesAGitThatIsTooOld, TestRequire, TestServeRefusesAnOldGit, TestVersionBefore  | Linux: TestRequire, TestVersionBefore
+killed       gitexec: a release candidate is not noticed  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestServeRefusesAnOldGit, TestVersionBefore  | Linux: TestParseVersion, TestRequire, TestVersionBefore
+killed       gitexec: a release candidate in capitals is a release  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestVersionBefore  | Linux: TestParseVersion, TestRequire, TestVersionBefore
+killed       gitexec: a tail may hold parts that are empty  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestServeRefusesAnOldGit  | Linux: TestParseVersion, TestRequire
+killed       gitexec: a tail may hold any character  <- TestParseVersion  | Linux: TestParseVersion
+killed       gitexec: the minor number is not compared  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit, TestTheStoreRunsTheGitItChecked, TestVersionBefore  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote, TestVersionBefore
+killed       gitexec: the major number is not compared  <- TestVersionBefore  | Linux: TestVersionBefore
+killed       gitexec: the patch number is not compared  <- TestVersionBefore  | Linux: TestVersionBefore
+killed       gitexec: older and newer are swapped  <- TestARefusedOpenLeavesTheStoreAsItWas, TestOpenRefusesAGitThatIsTooOld, TestRequire, TestRequireRepeatsNothingGitWrote, TestServeRefusesAnOldGit, TestServeWithoutTheStoreStartsWithAnOldGit, TestTheStoreRunsTheGitItChecked, TestVersionBefore  | Linux: TestRequire, TestRequireRepeatsNothingGitWrote, TestVersionBefore
+killed       gitexec: the form may begin anywhere  <- TestParseVersion  | Linux: TestParseVersion
+killed       gitexec: the form may end anywhere  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestServeRefusesAnOldGit  | Linux: TestParseVersion, TestRequire
+killed       gitexec: two numbers are a version  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestRequireRepeatsNothingGitWrote  | Linux: TestParseVersion, TestRequire, TestRequireRepeatsNothingGitWrote
+killed       gitexec: the last line is read, not the first  <- TestOpenRefusesAGitThatIsTooOld, TestParseVersion, TestRequire, TestRequireRepeatsNothingGitWrote  | Linux: TestParseVersion, TestRequire, TestRequireRepeatsNothingGitWrote
+killed       serve: no warning without the store  <- TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       serve: an old git stops a server without the store  <- TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       serve: a host without git is warned  <- TestServeWithoutTheStoreStartsWithAnOldGit  | Linux: not run (not a file of gitexec)
+killed       serve: the help does not say which git  <- TestServeRefusesAnOldGit  | Linux: not run (not a file of gitexec)
+killed       config rotate-key: the command runs git  <- TestServeRefusesAnOldGit  | Linux: not run (not a file of gitexec)
+macOS: 41 of 41 mutations killed. Linux (the tests of gitexec only): 26 of 26 mutations of gitexec killed.
+Source files left changed: 0
 exit 0
 
-# What each mutation replaces (file: old => new), as Python literals:
-- store: Open does not ask git for its version
-    internal/configrepo/store.go: '\tif err := g.checkVersion(ctx); err != nil {\n\t\treturn nil, err\n\t}\n'
-    => ''
-- store: the directory is prepared before git is checked
-    internal/configrepo/store.go: '\tif err := g.checkVersion(ctx); err != nil {\n\t\treturn nil, err\n\t}\n\tif err := prepareRoot(root); err != nil {\n\t\treturn nil, err\n\t}\n'
-    => '\tif err := prepareRoot(root); err != nil {\n\t\treturn nil, err\n\t}\n\tif err := g.checkVersion(ctx); err != nil {\n\t\treturn nil, err\n\t}\n'
-- store: the oldest git is 2.37
-    internal/configrepo/git.go: 'gitexec.Version{Major: 2, Minor: 38}'
-    => 'gitexec.Version{Major: 2, Minor: 37}'
-- store: the oldest git is 2.39
-    internal/configrepo/git.go: 'gitexec.Version{Major: 2, Minor: 38}'
-    => 'gitexec.Version{Major: 2, Minor: 39}'
-- store: a release candidate of 2.38 is the oldest
-    internal/configrepo/git.go: 'gitexec.Version{Major: 2, Minor: 38}'
-    => 'gitexec.Version{Major: 2, Minor: 38, Pre: true}'
-- store: no git is not said to be no git
-    internal/configrepo/git.go: 'return git{}, fmt.Errorf("configrepo: %w", err)'
-    => 'return git{}, errors.New("configrepo: git is not installed or not in PATH")'
-- store: CheckGit asks nothing of the git it found
-    internal/configrepo/git.go: '\treturn g.checkVersion(ctx)\n}\n\nfunc (g git) checkVersion'
-    => '\t_ = g\n\treturn nil\n}\n\nfunc (g git) checkVersion'
-- gitexec: a git that is too old is accepted
-    internal/gitexec/version.go: '\tif found.Before(oldest) {'
-    => '\tif false && found.Before(oldest) {'
-- gitexec: a version that cannot be read is accepted
-    internal/gitexec/version.go: '\tif !ok {\n\t\tif len(said) > 80 {'
-    => '\tif false && !ok {\n\t\tif len(said) > 80 {'
-- gitexec: a git that failed is believed
-    internal/gitexec/version.go: '\tout, err := g.Run(ctx, View{}, nil, "version")\n\tif err != nil {'
-    => '\tout, err := g.Run(ctx, View{}, nil, "version")\n\tif false && err != nil {'
-- gitexec: what git said is repeated whole
-    internal/gitexec/version.go: '\t\tif len(said) > 80 {'
-    => '\t\tif false && len(said) > 80 {'
-- gitexec: a release candidate is the release
-    internal/gitexec/version.go: '\treturn v.Pre && !o.Pre\n'
-    => '\treturn false\n'
-- gitexec: a release candidate is not noticed
-    internal/gitexec/version.go: '\t\t\tv.Pre = true\n'
-    => '\t\t\tv.Pre = false\n'
-- gitexec: the minor number is not compared
-    internal/gitexec/version.go: '\tcase v.Minor != o.Minor:\n\t\treturn v.Minor < o.Minor\n'
-    => ''
-- gitexec: the major number is not compared
-    internal/gitexec/version.go: '\tcase v.Major != o.Major:\n\t\treturn v.Major < o.Major\n'
-    => '\tcase false:\n'
-- gitexec: the patch number is not compared
-    internal/gitexec/version.go: '\tcase v.Patch != o.Patch:\n\t\treturn v.Patch < o.Patch\n'
-    => ''
-- gitexec: older and newer are swapped
-    internal/gitexec/version.go: '\t\treturn v.Minor < o.Minor\n'
-    => '\t\treturn v.Minor > o.Minor\n'
-- gitexec: the form may begin anywhere
-    internal/gitexec/version.go: '`^git version '
-    => '`git version '
-- gitexec: the form may end anywhere
-    internal/gitexec/version.go: '( \\(.*\\))?$`'
-    => '( \\(.*\\))?`'
-- gitexec: two numbers are a version
-    internal/gitexec/version.go: '\\.([0-9]{1,9})([.-][0-9A-Za-z.-]+)?( '
-    => '(?:\\.([0-9]{1,9}))?([.-][0-9A-Za-z.-]+)?( '
-- gitexec: the last line is read, not the first
-    internal/gitexec/version.go: '\tline, _, _ := strings.Cut(said, "\\n")\n'
-    => '\tline := said[strings.LastIndex(strings.TrimSuffix(said, "\\n"), "\\n")+1:]\n\tline = strings.TrimSuffix(line, "\\n")\n'
-- serve: no warning without the store
-    cmd/controlplane/main.go: '\t\tif err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {\n\t\t\tlogger.Warn('
-    => '\t\tif err := configrepo.CheckGit(ctx); false && errors.Is(err, gitexec.ErrVersion) {\n\t\t\tlogger.Warn('
-- serve: an old git stops a server without the store
-    cmd/controlplane/main.go: '\t\t\tlogger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())\n'
-    => '\t\t\treturn err\n'
-- serve: a host without git is warned
-    cmd/controlplane/main.go: 'configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {'
-    => 'configrepo.CheckGit(ctx); err != nil && (errors.Is(err, gitexec.ErrVersion) || true) {'
-- serve: the help does not say which git
-    cmd/controlplane/main.go: 'Needs git "+configrepo.MinGitVersion.String()+" or newer and gitleaks")'
-    => 'Needs git and gitleaks")'
+# ---- what each mutation changes ----
+
+## store: Open does not ask git for its version  (internal/configrepo/store.go)
+- 	if err := g.checkVersion(ctx); err != nil {
+- 		return nil, err
+- 	}
++ (nothing)
+
+## store: the directory is prepared before git is checked  (internal/configrepo/store.go)
+- 	if err := g.checkVersion(ctx); err != nil {
+- 		return nil, err
+- 	}
+- 	if err := prepareRoot(root); err != nil {
+- 		return nil, err
+- 	}
++ 	if err := prepareRoot(root); err != nil {
++ 		return nil, err
++ 	}
++ 	if err := g.checkVersion(ctx); err != nil {
++ 		return nil, err
++ 	}
+
+## store: after the check, git is looked for in PATH at every command  (internal/configrepo/store.go)
+- 	return open(ctx, root, g, leaks)
++ 	g.exec.Path = filepath.Base(g.exec.Path)
++ 	return open(ctx, root, g, leaks)
+
+## store: the oldest git is 2.37  (internal/configrepo/git.go)
+- gitexec.Version{Major: 2, Minor: 38}
++ gitexec.Version{Major: 2, Minor: 37}
+
+## store: the oldest git is 2.37.3  (internal/configrepo/git.go)
+- gitexec.Version{Major: 2, Minor: 38}
++ gitexec.Version{Major: 2, Minor: 37, Patch: 3}
+
+## store: the oldest git is 2.39  (internal/configrepo/git.go)
+- gitexec.Version{Major: 2, Minor: 38}
++ gitexec.Version{Major: 2, Minor: 39}
+
+## store: a release candidate of 2.38 is the oldest  (internal/configrepo/git.go)
+- gitexec.Version{Major: 2, Minor: 38}
++ gitexec.Version{Major: 2, Minor: 38, Pre: true}
+
+## store: no git is not said to be no git  (internal/configrepo/git.go)
+- return git{}, fmt.Errorf("configrepo: %w", err)
++ return git{}, errors.New("configrepo: git is not installed or not in PATH")
+
+## store: CheckGit asks nothing of the git it found  (internal/configrepo/git.go)
+- 	return g.checkVersion(ctx)
+- }
++ 	_ = g
++ 	return nil
++ }
+
+## store: git is given as long to say its version as for any command  (internal/configrepo/git.go)
+- 	asked.Timeout = gitVersionTimeout
++ (nothing)
+
+## gitexec: a git that is too old is accepted  (internal/gitexec/version.go)
+- 	if found.Before(oldest) {
++ 	if false && found.Before(oldest) {
+
+## gitexec: a version that cannot be read is accepted  (internal/gitexec/version.go)
+- 	if !ok {
+- 		return refuse("said no version that can be read")
++ 	if !ok {
++ 		return nil
+
+## gitexec: a git that failed is accepted  (internal/gitexec/version.go)
+- 		return refuse("failed when asked for its version")
++ 		return nil
+
+## gitexec: a git that cannot be run is accepted  (internal/gitexec/version.go)
+- 		return refuse("could not be run")
++ 		return nil
+
+## gitexec: a git that does not answer is accepted  (internal/gitexec/version.go)
+- 		return refuse("did not say its version in time")
++ 		return nil
+
+## gitexec: a git that was not asked to its end is accepted  (internal/gitexec/version.go)
+- 		return refuse("was not asked to its end")
++ 		return nil
+
+## gitexec: a git that wrote more than a version is accepted  (internal/gitexec/version.go)
+- 		return refuse("wrote more than a version")
++ 		return nil
+
+## gitexec: a version may be as long as any output  (internal/gitexec/version.go)
+- 	g.OutputLimit = versionOutputLimit
++ (nothing)
+
+## gitexec: a git that does not answer is waited for as long as any command  (internal/gitexec/gitexec.go)
+- 	timeout, limit := g.Timeout, g.OutputLimit
++ 	timeout, limit := time.Duration(0), g.OutputLimit
+
+## gitexec: what git wrote on its standard error is in the refusal  (internal/gitexec/version.go)
+- 		return refuse("failed when asked for its version")
++ 		return refuse("failed when asked for its version: " + failed.Stderr)
+
+## gitexec: what git wrote on its standard output is in the refusal  (internal/gitexec/version.go)
+- 		return refuse("said no version that can be read")
++ 		return refuse("said no version that can be read: " + strconv.Quote(string(out)))
+
+## gitexec: the first 80 bytes of what git wrote are in the refusal  (internal/gitexec/version.go)
+- 		return refuse("said no version that can be read")
++ 		return refuse("said no version that can be read: " + strconv.Quote(string(out[:min(len(out), 80)])))
+
+## gitexec: the path of the executable is not quoted  (internal/gitexec/version.go)
+- is required, and %q %s"
++ is required, and %s %s"
+
+## gitexec: a release candidate is the release  (internal/gitexec/version.go)
+- 	return v.Pre && !o.Pre
++ 	return false
+
+## gitexec: a release candidate is not noticed  (internal/gitexec/version.go)
+- 			v.Pre = true
++ 			v.Pre = false
+
+## gitexec: a release candidate in capitals is a release  (internal/gitexec/version.go)
+- strings.HasPrefix(strings.ToLower(part), "rc")
++ strings.HasPrefix(part, "rc")
+
+## gitexec: a tail may hold parts that are empty  (internal/gitexec/version.go)
+- ((?:[.-][0-9A-Za-z]+)*)
++ ([.-][0-9A-Za-z.-]+)?
+
+## gitexec: a tail may hold any character  (internal/gitexec/version.go)
+- ((?:[.-][0-9A-Za-z]+)*)
++ ((?:[.-][^ .-]+)*)
+
+## gitexec: the minor number is not compared  (internal/gitexec/version.go)
+- 	case v.Minor != o.Minor:
+- 		return v.Minor < o.Minor
++ (nothing)
+
+## gitexec: the major number is not compared  (internal/gitexec/version.go)
+- 	case v.Major != o.Major:
+- 		return v.Major < o.Major
++ 	case false:
+
+## gitexec: the patch number is not compared  (internal/gitexec/version.go)
+- 	case v.Patch != o.Patch:
+- 		return v.Patch < o.Patch
++ (nothing)
+
+## gitexec: older and newer are swapped  (internal/gitexec/version.go)
+- 		return v.Minor < o.Minor
++ 		return v.Minor > o.Minor
+
+## gitexec: the form may begin anywhere  (internal/gitexec/version.go)
+- `^git version
++ `git version
+
+## gitexec: the form may end anywhere  (internal/gitexec/version.go)
+- ( \(.*\))?$`
++ ( \(.*\))?`
+
+## gitexec: two numbers are a version  (internal/gitexec/version.go)
+- \.([0-9]{1,9})((?:
++ (?:\.([0-9]{1,9}))?((?:
+
+## gitexec: the last line is read, not the first  (internal/gitexec/version.go)
+- 	line, _, _ := strings.Cut(said, "\n")
++ 	line := said[strings.LastIndex(strings.TrimSuffix(said, "\n"), "\n")+1:]
++ 	line = strings.TrimSuffix(line, "\n")
+
+## serve: no warning without the store  (cmd/controlplane/main.go)
+- 		if err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {
+- 			logger.Warn(
++ 		if err := configrepo.CheckGit(ctx); false && errors.Is(err, gitexec.ErrVersion) {
++ 			logger.Warn(
+
+## serve: an old git stops a server without the store  (cmd/controlplane/main.go)
+- 			logger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())
++ 			return err
+
+## serve: a host without git is warned  (cmd/controlplane/main.go)
+- configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {
++ configrepo.CheckGit(ctx); err != nil && (errors.Is(err, gitexec.ErrVersion) || true) {
+
+## serve: the help does not say which git  (cmd/controlplane/main.go)
+- Needs git "+configrepo.MinGitVersion.String()+" or newer and gitleaks")
++ Needs git and gitleaks")
+
+## config rotate-key: the command runs git  (cmd/controlplane/main.go)
+- 			signer, err := configrepo.RotateKey(dir)
++ 			_ = configrepo.CheckGit(cmd.Context())
++ 			signer, err := configrepo.RotateKey(dir)

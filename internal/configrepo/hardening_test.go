@@ -400,11 +400,13 @@ func TestReceiveRefusesAFileModeGitWouldTidy(t *testing.T) {
 	}
 }
 
-// The test above holds only where git sees the mode that is stored, which
-// it does from 2.38 on. With an older git the store would accept those
-// trees, so it does not open (ADR-028). The stand-in for git says a
-// version and does nothing else; gitleaks is the real one, so that git is
-// all that keeps the store from opening.
+// The test above holds only where git sees the mode that is stored.
+// Releases of git up to 2.37.2 do not (measured), and with one of those
+// the store would accept such a tree. The store does not open with a git
+// older than MinGitVersion (ADR-028), which also keeps out 2.37.3 to
+// 2.37.7 and the candidates of 2.38.0, though they have the check. The
+// stand-in for git says a version and does nothing else; gitleaks is the
+// real one, so that git is all that keeps the store from opening.
 func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 	leaks, err := exec.LookPath("gitleaks")
 	if err != nil {
@@ -419,14 +421,21 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 		store, err := Open(context.Background(), root)
 		return store, root, err
 	}
+	const marker = "SYNTHETIC-MARKER-51c9"
 	for name, tt := range map[string]struct{ script, want string }{
-		"measured to accept the mode":  {"echo 'git version 2.34.1'", "is git 2.34.1"},
-		"the last before the oldest":   {"echo 'git version 2.37.7'", "is git 2.37.7"},
-		"a candidate of the oldest":    {"echo 'git version 2.38.0.rc0'", "is git 2.38.0 (release candidate)"},
-		"a version that is not read":   {"echo 'git version 2.47.GIT'", `"git version 2.47.GIT"`},
-		"a git that says nothing":      {"exit 0", "no version can be read"},
-		"a git that fails":             {"echo 'git version 2.47.3'; exit 1", "did not say its version"},
-		"a version on the second line": {"echo 'hint: x'; echo 'git version 2.47.3'", `"hint: x"`},
+		"measured to accept the mode":   {"echo 'git version 2.34.1'", "is git 2.34.1"},
+		"the newest measured to accept": {"echo 'git version 2.37.2'", "is git 2.37.2"},
+		"with the check, and older":     {"echo 'git version 2.37.7'", "is git 2.37.7"},
+		"a candidate of the oldest":     {"echo 'git version 2.38.0.rc0'", "is git 2.38.0 (release candidate)"},
+		"a candidate in capitals":       {"echo 'git version 2.38.0.RC1'", "is git 2.38.0 (release candidate)"},
+		"a version that is not read":    {"echo 'git version 2.47.GIT'", "said no version that can be read"},
+		"a tail with an empty part":     {"echo 'git version 2.38.0..'", "said no version that can be read"},
+		"a git that says nothing":       {"exit 0", "said no version that can be read"},
+		"a git that fails":              {"echo 'git version 2.47.3'; exit 1", "failed when asked for its version"},
+		"a version on the second line":  {"echo 'hint: x'; echo 'git version 2.47.3'", "said no version that can be read"},
+		"a git that writes and fails":   {"echo '" + marker + "' >&2; echo '" + marker + "'; exit 1", "failed when asked for its version"},
+		"a git that writes no version":  {"echo '" + marker + "' >&2; echo '" + marker + "'", "said no version that can be read"},
+		"an old git that writes beside": {"echo 'git version 2.34.1 (" + marker + ")'; echo '" + marker + "' >&2", "is git 2.34.1"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, root, err := openWith(t, tt.script)
@@ -438,11 +447,15 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 					t.Errorf("the refusal %q lacks %q", err, part)
 				}
 			}
+			// Nothing the executable wrote is repeated.
+			if strings.Contains(err.Error(), marker) {
+				t.Errorf("the refusal repeats what git wrote: %q", err)
+			}
 			// Refused before anything is made under the directory.
 			if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
 				t.Fatalf("the directory holds %v (%v)", entries, err)
 			}
-			if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrVersion) {
+			if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrVersion) || strings.Contains(err.Error(), marker) {
 				t.Fatalf("CheckGit: %v", err)
 			}
 		})
@@ -462,6 +475,24 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 			}
 		})
 	}
+	// A git that does not answer is given gitVersionTimeout and no
+	// longer, whatever a command of the store may take.
+	t.Run("a git that does not answer", func(t *testing.T) {
+		given := gitVersionTimeout
+		gitVersionTimeout = 300 * time.Millisecond
+		t.Cleanup(func() { gitVersionTimeout = given })
+		start := time.Now()
+		_, root, err := openWith(t, "exec sleep 120")
+		if !errors.Is(err, gitexec.ErrVersion) || !strings.Contains(err.Error(), "did not say its version in time") {
+			t.Fatalf("got %v", err)
+		}
+		if took := time.Since(start); took > gitTimeout/2 {
+			t.Fatalf("waited %v for a git that was given %v", took, gitVersionTimeout)
+		}
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Fatalf("the directory holds %v (%v)", entries, err)
+		}
+	})
 	t.Run("no git", func(t *testing.T) {
 		t.Setenv("PATH", filepath.Dir(leaks))
 		if _, lookErr := exec.LookPath("git"); lookErr == nil {
@@ -475,6 +506,142 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 			t.Fatalf("CheckGit: %v", err)
 		}
 	})
+}
+
+// snapshot is every file and directory under root: its kind, its mode,
+// when it was last written, and for a file what it holds.
+func snapshot(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		line := info.Mode().String() + " " + info.ModTime().UTC().Format(time.RFC3339Nano)
+		if info.Mode().IsRegular() {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			line += " " + hexSHA256(raw)
+		}
+		out[rel] = line
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// A store that holds revisions is refused like an empty one, and is left
+// exactly as it was: no file of it is written, replaced or removed.
+func TestARefusedOpenLeavesTheStoreAsItWas(t *testing.T) {
+	leaks, err := exec.LookPath("gitleaks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	s, err := Open(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	c.revision(map[string]string{"shared/AGENTS.md": "# Rules\n\nSecond.\n"})
+	// One revision published and one that waits.
+	if _, err := s.Receive(context.Background(), testKey, first.Commit, bytes.NewReader(c.bundle(first.Commit))); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, root)
+	if len(before) < 20 {
+		t.Fatalf("the store holds only %d entries", len(before))
+	}
+	for name, script := range map[string]string{
+		"too old":        "echo 'git version 2.34.1'",
+		"no version":     "echo 'git version unknown'",
+		"fails":          "exit 1",
+		"with the check": "echo 'git version 2.37.3'",
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(leaks))
+			if _, err := Open(context.Background(), root); !errors.Is(err, gitexec.ErrVersion) {
+				t.Fatalf("got %v, want a refusal of the git", err)
+			}
+			after := snapshot(t, root)
+			for path, was := range before {
+				if is, kept := after[path]; !kept {
+					t.Errorf("%s is gone", path)
+				} else if is != was {
+					t.Errorf("%s was %s and is %s", path, was, is)
+				}
+			}
+			for path := range after {
+				if _, was := before[path]; !was {
+					t.Errorf("%s was made", path)
+				}
+			}
+		})
+	}
+}
+
+// The git a store runs is the one that was checked when it opened: its
+// path is kept, and PATH is not looked at again. The git that is first in
+// PATH afterwards writes down every time it is run.
+func TestTheStoreRunsTheGitItChecked(t *testing.T) {
+	s, c := newRealStore(t), newClient(t)
+	c.revision(basic)
+	first := c.bundle("")
+	checked := s.git.exec.Path
+	bin := t.TempDir()
+	record := filepath.Join(bin, "ran")
+	other := "#!/bin/sh\necho \"$0 $*\" >> '" + record + "'\necho 'git version 2.34.1'\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(other), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The recorder records: a look in PATH finds it and runs it.
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrVersion) {
+		t.Fatalf("the other git was not found first: %v", err)
+	}
+	ran, err := os.ReadFile(record)
+	if err != nil || !strings.Contains(string(ran), " version") {
+		t.Fatalf("the other git did not record that it ran: %q, %v", ran, err)
+	}
+	if err := os.Remove(record); err != nil {
+		t.Fatal(err)
+	}
+	// The store goes on with the git it checked: a revision is
+	// received, published and read.
+	staged, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(first))
+	if err != nil {
+		t.Fatalf("Receive: %v", err)
+	}
+	if err := s.Promote(context.Background(), testKey, staged); err != nil {
+		t.Fatalf("Promote: %v", err)
+	}
+	if err := s.SetHead(context.Background(), testKey, staged.Commit); err != nil {
+		t.Fatalf("SetHead: %v", err)
+	}
+	if !inRepo(t, s, staged.Commit) {
+		t.Fatal("the revision is not in the repository")
+	}
+	if s.git.exec.Path != checked || !filepath.IsAbs(checked) {
+		t.Fatalf("the store's git was %s and is %s", checked, s.git.exec.Path)
+	}
+	if ran, err := os.ReadFile(record); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the git that is first in PATH now was run: %q (%v)", ran, err)
+	}
 }
 
 // What waits is the revision: not what else the bundle held, and not what

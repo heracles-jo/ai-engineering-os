@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -286,22 +288,63 @@ func TestServeRefusesAnUnusableGateway(t *testing.T) {
 	}
 }
 
-// standInGit puts a git that only says a version first in PATH, and
-// nothing else: no real git and no gitleaks is reachable, so a server
-// that went past the check of git stops at the next thing it needs
-// instead of listening.
+// standInGit puts a git that only says a version in PATH, and nothing
+// else: no real git and no gitleaks is reachable, so a server that went
+// past the check of git stops at the next thing it needs instead of
+// listening.
 func standInGit(t *testing.T, says string) {
 	t.Helper()
+	standInScript(t, "echo '"+says+"'")
+}
+
+// standInScript puts a git that runs script in PATH, and nothing else. It
+// returns a file the git adds a line to every time it is run.
+func standInScript(t *testing.T, script string) (record string) {
+	t.Helper()
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\necho '"+says+"'\n"), 0o755); err != nil {
+	record = filepath.Join(t.TempDir(), "ran")
+	body := "#!/bin/sh\necho \"git $*\" >> '" + record + "'\n" + script + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
+	return record
 }
 
-// ADR-028: with a git that does not see a file mode that is not canonical
-// the configuration store would accept one, so a server that is asked for
-// the store does not start, and says what it needs and what it found.
+// tree is every file under dir: its mode and what it holds.
+func tree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		out[rel] = info.Mode().String()
+		if info.Mode().IsRegular() {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			sum := sha256.Sum256(raw)
+			out[rel] += " " + hex.EncodeToString(sum[:])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// ADR-028: the configuration store leaves the check of file modes to git,
+// and releases of git up to 2.37.2 do not make it. A server that is asked
+// for the store does not start with a git older than 2.38.0, and says
+// what it needs and what it found.
 func TestServeRefusesAnOldGit(t *testing.T) {
 	t.Setenv(envAppDatabaseURL, "postgres://nobody@127.0.0.1:1/none?sslmode=disable&connect_timeout=1")
 	t.Setenv(envCADir, "")
@@ -311,30 +354,36 @@ func TestServeRefusesAnOldGit(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// The commands of the signing key run no git: they work with the old
-	// one, and with none.
-	standInGit(t, "git version 2.34.1")
-	if out, err := run(t, "config", "init", "--config-dir", dir); err != nil {
-		t.Fatalf("config init: %v\n%s", err, out)
+	// The commands of the signing key run no git: with an old one in
+	// PATH they work, and it is never run.
+	record := standInScript(t, "echo 'git version 2.34.1'")
+	for _, command := range []string{"init", "rotate-key", "show-key"} {
+		if out, err := run(t, "config", command, "--config-dir", dir); err != nil {
+			t.Fatalf("config %s: %v\n%s", command, err, out)
+		}
 	}
-	if out, err := run(t, "config", "rotate-key", "--config-dir", dir); err != nil {
-		t.Fatalf("config rotate-key: %v\n%s", err, out)
+	if ran, err := os.ReadFile(record); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a command of the signing key ran git: %q (%v)", ran, err)
 	}
+	// They work with no git at all.
 	t.Setenv("PATH", t.TempDir())
 	if out, err := run(t, "config", "show-key", "--config-dir", dir); err != nil {
 		t.Fatalf("config show-key: %v\n%s", err, out)
 	}
-	before, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, tt := range map[string]struct{ says, want string }{
-		"older":              {"git version 2.34.1", "is git 2.34.1"},
-		"just older":         {"git version 2.37.7", "is git 2.37.7"},
-		"a candidate":        {"git version 2.38.0.rc0", "is git 2.38.0 (release candidate)"},
-		"no version to read": {"git version unknown", "no version can be read"},
+	before := tree(t, dir)
+	const marker = "SYNTHETIC-MARKER-0be4"
+	noise := `printf '\033[31m` + marker + `\033[0m\nsecond ` + marker + `\n'`
+	for name, tt := range map[string]struct{ script, want string }{
+		"older":                 {"echo 'git version 2.34.1'", "is git 2.34.1"},
+		"just older":            {"echo 'git version 2.37.7'", "is git 2.37.7"},
+		"a candidate":           {"echo 'git version 2.38.0.rc0'", "is git 2.38.0 (release candidate)"},
+		"no version to read":    {"echo 'git version unknown'", "said no version that can be read"},
+		"an empty part":         {"echo 'git version 2.38.0.windows.'", "said no version that can be read"},
+		"writes and fails":      {noise + "; " + noise + " >&2; exit 1", "failed when asked for its version"},
+		"writes no version":     {noise + "; " + noise + " >&2", "said no version that can be read"},
+		"old and writes beside": {"echo 'git version 2.34.1 (" + marker + ")'; " + noise + " >&2", "is git 2.34.1"},
 	} {
-		standInGit(t, tt.says)
+		record := standInScript(t, tt.script)
 		out, err := run(t, "serve", "--addr", "127.0.0.1:0", "--config-dir", dir)
 		if err == nil {
 			t.Fatalf("%s: serve started:\n%s", name, out)
@@ -344,6 +393,14 @@ func TestServeRefusesAnOldGit(t *testing.T) {
 				t.Errorf("%s: the refusal lacks %q:\n%s", name, part, out)
 			}
 		}
+		// Nothing the executable wrote is shown.
+		if strings.Contains(out, marker) || strings.Contains(out, "\x1b") {
+			t.Errorf("%s: the refusal repeats what git wrote:\n%q", name, out)
+		}
+		// serve did run this git, and asked it one thing.
+		if ran, err := os.ReadFile(record); err != nil || !strings.HasSuffix(strings.TrimSpace(string(ran)), " version") || strings.Count(string(ran), "\n") != 1 {
+			t.Errorf("%s: serve ran git as %q (%v)", name, ran, err)
+		}
 		// The directory may come from the environment.
 		t.Setenv(envConfigDir, dir)
 		if out, err := run(t, "serve", "--addr", "127.0.0.1:0"); err == nil || !strings.Contains(out, "git 2.38.0 or newer is required") {
@@ -351,9 +408,16 @@ func TestServeRefusesAnOldGit(t *testing.T) {
 		}
 		t.Setenv(envConfigDir, "")
 	}
-	// Nothing was made in the store's directory by a server that refused.
-	if after, err := os.ReadDir(dir); err != nil || len(after) != len(before) {
-		t.Fatalf("the directory held %v and now holds %v (%v)", before, after, err)
+	// A server that refused made nothing in the store's directory and
+	// changed no file of it.
+	after := tree(t, dir)
+	if len(after) != len(before) {
+		t.Fatalf("the directory held %v and now holds %v", before, after)
+	}
+	for path, was := range before {
+		if after[path] != was {
+			t.Fatalf("%s was %s and is %s", path, was, after[path])
+		}
 	}
 	// A git that is new enough is let by: what stops this server is the
 	// next thing the store needs, which the stand-in PATH does not have.
@@ -421,6 +485,23 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 	for _, part := range []string{warning, "git 2.38.0 or newer is required", "is git 2.34.1", `"level":"WARN"`} {
 		if !strings.Contains(logs, part) {
 			t.Errorf("the log lacks %q:\n%s", part, logs)
+		}
+	}
+	// What that git writes is not in the log, whichever way it fails.
+	const marker = "SYNTHETIC-MARKER-2d18"
+	noise := `printf '\033[31m` + marker + `\033[0m\nsecond ` + marker + `\n'`
+	for name, tt := range map[string]struct{ script, want string }{
+		"writes and fails":      {noise + "; " + noise + " >&2; exit 1", "failed when asked for its version"},
+		"writes no version":     {noise + "; " + noise + " >&2", "said no version that can be read"},
+		"old and writes beside": {"echo 'git version 2.34.1 (" + marker + ")'; " + noise + " >&2", "is git 2.34.1"},
+	} {
+		standInScript(t, tt.script)
+		logs := started(t)
+		if !strings.Contains(logs, warning) || !strings.Contains(logs, tt.want) {
+			t.Errorf("%s: the log lacks the warning or %q:\n%s", name, tt.want, logs)
+		}
+		if strings.Contains(logs, marker) || strings.Contains(logs, "\x1b") || strings.Contains(logs, `\u001b`) {
+			t.Errorf("%s: the log repeats what git wrote:\n%s", name, logs)
 		}
 	}
 	standInGit(t, "git version 2.47.3")

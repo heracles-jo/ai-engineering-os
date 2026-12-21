@@ -1,55 +1,50 @@
 $ GOFLAGS=-count=1 mise exec -- make check   (-count=1: no test result comes from the cache)
 go vet ./cmd/... ./internal/... ./db/... ./api/...
 go test ./cmd/... ./internal/... ./db/... ./api/...
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	10.421s
-ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.240s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	1.486s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	77.811s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	2.125s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	24.443s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.089s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	2.442s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	226.600s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	3.099s
 ?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	2.532s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.013s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	8.721s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	14.346s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	3.765s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	3.822s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.375s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/version	3.110s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	20.914s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	126.481s
-ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	2.477s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	1.764s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.913s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	11.363s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	21.037s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	3.913s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	6.162s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.407s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	3.318s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	34.440s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	363.575s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	3.009s
 ?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
-ok  	github.com/heracles-jo/ai-engineering-os/api	2.401s
+ok  	github.com/heracles-jo/ai-engineering-os/api	3.790s
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
-go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=a6b2c85' -o bin/ ./cmd/...
-GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=a6b2c85' -o bin/linux-amd64/ ./cmd/...
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=782795a' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=782795a' -o bin/linux-amd64/ ./cmd/...
 cd web && pnpm install --frozen-lockfile
-Progress: resolved 1, reused 0, downloaded 0, added 0
-Progress: resolved 344, reused 344, downloaded 0, added 344
-Progress: resolved 344, reused 344, downloaded 0, added 344, done
-Packages: +344 (100% reused)
-++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 ✓ Lockfile passes supply-chain policies
 · Lockfile is up to date, resolution step is skipped
 
-Done in 1.3s using pnpm v12.30.1
+Done in 522ms using pnpm v12.30.1
 cd web && pnpm lint
 $ eslint
 cd web && pnpm build
 $ next build
 ▲ Next.js 16.5.3 (Turbopack)
-✓ Running next.config.ts took 3.0s
+✓ Running next.config.ts took 165ms
 - Cache Components enabled
 - Partial Prefetching enabled
 
   Creating an optimized production build ...
-✓ Compiled successfully in 2.8s
+✓ Compiled successfully in 643ms
   Running TypeScript ...
-  Finished TypeScript in 1367ms ...
+  Finished TypeScript in 1928ms ...
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 80ms
+✓ Generating static pages using 4 workers (3/3) in 248ms
   Finalizing page optimization ...
 
 Route (app)
@@ -78,6 +73,6 @@ vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
  use --debug if you want to enable developer logging
 
 go test ./api/...
-ok  	github.com/heracles-jo/ai-engineering-os/api	0.325s
+ok  	github.com/heracles-jo/ai-engineering-os/api	0.556s
 ?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
 exit 0
