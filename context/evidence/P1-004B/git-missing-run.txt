@@ -1,0 +1,108 @@
+# the script
+
+#!/usr/bin/env bash
+# What git answers when it is asked for a commit that IS in a repository
+# whose objects are damaged or may not be read, the way the configuration
+# store asks (cat-file --batch-check). Scratch repositories only. Run as a
+# user that is not root.
+#
+# "packed" holds the commit in a pack; "loose" holds it as a loose object.
+set -u
+S=<scratch>/gitx5
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.invalid GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@example.invalid
+export GIT_AUTHOR_DATE=2026-12-21T00:00:00Z GIT_COMMITTER_DATE=2026-12-21T00:00:00Z
+mkdir -p "$S" && cd "$S" || exit 1
+[ -e pc ] && { echo "run in an empty directory"; exit 1; }
+git init -q -b main pc
+echo 1 > pc/f && git -C pc add f && git -C pc commit -q -m 1
+C=$(git -C pc rev-parse HEAD)
+git -C pc rev-list --objects --no-walk "$C" | git -C pc pack-objects -q --stdout > one.pack
+n=0
+fresh() { # fresh packed|loose
+  n=$((n + 1)); R="$1.$n.git"
+  git init -q --bare "$R"
+  if [ "$1" = packed ]; then git -C "$R" index-pack --stdin < one.pack >/dev/null; else git -C "$R" unpack-objects -q < one.pack; fi
+  chmod -R u+w "$R"
+}
+ask() { # ask <what>
+  printf '%-58s' "$1"
+  answer=$(printf '%s\n' "$C" | git -C "$R" cat-file '--batch-check=%(objecttype)' 2>stderr.txt); code=$?
+  case "$answer" in "$C missing") answer="<id> missing";; esac
+  echo "| answer: ${answer:-(none)} | exit $code | stderr lines: $(wc -l < stderr.txt | tr -d ' ')"
+  sed -e "s/$C/<id>/g" -e 's/^/      stderr: /' stderr.txt | cut -c1-150 | sort -u
+  chmod -R u+rwx "$R"
+}
+loosefile() { echo "$R/objects/$(echo "$C" | cut -c1-2)/$(echo "$C" | cut -c3-)"; }
+
+echo "the commit <id> is in every repository below"
+echo
+fresh packed; ask "packed, whole"
+fresh loose;  ask "loose, whole"
+echo
+echo "## damaged: git ends well, answers missing, and complains"
+fresh packed; for f in "$R"/objects/pack/*.idx; do printf 'garbage' > "$f"; done; ask "packed, the index overwritten"
+fresh packed; for f in "$R"/objects/pack/*.idx; do : > "$f"; done; ask "packed, the index emptied"
+fresh packed; for f in "$R"/objects/pack/*.pack; do printf 'garbage' > "$f"; done; ask "packed, the pack overwritten"
+fresh packed; for f in "$R"/objects/pack/*.pack; do head -c 20 "$f" > "$f.t" && mv "$f.t" "$f"; done; ask "packed, the pack cut short"
+fresh loose;  printf 'garbage' > "$(loosefile)"; ask "loose, the object's file overwritten"
+echo
+echo "## may not be read"
+fresh packed; chmod 0 "$R"/objects/pack/*.pack; ask "packed, the pack mode 0"
+fresh packed; chmod 0 "$R"/objects/pack/*.idx; ask "packed, the index mode 0"
+fresh packed; chmod 0 "$R"/objects/pack; ask "packed, objects/pack mode 0"
+fresh loose;  chmod 0 "$(loosefile)"; ask "loose, the object's file mode 0"
+fresh loose;  chmod 0 "$(dirname "$(loosefile)")"; ask "loose, the object's directory mode 0"
+fresh packed; chmod 0 "$R"/objects; ask "objects mode 0"
+fresh packed; chmod 0 "$R"; ask "the repository's directory mode 0"
+echo
+echo "## not a repository any more"
+fresh packed; rm "$R"/HEAD; ask "HEAD removed"
+echo
+echo "## a commit that is not there, in a whole repository"
+fresh packed; C=1111111111111111111111111111111111111111; ask "packed, whole, another id"
+echo
+git --version
+
+# what it printed
+
+the commit <id> is in every repository below
+
+packed, whole                                             | answer: commit | exit 0 | stderr lines: 0
+loose, whole                                              | answer: commit | exit 0 | stderr lines: 0
+
+## damaged: git ends well, answers missing, and complains
+packed, the index overwritten                             | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: index file ./objects/pack/pack-7ffebaa7540cc7e04e8dee62498acf0dcf96babb.idx is too small
+packed, the index emptied                                 | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: index file ./objects/pack/pack-7ffebaa7540cc7e04e8dee62498acf0dcf96babb.idx is too small
+packed, the pack overwritten                              | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: file ./objects/pack/pack-7ffebaa7540cc7e04e8dee62498acf0dcf96babb.pack is far too short to be a packfile
+packed, the pack cut short                                | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: packfile ./objects/pack/pack-7ffebaa7540cc7e04e8dee62498acf0dcf96babb.pack does not match index
+loose, the object's file overwritten                      | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: inflate: data stream error (incorrect header check)
+      stderr: error: unable to unpack <id> header
+
+## may not be read
+packed, the pack mode 0                                   | answer: <id> missing | exit 0 | stderr lines: 0
+packed, the index mode 0                                  | answer: <id> missing | exit 0 | stderr lines: 0
+packed, objects/pack mode 0                               | answer: <id> missing | exit 0 | stderr lines: 2
+      stderr: error: unable to open object pack directory: ./objects/pack: Permission denied
+loose, the object's file mode 0                           | answer: <id> missing | exit 0 | stderr lines: 1
+      stderr: error: unable to open loose object <id>: Permission denied
+loose, the object's directory mode 0                      | answer: <id> missing | exit 0 | stderr lines: 1
+      stderr: error: unable to open loose object <id>: Permission denied
+objects mode 0                                            | answer: (none) | exit 128 | stderr lines: 1
+      stderr: fatal: not a git repository (or any of the parent directories): .git
+the repository's directory mode 0                         | answer: (none) | exit 128 | stderr lines: 1
+      stderr: fatal: cannot change to 'packed.14.git': Permission denied
+
+## not a repository any more
+HEAD removed                                              | answer: (none) | exit 128 | stderr lines: 1
+      stderr: fatal: not a git repository (or any of the parent directories): .git
+
+## a commit that is not there, in a whole repository
+packed, whole, another id                                 | answer: <id> missing | exit 0 | stderr lines: 0
+
+git version 2.56.1
