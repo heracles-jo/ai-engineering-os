@@ -1,3 +1,4 @@
+# 리뷰 1차 뒤에 고쳤다: 이 출력 사본의 줄 끝 공백(next build의 진행 줄 셋)을 지웠다. 그 밖의 내용은 실행한 그대로다.
 # HEAD 5ece0c5160f3d3401c2ff597fb83d16bfd4b1868, status: 0 changed files
 $ mise exec -- make check
 2026-12-21T20:57:50Z
@@ -36,9 +37,9 @@ $ next build
   Finished TypeScript in 2.7s ...
   Collecting page data using 9 workers ...
   Generating static pages using 9 workers (0/8) ...
-  Generating static pages using 9 workers (2/8) 
-  Generating static pages using 9 workers (4/8) 
-  Generating static pages using 9 workers (6/8) 
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
 ✓ Generating static pages using 9 workers (8/8) in 183ms
   Finalizing page optimization ...
 

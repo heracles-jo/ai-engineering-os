@@ -446,7 +446,7 @@ func TestRollbackChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
 	own, _ := f.scopes(alice)
 	key := RepoKey{TenantID: alice.TenantID, ScopeID: own.ID}
 	c := newClient(t)
-	oddRevision(c)
+	oddRevision(c, map[string]string{"notes.md": "# Notes\n", "sub/odd.md": "x\n"}, "sub/odd.md")
 	_, door := f.upload(alice, own.ID, c, nil)
 	if got := violationsOf(door); len(got) != 1 || got[0] != (Violation{Rule: "bundle.invalid"}) {
 		t.Fatalf("the upload of the tree: %v", door)

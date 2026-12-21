@@ -500,8 +500,9 @@ func TestRestoreWaitsItsTurn(t *testing.T) {
 func olderGit(t *testing.T, s *Store) (undo func()) {
 	t.Helper()
 	real := s.git.exec.Path
+	quoted := "'" + strings.ReplaceAll(real, "'", `'\''`) + "'"
 	script := "#!/bin/sh\nfor a do\n  shift\n  case $a in\n    --strict*) ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\n" +
-		"exec '" + real + "' \"$@\"\n"
+		"exec " + quoted + " \"$@\"\n"
 	path := filepath.Join(t.TempDir(), "git")
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -510,87 +511,159 @@ func olderGit(t *testing.T, s *Store) (undo func()) {
 	return func() { s.git.exec.Path = real }
 }
 
-// oddRevision makes the client's next commit one whose tree gives the file
-// odd.md the mode 100664: git reads it as 100644 everywhere but in the raw
-// tree, and the door refuses it (TestReceiveRefusesAFileModeGitWouldTidy).
-func oddRevision(c *client) string {
+// oddRevision makes the client's next commit of files one whose tree gives
+// the file odd the mode 100664: git reads it as 100644 everywhere but in
+// the raw tree, and the door refuses it
+// (TestReceiveRefusesAFileModeGitWouldTidy). odd is at the top or one
+// directory down.
+func oddRevision(c *client, files map[string]string, odd string) string {
 	c.t.Helper()
-	c.revision(map[string]string{"notes.md": "# Notes\n", "odd.md": "x\n"})
-	var entries [][2]string
-	for _, line := range strings.Split(c.git("ls-tree", "main"), "\n") {
-		meta, path, _ := strings.Cut(line, "\t")
-		fields := strings.Fields(meta)
-		mode := strings.TrimPrefix(fields[0], "0")
-		if path == "odd.md" {
-			mode = "100664"
+	c.revision(files)
+	// entries lists a tree of the client, the entry named name with the
+	// mode 100664 and the one named dir with the tree sub.
+	entries := func(treeish, name, dir, sub string) string {
+		var out [][2]string
+		for _, line := range strings.Split(c.git("ls-tree", treeish), "\n") {
+			meta, path, _ := strings.Cut(line, "\t")
+			fields := strings.Fields(meta)
+			mode, id := strings.TrimPrefix(fields[0], "0"), fields[2]
+			if path == name {
+				mode = "100664"
+			}
+			if path == dir {
+				id = sub
+			}
+			out = append(out, [2]string{mode + " " + path, id})
 		}
-		entries = append(entries, [2]string{mode + " " + path, fields[2]})
+		sortTree(out)
+		return c.treeOf(out...)
 	}
-	sortTree(entries)
-	return c.commitOf(c.treeOf(entries...))
+	dir, name, nested := strings.Cut(odd, "/")
+	if !nested {
+		return c.commitOf(entries("main", odd, "", ""))
+	}
+	return c.commitOf(entries("main", "", dir, entries("main:"+dir, name, "", "")))
+}
+
+// door lists what is left of the strict check's directory in staging.
+func door(t *testing.T, s *Store) []string {
+	t.Helper()
+	left, err := filepath.Glob(filepath.Join(s.stagingDir(testKey), "*", "door"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return left
 }
 
 // ADR-017, decision 3 (D24) and ADR-030: a tree with a file mode that is
 // not canonical, which a store run with a git before 2.37.3 let into the
-// repository, is not restored. The answer is the one an upload of that
-// tree gets today, and nothing changes: not the head, not the repository,
-// not what waits. (Found in the review of P1-002B: ADR-028, limit 3.)
+// repository, is not restored, whether the file is at the top or in a
+// directory. The answer is the one an upload of that tree gets today, and
+// nothing changes: not the head, not the repository, not what waits.
+// (Found in the review of P1-002B: ADR-028, limit 3.)
 func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
-	s, c := newStore(t), newClient(t)
+	for _, odd := range []string{"odd.md", "sub/odd.md"} {
+		t.Run(odd, func(t *testing.T) {
+			s, c := newStore(t), newClient(t)
+			ctx := context.Background()
+			repo := view{gitDir: s.repoDir(testKey)}
+			made := oddRevision(c, map[string]string{"notes.md": "# Notes\n", odd: "x\n"}, odd)
+
+			// Today's door refuses it.
+			_, refused := s.Receive(ctx, testKey, "", bytes.NewReader(c.bundle("")))
+			if got := rulesOrNil(refused); len(got) != 1 || got[0] != "bundle.invalid" {
+				t.Fatalf("the upload of the tree: %v", refused)
+			}
+			// A store with an older git let it in, and it was published.
+			undo := olderGit(t, s)
+			oddStaged := publish(t, s, c, "")
+			undo()
+			if oddStaged.Commit != made {
+				t.Fatalf("published %s, made %s", oddStaged.Commit, made)
+			}
+			if out, err := s.git.run(ctx, repo, nil, "-c", "fsck.badFilemode=error", "fsck", "--strict", "--no-dangling"); err == nil ||
+				!strings.Contains(err.Error(), "badFilemode") {
+				t.Fatalf("the repository does not hold the tree as an older git left it: %v %s", err, out)
+			}
+			// Later revisions, through today's door.
+			c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n"})
+			second := publish(t, s, c, made)
+			c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n", "other.md": "o\n"})
+			third := publish(t, s, c, second.Commit)
+
+			before := stored(t, s)
+			_, err := s.Restore(ctx, testKey, third.Commit, made, "configuration restored to revision 1")
+			if !reflect.DeepEqual(violationsOf(err), violationsOf(refused)) {
+				t.Fatalf("the rollback to the tree: %v (%+v); the upload of it: %+v", err, violationsOf(err), violationsOf(refused))
+			}
+			if head, err := s.Head(ctx, testKey); err != nil || head != third.Commit {
+				t.Fatalf("the head: %q, %v", head, err)
+			}
+			if got := waiting(t, s); len(got) != 0 {
+				t.Fatalf("staging holds %v", got)
+			}
+			if after := stored(t, s); !reflect.DeepEqual(after, before) {
+				t.Fatalf("the repository held %d objects and holds %d", len(before), len(after))
+			}
+
+			// A revision whose tree is canonical is restored as before, also
+			// in a repository that holds the other tree, and what waits holds
+			// nothing of the check.
+			staged, err := s.Restore(ctx, testKey, third.Commit, second.Commit, "configuration restored to revision 2")
+			if err != nil {
+				t.Fatalf("Restore of an ordinary revision: %v (%+v)", err, violationsOf(err))
+			}
+			if left := door(t, s); len(left) != 0 {
+				t.Fatalf("the check's directory was left behind: %v", left)
+			}
+			if err := s.Promote(ctx, testKey, staged); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := s.treeOf(t, repo, staged.Commit), s.treeOf(t, repo, second.Commit); got != want {
+				t.Fatalf("tree %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// ADR-030, decision 2: the strict check is the first, as at the door, and
+// it takes a turn like every check. A tree that both breaks a rule of
+// today's check and has a mode that is not canonical gets the answer the
+// door gives it; with every place taken it gets ErrBusy and no check.
+func TestRestoreChecksTheRawTreeFirstAndInTurn(t *testing.T) {
+	scan := &laterScanner{}
+	s, c := newStoreWith(t, scan), newClient(t)
 	ctx := context.Background()
-	repo := view{gitDir: s.repoDir(testKey)}
-	odd := oddRevision(c)
-
-	// Today's door refuses it.
-	_, door := s.Receive(ctx, testKey, "", bytes.NewReader(c.bundle("")))
-	if got := rulesOrNil(door); len(got) != 1 || got[0] != "bundle.invalid" {
-		t.Fatalf("the upload of the tree: %v", door)
-	}
-	// A store with an older git let it in, and it was published.
+	made := oddRevision(c, map[string]string{"notes.md": "the " + laterMarker + " project\n", "odd.md": "x\n"}, "odd.md")
 	undo := olderGit(t, s)
-	oddStaged := publish(t, s, c, "")
+	publish(t, s, c, "")
 	undo()
-	if oddStaged.Commit != odd {
-		t.Fatalf("published %s, made %s", oddStaged.Commit, odd)
-	}
-	if out, err := s.git.run(ctx, repo, nil, "-c", "fsck.badFilemode=error", "fsck", "--strict", "--no-dangling"); err == nil ||
-		!strings.Contains(err.Error(), "badFilemode") {
-		t.Fatalf("the repository does not hold the tree as an older git left it: %v %s", err, out)
-	}
-	// Later revisions, through today's door.
-	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n"})
-	second := publish(t, s, c, odd)
-	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n", "other.md": "o\n"})
-	third := publish(t, s, c, second.Commit)
+	c.revision(map[string]string{"notes.md": "# Notes\n"})
+	second := publish(t, s, c, made)
+	scan.strict.Store(true)
 
-	before := stored(t, s)
-	_, err := s.Restore(ctx, testKey, third.Commit, odd, "configuration restored to revision 1")
-	if !reflect.DeepEqual(violationsOf(err), violationsOf(door)) {
-		t.Fatalf("the rollback to the tree: %v (%+v); the upload of it: %+v", err, violationsOf(err), violationsOf(door))
+	// The whole tree sent today: refused at the door.
+	c.git("update-ref", "refs/heads/main", made)
+	_, refused := s.Receive(ctx, testKey, "", bytes.NewReader(c.bundle("")))
+	if got := rulesOrNil(refused); len(got) != 1 || got[0] != "bundle.invalid" {
+		t.Fatalf("the upload of the tree: %v (%+v)", refused, violationsOf(refused))
 	}
-	if head, err := s.Head(ctx, testKey); err != nil || head != third.Commit {
-		t.Fatalf("the head: %q, %v", head, err)
-	}
-	if got := waiting(t, s); len(got) != 0 {
-		t.Fatalf("staging holds %v", got)
-	}
-	if after := stored(t, s); !reflect.DeepEqual(after, before) {
-		t.Fatalf("the repository held %d objects and holds %d", len(before), len(after))
+	_, err := s.Restore(ctx, testKey, second.Commit, made, "m")
+	if !reflect.DeepEqual(violationsOf(err), violationsOf(refused)) {
+		t.Fatalf("the rollback to the tree: %v (%+v)", err, violationsOf(err))
 	}
 
-	// A revision whose tree is canonical is restored as before, also in a
-	// repository that holds the other tree.
-	staged, err := s.Restore(ctx, testKey, third.Commit, second.Commit, "configuration restored to revision 2")
-	if err != nil {
-		t.Fatalf("Restore of an ordinary revision: %v (%+v)", err, violationsOf(err))
+	for range maxChecks {
+		s.checks <- struct{}{}
 	}
-	if err := s.Promote(ctx, testKey, staged); err != nil {
-		t.Fatal(err)
+	s.turnWait = 100 * time.Millisecond
+	if _, err := s.Restore(ctx, testKey, second.Commit, made, "m"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("with every place taken: %v (%+v)", err, violationsOf(err))
 	}
-	if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := s.treeOf(t, repo, staged.Commit), s.treeOf(t, repo, second.Commit); got != want {
-		t.Fatalf("tree %s, want %s", got, want)
+	if left := waiting(t, s); len(left) != 0 {
+		t.Fatalf("staging holds %v", left)
 	}
 }
