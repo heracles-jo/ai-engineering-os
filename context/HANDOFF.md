@@ -1,18 +1,14 @@
-# 인계 — 2026-12-21, P1-004B IN_REVIEW
+# 인계 — 2026-12-22, P1-004B IN_REVIEW (main 기반 복구 branch)
 
 ## P1-004B 인계
-- Codex, agent/P1-004B-1, .claude/worktrees/P1-004B-1. #24 위 구현 3a77810. 변경 파일은 `git show --stat 3a77810`. migration 00011과 internal/audit, internal/telemetry, API·gateway·Worker 로그와 시험 변경. [ADR-024](../docs/adr/ADR-024.md)와 [검증 기록](evidence/P1-004B/README.md)을 참조한다.
-- 로컬 전체 검사 통과. AT-019와 AT-024는 PARTIAL. 구현 때의 Codex 새 문맥 검토(review_b)는 통과였다. 교차 공급자 검토는 그때 BLOCKED(Claude Code 한도, C7)였고 그 뒤에 풀렸다(아래). 사용자 승인과 최신 CI도 필요하다. 다음은 P1-006 Compose 및 공급망 점검이다.
-- **독립 리뷰와 수정 (2026-12-21).** 누가 무엇을 하는가는 사용자 결정 2026-12-21(ADR-020 C7의 답)을 따른다: 구현이 Codex이면 첫 reviewer는 Claude Code, 수정은 Claude Code, 수정의 교차 공급자 reviewer는 Codex다. 그 결정을 적은 ADR-027은 아직 merge되지 않은 PR #27에 있다.
-  1. 1차: Claude Code 새 문맥 reviewer가 `eedf860`을 봤다. **FAIL**(medium 2: M-1 변조 검출 test, M-2 오류 log의 분류. low 8: L-1–L-8).
-  2. 1차 수정: Claude Code, `8962859`(code·test·문서)와 `d40578b`(증거). `controlplane audit verify`·`export`의 종료 상태가 갈렸다: 변조 **3**, 검증을 하지 못함 1, 맞음 0. log는 오류의 원문 대신 고정된 목록의 `errorClass`를 남긴다.
-  3. 2차(`eedf860..d40578b`): Claude Code 새 문맥 reviewer **PASS**(high 0, medium 0, low 7: N-1–N-7. 1차의 M-1·M-2는 닫힘). Codex **FAIL**(medium 3: M-3 Worker가 서버가 말한 id의 꼴을 보지 않음, M-4 git의 실패를 "commit 없음"으로 분류, M-5 runbook의 복구 명령이 돌지 않음. low 4: L-9–L-12). 둘 다 high·medium이 없어야 통과이므로 통과가 아니다.
-  4. 2차 수정: Claude Code, `f3fc4f1`(code·test·문서)와 그 위의 증거 commit. M-3–M-5와 low 11건에 한 일은 [검증 기록](evidence/P1-004B/README.md)의 "둘째 리뷰의 결함과 조치"에, 결정과 한계는 ADR-024의 "둘째 리뷰 뒤에 정한 것"과 한계 7, 11–16에 있다. **이 2차 수정은 아직 어느 reviewer도 보지 않았다.** 다음은 두 reviewer의 재확인이다(Codex가 M-3–M-5를 닫아야 한다). push하지 않았다.
-- 2차 수정으로 바뀐 동작: Worker는 꼴이 틀린 id의 등록 응답과 `worker.json`을 거부한다. 설정 저장소를 읽지 못한 요청은 `store.unreadable`로 남고 Worker의 받기는 그때 `NotFound`가 아니라 `Unavailable`이다. gateway의 설정 실패 줄에 `scopeId`가 있다. runbook의 "DB는 복원했는데 저장소가 더 옛것이다"는 새 절차다(`git bundle`이 아니다).
-- #21 Linux CI 50710019696의 빈 조회 이력 접근을 bc0c72f로 수정하고 race 100회를 통과했다. #21 bc0c72f → #23 69f3aa2 → #24 9007a00 순서로 반영했다. 갱신된 CI는 50713729446, 50714625585, 50714628075. #24 구현의 최종 contract-check·contract-breaking·test-integration 성공.
+- **DONE이 아니다.** 구현(Codex, `3a77810`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex(Part A·Part B)와 Claude Code 새 문맥 reviewer가 `076edb9`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004B-1`(`076edb9`, base `9007a00`, worktree `.claude/worktrees/P1-004B-1`)이고 그대로 둔다.
+- 그 branch는 squash 전의 P1-004D/E branch 위에 있어서, 변경(`9007a00..076edb9`)을 main `c6d7813` 위로 옮긴 복구 branch가 `agent/P1-004B-2`(worktree `.claude/worktrees/P1-004B-2`)다. 옮기다 main에 그 뒤 들어온 log 줄 셋(P1-004E의 `revision_unverified`, P1-002B의 git version 경고, P1-004E의 감사하지 못한 거부)을 이 task의 규칙(오류의 글을 log에 싣지 않는다)에 맞췄다: [ADR-024](../docs/adr/ADR-024.md) 결정 35. 승인된 ADR-028과 ADR-023의 log 줄의 꼴이 바뀌므로 명시 승인 요청에 따로 적는다.
+- 다음: 옮긴 diff의 독립 리뷰, push와 PR, 최신 CI, 사람의 명시 승인(migration 00011, 감사·인증·비밀 처리, OpenTelemetry 의존성, ADR-028·ADR-023의 log 줄). PR #27(OPS-004)이 먼저 merge되면 context 문서 셋을 다시 main과 합친다.
+- 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-004B/README.md)의 "열린 low". 뺀 강화는 제안 task P1-004F·P1-004G·P1-004H(승인 전)다.
+
 
 ## P1-004E 인계
-- Codex, `agent/P1-004E-1`, `.claude/worktrees/P1-004E-1`. #21 `ff9fba8` → #23 `c6a5392` → #24 구현 `9cd168a`, 인계 `b6e1926`, CI 50711757996. PR들의 base를 유지한다.
+- Codex, `agent/P1-004E-1`, `.claude/worktrees/P1-004E-1`. #21 `ff9fba8` → #23 `c6a5392` → 구현 `9cd168a`. PR들의 base를 유지한다.
 - 파일은 `git show --stat 9cd168a`로 확인한다. OpenAPI 0.12.0, configrepo, controlplane, Next.js console과 검증을 변경했다. [ADR-023](../docs/adr/ADR-023.md)에 파일 단위 비교와 브라우저의 사용자 일치 검사 근거가 있다. [검증과 리뷰](evidence/P1-004E/README.md). AT-008·023은 PARTIAL이다.
 - #21과 #23의 CI는 각각 50710019696, 50710376261이다. 최신 CI와 사람 승인, 교차 공급자 검토를 기다린다. 다음 P1-004B는 감사 hash chain과 trace다. 이후 P1-006, P1-004C, P1-001D, P1-001C, P1-GATE 순서다. P1-002B는 별도 제안이다. P2는 사용자 승인 전 진입하지 않는다.
 

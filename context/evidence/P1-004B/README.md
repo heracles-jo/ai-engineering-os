@@ -593,3 +593,27 @@ worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `df140e7`에서 돌렸다(
 - 00011 되돌리기의 goose 절차: 여전히 해 보지 않았다(문서가 그렇게 적는다). 되돌린 binary의 tree에서 goose가 어떻게 실패하는지도 보지 않았다.
 - B-L14의 SIGPIPE를 binary와 DB로 재현하지 않았다: reviewer의 재현과 Go 문서를 따른 것이다.
 - 6차 변형을 다시 돌리는 위의 명령은 쳐 보지 않았다.
+
+## 여덟째 리뷰의 판정과 열린 low · 2026-12-22
+
+`076edb9`를 본 두 reviewer: Codex Part A `P1-004B_fix_codex_7a.md`(PASS, low 6), Codex Part B `P1-004B_fix_codex_7b.md`(PASS, low 7), Claude Code 새 문맥 reviewer `P1-004B_claude_8.md`(PASS, low 2: R8-1, Q-3). 셋 모두 high·medium 없음. 조정자의 지시대로 아래 low는 고치지 않고 여기에 옮겨 적는다(R8-1만 ADR-024 한계 26에 한 줄을 더했다. Q-3은 context 문서 셋을 main 기준으로 다시 써서 다룬다). 판정과 심각도는 보고서 그대로다.
+
+### 열린 low
+
+| id | 보고서 | 내용(보고서의 제목) |
+|---|---|---|
+| A-L7 | Codex 7a | 살아남은 같은 key 변형(`L16-same-key-unguarded`)이 동등하다는 것이 증명되지 않았다 |
+| A-L8 | Codex 7a | 00011 되돌리기 test가 다른 파괴적인 명령과 자리가 틀린 전제를 받아들인다(각 단계의 첫 출현만 보고, 알려진 goose 명령은 몇 번이든 허용) |
+| A-L9 | Codex 7a | Worker runbook test가 임시 state directory 밖으로 나갈 수 있다(runbook이 `--state-dir <dir>`를 주는 것에 기대고 `AEOS_WORKER_STATE_DIR`를 따로 막지 않는다) |
+| A-L10 | Codex 7a | 증거 README가 일곱째 round 검증의 출처를 잘못 적었다(재현 가능한 어긋남 둘) |
+| A-L11 | Codex 7a | runbook이 `store.head_missing`·`store.commit_missing`이 확인하는 것을 부풀려 말한다 |
+| A-L12 | Codex 7a | 한계 24가 기존 fingerprint runbook의 안전장치를 부풀려 말한다 |
+| B-L12 | Codex 7b | git의 꼴이 틀린 답이 여전히 "없다"나 "있다"가 될 수 있다(`strings.TrimSpace`가 앞뒤의 공백과 빈 줄을 지운 뒤 분류한다) |
+| B-L17 | Codex 7b | fatal status의 가림 확인이 비공개 fixture의 노출을 놓칠 수 있다(문자열 전체만 찾는다) |
+| B-L19 | Codex 7b | 목록을 읽은 뒤 일반 파일이 일반 파일로의 symlink로 바뀌면 `openable`을 지난다 |
+| B-L20 | Codex 7b | 검사 test가 scanner 자신의 60초 기한과 subprocess의 중단을 따로 확인하지 않는다 |
+| B-L21 | Codex 7b | 바꾼 gateway version test가 있던 긍정 사례(`the gateway speaks 2`)를 잃었다 |
+| B-L22 | Codex 7b | 새 Worker runbook test가 경로를 넣은 뒤 `strings.Fields`로 나눠 공백이 있는 경로를 쪼갠다 |
+| B-L23 | Codex 7b | 00011 되돌리기 test가 `goose down`이 여러 번인 것을 허용한다 |
+| R8-1 | Claude 8 | 짝 있는 `.pack` 옆의 `.idx`가 FIFO면 git이 기한까지 기다리고 분류가 시간 초과다 → ADR-024 한계 26 |
+| Q-3 | Claude 8(앞 round들) | context 문서 셋이 낡았다 → 이 복구 branch에서 main 기준으로 다시 썼다(reviewer가 닫을 일이다) |
