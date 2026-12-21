@@ -16,7 +16,8 @@ CP="$ROOT/bin/controlplane"
 WK="$ROOT/bin/worker"
 [ -x "$CP" ] && [ -x "$WK" ] || { echo "binaries missing: run make build" >&2; exit 1; }
 
-NAME="aeos-e2e-$$"
+NAME="aeos-e2e-$$-$(openssl rand -hex 4)"
+CID=""
 WORK="$(mktemp -d)"
 WORK="$(cd "$WORK" && pwd -P)"
 SUPER="$(openssl rand -hex 16)"
@@ -27,7 +28,10 @@ SERVER=""
 cleanup() {
   status=$?
   [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null || true
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  if [ -n "$CID" ]; then
+    docker rm -f -v "$CID" >/dev/null 2>&1 ||
+      echo "test-e2e: could not remove the container $CID and its volume" >&2
+  fi
   if [ "$status" -ne 0 ] && [ -f "$WORK/server.log" ]; then
     echo "--- the last lines of the Control Plane's log" >&2
     tail -n 40 "$WORK/server.log" >&2 || true
@@ -38,17 +42,20 @@ trap cleanup EXIT
 
 free_port() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD="$SUPER" -p 127.0.0.1::5432 "$IMAGE" >/dev/null
-PGPORT="$(docker port "$NAME" 5432/tcp | head -n 1 | sed 's/.*://')"
+# Clean up by ID even if startup fails. The CI job also sweeps its label.
+CID="$(docker create --name "$NAME" --label "aeos.owner=${AEOS_TEST_OWNER:-local}" \
+  -e POSTGRES_PASSWORD="$SUPER" -p 127.0.0.1::5432 "$IMAGE")"
+docker start "$CID" >/dev/null
+PGPORT="$(docker port "$CID" 5432/tcp | sed -n '1s/.*://p')"
 ready=""
 for _ in $(seq 1 60); do
-  if docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U postgres; then ready=1; break; fi
+  if docker exec "$CID" pg_isready -q -h 127.0.0.1 -U postgres; then ready=1; break; fi
   sleep 1
 done
-[ -n "$ready" ] || { echo "postgres did not become ready" >&2; docker logs "$NAME" >&2 || true; exit 1; }
-echo "postgres: $(docker exec "$NAME" postgres --version) on 127.0.0.1:$PGPORT"
+[ -n "$ready" ] || { echo "postgres did not become ready" >&2; docker logs "$CID" >&2 || true; exit 1; }
+echo "postgres: $(docker exec "$CID" postgres --version) on 127.0.0.1:$PGPORT"
 
-sql() { docker exec -e PGPASSWORD="$SUPER" "$NAME" psql -q -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c "$1" >/dev/null; }
+sql() { docker exec -e PGPASSWORD="$SUPER" "$CID" psql -q -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c "$1" >/dev/null; }
 sql "CREATE ROLE aeos_owner LOGIN CREATEROLE PASSWORD '$OWNER'"
 sql "CREATE DATABASE aeos OWNER aeos_owner"
 OWNER_URL="postgres://aeos_owner:${OWNER}@127.0.0.1:${PGPORT}/aeos?sslmode=disable"
