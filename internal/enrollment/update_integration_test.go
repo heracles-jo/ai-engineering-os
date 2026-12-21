@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -113,7 +114,11 @@ func TestRenewal(t *testing.T) {
 	if public, ok := renewed.cert.PublicKey.(*ecdsa.PublicKey); !ok || !public.Equal(&next.PublicKey) {
 		t.Fatal("the renewed certificate is not for the requested key")
 	}
-	if len(renewed.cert.URIs) != 1 || renewed.cert.URIs[0].String() != laptop.cert.URIs[0].String() || !renewed.cert.NotAfter.After(laptop.cert.NotAfter) {
+	// The registry saw the old one end two days from now; the renewal ends
+	// seven days from now. (Its certificate says otherwise: only the row
+	// was aged.)
+	if len(renewed.cert.URIs) != 1 || renewed.cert.URIs[0].String() != laptop.cert.URIs[0].String() ||
+		renewed.cert.NotAfter.Before(laptop.cert.NotAfter) || time.Until(renewed.cert.NotAfter) < 6*24*time.Hour {
 		t.Fatalf("the renewed certificate names %v until %s; the old one %v until %s",
 			renewed.cert.URIs, renewed.cert.NotAfter, laptop.cert.URIs, laptop.cert.NotAfter)
 	}
