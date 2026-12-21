@@ -47,10 +47,11 @@ jobs:
     steps:
       # Where the job installs and caches is pointed at the runner's own
       # directory, not at the home of the account the runner runs as. mise's
-      # own configuration directory too, and mise reads no configuration file
-      # above the workspace. The names written here replace what the runner's
-      # process inherited under the same names. A variable of another name
-      # that it inherited (GOMODCACHE, say) is still used.
+      # own configuration directory too, and mise does not look above the
+      # workspace for a project configuration file (a global file that a
+      # variable names is still read). The names written here replace what
+      # the runner's process inherited under the same names. A variable of
+      # another name that it inherited (GOMODCACHE, say) is still used.
       - name: keep tools and caches inside the runner's directory
         run: |
           base="${RUNNER_TOOL_CACHE:?}/aeos"
@@ -73,7 +74,7 @@ jobs:
       # job's: the runner runs one job at a time. It is spelled out here and
       # not read from the step above, so that this cannot run with an empty
       # one. If Docker does not answer, the step fails.
-      - name: remove test containers an earlier job of this runner left
+      - name: remove the test containers that carry this runner's label, first
         run: |
           ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
           if [ -n "$ids" ]; then docker rm -f -v $ids; fi
