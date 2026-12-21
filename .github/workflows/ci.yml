@@ -65,6 +65,7 @@ jobs:
             echo "MISE_CEILING_PATHS=$above"
             echo "GOPATH=$base/go"
             echo "GOCACHE=$base/go-build"
+            echo "XDG_CACHE_HOME=$base/cache"
             echo "PLAYWRIGHT_BROWSERS_PATH=$base/playwright"
             echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
           } >> "$GITHUB_ENV"
@@ -90,6 +91,11 @@ jobs:
           version: 2026.12.12
           cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make check
+      - name: Linux binaries and supply chain checks
+        run: |
+          bin/linux-amd64/controlplane version | grep '^aeos-controlplane '
+          bin/linux-amd64/worker version | grep '^aeos-worker '
+          make supply-chain
       - run: make test-integration
       # The console in a real browser, against the real binaries (ADR-021).
       - name: browser for the end-to-end test

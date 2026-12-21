@@ -1,0 +1,11 @@
+$ mise exec -- python3 -I context/evidence/P1-006/mutation_compose_smoke.py
+# commit d678ac2, 2026-12-21T15:10:35Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+The deployment does not keep the conditions of ADR-025:
+  running control: does not run as the caller's uid and gid
+  running control: the mounts are not the ones of the allowlist: bind <PWD>/bin/compose/controlplane at /opt/controlplane ro; bind /private<TMPDIR>tmphphv4ha5 at /data/all ro; bind /private<TMPDIR>tmphphv4ha5/app-url at /run/app-url ro; bind /private<TMPDIR>tmphphv4ha5/browser at /data/browser ro; bind /private<TMPDIR>tmphphv4ha5/ca at /data/ca ro; bind /private<TMPDIR>tmphphv4ha5/config at /data/config rw; 1 tmpfs
+  running control: the healthcheck is not the HTTPS probe
+smoke exit status: 1
+restored: exit 0: PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written and as rendered by docker compose 5.3.1 config for 2 profile combinations
+KILLED
+exit status: 0
+elapsed: 25s

@@ -1,0 +1,116 @@
+$ env AEOS_TEST_OWNER=p1-006-fix mise exec -- make test-compose
+# commit bd9e1ad, 2026-12-21T19:50:32Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 90ms using pnpm v12.30.1
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 84ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 203ms
+  Running TypeScript ...
+  Finished TypeScript in 1150ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 126ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=bd9e1ad' -o bin/ ./cmd/...
+CGO_ENABLED=0 GOOS=linux GOARCH="$(go env GOHOSTARCH)" go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=bd9e1ad' -o bin/compose/ ./cmd/...
+python3 -I scripts/compose.py smoke
+ Network aeos-5fbee22e1af96ce18d40c1de_default Creating
+ Network aeos-5fbee22e1af96ce18d40c1de_default Created
+ Volume aeos-5fbee22e1af96ce18d40c1de_postgres Creating
+ Volume aeos-5fbee22e1af96ce18d40c1de_postgres Created
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Created
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Starting
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Started
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Waiting
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Healthy
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Running
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Waiting
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Healthy
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-e687368dcd1f Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-e687368dcd1f Created
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Creating
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Created
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Created
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Starting
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Started
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Waiting
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Healthy
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-964084963931 Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-964084963931 Created
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Stopping
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Stopped
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Removing
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Removed
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Stopping
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Stopped
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Removing
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Removed
+ Network aeos-5fbee22e1af96ce18d40c1de_default Removing
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Removing
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Removed
+ Network aeos-5fbee22e1af96ce18d40c1de_default Removed
+ Network aeos-5fbee22e1af96ce18d40c1de_default Creating
+ Network aeos-5fbee22e1af96ce18d40c1de_default Created
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Created
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Starting
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Started
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Waiting
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Healthy
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-0c1a65b6f3bd Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-operator-run-0c1a65b6f3bd Created
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Creating
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Created
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Creating
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Created
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Starting
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Started
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Waiting
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Healthy
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Stopping
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Stopped
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Removing
+ Container aeos-5fbee22e1af96ce18d40c1de-control-1 Removed
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Stopping
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Stopped
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Removing
+ Container aeos-5fbee22e1af96ce18d40c1de-db-1 Removed
+ Volume aeos-5fbee22e1af96ce18d40c1de_postgres Removing
+ Network aeos-5fbee22e1af96ce18d40c1de_default Removing
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Removing
+ Volume aeos-5fbee22e1af96ce18d40c1de_postgres Removed
+ Network aeos-5fbee22e1af96ce18d40c1de_default Removed
+ Network aeos-5fbee22e1af96ce18d40c1de_loopback Removed
+Console: https://127.0.0.1:60997/setup   Worker gateway: 127.0.0.1:60998
+Console: https://127.0.0.1:61219/setup   Worker gateway: 127.0.0.1:61220
+PASS Linux control, embedded console, DB and two native mTLS Workers
+exit status: 0
+elapsed: 37s

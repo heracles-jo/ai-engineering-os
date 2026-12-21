@@ -1,0 +1,177 @@
+$ python3 -I context/evidence/P1-006/probe_compose_errors.py   # run in an archive of ce4b208 (git archive ce4b208 scripts deploy)
+# the probe of commit d678ac2, 2026-12-21T15:13:26Z, Darwin arm64, Docker Compose version v5.3.1, Python 3.9.6
+## The file that weakens the deployment (third reviews, M9)
+- empty --tls-cert= --tls-key= after the real flags
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered --profile operator: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+- the control healthcheck is /bin/true
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the control healthcheck is removed
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- another image pinned by diges
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the TLS flags as arguments of a no-op, serve with an http origin
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- a command that prints the database URL
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- a healthcheck that always succeeds: ["CMD", "true"]
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- stop_grace_period: 0s
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+
+## A path that a variable changes (fourth review, M11)
+- the binary of control from ../../${XDG_RUNTIME_DIR-default}/../bin/compose/controlplane, the variable unse
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+- the same, read with --file-only
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; --file-only: what docker compose renders was NOT checked
+- the same, the variable set to /run/user/1000
+    as expected: exit status 1; reported by: rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the binary from ../../bin/../bin/compose/controlplane
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+
+## A value of a refused file is not printed (third and fourth reviews, M10)
+- POSTGRES_PASSWORD: the value, in the file and not in the environmen
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   rendered: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   rendered --profile operator: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+- the value as the host port: Compose refuses the file and quotes the por
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: ports is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+    |   rendered --profile operator: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+- the value as the message of a variable that is not set, in the path of the binary: Compose prints the message
+    NOT AS EXPECTED: exit status 1; reported by: rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 2
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   rendered: docker compose config refused the file (exit status 1): error while interpolating services.control.volumes.[]: required variable REVIEW_UNSET is missing a value: <a part of the value>-<a part of the value>34
+    |   rendered --profile operator: docker compose config refused the file (exit status 1): error while interpolating services.control.volumes.[]: required variable REVIEW_UNSET is missing a value: <a part of the value>-<a part of the
+- the value as a key that is given twice
+    NOT AS EXPECTED: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 1
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:87: <a part of the value>-<a part of the value>34 is given twice (scripts/compose.py reads a subset of YAML)
+    |   rendered: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+    |   rendered --profile operator: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+- the value as a key of the database environment, given twice
+    NOT AS EXPECTED: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 1
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:26: <a part of the value>_ONLY_1234 is given twice (scripts/compose.py reads a subset of YAML)
+    |   rendered: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+    |   rendered --profile operator: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+- the value after a no-break space and a #, under interval: 2s: a comment to a reader that strips it, text of the time to Compose
+    NOT AS EXPECTED: exit status 1; reported by: rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 2
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   rendered: docker compose config refused the file (exit status 1): decoding failed due to the following error(s):
+    |
+    | 'services[db].healthcheck.interval' time: unknown unit "s ?# POSTGRES_PASSWORD=<a part of the value>-ONLY-" in duration "2s ?# POSTGRES_PASSWORD=<a part of the value>-<a part of the value>34"
+    |   rendered --profile operator: docker compose config refused the file (exit status 1): decoding failed due to the following error(s):
+    |
+- a value with a backslash and quotes, in the file and inherited
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a plain scalar the reader refuses
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a key nobody listed
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+
+## The test suite on a changed file: make compose-check runs it before the check (fourth review, M10 A)
+- python3 -I scripts/compose_test.py, the value as the host por
+    NOT AS EXPECTED: exit status 1; FAILED (failures=13, errors=1); lines with a part of the value: 2
+- python3 -I scripts/compose_test.py, the value as a service name, an image and a password, which Compose renders
+    NOT AS EXPECTED: exit status 1; FAILED (failures=16, errors=1); lines with a part of the value: 3
+
+## A file the reader cannot take is a problem, not a traceback (fourth reviews, L24 and A2)
+- retries: a number of 5000 digits
+    as expected: exit status 1; reported by: as written, rendered, rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: db: healthcheck is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   rendered: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+    |   rendered --profile operator: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote i
+- 600 mappings inside one another
+    NOT AS EXPECTED: exit status 1; reported by: -; lines with Traceback: 1; lines with a part of the value: 0
+    | Traceback (most recent call last):
+    |   File "<scratch>/tmpzf0niw0o/scripts/compose.py", line 969, in <module>
+    |     main()
+    |   File "<scratch>/tmpzf0niw0o/scripts/compose.py", line 917, in main
+    |     check(args.file_only)
+    |   File "<scratch>/tmpzf0niw0o/scripts/compose.py", line 762, in check
+- 1200 mappings inside one another
+    NOT AS EXPECTED: exit status 1; reported by: -; lines with Traceback: 1; lines with a part of the value: 0
+    | Traceback (most recent call last):
+    |   File "<scratch>/tmp5cr7mgfm/scripts/compose.py", line 969, in <module>
+    |     main()
+    |   File "<scratch>/tmp5cr7mgfm/scripts/compose.py", line 917, in main
+    |     check(args.file_only)
+    |   File "<scratch>/tmp5cr7mgfm/scripts/compose.py", line 762, in check
+- 1200 mappings inside one another under x-deep, which Compose renders
+    NOT AS EXPECTED: exit status 1; reported by: -; lines with Traceback: 1; lines with a part of the value: 0
+    | Traceback (most recent call last):
+    |   File "<scratch>/tmpc755wgz3/scripts/compose.py", line 969, in <module>
+    |     main()
+    |   File "<scratch>/tmpc755wgz3/scripts/compose.py", line 917, in main
+    |     check(args.file_only)
+    |   File "<scratch>/tmpc755wgz3/scripts/compose.py", line 762, in check
+
+## What this reader and Compose divide differently (fourth review, A1), read with --file-only
+- a # line after U+3000 under POSTGRES_INITDB_ARGS (Compose reads it as more of the value, which the image evaluates)
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; --file-only: what docker compose renders was NOT checked
+- working_dir: /tmp followed by U+00A0
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; --file-only: what docker compose renders was NOT checked
+- cap_drop: [ALL followed by U+00A0]
+    NOT AS EXPECTED: exit status 0; reported by: -; lines with Traceback: 0; lines with a part of the value: 0
+    | PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; --file-only: what docker compose renders was NOT checked
+- a tab after working_dir:
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a blank line in the folded command, before the certificate flags
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## What a subprocess says is shown quiet (fourth review, L22)
+- a child that prints the value of HOME, control characters, 3000 characters, an inherited value of two lines
+  and a value that only the child was given (as the Worker is given its enrollment code)
+    NOT AS EXPECTED: exit status 0; lines: 4; longest: 504 characters; control characters: 0; lines with the value of HOME: 0; lines with Traceback: 0; lines with a part of the value: 3
+    | refused: <HOME> ?[31m? xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    | <a part of the value>-first-line
+    | <a part of the value>-second-<a part of the value>
+    | code <a part of the value>-given-<a part of the value>
+
+## Nothing is started from a refused file (third review, L18; fourth reviews, M11 and A1)
+- compose.py code (stdout is a terminal), the operator has use_api_socket: true
+    as expected: exit status 1; containers of that project: 0; files it made in the development directory: 0; lines with Traceback: 0; lines with a part of the value: 0
+    | deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+    |   operator: the key use_api_socket is not on the allowlis
+- compose.py up (stdout is a terminal), the binary of control from a path with a variable
+    NOT AS EXPECTED: exit status 1; containers of that project: 0; files it made in the development directory: 3; lines with Traceback: 0; lines with a part of the value: 0
+    | Stopped: No such file or directory: /private<TMPDIR>tmpapl39nk6/tmpncdtx97z/bin/controlplane
+- compose.py up (stdout is a terminal), a # line after U+3000 under POSTGRES_INITDB_ARGS
+    NOT AS EXPECTED: exit status 1; containers of that project: 0; files it made in the development directory: 3; lines with Traceback: 0; lines with a part of the value: 0
+    | Stopped: No such file or directory: /private<TMPDIR>tmpapl39nk6/tmp2igaq13j/bin/controlplane
+
+18 not as expected
+  the binary of control from ../../${XDG_RUNTIME_DIR-default}/../bin/compose/controlplane, the variable unse
+  the same, read with --file-only
+  the binary from ../../bin/../bin/compose/controlplane
+  the value as the message of a variable that is not set, in the path of the binary: Compose prints the message
+  the value as a key that is given twice
+  the value as a key of the database environment, given twice
+  the value after a no-break space and a #, under interval: 2s: a comment to a reader that strips it, text of the time to Compose
+  the suite: the value as the host por
+  the suite: the value as a service name, an image and a password, which Compose renders
+  600 mappings inside one another
+  1200 mappings inside one another
+  1200 mappings inside one another under x-deep, which Compose renders
+  a # line after U+3000 under POSTGRES_INITDB_ARGS (Compose reads it as more of the value, which the image evaluates)
+  working_dir: /tmp followed by U+00A0
+  cap_drop: [ALL followed by U+00A0]
+  a loud subprocess
+  up: the binary of control from a path with a variable
+  up: a # line after U+3000 under POSTGRES_INITDB_ARGS
+exit status: 1 (1 is expected here: the cases marked NOT AS EXPECTED are what ce4b208 let through)
+elapsed: 41s

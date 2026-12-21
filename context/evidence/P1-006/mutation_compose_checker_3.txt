@@ -1,0 +1,320 @@
+$ python3 -I context/evidence/P1-006/mutation_compose_checker.py
+# commit 06a9af2, 2026-12-21T06:57:39Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+KILLED    a service that is not there is not reported
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    a service nobody listed is not reported
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    a key nobody listed is not reported
+          compose_test.py exit 1; failed: test_a_refused_file_is_reported_for_each_combination_of_profiles, test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    a top-level key nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    the project name is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    x-process is not compared
+          compose_test.py exit 1; failed: test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    the rendering is not held to the allowlist
+          compose_test.py exit 1; failed: test_a_refused_file_is_reported_for_each_combination_of_profiles
+KILLED    only the rendering without a profile is looked at
+          compose_test.py exit 1; failed: test_a_refused_file_is_reported_for_each_combination_of_profiles, test_the_committed_file_renders_onto_the_allowlist
+KILLED    a model nobody thought of is an exception
+          compose_test.py exit 1; failed: test_a_model_nobody_thought_of_is_a_problem
+KILLED    network: internal is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    network: an address plan is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    network: driver options are allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    network: any driver is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    network: an outside network is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    network: its name is not compared
+          compose_test.py exit 1; failed: test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    network: one that is not there is not reported
+          compose_test.py exit 1; failed: test_every_mutation_is_refused
+KILLED    network: a key nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    network: one nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    volume: options are allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    volume: its name is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    volume: one nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    port: host mode is read as ingress
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    port: udp is read as tcp
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    port: a key nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    mount: a bind option is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    mount: a volume option is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    mount: a key nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused
+KILLED    mount: a third field is not read
+          compose_test.py exit 1; failed: test_every_mutation_is_refused
+KILLED    network attachment: options are allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    dependency: options are allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    probe: a key nobody listed is allowed
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_mutation_is_refused
+KILLED    time: digits of any script are read
+          compose_test.py exit 1; failed: test_a_time_is_ascii_digits_in_h_m_and_s
+KILLED    up starts from a refused file
+          compose_test.py exit 1; failed: test_up
+KILLED    the operator is run from a refused file
+          compose_test.py exit 1; failed: test_the_operator
+KILLED    without docker compose the check passes
+          compose_test.py exit 1; failed: test_without_docker_compose_the_check_fails_unless_told_to_read_the_file_only
+KILLED    --file-only is allowed in CI
+          compose_test.py exit 1; failed: test_without_docker_compose_the_check_fails_unless_told_to_read_the_file_only
+KILLED    --file-only is allowed where only GITHUB_ACTIONS is set
+          compose_test.py exit 1; failed: test_without_docker_compose_the_check_fails_unless_told_to_read_the_file_only
+KILLED    a problem repeats the value it refused
+          compose_test.py exit 1; failed: test_no_value_of_a_refused_file_is_in_the_problems_as_written, test_no_value_of_a_refused_rendering_is_in_the_problems
+KILLED    a problem repeats any key
+          compose_test.py exit 1; failed: test_no_value_of_a_refused_rendering_is_in_the_problems
+KILLED    the reader repeats the scalar it refused
+          compose_test.py exit 1; failed: test_what_the_reader_refuses_is_not_repeated
+KILLED    quiet keeps the values of the environment
+          compose_test.py exit 1; failed: test_quiet_drops_inherited_values_control_characters_and_length, test_the_end_of_a_kept_log_is_quiet, test_what_a_subprocess_says_is_shown_quiet
+KILLED    quiet misses a value that repr or JSON escaped
+          compose_test.py exit 1; failed: test_quiet_drops_inherited_values_control_characters_and_length, test_what_a_subprocess_says_is_shown_quiet
+KILLED    quiet keeps control characters
+          compose_test.py exit 1; failed: test_quiet_drops_inherited_values_control_characters_and_length, test_the_end_of_a_kept_log_is_quiet, test_what_a_subprocess_says_is_shown_quiet
+KILLED    quiet has no limit
+          compose_test.py exit 1; failed: test_quiet_drops_inherited_values_control_characters_and_length, test_the_end_of_a_kept_log_is_quiet, test_what_a_subprocess_says_is_shown_quiet
+KILLED    a subprocess is shown as it speaks
+          compose_test.py exit 1; failed: test_what_a_subprocess_says_is_shown_quiet
+KILLED    compose is run with its stderr passed on
+          compose_test.py exit 1; failed: test_compose_is_run_through_the_quiet_call
+KILLED    docker is given the whole environment
+          compose_test.py exit 1; failed: test_a_variable_of_the_environment_is_not_passed_to_compose, test_docker_is_given_none_of_the_inherited_environment, test_the_committed_file_renders_onto_the_allowlist
+KILLED    compose config is given the whole environment
+          compose_test.py exit 1; failed: test_a_variable_of_the_environment_is_not_passed_to_compose, test_docker_is_given_none_of_the_inherited_environment, test_the_committed_file_renders_onto_the_allowlist
+KILLED    what compose says of a refused file is repeated
+          compose_test.py exit 1; failed: test_no_value_of_a_refused_file_is_in_the_problems, test_what_compose_says_of_a_refused_file_is_not_repeated
+KILLED    written: control: image is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: user is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: read_only is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: labels is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: environment is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: control: networks is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: profiles is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: ports is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: control: volumes is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: control: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: command is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: control: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: control: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: db: image is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: db: user is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: read_only is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: labels is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: environment is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: db: networks is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: db: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: profiles is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: ports is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: db: volumes is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: db: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: db: command is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: db: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: db: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: image is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: user is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: read_only is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: operator: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: labels is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: environment is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: networks is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: profiles is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: operator: ports is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: volumes is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused
+KILLED    written: operator: command is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held, test_every_mutation_is_refused, test_no_value_of_a_refused_file_is_in_the_problems_as_written
+KILLED    written: operator: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    written: operator: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held
+KILLED    rendered: control: image is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: user is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: read_only is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: labels is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: environment is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: networks is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: profiles is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: ports is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: volumes is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: command is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: control: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: image is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: user is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: read_only is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: labels is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: environment is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: networks is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: profiles is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: ports is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: volumes is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: command is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: db: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: image is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: user is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: read_only is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: cap_drop is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: security_opt is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: tmpfs is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: working_dir is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: labels is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: environment is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: networks is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: depends_on is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: profiles is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: ports is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: volumes is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: entrypoint is not compared
+          compose_test.py exit 1; failed: test_every_change_to_the_rendered_model_is_refused, test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: command is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: healthcheck is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+KILLED    rendered: operator: stop_grace_period is not compared
+          compose_test.py exit 1; failed: test_every_key_of_every_service_is_held_by_the_rendering
+restored: compose_test.py exit 0: OK
+157 changes to scripts/compose.py, 0 survived
+exit status: 0
+elapsed: 438s

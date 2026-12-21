@@ -68,8 +68,15 @@ if command -v openssl >/dev/null 2>&1; then first_line openssl version; fi
 if [ "${1:-}" = docker ]; then
   if ! command -v docker >/dev/null 2>&1; then
     problem "docker is not installed"
-  elif ! docker version --format 'docker: client {{.Client.Version}}, server {{.Server.Version}}'; then
-    problem "the Docker daemon does not answer"
+  else
+    if ! docker version --format 'docker: client {{.Client.Version}}, server {{.Server.Version}}'; then
+      problem "the Docker daemon does not answer"
+    fi
+    # make compose-check renders deploy/compose/compose.yaml with the Compose
+    # plugin and fails without it (ADR-025). Said here, before the long steps.
+    if ! docker compose version; then
+      problem "the Docker Compose plugin is not installed: make compose-check cannot render the Compose file"
+    fi
   fi
 fi
 

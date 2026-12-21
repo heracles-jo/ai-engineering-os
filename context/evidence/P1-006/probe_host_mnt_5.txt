@@ -1,0 +1,11 @@
+$ python3 -I context/evidence/P1-006/probe_host_mnt.py 20
+# commit 3c468d7, 2026-12-21T17:18:19Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+20 rounds; Docker: Docker Desktop 4.83.0 (234302), Engine 29.6.2
+  20  docker compose up: /data/dir: as given
+  20  docker compose up: /run/db-pass: as given
+  20  docker run: /data/dir: as given
+  20  docker run: /run/db-pass: as given
+  20  docker run: /run/unresolved: as given
+containers left with the label: 0 ; networks left of those projects: 0
+exit status: 0
+elapsed: 96s

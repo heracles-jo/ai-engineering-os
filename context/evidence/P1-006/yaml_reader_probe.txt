@@ -1,0 +1,9 @@
+# Why security_opt is quoted in compose.yaml: a colon in an unquoted item of a flow sequence is read
+# differently by YAML parsers. Ruby's (libyaml, ruby 2.6.10p210) refuses it; Compose reads a string.
+$ ruby -ryaml -e 'p YAML.load("a: [no-new-privileges:true]")'
+psych.rb:456:in `parse': (<unknown>): found unexpected ':' while scanning a plain scalar at line 1 column 5 (Psych::SyntaxError)
+$ ruby -ryaml -e 'p YAML.load(%q(a: ["no-new-privileges:true"]))'
+{"a"=>["no-new-privileges:true"]}
+# scripts/compose.py's reader and Ruby's parser give the same model for the committed compose.yaml:
+$ python3 -I (read_yaml of deploy/compose/compose.yaml) == ruby YAML.load of the same file
+True

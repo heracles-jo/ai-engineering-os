@@ -8,7 +8,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 |---|---|---|
 | 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `heracless-Mac-mini` |
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
-| 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, Chromium 설치와 `make test-e2e`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
+| 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`, `make test-integration`, Chromium 설치와 `make test-e2e`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |
 | 걸리는 시간 (2026-12-21) | 23–28분 (`843e22d`까지 일곱 번 잰 것: 도구와 module을 모두 새로 받은 run이 27분 30초, 그 뒤의 여섯이 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초. 그중 `make test-integration`이 17분쯤). 한도 45분 | 2분쯤. 한도 10분 |
 
@@ -18,15 +18,15 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 ## runner가 갖춰야 하는 것
 
-`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. Chromium은 별도 설치 단계에서 검증한다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
+`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks, syft, osv-scanner)은 job이 스스로 받는다. `make supply-chain`의 govulncheck와 go-licenses는 version을 적은 `go run`으로 받는다(ADR-025). **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지, Docker Compose plugin이 있는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. Chromium은 별도 설치 단계에서 검증한다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
 
 | 도구 | 조건 | 왜 |
 |---|---|---|
 | git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 옛 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다. 잰 것: 2.34.1과 2.36.6·2.37.0·2.37.1·2.37.2는 받아들이고 2.37.3·2.37.7·2.38.0과 2.39.5·2.40.4·2.43.0은 거부한다(경계는 2.37.2와 2.37.3 사이다. 고친 것은 2.37.3과 2.38.0의 release note에 있다: ADR-028 배경). 받아들이는 git에서는 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다(runner의 git이 2.34.1일 때 그랬다). 조건은 2.38 그대로다: preflight는 major.minor만 견주므로 그 검사가 있는 2.37.3–2.37.7의 runner도 멈추고, 그때 preflight가 내는 문구("it does not refuse a non-canonical file mode")는 그 git에는 맞지 않는다(script는 gate라 P1-002B가 고치지 않았다: ADR-028 한계 6) |
 | make, C compiler(`cc`), python3, openssl, curl, tar | 있어야 한다 | `Makefile`, Go의 cgo, `scripts/*.py`(표준 library만 쓴다), `scripts/test-integration.sh`의 password 생성, mise의 설치 |
-| Docker (Linux runner만) | CLI가 있고 daemon이 답한다. **job이 띄운 container의 `127.0.0.1:<port>`에 job이 닿아야 한다** | `scripts/test-integration.sh`가 digest로 고정한 PostgreSQL을 `-p 127.0.0.1::5432`로 띄우고 그 port로 붙는다. runner가 container이고 host의 Docker를 쓰면(socket), runner container가 host의 network를 같이 써야 닿는다 |
+| Docker (Linux runner만) | CLI가 있고 daemon이 답한다. **job이 띄운 container의 `127.0.0.1:<port>`에 job이 닿아야 한다**. **`docker compose` plugin이 있어야 한다(2.26 이상: P1-006의 4차 리뷰가 잰 것으로, 2.25.0 이하는 이 구성을 다르게 렌더링해 검사가 실패한다. ADR-025 한계 1)**: `make compose-check`가 `docker compose config`로 Compose 구성을 렌더링해 허용 목록에 대고(ADR-025. daemon에 묻지 않고 container를 띄우지 않으므로 Engine의 version과 무관하다), plugin이 없으면 preflight가 `the Docker Compose plugin is not installed`로 job을 세운다. preflight는 `docker compose version`의 출력을 log에 남긴다. NAS의 runner에 plugin이 있는지는 P1-006에서 확인하지 못했다(지난 log에는 그 줄이 없었다): 없어서 job이 서면 runner의 image에 plugin을 더한다. 검사를 `--file-only`로 돌리는 것은 CI에서 거부된다 | `scripts/test-integration.sh`가 digest로 고정한 PostgreSQL을 `-p 127.0.0.1::5432`로 띄우고 그 port로 붙는다. runner가 container이고 host의 Docker를 쓰면(socket), runner container가 host의 network를 같이 써야 닿는다 |
 | Chromium (Linux job) | 기존 Playwright의 `install --with-deps chromium`이 runner 컨테이너 안에서 OS 패키지를 설치한다. Ubuntu 패키지 저장소와 Playwright CDN에 접속해야 한다. | `make test-e2e`는 별도 PostgreSQL을 사용한다. 통합 테스트와 같은 소유자 label로 정리한다. |
-| 밖으로 나가는 network | GitHub, mise가 받는 곳(go.dev, nodejs.org, GitHub release), Go module proxy, npm registry, Docker Hub | 처음 한 번 받고 그 뒤에는 runner에 남은 것을 쓴다 |
+| 밖으로 나가는 network | GitHub, mise가 받는 곳(go.dev, nodejs.org, GitHub release), Go module proxy, npm registry, Docker Hub, 취약점 DB(OSV의 offline DB, vuln.go.dev) | 도구·module·image는 처음 한 번 받고 그 뒤에는 runner에 남은 것을 쓴다. **취약점 DB는 run마다 받는다**(`make supply-chain`: osv-scanner의 `--download-offline-databases`, govulncheck). osv-scanner는 의존성 목록을 밖으로 보내 조회하지 않는다: 받아 온 DB를 runner에서 대조한다(ADR-025). govulncheck가 vuln.go.dev에 무엇을 묻는지는 확인하지 않았다. 그곳에 닿지 못하면 그 단계가 실패한다 |
 
 이 저장소의 제품도 같은 git을 쓴다: **Control Plane을 돌리는 host의 git도 2.38 이상이어야 한다**(설정 저장소를 여는 Control Plane은 뜰 때 git의 version을 확인하고 2.38.0보다 낮으면 뜨지 않는다: ADR-028. 제품과 preflight가 version을 읽는 규칙은 같지 않다: ADR-028 한계 6).
 
@@ -34,7 +34,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. 그래서 workflow가 아래를 한다.
 
-- **도구와 cache의 자리를 runner의 directory로 정한다**: `$RUNNER_TOOL_CACHE/aeos/` 아래에 mise가 받은 도구(`mise/`, `mise-cache/`, `mise-state/`), mise의 설정 directory(`mise-config/`: workflow는 아무것도 두지 않는다), Go module(`go/`), Go build cache(`go-build/`). 그래서 기본 자리인 runner를 돌리는 계정의 `~/.local/share/mise`, `~/go`, `~/Library/Caches/go-build`에는 쓰지 않고, 그 계정의 mise 설정(`~/.config/mise`, 그리고 mise가 찾아 올라가며 읽는, 작업 directory보다 위의 `mise.toml`이나 `.tool-versions`)과 Go 설정(`go env -w`의 file: `GOENV=off`)을 읽지 않는다. **runner의 process가 물려받은 환경 변수는 job에 그대로 온다.** workflow가 정한 이름의 변수는 workflow의 값이 덮지만, workflow가 정하지 않은 것(`GOMODCACHE`, mise의 global 설정 file을 가리키는 변수 따위)은 그대로 쓰여 위의 자리를 바꾼다: runner를 띄우는 shell에 Go나 mise의 변수를 두지 않는다. **그 계정의 home에 쓰이는 것이 남아 있다**: pnpm의 store(Linux job만 쓴다), Go가 적는 telemetry counter(macOS에서는 `~/Library/Application Support/go/telemetry`. 기본 mode는 밖으로 보내지 않는다), buf의 cache.
+- **도구와 cache의 자리를 runner의 directory로 정한다**: `$RUNNER_TOOL_CACHE/aeos/` 아래에 mise가 받은 도구(`mise/`, `mise-cache/`, `mise-state/`), mise의 설정 directory(`mise-config/`: workflow는 아무것도 두지 않는다), Go module(`go/`), Go build cache(`go-build/`). 그래서 기본 자리인 runner를 돌리는 계정의 `~/.local/share/mise`, `~/go`, `~/Library/Caches/go-build`에는 쓰지 않고, 그 계정의 mise 설정(`~/.config/mise`, 그리고 mise가 찾아 올라가며 읽는, 작업 directory보다 위의 `mise.toml`이나 `.tool-versions`)과 Go 설정(`go env -w`의 file: `GOENV=off`)을 읽지 않는다. **runner의 process가 물려받은 환경 변수는 job에 그대로 온다.** workflow가 정한 이름의 변수는 workflow의 값이 덮지만, workflow가 정하지 않은 것(`GOMODCACHE`, mise의 global 설정 file을 가리키는 변수 따위)은 그대로 쓰여 위의 자리를 바꾼다: runner를 띄우는 shell에 Go나 mise의 변수를 두지 않는다. **그 계정의 home에 쓰이는 것이 남아 있다**: pnpm의 store(Linux job만 쓴다), Go가 적는 telemetry counter(macOS에서는 `~/Library/Application Support/go/telemetry`. 기본 mode는 밖으로 보내지 않는다). Linux job은 `XDG_CACHE_HOME`도 `$RUNNER_TOOL_CACHE/aeos/cache`로 정한다(P1-006): 그 변수를 따르는 도구의 cache(buf, osv-scanner가 받는 offline DB)는 home이 아니라 거기에 쓰인다. 그 뒤 NAS의 home에 무엇이 남는지는 다시 보지 않았다.
 - **GitHub의 cache에 올리지 않는다**(`jdx/mise-action`의 `cache: false`). artifact도 없다. GitHub에 남는 것은 job의 log뿐이다.
 - **test는 매번 전부 돈다**(`GOFLAGS=-count=1`): 남아 있는 Go test cache가 "(cached)"로 답하지 않는다. build cache는 쓴다.
 - **test container는 표시를 달고, 그 표시의 것을 지운다**: `scripts/test-integration.sh`가 띄우는 PostgreSQL은 label `aeos.owner=ci-<runner 이름>`을 단다(local에서는 `aeos.owner=local`). job은 시작할 때와 끝날 때(앞의 단계가 실패해도 돈다. 취소된 job에서도 돌 수 있지만 끝까지 도는지는 runner와 취소의 때에 달렸고, runner가 꺼지거나 강제로 취소되면 돌지 않는다. 그때 남은 것은 다음 job의 앞쪽 정리 단계가 돌아 성공하면 지워진다) 그 label의 container를 모두, 그것이 만든 익명 volume과 함께 지운다(`docker rm -f -v`). 정리 단계는 label만 본다: 그 label을 단 container는 누가 만들었든 모두 지운다(runner는 job을 하나씩 돌므로 이 workflow가 만든 것이라면 지난 job이나 이 job의 것이다). **이름으로 지우지 않는다**: NAS에는 `aeos-`로 시작하는 다른 container가 있다(runner 자신이 `aeos-linux-runner`다). Docker가 답하지 않으면 정리 단계가 실패한다.
@@ -42,7 +42,7 @@ hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. �
 
 Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 그 안의 것은 사라진다. 다음 job이 무엇을 다시 받는지는 image에 든 것과 cache의 자리에 달렸다. 본 것은 한 번이다: 사용자가 runner를 다시 띄운 뒤의 run 50670230500은 도구 여덟, Go의 module, npm의 package를 모두 받았다(mise의 단계 24초). 그런 run이 한 번 27분 30초였고 그 뒤의 여섯은 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초였다(workflow가 조금씩 달랐다: 같은 조건에서 견준 것은 아니다). Mac mini에서는 runner directory의 `_work/_tool`이다.
 
-runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner`.
+runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner=ci-<runner 이름>`(개발 기계에서는 `label=aeos.owner=local`). **값 없이 `label=aeos.owner`로 고르지 않는다**: 오래 두는 개발 배포(`make dev-up`, [COMPOSE](COMPOSE.md))의 container도 그 이름의 label을 값 `dev`로 단다. 그것은 test의 것이 아니다.
 
 ## runner가 꺼져 있으면
 
