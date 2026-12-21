@@ -21,27 +21,29 @@ origin/main e996a77, 28 pull requests
 #20 agent/OPS-002-2 -> main head edf6d5b merge ffd1b29 MERGED_INTO_MAIN
 #21 agent/P1-004A-1 -> main head bc0c72f merge e996a77 MERGED_INTO_MAIN
 #22 agent/OPS-003-1 -> main head 7e5f34f merge a6b2c85 MERGED_INTO_MAIN
-#23 agent/P1-004D-1 -> main head f82acae OPEN checks: linux amd64 (go, web, docs)=queued, macos arm64 (go)=success
+#23 agent/P1-004D-1 -> main head f82acae OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #24 agent/P1-004E-1 -> agent/P1-004D-1 head 9007a00 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #25 agent/P1-004B-1 -> agent/P1-004E-1 head eedf860 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 OPEN draft checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
-#27 agent/OPS-004-1 -> main head f75bdfc OPEN checks: linux amd64 (go, web, docs)=cancelled, macos arm64 (go)=success
-#28 agent/P1-002B-1 -> main head 782795a OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
+#27 agent/OPS-004-1 -> main head b73267d OPEN checks: linux amd64 (go, web, docs)=in_progress, macos arm64 (go)=success
+#28 agent/P1-002B-1 -> main head dc950f2 OPEN checks: linux amd64 (go, web, docs)=queued, macos arm64 (go)=success
 remote branches without a pull request, or whose tip is not the head of their pull request:
   agent/P0-003-1 69f9d27 is not the head of its pull request
 local branches and detached work trees with commits that are on no origin branch and in no pull request:
-  agent/OPS-004-1 38d383a 2 commits
+  agent/OPS-004-1 8e1fd52 1 commits
   agent/P1-001D-1 605fe48 1 commits
-  agent/P1-004C-1 0f77b4a 2 commits
-  agent/P1-004E-1 32c246b 2 commits
-  agent/P1-006-1 57201e6 5 commits
+  agent/P1-002B-1 dabe88f 1 commits
+  agent/P1-004B-1 d40578b 2 commits
+  agent/P1-004C-1 d54a0b5 3 commits
+  agent/P1-004E-1 1cdcbef 3 commits
+  agent/P1-006-1 06a9af2 8 commits
   backup/P1-004A-1-before-rebase 3afd598 6 commits
 work trees with uncommitted changes:
   /Users/heracles/project/ai-engineering-os (2 paths)
   /Users/heracles/project/ai-engineering-os/.claude/worktrees/OPS-004-1 (2 paths)
   /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-002B-1 (19 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004B-1 (38 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004C-1 (5 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004C-1 (6 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1 (1 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-006-1 (10 paths)
 commits on origin/main that call themselves a revert (read them before a phase gate):
 merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 0
