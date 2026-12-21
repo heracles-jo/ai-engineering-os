@@ -3,6 +3,7 @@ package configrepo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"time"
@@ -42,10 +43,50 @@ type view struct {
 
 func (v view) of() gitexec.View { return gitexec.View{GitDir: v.gitDir, Quarantine: v.quarantine} }
 
+// MinGitVersion is the oldest git the store runs with (ADR-028). The store
+// leaves it to git to refuse a file mode that is not canonical
+// (strictObjects), and an old git reads the modes of a tree already
+// tidied: index-pack never sees a mode like 100664, refuses none, and the
+// store would accept such a tree and sign it. Measured with releases of
+// git: 2.37.2 and older accept such a tree, 2.37.3 and newer refuse it.
+// The minimum is the first release of the next series, which is what the
+// runners of CI are held to (scripts/ci-preflight.sh): 2.37.3 to 2.37.7
+// and the candidates of 2.38.0 have the check and are refused all the
+// same.
+var MinGitVersion = gitexec.Version{Major: 2, Minor: 38}
+
+// gitVersionTimeout is how long git may take to say its version. It is a
+// variable for the tests.
+var gitVersionTimeout = 10 * time.Second
+
+// CheckGit reports whether the store could run with the git in PATH. An
+// error that is gitexec.ErrNotInstalled says there is none; one that is
+// gitexec.ErrVersion says it is older than MinGitVersion, or that its
+// version cannot be read, and what was found.
+func CheckGit(ctx context.Context) error {
+	g, err := findGit()
+	if err != nil {
+		return err
+	}
+	return g.checkVersion(ctx)
+}
+
+// checkVersion says nothing about what this git does with a file mode:
+// the version is all it knows, and some of the versions it refuses have
+// the check.
+func (g git) checkVersion(ctx context.Context) error {
+	asked := g.exec
+	asked.Timeout = gitVersionTimeout
+	if err := asked.Require(ctx, MinGitVersion); err != nil {
+		return fmt.Errorf("configrepo: %w; the store relies on git to refuse a file mode that is not canonical, and not every older git does", err)
+	}
+	return nil
+}
+
 func findGit() (git, error) {
 	g, err := gitexec.Find()
 	if errors.Is(err, gitexec.ErrNotInstalled) {
-		return git{}, errors.New("configrepo: git is not installed or not in PATH")
+		return git{}, fmt.Errorf("configrepo: %w", err)
 	}
 	if err != nil {
 		return git{}, err

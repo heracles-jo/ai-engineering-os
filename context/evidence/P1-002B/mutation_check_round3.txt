@@ -1,0 +1,149 @@
+# Mutation check, third round (P1-002B, 2026-12-21): what the tests changed in dabe88f catch. macOS arm64, Go 1.27.5.
+# Asked for by the second independent review (Codex M1 and L3, Claude N1). Run by the implementing session: not an
+# independent check. One change at a time in a fresh copy of the tree of dabe88f (git archive, without web/ and
+# context/evidence/); the test named is run in the copy with `mise exec -- go test -count=1 …`; the copy is removed.
+# Nothing was written into the worktree. The script is not part of the repository: its table of changes is at the end.
+#   S..: a change of cmd/controlplane/main.go, wanted to FAIL  -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/
+#   R01: no change of the product, wanted to PASS: the test stops the server 1.5 s late, so that the warning of the
+#        event listener (the database of the test cannot be reached) is in every log, and counts those records.
+#        S10 is the same with the warning about git logged at INFO: another WARN in the log does not stand in for it.
+#   T..: a change of internal/gitexec/version.go or internal/configrepo/git.go, wanted to FAIL the tests added for Codex L3.
+# Each line: name | what was changed | exit status of go test and what that is, what was wanted | whether it is as wanted.
+# Under it: the lines of the test's output that begin with a test file's name, and the tests that failed.
+# 13 changes of the product: all 13 fail a test. The variant R01 passes.
+# S05 was run twice: its first form did not compile (it left an import unused), which is no detection; the second
+# form is the one counted. Both are shown.
+
+## mutations and variants, each in a fresh copy of the tree of dabe88f
+S01-no-warning | the warning about git is taken out | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.74s)
+    main_test.go:544: an old git: the log holds 0 warnings about the git of this host, want 1:
+    main_test.go:556: writes and fails: the log holds 0 warnings about the git of this host, want 1:
+    main_test.go:556: writes no version: the log holds 0 warnings about the git of this host, want 1:
+    main_test.go:556: old and writes beside: the log holds 0 warnings about the git of this host, want 1:
+    main_test.go:567: the flag given empty: the log holds 0 warnings about the git of this host, want 1:
+S02-warning-at-INFO | the warning is logged at INFO | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.76s)
+    main_test.go:544: an old git: the level of the warning is INFO
+    main_test.go:556: writes and fails: the level of the warning is INFO
+    main_test.go:556: writes no version: the level of the warning is INFO
+    main_test.go:556: old and writes beside: the level of the warning is INFO
+    main_test.go:567: the flag given empty: the level of the warning is INFO
+S03-warning-twice | the warning is logged twice | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.26s)
+    main_test.go:544: an old git: the log holds 2 warnings about the git of this host, want 1:
+    main_test.go:556: writes and fails: the log holds 2 warnings about the git of this host, want 1:
+    main_test.go:556: writes no version: the log holds 2 warnings about the git of this host, want 1:
+    main_test.go:556: old and writes beside: the log holds 2 warnings about the git of this host, want 1:
+    main_test.go:567: the flag given empty: the log holds 2 warnings about the git of this host, want 1:
+S04-warning-with-a-new-git | a git that is new enough is warned about too | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.83s)
+    main_test.go:574: a warning about a git that is new enough: [map[error:none level:WARN msg:the configuration store is off, and would not start with the git of this host time:<time>]]
+S05-warning-without-git | a host without git is warned too | go test exit 1: BUILD-FAILED, wanted FAIL | NOT AS WANTED
+S06-another-field | the warning carries a field more | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (2.79s)
+    main_test.go:544: an old git: the warning has a field "git": said
+    main_test.go:556: writes and fails: the warning has a field "git": said
+    main_test.go:556: writes no version: the warning has a field "git": said
+    main_test.go:556: old and writes beside: the warning has a field "git": said
+    main_test.go:567: the flag given empty: the warning has a field "git": said
+S07-another-error | the warning's error is another sentence | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (2.92s)
+    main_test.go:544: an old git: the warning says
+    main_test.go:556: writes and fails: the warning says
+    main_test.go:556: writes no version: the warning says
+    main_test.go:556: old and writes beside: the warning says
+    main_test.go:567: the flag given empty: the warning says
+S08-git-asked-twice | the server asks git twice | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.51s)
+    main_test.go:545: an old git: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+    main_test.go:557: old and writes beside: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+    main_test.go:557: writes and fails: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+    main_test.go:557: writes no version: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+    main_test.go:568: the flag given empty: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+    main_test.go:576: a git that is new enough: serve ran git as "git -c core.hooksPath=/dev/null -c gc.auto=0 version\ngit -c core.hooksPath=/dev/null -c gc.auto=0 version\n" (<nil>)
+S09-empty-flag-falls-back-to-the-environment | --config-dir= does not turn the store off when AEOS_CONFIG_DIR is set | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (2.51s)
+    main_test.go:567: serve: configrepo: there is no signing key; run 'controlplane config init'
+S10-INFO-and-the-listener-warns | the warning at INFO, and the server is stopped 1.5 s late so that the event listener's WARN is in every log | go test exit 1: FAIL, wanted FAIL | as wanted
+    main_test.go:546: records of the event listener's warning in this log: 2
+    main_test.go:546: an old git: the level of the warning is INFO
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:558: writes and fails: the level of the warning is INFO
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:558: writes no version: the level of the warning is INFO
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:558: old and writes beside: the level of the warning is INFO
+    main_test.go:569: records of the event listener's warning in this log: 2
+    main_test.go:569: the flag given empty: the level of the warning is INFO
+    main_test.go:575: records of the event listener's warning in this log: 2
+    main_test.go:580: records of the event listener's warning in this log: 2
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (13.90s)
+R01-the-listener-warns | no change of the product: the server is stopped 1.5 s late so that the event listener's WARN is in every log | go test exit 0: PASS, wanted PASS | as wanted
+    main_test.go:546: records of the event listener's warning in this log: 2
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:557: records of the event listener's warning in this log: 2
+    main_test.go:569: records of the event listener's warning in this log: 2
+    main_test.go:575: records of the event listener's warning in this log: 2
+    main_test.go:580: records of the event listener's warning in this log: 2
+T01-version-timeout-30s | git is given 30 s to say its version | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestOpenRefusesAGitThatIsTooOld (10.55s)
+    --- FAIL: TestOpenRefusesAGitThatIsTooOld/a_git_that_does_not_answer (0.00s)
+    hardening_test.go:484: git is given 30s to say its version, and 30s for a command
+T02-rc-only-in-the-first-part | a release candidate is known only by the first part of the tail | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestParseVersion (0.00s)
+    version_test.go:46: "git version 2.38.0.vendor.rc1\n": 2.38.0, true, want 2.38.0 (release candidate)
+    version_test.go:46: "git version 2.38.0-1-rc0\n": 2.38.0, true, want 2.38.0 (release candidate)
+    version_test.go:46: "git version 2.38.0.windows.1.RC2\n": 2.38.0, true, want 2.38.0 (release candidate)
+    --- FAIL: TestVersionBefore (0.00s)
+    version_test.go:124: "git version 2.38.0.vendor.rc1" before 2.38.0: false, want true
+    --- FAIL: TestRequire (7.55s)
+    --- FAIL: TestRequire/a_candidate_after_a_name (0.40s)
+    version_test.go:203: got <nil>, want a refusal
+T03-limit-only-when-unreadable | more than 4 KiB is refused only when the first line is not a version | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestRequire (5.86s)
+    --- FAIL: TestRequire/a_good_version,_then_much_more (0.22s)
+    version_test.go:203: got <nil>, want a refusal
+mutate3.py exit 0
+
+## S05 again, in a form that compiles
+S05-warning-without-git | a host without git is warned too | go test exit 1: FAIL, wanted FAIL | as wanted
+    --- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (4.05s)
+    main_test.go:579: a host without git was warned: [map[error:configrepo: git is not installed or not in PATH level:WARN msg:the configuration store is off, and would not start with the git of this host time:<time>]]
+
+# ---- the table of changes (from the script; C = cmd/controlplane/main.go, T = cmd/controlplane/main_test.go,
+#      V = internal/gitexec/version.go, G = internal/configrepo/git.go) ----
+WARN = '\t\t\tlogger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())\n'
+IF = "\t\tif err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {\n"
+LATE = ('\t\t\t\tif strings.Contains(lines.Text(), "control plane listening") {\n\t\t\t\t\tstop()\n',
+        '\t\t\t\tif strings.Contains(lines.Text(), "control plane listening") {\n\t\t\t\t\ttime.Sleep(1500 * time.Millisecond)\n\t\t\t\t\tstop()\n')
+COUNT = ('\t\treturn logs.String()\n\t}\n\t// warned looks',
+         '\t\tt.Logf("records of the event listener\'s warning in this log: %d", strings.Count(logs.String(), "the event listener lost its connection"))\n\t\treturn logs.String()\n\t}\n\t// warned looks')
+SERVE = ["./cmd/controlplane/", "-run", "TestServeWithoutTheStoreStartsWithAnOldGit"]
+GITEXEC = ["./internal/gitexec/", "-run", "TestParseVersion|TestVersionBefore|TestRequire"]
+OPEN = ["./internal/configrepo/", "-run", "TestOpenRefusesAGitThatIsTooOld"]
+# name: (what it is, [(file, old, new)...], test, the outcome that is wanted)
+M = {
+ "S01-no-warning": ("the warning about git is taken out", [(C, "errors.Is(err, gitexec.ErrVersion) {", "errors.Is(err, gitexec.ErrVersion) && false {")], SERVE, "FAIL"),
+ "S02-warning-at-INFO": ("the warning is logged at INFO", [(C, WARN, WARN.replace("logger.Warn(", "logger.Info("))], SERVE, "FAIL"),
+ "S03-warning-twice": ("the warning is logged twice", [(C, WARN, WARN + WARN)], SERVE, "FAIL"),
+ "S04-warning-with-a-new-git": ("a git that is new enough is warned about too",
+    [(C, IF + WARN + "\t\t}", IF + WARN + '\t\t} else if err == nil {\n\t\t\tlogger.Warn("the configuration store is off, and would not start with the git of this host", "error", "none")\n\t\t}')], SERVE, "FAIL"),
+ "S05-warning-without-git": ("a host without git is warned too", [(C, IF, "\t\tif err := configrepo.CheckGit(ctx); err != nil && (errors.Is(err, gitexec.ErrVersion) || true) {\n")], SERVE, "FAIL"),
+ "S06-another-field": ("the warning carries a field more", [(C, WARN, WARN.replace('err.Error())', 'err.Error(), "git", "said")'))], SERVE, "FAIL"),
+ "S07-another-error": ("the warning's error is another sentence", [(C, WARN, WARN.replace('err.Error())', '"the git of this host is too old")'))], SERVE, "FAIL"),
+ "S08-git-asked-twice": ("the server asks git twice", [(C, IF, "\t\t_ = configrepo.CheckGit(ctx)\n" + IF)], SERVE, "FAIL"),
+ "S09-empty-flag-falls-back-to-the-environment": ("--config-dir= does not turn the store off when AEOS_CONFIG_DIR is set",
+    [(C, '\tif o.configDir == "" {\n\t\t// Nothing else here runs git', '\tif o.configDir == "" {\n\t\to.configDir = os.Getenv(envConfigDir)\n\t}\n\tif o.configDir == "" {\n\t\t// Nothing else here runs git')], SERVE, "FAIL"),
+ "S10-INFO-and-the-listener-warns": ("the warning at INFO, and the server is stopped 1.5 s late so that the event listener's WARN is in every log",
+    [(C, WARN, WARN.replace("logger.Warn(", "logger.Info(")), (T, LATE[0], LATE[1]), (T, COUNT[0], COUNT[1])], SERVE + ["-v"], "FAIL"),
+ "R01-the-listener-warns": ("no change of the product: the server is stopped 1.5 s late so that the event listener's WARN is in every log",
+    [(T, LATE[0], LATE[1]), (T, COUNT[0], COUNT[1])], SERVE + ["-v"], "PASS"),
+ "T01-version-timeout-30s": ("git is given 30 s to say its version", [(G, "var gitVersionTimeout = 10 * time.Second", "var gitVersionTimeout = 30 * time.Second")], OPEN, "FAIL"),
+ "T02-rc-only-in-the-first-part": ("a release candidate is known only by the first part of the tail",
+    [(V, "\tfor _, part := range strings.FieldsFunc(", "\tfor i, part := range strings.FieldsFunc("), (V, 'if strings.HasPrefix(strings.ToLower(part), "rc") {', 'if i == 0 && strings.HasPrefix(strings.ToLower(part), "rc") {')], GITEXEC, "FAIL"),
+ "T03-limit-only-when-unreadable": ("more than 4 KiB is refused only when the first line is not a version",
+    [(V, "\tg.OutputLimit = versionOutputLimit\n\tout, err := g.Run(ctx, View{}, nil, \"version\")\n",
+         "\tg.OutputLimit = 1 << 20\n\tout, err := g.Run(ctx, View{}, nil, \"version\")\n\tif err == nil && len(out) > versionOutputLimit {\n\t\tif _, ok := ParseVersion(string(out)); !ok {\n\t\t\treturn refuse(\"wrote more than a version\")\n\t\t}\n\t}\n")], GITEXEC, "FAIL"),
+}

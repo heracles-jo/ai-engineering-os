@@ -1,0 +1,66 @@
+# The built binary (go build ./cmd/controlplane) with a stand-in git as the only thing in PATH. Paths under the scratch directory are shown as <tmp>.
+# A stand-in is a /bin/sh script; what each one does is said beside its first use. The key id and the public key are left out.
+# The database address is one that nothing listens on (127.0.0.1:1) and has no password.
+
+$ PATH=<tmp>/fake234 aeos-controlplane config init --config-dir <tmp>/store   # stand-in: echo 'git version 2.34.1'
+Signing key created in <tmp>/store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+exit 0
+
+$ PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fake234/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ AEOS_CONFIG_DIR=<tmp>/store PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fake234/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ PATH=<tmp>/fake2373 aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in: echo 'git version 2.37.3' (a release that has the check: refused by its number)
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fake2373/git" is git 2.37.3; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ PATH=<tmp>/fakerc aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in: echo 'git version 2.38.0.RC1'
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fakerc/git" is git 2.38.0 (release candidate); the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ PATH=<tmp>/fakeodd aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in: echo 'git version 2.47.GIT'
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fakeodd/git" said no version that can be read; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ PATH=<tmp>/faketail aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in: echo 'git version 2.38.0.windows.'
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/faketail/git" said no version that can be read; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ PATH=<tmp>/fakenoise aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in: writes ESC[31mSYNTHETIC-MARKER-e2e ESC[0m and a second line on its standard output, a line with ESC on its standard error, and exits 1
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fakenoise/git" failed when asked for its version; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1
+
+$ ls <tmp>/store   # nothing but the keys config init made
+keys
+
+$ PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0   # no store: starts and warns; stopped with SIGTERM a second after it listens
+{"time":"<time>","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"<tmp>/fake234/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does"}
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:0","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":false,"configuration":false,"gatewayAddr":"","gatewayPinned":false}
+{"time":"<time>","level":"INFO","msg":"control plane stopped"}
+listening after about 0 s (whole seconds); exit 0
+
+$ PATH=<tmp>/fakenoise aeos-controlplane serve --addr 127.0.0.1:0   # no store, the stand-in that writes a marker and escape characters and fails
+{"time":"<time>","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"<tmp>/fakenoise/git\" failed when asked for its version; the store relies on git to refuse a file mode that is not canonical, and not every older git does"}
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:0","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":false,"configuration":false,"gatewayAddr":"","gatewayPinned":false}
+{"time":"<time>","level":"INFO","msg":"control plane stopped"}
+listening after about 1 s (whole seconds); exit 0
+
+# A git that does not answer (stand-in: exec sleep 300). The check gives it 10 s (gitVersionTimeout).
+$ time PATH=<tmp>/fakehang aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "<tmp>/fakehang/git" did not say its version in time; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+exit 1 after 10.1 s
+
+$ PATH=<tmp>/fakehang aeos-controlplane serve --addr 127.0.0.1:0   # no store, the git that does not answer: how long until the server listens
+{"time":"<time>","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"<tmp>/fakehang/git\" did not say its version in time; the store relies on git to refuse a file mode that is not canonical, and not every older git does"}
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:0","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":false,"configuration":false,"gatewayAddr":"","gatewayPinned":false}
+{"time":"<time>","level":"INFO","msg":"control plane stopped"}
+listening after about 10 s (whole seconds); exit 0
+
+$ pgrep -f 'sleep 300'   # the stand-ins that did not answer are gone
+(none)

@@ -123,11 +123,16 @@ type Store struct {
 }
 
 // Open prepares the store under root, which must exist. It needs git and
-// gitleaks, and it checks that the secret scan works before it returns: a
-// store whose scan finds nothing would accept what it must refuse.
+// gitleaks, and it checks that git is not older than MinGitVersion and
+// that the secret scan works before it returns: a store whose git does not
+// see what strictObjects names, or whose scan finds nothing, would accept
+// what it must refuse.
 func Open(ctx context.Context, root string) (*Store, error) {
 	g, err := findGit()
 	if err != nil {
+		return nil, err
+	}
+	if err := g.checkVersion(ctx); err != nil {
 		return nil, err
 	}
 	if err := prepareRoot(root); err != nil {

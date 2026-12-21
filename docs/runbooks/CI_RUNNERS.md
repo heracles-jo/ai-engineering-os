@@ -22,13 +22,13 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 | 도구 | 조건 | 왜 |
 |---|---|---|
-| git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 2.38 전의 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다(2.38.0의 release note). 잰 것: 2.34.1과 2.36.6은 받아들이고 2.39.5·2.40.4·2.43.0은 거부한다. 낮으면 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다 |
+| git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 옛 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다. 잰 것: 2.34.1과 2.36.6·2.37.0·2.37.1·2.37.2는 받아들이고 2.37.3·2.37.7·2.38.0과 2.39.5·2.40.4·2.43.0은 거부한다(경계는 2.37.2와 2.37.3 사이다. 고친 것은 2.37.3과 2.38.0의 release note에 있다: ADR-028 배경). 받아들이는 git에서는 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다(runner의 git이 2.34.1일 때 그랬다). 조건은 2.38 그대로다: preflight는 major.minor만 견주므로 그 검사가 있는 2.37.3–2.37.7의 runner도 멈추고, 그때 preflight가 내는 문구("it does not refuse a non-canonical file mode")는 그 git에는 맞지 않는다(script는 gate라 P1-002B가 고치지 않았다: ADR-028 한계 6) |
 | make, C compiler(`cc`), python3, openssl, curl, tar | 있어야 한다 | `Makefile`, Go의 cgo, `scripts/*.py`(표준 library만 쓴다), `scripts/test-integration.sh`의 password 생성, mise의 설치 |
 | Docker (Linux runner만) | CLI가 있고 daemon이 답한다. **job이 띄운 container의 `127.0.0.1:<port>`에 job이 닿아야 한다** | `scripts/test-integration.sh`가 digest로 고정한 PostgreSQL을 `-p 127.0.0.1::5432`로 띄우고 그 port로 붙는다. runner가 container이고 host의 Docker를 쓰면(socket), runner container가 host의 network를 같이 써야 닿는다 |
 | Chromium (Linux job) | 기존 Playwright의 `install --with-deps chromium`이 runner 컨테이너 안에서 OS 패키지를 설치한다. Ubuntu 패키지 저장소와 Playwright CDN에 접속해야 한다. | `make test-e2e`는 별도 PostgreSQL을 사용한다. 통합 테스트와 같은 소유자 label로 정리한다. |
 | 밖으로 나가는 network | GitHub, mise가 받는 곳(go.dev, nodejs.org, GitHub release), Go module proxy, npm registry, Docker Hub | 처음 한 번 받고 그 뒤에는 runner에 남은 것을 쓴다 |
 
-이 저장소의 제품도 같은 git을 쓴다: **Control Plane을 돌리는 host의 git도 2.38 이상이어야 한다**(지금은 Control Plane이 뜰 때 git의 version을 확인하지 않는다: ADR-022 한계 2).
+이 저장소의 제품도 같은 git을 쓴다: **Control Plane을 돌리는 host의 git도 2.38 이상이어야 한다**(설정 저장소를 여는 Control Plane은 뜰 때 git의 version을 확인하고 2.38.0보다 낮으면 뜨지 않는다: ADR-028. 제품과 preflight가 version을 읽는 규칙은 같지 않다: ADR-028 한계 6).
 
 ## job이 runner에 남기는 것
 
