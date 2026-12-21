@@ -1,11 +1,13 @@
 package configrepo
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -488,5 +490,107 @@ func TestRestoreWaitsItsTurn(t *testing.T) {
 	<-s.checks
 	if _, err := s.Restore(context.Background(), testKey, third.Commit, first.Commit, "m"); err != nil {
 		t.Fatalf("with a place free: %v", err)
+	}
+}
+
+// olderGit makes the store run git as a release before 2.37.3 did for the
+// door: one that reads the modes of a tree already tidied, so that its
+// index-pack refuses no file mode. The stand-in is the same git with the
+// --strict option left out of every command. It returns what undoes it.
+func olderGit(t *testing.T, s *Store) (undo func()) {
+	t.Helper()
+	real := s.git.exec.Path
+	script := "#!/bin/sh\nfor a do\n  shift\n  case $a in\n    --strict*) ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\n" +
+		"exec '" + real + "' \"$@\"\n"
+	path := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s.git.exec.Path = path
+	return func() { s.git.exec.Path = real }
+}
+
+// oddRevision makes the client's next commit one whose tree gives the file
+// odd.md the mode 100664: git reads it as 100644 everywhere but in the raw
+// tree, and the door refuses it (TestReceiveRefusesAFileModeGitWouldTidy).
+func oddRevision(c *client) string {
+	c.t.Helper()
+	c.revision(map[string]string{"notes.md": "# Notes\n", "odd.md": "x\n"})
+	var entries [][2]string
+	for _, line := range strings.Split(c.git("ls-tree", "main"), "\n") {
+		meta, path, _ := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		mode := strings.TrimPrefix(fields[0], "0")
+		if path == "odd.md" {
+			mode = "100664"
+		}
+		entries = append(entries, [2]string{mode + " " + path, fields[2]})
+	}
+	sortTree(entries)
+	return c.commitOf(c.treeOf(entries...))
+}
+
+// ADR-017, decision 3 (D24) and ADR-030: a tree with a file mode that is
+// not canonical, which a store run with a git before 2.37.3 let into the
+// repository, is not restored. The answer is the one an upload of that
+// tree gets today, and nothing changes: not the head, not the repository,
+// not what waits. (Found in the review of P1-002B: ADR-028, limit 3.)
+func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	ctx := context.Background()
+	repo := view{gitDir: s.repoDir(testKey)}
+	odd := oddRevision(c)
+
+	// Today's door refuses it.
+	_, door := s.Receive(ctx, testKey, "", bytes.NewReader(c.bundle("")))
+	if got := rulesOrNil(door); len(got) != 1 || got[0] != "bundle.invalid" {
+		t.Fatalf("the upload of the tree: %v", door)
+	}
+	// A store with an older git let it in, and it was published.
+	undo := olderGit(t, s)
+	oddStaged := publish(t, s, c, "")
+	undo()
+	if oddStaged.Commit != odd {
+		t.Fatalf("published %s, made %s", oddStaged.Commit, odd)
+	}
+	if out, err := s.git.run(ctx, repo, nil, "-c", "fsck.badFilemode=error", "fsck", "--strict", "--no-dangling"); err == nil ||
+		!strings.Contains(err.Error(), "badFilemode") {
+		t.Fatalf("the repository does not hold the tree as an older git left it: %v %s", err, out)
+	}
+	// Later revisions, through today's door.
+	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n"})
+	second := publish(t, s, c, odd)
+	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n", "other.md": "o\n"})
+	third := publish(t, s, c, second.Commit)
+
+	before := stored(t, s)
+	_, err := s.Restore(ctx, testKey, third.Commit, odd, "configuration restored to revision 1")
+	if !reflect.DeepEqual(violationsOf(err), violationsOf(door)) {
+		t.Fatalf("the rollback to the tree: %v (%+v); the upload of it: %+v", err, violationsOf(err), violationsOf(door))
+	}
+	if head, err := s.Head(ctx, testKey); err != nil || head != third.Commit {
+		t.Fatalf("the head: %q, %v", head, err)
+	}
+	if got := waiting(t, s); len(got) != 0 {
+		t.Fatalf("staging holds %v", got)
+	}
+	if after := stored(t, s); !reflect.DeepEqual(after, before) {
+		t.Fatalf("the repository held %d objects and holds %d", len(before), len(after))
+	}
+
+	// A revision whose tree is canonical is restored as before, also in a
+	// repository that holds the other tree.
+	staged, err := s.Restore(ctx, testKey, third.Commit, second.Commit, "configuration restored to revision 2")
+	if err != nil {
+		t.Fatalf("Restore of an ordinary revision: %v (%+v)", err, violationsOf(err))
+	}
+	if err := s.Promote(ctx, testKey, staged); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := s.treeOf(t, repo, staged.Commit), s.treeOf(t, repo, second.Commit); got != want {
+		t.Fatalf("tree %s, want %s", got, want)
 	}
 }

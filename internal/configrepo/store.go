@@ -380,9 +380,10 @@ func (s *Store) wait(k RepoKey, work string, staged Staged) (_ Staged, moved boo
 // its scope. message is the commit's.
 //
 // The content was accepted once. It is checked again because the rules of
-// then need not be the rules of now: what they refuse today is a
-// *RejectedError, and nothing is kept. A target that holds what head holds
-// is ErrNothingToRestore.
+// then need not be the rules of now, nor the git of then the git of now:
+// what they refuse today, at the door or in check, is a *RejectedError, and
+// nothing is kept. A target that holds what head holds is
+// ErrNothingToRestore.
 func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message string) (Staged, error) {
 	if !isObjectID(head) || !isObjectID(target) {
 		return Staged{}, errors.New("configrepo: a rollback needs the commits of two revisions")
@@ -446,6 +447,13 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 	if err := os.Mkdir(quarantine.quarantine, 0o700); err != nil {
 		return Staged{}, fmt.Errorf("configrepo: prepare staging: %w", err)
 	}
+	// First what the door does first: the objects of the tree go through
+	// index-pack with strictObjects, as an uploaded pack does. git reads
+	// the modes of a tree already tidied everywhere else, check included,
+	// and a tree an older git let in would be restored (ADR-030).
+	if err := s.checkLikeTheDoor(ctx, repo, tmp, target, trees[1]); err != nil {
+		return Staged{}, err
+	}
 	at := s.now().Unix()
 	raw := fmt.Sprintf("tree %s\nparent %s\nauthor %s %d +0000\ncommitter %s %d +0000\n\n%s\n",
 		trees[1], head, restorer, at, restorer, at, message)
@@ -472,6 +480,32 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 	// everything under it are the repository's already.
 	staged, keep, err = s.wait(k, tmp, staged)
 	return staged, err
+}
+
+// checkLikeTheDoor packs the tree of the commit target, as it is in the
+// repository, and has index-pack read the pack with strictObjects in a
+// directory of work that is removed after. What that refuses is a
+// *RejectedError of the same rule an upload gets for it (bundle.invalid).
+// That the repository cannot give the objects is not: it is a fault here.
+func (s *Store) checkLikeTheDoor(ctx context.Context, repo view, work, target, tree string) error {
+	objects, err := s.git.run(ctx, repo, nil, "rev-list", "--objects", "--no-walk", tree)
+	if err != nil {
+		return fmt.Errorf("configrepo: read the commit %s to check it again: %w", target, err)
+	}
+	pack, err := s.git.run(ctx, repo, bytes.NewReader(objects), "pack-objects", "--stdout", "-q")
+	if err != nil {
+		return fmt.Errorf("configrepo: read the commit %s to check it again: %w", target, err)
+	}
+	scratch := filepath.Join(work, "door")
+	if err := os.Mkdir(scratch, 0o700); err != nil {
+		return fmt.Errorf("configrepo: prepare staging: %w", err)
+	}
+	defer os.RemoveAll(scratch)
+	if _, err := s.git.run(ctx, view{gitDir: repo.gitDir, quarantine: scratch}, bytes.NewReader(pack),
+		"index-pack", "--stdin", strictObjects); err != nil {
+		return clientFault(ctx, err, "bundle.invalid")
+	}
+	return nil
 }
 
 const incomingPrefix = "incoming-"
