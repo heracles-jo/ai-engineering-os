@@ -1,4 +1,4 @@
-# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:01 +0900, macOS arm64
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:38 +0900, macOS arm64, load average 53.62 44.00 49.73
 # command: mise exec -- make contract-breaking (origin/main is e996a7747907b6e6ceb88f71a2e2a551b2a83d6a, the local ref: not fetched for this run)
 buf breaking --against '.git#ref=origin/main'
 GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
@@ -6,7 +6,7 @@ No breaking changes to report, but the specs are different.
 Run 'oasdiff diff' to see structural differences.
 # exit status: 0
 
-# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:05 +0900, macOS arm64
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:42 +0900, macOS arm64, load average 52.37 43.90 49.67
 # command: mise exec -- make contract-breaking CONTRACT_BASE=9007a00
 buf breaking --against '.git#ref=9007a00'
 GO="go" PYTHON="python3" scripts/rest-breaking.sh '9007a00'
@@ -14,15 +14,11 @@ No breaking changes to report, but the specs are different.
 Run 'oasdiff diff' to see structural differences.
 # exit status: 0
 
-# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:11 +0900, macOS arm64
-# command: mise exec -- make contract-breaking CONTRACT_BASE=32c246b
-buf breaking --against '.git#ref=32c246b'
-GO="go" PYTHON="python3" scripts/rest-breaking.sh '32c246b'
-No breaking changes to report, but the specs are different.
-Run 'oasdiff diff' to see structural differences.
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:44 +0900, macOS arm64, load average 52.37 43.90 49.67
+# command: mise exec -- make contract-breaking CONTRACT_BASE=56da446
+buf breaking --against '.git#ref=56da446'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh '56da446'
+No changes detected
 # exit status: 0
 
-# git diff --stat 32c246b 1cdcbef -- api/:  2 files changed, 2 insertions(+), 2 deletions(-)
-# git diff --numstat 32c246b 1cdcbef -- api/:
-#   1	1	api/CONTRACTS.md
-#   1	1	api/openapi/openapi.yaml
+# git diff --shortstat 56da446 20a1b79 -- api/: empty (nothing under api/ changed in this round)

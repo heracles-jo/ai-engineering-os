@@ -48,7 +48,7 @@
 
 ## 독립 리뷰 2차 뒤의 보완 (2026-12-21, Claude Code, macOS arm64)
 
-보완 `1ac2a8d`(증거 `32c246b`)를 두 reviewer가 읽었다: Codex **FAIL**(medium 2: M-2, M-3. low 4: L-8–L-11), Claude Code(새 문맥) **PASS**(low 4: N-1–N-4). 둘 다 1차의 M-1과 L-1–L-7은 닫혔다고 했다. 이 절의 보완은 commit `1cdcbef`다. 아래의 검증과 변형은 모두 그 commit의 깨끗한 tree(`git status --porcelain`이 빈 상태)에서 돌렸고 출력은 돌린 뒤에 이 directory로 옮겼다(줄 끝의 공백만 지웠다). **이 보완은 아직 다시 리뷰받지 않았다. push하지 않았고 CI는 돌지 않았다.**
+보완 `1ac2a8d`(증거 `32c246b`)를 두 reviewer가 읽었다: Codex **FAIL**(medium 2: M-2, M-3. low 4: L-8–L-11), Claude Code(새 문맥) **PASS**(low 4: N-1–N-4). 둘 다 1차의 M-1과 L-1–L-7은 닫혔다고 했다. 이 절의 보완은 commit `1cdcbef`다. 아래의 검증과 변형은 모두 그 commit의 깨끗한 tree(`git status --porcelain`이 빈 상태)에서 돌렸고 출력은 돌린 뒤에 이 directory로 옮겼다(줄 끝의 공백만 지웠다). (3차 보완 뒤: 이 절이 가리키는 `check.txt`, `docs-check.txt`, `contract-breaking.txt`, `test-integration.txt`, `test-e2e.txt`는 아래 3차에서 `20a1b79`의 것으로 바뀌었다. 이 절의 것은 commit `56da446`에 있다. `test-integration-timeout.txt`와 `mutations.txt`는 이 절의 것 그대로다.) **이 보완은 아직 다시 리뷰받지 않았다. push하지 않았고 CI는 돌지 않았다.**
 
 | 결함 | 조치 |
 |---|---|
@@ -104,3 +104,50 @@ commit하기 전의 같은 내용의 tree에서도 `make check`(exit 0)와 `make
 - 실제 브라우저에서 다른 site의 link로 이 GET에 cookie가 실리는지.
 - Chromium 밖의 브라우저, screen reader.
 - 구성원(게시 권한 없음)이 실제로 받는 화면, 실제로 서명이 깨진 revision을 화면이 받는 경우(e2e는 둘 다 응답을 고쳐 만든다).
+
+## 독립 리뷰 3차 뒤의 보완 (2026-12-21, Claude Code, macOS arm64)
+
+2차 보완(`1cdcbef`, 증거 `56da446`)을 두 reviewer가 읽었다: Codex **FAIL**(medium 1: M-4. low 4: L-12, L-13, 그리고 L-9·L-11의 남은 부분), Claude Code(새 문맥, 작성자와 같은 공급자) **PASS**(결함 없음, 관찰 넷). 이 절의 보완은 commit `20a1b79`다. 아래의 명령과 변형은 그 commit의 깨끗한 tree(`git status --porcelain`이 빈 상태)에서 돌렸고 출력은 돌린 뒤에 이 directory로 옮겼다(줄 끝의 공백만 지웠다). **이 절은 작성자가 한 일의 기록이다: reviewer는 `20a1b79`를 아직 보지 않았고, 아래의 "조치"는 어느 결함도 닫지 않는다. push하지 않았고 CI는 돌지 않았다.**
+
+| 결함·관찰 | 조치 |
+|---|---|
+| Codex M-4 자리의 test가 CPU 4개인 기계에서 DB pool을 다 쓴다 | 재현했다: fixture의 pool을 4로 고정하면 `56da446`의 그 test가 `:377`에서 실패한다("the pack of another tenant's Worker meanwhile: context deadline exceeded"). 고친 것: test가 자기 pool을 만든다(자리 수 + 2, 명시한 크기). 자리의 단언(`len(packs) == 0`)과 다른 tenant의 Worker 요청은 그대로이고, 그 둘을 보는 동안은 기록이 표가 풀릴 때까지 기다리게 해서(`Service.unverifiedWait`. 제품은 늘 3초) 기계의 빠르기에 기대지 않는다. 3초 한도는 같은 test의 뒷부분이 따로 본다. pool을 4로 고정한 채 고친 test가 통과한다. 둘 다 `m4-pool-of-four.txt`. 제품에서 기록이 DB pool을 같이 쓴다는 것은 ADR-023 한계 9에 적었다(제품의 pool 설정은 바꾸지 않았다) |
+| Codex L-12 한 번이 READ COMMITTED에 기댄다 | 기록의 transaction이 자기 격리 수준을 읽고(있는지 읽는 문장과 같은 문장) read committed가 아니면 쓰지 않고 log에 `reason=isolation`을 남긴다. `internal/tenant`는 고치지 않았다. test: `TestARefusalThatIsNotRecordedIsARefusal`의 repeatable read 경우. 전제와 버린 대안은 ADR-023 결정 8 |
+| Codex L-13 "처음 읽은 사람" | 문장을 고쳤다: actor는 "기록을 처음으로 쓰는 데 성공한 요청의 사람"이다(code의 주석, ADR-023 결정 8과 한계 1, THREAT_MODEL 58번). 구현은 그대로다 |
+| Codex L-9의 남은 부분 (둘째 고정 수) | e2e가 stream을 놓은 뒤에는 수를 고정해 세지 않는다(4건 이상, 경로 둘). 재시도를 재는 것은 stream을 붙잡아 둔 앞 구간 하나다 |
+| Codex L-11의 남은 부분 (git stderr의 log) | 고치지 않았다. 이 PR 전부터 있던 것이고 ADR-023 한계 8에 적혀 있다 |
+| Codex의 `git diff --check 9007a00..56da446` 실패 (`mutations.txt` 끝의 빈 줄) | 그 빈 줄을 지웠다. `git diff --check 9007a00`은 이제 아무것도 내지 않는다 |
+| Claude 관찰 1 찾는 읽기의 비용 | reviewer가 잰 수(100만 건에서 180–250ms 등)를 출처와 함께 ADR-023 한계 1에 적었다. 내가 다시 재지 않았다. 색인은 넣지 않았다(migration) |
+| Claude 관찰 2 통합 test의 기본 한도 10분 | 고치지 않았다(한도와 script는 검증 target이다). 이번에는 CI와 같은 `GOFLAGS='-count=1 -timeout=20m'`으로 돌렸다: `internal/configrepo` 504.8초 |
+| Claude 관찰 3 자리의 test가 시간에 기댄다 | M-4의 고침에 들어 있다(2.5초와 1초의 창을 없앴다) |
+| Claude 관찰 4 `context/ACTIVE_TASKS.yaml` | 고치지 않았다(이 보완의 범위 밖: stack의 끝에서 맞춘다). 수정 commit(`1ac2a8d`, `32c246b`, `1cdcbef`, `56da446`, `20a1b79`와 이 증거 commit)은 Claude Code가 썼다는 것도 거기에 적혀야 한다 |
+
+### 실행한 명령 (`20a1b79`)
+| 명령 | 결과 | 출력 |
+|---|---|---|
+| `mise exec -- make check` | exit 0. vitest 9 파일 77건, Go test·build, `docs-check`, `contract-check` | `check.txt` |
+| `mise exec -- make docs-check` | exit 0. PASS | `docs-check.txt` |
+| `mise exec -- make contract-breaking` (origin/main `e996a77`, fetch하지 않은 local ref), `… CONTRACT_BASE=9007a00`, `…=56da446` | 셋 다 exit 0. 이번 보완은 `api/` 아래를 바꾸지 않았다 | `contract-breaking.txt` |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-integration` (`.github/workflows/ci.yml`의 `GOFLAGS`와 같다. local의 기본 한도 10분으로는 돌리지 않았다) | exit 0. `ok` 18 package, FAIL 없음. `internal/configrepo` 504.8초(load average 52 안팎) | `test-integration.txt` |
+| `AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e` | exit 0. Chromium 16 passed | `test-e2e.txt` |
+| fixture의 pool을 4로 고정하고 `scripts/test-integration.sh -v -run '^TestARefusalIsRecordedWithoutAPlaceAmongThePacks$'` (`56da446`) | exit 1. `:377`에서 실패(M-4의 재현) | `m4-pool-of-four.txt` |
+| fixture의 pool을 4로 고정하고 `scripts/test-integration.sh -v -run '^(TestRevisionFiles.*\|TestARefusalIsRecorded.*\|TestARefusalThatIsNotRecordedIsARefusal)$'` (`20a1b79`) | exit 0. 여덟 모두 PASS | `m4-pool-of-four.txt` |
+
+pool을 4로 고정한 것은 `internal/testdb/testdb.go`의 한 줄(연결 문자열에 `pool_max_conns=4`)을 실행하는 동안만 바꾼 것이다. 끝나면 사본과 byte 단위로 견줘 되돌렸다. 이 PC는 CPU가 10개여서 다른 방법으로는 그 조건을 만들 수 없었다. **CPU가 실제로 4개인 기계(Linux runner)에서는 돌리지 않았다.**
+
+### 변형 검사
+이번에 code나 test가 바뀐 것만 `20a1b79`에서 다시 돌렸다: Go 통합 13개(M1–M4, R1–R8과 새 R9)와 e2e 하나(E8). **14개 모두 잡혔다**(`mutations-3.txt`). 나머지 18개(handler H1–H7, vitest W1a·W1b·W2·W3, e2e E1–E7)는 `mutations.txt`에 `1cdcbef`에서 돌린 것 그대로 있고 **`20a1b79`에서는 다시 돌리지 않았다**: 이번 보완은 그 code와 그 단언을 바꾸지 않았다(E1–E7이 실패하는 줄은 e2e에서 이번에 바뀐 곳보다 앞이다).
+
+- R9(격리 수준을 보지 않음)는 `TestARefusalThatIsNotRecordedIsARefusal`이 잡는다(repeatable read에서 기록 2건이 쓰이고 log에 `reason=isolation`이 없다).
+- R3(기록하는 동안 자리를 쥠)은 고친 test에서도 두 단언 모두에서 잡힌다(자리 4개, 다른 tenant의 pack이 한도를 넘김). R4(한도 없음)는 뒷부분에서(33초 뒤에도 답이 없음). R1·R2는 이제 그 test에서도 잡힌다(기다리던 넷이 기록을 여럿 남김).
+- **E8의 첫 실행은 세지 않았다.** 변형이 겨눈 test(12번)에 가기 전에 다른 test(6번 "what happened while the connection was cut…", `console.spec.ts:346`)가 실패했다. 같은 변형을 다시 돌린 둘째 실행은 1–11번이 통과하고 12번의 `:1037`에서 실패했다(기록된 것은 이것이다). 6번이 왜 실패했는지는 확인하지 못했다: 이 PR이 고친 test가 아니고, 변형 없는 전체 e2e는 같은 commit에서 16건 통과했다. load average는 55 안팎이었다.
+- M4는 2차와 같이 `db/migrations/00006_config_revisions.sql`의 한 줄을 실행하는 동안만 바꾸고 되돌렸다.
+
+### 확인하지 못한 것
+- 이 보완에 대한 독립 리뷰.
+- CI: push하지 않았다. Linux runner(기록상 CPU 4개)에서 이 test들이 통과하는지, job 한도 45분 안에 드는지는 보지 않았다. `internal/configrepo`는 이 PC에서 504.8초였고 새 문맥 reviewer의 기록으로는 `9007a00`의 CI에서 646.7초였다(그 뒤에 통합 test 여덟이 더해졌다).
+- local의 기본 한도(10분)로 `make test-integration`이 통과하는지: 이번에는 그 한도로 돌리지 않았다. 2차에서 한 번 넘겼다(`test-integration-timeout.txt`).
+- e2e 6번 test의 한 번의 실패(위)의 원인.
+- 찾는 읽기의 비용을 내가 다시 재지 않았다(ADR-023 한계 1의 수는 reviewer의 것이다).
+- REPEATABLE READ가 role이나 DB의 기본값인 실제 설정(`default_transaction_isolation`): test는 transaction을 그 격리로 시작하는 것으로 대신했다.
+- control plane이 둘 이상의 process일 때의 한 번, 실제 브라우저의 cross-site 이동, Chromium 밖의 브라우저, screen reader, 구성원이 실제로 받는 화면(2차와 같다).
