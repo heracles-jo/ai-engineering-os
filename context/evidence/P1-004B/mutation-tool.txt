@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Mutation runs for the P1-004B review fixes.
+
+Each mutant removes one protection in a copy of the tree (work/, made from
+src/), runs the tests named for it and writes what happened. Nothing here
+touches the git worktree. The database URL comes from the environment and is
+never printed.
+
+usage: mutate.py <out file> [name ...]
+"""
+import os, re, shutil, subprocess, sys, time
+
+B = '/private/tmp/claude-501/s/646896434162/scratchpad/fix-004b'
+SRC, WORK = os.path.join(B, 'src'), os.path.join(B, 'work')
+
+MIG = 'db/migrations/00011_audit_chain.sql'
+EXP = 'internal/audit/export.go'
+CLS = 'internal/telemetry/class.go'
+AUDIT = ['-tags', 'integration', './internal/audit/']
+CMD = ['-tags', 'integration', './cmd/controlplane/']
+SYNC = ['-run', 'TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary', './internal/worker/configsync/']
+
+# name: (what is removed, [(file, old, new)], go test arguments)
+M = {
+ # --- the hash of a record: every field
+ 'H-tenant': ('row hash: tenant 빼기', [(MIG, 'SELECT sha256(uuid_send(r.tenant_id) || uuid_send(r.id)', 'SELECT sha256(uuid_send(r.id)')], AUDIT),
+ 'H-id': ('row hash: id 빼기', [(MIG, 'SELECT sha256(uuid_send(r.tenant_id) || uuid_send(r.id)', 'SELECT sha256(uuid_send(r.tenant_id)')], AUDIT),
+ 'H-actor-value': ('row hash: actor의 값 빼기(있다/없다만 남김)', [(MIG, "ELSE decode('01','hex') || uuid_send(r.actor_user_id) END", "ELSE decode('01','hex') END")], AUDIT),
+ 'H-actor': ('row hash: actor 전체 빼기', [(MIG, """      || CASE WHEN r.actor_user_id IS NULL THEN decode('00','hex')
+              ELSE decode('01','hex') || uuid_send(r.actor_user_id) END
+""", '')], AUDIT),
+ 'H-actor-flag': ('row hash: actor의 있다/없다 표시 byte 빼기', [(MIG, """CASE WHEN r.actor_user_id IS NULL THEN decode('00','hex')
+              ELSE decode('01','hex') || uuid_send(r.actor_user_id) END""", """CASE WHEN r.actor_user_id IS NULL THEN ''::bytea
+              ELSE uuid_send(r.actor_user_id) END""")], AUDIT),
+ 'H-time': ('row hash: created_at 빼기', [(MIG, "      || timestamptz_send(r.created_at)\n", '')], AUDIT),
+ 'H-action': ('row hash: action 빼기', [(MIG, "      || sha256(convert_to(r.action,'UTF8')) || sha256(convert_to(r.target,'UTF8')))", "      || sha256(convert_to(r.target,'UTF8')))")], AUDIT),
+ 'H-target': ('row hash: target 빼기', [(MIG, "      || sha256(convert_to(r.action,'UTF8')) || sha256(convert_to(r.target,'UTF8')))", "      || sha256(convert_to(r.action,'UTF8')))")], AUDIT),
+ 'H-M17': ('리뷰어의 M17: actor·created_at·action을 한꺼번에 빼기', [(MIG, """      || CASE WHEN r.actor_user_id IS NULL THEN decode('00','hex')
+              ELSE decode('01','hex') || uuid_send(r.actor_user_id) END
+      || timestamptz_send(r.created_at)
+      || sha256(convert_to(r.action,'UTF8')) || sha256""", "      || sha256")], AUDIT),
+ 'H-seq': ('link digest에서 순번 빼기(DB와 Go 양쪽 모두)', [
+     (MIG, "digest = sha256(digest || int8send(seq + 1) || public.audit_row_hash(r))", "digest = sha256(digest || public.audit_row_hash(r))"),
+     (EXP, "data := binary.BigEndian.AppendUint64(previous[:], uint64(seq))\n\treturn sha256.Sum256(append(data, row...))", "_, _ = binary.BigEndian, seq\n\treturn sha256.Sum256(append(previous[:], row...))")], AUDIT),
+ # --- the verifier
+ 'V-seq (M1)': ('검증: 순번 검사 `*n != seq` 빼기', [(EXP, 'if n == nil || *n != seq || len(row) != 32 {', 'if n == nil || len(row) != 32 {')], AUDIT),
+ 'V-link (M3)': ('검증: link digest 비교 빼기', [(EXP, 'if !bytes.Equal(prev[:], stored) {', 'if false {')], AUDIT),
+ 'V-count (M2a)': ('검증: head의 행 수 비교 `count != seq` 빼기', [(EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 || !bytes.Equal(prev[:], head) {')], AUDIT),
+ 'V-head (M2b)': ('검증: head digest 비교 빼기', [(EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 || count != seq {')], AUDIT),
+ 'V-M2': ('리뷰어의 M2: head의 행 수와 digest 비교를 둘 다 빼기', [(EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 {')], AUDIT),
+ 'V-digests': ('검증: digest 비교를 모두 빼기(link와 head. 순번과 행 수 검사는 남김)', [(EXP, 'if !bytes.Equal(prev[:], stored) {', 'if false && !bytes.Equal(prev[:], stored) {'), (EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 || count != seq {')], AUDIT),
+ 'V-numbers': ('검증: 순번과 행 수 검사를 모두 빼기(digest 비교는 남김)', [(EXP, 'if n == nil || *n != seq || len(row) != 32 {', 'if n == nil || len(row) != 32 {'), (EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 || !bytes.Equal(prev[:], head) {')], AUDIT),
+ 'V-all': ('검증: 순번·행 수·digest 비교를 모두 빼기', [(EXP, 'if n == nil || *n != seq || len(row) != 32 {', 'if n == nil || len(row) != 32 {'), (EXP, 'if !bytes.Equal(prev[:], stored) {', 'if false && !bytes.Equal(prev[:], stored) {'), (EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 {')], AUDIT),
+ 'V-unlinked+all': ('검증: link 없는 행을 보지 않고, 순번·행 수·digest 비교도 모두 빼기', [(EXP, 'FROM public.audit_log a LEFT JOIN public.audit_links l USING (tenant_id,id)', 'FROM public.audit_log a JOIN public.audit_links l USING (tenant_id,id)'), (EXP, 'if n == nil || *n != seq || len(row) != 32 {', 'if n == nil || len(row) != 32 {'), (EXP, 'if !bytes.Equal(prev[:], stored) {', 'if false && !bytes.Equal(prev[:], stored) {'), (EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if seq == 0 {')], AUDIT),
+ 'V-empty': ('검증: 행이 하나도 없으면 실패 `seq == 0` 빼기', [(EXP, 'if seq == 0 || count != seq || !bytes.Equal(prev[:], head) {', 'if count != seq || !bytes.Equal(prev[:], head) {')], AUDIT),
+ 'V-nohead': ('검증: head가 없으면 실패 → 통과', [(EXP, "if errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn ErrIntegrity", "if errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn nil")], AUDIT),
+ 'V-unlinked': ('검증: link 없는 행을 보지 않음(LEFT JOIN → JOIN)', [(EXP, 'FROM public.audit_log a LEFT JOIN public.audit_links l USING (tenant_id,id)', 'FROM public.audit_log a JOIN public.audit_links l USING (tenant_id,id)')], AUDIT),
+ 'V-owner (M4)': ('검증: 표의 소유자 role인지 확인 빼기', [(EXP, "    AND (SELECT relowner FROM pg_catalog.pg_class WHERE oid='public.audit_log'::regclass)=current_user::regrole\n", '')], AUDIT),
+ # --- the migration
+ 'G-revoke (M5)': ('migration: 두 함수의 REVOKE … FROM PUBLIC 빼기', [(MIG, 'REVOKE ALL ON FUNCTION audit_row_hash(audit_log) FROM PUBLIC;\n', ''), (MIG, 'REVOKE ALL ON FUNCTION audit_append(audit_log) FROM PUBLIC;\n', '')], AUDIT),
+ 'G-rls (M6)': ('migration: audit_heads·audit_links의 RLS 빼기', [(MIG, """ALTER TABLE audit_heads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_heads FORCE ROW LEVEL SECURITY;
+ALTER TABLE audit_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_links FORCE ROW LEVEL SECURITY;
+CREATE POLICY audit_heads_owner ON audit_heads TO CURRENT_USER
+  USING (tenant_id = app_tenant_id() AND app_scope_is_member());
+CREATE POLICY audit_links_owner ON audit_links TO CURRENT_USER
+  USING (tenant_id = app_tenant_id() AND app_scope_is_member());
+""", '')], ['-tags', 'integration', '-run', 'TestRolesAndTablesAreHardened', './internal/tenant/']),
+ 'G-when (M22)': ('migration: 일부 action에는 trigger를 걸지 않음', [(MIG, """CREATE TRIGGER audit_inserted AFTER INSERT ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION audit_inserted();""", """CREATE TRIGGER audit_inserted AFTER INSERT ON audit_log
+  FOR EACH ROW WHEN (NEW.action <> 'session.revoked') EXECUTE FUNCTION audit_inserted();""")], AUDIT),
+ 'G-check (M13)': ('migration: workers_trace_format CHECK 빼기', [(MIG, """ALTER TABLE workers ADD CONSTRAINT workers_trace_format CHECK
+  (enrollment_trace = '' OR enrollment_trace ~ '^[0-9a-f]{32}/[0-9a-f]{16}$');
+""", '')], ['-tags', 'integration', '-run', 'TestDatabaseGuardsWorkers', './internal/enrollment/']),
+ # --- the command
+ 'C-nil (M15)': ('명령: ErrIntegrity에 nil을 돌려줌(종료 상태 0)', [('cmd/controlplane/audit.go', '\t\t\t\treturn audit.ErrIntegrity\n', '\t\t\t\treturn nil\n')], CMD),
+ 'C-code': ('명령: 변조의 종료 상태를 따로 두지 않음(3 → 1)', [('cmd/controlplane/audit.go', '\t\treturn exitIntegrity\n', '\t\treturn exitFailed\n')], CMD),
+ 'C-exit': ('main: 오류가 있어도 0으로 끝남', [('cmd/controlplane/main.go', 'code != 0 {\n\t\tos.Exit(code)', 'code != 0 && false {\n\t\tos.Exit(code)')], CMD),
+ # --- what a log says of an error
+ 'T-text (M9)': ('Class: 목록에 없는 오류는 원문을 돌려줌', [(CLS, '\tdefault:\n\t\treturn classInternal', '\tdefault:\n\t\treturn err.Error()')], ['./internal/telemetry/', './internal/controlplane/', './internal/gateway/', './internal/worker/']),
+ 'T-list': ('Class: 이름 붙인 원인을 목록과 대조하지 않음', [(CLS, 'errors.As(err, &cause) && named[cause.LogCode()] {', 'errors.As(err, &cause) {')], ['./internal/telemetry/']),
+ 'T-sqlstate': ('Class: SQLSTATE의 형식을 보지 않음', [(CLS, 'if state := db.SQLState(); sqlState(state) {', 'if state := db.SQLState(); true {')], ['./internal/telemetry/']),
+ 'T-rpc': ('Class: gRPC code의 범위를 보지 않음', [(CLS, 'code <= codes.Unauthenticated {', 'code <= codes.Unauthenticated || true {')], ['./internal/telemetry/']),
+ 'T-git': ('gitexec: 실패에 이름을 붙이지 않음', [('internal/gitexec/gitexec.go', 'func (e *Error) LogCode() string { return "git.failed" }', 'func (e *Error) LogCode() string { return "" }')], ['./internal/gitexec/', './internal/controlplane/']),
+ 'T-head': ('configrepo: head가 없다는 원인에 이름을 붙이지 않음', [('internal/configrepo/store.go', 'is not in the repository", head), telemetry.CodeHeadMissing)', 'is not in the repository", head), "")')], ['./internal/configrepo/']),
+ 'T-commit': ('configrepo: rollback의 commit이 없다는 원인에 이름을 붙이지 않음', [('internal/configrepo/store.go', 'is not in the repository", commit), telemetry.CodeCommitMissing)', 'is not in the repository", commit), "")')], ['./internal/configrepo/']),
+ 'T-scan': ('configrepo: 검사 실패에 이름을 붙이지 않음', [('internal/configrepo/scan.go', 'errors.New("configrepo: the secret scan could not be completed"), telemetry.CodeScanFailed)', 'errors.New("configrepo: the secret scan could not be completed"), "")')], ['./internal/configrepo/']),
+ 'T-scan-timeout': ('configrepo: 검사의 시간 초과를 따로 가르지 않음', [('internal/configrepo/scan.go', 'if errors.Is(ctx.Err(), context.DeadlineExceeded) {\n\t\t\treturn nil, telemetry.WithCode', 'if false {\n\t\t\treturn nil, telemetry.WithCode')], ['./internal/configrepo/']),
+ 'L-rest': ('REST: `request failed` 줄에 오류의 원문', [('internal/controlplane/auth.go', 'h.log.Error("request failed", "traceId", traceID, "errorClass", telemetry.Class(err))', 'h.log.Error("request failed", "traceId", traceID, "error", err.Error())')], ['./internal/controlplane/']),
+ 'L-gateway-config': ('gateway: 설정 RPC의 실패 줄에 오류의 원문', [('internal/gateway/config.go', '"workerId", tenant.FormatID(p.WorkerID), "errorClass", telemetry.Class(err))', '"workerId", tenant.FormatID(p.WorkerID), "errorClass", telemetry.Class(err), "error", err.Error())')], ['./internal/gateway/']),
+ 'L-apply': ('Worker: apply.failed의 원인에 오류의 원문', [('internal/worker/configsync/sync.go', 'rule, cause = "apply.failed", telemetry.Class(err)', 'rule, cause = "apply.failed", err.Error()')], SYNC),
+ 'L-undo': ('Worker: 되돌리기 실패 줄에 오류의 원문', [('internal/worker/configsync/sync.go', '"scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))', '"scope", from.ScopeID, "error", undoErr.Error())')], SYNC),
+ 'L-fetch': ('Worker: `a revision was not applied`의 분류를 `internal`로 고정', [('internal/worker/configsync/sync.go', 'rule, cause = "apply.failed", telemetry.Class(err)', 'rule, cause = "apply.failed", "internal"')], SYNC),
+ 'L-reason': ('gateway: 인증서 거절 줄에 오류의 원문', [('internal/gateway/server.go', '"reason", certificateReason(err), "fingerprint", Pin(cert))', '"reason", err.Error(), "fingerprint", Pin(cert))')], ['./internal/gateway/']),
+ 'L-pin': ('gateway: 인증서 거절 줄에서 pin 빼기', [('internal/gateway/server.go', '"reason", certificateReason(err), "fingerprint", Pin(cert))', '"reason", certificateReason(err))')], ['./internal/gateway/']),
+ 'L-rejection': ('enrollment: 거절을 type 없이 문자열로만 만듦', [('internal/enrollment/enrollment.go', 'func reject(reason string) error { return &rejection{reason} }', 'func reject(reason string) error { return fmt.Errorf("%w: %s", ErrCertificateRejected, reason) }')], ['-tags', 'integration', '-run', 'TestVerifyPeer|TestRevok|TestSession|TestWorkerConnectsThroughTheGateway', './internal/enrollment/', './internal/controlplane/']),
+ 'L-ack (M10)': ('Worker: ACK의 trace id를 검사 없이 log', [('internal/worker/client.go', 'telemetry.CheckedID(r.msg.GetTraceId())', 'r.msg.GetTraceId()')], ['./internal/worker/']),
+ 'L-status (M18)': ('Worker: gateway의 status 문장을 log', [('internal/worker/client.go', '\t\treturn s.Code().String()\n', '\t\treturn s.Code().String() + ": " + s.Message()\n')], ['./internal/worker/']),
+ 'L-worker-text': ('Worker: 끊긴 까닭에 오류의 원문', [('internal/worker/client.go', '\treturn telemetry.Class(err)\n', '\treturn err.Error()\n')], ['./internal/worker/']),
+ 'L-http (M11)': ('gateway: net/http가 쓴 줄을 그대로 log', [('internal/gateway/server.go', 'e.log.Debug("gateway connection")', 'e.log.Debug("gateway connection", "error", line)'), ('internal/gateway/server.go', 'e.log.Error("gateway listener")', 'e.log.Error("gateway listener", "error", line)')], ['./internal/gateway/']),
+ 'L-hello (M20)': ('gateway: Hello의 값을 log', [('internal/gateway/server.go', 'log.Info("worker connected", "epoch", epoch)', 'log.Info("worker connected", "epoch", epoch, "workerVersion", hello.GetWorkerVersion(), "osArch", hello.GetOsArch())')], ['./internal/gateway/']),
+ 'L-method (M23)': ('REST: 요청의 method를 그대로 log', [('internal/controlplane/auth.go', '"method", telemetry.Method(r.Method),', '"method", r.Method,')], ['./internal/controlplane/', './internal/telemetry/']),
+ # --- trace
+ 'R-root (M21)': ('trace: 요청이 새 trace를 만들지 않음', [('internal/telemetry/trace.go', 'return begin(ctx, log, "api.request", trace.WithNewRoot())', 'return begin(ctx, log, "api.request")')], ['./internal/telemetry/']),
+ 'R-enroll (M12)': ('trace: 등록 요청의 trace를 Worker에 남기지 않음', [('internal/enrollment/enrollment.go', "telemetry.Reference(ctx)); err != nil {", 'telemetry.Reference(context.Background())); err != nil {')], ['-tags', 'integration', '-run', 'TestWorkerConnectsThroughTheGateway', './internal/controlplane/']),
+ 'X-order (M7)': ('SwitchTenant: 두 head를 정해진 순서로 잡지 않음', [('internal/identity/identity.go', 'if bytes.Compare(old.TenantID[:], next.TenantID[:]) > 0 {', 'if false && bytes.Compare(old.TenantID[:], next.TenantID[:]) > 0 {')], ['-tags', 'integration', '-run', 'TestOppositeTenantSwitches', './internal/identity/']),
+}
+
+# Every other log call that says a class. The mutant adds the error's text
+# beside it. (file, line, go test arguments)
+SITES = [
+ ('cmd/controlplane/main.go', 564, ['./cmd/controlplane/']),
+ ('internal/controlplane/events.go', 230, ['./internal/controlplane/']),
+ ('internal/controlplane/events.go', 350, ['./internal/controlplane/']),
+ ('internal/controlplane/events.go', 378, ['./internal/controlplane/']),
+ ('internal/controlplane/router.go', 186, ['./internal/controlplane/']),
+ ('internal/configrepo/service.go', 342, ['-tags', 'integration', './internal/configrepo/']),
+ ('internal/configrepo/service.go', 506, ['-tags', 'integration', './internal/configrepo/']),
+ ('internal/worker/configsync/sync.go', 290, ['./internal/worker/configsync/']),
+ ('internal/worker/configsync/sync.go', 329, ['./internal/worker/configsync/']),
+ ('internal/worker/configsync/sync.go', 501, ['./internal/worker/configsync/']),
+ ('internal/worker/configsync/sync.go', 526, ['./internal/worker/configsync/']),
+ ('internal/worker/config.go', 194, ['./internal/worker/']),
+ ('internal/events/hub.go', 145, ['-tags', 'integration', './internal/events/']),
+ ('internal/gateway/server.go', 320, ['./internal/gateway/']),
+ ('internal/gateway/server.go', 328, ['./internal/gateway/']),
+ ('internal/gateway/server.go', 386, ['./internal/gateway/']),
+ ('internal/gateway/server.go', 430, ['./internal/gateway/']),
+]
+for f, n, args in SITES:
+    line = open(os.path.join(SRC, f)).read().split('\n')[n - 1]
+    m = re.search(r'"errorClass", telemetry\.Class\((\w+)\)\)$', line)
+    assert m, (f, n, line)
+    msg = re.search(r'\("([^"]+)"', line)
+    M['S-%s:%d' % (os.path.basename(f), n)] = (
+        'log 줄 `%s`에 오류의 원문을 더함' % (msg.group(1) if msg else '(what)'),
+        [(f, n, line[:m.start()] + '"errorClass", telemetry.Class(%s), "error", %s.Error())' % (m.group(1), m.group(1)))], ['./internal/telemetry/'] if os.environ.get('SITES_BY_READING') else args)
+
+
+def restore():
+    for _, reps, _ in M.values():
+        for f, _, _ in reps:
+            shutil.copy2(os.path.join(SRC, f), os.path.join(WORK, f))
+
+
+def run(args):
+    cmd = ['mise', 'exec', '--', 'go', 'test', '-count=1', '-p', '1'] + args
+    t = time.time()
+    p = subprocess.run(cmd, cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return ' '.join(cmd), p.returncode, p.stdout, time.time() - t
+
+
+def main():
+    out = open(sys.argv[1], 'a')
+    names = sys.argv[2:] or ['baseline'] + list(M)
+    for name in names:
+        restore()
+        if name == 'baseline':
+            seen = []
+            for _, _, args in M.values():
+                if args not in seen:
+                    seen.append(args)
+            for args in seen:
+                cmd, code, text, took = run(args)
+                out.write('=== baseline (변형 없음)\n$ %s\nexit %d (%.0fs)\n%s\n' % (cmd, code, took, text))
+                print('baseline', code, ' '.join(args))
+            out.flush()
+            continue
+        what, reps, args = M[name]
+        for f, a, b in reps:
+            p = os.path.join(WORK, f)
+            s = open(p).read()
+            if isinstance(a, int):  # a line number
+                lines = s.split('\n')
+                lines[a - 1] = b
+                open(p, 'w').write('\n'.join(lines))
+                continue
+            assert s.count(a) == 1, (name, f, a, s.count(a))
+            open(p, 'w').write(s.replace(a, b))
+        cmd, code, text, took = run(args)
+        failed = sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+        built = '[build failed]' not in text and '[setup failed]' not in text
+        if code != 0 and failed and built:
+            verdict = 'KILLED'
+        elif code == 0:
+            verdict = 'SURVIVED'
+        else:
+            verdict = 'NOT RUN (the mutant did not build or the run broke)'
+        out.write('=== %s: %s\nfiles: %s\n$ %s\nexit %d (%.0fs)\nverdict: %s\nfailed: %s\n%s\n' % (
+            name, what, ', '.join(sorted({f for f, _, _ in reps})), cmd, code, took, verdict, ' '.join(failed), text))
+        out.flush()
+        print('%-20s %-9s %s' % (name, verdict.split()[0], ' '.join(t for t in failed if '/' not in t)))
+    restore()
+    out.close()
+
+
+main()

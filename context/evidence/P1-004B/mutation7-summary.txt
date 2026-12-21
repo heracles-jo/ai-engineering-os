@@ -1,0 +1,32 @@
+M10-open-as-before                            exit 1  KILLED  TestAPackEntryThatIsNotAFileIsNotOpened TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+M10-no-type-from-the-listing                  exit 1  KILLED  TestAPackEntryThatIsNotAFileIsNotOpened
+M10-no-nonblock                               exit 1  KILLED  TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+M10-no-fstat                                  exit 1  KILLED  TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+L12-default-as-before                         exit 1  KILLED  TestAnAnswerGitDoesNotGiveIsNotAMissingCommit
+L12-tag-unreadable                            exit 1  KILLED  TestAnAnswerGitDoesNotGiveIsNotAMissingCommit TestIsCommit
+L18-start-as-before                           exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+L18-cancel-as-timeout                         exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+M9-timeout-not-classified                     exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+M9-cancel-as-timeout                          exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+M9-cause-from-the-exit                        exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+M9-test-fixture-without-sleep                 exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+R51-old-key-removed-before-the-record         exit 1  KILLED  TestAReplacementThatCannotBeRecordedKeepsTheOldKey
+L21-unreadable-record-taken                   exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+L16-decode-ignored                            exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+L16-no-start-anchor                           exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+L16-new-storage-for-the-old-key               exit 1  KILLED  TestAReplacementIntoAnotherStorageRemovesTheOldKeyWhereItIs
+L16-same-key-unguarded                        exit 0  SURVIVED  -
+L17-no-this                                   exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/a_gateway_without_this_service TestRunTellsRefusalsFromFaults/a_message_found_malformed TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken
+L17-no-end-anchor                             exit 1  KILLED  TestAVersionThatIsNotOneIsNotRepeated
+L17-reason-in-the-incompatible-line           exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/a_gateway_without_this_service TestRunTellsRefusalsFromFaults/a_message_found_malformed TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken
+L17-reason-in-the-refused-line                exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/no_client_certificate_accepted TestRunTellsRefusalsFromFaults/the_scope_of_another_worker
+L17-text-in-the-fallback                      exit 1  KILLED  TestAVersionThatIsNotOneIsNotRepeated
+AL1-no-server                                 exit 1  KILLED  TestTheRunbooksReenrollmentIsACommandThatRuns
+AL1-as-before                                 exit 1  KILLED  TestTheRunbooksReenrollmentIsACommandThatRuns
+AL4-down-to-status                            exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+AL4-version-10                                exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+AL4-down-before-the-version                   exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+AL4-binary-after-down                         exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+AL4-no-tree                                   exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+AL4-url-after-a-period                        exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+exit=0

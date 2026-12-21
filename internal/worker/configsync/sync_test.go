@@ -1,15 +1,22 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -723,9 +730,41 @@ func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
 func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
-	e.plane.fetchErr = errors.New("the network is down")
-	// What the Control Plane is told is a code, never the error's text.
-	e.mustOnce()
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	// Neither the report nor the log should include the upstream message.
+	// The log says what kind of failure it was: docs/runbooks/RECOVERY.md
+	// sends the operator to this line for the cause of apply.failed. It is
+	// written once for as long as the cause is the same, and again when
+	// the cause is another: the last line is the cause there is now.
+	const said = "private-fixture"
+	notApplied := func() []string {
+		var lines []string
+		for _, line := range strings.Split(logs.String(), "\n") {
+			if strings.Contains(line, `"msg":"a revision was not applied"`) {
+				lines = append(lines, line)
+			}
+		}
+		return lines
+	}
+	for i, look := range []struct {
+		err   error
+		class string
+		lines int
+	}{
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 1},
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 1}, // the same cause: not again
+		{errors.New(said), "internal", 2},
+		{&fs.PathError{Op: "write", Path: "/" + said, Err: syscall.ENOSPC}, "fs.no_space", 3},
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 4}, // a cause that was there before
+	} {
+		e.plane.fetchErr = look.err
+		e.mustOnce()
+		lines := notApplied()
+		if len(lines) != look.lines || !strings.Contains(lines[len(lines)-1], `"errorClass":"`+look.class+`"`) || strings.Contains(logs.String(), said) {
+			t.Fatalf("look %d: expected %d lines, the last of the class %s, and nothing of the error's text:\n%s", i+1, look.lines, look.class, logs.String())
+		}
+	}
 	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "apply.failed"})
 	if l := e.ledger(e.personal); l.Refused != nil {
 		t.Fatalf("a failure of the network was remembered as a refusal: %+v", l.Refused)
@@ -734,6 +773,141 @@ func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	e.mustOnce()
 	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+}
+
+// The line of a failure does not wait for the report of it (the third
+// review's L-13). With the network down the report does not arrive, and
+// the failure is still logged once and not at every look. A failure that
+// was over and is there again is another, and is logged again.
+func TestAFailureIsLoggedOnceWhateverBecomesOfItsReport(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	lines := func(message string) int { return strings.Count(logs.String(), `"msg":"`+message+`"`) }
+	down := errors.New("the network is down")
+
+	// A refusal: the older revision is shown again.
+	e.personal.Head = &first
+	e.plane.reportErr = down
+	for look := 1; look <= 3; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := lines("a revision was refused"); got != 1 {
+			t.Fatalf("look %d without the report arriving: the refusal is logged %d times:\n%s", look, got, logs.String())
+		}
+	}
+	e.plane.reportErr = nil
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: first.ID, Reason: "revision.older_than_applied"})
+	if got := lines("a revision was refused"); got != 1 {
+		t.Fatalf("the report arrived: the refusal is logged %d times:\n%s", got, logs.String())
+	}
+	// It is over, and then it is there again.
+	e.personal.Head = &second
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+	e.personal.Head = &first
+	e.looks(2)
+	if got := lines("a revision was refused"); got != 2 {
+		t.Fatalf("the same refusal after it was over: logged %d times in all, want 2:\n%s", got, logs.String())
+	}
+
+	// A failure that is no judgement of the revision: the same.
+	e.personal.Head = &second
+	e.mustOnce()
+	third := e.plane.publish(e.personal, map[string]string{"notes.md": "v3\n"})
+	e.plane.fetchErr, e.plane.reportErr = status.Error(codes.NotFound, "gone"), down
+	for look := 1; look <= 3; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := lines("a revision was not applied"); got != 1 {
+			t.Fatalf("look %d without the report arriving: the failure is logged %d times:\n%s", look, got, logs.String())
+		}
+	}
+	e.plane.reportErr = nil
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: third.ID, Reason: "apply.failed"})
+	if got := lines("a revision was not applied"); got != 1 {
+		t.Fatalf("the report arrived: the failure is logged %d times:\n%s", got, logs.String())
+	}
+	// The next revision fails the same way: that is another failure.
+	fourth := e.plane.publish(e.personal, map[string]string{"notes.md": "v4\n"})
+	e.looks(2)
+	if got := lines("a revision was not applied"); got != 2 {
+		t.Fatalf("another revision that fails the same way: logged %d times in all, want 2:\n%s", got, logs.String())
+	}
+
+	// One revision refused by one rule and then by another: two lines.
+	e.plane.fetchErr = nil
+	keys := e.plane.keys
+	e.plane.keys = map[string]ed25519.PublicKey{}
+	e.looks(2)
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: fourth.ID, Reason: "signature.unknown_key"})
+	e.plane.keys = keys
+	fourth.Signature = fourth.Signature[:32]
+	e.looks(2)
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: fourth.ID, Reason: "signature.invalid"})
+	if got := lines("a revision was refused"); got != 4 {
+		t.Fatalf("one revision refused by two rules, one after the other: logged %d times in all, want 4:\n%s", got, logs.String())
+	}
+}
+
+// A failure is over when a look finds none, whether or not anything was
+// sent at that look (the fourth review's Q-2): a failure whose report never
+// arrived leaves, when it ends, a report that is the one last sent, and
+// nothing is sent. The same failure, back again, is logged again.
+//
+// What was logged is the memory of one Syncer, and a Worker makes a Syncer
+// for every stream it opens (the fourth review's L-14): after connecting
+// again a failure that still lasts is logged once more, and once only.
+func TestAFailureIsForgottenWhenItIsOverAndByANewSyncer(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	refused := func() int { return strings.Count(logs.String(), `"msg":"a revision was refused"`) }
+
+	// Refused, and the report of it does not arrive.
+	e.personal.Head = &first
+	e.plane.reportErr = errors.New("the network is down")
+	if err := e.once(); err == nil {
+		t.Fatal("a look whose report failed returned no error")
+	}
+	// Over: the report is the one that arrived last, and nothing is sent.
+	// With the network still down, a look that sent one would fail.
+	e.personal.Head = &second
+	if err := e.once(); err != nil {
+		t.Fatalf("the look that found the failure over: %v; this case is the one that sends nothing", err)
+	}
+	// Back.
+	e.personal.Head = &first
+	for look := 1; look <= 2; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := refused(); got != 2 {
+			t.Fatalf("look %d of a refusal that was over, unreported, and is back: logged %d times in all, want 2:\n%s", look, got, logs.String())
+		}
+	}
+
+	// Another stream: another Syncer on the same directories.
+	e.syncer = e.newSyncer()
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	for look := 1; look <= 2; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := refused(); got != 3 {
+			t.Fatalf("look %d of a new Syncer at a refusal that lasts: logged %d times in all, want 3:\n%s", look, got, logs.String())
+		}
+	}
 }
 
 func TestAReportThatFailsIsSentAgain(t *testing.T) {

@@ -29,6 +29,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 	"github.com/heracles-jo/ai-engineering-os/internal/webui"
@@ -55,8 +56,8 @@ const (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := newRootCmd().ExecuteContext(ctx); err != nil {
-		os.Exit(1)
+	if code := exitCode(newRootCmd().ExecuteContext(ctx)); code != 0 {
+		os.Exit(code)
 	}
 }
 
@@ -66,7 +67,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
+	root.AddCommand(newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 
@@ -569,7 +570,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		err := gw.Drain(drainCtx)
 		cancel()
 		if err != nil {
-			logger.Warn("worker sessions were left open", "error", err.Error())
+			logger.Warn("worker sessions were left open", "errorClass", telemetry.Class(err))
 		}
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"regexp"
 	"runtime"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -18,6 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
@@ -141,11 +144,14 @@ func Run(ctx context.Context, o RunOptions) error {
 		}
 		switch status.Code(err) {
 		case codes.Unauthenticated, codes.PermissionDenied:
-			log.Error("refused by the Control Plane", "reason", status.Convert(err).Message())
+			log.Error("refused by the Control Plane", "code", status.Code(err).String())
 			return ErrRefused
 		case codes.FailedPrecondition, codes.InvalidArgument, codes.Unimplemented:
-			log.Error("incompatible with the Control Plane", "reason", status.Convert(err).Message())
-			return fmt.Errorf("%w: %s", ErrIncompatible, status.Convert(err).Message())
+			log.Error("incompatible with the Control Plane", "code", status.Code(err).String())
+			if match := protocolVersion.FindStringSubmatch(status.Convert(err).Message()); match != nil {
+				return fmt.Errorf("%w: the gateway speaks %s", ErrIncompatible, match[1])
+			}
+			return ErrIncompatible
 		}
 		if connected {
 			backoff = o.MinBackoff
@@ -173,14 +179,22 @@ func jitter(d time.Duration) time.Duration {
 	return time.Duration(float64(d) * (0.8 + 0.4*rand.Float64()))
 }
 
+var protocolVersion = regexp.MustCompile(`(?:the|this) gateway speaks ([0-9]{1,5}(?:[.][0-9]{1,5}){0,2})$`)
+
 func describe(err error) string {
 	if err == nil {
 		return "the server closed the stream"
 	}
-	if s, ok := status.FromError(err); ok {
-		return s.Code().String() + ": " + s.Message()
+	if strings.Contains(err.Error(), "fingerprint mismatch") {
+		return "fingerprint mismatch"
 	}
-	return err.Error()
+	if s, ok := status.FromError(err); ok {
+		if err == errStalled {
+			return "no answer to the last heartbeats"
+		}
+		return s.Code().String()
+	}
+	return telemetry.Class(err)
 }
 
 var errStalled = status.Error(codes.Unavailable, "no answer to the last heartbeats")
@@ -289,7 +303,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 			if r.msg.GetAck() != nil {
 				if !connected {
 					connected = true
-					s.log.Info("connected")
+					s.log.Info("connected", "traceId", telemetry.CheckedID(r.msg.GetTraceId()))
 					if s.syncDir != "" {
 						following = make(chan struct{})
 						go func() {

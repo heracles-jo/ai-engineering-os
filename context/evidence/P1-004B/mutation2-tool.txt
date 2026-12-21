@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Mutation runs for the second round of P1-004B review fixes.
+
+Each mutant removes one protection in a copy of the tree (work3/, made from
+src3/, which is `git archive f3fc4f1`), runs the tests named for it and writes what happened. Nothing here
+touches the git worktree. The database URL comes from the environment and is
+never printed.
+
+usage: mutate2.py <out file> [name ...]
+"""
+import os, re, shutil, subprocess, sys, time
+
+B = '<scratch>'
+SRC, WORK = os.path.join(B, 'src3'), os.path.join(B, 'work3')
+
+RUNBOOK = 'docs/runbooks/RECOVERY.md'
+CLS = 'internal/telemetry/class.go'
+STORE = 'internal/configrepo/store.go'
+SYNC = 'internal/worker/configsync/sync.go'
+ENR = 'internal/enrollment/enrollment.go'
+GWC = 'internal/gateway/config.go'
+SPEC = 'internal/configspec/spectest/runbook.go'
+
+WORKER = ['-run', 'TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad', './internal/worker/']
+UNREADABLE = ['-run', 'TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit', './internal/configrepo/']
+MEND = ['-run', 'TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays', './internal/configrepo/']
+TAKEOUT = ['-run', 'TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays', './internal/worker/configsync/']
+FETCH = ['-run', 'TestAFetchThatFailsIsTriedAgain', './internal/worker/configsync/']
+REST = ['-run', 'TestAFailureIsLoggedByItsClass', './internal/controlplane/']
+GATEWAY = ['-run', 'TestConfigErrors', './internal/gateway/']
+CLASS = ['-run', 'TestClass|TestTheRunbookNamesEveryClass', './internal/telemetry/']
+READING = ['-run', 'TestNoLogCallCarriesAnError', './internal/telemetry/']
+REASONS = ['-run', 'TestARefusalIsOneOfTheFixedSentences', './internal/enrollment/']
+SNAPSHOT = ['-tags', 'integration', '-run', 'TestVerificationReadsOneSnapshot|TestAudit', './internal/audit/']
+
+ID = '`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`'
+TAKE = 'git -C <repo.git> rev-list --objects --no-walk <git_commit> | git -C <repo.git> pack-objects --stdout > revision.pack'
+PUT = 'git -C repos/<tenant>/<scope>.git index-pack --stdin --fsck-objects < revision.pack'
+
+# name: (what is removed, [(file, old, new)], [go test arguments, ...])
+M = {
+ # --- M-3: the ids a Worker is told
+ 'M3-enroll': ('등록 응답의 id 꼴 검사 빼기', [('internal/worker/enroll.go', 'if !idPattern.MatchString(r.Worker.ID) || !idPattern.MatchString(r.Worker.TenantID) {', 'if false {')], [WORKER]),
+ 'M3-enroll-tenant': ('등록 응답: tenant id의 꼴은 보지 않음', [('internal/worker/enroll.go', 'if !idPattern.MatchString(r.Worker.ID) || !idPattern.MatchString(r.Worker.TenantID) {', 'if !idPattern.MatchString(r.Worker.ID) {')], [WORKER]),
+ 'M3-enroll-worker': ('등록 응답: worker id의 꼴은 보지 않음', [('internal/worker/enroll.go', 'if !idPattern.MatchString(r.Worker.ID) || !idPattern.MatchString(r.Worker.TenantID) {', 'if !idPattern.MatchString(r.Worker.TenantID) {')], [WORKER]),
+ 'M3-state': ('저장된 state를 읽을 때의 id 꼴 검사 빼기', [('internal/worker/state.go', 'case !idPattern.MatchString(s.TenantID) || !idPattern.MatchString(s.WorkerID):', 'case false:')], [WORKER]),
+ 'M3-state-tenant': ('state: tenant id의 꼴은 보지 않음', [('internal/worker/state.go', 'case !idPattern.MatchString(s.TenantID) || !idPattern.MatchString(s.WorkerID):', 'case !idPattern.MatchString(s.WorkerID):')], [WORKER]),
+ 'M3-state-worker': ('state: worker id의 꼴은 보지 않음', [('internal/worker/state.go', 'case !idPattern.MatchString(s.TenantID) || !idPattern.MatchString(s.WorkerID):', 'case !idPattern.MatchString(s.TenantID):')], [WORKER]),
+ 'M3-anchor': ('id의 꼴: 끝(`$`)을 보지 않음(id 뒤에 다른 글이 붙어도 받음)', [('internal/worker/state.go', ID, ID.replace('{12}$`', '{12}`'))], [WORKER]),
+ 'M3-case': ('id의 꼴: 대문자도 받음', [('internal/worker/state.go', ID, ID.replace('[0-9a-f]', '[0-9a-fA-F]'))], [WORKER]),
+ # --- M-4: a repository that cannot be read
+ 'M4-gitfail': ('isCommit: git이 실패하면 "없다"로 답함(고치기 전의 동작)', [(STORE, '\tcase errors.As(err, &failed):\n\t\treturn false, telemetry.WithCode(err, telemetry.CodeStoreUnreadable)', '\tcase errors.As(err, &failed):\n\t\treturn false, nil')], [UNREADABLE]),
+ 'M4-gitfail-class': ('isCommit: git의 실패에 `store.unreadable` 이름을 붙이지 않음', [(STORE, '\tcase errors.As(err, &failed):\n\t\treturn false, telemetry.WithCode(err, telemetry.CodeStoreUnreadable)', '\tcase errors.As(err, &failed):\n\t\treturn false, err')], [UNREADABLE]),
+ 'M4-complained': ('isCommit: git이 표준 오류에 쓴 것을 보지 않음', [(STORE, '\t\tif complained {', '\t\tif false && complained {')], [UNREADABLE]),
+ 'M4-readable': ('isCommit: pack을 열 수 있는지 보지 않음', [(STORE, '\t\tif err := readable(v); err != nil {', '\t\tif err := readable(v); false && err != nil {')], [UNREADABLE]),
+ 'M4-readable-idx': ('readable: index(.idx)는 열어 보지 않음', [(STORE, 'if name := e.Name(); !strings.HasSuffix(name, ".pack") && !strings.HasSuffix(name, ".idx") {', 'if name := e.Name(); !strings.HasSuffix(name, ".pack") {')], [UNREADABLE]),
+ 'M4-readable-pack': ('readable: pack(.pack)은 열어 보지 않음', [(STORE, 'if name := e.Name(); !strings.HasSuffix(name, ".pack") && !strings.HasSuffix(name, ".idx") {', 'if name := e.Name(); !strings.HasSuffix(name, ".idx") {')], [UNREADABLE]),
+ 'M4-norepo': ('isCommit: 저장소 directory가 없는 것을 "없다"로 보지 않음', [(STORE, '\tif _, err := os.Lstat(v.gitDir); errors.Is(err, fs.ErrNotExist) {\n\t\treturn false, nil\n\t}\n', '')], [UNREADABLE]),
+ 'M4-class-unknown': ('`store.unreadable`을 분류 목록에서 빼기', [(CLS, ' CodeStoreUnreadable: true,', '')], [UNREADABLE, REST]),
+ # --- M-5: the runbook's way back
+ 'M5-runbook-old': ('runbook의 꺼내는 명령을 예전의 bundle 명령으로 되돌림', [(RUNBOOK, '`' + TAKE + '`', '`git -C <PC의 저장소> bundle create x.bundle <commit>`')], [TAKEOUT, MEND]),
+ 'M5-bundle': ('절차를 `git bundle create`(commit id)로 바꿈: 문서와 test의 명령 모두', [(RUNBOOK, '`' + TAKE + '`', '`git -C <repo.git> bundle create revision.pack <git_commit>`'), (SPEC, '"' + TAKE + '"', '"git -C <repo.git> bundle create revision.pack <git_commit>"')], [TAKEOUT, MEND]),
+ 'M5-walk': ('꺼내는 명령에서 `--no-walk` 빼기(부모를 따라감): 문서와 test의 명령 모두', [(RUNBOOK, '`' + TAKE + '`', '`' + TAKE.replace('--no-walk ', '') + '`'), (SPEC, '"' + TAKE + '"', '"' + TAKE.replace('--no-walk ', '') + '"')], [TAKEOUT]),
+ 'M5-strict': ('넣는 명령을 `--strict`로 바꿈(부모가 있어야 함): 문서와 test의 명령 모두', [(RUNBOOK, '`' + PUT + '`', '`' + PUT.replace('--fsck-objects', '--strict') + '`'), (SPEC, '"' + PUT + '"', '"' + PUT.replace('--fsck-objects', '--strict') + '"')], [TAKEOUT, MEND]),
+ # --- L-9: busy is not a failure
+ 'L9-rest': ('REST: busy(503)에도 `request failed` 줄을 남김', [('internal/controlplane/auth.go', '\tcase errors.Is(err, configrepo.ErrBusy):\n', '\tcase errors.Is(err, configrepo.ErrBusy):\n\t\th.log.Error("request failed", "errorClass", telemetry.Class(err))\n')], [REST]),
+ 'L9-gateway': ('gateway: busy(ResourceExhausted)에도 실패 줄을 남김', [(GWC, '\tcase errors.Is(err, configrepo.ErrBusy):\n', '\tcase errors.Is(err, configrepo.ErrBusy):\n\t\tc.gateway.log.Error(what, "errorClass", telemetry.Class(err))\n')], [GATEWAY]),
+ # --- L-10: the code is asked for once
+ 'L10-twice': ('Class: `LogCode()`를 두 번 부름(고치기 전의 code)', [(CLS, '\t\tif code := cause.LogCode(); named[code] {\n\t\t\treturn code\n\t\t}', '\t\tif named[cause.LogCode()] {\n\t\t\treturn cause.LogCode()\n\t\t}')], [CLASS]),
+ # --- N-1: the cause that changes
+ 'N1-cause': ('Worker: 원인이 바뀌어도 다시 남기지 않음(고치기 전의 code)', [(SYNC, ' && last.Reason == rule && s.cause[scopeID] == cause {', ' && last.Reason == rule {')], [FETCH]),
+ 'N1-always': ('Worker: 같은 원인이어도 매번 남김', [(SYNC, 'if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule && s.cause[scopeID] == cause {', 'if last, ok := s.sent[scopeID]; false && ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule && s.cause[scopeID] == cause {')], [FETCH]),
+ 'N1-raw': ('Worker: `a revision was not applied` 줄에 원문을 남김', [(SYNC, '"errorClass", cause)', '"errorClass", cause, "why", fmt.Sprint(err))')], [FETCH, READING]),
+ # --- N-3: the runbook's table
+ 'N3-row': ('runbook 표에서 `fs.read_only` 행의 이름을 지움(리뷰어의 X9)', [(RUNBOOK, '| `fs.read_only` | 읽기 전용 volume |', '| 읽기 전용 | 읽기 전용 volume |')], [CLASS]),
+ 'N3-row-gone': ('runbook 표에서 `store.unreadable` 행을 지움', [(RUNBOOK, '| `store.unreadable` | scope의 저장소를', '| scope의 저장소를')], [CLASS]),
+ 'N3-const': ('class.go에 분류 상수를 더하고 표에는 더하지 않음', [(CLS, '\tCodeStoreUnreadable = "store.unreadable"\n', '\tCodeStoreUnreadable = "store.unreadable"\n\tCodeStoreNew        = "store.new"\n')], [CLASS]),
+ 'N3-extra-row': ('runbook 표에 분류가 아닌 행을 더함', [(RUNBOOK, '| `fs.read_only` | 읽기 전용 volume |', '| `fs.gone` | 없는 분류 | 없음 |\n| `fs.read_only` | 읽기 전용 volume |')], [CLASS]),
+ # --- N-4: one snapshot
+ 'N4-read-committed': ('검증: REPEATABLE READ → READ COMMITTED(리뷰어의 X7)', [('internal/audit/export.go', 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY')], [SNAPSHOT]),
+ # --- N-5: the reasons of a refusal
+ 'N5-data': ('거절 이유에 인증서의 값을 이어 붙임(string: 리뷰어의 T22)', [(ENR, '\t\t\treturn reject(reasonUnknown)\n', '\t\t\treturn reject("it is not in the registry: " + cert.Subject.String())\n')], [REASONS]),
+ 'N5-convert': ('거절 이유에 인증서의 값을 이어 붙임(reason으로 변환)', [(ENR, '\t\t\treturn reject(reasonUnknown)\n', '\t\t\treturn reject(reasonUnknown + reason(": "+cert.Subject.String()))\n')], [REASONS]),
+ 'N5-literal': ('reject에 이름 없는 문장을 줌', [(ENR, '\t\t\treturn reject(reasonUnknown)\n', '\t\t\treturn reject("it is not there")\n')], [REASONS]),
+ 'N5-direct': ('reject를 거치지 않고 rejection을 만듦', [(ENR, '\t\t\treturn reject(reasonUnknown)\n', '\t\t\treturn &rejection{reasonUnknown}\n')], [REASONS]),
+ # --- N-7: the scope in the gateway's line
+ 'N7-scope': ('gateway의 실패 줄에서 `scopeId` 빼기', [(GWC, '\tif scopeID != (tenant.ID{}) {', '\tif false && scopeID != (tenant.ID{}) {')], [GATEWAY]),
+ # --- L-11 / N-2: what the reading of log calls sees
+ 'N2-other-logger': ('다른 이름의 logger(`l`)로 `err.Error()`를 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\tl := s.log\n\t\t\tl.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err), "error", err.Error())')], [READING]),
+ 'N2-slog-default': ('`slog.Default()`로 오류를 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\tslog.Default().Warn("configuration was not followed this time", "error", err)')], [READING]),
+ 'N2-slog-package': ('package 함수 `slog.Warn`으로 오류를 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\tslog.Warn("configuration was not followed this time", "error", err)')], [READING]),
+ 'N2-other-name': ('`err`가 아닌 이름의 오류 변수(`failed`)를 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\tfailed := err\n\t\t\ts.log.Warn("configuration was not followed this time", "why", failed)')], [READING]),
+ 'N2-sprintf': ('`fmt.Sprintf("%v", err)`로 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\ts.log.Warn("configuration was not followed this time", "why", fmt.Sprintf("%v", err))')], [READING]),
+ 'N2-local-class': ('같은 이름(`Class`)의 다른 함수가 원문을 돌려줌', [(GWC, 'append(attrs, "errorClass", telemetry.Class(err))...)\n\treturn status.Error(codes.Unavailable, "the gateway cannot serve the configuration now")\n}\n', 'append(attrs, "errorClass", Class(err))...)\n\t_ = telemetry.Class\n\treturn status.Error(codes.Unavailable, "the gateway cannot serve the configuration now")\n}\n\nfunc Class(err error) string { return err.Error() }\n')], [READING]),
+ 'N2-append': ('`append(attrs, …, err)`로 넣음', [(GWC, 'append(attrs, "errorClass", telemetry.Class(err))...)', 'append(attrs, "errorClass", telemetry.Class(err), "error", err)...)')], [READING]),
+ 'N2-with': ('`log.With("cause", err)`로 넣음', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\ts.log.With("cause", err).Warn("configuration was not followed this time")')], [READING]),
+ # what the reading does not see, as ADR-024 limit 7 says: these pass it
+ 'N2-limit-moved': ('[한계 7 (가)] 글을 먼저 다른 값으로 옮긴 뒤 넣음: 읽는 test는 보지 못한다', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\ttext := err.Error()\n\t\t\ts.log.Warn("configuration was not followed this time", "why", text)')], [READING]),
+ 'N2-limit-stderr': ('[한계 7 (다)] log 호출이 아닌 출력(`fmt.Fprintln(os.Stderr, err)`): 읽는 test는 보지 못한다', [(SYNC, '\t\t\ts.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))', '\t\t\tfmt.Fprintln(os.Stderr, err)')], [READING]),
+}
+
+# Every log call that says a class: the mutant adds the error's text
+# beside it, and the reading of the calls must fail.
+n = 0
+for root, _, files in os.walk(SRC):
+    for name in sorted(files):
+        if not name.endswith('.go') or name.endswith('_test.go'):
+            continue
+        rel = os.path.relpath(os.path.join(root, name), SRC)
+        if not (rel.startswith('cmd/') or rel.startswith('internal/')):
+            continue
+        for i, line in enumerate(open(os.path.join(root, name), encoding='utf-8').read().split('\n')):
+            m = re.search(r'"errorClass", telemetry\.Class\((\w+)\)\)(\.\.\.\))?$', line)
+            if not m:
+                continue
+            tail = m.group(2) or ''
+            new = line[:m.start()] + '"errorClass", telemetry.Class(%s), "error", %s.Error())%s' % (m.group(1), m.group(1), tail)
+            M['S-%s:%d' % (rel, i + 1)] = ('log 줄에 오류의 원문을 더함', [(rel, i + 1, new)], [READING])
+            n += 1
+SITES = n
+
+
+def restore():
+    for _, reps, _ in M.values():
+        for f, _, _ in reps:
+            shutil.copy2(os.path.join(SRC, f), os.path.join(WORK, f))
+
+
+def run(args):
+    cmd = ['mise', 'exec', '--', 'go', 'test', '-count=1', '-p', '1'] + args
+    t = time.time()
+    p = subprocess.run(cmd, cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return ' '.join(cmd), p.returncode, p.stdout, time.time() - t
+
+
+def main():
+    out = open(sys.argv[1], 'a', encoding='utf-8')
+    names = sys.argv[2:] or ['baseline'] + list(M)
+    for name in names:
+        restore()
+        if name == 'baseline':
+            seen = []
+            for _, _, sets in M.values():
+                for args in sets:
+                    if args not in seen:
+                        seen.append(args)
+            for args in seen:
+                cmd, code, text, took = run(args)
+                out.write('=== baseline (변형 없음)\n$ %s\nexit %d (%.0fs)\n%s\n' % (cmd, code, took, text))
+                print('baseline', code, ' '.join(args), flush=True)
+            out.flush()
+            continue
+        what, reps, sets = M[name]
+        for f, a, b in reps:
+            p = os.path.join(WORK, f)
+            s = open(p, encoding='utf-8').read()
+            if isinstance(a, int):  # a line number
+                lines = s.split('\n')
+                lines[a - 1] = b
+                open(p, 'w', encoding='utf-8').write('\n'.join(lines))
+                continue
+            assert s.count(a) == 1, (name, f, a, s.count(a))
+            open(p, 'w', encoding='utf-8').write(s.replace(a, b))
+        for args in sets:
+            cmd, code, text, took = run(args)
+            failed = sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+            built = '[build failed]' not in text and '[setup failed]' not in text
+            if code != 0 and failed and built:
+                verdict = 'KILLED'
+            elif code == 0:
+                verdict = 'SURVIVED'
+            elif not built:
+                verdict = 'DOES-NOT-BUILD'
+            else:
+                verdict = 'NOT-RUN (the run broke)'
+            out.write('=== %s: %s\nfiles: %s\n$ %s\nexit %d (%.0fs)\nverdict: %s\nfailed: %s\n%s\n' % (
+                name, what, ', '.join(sorted({f for f, _, _ in reps})), cmd, code, took, verdict, ' '.join(failed), text))
+            out.flush()
+            print('%-28s %-14s %s' % (name, verdict.split()[0], ' '.join(t for t in failed if '/' not in t)), flush=True)
+    restore()
+    out.close()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--list':
+        for k, v in M.items():
+            print(k, '|', v[0])
+        print('sites', SITES)
+    else:
+        main()

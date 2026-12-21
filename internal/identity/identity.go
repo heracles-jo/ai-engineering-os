@@ -12,6 +12,7 @@
 package identity
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -630,14 +631,27 @@ func (s *Service) SwitchTenant(ctx context.Context, token string, tenantID tenan
 			return err
 		}
 
-		err = tenant.InScope(ctx, tx, old, func(tx pgx.Tx) error {
-			return tenant.Audit(ctx, tx, old, "session.revoked", "session:"+tenant.FormatID(oldID))
-		})
-		if err != nil {
+		// Both audit heads stay locked until commit. Opposite switches must
+		// acquire them in the same order. The old session is already revoked
+		// in this transaction and no new token is returned until it commits.
+		recordRevocation := func() error {
+			return tenant.InScope(ctx, tx, old, func(tx pgx.Tx) error {
+				return tenant.Audit(ctx, tx, old, "session.revoked", "session:"+tenant.FormatID(oldID))
+			})
+		}
+		open := func() error {
+			var err error
+			principal, err = openSessionUntil(ctx, tx, next, newHash, &expiresAt)
 			return err
 		}
-		principal, err = openSessionUntil(ctx, tx, next, newHash, &expiresAt)
-		return err
+		first, second := recordRevocation, open
+		if bytes.Compare(old.TenantID[:], next.TenantID[:]) > 0 {
+			first, second = second, first
+		}
+		if err := first(); err != nil {
+			return err
+		}
+		return second()
 	})
 	switch {
 	case errors.Is(err, ErrUnauthenticated), errors.Is(err, ErrTenantNotFound):

@@ -617,11 +617,13 @@ func TestVerifyPeer(t *testing.T) {
 	alice, bob := f.user("alice"), f.user("bob")
 	org := f.org(alice, "acme")
 	bobOrg := f.join(org, bob, "member")
-	rejected := func(what string, cert *x509.Certificate, reason string) {
+	// The reason is the whole sentence and nothing more: it is what the
+	// gateway's log says of the refusal.
+	rejected := func(what string, cert *x509.Certificate, why reason) {
 		t.Helper()
 		peer, err := f.svc.VerifyPeer(ctx, cert)
-		if !errors.Is(err, ErrCertificateRejected) || !strings.Contains(err.Error(), reason) || peer != (Peer{}) {
-			t.Fatalf("%s: peer = %+v, err = %v; want a rejection saying %q", what, peer, err, reason)
+		if !errors.Is(err, ErrCertificateRejected) || RejectionReason(err) != string(why) || err.Error() != ErrCertificateRejected.Error()+": "+string(why) || peer != (Peer{}) {
+			t.Fatalf("%s: peer = %+v, err = %v; want a rejection saying %q", what, peer, err, why)
 		}
 	}
 	accepted := func(what string, e enrolled) {
@@ -648,19 +650,19 @@ func TestVerifyPeer(t *testing.T) {
 	if revoked.Status != StatusRevoked || revoked.RevokedAt == nil {
 		t.Fatalf("revoked worker = %+v", revoked)
 	}
-	rejected("a revoked worker", laptop.cert, "revoked")
+	rejected("a revoked worker", laptop.cert, reasonRevoked)
 	accepted("the worker that was not revoked", desktop)
 	// A certificate recorded for the Worker after it was revoked. The
 	// database lets a member write that row; the Worker's status refuses it.
 	late := f.record(alice, laptop.ID, newKey(t), Identity{TenantID: alice.TenantID, WorkerID: laptop.ID})
-	rejected("a new certificate of a revoked worker", late, "revoked")
+	rejected("a new certificate of a revoked worker", late, reasonRevoked)
 
 	// One certificate revoked on its own, with its Worker still active.
 	single := f.enroll(alice, "single")
 	if n, err := f.exec(alice, `UPDATE worker_certificates SET revoked_at = now() WHERE fingerprint = $1`, sha256Of(single.cert.Raw)); err != nil || n != 1 {
 		t.Fatalf("revoking one certificate: %d rows, %v", n, err)
 	}
-	rejected("a revoked certificate of an active worker", single.cert, "revoked")
+	rejected("a revoked certificate of an active worker", single.cert, reasonRevoked)
 	accepted("after another worker's certificate was revoked", desktop)
 
 	// Signed by this CA, but never recorded: a stolen CA key alone is not enough.
@@ -668,7 +670,7 @@ func TestVerifyPeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rejected("a certificate that was never recorded", mustParse(t, unrecorded.DER), "registry")
+	rejected("a certificate that was never recorded", mustParse(t, unrecorded.DER), reasonUnknown)
 
 	// Signed by another CA, for a real worker.
 	stranger, err := InitAuthority(filepath.Join(t.TempDir(), "ca"), time.Now())
@@ -679,23 +681,23 @@ func TestVerifyPeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rejected("a certificate of another CA", mustParse(t, forged.DER), "trusted CA")
-	rejected("the CA certificate itself", f.ca.cert, "")
-	rejected("no certificate", nil, "no certificate")
+	rejected("a certificate of another CA", mustParse(t, forged.DER), reasonUntrusted)
+	rejected("the CA certificate itself", f.ca.cert, reasonNoWorker)
+	rejected("no certificate", nil, reasonNone)
 
 	// Recorded, but for another worker than the one it names.
 	misnamed := f.record(alice, desktop.ID, newKey(t), Identity{TenantID: alice.TenantID, WorkerID: single.ID})
-	rejected("a certificate recorded for another worker", misnamed, "does not match")
+	rejected("a certificate recorded for another worker", misnamed, reasonMisnamed)
 	// Recorded for the right Worker, but naming another tenant.
 	elsewhere := f.record(alice, desktop.ID, newKey(t), Identity{TenantID: org.TenantID, WorkerID: desktop.ID})
-	rejected("a certificate that names another tenant", elsewhere, "does not match")
+	rejected("a certificate that names another tenant", elsewhere, reasonMisnamed)
 	accepted("the worker those rows were recorded for", desktop)
 
 	// Past its validity period, by the certificate and by the registry.
 	f.svc.Now = func() time.Time { return time.Now().Add(CertificateLifetime + time.Minute) }
-	rejected("a certificate after its period", desktop.cert, "not valid now")
+	rejected("a certificate after its period", desktop.cert, reasonUntrusted)
 	f.svc.Now = func() time.Time { return time.Now().Add(-time.Hour) }
-	rejected("a certificate before its period", desktop.cert, "not valid now")
+	rejected("a certificate before its period", desktop.cert, reasonUntrusted)
 	f.svc.Now = nil
 	accepted("with the clock back", desktop)
 	old := f.enroll(alice, "old")
@@ -706,7 +708,7 @@ func TestVerifyPeer(t *testing.T) {
 			 WHERE fingerprint = $1`, sha256Of(old.cert.Raw))
 		return err
 	})
-	rejected("a certificate the registry holds as expired", old.cert, "expired")
+	rejected("a certificate the registry holds as expired", old.cert, reasonExpired)
 
 	// The owner is no longer a member, or the tenant or the owner is not active.
 	bobs := f.enroll(bobOrg, "bob's")
@@ -714,7 +716,7 @@ func TestVerifyPeer(t *testing.T) {
 	if err := tenant.RemoveMember(ctx, f.db.App, org, roles, bob.UserID); err != nil {
 		t.Fatal(err)
 	}
-	rejected("the worker of a removed member", bobs.cert, "no longer an active member")
+	rejected("the worker of a removed member", bobs.cert, reasonOwnerGone)
 	// Known limit (ADR-011): removal blocks the Worker without revoking it,
 	// so the same certificate works again if the member is added back.
 	f.join(org, bob, "member")
@@ -722,21 +724,21 @@ func TestVerifyPeer(t *testing.T) {
 	if err := tenant.RemoveMember(ctx, f.db.App, org, roles, bob.UserID); err != nil {
 		t.Fatal(err)
 	}
-	rejected("the worker of a member removed again", bobs.cert, "no longer an active member")
+	rejected("the worker of a member removed again", bobs.cert, reasonOwnerGone)
 
 	shared := f.enroll(org, "shared")
 	accepted("the owner's worker in the organization", shared)
 	if _, err := f.exec(org, `UPDATE tenants SET status = 'suspended' WHERE id = $1`, org.TenantID); err != nil {
 		t.Fatal(err)
 	}
-	rejected("a worker of a suspended tenant", shared.cert, "no longer an active member")
+	rejected("a worker of a suspended tenant", shared.cert, reasonOwnerGone)
 	accepted("a worker of another tenant of the same owner", desktop)
 
 	f.asOwner([]string{"users"}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE users SET status = 'disabled' WHERE id = $1`, alice.UserID)
 		return err
 	})
-	rejected("a worker of a disabled user", desktop.cert, "no longer an active member")
+	rejected("a worker of a disabled user", desktop.cert, reasonOwnerGone)
 
 	// When the check cannot be made the answer is an error, not a pass,
 	// and not a rejection either.
@@ -1016,7 +1018,7 @@ func TestDatabaseGuardsWorkers(t *testing.T) {
 
 	// No table has a column that could hold a private key or a code.
 	want := map[string]string{
-		"workers":                 "created_at,id,name,owner_user_id,revoked_at,revoked_by,status,tenant_id",
+		"workers":                 "created_at,enrollment_trace,id,name,owner_user_id,revoked_at,revoked_by,status,tenant_id",
 		"worker_enrollment_codes": "code_hash,created_at,expires_at,tenant_id,used_at,user_id,worker_id,worker_name",
 		"worker_certificates":     "fingerprint,issued_at,issuer_fingerprint,not_after,not_before,public_key_hash,revoked_at,serial,tenant_id,worker_id",
 	}
@@ -1077,8 +1079,24 @@ func TestDatabaseGuardsWorkers(t *testing.T) {
 		`INSERT INTO workers (tenant_id, id, owner_user_id, name) VALUES ($1, uuidv7(), $2, 'in the owner''s name')`, org.TenantID, alice.UserID)
 	wantSQL(t, "a worker in another member's name", err, denied, "")
 
+	// The reference to the enrollment's trace comes from a setting of the
+	// transaction (ADR-024). One that is no trace reference stops the
+	// insert: nothing else is kept in that column, and the gateway and its
+	// log read it.
+	for _, reference := range []string{"private-fixture", strings.Repeat("a", 32), strings.Repeat("A", 32) + "/" + strings.Repeat("a", 16)} {
+		err = tenant.InScope(ctx, f.db.App, bobOrg, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.enrollment_trace', $1, true)`, reference); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO workers (tenant_id, id, owner_user_id, name) VALUES ($1, uuidv7(), $2, 'traced')`, org.TenantID, bob.UserID)
+			return err
+		})
+		wantSQL(t, "a worker whose trace reference is "+reference, err, checkViolation, "workers_trace_format")
+	}
+
 	// Identity and the certificate record cannot be rewritten or deleted.
 	for what, stmt := range map[string]string{
+		"changing the trace":        `UPDATE workers SET enrollment_trace = ''`,
 		"renaming a worker":         `UPDATE workers SET name = 'other'`,
 		"moving a worker":           `UPDATE workers SET owner_user_id = '` + tenant.FormatID(bob.UserID) + `'`,
 		"deleting a worker":         `DELETE FROM workers`,

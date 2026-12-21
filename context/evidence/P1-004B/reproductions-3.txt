@@ -1,0 +1,52 @@
+## reproductions against cb27984 (a copy made with git archive; the files named repro_* are not in the repository)
+
+$ go test -count=1 -run TestReproM7 -v ./internal/worker/   (M-7: --replace over a worker.json whose worker id is no id)
+    repro_m7_test.go:32: file: old <key id> new <key id> files map[<key id>.crt:-rw------- <key id>.key:-rw------- <key id>.crt:-rw------- <key id>.key:-rw------- worker.json:-rw-------]
+    repro_m7_test.go:32: os: old <key id> new <key id> files map[<key id>.crt:-rw------- <key id>.crt:-rw------- worker.json:-rw-------]
+    repro_m7_test.go:35: old key in keychain: err=<nil> notfound=false
+--- PASS: TestReproM7 (0.13s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	0.835s
+
+$ go test -count=1 -run "TestReproM4|TestReproM6|TestReproP3" -v ./internal/configrepo/
+    repro_r3_test.go:34: 2 .idx files moved out: an upload on the head: class "store.head_missing"
+    repro_r3_test.go:36: 2 .idx files moved out: a rollback: class "store.commit_missing"
+    repro_r3_test.go:38: 2 .idx files moved out: the pack for a Worker: ErrUnknownCommit=true class "internal"
+    repro_r3_test.go:45: put back: the pack for a Worker: <nil>
+    repro_r3_test.go:34: 2 .pack files moved out: an upload on the head: class "store.head_missing"
+    repro_r3_test.go:36: 2 .pack files moved out: a rollback: class "store.commit_missing"
+    repro_r3_test.go:38: 2 .pack files moved out: the pack for a Worker: ErrUnknownCommit=true class "internal"
+    repro_r3_test.go:45: put back: the pack for a Worker: <nil>
+--- PASS: TestReproM4 (1.69s)
+    repro_r3_test.go:56: the runbook's import: exit status 128: fatal: cannot change to 'repos/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002.git': No such file or directory
+--- PASS: TestReproM6 (0.33s)
+    repro_r3_test.go:67: a quiet git, the pack of a commit that is not there: ErrUnknownCommit=true class "internal"
+    repro_r3_test.go:74: a git that warns, the pack of a commit that is not there: ErrUnknownCommit=false class "store.unreadable"
+    repro_r3_test.go:76: a git that warns, the pack of a commit that is there: <nil>
+--- PASS: TestReproP3 (1.17s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	3.583s
+
+$ go test -count=1 -run TestReproL13 -v ./internal/worker/configsync/   (L-13: the fetch and the report both fail)
+    repro_l13_test.go:23: look 1: err=configsync: report: the network is down lines=1
+    repro_l13_test.go:23: look 2: err=configsync: report: the network is down lines=2
+    repro_l13_test.go:23: look 3: err=configsync: report: the network is down lines=3
+    repro_l13_test.go:23: look 4: err=configsync: report: the network is down lines=4
+--- PASS: TestReproL13 (0.32s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	0.906s
+
+## L-11 (a), P-2: internal/gateway/server.go, "open session": say := log.Error; say("open session", "errorClass", telemetry.Class(err), "why", err)
+## L-11 (b): docs/runbooks/RECOVERY.md, a row added to the table of classes: | fs.gone | example | example |
+$ go build ./internal/gateway/ && go test -count=1 -run "TestNoLogCallCarriesAnError|TestTheRunbookNamesEveryClass" -v ./internal/telemetry/
+--- PASS: TestTheRunbookNamesEveryClass (0.00s)
+    logcalls_test.go:233: 22 packages, 67 log calls read
+--- PASS: TestNoLogCallCarriesAnError (1.76s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	2.363s
+
+
+## P-4: isCommit without the check of the id (fullObjectID) and readable without the packs of the quarantine, both removed
+$ go test -tags integration -count=1 -p 1 -timeout 30m ./internal/configrepo/
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	392.000s
+[exit 0]
