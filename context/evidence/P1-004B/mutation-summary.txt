@@ -1,0 +1,204 @@
+# P1-004B 리뷰 수정의 변형 결과 요약 (mutation-output.txt에서 만든 것). 한 줄: 이름 | 뺀 것 | 판정 | 종료 상태 | 명령
+# KILLED: 그 명령이 0이 아닌 상태로 끝났고 실패한 test가 있다. SURVIVED: 0으로 끝났다(그 변형을 잡는 test가 그 명령에 없다). NOT: 변형이 build되지 않았다(고쳐서 다시 돌렸다).
+
+## 1차
+baseline | exit 0 | go test -count=1 -p 1 -tags integration ./internal/audit/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestRolesAndTablesAreHardened ./internal/tenant/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestDatabaseGuardsWorkers ./internal/enrollment/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/telemetry/ ./internal/controlplane/ ./internal/gateway/ ./internal/worker/...
+baseline | exit 0 | go test -count=1 -p 1 ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/gitexec/ ./internal/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/configrepo/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/gateway/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/worker/configsync/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestVerifyPeer|TestRevok|TestSession|TestWorkerConnectsThroughTheGateway ./internal/enrollment/ ./internal/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/worker/
+baseline | exit 0 | go test -count=1 -p 1 ./internal/controlplane/ ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestWorkerConnectsThroughTheGateway ./internal/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestOppositeTenantSwitches ./internal/identity/
+H-tenant | row hash: tenant 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainIsBoundToItsTenant, TestTheHashesAreWhatTheADRSays
+H-id | row hash: id 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows
+H-actor-value | row hash: actor의 값 빼기(있다/없다만 남김) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user
+H-actor | row hash: actor 전체 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away
+H-actor-flag | row hash: actor의 있다/없다 표시 byte 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestTheHashesAreWhatTheADRSays
+H-time | row hash: created_at 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond
+H-action | row hash: action 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed
+H-target | row hash: target 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestACheckpointKeptOutsideShowsWhatTheChainAloneCannot, TestAuditChain, TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left, TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed
+H-M17 | 리뷰어의 M17: actor·created_at·action을 한꺼번에 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange, TestTheHashesAreWhatTheADRSays
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away, TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond
+H-seq | link digest에서 순번 빼기(DB와 Go 양쪽 모두) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestTheHashesAreWhatTheADRSays
+V-seq (M1) | 검증: 순번 검사 `*n != seq` 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap
+V-link (M3) | 검증: link digest 비교 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left, TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed
+V-count (M2a) | 검증: head의 행 수 비교 `count != seq` 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed
+V-head (M2b) | 검증: head digest 비교 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed
+V-M2 | 리뷰어의 M2: head의 행 수와 digest 비교를 둘 다 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone
+V-empty | 검증: 행이 하나도 없으면 실패 `seq == 0` 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/every_record_is_removed_and_the_head_says_there_were_none
+V-nohead | 검증: head가 없으면 실패 → 통과 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/every_record_is_removed,_and_the_links_and_the_head_with_them, TestAuditChainRefusesEveryKindOfChange/the_head_is_removed
+V-unlinked | 검증: link 없는 행을 보지 않음(LEFT JOIN → JOIN) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off
+V-owner (M4) | 검증: 표의 소유자 role인지 확인 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditExportNeedsTheOwnerAndATenant
+G-revoke (M5) | migration: 두 함수의 REVOKE … FROM PUBLIC 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestTheApplicationRoleCannotReachTheChain
+G-rls (M6) | migration: audit_heads·audit_links의 RLS 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestRolesAndTablesAreHardened ./internal/tenant/
+    실패한 test: TestRolesAndTablesAreHardened
+G-when (M22) | migration: 일부 action에는 trigger를 걸지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestEveryRecordThatIsWrittenJoinsTheChain
+G-check (M13) | migration: workers_trace_format CHECK 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestDatabaseGuardsWorkers ./internal/enrollment/
+    실패한 test: TestDatabaseGuardsWorkers
+C-nil (M15) | 명령: ErrIntegrity에 nil을 돌려줌(종료 상태 0) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+    실패한 test: TestAuditCommandOnARealDatabase
+C-code | 명령: 변조의 종료 상태를 따로 두지 않음(3 → 1) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+    실패한 test: TestAuditCommandOnARealDatabase, TestExitCode
+C-exit | main: 오류가 있어도 0으로 끝남 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+    실패한 test: TestAuditCommandOnARealDatabase
+T-text (M9) | Class: 목록에 없는 오류는 원문을 돌려줌 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/ ./internal/controlplane/ ./internal/gateway/ ./internal/worker/
+    실패한 test: TestAFailureIsLoggedByItsClass, TestClass, TestConfigErrors, TestLogsCarryNoCredentials
+T-list | Class: 이름 붙인 원인을 목록과 대조하지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestClass
+T-sqlstate | Class: SQLSTATE의 형식을 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestClass
+T-rpc | Class: gRPC code의 범위를 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestClass
+T-git | gitexec: 실패에 이름을 붙이지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gitexec/ ./internal/controlplane/
+    실패한 test: TestAFailureHasACauseForTheLog, TestAFailureIsLoggedByItsClass
+T-head | configrepo: head가 없다는 원인에 이름을 붙이지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/configrepo/
+    실패한 test: TestAMissingCommitHasACauseForTheLog
+T-commit | configrepo: rollback의 commit이 없다는 원인에 이름을 붙이지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/configrepo/
+    실패한 test: TestAMissingCommitHasACauseForTheLog
+T-scan | configrepo: 검사 실패에 이름을 붙이지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/configrepo/
+    실패한 test: TestAScanThatFailsHasACauseForTheLog
+T-scan-timeout | configrepo: 검사의 시간 초과를 따로 가르지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/configrepo/
+    실패한 test: TestAScanThatFailsHasACauseForTheLog
+L-rest | REST: `request failed` 줄에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/controlplane/
+    실패한 test: TestAFailureIsLoggedByItsClass, TestLogsCarryNoCredentials
+L-gateway-config | gateway: 설정 RPC의 실패 줄에 오류의 원문 | NOT | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+L-apply | Worker: apply.failed의 원인에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+L-undo | Worker: 되돌리기 실패 줄에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+    실패한 test: TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass, TestUndoingPutsBackOnlyWhatTheRecordSays
+L-fetch | Worker: `a revision was not applied`의 분류를 `internal`로 고정 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+L-reason | gateway: 인증서 거절 줄에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+    실패한 test: TestConnectRefusesWhatTheRegistryRefuses
+L-pin | gateway: 인증서 거절 줄에서 pin 빼기 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+    실패한 test: TestConnectRefusesWhatTheRegistryRefuses
+L-rejection | enrollment: 거절을 type 없이 문자열로만 만듦 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestVerifyPeer|TestRevok|TestSession|TestWorkerConnectsThroughTheGateway ./internal/enrollment/ ./internal/controlplane/
+    실패한 test: TestVerifyPeer, TestWorkerConnectsThroughTheGateway
+L-ack (M10) | Worker: ACK의 trace id를 검사 없이 log | KILLED | exit 1 | go test -count=1 -p 1 ./internal/worker/
+    실패한 test: TestTheLogDoesNotRepeatTheGateway
+L-status (M18) | Worker: gateway의 status 문장을 log | KILLED | exit 1 | go test -count=1 -p 1 ./internal/worker/
+    실패한 test: TestTheLogDoesNotRepeatTheGateway
+L-worker-text | Worker: 끊긴 까닭에 오류의 원문 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/worker/
+L-http (M11) | gateway: net/http가 쓴 줄을 그대로 log | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+    실패한 test: TestErrorLog
+L-hello (M20) | gateway: Hello의 값을 log | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+    실패한 test: TestHeartbeatsAreAcknowledged
+L-method (M23) | REST: 요청의 method를 그대로 log | KILLED | exit 1 | go test -count=1 -p 1 ./internal/controlplane/ ./internal/telemetry/
+    실패한 test: TestLogsCarryNoCredentials
+R-root (M21) | trace: 요청이 새 trace를 만들지 않음 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestRequestStartsItsOwnTrace
+R-enroll (M12) | trace: 등록 요청의 trace를 Worker에 남기지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestWorkerConnectsThroughTheGateway ./internal/controlplane/
+    실패한 test: TestWorkerConnectsThroughTheGateway
+X-order (M7) | SwitchTenant: 두 head를 정해진 순서로 잡지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestOppositeTenantSwitches ./internal/identity/
+    실패한 test: TestOppositeTenantSwitches
+
+## 2차
+L-gateway-config | gateway: 설정 RPC의 실패 줄에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/gateway/
+    실패한 test: TestConfigErrors
+L-worker-text | Worker: 끊긴 까닭에 오류의 원문 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/worker/
+    실패한 test: TestALostConnectionIsDescribedWithoutItsText
+S-main.go:564 | log 줄 `worker sessions were left open`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./cmd/controlplane/
+S-events.go:230 | log 줄 `event stream ended`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/controlplane/
+S-events.go:350 | log 줄 `event stream ended`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/controlplane/
+S-events.go:378 | log 줄 `event stream ended`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/controlplane/
+S-router.go:186 | log 줄 `not ready`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/controlplane/
+S-config.go:194 | log 줄 `configuration is not followed`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/worker/
+S-server.go:320 | log 줄 `open session`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/gateway/
+S-server.go:328 | log 줄 `close session`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/gateway/
+S-server.go:386 | log 줄 `heartbeat`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/gateway/
+S-server.go:430 | log 줄 `verify certificate`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 ./internal/gateway/
+S-hub.go:145 | log 줄 `the event listener lost its connection`에 오류의 원문을 더함 | SURVIVED | exit 0 | go test -count=1 -p 1 -tags integration ./internal/events/
+
+## 3차
+V-digests | 검증: digest 비교를 모두 빼기(link와 head. 순번과 행 수 검사는 남김) | NOT | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+V-numbers | 검증: 순번과 행 수 검사를 모두 빼기(digest 비교는 남김) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap, TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed
+V-all | 검증: 순번·행 수·digest 비교를 모두 빼기 | NOT | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+S-main.go:564 | log 줄 `worker sessions were left open`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-events.go:230 | log 줄 `event stream ended`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-events.go:350 | log 줄 `event stream ended`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-events.go:378 | log 줄 `event stream ended`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-router.go:186 | log 줄 `not ready`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-config.go:194 | log 줄 `configuration is not followed`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-server.go:320 | log 줄 `open session`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-server.go:328 | log 줄 `close session`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-server.go:386 | log 줄 `heartbeat`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-server.go:430 | log 줄 `verify certificate`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-hub.go:145 | log 줄 `the event listener lost its connection`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-service.go:342 | log 줄 `a refused configuration upload was not audited`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-service.go:506 | log 줄 `the repository's branch was not moved to the new revision`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-sync.go:290 | log 줄 `configuration was not followed this time`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-sync.go:329 | log 줄 `a scope was not followed this time`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-sync.go:501 | log 줄 `files of the revision could not be written`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-sync.go:526 | log 줄 `changes were not published this time`에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+V-digests | 검증: digest 비교를 모두 빼기(link와 head. 순번과 행 수 검사는 남김) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChain, TestAuditChainIsBoundToItsTenant, TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left, TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away, TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows, TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond, TestAuditChainRefusesEveryKindOfChange/two_records_change_places
+V-all | 검증: 순번·행 수·digest 비교를 모두 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChain, TestAuditChainIsBoundToItsTenant, TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link, TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left, TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap, TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away, TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows, TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone, TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond, TestAuditChainRefusesEveryKindOfChange/two_records_change_places
+V-unlinked+all | 검증: link 없는 행을 보지 않고, 순번·행 수·digest 비교도 모두 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -tags integration ./internal/audit/
+    실패한 test: TestAuditChain, TestAuditChainIsBoundToItsTenant, TestAuditChainRefusesEveryKindOfChange
+    실패한 subtest: TestAuditChainRefusesEveryKindOfChange/a_link_in_the_middle_is_removed, TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link, TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left, TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off, TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap, TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user, TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away, TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed, TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed, TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows, TestAuditChainRefusesEveryKindOfChange/the_last_link_is_removed, TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone, TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed, TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond, TestAuditChainRefusesEveryKindOfChange/two_records_change_places

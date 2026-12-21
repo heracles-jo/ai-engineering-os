@@ -1,0 +1,1122 @@
+##### 1차: 변형 없는 기준 실행(명령 16개)과 변형 52개
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 0 (10s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	9.006s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestRolesAndTablesAreHardened ./internal/tenant/
+exit 0 (3s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.883s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestDatabaseGuardsWorkers ./internal/enrollment/
+exit 0 (3s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.580s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+exit 0 (11s)
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	7.801s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/ ./internal/controlplane/ ./internal/gateway/ ./internal/worker/...
+exit 0 (322s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.716s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.586s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.762s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	28.720s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	264.975s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 0 (4s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.564s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/gitexec/ ./internal/controlplane/
+exit 0 (11s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.568s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.385s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/configrepo/
+exit 0 (107s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	105.294s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 0 (10s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.304s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 0 (9s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.550s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/configsync/
+exit 0 (178s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	176.835s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestVerifyPeer|TestRevok|TestSession|TestWorkerConnectsThroughTheGateway ./internal/enrollment/ ./internal/controlplane/
+exit 0 (9s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.417s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	2.919s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 0 (19s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	18.086s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/ ./internal/telemetry/
+exit 0 (9s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.105s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.608s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestWorkerConnectsThroughTheGateway ./internal/controlplane/
+exit 0 (16s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	12.946s
+
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestOppositeTenantSwitches ./internal/identity/
+exit 0 (8s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	4.629s
+
+=== H-tenant: row hash: tenant 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (7s)
+verdict: KILLED
+failed: TestAuditChainIsBoundToItsTenant TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainIsBoundToItsTenant (0.35s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.27s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	5.862s
+FAIL
+
+=== H-id: row hash: id 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.15s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows (0.03s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.39s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	6.665s
+FAIL
+
+=== H-actor-value: row hash: actor의 값 빼기(있다/없다만 남김)
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (15s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (3.94s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.05s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (1.56s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	13.396s
+FAIL
+
+=== H-actor: row hash: actor 전체 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.75s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away (0.04s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.04s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.32s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	6.515s
+FAIL
+
+=== H-actor-flag: row hash: actor의 있다/없다 표시 byte 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (9s)
+verdict: KILLED
+failed: TestTheHashesAreWhatTheADRSays
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.84s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	8.233s
+FAIL
+
+=== H-time: row hash: created_at 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (12s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (2.06s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond (0.24s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.47s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	9.839s
+FAIL
+
+=== H-action: row hash: action 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (11s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.76s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed (0.05s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (1.56s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	10.101s
+FAIL
+
+=== H-target: row hash: target 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (14s)
+verdict: KILLED
+failed: TestACheckpointKeptOutsideShowsWhatTheChainAloneCannot TestAuditChain TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChain (0.50s)
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.87s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed (0.04s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left (0.22s)
+--- FAIL: TestACheckpointKeptOutsideShowsWhatTheChainAloneCannot (2.99s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.84s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	12.362s
+FAIL
+
+=== H-M17: 리뷰어의 M17: actor·created_at·action을 한꺼번에 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond TestTheHashesAreWhatTheADRSays
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (2.26s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed (0.06s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond (0.05s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away (0.06s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.05s)
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.41s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	8.155s
+FAIL
+
+=== H-seq: link digest에서 순번 빼기(DB와 Go 양쪽 모두)
+files: db/migrations/00011_audit_chain.sql, internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (10s)
+verdict: KILLED
+failed: TestTheHashesAreWhatTheADRSays
+--- FAIL: TestTheHashesAreWhatTheADRSays (0.51s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	8.320s
+FAIL
+
+=== V-seq (M1): 검증: 순번 검사 `*n != seq` 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (16s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (5.07s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap (0.06s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	14.255s
+FAIL
+
+=== V-link (M3): 검증: link digest 비교 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (12s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.90s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed (0.06s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	10.177s
+FAIL
+
+=== V-count (M2a): 검증: head의 행 수 비교 `count != seq` 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (14s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (2.42s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed (0.06s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	11.734s
+FAIL
+
+=== V-head (M2b): 검증: head digest 비교 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (13s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (4.53s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed (0.09s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	10.223s
+FAIL
+
+=== V-M2: 리뷰어의 M2: head의 행 수와 digest 비교를 둘 다 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.57s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone (0.04s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed (0.03s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	8.323s
+FAIL
+
+=== V-empty: 검증: 행이 하나도 없으면 실패 `seq == 0` 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (9s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/every_record_is_removed_and_the_head_says_there_were_none
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.86s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/every_record_is_removed_and_the_head_says_there_were_none (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	7.073s
+FAIL
+
+=== V-nohead: 검증: head가 없으면 실패 → 통과
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (13s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/every_record_is_removed,_and_the_links_and_the_head_with_them TestAuditChainRefusesEveryKindOfChange/the_head_is_removed
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (4.17s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/every_record_is_removed,_and_the_links_and_the_head_with_them (0.12s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_head_is_removed (0.03s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	11.430s
+FAIL
+
+=== V-unlinked: 검증: link 없는 행을 보지 않음(LEFT JOIN → JOIN)
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (1.40s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off (0.05s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	6.715s
+FAIL
+
+=== V-owner (M4): 검증: 표의 소유자 role인지 확인 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAuditExportNeedsTheOwnerAndATenant
+--- FAIL: TestAuditExportNeedsTheOwnerAndATenant (0.53s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	6.954s
+FAIL
+
+=== G-revoke (M5): migration: 두 함수의 REVOKE … FROM PUBLIC 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (46s)
+verdict: KILLED
+failed: TestTheApplicationRoleCannotReachTheChain
+--- FAIL: TestTheApplicationRoleCannotReachTheChain (5.02s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	44.026s
+FAIL
+
+=== G-rls (M6): migration: audit_heads·audit_links의 RLS 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestRolesAndTablesAreHardened ./internal/tenant/
+exit 1 (9s)
+verdict: KILLED
+failed: TestRolesAndTablesAreHardened
+--- FAIL: TestRolesAndTablesAreHardened (0.09s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/tenant	3.310s
+FAIL
+
+=== G-when (M22): migration: 일부 action에는 trigger를 걸지 않음
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (46s)
+verdict: KILLED
+failed: TestEveryRecordThatIsWrittenJoinsTheChain
+--- FAIL: TestEveryRecordThatIsWrittenJoinsTheChain (3.01s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	42.188s
+FAIL
+
+=== G-check (M13): migration: workers_trace_format CHECK 빼기
+files: db/migrations/00011_audit_chain.sql
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestDatabaseGuardsWorkers ./internal/enrollment/
+exit 1 (10s)
+verdict: KILLED
+failed: TestDatabaseGuardsWorkers
+--- FAIL: TestDatabaseGuardsWorkers (3.83s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.562s
+FAIL
+
+=== C-nil (M15): 명령: ErrIntegrity에 nil을 돌려줌(종료 상태 0)
+files: cmd/controlplane/audit.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+exit 1 (12s)
+verdict: KILLED
+failed: TestAuditCommandOnARealDatabase
+--- FAIL: TestAuditCommandOnARealDatabase (4.16s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	6.253s
+FAIL
+
+=== C-code: 명령: 변조의 종료 상태를 따로 두지 않음(3 → 1)
+files: cmd/controlplane/audit.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+exit 1 (17s)
+verdict: KILLED
+failed: TestAuditCommandOnARealDatabase TestExitCode
+--- FAIL: TestAuditCommandOnARealDatabase (10.24s)
+--- FAIL: TestExitCode (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	13.047s
+FAIL
+
+=== C-exit: main: 오류가 있어도 0으로 끝남
+files: cmd/controlplane/main.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./cmd/controlplane/
+exit 1 (14s)
+verdict: KILLED
+failed: TestAuditCommandOnARealDatabase
+--- FAIL: TestAuditCommandOnARealDatabase (7.41s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	9.740s
+FAIL
+
+=== T-text (M9): Class: 목록에 없는 오류는 원문을 돌려줌
+files: internal/telemetry/class.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/ ./internal/controlplane/ ./internal/gateway/ ./internal/worker/
+exit 1 (55s)
+verdict: KILLED
+failed: TestAFailureIsLoggedByItsClass TestClass TestConfigErrors TestLogsCarryNoCredentials
+--- FAIL: TestClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.568s
+--- FAIL: TestLogsCarryNoCredentials (0.00s)
+--- FAIL: TestAFailureIsLoggedByItsClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.564s
+--- FAIL: TestConfigErrors (0.13s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.798s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	27.008s
+FAIL
+
+=== T-list: Class: 이름 붙인 원인을 목록과 대조하지 않음
+files: internal/telemetry/class.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (5s)
+verdict: KILLED
+failed: TestClass
+--- FAIL: TestClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.583s
+FAIL
+
+=== T-sqlstate: Class: SQLSTATE의 형식을 보지 않음
+files: internal/telemetry/class.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestClass
+--- FAIL: TestClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.558s
+FAIL
+
+=== T-rpc: Class: gRPC code의 범위를 보지 않음
+files: internal/telemetry/class.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestClass
+--- FAIL: TestClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.557s
+FAIL
+
+=== T-git: gitexec: 실패에 이름을 붙이지 않음
+files: internal/gitexec/gitexec.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gitexec/ ./internal/controlplane/
+exit 1 (14s)
+verdict: KILLED
+failed: TestAFailureHasACauseForTheLog TestAFailureIsLoggedByItsClass
+--- FAIL: TestAFailureHasACauseForTheLog (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gitexec	1.022s
+--- FAIL: TestAFailureIsLoggedByItsClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.446s
+FAIL
+
+=== T-head: configrepo: head가 없다는 원인에 이름을 붙이지 않음
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 ./internal/configrepo/
+exit 1 (165s)
+verdict: KILLED
+failed: TestAMissingCommitHasACauseForTheLog
+--- FAIL: TestAMissingCommitHasACauseForTheLog (1.14s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	150.350s
+FAIL
+
+=== T-commit: configrepo: rollback의 commit이 없다는 원인에 이름을 붙이지 않음
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 ./internal/configrepo/
+exit 1 (149s)
+verdict: KILLED
+failed: TestAMissingCommitHasACauseForTheLog
+--- FAIL: TestAMissingCommitHasACauseForTheLog (0.57s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	143.404s
+FAIL
+
+=== T-scan: configrepo: 검사 실패에 이름을 붙이지 않음
+files: internal/configrepo/scan.go
+$ mise exec -- go test -count=1 -p 1 ./internal/configrepo/
+exit 1 (101s)
+verdict: KILLED
+failed: TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (0.82s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	97.850s
+FAIL
+
+=== T-scan-timeout: configrepo: 검사의 시간 초과를 따로 가르지 않음
+files: internal/configrepo/scan.go
+$ mise exec -- go test -count=1 -p 1 ./internal/configrepo/
+exit 1 (124s)
+verdict: KILLED
+failed: TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (4.92s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	120.009s
+FAIL
+
+=== L-rest: REST: `request failed` 줄에 오류의 원문
+files: internal/controlplane/auth.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAFailureIsLoggedByItsClass TestLogsCarryNoCredentials
+--- FAIL: TestLogsCarryNoCredentials (0.00s)
+--- FAIL: TestAFailureIsLoggedByItsClass (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.924s
+FAIL
+
+=== L-gateway-config: gateway: 설정 RPC의 실패 줄에 오류의 원문
+files: internal/gateway/config.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (1s)
+verdict: NOT RUN (the mutant did not build or the run broke)
+failed:
+# github.com/heracles-jo/ai-engineering-os/internal/gateway [github.com/heracles-jo/ai-engineering-os/internal/gateway.test]
+internal/gateway/config.go:22:2: "github.com/heracles-jo/ai-engineering-os/internal/telemetry" imported and not used
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway [build failed]
+FAIL
+
+=== L-apply: Worker: apply.failed의 원인에 오류의 원문
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+exit 1 (6s)
+verdict: KILLED
+failed: TestAFetchThatFailsIsTriedAgain
+--- FAIL: TestAFetchThatFailsIsTriedAgain (0.51s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	4.368s
+FAIL
+
+=== L-undo: Worker: 되돌리기 실패 줄에 오류의 원문
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+exit 1 (6s)
+verdict: KILLED
+failed: TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass TestUndoingPutsBackOnlyWhatTheRecordSays
+--- FAIL: TestUndoingPutsBackOnlyWhatTheRecordSays (1.19s)
+--- FAIL: TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass (1.13s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	3.681s
+FAIL
+
+=== L-fetch: Worker: `a revision was not applied`의 분류를 `internal`로 고정
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain|TestUndoingPutsBackOnlyWhatTheRecordSays|TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass|TestTraceBoundary ./internal/worker/configsync/
+exit 1 (7s)
+verdict: KILLED
+failed: TestAFetchThatFailsIsTriedAgain
+--- FAIL: TestAFetchThatFailsIsTriedAgain (0.38s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	4.917s
+FAIL
+
+=== L-reason: gateway: 인증서 거절 줄에 오류의 원문
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (9s)
+verdict: KILLED
+failed: TestConnectRefusesWhatTheRegistryRefuses
+--- FAIL: TestConnectRefusesWhatTheRegistryRefuses (0.02s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.305s
+FAIL
+
+=== L-pin: gateway: 인증서 거절 줄에서 pin 빼기
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (10s)
+verdict: KILLED
+failed: TestConnectRefusesWhatTheRegistryRefuses
+--- FAIL: TestConnectRefusesWhatTheRegistryRefuses (0.02s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.649s
+FAIL
+
+=== L-rejection: enrollment: 거절을 type 없이 문자열로만 만듦
+files: internal/enrollment/enrollment.go
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestVerifyPeer|TestRevok|TestSession|TestWorkerConnectsThroughTheGateway ./internal/enrollment/ ./internal/controlplane/
+exit 1 (17s)
+verdict: KILLED
+failed: TestVerifyPeer TestWorkerConnectsThroughTheGateway
+--- FAIL: TestVerifyPeer (1.01s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	7.113s
+--- FAIL: TestWorkerConnectsThroughTheGateway (4.12s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	4.920s
+FAIL
+
+=== L-ack (M10): Worker: ACK의 trace id를 검사 없이 log
+files: internal/worker/client.go
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 1 (27s)
+verdict: KILLED
+failed: TestTheLogDoesNotRepeatTheGateway
+--- FAIL: TestTheLogDoesNotRepeatTheGateway (0.11s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	24.319s
+FAIL
+
+=== L-status (M18): Worker: gateway의 status 문장을 log
+files: internal/worker/client.go
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 1 (29s)
+verdict: KILLED
+failed: TestTheLogDoesNotRepeatTheGateway
+--- FAIL: TestTheLogDoesNotRepeatTheGateway (0.11s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	25.112s
+FAIL
+
+=== L-worker-text: Worker: 끊긴 까닭에 오류의 원문
+files: internal/worker/client.go
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 0 (27s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	23.690s
+
+=== L-http (M11): gateway: net/http가 쓴 줄을 그대로 log
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (10s)
+verdict: KILLED
+failed: TestErrorLog
+--- FAIL: TestErrorLog (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.946s
+FAIL
+
+=== L-hello (M20): gateway: Hello의 값을 log
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (7s)
+verdict: KILLED
+failed: TestHeartbeatsAreAcknowledged
+--- FAIL: TestHeartbeatsAreAcknowledged (0.01s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.690s
+FAIL
+
+=== L-method (M23): REST: 요청의 method를 그대로 log
+files: internal/controlplane/auth.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/ ./internal/telemetry/
+exit 1 (11s)
+verdict: KILLED
+failed: TestLogsCarryNoCredentials
+--- FAIL: TestLogsCarryNoCredentials (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.089s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.565s
+FAIL
+
+=== R-root (M21): trace: 요청이 새 trace를 만들지 않음
+files: internal/telemetry/trace.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestRequestStartsItsOwnTrace
+--- FAIL: TestRequestStartsItsOwnTrace (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.573s
+FAIL
+
+=== R-enroll (M12): trace: 등록 요청의 trace를 Worker에 남기지 않음
+files: internal/enrollment/enrollment.go
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestWorkerConnectsThroughTheGateway ./internal/controlplane/
+exit 1 (11s)
+verdict: KILLED
+failed: TestWorkerConnectsThroughTheGateway
+--- FAIL: TestWorkerConnectsThroughTheGateway (4.95s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	5.815s
+FAIL
+
+=== X-order (M7): SwitchTenant: 두 head를 정해진 순서로 잡지 않음
+files: internal/identity/identity.go
+$ mise exec -- go test -count=1 -p 1 -tags integration -run TestOppositeTenantSwitches ./internal/identity/
+exit 1 (4s)
+verdict: KILLED
+failed: TestOppositeTenantSwitches
+--- FAIL: TestOppositeTenantSwitches (1.70s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/identity	2.705s
+FAIL
+
+##### 2차: 1차에서 build되지 않은 변형과 살아남은 변형을 다시, 그리고 class만 남기는 나머지 log 호출 17곳 가운데 11곳(그 package의 test로. 나머지 6곳은 기계가 느려 멈췄다)
+=== L-gateway-config: gateway: 설정 RPC의 실패 줄에 오류의 원문
+files: internal/gateway/config.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 1 (10s)
+verdict: KILLED
+failed: TestConfigErrors
+--- FAIL: TestConfigErrors (0.15s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.428s
+FAIL
+
+=== L-worker-text: Worker: 끊긴 까닭에 오류의 원문
+files: internal/worker/client.go
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 1 (29s)
+verdict: KILLED
+failed: TestALostConnectionIsDescribedWithoutItsText
+--- FAIL: TestALostConnectionIsDescribedWithoutItsText (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	26.470s
+FAIL
+
+=== S-main.go:564: log 줄 `worker sessions were left open`에 오류의 원문을 더함
+files: cmd/controlplane/main.go
+$ mise exec -- go test -count=1 -p 1 ./cmd/controlplane/
+exit 0 (9s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.569s
+
+=== S-events.go:230: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 0 (12s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	8.273s
+
+=== S-events.go:350: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 0 (11s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.868s
+
+=== S-events.go:378: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 0 (9s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.347s
+
+=== S-router.go:186: log 줄 `not ready`에 오류의 원문을 더함
+files: internal/controlplane/router.go
+$ mise exec -- go test -count=1 -p 1 ./internal/controlplane/
+exit 0 (11s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.279s
+
+=== S-config.go:194: log 줄 `configuration is not followed`에 오류의 원문을 더함
+files: internal/worker/config.go
+$ mise exec -- go test -count=1 -p 1 ./internal/worker/
+exit 0 (24s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	21.054s
+
+=== S-server.go:320: log 줄 `open session`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 0 (11s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.744s
+
+=== S-server.go:328: log 줄 `close session`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 0 (9s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.557s
+
+=== S-server.go:386: log 줄 `heartbeat`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 0 (9s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.129s
+
+=== S-server.go:430: log 줄 `verify certificate`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/gateway/
+exit 0 (9s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.331s
+
+=== S-hub.go:145: log 줄 `the event listener lost its connection`에 오류의 원문을 더함
+files: internal/events/hub.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/events/
+exit 0 (58s)
+verdict: SURVIVED
+failed:
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	54.620s
+
+##### 3차: 검증 조건을 묶어 뺀 변형 넷과, log 호출 17곳을 source를 읽는 test(TestNoLogCallCarriesAnError)로
+=== V-digests: 검증: digest 비교를 모두 빼기(link와 head. 순번과 행 수 검사는 남김)
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (2s)
+verdict: NOT RUN (the mutant did not build or the run broke)
+failed:
+# github.com/heracles-jo/ai-engineering-os/internal/audit [github.com/heracles-jo/ai-engineering-os/internal/audit.test]
+internal/audit/export.go:6:2: "bytes" imported and not used
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit [build failed]
+FAIL
+
+=== V-numbers: 검증: 순번과 행 수 검사를 모두 빼기(digest 비교는 남김)
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (49s)
+verdict: KILLED
+failed: TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (21.41s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed (0.42s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap (0.99s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	47.915s
+FAIL
+
+=== V-all: 검증: 순번·행 수·digest 비교를 모두 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (3s)
+verdict: NOT RUN (the mutant did not build or the run broke)
+failed:
+# github.com/heracles-jo/ai-engineering-os/internal/audit [github.com/heracles-jo/ai-engineering-os/internal/audit.test]
+internal/audit/export.go:6:2: "bytes" imported and not used
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit [build failed]
+FAIL
+
+=== S-main.go:564: log 줄 `worker sessions were left open`에 오류의 원문을 더함
+files: cmd/controlplane/main.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.32s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.918s
+FAIL
+
+=== S-events.go:230: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.462s
+FAIL
+
+=== S-events.go:350: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.12s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.555s
+FAIL
+
+=== S-events.go:378: log 줄 `event stream ended`에 오류의 원문을 더함
+files: internal/controlplane/events.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (5s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.493s
+FAIL
+
+=== S-router.go:186: log 줄 `not ready`에 오류의 원문을 더함
+files: internal/controlplane/router.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.07s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.921s
+FAIL
+
+=== S-config.go:194: log 줄 `configuration is not followed`에 오류의 원문을 더함
+files: internal/worker/config.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.05s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.682s
+FAIL
+
+=== S-server.go:320: log 줄 `open session`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (4s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.08s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.558s
+FAIL
+
+=== S-server.go:328: log 줄 `close session`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.786s
+FAIL
+
+=== S-server.go:386: log 줄 `heartbeat`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.03s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.478s
+FAIL
+
+=== S-server.go:430: log 줄 `verify certificate`에 오류의 원문을 더함
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.681s
+FAIL
+
+=== S-hub.go:145: log 줄 `the event listener lost its connection`에 오류의 원문을 더함
+files: internal/events/hub.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.03s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.444s
+FAIL
+
+=== S-service.go:342: log 줄 `a refused configuration upload was not audited`에 오류의 원문을 더함
+files: internal/configrepo/service.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.07s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.840s
+FAIL
+
+=== S-service.go:506: log 줄 `the repository's branch was not moved to the new revision`에 오류의 원문을 더함
+files: internal/configrepo/service.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.09s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.760s
+FAIL
+
+=== S-sync.go:290: log 줄 `configuration was not followed this time`에 오류의 원문을 더함
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.04s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.445s
+FAIL
+
+=== S-sync.go:329: log 줄 `a scope was not followed this time`에 오류의 원문을 더함
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.06s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.519s
+FAIL
+
+=== S-sync.go:501: log 줄 `files of the revision could not be written`에 오류의 원문을 더함
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.03s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.422s
+FAIL
+
+=== S-sync.go:526: log 줄 `changes were not published this time`에 오류의 원문을 더함
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (0.02s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.418s
+FAIL
+
+=== V-digests: 검증: digest 비교를 모두 빼기(link와 head. 순번과 행 수 검사는 남김)
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (52s)
+verdict: KILLED
+failed: TestAuditChain TestAuditChainIsBoundToItsTenant TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond TestAuditChainRefusesEveryKindOfChange/two_records_change_places
+--- FAIL: TestAuditChain (8.73s)
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (12.50s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed (0.45s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed (0.23s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond (0.26s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away (0.34s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.47s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows (0.73s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/two_records_change_places (0.39s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed (0.44s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed (0.40s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left (0.32s)
+--- FAIL: TestAuditChainIsBoundToItsTenant (3.61s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	46.356s
+FAIL
+
+=== V-all: 검증: 순번·행 수·digest 비교를 모두 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (38s)
+verdict: KILLED
+failed: TestAuditChain TestAuditChainIsBoundToItsTenant TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond TestAuditChainRefusesEveryKindOfChange/two_records_change_places
+--- FAIL: TestAuditChain (1.33s)
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (16.16s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed (1.34s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed (1.32s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond (0.77s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away (0.51s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.64s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows (0.47s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link (0.62s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone (0.57s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/two_records_change_places (1.06s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed (0.10s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed (0.10s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed (0.20s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left (0.17s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap (0.23s)
+--- FAIL: TestAuditChainIsBoundToItsTenant (3.65s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	36.438s
+FAIL
+
+=== V-unlinked+all: 검증: link 없는 행을 보지 않고, 순번·행 수·digest 비교도 모두 빼기
+files: internal/audit/export.go
+$ mise exec -- go test -count=1 -p 1 -tags integration ./internal/audit/
+exit 1 (36s)
+verdict: KILLED
+failed: TestAuditChain TestAuditChainIsBoundToItsTenant TestAuditChainRefusesEveryKindOfChange TestAuditChainRefusesEveryKindOfChange/a_link_in_the_middle_is_removed TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows TestAuditChainRefusesEveryKindOfChange/the_last_link_is_removed TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond TestAuditChainRefusesEveryKindOfChange/two_records_change_places
+--- FAIL: TestAuditChain (9.44s)
+--- FAIL: TestAuditChainRefusesEveryKindOfChange (9.77s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_target_of_a_record_is_changed (0.51s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_action_of_a_record_is_changed (0.41s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_time_of_a_record_is_moved_by_a_microsecond (0.62s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_is_taken_away (0.33s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_actor_of_a_record_becomes_another_user (0.80s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_id_of_a_record_is_changed_and_its_link_follows (0.42s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_in_the_middle_is_removed_with_its_link (0.85s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_last_record_is_removed_with_its_link_and_the_head_is_left_alone (0.58s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/two_records_change_places (0.64s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_put_in_with_the_trigger_off (0.19s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_link_in_the_middle_is_removed (0.11s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_last_link_is_removed (0.08s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_a_link_is_changed (0.26s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_digest_of_the_head_is_changed (0.17s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/the_count_of_the_head_is_changed (0.28s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_changed_and_the_head_is_made_to_match,_the_links_left (0.19s)
+    --- FAIL: TestAuditChainRefusesEveryKindOfChange/a_record_is_removed_and_every_digest_is_made_to_match,_the_numbers_left_with_a_gap (0.23s)
+--- FAIL: TestAuditChainIsBoundToItsTenant (1.27s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/audit	32.387s
+FAIL
