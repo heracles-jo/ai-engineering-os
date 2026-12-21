@@ -617,3 +617,108 @@ worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `df140e7`에서 돌렸다(
 | B-L23 | Codex 7b | 00011 되돌리기 test가 `goose down`이 여러 번인 것을 허용한다 |
 | R8-1 | Claude 8 | 짝 있는 `.pack` 옆의 `.idx`가 FIFO면 git이 기한까지 기다리고 분류가 시간 초과다 → ADR-024 한계 26 |
 | Q-3 | Claude 8(앞 round들) | context 문서 셋이 낡았다 → 이 복구 branch에서 main 기준으로 다시 썼다(reviewer가 닫을 일이다) |
+
+## main 위로 옮기기 · 2026-12-22
+
+`agent/P1-004B-1`은 squash 전의 P1-004D/P1-004E branch(`9007a00`) 위에 쌓여 있어서, main(`origin/main` = `c6d7813`: P1-004D #23, P1-004E #29, P1-002B #28이 squash로 들어가 있다)과 그냥 합치면 다른 task의 옛 내용까지 충돌한다. 그래서 이 task의 변경(`9007a00..076edb9`, 스물세 commit)만 main 위로 옮긴 복구 branch `agent/P1-004B-2`(worktree `.claude/worktrees/P1-004B-2`)를 만들었다. 리뷰받은 head인 `agent/P1-004B-1`(`076edb9`)은 그대로 둔다.
+
+### 방법
+
+1. `git fetch origin` 뒤 `git worktree add -b agent/P1-004B-2 <path> origin/main`(`c6d7813`).
+2. `git commit-tree '076edb9^{tree}' -p 9007a00`으로 이 task의 변경 전부를 담은 commit `79eb0c6`을 만들고 `git cherry-pick -n 79eb0c6`: `9007a00`을 base로 한 3-way 한 번이다. rebase·force·`reset --hard`·`git clean`·파일 통째로 한쪽 고르기는 쓰지 않았다.
+3. commit 넷:
+
+| commit | 무엇 |
+|---|---|
+| `9f770e1` | 옮긴 것과 충돌 해소. **이 commit에서는 `TestNoLogCallCarriesAnError`가 실패한다**(아래 "옮기고 생긴 의미의 충돌") |
+| `9c3226d` | main에 그 뒤 들어온 log 줄 셋을 이 task의 규칙에 맞춘다(ADR-024 결정 35) |
+| `12ee70c` | context 문서 셋을 main 기준으로 다시 쓰고, 제안 task 셋(P1-004F·G·H)과 열린 low, ADR-024 한계 26(R8-1) |
+| 이 commit | 이 절과 검증 출력 |
+
+### 충돌 여섯과 해소
+
+`git merge-tree --write-tree --name-only --merge-base=9007a00 origin/main 076edb9`가 예측한 여섯 파일 그대로였다. 모두 양쪽이 같은 자리에 무엇을 **더한** 것이었고, 양쪽을 다 살렸다. git의 충돌 hunk가 함수 중간을 자른 곳(양쪽의 끝 `}`를 공통으로 묶었다)은 한쪽을 고르지 않고 손으로 다시 짰다.
+
+| 파일 | main 쪽 | 이 task 쪽 | 해소 |
+|---|---|---|---|
+| `cmd/controlplane/main_test.go` | P1-002B의 git version test와 helper(`io`·`strconv` 등의 import) | `TestAuditRejectsInvalidArguments`, `TestExitCode`, import `fmt`·`internal/audit` | main의 것에 이 task의 import와 두 함수(파일 끝) |
+| `internal/configrepo/hardening_test.go` | import `internal/gitexec` | `TestIsCommit`의 경우 넷, `TestIsCommitInAQuarantineThatCannotBeRead`, import `internal/telemetry` | 둘 다 |
+| `internal/controlplane/config_test.go` | `expecting`, `TestRollbackExpectsTheSessionsUser`, `TestRevisionFiles` 등 | import 여섯, `sqlFailure`, `TestAFailureIsLoggedByItsClass` | main의 것에 이 task의 import와 함수(파일 끝) |
+| `docs/runbooks/RECOVERY.md` | gitleaks 항목의 수정, git version 항목 둘(ADR-028) | "올리기가 503이다"를 다시 씀(main은 그 항목을 바꾸지 않았다) | main의 세 항목, 이 task의 "올리기가 503이다" |
+| `docs/security/THREAT_MODEL.md` | 열린 위험 58번 | P1-004B 절 | 58번 뒤에 P1-004B 절 |
+| `context/PROJECT_STATUS.md` | P1-002B의 이력 줄 | P1-004B의 이력 줄 | 첫 commit에서는 둘 다. `12ee70c`에서 main의 것에 P1-004B 한 줄로 다시 썼다 |
+
+확인: 앞의 네 파일마다 "main → 결과"의 바뀐 줄과 "`9007a00` → `076edb9`"의 바뀐 줄을 견줬다. 다른 것은 main에 이미 있던 import(`errors`, `fmt`)와 import 묶음의 빈 줄 하나뿐이다.
+
+### 자동 병합된 것과 손본 곳
+
+이 task와 main이 둘 다 바꾼 파일은 열둘이다(위 여섯과 `cmd/controlplane/main.go`, `internal/configrepo/service.go`, `internal/configrepo/store.go`, `internal/controlplane/auth.go`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`). 자동으로 합쳐진 여섯은 hunk가 겹치지 않았고 바뀐 줄이 원래 변경과 같다. 뜻으로 본 것:
+
+- `db/migrations`: main은 00010까지이고 이 task는 00011 하나를 더한다. 번호가 겹치지 않는다.
+- ADR 번호: main에 ADR-028이 있고 이 task는 ADR-024다. 겹치지 않는다.
+- `go.mod`·`go.sum`: main은 바꾸지 않았다. 이 task의 OpenTelemetry 줄이 그대로 들어간다.
+- `api/openapi/openapi.yaml`, `web/`: 이 task는 바꾸지 않는다. `make contract-breaking`이 "No changes detected"다.
+- `docs/TRACEABILITY.csv`: 이 task의 한 줄 변경이 그대로 들어간다.
+- `context/ACTIVE_TASKS.yaml`, `HANDOFF.md`: 자동 병합이 `agent/P1-004B-1`의 옛 줄(P1-004E의 #24 참조 등 다른 task의 옛 내용)을 들여왔다. `12ee70c`에서 main의 것을 바탕으로 다시 썼다(아래).
+
+### 옮기고 생긴 의미의 충돌 (ADR-024 결정 35)
+
+옮긴 tree에서 `go test ./...`는 `internal/telemetry`의 `TestNoLogCallCarriesAnError` 하나만 실패했다: `9007a00` 뒤에 main에 들어온 log 줄 셋이 오류의 글을 싣는다. 조정자의 결정에 따라 test를 느슨하게 하지 않고 줄을 고쳤다(`9c3226d`):
+
+- `internal/controlplane/auth.go`의 `revision_unverified`(P1-004E, ADR-023): `errorClass`와 `code`(`revision_unverified`)만. 어느 검사인지는 log에서 잃고 `config.unverified` 감사 기록의 target에 남는다.
+- `cmd/controlplane/main.go`의 git version 경고(P1-002B, ADR-028): `errorClass`, `code`(`config_store.git_unusable`), `required`(`2.38.0`)만. git의 경로와 까닭은 싣지 않고, runbook은 `git --version`을 직접 보게 한다. 찾은 version은 code가 숫자로 들고 있지 않아 싣지 않는다.
+- `internal/configrepo/revision_files.go`의 `auditFailure`: 정해진 낱말만 돌려주는 분류기여서 test의 분류기 목록에 더하고 그 집합을 test로 고정했다.
+- ADR-023·ADR-028과 RECOVERY.md의 그 문장, P1-002B의 test 기대값을 새 꼴에 맞추고 "P1-004B(ADR-024 결정 35)가 log의 꼴을 바꿨다"고 적었다. 동작(언제 경고·거부하는지, HTTP 답)은 그대로다.
+
+### context 문서 셋 (Q-3)
+
+`12ee70c`: 세 파일을 main `c6d7813`의 것에서 시작해 다시 썼다. `ACTIVE_TASKS.yaml`은 main의 형식 그대로 P1-004B 항목만 바꿨다(`TODO` → `IN_REVIEW`, DONE이 아니다: 리뷰 통과, 복구 branch, PR·CI·명시 승인 대기). 제안 task 셋은 main에 `PROPOSED` 상태의 선례가 없어 `TODO`와 note "제안, 승인 전"으로 더했다(P1-004F, P1-004G, P1-004H). 다른 task 28개의 항목이 main과 같은 것을 `json.load`로 대조했다. `HANDOFF.md`와 `PROJECT_STATUS.md`는 main의 것에 P1-004B의 인계와 상태 한 줄을 더했다.
+
+### `git diff origin/main HEAD`와 원래 변경의 대조
+
+`12ee70c`에서: `git diff --name-only origin/main HEAD`는 123 파일이다. 원래 변경(`git diff --name-only 9007a00 076edb9`)의 119 파일이 모두 들어 있고, 더해진 넷은 결정 35의 것이다(`docs/adr/ADR-023.md`, `docs/adr/ADR-028.md`, `internal/configrepo/audit_failure_test.go`, `internal/controlplane/unverified_log_test.go`). 119 파일 가운데 107은 바뀐 줄이 원래와 같다. 다른 열둘과 그 까닭:
+
+| 파일 | 까닭 |
+|---|---|
+| `cmd/controlplane/main_test.go`, `internal/configrepo/hardening_test.go`, `internal/controlplane/config_test.go` | main에 이미 있던 import. `main_test.go`는 결정 35의 기대값도 |
+| `cmd/controlplane/main.go`, `internal/controlplane/auth.go`, `internal/telemetry/logcalls_test.go` | 결정 35 |
+| `docs/adr/ADR-024.md` | 결정 35, 한계 26 |
+| `docs/runbooks/RECOVERY.md` | 결정 35의 문장 |
+| `context/ACTIVE_TASKS.yaml`, `HANDOFF.md`, `PROJECT_STATUS.md` | main 기준으로 다시 씀 |
+| `context/evidence/P1-004B/README.md` | 여덟째 리뷰의 절과 이 절 |
+
+main의 최종 내용을 `9007a00`의 옛 내용으로 되돌리는 자리는 찾지 못했다: 원래 변경에 없던 파일을 건드린 것은 결정 35의 넷뿐이고, 다른 task의 파일에서 바뀐 줄은 원래 변경의 줄과 같다.
+
+### 검증
+
+모두 깨끗한 tree의 `12ee70c`에서 돌렸다(출력 파일의 첫 줄들이 그때의 `git status --short`(비어 있다)와 `git log --oneline -1`이다). 이 증거 commit은 code를 바꾸지 않는다(`git diff --stat 12ee70c HEAD -- . ':!context/evidence'`는 비어 있다).
+
+| 명령 | 종료 상태 | 출력 |
+|---|---|---|
+| `mise exec -- make check` | 0 | `rec-make-check.txt`. web 77건, Go test의 `ok` 21줄 가운데 `(cached)` 1줄 |
+| `mise exec -- make docs-check` | 0 | `rec-make-docs-check.txt` |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-rec mise exec -- make test-integration` | 0 | `rec-make-test-integration.txt`. PostgreSQL 18.7, `ok` 21줄, `(cached)` 없음, 실패 없음. `configrepo` 549초, `configsync` 180초. 끝난 뒤 label `aeos.owner=p1-004b-rec`인 container는 0개 |
+| `mise exec -- make contract-breaking` | 0 | `rec-make-contract-breaking.txt`. `buf breaking`과 REST 비교 모두 깨는 변경 없음("No changes detected") |
+| `AEOS_TEST_OWNER=p1-004b-rec mise exec -- make test-e2e` | 0 | `rec-make-test-e2e.txt`. Chromium 16건 통과 |
+| `python3 -I mutate9.py …`(기준 5, 변형 35) | 0 | `mutation8-*.txt`(도구 `mutation8-tool.txt`). 기준 실행 5개 모두 0. 변형 35개: **KILLED 34, SURVIVED 1**(`L16-same-key-unguarded`, 일곱째 round와 같은 동등한 변형: 열린 low A-L7). 일곱째 round의 31개는 결과가 같고, 결정 35의 넷(`D35-auth-error-text`, `D35-git-warning-text`, `D35-auditFailure-text`, `D35-auditFailure-any-sqlstate`)은 모두 KILLED |
+| `git diff --check origin/main...HEAD` | 0 | 출력 파일 없음 |
+| 개발 중: `go vet ./...`, `go test -count=1 ./...`(첫 commit의 tree: `internal/telemetry`만 실패), 결정 35 뒤 `go test ./internal/telemetry/ ./internal/controlplane/ ./cmd/controlplane/` | 0(뒤의 것) | 출력 파일 없음 |
+
+출력 파일은 `normalize6-tool.txt`로 줄 끝 공백·CR과 파일 끝 빈 줄을 지우고 worktree와 scratch 경로를 `<worktree>`·`<scratch>`로 바꿨다. private key·인증서의 내용·실제 등록 code·password는 어느 출력에도 없다.
+
+### 명시 승인이 필요한 변경에 닿는 곳 (지금의 main 기준, `git diff origin/main HEAD`)
+
+- `db/migrations/00011_audit_chain.sql`: 새 표, backfill, trigger, RLS, `workers.enrollment_trace`. 되돌리면 chain을 잃는다.
+- 감사 export와 소유자 role 접속: `cmd/controlplane/audit.go`·`main.go`, `internal/audit/`.
+- 인증·세션·인증서: `internal/identity/identity.go`, `internal/enrollment/`, `internal/controlplane/auth.go`, `internal/gateway/`(거절 이유의 type, trace, log 분류).
+- 비밀 처리: Worker의 `internal/worker/enroll.go`·`state.go`(id의 꼴, `--replace`의 한 번 읽기), log의 분류(`internal/telemetry`), 설정 저장소의 `store.go`·`scan.go`.
+- 새 의존성: `go.mod`·`go.sum`의 OpenTelemetry(ADR-009 표 A).
+- **승인된 ADR-028(P1-002B)과 ADR-023(P1-004E)의 log 줄의 꼴을 바꾼다**(ADR-024 결정 35): git version 경고와 `revision_unverified`의 log 줄이 오류의 글 대신 고정된 필드를 싣는다. ADR-028은 사용자가 직접 승인한 것이어서 따로 적는다. 동작은 바꾸지 않는다.
+- `Makefile`, `scripts/`, `.github/`, `policies/`, `prompts/`, AGENTS.md·CLAUDE.md·GEMINI.md는 바꾸지 않았다.
+
+### 확인하지 못한 것 (옮기기)
+
+- 옮긴 diff(`c6d7813..HEAD`)의 독립 리뷰. 두 reviewer 모두 아직 보지 않았다.
+- CI: push하지 않았다.
+- PR #27(OPS-004)이 먼저 merge되면 context 문서 셋을 다시 합쳐야 한다(조정자가 그때 요청한다).
+- 결정 35의 log 줄 변경이 운영자에게 주던 정보를 잃는 것(어느 검사인지, git의 경로와 까닭)의 영향은 runbook과 감사 기록으로 대신한다고 적었을 뿐 운영에서 확인하지 않았다.
