@@ -886,6 +886,153 @@ test("compare published revisions and confirm a rollback to make a new head", as
   }
 });
 
+test("a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for", async () => {
+  const server = await api();
+  // Every rollback this page sends.
+  const sent: string[] = [];
+  const note = (r: Request) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname.endsWith("/rollback")) sent.push(r.url());
+  };
+  page.on("request", note);
+  const scopesPath = "**/v1/config/scopes";
+  const unverifiedPath = "**/v1/config/revisions/*/files*";
+  try {
+    const session = await (await server.get("/v1/session")).json();
+    const scopes = await (await server.get("/v1/config/scopes")).json();
+    const scope = scopes.items.find((s: { kind: string }) => s.kind === "user");
+    const history = await (await server.get(`/v1/config/revisions?scopeId=${scope.id}`)).json();
+    const id = new Map<number, string>(history.items.map((r: { seq: number; id: string }) => [r.seq, r.id]));
+    expect(scope.head.seq).toBe(3);
+    // A fourth revision, with what the second held: the head now differs
+    // from the first and from the third. It is asked for as the console
+    // asks, naming the person of the session.
+    const made = await server.post(`/v1/config/scopes/${scope.id}/rollback`, {
+      headers: { "Idempotency-Key": "e2e-rollback-0000000004", "X-Expected-User-Id": session.user.id },
+      data: { expectedParent: scope.head.id, targetRevisionId: id.get(2) },
+    });
+    expect(made.status()).toBe(202);
+    const head = (await made.json()).revision;
+    expect([head.seq, head.restoresSeq]).toEqual([4, 2]);
+
+    await page.goto("/settings/sync");
+    // The two lists to choose from (the text of a label that holds a
+    // list goes on with the list's choices).
+    const base = page.getByLabel("기준 버전");
+    const compare = page.getByLabel("비교 버전");
+    const restore = page.getByRole("button", { name: "기준 버전으로 복원" });
+    const confirm = page.getByRole("button", { name: "복원 확인" });
+    const cancel = page.getByRole("button", { name: "취소", exact: true });
+    // The hash of a changed file in one of the two revisions compared.
+    const hash = (seq: number) => page.getByRole("listitem").locator("p").filter({ hasText: `#${seq} ·` });
+    await expect(base).toHaveValue(id.get(3)!);
+    await expect(compare).toHaveValue(head.id);
+    await expect(restore).toBeVisible();
+
+    // The keyboard goes where the person is taken: to the question when
+    // it opens (not to the button that confirms), on to its two buttons,
+    // and back to the button that opened it when it is put away.
+    await restore.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("group", { name: /#4에서 #3의 파일로/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(confirm).toHaveCount(0);
+    await expect(restore).toBeFocused();
+
+    // Another pair is another question. The files of both pairs have
+    // been read by now: nothing but the pair itself changes on the page.
+    await base.selectOption(id.get(1)!);
+    await expect(hash(1)).toBeVisible();
+    await base.selectOption(id.get(3)!);
+    await expect(hash(3)).toBeVisible();
+    await restore.click();
+    await expect(page.getByRole("group", { name: /#4에서 #3의 파일로/ })).toBeVisible();
+    await base.selectOption(id.get(1)!);
+    await expect(hash(1)).toBeVisible();
+    await expect(restore).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+    await expect(page.getByRole("group", { name: /#4에서/ })).toHaveCount(0);
+
+    // Only what is compared with the head can be restored: the first and
+    // the second differ, and neither is the head.
+    await compare.selectOption(id.get(2)!);
+    await expect(hash(2)).toBeVisible();
+    await expect(page.getByText("복원하려면 비교 버전에서 최신 버전을 선택하세요.")).toBeVisible();
+    await expect(restore).toHaveCount(0);
+    await compare.selectOption(head.id);
+    await expect(restore).toBeVisible();
+
+    // The stream of events begins again while the question is open: the
+    // session is being asked about, and it is not known that it is still
+    // the one the question was opened in. What is confirmed then is not
+    // sent, and the person is told and is back at the button.
+    await restore.click();
+    await expect(confirm).toBeVisible();
+    await link.down();
+    await expect(stream()).toHaveAttribute("data-state", "reconnecting");
+    await link.up();
+    await expect(stream()).toHaveAttribute("data-state", "live");
+    await expect(confirm).toBeVisible();
+    await confirm.click();
+    await expect(alert().filter({ hasText: "요청이 만료됐습니다" })).toBeVisible();
+    await expect(restore).toBeFocused();
+    await page.waitForTimeout(500);
+    expect(sent).toEqual([]);
+
+    // One that is confirmed in the session it was opened in is sent, once,
+    // and the keyboard is at the heading the outcome is said under.
+    await restore.click();
+    await confirm.click();
+    await expect(page.getByRole("status").filter({ hasText: "#5" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "파일 변경 내역" })).toBeFocused();
+    await expect(page.getByText("복원 원본 #1")).toHaveCount(2);
+    expect(sent).toHaveLength(1);
+
+    // Who may not publish to the scope is not offered a restore. (The
+    // first person of a tenant may publish to both scopes: what the
+    // server says of the scope is changed on its way here. The server
+    // refuses such a rollback itself, whatever the page shows.)
+    await page.route(scopesPath, async (route) => {
+      const response = await route.fetch();
+      const list = await response.json();
+      for (const s of list.items) s.canPublish = false;
+      await route.fulfill({ response, json: list });
+    });
+    await page.goto("/settings/sync");
+    await expect(page.getByText("공용 설정은 소유자와 관리자만 복원할 수 있습니다.")).toBeVisible();
+    await expect(page.getByText("shared/notes.md")).toBeVisible();
+    await expect(restore).toHaveCount(0);
+    await page.unroute(scopesPath);
+
+    // A revision the server cannot verify is said to be that, with the
+    // id to give the operator, and is not asked for a second time (a
+    // reading that failed by chance is, a second later).
+    const asked: string[] = [];
+    await page.route(unverifiedPath, async (route) => {
+      asked.push(new URL(route.request().url()).pathname);
+      await route.fulfill({
+        status: 503, contentType: "application/json",
+        body: JSON.stringify({ code: "revision_unverified", message: "x", traceId: "e2e-unverified", retryable: false }),
+      });
+    });
+    await page.goto("/settings/sync");
+    const refusal = alert().filter({ hasText: "확인하지 못해 보여 주지 않습니다" });
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toContainText("e2e-unverified");
+    await expect(restore).toHaveCount(0);
+    await page.waitForTimeout(2_500);
+    expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
+  } finally {
+    page.off("request", note);
+    await page.unroute(scopesPath);
+    await page.unroute(unverifiedPath);
+    await server.dispose();
+  }
+});
+
 test("a reported conflict stays with the Worker and scope that reported it", async () => {
   const server = await api();
   try {

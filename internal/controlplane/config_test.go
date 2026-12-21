@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -203,6 +204,7 @@ func TestConfigNeedsASessionAndAStore(t *testing.T) {
 	for _, req := range []request{
 		{method: http.MethodGet, path: "/v1/config/scopes", cookie: cookie},
 		{method: http.MethodGet, path: "/v1/config/revisions", cookie: cookie},
+		{method: http.MethodGet, path: "/v1/config/revisions/" + testRevisionID + "/files?scopeId=" + testScopeID, cookie: cookie},
 		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey, cookie: cookie},
 		{method: http.MethodPost, path: bundlePath, body: "x", cookie: cookie},
 		{method: http.MethodPost, path: rollbackPath, body: rollbackBody, header: withKey, cookie: cookie},
@@ -233,6 +235,12 @@ func TestListConfigScopes(t *testing.T) {
 	// The tenant and the actor are the session's.
 	if want := fake.principal().Scope(); len(config.scopes) != 1 || config.scopes[0] != want {
 		t.Fatalf("scope = %+v, want %+v", config.scopes, want)
+	}
+	// And the answer says whose it is, each id in its own field: a
+	// console tells by them that the list is of the session it knows.
+	p := fake.principal()
+	if p.UserID == p.TenantID || got.UserID != tenant.FormatID(p.UserID) || got.TenantID != tenant.FormatID(p.TenantID) {
+		t.Fatalf("userId %q, tenantId %q, want those of the session", got.UserID, got.TenantID)
 	}
 }
 
@@ -569,6 +577,9 @@ func TestConfigErrors(t *testing.T) {
 func (f *fakeConfig) RevisionFiles(_ context.Context, s tenant.Scope, scopeID, id tenant.ID) ([]configrepo.ManifestEntry, error) {
 	f.calls = append(f.calls, "RevisionFiles")
 	f.scopes = append(f.scopes, s)
+	if f.failWith != nil {
+		return nil, f.failWith
+	}
 	if scopeID != mustID(testScopeID) || id != mustID(testRevisionID) {
 		return nil, tenant.ErrNotFound
 	}
@@ -581,5 +592,130 @@ func TestRollbackRejectsChangedUser(t *testing.T) {
 	wantError(t, rec, http.StatusConflict, "session_moved")
 	if len(config.calls) != 0 {
 		t.Fatal("unexpected rollback after a change of user")
+	}
+}
+
+// expecting sends a rollback with these X-Expected-User-Id headers, one
+// header for each value.
+func expecting(h http.Handler, cookie *http.Cookie, ids ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, rollbackPath, strings.NewReader(rollbackBody))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Idempotency-Key", testKey)
+	for _, id := range ids {
+		r.Header.Add("X-Expected-User-Id", id)
+	}
+	r.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+// The header is a precondition on who the session's person is: it lets a
+// rollback through for that person and nobody else, and gives nothing.
+func TestRollbackExpectsTheSessionsUser(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	p := fake.principal()
+	user, tenantID := tenant.FormatID(p.UserID), tenant.FormatID(p.TenantID)
+
+	// The person the session is of: the rollback is made, in the
+	// session's name.
+	rec := expecting(router, cookie, user)
+	if rec.Code != http.StatusAccepted || len(config.calls) != 1 || config.calls[0] != "Rollback" || config.scopes[0] != p.Scope() {
+		t.Fatalf("the session's user: status %d, calls %v (%s)", rec.Code, config.calls, rec.Body)
+	}
+	// Anything else is not that person: another id (the session's
+	// tenant is one), nothing, and the header twice, even with the
+	// right id both times.
+	config.calls = nil
+	for name, ids := range map[string][]string{
+		"the tenant of the session": {tenantID},
+		"empty":                     {""},
+		"twice":                     {user, user},
+		"the user and another":      {user, tenantID},
+		"one header, two ids":       {user + ", " + user},
+	} {
+		rec := expecting(router, cookie, ids...)
+		body := wantError(t, rec, http.StatusConflict, "session_moved")
+		if body.Retryable || strings.Contains(rec.Body.String(), user) {
+			t.Errorf("%s: retryable %v, body %s", name, body.Retryable, rec.Body)
+		}
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("a rollback was made for somebody the request did not expect: %v", config.calls)
+	}
+	// The header is not who the request is from: without a session it
+	// is a request without a session.
+	r := httptest.NewRequest(http.MethodPost, rollbackPath, strings.NewReader(rollbackBody))
+	r.Header.Set("Idempotency-Key", testKey)
+	r.Header.Set("X-Expected-User-Id", user)
+	bare := httptest.NewRecorder()
+	router.ServeHTTP(bare, r)
+	wantError(t, bare, http.StatusUnauthorized, "unauthenticated")
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached without a session: %v", config.calls)
+	}
+}
+
+func TestRevisionFiles(t *testing.T) {
+	router, config, fake, cookie := newConfigRouter(t)
+	files := func(id, query string) *httptest.ResponseRecorder {
+		return do(router, request{method: http.MethodGet, path: "/v1/config/revisions/" + id + "/files" + query, cookie: cookie})
+	}
+	rec := files(testRevisionID, "?scopeId="+testScopeID)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
+	}
+	// A path and a hash for each file, and nothing else of it.
+	if want := `{"items":[{"path":"shared/notes.md","sha256":"` + strings.Repeat("a", 64) + `"}]}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Fatalf("answer: %s, want %s", rec.Body, want)
+	}
+	if len(config.calls) != 1 || config.scopes[0] != fake.principal().Scope() {
+		t.Fatalf("calls %v as %+v", config.calls, config.scopes)
+	}
+	// What is not a revision of a scope does not reach the store.
+	config.calls = nil
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"no scope":                  files(testRevisionID, ""),
+		"an empty scope":            files(testRevisionID, "?scopeId="),
+		"a scope that is not an id": files(testRevisionID, "?scopeId=mine"),
+		"a revision that is no id":  files("head", "?scopeId="+testScopeID),
+	} {
+		if body := wantError(t, rec, http.StatusBadRequest, "invalid_request"); body.Retryable {
+			t.Errorf("%s: retryable", name)
+		}
+	}
+	if len(config.calls) != 0 {
+		t.Fatalf("the store was reached by invalid requests: %v", config.calls)
+	}
+	// A revision of another scope, or a scope that cannot be read, is
+	// not there. Which of the two is not said.
+	wantError(t, files(testRevisionID, "?scopeId="+testParentID), http.StatusNotFound, "not_found")
+	wantError(t, files(testParentID, "?scopeId="+testScopeID), http.StatusNotFound, "not_found")
+
+	// What the store refuses. A revision that does not verify is not a
+	// thing to ask for again; the answer does not say which check it was.
+	for name, tt := range map[string]struct {
+		err       error
+		status    int
+		code      string
+		retryable bool
+	}{
+		"not allowed":                 {authz.ErrForbidden, http.StatusForbidden, "forbidden", false},
+		"a row that is not signed":    {fmt.Errorf("%w: signature", configrepo.ErrRevisionUnverified), http.StatusServiceUnavailable, "revision_unverified", false},
+		"a manifest that is not ours": {fmt.Errorf("%w: manifest_hash", configrepo.ErrRevisionUnverified), http.StatusServiceUnavailable, "revision_unverified", false},
+		"git failed":                  {errors.New("configrepo: read manifest: git cat-file: fatal"), http.StatusServiceUnavailable, "unavailable", true},
+		"no answer in time":           {context.DeadlineExceeded, http.StatusServiceUnavailable, "unavailable", true},
+	} {
+		config.failWith = tt.err
+		rec := files(testRevisionID, "?scopeId="+testScopeID)
+		body := wantError(t, rec, tt.status, tt.code)
+		if body.Retryable != tt.retryable {
+			t.Errorf("%s: retryable = %v", name, body.Retryable)
+		}
+		for _, inside := range []string{"signature", "manifest", "cat-file", "items"} {
+			if strings.Contains(rec.Body.String(), inside) {
+				t.Errorf("%s: the answer says %q: %s", name, inside, rec.Body)
+			}
+		}
 	}
 }

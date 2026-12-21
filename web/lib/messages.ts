@@ -34,6 +34,9 @@ export const m = {
       nothing_to_restore: "이미 같은 설정입니다.",
       config_rejected: "현재 설정 정책을 통과하지 못해 복원할 수 없습니다.",
     },
+    unreadable: {
+      revision_unverified: "서버가 이 버전의 서명이나 파일 목록을 확인하지 못해 보여 주지 않습니다. 다시 시도해도 같습니다. 운영자에게 추적 ID를 알려 주세요.",
+    },
     worker: "Worker별 충돌",
     noReport: "이 범위를 보고한 활성 Worker가 없습니다.",
     guide: "충돌한 PC에서 aeos-worker config diff <경로>로 내용을 확인하고 aeos-worker config resolve --mine <경로>로 PC 파일을 선택하세요. --theirs <경로>는 로컬 변경을 버리고 서버 파일로 교체합니다.",

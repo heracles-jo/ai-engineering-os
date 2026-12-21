@@ -1,7 +1,7 @@
 "use client";
 
 import { useIsMutating, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useDoubt, useSessionWatch } from "@/app/providers";
 import { fieldClass, primaryButton } from "@/components/auth-frame";
@@ -69,11 +69,26 @@ function Confirm({ scope, head, target, restore }: RestoreProps) {
   const watch = useSessionWatch();
   const [mark, setMark] = useState<number>();
   const [expired, setExpired] = useState(false);
+  // The button that had the keyboard is gone each time the question is
+  // opened or put away. The keyboard goes with what the person did: to
+  // the question (not to the button that confirms: a key held down would
+  // press it), and back to the button that opens it. Not when this is
+  // first drawn, and not when the restore is sent (History).
+  const id = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const question = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useLayoutEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    (mark === undefined ? opener : question).current?.focus();
+  }, [mark]);
   if (mark === undefined) {
     return (
       <>
         {expired && <p role="alert">{text.expired}</p>}
-        <button className={primaryButton} type="button" onClick={() => {
+        <button ref={opener} className={primaryButton} type="button" onClick={() => {
+          moved.current = true;
           setExpired(false);
           setMark(watch.mark());
         }}>{text.rollback}</button>
@@ -81,14 +96,20 @@ function Confirm({ scope, head, target, restore }: RestoreProps) {
     );
   }
   return (
-    <div className="space-y-3 rounded border border-amber-300 bg-amber-50 p-4">
-      <p role="alert">{text.confirm(scopeName[scope.kind], head.seq, target.seq)}</p>
+    <div ref={question} tabIndex={-1} role="group" aria-labelledby={id} className="space-y-3 rounded border border-amber-300 bg-amber-50 p-4">
+      <p id={id}>{text.confirm(scopeName[scope.kind], head.seq, target.seq)}</p>
       <button type="button" className={primaryButton} onClick={() => {
         setMark(undefined);
         if (watch.sure() && watch.mark() === mark) restore({ head, target, key: newKey() });
-        else setExpired(true);
+        else {
+          moved.current = true;
+          setExpired(true);
+        }
       }}>{text.accept}</button>
-      <button type="button" className="ml-4 underline" onClick={() => setMark(undefined)}>{m.common.cancel}</button>
+      <button type="button" className="ml-4 underline" onClick={() => {
+        moved.current = true;
+        setMark(undefined);
+      }}>{m.common.cancel}</button>
     </div>
   );
 }
@@ -102,7 +123,7 @@ function Compare({ scope, from, to, restore, pending }: {
   const doubt = useDoubt();
   const left = useFiles(from.tenantId, scope.id, from);
   const right = useFiles(to.tenantId, scope.id, to);
-  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} />;
+  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} known={text.unreadable} />;
   if (!left.data || !right.data) return <p>{m.common.loading}</p>;
   const diff = changes(left.data.items, right.data.items);
   if (!diff.length) return <p>{text.same}</p>;
@@ -147,6 +168,14 @@ function History({ session, scope }: { session: Session; scope: ConfigScope }) {
       void client.invalidateQueries({ queryKey: prefix, refetchType: watch.sure() ? "active" : "none" });
     },
   });
+  // The question goes from the page when its restore is sent, and what
+  // had the keyboard with it: the heading of this part takes it. What
+  // became of the restore is said right under it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const send = (request: Restore) => {
+    heading.current?.focus();
+    rollback.mutate(request);
+  };
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const { choices, from, to } = selection(rows, base, compare);
   const options = [...choices.values()].map((r) => (
@@ -173,7 +202,7 @@ function History({ session, scope }: { session: Session; scope: ConfigScope }) {
         )}
       </section>
       <section className={panel}>
-        <h2 className="font-semibold">{text.diff}</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-semibold">{text.diff}</h2>
         {rollback.data && <p role="status" className="text-emerald-900">{text.done(rollback.data.revision.seq)}</p>}
         <ErrorNote error={rollback.error} known={text.failures} />
         {choices.size === 1 && <p>{text.single}</p>}
@@ -188,7 +217,7 @@ function History({ session, scope }: { session: Session; scope: ConfigScope }) {
                 <select className={fieldClass} value={to.id} onChange={(e) => setCompare(choices.get(e.target.value))}>{options}</select>
               </label>
             </div>
-            <Compare scope={scope} from={from} to={to} pending={rollback.isPending} restore={rollback.mutate} />
+            <Compare scope={scope} from={from} to={to} pending={rollback.isPending} restore={send} />
           </>
         )}
       </section>

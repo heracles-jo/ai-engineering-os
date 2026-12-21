@@ -40,15 +40,19 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - CA 없이 띄운 서버에는 이 네 operation이 없다(404).
 
 ## 설정 저장소 (ADR-014)
-- 설정은 scope마다 한 줄로 쌓인다. `listConfigScopes`가 호출자가 닿을 수 있는 scope 둘을 준다: 자기 것(`user`)과 tenant 공용(`tenant`). 다른 구성원의 개인 scope는 역할이 무엇이든 목록에 없고, id를 알아도 404다. `canPublish`는 호출자가 그 scope에 게시할 수 있는지다: 자기 scope는 항상, 공용 scope는 owner·admin만.
+- 설정은 scope마다 한 줄로 쌓인다. `listConfigScopes`가 호출자가 닿을 수 있는 scope 둘을 준다: 자기 것(`user`)과 tenant 공용(`tenant`). 다른 구성원의 개인 scope는 역할이 무엇이든 목록에 없고, id를 알아도 404다. `canPublish`는 호출자가 그 scope에 게시할 수 있는지다: 자기 scope는 항상, 공용 scope는 owner·admin만. 응답(`ConfigScopeList`)은 `tenantId`와 `userId`도 싣는다(0.12.0, 응답 필드의 추가): 답한 세션의 tenant와 사용자다. 여러 탭이 cookie 하나를 나눠 쓰는 화면이, scope에 revision이 없어도, 이 목록이 자기가 아는 세션의 것인지 견준다([ADR-023](../docs/adr/ADR-023.md) 결정 3).
 - revision 하나는 Git commit 하나다. client가 commit을 만든다. 순서는 **올리기 → 게시** 둘이다.
   1. `uploadConfigBundle`(`POST /v1/config/scopes/{id}/bundles`, body는 `application/octet-stream`): `git bundle create`로 만든 bundle(v2, 또는 v3의 SHA-1), 16 MiB 이하. tip 하나, commit 하나. scope의 첫 revision은 부모가 없고, 그 뒤로는 head의 commit이 유일한 부모이며 bundle의 prerequisite로 적혀 있어야 한다. commit에는 `.aeos/manifest.json`이 있어야 한다. 통과하면 201과 `{gitCommit, manifestHash, policyVersion, files, expiresAt}`이고, commit은 1시간 동안 게시를 기다린다. 한 scope에서 기다리는 commit은 8개까지다: 하나 더 올리면 가장 오래 기다린 것이 잊힌다(그것을 게시하면 422 `unknown_commit`). **이 호출은 아무것도 게시하지 않는다.**
   2. `publishConfig`(`POST /v1/config/revisions`, `Idempotency-Key` 필수): `{scopeId, expectedParent, manifestHash, gitCommit}`. 네 필드 모두 있어야 한다. `expectedParent`는 client가 head라고 믿는 revision의 id이고, scope에 revision이 없다고 믿으면 빈 문자열이다.
 - 게시는 compare-and-swap이다. `expectedParent`가 지금 head가 아니거나 commit이 head 위에 지어지지 않았으면 **409 `parent_mismatch`**이고 아무것도 바뀌지 않는다. client는 head를 다시 읽고, 그 위에 commit을 새로 만들어, 다시 올리고 게시한다. head 위에 지어지지 않은 commit은 올릴 때 이미 409다.
 - 게시 응답은 **202**와 `{id, status: "published", traceId, revision}`이다. 202는 초안이 command에 준 응답 그대로인데, 기다릴 것은 없다: 응답이 왔으면 게시된 것이다. `revision`이 서명이 붙은 revision이다.
 - `listRevisions`는 한 scope의 revision을 새 것부터 준다. `scopeId`가 없으면 호출자 자신의 scope다. cursor는 다른 목록과 같다.
+- `listRevisionFiles`(`GET /v1/config/revisions/{id}/files?scopeId=…`, 0.12.0, P1-004E, ADR-023 결정 1·2·6)는 게시된 revision 하나의 파일 목록이다: `{items: [{path, sha256}]}`, manifest에 적힌 순서. **경로와 SHA-256뿐이고 내용은 없다.** `scopeId`는 필수다(없거나 id가 아니면 400. 경로의 id가 id가 아닌 것도 400). 권한은 `listRevisions`와 같다(`config.read`와 RLS): 읽을 수 없는 scope, 다른 구성원의 개인 scope(owner·admin도), 그 scope의 것이 아닌 revision은 모두 같은 404다. 목록은 서버가 서명한 것에서만 나온다: 행의 서명을 검증하고, 그 서명이 덮는 `manifestHash`와 commit의 manifest가 맞는지 본 뒤에 준다.
+  - 검증에 실패하면(서명, manifest의 hash, manifest의 형식) 아무것도 주지 않고 **503 `revision_unverified`, `retryable: false`**다: 다시 물어도 같다. 어느 검사였는지는 응답에 없고 서버의 log와 감사 기록 `config.unverified`(`config_scope:<id> seq:<순번> check:<signature|manifest_hash|manifest_format>`, 경로와 내용 없이)에 있다.
+  - 그 밖의 503 `unavailable`(`retryable: true`)은 저장소를 읽지 못했거나 10초 안에 차례가 오지 않은 것이다(Worker의 pack과 자리 4개를 나눠 쓴다). 요청 수 제한은 없다.
 - **rollback** (ADR-017): `rollbackConfig`(`POST /v1/config/scopes/{id}/rollback`, `Idempotency-Key` 필수), body는 `{expectedParent, targetRevisionId}`이고 둘 다 revision id다(둘 다 있어야 한다). 서버가 `targetRevisionId`의 파일들을 그대로 담은 commit을 지금 head 위에 만들어 **새 revision**으로 게시한다: 이력은 지워지거나 고쳐지지 않는다. 권한은 게시와 같다(`canPublish`). 응답은 `publishConfig`와 같은 **202** `{id, status: "published", traceId, revision}`이고, 그 revision의 `restoresSeq`가 되돌린 revision의 순번이다.
-  - 판정 순서: `Idempotency-Key`의 형식(400) → 권한(404·403) → head(409) → 대상(422) → 검사(422·503). `expectedParent`가 지금 head가 아니면 409 `parent_mismatch`(대상이 무엇이든 이것이 먼저다). 같은 요청을 같은 key로 다시 보내면 처음 만든 revision을 다시 답한다(`Idempotency-Replayed: true`).
+  - `X-Expected-User-Id`(선택 header, 0.12.0, ADR-023 결정 4): 요청을 보내는 쪽이 세션의 사용자라고 알고 있는 id다. 있으면 서버가 세션의 사용자 id와 글자 그대로 견주고, 다르거나 header가 둘 이상이면 **409 `session_moved`**로 거부한다(`retryable: false`, 아무것도 바뀌지 않는다). 다른 탭이 cookie를 바꾼 뒤에 옛 화면의 확인이 새 사람의 이름으로 실행되는 것을 막는 사전 조건이다. **거부만 한다**: 신원과 권한은 늘 세션에서 오고, 세션이 없으면 header가 있어도 401이다. 없으면 종전과 같다.
+  - 판정 순서: 경로의 id(404) → `X-Expected-User-Id`(409 `session_moved`) → `Idempotency-Key`의 형식(400) → 권한(404·403) → head(409) → 대상(422) → 검사(422·503). `expectedParent`가 지금 head가 아니면 409 `parent_mismatch`(대상이 무엇이든 이것이 먼저다). 같은 요청을 같은 key로 다시 보내면 처음 만든 revision을 다시 답한다(`Idempotency-Replayed: true`).
   - 422 `unknown_revision`: 그 scope에 그런 revision이 없다(다른 scope의 revision도 같다). 422 `nothing_to_restore`: 대상이 head 자신이거나 head와 같은 파일들을 담고 있다(revision을 만들지 않는다).
   - 서버가 만든 commit은 올라온 commit과 **같은 검사**를 지금의 규칙으로 거친다. 옛 revision이 지금의 규칙에 걸리면 422 `config_rejected`와 `violations`다: 그 revision으로는 되돌릴 수 없다.
   - 서버가 만드는 commit: 부모는 head의 commit 하나, tree는 대상의 tree, author와 committer는 `aeos-control-plane <control-plane@aeos.invalid>`, message는 `configuration restored to revision <순번>`. author는 신원이 아니다(client도 같은 값을 쓸 수 있다): rollback인지는 `restoresSeq`가 말한다. 저장소에 더해지는 것은 그 commit object 하나다.
@@ -73,8 +77,8 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
   v2는 ADR-016 결정 10에서 `kind:` 줄을 더한 것이다. v1(그 줄이 없는 text)의 서명은 받지 않는다. `kind`는 revision의 필드가 아니라 `listConfigScopes`가 주는 scope의 것이다.
   public key를 주는 REST operation은 없다. 운영자는 `controlplane config show-key`로 보고, Worker는 gateway의 `ListConfig`로 받는다(아래).
 - revision은 고치거나 지울 수 없다. 되돌리기는 새 revision이다(위 rollback).
-- 설정 저장소 없이 띄운 서버(`serve`에 `--config-dir`가 없음)에는 이 다섯 operation이 없다(404).
-- 아직 없는 것: revision의 내용을 REST로 내려받는 operation(Worker는 gateway로 받는다), 파일 하나만 되돌리기, 한 revision의 변경만 빼기. Worker가 올리거나 되돌린 revision인지는 REST 응답에 없다(감사 기록 `config.published`·`config.rolled_back`의 `worker:<id>`).
+- 설정 저장소 없이 띄운 서버(`serve`에 `--config-dir`가 없음)에는 이 여섯 operation이 없다(404).
+- 아직 없는 것: revision의 내용을 REST로 내려받는 operation(Worker는 gateway로 받는다. 경로와 hash는 `listRevisionFiles`), 파일 하나만 되돌리기, 한 revision의 변경만 빼기. Worker가 올리거나 되돌린 revision인지는 REST 응답에 없다(감사 기록 `config.published`·`config.rolled_back`의 `worker:<id>`).
 
 ## Worker의 설정 동기화 (ADR-015, ADR-016, ADR-017)
 gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`와 같은 client 인증서로 부르고, 호출마다 인증서를 다시 판정한다. Worker는 **주인의 권한으로** 읽는다: 주인의 개인 scope와 tenant 공용 scope. 쓰는 것은 **주인의 개인 scope에만** 한다(`PublishConfig`, `RollbackConfig`).

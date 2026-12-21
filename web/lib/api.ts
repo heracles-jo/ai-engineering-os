@@ -128,10 +128,19 @@ export class ApiError extends Error {
     message: string,
     readonly traceId: string = "",
     readonly retryAfterSeconds?: number,
+    // What the server said of asking again, when it said anything.
+    readonly retryable?: boolean,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+// retries: is a reading that failed made once more? Once, when no answer
+// came or the server failed. Not when the server said that asking again
+// will not help (`retryable: false`): the answer would be the same.
+export function retries(failures: number, err: unknown): boolean {
+  return failures < 1 && err instanceof ApiError && (err.status === 0 || (err.status >= 500 && err.retryable !== false));
 }
 
 export function isUnauthenticated(err: unknown): boolean {
@@ -216,6 +225,7 @@ async function request<T>(
   let code = `http_${res.status}`;
   let message = `The request failed (${res.status}).`;
   let traceId = "";
+  let retryable: boolean | undefined;
   try {
     const problem: unknown = await res.json();
     if (problem && typeof problem === "object") {
@@ -223,11 +233,12 @@ async function request<T>(
       if (typeof p.code === "string") code = p.code;
       if (typeof p.message === "string") message = p.message;
       if (typeof p.traceId === "string") traceId = p.traceId;
+      if (typeof p.retryable === "boolean") retryable = p.retryable;
     }
   } catch {
     // Not the API's error body: a proxy's page, or nothing.
   }
-  throw new ApiError(res.status, code, message, traceId, retryAfterSeconds);
+  throw new ApiError(res.status, code, message, traceId, retryAfterSeconds, retryable);
 }
 
 // What the console read, as far as it reads.
