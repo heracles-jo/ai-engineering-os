@@ -1,0 +1,10 @@
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+python3 -B scripts/test_pr_audit.py
+pr-audit: git diff exited 128
+pr-audit: a command failed, nothing can be concluded
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 9.043s
+
+OK

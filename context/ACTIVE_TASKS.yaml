@@ -375,7 +375,7 @@
       "id": "OPS-002",
       "title": "개발 주체의 전환: Evolutionary Bootstrap과 Multi-AI 개발 정책",
       "status": "DONE",
-      "merged": "ffd1b29 (사용자가 2026-12-20에 PR #20을 squash merge. scripts/pr-audit.py: IN_MAIN)",
+      "merged": "ffd1b29 (사용자가 2026-12-20에 PR #20을 squash merge. scripts/pr-audit.py: MERGED_INTO_MAIN)",
       "depends_on": ["OPS-001"],
       "policies": ["POL-029", "POL-027", "POL-021", "POL-016", "POL-012", "POL-022", "POL-030"],
       "requirements": ["REQ-029", "REQ-030"],
@@ -391,7 +391,7 @@
       "id": "OPS-003",
       "title": "CI를 self-hosted runner로 전환",
       "status": "DONE",
-      "merged": "a6b2c85 (PR #22, 2026-12-21. main의 CI run 50709692992 success. scripts/pr-audit.py: IN_MAIN)",
+      "merged": "a6b2c85 (PR #22, 2026-12-21. main의 CI run 50709692992 success. scripts/pr-audit.py: MERGED_INTO_MAIN)",
       "depends_on": [],
       "policies": ["POL-021", "POL-019", "POL-020", "POL-016"],
       "requirements": ["REQ-021", "REQ-019", "REQ-020"],
@@ -404,7 +404,7 @@
       "base_sha": "ffd1b29",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/22",
       "evidence": "context/evidence/OPS-003/",
-      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. (2026-12-21: 사용자가 결정 7과 8을 승인했고 PR #22가 merge되었다. 승인 기록은 PR #22의 comment에 있다) Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
     },
     {
       "id": "OPS-004",
@@ -440,21 +440,23 @@
         "docs/adr/ADR-020.md",
         "docs/MULTI_AI_DEVELOPMENT_POLICY.md",
         "scripts/pr-audit.py",
+        "scripts/test_pr_audit.py",
+        "Makefile",
         "context/"
       ],
       "estimated_cost": "0",
       "branch": "agent/OPS-004-1",
       "base_sha": "a6b2c85",
-      "note": "문서와 읽기만 하는 점검 script 하나. gate 자체(AGENTS.md, CLAUDE.md)를 바꾸는 PR이므로 agent가 merge하지 않는다(ADR-018 결정 6). ADR-027의 결정 1–5와 ADR-029의 결정 1–3은 사용자 결정이고 나머지는 제안이다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
+      "note": "문서, 읽기만 하는 점검 script와 그 test. gate 자체(AGENTS.md, CLAUDE.md, 검증 target인 Makefile의 docs-check)를 바꾸는 PR이므로 agent가 merge하지 않는다(ADR-018 결정 6). ADR-027의 결정 1–5와 ADR-029의 결정 1–4는 사용자 결정이고 나머지는 제안이다. main의 이 파일은 P1-004A부터의 task에 대해 상태만 맞춰 두었다(P1-004A #21, P1-004B #25, P1-006 #26이 열려 있고 P1-004C는 push하지 않은 commit이 있다): 그 task들의 자세한 기록과 P1-004D·P1-004E 항목은 열려 있는 PR #21, #23–#26의 branch에 있는 이 파일이 최신이다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/27",
       "evidence": "context/audits/2026-12-21_PR_AUDIT.md",
       "delivery": {
-        "implemented": "YES 문서와 scripts/pr-audit.py",
-        "tested": "YES make docs-check exit 0, scripts/pr-audit.py exit 0 (context/audits/2026-12-21_pr_audit_output.txt)",
+        "implemented": "YES PR #27의 commit 4abb4a2, fc66da0과 리뷰 2차의 수정 commit",
+        "tested": "YES make docs-check exit 0 (context/audits/2026-12-21_docs_check_output.txt, scripts/test_pr_audit.py 14건 포함), scripts/pr-audit.py exit 0 (context/audits/2026-12-21_pr_audit_output.txt)",
         "pr": "YES #27",
         "ci": "PENDING 최신 commit의 run은 PR에 적는다",
-        "review": "PENDING 1차는 Codex CLI와 새 문맥 reviewer 둘 다 FAIL, 고친 commit의 재확인은 PR에 적는다",
-        "approval": "PENDING ADR-027과 ADR-029의 승인받는 것. AGENTS.md와 CLAUDE.md를 바꾼다",
+        "review": "PENDING 1차와 2차는 Codex CLI와 새 문맥 reviewer 둘 다 FAIL, 고친 commit의 재확인은 PR에 적는다",
+        "approval": "PENDING ADR-027과 ADR-029의 승인받는 것. AGENTS.md, CLAUDE.md, Makefile의 docs-check를 바꾼다",
         "merged": "NO",
         "main_verified": "NO"
       }
@@ -475,7 +477,7 @@
     {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
-      "status": "IN_PROGRESS",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-003C"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
@@ -516,7 +518,7 @@
     {
       "id": "P1-004B",
       "title": "감사 hash chain과 trace 기반",
-      "status": "TODO",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-004A"],
       "policies": ["POL-024", "POL-019"],
       "requirements": ["REQ-024", "REQ-019"],
@@ -528,7 +530,7 @@
     {
       "id": "P1-006",
       "title": "Compose 배포와 공급망 점검",
-      "status": "TODO",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-004B"],
       "policies": ["POL-002"],
       "requirements": ["REQ-002", "REQ-028"],
@@ -540,7 +542,7 @@
     {
       "id": "P1-004C",
       "title": "백업 manifest와 복구 훈련",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "depends_on": ["P1-006"],
       "policies": ["POL-025", "POL-026"],
       "requirements": ["REQ-025", "REQ-026"],

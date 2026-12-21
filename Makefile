@@ -57,6 +57,7 @@ web-check: web-install web-lint web-build
 
 docs-check:
 	$(PYTHON) scripts/validate_bundle.py
+	$(PYTHON) -B scripts/test_pr_audit.py
 
 # Go code of the worker protocol (ADR-013), checked in under api/gen. The
 # plugins are pinned in mise.toml.
