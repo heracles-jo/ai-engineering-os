@@ -353,3 +353,84 @@ worktree `.claude/worktrees/P1-004B-1`, commit `003687c`(마지막 code commit)�
 - L-19·L-24·M-9: Linux의 `/bin/sh`(dash)에서 runbook의 명령을 치지 않았다(ADR-024 한계 23).
 - L-23: 소유자 접속을 넣는 절차를 치는 test는 없다.
 - 4차의 "확인하지 못한 것" 가운데 그대로인 것: 실제 서버 process에서 끊긴 게시, 다른 git version, Windows PC에서 꺼내는 명령, 1차의 L-1·L-2의 숫자.
+
+## 여섯째 리뷰의 결함: 분류와 범위 줄이기 · 2026-12-22
+
+5차 수정과 그 증거(`47465ad..2702c8a`)를 세 보고서가 봤다. 판정은 받은 그대로다.
+
+| reviewer | 본 범위 | 판정 |
+|---|---|---|
+| Codex(교차 공급자), Part A: 앞 결함의 닫힘·runbook·증거 | `47465ad..2702c8a` | **FAIL**: medium 3(M-11 남음, M-13, M-14), low 9(L-21, L-26–L-33). M-9·M-10·M-12, L-19·L-20·L-22–L-25는 닫힘(M-10은 "원래의 실패에 대해", M-12는 "지원하는 Unix에서") |
+| Codex(교차 공급자), Part B: 새 code | `47465ad..2702c8a` | **FAIL**: medium 8(B-M1–B-M8), low 11(B-L1–B-L11) |
+| Claude Code, 새 문맥(같은 공급자) | `47465ad..2702c8a` | **PASS**: low 4(R6-1, R6-2, R6-3, Q-3)와 관찰 하나(좁힌 server 주소 검사가 이미 있는 `worker.json`에도 걸린다) |
+
+Codex의 리뷰는 한 번에 하면 그쪽 안전 필터에서 끊겨 조정자가 둘로 나눠 돌렸다. 겹치는 것: M-11 ≈ B-M5(+B-M7), M-13 ≈ B-M1, M-14 ≈ B-M4, L-26 ≈ B-L9, L-33 ≈ B-L10, L-29 ≈ R6-3, M-11의 A ≈ R6-2.
+
+조정자의 지시(2026-12-22)대로 **고치기 전에** 열린 결함을 나눴다. 기준:
+
+- (가) 이 task가 처음 넣은 동작(수용 기준 셋 "감사 행을 고치면 검증 실패, API에서 Worker stream까지 trace 연결, span·log에 비밀값 없음"에 필요한 것)의 결함.
+- (나) 3–5차 수정이 수용 기준 밖에서 더한 강화의 결함. 그 강화가 고치려던 원래 결함이 이 task가 넣은 것인지, main에 이미 있던 동작인지를 함께 적는다.
+- (다) 이 task가 바꾸지 않은, main에 이미 있는 동작의 결함.
+
+"main"은 Worker·runbook에 대해서는 이 branch의 바탕 `9007a00`이다(`git merge-base HEAD origin/main`은 `a6b2c85`이지만, `git diff --stat 9007a00 origin/main -- internal/worker cmd/worker internal/keyfile internal/enrollment internal/configspec`은 비어 있다. 다른 것은 `internal/configrepo`의 P1-002B와 runbook 6줄이다). 줄의 출처는 `git blame`으로 봤다: 예를 들어 `enroll.go`의 인증서를 쓰는 줄과 등록 transport(`682f4b5`, main에 있다), 이름 검사·거절 문장표·`LeftCredentials`·`askFailure`·`shownViolation`·`hostPattern`·`lock_unix.go`·`RunbookTakeOut`·`RunbookWhatItHeld`·`RunbookSetAside`·runbook의 "등록이 지우지 못한 key"·`TestTheRunbooksEnrollCommandsRun`(모두 `0e1121b`), Worker id의 꼴 검사(`f3fc4f1`), runbook의 `goose down`(`8962859`).
+
+### 분류표
+
+| 결함 (보고서) | 분류 | 결함이 걸린 것과 그 출처 | 강화가 고치려던 원래 결함의 출처 | 처리 |
+|---|---|---|---|---|
+| M-11 (Part A, medium) 남음: A 구분자를 바꾼 code가 이름으로 · B 인증서 파일에 code · C rollback 출력 | A·C (나), B (다) | A·C: 5차의 이름 검사·`shownViolation`(`0e1121b`). B: 응답의 PEM을 그대로 쓰는 줄(`682f4b5`, main) | 5차 M-11: 등록 거절의 `message`, 응답의 이름, 오류의 글을 CLI가 출력한다 — 모두 main의 동작(`9007a00`의 `ServerError.Message`, 이름 검사 없음, `%w`) | 뺀다 → 제안 B |
+| B-M5 (Part B, medium), R6-2 (Claude, low) = M-11의 A | (나) | 같다 | 같다 | 뺀다 → 제안 B |
+| B-M7 (Part B, medium) = M-11의 B | (다) | `682f4b5` | — | 고치지 않음 → 제안 B |
+| B-L1, B-L2 (Part B, low) 이름 검사가 server와 다르다, UTF-8 검사가 JSON 뒤라 듣지 않는다 | (나) | 5차의 `validName`(`0e1121b`) | main(위) | 뺀다 → 제안 B |
+| B-L3 (Part B, low) rollback 출력이 아무 글이나 받는다 | (나) | 5차의 `shownViolation`(`0e1121b`) | main: P1-004E의 rollback 출력(`9007a00`) | 뺀다 → 제안 B |
+| B-M6 (Part B, medium) net/http가 idle 연결의 응답 밖 byte를 기본 logger로 쓴다 | (다). 판단이 갈림 | 등록 transport(`682f4b5`, main). 이 task는 그 transport를 바꾸지 않았다 | — | 고치지 않음 → 제안 B. 근거: 그 줄은 이 task가 더한 log·span이 아니고, 실리는 byte는 server가 보낸 것이며(등록 code는 그 server가 이미 받은 것), main에서도 같다. "span·log에 비밀값 없음"을 이 task가 더한 출력에 대해 읽고 좁은 쪽(빼는 쪽)을 골랐다 |
+| 관찰 (Claude) 좁힌 주소 검사가 이미 등록된 Worker의 `worker.json`도 거부한다 | (나) | 5차의 `checkServer`(`0e1121b`) | main: `net.SplitHostPort`만 보는 검사(`9007a00`) | 뺀다(검사가 main으로 돌아가 관찰도 없어진다) → 제안 B의 목록에 적는다 |
+| M-13 (Part A, medium), B-M1 (Part B, medium) 성공한 등록이 경고를 잃거나 1로 끝나거나 남의 등록을 보여 준다 | (나) | 5차의 `LeftCredentials`와 CLI의 경고·종료 상태(`0e1121b`), lock | 5차 M-10: 지우기 실패를 버린다 — main(`9007a00`의 `_ = store.Delete`) | 뺀다 → 제안 A |
+| R6-1 (Claude, low) CLI의 경고·0에 test가 없다 | (나) | 같다 | 같다 | 뺀다 → 제안 A |
+| M-14 (Part A, medium), B-M4 (Part B, medium) 등록이 server에서 끝난 뒤 PC에서 실패하면 runbook이 "쓰인 적 없는 key"라고 한다 | (나). 밑의 동작은 (다) | 5차의 runbook "등록이 지우지 못한 key"(`0e1121b`). server에 Worker가 남는 것은 main의 등록 순서 | main(위) | 뺀다(그 runbook 문장이 없어진다) → 제안 A. server에 남는 Worker를 runbook이 다루지 않는 것은 main 그대로이고 제안 A에 적는다 |
+| B-M2 (Part B, medium) symlink와 `..`로 lock과 파일이 다른 directory를 가리킨다 | (나) | 5차의 lock(`0e1121b`) | 5차 M-12: `trust-server`와 `enroll --replace`의 경쟁 — main(`9007a00`의 `TrustServer`는 읽고 고쳐 쓴다. ADR-013 한계 23이 동시 `enroll`을 적고 있었다) | 뺀다 → 제안 A |
+| B-M3 (Part B, medium) Secret Service가 지우기를 거절해도 nil이다 | (나). 밑은 (다) | 5차의 "지우지 못하면 말한다"는 보장(결정 24) | main(위). `go-keyring`의 동작은 main의 의존성 | 뺀다 → 제안 A |
+| B-L4, B-L5, B-L6 (Part B, low) lock의 FIFO, 취소, busy 문장 | (나) | 5차의 lock(`0e1121b`) | main(위) | 뺀다 → 제안 A |
+| B-L7 (Part B, low) `LeftCredentials` 문장의 위치 | (나) | `0e1121b` | main(위) | 뺀다 → 제안 A |
+| B-L8 (Part B, low) `keyfile`의 임시 파일 지우기 실패 | (다) | `internal/keyfile`(`682f4b5`, 이 task는 바꾸지 않았다) | — | 고치지 않음 → 제안 A |
+| B-L11 (Part B, low), L-31 (Part A, low) lock·cleanup test와 문서의 범위 | (나) | `0e1121b`, `003687c` | main(위) | 뺀다 → 제안 A |
+| L-21 (Part A, low) 남음: 읽을 수 없는 기록에 대한 `Enroll`의 test(mode, 읽기 실패) | (나) | 등록 자격의 판단(`case err != nil && !o.Replace`는 main에 있다. test는 `0e1121b`) | main | 뺀다(5차의 test가 없어진다) → 제안 A |
+| L-33 (Part A, low), B-L10 (Part B, low) runbook의 enroll 명령 test가 `--replace`·`--server-fingerprint`를 보지 않는다 | (나) | `TestTheRunbooksEnrollCommandsRun`(`0e1121b`) | 5차 L-22: runbook의 enroll 명령에 `--server`가 없다 — main의 runbook(`9007a00`) | 뺀다(L-22의 runbook 수정과 test를 함께) → 제안 A |
+| L-26 (Part A, low), B-L9 (Part B, low) 깨진 index의 목록이 0으로 끝난다 | (나) | `RunbookWhatItHeld`(`0e1121b`, 처음은 `e225fb9`) | 2차 M-5: runbook의 `git bundle` 복구 명령이 commit id로 돌지 않는다 — main의 runbook(`9007a00`). 그 뒤 M-6(`4070a6b`), L-15·L-16·Q-1(`e225fb9`), M-9·L-19·L-24(`0e1121b`)는 모두 그 절차를 다듬은 것 | 뺀다 → 제안 C |
+| L-27 (Part A, low) runbook 한 단락의 모순 | (나) | 짝 없는 index의 단락(`e225fb9`, `0e1121b`) | main(위) | 뺀다 → 제안 C |
+| B-M8 (Part B, medium) 확인과 옮기기 사이의 경쟁 | (나) | `RunbookSetAside`(`0e1121b`) | main(위) | 뺀다 → 제안 C |
+| L-30 (Part A, low) M-9 변형의 명령이 `spectest`의 test를 고르지 않았다 | (나) | 5차 증거의 변형 도구 | main(위) | 뺀다(그 절차와 test가 없어진다) → 제안 C. 5차 증거는 기록으로 둔다 |
+| L-32 (Part A, low) runbook의 00011 되돌리기에 `goose`가 없다 | **(가)** | runbook의 "migration 00011을 되돌린다"(`8962859`). 00011은 이 task가 넣었다 | — | 고친다 |
+| L-28 (Part A, low) 증거가 줄 끝의 `t`를 잃었다 | **(가)** | 5차 증거(`2702c8a`) | — | 고친다 |
+| L-29 (Part A, low), R6-3 (Claude, low) 증거가 `git diff --check`에 실패한다 | **(가)** | 5차 증거(`2702c8a`) | — | 고친다 |
+| Q-3 (Claude, low) context 문서 셋이 낡았다 | — | `context/ACTIVE_TASKS.yaml`, `HANDOFF.md`, `PROJECT_STATUS.md` | — | 손대지 않음(조정자의 지시. 새 task의 등록과 함께 조정자가 한다) |
+
+수: (가) 3(L-28, L-29 = R6-3, L-32), (나) 22, (다) 4(B-M6, B-M7 = M-11의 B, B-L8, 그리고 M-14·B-M4·B-M3의 밑에 있는 main의 동작은 (나)의 행에 함께 적었다). 보고서의 id로 세면 열린 결함 36개(Part A 12, Part B 19, Claude 4, 관찰 1) 가운데 (가)가 4개(L-28, L-29, R6-3, L-32), Q-3이 1개, 나머지 31개는 (나)·(다)다.
+
+### 남기는 강화와 그 까닭
+
+빼지 않는 것: 되돌리면 이 task가 넣은 결함을 다시 열거나 "span·log에 비밀값 없음"을 깨는 것.
+
+- Worker id·tenant id의 꼴 검사(결정 6, 2차 M-3, `f3fc4f1`). Worker는 그 id를 모든 log 줄에 붙인다(main에서도). 빼면 server가 보낸 임의의 글(등록 code를 포함해)이 log에 실린다: "log에 비밀값 없음"에 닿는다.
+- `--replace`가 옛 key를 기록에서 따로 읽고, 한 번만 읽는 것(결정 14·17·22, 3차 M-7·4차 M-8, `4070a6b`·`e225fb9`). M-7은 결정 6이 `LoadState`를 좁혀서 생긴 결함이다(이 task가 넣었다). M-8은 그 수정이 만든 결함이다. 둘 다 Codex가 닫았다.
+- 설정 저장소의 "없다"와 "읽지 못했다"의 구분(결정 7·12, `store.unreadable`). log의 분류(수용 기준)이고 열린 결함이 없다. 서버 code(`internal/configrepo/store.go`)와 그 test는 그대로다. runbook에서는 분류의 뜻과 볼 곳만 남기고 짝이 깨진 pack·index를 고치는 명령은 뺀다(제안 C).
+- 감사 기록의 runbook(L-23의 소유자 접속을 넣는 법). 감사 명령은 이 task의 것이다.
+
+### 빼는 것
+
+- Worker: `internal/worker/{enroll,state,keystore,client,config}.go`, `cmd/worker/main.go`와 그 test를 `47465ad`(5차 수정 전)로 되돌리고 `lock.go`·`lock_unix.go`·`lock_other.go`·`lock_test.go`·`fifth_review_test.go`를 지운다. `47465ad`의 이 파일들은 main(`9007a00`)에 이 task의 log 분류·trace와 위의 남기는 강화만 더한 것이다.
+- 설정 저장소 복구 runbook: `internal/configspec/spectest/runbook.go`·`runbook_test.go`를 지우고, 그 명령을 치는 test(`internal/configrepo/store_test.go`의 넷, `internal/worker/configsync/sync_test.go`의 하나)를 지운다. runbook의 "DB는 복원했는데 저장소가 더 옛것이다"는 main의 글로 되돌리고 그 명령이 돌지 않는다는 것(2차 M-5)과 제안 C를 적는다. `store.unreadable` 항목은 분류의 뜻과 볼 곳만 남긴다.
+- runbook의 Worker 재등록 문장(5차 L-22, "다시 등록하는 명령", "등록이 지우지 못한 key")과 ADR-013의 5차 수정은 `47465ad`로 되돌린다.
+- ADR-024: 결정 8·13·18·19(runbook의 부분)·23–28과 한계 12·19·21–23은 "이 task에서 뺐다"로 남기고 원문은 이력(`2702c8a`)을 가리킨다.
+
+뺀 code는 이력에 남는다(amend·rebase 없이 새 commit으로 뺐다). 제안 task는 아래 commit에서 가져갈 수 있다.
+
+### 제안 task와 옮겨 간 결함
+
+| 제안 | 범위 | 가져갈 code·문서 | 옮겨 간 결함 |
+|---|---|---|---|
+| A. Worker 등록의 자격 증명 정리와 동시성 | state directory의 lock, 지우지 못한 key·인증서의 보고와 CLI의 경고·종료 상태, `auto` 보관의 keychain 사본, 등록이 server에서 끝난 뒤 PC에서 실패한 경우의 runbook(server의 Worker 폐기), runbook의 재등록 명령(`--server`·`--server-fingerprint`·`--replace`)과 그 test | `0e1121b`·`cef4515`·`003687c`의 `internal/worker/lock*.go`, `enroll.go`의 `cleanup`·`LeftCredentials`, `keystore.go`, `cmd/worker/main.go`, `fifth_review_test.go`, `lock_test.go`, `cmd/worker/main_test.go`, ADR-024 결정 23·24·27(L-22 부분)·28, 한계 21 | 5차: M-10, M-12, L-21, L-22, R5-1(닫혔던 것을 함께 뺐다). 6차: M-13, M-14, L-21(남음), L-31, L-33, B-M1, B-M2, B-M3, B-M4, B-L4, B-L5, B-L6, B-L7, B-L8, B-L10, B-L11, R6-1. ADR-013 한계 23(동시 `enroll`)은 다시 열린다 |
+| B. Worker CLI가 출력하는 server의 글 | 등록 거절의 문장, 응답의 이름(구분자·대소문자를 바꾼 code), 답이 없는 등록의 오류, server 주소의 꼴(이미 등록된 `worker.json`에 미치는 영향 포함), config 명령의 gRPC 오류와 rollback 거절의 규칙·경로, 인증서 파일을 검증한 DER로 다시 쓰는 것, 등록 transport의 연결 재사용 | `0e1121b`·`cef4515`의 `enroll.go`(`refusalSentences`, `unreached`, 이름 검사), `state.go`(`checkServer`, `validName`), `config.go`(`askFailure`, `shownViolation`), `TestTheServerCannotHaveTheWorkerPrintTheCode`, ADR-024 결정 25, 한계 22 | 5차: M-11. 6차: M-11(남음 A·B·C), B-M5, B-M6, B-M7, B-L1, B-L2, B-L3, R6-2, Claude의 관찰(주소 검사) |
+| C. 설정 저장소 복구 runbook | DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령, 그 명령을 치는 test runner | `2702c8a`의 `internal/configspec/spectest/runbook.go`·`runbook_test.go`, `internal/configrepo/store_test.go`의 runbook test 넷과 helper, `internal/worker/configsync/sync_test.go`의 `TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays`, runbook의 그 절들, ADR-024 결정 8·13·18·19·26·27(L-20 부분), 한계 12·19·23, 증거의 `git-pairing-run.txt`·`recovery-git-run.txt` | 2차: M-5. 3차: M-6. 4차: L-15, L-16, Q-1. 5차: M-9, L-19, L-20, L-24. 6차: L-26, L-27, L-30, B-M8, B-L9 |
+
+닫혔던 결함(M-5, M-6, L-15, L-16, Q-1, M-9, M-10, M-11, M-12, L-19, L-20, L-22, L-24, R5-1)은 그 code가 이 task에서 빠졌으므로 이 task에서는 "뺐다"이고, 제안 task가 그 code를 다시 가져오면 그 결함과 6차의 결함을 함께 다시 본다. reviewer의 판정은 바꾸지 않았다.
