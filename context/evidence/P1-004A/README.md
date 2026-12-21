@@ -112,3 +112,9 @@
 ## 하지 않은 것
 - 브라우저(EventSource) 확인. Linux에서의 실행(CI의 Linux job이 단위·통합 test를 돌린다). HTTP/2(이 서버의 API listener는 평문 HTTP/1.1이다). proxy 뒤에서의 buffering. Control Plane 여러 개. 부하(stream 수백 개, event 초당 수백 개).
 - task·attempt·승인 event, event bus, 감사 hash chain과 Worker stream까지의 trace(P1-004B, P3).
+
+## 2026-12-21 Codex 후속 검증
+
+- #21, agent/P1-004A-1, .claude/worktrees/P1-004A-1. ff9fba8의 self-hosted Linux CI 50710019696에서 TestWhatARoleMayBeToldIsDecidedFromTheSession이 첫 조회 전에 빈 슬라이스를 읽었다. internal/controlplane/events_test.go에서 최초 member 조회와 승격 뒤 admin 조회를 둘 다 기다리고 확인한다. 서버 변경 없음.
+- `mise exec -- go test -race -run TestWhatARoleMayBeToldIsDecidedFromTheSession -count=100 ./internal/controlplane` 100회 통과. 최신 CI, 교차 공급자 리뷰(Claude 한도, ADR-020 C7 BLOCKED), 사용자 승인 전까지 IN_REVIEW. 후속 #23과 #24의 base 유지.
+- Codex 새 문맥 review_stack이 ff9fba8 대비 시험 변경(blob bb0c58e)을 검토해 PASS. make docs-check 통과.
