@@ -109,31 +109,18 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	}
 	oldStorage, oldKeyID := replacedKey(record, o.Replace)
 
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, pkcs8, keyID, err := makeKey()
 	if err != nil {
-		return State{}, fmt.Errorf("worker: generate key: %w", err)
+		return State{}, err
 	}
-	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	csr, err := signingRequest(key)
 	if err != nil {
-		return State{}, fmt.Errorf("worker: encode key: %w", err)
+		return State{}, err
 	}
-	spki, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
-	if err != nil {
-		return State{}, fmt.Errorf("worker: encode public key: %w", err)
-	}
-	// The server decides every name in the certificate; the request
-	// carries the public key and proves possession of the private one.
-	csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
-	if err != nil {
-		return State{}, fmt.Errorf("worker: make signing request: %w", err)
-	}
-	csr := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER})
 
 	// The key is stored before the request is sent. If the answer came
 	// first and storing failed, the certificate would be for a key that is
 	// gone, and the code would be spent.
-	sum := sha256.Sum256(spki)
-	keyID := hex.EncodeToString(sum[:16])
 	store, err := chooseKeyStore(o.KeyStorage, o.StateDir, keyID, pkcs8)
 	if err != nil {
 		return State{}, err
@@ -183,6 +170,42 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	return state, nil
 }
 
+// makeKey makes a key pair for a certificate: the private key, its PKCS#8
+// encoding and its key id, the first 16 bytes of the SHA-256 of its public
+// key in hex.
+func makeKey() (*ecdsa.PrivateKey, []byte, string, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("worker: generate key: %w", err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("worker: encode key: %w", err)
+	}
+	return key, pkcs8, keyIDOf(&key.PublicKey), nil
+}
+
+// keyIDOf is the key id of a public key.
+func keyIDOf(public *ecdsa.PublicKey) string {
+	spki, err := x509.MarshalPKIXPublicKey(public)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(spki)
+	return hex.EncodeToString(sum[:16])
+}
+
+// signingRequest is the PEM signing request for key. The server decides
+// every name in the certificate; the request carries the public key and
+// proves possession of the private one.
+func signingRequest(key *ecdsa.PrivateKey) ([]byte, error) {
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+	if err != nil {
+		return nil, fmt.Errorf("worker: make signing request: %w", err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}), nil
+}
+
 type enrollResponse struct {
 	Worker struct {
 		ID       string `json:"id"`
@@ -230,7 +253,7 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	req.Header.Set("Content-Type", "application/json")
 	// A proxy of the environment is used as the stream uses it. TLS runs
 	// through it to the gateway, which is checked all the same.
-	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, now), ForceAttemptHTTP2: true}
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now, nil), ForceAttemptHTTP2: true}
 	defer transport.CloseIdleConnections()
 	// No redirect is followed: the code goes to the server that was named.
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {

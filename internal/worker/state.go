@@ -51,6 +51,20 @@ type State struct {
 	KeyStorage string `json:"keyStorage"`
 	// KeyID names the key in that store.
 	KeyID string `json:"keyId"`
+	// NextServerPin is the fingerprint of the certificate the gateway will
+	// present after its rotation, as the gateway told it (ADR-031). It is
+	// trusted besides ServerPin, and takes its place once a handshake
+	// shows it. Empty when no rotation is prepared or ServerPin is empty.
+	NextServerPin string `json:"nextServerPin,omitempty"`
+	// ControlSeq is the seq of the last control update this Worker kept.
+	ControlSeq uint64 `json:"controlSeq,omitempty"`
+	// PendingKeyID names the key made for the next certificate, in
+	// KeyStorage, while a renewal is under way.
+	PendingKeyID string `json:"pendingKeyId,omitempty"`
+	// RetiredKeyID names the key of the certificate a renewal replaced. It
+	// is removed, with its certificate, once a stream opened with the new
+	// one.
+	RetiredKeyID string `json:"retiredKeyId,omitempty"`
 }
 
 var pinPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -96,6 +110,12 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a tenant or a worker id that is not an id", stateFile)
 	case s.KeyStorage != StorageOS && s.KeyStorage != StorageFile:
 		return fmt.Errorf("worker: %s names an unknown key storage", stateFile)
+	case s.NextServerPin != "" && (s.ServerPin == "" || !pinPattern.MatchString(s.NextServerPin)):
+		return fmt.Errorf("worker: %s holds a malformed next server fingerprint", stateFile)
+	case s.PendingKeyID != "" && (!keyIDPattern.MatchString(s.PendingKeyID) || s.PendingKeyID == s.KeyID):
+		return fmt.Errorf("worker: %s holds a malformed pending key id", stateFile)
+	case s.RetiredKeyID != "" && (!keyIDPattern.MatchString(s.RetiredKeyID) || s.RetiredKeyID == s.KeyID):
+		return fmt.Errorf("worker: %s holds a malformed retired key id", stateFile)
 	}
 	return nil
 }
@@ -215,10 +235,13 @@ func parseCertificate(raw []byte) (*x509.Certificate, error) {
 var systemRoots *x509.CertPool
 
 // serverTLS is how this Worker checks the gateway. With a pin it accepts
-// exactly the certificate with that fingerprint, inside its validity
-// period, and nothing else: no authority can vouch for another one. Without
-// a pin it verifies the certificate by name with the roots of the system.
-func serverTLS(pin string, now func() time.Time) *tls.Config {
+// exactly the certificate with that fingerprint, or with next, the one the
+// gateway said it presents after its rotation, inside its validity period,
+// and nothing else: no authority can vouch for another one. Without a pin
+// it verifies the certificate by name with the roots of the system, and
+// next is not looked at. seen, when not nil, is told the pin a handshake
+// accepted.
+func serverTLS(pin, next string, now func() time.Time, seen func(pin string)) *tls.Config {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
 	if pin == "" {
 		cfg.RootCAs = systemRoots
@@ -234,11 +257,15 @@ func serverTLS(pin string, now func() time.Time) *tls.Config {
 		}
 		leaf := cs.PeerCertificates[0]
 		sum := sha256.Sum256(leaf.Raw)
-		if "sha256:"+hex.EncodeToString(sum[:]) != pin {
+		got := "sha256:" + hex.EncodeToString(sum[:])
+		if got != pin && (next == "" || got != next) {
 			return errors.New("worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)")
 		}
 		if t := now(); t.Before(leaf.NotBefore) || !t.Before(leaf.NotAfter) {
 			return errors.New("worker: the server's certificate is not valid now")
+		}
+		if seen != nil {
+			seen(got)
 		}
 		return nil
 	}
@@ -259,7 +286,9 @@ func TrustServer(dir, pin string) (State, error) {
 			return State{}, err
 		}
 	}
-	state.ServerPin = pin
+	// What the gateway said it presents next is forgotten with the rest:
+	// whoever runs this decides what the Worker trusts.
+	state.ServerPin, state.NextServerPin = pin, ""
 	if err := saveState(dir, state); err != nil {
 		return State{}, err
 	}
