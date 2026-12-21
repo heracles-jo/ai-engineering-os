@@ -43,6 +43,9 @@ if [ -z "$ready" ]; then
 fi
 echo "postgres: $(docker exec "$CID" postgres --version) on 127.0.0.1:$PORT"
 
+# The restore drill starts two clusters of its own from the same image and
+# labels them the same way (internal/configrepo/restore_integration_test.go).
+export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"
 export AEOS_TEST_DATABASE_URL="postgres://postgres:${PASSWORD}@127.0.0.1:${PORT}/postgres?sslmode=disable"
 # -p 1: packages share the cluster-wide aeos_app role, so they must not race to create it.
 ${GO:-go} test -tags integration -count=1 -p 1 "$@" ./cmd/... ./internal/... ./db/...

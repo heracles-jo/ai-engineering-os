@@ -1,0 +1,10 @@
+commit: a219ca7852bdfe13a20b9d8beccc3ceea1600c0c  git status --short lines: 0
+load: 176.01 187.31 155.12
+start: 2026-12-21T19:14:10Z
+$ mise exec -- make docs-check
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit: 0
+end: 2026-12-21T19:14:11Z
+load: 176.01 187.31 155.12
+git status --short lines after: 0

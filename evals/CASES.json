@@ -267,8 +267,14 @@
     "phase": "P1",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P1-004C/README.md",
+      "internal/configrepo/restore_integration_test.go"
+    ],
+    "remaining": "파생 리빌드(파생 저장소는 P4). 잰 RPO는 훈련이 스스로 둔 간격이라 목표(1h/4h)와 견줄 수 없고, RTO는 fixture 하나에서 잰 것이다. 설정 저장소의 삭제가 복원 뒤에도 유지되는 것만 보았다",
+    "verified_by": "self",
+    "verified_at": "2026-12-21"
   },
   {
     "id": "AT-026",
@@ -279,11 +285,12 @@
     "status": "PARTIAL",
     "evidence": [
       "context/evidence/P0-003/README.md",
-      "internal/tenant/tenant_integration_test.go"
+      "internal/tenant/tenant_integration_test.go",
+      "context/evidence/P1-004C/README.md"
     ],
-    "remaining": "API 경로의 접근 테스트와 독립 백업 복원. 지금은 DB 계층의 접근 테스트만 있다",
+    "remaining": "API 경로의 접근 테스트(이 항목에는 DB 계층의 접근 테스트만 있다). 백업 복원은 설치 전체를 다른 cluster에 복원해 격리를 대조하는 것만 훈련했다(P1-004C): tenant별 개별 내보내기와 복원은 검증하지 않았다",
     "verified_by": "self",
-    "verified_at": "2026-12-19"
+    "verified_at": "2026-12-21"
   },
   {
     "id": "AT-027",

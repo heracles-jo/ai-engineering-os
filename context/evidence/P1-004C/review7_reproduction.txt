@@ -1,0 +1,20 @@
+# P1-004C 일곱째 리뷰의 재현 (작성자가 돌린 것)
+
+## B-M2: d378fbb의 backup.go에 이번 test를 돌린 것(작성 중이라 기대 문장 자리는 placeholder였다. 비밀은 합성 값이다)
+$ go test -count=1 -run "TestGitSettingNotRepeated|TestSettingName" ./internal/backup/   (backup.go of d378fbb, the tests of round 7; unshownKey is a placeholder the old code cannot give)
+--- FAIL: TestGitSettingNotRepeated (1.32s)
+    backup_test.go:949: the refusal repeats a key git cut at a NUL: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git has the git setting url.https://user:QQQQQQQQ-not-shown@localhost/, which no repository of a set may have (only what git init writes): it may make git read or fetch from outside the set
+--- FAIL: TestSettingName (0.00s)
+    backup_test.go:976: settingName("url.https://user:S@localhost/") = "url.https://user:S@localhost/", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("core.name\x00") = "core.name\x00", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("nodot") = "nodot", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("") = "", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName(".name") = ".name", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("core.a\nb") = "core.a\nb", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("core\nx.name") = "core\nx.name", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("core.") = "core.", want "UNSHOWN-PLACEHOLDER"
+    backup_test.go:976: settingName("9core.name") = "9core.name", want "UNSHOWN-PLACEHOLDER"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/backup	1.833s
+FAIL
+exit 1

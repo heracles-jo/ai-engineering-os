@@ -1,0 +1,228 @@
+Mutation check of P1-004C. One protection is removed at a time (the removed or changed lines are given to
+the go command as an overlay through GOFLAGS, so the CLI binary the drill builds is changed too; the worktree
+is not changed) and a suite is run: unit = go test ./internal/backup/, cli = go test -run '^TestBackup'
+./cmd/controlplane/, drill = go test -tags integration -run '^TestBackupRestore$' ./internal/configrepo/.
+KILLED: the suite failed; the line below names the failing tests and the last failure message.
+SURVIVED: the suite passed without the protection. Three ran at a time.
+Ids that begin with r3 were added for the third review; r3p02-r3p04 change the procedure the drill follows,
+not the product.
+"got: <nil>" in a message: without the protection the bad set or database was accepted.
+Another refusal after "got:": something else still refuses it, and the test tells by the reason.
+"(N bytes, not shown)": the test found a password or a marker in a report and did not print the report.
+The script that ran it is not in the repository; the list of what each mutant removes is this file.
+commit: 624c625ae297a2ca4f45cb3d523d16523fdcd871
+worktree changes: 0
+command: python3 /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/mutate3.py /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/final3/mut -j 3
+started: 2026-12-21T12:35:25Z, load: 40.27 40.17 34.94
+----
+u01       unit  revision signature (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/signed_by_another_key_than_the_one_named, TestCreateRefuses/signature | backup_test.go:474: want a refusal that says "the signature is not of key", got: <nil>
+u02       unit  key id of a public key file (readPublic) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_key_stored_under_the_id_of_another | backup_test.go:474: want a refusal that says "is not the Ed25519 key of that id", got: <nil>
+u03       unit  git fsck --strict (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/git_fsck | backup_test.go:474: want a refusal that says "fsck", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git does not hold every object of the signed revisions: git rev-list: exit status 128: fatal: missing blob object '17e0f0dedfdc83c924c6399a21434fc8240
+u04       unit  revision -> commit: cat-file error (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_signed_revision_whose_commit_the_repository_lacks | backup_test.go:474: want a refusal that says "is not in repos", got: backup: invalid or inconsistent snapshot: revision 018f0000-0000-7000-8000-000000000003: the manifest of commit 0000000000000000000000000000000000000000 is not the signed one
+u05       unit  manifest hash of the commit (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_signed_revision_with_another_manifest_hash | backup_test.go:474: want a refusal that says "is not the signed one", got: <nil>
+u04+u05   unit  revision -> commit and manifest hash together -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_signed_revision_whose_commit_the_repository_lacks, TestCreateRefuses/a_signed_revision_with_another_manifest_hash | backup_test.go:474: want a refusal that says "is not the signed one", got: <nil>
+u06       unit  missing file (Verify) -- KILLED
+          TestOfflineBackup | backup_test.go:314: want a refusal that says "1 sealed files are missing, among them keys/aa22f4e55c7336480f7fcf3c1fd72c27dde22a9ea2c1161256fedefaf46b8093.pub", got: <nil>
+u07       unit  directory mode 0700 (Verify) -- KILLED
+          TestOfflineBackup | backup_test.go:306: want a refusal that says "open to others (mode 0755", got: <nil>
+u09       unit  set inside the configuration directory (Create) -- KILLED
+          TestCreateInsideTheConfiguration | backup_test.go:692: want a refusal that says "inside the configuration directory", got: backup: invalid or inconsistent snapshot: repos/nested/database.dump is a file where a repository directory belongs: git would read another directory
+u09b      unit  the same guard by spelling instead of identity -- KILLED
+          TestCreateInsideTheConfiguration | backup_test.go:692: want a refusal that says "inside the configuration directory", got: backup: invalid or inconsistent snapshot: repos/nested/database.dump is a file where a repository directory belongs: git would read another directory
+u10       unit  PGDMP magic (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/not_an_archive | backup_test.go:474: want a refusal that says "not a pg_dump custom archive", got: <nil>
+u11       unit  file hash against the manifest (Verify) -- KILLED
+          TestOfflineBackup | backup_test.go:297: want a refusal that says "database.dump is not the file that was sealed", got: <nil>
+u12       unit  file not in the manifest (Verify) -- KILLED
+          TestOfflineBackup | backup_test.go:292: want a refusal that says "extra is not in the manifest", got: backup: invalid or inconsistent snapshot: extra is not the file that was sealed
+u13       unit  trusted digest of the manifest (Verify and Roles) -- KILLED
+          TestOfflineBackup | backup_test.go:257: want a refusal that says "not the one of the trusted digest", got: <nil>
+u14       unit  comparison with the restored inventory (Verify) -- KILLED
+          TestOfflineBackup | backup_test.go:287: want a refusal that says "roles: only in the database: evil superuser=t", got: <nil>
+u15       unit  pg_restore reads the whole archive (Create) -- KILLED
+          TestOfflineBackup | backup_test.go:167: want a refusal that says "pg_restore cannot read the whole archive", got: <nil>
+u16       unit  symbolic link in the configuration (Create) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_symbolic_link | backup_test.go:474: want a refusal that says "is a symbolic link", got: backup: invalid or inconsistent snapshot: repos/link is a file where a repository directory belongs: git would read another directory
+u19       unit  inventory completeness (Create) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/an_incomplete_inventory | backup_test.go:474: want a refusal that says "the inventory is incomplete", got: <nil>
+u20       unit  public key of the revision present (check) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/no_public_key_of_the_revision | backup_test.go:474: want a refusal that says "the set has no public key", got: backup: invalid or inconsistent snapshot: keys/4a60aefe72fd73169ec7022daa13fb214d825b454f08a47296ab08e6eca28c8e.pub is not one public key
+h1a       unit  H1: a file where the repository directory belongs (gitdir: pointer) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_file_that_sends_git_to_a_repository_elsewhere, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_file_that_sends_git_to_a_repository_elsewhere, TestASetStandsAlone | backup_test.go:617: want a refusal that says "is a file where a repository directory belongs", got: <nil>
+h1b       unit  H1: commondir -- KILLED
+          TestCreateRefuses, TestCreateRefuses/commondir_in_another_case, TestCreateRefuses/commondir, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/commondir_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/commondir | backup_test.go:507: want a refusal that says "takes the objects and refs of the repository from another directory", got: <nil>
+h1c       unit  H1: objects/info/alternates -- KILLED
+          TestCreateRefuses, TestCreateRefuses/http-alternates, TestCreateRefuses/alternates, TestCreateRefuses/http-alternates_in_another_case, TestCreateRefuses/alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/alternates, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates | backup_test.go:507: want a refusal that says "borrows objects from another repository", got: <nil>
+h1d       unit  H1: shallow -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_shallow_repository, TestCreateRefuses/shallow_with_a_long_s, TestCreateRefuses/shallow_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_with_a_long_s, TestVerifyRefusesWhatReadsOutsideTheSet/a_shallow_repository, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_in_another_case | backup_test.go:507: want a refusal that says "cuts the history", got: <nil>
+h1e       unit  H1: promisor pack -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_promisor_pack_in_another_case, TestCreateRefuses/a_pack_that_leaves_objects_to_a_remote, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_promisor_pack_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/a_pack_that_leaves_objects_to_a_remote | backup_test.go:507: want a refusal that says "leaves objects to a remote", got: <nil>
+h1f       unit  H1: promisor remote in the configuration of the repository -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_remote_that_supplies_missing_objects, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_remote_that_supplies_missing_objects | backup_test.go:507: want a refusal that says "leaves objects to a remote", got: <nil>
+h1g       unit  H1: the whole check when a set is made (Create) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/commondir, TestCreateRefuses/a_promisor_pack_in_another_case, TestCreateRefuses/alternates_in_another_case, TestCreateRefuses/a_shallow_repository, TestCreateRefuses/http-alternates, TestCreateRefuses/a_file_that_sends_git_to_a_repository_elsewhere, TestCreateRefuses/grafts_in_another_case, TestCreateRefuses/shallow_in_another_case, TestCreateRefuses/http-alternates_in_another_case, TestCreateRefuses/alternates, TestCreateRefuses/grafts, TestCreateRefuses/a_pack_that_leaves_objects_to_a_remote, TestCreateRefuses/shallow_with_a_long_s, TestCreateRefuses/commondir_in_another_case | backup_test.go:474: want a refusal that says "takes the objects and refs of the repository from another directory", got: <nil>
+h1h       unit  H1: the whole check when a set is verified (Verify) -- KILLED
+          TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_with_a_long_s, TestVerifyRefusesWhatReadsOutsideTheSet/commondir, TestVerifyRefusesWhatReadsOutsideTheSet/a_promisor_pack_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/grafts_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/grafts, TestVerifyRefusesWhatReadsOutsideTheSet/alternates, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/a_shallow_repository, TestVerifyRefusesWhatReadsOutsideTheSet/alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/commondir_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/a_file_that_sends_git_to_a_repository_elsewhere, TestVerifyRefusesWhatReadsOutsideTheSet/a_pack_that_leaves_objects_to_a_remote, TestASetStandsAlone | backup_test.go:617: want a refusal that says "is a file where a repository directory belongs", got: <nil>
+l9a       unit  L9: the manifest of a set that did not reach the disk is removed -- KILLED
+          TestCreateThatCannotReachTheDisk | backup_test.go:665: a set that did not reach the disk (the manifest) has a manifest
+l9b       unit  L9: the directory that holds the set is synced -- KILLED
+          TestCreateThatCannotReachTheDisk | backup_test.go:645: the manifest and the names are not what reaches the disk last: [/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk296511343/001/synced /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk296511343/001/synced/database.dump /private/var
+l9c       unit  L9: the manifest is written after the files are synced -- KILLED
+          TestCreateThatCannotReachTheDisk | backup_test.go:649: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk455211434/001/synced did not reach the disk before the manifest was written
+l10a      unit  L10: git that does not say its version -- KILLED
+          TestOfflineBackup | backup_test.go:210: want a refusal that says "fixture: git is broken", got: backup: git does not say its version
+l10b      unit  L10: pg_dump --version fails -- KILLED
+          TestOfflineBackup | backup_test.go:182: want a refusal that says "pg_dump --version", got: backup: pg_dump does not say its version
+l10c      unit  L10: a tool whose version is empty -- KILLED
+          TestOfflineBackup | backup_test.go:182: want a refusal that says "pg_dump does not say its version", got: <nil>
+m6        cli   M6: --role given empty -- KILLED
+          TestBackupArguments | backup_test.go:28: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupArguments441973313/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role ]: want "--role is empty", got backup: invalid or inconsistent snapshot: /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupArgume
+m7a       cli   M7: the reason of a failed connection in fixed words (the error of pgx instead) -- KILLED
+          TestBackupRefusesAnAmbiguousTarget, TestBackupDoesNotPrintTheEnvironment | backup_test.go:96: the report of a failed connection repeats PGUSER (576 bytes, not shown)
+m7b       cli   M7: the passwords of the environment taken out of a refusal -- KILLED
+          TestBackupDoesNotPrintTheEnvironment | backup_test.go:105: a refusal that names a path repeats the password in it (195 bytes, not shown)
+m7a-drill drill M7: the same as m7a, against a real server -- KILLED
+          TestBackupRestore | restore_integration_test.go:256: want a refusal that says "the database of PGDATABASE does not exist (SQLSTATE 3D000)" and repeats no password or marker, got: Error: connect to the database of the libpq environment: failed to connect to `user=drill_operator database=postgres://drill_operator:[redacted]@127.0.0.1/aeos_it_1f0c87c6
+m7a+m7e   drill M7: the error of pgx, and a password inside a connection URI not known as one -- KILLED
+          TestBackupRestore | restore_integration_test.go:255: controlplane backup verify printed a password or a marker (351 bytes, not shown)
+m7c       drill M7: the passwords taken out of what pg_dump and pg_restore report -- KILLED
+          TestBackupRestore | restore_integration_test.go:244: controlplane backup create printed a password or a marker (298 bytes, not shown)
+m7d       drill M7: the password of a password file known as a secret -- KILLED
+          TestBackupRestore | restore_integration_test.go:244: controlplane backup create printed a password or a marker (298 bytes, not shown)
+m7f       drill M7: the value of a custom setting sealed as its SHA-256 -- KILLED
+          TestBackupRestore | restore_integration_test.go:334: controlplane backup roles printed a password or a marker (3198 bytes, not shown)
+m7g       drill M7: a custom setting compared at all (a constant for the digest) -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "roles: only in the sealed set: setting of aeos_app in every database: app.drill_marker sha256=" and repeats no password or marker, got: <nil>
+n3        drill N3: the success names the database that was compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:401: the verification says "verified the sealed files", want "verified the sealed files and the database \"aeos_it_e012ac62e3eb\" at 127.0.0.1 port 59298"
+i01       drill M1: pg_dump --snapshot (dumpArgs) -- KILLED
+          TestBackupRestore | restore_integration_test.go:557: the dump and the inventory of one set are of different moments: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+n1        drill N1: REPEATABLE READ (READ COMMITTED instead) -- KILLED
+          TestBackupRestore | restore_integration_test.go:557: the dump and the inventory of one set are of different moments: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+i02       drill sequence moved during the dump -- KILLED
+          TestBackupRestore | restore_integration_test.go:300: want a refusal that says "a sequence moved while pg_dump ran" and repeats no password or marker, got: <nil>
+i03       drill RLS guard of the inventory (row_security = off) -- KILLED
+          TestBackupRestore | restore_integration_test.go:225: aeos_migrator_4b487da8529f got an inventory
+i04       drill M2: rows of the tables compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:322: want a refusal that says "the database is not the one that was sealed:\n  rows of " and repeats no password or marker, got: <nil>
+m9a       drill M9: revisions without a scope are read (inner join instead) -- KILLED
+          TestBackupRestore | restore_integration_test.go:739: want a refusal that says "has no scope: the database is damaged" and repeats no password or marker, got: <nil>
+m9b       drill M9: a revision without a scope is refused -- KILLED
+          TestBackupRestore | restore_integration_test.go:739: want a refusal that says "has no scope: the database is damaged" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: revision 01a298a3-044c-79bb-8c5c-c5600aa0e5de is malformed
+m9c       drill M9: the revisions are read at all (WHERE false) -- KILLED
+          TestBackupRestore | restore_integration_test.go:511: the set knows the revisions of commits [], the installation published [2e1adc4243c7b3868d26f909d5fd2a1f2e0947f7 2e1adc4243c7b3868d26f909d5fd2a1f2e0947f7 859d16ed23350843a5a5d00a3c0f61c2be1e7bd5]
+m4        drill M4: the ACL of the database itself -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "privileges: only in the database: database: CREATE to aeos_app" and repeats no password or marker, got: <nil>
+m5        drill M5: internal triggers that enforce constraints -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "triggers: only in the sealed set: public.audit_heads enforces constraint " and repeats no password or marker, got: <nil>
+n2a       drill N2: ACL of server parameters -- KILLED
+          TestBackupRestore | restore_integration_test.go:349: the roles of the verified set lack "parameter log_min_duration_statement: SET to drill_operator by postgres grantable=f"
+n2b       drill N2: session_replication_role new sessions start with -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "triggers: only in the sealed set: server session_replication_role=origin" and repeats no password or marker, got: <nil>
+j07       drill default privileges -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "privileges: only in the database: default for aeos_migrator_13e0fb3722e2 in public of r: " and repeats no password or marker, got: <nil>
+j14       drill event triggers -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "triggers: only in the database: event quiet on=ddl_command_start" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+j16       drill owner of a function -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "owners: only in the sealed set: function public.app_scope_is_member() " and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+j18       drill owner of a schema -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "owners: only in the sealed set: schema public " and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+j17       drill persistence of a table (UNLOGGED) -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "relations: only in the sealed set: r public.idempotency_keys persistence=p" and repeats no password or marker, got: <nil>
+j24       drill replica identity of a table -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "relations: only in the sealed set: r public.users persistence=p replica=d" and repeats no password or marker, got: <nil>
+j19       drill collation of a column -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "collation=C" and repeats no password or marker, got: <nil>
+j20       drill constraints of a table -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "columns: only in the sealed set: public.users constraint users_status_check" and repeats no password or marker, got: <nil>
+j21       drill definition of a view -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "functions: only in the database: view public.peek sha256=" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+j22       drill extensions -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "relations: only in the database: extension tcn version=" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+i15       drill M2: roles joined by membership -- KILLED
+          TestBackupRestore | restore_integration_test.go:349: the roles of the verified set lack "drill_idle superuser=f bypassrls=f login=t"
+i16       drill M2: FORCE of row security -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "row security: only in the sealed set: public.config_revisions enabled=t forced=t" and repeats no password or marker, got: <nil>
+p01       drill M4, the procedure: restore into a database made by hand, without pg_restore --create -- KILLED
+          TestBackupRestore | restore_integration_test.go:398: Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+r3h1a     unit  H1/R1 (3rd): names compared as a file system that ignores case compares them -- KILLED
+          TestCreateRefuses, TestCreateRefuses/commondir_in_another_case, TestCreateRefuses/shallow_with_a_long_s, TestCreateRefuses/alternates_in_another_case, TestCreateRefuses/shallow_in_another_case, TestCreateRefuses/grafts_in_another_case, TestCreateRefuses/a_promisor_pack_in_another_case, TestCreateRefuses/http-alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/commondir_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_with_a_long_s, TestVerifyRefusesWhatReadsOutsideTheSet/alternates_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/a_promisor_pack_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/grafts_in_another_case | backup_test.go:507: want a refusal that says "gives commits other parents than they name", got: <nil>
+r3h1b     unit  H1 (3rd): the fold goes through upper case (the long s) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/shallow_with_a_long_s, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/shallow_with_a_long_s | backup_test.go:507: want a refusal that says "cuts the history", got: <nil>
+r3h1c     unit  R3: http-alternates -- KILLED
+          TestCreateRefuses, TestCreateRefuses/http-alternates_in_another_case, TestCreateRefuses/http-alternates, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates, TestVerifyRefusesWhatReadsOutsideTheSet/http-alternates_in_another_case | backup_test.go:507: want a refusal that says "borrows objects from another repository", got: <nil>
+r3h1d     unit  H2 (3rd): info/grafts -- KILLED
+          TestCreateRefuses, TestCreateRefuses/grafts_in_another_case, TestCreateRefuses/grafts, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/grafts_in_another_case, TestVerifyRefusesWhatReadsOutsideTheSet/grafts | backup_test.go:507: want a refusal that says "gives commits other parents than they name", got: <nil>
+r3h2a     unit  H2 (3rd): every object of every signed commit (rev-list --objects) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone | backup_test.go:507: want a refusal that says "does not hold every object of the signed revisions", got: <nil>
+r3h2b     unit  H2 (3rd): the same, commits only (without --objects) -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone | backup_test.go:507: want a refusal that says "does not hold every object of the signed revisions", got: <nil>
+r3h2c     unit  H2 (3rd): a repository with replacement objects -- KILLED
+          TestCreateRefuses, TestCreateRefuses/a_commit_that_stands_in_for_the_signed_one, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_commit_that_stands_in_for_the_signed_one | backup_test.go:507: want a refusal that says "replaces objects by others", got: <nil>
+r3m13a    unit  M13/R2: backup roles gives the grants of server parameters -- KILLED
+          TestOfflineBackup | backup_test.go:253: the roles and parameter grants of the set: [aeos_app superuser=f], <nil>
+r3m13b    unit  M13: backup roles gives those and no other privilege -- KILLED
+          TestOfflineBackup | backup_test.go:253: the roles and parameter grants of the set: [aeos_app superuser=f parameter log_min_duration_statement: SET to aeos_app by postgres grantable=f relation public.users: SELECT to aeos_app by aeos_owner grantable=f], <nil>
+r3m16a    unit  M16: a failure after the directory was made names it -- KILLED
+          TestOfflineBackup, TestCreateRefuses, TestCreateRefuses/commondir, TestCreateRefuses/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone, TestCreateRefuses/a_symbolic_link, TestCreateRefuses/git_fsck, TestCreateRefuses/signature, TestCreateRefuses/shallow_with_a_long_s, TestCreateRefuses/a_signed_revision_with_another_manifest_hash, TestCreateRefuses/a_key_stored_under_the_id_of_another, TestCreateRefuses/a_signed_revision_whose_commit_the_repository_lacks, TestCreateRefuses/a_commit_that_stands_in_for_the_signed_one, TestCreateRefuses/a_file_that_sends_git_to_a_repository_elsewhere, TestCreateRefuses/commondir_in_another_case, TestCreateRefuses/signed_by_another_key_than_the_one_named, TestCreateRefuses/http-alternates, TestCreateRefuses/grafts_in_another_case, TestCreateRefuses/no_public_key_of_the_revision, TestCreateRefuses/a_file_that_is_not_a_key, TestCreateRefuses/http-alternates_in_another_case, TestCreateRefuses/shallow_in_another_case, TestCreateRefuses/grafts, TestCreateRefuses/an_incomplete_inventory, TestCreateRefuses/a_pack_that_leaves_objects_to_a_remote, TestCreateRefuses/alternates, TestCreateRefuses/a_shallow_repository, TestCreateRefuses/a_promisor_pack_in_another_case, TestCreateRefuses/alternates_in_another_case, TestCreateRefuses/a_remote_that_supplies_missing_objects, TestCreateRefuses/not_an_archive | backup_test.go:477: the refusal does not name the directory it left: backup: invalid or inconsistent snapshot: database.dump is not a pg_dump custom archive
+r3m16b    unit  M16: a directory that exists is not named as the remains of this run -- KILLED
+          TestOfflineBackup | backup_test.go:234: an existing directory is named as one to remove: backup: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestOfflineBackup1274739170/001/sealed exists already: name a directory that does not exist
+r3l10a    unit  L10 (3rd): a binary that does not know its revision seals nothing -- KILLED
+          TestOfflineBackup | backup_test.go:195: want a refusal that says "does not know the revision it was built from", got: <nil>
+r3m10a    cli   M10: PGSERVICE together with PGHOST, PGPORT, PGDATABASE or PGUSER -- KILLED
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:62: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget1703297206/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "PGSERVICE is set together with PGHOST", got connect to the database of the libpq environment: no server answers
+r3m11a    cli   M11: more than one host -- KILLED
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3251606211/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST a
+r3m11c    cli   M11: more than one host, told by the port alone -- KILLED
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget695063122/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST an
+r3m16d    cli   M16: a create that made nothing says so -- KILLED
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:71: [backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3449917819/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3449917819/001 --role r --key-ref the safe]: want "nothing was written: this command made no directory and chan
+r3m10a-drill drill M10: the same as r3m10a, with a service that names the source -- KILLED
+          TestBackupRestore | restore_integration_test.go:412: want a refusal that says "PGSERVICE is set together with PGHOST" and repeats no password or marker, got: Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
+r3m11a-drill drill M11: the same as r3m11a, the first host silent and the second the restored cluster -- KILLED
+          TestBackupRestore | restore_integration_test.go:414: want a refusal that says "names more than one server" and repeats no password or marker, got: <nil>
+r3m11b    drill M11: more than one host, told by the name alone (two ports of one host) -- KILLED
+          TestBackupRestore | restore_integration_test.go:414: want a refusal that says "names more than one server" and repeats no password or marker, got: <nil>
+r3m12     drill M12: a role that only a setting of the database names -- KILLED
+          TestBackupRestore | restore_integration_test.go:349: the roles of the verified set lack "drill_setting superuser=f bypassrls=f login=f"
+r3m13a-drill drill M13/R2: the same as r3m13a, in the drill -- KILLED
+          TestBackupRestore | restore_integration_test.go:349: the roles of the verified set lack "parameter log_min_duration_statement: SET to drill_operator by postgres grantable=f"
+r3m16c    drill M16: a create that left a directory says which -- KILLED
+          TestBackupRestore | restore_integration_test.go:249: want a refusal that says "an incomplete set without a manifest is left in " and repeats no password or marker, got: pg_dump: the fixture repeats the password: [redacted]
+r3l10b    drill L10 (3rd): the manifest names the revision of the binary -- KILLED
+          TestBackupRestore | restore_integration_test.go:514: the set does not say what made it: map[controlplane:0.0.0-dev unknown git:git version 2.56.1 pg_dump:pg_dump (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5)]
+r3p02     drill M12, the procedure: the role that only a setting names is not made before the restore -- KILLED
+          TestBackupRestore | restore_integration_test.go:393: pg_restore: exit status 1
+r3p03     drill M13, the procedure: the parameter grant is not made again in the new cluster -- KILLED
+          TestBackupRestore | restore_integration_test.go:397: Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+r3p04     drill M15, the procedure: NOLOGIN alone, the open sessions not ended -- KILLED
+          TestBackupRestore | restore_integration_test.go:539: the statements of the runbook left a session of the operator: ["232|t" "1"]
+i05       drill M2: section 'row security' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "row security: only in the sealed set: public.users enabled=t" and repeats no password or marker, got: <nil>
+i06       drill M2: section 'policies' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "policies: only in the sealed set: public.users users_select" and repeats no password or marker, got: <nil>
+i07       drill M2: section 'privileges' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "privileges: only in the database: relation public." and repeats no password or marker, got: <nil>
+i08       drill M2: section 'roles' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "roles: only in the sealed set: aeos_app_login_c7bd577aef7a superuser=f bypassrls=f" and repeats no password or marker, got: <nil>
+i09       drill M2: section 'owners' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "owners: only in the sealed set: relation public.audit_log aeos_migrator_fb664cf54b81" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+i10       drill M2: section 'triggers' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "triggers: only in the sealed set: CREATE TRIGGER audit_inserted" and repeats no password or marker, got: <nil>
+i11       drill M2: section 'functions' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "functions: only in the sealed set: public.app_scope_is_member()" and repeats no password or marker, got: <nil>
+i12       drill M2: section 'sequences' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "sequences: only in the sealed set: \"public\".\"goose_db_version_id_seq\"" and repeats no password or marker, got: <nil>
+i13       drill M2: section 'relations' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "relations: only in the database: r shadow.users" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+i14       drill M2: section 'columns' compared -- KILLED
+          TestBackupRestore | restore_integration_test.go:725: want a refusal that says "columns: only in the sealed set: public.users" and repeats no password or marker, got: <nil>
+----
+exit: 0
+ended: 2026-12-21T13:21:57Z, load: 50.41 69.32 75.61
