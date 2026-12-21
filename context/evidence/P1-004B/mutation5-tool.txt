@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+# mutate6.py
+# Mutation runner for the fifth round of P1-004B review fixes.
+# usage: python3 -I mutate6.py <source tree> <work dir> <output file> [names...]
+# Each mutation copies the source tree afresh, applies its replacements
+# (each must match exactly once), runs its command, and records the exit
+# status, the verdict (KILLED when the command fails, SURVIVED when it
+# passes) and the names of the failed tests. A baseline runs each command
+# once without a mutation first; a baseline that fails stops the run.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+src, work, out = sys.argv[1], sys.argv[2], sys.argv[3]
+only = set(sys.argv[4:])
+
+GO = 'mise exec -- go test -count=1 -p 1 -timeout 30m '
+T_LOCK = GO + "-run 'TestTrustServerDoesNotUndoAnEnrollment|TestEveryCommandOfAStateDirectoryTakesItsLock|TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace' ./internal/worker/"
+T_LEFT = GO + "-run 'TestEnrollSaysWhatItCouldNotRemove' ./internal/worker/"
+T_SAY = GO + "-run 'TestTheServerCannotHaveTheWorkerPrintTheCode|TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead' ./internal/worker/"
+T_R51 = GO + "-run 'TestAReplacementThatCannotBeRecordedKeepsTheOldKey' ./internal/worker/"
+T_L21 = GO + "-run 'TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead' ./internal/worker/"
+T_SPEC = GO + "./internal/configspec/spectest/"
+T_REPO = GO + "-run 'TestAnIndexWhosePackComesBackByItsNameStays|TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/"
+T_CMD = GO + "-run 'TestTheRunbooksEnrollCommandsRun' ./cmd/worker/"
+
+RB = 'docs/runbooks/RECOVERY.md'
+SPEC = 'internal/configspec/spectest/runbook.go'
+ENROLL = 'internal/worker/enroll.go'
+STATE = 'internal/worker/state.go'
+LOCK = 'internal/worker/lock.go'
+LOCKU = 'internal/worker/lock_unix.go'
+CLIENT = 'internal/worker/client.go'
+CONFIG = 'internal/worker/config.go'
+KEYS = 'internal/worker/keystore.go'
+
+NOLOCK = (LOCK, 'func withStateLock(', 'func withoutLock(_ context.Context, _ string, _ bool, fn func() error) error { return fn() }\n\nfunc withStateLock(')
+
+SET_ASIDE_NEW = 'if [ -e repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.pack ]; then echo "pack-<hash>.pack is there: the index is its pair and stays"; else mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/; fi'
+SET_ASIDE_OLD = 'mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/'
+TAKE_NEW = '(umask 077 && git -C <repo.git> rev-list --objects --no-walk <git_commit> > revision.objects && git -C <repo.git> pack-objects --stdout < revision.objects > revision.pack)'
+TAKE_PIPE = '(umask 077 && git -C <repo.git> rev-list --objects --no-walk <git_commit> | tee revision.objects | git -C <repo.git> pack-objects --stdout > revision.pack)'
+TAKE_NO_UMASK = '(git -C <repo.git> rev-list --objects --no-walk <git_commit> > revision.objects && git -C <repo.git> pack-objects --stdout < revision.objects > revision.pack)'
+HELD_NEW = "git show-index --object-format=sha1 < repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx > <aside>/pack-<hash>.held && cut -d' ' -f2 < <aside>/pack-<hash>.held > <aside>/pack-<hash>.ids && git -C repos/<tenant>/<scope>.git cat-file --batch-check < <aside>/pack-<hash>.ids"
+HELD_PIPE = "git show-index --object-format=sha1 < repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx | cut -d' ' -f2 | git -C repos/<tenant>/<scope>.git cat-file --batch-check"
+HELD_SHORT = "git show-index --object-format=sha1 < repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx > <aside>/pack-<hash>.held && cut -d' ' -f2 < <aside>/pack-<hash>.held | head -n 1 > <aside>/pack-<hash>.ids && git -C repos/<tenant>/<scope>.git cat-file --batch-check < <aside>/pack-<hash>.ids"
+
+
+def both(old, new):
+    """The same command changed in the runbook and in the test's constant."""
+    return [(RB, old, new), (SPEC, old, new)]
+
+
+mutations = [
+    # M-12
+    ('M12-trust-server-without-the-lock', 'trust-server reads and writes worker.json without the lock (as at 47465ad)', T_LOCK, [
+        NOLOCK, (STATE, 'err := withStateLock(ctx, dir, true, func() error {', 'err := withoutLock(ctx, dir, true, func() error {'),
+    ]),
+    ('M12-enroll-without-the-lock', 'enroll does not take the lock', T_LOCK, [
+        NOLOCK, (ENROLL, 'err := withStateLock(ctx, o.StateDir, true, func() error {', 'err := withoutLock(ctx, o.StateDir, true, func() error {'),
+    ]),
+    ('M12-status-without-the-lock', 'status reads without the lock', T_LOCK, [
+        NOLOCK, (ENROLL, 'err := withStateLock(ctx, dir, false, func() error {', 'err := withoutLock(ctx, dir, false, func() error {'),
+    ]),
+    ('M12-run-and-config-without-the-lock', 'what run and the config commands read is read without the lock', T_LOCK, [
+        NOLOCK, (CLIENT, 'err = withStateLock(ctx, stateDir, false, func() error {', 'err = withoutLock(ctx, stateDir, false, func() error {'),
+    ]),
+    ('M12-writers-share-the-lock', 'the lock is always shared, writers too', T_LOCK, [
+        (LOCKU, '\tif exclusive {\n\t\thow = syscall.LOCK_EX\n\t}\n', ''),
+    ]),
+    # M-10
+    ('M10-refused-key-not-reported', 'a key that a failed enrollment could not remove is not said', T_LEFT, [
+        (ENROLL, '\t\tclean.key(store, keyID)\n\t\treturn State{}, clean.result(err)\n\t}\n\n\tstate := State{',
+         '\t\t(&cleanup{}).key(store, keyID)\n\t\treturn State{}, clean.result(err)\n\t}\n\n\tstate := State{'),
+    ]),
+    ('M10-old-key-not-reported', 'the replaced key that could not be removed is not said', T_LEFT, [
+        (ENROLL, '\t\t\tclean.key(old, oldKeyID)', '\t\t\t(&cleanup{}).key(old, oldKeyID)'),
+    ]),
+    ('M10-old-certificate-not-reported', 'the replaced certificate that could not be removed is not said', T_LEFT, [
+        (ENROLL, '\t\tclean.cert(o.StateDir, oldKeyID)', '\t\t(&cleanup{}).cert(o.StateDir, oldKeyID)'),
+    ]),
+    ('M10-keychain-copy-kept', 'auto storage goes on to a file when the keychain keeps the key (as at 47465ad)', T_LEFT, [
+        (KEYS, 'if keychain.Delete(id) != nil {', 'if _ = keychain.Delete(id); false {'),
+    ]),
+    # M-11
+    ('M11-refusal-in-the-servers-words', 'a refusal keeps the code the server sent and says it', T_SAY, [
+        (ENROLL, '\t\trefused := &ServerError{Status: resp.StatusCode}\n', '\t\trefused := &ServerError{Status: resp.StatusCode, Code: refusal.Code}\n'),
+        (ENROLL, 'return fmt.Sprintf("worker: the server answered HTTP %d", e.Status)', 'return fmt.Sprintf("worker: the server answered HTTP %d (%s)", e.Status, e.Code)'),
+    ]),
+    ('M11-name-not-checked', 'the name the server answered is kept as it is (as at 47465ad)', T_SAY, [
+        (ENROLL, 'if !validName(r.Worker.Name) || strings.Contains(strings.ToLower(r.Worker.Name), strings.ToLower(code)) {', 'if false {'),
+    ]),
+    ('M11-name-may-hold-the-code', 'a name that holds the code is kept', T_SAY, [
+        (ENROLL, ' || strings.Contains(strings.ToLower(r.Worker.Name), strings.ToLower(code))', ''),
+    ]),
+    ('M11-unreached-in-its-own-words', 'an answer that did not come is said in the words of the failure (as at 47465ad)', T_SAY, [
+        (ENROLL, 'return fmt.Errorf("worker: the server %s could not be reached (%s)", server, telemetry.Class(err))', 'return fmt.Errorf("worker: the server %s could not be reached: %w (%s)", server, err, telemetry.Class(err))'),
+    ]),
+    ('M11-address-as-before', 'the server is anything net.SplitHostPort takes (as at 47465ad)', T_SAY, [
+        (STATE, '\tif n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {\n\t\treturn bad\n\t}\n\tif net.ParseIP(host) == nil && (len(host) > 253 || !hostPattern.MatchString(host)) {\n\t\treturn bad\n\t}\n', '\t_ = strconv.Itoa\n'),
+    ]),
+    ('M11-status-message-back', 'a config command says the gRPC status message (as at 47465ad)', T_SAY, [
+        (CONFIG, '"worker: the Control Plane did not answer the request: " + s.Code().String())', '"worker: the Control Plane did not answer the request: " + s.Code().String() + ": " + s.Message())'),
+    ]),
+    ('M11-violations-as-answered', 'config rollback keeps the violations as the gateway answered them (as at 47465ad)', T_SAY, [
+        (CONFIG, 'out.Violations = append(out.Violations, shownViolation(v.GetRule(), v.GetPath()))', 'out.Violations = append(out.Violations, configsync.Violation{Rule: v.GetRule(), Path: v.GetPath()})'),
+    ]),
+    ('M11-name-not-checked-when-read', 'worker.json is read without looking at the name', T_SAY, [
+        (STATE, '\tcase !validName(s.Name):\n', '\tcase false:\n'),
+    ]),
+    # M-9
+    ('M9-index-set-aside-whatever', 'the index is moved aside whether its pack is there or not (as at 47465ad; runbook and test alike)', T_REPO + ' ./internal/configspec/spectest/', both(SET_ASIDE_NEW, SET_ASIDE_OLD)),
+    # L-19
+    ('L19-take-out-in-a-pipeline', 'taking out is a pipeline again (runbook and test alike)', T_SPEC, both(TAKE_NEW, TAKE_PIPE)),
+    ('L19-what-it-held-in-a-pipeline', 'the list of an index is a pipeline again (runbook and test alike)', T_SPEC, both(HELD_NEW, HELD_PIPE)),
+    # L-24
+    ('L24-no-umask', 'taking out writes with the umask of the shell (runbook and test alike)', T_REPO, both(TAKE_NEW, TAKE_NO_UMASK)),
+    # L-20
+    ('L20-list-cut-short', 'the list of an index is cut to one line (runbook and test alike)', T_REPO, both(HELD_NEW, HELD_SHORT)),
+    # L-22
+    ('L22-runbook-enroll-without-server', 'one enroll command of the runbook has no --server (as at 47465ad)', T_CMD, [
+        (RB, 'gRPC code(`code`)만 있다. 새 code로 `aeos-worker enroll --replace --server <host:port> --server-fingerprint <fingerprint>`', 'gRPC code(`code`)만 있다. 새 code로 `aeos-worker enroll --replace`'),
+    ]),
+    # R5-1
+    ('R51-old-key-removed-before-the-record', 'the replaced key and certificate go before worker.json is written (the reviewer E4)', T_R51, [
+        (ENROLL, '\tif err := saveState(o.StateDir, state); err != nil {',
+         '\tif oldKeyID != "" && oldKeyID != keyID {\n\t\tif old, err := openKeyStore(oldStorage, o.StateDir); err == nil {\n\t\t\tclean.key(old, oldKeyID)\n\t\t}\n\t\tclean.cert(o.StateDir, oldKeyID)\n\t}\n\tif err := saveState(o.StateDir, state); err != nil {'),
+    ]),
+    # L-21
+    ('L21-unreadable-record-taken', 'an enrollment without --replace goes on over a record it cannot read', T_L21, [
+        (ENROLL, '\tcase err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:\n\t\treturn State{}, err\n', ''),
+    ]),
+]
+
+
+def copy(dst):
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.next', 'bin'))
+
+
+def run(cmd, cwd):
+    p = subprocess.run(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return p.returncode, p.stdout
+
+
+def failed(text):
+    return sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+
+
+selected = [m for m in mutations if not only or m[0] in only]
+with open(out, 'w', encoding='utf-8') as log:
+    for cmd in sorted({m[2] for m in selected}):
+        base = os.path.join(work, 'baseline')
+        copy(base)
+        code, text = run(cmd, base)
+        log.write('=== baseline: %s\nexit %d\n%s\n' % (cmd, code, text))
+        log.flush()
+        if code != 0:
+            print('baseline failed:', cmd)
+            sys.exit(1)
+    for name, what, cmd, changes in selected:
+        dst = os.path.join(work, name)
+        copy(dst)
+        for path, old, new in changes:
+            full = os.path.join(dst, path)
+            body = open(full, encoding='utf-8').read()
+            n = body.count(old)
+            if n != 1:
+                print('%s: %s matches %d times' % (name, path, n))
+                sys.exit(2)
+            open(full, 'w', encoding='utf-8').write(body.replace(old, new))
+        code, text = run(cmd, dst)
+        verdict = 'KILLED' if code != 0 else 'SURVIVED'
+        names = failed(text)
+        log.write('=== %s: %s\ncommand: %s\nexit %d  %s  %s\n%s\n' % (name, what, cmd, code, verdict, ' '.join(names) or '-', text))
+        log.flush()
+        print('%-45s exit %d  %s  %s' % (name, code, verdict, ' '.join(names) or '-'))
+        shutil.rmtree(dst)

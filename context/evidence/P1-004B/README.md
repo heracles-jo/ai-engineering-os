@@ -266,7 +266,7 @@ worktree `.claude/worktrees/P1-004B-1`, commit `e225fb9`(4차 수정)에서. 세
 | `mise exec -- make check` | `e225fb9` | 0 | `make-check-4.txt`. web 74건, Go test의 `ok` 21줄 가운데 13줄은 `(cached)` |
 | `mise exec -- make docs-check` | `e225fb9` | 0 | `make-docs-check-4.txt` |
 | `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration` | `e225fb9` | 0 | `make-test-integration-4.txt`. PostgreSQL 18.7(digest로 고정한 image), `ok` 21줄, `(cached)` 없음, 실패 없음. 가장 오래 걸린 것은 `configrepo` 562초, `configsync` 489초(같은 host에서 다른 검증이 함께 돌았다. CI의 한도는 package마다 20분) |
-| `python3 -X utf8 mutate5.py …`(기준 실행 5개, 변형 16개, 재현 3개), 이어서 keychain 변형 1개 | `git archive e225fb9`의 사본 | 도구 0, 0 | `mutation4-output.txt`, `mutation4-summary.txt`, `mutation4-tool.txt` |
+| `python3 -X utf8 mutate5.py …`(기준 실행 5개, 변형 15개, 재현 3개), 이어서 keychain 변형 1개(합쳐 변형 16개. 5차 리뷰의 L-25로 "변형 16개, 이어서 1개"를 고쳤다) | `git archive e225fb9`의 사본 | 도구 0, 0 | `mutation4-output.txt`, `mutation4-summary.txt`, `mutation4-tool.txt` |
 | `mise exec -- make docs-check`, `git diff --check`(이 문서를 쓴 뒤) | 이 문서를 담을 tree | 0, 0 | 출력 파일 없음 |
 | 개발 중의 package 단위 test(`go test -count=1 ./internal/worker/ ./internal/telemetry/`, configrepo·configsync의 해당 test만) | 작업 tree | 0 | 출력 파일 없음 |
 
@@ -281,3 +281,75 @@ worktree `.claude/worktrees/P1-004B-1`, commit `e225fb9`(4차 수정)에서. 세
 - L-15·Q-1: 실제 서버 process에서 게시가 끊겨 index 없는 pack이 남는 것은 내가 재지 않았다(reviewer의 측정을 인용했다). test는 index를 지워서 그 상태를 만든다. git 2.56.1 밖의 version에서 `show-index --object-format`은 해 보지 않았다.
 - L-14: 기억을 process에 두는 쪽은 만들지 않았다(문서를 고쳤다). 접속이 자주 끊기는 Worker는 접속마다 한 줄을 남긴다.
 - 3차의 "확인하지 못한 것" 가운데 그대로인 것: 한계 18의 겹치는 올리기, N-4의 부하 test, L-9의 빈도, root로 도는 서버, 실제 서버·Worker·DB 사이에서 복구 절차를 처음부터 끝까지 해 보는 것, 1차의 L-1·L-2의 숫자.
+
+## 다섯째 리뷰의 결함과 조치 · 2026-12-22
+
+4차 수정과 그 증거(`31f43ec..47465ad`)를 두 reviewer가 봤다. 판정은 받은 그대로다.
+
+| reviewer | 본 범위 | 판정 |
+|---|---|---|
+| Codex(교차 공급자 reviewer) | `31f43ec..47465ad`(전체 `9007a00..47465ad`의 문맥에서) | **FAIL**: medium 4(M-9–M-12), low 7(L-19–L-25) |
+| Claude Code, 새 문맥(같은 공급자의 새 문맥 reviewer) | `31f43ec..47465ad` | **PASS**: high 0, medium 0, low 2(R5-1, Q-3) |
+
+통과는 둘 다 high·medium이 없는 것이므로 한 번 더 고쳤다. 고친 것은 Claude Code의 다른 session이고, 두 보고서만 받았다. 수정은 commit 넷이다: `0e1121b`(code·test·문서), `cef4515`(M-10·M-11의 test를 넓힘), `31bae64`(ADR-024 결정 25에 한 자리를 더함), `003687c`(lock test의 `run`에 기한: 아래 "변형 결과"). **이 5차 수정은 아직 어느 reviewer도 보지 않았다.** 아래의 확인은 모두 고친 쪽의 자체 검증이다. 결정과 버린 대안은 [ADR-024](../../../docs/adr/ADR-024.md)의 "다섯째 리뷰 뒤에 정한 것" 23–28, 한계는 7(다)·17·21–23에 있다.
+
+결함마다 그 결함이 속한 **종류**를 닫으려 했다. 종류와 그 범위:
+
+- 자격 증명과 `worker.json`을 읽고 쓰는 명령(M-12): `enroll`과 `trust-server`는 state directory의 lock을 혼자, `run`의 시작·`config history`·`config rollback`·`status`는 함께 잡는다. 그 밖에 `worker.json`을 읽거나 쓰는 code가 없다는 것은 호출하는 곳을 찾아 확인했다(ADR-024 결정 23). 이미 돌고 있는 `run`, 손으로 고치는 것, Unix가 아닌 OS는 범위 밖이다(한계 17·21).
+- Worker의 명령이 출력하는 server의 글(M-11): 등록의 거절·응답의 이름·답이 없는 등록의 오류·server 주소·config 명령의 gRPC 오류·rollback 거절의 규칙과 경로. 이미 걸러지던 자리도 결정 25에 적었다. `controlplane`과 web console은 범위 밖이다(한계 22).
+- 등록의 지우기(M-10): `Enroll`의 지우기와 `auto` 보관의 keychain 지우기가 모두 한 곳을 지나고, 지우지 못한 것은 key id로 말한다(결정 24).
+- runbook의 옮기거나 이어 치는 명령(M-9, L-19, L-24): 옮기는 명령은 하나(짝 없는 index)이고 대상이 맞는지 먼저 본다. 지우는 명령은 없다. pipe를 없애고 `&&`와 `umask 077`(결정 26). 지우는 범위는 넓히지 않았다.
+
+| 결함 | 조치 | 무엇을 했나 | 되돌린 변형 → 결과 |
+|---|---|---|---|
+| M-9 (Codex, medium) 복구가 되살린 pack의 index를 옮길 수 있다 | 고침(runbook과 test) | `RunbookSetAside`: `pack-<hash>.pack`이 있으면 옮기지 않고 그렇다고 말한다. 새 test `TestAnIndexWhosePackComesBackByItsNameStays`(첫 revision의 pack을 지우고 runbook대로 되살리면 이름이 같은 pack이 된다는 것까지 본다)와 `TestAnIndexIsSetAsideOnlyWithoutItsPack` | `M9-index-set-aside-whatever`(47465ad처럼 언제나 옮김, runbook과 상수 함께) → KILLED |
+| M-10 (Codex, medium) 실패한 등록이 지우지 못한 자격 증명을 말하지 않는다 | 고침(code) | `internal/worker/enroll.go`의 `cleanup`과 `*LeftCredentials`, `keystore.go`의 auto 보관. 성공한 `enroll`은 `Warning: …`과 종료 상태 0. 새 test `TestEnrollSaysWhatItCouldNotRemove`(거절 뒤의 새 key, 바꾼 옛 key, 바꾼 옛 인증서, keychain이 놓지 않는 key) | `M10-refused-key-not-reported`, `M10-old-key-not-reported`, `M10-old-certificate-not-reported`, `M10-keychain-copy-kept`(47465ad처럼) → 모두 KILLED |
+| M-11 (Codex, medium) 등록의 응답이 등록 code를 CLI 출력에 싣게 할 수 있다 | 고침(code) | 결정 25의 (가)–(바). 새 test `TestTheServerCannotHaveTheWorkerPrintTheCode`(code를 되돌려 보내는 server, gateway를 지난 rollback 거절, 오류 값) | `M11-refusal-in-the-servers-words`, `M11-name-not-checked`, `M11-name-may-hold-the-code`, `M11-unreached-in-its-own-words`, `M11-address-as-before`, `M11-status-message-back`, `M11-violations-as-answered`, `M11-name-not-checked-when-read` → 모두 KILLED |
+| M-12 (Codex, medium) 동시의 `trust-server`가 지워진 자격 증명을 가리키는 기록을 되살린다 | 고침(code) | `internal/worker/lock.go`, `lock_unix.go`, `lock_other.go`와 그것을 거치는 명령들. 새 test `TestTrustServerDoesNotUndoAnEnrollment`(reviewer의 순서), `TestEveryCommandOfAStateDirectoryTakesItsLock`. `TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace`는 lock에 맞춰 다시 썼다(다른 등록이 기다린다) | `M12-trust-server-without-the-lock`, `M12-enroll-without-the-lock`, `M12-status-without-the-lock`, `M12-run-and-config-without-the-lock`, `M12-writers-share-the-lock` → 모두 KILLED |
+| L-19 (Codex, low) 복구의 pipe가 앞 단계의 실패를 감춘다 | 고침(runbook과 test) | `RunbookTakeOut`, `RunbookWhatItHeld`: 단계마다 파일, `&&`. 새 test `TestTheRunbooksCommandsStopAtTheStepThatFailed`(없는 commit, 잘린·머리가 틀린·빈 index) | `L19-take-out-in-a-pipeline`, `L19-what-it-held-in-a-pipeline` → KILLED |
+| L-20 (Codex, low) 짝 없는 index의 test가 목록 전체를 보지 않는다 | 고침(test) | `internal/configrepo/store_test.go`: 고장 내기 전에 index의 객체 목록을 읽어 두고 runbook의 출력과 집합으로 견준다 | `L20-list-cut-short`(목록을 한 줄로, runbook과 상수 함께) → KILLED |
+| L-21 (Codex, low) 등록해도 되지 않는 경우의 test가 없다 | 고침(test) | 새 test `TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead`(읽을 수 없는 기록 다섯 가지) | `L21-unreadable-record-taken` → KILLED |
+| L-22 (Codex, low) runbook의 재등록 명령에 `--server`가 없다 | 고침(runbook과 test) | runbook의 `aeos-worker enroll` 명령 모두에 `--server`·`--server-fingerprint`. 새 test `TestTheRunbooksEnrollCommandsRun`이 runbook에서 꺼내 돌린다 | `L22-runbook-enroll-without-server` → KILLED |
+| L-23 (Codex, low) 감사 export 예시가 소유자 접속을 적지 않는다 | 고침(문서) | runbook "감사 기록의 검증": `AEOS_OWNER_DATABASE_URL`을 명령줄에 적지 않고 shell에 넣는 법과 끝난 뒤 지우는 것. 이 절차를 치는 test는 없다 | 문서의 결함이므로 변형 없음 |
+| L-24 (Codex, low) 꺼낸 pack이 느슨한 mode를 물려받을 수 있다 | 고침(runbook과 test) | 꺼내는 명령에 `umask 077`. test는 `umask 022`의 shell에서 치고 꺼낸 파일의 mode를 본다 | `L24-no-umask` → KILLED |
+| L-25 (Codex, low) 4차 명령 기록이 keychain 실행을 두 번 셌다 | 고침(증거) | 위 "실행한 명령 (4차)"의 그 행을 "변형 15개, 이어서 keychain 변형 1개(합쳐 16개)"로 고쳤다. `mutation4-summary.txt`에서 다시 셌다: 별도 실행 앞의 KILLED 15, 재현 SURVIVED 3, 별도 실행의 KILLED 1 | 증거의 결함이므로 변형 없음 |
+| R5-1 (Claude, low) `worker.json`을 쓰지 못한 등록이 옛 key를 남기는 것을 지키는 test가 없다 | 고침(test) | 새 test `TestAReplacementThatCannotBeRecordedKeepsTheOldKey` | `R51-old-key-removed-before-the-record`(reviewer의 E4) → KILLED |
+| Q-3 (Claude, low) context 문서 셋이 낡았다 | 이번에 고치지 않음(조정자의 지시) | `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`는 손대지 않았다 | — |
+
+### 변형 결과 (5차)
+
+도구는 `mutation5-tool.txt`(`mutate6.py`), 결과는 `mutation5-summary.txt`(변형마다 한 줄), `mutation5-output.txt`(실행마다 명령·종료 상태·판정·실패한 test와 출력 전체). `git archive 003687c`로 뜬 사본에서 돌렸다. 명령은 변형이 닿는 package의 해당 test만 고른 `go test -count=1 -p 1 -timeout 30m -run '…'`이다.
+
+- 변형 없는 기준 실행: 명령 9개 모두 종료 상태 0.
+- 변형 25개: **KILLED 25, SURVIVED 0.** 도구의 종료 상태 0.
+- 처음에는 `cef4515`의 사본에서 돌렸다. `M12-run-and-config-without-the-lock`에서 lock을 기다리지 않는 `run`이 접속해서 계속 돌아, test가 실패하지 않고 30분 한도까지 멈춰 있었다. 그 실행을 11분쯤에 멈췄고(그때까지 끝난 변형 셋은 KILLED) 결과로 쓰지 않았다. test의 `run`에 10초 기한을 준 `003687c`에서 처음부터 다시 돌린 것이 위의 결과다.
+
+### 실행한 명령 (5차)
+
+worktree `.claude/worktrees/P1-004B-1`, commit `003687c`(마지막 code commit)에서. 세 검사를 시작할 때 `git status`는 깨끗했다(출력 파일의 첫 줄에 commit과 바뀐 파일 수 0이 있다. 추적하지 않는 `.pnpm-store/`는 수에 넣지 않았다). 이 문서와 아래 출력 파일들은 그 뒤의 commit에 있다.
+
+| 명령 | 어디서 | 종료 상태 | 출력 |
+|---|---|---|---|
+| `mise exec -- make check` | `003687c` | 0 | `make-check-5.txt`. web 74건, Go test의 `ok` 22줄 가운데 13줄은 `(cached)`. 변형 실행과 같은 때에 돌았다 |
+| `mise exec -- make docs-check` | `003687c` | 0 | `make-docs-check-5.txt`(`31bae64`에서 한 번 더 돌려 0이었다. 그 출력은 덮어썼다) |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration` | `003687c` | 0 | `make-test-integration-5.txt`. PostgreSQL 18.7, `ok` 22줄, `(cached)` 없음, 실패 없음. 가장 오래 걸린 것은 `configrepo` 465초, `configsync` 172초. 끝난 뒤 label `aeos.owner=p1-004b-fix`인 container는 0개. 이 실행이 도는 동안 이 문서의 4차 표 한 줄(L-25)을 고쳤다: 추적하는 파일이지만 test가 읽지 않는 증거 문서다 |
+| `python3 -I mutate6.py …`(기준 실행 9개, 변형 25개) | `git archive 003687c`의 사본 | 0 | `mutation5-output.txt`, `mutation5-summary.txt`, `mutation5-tool.txt` |
+| `mise exec -- make docs-check`, `git diff --check`(이 문서를 쓴 뒤) | 이 문서를 담을 tree | 0, 0 | 출력 파일 없음 |
+| 개발 중의 package 단위 test(`go test -count=1 ./internal/worker/ ./cmd/worker/ ./internal/configspec/...`, configrepo·configsync의 해당 test만, `GOOS=windows`·`GOOS=linux`의 `go vet`) | 작업 tree | 0(처음 한 번 `./internal/worker/`가 실패: 내가 넣은 UTF-8이 아닌 이름의 경우가 JSON에서 U+FFFD로 바뀌어 성립하지 않았다. 그 경우를 뺐다) | 출력 파일 없음 |
+
+출력 파일에서 worktree의 경로를 `<worktree>`로 바꿨고 줄 끝 공백을 지웠다. 그 밖은 그대로다. 출력에 나오는 `aaaa-bbbb-…`는 test의 고정된 가짜 등록 code이고, key id와 server pin은 공개 key·공개 인증서의 hash다. private key와 인증서의 내용, 실제 등록 code는 어느 출력에도 없다.
+
+### OpenTelemetry 의존성의 근거
+
+`go.mod`의 `go.opentelemetry.io/otel`, `/sdk`, `/trace` v1.48.0(직접)과 `/log`, `/metric` v1.48.0, `go.opentelemetry.io/auto/sdk` v1.2.2(간접)는 이 task의 `9007a00..` 범위에서 더해졌다. [ADR-009](../../../docs/adr/ADR-009.md)의 표 A에 `go.opentelemetry.io/otel`, `/sdk`, `/exporters/otlp/otlptrace/otlptracegrpc` v1.48.0, P1-004B, "trace"가 있고, 그 승인은 `context/PROJECT_STATUS.md`의 "사용자가 PR #8(P1-000, `dc3b34a`)을 merge했다. P1-000 DONE, ADR-009 승인"이다(ADR-009 본문의 상태 줄은 아직 "제안 (사용자 승인 대기)"이다). 표 A에 없는 것: `go.opentelemetry.io/otel/trace`는 따로 적히지 않았고, 간접 의존성(`otel/log`, `otel/metric`, `auto/sdk`, `go-logr`, `cespare/xxhash`, `google/uuid`)은 ADR-009가 "전이 의존성의 라이선스는 확인하지 않았다"고 적은 범위다. 표 A의 `otlptracegrpc`와 `otelhttp`·`otelgrpc`(v0.73.0)는 `go.mod`에 없다. 이번 수정은 의존성을 더하거나 빼지 않았다.
+
+### 확인하지 못한 것 (5차)
+
+- **이 5차 수정에 대한 독립 리뷰.** 두 reviewer 모두 아직 보지 않았다. 위 표의 "고침"은 고친 쪽의 말이고, 결함을 닫는 것은 reviewer다.
+- CI: push하지 않았으므로 `003687c`의 CI 결과가 없다. `make test-e2e`와 `make contract-breaking`은 돌리지 않았다: `git diff --stat 47465ad 003687c -- api db web`이 비어 있다.
+- M-12: 실제 두 process가 같은 state directory를 두고 다투는 것은 돌려 보지 않았다(test는 한 process 안에서 lock을 잡아 두고 명령을 부른다. `flock`은 같은 process의 다른 fd 사이에서도 막는다). Linux에서 돌리지 않았다(macOS에서만, `GOOS=linux go vet`은 통과). network file system은 해 보지 않았다.
+- M-10: 실제 OS keychain이 지우기를 거절하는 경우는 mock으로 만든 것이다.
+- M-11: HTTP/2 GOAWAY의 debug 글처럼 fake로 만들 수 없는 글은 오류 값을 직접 넣어 봤다.
+- L-19·L-24·M-9: Linux의 `/bin/sh`(dash)에서 runbook의 명령을 치지 않았다(ADR-024 한계 23).
+- L-23: 소유자 접속을 넣는 절차를 치는 test는 없다.
+- 4차의 "확인하지 못한 것" 가운데 그대로인 것: 실제 서버 process에서 끊긴 게시, 다른 git version, Windows PC에서 꺼내는 명령, 1차의 L-1·L-2의 숫자.
