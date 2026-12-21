@@ -26,18 +26,24 @@ message Hello {
   string os_arch = 3;
   repeated string capability_ids = 4;
   // Last control sequence the Worker processed, for bounded replay.
+  // With resume_updates it is the seq of the last ControlUpdate the
+  // Worker kept (ADR-031); the gateway sends the ones after it.
   uint64 last_control_seq = 5;
-  // Opt in to the durable update sequence. Ordinary transport ACKs are
-  // scoped to a stream, including when speaking to a previous release.
+  // The Worker keeps durable control updates: it reports
+  // last_control_seq, keeps each update before it acknowledges it, and
+  // acknowledges it with an Ack of its seq. A Worker that does not say so
+  // is sent no update, and its renewal_csr is ignored.
   bool resume_updates = 6;
 }
 
 message Heartbeat {
   string attempt_id = 1;
   uint64 lease_epoch = 2;
-  uint64 last_control_seq = 3;
-  // PKCS#10 request for a fresh key. Only during the renewal window.
-  string renewal_csr = 4;
+  // A PKCS#10 signing request in PEM for a key the Worker made for its
+  // next certificate, sent while its certificate is in the renewal window
+  // (ADR-031). The private key never leaves the Worker. The renewed
+  // certificate comes back as a ControlUpdate.
+  string renewal_csr = 3;
 }
 
 // Result carries references only. Logs, artifacts and secrets never travel in
@@ -52,19 +58,41 @@ message Result {
   string artifact_manifest_ref = 6;
 }
 
-// At most one durable update can be outstanding. The next Hello or
-// Heartbeat confirms the sequence after the Worker persists the update.
-message ControlUpdate {
-  uint64 seq = 1;
-  string gateway_pin = 2;
-  string next_gateway_pin = 3;
-  // Public leaf only. The Worker generates and keeps the private key.
-  string renewed_certificate = 4;
-}
-
+// From the Control Plane, seq is the WorkerEnvelope seq it answers. From a
+// Worker that resumes updates, seq is the ControlUpdate seq it has kept,
+// and every update up to it is acknowledged.
 message Ack {
   uint64 seq = 1;
-  ControlUpdate update = 2;
+}
+
+// ControlUpdate is a message of the Control Plane to one Worker that is
+// delivered at least once, across streams (ADR-031). seq counts the
+// Worker's updates and only grows; updates arrive in seq order, and one
+// that a later update made needless is not sent at all. The Worker keeps
+// an update and then acknowledges its seq; until then it is sent again
+// on every stream.
+message ControlUpdate {
+  uint64 seq = 1;
+  oneof change {
+    GatewayPins gateway_pins = 2;
+    RenewedCertificate renewed_certificate = 3;
+  }
+}
+
+// GatewayPins are the fingerprints, "sha256:<hex>", of the certificate
+// the gateway presents now and of the one it will present after its
+// rotation; next is empty when none is prepared. A Worker that verifies
+// the gateway by a pin trusts next as well from then on; one that
+// verifies it with the roots of its system ignores both.
+message GatewayPins {
+  string current = 1;
+  string next = 2;
+}
+
+// RenewedCertificate is the certificate issued for the key of the
+// Worker's renewal_csr, DER. The Worker opens its next stream with it.
+message RenewedCertificate {
+  bytes certificate = 1;
 }
 
 // Assignment grants a lease. The run spec is fetched by reference and checked
@@ -107,5 +135,6 @@ message ControlEnvelope {
     Assignment assignment = 10;
     Cancel cancel = 11;
     Ack ack = 12;
+    ControlUpdate update = 13;
   }
 }

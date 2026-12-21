@@ -1,5 +1,5 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 21개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 6개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md), 파일 목록은 P1-004E), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 21개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 6개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md), 파일 목록은 P1-004E), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)(P1-001B, [ADR-013](../docs/adr/ADR-013.md))과 durable update(`ControlUpdate`: gateway pin, 갱신된 인증서)·재접속 replay·인증서 갱신(P1-001D, [ADR-031](../docs/adr/ADR-031.md), 제안)까지 구현했다. Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
@@ -135,9 +135,13 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | `ResourceExhausted` | message가 64 KiB를 넘거나, heartbeat가 앞의 것에서 5초도 안 되어 왔다 | 다시 접속 |
 | `Aborted` | 같은 Worker의 새 stream이 이 stream을 대신했다 | 다시 접속(같은 key로 두 process가 돌고 있는지 확인) |
 | `Unavailable` | gateway가 지금 기록을 읽거나 쓸 수 없다 | 다시 접속 |
+| `OutOfRange` | Worker가 ack한 update를 registry가 만든 적이 없다(DB 복원 등) | 마지막으로 지킨 update를 0으로 되돌리고 다시 접속 |
 
 - 재접속 간격은 1초에서 시작해 두 배씩 60초까지 늘고(±20%), stream이 한 번 받아들여지면 처음으로 돌아간다.
-- 아직 없는 것(P1-001D): 재접속 때 `seq`·`Ack`로 놓친 message를 다시 보내는 것, 인증서 자동 갱신, 바뀐 gateway fingerprint의 전달. `Assign`·`Result`·`Cancel`은 P3이다.
+- **durable update와 replay (P1-001D, ADR-031)**: `Hello.resume_updates`가 참인 Worker에게만 보낸다. `ControlUpdate.seq`는 Worker마다 stream을 넘어 세고 늘기만 한다. gateway는 stream을 열 때 `Hello.last_control_seq` 다음의 update를 seq 순서로 보내고, Worker는 update를 지킨 뒤(`worker.json`에 한 번에) 그 seq를 `Ack`로 답한다. ack되지 않은 update는 다음 stream에서 다시 온다(at-least-once, Worker가 seq로 거른다). 한 stream에서 같은 update는 한 번만 보낸다. 이 stream이 보내지 않았거나 이미 ack된 seq의 `Ack`는 `InvalidArgument`로 끝난다. 뒤의 update가 쓸모없게 만든 update(새 pin, 새 갱신)는 보내지 않는다. 기다리는 update는 Worker마다 8개까지다.
+- **인증서 갱신**: 인증서 유효 기간의 마지막 1/3에 Worker가 새 key를 만들어 `Heartbeat.renewal_csr`로 요청한다. private key는 Worker를 떠나지 않는다. 갱신된 인증서는 `RenewedCertificate` update로 오고, Worker는 그것으로 다음 stream을 바로 연다. 그 stream이 열릴 때 옛 인증서가 폐기된다.
+- **gateway pin**: gateway가 스스로 만든 인증서(pin 방식)이면 `GatewayPins{current, next}`를 update로 보낸다. pin을 가진 Worker는 그 연결에서 실제로 받은 인증서가 `current`일 때만 `next`를 함께 믿고, `next`의 인증서로 handshake가 되면 그것을 pin으로 삼는다. system root로 확인하는 Worker는 무시한다.
+- `Assign`·`Result`·`Cancel`은 P3이다.
 
 ## Event stream (ADR-019)
 - `GET /v1/events`(`streamEvents`)는 세션의 tenant에서 일어난 일을 server-sent events로 보낸다. 읽기만 한다. tenant나 사람을 고르는 parameter가 없다(계약 테스트).

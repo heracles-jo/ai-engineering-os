@@ -48,3 +48,28 @@ func TestLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewalDue(t *testing.T) {
+	issued := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	notBefore, notAfter := issued.Add(-5*time.Minute), issued.Add(7*24*time.Hour)
+	window := notAfter.Sub(notBefore) / 3
+	for _, c := range []struct {
+		at   time.Time
+		want bool
+	}{
+		{issued, false},
+		{issued.Add(4 * 24 * time.Hour), false},
+		{notAfter.Add(-window - time.Second), false},
+		{notAfter.Add(-window), true},
+		{issued.Add(5 * 24 * time.Hour), true},
+		{notAfter, true},
+		{notAfter.Add(time.Hour), true},
+	} {
+		if got := RenewalDue(notBefore, notAfter, c.at); got != c.want {
+			t.Errorf("RenewalDue at %s = %v, want %v", c.at, got, c.want)
+		}
+	}
+	if RenewalDue(notAfter, notBefore, notAfter) || RenewalDue(issued, issued, issued) {
+		t.Error("a certificate without a validity period is never due")
+	}
+}
