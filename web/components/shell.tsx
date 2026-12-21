@@ -15,6 +15,7 @@ import { m } from "@/lib/messages";
 const nav = [
   { href: "/overview", label: m.nav.overview },
   { href: "/workers", label: m.nav.workers },
+  { href: "/settings/sync", label: m.nav.sync },
 ] as const;
 
 const streamColor: Record<string, string> = {

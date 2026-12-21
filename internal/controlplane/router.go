@@ -168,6 +168,7 @@ func NewRouter(o Options) http.Handler {
 				r.Post("/config/scopes/{id}/rollback", h.rollbackConfig)
 				r.Post("/config/revisions", h.publishConfig)
 				r.Get("/config/revisions", h.listRevisions)
+				r.Get("/config/revisions/{id}/files", h.revisionFiles)
 			}
 			r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)

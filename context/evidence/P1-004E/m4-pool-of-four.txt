@@ -1,0 +1,40 @@
+# Review M-4: TestARefusalIsRecordedWithoutAPlaceAmongThePacks with the fixture's application pool held at four
+# connections, which is what pgxpool gives on a machine of four processors (max(4, NumCPU), pgx v5.13.0).
+# This machine has 10 processors, so the pool was held at four by a change to internal/testdb/testdb.go
+# that was made for the run and taken back after it (compared byte for byte; git status empty before and after):
+#   -	if db.App, err = pgxpool.New(ctx, withCredentials(t, adminURL, app, appPassword, database)); err != nil {
+#   +	if db.App, err = pgxpool.New(ctx, withCredentials(t, adminURL, app, appPassword, database)+"&pool_max_conns=4"); err != nil {
+
+## 1. Before the fix: commit 56da44653d45cf2a1f4354e128901f0ccff4887d
+# command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestARefusalIsRecordedWithoutAPlaceAmongThePacks$'
+# exit status: 1 (the test fails where the review said it would)
+=== RUN   TestARefusalIsRecordedWithoutAPlaceAmongThePacks
+    revision_files_integration_test.go:377: the pack of another tenant's Worker meanwhile: context deadline exceeded, 0 bytes
+--- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (9.36s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	10.025s
+FAIL
+
+## 2. After the fix: commit 20a1b797f7feae0073742f42f112e694b8e9c90a
+# command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+# exit status: 0
+=== RUN   TestRevisionFiles
+--- PASS: TestRevisionFiles (8.38s)
+=== RUN   TestRevisionFilesNeedTheSignature
+--- PASS: TestRevisionFilesNeedTheSignature (6.99s)
+=== RUN   TestRevisionFilesNeedTheSignedManifest
+--- PASS: TestRevisionFilesNeedTheSignedManifest (7.04s)
+=== RUN   TestRevisionFilesOfAMembersOwnScope
+--- PASS: TestRevisionFilesOfAMembersOwnScope (3.96s)
+=== RUN   TestARefusalIsRecordedOnce
+--- PASS: TestARefusalIsRecordedOnce (6.38s)
+=== RUN   TestARefusalIsRecordedWithoutAPlaceAmongThePacks
+--- PASS: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (10.38s)
+=== RUN   TestARefusalThatIsNotRecordedIsARefusal
+--- PASS: TestARefusalThatIsNotRecordedIsARefusal (6.17s)
+=== RUN   TestARefusalIsRecordedThoughTheReaderLeft
+--- PASS: TestARefusalIsRecordedThoughTheReaderLeft (5.98s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	55.916s
+=== RUN   TestRevisionFiles
+--- PASS: TestRevisionFiles (0.00s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.755s

@@ -19,6 +19,7 @@ import (
 // *configrepo.Service implements it. Which scopes the caller may read and
 // publish to is decided there, from the Scope of the session.
 type ConfigService interface {
+	RevisionFiles(ctx context.Context, s tenant.Scope, scopeID, id tenant.ID) ([]configrepo.ManifestEntry, error)
 	ListScopes(ctx context.Context, s tenant.Scope) ([]configrepo.Scope, error)
 	Upload(ctx context.Context, s tenant.Scope, scopeID tenant.ID, bundle io.Reader) (configrepo.Staged, error)
 	Publish(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.PublishInput) (configrepo.Revision, bool, error)
@@ -66,7 +67,9 @@ type configScopeView struct {
 }
 
 type configScopeList struct {
-	Items []configScopeView `json:"items"`
+	TenantID string            `json:"tenantId"`
+	UserID   string            `json:"userId"`
+	Items    []configScopeView `json:"items"`
 }
 
 type configUploadView struct {
@@ -130,7 +133,8 @@ func (h *handler) listConfigScopes(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out := configScopeList{Items: make([]configScopeView, 0, len(scopes))}
+	p := principalOf(r)
+	out := configScopeList{TenantID: tenant.FormatID(p.TenantID), UserID: tenant.FormatID(p.UserID), Items: make([]configScopeView, 0, len(scopes))}
 	for _, sc := range scopes {
 		view := configScopeView{ID: tenant.FormatID(sc.ID), Kind: sc.Kind, CanPublish: sc.CanPublish}
 		if sc.Head != nil {
@@ -223,6 +227,12 @@ func (h *handler) rollbackConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "No such resource.", false)
 		return
 	}
+	// A confirmation in another tab may predate a change of the shared cookie.
+	// This precondition can only reject. Identity always comes from the session.
+	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
+		writeError(w, r, http.StatusConflict, "session_moved", "The session has changed.", false)
+		return
+	}
 	var req configRollbackRequest
 	mutation, ok := decodeMutation(w, r, &req)
 	if !ok {
@@ -283,4 +293,30 @@ func (h *handler) listRevisions(w http.ResponseWriter, r *http.Request) {
 		out.Items = append(out.Items, newConfigRevisionView(revision))
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type configFile struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+func (h *handler) revisionFiles(w http.ResponseWriter, r *http.Request) {
+	id, valid := parseID(chi.URLParam(r, "id"))
+	scopeID, ok := parseID(r.URL.Query().Get("scopeId"))
+	if !valid || !ok {
+		writeError(w, r, http.StatusBadRequest, "invalid_request", "A revision id and scopeId are required.", false)
+		return
+	}
+	entries, err := h.config.RevisionFiles(r.Context(), principalOf(r).Scope(), scopeID, id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	files := make([]configFile, 0, len(entries))
+	for _, e := range entries {
+		files = append(files, configFile{Path: e.Path, SHA256: e.SHA256})
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Items []configFile `json:"items"`
+	}{files})
 }
