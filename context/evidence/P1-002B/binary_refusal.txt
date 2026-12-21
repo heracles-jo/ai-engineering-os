@@ -1,0 +1,29 @@
+# The built binary (go build ./cmd/controlplane) with a stand-in git first in PATH. Paths under the scratch directory are shown as <tmp>.
+# The stand-in is a two-line /bin/sh script that prints the version line and exits 0. The key id and the public key are left out.
+
+$ PATH=<tmp>/fake234 aeos-controlplane config init --config-dir <tmp>/store   # stand-in says: git version 2.34.1
+Signing key created in <tmp>/store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+exit 0
+
+$ PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and <tmp>/fake234/git is git 2.34.1; an older git accepts a file mode that is not canonical
+exit 1
+
+$ AEOS_CONFIG_DIR=<tmp>/store PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and <tmp>/fake234/git is git 2.34.1; an older git accepts a file mode that is not canonical
+exit 1
+
+$ PATH=<tmp>/fakeodd aeos-controlplane serve --addr 127.0.0.1:0 --config-dir <tmp>/store   # stand-in says: git version 2.47.GIT
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and no version can be read from what <tmp>/fakeodd/git says ("git version 2.47.GIT"); an older git accepts a file mode that is not canonical
+exit 1
+
+$ ls <tmp>/store   # nothing but the keys config init made
+keys
+
+$ PATH=<tmp>/fake234 aeos-controlplane serve --addr 127.0.0.1:0   # no store: starts, warns; stopped with SIGTERM after 2 s
+{"time":"<time>","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and <tmp>/fake234/git is git 2.34.1; an older git accepts a file mode that is not canonical"}
+{"time":"<time>","level":"INFO","msg":"control plane listening","addr":"127.0.0.1:0","version":"0.0.0-dev","cookieSecure":false,"workerEnrollment":false,"configuration":false,"gatewayAddr":"","gatewayPinned":false}
+{"time":"<time>","level":"INFO","msg":"control plane stopped"}
+exit 0

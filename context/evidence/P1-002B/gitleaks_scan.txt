@@ -1,0 +1,33 @@
+# gitleaks 8.30.1, 2026-12-21, run before this file was written.
+$ gitleaks dir context/evidence/P1-002B --no-banner --no-color
+INF scanned ~38865 bytes (38.87 KB) in 9.87ms
+INF no leaks found
+exit 0
+$ gitleaks dir context --no-banner --no-color
+INF scanned ~751006 bytes (751.01 KB) in 111ms
+INF no leaks found
+exit 0
+$ gitleaks dir internal/gitexec --no-banner --no-color
+INF scanned ~15202 bytes (15.20 KB) in 4.85ms
+INF no leaks found
+exit 0
+$ gitleaks dir internal/configrepo --no-banner --no-color
+INF scanned ~328422 bytes (328.42 KB) in 41.9ms
+INF no leaks found
+exit 0
+$ gitleaks dir cmd/controlplane --no-banner --no-color
+INF scanned ~35334 bytes (35.33 KB) in 24.5ms
+INF no leaks found
+exit 0
+$ gitleaks dir docs/adr --no-banner --no-color
+INF scanned ~298710 bytes (298.71 KB) in 28.9ms
+INF no leaks found
+exit 0
+$ gitleaks dir docs/runbooks --no-banner --no-color
+INF scanned ~49388 bytes (49.39 KB) in 11.2ms
+INF no leaks found
+exit 0
+$ gitleaks dir docs/security --no-banner --no-color
+INF scanned ~53768 bytes (53.77 KB) in 27.4ms
+INF no leaks found
+exit 0

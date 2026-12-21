@@ -3,6 +3,7 @@ package configrepo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"time"
@@ -42,10 +43,35 @@ type view struct {
 
 func (v view) of() gitexec.View { return gitexec.View{GitDir: v.gitDir, Quarantine: v.quarantine} }
 
+// MinGitVersion is the oldest git the store runs with (ADR-028). Before
+// 2.38 git reads the modes of a tree already tidied, so index-pack never
+// sees a mode like 100664 and strictObjects refuses none: the store would
+// accept such a tree and sign it.
+var MinGitVersion = gitexec.Version{Major: 2, Minor: 38}
+
+// CheckGit reports whether the store could run with the git in PATH. An
+// error that is gitexec.ErrNotInstalled says there is none; one that is
+// gitexec.ErrVersion says it is older than MinGitVersion, or that its
+// version cannot be read, and what was found.
+func CheckGit(ctx context.Context) error {
+	g, err := findGit()
+	if err != nil {
+		return err
+	}
+	return g.checkVersion(ctx)
+}
+
+func (g git) checkVersion(ctx context.Context) error {
+	if err := g.exec.Require(ctx, MinGitVersion); err != nil {
+		return fmt.Errorf("configrepo: %w; an older git accepts a file mode that is not canonical", err)
+	}
+	return nil
+}
+
 func findGit() (git, error) {
 	g, err := gitexec.Find()
 	if errors.Is(err, gitexec.ErrNotInstalled) {
-		return git{}, errors.New("configrepo: git is not installed or not in PATH")
+		return git{}, fmt.Errorf("configrepo: %w", err)
 	}
 	if err != nil {
 		return git{}, err

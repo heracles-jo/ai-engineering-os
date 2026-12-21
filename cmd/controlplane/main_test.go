@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/hex"
 	"encoding/pem"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -280,5 +283,152 @@ func TestServeRefusesAnUnusableGateway(t *testing.T) {
 	out, err := serve("--ca-dir", dir)
 	if err == nil || !strings.Contains(out, "0600") || strings.Contains(out, "BEGIN") {
 		t.Fatalf("serve with an exposed gateway file: %v\n%s", err, out)
+	}
+}
+
+// standInGit puts a git that only says a version first in PATH, and
+// nothing else: no real git and no gitleaks is reachable, so a server
+// that went past the check of git stops at the next thing it needs
+// instead of listening.
+func standInGit(t *testing.T, says string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\necho '"+says+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+}
+
+// ADR-028: with a git that does not see a file mode that is not canonical
+// the configuration store would accept one, so a server that is asked for
+// the store does not start, and says what it needs and what it found.
+func TestServeRefusesAnOldGit(t *testing.T) {
+	t.Setenv(envAppDatabaseURL, "postgres://nobody@127.0.0.1:1/none?sslmode=disable&connect_timeout=1")
+	t.Setenv(envCADir, "")
+	t.Setenv(envGatewayAddr, "")
+	t.Setenv(envConfigDir, "")
+	dir := filepath.Join(t.TempDir(), "config")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// The commands of the signing key run no git: they work with the old
+	// one, and with none.
+	standInGit(t, "git version 2.34.1")
+	if out, err := run(t, "config", "init", "--config-dir", dir); err != nil {
+		t.Fatalf("config init: %v\n%s", err, out)
+	}
+	if out, err := run(t, "config", "rotate-key", "--config-dir", dir); err != nil {
+		t.Fatalf("config rotate-key: %v\n%s", err, out)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if out, err := run(t, "config", "show-key", "--config-dir", dir); err != nil {
+		t.Fatalf("config show-key: %v\n%s", err, out)
+	}
+	before, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tt := range map[string]struct{ says, want string }{
+		"older":              {"git version 2.34.1", "is git 2.34.1"},
+		"just older":         {"git version 2.37.7", "is git 2.37.7"},
+		"a candidate":        {"git version 2.38.0.rc0", "is git 2.38.0 (release candidate)"},
+		"no version to read": {"git version unknown", "no version can be read"},
+	} {
+		standInGit(t, tt.says)
+		out, err := run(t, "serve", "--addr", "127.0.0.1:0", "--config-dir", dir)
+		if err == nil {
+			t.Fatalf("%s: serve started:\n%s", name, out)
+		}
+		for _, part := range []string{"git 2.38.0 or newer is required", tt.want, "file mode"} {
+			if !strings.Contains(out, part) {
+				t.Errorf("%s: the refusal lacks %q:\n%s", name, part, out)
+			}
+		}
+		// The directory may come from the environment.
+		t.Setenv(envConfigDir, dir)
+		if out, err := run(t, "serve", "--addr", "127.0.0.1:0"); err == nil || !strings.Contains(out, "git 2.38.0 or newer is required") {
+			t.Errorf("%s, with %s set: %v\n%s", name, envConfigDir, err, out)
+		}
+		t.Setenv(envConfigDir, "")
+	}
+	// Nothing was made in the store's directory by a server that refused.
+	if after, err := os.ReadDir(dir); err != nil || len(after) != len(before) {
+		t.Fatalf("the directory held %v and now holds %v (%v)", before, after, err)
+	}
+	// A git that is new enough is let by: what stops this server is the
+	// next thing the store needs, which the stand-in PATH does not have.
+	standInGit(t, "git version 2.38.0")
+	out, err := run(t, "serve", "--addr", "127.0.0.1:0", "--config-dir", dir)
+	if err == nil || strings.Contains(out, "or newer is required") || !strings.Contains(out, "gitleaks is not installed") {
+		t.Fatalf("with git 2.38.0: %v\n%s", err, out)
+	}
+	if help, err := run(t, "serve", "--help"); err != nil || !strings.Contains(help, "git 2.38.0 or newer") {
+		t.Fatalf("the help does not say which git is needed: %v\n%s", err, help)
+	}
+}
+
+// A server that is not asked for the configuration store runs no git. It
+// starts with any git, and says that the store would not.
+func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
+	t.Setenv(envAppDatabaseURL, "postgres://nobody@127.0.0.1:1/none?sslmode=disable&connect_timeout=1")
+	t.Setenv(envCADir, "")
+	t.Setenv(envGatewayAddr, "")
+	t.Setenv(envConfigDir, "")
+	// started runs the server until it says it listens, stops it, and
+	// returns what it logged.
+	started := func(t *testing.T) string {
+		t.Helper()
+		read, write, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		stderr := os.Stderr
+		os.Stderr = write
+		defer func() { os.Stderr = stderr }()
+		ctx, stop := context.WithTimeout(context.Background(), time.Minute)
+		defer stop()
+		var logs strings.Builder
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			lines := bufio.NewScanner(read)
+			for lines.Scan() {
+				logs.WriteString(lines.Text() + "\n")
+				if strings.Contains(lines.Text(), "control plane listening") {
+					stop()
+				}
+			}
+		}()
+		root := newRootCmd()
+		root.SetOut(io.Discard)
+		root.SetErr(io.Discard)
+		root.SetArgs([]string{"serve", "--addr", "127.0.0.1:0"})
+		err = root.ExecuteContext(ctx)
+		write.Close()
+		<-done
+		read.Close()
+		if err != nil {
+			t.Fatalf("serve: %v\n%s", err, logs.String())
+		}
+		if !strings.Contains(logs.String(), "control plane listening") {
+			t.Fatalf("the server did not listen:\n%s", logs.String())
+		}
+		return logs.String()
+	}
+	const warning = "would not start with the git of this host"
+	standInGit(t, "git version 2.34.1")
+	logs := started(t)
+	for _, part := range []string{warning, "git 2.38.0 or newer is required", "is git 2.34.1", `"level":"WARN"`} {
+		if !strings.Contains(logs, part) {
+			t.Errorf("the log lacks %q:\n%s", part, logs)
+		}
+	}
+	standInGit(t, "git version 2.47.3")
+	if logs := started(t); strings.Contains(logs, `"level":"WARN"`) {
+		t.Errorf("a warning about a git that is new enough:\n%s", logs)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if logs := started(t); strings.Contains(logs, `"level":"WARN"`) {
+		t.Errorf("a host without git was warned:\n%s", logs)
 	}
 }

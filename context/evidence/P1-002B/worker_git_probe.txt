@@ -1,0 +1,71 @@
+# Does a Worker's own check of a pack depend on the version of git? (P1-002B, 2026-12-21)
+# Four packs, each one commit, one tree with one entry 'odd.md' of the mode named, one blob. Made on the host with
+# git 2.56.1 (hash-object -t tree --literally, commit-tree, pack-objects). The same four files were given to each git.
+# Containers: docker run --rm <image>, git installed from the image's own package repository (apt-get / apk).
+# The script that ran in each:
+#   #!/bin/sh
+#   # What a Worker asks of git about a pack it was sent (internal/worker/configsync/repo.go):
+#   #   git index-pack --stdin --fsck-objects, then git ls-tree -r -z -l <commit>
+#   # and, beside it, what the Control Plane asks (internal/configrepo/store.go).
+#   export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null LC_ALL=C
+#   git --version
+#   strict="--strict=badFilemode=error,zeroPaddedFilemode=error,emptyName=error,fullPathname=error,hasDot=error,hasDotdot=error,hasDotgit=error,nullSha1=error,nulInCommit=error"
+#   while read mode commit; do
+#     w=$(mktemp -d); c=$(mktemp -d)
+#     git init -q --bare "$w"; git init -q --bare "$c"
+#     if out=$(git --git-dir "$w" index-pack --stdin --fsck-objects < "$PACKS/$mode.pack" 2>&1); then
+#       listed=$(git --git-dir "$w" ls-tree -r -z -l "$commit" | tr '\0' '|' | tr '\t' ' ')
+#       echo "tree mode $mode: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: $listed"
+#     else
+#       echo "tree mode $mode: Worker's index-pack --fsck-objects: REFUSED ($(echo "$out" | head -n 1 | cut -c1-90))"
+#     fi
+#     if out=$(git --git-dir "$c" index-pack --stdin $strict < "$PACKS/$mode.pack" 2>&1); then
+#       echo "tree mode $mode: Control Plane's index-pack --strict=...: exit 0 (accepted)"
+#     else
+#       echo "tree mode $mode: Control Plane's index-pack --strict=...: REFUSED ($(echo "$out" | head -n 1 | cut -c1-90))"
+#     fi
+#   done < "$PACKS/list"
+
+=== host (macOS)
+git version 2.56.1
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+=== ubuntu:22.04
+git version 2.34.1
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+exit 0
+=== alpine:3.16
+git version 2.36.6
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+exit 0
+=== debian:12
+git version 2.39.5
+tree mode 100644: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100644: Control Plane's index-pack --strict=...: exit 0 (accepted)
+tree mode 100664: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100664: Control Plane's index-pack --strict=...: REFUSED (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file mod)
+tree mode 100600: Worker's index-pack --fsck-objects: exit 0; ls-tree prints: 100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb       2 odd.md|
+tree mode 100600: Control Plane's index-pack --strict=...: REFUSED (error: object fbfe580d3ddf3d26e2c1f383cfabbcb9c889bac1: badFilemode: contains bad file mod)
+tree mode 0100644: Worker's index-pack --fsck-objects: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+tree mode 0100644: Control Plane's index-pack --strict=...: REFUSED (error: object 622621ee49efebe57ee2a544d0f8fd7d72bbb91d: zeroPaddedFilemode: contains zero-)
+exit 0

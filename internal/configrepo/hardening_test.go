@@ -11,11 +11,14 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 )
 
 // What these tests are for was found by reading the store as an attacker
@@ -395,6 +398,83 @@ func TestReceiveRefusesAFileModeGitWouldTidy(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The test above holds only where git sees the mode that is stored, which
+// it does from 2.38 on. With an older git the store would accept those
+// trees, so it does not open (ADR-028). The stand-in for git says a
+// version and does nothing else; gitleaks is the real one, so that git is
+// all that keeps the store from opening.
+func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
+	leaks, err := exec.LookPath("gitleaks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	openWith := func(t *testing.T, script string) (*Store, string, error) {
+		bin, root := t.TempDir(), t.TempDir()
+		if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(leaks))
+		store, err := Open(context.Background(), root)
+		return store, root, err
+	}
+	for name, tt := range map[string]struct{ script, want string }{
+		"measured to accept the mode":  {"echo 'git version 2.34.1'", "is git 2.34.1"},
+		"the last before the oldest":   {"echo 'git version 2.37.7'", "is git 2.37.7"},
+		"a candidate of the oldest":    {"echo 'git version 2.38.0.rc0'", "is git 2.38.0 (release candidate)"},
+		"a version that is not read":   {"echo 'git version 2.47.GIT'", `"git version 2.47.GIT"`},
+		"a git that says nothing":      {"exit 0", "no version can be read"},
+		"a git that fails":             {"echo 'git version 2.47.3'; exit 1", "did not say its version"},
+		"a version on the second line": {"echo 'hint: x'; echo 'git version 2.47.3'", `"hint: x"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, root, err := openWith(t, tt.script)
+			if !errors.Is(err, gitexec.ErrVersion) {
+				t.Fatalf("got %v, want a refusal of the git", err)
+			}
+			for _, part := range []string{"git 2.38.0 or newer is required", tt.want, "file mode"} {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("the refusal %q lacks %q", err, part)
+				}
+			}
+			// Refused before anything is made under the directory.
+			if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+				t.Fatalf("the directory holds %v (%v)", entries, err)
+			}
+			if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrVersion) {
+				t.Fatalf("CheckGit: %v", err)
+			}
+		})
+	}
+	for name, said := range map[string]string{
+		"the oldest":  "git version 2.38.0",
+		"newer":       "git version 2.47.3",
+		"of Apple":    "git version 2.39.5 (Apple Git-154)",
+		"for Windows": "git version 2.45.1.windows.1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, _, err := openWith(t, "echo '"+said+"'"); err != nil {
+				t.Fatalf("refused: %v", err)
+			}
+			if err := CheckGit(context.Background()); err != nil {
+				t.Fatalf("CheckGit: %v", err)
+			}
+		})
+	}
+	t.Run("no git", func(t *testing.T) {
+		t.Setenv("PATH", filepath.Dir(leaks))
+		if _, lookErr := exec.LookPath("git"); lookErr == nil {
+			t.Skip("git is beside gitleaks here")
+		}
+		_, err := Open(context.Background(), t.TempDir())
+		if !errors.Is(err, gitexec.ErrNotInstalled) || errors.Is(err, gitexec.ErrVersion) {
+			t.Fatalf("got %v", err)
+		}
+		if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrNotInstalled) {
+			t.Fatalf("CheckGit: %v", err)
+		}
+	})
 }
 
 // What waits is the revision: not what else the bundle held, and not what

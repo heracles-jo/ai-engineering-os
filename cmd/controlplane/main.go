@@ -25,6 +25,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
@@ -308,7 +309,7 @@ func newServeCmd() *cobra.Command {
 		"certificate chain for the gateway from an authority Workers trust; without it the gateway uses the certificate of `gateway init`")
 	cmd.Flags().StringVar(&o.gatewayKey, "gateway-tls-key", "", "private key of --gateway-tls-cert, in a file only its owner can read")
 	cmd.Flags().StringVar(&o.configDir, "config-dir", os.Getenv(envConfigDir),
-		"directory of the configuration store (default $"+envConfigDir+"); without it the configuration API is off. Needs git and gitleaks")
+		"directory of the configuration store (default $"+envConfigDir+"); without it the configuration API is off. Needs git "+configrepo.MinGitVersion.String()+" or newer and gitleaks")
 	return cmd
 }
 
@@ -452,11 +453,19 @@ func serve(ctx context.Context, o serveOptions) error {
 		gatewayPin = gatewayID.Pin()
 	}
 
-	// And for the configuration store: it needs its signing key, git, and
-	// a secret scan that is shown to work, or the server does not start.
+	// And for the configuration store: it needs its signing key, a git
+	// that is not too old (ADR-028), and a secret scan that is shown to
+	// work, or the server does not start.
 	var config controlplane.ConfigService
 	var workerConfig gateway.Config
-	if o.configDir != "" {
+	if o.configDir == "" {
+		// Nothing else here runs git, so a server without the store
+		// starts whatever git the host has. It says so when the store
+		// would not open with it; a host without git is said nothing.
+		if err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {
+			logger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())
+		}
+	} else {
 		signer, err := configrepo.LoadSigner(o.configDir)
 		if err != nil {
 			return err

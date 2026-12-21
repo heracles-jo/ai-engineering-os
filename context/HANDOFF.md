@@ -22,6 +22,20 @@
 - 구성원을 tenant에서 빼도 그 사람의 Worker를 폐기하지 않는 동작은 ADR-011과 함께 승인되었다. 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다(그때 그 사람의 설정 scope를 어떻게 할지도 함께: ADR-014 한계 11번).
 - shell alias `claude --dangerously-skip-permissions`는 사용자가 직접 제거하기로 했다. 제거를 확인하면 threat model의 열린 위험 1번을 닫는다. 아직 확인하지 않았다.
 
+## P1-002B (IN_REVIEW)
+- 무엇이 생겼나: **설정 저장소는 git 2.38.0 이상에서만 열린다**([ADR-028](../docs/adr/ADR-028.md), 제안: 사용자 승인 전). `aeos-controlplane serve`에 `--config-dir`나 `AEOS_CONFIG_DIR`를 주면 뜰 때 `git version`을 읽고, 2.38.0보다 낮거나(2.38의 release candidate 포함) 읽을 수 없으면 필요한 version·실행 파일의 경로·찾은 version을 말하고 뜨지 않는다. 설정 저장소 없이 띄우면 뜨고 log에 경고 한 줄을 남긴다. `config init|rotate-key|show-key`는 git을 쓰지 않아 그대로 된다.
+- **Worker에는 넣지 않았다**: Worker는 `index-pack --fsck-objects`와 `ls-tree`만 쓰고, 그 둘은 git 2.34.1·2.36.6·2.39.5·2.56.1에서 같은 답을 냈다(ADR-028 결정 4, [증거](evidence/P1-002B/worker_git_probe.txt)). Worker는 표준이 아닌 mode를 어느 git에서도 보지 못한다(한계 4: 이 변경 전부터).
+- branch `agent/P1-002B-1`(worktree `.claude/worktrees/P1-002B-1`), base main `a6b2c85`. **local commit만 있다: push와 PR은 하지 않았다.**
+- 추가: `internal/gitexec/version.go`·`version_test.go`(`Version`, `ParseVersion`, `Git.Require`, `ErrVersion`), [ADR-028](../docs/adr/ADR-028.md), [증거](evidence/P1-002B/README.md).
+- 수정: `internal/configrepo/git.go`(`MinGitVersion`, `CheckGit`, git이 없다는 오류가 `gitexec.ErrNotInstalled`를 감싼다), `store.go`(`Open`이 확인한다), `hardening_test.go`, `cmd/controlplane/main.go`(저장소 없는 server의 경고, `--config-dir`의 도움말)·`main_test.go`, `docs/runbooks/RECOVERY.md`(요구 사항, 뜨지 않을 때, 옛 git으로 돌린 저장소를 살피는 법), 위협 모델 T-28과 열린 위험 24, ADR-014 한계 5와 ADR-022 한계 2에 구절 하나씩.
+- 검증 (macOS arm64, git 2.56.1. 구현한 세션이 했다): `GOFLAGS=-count=1 mise exec -- make check` exit 0, `make test-integration` exit 0(PostgreSQL 18.7), `make contract-breaking` exit 0. 확인을 하나씩 뺀 변형 25건을 test가 모두 검출. 실제 git 2.34.1의 Linux container에서 server가 거부하고 2.39.5에서는 git 확인을 지난다.
+- 다음 사람이 알아야 하는 것:
+  - **가장 낮은 version을 바꿀 때**는 두 곳을 같이 고친다: `configrepo.MinGitVersion`과 `scripts/ci-preflight.sh`의 `GIT_MIN_*`(읽는 규칙도 두 곳에 있다: ADR-028 한계 6).
+  - git의 다른 기능에 기대는 code를 더하면 `gitexec.Git.Require`를 쓴다. Worker가 mode를 스스로 거부하게 하려면(`--strict=badFilemode=error`) Worker의 시작에도 이 확인을 넣어야 한다.
+  - 새 test는 PATH를 가짜 git만 있는 directory로 바꾼다(`t.Setenv`): 그 뒤에 진짜 git이 필요한 helper(`newClient` 따위)를 부르면 실패한다. `TestOpenRefusesAGitThatIsTooOld`는 진짜 gitleaks가 PATH에 있어야 한다(`internal/configrepo`의 다른 test와 같다).
+  - version의 수는 기능의 대리 지표다(한계 1). 뜰 때 `100664` tree를 실제로 넘겨 보는 시험이 더 직접적이고, 하지 않았다(ADR-028 "고려한 다른 방법").
+  - 남은 것: 독립 리뷰(Codex + 새 문맥의 reviewer), PR과 self-hosted runner의 CI, ADR-028의 승인.
+
 ## OPS-003 (IN_REVIEW)
 - 무엇이 바뀌었나: `.github/workflows/ci.yml`의 두 job이 self-hosted runner에서 돈다. job의 이름, 돌리는 `make` target, 권한, action의 SHA는 그대로다. 제품 code는 바꾸지 않았다.
 - 추가: `scripts/ci-preflight.sh`(runner의 도구를 확인: git 2.38 이상, make, cc, python3, openssl, curl, tar, Linux job은 Docker), [ADR-022](../docs/adr/ADR-022.md), [CI runner runbook](../docs/runbooks/CI_RUNNERS.md).
@@ -37,7 +51,7 @@
   - **runner가 갖춰야 하는 도구를 늘릴 때**(예: P1-004D의 브라우저 test): `scripts/ci-preflight.sh`와 runbook의 표에 더한다. NAS의 kernel은 4.4다.
   - PR의 code는 NAS에서 root와 같은 권한으로, Mac mini에서 주인의 계정으로 돈다(ADR-022 결정 7). 저장소를 public으로 바꾸거나 collaborator를 더하기 전에 runner를 떼거나 격리한다.
   - Go test의 package 하나가 NAS에서 9분 11초에서 9분 17초 걸린다(`internal/configrepo`의 통합 test). 한도는 20분이다. git을 많이 부르는 test를 더하면 이 시간을 본다.
-  - 제품은 git의 version을 확인하지 않는다: task P1-002B.
+  - 제품은 git의 version을 확인하지 않는다: task P1-002B(아래 절: branch `agent/P1-002B-1`에서 구현했고 merge 전이다).
 
 ## P1-003C (DONE)
 - 무엇이 생겼나: **설정을 옛 revision의 내용으로 되돌린다.** rollback은 이력을 뒤로 돌리지 않는다: Control Plane이 대상 revision의 tree로 commit을 만들어(부모는 지금 head, author `aeos-control-plane`) 올라온 commit과 같은 검사(`Store.check`)를 지금의 규칙으로 거친 뒤 **다음 revision**으로 게시한다. revision 행의 `restores_seq`가 되돌린 순번이다. 길은 둘: REST `POST /v1/config/scopes/{id}/rollback`(`rollbackConfig`), PC의 `aeos-worker config rollback --to <순번>`(gateway `RollbackConfig`, 주인의 개인 scope만). `aeos-worker config history [--shared] [--limit n]`. Worker에게 rollback은 보통의 새 revision이어서 `internal/worker/configsync`는 바뀌지 않았다.

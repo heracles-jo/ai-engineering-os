@@ -1,0 +1,47 @@
+# Linux (arm64 containers on the macOS host), 2026-12-21. Binaries built on macOS with GOOS=linux GOARCH=arm64 CGO_ENABLED=0.
+
+## 1. The new tests, as test binaries, in the Debian 13 image earlier tasks used (uid 1000, no gitleaks in it)
+environment: Linux aarch64, git version 2.47.3, uid 1000
+--- PASS: TestParseVersion (0.00s)
+--- PASS: TestVersionBefore (0.00s)
+--- PASS: TestRequire (0.04s)
+PASS
+gitexec.test -test.count=1: exit 0
+--- PASS: TestServeRefusesAnUnusableCA (0.28s)
+--- PASS: TestServeRefusesAnUnusableGateway (1.40s)
+--- PASS: TestServeRefusesAnOldGit (1.42s)
+--- PASS: TestServeWithoutTheStoreStartsWithAnOldGit (0.27s)
+PASS
+controlplane.test -test.count=1 -test.run TestServe: exit 0
+
+## 2. The built server with the real git of two distributions (no stand-in). git comes from the image's package repository.
+##    The store directory is made in the container; the key id and the public key are left out.
+
+=== ubuntu:22.04
+git version 2.34.1
+/usr/bin/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and /usr/bin/git is git 2.34.1; an older git accepts a file mode that is not canonical
+exit 1
+$ ls /store
+keys
+
+=== debian:12
+git version 2.39.5
+/usr/bin/git
+$ aeos-controlplane config init --config-dir /store
+Signing key created in /store
+Signing key id: <id>
+Public key (Ed25519, base64): <public key>
+$ aeos-controlplane serve --addr 127.0.0.1:0 --config-dir /store
+Error: configrepo: gitleaks is not installed or not in PATH
+exit 1
+$ ls /store
+keys
+repos
+scanner
+staging

@@ -407,15 +407,19 @@
     {
       "id": "P1-002B",
       "title": "Control Plane이 git의 version을 확인한다",
-      "status": "TODO",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-002"],
       "policies": ["POL-008", "POL-019"],
       "requirements": ["REQ-008", "REQ-019"],
       "acceptance_tests": ["AT-008", "AT-019"],
       "acceptance": "Control Plane이 뜰 때 git의 version을 확인하고 2.38보다 낮으면 이유를 말하고 뜨지 않는다(설정 저장소를 쓰지 않는 구성이면 경고). Worker가 쓰는 git에도 같은 조건이 필요한지 정한다",
-      "expected_files": ["internal/configrepo/", "cmd/controlplane/", "docs/runbooks/"],
+      "expected_files": ["internal/configrepo/", "cmd/controlplane/", "docs/runbooks/", "internal/gitexec/", "docs/adr/ADR-028.md", "docs/security/THREAT_MODEL.md", "context/"],
       "estimated_cost": "0",
-      "note": "OPS-003에서 찾았다(ADR-022 한계 2): git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다(잰 것: 2.34.1과 2.36.6은 받아들인다). 그런 host에서 Control Plane을 돌리면 설정 저장소가 그 mode의 tree를 받아들인다. 지금 CI는 preflight가 runner의 git을 확인한다. 제안한 task이고 순서는 P1의 남은 task와 같이 정한다"
+      "branch": "agent/P1-002B-1",
+      "base_sha": "a6b2c85",
+      "acceptance_result": "mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7), make contract-breaking exit 0(변경 없음)(macOS arm64, git 2.56.1). 설정 저장소를 여는 serve(--config-dir, AEOS_CONFIG_DIR)는 git이 2.38.0보다 낮거나(2.38의 release candidate 포함) version을 읽을 수 없으면 필요한 version·실행 파일의 경로·찾은 version을 말하고 뜨지 않는다: 가짜 git을 PATH에 둔 test(gitexec, configrepo.Open, serve 명령)와, 실제 git 2.34.1의 Linux container에서 돌린 binary(거부)와 2.39.5(git 확인을 지난다)로 보았다. 설정 저장소 없는 serve는 뜨고 경고 한 줄을 남긴다(test와 binary). config init·rotate-key·show-key는 git을 쓰지 않아 막지 않는다(test). Worker에는 확인을 넣지 않았다: Worker가 pack에 쓰는 git 명령 둘(index-pack --fsck-objects, ls-tree)은 2.34.1·2.36.6·2.39.5·2.56.1에서 같은 답을 냈다(잰 것, ADR-028 결정 4). 확인을 하나씩 뺀 변형 25건을 test가 모두 검출. 모든 검증은 구현한 세션이 했다(독립 검증 아님). 남은 것: 독립 리뷰, PR과 self-hosted runner의 CI, ADR-028 승인. 검증하지 못한 것: Windows, 2.38 전의 git으로 받아들인 revision을 Worker가 끝까지 적용하는 것, configrepo의 새 test를 Linux에서",
+      "evidence": "context/evidence/P1-002B/",
+      "note": "OPS-003에서 찾았다(ADR-022 한계 2): git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다(잰 것: 2.34.1과 2.36.6은 받아들인다). 그런 host에서 Control Plane을 돌리면 설정 저장소가 그 mode의 tree를 받아들인다. 지금 CI는 preflight가 runner의 git을 확인한다. 제안한 task이고 순서는 P1의 남은 task와 같이 정한다. 구현하며 expected_files에 더한 것: internal/gitexec/(version을 읽는 곳), ADR-028, 위협 모델, context, 그리고 ADR-014 한계 5와 ADR-022 한계 2에 ADR-028을 가리키는 구절 하나씩. ADR-028은 제안이고(뜨던 구성이 뜨지 않게 된다) 사용자의 승인을 기다린다. push와 PR은 아직 하지 않았다"
     },
     {
       "id": "P1-004A",

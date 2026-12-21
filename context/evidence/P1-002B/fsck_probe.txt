@@ -1,0 +1,13 @@
+# How to find a tree with a mode that is not canonical in a repository that already holds one (P1-002B, 2026-12-21).
+# A bare repository given the 100664 pack of worker_git_probe.txt with plain 'git index-pack --stdin', and a ref to its commit.
+git version: git version 2.56.1
+$ git fsck
+exit 0
+$ git fsck --strict
+warning in tree 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file modes
+exit 0
+$ git -c fsck.badFilemode=error fsck
+exit 0
+$ git -c fsck.badFilemode=error fsck --strict
+error in tree 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file modes
+exit 1
