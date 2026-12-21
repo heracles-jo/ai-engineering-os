@@ -1,0 +1,77 @@
+# Local development only. Use make dev-up to prepare the private files.
+x-process: &process
+  image: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  user: "${DEV_USER:?}"
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,nosuid,nodev"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  working_dir: /tmp
+  labels:
+    aeos.owner: "${AEOS_TEST_OWNER:-local}"
+  entrypoint: ["/bin/sh", "-ec"]
+
+services:
+  db:
+    image: postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+    labels:
+      aeos.owner: "${AEOS_TEST_OWNER:-local}"
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/db-pass
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - "${DEV_DIR:?}/db-pass:/run/db-pass:ro"
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+
+  operator:
+    <<: *process
+    profiles: [operator]
+    volumes:
+      - "../../bin/compose/controlplane:/opt/controlplane:ro"
+      - "${DEV_DIR:?}/owner-url:/run/owner-url:ro"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - 'export AEOS_OWNER_DATABASE_URL="$$(cat /run/owner-url)" && exec /opt/controlplane "$$@"'
+      - operator
+    command: [migrate]
+
+  control:
+    <<: *process
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - "../../bin/compose/controlplane:/opt/controlplane:ro"
+      - "${DEV_DIR:?}/app-url:/run/app-url:ro"
+      - "${DEV_DIR:?}/ca:/data/ca:ro"
+      - "${DEV_DIR:?}/browser:/data/browser:ro"
+      - "${DEV_DIR:?}/config:/data/config"
+    command:
+      - >-
+        export AEOS_DATABASE_URL="$$(cat /run/app-url)" &&
+        exec /opt/controlplane serve --addr :8080
+        --tls-cert /data/browser/cert.pem --tls-key /data/browser/key.pem
+        --public-origin https://127.0.0.1:${DEV_WEB_PORT:?}
+        --gateway-addr :8443 --ca-dir /data/ca --config-dir /data/config
+    networks: [default, loopback]
+    ports:
+      - "127.0.0.1:${DEV_WEB_PORT:?}:8080"
+      - "127.0.0.1:${DEV_GATEWAY_PORT:?}:8443"
+    healthcheck:
+      test: ["CMD", "/opt/controlplane", "probe", "/data/browser/cert.pem"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 40s
+networks:
+  loopback: {}
+  default:
+    internal: true
+volumes:
+  postgres:
