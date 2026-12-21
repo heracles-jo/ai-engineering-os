@@ -28,6 +28,10 @@ const (
 	// IdentityFile holds the certificate the gateway made for itself and
 	// its private key, in the CA directory.
 	IdentityFile = "gateway.pem"
+	// NextIdentityFile holds the certificate prepared to replace it, in the
+	// same form (ADR-031). Workers are told its pin while the gateway still
+	// presents the one in IdentityFile; rotate puts it in its place.
+	NextIdentityFile = "gateway-next.pem"
 
 	identityLifetime = 10 * 365 * 24 * time.Hour
 	clockSkew        = 5 * time.Minute
@@ -90,10 +94,58 @@ func InitIdentity(dir string, now time.Time) (*Identity, error) {
 	return LoadIdentity(dir, now)
 }
 
-// RotateIdentity replaces the gateway certificate in dir with a new one.
-// Its fingerprint changes: every Worker that pinned the old one must be
-// given the new one. The old certificate need not be valid any more.
-func RotateIdentity(dir string, now time.Time) (*Identity, error) {
+// RotateIdentity replaces the gateway certificate in dir. With a
+// certificate prepared by PrepareIdentity it is that one, whose pin the
+// connected Workers have been told; without one it is a new certificate,
+// and every Worker that pinned the old one must be given the new pin by
+// hand. The old certificate need not be valid any more. prepared says
+// which it was.
+func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err error) {
+	if _, err := readIdentity(dir); err != nil {
+		return nil, false, err
+	}
+	nextPath := filepath.Join(dir, NextIdentityFile)
+	content, err := keyfile.Read(nextPath)
+	switch {
+	case err == nil:
+		next, err := parseStoredIdentity(content, NextIdentityFile)
+		if err != nil {
+			return nil, false, err
+		}
+		if err := next.validAt(now); err != nil {
+			return nil, false, errors.New("gateway: the prepared certificate is not valid now; remove " + NextIdentityFile + " and prepare another")
+		}
+		prepared = true
+	case errors.Is(err, os.ErrNotExist):
+		if content, err = newIdentity(now); err != nil {
+			return nil, false, err
+		}
+	default:
+		return nil, false, err
+	}
+	if err := keyfile.Replace(filepath.Join(dir, IdentityFile), content); err != nil {
+		return nil, false, err
+	}
+	// Removed after it took its place: a rotation that stops between the
+	// two leaves the same certificate in both, which is told as no next.
+	if prepared {
+		if err := os.Remove(nextPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, false, fmt.Errorf("gateway: remove the prepared certificate: %w", err)
+		}
+	}
+	id, err = LoadIdentity(dir, now)
+	return id, prepared, err
+}
+
+// ErrNextExists is returned by PrepareIdentity when a certificate is
+// prepared already.
+var ErrNextExists = errors.New("gateway: a certificate is prepared already; rotate to it, or remove " + NextIdentityFile + " to prepare another")
+
+// PrepareIdentity makes the key and self-signed certificate that will
+// replace the gateway certificate in dir, and keeps it beside it until
+// RotateIdentity puts it in its place. A server started meanwhile tells
+// its pin to every Worker that pins the gateway (ADR-031).
+func PrepareIdentity(dir string, now time.Time) (*Identity, error) {
 	if _, err := readIdentity(dir); err != nil {
 		return nil, err
 	}
@@ -101,10 +153,33 @@ func RotateIdentity(dir string, now time.Time) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := keyfile.Replace(filepath.Join(dir, IdentityFile), content); err != nil {
+	if err := keyfile.Create(filepath.Join(dir, NextIdentityFile), content); errors.Is(err, keyfile.ErrExists) {
+		return nil, ErrNextExists
+	} else if err != nil {
 		return nil, err
 	}
-	return LoadIdentity(dir, now)
+	return LoadNextIdentity(dir, now)
+}
+
+// LoadNextIdentity reads the certificate prepared to replace the gateway
+// certificate in dir, or returns nil when none is. Like the one in use it
+// must be valid now and readable by its owner only.
+func LoadNextIdentity(dir string, now time.Time) (*Identity, error) {
+	raw, err := keyfile.Read(filepath.Join(dir, NextIdentityFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	id, err := parseStoredIdentity(raw, NextIdentityFile)
+	if err != nil {
+		return nil, err
+	}
+	if err := id.validAt(now); err != nil {
+		return nil, errors.New("gateway: the prepared certificate is not valid now; remove " + NextIdentityFile + " and prepare another")
+	}
+	return id, nil
 }
 
 func newIdentity(now time.Time) ([]byte, error) {
@@ -161,13 +236,18 @@ func readIdentity(dir string) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseStoredIdentity(raw, IdentityFile)
+}
+
+// parseStoredIdentity reads what InitIdentity or PrepareIdentity wrote to
+// the file name: one self-signed certificate and its key.
+func parseStoredIdentity(raw []byte, name string) (*Identity, error) {
 	id, err := parseIdentity(raw, raw)
 	if err != nil {
 		return nil, err
 	}
-	// The file must be what InitIdentity wrote: one certificate, its key.
 	if len(id.certificate.Certificate) != 1 || !isSelfSigned(id.leaf) {
-		return nil, errors.New("gateway: " + IdentityFile + " must hold one self-signed certificate and its key")
+		return nil, errors.New("gateway: " + name + " must hold one self-signed certificate and its key")
 	}
 	id.pinned = true
 	return id, nil

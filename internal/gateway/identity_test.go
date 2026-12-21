@@ -76,9 +76,9 @@ func TestInitIdentity(t *testing.T) {
 	}
 
 	// Rotation gives another certificate and another key.
-	rotated, err := RotateIdentity(dir, testNow.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
+	rotated, prepared, err := RotateIdentity(dir, testNow.Add(time.Hour))
+	if err != nil || prepared {
+		t.Fatalf("rotate: prepared=%v, %v", prepared, err)
 	}
 	if rotated.Pin() == pin || rotated.leaf.PublicKey.(interface{ Equal(crypto.PublicKey) bool }).Equal(leaf.PublicKey) {
 		t.Error("rotation kept the certificate or the key")
@@ -96,7 +96,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "gateway init") {
 		t.Fatalf("no certificate: %v", err)
 	}
-	if _, err := RotateIdentity(dir, testNow); err == nil {
+	if _, _, err := RotateIdentity(dir, testNow); err == nil {
 		t.Fatal("rotating a certificate that does not exist succeeded")
 	}
 	if _, err := InitIdentity(dir, testNow); err != nil {
@@ -113,7 +113,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if fresh, err := RotateIdentity(dir, testNow.Add(identityLifetime+time.Hour)); err != nil {
+	if fresh, _, err := RotateIdentity(dir, testNow.Add(identityLifetime+time.Hour)); err != nil {
 		t.Errorf("rotating an expired certificate: %v", err)
 	} else if _, err := LoadIdentity(dir, fresh.NotAfter().Add(-time.Hour)); err != nil {
 		t.Errorf("the certificate after rotating an expired one: %v", err)
@@ -126,7 +126,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "0600") {
 		t.Errorf("an exposed file: %v", err)
 	}
-	if _, err := RotateIdentity(dir, testNow); err == nil {
+	if _, _, err := RotateIdentity(dir, testNow); err == nil {
 		t.Error("an exposed file was rotated")
 	}
 
@@ -230,5 +230,71 @@ func TestLoadOperatorIdentity(t *testing.T) {
 		if _, err := LoadOperatorIdentity(certFile, keyFile, testNow); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// A rotation prepared ahead (ADR-031): the next certificate waits beside
+// the one in use, its pin is known before the switch, and rotate puts that
+// very certificate in place.
+func TestPreparedRotation(t *testing.T) {
+	dir := caDir(t)
+	if _, err := PrepareIdentity(dir, testNow); err == nil {
+		t.Fatal("prepared a rotation with no certificate in use")
+	}
+	current, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next, err := LoadNextIdentity(dir, testNow); err != nil || next != nil {
+		t.Fatalf("no rotation prepared: %v, %v", next, err)
+	}
+	next, err := PrepareIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Pin() == "" || next.Pin() == current.Pin() {
+		t.Fatalf("the prepared pin %q", next.Pin())
+	}
+	if info, err := os.Stat(filepath.Join(dir, NextIdentityFile)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the prepared file: %v, %v", info, err)
+	}
+	if _, err := PrepareIdentity(dir, testNow); err != ErrNextExists {
+		t.Fatalf("a second prepare: %v", err)
+	}
+	if again, err := LoadNextIdentity(dir, testNow); err != nil || again.Pin() != next.Pin() {
+		t.Fatalf("loading the prepared one: %v", err)
+	}
+	// The one in use is untouched until the rotation.
+	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
+		t.Fatalf("the certificate in use after prepare: %v", err)
+	}
+	// Exposed, it is refused.
+	if err := os.Chmod(filepath.Join(dir, NextIdentityFile), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadNextIdentity(dir, testNow); err == nil {
+		t.Fatal("an exposed prepared file was loaded")
+	}
+	if _, _, err := RotateIdentity(dir, testNow); err == nil {
+		t.Fatal("rotated to an exposed prepared file")
+	}
+	if err := os.Chmod(filepath.Join(dir, NextIdentityFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Outside its validity it is refused too.
+	if _, err := LoadNextIdentity(dir, testNow.Add(identityLifetime)); err == nil {
+		t.Fatal("an expired prepared certificate was loaded")
+	}
+	rotated, prepared, err := RotateIdentity(dir, testNow.Add(time.Hour))
+	if err != nil || !prepared || rotated.Pin() != next.Pin() {
+		t.Fatalf("rotate: prepared=%v same=%v %v", prepared, rotated != nil && rotated.Pin() == next.Pin(), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !os.IsNotExist(err) {
+		t.Fatalf("the prepared file stays after the rotation: %v", err)
+	}
+	// With nothing prepared, rotate makes a new one as before.
+	fresh, prepared, err := RotateIdentity(dir, testNow.Add(2*time.Hour))
+	if err != nil || prepared || fresh.Pin() == next.Pin() {
+		t.Fatalf("rotate with nothing prepared: prepared=%v %v", prepared, err)
 	}
 }

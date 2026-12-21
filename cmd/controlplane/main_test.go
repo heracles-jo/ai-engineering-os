@@ -239,6 +239,34 @@ func TestGatewayCommands(t *testing.T) {
 		t.Fatalf("gateway rotate:\n%s", out)
 	}
 	noGatewayKey(out)
+
+	// prepare, then rotate to what was prepared (ADR-031).
+	out, err = run(t, "gateway", "prepare")
+	if err != nil {
+		t.Fatalf("gateway prepare: %v\n%s", err, out)
+	}
+	next, err := gateway.LoadNextIdentity(dir, time.Now())
+	if err != nil || next == nil {
+		t.Fatalf("after prepare: %v", err)
+	}
+	if !strings.Contains(out, "fingerprint: "+next.Pin()) || !strings.Contains(out, "gateway rotate") {
+		t.Fatalf("gateway prepare:\n%s", out)
+	}
+	noGatewayKey(out)
+	if out, err := run(t, "gateway", "prepare"); err == nil {
+		t.Fatalf("a second prepare succeeded:\n%s", out)
+	}
+	if still, err := gateway.LoadIdentity(dir, time.Now()); err != nil || still.Pin() != rotated.Pin() {
+		t.Fatalf("prepare changed the certificate in use: %v", err)
+	}
+	out, err = run(t, "gateway", "rotate")
+	if err != nil {
+		t.Fatalf("gateway rotate to the prepared one: %v\n%s", err, out)
+	}
+	if now, err := gateway.LoadIdentity(dir, time.Now()); err != nil || now.Pin() != next.Pin() || !strings.Contains(out, "prepared certificate") {
+		t.Fatalf("gateway rotate to the prepared one:\n%s (%v)", out, err)
+	}
+	noGatewayKey(out)
 	// The CA is untouched by either command.
 	if _, err := enrollment.LoadAuthority(dir, time.Now()); err != nil {
 		t.Fatalf("the CA after the gateway commands: %v", err)

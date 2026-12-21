@@ -189,20 +189,44 @@ func newGatewayCmd() *cobra.Command {
 			return nil
 		},
 	}, &cobra.Command{
-		Use:   "rotate",
-		Short: "Replace the gateway certificate. Every Worker must be given the new fingerprint",
+		Use:   "prepare",
+		Short: "Prepare the certificate that replaces the gateway certificate. Connected Workers are told its fingerprint",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireDir(); err != nil {
 				return err
 			}
-			id, err := gateway.RotateIdentity(dir, time.Now())
+			id, err := gateway.PrepareIdentity(dir, time.Now())
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Next gateway certificate prepared in %s\n", dir)
+			describe(cmd, id)
+			fmt.Fprintln(out, "Restart the server: it tells every Worker that pins the gateway to trust this certificate too.")
+			fmt.Fprintln(out, "Once they have connected, run `gateway rotate` and restart the server again.")
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "rotate",
+		Short: "Replace the gateway certificate with the prepared one, or with a new one that every Worker must be given",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireDir(); err != nil {
+				return err
+			}
+			id, prepared, err := gateway.RotateIdentity(dir, time.Now())
 			if err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Gateway certificate replaced in %s\n", dir)
 			describe(cmd, id)
+			if prepared {
+				fmt.Fprintln(out, "This is the prepared certificate. Restart the server. Workers that were told its fingerprint")
+				fmt.Fprintln(out, "connect as before; any other Worker must be given it: aeos-worker trust-server --fingerprint ...")
+				return nil
+			}
 			fmt.Fprintln(out, "Restart the server. Workers that trusted the old certificate will not connect")
 			fmt.Fprintln(out, "until each is given the new fingerprint: aeos-worker trust-server --fingerprint ...")
 			return nil
@@ -452,9 +476,20 @@ func serve(ctx context.Context, o serveOptions) error {
 	if err != nil {
 		return err
 	}
-	gatewayPin := ""
+	gatewayPin, nextGatewayPin := "", ""
 	if gatewayID != nil {
 		gatewayPin = gatewayID.Pin()
+	}
+	// A certificate prepared to replace a pinned one is told to Workers
+	// (ADR-031). An operator's certificate has no pin, and no next.
+	if gatewayPin != "" {
+		next, err := gateway.LoadNextIdentity(o.caDir, time.Now())
+		if err != nil {
+			return err
+		}
+		if next != nil && next.Pin() != gatewayPin {
+			nextGatewayPin = next.Pin()
+		}
 	}
 
 	// And for the configuration store: it needs its signing key, a git
@@ -541,7 +576,8 @@ func serve(ctx context.Context, o serveOptions) error {
 	go func() { errCh <- servers[0].ListenAndServe() }()
 	var gw *gateway.Server
 	if gatewayID != nil {
-		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger}); err != nil {
+		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger,
+			GatewayPin: gatewayPin, NextGatewayPin: nextGatewayPin}); err != nil {
 			return err
 		}
 		srv := gw.HTTPServer(o.gatewayAddr, gatewayID, ca.Pool(), api)
@@ -549,7 +585,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		go func() { errCh <- srv.ListenAndServeTLS("", "") }()
 	}
 	logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure,
-		"workerEnrollment", workers != nil, "configuration", config != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "")
+		"workerEnrollment", workers != nil, "configuration", config != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "", "gatewayNextPrepared", nextGatewayPin != "")
 
 	var failed error
 	select {
