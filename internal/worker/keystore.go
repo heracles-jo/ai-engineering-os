@@ -80,15 +80,8 @@ func chooseKeyStore(storage, dir, id string, pkcs8 []byte) (KeyStore, error) {
 				return keychain, nil
 			}
 			// A keychain that takes a key and does not give it back must
-			// not keep a copy of the key this Worker goes on to use. One
-			// that does not let it go either is said, and the key is not
-			// used (the fifth review's M-10).
-			if keychain.Delete(id) != nil {
-				return nil, &LeftCredentials{
-					Err:  errors.New("worker: the OS keychain took the key and did not give it back; use --key-storage file"),
-					Left: []LeftCredential{{Kind: StorageOS, KeyID: id}},
-				}
-			}
+			// not keep a copy of the key this Worker goes on to use.
+			_ = keychain.Delete(id)
 		}
 		file := fileKeyStore{dir: dir}
 		if err := file.Put(id, pkcs8); err != nil {

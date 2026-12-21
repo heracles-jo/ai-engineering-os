@@ -3,7 +3,6 @@
 package worker
 
 import (
-	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -16,11 +15,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
@@ -78,39 +74,12 @@ func NormalizePin(s string) (string, error) {
 	return s, nil
 }
 
-// hostPattern is a host name as DNS has it: labels of letters, digits and
-// hyphens, joined by dots.
-var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$`)
-
-// checkServer accepts a host name or an IP address, and a port number, and
-// nothing else (the fifth review's M-11): the address is kept in
-// worker.json and goes on every line of the Worker's log and into what its
-// commands print, so what would put more there (user information before
-// an "@", a query, a path) is refused before it is kept.
 func checkServer(addr string) error {
-	bad := errors.New("worker: the server must be host:port, a host name or an IP address and a port number")
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || host == "" || port == "" {
-		return bad
-	}
-	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {
-		return bad
-	}
-	if net.ParseIP(host) == nil && (len(host) > 253 || !hostPattern.MatchString(host)) {
-		return bad
+		return errors.New("worker: the server must be host:port")
 	}
 	return nil
-}
-
-// maxNameRunes is the longest name the Control Plane gives a Worker
-// (enrollment.maxNameRunes).
-const maxNameRunes = 100
-
-// validName is what a Worker keeps and shows as its name: text of at most
-// maxNameRunes characters without control characters, as the Control
-// Plane makes names. What else a server answers there is not kept.
-func validName(name string) bool {
-	return utf8.ValidString(name) && !strings.ContainsFunc(name, unicode.IsControl) && utf8.RuneCountInString(name) <= maxNameRunes
 }
 
 func (s State) validate() error {
@@ -127,8 +96,6 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a tenant or a worker id that is not an id", stateFile)
 	case s.KeyStorage != StorageOS && s.KeyStorage != StorageFile:
 		return fmt.Errorf("worker: %s names an unknown key storage", stateFile)
-	case !validName(s.Name):
-		return fmt.Errorf("worker: %s holds a name that is not one the Control Plane gives", stateFile)
 	}
 	return nil
 }
@@ -247,14 +214,6 @@ func parseCertificate(raw []byte) (*x509.Certificate, error) {
 // their own authority here; nothing else writes it.
 var systemRoots *x509.CertPool
 
-// What a check of a pinned gateway certificate finds. They are this
-// Worker's own words, and say "certificate".
-var (
-	errNoCertificate = errors.New("worker: the server presented no certificate")
-	errPinMismatch   = errors.New("worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)")
-	errNotValidNow   = errors.New("worker: the server's certificate is not valid now")
-)
-
 // serverTLS is how this Worker checks the gateway. With a pin it accepts
 // exactly the certificate with that fingerprint, inside its validity
 // period, and nothing else: no authority can vouch for another one. Without
@@ -271,15 +230,15 @@ func serverTLS(pin string, now func() time.Time) *tls.Config {
 	cfg.InsecureSkipVerify = true
 	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) == 0 {
-			return errNoCertificate
+			return errors.New("worker: the server presented no certificate")
 		}
 		leaf := cs.PeerCertificates[0]
 		sum := sha256.Sum256(leaf.Raw)
 		if "sha256:"+hex.EncodeToString(sum[:]) != pin {
-			return errPinMismatch
+			return errors.New("worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)")
 		}
 		if t := now(); t.Before(leaf.NotBefore) || !t.Before(leaf.NotAfter) {
-			return errNotValidNow
+			return errors.New("worker: the server's certificate is not valid now")
 		}
 		return nil
 	}
@@ -290,28 +249,18 @@ func serverTLS(pin string, now func() time.Time) *tls.Config {
 // fingerprint pin, or with an empty pin by name with the roots of the
 // system. It is what a Worker is told after the gateway certificate
 // changed.
-//
-// It reads worker.json and writes it back holding the lock of the state
-// directory, as enroll does (the fifth review's M-12): an enrollment that
-// replaced this one in the meantime is not undone by writing back what was
-// read before it.
-func TrustServer(ctx context.Context, dir, pin string) (State, error) {
+func TrustServer(dir, pin string) (State, error) {
+	state, err := LoadState(dir)
+	if err != nil {
+		return State{}, err
+	}
 	if pin != "" {
-		var err error
 		if pin, err = NormalizePin(pin); err != nil {
 			return State{}, err
 		}
 	}
-	var state State
-	err := withStateLock(ctx, dir, true, func() error {
-		var err error
-		if state, err = LoadState(dir); err != nil {
-			return err
-		}
-		state.ServerPin = pin
-		return saveState(dir, state)
-	})
-	if err != nil {
+	state.ServerPin = pin
+	if err := saveState(dir, state); err != nil {
 		return State{}, err
 	}
 	return state, nil

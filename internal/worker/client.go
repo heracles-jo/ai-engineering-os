@@ -60,23 +60,7 @@ var (
 // enrolled reads what enrolling left in stateDir: where the Control Plane
 // is, the Worker's certificate, and the TLS configuration that presents the
 // certificate and holds the server to what the Worker trusts.
-//
-// It reads them holding the lock of the state directory, shared: an enroll
-// or a trust-server does not change worker.json, or remove what it names,
-// while they are read.
-func enrolled(ctx context.Context, stateDir string, now func() time.Time) (state State, cert *x509.Certificate, tlsConfig *tls.Config, err error) {
-	err = withStateLock(ctx, stateDir, false, func() error {
-		var err error
-		state, cert, tlsConfig, err = readEnrollment(stateDir, now)
-		return err
-	})
-	if err != nil {
-		return State{}, nil, nil, err
-	}
-	return state, cert, tlsConfig, nil
-}
-
-func readEnrollment(stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
+func enrolled(stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
 	state, err := LoadState(stateDir)
 	if err != nil {
 		return State{}, nil, nil, err
@@ -128,7 +112,7 @@ func Run(ctx context.Context, o RunOptions) error {
 	if o.Version == "" || !workerproto.ValidLabel(o.Version) {
 		o.Version = "unknown"
 	}
-	state, cert, tlsConfig, err := enrolled(ctx, o.StateDir, o.Now)
+	state, cert, tlsConfig, err := enrolled(o.StateDir, o.Now)
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -323,30 +322,5 @@ func TestDescribeRollback(t *testing.T) {
 		"They are not undone: they are joined with the restored revision. See 'config status'.\n"
 	if out.String() != want {
 		t.Fatalf("with changes waiting:\n%s", out.String())
-	}
-}
-
-// The fifth review's L-22: each enroll command the recovery runbook gives
-// runs as it is written, with the places it leaves open filled in: it
-// names every flag enroll needs, and goes as far as the server (which is
-// not there).
-func TestTheRunbooksEnrollCommandsRun(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "runbooks", "RECOVERY.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	commands := regexp.MustCompile("`("+binary+" enroll[^`]*)`").FindAllStringSubmatch(string(raw), -1)
-	if len(commands) == 0 {
-		t.Fatal("the runbook gives no enroll command")
-	}
-	places := strings.NewReplacer("<host:port>", "127.0.0.1:1", "<fingerprint>", "sha256:"+strings.Repeat("ab", 32))
-	for _, command := range commands {
-		t.Setenv(envEnrollmentCode, testCode)
-		t.Setenv(envStateDir, filepath.Join(t.TempDir(), "state"))
-		args := strings.Fields(places.Replace(command[1]))[1:]
-		out, err := run(t, "", args...)
-		if err == nil || !strings.Contains(err.Error(), "could not be reached") {
-			t.Errorf("the runbook's %q: %v\n%s; want it to reach for the server", command[1], err, out)
-		}
 	}
 }

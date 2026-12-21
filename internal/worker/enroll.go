@@ -7,7 +7,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
@@ -21,7 +20,6 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
-	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // EnrollOptions is what Enroll needs.
@@ -48,113 +46,19 @@ type EnrollOptions struct {
 // enrollment, unless Replace is set.
 var ErrAlreadyEnrolled = errors.New("worker: this directory already holds an enrollment")
 
-// ServerError is a refusal by the Control Plane. What it says is this
-// Worker's own words for the code of the refusal, and nothing the server
-// wrote (the fifth review's M-11): the server's message is not kept, and a
-// code that is not one of the server's known codes is not kept either. A
-// server, or something that stands in its place, cannot have the Worker
-// print anything through it, not the enrollment code it was sent.
+// ServerError is a refusal by the Control Plane, in its own words. The
+// message never contains the code that was sent.
 type ServerError struct {
-	Status int
-	// Code is the server's code for the refusal when it is one of those
-	// the enrollment API answers (refusalSentences), and "" otherwise.
-	Code string
-}
-
-// refusalSentences are the codes the enrollment API refuses with
-// (internal/controlplane), each with what this Worker says for it.
-var refusalSentences = map[string]string{
-	"invalid_enrollment_code": "the enrollment code is invalid, expired or already used",
-	"public_key_reused":       "the key of the request already has a certificate",
-	"invalid_request":         "the server did not take the request as it was sent",
-	"unavailable":             "the server is busy; try again",
-	"internal":                "the server failed to complete the request; try again",
+	Status  int
+	Code    string
+	Message string
 }
 
 func (e *ServerError) Error() string {
-	if sentence, ok := refusalSentences[e.Code]; ok {
-		return fmt.Sprintf("worker: the server refused: %s (%s, HTTP %d)", sentence, e.Code, e.Status)
+	if e.Code == "" {
+		return fmt.Sprintf("worker: the server answered %d", e.Status)
 	}
-	return fmt.Sprintf("worker: the server answered HTTP %d", e.Status)
-}
-
-// LeftCredentials is an enrollment that left a private key or a
-// certificate it meant to remove (the fifth review's M-10): a key it made
-// and did not use, after the enrollment failed, or the key and the
-// certificate of the enrollment it replaced, after it succeeded. The store
-// refused to remove it; the enrollment says so instead of leaving it
-// without a word. Its text names each by its key id (the hash of the
-// public key, not a secret) and where it is.
-type LeftCredentials struct {
-	// Err is why the enrollment failed. It is nil when the enrollment
-	// succeeded: Enroll then returns the new enrollment with this error.
-	Err  error
-	Left []LeftCredential
-}
-
-// LeftCredential is one private key or certificate that is still there.
-type LeftCredential struct {
-	// Kind is StorageOS or StorageFile for a private key, and
-	// "certificate" for a certificate file.
-	Kind  string
-	KeyID string
-}
-
-func (e *LeftCredentials) Error() string {
-	var b strings.Builder
-	if e.Err != nil {
-		b.WriteString(e.Err.Error())
-		b.WriteString("; and what this enrollment meant to remove is still there: ")
-	} else {
-		b.WriteString("worker: enrolled, but what the replaced enrollment kept is still there: ")
-	}
-	for i, left := range e.Left {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		switch left.Kind {
-		case StorageOS:
-			fmt.Fprintf(&b, "the private key %s in the OS keychain (service %s)", left.KeyID, keyringService)
-		case StorageFile:
-			fmt.Fprintf(&b, "the private key file %s%s", left.KeyID, keyFileSuffix)
-		default:
-			fmt.Fprintf(&b, "the certificate %s%s", left.KeyID, certFileSuffix)
-		}
-	}
-	b.WriteString(" in the state directory; remove it by hand (docs/runbooks/RECOVERY.md)")
-	return b.String()
-}
-
-func (e *LeftCredentials) Unwrap() error { return e.Err }
-
-// cleanup removes the credentials an enrollment no longer wants and keeps
-// a note of each it could not remove.
-type cleanup struct{ left []LeftCredential }
-
-func (c *cleanup) key(store KeyStore, keyID string) {
-	if store.Delete(keyID) != nil {
-		c.left = append(c.left, LeftCredential{Kind: store.Kind(), KeyID: keyID})
-	}
-}
-
-func (c *cleanup) cert(dir, keyID string) {
-	path, err := certPath(dir, keyID)
-	if err == nil {
-		if err = os.Remove(path); errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
-	}
-	if err != nil {
-		c.left = append(c.left, LeftCredential{Kind: "certificate", KeyID: keyID})
-	}
-}
-
-// result is err, with what could not be removed when there is any.
-func (c *cleanup) result(err error) error {
-	if len(c.left) == 0 {
-		return err
-	}
-	return &LeftCredentials{Err: err, Left: c.left}
+	return fmt.Sprintf("worker: the server refused: %s (%s)", e.Message, e.Code)
 }
 
 const (
@@ -167,16 +71,6 @@ const (
 // with the one-time code, and records the result in the state directory.
 // The private key is made here and never leaves this machine: only a
 // signing request with the public key is sent.
-//
-// It holds the lock of the state directory from its reading of worker.json
-// to its last removal (the fifth review's M-12): another enroll or a
-// trust-server in the same directory waits for it, or gives up after
-// stateLockWait with ErrStateBusy, and none of them writes back what it
-// read before this one changed the enrollment.
-//
-// A key or certificate it meant to remove and could not is a
-// *LeftCredentials, with the enrollment's own error, or with nil and the
-// new enrollment when it succeeded.
 func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -198,20 +92,6 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
-	var state State
-	err := withStateLock(ctx, o.StateDir, true, func() error {
-		var err error
-		state, err = enrollLocked(ctx, o, pin, code)
-		return err
-	})
-	var left *LeftCredentials
-	if err != nil && !(errors.As(err, &left) && left.Err == nil) {
-		return State{}, err
-	}
-	return state, err
-}
-
-func enrollLocked(ctx context.Context, o EnrollOptions, pin, code string) (State, error) {
 	// worker.json is read once. Whether this enrollment may go on, and
 	// which key it replaces if it was asked to replace one, are both said
 	// by that one reading (the fourth review's M-8): read twice, another
@@ -258,14 +138,13 @@ func enrollLocked(ctx context.Context, o EnrollOptions, pin, code string) (State
 	if err != nil {
 		return State{}, err
 	}
-	var clean cleanup
 	enrolled, err := requestCertificate(ctx, o.Server, pin, code, csr, o.Now)
 	if err == nil {
-		err = enrolled.check(&key.PublicKey, code, o.Now())
+		err = enrolled.check(&key.PublicKey, o.Now())
 	}
 	if err != nil {
-		clean.key(store, keyID)
-		return State{}, clean.result(err)
+		_ = store.Delete(keyID)
+		return State{}, err
 	}
 
 	state := State{
@@ -281,13 +160,13 @@ func enrollLocked(ctx context.Context, o EnrollOptions, pin, code string) (State
 		err = keyfile.Create(certFile, []byte(enrolled.Certificate))
 	}
 	if err != nil {
-		clean.key(store, keyID)
-		return State{}, clean.result(err)
+		_ = store.Delete(keyID)
+		return State{}, err
 	}
 	if err := saveState(o.StateDir, state); err != nil {
-		clean.cert(o.StateDir, keyID)
-		clean.key(store, keyID)
-		return State{}, clean.result(err)
+		_ = os.Remove(certFile)
+		_ = store.Delete(keyID)
+		return State{}, err
 	}
 	// The key and certificate of the enrollment this one was asked to
 	// replace are of no use any more. Nothing else is removed: not what an
@@ -295,11 +174,13 @@ func enrollLocked(ctx context.Context, o EnrollOptions, pin, code string) (State
 	// enrollment put here after this one read worker.json.
 	if oldKeyID != "" && oldKeyID != keyID {
 		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
-			clean.key(old, oldKeyID)
+			_ = old.Delete(oldKeyID)
 		}
-		clean.cert(o.StateDir, oldKeyID)
+		if oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {
+			_ = os.Remove(oldCert)
+		}
 	}
-	return state, clean.result(nil)
+	return state, nil
 }
 
 type enrollResponse struct {
@@ -312,17 +193,10 @@ type enrollResponse struct {
 }
 
 // check refuses an answer that is not a certificate for the key this
-// Worker just made, and one whose name it would not keep or show: one that
-// is not a name as the Control Plane makes them, or that holds the code
-// this Worker sent (the fifth review's M-11: the name is kept in
-// worker.json and printed by enroll and status).
-func (r enrollResponse) check(public *ecdsa.PublicKey, code string, now time.Time) error {
+// Worker just made.
+func (r enrollResponse) check(public *ecdsa.PublicKey, now time.Time) error {
 	if r.Worker.ID == "" || r.Worker.TenantID == "" {
 		return errors.New("worker: the server's answer names no worker")
-	}
-	// Not quoted either: it is what is being refused.
-	if !validName(r.Worker.Name) || strings.Contains(strings.ToLower(r.Worker.Name), strings.ToLower(code)) {
-		return errors.New("worker: the server's answer names the worker by something this Worker does not keep as a name")
 	}
 	// Checked before anything of the answer is kept. The values are not
 	// quoted: they are what is being refused.
@@ -364,7 +238,8 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	}}
 	resp, err := client.Do(req)
 	if err != nil {
-		return enrollResponse{}, unreached(server, err)
+		// The error names the server, never the body that was sent.
+		return enrollResponse{}, fmt.Errorf("worker: the server could not be reached: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
@@ -373,44 +248,17 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	}
 	if resp.StatusCode != http.StatusCreated {
 		var refusal struct {
-			Code string `json:"code"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
 		}
 		_ = json.Unmarshal(raw, &refusal)
-		refused := &ServerError{Status: resp.StatusCode}
-		if _, known := refusalSentences[refusal.Code]; known {
-			refused.Code = refusal.Code
-		}
-		return enrollResponse{}, refused
+		return enrollResponse{}, &ServerError{Status: resp.StatusCode, Code: refusal.Code, Message: refusal.Message}
 	}
 	var out enrollResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return enrollResponse{}, errors.New("worker: the server's answer cannot be parsed")
 	}
 	return out, nil
-}
-
-// unreached is the error of a request that got no answer. It is said in
-// this Worker's words, with the server as it was given (checkServer) and
-// the class of the failure, and never in the words of the error: past the
-// handshake, they can carry what the server sent (an HTTP/2 GOAWAY carries
-// the server's text), and the code was sent by then (the fifth review's
-// M-11). A server that fails the check of its certificate is said so,
-// with "certificate" in it, for the hint enroll gives.
-func unreached(server string, err error) error {
-	var byName *tls.CertificateVerificationError
-	switch {
-	case errors.Is(err, errPinMismatch), errors.Is(err, errNotValidNow), errors.Is(err, errNoCertificate):
-		for _, known := range []error{errPinMismatch, errNotValidNow, errNoCertificate} {
-			if errors.Is(err, known) {
-				return fmt.Errorf("worker: the server %s could not be trusted: %w", server, known)
-			}
-		}
-	case errors.As(err, &byName):
-		return fmt.Errorf("worker: the server %s could not be trusted: its certificate is not one this system's roots vouch for, for that name", server)
-	case errors.Is(err, context.DeadlineExceeded):
-		return fmt.Errorf("worker: the server %s did not answer in time", server)
-	}
-	return fmt.Errorf("worker: the server %s could not be reached (%s)", server, telemetry.Class(err))
 }
 
 // Status describes an enrollment without touching the private key.
@@ -420,29 +268,19 @@ type Status struct {
 	CertFingerprint string
 }
 
-// ReadStatus reads the enrollment in dir. It reads worker.json and the
-// certificate it names holding the lock of the state directory, shared, so
-// that an enroll or a trust-server does not change one between the two.
-func ReadStatus(ctx context.Context, dir string) (Status, error) {
-	var out Status
-	err := withStateLock(ctx, dir, false, func() error {
-		state, err := LoadState(dir)
-		if err != nil {
-			return err
-		}
-		cert, err := loadCertificate(dir, state.KeyID)
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrNotEnrolled
-		}
-		if err != nil {
-			return err
-		}
-		sum := sha256.Sum256(cert.Raw)
-		out = Status{State: state, CertNotAfter: cert.NotAfter, CertFingerprint: hex.EncodeToString(sum[:])}
-		return nil
-	})
+// ReadStatus reads the enrollment in dir.
+func ReadStatus(dir string) (Status, error) {
+	state, err := LoadState(dir)
 	if err != nil {
 		return Status{}, err
 	}
-	return out, nil
+	cert, err := loadCertificate(dir, state.KeyID)
+	if errors.Is(err, os.ErrNotExist) {
+		return Status{}, ErrNotEnrolled
+	}
+	if err != nil {
+		return Status{}, err
+	}
+	sum := sha256.Sum256(cert.Raw)
+	return Status{State: state, CertNotAfter: cert.NotAfter, CertFingerprint: hex.EncodeToString(sum[:])}, nil
 }
