@@ -1,0 +1,25 @@
+# TestServeWithoutTheStoreStartsWithAnOldGit, fifty times, twice (P1-002B, third round, 2026-12-21)
+# After the second independent review (Codex M1, Claude N1): at dc950f2 this test failed most runs, because the
+# event listener that main brought (P1-004A) warns about the database the test cannot reach, and the test took any
+# WARN for the warning about git. dabe88f changes the test (no product code). Run by the implementing session in the
+# worktree at dabe88f with nothing uncommitted, on macOS arm64 (Go 1.27.5); the host was busy with other sessions.
+# The second run is the same with -v, kept whole in the session's scratchpad and counted here.
+# HEAD dabe88fa00a9f72595ebd24908bfec8a533105ef, git status --short: 0 lines
+$ mise exec -- go test -count=50 -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	199.588s
+exit 0
+
+$ mise exec -- go test -count=50 -v -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/ | grep -c -- '--- PASS' / '--- FAIL'
+exit 0
+PASS 50  FAIL 0
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	181.880s
+
+# The test as it was before this fix, for comparison: the tree of dc950f2 (git archive) in a copy, twenty times.
+$ mise exec -- go test -count=20 -v -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/
+exit 1
+PASS 15  FAIL 5
+# the lines of the failures, counted (a run can have both):
+   3 main_test.go:509: a warning about a git that is new enough
+   4 main_test.go:513: a host without git was warned
+FAIL

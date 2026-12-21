@@ -1,0 +1,15 @@
+# gitleaks 8.30.1, 2026-12-21, third round. The first scan is of the commit of this round's fix; the other two are of
+# the work tree after the evidence and the records of this round were written (before this file was), not yet committed.
+$ gitleaks git --log-opts=dc950f2..dabe88f --no-banner --no-color --redact .
+INF 1 commits scanned.
+INF scanned ~28323 bytes (28.32 KB) in 227ms
+INF no leaks found
+exit 0
+$ gitleaks dir context/evidence/P1-002B --no-banner --no-color --redact
+INF scanned ~140238 bytes (140.24 KB) in 35.1ms
+INF no leaks found
+exit 0
+$ gitleaks dir context --no-banner --no-color --redact
+INF scanned ~1059261 bytes (1.06 MB) in 179ms
+INF no leaks found
+exit 0
