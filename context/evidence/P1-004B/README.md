@@ -500,3 +500,96 @@ worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `6bec2ba`에서 돌렸다:
 - L-32의 goose CLI 절차: 받거나 돌려 보지 않았다(문서가 그렇게 적는다).
 - 뺀 강화가 이 task가 넣은 결함을 다시 열지 않는다는 것은 code를 읽고 판단한 것이다: 되돌린 Worker 파일은 `47465ad`의 것이고, 그 상태의 Worker log 분류와 id 검사, `--replace`의 정리는 `47465ad`를 본 Codex의 리뷰(`P1-004B_fix_codex_4.md`)가 닫은 것이다(M-8). 이 round에 그 판단을 따로 test로 보지는 않았다.
 - 제안 task A·B·C의 등록과 context 문서(Q-3)는 조정자가 한다.
+
+## 일곱째 리뷰의 결함과 조치 · 2026-12-22
+
+리뷰한 commit은 `2001ded`(여섯째 round의 증거). 보고서: Codex Part A `P1-004B_fix_codex_6a.md`(PASS, low 6), Codex Part B `P1-004B_fix_codex_6b.md`(FAIL, medium 2, low 7), 새 문맥 Opus reviewer `P1-004B_claude_7.md`(PASS, low 4와 Q-3). 판정과 심각도는 보고서 그대로다. 이 round의 목표는 조정자의 지시대로 medium 둘을 닫고, low를 싸게 닫되 새 표면을 만들지 않는 것이었다. main과의 conflict, Q-3, context 문서 셋은 손대지 않았다(조정자가 한다).
+
+### 결함마다의 조치
+
+| 결함 | 조치 | 무엇을 했나 | 지키는 test와 변형 |
+|---|---|---|---|
+| B-M9 (Part B, medium) 검사 시간 초과의 test가 제한된 PATH에 `sleep`이 없어 127로 끝날 수 있다 | 고침(test) | `TestAScanThatFailsHasACauseForTheLog`: fixture directory에 `sleep`을 symlink로 두고, fixture는 `command -v sleep`(shell의 것)으로 찾은 뒤에만 시작 표시를 남긴다. 기한과 취소는 시계가 아니라 test가 끝내는 context(`stopper`)로, 시작 표시를 본 뒤에 끝낸다: fixture를 준비한 뒤에 기한이 시작된다. 기한과 취소를 따로 보고, 오류가 말하는 원인(`context deadline exceeded`/`context canceled`)을 본다 | 변형 `M9-timeout-not-classified`, `M9-cancel-as-timeout`, `M9-cause-from-the-exit`, `M9-test-fixture-without-sleep`(`2001ded`처럼 `sleep`이 없는 fixture) → 모두 KILLED |
+| B-M10 (Part B, medium), A-L6 (Part A, low) `readable`이 FIFO에서 멈추고 `Pack`의 자리를 쥔다 | 고침 | 먼저 `2001ded`에서 재현했다(`bm10-repro-2001ded.txt`: FIFO 하나로 `Pack` 다섯 번이 90초 안에 하나도 끝나지 않았다, 종료 상태 1). `store.go`의 `openable`: 목록이 주는 type이 일반 파일이 아니면(FIFO, directory, symlink) 열지 않고, `O_NONBLOCK`으로 연 뒤 `Fstat`으로 다시 본다. helper를 지우는 대안과 견준 것은 ADR-024 결정 31 | 새 `TestAPackEntryThatIsNotAFileIsNotOpened`(FIFO, directory, FIFO로의 symlink, git이 읽는 pack으로의 symlink. `maxPacks`+1번의 `Pack`이 기한 안에 `store.unreadable`로 끝나고 그 뒤 한 번 더 된다: 자리가 돌아온다), `TestOpenableDoesNotWaitOnWhatTookAFilesPlace`(목록이 파일이라 한 이름이 열 때는 FIFO). 변형 `M10-open-as-before`, `M10-no-type-from-the-listing`, `M10-no-nonblock`, `M10-no-fstat` → 모두 KILLED |
+| R7-1 (Claude, low), A-L3 (Part A, low), B-L16 (Part B, low) 남긴 결정 6·14·17·22의 test가 없다 | 고침(test) | `2702c8a`의 `TestAReplacementThatCannotBeRecordedKeepsTheOldKey`(R5-1)를 그대로, `TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead`(L-21)를 남긴 code가 말하는 범위로 되살렸다(이름의 줄바꿈 경우는 `47465ad`의 code에서 실패해 뺐다: 제안 A의 것). id 앞에 다른 글이 붙은 경우와 다른 보관소로의 `--replace`(`TestAReplacementIntoAnotherStorageRemovesTheOldKeyWhereItIs`)를 더했다. `internal/worker/seventh_review_test.go` | 변형 `R51-old-key-removed-before-the-record`, `L21-unreadable-record-taken`, `L16-decode-ignored`, `L16-no-start-anchor`, `L16-new-storage-for-the-old-key` → KILLED. `L16-same-key-unguarded`(`oldKeyID != keyID`를 뺀다) → **SURVIVED**: key id는 새로 만든 key의 공개 key hash여서 그 조건이 거짓이 되는 입력을 만들 수 없다(동등한 변형. ADR-024 결정 34) |
+| B-L17 (Part B, low) fatal status test가 gateway의 실제 문장과 log를 보지 않는다 | 고침(test) | `TestRunTellsRefusalsFromFaults`가 비공개 fixture 뒤에 gateway의 문장 `this gateway speaks <workerproto.Version>`을 보내고, 오류와 log 모두에 fixture가 없고 log에 code가 있는지 본다. 새 `TestAVersionThatIsNotOneIsNotRepeated`(버전이 아닌 버전 넷) | 변형 `L17-no-this`, `L17-no-end-anchor`, `L17-reason-in-the-incompatible-line`, `L17-reason-in-the-refused-line`, `L17-text-in-the-fallback` → 모두 KILLED |
+| A-L1 (Part A, low) 잘못된 id에서 다시 등록하는 runbook 명령이 돌지 않는다(`--server`가 없다) | 고침(문서와 test) | runbook "Worker의 state directory": `aeos-worker enroll --replace --server <host:port> --server-fingerprint <fingerprint> --state-dir <dir>`과 code·fingerprint·state directory를 주는 법. 새 `cmd/worker/runbook_test.go`의 `TestTheRunbooksReenrollmentIsACommandThatRuns`: runbook에서 그 명령을 읽어 꼴이 틀린 `worker.json` 위에서 치면 인자와 기록을 지나 server에 닿지 못한 것으로만 실패하고, `--replace`를 빼면 기록이 먼저 막는다 | 변형 `AL1-no-server`, `AL1-as-before`(`2001ded`의 글) → KILLED |
+| A-L2 (Part A, low), R7-3 (Claude, low) ADR-024 한계 18이 뺀 runbook 명령을 가리킨다 | 고침(문서) | 한계 18: "운영자가 host에서 짝을 고칠 때까지", 절차는 runbook에 없고 제안 task C, runbook에는 진단만 있다 | 문서 |
+| A-L4 (Part A, low), B-L15 (Part B, low), R7-4 (Claude, low) 00011 되돌리기의 순서·directory와 그 test | 고침(문서와 test) | runbook의 항목을 번호 붙인 단계로: (1) binary를 되돌림 (2) 00011 파일이 있는 tree에서, `db/migrations/00011_audit_chain.sql`이 있는지 보고 (3) `goose version`이 11인지, 아니면 멈춤 (4) `goose down` 한 번 (5) `goose version`이 10인지. `TestTheRunbookSaysWhatUndoing00011Takes`가 단계와 그 순서, 그 파일이 있는 것, goose에 `version`·`down` 말고 다른 명령이 없는 것, 항목 어디에도 URL이 없는 것(마침표 뒤도)을 본다 | 변형 `AL4-down-to-status`, `AL4-version-10`, `AL4-down-before-the-version`, `AL4-binary-after-down`, `AL4-no-tree`, `AL4-url-after-a-period` → 모두 KILLED |
+| A-L5 (Part A, low) 6차 변형 도구를 문서의 호출대로 다시 돌릴 수 없다 | 고침(문서) | 아래 "6차 변형을 다시 돌리는 법". 이 round의 도구(`mutation7-tool.txt`, `mutate8.py`)는 옆 파일 없이 혼자 돈다 | 문서 |
+| R7-2 (Claude, low) B-M6을 (다)로 둔 근거가 ADR에 없다 | 고침(문서) | ADR-024 결정 29: 수용 기준 "span·log에 비밀값 없음"을 이 task가 더한 span과 log 줄에 대한 것으로 읽은 것, B-M6의 줄이 `log` package의 표준 오류 줄이고 main에 있다는 것, 제안 B에 있다는 것, 버린 대안 | 문서 |
+| B-L12 (Part B, low) git의 예상하지 못한 답을 "없다"로 본다 | 고침 | `isCommit`: `tree`·`blob`·`tag`만 다른 종류의 객체, 그 밖(빈 답, 여러 줄, 모르는 말)은 `store.unreadable`(ADR-024 결정 32, runbook) | 새 `TestAnAnswerGitDoesNotGiveIsNotAMissingCommit`(git 자리에 답을 꾸미는 script). 변형 `L12-default-as-before`, `L12-tag-unreadable` → KILLED |
+| B-L18 (Part B, low) 기한이 이미 지난 검사는 `scan.failed` | 고침 | `scan`: gitleaks가 시작하지 못했을 때도 context가 기한으로 끝났으면 `scan.timeout`(ADR-024 결정 33) | `TestAScanThatFailsHasACauseForTheLog`의 "시작하기 전" 두 경우. 변형 `L18-start-as-before`, `L18-cancel-as-timeout` → KILLED |
+| B-L13 (Part B, low) gateway의 status 글이 `fingerprint mismatch`를 꾸밀 수 있다 | 한계(이 task의 동작) | 이 Worker의 pin 확인 실패도 `Unavailable` status로 와서(재 봤다: `describe`가 status를 먼저 보게 바꾸면 `TestRunAfterTheGatewayCertificateChanged`가 실패한다, `bl13-probe.txt`, 종료 상태 1) 몇 줄로 가를 수 없다. ADR-024 한계 24 | — |
+| B-L14 (Part B, low) 출력 pipe가 닫히면 `audit export`가 SIGPIPE로 끝난다 | 한계(이 task의 동작) | runbook "내보낸다"에 signal 13(141)으로 끝나는 경우와 그 출력을 버린다는 것. ADR-024 한계 25. 일반 쓰기 오류로 바꾸는 것은 test에 binary와 DB가 필요해 하지 않았다 | — |
+| Q-3 | 손대지 않음 | 조정자가 한다 | — |
+
+새 제안 task는 없다. 이 round에서 (다)로 옮긴 것도 없다.
+
+### 일곱째 round의 commit
+
+| commit | 무엇 |
+|---|---|
+| `9fe5057` | 위의 고침(code, test, runbook, ADR-024 결정 31–34와 한계 24·25) |
+| `df140e7` | 변형 `M10-no-type-from-the-listing`이 `9fe5057`에서 살아남아(`mutation7-run1-summary.txt`) 고친 test: "symlink인 pack"의 경우가 빈 `.idx`를 두어 git이 먼저 불평했다. 이제 git이 읽고 온전하다고 보는 pack을 넣고 pack만 symlink로 바꾼다 |
+| 이 commit | 일곱째 round의 증거(이 절과 출력 파일) |
+
+### 변형 결과 (7차)
+
+도구는 `mutation7-tool.txt`(`mutate8.py`), 결과는 `mutation7-summary.txt`, `mutation7-output.txt`. `git archive df140e7`의 사본에서 돌렸다. 다시 돌리는 법: `git archive df140e7 | tar x -C <src>` 뒤 `python3 -I mutate8.py <src> <work> <out>`(`mise`가 그 사본의 `.mise.toml`을 쓴다).
+
+- 변형 없는 기준 실행: 명령 4개, 모두 종료 상태 0.
+- 변형 31개: **KILLED 30, SURVIVED 1**(`L16-same-key-unguarded`, 동등한 변형: 위의 표). 도구의 종료 상태 0.
+- 첫 실행은 `9fe5057`의 사본이었다(`mutation7-run1-summary.txt`): `M10-no-type-from-the-listing`이 SURVIVED였고(그래서 `df140e7`), `L16-new-storage-for-the-old-key`는 변형이 compile되지 않아(`oldStorage`를 쓰지 않게 됨) 무효였다. 그 변형을 compile되게 고쳐(`store.Kind()+oldStorage[:0]`) 위의 실행에 넣었다.
+
+### 6차 변형을 다시 돌리는 법 (A-L5)
+
+`mutation6-tool.txt`의 머리 주석은 이름을 `mutate6.py`라고 하지만 그 파일은 `mutate7.py`로 돌렸다. 도구는 자기와 같은 directory의 `old00011.txt`와 `new00011.txt`를 읽는다. 그 둘은 `mutation6-items.txt`의 둘째 줄과 셋째 줄이다(첫 줄은 설명). 다시 돌리려면:
+
+```sh
+mkdir run6 && cp context/evidence/P1-004B/mutation6-tool.txt run6/mutate7.py
+sed -n 2p context/evidence/P1-004B/mutation6-items.txt > run6/old00011.txt
+sed -n 3p context/evidence/P1-004B/mutation6-items.txt > run6/new00011.txt
+mkdir src6 && git archive 6bec2ba | tar x -C src6
+python3 -I run6/mutate7.py "$PWD/src6" "$PWD/work6" "$PWD/out6.txt"
+```
+
+이 명령을 이 round에 다시 쳐 보지는 않았다. 6차의 결과(`mutation6-summary.txt`)는 그때 돌린 그대로다.
+
+### 실행한 명령 (7차)
+
+worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `df140e7`에서 돌렸다(이 증거 commit의 code와 같다: `git diff --stat df140e7 HEAD -- . ':!context/evidence'`는 비어 있다). 출력 파일의 첫 줄들은 그때의 `git status --short`와 `git log --oneline -1`이다. `make check`와 `make docs-check` 때는 비어 있었고, `make test-integration` 때는 이 README만 바뀌어 있었다(이 절을 쓰던 중이었다. 증거 파일이고 code가 아니다).
+
+| 명령 | 어디서 | 종료 상태 | 출력 |
+|---|---|---|---|
+| `mise exec -- make check` | `df140e7` | 0 | `make-check-7.txt`. web 74건, Go test의 `ok` 21줄 가운데 18줄은 `(cached)`. 다시 돈 것은 `cmd/controlplane`, `internal/configrepo`(262초), `internal/webui`. `internal/worker`·`cmd/worker`의 cached는 같은 code(`9fe5057`)에서 먼저 돌린 `make check`(종료 상태 0)의 것이다 |
+| `mise exec -- make docs-check` | `df140e7` | 0 | `make-docs-check-7.txt` |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration` | `df140e7` | 0 | `make-test-integration-7.txt`. PostgreSQL 18.7, `ok` 21줄, `(cached)` 없음, 실패 없음. `configrepo` 680초, `configsync` 158초. 끝난 뒤 label `aeos.owner=p1-004b-fix`인 container는 0개 |
+| `python3 -I mutate8.py …`(기준 4, 변형 31) | `git archive df140e7`의 사본 | 0 | `mutation7-*.txt` |
+| 같은 도구, 첫 실행 | `git archive 9fe5057`의 사본 | 0 | `mutation7-run1-summary.txt` |
+| B-M10의 재현: `go test -count=1 -run TestAPackEntryThatIsNotAFileIsNotOpened -v ./internal/configrepo/` | `2001ded`에 새 test 파일만 더한 작업 tree(`store.go`를 바꾸기 전) | 1 | `bm10-repro-2001ded.txt` |
+| B-L13의 확인: `describe`만 바꾼 사본에서 `go test -count=1 -run TestRunAfterTheGatewayCertificateChanged ./internal/worker/` | `git archive 2001ded`의 사본 | 1 | `bl13-probe.txt` |
+| 개발 중: `go vet ./...`, `go vet -tags integration ./internal/... ./cmd/...`, `GOOS=windows go vet ./internal/configrepo/`, `GOOS=linux go vet ./internal/configrepo/`, `go test -count=1 ./internal/configrepo/ ./internal/worker/ ./cmd/worker/ ./cmd/controlplane/`, `go test -race -run TestAScanThatFailsHasACauseForTheLog ./internal/configrepo/` | 작업 tree | 0 | 출력 파일 없음 |
+| `git diff --cached --check 9007a00`, `… 2001ded`(이 증거를 stage한 뒤, commit 전) | 이 commit의 tree | 0, 0 | 출력 파일 없음 |
+
+출력 파일은 `normalize6-tool.txt`로 줄 끝 공백·CR과 파일 끝 빈 줄을 지우고 worktree와 scratch 경로를 `<worktree>`·`<scratch>`로 바꿨다. 출력에 나오는 key id와 server pin은 공개 key·공개 인증서의 hash이고, private key·인증서의 내용·실제 등록 code·password는 어느 출력에도 없다.
+
+### 명시 승인이 필요한 변경에 닿는 곳 (7차에서 바뀐 것)
+
+6차의 목록(위)은 그대로다. 이 round에 그 목록 안에서 바뀐 것:
+
+- 비밀 처리에 닿는 Worker test: `internal/worker/seventh_review_test.go`(새 test만, Worker code는 바꾸지 않았다), `worker_test.go`의 fatal status test.
+- 설정 저장소의 서버 동작: `internal/configrepo/store.go`(`openable`, `isCommit`의 답 분류), `scan.go`(시작 전 기한). 인증·세션·권한 code는 바꾸지 않았다.
+- runbook의 운영 절차: 00011 되돌리기(되돌리기 어려운 데이터 변경의 절차 문서. 그 절차는 여전히 사람의 승인 뒤에 한다고 적는다), 다시 등록하는 명령, `audit export`의 SIGPIPE.
+- `db/migrations/`, `go.mod`·`go.sum`, `Makefile`, `scripts/`, `.github/`, `policies/`, `prompts/`, AGENTS.md·CLAUDE.md·GEMINI.md, context 문서 셋은 바꾸지 않았다. 새 의존성은 없다(`syscall`은 표준 library).
+
+### 확인하지 못한 것 (7차)
+
+- **이 7차 변경에 대한 독립 리뷰.** 두 reviewer 모두 아직 보지 않았다. 위 표의 "고침"과 "한계"는 고친 쪽의 판단이다.
+- CI: push하지 않았다.
+- `make test-e2e`, `make contract-breaking`: 돌리지 않았다. `git diff --stat 2001ded HEAD -- api db web`은 비어 있다.
+- Windows에서 `openable`의 동작: build(vet)만 보았다. 서버의 build 대상은 macOS와 Linux다.
+- B-M10이 실제 운영에서 생길 길(누가 `objects/pack/`에 FIFO를 두는가)은 보지 않았다: 재현은 test가 직접 만든 FIFO다.
+- 00011 되돌리기의 goose 절차: 여전히 해 보지 않았다(문서가 그렇게 적는다). 되돌린 binary의 tree에서 goose가 어떻게 실패하는지도 보지 않았다.
+- B-L14의 SIGPIPE를 binary와 DB로 재현하지 않았다: reviewer의 재현과 Go 문서를 따른 것이다.
+- 6차 변형을 다시 돌리는 위의 명령은 쳐 보지 않았다.

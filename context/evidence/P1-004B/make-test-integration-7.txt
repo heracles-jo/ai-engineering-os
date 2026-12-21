@@ -1,0 +1,32 @@
+$ git status --short; git log --oneline -1
+ M context/evidence/P1-004B/README.md
+df140e7 P1-004B: 일곱째 리뷰 — symlink인 pack의 test가 git의 불평이 아니라 저장소의 확인을 보게
+$ GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:64402
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	12.430s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.776s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	84.846s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.480s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	679.722s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.827s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	40.077s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	47.895s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	34.148s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.304s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.546s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	26.223s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.493s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.951s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	5.189s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.455s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.491s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	21.220s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	157.635s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.457s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.822s
+exit=0

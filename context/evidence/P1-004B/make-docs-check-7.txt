@@ -1,0 +1,4 @@
+$ mise exec -- make docs-check
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 20 NOT_RUN, 9 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit=0

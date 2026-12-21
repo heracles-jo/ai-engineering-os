@@ -1,0 +1,9 @@
+# B-M10 reproduction at 2001ded: the worktree at 2001ded (clean) plus only the new file internal/configrepo/seventh_review_unix_test.go in its first form, before store.go was changed.
+$ mise exec -- go test -count=1 -run TestAPackEntryThatIsNotAFileIsNotOpened -v ./internal/configrepo/
+=== RUN   TestAPackEntryThatIsNotAFileIsNotOpened
+    seventh_review_unix_test.go:97: a FIFO: 5 of 5 Pack calls did not end
+--- FAIL: TestAPackEntryThatIsNotAFileIsNotOpened (90.06s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	90.610s
+FAIL
+exit=1
