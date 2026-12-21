@@ -69,3 +69,4 @@
 - 2026-12-21: OPS-003에서 찾은 제품의 틈 — Control Plane이 git의 version을 확인하지 않는다(git 2.38 전에는 설정 저장소가 표준이 아닌 file mode를 받아들인다). task **P1-002B**로 적었다(TODO, 제안).
 - 2026-12-21: **OPS-003 DONE**, #22 (head `7e5f34f`, CI 50706914783 성공) → main `a6b2c85`. **P1-004A IN_REVIEW**, #21에 main을 통합하는 작업부터 Codex가 이어받았다. #23은 #21 위에 있다. 새 CI와 독립 리뷰, 사람 승인 대기.
 - 2026-12-21: **P1-004D IN_REVIEW**. Codex가 #21의 `ff9fba8`을 #23에 반영하고 E2E DB 정리를 ADR-022에 맞췄다. 독립 리뷰와 사용자 승인 대기.
+- 2026-12-21: **P1-004E IN_REVIEW**. Codex가 #23 위에서 `9cd168a`로 설정 파일 비교·충돌·복원을 구현했다. [검증](evidence/P1-004E/README.md). 교차 공급자 리뷰 BLOCKED. 다음은 P1-004B.

@@ -8,7 +8,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 |---|---|---|
 | 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `heracless-Mac-mini` |
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
-| 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
+| 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, Chromium 설치와 `make test-e2e`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |
 | 걸리는 시간 (2026-12-21) | 23–28분 (`843e22d`까지 일곱 번 잰 것: 도구와 module을 모두 새로 받은 run이 27분 30초, 그 뒤의 여섯이 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초. 그중 `make test-integration`이 17분쯤). 한도 45분 | 2분쯤. 한도 10분 |
 
@@ -18,7 +18,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 ## runner가 갖춰야 하는 것
 
-`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
+`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. Chromium은 별도 설치 단계에서 검증한다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
 
 | 도구 | 조건 | 왜 |
 |---|---|---|
