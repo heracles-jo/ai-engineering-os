@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of scripts/pr-audit.py against real git repositories made in a temporary directory."""
+import contextlib
 import importlib.util
 import json
 import os
@@ -7,6 +8,7 @@ import pathlib
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -15,7 +17,10 @@ spec = importlib.util.spec_from_file_location('pr_audit', HERE / 'pr-audit.py')
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
 
-ENV = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid', GIT_COMMITTER_NAME='t',
+# Nothing that the caller set for git reaches the commands that build the repositories: another index or repository
+# named in the environment would be written to.
+CLEAN = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+ENV = dict(CLEAN, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid', GIT_COMMITTER_NAME='t',
            GIT_COMMITTER_EMAIL='t@example.invalid', GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
 # The audit under test runs git with the environment of this process: it must not read the configuration of
 # whoever runs the tests either (a content filter set for the user would change what the audit inspects).
@@ -76,6 +81,17 @@ class Case(unittest.TestCase):
     def run_audit(self, acks=None):
         self.lines = []
         return audit.main(self.prs, {} if acks is None else acks, self.lines.append)
+
+    @contextlib.contextmanager
+    def caller_set(self, **variables):
+        """The environment of this process, as a caller of the audit might have left it."""
+        real = {k: os.environ.get(k) for k in variables}
+        os.environ.update(variables)
+        try:
+            yield
+        finally:
+            for k, v in real.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
     def line(self, start):
         return next(l for l in self.lines if l.startswith(start))
@@ -446,6 +462,11 @@ class Case(unittest.TestCase):
         self.pr(38, 'x2', head)
         self.assertEqual(self.run_audit({'38': {'head': head, 'abandoned': True, 'note': 'the owner, 2026-12-21'}}), 0)
         self.assertIn('(1 of its 1 changed files differ from origin/main)', self.line('#38 '))
+        self.g('update-index', '--chmod=+x', 'run.sh')
+        self.g('commit', '-q', '-m', 'the same change, made on main')
+        self.g('push', '-q', 'origin', 'main')
+        self.assertEqual(self.run_audit({'38': {'head': head, 'abandoned': True, 'note': 'the owner, 2026-12-21'}}), 0)
+        self.assertIn('(0 of its 1 changed files differ from origin/main)', self.line('#38 '))
 
     def test_a_replacement_that_is_not_verified_does_not_count(self):
         closed = self.branch('s3', 'main', 'b.txt', 'two\n')
@@ -544,7 +565,16 @@ class Case(unittest.TestCase):
         self.branch('orphan', 'main', 'h.txt', 'no pull request\n')
         self.assertEqual(self.run_audit(), 0)
         self.assertIn('is not the head of its pull request', self.text())
+        self.assertNotIn('(it is on origin/main)', self.text())
         self.assertIn('  orphan ', self.text())
+        self.g('merge', '-q', '--no-ff', '-m', 'the rest of f11', 'f11')
+        self.g('push', '-q', 'origin', 'main')
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn('is not the head of its pull request (it is on origin/main)', self.text())
+        self.g('checkout', '-q', '--detach')
+        self.g('branch', '-f', 'main', head)
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn('is not the head of its pull request (it is on origin/main)', self.text())
 
     def test_no_local_branch(self):
         self.g('checkout', '-q', '--detach')
@@ -566,32 +596,118 @@ class Case(unittest.TestCase):
         head = self.branch('f21', 'main', 'b.txt', 'two\n')
         self.pr(42, 'f21', head, self.squash('f21'))
         self.g('revert', '--no-edit', 'HEAD')
+        self.g('commit', '-q', '--allow-empty', '-m', 'Revert "한글 제목"')
         self.g('commit', '-q', '--allow-empty', '-m', 'tidy up\n\nrevert of the layout, by hand')
         self.g('commit', '-q', '--allow-empty', '-m', 'do not revert this\n\nit says revert, in the middle of a line')
+        self.g('commit', '-q', '--allow-empty', '-m', 'a control character \x01 in the message')
+        self.g('checkout', '-q', '-b', 'side21')
+        self.g('commit', '-q', '--allow-empty', '-m', 'Revert "on a side branch"')
+        self.g('checkout', '-q', 'main')
+        self.g('merge', '-q', '--no-ff', '-m', 'merge side21', 'side21')
         self.g('push', '-q', 'origin', 'main')
+        self.g('checkout', '-q', '-b', 'aside', head)
+        self.g('commit', '-q', '--allow-empty', '-m', 'Revert "not on main"')
         for key, value in (('grep.patternType', 'fixed'), ('log.showSignature', 'true'), ('gpg.program', '/usr/bin/false'),
-                           ('i18n.logOutputEncoding', 'UTF-8')):
+                           ('i18n.logOutputEncoding', 'CP949')):
             self.g('config', key, value)
         self.assertEqual(self.run_audit(), 0)
         listed = self.text().split('call themselves a revert')[1]
         self.assertIn('Revert "f21 (squash)"', listed)
         self.assertIn(' tidy up', listed)
+        self.assertIn('Revert "한글 제목"', listed)
+        self.assertIn('Revert "on a side branch"', listed)
         self.assertNotIn('do not revert this', listed)
+        self.assertNotIn('not on main', listed)
 
     def test_the_tests_do_not_read_the_configuration_of_whoever_runs_them(self):
         home = self.root / 'home'
         home.mkdir()
-        (home / '.gitconfig').write_text('[filter "probe"]\n\tclean = cat\n[status]\n\tshowUntrackedFiles = no\n')
+        (home / '.gitconfig').write_text('[probe]\n\tseen = yes\n')
+        with self.caller_set(HOME=str(home), XDG_CONFIG_HOME=str(home / 'none')):
+            self.assertEqual(audit.git('config', '--get', 'probe.seen', ok=(0, 1))[1], '')
+
+    def test_the_repositories_of_the_tests_are_not_the_ones_the_caller_named(self):
+        other = self.root / 'other-repository'
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(other)], check=True, env=ENV)
+        subprocess.run(['git', '-C', str(other), 'commit', '-q', '--allow-empty', '-m', 'theirs'], check=True, env=ENV)
+        (other / 'staged.txt').write_text('x')
+        subprocess.run(['git', '-C', str(other), 'add', 'staged.txt'], check=True, env=ENV)
+        index = other / '.git' / 'index'
+        before = (index.read_bytes(), subprocess.run(['git', '-C', str(other), 'rev-parse', 'HEAD'], check=True, env=ENV,
+                                                     capture_output=True).stdout)
+        inner = subprocess.run([sys.executable, '-B', __file__, 'Case.test_squash_merge_on_a_current_base'], capture_output=True,
+                               env=dict(os.environ, GIT_DIR=str(other / '.git'), GIT_WORK_TREE=str(other),
+                                        GIT_INDEX_FILE=str(index)))
+        self.assertEqual(inner.returncode, 0, inner.stderr.decode(errors='replace')[-400:])
+        after = (index.read_bytes(), subprocess.run(['git', '-C', str(other), 'rev-parse', 'HEAD'], check=True, env=ENV,
+                                                    capture_output=True).stdout)
+        self.assertEqual(before, after)
+
+    def test_what_the_caller_set_for_git_does_not_choose_what_is_audited(self):
+        program, marker = self.marker_program('filter-inherited')
+        pathlib.Path('.gitattributes').write_text('*.txt filter=probe\n')
+        self.g('add', '.gitattributes')
+        self.g('commit', '-q', '-m', 'attributes')
+        self.g('push', '-q', 'origin', 'main')
+        second = self.root / 'second'
+        self.g('worktree', 'add', '-q', str(second), '-b', 'second', 'main')
         pathlib.Path('dirty.txt').write_text('x')
-        real = {k: os.environ.get(k) for k in ('HOME', 'XDG_CONFIG_HOME')}
-        os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / 'none'))
+        os.utime('a.txt', (1, 1))
+        elsewhere = self.root / 'elsewhere'
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(elsewhere)], check=True, env=ENV)
+        git_dir = self.g('-C', str(second), 'rev-parse', '--absolute-git-dir')
+        for variables in ({'GIT_DIR': git_dir, 'GIT_WORK_TREE': str(second)},
+                          {'GIT_DIR': str(elsewhere / '.git')},
+                          {'GIT_INDEX_FILE': str(elsewhere / '.git' / 'index')},
+                          {'GIT_CONFIG_PARAMETERS': f"'filter.probe.process'='{program}' 'filter.probe.required'='true'"},
+                          {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'filter.probe.clean', 'GIT_CONFIG_VALUE_0': str(program)}):
+            with self.caller_set(**variables):
+                self.assertEqual(self.run_audit(), 0, variables)
+            self.assertIn(f'  {self.work} (1 paths)', self.text(), variables)
+            self.assertNotIn(f'  {second} (', self.text(), variables)
+            self.assertFalse(marker.exists(), variables)
+            os.utime('a.txt', (1, 1))
+
+    def test_a_partial_clone_is_refused_whatever_configuration_file_the_caller_named(self):
+        origin = self.root / 'origin.git'
+        subprocess.run(['git', '-C', str(origin), 'config', 'uploadpack.allowFilter', 'true'], check=True, env=ENV)
+        partial = self.root / 'partial'
+        subprocess.run(['git', 'clone', '-q', '--filter=blob:none', origin.as_uri(), str(partial)], check=True, env=ENV,
+                       capture_output=True)
+        os.chdir(partial)
         try:
-            self.assertEqual(self.run_audit(), 0)
+            with self.caller_set(GIT_CONFIG=os.devnull):
+                self.assertEqual(self.run_audit(), 2)
         finally:
-            for k, v in real.items():
-                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        self.assertIn('(1 paths)', self.text())
-        self.assertNotIn('is not inspected', self.text())
+            os.chdir(self.work)
+
+    def test_replacement_objects_and_grafts_are_not_followed(self):
+        head = self.branch('f23', 'main', 'b.txt', 'two\n')
+        base = self.g('rev-parse', 'main')
+        self.g('checkout', '-q', '-b', 'squashed', base)
+        self.g('merge', '-q', '--squash', 'f23')
+        self.g('commit', '-q', '-m', 'what a squash of f23 would be')
+        squashed = self.g('rev-parse', 'HEAD')
+        self.g('checkout', '-q', '-b', 'partly', base)
+        partly = self.commit('c.txt', 'another change\n')
+        self.g('checkout', '-q', 'main')
+        pathlib.Path('c.txt').write_text('another change\n')
+        self.g('add', 'c.txt')
+        both = self.commit('b.txt', 'two\n')
+        self.pr(44, 'f23', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#44 '))
+        self.g('replace', both, squashed)
+        self.assertEqual(self.g('rev-parse', both + '^{tree}'), self.g('rev-parse', squashed + '^{tree}'))
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#44 '))
+        self.g('replace', '-d', both)
+        grafts = pathlib.Path(self.g('rev-parse', '--absolute-git-dir')) / 'info' / 'grafts'
+        grafts.parent.mkdir(exist_ok=True)
+        grafts.write_text(f'{both} {partly}\n')
+        self.assertEqual(self.g('rev-parse', both + '^'), partly)
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#44 '))
 
     def test_a_removed_work_tree_is_named_and_an_unreadable_one_concludes_nothing(self):
         gone = self.root / 'gone'
@@ -617,15 +733,18 @@ class Case(unittest.TestCase):
         self.assertFalse(marker.exists())
 
     def test_it_counts_the_changes_of_a_work_tree_without_running_its_content_filters(self):
-        pathlib.Path('.gitattributes').write_text('*.txt filter=probe\n')
-        self.g('add', '.gitattributes')
+        pathlib.Path('.gitattributes').write_text('*.txt filter=probe\n*.dat filter=only\n')
+        pathlib.Path('d.dat').write_text('data\n')
+        self.g('add', '.gitattributes', 'd.dat')
         self.g('commit', '-q', '-m', 'attributes')
         self.g('push', '-q', 'origin', 'main')
+        self.g('config', 'filter.only.required', 'true')
         for key in ('clean', 'process', 'smudge'):
             program, marker = self.marker_program('filter-' + key)
             self.g('config', f'filter.probe.{key}', str(program))
             self.g('config', 'filter.probe.required', 'true')
             os.utime('a.txt', (1, 1))
+            os.utime('d.dat', (1, 1))
             pathlib.Path('dirty.txt').write_text('x')
             self.assertEqual(self.run_audit(), 0, key)
             self.assertIn(f'  {self.work} (1 paths)', self.text(), key)

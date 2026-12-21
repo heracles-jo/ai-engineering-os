@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove one protection of scripts/pr-audit.py at a time, in a copy, and run scripts/test_pr_audit.py on it.
+"""Remove one protection of scripts/pr-audit.py, or of its tests, at a time, in a copy, and run scripts/test_pr_audit.py.
 
 Usage: python3 -B context/audits/pr_audit_mutations.py   (from the repository root; writes nothing in it)
 It first runs the tests on the script as it is: they must pass. Then one line per mutation: DETECTED when an
@@ -26,8 +26,8 @@ MUTATIONS = {
     'ignore a failed command': ('    if p.returncode not in ok:', '    if False:'),
     'accept an empty listing': ('            if not prs:', '            if False:'),
     'let a missing program or an unreadable record file crash': ('    except (Failed, ValueError, OSError) as e:', '    except (Failed, ValueError) as e:'),
-    'list reverts as git is configured to match them': ("    for entry in git('rev-list', '--format=%h %s%x00%B%x01', tip)[1].split('\\x01')[:-1]:\n        header, _, rest = entry.lstrip('\\n').partition('\\n')\n        title, found, message = rest.partition('\\x00')\n        if not header.startswith('commit ') or not found:\n            raise Failed('git rev-list printed something that is not a commit')\n        if any(row.lower().startswith('revert') for row in message.splitlines()):\n            out('  ' + title)\n",
-                                                        "    for row in git('log', tip, '--format=%h %s', '-i', '--grep=^Revert')[1].splitlines():\n        out('  ' + row)\n"),
+    'list reverts as git is configured to match them': ("    fields = git('rev-list', '--encoding=UTF-8', '--format=%h %s%x00%B%x00', tip)[1].split('\\x00')\n    if len(fields) % 2 == 0 or fields[-1].strip():\n        raise Failed('git rev-list printed something that is not a list of commits')\n    for first, message in zip(fields[0:-1:2], fields[1::2]):\n        header, found, title = first.lstrip('\\n').partition('\\n')\n        if not header.startswith('commit ') or not found:\n            raise Failed('git rev-list printed something that is not a commit')\n        if any(row.lower().startswith('revert') for row in message.splitlines()):\n            out('  ' + title)\n",
+        "    for title in git('log', '--format=%h %s', '-i', '--grep=^Revert', tip)[1].splitlines():\n        out('  ' + title)\n"),
     'look for a revert in the title only': ("for row in message.splitlines()):", "for row in message.splitlines()[:1]):"),
     'take any mention of a revert': ("row.lower().startswith('revert')", "'revert' in row.lower()"),
     'accept a pull request listed twice': ("        if p['number'] in seen:", '        if False:'),
@@ -84,28 +84,53 @@ MUTATIONS = {
     # or smudge command of a filter whose process setting is present, even when it is empty (measured with git 2.56.1).
     'turn off the clean filters only': ("(('clean', ''), ('smudge', ''), ('process', ''), ('required', 'false'))", "(('clean', ''), ('required', 'false'))"),
     'turn off the filters of the first work tree only': ("    _, out = run('git', '-C', path, 'config', '-z', '--name-only',", "    _, out = run('git', 'config', '-z', '--name-only',"),
+    'inherit every git variable of the caller': ("env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_') or k in KEPT}", 'env = dict(os.environ)'),
+    'inherit the repository the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_DIR', 'GIT_WORK_TREE')"),
+    'inherit the index the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_INDEX_FILE')"),
+    'inherit the configuration file the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG')"),
+    'inherit the settings of a calling git command': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_PARAMETERS')"),
+    'follow replacement objects': ("GIT_NO_REPLACE_OBJECTS='1', ", ''),
+    'follow grafts': (", GIT_GRAFT_FILE=os.devnull)", ')'),
+    'read the history in the configured encoding': ("'--encoding=UTF-8', ", ''),
+    'leave out a remote branch that is on main': ("        elif sha not in heads[name]:", "        elif sha not in heads[name] and not is_ancestor(sha, tip):"),
+    'do not say that a remote branch is on main': ("(' (it is on origin/main)' if is_ancestor(sha, tip) else '')", "''"),
+    'ask the local main whether a remote branch is on main': ("(' (it is on origin/main)' if is_ancestor(sha, tip) else '')", "(' (it is on origin/main)' if is_ancestor(sha, 'main') else '')"),
+    'turn off the first filter only': ("for name in names\n", "for name in names[:1]\n"),
+    'leave a filter that is only required': ("FILTERS = r'^filter\\..*\\.[^.]+$'", "FILTERS = r'^filter\\..*\\.(clean|smudge|process)$'"),
+    'list the reverts of the checked out branch': ("'--format=%h %s%x00%B%x00', tip)", "'--format=%h %s%x00%B%x00', 'HEAD')"),
+    'list the reverts of the first parents only': ("git('rev-list', '--encoding=UTF-8',", "git('rev-list', '--first-parent', '--encoding=UTF-8',"),
+    'end a commit message at a control character': ("'--format=%h %s%x00%B%x00', tip)[1].split('\\x00')", "'--format=%h %s%x00%B%x00', tip)[1].replace('\\x01', '\\x00').split('\\x00')"),
+    'compare a closed pull request with its base': ("set(replaced(head, tip))", "set(replaced(head, base))"),
+}
+
+# The same for what keeps the tests themselves apart from whoever runs them: here the copy of the tests is changed.
+TEST_MUTATIONS = {
+    'tests: read the configuration of the user': ("os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)\n", ''),
+    'tests: build the repositories with the variables of the caller': ("CLEAN = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}", 'CLEAN = dict(os.environ)'),
 }
 
 
-def attempt(item, source):
+def attempt(item, sources):
     """(name, None when the mutation does not apply or else whether an assertion of the tests failed, the last line)."""
-    name, (old, new) = item
-    if source.count(old) != 1:
-        return name, None, f'{source.count(old)} matches'
+    name, target, (old, new) = item
+    if sources[target].count(old) != 1:
+        return name, None, f'{sources[target].count(old)} matches'
     with tempfile.TemporaryDirectory() as tmp:
         scripts = pathlib.Path(tmp) / 'scripts'
         scripts.mkdir()
-        shutil.copy(ROOT / 'scripts' / 'test_pr_audit.py', scripts / 'test_pr_audit.py')
-        (scripts / 'pr-audit.py').write_text(source.replace(old, new), encoding='utf-8')
+        for file, text in sources.items():
+            (scripts / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
         r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True)
     last = r.stderr.decode(errors='replace').strip().splitlines()[-1]
     return name, ('failures=' in last) if r.returncode else False, last
 
 
 def main():
-    source = (ROOT / 'scripts' / 'pr-audit.py').read_text(encoding='utf-8')
+    sources = {file: (ROOT / 'scripts' / file).read_text(encoding='utf-8') for file in ('pr-audit.py', 'test_pr_audit.py')}
+    items = ([(name, 'pr-audit.py', change) for name, change in MUTATIONS.items()]
+             + [(name, 'test_pr_audit.py', change) for name, change in TEST_MUTATIONS.items()])
     version = subprocess.run(['git', '--version'], capture_output=True).stdout.decode().strip()
-    print(f'{len(MUTATIONS)} mutations of scripts/pr-audit.py, each run against scripts/test_pr_audit.py ({version}, python {sys.version.split()[0]})')
+    print(f'{len(MUTATIONS)} mutations of scripts/pr-audit.py and {len(TEST_MUTATIONS)} of scripts/test_pr_audit.py, each run with scripts/test_pr_audit.py ({version}, python {sys.version.split()[0]})')
     baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True)
     last = baseline.stderr.decode(errors='replace').strip().splitlines()[-1]
     print(f"{'the script as it is':52s} {'PASSES' if baseline.returncode == 0 else 'FAILS'}  {last}", flush=True)
@@ -114,7 +139,7 @@ def main():
         return 2
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        for name, failed, last in pool.map(lambda item: attempt(item, source), MUTATIONS.items()):
+        for name, failed, last in pool.map(lambda item: attempt(item, sources), items):
             verdict = 'DOES NOT APPLY' if failed is None else 'DETECTED' if failed else 'NOT DETECTED'
             print(f'{name:52s} {verdict}  {last}', flush=True)
             bad += not failed

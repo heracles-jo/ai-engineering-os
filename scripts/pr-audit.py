@@ -30,9 +30,18 @@ origin/main is refs/remotes/origin/main, resolved once. It runs
 core.fsmonitor off, without looking into submodules, and with every content
 filter that is configured for the work tree turned off for that one command
 (git would start the filter's program to compare a file that was touched):
-a touched file that a filter applies to may then be counted as changed. It
+a file that a filter applies to may then be counted as changed although it
+is not, when it was touched or was written in the same second as the index
+(right after a checkout). It
 refuses a partial clone, where git may fetch what is missing
 (GIT_NO_LAZY_FETCH=1 is set as well, for the git versions that know it).
+Its commands inherit no GIT_ variable but the ones that choose the user's
+and the system's configuration files: it audits the repository of the
+current directory, with that repository's own index and objects, whatever
+GIT_DIR, GIT_INDEX_FILE, GIT_CONFIG or a `git -c` of a calling command say.
+A setting given to git in the environment (GIT_CONFIG_COUNT, `git -c`) is
+therefore not seen either: put it in a configuration file.
+Replacement objects and grafts are not followed.
 Run `git fetch origin --prune` first.
 
 Exit status: 0 nothing to act on among merged and closed pull requests;
@@ -57,6 +66,7 @@ SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
 WHEN = '%Y-%m-%dT%H:%M:%SZ'
 NAME = re.compile(r'[^\s\x00-\x1f\x7f]+')
 MAIN = 'refs/remotes/origin/main'
+KEPT = ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM')
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
 FILTERS = r'^filter\..*\.[^.]+$'
 
@@ -65,10 +75,18 @@ class Failed(Exception):
     pass
 
 
+def environment(more=None):
+    """The environment of every command this script runs."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_') or k in KEPT}
+    env.update(GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1', GIT_GRAFT_FILE=os.devnull)
+    env.update(more or {})
+    return env
+
+
 def run(*cmd, ok=(0,), env=None):
     if cmd[0] == 'git':
         cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])
-    p = subprocess.run(cmd, capture_output=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', **(env or {})))
+    p = subprocess.run(cmd, capture_output=True, env=environment(env))
     if p.returncode not in ok:
         raise Failed(f"{' '.join(c for c in cmd if c not in ('-c', 'core.fsmonitor=false'))[:60]} exited {p.returncode}: {p.stderr.decode(errors='replace').strip()[:200]}")
     return p.returncode, p.stdout
@@ -275,8 +293,8 @@ def audit(prs, acks, out=print, checks=None):
             continue
         if name not in heads:
             out(f'  {name} {sha[:7]} no pull request')
-        elif sha not in heads[name] and not is_ancestor(sha, tip):
-            out(f'  {name} {sha[:7]} is not the head of its pull request')
+        elif sha not in heads[name]:
+            out(f'  {name} {sha[:7]} is not the head of its pull request' + (' (it is on origin/main)' if is_ancestor(sha, tip) else ''))
     trees = worktrees()
     known = [sha for shas in heads.values() for sha in shas if exists(sha)]
     tips = [(ref[len('refs/heads/'):], sha) for ref, sha in
@@ -297,9 +315,11 @@ def audit(prs, acks, out=print, checks=None):
         if dirty:
             out(f'  {path} ({len(dirty.splitlines())} paths)')
     out('commits on origin/main that call themselves a revert (read them before a phase gate):')
-    for entry in git('rev-list', '--format=%h %s%x00%B%x01', tip)[1].split('\x01')[:-1]:
-        header, _, rest = entry.lstrip('\n').partition('\n')
-        title, found, message = rest.partition('\x00')
+    fields = git('rev-list', '--encoding=UTF-8', '--format=%h %s%x00%B%x00', tip)[1].split('\x00')
+    if len(fields) % 2 == 0 or fields[-1].strip():
+        raise Failed('git rev-list printed something that is not a list of commits')
+    for first, message in zip(fields[0:-1:2], fields[1::2]):
+        header, found, title = first.lstrip('\n').partition('\n')
         if not header.startswith('commit ') or not found:
             raise Failed('git rev-list printed something that is not a commit')
         if any(row.lower().startswith('revert') for row in message.splitlines()):

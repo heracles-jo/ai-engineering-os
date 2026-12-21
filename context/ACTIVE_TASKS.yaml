@@ -452,11 +452,11 @@
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/27",
       "evidence": "context/audits/2026-12-21_PR_AUDIT.md",
       "delivery": {
-        "implemented": "YES PR #27의 commit 4abb4a2부터의 commit과 리뷰 1–6차의 수정 commit(최신 commit은 PR에 적는다: 파일은 자기를 담은 commit의 id를 담을 수 없다)",
+        "implemented": "YES PR #27의 commit 4abb4a2부터 그 branch의 끝까지(리뷰 round마다의 수정 commit을 모두 담는다. 최신 commit은 PR에 적는다: 파일은 자기를 담은 commit의 id를 담을 수 없다)",
         "tested": "YES make docs-check exit 0 (context/audits/2026-12-21_docs_check_output.txt, scripts/test_pr_audit.py 포함), scripts/pr-audit.py exit 0 (context/audits/2026-12-21_pr_audit_output.txt), 보호 조건을 뺀 변형의 결과는 context/audits/2026-12-21_pr_audit_mutations.txt (실행기 context/audits/pr_audit_mutations.py)",
         "pr": "YES #27",
         "ci": "PENDING 최신 commit의 run은 PR에 적는다",
-        "review": "PENDING 일곱 round 모두 통과하지 못했다. reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra, 실행 log의 머리에서 읽었다)과 새 문맥의 Claude Code agent(model claude-fable-5-2)다. 1차와 2차는 Codex CLI와 새 문맥 reviewer 둘 다 FAIL, 3차(37ce51f)는 Codex CLI FAIL·새 문맥 reviewer PASS, 4차(f75bdfc)는 둘 다 FAIL, 5차(b73267d)는 둘 다 FAIL(Codex CLI high 2·medium 5, 새 문맥 reviewer medium 2), 6차(36683b4)는 둘 다 FAIL(Codex CLI high 2·medium 3, 새 문맥 reviewer medium 2: 둘 다 rebase 판정과 partial clone의 감지를 냈다). 7차(9263ba8)는 둘 다 FAIL(Codex CLI medium 2·low 4, 새 문맥 reviewer medium 1·low 2: 둘 다 6차 수정이 넣은 content filter 검사가 사용자 전역 git 설정을 읽어 test가 깨지는 것을 냈고, 그 commit의 Linux CI가 그것으로 실패했다). 7차의 수정 commit에 대한 8차의 결과는 PR에 적는다",
+        "review": "PENDING 여덟 round 모두 통과하지 못했다(통과는 두 reviewer 모두에게서 나와야 한다). reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra, 실행 log의 머리에서 읽었다)과 새 문맥의 Claude Code agent(model claude-fable-5-2)다. 1차와 2차는 Codex CLI와 새 문맥 reviewer 둘 다 FAIL, 3차(37ce51f)는 Codex CLI FAIL·새 문맥 reviewer PASS, 4차(f75bdfc)는 둘 다 FAIL, 5차(b73267d)는 둘 다 FAIL(Codex CLI high 2·medium 5, 새 문맥 reviewer medium 2), 6차(36683b4)는 둘 다 FAIL(Codex CLI high 2·medium 3, 새 문맥 reviewer medium 2: 둘 다 rebase 판정과 partial clone의 감지를 냈다). 7차(9263ba8)는 둘 다 FAIL(Codex CLI medium 2·low 4, 새 문맥 reviewer medium 1·low 2: 둘 다 6차 수정이 넣은 content filter 검사가 사용자 전역 git 설정을 읽어 test가 깨지는 것을 냈고, 그 commit의 Linux CI가 그것으로 실패했다). 8차(4469976)는 Codex CLI FAIL(medium 4·low 4: 넷 모두 도구나 test가 부른 쪽의 GIT_ 환경 변수를 물려받는 것)·새 문맥 reviewer PASS(low 6). 8차의 수정 commit에 대한 9차의 결과는 PR에 적는다",
         "approval": "PENDING ADR-027과 ADR-029의 승인받는 것(ADR-029의 결정 9와, 검증 script scripts/validate_bundle.py의 변경을 포함한다). AGENTS.md, CLAUDE.md, Makefile의 docs-check, scripts/validate_bundle.py를 바꾼다",
         "merged": "NO",
         "main_verified": "NO"
