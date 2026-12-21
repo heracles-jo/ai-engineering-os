@@ -21,17 +21,14 @@ What it shows, and what it does not:
 * A pull request that was closed without merging is CLOSED_UNRESOLVED until
   context/audits/CLOSED_UNMERGED.json records, for that head commit, what
   became of it.
-* A pull request that GitHub shows as merged, but into another branch than
-  main, did not reach main by that merge: it is NOT_VERIFIED until the same
-  file records which pull request brought its change to main (then
-  MERGED_ELSEWHERE_REPLACED) or that it was given up.
-* For an open pull request it prints what GitHub says about merging it
-  (dirty: it conflicts with its base) and the check runs of the head commit,
-  and says so when its base is not main: merging such a pull request does not
-  reach main, and deleting its base branch closes it. It does not know about
-  reviews or approvals: those are in the task records.
+* For an open pull request it prints the check runs of the head commit. It
+  does not know about reviews or approvals: those are in the task records.
 
 It reads `gh api` and git and writes no file, ref, object or setting.
+The pull requests are those of the repository on github.com that the url of
+origin names, and the first line says which: GH_REPO, GH_HOST and the
+repository that `gh` would choose by itself do not decide whose pull requests
+are compared with this clone. An origin that is not on github.com is refused.
 origin/main is refs/remotes/origin/main, resolved once. It runs
 `git status` with GIT_OPTIONAL_LOCKS=0 (the index is left alone), with
 core.fsmonitor off, without looking into submodules, and with every content
@@ -73,6 +70,9 @@ SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
 WHEN = '%Y-%m-%dT%H:%M:%SZ'
 NAME = re.compile(r'[^\s\x00-\x1f\x7f]+')
 MAIN = 'refs/remotes/origin/main'
+HOST = 'github.com'
+H = re.escape(HOST)
+ORIGIN = re.compile(rf'(?:(?:https://(?:[^/@\s]+@)?|ssh://git@){H}/|git@{H}:)([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?')
 KEPT = ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM')
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
 FILTERS = r'^filter\..*\.[^.]+$'
@@ -160,23 +160,29 @@ def without_filters(path):
     return env
 
 
-def list_prs():
+def repository():
+    """owner/name of the repository on github.com that origin is. The url is never printed: it can hold a credential."""
+    m = ORIGIN.fullmatch(git('remote', 'get-url', 'origin')[1])
+    if not m or m.group(2) in ('.', '..'):
+        raise Failed('the url of origin does not name a repository on github.com')
+    return f'{m.group(1)}/{m.group(2)}'
+
+
+def gh(repo, path, query):
+    """One query of the GitHub API about that repository, all pages. The host and the repository are named here, so
+    that GH_HOST, GH_REPO and the repository `gh` would choose do not decide whose pull requests are audited."""
+    return run('gh', 'api', '--hostname', HOST, '--paginate', f'repos/{repo}/{path}', '--jq', query)[1].decode()
+
+
+def list_prs(repo):
     """Every pull request of the repository, all pages."""
-    _, out = run('gh', 'api', '--paginate', 'repos/{owner}/{repo}/pulls?state=all&per_page=100', '--jq', QUERY)
-    return [json.loads(line) for line in out.decode().splitlines() if line.strip()]
+    return [json.loads(line) for line in gh(repo, 'pulls?state=all&per_page=100', QUERY).splitlines() if line.strip()]
 
 
-def check_runs(sha):
+def check_runs(repo, sha):
     """The check runs of a commit, in a few words."""
-    _, out = run('gh', 'api', '--paginate', f'repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?per_page=100', '--jq',
-                 '.check_runs[] | "\\(.name)=\\(.conclusion // .status)"')
-    return ', '.join(sorted(out.decode().splitlines())) or 'no check runs'
-
-
-def merge_state(number):
-    """What GitHub says about merging an open pull request into its base: clean, dirty (it conflicts), blocked, ..."""
-    _, out = run('gh', 'api', f'repos/{{owner}}/{{repo}}/pulls/{number}', '--jq', '.mergeable_state // "unknown"')
-    return out.decode().strip() or 'unknown'
+    out = gh(repo, f'commits/{sha}/check-runs?per_page=100', '.check_runs[] | "\\(.name)=\\(.conclusion // .status)"')
+    return ', '.join(sorted(out.splitlines())) or 'no check runs'
 
 
 def validate(prs):
@@ -242,7 +248,7 @@ def worktrees():
     return found
 
 
-def audit(prs, acks, out=print, checks=None, mergeable=None):
+def audit(prs, acks, out=print, checks=None):
     validate(prs)
     if not isinstance(acks, dict):
         raise Failed('CLOSED_UNMERGED.json is not an object')
@@ -263,8 +269,6 @@ def audit(prs, acks, out=print, checks=None, mergeable=None):
             why = 'merge commit is not in this clone'
         elif not is_ancestor(merge, tip):
             why = 'merge commit is not an ancestor of origin/main'
-            if p['base'] != 'main':
-                why = f"it was merged into {p['base']}, not into main, and its merge commit is not an ancestor of origin/main"
         elif merge not in line_of_main:
             why = 'merge commit is not on the first-parent history of origin/main'
         elif not exists(head):
@@ -272,27 +276,15 @@ def audit(prs, acks, out=print, checks=None, mergeable=None):
         elif not same_change(merge, head):
             why = 'the merge commit does not replace exactly what the head commit replaces'
         verdict[p['number']] = 'NOT_VERIFIED: ' + why if why else 'MERGED_INTO_MAIN'
-    closed, stacked = set(), {}
+    closed = set()
     for p in prs:
         n, head = p['number'], p['head_sha']
         line = f"#{n} {p['head']} -> {p['base']} head {head[:7]} "
         if p['merged_at']:
             line += f"merge {str(p['merge'])[:7]} {verdict[n]}"
-            elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and p['base'] != 'main' and str(n) in acks
-            if elsewhere:
-                # Merged into a branch that is not main: its change can still have reached main by another pull request.
-                closed.add(str(n))
-                became, why = closure(p, acks[str(n)], verdict)
-                line += f"; {became.replace('CLOSED_', 'MERGED_ELSEWHERE_')}" if became else f'; {why}'
-                problems += became is None
-            else:
-                problems += verdict[n] != 'MERGED_INTO_MAIN'
+            problems += verdict[n] != 'MERGED_INTO_MAIN'
         elif p['state'] == 'open':
-            line += 'OPEN' + (' draft' if p['draft'] else '') + (f' mergeable: {mergeable(n)}' if mergeable else '')
-            line += f' checks: {checks(head)}' if checks else ''
-            if p['base'] != 'main':
-                stacked.setdefault(p['base'], []).append(n)
-                line += f" (its base is not main: merging it does not reach main, and deleting {p['base']} closes it)"
+            line += 'OPEN' + (' draft' if p['draft'] else '') + (f' checks: {checks(head)}' if checks else '')
         else:
             closed.add(str(n))
             if exists(head) and exists(p['base_sha']):
@@ -307,12 +299,8 @@ def audit(prs, acks, out=print, checks=None, mergeable=None):
             problems += became is None
         out(line)
     for key in sorted(set(acks) - closed):
-        out(f'CLOSED_UNMERGED.json has a record for {key}, which is neither a pull request closed without merging'
-            ' nor one merged into another branch than main that is not verified')
+        out(f'CLOSED_UNMERGED.json has a record for {key}, which is not a pull request closed without merging')
         problems += 1
-    out('branches that open pull requests are based on (deleting one closes those pull requests without merging them):')
-    for name in sorted(stacked):
-        out(f"  {name} is the base of {', '.join('#' + str(n) for n in stacked[name])}")
     heads = {}
     for p in prs:
         heads.setdefault(p['head'], set()).add(p['head_sha'])
@@ -365,10 +353,12 @@ def main(prs=None, acks=None, out=print):
         if acks is None:
             acks = load_records(ACKS.read_text(encoding='utf-8')) if ACKS.exists() else {}
         if prs is None:
-            prs = list_prs()
+            repo = repository()
+            prs = list_prs(repo)
             if not prs:
                 raise Failed('gh listed no pull request')
-            return audit(prs, acks, out, check_runs, merge_state)
+            out(f'pull requests of {HOST}/{repo}, the repository that origin is')
+            return audit(prs, acks, out, lambda sha: check_runs(repo, sha))
         return audit(prs, acks, out)
     except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
         print(f'pr-audit: {e}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)

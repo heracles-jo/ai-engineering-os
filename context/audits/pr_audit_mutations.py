@@ -7,6 +7,7 @@ assertion of the tests fails on the weakened copy, NOT DETECTED when the tests p
 Exit status 1 when a mutation is not detected or no longer applies to the script, 2 when the baseline fails.
 """
 import concurrent.futures
+import os
 import pathlib
 import shutil
 import subprocess
@@ -14,8 +15,19 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+# What the caller set for git does not reach the tests that are run here. One of the mutations takes away what keeps the
+# tests apart from their caller: with the caller's GIT_INDEX_FILE or GIT_DIR, the repositories those tests build would
+# then be the caller's. The test of that isolation names a repository of its own to its inner run.
+ENV = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
 MUTATIONS = {
-    'list only the first page': ("'gh', 'api', '--paginate', 'repos/{owner}/{repo}/pulls", "'gh', 'api', 'repos/{owner}/{repo}/pulls"),
+    'list only the first page': ("'--hostname', HOST, '--paginate', ", "'--hostname', HOST, "),
+    'ask the repository that gh would choose': ("f'repos/{repo}/{path}'", "'repos/{owner}/{repo}/' + path"),
+    'ask the host that gh would choose': ("'gh', 'api', '--hostname', HOST, ", "'gh', 'api', "),
+    'take any host for github.com': ("H = re.escape(HOST)", "H = r'[^/:@]+'"),
+    'take the start of a longer path for the repository': ("ORIGIN.fullmatch(git(", "ORIGIN.match(git("),
+    'take . and .. for the name of a repository': ("    if not m or m.group(2) in ('.', '..'):", "    if not m:"),
+    'print the url of origin when it is refused': ("        raise Failed('the url of origin does not name a repository on github.com')", "        raise Failed('the url of origin does not name a repository on github.com: ' + git('remote', 'get-url', 'origin')[1])"),
+    'do not say whose pull requests are audited': ("            out(f'pull requests of {HOST}/{repo}, the repository that origin is')\n", ''),
     'take optional locks': ("GIT_OPTIONAL_LOCKS='0', ", ''),
     'let git start the file system monitor': ("        cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])", '        pass'),
     'audit a partial clone': ("    if git('config', '--get-regexp', PARTIAL, ok=(0, 1))[1]:", '    if False:'),
@@ -63,8 +75,7 @@ MUTATIONS = {
     'compare a closed pull request without the modes': ('                differ = len(files & set(replaced(head, tip)))',
                                                         "                differ = len({f for f in files if git('rev-parse', '-q', '--verify', f'{head}:{f}', ok=(0, 1))[1] != git('rev-parse', '-q', '--verify', f'{tip}:{f}', ok=(0, 1))[1]})"),
     'assume the commits of a closed pull request exist': ("            if exists(head) and exists(p['base_sha']):", '            if True:'),
-    'do not count CLOSED_UNRESOLVED': ("f'CLOSED_UNRESOLVED ({detail}): {why}'\n            problems += became is None",
-                                       "f'CLOSED_UNRESOLVED ({detail}): {why}'\n            problems += 0"),
+    'do not count CLOSED_UNRESOLVED': ('            problems += became is None', '            problems += 0'),
     'accept a record for another head': ("if ack.get('head') != p['head_sha']:", 'if False:'),
     'accept a record without a note': ("if not isinstance(ack.get('note'), str) or not ack['note'].strip():", 'if False:'),
     'accept a record with both outcomes': ("if ('replaced_by' in ack) == ('abandoned' in ack):", "if 'replaced_by' not in ack and 'abandoned' not in ack:"),
@@ -72,7 +83,7 @@ MUTATIONS = {
     'accept a replaced_by that is not an integer': ("if type(by) is not int or by == p['number']:", "if by == p['number']:"),
     'accept a replacement that is not verified': ("if verdict.get(by) != 'MERGED_INTO_MAIN':", 'if by not in verdict:'),
     'accept a key written twice': ('        if len(keys) != len(set(keys)):', '        if False:'),
-    'do not count a stray record': ("that is not verified')\n        problems += 1\n", "that is not verified')\n"),
+    'do not count a stray record': ('        problems += 1\n    heads = {}', '    heads = {}'),
     'ignore detached work trees': ('    tips += [', '    [] + ['),
     'ignore a work tree that cannot be read': ("        dirty = git('-C', path, 'status', '--porcelain', '--untracked-files=all', '--ignore-submodules=all',\n                    env=without_filters(path))[1]",
                                                "        dirty = ''"),
@@ -102,13 +113,6 @@ MUTATIONS = {
     'list the reverts of the first parents only': ("git('rev-list', '--encoding=UTF-8',", "git('rev-list', '--first-parent', '--encoding=UTF-8',"),
     'end a commit message at a control character': ("'--format=%h %s%x00%B%x00', tip)[1].split('\\x00')", "'--format=%h %s%x00%B%x00', tip)[1].replace('\\x01', '\\x00').split('\\x00')"),
     'compare a closed pull request with its base': ("set(replaced(head, tip))", "set(replaced(head, base))"),
-    'do not say into which branch it was merged': ("            if p['base'] != 'main':\n                why = f\"it was merged", "            if False:\n                why = f\"it was merged"),
-    'take a record for any merge that is not verified': ("elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and p['base'] != 'main' and str(n) in acks", "elsewhere = verdict[n] != 'MERGED_INTO_MAIN' and str(n) in acks"),
-    'let a record of a merge elsewhere pass unchecked': ("                problems += became is None\n            else:\n                problems += verdict[n] != 'MERGED_INTO_MAIN'", "                problems += 0\n            else:\n                problems += verdict[n] != 'MERGED_INTO_MAIN'"),
-    'do not say that an open pull request is not based on main': ("            if p['base'] != 'main':\n                stacked.setdefault", "            if False:\n                stacked.setdefault"),
-    'say of every open pull request that it is not based on main': ("            if p['base'] != 'main':\n                stacked.setdefault", "            if True:\n                stacked.setdefault"),
-    'do not ask GitHub whether an open pull request can be merged': ("return audit(prs, acks, out, check_runs, merge_state)", "return audit(prs, acks, out, check_runs)"),
-    'do not print what GitHub says about merging': ("(f' mergeable: {mergeable(n)}' if mergeable else '')", "''"),
 }
 
 # The same for what keeps the tests themselves apart from whoever runs them: here the copy of the tests is changed.
@@ -128,7 +132,7 @@ def attempt(item, sources):
         scripts.mkdir()
         for file, text in sources.items():
             (scripts / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
-        r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True, stdin=subprocess.DEVNULL)
+        r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True, stdin=subprocess.DEVNULL, env=ENV)
     last = r.stderr.decode(errors='replace').strip().splitlines()[-1]
     return name, ('failures=' in last) if r.returncode else False, last
 
@@ -137,9 +141,9 @@ def main():
     sources = {file: (ROOT / 'scripts' / file).read_text(encoding='utf-8') for file in ('pr-audit.py', 'test_pr_audit.py')}
     items = ([(name, 'pr-audit.py', change) for name, change in MUTATIONS.items()]
              + [(name, 'test_pr_audit.py', change) for name, change in TEST_MUTATIONS.items()])
-    version = subprocess.run(['git', '--version'], capture_output=True).stdout.decode().strip()
+    version = subprocess.run(['git', '--version'], capture_output=True, env=ENV).stdout.decode().strip()
     print(f'{len(MUTATIONS)} mutations of scripts/pr-audit.py and {len(TEST_MUTATIONS)} of scripts/test_pr_audit.py, each run with scripts/test_pr_audit.py ({version}, python {sys.version.split()[0]})')
-    baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL)
+    baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL, env=ENV)
     last = baseline.stderr.decode(errors='replace').strip().splitlines()[-1]
     print(f"{'the script as it is':52s} {'PASSES' if baseline.returncode == 0 else 'FAILS'}  {last}", flush=True)
     if baseline.returncode:

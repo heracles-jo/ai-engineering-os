@@ -2,9 +2,11 @@
 """Tests of scripts/pr-audit.py against real git repositories made in a temporary directory."""
 import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import stat
 import subprocess
@@ -92,6 +94,25 @@ class Case(unittest.TestCase):
         finally:
             for k, v in real.items():
                 os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+    def on_github(self, url='https://github.com/o/r.git'):
+        """From here on origin is said to be at this url: the audit fetches and pushes nothing, it only reads the url."""
+        self.g('remote', 'set-url', 'origin', url)
+
+    @contextlib.contextmanager
+    def gh_is(self, script):
+        """This shell script is the `gh` that the audit finds."""
+        tools = self.root / 'bin'
+        tools.mkdir(exist_ok=True)
+        fake = tools / 'gh'
+        fake.write_text(script)
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        path = os.environ['PATH']
+        os.environ['PATH'] = f'{tools}{os.pathsep}{path}'
+        try:
+            yield
+        finally:
+            os.environ['PATH'] = path
 
     def line(self, start):
         return next(l for l in self.lines if l.startswith(start))
@@ -501,15 +522,20 @@ class Case(unittest.TestCase):
             self.assertEqual(code, 2)
         finally:
             audit.ACKS = real
-        real, audit.list_prs = audit.list_prs, lambda: []
+        self.on_github()
+        asked = []
+        real, audit.list_prs = audit.list_prs, lambda repo: asked.append(repo) or []
         try:
             self.assertEqual(audit.main(None, {}, self.lines.append), 2)
         finally:
             audit.list_prs = real
+        self.assertEqual(asked, ['o/r'])
 
     def test_a_program_that_is_not_installed_concludes_nothing(self):
+        self.on_github()
+        asked = []
         real = audit.list_prs
-        audit.list_prs = lambda: audit.run(str(self.root / 'no-such-program'), 'api')
+        audit.list_prs = lambda repo: asked.append(repo) or audit.run(str(self.root / 'no-such-program'), 'api')
         try:
             try:
                 code = audit.main(None, {}, self.lines.append)
@@ -518,6 +544,7 @@ class Case(unittest.TestCase):
             self.assertEqual(code, 2)
         finally:
             audit.list_prs = real
+        self.assertEqual(asked, ['o/r'])
 
     def test_main_is_the_remote_branch_and_not_a_local_name_like_it(self):
         head = self.branch('f20', 'main', 'b.txt', 'two\n')
@@ -575,59 +602,6 @@ class Case(unittest.TestCase):
         self.g('branch', '-f', 'main', head)
         self.assertEqual(self.run_audit(), 0)
         self.assertIn('is not the head of its pull request (it is on origin/main)', self.text())
-
-    def test_merged_into_a_branch_that_is_not_main(self):
-        self.g('checkout', '-q', '-b', 'stack', 'main')
-        self.g('push', '-q', 'origin', 'stack')
-        base = self.g('rev-parse', 'HEAD')
-        self.g('checkout', '-q', 'main')
-        head = self.branch('f50', 'stack', 'b.txt', 'two\n')
-        self.g('checkout', '-q', 'stack')
-        self.g('merge', '-q', '--squash', 'f50')
-        self.g('commit', '-q', '-m', 'f50 (squash, into stack)')
-        self.g('push', '-q', 'origin', 'stack')
-        merge = self.g('rev-parse', 'HEAD')
-        self.g('checkout', '-q', 'main')
-        self.pr(50, 'f50', head, merge, base='stack', base_sha=base)
-        again = self.branch('f51', 'main', 'b.txt', 'two\n')
-        self.pr(51, 'f51', again, state='open')
-        self.assertEqual(self.run_audit(), 1)
-        self.assertIn('NOT_VERIFIED: it was merged into stack, not into main', self.line('#50 '))
-        record = {'50': {'head': head, 'replaced_by': 51, 'note': 'the same change, on main'}}
-        self.assertEqual(self.run_audit(record), 1)
-        self.assertIn('#51, which its record names, is not MERGED_INTO_MAIN', self.line('#50 '))
-        self.prs.pop()
-        self.pr(51, 'f51', again, self.squash('f51'))
-        self.assertEqual(self.run_audit(), 1)
-        self.assertEqual(self.run_audit(record), 0)
-        self.assertIn('MERGED_ELSEWHERE_REPLACED by #51', self.line('#50 '))
-        self.assertEqual(self.run_audit({'50': dict(record['50'], head='0' * 40)}), 1)
-        self.assertIn('its record is for another head commit', self.line('#50 '))
-        self.assertEqual(self.run_audit({'51': {'head': again, 'abandoned': True, 'note': 'x'}}), 1)
-        self.assertIn('has a record for 51', self.text())
-
-    def test_a_merge_into_main_that_is_not_verified_takes_no_record(self):
-        head = self.branch('f52', 'main', 'b.txt', 'two\n')
-        self.commit('c.txt', 'something else\n')
-        self.pr(52, 'f52', head, self.push_main())
-        self.assertEqual(self.run_audit(), 1)
-        self.assertEqual(self.run_audit({'52': {'head': head, 'abandoned': True, 'note': 'the owner, 2026-12-21'}}), 1)
-        self.assertIn('NOT_VERIFIED', self.line('#52 '))
-        self.assertIn('has a record for 52', self.text())
-
-    def test_an_open_pull_request_that_is_not_based_on_main_and_one_that_conflicts(self):
-        lower = self.branch('lower', 'main', 'b.txt', 'two\n')
-        upper = self.branch('upper', 'lower', 'c.txt', 'three\n')
-        self.pr(60, 'lower', lower, state='open')
-        self.pr(61, 'upper', upper, state='open', base='lower', base_sha=lower, draft=True)
-        self.lines = []
-        self.assertEqual(audit.audit(self.prs, {}, self.lines.append, None, {60: 'dirty', 61: 'clean'}.get), 0)
-        self.assertIn('OPEN mergeable: dirty', self.line('#60 '))
-        self.assertNotIn('its base is not main', self.line('#60 '))
-        self.assertIn('OPEN draft mergeable: clean', self.line('#61 '))
-        self.assertIn('(its base is not main: merging it does not reach main, and deleting lower closes it)', self.line('#61 '))
-        self.assertIn('  lower is the base of #61', self.text())
-        self.assertNotIn('  main is the base of', self.text())
 
     def test_no_local_branch(self):
         self.g('checkout', '-q', '--detach')
@@ -900,20 +874,44 @@ class Case(unittest.TestCase):
         one, two = (json.dumps(dict(number=n, state='open', draft=False, merged_at=None, merge=None, head='p1',
                                     head_sha=head, base='main', base_sha=self.g('rev-parse', 'origin/main')))
                     for n in (21, 22))
-        tools = self.root / 'bin'
-        tools.mkdir()
-        fake = tools / 'gh'
-        fake.write_text('#!/bin/sh\ncase "$*" in\n  *check-runs*) echo "linux=success";;\n  *pulls/2*) echo "dirty";;\n'
-                        f"  *--paginate*) printf '%s\\n' '{one}' '{two}';;\n  *) printf '%s\\n' '{one}';;\nesac\n")
-        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-        path = os.environ['PATH']
-        os.environ['PATH'] = f'{tools}{os.pathsep}{path}'
-        try:
+        self.on_github()
+        script = ('#!/bin/sh\ncase "$*" in\n  *check-runs*) echo "linux=success";;\n'
+                  f"  *--paginate*) printf '%s\\n' '{one}' '{two}';;\n  *) printf '%s\\n' '{one}';;\nesac\n")
+        with self.gh_is(script):
             self.assertEqual(audit.main(None, {}, self.lines.append), 0)
-        finally:
-            os.environ['PATH'] = path
-        self.assertIn('2 pull requests', self.lines[0])
-        self.assertTrue(self.line('#22 ').endswith('OPEN mergeable: dirty checks: linux=success'))
+        self.assertIn('2 pull requests', self.lines[1])
+        self.assertTrue(self.line('#22 ').endswith('OPEN checks: linux=success'))
+
+    def test_the_pull_requests_are_those_of_the_repository_that_origin_is(self):
+        head = self.branch('p2', 'main', 'b.txt', 'two\n')
+        one = json.dumps(dict(number=31, state='open', draft=False, merged_at=None, merge=None, head='p2',
+                              head_sha=head, base='main', base_sha=self.g('rev-parse', 'origin/main')))
+        calls = self.root / 'calls'
+        script = (f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> {shlex.quote(str(calls))}\ncase "$*" in\n'
+                  f"  *check-runs*) echo \"linux=success\";;\n  *) printf '%s\\n' '{one}';;\nesac\n")
+        for url in ('https://github.com/o/r.git', 'https://github.com/o/r', 'https://github.com/o/r/', 'git@github.com:o/r.git',
+                    'ssh://git@github.com/o/r.git', 'https://someone@github.com/o/r.git'):
+            self.on_github(url)
+            calls.write_text('')
+            self.lines = []
+            with self.gh_is(script), self.caller_set(GH_REPO='another/repository', GH_HOST='github.example.invalid'):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 0, url)
+            self.assertEqual(self.lines[0], 'pull requests of github.com/o/r, the repository that origin is', url)
+            asked = calls.read_text().splitlines()
+            self.assertEqual(len(asked), 2, url)
+            for call in asked:
+                self.assertTrue(call.startswith('api --hostname github.com --paginate repos/o/r/'), (url, call))
+        for url in (str(self.root / 'origin.git'), 'https://example.com/o/r.git', 'https://github.com.example.com/o/r.git',
+                    'git@example.com:o/r.git', 'http://github.com/o/r.git', 'https://github.com/o', 'https://github.com/o/r/pulls',
+                    'https://github.com/o/..', 'https://someone:hunter2@example.com/o/r.git'):
+            self.on_github(url)
+            calls.write_text('')
+            said = io.StringIO()
+            with self.gh_is(script), contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2, url)
+            self.assertEqual(calls.read_text(), '', url)
+            self.assertIn('the url of origin does not name a repository on github.com', said.getvalue(), url)
+            self.assertNotIn('hunter2', said.getvalue())
 
 
 if __name__ == '__main__':
