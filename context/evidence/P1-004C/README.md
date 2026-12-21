@@ -143,6 +143,16 @@ Codex CLI 0.179.0이 두 부분으로 보고 PASS(Part A: low 4, A12–A15. Part
 | `cd / && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git config --file <절대 경로>/config --no-includes --list` | 0 (git init이 쓴 다섯 줄) |
 | include가 맞는 파일을 가리킴. 저장소 안에서 `git config demo.included`(include한 key) | 0, 값 `yes`: 시작할 때 include를 읽었다 |
 
+**647a162에서 다시 돌린 것** (깨끗한 tree. code는 0c15eaa 뒤로 바뀌지 않았다: merge가 가져온 base의 변경과 문서뿐이라 test-integration, restore-test, 변형은 다시 돌리지 않았다):
+
+| 명령 | 종료 상태 | 결과 |
+|---|---|---|
+| `python3 scripts/validate_bundle.py` | 0 | `PASS: 30 policies / 30 trace rows / 30 acceptance cases …` |
+| `git fetch origin` 뒤 `mise exec -- make docs-check` | 0 | PASS. origin/main d4c4699는 HEAD의 조상이다 |
+| `mise exec -- make check` | 0 | web test 77, Go `ok` 줄 22개, docs-check PASS |
+| `git diff --check agent/P1-006-2...HEAD` | 0 | 출력 없음 |
+| `git diff --stat agent/P1-006-2 HEAD`와 `git diff --stat 2f7f1b2 0c15eaa`의 파일 목록 | — | 같다(65개). 바뀐 줄 수의 차이(8585와 8555 더함)는 이 문서 commit의 문서 변경이다 |
+
 **열린 low (옮긴 diff 1차)**: 새 low 가운데 고치지 않은 것은 없다. 이월된 다섯(B-L12, B-L14, B-L15, B-L17, B-L18)은 위 표 그대로다.
 
 ## 여덟째 리뷰의 결함과 조치 (작성자의 기록)
