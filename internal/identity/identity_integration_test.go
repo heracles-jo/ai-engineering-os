@@ -806,3 +806,39 @@ func TestApplicationRoleIsConfined(t *testing.T) {
 	_, err = svc.Authenticate(ctx, ended.Token)
 	wantErr(t, "revoked session after the un-revoke attempts", err, identity.ErrUnauthenticated)
 }
+
+func TestOppositeTenantSwitches(t *testing.T) {
+	db := testdb.New(t)
+	svc := newService(t, db)
+	alice := bootstrap(t, db, svc)
+	org, err := tenant.CreateOrganization(ctx, db.App, alice.UserID, "Team")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := svc.SwitchTenant(ctx, login(t, svc).Token, org.TenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Enlarge the overlap window after each transaction locks its first head.
+	_, err = db.Owner.Exec(ctx, `CREATE FUNCTION test_delay() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN PERFORM pg_sleep(0.08);RETURN NULL;END $$;
+ CREATE TRIGGER test_delay AFTER INSERT ON audit_links FOR EACH ROW EXECUTE FUNCTION test_delay()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	done := make(chan error, 2)
+	move := func(token string, target tenant.ID) {
+		<-start
+		_, err := svc.SwitchTenant(ctx, token, target)
+		done <- err
+	}
+	go move(alice.Token, org.TenantID)
+	go move(other.Token, alice.TenantID)
+	close(start)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+}

@@ -65,7 +65,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
+	root.AddCommand(newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 

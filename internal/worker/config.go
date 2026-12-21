@@ -15,6 +15,7 @@ import (
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
@@ -190,7 +191,7 @@ func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *wor
 		return
 	}
 	if err != nil {
-		log.Error("configuration is not followed", "error", err.Error())
+		log.Error("configuration is not followed", "errorClass", telemetry.Class(err))
 		return
 	}
 	syncer.Run(ctx)

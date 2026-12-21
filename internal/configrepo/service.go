@@ -16,6 +16,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -338,7 +339,7 @@ func (s *Service) auditRejection(ctx context.Context, scope tenant.Scope, scopeI
 		return tenant.Audit(ctx, tx, scope, "config.rejected", target)
 	})
 	if err != nil {
-		s.log.Error("a refused configuration upload was not audited", "scope", tenant.FormatID(scopeID), "error", err.Error())
+		s.log.Error("a refused configuration upload was not audited", "scope", tenant.FormatID(scopeID), "errorClass", telemetry.Class(err))
 	}
 }
 
@@ -502,7 +503,7 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		// head. The repository's branch is moved to it now, wherever it
 		// was; if that fails, the next publication moves it.
 		if err := s.store.SetHead(ctx, key, rev.GitCommit); err != nil {
-			s.log.Warn("the repository's branch was not moved to the new revision", "scope", tenant.FormatID(in.ScopeID), "error", err.Error())
+			s.log.Warn("the repository's branch was not moved to the new revision", "scope", tenant.FormatID(in.ScopeID), "errorClass", telemetry.Class(err))
 		}
 		s.store.Discard(key, rev.GitCommit)
 	}

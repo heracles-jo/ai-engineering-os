@@ -21,6 +21,7 @@ import (
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
@@ -198,9 +199,17 @@ type errorLog struct{ log *slog.Logger }
 func (e errorLog) Write(p []byte) (int, error) {
 	line := strings.TrimSpace(string(p))
 	if strings.HasPrefix(line, "http: TLS handshake error") || strings.HasPrefix(line, "http2: ") {
-		e.log.Debug("gateway connection", "error", line)
+		if strings.HasPrefix(line, "http: TLS handshake error") && strings.Contains(line, "unknown authority") {
+			e.log.Debug("TLS handshake error", "reason", "unknown authority")
+		} else {
+			e.log.Debug("gateway connection")
+		}
 	} else {
-		e.log.Error("gateway listener", "error", line)
+		if strings.HasPrefix(line, "http: panic serving") {
+			e.log.Error("gateway listener: panic serving")
+		} else {
+			e.log.Error("gateway listener")
+		}
 	}
 	return len(p), nil
 }
@@ -249,7 +258,9 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 	if err != nil {
 		return err
 	}
-	log := s.log.With("tenantId", tenant.FormatID(worker.TenantID), "workerId", tenant.FormatID(worker.WorkerID))
+	ctx, finish := telemetry.Stream(ctx, s.log, worker.EnrollmentTrace)
+	defer finish()
+	log := s.log.With("traceId", telemetry.ID(ctx), "tenantId", tenant.FormatID(worker.TenantID), "workerId", tenant.FormatID(worker.WorkerID))
 
 	// Recv blocks, so it runs on its own. It ends when the handler does:
 	// the stream's context is cancelled then and Recv returns.
@@ -302,11 +313,11 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 	}
 	if errors.Is(err, enrollment.ErrCertificateRejected) {
 		// Revoked between the check of the certificate and here.
-		log.Info("certificate refused", "reason", err.Error())
+		log.Info("certificate refused", "reason", certificateReason(err))
 		return status.Error(codes.Unauthenticated, "the certificate is not accepted")
 	}
 	if err != nil {
-		log.Error("open session", "error", err.Error())
+		log.Error("open session", "errorClass", telemetry.Class(err))
 		return status.Error(codes.Unavailable, "the gateway cannot open a session now")
 	}
 	defer func() {
@@ -314,16 +325,16 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 		defer cancel()
 		if err := s.registry.CloseSession(closeCtx, worker, epoch); err != nil {
-			log.Warn("close session", "epoch", epoch, "error", err.Error())
+			log.Warn("close session", "epoch", epoch, "errorClass", telemetry.Class(err))
 		}
 	}()
-	log.Info("worker connected", "epoch", epoch, "workerVersion", hello.GetWorkerVersion(), "osArch", hello.GetOsArch())
+	log.Info("worker connected", "epoch", epoch)
 
 	lastSeq, controlSeq := first.GetSeq(), uint64(0)
 	ack := func(seq uint64) error {
 		controlSeq++
 		return stream.Send(&workerv1.ControlEnvelope{
-			Seq:     controlSeq,
+			Seq: controlSeq, TraceId: telemetry.ID(ctx),
 			Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq}},
 		})
 	}
@@ -372,7 +383,7 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 				return end("replaced", status.Error(codes.Aborted, "the stream was replaced by a newer one of this Worker"))
 			}
 			if err != nil {
-				log.Error("heartbeat", "epoch", epoch, "error", err.Error())
+				log.Error("heartbeat", "epoch", epoch, "errorClass", telemetry.Class(err))
 				return end("registry", status.Error(codes.Unavailable, "the gateway cannot record the heartbeat now"))
 			}
 			timer.Reset(s.lease)
@@ -409,11 +420,11 @@ func next(ctx context.Context, inbox <-chan received, timer *time.Timer, late st
 func (s *Server) verify(ctx context.Context, cert *x509.Certificate) (enrollment.Peer, error) {
 	worker, err := s.registry.VerifyPeer(ctx, cert)
 	if errors.Is(err, enrollment.ErrCertificateRejected) {
-		s.log.Info("certificate refused", "reason", err.Error(), "fingerprint", Pin(cert))
+		s.log.Info("certificate refused", "reason", certificateReason(err))
 		return enrollment.Peer{}, status.Error(codes.Unauthenticated, "the certificate is not accepted")
 	}
 	if err != nil {
-		s.log.Error("verify certificate", "error", err.Error())
+		s.log.Error("verify certificate", "errorClass", telemetry.Class(err))
 		return enrollment.Peer{}, status.Error(codes.Unavailable, "the gateway cannot check the certificate now")
 	}
 	return worker, nil
@@ -439,4 +450,15 @@ func scopeMatches(scope *workerv1.Scope, worker enrollment.Peer) bool {
 	return scope != nil &&
 		scope.GetTenantId() == tenant.FormatID(worker.TenantID) &&
 		scope.GetWorkerId() == tenant.FormatID(worker.WorkerID)
+}
+
+func certificateReason(err error) string {
+	if errors.Is(err, enrollment.ErrCertificateRejected) {
+		for _, reason := range []string{"no certificate", "it does not chain to a trusted CA, is not a client certificate or is not valid now", "it names no worker", "it is not in the registry", "it is revoked", "it has expired", "its name does not match the registry", "its owner is no longer an active member of an active tenant"} {
+			if strings.HasSuffix(err.Error(), ": "+reason) {
+				return reason
+			}
+		}
+	}
+	return "rejected"
 }

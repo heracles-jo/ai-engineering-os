@@ -848,8 +848,8 @@ func TestConfigErrors(t *testing.T) {
 			}
 		})
 	}
-	if !strings.Contains(h.logs.String(), inside) {
-		t.Fatal("the error of the store is not in the log")
+	if strings.Contains(h.logs.String(), inside) || !strings.Contains(h.logs.String(), "errorClass") {
+		t.Fatal("expected only the class of the store error")
 	}
 }
 

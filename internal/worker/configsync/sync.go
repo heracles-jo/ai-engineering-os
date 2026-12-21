@@ -34,6 +34,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // Revision is a revision as the Control Plane presents it.
@@ -286,7 +287,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			s.log.Info("the Control Plane has no configuration store; configuration is not followed")
 			wait *= 20
 		case err != nil:
-			s.log.Warn("configuration was not followed this time", "error", err.Error())
+			s.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))
 		}
 		// 80% to 120%, so that many Workers do not ask at once.
 		wait = time.Duration(float64(wait) * (0.8 + 0.4*rand.Float64()))
@@ -320,12 +321,12 @@ func (s *Syncer) Once(ctx context.Context) error {
 		if !known || seen[sc.Kind] || !uuidText.MatchString(sc.ID) {
 			// A kind this build does not know, a second scope of a
 			// kind, or an id that is none: not followed.
-			s.log.Warn("a scope is not followed", "kind", sc.Kind)
+			s.log.Warn("a scope is not followed")
 			continue
 		}
 		seen[sc.Kind] = true
 		if err := s.follow(ctx, sc, name, listing.Keys); err != nil && !contextErr(ctx, err) {
-			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "error", err.Error())
+			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err))
 			if first == nil {
 				first = err
 			}
@@ -497,7 +498,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				if contextErr(ctx, err) {
 					return err
 				}
-				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "error", err.Error())
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
@@ -522,7 +523,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				current = false
 				s.fail(&report, sc.ID, became, err)
 			default:
-				s.log.Warn("changes were not published this time", "scope", sc.ID, "error", err.Error())
+				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
@@ -571,14 +572,14 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 	if rule == "" {
 		// Not a judgement of the revision: the disk, git. It is tried
 		// again at the next look.
-		rule, cause = "apply.failed", err.Error()
+		rule, cause = "apply.failed", telemetry.Class(err)
 	}
 	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
 	if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule {
 		return
 	}
 	if cause != "" {
-		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "error", cause)
+		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "errorClass", cause)
 	} else {
 		s.log.Warn("a revision was refused", "scope", scopeID, "seq", head.Seq, "rule", rule)
 	}
@@ -611,7 +612,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	}
 	refuseAll := func(rule string) error {
 		l.RefusedProposal = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}
-		s.log.Warn("changes were refused", "scope", l.ScopeID, "rule", rule)
+		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
 	}
 	made, err := s.propose(ctx, dir, r, *l, lc)
@@ -940,7 +941,7 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		if undoErr := s.undo(ctx, dir, t, r, from, done); undoErr != nil {
 			// The journal stays: the next look tries to undo again
 			// before it does anything else.
-			s.log.Error("an application could not be undone", "scope", from.ScopeID, "error", undoErr.Error())
+			s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))
 			return refuse("apply.not_undone")
 		}
 		if err := removeJournal(dir); err != nil {

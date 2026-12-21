@@ -1016,7 +1016,7 @@ func TestDatabaseGuardsWorkers(t *testing.T) {
 
 	// No table has a column that could hold a private key or a code.
 	want := map[string]string{
-		"workers":                 "created_at,id,name,owner_user_id,revoked_at,revoked_by,status,tenant_id",
+		"workers":                 "created_at,enrollment_trace,id,name,owner_user_id,revoked_at,revoked_by,status,tenant_id",
 		"worker_enrollment_codes": "code_hash,created_at,expires_at,tenant_id,used_at,user_id,worker_id,worker_name",
 		"worker_certificates":     "fingerprint,issued_at,issuer_fingerprint,not_after,not_before,public_key_hash,revoked_at,serial,tenant_id,worker_id",
 	}
@@ -1079,6 +1079,7 @@ func TestDatabaseGuardsWorkers(t *testing.T) {
 
 	// Identity and the certificate record cannot be rewritten or deleted.
 	for what, stmt := range map[string]string{
+		"changing the trace":        `UPDATE workers SET enrollment_trace = ''`,
 		"renaming a worker":         `UPDATE workers SET name = 'other'`,
 		"moving a worker":           `UPDATE workers SET owner_user_id = '` + tenant.FormatID(bob.UserID) + `'`,
 		"deleting a worker":         `DELETE FROM workers`,

@@ -282,3 +282,21 @@ func TestServeRefusesAnUnusableGateway(t *testing.T) {
 		t.Fatalf("serve with an exposed gateway file: %v\n%s", err, out)
 	}
 }
+
+func TestAuditRejectsInvalidArguments(t *testing.T) {
+	t.Setenv(envOwnerDatabaseURL, "")
+	for _, args := range [][]string{
+		{"audit", "delete", "--tenant", "abcdefab-0000-0000-0000-000000000000"},
+		{"audit", "verify"},
+		{"audit", "export", "--tenant", "not-an-id"},
+		{"audit", "verify", "--tenant", "ABCDEFAB-0000-0000-0000-000000000000"},
+	} {
+		want := "canonical --tenant UUID"
+		if args[1] == "delete" {
+			want = "invalid argument"
+		}
+		if out, err := run(t, args...); err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(out, "Error: ") {
+			t.Errorf("%v: want rejection before DB access, got %q, %v", args, out, err)
+		}
+	}
+}

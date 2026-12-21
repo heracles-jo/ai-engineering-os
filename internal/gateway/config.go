@@ -19,6 +19,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -158,7 +159,7 @@ func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, what s
 	case errors.As(err, &input):
 		return status.Errorf(codes.InvalidArgument, "%s %s", input.Field, input.Reason)
 	}
-	c.gateway.log.Error(what, "tenantId", tenant.FormatID(p.TenantID), "workerId", tenant.FormatID(p.WorkerID), "error", err.Error())
+	c.gateway.log.Error(what, "tenantId", tenant.FormatID(p.TenantID), "workerId", tenant.FormatID(p.WorkerID), "errorClass", telemetry.Class(err))
 	return status.Error(codes.Unavailable, "the gateway cannot serve the configuration now")
 }
 

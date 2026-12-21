@@ -465,7 +465,7 @@ func TestLogsCarryNoCredentials(t *testing.T) {
 	do(router, request{method: http.MethodGet, path: "/v1/session", cookie: cookie})
 	do(router, request{method: http.MethodGet, path: "/v1/session?token=" + testToken, cookie: cookie})
 	do(router, request{method: http.MethodPost, path: "/v1/auth/logout", cookie: cookie})
-	fake.failWith = errors.New("boom")
+	fake.failWith = errors.New("database failure: " + testPassphrase)
 	do(router, request{method: http.MethodPost, path: "/v1/auth/login", body: loginBody})
 
 	out := logs.String()

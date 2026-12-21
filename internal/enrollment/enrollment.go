@@ -19,6 +19,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
@@ -102,6 +103,7 @@ type Enrollment struct {
 
 // Peer is a Worker whose certificate VerifyPeer accepted.
 type Peer struct {
+	EnrollmentTrace string
 	Identity
 	OwnerUserID tenant.ID
 	Fingerprint [sha256.Size]byte
@@ -252,6 +254,9 @@ func (s *Service) Enroll(ctx context.Context, code, csrPEM string) (Enrollment, 
 				return ErrInvalidCode
 			} else if err != nil {
 				return err
+			}
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.enrollment_trace',$1,true)`, telemetry.Reference(ctx)); err != nil {
+				return fmt.Errorf("enrollment: set trace: %w", err)
 			}
 			worker := Worker{ID: workerID, TenantID: scope.TenantID, OwnerUserID: scope.UserID, Name: name, Status: StatusActive}
 			if err := tx.QueryRow(ctx,
@@ -479,11 +484,11 @@ func (s *Service) VerifyPeer(ctx context.Context, cert *x509.Certificate) (Peer,
 		var revoked, live bool
 		var status string
 		err := tx.QueryRow(ctx,
-			`SELECT c.tenant_id, c.worker_id, c.revoked_at IS NOT NULL, c.not_after > now(), w.owner_user_id, w.status
+			`SELECT c.tenant_id, c.worker_id, c.revoked_at IS NOT NULL, c.not_after > now(), w.owner_user_id, w.status, w.enrollment_trace
 			 FROM worker_certificates c
 			 JOIN workers w ON w.tenant_id = c.tenant_id AND w.id = c.worker_id
 			 WHERE c.fingerprint = $1`, peer.Fingerprint[:]).
-			Scan(&recorded.TenantID, &recorded.WorkerID, &revoked, &live, &peer.OwnerUserID, &status)
+			Scan(&recorded.TenantID, &recorded.WorkerID, &revoked, &live, &peer.OwnerUserID, &status, &peer.EnrollmentTrace)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return reject("it is not in the registry")
 		}

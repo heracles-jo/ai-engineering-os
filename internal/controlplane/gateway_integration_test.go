@@ -5,6 +5,7 @@ package controlplane_test
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -266,6 +267,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		t.Errorf("the revoked Worker held its stream for %s", took)
 	}
 	// Started again, it is refused and stops.
+	laptopConnectedLog := laptop.logs.String()
 	laptop.run()
 	if err := laptop.wait(); !errors.Is(err, worker.ErrRefused) {
 		t.Fatalf("the revoked Worker started again: %v, want ErrRefused", err)
@@ -329,8 +331,42 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Enrollment request -> authenticated connection -> ACK on the real Worker.
+	enrolled := map[string]bool{}
+	connected := map[string]string{}
+	for _, line := range strings.Split(logs.String(), "\n") {
+		var entry struct {
+			Msg, Route, TraceID, WorkerID string
+			Status                        int
+		}
+		if line == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Route == "/v1/workers/enroll" && entry.Status/100 == 2 {
+			enrolled[entry.TraceID] = true
+		}
+		if entry.Msg == "worker connected" {
+			connected[entry.WorkerID] = entry.TraceID
+		}
+	}
+	for _, m := range []*machine{laptop, desktop} {
+		id := connected[m.id]
+		workerLog := m.logs.String()
+		if m == laptop {
+			workerLog = laptopConnectedLog
+		}
+		if len(id) != 32 || !enrolled[id] || !strings.Contains(workerLog, `"traceId":"`+id+`"`) {
+			t.Errorf("missing link from enrollment to Worker %s", m.id)
+		}
+	}
+	if connected[laptop.id] == connected[desktop.id] {
+		t.Error("two Workers share one trace")
+	}
 	// --- nothing secret in any log --------------------------------------------
-	all := logs.String() + laptop.logs.String() + desktop.logs.String()
+	all := logs.String() + laptopConnectedLog + laptop.logs.String() + desktop.logs.String()
 	for _, secret := range append(enrollmentCodes, "PRIVATE KEY", passphrase) {
 		if strings.Contains(all, secret) {
 			t.Errorf("a log holds %q", secret)

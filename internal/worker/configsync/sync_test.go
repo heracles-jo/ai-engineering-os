@@ -1,9 +1,11 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -723,9 +725,14 @@ func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
 func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
-	e.plane.fetchErr = errors.New("the network is down")
-	// What the Control Plane is told is a code, never the error's text.
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	e.plane.fetchErr = errors.New("private-fixture")
+	// Neither the report nor the log should include the upstream message.
 	e.mustOnce()
+	if strings.Contains(logs.String(), "private-fixture") || !strings.Contains(logs.String(), "errorClass") {
+		t.Fatal("expected only an error class")
+	}
 	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "apply.failed"})
 	if l := e.ledger(e.personal); l.Refused != nil {
 		t.Fatalf("a failure of the network was remembered as a refusal: %+v", l.Refused)
