@@ -4,11 +4,11 @@
 What it shows, and what it does not:
 
 * MERGED_INTO_MAIN: the merge commit of a merged pull request is an ancestor
-  of origin/main, and either the head commit of the pull request is itself in
-  origin/main, or merging that head into the commit main was at gives exactly
-  the tree of the merge commit (a three-way merge that git performs, so a
-  change at another place in a file is another tree). This is a fact about
-  history. It does not say that the change is still present: a later commit
+  of origin/main, and that commit replaces exactly the files the pull request
+  replaces, from the same contents to the same contents (file modes and blob
+  ids, compared without merging anything). When main changed one of those
+  files between the base of the pull request and the merge, this cannot be
+  shown and the verdict is NOT_VERIFIED. This is a fact about history. It does not say that the change is still present: a later commit
   may have reverted it. Commits on origin/main that call themselves a revert
   are listed for a person or an agent to read, and a phase gate checks the
   acceptance criteria on the tip of main (ADR-029 decision 7).
@@ -19,10 +19,10 @@ What it shows, and what it does not:
 * For an open pull request it prints the check runs of the head commit. It
   does not know about reviews or approvals: those are in the task records.
 
-It reads `gh api` and git and writes no file, ref or setting in the
-repository: git runs with GIT_OPTIONAL_LOCKS=0 so that `git status` leaves
-the index alone, and the trees of the trial merges are written to a temporary
-object directory that is removed. Run `git fetch origin --prune` first.
+It reads `gh api` and git and writes no file, ref, object or setting: it
+runs only commands that read, with GIT_OPTIONAL_LOCKS=0 so that `git status`
+leaves the index alone and GIT_NO_LAZY_FETCH=1 so that a partial clone
+fetches nothing. Run `git fetch origin --prune` first.
 
 Exit status: 0 nothing to act on among merged and closed pull requests;
 1 a merged pull request is NOT_VERIFIED, a closed one is unresolved or a
@@ -34,14 +34,14 @@ import json
 import os
 import pathlib
 import subprocess
+import re
 import sys
-import tempfile
 
 ACKS = pathlib.Path(__file__).resolve().parent.parent / 'context' / 'audits' / 'CLOSED_UNMERGED.json'
 QUERY = ('.[] | {number, state, draft, merged_at, merge: .merge_commit_sha, head: .head.ref,'
          ' head_sha: .head.sha, base: .base.ref, base_sha: .base.sha}')
-FIELDS = {'number': int, 'state': str, 'draft': bool, 'merged_at': (str, type(None)), 'merge': (str, type(None)),
-          'head': str, 'head_sha': str, 'base': str, 'base_sha': str}
+FIELDS = {'number', 'state', 'draft', 'merged_at', 'merge', 'head', 'head_sha', 'base', 'base_sha'}
+SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
 
 
 class Failed(Exception):
@@ -49,7 +49,7 @@ class Failed(Exception):
 
 
 def run(*cmd, ok=(0,), env=None):
-    p = subprocess.run(cmd, capture_output=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS='0', **(env or {})))
+    p = subprocess.run(cmd, capture_output=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', **(env or {})))
     if p.returncode not in ok:
         raise Failed(f"{' '.join(cmd[:3])} exited {p.returncode}: {p.stderr.decode(errors='replace').strip()[:200]}")
     return p.returncode, p.stdout
@@ -78,29 +78,30 @@ def commit(rev):
     return out if code == 0 and out else None
 
 
-def merged_tree(ours, theirs):
-    """The tree of merging theirs into ours, or None when they have no common ancestor or the merge conflicts."""
-    code, base = git('merge-base', ours, theirs, ok=(0, 1))
-    if code:
-        return None
-    objects = os.path.join(git('rev-parse', '--path-format=absolute', '--git-common-dir')[1], 'objects')
-    with tempfile.TemporaryDirectory() as scratch:
-        code, out = git('merge-tree', '--write-tree', '--merge-base', base, ours, theirs, ok=(0, 1),
-                        env={'GIT_OBJECT_DIRECTORY': scratch, 'GIT_ALTERNATE_OBJECT_DIRECTORIES': objects})
-    return out.split('\n')[0] if code == 0 and out else None
+def replaced(a, b):
+    """What b replaces in a: {path: (mode and blob in a, mode and blob in b)}, renames not paired."""
+    _, out = run('git', 'diff-tree', '-r', '-z', '--raw', '--no-renames', '--no-abbrev', a, b)
+    parts = out.decode(errors='surrogateescape').split('\0')
+    found = {}
+    for meta, path in zip(parts[0::2], parts[1::2]):
+        old_mode, new_mode, old, new, _ = meta.lstrip(':').split(' ')
+        found[path] = ((old_mode, old), (new_mode, new))
+    return found
 
 
 def same_change(merge, head):
-    """Whether merge is what merging the pull request head into main gave: squash, merge commit, rebase or fast-forward."""
-    if is_ancestor(head, merge):
-        return True
+    """Whether merge replaces exactly what the pull request replaces: squash, merge commit, rebase or fast-forward."""
     before = [commit(merge + '^')]
     fork = git('merge-base', merge, head, ok=(0, 1))[1]
     if fork:
         count = int(git('rev-list', '--count', '--no-merges', fork + '..' + head)[1])
         if count > 1:
             before.append(commit(f'{merge}~{count}'))
-    return any(b and merged_tree(b, head) == tree(merge) for b in before)
+    for b in before:
+        base = b and git('merge-base', b, head, ok=(0, 1))[1]
+        if base and replaced(base, head) == replaced(b, merge):
+            return True
+    return False
 
 
 def list_prs():
@@ -117,15 +118,33 @@ def check_runs(sha):
 
 
 def validate(prs):
+    """Refuse a listing that is not what the GitHub API gives for pull requests."""
     if not isinstance(prs, list):
         raise Failed('the pull request list is not a list')
     seen = set()
     for p in prs:
-        if not isinstance(p, dict) or any(not isinstance(p.get(k), t) for k, t in FIELDS.items()):
+        ok = (isinstance(p, dict) and set(p) == FIELDS and type(p['number']) is int and p['number'] > 0
+              and p['state'] in ('open', 'closed') and type(p['draft']) is bool
+              and all(isinstance(p[k], str) and p[k] for k in ('head', 'base'))
+              and all(isinstance(p[k], str) and SHA.fullmatch(p[k]) for k in ('head_sha', 'base_sha'))
+              and (p['merge'] is None or isinstance(p['merge'], str) and SHA.fullmatch(p['merge']) is not None))
+        if ok and p['merged_at'] is not None:
+            ok = isinstance(p['merged_at'], str) and p['merged_at'] != '' and p['state'] == 'closed' and p['merge'] is not None
+        if not ok:
             raise Failed(f'malformed pull request record: {str(p)[:120]}')
         if p['number'] in seen:
             raise Failed(f"pull request #{p['number']} is listed twice")
         seen.add(p['number'])
+
+
+def load_records(text):
+    """The closure records, refusing a key that is written twice."""
+    def pairs(items):
+        keys = [k for k, _ in items]
+        if len(keys) != len(set(keys)):
+            raise Failed('CLOSED_UNMERGED.json has a key twice')
+        return dict(items)
+    return json.loads(text, object_pairs_hook=pairs)
 
 
 def closure(p, ack, verdict):
@@ -136,6 +155,8 @@ def closure(p, ack, verdict):
         return None, 'its record is malformed'
     if ack.get('head') != p['head_sha']:
         return None, 'its record is for another head commit'
+    if not isinstance(ack.get('note'), str) or not ack['note'].strip():
+        return None, 'its record has no note that says on what ground'
     if ('replaced_by' in ack) == ('abandoned' in ack):
         return None, 'its record must have exactly one of replaced_by and abandoned'
     if 'abandoned' in ack:
@@ -177,7 +198,7 @@ def audit(prs, acks, out=print, checks=None):
         elif not exists(head):
             why = f"head commit is not in this clone (git fetch origin pull/{p['number']}/head)"
         elif not same_change(merge, head):
-            why = 'the merge commit is not the merge of the head commit into main'
+            why = 'the merge commit does not replace exactly what the head commit replaces'
         verdict[p['number']] = 'NOT_VERIFIED: ' + why if why else 'MERGED_INTO_MAIN'
     closed = set()
     for p in prs:
@@ -233,7 +254,7 @@ def audit(prs, acks, out=print, checks=None):
         if prunable:
             out(f'  {path} is gone (git worktree prune)')
             continue
-        dirty = git('-C', path, 'status', '--porcelain')[1]
+        dirty = git('-C', path, 'status', '--porcelain', '--untracked-files=all')[1]
         if dirty:
             out(f'  {path} ({len(dirty.splitlines())} paths)')
     out('commits on origin/main that call themselves a revert (read them before a phase gate):')
@@ -246,7 +267,7 @@ def audit(prs, acks, out=print, checks=None):
 def main(prs=None, acks=None, out=print):
     try:
         if acks is None:
-            acks = json.loads(ACKS.read_text(encoding='utf-8')) if ACKS.exists() else {}
+            acks = load_records(ACKS.read_text(encoding='utf-8')) if ACKS.exists() else {}
         if prs is None:
             prs = list_prs()
             if not prs:

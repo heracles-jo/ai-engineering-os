@@ -17,7 +17,7 @@ spec.loader.exec_module(audit)
 
 ENV = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid', GIT_COMMITTER_NAME='t',
            GIT_COMMITTER_EMAIL='t@example.invalid', GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
-BLOCKS = ''.join(f'operation {i}:\n  response:\n    schema: Session\n  status: 200\n  tail {i}\n\n\n\n' for i in range(4))
+BLOCKS = 'top\n' + 'a\nb\nc\nd\noperation:\n  response:\n    schema: Session\n  status: 200\ne\nf\ng\nh\n' * 4
 
 
 class Case(unittest.TestCase):
@@ -129,6 +129,69 @@ class Case(unittest.TestCase):
         self.assertEqual(self.run_audit(), 0)
         self.assertIn('MERGED_INTO_MAIN', self.line('#4 '))
 
+    def test_merge_commit_that_discards_the_change(self):
+        head = self.branch('m2', 'main', 'b.txt', 'two\n')
+        self.commit('c.txt', 'elsewhere\n')
+        self.g('merge', '-q', '--no-ff', '-s', 'ours', '-m', 'merge m2, keeping ours', 'm2')
+        self.pr(26, 'm2', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#26 '))
+
+    def test_squash_that_carries_something_more(self):
+        head = self.branch('f16', 'main', 'b.txt', 'two\n')
+        self.g('merge', '-q', '--squash', 'f16')
+        pathlib.Path('extra.txt').write_text('not in the pull request\n')
+        self.g('add', 'extra.txt')
+        self.g('commit', '-q', '-m', 'f16 (squash) and more')
+        self.pr(28, 'f16', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#28 '))
+
+    def test_head_with_no_history_in_common(self):
+        self.g('checkout', '-q', '--orphan', 'alone')
+        head = self.commit('b.txt', 'two\n')
+        self.g('push', '-q', 'origin', 'alone')
+        self.g('checkout', '-q', 'main')
+        self.commit('b.txt', 'two\n')
+        self.pr(29, 'alone', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#29 '))
+
+    def test_rebase_merge_of_a_branch_that_merged_main(self):
+        self.g('checkout', '-q', '-b', 'r2', 'main')
+        first = self.commit('b.txt', 'two\n')
+        self.g('checkout', '-q', 'main')
+        self.commit('c.txt', 'elsewhere\n')
+        self.g('checkout', '-q', 'r2')
+        self.g('merge', '-q', '--no-ff', '-m', 'merge main', 'main')
+        head = self.commit('b.txt', 'three\n')
+        self.g('push', '-q', 'origin', 'r2')
+        self.g('checkout', '-q', 'main')
+        self.commit('e.txt', 'later\n')
+        self.g('cherry-pick', first, head)
+        self.pr(30, 'r2', head, self.push_main())
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn('MERGED_INTO_MAIN', self.line('#30 '))
+
+    def test_a_file_that_main_changed_in_between_is_not_verified(self):
+        self.commit('api.yaml', BLOCKS)
+        self.g('push', '-q', 'origin', 'main')
+        head = self.branch('h2', 'main', 'api.yaml', BLOCKS.replace('top', 'TOP'))
+        self.commit('api.yaml', BLOCKS + 'end\n')
+        self.pr(27, 'h2', head, self.squash('h2'))
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#27 '))
+
+    def test_a_merge_that_overwrote_what_main_changed_in_between(self):
+        self.commit('b.txt', 'one\n')
+        self.g('push', '-q', 'origin', 'main')
+        head = self.branch('h3', 'main', 'b.txt', 'two\n')
+        self.commit('b.txt', 'changed on main\n')
+        self.commit('b.txt', 'two\n')
+        self.pr(31, 'h3', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#31 '))
+
     def test_merge_commit_of_another_change(self):
         self.branch('f3', 'main', 'b.txt', 'two\n')
         other = self.branch('f4', 'main', 'd.txt', 'unmerged\n')
@@ -161,14 +224,14 @@ class Case(unittest.TestCase):
 
     def test_head_commit_missing(self):
         self.branch('f5', 'main', 'b.txt', 'two\n')
-        self.pr(8, 'f5', '0' * 40, self.squash('f5'))
+        self.pr(8, 'f5', 'a' * 40, self.squash('f5'))
         self.assertEqual(self.run_audit(), 1)
         self.assertIn('NOT_VERIFIED', self.line('#8 '))
 
     def test_merge_commit_missing(self):
         head = self.branch('f14', 'main', 'b.txt', 'two\n')
         self.squash('f14')
-        self.pr(23, 'f14', head, '1' * 40)
+        self.pr(23, 'f14', head, 'b' * 40)
         self.assertEqual(self.run_audit(), 1)
         self.assertIn('NOT_VERIFIED: merge commit is not in this clone', self.line('#23 '))
 
@@ -182,7 +245,7 @@ class Case(unittest.TestCase):
         head = self.branch('f7', 'main', 'b.txt', 'two\n')
         self.commit('c.txt', 'elsewhere\n')
         self.pr(10, 'f7', head, self.squash('f7'))
-        self.assertEqual(self.broken('merge-tree'), 2)
+        self.assertEqual(self.broken('diff-tree'), 2)
         self.assertNotIn('MERGED_INTO_MAIN', self.text())
 
     def test_run_refuses_a_non_zero_exit(self):
@@ -197,10 +260,21 @@ class Case(unittest.TestCase):
         self.pr(11, 'f8', head, merge)
         self.assertEqual(self.run_audit(), 2)
         self.assertNotIn('MERGED_INTO_MAIN', self.text())
-        self.prs = [{'number': 12, 'state': 'closed'}]
-        self.assertEqual(self.run_audit(), 2)
         self.prs = []
         self.assertEqual(self.run_audit([]), 2)
+        self.pr(12, 'f8', head, merge)
+        self.assertEqual(self.run_audit(), 0)
+        good = dict(self.prs[0])
+        for change in ({'number': True}, {'number': 0}, {'number': '12'}, {'state': 'merged'}, {'state': 'open'},
+                       {'draft': 0}, {'head_sha': 'origin/main'}, {'merge': 'origin/main'}, {'merge': None},
+                       {'base_sha': head[:12]}, {'merged_at': ''}, {'head': ''}, {'extra': 1},
+                       {'state': 'merged', 'merged_at': None, 'merge': None}):
+            self.prs = [dict(good, **change)]
+            self.assertEqual(self.run_audit(), 2, change)
+            self.assertNotIn('MERGED_INTO_MAIN', self.text(), change)
+        for missing in good:
+            self.prs = [{k: v for k, v in good.items() if k != missing}]
+            self.assertEqual(self.run_audit(), 2, missing)
 
     # open and closed pull requests
 
@@ -209,7 +283,7 @@ class Case(unittest.TestCase):
         self.pr(13, 'o1', head, state='open', draft=True)
         self.assertEqual(self.run_audit(), 0)
         self.assertTrue(self.line('#13 ').endswith('OPEN draft'))
-        self.assertEqual(self.run_audit({'13': {'head': head, 'abandoned': True}}), 1)
+        self.assertEqual(self.run_audit({'13': {'head': head, 'abandoned': True, 'note': 'x'}}), 1)
 
     def test_closed_unmerged_is_measured_from_its_own_base_and_must_be_recorded(self):
         below = self.branch('s1', 'main', 'b.txt', 'two\n')
@@ -221,46 +295,54 @@ class Case(unittest.TestCase):
         good = {'head': above, 'replaced_by': 1, 'note': 'x'}
         self.assertEqual(self.run_audit({'15': good}), 0)
         self.assertIn('CLOSED_REPLACED by #1 ', self.line('#15 '))
-        self.assertEqual(self.run_audit({'15': {'head': above, 'abandoned': True}}), 0)
+        self.assertEqual(self.run_audit({'15': {'head': above, 'abandoned': True, 'note': 'the owner, 2026-12-21'}}), 0)
         self.assertIn('CLOSED_ABANDONED', self.line('#15 '))
-        for ack in ({'replaced_by': 1},
-                    {'head': below, 'replaced_by': 1},
-                    {'head': above, 'replaced_by': 77},
-                    {'head': above, 'replaced_by': 15},
-                    {'head': above, 'replaced_by': True},
-                    {'head': above, 'replaced_by': '1'},
-                    {'head': above, 'replaced_by': 1.0},
-                    {'head': above, 'abandoned': 'false'},
-                    {'head': above, 'abandoned': 1},
-                    {'head': above, 'abandoned': True, 'replaced_by': 1},
-                    {'head': above},
-                    {'head': above, 'abandoned': True, 'extra': 1},
+        for ack in ({'replaced_by': 1, 'note': 'x'},
+                    {'head': below, 'replaced_by': 1, 'note': 'x'},
+                    {'head': above, 'replaced_by': 77, 'note': 'x'},
+                    {'head': above, 'replaced_by': 15, 'note': 'x'},
+                    {'head': above, 'replaced_by': True, 'note': 'x'},
+                    {'head': above, 'replaced_by': '1', 'note': 'x'},
+                    {'head': above, 'replaced_by': 1.0, 'note': 'x'},
+                    {'head': above, 'abandoned': 'false', 'note': 'x'},
+                    {'head': above, 'abandoned': 1, 'note': 'x'},
+                    {'head': above, 'abandoned': True, 'replaced_by': 1, 'note': 'x'},
+                    {'head': above, 'note': 'x'},
+                    {'head': above, 'abandoned': True, 'extra': 1, 'note': 'x'},
+                    {'head': above, 'replaced_by': 1},
+                    {'head': above, 'abandoned': True},
+                    {'head': above, 'abandoned': True, 'note': False},
+                    {'head': above, 'replaced_by': 1, 'note': '  '},
                     'abandoned'):
             self.assertEqual(self.run_audit({'15': ack}), 1, ack)
             self.assertIn('CLOSED_UNRESOLVED', self.line('#15 '), ack)
-        self.assertEqual(self.run_audit({'15': good, '1': {'head': below, 'abandoned': True}}), 1)
-        self.assertEqual(self.run_audit({'15': good, '99': {'head': above, 'abandoned': True}}), 1)
+        self.assertEqual(self.run_audit({'15': good, '1': {'head': below, 'abandoned': True, 'note': 'x'}}), 1)
+        self.assertEqual(self.run_audit({'15': good, '99': {'head': above, 'abandoned': True, 'note': 'x'}}), 1)
 
     def test_a_replacement_that_is_not_verified_does_not_count(self):
         closed = self.branch('s3', 'main', 'b.txt', 'two\n')
         other = self.branch('s4', 'main', 'g.txt', 'never merged\n')
         self.pr(1, 's4', other, self.g('rev-parse', 'origin/main'))
         self.pr(16, 's3', closed)
-        self.assertEqual(self.run_audit({'16': {'head': closed, 'replaced_by': 1}}), 1)
+        self.assertEqual(self.run_audit({'16': {'head': closed, 'replaced_by': 1, 'note': 'x'}}), 1)
         self.assertIn('NOT_VERIFIED', self.line('#1 '))
         self.assertIn('CLOSED_UNRESOLVED', self.line('#16 '))
 
     def test_closed_pull_request_whose_commits_are_missing(self):
-        self.pr(24, 'lost', '2' * 40)
+        self.pr(24, 'lost', 'c' * 40)
         self.assertEqual(self.run_audit(), 1)
         self.assertIn('CLOSED_UNRESOLVED (its commits are not in this clone)', self.line('#24 '))
 
     def test_a_broken_record_file_and_an_empty_listing_conclude_nothing(self):
         broken = self.root / 'records.json'
-        broken.write_text('{"19": ')
-        real, audit.ACKS = audit.ACKS, broken
+        real = audit.ACKS
+        audit.ACKS = broken
         try:
-            self.assertEqual(audit.main(self.prs, None, self.lines.append), 2)
+            for text in ('{"19": ', '{"19": {"abandoned": false, "abandoned": true}}', '{"19": {}, "19": {}}'):
+                broken.write_text(text)
+                self.assertEqual(audit.main(self.prs, None, self.lines.append), 2, text)
+            broken.write_text('{}')
+            self.assertEqual(audit.main(self.prs, None, self.lines.append), 0)
         finally:
             audit.ACKS = real
         real, audit.list_prs = audit.list_prs, lambda: []
@@ -316,6 +398,7 @@ class Case(unittest.TestCase):
         self.g('revert', '--no-edit', 'HEAD')
         self.g('push', '-q', 'origin', 'main')
         pathlib.Path('dirty.txt').write_text('x')
+        self.g('config', 'status.showUntrackedFiles', 'no')
         self.assertEqual(self.run_audit(), 0)
         self.assertIn('(1 paths)', self.text())
         self.assertIn('Revert "f12 (squash)"', self.text())
@@ -328,6 +411,13 @@ class Case(unittest.TestCase):
         self.assertIn(f'  {gone} is gone', self.text())
         self.assertEqual(self.broken('status'), 2)
 
+    def test_a_work_tree_whose_status_fails_concludes_nothing(self):
+        bad = self.root / 'bad'
+        self.g('worktree', 'add', '-q', str(bad), '-b', 'bad', 'main')
+        index = pathlib.Path(self.g('-C', str(bad), 'rev-parse', '--absolute-git-dir')) / 'index'
+        index.write_bytes(b'not an index')
+        self.assertEqual(self.run_audit(), 2)
+
     # what it reads and what it leaves behind
 
     def test_it_writes_nothing_and_takes_no_optional_lock(self):
@@ -338,11 +428,12 @@ class Case(unittest.TestCase):
         self.pr(25, 'f15', self.branch('f15', 'main~2', 'd.txt', 'unmerged\n'), merge)
 
         def state():
-            return self.g('count-objects', '-v'), self.g('for-each-ref'), self.g('status', '--porcelain')
+            seen = self.g('count-objects', '-v'), self.g('for-each-ref'), self.g('--no-optional-locks', 'status', '--porcelain')
+            return seen, sorted((str(f), f.stat().st_mtime_ns) for f in pathlib.Path('.git').rglob('*') if f.is_file())
         before, seen, real = state(), [], audit.subprocess.run
 
         def spy(cmd, **kw):
-            seen.append(kw['env'].get('GIT_OPTIONAL_LOCKS'))
+            seen.append((kw['env'].get('GIT_OPTIONAL_LOCKS'), kw['env'].get('GIT_NO_LAZY_FETCH')))
             return real(cmd, **kw)
         audit.subprocess.run = spy
         try:
@@ -351,7 +442,7 @@ class Case(unittest.TestCase):
             audit.subprocess.run = real
         self.assertIn('MERGED_INTO_MAIN', self.line('#20 '))
         self.assertIn('NOT_VERIFIED', self.line('#25 '))
-        self.assertEqual(set(seen), {'0'})
+        self.assertEqual(set(seen), {('0', '1')})
         self.assertEqual(before, state())
 
     def test_every_page_of_pull_requests_is_read(self):
