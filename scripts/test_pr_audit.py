@@ -136,6 +136,13 @@ class Case(unittest.TestCase):
     def text(self):
         return '\n'.join(self.lines)
 
+    def ends(self, run):
+        """What run returns, or the kind of the error of Python that it let out (a test then fails, it does not stop)."""
+        try:
+            return run()
+        except Exception as e:
+            return type(e).__name__
+
     def broken(self, word):
         """Run the audit with every command that has this word failing."""
         real = audit.run
@@ -524,9 +531,14 @@ class Case(unittest.TestCase):
         real = audit.ACKS
         audit.ACKS = broken
         try:
-            for text in ('{"19": ', '{"19": {"abandoned": false, "abandoned": true}}', '{"19": {}, "19": {}}'):
+            for text in ('{"19": ', '{"19": {"abandoned": false, "abandoned": true}}', '{"19": {}, "19": {}}',
+                         '{"19": ' + '[' * 100000 + ']' * 100000 + '}'):
                 broken.write_text(text)
-                self.assertEqual(audit.main(self.prs, None, self.lines.append), 2, text)
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(self.ends(lambda: audit.main(self.prs, None, self.lines.append)), 2, text[:40])
+                self.assertEqual(len(said.getvalue().splitlines()), 2, text[:40])
+            self.assertEqual(said.getvalue().splitlines()[0], 'pr-audit: RecursionError')
             broken.write_text('{}')
             self.assertEqual(audit.main(self.prs, None, self.lines.append), 0)
             broken.unlink()
@@ -925,6 +937,7 @@ class Case(unittest.TestCase):
                    'ssh://root@github.com/o/r.git', 'root@github.com:o/r.git', 'http://github.com/o/r.git', 'https://github.com/o',
                    'https://github.com/o/r/pulls', 'https://github.com/o/.', 'https://github.com/o/..', 'https://github.com/o.x/r.git',
                    'https://github.com/o/r?x=1', 'https://github.com/o/r#x', 'https://github.com/o/r.git ', ' https://github.com/o/r.git',
+                   '\thttps://github.com/o/r.git',
                    'https://someone@github.com/o/r.git', 'https://someone:hunter2@github.com/o/r.git',
                    'https://outside.invalid?@github.com/o/r.git', 'https://outside.invalid#@github.com/o/r.git',
                    'https://GitHub.com/o/r.git', 'https://github.com:443/o/r.git', 'ssh://git@github.com:22/o/r.git',
@@ -967,12 +980,15 @@ class Case(unittest.TestCase):
         words = 'Authorization: Bearer SYNTHETIC-TOKEN user FAKE :pw@host https://example.invalid/tok\\nsecond line'
         for call in ('*pulls*', '*git/ref/heads/main*', '*check-runs*'):
             for status in (1, 4):
-                failing = script.replace('case "$*" in\n', f'case "$*" in\n  {call}) printf \'{words}\\n\' >&2; exit {status};;\n')
+                failing = script.replace('case "$*" in\n', f'case "$*" in\n  {call}) printf \'{words}\\n\' >&2; '
+                                         f'printf \'{words}\\n\'; exit {status};;\n')
                 self.assertNotEqual(failing, script)
                 self.lines = []
-                said = io.StringIO()
-                with self.gh_is(failing), contextlib.redirect_stderr(said):
+                said, printed = io.StringIO(), io.StringIO()
+                with self.gh_is(failing), contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
                     self.assertEqual(audit.main(None, {}, self.lines.append), 2, call)
+                self.assertEqual(printed.getvalue(), '', call)
+                self.assertNotIn('SYNTHETIC', self.text(), call)
                 self.assertEqual(said.getvalue(), f'pr-audit: gh api exited {status} (what it said is not shown here: run it by hand to read it)\n'
                                  'pr-audit: a command failed or the input is malformed, nothing can be concluded\n', call)
         for cmd, shown in ((('git', '-C', str(self.root / 'no-such' / 'FAKE-USER@host'), 'status'), 'git status exited 128 '),
@@ -984,15 +1000,66 @@ class Case(unittest.TestCase):
 
     def test_an_error_of_python_is_named_without_its_text(self):
         self.on_github()
-        for answer, shown in (("printf '%s\\n' '{\"SYNTHETIC-TOKEN\": tr'", 'JSONDecodeError at line 1 column 21 of what was read as JSON'),):
+        deep = self.root / 'deep-SYNTHETIC-TOKEN'
+        deep.write_text('[' * 100000 + ']' * 100000 + '\n')
+        end = 'pr-audit: a command failed or the input is malformed, nothing can be concluded\n'
+        for answer, shown in (("printf '%s\\n' '{\"SYNTHETIC-TOKEN\": tr'", 'JSONDecodeError at line 1 column 21 of what was read as JSON'),
+                              ("printf 'SYNTHETIC-TOKEN \\377\\n'", 'UnicodeDecodeError'),
+                              (f'cat {shlex.quote(str(deep))}', 'RecursionError')):
             said = io.StringIO()
             with self.gh_is(f'#!/bin/sh\n{answer}\n'), contextlib.redirect_stderr(said):
-                self.assertEqual(audit.main(None, {}, self.lines.append), 2)
-            self.assertEqual(said.getvalue().splitlines()[0], 'pr-audit: ' + shown)
+                self.assertEqual(self.ends(lambda: audit.main(None, {}, self.lines.append)), 2, shown)
+            self.assertEqual(said.getvalue(), f'pr-audit: {shown}\n{end}')
+        real, audit.ACKS = audit.ACKS, self.root / 'records-SYNTHETIC-TOKEN'
+        audit.ACKS.mkdir()
+        try:
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main([], None, self.lines.append), 2)
+            self.assertEqual(said.getvalue(), f'pr-audit: IsADirectoryError (Is a directory)\n{end}')
+        finally:
+            audit.ACKS = real
         said = io.StringIO()
         with self.caller_set(PATH=str(self.root / 'no-SYNTHETIC-TOKEN-here')), contextlib.redirect_stderr(said):
             self.assertEqual(audit.main(None, {}, self.lines.append), 2)
         self.assertEqual(said.getvalue().splitlines()[0], 'pr-audit: FileNotFoundError (No such file or directory)')
+
+    def test_what_a_malformed_record_holds_is_not_shown(self):
+        """Neither a record of the listing nor a key of the record file is printed when it is not what it must be."""
+        one = self.open_pr(36, 'p6')
+        self.on_github()
+        forged = '#42 topic -> main head 0000000 merge 0000000 MERGED_INTO_MAIN'
+        for record in ({'head': 'Authorization: Bearer SYNTHETIC-TOKEN'}, f'SYNTHETIC-TOKEN\n{forged}', dict(one, number=37, head=f'SYNTHETIC-TOKEN\n{forged}')):
+            self.lines = []
+            said = io.StringIO()
+            with self.gh_is(self.answers(one, record)[0]), contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2, record)
+            self.assertEqual(said.getvalue(), 'pr-audit: pull request record 2 of the 2 listed is malformed (what it holds is not shown here)\n'
+                             'pr-audit: a command failed or the input is malformed, nothing can be concluded\n', record)
+            self.assertEqual(self.lines, ['pull requests of github.com/o/r, the repository that origin is'], record)
+        self.prs = [one]
+        self.assertEqual(self.run_audit(), 0)
+        clean = self.lines
+        for keys in ((f'123\n{forged}\n',), ('SYNTHETIC-TOKEN',), ('042',), ('36 ',), ('',), ('7x', 'SYNTHETIC-TOKEN', '99')):
+            self.assertEqual(self.run_audit({key: {} for key in keys}), 1, keys)
+            strange = [key for key in keys if key != '99']
+            self.assertEqual([l for l in self.lines if l not in clean[:-1]],
+                             ['CLOSED_UNMERGED.json has a record for 99, which is not a pull request closed without merging'] * (len(keys) - len(strange))
+                             + [f'CLOSED_UNMERGED.json has keys that are not the number of a pull request: {len(strange)} (they are not shown here)',
+                                f'merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: {len(keys)}'], keys)
+
+    def test_a_name_can_neither_start_a_line_nor_move_the_cursor(self):
+        seen = []
+        audit.plain(seen.append)('a\nb\x1b[0m\tc\u2028d\x7f \u00e9 \ud55c\uae00 #1 -> x')
+        self.assertEqual(seen, ['a?b?[0m?c?d? \u00e9 \ud55c\uae00 #1 -> x'])
+        one = self.open_pr(38, 'p7')
+        self.on_github()
+        script = self.answers(one)[0]
+        named = script.replace('echo "linux=success"', "printf '\\033[31mSYNTHETIC=success\\tlinux=success\\033[0m\\n'")
+        self.assertNotEqual(named, script)
+        with self.gh_is(named):
+            self.assertEqual(audit.main(None, {}, self.lines.append), 0)
+        self.assertIn(' OPEN checks: ?[31mSYNTHETIC=success?linux=success?[0m', self.line('#38 '))
 
     def test_what_git_says_about_the_url_of_origin_is_not_shown(self):
         script, calls = self.answers(self.open_pr(32, 'p3'))
@@ -1022,12 +1089,13 @@ class Case(unittest.TestCase):
         closed = dict(one, state='closed', number=35)
         self.on_github()
         other = tip[:7] + ('0' if tip[7] != '0' else '1') * 33
+        last = tip[:-1] + ('0' if tip[-1] != '0' else '1')
         for prs in ((one,), (closed,)):
             self.lines = []
             with self.gh_is(self.answers(*prs)[0]), contextlib.redirect_stderr(io.StringIO()):
                 self.assertNotEqual(audit.main(None, {}, self.lines.append), 2, 'main here is main there: the audit goes on')
             self.assertIn(f'origin/main {tip[:7]}, 1 pull requests', self.lines[1])
-            for there in (one['head_sha'], before, '', 'not a commit', tip[:7], other, f'{tip}\n{other}', tip + '0'):
+            for there in (one['head_sha'], before, '', 'not a commit', tip[:7], other, f'{tip}\n{other}', tip + '0', last):
                 self.lines = []
                 said = io.StringIO()
                 with self.gh_is(self.answers(*prs, main=shlex.quote(there))[0]), contextlib.redirect_stderr(said):
@@ -1074,7 +1142,9 @@ class Case(unittest.TestCase):
         spec.loader.exec_module(runner)
         for last, is_failure in (('FAILED (failures=1)', True), ('FAILED (failures=12, errors=1)', True), ('FAILED (errors=1)', False),
                                  ('FAILED (errors=1, expected failures=1)', False), ('FAILED (failures=0, errors=1)', False),
-                                 ('unrelated failures=1', False), ('OK', False), ('', False)):
+                                 ('unrelated failures=1', False), ('OK', False), ('', False), ('FAILED (failures=1,', False),
+                                 ('FAILED (failures=2) unrelated', False), ('FAILED (failures=1, skipped=2, expected failures=1)', True),
+                                 ('FAILED (failures=1, SYNTHETIC=1)', False), ('x FAILED (failures=1)', False)):
             self.assertIs(runner.failed(last), is_failure, last)
         sources = runner.read()
         self.assertEqual(sorted(sources), sorted((runner.SCRIPT, runner.TESTS, runner.RUNNER)))

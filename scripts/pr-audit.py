@@ -34,9 +34,13 @@ ssh://git@github.com/OWNER/NAME: a url with a user or a password before the
 host, a port, a query, another spelling of the host or white space is
 refused, and so is an origin that is not on github.com. The url is never
 printed, and neither is what a failing command said, nor the text of an
-error of Python: only the program, its subcommand and its exit status are
-(what git or gh says can hold a url, a token or anything else that was not
-meant for a log). refs/remotes/origin/main must be the commit
+error of Python (its kind is named; for JSON its line and column, for an
+error of the operating system the words of the system without the path),
+nor a record of the listing or a key of the record file that is not what it
+must be: only the program, its subcommand and its exit status are (what git
+or gh says can hold a url, a token or anything else that was not meant for a
+log). A character that is not printable in a name that git or GitHub gives
+(a check run, a path, the title of a commit) is printed as "?". refs/remotes/origin/main must be the commit
 that main of that repository is when the audit asks GitHub: when it is not
 (no fetch since main moved, or origin was pointed at another repository after
 the last fetch) nothing is concluded.
@@ -87,6 +91,7 @@ OWNER, REPO = r'([A-Za-z0-9-]+)', r'([A-Za-z0-9_.-]+?)'
 ORIGIN = re.compile(rf'(?:https://{H}/|ssh://git@{H}/|git@{H}:){OWNER}/{REPO}(?:\.git)?/?')
 FORMS = f'https://{HOST}/OWNER/NAME, git@{HOST}:OWNER/NAME or ssh://git@{HOST}/OWNER/NAME'
 PLAIN = re.compile(r'[a-z][a-z-]*')
+NUMBER = re.compile(r'[1-9][0-9]*')
 KEPT = ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM')
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
 FILTERS = r'^filter\..*\.[^.]+$'
@@ -222,7 +227,7 @@ def validate(prs):
     if not isinstance(prs, list):
         raise Failed('the pull request list is not a list')
     seen = set()
-    for p in prs:
+    for place, p in enumerate(prs, 1):
         ok = (isinstance(p, dict) and set(p) == FIELDS and type(p['number']) is int and p['number'] > 0
               and p['state'] in ('open', 'closed') and type(p['draft']) is bool
               and all(isinstance(p[k], str) and NAME.fullmatch(p[k]) for k in ('head', 'base'))
@@ -232,7 +237,8 @@ def validate(prs):
             ok = (when(p['merged_at'])
                   and p['state'] == 'closed' and p['merge'] is not None and not p['draft'])
         if not ok:
-            raise Failed(f'malformed pull request record: {str(p)[:120].rstrip()}')
+            # What the record holds is not printed: it is whatever the answer held, and it is not a sentence of this script.
+            raise Failed(f'pull request record {place} of the {len(prs)} listed is malformed (what it holds is not shown here)')
         if p['number'] in seen:
             raise Failed(f"pull request #{p['number']} is listed twice")
         seen.add(p['number'])
@@ -332,9 +338,13 @@ def audit(prs, acks, out=print, checks=None, there=None):
             line += f'{became} ({detail})' if became else f'CLOSED_UNRESOLVED ({detail}): {why}'
             problems += became is None
         out(line)
-    for key in sorted(set(acks) - closed):
+    numbers = {key for key in acks if isinstance(key, str) and NUMBER.fullmatch(key)}
+    for key in sorted(numbers - closed):
         out(f'CLOSED_UNMERGED.json has a record for {key}, which is not a pull request closed without merging')
         problems += 1
+    if len(acks) > len(numbers):  # a key is printed only when it is a number: any other could be written to look like a line of this audit
+        out(f'CLOSED_UNMERGED.json has keys that are not the number of a pull request: {len(acks) - len(numbers)} (they are not shown here)')
+        problems += len(acks) - len(numbers)
     heads = {}
     for p in prs:
         heads.setdefault(p['head'], set()).add(p['head_sha'])
@@ -381,8 +391,15 @@ def audit(prs, acks, out=print, checks=None, there=None):
     return 1 if problems else 0
 
 
+def plain(out):
+    """out, for one line in which every character that is not printable is shown as "?": a name that git or GitHub
+    gives (a check run, a path, the title of a commit) can then neither start a line of its own nor move the cursor."""
+    return lambda line: out(''.join(c if c.isprintable() else '?' for c in line))
+
+
 def main(prs=None, acks=None, out=print):
     """Audit what `gh` lists, or the given list (the tests give one; an empty one is then allowed)."""
+    out = plain(out)
     try:
         if acks is None:
             acks = load_records(ACKS.read_text(encoding='utf-8')) if ACKS.exists() else {}
@@ -394,7 +411,8 @@ def main(prs=None, acks=None, out=print):
             out(f'pull requests of {HOST}/{repo}, the repository that origin is')
             return audit(prs, acks, out, lambda sha: check_runs(repo, sha), main_now(repo))
         return audit(prs, acks, out)
-    except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
+    # OSError: a program that is not installed, a record file that cannot be read. RecursionError: JSON nested too deep.
+    except (Failed, ValueError, OSError, RecursionError) as e:
         # Only sentences of this script are printed: the text of another error can repeat what a file or a command held.
         said = str(e) if isinstance(e, Failed) else type(e).__name__ + (
             f' at line {e.lineno} column {e.colno} of what was read as JSON' if isinstance(e, json.JSONDecodeError)

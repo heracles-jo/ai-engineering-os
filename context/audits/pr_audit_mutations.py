@@ -35,13 +35,13 @@ def last_line(r):
     return lines[-1] if lines else f'no output (exit status {r.returncode})'
 
 
-FAILED = re.compile(r'FAILED \(failures=[1-9][0-9]*[,)]')
+FAILED = re.compile(r'FAILED \(failures=[1-9][0-9]*(, (errors|skipped|expected failures|unexpected successes)=[0-9]+)*\)')
 
 
 def failed(last):
     """Whether the last line of unittest says that an assertion failed: errors alone, expected failures and other
-    words that hold "failures=" do not count."""
-    return bool(FAILED.match(last))
+    words that hold "failures=" do not count, and the line must be the whole summary that unittest writes."""
+    return bool(FAILED.fullmatch(last))
 
 
 def read():
@@ -71,6 +71,15 @@ MUTATIONS = {
     'take .git for a part of the name in the ssh forms': ("(?:\\.git)?/?')", "/?')"),
     'compare main with the base of the first pull request': ("    if there is not None and there != tip:\n", "    if there is not None and there != (prs[0]['base_sha'] if prs else tip):\n"),
     'compare main only when a pull request is open': ("    if there is not None and there != tip:\n", "    if there is not None and there != tip and any(p['state'] == 'open' for p in prs):\n"),
+    'show what a malformed record holds': ("is malformed (what it holds is not shown here)')", "is malformed: ' + str(p)[:120])"),
+    'print a key of the record file that is not a number': ("    numbers = {key for key in acks if isinstance(key, str) and NUMBER.fullmatch(key)}", "    numbers = set(acks)"),
+    'take a number with a zero in front for a key': ("NUMBER = re.compile(r'[1-9][0-9]*')", "NUMBER = re.compile(r'[0-9]+')"),
+    'take a key that starts with a number': ("isinstance(key, str) and NUMBER.fullmatch(key)}", "isinstance(key, str) and NUMBER.match(key)}"),
+    'do not count the keys that are not numbers': ("        problems += len(acks) - len(numbers)\n", ""),
+    'print a character that is not printable': ("c if c.isprintable() else '?' for c in line", "c for c in line"),
+    'print what the audit says as it is given': ("    out = plain(out)\n", ""),
+    'let JSON nested too deep end the audit with a traceback': ("    except (Failed, ValueError, OSError, RecursionError) as e:", "    except (Failed, ValueError, OSError) as e:"),
+    'show the path of an error of the operating system': ("else f' ({e.strerror})' if isinstance(e, OSError) and e.strerror else '')", "else f' ({e})' if isinstance(e, OSError) and e.strerror else '')"),
     'show the text of an error of Python': ("        said = str(e) if isinstance(e, Failed) else type(e).__name__ + (", "        said = str(e) if True else type(e).__name__ + ("),
     'take the commit of another field for main of the repository': ("'git/ref/heads/main', '.object.sha')", "'git/ref/heads/main', '.sha')"),
     'take the base of a pull request for its head': ("head_sha: .head.sha, base: .base.ref", "head_sha: .base.sha, base: .base.ref"),
@@ -197,7 +206,8 @@ RUNNER_MUTATIONS = {
     'runner: leave the input of the caller open to the tests': ('stdin=' 'subprocess.DEVNULL, ', ''),
     'runner: stop when a test run says nothing': ('lines[-1] if ' 'lines else', 'lines[-1] if True else'),
     'runner: take the first thing the tests said': ('return lines[-1] ' 'if lines', 'return lines[0] if lines'),
-    'runner: take any mention of failures for a failed assertion': ('return bool(' 'FAILED.match(last))', "return 'failures=' in last"),
+    'runner: take any mention of failures for a failed assertion': ('return bool(' 'FAILED.fullmatch(last))', "return 'failures=' in last"),
+    'runner: take the start of a line for the summary': ('return bool(' 'FAILED.fullmatch(last))', 'return bool(FAILED.match(last))'),
     'runner: do not run the mutations of the runner': ('for name, change in ' 'RUNNER_MUTATIONS.items()])', 'for name, change in {}.items()])'),
     'runner: run a mutation that does not apply': ('if sources[target].count(old) ' '!= 1:', 'if False:'),
     'runner: run the tests on the unchanged files': ('text.replace(old, new) ' 'if file == target else text', 'text'),
