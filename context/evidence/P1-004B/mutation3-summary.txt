@@ -1,0 +1,64 @@
+baseline | exit 0 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+baseline | exit 0 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+baseline | exit 0 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+baseline | exit 0 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+baseline | exit 0 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass ./internal/telemetry/
+M7-from-loadstate | 옛 key의 위치를 LoadState의 결과에서 얻음(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-nothing-removed | --replace가 옛 key와 인증서를 지우지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestEnroll, TestKeyStorage, TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-key-kept | --replace가 옛 인증서만 지우고 key는 둠 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestEnroll, TestKeyStorage, TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-certificate-kept | --replace가 옛 key만 지우고 인증서는 둠 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestEnroll, TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-removed-when-refused | 새 등록이 거절돼도 옛 key와 인증서를 지움 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-storage-unchecked | recordedKey: key 보관 위치의 꼴을 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestReplacingAnEnrollmentThatCannotBeLoaded
+M7-keyid-unchecked | recordedKey: key id의 꼴을 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+    실패한 test: TestReplacingAnEnrollmentThatCannotBeLoaded
+M4-pack-without-index | readable: index 없는 pack을 보지 않음(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit, TestIsCommitInAQuarantineThatCannotBeRead
+M4-index-without-pack | readable: pack 없는 index를 보지 않음(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-pairs-unchecked | readable: 짝을 보지 않음(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit, TestIsCommitInAQuarantineThatCannotBeRead
+P4-any-name | isCommit: id가 온전한 객체 id인지 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+    실패한 test: TestIsCommit
+P4-quarantine-unread | readable: quarantine의 pack은 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+    실패한 test: TestIsCommitInAQuarantineThatCannotBeRead
+M6-runbook-other-command | runbook의 만드는 명령이 test가 실행하는 것과 다름 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+M6-no-branch | 만드는 명령에서 `--initial-branch=main` 빼기(runbook과 test 둘 다) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+M6-no-umask | 만드는 명령에서 `umask 077` 빼기(둘 다) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+M6-users-config | 만드는 명령이 사용자의 git 설정을 읽음(환경 변수 둘 빼기, 둘 다) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+M6-not-bare | 만드는 명령에서 `--bare` 빼기(둘 다) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+L13-by-the-report | 실패 줄을 마지막으로 닿은 보고와 견줌(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+L13-never-forgotten | 실패가 끝나도 남긴 것을 잊지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+L13-every-look | 실패 줄을 look마다 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport, TestAFetchThatFailsIsTriedAgain
+L13-cause-not-compared | 원인을 견주지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+L13-revision-not-compared | revision을 견주지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+L13-rule-not-compared | rule을 견주지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+    실패한 test: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+L11-values-not-found | 읽는 test: 값으로 쓰인 log 함수를 찾지 않음(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+L11-a-method-value-in-the-code | gateway의 `open session` 줄: `say := log.Error` 뒤에 `say(…, "why", err)` | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+L11-a-logger-method-handed-on | gateway의 `open session` 줄: `log.Error`를 다른 함수에 넘김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+L11-row-without-marks | runbook 표에 따옴표 없는 행 `| fs.gone | example | example |` 더하기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+    실패한 test: TestTheRunbookNamesEveryClass
+L11-rows-passed-over | 표의 test: code로 적지 않은 행을 지나침(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+    실패한 test: TestTheRunbooksTableIsReadWhole
+L11-row-without-marks-and-passed-over | 위 둘을 함께: 따옴표 없는 행을 더하고 test가 지나침 | SURVIVED | exit 0 | go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass ./internal/telemetry/

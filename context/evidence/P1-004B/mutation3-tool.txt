@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Mutation runs for the third round of P1-004B review fixes.
+
+Each mutant removes one protection in a copy of the tree (work6/, made from
+src6/ = git archive of the fix commit), runs the tests named for it and
+writes what happened. Nothing here touches the git worktree.
+
+usage: mutate4.py <out file> [name ...]
+"""
+import os, re, shutil, subprocess, sys, time
+
+B = '<scratch>'
+SRC, WORK = os.path.join(B, 'src6'), os.path.join(B, 'work6')
+
+RUNBOOK = 'docs/runbooks/RECOVERY.md'
+STORE = 'internal/configrepo/store.go'
+SYNC = 'internal/worker/configsync/sync.go'
+SPEC = 'internal/configspec/spectest/runbook.go'
+ENROLL = 'internal/worker/enroll.go'
+STATE = 'internal/worker/state.go'
+READ = 'internal/telemetry/logcalls_test.go'
+TABLE = 'internal/telemetry/class_test.go'
+GW = 'internal/gateway/server.go'
+
+REPLACE = ['-run', 'TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$', './internal/worker/']
+UNREADABLE = ['-run', 'TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit', './internal/configrepo/']
+NOREPO = ['-run', 'TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays', './internal/configrepo/']
+LOGGED = ['-run', 'TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack', './internal/worker/configsync/']
+READING = ['-run', 'TestNoLogCallCarriesAnError', './internal/telemetry/']
+CLASSES = ['-run', 'TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole', './internal/telemetry/']
+
+MAKE = '(umask 077 && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init --bare --initial-branch=main repos/<tenant>/<scope>.git)'
+OLDKEY = '\tif oldKeyID != "" && oldKeyID != keyID {\n\t\tif old, err := openKeyStore(oldStorage, o.StateDir); err == nil {\n\t\t\t_ = old.Delete(oldKeyID)\n\t\t}\n\t\tif oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {\n\t\t\t_ = os.Remove(oldCert)\n\t\t}\n\t}\n'
+RECORDED = 'if json.Unmarshal(raw, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {'
+NOINDEX = '\t\tfor name := range packs {\n\t\t\tif !indexes[name] {\n\t\t\t\treturn fmt.Errorf("the pack %s has no index", name)\n\t\t\t}\n\t\t}\n'
+NOPACK = '\t\tfor name := range indexes {\n\t\t\tif !packs[name] {\n\t\t\t\treturn fmt.Errorf("the index %s has no pack", name)\n\t\t\t}\n\t\t}\n'
+REFUSED = '\tif err != nil {\n\t\t_ = store.Delete(keyID)\n\t\treturn State{}, err\n\t}\n\n\tstate := State{'
+
+# name: (what is removed, [(file, old, new)], [go test arguments, ...])
+M = {
+ # --- M-7: --replace over a worker.json that LoadState refuses
+ 'M7-from-loadstate': ('옛 key의 위치를 LoadState의 결과에서 얻음(고치기 전의 동작)', [
+     (ENROLL, '\t_, err := LoadState(o.StateDir)\n', '\tprevious, err := LoadState(o.StateDir)\n'),
+     (ENROLL, 'oldStorage, oldKeyID := recordedKey(o.StateDir)', 'oldStorage, oldKeyID := previous.KeyStorage, previous.KeyID')], [REPLACE]),
+ 'M7-nothing-removed': ('--replace가 옛 key와 인증서를 지우지 않음', [(ENROLL, 'if oldKeyID != "" && oldKeyID != keyID {', 'if false {')], [REPLACE]),
+ 'M7-key-kept': ('--replace가 옛 인증서만 지우고 key는 둠', [(ENROLL, OLDKEY, OLDKEY.replace('\t\tif old, err := openKeyStore(oldStorage, o.StateDir); err == nil {\n\t\t\t_ = old.Delete(oldKeyID)\n\t\t}\n', '\t\t_ = oldStorage\n'))], [REPLACE]),
+ 'M7-certificate-kept': ('--replace가 옛 key만 지우고 인증서는 둠', [(ENROLL, OLDKEY, OLDKEY.replace('\t\tif oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {\n\t\t\t_ = os.Remove(oldCert)\n\t\t}\n', ''))], [REPLACE]),
+ 'M7-removed-when-refused': ('새 등록이 거절돼도 옛 key와 인증서를 지움', [(ENROLL, REFUSED, REFUSED.replace('\t\t_ = store.Delete(keyID)\n\t\treturn State{}, err\n', '\t\t_ = store.Delete(keyID)\n\t\tif old, openErr := openKeyStore(oldStorage, o.StateDir); openErr == nil {\n\t\t\t_ = old.Delete(oldKeyID)\n\t\t}\n\t\tif oldCert, pathErr := certPath(o.StateDir, oldKeyID); pathErr == nil {\n\t\t\t_ = os.Remove(oldCert)\n\t\t}\n\t\treturn State{}, err\n'))], [REPLACE]),
+ 'M7-storage-unchecked': ('recordedKey: key 보관 위치의 꼴을 보지 않음', [(STATE, RECORDED, 'if json.Unmarshal(raw, &s) != nil || !keyIDPattern.MatchString(s.KeyID) {')], [REPLACE]),
+ 'M7-keyid-unchecked': ('recordedKey: key id의 꼴을 보지 않음', [(STATE, RECORDED, 'if json.Unmarshal(raw, &s) != nil || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {')], [REPLACE]),
+ # --- M-4: a pack and its index are a pair
+ 'M4-pack-without-index': ('readable: index 없는 pack을 보지 않음(고치기 전의 동작)', [(STORE, NOINDEX, '')], [UNREADABLE]),
+ 'M4-index-without-pack': ('readable: pack 없는 index를 보지 않음(고치기 전의 동작)', [(STORE, NOPACK, '')], [UNREADABLE]),
+ 'M4-pairs-unchecked': ('readable: 짝을 보지 않음(고치기 전의 동작)', [(STORE, NOINDEX, ''), (STORE, NOPACK, '')], [UNREADABLE]),
+ # --- P-4: the two branches of isCommit that had no test
+ 'P4-any-name': ('isCommit: id가 온전한 객체 id인지 보지 않음', [(STORE, '\tif !fullObjectID.MatchString(id) {\n\t\treturn false, nil\n\t}\n', '\t_ = fullObjectID\n')], [UNREADABLE]),
+ 'P4-quarantine-unread': ('readable: quarantine의 pack은 보지 않음', [(STORE, '\tif v.quarantine != "" {\n\t\tdirs = append(dirs, v.quarantine)\n\t}\n\tfor _, dir := range dirs {\n\t\tentries, err', '\tfor _, dir := range dirs {\n\t\tentries, err')], [UNREADABLE]),
+ # --- M-6: a scope without a repository
+ 'M6-runbook-other-command': ('runbook의 만드는 명령이 test가 실행하는 것과 다름', [(RUNBOOK, '`' + MAKE + '`', '`' + MAKE.replace(' --initial-branch=main', '') + '`')], [NOREPO]),
+ 'M6-no-branch': ('만드는 명령에서 `--initial-branch=main` 빼기(runbook과 test 둘 다)', [(RUNBOOK, '`' + MAKE + '`', '`' + MAKE.replace(' --initial-branch=main', '') + '`'), (SPEC, MAKE, MAKE.replace(' --initial-branch=main', ''))], [NOREPO]),
+ 'M6-no-umask': ('만드는 명령에서 `umask 077` 빼기(둘 다)', [(RUNBOOK, '`' + MAKE + '`', '`' + MAKE.replace('umask 077 && ', '') + '`'), (SPEC, MAKE, MAKE.replace('umask 077 && ', ''))], [NOREPO]),
+ 'M6-users-config': ('만드는 명령이 사용자의 git 설정을 읽음(환경 변수 둘 빼기, 둘 다)', [(RUNBOOK, '`' + MAKE + '`', '`' + MAKE.replace('GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null ', '') + '`'), (SPEC, MAKE, MAKE.replace('GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null ', ''))], [NOREPO]),
+ 'M6-not-bare': ('만드는 명령에서 `--bare` 빼기(둘 다)', [(RUNBOOK, '`' + MAKE + '`', '`' + MAKE.replace(' --bare', '') + '`'), (SPEC, MAKE, MAKE.replace(' --bare', ''))], [NOREPO]),
+ # --- L-13: the line of a failure and the report of it
+ 'L13-by-the-report': ('실패 줄을 마지막으로 닿은 보고와 견줌(고치기 전의 동작)', [(SYNC, '\tif s.logged[scopeID] == now {', '\tif last, ok := s.sent[scopeID]; ok && last.Failed && s.logged[scopeID] == now {')], [LOGGED]),
+ 'L13-never-forgotten': ('실패가 끝나도 남긴 것을 잊지 않음', [(SYNC, '\t\tdelete(s.logged, sc.ID)\n', '')], [LOGGED]),
+ 'L13-every-look': ('실패 줄을 look마다 남김', [(SYNC, '\tif s.logged[scopeID] == now {', '\tif false {')], [LOGGED]),
+ 'L13-cause-not-compared': ('원인을 견주지 않음', [(SYNC, 'now := failure{revision: head.ID, rule: rule, cause: cause}', 'now := failure{revision: head.ID, rule: rule}')], [LOGGED]),
+ 'L13-revision-not-compared': ('revision을 견주지 않음', [(SYNC, 'now := failure{revision: head.ID, rule: rule, cause: cause}', 'now := failure{rule: rule, cause: cause}')], [LOGGED]),
+ 'L13-rule-not-compared': ('rule을 견주지 않음', [(SYNC, 'now := failure{revision: head.ID, rule: rule, cause: cause}', 'now := failure{revision: head.ID, cause: cause}')], [LOGGED]),
+ # --- L-11 (a), P-2: a function of the log used as a value
+ 'L11-values-not-found': ('읽는 test: 값으로 쓰인 log 함수를 찾지 않음(고치기 전의 동작)', [(READ, '\t\t\t\t\tvalues = append(values, fset.Position(id.Pos()))\n', '')], [READING]),
+ 'L11-a-method-value-in-the-code': ('gateway의 `open session` 줄: `say := log.Error` 뒤에 `say(…, "why", err)`', [(GW, '\t\tlog.Error("open session", "errorClass", telemetry.Class(err))', '\t\tsay := log.Error\n\t\tsay("open session", "errorClass", telemetry.Class(err), "why", err)')], [READING]),
+ 'L11-a-logger-method-handed-on': ('gateway의 `open session` 줄: `log.Error`를 다른 함수에 넘김', [(GW, '\t\tlog.Error("open session", "errorClass", telemetry.Class(err))', '\t\tfunc(say func(string, ...any)) { say("open session", "errorClass", telemetry.Class(err), "why", err) }(log.Error)')], [READING]),
+ # --- L-11 (b): the rows of the runbook's table
+ 'L11-row-without-marks': ('runbook 표에 따옴표 없는 행 `| fs.gone | example | example |` 더하기', [(RUNBOOK, '| `fs.other` |', '| fs.gone | example | example |\n| `fs.other` |')], [CLASSES]),
+ 'L11-rows-passed-over': ('표의 test: code로 적지 않은 행을 지나침(고치기 전의 동작)', [(TABLE, '\t\t\treturn nil, fmt.Errorf("the runbook\'s table has a row whose first cell is not one class written as code: %s", line)', '\t\t\tcontinue')], [CLASSES]),
+ 'L11-row-without-marks-and-passed-over': ('위 둘을 함께: 따옴표 없는 행을 더하고 test가 지나침', [(RUNBOOK, '| `fs.other` |', '| fs.gone | example | example |\n| `fs.other` |'), (TABLE, '\t\t\treturn nil, fmt.Errorf("the runbook\'s table has a row whose first cell is not one class written as code: %s", line)', '\t\t\tcontinue')], [['-run', 'TestTheRunbookNamesEveryClass', './internal/telemetry/']]),
+}
+
+
+def restore():
+    for _, reps, _ in M.values():
+        for f, _, _ in reps:
+            shutil.copy2(os.path.join(SRC, f), os.path.join(WORK, f))
+
+
+def run(args):
+    cmd = ['mise', 'exec', '--', 'go', 'test', '-count=1', '-p', '1'] + args
+    t = time.time()
+    p = subprocess.run(cmd, cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return ' '.join(cmd), p.returncode, p.stdout, time.time() - t
+
+
+def main():
+    out = open(sys.argv[1], 'a', encoding='utf-8')
+    names = sys.argv[2:] or ['baseline'] + list(M)
+    for name in names:
+        restore()
+        if name == 'baseline':
+            seen = []
+            for _, _, sets in M.values():
+                for args in sets:
+                    if args not in seen:
+                        seen.append(args)
+            for args in seen:
+                cmd, code, text, took = run(args)
+                out.write('=== baseline (변형 없음)\n$ %s\nexit %d (%.0fs)\n%s\n' % (cmd, code, took, text))
+                print('baseline', code, ' '.join(args), flush=True)
+            out.flush()
+            continue
+        what, reps, sets = M[name]
+        for f, a, b in reps:
+            p = os.path.join(WORK, f)
+            s = open(p, encoding='utf-8').read()
+            assert s.count(a) == 1, (name, f, a, s.count(a))
+            open(p, 'w', encoding='utf-8').write(s.replace(a, b))
+        for args in sets:
+            cmd, code, text, took = run(args)
+            failed = sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+            built = '[build failed]' not in text and '[setup failed]' not in text
+            if code != 0 and failed and built:
+                verdict = 'KILLED'
+            elif code == 0:
+                verdict = 'SURVIVED'
+            elif not built:
+                verdict = 'DOES-NOT-BUILD'
+            else:
+                verdict = 'NOT-RUN (the run broke)'
+            out.write('=== %s: %s\nfiles: %s\n$ %s\nexit %d (%.0fs)\nverdict: %s\nfailed: %s\n%s\n' % (
+                name, what, ', '.join(sorted({f for f, _, _ in reps})), cmd, code, took, verdict, ' '.join(failed), text))
+            out.flush()
+            print('%-40s %-14s %s' % (name, verdict.split()[0], ' '.join(t for t in failed if '/' not in t)), flush=True)
+    restore()
+    out.close()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--list':
+        for k, v in M.items():
+            print(k, '|', v[0])
+        print('mutants', len(M))
+    else:
+        main()
