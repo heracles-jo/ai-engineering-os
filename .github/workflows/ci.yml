@@ -65,6 +65,7 @@ jobs:
             echo "MISE_CEILING_PATHS=$above"
             echo "GOPATH=$base/go"
             echo "GOCACHE=$base/go-build"
+            echo "PLAYWRIGHT_BROWSERS_PATH=$base/playwright"
             echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
           } >> "$GITHUB_ENV"
       # A hosted runner's machine went away with the job. Here a test
@@ -90,6 +91,10 @@ jobs:
           cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make check
       - run: make test-integration
+      # The console in a real browser, against the real binaries (ADR-021).
+      - name: browser for the end-to-end test
+        run: cd web && pnpm exec playwright install --with-deps chromium
+      - run: make test-e2e
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking

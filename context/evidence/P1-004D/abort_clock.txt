@@ -1,0 +1,2 @@
+before jump: signal aborted = false , setTimeout fired = false
+after a 31 s jump: signal aborted = true , setTimeout fired = true

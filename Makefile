@@ -15,8 +15,12 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/interna
 
 export NEXT_TELEMETRY_DISABLED := 1
 
+# One target at a time, in the order written: `check` builds the console
+# before the binaries that embed it, and a parallel make would not.
+.NOTPARALLEL:
+
 .PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
-	web-install web-lint web-build web-check docs-check \
+	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean
 
 fmt:
@@ -50,10 +54,27 @@ web-install:
 web-lint:
 	cd web && $(PNPM) lint
 
+web-test:
+	cd web && $(PNPM) test
+
 web-build:
 	cd web && $(PNPM) build
 
-web-check: web-install web-lint web-build
+# The console goes into the binary (D26, ADR-021): the static export
+# (web/out) is copied to where internal/webui embeds it. The placeholder
+# stays, so that a checkout without a build still compiles.
+WEB_DIST := internal/webui/dist
+web-dist: web-build
+	find $(WEB_DIST) -mindepth 1 ! -name .placeholder -delete
+	cp -R web/out/. $(WEB_DIST)/
+
+web-check: web-install web-lint web-test web-dist
+
+# Needs Docker and a browser of Playwright (cd web && pnpm exec playwright
+# install chromium): the real binaries, with the console in them, against a
+# throwaway PostgreSQL, driven by a browser.
+test-e2e: web-install web-dist build
+	PNPM="$(PNPM)" scripts/test-e2e.sh
 
 docs-check:
 	$(PYTHON) scripts/validate_bundle.py
@@ -87,7 +108,9 @@ contract-breaking:
 	$(BUF) breaking --against '.git#ref=$(CONTRACT_BASE)'
 	GO="$(GO)" PYTHON="$(PYTHON)" scripts/rest-breaking.sh '$(CONTRACT_BASE)'
 
-check: go-check web-check docs-check contract-check
+# The console is built first: the binaries that go-check builds hold it.
+check: web-check go-check docs-check contract-check
 
 clean:
-	rm -rf bin web/.next
+	rm -rf bin web/.next web/out
+	find $(WEB_DIST) -mindepth 1 ! -name .placeholder -delete

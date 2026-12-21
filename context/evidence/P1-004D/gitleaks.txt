@@ -1,0 +1,14 @@
+$ gitleaks git --no-banner --log-opts="7d3a2c9..3379b90"
+4:22AM INF 9 commits scanned.
+4:22AM INF scanned ~482142 bytes (482.14 KB) in 297ms
+4:22AM INF no leaks found
+exit 0
+$ gitleaks git --no-banner --log-opts="3379b90..efefe62"
+4:22AM INF 1 commits scanned.
+4:22AM INF scanned ~291735 bytes (291.73 KB) in 171ms
+4:22AM INF no leaks found
+exit 0
+$ gitleaks dir --no-banner context/evidence/P1-004D
+4:22AM INF scanned ~295924 bytes (295.92 KB) in 22.5ms
+4:22AM INF no leaks found
+exit 0

@@ -1,0 +1,37 @@
+KILLED  [e2e] the page's policy leaves out its hashes   <- ✘   1 [chromium] › e2e/console.spec.ts:94:1 › the console comes from the Control Plane, under a policy that al
+KILLED  [e2e] an absent console reads at once   <- ✘  10 [chromium] › e2e/console.spec.ts:733:1 › a console nobody is at reads nothing, and reads again when some
+KILLED  [e2e] an event about a Worker reads nothing   <- ✘   5 [chromium] › e2e/console.spec.ts:296:1 › a Worker is enrolled with a code from the console and shows up
+KILLED  [e2e] ready reads nothing   <- ✘   8 [chromium] › e2e/console.spec.ts:486:1 › what was being read when the stream began is read again, and th
+KILLED  [e2e] the end of the session is not acted on   <- ✘  12 [chromium] › e2e/console.spec.ts:889:1 › when the session ends elsewhere the open console goes to sign i
+KILLED  [e2e] a refused stream is not opened again   <- ✘   7 [chromium] › e2e/console.spec.ts:442:1 › a stream that was refused starts anew, reads the state again an
+KILLED  [e2e] the stream of another tenant stays open after a switch   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] the list of another tenant is shown after a switch   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] the list of Workers is not read again without an event   <- ✘  10 [chromium] › e2e/console.spec.ts:733:1 › a console nobody is at reads nothing, and reads again when some
+KILLED  [e2e] the sign-in form goes as GET before its script runs   <- ✘   2 [chromium] › e2e/console.spec.ts:123:1 › a form sent before the console's script runs does not put what
+KILLED  [e2e] another tab is not told that the session changed   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] a reading under way when the stream begins is kept   <- ✘   8 [chromium] › e2e/console.spec.ts:486:1 › what was being read when the stream began is read again, and th
+KILLED  [e2e] a failed attempt of the browser to connect again is not taken for a sign of life   <- ✘   6 [chromium] › e2e/console.spec.ts:333:1 › what happened while the connection was cut is replayed when it
+KILLED  [e2e] a tab whose session is in doubt can be used   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] the links of a tab whose session is in doubt can be followed   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] a doubt that comes and goes starts the stream anew   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] the pages do not read again when the doubt is over   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] the pages read while the session is in doubt   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] coming back to the window reads while the session is in doubt   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] a tab nobody is at asks about its session when told   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] what had the keyboard does not have it again   <- ✘   9 [chromium] › e2e/console.spec.ts:548:1 › another tenant is another console: nothing of the first is show
+KILLED  [e2e] a tab that is told of a change does not doubt its session   <- ✘   4 [chromium] › e2e/console.spec.ts:173:1 › signing out ends the session, and signing in needs the passphra
+KILLED  [e2e] a session that answered stays in doubt   <- ✘   4 [chromium] › e2e/console.spec.ts:173:1 › signing out ends the session, and signing in needs the passphra
+KILLED  [e2e] what the console held stays when the session is another person's   <- ✘   4 [chromium] › e2e/console.spec.ts:173:1 › signing out ends the session, and signing in needs the passphra
+KILLED  [e2e] a question that was given up is taken for the session's answer   <- ✘   4 [chromium] › e2e/console.spec.ts:173:1 › signing out ends the session, and signing in needs the passphra
+KILLED  [e2e] what this tab made of the session is written though it was overtaken   <- ✘   4 [chromium] › e2e/console.spec.ts:173:1 › signing out ends the session, and signing in needs the passphra
+KILLED  [e2e] a revocation that failed is said nowhere   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] a failure the dialog says is said on the page as well   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] a failure the person saw in the dialog is said again on the page   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] sending a revocation puts away the note of another that failed   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] a failure said on the page cannot be put away   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] revoking does not wait for the person to confirm   <- ✘  11 [chromium] › e2e/console.spec.ts:821:1 › a Worker is revoked from the console, after the person confirms
+KILLED  [e2e] a page without a session is shown   <- ✘   1 [chromium] › e2e/console.spec.ts:94:1 › the console comes from the Control Plane, under a policy that al
+KILLED  [e2e] the code stays on the page after the person is done with it   <- ✘   5 [chromium] › e2e/console.spec.ts:296:1 › a Worker is enrolled with a code from the console and shows up
+
+34 killed, 0 survived, 0 setup errors
+exit 0 (1923 s)

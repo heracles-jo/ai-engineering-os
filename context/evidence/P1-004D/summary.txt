@@ -1,0 +1,13 @@
+commit 3379b90b2032e948ca067f7f741b721195a51094
+working tree at the start: clean (git status --porcelain printed nothing)
+make_check_local: exit 0
+CHECK DONE
+test_integration_local: exit 0
+contract_breaking_local: exit 0
+race_local: exit 0
+mutation_unit: exit 0
+test_e2e_1: exit 0
+test_e2e_2: exit 0
+test_e2e_3: exit 0
+mutation_e2e: exit 0
+ALL DONE
