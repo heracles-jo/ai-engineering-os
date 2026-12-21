@@ -1,10 +1,22 @@
 python3 scripts/validate_bundle.py
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 22 NOT_RUN, 7 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
 python3 -B scripts/test_pr_audit.py
-pr-audit: git diff exited 128
-pr-audit: a command failed, nothing can be concluded
-..............
+pr-audit: Expecting value: line 1 column 8 (char 7)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: gh listed no pull request
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: merge-tree failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: status failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.....pr-audit: pull request #11 is listed twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed'}
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json is not an object
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+....................
 ----------------------------------------------------------------------
-Ran 14 tests in 9.043s
+Ran 27 tests in 39.527s
 
 OK

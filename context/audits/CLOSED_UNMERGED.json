@@ -1,6 +1,7 @@
 {
   "19": {
+    "head": "ac5f9d1d914684956fb1c8f5170e1d5e2cd0b6fe",
     "replaced_by": 20,
-    "note": "base branch agent/OPS-001-1이 지워져 merge 없이 닫혔다(2026-12-20). 같은 변경(patch 4b91749..ac5f9d1 = da0e3fc..e63b112)을 main 위에 다시 올린 것이 #20이다. context/audits/2026-12-21_PR_AUDIT.md"
+    "note": "base branch agent/OPS-001-1이 지워져 merge 없이 닫혔다(2026-12-20). 같은 변경을 main 위에 다시 올린 것이 #20이다: git diff 4b91749 ac5f9d1 과 git diff da0e3fc e63b112 의 git patch-id --stable 이 같고(ef50f9075530), ac5f9d1과 e63b112의 tree가 같다. context/audits/2026-12-21_PR_AUDIT.md"
   }
 }
