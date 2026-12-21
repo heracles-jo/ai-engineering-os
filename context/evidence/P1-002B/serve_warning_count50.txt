@@ -12,6 +12,9 @@ exit 0
 $ mise exec -- go test -count=50 -v -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/ | grep -c -- '--- PASS' / '--- FAIL'
 exit 0
 PASS 50  FAIL 0
+# (2026-12-21, after the review of the merge commits: the grep on the line above is shorthand and does not run as written,
+#  since grep reads '/' and '--- FAIL' as file names. The reviewer counted the saved verbose output with two separate
+#  'grep -c' commands and got the same 50 and 0.)
 PASS
 ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	181.880s
 
