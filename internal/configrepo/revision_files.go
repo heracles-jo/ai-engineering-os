@@ -21,7 +21,8 @@ const (
 	lockUnverified = 1006
 	// How long the record of a refusal may take, the wait for a connection
 	// and for the lock included. It is the record's own limit: neither the
-	// request's nor Git's.
+	// request's nor Git's. For that long the record holds a connection of
+	// the pool every request shares.
 	unverifiedAuditWait = 3 * time.Second
 
 	unverifiedAction = "config.unverified"
@@ -32,31 +33,46 @@ const (
 // commit is not the one the signature covers. Asking again changes nothing.
 var ErrRevisionUnverified = errors.New("configrepo: the revision does not verify")
 
+// errUnverifiedIsolation says that the record of a refusal was not made
+// because its transaction does not read what was committed before each of
+// its statements: "once" could not be kept.
+var errUnverifiedIsolation = errors.New("configrepo: the record of a refusal needs a read committed transaction")
+
 // unverified records that a revision was refused: the scope, the number and
 // which check, never a path or content. The record is made once: a reader
 // who asks again, or many at once, add nothing to the audit log (the server
-// log has every refusal). It is the first reader's, and it is made whether
-// or not that reader waits for the answer, within its own limit of time. A
-// record that cannot be written is logged by the kind of failure alone; the
-// revision stays refused either way.
+// log has every refusal). Its actor is the caller whose record was the
+// first to be written: not always who was refused first, and not a sign of
+// what that caller meant. It is made whether or not the reader waits for
+// the answer, within its own limit of time. A record that cannot be written
+// is logged by the kind of failure alone; the revision stays refused either
+// way.
 //
 // The caller holds no place among the packs: this waits on the database.
 func (s *Service) unverified(ctx context.Context, caller tenant.Scope, rev Revision, check string) error {
 	target := fmt.Sprintf("config_scope:%s seq:%d check:%s", tenant.FormatID(rev.ScopeID), rev.Seq, check)
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), unverifiedAuditWait)
+	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.unverifiedWait)
 	defer cancel()
 	err := tenant.InScope(bounded, s.db, caller, func(tx pgx.Tx) error {
 		// One at a time for this record: whoever comes second sees the
-		// first one's row. audit_log has no unique key to lean on.
+		// row of whoever came before. audit_log has no unique key to lean
+		// on, so that holds only if the look below sees what was committed
+		// while this waited for the lock: in a transaction that reads from
+		// a snapshot taken before (repeatable read, serializable) it would
+		// not, and nothing is written.
 		if _, err := tx.Exec(bounded, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
 			lockUnverified, tenant.FormatID(caller.TenantID)+"/"+target); err != nil {
 			return err
 		}
+		var isolation string
 		var recorded bool
 		if err := tx.QueryRow(bounded,
-			`SELECT EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3)`,
-			caller.TenantID, unverifiedAction, target).Scan(&recorded); err != nil {
+			`SELECT current_setting('transaction_isolation'), EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3)`,
+			caller.TenantID, unverifiedAction, target).Scan(&isolation, &recorded); err != nil {
 			return err
+		}
+		if isolation != "read committed" && isolation != "read uncommitted" {
+			return errUnverifiedIsolation
 		}
 		if recorded {
 			return nil
@@ -75,6 +91,8 @@ func (s *Service) unverified(ctx context.Context, caller tenant.Scope, rev Revis
 func auditFailure(err error) string {
 	var pgErr *pgconn.PgError
 	switch {
+	case errors.Is(err, errUnverifiedIsolation):
+		return "isolation"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
 	case errors.Is(err, context.Canceled):

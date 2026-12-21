@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -316,9 +317,9 @@ func (f *fixture) waiting() (n int) {
 }
 
 // The record of a refusal waits on the database without a place among the
-// packs, which every tenant shares, and it does not wait for long: with the
-// audit log out of reach, a Worker of another tenant is served its pack and
-// each reader is refused within the record's own limit.
+// packs, which every tenant shares: with the audit log out of reach, a
+// Worker of another tenant is served its pack. And it does not wait for
+// long: a reader is refused within the record's own limit.
 func TestARefusalIsRecordedWithoutAPlaceAmongThePacks(t *testing.T) {
 	f := setup(t)
 	alice := f.user("alice")
@@ -327,6 +328,9 @@ func TestARefusalIsRecordedWithoutAPlaceAmongThePacks(t *testing.T) {
 	other := third
 	other.ManifestHash = second.ManifestHash
 	f.resign(alice, other)
+	forged := append([]byte(nil), second.Signature...)
+	forged[0] ^= 1
+	f.alterRevision(`UPDATE config_revisions SET signature = $1 WHERE id = $2`, forged, second.ID)
 
 	bob := f.user("bob")
 	bobOwn, _ := f.scopes(bob)
@@ -334,79 +338,130 @@ func TestARefusalIsRecordedWithoutAPlaceAmongThePacks(t *testing.T) {
 	c.revision(basic)
 	bobRev := f.publish(bob, bobOwn.ID, c, nil)
 	worker := f.worker(bob, "laptop")
-	svc, log := f.logged(f.db.App)
 
-	// Nobody reads or writes the audit log until this is over.
-	held, err := f.db.Owner.Begin(ctx)
+	// A pool of the test's own, of a size that is said here: a connection
+	// for each reader that can be at the record at once, and room beside
+	// them. The fixture's pool is as large as the machine has processors
+	// (four at the least), and with four the Worker below would wait for a
+	// connection, not for a place: that is the database's limit, which
+	// this test is not about (ADR-023, limit 9).
+	sized := f.db.App.Config()
+	sized.MaxConns = maxPacks + 2
+	pool, err := pgxpool.NewWithConfig(ctx, sized)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer held.Rollback(ctx)
-	if _, err := held.Exec(ctx, `LOCK TABLE audit_log IN ACCESS EXCLUSIVE MODE`); err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(pool.Close)
 
+	// lock keeps everybody from reading or writing the audit log until
+	// the transaction it returns is over.
+	var held pgx.Tx
+	lock := func() {
+		t.Helper()
+		var err error
+		if held, err = f.db.Owner.Begin(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := held.Exec(ctx, `LOCK TABLE audit_log IN ACCESS EXCLUSIVE MODE`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() {
+		if held != nil {
+			held.Rollback(ctx)
+		}
+	}()
 	type answer struct {
 		files []ManifestEntry
 		err   error
 		took  time.Duration
 	}
+	const patience = 30 * time.Second
+
+	// The place. Here the record may wait for as long as the audit log is
+	// out of reach, so that nothing depends on how fast the machine is.
+	patient, patientLog := f.logged(pool)
+	patient.unverifiedWait = 10 * time.Minute
+	lock()
 	began := time.Now()
 	answers := make(chan answer, maxPacks)
 	for range maxPacks {
 		go func() {
-			files, err := svc.RevisionFiles(ctx, alice, own.ID, third.ID)
+			files, err := patient.RevisionFiles(ctx, alice, own.ID, third.ID)
 			answers <- answer{files, err, time.Since(began)}
 		}()
 	}
 	// All of them are at the record: one waits for the table, the others
-	// for the one. (They are, until the first of them gives up.)
+	// for the one.
 	for f.waiting() != maxPacks {
-		if time.Since(began) > unverifiedAuditWait*5/6 {
+		if time.Since(began) > patience {
 			t.Fatalf("%d sessions wait for a lock after %v, want %d", f.waiting(), time.Since(began), maxPacks)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if held := len(f.store.packs); held != 0 {
-		t.Errorf("%d places among the packs are held while the refusals wait to be recorded", held)
+	if places := len(f.store.packs); places != 0 {
+		t.Errorf("%d places among the packs are held while the refusals wait to be recorded", places)
 	}
-	soon, cancel := context.WithTimeout(ctx, unverifiedAuditWait/3)
-	pack, err := f.svc.WorkerPack(soon, worker, bobOwn.ID, bobRev.GitCommit)
+	soon, cancel := context.WithTimeout(ctx, patience/2)
+	pack, err := patient.WorkerPack(soon, worker, bobOwn.ID, bobRev.GitCommit)
 	cancel()
 	if err != nil || len(pack) == 0 {
 		t.Errorf("the pack of another tenant's Worker meanwhile: %v, %d bytes", err, len(pack))
 	}
-
-	// The table is still out of reach, and each of them has its answer.
+	// The audit log is back: each of them has its answer, and what all of
+	// them waited to record is recorded once.
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
 	for range maxPacks {
 		select {
 		case a := <-answers:
 			if !errors.Is(a.err, ErrRevisionUnverified) || !strings.HasSuffix(a.err.Error(), ": manifest_hash") || a.files != nil {
 				t.Errorf("a reader: err = %v with %d files", a.err, len(a.files))
 			}
-			if a.took < unverifiedAuditWait {
-				t.Errorf("a reader was answered after %v: the record was not waited for", a.took)
-			}
-		case <-time.After(unverifiedAuditWait + 10*time.Second):
-			t.Fatalf("a reader has no answer %v after asking: the record has no limit of its own", time.Since(began))
+		case <-time.After(patience):
+			t.Fatalf("a reader has no answer %v after asking, with the audit log back", time.Since(began))
 		}
 	}
-	if n := strings.Count(log.String(), `msg="a revision that does not verify was not audited"`); n != maxPacks {
-		t.Errorf("%d refusals logged as not audited, want %d:\n%s", n, maxPacks, log)
-	}
-	if n := strings.Count(log.String(), "check=manifest_hash reason=timeout"); n != maxPacks {
-		t.Errorf("%d of them logged with the check and the reason, want %d:\n%s", n, maxPacks, log)
+	scope := tenant.FormatID(own.ID)
+	if got := f.audits(alice, "config.unverified"); len(got) != 1 || got[0] != "config_scope:"+scope+" seq:3 check:manifest_hash" || patientLog.Len() != 0 {
+		t.Fatalf("audit records of the %d who waited: %q, and the log:\n%s", maxPacks, got, patientLog)
 	}
 
-	// Nothing was recorded, and the next refusal is.
+	// The limit, which is the service's own: with the audit log out of
+	// reach again a reader is refused once that long has passed, and not
+	// before.
+	svc, log := f.logged(pool)
+	lock()
+	began = time.Now()
+	refused := make(chan answer, 1)
+	go func() {
+		files, err := svc.RevisionFiles(ctx, alice, own.ID, second.ID)
+		refused <- answer{files, err, time.Since(began)}
+	}()
+	select {
+	case a := <-refused:
+		if !errors.Is(a.err, ErrRevisionUnverified) || !strings.HasSuffix(a.err.Error(), ": signature") || a.files != nil {
+			t.Errorf("a reader: err = %v with %d files", a.err, len(a.files))
+		}
+		if a.took < unverifiedAuditWait {
+			t.Errorf("a reader was answered after %v: the record was not waited for", a.took)
+		}
+	case <-time.After(unverifiedAuditWait + patience):
+		t.Fatalf("a reader has no answer %v after asking: the record has no limit of its own", time.Since(began))
+	}
+	if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, `msg="a revision that does not verify was not audited"`) || !strings.Contains(got, "check=signature reason=timeout\n") {
+		t.Errorf("the log of a record that was not made in time:\n%s", got)
+	}
+	// Nothing was recorded of it, and the next refusal is.
 	if err := held.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.audits(alice, "config.unverified"); len(got) != 0 {
+	if got := f.audits(alice, "config.unverified"); len(got) != 1 {
 		t.Fatalf("audit records of what could not be recorded: %q", got)
 	}
-	f.unverified("once the audit log is back", svc, alice, third, "manifest_hash")
-	if got := f.audits(alice, "config.unverified"); len(got) != 1 {
+	f.unverified("once the audit log is back", svc, alice, second, "signature")
+	if got := f.audits(alice, "config.unverified"); len(got) != 2 || got[1] != "config_scope:"+scope+" seq:2 check:signature" {
 		t.Fatalf("audit records once the audit log is back: %q", got)
 	}
 }
@@ -429,6 +484,15 @@ func (d *failingAudit) Begin(ctx context.Context) (pgx.Tx, error) {
 		return nil, d.err
 	}
 	return d.Beginner.Begin(ctx)
+}
+
+// repeatable is a database whose transactions read from the snapshot taken
+// at their first statement: what a role or a database set to repeatable
+// read by default would give.
+type repeatable struct{ pool *pgxpool.Pool }
+
+func (d repeatable) Begin(ctx context.Context) (pgx.Tx, error) {
+	return d.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 }
 
 // A refusal that cannot be recorded is a refusal still: no file list is
@@ -471,10 +535,24 @@ func TestARefusalThatIsNotRecordedIsARefusal(t *testing.T) {
 			}
 		}
 	}
+	// "Once" rests on the record's transaction seeing what was committed
+	// while it waited for its turn. In one that does not, nothing is
+	// recorded, and the log says why (ADR-023, decision 8).
+	for _, refused := range []struct {
+		rev   Revision
+		check string
+	}{{second, "signature"}, {third, "manifest_hash"}} {
+		svc, log := f.logged(repeatable{f.db.App})
+		f.unverified("a transaction of repeatable read", svc, alice, refused.rev, refused.check)
+		if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, fmt.Sprintf("seq=%d check=%s reason=isolation\n", refused.rev.Seq, refused.check)) {
+			t.Errorf("a transaction of repeatable read, %s: the log is\n%s", refused.check, got)
+		}
+	}
 	if got := f.audits(alice, "config.unverified"); len(got) != 0 {
 		t.Fatalf("audit records: %q", got)
 	}
-	// The same revisions with a database that works: recorded.
+	// The same revisions with a database that works, in the transaction it
+	// gives when nothing is asked of it: recorded.
 	f.unverified("a database that works", f.svc, alice, second, "signature")
 	f.unverified("a database that works", f.svc, alice, third, "manifest_hash")
 	if got := f.audits(alice, "config.unverified"); len(got) != 2 {
