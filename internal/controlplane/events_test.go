@@ -729,19 +729,26 @@ func TestWhatARoleMayBeToldIsDecidedFromTheSession(t *testing.T) {
 	s.identity.put(testToken, p, true)
 	st := s.open(t, "")
 	st.next()
+	// The first frame may reach the client before the first store read.
+	// Observe both roles on this stream, including the initial member read.
+	waitForRead := func(manager bool) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			asked := s.events.asked()
+			if len(asked) > 0 && asked[len(asked)-1] == manager {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("store did not observe manager=%v, reads=%v", manager, asked)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	waitForRead(false)
 	p.Role = authz.Admin
 	s.identity.put(testToken, p, true)
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		asked := s.events.asked()
-		if asked[len(asked)-1] {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the store was never asked as a manager after the role changed")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForRead(true)
 }
 
 func TestAStreamEndsWhenTheStoreFails(t *testing.T) {
