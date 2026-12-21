@@ -1,0 +1,5 @@
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+exit 0
