@@ -4,7 +4,7 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`, b
 
 ## 명령과 결과
 
-호스트 부하가 높았다(다른 agent의 test가 같은 때 돌았다). 시간은 그 조건의 값이다.
+출력 파일의 줄 끝 공백은 `git diff --check`에 맞추어 지웠다. 호스트 부하가 높았다(다른 agent의 test가 같은 때 돌았다). 시간은 그 조건의 값이다.
 
 | 명령 | 코드의 commit | exit | 출력 | 결과 |
 |---|---|---|---|---|
@@ -12,8 +12,8 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`, b
 | `mise exec -- make contract-breaking` | `0f5094f` | 0 | [make-contract-breaking.txt](make-contract-breaking.txt) | `buf breaking --against origin/main` 통과(proto는 더하기만), REST "No changes detected" |
 | `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-001d-2 mise exec -- make test-integration` (1회) | `0f5094f` | 2 | [make-test-integration-1-fail.txt](make-test-integration-1-fail.txt) | **실패**: `TestRolesAndTablesAreHardened` "tables in public: got 22 rows, want 21". 결함(새 표를 점검 목록에 넣지 않았다)이고 시간 초과가 아니다. `4622abe`에서 고쳤다 |
 | 같은 명령 (2회) | `4622abe` | 0 | [make-test-integration.txt](make-test-integration.txt) | PostgreSQL 18.7, 21 package ok, FAIL 없음(`internal/controlplane` 87.6초, `internal/enrollment` 33.9초, `internal/tenant` 13.5초). container는 script가 지웠다(`aeos.owner=p1-001d-2` label 0개) |
-| `mise exec -- make docs-check` | 문서 commit | DOCS_EXIT | [make-docs-check.txt](make-docs-check.txt) | DOCS_RESULT |
-| `git diff --check agent/P1-004B-2...HEAD` | 문서 commit | DIFFCHECK_EXIT | — | DIFFCHECK_RESULT |
+| `mise exec -- make docs-check` | `c532972` | 0 | [make-docs-check.txt](make-docs-check.txt) | validate_bundle PASS(30 정책·30 trace·30 수용 사례, 20 NOT_RUN·9 PARTIAL·1 PASSED), test_pr_audit 60 tests OK |
+| `git diff --check agent/P1-004B-2...HEAD` | `c532972` → 이 기록의 commit | 2 → 0 | — | 처음에는 이 디렉터리의 출력 파일(make-check.txt의 next build 줄 끝 공백, 두 변형 기록의 끝 빈 줄)에 걸렸다. 출력 파일의 줄 끝 공백과 끝 빈 줄만 지웠다(내용은 그대로). 다시 돌린 결과는 이 기록의 commit에서 exit 0 |
 
 그 전에 돌린 것(출력은 이 세션의 scratchpad에만 있어 여기에 옮기지 않았다): 새 test만 고른 `scripts/test-integration.sh -run ...` 네 번(`TestRenewal`, `TestUpdatesReplayAfterTheAck`, `TestRenewalRefusals`, `TestDatabaseGuardsControlUpdates`, `TestUpDownUp`, `TestWorkerRenewsAndFollowsTheGateway` 47.8초, `TestUpdatesReplayOverTheStream`: 셋째 실행에서 test의 Idempotency-Key가 짧아 실패, 고친 뒤 9.4초 통과). registry test 셋을 같은 DB에 세 번 되풀이해 모두 통과(8.4초, 11.0초, 11.4초).
 
