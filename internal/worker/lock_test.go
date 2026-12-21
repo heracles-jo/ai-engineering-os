@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -45,7 +46,12 @@ func TestEveryCommandOfAStateDirectoryTakesItsLock(t *testing.T) {
 			t.Errorf("%s: what run and the config commands read: %v, want %v", held, err, readers)
 		}
 		if exclusive {
-			if err := Run(ctx, RunOptions{StateDir: dir}); !errors.Is(err, ErrStateBusy) {
+			// A run that does not wait for the lock would connect and go
+			// on: give it a deadline, so that is a failure and not a hang.
+			bounded, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := Run(bounded, RunOptions{StateDir: dir})
+			cancel()
+			if !errors.Is(err, ErrStateBusy) {
 				t.Errorf("%s: run: %v, want ErrStateBusy", held, err)
 			}
 			if _, err := ReadConfigHistory(ctx, dir, false, 1); !errors.Is(err, ErrStateBusy) {
