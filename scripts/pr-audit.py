@@ -33,8 +33,10 @@ url are taken, https://github.com/OWNER/NAME, git@github.com:OWNER/NAME and
 ssh://git@github.com/OWNER/NAME: a url with a user or a password before the
 host, a port, a query, another spelling of the host or white space is
 refused, and so is an origin that is not on github.com. The url is never
-printed, and what a failing command said is printed without anything that
-looks like a url or an address. refs/remotes/origin/main must be the commit
+printed, and neither is what a failing command said, nor the text of an
+error of Python: only the program, its subcommand and its exit status are
+(what git or gh says can hold a url, a token or anything else that was not
+meant for a log). refs/remotes/origin/main must be the commit
 that main of that repository is when the audit asks GitHub: when it is not
 (no fetch since main moved, or origin was pointed at another repository after
 the last fetch) nothing is concluded.
@@ -84,7 +86,7 @@ H = re.escape(HOST)
 OWNER, REPO = r'([A-Za-z0-9-]+)', r'([A-Za-z0-9_.-]+?)'
 ORIGIN = re.compile(rf'(?:https://{H}/|ssh://git@{H}/|git@{H}:){OWNER}/{REPO}(?:\.git)?/?')
 FORMS = f'https://{HOST}/OWNER/NAME, git@{HOST}:OWNER/NAME or ssh://git@{HOST}/OWNER/NAME'
-URLISH = re.compile(r'\S*(?:://|@)\S*')
+PLAIN = re.compile(r'[a-z][a-z-]*')
 KEPT = ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM')
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
 FILTERS = r'^filter\..*\.[^.]+$'
@@ -102,14 +104,23 @@ def environment(more=None):
     return env
 
 
+def named(cmd):
+    """`git status`, `gh api`: the program and its subcommand, when that is a plain word. Nothing else of a command
+    line is printed: a path, a revision or a url in it is not this script's to show."""
+    rest = list(cmd[1:])
+    while rest[:1] in (['-c'], ['-C']):
+        del rest[:2]
+    return f"{cmd[0]} {rest[0] if rest and PLAIN.fullmatch(rest[0]) else '(subcommand not shown)'}"
+
+
 def run(*cmd, ok=(0,), env=None):
     if cmd[0] == 'git':
         cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])
     p = subprocess.run(cmd, capture_output=True, env=environment(env))
     if p.returncode not in ok:
-        # git can name the url of a remote in what it says (with transfer.credentialsInUrl=die it does, user name included)
-        said = URLISH.sub('<not shown>', p.stderr.decode(errors='replace').strip())
-        raise Failed(f"{' '.join(c for c in cmd if c not in ('-c', 'core.fsmonitor=false'))[:60]} exited {p.returncode}: {said[:200]}")
+        # Nothing of what the command said is printed. git names the url of a remote when it refuses it (with
+        # transfer.credentialsInUrl=die, user name included), and neither git nor gh promises what else they say.
+        raise Failed(f'{named(cmd)} exited {p.returncode} (what it said is not shown here: run it by hand to read it)')
     return p.returncode, p.stdout
 
 
@@ -384,7 +395,11 @@ def main(prs=None, acks=None, out=print):
             return audit(prs, acks, out, lambda sha: check_runs(repo, sha), main_now(repo))
         return audit(prs, acks, out)
     except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
-        print(f'pr-audit: {e}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)
+        # Only sentences of this script are printed: the text of another error can repeat what a file or a command held.
+        said = str(e) if isinstance(e, Failed) else type(e).__name__ + (
+            f' at line {e.lineno} column {e.colno} of what was read as JSON' if isinstance(e, json.JSONDecodeError)
+            else f' ({e.strerror})' if isinstance(e, OSError) and e.strerror else '')
+        print(f'pr-audit: {said}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)
         return 2
 
 

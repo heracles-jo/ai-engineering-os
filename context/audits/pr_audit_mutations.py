@@ -9,6 +9,7 @@ Exit status 1 when a mutation is not detected or no longer applies to the script
 import concurrent.futures
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,15 @@ def last_line(r):
     return lines[-1] if lines else f'no output (exit status {r.returncode})'
 
 
+FAILED = re.compile(r'FAILED \(failures=[1-9][0-9]*[,)]')
+
+
+def failed(last):
+    """Whether the last line of unittest says that an assertion failed: errors alone, expected failures and other
+    words that hold "failures=" do not count."""
+    return bool(FAILED.match(last))
+
+
 def read():
     return {file: (ROOT / file).read_text(encoding='utf-8') for file in (SCRIPT, TESTS, RUNNER)}
 
@@ -46,7 +56,28 @@ MUTATIONS = {
     'take the start of a longer path for the repository': ("ORIGIN.fullmatch(url[:-1]", "ORIGIN.match(url[:-1]"),
     'take . and .. for the name of a repository': ("    if not m or m.group(2) in ('.', '..'):", "    if not m:"),
     'print the url of origin when it is refused': ("no other form is taken for a repository on {HOST}')", "no other form is taken for a repository on {HOST}: ' + url)"),
-    'show what a failing command said as it is': ("said = URLISH.sub('<not shown>', p.stderr.decode(errors='replace').strip())", "said = p.stderr.decode(errors='replace').strip()"),
+    'show what a failing command said': ("(what it said is not shown here: run it by hand to read it)')", ": ' + p.stderr.decode(errors='replace').strip()[:200])"),
+    'show the whole command line of a failing command': ("        raise Failed(f'{named(cmd)} exited", "        raise Failed(f'{\" \".join(cmd)} exited"),
+    'take any word of a command line for its subcommand': ("PLAIN = re.compile(r'[a-z][a-z-]*')", "PLAIN = re.compile(r'[^-].*')"),
+    'take the directory git is sent to for its subcommand': ("    while rest[:1] in (['-c'], ['-C']):", "    while rest[:1] in (['-c'],):"),
+    'take any host spelled like github.com in the ssh form': ("ssh://git@{H}/|", "ssh://git@github.com/|"),
+    'take any host spelled like github.com in the short ssh form': ("|git@{H}:)", "|git@github.com:)"),
+    'take a password after git in the ssh form': ("ssh://git@{H}/|", "ssh://git(?::[^@/]*)?@{H}/|"),
+    'take an underscore in the owner': ("OWNER, REPO = r'([A-Za-z0-9-]+)'", "OWNER, REPO = r'([A-Za-z0-9_-]+)'"),
+    'take off every white space at the end of the url': ("ORIGIN.fullmatch(url[:-1] if url.endswith('\\n') else url)", "ORIGIN.fullmatch(url.rstrip())"),
+    'refuse a hyphen in the name of the repository': ("r'([A-Za-z0-9_.-]+?)'", "r'([A-Za-z0-9_.]+?)'"),
+    'refuse a name of a repository that starts with a dot': ("r'([A-Za-z0-9_.-]+?)'", "r'([A-Za-z0-9_-][A-Za-z0-9_.-]*?)'"),
+    'refuse .git/ at the end of the url': ("(?:\\.git)?/?')", "(?:\\.git|/)?')"),
+    'take .git for a part of the name in the ssh forms': ("(?:\\.git)?/?')", "/?')"),
+    'compare main with the base of the first pull request': ("    if there is not None and there != tip:\n", "    if there is not None and there != (prs[0]['base_sha'] if prs else tip):\n"),
+    'compare main only when a pull request is open': ("    if there is not None and there != tip:\n", "    if there is not None and there != tip and any(p['state'] == 'open' for p in prs):\n"),
+    'show the text of an error of Python': ("        said = str(e) if isinstance(e, Failed) else type(e).__name__ + (", "        said = str(e) if True else type(e).__name__ + ("),
+    'take the commit of another field for main of the repository': ("'git/ref/heads/main', '.object.sha')", "'git/ref/heads/main', '.sha')"),
+    'take the base of a pull request for its head': ("head_sha: .head.sha, base: .base.ref", "head_sha: .base.sha, base: .base.ref"),
+    'read the check runs from another field': ("'.check_runs[] | ", "'.runs[] | "),
+    'compare only the start of main': ("    if there is not None and there != tip:\n", "    if there is not None and there[:7] != tip[:7]:\n"),
+    'take an answer that starts with main': ("    if there is not None and there != tip:\n", "    if there is not None and not there.startswith(tip):\n"),
+    'take a failing answer of gh for an empty one': ("    return run('gh', 'api', '--hostname', HOST, '--paginate', f'repos/{repo}/{path}', '--jq', query)[1].decode()", "    return run('gh', 'api', '--hostname', HOST, '--paginate', f'repos/{repo}/{path}', '--jq', query, ok=(0, 1))[1].decode()"),
     'take a dot of github.com for any character': ("H = re.escape(HOST)", "H = HOST"),
     'take a user or a password before the host': ("(?:https://{H}/|", "(?:https://(?:[^/@\\s]+@)?{H}/|"),
     'take any user of ssh in a url': ("|ssh://git@{H}/|", "|ssh://[^/@]+@{H}/|"),
@@ -165,6 +196,11 @@ RUNNER_MUTATIONS = {
     'runner: give the tests the variables of the caller': ('env=' 'clean())', 'env=None)'),
     'runner: leave the input of the caller open to the tests': ('stdin=' 'subprocess.DEVNULL, ', ''),
     'runner: stop when a test run says nothing': ('lines[-1] if ' 'lines else', 'lines[-1] if True else'),
+    'runner: take the first thing the tests said': ('return lines[-1] ' 'if lines', 'return lines[0] if lines'),
+    'runner: take any mention of failures for a failed assertion': ('return bool(' 'FAILED.match(last))', "return 'failures=' in last"),
+    'runner: do not run the mutations of the runner': ('for name, change in ' 'RUNNER_MUTATIONS.items()])', 'for name, change in {}.items()])'),
+    'runner: run a mutation that does not apply': ('if sources[target].count(old) ' '!= 1:', 'if False:'),
+    'runner: run the tests on the unchanged files': ('text.replace(old, new) ' 'if file == target else text', 'text'),
 }
 
 
@@ -179,7 +215,7 @@ def attempt(item, sources):
             (pathlib.Path(tmp) / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
         r = run([sys.executable, '-B', TESTS], tmp)
     last = last_line(r)
-    return name, ('failures=' in last) if r.returncode else False, last
+    return name, failed(last) if r.returncode else False, last
 
 
 def main():
@@ -197,10 +233,10 @@ def main():
         return 2
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        for name, failed, last in pool.map(lambda item: attempt(item, sources), items):
-            verdict = 'DOES NOT APPLY' if failed is None else 'DETECTED' if failed else 'NOT DETECTED'
+        for name, found, last in pool.map(lambda item: attempt(item, sources), items):
+            verdict = 'DOES NOT APPLY' if found is None else 'DETECTED' if found else 'NOT DETECTED'
             print(f'{name:52s} {verdict}  {last}', flush=True)
-            bad += not failed
+            bad += not found
     print(f'not detected or not applicable: {bad}')
     return 1 if bad else 0
 

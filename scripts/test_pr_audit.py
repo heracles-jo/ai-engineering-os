@@ -901,7 +901,10 @@ class Case(unittest.TestCase):
         self.g('config', 'url.https://github.com/.insteadOf', 'hub:')
         taken = {'https://github.com/o1/r1.git': 'o1/r1', 'https://github.com/o2/r2': 'o2/r2', 'https://github.com/o3/r3/': 'o3/r3',
                  'git@github.com:o4/r4.git': 'o4/r4', 'ssh://git@github.com/o5/r5.git': 'o5/r5', 'https://github.com/o6/rXgit': 'o6/rXgit',
-                 'https://github.com/O-7/r_7.x': 'O-7/r_7.x', 'hub:o8/r8.git': 'o8/r8'}
+                 'https://github.com/O-7/r_7.x': 'O-7/r_7.x', 'hub:o8/r8.git': 'o8/r8', 'git@github.com:o9/r9': 'o9/r9',
+                 'ssh://git@github.com/o10/r10': 'o10/r10', 'https://github.com/o11/r11.git/': 'o11/r11',
+                 'https://github.com/o12/r-name.git': 'o12/r-name', 'https://github.com/o13/.github.git': 'o13/.github',
+                 'git@github.com:o14/r14.git/': 'o14/r14', 'ssh://git@github.com/o15/r15/': 'o15/r15'}
         for url, repo in taken.items():
             self.on_github(url)
             calls.write_text('')
@@ -909,10 +912,14 @@ class Case(unittest.TestCase):
             with self.gh_is(script), self.caller_set(GH_REPO='another/repository', GH_HOST='github.example.invalid'):
                 self.assertEqual(audit.main(None, {}, self.lines.append), 0, url)
             self.assertEqual(self.lines[0], f'pull requests of github.com/{repo}, the repository that origin is', url)
-            self.assertEqual([call.split(' --jq ')[0] for call in calls.read_text().splitlines()],
-                             [f'api --hostname github.com --paginate repos/{repo}/pulls?state=all&per_page=100',
-                              f'api --hostname github.com --paginate repos/{repo}/git/ref/heads/main',
-                              f'api --hostname github.com --paginate repos/{repo}/commits/{one["head_sha"]}/check-runs?per_page=100'], url)
+            # the whole of each call, with what it asks gh to take out of the answer: the `gh` of these tests answers
+            # with what the script should get, it does not apply that filter (the real one does, in the audit of the PR)
+            self.assertEqual(calls.read_text().splitlines(), [
+                f'api --hostname github.com --paginate repos/{repo}/pulls?state=all&per_page=100 --jq .[] | {{number, state, draft, '
+                'merged_at, merge: .merge_commit_sha, head: .head.ref, head_sha: .head.sha, base: .base.ref, base_sha: .base.sha}',
+                f'api --hostname github.com --paginate repos/{repo}/git/ref/heads/main --jq .object.sha',
+                f'api --hostname github.com --paginate repos/{repo}/commits/{one["head_sha"]}/check-runs?per_page=100'
+                ' --jq .check_runs[] | "\\(.name)=\\(.conclusion // .status)"'], url)
         refused = (str(self.root / 'origin.git'), 'https://example.com/o/r.git', 'https://github.com.example.com/o/r.git',
                    'https://githubXcom/o/r.git', 'git@example.com:o/r.git', 'ssh://git@example.com/o/r.git',
                    'ssh://root@github.com/o/r.git', 'root@github.com:o/r.git', 'http://github.com/o/r.git', 'https://github.com/o',
@@ -921,6 +928,8 @@ class Case(unittest.TestCase):
                    'https://someone@github.com/o/r.git', 'https://someone:hunter2@github.com/o/r.git',
                    'https://outside.invalid?@github.com/o/r.git', 'https://outside.invalid#@github.com/o/r.git',
                    'https://GitHub.com/o/r.git', 'https://github.com:443/o/r.git', 'ssh://git@github.com:22/o/r.git',
+                   'ssh://git@githubXcom/o/r.git', 'git@githubXcom:o/r.git', 'ssh://git:hunter2@github.com/o/r.git',
+                   'https://github.com/o_x/r.git',
                    'https://someone:hunter2@example.com/o/r.git')
         for url in refused:
             self.on_github(url)
@@ -933,6 +942,57 @@ class Case(unittest.TestCase):
             self.assertIn('the url of origin is not https://github.com/OWNER/NAME, git@github.com:OWNER/NAME or '
                           'ssh://git@github.com/OWNER/NAME', said.getvalue(), repr(url))
             self.assertNotIn('hunter2', said.getvalue())
+
+    def test_only_the_end_of_line_that_git_adds_is_taken_off_the_url(self):
+        real = audit.run
+        try:
+            for said, repo in ((b'https://github.com/o/r.git\n', 'o/r'), (b'https://github.com/o/r.git', 'o/r'),
+                               (b'https://github.com/o/r.git\n\n', None), (b'https://github.com/o/r.git\r\n', None),
+                               (b'https://github.com/o/r.git\t\n', None), (b'https://github.com/o/r.git \n', None),
+                               (b'\nhttps://github.com/o/r.git\n', None)):
+                audit.run = lambda *cmd, **kw: (0, said)
+                if repo:
+                    self.assertEqual(audit.repository(), repo, said)
+                else:
+                    with self.assertRaises(audit.Failed, msg=said):
+                        audit.repository()
+        finally:
+            audit.run = real
+
+    def test_nothing_that_a_failing_command_said_is_shown(self):
+        """Not its words and not its arguments: only the program, its subcommand and its exit status."""
+        one = self.open_pr(34, 'p5')
+        self.on_github()
+        script = self.answers(one)[0]
+        words = 'Authorization: Bearer SYNTHETIC-TOKEN user FAKE :pw@host https://example.invalid/tok\\nsecond line'
+        for call in ('*pulls*', '*git/ref/heads/main*', '*check-runs*'):
+            for status in (1, 4):
+                failing = script.replace('case "$*" in\n', f'case "$*" in\n  {call}) printf \'{words}\\n\' >&2; exit {status};;\n')
+                self.assertNotEqual(failing, script)
+                self.lines = []
+                said = io.StringIO()
+                with self.gh_is(failing), contextlib.redirect_stderr(said):
+                    self.assertEqual(audit.main(None, {}, self.lines.append), 2, call)
+                self.assertEqual(said.getvalue(), f'pr-audit: gh api exited {status} (what it said is not shown here: run it by hand to read it)\n'
+                                 'pr-audit: a command failed or the input is malformed, nothing can be concluded\n', call)
+        for cmd, shown in ((('git', '-C', str(self.root / 'no-such' / 'FAKE-USER@host'), 'status'), 'git status exited 128 '),
+                           (('git', 'FAKE-USER@host:x'), 'git (subcommand not shown) exited 1 '),
+                           (('git', 'rev-parse', '--verify', 'FAKE-USER^{commit}'), 'git rev-parse exited 128 ')):
+            with self.assertRaises(audit.Failed) as failed:
+                audit.run(*cmd)
+            self.assertEqual(str(failed.exception), shown + '(what it said is not shown here: run it by hand to read it)')
+
+    def test_an_error_of_python_is_named_without_its_text(self):
+        self.on_github()
+        for answer, shown in (("printf '%s\\n' '{\"SYNTHETIC-TOKEN\": tr'", 'JSONDecodeError at line 1 column 21 of what was read as JSON'),):
+            said = io.StringIO()
+            with self.gh_is(f'#!/bin/sh\n{answer}\n'), contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2)
+            self.assertEqual(said.getvalue().splitlines()[0], 'pr-audit: ' + shown)
+        said = io.StringIO()
+        with self.caller_set(PATH=str(self.root / 'no-SYNTHETIC-TOKEN-here')), contextlib.redirect_stderr(said):
+            self.assertEqual(audit.main(None, {}, self.lines.append), 2)
+        self.assertEqual(said.getvalue().splitlines()[0], 'pr-audit: FileNotFoundError (No such file or directory)')
 
     def test_what_git_says_about_the_url_of_origin_is_not_shown(self):
         script, calls = self.answers(self.open_pr(32, 'p3'))
@@ -950,27 +1010,30 @@ class Case(unittest.TestCase):
             with self.gh_is(script), contextlib.redirect_stderr(said):
                 self.assertEqual(audit.main(None, {}, self.lines.append), 2, url)
             self.assertEqual(calls.read_text(), '', url)
-        real = audit.subprocess.run
-        audit.subprocess.run = lambda cmd, **kw: subprocess.CompletedProcess(
-            cmd, 128, b'', b"fatal: unable to access 'https://u:TOKEN-AS-USER@example.com/o/r.git/': failed, tried git@example.com:o/r as TOKEN-AS-USER@host")
-        try:
-            with self.assertRaises(audit.Failed) as failed:
-                audit.run('git', 'status')
-        finally:
-            audit.subprocess.run = real
-        self.assertNotIn('TOKEN-AS-USER', str(failed.exception))
-        self.assertIn('git status exited 128: fatal: unable to access <not shown> failed, tried <not shown> as <not shown>', str(failed.exception))
 
     def test_main_here_must_be_the_main_of_that_repository_now(self):
+        before = self.g('rev-parse', 'origin/main')
         one = self.open_pr(33, 'p4')
+        self.commit('later.txt', 'later\n')
+        self.g('push', '-q', 'origin', 'main')
+        tip = self.g('rev-parse', 'origin/main')
+        self.assertNotEqual(tip, before)
+        self.assertEqual(one['base_sha'], before, 'the pull request was opened on what main was then')
+        closed = dict(one, state='closed', number=35)
         self.on_github()
-        for there in (one['head_sha'], '', 'not a commit'):
+        other = tip[:7] + ('0' if tip[7] != '0' else '1') * 33
+        for prs in ((one,), (closed,)):
             self.lines = []
-            said = io.StringIO()
-            with self.gh_is(self.answers(one, main=shlex.quote(there))[0]), contextlib.redirect_stderr(said):
-                self.assertEqual(audit.main(None, {}, self.lines.append), 2, there)
-            self.assertIn('refs/remotes/origin/main is not the commit that main of the repository is now', said.getvalue())
-            self.assertEqual(self.lines, ['pull requests of github.com/o/r, the repository that origin is'])
+            with self.gh_is(self.answers(*prs)[0]), contextlib.redirect_stderr(io.StringIO()):
+                self.assertNotEqual(audit.main(None, {}, self.lines.append), 2, 'main here is main there: the audit goes on')
+            self.assertIn(f'origin/main {tip[:7]}, 1 pull requests', self.lines[1])
+            for there in (one['head_sha'], before, '', 'not a commit', tip[:7], other, f'{tip}\n{other}', tip + '0'):
+                self.lines = []
+                said = io.StringIO()
+                with self.gh_is(self.answers(*prs, main=shlex.quote(there))[0]), contextlib.redirect_stderr(said):
+                    self.assertEqual(audit.main(None, {}, self.lines.append), 2, there)
+                self.assertIn('refs/remotes/origin/main is not the commit that main of the repository is now', said.getvalue())
+                self.assertEqual(self.lines, ['pull requests of github.com/o/r, the repository that origin is'])
 
     # the mutation runner (context/audits/pr_audit_mutations.py)
 
@@ -1002,6 +1065,58 @@ class Case(unittest.TestCase):
         self.assertIn('FAILS  no output (exit status -9)', said.getvalue())
         self.assertEqual(one, ('x', False, 'no output (exit status -9)'))
         self.assertEqual(seen, [([], subprocess.DEVNULL)] * 3)
+
+    def test_the_mutation_runner_says_detected_only_for_a_failed_assertion(self):
+        if not RUNNER.exists():
+            self.skipTest('the mutation runner is not next to these tests')
+        spec = importlib.util.spec_from_file_location('pr_audit_mutations', RUNNER)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        for last, is_failure in (('FAILED (failures=1)', True), ('FAILED (failures=12, errors=1)', True), ('FAILED (errors=1)', False),
+                                 ('FAILED (errors=1, expected failures=1)', False), ('FAILED (failures=0, errors=1)', False),
+                                 ('unrelated failures=1', False), ('OK', False), ('', False)):
+            self.assertIs(runner.failed(last), is_failure, last)
+        sources = runner.read()
+        self.assertEqual(sorted(sources), sorted((runner.SCRIPT, runner.TESTS, runner.RUNNER)))
+        said_of = {runner.SCRIPT: (1, b'first line\nFAILED (failures=1)'), runner.TESTS: (1, b'first line\nFAILED (errors=1, expected failures=1)'),
+                   runner.RUNNER: (0, b'first line\nOK')}
+        seen, real = [], subprocess.run
+
+        def spy(cmd, cwd=None, **kw):
+            if cmd[0] == 'git':
+                return subprocess.CompletedProcess(cmd, 0, b'git version 0.0.0\n', b'')
+            if pathlib.Path(cwd) == runner.ROOT:
+                return subprocess.CompletedProcess(cmd, 0, b'', b'first line\nOK')
+            changed = {f: (pathlib.Path(cwd) / f).read_text(encoding='utf-8') for f in sources}
+            changed = {f: text for f, text in changed.items() if text != sources[f]}
+            seen.append(changed)
+            status, words = said_of[next(iter(changed))] if changed else (0, b'first line\nOK')
+            return subprocess.CompletedProcess(cmd, status, b'', words)
+        in_script, in_tests, in_runner = "HOST = 'github.com'\n", 'if __name__ == ' "'__main__':\n", 'def clean' '():\n'
+        runner.MUTATIONS = {'a': (in_script, "HOST = 'elsewhere'\n")}
+        runner.TEST_MUTATIONS = {'b': (in_tests, 'if True:\n')}
+        runner.RUNNER_MUTATIONS = {'c': (in_runner, 'def clean(*a):\n'), 'd': ('a text that is in none ' 'of the three files', '')}
+        said = io.StringIO()
+        subprocess.run = spy
+        try:
+            with contextlib.redirect_stdout(said):
+                code = runner.main()
+                runner.TEST_MUTATIONS, runner.RUNNER_MUTATIONS = {}, {}
+                alone = runner.main()
+        finally:
+            subprocess.run = real
+        self.assertEqual(said.getvalue().splitlines()[1:7], [
+            f"{'the script as it is':52s} PASSES  OK", f"{'a':52s} DETECTED  FAILED (failures=1)",
+            f"{'b':52s} NOT DETECTED  FAILED (errors=1, expected failures=1)", f"{'c':52s} NOT DETECTED  OK",
+            f"{'d':52s} DOES NOT APPLY  0 matches", 'not detected or not applicable: 3'])
+        self.assertEqual((code, alone), (1, 0))
+        self.assertEqual(said.getvalue().splitlines()[-1], 'not detected or not applicable: 0')
+        self.assertEqual(sorted((f, text) for one in seen for f, text in one.items()), sorted(
+            [(runner.SCRIPT, sources[runner.SCRIPT].replace(in_script, "HOST = 'elsewhere'\n")),
+             (runner.TESTS, sources[runner.TESTS].replace(in_tests, 'if True:\n')),
+             (runner.RUNNER, sources[runner.RUNNER].replace(in_runner, 'def clean(*a):\n')),
+             (runner.SCRIPT, sources[runner.SCRIPT].replace(in_script, "HOST = 'elsewhere'\n"))]))
+        self.assertEqual([len(one) for one in seen], [1] * 4, 'each run changes one file, and a mutation that does not apply is not run')
 
 
 if __name__ == '__main__':
