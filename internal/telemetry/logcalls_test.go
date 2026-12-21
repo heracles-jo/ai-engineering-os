@@ -50,6 +50,7 @@ var fixedWords = map[string]bool{
 	"google.golang.org/grpc/status.Code":           true,
 	module + "/internal/worker.describe":           true,
 	module + "/internal/gateway.certificateReason": true,
+	module + "/internal/configrepo.auditFailure":   true,
 }
 
 var errorType = types.Universe.Lookup("error").Type().Underlying().(*types.Interface)

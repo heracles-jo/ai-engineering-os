@@ -467,7 +467,11 @@ func serve(ctx context.Context, o serveOptions) error {
 		// starts whatever git the host has. It says so when the store
 		// would not open with it; a host without git is said nothing.
 		if err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {
-			logger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())
+			// The refusal's text names the git's path and what it said:
+			// the line says what follows from it, and the version the store
+			// needs (ADR-024 decision 35). The operator runs git --version.
+			logger.Warn("the configuration store is off, and would not start with the git of this host",
+				"errorClass", telemetry.Class(err), "code", "config_store.git_unusable", "required", configrepo.MinGitVersion.String())
 		}
 	} else {
 		signer, err := configrepo.LoadSigner(o.configDir)

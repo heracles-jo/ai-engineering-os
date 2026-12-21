@@ -13,7 +13,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -509,9 +508,11 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		return logs.String()
 	}
 	// warned looks for the one warning about the git in PATH, and reads
-	// it on its own record: its level, and an error that is the refusal
-	// with the path of that git and how it ends, to the letter. A warning
-	// about anything else does not stand in for it.
+	// it on its own record: its level, the class and code of the refusal and
+	// the version the store needs, and nothing else. The refusal's text
+	// (the path of that git, how it ends) is not in it: P1-004B (ADR-024
+	// decision 35) changed the line from the error's text to these fields.
+	// A warning about anything else does not stand in for it.
 	warned := func(t *testing.T, name, logs, ends string) {
 		t.Helper()
 		found := gitWarnings(t, logs)
@@ -523,15 +524,21 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		if record["level"] != "WARN" {
 			t.Errorf("%s: the level of the warning is %v", name, record["level"])
 		}
-		want := "configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and " +
-			strconv.Quote(filepath.Join(os.Getenv("PATH"), "git")) + " " + ends +
-			"; the store relies on git to refuse a file mode that is not canonical, and not every older git does"
-		if record["error"] != want {
-			t.Errorf("%s: the warning says\n%v\nwant\n%s", name, record["error"], want)
+		want := map[string]any{"errorClass": "internal", "code": "config_store.git_unusable", "required": "2.38.0"}
+		for field, value := range want {
+			if record[field] != value {
+				t.Errorf("%s: the warning's %s is %v, want %v", name, field, record[field], value)
+			}
 		}
 		for field := range record {
-			if field != "time" && field != "level" && field != "msg" && field != "error" {
+			if _, ok := want[field]; !ok && field != "time" && field != "level" && field != "msg" {
 				t.Errorf("%s: the warning has a field %q: %v", name, field, record[field])
+			}
+		}
+		raw, _ := json.Marshal(record)
+		for _, text := range []string{ends, filepath.Join(os.Getenv("PATH"), "git")} {
+			if strings.Contains(string(raw), text) {
+				t.Errorf("%s: the warning repeats the refusal's text (%q): %s", name, text, raw)
 			}
 		}
 	}
