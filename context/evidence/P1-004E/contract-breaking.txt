@@ -1,24 +1,28 @@
-# commit 1ac2a8d238f7f4240e5bd5f311bc5eae05057f83, 2026-12-21 13:59:01 +0900, macOS arm64
-# origin/main is a6b2c857b50391e9ce901cb1c38c8387c8f1f545 (the local ref: not fetched for this run)
-# command: mise exec -- make contract-breaking
+# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:01 +0900, macOS arm64
+# command: mise exec -- make contract-breaking (origin/main is e996a7747907b6e6ceb88f71a2e2a551b2a83d6a, the local ref: not fetched for this run)
 buf breaking --against '.git#ref=origin/main'
 GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
 No breaking changes to report, but the specs are different.
 Run 'oasdiff diff' to see structural differences.
 # exit status: 0
 
-# command: mise exec -- make contract-breaking CONTRACT_BASE=c6a5392   (the base of this task: agent/P1-004D-1 before the merge)
-buf breaking --against '.git#ref=c6a5392'
-GO="go" PYTHON="python3" scripts/rest-breaking.sh 'c6a5392'
-No breaking changes to report, but the specs are different.
-Run 'oasdiff diff' to see structural differences.
-# exit status: 0
-
-# command: mise exec -- make contract-breaking CONTRACT_BASE=9007a00   (the commit the review read)
+# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:05 +0900, macOS arm64
+# command: mise exec -- make contract-breaking CONTRACT_BASE=9007a00
 buf breaking --against '.git#ref=9007a00'
 GO="go" PYTHON="python3" scripts/rest-breaking.sh '9007a00'
 No breaking changes to report, but the specs are different.
 Run 'oasdiff diff' to see structural differences.
 # exit status: 0
 
-# git diff 9007a00 HEAD -- api/openapi/openapi.yaml: 2 lines changed (2 removed, 2 added), each the description of one operation (rollbackConfig, listRevisionFiles). api/protobuf and api/events: no change.
+# commit 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede, 2026-12-21 15:24:11 +0900, macOS arm64
+# command: mise exec -- make contract-breaking CONTRACT_BASE=32c246b
+buf breaking --against '.git#ref=32c246b'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh '32c246b'
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+# exit status: 0
+
+# git diff --stat 32c246b 1cdcbef -- api/:  2 files changed, 2 insertions(+), 2 deletions(-)
+# git diff --numstat 32c246b 1cdcbef -- api/:
+#   1	1	api/CONTRACTS.md
+#   1	1	api/openapi/openapi.yaml

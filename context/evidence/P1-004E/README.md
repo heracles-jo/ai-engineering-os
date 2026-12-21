@@ -12,7 +12,7 @@
 
 ## 독립 리뷰 뒤의 보완 (2026-12-21, Claude Code, macOS arm64)
 
-교차 공급자 리뷰가 열렸다: Claude Code(새 문맥)가 `9007a00`의 tree를 읽고 **FAIL**을 냈다. medium 1건(M-1), low 7건(L-1–L-7), high 없음. 보완은 commit `1ac2a8d`다. 아래의 검증은 모두 그 commit의 tree에서 했고, 그 뒤의 commit은 `context/evidence/P1-004E/`만 바꾼다. **이 보완은 아직 다시 리뷰받지 않았다**: 아래는 고친 쪽의 검증이고 독립 리뷰의 통과가 아니다.
+교차 공급자 리뷰가 열렸다: Claude Code(새 문맥)가 `9007a00`의 tree를 읽고 **FAIL**을 냈다. medium 1건(M-1), low 7건(L-1–L-7), high 없음. 보완은 commit `1ac2a8d`다. 아래의 명령은 그 commit의 tree에서 돌렸고, 그 뒤의 commit(`32c246b`)은 `context/evidence/P1-004E/`만 바꾼다. (바로잡음, 2차 리뷰 N-4: 처음에는 "아래의 검증은 모두 그 commit의 tree에서 했고"라고 적었으나 변형 가운데 go-H1–H6은 `config_test.go`에 한 줄을 더하기 전의 tree에서 돌린 것이어서 줄 번호가 하나씩 어긋났다. 이 절이 가리키는 출력 파일들은 아래 2차 보완에서 `1cdcbef`의 것으로 바뀌었다: 이 절의 것은 commit `32c246b`에 있다.) **이 보완은 아직 다시 리뷰받지 않았다**: 아래는 고친 쪽의 검증이고 독립 리뷰의 통과가 아니다.
 
 | 결함 | 조치 |
 |---|---|
@@ -45,3 +45,62 @@
 - Chromium 밖의 브라우저, screen reader가 확인란을 읽는 방식.
 - 구성원(게시 권한 없음)이 실제로 받는 화면, 실제로 서명이 깨진 revision을 화면이 받는 경우(e2e는 둘 다 응답을 고쳐 만든다. 서버 쪽은 통합 test가 실제 DB에서 본다).
 - 감사 기록 쓰기가 실패할 때의 log 경로(`unverified`의 오류 분기)는 test가 없다.
+
+## 독립 리뷰 2차 뒤의 보완 (2026-12-21, Claude Code, macOS arm64)
+
+보완 `1ac2a8d`(증거 `32c246b`)를 두 reviewer가 읽었다: Codex **FAIL**(medium 2: M-2, M-3. low 4: L-8–L-11), Claude Code(새 문맥) **PASS**(low 4: N-1–N-4). 둘 다 1차의 M-1과 L-1–L-7은 닫혔다고 했다. 이 절의 보완은 commit `1cdcbef`다. 아래의 검증과 변형은 모두 그 commit의 깨끗한 tree(`git status --porcelain`이 빈 상태)에서 돌렸고 출력은 돌린 뒤에 이 directory로 옮겼다(줄 끝의 공백만 지웠다). **이 보완은 아직 다시 리뷰받지 않았다. push하지 않았고 CI는 돌지 않았다.**
+
+| 결함 | 조치 |
+|---|---|
+| M-2 / N-1 읽기 요청이 감사 기록을 끝없이 늘린다 | 고침. `config.unverified`는 같은 tenant·scope·순번·검사에 한 번이다: 기록의 transaction 안에서 advisory lock → 있는지 읽기 → 없을 때만 쓰기. 표와 migration은 그대로다(ADR-023 결정 8). `TestARefusalIsRecordedOnce`(24개의 동시 요청, 두 사람의 되풀이, 다른 revision은 새 기록 하나), 기존 두 test의 수(둘 → 하나). 남는 것(찾는 읽기의 비용, 다른 site가 시키는 GET의 첫 기록, 화면이 스스로 다시 묻는 때)은 ADR-023 한계 1과 THREAT_MODEL 58번에 적었다 |
+| M-3 / N-2 pack의 자리를 쥔 채 요청의 context로 기록한다 | 고침. 자리와 git은 `signedManifest`가 맡고 기록은 자리를 돌려준 뒤에, 요청의 취소와 떨어진 3초 한도 안에 한다(결정 9). `TestARefusalIsRecordedWithoutAPlaceAmongThePacks`(`LOCK TABLE audit_log IN ACCESS EXCLUSIVE MODE`를 쥔 채 요청 넷: 자리 0개, 다른 tenant의 Worker pack이 1초 안에 나옴, 넷 모두 표가 잠긴 채로 거부를 받음, 기록 0건, 잠금이 풀린 뒤의 거부는 기록됨), `TestARefusalIsRecordedThoughTheReaderLeft` |
+| 기록을 쓰지 못하는 분기 (1차에서 test가 없다고 적은 것) | 고침. `TestARefusalThatIsNotRecordedIsARefusal`: 거부는 그대로이고 목록은 없다 |
+| L-8 `retryable: false`가 응답에 실제로 있는지 | 고침. `TestRevisionFiles`가 pointer로 읽어 field가 있는지를 본다 |
+| L-9 e2e의 요청 수가 stream의 다시 읽기에 흔들린다 | 고침. 세는 동안 stream을 붙잡아 두고(2건), 놓으면 한 번씩 다시 묻는 것(4건)까지 본다 |
+| L-10 공개 문서가 "기록된다"고 적었다 | 고침. OpenAPI의 `listRevisionFiles` description과 CONTRACTS: 기록을 시도하고, 한 번이며, 쓰지 못하면 log에 남고 응답은 같다 |
+| L-11 기록 실패의 log에 오류의 글이 들어간다 | 고침(이 task가 더한 log). 실패의 종류만 쓴다(`timeout`, `canceled`, `sqlstate_<code>`, `other`). test가 경로와 내용의 표지를 넣은 오류로 본다. git의 stderr가 log에 남는 것은 이 task 전부터 있던 것이고 고치지 않았다: ADR-023 한계 8 |
+| N-3 깨진 revision에서도 같은 404인지 | 고침. `TestRevisionFilesOfAMembersOwnScope`가 서명을 한 bit 바꾼 뒤 같은 호출을 두 번씩 더 한다: 넷 모두 404, 두 tenant의 기록 0건, 그 뒤 주인의 거부가 기록 하나 |
+| N-4 `mutations.txt`의 handler 변형이 commit된 tree의 것이 아니다 | 고침. 맞다: 1차의 go-H1–H6은 `config_test.go`에 한 줄을 더하기 전에 돌린 것이었고 "모두 그 commit의 tree에서"는 틀린 문장이었다(위 절에 바로잡았다). 이번에는 변형을 전부 `1cdcbef`에서 다시 돌렸고 변형마다 시작할 때 tree가 깨끗한지와 commit을 기록했다. `mutations.txt`는 그 결과로 바꿨다(1차의 것은 `32c246b`에 있다) |
+
+### 실행한 명령 (`1cdcbef`)
+| 명령 | 결과 | 출력 |
+|---|---|---|
+| `mise exec -- make check` | exit 0. vitest 9 파일 77건, Go test·build·Linux 교차 build, `docs-check`, `contract-check`. Go package 일부는 `(cached)`로 적혔다 | `check.txt` |
+| `mise exec -- make docs-check` | exit 0. PASS(정책 30, trace 30, 수용 30) | `docs-check.txt` |
+| `mise exec -- make contract-breaking` (origin/main `e996a77`, fetch하지 않은 local ref. 1차 때는 `a6b2c85`였다) | exit 0. breaking 없음 | `contract-breaking.txt` |
+| `mise exec -- make contract-breaking CONTRACT_BASE=9007a00`, `…=32c246b` | 둘 다 exit 0. `32c246b`와의 `api/` 차이는 두 줄이다(OpenAPI의 description 하나, CONTRACTS 한 줄) | `contract-breaking.txt` |
+| `AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-integration` (첫 실행) | **exit 2, 실패.** `internal/configrepo`가 `go test`의 package 한도 10분에 걸렸다(601초. 그때 돌던 것은 `TestAWorkerReportsItsChanges`이고 그 앞에 실패한 test는 없다). 나머지 17 package는 `ok`. 그때 이 기계의 load average는 60 안팎이었다(다른 agent들의 실행) | `test-integration-timeout.txt` |
+| 같은 명령 (둘째 실행, 같은 commit) | exit 0. PostgreSQL 18.7 container, `ok` 18 package, FAIL 없음. `internal/configrepo`는 400.9초였다(1차 보완 때 286.6초. 이번에 더한 test 넷과 기계의 부하가 섞인 수다: 따로 재지 않았다) | `test-integration.txt` |
+| `AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e` | exit 0. Chromium 16 passed | `test-e2e.txt` |
+
+commit하기 전의 같은 내용의 tree에서도 `make check`(exit 0)와 `make test-e2e`(16 passed)를 한 번씩 돌렸다: 그 출력은 여기에 두지 않았다.
+
+### 변형 검사
+보호 조건을 하나씩 빼고 test를 돌린 뒤 그 파일만 되돌렸다(뺀 줄, 명령, commit, 실패한 줄은 `mutations.txt`). **31개 모두 잡혔다**: Go 통합 12, Go handler 7, vitest 4, e2e 8. 1차의 22개를 모두 다시 돌린 것에 이번의 9개를 더한 것이다.
+
+| 변형 | 잡은 test |
+|---|---|
+| R1 있는지 읽기가 늘 "없다" (한 번이라는 한정을 뺌) | `TestRevisionFilesNeedTheSignature`, `TestRevisionFilesNeedTheSignedManifest`, `TestARefusalIsRecordedOnce` |
+| R2 advisory lock을 뺌 | `TestARefusalIsRecordedOnce`(동시 요청 24개 뒤 기록이 여럿). 경합에 달린 변형이다: 한 번 돌렸고 그 한 번에 잡혔다 |
+| R3 기록하는 동안 pack의 자리를 쥠 | `TestARefusalIsRecordedWithoutAPlaceAmongThePacks`(자리 4개가 쥐여 있고 다른 tenant의 pack이 한도를 넘김) |
+| R4 기록에 자체 한도가 없음 | 같은 test(13초 뒤에도 답이 없음) |
+| R5 기록을 요청의 context로 | `TestARefusalIsRecordedThoughTheReaderLeft`(기록 0건) |
+| R6 log에 오류의 글 | `TestARefusalThatIsNotRecordedIsARefusal`(여덟 경우), `…WithoutAPlaceAmongThePacks` |
+| R7 기록하지 못하면 거부하지 않음 | `TestARefusalThatIsNotRecordedIsARefusal`, `…WithoutAPlaceAmongThePacks` |
+| R8 SQLSTATE의 꼴을 보지 않음 | `TestARefusalThatIsNotRecordedIsARefusal`(code 자리에 경로가 든 오류) |
+| H7 `retryable`에 `omitempty` | `TestRevisionFiles`(`config_test.go:718`) |
+| M4 개인 scope의 RLS (1차의 것) | 이번에 더한 깨진 revision의 단언(404, 기록 0건)도 함께 실패한다 |
+
+- M4는 `db/migrations/00006_config_revisions.sql`의 한 줄을 실행하는 동안만 바꾼다. 끝나면 사본과 byte 단위로 견줘 되돌렸고 `git status`는 비어 있다. 처음 시도는 적용되지 않았다(바꿀 글이 파일에 두 번 있었다): 앞 두 줄을 붙여 다시 돌렸다.
+- M2(manifest hash를 보지 않음)의 출력에 있는 "0 sessions wait for a lock"은 그 변형의 결과다(거부가 없으니 기록까지 가는 요청이 없다).
+- L-9에는 변형이 없다. 고친 test가 reviewer의 재현을 스스로 한다: stream을 놓으면 요청 수가 2에서 4가 되는 것을 본다(전의 단언 `[2, 2]`가 그 순서에서 깨진다는 뜻이다).
+
+### 확인하지 못한 것
+- 이 보완에 대한 독립 리뷰.
+- CI: push하지 않았다. Linux runner에서의 결과는 없다.
+- `internal/configrepo`의 통합 test가 부하가 큰 기계에서 package 한도 10분을 넘길 수 있다(위의 첫 실행). 한도와 실행 script는 검증 target이라 고치지 않았다.
+- 같은 기록을 찾는 읽기가 감사 기록이 많은 tenant에서 얼마나 걸리는지(ADR-023 한계 1). 3초 한도를 넘긴 뒤 DB 쪽 session이 어떻게 끝나는지는 따로 보지 않았다: test가 본 것은 잠금이 풀린 뒤 기록이 0건이라는 것이다.
+- control plane이 둘 이상의 process일 때의 한 번(lock과 읽기는 DB에 있으므로 같으리라고 보지만 test는 한 process다).
+- 실제 브라우저에서 다른 site의 link로 이 GET에 cookie가 실리는지.
+- Chromium 밖의 브라우저, screen reader.
+- 구성원(게시 권한 없음)이 실제로 받는 화면, 실제로 서명이 깨진 revision을 화면이 받는 경우(e2e는 둘 다 응답을 고쳐 만든다).

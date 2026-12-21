@@ -1,95 +1,227 @@
-P1-004E mutation checks (2026-12-21, macOS arm64, Chromium for e2e)
+P1-004E mutation checks, second round (2026-12-21, macOS arm64, Chromium for e2e)
 Each entry: one protection taken out of one file (the diff), the tests run against it, then the file put back
 (compared byte for byte with the copy taken before). CAUGHT: a test failed. NOT CAUGHT: every test passed.
 Every mutated tree built and every command ran: a build failure is not counted as caught.
+Every run began from a clean tree (git status --porcelain empty) at the commit its entry names:
+line numbers in the output are those of that commit. This file replaces the first round's, whose
+go-H1 to go-H6 had been run on a config_test.go one line shorter than the committed one (review N-4).
 
 == go-M1-signature
-command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
   -	if !isObjectID(rev.GitCommit) || !s.Verify(kind, rev) {
   +	if !isObjectID(rev.GitCommit) || kind == "" {
 result: CAUGHT
-  |     revision_files_integration_test.go:89: a key this control plane does not have: err = <nil> with 3 files, want a refusal by the signature check
-  | --- FAIL: TestRevisionFilesNeedTheSignature (4.81s)
+  |     revision_files_integration_test.go:126: a key this control plane does not have: err = <nil> with 3 files, want a refusal by the signature check
+  | --- FAIL: TestRevisionFilesNeedTheSignature (7.96s)
+  |     revision_files_integration_test.go:227: the member: err = <nil> with 2 files, want a refusal by the signature check
+  | --- FAIL: TestRevisionFilesOfAMembersOwnScope (3.75s)
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:280: a reader at once: err = <nil> with 2 files
 
 == go-M2-manifest-hash
-command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
   -	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) != rev.ManifestHash {
   +	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) == "" {
 result: CAUGHT
-  |     revision_files_integration_test.go:139: the manifest of another revision: err = <nil> with 2 files, want a refusal by the manifest_hash check
-  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (3.98s)
+  |     revision_files_integration_test.go:160: the manifest of another revision: err = <nil> with 2 files, want a refusal by the manifest_hash check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (8.40s)
+  |     revision_files_integration_test.go:366: 0 sessions wait for a lock after 2.619283375s, want 4
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (15.27s)
+  |     revision_files_integration_test.go:466: an error of any kind: err = <nil> with 2 files, want a refusal by the manifest_hash check
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (6.33s)
 
 == go-M3-manifest-format
-command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
   -	if !ok || m.SchemaVersion != manifestSchema || m.PolicyVersion != rev.PolicyVersion || len(m.Entries) > maxFiles {
   +	if !ok || m.SchemaVersion != manifestSchema || len(m.Entries) > maxFiles {
 result: CAUGHT
-  |     revision_files_integration_test.go:146: a manifest of other rules: err = <nil> with 3 files, want a refusal by the manifest_format check
-  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (4.30s)
+  |     revision_files_integration_test.go:167: a manifest of other rules: err = <nil> with 3 files, want a refusal by the manifest_format check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (9.13s)
 
 == go-M4-own-scope-rls
-command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
   -  AND (kind = 'tenant' OR owner_user_id = app_user_id())
   +  AND (kind = 'tenant' OR owner_user_id IS NOT NULL)
 result: CAUGHT
-  |     revision_files_integration_test.go:38: wrong scope: <nil>
-  | --- FAIL: TestRevisionFiles (4.23s)
-  |     revision_files_integration_test.go:176: the owner of the tenant: err = <nil> with 2 files, want not found
-  |     revision_files_integration_test.go:176: an admin: err = <nil> with 2 files, want not found
-  |     revision_files_integration_test.go:176: another member: err = <nil> with 2 files, want not found
-  | --- FAIL: TestRevisionFilesOfAMembersOwnScope (2.77s)
+  |     revision_files_integration_test.go:44: wrong scope: <nil>
+  | --- FAIL: TestRevisionFiles (28.65s)
+  |     revision_files_integration_test.go:201: another member: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:201: the owner of the tenant: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:201: an admin: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:217: an admin, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:217: an admin, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:217: another member, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:217: another member, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:217: the owner of the tenant, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+
+== go-R1-recorded-every-time
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -			`SELECT EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3)`,
+  +			`SELECT EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3 AND false)`,
+result: CAUGHT
+  |     revision_files_integration_test.go:144: audit records: ["config_scope:01a2975f-56dd-7c7a-a988-64a6f2928245 seq:2 check:signature" "config_scope:01a2975f-56dd-7c7a-a988-64a6f2928245 seq:2 check:signature"], want one of "config_scope:01a2
+  | --- FAIL: TestRevisionFilesNeedTheSignature (7.66s)
+  |     revision_files_integration_test.go:175: audit records: ["config_scope:01a2975f-71eb-709b-a641-f8ee7b8c2e7a seq:3 check:manifest_hash" "config_scope:01a2975f-71eb-709b-a641-f8ee7b8c2e7a seq:2 check:manifest_format" "config_scope:01a2975f
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (8.27s)
+  |     revision_files_integration_test.go:283: audit records after 24 readers at once: ["config_scope:01a2975f-a897-7ec4-899f-e0b4a484e93e seq:1 check:signature" "config_scope:01a2975f-a897-7ec4-899f-e0b4a484e93e seq:1 check:signature" "config
+  | --- FAIL: TestARefusalIsRecordedOnce (5.33s)
+
+== go-R2-no-lock
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -		if _, err := tx.Exec(bounded, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
+  +		if _, err := tx.Exec(bounded, `SELECT $1::int, hashtext($2)`,
+result: CAUGHT
+  |     revision_files_integration_test.go:283: audit records after 24 readers at once: ["config_scope:01a29761-6089-79c2-ab4a-d0af3cc79edd seq:1 check:signature" "config_scope:01a29761-6089-79c2-ab4a-d0af3cc79edd seq:1 check:signature" "config
+  | --- FAIL: TestARefusalIsRecordedOnce (6.85s)
+
+== go-R3-place-held-while-recording
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -		// The place among the packs is given back by now.
+  +		s.store.packs <- struct{}{}
+  +		defer func() { <-s.store.packs }()
+result: CAUGHT
+  |     revision_files_integration_test.go:371: 4 places among the packs are held while the refusals wait to be recorded
+  |     revision_files_integration_test.go:377: the pack of another tenant's Worker meanwhile: context deadline exceeded, 0 bytes
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (13.74s)
+
+== go-R4-no-limit-of-its-own
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), unverifiedAuditWait)
+  +	bounded, cancel := context.WithCancel(context.WithoutCancel(ctx))
+result: CAUGHT
+  |     revision_files_integration_test.go:391: a reader has no answer 13.202305292s after asking: the record has no limit of its own
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (18.87s)
+
+== go-R5-the-readers-context
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), unverifiedAuditWait)
+  +	bounded, cancel := context.WithTimeout(ctx, unverifiedAuditWait)
+result: CAUGHT
+  |     revision_files_integration_test.go:523: audit records: [], and the log:
+  | --- FAIL: TestARefusalIsRecordedThoughTheReaderLeft (6.15s)
+
+== go-R6-log-the-error-text
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -			"scope", tenant.FormatID(rev.ScopeID), "seq", rev.Seq, "check", check, "reason", auditFailure(err))
+  +			"scope", tenant.FormatID(rev.ScopeID), "seq", rev.Seq, "check", check, "reason", err.Error())
+result: CAUGHT
+  |     revision_files_integration_test.go:398: 0 of them logged with the check and the reason, want 4:
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (7.75s)
+  |     revision_files_integration_test.go:470: an error of any kind, signature: the log is
+  |     revision_files_integration_test.go:470: an error of any kind, manifest_hash: the log is
+  |     revision_files_integration_test.go:470: an error of the database, signature: the log is
+  |     revision_files_integration_test.go:470: an error of the database, manifest_hash: the log is
+  |     revision_files_integration_test.go:470: an error of the database with a code that is none, signature: the log is
+  |     revision_files_integration_test.go:470: an error of the database with a code that is none, manifest_hash: the log is
+  |     revision_files_integration_test.go:470: the limit of time, signature: the log is
+  |     revision_files_integration_test.go:470: the limit of time, manifest_hash: the log is
+
+== go-R7-not-recorded-not-refused
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  +		return nil
+result: CAUGHT
+  |     revision_files_integration_test.go:385: a reader: err = <nil> with 0 files
+  |     revision_files_integration_test.go:385: a reader: err = <nil> with 0 files
+  |     revision_files_integration_test.go:385: a reader: err = <nil> with 0 files
+  |     revision_files_integration_test.go:385: a reader: err = <nil> with 0 files
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (9.67s)
+  |     revision_files_integration_test.go:466: an error of any kind: err = <nil> with 0 files, want a refusal by the signature check
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (5.45s)
+
+== go-R8-any-code-in-the-log
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	case errors.As(err, &pgErr) && isSQLState(pgErr.Code):
+  +	case errors.As(err, &pgErr):
+result: CAUGHT
+  |     revision_files_integration_test.go:470: an error of the database with a code that is none, signature: the log is
+  |     revision_files_integration_test.go:470: an error of the database with a code that is none, manifest_hash: the log is
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (4.51s)
 
 == go-H1-header-twice
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
   +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (ids[0] != tenant.FormatID(principalOf(r).UserID)) {
 result: CAUGHT
   | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
-  |     config_test.go:637: status = 202, want 409 (body {"id":"0190a1b2-0000-7000-8000-0000000000c2","status":"published","traceId":"98247d11a0f452d20e721f809dc37a7d","revision":{"id":"0190a1b2-0000-7000-8000-0000000000c2","tenantId":"02000000
+  |     config_test.go:638: status = 202, want 409 (body {"id":"0190a1b2-0000-7000-8000-0000000000c2","status":"published","traceId":"2952d6cd98687718dc50ceaca838611b","revision":{"id":"0190a1b2-0000-7000-8000-0000000000c2","tenantId":"02000000
 
 == go-H2-header-vs-tenant
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
   +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).TenantID)) {
 result: CAUGHT
   | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
-  |     config_test.go:623: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"da35cea4117e66542ff42abd1e2b0b90","retryable":false}
+  |     config_test.go:624: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"dc2621870f535338e4b54453abc12a29","retryable":false}
 
 == go-H3-header-always-rejects
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
   +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) >= 1) {
 result: CAUGHT
   | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
-  |     config_test.go:623: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"dadbaf06d734e015844f5937f4b44eed","retryable":false}
+  |     config_test.go:624: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"9bc33c70757d0705ef08b17f0bde2c12","retryable":false}
 
 == go-H4-scope-list-userid
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	out := configScopeList{TenantID: tenant.FormatID(p.TenantID), UserID: tenant.FormatID(p.UserID), Items: make([]configScopeView, 0, len(scopes))}
   +	out := configScopeList{TenantID: tenant.FormatID(p.TenantID), UserID: tenant.FormatID(p.TenantID), Items: make([]configScopeView, 0, len(scopes))}
 result: CAUGHT
   | --- FAIL: TestListConfigScopes (0.00s)
-  |     config_test.go:242: userId "02000000-0000-0000-0000-000000000000", tenantId "02000000-0000-0000-0000-000000000000", want those of the session
+  |     config_test.go:243: userId "02000000-0000-0000-0000-000000000000", tenantId "02000000-0000-0000-0000-000000000000", want those of the session
 
 == go-H5-files-scope-optional
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	if !valid || !ok {
   +	if !valid || !ok && r == nil {
 result: CAUGHT
   | --- FAIL: TestRevisionFiles (0.00s)
-  |     config_test.go:682: status = 404, want 400 (body {"code":"not_found","message":"No such resource.","traceId":"71cecb1e95e0db0c1d4e2df5ef368c06","retryable":false}
+  |     config_test.go:683: status = 404, want 400 (body {"code":"not_found","message":"No such resource.","traceId":"79abc03ac1bfacc45b3bd088e95ba3d8","retryable":false}
   | --- FAIL: TestRoutesMatchTheContract (0.00s)
   |     contract_test.go:304: GET /v1/config/revisions/{id}/files (listRevisionFiles) is in the contract as implemented but the server answers 404
 
 == go-H6-unverified-as-unavailable
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- go test -count=1 ./internal/controlplane/
   -	case errors.Is(err, configrepo.ErrRevisionUnverified):
   +	case errors.Is(err, configrepo.ErrRevisionUnverified) && r == nil:
 result: CAUGHT
   | --- FAIL: TestRevisionFiles (0.00s)
-  |     config_test.go:710: error body = {Code:unavailable Message:The request could not be completed. Try again. TraceID:1d0f9353a236d6a5f7aac241376f52a4 Retryable:true Violations:[]}, want code "revision_unverified" with a message and a trace
+  |     config_test.go:711: error body = {Code:unavailable Message:The request could not be completed. Try again. TraceID:82f05c5ebd1f8205f0a90d034d97b03b Retryable:true Violations:[]}, want code "revision_unverified" with a message and a trace
+
+== go-H7-retryable-omitted
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	Retryable bool   `json:"retryable"`
+  +	Retryable bool   `json:"retryable,omitempty"`
+result: CAUGHT
+  | --- FAIL: TestRevisionFiles (0.00s)
+  |     config_test.go:718: a manifest that is not ours: the answer does not say retryable false: {"code":"revision_unverified","message":"The server could not verify this revision and does not show it. Trying again will not help.","traceId":"7
+  |     config_test.go:718: not allowed: the answer does not say retryable false: {"code":"forbidden","message":"Your role in this tenant does not allow this.","traceId":"65fc8604aee09ba4e4c5bb7864cd389b"}
+  |     config_test.go:718: a row that is not signed: the answer does not say retryable false: {"code":"revision_unverified","message":"The server could not verify this revision and does not show it. Trying again will not help.","traceId":"c9ba
 
 == web-W1a-history-tenant
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- make web-test
   -    if (list.items.some((r) => r.tenantId !== tenantId || r.scopeId !== scopeId)) {
   +    if (list.items.some((r) => r.scopeId !== scopeId)) {
@@ -98,6 +230,7 @@ result: CAUGHT
   |       Tests  1 failed | 76 passed (77)
 
 == web-W1b-history-scope
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- make web-test
   -    if (list.items.some((r) => r.tenantId !== tenantId || r.scopeId !== scopeId)) {
   +    if (list.items.some((r) => r.tenantId !== tenantId)) {
@@ -106,6 +239,7 @@ result: CAUGHT
   |       Tests  1 failed | 76 passed (77)
 
 == web-W2-retry-ignores-retryable
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- make web-test
   -  return failures < 1 && err instanceof ApiError && (err.status === 0 || (err.status >= 500 && err.retryable !== false));
   +  return failures < 1 && err instanceof ApiError && (err.status === 0 || (err.status >= 500));
@@ -115,91 +249,100 @@ result: CAUGHT
   |       Tests  1 failed | 76 passed (77)
 
 == web-W3-retryable-not-read
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: mise exec -- make web-test
   -      if (typeof p.retryable === "boolean") retryable = p.retryable;
-  +      
+  +
 result: CAUGHT
   |  FAIL  lib/api.test.ts > configuration > reads once more what may have failed by chance, and not what the server says will fail again
   | AssertionError: expected [ 'revision_unverified', undefined ] to deeply equal [ 'revision_unverified', false ]
   |       Tests  1 failed | 76 passed (77)
 
 == e2e-E1-session-mark
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -        if (watch.sure() && watch.mark() === mark) restore({ head, target, key: newKey() });
   +        if (watch.sure()) restore({ head, target, key: newKey() });
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.5s)
-  |     > 980 |     await expect(alert().filter({ hasText: "요청이 만료됐습니다" })).toBeVisible();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (21.3s)
+  |     > 984 |     await expect(alert().filter({ hasText: "요청이 만료됐습니다" })).toBeVisible();
   |   1 failed
-  |   11 passed (1.2m)
+  |   11 passed (1.3m)
 
 == e2e-E2-can-publish
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
   +      {scope.id === "" ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (21.5s)
-  |     > 1005 |     await expect(page.getByText("공용 설정은 소유자와 관리자만 복원할 수 있습니다.")).toBeVisible();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (25.7s)
+  |     > 1009 |     await expect(page.getByText("공용 설정은 소유자와 관리자만 복원할 수 있습니다.")).toBeVisible();
   |   1 failed
-  |   11 passed (1.3m)
+  |   11 passed (1.8m)
 
 == e2e-E3-head
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
   +      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id === "" ? <p>{text.compareHead}</p> : (
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (16.3s)
-  |     > 963 |     await expect(page.getByText("복원하려면 비교 버전에서 최신 버전을 선택하세요.")).toBeVisible();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.9s)
+  |     > 967 |     await expect(page.getByText("복원하려면 비교 버전에서 최신 버전을 선택하세요.")).toBeVisible();
   |   1 failed
-  |   11 passed (1.1m)
+  |   11 passed (1.5m)
 
 == e2e-E4-confirm-key
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -          <Confirm key={from.id + to.id} scope={scope} head={to} target={from} restore={restore} />
   +          <Confirm scope={scope} head={to} target={from} restore={restore} />
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (16.1s)
-  |     > 955 |     await expect(restore).toBeVisible();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (18.4s)
+  |     > 959 |     await expect(restore).toBeVisible();
   |   1 failed
-  |   11 passed (1.1m)
+  |   11 passed (1.9m)
 
 == e2e-E5-focus-question
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -    (mark === undefined ? opener : question).current?.focus();
   +    (mark === undefined ? opener : question).current?.blur();
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.3s)
-  |     > 936 |     await expect(page.getByRole("group", { name: /#4에서 #3의 파일로/ })).toBeFocused();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (20.8s)
+  |     > 940 |     await expect(page.getByRole("group", { name: /#4에서 #3의 파일로/ })).toBeFocused();
   |   1 failed
-  |   11 passed (1.7m)
+  |   11 passed (1.9m)
 
 == e2e-E6-focus-heading
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -    heading.current?.focus();
   +    heading.current?.blur();
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (26.3s)
-  |     > 990 |     await expect(page.getByRole("heading", { name: "파일 변경 내역" })).toBeFocused();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (38.9s)
+  |     > 994 |     await expect(page.getByRole("heading", { name: "파일 변경 내역" })).toBeFocused();
   |   1 failed
-  |   11 passed (1.6m)
+  |   11 passed (2.5m)
 
 == e2e-E7-unverified-text
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} known={text.unreadable} />;
   +  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} />;
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (25.3s)
-  |     > 1023 |     await expect(refusal).toBeVisible();
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (43.9s)
+  |     > 1033 |     await expect(refusal).toBeVisible();
   |   1 failed
-  |   11 passed (2.1m)
+  |   11 passed (2.7m)
 
 == e2e-E8-retry-wiring
+commit: 1cdcbefaa6d10ea7f76624d33e7a501ec0a94ede
 command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
   -        retry: retries,
   +        retry: (failures) => failures < 1 || retries(failures, null),
 result: CAUGHT
-  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (12.3s)
-  |     > 1027 |     expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (32.5s)
+  |     > 1037 |     expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
   |   1 failed
-  |   11 passed (1.2m)
+  |   11 passed (2.4m)
 
