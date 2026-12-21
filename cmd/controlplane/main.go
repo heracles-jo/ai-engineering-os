@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -24,6 +25,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
@@ -482,24 +484,40 @@ func serve(ctx context.Context, o serveOptions) error {
 		logger.Info("configuration store ready", "signingKey", signer.KeyID(), "policyVersion", configrepo.PolicyVersion)
 	}
 
+	// The stream of events: a store the handler reads in the caller's
+	// scope, and a hub that one connection of its own keeps told of what
+	// commits. The hub is closed before the server waits for its requests
+	// to end: a stream ends only when it is told to.
+	hub := events.NewHub()
+	listenCtx, stopListening := context.WithCancel(ctx)
+	defer stopListening()
+	go func() { _ = hub.Listen(listenCtx, events.FromPool(pool), logger) }()
+
 	api := controlplane.NewRouter(controlplane.Options{
 		Identity:     identities,
 		Tenants:      tenant.NewService(pool, authz.RolePolicy{}),
 		Workers:      workers,
 		Config:       config,
+		Events:       &events.Service{Store: events.NewStore(pool), Hub: hub},
 		GatewayPin:   gatewayPin,
 		Policy:       authz.RolePolicy{},
 		Logger:       logger,
 		CookieSecure: cookieSecure,
 	})
+	// Every request of the browser API lives in this context, so that
+	// what is left when the server has stopped waiting can be given up.
+	requests, cutRequests := context.WithCancel(context.Background())
+	defer cutRequests()
 	servers := []*http.Server{{
 		Addr:              addr,
 		Handler:           api,
+		BaseContext:       func(net.Listener) context.Context { return requests },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}}
+	servers[0].RegisterOnShutdown(hub.Close)
 	errCh := make(chan error, 2)
 	go func() { errCh <- servers[0].ListenAndServe() }()
 	var gw *gateway.Server
@@ -543,6 +561,16 @@ func serve(ctx context.Context, o serveOptions) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := servers[0].Shutdown(shutdownCtx); err != nil {
+		// What did not end in time is cut off. A request that waits on
+		// the database (a stream of events that is still being let in,
+		// like any other) would keep its database connection, and the
+		// pool, which is closed next, would wait for it without end.
+		// Closing the connections is not enough for that: net/http only
+		// notices a closed connection once it has read the request's
+		// body, and a handler that waits has often not read it. So the
+		// context of every request is cancelled as well.
+		cutRequests()
+		_ = servers[0].Close()
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {

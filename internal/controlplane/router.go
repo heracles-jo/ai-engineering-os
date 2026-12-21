@@ -2,7 +2,7 @@
 //
 // It serves liveness, readiness, local sign-in and the session resource
 // (P1-005A), tenants and projects (P1-005B), Worker enrollment (P1-001A)
-// and versioned configuration (P1-002). The Worker stream is not here: it is gRPC on its own listener
+// versioned configuration (P1-002) and the stream of events (P1-004A). The Worker stream is not here: it is gRPC on its own listener
 // (internal/gateway, P1-001B). Every other /v1 path
 // answers 401 without a session and 404 with one: an operation that is not
 // implemented is absent, not half present.
@@ -34,6 +34,8 @@ type IdentityService interface {
 	RedeemSetupCode(ctx context.Context, in identity.SetupInput) (identity.Session, error)
 	Login(ctx context.Context, loginName, passphrase string) (identity.Session, error)
 	Authenticate(ctx context.Context, token string) (identity.Principal, error)
+	// Check is Authenticate that does not count as use of the session.
+	Check(ctx context.Context, token string) (identity.Principal, error)
 	Logout(ctx context.Context, token string) error
 	SwitchTenant(ctx context.Context, token string, tenantID tenant.ID) (identity.Session, error)
 }
@@ -48,6 +50,18 @@ type Options struct {
 	// Config serves versioned configuration. Without it those paths are
 	// absent.
 	Config ConfigService
+	// Events serves the stream of events. Without it that path is absent.
+	Events EventService
+	// EventKeepalive is how often an idle event stream speaks and looks at
+	// its session again. Zero means 15 seconds. Tests shorten it.
+	EventKeepalive time.Duration
+	// EventWriteTimeout is how long one write to the reader of an event
+	// stream may take. Zero means 10 seconds. Tests shorten it.
+	EventWriteTimeout time.Duration
+	// MaxEventStreams and MaxEventStreamsPerUser bound the event streams
+	// open at once. Zero means 256 and 8.
+	MaxEventStreams        int
+	MaxEventStreamsPerUser int
 	// GatewayPin is the fingerprint of the certificate the Worker gateway
 	// made for itself ("sha256:<hex>"), shown with every enrollment code so
 	// that the member can give it to the Worker. Empty when there is no
@@ -74,7 +88,20 @@ func NewRouter(o Options) http.Handler {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, config: o.Config, gatewayPin: o.GatewayPin, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure}
+	h := &handler{identity: o.Identity, tenants: o.Tenants, workers: o.Workers, config: o.Config, gatewayPin: o.GatewayPin, policy: o.Policy, log: o.Logger, cookieSecure: o.CookieSecure,
+		events: o.Events, keepalive: o.EventKeepalive, writeTimeout: o.EventWriteTimeout, maxStreams: o.MaxEventStreams, maxStreamsPerUser: o.MaxEventStreamsPerUser}
+	if h.keepalive <= 0 {
+		h.keepalive = defaultEventKeepalive
+	}
+	if h.writeTimeout <= 0 {
+		h.writeTimeout = defaultEventWriteTimeout
+	}
+	if h.maxStreams <= 0 {
+		h.maxStreams = defaultMaxEventStreams
+	}
+	if h.maxStreamsPerUser <= 0 {
+		h.maxStreamsPerUser = defaultMaxEventStreamsPerUser
+	}
 
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeStatus(w, http.StatusOK, "ok") })
@@ -91,6 +118,10 @@ func NewRouter(o Options) http.Handler {
 		if h.workers != nil {
 			// A Worker has no session. Its one-time code is the authority.
 			r.Post("/workers/enroll", h.enrollWorker)
+		}
+		if h.events != nil {
+			// The stream needs a session and does not keep it alive.
+			r.With(sessionLookTime, h.requireSessionBy(h.identity.Check)).Get("/events", h.streamEvents)
 		}
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireSession)

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.10.0",
-    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`) and versioned configuration (`config`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
+    "version": "0.11.0",
+    "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`), versioned configuration (`config`) and the event stream (`events`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
     {
@@ -54,7 +54,7 @@
     },
     {
       "name": "events",
-      "description": "Read-only event stream."
+      "description": "Read-only stream of what changes in the caller's tenant."
     },
     {
       "name": "evaluations",
@@ -74,7 +74,8 @@
     "tenants",
     "projects",
     "workers",
-    "config"
+    "config",
+    "events"
   ],
   "paths": {
     "/v1/auth/setup": {
@@ -1388,8 +1389,8 @@
     "/v1/events": {
       "get": {
         "operationId": "streamEvents",
-        "summary": "SSE replay using authorized cursor",
-        "description": "Server-sent events for the caller's scope. Each `data` line is one event envelope as defined in api/events/event.schema.json. Send Last-Event-ID to resume; when the gap can no longer be replayed the stream tells the client to resync.",
+        "summary": "Stream the events of the caller's tenant",
+        "description": "Server-sent events of the tenant the session is in, in the order they were committed. The stream carries messages of four kinds. A message without an `event` field is one event: its `data` is an envelope as defined in api/events/event.schema.json and its `id` is the place of that event in the stream. `ready` (`data`: `{\"resumed\": boolean}`) is the first message of a stream that starts from now, or that resumes after the `Last-Event-ID` the client sent. `resync` (`data`: `{\"reason\": \"gap\" | \"scope\" | \"unknown\"}`) says that events were or may have been missed and cannot be replayed: the client reads the state again through the API and goes on from this message. It is the first message when `Last-Event-ID` cannot be resumed from, and may come later when a reader falls behind what the server keeps. `keepalive` (`data`: `{}`) comes about every 15 seconds while there is nothing else to send (later when a read or a look at the session is slow); its `id` moves the place past events that are not for this caller. The server keeps the newest 1000 events of a tenant. A caller is sent the events of its tenant that are for every member, those addressed to the caller, and, for owner and admin, those about another member's Worker. The stream ends when the session ends or moves to another tenant, and when the server stops: the client connects again with `Last-Event-ID`, and on 401 signs in again. A stream that is refused (401, 429) is not one a browser's EventSource connects to again by itself. An open stream does not count as use of the session: it does not renew the idle timeout. At most 8 streams per user are open at a time; more are refused with 429 `too_many_streams` and a `Retry-After` header. Clients ignore `event` names and reasons they do not know.",
         "tags": [
           "events"
         ],
@@ -1400,7 +1401,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The event stream.",
+            "description": "The event stream. It stays open.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -1806,7 +1807,7 @@
       "LastEventId": {
         "name": "Last-Event-ID",
         "in": "header",
-        "description": "Identifier of the last event the client processed. It is validated against the caller's scope.",
+        "description": "The `id` of the last message the client received, as the browser sends it when it connects again. It names a tenant, the run of event numbers of the server and a place in the tenant's stream (`<tenant id>:<epoch>:<sequence>`; the place of a tenant that never had an event is sequence 0); clients treat it as opaque and send it back unchanged. A value of another tenant, of a run that has since ended (the numbers started over, or the operator renamed the run after restoring the database), of a place the stream has not reached or no longer keeps, or one that is not spelled as this server writes it, is answered with `resync`, never with events.",
         "schema": {
           "type": "string"
         }

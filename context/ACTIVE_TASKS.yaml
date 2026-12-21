@@ -374,7 +374,7 @@
     {
       "id": "OPS-002",
       "title": "개발 주체의 전환: Evolutionary Bootstrap과 Multi-AI 개발 정책",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["OPS-001"],
       "policies": ["POL-029", "POL-027", "POL-021", "POL-016", "POL-012", "POL-022", "POL-030"],
       "requirements": ["REQ-029", "REQ-030"],
@@ -383,13 +383,16 @@
       "expected_files": ["AGENTS.md", "CLAUDE.md", "prompts/", "docs/ROADMAP.md", "docs/TASK_CATALOG.md", "docs/specifications/EVOLUTION.md", "docs/adr/ADR-020.md", "docs/DEVELOPMENT_TRANSITION.md", "docs/MULTI_AI_DEVELOPMENT_POLICY.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "context/"],
       "estimated_cost": "0",
       "branch": "agent/OPS-002-2",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/20",
+      "merged": "ffd1b29 (사용자가 2026-12-20 12:33 UTC에 merge. ADR-020의 C1–C8은 답을 기다린다)",
       "base_sha": "da0e3fc",
       "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C8이다(C7, C8은 리뷰에서 나왔다). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
     },
     {
       "id": "OPS-003",
       "title": "CI를 self-hosted runner로 전환",
-      "status": "IN_REVIEW",
+      "status": "DONE",
+      "merged": "a6b2c85 (#22, 2026-12-21, CI 50706914783 성공)",
       "depends_on": [],
       "policies": ["POL-021", "POL-019", "POL-020", "POL-016"],
       "requirements": ["REQ-021", "REQ-019", "REQ-020"],
@@ -425,7 +428,7 @@
     {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
-      "status": "IN_PROGRESS",
+      "status": "IN_REVIEW",
       "depends_on": ["P1-003C"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
@@ -434,8 +437,11 @@
       "expected_files": ["internal/events/", "internal/controlplane/", "db/migrations/", "api/openapi/openapi.yaml", "api/events/", "docs/adr/ADR-019.md"],
       "estimated_cost": "0",
       "branch": "agent/P1-004A-1",
-      "base_sha": "835fc6d",
-      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E. base_sha는 main과의 merge-base다: local branch의 첫 commit은 옛 OPS-002 commit(`ac5f9d1`) 위에 있어서, PR을 올리기 전에 agent/OPS-002-2나 main 위로 옮긴다(push한 적이 없으므로 force push가 아니다)"
+      "base_sha": "ffd1b29",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/21",
+      "evidence": "context/evidence/P1-004A/",
+      "acceptance_result": "제품 code의 commit 199bfac에서: mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7, package 17개; TZ=Asia/Seoul과 -race로도 exit 0, 18개), make contract-breaking exit 0, 보호 조건을 하나씩 뺀 변형 76건(database 없이 40, database 쪽 36)을 모두 test가 검출, 실제 binary smoke exit 0(macOS: 실제 Worker의 등록·접속·끊김·폐기가 stream에 오고, 36초 뒤에도 열려 있고, 끊긴 사이의 event를 재생하고, 재생할 수 없는 자리는 resync, LISTEN 연결을 끊어도 다시 잇고, 9번째 stream은 429, 로그아웃에 stream이 닫히고, database를 기다리는 요청이 있어도 SIGTERM 뒤 10–15초에 끝난다), gitleaks no leaks. 독립 리뷰 일곱 round(Codex CLI와 새 문맥의 Claude reviewer): 5차부터 7차까지 둘 다 high·medium 없음. AT-023은 PARTIAL(브라우저로 확인하지 않았다: P1-004D)",
+      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E. branch는 main(`ffd1b29`) 위에 있다(리뷰를 받은 commit은 옛 OPS-002 commit 위에 있었고, PR #20이 merge된 뒤 옮겼다: patch는 같다, 증거 README의 표). migration(00010), RLS, 세션 확인 code(identity.Check), cmd/controlplane의 종료 처리를 건드리므로 agent가 merge하지 않는다(ADR-018 결정 5): ADR-019의 승인받는 것 여섯과 함께 사용자의 명시 승인을 기다린다. 뒤의 task(P1-004D)는 이 branch 위에 쌓는다: 이 PR이 merge된 뒤 branch를 지우면 그 위의 PR이 닫힌다(지우기 전에 쌓은 PR의 base를 main으로 바꾼다)"
     },
     {
       "id": "P1-004D",

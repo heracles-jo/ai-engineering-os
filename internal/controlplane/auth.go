@@ -16,6 +16,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -34,10 +35,17 @@ type handler struct {
 	tenants      TenantService
 	workers      WorkerService
 	config       ConfigService
+	events       EventService
 	gatewayPin   string
 	policy       authz.Policy
 	log          *slog.Logger
 	cookieSecure bool
+
+	keepalive         time.Duration
+	writeTimeout      time.Duration
+	maxStreams        int
+	maxStreamsPerUser int
+	streams           streamCounter
 }
 
 type contextKey int
@@ -45,6 +53,9 @@ type contextKey int
 const (
 	traceKey contextKey = iota
 	principalKey
+	// sessionLookKey: when the look at the session of a request for the
+	// stream of events began (sessionLookTime).
+	sessionLookKey
 )
 
 // errorBody is the Error schema of the API contract.
@@ -83,7 +94,8 @@ func (h *handler) trace(next http.Handler) http.Handler {
 			return
 		}
 		traceID := hex.EncodeToString(raw)
-		r = r.WithContext(context.WithValue(r.Context(), traceKey, traceID))
+		// What this request changes says so in its events.
+		r = r.WithContext(events.WithTraceID(context.WithValue(r.Context(), traceKey, traceID), traceID))
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		start := time.Now()
 		next.ServeHTTP(ww, r)
@@ -147,13 +159,25 @@ func limitBody(next http.Handler) http.Handler {
 }
 
 func (h *handler) requireSession(next http.Handler) http.Handler {
+	return h.requireSessionBy(h.identity.Authenticate)(next)
+}
+
+// requireSessionBy requires a session that resolve accepts: Authenticate
+// for a request a person made, Check for one that must not count as use.
+func (h *handler) requireSessionBy(resolve func(context.Context, string) (identity.Principal, error)) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return h.sessionRequired(resolve, next)
+	}
+}
+
+func (h *handler) sessionRequired(resolve func(context.Context, string) (identity.Principal, error), next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(h.cookieName())
 		if err != nil {
 			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
 			return
 		}
-		principal, err := h.identity.Authenticate(r.Context(), cookie.Value)
+		principal, err := resolve(r.Context(), cookie.Value)
 		if errors.Is(err, identity.ErrUnauthenticated) {
 			// The cookie is not cleared here. A tenant switch replaces
 			// the session, and a request that was still on its way with

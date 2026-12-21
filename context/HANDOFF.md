@@ -1,17 +1,22 @@
-# 인계 — 2026-12-20, P1-004A IN_PROGRESS
+# 인계 — 2026-12-21, P1-004A IN_REVIEW
+
+## Codex 인계 (P1 한시 전환)
+- Claude Code가 시작한 #21 (`7d3a2c9`) ← main (`a6b2c85`) 통합을 같은 worktree에서 이어받았다. 자동 병합 결과와 작업 파일이 일치했다. 상태 문서와 위협 모델에서 양쪽 기록을 보존했다. workflow와 검증 script는 #22 그대로다.
+- #21과 그 위의 #23 (`agent/P1-004D-1`, `c51b2dd`)은 기존 hosted CI가 실행되지 않았다. #23에도 #21을 반영하고 self-hosted CI를 확인한 뒤 #23 위에서 P1-004E를 진행한다. base branch를 삭제하지 않는다.
+- 종전 리뷰는 해당 SHA에만 적용한다. 인계 이후 변경의 독립 리뷰 둘은 대기 중이다. Claude Code 한도 소진, Codex 작성분의 타 공급자 지정은 ADR-020 C7에 따라 사용자 결정 필요. #21은 migration과 ADR-019 승인도 필요하다.
 
 ## 지금 상태
 - **CI는 주인의 self-hosted runner 둘에서 돈다 (사용자 지시 2026-12-21, [ADR-022](../docs/adr/ADR-022.md), [runbook](../docs/runbooks/CI_RUNNERS.md))**: GitHub-hosted runner는 쓰지 않고 그리로 넘어가는 길도 없다(`make docs-check`가 workflow를 본다). Linux job은 NAS에서 27분쯤 걸리고 runner는 job을 하나씩 돈다. runner가 꺼져 있으면 job은 기다린다: 기다리는 CI는 통과가 아니다. **OPS-003: IN_REVIEW**, [PR #22](https://github.com/heracles-jo/ai-engineering-os/pull/22). 사용자가 CI의 통과를 보고 "정상이면 머지 진행해줘"라고 했다. 그 말은 그 뒤에 적은 ADR-022 결정 7(runner에서 PR의 code가 갖는 권한)과 결정 8(제한 시간 45분)의 승인이 아니다: 둘의 명시 승인을 받은 뒤 merge한다. merge한 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 다시 검증한다.
 - **개발 주체의 전환이 정해졌다 (사용자 지시 2026-12-20, [ADR-020](../docs/adr/ADR-020.md), AGENTS.md "개발 주체의 전환")**: P3까지는 Claude Code 중심으로 개발한다. P2에서 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 실제로 검증한다. P3 gate와 [전환 gate](../docs/DEVELOPMENT_TRANSITION.md)의 조건 열 개, 사용자의 P4 승인 뒤에 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다. **지금은 문서뿐이다: P2·P3·P4의 기능을 앞당겨 만들지 않는다.** 사용자의 답을 기다리는 것 여덟(ADR-020 C1–C8; C7·C8은 독립 리뷰에서 나왔다): 세 번째 provider(지시는 Gemini CLI, 승인된 ADR-005는 Antigravity CLI), Orchestrator가 provider를 실행할 surface(`-p` 기본 off, 구독 로그인의 무인 호출 금지와 맞닿는다), POL-027의 최초 도입 Phase, 대체 provider 표, main의 보호 규칙, "제한된 self-development"의 해석, Codex가 구현한 변경의 첫 reviewer, 경미한 작업의 리뷰.
-- **OPS-002** (개발 주체의 전환 반영): **IN_REVIEW.** branch `agent/OPS-002-2`, base는 main(`da0e3fc`). 처음의 PR #19(branch `agent/OPS-002-1`, base `agent/OPS-001-1`)는 PR #18이 merge된 뒤 base branch가 지워져 merge되지 않고 닫혔다. 같은 변경(`ac5f9d1`)을 main 위에 다시 올리고(옛 branch와 commit은 그대로 있다) 독립 리뷰에서 찾은 것을 고쳤다([증거](evidence/OPS-002/README.md)). PR은 #20이다. 사용자의 답이 필요한 것은 ADR-020 C1–C8이다. 뒤에 쌓는 branch는 `agent/OPS-002-2`나 main에서 시작한다. 문서만 바꾼다. gate 자체(AGENTS.md, CLAUDE.md, prompts/)를 바꾸는 PR이라 agent가 merge하지 않는다. `docs/TRACEABILITY.csv`는 고치지 않았다: 정책 하나에 한 줄이고 validator가 30줄을 확인한다. 이 결정은 POL-029의 구체화다.
+- **OPS-002** (개발 주체의 전환 반영): **DONE.** 사용자가 [PR #20](https://github.com/heracles-jo/ai-engineering-os/pull/20)을 merge했다(2026-12-20, main `ffd1b29`). 문서만 바꿨다. 처음의 PR #19는 base branch가 지워져 merge되지 않고 닫혔고, 같은 변경을 main 위에 다시 올린 것이 #20이다([증거](evidence/OPS-002/README.md)). **ADR-020의 C1–C8은 사용자의 답을 기다린다**: merge가 그것들을 정한 것은 아니다. `docs/TRACEABILITY.csv`는 고치지 않았다(전환 gate의 조건은 모두 NOT_RUN이다).
 - **운영 방식이 바뀌었다 (사용자 지시 2026-12-20, [ADR-018](../docs/adr/ADR-018.md), AGENTS.md "운영 방식")**: 상세 설계는 묻지 않고 정해 ADR에 적는다. 멈추는 경우는 AGENTS.md의 여덟 가지다. 독립 리뷰는 Codex CLI와 새 문맥의 reviewer 둘 다다. low risk이고 조건 아홉을 채운 PR은 agent가 merge한다. **migration·인증·gate 자체를 건드리는 PR은 계속 사용자의 명시 승인이다**: 리뷰와 CI까지 마치고, 기다리는 동안 다음 task를 그 branch 위에 쌓는다. Phase 전환은 사람 승인이다.
 - **OPS-001** (운영 지침 반영): **DONE.** 사용자가 PR #18을 merge했다(2026-12-20, main `da0e3fc`). 문서만 바꿨다. main에 GitHub 보호 규칙이 없다는 것을 ADR-018 한계 1번에 적었다(켜는 것은 사용자의 결정).
-- main은 `da0e3fc`(PR #18). main의 CI run 50611030979는 success다.
+- main은 `a6b2c85`(PR #22). OPS-003의 PR CI 50706914783은 두 job 성공.
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
 - **P1-003C** (설정 rollback): **DONE.** [PR #17](https://github.com/heracles-jo/ai-engineering-os/pull/17)을 사용자가 merge했고(`835fc6d`) [ADR-017](../docs/adr/ADR-017.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
-- **P1-004A** (event 저장과 SSE 재생): **IN_PROGRESS.** branch `agent/P1-004A-1`, worktree `.claude/worktrees/P1-004A-1`. 구현과 독립 리뷰가 그 local branch에서 진행 중이다. 아직 push하지 않았고 그 branch의 `context/`도 아직 고치지 않았다(PR을 올릴 때 고친다): 지금 상태를 알려면 그 branch의 `git log`와 `docs/adr/ADR-019.md`를 본다. 그 branch는 옛 OPS-002 commit(`ac5f9d1`) 위에 있다: PR을 올리기 전에 `agent/OPS-002-2`나 main 위로 옮긴다(push한 적이 없으므로 force push가 아니다). merge는 사용자의 명시 승인 뒤에만 한다.
+- **P1-004A** (event 저장과 SSE 재생): **IN_REVIEW.** [PR #21](https://github.com/heracles-jo/ai-engineering-os/pull/21), branch `agent/P1-004A-1`(base main `ffd1b29`), worktree `.claude/worktrees/P1-004A-1`. [ADR-019](../docs/adr/ADR-019.md)는 제안이다("승인받는 것" 여섯). 독립 리뷰 일곱 round(5차부터 7차까지 두 reviewer 모두 high·medium 없음). migration·RLS·세션 확인 code·서버 종료 처리를 건드리므로 **agent가 merge하지 않는다**: 사용자의 명시 승인을 기다린다. 아래 "P1-004A (IN_REVIEW)"를 본다.
 - 사용자 결정 (2026-12-20, P1-004A): task를 셋으로 나눈다(D25: P1-004A는 서버의 event 저장과 `/v1/events`, P1-004D는 화면 기반·로그인·`/overview`·`/workers`와 SSE 재접속 재생, P1-004E는 `/settings/sync`). 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다(D26).
 - 사용자 결정 (2026-12-20, P1-003C): rollback은 REST와 Worker 명령(`aeos-worker config rollback`, 자기 개인 scope) 둘 다로 요청한다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부한다.
 - 사용자 결정 (2026-12-20, P1-003B): 올릴 변경은 고침·새 파일·삭제 모두, 같은 파일을 양쪽이 고쳤으면 줄 단위 3-way merge가 깨끗할 때 자동 병합하고 겹치면 충돌, 충돌한 내용은 그 PC에 두고 서버에는 충돌 객체(경로와 hash)만 보고, rollback은 P1-003C로 뗀다.
@@ -39,7 +44,22 @@
   - version의 수는 기능의 대리 지표다(한계 1). 뜰 때 `100664` tree를 실제로 넘겨 보는 시험이 더 직접적이고(2.37.3–2.37.7도 막지 않게 된다), 하지 않았다(ADR-028 "고려한 다른 방법").
   - 남은 것: 독립 리뷰 2차(고친 diff를 두 reviewer가 다시 본다), 2차 commit의 CI, ADR-028의 승인.
 
-## OPS-003 (IN_REVIEW)
+## P1-004A (IN_REVIEW)
+- 무엇이 생겼나: **tenant 안에서 바뀐 것이 event로 남고, 브라우저가 그것을 받아 볼 길이 생겼다.** 상태를 바꾸는 transaction이 같은 transaction에서 event를 쓴다(`events.Emit`): Worker의 등록·접속·끊김·폐기, 설정의 게시(rollback 포함)·적용·실패·충돌·충돌 해소, 아홉 type. `GET /v1/events`(SSE, `streamEvents`)는 로그인한 사람의 tenant의 event를 commit된 순서로 보낸다. message는 네 가지다: event 하나(envelope), `ready`, `resync`, `keepalive`. 자리는 `<tenant>:<epoch>:<순번>`이고 브라우저의 EventSource가 `Last-Event-ID`로 돌려보낸다: 끊긴 사이의 event를 재생하고, 재생할 수 없으면(다른 tenant, 다른 epoch, 버려진 자리, 틀린 모양) `resync`를 보낸다. tenant마다 최신 1000개를 둔다. 받는 사람은 셋이다: tenant의 모든 구성원, 한 사람, 관리자(owner·admin)와 그 Worker의 주인.
+- **화면은 없다.** 화면은 P1-004D(기반·로그인·`/overview`·`/workers`)와 P1-004E(`/settings/sync`)다. stream을 읽어 본 것은 Go의 HTTP client와 curl이다: 실제 EventSource의 재접속은 P1-004D의 Playwright test가 본다. 그래서 AT-023은 `PARTIAL`이다.
+- 추가: `db/migrations/00010_events.sql`(표 `events`·`event_streams`·`event_epoch`, 모두 FORCE RLS, 번호를 매기는 trigger, `pg_notify`), `internal/events/`(`events.go` 저장소, `hub.go` `LISTEN`과 구독, `eventstest/`), `internal/controlplane/events.go`(SSE handler), `api/events/`의 type별 schema, [ADR-019](../docs/adr/ADR-019.md), 증거 `context/evidence/P1-004A/`.
+- 수정: `internal/identity`(`Check`: 세션을 쓰지 않는 확인. `last_seen_at`을 고치지 않는다), `internal/controlplane/router.go`·`auth.go`(`/v1/events`, `sessionLookTime`), `internal/enrollment`·`internal/configrepo`·`internal/tenant`(event를 쓰는 곳), `cmd/controlplane/main.go`(hub, **서버가 멈출 때 한도 10초 뒤에 모든 browser API 요청의 context를 취소하고 연결을 닫는다**), `api/openapi/openapi.yaml`, `api/CONTRACTS.md`, `docs/runbooks/RECOVERY.md`(복구 뒤 epoch를 새로 매기는 문장), `docs/security/THREAT_MODEL.md`(T-16, T-41).
+- 실행한 검증과 결과 (제품 code의 commit `199bfac`, log는 [증거](evidence/P1-004A/README.md)):
+  - `mise exec -- make check` → exit 0. validator: 21 NOT_RUN, 8 PARTIAL, 1 PASSED(이 기록 뒤).
+  - `mise exec -- make test-integration` → exit 0 (PostgreSQL 18.7 container, package 17개). `TZ=Asia/Seoul`과 `-race`로도 exit 0(package 18개).
+  - `mise exec -- make contract-breaking` → exit 0. `mise exec -- make build` → exit 0. gitleaks → no leaks.
+  - 변형 검사: database 없이 40건, database 쪽 36건 모두 test가 검출했다.
+  - 실제 binary smoke(macOS) → exit 0. 단계는 증거 README에 있다.
+  - 독립 리뷰: Codex CLI와 새 문맥의 Claude reviewer, 일곱 round. 1차 high 1(바쁜 stream이 세션이 끝난 뒤에도 받는다)과 medium들을 고쳤다. 5차부터 7차까지 둘 다 high·medium 없음. 보고서 열네 개가 증거에 있다.
+- 하지 않은 것: 브라우저 확인, Linux에서 binary 실행(CI의 Linux job은 단위·통합 test를 돌린다), proxy 뒤의 buffering, Control Plane 여러 개, 부하. 서버 종료 때 요청을 끊는 것에는 Go test가 없다(smoke로만 보였다).
+- 받아들인 한계는 ADR-019 한계 1–19다. 사용자가 알아야 할 것 둘: (1) database의 알림(`NOTIFY`)은 tenant id와 때를 그 database에 접속한 모든 login에게 보인다. 접속할 수 있는 role이 소유자와 application role뿐이라는 배포의 전제 위에서 받아들였다(한계 12: 독립 리뷰가 medium으로 낸 것이다). (2) 세션이 끝난 뒤에도 마지막 확인에서 15초 안에는 쓰기가 시작될 수 있다(한계 5).
+
+## OPS-003 (DONE)
 - 무엇이 바뀌었나: `.github/workflows/ci.yml`의 두 job이 self-hosted runner에서 돈다. job의 이름, 돌리는 `make` target, 권한, action의 SHA는 그대로다. 제품 code는 바꾸지 않았다.
 - 추가: `scripts/ci-preflight.sh`(runner의 도구를 확인: git 2.38 이상, make, cc, python3, openssl, curl, tar, Linux job은 Docker), [ADR-022](../docs/adr/ADR-022.md), [CI runner runbook](../docs/runbooks/CI_RUNNERS.md).
 - 수정: `ci.yml`(`runs-on`, 모든 `run` step을 `bash -eo pipefail`로, `GOFLAGS=-count=1 -timeout=20m`, `GOENV=off`, 도구와 cache와 mise의 설정 directory의 기본 자리를 `$RUNNER_TOOL_CACHE/aeos`로(workflow가 정하지 않은 Go나 mise의 변수를 runner가 물려받았으면 그것이 쓰인다), `MISE_CEILING_PATHS`, `cache: false`, runner의 label을 단 test container와 그 volume 정리, checkout이 되고 `.git`이 있으면 workspace를 checkout의 commit으로(runner가 꺼지거나 강제로 취소되면 끝의 단계들은 돌지 않는다), Linux job의 한도 45분), `scripts/test-integration.sh`(container에 label `aeos.owner`, 만들고 trap을 건 뒤에 띄운다, id로 `-v`와 함께 지운다), `scripts/validate_bundle.py`(workflow 검사), 위협 모델(T-44, 열린 위험 55–57), ADR-004(runner 문장).
@@ -113,7 +133,17 @@
 - **최종 검증에서 `make check`가 한 번 실패했다**: `TestRunPublishesWhatWasChanged`(`internal/worker`, 실제 gateway에 Worker 둘)가 시한을 넘겼다. 원인은 test였다: 첫 파일이 보이자마자 같은 directory를 고쳐서, Worker가 revision 1을 놓는 도중의 짧은 틈(ADR-015 한계 8번)에 들어가 고친 내용을 잃었다. test가 "적용했다"는 보고를 기다리게 고쳤고(부하를 준 48회 통과, 고치기 전에는 36회 중 5회 실패), 그 틈의 정확한 동작을 ADR-016 한계 19번에 적었다. **P2 adapter가 이 directory에 자동으로 쓰기 전에 이 틈을 닫을지 정해야 한다.**
 
 ## 다음 task를 시작할 때 알아야 할 것
-- P1-003C의 PR과 ADR-017은 승인되었다. 지금은 P1-004A(event 저장과 SSE 재생)이고, 그 뒤 P1-004D(화면 기반), P1-004E(`/settings/sync`), P1-004B(감사 hash chain), P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다.
+- P1-004A의 PR(#21)과 ADR-019는 승인을 기다린다. 다음은 P1-004D(화면 기반)이고 `agent/P1-004A-1` 위에 쌓는다. 그 뒤 P1-004E(`/settings/sync`), P1-004B(감사 hash chain), P1-006, P1-001C(WSS fallback), P1-001D(재접속 replay, 인증서 갱신)다. **쌓은 PR의 base branch를 지우면 그 PR이 닫힌다**(PR #19가 그랬다): #21을 merge한 뒤 branch를 지우기 전에 그 위의 PR의 base를 main으로 바꾼다.
+- P1-004D가 알아야 하는 것 (`/v1/events`를 쓰는 화면):
+  - 순서: stream을 먼저 열고 `ready`를 받은 뒤에 REST로 상태를 읽는다. 반대로 하면 읽은 뒤 붙기 전의 event를 놓친다. `resync`를 받으면 상태를 다시 읽는다.
+  - 자리(`id`)는 뜻을 모르는 문자열로 다룬다. EventSource가 스스로 `Last-Event-ID`로 보낸다.
+  - **EventSource는 거절(401, 429, 5xx)을 받으면 다시 붙지 않는다.** 시작한 뒤 끊긴 stream에만 스스로 다시 붙는다(`retry: 3000`). 401이면 로그인으로 보내고, 429(`too_many_streams`, 한 사람 8개)와 5xx는 화면이 직접 다시 연다.
+  - 밀린 것을 받는 동안에는 `keepalive`가 오지 않는다(보낼 것이 없을 때의 신호다). "연결이 살아 있다"를 keepalive만으로 판단하지 않는다.
+  - `config.apply_failed`에는 이유가 없다(Worker가 고른 글을 event에 싣지 않는다: ADR-019 결정 9). 이유는 REST로 읽는다.
+  - event의 `sequence`는 tenant 전체의 번호라 구성원에게 빈 곳이 보인다(남의 event의 수와 때를 짐작할 수 있다: 한계 13).
+  - "Worker가 붙어 있다"는 event가 아니라 `Worker.connected`(heartbeat 60초)로 판단한다: 죽은 gateway는 `worker.disconnected`를 내지 못하고(한계 1), 폐기도 내지 않는다(한계 2).
+  - 탭을 닫으면 서버 log에 `request failed`(ERROR)가 남을 수 있다(세션 확인 중에 끊긴 요청. 있던 동작이다): log 수준은 P1-004D에서 정한다.
+  - tenant를 바꾸면 세션이 새것이 되어 옛 stream은 15초쯤 뒤에 닫힌다(하던 쓰기와 읽기가 있으면 그만큼 더). 새 세션으로 연 stream에 옛 자리를 대면 `resync scope`다.
 - rollback의 구조: `Service.Rollback`(REST)과 `Service.WorkerRollback`(gateway)이 `prepareRollback`(권한 → head가 `expectedParent`인가 → 대상 찾기 → `Store.Restore`)을 부르고, 만든 commit을 게시와 같은 `publish`에 넘긴다. `Store.Restore`는 commit object 하나를 격리 directory에 쓰고 `Store.check`를 돌린다. **`Promote`는 `pack-objects --local`이다: 저장소에 있는 object는 다시 쓰지 않고, 빈 pack은 `index-pack`에 넘기지 않는다**(넘기면 실패한다).
 - P1-004E가 알아야 하는 것: 화면이 rollback을 부르려면 REST `rollbackConfig`에 `expectedParent`(지금 head의 id)와 `targetRevisionId`를 보낸다. 옛 revision의 내용을 되돌리기 전에 보는 API는 없다(ADR-017 한계 4번): 화면에서 필요하면 그 task가 정한다. `ConfigRevision.restoresSeq`로 "어느 순번을 되돌린 것"을 보여 줄 수 있다.
 - `PolicyVersion`을 올리는 task는 옛 revision의 rollback을 어떻게 할지 정해야 한다(ADR-017 한계 2번: 지금은 그 전 revision 전부가 `config_rejected`가 된다).

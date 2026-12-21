@@ -268,12 +268,18 @@ func TestRoutesMatchTheContract(t *testing.T) {
 	for _, tag := range doc["x-implemented-tags"].([]any) {
 		implementedTags[tag.(string)] = true
 	}
-	if len(implementedTags) != 5 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] ||
-		!implementedTags["workers"] || !implementedTags["config"] {
-		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants, projects, workers and config", doc["x-implemented-tags"])
+	if len(implementedTags) != 6 || !implementedTags["auth"] || !implementedTags["tenants"] || !implementedTags["projects"] ||
+		!implementedTags["workers"] || !implementedTags["config"] || !implementedTags["events"] {
+		t.Fatalf("x-implemented-tags = %v; this server implements auth, tenants, projects, workers, config and events", doc["x-implemented-tags"])
 	}
 	fake := newFakeIdentity()
-	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, Config: &fakeConfig{}, Policy: authz.RolePolicy{}})
+	stream := newFakeEvents(fake.principal().TenantID)
+	// A stream does not end by itself: the one this test opens is closed
+	// at once, after its first message.
+	stream.Close()
+	router := NewRouter(Options{
+		Identity: fake, Tenants: newFakeTenants(), Workers: &fakeWorkers{}, Config: &fakeConfig{}, Events: stream, Policy: authz.RolePolicy{},
+	})
 	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
 
 	implemented, drafts := 0, 0
@@ -305,7 +311,24 @@ func TestRoutesMatchTheContract(t *testing.T) {
 			}
 		}
 	}
-	if implemented != 19 || drafts == 0 {
-		t.Fatalf("checked %d implemented and %d draft operations; want 19 implemented and some drafts", implemented, drafts)
+	if implemented != 20 || drafts == 0 {
+		t.Fatalf("checked %d implemented and %d draft operations; want 20 implemented and some drafts", implemented, drafts)
+	}
+
+	// The stream is of the contract's media type, and its events are
+	// envelopes of the contract (internal/events tests the envelope).
+	fake.sessions[testToken] = fake.principal()
+	rec := do(router, request{method: http.MethodGet, path: "/v1/events", cookie: cookie})
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/event-stream; charset=utf-8" {
+		t.Fatalf("GET /v1/events = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	declared := doc["paths"].(map[string]any)["/v1/events"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+	if _, ok := declared["text/event-stream"]; !ok || len(declared) != 1 {
+		t.Fatalf("the contract declares %v for the stream", declared)
+	}
+	// A server without an event service has no such route.
+	bare := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Policy: authz.RolePolicy{}})
+	if rec := do(bare, request{method: http.MethodGet, path: "/v1/events", cookie: cookie}); rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /v1/events without an event service = %d, want 404", rec.Code)
 	}
 }

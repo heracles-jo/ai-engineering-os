@@ -680,6 +680,21 @@ func TestEventEnvelopeSchema(t *testing.T) {
 		{"occurredAt is not a timestamp", func(e object) { e["occurredAt"] = "yesterday" }, false},
 		{"data is not an object", func(e object) { e["data"] = "raw text" }, false},
 		{"extra envelope field", func(e object) { e["credential"] = "x" }, false},
+		// The types a server emits say what their data always has (ADR-019).
+		{"worker event without its worker", func(e object) { e["type"] = "worker.connected" }, false},
+		{"worker event", func(e object) {
+			e["type"], e["data"] = "worker.connected", object{"workerId": "0193d0a8-7c1e-7b2a-9f3e-0000000000dd", "addedLater": 1}
+		}, true},
+		{"worker event whose worker is not an id", func(e object) {
+			e["type"], e["data"] = "worker.revoked", object{"workerId": "laptop"}
+		}, false},
+		{"publication without its revision", func(e object) {
+			e["type"], e["data"] = "config.published", object{"scopeId": "0193d0a8-7c1e-7b2a-9f3e-0000000000dd", "scopeKind": "user", "seq": 1}
+		}, false},
+		{"conflict with a negative count", func(e object) {
+			e["type"] = "config.conflict"
+			e["data"] = object{"workerId": "0193d0a8-7c1e-7b2a-9f3e-0000000000dd", "scopeId": "0193d0a8-7c1e-7b2a-9f3e-0000000000ee", "conflicts": -1}
+		}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -701,5 +716,64 @@ func TestEventEnvelopeSchema(t *testing.T) {
 				t.Error("want rejected, but the schema accepted it")
 			}
 		})
+	}
+}
+
+// ADR-019: the tenant's events are read, never written, through the API.
+// The only operation of the tag is the stream. It takes the place to
+// resume from in a header the browser sends by itself, and no parameter
+// that names a tenant or a user: whose events they are comes from the
+// session.
+func TestOpenAPIEvents(t *testing.T) {
+	doc := loadJSON(t, openAPIPath)
+	found := 0
+	for _, op := range operations(t, doc) {
+		tagged := false
+		for _, tag := range op.spec["tags"].([]any) {
+			tagged = tagged || tag == "events"
+		}
+		if !tagged {
+			continue
+		}
+		found++
+		if op.method != "get" || op.path != "/v1/events" || op.spec["operationId"] != "streamEvents" {
+			t.Errorf("%s %s (%v) carries the events tag", op.method, op.path, op.spec["operationId"])
+			continue
+		}
+		if op.spec["requestBody"] != nil {
+			t.Error("the stream takes a request body")
+		}
+		params := op.spec["parameters"].([]any)
+		if len(params) != 1 {
+			t.Fatalf("the stream takes %d parameters, want only Last-Event-ID", len(params))
+		}
+		if p := resolve(t, doc, params[0]); p["name"] != "Last-Event-ID" || p["in"] != "header" || p["required"] == true {
+			t.Errorf("the stream's parameter is %v", p)
+		}
+		content := at(t, op.spec, "responses", "200", "content").(object)
+		if _, ok := content["text/event-stream"]; !ok || len(content) != 1 {
+			t.Errorf("the stream answers with %v, want text/event-stream only", content)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("%d operations carry the events tag, want 1", found)
+	}
+
+	// Every event of a Worker or of the configuration that the server
+	// tells of is a type of the envelope.
+	declared := map[string]bool{}
+	for _, name := range at(t, loadJSON(t, "events/event.schema.json"), "properties", "type", "enum").([]any) {
+		if declared[name.(string)] {
+			t.Errorf("event type %v is listed twice", name)
+		}
+		declared[name.(string)] = true
+	}
+	for _, name := range []string{
+		"worker.enrolled", "worker.revoked", "worker.connected", "worker.disconnected",
+		"config.published", "config.applied", "config.apply_failed", "config.conflict", "config.conflict_resolved",
+	} {
+		if !declared[name] {
+			t.Errorf("event type %s is not in the envelope's enum", name)
+		}
 	}
 }
