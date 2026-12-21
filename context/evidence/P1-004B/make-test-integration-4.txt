@@ -1,0 +1,29 @@
+commit e225fb9, changed files 0
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:51144
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	9.897s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.736s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	51.170s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.500s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	562.389s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.543s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	23.513s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	21.444s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	13.856s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.933s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.545s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	16.942s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.351s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.832s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	7.598s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.486s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.565s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	24.010s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	489.422s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.511s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	14.833s
+[exit 0]

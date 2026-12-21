@@ -223,3 +223,61 @@ worktree `.claude/worktrees/P1-004B-1`, commit `4070a6b`(3차 수정)에서. 세
 - P-1: 옮긴 글의 변형에서 test가 통과한 16곳에는 그 길을 막는 test가 없다. 더하지 않았다(리뷰의 결함은 문서의 문장이었다).
 - P-3: git이 해가 없는 경고를 표준 오류에 쓰는 환경이 실제로 있는지 확인하지 못했다.
 - 2차의 "확인하지 못한 것" 가운데 그대로인 것: N-4의 부하 test, L-9의 빈도, 다른 git version, root로 도는 서버, 1차의 L-1·L-2의 숫자.
+
+## 넷째 리뷰의 결함과 조치 · 2026-12-22
+
+3차 수정(`cb27984..31f43ec`)을 두 reviewer가 봤다. 판정은 받은 그대로다.
+
+| reviewer | 본 범위 | 판정 |
+|---|---|---|
+| Codex(교차 공급자 reviewer) | `cb27984..31f43ec`(전체 `9007a00..31f43ec`의 문맥에서) | **FAIL**: medium 1(M-8), low 5(L-14–L-18) |
+| Claude Code, 새 문맥(같은 공급자의 새 문맥 reviewer. 1차–3차를 본 reviewer와 같다) | `cb27984..31f43ec` | **PASS**: high 0, medium 0, low 3(Q-1–Q-3) |
+
+Codex는 3차의 M-4, M-6, L-12를 닫았고 M-7, L-11, L-13은 보고된 경우에 대해 닫았다(새로 낸 M-8, L-14, L-17이 그 이웃이다). 통과는 둘 다 high·medium이 없는 것이므로 한 번 더 고쳤다. 고친 것은 Claude Code의 session이다: 앞서 고치던 session이 사용 한도로 멈추며 commit하지 않은 변경 여섯 파일(M-8의 code와 test, L-18·Q-2·L-14의 test, L-16의 test helper, L-17의 표 읽기)을 남겼고, 이어받은 session이 그것을 읽어 그대로 두고 runbook·ADR·configrepo의 test와 나머지를 더해 한 commit `e225fb9`로 만들었다. **이 4차 수정은 아직 어느 reviewer도 보지 않았다.** 아래의 확인은 모두 고친 쪽의 자체 검증이다. 결정과 버린 대안은 [ADR-024](../../../docs/adr/ADR-024.md)의 "넷째 리뷰 뒤에 정한 것" 17–22, 한계는 17–20에 있다.
+
+결함의 재현: 고치기 전의 동작을 되살린 변형(아래 표의 "되돌린 변형")을 `e225fb9`의 사본에 넣어 새 test가 실패하는 것으로 확인했다. 31f43ec 자체에서 재현용 test를 따로 돌리지는 않았다. L-17은 31f43ec의 표 읽기를 되살리고 reviewer의 세 행을 runbook에 넣은 사본에서 `TestTheRunbookNamesEveryClass`가 통과하는 것(SURVIVED)으로 재현했다.
+
+| 결함 | 조치 | 무엇을 했나 | 되돌린 변형 → 결과 |
+|---|---|---|---|
+| M-8 (Codex, medium) `--replace` 없이 다른 등록의 key·인증서를 지울 수 있다 | 고침(code) | `internal/worker/enroll.go`, `state.go`: `Enroll`은 `worker.json`을 한 번 읽고(`readRecord`) 그 한 번에서 등록해도 되는지(`decodeState`)와 지울 key(`replacedKey(record, o.Replace)`)를 함께 얻는다. `--replace`가 아니면 지울 key가 없다. 두 번째 읽기가 실패해 지울 것을 잃는 경우도 함께 없어졌다. 새 test `TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace`: 첫 읽기 바로 뒤에 다른 등록을 끝까지 돌리고(`readStateFile`을 바꿔 끼움) 보관 둘 × `--replace` 유무에서 다른 등록의 key·인증서가 내용까지 그대로인지, 이 등록이 기록되고 쓰이는지, 둘 다 바꾸라고 받은 옛 key만 없어졌는지 본다. `replacedKey`의 표 test는 `--replace` 없이 언제나 빈 값인지도 본다. 지우는 범위는 넓히지 않았다(전과 같거나 좁다). 동시 등록에서 다른 쪽의 key가 남는 것은 ADR-013 한계 23 그대로이고 ADR-024 한계 17에 적었다 | `M8-second-reading-as-before`(31f43ec처럼 다시 읽음), `M8-second-reading-with-replace-only` → 새 test 실패(네 경우 또는 `--replace` 두 경우에서 "the other enrollment's key is as it was: false"). `M8-no-replace-gate` → `TestReplacingAnEnrollmentThatCannotBeLoaded` 실패 |
+| L-14 (Codex, low) 다시 접속하면 실패 줄의 기억이 비워진다 | 고침(문서). code는 그대로 | 기억이 접속(`Syncer`)마다 새로 생긴다는 것을 runbook "log의 오류 분류", ADR-024 결정 15·21, 한계 20에 적었다. `TestAFailureIsForgottenWhenItIsOverAndByANewSyncer`의 뒷부분이 새 `Syncer`에서 계속되는 실패가 한 번 더, 한 번만 남는 것을 고정한다. 기억을 process에 두는 쪽을 버린 까닭은 결정 21 | 문서의 결함이므로 변형 없음 |
+| L-15 (Codex, low) PC의 pack으로 되돌리면 옛 index가 짝 없이 남는다 | 고침(문서와 test) | runbook `store.unreadable` 항목: `.pack`이 없는 `.idx`는 그것이 담았던 객체를 `git show-index --object-format=sha1 < … \| cut -d' ' -f2 \| git -C … cat-file --batch-check`로 본 뒤 `mv … <aside>/`로 저장소 밖에 옮긴다. 명령은 `spectest`의 상수와 글자 그대로 같고 test가 runbook에서 확인한 뒤 실행한다. 새 test `TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays`: 둘째 게시의 pack을 지우고 그 commit을 client의 저장소에서 runbook대로 꺼내 넣으면(다른 이름의 pack이 된다는 것도 본다) 그 commit은 받을 수 있지만 없는 commit의 받기·rollback은 두 번 물어도 `store.unreadable` → 옮긴 뒤에는 `ErrUnknownCommit`·`store.commit_missing`, 옛 index가 담은 객체는 모두 저장소에 있다 | `L15-index-copied-not-moved`, `L15-runbook-without-set-aside` → 새 test 실패 |
+| L-16 (Codex, low) 저장소를 만드는 명령이 git의 환경 변수를 물려받는다 | 고침(문서와 test) | runbook: 복구 명령은 `env -i PATH="$PATH" /bin/sh`로 연 shell에서 친다. 저장소를 만드는 명령에 `--object-format=sha1`. `spectest.runner`는 `GIT_DIR`, `GIT_OBJECT_DIRECTORY`, `GIT_TEMPLATE_DIR`, `GIT_CONFIG_COUNT`(…`core.sharedRepository`, `init.defaultBranch`), `GIT_DEFAULT_HASH=sha256`, `HOME`의 git 설정(`init.defaultObjectFormat=sha256`, `init.templateDir` 등)을 둔 shell에서 runbook의 방법 그대로 친다(`Recover`, `MakeRepository`, `IndexAgain`, `SetAside` 모두). `TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays`는 그 shell 없이 `GIT_DEFAULT_HASH=sha256`과 사용자 설정만 있는 shell에서 만든 저장소도 서버의 것과 `HEAD`·`config`가 같은지 본다 | `L16-no-object-format`(runbook과 상수 함께) → `TestAScopeWithoutARepository…` 실패. `L16-not-in-the-clean-shell`, `L16-runbook-without-the-shell` → runbook을 쓰는 test 셋 모두 실패 |
+| L-17 (Codex, low) 표 test가 `\|` 없는 행, 첫 칸이 `-`·`:`인 행을 지나친다 | 고침(test) | `internal/telemetry/class_test.go`의 `tableRows`: `errorClass` 머리줄 하나, 바로 다음 줄의 같은 칸 수의 구분줄, 그 뒤 빈 줄까지 모든 줄이 `\|`로 시작·끝나고 칸 수가 같으며 첫 칸이 code로 적은 분류 하나. 절의 다른 곳에 표의 줄이 있으면 실패. `TestTheRunbooksTableIsReadWhole`: 받는 표 다섯, 거절하는 표 스물일곱 | 31f43ec의 읽기 + reviewer의 세 행 → `TestTheRunbookNamesEveryClass` 통과(재현, SURVIVED 셋). 지금 읽기 + 세 행 → 셋 다 실패. 31f43ec의 읽기만 → `TestTheRunbooksTableIsReadWhole` 실패 |
+| L-18 (Codex, low) 증거가 test의 확인보다 넓게 적었다 | 고침(test) | `TestReplacingAnEnrollmentThatCannotBeLoaded`: 거절된 `--replace` 뒤 옛 key와 인증서를 **내용까지** 견주고(전에는 이름·mode·있음만), plane이 받은 서명 요청의 공개 key에서 거절된 시도의 key id를 얻어 그 key와 인증서가 파일·keychain(mock) 어디에도 없는지 본다. 비밀값은 견주기만 하고 출력하지 않는다(실패 문장은 같은가/있는가의 bool만 싣는다). 3차 증거 README의 그 문장은 기록이므로 고치지 않았다: 그 문장이 맞는 것은 이 commit부터다 | `L18-refused-key-kept` → 여러 test 실패. `L18-refused-keychain-key-kept`(keychain에서만 남김: 파일 목록으로는 보이지 않는다) → `TestReplacingAnEnrollmentThatCannotBeLoaded`만 실패(`the key of the refused replacement is kept in "os": true`) |
+| Q-1 (Claude, low) 끊긴 게시가 남긴 index 없는 pack은 저절로 풀리지 않는데 문서는 한 번뿐이라 한다 | 고침(문서와 test). code는 그대로 | runbook `store.unreadable` 항목: 짝이 깨지는 까닭에 끊긴 게시를 더하고, 짝이 깨진 채로는 풀리지 않으며 되풀이되면 짝을 보라고 적었다. 고치는 명령 `git -C repos/<tenant>/<scope>.git index-pack objects/pack/pack-<hash>.pack`. ADR-024 결정 12에 한 줄, 결정 19(서버가 짝 없는 pack을 치우지 않는 까닭), 한계 18. 같은 새 test의 앞부분: index를 지운 뒤 없는 commit을 두 번 물어도 `store.unreadable` → runbook의 명령 → 짝이 맞고 답이 돌아온다. reviewer가 잰 비율(1,500번에 27번)은 reviewer의 측정으로 인용했고 다시 재지 않았다 | `Q1-index-not-made-again`(명령을 `verify-pack`으로, runbook과 상수 함께) → 새 test 실패 |
+| Q-2 (Claude, low) 보고가 닿지 않은 채 끝난 실패를 잊는 자리에 test가 없다 | 고침(test) | `TestAFailureIsForgottenWhenItIsOverAndByANewSyncer`의 앞부분: 보고가 실패하는 look에서 거절 → head가 돌아와 끝남(보낼 것이 없는 look) → 다시 거절이면 두 줄 | `Q2-forgotten-only-after-a-report-is-sent`(reviewer의 B6) → 새 test 실패(`logged 1 times in all, want 2`) |
+| Q-3 (Claude, low) context 문서 셋이 낡았다 | 이번에 고치지 않음(조정자의 지시) | `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`는 조정하는 세션이 복구 branch를 만들 때 다시 쓴다. 그 문서들은 여전히 2차까지의 상태를 적고 있다 | — |
+
+### 변형 결과 (4차)
+
+도구는 `mutation4-tool.txt`(`mutate5.py`와 31f43ec의 표 읽기), 결과는 `mutation4-summary.txt`(변형마다 한 줄), `mutation4-output.txt`(실행마다 명령·종료 상태·판정·실패한 test와 출력 전체). `git archive e225fb9`로 뜬 사본에서 돌렸다. 명령은 변형이 닿는 package의 해당 test만 고른 `go test -count=1 -p 1 -timeout 30m -run '…'`(configrepo·configsync는 `-tags integration`)이다.
+
+- 변형 없는 기준 실행: 명령 5개 모두 종료 상태 0(keychain 변형을 따로 돌릴 때의 기준 실행 1개도 0).
+- 변형 16개: **KILLED 16, SURVIVED 0.** 재현 3개(31f43ec의 표 읽기 + reviewer의 행): 셋 다 SURVIVED, 곧 그 결함이 31f43ec에 있었다는 재현이다.
+- `M8-no-replace-gate`는 `Enroll`의 동작으로는 드러나지 않는다: 한 번 읽는 지금 구조에서 `--replace` 없이 넘어가는 길은 기록이 없을 때뿐이어서 지울 key가 원래 없다. 그 gate는 이중의 막음이고, 잡는 것은 `replacedKey`의 표 test다.
+
+### 실행한 명령 (4차)
+
+worktree `.claude/worktrees/P1-004B-1`, commit `e225fb9`(4차 수정)에서. 세 검사를 시작할 때 `git status`는 깨끗했다(출력 파일의 첫 줄에 commit과 바뀐 파일 수 0이 있다. 추적하지 않는 `.pnpm-store/`는 수에 넣지 않았다). 이 문서와 아래 출력 파일들은 그 뒤의 commit에 있다.
+
+| 명령 | 어디서 | 종료 상태 | 출력 |
+|---|---|---|---|
+| `mise exec -- make check` | `e225fb9` | 0 | `make-check-4.txt`. web 74건, Go test의 `ok` 21줄 가운데 13줄은 `(cached)` |
+| `mise exec -- make docs-check` | `e225fb9` | 0 | `make-docs-check-4.txt` |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration` | `e225fb9` | 0 | `make-test-integration-4.txt`. PostgreSQL 18.7(digest로 고정한 image), `ok` 21줄, `(cached)` 없음, 실패 없음. 가장 오래 걸린 것은 `configrepo` 562초, `configsync` 489초(같은 host에서 다른 검증이 함께 돌았다. CI의 한도는 package마다 20분) |
+| `python3 -X utf8 mutate5.py …`(기준 실행 5개, 변형 16개, 재현 3개), 이어서 keychain 변형 1개 | `git archive e225fb9`의 사본 | 도구 0, 0 | `mutation4-output.txt`, `mutation4-summary.txt`, `mutation4-tool.txt` |
+| `mise exec -- make docs-check`, `git diff --check`(이 문서를 쓴 뒤) | 이 문서를 담을 tree | 0, 0 | 출력 파일 없음 |
+| 개발 중의 package 단위 test(`go test -count=1 ./internal/worker/ ./internal/telemetry/`, configrepo·configsync의 해당 test만) | 작업 tree | 0 | 출력 파일 없음 |
+
+출력 파일에서 scratch directory의 경로를 `<scratch>`로, 임시 directory를 `<tmp>`로 바꿨고 줄 끝 공백을 지웠다. `mutation4-output.txt`에서는 들여쓰기의 공백 뒤 tab을 공백 넷으로 바꿨다(git config의 줄). 그 밖은 그대로다. 출력에 나오는 key id와 server pin은 공개 key·공개 인증서의 hash이고 비밀값이 아니다. private key와 인증서의 내용은 어느 출력에도 없다(test는 견주기만 한다).
+
+### 확인하지 못한 것 (4차)
+
+- **이 4차 수정에 대한 독립 리뷰.** 두 reviewer 모두 아직 보지 않았다. 위 표의 "고침"은 고친 쪽의 말이고, 결함을 닫는 것은 reviewer다.
+- CI: push하지 않았으므로 `e225fb9`의 CI 결과가 없다. `make test-e2e`와 `make contract-breaking`은 돌리지 않았다: `git diff --stat 31f43ec e225fb9 -- api db web`이 비어 있다.
+- M-8: 실제 두 process가 같은 state directory에서 동시에 등록하는 것은 돌려 보지 않았다. test는 한 process 안에서 순서를 정해 끼운 것이다. 실제 OS keychain(macOS Keychain, Secret Service)은 test에서 mock이다.
+- L-16: runbook의 shell(`env -i … /bin/sh`)은 `/bin/sh`가 있는 OS의 것이다. Windows PC에서 꺼내는 명령은 해 보지 않았다. test가 넣어 본 환경 변수는 위의 것뿐이고, git이 읽는 다른 변수는 넣어 보지 않았다(`env -i`가 모두 지운다는 것은 그 명령의 뜻이다).
+- L-15·Q-1: 실제 서버 process에서 게시가 끊겨 index 없는 pack이 남는 것은 내가 재지 않았다(reviewer의 측정을 인용했다). test는 index를 지워서 그 상태를 만든다. git 2.56.1 밖의 version에서 `show-index --object-format`은 해 보지 않았다.
+- L-14: 기억을 process에 두는 쪽은 만들지 않았다(문서를 고쳤다). 접속이 자주 끊기는 Worker는 접속마다 한 줄을 남긴다.
+- 3차의 "확인하지 못한 것" 가운데 그대로인 것: 한계 18의 겹치는 올리기, N-4의 부하 test, L-9의 빈도, root로 도는 서버, 실제 서버·Worker·DB 사이에서 복구 절차를 처음부터 끝까지 해 보는 것, 1차의 L-1·L-2의 숫자.
