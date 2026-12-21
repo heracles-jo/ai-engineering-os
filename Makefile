@@ -113,3 +113,22 @@ check: web-check go-check docs-check contract-check
 clean:
 	rm -rf bin web/.next web/out
 	find $(WEB_DIST) -mindepth 1 ! -name .placeholder -delete
+
+.PHONY: compose-build dev-up dev-down dev-code test-compose supply-chain
+compose-build: web-install web-dist build
+	CGO_ENABLED=0 GOOS=linux GOARCH="$$($(GO) env GOHOSTARCH)" $(GO) build -ldflags '$(LDFLAGS)' -o bin/compose/ ./cmd/...
+
+dev-up: compose-build
+	$(PYTHON) -I scripts/compose.py up
+
+dev-code:
+	$(PYTHON) -I scripts/compose.py code
+
+dev-down:
+	$(PYTHON) -I scripts/compose.py down
+
+test-compose: compose-build
+	$(PYTHON) -I scripts/compose.py smoke
+
+supply-chain:
+	bash scripts/supply-chain.sh

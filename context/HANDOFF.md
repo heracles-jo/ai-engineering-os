@@ -1,4 +1,8 @@
-# 인계 — 2026-12-21, P1-004B IN_REVIEW
+# 인계 — 2026-12-21, P1-006 IN_REVIEW
+
+## P1-006 인계
+- Codex, agent/P1-006-1, .claude/worktrees/P1-006-1. #25 eedf860 위 820a49f. 파일은 `git show --stat 820a49f`. Compose, TLS CLI, 검증 script, mise, Makefile, workflow를 변경했다. [ADR-025](../docs/adr/ADR-025.md), [결과](evidence/P1-006/README.md). 임시 Compose와 로컬 검사 통과, 최신 CI 대기. 다음 P1-004C는 백업과 격리 복구 훈련이다.
+- #21 50713729446 양쪽 성공. #23 50714625585, #24 50714628075, #25 50716350758과 이 PR도 최신 결과 확인 필요. 교차 공급자 검토 BLOCKED(Claude 한도, ADR-020 C7). 승인 전 병합 금지. 사용자 결정이 필요한 항목은 ADR-025와 각 하위 PR을 참조한다.
 
 ## P1-004B 인계
 - Codex, agent/P1-004B-1, .claude/worktrees/P1-004B-1. #24 위 구현 3a77810. 변경 파일은 `git show --stat 3a77810`. migration 00011과 internal/audit, internal/telemetry, API·gateway·Worker 로그와 시험 변경. [ADR-024](../docs/adr/ADR-024.md)와 [검증 기록](evidence/P1-004B/README.md)을 참조한다.

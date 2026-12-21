@@ -300,3 +300,18 @@ func TestAuditRejectsInvalidArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowserTLSRequiresAPairAndSecureOrigin(t *testing.T) {
+	if cfg, err := (serveOptions{}).browserTLS(); cfg != nil || err != nil {
+		t.Fatal("legacy loopback mode requires no TLS files")
+	}
+	for _, opts := range []serveOptions{
+		{browserKey: "key", publicOrigin: "https://localhost"},
+		{browserCert: "cert", publicOrigin: "https://localhost"},
+		{browserKey: "key", browserCert: "cert", publicOrigin: "http://localhost"},
+	} {
+		if _, err := opts.browserTLS(); err == nil || !strings.Contains(err.Error(), "browser TLS requires") {
+			t.Errorf("incomplete or insecure options: %v", err)
+		}
+	}
+}

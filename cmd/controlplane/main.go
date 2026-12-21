@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -65,7 +66,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
+	root.AddCommand(newProbeCmd(), newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 
@@ -301,6 +302,8 @@ func newServeCmd() *cobra.Command {
 	}
 	addr, publicOrigin, caDir := &o.addr, &o.publicOrigin, &o.caDir
 	cmd.Flags().StringVar(addr, "addr", "127.0.0.1:8080", "listen address")
+	cmd.Flags().StringVar(&o.browserCert, "tls-cert", "", "HTTPS certificate chain for the console and API")
+	cmd.Flags().StringVar(&o.browserKey, "tls-key", "", "private key of --tls-cert, readable by its owner only")
 	cmd.Flags().StringVar(publicOrigin, "public-origin", "",
 		"origin browsers use to reach this server, e.g. https://aeos.example; required unless listening on loopback")
 	cmd.Flags().StringVar(caDir, "ca-dir", os.Getenv(envCADir),
@@ -316,6 +319,7 @@ func newServeCmd() *cobra.Command {
 }
 
 type serveOptions struct {
+	browserCert, browserKey              string
 	addr, publicOrigin, caDir            string
 	gatewayAddr, gatewayCert, gatewayKey string
 	configDir                            string
@@ -410,6 +414,10 @@ func serve(ctx context.Context, o serveOptions) error {
 	addr, publicOrigin, caDir := o.addr, o.publicOrigin, o.caDir
 
 	cookieSecure, err := controlplane.CookiePolicy(addr, publicOrigin)
+	if err != nil {
+		return err
+	}
+	browserTLS, err := o.browserTLS()
 	if err != nil {
 		return err
 	}
@@ -516,6 +524,8 @@ func serve(ctx context.Context, o serveOptions) error {
 	servers := []*http.Server{{
 		Addr:              addr,
 		Handler:           api,
+		TLSConfig:         browserTLS,
+		ErrorLog:          log.New(browserErrors{logger}, "", 0),
 		BaseContext:       func(net.Listener) context.Context { return requests },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -524,7 +534,13 @@ func serve(ctx context.Context, o serveOptions) error {
 	}}
 	servers[0].RegisterOnShutdown(hub.Close)
 	errCh := make(chan error, 2)
-	go func() { errCh <- servers[0].ListenAndServe() }()
+	go func() {
+		if browserTLS != nil {
+			errCh <- servers[0].ListenAndServeTLS("", "")
+			return
+		}
+		errCh <- servers[0].ListenAndServe()
+	}()
 	var gw *gateway.Server
 	if gatewayID != nil {
 		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger}); err != nil {

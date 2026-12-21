@@ -9,6 +9,8 @@
 # (cd web && pnpm exec playwright install chromium). `make test-e2e` does
 # the first two.
 set -euo pipefail
+# A host's sync directory is never part of a disposable Worker test.
+unset AEOS_WORKER_SYNC_DIR AEOS_WORKER_STATE_DIR AEOS_ENROLLMENT_CODE
 
 IMAGE="postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9"
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
