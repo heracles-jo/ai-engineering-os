@@ -30,6 +30,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
@@ -519,12 +520,38 @@ func (s *Store) isCommit(ctx context.Context, v view, id string) (bool, error) {
 			return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: %w", id, err), telemetry.CodeStoreUnreadable)
 		}
 		return false, nil
-	default: // another kind of object
+	case "tree", "blob", "tag": // another kind of object
 		return false, nil
+	default:
+		// Nothing, or what git does not answer: neither the object nor its
+		// absence (the seventh review's B-L12).
+		return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: git gave no answer it gives", id), telemetry.CodeStoreUnreadable)
 	}
 }
 
 var fullObjectID = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// openable reports whether the file at path, of the type its directory
+// gives, is a file this process can open. What is not a file (a FIFO, a
+// directory, a link) is not opened: opening a FIFO waits for a writer. It
+// is opened without waiting and asked again, so that what took its place
+// since cannot hold the open either (the seventh review's B-M10).
+func openable(path string, kind fs.FileMode) error {
+	if !kind.IsRegular() {
+		return fmt.Errorf("%s is not a file", filepath.Base(path))
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil {
+		return err
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a file", filepath.Base(path))
+	}
+	return nil
+}
 
 // readable reports whether the packs of v are what git reads them as: each
 // is a pack and its index, both there, and this process can open both. git
@@ -558,11 +585,9 @@ func readable(v view) error {
 			} else {
 				continue
 			}
-			f, err := os.Open(filepath.Join(dir, "pack", e.Name()))
-			if err != nil {
+			if err := openable(filepath.Join(dir, "pack", e.Name()), e.Type()); err != nil {
 				return err
 			}
-			_ = f.Close()
 		}
 		for name := range packs {
 			if !indexes[name] {

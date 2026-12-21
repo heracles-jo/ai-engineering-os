@@ -109,7 +109,13 @@ func (g *gitleaks) scan(ctx context.Context, dir string) ([]finding, error) {
 		return nil, fmt.Errorf("%w: %v", ErrScanner, err)
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("%w: gitleaks did not start (%v)", ErrScanner, err)
+		failed := fmt.Errorf("%w: gitleaks did not start (%v)", ErrScanner, err)
+		// Out of time before it started is out of time all the same (the
+		// seventh review's B-L18).
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, telemetry.WithCode(failed, telemetry.CodeScanTimeout)
+		}
+		return nil, failed
 	}
 	// The report is read as it is written. A file full of secrets makes a
 	// report of any length, and the first findings say all that is needed.

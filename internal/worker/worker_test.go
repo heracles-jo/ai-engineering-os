@@ -884,6 +884,7 @@ func ack(stream serverStream, seq uint64) error {
 // AT-004, version 불일치 종료: what trying again cannot change ends the
 // Worker; everything else is tried again.
 func TestRunTellsRefusalsFromFaults(t *testing.T) {
+	const said = "private-fixture: the protocol version is not supported"
 	for name, tt := range map[string]struct {
 		code codes.Code
 		want error
@@ -904,7 +905,10 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if tt.code == codes.OK {
 					return nil
 				}
-				return status.Error(tt.code, "the gateway speaks 2")
+				// The gateway's own sentence (internal/gateway/server.go),
+				// after text the Worker does not repeat (the seventh
+				// review's B-L17).
+				return status.Error(tt.code, said+"; this gateway speaks "+workerproto.Version)
 			})
 			r := start(t, p.enroll(), nil)
 			if tt.want != nil {
@@ -912,8 +916,11 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if !errors.Is(err, tt.want) {
 					t.Fatalf("Run: %v, want %v", err, tt.want)
 				}
-				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks 2") {
-					t.Errorf("the error does not say what the gateway said: %v", err)
+				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks "+workerproto.Version) {
+					t.Errorf("the error does not say what the gateway speaks: %v", err)
+				}
+				if logs := r.logs.String(); strings.Contains(err.Error(), said) || strings.Contains(logs, said) || !strings.Contains(logs, `"code":"`+tt.code.String()+`"`) {
+					t.Errorf("the error (%v) or the log repeats the gateway's text, or the log lacks the code:\n%s", err, logs)
 				}
 				if n := len(script.times()); n != 1 {
 					t.Errorf("%d attempts were made, want 1", n)
