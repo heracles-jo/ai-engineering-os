@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove one protection of scripts/pr-audit.py, or of its tests, at a time, in a copy, and run scripts/test_pr_audit.py.
+"""Remove one protection of scripts/pr-audit.py, of its tests or of this runner at a time, in a copy, and run scripts/test_pr_audit.py.
 
 Usage: python3 -B context/audits/pr_audit_mutations.py   (from the repository root; writes nothing in it)
 It first runs the tests on the script as it is: they must pass. Then one line per mutation: DETECTED when an
@@ -15,18 +15,55 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
-# What the caller set for git does not reach the tests that are run here. One of the mutations takes away what keeps the
-# tests apart from their caller: with the caller's GIT_INDEX_FILE or GIT_DIR, the repositories those tests build would
-# then be the caller's. The test of that isolation names a repository of its own to its inner run.
-ENV = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+SCRIPT, TESTS, RUNNER = 'scripts/pr-audit.py', 'scripts/test_pr_audit.py', 'context/audits/pr_audit_mutations.py'
+
+
+def clean():
+    """The environment of every command that is run here: nothing that the caller set for git. One of the mutations
+    takes away what keeps the tests apart from their caller: with the caller's GIT_INDEX_FILE or GIT_DIR, the
+    repositories those tests build would then be the caller's."""
+    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+
+
+def run(cmd, cwd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, env=clean())
+
+
+def last_line(r):
+    lines = r.stderr.decode(errors='replace').strip().splitlines()
+    return lines[-1] if lines else f'no output (exit status {r.returncode})'
+
+
+def read():
+    return {file: (ROOT / file).read_text(encoding='utf-8') for file in (SCRIPT, TESTS, RUNNER)}
+
+
 MUTATIONS = {
     'list only the first page': ("'--hostname', HOST, '--paginate', ", "'--hostname', HOST, "),
     'ask the repository that gh would choose': ("f'repos/{repo}/{path}'", "'repos/{owner}/{repo}/' + path"),
     'ask the host that gh would choose': ("'gh', 'api', '--hostname', HOST, ", "'gh', 'api', "),
     'take any host for github.com': ("H = re.escape(HOST)", "H = r'[^/:@]+'"),
-    'take the start of a longer path for the repository': ("ORIGIN.fullmatch(git(", "ORIGIN.match(git("),
+    'take the start of a longer path for the repository': ("ORIGIN.fullmatch(url[:-1]", "ORIGIN.match(url[:-1]"),
     'take . and .. for the name of a repository': ("    if not m or m.group(2) in ('.', '..'):", "    if not m:"),
-    'print the url of origin when it is refused': ("        raise Failed('the url of origin does not name a repository on github.com')", "        raise Failed('the url of origin does not name a repository on github.com: ' + git('remote', 'get-url', 'origin')[1])"),
+    'print the url of origin when it is refused': ("no other form is taken for a repository on {HOST}')", "no other form is taken for a repository on {HOST}: ' + url)"),
+    'show what a failing command said as it is': ("said = URLISH.sub('<not shown>', p.stderr.decode(errors='replace').strip())", "said = p.stderr.decode(errors='replace').strip()"),
+    'take a dot of github.com for any character': ("H = re.escape(HOST)", "H = HOST"),
+    'take a user or a password before the host': ("(?:https://{H}/|", "(?:https://(?:[^/@\\s]+@)?{H}/|"),
+    'take any user of ssh in a url': ("|ssh://git@{H}/|", "|ssh://[^/@]+@{H}/|"),
+    'take any user of ssh before a colon': ("|git@{H}:)", "|[^/@:]+@{H}:)"),
+    'take a dot in the name of an owner': ("OWNER, REPO = r'([A-Za-z0-9-]+)', ", "OWNER, REPO = r'([A-Za-z0-9.-]+)', "),
+    'take any character in the name of a repository': (", r'([A-Za-z0-9_.-]+?)'\n", ", r'([^/]+?)'\n"),
+    'take any character for the dot of .git': ("{REPO}(?:\\.git)?/?')", "{REPO}(?:.git)?/?')"),
+    'take . for the name of a repository': ("m.group(2) in ('.', '..'):", "m.group(2) == '..':"),
+    'take .. for the name of a repository': ("m.group(2) in ('.', '..'):", "m.group(2) == '.':"),
+    'take a url with white space around it': ("ORIGIN.fullmatch(url[:-1] if url.endswith('\\n') else url)", "ORIGIN.fullmatch(url.strip())"),
+    'read the url that git pushes to': ("run('git', 'remote', 'get-url', 'origin')", "run('git', 'remote', 'get-url', '--push', 'origin')"),
+    'read the url as it is written in the configuration': ("run('git', 'remote', 'get-url', 'origin')", "run('git', 'config', '--get', 'remote.origin.url')"),
+    'answer for one repository whatever origin is': ("    return f'{m.group(1)}/{m.group(2)}'", "    return 'o1/r1'"),
+    'list only the open pull requests': ("'pulls?state=all&per_page=100'", "'pulls?per_page=100'"),
+    'ask for the check runs of the base': ("f' checks: {checks(head)}'", "f' checks: {checks(p[\"base_sha\"])}'"),
+    'do not compare main here with main of the repository': ("    if there is not None and there != tip:\n", "    if False:\n"),
+    'ask for main of the repository and do not use it': ("lambda sha: check_runs(repo, sha), main_now(repo))", "lambda sha: check_runs(repo, sha), main_now(repo) and None)"),
     'do not say whose pull requests are audited': ("            out(f'pull requests of {HOST}/{repo}, the repository that origin is')\n", ''),
     'take optional locks': ("GIT_OPTIONAL_LOCKS='0', ", ''),
     'let git start the file system monitor': ("        cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])", '        pass'),
@@ -122,29 +159,38 @@ TEST_MUTATIONS = {
 }
 
 
+# And for what this runner itself does for the tests it runs: here the copy of the runner is changed, and the test of
+# the runner in the copy of the tests runs that copy. (The old text is written in two pieces: it must occur once in this file.)
+RUNNER_MUTATIONS = {
+    'runner: give the tests the variables of the caller': ('env=' 'clean())', 'env=None)'),
+    'runner: leave the input of the caller open to the tests': ('stdin=' 'subprocess.DEVNULL, ', ''),
+    'runner: stop when a test run says nothing': ('lines[-1] if ' 'lines else', 'lines[-1] if True else'),
+}
+
+
 def attempt(item, sources):
     """(name, None when the mutation does not apply or else whether an assertion of the tests failed, the last line)."""
     name, target, (old, new) = item
     if sources[target].count(old) != 1:
         return name, None, f'{sources[target].count(old)} matches'
     with tempfile.TemporaryDirectory() as tmp:
-        scripts = pathlib.Path(tmp) / 'scripts'
-        scripts.mkdir()
         for file, text in sources.items():
-            (scripts / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
-        r = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=tmp, capture_output=True, stdin=subprocess.DEVNULL, env=ENV)
-    last = r.stderr.decode(errors='replace').strip().splitlines()[-1]
+            (pathlib.Path(tmp) / file).parent.mkdir(parents=True, exist_ok=True)
+            (pathlib.Path(tmp) / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
+        r = run([sys.executable, '-B', TESTS], tmp)
+    last = last_line(r)
     return name, ('failures=' in last) if r.returncode else False, last
 
 
 def main():
-    sources = {file: (ROOT / 'scripts' / file).read_text(encoding='utf-8') for file in ('pr-audit.py', 'test_pr_audit.py')}
-    items = ([(name, 'pr-audit.py', change) for name, change in MUTATIONS.items()]
-             + [(name, 'test_pr_audit.py', change) for name, change in TEST_MUTATIONS.items()])
-    version = subprocess.run(['git', '--version'], capture_output=True, env=ENV).stdout.decode().strip()
-    print(f'{len(MUTATIONS)} mutations of scripts/pr-audit.py and {len(TEST_MUTATIONS)} of scripts/test_pr_audit.py, each run with scripts/test_pr_audit.py ({version}, python {sys.version.split()[0]})')
-    baseline = subprocess.run([sys.executable, '-B', 'scripts/test_pr_audit.py'], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL, env=ENV)
-    last = baseline.stderr.decode(errors='replace').strip().splitlines()[-1]
+    sources = read()
+    items = ([(name, SCRIPT, change) for name, change in MUTATIONS.items()]
+             + [(name, TESTS, change) for name, change in TEST_MUTATIONS.items()]
+             + [(name, RUNNER, change) for name, change in RUNNER_MUTATIONS.items()])
+    version = run(['git', '--version'], ROOT).stdout.decode().strip()
+    print(f'{len(MUTATIONS)} mutations of {SCRIPT}, {len(TEST_MUTATIONS)} of {TESTS} and {len(RUNNER_MUTATIONS)} of this runner, each run with {TESTS} ({version}, python {sys.version.split()[0]})')
+    baseline = run([sys.executable, '-B', TESTS], ROOT)
+    last = last_line(baseline)
     print(f"{'the script as it is':52s} {'PASSES' if baseline.returncode == 0 else 'FAILS'}  {last}", flush=True)
     if baseline.returncode:
         print('the tests fail on the unchanged script: nothing can be said about the mutations')

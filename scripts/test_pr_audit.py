@@ -18,6 +18,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('pr_audit', HERE / 'pr-audit.py')
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
+RUNNER = HERE.parent / 'context' / 'audits' / 'pr_audit_mutations.py'
 
 # Nothing that the caller set for git reaches the commands that build the repositories: another index or repository
 # named in the environment would be written to.
@@ -113,6 +114,21 @@ class Case(unittest.TestCase):
             yield
         finally:
             os.environ['PATH'] = path
+
+    def answers(self, *prs, main=None):
+        """(a `gh` that answers the three questions of the audit, the file where it writes how it was called)."""
+        calls = self.root / 'calls'
+        calls.write_text('')
+        listed = ' '.join(shlex.quote(json.dumps(p)) for p in prs)
+        first = shlex.quote(json.dumps(prs[0])) if prs else ''
+        return (f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> {shlex.quote(str(calls))}\ncase "$*" in\n'
+                f'  *check-runs*) echo "linux=success";;\n  *git/ref/heads/main*) echo {main or self.g("rev-parse", "origin/main")};;\n'
+                f"  *--paginate*) printf '%s\\n' {listed};;\n  *) printf '%s\\n' {first};;\nesac\n"), calls
+
+    def open_pr(self, number, branch):
+        head = self.branch(branch, 'main', 'b.txt', 'two\n')
+        return dict(number=number, state='open', draft=False, merged_at=None, merge=None, head=branch, head_sha=head,
+                    base='main', base_sha=self.g('rev-parse', 'origin/main'))
 
     def line(self, start):
         return next(l for l in self.lines if l.startswith(start))
@@ -526,7 +542,8 @@ class Case(unittest.TestCase):
         asked = []
         real, audit.list_prs = audit.list_prs, lambda repo: asked.append(repo) or []
         try:
-            self.assertEqual(audit.main(None, {}, self.lines.append), 2)
+            with self.gh_is(self.answers()[0]):  # main of the repository is main here: only the empty listing is wrong
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2)
         finally:
             audit.list_prs = real
         self.assertEqual(asked, ['o/r'])
@@ -870,48 +887,121 @@ class Case(unittest.TestCase):
         self.assertEqual(before, state())
 
     def test_every_page_of_pull_requests_is_read(self):
-        head = self.branch('p1', 'main', 'b.txt', 'two\n')
-        one, two = (json.dumps(dict(number=n, state='open', draft=False, merged_at=None, merge=None, head='p1',
-                                    head_sha=head, base='main', base_sha=self.g('rev-parse', 'origin/main')))
-                    for n in (21, 22))
+        one = self.open_pr(21, 'p1')
         self.on_github()
-        script = ('#!/bin/sh\ncase "$*" in\n  *check-runs*) echo "linux=success";;\n'
-                  f"  *--paginate*) printf '%s\\n' '{one}' '{two}';;\n  *) printf '%s\\n' '{one}';;\nesac\n")
-        with self.gh_is(script):
+        with self.gh_is(self.answers(one, dict(one, number=22))[0]):
             self.assertEqual(audit.main(None, {}, self.lines.append), 0)
         self.assertIn('2 pull requests', self.lines[1])
         self.assertTrue(self.line('#22 ').endswith('OPEN checks: linux=success'))
 
     def test_the_pull_requests_are_those_of_the_repository_that_origin_is(self):
-        head = self.branch('p2', 'main', 'b.txt', 'two\n')
-        one = json.dumps(dict(number=31, state='open', draft=False, merged_at=None, merge=None, head='p2',
-                              head_sha=head, base='main', base_sha=self.g('rev-parse', 'origin/main')))
-        calls = self.root / 'calls'
-        script = (f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> {shlex.quote(str(calls))}\ncase "$*" in\n'
-                  f"  *check-runs*) echo \"linux=success\";;\n  *) printf '%s\\n' '{one}';;\nesac\n")
-        for url in ('https://github.com/o/r.git', 'https://github.com/o/r', 'https://github.com/o/r/', 'git@github.com:o/r.git',
-                    'ssh://git@github.com/o/r.git', 'https://someone@github.com/o/r.git'):
+        one = self.open_pr(31, 'p2')
+        script, calls = self.answers(one)
+        self.g('config', 'remote.origin.pushurl', 'https://github.com/pushed/elsewhere.git')
+        self.g('config', 'url.https://github.com/.insteadOf', 'hub:')
+        taken = {'https://github.com/o1/r1.git': 'o1/r1', 'https://github.com/o2/r2': 'o2/r2', 'https://github.com/o3/r3/': 'o3/r3',
+                 'git@github.com:o4/r4.git': 'o4/r4', 'ssh://git@github.com/o5/r5.git': 'o5/r5', 'https://github.com/o6/rXgit': 'o6/rXgit',
+                 'https://github.com/O-7/r_7.x': 'O-7/r_7.x', 'hub:o8/r8.git': 'o8/r8'}
+        for url, repo in taken.items():
             self.on_github(url)
             calls.write_text('')
             self.lines = []
             with self.gh_is(script), self.caller_set(GH_REPO='another/repository', GH_HOST='github.example.invalid'):
                 self.assertEqual(audit.main(None, {}, self.lines.append), 0, url)
-            self.assertEqual(self.lines[0], 'pull requests of github.com/o/r, the repository that origin is', url)
-            asked = calls.read_text().splitlines()
-            self.assertEqual(len(asked), 2, url)
-            for call in asked:
-                self.assertTrue(call.startswith('api --hostname github.com --paginate repos/o/r/'), (url, call))
-        for url in (str(self.root / 'origin.git'), 'https://example.com/o/r.git', 'https://github.com.example.com/o/r.git',
-                    'git@example.com:o/r.git', 'http://github.com/o/r.git', 'https://github.com/o', 'https://github.com/o/r/pulls',
-                    'https://github.com/o/..', 'https://someone:hunter2@example.com/o/r.git'):
+            self.assertEqual(self.lines[0], f'pull requests of github.com/{repo}, the repository that origin is', url)
+            self.assertEqual([call.split(' --jq ')[0] for call in calls.read_text().splitlines()],
+                             [f'api --hostname github.com --paginate repos/{repo}/pulls?state=all&per_page=100',
+                              f'api --hostname github.com --paginate repos/{repo}/git/ref/heads/main',
+                              f'api --hostname github.com --paginate repos/{repo}/commits/{one["head_sha"]}/check-runs?per_page=100'], url)
+        refused = (str(self.root / 'origin.git'), 'https://example.com/o/r.git', 'https://github.com.example.com/o/r.git',
+                   'https://githubXcom/o/r.git', 'git@example.com:o/r.git', 'ssh://git@example.com/o/r.git',
+                   'ssh://root@github.com/o/r.git', 'root@github.com:o/r.git', 'http://github.com/o/r.git', 'https://github.com/o',
+                   'https://github.com/o/r/pulls', 'https://github.com/o/.', 'https://github.com/o/..', 'https://github.com/o.x/r.git',
+                   'https://github.com/o/r?x=1', 'https://github.com/o/r#x', 'https://github.com/o/r.git ', ' https://github.com/o/r.git',
+                   'https://someone@github.com/o/r.git', 'https://someone:hunter2@github.com/o/r.git',
+                   'https://outside.invalid?@github.com/o/r.git', 'https://outside.invalid#@github.com/o/r.git',
+                   'https://GitHub.com/o/r.git', 'https://github.com:443/o/r.git', 'ssh://git@github.com:22/o/r.git',
+                   'https://someone:hunter2@example.com/o/r.git')
+        for url in refused:
             self.on_github(url)
+            self.assertEqual(self.g('remote', 'get-url', 'origin'), url.strip(), 'git gives the url back as it was set')
             calls.write_text('')
+            said = io.StringIO()
+            with self.gh_is(script), contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2, repr(url))
+            self.assertEqual(calls.read_text(), '', repr(url))
+            self.assertIn('the url of origin is not https://github.com/OWNER/NAME, git@github.com:OWNER/NAME or '
+                          'ssh://git@github.com/OWNER/NAME', said.getvalue(), repr(url))
+            self.assertNotIn('hunter2', said.getvalue())
+
+    def test_what_git_says_about_the_url_of_origin_is_not_shown(self):
+        script, calls = self.answers(self.open_pr(32, 'p3'))
+        self.g('config', 'transfer.credentialsInUrl', 'die')
+        for url in ('https://TOKEN-AS-USER:hunter2@github.com/o/r.git', 'https://TOKEN-AS-USER@github.com/o/r.git',
+                    'https://someone:TOKEN-AS-USER@example.com/o/r.git'):
+            self.g('config', 'remote.origin.url', url)
+            for run in (lambda: audit.main(None, {}, self.lines.append), self.run_audit):
+                said = io.StringIO()
+                with self.gh_is(script), contextlib.redirect_stderr(said):
+                    run()
+                self.assertNotIn('TOKEN-AS-USER', said.getvalue(), url)
+                self.assertNotIn('hunter2', said.getvalue(), url)
             said = io.StringIO()
             with self.gh_is(script), contextlib.redirect_stderr(said):
                 self.assertEqual(audit.main(None, {}, self.lines.append), 2, url)
             self.assertEqual(calls.read_text(), '', url)
-            self.assertIn('the url of origin does not name a repository on github.com', said.getvalue(), url)
-            self.assertNotIn('hunter2', said.getvalue())
+        real = audit.subprocess.run
+        audit.subprocess.run = lambda cmd, **kw: subprocess.CompletedProcess(
+            cmd, 128, b'', b"fatal: unable to access 'https://u:TOKEN-AS-USER@example.com/o/r.git/': failed, tried git@example.com:o/r as TOKEN-AS-USER@host")
+        try:
+            with self.assertRaises(audit.Failed) as failed:
+                audit.run('git', 'status')
+        finally:
+            audit.subprocess.run = real
+        self.assertNotIn('TOKEN-AS-USER', str(failed.exception))
+        self.assertIn('git status exited 128: fatal: unable to access <not shown> failed, tried <not shown> as <not shown>', str(failed.exception))
+
+    def test_main_here_must_be_the_main_of_that_repository_now(self):
+        one = self.open_pr(33, 'p4')
+        self.on_github()
+        for there in (one['head_sha'], '', 'not a commit'):
+            self.lines = []
+            said = io.StringIO()
+            with self.gh_is(self.answers(one, main=shlex.quote(there))[0]), contextlib.redirect_stderr(said):
+                self.assertEqual(audit.main(None, {}, self.lines.append), 2, there)
+            self.assertIn('refs/remotes/origin/main is not the commit that main of the repository is now', said.getvalue())
+            self.assertEqual(self.lines, ['pull requests of github.com/o/r, the repository that origin is'])
+
+    # the mutation runner (context/audits/pr_audit_mutations.py)
+
+    def test_the_mutation_runner_keeps_the_tests_apart_from_its_caller(self):
+        if not RUNNER.exists():
+            self.skipTest('the mutation runner is not next to these tests')
+        spec = importlib.util.spec_from_file_location('pr_audit_mutations', RUNNER)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        seen, real = [], subprocess.run
+
+        def spy(cmd, **kw):
+            env = os.environ if kw.get('env') is None else kw['env']
+            seen.append((sorted(k for k in env if k.startswith('GIT_')), kw.get('stdin')))
+            return subprocess.CompletedProcess(cmd, -9, b'', b'')
+        said = io.StringIO()
+        subprocess.run = spy
+        try:
+            with self.caller_set(GIT_DIR=str(self.root / 'no-such.git'), GIT_INDEX_FILE=str(self.root / 'no-such-index'),
+                                 GIT_CONFIG_PARAMETERS="'core.bare=true'", GIT_NOT_KNOWN_YET='1'), contextlib.redirect_stdout(said):
+                try:
+                    code = runner.main()
+                    one = runner.attempt(('x', 'scripts/pr-audit.py', ("HOST = 'github.com'\n", "HOST = 'github.com' \n")), runner.read())
+                except IndexError as e:
+                    self.fail(f'a test run that says nothing stops the runner: {e!r}')
+        finally:
+            subprocess.run = real
+        self.assertEqual(code, 2)
+        self.assertIn('FAILS  no output (exit status -9)', said.getvalue())
+        self.assertEqual(one, ('x', False, 'no output (exit status -9)'))
+        self.assertEqual(seen, [([], subprocess.DEVNULL)] * 3)
 
 
 if __name__ == '__main__':

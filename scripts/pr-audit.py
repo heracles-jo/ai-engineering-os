@@ -26,9 +26,18 @@ What it shows, and what it does not:
 
 It reads `gh api` and git and writes no file, ref, object or setting.
 The pull requests are those of the repository on github.com that the url of
-origin names, and the first line says which: GH_REPO, GH_HOST and the
-repository that `gh` would choose by itself do not decide whose pull requests
-are compared with this clone. An origin that is not on github.com is refused.
+origin names (the url git fetches from), and the first line says which:
+GH_REPO, GH_HOST and the repository that `gh` would choose by itself do not
+decide whose pull requests are compared with this clone. Three plain forms of
+url are taken, https://github.com/OWNER/NAME, git@github.com:OWNER/NAME and
+ssh://git@github.com/OWNER/NAME: a url with a user or a password before the
+host, a port, a query, another spelling of the host or white space is
+refused, and so is an origin that is not on github.com. The url is never
+printed, and what a failing command said is printed without anything that
+looks like a url or an address. refs/remotes/origin/main must be the commit
+that main of that repository is when the audit asks GitHub: when it is not
+(no fetch since main moved, or origin was pointed at another repository after
+the last fetch) nothing is concluded.
 origin/main is refs/remotes/origin/main, resolved once. It runs
 `git status` with GIT_OPTIONAL_LOCKS=0 (the index is left alone), with
 core.fsmonitor off, without looking into submodules, and with every content
@@ -72,7 +81,10 @@ NAME = re.compile(r'[^\s\x00-\x1f\x7f]+')
 MAIN = 'refs/remotes/origin/main'
 HOST = 'github.com'
 H = re.escape(HOST)
-ORIGIN = re.compile(rf'(?:(?:https://(?:[^/@\s]+@)?|ssh://git@){H}/|git@{H}:)([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?')
+OWNER, REPO = r'([A-Za-z0-9-]+)', r'([A-Za-z0-9_.-]+?)'
+ORIGIN = re.compile(rf'(?:https://{H}/|ssh://git@{H}/|git@{H}:){OWNER}/{REPO}(?:\.git)?/?')
+FORMS = f'https://{HOST}/OWNER/NAME, git@{HOST}:OWNER/NAME or ssh://git@{HOST}/OWNER/NAME'
+URLISH = re.compile(r'\S*(?:://|@)\S*')
 KEPT = ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM')
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
 FILTERS = r'^filter\..*\.[^.]+$'
@@ -95,7 +107,9 @@ def run(*cmd, ok=(0,), env=None):
         cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])
     p = subprocess.run(cmd, capture_output=True, env=environment(env))
     if p.returncode not in ok:
-        raise Failed(f"{' '.join(c for c in cmd if c not in ('-c', 'core.fsmonitor=false'))[:60]} exited {p.returncode}: {p.stderr.decode(errors='replace').strip()[:200]}")
+        # git can name the url of a remote in what it says (with transfer.credentialsInUrl=die it does, user name included)
+        said = URLISH.sub('<not shown>', p.stderr.decode(errors='replace').strip())
+        raise Failed(f"{' '.join(c for c in cmd if c not in ('-c', 'core.fsmonitor=false'))[:60]} exited {p.returncode}: {said[:200]}")
     return p.returncode, p.stdout
 
 
@@ -161,10 +175,12 @@ def without_filters(path):
 
 
 def repository():
-    """owner/name of the repository on github.com that origin is. The url is never printed: it can hold a credential."""
-    m = ORIGIN.fullmatch(git('remote', 'get-url', 'origin')[1])
+    """owner/name of the repository on github.com that origin is fetched from. The url is never printed: it can hold a
+    credential. Only the end of line that git adds is taken off it."""
+    url = run('git', 'remote', 'get-url', 'origin')[1].decode(errors='replace')
+    m = ORIGIN.fullmatch(url[:-1] if url.endswith('\n') else url)
     if not m or m.group(2) in ('.', '..'):
-        raise Failed('the url of origin does not name a repository on github.com')
+        raise Failed(f'the url of origin is not {FORMS}: no other form is taken for a repository on {HOST}')
     return f'{m.group(1)}/{m.group(2)}'
 
 
@@ -177,6 +193,11 @@ def gh(repo, path, query):
 def list_prs(repo):
     """Every pull request of the repository, all pages."""
     return [json.loads(line) for line in gh(repo, 'pulls?state=all&per_page=100', QUERY).splitlines() if line.strip()]
+
+
+def main_now(repo):
+    """The commit that main of the repository is now, as GitHub says."""
+    return gh(repo, 'git/ref/heads/main', '.object.sha').strip()
 
 
 def check_runs(repo, sha):
@@ -248,7 +269,7 @@ def worktrees():
     return found
 
 
-def audit(prs, acks, out=print, checks=None):
+def audit(prs, acks, out=print, checks=None, there=None):
     validate(prs)
     if not isinstance(acks, dict):
         raise Failed('CLOSED_UNMERGED.json is not an object')
@@ -258,6 +279,8 @@ def audit(prs, acks, out=print, checks=None):
     tip = commit(MAIN)
     if not tip:
         raise Failed(f'{MAIN} does not name a commit (git fetch origin)')
+    if there is not None and there != tip:
+        raise Failed(f'{MAIN} is not the commit that main of the repository is now: git fetch origin (or origin was pointed at another repository after the last fetch)')
     line_of_main = set(git('rev-list', '--first-parent', tip)[1].split())
     out(f'origin/main {tip[:7]}, {len(prs)} pull requests')
     verdict, problems = {}, 0
@@ -358,7 +381,7 @@ def main(prs=None, acks=None, out=print):
             if not prs:
                 raise Failed('gh listed no pull request')
             out(f'pull requests of {HOST}/{repo}, the repository that origin is')
-            return audit(prs, acks, out, lambda sha: check_runs(repo, sha))
+            return audit(prs, acks, out, lambda sha: check_runs(repo, sha), main_now(repo))
         return audit(prs, acks, out)
     except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
         print(f'pr-audit: {e}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)
