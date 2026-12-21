@@ -11,8 +11,8 @@ PASSWORD="$(openssl rand -hex 16)"
 # The label marks the container for whoever runs this: a CI runner's name, or
 # "local". A CI runner removes every container that carries its label, so
 # what a killed job left behind is removed when the next job's cleanup step
-# runs and succeeds. Nothing is removed by name (.github/workflows/ci.yml). The label is a mark, not proof of who made
-# the container.
+# runs and succeeds. Nothing is removed by name (.github/workflows/ci.yml).
+# The label is a mark, not proof of who made the container.
 #
 # The container is removed by the id Docker returned for it, and only once it
 # exists: if the name were taken, the container of that name is not this

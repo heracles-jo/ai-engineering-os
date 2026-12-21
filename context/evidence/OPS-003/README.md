@@ -12,7 +12,7 @@
 | runner 둘의 라벨 그대로. 라벨을 더하지 않는다. 등록 상태가 다르면 보고 | 등록된 것은 `self-hosted, Linux, X64, aeos-linux`와 `self-hosted, macOS, ARM64`다. 대소문자만 다르고 job이 그대로 배정되었다 | [runners_and_settings.txt](runners_and_settings.txt) |
 | GitHub-hosted runner를 쓰는 곳을 모두 찾는다 | workflow는 `ci.yml` 하나, job 둘(`ubuntu-24.04`, `macos-15`)이었다. 둘 다 바꿨다. ADR-004의 문장 하나를 고쳤다 | `git diff origin/main -- .github` |
 | 검증, check 이름, `concurrency`, SHA 고정, 최소 권한을 유지 | job 이름과 `make` target, `permissions`, `concurrency`, action의 SHA는 그대로다 | workflow의 diff |
-| `timeout-minutes` 유지 | **한도는 두고 Linux job의 값을 15분에서 45분으로 올렸다**: NAS에서 다섯 번 재어 23분 22초에서 27분 30초(도구와 module을 모두 새로 받은 run)가 걸렸다. macOS는 10분 그대로. Go test의 package별 한도를 20분으로 했다(가장 긴 package가 9분 13초에서 9분 16초). **결정 8: 사용자의 명시 승인을 받는다** | [run_50670230500.txt](run_50670230500.txt), [run_50674865581.txt](run_50674865581.txt)와 그 뒤의 run 셋(아래 표), [runs_hosted.txt](runs_hosted.txt), ADR-022 결정 8 |
+| `timeout-minutes` 유지 | **한도는 두고 Linux job의 값을 15분에서 45분으로 올렸다**: NAS에서 `843e22d`까지 일곱 번 재어 23분 22초에서 27분 30초(도구와 module을 모두 새로 받은 run)가 걸렸다. macOS는 10분 그대로. Go test의 package별 한도를 20분으로 했다(가장 긴 package가 9분 11초에서 9분 17초). **결정 8: 사용자의 명시 승인을 받는다** | [run_50670230500.txt](run_50670230500.txt), [run_50674865581.txt](run_50674865581.txt)와 그 뒤의 run 다섯(아래 표), [runs_hosted.txt](runs_hosted.txt), ADR-022 결정 8 |
 | CI를 끄지 않는다, 실패를 무시하지 않는다, 검증을 건너뛰지 않는다 | Linux job이 처음에 실패했을 때 test를 고치지 않았다(아래). workflow에 실패를 넘기는 단계가 없다. `continue-on-error`라는 글자는 기록 검사가 거부한다(글자 검사다: `\|\| true`나 꺼 놓은 job은 잡지 못한다) | [workflow_guard_probe.txt](workflow_guard_probe.txt) |
 | hosted runner로 넘어가지 않는다. runner가 없을 때 성공으로 치지 않는다 | 넘어가는 길이 없다. `runs-on` 줄이 한 줄의 self-hosted 목록이 아니면 `make docs-check`가 실패한다 | [workflow_guard_probe.txt](workflow_guard_probe.txt) |
 | 돈이 드는 것을 더하지 않는다. 필요 없는 cache와 artifact를 두지 않는다 | self-hosted runner는 무료다(GitHub의 billing 문서, 2026-12-21). `cache: false`. 첫 run의 두 job이 cache를 하나씩 올렸고(log의 "Cache saved") 지웠다: 지운 명령의 출력은 두지 않았고, 지금의 목록에 self-hosted의 key가 없다 | [other_runs_and_caches.txt](other_runs_and_caches.txt) (남은 27개는 그 전의 것이다) |
@@ -33,7 +33,8 @@
 | 50681788671 | `e4c7fd8` (독립 리뷰 2차의 지적을 고친 것: `docker create`와 `start`, preflight, `MISE_CEILING_PATHS`, workspace 단계) | **success**, 23분 35초. `make check` 6분 1초, `make test-integration` 17분 10초, 가장 긴 package 554.7초 | **success**, 1분 41초 | [run_50681788671.txt](run_50681788671.txt) |
 | 50684841816 | `515f270` (3차의 지적을 고친 것: 주석과 기록, 그리고 두 job의 같은 한 곳: `GITHUB_WORKSPACE`가 없으면 단계가 실패하게) | **success**, 23분 22초. `make check` 5분 46초, `make test-integration` 17분 11초, 가장 긴 package 556.4초 | **success**, 1분 42초 | [run_50684841816.txt](run_50684841816.txt) |
 | 50687701431 | `8c1bf40` (마감 확인의 지적을 고친 것: 주석과 기록, 단계의 이름 하나) | **success**, 23분 43초. `make check` 6분 11초, `make test-integration` 17분 9초, 가장 긴 package 550.9초 | **success**, 1분 33초 | [run_50687701431.txt](run_50687701431.txt) |
-| 마지막 commit | 마지막 재확인의 지적을 고친 것: 주석과 기록, 단계의 이름 하나 | PR #22에 적는다 | PR #22에 적는다 | — |
+| 50704064240 | `843e22d` (마지막 재확인의 지적을 고친 것: 주석과 기록, 단계의 이름 하나) | **success**, 23분 54초. `make check` 6분 14초, `make test-integration` 17분 18초, 가장 긴 package 557.1초 | **success**, 1분 34초 | [run_50704064240.txt](run_50704064240.txt) |
+| 마지막 commit | 6차의 지적을 고친 것: 주석과 기록 | PR #22에 적는다 | PR #22에 적는다 | — |
 
 - **첫 실패의 까닭**: git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다. 일회용 container에서 재었다: 2.34.1과 2.36.6은 mode `100664`의 tree를 받아들이고 2.39.5·2.40.4·2.43.0은 거부한다([git_filemode_probe.txt](git_filemode_probe.txt)). test가 맞고 runner의 git이 낮았다. 사용자가 runner의 image를 올렸다(Ubuntu 24.04, git 2.43.0).
 - GitHub-hosted runner에서 마지막으로 돈 run과, 시작되지 않은 run(2026-12-20T13:52Z)의 알림: [runs_hosted.txt](runs_hosted.txt). 알림은 결제 실패나 지출 한도라고만 말한다. 무료 제공량이 소진되었다는 것은 사용자가 알린 것이다.
@@ -65,7 +66,7 @@ local의 명령에는 `MISE_CONFIG_DIR`를 주지 않았다(runner의 것이다)
 - **test database의 port가 LAN에서 보이는지**(NAS의 Docker 24.0.2, Docker 문서의 경고): 재지 않았다.
 - NAS에 남은 익명 volume의 수: NAS의 Docker를 보지 않았다. `-v` 전에 database를 띄운 run을 셋으로 추정한다(50670230500, 50674865581, 그리고 끊긴 50668080334).
 - **P1-004D가 더하는 브라우저 test**(Chromium, NAS의 kernel 4.4): 그 PR에서 처음 확인된다.
-- NAS가 바쁠 때 얼마나 느려지는지. 잰 것은 다섯 번이다(27분 30초, 24분 12초, 23분 24초, 23분 35초, 23분 22초).
+- NAS가 바쁠 때 얼마나 느려지는지. 잰 것은 `843e22d`까지 일곱 번이다(27분 30초, 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초).
 - macOS runner가 어떻게 뜨는지는 probe의 출력으로 미루어 적었다(launchd에 `actions.runner`가 없고, job의 `PATH`에 terminal emulator의 것이 있었다: 그 항목은 이 사본에서 뺐다). 주인에게 확인하지 않았다.
 
 ## 주인의 기계에 남은 것과 주인이 정할 것

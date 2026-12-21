@@ -10,7 +10,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
 | 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`, `make test-integration`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |
-| 걸리는 시간 (2026-12-21) | 23–28분 (다섯 번 잰 것: 도구와 module을 모두 새로 받은 run이 27분 30초, 그 뒤의 넷이 24분 12초, 23분 24초, 23분 35초, 23분 22초. 그중 `make test-integration`이 17분쯤). 한도 45분 | 2분쯤. 한도 10분 |
+| 걸리는 시간 (2026-12-21) | 23–28분 (`843e22d`까지 일곱 번 잰 것: 도구와 module을 모두 새로 받은 run이 27분 30초, 그 뒤의 여섯이 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초. 그중 `make test-integration`이 17분쯤). 한도 45분 | 2분쯤. 한도 10분 |
 
 라벨은 대소문자를 가리지 않고 맞춰진다(등록된 것은 `Linux`, `X64`이고 workflow는 `linux`, `x64`다: 그대로 job이 배정되었다). 라벨을 더하거나 바꾸면 workflow의 `runs-on`과 `scripts/validate_bundle.py`의 검사를 같이 본다.
 
@@ -39,7 +39,7 @@ hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. �
 - **test container는 표시를 달고, 그 표시의 것을 지운다**: `scripts/test-integration.sh`가 띄우는 PostgreSQL은 label `aeos.owner=ci-<runner 이름>`을 단다(local에서는 `aeos.owner=local`). job은 시작할 때와 끝날 때(앞의 단계가 실패해도 돈다. 취소된 job에서도 돌 수 있지만 끝까지 도는지는 runner와 취소의 때에 달렸고, runner가 꺼지거나 강제로 취소되면 돌지 않는다. 그때 남은 것은 다음 job의 앞쪽 정리 단계가 돌아 성공하면 지워진다) 그 label의 container를 모두, 그것이 만든 익명 volume과 함께 지운다(`docker rm -f -v`). 정리 단계는 label만 본다: 그 label을 단 container는 누가 만들었든 모두 지운다(runner는 job을 하나씩 돌므로 이 workflow가 만든 것이라면 지난 job이나 이 job의 것이다). **이름으로 지우지 않는다**: NAS에는 `aeos-`로 시작하는 다른 container가 있다(runner 자신이 `aeos-linux-runner`다). Docker가 답하지 않으면 정리 단계가 실패한다.
 - **workspace를 checkout이 만든 대로 돌려놓는다**: 끝날 때 checkout이 가져온 commit으로 되돌리고 추적하지 않는 파일을 모두 지운다(작업 directory에 `.git`이 있고 이 job의 checkout이 된 때에만. runner가 꺼지거나 강제로 취소되면 돌지 않는다. `.git` 안의 config와 hook은 그대로다). 다음 job의 `actions/checkout`은 시작할 때 directory를 정리하고 그 job의 commit을 꺼낸다(이 단계와 같은 일은 아니다: 이 단계는 이 job의 commit으로 되돌리고 지운다).
 
-Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 비고(image에 미리 들어 있지 않다면), 다음 job이 다시 받는다: 사용자가 runner를 다시 띄운 뒤의 run 50670230500은 도구 여덟, Go의 module, npm의 package를 모두 받았다(mise의 단계 24초). 그런 run이 한 번 27분 30초였고 그 뒤의 넷은 24분 12초, 23분 24초, 23분 35초, 23분 22초였다(workflow가 조금씩 달랐다: 같은 조건에서 견준 것은 아니다). Mac mini에서는 runner directory의 `_work/_tool`이다.
+Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcache`이고 volume이 아니다: container를 다시 만들면 그 안의 것은 사라진다. 다음 job이 무엇을 다시 받는지는 image에 든 것과 cache의 자리에 달렸다. 본 것은 한 번이다: 사용자가 runner를 다시 띄운 뒤의 run 50670230500은 도구 여덟, Go의 module, npm의 package를 모두 받았다(mise의 단계 24초). 그런 run이 한 번 27분 30초였고 그 뒤의 여섯은 24분 12초, 23분 24초, 23분 35초, 23분 22초, 23분 43초, 23분 54초였다(workflow가 조금씩 달랐다: 같은 조건에서 견준 것은 아니다). Mac mini에서는 runner directory의 `_work/_tool`이다.
 
 runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner`.
 
