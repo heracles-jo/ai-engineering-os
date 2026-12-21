@@ -1,6 +1,7 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import http from "node:http";
-import { mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -816,6 +817,102 @@ test("a console nobody is at reads nothing, and reads again when somebody is bac
   expect(reads).toContain("/v1/workers");
   await idle.close();
   startWorker();
+});
+
+test("compare published revisions and confirm a rollback to make a new head", async () => {
+  await page.goto("/settings/sync");
+  await expect(page.getByText(/아직 게시한 설정/)).toBeVisible();
+  await expect(stream()).toHaveAttribute("data-state", "live");
+  const server = await api();
+  const dir = path.join(work, "publisher");
+  const bundle = path.join(work, "changes.bundle");
+  mkdirSync(path.join(dir, ".aeos"), { recursive: true });
+  mkdirSync(path.join(dir, "shared"));
+  const git = (...args: string[]) => run("git", args, {
+    cwd: dir, env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
+  });
+  try {
+    await git("init", "-b", "main", "--object-format=sha1");
+    const scopes = await (await server.get("/v1/config/scopes")).json();
+    const scopeId = scopes.items.find((s: { kind: string }) => s.kind === "user").id;
+    let parent = "";
+    let expectedParent = "";
+    for (const body of ["first version\n", "second version\n"]) {
+      const file = "shared/notes.md";
+      writeFileSync(path.join(dir, file), body);
+      const sha256 = createHash("sha256").update(body).digest("hex");
+      writeFileSync(path.join(dir, ".aeos/manifest.json"), JSON.stringify({
+        schemaVersion: 1, policyVersion: "1", entries: [{ path: file, sha256, type: "file", mode: "0644" }],
+      }));
+      await git("add", ".");
+      await git("-c", "user.name=E2E", "-c", "user.email=e2e@example.invalid", "commit", "-m", "publish");
+      await git("bundle", "create", bundle, "main", ...(parent ? ["^" + parent] : []));
+      const receipt = await server.post(`/v1/config/scopes/${scopeId}/bundles`, {
+        data: readFileSync(bundle), headers: { "Content-Type": "application/octet-stream" },
+      });
+      expect(receipt.status()).toBe(201);
+      const { gitCommit, manifestHash } = await receipt.json();
+      const publication = await server.post("/v1/config/revisions", {
+        headers: { "Idempotency-Key": "e2e-publish-" + gitCommit },
+        data: { scopeId, gitCommit, manifestHash, expectedParent },
+      });
+      expect(publication.status()).toBe(202);
+      expectedParent = (await publication.json()).revision.id;
+      parent = gitCommit;
+    }
+    await expect(page.getByText("shared/notes.md")).toBeVisible();
+    await expect(page.getByText("수정", { exact: true })).toBeVisible();
+    const restore = page.getByRole("button", { name: "기준 버전으로 복원" });
+    const confirm = page.getByRole("button", { name: "복원 확인" });
+    await restore.click();
+    await page.getByRole("button", { name: "취소", exact: true }).click();
+    await restore.click();
+    await expect(confirm).toBeVisible();
+    await page.evaluate(() => {
+      const channel = new BroadcastChannel("aeos-session");
+      channel.postMessage("changed");
+      channel.close();
+    });
+    await expect(confirm).toHaveCount(0);
+    await restore.click();
+    await confirm.click();
+    await expect(page.getByRole("status").filter({ hasText: "#3" })).toBeVisible();
+    await expect(page.getByText("복원 원본 #1")).toBeVisible();
+    await page.getByRole("button", { name: "공용", exact: true }).click();
+    await expect(page.getByText(/아직 게시한 설정/)).toBeVisible();
+    await expect(page.getByText("shared/notes.md")).toHaveCount(0);
+  } finally {
+    await server.dispose();
+  }
+});
+
+test("a reported conflict stays with the Worker and scope that reported it", async () => {
+  const server = await api();
+  try {
+    const scopes = await (await server.get("/v1/config/scopes")).json();
+    const scopeId = scopes.items.find((s: { kind: string }) => s.kind === "user").id;
+    // Use the enrolled Worker's real row, with a synthetic report. The server never receives file contents.
+    await page.route("**/v1/workers*", async (route) => {
+      const response = await route.fetch();
+      const list = await response.json();
+      list.items[0].config = [{
+        scopeId, kind: "user", status: "applied", reportedAt: new Date().toISOString(),
+        driftCount: 0, pendingCount: 0, conflictCount: 1, unsyncedCount: 1,
+        conflicts: [{ path: "shared/clash.md", baseSha256: "a".repeat(64), mineSha256: "", theirsSha256: "b".repeat(64) }],
+      }];
+      await route.fulfill({ response, json: list });
+    });
+    await page.goto("/settings/sync");
+    const report = page.getByRole("article").filter({ hasText: workerName });
+    await expect(report.getByText("shared/clash.md")).toBeVisible();
+    await expect(report.getByText("파일 없음")).toBeVisible();
+    await expect(report.getByText("b".repeat(64))).toBeVisible();
+    await page.getByRole("button", { name: "공용", exact: true }).click();
+    await expect(report).toHaveCount(0);
+  } finally {
+    await page.unroute("**/v1/workers*");
+    await server.dispose();
+  }
 });
 
 test("a Worker is revoked from the console, after the person confirms", async () => {

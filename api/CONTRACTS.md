@@ -1,9 +1,9 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 20개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 5개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md)), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 21개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 6개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md), 파일 목록은 P1-004E), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)까지 구현했다(P1-001B, [ADR-013](../docs/adr/ADR-013.md)). Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
-| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.11.0) |
+| REST API | `openapi/openapi.yaml` | path의 `/v1`, `info.version` (지금 0.12.0) |
 | Worker stream | `protobuf/engineering/worker/v1/worker.proto` | package `engineering.worker.v1`, `Hello.protocol_version` |
 | Worker의 설정 | `protobuf/engineering/worker/v1/config.proto` | 같은 package. service `WorkerConfig` |
 | Event envelope | `events/event.schema.json` | `schemaVersion` (지금 1) |

@@ -227,3 +227,22 @@ describe("the API client", () => {
     expect(await api.signOut(empty.f)).toBeUndefined();
   });
 });
+
+describe("configuration", () => {
+  it("drops scopes from another tenant or user even without a head", async () => {
+    const session = { user: { id: "me" }, tenant: { id: "a" } } as import("./api").Session;
+    for (const [userId, tenantId] of [["other", "a"], ["me", "b"]]) {
+      const { f } = server(json(200, { userId, tenantId, items: [] }));
+      await expect(api.scopes(session, undefined, f)).rejects.toMatchObject({ code: "session_moved" });
+    }
+  });
+
+  it("binds a rollback to the chosen head, target and idempotency key", async () => {
+    const { f, calls } = server(json(202, { revision: { seq: 3 } }));
+    await api.rollback("test", "two", "one", "test-key", "me", f);
+    expect(calls[0].url).toBe("/v1/config/scopes/test/rollback");
+    expect(new Headers(calls[0].init.headers).get("Idempotency-Key")).toBe("test-key");
+    expect(new Headers(calls[0].init.headers).get("X-Expected-User-Id")).toBe("me");
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ expectedParent: "two", targetRevisionId: "one" });
+  });
+});

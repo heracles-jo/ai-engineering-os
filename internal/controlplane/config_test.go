@@ -174,6 +174,7 @@ func TestConfigNeedsASessionAndAStore(t *testing.T) {
 	router, config, _, cookie := newConfigRouter(t)
 	for _, req := range []request{
 		{method: http.MethodGet, path: "/v1/config/scopes"},
+		{method: http.MethodGet, path: "/v1/config/revisions/" + testRevisionID + "/files?scopeId=" + testScopeID},
 		{method: http.MethodGet, path: "/v1/config/revisions?scopeId=" + testScopeID},
 		{method: http.MethodPost, path: "/v1/config/revisions", body: publishBody, header: withKey},
 		{method: http.MethodPost, path: bundlePath, body: "x"},
@@ -562,5 +563,23 @@ func TestConfigErrors(t *testing.T) {
 				t.Errorf("%s: violations in the answer: %s", name, rec.Body)
 			}
 		}
+	}
+}
+
+func (f *fakeConfig) RevisionFiles(_ context.Context, s tenant.Scope, scopeID, id tenant.ID) ([]configrepo.ManifestEntry, error) {
+	f.calls = append(f.calls, "RevisionFiles")
+	f.scopes = append(f.scopes, s)
+	if scopeID != mustID(testScopeID) || id != mustID(testRevisionID) {
+		return nil, tenant.ErrNotFound
+	}
+	return []configrepo.ManifestEntry{{Path: "shared/notes.md", SHA256: strings.Repeat("a", 64)}}, nil
+}
+
+func TestRollbackRejectsChangedUser(t *testing.T) {
+	router, config, _, cookie := newConfigRouter(t)
+	rec := do(router, request{method: http.MethodPost, path: rollbackPath, body: rollbackBody, cookie: cookie, header: map[string]string{"Idempotency-Key": testKey, "X-Expected-User-Id": testRevisionID}})
+	wantError(t, rec, http.StatusConflict, "session_moved")
+	if len(config.calls) != 0 {
+		t.Fatal("unexpected rollback after a change of user")
 	}
 }

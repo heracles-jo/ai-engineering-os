@@ -165,8 +165,9 @@ describe("what the console does with the stream", () => {
     h.receive({ kind: "ready", resumed: false });
     h.receive(event("a", "worker.connected"));
     h.receive(event("b", "config.applied"));
+    h.receive(event("c", "config.published"));
     h.receive({ kind: "resync", reason: "gap" });
-    expect(h.reads).toEqual(["all:now", "session-pending:now", "workers:now", "workers:now", "all:now", "session-anew:now"]);
+    expect(h.reads).toEqual(["all:now", "session-pending:now", "workers:now", "workers:now", "all:now", "all:now", "session-anew:now"]);
   });
 
   it("shows an event it does not know and reads nothing for it", () => {

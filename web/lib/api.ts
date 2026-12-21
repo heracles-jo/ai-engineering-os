@@ -20,6 +20,24 @@ export interface Tenant {
   role: Role;
 }
 
+export interface ConfigRevision {
+  id: string;
+  seq: number;
+  createdAt: string;
+  restoresSeq?: number;
+  scopeId: string;
+  tenantId: string;
+}
+
+export interface ConfigScope {
+  id: string;
+  kind: "user" | "tenant";
+  canPublish: boolean;
+  head?: ConfigRevision;
+}
+
+export interface ConfigFile { path: string; sha256: string }
+
 export interface WorkerConfigState {
   scopeId: string;
   kind: "user" | "tenant";
@@ -29,6 +47,7 @@ export interface WorkerConfigState {
   driftCount: number;
   pendingCount: number;
   conflictCount: number;
+  conflicts?: { path: string; baseSha256: string; mineSha256: string; theirsSha256: string }[];
   unsyncedCount: number;
   reportedAt: string;
 }
@@ -74,8 +93,17 @@ export const usedFields = {
   ],
   WorkerConfigState: [
     "scopeId", "kind", "status", "appliedSeq", "reasonCode", "driftCount", "pendingCount",
-    "conflictCount", "unsyncedCount", "reportedAt",
+    "conflictCount", "conflicts", "unsyncedCount", "reportedAt",
   ],
+  WorkerConfigConflict: ["path", "baseSha256", "mineSha256", "theirsSha256"],
+  ConfigScopeList: ["items", "tenantId", "userId"],
+  ConfigScope: ["id", "kind", "head", "canPublish"],
+  ConfigRevisionList: ["items", "nextCursor"],
+  ConfigRevision: ["id", "seq", "createdAt", "restoresSeq", "scopeId", "tenantId"],
+  ConfigFileList: ["items"],
+  ConfigFile: ["path", "sha256"],
+  ConfigRollback: ["expectedParent", "targetRevisionId"],
+  ConfigPublishResult: ["revision"],
   WorkerList: ["items", "nextCursor"],
   WorkerEnrollmentCode: ["code", "expiresAt", "serverFingerprint"],
   WorkerEnrollmentCodeCreate: ["name"],
@@ -87,6 +115,7 @@ export const usedFields = {
 // The operations the console calls, for the same test.
 export const usedOperations = [
   "redeemSetupCode", "signIn", "signOut", "getSession", "switchTenant", "listTenants",
+  "listConfigScopes", "listRevisions", "listRevisionFiles", "rollbackConfig",
   "listWorkers", "createWorkerEnrollmentCode", "revokeWorker", "streamEvents",
 ] as const;
 
@@ -245,6 +274,33 @@ export const api = {
   },
   switchTenant(id: string, f?: Fetch) {
     return request<Session>("PUT", `/v1/session/tenant/${encodeURIComponent(id)}`, { fetch: f });
+  },
+  async scopes(session: Session, signal?: AbortSignal, f?: Fetch) {
+    const list = await request<{ items: ConfigScope[]; tenantId: string; userId: string }>(
+      "GET", "/v1/config/scopes", { signal, fetch: f },
+    );
+    if (list.tenantId !== session.tenant.id || list.userId !== session.user.id) {
+      throw new ApiError(409, sessionMovedCode, "The session has changed.");
+    }
+    return list.items;
+  },
+  async revisions(tenantId: string, scopeId: string, cursor: string, signal?: AbortSignal) {
+    const query = new URLSearchParams({ scopeId, limit: "30" });
+    if (cursor) query.set("cursor", cursor);
+    const list = await request<{ items: ConfigRevision[]; nextCursor?: string }>("GET", `/v1/config/revisions?${query}`, { signal });
+    if (list.items.some((r) => r.tenantId !== tenantId || r.scopeId !== scopeId)) {
+      throw new ApiError(409, sessionMovedCode, "The session has changed.");
+    }
+    return list;
+  },
+  files(scopeId: string, id: string, signal?: AbortSignal) {
+    return request<{ items: ConfigFile[] }>("GET",
+      `/v1/config/revisions/${encodeURIComponent(id)}/files?${new URLSearchParams({ scopeId })}`, { signal });
+  },
+  rollback(scopeId: string, expectedParent: string, targetRevisionId: string, key: string, userId: string, f?: Fetch) {
+    return request<{ revision: ConfigRevision }>("POST", `/v1/config/scopes/${encodeURIComponent(scopeId)}/rollback`, {
+      body: { expectedParent, targetRevisionId }, headers: { "Idempotency-Key": key, "X-Expected-User-Id": userId }, fetch: f,
+    });
   },
   workers(cursor?: string, f?: Fetch, signal?: AbortSignal) {
     const query = new URLSearchParams({ limit: "100" });

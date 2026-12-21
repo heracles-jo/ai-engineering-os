@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Engineering OS draft API",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "description": "Contract of the control plane API. The operations with a tag listed in `x-implemented-tags` are implemented: sign-in and the session resource (`auth`), the caller's tenants (`tenants`), projects (`projects`), Worker enrollment (`workers`), versioned configuration (`config`) and the event stream (`events`). Every other operation is a draft that no server implements yet. Tenant and actor are resolved from the authenticated session, never from request fields; a Worker that enrolls has no session and is bound to the tenant and member of its one-time code. Mutations of tenant resources require an Idempotency-Key. Responses carry references and status only, never credential values, with one exception: the response that issues a one-time enrollment code. Versioning rules: api/CONTRACTS.md."
   },
   "servers": [
@@ -1087,6 +1087,14 @@
           },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "X-Expected-User-Id",
+            "in": "header",
+            "description": "Optional precondition for a browser sharing its cookie with other tabs. Returns 409 session_moved if the authenticated user differs. Never used to establish identity.",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
           }
         ],
         "requestBody": {
@@ -1763,6 +1771,66 @@
           }
         }
       }
+    },
+    "/v1/config/revisions/{id}/files": {
+      "get": {
+        "operationId": "listRevisionFiles",
+        "summary": "List paths and hashes of one published revision",
+        "description": "Returns only paths and SHA-256 values from the signed manifest. The scope must be readable in the active tenant. An inaccessible scope or a revision outside that scope returns 404.",
+        "tags": [
+          "config"
+        ],
+        "responses": {
+          "200": {
+            "description": "Files in the revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigFileList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "name": "scopeId",
+            "description": "Scope of the revision.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "in": "query"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2321,7 +2389,9 @@
         "type": "object",
         "description": "The scopes the caller can reach. `head` is absent on a scope without a revision.",
         "required": [
-          "items"
+          "items",
+          "userId",
+          "tenantId"
         ],
         "properties": {
           "items": {
@@ -2329,6 +2399,12 @@
             "items": {
               "$ref": "#/components/schemas/ConfigScope"
             }
+          },
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/Id"
           }
         }
       },
@@ -3411,6 +3487,44 @@
             "description": "What the revision the Worker follows holds."
           }
         }
+      },
+      "ConfigFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "description": "Relative path in the configuration revision."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "description": "A path and content digest from a published manifest, without file content."
+      },
+      "ConfigFileList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/ConfigFile"
+            }
+          }
+        },
+        "description": "All files described by a single verified manifest."
       }
     }
   }
