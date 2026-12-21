@@ -15,7 +15,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
 // stubborn is a keychain that takes a key and gives it back and does not
@@ -93,6 +95,23 @@ func TestEnrollSaysWhatItCouldNotRemove(t *testing.T) {
 	}
 	if files(t, dir)[first.KeyID+certFileSuffix] != 0 {
 		t.Error("the replaced certificate, which could be removed, is still there")
+	}
+	// And a replaced certificate that cannot be removed: in its place is a
+	// directory that holds something.
+	stuck := filepath.Join(dir, replaced.KeyID+certFileSuffix)
+	if err := os.Remove(stuck); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(stuck, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageOS, Replace: true})
+	left = leftOf(t, "a replacement whose old certificate stays", err)
+	if left.Err != nil || again.KeyID == "" || !reflect.DeepEqual(left.Left, []LeftCredential{{StorageOS, replaced.KeyID}, {"certificate", replaced.KeyID}}) {
+		t.Fatalf("a replacement whose old key and certificate stay: %+v, %v", again, err)
+	}
+	if !strings.Contains(err.Error(), replaced.KeyID+certFileSuffix) {
+		t.Fatalf("the error names the certificate that is still there: %v", err)
 	}
 
 	// A keychain that takes the key, does not give it back and does not let
@@ -356,6 +375,24 @@ func TestTheServerCannotHaveTheWorkerPrintTheCode(t *testing.T) {
 	// the gRPC code, and not what the server wrote with it.
 	if said := askFailure(status.Error(codes.Internal, "your code "+testCode)).Error(); strings.Contains(said, testCode) || !strings.Contains(said, "Internal") {
 		t.Errorf("a call that failed is said as %q", said)
+	}
+
+	// The same, as a rollback the store refuses answers it: through the
+	// gateway, as the Worker reads it.
+	store := newConfigStore(t)
+	cp := startConfigPlane(t, store)
+	stateDir := cp.enroll()
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v2\n"})
+	store.mu.Lock()
+	store.refuse = &configrepo.RejectedError{Violations: []configrepo.Violation{
+		{Rule: "Your code " + testCode, Path: "notes.md"}, {Rule: "secret.generic", Path: "notes.md\n" + testCode},
+	}}
+	store.mu.Unlock()
+	res, err := RollbackConfig(ctx, stateDir, 1)
+	if err != nil || len(res.Violations) != 2 || res.Violations[0] != (configsync.Violation{Rule: "rejected", Path: "notes.md"}) ||
+		res.Violations[1] != (configsync.Violation{Rule: "secret.generic"}) {
+		t.Fatalf("a rollback refused in the server's words: %+v, %v", res, err)
 	}
 
 	// What config rollback prints of a refusal: rules as rules are named,
