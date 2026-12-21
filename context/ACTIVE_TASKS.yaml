@@ -405,7 +405,7 @@
       "base_sha": "ffd1b29",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/22",
       "evidence": "context/evidence/OPS-003/",
-      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. (2026-12-21: 사용자가 결정 7과 8을 승인했고 PR #22가 merge되었다. 승인 기록은 PR #22의 comment에 있다) Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. (2026-12-21: 사용자가 결정 7과 8을 승인했고 PR #22가 merge되었다. 승인 기록은 PR #22의 comment에 있다) Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다. (P1-004E의 branch는 이 note를 이렇게 줄여 적었다: ADR-022 결정 7·8 명시 승인, #22 병합. #21·#23에도 같은 runner와 한도를 적용했다. NAS와 Mac mini의 권한 위험은 T-44와 ADR-022 참조.)"
     },
     {
       "id": "OPS-004",
@@ -535,8 +535,26 @@
     {
       "id": "P1-004E",
       "title": "/settings/sync 화면 (revision, diff, 충돌, rollback)",
-      "status": "IN_REVIEW",
-      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/24",
+      "status": "DONE",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/29",
+      "superseded_pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/24",
+      "agent": "Codex",
+      "implementation": "9cd168a",
+      "evidence": "context/evidence/P1-004E/",
+      "acceptance_result": "make check, test-integration, contract-breaking 및 Chromium 15건 통과. 최종 변경 CI와 교차 공급자 리뷰 대기",
+      "cross_provider_review": "DONE 새 문맥의 Claude Code reviewer(다른 공급자)가 읽었다: delivery.review. Codex가 이 항목을 적을 때에는 BLOCKED (Claude Code 한도, ADR-020 C7)였다",
+      "branch": "agent/P1-004E-1",
+      "base_sha": "c6a5392",
+      "delivery": {
+        "implemented": "YES Codex의 구현(9cd168a)과 리뷰 수정 commit(64a2137까지), 그 branch에 main을 합친 merge commit 01329fa와 4fb73c6(PR #29의 head). 4fb73c6, 64a2137, 사용자가 #24를 merge한 b84bb93의 tree가 같다(1d7fac96967244357d512a60fd5d32360b8a8aed)",
+        "tested": "YES context/evidence/P1-004E/",
+        "pr": "YES #29 (base main). 처음의 #24는 base가 agent/P1-004D-1이어서 2026-12-21에 그 branch로 merge되었고 main에 닿지 않았다(context/audits/2026-12-21_RECOVERY.md, context/audits/CLOSED_UNMERGED.json)",
+        "ci": "YES run 50798651977 (4fb73c6, 두 job 성공). 같은 tree의 64a2137은 run 50774805987 성공",
+        "review": "YES reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra)과 새 문맥의 Claude Code agent(model claude-fable-5-2. 구현이 Codex이므로 이쪽이 다른 공급자의 reviewer다). 수정 1차(9007a00..32c246b)는 Codex CLI FAIL(medium 2, low 4)·Claude PASS(low 4), 2차(32c246b..56da446)는 Codex CLI FAIL(medium 1)·Claude PASS, 3차(56da446..64a2137)는 둘 다 PASS(Codex CLI low 4, Claude low 1). merge commit 01329fa와 4fb73c6도 둘 다 PASS(Codex CLI low 4, Claude low 1). round별 표는 PR #29의 설명에 있다",
+        "approval": "YES 2026-12-21. 사용자가 #24를 직접 merge했고(agent/P1-004D-1로 들어가 main에 닿지 않았다), 복구의 진행 표(#29에 CI와 승인만 남았다고 적은 것)를 받은 뒤 작업 세션에 \"다끝났으면 머지도 진행해줘.\"라고 적었다. 내용이 같은 #29를 그 말에 따라 agent가 merge했다. 그 말을 #29의 승인으로 읽은 것은 작성한 agent의 해석이고 사용자가 따로 확인한 것은 아니다(context/audits/2026-12-21_RECOVERY.md의 merge의 권한). 바로 뒤에 받은 넷째 지시(context/audits/2026-12-21_OWNER_INSTRUCTION_4.md)는 #24와 그 복구 PR을 조건이 채워지면 묻지 않고 merge하라는 것이다",
+        "merged": "YES dfdb573 (squash, 2026-12-21 12:54:29Z, agent). tree가 4fb73c6과 같다",
+        "main_verified": "YES scripts/pr-audit.py가 #29를 MERGED_INTO_MAIN으로 낸다(context/audits/2026-12-21_pr_audit_output.txt: dfdb573의 tree가 4fb73c6의 tree와 같다). merge 뒤 main의 CI run 50805135292 성공(Linux job, 12:54:36Z–13:25:33Z. macOS job은 pull_request에서만 돌아 main의 push에서는 skipped다: ADR-022). 그 뒤 main에 다른 commit이 없다(2026-12-21 22:26 KST)"
+      },
       "depends_on": ["P1-004D"],
       "policies": ["POL-023", "POL-008"],
       "requirements": ["REQ-023", "REQ-008"],
@@ -544,7 +562,7 @@
       "acceptance": "revision 목록과 두 revision의 차이, Worker별 충돌 표시, rollback 요청이 실제 API로 동작",
       "expected_files": ["web/", "internal/controlplane/", "internal/configrepo/", "api/openapi/openapi.yaml"],
       "estimated_cost": "0",
-      "note": "P1-004A에서 나눴다(D25). revision의 내용을 읽는 API가 없다(ADR-017 한계 4번): 차이를 보이려면 이 task가 정한다. 충돌한 내용은 서버에 없다(D20): 화면은 경로와 hash만 보이고 고르는 것은 그 PC의 aeos-worker 명령이다"
+      "note": "P1-004A에서 나눴다(D25). ADR-023의 파일 목록 API로 경로와 SHA-256을 비교한다. 충돌한 내용은 서버에 없다(D20): 화면은 경로와 hash만 보이고 고르는 것은 그 PC의 aeos-worker 명령이다"
     },
     {
       "id": "P1-004B",

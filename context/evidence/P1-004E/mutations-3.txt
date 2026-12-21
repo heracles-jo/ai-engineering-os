@@ -1,0 +1,187 @@
+P1-004E mutation checks, third round (2026-12-21, macOS arm64, Chromium for e2e)
+Each entry: one protection taken out of one file (the diff), the tests run against it, then the file put back
+(compared byte for byte with the copy taken before). CAUGHT: a test failed. NOT CAUGHT: every test passed.
+Every mutated tree built and every command ran: a build failure is not counted as caught.
+Every run began from a clean tree (git status --porcelain empty) at the commit its entry names.
+These are the mutations whose code or tests the third round changed (internal/configrepo, and the e2e
+that counts requests), run again. The others are in mutations.txt, as run on 1cdcbef, and were not run again.
+
+== go-M1-signature
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	if !isObjectID(rev.GitCommit) || !s.Verify(kind, rev) {
+  +	if !isObjectID(rev.GitCommit) || kind == "" {
+result: CAUGHT
+  |     revision_files_integration_test.go:127: a key this control plane does not have: err = <nil> with 3 files, want a refusal by the signature check
+  | --- FAIL: TestRevisionFilesNeedTheSignature (6.91s)
+  |     revision_files_integration_test.go:228: the member: err = <nil> with 2 files, want a refusal by the signature check
+  | --- FAIL: TestRevisionFilesOfAMembersOwnScope (3.72s)
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+  |     revision_files_integration_test.go:281: a reader at once: err = <nil> with 2 files
+
+== go-M2-manifest-hash
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) != rev.ManifestHash {
+  +	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) == "" {
+result: CAUGHT
+  |     revision_files_integration_test.go:161: the manifest of another revision: err = <nil> with 2 files, want a refusal by the manifest_hash check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (6.41s)
+  |     revision_files_integration_test.go:398: 0 sessions wait for a lock after 30.058980833s, want 4
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (37.71s)
+  |     revision_files_integration_test.go:530: an error of any kind: err = <nil> with 2 files, want a refusal by the manifest_hash check
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (12.38s)
+
+== go-M3-manifest-format
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	if !ok || m.SchemaVersion != manifestSchema || m.PolicyVersion != rev.PolicyVersion || len(m.Entries) > maxFiles {
+  +	if !ok || m.SchemaVersion != manifestSchema || len(m.Entries) > maxFiles {
+result: CAUGHT
+  |     revision_files_integration_test.go:168: a manifest of other rules: err = <nil> with 3 files, want a refusal by the manifest_format check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (8.27s)
+
+== go-M4-own-scope-rls
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -  AND (kind = 'tenant' OR owner_user_id = app_user_id())
+  +  AND (kind = 'tenant' OR owner_user_id IS NOT NULL)
+result: CAUGHT
+  |     revision_files_integration_test.go:45: wrong scope: <nil>
+  | --- FAIL: TestRevisionFiles (6.16s)
+  |     revision_files_integration_test.go:202: the owner of the tenant: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:202: an admin: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:202: another member: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:218: the owner of the tenant, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:218: the owner of the tenant, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:218: an admin, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:218: an admin, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+  |     revision_files_integration_test.go:218: another member, of a revision that does not verify: err = configrepo: the revision does not verify: signature with 0 files, want not found
+
+== go-R1-recorded-every-time
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -			`SELECT current_setting('transaction_isolation'), EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3)`,
+  +			`SELECT current_setting('transaction_isolation'), EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3 AND false)`,
+result: CAUGHT
+  |     revision_files_integration_test.go:145: audit records: ["config_scope:01a297dc-6dc5-73bc-8c23-d337ccfa1ed4 seq:2 check:signature" "config_scope:01a297dc-6dc5-73bc-8c23-d337ccfa1ed4 seq:2 check:signature"], want one of "config_scope:01a2
+  | --- FAIL: TestRevisionFilesNeedTheSignature (5.46s)
+  |     revision_files_integration_test.go:176: audit records: ["config_scope:01a297dc-857d-7e82-aa3a-f7ea80aead3e seq:3 check:manifest_hash" "config_scope:01a297dc-857d-7e82-aa3a-f7ea80aead3e seq:2 check:manifest_format" "config_scope:01a297dc
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (6.25s)
+  |     revision_files_integration_test.go:284: audit records after 24 readers at once: ["config_scope:01a297dc-ad26-7383-8c8b-247125a53582 seq:1 check:signature" "config_scope:01a297dc-ad26-7383-8c8b-247125a53582 seq:1 check:signature" "config
+  | --- FAIL: TestARefusalIsRecordedOnce (4.64s)
+  |     revision_files_integration_test.go:428: audit records of the 4 who waited: ["config_scope:01a297dc-bbcc-7f28-b67c-576a9b4d2d5e seq:3 check:manifest_hash" "config_scope:01a297dc-bbcc-7f28-b67c-576a9b4d2d5e seq:3 check:manifest_hash" "con
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (9.67s)
+
+== go-R2-no-lock
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -		if _, err := tx.Exec(bounded, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
+  +		if _, err := tx.Exec(bounded, `SELECT $1::int, hashtext($2)`,
+result: CAUGHT
+  |     revision_files_integration_test.go:284: audit records after 24 readers at once: ["config_scope:01a297de-1a69-732b-8443-ee13571f137c seq:1 check:signature" "config_scope:01a297de-1a69-732b-8443-ee13571f137c seq:1 check:signature" "config
+  | --- FAIL: TestARefusalIsRecordedOnce (6.05s)
+  |     revision_files_integration_test.go:428: audit records of the 4 who waited: ["config_scope:01a297de-2cb0-70bd-842c-101c584af243 seq:3 check:manifest_hash" "config_scope:01a297de-2cb0-70bd-842c-101c584af243 seq:3 check:manifest_hash" "con
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (7.01s)
+
+== go-R3-place-held-while-recording
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -		// The place among the packs is given back by now.
+  +		s.store.packs <- struct{}{}
+  +		defer func() { <-s.store.packs }()
+result: CAUGHT
+  |     revision_files_integration_test.go:403: 4 places among the packs are held while the refusals wait to be recorded
+  |     revision_files_integration_test.go:409: the pack of another tenant's Worker meanwhile: context deadline exceeded, 0 bytes
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (26.88s)
+
+== go-R4-no-limit-of-its-own
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.unverifiedWait)
+  +	bounded, cancel := context.WithCancel(context.WithoutCancel(ctx))
+result: CAUGHT
+  |     revision_files_integration_test.go:451: a reader has no answer 33.001063125s after asking: the record has no limit of its own
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (43.10s)
+
+== go-R5-the-readers-context
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.unverifiedWait)
+  +	bounded, cancel := context.WithTimeout(ctx, s.unverifiedWait)
+result: CAUGHT
+  |     revision_files_integration_test.go:601: audit records: [], and the log:
+  | --- FAIL: TestARefusalIsRecordedThoughTheReaderLeft (9.70s)
+
+== go-R6-log-the-error-text
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -			"scope", tenant.FormatID(rev.ScopeID), "seq", rev.Seq, "check", check, "reason", auditFailure(err))
+  +			"scope", tenant.FormatID(rev.ScopeID), "seq", rev.Seq, "check", check, "reason", err.Error())
+result: CAUGHT
+  |     revision_files_integration_test.go:454: the log of a record that was not made in time:
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (12.35s)
+  |     revision_files_integration_test.go:534: an error of any kind, signature: the log is
+  |     revision_files_integration_test.go:534: an error of any kind, manifest_hash: the log is
+  |     revision_files_integration_test.go:534: an error of the database, signature: the log is
+  |     revision_files_integration_test.go:534: an error of the database, manifest_hash: the log is
+  |     revision_files_integration_test.go:534: an error of the database with a code that is none, signature: the log is
+  |     revision_files_integration_test.go:534: an error of the database with a code that is none, manifest_hash: the log is
+  |     revision_files_integration_test.go:534: the limit of time, signature: the log is
+  |     revision_files_integration_test.go:534: the limit of time, manifest_hash: the log is
+
+== go-R7-not-recorded-not-refused
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  +		return nil
+result: CAUGHT
+  |     revision_files_integration_test.go:445: a reader: err = <nil> with 0 files
+  | --- FAIL: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (20.52s)
+  |     revision_files_integration_test.go:530: an error of any kind: err = <nil> with 0 files, want a refusal by the signature check
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (13.67s)
+
+== go-R8-any-code-in-the-log
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -	case errors.As(err, &pgErr) && isSQLState(pgErr.Code):
+  +	case errors.As(err, &pgErr):
+result: CAUGHT
+  |     revision_files_integration_test.go:534: an error of the database with a code that is none, signature: the log is
+  |     revision_files_integration_test.go:534: an error of the database with a code that is none, manifest_hash: the log is
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (10.99s)
+
+== go-R9-any-isolation
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^(TestRevisionFiles.*|TestARefusalIsRecorded.*|TestARefusalThatIsNotRecordedIsARefusal)$'
+  -		if isolation != "read committed" && isolation != "read uncommitted" {
+  +		if isolation == "" {
+result: CAUGHT
+  |     revision_files_integration_test.go:548: a transaction of repeatable read, signature: the log is
+  |     revision_files_integration_test.go:548: a transaction of repeatable read, manifest_hash: the log is
+  |     revision_files_integration_test.go:552: audit records: ["config_scope:01a297ed-8847-7993-a9d2-5be8cde9cbdd seq:2 check:signature" "config_scope:01a297ed-8847-7993-a9d2-5be8cde9cbdd seq:3 check:manifest_hash"]
+  | --- FAIL: TestARefusalThatIsNotRecordedIsARefusal (9.42s)
+
+== e2e-E8-retry-wiring
+commit: 20a1b797f7feae0073742f42f112e694b8e9c90a
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -        retry: retries,
+  +        retry: (failures) => failures < 1 || retries(failures, null),
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (17.0s)
+  |     > 1037 |     expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
+  |   1 failed
+  |   11 passed (1.3m)
+
+== note: the first run of e2e-E8-retry-wiring (same commit, same change) is not counted
+It failed in another test, before the one the change is about:
+  |   ✘   6 [chromium] › e2e/console.spec.ts:334:1 › what happened while the connection was cut is replayed when it is back (30.3s)
+  |     Error: expect(locator).toHaveCount(expected) failed
+  |     > 346 |   await expect(activity()).toHaveCount(1);
+  |   1 failed
+  |   10 did not run
+  |   5 passed (43.4s)
+Why that test failed was not found out. The entry above is the second run.

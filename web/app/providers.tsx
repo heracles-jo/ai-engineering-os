@@ -3,7 +3,7 @@
 import { isCancelledError, MutationCache, notifyManager, QueryCache, QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { ApiError, isSessionMoved, isUnauthenticated, type Session } from "@/lib/api";
+import { isSessionMoved, isUnauthenticated, retries, type Session } from "@/lib/api";
 import { SessionDoubt, type Doubt } from "@/lib/doubt";
 import { Held } from "@/lib/held";
 import { isInput, Presence } from "@/lib/presence";
@@ -76,8 +76,7 @@ function makeClient(sure: () => boolean, wonder: () => void): QueryClient {
         // that waited for the network would be made whenever it is back,
         // with nobody there.
         networkMode: "always",
-        retry: (failures, err) =>
-          failures < 1 && err instanceof ApiError && (err.status === 0 || err.status >= 500),
+        retry: retries,
       },
       // What a mutation was given and what it got (a passphrase, an
       // enrollment code) is dropped as soon as nothing shows it.

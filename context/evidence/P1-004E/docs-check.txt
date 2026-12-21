@@ -1,0 +1,5 @@
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:38 +0900, macOS arm64, load average 53.62 44.00 49.73
+# command: mise exec -- make docs-check
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+# exit status: 0
