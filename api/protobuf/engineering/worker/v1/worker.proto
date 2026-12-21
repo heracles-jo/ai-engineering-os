@@ -27,11 +27,17 @@ message Hello {
   repeated string capability_ids = 4;
   // Last control sequence the Worker processed, for bounded replay.
   uint64 last_control_seq = 5;
+  // Opt in to the durable update sequence. Ordinary transport ACKs are
+  // scoped to a stream, including when speaking to a previous release.
+  bool resume_updates = 6;
 }
 
 message Heartbeat {
   string attempt_id = 1;
   uint64 lease_epoch = 2;
+  uint64 last_control_seq = 3;
+  // PKCS#10 request for a fresh key. Only during the renewal window.
+  string renewal_csr = 4;
 }
 
 // Result carries references only. Logs, artifacts and secrets never travel in
@@ -46,8 +52,19 @@ message Result {
   string artifact_manifest_ref = 6;
 }
 
+// At most one durable update can be outstanding. The next Hello or
+// Heartbeat confirms the sequence after the Worker persists the update.
+message ControlUpdate {
+  uint64 seq = 1;
+  string gateway_pin = 2;
+  string next_gateway_pin = 3;
+  // Public leaf only. The Worker generates and keeps the private key.
+  string renewed_certificate = 4;
+}
+
 message Ack {
   uint64 seq = 1;
+  ControlUpdate update = 2;
 }
 
 // Assignment grants a lease. The run spec is fetched by reference and checked
