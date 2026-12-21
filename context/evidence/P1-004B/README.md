@@ -720,5 +720,31 @@ main의 최종 내용을 `9007a00`의 옛 내용으로 되돌리는 자리는 �
 
 - 옮긴 diff(`c6d7813..HEAD`)의 독립 리뷰. 두 reviewer 모두 아직 보지 않았다.
 - CI: push하지 않았다.
-- PR #27(OPS-004)이 먼저 merge되면 context 문서 셋을 다시 합쳐야 한다(조정자가 그때 요청한다).
+- PR #27(OPS-004)이 먼저 merge되면 context 문서 셋을 다시 합쳐야 한다(조정자가 그때 요청한다). → 합쳤다: 아래 절.
 - 결정 35의 log 줄 변경이 운영자에게 주던 정보를 잃는 것(어느 검사인지, git의 경로와 까닭)의 영향은 runbook과 감사 기록으로 대신한다고 적었을 뿐 운영에서 확인하지 않았다.
+
+### main `7f1d88d`(PR #27, OPS-004)를 합친 것 · 2026-12-22
+
+옮기기를 마친 사이에 main이 `7f1d88d`(#27)로 나아갔다. `git fetch origin` 뒤 `git merge --no-ff origin/main`으로 합쳤다(merge commit `a5301f9`, 부모 `6a56181`·`7f1d88d`). rebase·force·한쪽 통째 고르기는 쓰지 않았다. 합친 뒤 다시 `git fetch origin`을 했을 때도 `origin/main`은 `7f1d88d`였다.
+
+`git diff c6d7813 7f1d88d --stat`은 29 파일이고 모두 `context/`, `docs/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `Makefile`(`docs-check`에 `scripts/test_pr_audit.py` 한 줄)이다. Go code, `web/`, `api/`, `db/`, `go.mod`·`go.sum`은 바뀌지 않았고, `git diff 6a56181 a5301f9 -- '*.go' go.mod go.sum web api db`는 비어 있다. 그래서 통합 test, e2e, 변형은 다시 돌리지 않았다.
+
+| 파일 | 해소 |
+|---|---|
+| `context/ACTIVE_TASKS.yaml` | P1-004B 항목만 충돌했다. main의 기록(`pull_request` #25)을 지우지 않고 이 branch의 항목을 이어 붙였다. ADR-029 결정 5의 `delivery` 여덟 항목을 더했다: implemented·tested `YES`, pr `PENDING`(push 전), ci·review·approval·merged·main_verified `NO`. review는 리뷰받은 head `076edb9`의 판정과 옮긴 diff가 아직 리뷰 전이라는 것을, approval은 명시 승인 대상의 목록을 적는다. note에는 #25가 merge 없이 닫혔고 이 branch가 그 복구라는 것을 더했다. `status`는 `IN_REVIEW`이고 DONE이 아니다. 제안 task P1-004F·G·H에는 `delivery`를 두지 않았다: main의 `TODO` task(P1-002C, P1-006 등)에도 없고 validator가 요구하지 않는다(ADR-029 한계 1). 다른 task의 항목은 main과 같다(`json.load`로 대조, 다른 것은 P1-004B와 `updated`뿐) |
+| `context/HANDOFF.md` | main의 머리와 본문은 그대로 두고, 그 아래에 이 branch의 "P1-004B 인계" 절을 넣었다. 그 절의 "#27이 먼저 merge되면 다시 합친다"는 합쳤다는 문장으로 바꿨다 |
+| `context/PROJECT_STATUS.md` | main의 줄 뒤에 P1-004B 줄을 두었다 |
+| `docs/adr/ADR-019.md` (자동 병합) | main은 상태 줄을, 이 branch는 `traceId`의 두 문장을 바꿨다. 서로 다른 줄이고 둘 다 남았다 |
+
+OPS-004 쪽의 문장(`HANDOFF.md`·`PROJECT_STATUS.md`의 main 줄, `context/audits/`)은 main 그대로다. `context/audits/CLOSED_UNMERGED.json`에는 #25의 기록이 없고 이 branch도 더하지 않았다.
+
+합친 뒤 깨끗한 tree의 `a5301f9`에서 돌린 것:
+
+| 명령 | 종료 상태 | 출력 |
+|---|---|---|
+| `mise exec -- make docs-check` | 0 | `merge-make-docs-check.txt`. `validate_bundle.py`와 `test_pr_audit.py`(60 tests OK) |
+| `mise exec -- make check` | 0 | `merge-make-check.txt`. web 77건, Go `ok` 21줄 가운데 `(cached)` 18줄(Go 입력이 `12ee70c`와 같다: cache 없이 돈 결과는 위의 `rec-make-check.txt`) |
+| `mise exec -- go test -count=1 -v -run TestNoLogCallCarriesAnError ./internal/telemetry/...` | 0 | `merge-telemetry-test.txt`. PASS: #27은 log 줄을 더하지 않았다 |
+| `git diff --check origin/main...HEAD` | 0 | 출력 파일 없음 |
+
+`git diff --stat origin/main HEAD`의 끝 줄은 `131 files changed, 13221 insertions(+), 197 deletions(-)`다(이 증거 commit 전).
