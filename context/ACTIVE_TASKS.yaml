@@ -730,14 +730,44 @@
       "id": "P1-001D",
       "title": "재접속 replay와 Worker 인증서 자동 갱신",
       "status": "IN_PROGRESS",
-      "depends_on": ["P1-003B"],
-      "policies": ["POL-004"],
-      "requirements": ["REQ-004"],
-      "acceptance_tests": ["AT-004"],
+      "agent": "Codex (WIP 990b6e9, 옮김만), Claude Code (구현)",
+      "branch": "agent/P1-001D-2",
+      "base_sha": "de88c86",
+      "evidence": "context/evidence/P1-001D/",
+      "depends_on": [
+        "P1-003B",
+        "P1-004B"
+      ],
+      "policies": [
+        "POL-004"
+      ],
+      "requirements": [
+        "REQ-004"
+      ],
+      "acceptance_tests": [
+        "AT-004"
+      ],
       "acceptance": "재접속 시 sequence replay(끊긴 사이의 message를 ack 기준으로 다시 보낸다), 연결된 동안 새 key로 인증서를 갱신해 7일을 넘겨 연결 유지, 바뀐 gateway fingerprint 전달",
-      "expected_files": ["internal/gateway/", "internal/worker/", "internal/enrollment/", "api/protobuf/"],
+      "expected_files": [
+        "internal/gateway/",
+        "internal/worker/",
+        "internal/enrollment/",
+        "api/protobuf/",
+        "db/migrations/",
+        "cmd/controlplane/"
+      ],
       "estimated_cost": "0",
-      "note": "P1-001B에서 나눴다(사용자 결정 2026-12-19, ADR-013 결정 7). replay는 stream으로 내려가는 message가 생긴 뒤에 뜻이 있어 P1-003 다음에 둔다. 인증서 갱신만 먼저 해야 하면 순서를 다시 정한다: 갱신 전에는 Worker가 7일마다 다시 등록한다"
+      "note": "P1-001B에서 나눴다(사용자 결정 2026-12-19, ADR-013 결정 7). replay는 stream으로 내려가는 message가 생긴 뒤에 뜻이 있어 P1-003 다음에 둔다. 인증서 갱신만 먼저 해야 하면 순서를 다시 정한다: 갱신 전에는 Worker가 7일마다 다시 등록한다 2026-12-22: agent/P1-001D-2에서 구현(ADR-031 제안). PR #30(P1-004B)이 먼저 merge되어야 한다",
+      "delivery": {
+        "implemented": "YES agent/P1-001D-2(base agent/P1-004B-2 de88c86, PR #30에 의존한다). 990b6e9는 Codex의 commit되지 않은 작업을 바꾸지 않고 옮긴 것(ref refs/backup/recovery-20261221/wip-P1-001D-1, 45ba553), 그 위가 Claude Code의 구현: ADR-031(제안), migration 00012, worker.proto 추가, enrollment.Exchange, gateway의 update 전달과 gateway prepare, Worker의 update·갱신·pin",
+        "tested": "YES context/evidence/P1-001D/ — make check, make contract-breaking, make test-integration(GOFLAGS='-count=1 -timeout=20m', PostgreSQL 18.7), make docs-check, git diff --check: 결과와 exit code는 증거 README. 새 test는 바뀌기 전의 코드(de88c86)에서 build되지 않는다(before-change.txt). 변형 29건 가운데 28건 검출, 1건 생존(R5: DB 정책이 같은 것을 막는다). 7일은 실제 시계로 기다리지 않았다(15초 수명의 세 배 + 시계를 주입한 단위 test). 모두 구현한 세션이 돌렸다(독립 검증 아님)",
+        "pr": "PENDING push 전(지시: push하지 않는다)",
+        "ci": "NO push 전",
+        "review": "NO 독립 리뷰 전(Codex CLI와 새 문맥 reviewer 둘 다 아직)",
+        "approval": "PENDING 요청 전. 명시 승인 대상(ADR-031 \"승인받는 것\"): migration 00012(db/migrations, down의 결과는 docs/runbooks/WORKER_RENEWAL.md), 인증서·인증·세션(연결된 인증서로의 갱신 발급, 부모 인증서의 자동 폐기, 감사 action 둘, Worker의 pending·retired key), 공개 계약의 추가(worker.proto: Hello.resume_updates, Heartbeat.renewal_csr, ControlEnvelope.update와 message 셋), gateway pin의 자동 채택과 새 명령 gateway prepare·rotate의 뜻 변경, test만 쓰는 Authority.WithLifetime과 7일 수용 기준의 대체 증명, 한계 1–9",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
     },
     {
       "id": "P1-001C",

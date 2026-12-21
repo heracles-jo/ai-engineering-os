@@ -1,5 +1,10 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
+## P1-001D 인계
+- **IN_PROGRESS, DONE이 아니다.** branch `agent/P1-001D-2`(worktree `.claude/worktrees/P1-001D-2`)는 `agent/P1-004B-2`(`de88c86`) 위에 있다: **PR #30에 의존한다.** push하지 않았다. [ADR-031](../docs/adr/ADR-031.md)(제안): Worker stream의 durable update(`ControlUpdate`)와 ack 기준 replay, 연결된 동안 새 key로 인증서 갱신(마지막 1/3, 처음 쓰일 때 옛 것 폐기), gateway pin의 알림(`gateway prepare`, 그 연결이 받은 인증서가 `current`일 때만 채택). migration 00012, runbook [WORKER_RENEWAL.md](../docs/runbooks/WORKER_RENEWAL.md).
+- Codex가 옛 worktree `.claude/worktrees/P1-001D-1`에 남긴 commit되지 않은 작업(ref `refs/backup/recovery-20261221/wip-P1-001D-1`)은 `990b6e9`로 바꾸지 않고 옮겼고, 그 뒤에 무엇을 남기고 바꿨는지는 ADR-031 "Codex의 commit되지 않은 작업". 옛 worktree는 읽기만 했다.
+- 다음: 독립 리뷰 둘(Codex CLI, 새 문맥 reviewer), PR #30 뒤에 push와 PR, CI, 명시 승인(ADR-031 "승인받는 것": migration 00012, 인증서·세션, protobuf 추가, pin 자동 채택과 `gateway prepare`, test용 수명 단축). 검증과 변형은 [증거](evidence/P1-001D/README.md). 7일은 실제 시계로 기다리지 않았다.
+
 ## P1-004B 인계
 - **DONE이 아니다.** 구현(Codex, `3a77810`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex(Part A·Part B)와 Claude Code 새 문맥 reviewer가 `076edb9`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004B-1`(`076edb9`, base `9007a00`, worktree `.claude/worktrees/P1-004B-1`)이고 그대로 둔다.
 - 그 branch는 squash 전의 P1-004D/E branch 위에 있어서, 변경(`9007a00..076edb9`)을 main `c6d7813` 위로 옮긴 복구 branch가 `agent/P1-004B-2`(worktree `.claude/worktrees/P1-004B-2`)다. 옮기다 main에 그 뒤 들어온 log 줄 셋(P1-004E의 `revision_unverified`, P1-002B의 git version 경고, P1-004E의 감사하지 못한 거부)을 이 task의 규칙(오류의 글을 log에 싣지 않는다)에 맞췄다: [ADR-024](../docs/adr/ADR-024.md) 결정 35. 승인된 ADR-028과 ADR-023의 log 줄의 꼴이 바뀌므로 명시 승인 요청에 따로 적는다.
