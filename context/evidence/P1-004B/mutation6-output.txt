@@ -1,0 +1,37 @@
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.613s
+
+=== L32-runbook-as-before: the whole 00011 item as it was at 2702c8a (old00011.txt for new00011.txt)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `controlplane migrate`는 올리기만 한다
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `github.com/pressly/goose/v3` v3.30.2
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `GOOSE_DRIVER=postgres`
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `GOOSE_DBSTRING`
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `GOOSE_MIGRATION_DIR=db/migrations`
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `goose version`
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say 이 절차는 해 보지 않았다
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say 사람의 승인
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.589s
+FAIL
+
+=== L32-url-on-the-command-line: the item has goose take the owner URL on its command line
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:58: the runbook puts the owner's URL on goose's command line
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.804s
+FAIL
+
+=== L32-another-goose: the item names a goose version that go.mod does not hold
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:54: the runbook's item on undoing 00011 does not say `github.com/pressly/goose/v3` v3.30.2
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.691s
+FAIL

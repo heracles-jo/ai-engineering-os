@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+# mutate7.py
+# Mutation runner for the sixth round of P1-004B review fixes (L-32).
+# usage: python3 -I mutate6.py <source tree> <work dir> <output file> [names...]
+# Each mutation copies the source tree afresh, applies its replacements
+# (each must match exactly once), runs its command, and records the exit
+# status, the verdict (KILLED when the command fails, SURVIVED when it
+# passes) and the names of the failed tests. A baseline runs each command
+# once without a mutation first; a baseline that fails stops the run.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+src, work, out = sys.argv[1], sys.argv[2], sys.argv[3]
+only = set(sys.argv[4:])
+
+GO = 'mise exec -- go test -count=1 -p 1 -timeout 30m '
+T_L32 = GO + "-run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/"
+RB = 'docs/runbooks/RECOVERY.md'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ITEM_NEW = open(os.path.join(HERE, 'new00011.txt'), encoding='utf-8').read().rstrip('\n')
+ITEM_OLD = open(os.path.join(HERE, 'old00011.txt'), encoding='utf-8').read().rstrip('\n')
+mutations = [
+    ('L32-runbook-as-before', 'the whole 00011 item as it was at 2702c8a (old00011.txt for new00011.txt)', T_L32, [
+        (RB, ITEM_NEW, ITEM_OLD),
+    ]),
+    ('L32-url-on-the-command-line', 'the item has goose take the owner URL on its command line', T_L32, [
+        (RB, '먼저 `goose version`으로', '`goose -dir db/migrations postgres postgres://owner:<password>@db/aeos version`처럼 먼저 `goose version`으로'),
+    ]),
+    ('L32-another-goose', 'the item names a goose version that go.mod does not hold', T_L32, [
+        (RB, '`github.com/pressly/goose/v3` v3.30.2', '`github.com/pressly/goose/v3` v3.26.0'),
+    ]),
+]
+
+
+def copy(dst):
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.next', 'bin'))
+
+
+def run(cmd, cwd):
+    p = subprocess.run(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return p.returncode, p.stdout
+
+
+def failed(text):
+    return sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+
+
+selected = [m for m in mutations if not only or m[0] in only]
+with open(out, 'w', encoding='utf-8') as log:
+    for cmd in sorted({m[2] for m in selected}):
+        base = os.path.join(work, 'baseline')
+        copy(base)
+        code, text = run(cmd, base)
+        log.write('=== baseline: %s\nexit %d\n%s\n' % (cmd, code, text))
+        log.flush()
+        if code != 0:
+            print('baseline failed:', cmd)
+            sys.exit(1)
+    for name, what, cmd, changes in selected:
+        dst = os.path.join(work, name)
+        copy(dst)
+        for path, old, new in changes:
+            full = os.path.join(dst, path)
+            body = open(full, encoding='utf-8').read()
+            n = body.count(old)
+            if n != 1:
+                print('%s: %s matches %d times' % (name, path, n))
+                sys.exit(2)
+            open(full, 'w', encoding='utf-8').write(body.replace(old, new))
+        code, text = run(cmd, dst)
+        verdict = 'KILLED' if code != 0 else 'SURVIVED'
+        names = failed(text)
+        log.write('=== %s: %s\ncommand: %s\nexit %d  %s  %s\n%s\n' % (name, what, cmd, code, verdict, ' '.join(names) or '-', text))
+        log.flush()
+        print('%-45s exit %d  %s  %s' % (name, code, verdict, ' '.join(names) or '-'))
+        shutil.rmtree(dst)

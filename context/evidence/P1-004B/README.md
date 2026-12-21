@@ -405,7 +405,7 @@ Codex의 리뷰는 한 번에 하면 그쪽 안전 필터에서 끊겨 조정자
 | L-29 (Part A, low), R6-3 (Claude, low) 증거가 `git diff --check`에 실패한다 | **(가)** | 5차 증거(`2702c8a`) | — | 고친다 |
 | Q-3 (Claude, low) context 문서 셋이 낡았다 | — | `context/ACTIVE_TASKS.yaml`, `HANDOFF.md`, `PROJECT_STATUS.md` | — | 손대지 않음(조정자의 지시. 새 task의 등록과 함께 조정자가 한다) |
 
-수: (가) 3(L-28, L-29 = R6-3, L-32), (나) 22, (다) 4(B-M6, B-M7 = M-11의 B, B-L8, 그리고 M-14·B-M4·B-M3의 밑에 있는 main의 동작은 (나)의 행에 함께 적었다). 보고서의 id로 세면 열린 결함 36개(Part A 12, Part B 19, Claude 4, 관찰 1) 가운데 (가)가 4개(L-28, L-29, R6-3, L-32), Q-3이 1개, 나머지 31개는 (나)·(다)다.
+수(보고서의 id로, 겹치는 것도 따로 센다): 열린 결함 36개(Part A 12, Part B 19, Claude 4, 관찰 1) 가운데 (가) 4개(L-28, L-29, R6-3, L-32), (다) 3개(B-M6, B-M7, B-L8), Q-3 1개, 나머지 28개는 (나)다(M-11은 A·C를 따라 (나)로 셌고 그 B는 B-M7과 같다). M-14·B-M4·B-M3의 밑에 있는 main의 동작은 (나)의 행에 함께 적었다. (이 문장은 처음 commit `2d56542`에서 "(나) 22, (다) 4"라고 잘못 셌던 것을 여섯째 round의 증거 commit에서 고쳤다.)
 
 ### 남기는 강화와 그 까닭
 
@@ -434,3 +434,69 @@ Codex의 리뷰는 한 번에 하면 그쪽 안전 필터에서 끊겨 조정자
 | C. 설정 저장소 복구 runbook | DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령, 그 명령을 치는 test runner | `2702c8a`의 `internal/configspec/spectest/runbook.go`·`runbook_test.go`, `internal/configrepo/store_test.go`의 runbook test 넷과 helper, `internal/worker/configsync/sync_test.go`의 `TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays`, runbook의 그 절들, ADR-024 결정 8·13·18·19·26·27(L-20 부분), 한계 12·19·23, 증거의 `git-pairing-run.txt`·`recovery-git-run.txt` | 2차: M-5. 3차: M-6. 4차: L-15, L-16, Q-1. 5차: M-9, L-19, L-20, L-24. 6차: L-26, L-27, L-30, B-M8, B-L9 |
 
 닫혔던 결함(M-5, M-6, L-15, L-16, Q-1, M-9, M-10, M-11, M-12, L-19, L-20, L-22, L-24, R5-1)은 그 code가 이 task에서 빠졌으므로 이 task에서는 "뺐다"이고, 제안 task가 그 code를 다시 가져오면 그 결함과 6차의 결함을 함께 다시 본다. reviewer의 판정은 바꾸지 않았다.
+
+### 여섯째 round의 commit
+
+| commit | 무엇 |
+|---|---|
+| `2d56542` | 분류표와 뺄 것의 목록(위의 절). code는 바꾸지 않았다 |
+| `7d9d751` | Worker의 5차 강화를 뺀다: `internal/worker/{enroll,state,keystore,client,config}.go`, `worker_test.go`, `helpers_test.go`, `cmd/worker/main.go`·`main_test.go`, `docs/adr/ADR-013.md`를 `47465ad`로(`git restore --source=47465ad`), `lock*.go`·`fifth_review_test.go`를 지움 |
+| `ab3a8e6` | 설정 저장소 복구 runbook의 명령과 `internal/configspec/spectest/runbook.go`·`runbook_test.go`, 그 명령을 치는 test 다섯(`internal/configrepo/store_test.go`의 넷과 helper 셋, `internal/worker/configsync/sync_test.go`의 하나)을 뺀다. runbook과 ADR-024(결정 29·30, 뺀 결정과 한계의 표시). L-32를 고친다(`cmd/controlplane/runbook_test.go`) |
+| `6bec2ba` | 5차 증거를 받은 출력 그대로 다시 쓴다(L-28, L-29, R6-3) |
+| 이 commit | 여섯째 round의 증거(이 절과 출력 파일) |
+
+`git diff --stat 9007a00 HEAD -- . ':!context/evidence'`: 5차 증거 때(`2702c8a`) 72 파일 +6111/−253이던 것이 63 파일 +4243/−178이다. `git diff --stat 2702c8a ab3a8e6 -- . ':!context/evidence'`는 22 파일 +208/−2001이다.
+
+### (가)를 고친 것
+
+| 결함 | 무엇을 했나 | 그것을 빼면 실패하는 test와 변형 |
+|---|---|---|
+| L-32 (Part A, low) runbook의 00011 되돌리기에 `goose`가 없다 | runbook "migration 00011을 되돌린다": 이 저장소의 명령(`controlplane migrate`)은 올리기만 한다는 것, goose CLI를 `go.mod`의 library와 같은 v3.30.2로 따로 받는다는 것, 소유자 접속을 명령줄이 아니라 goose가 읽는 환경 변수(`GOOSE_DRIVER`, `GOOSE_DBSTRING`, `GOOSE_MIGRATION_DIR`)로 준다는 것, `goose version`으로 11인지 먼저 본다는 것, 해 보지 않은 절차이고 사람의 승인 뒤에 한다는 것. 환경 변수의 이름은 module cache의 goose v3.30.2 `cmd/goose/main.go`의 usage에서 확인했다. 그 CLI를 받거나 돌려 보지는 않았다. ADR-024 결정 30 | 새 test `TestTheRunbookSaysWhatUndoing00011Takes`(`cmd/controlplane/runbook_test.go`): `migrate`에 하위 명령·flag가 없고, runbook의 그 항목이 위의 것을 말하고 goose의 명령줄에 URL이 없다. 변형 셋(`mutation6-summary.txt`): `L32-runbook-as-before`(그 항목을 `2702c8a`의 글 그대로), `L32-url-on-the-command-line`, `L32-another-goose`(go.mod와 다른 version) → 모두 KILLED |
+| L-28 (Part A, low) 증거가 줄 끝의 `t`를 잃었다 | 5차 증거를 만들 때 쓴 BSD sed의 `s/[ \t]*$//`가 `[]` 안의 `\t`를 tab이 아니라 `\`와 `t`로 읽었다. scratch에 남은 원래 출력에서 줄 끝의 공백·tab·CR과 파일 끝 빈 줄만 지우는 도구(`normalize6-tool.txt`)로 `make-check-5.txt`, `mutation5-output.txt`, `mutation5-summary.txt`를 다시 썼다(`make-docs-check-5.txt`, `make-test-integration-5.txt`는 같은 결과였다) | test가 아니라 확인: `make-check-5.txt`에 `cd web && pnpm lint`, `cd web && pnpm test`, `buf lint` 세 줄이 그대로 있고(`grep -c` 3), 변형 25개의 요약이 출력의 `--- FAIL:` 이름과 모두 같다(25/25) |
+| L-29 (Part A, low), R6-3 (Claude, low) 증거가 `git diff --check`에 실패한다 | 같은 도구로 줄 끝의 CR·공백과 파일 끝 빈 줄을 지웠다 | `git diff --check` 결과는 아래 "실행한 명령" |
+
+Q-3은 손대지 않았다.
+
+### 변형 결과 (6차)
+
+도구는 `mutation6-tool.txt`(`mutate7.py`: 5차의 도구에서 변형 목록만 바꿨다. `L32-runbook-as-before`가 쓰는 두 줄은 `mutation6-items.txt`), 결과는 `mutation6-summary.txt`, `mutation6-output.txt`. `git archive 6bec2ba`의 사본에서 돌렸다(code는 `ab3a8e6`과 같다).
+
+- 변형 없는 기준 실행: 명령 1개, 종료 상태 0.
+- 변형 3개: **KILLED 3, SURVIVED 0.** 도구의 종료 상태 0. 처음에 돌린 `L32-runbook-as-before`는 그 항목의 앞부분만 바꾼 것이라(KILLED) 항목 전체를 `2702c8a`의 글로 바꾸도록 고쳐 다시 돌렸다. 위의 결과는 다시 돌린 것이다.
+- 뺀 강화의 변형은 돌리지 않았다: 그 code가 없다.
+
+### 실행한 명령 (6차)
+
+worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `6bec2ba`에서 돌렸다: 마지막 code commit `ab3a8e6` 위에 증거만 바꾼 commit 하나다(`git diff --stat ab3a8e6 6bec2ba -- . ':!context/evidence'`는 비어 있다). 시작할 때 `git status`는 깨끗했다(출력 파일의 첫 줄).
+
+| 명령 | 어디서 | 종료 상태 | 출력 |
+|---|---|---|---|
+| `mise exec -- make check` | `6bec2ba` | 0 | `make-check-6.txt`. web 74건, Go test의 `ok` 21줄 가운데 14줄은 `(cached)`(5차의 22줄에서 하나 준 것은 `internal/configspec/spectest`에 test가 없어졌기 때문이다) |
+| `mise exec -- make docs-check` | `6bec2ba` | 0 | `make-docs-check-6.txt` |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004b-fix mise exec -- make test-integration` | `6bec2ba` | 0 | `make-test-integration-6.txt`. PostgreSQL 18.7, `ok` 21줄, `(cached)` 없음, 실패 없음. `configrepo` 247초, `configsync` 137초. 끝난 뒤 label `aeos.owner=p1-004b-fix`인 container는 0개 |
+| `python3 -I mutate7.py …`(기준 실행 1개, 변형 3개) | `git archive 6bec2ba`의 사본 | 0 | `mutation6-*.txt` |
+| 개발 중: `go vet ./...`, `go vet -tags integration ./internal/... ./cmd/...`, `go test -count=1 ./internal/telemetry/ ./internal/configspec/... ./internal/worker/... ./cmd/worker/`, `go test -run TestTheRunbookSaysWhatUndoing00011Takes ./cmd/controlplane/` | 작업 tree | 0 | 출력 파일 없음 |
+| `git diff --check 47465ad -- context/evidence`(5차 증거를 다시 쓴 뒤의 작업 tree) | 작업 tree | 0 | 출력 파일 없음 |
+| `git diff --cached --check 9007a00`, `… 47465ad`, `… 2702c8a`(이 증거를 stage한 뒤, commit 전. 이 task 전체, 5차 증거 앞, 5차 증거 뒤의 범위) | 이 commit의 tree | 0, 0, 0 | 출력 파일 없음. commit 뒤의 `git diff --check 9007a00 HEAD` 등은 보고에 적는다 |
+
+출력 파일은 `normalize6-tool.txt`로 줄 끝 공백·CR과 파일 끝 빈 줄을 지우고 worktree 경로를 `<worktree>`로 바꿨다. 그 밖은 그대로다. 출력에 나오는 key id와 server pin은 공개 key·공개 인증서의 hash이고, private key·인증서의 내용·실제 등록 code·password는 어느 출력에도 없다.
+
+### 명시 승인이 필요한 변경에 닿는 곳 (뺀 뒤)
+
+`git diff 9007a00 HEAD`에서, AGENTS.md의 high risk 목록에 닿는 것:
+
+- `db/migrations/00011_audit_chain.sql`: 새 표, backfill, trigger, RLS, `workers.enrollment_trace`, 되돌리면 chain을 잃는다.
+- 감사 export와 소유자 role 접속: `cmd/controlplane/audit.go`·`main.go`, `internal/audit/export.go`.
+- 인증·세션·인증서: `internal/identity/identity.go`, `internal/enrollment/{enrollment,session}.go`, `internal/controlplane/auth.go`, `internal/gateway/{server,config}.go`(거절 이유의 type, trace, log 분류).
+- 비밀 처리: Worker의 `internal/worker/enroll.go`·`state.go`(Worker id의 꼴 검사, `--replace`가 옛 key를 기록에서 한 번 읽고 지우는 것: 결정 6·14·17), log의 분류(`internal/telemetry`).
+- 의존성: `go.mod`·`go.sum`의 OpenTelemetry(ADR-009 표 A, 위 "OpenTelemetry 의존성의 근거").
+- 이 round에서 뺀 것(lock, `LeftCredentials`, CLI 출력의 가림, 좁힌 주소 검사, runbook의 복구 명령과 그 test runner)은 이제 승인 대상이 아니다. 지운 `internal/configspec/spectest/runbook.go`는 test helper다(검증 target·script인 `Makefile`, `scripts/`, `.github/`는 바꾸지 않았다).
+
+### 확인하지 못한 것 (6차)
+
+- **이 6차 변경에 대한 독립 리뷰.** 두 reviewer 모두 아직 보지 않았다. 위의 분류와 "고침"은 고친 쪽의 판단이고, 뺀 결함을 제안 task로 옮기는 것과 남긴 강화가 맞는지는 reviewer와 조정자가 본다.
+- CI: push하지 않았다.
+- `make test-e2e`, `make contract-breaking`: 돌리지 않았다. `git diff --stat 2702c8a HEAD -- api db web`은 비어 있다.
+- L-32의 goose CLI 절차: 받거나 돌려 보지 않았다(문서가 그렇게 적는다).
+- 뺀 강화가 이 task가 넣은 결함을 다시 열지 않는다는 것은 code를 읽고 판단한 것이다: 되돌린 Worker 파일은 `47465ad`의 것이고, 그 상태의 Worker log 분류와 id 검사, `--replace`의 정리는 `47465ad`를 본 Codex의 리뷰(`P1-004B_fix_codex_4.md`)가 닫은 것이다(M-8). 이 round에 그 판단을 따로 test로 보지는 않았다.
+- 제안 task A·B·C의 등록과 context 문서(Q-3)는 조정자가 한다.
