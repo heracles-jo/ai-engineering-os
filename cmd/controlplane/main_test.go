@@ -6,11 +6,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -291,10 +293,10 @@ func TestServeRefusesAnUnusableGateway(t *testing.T) {
 // standInGit puts a git that only says a version in PATH, and nothing
 // else: no real git and no gitleaks is reachable, so a server that went
 // past the check of git stops at the next thing it needs instead of
-// listening.
-func standInGit(t *testing.T, says string) {
+// listening. It returns the file of standInScript.
+func standInGit(t *testing.T, says string) (record string) {
 	t.Helper()
-	standInScript(t, "echo '"+says+"'")
+	return standInScript(t, "echo '"+says+"'")
 }
 
 // standInScript puts a git that runs script in PATH, and nothing else. It
@@ -431,8 +433,33 @@ func TestServeRefusesAnOldGit(t *testing.T) {
 	}
 }
 
-// A server that is not asked for the configuration store runs no git. It
-// starts with any git, and says that the store would not.
+// gitWarning is what a server without the configuration store logs about
+// a git the store would not open with (ADR-028, decision 3).
+const gitWarning = "the configuration store is off, and would not start with the git of this host"
+
+// gitWarnings returns the records of a server's log that are gitWarning.
+// The log holds other records, and other warnings: a server whose
+// database cannot be reached says so about its event listener, when it
+// gets to it before it is stopped. Those are not looked at. The sentence
+// in a line that is not such a record fails the test.
+func gitWarnings(t *testing.T, logs string) []map[string]any {
+	t.Helper()
+	var found []map[string]any
+	for _, line := range strings.Split(logs, "\n") {
+		var record map[string]any
+		if json.Unmarshal([]byte(line), &record) == nil && record["msg"] == gitWarning {
+			found = append(found, record)
+		}
+	}
+	if said := strings.Count(logs, "would not start with the git"); said != len(found) {
+		t.Errorf("the log speaks of the git of this host %d times, and %d of them are records with that message:\n%s", said, len(found), logs)
+	}
+	return found
+}
+
+// A server that is not asked for the configuration store asks git for its
+// version and for nothing else. It starts with any git, and says once
+// that the store would not.
 func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 	t.Setenv(envAppDatabaseURL, "postgres://nobody@127.0.0.1:1/none?sslmode=disable&connect_timeout=1")
 	t.Setenv(envCADir, "")
@@ -440,7 +467,7 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 	t.Setenv(envConfigDir, "")
 	// started runs the server until it says it listens, stops it, and
 	// returns what it logged.
-	started := func(t *testing.T) string {
+	started := func(t *testing.T, flags ...string) string {
 		t.Helper()
 		read, write, err := os.Pipe()
 		if err != nil {
@@ -466,7 +493,7 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		root := newRootCmd()
 		root.SetOut(io.Discard)
 		root.SetErr(io.Discard)
-		root.SetArgs([]string{"serve", "--addr", "127.0.0.1:0"})
+		root.SetArgs(append([]string{"serve", "--addr", "127.0.0.1:0"}, flags...))
 		err = root.ExecuteContext(ctx)
 		write.Close()
 		<-done
@@ -479,14 +506,43 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		}
 		return logs.String()
 	}
-	const warning = "would not start with the git of this host"
-	standInGit(t, "git version 2.34.1")
-	logs := started(t)
-	for _, part := range []string{warning, "git 2.38.0 or newer is required", "is git 2.34.1", `"level":"WARN"`} {
-		if !strings.Contains(logs, part) {
-			t.Errorf("the log lacks %q:\n%s", part, logs)
+	// warned looks for the one warning about the git in PATH, and reads
+	// it on its own record: its level, and an error that is the refusal
+	// with the path of that git and how it ends, to the letter. A warning
+	// about anything else does not stand in for it.
+	warned := func(t *testing.T, name, logs, ends string) {
+		t.Helper()
+		found := gitWarnings(t, logs)
+		if len(found) != 1 {
+			t.Errorf("%s: the log holds %d warnings about the git of this host, want 1:\n%s", name, len(found), logs)
+			return
+		}
+		record := found[0]
+		if record["level"] != "WARN" {
+			t.Errorf("%s: the level of the warning is %v", name, record["level"])
+		}
+		want := "configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and " +
+			strconv.Quote(filepath.Join(os.Getenv("PATH"), "git")) + " " + ends +
+			"; the store relies on git to refuse a file mode that is not canonical, and not every older git does"
+		if record["error"] != want {
+			t.Errorf("%s: the warning says\n%v\nwant\n%s", name, record["error"], want)
+		}
+		for field := range record {
+			if field != "time" && field != "level" && field != "msg" && field != "error" {
+				t.Errorf("%s: the warning has a field %q: %v", name, field, record[field])
+			}
 		}
 	}
+	// asked is how often the git in PATH was run, and for what.
+	asked := func(t *testing.T, name, record string) {
+		t.Helper()
+		if ran, err := os.ReadFile(record); err != nil || !strings.HasSuffix(strings.TrimSpace(string(ran)), " version") || strings.Count(string(ran), "\n") != 1 {
+			t.Errorf("%s: serve ran git as %q (%v)", name, ran, err)
+		}
+	}
+	record := standInGit(t, "git version 2.34.1")
+	warned(t, "an old git", started(t), "is git 2.34.1")
+	asked(t, "an old git", record)
 	// What that git writes is not in the log, whichever way it fails.
 	const marker = "SYNTHETIC-MARKER-2d18"
 	noise := `printf '\033[31m` + marker + `\033[0m\nsecond ` + marker + `\n'`
@@ -495,21 +551,31 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		"writes no version":     {noise + "; " + noise + " >&2", "said no version that can be read"},
 		"old and writes beside": {"echo 'git version 2.34.1 (" + marker + ")'; " + noise + " >&2", "is git 2.34.1"},
 	} {
-		standInScript(t, tt.script)
+		record := standInScript(t, tt.script)
 		logs := started(t)
-		if !strings.Contains(logs, warning) || !strings.Contains(logs, tt.want) {
-			t.Errorf("%s: the log lacks the warning or %q:\n%s", name, tt.want, logs)
-		}
+		warned(t, name, logs, tt.want)
+		asked(t, name, record)
 		if strings.Contains(logs, marker) || strings.Contains(logs, "\x1b") || strings.Contains(logs, `\u001b`) {
 			t.Errorf("%s: the log repeats what git wrote:\n%s", name, logs)
 		}
 	}
-	standInGit(t, "git version 2.47.3")
-	if logs := started(t); strings.Contains(logs, `"level":"WARN"`) {
-		t.Errorf("a warning about a git that is new enough:\n%s", logs)
+	// The store is off when the flag is given empty, whatever the
+	// environment names: a host that sets the directory there starts
+	// without the store that way (docs/runbooks/RECOVERY.md).
+	record = standInGit(t, "git version 2.34.1")
+	t.Setenv(envConfigDir, filepath.Join(t.TempDir(), "config"))
+	warned(t, "the flag given empty", started(t, "--config-dir="), "is git 2.34.1")
+	asked(t, "the flag given empty", record)
+	t.Setenv(envConfigDir, "")
+	// A git that is new enough is asked and nothing is said of it. Other
+	// warnings may be in the log: only the one about git is counted.
+	record = standInGit(t, "git version 2.47.3")
+	if found := gitWarnings(t, started(t)); len(found) != 0 {
+		t.Errorf("a warning about a git that is new enough: %v", found)
 	}
+	asked(t, "a git that is new enough", record)
 	t.Setenv("PATH", t.TempDir())
-	if logs := started(t); strings.Contains(logs, `"level":"WARN"`) {
-		t.Errorf("a host without git was warned:\n%s", logs)
+	if found := gitWarnings(t, started(t)); len(found) != 0 {
+		t.Errorf("a host without git was warned: %v", found)
 	}
 }

@@ -478,6 +478,11 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 	// A git that does not answer is given gitVersionTimeout and no
 	// longer, whatever a command of the store may take.
 	t.Run("a git that does not answer", func(t *testing.T) {
+		// What git is given to say its version: ten seconds (ADR-028,
+		// decision 2), which is less than a command of the store gets.
+		if gitVersionTimeout != 10*time.Second || gitVersionTimeout >= gitTimeout {
+			t.Fatalf("git is given %v to say its version, and %v for a command", gitVersionTimeout, gitTimeout)
+		}
 		given := gitVersionTimeout
 		gitVersionTimeout = 300 * time.Millisecond
 		t.Cleanup(func() { gitVersionTimeout = given })

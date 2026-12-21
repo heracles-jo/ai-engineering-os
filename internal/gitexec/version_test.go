@@ -28,6 +28,9 @@ func TestParseVersion(t *testing.T) {
 		"git version 2.38.0.RC1\n":                  {Major: 2, Minor: 38, Pre: true},
 		"git version 2.38.0-Rc2\n":                  {Major: 2, Minor: 38, Pre: true},
 		"git version 2.38.0.rc\n":                   {Major: 2, Minor: 38, Pre: true},
+		"git version 2.38.0.vendor.rc1\n":           {Major: 2, Minor: 38, Pre: true},
+		"git version 2.38.0.windows.1.RC2\n":        {Major: 2, Minor: 38, Pre: true},
+		"git version 2.38.0-1-rc0\n":                {Major: 2, Minor: 38, Pre: true},
 		"git version 2.38.0\n":                      {Major: 2, Minor: 38},
 		"git version 2.38.0.5.g1234abc\n":           {Major: 2, Minor: 38},
 		"git version 2.38.0.5.g1234abc.dirty\n":     {Major: 2, Minor: 38},
@@ -102,6 +105,7 @@ func TestVersionBefore(t *testing.T) {
 		"git version 2.38.0.rc0":        true,
 		"git version 2.38.0-rc2":        true,
 		"git version 2.38.0.RC1":        true,
+		"git version 2.38.0.vendor.rc1": true,
 		"git version 2.37.7":            true,
 		"git version 2.37.3":            true,
 		"git version 2.37.99":           true,
@@ -167,6 +171,7 @@ func TestRequire(t *testing.T) {
 		"one minor older":              {"echo 'git version 2.37.7'", "is git 2.37.7"},
 		"a candidate of the oldest":    {"echo 'git version 2.38.0.rc0'", "is git 2.38.0 (release candidate)"},
 		"a candidate in capitals":      {"echo 'git version 2.38.0.RC1'", "is git 2.38.0 (release candidate)"},
+		"a candidate after a name":     {"echo 'git version 2.38.0.vendor.RC1'", "is git 2.38.0 (release candidate)"},
 		"no numbers":                   {"echo 'git version unknown'", unread},
 		"two numbers":                  {"echo 'git version 2.47.GIT'", unread},
 		"nothing":                      {"exit 0", unread},
@@ -181,6 +186,9 @@ func TestRequire(t *testing.T) {
 		// More than a line can be: the first line is a version all the
 		// same, and is not believed.
 		"a version and much more": {"i=0; while [ $i -lt 400 ]; do echo 'git version 2.47.3 and more and more'; i=$((i+1)); done", "wrote more than a version"},
+		// The same with a first line that is a version to the letter:
+		// what follows it is too much, and the line is not believed.
+		"a good version, then much more": {"echo 'git version 2.47.3'; i=0; while [ $i -lt 400 ]; do echo 'and more and more and more'; i=$((i+1)); done", "wrote more than a version"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := standIn(t, tt.script)
