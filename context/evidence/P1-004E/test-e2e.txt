@@ -1,0 +1,64 @@
+# commit 1ac2a8d238f7f4240e5bd5f311bc5eae05057f83, 2026-12-21 14:09:03 +0900, macOS arm64, Chromium
+# command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 179ms using pnpm v12.30.1
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 243ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 726ms
+  Running TypeScript ...
+  Finished TypeScript in 3.7s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8) 
+  Generating static pages using 9 workers (4/8) 
+  Generating static pages using 9 workers (6/8) 
+✓ Generating static pages using 9 workers (8/8) in 858ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=1ac2a8d' -o bin/ ./cmd/...
+PNPM="pnpm" scripts/test-e2e.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:52223
+
+Running 16 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/console.spec.ts:95:1 › the console comes from the Control Plane, under a policy that allows only its own scripts (414ms)
+  ✓   2 [chromium] › e2e/console.spec.ts:124:1 › a form sent before the console's script runs does not put what was typed in the address (631ms)
+  ✓   3 [chromium] › e2e/console.spec.ts:148:1 › the first person sets up their account with the one-time code (1.7s)
+  ✓   4 [chromium] › e2e/console.spec.ts:174:1 › signing out ends the session, and signing in needs the passphrase (7.3s)
+  ✓   5 [chromium] › e2e/console.spec.ts:297:1 › a Worker is enrolled with a code from the console and shows up as it happens (4.2s)
+  ✓   6 [chromium] › e2e/console.spec.ts:334:1 › what happened while the connection was cut is replayed when it is back (20.6s)
+  ✓   7 [chromium] › e2e/console.spec.ts:443:1 › a stream that was refused starts anew, reads the state again and says that events may be missing (8.8s)
+  ✓   8 [chromium] › e2e/console.spec.ts:487:1 › what was being read when the stream began is read again, and the older answer is not shown (2.0s)
+  ✓   9 [chromium] › e2e/console.spec.ts:549:1 › another tenant is another console: nothing of the first is shown in it (16.1s)
+  ✓  10 [chromium] › e2e/console.spec.ts:734:1 › a console nobody is at reads nothing, and reads again when somebody is back (6.7s)
+  ✓  11 [chromium] › e2e/console.spec.ts:822:1 › compare published revisions and confirm a rollback to make a new head (11.0s)
+  ✓  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.2s)
+  ✓  13 [chromium] › e2e/console.spec.ts:1036:1 › a reported conflict stays with the Worker and scope that reported it (1.1s)
+  ✓  14 [chromium] › e2e/console.spec.ts:1065:1 › a Worker is revoked from the console, after the person confirms (2.1s)
+  ✓  15 [chromium] › e2e/console.spec.ts:1133:1 › when the session ends elsewhere the open console goes to sign in (18.8s)
+  ✓  16 [chromium] › e2e/console.spec.ts:1148:1 › the browser refused nothing of the console and nothing in it failed (6ms)
+
+  16 passed (2.0m)
+# exit status: 0

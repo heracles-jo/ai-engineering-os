@@ -1,0 +1,101 @@
+# commit 1ac2a8d238f7f4240e5bd5f311bc5eae05057f83, 2026-12-21 13:55:40 +0900, macOS arm64
+# command: mise exec -- make check
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 94ms using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-004E-1/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  13:55:46
+   Duration  468ms (transform 41%, import 28%, tests 18%, worker 13%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 148ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 900ms
+  Running TypeScript ...
+  Finished TypeScript in 2.1s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8) 
+  Generating static pages using 9 workers (4/8) 
+  Generating static pages using 9 workers (6/8) 
+✓ Generating static pages using 9 workers (8/8) in 211ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	4.099s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.577s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	7.863s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	(cached)
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	8.307s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	(cached)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	2.267s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	30.570s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	158.638s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	(cached)
+?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/api	3.666s
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=1ac2a8d' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=1ac2a8d' -o bin/linux-amd64/ ./cmd/...
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 21 NOT_RUN, 8 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+buf generate -o bin/.gen-check
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+# exit status: 0

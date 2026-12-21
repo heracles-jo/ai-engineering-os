@@ -1,0 +1,205 @@
+P1-004E mutation checks (2026-12-21, macOS arm64, Chromium for e2e)
+Each entry: one protection taken out of one file (the diff), the tests run against it, then the file put back
+(compared byte for byte with the copy taken before). CAUGHT: a test failed. NOT CAUGHT: every test passed.
+Every mutated tree built and every command ran: a build failure is not counted as caught.
+
+== go-M1-signature
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+  -	if !isObjectID(rev.GitCommit) || !s.Verify(kind, rev) {
+  +	if !isObjectID(rev.GitCommit) || kind == "" {
+result: CAUGHT
+  |     revision_files_integration_test.go:89: a key this control plane does not have: err = <nil> with 3 files, want a refusal by the signature check
+  | --- FAIL: TestRevisionFilesNeedTheSignature (4.81s)
+
+== go-M2-manifest-hash
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+  -	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) != rev.ManifestHash {
+  +	if len(raw) > maxFileBytes || hex.EncodeToString(sha256Sum(raw)) == "" {
+result: CAUGHT
+  |     revision_files_integration_test.go:139: the manifest of another revision: err = <nil> with 2 files, want a refusal by the manifest_hash check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (3.98s)
+
+== go-M3-manifest-format
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+  -	if !ok || m.SchemaVersion != manifestSchema || m.PolicyVersion != rev.PolicyVersion || len(m.Entries) > maxFiles {
+  +	if !ok || m.SchemaVersion != manifestSchema || len(m.Entries) > maxFiles {
+result: CAUGHT
+  |     revision_files_integration_test.go:146: a manifest of other rules: err = <nil> with 3 files, want a refusal by the manifest_format check
+  | --- FAIL: TestRevisionFilesNeedTheSignedManifest (4.30s)
+
+== go-M4-own-scope-rls
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- scripts/test-integration.sh -v -run '^TestRevisionFiles'
+  -  AND (kind = 'tenant' OR owner_user_id = app_user_id())
+  +  AND (kind = 'tenant' OR owner_user_id IS NOT NULL)
+result: CAUGHT
+  |     revision_files_integration_test.go:38: wrong scope: <nil>
+  | --- FAIL: TestRevisionFiles (4.23s)
+  |     revision_files_integration_test.go:176: the owner of the tenant: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:176: an admin: err = <nil> with 2 files, want not found
+  |     revision_files_integration_test.go:176: another member: err = <nil> with 2 files, want not found
+  | --- FAIL: TestRevisionFilesOfAMembersOwnScope (2.77s)
+
+== go-H1-header-twice
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
+  +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (ids[0] != tenant.FormatID(principalOf(r).UserID)) {
+result: CAUGHT
+  | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
+  |     config_test.go:637: status = 202, want 409 (body {"id":"0190a1b2-0000-7000-8000-0000000000c2","status":"published","traceId":"98247d11a0f452d20e721f809dc37a7d","revision":{"id":"0190a1b2-0000-7000-8000-0000000000c2","tenantId":"02000000
+
+== go-H2-header-vs-tenant
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
+  +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).TenantID)) {
+result: CAUGHT
+  | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
+  |     config_test.go:623: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"da35cea4117e66542ff42abd1e2b0b90","retryable":false}
+
+== go-H3-header-always-rejects
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) != 1 || ids[0] != tenant.FormatID(principalOf(r).UserID)) {
+  +	if ids := r.Header.Values("X-Expected-User-Id"); len(ids) > 0 && (len(ids) >= 1) {
+result: CAUGHT
+  | --- FAIL: TestRollbackExpectsTheSessionsUser (0.00s)
+  |     config_test.go:623: the session's user: status 409, calls [] ({"code":"session_moved","message":"The session has changed.","traceId":"dadbaf06d734e015844f5937f4b44eed","retryable":false}
+
+== go-H4-scope-list-userid
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	out := configScopeList{TenantID: tenant.FormatID(p.TenantID), UserID: tenant.FormatID(p.UserID), Items: make([]configScopeView, 0, len(scopes))}
+  +	out := configScopeList{TenantID: tenant.FormatID(p.TenantID), UserID: tenant.FormatID(p.TenantID), Items: make([]configScopeView, 0, len(scopes))}
+result: CAUGHT
+  | --- FAIL: TestListConfigScopes (0.00s)
+  |     config_test.go:242: userId "02000000-0000-0000-0000-000000000000", tenantId "02000000-0000-0000-0000-000000000000", want those of the session
+
+== go-H5-files-scope-optional
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	if !valid || !ok {
+  +	if !valid || !ok && r == nil {
+result: CAUGHT
+  | --- FAIL: TestRevisionFiles (0.00s)
+  |     config_test.go:682: status = 404, want 400 (body {"code":"not_found","message":"No such resource.","traceId":"71cecb1e95e0db0c1d4e2df5ef368c06","retryable":false}
+  | --- FAIL: TestRoutesMatchTheContract (0.00s)
+  |     contract_test.go:304: GET /v1/config/revisions/{id}/files (listRevisionFiles) is in the contract as implemented but the server answers 404
+
+== go-H6-unverified-as-unavailable
+command: mise exec -- go test -count=1 ./internal/controlplane/
+  -	case errors.Is(err, configrepo.ErrRevisionUnverified):
+  +	case errors.Is(err, configrepo.ErrRevisionUnverified) && r == nil:
+result: CAUGHT
+  | --- FAIL: TestRevisionFiles (0.00s)
+  |     config_test.go:710: error body = {Code:unavailable Message:The request could not be completed. Try again. TraceID:1d0f9353a236d6a5f7aac241376f52a4 Retryable:true Violations:[]}, want code "revision_unverified" with a message and a trace
+
+== web-W1a-history-tenant
+command: mise exec -- make web-test
+  -    if (list.items.some((r) => r.tenantId !== tenantId || r.scopeId !== scopeId)) {
+  +    if (list.items.some((r) => r.scopeId !== scopeId)) {
+result: CAUGHT
+  |  FAIL  lib/api.test.ts > configuration > does not take the history of another tenant or scope for the one it asked for
+  |       Tests  1 failed | 76 passed (77)
+
+== web-W1b-history-scope
+command: mise exec -- make web-test
+  -    if (list.items.some((r) => r.tenantId !== tenantId || r.scopeId !== scopeId)) {
+  +    if (list.items.some((r) => r.tenantId !== tenantId)) {
+result: CAUGHT
+  |  FAIL  lib/api.test.ts > configuration > does not take the history of another tenant or scope for the one it asked for
+  |       Tests  1 failed | 76 passed (77)
+
+== web-W2-retry-ignores-retryable
+command: mise exec -- make web-test
+  -  return failures < 1 && err instanceof ApiError && (err.status === 0 || (err.status >= 500 && err.retryable !== false));
+  +  return failures < 1 && err instanceof ApiError && (err.status === 0 || (err.status >= 500));
+result: CAUGHT
+  |  FAIL  lib/api.test.ts > configuration > reads once more what may have failed by chance, and not what the server says will fail again
+  | AssertionError: expected true to be false // Object.is equality
+  |       Tests  1 failed | 76 passed (77)
+
+== web-W3-retryable-not-read
+command: mise exec -- make web-test
+  -      if (typeof p.retryable === "boolean") retryable = p.retryable;
+  +      
+result: CAUGHT
+  |  FAIL  lib/api.test.ts > configuration > reads once more what may have failed by chance, and not what the server says will fail again
+  | AssertionError: expected [ 'revision_unverified', undefined ] to deeply equal [ 'revision_unverified', false ]
+  |       Tests  1 failed | 76 passed (77)
+
+== e2e-E1-session-mark
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -        if (watch.sure() && watch.mark() === mark) restore({ head, target, key: newKey() });
+  +        if (watch.sure()) restore({ head, target, key: newKey() });
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.5s)
+  |     > 980 |     await expect(alert().filter({ hasText: "요청이 만료됐습니다" })).toBeVisible();
+  |   1 failed
+  |   11 passed (1.2m)
+
+== e2e-E2-can-publish
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
+  +      {scope.id === "" ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (21.5s)
+  |     > 1005 |     await expect(page.getByText("공용 설정은 소유자와 관리자만 복원할 수 있습니다.")).toBeVisible();
+  |   1 failed
+  |   11 passed (1.3m)
+
+== e2e-E3-head
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id !== scope.head?.id ? <p>{text.compareHead}</p> : (
+  +      {!scope.canPublish ? <p>{text.readOnly}</p> : to.id === "" ? <p>{text.compareHead}</p> : (
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (16.3s)
+  |     > 963 |     await expect(page.getByText("복원하려면 비교 버전에서 최신 버전을 선택하세요.")).toBeVisible();
+  |   1 failed
+  |   11 passed (1.1m)
+
+== e2e-E4-confirm-key
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -          <Confirm key={from.id + to.id} scope={scope} head={to} target={from} restore={restore} />
+  +          <Confirm scope={scope} head={to} target={from} restore={restore} />
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (16.1s)
+  |     > 955 |     await expect(restore).toBeVisible();
+  |   1 failed
+  |   11 passed (1.1m)
+
+== e2e-E5-focus-question
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -    (mark === undefined ? opener : question).current?.focus();
+  +    (mark === undefined ? opener : question).current?.blur();
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (19.3s)
+  |     > 936 |     await expect(page.getByRole("group", { name: /#4에서 #3의 파일로/ })).toBeFocused();
+  |   1 failed
+  |   11 passed (1.7m)
+
+== e2e-E6-focus-heading
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -    heading.current?.focus();
+  +    heading.current?.blur();
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (26.3s)
+  |     > 990 |     await expect(page.getByRole("heading", { name: "파일 변경 내역" })).toBeFocused();
+  |   1 failed
+  |   11 passed (1.6m)
+
+== e2e-E7-unverified-text
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} known={text.unreadable} />;
+  +  if (left.error || right.error) return <ErrorNote error={left.error ?? right.error} />;
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (25.3s)
+  |     > 1023 |     await expect(refusal).toBeVisible();
+  |   1 failed
+  |   11 passed (2.1m)
+
+== e2e-E8-retry-wiring
+command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-e2e
+  -        retry: retries,
+  +        retry: (failures) => failures < 1 || retries(failures, null),
+result: CAUGHT
+  |   ✘  12 [chromium] › e2e/console.spec.ts:889:1 › a restore is offered against the head to who may publish, and a confirmation does not outlive what it was opened for (12.3s)
+  |     > 1027 |     expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
+  |   1 failed
+  |   11 passed (1.2m)
+

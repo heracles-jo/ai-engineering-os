@@ -1,0 +1,28 @@
+# commit 1ac2a8d238f7f4240e5bd5f311bc5eae05057f83, 2026-12-21 13:58:54 +0900, macOS arm64
+# command: AEOS_TEST_OWNER=p1-004e-fix mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:52507
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.191s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.904s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.500s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	286.569s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.523s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	19.691s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	16.503s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	10.850s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.927s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	8.454s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.358s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	4.861s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.475s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.578s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	20.752s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	192.142s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.486s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	5.455s
+# exit status: 0
