@@ -1,0 +1,8 @@
+# run 50631354336 (PR #21, commit 199bfac): the last run on GitHub-hosted runners that started
+macos arm64 (go): success, labels macos-15, 2026-12-20T13:29:08Z to 2026-12-20T13:30:49Z
+linux amd64 (go, web, docs): success, labels ubuntu-24.04, 2026-12-20T13:29:08Z to 2026-12-20T13:36:15Z
+
+# run 50633744230 (PR #21, commit 7d3a2c9): not started
+linux amd64 (go, web, docs): failure, 2026-12-20T13:52:20Z to 2026-12-20T13:52:22Z, steps 0
+macos arm64 (go): failure, 2026-12-20T13:52:20Z to 2026-12-20T13:52:22Z, steps 0
+The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings

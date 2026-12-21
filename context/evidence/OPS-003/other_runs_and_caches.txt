@@ -1,0 +1,58 @@
+# run 50668080334 (commit 3edc891): cut off when the runner was restarted
+run: completed cancelled, created 2026-12-20T19:13:27Z, updated 2026-12-20T19:37:46Z
+macos arm64 (go): success, 2026-12-20T19:13:30Z to 2026-12-20T19:15:49Z
+   1 Set up job: success 19:13:32 19:13:35
+   2 keep tools and caches inside the runner's directory: success 19:13:35 19:13:35
+   3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 19:13:35 19:13:37
+   4 Run scripts/ci-preflight.sh: success 19:13:37 19:13:37
+   5 Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 19:13:37 19:13:55
+   6 Run make go-check: success 19:13:55 19:15:40
+   7 leave nothing in the workspace but the checkout: success 19:15:40 19:15:40
+   13 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 19:15:40 19:15:40
+   14 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 19:15:40 19:15:41
+   15 Complete job: success 19:15:41 19:15:41
+linux amd64 (go, web, docs): cancelled, 2026-12-20T19:13:30Z to 2026-12-20T19:37:40Z
+   1 Set up job: success 19:13:33 19:13:37
+   2 runner probe (temporary): success 19:13:37 19:13:38
+   3 keep tools and caches inside the runner's directory: success 19:13:38 19:13:38
+   4 remove test containers an earlier job of this runner left: success 19:13:38 19:13:38
+   5 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 19:13:38 19:13:40
+   6 Run scripts/ci-preflight.sh docker: success 19:13:40 19:13:40
+   7 Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 19:13:40 19:14:06
+   8 Run make check: failure 19:14:06 19:20:47
+   9 Run make test-integration: skipped 19:20:47 19:20:47
+   10 worker protocol and REST contract compatibility against main: skipped 19:20:47 19:20:47
+   11 the checks after the failed one (temporary): null 19:20:47
+   12 remove this job's test containers: null
+   13 leave nothing in the workspace but the checkout: null
+   25 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: null
+   26 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: null
+
+# the Actions caches of the repository, 2026-12-21 (after the two caches the first self-hosted run stored were deleted)
+total 27
+newest created_at: 2026-12-20T13:29:21.115530Z
+oldest created_at: 2026-12-19T05:12:15.349981Z
+keys that contain self-hosted: 0
+by key prefix and runner part of the key:
+  mise-v1-linux-x64 x8
+  mise-v1-macos-arm64 x19
+
+# where the first macOS job (run 50666261400) put mise and its tools: lines of its log, the account name replaced
+244:[command]/Users/<owner>/.local/share/mise/bin/mise --version
+247:Adding /Users/<owner>/.local/share/mise/shims to PATH
+248:Adding /Users/<owner>/.local/share/mise/bin to PATH
+250:[command]/Users/<owner>/.local/share/mise/bin/mise install
+312:Cache saved from /Users/<owner>/.local/share/mise with key: mise-v1-macos-arm64-self-hosted-2026.12.12-p693-2ef32f22eb7becf2df24056c569be20b24b28c0108feaafb19b51d1735
+315:[command]/Users/<owner>/.local/share/mise/bin/mise ls
+
+# and the macOS job of run 50670230500
+253:Adding /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise/installs/go/1.27.5/bin to PATH
+270:  GOBIN: /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise/installs/go/1.27.5/bin
+
+# the two counts GitHub gives for the caches
+GET actions/cache/usage: 26 caches, 6737188906 bytes
+GET actions/caches: 27 caches, 6737188906 bytes
+
+# the caches the first self-hosted run (50666261400) stored: the line of each job's log, the key cut short. The commands that deleted them were not kept; the list above has no such key.
+Cache saved from /root/.local/share/mise with key: mise-v1-linux-x64-self-hosted-2026.12.12-...
+Cache saved from /Users/<owner>/.local/share/mise with key: mise-v1-macos-arm64-self-hosted-2026.12.12-...

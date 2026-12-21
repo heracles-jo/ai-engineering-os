@@ -1,0 +1,22 @@
+# scripts/ci-preflight.sh (run by /bin/bash 3.2.57(1)-release) with a stub in place of git: the stub prints the line shown. Then with a stub in place of the C compiler.
+# After the exit status, the first line the script wrote to stderr.
+git version 2.54.0 (Apple Git-157) => exit 0
+git version 2.43.0 => exit 0
+git version 2.38.0 => exit 0
+git version 2.39.5.windows.1 => exit 0
+git version 2.100.1 => exit 0
+git version 3.0.0 => exit 0
+git version 2.38.0.rc0 => exit 1 preflight: git 2.38.rc0 is a release candidate of 2.38: use a release
+git version 2.38.0-rc1 => exit 1 preflight: git 2.38-rc1 is a release candidate of 2.38: use a release
+git version 2.37.9 => exit 1 preflight: git 2.37 is older than 2.38: it does not refuse a non-canonical file mode, and the tests
+git version 2.34.1 => exit 1 preflight: git 2.34 is older than 2.38: it does not refuse a non-canonical file mode, and the tests
+git version 1.9.5 => exit 1 preflight: git 1.9 is older than 2.38: it does not refuse a non-canonical file mode, and the tests o
+git version 2.08.1 => exit 1 preflight: git 2.8 is older than 2.38: it does not refuse a non-canonical file mode, and the tests o
+git version 3 => exit 1 preflight: cannot read the git version from 'git version 3'
+git version .38.1 => exit 1 preflight: cannot read the git version from 'git version .38.1'
+git version 3..1 => exit 1 preflight: cannot read the git version from 'git version 3..1'
+git version 2.38.0garbage => exit 1 preflight: cannot read the git version from 'git version 2.38.0garbage'
+git version 2.43.0 extra => exit 1 preflight: cannot read the git version from 'git version 2.43.0 extra'
+git prints 'git version 2.43.0' and exits 3 => exit 1 preflight: 'git --version' failed
+a compiler that prints 5000 lines, 20 runs: exit 0 in 20
+a compiler that prints its version and exits 42 => exit 1 preflight: 'cc --version' failed

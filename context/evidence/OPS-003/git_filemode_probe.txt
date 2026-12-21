@@ -1,0 +1,22 @@
+=== ubuntu:22.04
+git version 2.34.1
+mode 100664: ACCEPTED
+mode 100644: ACCEPTED
+=== alpine:3.16
+Status: Downloaded newer image for alpine:3.16
+git version 2.36.6
+mode 100664: ACCEPTED
+mode 100644: ACCEPTED
+=== debian:12
+git version 2.39.5
+mode 100664: refused (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains ba)
+mode 100644: ACCEPTED
+=== alpine:3.18
+Status: Downloaded newer image for alpine:3.18
+git version 2.40.4
+mode 100664: refused (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains ba)
+mode 100644: ACCEPTED
+=== ubuntu:24.04
+git version 2.43.0
+mode 100664: refused (error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains ba)
+mode 100644: ACCEPTED

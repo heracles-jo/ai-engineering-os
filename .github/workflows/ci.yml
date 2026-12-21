@@ -12,40 +12,141 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# bash with -e and pipefail in every `run` step: a command that fails inside a
+# pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
 env:
   NEXT_TELEMETRY_DISABLED: "1"
+  # A self-hosted runner keeps what earlier jobs left, Go's test cache
+  # among it. A clean machine ran every test every time: so does this.
+  # The limit for one package's tests is Go's default of 10 minutes doubled:
+  # on the NAS the integration tests of internal/configrepo took 9m15s.
+  GOFLAGS: -count=1 -timeout=20m
+  # Go does not read the settings file (`go env -w`) of the account the
+  # runner runs as. Environment variables the runner's own process inherited
+  # still reach the job.
+  GOENV: "off"
 
+# Both jobs run on the owner's self-hosted runners (ADR-022,
+# docs/runbooks/CI_RUNNERS.md). There is no other runner to fall back to: a
+# job whose runner is not online waits, and fails after a day. `make
+# docs-check` reads this file as text and fails when the line that names a
+# job's runner is not a one-line list that begins with self-hosted, or when a
+# step is told to continue after an error. That catches a slip, not every way
+# around it.
 jobs:
   linux:
     name: linux amd64 (go, web, docs)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: [self-hosted, linux, x64, aeos-linux]
+    # 15 on the GitHub-hosted runner, where the job took about 7 minutes. On
+    # the NAS it took 27 (ADR-022 decision 8).
+    timeout-minutes: 45
     steps:
+      # Where the job installs and caches is pointed at the runner's own
+      # directory, not at the home of the account the runner runs as. mise's
+      # own configuration directory too, and mise does not look above the
+      # workspace for a project configuration file (a global file that a
+      # variable names is still read). The names written here replace what
+      # the runner's process inherited under the same names. A variable of
+      # another name that it inherited (GOMODCACHE, say) is still used.
+      - name: keep tools and caches inside the runner's directory
+        run: |
+          base="${RUNNER_TOOL_CACHE:?}/aeos"
+          above="$(dirname "${GITHUB_WORKSPACE:?}")"
+          mkdir -p "$base"
+          {
+            echo "MISE_DATA_DIR=$base/mise"
+            echo "MISE_CACHE_DIR=$base/mise-cache"
+            echo "MISE_STATE_DIR=$base/mise-state"
+            echo "MISE_CONFIG_DIR=$base/mise-config"
+            echo "MISE_CEILING_PATHS=$above"
+            echo "GOPATH=$base/go"
+            echo "GOCACHE=$base/go-build"
+            echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
+          } >> "$GITHUB_ENV"
+      # A hosted runner's machine went away with the job. Here a test
+      # database of a run that was cancelled or killed would stay: every
+      # container that carries this runner's label is removed, with the
+      # anonymous volumes it made (-v). The label is the runner's, not one
+      # job's: the runner runs one job at a time. It is spelled out here and
+      # not read from the step above, so that this cannot run with an empty
+      # one. If Docker does not answer, the step fails.
+      - name: remove the test containers that carry this runner's label, first
+        run: |
+          ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
+          if [ -n "$ids" ]; then docker rm -f -v $ids; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           persist-credentials: false
           fetch-depth: 0 # contract-breaking compares against origin/main
+      - run: scripts/ci-preflight.sh docker
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
+          cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make check
       - run: make test-integration
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
+      - name: remove the test containers that carry this runner's label
+        if: always()
+        run: |
+          ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
+          if [ -n "$ids" ]; then docker rm -f -v $ids; fi
+      # Back to the commit the checkout fetched, and nothing untracked. Only
+      # when this job's own checkout succeeded and the workspace is a
+      # repository itself: without its own .git, git would act on a repository
+      # above it. Otherwise nothing is done here, and the next job's checkout
+      # cleans the directory.
+      - name: leave the workspace as the checkout made it
+        if: always() && steps.checkout.outcome == 'success'
+        run: |
+          if [ -d .git ]; then
+            git reset -q --hard "${GITHUB_SHA:?}"
+            git clean -ffdxq
+          fi
 
   macos:
-    # macOS minutes cost about 10x Linux, so this runs on pull requests only
-    # and skips the web build.
+    # Runs on pull requests only and skips the web build, as it did on the
+    # GitHub-hosted runner (where macOS minutes cost about 10x Linux).
     name: macos arm64 (go)
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 10
     steps:
+      - name: keep tools and caches inside the runner's directory
+        run: |
+          base="${RUNNER_TOOL_CACHE:?}/aeos"
+          above="$(dirname "${GITHUB_WORKSPACE:?}")"
+          mkdir -p "$base"
+          {
+            echo "MISE_DATA_DIR=$base/mise"
+            echo "MISE_CACHE_DIR=$base/mise-cache"
+            echo "MISE_STATE_DIR=$base/mise-state"
+            echo "MISE_CONFIG_DIR=$base/mise-config"
+            echo "MISE_CEILING_PATHS=$above"
+            echo "GOPATH=$base/go"
+            echo "GOCACHE=$base/go-build"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           persist-credentials: false
+      - run: scripts/ci-preflight.sh
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
+          cache: false # the tools stay on the runner: nothing is stored at GitHub
       - run: make go-check
+      - name: leave the workspace as the checkout made it
+        if: always() && steps.checkout.outcome == 'success'
+        run: |
+          if [ -d .git ]; then
+            git reset -q --hard "${GITHUB_SHA:?}"
+            git clean -ffdxq
+          fi
