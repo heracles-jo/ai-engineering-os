@@ -1,0 +1,40 @@
+origin/main a6b2c85, 27 pull requests
+#1 MERGED agent/P0-001-1 -> main head 19dbafc merge f552893 IN_MAIN
+#2 MERGED agent/P0-002-1 -> main head 2041b86 merge ef0ca1d IN_MAIN
+#3 MERGED agent/P0-003-1 -> main head bef9c17 merge 084e98f IN_MAIN
+#4 MERGED agent/P0-004-1 -> main head ac85a41 merge 19b6285 IN_MAIN
+#5 MERGED agent/P0-GATE-1 -> main head 0b8b13f merge 2c9fd4c IN_MAIN
+#6 MERGED agent/P0-005-1 -> main head 0514bb5 merge 92932c0 IN_MAIN
+#7 MERGED agent/P1-PLAN-1 -> main head 02f1003 merge 5fdc250 IN_MAIN
+#8 MERGED agent/P1-000-1 -> main head 88053ca merge dc3b34a IN_MAIN
+#9 MERGED agent/P1-005-1 -> main head 300a297 merge f64c08c IN_MAIN
+#10 MERGED agent/P1-005B-1 -> main head af7c02e merge fdd9383 IN_MAIN
+#11 MERGED agent/P1-001A-1 -> main head f7a7b17 merge 443825d IN_MAIN
+#12 MERGED agent/P1-001B-1 -> main head cea482b merge 682f4b5 IN_MAIN
+#13 MERGED agent/P1-001B-2 -> main head 2632fcc merge a9a578e IN_MAIN
+#14 MERGED agent/P1-002-1 -> main head 996a4f9 merge 879f753 IN_MAIN
+#15 MERGED agent/P1-003-1 -> main head 29c2548 merge 61091c6 IN_MAIN
+#16 MERGED agent/P1-003B-1 -> main head 827d937 merge 464bedd IN_MAIN
+#17 MERGED agent/P1-003C-1 -> main head 263f0dd merge 835fc6d IN_MAIN
+#18 MERGED agent/OPS-001-1 -> main head 4b91749 merge da0e3fc IN_MAIN
+#19 CLOSED agent/OPS-002-1 -> agent/OPS-001-1 head ac5f9d1 CLOSED_UNMERGED (14 of 27 changed files differ from origin/main: check for a replacement pull request)
+#20 MERGED agent/OPS-002-2 -> main head edf6d5b merge ffd1b29 IN_MAIN
+#21 OPEN agent/P1-004A-1 -> main head bc0c72f OPEN
+#22 MERGED agent/OPS-003-1 -> main head 7e5f34f merge a6b2c85 IN_MAIN
+#23 OPEN agent/P1-004D-1 -> agent/P1-004A-1 head 69f3aa2 OPEN
+#24 OPEN draft agent/P1-004E-1 -> agent/P1-004D-1 head 9007a00 OPEN
+#25 OPEN draft agent/P1-004B-1 -> agent/P1-004E-1 head eedf860 OPEN
+#26 OPEN draft agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 OPEN
+#27 OPEN agent/OPS-004-1 -> main head 4abb4a2 OPEN
+remote branches without a pull request:
+local branches without an upstream, or ahead of their pull request head:
+  agent/P0-003-1 69f9d27 ahead of its pull request head
+  agent/P1-001D-1 605fe48 no upstream
+  agent/P1-004C-1 605fe48 no upstream
+  backup/P1-004A-1-before-rebase 3afd598 no upstream
+work trees with uncommitted changes:
+  /Users/heracles/project/ai-engineering-os (1 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/OPS-004-1 (2 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-002B-1 (7 paths)
+merged pull requests not shown to be in origin/main: 0
