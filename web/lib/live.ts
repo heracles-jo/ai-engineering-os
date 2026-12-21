@@ -181,9 +181,9 @@ export function receiver(deps: LiveDeps, tenantId: string): (message: StreamMess
           return;
         }
         deps.show({ kind: "event", key: message.event.eventId, event: message.event });
-        // Every event of this phase is about a Worker or its
-        // configuration, which the list of Workers shows.
-        if (message.event.type.startsWith("worker.") || message.event.type.startsWith("config.")) read("workers");
+        // A publication also changes the scope head and revision history.
+        if (message.event.type === "config.published") read("all");
+        else if (message.event.type.startsWith("worker.") || message.event.type.startsWith("config.")) read("workers");
         return;
     }
   };

@@ -1,0 +1,24 @@
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:38 +0900, macOS arm64, load average 53.62 44.00 49.73
+# command: mise exec -- make contract-breaking (origin/main is e996a7747907b6e6ceb88f71a2e2a551b2a83d6a, the local ref: not fetched for this run)
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+# exit status: 0
+
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:42 +0900, macOS arm64, load average 52.37 43.90 49.67
+# command: mise exec -- make contract-breaking CONTRACT_BASE=9007a00
+buf breaking --against '.git#ref=9007a00'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh '9007a00'
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+# exit status: 0
+
+# commit 20a1b797f7feae0073742f42f112e694b8e9c90a, 2026-12-21 17:41:44 +0900, macOS arm64, load average 52.37 43.90 49.67
+# command: mise exec -- make contract-breaking CONTRACT_BASE=56da446
+buf breaking --against '.git#ref=56da446'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh '56da446'
+No changes detected
+# exit status: 0
+
+# git diff --shortstat 56da446 20a1b79 -- api/: empty (nothing under api/ changed in this round)

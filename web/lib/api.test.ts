@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, either, isSessionMoved, isUnauthenticated, requestLimitMs, sessionLimitMs } from "./api";
+import { api, ApiError, either, isSessionMoved, isUnauthenticated, requestLimitMs, retries, sessionLimitMs } from "./api";
 
 interface Call {
   url: string;
@@ -225,5 +225,79 @@ describe("the API client", () => {
     expect((await failure(api.createEnrollmentCode("pc", limited.f))).retryAfterSeconds).toBe(7);
     const empty = server(new Response(null, { status: 204 }));
     expect(await api.signOut(empty.f)).toBeUndefined();
+  });
+});
+
+describe("configuration", () => {
+  it("drops scopes from another tenant or user even without a head", async () => {
+    const session = { user: { id: "me" }, tenant: { id: "a" } } as import("./api").Session;
+    for (const [userId, tenantId] of [["other", "a"], ["me", "b"]]) {
+      const { f } = server(json(200, { userId, tenantId, items: [] }));
+      await expect(api.scopes(session, undefined, f)).rejects.toMatchObject({ code: "session_moved" });
+    }
+  });
+
+  it("does not take the history of another tenant or scope for the one it asked for", async () => {
+    // These two calls take no fetch of their own: the browser's is put in its place.
+    const revision = (tenantId: string, scopeId: string) => ({ id: "r", seq: 1, createdAt: "", tenantId, scopeId });
+    try {
+      const own = server(json(200, { items: [revision("a", "s"), revision("a", "s")], nextCursor: "next" }));
+      vi.stubGlobal("fetch", own.f);
+      expect(await api.revisions("a", "s", "")).toMatchObject({ nextCursor: "next" });
+      expect(own.calls[0].url).toBe("/v1/config/revisions?scopeId=s&limit=30");
+      const more = server(json(200, { items: [] }));
+      vi.stubGlobal("fetch", more.f);
+      expect((await api.revisions("a", "s", "next")).items).toEqual([]);
+      expect(more.calls[0].url).toBe("/v1/config/revisions?scopeId=s&limit=30&cursor=next");
+      for (const [tenantId, scopeId] of [["b", "s"], ["a", "other"]]) {
+        const moved = server(json(200, { items: [revision("a", "s"), revision(tenantId, scopeId)] }));
+        vi.stubGlobal("fetch", moved.f);
+        expect(isSessionMoved(await failure(api.revisions("a", "s", "")))).toBe(true);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("asks for the files of one revision of one scope, with both ids as data", async () => {
+    const { f, calls } = server(json(200, { items: [{ path: "a.md", sha256: "0" }] }));
+    vi.stubGlobal("fetch", f);
+    try {
+      expect((await api.files("scope&x=1", "id/../x")).items).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(calls[0].url).toBe("/v1/config/revisions/id%2F..%2Fx/files?scopeId=scope%26x%3D1");
+    expect(calls[0].init.method).toBe("GET");
+  });
+
+  it("reads once more what may have failed by chance, and not what the server says will fail again", async () => {
+    const answer = (status: number, body: unknown) => failure(api.tenants(server(json(status, body)).f));
+    const unverified = await answer(503, { code: "revision_unverified", message: "x", traceId: "t", retryable: false });
+    expect([unverified.code, unverified.retryable]).toEqual(["revision_unverified", false]);
+    expect(retries(0, unverified)).toBe(false);
+    const busy = await answer(503, { code: "unavailable", message: "x", traceId: "t", retryable: true });
+    expect(busy.retryable).toBe(true);
+    expect(retries(0, busy)).toBe(true);
+    // Once.
+    expect(retries(1, busy)).toBe(false);
+    // An answer that says nothing of it (a proxy's page), and no answer at all.
+    const page = await failure(api.tenants(server(new Response("<html>bad gateway</html>", { status: 502 })).f));
+    expect(page.retryable).toBeUndefined();
+    expect(retries(0, page)).toBe(true);
+    expect(retries(0, await failure(api.tenants(server(new TypeError("failed to fetch")).f)))).toBe(true);
+    // What the person asked for was refused: asking again is theirs to do.
+    expect(retries(0, await answer(404, { code: "not_found", message: "x", traceId: "t", retryable: false }))).toBe(false);
+    expect(retries(0, await answer(429, { code: "too_many", message: "x", traceId: "t", retryable: true }))).toBe(false);
+    expect(retries(0, new Error("not the API's"))).toBe(false);
+  });
+
+  it("binds a rollback to the chosen head, target and idempotency key", async () => {
+    const { f, calls } = server(json(202, { revision: { seq: 3 } }));
+    await api.rollback("test", "two", "one", "test-key", "me", f);
+    expect(calls[0].url).toBe("/v1/config/scopes/test/rollback");
+    expect(new Headers(calls[0].init.headers).get("Idempotency-Key")).toBe("test-key");
+    expect(new Headers(calls[0].init.headers).get("X-Expected-User-Id")).toBe("me");
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ expectedParent: "two", targetRevisionId: "one" });
   });
 });

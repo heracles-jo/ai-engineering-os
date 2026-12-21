@@ -333,6 +333,11 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusRequestEntityTooLarge, "bundle_too_large", "The bundle is larger than the limit.", false)
 	case errors.Is(err, configrepo.ErrBusy):
 		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The server is busy. Try again.", true)
+	case errors.Is(err, configrepo.ErrRevisionUnverified):
+		// Not something another try puts right: the log says which check.
+		traceID, _ := r.Context().Value(traceKey).(string)
+		h.log.Error("request failed", "traceId", traceID, "error", err.Error())
+		writeError(w, r, http.StatusServiceUnavailable, "revision_unverified", "The server could not verify this revision and does not show it. Trying again will not help.", false)
 	case errors.Is(err, configrepo.ErrIncomplete):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", "The bundle did not arrive whole. Send it again.", true)
 	case errors.Is(err, identity.ErrInvalidSetupCode):
