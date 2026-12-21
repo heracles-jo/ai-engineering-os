@@ -776,6 +776,88 @@ func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
 }
 
+// The line of a failure does not wait for the report of it (the third
+// review's L-13). With the network down the report does not arrive, and
+// the failure is still logged once and not at every look. A failure that
+// was over and is there again is another, and is logged again.
+func TestAFailureIsLoggedOnceWhateverBecomesOfItsReport(t *testing.T) {
+	e := newEnv(t)
+	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
+	e.mustOnce()
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	lines := func(message string) int { return strings.Count(logs.String(), `"msg":"`+message+`"`) }
+	down := errors.New("the network is down")
+
+	// A refusal: the older revision is shown again.
+	e.personal.Head = &first
+	e.plane.reportErr = down
+	for look := 1; look <= 3; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := lines("a revision was refused"); got != 1 {
+			t.Fatalf("look %d without the report arriving: the refusal is logged %d times:\n%s", look, got, logs.String())
+		}
+	}
+	e.plane.reportErr = nil
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: first.ID, Reason: "revision.older_than_applied"})
+	if got := lines("a revision was refused"); got != 1 {
+		t.Fatalf("the report arrived: the refusal is logged %d times:\n%s", got, logs.String())
+	}
+	// It is over, and then it is there again.
+	e.personal.Head = &second
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID})
+	e.personal.Head = &first
+	e.looks(2)
+	if got := lines("a revision was refused"); got != 2 {
+		t.Fatalf("the same refusal after it was over: logged %d times in all, want 2:\n%s", got, logs.String())
+	}
+
+	// A failure that is no judgement of the revision: the same.
+	e.personal.Head = &second
+	e.mustOnce()
+	third := e.plane.publish(e.personal, map[string]string{"notes.md": "v3\n"})
+	e.plane.fetchErr, e.plane.reportErr = status.Error(codes.NotFound, "gone"), down
+	for look := 1; look <= 3; look++ {
+		if err := e.once(); err == nil {
+			t.Fatal("a look whose report failed returned no error")
+		}
+		if got := lines("a revision was not applied"); got != 1 {
+			t.Fatalf("look %d without the report arriving: the failure is logged %d times:\n%s", look, got, logs.String())
+		}
+	}
+	e.plane.reportErr = nil
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: third.ID, Reason: "apply.failed"})
+	if got := lines("a revision was not applied"); got != 1 {
+		t.Fatalf("the report arrived: the failure is logged %d times:\n%s", got, logs.String())
+	}
+	// The next revision fails the same way: that is another failure.
+	fourth := e.plane.publish(e.personal, map[string]string{"notes.md": "v4\n"})
+	e.looks(2)
+	if got := lines("a revision was not applied"); got != 2 {
+		t.Fatalf("another revision that fails the same way: logged %d times in all, want 2:\n%s", got, logs.String())
+	}
+
+	// One revision refused by one rule and then by another: two lines.
+	e.plane.fetchErr = nil
+	keys := e.plane.keys
+	e.plane.keys = map[string]ed25519.PublicKey{}
+	e.looks(2)
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: fourth.ID, Reason: "signature.unknown_key"})
+	e.plane.keys = keys
+	fourth.Signature = fourth.Signature[:32]
+	e.looks(2)
+	e.wantReport(e.personal, Report{AppliedRevisionID: second.ID, Failed: true, FailedRevisionID: fourth.ID, Reason: "signature.invalid"})
+	if got := lines("a revision was refused"); got != 4 {
+		t.Fatalf("one revision refused by two rules, one after the other: logged %d times in all, want 4:\n%s", got, logs.String())
+	}
+}
+
 func TestAReportThatFailsIsSentAgain(t *testing.T) {
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})

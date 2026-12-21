@@ -478,12 +478,13 @@ const incomingPrefix = "incoming-"
 // itself, not a tag that leads to one.
 //
 // "No" is an answer only when it was found out: git ran, ended well, said
-// the object is missing and complained of nothing, and every pack can be
-// opened by this process. git ends well and answers "missing" for an
-// object whose file it may not open and for one in a pack it found damaged
-// (it says so on its standard error only), and for one in a pack it may
-// not open (it says nothing). None of these is "no", and a git that failed
-// is not either. They are errors with a cause of their own for the log
+// the object is missing and complained of nothing, and every pack is there
+// with its index and can be opened by this process. git ends well and
+// answers "missing" for an object whose file it may not open and for one in
+// a pack it found damaged (it says so on its standard error only), and for
+// one in a pack it may not open or whose index is gone (it says nothing).
+// None of these is "no", and a git that failed is not either. They are
+// errors with a cause of their own for the log
 // (telemetry.CodeStoreUnreadable), so that a repository that cannot be
 // read is not taken for one that lost a commit (ADR-024).
 func (s *Store) isCommit(ctx context.Context, v view, id string) (bool, error) {
@@ -525,25 +526,36 @@ func (s *Store) isCommit(ctx context.Context, v view, id string) (bool, error) {
 
 var fullObjectID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// readable reports whether this process can open every pack of v and its
-// index. git says nothing of one it may not open and answers as if the
-// pack were not there. (Of a loose object's file, or a directory, that it
-// may not open git complains, and isCommit heeds that.)
+// readable reports whether the packs of v are what git reads them as: each
+// is a pack and its index, both there, and this process can open both. git
+// says nothing of a pack it may not open, of a pack whose index is not
+// there, or of an index whose pack is not, and answers as if the objects in
+// it did not exist. (Of a loose object's file, or a directory, that it may
+// not open git complains, and isCommit heeds that.)
+//
+// git gives a pack its name before it gives the index its: one that is
+// asked while another upload's pack arrives may find the pack alone and
+// answer that the repository cannot be read. The next asking finds both.
 func readable(v view) error {
 	dirs := []string{filepath.Join(v.gitDir, "objects")}
 	if v.quarantine != "" {
 		dirs = append(dirs, v.quarantine)
 	}
 	for _, dir := range dirs {
-		packs, err := os.ReadDir(filepath.Join(dir, "pack"))
+		entries, err := os.ReadDir(filepath.Join(dir, "pack"))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		for _, e := range packs {
-			if name := e.Name(); !strings.HasSuffix(name, ".pack") && !strings.HasSuffix(name, ".idx") {
+		packs, indexes := map[string]bool{}, map[string]bool{}
+		for _, e := range entries {
+			if name, ok := strings.CutSuffix(e.Name(), ".pack"); ok {
+				packs[name] = true
+			} else if name, ok := strings.CutSuffix(e.Name(), ".idx"); ok {
+				indexes[name] = true
+			} else {
 				continue
 			}
 			f, err := os.Open(filepath.Join(dir, "pack", e.Name()))
@@ -551,6 +563,16 @@ func readable(v view) error {
 				return err
 			}
 			_ = f.Close()
+		}
+		for name := range packs {
+			if !indexes[name] {
+				return fmt.Errorf("the pack %s has no index", name)
+			}
+		}
+		for name := range indexes {
+			if !packs[name] {
+				return fmt.Errorf("the index %s has no pack", name)
+			}
 		}
 	}
 	return nil

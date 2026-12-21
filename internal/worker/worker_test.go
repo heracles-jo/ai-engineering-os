@@ -26,6 +26,15 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
 func files(t *testing.T, dir string) map[string]os.FileMode {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -378,6 +387,126 @@ func TestKeyStorage(t *testing.T) {
 	}
 	if Capability(StorageOS) != workerproto.CapabilityKeyOS || Capability(StorageFile) != workerproto.CapabilityKeyWeak {
 		t.Error("Capability does not tell the storages apart")
+	}
+}
+
+// --replace removes the key and the certificate of the enrollment it
+// replaces also when worker.json is one that LoadState refuses (the third
+// review's M-7): what says which key that is, is read by itself. A
+// replacement that is refused leaves the old enrollment as it was.
+func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
+	t.Cleanup(keyring.MockInit)
+	keyring.MockInit()
+	p := startPlane(t)
+	held := func(storage, dir, keyID string) (key, cert bool) {
+		t.Helper()
+		if storage == StorageOS {
+			_, err := keyring.Get(keyringService, keyID)
+			key = err == nil
+		} else {
+			key = files(t, dir)[keyID+".key"] != 0
+		}
+		return key, files(t, dir)[keyID+".crt"] != 0
+	}
+	for _, storage := range []string{StorageFile, StorageOS} {
+		for wrong, change := range map[string]func(*State){
+			"a worker by no id": func(s *State) { s.WorkerID = notAnID },
+			"a tenant by no id": func(s *State) { s.TenantID = notAnID },
+			"another version":   func(s *State) { s.Version = stateVersion + 1 },
+			"no server":         func(s *State) { s.Server = "" },
+		} {
+			name := storage + ", " + wrong
+			p.set(func(p *plane) { p.refuse = 0 })
+			dir := filepath.Join(t.TempDir(), "state")
+			old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			broken := old
+			change(&broken)
+			if err := saveState(dir, broken); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {
+				t.Fatalf("%s: LoadState = %v", name, err)
+			}
+			before, record := files(t, dir), readFile(t, filepath.Join(dir, stateFile))
+
+			// Refused: the key and the certificate that were here stay, and
+			// nothing of the new one does.
+			p.set(func(p *plane) { p.refuse = http.StatusUnauthorized })
+			if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true}); err == nil {
+				t.Fatalf("%s: a refused replacement succeeded", name)
+			}
+			if key, cert := held(storage, dir, old.KeyID); !key || !cert || !reflect.DeepEqual(files(t, dir), before) || readFile(t, filepath.Join(dir, stateFile)) != record {
+				t.Fatalf("%s: after a refused replacement the old key is kept: %v, its certificate: %v, directory %v (was %v)", name, key, cert, files(t, dir), before)
+			}
+
+			// Taken: they go, in the file and in the keychain alike.
+			p.set(func(p *plane) { p.refuse = 0 })
+			replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if key, cert := held(storage, dir, old.KeyID); key || cert {
+				t.Errorf("%s: after the replacement the old key is still kept: %v, its certificate: %v, directory %v", name, key, cert, files(t, dir))
+			}
+			if key, cert := held(storage, dir, replaced.KeyID); !key || !cert || len(files(t, dir)) != len(before) {
+				t.Errorf("%s: after the replacement the new key is kept: %v, its certificate: %v, directory %v", name, key, cert, files(t, dir))
+			}
+			if got, err := LoadState(dir); err != nil || got != replaced {
+				t.Errorf("%s: LoadState after the replacement = %+v, %v", name, got, err)
+			}
+		}
+	}
+
+	// What says where the key is must itself be what it should be: nothing
+	// is removed on the word of a record that names no key store.
+	dir := filepath.Join(t.TempDir(), "state")
+	old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := old
+	broken.KeyStorage = "cloud"
+	if err := saveState(dir, broken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
+		t.Fatal(err)
+	}
+	if key, cert := held(StorageFile, dir, old.KeyID); !key || !cert || len(files(t, dir)) != 5 {
+		t.Errorf("a record that names no key store: the old key is kept: %v, its certificate: %v, directory %v", key, cert, files(t, dir))
+	}
+
+	keyID := strings.Repeat("0a", 16)
+	for name, tt := range map[string]struct {
+		record      string
+		storage, id string
+	}{
+		"a file key":              {`{"keyStorage":"file","keyId":"` + keyID + `"}`, StorageFile, keyID},
+		"a keychain key":          {`{"keyStorage":"os","keyId":"` + keyID + `","workerId":"` + notAnID + `"}`, StorageOS, keyID},
+		"an unknown storage":      {`{"keyStorage":"cloud","keyId":"` + keyID + `"}`, "", ""},
+		"no storage":              {`{"keyId":"` + keyID + `"}`, "", ""},
+		"a key id that is a path": {`{"keyStorage":"file","keyId":"../` + keyID + `"}`, "", ""},
+		"a key id and more":       {`{"keyStorage":"file","keyId":"` + keyID + `0"}`, "", ""},
+		"a key id in capitals":    {`{"keyStorage":"file","keyId":"` + strings.ToUpper(keyID) + `"}`, "", ""},
+		"no key id":               {`{"keyStorage":"file"}`, "", ""},
+		"not a record":            {`keyStorage file keyId ` + keyID, "", ""},
+		"nothing":                 {"", "", ""},
+	} {
+		dir := filepath.Join(t.TempDir(), "state")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if tt.record != "" {
+			if err := os.WriteFile(filepath.Join(dir, stateFile), []byte(tt.record), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if storage, id := recordedKey(dir); storage != tt.storage || id != tt.id {
+			t.Errorf("%s: recordedKey = %q, %q; want %q, %q", name, storage, id, tt.storage, tt.id)
+		}
 	}
 }
 

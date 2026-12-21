@@ -30,10 +30,17 @@ import (
 // error goes in is through a function that answers with a fixed word, named
 // below by its package and name.
 //
+// A call is read where the function is named. So that none goes round the
+// reading, a function or method of those two packages is not used as a
+// value either (say := logger.Error, and then say(...)): it is called where
+// it is named, or the test fails.
+//
 // What this does not see: text that was taken out of an error before the
 // call (text := err.Error(), and then text), a value that is no error (what
-// a request, a file or another program said), and output that is not a log
-// call (fmt to standard error, what cobra prints of a command's error).
+// a request, a file or another program said), output that is not a log
+// call (fmt to standard error, what cobra prints of a command's error), and
+// a call through a type or an interface of the program's own that has a
+// logger behind it.
 const module = "github.com/heracles-jo/ai-engineering-os"
 
 // These take an error and answer with a class (Class), a gRPC code
@@ -73,18 +80,30 @@ func name(fn *types.Func) string {
 	return fn.Pkg().Path() + "." + fn.Name()
 }
 
-// errorsInLogCalls returns the number of log calls in the files and the
-// positions of those that carry an error.
-func errorsInLogCalls(fset *token.FileSet, info *types.Info, files []*ast.File) (calls int, at []token.Position) {
+func logs(fn *types.Func) bool {
+	return fn != nil && fn.Pkg() != nil && (fn.Pkg().Path() == "log/slog" || fn.Pkg().Path() == "log")
+}
+
+// errorsInLogCalls returns the number of log calls in the files, the
+// positions of those that carry an error, and the positions where a
+// function of the log is not called but used as a value.
+func errorsInLogCalls(fset *token.FileSet, info *types.Info, files []*ast.File) (calls int, at, values []token.Position) {
 	for _, file := range files {
+		called := map[*ast.Ident]bool{}
 		ast.Inspect(file, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
 			}
 			fn := function(info, call)
-			if fn == nil || fn.Pkg() == nil || (fn.Pkg().Path() != "log/slog" && fn.Pkg().Path() != "log") {
+			if !logs(fn) {
 				return true
+			}
+			switch f := ast.Unparen(call.Fun).(type) {
+			case *ast.Ident:
+				called[f] = true
+			case *ast.SelectorExpr:
+				called[f.Sel] = true
 			}
 			calls++
 			carries := false
@@ -108,8 +127,18 @@ func errorsInLogCalls(fset *token.FileSet, info *types.Info, files []*ast.File) 
 			}
 			return true
 		})
+		// Every other place one of those functions is named: it is a
+		// value there, and what is later given to it is not read above.
+		ast.Inspect(file, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && !called[id] {
+				if fn, _ := info.Uses[id].(*types.Func); logs(fn) {
+					values = append(values, fset.Position(id.Pos()))
+				}
+			}
+			return true
+		})
 	}
-	return calls, at
+	return calls, at, values
 }
 
 type listed struct {
@@ -191,6 +220,13 @@ func f(ctx context.Context, l *slog.Logger, err error, failed *failure, n int) e
 	l.Debug("h", slog.Any("error", err))
 	slog.Warn("i", "error", Class(err))
 	log.Printf("j %v", err)
+	say := l.Error
+	say("k", "error", err)
+	warn, printf := slog.Warn, log.Printf
+	warn("l", "error", err)
+	printf("m %v", err)
+	func(to func(*slog.Logger, string, ...any)) { to(l, "n", "error", err) }((*slog.Logger).Info)
+	func(to func(string, ...any)) { to("o", "error", err) }(l.Warn)
 	return fmt.Errorf("x: %w", err)
 }
 `
@@ -198,16 +234,26 @@ func f(ctx context.Context, l *slog.Logger, err error, failed *failure, n int) e
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls, at := errorsInLogCalls(fset, check("sample", []*ast.File{file}), []*ast.File{file})
-	var lines []int
-	for _, p := range at {
-		lines = append(lines, p.Line)
+	calls, at, values := errorsInLogCalls(fset, check("sample", []*ast.File{file}), []*ast.File{file})
+	lineOf := func(at []token.Position) []int {
+		var lines []int
+		for _, p := range at {
+			lines = append(lines, p.Line)
+		}
+		return lines
 	}
 	// Lines 18 and 19 pass. l.With(...).Info, slog.Default().Warn and a
 	// call with slog.Any in it are two calls each; of the last, both carry
 	// the error.
-	if want := []int{20, 21, 22, 23, 24, 25, 25, 26, 27}; calls != 14 || !reflect.DeepEqual(lines, want) {
+	if lines, want := lineOf(at), []int{20, 21, 22, 23, 24, 25, 25, 26, 27}; calls != 14 || !reflect.DeepEqual(lines, want) {
 		t.Fatalf("the sample: %d calls, errors on lines %v, want %v", calls, lines, want)
+	}
+	// From line 28 on the error goes to a function of the log that was
+	// made a value first: a method of a logger, the functions of the two
+	// packages, a method named by its type, and a method handed to another
+	// function. None of the calls is read; each of the values is found.
+	if lines, want := lineOf(values), []int{28, 30, 30, 33, 34}; !reflect.DeepEqual(lines, want) {
+		t.Fatalf("the sample: a function of the log is a value on lines %v, want %v", lines, want)
 	}
 
 	total := 0
@@ -220,10 +266,13 @@ func f(ctx context.Context, l *slog.Logger, err error, failed *failure, n int) e
 			}
 			files = append(files, file)
 		}
-		calls, at := errorsInLogCalls(fset, check(p.ImportPath, files), files)
+		calls, at, values := errorsInLogCalls(fset, check(p.ImportPath, files), files)
 		total += calls
 		for _, pos := range at {
 			t.Errorf("%s: a log call carries an error or its text; say telemetry.Class(err) (ADR-024)", pos)
+		}
+		for _, pos := range values {
+			t.Errorf("%s: a function of the log is used as a value; call it where it is named, so that what it is given is read (ADR-024)", pos)
 		}
 	}
 	// A reading that finds no calls holds nothing.

@@ -92,13 +92,17 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
-	previous, err := LoadState(o.StateDir)
+	_, err := LoadState(o.StateDir)
 	switch {
 	case err == nil && !o.Replace:
 		return State{}, ErrAlreadyEnrolled
 	case err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:
 		return State{}, err
 	}
+	// Where the key of the enrollment that is here now is kept. It is read
+	// by itself: a worker.json that LoadState refuses, for an id in it that
+	// is not an id, still says which key is to go once it is replaced.
+	oldStorage, oldKeyID := recordedKey(o.StateDir)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -161,11 +165,11 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	}
 	// The key and certificate of the enrollment this one replaced are of
 	// no use any more.
-	if previous.KeyID != "" && previous.KeyID != keyID {
-		if old, err := openKeyStore(previous.KeyStorage, o.StateDir); err == nil {
-			_ = old.Delete(previous.KeyID)
+	if oldKeyID != "" && oldKeyID != keyID {
+		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
+			_ = old.Delete(oldKeyID)
 		}
-		if oldCert, err := certPath(o.StateDir, previous.KeyID); err == nil {
+		if oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {
 			_ = os.Remove(oldCert)
 		}
 	}

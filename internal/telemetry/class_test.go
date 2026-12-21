@@ -126,13 +126,72 @@ func TestClassAsksForTheCodeOnce(t *testing.T) {
 	}
 }
 
+// tableRows returns the first cell of every row of the one table in the
+// section: every line of the section that begins with "|", but for the
+// table's head (`errorClass`) and the rule under it. A row is not passed
+// over for the way it is written: its first cell is a class written as
+// code and nothing else, or reading the table fails.
+func tableRows(section string) (map[string]bool, error) {
+	rows, heads := map[string]bool{}, 0
+	for _, line := range strings.Split(section, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		first, _, _ := strings.Cut(line[1:], "|")
+		first = strings.TrimSpace(first)
+		switch class := strings.Trim(first, "`"); {
+		case first == "`errorClass`":
+			heads++
+		case first != "" && strings.Trim(first, "-:") == "":
+			// the rule between the head and the rows
+		case first != "`"+class+"`" || class == "" || strings.ContainsAny(class, "` "):
+			return nil, fmt.Errorf("the runbook's table has a row whose first cell is not one class written as code: %s", line)
+		case rows[class]:
+			return nil, fmt.Errorf("the runbook's table has two rows for `%s`", class)
+		default:
+			rows[class] = true
+		}
+	}
+	if heads != 1 {
+		return nil, fmt.Errorf("the section on the classes has %d tables headed `errorClass`, want one", heads)
+	}
+	return rows, nil
+}
+
+// A row of the table is read however it is written (the third review's
+// L-11): one that names its class without the marks of code, or names
+// nothing, is not passed over.
+func TestTheRunbooksTableIsReadWhole(t *testing.T) {
+	const head = "words\n\n| `errorClass` | 뜻 | 볼 곳 |\n|---|---|---|\n"
+	rows, err := tableRows(head + "| `net` | a | b |\n| `fs.other` | c | d |\n\nmore words | with a bar\n")
+	if err != nil || len(rows) != 2 || !rows["net"] || !rows["fs.other"] {
+		t.Fatalf("a table of two rows: %v, %v", rows, err)
+	}
+	for name, table := range map[string]string{
+		"a class without the marks of code": head + "| `net` | a | b |\n| fs.gone | c | d |\n",
+		"a row that begins with a space":    head + "| `net` | a | b |\n |  fs.gone | c | d |\n",
+		"a first cell with more in it":      head + "| `net` | a | b |\n| `fs.other` or `fs.gone` | c | d |\n",
+		"an empty first cell":               head + "| `net` | a | b |\n| | c | d |\n",
+		"a row of one cell":                 head + "| `net` | a | b |\n| fs.gone\n",
+		"the same class twice":              head + "| `net` | a | b |\n| `net` | c | d |\n",
+		"no table":                          "words\n",
+		"two tables":                        head + "| `net` | a | b |\n\n" + head,
+	} {
+		if rows, err := tableRows(table); err == nil {
+			t.Errorf("%s: the table was read as %v", name, rows)
+		}
+	}
+}
+
 // docs/runbooks/RECOVERY.md tells the operator what each class means. A
 // class the runbook does not name is one the operator cannot act on.
 //
 // The classes are read from class.go (every string constant of the file),
 // not listed here again, and are held against the first column of the
 // table under "log의 오류 분류": a class without a row fails, and so does a
-// row without a class. What the rows say of each class is not checked.
+// row without a class. Every line of the section that begins with "|" is
+// of the table (tableRows). What the rows say of each class is not checked.
 func TestTheRunbookNamesEveryClass(t *testing.T) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "class.go", nil, parser.SkipObjectResolution)
@@ -189,17 +248,9 @@ func TestTheRunbookNamesEveryClass(t *testing.T) {
 	if !strings.Contains(section, "`errorClass`") {
 		t.Error("the runbook does not say where a class is found")
 	}
-	rows := map[string]bool{}
-	for _, line := range strings.Split(section, "\n") {
-		cells := strings.Split(line, "|")
-		if len(cells) < 4 || !strings.HasPrefix(line, "| `") {
-			continue
-		}
-		class := strings.Trim(strings.TrimSpace(cells[1]), "`")
-		if rows[class] {
-			t.Errorf("the runbook's table has two rows for `%s`", class)
-		}
-		rows[class] = true
+	rows, err := tableRows(section)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for class := range classes {
 		if !rows[class] {
@@ -207,7 +258,7 @@ func TestTheRunbookNamesEveryClass(t *testing.T) {
 		}
 	}
 	for class := range rows {
-		if class != "errorClass" && !classes[class] {
+		if !classes[class] {
 			t.Errorf("the runbook's table has a row for `%s`, which is not a class", class)
 		}
 	}

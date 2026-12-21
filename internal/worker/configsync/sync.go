@@ -165,9 +165,11 @@ type Syncer struct {
 	git  gitexec.Git
 	log  *slog.Logger
 	sent map[string]Report
-	// cause is, by scope, the class of the failure that was last logged.
-	// The report does not carry it, so sent does not tell when it changes.
-	cause map[string]string
+	// logged is, by scope, the failure that was last logged, for as long
+	// as the scope fails. It is kept apart from sent: a failure is logged
+	// once whether or not the report of it arrived, and the report does
+	// not carry the cause.
+	logged map[string]failure
 	// seen is, by scope, the changes of the directory at the last look.
 	// They are published when the next look finds the same (ADR-016,
 	// decision 4).
@@ -240,7 +242,7 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, cause: map[string]string{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -558,6 +560,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
+	if !report.Failed {
+		// The failure is over: the same one, should it come back, is
+		// logged again.
+		delete(s.logged, sc.ID)
+	}
 	if last, ok := s.sent[sc.ID]; ok && reflect.DeepEqual(last, report) {
 		return nil
 	}
@@ -568,9 +575,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	return nil
 }
 
+// failure is what the log said of a revision that was not applied: which
+// revision, by which rule, and for a failure that is no judgement of the
+// revision, of which class.
+type failure struct{ revision, rule, cause string }
+
 // fail makes report say that head was not applied, and why. It is logged
 // once, not at every look for as long as it lasts, and again when the
-// cause becomes another: the runbook reads the cause from this line.
+// cause becomes another: the runbook reads the cause from this line. What
+// was logged is remembered here and not read from the last report that
+// arrived: with the network down the report does not arrive, and the line
+// would be written at every look.
 func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
 	rule, cause := ruleOf(err), ""
 	if rule == "" {
@@ -579,10 +594,11 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
 	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
-	if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule && s.cause[scopeID] == cause {
+	now := failure{revision: head.ID, rule: rule, cause: cause}
+	if s.logged[scopeID] == now {
 		return
 	}
-	s.cause[scopeID] = cause
+	s.logged[scopeID] = now
 	if cause != "" {
 		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "errorClass", cause)
 	} else {

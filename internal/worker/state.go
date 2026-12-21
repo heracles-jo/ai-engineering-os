@@ -123,6 +123,28 @@ func LoadState(dir string) (State, error) {
 	return s, nil
 }
 
+// recordedKey returns where worker.json in dir says the private key is and
+// which key it is, or nothing. It is for removing that key and its
+// certificate once another enrollment has taken the place of this one, and
+// asks less than LoadState does: the two values must be what a key store
+// and a key id are, and nothing else in the file is looked at. A file that
+// names a Worker by something that is no id does not start a Worker
+// (LoadState), and its key is still the key to remove.
+func recordedKey(dir string) (storage, keyID string) {
+	raw, err := keyfile.Read(filepath.Join(dir, stateFile))
+	if err != nil {
+		return "", ""
+	}
+	var s struct {
+		KeyStorage string `json:"keyStorage"`
+		KeyID      string `json:"keyId"`
+	}
+	if json.Unmarshal(raw, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
+		return "", ""
+	}
+	return s.KeyStorage, s.KeyID
+}
+
 func saveState(dir string, s State) error {
 	raw, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
