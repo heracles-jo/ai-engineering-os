@@ -6,6 +6,12 @@
 - 다음: 옮긴 diff의 독립 리뷰, push와 PR, 최신 CI, 사람의 명시 승인(migration 00011, 감사·인증·비밀 처리, OpenTelemetry 의존성, ADR-028·ADR-023의 log 줄). PR #27(OPS-004)이 main에 들어와(`7f1d88d`) 이 branch에 합쳤다(merge commit, P1-004B 항목에 `delivery` 기록을 더했다).
 - 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-004B/README.md)의 "열린 low". 뺀 강화는 제안 task P1-004F·P1-004G·P1-004H(승인 전)다.
 
+## P1-006 인계
+- **DONE이 아니다.** 구현(Codex, `820a49f`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex CLI(low 7)와 Claude Code 새 문맥 reviewer(low 5)가 `f418d8e`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-006-1`(`f418d8e`, base `eedf860`, worktree `.claude/worktrees/P1-006-1`)이고 그대로 둔다.
+- 처음의 PR #26은 merge된 것으로 보이지만 main이 아니라 base branch `agent/P1-004B-1`로 들어갔다. 이 task는 P1-004B에 의존하므로, 변경(`eedf860..f418d8e`, 36 commit, 101 파일)을 P1-004B의 복구 branch `agent/P1-004B-2`(`de88c86`, PR #30) 위로 옮긴 branch가 `agent/P1-006-2`(worktree `.claude/worktrees/P1-006-2`)다. 충돌은 `cmd/controlplane/main_test.go`(양쪽 test를 다 남겼다)와 context 문서 셋이었다. log 줄은 고칠 것이 없었다(`TestNoLogCallCarriesAnError` 통과). [증거](evidence/P1-006/README.md)의 "main 쪽으로 옮기기".
+- 다음: 옮긴 diff의 독립 리뷰, push와 PR(base main), 최신 CI, 사람의 명시 승인(workflow, Makefile, mise.toml, scripts, `deploy/compose/compose.yaml`, 브라우저 TLS, 새 도구와 image의 고정, "Linux 실행 smoke"의 두 해석 가운데 하나, NAS runner의 Compose/Engine). P1-004B가 먼저 main에 들어가야 한다.
+- 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-006/README.md)의 "열린 low". 남은 강화는 제안 task P1-006A–P1-006D(승인 전)다.
+
 ## 사용자의 요청을 받는 방식 (사용자 지시 2026-12-21, [원문](audits/2026-12-21_OWNER_INSTRUCTION_5.md) 첫째·둘째 글)
 - **따로 받은 요청은 기존 개발의 추가 작업이다.** 사용자가 특정 작업을 따로 요청해도, 기존 개발을 중단하라고 명시하지 않았으면 그 요청은 기존 자율 개발 과정(AGENTS.md "운영 방식")에 더해진 작업이다. 추가 작업을 마치면 멈춰 있던 기존 개발을 묻지 않고 다시 잇는다.
 - 순서를 정한 요청("최우선", "잠시 보류")은 그 순서대로 하고, 끝나면 보류한 것으로 돌아간다.

@@ -346,7 +346,7 @@ commit은 분류 `3adc3b3`, code와 문서 `4f91a00`, 재는 script `9119605`, L
 **렌더링 비교** (`rendering_before_after_7.txt`, Compose 5.3.1, `compose.py check`의 환경): 6차의 파일(anchor 1, alias 2, merge 2)과 풀어 적은 파일(anchor·alias·merge 0줄)을 두 profile 조합에서 렌더링했다. 풀어 적은 파일은 경로로, stdin에 `--project-directory`로, 0600 사본에 `--project-directory`로 준 셋이 같은 JSON이다(sha256 앞 16자: 없는 profile `5fe66ca559941316`, operator `e5c2db3cc9a9179e`). 6차의 파일은 위쪽 key `x-process`가 더 있고, 그것을 빼면 같은 JSON이다. 곧 `name`·`services`·`networks`·`volumes`가 같다: 배포의 내용은 바뀌지 않았다.
 
 **제안 목록의 정리** (여섯째 round의 제안 1–6):
-1. *Compose 렌더링에 시간과 크기 한도*: **뿌리를 없애 필요 없어졌다.** Compose가 받는 것은 이 script가 적힌 꼴로 받은 bytes뿐이고(suite, smoke, `check`, lifecycle 모두), 그 bytes에는 anchor·alias·merge가 없어 model이 16 KiB의 글자보다 크지 않다. 다른 `-f` 파일이나 다른 Compose version을 볼 때 다시 따진다는 단서는 그대로다.
+1. *Compose 렌더링에 시간과 크기 한도*: **뿌리를 없애 필요 없어졌다.** Compose가 받는 것은 이 script가 적힌 꼴로 받은 bytes뿐이고(suite, smoke, `check`, lifecycle 모두), 그 bytes에는 anchor·alias·merge가 없어 alias가 펼치는 크기는 없어졌다. (이 문장은 처음에 "model이 16 KiB의 글자보다 크지 않다"고 적었다: 틀렸다. 16 KiB는 입력의 한도이고 Compose의 렌더링 출력은 그보다 클 수 있다. Codex 7차 리뷰 L44. 렌더링의 시간과 출력에 한도가 없는 것은 ADR-025 한계 2에 적었다.) 다른 `-f` 파일이나 다른 Compose version을 볼 때 다시 따진다는 단서는 그대로다.
 2. *적힌 꼴 reader를 렌더링 없이도 Compose와 같게*: 해석 차이 가운데 anchor·alias·merge에서 온 것(merge 대상의 mapping 검사, 5차부터의 alias 규칙)은 **뿌리를 없애 필요 없어졌다**: 그 셋을 쓰지 않고, 쓴 파일은 그 줄에서 거부된다. Codex L27의 넷(`loopback: false`, `postgres: []`, 값 없는 network `name`, `driver_opts: false`)은 남는다: `--file-only`만 받고, 렌더링은 거부한다.
 3. *suite의 시작과 남은 변형*: `LARGEST + 1` 다시 읽기는 이제 `test_no_more_than_the_reader_reads_is_read`가 본다. 남은 것은 L28, teardown 처리기, Y3·Y5·Y14·Y21·Y24·Y25다.
 4. *`/host_mnt` 거짓 실패의 원인*: 그대로. 이 round의 `make test-compose`는 한 번에 통과했다.

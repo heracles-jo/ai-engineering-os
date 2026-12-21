@@ -211,9 +211,11 @@ def built():
 
 DEEPEST = 40       # columns of indentation read_yaml follows (compose.yaml has 8)
 # How much read_yaml reads (compose.yaml: about 3,300 characters). With no
-# anchor and no alias, the model is no larger than the text: every walk
-# over it, here and in Compose, is bounded by this (the seventh reviews,
-# M13 and M18).
+# anchor and no alias, the model read_yaml builds is no larger than the
+# text: every walk over it here is bounded by this (the seventh reviews,
+# M13 and M18). It bounds the input only: what Compose renders from it can
+# be larger (variables and paths are expanded), and rendering has no time
+# or size limit (ADR-025, limitation 2).
 LARGEST = 16 * 1024
 
 
