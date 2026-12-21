@@ -672,7 +672,7 @@ worktree `.claude/worktrees/P1-004B-1`. 세 검사는 `df140e7`에서 돌렸다(
 
 ### context 문서 셋 (Q-3)
 
-`12ee70c`: 세 파일을 main `c6d7813`의 것에서 시작해 다시 썼다. `ACTIVE_TASKS.yaml`은 main의 형식 그대로 P1-004B 항목만 바꿨다(`TODO` → `IN_REVIEW`, DONE이 아니다: 리뷰 통과, 복구 branch, PR·CI·명시 승인 대기). 제안 task 셋은 main에 `PROPOSED` 상태의 선례가 없어 `TODO`와 note "제안, 승인 전"으로 더했다(P1-004F, P1-004G, P1-004H). 다른 task 28개의 항목이 main과 같은 것을 `json.load`로 대조했다. `HANDOFF.md`와 `PROJECT_STATUS.md`는 main의 것에 P1-004B의 인계와 상태 한 줄을 더했다.
+`12ee70c`: 세 파일을 main `c6d7813`의 것에서 시작해 다시 썼다. `ACTIVE_TASKS.yaml`은 main의 형식 그대로 P1-004B 항목만 바꿨다(`TODO` → `IN_REVIEW`, DONE이 아니다: 리뷰 통과, 복구 branch, PR·CI·명시 승인 대기). 제안 task 셋은 main에 `PROPOSED` 상태의 선례가 없어 `TODO`와 note "제안, 승인 전"으로 더했다(P1-004F, P1-004G, P1-004H). 다른 task 27개의 항목이 main과 같은 것을 `json.load`로 대조했다(처음에는 28개로 적었다: `c6d7813`의 task 28개는 P1-004B를 포함한 수다. Codex rec-1a의 A-T4). `HANDOFF.md`와 `PROJECT_STATUS.md`는 main의 것에 P1-004B의 인계와 상태 한 줄을 더했다.
 
 ### `git diff origin/main HEAD`와 원래 변경의 대조
 
@@ -712,6 +712,7 @@ main의 최종 내용을 `9007a00`의 옛 내용으로 되돌리는 자리는 �
 - 감사 export와 소유자 role 접속: `cmd/controlplane/audit.go`·`main.go`, `internal/audit/`.
 - 인증·세션·인증서: `internal/identity/identity.go`, `internal/enrollment/`, `internal/controlplane/auth.go`, `internal/gateway/`(거절 이유의 type, trace, log 분류).
 - 비밀 처리: Worker의 `internal/worker/enroll.go`·`state.go`(id의 꼴, `--replace`의 한 번 읽기), log의 분류(`internal/telemetry`), 설정 저장소의 `store.go`·`scan.go`.
+- log에서 오류의 글을 뺀 호출하는 쪽(Codex rec-1a의 A-T2가 빠졌다고 한 것): `internal/configrepo/service.go`, `internal/gitexec/gitexec.go`, `internal/controlplane/auth.go`·`events.go`·`router.go`, `internal/events/hub.go`, `internal/worker/client.go`·`config.go`, `internal/worker/configsync/sync.go`(`changes were refused` 줄에서 거절의 규칙 `rule`을 뺀 것 포함). 빠짐없는 목록은 `git diff origin/main HEAD -- cmd internal`에서 `log`·`slog`를 부르는 줄이다.
 - 새 의존성: `go.mod`·`go.sum`의 OpenTelemetry(ADR-009 표 A).
 - **승인된 ADR-028(P1-002B)과 ADR-023(P1-004E)의 log 줄의 꼴을 바꾼다**(ADR-024 결정 35): git version 경고와 `revision_unverified`의 log 줄이 오류의 글 대신 고정된 필드를 싣는다. ADR-028은 사용자가 직접 승인한 것이어서 따로 적는다. 동작은 바꾸지 않는다.
 - `Makefile`, `scripts/`, `.github/`, `policies/`, `prompts/`, AGENTS.md·CLAUDE.md·GEMINI.md는 바꾸지 않았다.
@@ -748,3 +749,28 @@ OPS-004 쪽의 문장(`HANDOFF.md`·`PROJECT_STATUS.md`의 main 줄, `context/au
 | `git diff --check origin/main...HEAD` | 0 | 출력 파일 없음 |
 
 `git diff --stat origin/main HEAD`의 끝 줄은 `131 files changed, 13221 insertions(+), 197 deletions(-)`다(이 증거 commit 전).
+
+## main 위로 옮긴 diff의 리뷰(아홉째)와 그 뒤의 문서 정리 · 2026-12-22
+
+PR #30(`agent/P1-004B-2`, base main)의 head `de88c86`, 범위 `origin/main`(`7f1d88d`)`..de88c86`을 본 reviewer 둘: Codex CLI 0.179.0(model gpt-6.3-astra) Part A `P1-004B_rec_codex_1a.md`(기록, PASS, low 4: A-T1–A-T4), Part B `P1-004B_rec_codex_1b.md`(code, PASS, low 5: B-1–B-5), 새 문맥의 Claude Code reviewer(model claude-opus-5-5) `P1-004B_rec_claude_1.md`(PASS, low 1: R9-1, 관찰 셋). 모두 high·medium 없음. 판정과 심각도는 보고서 그대로다. 이 절의 commit은 문서만 고친다(code와 test는 바꾸지 않는다).
+
+| id | 보고서 | 한 것 |
+|---|---|---|
+| A-T1, B-1 | Codex rec-1a, rec-1b | 고쳤다. ADR-023 결정 6(어느 검사였는지는 감사 기록의 target에만, 기록을 쓰지 못하면 그 실패의 log 줄)과 결정 8의 actor 문단(요청마다의 log 줄은 추적 id·`errorClass`·`code`만, 검사는 `config.unverified` 기록들에서, 기록에 추적 id가 없어 요청 하나와 검사를 잇지 못한다), ADR-024 한계 15(`revision_unverified`의 줄은 `code`도 싣는다), RECOVERY.md의 "`request failed` 줄을 찾고" 문장(감사 기록으로 찾는 법, 기록이 하나뿐인 것, 요청과 잇지 못하는 것, 기록을 쓰지 못했을 때의 줄) |
+| A-T2 | Codex rec-1a | 고쳤다. 위 "명시 승인이 필요한 변경에 닿는 곳"과 `ACTIVE_TASKS.yaml`의 `delivery.approval`에 log의 가림을 바꾼 호출하는 쪽의 경로를 더했다 |
+| A-T3 | Codex rec-1a | 고쳤다. `delivery`의 pr·ci·review·approval을 지금의 사실로 적고, `pull_request`를 #30으로 바꿨다(#25는 note에 남긴다) |
+| A-T4 | Codex rec-1a | 고쳤다. "다른 task 28개" → 27개 |
+| B-2 | Codex rec-1b | 고쳤다. ADR-024 한계 7의 허용 함수 "넷" → 다섯(`internal/configrepo.auditFailure`를 목록에 더함), "(마) 허용한 함수 넷" → 다섯 |
+| B-3, B-4, B-5 | Codex rec-1b | 고치지 않았다(test의 변경이다). 아래 "열린 low" |
+| R9-1 | Claude rec-1 | 고쳤다. `ADR-029`와 `scripts/validate_bundle.py`가 허용하는 task status는 `TODO`·`IN_PROGRESS`·`IN_REVIEW`·`DONE`·`BLOCKED`이고(validator는 task status를 검사하지 않는다) 제안을 뜻하는 값이 없다. status는 `TODO`로 두고 P1-004F·G·H의 title 앞에 "제안(승인 전): "을 붙였다 |
+| 관찰 (a) | Claude rec-1 | A-T3과 같이 고쳤다 |
+| 관찰 (b) | Claude rec-1 | 다음 단계로 적었다: #30이 main에 들어간 뒤의 문서 PR에서 `context/audits/CLOSED_UNMERGED.json`에 #25의 기록(`replaced_by` 30)을 더한다. `scripts/pr-audit.py`는 `replaced_by`가 `MERGED_INTO_MAIN`인 PR일 때만 그 기록을 받으므로 이 branch에서는 넣을 수 없다. `HANDOFF.md`, `PROJECT_STATUS.md`, `context/audits/2026-12-21_RECOVERY.md`의 P1-004B 줄 |
+| 관찰 (c) | Claude rec-1 | 고치지 않았다: 원격의 `agent/P1-006-2`가 `de88c86`을 가리킨다. 조정하는 세션이 확인할 일이다 |
+
+### 열린 low (아홉째)
+
+| id | 보고서 | 내용(보고서의 제목) |
+|---|---|---|
+| B-3 | Codex rec-1b | 새 분류기 test가 SQLSTATE의 길이와 글자 경계를 따로 지키지 않는다(`len != 5`, `c < '0'`, `c < 'A'`를 빼도 fixture가 모두 통과한다. 글자가 든 올바른 SQLSTATE의 긍정 사례가 없다) |
+| B-4 | Codex rec-1b | revision log test가 수준·횟수·더한 필드의 변경을 받아들인다(`Error`→`Info`, 두 번, `check` 필드를 더함. `manifest_format`이 test 표에 없다) |
+| B-5 | Codex rec-1b | git 경고의 가림 확인이 다시 만든 JSON을 본다(같은 이름의 필드가 둘이면 앞의 것이 사라진 map을 본다) |
