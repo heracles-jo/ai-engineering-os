@@ -1,6 +1,6 @@
 # P1-004C · Claude Code · 2026-12-21
 
-agent/P1-004C-1, .claude/worktrees/P1-004C-1. agent/P1-006-1의 4791f49 위에 605fe48(첫 구현), 0f77b4a(첫 리뷰 반영), d54a0b5(그 증거), 8b5fb35(둘째 리뷰 반영), ca05722(변형 검사가 찾은 훈련의 빈 곳), 9b850fa(그 증거), 624c625(셋째 리뷰 반영), 3005980(그 증거), a927392(넷째 리뷰 반영), 51c6716(그 증거), 1e26a75·a81d717(다섯째 리뷰 반영), ee36c3e(그 증거), c08de7c(여섯째 리뷰 반영), d378fbb(그 증거), a219ca7(일곱째 리뷰 반영), 05e7ff8(그 증거), 971fb32(여덟째 리뷰 반영), 그리고 이 증거 commit. push하지 않았고 PR은 없다. [설계와 한계](../../../docs/adr/ADR-026.md)(제안 상태), [복구 절차](../../../docs/runbooks/RECOVERY.md)의 "P1-004C", 위협 모델 T-46(처음에는 T-45였다: main 쪽으로 옮길 때 P1-004E가 그 번호를 먼저 써서 바꿨다. 아래의 옛 round 기록과 그 출력 파일은 T-45라고 적은 그대로 둔다). 새 의존성, migration, `.github/workflows` 변경은 없다. `scripts/test-integration.sh`의 순 변경(이 task 앞의 4791f49와 견주어)은 세 줄을 더한 것이다: `export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"`와 그 위의 주석 두 줄. 605fe48에서 함께 더한 `AEOS_TEST_CONTAINER` export는 0f77b4a에서 다시 뺐다(앞의 이 문서는 뺀 것만 적었다: 셋째 리뷰 L13).
+**지금의 branch는 agent/P1-004C-2(.claude/worktrees/P1-004C-2, agent/P1-006-2의 2f7f1b2 위)다: 아래 "main 쪽으로 옮기기".** 리뷰받은 head는 agent/P1-004C-1, .claude/worktrees/P1-004C-1이다. agent/P1-006-1의 4791f49 위에 605fe48(첫 구현), 0f77b4a(첫 리뷰 반영), d54a0b5(그 증거), 8b5fb35(둘째 리뷰 반영), ca05722(변형 검사가 찾은 훈련의 빈 곳), 9b850fa(그 증거), 624c625(셋째 리뷰 반영), 3005980(그 증거), a927392(넷째 리뷰 반영), 51c6716(그 증거), 1e26a75·a81d717(다섯째 리뷰 반영), ee36c3e(그 증거), c08de7c(여섯째 리뷰 반영), d378fbb(그 증거), a219ca7(일곱째 리뷰 반영), 05e7ff8(그 증거), 971fb32(여덟째 리뷰 반영), 그리고 이 증거 commit. push하지 않았고 PR은 없다. [설계와 한계](../../../docs/adr/ADR-026.md)(제안 상태), [복구 절차](../../../docs/runbooks/RECOVERY.md)의 "P1-004C", 위협 모델 T-46(처음에는 T-45였다: main 쪽으로 옮길 때 P1-004E가 그 번호를 먼저 써서 바꿨다. 아래의 옛 round 기록과 그 출력 파일은 T-45라고 적은 그대로 둔다). 새 의존성, migration, `.github/workflows` 변경은 없다. `scripts/test-integration.sh`의 순 변경(이 task 앞의 4791f49와 견주어)은 세 줄을 더한 것이다: `export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"`와 그 위의 주석 두 줄. 605fe48에서 함께 더한 `AEOS_TEST_CONTAINER` export는 0f77b4a에서 다시 뺐다(앞의 이 문서는 뺀 것만 적었다: 셋째 리뷰 L13).
 
 여덟째 리뷰 뒤의 수(971fb32)는 아래 "여덟째 리뷰의 결함과 조치"에, 일곱째 리뷰 뒤의 수(a219ca7)는 "일곱째 리뷰의 결함과 조치"에, 여섯째 리뷰 뒤의 수(c08de7c)는 "여섯째 리뷰의 결함 분류와 조치"에, 다섯째 리뷰 뒤의 수(a81d717: 6차 리뷰 L24, 앞의 이 줄은 1e26a75라고 했다)는 "다섯째 리뷰의 결함과 조치"에, 넷째 리뷰 뒤의 수(a927392)는 "넷째 리뷰의 결함과 조치"에 따로 있다. 그 밖의 수는 따로 적지 않으면 commit 624c625ae297a2ca4f45cb3d523d16523fdcd871의 tree에서(출력 파일마다 첫 줄에 commit과 `git status`의 줄 수가 있다), macOS arm64(Apple M1 Max)의 Docker 29.6.2, go1.27.5, `postgres:18.7@sha256:3eab16bc…9ac9`로 잰 것이다. 같은 기계에서 다른 작업들이 함께 돌고 있었다(출력 파일의 `load:` 줄: 1분 load average 40.3–61.2): 시간은 한가한 기계보다 길게 나왔다. Linux와 CI의 self-hosted runner에서는 돌리지 않았다. 출력 파일은 줄 끝의 공백만 지웠다.
 
@@ -8,7 +8,7 @@ agent/P1-004C-1, .claude/worktrees/P1-004C-1. agent/P1-006-1의 4791f49 위에 6
 
 - **AT-025와 AT-026은 PARTIAL이다.** AT-025(`evals/CASES.json`, `docs/TRACEABILITY.csv`)를 NOT_RUN에서 PARTIAL로 올렸다: 복구를 실제로 하고 RPO·RTO를 쟀지만, "파생 리빌드"는 파생 저장소가 생기는 P4의 일이고 잰 값은 아래의 뜻뿐이다. AT-026은 PARTIAL 그대로이고 남은 것을 고쳐 적었다: 설치 전체의 복원만 훈련했고 tenant별 개별 내보내기는 검증하지 않았다. 둘 다 `verified_by: self`다.
 - **잰 RPO는 훈련이 스스로 둔 간격이다.** `restore drill:` 줄의 `RPO upper bound`는 `backup create`를 시작하기 직전부터 test가 "장애"라고 정한 시각까지이고, backup 주기가 아니다. 쓰기를 멈추고 뜨는 이 방식에서 실제 RPO는 마지막 backup 뒤로 흐른 시간이다. 그래서 이 수는 목표(개인 1h/4h)와 견줄 수 없고, "목표 달성"의 근거가 아니다. RTO는 장애 시각부터 세트 검증, `backup roles`, 새 cluster 기동, role 생성, `pg_restore --create`, `backup verify --role`, 격리·감사 확인, 복구한 저장소 열기까지다. 장비 확보, 오프사이트 사본 회수, 키 재발급, 서비스 재개는 들어 있지 않다. fixture는 tenant 3, revision 3, 사용자 3이다.
-- **독립 리뷰는 통과가 아니다.** 새 문맥 reviewer가 605fe48을 보고 FAIL(medium 3, low 8), Codex가 `605fe48..d54a0b5`를 보고 FAIL(high 1: H1, medium 6: M4–M9, low 4: L9–L12), 같은 범위를 새 문맥 reviewer가 보고 FAIL(medium 1: N1, low 5: N2–N6)을 냈다. 8b5fb35와 ca05722가 뒤의 둘을 반영했다. 그 수정(`d54a0b5..9b850fa`)을 Codex가 보고 FAIL(high 2: H1·H2, medium 7: M10–M16, low 2: L10·L13), 새 문맥 reviewer가 보고 PASS(low 3: R1–R3)를 냈다. 624c625가 그 둘을 반영했다. 그것(`9b850fa..3005980`)을 Codex가 보고 FAIL(medium 5: M13·M15의 남은 부분, M17–M19, low 3: L14–L16), 새 문맥 reviewer가 보고 PASS(low 4: F1–F4)를 냈다. a927392가 그 둘을 반영했다. 그것(`3005980..51c6716`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 6. Part B: medium 6, low 4), 새 문맥 reviewer가 보고 PASS(low 3: N1–N3)를 냈다. 1e26a75·a81d717이 그것들을 반영했다. 그것(`51c6716..ee36c3e`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 4. Part B: medium 6, low 7), 새 문맥 reviewer가 보고 FAIL(medium 1: R1, low 3: R2–R4)을 냈다. c08de7c가 그 가운데 이 task의 수용 기준에 필요한 것을 고치고 나머지를 한계와 제안 task로 옮겼다(아래 "여섯째 리뷰"). 그것(`ee36c3e..d378fbb`)을 Codex가 보고 Part A PASS(low 5), Part B FAIL(medium 1, low 3), 새 문맥 reviewer가 보고 PASS(열린 결함 0)를 냈다. a219ca7이 그것들을 반영했다. 그것(`d378fbb..05e7ff8`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium A1, low A2–A5. Part B: medium B-M2, low B-L10–B-L13), 새 문맥 reviewer가 보고 PASS(low R5)를 냈다. 971fb32가 그것들을 반영했다. 971fb32에 대한 reviewer들의 재확인은 이 문서를 쓰는 시점에 없다. 아래 "결함별 조치"는 작성자의 기록이지 reviewer의 판정이 아니다.
+- **독립 리뷰는 통과가 아니다.** 새 문맥 reviewer가 605fe48을 보고 FAIL(medium 3, low 8), Codex가 `605fe48..d54a0b5`를 보고 FAIL(high 1: H1, medium 6: M4–M9, low 4: L9–L12), 같은 범위를 새 문맥 reviewer가 보고 FAIL(medium 1: N1, low 5: N2–N6)을 냈다. 8b5fb35와 ca05722가 뒤의 둘을 반영했다. 그 수정(`d54a0b5..9b850fa`)을 Codex가 보고 FAIL(high 2: H1·H2, medium 7: M10–M16, low 2: L10·L13), 새 문맥 reviewer가 보고 PASS(low 3: R1–R3)를 냈다. 624c625가 그 둘을 반영했다. 그것(`9b850fa..3005980`)을 Codex가 보고 FAIL(medium 5: M13·M15의 남은 부분, M17–M19, low 3: L14–L16), 새 문맥 reviewer가 보고 PASS(low 4: F1–F4)를 냈다. a927392가 그 둘을 반영했다. 그것(`3005980..51c6716`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 6. Part B: medium 6, low 4), 새 문맥 reviewer가 보고 PASS(low 3: N1–N3)를 냈다. 1e26a75·a81d717이 그것들을 반영했다. 그것(`51c6716..ee36c3e`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 4. Part B: medium 6, low 7), 새 문맥 reviewer가 보고 FAIL(medium 1: R1, low 3: R2–R4)을 냈다. c08de7c가 그 가운데 이 task의 수용 기준에 필요한 것을 고치고 나머지를 한계와 제안 task로 옮겼다(아래 "여섯째 리뷰"). 그것(`ee36c3e..d378fbb`)을 Codex가 보고 Part A PASS(low 5), Part B FAIL(medium 1, low 3), 새 문맥 reviewer가 보고 PASS(열린 결함 0)를 냈다. a219ca7이 그것들을 반영했다. 그것(`d378fbb..05e7ff8`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium A1, low A2–A5. Part B: medium B-M2, low B-L10–B-L13), 새 문맥 reviewer가 보고 PASS(low R5)를 냈다. 971fb32가 그것들을 반영했다. 그것(`d378fbb..a31c3e6`)을 Codex CLI가 두 부분으로 보고 PASS(Part A: low 6, A6–A11. Part B: low 6, B-L12·B-L14–B-L18), 새 문맥 reviewer가 보고 PASS(low 0, 권고 셋)를 냈다: 리뷰받은 head는 a31c3e6이다. main 쪽으로 옮긴 diff(아래 "main 쪽으로 옮기기")는 아직 리뷰 전이다. 아래 "결함별 조치"는 작성자의 기록이지 reviewer의 판정이 아니다.
 - 이 변경은 명시 승인이 필요한 부류다(AGENTS.md): BYPASSRLS 역할과 RLS를 다루고, 운영 DB에 읽기 전용으로 접속하는 명령이 생겼으며, 검증 script를 고쳤고, ADR-026은 제안이다. ADR-026의 "승인받는 것"은 지금 열 가지다(셋째 리뷰 뒤 일곱, 넷째 리뷰 뒤 아홉, 다섯째 리뷰 뒤 열: 5차 리뷰 L22가 이 줄이 낡았다고 본 것을 고쳤다). 모두 사용자 승인을 기다린다.
 
 ## 실행한 명령과 결과
@@ -52,6 +52,68 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 13. (사본을 만들 때 `CREATE DATABASE … TEMPLATE`이 물려주지 않는 database의 설정도 ACL처럼 다시 건다.) 원본과 복원 server의 log 각각에 운영자 session의 문장(`begin isolation level repeatable read read only`, `SET LOCAL ROLE "drill_backup"`, `pg_export_snapshot()`; 원본에는 `SET TRANSACTION SNAPSHOT`과 `COPY public.users`도)이 있고 비밀번호와 custom 설정의 값은 없다. 예외 하나: 연결 URI를 database 이름으로 받은 원본 server는 그 이름을 자기 log에 남긴다(3의 실수를 일부러 한 것이다. ADR-026 한계 12).
 
 거부를 확인한 49개: `users`의 RLS 끄기 / `config_revisions`의 FORCE 빼기 / 정책 삭제 / 정책의 식을 `true`로 / 새 정책 추가 / `GRANT ALL ON ALL TABLES … TO aeos_app` / column 권한 추가 / 함수 `EXECUTE`를 PUBLIC에 / schema `CREATE`를 PUBLIC에 / **default privileges 추가 / database의 `CREATE`를 `aeos_app`에 / database의 `TEMPORARY`를 `aeos_app`에 / database의 `CONNECT`를 PUBLIC에** / application login에 BYPASSRLS / SUPERUSER / `pg_write_all_data` membership / `aeos_app`의 새 BYPASSRLS member / **membership으로만 세트에 든 login(`drill_idle`)에 BYPASSRLS** / application login의 `search_path` 설정 / database의 `search_path` 설정 / **custom 설정의 값 변경(digest로 안다)** / ***database에 건 custom 설정의 값 변경 / `drill_setting`의 database 설정 지우기*** / `audit_log` 소유자 변경 / database 소유자 변경 / **schema 소유자 변경 / 함수 소유자 변경** / `audit_inserted` trigger 삭제 / 그 trigger 끄기 / `audit_log`에 `DO INSTEAD NOTHING` rule / **event trigger 추가 / `audit_heads`의 `DISABLE TRIGGER ALL`(외래 키 trigger) / `config_revisions`의 `DISABLE TRIGGER ALL` / `session_replication_role`의 `SET` 권한을 `aeos_app`에 / `ALTER SYSTEM SET session_replication_role = 'replica'`** / `app_scope_is_member()`를 `SELECT true`로 / sequence 되감기 / `shadow.users`(읽을 권한 없음: inventory 자체가 실패) / `shadow.users`(권한 있음) / 권한 없는 새 표 / **`idempotency_keys`를 UNLOGGED로 / `users`의 REPLICA IDENTITY FULL** / `NOT NULL` 빼기 / UNIQUE 제약 삭제 / **column의 collation을 "C"로 / CHECK 제약 삭제 / view 추가 / extension(`tcn`) 추가** / 행 하나의 timestamp를 1 microsecond. (굵은 것이 둘째 리뷰 뒤에 더한 19개, 굵고 기운 것이 셋째 리뷰 뒤에 더한 2개다.)
+
+## main 쪽으로 옮기기 (작성자의 기록)
+
+**까닭.** agent/P1-004C-1의 base agent/P1-006-1은 main에 들어가지 못했다(옛 stack agent/P1-004B-1 ← agent/P1-006-1 ← agent/P1-004C-1. context/audits/2026-12-21_RECOVERY.md). 같은 변경을 main 쪽의 새 branch에 옮긴다: agent/P1-004B-2(PR #30) ← agent/P1-006-2(2f7f1b2, 옮긴 diff는 리뷰 중) ← **agent/P1-004C-2**. 옛 branch와 worktree는 그대로 둔다.
+
+**범위.** 이 task의 변경은 `4791f49..a31c3e6`(commit 19개, 파일 58개)이다. 지난 리뷰 지시문에 적힌 `3005980..`은 그 일부(넷째 리뷰 뒤)였다.
+
+**방법.** `git worktree add -b agent/P1-004C-2 … agent/P1-006-2` 뒤, `git commit-tree 'a31c3e6^{tree}' -p 4791f49`로 만든 commit(5b332fd)을 `git cherry-pick -n`으로 적용했다: 3-way 한 번(base 4791f49). commit f0d5dc7.
+
+**충돌 다섯과 해소** (hunk마다 양쪽을 읽었다):
+
+| 파일 | 양쪽 | 해소 |
+|---|---|---|
+| `docs/runbooks/RECOVERY.md` | main 쪽이 "log의 오류 분류 (ADR-024)"·"감사 기록의 검증 (ADR-024)" 절을, 이 task가 "P1-004C · 전체 설치 복구 세트" 절을 같은 자리(끝)에 더했다 | 둘 다 남겼다: main 쪽 절 다음에 이 task의 절. 훈련이 읽는 "P1-004C" 절은 글자가 그대로다(아래 대조) |
+| `docs/security/THREAT_MODEL.md` | 두 쪽이 모두 T-45를 더했다: main 쪽은 P1-004E(게시된 revision의 파일 목록 읽기, 열린 위험 58이 그것을 가리킨다), 이 task는 backup | 둘 다 남기고 이 task의 것을 **T-46**으로 바꿨다. ADR-026의 결정 5와 한계 13, 이 README의 머리 줄도 T-46으로. 옛 round의 기록과 출력 파일(`review5_reproduction.txt` 등)은 그때의 번호 T-45를 그대로 둔다 |
+| `context/ACTIVE_TASKS.yaml` | main 쪽은 P1-004C를 `IN_PROGRESS`로, 이 task는 `IN_REVIEW`와 그때의 기록으로 | agent/P1-006-2 쪽을 남기고, 이 task의 항목을 지금의 사실로 따로 썼다(증거 commit: `delivery` 여덟 항목, 제안 task P1-004I·P1-004J) |
+| `context/HANDOFF.md` | main 쪽은 머리와 P1-004B·P1-006 인계, 이 task는 그때의 P1-004C 인계 | agent/P1-006-2 쪽을 남기고 "P1-004C 인계"를 새로 썼다 |
+| `context/PROJECT_STATUS.md` | 양쪽이 같은 자리에 날짜 줄을 더했다 | agent/P1-006-2 쪽을 남기고 이 task의 줄 하나를 끝에 더했다. 옛 round의 줄들은 리뷰받은 branch에 남는다 |
+
+자동으로 합쳐진 `Makefile`(`restore-test` target), `cmd/controlplane/main.go`(`newBackupCmd`), `evals/CASES.json`, `docs/TRACEABILITY.csv`의 결과는 대조로 확인했다.
+
+**원래 변경과의 대조** ([move_compare.txt](move_compare.txt)). `git diff 4791f49 a31c3e6`과 `git diff 2f7f1b2 f0d5dc7`을 파일마다 바뀐 줄로 견줬다: 58개 가운데 **53개는 바뀐 줄이 같다.** 다른 다섯은 위의 충돌 파일이다: context 문서 셋(옮기는 commit에서는 바뀐 줄이 없다), THREAT_MODEL(T-46), ADR-026(T-46 두 곳). 옮긴 쪽에만 있는 파일은 없다.
+
+**P1-004B-2의 log 규칙.** `TestNoLogCallCarriesAnError`(internal/telemetry: cmd와 internal의 log 호출에 오류 값을 싣지 않는다)는 이 branch에서 통과했다. 이 task의 code(`internal/backup`, `cmd/controlplane/backup.go`)에는 log 호출이 없고, `cmd/controlplane/main.go`의 변경은 명령 하나를 더한 것뿐이다: 맞출 줄이 없어 별도 commit과 ADR-026의 기록은 만들지 않았다.
+
+**리뷰(a31c3e6)가 낸 것의 조치** (commit a54a2cc):
+
+- **고침**: 진단 명령을 `git config --file config --no-includes --list`로(거부 문장, runbook 3단계, ADR-026 8행): 검사가 읽은 것과 같이 include를 따르지 않고 그 파일만 읽는다. 출력에 값도 나오므로(비밀번호가 든 URL) 화면에서만 보고 기록하거나 나누지 말라고 적었다(새 문맥 reviewer 9차 권고 (2), Codex 8차 B-L16). 임시 bare 저장소에 include와 비밀번호가 든 url을 넣고 그 directory에서 돌려 exit 0과 목록을 확인했다(출력은 보관하지 않았다). B-L16의 "이름만 보는 것"(`--name-only`)은 쓰지 않았다: subsection 자체에 비밀이 있을 수 있어 줄이는 것이 크지 않다. 닫혔는지는 reviewer가 정한다.
+- **고침(문장)**: r8l12c가 형식 검사와 겹치는 것은 잘린 JSON뿐이라고 좁혔다(9차 권고 (1)). 타입이 틀린 JSON의 test는 없다: 열린 low B-L12.
+- **제안 task로**: B-L18(허용된 key의 이상한 값이 뒤의 git 명령의 오류 문장에 되풀이된다) → 제안 후속 B(P1-004J).
+
+**열린 low** (고치지 않고 기록만. 판정과 심각도는 reviewer가 적은 그대로):
+
+| reviewer | 번호 | 내용 |
+|---|---|---|
+| Codex CLI 8차 Part A | A6 | 증거가 이미 끝난 재리뷰를 남은 것으로 적었다(이 README의 리뷰 줄을 고쳤다: 닫는 것은 reviewer) |
+| Codex CLI 8차 Part A | A7 | 한계 26이 fixture의 비밀번호를 틀리게 적는다 |
+| Codex CLI 8차 Part A | A8 | 5단계의 실행 대응에 단서 둘이 필요하다 |
+| Codex CLI 8차 Part A | A9 | 6단계 표시 파일의 경로에 `'`가 없다고 가정한다 |
+| Codex CLI 8차 Part A | A10 | ADR 한계 10이 실패의 결과가 둘이라고 한다 |
+| Codex CLI 8차 Part A | A11 | 6단계가 `PGSERVICE` 거부를 실제보다 크게 적는다 |
+| Codex CLI 8차 Part B | B-L12 | 형식이 틀린 manifest의 test가 decode 오류를 따로 지키지 않는다(r8l12c 생존) |
+| Codex CLI 8차 Part B | B-L14 | 고정 문장의 계약을 일부만 확인한다 |
+| Codex CLI 8차 Part B | B-L15 | 저장소 경로가 진단에 줄을 더 넣을 수 있다 |
+| Codex CLI 8차 Part B | B-L17 | 6단계 표시 파일의 경로가 escape 없이 shell source에 들어간다(A9와 같은 자리) |
+| 새 문맥 reviewer 9차 | 관찰 (3) | 거부 문장의 `rel`이 세트의 directory 이름을 그대로 싣는다(이 범위 전부터의 것) |
+
+**검증** (a54a2cc의 깨끗한 tree, `git status --short` 0줄, 출력 파일마다 첫 줄에 commit. macOS arm64, 1분 load average 60.6–75.1. 출력 파일은 줄 끝의 공백만 지웠다):
+
+| 명령 | 종료 상태 | 결과 | 출력 |
+|---|---|---|---|
+| `git fetch origin` | 0 | origin/main 7f1d88d, HEAD의 조상이다 | (출력 없음) |
+| `mise exec -- make check` | 0 | web test 77, Go `ok` 줄 22개, docs-check PASS | [move_make_check.txt](move_make_check.txt) |
+| `mise exec -- make docs-check` | 0 | `PASS: 30 policies / 30 trace rows / 30 acceptance cases …` | [move_docs_check.txt](move_docs_check.txt) |
+| `mise exec -- make contract-breaking` | 0 | buf breaking(origin/main 대비)와 REST: `No changes detected` | [move_contract_breaking.txt](move_contract_breaking.txt) |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-004c-rec mise exec -- make test-integration` | 0 | `ok` 줄 22개, 실패 없음. `internal/configrepo` 598.8초(훈련 포함, 20분 한도의 50%), `internal/worker/configsync` 273.7초, `internal/backup` 51.5초. 시작부터 끝까지 1250초 | [move_test_integration.txt](move_test_integration.txt) |
+| `AEOS_TEST_OWNER=p1-004c-rec mise exec -- make restore-test` | 0 | `TestBackupRestore` PASS(107.34초). `restore drill: 3 tenants, 3 revisions and 3 users sealed (manifest 144291 bytes, dump 141756 bytes), 1 later user excluded, 50 changes of the restored database refused, RPO upper bound 4.131273s, RTO 22.238595541s` | [move_restore_test.txt](move_restore_test.txt) |
+| `make test-compose` | 돌리지 않음 | 이 task는 Compose(deploy/, compose script)에 닿지 않는다: 2f7f1b2 대비 Makefile은 `restore-test` target 네 줄, scripts는 `test-integration.sh` 세 줄이다 | — |
+| 변형 9개(mutate9.py, 단위 6, 훈련 3) | 0(script) | 8개 실패(r8a, r8b, r8c, r8l12a, r8l12b, r8l11a, r8l11b, r8a5: 진단이 `(reading it: grep failed …)`를 낸다), 대조 r8l12c 생존 | [move_mutation_check.txt](move_mutation_check.txt) |
+| `git diff --check agent/P1-006-2...HEAD` (증거 commit 직전의 tree) | 0 | 출력 없음 | (출력이 없다) |
+
+`p1-004c-rec` label의 container와 volume은 끝난 뒤 0개였다.
 
 ## 여덟째 리뷰의 결함과 조치 (작성자의 기록)
 
