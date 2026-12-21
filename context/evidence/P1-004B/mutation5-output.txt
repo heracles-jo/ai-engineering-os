@@ -37,7 +37,7 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	2.541
 
 === M12-trust-server-without-the-lock: trust-server reads and writes worker.json without the lock (as at 47465ad)
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTrustServerDoesNotUndoAnEnrollment|TestEveryCommandOfAStateDirectoryTakesItsLock|TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace' ./internal/worker/
-exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
+exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
 --- FAIL: TestEveryCommandOfAStateDirectoryTakesItsLock (1.36s)
     lock_test.go:40: held by a writer: trust-server: <nil>, want ErrStateBusy
     lock_test.go:62: held by a writer: the commands sent 0 requests and left map[5d4a93d73d67895b49b505fb6226b76c.crt:-rw------- 5d4a93d73d67895b49b505fb6226b76c.key:-rw------- worker.json:-rw-------] (was map[5d4a93d73d67895b49b505fb6226b76c.crt:-rw------- 5d4a93d73d67895b49b505fb6226b76c.key:-rw------- worker.json:-rw-------])
@@ -51,7 +51,7 @@ FAIL
 
 === M12-enroll-without-the-lock: enroll does not take the lock
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTrustServerDoesNotUndoAnEnrollment|TestEveryCommandOfAStateDirectoryTakesItsLock|TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace' ./internal/worker/
-exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
+exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
 --- FAIL: TestEveryCommandOfAStateDirectoryTakesItsLock (1.43s)
     lock_test.go:37: held by a writer: enroll --replace: <nil>, want ErrStateBusy
     lock_test.go:62: held by a writer: the commands sent 1 requests and left map[0b83dbf6a98b1606b91f749652eed9dd.crt:-rw------- 0b83dbf6a98b1606b91f749652eed9dd.key:-rw------- worker.json:-rw-------] (was map[8ce2fcd55bd1b9e82f1f9e6660deef68.crt:-rw------- 8ce2fcd55bd1b9e82f1f9e6660deef68.key:-rw------- worker.json:-rw-------])
@@ -89,7 +89,7 @@ FAIL
 
 === M12-writers-share-the-lock: the lock is always shared, writers too
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTrustServerDoesNotUndoAnEnrollment|TestEveryCommandOfAStateDirectoryTakesItsLock|TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace' ./internal/worker/
-exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
+exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
 --- FAIL: TestEveryCommandOfAStateDirectoryTakesItsLock (10.19s)
     lock_test.go:37: held by a writer: enroll --replace: <nil>, want ErrStateBusy
     lock_test.go:40: held by a writer: trust-server: <nil>, want ErrStateBusy
@@ -147,7 +147,7 @@ FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.628s
 FAIL
 
-=== M11-refusal-in-the-servers-words: a refusal keeps the code the server sent and says i
+=== M11-refusal-in-the-servers-words: a refusal keeps the code the server sent and says it
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheServerCannotHaveTheWorkerPrintTheCode|TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead' ./internal/worker/
 exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode TestTheServerCannotHaveTheWorkerPrintTheCode/refused,_a_code_with_a_break TestTheServerCannotHaveTheWorkerPrintTheCode/refused,_an_unknown_code_that_is_the_code
 --- FAIL: TestTheServerCannotHaveTheWorkerPrintTheCode (2.29s)
@@ -178,7 +178,7 @@ FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	3.244s
 FAIL
 
-=== M11-name-may-hold-the-code: a name that holds the code is kep
+=== M11-name-may-hold-the-code: a name that holds the code is kept
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheServerCannotHaveTheWorkerPrintTheCode|TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead' ./internal/worker/
 exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code_in_another_case
 --- FAIL: TestTheServerCannotHaveTheWorkerPrintTheCode (0.85s)
@@ -204,17 +204,17 @@ FAIL
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheServerCannotHaveTheWorkerPrintTheCode|TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead' ./internal/worker/
 exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode
 --- FAIL: TestTheServerCannotHaveTheWorkerPrintTheCode (0.32s)
-    fifth_review_test.go:358: checkServer("fixture-token@127.0.0.1:8443") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:8443?token=fixture-token") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:8443/path") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:8443#x") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:0") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:65536") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:+80") accepted i
-    fifth_review_test.go:358: checkServer("127.0.0.1:080") accepted i
-    fifth_review_test.go:358: checkServer("gate way:8443") accepted i
-    fifth_review_test.go:358: checkServer("-gateway:8443") accepted i
-    fifth_review_test.go:358: checkServer("gateway..test:8443") accepted i
+    fifth_review_test.go:358: checkServer("fixture-token@127.0.0.1:8443") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:8443?token=fixture-token") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:8443/path") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:8443#x") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:0") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:65536") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:+80") accepted it
+    fifth_review_test.go:358: checkServer("127.0.0.1:080") accepted it
+    fifth_review_test.go:358: checkServer("gate way:8443") accepted it
+    fifth_review_test.go:358: checkServer("-gateway:8443") accepted it
+    fifth_review_test.go:358: checkServer("gateway..test:8443") accepted it
     fifth_review_test.go:368: Enroll with user information in the address: <nil>
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.509s
@@ -286,11 +286,11 @@ FAIL
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnIndexWhosePackComesBackByItsNameStays|TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
 exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays TestAnIndexWhosePackComesBackByItsNameStays
 --- FAIL: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays (1.29s)
-    store_test.go:985: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in i
+    store_test.go:985: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in it
 --- FAIL: TestAnIndexWhosePackComesBackByItsNameStays (1.01s)
-    store_test.go:1192: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in i
+    store_test.go:1192: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in it
 --- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (2.36s)
-    store_test.go:1298: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in i
+    store_test.go:1298: the runbook's command wrote revision.objects with mode 0644: others can read the configuration in it
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.409s
 FAIL
@@ -334,4 +334,3 @@ exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.859s
 FAIL
-

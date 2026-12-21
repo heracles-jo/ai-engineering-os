@@ -1,10 +1,10 @@
 # mutation5: one line a mutation (name, exit status of its command, verdict, failed tests). Source: git archive 003687c.
 # Every command's baseline (no mutation) exited 0: mutation5-output.txt. The tool's own exit status: 0.
-M12-trust-server-without-the-lock             exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
-M12-enroll-without-the-lock                   exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
+M12-trust-server-without-the-lock             exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
+M12-enroll-without-the-lock                   exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
 M12-status-without-the-lock                   exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock
 M12-run-and-config-without-the-lock           exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock
-M12-writers-share-the-lock                    exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollmen
+M12-writers-share-the-lock                    exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
 M10-refused-key-not-reported                  exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
 M10-old-key-not-reported                      exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
 M10-old-certificate-not-reported              exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove

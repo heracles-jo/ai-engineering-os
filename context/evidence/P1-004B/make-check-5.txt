@@ -5,9 +5,9 @@ cd web && pnpm install --frozen-lockfile
 · Lockfile is up to date, resolution step is skipped
 
 Done in 94ms using pnpm v12.30.1
-cd web && pnpm lin
-$ eslin
-cd web && pnpm tes
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
 $ vitest run
 
  RUN  v5.1.2 <worktree>/web
@@ -29,9 +29,9 @@ $ next build
   Finished TypeScript in 2.6s ...
   Collecting page data using 9 workers ...
   Generating static pages using 9 workers (0/8) ...
-  Generating static pages using 9 workers (2/8) 
-  Generating static pages using 9 workers (4/8) 
-  Generating static pages using 9 workers (6/8) 
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
 ✓ Generating static pages using 9 workers (8/8) in 459ms
   Finalizing page optimization ...
 
@@ -45,7 +45,7 @@ Route (app)
 └ ○ /workers
 
 
-○  (Static)  prerendered as static conten
+○  (Static)  prerendered as static content
 
 find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
 cp -R web/out/. internal/webui/dist/
@@ -82,7 +82,7 @@ python3 scripts/validate_bundle.py
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 20 NOT_RUN, 9 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
 buf generate -o bin/.gen-check
 buf format --diff --exit-code
-buf lin
+buf lint
 buf build
 vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
  using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
