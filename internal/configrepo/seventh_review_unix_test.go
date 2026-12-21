@@ -3,6 +3,7 @@
 package configrepo
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -22,7 +23,7 @@ import (
 func TestAPackEntryThatIsNotAFileIsNotOpened(t *testing.T) {
 	ctx := context.Background()
 	missing := strings.Repeat("0", 39) + "1"
-	for _, kind := range []string{"a FIFO", "a directory", "a link to a FIFO", "a link to a file"} {
+	for _, kind := range []string{"a FIFO", "a directory", "a link to a FIFO", "a link to a pack git reads"} {
 		s := newStore(t)
 		if err := s.ensureRepo(ctx, testKey); err != nil {
 			t.Fatal(err)
@@ -48,17 +49,33 @@ func TestAPackEntryThatIsNotAFileIsNotOpened(t *testing.T) {
 			if err := os.Mkdir(entry, 0o700); err != nil {
 				t.Fatal(err)
 			}
-		case "a link to a file":
-			file := filepath.Join(t.TempDir(), "file")
-			if err := os.WriteFile(file, nil, 0o600); err != nil {
+		case "a link to a pack git reads":
+			// A pack and its index that git reads and finds whole, the pack
+			// by a link: git answers "missing" without a complaint, and only
+			// the link is wrong.
+			c := newClient(t)
+			commit := c.revision(basic)
+			pack, err := s.git.run(ctx, view{gitDir: filepath.Join(c.dir, ".git")}, strings.NewReader(commit+"\n"), "pack-objects", "--revs", "--stdout", "-q")
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(file, entry); err != nil {
+			if _, err := s.git.run(ctx, view{gitDir: s.repoDir(testKey)}, bytes.NewReader(pack), "index-pack", "--stdin"); err != nil {
 				t.Fatal(err)
 			}
-			// Its index is a file: only the link is wrong.
-			if err := os.WriteFile(strings.TrimSuffix(entry, ".pack")+".idx", nil, 0o600); err != nil {
+			made, err := filepath.Glob(filepath.Join(packs, "*.pack"))
+			if err != nil || len(made) != 1 {
+				t.Fatalf("the packs: %v, %v", made, err)
+			}
+			entry = made[0]
+			aside := filepath.Join(t.TempDir(), filepath.Base(entry))
+			if err := os.Rename(entry, aside); err != nil {
 				t.Fatal(err)
+			}
+			if err := os.Symlink(aside, entry); err != nil {
+				t.Fatal(err)
+			}
+			if ok, err := s.isCommit(ctx, view{gitDir: s.repoDir(testKey)}, commit); err != nil || !ok {
+				t.Fatalf("git does not read the pack by its link (%v, %v): the case proves nothing", ok, err)
 			}
 		}
 		if fifo != "" {
