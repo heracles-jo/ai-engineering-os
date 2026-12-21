@@ -708,9 +708,14 @@ func TestRevisionFiles(t *testing.T) {
 	} {
 		config.failWith = tt.err
 		rec := files(testRevisionID, "?scopeId="+testScopeID)
-		body := wantError(t, rec, tt.status, tt.code)
-		if body.Retryable != tt.retryable {
-			t.Errorf("%s: retryable = %v", name, body.Retryable)
+		wantError(t, rec, tt.status, tt.code)
+		// The field itself, not what a missing one would be read as: the
+		// console tries again unless the answer says false.
+		var body struct {
+			Retryable *bool `json:"retryable"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Retryable == nil || *body.Retryable != tt.retryable {
+			t.Errorf("%s: the answer does not say retryable %v: %s", name, tt.retryable, rec.Body)
 		}
 		for _, inside := range []string{"signature", "manifest", "cat-file", "items"} {
 			if strings.Contains(rec.Body.String(), inside) {

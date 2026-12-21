@@ -896,6 +896,10 @@ test("a restore is offered against the head to who may publish, and a confirmati
   page.on("request", note);
   const scopesPath = "**/v1/config/scopes";
   const unverifiedPath = "**/v1/config/revisions/*/files*";
+  let releaseStream = () => {};
+  const streamHeld = new Promise<void>((resolve) => {
+    releaseStream = resolve;
+  });
   try {
     const session = await (await server.get("/v1/session")).json();
     const scopes = await (await server.get("/v1/config/scopes")).json();
@@ -1009,7 +1013,13 @@ test("a restore is offered against the head to who may publish, and a confirmati
 
     // A revision the server cannot verify is said to be that, with the
     // id to give the operator, and is not asked for a second time (a
-    // reading that failed by chance is, a second later).
+    // reading that failed by chance is, a second later). The stream is
+    // held back while that is counted: when it begins the page reads
+    // everything again, and that is not a second try.
+    await page.route("**/v1/events", async (route) => {
+      await streamHeld;
+      await route.continue();
+    });
     const asked: string[] = [];
     await page.route(unverifiedPath, async (route) => {
       asked.push(new URL(route.request().url()).pathname);
@@ -1025,8 +1035,18 @@ test("a restore is offered against the head to who may publish, and a confirmati
     await expect(restore).toHaveCount(0);
     await page.waitForTimeout(2_500);
     expect([asked.length, new Set(asked).size]).toEqual([2, 2]);
+    // The stream begins: what was read before it may be older than it,
+    // so the two are asked once more (ADR-023, limit 1), and again not a
+    // second time.
+    releaseStream();
+    await expect(stream()).toHaveAttribute("data-state", "live");
+    await expect.poll(() => asked.length).toBe(4);
+    await page.waitForTimeout(2_500);
+    expect([asked.length, new Set(asked).size]).toEqual([4, 2]);
   } finally {
     page.off("request", note);
+    releaseStream();
+    await page.unroute("**/v1/events");
     await page.unroute(scopesPath);
     await page.unroute(unverifiedPath);
     await server.dispose();

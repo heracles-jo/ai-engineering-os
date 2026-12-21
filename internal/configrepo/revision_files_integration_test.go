@@ -3,12 +3,18 @@
 package configrepo
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -69,6 +75,37 @@ func (f *fixture) unverified(name string, svc *Service, caller tenant.Scope, rev
 	}
 }
 
+// resign puts a changed row in the place of a revision of a user's own
+// scope, signed by the real key: what only somebody with the key and the
+// table could do. The row verifies, so a test of the manifest does not stop
+// at the signature.
+func (f *fixture) resign(s tenant.Scope, rev Revision) {
+	f.t.Helper()
+	record, err := rev.Record(KindUser)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.alterRevision(`UPDATE config_revisions SET manifest_hash = $1, policy_version = $2, signature = $3 WHERE id = $4`,
+		record.ManifestHash[:], rev.PolicyVersion, f.signer.Sign(record), rev.ID)
+	for _, stored := range f.revisions(s, rev.ScopeID) {
+		if stored.ID == rev.ID && (stored.ManifestHash != rev.ManifestHash || stored.PolicyVersion != rev.PolicyVersion || !f.svc.Verify(KindUser, stored)) {
+			f.t.Fatalf("the changed row of revision %d does not verify: the test would stop at the signature", rev.Seq)
+		}
+	}
+}
+
+// logged returns a service on the fixture's store and key, over db, and
+// what it writes to its log.
+func (f *fixture) logged(db tenant.Beginner) (*Service, *bytes.Buffer) {
+	f.t.Helper()
+	var out bytes.Buffer
+	svc, err := NewService(db, authz.RolePolicy{}, f.store, f.signer, slog.New(slog.NewTextHandler(&out, nil)))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return svc, &out
+}
+
 // The list is of a revision this control plane signed. A row whose
 // signature does not verify is not read from the repository at all.
 func TestRevisionFilesNeedTheSignature(t *testing.T) {
@@ -100,10 +137,11 @@ func TestRevisionFilesNeedTheSignature(t *testing.T) {
 	if files, err := f.svc.RevisionFiles(ctx, alice, own.ID, third.ID); err != nil || len(files) != 2 {
 		t.Fatalf("an untouched revision: %v, %d files", err, len(files))
 	}
-	// Each refusal is on record: the scope, the number and the check.
+	// The refusal is on record once, however often it was made: the
+	// scope, the number and the check.
 	want := fmt.Sprintf("config_scope:%s seq:2 check:signature", tenant.FormatID(own.ID))
-	if got := f.audits(alice, "config.unverified"); len(got) != 2 || got[0] != want || got[1] != want {
-		t.Fatalf("audit records: %q, want two of %q", got, want)
+	if got := f.audits(alice, "config.unverified"); len(got) != 1 || got[0] != want {
+		t.Fatalf("audit records: %q, want one of %q", got, want)
 	}
 }
 
@@ -115,36 +153,22 @@ func TestRevisionFilesNeedTheSignedManifest(t *testing.T) {
 	own, _ := f.scopes(alice)
 	_, second, third := f.three(alice, own.ID, newClient(t))
 
-	// resign puts a changed row in the place of rev, signed by the real
-	// key: what only somebody with the key and the table could do.
-	resign := func(rev Revision) {
-		t.Helper()
-		record, err := rev.Record(KindUser)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.alterRevision(`UPDATE config_revisions SET manifest_hash = $1, policy_version = $2, signature = $3 WHERE id = $4`,
-			record.ManifestHash[:], rev.PolicyVersion, f.signer.Sign(record), rev.ID)
-		for _, stored := range f.revisions(alice, own.ID) {
-			if stored.ID == rev.ID && (stored.ManifestHash != rev.ManifestHash || stored.PolicyVersion != rev.PolicyVersion || !f.svc.Verify(KindUser, stored)) {
-				t.Fatalf("the changed row of revision %d does not verify: the test would stop at the signature", rev.Seq)
-			}
-		}
-	}
-
 	// The third revision's commit, said to hold the manifest of the second.
 	other := third
 	other.ManifestHash = second.ManifestHash
-	resign(other)
+	f.resign(alice, other)
 	f.unverified("the manifest of another revision", f.svc, alice, third, "manifest_hash")
 
 	// The second revision's own manifest, said to be written under rules
 	// that it does not name.
 	rules := second
 	rules.PolicyVersion = second.PolicyVersion + "0"
-	resign(rules)
+	f.resign(alice, rules)
 	f.unverified("a manifest of other rules", f.svc, alice, second, "manifest_format")
 
+	// One record for each: asking again for either adds none.
+	f.unverified("the manifest of another revision, again", f.svc, alice, third, "manifest_hash")
+	f.unverified("a manifest of other rules, again", f.svc, alice, second, "manifest_format")
 	scope := tenant.FormatID(own.ID)
 	want := []string{"config_scope:" + scope + " seq:3 check:manifest_hash", "config_scope:" + scope + " seq:2 check:manifest_format"}
 	if got := f.audits(alice, "config.unverified"); len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
@@ -169,9 +193,10 @@ func TestRevisionFilesOfAMembersOwnScope(t *testing.T) {
 		t.Fatalf("the member: %v, %d files", err, len(files))
 	}
 	elsewhere := f.org(f.user("erin"), "elsewhere")
-	for name, caller := range map[string]tenant.Scope{
+	others := map[string]tenant.Scope{
 		"the owner of the tenant": org, "an admin": carol, "another member": dave, "the owner of another tenant": elsewhere,
-	} {
+	}
+	for name, caller := range others {
 		if files, err := f.svc.RevisionFiles(ctx, caller, own.ID, rev.ID); !errors.Is(err, tenant.ErrNotFound) || files != nil {
 			t.Errorf("%s: err = %v with %d files, want not found", name, err, len(files))
 		}
@@ -179,5 +204,322 @@ func TestRevisionFilesOfAMembersOwnScope(t *testing.T) {
 	// Nobody who was refused is in the audit log for it: nothing was refused by a check.
 	if got := f.audits(org, "config.unverified"); len(got) != 0 {
 		t.Fatalf("audit records: %q", got)
+	}
+
+	// A revision that does not verify is as absent to them as one that
+	// does: they learn nothing of the check, and leave no record of it.
+	forged := append([]byte(nil), rev.Signature...)
+	forged[0] ^= 1
+	f.alterRevision(`UPDATE config_revisions SET signature = $1 WHERE id = $2`, forged, rev.ID)
+	for name, caller := range others {
+		for range 2 {
+			if files, err := f.svc.RevisionFiles(ctx, caller, own.ID, rev.ID); !errors.Is(err, tenant.ErrNotFound) || files != nil {
+				t.Errorf("%s, of a revision that does not verify: err = %v with %d files, want not found", name, err, len(files))
+			}
+		}
+	}
+	for name, s := range map[string]tenant.Scope{"the member's tenant": org, "the other tenant": elsewhere} {
+		if got := f.audits(s, "config.unverified"); len(got) != 0 {
+			t.Fatalf("audit records of %s: %q", name, got)
+		}
+	}
+	// The member is told, and that is the one record.
+	f.unverified("the member", f.svc, bob, rev, "signature")
+	if got := f.audits(org, "config.unverified"); len(got) != 1 {
+		t.Fatalf("audit records after the member asked: %q", got)
+	}
+}
+
+// A refusal is recorded once for a tenant, a scope, a number and a check:
+// whoever reads it again, and however many read it at once, the audit log
+// does not grow. A reader cannot fill it.
+func TestARefusalIsRecordedOnce(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	org := f.org(alice, "team")
+	bob := f.join(org, f.user("bob"), authz.Member)
+	_, shared := f.scopes(org)
+	c := newClient(t)
+	c.revision(basic)
+	first := f.publish(org, shared.ID, c, nil)
+	c.revision(map[string]string{"shared/notes.md": "# Notes\n"})
+	second := f.publish(org, shared.ID, c, &first)
+	for _, rev := range []Revision{first, second} {
+		forged := append([]byte(nil), rev.Signature...)
+		forged[0] ^= 1
+		f.alterRevision(`UPDATE config_revisions SET signature = $1 WHERE id = $2`, forged, rev.ID)
+	}
+	target := func(rev Revision) string {
+		return fmt.Sprintf("config_scope:%s seq:%d check:signature", tenant.FormatID(shared.ID), rev.Seq)
+	}
+
+	// Many at once, the owner and a member who cannot publish there.
+	const readers = 24
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	failed := make(chan string, readers)
+	for i := range readers {
+		caller := org
+		if i%2 == 1 {
+			caller = bob
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			files, err := f.svc.RevisionFiles(ctx, caller, shared.ID, first.ID)
+			if !errors.Is(err, ErrRevisionUnverified) || files != nil {
+				failed <- fmt.Sprintf("err = %v with %d files", err, len(files))
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(failed)
+	for problem := range failed {
+		t.Errorf("a reader at once: %s", problem)
+	}
+	if got := f.audits(org, "config.unverified"); len(got) != 1 || got[0] != target(first) {
+		t.Fatalf("audit records after %d readers at once: %q, want one of %q", readers, got, target(first))
+	}
+
+	// Again and again, by either of them.
+	for range 5 {
+		f.unverified("the member, again", f.svc, bob, first, "signature")
+		f.unverified("the owner, again", f.svc, org, first, "signature")
+	}
+	if got := f.audits(org, "config.unverified"); len(got) != 1 {
+		t.Fatalf("audit records after the same readers asked again: %q", got)
+	}
+
+	// Another revision is another record, and it too is one.
+	for range 3 {
+		f.unverified("the next revision", f.svc, bob, second, "signature")
+	}
+	if got := f.audits(org, "config.unverified"); len(got) != 2 || got[0] != target(first) || got[1] != target(second) {
+		t.Fatalf("audit records: %q, want %q and %q", got, target(first), target(second))
+	}
+	// Nothing of it is in another tenant.
+	if got := f.audits(alice, "config.unverified"); len(got) != 0 {
+		t.Fatalf("audit records of the owner's personal tenant: %q", got)
+	}
+}
+
+// waiting returns how many sessions of the test's database wait for a lock.
+func (f *fixture) waiting() (n int) {
+	f.t.Helper()
+	if err := f.db.Owner.QueryRow(ctx,
+		`SELECT count(*) FROM pg_locks WHERE NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&n); err != nil {
+		f.t.Fatal(err)
+	}
+	return n
+}
+
+// The record of a refusal waits on the database without a place among the
+// packs, which every tenant shares, and it does not wait for long: with the
+// audit log out of reach, a Worker of another tenant is served its pack and
+// each reader is refused within the record's own limit.
+func TestARefusalIsRecordedWithoutAPlaceAmongThePacks(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	own, _ := f.scopes(alice)
+	_, second, third := f.three(alice, own.ID, newClient(t))
+	other := third
+	other.ManifestHash = second.ManifestHash
+	f.resign(alice, other)
+
+	bob := f.user("bob")
+	bobOwn, _ := f.scopes(bob)
+	c := newClient(t)
+	c.revision(basic)
+	bobRev := f.publish(bob, bobOwn.ID, c, nil)
+	worker := f.worker(bob, "laptop")
+	svc, log := f.logged(f.db.App)
+
+	// Nobody reads or writes the audit log until this is over.
+	held, err := f.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Rollback(ctx)
+	if _, err := held.Exec(ctx, `LOCK TABLE audit_log IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+
+	type answer struct {
+		files []ManifestEntry
+		err   error
+		took  time.Duration
+	}
+	began := time.Now()
+	answers := make(chan answer, maxPacks)
+	for range maxPacks {
+		go func() {
+			files, err := svc.RevisionFiles(ctx, alice, own.ID, third.ID)
+			answers <- answer{files, err, time.Since(began)}
+		}()
+	}
+	// All of them are at the record: one waits for the table, the others
+	// for the one. (They are, until the first of them gives up.)
+	for f.waiting() != maxPacks {
+		if time.Since(began) > unverifiedAuditWait*5/6 {
+			t.Fatalf("%d sessions wait for a lock after %v, want %d", f.waiting(), time.Since(began), maxPacks)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if held := len(f.store.packs); held != 0 {
+		t.Errorf("%d places among the packs are held while the refusals wait to be recorded", held)
+	}
+	soon, cancel := context.WithTimeout(ctx, unverifiedAuditWait/3)
+	pack, err := f.svc.WorkerPack(soon, worker, bobOwn.ID, bobRev.GitCommit)
+	cancel()
+	if err != nil || len(pack) == 0 {
+		t.Errorf("the pack of another tenant's Worker meanwhile: %v, %d bytes", err, len(pack))
+	}
+
+	// The table is still out of reach, and each of them has its answer.
+	for range maxPacks {
+		select {
+		case a := <-answers:
+			if !errors.Is(a.err, ErrRevisionUnverified) || !strings.HasSuffix(a.err.Error(), ": manifest_hash") || a.files != nil {
+				t.Errorf("a reader: err = %v with %d files", a.err, len(a.files))
+			}
+			if a.took < unverifiedAuditWait {
+				t.Errorf("a reader was answered after %v: the record was not waited for", a.took)
+			}
+		case <-time.After(unverifiedAuditWait + 10*time.Second):
+			t.Fatalf("a reader has no answer %v after asking: the record has no limit of its own", time.Since(began))
+		}
+	}
+	if n := strings.Count(log.String(), `msg="a revision that does not verify was not audited"`); n != maxPacks {
+		t.Errorf("%d refusals logged as not audited, want %d:\n%s", n, maxPacks, log)
+	}
+	if n := strings.Count(log.String(), "check=manifest_hash reason=timeout"); n != maxPacks {
+		t.Errorf("%d of them logged with the check and the reason, want %d:\n%s", n, maxPacks, log)
+	}
+
+	// Nothing was recorded, and the next refusal is.
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.audits(alice, "config.unverified"); len(got) != 0 {
+		t.Fatalf("audit records of what could not be recorded: %q", got)
+	}
+	f.unverified("once the audit log is back", svc, alice, third, "manifest_hash")
+	if got := f.audits(alice, "config.unverified"); len(got) != 1 {
+		t.Fatalf("audit records once the audit log is back: %q", got)
+	}
+}
+
+// failingAudit is a database whose transactions cannot be begun from the
+// n-th on.
+type failingAudit struct {
+	tenant.Beginner
+	mu    sync.Mutex
+	after int
+	err   error
+}
+
+func (d *failingAudit) Begin(ctx context.Context) (pgx.Tx, error) {
+	d.mu.Lock()
+	d.after--
+	fail := d.after < 0
+	d.mu.Unlock()
+	if fail {
+		return nil, d.err
+	}
+	return d.Beginner.Begin(ctx)
+}
+
+// A refusal that cannot be recorded is a refusal still: no file list is
+// given. The log says that it was not recorded and what kind of failure it
+// was, and nothing of what the failure's text holds.
+func TestARefusalThatIsNotRecordedIsARefusal(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	own, _ := f.scopes(alice)
+	_, second, third := f.three(alice, own.ID, newClient(t))
+	forged := append([]byte(nil), second.Signature...)
+	forged[0] ^= 1
+	f.alterRevision(`UPDATE config_revisions SET signature = $1 WHERE id = $2`, forged, second.ID)
+	other := third
+	other.ManifestHash = second.ManifestHash
+	f.resign(alice, other)
+
+	const path, content = "/srv/aeos/config/claude/settings.json", "theme-is-a-secret"
+	for _, tc := range []struct {
+		name   string
+		err    error
+		reason string
+	}{
+		{"an error of any kind", fmt.Errorf("open %s: %s", path, content), "other"},
+		{"an error of the database", fmt.Errorf("tenant: audit: %w", &pgconn.PgError{Code: "42501", Message: content, Detail: path, Where: path}), "sqlstate_42501"},
+		{"an error of the database with a code that is none", &pgconn.PgError{Code: path, Message: content}, "other"},
+		{"the limit of time", fmt.Errorf("%s: %w", path, context.DeadlineExceeded), "timeout"},
+	} {
+		for _, refused := range []struct {
+			rev   Revision
+			check string
+		}{{second, "signature"}, {third, "manifest_hash"}} {
+			// The first transaction reads the revision; the record is the second.
+			svc, log := f.logged(&failingAudit{Beginner: f.db.App, after: 1, err: tc.err})
+			f.unverified(tc.name, svc, alice, refused.rev, refused.check)
+			want := fmt.Sprintf(`level=ERROR msg="a revision that does not verify was not audited" scope=%s seq=%d check=%s reason=%s`,
+				tenant.FormatID(own.ID), refused.rev.Seq, refused.check, tc.reason)
+			if got := log.String(); !strings.Contains(got, want+"\n") || strings.Contains(got, path) || strings.Contains(got, content) || strings.Count(got, "\n") != 1 {
+				t.Errorf("%s, %s: the log is\n%swant one line ending in\n%s", tc.name, refused.check, got, want)
+			}
+		}
+	}
+	if got := f.audits(alice, "config.unverified"); len(got) != 0 {
+		t.Fatalf("audit records: %q", got)
+	}
+	// The same revisions with a database that works: recorded.
+	f.unverified("a database that works", f.svc, alice, second, "signature")
+	f.unverified("a database that works", f.svc, alice, third, "manifest_hash")
+	if got := f.audits(alice, "config.unverified"); len(got) != 2 {
+		t.Fatalf("audit records with a database that works: %q", got)
+	}
+}
+
+// leaving is a database whose reader stops waiting as the n-th
+// transaction begins.
+type leaving struct {
+	tenant.Beginner
+	after int
+	leave context.CancelFunc
+}
+
+func (d *leaving) Begin(ctx context.Context) (pgx.Tx, error) {
+	if d.after--; d.after < 0 {
+		d.leave()
+	}
+	return d.Beginner.Begin(ctx)
+}
+
+// The record is of the revision, not of the reader's patience: a reader who
+// is gone by the time it is written does not undo it.
+func TestARefusalIsRecordedThoughTheReaderLeft(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	own, _ := f.scopes(alice)
+	_, second, _ := f.three(alice, own.ID, newClient(t))
+	forged := append([]byte(nil), second.Signature...)
+	forged[0] ^= 1
+	f.alterRevision(`UPDATE config_revisions SET signature = $1 WHERE id = $2`, forged, second.ID)
+
+	reader, leave := context.WithCancel(ctx)
+	defer leave()
+	// The first transaction reads the revision; the record is the second.
+	svc, log := f.logged(&leaving{Beginner: f.db.App, after: 1, leave: leave})
+	files, err := svc.RevisionFiles(reader, alice, own.ID, second.ID)
+	if !errors.Is(err, ErrRevisionUnverified) || files != nil {
+		t.Fatalf("err = %v with %d files", err, len(files))
+	}
+	if reader.Err() == nil {
+		t.Fatal("the reader did not leave: the test did not reach the record")
+	}
+	if got := f.audits(alice, "config.unverified"); len(got) != 1 || log.Len() != 0 {
+		t.Fatalf("audit records: %q, and the log:\n%s", got, log)
 	}
 }

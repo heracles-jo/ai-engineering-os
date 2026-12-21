@@ -1776,7 +1776,7 @@
       "get": {
         "operationId": "listRevisionFiles",
         "summary": "List paths and hashes of one published revision",
-        "description": "Returns only paths and SHA-256 values from the signed manifest. The scope must be readable in the active tenant. An inaccessible scope or a revision outside that scope returns 404. A revision whose signature or manifest does not verify is not listed: 503 `revision_unverified` with `retryable` false, and the refusal is put on the audit record. Any other 503 is `unavailable` and may be retried.",
+        "description": "Returns only paths and SHA-256 values from the signed manifest. The scope must be readable in the active tenant. An inaccessible scope or a revision outside that scope returns 404. A revision whose signature or manifest does not verify is not listed: 503 `revision_unverified` with `retryable` false. The server tries to put the refusal on the audit record, once for a scope, revision number and check; if it cannot, it logs that, and the answer is the same. Any other 503 is `unavailable` and may be retried.",
         "tags": [
           "config"
         ],
