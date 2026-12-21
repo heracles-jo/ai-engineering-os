@@ -575,3 +575,66 @@ func TestEveryRecordThatIsWrittenJoinsTheChain(t *testing.T) {
 		t.Fatalf("the chain after five records: %+v %v", cp, err)
 	}
 }
+
+// during is a transaction that tells before each query it sends, so that a
+// test can put something of its own between two reads of a verification.
+type during struct {
+	pgx.Tx
+	before func(sql string)
+}
+
+func (d during) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := d.Tx.Begin(ctx)
+	return during{tx, d.before}, err
+}
+
+func (d during) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	d.before(sql)
+	return d.Tx.Query(ctx, sql, args...)
+}
+
+type watched struct {
+	db     tenant.Beginner
+	before func(sql string)
+}
+
+func (w watched) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := w.db.Begin(ctx)
+	return during{tx, w.before}, err
+}
+
+// The runbook says the chain may be verified while the server writes
+// (docs/runbooks/RECOVERY.md), and the exit status 3 means "changed". So a
+// record that is written while a verification reads must not look like a
+// change: everything is read in one snapshot (ADR-024, 감사 3). Here a record
+// is committed after the head was read and before the records are, and
+// another before the lines of the export are read.
+func TestVerificationReadsOneSnapshot(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.New(t)
+	alice := seeded(t, db, "alice", 3)
+	queries := 0
+	owner := watched{db.Owner, func(sql string) {
+		if strings.Contains(sql, "audit_links") {
+			queries++
+			appendRecords(t, db, alice, 1)
+		}
+	}}
+	var out bytes.Buffer
+	cp, err := Export(ctx, owner, alice.TenantID, &out)
+	if err != nil {
+		t.Fatalf("a record written during the verification was taken for a change: %v", err)
+	}
+	// One read to verify, one to export: a record went in before each.
+	if queries != 2 {
+		t.Fatalf("%d reads of the links were watched; the test puts a record before each of two", queries)
+	}
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	if cp.Count != 4 || len(lines) != 5 || !covers(t, out.Bytes(), cp) {
+		t.Fatalf("the export is not of the chain as it was when the verification began: %+v, %d lines", cp, len(lines))
+	}
+	// Both records are there afterwards, and the chain with them verifies.
+	if after, err := Export(ctx, db.Owner, alice.TenantID, nil); err != nil || after.Count != 6 {
+		t.Fatalf("afterwards: %+v %v", after, err)
+	}
+}

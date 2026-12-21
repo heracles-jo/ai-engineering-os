@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -11,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -101,28 +105,111 @@ func TestWithCode(t *testing.T) {
 	}
 }
 
+// once answers with an allowed code the first time it is asked and with
+// its text after that.
+type once struct{ asked *int }
+
+func (e once) Error() string { return private }
+func (e once) LogCode() string {
+	*e.asked++
+	if *e.asked == 1 {
+		return CodeGitFailed
+	}
+	return private
+}
+
+// What Class checked is what it returns: the code is asked for once.
+func TestClassAsksForTheCodeOnce(t *testing.T) {
+	asked := 0
+	if got := Class(once{&asked}); got != CodeGitFailed || asked != 1 {
+		t.Fatalf("Class asked %d times and says %q", asked, got)
+	}
+}
+
 // docs/runbooks/RECOVERY.md tells the operator what each class means. A
 // class the runbook does not name is one the operator cannot act on.
+//
+// The classes are read from class.go (every string constant of the file),
+// not listed here again, and are held against the first column of the
+// table under "log의 오류 분류": a class without a row fails, and so does a
+// row without a class. What the rows say of each class is not checked.
 func TestTheRunbookNamesEveryClass(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "class.go", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classes := map[string]bool{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		decl, ok := n.(*ast.GenDecl)
+		if !ok || decl.Tok != token.CONST {
+			return true
+		}
+		for _, spec := range decl.Specs {
+			for _, value := range spec.(*ast.ValueSpec).Values {
+				lit, ok := value.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					t.Fatalf("%s: a constant of class.go is not a plain string", fset.Position(value.Pos()))
+				}
+				class, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				classes[class] = true
+			}
+		}
+		return false
+	})
+	// The two that carry a checked value are written with what follows.
+	for short, long := range map[string]string{classDB: classDB + ".<SQLSTATE>", classRPC: classRPC + ".<code>"} {
+		if !classes[short] {
+			t.Fatalf("class.go has no class %q", short)
+		}
+		delete(classes, short)
+		classes[long] = true
+	}
+	for code := range named {
+		if !classes[code] {
+			t.Errorf("the named cause %q is not a constant of class.go", code)
+		}
+	}
+	if len(classes) != len(named)+12 {
+		t.Errorf("class.go has %d classes: %d named causes and 12 by the kind of the error are expected", len(classes), len(named))
+	}
+
 	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "runbooks", "RECOVERY.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	runbook := string(raw)
-	classes := []string{
-		classCancelled, classTimeout, classEOF, classDB + ".<SQLSTATE>", classRPC + ".<code>", classFSPermission,
-		classFSNotFound, classFSNoSpace, classFSReadOnly, classFSOther, classNet, classInternal,
+	_, section, found := strings.Cut(string(raw), "\n## log의 오류 분류")
+	if !found {
+		t.Fatal("the runbook has no section on the classes")
 	}
-	for code := range named {
-		classes = append(classes, code)
+	section, _, _ = strings.Cut(section, "\n## ")
+	if !strings.Contains(section, "`errorClass`") {
+		t.Error("the runbook does not say where a class is found")
 	}
-	for _, class := range classes {
-		if !strings.Contains(runbook, "`"+class+"`") {
-			t.Errorf("the runbook does not name the class `%s`", class)
+	rows := map[string]bool{}
+	for _, line := range strings.Split(section, "\n") {
+		cells := strings.Split(line, "|")
+		if len(cells) < 4 || !strings.HasPrefix(line, "| `") {
+			continue
+		}
+		class := strings.Trim(strings.TrimSpace(cells[1]), "`")
+		if rows[class] {
+			t.Errorf("the runbook's table has two rows for `%s`", class)
+		}
+		rows[class] = true
+	}
+	for class := range classes {
+		if !rows[class] {
+			t.Errorf("the runbook's table has no row for the class `%s`", class)
 		}
 	}
-	if !strings.Contains(runbook, "errorClass") {
-		t.Error("the runbook does not say where a class is found")
+	for class := range rows {
+		if class != "errorClass" && !classes[class] {
+			t.Errorf("the runbook's table has a row for `%s`, which is not a class", class)
+		}
 	}
 }
 

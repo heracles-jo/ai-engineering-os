@@ -187,6 +187,11 @@ func (r enrollResponse) check(public *ecdsa.PublicKey, now time.Time) error {
 	if r.Worker.ID == "" || r.Worker.TenantID == "" {
 		return errors.New("worker: the server's answer names no worker")
 	}
+	// Checked before anything of the answer is kept. The values are not
+	// quoted: they are what is being refused.
+	if !idPattern.MatchString(r.Worker.ID) || !idPattern.MatchString(r.Worker.TenantID) {
+		return errors.New("worker: the server's answer names a worker or a tenant by something that is not an id")
+	}
 	cert, err := parseCertificate([]byte(r.Certificate))
 	if err != nil {
 		return err

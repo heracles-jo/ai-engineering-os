@@ -55,6 +55,12 @@ type State struct {
 
 var pinPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
+// idPattern is the one form in which the Control Plane writes the id of a
+// tenant or a Worker (tenant.FormatID). The Worker keeps nothing else as
+// one: the Worker id goes on every line of its log, and what the server
+// answered is not the Worker's to trust (ADR-024).
+var idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
 // NormalizePin accepts a fingerprint as the Control Plane prints it, with
 // or without the "sha256:" prefix, in either case, with or without the
 // colons openssl puts between bytes, and returns it as "sha256:<hex>".
@@ -86,6 +92,8 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a malformed server fingerprint", stateFile)
 	case s.TenantID == "" || s.WorkerID == "" || s.KeyID == "":
 		return fmt.Errorf("worker: %s is incomplete", stateFile)
+	case !idPattern.MatchString(s.TenantID) || !idPattern.MatchString(s.WorkerID):
+		return fmt.Errorf("worker: %s holds a tenant or a worker id that is not an id", stateFile)
 	case s.KeyStorage != StorageOS && s.KeyStorage != StorageFile:
 		return fmt.Errorf("worker: %s names an unknown key storage", stateFile)
 	}

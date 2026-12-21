@@ -165,6 +165,9 @@ type Syncer struct {
 	git  gitexec.Git
 	log  *slog.Logger
 	sent map[string]Report
+	// cause is, by scope, the class of the failure that was last logged.
+	// The report does not carry it, so sent does not tell when it changes.
+	cause map[string]string
 	// seen is, by scope, the changes of the directory at the last look.
 	// They are published when the next look finds the same (ADR-016,
 	// decision 4).
@@ -237,7 +240,7 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, cause: map[string]string{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -566,7 +569,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 }
 
 // fail makes report say that head was not applied, and why. It is logged
-// once, not at every look for as long as it lasts.
+// once, not at every look for as long as it lasts, and again when the
+// cause becomes another: the runbook reads the cause from this line.
 func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
 	rule, cause := ruleOf(err), ""
 	if rule == "" {
@@ -575,9 +579,10 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
 	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
-	if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule {
+	if last, ok := s.sent[scopeID]; ok && last.Failed && last.FailedRevisionID == head.ID && last.Reason == rule && s.cause[scopeID] == cause {
 		return
 	}
+	s.cause[scopeID] = cause
 	if cause != "" {
 		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "errorClass", cause)
 	} else {

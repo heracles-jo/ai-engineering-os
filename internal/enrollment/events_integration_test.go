@@ -293,7 +293,7 @@ func TestASessionIsNotOpenedAcrossARevocation(t *testing.T) {
 	if err := <-revoked; err != nil {
 		t.Fatalf("the revocation: %v", err)
 	}
-	if err := <-opened; !errors.Is(err, ErrCertificateRejected) || RejectionReason(err) != "revoked while the session was being opened" {
+	if err := <-opened; !errors.Is(err, ErrCertificateRejected) || RejectionReason(err) != string(reasonRevokedMeantime) {
 		t.Fatalf("a session opened across a revocation: %v, want ErrCertificateRejected with its reason", err)
 	}
 

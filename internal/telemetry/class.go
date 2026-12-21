@@ -22,6 +22,9 @@ const (
 	CodeHeadMissing = "store.head_missing"
 	// A revision of a rollback names a commit the repository does not hold.
 	CodeCommitMissing = "store.commit_missing"
+	// Whether the repository holds a commit could not be found out: git
+	// failed, or the objects cannot be read. Nothing is known of the commit.
+	CodeStoreUnreadable = "store.unreadable"
 	// The secret scan did not end within its time.
 	CodeScanTimeout = "scan.timeout"
 	// The secret scan could not be done for another reason.
@@ -47,7 +50,7 @@ const (
 )
 
 var named = map[string]bool{
-	CodeHeadMissing: true, CodeCommitMissing: true, CodeScanTimeout: true, CodeScanFailed: true, CodeGitFailed: true,
+	CodeHeadMissing: true, CodeCommitMissing: true, CodeStoreUnreadable: true, CodeScanTimeout: true, CodeScanFailed: true, CodeGitFailed: true,
 }
 
 type coded struct {
@@ -74,8 +77,11 @@ func WithCode(err error, code string) error {
 // a gRPC code are taken only in their fixed form.
 func Class(err error) string {
 	var cause interface{ LogCode() string }
-	if errors.As(err, &cause) && named[cause.LogCode()] {
-		return cause.LogCode()
+	if errors.As(err, &cause) {
+		// Asked once: what was checked is what is returned.
+		if code := cause.LogCode(); named[code] {
+			return code
+		}
 	}
 	var db interface{ SQLState() string }
 	var rpc interface{ GRPCStatus() *status.Status }

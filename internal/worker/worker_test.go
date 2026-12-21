@@ -180,6 +180,16 @@ func TestEnrollChecksTheServerFirst(t *testing.T) {
 
 // A refusal, or an answer that is not what was asked for, leaves nothing
 // behind.
+// What a server might put where an id belongs: a path, a credential.
+const notAnID = "/srv/private-fixture"
+
+func notNamedByAnID(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), "not an id") || strings.Contains(err.Error(), "private-fixture") {
+		t.Fatalf("Enroll: %v", err)
+	}
+}
+
 func TestEnrollRefusedOrAnsweredWrongly(t *testing.T) {
 	elsewhere := startPlane(t)
 	for name, tt := range map[string]struct {
@@ -214,6 +224,12 @@ func TestEnrollRefusedOrAnsweredWrongly(t *testing.T) {
 				t.Fatalf("Enroll: %v", err)
 			}
 		}},
+		// The Worker id goes on every line of the Worker's log, and the
+		// tenant id into its requests: neither is kept unless it is an id.
+		"a worker that is named by no id": {func(p *plane) { p.answerWorker = notAnID }, notNamedByAnID},
+		"a tenant that is named by no id": {func(p *plane) { p.answerTenant = notAnID }, notNamedByAnID},
+		"a worker id in another form":     {func(p *plane) { p.answerWorker = strings.ToUpper(tenant.FormatID(testWorker)) }, notNamedByAnID},
+		"a worker id with more after it":  {func(p *plane) { p.answerWorker = tenant.FormatID(testWorker) + "\n" + notAnID }, notNamedByAnID},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startPlane(t)
@@ -862,7 +878,7 @@ func TestState(t *testing.T) {
 		}
 	}
 
-	valid := State{Version: 1, Server: "cp.example:8443", ServerPin: "sha256:" + hex64, TenantID: "t", WorkerID: "w", Name: "n", KeyStorage: StorageFile, KeyID: strings.Repeat("0", 32)}
+	valid := State{Version: 1, Server: "cp.example:8443", ServerPin: "sha256:" + hex64, TenantID: tenant.FormatID(testTenant), WorkerID: tenant.FormatID(testWorker), Name: "n", KeyStorage: StorageFile, KeyID: strings.Repeat("0", 32)}
 	if err := valid.validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -874,13 +890,16 @@ func TestState(t *testing.T) {
 		return dir
 	}
 	for name, change := range map[string]func(*State){
-		"another version":    func(s *State) { s.Version = 2 },
-		"no server":          func(s *State) { s.Server = "" },
-		"a malformed pin":    func(s *State) { s.ServerPin = "sha256:12" },
-		"no tenant":          func(s *State) { s.TenantID = "" },
-		"no worker":          func(s *State) { s.WorkerID = "" },
-		"no key id":          func(s *State) { s.KeyID = "" },
-		"an unknown storage": func(s *State) { s.KeyStorage = "cloud" },
+		"another version":      func(s *State) { s.Version = 2 },
+		"no server":            func(s *State) { s.Server = "" },
+		"a malformed pin":      func(s *State) { s.ServerPin = "sha256:12" },
+		"no tenant":            func(s *State) { s.TenantID = "" },
+		"no worker":            func(s *State) { s.WorkerID = "" },
+		"a tenant by no id":    func(s *State) { s.TenantID = notAnID },
+		"a worker by no id":    func(s *State) { s.WorkerID = notAnID },
+		"a worker id and more": func(s *State) { s.WorkerID += " " + notAnID },
+		"no key id":            func(s *State) { s.KeyID = "" },
+		"an unknown storage":   func(s *State) { s.KeyStorage = "cloud" },
 	} {
 		s := valid
 		change(&s)

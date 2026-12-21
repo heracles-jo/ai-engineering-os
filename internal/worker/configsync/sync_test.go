@@ -5,11 +5,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -730,13 +733,38 @@ func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	var logs bytes.Buffer
 	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
-	e.plane.fetchErr = status.Error(codes.NotFound, "private-fixture")
 	// Neither the report nor the log should include the upstream message.
 	// The log says what kind of failure it was: docs/runbooks/RECOVERY.md
-	// sends the operator to this line for the cause of apply.failed.
-	e.mustOnce()
-	if out := logs.String(); strings.Contains(out, "private-fixture") || !strings.Contains(out, `"msg":"a revision was not applied"`) || !strings.Contains(out, `"errorClass":"rpc.NotFound"`) {
-		t.Fatalf("expected the class of the failure and nothing of its text:\n%s", out)
+	// sends the operator to this line for the cause of apply.failed. It is
+	// written once for as long as the cause is the same, and again when
+	// the cause is another: the last line is the cause there is now.
+	const said = "private-fixture"
+	notApplied := func() []string {
+		var lines []string
+		for _, line := range strings.Split(logs.String(), "\n") {
+			if strings.Contains(line, `"msg":"a revision was not applied"`) {
+				lines = append(lines, line)
+			}
+		}
+		return lines
+	}
+	for i, look := range []struct {
+		err   error
+		class string
+		lines int
+	}{
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 1},
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 1}, // the same cause: not again
+		{errors.New(said), "internal", 2},
+		{&fs.PathError{Op: "write", Path: "/" + said, Err: syscall.ENOSPC}, "fs.no_space", 3},
+		{status.Error(codes.NotFound, said), "rpc.NotFound", 4}, // a cause that was there before
+	} {
+		e.plane.fetchErr = look.err
+		e.mustOnce()
+		lines := notApplied()
+		if len(lines) != look.lines || !strings.Contains(lines[len(lines)-1], `"errorClass":"`+look.class+`"`) || strings.Contains(logs.String(), said) {
+			t.Fatalf("look %d: expected %d lines, the last of the class %s, and nothing of the error's text:\n%s", i+1, look.lines, look.class, logs.String())
+		}
 	}
 	e.wantReport(e.personal, Report{Failed: true, FailedRevisionID: head.ID, Reason: "apply.failed"})
 	if l := e.ledger(e.personal); l.Refused != nil {
@@ -892,4 +920,68 @@ func TestRunStopsWithItsContext(t *testing.T) {
 	cancel()
 	<-done
 	e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+}
+
+// docs/runbooks/RECOVERY.md, "DB는 복원했는데 저장소가 더 옛것이다": a commit
+// the Control Plane lost is taken out of the repository of a Worker that
+// applied it. That repository holds the revision's commit and what it
+// holds, without its parents and without a branch, so the commands must
+// not walk: `git bundle create` cannot do it (the review's M-5). The
+// runbook's own commands are run here on what a Worker really keeps.
+func TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays(t *testing.T) {
+	e := newEnv(t)
+	first := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.mustOnce()
+	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n", "d/more.md": "more\n"})
+	e.mustOnce()
+	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
+	workers := filepath.Join(e.stateDir, ledgerDir, e.personal.ID, repoDir)
+
+	git := func(dir string, args ...string) (string, error) {
+		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	// What the Worker keeps: the head, built on a commit it does not keep.
+	if kind, err := git(workers, "cat-file", "-t", head.GitCommit); err != nil || kind != "commit" {
+		t.Fatalf("the Worker's repository does not hold the revision it applied: %s %v", kind, err)
+	}
+	if text, err := git(workers, "cat-file", "commit", head.GitCommit); err != nil || !strings.Contains(text, "parent "+first.GitCommit) {
+		t.Fatalf("the head is not built on the first revision: %s %v", text, err)
+	}
+	if _, err := git(workers, "cat-file", "-e", first.GitCommit); err == nil {
+		t.Fatal("the Worker's repository holds the commit the head was built on: this test is of one that does not")
+	}
+	// What the runbook said before does not work there: neither by the
+	// commit's id nor by a name given to it.
+	bundle := filepath.Join(t.TempDir(), "x.bundle")
+	if out, err := git(workers, "bundle", "create", bundle, head.GitCommit); err == nil {
+		t.Fatalf("git bundle took a commit by its id: %s", out)
+	}
+	if _, err := git(workers, "update-ref", "refs/heads/recovery", head.GitCommit); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := git(workers, "bundle", "create", bundle, "refs/heads/recovery"); err == nil {
+		t.Fatalf("git bundle made a bundle of a commit whose parent is not there: %s", out)
+	}
+	if _, err := git(workers, "update-ref", "-d", "refs/heads/recovery"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The repository of a Control Plane that was restored to before the
+	// head: it holds nothing of it.
+	planes := filepath.Join(t.TempDir(), "scope.git")
+	if out, err := git(t.TempDir(), "init", "--bare", "--quiet", planes); err != nil {
+		t.Fatalf("%s %v", out, err)
+	}
+	got := spectest.Recover(t, workers, planes, head.GitCommit)
+	want := e.plane.author.Git(nil, "rev-list", "--objects", "--no-walk", head.GitCommit)
+	if got != want || !strings.Contains(got, "d/more.md") {
+		t.Fatalf("what was put into the Control Plane's repository:\n%s\nwhat the revision holds:\n%s", got, want)
+	}
+	// The files are the revision's, byte for byte.
+	if content, err := git(planes, "cat-file", "blob", head.GitCommit+":notes.md"); err != nil || content != "v2" {
+		t.Fatalf("notes.md of the revision: %q %v", content, err)
+	}
 }

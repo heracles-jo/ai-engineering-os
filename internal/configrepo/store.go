@@ -21,8 +21,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -474,16 +476,84 @@ const incomingPrefix = "incoming-"
 
 // isCommit reports whether id names a commit object in v: the object
 // itself, not a tag that leads to one.
+//
+// "No" is an answer only when it was found out: git ran, ended well, said
+// the object is missing and complained of nothing, and every pack can be
+// opened by this process. git ends well and answers "missing" for an
+// object whose file it may not open and for one in a pack it found damaged
+// (it says so on its standard error only), and for one in a pack it may
+// not open (it says nothing). None of these is "no", and a git that failed
+// is not either. They are errors with a cause of their own for the log
+// (telemetry.CodeStoreUnreadable), so that a repository that cannot be
+// read is not taken for one that lost a commit (ADR-024).
 func (s *Store) isCommit(ctx context.Context, v view, id string) (bool, error) {
-	out, err := s.git.run(ctx, v, nil, "cat-file", "-t", id)
+	if !fullObjectID.MatchString(id) {
+		return false, nil
+	}
+	// A scope without a repository holds nothing, and that is known: the
+	// directory above it was read and has no such entry. (A directory that
+	// cannot be looked into is another error, and git fails on it below.)
+	if _, err := os.Lstat(v.gitDir); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	// --batch-check ends well whether the object is there or not, and
+	// says which. The id is a whole object id: nothing in it is read as a
+	// revision or as a second line.
+	out, complained, err := s.git.exec.RunHeeding(ctx, v.of(), strings.NewReader(id+"\n"), "cat-file", "--batch-check=%(objecttype)")
 	var failed *gitError
 	switch {
 	case errors.As(err, &failed):
-		return false, nil
+		return false, telemetry.WithCode(err, telemetry.CodeStoreUnreadable)
 	case err != nil:
 		return false, err
 	}
-	return strings.TrimSpace(string(out)) == "commit", nil
+	switch answer := strings.TrimSpace(string(out)); answer {
+	case "commit":
+		return true, nil
+	case id + " missing":
+		if complained {
+			return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: git found something wrong with the repository", id), telemetry.CodeStoreUnreadable)
+		}
+		if err := readable(v); err != nil {
+			return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: %w", id, err), telemetry.CodeStoreUnreadable)
+		}
+		return false, nil
+	default: // another kind of object
+		return false, nil
+	}
+}
+
+var fullObjectID = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// readable reports whether this process can open every pack of v and its
+// index. git says nothing of one it may not open and answers as if the
+// pack were not there. (Of a loose object's file, or a directory, that it
+// may not open git complains, and isCommit heeds that.)
+func readable(v view) error {
+	dirs := []string{filepath.Join(v.gitDir, "objects")}
+	if v.quarantine != "" {
+		dirs = append(dirs, v.quarantine)
+	}
+	for _, dir := range dirs {
+		packs, err := os.ReadDir(filepath.Join(dir, "pack"))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, e := range packs {
+			if name := e.Name(); !strings.HasSuffix(name, ".pack") && !strings.HasSuffix(name, ".idx") {
+				continue
+			}
+			f, err := os.Open(filepath.Join(dir, "pack", e.Name()))
+			if err != nil {
+				return err
+			}
+			_ = f.Close()
+		}
+	}
+	return nil
 }
 
 // keepWhatTheCommitAdds replaces what the bundle brought with the objects

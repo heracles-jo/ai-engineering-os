@@ -60,15 +60,33 @@ var (
 
 func invalid(field, reason string) error { return &tenant.InputError{Field: field, Reason: reason} }
 
-// rejection is a refusal of a certificate. Only this package makes one, and
-// only with a sentence written here: nothing of the certificate, the
-// registry or a database error is in it.
-type rejection struct{ reason string }
+// reason is why a certificate was refused: one of the sentences below and
+// nothing else. It is a type of its own so that a refusal is not made of
+// what a certificate, the registry or a database error said: a string that
+// is put together at run time is not a reason, and reject does not take it.
+// A test reads the calls of reject and holds that each names one of these
+// (TestARefusalIsOneOfTheFixedSentences).
+type reason string
 
-func (r *rejection) Error() string { return ErrCertificateRejected.Error() + ": " + r.reason }
+const (
+	reasonNone            reason = "no certificate"
+	reasonUntrusted       reason = "it does not chain to a trusted CA, is not a client certificate or is not valid now"
+	reasonNoWorker        reason = "it names no worker"
+	reasonUnknown         reason = "it is not in the registry"
+	reasonRevoked         reason = "it is revoked"
+	reasonExpired         reason = "it has expired"
+	reasonMisnamed        reason = "its name does not match the registry"
+	reasonOwnerGone       reason = "its owner is no longer an active member of an active tenant"
+	reasonRevokedMeantime reason = "revoked while the session was being opened"
+)
+
+// rejection is a refusal of a certificate. Only this package makes one.
+type rejection struct{ reason reason }
+
+func (r *rejection) Error() string { return ErrCertificateRejected.Error() + ": " + string(r.reason) }
 func (r *rejection) Unwrap() error { return ErrCertificateRejected }
 
-func reject(reason string) error { return &rejection{reason} }
+func reject(why reason) error { return &rejection{why} }
 
 // RejectionReason is why this package refused a certificate, for the
 // server's log: one of its fixed sentences, or "" when err is not a refusal
@@ -76,7 +94,7 @@ func reject(reason string) error { return &rejection{reason} }
 func RejectionReason(err error) string {
 	var r *rejection
 	if errors.As(err, &r) {
-		return r.reason
+		return string(r.reason)
 	}
 	return ""
 }
@@ -481,18 +499,18 @@ func (s *Service) Revoke(ctx context.Context, scope tenant.Scope, m tenant.Mutat
 // could not be made; the caller refuses the connection then too.
 func (s *Service) VerifyPeer(ctx context.Context, cert *x509.Certificate) (Peer, error) {
 	if cert == nil {
-		return Peer{}, reject("no certificate")
+		return Peer{}, reject(reasonNone)
 	}
 	if _, err := cert.Verify(x509.VerifyOptions{
 		Roots:       s.ca.Pool(),
 		CurrentTime: s.now(),
 		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}); err != nil {
-		return Peer{}, reject("it does not chain to a trusted CA, is not a client certificate or is not valid now")
+		return Peer{}, reject(reasonUntrusted)
 	}
 	id, ok := identityOf(cert)
 	if !ok {
-		return Peer{}, reject("it names no worker")
+		return Peer{}, reject(reasonNoWorker)
 	}
 	peer := Peer{Identity: id, Fingerprint: sha256.Sum256(cert.Raw), NotAfter: cert.NotAfter}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -509,23 +527,23 @@ func (s *Service) VerifyPeer(ctx context.Context, cert *x509.Certificate) (Peer,
 			 WHERE c.fingerprint = $1`, peer.Fingerprint[:]).
 			Scan(&recorded.TenantID, &recorded.WorkerID, &revoked, &live, &peer.OwnerUserID, &status, &peer.EnrollmentTrace)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return reject("it is not in the registry")
+			return reject(reasonUnknown)
 		}
 		if err != nil {
 			return fmt.Errorf("enrollment: read registry: %w", err)
 		}
 		switch {
 		case revoked || status != StatusActive:
-			return reject("it is revoked")
+			return reject(reasonRevoked)
 		case !live:
-			return reject("it has expired")
+			return reject(reasonExpired)
 		case recorded != id:
-			return reject("its name does not match the registry")
+			return reject(reasonMisnamed)
 		}
 		scope := tenant.Scope{TenantID: recorded.TenantID, UserID: peer.OwnerUserID}
 		return tenant.InScope(ctx, tx, scope, func(tx pgx.Tx) error {
 			if err := activeMember(ctx, tx, scope); errors.Is(err, ErrInvalidCode) {
-				return reject("its owner is no longer an active member of an active tenant")
+				return reject(reasonOwnerGone)
 			} else if err != nil {
 				return err
 			}

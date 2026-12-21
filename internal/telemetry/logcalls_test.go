@@ -1,153 +1,234 @@
 package telemetry
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"go/ast"
+	"go/importer"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"go/types"
+	"io"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 )
 
 // ADR-024, limit 7: what keeps the text of an error out of the log is the
-// way each call is written, and nothing at run time. This reads the calls.
-// In the program's own code a call on a logger has no error and no error's
-// text among its arguments, other than inside a function that answers with
-// a fixed word.
+// way each call is written, and nothing at run time. This reads the calls,
+// with their types (go/types over what `go list -export` built).
 //
-// It reads names, not types: an error held in a variable of another name,
-// or text copied out of an error before the call, passes.
-var (
-	logMethods = map[string]bool{
-		"Debug": true, "Info": true, "Warn": true, "Error": true, "Log": true, "LogAttrs": true, "With": true,
-		"DebugContext": true, "InfoContext": true, "WarnContext": true, "ErrorContext": true,
-	}
-	loggerName = regexp.MustCompile(`(?i)^(s?log|logger)$`)
-	errorName  = regexp.MustCompile(`^(err|\w*Err)$`)
-	// These take an error and answer with a class (Class), a gRPC code
-	// (status.Code) or a fixed sentence (describe in worker,
-	// certificateReason in gateway).
-	fixedWords = map[string]bool{"telemetry.Class": true, "Class": true, "status.Code": true, "describe": true, "certificateReason": true}
-)
+// In the program's own code (cmd, internal; not the tests) no call into
+// log/slog or the standard log package has, anywhere among its arguments,
+// a value that is an error: not the error itself, and so not err.Error()
+// either, whatever the variable or the logger is called. The one way an
+// error goes in is through a function that answers with a fixed word, named
+// below by its package and name.
+//
+// What this does not see: text that was taken out of an error before the
+// call (text := err.Error(), and then text), a value that is no error (what
+// a request, a file or another program said), and output that is not a log
+// call (fmt to standard error, what cobra prints of a command's error).
+const module = "github.com/heracles-jo/ai-engineering-os"
 
-func isLogger(e ast.Expr) bool {
-	switch x := e.(type) {
-	case *ast.Ident:
-		return loggerName.MatchString(x.Name)
-	case *ast.SelectorExpr:
-		return loggerName.MatchString(x.Sel.Name)
-	case *ast.CallExpr: // log.With(...).Info(...)
-		sel, ok := x.Fun.(*ast.SelectorExpr)
-		return ok && logMethods[sel.Sel.Name] && isLogger(sel.X)
-	}
-	return false
+// These take an error and answer with a class (Class), a gRPC code
+// (status.Code) or one of a few fixed sentences.
+var fixedWords = map[string]bool{
+	module + "/internal/telemetry.Class":           true,
+	"google.golang.org/grpc/status.Code":           true,
+	module + "/internal/worker.describe":           true,
+	module + "/internal/gateway.certificateReason": true,
 }
 
-func callee(c *ast.CallExpr) string {
-	switch f := c.Fun.(type) {
+var errorType = types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+
+// function returns the function or method a call calls, when it is one
+// that was declared (not a conversion, a builtin or a value).
+func function(info *types.Info, call *ast.CallExpr) *types.Func {
+	var id *ast.Ident
+	switch f := ast.Unparen(call.Fun).(type) {
 	case *ast.Ident:
-		return f.Name
+		id = f
 	case *ast.SelectorExpr:
-		if pkg, ok := f.X.(*ast.Ident); ok {
-			return pkg.Name + "." + f.Sel.Name
-		}
+		id = f.Sel
+	default:
+		return nil
 	}
-	return ""
+	fn, _ := info.Uses[id].(*types.Func)
+	return fn
 }
 
-// errorsInLogCalls returns the number of calls on a logger in file and the
-// lines of those that carry an error.
-func errorsInLogCalls(fset *token.FileSet, file *ast.File) (calls int, lines []int) {
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || !logMethods[sel.Sel.Name] || !isLogger(sel.X) {
-			return true
-		}
-		calls++
-		carries := false
-		for _, arg := range call.Args {
-			ast.Inspect(arg, func(n ast.Node) bool {
-				switch x := n.(type) {
-				case *ast.CallExpr:
-					if fixedWords[callee(x)] {
+func name(fn *types.Func) string {
+	if fn == nil || fn.Pkg() == nil {
+		return ""
+	}
+	if recv := fn.Type().(*types.Signature).Recv(); recv != nil {
+		return "" // a method: none is in fixedWords
+	}
+	return fn.Pkg().Path() + "." + fn.Name()
+}
+
+// errorsInLogCalls returns the number of log calls in the files and the
+// positions of those that carry an error.
+func errorsInLogCalls(fset *token.FileSet, info *types.Info, files []*ast.File) (calls int, at []token.Position) {
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			fn := function(info, call)
+			if fn == nil || fn.Pkg() == nil || (fn.Pkg().Path() != "log/slog" && fn.Pkg().Path() != "log") {
+				return true
+			}
+			calls++
+			carries := false
+			for _, arg := range call.Args {
+				ast.Inspect(arg, func(n ast.Node) bool {
+					expr, ok := n.(ast.Expr)
+					if !ok {
+						return true
+					}
+					if inner, ok := expr.(*ast.CallExpr); ok && fixedWords[name(function(info, inner))] {
 						return false
 					}
-					if s, ok := x.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "Error" && len(x.Args) == 0 {
+					if tv, ok := info.Types[expr]; ok && tv.IsValue() && tv.Type != nil && types.Implements(tv.Type, errorType) {
 						carries = true
 					}
-				case *ast.Ident:
-					if errorName.MatchString(x.Name) {
-						carries = true
-					}
-				}
-				return true
-			})
-		}
-		if carries {
-			lines = append(lines, fset.Position(call.Pos()).Line)
-		}
-		return true
-	})
-	return calls, lines
+					return true
+				})
+			}
+			if carries {
+				at = append(at, fset.Position(call.Pos()))
+			}
+			return true
+		})
+	}
+	return calls, at
+}
+
+type listed struct {
+	ImportPath string
+	Dir        string
+	GoFiles    []string
+	Export     string
+	Standard   bool
 }
 
 func TestNoLogCallCarriesAnError(t *testing.T) {
-	// The reading itself: what it must find and what it must let pass.
-	const sample = `package p
-func f() {
-	log.Warn("a", "errorClass", telemetry.Class(err))
-	s.log.Error("b", "error", describe(err))
-	log.Info("c", "n", len(errs), "epoch", epoch, "code", status.Code(err).String())
-	log.Warn("d", "error", err.Error())
-	h.log.Error("e", "error", err)
-	logger.Info("f", "why", fmt.Sprintf("%v", undoErr))
-	o.Logger.With("cause", ctx.Err()).Info("g")
-	s.log.Debug("h", slog.Any("error", readErr))
-	c.gateway.log.Error(what, "reason", failure.Error())
-	t.Error(err)
-	return fmt.Errorf("x: %w", err)
-}`
+	// Everything cmd and internal are made of, compiled: the types of what
+	// they import are read from there.
+	list := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Export,Standard", "./cmd/...", "./internal/...")
+	list.Dir = filepath.Join("..", "..")
+	var stderr bytes.Buffer
+	list.Stderr = &stderr
+	raw, err := list.Output()
+	if err != nil {
+		t.Fatalf("go list: %v\n%s", err, stderr.String())
+	}
+	exports := map[string]string{}
+	var own []listed
+	for dec := json.NewDecoder(bytes.NewReader(raw)); ; {
+		var p listed
+		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		exports[p.ImportPath] = p.Export
+		if strings.HasPrefix(p.ImportPath, module+"/cmd/") || strings.HasPrefix(p.ImportPath, module+"/internal/") {
+			own = append(own, p)
+		}
+	}
 	fset := token.NewFileSet()
+	imports := importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		if exports[path] == "" {
+			return nil, fmt.Errorf("no export data for %s", path)
+		}
+		return os.Open(exports[path])
+	})
+	check := func(path string, files []*ast.File) *types.Info {
+		t.Helper()
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
+		if _, err := (&types.Config{Importer: imports}).Check(path, fset, files, info); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		return info
+	}
+
+	// The reading itself: what it must find and what it must let pass.
+	// Class here is the sample's own function, which says what it likes:
+	// only the functions of fixedWords are let through, by package.
+	const sample = `package sample
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"log/slog"
+)
+
+type failure struct{}
+
+func (*failure) Error() string { return "" }
+
+func Class(err error) string { return err.Error() }
+
+func f(ctx context.Context, l *slog.Logger, err error, failed *failure, n int) error {
+	l.Info("a", "n", n, "text", fmt.Sprint(n))
+	slog.Default().Warn("b", "known", errors.Is(nil, nil))
+	l.Warn("c", "error", err.Error())
+	l.Error("d", "error", err)
+	l.Error("e", "error", failed)
+	slog.Default().Warn("f", "why", fmt.Sprintf("%v", err))
+	l.With("cause", ctx.Err()).Info("g")
+	l.Debug("h", slog.Any("error", err))
+	slog.Warn("i", "error", Class(err))
+	log.Printf("j %v", err)
+	return fmt.Errorf("x: %w", err)
+}
+`
 	file, err := parser.ParseFile(fset, "sample.go", sample, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls, lines := errorsInLogCalls(fset, file); calls != 10 || !reflect.DeepEqual(lines, []int{6, 7, 8, 9, 10, 11}) {
-		t.Fatalf("the sample: %d calls, errors on lines %v", calls, lines)
+	calls, at := errorsInLogCalls(fset, check("sample", []*ast.File{file}), []*ast.File{file})
+	var lines []int
+	for _, p := range at {
+		lines = append(lines, p.Line)
+	}
+	// Lines 18 and 19 pass. l.With(...).Info, slog.Default().Warn and a
+	// call with slog.Any in it are two calls each; of the last, both carry
+	// the error.
+	if want := []int{20, 21, 22, 23, 24, 25, 25, 26, 27}; calls != 14 || !reflect.DeepEqual(lines, want) {
+		t.Fatalf("the sample: %d calls, errors on lines %v, want %v", calls, lines, want)
 	}
 
 	total := 0
-	for _, root := range []string{"../../cmd", "../../internal"} {
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			fset := token.NewFileSet()
-			file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	for _, p := range own {
+		var files []*ast.File
+		for _, name := range p.GoFiles {
+			file, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, parser.SkipObjectResolution)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
-			calls, lines := errorsInLogCalls(fset, file)
-			total += calls
-			for _, line := range lines {
-				t.Errorf("%s:%d: a log call carries an error or its text; say telemetry.Class(err) (ADR-024)", path, line)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
+			files = append(files, file)
+		}
+		calls, at := errorsInLogCalls(fset, check(p.ImportPath, files), files)
+		total += calls
+		for _, pos := range at {
+			t.Errorf("%s: a log call carries an error or its text; say telemetry.Class(err) (ADR-024)", pos)
 		}
 	}
 	// A reading that finds no calls holds nothing.
 	if total < 50 {
 		t.Errorf("only %d log calls were read under cmd and internal", total)
 	}
-	t.Logf("%d log calls read", total)
+	t.Logf("%d packages, %d log calls read", len(own), total)
 }

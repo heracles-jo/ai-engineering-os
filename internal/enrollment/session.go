@@ -98,7 +98,7 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 			return fmt.Errorf("enrollment: open session: read the certificate: %w", err)
 		}
 		if !valid {
-			return reject("revoked while the session was being opened")
+			return reject(reasonRevokedMeantime)
 		}
 		return nil
 	})

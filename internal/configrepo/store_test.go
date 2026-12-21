@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
@@ -697,5 +699,264 @@ func TestAMissingCommitHasACauseForTheLog(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), gone) || telemetry.Class(err) != telemetry.CodeCommitMissing {
 			t.Fatalf("a rollback when %s is not in the repository: %v (%s)", name, err, telemetry.Class(err))
 		}
+	}
+}
+
+// ADR-024 (the review's M-4): a repository that cannot be read is not one
+// that lost a commit. git answers "missing" for an object whose file it may
+// not open and fails for a repository it cannot enter. Neither is "the head
+// is not in the repository": the commit is there all the while, and the log
+// says that nothing could be found out.
+func TestARepositoryThatCannotBeReadIsNotOneThatLostACommit(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads what the mode forbids")
+	}
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	c.revision(map[string]string{"shared/notes.md": "# More\n"})
+	second := publish(t, s, c, first.Commit)
+	c.revision(map[string]string{"shared/notes.md": "# And more\n"})
+	next := c.bundle(second.Commit)
+
+	objects := filepath.Join(s.repoDir(testKey), "objects")
+	var files, packs, indexes, fanout []string
+	err := filepath.WalkDir(objects, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.Type().IsRegular():
+			files = append(files, path)
+			switch {
+			case strings.HasSuffix(path, ".pack"):
+				packs = append(packs, path)
+			case strings.HasSuffix(path, ".idx"):
+				indexes = append(indexes, path)
+			}
+		case d.IsDir() && len(d.Name()) == 2:
+			fanout = append(fanout, path)
+		}
+		return nil
+	})
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the repository's objects: %v, %v", files, err)
+	}
+	asks := map[string]func() error{
+		"an upload on the head": func() error {
+			_, err := s.Receive(ctx, testKey, second.Commit, bytes.NewReader(next))
+			return err
+		},
+		"a rollback": func() error {
+			_, err := s.Restore(ctx, testKey, second.Commit, first.Commit, "back")
+			return err
+		},
+		"the pack for a Worker": func() error {
+			_, err := s.Pack(ctx, testKey, second.Commit)
+			return err
+		},
+	}
+	tried := 0
+	for what, paths := range map[string][]string{
+		"the directory of objects":         {objects},
+		"the directory of packs":           {filepath.Join(objects, "pack")},
+		"the directories of loose objects": fanout,
+		"every file of an object":          files,
+		// git says nothing of these and answers "missing".
+		"every pack":              packs,
+		"the index of every pack": indexes,
+	} {
+		if len(paths) == 0 {
+			continue // this repository keeps nothing of that kind
+		}
+		if _, err := os.Stat(paths[0]); err != nil {
+			continue
+		}
+		modes := map[string]fs.FileMode{}
+		for _, p := range paths {
+			info, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			modes[p] = info.Mode().Perm()
+			if err := os.Chmod(p, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for ask, do := range asks {
+			err := do()
+			if err == nil || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+				t.Errorf("%s cannot be read, %s: %v (the log would say %q, want %q)", what, ask, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+			}
+		}
+		for p, mode := range modes {
+			if err := os.Chmod(p, mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tried++
+	}
+	// The directory of objects, the files and the packs are in every
+	// repository the store has published into.
+	if tried < 4 || len(packs) == 0 || len(indexes) == 0 {
+		t.Fatalf("only %d ways of not being readable were tried", tried)
+	}
+	// The commits were there all the while.
+	for ask, do := range asks {
+		if err := do(); err != nil {
+			t.Errorf("with the repository readable again, %s: %v", ask, err)
+		}
+	}
+
+	// A pack that is damaged: git reads it, finds it wrong, says so on its
+	// standard error only, and answers "missing" with a good ending.
+	damaged := 0
+	for what, damage := range map[string]struct {
+		suffix string
+		with   func(whole []byte) []byte
+	}{
+		"the index of every pack is not an index": {".idx", func([]byte) []byte { return []byte("garbage") }},
+		"the index of every pack is empty":        {".idx", func([]byte) []byte { return nil }},
+		"every pack is cut short":                 {".pack", func(whole []byte) []byte { return whole[:20] }},
+	} {
+		kept := map[string][]byte{}
+		for _, p := range files {
+			if !strings.HasSuffix(p, damage.suffix) {
+				continue
+			}
+			whole, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept[p] = whole
+			if err := os.Chmod(p, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, damage.with(whole), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(kept) == 0 {
+			t.Fatalf("the repository has no %s file", damage.suffix)
+		}
+		for ask, do := range asks {
+			err := do()
+			if err == nil || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+				t.Errorf("%s, %s: %v (the log would say %q, want %q)", what, ask, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+			}
+		}
+		for p, whole := range kept {
+			if err := os.WriteFile(p, whole, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		damaged++
+	}
+	if damaged != 3 {
+		t.Fatalf("%d kinds of damage were tried", damaged)
+	}
+	for ask, do := range asks {
+		if err := do(); err != nil {
+			t.Errorf("with the packs whole again, %s: %v", ask, err)
+		}
+	}
+
+	// The directory the repository is in may not be looked into: whether
+	// there is a repository is not known either. It is a failure of the
+	// directory or of the store, never a commit that is missing.
+	above := filepath.Dir(s.repoDir(testKey))
+	if err := os.Chmod(above, 0); err != nil {
+		t.Fatal(err)
+	}
+	for ask, do := range asks {
+		err := do()
+		if class := telemetry.Class(err); err == nil || (class != telemetry.CodeStoreUnreadable && class != "fs.permission") {
+			t.Errorf("the directory above the repository cannot be read, %s: %v (the log would say %q)", ask, err, class)
+		}
+	}
+	if err := os.Chmod(above, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	// No repository at all is another matter: the directory above was read
+	// and the scope has none. That the commits are not there is known.
+	if err := os.RemoveAll(s.repoDir(testKey)); err != nil {
+		t.Fatal(err)
+	}
+	if err := asks["a rollback"](); telemetry.Class(err) != telemetry.CodeCommitMissing {
+		t.Errorf("a rollback in a scope without a repository: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	if err := asks["the pack for a Worker"](); !errors.Is(err, ErrUnknownCommit) {
+		t.Errorf("the pack of a commit in a scope without a repository: %v", err)
+	}
+	if err := asks["an upload on the head"](); telemetry.Class(err) != telemetry.CodeHeadMissing {
+		t.Errorf("an upload in a scope without a repository: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+}
+
+// docs/runbooks/RECOVERY.md, "DB는 복원했는데 저장소가 더 옛것이다" (the
+// review's M-5): the database names revisions whose commits the restored
+// repository does not hold. The runbook's commands put the head's commit
+// back from a repository that has it, and the scope takes uploads and
+// rollbacks again, without the commits between: the store does not walk a
+// commit's parents. A revision that was not put back stays lost, and a
+// rollback to it says so.
+func TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays(t *testing.T) {
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	repo := s.repoDir(testKey)
+	old := filepath.Join(t.TempDir(), "old.git")
+	if err := os.CopyFS(old, os.DirFS(repo)); err != nil {
+		t.Fatal(err)
+	}
+	c.revision(map[string]string{"shared/notes.md": "# Second\n"})
+	second := publish(t, s, c, first.Commit)
+	c.revision(map[string]string{"shared/notes.md": "# Third\n"})
+	third := publish(t, s, c, second.Commit)
+	c.revision(map[string]string{"shared/notes.md": "# Fourth\n"})
+	next := c.bundle(third.Commit)
+
+	// The repository goes back to what it was after the first revision.
+	// The database (here: the test) still says the head is the third.
+	if err := os.RemoveAll(repo); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(old, repo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Receive(ctx, testKey, third.Commit, bytes.NewReader(next)); telemetry.Class(err) != telemetry.CodeHeadMissing {
+		t.Fatalf("an upload on a head the repository lost: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	if _, err := s.Pack(ctx, testKey, third.Commit); !errors.Is(err, ErrUnknownCommit) {
+		t.Fatalf("the pack of a commit the repository lost: %v", err)
+	}
+
+	// The PC's repository here is the client's, which has every commit;
+	// that a Worker's, which has not, will do is the test of
+	// internal/worker/configsync.
+	spectest.Recover(t, filepath.Join(c.dir, ".git"), repo, third.Commit)
+
+	// The same store, not started again: the head is served and built on.
+	if _, err := s.Pack(ctx, testKey, third.Commit); err != nil {
+		t.Fatalf("the pack of the head that was put back: %v", err)
+	}
+	fourth := publish(t, s, c, third.Commit)
+	if _, err := s.Pack(ctx, testKey, fourth.Commit); err != nil {
+		t.Fatalf("the pack of a revision published after the mending: %v", err)
+	}
+	// Back to a revision the repository never lost.
+	if _, err := s.Restore(ctx, testKey, fourth.Commit, first.Commit, "back to the first"); err != nil {
+		t.Fatalf("a rollback to a revision the repository holds: %v", err)
+	}
+	// The second was not put back: it is lost until it is, and the log
+	// says which kind of failure that is.
+	if _, err := s.Restore(ctx, testKey, fourth.Commit, second.Commit, "back to the second"); telemetry.Class(err) != telemetry.CodeCommitMissing {
+		t.Fatalf("a rollback to a revision that was not put back: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	spectest.Recover(t, filepath.Join(c.dir, ".git"), repo, second.Commit)
+	if _, err := s.Restore(ctx, testKey, fourth.Commit, second.Commit, "back to the second"); err != nil {
+		t.Fatalf("a rollback to a revision that was put back: %v", err)
 	}
 }
