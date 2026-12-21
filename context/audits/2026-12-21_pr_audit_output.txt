@@ -26,22 +26,21 @@ origin/main c6d7813, 29 pull requests
 #24 agent/P1-004E-1 -> agent/P1-004D-1 head 64a2137 merge b84bb93 NOT_VERIFIED: merge commit is not an ancestor of origin/main
 #25 agent/P1-004B-1 -> agent/P1-004E-1 head d566531 CLOSED_UNRESOLVED (48 of its 48 changed files differ from origin/main): record what became of it in context/audits/CLOSED_UNMERGED.json
 #26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 merge d566531 NOT_VERIFIED: merge commit is not an ancestor of origin/main
-#27 agent/OPS-004-1 -> main head 00921a1 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
+#27 agent/OPS-004-1 -> main head 16f1391 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #28 agent/P1-002B-1 -> main head f785b16 merge c6d7813 MERGED_INTO_MAIN
 #29 agent/P1-004E-2 -> main head 4fb73c6 merge dfdb573 MERGED_INTO_MAIN
 remote branches without a pull request, or whose tip is not the head of their pull request:
   agent/P0-003-1 69f9d27 is not the head of its pull request
   agent/P1-004D-1 b84bb93 is not the head of its pull request
 local branches and detached work trees with commits that are on no origin branch and in no pull request:
-  agent/OPS-004-1 fbbe9c6 2 commits
+  agent/OPS-004-1 b4f93d3 2 commits
   agent/P1-001D-1 605fe48 1 commits
-  agent/P1-004B-1 47465ad 8 commits
-  agent/P1-004C-1 a927392 9 commits
-  agent/P1-006-1 937828c 15 commits
+  agent/P1-004B-1 df140e7 20 commits
+  agent/P1-004C-1 d378fbb 15 commits
+  agent/P1-006-1 70713f6 29 commits
   backup/P1-004A-1-before-rebase 3afd598 6 commits
 work trees with uncommitted changes:
   /Users/heracles/project/ai-engineering-os (2 paths)
   /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-006-1 (2 paths)
 commits on origin/main that call themselves a revert (read them before a phase gate):
 merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
