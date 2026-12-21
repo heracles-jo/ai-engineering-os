@@ -13,7 +13,6 @@
 - **OPS-001** (운영 지침 반영): **DONE.** 사용자가 PR #18을 merge했다(2026-12-20, main `da0e3fc`). 문서만 바꿨다. main에 GitHub 보호 규칙이 없다는 것을 ADR-018 한계 1번에 적었다(켜는 것은 사용자의 결정).
 - **여기부터 아래는 옛 기록이다.** main이 `da0e3fc`이던 때(2026-12-20)와 OPS-003의 PR 때(2026-12-21)에 쓴 것이고 지우지 않고 둔다. 지금의 main은 `e996a77`이고 P1-004A는 PR #21로 merge되었다. 아래의 "IN_PROGRESS", "아직 push하지 않았고", "승인 뒤 merge" 같은 문장은 그때의 상태다.
 - main은 `da0e3fc`(PR #18). main의 CI run 50611030979는 success다.
-
 - **P1-002** (Git 버전 저장소와 manifest CAS): **DONE.** [PR #14](https://github.com/heracles-jo/ai-engineering-os/pull/14)를 사용자가 merge했고(`879f753`) [ADR-014](../docs/adr/ADR-014.md)를 2026-12-20에 승인했다("승인받는 것" 7개 포함).
 - **P1-003A** (Worker가 revision을 받아 원자적으로 적용): **DONE.** [PR #15](https://github.com/heracles-jo/ai-engineering-os/pull/15)를 사용자가 merge했고(`61091c6`) [ADR-015](../docs/adr/ADR-015.md)를 2026-12-20에 승인했다("승인받는 것" 5개 포함).
 - **P1-003B** (Worker가 PC의 변경을 올리기, 충돌, tombstone): **DONE.** [PR #16](https://github.com/heracles-jo/ai-engineering-os/pull/16)을 사용자가 merge했고(`464bedd`) [ADR-016](../docs/adr/ADR-016.md)을 2026-12-20에 승인했다("승인받는 것" 9개 포함).
