@@ -17,6 +17,9 @@ spec.loader.exec_module(audit)
 
 ENV = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid', GIT_COMMITTER_NAME='t',
            GIT_COMMITTER_EMAIL='t@example.invalid', GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+# The audit under test runs git with the environment of this process: it must not read the configuration of
+# whoever runs the tests either (a content filter set for the user would change what the audit inspects).
+os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
 BLOCKS = 'top\n' + 'a\nb\nc\nd\noperation:\n  response:\n    schema: Session\n  status: 200\ne\nf\ng\nh\n' * 4
 
 
@@ -468,6 +471,13 @@ class Case(unittest.TestCase):
                 self.assertEqual(audit.main(self.prs, None, self.lines.append), 2, text)
             broken.write_text('{}')
             self.assertEqual(audit.main(self.prs, None, self.lines.append), 0)
+            broken.unlink()
+            broken.mkdir()
+            try:
+                code = audit.main(self.prs, None, self.lines.append)
+            except OSError as e:
+                code = repr(e)
+            self.assertEqual(code, 2)
         finally:
             audit.ACKS = real
         real, audit.list_prs = audit.list_prs, lambda: []
@@ -552,6 +562,37 @@ class Case(unittest.TestCase):
         self.assertIn('(1 paths)', self.text())
         self.assertIn('Revert "f12 (squash)"', self.text())
 
+    def test_reverts_are_listed_whatever_git_is_configured_to_match_or_show(self):
+        head = self.branch('f21', 'main', 'b.txt', 'two\n')
+        self.pr(42, 'f21', head, self.squash('f21'))
+        self.g('revert', '--no-edit', 'HEAD')
+        self.g('commit', '-q', '--allow-empty', '-m', 'tidy up\n\nrevert of the layout, by hand')
+        self.g('commit', '-q', '--allow-empty', '-m', 'do not revert this\n\nit says revert, in the middle of a line')
+        self.g('push', '-q', 'origin', 'main')
+        for key, value in (('grep.patternType', 'fixed'), ('log.showSignature', 'true'), ('gpg.program', '/usr/bin/false'),
+                           ('i18n.logOutputEncoding', 'UTF-8')):
+            self.g('config', key, value)
+        self.assertEqual(self.run_audit(), 0)
+        listed = self.text().split('call themselves a revert')[1]
+        self.assertIn('Revert "f21 (squash)"', listed)
+        self.assertIn(' tidy up', listed)
+        self.assertNotIn('do not revert this', listed)
+
+    def test_the_tests_do_not_read_the_configuration_of_whoever_runs_them(self):
+        home = self.root / 'home'
+        home.mkdir()
+        (home / '.gitconfig').write_text('[filter "probe"]\n\tclean = cat\n[status]\n\tshowUntrackedFiles = no\n')
+        pathlib.Path('dirty.txt').write_text('x')
+        real = {k: os.environ.get(k) for k in ('HOME', 'XDG_CONFIG_HOME')}
+        os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / 'none'))
+        try:
+            self.assertEqual(self.run_audit(), 0)
+        finally:
+            for k, v in real.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.assertIn('(1 paths)', self.text())
+        self.assertNotIn('is not inspected', self.text())
+
     def test_a_removed_work_tree_is_named_and_an_unreadable_one_concludes_nothing(self):
         gone = self.root / 'gone'
         self.g('worktree', 'add', '-q', str(gone), '-b', 'gone', 'main')
@@ -575,18 +616,57 @@ class Case(unittest.TestCase):
         self.assertIn('(1 paths)', self.text())
         self.assertFalse(marker.exists())
 
-    def test_it_does_not_look_into_a_work_tree_with_a_content_filter(self):
+    def test_it_counts_the_changes_of_a_work_tree_without_running_its_content_filters(self):
+        pathlib.Path('.gitattributes').write_text('*.txt filter=probe\n')
+        self.g('add', '.gitattributes')
+        self.g('commit', '-q', '-m', 'attributes')
+        self.g('push', '-q', 'origin', 'main')
         for key in ('clean', 'process', 'smudge'):
             program, marker = self.marker_program('filter-' + key)
-            pathlib.Path('.gitattributes').write_text('*.txt filter=probe\n')
             self.g('config', f'filter.probe.{key}', str(program))
+            self.g('config', 'filter.probe.required', 'true')
             os.utime('a.txt', (1, 1))
             pathlib.Path('dirty.txt').write_text('x')
             self.assertEqual(self.run_audit(), 0, key)
-            self.assertIn(f'  {self.work} is not inspected', self.text(), key)
-            self.assertNotIn('paths)', self.text(), key)
+            self.assertIn(f'  {self.work} (1 paths)', self.text(), key)
             self.assertFalse(marker.exists(), key)
+            pathlib.Path('a.txt').write_text('changed\n')
+            self.assertEqual(self.run_audit(), 0, key)
+            self.assertIn(f'  {self.work} (2 paths)', self.text(), key)
+            self.assertFalse(marker.exists(), key)
+            pathlib.Path('a.txt').write_text('one\n')
             self.g('config', '--unset', f'filter.probe.{key}')
+
+    def test_it_turns_off_the_content_filter_of_each_work_tree(self):
+        program, marker = self.marker_program('filter-other')
+        other = self.root / 'other'
+        self.g('config', 'extensions.worktreeConfig', 'true')
+        self.g('worktree', 'add', '-q', str(other), '-b', 'other', 'main')
+        (other / '.gitattributes').write_text('*.txt filter=probe\n')
+        self.g('-C', str(other), 'config', '--worktree', 'filter.probe.clean', str(program))
+        os.utime(other / 'a.txt', (1, 1))
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn(f'  {other} (1 paths)', self.text())
+        self.assertFalse(marker.exists())
+
+    def test_it_does_not_look_into_a_submodule(self):
+        inner = self.root / 'inner'
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(inner)], check=True, env=ENV)
+        subprocess.run(['git', '-C', str(inner), 'commit', '-q', '--allow-empty', '-m', 'inner'], check=True, env=ENV)
+        self.g('-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', inner.as_uri(), 'sub')
+        self.g('commit', '-q', '-m', 'a submodule')
+        self.g('push', '-q', 'origin', 'main')
+        (self.work / 'sub' / 'inside.txt').write_text('x')
+        self.assertEqual(self.run_audit(), 0)
+        self.assertNotIn('paths)', self.text())
+
+    def test_without_the_main_of_origin_nothing_is_concluded(self):
+        head = self.branch('f22', 'main', 'b.txt', 'two\n')
+        self.pr(43, 'f22', head, self.squash('f22'))
+        self.assertEqual(self.run_audit(), 0)
+        self.g('update-ref', '-d', 'refs/remotes/origin/main')
+        self.g('branch', 'origin/main', 'main')
+        self.assertEqual(self.run_audit(), 2)
 
     def test_it_refuses_a_partial_clone_however_it_is_configured(self):
         for key, value in (('extensions.partialClone', 'origin'), ('remote.origin.promisor', 'true'),

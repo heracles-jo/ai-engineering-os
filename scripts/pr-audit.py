@@ -27,12 +27,13 @@ What it shows, and what it does not:
 It reads `gh api` and git and writes no file, ref, object or setting.
 origin/main is refs/remotes/origin/main, resolved once. It runs
 `git status` with GIT_OPTIONAL_LOCKS=0 (the index is left alone), with
-core.fsmonitor off and without looking into submodules, and it does not run
-it at all in a work tree where a content filter is configured (git would
-start that program): such a work tree is named as not inspected. It refuses
-a partial clone, where git may fetch what is missing (GIT_NO_LAZY_FETCH=1
-is set as well, for the git versions that know it). Run
-`git fetch origin --prune` first.
+core.fsmonitor off, without looking into submodules, and with every content
+filter that is configured for the work tree turned off for that one command
+(git would start the filter's program to compare a file that was touched):
+a touched file that a filter applies to may then be counted as changed. It
+refuses a partial clone, where git may fetch what is missing
+(GIT_NO_LAZY_FETCH=1 is set as well, for the git versions that know it).
+Run `git fetch origin --prune` first.
 
 Exit status: 0 nothing to act on among merged and closed pull requests;
 1 a merged pull request is NOT_VERIFIED, a closed one is unresolved or a
@@ -57,7 +58,7 @@ WHEN = '%Y-%m-%dT%H:%M:%SZ'
 NAME = re.compile(r'[^\s\x00-\x1f\x7f]+')
 MAIN = 'refs/remotes/origin/main'
 PARTIAL = r'^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$'
-FILTERS = r'^filter\..*\.(clean|smudge|process)$'
+FILTERS = r'^filter\..*\.[^.]+$'
 
 
 class Failed(Exception):
@@ -67,10 +68,7 @@ class Failed(Exception):
 def run(*cmd, ok=(0,), env=None):
     if cmd[0] == 'git':
         cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])
-    try:
-        p = subprocess.run(cmd, capture_output=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', **(env or {})))
-    except OSError as e:
-        raise Failed(f'{cmd[0]} could not be run: {e.strerror}')
+    p = subprocess.run(cmd, capture_output=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', **(env or {})))
     if p.returncode not in ok:
         raise Failed(f"{' '.join(c for c in cmd if c not in ('-c', 'core.fsmonitor=false'))[:60]} exited {p.returncode}: {p.stderr.decode(errors='replace').strip()[:200]}")
     return p.returncode, p.stdout
@@ -125,6 +123,18 @@ def when(text):
         return False
 
 
+def without_filters(path):
+    """Settings, as environment variables, that turn off every content filter configured for the work tree at path."""
+    _, out = run('git', '-C', path, 'config', '-z', '--name-only', '--get-regexp', FILTERS, ok=(0, 1))
+    names = sorted({key[len('filter.'):key.rindex('.')] for key in out.decode().split('\0') if key})
+    pairs = [(f'filter.{name}.{key}', value) for name in names
+             for key, value in (('clean', ''), ('smudge', ''), ('process', ''), ('required', 'false'))]
+    env = {'GIT_CONFIG_COUNT': str(len(pairs))}
+    for i, (key, value) in enumerate(pairs):
+        env[f'GIT_CONFIG_KEY_{i}'], env[f'GIT_CONFIG_VALUE_{i}'] = key, value
+    return env
+
+
 def list_prs():
     """Every pull request of the repository, all pages."""
     _, out = run('gh', 'api', '--paginate', 'repos/{owner}/{repo}/pulls?state=all&per_page=100', '--jq', QUERY)
@@ -153,7 +163,7 @@ def validate(prs):
             ok = (when(p['merged_at'])
                   and p['state'] == 'closed' and p['merge'] is not None and not p['draft'])
         if not ok:
-            raise Failed(f'malformed pull request record: {str(p)[:120]}')
+            raise Failed(f'malformed pull request record: {str(p)[:120].rstrip()}')
         if p['number'] in seen:
             raise Failed(f"pull request #{p['number']} is listed twice")
         seen.add(p['number'])
@@ -282,20 +292,24 @@ def audit(prs, acks, out=print, checks=None):
         if prunable:
             out(f'  {path} is gone (git worktree prune)')
             continue
-        if git('-C', path, 'config', '--get-regexp', FILTERS, ok=(0, 1))[1]:
-            out(f'  {path} is not inspected: a content filter is configured and git status would run it')
-            continue
-        dirty = git('-C', path, 'status', '--porcelain', '--untracked-files=all', '--ignore-submodules=all')[1]
+        dirty = git('-C', path, 'status', '--porcelain', '--untracked-files=all', '--ignore-submodules=all',
+                    env=without_filters(path))[1]
         if dirty:
             out(f'  {path} ({len(dirty.splitlines())} paths)')
     out('commits on origin/main that call themselves a revert (read them before a phase gate):')
-    for row in git('log', tip, '--format=%h %s', '-i', '--grep=^Revert')[1].splitlines():
-        out('  ' + row)
+    for entry in git('rev-list', '--format=%h %s%x00%B%x01', tip)[1].split('\x01')[:-1]:
+        header, _, rest = entry.lstrip('\n').partition('\n')
+        title, found, message = rest.partition('\x00')
+        if not header.startswith('commit ') or not found:
+            raise Failed('git rev-list printed something that is not a commit')
+        if any(row.lower().startswith('revert') for row in message.splitlines()):
+            out('  ' + title)
     out(f'merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: {problems}')
     return 1 if problems else 0
 
 
 def main(prs=None, acks=None, out=print):
+    """Audit what `gh` lists, or the given list (the tests give one; an empty one is then allowed)."""
     try:
         if acks is None:
             acks = load_records(ACKS.read_text(encoding='utf-8')) if ACKS.exists() else {}
@@ -305,7 +319,7 @@ def main(prs=None, acks=None, out=print):
                 raise Failed('gh listed no pull request')
             return audit(prs, acks, out, check_runs)
         return audit(prs, acks, out)
-    except (Failed, ValueError) as e:
+    except (Failed, ValueError, OSError) as e:  # OSError: a program that is not installed, a record file that cannot be read
         print(f'pr-audit: {e}\npr-audit: a command failed or the input is malformed, nothing can be concluded', file=sys.stderr)
         return 2
 
