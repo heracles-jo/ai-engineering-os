@@ -15,10 +15,10 @@
 - 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-006/README.md)의 "열린 low". 남은 강화는 제안 task P1-006A–P1-006D(승인 전)다.
 
 ## P1-004C 인계
-- **DONE이 아니다.** 구현과 여덟 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex CLI(Part A low 6, Part B low 6)와 Claude Code 새 문맥 reviewer(low 0)가 `a31c3e6`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004C-1`(`a31c3e6`, base `4791f49`, worktree `.claude/worktrees/P1-004C-1`)이고 그대로 둔다.
-- 그 base는 main에 들어가지 못한 `agent/P1-006-1`이어서, 변경(`4791f49..a31c3e6`, 19 commit, 58 파일)을 P1-006의 복구 branch `agent/P1-006-2`(`2f7f1b2`) 위로 옮긴 branch가 `agent/P1-004C-2`(worktree `.claude/worktrees/P1-004C-2`)다. 충돌 다섯(RECOVERY.md, THREAT_MODEL.md: backup의 위협은 T-46이 되었다, context 문서 셋). 옮긴 것과 원래 변경의 파일별 대조와 검증은 [증거 README](evidence/P1-004C/README.md)의 "main 쪽으로 옮기기".
-- 다음: 옮긴 diff의 독립 리뷰, push와 PR(P1-004B의 PR #30과 P1-006의 PR이 먼저 main에 들어가야 한다), 최신 CI, 사람의 명시 승인(ADR-026의 "승인받는 것" 열 가지).
-- 열린 low(고치지 않고 기록만)는 증거 README의 "열린 low". 남은 강화는 제안 task P1-004I·P1-004J(승인 전)다.
+- **DONE이 아니다.** 구현과 여덟 round의 수정(Claude Code)이 독립 리뷰를 통과했다: Codex CLI 8차(Part A low 6, Part B low 6)와 Claude Code 새 문맥 reviewer 9차(low 0)가 `05e7ff8..a31c3e6`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004C-1`(`a31c3e6`, base `4791f49`, worktree `.claude/worktrees/P1-004C-1`)이고 그대로 둔다.
+- 그 base는 main에 들어가지 못한 `agent/P1-006-1`이어서, 변경(`4791f49..a31c3e6`, 19 commit, 58 파일)을 P1-006의 복구 branch `agent/P1-006-2` 위로 옮긴 branch가 `agent/P1-004C-2`(worktree `.claude/worktrees/P1-004C-2`)다. 옮긴 diff(`2f7f1b2..0c15eaa`)도 두 reviewer가 PASS(Codex CLI low 4·6, 새 문맥 reviewer low 2). 그 뒤 `agent/P1-006-2`의 `936276a`(PR #34)를 합쳤고(충돌은 PROJECT_STATUS.md 하나), 리뷰의 low와 B-L19(안내하는 git 명령도 저장소 안에서는 시작할 때 include를 처리한다)를 문서로 고쳤다: 그 merge와 문서 commit의 확인은 PR에 적는다. backup의 위협은 T-46이다. [증거 README](evidence/P1-004C/README.md)의 "main 쪽으로 옮기기".
+- 다음: push와 PR(P1-004B의 PR #30과 P1-006의 PR #34가 먼저), 최신 CI, 사람의 명시 승인(ADR-026의 "승인받는 것" 열 가지). code의 거부 문장의 "in that repository"는 저장소 안에서 돌리라는 말로 읽힐 수 있다: 바꿀지는 보고했다.
+- 열린 low는 증거 README의 "열린 low와 그 밖의 처분"(A7–A11, B-L12, B-L14, B-L15, B-L17, B-L18은 열림. A6, B-L16은 처분을 적었고 닫는 것은 reviewer). 남은 강화는 제안 task P1-004I·P1-004J(승인 전)다.
 
 ## 사용자의 요청을 받는 방식 (사용자 지시 2026-12-21, [원문](audits/2026-12-21_OWNER_INSTRUCTION_5.md) 첫째·둘째 글)
 - **따로 받은 요청은 기존 개발의 추가 작업이다.** 사용자가 특정 작업을 따로 요청해도, 기존 개발을 중단하라고 명시하지 않았으면 그 요청은 기존 자율 개발 과정(AGENTS.md "운영 방식")에 더해진 작업이다. 추가 작업을 마치면 멈춰 있던 기존 개발을 묻지 않고 다시 잇는다.

@@ -8,7 +8,7 @@
 
 - **AT-025와 AT-026은 PARTIAL이다.** AT-025(`evals/CASES.json`, `docs/TRACEABILITY.csv`)를 NOT_RUN에서 PARTIAL로 올렸다: 복구를 실제로 하고 RPO·RTO를 쟀지만, "파생 리빌드"는 파생 저장소가 생기는 P4의 일이고 잰 값은 아래의 뜻뿐이다. AT-026은 PARTIAL 그대로이고 남은 것을 고쳐 적었다: 설치 전체의 복원만 훈련했고 tenant별 개별 내보내기는 검증하지 않았다. 둘 다 `verified_by: self`다.
 - **잰 RPO는 훈련이 스스로 둔 간격이다.** `restore drill:` 줄의 `RPO upper bound`는 `backup create`를 시작하기 직전부터 test가 "장애"라고 정한 시각까지이고, backup 주기가 아니다. 쓰기를 멈추고 뜨는 이 방식에서 실제 RPO는 마지막 backup 뒤로 흐른 시간이다. 그래서 이 수는 목표(개인 1h/4h)와 견줄 수 없고, "목표 달성"의 근거가 아니다. RTO는 장애 시각부터 세트 검증, `backup roles`, 새 cluster 기동, role 생성, `pg_restore --create`, `backup verify --role`, 격리·감사 확인, 복구한 저장소 열기까지다. 장비 확보, 오프사이트 사본 회수, 키 재발급, 서비스 재개는 들어 있지 않다. fixture는 tenant 3, revision 3, 사용자 3이다.
-- **독립 리뷰는 통과가 아니다.** 새 문맥 reviewer가 605fe48을 보고 FAIL(medium 3, low 8), Codex가 `605fe48..d54a0b5`를 보고 FAIL(high 1: H1, medium 6: M4–M9, low 4: L9–L12), 같은 범위를 새 문맥 reviewer가 보고 FAIL(medium 1: N1, low 5: N2–N6)을 냈다. 8b5fb35와 ca05722가 뒤의 둘을 반영했다. 그 수정(`d54a0b5..9b850fa`)을 Codex가 보고 FAIL(high 2: H1·H2, medium 7: M10–M16, low 2: L10·L13), 새 문맥 reviewer가 보고 PASS(low 3: R1–R3)를 냈다. 624c625가 그 둘을 반영했다. 그것(`9b850fa..3005980`)을 Codex가 보고 FAIL(medium 5: M13·M15의 남은 부분, M17–M19, low 3: L14–L16), 새 문맥 reviewer가 보고 PASS(low 4: F1–F4)를 냈다. a927392가 그 둘을 반영했다. 그것(`3005980..51c6716`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 6. Part B: medium 6, low 4), 새 문맥 reviewer가 보고 PASS(low 3: N1–N3)를 냈다. 1e26a75·a81d717이 그것들을 반영했다. 그것(`51c6716..ee36c3e`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 4. Part B: medium 6, low 7), 새 문맥 reviewer가 보고 FAIL(medium 1: R1, low 3: R2–R4)을 냈다. c08de7c가 그 가운데 이 task의 수용 기준에 필요한 것을 고치고 나머지를 한계와 제안 task로 옮겼다(아래 "여섯째 리뷰"). 그것(`ee36c3e..d378fbb`)을 Codex가 보고 Part A PASS(low 5), Part B FAIL(medium 1, low 3), 새 문맥 reviewer가 보고 PASS(열린 결함 0)를 냈다. a219ca7이 그것들을 반영했다. 그것(`d378fbb..05e7ff8`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium A1, low A2–A5. Part B: medium B-M2, low B-L10–B-L13), 새 문맥 reviewer가 보고 PASS(low R5)를 냈다. 971fb32가 그것들을 반영했다. 그것(`d378fbb..a31c3e6`)을 Codex CLI가 두 부분으로 보고 PASS(Part A: low 6, A6–A11. Part B: low 6, B-L12·B-L14–B-L18), 새 문맥 reviewer가 보고 PASS(low 0, 권고 셋)를 냈다: 리뷰받은 head는 a31c3e6이다. main 쪽으로 옮긴 diff(아래 "main 쪽으로 옮기기")는 아직 리뷰 전이다. 아래 "결함별 조치"는 작성자의 기록이지 reviewer의 판정이 아니다.
+- **독립 리뷰는 통과가 아니다.** 새 문맥 reviewer가 605fe48을 보고 FAIL(medium 3, low 8), Codex가 `605fe48..d54a0b5`를 보고 FAIL(high 1: H1, medium 6: M4–M9, low 4: L9–L12), 같은 범위를 새 문맥 reviewer가 보고 FAIL(medium 1: N1, low 5: N2–N6)을 냈다. 8b5fb35와 ca05722가 뒤의 둘을 반영했다. 그 수정(`d54a0b5..9b850fa`)을 Codex가 보고 FAIL(high 2: H1·H2, medium 7: M10–M16, low 2: L10·L13), 새 문맥 reviewer가 보고 PASS(low 3: R1–R3)를 냈다. 624c625가 그 둘을 반영했다. 그것(`9b850fa..3005980`)을 Codex가 보고 FAIL(medium 5: M13·M15의 남은 부분, M17–M19, low 3: L14–L16), 새 문맥 reviewer가 보고 PASS(low 4: F1–F4)를 냈다. a927392가 그 둘을 반영했다. 그것(`3005980..51c6716`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 6. Part B: medium 6, low 4), 새 문맥 reviewer가 보고 PASS(low 3: N1–N3)를 냈다. 1e26a75·a81d717이 그것들을 반영했다. 그것(`51c6716..ee36c3e`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium 3, low 4. Part B: medium 6, low 7), 새 문맥 reviewer가 보고 FAIL(medium 1: R1, low 3: R2–R4)을 냈다. c08de7c가 그 가운데 이 task의 수용 기준에 필요한 것을 고치고 나머지를 한계와 제안 task로 옮겼다(아래 "여섯째 리뷰"). 그것(`ee36c3e..d378fbb`)을 Codex가 보고 Part A PASS(low 5), Part B FAIL(medium 1, low 3), 새 문맥 reviewer가 보고 PASS(열린 결함 0)를 냈다. a219ca7이 그것들을 반영했다. 그것(`d378fbb..05e7ff8`)을 Codex가 두 부분으로 보고 FAIL(Part A: medium A1, low A2–A5. Part B: medium B-M2, low B-L10–B-L13), 새 문맥 reviewer가 보고 PASS(low R5)를 냈다. 971fb32가 그것들을 반영했다. 그것(`05e7ff8..a31c3e6`: 971fb32와 a31c3e6)을 Codex CLI가 두 부분으로 보고 PASS(Part A: low 6, A6–A11. Part B: low 6, B-L12·B-L14–B-L18), 새 문맥 reviewer가 보고 PASS(low 0, 권고 셋)를 냈다: 리뷰받은 head는 a31c3e6이다(옮긴 diff 1차 리뷰 A12·L1: 앞의 글은 범위를 `d378fbb..a31c3e6`이라 했다). main 쪽으로 옮긴 diff(`2f7f1b2..0c15eaa`)를 Codex CLI가 두 부분으로 보고 PASS(Part A: low 4, A12–A15. Part B: low 6, 새 B-L19와 이월 5), 새 문맥 reviewer가 보고 PASS(low 2, L1·L2)를 냈다(아래 "옮긴 diff의 리뷰와 조치"). 아래 "결함별 조치"는 작성자의 기록이지 reviewer의 판정이 아니다.
 - 이 변경은 명시 승인이 필요한 부류다(AGENTS.md): BYPASSRLS 역할과 RLS를 다루고, 운영 DB에 읽기 전용으로 접속하는 명령이 생겼으며, 검증 script를 고쳤고, ADR-026은 제안이다. ADR-026의 "승인받는 것"은 지금 열 가지다(셋째 리뷰 뒤 일곱, 넷째 리뷰 뒤 아홉, 다섯째 리뷰 뒤 열: 5차 리뷰 L22가 이 줄이 낡았다고 본 것을 고쳤다). 모두 사용자 승인을 기다린다.
 
 ## 실행한 명령과 결과
@@ -73,7 +73,7 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 
 자동으로 합쳐진 `Makefile`(`restore-test` target), `cmd/controlplane/main.go`(`newBackupCmd`), `evals/CASES.json`, `docs/TRACEABILITY.csv`의 결과는 대조로 확인했다.
 
-**원래 변경과의 대조** ([move_compare.txt](move_compare.txt)). `git diff 4791f49 a31c3e6`과 `git diff 2f7f1b2 f0d5dc7`을 파일마다 바뀐 줄로 견줬다: 58개 가운데 **53개는 바뀐 줄이 같다.** 다른 다섯은 위의 충돌 파일이다: context 문서 셋(옮기는 commit에서는 바뀐 줄이 없다), THREAT_MODEL(T-46), ADR-026(T-46 두 곳). 옮긴 쪽에만 있는 파일은 없다.
+**원래 변경과의 대조** ([move_compare.txt](move_compare.txt)). `git diff 4791f49 a31c3e6`과 `git diff 2f7f1b2 f0d5dc7`을 파일마다 바뀐 줄로 견줬다: 58개 가운데 **53개는 바뀐 줄이 같다.** 바뀐 줄이 다른 다섯: context 문서 셋(옮기는 commit에서는 바뀐 줄이 없다)과 THREAT_MODEL(T-46)은 충돌 파일이고, ADR-026(T-46 두 곳)은 충돌이 없었지만 T-46으로 맞추느라 손으로 고친 파일이다. 충돌한 RECOVERY.md는 바뀐 줄이 원래와 같아 53개 쪽에 든다(옮긴 diff 1차 리뷰 A13·L2: 앞의 글은 다섯을 모두 충돌 파일이라 했다). 옮긴 쪽에만 있는 파일은 없다.
 
 **P1-004B-2의 log 규칙.** `TestNoLogCallCarriesAnError`(internal/telemetry: cmd와 internal의 log 호출에 오류 값을 싣지 않는다)는 이 branch에서 통과했다. 이 task의 code(`internal/backup`, `cmd/controlplane/backup.go`)에는 log 호출이 없고, `cmd/controlplane/main.go`의 변경은 명령 하나를 더한 것뿐이다: 맞출 줄이 없어 별도 commit과 ADR-026의 기록은 만들지 않았다.
 
@@ -83,27 +83,29 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 - **고침(문장)**: r8l12c가 형식 검사와 겹치는 것은 잘린 JSON뿐이라고 좁혔다(9차 권고 (1)). 타입이 틀린 JSON의 test는 없다: 열린 low B-L12.
 - **제안 task로**: B-L18(허용된 key의 이상한 값이 뒤의 git 명령의 오류 문장에 되풀이된다) → 제안 후속 B(P1-004J).
 
-**열린 low** (고치지 않고 기록만. 판정과 심각도는 reviewer가 적은 그대로):
+**열린 low와 그 밖의 처분** (판정과 심각도는 reviewer가 적은 그대로. 닫는 것은 reviewer다. 지난 round의 low 열둘(A6–A11, B-L12·B-L14–B-L18)을 모두 적는다: 옮긴 diff 1차 리뷰 A15):
 
-| reviewer | 번호 | 내용 |
-|---|---|---|
-| Codex CLI 8차 Part A | A6 | 증거가 이미 끝난 재리뷰를 남은 것으로 적었다(이 README의 리뷰 줄을 고쳤다: 닫는 것은 reviewer) |
-| Codex CLI 8차 Part A | A7 | 한계 26이 fixture의 비밀번호를 틀리게 적는다 |
-| Codex CLI 8차 Part A | A8 | 5단계의 실행 대응에 단서 둘이 필요하다 |
-| Codex CLI 8차 Part A | A9 | 6단계 표시 파일의 경로에 `'`가 없다고 가정한다 |
-| Codex CLI 8차 Part A | A10 | ADR 한계 10이 실패의 결과가 둘이라고 한다 |
-| Codex CLI 8차 Part A | A11 | 6단계가 `PGSERVICE` 거부를 실제보다 크게 적는다 |
-| Codex CLI 8차 Part B | B-L12 | 형식이 틀린 manifest의 test가 decode 오류를 따로 지키지 않는다(r8l12c 생존) |
-| Codex CLI 8차 Part B | B-L14 | 고정 문장의 계약을 일부만 확인한다 |
-| Codex CLI 8차 Part B | B-L15 | 저장소 경로가 진단에 줄을 더 넣을 수 있다 |
-| Codex CLI 8차 Part B | B-L17 | 6단계 표시 파일의 경로가 escape 없이 shell source에 들어간다(A9와 같은 자리) |
-| 새 문맥 reviewer 9차 | 관찰 (3) | 거부 문장의 `rel`이 세트의 directory 이름을 그대로 싣는다(이 범위 전부터의 것) |
+| reviewer | 번호 | 내용 | 처분 |
+|---|---|---|---|
+| Codex CLI 8차 Part A | A6 | 증거가 이미 끝난 재리뷰를 남은 것으로 적었다 | 기록을 고쳤다(위 리뷰 줄). 닫는 것은 reviewer |
+| Codex CLI 8차 Part A | A7 | 한계 26이 fixture의 비밀번호를 틀리게 적는다 | 열림 |
+| Codex CLI 8차 Part A | A8 | 5단계의 실행 대응에 단서 둘이 필요하다 | 열림 |
+| Codex CLI 8차 Part A | A9 | 6단계 표시 파일의 경로에 `'`가 없다고 가정한다 | 열림 |
+| Codex CLI 8차 Part A | A10 | ADR 한계 10이 실패의 결과가 둘이라고 한다 | 열림 |
+| Codex CLI 8차 Part A | A11 | 6단계가 `PGSERVICE` 거부를 실제보다 크게 적는다 | 열림 |
+| Codex CLI 8차 Part B | B-L12 | 형식이 틀린 manifest의 test가 decode 오류를 따로 지키지 않는다(r8l12c 생존) | 열림(옮긴 diff 1차 Part B가 이월했다) |
+| Codex CLI 8차 Part B | B-L14 | 고정 문장의 계약을 일부만 확인한다 | 열림(이월) |
+| Codex CLI 8차 Part B | B-L15 | 저장소 경로가 진단에 줄을 더 넣을 수 있다 | 열림(이월) |
+| Codex CLI 8차 Part B | B-L16 | 안내하는 명령이 설정의 값도 출력한다 | 완화: 화면에서만 보고 기록·공유하지 말라는 경고(a54a2cc). 값은 여전히 나온다. 닫는 것은 reviewer |
+| Codex CLI 8차 Part B | B-L17 | 6단계 표시 파일의 경로가 escape 없이 shell source에 들어간다(A9와 같은 자리) | 열림(이월) |
+| Codex CLI 8차 Part B | B-L18 | 허용된 key의 이상한 값을 뒤의 git 명령이 오류 문장에 되풀이한다 | 제안 task P1-004J로 옮겼다. 동작은 그대로이고 옮긴 것은 닫은 것이 아니다(옮긴 diff 1차 Part B가 이월했다) |
+| 새 문맥 reviewer 9차 | 관찰 (3) | 거부 문장의 `rel`이 세트의 directory 이름을 그대로 싣는다(이 범위 전부터의 것) | 결함으로 세지 않은 관찰. 그대로 |
 
 **검증** (a54a2cc의 깨끗한 tree, `git status --short` 0줄, 출력 파일마다 첫 줄에 commit. macOS arm64, 1분 load average 60.6–75.1. 출력 파일은 줄 끝의 공백만 지웠다):
 
 | 명령 | 종료 상태 | 결과 | 출력 |
 |---|---|---|---|
-| `git fetch origin` | 0 | origin/main 7f1d88d, HEAD의 조상이다 | (출력 없음) |
+| `git fetch origin` | 0 | origin/main 7f1d88d, HEAD의 조상이다(그때의 사실. 그 뒤 main은 d4c4699로 나아갔고, agent/P1-006-2 936276a를 합친 e972950부터 다시 조상이다) | (출력 없음) |
 | `mise exec -- make check` | 0 | web test 77, Go `ok` 줄 22개, docs-check PASS | [move_make_check.txt](move_make_check.txt) |
 | `mise exec -- make docs-check` | 0 | `PASS: 30 policies / 30 trace rows / 30 acceptance cases …` | [move_docs_check.txt](move_docs_check.txt) |
 | `mise exec -- make contract-breaking` | 0 | buf breaking(origin/main 대비)와 REST: `No changes detected` | [move_contract_breaking.txt](move_contract_breaking.txt) |
@@ -114,6 +116,34 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 | `git diff --check agent/P1-006-2...HEAD` (증거 commit 직전의 tree) | 0 | 출력 없음 | (출력이 없다) |
 
 `p1-004c-rec` label의 container와 volume은 끝난 뒤 0개였다.
+
+### 옮긴 diff의 리뷰와 조치 (2f7f1b2..0c15eaa)
+
+Codex CLI 0.179.0이 두 부분으로 보고 PASS(Part A: low 4, A12–A15. Part B: low 6, 새 B-L19와 이월 B-L12·B-L14·B-L15·B-L17·B-L18), 새 문맥 Claude reviewer(claude-opus-5-5)가 보고 PASS(low 2, L1·L2)를 냈다. 보고서: `P1-004C_rec_codex_1a.md`, `P1-004C_rec_codex_1b.md`, `P1-004C_rec_claude_1.md`. 그 뒤 agent/P1-006-2(936276a: agent/P1-004B-2 a50a524와 main d4c4699를 합친 것, PR #34)를 합쳤다(merge commit e972950, 충돌은 `context/PROJECT_STATUS.md` 하나: base 쪽 줄을 두고 이 task의 줄 하나를 뒤에). 이 merge와 아래 문서 commit은 리뷰 전이다: 확인은 PR에 적는다.
+
+| 결함 | 조치 |
+|---|---|
+| A12 = L1 (low): 리뷰 범위가 틀렸다 | **고침(기록).** Codex 8차와 새 문맥 9차의 범위는 `05e7ff8..a31c3e6`이다(위 리뷰 줄, ACTIVE_TASKS의 `cross_provider_review`). 새 문맥 8차(`d378fbb..05e7ff8`, low 1 R5)를 따로 적었다 |
+| A13 = L2 (low): 대조 문장이 충돌 파일과 바뀐 줄이 다른 파일을 섞었다 | **고침(문장).** 위 "원래 변경과의 대조" |
+| A14 (low): r8l12c의 반례가 틀렸다 | **고침(문장).** `Files` 배열은 빈 map이 되어 거부된다. 반례는 `Restore`가 `true`인 것이다(Go로 두 입력을 decode해 확인) |
+| A15 (low): 열린 low 목록이 지난 low 열둘을 다 맞추지 않는다 | **고침(표).** 위 표에 열둘과 처분, 관찰 (3)은 세지 않은 관찰이라고 |
+| B-L19 (low): 안내하는 명령도 git이 시작할 때 include를 처리할 수 있다 | **고침(문서).** 재현했다(git 2.56.1, 임시 bare 저장소, 아래). runbook 3단계는 저장소 밖에서 절대 경로로, `GIT_CONFIG_*`를 비우고 system·global 설정 없이 보라고 하고, ADR-026 8행은 약속을 목록의 내용으로 좁혔다. code의 고정 문장("see it with git config --file config --no-includes --list in that repository")은 바꾸지 않았다: 목록에 대해 틀린 말은 아니고, runbook이 "in that repository"를 그 저장소의 config 파일로 풀어 적는다. 다만 그 문장대로 저장소 안에서 돌리면 시작할 때 include를 처리하므로, 문장에서 "in that repository"를 빼거나 절대 경로를 쓰라고 바꾸는 것은 code 변경이라 이 round에서 하지 않고 보고한다 |
+| 새 문맥 9차 권고 (2)의 정정(그 reviewer가 스스로 틀렸다고 함) | **확인하고 기록을 고쳤다.** `git config --list --local`도 include한 파일의 것을 목록에 싣지 않는다(재현: include한 파일의 key가 `--list --local`과 `--file config --no-includes --list`에는 0번, `--file config --includes --list`에는 1번 나왔다). 두 명령의 차이는 목록의 대상(그 파일을 직접 이름하는가)뿐이다. ADR-026 8행과 위 a54a2cc 조치의 "include를 따르지 않고 그 파일만 읽는다"는 저장소 밖에서 절대 경로로 돌릴 때만 맞다 |
+| 세지 않은 관찰(새 문맥 1차): runbook이 거부된 저장소를 CONFIG_DIR 아래에서 보라고 한다 | **고침(한 줄).** 4단계의 `backup verify`가 거부했으면 `NEW_DIR/repos/<tenant>/<scope>.git`이라고 더했다 |
+
+**B-L19의 재현** (git 2.56.1, scratchpad의 임시 bare 저장소 `r.git`, 출력은 종료 상태만 보관하지 않고 여기 적는다):
+
+| 시험 | 종료 상태 |
+|---|---|
+| 저장소 config에 `include.path`가 깨진 파일을 가리킴. 저장소 안에서 `git config --file config --no-includes --list` | 128 (`fatal: bad config line 1 in file …/bad.cfg`) |
+| 같은 config, 저장소 밖에서 `git config --file <절대 경로>/config --no-includes --list` | 0 |
+| 같은 config, 저장소 안에서 옛 `git config --list --local` | 128 |
+| 환경 `GIT_CONFIG_COUNT=1`, `includeIf.gitdir:**/r.git.path` = 깨진 파일. 저장소 안에서 안내 명령 | 128 |
+| 같은 환경, 저장소 밖에서 절대 경로 | 0 |
+| `cd / && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git config --file <절대 경로>/config --no-includes --list` | 0 (git init이 쓴 다섯 줄) |
+| include가 맞는 파일을 가리킴. 저장소 안에서 `git config demo.included`(include한 key) | 0, 값 `yes`: 시작할 때 include를 읽었다 |
+
+**열린 low (옮긴 diff 1차)**: 새 low 가운데 고치지 않은 것은 없다. 이월된 다섯(B-L12, B-L14, B-L15, B-L17, B-L18)은 위 표 그대로다.
 
 ## 여덟째 리뷰의 결함과 조치 (작성자의 기록)
 
@@ -129,7 +159,7 @@ commit 전의 작업 tree에서 훈련을 여러 번 돌렸다. 실패한 것: d
 | A5 (low): 다시 만든 `roles.sql`이 실패할 때 보고를 읽는 오류를 버린다 | 확인됨(code 읽기) | **고침.** 그 오류도 실패 문장에 낸다(`(reading it: …)`. step의 오류는 명령 이름과 바이트 수만 담는다) | r8a5(장애 주입: 둘째 `roles.sql`도 틀리게, 보고 읽기도 실패하게): 훈련이 `roles.sql: psql failed …`와 `(reading it: grep failed: exit status 2 (stderr bytes 47))`로 실패 |
 | B-L10 (low): 진단의 오류 처리에 회귀 test가 없다 | — | **한계로 옮김.** ADR-026 한계 28: 진단 경로는 변형으로 한 번 확인했고(r8a5, 7차 r7l4b) 회귀 test는 없다. 장애 주입 장치를 더하는 것은 이 round의 범위 밖이다 | — |
 | B-L11 (low): 6단계의 확인이 shell 변수만 보고, `if shell != ""`를 통째로 빼도 통과한다 | 돌려서 재현하지는 않았다(code 읽기: 고치기 전 code에는 shell이 돌았는지 보는 것이 없다) | **고침.** 확인을 자식 process(`sh -c '[ "$PGOPTIONS" = … ]'`)로 하고(export되었는지), shell이 돌았다는 파일을 남겨 test가 본다 | r8l11a(export 없이 shell 변수만), r8l11b(cliIn이 shell을 돌리지 않음) 모두 실패 |
-| B-L12 (low): 형식이 없는 것, 0, JSON이 아닌 것, 파일이 없는 manifest를 test하지 않는다 | 확인됨(code 읽기: 네 경우의 test가 없었다) | **고침(test).** 맞는 digest로 넷 모두 `backup roles`와 `verify`가 "the manifest is of another format"으로 거부하는지 본다 | r8l12a(파일 없음을 받음), r8l12b(형식 없음·0을 받음) 실패. r8l12c(`json.Unmarshal`의 오류를 보지 않음)는 **통과**: test의 JSON 아닌 경우는 잘린 JSON 하나이고, 잘린 JSON은 m을 비운 채 두어 형식 검사가 거부한다. 겹치는 것은 이 경우뿐이다: 타입이 틀린 JSON(예: `Files`가 배열)은 앞의 field를 채운 채 오류를 낼 수 있어 형식 검사가 대신하지 못하고, 그런 경우의 test는 없다(새 문맥 reviewer 9차의 권고, Codex 8차 B-L12: 열린 low) |
+| B-L12 (low): 형식이 없는 것, 0, JSON이 아닌 것, 파일이 없는 manifest를 test하지 않는다 | 확인됨(code 읽기: 네 경우의 test가 없었다) | **고침(test).** 맞는 digest로 넷 모두 `backup roles`와 `verify`가 "the manifest is of another format"으로 거부하는지 본다 | r8l12a(파일 없음을 받음), r8l12b(형식 없음·0을 받음) 실패. r8l12c(`json.Unmarshal`의 오류를 보지 않음)는 **통과**: test의 JSON 아닌 경우는 잘린 JSON 하나이고, 잘린 JSON은 m을 비운 채 두어 형식 검사가 거부한다. 겹치는 것은 이 경우뿐이다: 타입이 틀린 JSON 가운데 `Format`과 `Files`를 맞게 둔 것(예: `Restore`가 `true`)은 그 두 field를 채운 채 오류를 내므로 형식 검사가 대신하지 못하고, 그런 경우의 test는 없다. (`Files`가 배열인 것은 map이 비어 `len(m.Files) == 0`이 거부한다: 옮긴 diff 1차 리뷰 A14. 앞의 글은 그것을 예로 들었다. Go 1.27.5로 두 입력을 decode해 확인했다)(새 문맥 reviewer 9차의 권고, Codex 8차 B-L12: 열린 low) |
 
 ADR-026의 "승인받는 것"은 열 가지 그대로이고 모두 사용자 승인을 기다린다: 이 round는 7번(명령이 거부하는 것)의 문장과, 10번이 따르는 runbook 3·1단계의 글에 닿는다. 새 의존성, migration, `.github/workflows`, `Makefile`, `scripts/` 변경은 없다.
 
