@@ -405,6 +405,45 @@
       "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다"
     },
     {
+      "id": "OPS-004",
+      "title": "독립 리뷰의 첫 reviewer: 구현 provider와 리뷰 provider의 분리 (ADR-020 C7의 답)",
+      "status": "IN_REVIEW",
+      "depends_on": [
+        "OPS-001",
+        "OPS-002"
+      ],
+      "policies": [
+        "POL-016",
+        "POL-021",
+        "POL-029",
+        "POL-030"
+      ],
+      "requirements": [
+        "REQ-016",
+        "REQ-021",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-016",
+        "AT-021",
+        "AT-030"
+      ],
+      "acceptance": "사용자 결정(2026-12-21)을 ADR-027, AGENTS.md 운영 방식, CLAUDE.md, ADR-018 결정 3의 보완, ADR-020 C7, Multi-AI 개발 정책에 반영. 정책 30개와 명세의 조항은 바꾸지 않는다. reviewer의 수와 통과 기준은 그대로",
+      "expected_files": [
+        "docs/adr/ADR-027.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "docs/adr/ADR-018.md",
+        "docs/adr/ADR-020.md",
+        "docs/MULTI_AI_DEVELOPMENT_POLICY.md",
+        "context/"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-004-1",
+      "base_sha": "a6b2c85",
+      "note": "문서만 바꾼다. gate 자체(AGENTS.md, CLAUDE.md)를 바꾸는 PR이므로 agent가 merge하지 않는다(ADR-018 결정 6). ADR-027의 결정 1–5는 사용자 결정이고 적용 세부 1–7은 제안이다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다"
+    },
+    {
       "id": "P1-002B",
       "title": "Control Plane이 git의 version을 확인한다",
       "status": "TODO",

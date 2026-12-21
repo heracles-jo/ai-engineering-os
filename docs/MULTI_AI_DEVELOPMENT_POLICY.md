@@ -1,7 +1,7 @@
 # Multi-AI 개발 정책
 
 - 근거: [ADR-020](adr/ADR-020.md), POL-006, POL-010, POL-012, POL-016, POL-020, POL-022 · 상태: **아직 적용하지 않는다.** [전환 gate](DEVELOPMENT_TRANSITION.md)와 사용자의 P4 승인 뒤, P4-000부터다.
-- 그 전(P0–P3)의 개발 방식은 AGENTS.md의 "운영 방식"과 [ADR-018](adr/ADR-018.md)이다: Claude Code가 구현하고 Codex CLI와 새 문맥의 reviewer가 독립 리뷰한다.
+- 그 전(P0–P3)의 개발 방식은 AGENTS.md의 "운영 방식"과 [ADR-018](adr/ADR-018.md)이다: Claude Code가 구현하고 Codex CLI와 새 문맥의 reviewer가 독립 리뷰한다. Codex가 구현한 변경은 Claude Code와 새 문맥의 reviewer가 독립 리뷰한다([ADR-027](adr/ADR-027.md)).
 
 ## Provider
 
@@ -46,7 +46,7 @@
 - 실질적인 구현 task는 다음 가운데 하나라도 바꾸는 것이다: 제품 code, DB schema와 migration, 공개 계약(API·event·protobuf), test, CI와 build, 배포 설정, 보안 설정. 그리고 gate 자체(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI.md, prompts/, 검증 script).
 - **한 provider로 해도 되는 것**: 위에 들지 않는 단순한 문서 수정(오탈자, 문장, link), context 상태 문서의 갱신, 형식만 바꾸는 변경. 애매하면 실질적인 것으로 본다.
 - 이 예외가 없애는 것은 Orchestrator가 그 task에 두 provider를 배정할 의무뿐이다. merge의 조건은 줄지 않는다: 한 provider로 한 변경도 agent가 merge하려면 AGENTS.md "운영 방식"의 조건 전부(CI, 독립 리뷰 둘, high risk면 사람의 명시 승인)를 채워야 한다. 독립 리뷰가 필요 없는 종류의 변경은 없다. 그래서 agent가 merge하는 변경에서는 이 예외로 리뷰의 비용이 줄지 않는다: 줄이려면 ADR-018을 고쳐야 하고 사용자의 승인이 필요하다([ADR-020](adr/ADR-020.md) C8).
-- **전환 뒤의 독립 리뷰.** ADR-018 결정 3의 reviewer 둘은 그대로다: 다른 공급자의 model과, 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer. 두 provider 규칙의 "독립 검토"는 앞의 것이고 뒤의 것을 대신하지 않는다. 앞의 reviewer는 구현한 provider와 다른 공급자의 model이다. 뒤의 reviewer(새 문맥)의 조건은 ADR-018 그대로여서 작성자와 같은 model이어도 된다. 통과와 기록의 기준도 ADR-018 결정 3 그대로다. ADR-018은 앞의 reviewer를 Codex CLI로 적었다: Codex가 구현한 변경에서 그것을 누구로 할지는 이 문서가 정하지 않는다. ADR-018의 변경이고 사용자의 승인으로 P4-000 전에 정한다([ADR-020](adr/ADR-020.md) C7). 정해지기 전에는 Codex가 구현한 변경을 agent가 merge하지 않는다.
+- **전환 뒤의 독립 리뷰.** ADR-018 결정 3의 reviewer 둘은 그대로다: 다른 공급자의 model과, 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer. 두 provider 규칙의 "독립 검토"는 앞의 것이고 뒤의 것을 대신하지 않는다. 앞의 reviewer는 구현한 provider와 다른 공급자의 model이다. 뒤의 reviewer(새 문맥)의 조건은 ADR-018 그대로여서 작성자와 같은 model이어도 된다. 통과와 기록의 기준도 ADR-018 결정 3 그대로다. ADR-018은 앞의 reviewer를 Codex CLI로 적었다: 사용자가 2026-12-21에 정했다([ADR-027](adr/ADR-027.md), [ADR-020](adr/ADR-020.md) C7의 답). Claude Code가 구현하면 Codex가, Codex가 구현하면 Claude Code가, 그 밖의 승인된 provider가 구현하면 그와 다른 승인된 provider가 앞의 reviewer다. 그 provider를 쓸 수 없으면 BLOCKED이고 같은 provider의 새 문맥 리뷰로 대신하지 않는다.
 - 같은 provider의 다른 모델, 같은 provider의 새 세션은 "서로 다른 provider"가 아니다.
 
 ## Provider를 쓸 수 없을 때
