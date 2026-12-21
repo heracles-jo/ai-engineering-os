@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Remove one protection of scripts/pr-audit.py, of its tests or of this runner at a time, in a copy, and run scripts/test_pr_audit.py.
+
+Usage: python3 -B context/audits/pr_audit_mutations.py   (from the repository root; writes nothing in it)
+It first runs the tests on the script as it is: they must pass. Then one line per mutation: DETECTED when an
+assertion of the tests fails on the weakened copy, NOT DETECTED when the tests pass or stop on errors alone.
+Exit status 1 when a mutation is not detected or no longer applies to the script, 2 when the baseline fails.
+"""
+import concurrent.futures
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+SCRIPT, TESTS, RUNNER = 'scripts/pr-audit.py', 'scripts/test_pr_audit.py', 'context/audits/pr_audit_mutations.py'
+
+
+def clean():
+    """The environment of every command that is run here: nothing that the caller set for git. One of the mutations
+    takes away what keeps the tests apart from their caller: with the caller's GIT_INDEX_FILE or GIT_DIR, the
+    repositories those tests build would then be the caller's."""
+    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+
+
+def run(cmd, cwd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, env=clean())
+
+
+def last_line(r):
+    lines = r.stderr.decode(errors='replace').strip().splitlines()
+    return lines[-1] if lines else f'no output (exit status {r.returncode})'
+
+
+def read():
+    return {file: (ROOT / file).read_text(encoding='utf-8') for file in (SCRIPT, TESTS, RUNNER)}
+
+
+MUTATIONS = {
+    'list only the first page': ("'--hostname', HOST, '--paginate', ", "'--hostname', HOST, "),
+    'ask the repository that gh would choose': ("f'repos/{repo}/{path}'", "'repos/{owner}/{repo}/' + path"),
+    'ask the host that gh would choose': ("'gh', 'api', '--hostname', HOST, ", "'gh', 'api', "),
+    'take any host for github.com': ("H = re.escape(HOST)", "H = r'[^/:@]+'"),
+    'take the start of a longer path for the repository': ("ORIGIN.fullmatch(url[:-1]", "ORIGIN.match(url[:-1]"),
+    'take . and .. for the name of a repository': ("    if not m or m.group(2) in ('.', '..'):", "    if not m:"),
+    'print the url of origin when it is refused': ("no other form is taken for a repository on {HOST}')", "no other form is taken for a repository on {HOST}: ' + url)"),
+    'show what a failing command said as it is': ("said = URLISH.sub('<not shown>', p.stderr.decode(errors='replace').strip())", "said = p.stderr.decode(errors='replace').strip()"),
+    'take a dot of github.com for any character': ("H = re.escape(HOST)", "H = HOST"),
+    'take a user or a password before the host': ("(?:https://{H}/|", "(?:https://(?:[^/@\\s]+@)?{H}/|"),
+    'take any user of ssh in a url': ("|ssh://git@{H}/|", "|ssh://[^/@]+@{H}/|"),
+    'take any user of ssh before a colon': ("|git@{H}:)", "|[^/@:]+@{H}:)"),
+    'take a dot in the name of an owner': ("OWNER, REPO = r'([A-Za-z0-9-]+)', ", "OWNER, REPO = r'([A-Za-z0-9.-]+)', "),
+    'take any character in the name of a repository': (", r'([A-Za-z0-9_.-]+?)'\n", ", r'([^/]+?)'\n"),
+    'take any character for the dot of .git': ("{REPO}(?:\\.git)?/?')", "{REPO}(?:.git)?/?')"),
+    'take . for the name of a repository': ("m.group(2) in ('.', '..'):", "m.group(2) == '..':"),
+    'take .. for the name of a repository': ("m.group(2) in ('.', '..'):", "m.group(2) == '.':"),
+    'take a url with white space around it': ("ORIGIN.fullmatch(url[:-1] if url.endswith('\\n') else url)", "ORIGIN.fullmatch(url.strip())"),
+    'read the url that git pushes to': ("run('git', 'remote', 'get-url', 'origin')", "run('git', 'remote', 'get-url', '--push', 'origin')"),
+    'read the url as it is written in the configuration': ("run('git', 'remote', 'get-url', 'origin')", "run('git', 'config', '--get', 'remote.origin.url')"),
+    'answer for one repository whatever origin is': ("    return f'{m.group(1)}/{m.group(2)}'", "    return 'o1/r1'"),
+    'list only the open pull requests': ("'pulls?state=all&per_page=100'", "'pulls?per_page=100'"),
+    'ask for the check runs of the base': ("f' checks: {checks(head)}'", "f' checks: {checks(p[\"base_sha\"])}'"),
+    'do not compare main here with main of the repository': ("    if there is not None and there != tip:\n", "    if False:\n"),
+    'ask for main of the repository and do not use it': ("lambda sha: check_runs(repo, sha), main_now(repo))", "lambda sha: check_runs(repo, sha), main_now(repo) and None)"),
+    'do not say whose pull requests are audited': ("            out(f'pull requests of {HOST}/{repo}, the repository that origin is')\n", ''),
+    'take optional locks': ("GIT_OPTIONAL_LOCKS='0', ", ''),
+    'let git start the file system monitor': ("        cmd = ('git', '-c', 'core.fsmonitor=false', *cmd[1:])", '        pass'),
+    'audit a partial clone': ("    if git('config', '--get-regexp', PARTIAL, ok=(0, 1))[1]:", '    if False:'),
+    'see only one way to configure a partial clone': ("PARTIAL = r'^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$'", "PARTIAL = r'^extensions\\.partialclone$'"),
+    'see only the promisor of origin': ("|remote\\..*\\.(promisor|partialclonefilter))$'", "|remote\\.origin\\.(promisor|partialclonefilter))$'"),
+    'take a local name for origin/main': ("MAIN = 'refs/remotes/origin/main'", "MAIN = 'origin/main'"),
+    'allow lazy fetch': ("GIT_NO_LAZY_FETCH='1', ", ''),
+    'ignore a failed command': ('    if p.returncode not in ok:', '    if False:'),
+    'accept an empty listing': ('            if not prs:', '            if False:'),
+    'let a missing program or an unreadable record file crash': ('    except (Failed, ValueError, OSError) as e:', '    except (Failed, ValueError) as e:'),
+    'list reverts as git is configured to match them': ("    fields = git('rev-list', '--encoding=UTF-8', '--format=%h %s%x00%B%x00', tip)[1].split('\\x00')\n    if len(fields) % 2 == 0 or fields[-1].strip():\n        raise Failed('git rev-list printed something that is not a list of commits')\n    for first, message in zip(fields[0:-1:2], fields[1::2]):\n        header, found, title = first.lstrip('\\n').partition('\\n')\n        if not header.startswith('commit ') or not found:\n            raise Failed('git rev-list printed something that is not a commit')\n        if any(row.lower().startswith('revert') for row in message.splitlines()):\n            out('  ' + title)\n",
+        "    for title in git('log', '--format=%h %s', '-i', '--grep=^Revert', tip)[1].splitlines():\n        out('  ' + title)\n"),
+    'look for a revert in the title only': ("for row in message.splitlines()):", "for row in message.splitlines()[:1]):"),
+    'take any mention of a revert': ("row.lower().startswith('revert')", "'revert' in row.lower()"),
+    'accept a pull request listed twice': ("        if p['number'] in seen:", '        if False:'),
+    'accept any pull request record': ('        if not ok:', '        if False:'),
+    'accept a number that is not a positive integer': ("type(p['number']) is int and p['number'] > 0", "isinstance(p['number'], int)"),
+    'accept any state': ("and p['state'] in ('open', 'closed')", ''),
+    'accept anything as a commit id': ("isinstance(p[k], str) and SHA.fullmatch(p[k]) for k in ('head_sha', 'base_sha')", "isinstance(p[k], str) for k in ('head_sha', 'base_sha')"),
+    'accept anything as the merge commit id': ("isinstance(p['merge'], str) and SHA.fullmatch(p['merge']) is not None", "isinstance(p['merge'], str)"),
+    'accept merged and open at once': ("and p['state'] == 'closed' and p['merge'] is not None and not p['draft'])", "and p['merge'] is not None and not p['draft'])"),
+    'accept merged and draft at once': (" and not p['draft'])", ')'),
+    'accept anything as the time of the merge': ("ok = (when(p['merged_at'])", "ok = (isinstance(p['merged_at'], str) and p['merged_at'] != ''"),
+    'accept a time that no clock shows': ("datetime.datetime.strptime(text, WHEN).strftime(WHEN) == text", "re.fullmatch(r'\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ', text) is not None"),
+    'accept any text as a branch name': ("isinstance(p[k], str) and NAME.fullmatch(p[k]) for k in ('head', 'base')", "isinstance(p[k], str) and p[k] for k in ('head', 'base')"),
+    'accept a missing merge commit': ('if not merge or not exists(merge):', 'if False:'),
+    'accept a merge commit outside main': ("elif not is_ancestor(merge, tip):", 'elif False:'),
+    'accept a missing head commit': ('        elif not exists(head):\n            why = f"head', '        elif False:\n            why = f"head'),
+    'skip the comparison': ('elif not same_change(merge, head):', 'elif False:'),
+    'compare the new contents only': ('    return bool(base) and replaced(base, head) == replaced(before, merge)',
+                                      '    return bool(base) and {k: v[1] for k, v in replaced(base, head).items()} == {k: v[1] for k, v in replaced(before, merge).items()}'),
+    'compare the paths only': ('    return bool(base) and replaced(base, head) == replaced(before, merge)',
+                               '    return bool(base) and set(replaced(base, head)) == set(replaced(before, merge))'),
+    'take an ancestor head as merged': ("    before = commit(merge + '^')", "    if is_ancestor(head, merge):\n        return True\n    before = commit(merge + '^')"),
+    'compare without a common ancestor': ('    return bool(base) and replaced(base, head) == replaced(before, merge)',
+                                          '    return bool(before) and replaced(base or before, head) == replaced(before, merge)'),
+    'compare a run of commits as a whole': ('    return bool(base) and replaced(base, head) == replaced(before, merge)',
+                                            "    fork = git('merge-base', merge, head, ok=(0, 1))[1]\n    count = len(git('rev-list', '--no-merges', fork + '..' + head)[1].split()) if fork else 0\n    return bool(base) and replaced(base, head) == replaced(before, merge) or count > 1 and replaced(fork, head) == replaced(commit(f'{merge}~{count}'), merge)"),
+    'pair renames': ("'--raw', '--no-renames', '--no-abbrev'", "'--raw', '-M', '--no-abbrev'"),
+    'do not compare the modes of files': ('        found[path] = ((old_mode, old), (new_mode, new))', '        found[path] = (old, new)'),
+    'accept a merge into another branch': ('        elif merge not in line_of_main:', '        elif False:'),
+    'do not count NOT_VERIFIED': ("            problems += verdict[n] != 'MERGED_INTO_MAIN'", '            problems += 0'),
+    'treat open as closed': ("        elif p['state'] == 'open':", "        elif p['state'] == 'never':"),
+    'measure a closed pull request from main': ("base = git('merge-base', p['base_sha'], head)[1]", "base = git('merge-base', tip, head)[1]"),
+    'compare a closed pull request without the modes': ('                differ = len(files & set(replaced(head, tip)))',
+                                                        "                differ = len({f for f in files if git('rev-parse', '-q', '--verify', f'{head}:{f}', ok=(0, 1))[1] != git('rev-parse', '-q', '--verify', f'{tip}:{f}', ok=(0, 1))[1]})"),
+    'assume the commits of a closed pull request exist': ("            if exists(head) and exists(p['base_sha']):", '            if True:'),
+    'do not count CLOSED_UNRESOLVED': ('            problems += became is None', '            problems += 0'),
+    'accept a record for another head': ("if ack.get('head') != p['head_sha']:", 'if False:'),
+    'accept a record without a note': ("if not isinstance(ack.get('note'), str) or not ack['note'].strip():", 'if False:'),
+    'accept a record with both outcomes': ("if ('replaced_by' in ack) == ('abandoned' in ack):", "if 'replaced_by' not in ack and 'abandoned' not in ack:"),
+    'accept a truthy abandoned': ("if ack['abandoned'] is True else", "if ack['abandoned'] else"),
+    'accept a replaced_by that is not an integer': ("if type(by) is not int or by == p['number']:", "if by == p['number']:"),
+    'accept a replacement that is not verified': ("if verdict.get(by) != 'MERGED_INTO_MAIN':", 'if by not in verdict:'),
+    'accept a key written twice': ('        if len(keys) != len(set(keys)):', '        if False:'),
+    'do not count a stray record': ('        problems += 1\n    heads = {}', '    heads = {}'),
+    'ignore detached work trees': ('    tips += [', '    [] + ['),
+    'ignore a work tree that cannot be read': ("        dirty = git('-C', path, 'status', '--porcelain', '--untracked-files=all', '--ignore-submodules=all',\n                    env=without_filters(path))[1]",
+                                               "        dirty = ''"),
+    'let configuration hide untracked files': (" '--untracked-files=all', '--ignore-submodules=all',", " '--ignore-submodules=all',"),
+    'accept a failing status of a work tree': ("                    env=without_filters(path))[1]", "                    env=without_filters(path), ok=(0, 128))[1]"),
+    'look into submodules': (" '--untracked-files=all', '--ignore-submodules=all',", " '--untracked-files=all',"),
+    'run git status with the content filters on': ("                    env=without_filters(path))[1]", "                    )[1]"),
+    'leave a required filter required': ("(('clean', ''), ('smudge', ''), ('process', ''), ('required', 'false'))", "(('clean', ''), ('smudge', ''), ('process', ''))"),
+    # Leaving only the clean filter on is not in this list: no test can tell it apart, because git does not run a clean
+    # or smudge command of a filter whose process setting is present, even when it is empty (measured with git 2.56.1).
+    'turn off the clean filters only': ("(('clean', ''), ('smudge', ''), ('process', ''), ('required', 'false'))", "(('clean', ''), ('required', 'false'))"),
+    'turn off the filters of the first work tree only': ("    _, out = run('git', '-C', path, 'config', '-z', '--name-only',", "    _, out = run('git', 'config', '-z', '--name-only',"),
+    'inherit every git variable of the caller': ("env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_') or k in KEPT}", 'env = dict(os.environ)'),
+    'inherit the repository the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_DIR', 'GIT_WORK_TREE')"),
+    'inherit the index the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_INDEX_FILE')"),
+    'inherit the configuration file the caller named': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG')"),
+    'inherit the settings of a calling git command': ("'GIT_CONFIG_NOSYSTEM')", "'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_PARAMETERS')"),
+    'follow replacement objects': ("GIT_NO_REPLACE_OBJECTS='1', ", ''),
+    'follow grafts': (", GIT_GRAFT_FILE=os.devnull)", ')'),
+    'read the history in the configured encoding': ("'--encoding=UTF-8', ", ''),
+    'leave out a remote branch that is on main': ("        elif sha not in heads[name]:", "        elif sha not in heads[name] and not is_ancestor(sha, tip):"),
+    'do not say that a remote branch is on main': ("(' (it is on origin/main)' if is_ancestor(sha, tip) else '')", "''"),
+    'ask the local main whether a remote branch is on main': ("(' (it is on origin/main)' if is_ancestor(sha, tip) else '')", "(' (it is on origin/main)' if is_ancestor(sha, 'main') else '')"),
+    'turn off the first filter only': ("for name in names\n", "for name in names[:1]\n"),
+    'leave a filter that is only required': ("FILTERS = r'^filter\\..*\\.[^.]+$'", "FILTERS = r'^filter\\..*\\.(clean|smudge|process)$'"),
+    'list the reverts of the checked out branch': ("'--format=%h %s%x00%B%x00', tip)", "'--format=%h %s%x00%B%x00', 'HEAD')"),
+    'list the reverts of the first parents only': ("git('rev-list', '--encoding=UTF-8',", "git('rev-list', '--first-parent', '--encoding=UTF-8',"),
+    'end a commit message at a control character': ("'--format=%h %s%x00%B%x00', tip)[1].split('\\x00')", "'--format=%h %s%x00%B%x00', tip)[1].replace('\\x01', '\\x00').split('\\x00')"),
+    'compare a closed pull request with its base': ("set(replaced(head, tip))", "set(replaced(head, base))"),
+}
+
+# The same for what keeps the tests themselves apart from whoever runs them: here the copy of the tests is changed.
+TEST_MUTATIONS = {
+    'tests: read the configuration of the user': ("os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)\n", ''),
+    'tests: build the repositories with the variables of the caller': ("CLEAN = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}", 'CLEAN = dict(os.environ)'),
+}
+
+
+# And for what this runner itself does for the tests it runs: here the copy of the runner is changed, and the test of
+# the runner in the copy of the tests runs that copy. (The old text is written in two pieces: it must occur once in this file.)
+RUNNER_MUTATIONS = {
+    'runner: give the tests the variables of the caller': ('env=' 'clean())', 'env=None)'),
+    'runner: leave the input of the caller open to the tests': ('stdin=' 'subprocess.DEVNULL, ', ''),
+    'runner: stop when a test run says nothing': ('lines[-1] if ' 'lines else', 'lines[-1] if True else'),
+}
+
+
+def attempt(item, sources):
+    """(name, None when the mutation does not apply or else whether an assertion of the tests failed, the last line)."""
+    name, target, (old, new) = item
+    if sources[target].count(old) != 1:
+        return name, None, f'{sources[target].count(old)} matches'
+    with tempfile.TemporaryDirectory() as tmp:
+        for file, text in sources.items():
+            (pathlib.Path(tmp) / file).parent.mkdir(parents=True, exist_ok=True)
+            (pathlib.Path(tmp) / file).write_text(text.replace(old, new) if file == target else text, encoding='utf-8')
+        r = run([sys.executable, '-B', TESTS], tmp)
+    last = last_line(r)
+    return name, ('failures=' in last) if r.returncode else False, last
+
+
+def main():
+    sources = read()
+    items = ([(name, SCRIPT, change) for name, change in MUTATIONS.items()]
+             + [(name, TESTS, change) for name, change in TEST_MUTATIONS.items()]
+             + [(name, RUNNER, change) for name, change in RUNNER_MUTATIONS.items()])
+    version = run(['git', '--version'], ROOT).stdout.decode().strip()
+    print(f'{len(MUTATIONS)} mutations of {SCRIPT}, {len(TEST_MUTATIONS)} of {TESTS} and {len(RUNNER_MUTATIONS)} of this runner, each run with {TESTS} ({version}, python {sys.version.split()[0]})')
+    baseline = run([sys.executable, '-B', TESTS], ROOT)
+    last = last_line(baseline)
+    print(f"{'the script as it is':52s} {'PASSES' if baseline.returncode == 0 else 'FAILS'}  {last}", flush=True)
+    if baseline.returncode:
+        print('the tests fail on the unchanged script: nothing can be said about the mutations')
+        return 2
+    bad = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for name, failed, last in pool.map(lambda item: attempt(item, sources), items):
+            verdict = 'DOES NOT APPLY' if failed is None else 'DETECTED' if failed else 'NOT DETECTED'
+            print(f'{name:52s} {verdict}  {last}', flush=True)
+            bad += not failed
+    print(f'not detected or not applicable: {bad}')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

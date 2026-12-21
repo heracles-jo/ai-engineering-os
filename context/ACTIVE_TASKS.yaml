@@ -384,15 +384,15 @@
       "estimated_cost": "0",
       "branch": "agent/OPS-002-2",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/20",
-      "merged": "ffd1b29 (사용자가 2026-12-20 12:33 UTC에 merge. ADR-020의 C1–C8은 답을 기다린다)",
+      "merged": "ffd1b29 (사용자가 2026-12-20 12:33 UTC에 PR #20을 squash merge. scripts/pr-audit.py: MERGED_INTO_MAIN. ADR-020의 C7은 2026-12-21에 답을 받았고(ADR-027) C1–C6과 C8은 답을 기다린다)",
       "base_sha": "da0e3fc",
-      "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C8이다(C7, C8은 리뷰에서 나왔다). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
+      "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C6과 C8이다(C7, C8은 리뷰에서 나왔다. C7은 2026-12-21에 답을 받았다: ADR-027). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
     },
     {
       "id": "OPS-003",
       "title": "CI를 self-hosted runner로 전환",
       "status": "DONE",
-      "merged": "a6b2c85 (#22, 2026-12-21, CI 50706914783 성공)",
+      "merged": "a6b2c85 (PR #22, 2026-12-21. main의 CI run 50709692992 success. scripts/pr-audit.py: MERGED_INTO_MAIN)",
       "depends_on": [],
       "policies": ["POL-021", "POL-019", "POL-020", "POL-016"],
       "requirements": ["REQ-021", "REQ-019", "REQ-020"],
@@ -405,12 +405,112 @@
       "base_sha": "ffd1b29",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/22",
       "evidence": "context/evidence/OPS-003/",
-      "note": "ADR-022 결정 7·8 명시 승인, #22 병합. #21·#23에도 같은 runner와 한도를 적용했다. NAS와 Mac mini의 권한 위험은 T-44와 ADR-022 참조."
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)를 바꾸므로 사용자의 명시 승인으로만 merge한다. 사용자가 2026-12-21에 CI의 통과를 보고 \"정상이면 머지 진행해줘\"라고 했다: 그 말은 그 뒤에 적은 ADR-022 결정 7과 결정 8의 승인이 아니어서, 둘의 명시 승인을 받은 뒤 merge한다. (2026-12-21: 사용자가 결정 7과 8을 승인했고 PR #22가 merge되었다. 승인 기록은 PR #22의 comment에 있다) Linux job의 제한 시간을 15분에서 45분으로, Go test의 package별 한도를 20분으로 올렸다(NAS에서 27분, 가장 긴 package 9분 15초). PR의 code가 NAS에서는 root와 같은 권한으로, Mac mini에서는 주인의 계정으로 돈다(ADR-022 결정 7, 위협 모델 T-44, 열린 위험 55–57). merge 뒤 열려 있는 PR(#21, #23)의 branch에 main을 merge해 self-hosted runner에서 다시 검증한다. (P1-004E의 branch는 이 note를 이렇게 줄여 적었다: ADR-022 결정 7·8 명시 승인, #22 병합. #21·#23에도 같은 runner와 한도를 적용했다. NAS와 Mac mini의 권한 위험은 T-44와 ADR-022 참조.)"
+    },
+    {
+      "id": "OPS-004",
+      "title": "독립 리뷰의 첫 reviewer(ADR-020 C7의 답), task의 전달 상태 기록과 미병합 PR 점검",
+      "status": "IN_REVIEW",
+      "depends_on": [
+        "OPS-001",
+        "OPS-002"
+      ],
+      "policies": [
+        "POL-016",
+        "POL-021",
+        "POL-029",
+        "POL-030"
+      ],
+      "requirements": [
+        "REQ-016",
+        "REQ-021",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-016",
+        "AT-021",
+        "AT-030"
+      ],
+      "acceptance": "사용자 결정 둘(2026-12-21)을 반영: (1) 구현 provider와 독립 리뷰 provider의 분리를 ADR-027, AGENTS.md 운영 방식, CLAUDE.md, ADR-018 결정 3의 보완, ADR-020 C7, Multi-AI 개발 정책에. (2) task의 전달 상태 여덟 단계, 미병합 PR 점검, Phase gate 전 main 반영 검증을 ADR-029, AGENTS.md 운영 방식에. 정책 30개와 명세의 조항은 바꾸지 않는다. reviewer의 수와 통과 기준은 그대로",
+      "expected_files": [
+        "docs/adr/ADR-027.md",
+        "docs/adr/ADR-029.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "docs/adr/ADR-018.md",
+        "docs/adr/ADR-020.md",
+        "docs/MULTI_AI_DEVELOPMENT_POLICY.md",
+        "scripts/pr-audit.py",
+        "scripts/test_pr_audit.py",
+        "Makefile",
+        "context/"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-004-1",
+      "base_sha": "c6d7813",
+      "note": "branch는 a6b2c85에서 시작했고 main을 네 번 합쳤다: e996a77(#21 뒤, 38d383a), ec57500(#23 뒤, c8df318), dfdb573(#29 뒤, 10bc00b), c6d7813(#28 뒤, 5fb0f21). 뒤의 두 merge commit은 conflict가 아닌 context/audits/2026-12-21_RECOVERY.md와 2026-12-21_PR_AUDIT.md도 손으로 고쳤는데(그 merge가 바꾼 상태를 적은 것) commit message는 \"그 밖의 파일은 자동으로 합쳐졌다\"고만 적었다(9차 리뷰 Z4: message는 고칠 수 없어 여기와 PR에 적는다). 문서, 읽기만 하는 점검 script와 그 test, 검증 script(scripts/validate_bundle.py)의 변경. gate 자체(AGENTS.md, CLAUDE.md, 검증 target인 Makefile의 docs-check, 검증 script)를 바꾸는 PR이므로 사용자의 명시 승인 없이 agent가 merge하지 않는다(ADR-018 결정 6. 승인은 delivery.approval). ADR-027의 결정 1–5와 ADR-029의 결정 1–4는 사용자 결정이고 나머지(ADR-027 적용 세부, ADR-029 결정 5–9)는 제안이었다: 2026-12-21 밤에 승인되었다(delivery.approval). 아래 괄호까지의 문장은 2026-12-21 낮(main e996a77)에 쓴 것이고 지금의 상태가 아니다(지금: #21·#23·#29·#28은 main에 있고, #24와 #26은 main이 아닌 branch로 merge되었으며, #25는 merge 없이 닫혔다. context/audits/2026-12-21_RECOVERY.md): main의 이 파일은 P1-004A부터의 task에 대해 상태만 맞춰 두었다(P1-004A의 #21은 2026-12-21에 merge되었고(main e996a77), P1-004D #23, P1-004E #24, P1-004B #25, P1-006 #26과 P1-002B #28이 열려 있고, P1-004C는 push하지 않은 local commit이, P1-001D는 commit하지 않은 작업이 있다): 그 task들의 자세한 기록과 P1-004D·P1-004E 항목은 열려 있는 PR #23–#26의 branch에 있는 이 파일이 최신이다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/27",
+      "evidence": "context/audits/2026-12-21_PR_AUDIT.md",
+      "delivery": {
+        "implemented": "YES PR #27의 commit 4abb4a2부터 그 branch의 끝까지(리뷰 round마다의 수정 commit을 모두 담는다. 최신 commit은 PR에 적는다: 파일은 자기를 담은 commit의 id를 담을 수 없다)",
+        "tested": "YES make docs-check exit 0 (context/audits/2026-12-21_docs_check_output.txt, scripts/test_pr_audit.py 포함), scripts/pr-audit.py는 git fetch origin 뒤에 exit 1이고 그것이 맞는 값이다(context/audits/2026-12-21_pr_audit_output.txt: main이 아닌 branch로 merge된 #24와 #26, merge 없이 닫힌 #25가 미해결로 남는다. #24의 변경은 #29로 main에 있다: 그것을 닫는 기록의 꼴은 OPS-005의 제안이다), 보호 조건을 뺀 변형의 결과는 context/audits/2026-12-21_pr_audit_mutations.txt (실행기 context/audits/pr_audit_mutations.py. 변형의 수는 그 출력의 첫 줄: 도구, test 파일, 실행기 자신의 변형)",
+        "pr": "YES #27",
+        "ci": "PENDING 최신 commit의 run은 PR에 적는다",
+        "review": "PENDING 열 round 모두 통과하지 못했다(통과는 두 reviewer 모두에게서 나와야 한다). reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra, 실행 log의 머리에서 읽었다)과 새 문맥의 Claude Code agent(1–8차는 model claude-fable-5-2, 9차부터는 Fable의 사용 한도 때문에 model claude-opus-5-5의 새 agent)다. 1차와 2차는 Codex CLI와 새 문맥 reviewer 둘 다 FAIL, 3차(37ce51f)는 Codex CLI FAIL·새 문맥 reviewer PASS, 4차(f75bdfc)는 둘 다 FAIL, 5차(b73267d)는 둘 다 FAIL(Codex CLI high 2·medium 5, 새 문맥 reviewer medium 2), 6차(36683b4)는 둘 다 FAIL(Codex CLI high 2·medium 3, 새 문맥 reviewer medium 2: 둘 다 rebase 판정과 partial clone의 감지를 냈다). 7차(9263ba8)는 둘 다 FAIL(Codex CLI medium 2·low 4, 새 문맥 reviewer medium 1·low 2: 둘 다 6차 수정이 넣은 content filter 검사가 사용자 전역 git 설정을 읽어 test가 깨지는 것을 냈고, 그 commit의 Linux CI가 그것으로 실패했다). 8차(4469976)는 Codex CLI FAIL(medium 4·low 4: 넷 모두 도구나 test가 부른 쪽의 GIT_ 환경 변수를 물려받는 것)·새 문맥 reviewer PASS(low 6). 9차(00921a1, 범위 4469976..00921a1)는 둘 다 FAIL: Codex CLI medium 3·low 5(변형 실행기가 부른 쪽의 GIT_ 변수를 넘기는 것, gh가 묻는 저장소가 GH_REPO를 따르는 것, P1-004E의 리뷰 기록이 수정 commit의 구현 provider를 틀리게 적은 것), 새 문맥 reviewer medium 1·low 4(승인을 받은 뒤에 더한 결정 10을 승인된 것으로 적은 것). 둘 다 8차의 결함은 모두 닫혔다고 했다. 10차(16f1391, 범위 00921a1..16f1391)는 새 문맥 reviewer PASS(low 1: Z6)·Codex CLI FAIL이다. Codex CLI의 한 번에 하는 실행은 그쪽의 안전 필터에서 끊겨 보고서가 없고(log는 남겼다), 같은 범위를 둘로 나눠 다시 돌렸다: 기록과 앞 결함의 닫힘(Part A)은 PASS(low 4: L23의 남은 부분, L26–L28), 9차 수정이 더한 code(Part B)는 FAIL(high 1·medium 2·low 6: 실패한 git 명령의 말에 실린 origin의 url, user 부분에 ?나 #를 넣은 url을 github.com으로 읽는 것, 묻는 저장소와 견주는 이력이 따로 정해지는 것). 둘 다 9차의 결함은 닫혔다고 했다(L23은 일부). Part B는 test 전체를 돌리지 못했다고 적었다(읽기 전용 sandbox). 10차의 수정에 대한 11차의 결과는 PR에 적는다",
+        "approval": "YES 사용자가 2026-12-21 밤에 작업 세션에 글로 승인했다(context/audits/2026-12-21_OWNER_INSTRUCTION_5.md 셋째 글): \"ADR-027, ADR-029 승인\", \"독립 리뷰 및 PR 전달 정책 변경 승인\", \"AGENTS.md, CLAUDE.md 및 관련 검증 정책 변경 승인\", \"두 PR에 대해 Claude Code가 직접 Conflict를 해결하고 검증 후 실제 Merge하는 것을 명시적으로 승인한다.\" 승인의 대상은 ADR-027과 ADR-029의 승인받는 것이다(AGENTS.md, CLAUDE.md, Makefile의 docs-check, scripts/validate_bundle.py의 변경을 포함한다). 그 말을 받은 뒤에 더했던 결정 10과 도구의 그 변경은 이 승인의 범위 밖이어서 이 PR에서 뺐다(9차 리뷰 Z1, OPS-005). 순서: 사용자는 \"특별한 의존성 문제가 없다면 #27부터 처리한다\"고 적었고 agent는 #28을 먼저 merge했다(#28은 조건을 다 채웠고 #27은 변형 검사의 재실행과 9차 리뷰가 남아 있었다. 의존성 때문이 아니라 준비된 순서였다: 지시와 다르게 한 것이다. context/audits/2026-12-21_RECOVERY.md)",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
+      "id": "OPS-005",
+      "title": "쌓은 PR이 main이 아닌 branch로 merge된 일의 재발 방지 (ADR-029에 더할 결정 10)",
+      "status": "IN_PROGRESS",
+      "depends_on": [
+        "OPS-004"
+      ],
+      "policies": [
+        "POL-016",
+        "POL-021",
+        "POL-029",
+        "POL-030"
+      ],
+      "requirements": [
+        "REQ-016",
+        "REQ-021",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-016",
+        "AT-021",
+        "AT-030"
+      ],
+      "acceptance": "사용자의 셋째 지시 8절(context/audits/2026-12-21_OWNER_INSTRUCTION_3.md: 재발 방지)에 대한 제안을 ADR로 내고 승인받는다: scripts/pr-audit.py가 main이 아닌 branch로 merge된 PR을 그렇게 말하고, 그 변경이 다른 PR로 main에 들어간 것을 기록으로 닫을 수 있는지와 그 기록의 검증, 열려 있는 PR의 base와 conflict의 표시, 지우면 다른 PR이 닫히는 base branch의 목록, 쌓은 PR과 복구의 절차. 정책 30개는 바꾸지 않는다",
+      "expected_files": [
+        "docs/adr/ADR-029.md",
+        "scripts/pr-audit.py",
+        "scripts/test_pr_audit.py",
+        "context/audits/"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-005-1",
+      "base_sha": "00921a1",
+      "note": "OPS-004(PR #27)의 9차 리뷰에서 나눴다. 내용은 그 PR의 commit 0e18b75가 더했던 것이고 branch agent/OPS-005-1(00921a1)에 그대로 있다(local. 백업 ref refs/backup/recovery-20261221/ops004-with-decision10-00921a1). 사용자가 #27을 승인한 뒤에 더한 것이어서 그 승인의 범위 밖이다(새 문맥의 reviewer Z1). 검증 script와 ADR의 변경이므로 사용자의 명시 승인 대상이다. #27이 main에 들어간 뒤 main을 합쳐 PR을 연다. 9차 리뷰가 이 부분에 낸 것을 그때 고친다: Codex CLI의 L21(merge commit이 clone에 없을 때 base를 말하지 않는다)과 L22(test가 지키지 않는 조건 일곱), 새 문맥 reviewer의 Z2(대체 PR이 그 변경을 담았는지 도구가 보지 않는다), Z3(test가 없는 경로 둘), Z5(결정의 문장과 code가 다른 경우 하나). #24를 #29가 대체했다는 기록(CLOSED_UNMERGED.json의 \"24\")도 이 task로 옮겼다: 지금의 도구에서는 merge된 PR의 기록이 틀린 기록으로 세어진다",
+      "delivery": {
+        "implemented": "PENDING 일부만 되어 있다: branch agent/OPS-005-1(00921a1)의 도구·test·변형·ADR-029 결정 10. 9차 리뷰의 결함은 아직 고치지 않았다",
+        "tested": "PENDING 일부만 되어 있다: 00921a1에서 test 59건과 변형 86건(그 commit의 context/audits/). 9차 리뷰가 살아남는 변형 일곱을 냈다",
+        "pr": "NO",
+        "ci": "NO (00921a1은 PR #27의 head였을 때 run 50824673773 성공. 이 task의 PR로 돈 것이 아니다)",
+        "review": "NO 00921a1에 대한 9차 리뷰는 둘 다 FAIL이었다(OPS-004의 delivery.review)",
+        "approval": "NO 요청 전이다",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
     },
     {
       "id": "P1-002B",
       "title": "Control Plane이 git의 version을 확인한다",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["P1-002"],
       "policies": ["POL-008", "POL-019"],
       "requirements": ["REQ-008", "REQ-019"],
@@ -419,10 +519,20 @@
       "expected_files": ["internal/configrepo/", "cmd/controlplane/", "docs/runbooks/", "internal/gitexec/", "docs/adr/ADR-028.md", "docs/security/THREAT_MODEL.md", "context/"],
       "estimated_cost": "0",
       "branch": "agent/P1-002B-1",
-      "base_sha": "e996a77",
+      "base_sha": "dfdb573",
       "acceptance_result": "2차 commit(독립 리뷰 1차의 결함 수정)에서 다시 돌렸다: `GOFLAGS=-count=1 mise exec -- make check` exit 0, `make test-integration` exit 0(PostgreSQL 18.7), `make contract-breaking` exit 0(깨는 변경 없음. 이 branch는 `api/`를 바꾸지 않는다: 그 사이 main이 `e996a77`로 나아가 spec이 다르다고 나온다), `make docs-check` exit 0(macOS arm64, git 2.56.1). 설정 저장소를 여는 serve(--config-dir, AEOS_CONFIG_DIR)는 git이 2.38.0보다 낮거나(2.38.0의 release candidate 포함, 대소문자 무관) version을 읽을 수 없으면 필요한 version·실행 파일의 경로·읽은 version 또는 정해진 실패 종류를 말하고 뜨지 않는다. git이 쓴 것은 오류와 log에 옮기지 않는다(표식 문자열과 제어 문자의 회귀 test). 가짜 git을 PATH에 둔 test(gitexec, configrepo.Open, serve 명령)와 실제 git으로 본 binary: 2.34.1(Ubuntu 22.04)과 release tarball의 build 2.37.2·2.37.3·2.37.7·2.38.0.rc0은 거부, 2.38.0과 2.39.5는 git 확인을 지난다. 설정 저장소 없는 serve는 뜨고 경고 한 줄을 남긴다. config init·rotate-key·show-key는 git을 실행하지 않는다(기록을 남기는 가짜 git). 잰 경계: 표준이 아닌 mode를 받아들이는 것은 2.37.2까지이고 2.37.3부터 거부한다. 가장 낮은 version은 수용 기준대로 2.38.0이라 2.37.3–2.37.7도 막힌다(ADR-028 승인받는 것 1·2). Worker에는 확인을 넣지 않았다: Worker가 pack에 쓰는 git 명령 둘(index-pack --fsck-objects, ls-tree)은 잰 git 열둘에서 100664·100600에 같은 답을 냈다(ADR-028 결정 4). 확인을 하나씩 빼거나 틀리게 바꾼 변형 41건을 test가 모두 검출했고(macOS), 그 가운데 gitexec의 26건은 Linux container에서도 모두 검출했다. 모든 검증은 구현한 세션이 했다(독립 검증 아님). 독립 리뷰 1차는 둘 다 FAIL이었고 이 commit이 그 결함을 고친다: 닫는 것은 reviewer가 다시 보고 한다. 남은 것: 독립 리뷰 2차, 2차 commit의 CI, ADR-028 승인. 검증하지 못한 것: Windows, 표준이 아닌 mode의 revision을 Worker가 끝까지 적용하는 것, configrepo의 새 test를 Linux에서, 2.37.4–2.37.6. 고치지 않은 기존 한계: 그런 revision으로의 rollback은 엄격한 검사를 다시 지나지 않는다(ADR-028 한계 3). 여기까지는 main을 합치기 전(`61c3300`)의 것이다. 3차(독립 리뷰 2차 뒤): `dc950f2`에서 main `e996a77`을 합쳤고, 2차 리뷰는 둘 다 FAIL이었다(merge 뒤 TestServeWithoutTheStoreStartsWithAnOldGit이 main에서 온 event listener의 WARN 때문에 대부분 실패, rollback의 한계가 ADR-017 D24에 못 미친다는 것을 밝히지 않음). `dabe88f`가 고친다(제품 code 변경 없음, test와 문서). `dabe88f`에서 구현한 세션이 돌린 것: `GOFLAGS=-count=1 mise exec -- make check` exit 0, `make test-integration`은 첫 실행이 `internal/configrepo`의 10분 한도 초과로 exit 2였고(host의 부하 때문이다. 실패한 검사는 없다) CI의 flag(`GOFLAGS='-count=1 -timeout=20m'`)로 다시 돌려 exit 0, `make contract-breaking` exit 0(`No changes detected`), `go test -count=50 -run TestServeWithoutTheStoreStartsWithAnOldGit ./cmd/controlplane/` 두 번 모두 exit 0(고치기 전의 test는 사본에서 20번 중 5번 실패), 그 test와 더한 회귀 test에 대한 변형 13건 모두 검출. merge 뒤에 다시 돌리지 않은 것: 2차의 변형 41건, 실제 binary, Linux container. 남은 것: 독립 리뷰 3차, `dabe88f`와 증거 commit의 CI, ADR-028 승인(승인받는 것 7: D24에 못 미치는 자리를 안 채로 merge하고 P1-002C로 고친다). 4차(2026-12-21 밤): 독립 리뷰 3차(`6885dc4`)는 Codex CLI와 새 문맥의 reviewer 둘 다 high·medium이 없었고 그 commit의 CI가 성공했다. 그 뒤 main이 두 번 나아가 branch에 합쳤다: `019f8f3`(main `ec57500`, P1-004D의 #23. conflict는 context/HANDOFF.md와 context/PROJECT_STATUS.md), `90ec39f`(main `dfdb573`, P1-004E의 #29. conflict는 context/PROJECT_STATUS.md). conflict는 모두 양쪽이 같은 자리에 더한 절과 줄이고 둘 다 남겼다. main에 대한 이 PR의 변경은 합치기 전과 같다(38 files). `90ec39f`에서 구현한 세션이 돌린 것(context/evidence/P1-002B/merge_90ec39f.txt): `GOFLAGS=-count=1 mise exec -- make check` exit 0, `make docs-check` exit 0, `make contract-breaking` exit 0(`No changes detected`), CI의 flag로 `make test-integration` exit 0, `make test-e2e` exit 0(Chromium 16 passed). 두 merge commit의 독립 리뷰(`6885dc4..90ec39f`): Codex CLI PASS(low 4: 앞에서 열려 있던 셋과 main에서 온 상태 문서의 낡은 줄), 새 문맥의 Claude reviewer PASS(low 1: 이 기록이 두 merge를 말하지 않던 것. 이 commit이 적는다). 사용자 승인: 2026-12-21 밤(ADR-028의 상태 줄). merge 뒤에 다시 돌리지 않은 것: 변형, 실제 옛 git의 binary, Linux container. 남은 것: 이 commit의 CI와 두 reviewer의 확인, merge, merge 뒤 main의 CI",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/28",
       "evidence": "context/evidence/P1-002B/",
+      "delivery": {
+        "implemented": "YES PR #28의 head f785b16 (Claude Code의 구현 782795a와 리뷰 수정 61c3300·dabe88f, 기록 6885dc4, main을 합친 merge commit dc950f2·019f8f3·90ec39f, 승인과 검증의 기록 f785b16)",
+        "tested": "YES context/evidence/P1-002B/ (main dfdb573을 합친 90ec39f에서의 make check, docs-check, contract-breaking, test-integration, test-e2e는 merge_90ec39f.txt: 모두 exit 0)",
+        "pr": "YES #28 (base main)",
+        "ci": "YES run 50817247903 (f785b16, 두 job 성공. Linux job 14:01:58Z–14:35:49Z)",
+        "review": "YES 구현은 Claude Code이므로 첫 reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra), 둘째는 새 문맥의 Claude Code agent다. 1차(782795a)와 2차(dc950f2)는 둘 다 FAIL, 3차(6885dc4)는 둘 다 PASS(Codex CLI low 3, Claude low 1). merge commit 둘(6885dc4..90ec39f)은 둘 다 PASS(Codex CLI low 4, Claude low 1), 기록 commit(90ec39f..f785b16)은 둘 다 PASS(Codex CLI low 7, Claude low 3: 모두 문서의 표현). 마지막 round의 Claude reviewer는 model claude-opus-5-5의 새 문맥 agent다(그 앞은 claude-fable-5-2. Fable의 사용 한도 때문이다). round별 표와 열려 있는 low는 PR #28의 설명에 있다",
+        "approval": "YES 사용자가 2026-12-21 밤에 작업 세션에 글로 승인했다(context/audits/2026-12-21_OWNER_INSTRUCTION_5.md 셋째 글): \"ADR-028 승인\", \"Git 최소 버전 2.38.0 적용 승인\", \"관련 기존 ADR 수정 승인\", \"기존 rollback 검증 미비점은 P1-002C에서 보완하는 조건으로 승인\", \"두 PR에 대해 Claude Code가 직접 Conflict를 해결하고 검증 후 실제 Merge하는 것을 명시적으로 승인한다.\"",
+        "merged": "YES c6d7813 (squash, 2026-12-21 14:36:59Z, agent). tree가 f785b16과 같다(530e87ac44ce1a264064a225fc423c4f98353bad)",
+        "main_verified": "YES merge 뒤 main의 CI run 50824057765 성공(c6d7813, Linux job 14:37:04Z–15:09:50Z. macOS job은 push에서는 돌지 않는다). scripts/pr-audit.py는 #28을 MERGED_INTO_MAIN으로 낸다(context/audits/2026-12-21_pr_audit_output.txt)"
+      },
       "note": "OPS-003에서 찾았다(ADR-022 한계 2): git 2.38 전에는 `index-pack --strict=badFilemode=error`가 표준이 아닌 file mode를 보지 못한다(잰 것: 2.34.1과 2.36.6은 받아들인다). 그런 host에서 Control Plane을 돌리면 설정 저장소가 그 mode의 tree를 받아들인다. 지금 CI는 preflight가 runner의 git을 확인한다. 제안한 task이고 순서는 P1의 남은 task와 같이 정한다. 구현하며 expected_files에 더한 것: internal/gitexec/(version을 읽는 곳), ADR-028, 위협 모델, context, 그리고 ADR-014 한계 5와 ADR-022 한계 2에 ADR-028을 가리키는 구절 하나씩. ADR-028은 제안이고(뜨던 구성이 뜨지 않게 된다) 사용자의 승인을 기다린다. PR은 #28이다(push는 조정하는 세션이 한다). 다시 재니 받아들이는 것은 2.37.2까지였다: 위의 \"2.38 전\"은 release 계열로 말한 것이고 사실은 ADR-028 배경에 있다. base_sha: branch는 main `a6b2c85`에서 시작했고 `dc950f2`에서 main `e996a77`(P1-004A, PR #21)을 합쳤다. 독립 리뷰 2차가 짚은 것: 이미 저장소에 있는 비표준 raw mode의 tree로의 rollback이 거부되지 않는 것은 승인된 ADR-017 결정 D24에 구현이 못 미치는 자리다(이 PR 전부터 있었고 이 PR은 고치지 않는다: ADR-028 한계 3과 승인받는 것 7). 고치는 task가 P1-002C다. 2026-12-21 밤: 사용자가 PR #28과 ADR-028을 명시적으로 승인했고(2.38.0, rollback의 빈 곳은 P1-002C에서 채우는 조건), Claude Code가 conflict를 풀고 검증한 뒤 merge하는 것을 승인했다. branch는 그 뒤 main `ec57500`과 `dfdb573`을 합쳤다(`019f8f3`, `90ec39f`)"
     },
     {
@@ -441,7 +551,7 @@
     {
       "id": "P1-004A",
       "title": "Event 저장과 SSE 재생 (GET /v1/events)",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["P1-003C"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
@@ -450,16 +560,26 @@
       "expected_files": ["internal/events/", "internal/controlplane/", "db/migrations/", "api/openapi/openapi.yaml", "api/events/", "docs/adr/ADR-019.md"],
       "estimated_cost": "0",
       "branch": "agent/P1-004A-1",
-      "base_sha": "ffd1b29",
+      "base_sha": "a6b2c85",
+      "delivery": {
+        "implemented": "YES PR #21의 head bc0c72f (Claude Code의 구현 commit과 Codex의 통합 commit)",
+        "tested": "YES context/evidence/P1-004A/",
+        "pr": "YES #21",
+        "ci": "YES run 50713729446 (bc0c72f, 두 job 성공)",
+        "review": "YES (가) Claude Code의 구현 commit 43ea21a–d6d184d: Codex CLI와 새 문맥의 Claude reviewer가 일곱 round를 읽었고 5–7차에 둘 다 high·medium이 없었다(round마다 읽은 범위와 판정은 context/evidence/P1-004A/README.md의 표, 보고서는 codex_review_1–7.md와 claude_review_1–7.md). 그 뒤의 28289e1(7차의 low를 고친 기록·증거 파일)은 8차에 둘 다 읽어 high·medium이 없었고(새 문맥 reviewer는 low 하나), 그 low를 고친 7d3a2c9(증거 README의 한 문장)는 9차에 새 문맥의 Claude reviewer가 읽어 PASS였다. Codex CLI는 그 한 문장이 바뀐 뒤의 commit을 읽지 않았다(읽은 것은 28289e1이다). 8차와 9차의 보고서는 저장소에 없다: PR #21의 설명에 있는 \"마지막 확인\" 표가 그 기록이다. (나) Codex의 통합 commit ff9fba8(main a6b2c85의 merge)과 bc0c72f(test 하나): Claude Code의 새 문맥 reviewer가 둘 다 읽어 PASS(high·medium 없음, low 5. context/evidence/P1-004A/claude_review_integration.md), Codex의 새 문맥 리뷰가 bc0c72f의 test 변경을 읽어 PASS(그 README의 \"Codex 후속 검증\". 보고서 파일은 남아 있지 않다: Codex가 적은 한 줄이 근거의 전부다). ff9fba8은 merge될 때 reviewer가 Claude Code 하나였다(ADR-018은 둘을 요구한다). 사용자가 merge한 뒤에 알았고, **merge 뒤에** Codex CLI(0.179.0, model gpt-6.3-astra)의 새 문맥 리뷰가 ff9fba8을 읽었다: 열려 있는 high·medium 없음, low 3(context/evidence/P1-004A/codex_review_integration.md, PR #21의 comment 7904497460). 사후 리뷰다: 둘째 리뷰는 merge 전에 있어야 했다. low 셋은 main의 context 문서에 남은 것이고(merge를 적은 문장, OPS-003의 승인 상태, 옛 branch 정보) 문서 대조 때 고친다. 그 README의 \"교차 공급자 리뷰 BLOCKED\"는 Claude Code의 리뷰 전에 쓴 문장이다",
+        "approval": "YES 2026-12-21. 근거 둘: GitHub의 기록(PR #21의 merged_by가 저장소 주인의 계정, 05:39:40Z)과, 같은 날 사용자가 작업 세션에 적은 말 \"21 승인후 23 컨플릭인데?\". agent는 #21을 merge하지 않았다. ADR-019의 승인받는 것 여섯에 대한 항목별 답은 따로 없었다: PR #21의 설명이 그 여섯을 승인 대상으로 적고 있었으므로 그 PR의 승인을 여섯의 승인으로 읽었다(사용자가 달리 말하면 고친다). GitHub의 계정만으로는 사람과 agent를 가릴 수 없다(ADR-018 한계): 그래서 둘째 근거를 같이 적는다",
+        "merged": "YES e996a77 (squash, 2026-12-21). tree가 bc0c72f와 같다",
+        "main_verified": "YES scripts/pr-audit.py가 MERGED_INTO_MAIN(e996a77의 tree가 bc0c72f의 tree와 같다. context/audits/2026-12-21_pr_audit_output.txt). merge 뒤 main의 CI run 50736924527 성공(Linux job. macOS job은 pull_request에서만 돌아 main의 push에서는 skipped다: ADR-022). 그 뒤 main에 다른 commit이 없다(2026-12-21 16:50 KST)"
+      },
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/21",
       "evidence": "context/evidence/P1-004A/",
       "acceptance_result": "제품 code의 commit 199bfac에서: mise exec -- make check exit 0, make test-integration exit 0(PostgreSQL 18.7, package 17개; TZ=Asia/Seoul과 -race로도 exit 0, 18개), make contract-breaking exit 0, 보호 조건을 하나씩 뺀 변형 76건(database 없이 40, database 쪽 36)을 모두 test가 검출, 실제 binary smoke exit 0(macOS: 실제 Worker의 등록·접속·끊김·폐기가 stream에 오고, 36초 뒤에도 열려 있고, 끊긴 사이의 event를 재생하고, 재생할 수 없는 자리는 resync, LISTEN 연결을 끊어도 다시 잇고, 9번째 stream은 429, 로그아웃에 stream이 닫히고, database를 기다리는 요청이 있어도 SIGTERM 뒤 10–15초에 끝난다), gitleaks no leaks. 독립 리뷰 일곱 round(Codex CLI와 새 문맥의 Claude reviewer): 5차부터 7차까지 둘 다 high·medium 없음. AT-023은 PARTIAL(브라우저로 확인하지 않았다: P1-004D)",
-      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E. branch는 main(`ffd1b29`) 위에 있다(리뷰를 받은 commit은 옛 OPS-002 commit 위에 있었고, PR #20이 merge된 뒤 옮겼다: patch는 같다, 증거 README의 표). migration(00010), RLS, 세션 확인 code(identity.Check), cmd/controlplane의 종료 처리를 건드리므로 agent가 merge하지 않는다(ADR-018 결정 5): ADR-019의 승인받는 것 여섯과 함께 사용자의 명시 승인을 기다린다. 뒤의 task(P1-004D)는 이 branch 위에 쌓는다: 이 PR이 merge된 뒤 branch를 지우면 그 위의 PR이 닫힌다(지우기 전에 쌓은 PR의 base를 main으로 바꾼다)"
+      "note": "사용자 결정(2026-12-20, D25): P1-004A를 셋으로 나눈다. 이 task는 서버(Go)만이다. 화면 기반·로그인·/overview·/workers와 SSE 재접속 재생은 P1-004D, /settings/sync는 P1-004E. Claude Code의 구현 commit은 main(`ffd1b29`) 위에 있었다(리뷰를 받은 commit은 옛 OPS-002 commit 위에 있었고, PR #20이 merge된 뒤 옮겼다: patch는 같다, 증거 README의 표). 그 뒤 Codex가 main(`a6b2c85`)을 merge commit `ff9fba8`로 합쳤다. migration(00010), RLS, 세션 확인 code(identity.Check), cmd/controlplane의 종료 처리를 건드리므로 agent가 merge하지 않았다(ADR-018 결정 5): 사용자가 2026-12-21에 PR #21을 merge했다(`delivery`). merge 뒤 그 branch가 지워지며 그 위에 쌓은 PR #23의 base는 main으로 바뀌었고 닫히지 않았다"
     },
     {
       "id": "P1-004D",
       "title": "화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": ["P1-004A"],
       "policies": ["POL-023"],
       "requirements": ["REQ-023"],
@@ -469,22 +589,44 @@
       "estimated_cost": "0",
       "branch": "agent/P1-004D-1",
       "base_sha": "7d3a2c9",
+      "delivery": {
+        "implemented": "YES PR #23의 head f82acae (Claude Code의 구현 commit, Codex의 통합 commit c6a5392·69f3aa2, Claude Code가 main e996a77을 합친 merge commit f82acae: tree 변화 없음)",
+        "tested": "YES context/evidence/P1-004D/",
+        "pr": "YES #23",
+        "ci": "YES run 50737261832 (f82acae, 두 job 성공)",
+        "review": "YES (가) Claude Code의 구현 commit: Codex CLI와 새 문맥의 Claude reviewer가 아홉 round를 읽었고 8·9차에 둘 다 high·medium이 없었다(context/evidence/P1-004D/의 codex_review_1–9.md, claude_review_1–9.md). (나) Codex의 통합 commit c6a5392·69f3aa2: Claude Code의 새 문맥 reviewer(다른 공급자) PASS low 5, Codex CLI의 새 문맥 실행 PASS low 2. (다) Claude Code의 merge commit f82acae: Codex CLI PASS, 새 문맥의 Claude reviewer PASS low 2. (나)(다)의 판정은 PR #23의 설명에 있고 그 보고서 넷은 아직 증거 directory에 없다(문서 정합화에서 더한다). 열린 low는 PR #23의 설명에 적혀 있다",
+        "approval": "YES 2026-12-21. 근거: GitHub의 기록(PR #23의 merged_by가 저장소 주인의 계정, 10:43:32Z). 그 전에 agent가 일곱 항목으로 승인을 요청했다(ADR-021의 승인받는 것 일곱). agent는 #23을 merge하지 않았다. 이 merge를 다른 PR이나 뒤의 변경의 승인으로 읽지 않는다(사용자 지시 2026-12-21, context/audits/2026-12-21_OWNER_INSTRUCTION_3.md 7절)",
+        "merged": "YES ec57500 (squash, 2026-12-21). tree가 f82acae와 같다",
+        "main_verified": "YES scripts/pr-audit.py가 MERGED_INTO_MAIN(context/audits/2026-12-21_pr_audit_output.txt). merge 뒤 main의 CI run 50783030738 성공. 그 뒤 main에 들어온 것은 #29(P1-004E, dfdb573)뿐이다(2026-12-21 22:10 KST)"
+      },
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/23",
       "evidence": "context/evidence/P1-004D/",
-      "acceptance_result": "제품 code의 commit 3379b90에서 차례로 한 번에: mise exec -- make check exit 0(vitest 70건, next build, Go 단위 test, 기록 검사), make test-integration exit 0(PostgreSQL 18.7, package 18개), make contract-breaking exit 0, go test -race(webui·controlplane) exit 0, make test-e2e 세 번 모두 exit 0(실제 binary와 일회용 PostgreSQL, Playwright의 Chromium, 13 passed), 보호 조건을 하나씩 빼거나 뒤집은 변형 174건(단위 140, 브라우저 34)을 모두 test가 검출, gitleaks no leaks. 독립 리뷰(Codex CLI와 새 문맥의 Claude reviewer) 아홉 round: 8차(code)와 9차(8차의 low를 고친 commit과 기록)에 둘 다 high·medium 없음. 9차가 낸 기록의 어긋남을 고친 commit의 확인은 PR의 설명에 적는다. AT-023은 PARTIAL로 남는다(승인/중단 UI는 P3, 브라우저는 Chromium 하나). CI는 돌지 못했다: GitHub-hosted runner의 무료 제공량 소진. self-hosted runner로 옮기는 OPS-003(PR #22)이 main에 들어간 뒤 반영해 돌린다",
-      "note": "P1-004A에서 나눴다(D25). 사용자 결정(2026-12-20, D26): 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다. 실행 중에 Node가 없다. scaffold의 cacheComponents와 partialPrefetching은 끈다(Next.js 16.5.3 문서: 정적 export에서 지원하지 않는다). branch는 agent/P1-004A-1(`7d3a2c9`) 위에 쌓았다: PR #21이 merge된 뒤 그 branch를 지우면 이 PR이 닫힌다(지우기 전에 이 PR의 base를 main으로 바꾼다). 새 의존성(@tanstack/react-query, vitest, vite, @playwright/test, 그리고 golang.org/x/net을 직접 의존으로), .github/workflows/ci.yml의 e2e 단계, Makefile의 검증 target을 건드리므로 agent가 merge하지 않는다(ADR-018 결정 5): ADR-021의 승인받는 것 일곱과 함께 사용자의 명시 승인을 기다린다. 고치지 않고 적어 둔 것 하나는 사용자의 결정이 필요하다: 로그인이 그 브라우저가 가지고 있던 세션을 끝내지 않는다(P1-005A가 만든 로그인 handler의 동작, ADR-021 한계 15, 위협 모델 열린 위험 54)"
+      "acceptance_result": "제품 code의 commit 3379b90에서 차례로 한 번에: mise exec -- make check exit 0(vitest 70건, next build, Go 단위 test, 기록 검사), make test-integration exit 0(PostgreSQL 18.7, package 18개), make contract-breaking exit 0, go test -race(webui·controlplane) exit 0, make test-e2e 세 번 모두 exit 0(실제 binary와 일회용 PostgreSQL, Playwright의 Chromium, 13 passed), 보호 조건을 하나씩 빼거나 뒤집은 변형 174건(단위 140, 브라우저 34)을 모두 test가 검출, gitleaks no leaks. 독립 리뷰(Codex CLI와 새 문맥의 Claude reviewer) 아홉 round: 8차(code)와 9차(8차의 low를 고친 commit과 기록)에 둘 다 high·medium 없음. 9차가 낸 기록의 어긋남을 고친 commit의 확인은 PR의 설명에 적는다. AT-023은 PARTIAL로 남는다(승인/중단 UI는 P3, 브라우저는 Chromium 하나). CI는 돌지 못했다: GitHub-hosted runner의 무료 제공량 소진. self-hosted runner로 옮기는 OPS-003(PR #22)이 main에 들어간 뒤 반영해 돌린다 (끝의 CI에 대한 문장은 PR #23이 열려 있던 때의 것이다: 그 뒤 self-hosted runner에서 CI가 돌았고 #23은 main에 들어갔다. delivery)",
+      "note": "P1-004A에서 나눴다(D25). 사용자 결정(2026-12-20, D26): 화면은 Next.js의 정적 export를 Control Plane binary가 같이 낸다. 실행 중에 Node가 없다. scaffold의 cacheComponents와 partialPrefetching은 끈다(Next.js 16.5.3 문서: 정적 export에서 지원하지 않는다). branch는 agent/P1-004A-1(`7d3a2c9`) 위에 쌓았다: PR #21이 merge된 뒤 그 branch를 지우면 이 PR이 닫힌다(지우기 전에 이 PR의 base를 main으로 바꾼다). 새 의존성(@tanstack/react-query, vitest, vite, @playwright/test, 그리고 golang.org/x/net을 직접 의존으로), .github/workflows/ci.yml의 e2e 단계, Makefile의 검증 target을 건드리므로 agent가 merge하지 않는다(ADR-018 결정 5): ADR-021의 승인받는 것 일곱과 함께 사용자의 명시 승인을 기다린다. 고치지 않고 적어 둔 것 하나는 사용자의 결정이 필요하다: 로그인이 그 브라우저가 가지고 있던 세션을 끝내지 않는다(P1-005A가 만든 로그인 handler의 동작, ADR-021 한계 15, 위협 모델 열린 위험 54) (이 note의 \"기다린다\"는 PR #23이 열려 있던 때의 것이다: 사용자가 2026-12-21에 #23을 merge했다. delivery)"
     },
     {
       "id": "P1-004E",
       "title": "/settings/sync 화면 (revision, diff, 충돌, rollback)",
-      "status": "IN_REVIEW",
-      "agent": "Codex",
+      "status": "DONE",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/29",
+      "superseded_pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/24",
+      "agent": "Codex (처음의 구현 9cd168a와 기록 b6e1926. 리뷰 수정 commit과 main을 합친 commit은 Claude Code가 썼다: delivery.review)",
       "implementation": "9cd168a",
       "evidence": "context/evidence/P1-004E/",
-      "acceptance_result": "make check, test-integration, contract-breaking 및 Chromium 15건 통과. 최종 변경 CI와 교차 공급자 리뷰 대기",
-      "cross_provider_review": "BLOCKED (Claude Code 한도, ADR-020 C7)",
+      "acceptance_result": "make check, test-integration, contract-breaking 및 Chromium 15건 통과. 최종 변경 CI와 교차 공급자 리뷰 대기 (Codex가 PR #24를 올릴 때 적은 문장이다: 그 뒤의 CI와 리뷰는 delivery)",
+      "cross_provider_review": "DONE 범위마다 구현한 provider가 다르다(ADR-027 적용 세부): 처음의 구현(Codex)은 Claude Code가, 리뷰 수정과 main을 합친 commit(Claude Code)은 Codex CLI가 다른 공급자의 reviewer다. 범위별 결과는 delivery.review. Codex가 이 항목을 적을 때에는 BLOCKED (Claude Code 한도, ADR-020 C7)였다",
       "branch": "agent/P1-004E-1",
       "base_sha": "c6a5392",
+      "delivery": {
+        "implemented": "YES Codex의 구현(9cd168a)과 리뷰 수정 commit(64a2137까지), merge commit 둘: 01329fa(둘째 부모 f82acae: P1-004D의 branch를 합쳤다)와 4fb73c6(둘째 부모 ec57500: main을 합쳤다. PR #29의 head). 4fb73c6, 64a2137, 사용자가 #24를 merge한 b84bb93의 tree가 같다(1d7fac96967244357d512a60fd5d32360b8a8aed)",
+        "tested": "YES context/evidence/P1-004E/",
+        "pr": "YES #29 (base main). 처음의 #24는 base가 agent/P1-004D-1이어서 2026-12-21에 그 branch로 merge되었고 main에 닿지 않았다(context/audits/2026-12-21_RECOVERY.md. 그 내용은 #29로 main에 있고 tree가 같다. 감사 도구에 그것을 알리는 기록의 꼴은 OPS-005의 제안이다)",
+        "ci": "YES run 50798651977 (4fb73c6, 두 job 성공). 같은 tree의 64a2137은 run 50774805987 성공",
+        "review": "YES 범위마다 구현한 provider와 reviewer(git log --first-parent c6a5392..4fb73c6의 Co-Authored-By와 context/evidence/P1-004E/README.md에서 읽었다). (1) 처음의 구현 c6a5392..9007a00(9cd168a, b6e1926, #23의 branch를 합친 9007a00)은 Codex가 썼다: 다른 공급자의 reviewer는 새 문맥의 Claude Code agent이고 9007a00의 tree에 FAIL(medium 1: M-1, low 7)을 냈다. 그 전에 Codex의 새 문맥 reviewer가 제품 diff를 읽었다(2차에 PASS. 증거 README의 앞 절). (2) 수정 1차 9007a00..32c246b(code 1ac2a8d), (3) 2차 32c246b..56da446(code 1cdcbef), (4) 3차 56da446..64a2137(code 20a1b79), (5) merge commit 01329fa(P1-004D의 branch f82acae를 합쳤다)와 4fb73c6(main ec57500을 합쳤다)은 Claude Code가 썼다: 다른 공급자의 reviewer는 Codex CLI 0.179.0(model gpt-6.3-astra)이고 둘째 reviewer는 새 문맥의 Claude Code agent(model claude-fable-5-2. 작성자와 같은 공급자)다. (2)는 Codex CLI FAIL(medium 2, low 4)·Claude PASS(low 4)이고 둘 다 (1)의 M-1과 low 일곱이 닫혔다고 했다. (3)은 Codex CLI FAIL(medium 1)·Claude PASS, (4)는 둘 다 PASS(Codex CLI low 4, Claude low 1), (5)도 둘 다 PASS(Codex CLI low 4, Claude low 1). round별 표는 PR #29의 설명에 있다. (9차 리뷰 M29 전의 이 줄은 구현 전체를 Codex의 것으로, Claude Code를 모든 범위의 다른 공급자 reviewer로 적었다: 틀린 기록이었다)",
+        "approval": "YES 2026-12-21. 사용자가 #24를 직접 merge했고(agent/P1-004D-1로 들어가 main에 닿지 않았다), 복구의 진행 표(#29에 CI와 승인만 남았다고 적은 것)를 받은 뒤 작업 세션에 \"다끝났으면 머지도 진행해줘.\"라고 적었다. 내용이 같은 #29를 그 말에 따라 agent가 merge했다. 그 말을 #29의 승인으로 읽은 것은 작성한 agent의 해석이고 사용자가 따로 확인한 것은 아니다(context/audits/2026-12-21_RECOVERY.md의 merge의 권한). 바로 뒤에 받은 넷째 지시(context/audits/2026-12-21_OWNER_INSTRUCTION_4.md)는 #24와 그 복구 PR을 조건이 채워지면 묻지 않고 merge하라는 것이다",
+        "merged": "YES dfdb573 (squash, 2026-12-21 12:54:29Z, agent). tree가 4fb73c6과 같다",
+        "main_verified": "YES scripts/pr-audit.py가 #29를 MERGED_INTO_MAIN으로 낸다(context/audits/2026-12-21_pr_audit_output.txt: dfdb573의 tree가 4fb73c6의 tree와 같다). merge 뒤 main의 CI run 50805135292 성공(Linux job, 12:54:36Z–13:25:33Z. macOS job은 pull_request에서만 돌아 main의 push에서는 skipped다: ADR-022). 그 뒤 main에 다른 commit이 없다(2026-12-21 22:26 KST)"
+      },
       "depends_on": ["P1-004D"],
       "policies": ["POL-023", "POL-008"],
       "requirements": ["REQ-023", "REQ-008"],
@@ -497,7 +639,8 @@
     {
       "id": "P1-004B",
       "title": "감사 hash chain과 trace 기반",
-      "status": "TODO",
+      "status": "IN_REVIEW",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/25",
       "depends_on": ["P1-004A"],
       "policies": ["POL-024", "POL-019"],
       "requirements": ["REQ-024", "REQ-019"],
@@ -509,7 +652,8 @@
     {
       "id": "P1-006",
       "title": "Compose 배포와 공급망 점검",
-      "status": "TODO",
+      "status": "IN_REVIEW",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/26",
       "depends_on": ["P1-004B"],
       "policies": ["POL-002"],
       "requirements": ["REQ-002", "REQ-028"],
@@ -521,7 +665,7 @@
     {
       "id": "P1-004C",
       "title": "백업 manifest와 복구 훈련",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "depends_on": ["P1-006"],
       "policies": ["POL-025", "POL-026"],
       "requirements": ["REQ-025", "REQ-026"],
@@ -533,7 +677,7 @@
     {
       "id": "P1-001D",
       "title": "재접속 replay와 Worker 인증서 자동 갱신",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "depends_on": ["P1-003B"],
       "policies": ["POL-004"],
       "requirements": ["REQ-004"],

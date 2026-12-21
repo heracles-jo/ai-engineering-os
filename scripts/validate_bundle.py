@@ -32,9 +32,13 @@ for x,t,c in zip(p,trace,cases):
 for i in range(8): assert (r/f'prompts/phases/P{i}.md').is_file()
 for file in ['README.md','AGENTS.md','CLAUDE.md','GEMINI.md','prompts/MASTER_PROMPT.md','docs/PRD.md','docs/architecture/ARCHITECTURE.md']:
  assert (r/file).is_file()
+def once(kv,f):
+ keys=[k for k,_ in kv]
+ assert len(keys)==len(set(keys)),f'{f}: a key appears twice in one object: {sorted(k for k in set(keys) if keys.count(k)>1)}'
+ return dict(kv)
 # Design-bundle documents only: product trees (web/, node_modules, lockfiles) hold real YAML and third-party JSON.
 for d in ('api','configs','context','evals','policies'):
- for f in list((r/d).rglob('*.yaml'))+list((r/d).rglob('*.json')):json.loads(f.read_text())
+ for f in list((r/d).rglob('*.yaml'))+list((r/d).rglob('*.json')):json.loads(f.read_text(),object_pairs_hook=lambda kv,f=f:once(kv,f))
 spec=json.loads((r/'api/openapi/openapi.yaml').read_text())
 for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
  assert v in spec['components']['schemas']
