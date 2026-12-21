@@ -1,7 +1,12 @@
-# 인계 — 2026-12-21, P1-004E IN_REVIEW
+# 인계 — 2026-12-21, P1-004B IN_REVIEW
+
+## P1-004B 인계
+- Codex, agent/P1-004B-1, .claude/worktrees/P1-004B-1. #24 위 구현 3a77810. 변경 파일은 `git show --stat 3a77810`. migration 00011과 internal/audit, internal/telemetry, API·gateway·Worker 로그와 시험 변경. [ADR-024](../docs/adr/ADR-024.md)와 [검증 기록](evidence/P1-004B/README.md)을 참조한다.
+- 로컬 전체 검사 통과. AT-019와 AT-024는 PARTIAL. 독립 검토 중 새 문맥 검토는 통과, 교차 공급자 검토는 BLOCKED(Claude Code 한도, C7). 사용자 승인과 최신 CI도 필요하다. 다음은 P1-006 Compose 및 공급망 점검이다.
+- #21 Linux CI 50710019696의 빈 조회 이력 접근을 bc0c72f로 수정하고 race 100회를 통과했다. #21 bc0c72f → #23 69f3aa2 → #24 9007a00 순서로 반영했다. 갱신된 CI는 50713729446, 50714625585, 50714628075. #24 구현의 최종 contract-check·contract-breaking·test-integration 성공.
 
 ## P1-004E 인계
-- Codex, `agent/P1-004E-1`, `.claude/worktrees/P1-004E-1`. #21 `ff9fba8` → #23 `c6a5392` → 구현 `9cd168a`. PR들의 base를 유지한다.
+- Codex, `agent/P1-004E-1`, `.claude/worktrees/P1-004E-1`. #21 `ff9fba8` → #23 `c6a5392` → #24 구현 `9cd168a`, 인계 `b6e1926`, CI 50711757996. PR들의 base를 유지한다.
 - 파일은 `git show --stat 9cd168a`로 확인한다. OpenAPI 0.12.0, configrepo, controlplane, Next.js console과 검증을 변경했다. [ADR-023](../docs/adr/ADR-023.md)에 파일 단위 비교와 브라우저의 사용자 일치 검사 근거가 있다. [검증과 리뷰](evidence/P1-004E/README.md). AT-008·023은 PARTIAL이다.
 - #21과 #23의 CI는 각각 50710019696, 50710376261이다. 최신 CI와 사람 승인, 교차 공급자 검토를 기다린다. 다음 P1-004B는 감사 hash chain과 trace다. 이후 P1-006, P1-004C, P1-001D, P1-001C, P1-GATE 순서다. P1-002B는 별도 제안이다. P2는 사용자 승인 전 진입하지 않는다.
 

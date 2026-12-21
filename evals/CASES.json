@@ -196,11 +196,12 @@
       "context/evidence/P0-004/README.md",
       "context/evidence/P1-005A/README.md",
       "context/evidence/P1-005B/README.md",
-      "context/evidence/P1-001A/README.md"
+      "context/evidence/P1-001A/README.md",
+      "context/evidence/P1-004B/README.md"
     ],
-    "remaining": "gateway에서의 Worker 신원 검사(P1-001B), 실제 redaction과 provider 전송 차단, 검색·event stream 경로의 교차 tenant, 승인 정책(요청자와 승인자 분리). 지금은 DB의 위조 문맥·교차 tenant 거부, 세션 위조 거부(P1-005A), tenant·project API의 교차 tenant 404와 역할 없는 변경 403·마지막 owner 보호(P1-005B), Worker 등록에서의 신원 위조 거부와 Worker의 교차 tenant 비노출(P1-001A, 함수와 테스트 서버까지), 계약의 credential 응답 필드 부재(등록 code 발급 응답은 승인된 예외)만 증명했다",
+    "remaining": "실제 provider 전송 차단, 검색 경로와 승인 분리, 전 경로 redaction 검증. P1-004B는 감사 원문 비노출, 선택한 API·Worker 경로와 오류 fixture를 검사했다.",
     "verified_by": "self",
-    "verified_at": "2026-12-19"
+    "verified_at": "2026-12-21"
   },
   {
     "id": "AT-020",
@@ -247,8 +248,13 @@
     "phase": "P1",
     "given": "격리된 테스트 환경과 승인된 fixture",
     "acceptance": "Trace로 실행-판단-평가 연결, secret redaction",
-    "status": "NOT_RUN",
-    "evidence": []
+    "status": "PARTIAL",
+    "evidence": [
+      "context/evidence/P1-004B/README.md"
+    ],
+    "remaining": "P3 판단·평가와 실제 실행 연결, 전체 경로 redaction 검증",
+    "verified_by": "self",
+    "verified_at": "2026-12-21"
   },
   {
     "id": "AT-025",
