@@ -66,7 +66,7 @@ class Case(unittest.TestCase):
         return self.g('rev-parse', 'HEAD')
 
     def pr(self, number, head, head_sha, merge=None, state='closed', base='main', base_sha=None, draft=False):
-        self.prs.append({'number': number, 'state': state, 'draft': draft, 'merged_at': 'x' if merge else None,
+        self.prs.append({'number': number, 'state': state, 'draft': draft, 'merged_at': '2026-12-21T05:39:40Z' if merge else None,
                          'merge': merge, 'head': head, 'head_sha': head_sha, 'base': base,
                          'base_sha': base_sha or self.g('rev-parse', 'origin/main')})
 
@@ -128,6 +128,39 @@ class Case(unittest.TestCase):
         self.pr(4, 'r1', head, self.push_main())
         self.assertEqual(self.run_audit(), 0)
         self.assertIn('MERGED_INTO_MAIN', self.line('#4 '))
+
+    def test_rebase_that_overwrote_what_main_changed_in_between(self):
+        self.commit('b.txt', 'one\n')
+        self.g('push', '-q', 'origin', 'main')
+        self.g('checkout', '-q', '-b', 'r3', 'main')
+        self.commit('b.txt', 'two\n')
+        head = self.commit('c.txt', 'new\n')
+        self.g('push', '-q', 'origin', 'r3')
+        self.g('checkout', '-q', 'main')
+        self.commit('b.txt', 'changed on main\n')
+        self.commit('b.txt', 'two\n')
+        self.commit('c.txt', 'new\n')
+        self.pr(34, 'r3', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#34 '))
+
+    def test_squash_that_drops_a_change_of_mode(self):
+        self.commit('b.txt', 'one\n')
+        self.g('push', '-q', 'origin', 'main')
+        self.g('checkout', '-q', '-b', 'x1', 'main')
+        pathlib.Path('b.txt').write_text('two\n')
+        self.g('add', 'b.txt')
+        self.g('update-index', '--chmod=+x', 'b.txt')
+        self.g('commit', '-q', '-m', 'change b.txt and make it executable')
+        head = self.g('rev-parse', 'HEAD')
+        self.assertTrue(self.g('ls-tree', head, 'b.txt').startswith('100755 '))
+        self.g('checkout', '-q', '-f', 'HEAD')
+        self.g('push', '-q', 'origin', 'x1')
+        self.g('checkout', '-q', 'main')
+        self.commit('b.txt', 'two\n')
+        self.pr(35, 'x1', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#35 '))
 
     def test_merge_commit_that_discards_the_change(self):
         head = self.branch('m2', 'main', 'b.txt', 'two\n')
@@ -191,6 +224,39 @@ class Case(unittest.TestCase):
         self.pr(31, 'h3', head, self.push_main())
         self.assertEqual(self.run_audit(), 1)
         self.assertIn('NOT_VERIFIED', self.line('#31 '))
+
+    def test_squash_of_two_commits_that_undoes_what_main_changed_in_between(self):
+        self.commit('b.txt', 'one\n')
+        self.g('push', '-q', 'origin', 'main')
+        self.g('checkout', '-q', '-b', 'h4', 'main')
+        self.commit('b.txt', 'two\n')
+        head = self.commit('b.txt', 'three\n')
+        self.g('push', '-q', 'origin', 'h4')
+        self.g('checkout', '-q', 'main')
+        pathlib.Path('b.txt').write_text('changed on main\n')
+        pathlib.Path('u.txt').write_text('unrelated\n')
+        self.g('add', 'b.txt', 'u.txt')
+        self.g('commit', '-q', '-m', 'main moves on')
+        self.g('rm', '-q', 'u.txt')
+        self.commit('b.txt', 'three\n')
+        self.pr(32, 'h4', head, self.push_main())
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED', self.line('#32 '))
+
+    def test_merged_into_another_branch_that_main_then_discarded(self):
+        self.g('branch', 'staging', 'main')
+        head = self.branch('s1', 'main', 'b.txt', 'two\n')
+        self.g('checkout', '-q', 'staging')
+        self.g('merge', '-q', '--no-ff', '-m', 'merge s1 into staging', 's1')
+        merge = self.g('rev-parse', 'HEAD')
+        self.g('push', '-q', 'origin', 'staging')
+        self.g('checkout', '-q', 'main')
+        self.commit('c.txt', 'elsewhere\n')
+        self.g('merge', '-q', '--no-ff', '-s', 'ours', '-m', 'merge staging, keeping ours', 'staging')
+        self.push_main()
+        self.pr(33, 's1', head, merge, base='staging')
+        self.assertEqual(self.run_audit(), 1)
+        self.assertIn('NOT_VERIFIED: merge commit is not on the first-parent history', self.line('#33 '))
 
     def test_merge_commit_of_another_change(self):
         self.branch('f3', 'main', 'b.txt', 'two\n')
@@ -268,7 +334,8 @@ class Case(unittest.TestCase):
         for change in ({'number': True}, {'number': 0}, {'number': '12'}, {'state': 'merged'}, {'state': 'open'},
                        {'draft': 0}, {'head_sha': 'origin/main'}, {'merge': 'origin/main'}, {'merge': None},
                        {'base_sha': head[:12]}, {'merged_at': ''}, {'head': ''}, {'extra': 1},
-                       {'state': 'merged', 'merged_at': None, 'merge': None}):
+                       {'state': 'merged', 'merged_at': None, 'merge': None}, {'merged_at': 'bad'},
+                       {'merged_at': '2026-12-21 05:39:40'}, {'draft': True}):
             self.prs = [dict(good, **change)]
             self.assertEqual(self.run_audit(), 2, change)
             self.assertNotIn('MERGED_INTO_MAIN', self.text(), change)
@@ -410,6 +477,20 @@ class Case(unittest.TestCase):
         self.assertEqual(self.run_audit(), 0)
         self.assertIn(f'  {gone} is gone', self.text())
         self.assertEqual(self.broken('status'), 2)
+
+    def test_it_starts_no_file_system_monitor_and_refuses_a_partial_clone(self):
+        marker = self.root / 'monitor-ran'
+        hook = self.root / 'monitor'
+        hook.write_text(f'#!/bin/sh\ntouch "{marker}"\n')
+        hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+        self.g('config', 'core.fsmonitor', str(hook))
+        pathlib.Path('dirty.txt').write_text('x')
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn('(1 paths)', self.text())
+        self.assertFalse(marker.exists())
+        self.g('config', '--unset', 'core.fsmonitor')
+        self.g('config', 'extensions.partialClone', 'origin')
+        self.assertEqual(self.run_audit(), 2)
 
     def test_a_work_tree_whose_status_fails_concludes_nothing(self):
         bad = self.root / 'bad'
