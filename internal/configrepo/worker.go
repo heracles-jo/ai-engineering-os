@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -326,8 +327,33 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 			if err := authz.Check(s.policy, role, authz.ConfigRead); err != nil {
 				return err
 			}
-			if _, err := loadScope(ctx, tx, scope, st.ScopeID); err != nil {
+			sc, err := loadScope(ctx, tx, scope, st.ScopeID)
+			if err != nil {
 				return err
+			}
+			// What a Worker does with a scope is told to whoever sees
+			// that Worker's state of the scope: its owner, and for the
+			// shared scope the members who manage the tenant's Workers.
+			// The events are written last, after everything else this
+			// transaction writes (events.Emit).
+			var told []events.Event
+			tell := func(kind string, data map[string]any) {
+				data["workerId"], data["scopeId"] = tenant.FormatID(p.WorkerID), tenant.FormatID(st.ScopeID)
+				audience := events.ToUser(p.OwnerUserID)
+				if sc.Kind == KindTenant {
+					audience = events.ToUserAndManagers(p.OwnerUserID)
+				}
+				told = append(told, events.Event{
+					Type: kind, AggregateID: events.Worker(p.WorkerID), Audience: audience, Data: data,
+				})
+			}
+			emit := func() error {
+				for _, e := range told {
+					if err := events.Emit(ctx, tx, scope.TenantID, e); err != nil {
+						return err
+					}
+				}
+				return nil
 			}
 			for _, id := range []tenant.ID{st.AppliedRevisionID, st.FailedRevisionID} {
 				if id == (tenant.ID{}) {
@@ -342,6 +368,13 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 				if !known {
 					return ErrUnknownRevision
 				}
+			}
+			// One report per Worker and scope at a time. The lock on the row
+			// below is not enough: before the first report there is no row,
+			// and two first reports would each take what they say for new.
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`,
+				lockWorkerStates, tenant.FormatID(p.WorkerID)+"/"+tenant.FormatID(st.ScopeID)); err != nil {
+				return fmt.Errorf("configrepo: lock the worker's state: %w", err)
 			}
 			var before WorkerState
 			var applied, failed *tenant.ID
@@ -402,23 +435,32 @@ func (s *Service) ReportWorker(ctx context.Context, p WorkerPeer, st WorkerState
 				if err := tenant.Audit(ctx, tx, scope, action, target); err != nil {
 					return err
 				}
+				tell(action, map[string]any{"conflicts": st.ConflictCount})
 			}
 			same := known && before.AppliedRevisionID == st.AppliedRevisionID && before.Status == st.Status &&
 				before.FailedRevisionID == st.FailedRevisionID && before.ReasonCode == st.ReasonCode
 			if same || (!known && st.AppliedRevisionID == (tenant.ID{}) && st.Status == StateApplied) {
 				// Nothing changed, or a Worker that has applied nothing
 				// said so for the first time.
-				return nil
+				return emit()
 			}
 			target := fmt.Sprintf("worker:%s config_scope:%s revision:%s",
 				tenant.FormatID(p.WorkerID), tenant.FormatID(st.ScopeID), tenant.FormatID(st.AppliedRevisionID))
 			action := "config.applied"
+			data := map[string]any{"revisionId": tenant.FormatID(st.AppliedRevisionID)}
 			if st.Status == StateFailed {
 				action = "config.apply_failed"
 				target = fmt.Sprintf("worker:%s config_scope:%s revision:%s reason:%s",
 					tenant.FormatID(p.WorkerID), tenant.FormatID(st.ScopeID), tenant.FormatID(st.FailedRevisionID), st.ReasonCode)
+				// Why it failed is a word the Worker chose. It is in the
+				// state the event points to, not in the event.
+				data = map[string]any{"revisionId": tenant.FormatID(st.FailedRevisionID)}
 			}
-			return tenant.Audit(ctx, tx, scope, action, target)
+			if err := tenant.Audit(ctx, tx, scope, action, target); err != nil {
+				return err
+			}
+			tell(action, data)
+			return emit()
 		})
 	})
 }

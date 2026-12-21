@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,6 +34,32 @@ type fakeIdentity struct {
 	calls     []string
 	gotSetup  identity.SetupInput
 	loggedOut []string
+
+	// mu guards sessions for the tests that change them while a stream
+	// of events is open. auths and checks count the two ways a session
+	// is resolved.
+	mu     sync.Mutex
+	auths  atomic.Int64
+	checks atomic.Int64
+	// unbounded counts the checks that had no limit of time; longest is
+	// the longest limit one had, in nanoseconds.
+	unbounded atomic.Int64
+	longest   atomic.Int64
+	// checked, when set, is called by each Check with its number once
+	// the session was read, before the answer goes back: a look that
+	// takes its time, and what happens to the session meanwhile.
+	checked func(n int64)
+}
+
+// put makes token resolve to p; with ok false it resolves to nothing.
+func (f *fakeIdentity) put(token string, p identity.Principal, ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ok {
+		f.sessions[token] = p
+	} else {
+		delete(f.sessions, token)
+	}
 }
 
 func newFakeIdentity() *fakeIdentity {
@@ -68,14 +96,40 @@ func (f *fakeIdentity) Login(context.Context, string, string) (identity.Session,
 }
 
 func (f *fakeIdentity) Authenticate(_ context.Context, token string) (identity.Principal, error) {
+	f.auths.Add(1)
+	return f.resolve(token)
+}
+
+func (f *fakeIdentity) resolve(token string) (identity.Principal, error) {
 	if f.authErr != nil {
 		return identity.Principal{}, f.authErr
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p, ok := f.sessions[token]
 	if !ok {
 		return identity.Principal{}, identity.ErrUnauthenticated
 	}
 	return p, nil
+}
+
+// Check answers like Authenticate and counts the calls: a test of the
+// event stream reads how often the session was looked at without use.
+func (f *fakeIdentity) Check(ctx context.Context, token string) (identity.Principal, error) {
+	n := f.checks.Add(1)
+	if until, limited := ctx.Deadline(); !limited {
+		f.unbounded.Add(1)
+	} else if d := int64(time.Until(until)); d > f.longest.Load() {
+		f.longest.Store(d)
+	}
+	p, err := f.resolve(token)
+	f.mu.Lock()
+	checked := f.checked
+	f.mu.Unlock()
+	if checked != nil {
+		checked(n)
+	}
+	return p, err
 }
 
 func (f *fakeIdentity) Logout(_ context.Context, token string) error {

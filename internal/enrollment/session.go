@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
@@ -50,7 +51,9 @@ func (h Hello) validate() error {
 // epoch is no longer current, so its Heartbeat and CloseSession do nothing.
 //
 // peer must come from VerifyPeer. The database refuses the write unless the
-// certificate of peer belongs to the Worker and is not revoked.
+// certificate of peer belongs to the Worker and is not revoked. A
+// certificate that was revoked while the session was being opened opens
+// none: ErrCertificateRejected.
 func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch int64, err error) {
 	if err := h.validate(); err != nil {
 		return 0, err
@@ -78,6 +81,25 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 		if err != nil {
 			return fmt.Errorf("enrollment: open session: %w", err)
 		}
+		if err := emit(ctx, tx, peer.TenantID, events.WorkerConnected, peer.WorkerID, peer.OwnerUserID); err != nil {
+			return err
+		}
+		// The statements above saw the certificate as it was when each of
+		// them started. A revocation that was committing meanwhile held the
+		// tenant's stream of events, and the emit waited for it: only now,
+		// with the stream held here, is the answer final. Without this look
+		// a revoked Worker would be told as connected after it was told as
+		// revoked.
+		var valid bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM worker_certificates
+			  WHERE tenant_id = $1 AND worker_id = $2 AND fingerprint = $3 AND revoked_at IS NULL)`,
+			peer.TenantID, peer.WorkerID, peer.Fingerprint[:]).Scan(&valid); err != nil {
+			return fmt.Errorf("enrollment: open session: read the certificate: %w", err)
+		}
+		if !valid {
+			return reject("revoked while the session was being opened")
+		}
 		return nil
 	})
 	return epoch, err
@@ -88,23 +110,27 @@ func (s *Service) OpenSession(ctx context.Context, peer Peer, h Hello) (epoch in
 func (s *Service) Heartbeat(ctx context.Context, peer Peer, epoch int64) error {
 	return s.touchSession(ctx, peer, epoch,
 		`UPDATE worker_sessions SET last_heartbeat_at = now()
-		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "heartbeat")
+		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "heartbeat", "")
 }
 
 // CloseSession records that the stream with epoch ended. Closing a stream
 // that was replaced changes nothing and is not an error: the Worker is
-// connected through its newer stream.
+// connected through its newer stream. Only a close that changed the row
+// is told as an event.
 func (s *Service) CloseSession(ctx context.Context, peer Peer, epoch int64) error {
 	err := s.touchSession(ctx, peer, epoch,
 		`UPDATE worker_sessions SET disconnected_at = now()
-		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "close session")
+		 WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND disconnected_at IS NULL`, "close session",
+		events.WorkerDisconnected)
 	if errors.Is(err, ErrSessionReplaced) {
 		return nil
 	}
 	return err
 }
 
-func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql, what string) error {
+// touchSession changes the row of the stream with epoch and, when event is
+// not empty, says so as an event in the same transaction.
+func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql, what, event string) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := setAuthHash(ctx, tx, peer.Fingerprint[:]); err != nil {
 			return err
@@ -116,6 +142,9 @@ func (s *Service) touchSession(ctx context.Context, peer Peer, epoch int64, sql,
 		if tag.RowsAffected() == 0 {
 			return ErrSessionReplaced
 		}
-		return nil
+		if event == "" {
+			return nil
+		}
+		return emit(ctx, tx, peer.TenantID, event, peer.WorkerID, peer.OwnerUserID)
 	})
 }
