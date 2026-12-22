@@ -675,20 +675,41 @@ func TestKeepIsOnce(t *testing.T) {
 	if err := saveState(dir, st); err != nil {
 		t.Fatal(err)
 	}
-	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, now: time.Now}
-	for _, seq := range []uint64{2, 3} {
-		if renewed, err := s.keep(&workerv1.ControlUpdate{Seq: seq}); err != nil || renewed {
-			t.Fatal(renewed, err)
-		}
-		if got := loadedState(t, dir); got.ControlSeq != 3 {
-			t.Fatalf("update %d, kept before, was kept again: %+v", seq, got)
-		}
-	}
-	if _, err := s.keep(&workerv1.ControlUpdate{Seq: 4}); err != nil {
+	cert, err := loadCertificate(dir, st.KeyID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loadedState(t, dir); got.ControlSeq != 4 {
-		t.Fatalf("an unknown change: %+v", got)
+	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, cert: cert, now: time.Now}
+	// What is sent again is a renewal this Worker would take up, had it
+	// not kept it already (the fifth review's B-L16): an update kept
+	// before, at a seq lower or the same, changes nothing.
+	csr, pending, err := s.renewalRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := signFor(p, string(csr), cert, time.Until(cert.NotAfter)+time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := loadedState(t, dir)
+	for _, seq := range []uint64{2, 3} {
+		u := &workerv1.ControlUpdate{Seq: seq, Change: &workerv1.ControlUpdate_RenewedCertificate{RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}}
+		if renewed, err := s.keep(u); err != nil || renewed {
+			t.Fatal(renewed, err)
+		}
+		if got := loadedState(t, dir); !got.equal(before) || got.ControlSeq != 3 || got.KeyID != st.KeyID || got.PendingKeyID != pending {
+			t.Fatalf("update %d, kept before, was kept again: %+v", seq, got)
+		}
+		if _, err := os.Stat(filepath.Join(dir, pending+certFileSuffix)); !os.IsNotExist(err) {
+			t.Fatalf("update %d, kept before, wrote a certificate: %v", seq, err)
+		}
+	}
+	u := &workerv1.ControlUpdate{Seq: 4, Change: &workerv1.ControlUpdate_RenewedCertificate{RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}}
+	if renewed, err := s.keep(u); err != nil || !renewed {
+		t.Fatal(renewed, err)
+	}
+	if got := loadedState(t, dir); got.ControlSeq != 4 || got.KeyID != pending {
+		t.Fatalf("a new update was not taken up: %+v", got)
 	}
 }
 

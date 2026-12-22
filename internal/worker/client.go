@@ -553,8 +553,12 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 	// acked is the last of this Worker's messages the gateway answered.
 	// Only an answer to a message sent and not answered yet is a sign of
 	// life and of progress: an answer again, or to nothing sent, is not
-	// (the fourth review's B-L10).
+	// (the fourth review's B-L10). The gateway answers the Hello and
+	// heartbeats; ownAcks are the seqs of this Worker's acknowledgements
+	// of updates, which it does not answer, and an answer to one is none
+	// (the fifth review's B-L10).
 	var acked uint64
+	ownAcks := map[uint64]bool{}
 	beat := time.NewTicker(s.interval)
 	defer beat.Stop()
 	for {
@@ -571,11 +575,16 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 					s.log.Warn("the gateway answered something before the Hello; ignored")
 					continue
 				}
-				if a.GetSeq() <= acked || a.GetSeq() > seq {
+				if a.GetSeq() <= acked || a.GetSeq() > seq || ownAcks[a.GetSeq()] {
 					s.log.Warn("the gateway answered something answered already or not sent; ignored")
 					continue
 				}
 				acked = a.GetSeq()
+				for n := range ownAcks {
+					if n < acked {
+						delete(ownAcks, n)
+					}
+				}
 				if !connected {
 					// The gateway answers Hello after it settled what a
 					// renewed certificate retires (ADR-031).
@@ -635,6 +644,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				if err := send(&workerv1.WorkerEnvelope{Payload: &workerv1.WorkerEnvelope_Ack{Ack: &workerv1.Ack{Seq: u.GetSeq()}}}); err != nil {
 					return connected, ended(err)
 				}
+				ownAcks[seq] = true
 				if renewed {
 					// The gateway reads the acknowledgement before the
 					// end of what this Worker sends, and then ends the

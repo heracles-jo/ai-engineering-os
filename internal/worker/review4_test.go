@@ -55,6 +55,28 @@ func TestAnUpdateSentAgainIsNoProgress(t *testing.T) {
 	}, 5)
 }
 
+// B-L10 of the fifth review: the gateway answers Hellos and heartbeats,
+// not the Worker's acknowledgement of an update. An answer to that
+// acknowledgement is no sign of life and no progress: streams that bring
+// an update kept already, answer its acknowledgement and then change what
+// the Worker trusts are quick, as in TestAnUpdateSentAgainIsNoProgress.
+func TestAnAnswerToAnAcknowledgementIsNoProgress(t *testing.T) {
+	alternating(t, func(_ int, stream serverStream) error {
+		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 8, Payload: &workerv1.ControlEnvelope_Update{Update: &workerv1.ControlUpdate{Seq: 1}}}); err != nil {
+			return err
+		}
+		for {
+			msg, err := stream.Recv()
+			if err != nil {
+				return err
+			}
+			if msg.GetAck() != nil {
+				return stream.Send(ctlAck(msg.GetSeq()))
+			}
+		}
+	}, 5)
+}
+
 // Claude's L1 of the fourth review: an update the Worker keeps is progress
 // (ADR-031 decision 11). Every stream brings a new one: the Worker never
 // waits.

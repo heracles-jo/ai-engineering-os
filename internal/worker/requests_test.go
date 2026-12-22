@@ -85,7 +85,14 @@ func lateAnswer(t *testing.T, delay time.Duration) {
 			if csr == "" {
 				return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
 			}
-			key := keyIDOf(csrKey(t, csr))
+			// This runs on the server's goroutine, where t.Fatal must not
+			// be called (the fifth review's B-L15).
+			pub, err := parseCSR(csr)
+			if err != nil {
+				_ = script.fail(err)
+				return nil
+			}
+			key := keyIDOf(pub)
 			mu.Lock()
 			defer mu.Unlock()
 			if first == "" {
