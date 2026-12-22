@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -17,13 +18,14 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
+	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
 const testLease = 400 * time.Millisecond
@@ -46,6 +48,8 @@ func (b *syncBuffer) String() string {
 }
 
 type harness struct {
+	ln   *bufconn.Listener
+	wss  bool
 	t    *testing.T
 	ca   *testCA
 	id   *Identity
@@ -56,7 +60,7 @@ type harness struct {
 	logs *syncBuffer
 }
 
-// start runs a gateway on a loopback port with short timeouts.
+// start runs a gateway with short timeouts.
 func start(t *testing.T, api http.Handler) *harness {
 	t.Helper()
 	return startWith(t, api, time.Nanosecond)
@@ -71,6 +75,10 @@ func startWith(t *testing.T, api http.Handler, minBeat time.Duration) *harness {
 
 // startConfig starts a gateway with a configuration store, or with none.
 func startConfig(t *testing.T, api http.Handler, minBeat time.Duration, config Config) *harness {
+	return startGateway(t, api, minBeat, config, true)
+}
+
+func startGateway(t *testing.T, api http.Handler, minBeat time.Duration, config Config, enableWSS bool) *harness {
 	t.Helper()
 	h := &harness{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, logs: &syncBuffer{}}
 	var err error
@@ -78,22 +86,56 @@ func startConfig(t *testing.T, api http.Handler, minBeat time.Duration, config C
 		t.Fatal(err)
 	}
 	gw, err := New(Options{
-		Registry: h.reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: minBeat, Config: config,
+		EnableWSS: enableWSS,
+		Registry:  h.reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: minBeat, Config: config,
 		Logger: slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.addr = ln.Addr().String()
+	h.serve(gw, api)
+	return h
+}
+
+// Exercise the production TLS listener over buffered in-memory sockets.
+func (h *harness) serve(gw *Server, api http.Handler) {
+	h.addr = "127.0.0.1:443"
+	h.ln = bufconn.Listen(256 << 10)
 	srv := gw.HTTPServer(h.addr, h.id, h.ca.pool(), api)
 	h.gw, h.srv = gw, srv
-	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	t.Cleanup(func() { _ = srv.Close() })
-	return h
+	go func() { _ = srv.ServeTLS(tlsListener{h.ln}, "", "") }()
+	h.t.Cleanup(func() { _ = srv.Close(); gw.CloseWSS() })
+}
+
+// net/http interrupts its pending read on Hijack and clears the deadline.
+// bufconn's timeout is permanent to crypto/tls (Temporary is false).
+// Give TLS the same recoverable deadline error as a TCP socket.
+type tlsListener struct{ net.Listener }
+type testSocket struct{ net.Conn }
+
+func (l tlsListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return testSocket{conn}, nil
+}
+
+func (c testSocket) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if e, ok := err.(net.Error); ok && e.Timeout() {
+		return n, os.ErrDeadlineExceeded
+	}
+	return n, err
+}
+
+func (h *harness) dial(ctx context.Context, _, _ string) (net.Conn, error) {
+	return h.ln.DialContext(ctx)
+}
+
+func (h *harness) channel(cert *tls.Certificate) (*grpc.ClientConn, error) {
+	return grpc.NewClient(h.addr, grpc.WithTransportCredentials(workertransport.Credentials(h.clientTLS(cert), h.wss)),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return h.ln.DialContext(ctx) }))
 }
 
 // clientTLS trusts the gateway by its pin, as a Worker does.
@@ -121,14 +163,14 @@ func (h *harness) connect(cert *tls.Certificate) stream {
 	h.t.Helper()
 	s, err := h.tryConnect(cert)
 	if err != nil {
-		h.t.Fatalf("Connect: %v", err)
+		h.t.Fatalf("Connect: %v (log: %s)", err, h.logs)
 	}
 	return s
 }
 
 func (h *harness) tryConnect(cert *tls.Certificate) (stream, error) {
 	h.t.Helper()
-	conn, err := grpc.NewClient(h.addr, grpc.WithTransportCredentials(credentials.NewTLS(h.clientTLS(cert))))
+	conn, err := h.channel(cert)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -234,7 +276,12 @@ func TestConnectRequiresAClientCertificate(t *testing.T) {
 // 폐기 후 접속 실패: what the registry refuses gets no stream. The Worker
 // is not told why; the log is.
 func TestConnectRefusesWhatTheRegistryRefuses(t *testing.T) {
+	bothTransports(t, connectRefused)
+}
+
+func connectRefused(t *testing.T, wss bool) {
 	h := start(t, nil)
+	h.wss = wss
 	h.reg.set(func(f *fakeRegistry) { f.verifyErr = rejected("it is revoked") })
 	s := h.worker()
 	// The gateway refuses before it reads anything. A Hello that is
@@ -268,6 +315,10 @@ func TestConnectRefusesWhatTheRegistryRefuses(t *testing.T) {
 }
 
 func TestHelloIsCheckedBeforeASessionOpens(t *testing.T) {
+	bothTransports(t, checkHello)
+}
+
+func checkHello(t *testing.T, wss bool) {
 	otherTenant := &workerv1.Scope{TenantId: tenant.FormatID(testWorker), WorkerId: tenant.FormatID(testWorker)}
 	otherWorker := &workerv1.Scope{TenantId: tenant.FormatID(testTenant), WorkerId: tenant.FormatID(testTenant)}
 	with := func(change func(*workerv1.WorkerEnvelope)) *workerv1.WorkerEnvelope {
@@ -293,6 +344,7 @@ func TestHelloIsCheckedBeforeASessionOpens(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t, nil)
+			h.wss = wss
 			s := h.worker()
 			if tt.first != nil {
 				send(t, s, tt.first)
@@ -313,6 +365,7 @@ func TestHelloIsCheckedBeforeASessionOpens(t *testing.T) {
 
 	// A Worker that hangs up before it says Hello.
 	h := start(t, nil)
+	h.wss = wss
 	quiet := h.worker()
 	if err := quiet.CloseSend(); err != nil {
 		t.Fatal(err)
@@ -321,6 +374,7 @@ func TestHelloIsCheckedBeforeASessionOpens(t *testing.T) {
 
 	// What the registry finds wrong with a Hello is the Worker's mistake.
 	h = start(t, nil)
+	h.wss = wss
 	h.reg.set(func(f *fakeRegistry) {
 		f.openErr = &tenant.InputError{Field: "os_arch", Reason: "must be a short platform string"}
 	})
@@ -420,6 +474,10 @@ func TestLease(t *testing.T) {
 }
 
 func TestStreamEndsOnAProtocolViolationOrARefusal(t *testing.T) {
+	bothTransports(t, streamViolations)
+}
+
+func streamViolations(t *testing.T, wss bool) {
 	otherWorker := &workerv1.Scope{TenantId: tenant.FormatID(testTenant), WorkerId: tenant.FormatID(testTenant)}
 	for name, tt := range map[string]struct {
 		registry func(*fakeRegistry)
@@ -439,6 +497,7 @@ func TestStreamEndsOnAProtocolViolationOrARefusal(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t, nil)
+			h.wss = wss
 			s := h.worker()
 			send(t, s, hello(workerproto.Version))
 			wantAck(t, s, 1, 1)
@@ -465,10 +524,13 @@ func TestStreamEndsOnAProtocolViolationOrARefusal(t *testing.T) {
 func TestListenerRefusesOldTLS(t *testing.T) {
 	h := start(t, nil)
 	for version, want := range map[uint16]bool{tls.VersionTLS12: false, tls.VersionTLS13: true} {
-		conn, err := tls.Dial("tcp", h.addr, &tls.Config{InsecureSkipVerify: true, MaxVersion: version})
-		if err == nil {
-			_ = conn.Close()
+		raw, err := h.ln.DialContext(t.Context())
+		if err != nil {
+			t.Fatal(err)
 		}
+		conn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, MaxVersion: version})
+		err = conn.HandshakeContext(t.Context())
+		_ = conn.Close()
 		if (err == nil) != want {
 			t.Errorf("a handshake limited to TLS %#x: %v", version, err)
 		}
@@ -602,7 +664,7 @@ func TestHandlerServesEnrollmentOnly(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 	})
 	h := start(t, api)
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: h.clientTLS(nil), ForceAttemptHTTP2: true}}
+	client := &http.Client{Transport: &http.Transport{DialContext: h.dial, TLSClientConfig: h.clientTLS(nil), ForceAttemptHTTP2: true}}
 	defer client.CloseIdleConnections()
 	request := func(method, path string) int {
 		t.Helper()
@@ -639,7 +701,7 @@ func TestHandlerServesEnrollmentOnly(t *testing.T) {
 
 	// Without an API the listener serves the stream only.
 	bare := start(t, nil)
-	client2 := &http.Client{Transport: &http.Transport{TLSClientConfig: bare.clientTLS(nil), ForceAttemptHTTP2: true}}
+	client2 := &http.Client{Transport: &http.Transport{DialContext: bare.dial, TLSClientConfig: bare.clientTLS(nil), ForceAttemptHTTP2: true}}
 	defer client2.CloseIdleConnections()
 	resp, err := client2.Post("https://"+bare.addr+EnrollPath, "application/json", strings.NewReader("{}"))
 	if err != nil {

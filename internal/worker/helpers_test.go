@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -212,9 +214,12 @@ type plane struct {
 	// config, when set, is the gateway's configuration store.
 	config gateway.Config
 
-	mu       sync.Mutex
-	srv      *http.Server
-	requests []map[string]string
+	mu                        sync.Mutex
+	srv                       *http.Server
+	gw                        *gateway.Server
+	blockH2                   bool
+	h2Attempts, http1Attempts int
+	requests                  []map[string]string
 	// What the enrollment API does in place of signing.
 	refuse   int           // answer this status with a refusal
 	redirect string        // redirect to this URL
@@ -385,12 +390,26 @@ func (p *plane) serve(id *gateway.Identity) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	gw, err := gateway.New(gateway.Options{
-		Registry: p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
+		EnableWSS: true,
+		Registry:  p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
 	})
 	if err != nil {
 		p.t.Fatal(err)
 	}
 	srv := gw.HTTPServer(ln.Addr().String(), id, p.ca.pool(), p)
+	srv.TLSConfig.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if slices.Contains(hello.SupportedProtos, "h2") {
+			p.h2Attempts++
+			if p.blockH2 {
+				return nil, errors.New("h2 blocked")
+			}
+		} else {
+			p.http1Attempts++
+		}
+		return nil, nil
+	}
 	if p.script != nil {
 		scripted := grpc.NewServer()
 		workerv1.RegisterWorkerGatewayServer(scripted, p.script)
@@ -399,9 +418,10 @@ func (p *plane) serve(id *gateway.Identity) {
 	srv.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, slog.LevelDebug)
 	p.mu.Lock()
 	p.srv, p.addr, p.pin = srv, ln.Addr().String(), id.Pin()
+	p.gw = gw
 	p.mu.Unlock()
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	p.t.Cleanup(func() { _ = srv.Close() })
+	p.t.Cleanup(func() { _ = srv.Close(); gw.CloseWSS() })
 }
 
 // serveSame starts the listener again with the certificate it has.
@@ -417,9 +437,10 @@ func (p *plane) serveSame() {
 // stop closes the listener and every connection.
 func (p *plane) stop() {
 	p.mu.Lock()
-	srv := p.srv
+	srv, gw := p.srv, p.gw
 	p.mu.Unlock()
 	_ = srv.Close()
+	gw.CloseWSS()
 }
 
 // rotate replaces the gateway certificate, as `gateway rotate` and a

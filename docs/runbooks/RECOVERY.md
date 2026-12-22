@@ -22,6 +22,8 @@ CA는 Control Plane host의 directory 하나다(`--ca-dir` 또는 `AEOS_CA_DIR`)
 ## Worker gateway와 Worker (ADR-013)
 gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 인증서는 운영자가 준 것(`--gateway-tls-cert`, `--gateway-tls-key`)이거나 CA directory의 `gateway.pem`이다.
 
+**HTTP/2가 막힌 PC**에서는 [WSS 연결 절차](WORKER_RENEWAL.md#worker-연결과-wss-fallback)를 따른다. 기본으로 gateway의 WSS는 꺼져 있다. 두 전송의 인증서 교체와 갱신도 같은 문서를 따른다.
+
 - **처음 켠다**: `controlplane gateway init --ca-dir <dir>`(한 번) → `serve --ca-dir <dir> --gateway-addr host:port`. 명령이 출력한 fingerprint는 등록 code 발급 응답에도 나온다.
 - **backup**: `gateway.pem`은 `ca.pem`과 함께, 같은 수준으로 보관한다. 복원 뒤 권한은 0600이어야 하고 아니면 서버가 시작하지 않는다.
 - **`gateway.pem`을 잃었다 / 정기 교체 / 만료(10년)**: 서버를 멈추고 `controlplane gateway rotate --ca-dir <dir>`(파일이 없으면 `gateway init`), 다시 띄운다. `rotate`는 지금 파일을 먼저 읽으므로 파일이 깨졌거나 권한이 0600이 아니면 거부한다: 권한은 고치고, 깨진 파일은 다른 곳으로 옮긴 뒤 `gateway init`을 쓴다. **겹치는 기간이 없다**: fingerprint로 등록한 Worker는 전부 붙지 못하고 계속 다시 시도한다. PC마다 `aeos-worker trust-server --fingerprint <새 값>`을 실행하고 Worker를 다시 띄운다. 인증서와 key는 그대로이므로 다시 등록할 필요는 없다.
@@ -32,7 +34,7 @@ gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 �
   - `incompatible with the Control Plane`으로 끝났다: protocol version이 다르다. Worker나 서버의 build를 맞춘다.
   - `fingerprint mismatch`로 계속 다시 시도한다: gateway 인증서가 바뀌었다. 위의 `trust-server`. 바꾼 적이 없으면 **가짜 서버일 수 있으니** 서버의 `gateway.pem` fingerprint와 대조하기 전에는 `trust-server`를 실행하지 않는다.
   - `another connection took this Worker's place`: 같은 state directory로 Worker가 둘 돌고 있거나 key가 복사되었다. 모르는 사본이면 그 Worker를 폐기하고 다시 등록한다.
-- **Worker 인증서가 만료되었다**: 갱신은 없다(P1-001D). 새 code로 `aeos-worker enroll --replace`. 새 Worker가 되므로 목록의 옛 Worker는 폐기한다.
+- **Worker 인증서가 만료되었다**: 연결된 동안의 자동 갱신(ADR-031) 기회를 놓쳤으면 새 code로 `aeos-worker enroll --replace`. 새 Worker가 되므로 목록의 옛 Worker는 폐기한다.
 - **Worker PC를 잃었다 / key 복사가 의심된다**: Control Plane에서 그 Worker를 폐기한다. 연결되어 있으면 15초 안에(heartbeat를 멈춘 경우 60초 안에) 끊긴다.
 - **서버가 죽었다**: Worker는 1초에서 60초까지 늘어나는 간격으로 다시 붙는다. 목록의 `connected`는 마지막 heartbeat에서 60초가 지나면 false다.
 - **Worker의 state directory**(기본은 사용자 설정 directory의 `aeos-worker`): `worker.json`, `<key id>.crt`, 파일 보관이면 `<key id>.key`. 모두 0600. key 파일이나 keychain 항목을 잃으면 다시 등록한다. backup은 key의 사본이다. `worker.json`이 틀려서 Worker가 시작하지 않으면(`holds a tenant or a worker id that is not an id` 등) 새 code로 `aeos-worker enroll --replace --server <host:port> --server-fingerprint <fingerprint> --state-dir <dir>`을 쳐서 다시 등록한다(code는 표준 입력이나 `AEOS_ENROLLMENT_CODE`로 준다. `--server-fingerprint`는 Control Plane이 code와 함께 fingerprint를 보였을 때만, `--state-dir`는 기본 directory가 아닐 때만 붙인다): `worker.json`의 `keyStorage`와 `keyId`가 꼴에 맞으면 새 등록으로 넘어간 뒤 옛 key와 옛 인증서를 지운다. `worker.json`을 읽을 수 없거나 그 둘이 꼴에 맞지 않으면 옛 것이 남는다: 등록 뒤 directory에 `worker.json`의 `keyId`가 아닌 `<key id>.crt`·`<key id>.key`가 있으면 지우고, OS keychain에는 service `aeos-worker`의 옛 항목이 남는다(ADR-024 한계 17). 어느 경우든 목록의 옛 Worker는 폐기한다.

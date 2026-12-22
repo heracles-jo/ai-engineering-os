@@ -163,7 +163,8 @@ func TestWaitingForTheLockEnds(t *testing.T) {
 	// and waits as long.
 	asked := make(chan error, 1)
 	go func() {
-		asked <- askConfig(ctx, dir, func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope) error { return nil })
+		_, err := ReadConfigHistory(ctx, dir, false, 1)
+		asked <- err
 	}()
 	select {
 	case err := <-asked:

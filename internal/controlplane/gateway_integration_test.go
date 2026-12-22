@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -21,12 +22,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
@@ -35,16 +36,19 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/testdb"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
+	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
 // machine is one Worker: its state directory and, while it runs, its Run.
 type machine struct {
-	t      *testing.T
-	dir    string
-	id     string
-	logs   *syncBuffer
-	cancel context.CancelFunc
-	done   chan error
+	syncDir   string
+	transport worker.Transport
+	t         *testing.T
+	dir       string
+	id        string
+	logs      *syncBuffer
+	cancel    context.CancelFunc
+	done      chan error
 }
 
 func (m *machine) run() {
@@ -54,7 +58,9 @@ func (m *machine) run() {
 	m.t.Cleanup(cancel)
 	go func() {
 		m.done <- worker.Run(ctx, worker.RunOptions{
-			StateDir: m.dir, Version: "1.2.3", Logger: slog.New(slog.NewJSONHandler(m.logs, nil)),
+			SyncDir: m.syncDir, SyncInterval: time.Second,
+			Transport: m.transport,
+			StateDir:  m.dir, Version: "1.2.3", Logger: slog.New(slog.NewJSONHandler(m.logs, nil)),
 			// A Worker that gets no answer for two intervals connects
 			// again. The interval is long enough that a slow database
 			// on a busy machine does not look like that.
@@ -78,6 +84,86 @@ func (m *machine) wait() error {
 // code (internal/worker) against the gateway and the REST API over a real
 // database.
 func TestWorkerConnectsThroughTheGateway(t *testing.T) {
+	transportContract(t, workerConnects)
+}
+
+func transportContract(t *testing.T, check func(*testing.T, worker.Transport)) {
+	t.Helper()
+	for _, tr := range []worker.Transport{worker.GRPC, worker.WSS} {
+		t.Run(string(tr), func(t *testing.T) { check(t, tr) })
+	}
+}
+
+// Cover all six configuration methods with the real registry, store and
+// Worker. In particular the separate commands must not fence Connect.
+func TestWorkerConfigTransport(t *testing.T) {
+	transportContract(t, func(t *testing.T, tr worker.Transport) {
+		p := newRenewalPlane(t, 0)
+		root := t.TempDir()
+		signer, err := configrepo.InitKeys(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store, err := configrepo.Open(t.Context(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		service, err := configrepo.NewService(p.db.App, authz.RolePolicy{}, store, signer, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.config = service
+		p.restart(p.id, "")
+		m := p.enroll("sync")
+		m.transport, m.syncDir = tr, filepath.Join(t.TempDir(), "sync")
+		id := p.listed(m.id).ID
+		m.run()
+		reported := func(seq int64) {
+			t.Helper()
+			waitFor(t, 60*time.Second, "the Worker to report the personal revision", func() bool {
+				states, err := service.WorkerStates(t.Context(), p.owner, []tenant.ID{id})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, state := range states[id] {
+					if state.Kind == configrepo.KindUser && state.Status == configrepo.StateApplied && state.AppliedSeq == seq {
+						return true
+					}
+				}
+				return false
+			}, m)
+		}
+		reported(0) // The first survey has finished. New files will be published.
+		path := filepath.Join(m.syncDir, "personal", "notes.md")
+		for i, text := range []string{"first\n", "second\n"} {
+			if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			reported(int64(i + 1))
+		}
+		history, err := tr.ReadConfigHistory(t.Context(), m.dir, false, 10)
+		if err != nil || len(history.Revisions) != 2 {
+			t.Fatalf("history: %+v, %v", history, err)
+		}
+		result, err := tr.RollbackConfig(t.Context(), m.dir, 1)
+		if err != nil || result.Revision == nil || result.Revision.Seq != 3 {
+			t.Fatalf("rollback: %+v, %v", result, err)
+		}
+		reported(3)
+		if content, err := os.ReadFile(path); err != nil || string(content) != "first\n" {
+			t.Fatalf("rollback not applied: %v", err)
+		}
+		m.cancel()
+		if err := m.wait(); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(m.logs.String(), "another connection took") {
+			t.Fatal("standalone command replaced the Worker session")
+		}
+	})
+}
+
+func workerConnects(t *testing.T, tr worker.Transport) {
 	ctx := context.Background()
 	db := testdb.New(t)
 	ids, err := identity.NewService(db.App, fastParams)
@@ -105,7 +191,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 	})
 	api := httptest.NewServer(router)
 	defer api.Close()
-	gw, err := gateway.New(gateway.Options{Registry: registry, Logger: logger, MinHeartbeatInterval: 50 * time.Millisecond})
+	gw, err := gateway.New(gateway.Options{EnableWSS: true, Registry: registry, Logger: logger, MinHeartbeatInterval: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +202,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 	gatewayAddr := ln.Addr().String()
 	gatewayServer := gw.HTTPServer(gatewayAddr, gatewayID, ca.Pool(), router)
 	go func() { _ = gatewayServer.ServeTLS(ln, "", "") }()
+	defer gw.CloseWSS()
 	defer gatewayServer.Close()
 
 	setupCode, _, err := identity.IssueSetupCode(ctx, db.Owner, "")
@@ -151,7 +238,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		if !errors.As(err, &refusal) || refusal.Status != http.StatusUnauthorized || refusal.Code != "invalid_enrollment_code" {
 			t.Fatalf("the same code again: %v", err)
 		}
-		return &machine{t: t, dir: dir, id: state.WorkerID}
+		return &machine{t: t, dir: dir, id: state.WorkerID, transport: tr}
 	}
 	seen := func(id string) map[string]any {
 		t.Helper()
@@ -241,7 +328,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 	}
 
 	// --- no certificate, no stream ------------------------------------------
-	conn, err := grpc.NewClient(gatewayAddr, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})))
+	conn, err := grpc.NewClient(gatewayAddr, grpc.WithTransportCredentials(workertransport.Credentials(&tls.Config{InsecureSkipVerify: true}, tr == worker.WSS)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,8 +339,12 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 	if err == nil {
 		_, err = stream.Recv()
 	}
-	if status.Code(err) != codes.Unauthenticated {
-		t.Fatalf("a stream without a client certificate: %v, want Unauthenticated", err)
+	want := codes.Unauthenticated
+	if tr == worker.WSS {
+		want = codes.Unavailable // refused before the HTTP upgrade
+	}
+	if status.Code(err) != want {
+		t.Fatalf("a stream without a client certificate: %v, want %v", err, want)
 	}
 
 	// --- revoked while connected ---------------------------------------------
@@ -296,6 +387,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 
 	// --- the gateway goes away and comes back --------------------------------
 	_ = gatewayServer.Close()
+	gw.CloseWSS()
 	deadline := time.Now().Add(10 * time.Second)
 	for !strings.Contains(desktop.logs.String(), "connecting again") {
 		if time.Now().After(deadline) {
@@ -313,12 +405,13 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	gw2, err := gateway.New(gateway.Options{Registry: registry, Logger: logger, MinHeartbeatInterval: 50 * time.Millisecond})
+	gw2, err := gateway.New(gateway.Options{EnableWSS: true, Registry: registry, Logger: logger, MinHeartbeatInterval: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
 	restarted := gw2.HTTPServer(gatewayAddr, gatewayID, ca.Pool(), router)
 	go func() { _ = restarted.ServeTLS(again, "", "") }()
+	defer gw2.CloseWSS()
 	defer restarted.Close()
 	waitConnected(desktop.id, true)
 	deadline = time.Now().Add(10 * time.Second)

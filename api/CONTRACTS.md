@@ -116,8 +116,21 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 - REST `listWorkers`의 Worker마다 `config`(선택)가 붙는다: scope별로 `status`, `appliedRevisionId`·`appliedSeq`, 실패했으면 `failedRevisionId`·`reasonCode`, `driftCount`, `pendingCount`, `conflictCount`, `unsyncedCount`, 충돌이 있으면 `conflicts`(`path`, `baseSha256`, `mineSha256`, `theirsSha256`; 최대 50개), `reportedAt`. Worker가 보고한 것이고, 읽는 사람이 볼 수 있는 scope의 것만 있다(구성원 개인 scope의 충돌 경로는 본인만 본다). 설정 저장소가 없는 서버와 아직 보고하지 않은 Worker에는 이 필드가 없다. 세 count는 0.9.0에서 필수 필드로 더해졌다(응답 필드의 추가).
 - 아직 없는 것: head가 바뀌었다는 알림, WSS fallback으로 이 RPC를 부르는 길(P1-001C).
 
+## Worker 전송 (P1-001C, [ADR-033](../docs/adr/ADR-033.md) 제안)
+
+| 경로 | 연결을 여는 방법 | 연결 안에서 받는 것 |
+|---|---|---|
+| 직접 gRPC | 등록한 `host:port`에 TLS 1.3, ALPN `h2` | gRPC over HTTP/2 |
+| WSS | 같은 주소에 TLS 1.3, HTTP/1.1 `GET /v1/workers/connect`, RFC 6455 Upgrade, `Sec-WebSocket-Protocol: aeos.worker.grpc.v1` | binary message의 내용을 순서대로 이어 붙인 양방향 byte stream 위의 같은 gRPC over HTTP/2 |
+
+- WSS는 서버에서 기본으로 꺼져 있다(404). `serve --gateway-wss`로 켠다. body·query·Origin 없이 위 subprotocol 하나를 제안한다. 서버가 101로 같은 값을 선택해야 한다. redirect를 따르지 않는다. 압축과 text message는 쓰지 않는다. WSS message 하나는 1 MiB 이하이며 경계는 HTTP/2 frame이나 protobuf 경계와 무관하다. 안쪽은 client connection preface와 SETTINGS로 시작한다. TLS를 한 번 더 열지 않는다.
+- WSS upgrade 전에 Worker CA로 검증된 client 인증서가 필요하다(없으면 HTTP 401, 유효하지 않으면 TLS 실패). 이 단계에서 거부되면 RPC가 시작되지 않아 client에는 연결 실패로 보인다. RPC의 신원은 이 연결의 TLS peer에서만 얻는다. 서버 확인·발급 기록 확인·폐기·scope 판정은 아래와 같다.
+- 두 전송 모두 같은 `WorkerGateway.Connect`와 위 `WorkerConfig` 여섯 RPC를 쓴다. Worker가 보내는 protobuf 한 건은 64 KiB 이하이다. half-close는 HTTP/2 END_STREAM, 완료와 실패는 기존 gRPC status와 trailer로 표현한다. WSS가 끊기면 그 안의 모든 RPC도 끊긴다. 등록 REST는 바깥 HTTPS에서만 받는다. Worker의 등록 요청은 HTTP/1.1 한 번이다.
+- 전송을 바꿔도 같은 Worker의 session epoch, update 순번, 갱신 key와 설정 호출 한도를 공유한다. 이전 epoch의 heartbeat와 update ACK·갱신은 기록되지 않는다. 별도 명령도 호출하는 설정 RPC는 각 호출의 인증서와 기존 설정 권한으로 판단한다.
+- `--transport auto`(기본)는 직접 gRPC부터 시작한다. Hello의 ACK 전에 `Unavailable` 또는 `DeadlineExceeded`이면 다음 한 번은 WSS다(무응답 30초 포함). WSS 종료 후에는 직접 gRPC부터 다시 시작한다. `config history`와 `config rollback`은 첫 읽기인 `ListConfig`에만 이 규칙을 적용한다. `grpc`와 `wss`는 선택한 전송만 쓴다.
+
 ## Worker gateway와 stream (ADR-013)
-- gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3만 받는다. 여기서 되는 것은 셋뿐이다: `enrollWorker`(`POST /v1/workers/enroll`), gRPC `engineering.worker.v1.WorkerGateway/Connect`, gRPC `engineering.worker.v1.WorkerConfig`(위). 나머지 REST path는 404다.
+- gateway는 REST API와 다른 listener다(`serve --gateway-addr`). TLS 1.3에서 `enrollWorker`(`POST /v1/workers/enroll`)와 위 두 전송의 `engineering.worker.v1.WorkerGateway/Connect`, `engineering.worker.v1.WorkerConfig`를 받는다. 나머지 REST path는 404다.
 - Worker는 서버를 먼저 확인한다. 등록할 때 `serverFingerprint`를 받았으면 그 fingerprint의 인증서만 받아들이고(어떤 CA가 보증해도 다른 인증서는 거부), 받지 않았으면 system의 root로 이름을 검증한다. 확인에 실패하면 code도 인증서도 보내지 않는다. 예외(P1-001D, ADR-031 제안): 그 인증서로 확인한 연결에서 gateway가 다음 인증서의 pin을 알렸으면 Worker는 그것도 받아들인다(아래 "gateway pin").
 - `Connect`는 client 인증서가 있어야 한다. 인증서는 stream을 열 때와 heartbeat마다 다시 판정한다.
 - 첫 message는 `Hello`이고 10초 안에 와야 한다. 모든 message의 `scope`는 인증서의 tenant·Worker와 같아야 하고, `seq`는 1 이상에서 시작해 늘기만 한다. gateway는 `Hello`와 모든 `Heartbeat`에 `Ack`로 답한다.

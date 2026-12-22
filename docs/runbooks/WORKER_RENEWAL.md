@@ -2,6 +2,15 @@
 
 [ADR-031](../adr/ADR-031.md)(제안)이 정한 것을 운영하는 방법이다. 갱신과 pin 알림은 저절로 일어난다: 사람이 할 일은 gateway 인증서를 바꿀 때와 migration을 되돌릴 때뿐이다.
 
+## Worker 연결과 WSS fallback
+
+1. [ADR-033](../adr/ADR-033.md)(제안)을 적용한 서버에서 기존 `controlplane serve` 명령에 `--gateway-wss`를 더해 다시 시작한다. `--gateway-addr`와 Worker CA가 필요하다. 같은 port로 TLS 1.3을 gateway까지 통과시킨다. 중간에서 TLS를 끝내거나 인증서를 header로 넘기는 구성은 지원하지 않는다.
+2. 새 PC는 평소대로 `enroll`한다. 등록은 HTTPS의 HTTP/1.1로 한 번만 한다. 이미 등록한 PC는 등록과 인증서 설정을 그대로 둔다.
+3. `aeos-worker run --transport auto`로 시작한다. 기존 `--sync-dir` 등은 유지한다. 직접 gRPC가 Hello 응답 전에 `Unavailable` 또는 `DeadlineExceeded`로 끝나면 기존 재접속 간격을 기다린 뒤 WSS로 한 번 시도한다. 무응답 감지는 기본 30초다. Worker의 `connected` log에서 `transport`가 `grpc`인지 `wss`인지 본다. WSS가 연결된 동안에는 유지하고 끊기거나 갱신으로 다시 붙을 때 gRPC를 먼저 시도한다.
+4. 한 경로만 쓰려면 실행 중인 Worker를 멈추고 `aeos-worker run --transport wss` 또는 `--transport grpc`로 시작한다. 같은 등록으로 둘을 동시에 띄우면 서로의 session을 밀어낸다. 별도 명령에도 각각 지정할 수 있다. 예를 들면 `aeos-worker config history --transport wss`다. `config rollback --to <순번>`도 같은 옵션을 받는다. 두 명령의 기본값도 auto다. 첫 목록 읽기에만 전환을 허용하므로 rollback 응답을 잃으면 history에서 결과부터 확인한다.
+5. WSS가 계속 실패하면 서버 옵션과 주소, client 인증서, 신뢰한 서버 인증서, 중간 장비의 WebSocket 허용을 확인한다. `/v1/workers/connect`와 subprotocol `aeos.worker.grpc.v1`을 쓴다. 인증서 거절이나 버전 오류로 종료되면 [복구 절차](RECOVERY.md#worker-gateway와-worker-adr-013)를 따른다. pin을 지워 전환을 시험하지 않는다.
+6. WSS를 끄려면 해당 PC에서 직접 gRPC가 통하는지 확인하고 강제 WSS 설정을 거둔 뒤 서버 명령에서 `--gateway-wss`를 빼고 재시작한다. HTTP/2가 계속 막힌 PC는 그동안 연결되지 않는다. DB나 등록 파일을 되돌릴 필요는 없다.
+
 ## Worker 인증서 갱신 (손이 가지 않는다)
 
 - Worker는 인증서 유효 기간의 마지막 1/3(7일 인증서면 끝나기 약 56시간 전부터: 실제 유효 기간이 168시간 5분이라 56시간 1분 40초 전)에 새 key로 갱신을 요청하고, 받은 인증서로 바로 다시 붙는다. 같은 Worker이고 다시 등록하지 않는다.

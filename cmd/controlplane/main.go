@@ -333,6 +333,7 @@ func newServeCmd() *cobra.Command {
 		"directory of the Worker CA (default $"+envCADir+"); without it Worker enrollment is off")
 	cmd.Flags().StringVar(&o.gatewayAddr, "gateway-addr", os.Getenv(envGatewayAddr),
 		"listen address of the Worker gateway, TLS only (default $"+envGatewayAddr+"); without it no Worker can connect")
+	cmd.Flags().BoolVar(&o.gatewayWSS, "gateway-wss", false, "allow authenticated WSS on the Worker gateway")
 	cmd.Flags().StringVar(&o.gatewayCert, "gateway-tls-cert", "",
 		"certificate chain for the gateway from an authority Workers trust; without it the gateway uses the certificate of `gateway init`")
 	cmd.Flags().StringVar(&o.gatewayKey, "gateway-tls-key", "", "private key of --gateway-tls-cert, in a file only its owner can read")
@@ -342,6 +343,7 @@ func newServeCmd() *cobra.Command {
 }
 
 type serveOptions struct {
+	gatewayWSS                           bool
 	addr, publicOrigin, caDir            string
 	gatewayAddr, gatewayCert, gatewayKey string
 	configDir                            string
@@ -352,6 +354,9 @@ type serveOptions struct {
 func (o serveOptions) gatewayIdentity(now time.Time) (*gateway.Identity, error) {
 	switch {
 	case o.gatewayAddr == "":
+		if o.gatewayWSS {
+			return nil, errors.New("--gateway-wss needs --gateway-addr")
+		}
 		if o.gatewayCert != "" || o.gatewayKey != "" {
 			return nil, errors.New("--gateway-tls-cert and --gateway-tls-key need --gateway-addr")
 		}
@@ -584,7 +589,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	go func() { errCh <- servers[0].ListenAndServe() }()
 	var gw *gateway.Server
 	if gatewayID != nil {
-		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger,
+		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger, EnableWSS: o.gatewayWSS,
 			GatewayPin: gatewayPin, NextGatewayPin: nextGatewayPin}); err != nil {
 			return err
 		}
@@ -611,6 +616,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		_ = srv.Close()
 	}
 	if gw != nil {
+		gw.CloseWSS()
 		// Each stream that ends records that its Worker is disconnected.
 		// The database stays open until they have: otherwise those Workers
 		// would be shown as connected until their lease ran out.

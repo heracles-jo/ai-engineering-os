@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"log/slog"
-	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -83,22 +82,15 @@ func startUpdating(t *testing.T, reg Registry, pin, next string) *harness {
 		t.Fatal(err)
 	}
 	gw, err := New(Options{
-		Registry: reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: 1,
+		EnableWSS: true,
+		Registry:  reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: 1,
 		GatewayPin: pin, NextGatewayPin: next,
 		Logger: slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.addr = ln.Addr().String()
-	srv := gw.HTTPServer(h.addr, h.id, h.ca.pool(), nil)
-	h.gw, h.srv = gw, srv
-	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	t.Cleanup(func() { _ = srv.Close() })
+	h.serve(gw, nil)
 	return h
 }
 
@@ -145,11 +137,16 @@ func wantPins(t *testing.T, s stream, current, next string) {
 // updates after what the Worker kept, in order and once per stream; an ack
 // of one sent is taken, any other ends the stream.
 func TestUpdatesFollowTheHello(t *testing.T) {
+	bothTransports(t, updatesFollowHello)
+}
+
+func updatesFollowHello(t *testing.T, wss bool) {
 	reg := &updatingRegistry{updates: []enrollment.Update{
 		{Seq: 2, Certificate: []byte{0x30, 0x01}},
 		{Seq: 5, Certificate: []byte{0x30, 0x02}},
 	}}
 	h := startUpdating(t, reg, testPin, testNext)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(1))
 	wantAck(t, s, 1, 1)
@@ -356,6 +353,10 @@ func TestNewRefusesANextPinWithoutAPin(t *testing.T) {
 // what the gateway does for it, past the lease: the write that it holds
 // is cut and the session closes.
 func TestAWorkerThatTakesNothingLosesItsStream(t *testing.T) {
+	bothTransports(t, stalledWorker)
+}
+
+func stalledWorker(t *testing.T, wss bool) {
 	big := make([]byte, 8192)
 	var updates []enrollment.Update
 	for i := range 4000 {
@@ -363,6 +364,7 @@ func TestAWorkerThatTakesNothingLosesItsStream(t *testing.T) {
 	}
 	reg := &updatingRegistry{updates: updates}
 	h := startUpdating(t, reg, "", "")
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(0))
 	// Nothing is read from here on.
