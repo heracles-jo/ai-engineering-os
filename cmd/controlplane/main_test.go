@@ -665,7 +665,7 @@ func TestServeGatewayPins(t *testing.T) {
 	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if id, pin, next, err := (serveOptions{caDir: dir}).gatewayIdentity(time.Now()); id != nil || pin != "" || next != "" || err != nil {
+	if id, pin, next, err := (serveOptions{caDir: dir}).gatewayIdentity(time.Now); id != nil || pin != "" || next != "" || err != nil {
 		t.Fatalf("no gateway: %v %q %q %v", id, pin, next, err)
 	}
 	o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
@@ -673,20 +673,20 @@ func TestServeGatewayPins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, pin, next, err := o.gatewayIdentity(time.Now()); err != nil || got.Pin() != id.Pin() || pin != id.Pin() || next != "" {
+	if got, pin, next, err := o.gatewayIdentity(time.Now); err != nil || got.Pin() != id.Pin() || pin != id.Pin() || next != "" {
 		t.Fatalf("nothing prepared: %q %q %v", pin, next, err)
 	}
-	prepared, err := gateway.PrepareIdentity(dir, time.Now())
+	prepared, err := gateway.PrepareIdentity(dir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, pin, next, err := o.gatewayIdentity(time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
+	if _, pin, next, err := o.gatewayIdentity(time.Now); pin != id.Pin() || next != prepared.Pin() || err != nil {
 		t.Fatalf("prepared: %q %q %v", pin, next, err)
 	}
 	if err := os.Chmod(filepath.Join(dir, gateway.NextIdentityFile), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := o.gatewayIdentity(time.Now()); err == nil {
+	if _, _, _, err := o.gatewayIdentity(time.Now); err == nil {
 		t.Fatal("an exposed prepared file was told")
 	}
 }
