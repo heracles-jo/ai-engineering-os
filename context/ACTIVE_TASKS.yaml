@@ -384,6 +384,33 @@
       }
     },
     {
+      "id": "P1-003E",
+      "title": "파일을 저장한 때부터 다른 PC에 적용될 때까지 30초: 변경을 빨리 알아채고 빨리 알린다",
+      "status": "IN_PROGRESS",
+      "agent": "Claude Code (orchestrator: 설계·계약·합치기), 구현은 두 장비의 두 provider에 나눈다(PR에 적는다)",
+      "branch": "agent/P1-003E-1",
+      "pull_request": "",
+      "evidence": "context/evidence/P1-003E/",
+      "depends_on": ["P1-003B", "P1-001C"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
+      "expected_files": ["api/protobuf/engineering/worker/v1/config.proto", "api/gen/", "internal/worker/configsync/", "internal/worker/", "internal/gateway/", "internal/configrepo/", "docs/adr/ADR-034.md", "docs/PRD.md"],
+      "estimated_cost": "0",
+      "note": "소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
+      "delivery": {
+        "implemented": "NO",
+        "tested": "NO",
+        "pr": "NO",
+        "ci": "NO",
+        "review": "NO",
+        "approval": "YES 소유자 지시 19 §6(2026-12-23): 이 요구사항을 채우기 위한 기존 아키텍처 범위 안의 변경과, 독립 리뷰·필수 CI 통과 뒤의 실제 merge. 새 외부 의존성·보안 정책 변경·범위를 벗어나는 설계 결정은 기존 승인 정책대로(그런 것이 생기면 PENDING으로 바꾼다)",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
       "id": "OPS-001",
       "title": "개발 운영 지침: 자율 진행, 독립 리뷰, 조건부 merge",
       "status": "DONE",
