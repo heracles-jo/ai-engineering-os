@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 	"google.golang.org/grpc/credentials"
@@ -19,6 +20,12 @@ const (
 	Path        = "/v1/workers/connect"
 	Subprotocol = "aeos.worker.grpc.v1"
 )
+
+// handshakeTimeout bounds the TLS handshake of a WSS connection on its
+// own, as net/http's TLSHandshakeTimeout did before the handshake moved
+// here: a gateway that accepts the socket and says nothing costs this
+// long, not the caller's whole deadline. A variable for tests only.
+var handshakeTimeout = 10 * time.Second
 
 // Credentials fixes the channel's transport for its whole life,
 // including any new connections it makes for configuration calls.
@@ -65,7 +72,10 @@ func (c *websocketTLS) ClientHandshake(ctx context.Context, authority string, ra
 		cfg.ServerName = host
 	}
 	conn := tls.Client(raw, cfg)
-	if err := conn.HandshakeContext(ctx); err != nil {
+	hctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	err := conn.HandshakeContext(hctx)
+	cancel()
+	if err != nil {
 		return nil, nil, err
 	}
 	// The Upgrade must never go to a different endpoint or follow a
