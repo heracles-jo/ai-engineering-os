@@ -140,14 +140,13 @@ func (p *cutProxy) finsSent() int {
 //
 // What is checked, apart from the times: the gateway saw each stream on
 // the transport asked for, before the cut and after it; a FIN case sent a
-// FIN to the open connection and a silent one sent none. The times: never
-// more than a second (which tells CloseNow from a close that waits); a FIN
-// is noticed within one interval (0.1 s, four times what was measured),
-// so it is not the silence that noticed it; a silent cut is not noticed
-// before half an interval, because only the silence can notice it and the
-// last answer came at most an interval before the cut. Load only makes a
-// notice later, so the lower bound does not move with it; the upper ones
-// have the margins above.
+// FIN to the open connection and a silent one sent none; and what the
+// Worker says ended the stream: after a silent cut the silence ("no answer
+// to the last heartbeats"), after a FIN something else, so the FIN itself
+// was noticed. That is the Worker's own reason and not a time, so a slow
+// machine does not move it (a FIN left unread for two intervals would,
+// rightly, be the silence's). The one time checked is the second, which
+// tells CloseNow from a close that waits.
 func TestAVanishedGatewayIsNoticedOnEitherTransport(t *testing.T) {
 	for _, tr := range []Transport{GRPC, WSS} {
 		for _, fin := range []bool{false, true} {
@@ -182,10 +181,17 @@ func TestAVanishedGatewayIsNoticedOnEitherTransport(t *testing.T) {
 					t.Fatal("no FIN was sent to the open connection")
 				case !fin && fins != 0:
 					t.Fatalf("a silent cut sent %d FINs", fins)
-				case fin && took >= testInterval:
-					t.Fatalf("a FIN was noticed %v after the cut, not within an interval (%v): the silence, not the FIN, ended the stream", took, testInterval)
-				case !fin && took < testInterval/2:
-					t.Fatalf("a silent cut was noticed %v after it, before the silence could end the stream", took)
+				}
+				// The first "disconnected" line carries the reason.
+				waitFor(t, "the Worker's word on why the stream ended", func() bool {
+					return strings.Contains(r.logs.String(), `"msg":"disconnected; connecting again"`)
+				})
+				silence := strings.Contains(r.logs.String(), `"error":"`+describe(errStalled)+`"`)
+				switch {
+				case fin && silence:
+					t.Fatalf("after a FIN the Worker says the silence ended the stream (%v after the cut): the FIN was not noticed. Log:\n%s", took, r.logs)
+				case !fin && !silence:
+					t.Fatalf("after a silent cut the Worker does not say the silence ended the stream. Log:\n%s", r.logs)
 				}
 				waitFor(t, "the Worker on the gateway again", func() bool { return connected() == 2 })
 				if seen := p.transportsSeen(); !slices.Equal(seen, []Transport{tr, tr}) {
