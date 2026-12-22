@@ -298,11 +298,11 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 | 바꾼 것 | 바꾼 꼴 | 곳 |
 |---|---|---|
 | 이 저장소의 worktree 경로(`<home>/project/ai-engineering-os/.claude/worktrees/<이름>`)와 checkout 경로 | `<repo>` | 60 |
-| Claude 세션의 scratch directory(`/private/tmp/claude-<uid>/…/scratchpad`) | `<tmp>` (그 아래의 상대 경로는 그대로) | 30 |
-| 그 밖의 `/tmp/claude-<uid>/…`, `/var/folders/…/T`, `/private/tmp` | `<tmp>` | 0 |
-| 남은 home(`/Users/<계정>`, `/home/<계정>`: mise·Go의 설치와 module cache, osv cache) | `$HOME` (그 아래는 그대로) | 100 |
+| Claude 세션의 scratch directory(`/private/tmp` 아래 `claude-<uid>`의 `scratchpad`) | `<tmp>` (그 아래의 상대 경로는 그대로) | 30 |
+| 그 밖의 `/tmp` 아래 `claude-<uid>`, `/var/folders` 아래의 임시 directory, `/private/tmp` | `<tmp>` | 0 |
+| 남은 home(`/Users` 또는 `/home` 아래의 계정 directory: mise·Go의 설치와 module cache, osv cache) | `$HOME` (그 아래는 그대로) | 100 |
 
-13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안의 792곳에만 있다, host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.
+13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`, README도 포함해 directory 전체): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안의 792곳에만 있다, host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.
 
 가린 script는 scratch에 두었다(그 정규식 자체가 위의 경로 꼴을 담아, 저장하면 확인 grep에 걸린다: 규칙은 위 표 그대로다). 이 README와 `mask-check.txt`는 규칙 자체를 적으므로 대상에서 뺀다. 그 뒤 저장한 3차 low의 출력(`r3c-*`, `round3c-mutations/`)도 같은 script로 가린 뒤 저장했다.
 

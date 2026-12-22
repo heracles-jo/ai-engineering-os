@@ -1,8 +1,8 @@
-# 2026-12-22T13:25:56Z, after masking; the account name and host name are not printed, only counted; this file is left out of each grep (it holds the patterns)
-# cmd: grep -rn --exclude=mask-check.txt "/Users/\|/home/\|/private/tmp/\|/var/folders/\|/tmp/claude" context/evidence/P1-001C | wc -l
+# 2026-12-22T13:42:13Z, HEAD 301e11c plus the README table reworded; the account name and host name are not printed, only counted. The pattern is written with [/] so this file does not match itself; it finds the same paths as the reviewers' grep with each / written plainly.
+# cmd: grep -rn '[/]Users[/]\|[/]home[/]\|[/]private[/]tmp[/]\|[/]var[/]folders[/]\|[/]tmp[/]claude' context/evidence/P1-001C | wc -l
 0
-# cmd: grep -roh --exclude=mask-check.txt "<account>.\{0,3\}" context/evidence/P1-001C | sort | uniq -c   (what follows the account name wherever it occurs)
- 792 <account>-jo
-# cmd: grep -rli --exclude=mask-check.txt "<host>" context/evidence/P1-001C | wc -l
+# cmd: grep -roh '<account>.\{0,3\}' context/evidence/P1-001C | sort | uniq -c   (what follows the account name wherever it occurs)
+ 838 <account>-jo
+# cmd: grep -rli '<host>' context/evidence/P1-001C | wc -l
 0
 exit 0
