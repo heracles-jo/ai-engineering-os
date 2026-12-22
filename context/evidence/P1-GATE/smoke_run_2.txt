@@ -1,0 +1,20 @@
+# 2026-12-22, orchestrator(Claude Code)가 돌렸다. agent/P1-GATE-1의 b4a4fea의 파일, macOS arm64, Docker Desktop. 기본 실행(long=false)
+# AEOS_TEST_OWNER=p1-gate-1 mise exec -- scripts/test-integration.sh -v -run '^TestP1GateSmoke$'   → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:26: setup: long=false elapsed=5.663407167s
+    smoke_integration_test.go:88: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:99: a: enroll and wait for both initial directory surveys elapsed=2.167875667s
+    smoke_integration_test.go:161: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:213: b: publish, apply, then race two edits on the same base elapsed=14.961378666s
+    smoke_integration_test.go:227: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:242: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=6.09478875s
+    smoke_integration_test.go:286: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:308: d: disconnect B, publish while it is stopped and resume with the same state elapsed=3.127189708s
+    smoke_integration_test.go:325: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:345: e: revoke connected B and try the same certificate again elapsed=14.49798275s
+    smoke_integration_test.go:365: f: sample heartbeat/ack pairs from A and live RSS
+    smoke_integration_test.go:403: P1_GATE_METRICS {"controlplane_rss_kib":32512,"edit_to_observed_ns":4239308583,"heartbeat_rtt_ns":{"count":2,"max":8198000,"median":8178500,"min":8159000,"p95":8198000},"long":false,"publish_to_applied_ns":1200454000,"worker_a_rss_kib":22928}
+    smoke_integration_test.go:404: f: sample heartbeat/ack pairs from A and live RSS elapsed=11.750625ms
+--- PASS: TestP1GateSmoke (46.57s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	47.176s

@@ -1,0 +1,13 @@
+# 2026-12-22, orchestrator(Claude Code)가 돌렸다. worktree agent/P1-GATE-1 (main 37df047 위, commit 전의 파일), macOS arm64, Docker Desktop
+# AEOS_TEST_OWNER=p1-gate-1 mise exec -- scripts/test-integration.sh -v -run '^TestP1GateSmoke$'   → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:75: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:143: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:204: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:263: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:302: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:342: f: wait for 20 heartbeat/ack pairs from A and sample live RSS
+    smoke_integration_test.go:372: P1_GATE_METRICS {"controlplane_rss_kib":24912,"heartbeat_rtt_ns":{"count":20,"max":162036000,"median":20922000,"min":6915000,"p95":112920000},"publish_to_applied_ns":10809487000,"worker_a_rss_kib":18976}
+--- PASS: TestP1GateSmoke (309.41s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	310.007s
