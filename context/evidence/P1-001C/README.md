@@ -244,7 +244,7 @@ Claude N-2와 Codex R4의 HANDOFF 두 문장은 orchestrator가 고친다(지시
 | `make docs-check` | `r3-docs-check.txt`의 끝 줄 | `r3-docs-check.txt` |
 | `git diff --check origin/agent/P1-001D-2...HEAD` | `r3-diff-check.txt`의 끝 줄 | `r3-diff-check.txt` |
 
-**`TestWorkerConnectsThroughTheGateway/wss`의 한 번 실패 (원인 미확정).** "the gateway goes away and comes back" 단계에서 다시 띄운 gateway에 10초 안에 다시 붙지 않았다. 그 Worker의 log(다시 시작한 뒤의 것)는 `Unavailable` 두 줄, `connected` 한 줄이고, gateway를 닫은 뒤 10초 동안 아무 줄도 없다. heartbeat가 250ms이고 답 없는 heartbeat 둘이면 끊으므로, 부하(load 약 12)만으로는 설명되지 않는다. 시간 문제라고 판정하지 않는다. 같은 시험을 33회(두 전송 8회, wss 25회) 다시 돌려 모두 통과했다. 이 시험의 "Worker가 알아챘다" 기다림은 log에 `connecting again`이 있는지만 보는데, 다시 시작할 때의 `Unavailable` 줄이 이미 그 문장을 담고 있어 실제로 알아챘는지를 기다리지 않는다(시험의 약점, 2차까지 통과). 이 시험과 그 code(`gateway_integration_test.go`)는 이번에 바뀌지 않았고, 이번 제품 변경(handshake 10초 상한, merge가 가져온 `liveController`)과의 관계는 확인하지 못했다. 2차(`fe4cde0`)와 1차의 전체 통합 실행에서는 통과했다.
+**`TestWorkerConnectsThroughTheGateway/wss`의 한 번 실패 (원인은 아래 "3차의 원인 조사"에서 찾았다: 시험의 결함. 이 문단의 "gateway를 닫은 뒤 10초 동안 아무 줄도 없다"는 잘못 읽은 것이다: 그 세 줄이 모두 닫은 뒤의 것이었다).** "the gateway goes away and comes back" 단계에서 다시 띄운 gateway에 10초 안에 다시 붙지 않았다. 그 Worker의 log(다시 시작한 뒤의 것)는 `Unavailable` 두 줄, `connected` 한 줄이고, gateway를 닫은 뒤 10초 동안 아무 줄도 없다. heartbeat가 250ms이고 답 없는 heartbeat 둘이면 끊으므로, 부하(load 약 12)만으로는 설명되지 않는다. 시간 문제라고 판정하지 않는다. 같은 시험을 33회(두 전송 8회, wss 25회) 다시 돌려 모두 통과했다. 이 시험의 "Worker가 알아챘다" 기다림은 log에 `connecting again`이 있는지만 보는데, 다시 시작할 때의 `Unavailable` 줄이 이미 그 문장을 담고 있어 실제로 알아챘는지를 기다리지 않는다(시험의 약점, 2차까지 통과). 이 시험과 그 code(`gateway_integration_test.go`)는 이번에 바뀌지 않았고, 이번 제품 변경(handshake 10초 상한, merge가 가져온 `liveController`)과의 관계는 확인하지 못했다. 2차(`fe4cde0`)와 1차의 전체 통합 실행에서는 통과했다.
 
 ### 남은 위험과 확인하지 못한 것
 
@@ -252,3 +252,36 @@ Claude N-2와 Codex R4의 HANDOFF 두 문장은 orchestrator가 고친다(지시
 - r3의 새 goroutine 단언만으로 잡히는 변형은 보이지 못했다.
 - 1·2차의 미검증(실제 두 PC, NAT, 실제 중간 장비, Windows 실행)은 그대로.
 - 3차 독립 리뷰, CI, 소유자 승인은 아직이다.
+
+## 3차의 원인 조사 (`TestWorkerConnectsThroughTheGateway/wss`의 실패)
+
+### 원인: 시험의 결함 (재현함)
+
+registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 뒤 `Activate`를 거쳐 Hello에 답한다. Worker는 그 답을 받아야 `connected`를 log에 쓴다. 시험의 "And back" 단계는 registry의 `connected`만 기다리고 곧바로 gateway를 닫았다. 닫기가 그 둘 사이에 떨어지면 그 stream은 답을 받기 전에 끊긴다. Worker는 그 stream을 `connected`로 적지 않고, 끊김을 바로 알아채고(`Unavailable`), 다시 띄운 gateway에 붙어 `connected`를 한 번 쓴다. `Run`을 다시 시작할 때 log가 비워지므로 그 log의 `connected`는 하나뿐인데, 시험은 둘을 기다렸다. Worker는 새 gateway에 붙어 있었고 시험은 오지 않을 둘째 줄을 기다렸다.
+
+실패한 실행의 log가 이와 맞는다: 첫 `Unavailable`이 gateway를 닫은 때이고(그 앞에 `connected`가 없다), 둘째 `Unavailable`은 새 listener가 서기 전의 dial, 마지막 `connected`가 새 gateway다. 앞 문단에서 "닫은 뒤 10초 동안 아무 줄도 없다"고 적은 것은 이 세 줄을 닫기 전의 것으로 잘못 읽은 것이다.
+
+결정적 재현(`round3b-cause/`, 사본에서만, commit하지 않음): gateway가 session을 연 뒤 120 ms 늦게 Hello에 답하게 한 사본(`repro-patch-copyA.diff.txt`)에서 그때의 시험은 **8번 중 8번** 같은 문장("the Worker did not connect again")과 같은 log 모양으로 실패했다(grpc 4, wss 4; `repro-old-test-delay120.txt`). 고친 시험은 같은 지연에서 8번 중 8번 통과(`repro-fixed-test-delay120.txt`, exit 0). 첫 시도의 200 ms는 Worker의 첫 heartbeat(250 ms)가 Hello 뒤에 쌓여 gateway가 그 stream을 flood로 끊었고, 그 때문에 생긴 `connected`가 더 있어 시험이 통과했다(`repro-old-test-delay200-flood.txt`): 그래서 120 ms로 했다. 이 경합은 전송과 무관하다(grpc도 실패). wss에서만 한 번 보인 것은 창이 우연히 그쪽에 걸린 것으로 본다.
+
+### 배제한 후보와 근거
+
+- (a) WebSocket 닫기가 기다림에 걸린다: library v1.8.17의 `Close`는 close frame 쓰기 5초, 답 기다리기 5초, goroutine 기다리기 15초의 기한을 둔다. Worker의 `binaryConn.Close`는 `CloseNow`를 먼저 불러 기다리지 않는다. 새 시험 `TestAVanishedGatewayIsNoticedOnEitherTransport`(proxy가 연결을 조용히 끊거나 FIN만 보냄, close frame·GOAWAY 없음)로 쟀다: 다음 dial까지 silent 최대 0.227 s(grpc)·0.222 s(wss), FIN 최대 0.024 s(`-race -count=30`, load 약 21, `r3b-vanish-race-count30.txt`). `CloseNow` 대신 기다리는 `Close`로 바꾸면 wss/silent가 1.2 s가 되어 시험이 잡는다(`mut-v1-*`). 실패한 실행에서도 Worker는 닫힌 바로 그때 `Unavailable`을 적었다.
+- (b) gateway를 내리는 순서가 연결을 반쯤 열어 둔다: 위 silent 경우가 바로 TCP가 열린 채 쓰기는 성공하고 답이 없는 경우다. heartbeat의 침묵(두 간격)이 두 전송에서 끊는다. 침묵 timer를 없애면 silent 두 경우가 10초 안에 다시 dial하지 않아 시험이 잡는다(`mut-v2-no-silence-timer.txt`).
+- (c) 이번 round의 변경: 재현은 WSS handshake를 쓰지 않는 grpc에서도 같고, 원인은 Hello 답의 시점이다. `0d65f51` 사본에 같은 지연을 넣으면 P1-001D가 `fb4dde5`에서 고친 gateway panic(handler가 끝난 뒤 `holdWrites`)이 먼저 나서 비교할 수 없었다(`repro-0d65f51-delay120.txt`). 그 panic은 merge로 들어온 `liveController`가 막는 것이다.
+- (d) 지적한 약점("알아챘다"가 앞의 `Unavailable` 줄에 맞음)은 이번 실패에서는 원인이 아니었다(그 줄들이 닫은 뒤의 것이었다). 그러나 같은 꼴의 약점이므로 함께 고쳤다.
+
+### 고친 것
+
+- `bd37113`: 시험은 gateway를 닫기 전에 Worker 자신의 `connected`를 기다리고, 닫는 때부터 `connecting again`과 `connected`를 세어 각각 하나 더(그리고 registry의 connected)를 요구한다. 옛 listener와 Upgrade한 연결은 닫혔으므로 그 뒤의 `connected`는 새 gateway의 것이다. 새 gateway를 띄우지 않는 변형(t1)은 여전히 실패한다(`mut-t1-gateway-not-back.txt`).
+- `b0833bc`: `TestAVanishedGatewayIsNoticedOnEitherTransport`(위). 제품 code는 바꾸지 않았다. ADR-033의 결정과 "승인받는 것"은 바뀌지 않는다.
+
+### 명령과 결과 (3차 b)
+
+| 명령 | 종료값 | 파일 |
+|---|---|---|
+| `scripts/test-integration.sh -count=30 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane` (부하: vanish `-race -count=30`과 다른 통합 package를 함께, load 약 21) | 0 (두 전송 각 30회) | `r3b-connects-count30.txt` |
+| `go test -race -count=30 -v -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker` (같은 때) | 0 | `r3b-vanish-race-count30.txt` |
+| `go test -race -count=1 ./internal/gateway/... ./internal/worker/... ./internal/workertransport/...` (`b0833bc`) | 0, DATA RACE 0건 | `r3b-go-test-race-b0833bc.txt` |
+| `scripts/test-integration.sh -race -count=1 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane` (`b0833bc`) | 0, DATA RACE 0건 | `r3b-connects-race-b0833bc.txt` |
+
+부하를 주려고 함께 돌린 `scripts/test-integration.sh -count=2`(enrollment, gateway, configrepo와 그 script가 붙이는 나머지 package)는 판정에 쓰지 않았다. `-count=2`로 같은 DB에서 두 번 돌면 project 이름이 겹치는 tenant 시험과 configrepo의 10분 기한이 실패했고, 부하로서 할 일을 마친 뒤 멈췄다(scratchpad에만 있다).
