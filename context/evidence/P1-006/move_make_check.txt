@@ -1,0 +1,227 @@
+$ mise exec -- make check
+# commit 95d2618, 2026-12-21T21:12:36Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+cd web && pnpm install --frozen-lockfile
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 328, reused 328, downloaded 0, added 325
+Progress: resolved 374, reused 374, downloaded 0, added 374, done
+Packages: +374 (100% reused)
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 1.7s using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 <worktree>/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  06:12:49
+   Duration  702ms (transform 64%, import 19%, tests 13%, worker 3%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 2.9s
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 3.7s
+  Running TypeScript ...
+  Finished TypeScript in 5.0s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 262ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	28.766s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.173s
+?   	github.com/heracles-jo/ai-engineering-os/internal/audit	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	1.351s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	136.634s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	1.935s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	9.017s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.876s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	4.037s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	9.847s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	38.608s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	4.387s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	5.639s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	5.934s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.551s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	2.754s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	2.497s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	25.488s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	176.906s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	1.989s
+?   	github.com/heracles-jo/ai-engineering-os/db/migrations	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/api	2.328s
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=95d2618' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=95d2618' -o bin/linux-amd64/ ./cmd/...
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 19 NOT_RUN, 10 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+python3 -B scripts/test_pr_audit.py
+pr-audit: Expecting value: line 1 column 8 (char 7)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json has a key twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json has a key twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: [Errno 21] Is a directory: '/private<TMPDIR>/tmpp500grkt/records.json'
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: gh listed no pull request
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+..pr-audit: diff-tree failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: [Errno 2] No such file or directory: '/private<TMPDIR>/tmp2mnc228c/no-such-program'
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: status failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: git -C /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000g exited 128: fatal: /private<TMPDIR>/tmpmb1p2lmr/work/.git/worktrees/bad/index: index file smaller than expected
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+....pr-audit: pull request #11 is listed twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json is not an object
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': True, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c429372
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 0, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': '12', 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c429372
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'merged', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'open', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b0
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': 0, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b004
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'origin/main', 'head': '
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': None, 'head': 'f8', 'hea
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '', 'merge': 'ae10b80adf4160c42937255b004e40b0ee4341a1',
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'merged', 'draft': False, 'merged_at': None, 'merge': None, 'head': 'f8', 'head_sha': 'd4ccffac4
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': 'bad', 'merge': 'ae10b80adf4160c42937255b004e40b0ee4341a1
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21 05:39:40', 'merge': 'ae10b80adf4160c42937255b
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': True, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-13-32T28:67:88Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-02-30T00:00:00Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z and more', 'merge': 'ae10b80adf4160
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': ' 2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c4293725
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b004e40b0ee434
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b004e40b0ee4341a1',
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255b004e40b0ee4341a
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merge': 'ae10b80adf4160c42937255b004e40b0ee4341a1', 'head': 'f8', 'he
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'head': 'f8', 'head_sha': 'd4ccff
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'ae10b80adf4160c42937255
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.......pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.....................................pr-audit: refs/remotes/origin/main does not name a commit (git fetch origin)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.
+----------------------------------------------------------------------
+Ran 60 tests in 76.692s
+
+OK
+python3 -I scripts/compose_test.py
+...................................................................
+----------------------------------------------------------------------
+Ran 67 tests in 6.107s
+
+OK
+python3 -I scripts/compose.py check
+PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written and as rendered by docker compose 5.3.1 config for 2 profile combinations
+buf generate -o bin/.gen-check
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok  	github.com/heracles-jo/ai-engineering-os/api	(cached)
+?   	github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1	[no test files]
+exit status: 0
+elapsed: 313s

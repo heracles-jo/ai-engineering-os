@@ -1,0 +1,38 @@
+$ mise exec -- python3 -I context/evidence/P1-006/mutation_browser_tls.py
+# commit 3c468d7, 2026-12-21T16:44:02Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+KILLED    key file permission: keyfile.Read -> os.ReadFile
+          go test exit 1; failed: TestBrowserTLSRefusesAKeyOthersCanRead
+KILLED    hostname: drop VerifyHostname
+          go test exit 1; failed: TestBrowserTLSRefusesACertificateForAnotherHost
+KILLED    validity: drop the expiry condition
+          go test exit 1; failed: TestBrowserTLSRefusesAnExpiredCertificate, TestServeRefusesABadBrowserCertificate
+KILLED    validity: drop the not-yet-valid condition
+          go test exit 1; failed: TestBrowserTLSRefusesACertificateNotYetValid
+KILLED    listener: ServeTLS -> Serve (plain HTTP although a certificate was given)
+          go test exit 1; failed: TestServeOpensTheBrowserListenerOverTLSOnly, TestBrowserListenerServesOnlyTLS
+KILLED    listener: the server is built without the TLS configuration
+          go test exit 1; failed: TestServeOpensTheBrowserListenerOverTLSOnly, TestBrowserListenerServesOnlyTLS
+KILLED    protocol: MinVersion TLS 1.2 -> TLS 1.0
+          go test exit 1; failed: TestBrowserTLSAcceptsAValidPair, TestBrowserListenerServesOnlyTLS
+KILLED    HTTPS origin: accept an http --public-origin
+          go test exit 1; failed: TestBrowserTLSRequiresAPairAndSecureOrigin
+KILLED    error log: a handshake error is logged as a warning
+          go test exit 1; failed: TestBrowserErrorsLogTheKindOnly
+KILLED    error log: a handler panic over HTTP/2 is not told from a connection error (L11, N1)
+          go test exit 1; failed: TestBrowserErrorsLogTheKindOnly
+KILLED    address: with a certificate and no address the plain port is listened on (R3)
+          go test exit 1; failed: TestBrowserAddrDefaultsToThePortOfItsScheme, TestServeBrowserListensOnTheAddressOfItsScheme
+KILLED    address: the listener asks for the address of the server, empty or not (A6)
+          go test exit 1; failed: TestServeBrowserListensOnTheAddressOfItsScheme
+KILLED    serve: the listener is built without the TLS configuration (M7, N2)
+          go test exit 1; failed: TestServeOpensTheBrowserListenerOverTLSOnly
+KILLED    serve: the listener is opened by ListenAndServe, plain (M7, N2)
+          go test exit 1; failed: TestServeOpensTheBrowserListenerOverTLSOnly
+KILLED    serve: the certificate pair is not read (M7)
+          go test exit 1; failed: TestServeOpensTheBrowserListenerOverTLSOnly, TestServeRefusesABadBrowserCertificate
+KILLED    serve: a refused certificate pair is ignored (M7)
+          go test exit 1; failed: TestServeRefusesABadBrowserCertificate
+restored: go test exit 0: ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	2.003s
+16 mutations, 0 survived
+exit status: 0
+elapsed: 89s

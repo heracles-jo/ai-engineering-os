@@ -1,0 +1,10 @@
+$ mise exec -- python3 -I context/evidence/P1-006/mutation_compose_smoke.py
+# commit b3b84a8, 2026-12-21T05:46:21Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+The deployment does not keep the conditions of ADR-025:
+  running control: does not run as the caller's uid and gid
+  running control: the mounts are not the ones of the allowlist: [('bind', '<PWD>/bin/compose/controlplane', '/opt/controlplane', True), ('bind', '/private<TMPDIR>tmplzyowdfs', '/data/all', True), ('bind', '/private<TMPDIR>tmplzyowdfs/app-url', '/run/app-url', True), ('bind', '/private<TMPDIR>tmplzyowdfs/browser', '/data/browser', True), ('bind', '/private<TMPDIR>tmplzyowdfs/ca', '/data/ca', True), ('bind', '/private<TMPDIR>tmplzyowdfs/config', '/data/config', False)], tmpfs {'/tmp': 'mode=1777,nosuid,nodev'}
+smoke exit status: 1
+restored: exit 0: PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+KILLED
+exit status: 0
+elapsed: 17s

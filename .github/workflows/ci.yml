@@ -36,7 +36,7 @@ env:
 # begins with three lines, its id, its name and its runner, in that order.
 # That catches a slip, not every way around it.
 #
-# The three Linux jobs do not depend on each other and run side by side. What
+# The Linux jobs do not depend on each other and run side by side. What
 # one job downloads and compiles, another does again: nothing is handed from
 # job to job.
 #
@@ -59,7 +59,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # contract-breaking compares against origin/main
-      - run: scripts/ci-preflight.sh
+      # docker: make check renders the Compose file with the Compose plugin.
+      - run: scripts/ci-preflight.sh docker
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
@@ -89,6 +90,11 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: make check
+      - name: Linux binaries and supply chain checks
+        run: |
+          bin/linux-amd64/controlplane version | grep '^aeos-controlplane '
+          bin/linux-amd64/worker version | grep '^aeos-worker '
+          make supply-chain
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
@@ -209,6 +215,46 @@ jobs:
         with:
           path: ${{ steps.dirs.outputs.browsers }}
           key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+
+  compose:
+    name: linux amd64 (compose)
+    runs-on: ubuntu-24.04
+    # The local deployment of ADR-025, started for real on a Linux host:
+    # control plane, console, database and two workers, then removed with
+    # its volumes. Until now it had run on a developer's macOS only.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh docker
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache_save: false # the job `linux` saves it
+      - name: where Go and pnpm keep what they download and compile
+        id: dirs
+        run: |
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+            echo "pnpm=$(cd web && pnpm store path)"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
+      - run: make test-compose
 
   macos:
     name: macos arm64 (go)

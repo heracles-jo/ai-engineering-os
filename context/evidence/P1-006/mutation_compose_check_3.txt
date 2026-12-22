@@ -1,0 +1,279 @@
+$ python3 -I context/evidence/P1-006/mutation_compose_check.py
+# commit 06a9af2, 2026-12-21T06:54:49Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+KILLED    read-only root: remove read_only
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: read_only is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    read-only root: control sets read_only: false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: read_only is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    capabilities: remove cap_drop
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: cap_drop is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    capabilities: add cap_add
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: the key cap_add is not on the allowlist
+KILLED    privilege: remove no-new-privileges
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    privilege: add seccomp:unconfined
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    privilege: privileged: true
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: the key privileged is not on the allowlist
+KILLED    user: remove user
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: user is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    user: control runs as root
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    loopback publish: web port on every interface
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: a port is not host address:host port:container port
+KILLED    loopback publish: gateway port on 0.0.0.0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    internal network: remove internal: true
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network default: must be internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    internal network: db also on the published network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: networks is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    internal network: db on the host network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: the key network_mode is not on the allowlist
+KILLED    DB port: publish 5432
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: ports: a port is not host address:host port:container port
+KILLED    DB port: publish 5432 on 127.0.0.1
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: ports is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    namespace: control in the host pid namespace
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the key pid is not on the allowlist
+KILLED    Docker socket: a volume of control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    image: the control image without its digest
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: image is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    repeated key: a second read_only: false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:17: read_only is given twice (scripts/compose.py reads a subset of YAML)
+KILLED    profile: control behind a profile
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: profiles is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M3 Docker API: use_api_socket
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the key use_api_socket is not on the allowlist
+KILLED    M3 Docker API: /var/run bound into control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M3 hook: a privileged post_start hook of control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:68: a plain scalar this does not read (scripts/compose.py reads a subset of YAML)
+KILLED    M3 hook: a post_start hook by an alias
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the key post_start is not on the allowlist
+KILLED    M3 hook: an extension mapping nobody listed
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: the file: a key this check has no name for is not on the allowlist
+KILLED    M4 network: routed gateway mode on the published network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: must be not internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    M4 network: the published network is the host network driver
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: must be not internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    N4 network: default is an outside network named bridge
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network default: must be internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    M5 user: control as another uid in group 0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M5 user: the check's own uid written into the file
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: operator: user is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    N4 user: the uid of the caller in group 0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    privilege: no-new-privileges:false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    read-only root: the operator alone sets read_only: false
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: read_only is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    privilege: the database is privileged
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: the key privileged is not on the allowlist
+KILLED    loopback publish: web port on [::]
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: a port is not host address:host port:container port
+KILLED    N4 mount: the whole development directory into control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    N4 mount: the configuration store read-write somewhere else
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    N4 mount: the CA key writable
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    N4 sysctls
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the key sysctls is not on the allowlist
+KILLED    extends another service
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the key extends is not on the allowlist
+KILLED    a service nobody listed
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: services: 1 that the allowlist does not have
+KILLED    L14 an empty service
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: services: 1 that the allowlist does not have
+KILLED    M6 control depends on the optional operator
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: depends_on is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M6 the operator is behind another profile
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: profiles is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    L17 the operator service is removed
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: the service is not there
+KILLED    db: trust authentication by the environment
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    TLS: control without the certificate flags
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    TLS: control with an http origin
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M8 a variable of the caller's environment in the file
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: a port is not host address:host port:container port
+KILLED    M8 a variable with a default
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: control: ports: a port is not host address:host port:container port
+KILLED    L12 an octal number
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:33: a number that is read differently by different YAML versions: quote it (scripts/compose.py reads a subset of YA
+KILLED    L12 a # line under a folded scalar
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:12: a folded scalar with a # line under it (scripts/compose.py reads a subset of YAML)
+KILLED    L12 a bare yes
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:9: a word that is read differently by different YAML versions: quote it (scripts/compose.py reads a subset of YAML)
+KILLED    M9 TLS: empty certificate flags after the real ones
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 TLS: the certificate flags given twice
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 TLS: the flags only as arguments of a no-op
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 command: prints the database URL
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: control has no healthcheck
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: control's always succeeds
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: control's trusts another file
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: control's is a shell line
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: control's is disabled
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck: a test, times and retries were expected, nothing else
+KILLED    M9 probe: control's never gives up
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: healthcheck is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M9 probe: the database has no healthcheck
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: healthcheck is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    M9 probe: the database's always succeeds
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: healthcheck is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    M9 image: another pinned image for control and operator
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: image is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    M9 image: another pinned image for the database
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: image is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    M9 stop_grace_period: 0s
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: stop_grace_period is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    R1 command: the database has one
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: command is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    R1 entrypoint: the database has one
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: entrypoint is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+KILLED    R1 entrypoint: control's is another shell
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: entrypoint is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    R1 entrypoint: the operator reads another file
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: entrypoint is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 command: the operator's default is not migrate
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: command is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 command: a variable of the caller's environment
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    R1 volume: driver options make it a host path
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: volume postgres: the key driver_opts is not on the allowlist
+KILLED    R1 volume: an outside volume
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: volume postgres: the key external is not on the allowlist
+KILLED    R1 tmpfs: exec allowed
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: tmpfs is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 tmpfs: a second one
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: tmpfs is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 working_dir: the configuration store
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: working_dir is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 label: one more
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: labels is not what the allowlist gives it (SERVICES['operator'] in scripts/compose.py)
+KILLED    R1 network: attached with an alias
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: networks: a network is attached with options
+KILLED    R1 dependency: not required
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: depends_on: a dependency has options this does not allow
+KILLED    R1 dependency: only started
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: depends_on is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+KILLED    M10 x-process: a value that both services replace
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: x-process: is not what the allowlist gives it (PROCESS in scripts/compose.py)
+KILLED    R1 network: an address plan on the published network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:84: a plain scalar this does not read (scripts/compose.py reads a subset of YAML)
+KILLED    R1 network: the published network is gone
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: it is not there
+KILLED    R1 network: the published network can be attached to by hand
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: the key attachable is not on the allowlist
+KILLED    R1 volume: a second one
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: volumes: a key this check has no name for is not on the allowlist
+KILLED    R1 mount: a propagation on the configuration store
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes: a mount is not source:target[:ro]
+KILLED    L19 port: a container port that is not ASCII digits
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+restored: exit 0: PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+91 mutations, 0 survived
+exit status: 0
+elapsed: 115s

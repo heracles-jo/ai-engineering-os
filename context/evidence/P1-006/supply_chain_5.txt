@@ -1,0 +1,27 @@
+$ mise exec -- make supply-chain
+# commit 3c468d7, 2026-12-21T16:30:21Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+bash scripts/supply-chain.sh
+Supply chain reports: bin/scan.mQHMDACu
+No vulnerabilities found.
+W1222 01:30:27.681301   71521 library.go:141] "github.com/cespare/xxhash/v2" contains non-Go code that can't be inspected for further dependencies:
+<home>/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0/xxhash_arm64.s
+W1222 01:30:27.681443   71521 library.go:141] "golang.org/x/sys/unix" contains non-Go code that can't be inspected for further dependencies:
+<home>/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/asm_bsd_arm64.s
+<home>/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/zsyscall_darwin_arm64.s
+Starting filesystem walk for root: /
+Scanned <worktree>/web/pnpm-lock.yaml file and found 501 packages
+Scanned <worktree>/go.mod file and found 34 packages
+End status: 0 dirs visited, 2 inodes visited, 2 Extract calls, 6.0035ms elapsed, 6.004ms wall time
+Loaded npm local db from <home>/Library/Caches/osv-scalibr/npm/all.zip
+Loaded Go local db from <home>/Library/Caches/osv-scalibr/Go/all.zip
+pkg:golang/ 33
+pkg:npm/ 501
+Go licenses: ['Apache-2.0', 'BSD-3-Clause', 'MIT']
+Web licenses: ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'BlueOak-1.0.0', 'CC-BY-4.0', 'CC0-1.0', 'ISC', 'LGPL-3.0-or-later', 'MIT', 'MPL-2.0']
+govulncheck.txt 3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5
+licenses.csv a1e5ae5adddd4ab3f3805ec57425ffdcf7b5373854c19c7b98b2d83614027c78
+osv.json 54345d5194d238b6017d0f3181f392109ce35023cc6b4bdfa8c134943dcb578e
+sbom.json a7ee811172cde4514ca492b0125bfadade8875776d7d5390e98c65c0fcb8bca4
+web-licenses.json 07bd2876517ee9c2a68ee5c3e5d3f32cacedb75e0674b5ebcb01e7d90bdfedcb
+exit status: 0
+elapsed: 13s

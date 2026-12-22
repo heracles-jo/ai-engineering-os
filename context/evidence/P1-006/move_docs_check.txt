@@ -1,0 +1,116 @@
+$ mise exec -- make docs-check
+# commit 95d2618, 2026-12-21T21:17:49Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 19 NOT_RUN, 10 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+python3 -B scripts/test_pr_audit.py
+pr-audit: Expecting value: line 1 column 8 (char 7)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json has a key twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json has a key twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: [Errno 21] Is a directory: '/private<TMPDIR>/tmpe1bwwuvz/records.json'
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: gh listed no pull request
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+..pr-audit: diff-tree failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: [Errno 2] No such file or directory: '/private<TMPDIR>/tmp4vxhhu55/no-such-program'
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: status failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: git -C /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000g exited 128: fatal: /private<TMPDIR>/tmpee6vj3aj/work/.git/worktrees/bad/index: index file smaller than expected
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+....pr-audit: pull request #11 is listed twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json is not an object
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': True, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d7
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 0, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': '12', 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d7
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'merged', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'open', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6a
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': 0, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6a6c
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'origin/main', 'head': '
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': None, 'head': 'f8', 'hea
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '', 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a164585',
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'merged', 'draft': False, 'merged_at': None, 'merge': None, 'head': 'f8', 'head_sha': 'e141504a6
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': 'bad', 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a164585
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21 05:39:40', 'merge': 'bc4bb703c64032a4236d78d6
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': True, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-13-32T28:67:88Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-02-30T00:00:00Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z and more', 'merge': 'bc4bb703c64032
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': ' 2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a164
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a164585',
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a16458
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merge': 'bc4bb703c64032a4236d78d6a6ce2a3c4a164585', 'head': 'f8', 'he
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'head': 'f8', 'head_sha': 'e14150
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: malformed pull request record: {'number': 12, 'state': 'closed', 'draft': False, 'merged_at': '2026-12-21T05:39:40Z', 'merge': 'bc4bb703c64032a4236d78d
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.......pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.....................................pr-audit: refs/remotes/origin/main does not name a commit (git fetch origin)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.
+----------------------------------------------------------------------
+Ran 60 tests in 68.549s
+
+OK
+exit status: 0
+elapsed: 69s

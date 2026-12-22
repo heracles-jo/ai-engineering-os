@@ -1,0 +1,165 @@
+$ python3 -I context/evidence/P1-006/mutation_compose_check.py
+# commit b3b84a8, 2026-12-21T05:45:28Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+KILLED    read-only root: remove read_only
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: read_only must be True, not None
+KILLED    read-only root: control sets read_only: false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: read_only must be True, not False
+KILLED    capabilities: remove cap_drop
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: cap_drop must be ['ALL'], not []
+KILLED    capabilities: add cap_add
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: 'cap_add' is not on the allowlist
+KILLED    privilege: remove no-new-privileges
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt must be ['no-new-privileges:true'], not []
+KILLED    privilege: add seccomp:unconfined
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt must be ['no-new-privileges:true'], not ['no-new-privileges:true', 'seccomp:unconfined']
+KILLED    privilege: privileged: true
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: 'privileged' is not on the allowlist
+KILLED    user: remove user
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: user must be '${DEV_USER:?}', not None
+KILLED    user: control runs as root
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user must be '${DEV_USER:?}', not '0:0'
+KILLED    loopback publish: web port on every interface
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: port '${DEV_WEB_PORT:?}:8080' is not host address:host port:container port
+KILLED    loopback publish: gateway port on 0.0.0.0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports must be [('127.0.0.1', '${DEV_GATEWAY_PORT:?}', 8443), ('127.0.0.1', '${DEV_WEB_PORT:?}', 8080)], not [('0.0.0.0'
+KILLED    internal network: remove internal: true
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network default: must be internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    internal network: db also on the published network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: networks must be ['default'], not ['default', 'loopback']
+KILLED    internal network: db on the host network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: 'network_mode' is not on the allowlist
+KILLED    DB port: publish 5432
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: ports: port '5432:5432' is not host address:host port:container port
+KILLED    DB port: publish 5432 on 127.0.0.1
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: ports must be [], not [('127.0.0.1', '5432', 5432)]
+KILLED    namespace: control in the host pid namespace
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: 'pid' is not on the allowlist
+KILLED    Docker socket: a volume of control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes must be [('bind', '${DEV_DIR:?}/app-url', '/run/app-url', True), ('bind', '${DEV_DIR:?}/browser', '/data/browse
+KILLED    image: the control image without its digest
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: the image must be named with its tag and pinned by digest
+KILLED    repeated key: a second read_only: false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:17: read_only is given twice (scripts/compose.py reads a subset of YAML)
+KILLED    profile: control behind a profile
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: profiles must be [], not ['later']
+KILLED    M3 Docker API: use_api_socket
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: 'use_api_socket' is not on the allowlist
+KILLED    M3 Docker API: /var/run bound into control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes must be [('bind', '${DEV_DIR:?}/app-url', '/run/app-url', True), ('bind', '${DEV_DIR:?}/browser', '/data/browse
+KILLED    M3 hook: a privileged post_start hook of control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:68: a plain scalar this does not read: 'command: /bin/true' (scripts/compose.py reads a subset of YAML)
+KILLED    M3 hook: a post_start hook by an alias
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: 'post_start' is not on the allowlist
+KILLED    M3 hook: an extension mapping nobody listed
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: the file: 'x-hook' is not on the allowlist
+KILLED    M4 network: routed gateway mode on the published network
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: must be not internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    M4 network: the published network is the host network driver
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network loopback: must be not internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    N4 network: default is an outside network named bridge
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: network default: must be internal, a bridge of this project, with no driver option, address plan or outside network
+KILLED    M5 user: control as another uid in group 0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user must be '${DEV_USER:?}', not '2001:0'
+KILLED    M5 user: the check's own uid written into the file
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: operator: user must be '${DEV_USER:?}', not '1000:1000'
+KILLED    N4 user: the uid of the caller in group 0
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: user must be '${DEV_USER:?}', not '1000:0'
+KILLED    privilege: no-new-privileges:false
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: operator: security_opt must be ['no-new-privileges:true'], not ['no-new-privileges:false']
+KILLED    read-only root: the operator alone sets read_only: false
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: read_only must be True, not False
+KILLED    privilege: the database is privileged
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: 'privileged' is not on the allowlist
+KILLED    loopback publish: web port on [::]
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: port '[::]:${DEV_WEB_PORT:?}:8080' is not host address:host port:container port
+KILLED    N4 mount: the whole development directory into control
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes must be [('bind', '${DEV_DIR:?}/app-url', '/run/app-url', True), ('bind', '${DEV_DIR:?}/browser', '/data/browse
+KILLED    N4 mount: the configuration store read-write somewhere else
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes must be [('bind', '${DEV_DIR:?}/app-url', '/run/app-url', True), ('bind', '${DEV_DIR:?}/browser', '/data/browse
+KILLED    N4 mount: the CA key writable
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: volumes must be [('bind', '${DEV_DIR:?}/app-url', '/run/app-url', True), ('bind', '${DEV_DIR:?}/browser', '/data/browse
+KILLED    N4 sysctls
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: 'sysctls' is not on the allowlist
+KILLED    extends another service
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: 'extends' is not on the allowlist
+KILLED    a service nobody listed
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: services: 'extra' is not on the allowlist
+KILLED    L14 an empty service
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: services: 'empty' is not on the allowlist
+KILLED    M6 control depends on the optional operator
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: depends_on must be {'db': 'service_healthy'}, not {'db': 'service_healthy', 'operator': 'service_started'}
+KILLED    M6 the operator service is gone
+          check:             exit 1, reported by: as written, rendered --profile operator
+          check --file-only: exit 1: as written: operator: profiles must be ['operator'], not ['other']
+KILLED    db: trust authentication by the environment
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: db: environment must be {'POSTGRES_PASSWORD_FILE': '/run/db-pass', 'POSTGRES_INITDB_ARGS': '--auth-host=scram-sha-256'}, not {'P
+KILLED    TLS: control without the certificate flags
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the command must hold '--tls-cert /data/browser/cert.pem --tls-key /data/browser/key.pem'
+KILLED    TLS: control with an http origin
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: the command must hold '--public-origin https://127.0.0.1:${DEV_WEB_PORT:?}'
+KILLED    M8 a variable of the caller's environment in the file
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: control: ports: port '127.0.0.1:${REVIEW_SAMPLE:?}:8080' is not host address:host port:container port
+KILLED    M8 a variable with a default
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: control: ports: port '127.0.0.1:${DEV_WEB_PORT:-8080}:8080' is not host address:host port:container port
+KILLED    L12 an octal number
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: compose.yaml:33: '040' is read differently by different YAML versions: quote it (scripts/compose.py reads a subset of YAML)
+KILLED    L12 a # line under a folded scalar
+          check:             exit 1, reported by: as written, rendered, rendered --profile operator
+          check --file-only: exit 1: as written: compose.yaml:12: a folded scalar with a # line under it (scripts/compose.py reads a subset of YAML)
+KILLED    L12 a bare yes
+          check:             exit 1, reported by: as written
+          check --file-only: exit 1: as written: compose.yaml:9: 'yes' is read differently by different YAML versions: quote it (scripts/compose.py reads a subset of YAML)
+restored: exit 0: PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+53 mutations, 0 survived
+exit status: 0
+elapsed: 53s
