@@ -45,18 +45,15 @@ func (g *deafGateway) Connect(stream serverStream) error {
 			}
 		}
 	}
-	// Acknowledgements keep coming, well past the time the window fills,
-	// and then stop: until then only a blocked send keeps them from the
-	// Worker.
+	// Acknowledgements keep coming until the stream ends: the gateway
+	// is never silent, and only a Worker whose loop is held up in a send
+	// that blocks stops taking them (the third review's L9). A Worker
+	// that kept reading would see an answer every 2ms and stay.
 	tick := time.NewTicker(2 * time.Millisecond)
 	defer tick.Stop()
-	until := time.After(25 * time.Second)
 	for seq := uint64(2); ; seq++ {
 		select {
 		case <-stream.Context().Done():
-			return nil
-		case <-until:
-			<-stream.Context().Done()
 			return nil
 		case <-tick.C:
 			if err := stream.Send(ctlAck(seq)); err != nil {
@@ -99,15 +96,25 @@ func TestABlockedSendEndsTheStream(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Heartbeats every 20ms, each with a renewal request, fill the window
-	// in a few seconds.
-	r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = 20 * time.Millisecond })
-	deadline := time.Now().Add(40 * time.Second)
+	// Heartbeats every 50ms, each with a renewal request (the
+	// acknowledgements that keep coming answer the one out), fill the
+	// window in a few seconds. Long enough that a stream that is answered
+	// does not fall silent on a busy host.
+	const interval = 50 * time.Millisecond
+	r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
+	deadline := time.Now().Add(90 * time.Second)
 	for g.streams.Load() < 2 {
 		if time.Now().After(deadline) {
 			t.Fatalf("the Worker stayed on the stream its gateway stopped reading; its log:\n%s", r.logs)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	// On a stream whose gateway reads and answers, the Worker stays: the
+	// first ended because its loop was held in a send, not for a silence
+	// that answers would have broken (the third review's L9).
+	time.Sleep(25 * interval)
+	if n := g.streams.Load(); n != 2 {
+		t.Fatalf("%d streams: the Worker left a gateway that answers; its log:\n%s", n, r.logs)
 	}
 	r.stillRunning()
 	r.stop()

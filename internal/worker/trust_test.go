@@ -5,7 +5,10 @@ import (
 	"crypto/x509"
 	"net"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -157,9 +160,15 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 				t.Fatal(err)
 			}
 			ids := map[string]*gateway.Identity{"current": current, "next": next}
+			// Once healed, every later connection presents the certificate
+			// trusted at the end.
+			var healed atomic.Bool
 			g := &twoCertGateway{t: t, ids: ids, choose: func(conn int) string {
-				if conn == 1 {
+				switch {
+				case conn == 1:
 					return tt.first
+				case healed.Load():
+					return tt.pin
 				}
 				return tt.later
 			}}
@@ -183,7 +192,6 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			// for configuration to be asked for many times.
 			time.Sleep(1500 * time.Millisecond)
 			r.stillRunning()
-			r.stop()
 			calls := g.seen()
 			for i, over := range calls {
 				if over == tt.later {
@@ -193,6 +201,26 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			if len(calls) == 0 {
 				t.Fatal("no call at all")
 			}
+			// The later connections were tried, with a handshake each, and
+			// refused there (the third review's L8): not merely not tried.
+			g.mu.Lock()
+			conns := g.conns
+			g.mu.Unlock()
+			if conns < 3 {
+				t.Fatalf("%d connections: the later ones were not tried", conns)
+			}
+			if !strings.Contains(r.logs.String(), "fingerprint mismatch") {
+				t.Fatalf("no connection was refused for its certificate:\n%s", r.logs)
+			}
+			// And once the gateway presents what is trusted, the Worker is
+			// back on it.
+			healed.Store(true)
+			waitFor(t, "a call over the certificate trusted now", func() bool {
+				got := g.seen()
+				return len(got) > len(calls) && slices.Contains(got[len(calls):], tt.pin)
+			})
+			r.stillRunning()
+			r.stop()
 		})
 	}
 }
