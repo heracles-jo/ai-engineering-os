@@ -1,0 +1,9 @@
+$ git status --short; git log --oneline -1
+a5301f9 P1-004B: main 7f1d88d(PR #27, OPS-004)를 합친다
+$ mise exec -- go test -count=1 -v -run TestNoLogCallCarriesAnError ./internal/telemetry/...
+=== RUN   TestNoLogCallCarriesAnError
+    logcalls_test.go:283: 22 packages, 71 log calls read
+--- PASS: TestNoLogCallCarriesAnError (0.63s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.035s
+exit status: 0

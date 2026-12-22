@@ -242,7 +242,18 @@ func TestRolesAndTablesAreHardened(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	wantCount(t, "tables in public", seen, len(scopedTables)+len(identityTables)+len(apiTables))
+	auditTables := []string{"audit_links", "audit_heads"}
+	wantCount(t, "tables in public", seen, len(scopedTables)+len(identityTables)+len(apiTables)+len(auditTables))
+	for _, table := range auditTables {
+		var allowed bool
+		if err := appPool.QueryRow(ctx, `SELECT has_any_column_privilege(current_user, $1, 'SELECT,INSERT,UPDATE,REFERENCES')
+			OR has_table_privilege(current_user, $1, 'DELETE,TRUNCATE,TRIGGER')`, table).Scan(&allowed); err != nil {
+			t.Fatal(err)
+		}
+		if allowed {
+			t.Errorf("application role has direct access to %s", table)
+		}
+	}
 
 	var canCreate bool
 	if err := appPool.QueryRow(ctx,

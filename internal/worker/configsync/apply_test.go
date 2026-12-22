@@ -1,10 +1,15 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -223,6 +228,8 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.write("shared/a.md", "not of the first revision\n")
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
 	e.syncer.fault = func(step, path string) error {
 		if step == "record" {
 			return errors.New("the disk said no")
@@ -231,6 +238,12 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	}
 	e.mustOnce()
 	e.wantReport(e.shared, Report{AppliedRevisionID: l.RevisionID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.not_undone", Drift: 2})
+	// The log says that the undoing failed and what kind of failure it
+	// was. This one is not a fault of the disk, and its text, which names
+	// a file, is not repeated.
+	if out := logs.String(); !strings.Contains(out, `"msg":"an application could not be undone"`) || !strings.Contains(out, `"errorClass":"internal"`) || strings.Contains(out, "a.md") || strings.Contains(out, "held before") {
+		t.Fatalf("the log of an undoing that failed:\n%s", out)
+	}
 	// a.md could not be put back and holds what the application wrote;
 	// the first revision's a.md, which the record does not name, was
 	// not written over it. Everything else was put back.
@@ -240,6 +253,43 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	}
 	want["shared/a.md"] = "a2\n"
 	e.wantFiles(want)
+	if !e.journalLeft(e.shared) {
+		t.Fatal("the journal of an application that was not undone is gone")
+	}
+}
+
+// docs/runbooks/RECOVERY.md sends the operator to the log for the cause of
+// apply.not_undone, "mostly the permissions or the disk of the PC". The
+// line says which, by its class.
+func TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes where the mode says no")
+	}
+	e, _, _ := atFirst(t)
+	var logs bytes.Buffer
+	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	dir := e.path("shared")
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	e.syncer.fault = func(step, path string) error {
+		if step == "commit" && path == "d/e.md" {
+			// From here on nothing can be written in the directory:
+			// neither the rest of the application nor its undoing.
+			if err := os.Chmod(dir, 0o500); err != nil {
+				return err
+			}
+			return &fs.PathError{Op: "write", Path: "/private-fixture", Err: syscall.ENOSPC}
+		}
+		return nil
+	}
+	// The look itself may end with an error: the directory stays closed.
+	_ = e.once()
+	out := logs.String()
+	if !strings.Contains(out, `"msg":"an application could not be undone"`) || !strings.Contains(out, `"errorClass":"fs.permission"`) {
+		t.Fatalf("expected the class of what stopped the undoing:\n%s", out)
+	}
+	if strings.Contains(out, dir) || strings.Contains(out, "private-fixture") || strings.Contains(out, "permission denied") {
+		t.Fatalf("the log repeats the error's text:\n%s", out)
+	}
 	if !e.journalLeft(e.shared) {
 		t.Fatal("the journal of an application that was not undone is gone")
 	}

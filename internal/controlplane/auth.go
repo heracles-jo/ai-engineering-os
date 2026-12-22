@@ -2,8 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -18,6 +16,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -88,20 +87,17 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 // outcome. It logs the route pattern, never the body, a cookie or a header.
 func (h *handler) trace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw := make([]byte, 16)
-		if _, err := rand.Read(raw); err != nil {
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
-		traceID := hex.EncodeToString(raw)
+		ctx, finish := telemetry.Request(r.Context(), h.log)
+		defer finish()
+		traceID := telemetry.ID(ctx)
 		// What this request changes says so in its events.
-		r = r.WithContext(events.WithTraceID(context.WithValue(r.Context(), traceKey, traceID), traceID))
+		r = r.WithContext(events.WithTraceID(context.WithValue(ctx, traceKey, traceID), traceID))
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		start := time.Now()
 		next.ServeHTTP(ww, r)
 		h.log.Info("request",
 			"traceId", traceID,
-			"method", r.Method,
+			"method", telemetry.Method(r.Method),
 			"route", chi.RouteContext(r.Context()).RoutePattern(),
 			"status", ww.Status(),
 			"durationMs", time.Since(start).Milliseconds())
@@ -334,9 +330,12 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, configrepo.ErrBusy):
 		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The server is busy. Try again.", true)
 	case errors.Is(err, configrepo.ErrRevisionUnverified):
-		// Not something another try puts right: the log says which check.
+		// Not something another try puts right.
 		traceID, _ := r.Context().Value(traceKey).(string)
-		h.log.Error("request failed", "traceId", traceID, "error", err.Error())
+		// Which check failed is in the text only, and the text is not
+		// logged (ADR-024 decision 35): the config.unverified audit record
+		// names the check.
+		h.log.Error("request failed", "traceId", traceID, "errorClass", telemetry.Class(err), "code", "revision_unverified")
 		writeError(w, r, http.StatusServiceUnavailable, "revision_unverified", "The server could not verify this revision and does not show it. Trying again will not help.", false)
 	case errors.Is(err, configrepo.ErrIncomplete):
 		writeError(w, r, http.StatusBadRequest, "invalid_request", "The bundle did not arrive whole. Send it again.", true)
@@ -350,7 +349,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
 	default:
 		traceID, _ := r.Context().Value(traceKey).(string)
-		h.log.Error("request failed", "traceId", traceID, "error", err.Error())
+		h.log.Error("request failed", "traceId", traceID, "errorClass", telemetry.Class(err))
 		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The request could not be completed. Try again.", true)
 	}
 }

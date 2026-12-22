@@ -29,6 +29,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 	"github.com/heracles-jo/ai-engineering-os/internal/webui"
@@ -55,8 +56,8 @@ const (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := newRootCmd().ExecuteContext(ctx); err != nil {
-		os.Exit(1)
+	if code := exitCode(newRootCmd().ExecuteContext(ctx)); code != 0 {
+		os.Exit(code)
 	}
 }
 
@@ -66,7 +67,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
+	root.AddCommand(newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 
@@ -466,7 +467,11 @@ func serve(ctx context.Context, o serveOptions) error {
 		// starts whatever git the host has. It says so when the store
 		// would not open with it; a host without git is said nothing.
 		if err := configrepo.CheckGit(ctx); errors.Is(err, gitexec.ErrVersion) {
-			logger.Warn("the configuration store is off, and would not start with the git of this host", "error", err.Error())
+			// The refusal's text names the git's path and what it said:
+			// the line says what follows from it, and the version the store
+			// needs (ADR-024 decision 35). The operator runs git --version.
+			logger.Warn("the configuration store is off, and would not start with the git of this host",
+				"errorClass", telemetry.Class(err), "code", "config_store.git_unusable", "required", configrepo.MinGitVersion.String())
 		}
 	} else {
 		signer, err := configrepo.LoadSigner(o.configDir)
@@ -569,7 +574,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		err := gw.Drain(drainCtx)
 		cancel()
 		if err != nil {
-			logger.Warn("worker sessions were left open", "error", err.Error())
+			logger.Warn("worker sessions were left open", "errorClass", telemetry.Class(err))
 		}
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -1,0 +1,19 @@
+# -*- coding: utf-8 -*-
+# norm6.py: whitespace-only normalization of the fifth round's raw outputs.
+# usage: python3 -I norm6.py <raw> <out> [<from> <to>]...
+# Each line loses trailing spaces, tabs and carriage returns; trailing empty
+# lines at the end of the file go; the optional pairs replace a literal
+# path with a placeholder. Nothing else changes.
+import sys
+
+raw, out = sys.argv[1], sys.argv[2]
+pairs = list(zip(sys.argv[3::2], sys.argv[4::2]))
+text = open(raw, encoding='utf-8', newline='').read()
+lines = text.split('\n')
+lines = [l.rstrip(' \t\r') for l in lines]
+while lines and lines[-1] == '':
+    lines.pop()
+body = '\n'.join(lines) + '\n'
+for a, b in pairs:
+    body = body.replace(a, b)
+open(out, 'w', encoding='utf-8', newline='').write(body)

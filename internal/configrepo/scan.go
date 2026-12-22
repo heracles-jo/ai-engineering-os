@@ -12,11 +12,14 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // ErrScanner means the secret scan could not be done. A revision that was
-// not scanned is not accepted.
-var ErrScanner = errors.New("configrepo: the secret scan could not be completed")
+// not scanned is not accepted. A log names it by a code, never by what
+// gitleaks said (telemetry.Class).
+var ErrScanner = telemetry.WithCode(errors.New("configrepo: the secret scan could not be completed"), telemetry.CodeScanFailed)
 
 const (
 	scanTimeout = 60 * time.Second
@@ -106,7 +109,13 @@ func (g *gitleaks) scan(ctx context.Context, dir string) ([]finding, error) {
 		return nil, fmt.Errorf("%w: %v", ErrScanner, err)
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("%w: gitleaks did not start (%v)", ErrScanner, err)
+		failed := fmt.Errorf("%w: gitleaks did not start (%v)", ErrScanner, err)
+		// Out of time before it started is out of time all the same (the
+		// seventh review's B-L18).
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, telemetry.WithCode(failed, telemetry.CodeScanTimeout)
+		}
+		return nil, failed
 	}
 	// The report is read as it is written. A file full of secrets makes a
 	// report of any length, and the first findings say all that is needed.
@@ -125,7 +134,11 @@ func (g *gitleaks) scan(ctx context.Context, dir string) ([]finding, error) {
 	found := errors.As(err, &exit) && exit.ExitCode() == leaksFound
 	if ctx.Err() != nil || (err != nil && !found) {
 		// What gitleaks wrote is not repeated: it may quote what it read.
-		return nil, fmt.Errorf("%w: gitleaks did not finish (%v)", ErrScanner, firstNonNil(ctx.Err(), err))
+		failed := fmt.Errorf("%w: gitleaks did not finish (%v)", ErrScanner, firstNonNil(ctx.Err(), err))
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, telemetry.WithCode(failed, telemetry.CodeScanTimeout)
+		}
+		return nil, failed
 	}
 	if readErr != nil {
 		return nil, fmt.Errorf("%w: gitleaks wrote a report that cannot be read", ErrScanner)

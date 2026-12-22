@@ -8,14 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -722,5 +727,62 @@ func TestRevisionFiles(t *testing.T) {
 				t.Errorf("%s: the answer says %q: %s", name, inside, rec.Body)
 			}
 		}
+	}
+}
+
+type sqlFailure struct{ text string }
+
+func (e sqlFailure) Error() string    { return e.text }
+func (e sqlFailure) SQLState() string { return "53300" }
+
+// docs/runbooks/RECOVERY.md sends the operator from a 503 to the
+// `request failed` line of the same traceId. That line names the cause by
+// a class of a fixed list, and nothing of the error's own text (ADR-024).
+func TestAFailureIsLoggedByItsClass(t *testing.T) {
+	var logs bytes.Buffer
+	fake, config := newFakeIdentity(), &fakeConfig{}
+	fake.sessions[testToken] = fake.principal()
+	router := NewRouter(Options{Identity: fake, Tenants: newFakeTenants(), Config: config, Policy: authz.RolePolicy{},
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
+	cookie := &http.Cookie{Name: loopbackCookieName, Value: testToken}
+	secret := "ghp_" + strings.Repeat("x", 36)
+	inside := "/srv/aeos/config/repos " + secret
+	for name, tt := range map[string]struct {
+		err   error
+		class string
+	}{
+		"the head is not in the repository": {telemetry.WithCode(errors.New("configrepo: the head "+inside+" is not in the repository"), telemetry.CodeHeadMissing), "store.head_missing"},
+		"a commit of a rollback is missing": {telemetry.WithCode(errors.New(inside), telemetry.CodeCommitMissing), "store.commit_missing"},
+		"the repository cannot be read":     {telemetry.WithCode(&gitexec.Error{Command: "cat-file", Stderr: "fatal: " + inside, Err: errors.New("exit status 128")}, telemetry.CodeStoreUnreadable), "store.unreadable"},
+		"the scan failed":                   {fmt.Errorf("%w: gitleaks said %s", configrepo.ErrScanner, inside), "scan.failed"},
+		"the scan ran out of time":          {telemetry.WithCode(fmt.Errorf("%w: %s", configrepo.ErrScanner, inside), telemetry.CodeScanTimeout), "scan.timeout"},
+		"git failed":                        {&gitexec.Error{Command: "index-pack", Stderr: "fatal: " + inside, Err: errors.New("exit status 128")}, "git.failed"},
+		"the database refused":              {fmt.Errorf("publish: %w", sqlFailure{inside}), "db.53300"},
+		"the disk is full":                  {&fs.PathError{Op: "write", Path: inside, Err: syscall.ENOSPC}, "fs.no_space"},
+		"anything else":                     {errors.New(inside), "internal"},
+	} {
+		logs.Reset()
+		config.failWith = tt.err
+		rec := upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream")
+		body := wantError(t, rec, http.StatusServiceUnavailable, "unavailable")
+		want := `"msg":"request failed","traceId":"` + body.TraceID + `","errorClass":"` + tt.class + `"`
+		if out := logs.String(); !strings.Contains(out, want) {
+			t.Errorf("%s: the log lacks %s:\n%s", name, want, out)
+		}
+		for _, raw := range []string{secret, "/srv/", "gitleaks said", "index-pack", "is not in the repository"} {
+			if strings.Contains(logs.String(), raw) || strings.Contains(rec.Body.String(), raw) {
+				t.Errorf("%s: the log or the answer repeats the error (%q):\n%s\n%s", name, raw, logs.String(), rec.Body)
+			}
+		}
+	}
+
+	// A 503 that only says "busy" is not a failure and has no such line:
+	// the runbook tells the two apart by the answer's message
+	// (docs/runbooks/RECOVERY.md, "올리기가 503이다").
+	logs.Reset()
+	config.failWith = configrepo.ErrBusy
+	rec := upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream")
+	if body := wantError(t, rec, http.StatusServiceUnavailable, "unavailable"); body.Message != "The server is busy. Try again." || strings.Contains(logs.String(), "request failed") {
+		t.Errorf("busy: the answer says %q and the log:\n%s", body.Message, logs.String())
 	}
 }

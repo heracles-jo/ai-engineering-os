@@ -221,6 +221,8 @@ type plane struct {
 	otherKey bool          // certify a key the Worker does not hold
 	lifetime time.Duration // of the certificate; zero means an hour
 	flood    bool          // answer more than a Worker reads
+	// What the answer names in place of the Worker and the tenant.
+	answerWorker, answerTenant string
 }
 
 func (p *plane) set(fn func(*plane)) {
@@ -245,6 +247,13 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.requests = append(p.requests, req)
 	refuse, redirect, otherKey, lifetime, flood := p.refuse, p.redirect, p.otherKey, p.lifetime, p.flood
+	worker, tenantID := tenant.FormatID(testWorker), tenant.FormatID(testTenant)
+	if p.answerWorker != "" {
+		worker = p.answerWorker
+	}
+	if p.answerTenant != "" {
+		tenantID = p.answerTenant
+	}
 	p.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	switch {
@@ -293,7 +302,7 @@ func (p *plane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"worker":      map[string]string{"id": tenant.FormatID(testWorker), "tenantId": tenant.FormatID(testTenant), "name": "laptop"},
+		"worker":      map[string]string{"id": worker, "tenantId": tenantID, "name": "laptop"},
 		"certificate": string(cert),
 	})
 }

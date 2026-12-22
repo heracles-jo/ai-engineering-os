@@ -22,6 +22,7 @@ import (
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -848,8 +849,36 @@ func TestConfigErrors(t *testing.T) {
 			}
 		})
 	}
-	if !strings.Contains(h.logs.String(), inside) {
-		t.Fatal("the error of the store is not in the log")
+	if strings.Contains(h.logs.String(), inside) || !strings.Contains(h.logs.String(), `"errorClass":"internal"`) {
+		t.Fatal("expected only the class of the store error")
+	}
+
+	// A cause the store names reaches the gateway's log as its code, with
+	// who asked, so that the operator can tell it from any other 503
+	// (docs/runbooks/RECOVERY.md).
+	store.set(func(f *fakeConfigStore) {
+		f.failure = telemetry.WithCode(errors.New("configrepo: the head "+inside+" is not in the repository"), telemetry.CodeHeadMissing)
+	})
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	if _, err := publish(ctx, c, startOf(testScope), []byte("BUNDLE")); status.Code(err) != codes.Unavailable || strings.Contains(err.Error(), "repository") {
+		t.Fatalf("an upload on a head that is missing: %v", err)
+	}
+	// The scope too: the next step is in that scope's repository.
+	logs := h.logs.String()
+	line := `"msg":"publish a worker's configuration","tenantId":"` + tenant.FormatID(testTenant) + `","workerId":"` + tenant.FormatID(testWorker) +
+		`","scopeId":"` + tenant.FormatID(testConfigScope) + `","errorClass":"store.head_missing"`
+	if !strings.Contains(logs, line) || strings.Contains(logs, inside) || strings.Contains(logs, "is not in the repository") {
+		t.Fatalf("the log of a missing head lacks %s:\n%s", line, logs)
+	}
+
+	// "Busy" is told to the Worker and is not a failure of the server: it
+	// leaves no such line (docs/runbooks/RECOVERY.md, "올리기가 503이다").
+	store.set(func(f *fakeConfigStore) { f.failure = configrepo.ErrBusy })
+	cert = h.ca.client(t)
+	c, ctx = h.configClient(&cert)
+	if _, err := publish(ctx, c, startOf(testScope), []byte("BUNDLE")); status.Code(err) != codes.ResourceExhausted || h.logs.String() != logs {
+		t.Fatalf("an upload that was told to wait: %v\n%s", err, strings.TrimPrefix(h.logs.String(), logs))
 	}
 }
 

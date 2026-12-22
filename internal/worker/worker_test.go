@@ -22,9 +22,19 @@ import (
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
 
 func files(t *testing.T, dir string) map[string]os.FileMode {
 	t.Helper()
@@ -44,6 +54,49 @@ func files(t *testing.T, dir string) map[string]os.FileMode {
 		out[e.Name()] = info.Mode().Perm()
 	}
 	return out
+}
+
+// credential is the private key and the certificate kept under keyID, as
+// they are stored, or "" for the one that is not there. Tests compare what
+// it returns and never print it.
+func credential(t *testing.T, storage, dir, keyID string) (key, cert string) {
+	t.Helper()
+	if storage == StorageOS {
+		stored, err := keyring.Get(keyringService, keyID)
+		if err != nil && !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatal(err)
+		}
+		key = stored
+	} else if raw, err := os.ReadFile(filepath.Join(dir, keyID+keyFileSuffix)); err == nil {
+		key = string(raw)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, keyID+certFileSuffix))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	return key, string(raw)
+}
+
+// requestedKeyID is the id of the key a signing request the plane saw was
+// made for: the name under which the Worker that sent it stored that key.
+func requestedKeyID(t *testing.T, csrPEM string) string {
+	t.Helper()
+	block, _ := pem.Decode([]byte(csrPEM))
+	if block == nil {
+		t.Fatal("the plane saw no signing request")
+	}
+	request, err := x509.ParseCertificateRequest(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, err := x509.MarshalPKIXPublicKey(request.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(spki)
+	return hex.EncodeToString(sum[:16])
 }
 
 // AT-004, key 보관: the key is made on the Worker and only a signing
@@ -180,6 +233,16 @@ func TestEnrollChecksTheServerFirst(t *testing.T) {
 
 // A refusal, or an answer that is not what was asked for, leaves nothing
 // behind.
+// What a server might put where an id belongs: a path, a credential.
+const notAnID = "/srv/private-fixture"
+
+func notNamedByAnID(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), "not an id") || strings.Contains(err.Error(), "private-fixture") {
+		t.Fatalf("Enroll: %v", err)
+	}
+}
+
 func TestEnrollRefusedOrAnsweredWrongly(t *testing.T) {
 	elsewhere := startPlane(t)
 	for name, tt := range map[string]struct {
@@ -214,6 +277,12 @@ func TestEnrollRefusedOrAnsweredWrongly(t *testing.T) {
 				t.Fatalf("Enroll: %v", err)
 			}
 		}},
+		// The Worker id goes on every line of the Worker's log, and the
+		// tenant id into its requests: neither is kept unless it is an id.
+		"a worker that is named by no id": {func(p *plane) { p.answerWorker = notAnID }, notNamedByAnID},
+		"a tenant that is named by no id": {func(p *plane) { p.answerTenant = notAnID }, notNamedByAnID},
+		"a worker id in another form":     {func(p *plane) { p.answerWorker = strings.ToUpper(tenant.FormatID(testWorker)) }, notNamedByAnID},
+		"a worker id with more after it":  {func(p *plane) { p.answerWorker = tenant.FormatID(testWorker) + "\n" + notAnID }, notNamedByAnID},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startPlane(t)
@@ -362,6 +431,215 @@ func TestKeyStorage(t *testing.T) {
 	}
 	if Capability(StorageOS) != workerproto.CapabilityKeyOS || Capability(StorageFile) != workerproto.CapabilityKeyWeak {
 		t.Error("Capability does not tell the storages apart")
+	}
+}
+
+// --replace removes the key and the certificate of the enrollment it
+// replaces also when worker.json is one that LoadState refuses (the third
+// review's M-7): what says which key that is, is read by itself. A
+// replacement that is refused leaves the old enrollment as it was.
+func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
+	t.Cleanup(keyring.MockInit)
+	keyring.MockInit()
+	p := startPlane(t)
+	held := func(storage, dir, keyID string) (key, cert bool) {
+		t.Helper()
+		if storage == StorageOS {
+			_, err := keyring.Get(keyringService, keyID)
+			key = err == nil
+		} else {
+			key = files(t, dir)[keyID+".key"] != 0
+		}
+		return key, files(t, dir)[keyID+".crt"] != 0
+	}
+	for _, storage := range []string{StorageFile, StorageOS} {
+		for wrong, change := range map[string]func(*State){
+			"a worker by no id": func(s *State) { s.WorkerID = notAnID },
+			"a tenant by no id": func(s *State) { s.TenantID = notAnID },
+			"another version":   func(s *State) { s.Version = stateVersion + 1 },
+			"no server":         func(s *State) { s.Server = "" },
+		} {
+			name := storage + ", " + wrong
+			p.set(func(p *plane) { p.refuse = 0 })
+			dir := filepath.Join(t.TempDir(), "state")
+			old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			broken := old
+			change(&broken)
+			if err := saveState(dir, broken); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {
+				t.Fatalf("%s: LoadState = %v", name, err)
+			}
+			before, record := files(t, dir), readFile(t, filepath.Join(dir, stateFile))
+			oldKey, oldCert := credential(t, storage, dir, old.KeyID)
+			if oldKey == "" || oldCert == "" {
+				t.Fatalf("%s: the first enrollment keeps a key: %v, a certificate: %v", name, oldKey != "", oldCert != "")
+			}
+
+			// Refused: the key and the certificate that were here stay, byte
+			// for byte, and nothing of the new one does: the key the attempt
+			// made, named by the request the plane saw, is in neither store.
+			p.set(func(p *plane) { p.refuse = http.StatusUnauthorized })
+			sent := len(p.seen())
+			if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true}); err == nil {
+				t.Fatalf("%s: a refused replacement succeeded", name)
+			}
+			if key, cert := credential(t, storage, dir, old.KeyID); key != oldKey || cert != oldCert || !reflect.DeepEqual(files(t, dir), before) || readFile(t, filepath.Join(dir, stateFile)) != record {
+				t.Fatalf("%s: after a refused replacement the old key is as it was: %v, its certificate: %v, directory %v (was %v)", name, key == oldKey, cert == oldCert, files(t, dir), before)
+			}
+			if len(p.seen()) != sent+1 {
+				t.Fatalf("%s: the plane saw %d requests of the refused replacement, want 1", name, len(p.seen())-sent)
+			}
+			failed := requestedKeyID(t, p.seen()[sent]["csr"])
+			for _, store := range []string{StorageFile, StorageOS} {
+				if key, cert := credential(t, store, dir, failed); failed == old.KeyID || key != "" || cert != "" {
+					t.Fatalf("%s: the key of the refused replacement is kept in %q: %v, a certificate for it: %v", name, store, key != "", cert != "")
+				}
+			}
+
+			// Taken: they go, in the file and in the keychain alike.
+			p.set(func(p *plane) { p.refuse = 0 })
+			replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if key, cert := held(storage, dir, old.KeyID); key || cert {
+				t.Errorf("%s: after the replacement the old key is still kept: %v, its certificate: %v, directory %v", name, key, cert, files(t, dir))
+			}
+			if key, cert := held(storage, dir, replaced.KeyID); !key || !cert || len(files(t, dir)) != len(before) {
+				t.Errorf("%s: after the replacement the new key is kept: %v, its certificate: %v, directory %v", name, key, cert, files(t, dir))
+			}
+			if got, err := LoadState(dir); err != nil || got != replaced {
+				t.Errorf("%s: LoadState after the replacement = %+v, %v", name, got, err)
+			}
+		}
+	}
+
+	// What says where the key is must itself be what it should be: nothing
+	// is removed on the word of a record that names no key store.
+	dir := filepath.Join(t.TempDir(), "state")
+	old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := old
+	broken.KeyStorage = "cloud"
+	if err := saveState(dir, broken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
+		t.Fatal(err)
+	}
+	if key, cert := held(StorageFile, dir, old.KeyID); !key || !cert || len(files(t, dir)) != 5 {
+		t.Errorf("a record that names no key store: the old key is kept: %v, its certificate: %v, directory %v", key, cert, files(t, dir))
+	}
+
+	keyID := strings.Repeat("0a", 16)
+	for name, tt := range map[string]struct {
+		record      string
+		storage, id string
+	}{
+		"a file key":              {`{"keyStorage":"file","keyId":"` + keyID + `"}`, StorageFile, keyID},
+		"a keychain key":          {`{"keyStorage":"os","keyId":"` + keyID + `","workerId":"` + notAnID + `"}`, StorageOS, keyID},
+		"an unknown storage":      {`{"keyStorage":"cloud","keyId":"` + keyID + `"}`, "", ""},
+		"no storage":              {`{"keyId":"` + keyID + `"}`, "", ""},
+		"a key id that is a path": {`{"keyStorage":"file","keyId":"../` + keyID + `"}`, "", ""},
+		"a key id and more":       {`{"keyStorage":"file","keyId":"` + keyID + `0"}`, "", ""},
+		"a key id in capitals":    {`{"keyStorage":"file","keyId":"` + strings.ToUpper(keyID) + `"}`, "", ""},
+		"no key id":               {`{"keyStorage":"file"}`, "", ""},
+		"not a record":            {`keyStorage file keyId ` + keyID, "", ""},
+		"nothing":                 {"", "", ""},
+	} {
+		if storage, id := replacedKey([]byte(tt.record), true); storage != tt.storage || id != tt.id {
+			t.Errorf("%s: replacedKey = %q, %q; want %q, %q", name, storage, id, tt.storage, tt.id)
+		}
+		// An enrollment that was not asked to replace is told of no key to
+		// remove, whatever the record says (the fourth review's M-8).
+		if storage, id := replacedKey([]byte(tt.record), false); storage != "" || id != "" {
+			t.Errorf("%s: without --replace replacedKey = %q, %q; want nothing", name, storage, id)
+		}
+	}
+}
+
+// The fourth review's M-8. Enroll reads worker.json once, and that reading
+// says both whether it may go on and which key it replaces. An enrollment
+// that finishes in the same directory right after that reading loses
+// nothing to this one: not to one without --replace, which removes no key
+// at all, and not to one with it, which was asked to replace what it read
+// and not what came later. What is left over is left (ADR-024).
+func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
+	t.Cleanup(keyring.MockInit)
+	keyring.MockInit()
+	p := startPlane(t)
+	t.Cleanup(func() { readStateFile = keyfile.Read })
+	for _, storage := range []string{StorageFile, StorageOS} {
+		for _, replace := range []bool{false, true} {
+			name := storage + ", --replace " + map[bool]string{false: "not given", true: "given"}[replace]
+			dir := filepath.Join(t.TempDir(), "state")
+			var first State
+			if replace {
+				var err error
+				if first, err = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage}); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// The other enrollment runs from start to end at the moment the
+			// first one has read worker.json and done nothing else yet.
+			var (
+				other               State
+				otherKey, otherCert string
+				reads               int
+			)
+			readStateFile = func(path string) ([]byte, error) {
+				raw, err := keyfile.Read(path)
+				if reads++; reads == 1 {
+					var enrollErr error
+					if other, enrollErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace}); enrollErr != nil {
+						t.Fatalf("%s: the other enrollment: %v", name, enrollErr)
+					}
+					otherKey, otherCert = credential(t, storage, dir, other.KeyID)
+				}
+				return raw, err
+			}
+			state, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
+			readStateFile = keyfile.Read
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if reads != 2 {
+				t.Errorf("%s: two enrollments read worker.json %d times; each reads it once", name, reads)
+			}
+			if otherKey == "" || otherCert == "" || other.KeyID == state.KeyID {
+				t.Fatalf("%s: the other enrollment kept a key: %v, a certificate: %v", name, otherKey != "", otherCert != "")
+			}
+
+			// The other enrollment's key and certificate are as it left them.
+			if key, cert := credential(t, storage, dir, other.KeyID); key != otherKey || cert != otherCert {
+				t.Errorf("%s: the other enrollment's key is as it was: %v, its certificate: %v, directory %v", name, key == otherKey, cert == otherCert, files(t, dir))
+			}
+			// This one is recorded, the last to write (ADR-013), and works.
+			if key, cert := credential(t, storage, dir, state.KeyID); key == "" || cert == "" {
+				t.Errorf("%s: this enrollment keeps a key: %v, a certificate: %v", name, key != "", cert != "")
+			}
+			if got, err := LoadState(dir); err != nil || got != state {
+				t.Errorf("%s: LoadState = %+v, %v; want %+v", name, got, err, state)
+			}
+			// What both were asked to replace is gone; nothing else is.
+			want := map[string]int{StorageFile: 5, StorageOS: 3}[storage]
+			if got := files(t, dir); len(got) != want {
+				t.Errorf("%s: the directory holds %v, want %d files", name, got, want)
+			}
+			if replace {
+				if key, cert := credential(t, storage, dir, first.KeyID); key != "" || cert != "" {
+					t.Errorf("%s: the enrollment both replaced still has a key: %v, a certificate: %v", name, key != "", cert != "")
+				}
+			}
+		}
 	}
 }
 
@@ -606,6 +884,7 @@ func ack(stream serverStream, seq uint64) error {
 // AT-004, version 불일치 종료: what trying again cannot change ends the
 // Worker; everything else is tried again.
 func TestRunTellsRefusalsFromFaults(t *testing.T) {
+	const said = "private-fixture: the protocol version is not supported"
 	for name, tt := range map[string]struct {
 		code codes.Code
 		want error
@@ -626,7 +905,10 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if tt.code == codes.OK {
 					return nil
 				}
-				return status.Error(tt.code, "the gateway speaks 2")
+				// The gateway's own sentence (internal/gateway/server.go),
+				// after text the Worker does not repeat (the seventh
+				// review's B-L17).
+				return status.Error(tt.code, said+"; this gateway speaks "+workerproto.Version)
 			})
 			r := start(t, p.enroll(), nil)
 			if tt.want != nil {
@@ -634,8 +916,11 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if !errors.Is(err, tt.want) {
 					t.Fatalf("Run: %v, want %v", err, tt.want)
 				}
-				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks 2") {
-					t.Errorf("the error does not say what the gateway said: %v", err)
+				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks "+workerproto.Version) {
+					t.Errorf("the error does not say what the gateway speaks: %v", err)
+				}
+				if logs := r.logs.String(); strings.Contains(err.Error(), said) || strings.Contains(logs, said) || !strings.Contains(logs, `"code":"`+tt.code.String()+`"`) {
+					t.Errorf("the error (%v) or the log repeats the gateway's text, or the log lacks the code:\n%s", err, logs)
 				}
 				if n := len(script.times()); n != 1 {
 					t.Errorf("%d attempts were made, want 1", n)
@@ -649,6 +934,59 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				t.Errorf("the log mentions a second copy: %v\n%s", said, r.logs)
 			}
 		})
+	}
+}
+
+// What the gateway sends is another program's text. Of an acknowledgement
+// the log keeps a trace id that is one; of a status, its code.
+func TestTheLogDoesNotRepeatTheGateway(t *testing.T) {
+	const said = "private-fixture"
+	trace := strings.Repeat("ab", 16)
+	p, script := startScripted(t, func(attempt int, stream serverStream) error {
+		id := said
+		if attempt > 1 {
+			id = trace
+		}
+		err := stream.Send(&workerv1.ControlEnvelope{Seq: 1, TraceId: id, Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: 1}}})
+		if err != nil {
+			return err
+		}
+		return status.Error(codes.Unavailable, said)
+	})
+	r := start(t, p.enroll(), nil)
+	waitFor(t, "a third attempt", func() bool { return len(script.times()) >= 3 })
+	r.stillRunning()
+	r.stop()
+	logs := r.logs.String()
+	for _, want := range []string{`"traceId":""`, `"traceId":"` + trace + `"`, `"error":"Unavailable"`} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("the log lacks %s:\n%s", want, logs)
+		}
+	}
+	if strings.Contains(logs, said) {
+		t.Errorf("the log repeats what the gateway sent:\n%s", logs)
+	}
+}
+
+// What the log says of a lost connection is a gRPC code, one of three fixed
+// sentences or a class (telemetry.Class): never the text of the error, which
+// may name a path, an address or what the other side wrote.
+func TestALostConnectionIsDescribedWithoutItsText(t *testing.T) {
+	const private = "private-fixture"
+	for name, c := range map[string]struct {
+		err  error
+		want string
+	}{
+		"the stream ended":      {nil, "the server closed the stream"},
+		"no heartbeats":         {errStalled, "no answer to the last heartbeats"},
+		"a status":              {status.Error(codes.PermissionDenied, private), "PermissionDenied"},
+		"another certificate":   {errors.New(private + ": fingerprint mismatch"), "fingerprint mismatch"},
+		"a file it cannot read": {&os.PathError{Op: "open", Path: private, Err: os.ErrPermission}, "fs.permission"},
+		"anything else":         {errors.New(private), "internal"},
+	} {
+		if got := describe(c.err); got != c.want {
+			t.Errorf("%s: the log would say %q, want %q", name, got, c.want)
+		}
 	}
 }
 
@@ -809,7 +1147,7 @@ func TestState(t *testing.T) {
 		}
 	}
 
-	valid := State{Version: 1, Server: "cp.example:8443", ServerPin: "sha256:" + hex64, TenantID: "t", WorkerID: "w", Name: "n", KeyStorage: StorageFile, KeyID: strings.Repeat("0", 32)}
+	valid := State{Version: 1, Server: "cp.example:8443", ServerPin: "sha256:" + hex64, TenantID: tenant.FormatID(testTenant), WorkerID: tenant.FormatID(testWorker), Name: "n", KeyStorage: StorageFile, KeyID: strings.Repeat("0", 32)}
 	if err := valid.validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -821,13 +1159,16 @@ func TestState(t *testing.T) {
 		return dir
 	}
 	for name, change := range map[string]func(*State){
-		"another version":    func(s *State) { s.Version = 2 },
-		"no server":          func(s *State) { s.Server = "" },
-		"a malformed pin":    func(s *State) { s.ServerPin = "sha256:12" },
-		"no tenant":          func(s *State) { s.TenantID = "" },
-		"no worker":          func(s *State) { s.WorkerID = "" },
-		"no key id":          func(s *State) { s.KeyID = "" },
-		"an unknown storage": func(s *State) { s.KeyStorage = "cloud" },
+		"another version":      func(s *State) { s.Version = 2 },
+		"no server":            func(s *State) { s.Server = "" },
+		"a malformed pin":      func(s *State) { s.ServerPin = "sha256:12" },
+		"no tenant":            func(s *State) { s.TenantID = "" },
+		"no worker":            func(s *State) { s.WorkerID = "" },
+		"a tenant by no id":    func(s *State) { s.TenantID = notAnID },
+		"a worker by no id":    func(s *State) { s.WorkerID = notAnID },
+		"a worker id and more": func(s *State) { s.WorkerID += " " + notAnID },
+		"no key id":            func(s *State) { s.KeyID = "" },
+		"an unknown storage":   func(s *State) { s.KeyStorage = "cloud" },
 	} {
 		s := valid
 		change(&s)

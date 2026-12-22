@@ -19,6 +19,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -140,7 +141,12 @@ func workerPeer(w enrollment.Peer) configrepo.WorkerPeer {
 
 // fail turns an error of the configuration store into the status a Worker
 // is told. What went wrong inside goes to the log only.
-func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, what string, err error) error {
+//
+// The line of the log names the scope the call was about (none for the
+// list): the class says what is wrong and the runbook's next step is in
+// that scope's repository. The id is the one the call was checked with,
+// written out again from its bytes, not the text the Worker sent.
+func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, scopeID tenant.ID, what string, err error) error {
 	var input *tenant.InputError
 	switch {
 	case ctx.Err() != nil:
@@ -158,7 +164,11 @@ func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, what s
 	case errors.As(err, &input):
 		return status.Errorf(codes.InvalidArgument, "%s %s", input.Field, input.Reason)
 	}
-	c.gateway.log.Error(what, "tenantId", tenant.FormatID(p.TenantID), "workerId", tenant.FormatID(p.WorkerID), "error", err.Error())
+	attrs := []any{"tenantId", tenant.FormatID(p.TenantID), "workerId", tenant.FormatID(p.WorkerID)}
+	if scopeID != (tenant.ID{}) {
+		attrs = append(attrs, "scopeId", tenant.FormatID(scopeID))
+	}
+	c.gateway.log.Error(what, append(attrs, "errorClass", telemetry.Class(err))...)
 	return status.Error(codes.Unavailable, "the gateway cannot serve the configuration now")
 }
 
@@ -196,7 +206,7 @@ func (c *configServer) ListConfig(ctx context.Context, req *workerv1.ListConfigR
 	}
 	scopes, err := c.config.WorkerScopes(ctx, p)
 	if err != nil {
-		return nil, c.fail(ctx, p, "list configuration", err)
+		return nil, c.fail(ctx, p, tenant.ID{}, "list configuration", err)
 	}
 	out := &workerv1.ListConfigResponse{}
 	for _, sc := range scopes {
@@ -238,7 +248,7 @@ func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc
 	restartCallLimit(ctx)
 	pack, err := c.config.WorkerPack(ctx, p, scopeID, req.GetGitCommit())
 	if err != nil {
-		return c.fail(ctx, p, "pack a revision", err)
+		return c.fail(ctx, p, scopeID, "pack a revision", err)
 	}
 	// Send waits for as long as the Worker does not read. It does not
 	// wait for ever: the listener ends the stream when the time of the
@@ -316,7 +326,7 @@ func (c *configServer) ReportConfig(ctx context.Context, req *workerv1.ReportCon
 		UnsyncedCount: int(req.GetUnsyncedCount()), Conflicts: conflicts,
 	})
 	if err != nil {
-		return nil, c.fail(ctx, p, "record a worker's configuration state", err)
+		return nil, c.fail(ctx, p, scopeID, "record a worker's configuration state", err)
 	}
 	return &workerv1.ReportConfigResponse{}, nil
 }
@@ -421,7 +431,7 @@ func (c *configServer) PublishConfig(stream grpc.ClientStreamingServer[workerv1.
 		}
 		return stream.SendAndClose(&workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Rejected{Rejected: out}})
 	}
-	return c.fail(ctx, p, "publish a worker's configuration", err)
+	return c.fail(ctx, p, scopeID, "publish a worker's configuration", err)
 }
 
 // ListConfigRevisions lists the history of a scope the Worker's owner
@@ -445,7 +455,7 @@ func (c *configServer) ListConfigRevisions(ctx context.Context, req *workerv1.Li
 	}
 	revisions, next, err := c.config.WorkerRevisions(ctx, p, scopeID, after, limit)
 	if err != nil {
-		return nil, c.fail(ctx, p, "list a scope's revisions", err)
+		return nil, c.fail(ctx, p, scopeID, "list a scope's revisions", err)
 	}
 	out := &workerv1.ListConfigRevisionsResponse{}
 	for _, r := range revisions {
@@ -498,5 +508,5 @@ func (c *configServer) RollbackConfig(ctx context.Context, req *workerv1.Rollbac
 		}
 		return &workerv1.RollbackConfigResponse{Outcome: &workerv1.RollbackConfigResponse_Rejected{Rejected: out}}, nil
 	}
-	return nil, c.fail(ctx, p, "roll a worker's configuration back", err)
+	return nil, c.fail(ctx, p, scopeID, "roll a worker's configuration back", err)
 }

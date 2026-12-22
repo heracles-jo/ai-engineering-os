@@ -465,14 +465,20 @@ func TestLogsCarryNoCredentials(t *testing.T) {
 	do(router, request{method: http.MethodGet, path: "/v1/session", cookie: cookie})
 	do(router, request{method: http.MethodGet, path: "/v1/session?token=" + testToken, cookie: cookie})
 	do(router, request{method: http.MethodPost, path: "/v1/auth/logout", cookie: cookie})
-	fake.failWith = errors.New("boom")
+	fake.failWith = errors.New("database failure: " + testPassphrase)
 	do(router, request{method: http.MethodPost, path: "/v1/auth/login", body: loginBody})
+	// The method is what the caller sent. The router lets in only the
+	// methods it knows; of those the log names the ones the API uses.
+	do(router, request{method: http.MethodTrace, path: "/v1/session", cookie: cookie})
 
 	out := logs.String()
-	if strings.Count(out, `"msg":"request"`) != 6 {
-		t.Fatalf("want 6 request log lines, got:\n%s", out)
+	if strings.Count(out, `"msg":"request"`) != 7 {
+		t.Fatalf("want 7 request log lines, got:\n%s", out)
 	}
-	for _, secret := range []string{testPassphrase, testCode, testToken} {
+	if !strings.Contains(out, `"method":"other"`) || !strings.Contains(out, `"errorClass":"internal"`) {
+		t.Errorf("the log lacks the method of the odd request or the class of the failure:\n%s", out)
+	}
+	for _, secret := range []string{testPassphrase, testCode, testToken, "TRACE", "database failure"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("the log contains a credential (%q):\n%s", secret, out)
 		}

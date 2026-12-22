@@ -5,12 +5,15 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 func TestReceiveStagesWithoutTouchingTheRepository(t *testing.T) {
@@ -675,5 +678,260 @@ func TestTheScanRunsTwice(t *testing.T) {
 	}
 	if !slices.Equal(dirs, []string{"scan-neutral", "scan-paths"}) {
 		t.Fatalf("scanned %v", dirs)
+	}
+}
+
+// docs/runbooks/RECOVERY.md: a head or a revision whose commit the
+// repository does not hold has a cause of its own in the log. The error's
+// text names the commit; the log says the code (telemetry.Class).
+func TestAMissingCommitHasACauseForTheLog(t *testing.T) {
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	gone := strings.Repeat("a", 40)
+	_, err := s.Receive(context.Background(), testKey, gone, bytes.NewReader(c.bundle("")))
+	if err == nil || !strings.Contains(err.Error(), "the head "+gone+" is not in the repository") || telemetry.Class(err) != telemetry.CodeHeadMissing {
+		t.Fatalf("an upload on a head the repository does not hold: %v (%s)", err, telemetry.Class(err))
+	}
+	for name, pair := range map[string][2]string{"the head": {gone, first.Commit}, "the target": {first.Commit, gone}} {
+		_, err := s.Restore(context.Background(), testKey, pair[0], pair[1], "back")
+		if err == nil || !strings.Contains(err.Error(), gone) || telemetry.Class(err) != telemetry.CodeCommitMissing {
+			t.Fatalf("a rollback when %s is not in the repository: %v (%s)", name, err, telemetry.Class(err))
+		}
+	}
+}
+
+// ADR-024 (the review's M-4): a repository that cannot be read is not one
+// that lost a commit. git answers "missing" for an object whose file it may
+// not open and fails for a repository it cannot enter. Neither is "the head
+// is not in the repository": the commit is there all the while, and the log
+// says that nothing could be found out.
+func TestARepositoryThatCannotBeReadIsNotOneThatLostACommit(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads what the mode forbids")
+	}
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	first := publish(t, s, c, "")
+	c.revision(map[string]string{"shared/notes.md": "# More\n"})
+	second := publish(t, s, c, first.Commit)
+	c.revision(map[string]string{"shared/notes.md": "# And more\n"})
+	next := c.bundle(second.Commit)
+
+	objects := filepath.Join(s.repoDir(testKey), "objects")
+	var files, packs, indexes, fanout []string
+	err := filepath.WalkDir(objects, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.Type().IsRegular():
+			files = append(files, path)
+			switch {
+			case strings.HasSuffix(path, ".pack"):
+				packs = append(packs, path)
+			case strings.HasSuffix(path, ".idx"):
+				indexes = append(indexes, path)
+			}
+		case d.IsDir() && len(d.Name()) == 2:
+			fanout = append(fanout, path)
+		}
+		return nil
+	})
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the repository's objects: %v, %v", files, err)
+	}
+	asks := map[string]func() error{
+		"an upload on the head": func() error {
+			_, err := s.Receive(ctx, testKey, second.Commit, bytes.NewReader(next))
+			return err
+		},
+		"a rollback": func() error {
+			_, err := s.Restore(ctx, testKey, second.Commit, first.Commit, "back")
+			return err
+		},
+		"the pack for a Worker": func() error {
+			_, err := s.Pack(ctx, testKey, second.Commit)
+			return err
+		},
+	}
+	tried := 0
+	for what, paths := range map[string][]string{
+		"the directory of objects":         {objects},
+		"the directory of packs":           {filepath.Join(objects, "pack")},
+		"the directories of loose objects": fanout,
+		"every file of an object":          files,
+		// git says nothing of these and answers "missing".
+		"every pack":              packs,
+		"the index of every pack": indexes,
+	} {
+		if len(paths) == 0 {
+			continue // this repository keeps nothing of that kind
+		}
+		if _, err := os.Stat(paths[0]); err != nil {
+			continue
+		}
+		modes := map[string]fs.FileMode{}
+		for _, p := range paths {
+			info, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			modes[p] = info.Mode().Perm()
+			if err := os.Chmod(p, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for ask, do := range asks {
+			err := do()
+			if err == nil || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+				t.Errorf("%s cannot be read, %s: %v (the log would say %q, want %q)", what, ask, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+			}
+		}
+		for p, mode := range modes {
+			if err := os.Chmod(p, mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tried++
+	}
+	// The directory of objects, the files and the packs are in every
+	// repository the store has published into.
+	if tried < 4 || len(packs) == 0 || len(indexes) == 0 {
+		t.Fatalf("only %d ways of not being readable were tried", tried)
+	}
+	// The commits were there all the while.
+	for ask, do := range asks {
+		if err := do(); err != nil {
+			t.Errorf("with the repository readable again, %s: %v", ask, err)
+		}
+	}
+
+	// A pack that is damaged: git reads it, finds it wrong, says so on its
+	// standard error only, and answers "missing" with a good ending.
+	damaged := 0
+	for what, damage := range map[string]struct {
+		suffix string
+		with   func(whole []byte) []byte
+	}{
+		"the index of every pack is not an index": {".idx", func([]byte) []byte { return []byte("garbage") }},
+		"the index of every pack is empty":        {".idx", func([]byte) []byte { return nil }},
+		"every pack is cut short":                 {".pack", func(whole []byte) []byte { return whole[:20] }},
+	} {
+		kept := map[string][]byte{}
+		for _, p := range files {
+			if !strings.HasSuffix(p, damage.suffix) {
+				continue
+			}
+			whole, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept[p] = whole
+			if err := os.Chmod(p, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, damage.with(whole), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(kept) == 0 {
+			t.Fatalf("the repository has no %s file", damage.suffix)
+		}
+		for ask, do := range asks {
+			err := do()
+			if err == nil || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+				t.Errorf("%s, %s: %v (the log would say %q, want %q)", what, ask, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+			}
+		}
+		for p, whole := range kept {
+			if err := os.WriteFile(p, whole, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		damaged++
+	}
+	if damaged != 3 {
+		t.Fatalf("%d kinds of damage were tried", damaged)
+	}
+	for ask, do := range asks {
+		if err := do(); err != nil {
+			t.Errorf("with the packs whole again, %s: %v", ask, err)
+		}
+	}
+
+	// A pack and its index that are no longer a pair (the third review's
+	// M-4): git reads neither a pack without an index nor an index without
+	// a pack, says nothing, and answers "missing". Every file that is
+	// there can be opened, and the commit is in the pack all the while.
+	for what, suffix := range map[string]string{
+		"the index of every pack is gone and the pack is not": ".idx",
+		"every pack is gone and its index is not":             ".pack",
+	} {
+		var aside []string
+		for _, p := range files {
+			if !strings.HasSuffix(p, suffix) {
+				continue
+			}
+			if err := os.Rename(p, p+".aside"); err != nil {
+				t.Fatal(err)
+			}
+			aside = append(aside, p)
+		}
+		if len(aside) == 0 {
+			t.Fatalf("the repository has no %s file", suffix)
+		}
+		for ask, do := range asks {
+			err := do()
+			if err == nil || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+				t.Errorf("%s, %s: %v (the log would say %q, want %q)", what, ask, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+			}
+		}
+		for _, p := range aside {
+			if err := os.Rename(p+".aside", p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for ask, do := range asks {
+			if err := do(); err != nil {
+				t.Errorf("with every pack and its index a pair again, %s: %v", ask, err)
+			}
+		}
+	}
+
+	// The directory the repository is in may not be looked into: whether
+	// there is a repository is not known either. It is a failure of the
+	// directory or of the store, never a commit that is missing.
+	above := filepath.Dir(s.repoDir(testKey))
+	if err := os.Chmod(above, 0); err != nil {
+		t.Fatal(err)
+	}
+	for ask, do := range asks {
+		err := do()
+		if class := telemetry.Class(err); err == nil || (class != telemetry.CodeStoreUnreadable && class != "fs.permission") {
+			t.Errorf("the directory above the repository cannot be read, %s: %v (the log would say %q)", ask, err, class)
+		}
+	}
+	if err := os.Chmod(above, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	// No repository at all is another matter: the directory above was read
+	// and the scope has none. That the commits are not there is known.
+	if err := os.RemoveAll(s.repoDir(testKey)); err != nil {
+		t.Fatal(err)
+	}
+	if err := asks["a rollback"](); telemetry.Class(err) != telemetry.CodeCommitMissing {
+		t.Errorf("a rollback in a scope without a repository: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	if err := asks["the pack for a Worker"](); !errors.Is(err, ErrUnknownCommit) {
+		t.Errorf("the pack of a commit in a scope without a repository: %v", err)
+	}
+	if err := asks["an upload on the head"](); telemetry.Class(err) != telemetry.CodeHeadMissing {
+		t.Errorf("an upload in a scope without a repository: %v (the log would say %q)", err, telemetry.Class(err))
+	}
+	// The upload made the scope a repository, an empty one.
+	if head, err := os.ReadFile(filepath.Join(s.repoDir(testKey), "HEAD")); err != nil || strings.TrimSpace(string(head)) != "ref: "+headRef {
+		t.Errorf("the repository an upload makes for a scope without one: HEAD %q, %v", head, err)
 	}
 }

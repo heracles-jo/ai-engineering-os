@@ -1,0 +1,155 @@
+baseline | exit 0 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+baseline | exit 0 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+baseline | exit 0 | go test -count=1 -p 1 -run TestAFailureIsLoggedByItsClass ./internal/controlplane/
+baseline | exit 0 | go test -count=1 -p 1 -run TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays ./internal/worker/configsync/
+baseline | exit 0 | go test -count=1 -p 1 -run TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays ./internal/configrepo/
+baseline | exit 0 | go test -count=1 -p 1 -run TestConfigErrors ./internal/gateway/
+baseline | exit 0 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain ./internal/worker/configsync/
+baseline | exit 0 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+baseline | exit 0 | go test -count=1 -p 1 -tags integration -run TestVerificationReadsOneSnapshot|TestAudit ./internal/audit/
+baseline | exit 0 | go test -count=1 -p 1 -run TestARefusalIsOneOfTheFixedSentences ./internal/enrollment/
+M3-enroll | 등록 응답의 id 꼴 검사 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestEnrollRefusedOrAnsweredWrongly
+    실패한 subtest: TestEnrollRefusedOrAnsweredWrongly/a_tenant_that_is_named_by_no_id, TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form, TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it, TestEnrollRefusedOrAnsweredWrongly/a_worker_that_is_named_by_no_id
+M3-enroll-tenant | 등록 응답: tenant id의 꼴은 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestEnrollRefusedOrAnsweredWrongly
+    실패한 subtest: TestEnrollRefusedOrAnsweredWrongly/a_tenant_that_is_named_by_no_id
+M3-enroll-worker | 등록 응답: worker id의 꼴은 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestEnrollRefusedOrAnsweredWrongly
+    실패한 subtest: TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form, TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it, TestEnrollRefusedOrAnsweredWrongly/a_worker_that_is_named_by_no_id
+M3-state | 저장된 state를 읽을 때의 id 꼴 검사 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestState
+M3-state-tenant | state: tenant id의 꼴은 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestState
+M3-state-worker | state: worker id의 꼴은 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestState
+M3-anchor | id의 꼴: 끝(`$`)을 보지 않음(id 뒤에 다른 글이 붙어도 받음) | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestEnrollRefusedOrAnsweredWrongly, TestState
+    실패한 subtest: TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it
+M3-case | id의 꼴: 대문자도 받음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestEnrollRefusedOrAnsweredWrongly|TestState|TestLoad ./internal/worker/
+    실패한 test: TestEnrollRefusedOrAnsweredWrongly
+    실패한 subtest: TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form
+M4-gitfail | isCommit: git이 실패하면 "없다"로 답함(고치기 전의 동작) | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-gitfail-class | isCommit: git의 실패에 `store.unreadable` 이름을 붙이지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-complained | isCommit: git이 표준 오류에 쓴 것을 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-readable | isCommit: pack을 열 수 있는지 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-readable-idx | readable: index(.idx)는 열어 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-readable-pack | readable: pack(.pack)은 열어 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-norepo | isCommit: 저장소 directory가 없는 것을 "없다"로 보지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-class-unknown | `store.unreadable`을 분류 목록에서 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestAMissingCommitHasACauseForTheLog|TestIsCommit ./internal/configrepo/
+    실패한 test: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+M4-class-unknown | `store.unreadable`을 분류 목록에서 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedByItsClass ./internal/controlplane/
+    실패한 test: TestAFailureIsLoggedByItsClass
+M5-runbook-old | runbook의 꺼내는 명령을 예전의 bundle 명령으로 되돌림 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays ./internal/worker/configsync/
+    실패한 test: TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays
+M5-runbook-old | runbook의 꺼내는 명령을 예전의 bundle 명령으로 되돌림 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+M5-bundle | 절차를 `git bundle create`(commit id)로 바꿈: 문서와 test의 명령 모두 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays ./internal/worker/configsync/
+    실패한 test: TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays
+M5-bundle | 절차를 `git bundle create`(commit id)로 바꿈: 문서와 test의 명령 모두 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+M5-walk | 꺼내는 명령에서 `--no-walk` 빼기(부모를 따라감): 문서와 test의 명령 모두 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays ./internal/worker/configsync/
+    실패한 test: TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays
+M5-strict | 넣는 명령을 `--strict`로 바꿈(부모가 있어야 함): 문서와 test의 명령 모두 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays ./internal/worker/configsync/
+    실패한 test: TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays
+M5-strict | 넣는 명령을 `--strict`로 바꿈(부모가 있어야 함): 문서와 test의 명령 모두 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays ./internal/configrepo/
+    실패한 test: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+L9-rest | REST: busy(503)에도 `request failed` 줄을 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFailureIsLoggedByItsClass ./internal/controlplane/
+    실패한 test: TestAFailureIsLoggedByItsClass
+L9-gateway | gateway: busy(ResourceExhausted)에도 실패 줄을 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestConfigErrors ./internal/gateway/
+    실패한 test: TestConfigErrors
+L10-twice | Class: `LogCode()`를 두 번 부름(고치기 전의 code) | KILLED | exit 1 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+    실패한 test: TestClassAsksForTheCodeOnce
+N1-cause | Worker: 원인이 바뀌어도 다시 남기지 않음(고치기 전의 code) | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+N1-always | Worker: 같은 원인이어도 매번 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+N1-raw | Worker: `a revision was not applied` 줄에 원문을 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestAFetchThatFailsIsTriedAgain ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+N1-raw | Worker: `a revision was not applied` 줄에 원문을 남김 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N3-row | runbook 표에서 `fs.read_only` 행의 이름을 지움(리뷰어의 X9) | KILLED | exit 1 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+    실패한 test: TestTheRunbookNamesEveryClass
+N3-row-gone | runbook 표에서 `store.unreadable` 행을 지움 | KILLED | exit 1 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+    실패한 test: TestTheRunbookNamesEveryClass
+N3-const | class.go에 분류 상수를 더하고 표에는 더하지 않음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+    실패한 test: TestTheRunbookNamesEveryClass
+N3-extra-row | runbook 표에 분류가 아닌 행을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestClass|TestTheRunbookNamesEveryClass ./internal/telemetry/
+    실패한 test: TestTheRunbookNamesEveryClass
+N4-read-committed | 검증: REPEATABLE READ → READ COMMITTED(리뷰어의 X7) | KILLED | exit 1 | go test -count=1 -p 1 -tags integration -run TestVerificationReadsOneSnapshot|TestAudit ./internal/audit/
+    실패한 test: TestVerificationReadsOneSnapshot
+N5-data | 거절 이유에 인증서의 값을 이어 붙임(string: 리뷰어의 T22) | DOES-NOT-BUILD | exit 1 | go test -count=1 -p 1 -run TestARefusalIsOneOfTheFixedSentences ./internal/enrollment/
+N5-convert | 거절 이유에 인증서의 값을 이어 붙임(reason으로 변환) | KILLED | exit 1 | go test -count=1 -p 1 -run TestARefusalIsOneOfTheFixedSentences ./internal/enrollment/
+    실패한 test: TestARefusalIsOneOfTheFixedSentences
+N5-literal | reject에 이름 없는 문장을 줌 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARefusalIsOneOfTheFixedSentences ./internal/enrollment/
+    실패한 test: TestARefusalIsOneOfTheFixedSentences
+N5-direct | reject를 거치지 않고 rejection을 만듦 | KILLED | exit 1 | go test -count=1 -p 1 -run TestARefusalIsOneOfTheFixedSentences ./internal/enrollment/
+    실패한 test: TestARefusalIsOneOfTheFixedSentences
+N7-scope | gateway의 실패 줄에서 `scopeId` 빼기 | KILLED | exit 1 | go test -count=1 -p 1 -run TestConfigErrors ./internal/gateway/
+    실패한 test: TestConfigErrors
+N2-other-logger | 다른 이름의 logger(`l`)로 `err.Error()`를 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-slog-default | `slog.Default()`로 오류를 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-slog-package | package 함수 `slog.Warn`으로 오류를 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-other-name | `err`가 아닌 이름의 오류 변수(`failed`)를 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-sprintf | `fmt.Sprintf("%v", err)`로 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-local-class | 같은 이름(`Class`)의 다른 함수가 원문을 돌려줌 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-append | `append(attrs, …, err)`로 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-with | `log.With("cause", err)`로 넣음 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+N2-limit-moved | [한계 7 (가)] 글을 먼저 다른 값으로 옮긴 뒤 넣음: 읽는 test는 보지 못한다 | SURVIVED | exit 0 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+N2-limit-stderr | [한계 7 (다)] log 호출이 아닌 출력(`fmt.Fprintln(os.Stderr, err)`): 읽는 test는 보지 못한다 | SURVIVED | exit 0 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+S-cmd/controlplane/main.go:564 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/controlplane/auth.go:344 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/controlplane/events.go:230 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/controlplane/events.go:350 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/controlplane/events.go:378 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/controlplane/router.go:186 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/configrepo/service.go:342 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/configrepo/service.go:506 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/config.go:194 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/configsync/sync.go:293 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/configsync/sync.go:332 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/configsync/sync.go:504 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/configsync/sync.go:529 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/worker/configsync/sync.go:949 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/events/hub.go:145 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/gateway/config.go:171 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/gateway/server.go:320 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/gateway/server.go:328 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/gateway/server.go:386 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError
+S-internal/gateway/server.go:430 | log 줄에 오류의 원문을 더함 | KILLED | exit 1 | go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+    실패한 test: TestNoLogCallCarriesAnError

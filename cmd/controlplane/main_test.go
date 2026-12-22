@@ -9,14 +9,15 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 )
@@ -507,9 +508,11 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		return logs.String()
 	}
 	// warned looks for the one warning about the git in PATH, and reads
-	// it on its own record: its level, and an error that is the refusal
-	// with the path of that git and how it ends, to the letter. A warning
-	// about anything else does not stand in for it.
+	// it on its own record: its level, the class and code of the refusal and
+	// the version the store needs, and nothing else. The refusal's text
+	// (the path of that git, how it ends) is not in it: P1-004B (ADR-024
+	// decision 35) changed the line from the error's text to these fields.
+	// A warning about anything else does not stand in for it.
 	warned := func(t *testing.T, name, logs, ends string) {
 		t.Helper()
 		found := gitWarnings(t, logs)
@@ -521,15 +524,21 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 		if record["level"] != "WARN" {
 			t.Errorf("%s: the level of the warning is %v", name, record["level"])
 		}
-		want := "configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and " +
-			strconv.Quote(filepath.Join(os.Getenv("PATH"), "git")) + " " + ends +
-			"; the store relies on git to refuse a file mode that is not canonical, and not every older git does"
-		if record["error"] != want {
-			t.Errorf("%s: the warning says\n%v\nwant\n%s", name, record["error"], want)
+		want := map[string]any{"errorClass": "internal", "code": "config_store.git_unusable", "required": "2.38.0"}
+		for field, value := range want {
+			if record[field] != value {
+				t.Errorf("%s: the warning's %s is %v, want %v", name, field, record[field], value)
+			}
 		}
 		for field := range record {
-			if field != "time" && field != "level" && field != "msg" && field != "error" {
+			if _, ok := want[field]; !ok && field != "time" && field != "level" && field != "msg" {
 				t.Errorf("%s: the warning has a field %q: %v", name, field, record[field])
+			}
+		}
+		raw, _ := json.Marshal(record)
+		for _, text := range []string{ends, filepath.Join(os.Getenv("PATH"), "git")} {
+			if strings.Contains(string(raw), text) {
+				t.Errorf("%s: the warning repeats the refusal's text (%q): %s", name, text, raw)
 			}
 		}
 	}
@@ -577,5 +586,45 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if found := gitWarnings(t, started(t)); len(found) != 0 {
 		t.Errorf("a host without git was warned: %v", found)
+	}
+}
+
+func TestAuditRejectsInvalidArguments(t *testing.T) {
+	t.Setenv(envOwnerDatabaseURL, "")
+	for _, args := range [][]string{
+		{"audit", "delete", "--tenant", "abcdefab-0000-0000-0000-000000000000"},
+		{"audit", "verify"},
+		{"audit", "export", "--tenant", "not-an-id"},
+		{"audit", "verify", "--tenant", "ABCDEFAB-0000-0000-0000-000000000000"},
+	} {
+		want := "canonical --tenant UUID"
+		if args[1] == "delete" {
+			want = "invalid argument"
+		}
+		if out, err := run(t, args...); err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(out, "Error: ") {
+			t.Errorf("%v: want rejection before DB access, got %q, %v", args, out, err)
+		}
+	}
+}
+
+// A chain that does not verify ends the process with a status of its own
+// (ADR-024): a script tells it from a check that could not be done.
+func TestExitCode(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+	}{
+		"done":                        {nil, 0},
+		"the chain does not verify":   {audit.ErrIntegrity, 3},
+		"the same, wrapped":           {fmt.Errorf("tenant x: %w", audit.ErrIntegrity), 3},
+		"the check could not be done": {errors.New("audit unavailable"), 1},
+		"any other command's failure": {errors.New("give a canonical --tenant UUID"), 1},
+	} {
+		if got := exitCode(tt.err); got != tt.want {
+			t.Errorf("%s: exit status %d, want %d", name, got, tt.want)
+		}
+	}
+	if out, err := run(t, "audit", "--help"); err != nil || !strings.Contains(out, "Exit status: 0") || !strings.Contains(out, "3 it does not") {
+		t.Errorf("the help does not say what the exit status means: %v\n%s", err, out)
 	}
 }
