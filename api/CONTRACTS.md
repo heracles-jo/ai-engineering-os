@@ -86,7 +86,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | RPC | 요청 | 응답 |
 |---|---|---|
 | `ListConfig` | `scope` | Worker가 따르는 scope들(`scope_id`, `kind`), 각 scope의 head revision(없으면 비어 있다), revision에 서명한 public key들 |
-| `AwaitConfig` | `scope`, `seen`(따르는 scope마다 `scope_id`와 마지막으로 본 `revision_id` 한 쌍, revision이 없으면 빈 문자열) | head가 다르거나 scope가 빠지거나 더 있으면 즉시 `changed=true`. 같으면 최대 20초 기다린다. 그동안 차이가 확인되면 `true`, 시간 안에 확인되지 않으면 `false` |
+| `AwaitConfig` | `scope`, `seen`(따르는 scope마다 `scope_id`와 마지막으로 본 `revision_id` 한 쌍, revision이 없으면 빈 문자열) | head가 다르거나 scope가 빠지거나 더 있으면 즉시 `changed=true`. 같으면 최대 20초 기다린다. 그동안 차이가 확인되면 `true`, 시간 안에 확인되지 않으면 `false`. 대기 중 Worker 주인이 tenant를 떠나면 다음에 깨어날 때 `PermissionDenied`로 답한다. 알림이 없으면 20초 기한에 `changed=false`로 답한다. tenant 공용 scope에 어느 구성원이 게시하든 같은 서버 process에서 그 scope를 기다리던 모든 Worker가 자기 scope들을 다시 읽는다. 이때 서버는 멤버십 행에 공유 잠금을 걸고 scope 행이 없으면 만드는 작은 쓰기 transaction을 쓴다. 예전에는 15초 주기에 걸쳐 분산되던 조회가 공용 게시 한 번에 Worker마다 한두 번씩 한꺼번에 몰린다. 대규모 부하는 측정하지 않았다. |
 | `FetchConfig` (server stream) | `scope`, `scope_id`, `git_commit` | 그 revision 하나의 commit·tree·blob을 담은 Git pack. 256 KiB 조각으로 온다. 그 scope의 revision인 commit만 준다 |
 | `ReportConfig` | `scope`, `scope_id`, `applied_revision_id`, `status`(`applied`\|`failed`), `failed_revision_id`, `reason_code`, `drift_count`, `pending_count`, `conflict_count`, `unsynced_count`, `conflicts` | 없음 |
 | `PublishConfig` (client stream) | 첫 message의 `start`: `scope`, `scope_id`, `expected_parent_id`(첫 revision이면 비어 있다). 이어지는 message의 `bundle`: Git bundle(v2)의 조각 | 셋 중 하나: `revision`(게시된 revision, 서명 포함), `parent_mismatch`, `rejected`(`violations`: 규칙·경로·줄, 최대 50개) |

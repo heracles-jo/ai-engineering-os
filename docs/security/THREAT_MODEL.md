@@ -83,6 +83,8 @@ flowchart LR
 
 - `AwaitConfig`로 다른 사람의 변경을 엿보거나 대기 자원을 소진하려는 경우에 대비한다. 서버는 호출을 시작할 때 인증서를 registry에서 확인하고, `WorkerScopes`가 돌려준 주인의 개인 scope와 tenant 공용 scope만 구독한다. 다른 scope를 보내면 존재 여부를 조회하지 않고 목록이 다르다고 답한다. 응답은 차이가 있는지 한 비트뿐이다.
 - 직접 gRPC와 WSS를 합쳐 인증서당 한 호출만 최대 20초 기다린다. 즉시 답하는 호출도 설정 RPC 한도(10초에 40번)에 센다. 대기 중 인증서가 폐기되면 이미 받은 호출은 한 비트를 돌려줄 수 있다. 다음 `ListConfig`부터 인증서를 다시 확인한다.
+- 대기 중 Worker 주인이 tenant를 떠나면 다음 알림으로 깨어날 때 멤버십을 다시 확인해 `PermissionDenied`로 답한다. 탈퇴 자체는 호출을 깨우지 않는다. 알림이 없으면 20초 기한에 `changed=false`로 답한다.
+- tenant 공용 scope에 어느 구성원이 게시하든 같은 Control Plane process에서 그 scope를 기다리던 모든 Worker가 개인·공용 scope를 다시 읽는다. 서버는 조회할 때마다 멤버십 행에 공유 잠금(`FOR SHARE`)을 걸고 scope 행이 없으면 만드는 작은 쓰기 transaction을 실행한다. 예전에는 15초 주기에 걸쳐 분산되던 조회가 공용 게시 한 번에 대기 중인 Worker마다 한두 번씩 한꺼번에 몰린다. Worker가 많을 때의 부하는 측정하지 않았다.
 
 ## P1-001C · B3에서 전송이 바뀔 때 (ADR-033 제안)
 

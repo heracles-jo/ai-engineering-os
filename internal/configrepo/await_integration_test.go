@@ -7,8 +7,66 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
+
+type noticeDB struct {
+	tenant.Beginner
+	beforeCommit func()
+}
+
+func (db noticeDB) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := db.Beginner.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return noticeTx{tx, db.beforeCommit}, nil
+}
+
+type noticeTx struct {
+	pgx.Tx
+	beforeCommit func()
+}
+
+func (tx noticeTx) Commit(ctx context.Context) error {
+	tx.beforeCommit()
+	return tx.Tx.Commit(ctx)
+}
+
+func TestAwaitNoticeAfterCommit(t *testing.T) {
+	f := setup(t)
+	org := f.org(f.user("alice"), "acme")
+	own, _ := f.scopes(org)
+	c := newClient(t)
+	c.revision(basic)
+	staged, err := f.upload(org, own.ID, c, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// No receiver can drain the buffered notice before we check it.
+	// At Commit entry the transaction callback has finished, but another
+	// connection still cannot see the revision.
+	wake, stop := f.svc.heads.subscribe(org.TenantID, []Scope{own})
+	defer stop()
+	checked := false
+	f.svc.db = noticeDB{f.svc.db, func() {
+		checked = true
+		if len(wake) != 0 {
+			t.Error("publication woke the waiter before commit")
+		}
+	}}
+	in := PublishInput{ScopeID: own.ID, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit}
+	if _, replayed, err := f.svc.Publish(t.Context(), org, mutation(in), in); err != nil || replayed {
+		t.Fatalf("Publish: replayed=%v err=%v", replayed, err)
+	}
+	if !checked || len(wake) != 1 {
+		t.Fatalf("commit checked %v, notices after publication %d", checked, len(wake))
+	}
+}
 
 func TestAwaitEveryPublication(t *testing.T) {
 	f := setup(t)
@@ -69,7 +127,32 @@ func TestAwaitEveryPublication(t *testing.T) {
 		}
 		return rev
 	})
+	bob := f.join(org, f.user("bob"), authz.Member)
+	bobOwn, _ := f.scopes(bob)
+	other := f.org(f.user("carol"), "other")
+	_, otherShared := f.scopes(other)
 	common := newClient(t)
 	common.revision(basic)
-	await("shared scope", func() Revision { return f.publish(org, shared.ID, common, nil) })
+	await("shared scope", func() Revision {
+		// The waiter is still in its second read. Check its buffer before
+		// the real shared notice can coalesce with a stray one.
+		key := RepoKey{TenantID: reader.TenantID, ScopeID: shared.ID}
+		assertAsleep := func(publication string) {
+			t.Helper()
+			waiters := f.svc.heads.waiters[key]
+			if len(waiters) != 1 {
+				t.Fatalf("expected one subscribed Worker, got %d", len(waiters))
+			}
+			for wake := range waiters {
+				if len(wake) != 0 {
+					t.Fatalf("%s woke the Worker", publication)
+				}
+			}
+		}
+		f.publish(bob, bobOwn.ID, common, nil)
+		assertAsleep("another member's personal publication")
+		f.publish(other, otherShared.ID, common, nil)
+		assertAsleep("another tenant's shared publication")
+		return f.publish(org, shared.ID, common, nil)
+	})
 }
