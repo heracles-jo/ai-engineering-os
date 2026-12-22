@@ -14,9 +14,16 @@ import (
 type lock struct{ f *os.File }
 
 func open(dir, _ string) (*lock, error) {
-	f, err := os.Open(dir)
+	// Without waiting: what is spelled as the directory may be a pipe no
+	// one writes to, whose opening would wait for a writer before the
+	// lock could be tried (the fourth review's B-L11).
+	f, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, fmt.Errorf("dirlock: open the directory: %w", err)
+	}
+	if info, err := f.Stat(); err != nil || !info.IsDir() {
+		_ = f.Close()
+		return nil, fmt.Errorf("dirlock: %s is not a directory", dir)
 	}
 	return &lock{f}, nil
 }
