@@ -106,6 +106,7 @@ func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err
 	}
 	nextPath := filepath.Join(dir, NextIdentityFile)
 	content, err := keyfile.Read(nextPath)
+	rotationRead()
 	switch {
 	case err == nil:
 		next, err := parseStoredIdentity(content, NextIdentityFile)
@@ -128,14 +129,28 @@ func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err
 	}
 	// Removed after it took its place: a rotation that stops between the
 	// two leaves the same certificate in both, which is told as no next.
+	// Only the certificate this rotation read is removed: another one
+	// prepared meanwhile (after another rotation took this one) stays.
 	if prepared {
-		if err := os.Remove(nextPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, false, fmt.Errorf("gateway: remove the prepared certificate: %w", err)
+		now, err := keyfile.Read(nextPath)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return nil, false, err
+		case bytes.Equal(now, content):
+			if err := os.Remove(nextPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, false, fmt.Errorf("gateway: remove the prepared certificate: %w", err)
+			}
 		}
 	}
 	id, err = LoadIdentity(dir, now)
 	return id, prepared, err
 }
+
+// rotationRead runs when RotateIdentity has read the prepared certificate.
+// Tests put their own here, to have something happen at that moment;
+// nothing else writes it.
+var rotationRead = func() {}
 
 // ErrNextExists is returned by PrepareIdentity when a certificate is
 // prepared already.

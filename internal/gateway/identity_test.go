@@ -291,9 +291,6 @@ func TestPreparedRotation(t *testing.T) {
 	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
 		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
 	}
-	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
-		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
-	}
 	rotated, prepared, err := RotateIdentity(dir, testNow.Add(time.Hour))
 	if err != nil || !prepared || rotated.Pin() != next.Pin() {
 		t.Fatalf("rotate: prepared=%v same=%v %v", prepared, rotated != nil && rotated.Pin() == next.Pin(), err)
@@ -332,5 +329,39 @@ func TestPrepareReturnsWhatItWrote(t *testing.T) {
 	}
 	if _, err := LoadNextIdentity(dir, testNow); err == nil {
 		t.Fatal("an expired prepared certificate was loaded")
+	}
+}
+
+// B-L5 of the second review: a rotation removes the prepared certificate
+// it read and put in place, and no other. One prepared after another
+// rotation took the first stays, for the rotation after.
+func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
+	dir := caDir(t)
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	first, err := PrepareIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var second *Identity
+	rotationRead = func() {
+		rotationRead = func() {}
+		// Meanwhile: another rotation, and another preparation.
+		if _, _, err := RotateIdentity(dir, testNow); err != nil {
+			t.Errorf("the other rotation: %v", err)
+		}
+		if second, err = PrepareIdentity(dir, testNow); err != nil {
+			t.Errorf("the other preparation: %v", err)
+		}
+	}
+	t.Cleanup(func() { rotationRead = func() {} })
+	rotated, prepared, err := RotateIdentity(dir, testNow)
+	if err != nil || !prepared || rotated.Pin() != first.Pin() {
+		t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
+	}
+	next, err := LoadNextIdentity(dir, testNow)
+	if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
+		t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
 	}
 }

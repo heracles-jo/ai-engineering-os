@@ -3,6 +3,7 @@
 package controlplane_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -10,7 +11,6 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"log/slog"
@@ -309,13 +309,15 @@ func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
 	if st.WorkerID != first.WorkerID || st.TenantID != first.TenantID {
 		t.Fatalf("the Worker became another: %+v", st)
 	}
-	// Connected through its newest certificate; the first is refused.
+	// Connected through its newest certificate: the session holds it (the
+	// list names the newest certificate issued, which need not be the one
+	// a session holds). The first is refused.
 	waitFor(t, 20*time.Second, "connected with the newest certificate", func() bool {
 		st, _ := worker.LoadState(m.dir)
 		cert := readCert(t, m.dir, st.KeyID)
 		sum := sha256.Sum256(cert.Raw)
 		w := p.listed(m.id)
-		return w.Connected && w.CertFingerprint == hex.EncodeToString(sum[:])
+		return w.Connected && bytes.Equal(p.sessionCert(t, w.ID), sum[:])
 	}, m)
 	if _, err := p.registry.VerifyPeer(context.Background(), firstCert); !errors.Is(err, enrollment.ErrCertificateRejected) {
 		t.Fatalf("the first certificate: %v", err)
@@ -346,8 +348,11 @@ func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
 	// The rotation: the prepared certificate takes its place. The Worker
 	// trusts it already and makes it the one it pins.
 	rotated, prepared, err := gateway.RotateIdentity(p.caDir, time.Now())
-	if err != nil || !prepared || rotated.Pin() != next.Pin() {
-		t.Fatalf("rotate: prepared=%v pin=%v %v", prepared, rotated.Pin() == next.Pin(), err)
+	if err != nil {
+		t.Fatalf("rotate: %v", err)
+	}
+	if !prepared || rotated.Pin() != next.Pin() {
+		t.Fatalf("rotate: prepared=%v, the prepared pin=%v", prepared, rotated.Pin() == next.Pin())
 	}
 	p.restart(rotated, "")
 	waitFor(t, 30*time.Second, "the Worker to pin the rotated certificate", func() bool {
