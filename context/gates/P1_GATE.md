@@ -11,9 +11,9 @@
 ## 판정 요약
 gate 항목 여덟 가운데 일곱은 증거가 있어 **충족**을 제안하고, latency/memory는 잰 값은 있으나 목표와 견줄 수 있는 값이 아니어서 **부분**을 제안한다. 실제 두 PC는 macOS 두 대뿐이고 연결은 SSH 역방향 터널이다(실제 NAT가 아니다).
 
-그러나 **지금은 gate에 들어갈 수 없다.** ADR-029 결정 7 (가)는 필수 task마다 `DONE`과 `merged`·`main_verified`의 `YES`를 요구한다. 2026-12-23에 기록을 main의 내용에 맞췄다(아래 "ADR-029 결정 7의 점검"). 남은 것은 둘이다: P1-001C는 PR #42가 열려 있어 main에 없고, P1-004B는 main에 있지만 #30의 명시 승인을 저장소 기록에서 찾지 못해 `IN_REVIEW`다(사람이 정할 것 5-1). (나)는 도구가 exit 1이지만 남은 `NOT_VERIFIED` 셋(#24·#26·#32)을 따로 확인했고 #25는 `CLOSED_REPLACED`가 되었다. (다)는 되돌린 것을 찾지 못했다. (라)는 P1-001C의 merge 뒤 main의 끝에서 한다. <!-- P1-001C merge 뒤 갱신 -->
+그러나 **지금은 gate에 들어갈 수 없다.** ADR-029 결정 7 (가)는 필수 task마다 `DONE`과 `merged`·`main_verified`의 `YES`를 요구한다. 2026-12-23에 기록을 main의 내용에 맞췄다(아래 "ADR-029 결정 7의 점검"). 남은 것은 하나다: P1-001C는 PR #42가 열려 있어 main에 없다. P1-004B는 대화에만 있던 소유자의 #30 승인 글을 [2026-12-23_OWNER_APPROVALS_30_38.md](../audits/2026-12-23_OWNER_APPROVALS_30_38.md)에 옮겨 적고 `DONE`으로 고쳤다(해석은 사람이 정할 것 5-1). (나)는 도구가 exit 1이지만 남은 `NOT_VERIFIED` 셋(#24·#26·#32)을 따로 확인했고 #25는 `CLOSED_REPLACED`가 되었다. (다)는 되돌린 것을 찾지 못했다. (라)는 P1-001C의 merge 뒤 main의 끝에서 한다. <!-- P1-001C merge 뒤 갱신 -->
 
-사람이 정할 것은 다섯이다(아래): PRD 22행의 30초 목표가 무엇을 재는지, Linux·Windows 실기기 smoke 없음을 받아들이는지, P1-001C를 gate 전에 넣는지, 후속 제안의 분류, 그 밖의 여섯(#30의 승인 확인과 ADR 상태 줄 포함).
+사람이 정할 것은 다섯이다(아래): PRD 22행의 30초 목표가 무엇을 재는지, Linux·Windows 실기기 smoke 없음을 받아들이는지, P1-001C를 gate 전에 넣는지, 후속 제안의 분류, 그 밖의 여섯(#30 승인의 해석과 ADR 상태 줄 포함).
 
 ## Gate 항목
 판정은 제안이다. "CI"는 GitHub-hosted runner의 run이다(OPS-007, PR #36. 그 ADR-032는 PR #37에 있고 main에 없다).
@@ -56,7 +56,7 @@ gate 항목 여덟 가운데 일곱은 증거가 있어 **충족**을 제안하�
 
 | | 요구 | 지금 (2026-12-23, main `30e43af`) | 판정 |
 |---|---|---|---|
-| (가) | 필수 task마다 `DONE`, `delivery`의 `merged`·`main_verified`가 근거와 함께 `YES` | P1-002C·P1-006·P1-004C를 `DONE`으로 고쳤다(아래 표). ADR-029 전에 끝난 P1 task 아홉에 `merged`·`main_verified`를 채웠다. **P1-004B**: `merged`·`main_verified`는 `YES`(PR #30, main `5e8a496`)이지만 명시 승인의 글을 찾지 못해 `IN_REVIEW`다. **P1-001C**: PR #42가 열려 있다(`IN_REVIEW`, main에 없다) | 미충족(P1-004B의 승인 확인, P1-001C의 merge) <!-- P1-001C merge 뒤 갱신 --> |
+| (가) | 필수 task마다 `DONE`, `delivery`의 `merged`·`main_verified`가 근거와 함께 `YES` | P1-002C·P1-006·P1-004C를 `DONE`으로 고쳤다(아래 표). ADR-029 전에 끝난 P1 task 아홉에 `merged`·`main_verified`를 채웠다. **P1-004B**: `DONE`(PR #30, main `5e8a496`. 승인은 [2026-12-23_OWNER_APPROVALS_30_38.md](../audits/2026-12-23_OWNER_APPROVALS_30_38.md), 처음에는 저장소 기록에서 찾지 못했다). **P1-001C**: PR #42가 열려 있다(`IN_REVIEW`, main에 없다) | 미충족(P1-001C의 merge 하나) <!-- P1-001C merge 뒤 갱신 --> |
 | (나) | `scripts/pr-audit.py` exit 0, 또는 `NOT_VERIFIED`마다 따로 확인한 명령과 결과. 닫힌 PR은 기록 | 기록 뒤의 출력은 exit 1이고 문제는 셋이다([pr_audit_30e43af.txt](../evidence/P1-GATE/pr_audit_30e43af.txt)). #25는 `context/audits/CLOSED_UNMERGED.json`에 `replaced_by: 30`을 적어 `CLOSED_REPLACED by #30`이 되었다. 남은 `NOT_VERIFIED` 셋은 아래 표대로 따로 확인했다. 도구에는 `NOT_VERIFIED`를 기록으로 닫는 꼴이 없어 exit 1이 남는다 | 충족(따로 확인한 기록으로) |
 | (다) | revert commit과 그 뒤의 commit을 읽어 되돌린 것이 없다는 기록 | 도구가 나열한 revert commit은 없다. 필수 task 열아홉(merge commit 스물)마다 그 뒤 main의 commit을 나열하고, main 끝의 파일이 merge 전으로 돌아간 것이 없음과 더한 줄이 남아 있는 정도를 쟀다. 많이 바뀐 P1-002의 넷은 P1-003A가 `internal/configspec`으로 옮긴 것이다([later_commits.txt](../evidence/P1-GATE/decision7/later_commits.txt)) | 충족(글자 대조의 한계는 decision7 README) |
 | (라) | gate 수용 기준을 main의 끝 commit에서 실행한 결과와 그 run | P1-001C의 merge 뒤 main의 끝에서 채운다(orchestrator) | 자리만 <!-- P1-001C merge 뒤 갱신 --> |
@@ -107,7 +107,7 @@ POL-003(P0, AT-003)은 P1에서 진전이 없다(`NOT_RUN`). POL-030/AT-030은 `
 | P1-004E | #29 (#24는 base branch로) | `dfdb573` MERGED_INTO_MAIN, #24는 따로 확인 | 기록 | 마지막 범위 둘 다 PASS | 받음("다끝났으면 머지도 진행해줘"를 agent가 승인으로 읽은 해석: 기록 그대로) | DONE |
 | P1-002B | #28 | `c6d7813` MERGED_INTO_MAIN | 기록 | 3차와 merge·기록 commit 둘 다 PASS | 받음 | DONE |
 | P1-002C | #32 | `7534096`. 도구 NOT_VERIFIED, 따로 확인(잃은 것 없음) | 50982471511 성공 | 확인 리뷰(`a2d5d82..26385c8`) 둘 다 PASS(PR 본문) | 받음: 지시 9의 2절(merge 뒤에 온 글) | **DONE** (2026-12-23) |
-| P1-004B | #30 (#25는 닫힘 → CLOSED_REPLACED) | `5e8a496` MERGED_INTO_MAIN | 50949019490 성공 | 마지막 범위(`de88c86..a50a524`) 둘 다 PASS(PR 본문) | **저장소 기록에서 찾지 못했다** | IN_REVIEW |
+| P1-004B | #30 (#25는 닫힘 → CLOSED_REPLACED) | `5e8a496` MERGED_INTO_MAIN | 50949019490 성공 | 마지막 범위(`de88c86..a50a524`) 둘 다 PASS(PR 본문) | 받음: 소유자가 직접 merge한 뒤 세션에 "30을 승인 했더니"라고 적었다([2026-12-23_OWNER_APPROVALS_30_38.md](../audits/2026-12-23_OWNER_APPROVALS_30_38.md). 처음에는 저장소 기록에서 찾지 못했다) | **DONE** (2026-12-23) |
 | P1-006 | #34 (#26은 base branch로) | `5d13406` MERGED_INTO_MAIN, #26은 따로 확인 | 50987714299 성공 | 2차(`c7c0c7b..2f0cb5b`) 둘 다 PASS(PR 본문) | 받음: 지시 9의 3절 | **DONE** (2026-12-23) |
 | P1-004C | #35 | `37df047` MERGED_INTO_MAIN | 50991113641 성공 | `6dd8947..0d001d1` 둘 다 PASS(PR 본문) | 받음: 지시 9의 4절 | **DONE** (2026-12-23) |
 | P1-003D | #43 | `9bac5d1` MERGED_INTO_MAIN | 51054575465 성공 | 5차 `33dc83f` 둘 다 PASS | 필요 없다고 판단(orchestrator, 두 reviewer 동의) | DONE |
@@ -158,7 +158,7 @@ P1 task는 아니지만 P1 동안 main에 들어간 운영 task: OPS-001–003(D
 ### 4. 후속 제안의 분류 (P2 전에 / backlog)
 | 항목 | 근거 | 제안 |
 |---|---|---|
-| P1-004B의 `status`(#30의 명시 승인 확인 뒤) | ADR-029 결정 7(가). 2026-12-23에 나머지 기록은 고쳤다 | **P2 전(gate 전)**: 사람이 정할 것 5-1 |
+| P1-004B의 `status` | ADR-029 결정 7(가). 2026-12-23에 #30의 승인 글을 옮겨 적고 `DONE`으로 고쳤다 | 했다. 해석의 확인은 사람이 정할 것 5-1 |
 | P1-001C(#42) | 결정 3 | **P2 전(gate 전)** |
 | main의 증거 파일에 남은 home 절대 경로: `context/evidence/` 아래 22개 파일(P1-001D 7, P1-004C 7, P1-002C 3, P1-004E 2, P1-002·P1-002B·P1-004A 1씩) | 공개 저장소. P1-001C는 자기 증거를 가렸다 | **P2 전**: 문서만 고친다. 이력에는 남는다(force push 금지) |
 | OPS-007의 self-hosted runner 등록 둘(지울지, 위험을 받아들일지) | PR #37 설명 "주인의 결정이 필요한 것". 리뷰의 H1이 이 결정 없이 닫히지 않는다 | **P2 전**(보안 경계, 사람 결정) |
@@ -176,11 +176,11 @@ P1 task는 아니지만 P1 동안 main에 들어간 운영 task: OPS-001–003(D
 | 이미 push된 commit의 author e-mail에 local 계정·host 이름 | P1-003D 증거 6행(branch의 commit 다섯, squash라 main에 없다). main의 첫 commit `21cb083`에도 noreply가 아닌 주소가 하나 있다(`git log origin/main --format=%ae`) | 받아들인다(force push 금지). 기록만 |
 
 ### 5. 그 밖에 사람의 결정이 필요한 것
-1. **P1-004B(#30)의 명시 승인.** 저장소 기록에서 찾지 못했다(2026-12-23에 찾은 곳: `context/audits/`의 소유자 지시 파일, PR #30의 본문, PR #30의 comment 0개). `2026-12-22_OWNER_INSTRUCTION_9.md`는 #30을 5절 "#30 Merge 및 main 반영 확인"으로만 든다. #30은 2026-12-22 01:55:02Z에 저장소 소유자의 계정으로 merge되었다(agent도 같은 계정을 쓰므로 누가 눌렀는지는 이것으로 가릴 수 없다). orchestrator가 소유자에게 확인하고, 승인의 글이 있으면 그 원문을 `context/audits/`에 두어야 기록을 `YES`로, `status`를 `DONE`으로 바꿀 수 있다. 그 전까지 P1-004B는 `IN_REVIEW`이고 결정 7 (가)는 미충족이다.
+1. **P1-004B(#30)의 명시 승인: 기록함. 해석이 맞는지 소유자가 gate에서 확인한다.** 소유자의 글(2026-12-22T01:56:19Z, 세션): "아니 승인대기라고 해서 30을 승인 했더니 32가 컨플릭이 발생했어~! 뭐가 문제지?" #30은 그 1분 앞(01:55:02Z)에 소유자가 GitHub에서 직접 merge했다(agent가 merge하지 않았다). 이 글을 PR #30 본문의 "승인이 필요한 결정"에 대한 명시 승인으로 읽어 [2026-12-23_OWNER_APPROVALS_30_38.md](../audits/2026-12-23_OWNER_APPROVALS_30_38.md)에 옮겨 적고 P1-004B를 `DONE`으로 고쳤다. 해석이 틀리면 소유자가 바로잡는다. 그 전의 기록(2026-12-23 오전): 저장소 기록에서 찾지 못했다(2026-12-23에 찾은 곳: `context/audits/`의 소유자 지시 파일, PR #30의 본문, PR #30의 comment 0개). `2026-12-22_OWNER_INSTRUCTION_9.md`는 #30을 5절 "#30 Merge 및 main 반영 확인"으로만 든다. #30은 2026-12-22 01:55:02Z에 저장소 소유자의 계정으로 merge되었다(agent도 같은 계정을 쓰므로 누가 눌렀는지는 이것으로 가릴 수 없다). orchestrator가 소유자에게 확인하고, 승인의 글이 있으면 그 원문을 `context/audits/`에 두어야 기록을 `YES`로, `status`를 `DONE`으로 바꿀 수 있다. (이 문장들은 그 파일을 쓰기 전의 것이다.)
 2. **PRD 27행의 메모리 목표**(Mac mini M4 16 GB에서 Control Plane/DB/Web 합산 idle 4 GB 이하). 이 측정은 없다(위 표: process 하나의 한 시점 RSS, DB 없음). gate의 "memory 측정"이 이것까지 뜻하는지 정해 주어야 한다. 권고: P1 gate는 지금의 측정으로 받고, 합산 idle 측정은 Compose stack에서 하는 작은 backlog로 둔다.
 3. **두 번째 Mac에서의 Control Plane RSS 157.0·88.6 MiB**(실행 5·6). 첫 Mac의 3–6배다. 결함인지 보지 않았다. 조사할지 정해 주어야 한다. 권고: backlog(목표 4 GB에 비해 작다).
 4. **"실제 두 PC"의 연결 방식.** 두 실행 모두 SSH 역방향 터널로 두 번째 Mac의 loopback에 gateway를 붙였다. Worker의 outbound mTLS가 실제 LAN·NAT를 지나는 것은 보지 않았다. 이것으로 AT-004의 "NAT 뒤 연결"을 갈음할지 정해 주어야 한다. 권고: 갈음하지 않는다(AT-004는 PARTIAL 유지).
-5. **ADR의 상태 줄과 승인 기록의 어긋남.** 이 보고서는 ADR 파일을 바꾸지 않았다(승인의 기록은 소유자의 것이다). 상태 줄이 "제안"인데 다른 기록이 승인이라고 하는 것: ADR-009(PROJECT_STATUS 2026-12-19 "P1-000 DONE, ADR-009 승인"), ADR-021(P1-004D `delivery.approval` YES), ADR-024(P1-004B: 승인 기록도 찾지 못했다, 위 1), ADR-025(지시 9의 3절 "ADR-025에 따른 구현 및 설계 결정"), ADR-026(지시 9의 4절 "ADR-026의 승인 대상 1~10"), ADR-030(지시 9의 2절 "ADR-030 승인"), ADR-031(P1-001D `delivery.approval` YES, "38 승인"). ADR-023은 "제안, 독립 검토 대기"이고 P1-004E의 승인은 agent의 해석이다(위 표). ADR-018 결정 4–6은 "제안 (승인 필요)"이다. ADR-032는 main에 없다(PR #37). 선택지: (가) 소유자가 승인한 것을 확인해 상태 줄을 고치는 문서 PR을 승인한다, (나) 그대로 두고 승인의 근거를 각 task의 `delivery.approval`로만 둔다. 권고: (가). gate 보고서와 ADR이 서로 다른 말을 하지 않게 한다.
+5. **ADR의 상태 줄과 승인 기록의 어긋남.** 이 보고서는 ADR 파일을 바꾸지 않았다(승인의 기록은 소유자의 것이다). 상태 줄이 "제안"인데 다른 기록이 승인이라고 하는 것: ADR-009(PROJECT_STATUS 2026-12-19 "P1-000 DONE, ADR-009 승인"), ADR-021(P1-004D `delivery.approval` YES), ADR-024(P1-004B: #30의 승인, 위 1), ADR-025(지시 9의 3절 "ADR-025에 따른 구현 및 설계 결정"), ADR-026(지시 9의 4절 "ADR-026의 승인 대상 1~10"), ADR-030(지시 9의 2절 "ADR-030 승인"), ADR-031(P1-001D `delivery.approval` YES, "38 승인"). ADR-023은 "제안, 독립 검토 대기"이고 P1-004E의 승인은 agent의 해석이다(위 표). ADR-018 결정 4–6은 "제안 (승인 필요)"이다. ADR-032는 main에 없다(PR #37). 선택지: (가) 소유자가 승인한 것을 확인해 상태 줄을 고치는 문서 PR을 승인한다, (나) 그대로 두고 승인의 근거를 각 task의 `delivery.approval`로만 둔다. 권고: (가). gate 보고서와 ADR이 서로 다른 말을 하지 않게 한다.
 6. **OPS-004·OPS-006을 DONE으로 적은 것.** OPS-004의 독립 리뷰는 #27에서 열한 round 모두 통과하지 못했고, 11차의 medium을 OPS-006(#31)이 고쳐 두 reviewer가 `bf0eb0d`에서 PASS했다. #31의 본문이 "OPS-004는 이 PR이 main에 들어가야 DONE이 된다"고 적었고 그 조건대로 `DONE`으로 적었다. 이 읽기가 맞는지 확인해 주어야 한다.
 
 ## 한계와 미검증
@@ -202,7 +202,7 @@ P1 task는 아니지만 P1 동안 main에 들어간 운영 task: OPS-001–003(D
 
 ## gate 전에 남은 일 (작성 쪽이 할 수 있는 것)
 1. P1-001C: 승인과 merge 뒤 이 보고서에서 "P1-001C merge 뒤 갱신" HTML 주석이 달린 자리를 고친다. <!-- P1-001C merge 뒤 갱신 -->
-2. ADR-029 결정 7: (가)·(나)·(다)는 2026-12-23에 했다(`decision7/`). 남은 것은 P1-004B의 승인 확인(사람), (라)의 main 끝 실행과 CI(P1-001C merge 뒤). <!-- P1-001C merge 뒤 갱신 -->
+2. ADR-029 결정 7: (가)·(나)·(다)는 2026-12-23에 했다(`decision7/`). 남은 것은 (라)의 main 끝 실행과 CI(P1-001C merge 뒤)다. #30 승인의 해석은 사람이 정할 것 5-1. <!-- P1-001C merge 뒤 갱신 -->
 3. 결정 1–5의 답을 받아 이 보고서와 `docs/TRACEABILITY.csv`·`evals/CASES.json`(사람이 고른 것만)을 고친다.
 
 ## 기록끼리 어긋나는 것
