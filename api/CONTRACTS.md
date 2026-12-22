@@ -1,5 +1,5 @@
 # 계약
-세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 21개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 6개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md), 파일 목록은 P1-004E), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)(P1-001B, [ADR-013](../docs/adr/ADR-013.md))과 durable update(`ControlUpdate`: 갱신된 인증서)·재접속 replay·인증서 갱신·gateway pin의 알림(`GatewayPins`)(P1-001D, [ADR-031](../docs/adr/ADR-031.md), 제안)까지 구현했다. Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md))도 구현했다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
+세 계약은 P0-004에서 lint·compile·규칙 테스트를 통과하도록 구체화했다([ADR-007](../docs/adr/ADR-007.md)). 서버가 구현한 것은 REST operation 21개다: `auth` tag 5개(P1-005A, [ADR-010](../docs/adr/ADR-010.md); tenant 전환은 P1-005B), `tenants` 2개와 `projects` 3개(P1-005B, [ADR-012](../docs/adr/ADR-012.md)), `workers` 4개(P1-001A, [ADR-011](../docs/adr/ADR-011.md)), `config` 6개(P1-002, [ADR-014](../docs/adr/ADR-014.md); rollback은 P1-003C, [ADR-017](../docs/adr/ADR-017.md), 파일 목록은 P1-004E), `events` 1개(P1-004A, [ADR-019](../docs/adr/ADR-019.md)). 계약의 root 필드 `x-implemented-tags`가 구현된 tag를 나열한다. Worker stream은 `Connect`의 접속 유지 부분(Hello, Heartbeat, Ack)(P1-001B, [ADR-013](../docs/adr/ADR-013.md))과 durable update(`ControlUpdate`: 갱신된 인증서)·재접속 replay·인증서 갱신·gateway pin의 알림(`GatewayPins`)(P1-001D, [ADR-031](../docs/adr/ADR-031.md), 제안)까지 구현했다. Worker가 설정을 받는 service `WorkerConfig`의 RPC 셋(P1-003A, [ADR-015](../docs/adr/ADR-015.md))과 올리는 RPC 하나(P1-003B, [ADR-016](../docs/adr/ADR-016.md)), 이력과 rollback RPC 둘(P1-003C, [ADR-017](../docs/adr/ADR-017.md)), 변경을 기다리는 RPC 하나(P1-003E, [ADR-034](../docs/adr/ADR-034.md))를 서버가 제공한다. event는 Worker와 설정의 type 아홉을 낸다(아래 "Event stream"). 나머지 REST operation, stream의 Assign·Result·Cancel, 나머지 event type은 초안이다.
 
 | 계약 | 파일 | 버전 표지 |
 |---|---|---|
@@ -80,12 +80,13 @@ oasdiff는 아래 규칙보다 한 가지가 엄격하다: 응답 enum에 값을
 - 설정 저장소 없이 띄운 서버(`serve`에 `--config-dir`가 없음)에는 이 여섯 operation이 없다(404).
 - 아직 없는 것: revision의 내용을 REST로 내려받는 operation(Worker는 gateway로 받는다. 경로와 hash는 `listRevisionFiles`), 파일 하나만 되돌리기, 한 revision의 변경만 빼기. Worker가 올리거나 되돌린 revision인지는 REST 응답에 없다(감사 기록 `config.published`·`config.rolled_back`의 `worker:<id>`).
 
-## Worker의 설정 동기화 (ADR-015, ADR-016, ADR-017)
+## Worker의 설정 동기화 (ADR-015, ADR-016, ADR-017, ADR-034)
 gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`와 같은 client 인증서로 부르고, 호출마다 인증서를 다시 판정한다. Worker는 **주인의 권한으로** 읽는다: 주인의 개인 scope와 tenant 공용 scope. 쓰는 것은 **주인의 개인 scope에만** 한다(`PublishConfig`, `RollbackConfig`).
 
 | RPC | 요청 | 응답 |
 |---|---|---|
 | `ListConfig` | `scope` | Worker가 따르는 scope들(`scope_id`, `kind`), 각 scope의 head revision(없으면 비어 있다), revision에 서명한 public key들 |
+| `AwaitConfig` | `scope`, `seen`(따르는 scope마다 `scope_id`와 마지막으로 본 `revision_id` 한 쌍, revision이 없으면 빈 문자열) | head가 다르거나 scope가 빠지거나 더 있으면 즉시 `changed=true`. 같으면 최대 20초 기다린다. 그동안 차이가 확인되면 `true`, 시간 안에 확인되지 않으면 `false` |
 | `FetchConfig` (server stream) | `scope`, `scope_id`, `git_commit` | 그 revision 하나의 commit·tree·blob을 담은 Git pack. 256 KiB 조각으로 온다. 그 scope의 revision인 commit만 준다 |
 | `ReportConfig` | `scope`, `scope_id`, `applied_revision_id`, `status`(`applied`\|`failed`), `failed_revision_id`, `reason_code`, `drift_count`, `pending_count`, `conflict_count`, `unsynced_count`, `conflicts` | 없음 |
 | `PublishConfig` (client stream) | 첫 message의 `start`: `scope`, `scope_id`, `expected_parent_id`(첫 revision이면 비어 있다). 이어지는 message의 `bundle`: Git bundle(v2)의 조각 | 셋 중 하나: `revision`(게시된 revision, 서명 포함), `parent_mismatch`, `rejected`(`violations`: 규칙·경로·줄, 최대 50개) |
@@ -93,7 +94,8 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | `RollbackConfig` | `scope`, `scope_id`, `expected_parent_id`(Worker가 본 head. 비어 있을 수 없다), `target_seq`(되돌릴 revision의 순번, 1 이상) | 넷 중 하나: `revision`(새로 게시된 revision), `parent_mismatch`, `rejected`(`violations`), `nothing_to_restore` |
 
 - 모든 요청의 `scope`는 인증서의 tenant·Worker와 같아야 한다. 요청에 다른 Worker를 가리키는 필드는 없다: 상태는 인증서의 Worker 것으로 기록된다.
-- Worker는 stream이 붙어 있는 동안 15초마다(±20%) `ListConfig`를 부른다. 알림은 없다.
+- Worker는 stream이 붙어 있는 동안 15초마다(±20%) `ListConfig`로 확인한다. 그 사이 `AwaitConfig`로 알림을 받으면 바로 `ListConfig`로 다시 묻고 기존대로 서명·manifest·hash를 검증한다. 알림은 같은 Control Plane process에서만 오므로 주기적인 확인을 유지한다. 옛 Worker는 이 호출을 생략한다([ADR-034](../docs/adr/ADR-034.md)).
+- `AwaitConfig`도 인증서당 10초에 40번인 설정 호출 한도에 센다. 두 전송을 합쳐 인증서 하나에 한 번만 기다릴 수 있다. 두 번째 요청은 `ResourceExhausted`로 거절하고 첫 요청은 유지한다. `seen`에 같은 scope가 두 번 나오면 `InvalidArgument`다.
 - `failed_revision_id`와 `reason_code`는 `status`가 `failed`일 때만, 그리고 그때는 둘 다 있다. `reason_code`는 규칙의 이름이다(소문자·숫자·`_`·`.`, 64자까지). 경로와 내용은 넣지 않는다. `drift_count`는 0–100000.
 - `pending_count`(올리려고 기다리는 변경), `conflict_count`(충돌한 파일), `unsynced_count`(보류했거나 올릴 수 없는 파일)도 0–100000이다. `conflicts`는 충돌한 파일을 경로순으로 처음 50개까지: `path`(revision의 경로 규칙을 통과하는 것만)와 `base_sha256`·`mine_sha256`·`theirs_sha256`(SHA-256 hex 64자, 그쪽에 파일이 없으면 빈 문자열). 경로는 정렬되어 있고 한 번씩만 나와야 하며, `conflict_count`보다 많을 수 없고, 내 것과 서버 것이 같은 항목은 거부한다. **내용은 보내지 않는다.**
 - `PublishConfig`: bundle은 `uploadConfigBundle`이 받는 것과 같은 형식이고 **같은 검사**를 거친다(위 "설정 저장소"의 규칙 id). commit의 부모는 `expected_parent_id`인 revision의 commit이어야 하고, 그 revision이 지금 head여야 한다: 아니면 bundle을 읽지 않고 `parent_mismatch`를 답한다(Worker는 새 head를 받아 다시 만든다). 게시는 주인의 이름으로 기록되고(`createdBy`) 감사 기록에 Worker id가 붙는다. message 하나는 64 KiB까지(Worker는 32 KiB 조각으로 보낸다), bundle 전체는 16 MiB까지. 이미 게시된 commit을 다시 보내면 `parent_mismatch`다(그 commit이 head다). 거부의 `path`는 revision의 경로 규칙이 허락하는 길이(400 byte)까지 그대로 싣는다: Worker가 그 경로로 뺄 파일을 찾는다.
@@ -104,13 +106,13 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 
 | status | 뜻 | Worker가 할 일 |
 |---|---|---|
-| `Unimplemented` | 이 Control Plane에는 설정 저장소가 없다 | 드물게 다시 묻는다 |
+| `Unimplemented` | 설정 저장소가 없거나 옛 서버가 `AwaitConfig`를 지원하지 않는다 | 저장소가 없으면 드물게 다시 묻는다. `AwaitConfig`만 없으면 기존 주기로 `ListConfig`를 부른다 |
 | `Unauthenticated` | 인증서가 없거나 받아들여지지 않는다 | stream도 같은 이유로 끝난다. 멈춘다 |
 | `PermissionDenied` | `scope`가 인증서와 다르다. 또는 주인의 역할로는 설정을 읽지 못한다. `PublishConfig`·`RollbackConfig`: 주인의 개인 scope가 아니다(공용 scope는 주인이 owner·admin이어도) | 다음 주기에 다시. `PublishConfig`의 것은 Worker가 그 변경에 대한 거부(`publish.forbidden`)로 기억한다: 변경이 달라지거나 1시간이 지나야 다시 보낸다 |
 | `NotFound` | 그런 scope나 revision이 없다(주인이 볼 수 없는 것도 같다) | 다음 주기에 다시. `PublishConfig`의 것은 `PermissionDenied`와 같이 기억한다 |
 | `InvalidArgument` | id나 commit의 형식, 상태의 조합이 틀렸다. `PublishConfig`: `start`가 첫 message가 아니다, bundle이 16 MiB를 넘는다 | 다음 주기에 다시 |
 | `Aborted` | `PublishConfig`: bundle이 끝까지 오지 않았다 | 다음 주기에 다시 |
-| `ResourceExhausted` | 너무 자주 불렀다. 또는 이 Worker에게 보내는 pack이나 이 Worker가 올리는 bundle이 이미 있다. message가 64 KiB를 넘는다 | 다음 주기에 다시 |
+| `ResourceExhausted` | 너무 자주 불렀다. 같은 인증서로 대기·다운로드·게시(rollback 포함) 중 같은 종류의 요청이 겹쳤다. message가 64 KiB를 넘는다 | 다음 주기에 다시 |
 | `Unavailable` | gateway가 지금 읽거나 쓸 수 없다 | 다음 주기에 다시 |
 
 - REST `listWorkers`의 Worker마다 `config`(선택)가 붙는다: scope별로 `status`, `appliedRevisionId`·`appliedSeq`, 실패했으면 `failedRevisionId`·`reasonCode`, `driftCount`, `pendingCount`, `conflictCount`, `unsyncedCount`, 충돌이 있으면 `conflicts`(`path`, `baseSha256`, `mineSha256`, `theirsSha256`; 최대 50개), `reportedAt`. Worker가 보고한 것이고, 읽는 사람이 볼 수 있는 scope의 것만 있다(구성원 개인 scope의 충돌 경로는 본인만 본다). 설정 저장소가 없는 서버와 아직 보고하지 않은 Worker에는 이 필드가 없다. 세 count는 0.9.0에서 필수 필드로 더해졌다(응답 필드의 추가).
@@ -125,7 +127,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 
 - WSS는 서버에서 기본으로 꺼져 있다(404). `serve --gateway-wss`로 켠다. body·query·Origin 없이 위 subprotocol 하나를 제안한다. 서버가 101로 같은 값을 선택해야 한다. redirect를 따르지 않는다. 압축과 text message는 쓰지 않는다. WSS message 하나는 1 MiB 이하이며(넘으면 1009로 연결이 끝난다. 쓰는 library는 한도 다음 1 byte까지 넘긴 뒤 그다음 읽기에서 끊는다) 경계는 HTTP/2 frame이나 protobuf 경계와 무관하다. 안쪽은 client connection preface와 SETTINGS로 시작한다. TLS를 한 번 더 열지 않는다.
 - WSS upgrade 전에 Worker CA로 검증된 client 인증서가 필요하다(없으면 HTTP 401, 유효하지 않으면 TLS 실패). 이 단계에서 거부되면 RPC가 시작되지 않아 client에는 연결 실패로 보인다. RPC의 신원은 이 연결의 TLS peer에서만 얻는다. 서버 확인·발급 기록 확인·폐기·scope 판정은 아래와 같다.
-- 두 전송 모두 같은 `WorkerGateway.Connect`와 위 `WorkerConfig` 여섯 RPC를 쓴다. Worker가 보내는 protobuf 한 건은 64 KiB 이하이다. half-close는 HTTP/2 END_STREAM, 완료와 실패는 기존 gRPC status와 trailer로 표현한다. WSS가 끊기면 그 안의 모든 RPC도 끊긴다. 등록 REST는 바깥 HTTPS에서만 받는다. Worker의 등록 요청은 HTTP/1.1 한 번이다.
+- 두 전송 모두 같은 `WorkerGateway.Connect`와 위 `WorkerConfig` 일곱 RPC를 쓴다. Worker가 보내는 protobuf 한 건은 64 KiB 이하이다. half-close는 HTTP/2 END_STREAM, 완료와 실패는 기존 gRPC status와 trailer로 표현한다. WSS가 끊기면 그 안의 모든 RPC도 끊긴다. 등록 REST는 바깥 HTTPS에서만 받는다. Worker의 등록 요청은 HTTP/1.1 한 번이다.
 - 전송을 바꿔도 같은 Worker의 session epoch, update 순번, 갱신 key와 설정 호출 한도를 공유한다. 이전 epoch의 heartbeat와 update ACK·갱신은 기록되지 않는다. 별도 명령도 호출하는 설정 RPC는 각 호출의 인증서와 기존 설정 권한으로 판단한다.
 - `--transport auto`(기본)는 직접 gRPC부터 시작한다. Hello의 ACK 전에 `Unavailable` 또는 `DeadlineExceeded`이면 다음 한 번은 WSS다(무응답 30초 포함). WSS 종료 후에는 직접 gRPC부터 다시 시작한다. `config history`와 `config rollback`은 첫 읽기인 `ListConfig`에만 이 규칙을 적용한다. `grpc`와 `wss`는 선택한 전송만 쓴다.
 

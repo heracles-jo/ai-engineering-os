@@ -27,6 +27,7 @@ import (
 // *configrepo.Service implements it.
 type Config interface {
 	WorkerScopes(ctx context.Context, p configrepo.WorkerPeer) ([]configrepo.Scope, error)
+	WorkerAwait(ctx context.Context, p configrepo.WorkerPeer, seen map[tenant.ID]tenant.ID) (bool, error)
 	SigningKeys() map[string]ed25519.PublicKey
 	WorkerPack(ctx context.Context, p configrepo.WorkerPeer, scopeID tenant.ID, commit string) ([]byte, error)
 	ReportWorker(ctx context.Context, p configrepo.WorkerPeer, st configrepo.WorkerState) error
@@ -40,7 +41,9 @@ const (
 	packChunkBytes = 256 << 10
 	// A Worker asks about its configuration every few seconds. One that
 	// asks more often than configCalls times in configWindow is refused
-	// before the registry is asked about it.
+	// before the registry is asked about it. Count even immediate
+	// AwaitConfig answers. Five changes in ten seconds still fit with
+	// a wait, list, two fetches and two reports each.
 	configCalls  = 40
 	configWindow = 10 * time.Second
 	// A pack is held in memory from the moment it is made until the
@@ -76,6 +79,7 @@ type configServer struct {
 	// being made for.
 	fetching   map[string]bool
 	publishing map[string]bool
+	awaiting   map[string]bool
 	// packs is the room for packs in flight; made at the first use.
 	packs chan struct{}
 }
@@ -226,6 +230,49 @@ func (c *configServer) ListConfig(ctx context.Context, req *workerv1.ListConfigR
 		out.SigningKeys = append(out.SigningKeys, &workerv1.ConfigSigningKey{KeyId: id, PublicKey: keys[id]})
 	}
 	return out, nil
+}
+
+// AwaitConfig holds one call per certificate across both transports. A
+// second call cannot displace a Worker already waiting for a change.
+func (c *configServer) AwaitConfig(ctx context.Context, req *workerv1.AwaitConfigRequest) (*workerv1.AwaitConfigResponse, error) {
+	p, err := c.peer(ctx, req.GetScope())
+	if err != nil {
+		return nil, err
+	}
+	pin := Pin(peerCertificate(ctx))
+	c.mu.Lock()
+	if c.awaiting[pin] {
+		c.mu.Unlock()
+		return nil, status.Error(codes.ResourceExhausted, "this Worker is already waiting for configuration")
+	}
+	if c.awaiting == nil {
+		c.awaiting = make(map[string]bool)
+	}
+	c.awaiting[pin] = true
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		delete(c.awaiting, pin)
+		c.mu.Unlock()
+	}()
+
+	seen := make(map[tenant.ID]tenant.ID)
+	for _, h := range req.GetSeen() {
+		scope, okScope := parseID(h.GetScopeId(), false)
+		head, okHead := parseID(h.GetRevisionId(), true)
+		if !okScope || !okHead {
+			return nil, status.Error(codes.InvalidArgument, "scope_id and revision_id are UUIDs")
+		}
+		if _, duplicate := seen[scope]; duplicate {
+			return nil, status.Error(codes.InvalidArgument, "seen repeats a scope")
+		}
+		seen[scope] = head
+	}
+	changed, err := c.config.WorkerAwait(ctx, p, seen)
+	if err != nil {
+		return nil, c.fail(ctx, p, tenant.ID{}, "await configuration", err)
+	}
+	return &workerv1.AwaitConfigResponse{Changed: changed}, nil
 }
 
 func (c *configServer) FetchConfig(req *workerv1.FetchConfigRequest, stream grpc.ServerStreamingServer[workerv1.FetchConfigResponse]) error {
