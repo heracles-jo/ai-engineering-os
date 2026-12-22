@@ -1,0 +1,7 @@
+$ (retry) worker-probe run, same state, Connect filter
+start Mac2 epoch 1797929351.727
+stream
+{"time":"2026-12-22T17:49:11.797175+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29cea-5fab-7001-9a65-fea027aad5ab","server":"127.0.0.1:18443","code":"Unauthenticated"}
+Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+exit=1
+end Mac2 epoch 1797929351.820

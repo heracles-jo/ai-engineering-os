@@ -1,0 +1,11 @@
+$ grep -Fx "from A" theme.txt (A)
+from A
+exit=0
+$ grep -Fx "from B" theme.txt (A)
+from B
+exit=0
+$ worker config history (A)
+Revisions of the owner's own configuration, newest first:
+     3  2026-12-22T08:46:27Z  (this PC follows it)
+     2  2026-12-22T08:45:37Z
+     1  2026-12-22T08:44:02Z

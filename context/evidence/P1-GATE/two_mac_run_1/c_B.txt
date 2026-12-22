@@ -1,0 +1,11 @@
+$ grep -Fx allowed safe.txt && test ! -e auth.json && test ! -e sample.toml && echo OK (B)
+allowed
+OK
+exit=0
+$ ls -A sync/personal (B)
+.aeos-dir
+safe.txt
+theme.txt
+$ worker config status (B)
+Configuration, personal scope: revision 4 (2 files)
+exit=0
