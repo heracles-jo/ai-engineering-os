@@ -318,6 +318,11 @@ func newConfigCmd() *cobra.Command {
 	return cmd
 }
 
+// serveWith is what serve's command runs with the options it read. Tests
+// put their own here, to see those options without a database; nothing
+// else writes it.
+var serveWith = serve
+
 func formatDays(d time.Duration) string {
 	return fmt.Sprintf("%d days", int(d.Hours()/24))
 }
@@ -333,7 +338,7 @@ func newServeCmd() *cobra.Command {
 			if o.caDir != "" {
 				o.caDir = dirlock.Dir(o.caDir)
 			}
-			return serve(cmd.Context(), o)
+			return serveWith(cmd.Context(), o)
 		},
 	}
 	addr, publicOrigin, caDir := &o.addr, &o.publicOrigin, &o.caDir

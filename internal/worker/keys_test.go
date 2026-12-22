@@ -495,6 +495,29 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 				t.Errorf("%s: %q, %v", name, storage, ids)
 			}
 		}
+		// The fifth review's B-M6: a record the Worker reads is read as the
+		// Worker reads it. A name given again in another case as null
+		// leaves the Worker's value as it was, and the replacement's too.
+		valid := `{"version":1,"server":"127.0.0.1:1","tenantId":"0a5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b","workerId":"0b5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b","name":"w",` +
+			`"keyStorage":"os","keyId":"` + key + `","pendingKeyId":"` + other + `","retiredKeyId":"` + strings.Repeat("c", 32) + `","staleKeyIds":["` + strings.Repeat("d", 32) + `"],` +
+			`"KeyStorage":null,"KeyId":null,"PendingKeyId":null,"RetiredKeyId":null,"StaleKeyIds":null}`
+		if _, err := decodeState([]byte(valid)); err != nil {
+			t.Fatalf("the Worker does not read the record: %v", err)
+		}
+		// A list given again as null is no list, for the Worker as for
+		// encoding/json: the stale key is not the Worker's either.
+		if storage, ids := replacedKeys([]byte(valid), true); storage != StorageOS || !slices.Equal(ids, []string{key, other, strings.Repeat("c", 32)}) {
+			t.Errorf("names again as null: %q, %v", storage, ids)
+		}
+		// A record the Worker reads may name a key in use by what is no key
+		// id (the Worker then cannot find it); that is no key to remove.
+		path := strings.Replace(valid, `"keyId":"`+key+`"`, `"keyId":"../`+key+`"`, 1)
+		if _, err := decodeState([]byte(path)); err != nil {
+			t.Fatalf("the Worker does not read the record: %v", err)
+		}
+		if storage, ids := replacedKeys([]byte(path), true); storage != StorageOS || !slices.Equal(ids, []string{other, strings.Repeat("c", 32)}) {
+			t.Errorf("a key id in use that is a path: %q, %v", storage, ids)
+		}
 		// The third review's A-N8 and B-M6: a damaged key in use does not
 		// keep the keys of a renewal; an unknown store keeps all.
 		third, fourth := strings.Repeat("c", 32), strings.Repeat("d", 32)

@@ -1,0 +1,54 @@
+## K2 a replacement reads every record field by field, as the fifth round did: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.54s)
+        keys_test.go:510: names again as null: "", []
+        keys_test.go:519: a key id in use that is a path: "", []
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (0.98s)
+    worker_test.go:595: file, keyStorage and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: file, keyId and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: os, keyStorage and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: os, keyId and null: the old key is still kept: true, its certificate: true
+
+## K3 a readable record's key names are not checked for the form of a key id: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.38s)
+        keys_test.go:519: a key id in use that is a path: "os", [../aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb cccccccccccccccccccccccccccccccc]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.068s
+FAIL
+
+## A4 an answer to an update acknowledgement is progress: KILLED
+--- FAIL: TestAnAnswerToAnAcknowledgementIsNoProgress (10.05s)
+    review4_test.go:64: timed out waiting for the wait to be said
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.760s
+FAIL
+
+## S1 an update of the seq kept already is kept again: KILLED
+--- FAIL: TestKeepIsOnce (0.07s)
+    renewal_test.go:698: true <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.765s
+FAIL
+
+## T1 a rotation checks the time it was asked at, not the time it got the lock: KILLED
+--- FAIL: TestARotationThatWaitedChecksTheTimeItGotTheLock (0.52s)
+    identity_test.go:493: a certificate that expired while the rotation waited was put in place
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	1.196s
+FAIL
+
+## C1 serve takes the CA directory as given: KILLED
+--- FAIL: TestEveryCommandTakesTheCADirectoryAsSpelled (0.14s)
+        spelling_test.go:74: serve by "c/alias/.." takes "c/alias/.."
+        spelling_test.go:74: serve by "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheCADirectoryAsSpelleda_link_and_..576052671/001/c/alias/.." takes "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheCADirectoryAsSpelleda_link_and_..576052671/001/c/alias/.."
+        spelling_test.go:74: serve by "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheCADirectoryAsSpelleda_trailing_separato3375061303/001/c/" takes "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheCADirectoryAsSpelleda_trailing_separato3375061303/001/c/"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.913s
+FAIL
+
+## W0 a test that panics: OTHER
+--- FAIL: TestAnAnswerToNothingSentIsNoProgress (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+panic({0x1013032c8?, 0x101433e70?})
+	/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/p1-001d-mut6-efub9xp0/internal/worker/review4_test.go:46 +0x38
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.833s
+FAIL

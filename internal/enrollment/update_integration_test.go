@@ -226,6 +226,44 @@ func TestRenewal(t *testing.T) {
 	}
 }
 
+// The fifth review's coverage note (B, section 6): TestRenewal acknowledges
+// the update before the renewed certificate opens a stream, so it does not
+// show that the activation itself removes an update the Worker never
+// acknowledged. Here the Worker keeps the renewal and opens a stream with
+// it without having said so.
+func TestActivationRemovesTheUpdateItDelivers(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	laptop := f.enroll(alice, "laptop")
+	peer := f.peer(laptop)
+	epoch := f.open(peer)
+	f.age(sha256Of(laptop.cert.Raw), 5)
+	next := newKey(t)
+	got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, next, nil)})
+	if got.Renewal != RenewalIssued || len(got.Updates) != 1 {
+		t.Fatalf("a request in the window: %+v", got)
+	}
+	renewed := renewedWith(t, laptop, got.Updates[0], next)
+	waiting := func() (n int) {
+		f.asOwner([]string{"worker_control_updates"}, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM worker_control_updates WHERE tenant_id = $1 AND worker_id = $2`,
+				laptop.TenantID, laptop.ID).Scan(&n)
+		})
+		return n
+	}
+	if n := waiting(); n != 1 {
+		t.Fatalf("%d updates wait before the switch, want 1", n)
+	}
+
+	newPeer := f.peer(renewed)
+	if !f.activate(newPeer, f.open(newPeer)) {
+		t.Fatal("the first stream of the renewed certificate retired nothing")
+	}
+	if n := waiting(); n != 0 {
+		t.Errorf("%d updates wait after the renewed certificate opened a stream, unacknowledged; want 0", n)
+	}
+}
+
 // A renewal that the Worker was given and did not use (its key is gone,
 // or the certificate did not do for it) is not given again: the Worker
 // asks with a new key, and that renewal replaces the first.

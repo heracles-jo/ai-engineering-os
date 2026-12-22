@@ -96,6 +96,9 @@ func TestEveryCommandTakesTheStateDirectoryAsSpelled(t *testing.T) {
 		{"config add", []string{"config", "add", "x"}, noOwnScope},
 		{"config resolve", []string{"config", "resolve", "x", "--mine"}, noOwnScope},
 		{"config diff", []string{"config", "diff", "x"}, noOwnScope},
+		// The fifth review's B-L17: d has no configuration record; e's
+		// cannot be parsed.
+		{"config status", []string{"config", "status"}, func(_ spelledTree, _ string, err error) bool { return err == nil }},
 		{"config history", []string{"config", "history"}, keyMissing},
 		{"config rollback", []string{"config", "rollback", "--to", "1"}, keyMissing},
 	}

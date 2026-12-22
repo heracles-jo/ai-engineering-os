@@ -64,8 +64,15 @@ func TestEveryCommandTakesTheCADirectoryAsSpelled(t *testing.T) {
 			if err != nil || next == nil {
 				t.Fatalf("c holds no prepared certificate: %v", err)
 			}
-			// serve decides the directory as its command does, and reads c.
-			o := serveOptions{caDir: dirlock.Dir(spelled), gatewayAddr: "127.0.0.1:0"}
+			// serve decides the directory at its command, and reads c (the
+			// fifth review's B-L17: through the command, not beside it).
+			o := servedWith(t, "--ca-dir", spelled, "--gateway-addr", "127.0.0.1:0")
+			// It serves with the directory as dirlock.Dir decides it: the
+			// CA files it reads beside the gateway's (LoadAuthority, which
+			// also looks at the directory itself) are c's too.
+			if o.caDir != filepath.Clean(spelled) {
+				t.Fatalf("serve by %q takes %q", spelled, o.caDir)
+			}
 			if id, pin, nextPin, err := o.gatewayIdentity(time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
 				t.Fatalf("serve by %q: %q %q %v", spelled, pin, nextPin, err)
 			}
@@ -154,4 +161,18 @@ func TestServeWaitsForTheCertificateCommands(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("serve did not read once the lock was free")
 	}
+}
+
+// servedWith runs serve's command with args and returns the options it
+// would serve with; nothing is served.
+func servedWith(t *testing.T, args ...string) serveOptions {
+	t.Helper()
+	var got serveOptions
+	saved := serveWith
+	serveWith = func(_ context.Context, o serveOptions) error { got = o; return nil }
+	t.Cleanup(func() { serveWith = saved })
+	if out, err := run(t, append([]string{"serve"}, args...)...); err != nil {
+		t.Fatalf("serve %v: %v\n%s", args, err, out)
+	}
+	return got
 }

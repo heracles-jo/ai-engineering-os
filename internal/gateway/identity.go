@@ -103,7 +103,7 @@ func InitIdentity(dir string, now time.Time) (*Identity, error) {
 // hand. The old certificate need not be valid any more. prepared says
 // which it was.
 func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err error) {
-	unlock, err := lockIdentities(dir)
+	unlock, now, err := lockIdentitiesAt(dir, now)
 	if err != nil {
 		return nil, false, err
 	}
@@ -182,13 +182,27 @@ func lockIdentities(dir string) (func(), error) {
 	return unlock, nil
 }
 
+// lockIdentitiesAt is lockIdentities for an operation asked at now: it
+// returns now moved on by the time the lock took, so that what is checked
+// for validity is checked at the time the operation runs (the fifth
+// review's B-L18). A caller that gives a fixed time, as tests do, gets
+// that time and the wait.
+func lockIdentitiesAt(dir string, now time.Time) (func(), time.Time, error) {
+	start := time.Now()
+	unlock, err := lockIdentities(dir)
+	if err != nil {
+		return nil, now, err
+	}
+	return unlock, now.Add(time.Since(start)), nil
+}
+
 // LoadIdentities reads the certificate the gateway made for itself and the
 // one prepared to replace it, as LoadIdentity and LoadNextIdentity do, at
 // one moment: under the lock prepare and rotate hold, so that a rotation
 // that runs meanwhile is not read half (the fourth review's B-M16). next is
 // nil when none is prepared.
 func LoadIdentities(dir string, now time.Time) (current, next *Identity, err error) {
-	unlock, err := lockIdentities(dir)
+	unlock, now, err := lockIdentitiesAt(dir, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -225,7 +239,7 @@ var ErrNextExists = errors.New("gateway: a certificate is prepared already; rota
 // RotateIdentity puts it in its place. A server started meanwhile tells
 // its pin to every Worker that pins the gateway (ADR-031).
 func PrepareIdentity(dir string, now time.Time) (*Identity, error) {
-	unlock, err := lockIdentities(dir)
+	unlock, now, err := lockIdentitiesAt(dir, now)
 	if err != nil {
 		return nil, err
 	}

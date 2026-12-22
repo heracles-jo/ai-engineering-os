@@ -463,3 +463,36 @@ func TestTheCertificateCommandsTakeTheLock(t *testing.T) {
 		t.Errorf("a server that starts: %v", err)
 	}
 }
+
+// B-L18 of the fifth review: a rotation that waited for the lock checks the
+// prepared certificate at the time it got the lock, not at the time it was
+// asked: one that expired meanwhile is refused, and the certificate in use
+// stays.
+func TestARotationThatWaitedChecksTheTimeItGotTheLock(t *testing.T) {
+	dir := caDir(t)
+	current, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := PrepareIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Asked 100ms before the prepared certificate expires; the lock is
+	// free 500ms later.
+	asked := prepared.NotAfter().Add(-100 * time.Millisecond)
+	rotated := make(chan error, 1)
+	go func() { _, _, err := RotateIdentity(dir, asked); rotated <- err }()
+	time.Sleep(500 * time.Millisecond)
+	unlock()
+	if err := <-rotated; err == nil {
+		t.Fatal("a certificate that expired while the rotation waited was put in place")
+	}
+	if got, err := LoadIdentity(dir, testNow); err != nil || got.Pin() != current.Pin() {
+		t.Fatalf("the certificate in use changed: %v", err)
+	}
+}
