@@ -531,6 +531,16 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		if _, err := decodeState([]byte(valid)); err != nil {
 			t.Fatalf("the Worker does not read the record: %v", err)
 		}
+		// A record the Worker reads with stale keys: those go too (the
+		// sixth review's Claude L2: every record above had none).
+		stale := `{"version":1,"server":"127.0.0.1:1","tenantId":"0a5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b","workerId":"0b5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b","name":"w",` +
+			`"keyStorage":"os","keyId":"` + key + `","staleKeyIds":["` + strings.Repeat("d", 32) + `","` + strings.Repeat("e", 32) + `"]}`
+		if st, err := decodeState([]byte(stale)); err != nil || len(st.StaleKeyIDs) != 2 {
+			t.Fatalf("the Worker does not read the record with stale keys: %+v, %v", st, err)
+		}
+		if storage, ids := replacedKeys([]byte(stale), true); storage != StorageOS || !slices.Equal(ids, []string{key, strings.Repeat("d", 32), strings.Repeat("e", 32)}) {
+			t.Errorf("a readable record with stale keys: %q, %v", storage, ids)
+		}
 		// A list given again as null is no list, for the Worker as for
 		// encoding/json: the stale key is not the Worker's either.
 		if storage, ids := replacedKeys([]byte(valid), true); storage != StorageOS || !slices.Equal(ids, []string{key, other, strings.Repeat("c", 32)}) {
