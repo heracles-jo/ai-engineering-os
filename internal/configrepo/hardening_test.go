@@ -774,6 +774,13 @@ func mustStaged(t *testing.T, s *Store, commit string) Staged {
 func TestStagingIsBounded(t *testing.T) {
 	s := newStore(t)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	// The store counts the time to the next sweep from when it was opened,
+	// and newStore opened it by the machine's clock. This test runs by its
+	// own: without this, it failed from the moment the machine's clock came
+	// within sweepEvery of the "two days on" below (2026-12-22 08:50 UTC).
+	s.mu.Lock()
+	s.lastSweep = at
+	s.mu.Unlock()
 	ctx := context.Background()
 	var commits []string
 	for i := range maxStaged + 3 {
