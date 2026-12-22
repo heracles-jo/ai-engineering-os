@@ -1,0 +1,11 @@
+=== RUN   TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening
+    relative_test.go:246: the folded directory holds: keys repos scanner staging
+--- FAIL: TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening (0.21s)
+=== RUN   TestTheStoreTellsAnUnreadablePathFromAnotherDirectory
+    relative_test.go:292: "link/../file/store": configrepo: the store's directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path
+--- FAIL: TestTheStoreTellsAnUnreadablePathFromAnotherDirectory (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.775s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening|TestTheStoreTellsAnUnreadablePathFromAnotherDirectory' ./internal/configrepo/ ; state: absRoot with round four's logic (commit d517031: a failed first stat returns the root as given; a failed second or third stat is errOtherReading) plus only the test seam statRoot in place of the first os.Stat, so that the test can make the directory appear at that moment; the round-five tests; real gitleaks on PATH. Review 4 M6: the folded store gained repos, scanner and staging. Review 4 L7: an unreadable folded path was told as "a link is on the way")

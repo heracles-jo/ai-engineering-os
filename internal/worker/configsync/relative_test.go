@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -307,8 +308,8 @@ func TestARelativeStateDirectoryMustBeOneDirectory(t *testing.T) {
 	}
 	t.Run("a link in the path", func(t *testing.T) {
 		// From base, the physical directory (review L4: main's ReadStatus
-		// read base/real/state here, and main's commands locked it and
-		// read base/state).
+		// and main's commands joined the text, which folds "alias/..", and
+		// read and locked base/state, the folded one).
 		t.Chdir(base)
 		refused(t, "alias/../state")
 	})
@@ -350,4 +351,54 @@ func TestARelativeStateDirectoryMustBeOneDirectory(t *testing.T) {
 		folded.unchanged(foldedWas)
 		read.unchanged(readWas)
 	})
+}
+
+// A second or third reading that cannot be made at all (the folded or the
+// cleaned text runs through a file, here) is told apart from one that
+// names another directory: the refusal says the directory could not be
+// read that way and carries the cause, not a path (round four's review,
+// L7). The commands pass the refusal on.
+func TestARelativeStateDirectoryThatCannotBeReadTheOtherWay(t *testing.T) {
+	base := t.TempDir()
+	real := filepath.Join(base, "real")
+	for _, dir := range []string{filepath.Join(real, "child"), filepath.Join(real, "file", "state"), filepath.Join(base, "zzz"), filepath.Join(base, "file2", "state")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(real, "child"), filepath.Join(base, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(base, "zzz"), filepath.Join(real, "link2")); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{filepath.Join(base, "file"), filepath.Join(real, "file2")} {
+		if err := os.WriteFile(f, []byte("not a directory\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sep := string(filepath.Separator)
+	for _, c := range []struct{ wd, rel string }{
+		// As written: base/real/file/state. Folded: base/file/state, and
+		// base/file is a file.
+		{base, "link" + sep + ".." + sep + "file" + sep + "state"},
+		// As written and folded: base/file2/state. Cleaned: "../file2/state"
+		// from base/real/child, and base/real/file2 is a file.
+		{filepath.Join(base, "link"), ".." + sep + "link2" + sep + ".." + sep + "file2" + sep + "state"},
+	} {
+		t.Chdir(c.wd)
+		_, err := absStateDir(c.rel)
+		if err == nil || errors.Is(err, errOtherReading) || errors.Is(err, errNoStateDir) || !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("%q: %v", c.rel, err)
+		}
+		if strings.Contains(err.Error(), base) || strings.Contains(err.Error(), c.rel) {
+			t.Fatalf("%q: the refusal names a path: %v", c.rel, err)
+		}
+		if st, err := ReadStatus(c.rel); err == nil || !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("status %q: %+v, %v", c.rel, st, err)
+		}
+		if _, err := Add(context.Background(), c.rel, nil, true); err == nil || !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("add %q: %v", c.rel, err)
+		}
+	}
 }

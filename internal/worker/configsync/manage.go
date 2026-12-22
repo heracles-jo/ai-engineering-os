@@ -70,7 +70,10 @@ var errNoStateDir = errors.New("configsync: nothing is at the state directory")
 // a linked directory with nothing at the link's real parent, "missing/../
 // state") is errNoStateDir: joining the text would fold it and name a
 // directory the path as written does not reach. Any other failure to read
-// the path is told as it is.
+// the path as written is told as it is; a failure to read it the other
+// ways is told as that (unreadable), apart from a directory that differs.
+// Every answer but the absolute path is final: no caller goes on with a
+// directory that was not compared.
 func absStateDir(dir string) (string, error) {
 	if filepath.IsAbs(dir) {
 		return dir, nil
@@ -86,13 +89,33 @@ func absStateDir(dir string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("configsync: the state directory: %w", err)
 	}
-	if folded, err := os.Stat(abs); err != nil || !os.SameFile(given, folded) {
+	folded, err := os.Stat(abs)
+	if err != nil {
+		return "", unreadable("as its text folds", err)
+	}
+	if !os.SameFile(given, folded) {
 		return "", errOtherReading
 	}
-	if cleaned, err := os.Stat(filepath.Clean(dir)); err != nil || !os.SameFile(given, cleaned) {
+	cleaned, err := os.Stat(filepath.Clean(dir))
+	if err != nil {
+		return "", unreadable("as its text is cleaned", err)
+	}
+	if !os.SameFile(given, cleaned) {
 		return "", errOtherReading
 	}
 	return abs, nil
+}
+
+// unreadable says the state directory could not be read the given way,
+// with what the system said and not the path it said it of: the path is
+// the folded or cleaned form of the person's own text, and the refusal
+// names the way instead.
+func unreadable(how string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("configsync: the state directory could not be read %s: %w", how, err)
 }
 
 // openDesk takes the lock and opens the owner's own scope. A Worker that
