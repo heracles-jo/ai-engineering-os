@@ -1,0 +1,9 @@
+race — tree 19a4a1d(깨끗한 detached worktree), 결과는 README "명령과 결과 (7차)".
+
+== race.txt ==
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    68.997s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 214.048s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   13.258s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   36.875s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 5.531s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    4.203s

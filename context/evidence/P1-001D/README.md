@@ -48,6 +48,24 @@ Codex가 FAIL이고 CI가 실패했으므로 7차에서 고쳤다. id 앞의 A·
 | `make check`가 `internal/configrepo`의 `TestStagingIsBounded`(`hardening_test.go:809`)에서 실패한다. `28d2295`와 `origin/main`(`6da7b0a`)의 사본에서도 같다 | **이 task가 바꾸지 않은 test의 날짜 폭탄이다**: test는 고정 시계 `2026-12-20 09:00 UTC`에서 48시간 뒤(2026-12-22 09:00 UTC)의 sweep을 기대하는데, store의 `lastSweep`은 `New`가 실제 시각으로 잡는다(`store.go:171`). 실제 시각이 2026-12-22 09:00 UTC를 넘은 뒤로는 `now - lastSweep`이 음수여서 sweep이 돌지 않는다. 고치지 않았다(다른 task의 code, 이 task의 수용 기준 밖): coordinator에게 보고한다. main의 CI도 지금부터 이것으로 실패한다 |
 | package 전체를 부하에서 돌릴 때 `TestRunPublishesWhatWasChanged`·`TestRunFollowsAgainAfterReconnecting`(`internal/worker`의 설정 동기화)도 실패했다(stress-7의 pkg-stress) | 이 task가 바꾼 길이 아니고 CI에서 실패한 적이 없다. 고치지 않고 "열린 것"에 적었다 |
 
+## 명령과 결과 (7차)
+
+돌린 tree는 `19a4a1d`(scratch의 깨끗한 detached worktree, `git fetch origin` 뒤). 다른 worktree의 test가 같이 돌던 host였다(load 16–20). 그 앞의 `f3f458e` 실행은 gateway의 race를 잡았다(위 "스스로 찾은 것", [race-7-f3f458e.txt](race-7-f3f458e.txt), [make-check-7-f3f458e.txt](make-check-7-f3f458e.txt), [make-test-integration-7-f3f458e.txt](make-test-integration-7-f3f458e.txt)).
+
+| 명령 | exit | 출력 | 결과 |
+|---|---|---|---|
+| `mise exec -- make check` | **2** | [make-check-7.txt](make-check-7.txt) | `ok` 21줄. **실패는 `internal/configrepo`의 `TestStagingIsBounded` 하나**: 이 task가 바꾸지 않은 test의 날짜 폭탄(위). `28d2295`와 `origin/main` `6da7b0a`의 사본에서도 실패한다 |
+| `mise exec -- go test -count=1 -race ./internal/worker/... ./internal/gateway/ ./cmd/controlplane/ ./cmd/worker/ ./internal/enrollment/` | 0 | [race-7.txt](race-7.txt) | 여섯 package ok, DATA RACE 없음 |
+| `mise exec -- make contract-breaking` | 0 | [contract-breaking-7.txt](contract-breaking-7.txt) | `buf breaking` 통과(proto는 주석만 바뀌었다) |
+| `GOOS=windows mise exec -- go vet ./internal/worker ./internal/dirlock ./internal/gateway ./cmd/...`, 같은 것을 `GOOS=linux` | 0, 0 | — (출력 없음) | build 확인만 |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-001d-7 mise exec -- make test-integration` | **2** | [test-integration-7.txt](test-integration-7.txt) | PostgreSQL 18.7, `ok` 22줄. **실패는 같은 `TestStagingIsBounded` 하나**. 끝난 뒤 `aeos.owner=p1-001d-7` container 0개 |
+| `mise exec -- make docs-check` | 0 | [docs-check-7.txt](docs-check-7.txt) | 66 tests OK |
+| `git diff --check a50a524...HEAD` | 0 | — | 공백 오류 없음 |
+| `python3 context/evidence/P1-001D/mutations7.py unit`, `... unit L1,L2`, `AEOS_TEST_OWNER=p1-001d-7 ... integ` | 0, 0, 0 | [mutations7-unit.txt](mutations7-unit.txt), [mutations7-unit-L1-L2.txt](mutations7-unit-L1-L2.txt), [mutations7-integ.txt](mutations7-integ.txt) | R1·R2·B1·Q4·E1·T2·D1·L1·L2·P1 검출, 대조 W0 OTHER. 변형 D1은 `28d2295`의 test에서 살아남았다(사본, exit 0) |
+| 부하 반복(M17 원인과 고친 뒤) | — | [m17-cause-7.txt](m17-cause-7.txt), [stress-7.txt](stress-7.txt) | 위 "결함마다의 처리 (6차 리뷰)"의 M17 |
+
+**완료로 적지 않는다**: `make check`와 `make test-integration`이 날짜 폭탄 하나로 0이 아니다. 이 task의 test는 모두 통과했지만, 검증 실패 상태이므로 그 test가 고쳐지기 전에는 CI도 실패한다.
+
 ## 5차 독립 리뷰 (58642c3)
 
 | reviewer | 도구·model | 본 범위 | 판정 | 보고 |
