@@ -1,0 +1,7 @@
+## P1 the gateway announces the pins twice: KILLED
+--- FAIL: TestUpdatesReplayOverTheStream (1.15s)
+    renewal_integration_test.go:641: the first stream, after the quiet spell: pins [current:"sha256:56c1a61fb81dcefc85af70cd567e50d24e9311eeb380f565ed9a8101bfb8a45f" next:"sha256:fa15bd8a65f5ed9a40c16fdc12f4e02e78a60827aba2605d7ec163d3e1e22f8e" current:"sha256:56c1a61fb81dcefc85af70cd567e50d24e9311eeb380f565ed9a8101bfb8a45f" next:"sha256:fa15bd8a65f5ed9a40c16fdc12f4e02e78a60827aba2605d7ec163d3e1e22f8e"], want sha256:56c1a61fb81dcefc85af70cd567e50d24e9311eeb380f565ed9a8101bfb8a45f sha256:fa15bd8a65f5ed9a40c16fdc12f4e02e78a60827aba2605d7ec163d3e1e22f8e
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	1.915s
+FAIL
+
