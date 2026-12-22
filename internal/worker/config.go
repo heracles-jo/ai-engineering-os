@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -97,8 +98,14 @@ func (c configSource) Await(ctx context.Context, seen map[string]string) (bool, 
 		req.Seen = append(req.Seen, &workerv1.ConfigSeenHead{ScopeId: id, RevisionId: seen[id]})
 	}
 	res, err := c.client.AwaitConfig(ctx, req)
-	if status.Code(err) == codes.Unimplemented {
+	switch status.Code(err) {
+	case codes.Unimplemented:
 		return false, configsync.ErrNoAwait
+	case codes.ResourceExhausted:
+		// One wait of this certificate is still held (the one this
+		// replaces may not have ended at the gateway yet), or the Worker
+		// asks too often.
+		return false, fmt.Errorf("%w: %w", configsync.ErrAwaitRefused, err)
 	}
 	if err != nil {
 		return false, err

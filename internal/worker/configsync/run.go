@@ -11,7 +11,6 @@ import (
 	"maps"
 	"math/rand/v2"
 	"os"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -21,9 +20,11 @@ import (
 
 // timing is how Run paces its looks (ADR-034).
 type timing struct {
-	// quiet is how long the glances must find the directories unchanged
-	// before the look that confirms a change, and the least time between
-	// a look and one for a change of the directories.
+	// quiet is how long the changes of the owner's own scope must have
+	// been what they are before they are published (Syncer.confirmAge),
+	// how long the glances must find that scope unchanged before the look
+	// that confirms them, and the least time between a look and one for a
+	// change of the directories.
 	quiet time.Duration
 	// glance is the least time between two glances. Each waits glanceCost
 	// times what the one before took, and never more than the interval:
@@ -31,17 +32,37 @@ type timing struct {
 	glance time.Duration
 	// hint is the least time between two looks for what an Awaiter said:
 	// one that says "changed" at every call does not make the Worker ask
-	// for the heads without pause.
+	// for the heads without pause. It is also how soon a wait the Control
+	// Plane refused for the moment is asked for again.
 	hint time.Duration
 	// shortWait: an Awaiter that says "not changed" sooner than this is
 	// taken as one that failed, and is not asked again before the
 	// interval.
 	shortWait time.Duration
+	// deferMost bounds how long saves that go on in the owner's own
+	// scope put off the look that confirms its changes: a look comes at
+	// least every deferMost quiet times. Putting it off is an economy,
+	// not the rule that keeps a half written file from being published
+	// (that is Syncer.settled, at every look): a few quiet times keep a
+	// directory that some program writes to all the time from being read
+	// in full at every quiet time, and keep a save that ended among such
+	// writes within seconds of being published, not an interval.
+	deferMost int
 }
 
-const glanceCost = 20
+const (
+	glanceCost = 20
+	// awaitRetries is how many waits in a row the Control Plane may
+	// refuse for the moment (one of a certificate is still held, or it is
+	// asked too often) before the next is asked for at the interval.
+	awaitRetries = 3
+	// offFactor: a Control Plane that does not wait is asked again this
+	// many intervals later, so that a Worker that runs on across an
+	// upgrade of the Control Plane comes to use the wait.
+	offFactor = 20
+)
 
-var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second}
+var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second, deferMost: 3}
 
 // Run looks at the heads now and then until ctx ends. A look is Once; one
 // that fails is logged and a later one tries again.
@@ -53,10 +74,16 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 //     configuration store), counted from the end of the look before;
 //   - when a glance found the directories changed, at once, but not
 //     sooner than the quiet time after the look before;
-//   - when the look before left changes to be confirmed (Once publishes
-//     only what two looks in a row found), once the glances found nothing
-//     new for the quiet time: saves that go on put it off;
+//   - when the look before left changes to be confirmed, once they are old
+//     enough and the glances found nothing new in the owner's own scope
+//     for the quiet time; saves that go on there put it off, but for no
+//     more than deferMost (3) quiet times after the look before;
 //   - when the Awaiter says a head moved, at most once in the hint time.
+//
+// Whatever the look is for, Once publishes only changes that the look
+// before found too and that are at least the quiet time old: a look for
+// a hint applies a new revision at once and leaves a change of this PC
+// to its time.
 //
 // A look that failed is followed by none of these but a new change or a
 // new word of the Awaiter. While another process holds the state
@@ -64,42 +91,50 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // neither glances nor waits.
 func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
+	s.confirmAge = tm.quiet
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool
 		next              time.Time // the look at the interval: at once, at first
 		last              time.Time // when the last look ended
-		mark              string    // the directories at the last glance
+		mark              glimpse   // the directories at the last glance
 		glanceAt          time.Time // when the next glance is due
 		dirty             bool      // a glance found a change since the last look began
 		echo              bool      // dirty is only for what changed while a look ran
-		changedAt         time.Time // when a glance last found a change
+		changedAt         time.Time // when a glance last found the owner's own scope changed
 		hinted            bool      // the Awaiter said a head moved
 		hintKey           string    // the heads it was asked on
 		hintAt            time.Time // when the last look for a hint began
 		call              *awaitCall
 		callAt            time.Time // no wait begins before this
-		callOff           bool      // the Control Plane does not wait
+		callOff           bool      // the Control Plane did not wait at the last call
+		refused           int       // waits refused for the moment, in a row
 	)
 	defer func() {
 		if call != nil {
 			call.stop()
 		}
 	}()
-	glance := func() {
+	glance := func() (ownChanged, changed bool) {
 		began := time.Now()
+		was := mark
 		mark = s.glance()
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
+		return mark.own != was.own, mark != was
 	}
 	glance()
 	for {
 		now := time.Now()
 		calm := busy || unavailable
+		// When changes left to be confirmed may be looked at: old enough,
+		// a quiet time after the look before, and either the owner's
+		// scope quiet for that long or put off for long enough.
+		confirmAt := later(later(s.ripe, last.Add(tm.quiet)), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
 		due := !now.Before(next) ||
 			(hinted && !now.Before(hintAt.Add(tm.hint))) ||
-			(!calm && !now.Before(last.Add(tm.quiet)) &&
-				((dirty && !s.unconfirmed) || (s.unconfirmed && !now.Before(changedAt.Add(tm.quiet)))))
+			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
+			(!calm && s.unconfirmed && !now.Before(confirmAt))
 		if due {
 			forHint, wasEcho := hinted, dirty && echo
 			if forHint {
@@ -129,26 +164,32 @@ func (s *Syncer) Run(ctx context.Context) {
 				s.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))
 			}
 			busy, unavailable = errors.Is(err, ErrBusy), errors.Is(err, ErrUnavailable)
-			was := mark
-			glance()
+			ownChanged, changed := glance()
 			last = time.Now()
-			if mark != was && !wasEcho {
+			if changed && !wasEcho {
 				// Changed while the look ran: by the look itself (a revision
 				// was applied), or by a save after it looked. One more look
 				// tells, and the glances take what is there now as the
 				// directories: what the look wrote is no change of theirs.
 				// A look for that alone does not call for another.
-				dirty, echo, changedAt = true, true, last
+				dirty, echo = true, true
+				if ownChanged {
+					changedAt = last
+				}
 			}
 			wait := s.o.Interval
 			if unavailable {
 				wait *= 20
 			}
 			next = last.Add(jitter(wait))
-			if call != nil && call.key != headsKey(s.heads) {
-				// The wait is on heads that are not the ones seen now.
+			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {
+				// The wait is on heads that are not the ones seen now, or
+				// nothing but the interval is to make the Worker look.
 				call.stop()
 				call = nil
+			}
+			if busy || unavailable {
+				hinted = false
 			}
 			if forHint && (err != nil || headsKey(s.heads) == hintKey) {
 				// The word led to no new head: the next wait begins at the
@@ -157,7 +198,8 @@ func (s *Syncer) Run(ctx context.Context) {
 			}
 			continue
 		}
-		if awaiter != nil && call == nil && !callOff && !calm && !hinted && s.heads != nil && !now.Before(callAt) {
+		mayWait := awaiter != nil && call == nil && !calm && !hinted && s.heads != nil
+		if mayWait && !now.Before(callAt) {
 			call = s.await(ctx, awaiter)
 		}
 
@@ -174,11 +216,11 @@ func (s *Syncer) Run(ctx context.Context) {
 			soonest(glanceAt)
 			switch {
 			case s.unconfirmed:
-				soonest(later(last.Add(tm.quiet), changedAt.Add(tm.quiet)))
+				soonest(confirmAt)
 			case dirty:
 				soonest(last.Add(tm.quiet))
 			}
-			if awaiter != nil && call == nil && !callOff && !hinted && s.heads != nil {
+			if mayWait && call == nil {
 				soonest(callAt)
 			}
 		}
@@ -195,13 +237,30 @@ func (s *Syncer) Run(ctx context.Context) {
 			timer.Stop()
 			call.cancel()
 			end := time.Now()
+			if a.err == nil || !errors.Is(a.err, ErrAwaitRefused) {
+				refused = 0
+			}
+			if a.err == nil && callOff {
+				callOff = false
+				s.log.Info("the Control Plane says when the configuration changes again")
+			}
 			switch {
 			case errors.Is(a.err, ErrNoAwait):
-				// An older Control Plane. Asked at the interval, as before.
-				callOff = true
-				s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
+				// An older Control Plane: asked at the interval, as before,
+				// and asked to wait again rarely, as it may be upgraded.
+				if !callOff {
+					callOff = true
+					s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
+				}
+				callAt = end.Add(jitter(offFactor * s.o.Interval))
+			case errors.Is(a.err, ErrAwaitRefused) && refused < awaitRetries:
+				// Most likely the wait this one replaces is not over at the
+				// Control Plane yet.
+				refused++
+				callAt = end.Add(tm.hint)
 			case a.err != nil:
 				s.log.Debug("the wait for a new revision failed", "errorClass", telemetry.Class(a.err))
+				refused = 0
 				callAt = end.Add(jitter(s.o.Interval))
 			case a.changed:
 				hinted, hintKey = true, call.key
@@ -211,10 +270,11 @@ func (s *Syncer) Run(ctx context.Context) {
 			call = nil
 		case <-timer.C:
 			if !calm && !time.Now().Before(glanceAt) {
-				was := mark
-				glance()
-				if mark != was {
-					dirty, echo, changedAt = true, false, time.Now()
+				if ownChanged, changed := glance(); changed {
+					dirty, echo = true, false
+					if ownChanged {
+						changedAt = time.Now()
+					}
 				}
 			}
 		}
@@ -228,6 +288,13 @@ func jitter(d time.Duration) time.Duration {
 
 func later(a, b time.Time) time.Time {
 	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+func earlier(a, b time.Time) time.Time {
+	if a.Before(b) {
 		return a
 	}
 	return b
@@ -278,24 +345,82 @@ func headsKey(heads map[string]string) string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-// glance returns a digest of the directories of the scopes as the names,
+// glimpse is what a glance found: a digest of the directory of the
+// owner's own scope, and one of the rest.
+type glimpse struct{ own, other string }
+
+// glance returns digests of the directories of the scopes as the names,
 // kinds, sizes, modes and modification times of what is in them tell:
 // nothing is read. It walks as walk does and leaves out what walk leaves
 // out, and every path no revision may hold (configspec.CheckPath): a
 // change there is nothing a look could publish, and an application that
 // keeps its own files there does not make the Worker look again and again.
 // What cannot be opened or listed is in the digest as such.
-func (s *Syncer) glance() string {
-	sum := sha256.New()
-	for _, name := range slices.Sorted(maps.Values(kindDirs)) {
-		fmt.Fprintf(sum, "scope %s\n", name)
-		glanceDir(sum, filepath.Join(s.o.SyncDir, name))
+//
+// It keeps to the directory to apply to as a look does: the directory
+// and the directory of each scope are opened only when they are
+// directories and no links, and are the directories that were checked
+// (os.SameFile), so that one swapped for a link meanwhile is not walked
+// either. A link at the place of either is nothing to glance at.
+func (s *Syncer) glance() glimpse {
+	var out glimpse
+	digest := func(name string, root *os.Root) string {
+		sum := sha256.New()
+		if root == nil {
+			fmt.Fprintln(sum, "no directory")
+		} else {
+			glanceScope(sum, root, name)
+		}
+		return hex.EncodeToString(sum.Sum(nil))
 	}
-	return hex.EncodeToString(sum.Sum(nil))
+	top, err := openReal(nil, s.o.SyncDir)
+	if top != nil {
+		defer top.Close()
+	}
+	for _, name := range slices.Sorted(maps.Values(kindDirs)) {
+		var d string
+		if err != nil {
+			d = digest(name, nil)
+		} else {
+			d = digest(name, top)
+		}
+		if name == kindDirs["user"] {
+			out.own = d
+		} else {
+			out.other += d
+		}
+	}
+	return out
 }
 
-func glanceDir(w io.Writer, dir string) {
-	root, err := os.OpenRoot(dir)
+// openReal opens dir, under parent when it is given, as a root, when it
+// is a directory and no link, and is the very directory that was looked
+// at. Otherwise it returns nil and why.
+func openReal(parent *os.Root, dir string) (*os.Root, error) {
+	lstat, open := os.Lstat, os.OpenRoot
+	if parent != nil {
+		lstat, open = parent.Lstat, parent.OpenRoot
+	}
+	info, err := lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, errors.New("configsync: not a directory")
+	}
+	root, err := open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if opened, err := root.Stat("."); err != nil || !os.SameFile(info, opened) {
+		root.Close()
+		return nil, errors.New("configsync: the directory was replaced while it was opened")
+	}
+	return root, nil
+}
+
+func glanceScope(w io.Writer, top *os.Root, name string) {
+	root, err := openReal(top, name)
 	if err != nil {
 		fmt.Fprintf(w, "unopened %t\n", errors.Is(err, fs.ErrNotExist))
 		return

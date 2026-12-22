@@ -136,6 +136,11 @@ type Awaiter interface {
 // the wait. The Worker asks at its interval.
 var ErrNoAwait = errors.New("configsync: the Control Plane does not say when the configuration changes")
 
+// ErrAwaitRefused is returned by an Awaiter whose Control Plane refused
+// the wait for the moment: the one it replaces is still held there, or
+// the Worker asks too often. It is asked for again soon, a few times.
+var ErrAwaitRefused = errors.New("configsync: the Control Plane refused the wait for now")
+
 // ErrUnavailable is returned by a Source when the Control Plane has no
 // configuration store. It is not a fault: there is nothing to follow.
 var ErrUnavailable = errors.New("configsync: the Control Plane has no configuration store")
@@ -195,10 +200,21 @@ type Syncer struct {
 	fault func(step, path string) error
 	// now is the clock. Tests set it.
 	now func() time.Time
+	// since is, by scope, when a look first found the changes that seen
+	// holds (and nothing moving). Changes are published only when they
+	// are what the look before found and are at least confirmAge old
+	// (ADR-034, decision 2), whatever made the Worker look.
+	since map[string]time.Time
+	// confirmAge is that age. New makes it the quiet time of Run, and Run
+	// sets it to its own; only tests that call Once themselves set it to
+	// zero, where the look before is all that is asked (as before
+	// ADR-034).
+	confirmAge time.Duration
 	// unconfirmed says the last look left changes of the directory for
-	// the look that confirms them (ADR-034, decision 2): Run looks again
-	// once the directory is quiet, not at the interval.
+	// the look that confirms them: Run looks again once they are old
+	// enough (ripe) and the directory is quiet, not at the interval.
 	unconfirmed bool
+	ripe        time.Time
 	// heads is, by scope, the head the last listing named ("" for none):
 	// what Run waits on with an Awaiter.
 	heads map[string]string
@@ -268,7 +284,8 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
+		since: map[string]time.Time{}, confirmAge: defaultTiming.quiet}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -299,7 +316,7 @@ func realDir(dir string) error {
 func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
-	s.unconfirmed = false
+	s.unconfirmed, s.ripe = false, time.Time{}
 	// One process at a time: two that follow with the same record would
 	// each undo and overwrite what the other is doing.
 	unlock, err := lockDir(filepath.Join(s.o.StateDir, ledgerDir))
@@ -440,6 +457,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 		delete(s.seen, sc.ID)
+		delete(s.since, sc.ID)
 	}
 	if own && !l.Surveyed {
 		// The first look at this directory with a record of this form.
@@ -514,13 +532,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// depend on the revision they are made on: a scope that moves
 		// often does not keep this PC from publishing.
 		quiet := statementOf("", lc.changes)
-		stable := s.seen[sc.ID] == quiet && !lc.moving
-		s.seen[sc.ID] = quiet
-		if (len(lc.changes) > 0 || lc.moving) && !stable {
-			// Seen for the first time, or still moving: the look that
-			// confirms them comes when the directory is quiet.
-			s.unconfirmed = true
-		}
+		stable := s.settled(sc.ID, quiet, lc)
 		said := statementOf(l.GitCommit, lc.changes)
 		if current && stable && len(lc.changes) > 0 {
 			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
@@ -542,11 +554,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
 			}
-			s.seen[sc.ID] = statementOf("", lc.changes)
-			if (len(lc.changes) > 0 && s.seen[sc.ID] != quiet) || lc.moving {
-				// Changed again while these were sent. What was not sent
-				// for a failure or a refusal waits for the interval.
-				s.unconfirmed = true
+			if statementOf("", lc.changes) != quiet || lc.moving {
+				// Changed again while these were sent: new changes, to be
+				// confirmed like any. What was not sent for a failure or a
+				// refusal is what was found before, as old as it was: it
+				// waits for the interval.
+				s.settled(sc.ID, statementOf("", lc.changes), lc)
 			}
 			changed = true
 		}
@@ -587,6 +600,32 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 	s.sent[sc.ID] = report
 	return nil
+}
+
+// settled records what a look found of the changes of a scope (said is
+// their statement) and reports whether they may be published: what the
+// look before found, nothing moving, and first found at least confirmAge
+// ago. Changes that may not be published yet are left to be confirmed,
+// and ripe says when they are old enough.
+func (s *Syncer) settled(scopeID, said string, lc local) bool {
+	now := time.Now()
+	same := s.seen[scopeID] == said && !lc.moving
+	s.seen[scopeID] = said
+	if len(lc.changes) == 0 && !lc.moving {
+		delete(s.since, scopeID)
+		return same
+	}
+	first, known := s.since[scopeID]
+	if !same || !known {
+		first = now
+		s.since[scopeID] = first
+	}
+	if same && now.Sub(first) >= s.confirmAge {
+		return true
+	}
+	s.unconfirmed = true
+	s.ripe = later(s.ripe, first.Add(s.confirmAge))
+	return false
 }
 
 // failure is what the log said of a revision that was not applied: which

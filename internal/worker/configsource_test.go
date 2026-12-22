@@ -377,6 +377,12 @@ func TestConfigSourceAwait(t *testing.T) {
 	if _, err := source.Await(ctx, nil); !errors.Is(err, configsync.ErrNoAwait) {
 		t.Fatalf("an older gateway: %v", err)
 	}
+	// One wait of the certificate is still held, or it asks too often:
+	// asked again soon.
+	client.err = status.Error(codes.ResourceExhausted, "a wait of this Worker is already held")
+	if _, err := source.Await(ctx, nil); !errors.Is(err, configsync.ErrAwaitRefused) {
+		t.Fatalf("a wait refused for now: %v", err)
+	}
 	client.err = status.Error(codes.Unavailable, "later")
 	if _, err := source.Await(ctx, nil); status.Code(err) != codes.Unavailable {
 		t.Fatalf("a gateway that cannot answer: %v", err)
