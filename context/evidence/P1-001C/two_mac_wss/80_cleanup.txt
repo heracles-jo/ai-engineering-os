@@ -1,0 +1,28 @@
+## cleanup: revoke gate-a (Mac 1 UTC 2026-12-22T13:41:51Z)
+{"name": "gate-a", "status": "revoked", "connected": false, "revokedAt": "2026-12-22T13:41:51.867967Z"}
+tunnel pids:        1
+Mac 1: no tunnel ssh process
+## Mac 2
+$ ls p1-001c-20261222T133154Z
+pidB
+state
+sync
+worker
+worker-probe
+rm -r exit=0
+Mac 2: run dir removed
+Mac 2: no worker/worker-probe/alpnfilter process
+Mac 2: no listener on 18080/18443/18444/18445
+## Mac 1
+make dev-down: exit code not captured (the shell's $? there was that of an echo); its output removed both containers and both networks:
+ Container <project>-control-1 Removed
+ Container <project>-db-1 Removed
+ Network <project>_loopback Removed
+ Network <project>_default Removed
+volume <project>_postgres label project=<project>
+docker volume rm exit 0
+this run's project: containers 0, volumes 0, networks 0
+Mac 1: no listener on 18080/18443
+Mac 1: no worker/tunnel/helper process
+aeos-it-* containers (other work, untouched): 0
+Mac 1: work dir (source copy, build, AEOS_DEV_DIR with CA/keys, A state and key, cookie jar, helper scripts) removed

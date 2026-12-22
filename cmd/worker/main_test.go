@@ -103,6 +103,20 @@ func TestEnrollArguments(t *testing.T) {
 	}
 }
 
+func TestTransportFlag(t *testing.T) {
+	t.Setenv(envStateDir, filepath.Join(t.TempDir(), "state"))
+	for _, args := range [][]string{{"run"}, {"config", "history"}, {"config", "rollback", "--to", "1"}} {
+		for _, mode := range []string{"auto", "grpc", "wss"} {
+			if _, err := run(t, "", append(args, "--transport", mode)...); !errors.Is(err, worker.ErrNotEnrolled) {
+				t.Errorf("%v %s: %v", args, mode, err)
+			}
+		}
+		if _, err := run(t, "", append(args, "--transport", "ws")...); err == nil || !strings.Contains(err.Error(), "--transport") {
+			t.Errorf("%v accepted invalid transport: %v", args, err)
+		}
+	}
+}
+
 func TestCommandsNeedAnEnrollment(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
 	t.Setenv(envStateDir, dir)

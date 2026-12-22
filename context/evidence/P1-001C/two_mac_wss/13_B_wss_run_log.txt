@@ -1,0 +1,24 @@
+B start 2026-12-22T13:33:28Z cwd=$W2 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport wss </dev/null
+13:33:29.222 stream
+13:33:29.237 {"time":"2026-12-22T22:33:29.23469+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:33:44.222 heartbeat 1797946424220498000
+13:33:44.233 rtt 10138000
+13:33:59.225 heartbeat 1797946439219646000
+13:33:59.247 rtt 12101000
+13:34:14.222 heartbeat 1797946454221611000
+13:34:14.235 rtt 8412000
+13:34:29.224 heartbeat 1797946469220546000
+13:34:29.245 rtt 13598000
+13:34:29.494 {"time":"2026-12-22T22:34:29.491556+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":1,"changes":1,"conflicts":0}
+13:34:44.223 heartbeat 1797946484221748000
+13:34:44.237 rtt 12714000
+13:34:59.224 heartbeat 1797946499220593000
+13:34:59.237 rtt 13964000
+13:35:00.848 {"time":"2026-12-22T22:35:00.840753+09:00","level":"INFO","msg":"changes were published","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":2,"changes":1}
+13:35:00.977 {"time":"2026-12-22T22:35:00.970823+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":2,"changes":0,"conflicts":0}
+13:35:14.225 heartbeat 1797946514221747000
+13:35:14.241 rtt 17287000
+13:35:29.223 heartbeat 1797946529220572000
+13:35:29.237 rtt 13574000
+13:35:29.494 B exit=0
+B ssh ended 2026-12-22T13:35:29Z

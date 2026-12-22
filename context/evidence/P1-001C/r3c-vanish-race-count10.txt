@@ -1,0 +1,44 @@
+# HEAD c0145c4 2026-12-22T13:28:35Z, no other load of this session; load averages: 10.01 11.17 12.73
+# cmd: go test -race -count=10 -v -run TestAVanishedGatewayIsNoticedOnEitherTransport ./internal/worker/
+    vanish_test.go:176: grpc/silent: the next dial came 219.212833ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 15.571834ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 223.288709ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 17.383333ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 222.239ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 17.104042ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 216.764625ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 16.087083ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 221.507667ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 16.9775ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 215.286125ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 15.991542ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 211.21875ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 16.356916ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 217.837291ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 17.556792ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 218.079583ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 10.753042ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 211.414583ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 16.539916ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 221.01125ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 17.510625ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 220.098625ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 16.434541ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 215.353083ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 15.548708ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 217.597959ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 17.1005ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 226.590458ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 17.62175ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 226.637875ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 17.375041ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 223.304083ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 10.71275ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 218.004709ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 17.602917ms after the cut
+    vanish_test.go:176: grpc/silent: the next dial came 218.695458ms after the cut
+    vanish_test.go:176: grpc/fin: the next dial came 17.159958ms after the cut
+    vanish_test.go:176: wss/silent: the next dial came 221.048375ms after the cut
+    vanish_test.go:176: wss/fin: the next dial came 19.444375ms after the cut
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        9.126s
+exit 0

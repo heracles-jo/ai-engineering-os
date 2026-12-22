@@ -1,0 +1,22 @@
+# trimmed: the mutation's diff, the failure lines and the exit; the full output (368 KB of logs) was not kept
+# mutation t1-gateway-not-back
+diff --git a/internal/controlplane/gateway_integration_test.go b/internal/controlplane/gateway_integration_test.go
+index 499294c..680cff0 100644
+--- a/internal/controlplane/gateway_integration_test.go
++++ b/internal/controlplane/gateway_integration_test.go
+@@ -427,7 +427,7 @@ func workerConnects(t *testing.T, tr worker.Transport) {
+                t.Fatal(err)
+        }
+        restarted := gw2.HTTPServer(gatewayAddr, gatewayID, ca.Pool(), router)
+-       go func() { _ = restarted.ServeTLS(again, "", "") }()
++       _ = again
+        defer gw2.CloseWSS()
+        defer restarted.Close()
+        waitConnected(desktop.id, true)
+# cmd: go test -count=1 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane
+--- FAIL: TestWorkerConnectsThroughTheGateway (34.00s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/grpc (16.88s)
+        gateway_integration_test.go:433: worker 01a29da6-9484-71a8-84ff-433521deed1a: connected = false, want true
+    --- FAIL: TestWorkerConnectsThroughTheGateway/wss (17.12s)
+        gateway_integration_test.go:433: worker 01a29da6-d6d0-7ece-a1cd-22bec3285d76: connected = false, want true
+exit 1

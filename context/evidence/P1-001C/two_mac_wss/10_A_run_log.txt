@@ -1,0 +1,10 @@
+A start 2026-12-22T13:32:26Z cwd=$W1 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect worker-probe run --state-dir state --sync-dir sync  (no --transport: default auto)
+13:32:27.461 stream
+13:32:27.610 {"time":"2026-12-22T22:32:27.607548+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","traceId":"3ac17de84587bb03913f735b1105398b"}
+13:32:42.467 heartbeat 1797946362465631000
+13:32:42.484 rtt 18579000
+13:32:57.463 heartbeat 1797946377462613000
+13:32:57.474 rtt 11682000
+13:33:12.463 heartbeat 1797946392463048000
+13:33:12.467 rtt 3965000
+A exit=0 2026-12-22T13:33:18Z

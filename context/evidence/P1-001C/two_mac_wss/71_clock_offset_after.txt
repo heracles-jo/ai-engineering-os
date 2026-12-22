@@ -1,0 +1,5 @@
+rtt 0.232 s, offset(Mac2-Mac1 midpoint) +0.088 s
+rtt 0.256 s, offset(Mac2-Mac1 midpoint) +0.097 s
+rtt 0.233 s, offset(Mac2-Mac1 midpoint) +0.086 s
+rtt 0.231 s, offset(Mac2-Mac1 midpoint) +0.084 s
+rtt 0.226 s, offset(Mac2-Mac1 midpoint) +0.084 s

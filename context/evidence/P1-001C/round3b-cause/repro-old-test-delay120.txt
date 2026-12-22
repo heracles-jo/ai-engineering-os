@@ -1,0 +1,162 @@
+# copy A: git archive 414fc9b (the test as it was) + repro-patch-copyA.diff.txt (gateway answers the Hello 120 ms after the session opened; DEBUG lines in the test); 2026-12-22T12:13:24Z approx
+# cmd: AEOS_TEST_OWNER=p1-001c-3b-repro scripts/test-integration.sh -v -count=4 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:51346
+=== RUN   TestWorkerConnectsThroughTheGateway
+=== RUN   TestWorkerConnectsThroughTheGateway/grpc
+    gateway_integration_test.go:379: DEBUG end 21:03:43.959: {"time":"2026-12-22T21:03:43.19633+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-d10c-7867-b5ec-971c566932e6","server":"127.0.0.1:51461","transport":"grpc","traceId":"dbed7c91f4df6987790fa3618892f338"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:03:44.009:
+    gateway_integration_test.go:391: DEBUG closing 21:03:44.009
+    gateway_integration_test.go:394: DEBUG closed 21:03:44.010
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:03:44.010185+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-d10c-7867-b5ec-971c566932e6","server":"127.0.0.1:51461","transport":"grpc","in":"10.898141ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:03:44.167743+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-d10c-7867-b5ec-971c566932e6","server":"127.0.0.1:51461","transport":"grpc","traceId":"dbed7c91f4df6987790fa3618892f338"}
+=== RUN   TestWorkerConnectsThroughTheGateway/wss
+    gateway_integration_test.go:379: DEBUG end 21:03:55.787: {"time":"2026-12-22T21:03:55.001288+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-ff4a-7b07-95f2-d0d8d4e08d2f","server":"127.0.0.1:51811","transport":"wss","traceId":"6791d014eacacea12852778b01a5659d"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:03:55.825:
+    gateway_integration_test.go:391: DEBUG closing 21:03:55.825
+    gateway_integration_test.go:394: DEBUG closed 21:03:55.826
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:03:55.826228+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-ff4a-7b07-95f2-d0d8d4e08d2f","server":"127.0.0.1:51811","transport":"wss","in":"8.580975ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:03:55.973589+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-ff4a-7b07-95f2-d0d8d4e08d2f","server":"127.0.0.1:51811","transport":"wss","traceId":"6791d014eacacea12852778b01a5659d"}
+--- FAIL: TestWorkerConnectsThroughTheGateway (24.27s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/grpc (12.45s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/wss (11.82s)
+=== RUN   TestWorkerConnectsThroughTheGateway
+=== RUN   TestWorkerConnectsThroughTheGateway/grpc
+    gateway_integration_test.go:379: DEBUG end 21:04:07.763: {"time":"2026-12-22T21:04:07.030887+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-2e21-70bf-8563-3722c9d0055f","server":"127.0.0.1:52016","transport":"grpc","traceId":"585b2e09251f6ce52e4145994e32a193"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:04:07.816:
+    gateway_integration_test.go:391: DEBUG closing 21:04:07.816
+    gateway_integration_test.go:394: DEBUG closed 21:04:07.816
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:04:07.816859+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da3-2e21-70bf-8563-3722c9d0055f","server":"127.0.0.1:52016","transport":"grpc","in":"9.141261ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:04:07.997935+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-2e21-70bf-8563-3722c9d0055f","server":"127.0.0.1:52016","transport":"grpc","traceId":"585b2e09251f6ce52e4145994e32a193"}
+=== RUN   TestWorkerConnectsThroughTheGateway/wss
+    gateway_integration_test.go:379: DEBUG end 21:04:19.619: {"time":"2026-12-22T21:04:18.823407+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-5c42-726a-8e12-3fb8b6ae5136","server":"127.0.0.1:52392","transport":"wss","traceId":"dca6051423ebbfcf8ef3698029469b18"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:04:19.679:
+    gateway_integration_test.go:391: DEBUG closing 21:04:19.679
+    gateway_integration_test.go:394: DEBUG closed 21:04:19.679
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:04:19.680148+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da3-5c42-726a-8e12-3fb8b6ae5136","server":"127.0.0.1:52392","transport":"wss","in":"9.007796ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:04:19.846319+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-5c42-726a-8e12-3fb8b6ae5136","server":"127.0.0.1:52392","transport":"wss","traceId":"dca6051423ebbfcf8ef3698029469b18"}
+--- FAIL: TestWorkerConnectsThroughTheGateway (23.85s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/grpc (11.99s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/wss (11.87s)
+=== RUN   TestWorkerConnectsThroughTheGateway
+=== RUN   TestWorkerConnectsThroughTheGateway/grpc
+    gateway_integration_test.go:379: DEBUG end 21:04:31.538: {"time":"2026-12-22T21:04:30.72851+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-8ac6-7b15-865f-2b67d1c4ff53","server":"127.0.0.1:52665","transport":"grpc","traceId":"859ef7923400291e3ad66eb36624a155"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:04:31.627:
+    gateway_integration_test.go:391: DEBUG closing 21:04:31.627
+    gateway_integration_test.go:394: DEBUG closed 21:04:31.627
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:04:31.627498+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da3-8ac6-7b15-865f-2b67d1c4ff53","server":"127.0.0.1:52665","transport":"grpc","in":"9.981756ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:04:31.819152+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-8ac6-7b15-865f-2b67d1c4ff53","server":"127.0.0.1:52665","transport":"grpc","traceId":"859ef7923400291e3ad66eb36624a155"}
+=== RUN   TestWorkerConnectsThroughTheGateway/wss
+    gateway_integration_test.go:379: DEBUG end 21:04:43.575: {"time":"2026-12-22T21:04:42.764649+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-b9c7-703c-b979-fb7447b36789","server":"127.0.0.1:52844","transport":"wss","traceId":"d2e5c0df0f43b1b4ddce76dbddd57113"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:04:43.645:
+    gateway_integration_test.go:391: DEBUG closing 21:04:43.645
+    gateway_integration_test.go:394: DEBUG closed 21:04:43.645
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:04:43.646326+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da3-b9c7-703c-b979-fb7447b36789","server":"127.0.0.1:52844","transport":"wss","in":"11.875296ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:04:43.806571+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-b9c7-703c-b979-fb7447b36789","server":"127.0.0.1:52844","transport":"wss","traceId":"d2e5c0df0f43b1b4ddce76dbddd57113"}
+--- FAIL: TestWorkerConnectsThroughTheGateway (23.97s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/grpc (11.96s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/wss (12.01s)
+=== RUN   TestWorkerConnectsThroughTheGateway
+=== RUN   TestWorkerConnectsThroughTheGateway/grpc
+    gateway_integration_test.go:379: DEBUG end 21:04:55.390: {"time":"2026-12-22T21:04:54.586215+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-e7f5-790e-a340-1bf042e770b6","server":"127.0.0.1:53192","transport":"grpc","traceId":"f85fe432a9c0188086deb5f67b298ce6"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:04:55.517:
+    gateway_integration_test.go:391: DEBUG closing 21:04:55.517
+    gateway_integration_test.go:394: DEBUG closed 21:04:55.519
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:04:55.518858+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da3-e7f5-790e-a340-1bf042e770b6","server":"127.0.0.1:53192","transport":"grpc","in":"10.927875ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:04:55.671236+09:00","level":"INFO","msg":"connected","workerId":"01a29da3-e7f5-790e-a340-1bf042e770b6","server":"127.0.0.1:53192","transport":"grpc","traceId":"f85fe432a9c0188086deb5f67b298ce6"}
+=== RUN   TestWorkerConnectsThroughTheGateway/wss
+    gateway_integration_test.go:379: DEBUG end 21:05:07.296: {"time":"2026-12-22T21:05:06.506407+09:00","level":"INFO","msg":"connected","workerId":"01a29da4-1688-7eaa-967d-b66531b003a9","server":"127.0.0.1:53445","transport":"wss","traceId":"f2b44cf025d32940710692f440f83d3a"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:05:07.342:
+    gateway_integration_test.go:391: DEBUG closing 21:05:07.342
+    gateway_integration_test.go:394: DEBUG closed 21:05:07.342
+    gateway_integration_test.go:424: the Worker did not connect again; its log:
+        {"time":"2026-12-22T21:05:07.343099+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da4-1688-7eaa-967d-b66531b003a9","server":"127.0.0.1:53445","transport":"wss","in":"11.678067ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:05:07.503796+09:00","level":"INFO","msg":"connected","workerId":"01a29da4-1688-7eaa-967d-b66531b003a9","server":"127.0.0.1:53445","transport":"wss","traceId":"f2b44cf025d32940710692f440f83d3a"}
+--- FAIL: TestWorkerConnectsThroughTheGateway (23.70s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/grpc (11.86s)
+    --- FAIL: TestWorkerConnectsThroughTheGateway/wss (11.84s)
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/controlplane  96.630s
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       0.758s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.796s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.573s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.438s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        0.481s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.702s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.455s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       0.597s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    0.658s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        0.624s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gatesmoke     0.579s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       0.654s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       0.513s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      0.605s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       0.464s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     0.544s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        0.890s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.444s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.486s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        0.672s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     0.540s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.454s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/workertransport       0.514s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.562s [no tests to run]
+FAIL
+# exit status not recorded for this run (it was started without the echo); the go test lines above say FAIL

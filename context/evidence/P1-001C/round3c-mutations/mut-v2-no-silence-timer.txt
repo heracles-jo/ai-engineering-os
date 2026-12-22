@@ -1,0 +1,33 @@
+# mutation v2-no-silence-timer
+diff --git a/internal/worker/client.go b/internal/worker/client.go
+index 51ed408..2b7e31e 100644
+--- a/internal/worker/client.go
++++ b/internal/worker/client.go
+@@ -492,7 +492,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
+        // The timer ends the stream by itself, so that a send that blocks
+        // (a peer that takes nothing) is cut as well.
+        var stalled atomic.Bool
+-       silence := time.AfterFunc(2*s.interval, func() {
++       silence := time.AfterFunc(time.Hour, func() {
+                stalled.Store(true)
+                cancel()
+        })
+@@ -663,7 +663,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
+                                                }
+                                        }
+                                }
+-                               silence.Reset(2 * s.interval)
++                               silence.Reset(time.Hour)
+                        }
+                        if p := r.msg.GetGatewayPins(); p != nil && connected {
+                                trusted := s.state.NextServerPin
+# cmd: go test -count=1 -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (20.22s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/silent (10.05s)
+        vanish_test.go:174: timed out waiting for the next dial
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent (10.04s)
+        vanish_test.go:174: timed out waiting for the next dial
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        20.932s
+FAIL
+exit 1

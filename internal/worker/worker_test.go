@@ -345,9 +345,11 @@ func TestSystemRoots(t *testing.T) {
 	if err != nil || state.ServerPin != "" {
 		t.Fatalf("Enroll = %+v, %v", state, err)
 	}
-	r := start(t, dir, nil)
-	waitFor(t, "the Worker to connect", func() bool { _, opened, _, _ := p.reg.counts(); return opened == 1 })
-	r.stop()
+	for i, tr := range []Transport{GRPC, WSS} {
+		r := start(t, dir, func(o *RunOptions) { o.Transport = tr })
+		waitFor(t, "the Worker to connect via "+string(tr), func() bool { _, opened, _, _ := p.reg.counts(); return opened == i+1 })
+		r.stop()
+	}
 }
 
 // ADR-009 C-3: the OS keychain when there is one, a file when there is
@@ -1116,7 +1118,9 @@ func TestRunReconnectsWhenHeartbeatsGoUnanswered(t *testing.T) {
 func TestRunBacksOff(t *testing.T) {
 	const min, max = 20 * time.Millisecond, 80 * time.Millisecond
 	p, script := startScripted(t, func(_ int, _ serverStream) error { return status.Error(codes.Unavailable, "down") })
-	r := start(t, p.enroll(), func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = min, max })
+	// gRPC only: the default auto, which alternates with WSS, is
+	// TestAutoBacksOffAcrossTransports.
+	r := start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
 	waitFor(t, "eight attempts", func() bool { return len(script.times()) >= 8 })
 	r.stop()
 	times := script.times()
@@ -1144,7 +1148,7 @@ func TestRunBacksOff(t *testing.T) {
 		time.Sleep(testInterval)
 		return status.Error(codes.Unavailable, "restarting")
 	})
-	r = start(t, p.enroll(), func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = min, time.Minute })
+	r = start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute })
 	waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 })
 	r.stop()
 	times = script.times()

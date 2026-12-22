@@ -1,0 +1,56 @@
+## 1: B (wss) and A (auto) connected (Mac 1 UTC 2026-12-22T13:33:10.272+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:32:57.46638Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:32:27.75582Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:32:27.814976Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:32:58.444439Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:32:28.576679Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:32:28.688624Z"}
+## 2a: B (wss) applied revision 1 (Mac 1 UTC 2026-12-22T13:34:30.259+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:34:28.00591Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df5-bb78-7c9d-958c-2d53c812de67", "appliedSeq": 1, "conflictCount": 0, "reportedAt": "2026-12-22T13:34:17.113238Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:28.1679Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:34:29.226244Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df5-bb78-7c9d-958c-2d53c812de67", "appliedSeq": 1, "conflictCount": 0, "reportedAt": "2026-12-22T13:34:29.49511Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:29.267661Z"}
+## 2b: A applied revision 2 (published by B over wss) (Mac 1 UTC 2026-12-22T13:35:20.709+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:35:13.01476Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:16.892852Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:28.1679Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:35:14.229059Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:00.982348Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:29.267661Z"}
+## 3: after B auto run (grpc) (Mac 1 UTC 2026-12-22T13:36:23.587+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:36:13.015705Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:16.892852Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:28.1679Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": false, "lastSeenAt": "2026-12-22T13:36:18.114219Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:33.114196Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:33.126129Z"}
+## 5: before stopping the control plane (Mac 1 UTC 2026-12-22T13:38:49.879+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:38:43.004377Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:35:16.892852Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:33:28.1679Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:38:37.481591Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:38:22.501575Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:38:22.51098Z"}
+## 5: after the control plane restart (Mac 1 UTC 2026-12-22T13:40:30.232+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:40:19.268364Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.311645Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.318616Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:40:22.520165Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:22.563516Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:22.580322Z"}
+## 6: right after the revoke response (Mac 1 UTC 2026-12-22T13:41:15.111+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:41:04.263872Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.311645Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.318616Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "revoked", "connected": false, "lastSeenAt": "2026-12-22T13:41:14.864502Z", "revokedAt": "2026-12-22T13:41:15.004642Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.899612Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.913253Z"}
+## 6: after B exit and retries (Mac 1 UTC 2026-12-22T13:41:40.580+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:41:34.264097Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.311645Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.318616Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "revoked", "connected": false, "lastSeenAt": "2026-12-22T13:41:14.864502Z", "revokedAt": "2026-12-22T13:41:15.004642Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.899612Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.913253Z"}

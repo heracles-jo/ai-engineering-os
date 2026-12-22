@@ -1,0 +1,7 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	17.338s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	71.869s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	234.431s
+?   	github.com/heracles-jo/ai-engineering-os/internal/workertransport	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	39.799s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	4.013s
+exit 0

@@ -1,0 +1,5 @@
+# the coder/websocket row of licenses.csv that make supply-chain wrote (bin/scan.ZjqagAZB/licenses.csv, run at b602bba; supply-chain.txt keeps only its sha256 and the set of licences)
+# cmd: grep coder/websocket bin/scan.ZjqagAZB/licenses.csv; shasum -a 256 bin/scan.ZjqagAZB/licenses.csv
+github.com/coder/websocket,https://github.com/coder/websocket/blob/v1.8.17/LICENSE.txt,ISC
+fb3a83112aa01dc243e6af97fea6521f919a040359a60c3025be27bbd51af9a8  bin/scan.ZjqagAZB/licenses.csv
+exit 0

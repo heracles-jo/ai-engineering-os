@@ -26,7 +26,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -39,12 +38,14 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/testdb"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
+	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
 // renewalPlane is a Control Plane over a real database whose gateway can be
 // restarted on the same address with another certificate, as `gateway
 // rotate` and a restart do.
 type renewalPlane struct {
+	config   gateway.Config
 	t        *testing.T
 	db       *testdb.DB
 	caDir    string
@@ -112,6 +113,7 @@ func (p *renewalPlane) serve(ln net.Listener, id *gateway.Identity, nextPin stri
 	p.t.Helper()
 	logger := slog.New(slog.NewJSONHandler(p.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	gw, err := gateway.New(gateway.Options{
+		EnableWSS: true, Config: p.config,
 		Registry: p.registry, Logger: logger, MinHeartbeatInterval: 10 * time.Millisecond,
 		GatewayPin: id.Pin(), NextGatewayPin: nextPin,
 	})
@@ -138,6 +140,7 @@ func (p *renewalPlane) stop() {
 		return
 	}
 	_ = srv.Close()
+	gw.CloseWSS()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = gw.Drain(ctx)
@@ -261,6 +264,10 @@ func stopped(m *machine) (error, bool) {
 // lifetime as with seven days. (15 seconds left a window of five, which a
 // loaded host missed: the fifth review's Claude L1.)
 func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
+	transportContract(t, workerRenews)
+}
+
+func workerRenews(t *testing.T, tr worker.Transport) {
 	const lifetime = 30 * time.Second
 	p := newRenewalPlane(t, lifetime)
 	// A rotation is prepared before the Worker enrolls; the server is
@@ -273,6 +280,7 @@ func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
 	p.restart(current, next.Pin())
 
 	m := p.enroll("laptop")
+	m.transport = tr
 	first, err := worker.LoadState(m.dir)
 	if err != nil {
 		t.Fatal(err)
@@ -407,11 +415,13 @@ type received2 struct {
 	err error
 }
 
-func openRaw(t *testing.T, addr string, cert tls.Certificate, scope *workerv1.Scope, hello *workerv1.Hello) *rawStream {
+type rawTransport worker.Transport
+
+func (tr rawTransport) open(t *testing.T, addr string, cert tls.Certificate, scope *workerv1.Scope, hello *workerv1.Hello) *rawStream {
 	t.Helper()
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(workertransport.Credentials(&tls.Config{
 		InsecureSkipVerify: true, Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13,
-	})))
+	}, worker.Transport(tr) == worker.WSS)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,6 +585,32 @@ func csrPEM(t *testing.T, key *ecdsa.PrivateKey) string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
 }
 
+// renewalState is what an acknowledgement or a renewal changes for a
+// Worker: the updates it has not acknowledged, its update cursor, and its
+// certificates (fingerprint, renewed from, revoked).
+type renewalState struct {
+	updates      string
+	controlSeq   int64
+	certificates string
+}
+
+func (p *renewalPlane) renewalState(t *testing.T, workerID tenant.ID) renewalState {
+	t.Helper()
+	var st renewalState
+	p.asOwner([]string{"worker_control_updates", "worker_sessions", "worker_certificates"}, func(tx pgx.Tx) error {
+		ctx := context.Background()
+		if err := tx.QueryRow(ctx, `SELECT coalesce(string_agg(seq::text, ',' ORDER BY seq), '') FROM worker_control_updates WHERE worker_id = $1`, workerID).Scan(&st.updates); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT control_seq FROM worker_sessions WHERE worker_id = $1`, workerID).Scan(&st.controlSeq); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT string_agg(encode(fingerprint, 'hex') || ':' || coalesce(encode(renewed_from, 'hex'), '-') || ':' || (revoked_at IS NOT NULL)::text, ',' ORDER BY issued_at, fingerprint)
+			FROM worker_certificates WHERE worker_id = $1`, workerID).Scan(&st.certificates)
+	})
+	return st
+}
+
 // sessionCert is the fingerprint of the certificate the Worker's session
 // row says the stream was opened with.
 func (p *renewalPlane) sessionCert(t *testing.T, workerID tenant.ID) []byte {
@@ -595,6 +631,15 @@ func (p *renewalPlane) sessionCert(t *testing.T, workerID tenant.ID) []byte {
 // retires the old one before it is answered, whether or not the Worker
 // keeps updates, and a stream of the old certificate still open loses it.
 func TestUpdatesReplayOverTheStream(t *testing.T) {
+	transportContract(t, updatesReplay)
+}
+
+func updatesReplay(t *testing.T, tr worker.Transport) {
+	openRaw := rawTransport(tr).open
+	other := worker.GRPC
+	if tr == worker.GRPC {
+		other = worker.WSS
+	}
 	p := newRenewalPlane(t, 0)
 	next, err := gateway.PrepareIdentity(p.caDir, time.Now)
 	if err != nil {
@@ -660,6 +705,25 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 			 WHERE fingerprint = $1`, fp[:])
 		return err
 	})
+	// The same certificate opens a stream on the other transport: the
+	// first stream's session is replaced. Its renewal request, in the
+	// window, is refused and changes nothing (ADR-033 decision 8).
+	before := p.renewalState(t, enr.Worker.ID)
+	current2 := rawTransport(other).open(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
+	wantPins(current2, "the stream on the other transport", current.Pin(), next.Pin())
+	staleKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.heartbeat(csrPEM(t, staleKey))
+	if c := s.ended(); c != codes.Aborted {
+		t.Fatalf("a renewal request of the replaced session: %v", c)
+	}
+	s.close()
+	if after := p.renewalState(t, enr.Worker.ID); after != before {
+		t.Fatalf("a refused renewal request changed the renewal state: %+v, was %+v", after, before)
+	}
+	s = current2
 	nextKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -688,6 +752,28 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	got = s.awaitUpdates(1, 15*time.Second, quiet)
 	if !sameSeqs(updateSeqs(got), 1) || string(got[0].GetRenewedCertificate().GetCertificate()) != string(renewedDER) {
 		t.Fatalf("after 0: %v", updateSeqs(got))
+	}
+	// Same certificate, different transport. The replacement gets the
+	// identical unacknowledged update and fences the first stream's ACK.
+	stale := s
+	s = rawTransport(other).open(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
+	got = s.awaitUpdates(1, 15*time.Second, quiet)
+	if !sameSeqs(updateSeqs(got), 1) || !bytes.Equal(got[0].GetRenewedCertificate().GetCertificate(), renewedDER) {
+		t.Fatalf("cross-transport replay: %v", updateSeqs(got))
+	}
+	pending := p.renewalState(t, enr.Worker.ID)
+	if pending.updates != "1" {
+		t.Fatalf("before the stale acknowledgement the pending updates are %q, want 1", pending.updates)
+	}
+	stale.ack(1)
+	if c := stale.ended(); c != codes.Aborted {
+		t.Fatalf("stale acknowledgement: %v", c)
+	}
+	stale.close()
+	// The refused acknowledgement removed nothing: update 1 is still
+	// pending, and the cursor did not move.
+	if after := p.renewalState(t, enr.Worker.ID); after != pending {
+		t.Fatalf("a refused acknowledgement changed the state: %+v, was %+v", after, pending)
 	}
 	s.ack(1)
 	s.heartbeat("")
@@ -745,7 +831,7 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	oldStream := openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
 	oldStream.updates(quiet)
 	renewedCert := tls.Certificate{Certificate: [][]byte{renewedDER}, PrivateKey: nextKey}
-	s = openRaw(t, p.addr, renewedCert, scope, &workerv1.Hello{})
+	s = rawTransport(other).open(t, p.addr, renewedCert, scope, &workerv1.Hello{})
 	if msg, err, ok := s.next(15 * time.Second); !ok || err != nil || msg.GetAck() == nil {
 		t.Fatalf("the renewed certificate's stream: %v, %v, %v", msg, err, ok)
 	}

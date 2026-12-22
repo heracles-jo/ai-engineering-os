@@ -1,0 +1,35 @@
+B start 2026-12-22T13:38:22Z cwd=$W2 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport wss </dev/null
+13:38:22.461 stream
+13:38:22.482 {"time":"2026-12-22T22:38:22.479303+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:38:37.461 heartbeat 1797946717459177000
+13:38:37.499 rtt 35111000
+13:38:50.090 {"time":"2026-12-22T22:38:50.087645+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"1.083490607s","error":"Unavailable"}
+13:38:51.186 {"time":"2026-12-22T22:38:51.182289+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"2.320149382s","error":"Unavailable"}
+13:38:53.518 {"time":"2026-12-22T22:38:53.512544+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"3.718948315s","error":"Unavailable"}
+13:38:57.245 {"time":"2026-12-22T22:38:57.242309+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"6.663988855s","error":"Unavailable"}
+13:39:03.920 {"time":"2026-12-22T22:39:03.916647+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"18.565174552s","error":"Unavailable"}
+13:39:22.515 stream
+13:39:22.542 {"time":"2026-12-22T22:39:22.539312+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:39:37.522 heartbeat 1797946777515051000
+13:39:37.542 rtt 24083000
+13:39:52.518 heartbeat 1797946792515054000
+13:39:52.528 rtt 10645000
+13:40:07.518 heartbeat 1797946807515138000
+13:40:07.534 rtt 14901000
+13:40:22.517 heartbeat 1797946822515057000
+13:40:22.531 rtt 12901000
+13:40:30.380 {"time":"2026-12-22T22:40:30.378022+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"968.403646ms","error":"Unavailable"}
+13:40:31.354 {"time":"2026-12-22T22:40:31.350245+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"2.072926915s","error":"Unavailable"}
+13:40:33.428 {"time":"2026-12-22T22:40:33.426733+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"4.40137916s","error":"Unavailable"}
+13:40:37.837 {"time":"2026-12-22T22:40:37.831725+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"7.802336211s","error":"Unavailable"}
+13:40:45.647 {"time":"2026-12-22T22:40:45.6378+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","in":"14.189146492s","error":"Unavailable"}
+13:40:59.861 stream
+13:40:59.881 {"time":"2026-12-22T22:40:59.877334+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:41:14.862 heartbeat 1797946874859718000
+13:41:14.873 rtt 10590000
+13:41:27.383 {"time":"2026-12-22T22:41:27.374429+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","errorClass":"rpc.Unauthenticated"}
+13:41:29.862 heartbeat 1797946889858809000
+13:41:29.875 {"time":"2026-12-22T22:41:29.870418+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","code":"Unauthenticated"}
+13:41:29.875 Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+13:41:29.876 B exit=1
+B ssh ended 2026-12-22T13:41:29Z

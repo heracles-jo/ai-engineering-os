@@ -1,0 +1,16 @@
+# scratch copy, the FIN counted but not sent (CloseWrite replaced by a nil error); go test -count=1 -run TestAVanishedGatewayIsNoticedOnEitherTransport ./internal/worker/; exit 1
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (1.08s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin (0.25s)
+        vanish_test.go:175: grpc/fin: the next dial came 214.109709ms after the cut
+        vanish_test.go:192: after a FIN the Worker says the silence ended the stream (214.109709ms after the cut): the FIN was not noticed. Log:
+            {"time":"2026-12-22T22:43:56.519525+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58822","transport":"grpc","traceId":"d41036be87359cbf9aff31c00394d270"}
+            {"time":"2026-12-22T22:43:56.720202+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58822","transport":"grpc","in":"8.032752ms","error":"no answer to the last heartbeats"}
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin (0.28s)
+        vanish_test.go:175: wss/fin: the next dial came 213.781041ms after the cut
+        vanish_test.go:192: after a FIN the Worker says the silence ended the stream (213.781041ms after the cut): the FIN was not noticed. Log:
+            {"time":"2026-12-22T22:43:57.059921+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58846","transport":"wss","traceId":"91a85adab1da330fd4cff09bd1064200"}
+            {"time":"2026-12-22T22:43:57.261374+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58846","transport":"wss","in":"10.988719ms","error":"no answer to the last heartbeats"}
+            {"time":"2026-12-22T22:43:57.276381+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58846","transport":"wss","traceId":"59db6b4c739e08d90655081fe4a927fc"}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.790s
+FAIL

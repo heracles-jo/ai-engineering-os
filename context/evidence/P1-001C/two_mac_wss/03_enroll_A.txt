@@ -1,0 +1,8 @@
+$ cd $W1; <code> | worker enroll --server 127.0.0.1:18443 --server-fingerprint <pin> --state-dir state --key-storage file
+Enrolled. The enrollment is in state
+Worker 01a29df3-e42f-7f01-9ab0-73162374df89 (gate-a), tenant 01a29df3-8c6e-734c-a9ac-8443e16ef82a
+Control Plane: 127.0.0.1:18443, trusted by fingerprint sha256:0a4e1f48a8b52fd7f69041fe200b6119d87fbd494333f4b4b5f3ea8f8646b145
+Certificate 85263349e259c343388af15dcfbbd841420f05a026d0f0a325a14c5b76c993c3: valid until 2026-12-29T22:32:16+09:00
+Private key: in a file only its owner can read, in state (weak protection: anyone who can read this account's files can copy it)
+Connect with: aeos-worker run
+exit=0

@@ -1,0 +1,235 @@
+# HEAD c0145c4 2026-12-22T13:37:03Z; cmd: make check
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 65ms using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 <repo>/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  22:37:06
+   Duration  456ms (import 30%, transform 27%, tests 21%, worker 21%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 94ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 280ms
+  Running TypeScript ...
+  Finished TypeScript in 1333ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 132ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       10.233s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     (cached)
+?       github.com/heracles-jo/ai-engineering-os/internal/audit [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    (cached)
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        (cached)
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.925s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        56.983s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   (cached)
+ok      github.com/heracles-jo/ai-engineering-os/internal/workertransport       (cached)
+?       github.com/heracles-jo/ai-engineering-os/db/migrations  [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/api    (cached)
+?       github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1      [no test files]
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=c0145c4' -o bin/ ./cmd/...
+GOOS=linux GOARCH=amd64 go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=c0145c4' -o bin/linux-amd64/ ./cmd/...
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+python3 -B scripts/test_pr_audit.py
+pr-audit: IsADirectoryError (Is a directory)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: gh listed no pull request
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+..pr-audit: diff-tree failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+....pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: FileNotFoundError (No such file or directory)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: status failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: git status exited 128 (what it said is not shown here: run it by hand to read it)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.....pr-audit: pull request #11 is listed twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json is not an object
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.......pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.........................................pr-audit: refs/remotes/origin/main does not name a commit (git fetch origin)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.
+----------------------------------------------------------------------
+Ran 66 tests in 67.649s
+
+OK
+python3 -I scripts/compose_test.py
+...................................................................
+----------------------------------------------------------------------
+Ran 67 tests in 5.967s
+
+OK
+python3 -I scripts/compose.py check
+PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written and as rendered by docker compose 5.3.1 config for 2 profile combinations
+buf generate -o bin/.gen-check
+buf format --diff --exit-code
+buf lint
+buf build
+vacuum lint -b -q -r vacuum-ruleset.yaml -n warn api/openapi/openapi.yaml
+ using ruleset 'vacuum-ruleset.yaml' (containing 57 rules)
+ vacuuming file 'api/openapi/openapi.yaml' against 57 rules: https://quobix.com/vacuum/rulesets/recommended
+
+ --> use the <dashboard> command to be able to navigate results interactively <--
+
+ | Quality Score: 100/100 [A+]
+
+ | ✓ A perfect score! Like Mary Poppins, practically perfect in every way. Incredible, well done!
+
+ use --debug if you want to enable developer logging
+
+go test ./api/...
+ok      github.com/heracles-jo/ai-engineering-os/api    (cached)
+?       github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1      [no test files]
+exit 0
