@@ -383,7 +383,9 @@ func (x *Ack) GetRenewalKeySpent() bool {
 // Worker's updates and only grows; updates arrive in seq order, and one
 // that a later update made needless is not sent at all, so seqs may skip.
 // The Worker keeps an update and then acknowledges its seq; until then it
-// is sent again on every stream.
+// is sent again on the next stream, for as long as the Control Plane keeps
+// it: a renewed certificate's update also goes, unacknowledged, when a
+// stream opens with that certificate or a later renewal replaces it.
 type ControlUpdate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Seq   uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
