@@ -29,20 +29,25 @@ env:
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
 # away after it. The repository is public: on the owner's own machines a job
 # would run the code of anybody's pull request there. `make docs-check` reads
-# this file as text and fails when a job names a runner other than the two
-# below, when a step is told to continue after an error, when an action is not
-# pinned to a commit, or when the token is given more than reading the
-# contents. That catches a slip, not every way around it.
+# this file as text and fails when a job names a runner other than the one
+# for its platform, when a step is told to continue after an error, when an
+# action is not pinned to a commit, or when the token is given more than
+# reading the contents. It accepts one way of writing each of these: a job
+# begins with its id, name: and runs-on:, in that order. That catches a slip,
+# not every way around it.
 #
 # The three Linux jobs do not depend on each other and run side by side. What
 # one job downloads and compiles, another does again: nothing is handed from
 # job to job.
 #
-# Caches (ADR-032 decision 4). Every job only restores. A cache is saved by a
-# run of a push to main alone, by the one job named for it, after that job's
-# checks passed: a pull request, from a fork or not, never saves one. The
-# macOS job runs on pull requests only, so there is no run that could save a
-# cache for it: it uses none.
+# Caches (ADR-032 decision 4). As written here, a cache is saved by a run of
+# a push to main alone, by the one job named for it, and a run of a pull
+# request saves none. What Go, pnpm and Playwright keep is saved after that
+# job's checks passed. The tools of mise are saved by its action right after
+# it installed them, before the checks. A pull request that changes this file
+# can save a cache: GitHub keeps that one to the pull request. The macOS job
+# runs on pull requests only, so no run could save a cache for it: it has
+# none.
 jobs:
   linux:
     name: linux amd64 (go, web, docs)
@@ -117,12 +122,13 @@ jobs:
         with:
           version: 2026.12.12
           cache_save: false # the job `linux` saves it
-      - name: where Go keeps what it downloads and compiles
+      - name: where Go and pnpm keep what they download and compile
         id: dirs
         run: |
           {
             echo "gomod=$(go env GOMODCACHE)"
             echo "gobuild=$(go env GOCACHE)"
+            echo "pnpm=$(cd web && pnpm store path)"
           } >> "$GITHUB_OUTPUT"
       - name: restore the Go modules and the Go build cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -132,12 +138,23 @@ jobs:
             ${{ steps.dirs.outputs.gobuild }}
           key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
+      # The integration run of internal/webui reads the built console and
+      # skips its test without one. When all of Linux was one job, `make
+      # check` had built it in the same directory before this ran.
+      - name: the console, built into the binary the integration tests read
+        run: make web-install web-dist
       - run: make test-integration
 
   e2e:
-    # The console in a real browser, against the real binaries (ADR-021).
     name: linux amd64 (e2e)
     runs-on: ubuntu-24.04
+    # The console in a real browser, against the real binaries (ADR-021).
     # Took 2m49s, the download of the browser in it.
     timeout-minutes: 10
     steps:
@@ -194,10 +211,10 @@ jobs:
           key: ${{ steps.browser-cache.outputs.cache-primary-key }}
 
   macos:
-    # Runs on pull requests only and skips the web build, as before.
     name: macos arm64 (go)
-    if: github.event_name == 'pull_request'
     runs-on: macos-15
+    # Runs on pull requests only and skips the web build, as before.
+    if: github.event_name == 'pull_request'
     # Took 3m25s without a cache.
     timeout-minutes: 10
     steps:
