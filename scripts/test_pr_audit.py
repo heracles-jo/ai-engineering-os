@@ -443,10 +443,15 @@ class Case(unittest.TestCase):
                        {'state': 'merged', 'merged_at': None, 'merge': None}, {'merged_at': 'bad'},
                        {'merged_at': '2026-12-21 05:39:40'}, {'draft': True}, {'merged_at': '2026-13-32T28:67:88Z'},
                        {'merged_at': '2026-02-30T00:00:00Z'}, {'merged_at': '2026-12-21T05:39:40Z and more'},
-                       {'merged_at': ' 2026-12-21T05:39:40Z'}, {'head': '\n'}, {'head': 'a b'}, {'base': 'main\n'}):
+                       {'merged_at': ' 2026-12-21T05:39:40Z'}, {'head': '\n'}, {'head': 'a b'}, {'base': 'main\n'},
+                       {'head': 'a\u009bb'}, {'base': 'a\u0085b'}, {'head': 'a\u00a0b'}, {'base': 'a\u200bb'},
+                       {'head': 'a\u2028b'}, {'head': 'a\ud800b'}, {'head': 'a\x7fb'}, {'head': ['f8']}, {'base': None}):
             self.prs = [dict(good, **change)]
             self.assertEqual(self.run_audit(), 2, change)
             self.assertNotIn('MERGED_INTO_MAIN', self.text(), change)
+        self.prs = [dict(good, head='\ud55c\uae00/\u00e9-f8')]  # a name is any text that is printed as it is
+        self.assertEqual(self.run_audit(), 0)
+        self.assertIn('#12 \ud55c\uae00/\u00e9-f8 -> main ', self.text())
         for missing in good:
             self.prs = [{k: v for k, v in good.items() if k != missing}]
             self.assertEqual(self.run_audit(), 2, missing)
@@ -488,6 +493,8 @@ class Case(unittest.TestCase):
                     {'head': above, 'abandoned': True},
                     {'head': above, 'abandoned': True, 'note': False},
                     {'head': above, 'replaced_by': 1, 'note': '  '},
+                    {'head': above, 'abandoned': True, 'note': '\x00'},
+                    {'head': above, 'abandoned': True, 'note': '\u200b \u00a0\t\x1b'},
                     'abandoned'):
             self.assertEqual(self.run_audit({'15': ack}), 1, ack)
             self.assertIn('CLOSED_UNRESOLVED', self.line('#15 '), ack)
@@ -1006,17 +1013,19 @@ class Case(unittest.TestCase):
         for answer, shown in (("printf '%s\\n' '{\"SYNTHETIC-TOKEN\": tr'", 'JSONDecodeError at line 1 column 21 of what was read as JSON'),
                               ("printf 'SYNTHETIC-TOKEN \\377\\n'", 'UnicodeDecodeError'),
                               (f'cat {shlex.quote(str(deep))}', 'RecursionError')):
-            said = io.StringIO()
-            with self.gh_is(f'#!/bin/sh\n{answer}\n'), contextlib.redirect_stderr(said):
+            said, printed = io.StringIO(), io.StringIO()
+            with self.gh_is(f'#!/bin/sh\n{answer}\n'), contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
                 self.assertEqual(self.ends(lambda: audit.main(None, {}, self.lines.append)), 2, shown)
             self.assertEqual(said.getvalue(), f'pr-audit: {shown}\n{end}')
+            self.assertEqual(printed.getvalue(), '', shown)
         real, audit.ACKS = audit.ACKS, self.root / 'records-SYNTHETIC-TOKEN'
         audit.ACKS.mkdir()
         try:
-            said = io.StringIO()
-            with contextlib.redirect_stderr(said):
+            said, printed = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
                 self.assertEqual(audit.main([], None, self.lines.append), 2)
             self.assertEqual(said.getvalue(), f'pr-audit: IsADirectoryError (Is a directory)\n{end}')
+            self.assertEqual(printed.getvalue(), '')
         finally:
             audit.ACKS = real
         said = io.StringIO()
@@ -1029,24 +1038,56 @@ class Case(unittest.TestCase):
         one = self.open_pr(36, 'p6')
         self.on_github()
         forged = '#42 topic -> main head 0000000 merge 0000000 MERGED_INTO_MAIN'
-        for record in ({'head': 'Authorization: Bearer SYNTHETIC-TOKEN'}, f'SYNTHETIC-TOKEN\n{forged}', dict(one, number=37, head=f'SYNTHETIC-TOKEN\n{forged}')):
+        last = dict(one, number=39)
+        end = 'pr-audit: a command failed or the input is malformed, nothing can be concluded\n'
+        for record in ({'head': 'Authorization: Bearer SYNTHETIC-TOKEN'}, f'SYNTHETIC-TOKEN\n{forged}', dict(one, number=37, head=f'SYNTHETIC-TOKEN\n{forged}'),
+                       dict(one, number=37, head='SYNTHETIC\u009bFORGED'), dict(one, number=37, base='SYNTHETIC\u0085FORGED')):
             self.lines = []
-            said = io.StringIO()
-            with self.gh_is(self.answers(one, record)[0]), contextlib.redirect_stderr(said):
+            said, printed = io.StringIO(), io.StringIO()
+            with self.gh_is(self.answers(one, record, last)[0]), contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
                 self.assertEqual(audit.main(None, {}, self.lines.append), 2, record)
-            self.assertEqual(said.getvalue(), 'pr-audit: pull request record 2 of the 2 listed is malformed (what it holds is not shown here)\n'
-                             'pr-audit: a command failed or the input is malformed, nothing can be concluded\n', record)
+            self.assertEqual(said.getvalue(), f'pr-audit: pull request record 2 of the 3 listed is malformed (what it holds is not shown here)\n{end}', record)
+            self.assertEqual(printed.getvalue(), '', record)
             self.assertEqual(self.lines, ['pull requests of github.com/o/r, the repository that origin is'], record)
+        # a field written twice: json would keep the last, and the first could say another state
+        written, twice = json.dumps(one), json.dumps(one).replace('{', '{"state": "closed", "head": "SYNTHETIC-TOKEN", ', 1)
+        script = self.answers(one)[0]
+        self.assertEqual(json.loads(twice), one)
+        self.assertIn(shlex.quote(written), script)
+        self.lines = []
+        said, printed = io.StringIO(), io.StringIO()
+        with self.gh_is(script.replace(shlex.quote(written), shlex.quote(twice))), contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
+            self.assertEqual(audit.main(None, {}, self.lines.append), 2)
+        self.assertEqual(said.getvalue(), f'pr-audit: a pull request record has a field twice\n{end}')
+        self.assertEqual(printed.getvalue(), '')
+        self.assertEqual(self.lines, [])
         self.prs = [one]
         self.assertEqual(self.run_audit(), 0)
         clean = self.lines
+        self.assertEqual(clean[-1], 'merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 0')
+        self.assertNotIn('CLOSED_UNMERGED.json', self.text())
         for keys in ((f'123\n{forged}\n',), ('SYNTHETIC-TOKEN',), ('042',), ('36 ',), ('',), ('7x', 'SYNTHETIC-TOKEN', '99')):
-            self.assertEqual(self.run_audit({key: {} for key in keys}), 1, keys)
+            said, printed = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(said), contextlib.redirect_stdout(printed):
+                self.assertEqual(self.run_audit({key: {} for key in keys}), 1, keys)
+            self.assertEqual(said.getvalue() + printed.getvalue(), '', keys)
             strange = [key for key in keys if key != '99']
             self.assertEqual([l for l in self.lines if l not in clean[:-1]],
                              ['CLOSED_UNMERGED.json has a record for 99, which is not a pull request closed without merging'] * (len(keys) - len(strange))
                              + [f'CLOSED_UNMERGED.json has keys that are not the number of a pull request: {len(strange)} (they are not shown here)',
                                 f'merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: {len(keys)}'], keys)
+        # with other problems and a good record beside them: each is counted once, and a good record is not counted
+        gone = [self.branch(f'p6{c}', 'main', f'{c}.txt', 'gone\n', push=False) for c in 'xyz']  # origin is a url of GitHub here
+        for number, head in zip((40, 41, 42), gone):
+            self.pr(number, f'p6-{number}', head)
+        records = {'40': {'head': gone[0], 'abandoned': True, 'note': 'the owner, 2026-12-22'}, '99': {}, 'SYNTHETIC-TOKEN': {}}
+        self.assertEqual(self.run_audit(records), 1)
+        self.assertIn('CLOSED_ABANDONED on record', self.line('#40 '))
+        self.assertEqual([self.line(f'#{n} ').split(' (')[0].split()[-1] for n in (41, 42)], ['CLOSED_UNRESOLVED'] * 2)
+        self.assertEqual([l for l in self.lines if l.startswith('CLOSED_UNMERGED.json')],
+                         ['CLOSED_UNMERGED.json has a record for 99, which is not a pull request closed without merging',
+                          'CLOSED_UNMERGED.json has keys that are not the number of a pull request: 1 (they are not shown here)'])
+        self.assertEqual(self.lines[-1], 'merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 4')
 
     def test_a_name_can_neither_start_a_line_nor_move_the_cursor(self):
         seen = []
@@ -1144,7 +1185,10 @@ class Case(unittest.TestCase):
                                  ('FAILED (errors=1, expected failures=1)', False), ('FAILED (failures=0, errors=1)', False),
                                  ('unrelated failures=1', False), ('OK', False), ('', False), ('FAILED (failures=1,', False),
                                  ('FAILED (failures=2) unrelated', False), ('FAILED (failures=1, skipped=2, expected failures=1)', True),
-                                 ('FAILED (failures=1, SYNTHETIC=1)', False), ('x FAILED (failures=1)', False)):
+                                 ('FAILED (failures=1, SYNTHETIC=1)', False), ('x FAILED (failures=1)', False),
+                                 ('FAILED (failures=1, errors=1, errors=2)', False), ('FAILED (failures=1, skipped=1, errors=1)', False),
+                                 ('FAILED (failures=1, errors=0)', False),
+                                 ('FAILED (failures=1, errors=2, skipped=1, expected failures=1, unexpected successes=1)', True)):
             self.assertIs(runner.failed(last), is_failure, last)
         sources = runner.read()
         self.assertEqual(sorted(sources), sorted((runner.SCRIPT, runner.TESTS, runner.RUNNER)))

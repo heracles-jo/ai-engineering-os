@@ -83,7 +83,6 @@ QUERY = ('.[] | {number, state, draft, merged_at, merge: .merge_commit_sha, head
 FIELDS = {'number', 'state', 'draft', 'merged_at', 'merge', 'head', 'head_sha', 'base', 'base_sha'}
 SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
 WHEN = '%Y-%m-%dT%H:%M:%SZ'
-NAME = re.compile(r'[^\s\x00-\x1f\x7f]+')
 MAIN = 'refs/remotes/origin/main'
 HOST = 'github.com'
 H = re.escape(HOST)
@@ -206,9 +205,20 @@ def gh(repo, path, query):
     return run('gh', 'api', '--hostname', HOST, '--paginate', f'repos/{repo}/{path}', '--jq', query)[1].decode()
 
 
+def once(what):
+    """A reader of the pairs of a JSON object that refuses a key written twice: json would keep the last and say nothing."""
+    def pairs(items):
+        keys = [k for k, _ in items]
+        if len(keys) != len(set(keys)):
+            raise Failed(f'{what} twice')
+        return dict(items)
+    return pairs
+
+
 def list_prs(repo):
     """Every pull request of the repository, all pages."""
-    return [json.loads(line) for line in gh(repo, 'pulls?state=all&per_page=100', QUERY).splitlines() if line.strip()]
+    return [json.loads(line, object_pairs_hook=once('a pull request record has a field'))
+            for line in gh(repo, 'pulls?state=all&per_page=100', QUERY).splitlines() if line.strip()]
 
 
 def main_now(repo):
@@ -222,6 +232,17 @@ def check_runs(repo, sha):
     return ', '.join(sorted(out.splitlines())) or 'no check runs'
 
 
+def shown(text):
+    """Whether text has a character that is printed as itself and is not a space: plain() below prints any other as '?'."""
+    return any(c.isprintable() and c != ' ' for c in text)
+
+
+def name(text):
+    """Whether text can be the name of a branch in a line of this audit: every character is printed as itself and none is a space.
+    The rule is the one plain() prints by, so a name that passes is printed unchanged."""
+    return isinstance(text, str) and text != '' and text.isprintable() and ' ' not in text
+
+
 def validate(prs):
     """Refuse a listing that is not what the GitHub API gives for pull requests."""
     if not isinstance(prs, list):
@@ -230,7 +251,7 @@ def validate(prs):
     for place, p in enumerate(prs, 1):
         ok = (isinstance(p, dict) and set(p) == FIELDS and type(p['number']) is int and p['number'] > 0
               and p['state'] in ('open', 'closed') and type(p['draft']) is bool
-              and all(isinstance(p[k], str) and NAME.fullmatch(p[k]) for k in ('head', 'base'))
+              and all(name(p[k]) for k in ('head', 'base'))
               and all(isinstance(p[k], str) and SHA.fullmatch(p[k]) for k in ('head_sha', 'base_sha'))
               and (p['merge'] is None or isinstance(p['merge'], str) and SHA.fullmatch(p['merge']) is not None))
         if ok and p['merged_at'] is not None:
@@ -246,12 +267,7 @@ def validate(prs):
 
 def load_records(text):
     """The closure records, refusing a key that is written twice."""
-    def pairs(items):
-        keys = [k for k, _ in items]
-        if len(keys) != len(set(keys)):
-            raise Failed('CLOSED_UNMERGED.json has a key twice')
-        return dict(items)
-    return json.loads(text, object_pairs_hook=pairs)
+    return json.loads(text, object_pairs_hook=once('CLOSED_UNMERGED.json has a key'))
 
 
 def closure(p, ack, verdict):
@@ -262,7 +278,7 @@ def closure(p, ack, verdict):
         return None, 'its record is malformed'
     if ack.get('head') != p['head_sha']:
         return None, 'its record is for another head commit'
-    if not isinstance(ack.get('note'), str) or not ack['note'].strip():
+    if not isinstance(ack.get('note'), str) or not shown(ack['note']):
         return None, 'its record has no note that says on what ground'
     if ('replaced_by' in ack) == ('abandoned' in ack):
         return None, 'its record must have exactly one of replaced_by and abandoned'

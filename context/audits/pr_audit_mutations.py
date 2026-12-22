@@ -35,12 +35,16 @@ def last_line(r):
     return lines[-1] if lines else f'no output (exit status {r.returncode})'
 
 
-FAILED = re.compile(r'FAILED \(failures=[1-9][0-9]*(, (errors|skipped|expected failures|unexpected successes)=[0-9]+)*\)')
+FAILED = re.compile(r'FAILED \(failures=[1-9][0-9]*(, errors=[1-9][0-9]*)?(, skipped=[1-9][0-9]*)?'
+                    r'(, expected failures=[1-9][0-9]*)?(, unexpected successes=[1-9][0-9]*)?\)')
 
 
 def failed(last):
     """Whether the last line of unittest says that an assertion failed: errors alone, expected failures and other
-    words that hold "failures=" do not count, and the line must be the whole summary that unittest writes."""
+    words that hold "failures=" do not count, and the line must be the whole summary that unittest writes: each count
+    at most once, in the order of unittest, and none of them zero (unittest leaves a count of zero out).
+    The line is the last that the test process wrote: a test file that writes such a line itself after unittest
+    ended would be taken for a failed assertion, and the test file of this audit writes none."""
     return bool(FAILED.fullmatch(last))
 
 
@@ -68,7 +72,7 @@ MUTATIONS = {
     'refuse a hyphen in the name of the repository': ("r'([A-Za-z0-9_.-]+?)'", "r'([A-Za-z0-9_.]+?)'"),
     'refuse a name of a repository that starts with a dot': ("r'([A-Za-z0-9_.-]+?)'", "r'([A-Za-z0-9_-][A-Za-z0-9_.-]*?)'"),
     'refuse .git/ at the end of the url': ("(?:\\.git)?/?')", "(?:\\.git|/)?')"),
-    'take .git for a part of the name in the ssh forms': ("(?:\\.git)?/?')", "/?')"),
+    'take .git for a part of the name in every form of the url': ("(?:\\.git)?/?')", "/?')"),
     'compare main with the base of the first pull request': ("    if there is not None and there != tip:\n", "    if there is not None and there != (prs[0]['base_sha'] if prs else tip):\n"),
     'compare main only when a pull request is open': ("    if there is not None and there != tip:\n", "    if there is not None and there != tip and any(p['state'] == 'open' for p in prs):\n"),
     'show what a malformed record holds': ("is malformed (what it holds is not shown here)')", "is malformed: ' + str(p)[:120])"),
@@ -129,7 +133,18 @@ MUTATIONS = {
     'accept merged and draft at once': (" and not p['draft'])", ')'),
     'accept anything as the time of the merge': ("ok = (when(p['merged_at'])", "ok = (isinstance(p['merged_at'], str) and p['merged_at'] != ''"),
     'accept a time that no clock shows': ("datetime.datetime.strptime(text, WHEN).strftime(WHEN) == text", "re.fullmatch(r'\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ', text) is not None"),
-    'accept any text as a branch name': ("isinstance(p[k], str) and NAME.fullmatch(p[k]) for k in ('head', 'base')", "isinstance(p[k], str) and p[k] for k in ('head', 'base')"),
+    'accept any text as a branch name': ("and all(name(p[k]) for k in ('head', 'base'))", "and all(isinstance(p[k], str) and p[k] for k in ('head', 'base'))"),
+    'accept a branch name with a character that is not printed': ("text != '' and text.isprintable() and ' ' not in text", "text != '' and not re.search(r'[\\s\\x00-\\x1f\\x7f]', text)"),
+    'accept a branch name with a space': ("text.isprintable() and ' ' not in text", "text.isprintable()"),
+    'accept an empty branch name': ("isinstance(text, str) and text != '' and", "isinstance(text, str) and"),
+    'keep the last of a field that a pull request record has twice': ("json.loads(line, object_pairs_hook=once('a pull request record has a field'))", "json.loads(line)"),
+    'say the count of the listing for the place of a malformed record': ("record {place} of the {len(prs)} listed", "record {len(prs)} of the {len(prs)} listed"),
+    'say the place of a malformed record for the count of the listing': ("record {place} of the {len(prs)} listed", "record {place} of the {place} listed"),
+    'print a malformed record before refusing it': ("            raise Failed(f'pull request record {place}", "            print(p)\n            raise Failed(f'pull request record {place}"),
+    'print the record file on stderr when a key is not a number': ("        problems += len(acks) - len(numbers)\n", "        problems += len(acks) - len(numbers)\n        print(acks, file=sys.stderr)\n"),
+    'print the text of an error of python': ("        print(f'pr-audit: {said}\\npr-audit: a command failed", "        print(e)\n        print(f'pr-audit: {said}\\npr-audit: a command failed"),
+    'say that keys are not numbers when all of them are': ("    if len(acks) > len(numbers):", "    if len(acks) >= len(numbers):"),
+    'count every record for a key that is not a number': ("        problems += len(acks) - len(numbers)\n", "        problems = len(acks)\n"),
     'accept a missing merge commit': ('if not merge or not exists(merge):', 'if False:'),
     'accept a merge commit outside main': ("elif not is_ancestor(merge, tip):", 'elif False:'),
     'accept a missing head commit': ('        elif not exists(head):\n            why = f"head', '        elif False:\n            why = f"head'),
@@ -154,7 +169,8 @@ MUTATIONS = {
     'assume the commits of a closed pull request exist': ("            if exists(head) and exists(p['base_sha']):", '            if True:'),
     'do not count CLOSED_UNRESOLVED': ('            problems += became is None', '            problems += 0'),
     'accept a record for another head': ("if ack.get('head') != p['head_sha']:", 'if False:'),
-    'accept a record without a note': ("if not isinstance(ack.get('note'), str) or not ack['note'].strip():", 'if False:'),
+    'accept a record without a note': ("if not isinstance(ack.get('note'), str) or not shown(ack['note']):", 'if False:'),
+    'accept a note of characters that are not printed': ("or not shown(ack['note']):", "or not ack['note'].strip():"),
     'accept a record with both outcomes': ("if ('replaced_by' in ack) == ('abandoned' in ack):", "if 'replaced_by' not in ack and 'abandoned' not in ack:"),
     'accept a truthy abandoned': ("if ack['abandoned'] is True else", "if ack['abandoned'] else"),
     'accept a replaced_by that is not an integer': ("if type(by) is not int or by == p['number']:", "if by == p['number']:"),
@@ -208,6 +224,7 @@ RUNNER_MUTATIONS = {
     'runner: take the first thing the tests said': ('return lines[-1] ' 'if lines', 'return lines[0] if lines'),
     'runner: take any mention of failures for a failed assertion': ('return bool(' 'FAILED.fullmatch(last))', "return 'failures=' in last"),
     'runner: take the start of a line for the summary': ('return bool(' 'FAILED.fullmatch(last))', 'return bool(FAILED.match(last))'),
+    'runner: take a count twice in the summary': ("(, errors=[1-9][0-9]*)" "?(, skipped", "(, errors=[1-9][0-9]*)*(, skipped"),
     'runner: do not run the mutations of the runner': ('for name, change in ' 'RUNNER_MUTATIONS.items()])', 'for name, change in {}.items()])'),
     'runner: run a mutation that does not apply': ('if sources[target].count(old) ' '!= 1:', 'if False:'),
     'runner: run the tests on the unchanged files': ('text.replace(old, new) ' 'if file == target else text', 'text'),
