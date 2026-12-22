@@ -8,9 +8,9 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. �
 |---|---|---|---|---|
 | Codex 5A | Codex CLI(사용자가 로그인한 그대로), `gpt-6.3-astra` | HEAD `58642c3`, base `origin/main` `37df047`. task 전체 diff, rework 여덟 commit, merge 둘, PR #38 | **FAIL**: high 1(N20 새로), medium 3(M4·N7 일부 남음, N21 새로), low 6(L3·N18·N19 일부 남음, N22–N24 새로) | coordinator의 scratchpad `P1-001D_codex_5a.md` |
 | Codex 5B | Codex CLI, 보고서의 머리에 "OpenAI Codex, GPT-6" | HEAD `58642c3`, base `37df047`. 4차 B의 처리, 5차의 바뀜, merge 둘 | **FAIL**: high 0, medium 1(M6 일부 남음), low 5(L10 일부 남음, L15–L18 새로) | `P1-001D_codex_5b.md` |
-| 새 문맥 Claude Code | Claude Code subagent | — | 6차 수정을 시작할 때 아직 도는 중이었다(판정을 받지 않았다) | — |
+| 새 문맥 Claude Code | Claude Code subagent `claude-opus-5-5`(작성자의 문맥·결론 없음) | `58642c3`: `f63c00f..ecaf73c`, merge 둘, `git diff origin/main...58642c3`. 변형 Y·Z를 스스로 넣었다(Z10 생존: 같은 뜻이라고 보았다) | **PASS**: low 1(L1: 통합 test 둘이 시간에 기대어 부하에서 거짓으로 실패). 4차 L1은 닫혔다고 확인 | `P1-001D_claude_5.md` |
 
-통과는 둘 다여야 하므로(Codex FAIL) 6차에서 고쳤다. id 앞의 A·B는 Codex 5A·5B다. **아래의 명령·재현·변형은 모두 구현한 세션이 돌린 것이고 독립 리뷰가 아니다.**
+통과는 둘 다여야 하므로(Codex FAIL) 6차에서 고쳤다. id 앞의 A·B는 Codex 5A·5B, Claude는 새 문맥 Claude Code의 것이다. **아래의 명령·재현·변형은 모두 구현한 세션이 돌린 것이고 독립 리뷰가 아니다.**
 
 ## 결함마다의 처리 (5차 리뷰)
 
@@ -38,6 +38,8 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. �
 | B-L17 (low) | CA 철자 test가 `serve`의 입구를 지나지 않는다 | 고침 | `cmd/controlplane`: `serveWith` seam으로 실제 `serve` 명령을 돌리고 받은 `caDir`를 본다. Worker의 철자 표에 `config status`를 더했다. 변형 C1(serve의 `dirlock.Dir` 줄 삭제) 검출: 4차의 "test가 없는 것"의 그 한 줄이 닫혔다 |
 | B-L18 (low) | 유효 기간을 lock을 기다리기 전의 시각으로 본다 | 고침 | `identity.go`의 `lockIdentitiesAt`: 기다린 만큼 `now`를 옮긴다(`Rotate`·`Prepare`·`LoadIdentities`). test `TestARotationThatWaitedChecksTheTimeItGotTheLock`. 재현 FAIL. 변형 T1 검출 |
 | B (6절, 덮지 않은 것) | 활성화가 ack되지 않은 update를 지우는 것을 따로 보이는 단언이 없다 | 고침(test) | `TestActivationRemovesTheUpdateItDelivers`(통합). 사본에서 그 DELETE를 끈 변형 I1 검출 |
+| Claude L1 (low) | `TestUpdatesReplayOverTheStream`(700ms 조용한 구간 뒤에 pins를 본다)과 `TestWorkerRenewsAndFollowsTheGateway`(heartbeat 250ms, 인증서 15초)가 부하(load 50–58)에서 거짓으로 실패 | 고침(test) | pins는 15초 기한까지 기다리고(`untilPins`), 조용한 구간은 update가 오지 않는다는 확인에만 쓴다. 갱신 test의 인증서 수명을 30초로(창 10초), 기한을 수명의 세 배 + 120초로, Worker가 멈추면 gateway log도 찍는다. 단언은 그대로다. ADR-031 결정 9·승인받는 것 9, THREAT_MODEL의 "15초"를 30초로 |
+| 6차 검증에서 (스스로) | `go test -race`가 `TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace`에서 DATA RACE를 냈다(go-keyring의 메모리 mock map, 두 `Enroll`) | 고침(test) | `58642c3`에도 있다(그 사본에서 `-count=10`에 race 2건). 두 `Enroll`은 state directory의 flock으로 차례를 지키지만 race detector는 kernel lock을 보지 못하고, 둘은 한 process의 mock keychain을 쓴다. 뒤의 것의 읽기가 앞의 것이 돌아온 뒤로 기다리게 했다(detector가 보는 channel). 고친 뒤 `-count=20 -race` race 0. 제품 code의 경쟁은 아니다: 실제로는 다른 process이고 flock이 차례를 정한다 |
 | B (4절, 문장) | "모든 명령이 입구에서 정리한다"가 넓다 | 고침(문서) | 승인받는 것 8: Worker의 명령과 `ca`·`gateway`·`serve --ca-dir`. `controlplane config`·`serve --config-dir`는 예전 처리 그대로 |
 | B (4절, 예전부터) | 상대 경로와 논리적 `PWD`로 설정 directory의 분리 검사가 다른 철자를 볼 수 있다 | 고치지 않음 | reviewer가 main에도 있는 것으로 보고 이 task의 지적에서 뺐다. ADR-015의 분리 보장에 걸리므로 "열린 것"에 적었다 |
 
@@ -48,6 +50,7 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. �
 | B-M6를 고친 길(읽히는 기록)에 key id 꼴의 검사가 없었다 | `keyIDPattern`으로 거른다. test와 변형 K3 |
 | `serve`의 철자 test가 `filepath.Join`의 정리 때문에 입구의 `dirlock.Dir`를 지워도 통과했다 | 받은 `caDir`가 정리된 철자인지를 본다(변형 C1) |
 | T1 변형의 첫 꼴이 build되지 않았다(`start`를 쓰지 않음) | 컴파일되는 꼴로 고쳐 다시 돌렸다 |
+| `mutations.py` → `mutations1.py.txt`의 이름 바꿈이 미리 stage되어 있어 B-M6의 commit `b825b00`에 함께 들어갔다 | 고치지 않았다(amend 금지). 내용은 바뀌지 않았다(rename 100%) |
 
 ## 명령과 결과 (6차)
 
