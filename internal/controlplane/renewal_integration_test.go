@@ -256,11 +256,12 @@ func stopped(m *machine) (error, bool) {
 // being given anything by hand.
 //
 // Seven days cannot pass in a test and the database clock cannot be
-// moved, so the CA signs certificates of 15 seconds here: the Worker must
+// moved, so the CA signs certificates of 30 seconds here: the Worker must
 // outlive several of them. The renewal window is the same third of the
-// lifetime as with seven days.
+// lifetime as with seven days. (15 seconds left a window of five, which a
+// loaded host missed: the fifth review's Claude L1.)
 func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
-	const lifetime = 15 * time.Second
+	const lifetime = 30 * time.Second
 	p := newRenewalPlane(t, lifetime)
 	// A rotation is prepared before the Worker enrolls; the server is
 	// restarted to tell it.
@@ -288,9 +289,9 @@ func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
 
 	// Renewal after renewal, the same Worker stays.
 	keys := map[string]bool{first.KeyID: true}
-	for deadline := time.Now().Add(150 * time.Second); len(keys) < 4 || time.Since(enrolledAt) < 3*lifetime; time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(3*lifetime + 120*time.Second); len(keys) < 4 || time.Since(enrolledAt) < 3*lifetime; time.Sleep(50 * time.Millisecond) {
 		if err, done := stopped(m); done {
-			t.Fatalf("the Worker stopped: %v\n%s", err, m.logs)
+			t.Fatalf("the Worker stopped: %v\nworker:\n%s\ngateway:\n%s", err, m.logs, p.logs)
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("after %s the Worker has had %d keys\nworker:\n%s\ngateway:\n%s", time.Since(enrolledAt), len(keys), m.logs, p.logs)
@@ -395,8 +396,10 @@ type rawStream struct {
 	seq    uint64
 	inbox  chan received2
 	cancel context.CancelFunc
-	// pins are the GatewayPins messages read so far.
-	pins []*workerv1.GatewayPins
+	// pins are the GatewayPins messages read so far, and early the
+	// updates read while waiting for them.
+	pins  []*workerv1.GatewayPins
+	early []*workerv1.ControlUpdate
 }
 
 type received2 struct {
@@ -485,6 +488,27 @@ func (r *rawStream) updates(d time.Duration) []*workerv1.ControlUpdate {
 	return out
 }
 
+// untilPins reads what the gateway sends until pins came or d passed,
+// failing on an error. Updates read meanwhile are kept in early.
+func (r *rawStream) untilPins(d time.Duration) {
+	r.t.Helper()
+	for deadline := time.Now().Add(d); len(r.pins) == 0 && time.Now().Before(deadline); {
+		msg, err, ok := r.next(time.Until(deadline))
+		if !ok {
+			return
+		}
+		if err != nil {
+			r.t.Fatalf("the stream ended: %v", err)
+		}
+		if u := msg.GetUpdate(); u != nil {
+			r.early = append(r.early, u)
+		}
+		if p := msg.GetGatewayPins(); p != nil {
+			r.pins = append(r.pins, p)
+		}
+	}
+}
+
 // ended is the status the stream ends with.
 func (r *rawStream) ended() codes.Code {
 	r.t.Helper()
@@ -571,8 +595,12 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	cert := tls.Certificate{Certificate: [][]byte{enr.Certificate.DER}, PrivateKey: key}
 	scope := &workerv1.Scope{TenantId: tenant.FormatID(enr.Worker.TenantID), WorkerId: tenant.FormatID(enr.Worker.ID)}
 	const quiet = 700 * time.Millisecond
+	// The pins are waited for, up to a deadline (the fifth review's
+	// Claude L1: a fixed quiet spell missed them on a loaded host); a
+	// quiet spell only shows that something does not come.
 	wantPins := func(s *rawStream, what, current, next string) {
 		t.Helper()
+		s.untilPins(15 * time.Second)
 		if len(s.pins) != 1 || s.pins[0].GetCurrent() != current || s.pins[0].GetNext() != next {
 			t.Fatalf("%s: pins %v, want %s %s", what, s.pins, current, next)
 		}
@@ -581,10 +609,10 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	// The first stream gets the pins and no update, and acknowledges
 	// something it was never sent: the stream ends.
 	s := openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
-	if got := s.updates(quiet); len(got) != 0 {
+	wantPins(s, "the first stream", current.Pin(), next.Pin())
+	if got := append(s.early, s.updates(quiet)...); len(got) != 0 {
 		t.Fatalf("the first stream: %v", got)
 	}
-	wantPins(s, "the first stream", current.Pin(), next.Pin())
 	s.ack(5)
 	if c := s.ended(); c != codes.InvalidArgument {
 		t.Fatalf("an ack of nothing sent: %v", c)
