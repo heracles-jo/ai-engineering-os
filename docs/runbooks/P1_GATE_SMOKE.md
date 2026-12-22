@@ -1,0 +1,186 @@
+# P1 gate · 두 Worker의 설정 동기화
+
+P1-GATE(REQ-029, AT-029)의 증거 수집 절차다. [P1 계획](../P1_PLAN.md)의 가상 PC와 실제 PC 결과를 따로 적는다. 실패한 단계에서 멈추고 마지막으로 확인한 상태와 실패 시각을 남긴다. 실행할 수 없으면 사유와 함께 미실행으로 적는다. 이 절차로 Phase 전환을 승인하지 않는다.
+
+## 한 Mac 또는 Linux에서 자동으로
+
+저장소 루트에서 mise 도구, Git 2.38 이상, OpenSSL, 로컬 Docker를 준비한다. 운영 DB나 기존 Worker 디렉터리를 지정하지 않는다.
+
+```sh
+mise exec -- make test-integration
+AEOS_TEST_OWNER=p1-gate-1 mise exec -- scripts/test-integration.sh -v -run '^TestP1GateSmoke$'
+AEOS_TEST_OWNER=p1-gate-1 AEOS_GATE_SMOKE_LONG=1 mise exec -- scripts/test-integration.sh -v -run '^TestP1GateSmoke$'
+mise exec -- make restore-test
+```
+
+첫 명령에 smoke도 들어 있다. 성공 로그를 보려면 둘째 명령으로 따로 실행한다. 스크립트가 임시 PostgreSQL 18.7을 띄우고 끝나면 지운다. 셋째는 제품 주기로 측정하는 선택 실행이다. 환경 변수는 해당 명령에만 설정한다. 넷째는 별도 [복구 훈련](../adr/ADR-026.md)이다. `internal/configrepo/restore_integration_test.go`의 `TestBackupRestore`가 PASS인지 확인하고 `restore drill:` 줄의 RPO 상한과 RTO를 보관한다. SKIP은 복구 성공 증거가 아니다.
+
+[테스트](../../internal/gatesmoke/smoke_integration_test.go)는 실제 Control Plane과 gateway, 별도 state·sync를 쓰는 Worker 둘을 loopback에서 실행한다. 아래 a–e를 차례로 확인하며, 게시된 다섯 revision의 서명 검증을 거친 파일 목록과 SHA-256을 REST로 대조한다. 서버 검사가 필요한 합성 패턴은 검사 요청으로 서버에 전송된다. 게시된 이력과 B에 없어야 한다. 거부된 요청의 임시 저장소나 디스크 잔여물은 검사하지 않는다.
+
+- 기본 실행에서는 [테스트 전용 실행 파일](../../internal/gatesmoke/testdata/fast.go)이 `worker.Run`의 `SyncInterval`만 1초(±20%)로 정한다. 등록과 설정 명령은 Worker CLI로 실행한다. 빠른 실행 결과는 제품의 동기화 속도를 나타내지 않는다.
+- `AEOS_GATE_SMOKE_LONG=1`이면 `worker run`도 CLI로 실행한다. 설정 조회 간격은 15초(±20%)다. heartbeat 20쌍을 모으려면 연결 후 약 5분이 필요하다.
+- 두 실행 모두 heartbeat는 15초마다 보낸다. [관찰 코드](../../internal/gatesmoke/testdata/probe.go)는 기본 실행 파일에 함께 빌드하고 긴 실행에서는 `go build -overlay`로 CLI에 더한다. gRPC binarylog의 공개 인터페이스로 A에서는 Connect, B에서는 첫 실행의 PublishConfig만 본다. 원문은 저장하지 않는다. B가 첫 제안을 준비하면 전송 직전 기다렸다가 A의 게시 뒤에 보낸다. gRPC의 `parent_mismatch`와 같은 부모를 제시한 REST 요청의 HTTP 409 `parent_mismatch`를 모두 확인한다.
+
+### f. 측정값 읽기
+
+`setup`과 a–f의 `elapsed=`, `--- PASS: TestP1GateSmoke`와 같은 실행의 `P1_GATE_METRICS ` 뒤 JSON 한 줄을 보관한다. Go가 앞에 붙이는 파일명과 줄 번호는 뺀다. [PRD 22행](../PRD.md#L22)의 온라인 Worker 수렴 목표는 충돌이 없을 때 설정 변경 이벤트 후 30초다. 제품 주기에서의 해석과 측정 한계는 [실행 증거](../../context/evidence/P1-GATE/README.md)에 적었다.
+
+| JSON 필드 | 뜻 |
+|---|---|
+| `long` | 기본 실행은 `false`, 제품 주기 실행은 `true` |
+| `heartbeat_rtt_ns` | a부터 A의 같은 stream에서 heartbeat 송신과 해당 seq의 ACK 수신 사이 ns. Hello 제외. 실제 쌍 수 `count`(기본 최소 1, 긴 실행 최소 20), `min`, `median`(짝수는 가운데 둘의 평균, ns 미만 버림), `p95`(작은 순서로 ⌈0.95n⌉번째), `max`. 20쌍 미만이면 p95는 최댓값이다 |
+| `publish_to_applied_ns` | 첫 게시의 `createdAt`부터 B의 해당 revision 적용 보고 `reportedAt`까지. DB의 두 트랜잭션 시작 시각 차이다. B의 다음 조회 대기·검증·적용·보고 요청을 포함하며 A의 게시 전 대기와 테스트의 REST 관측 지연은 제외한다 |
+| `edit_to_observed_ns` | A에 첫 파일을 쓰기 직전부터 두 Worker의 해당 revision 적용 보고와 B의 파일 내용을 확인할 때까지. 테스트 프로세스의 단조 시계로 잰 상한이며 REST 조회 대기도 포함한다 |
+| `controlplane_rss_kib`, `worker_a_rss_kib` | 시나리오 뒤 실행 중인 두 PID의 `ps -o rss= -p PID` 값(KiB). 측정 실패 시 `null`과 `SKIP RSS` 사유를 함께 기록. 최대 사용량은 알 수 없다 |
+
+## 실제 Mac 두 대에서 a–e
+
+서로 같은 commit을 쓴다. Mac 1에서 [로컬 Compose](COMPOSE.md)로 Control Plane을 띄운다. A와 B는 각각 Mac 1과 Mac 2의 **호스트**에서 실행한다. Mac 2에서 Mac 1로 이미 허용된 SSH 연결과 포트 전달을 쓸 수 있어야 한다. 없으면 이 경로는 미실행이다. 웹과 DB는 외부에 열지 않는다. 모든 명령은 zsh, 저장소 루트 기준이다. 화면 녹화·명령 추적·터미널 기록을 끈다. 발급 code, 암호문, cookie, 개인 키, 합성 패턴을 기록하거나 공유하지 않는다.
+
+### 준비
+
+1. 두 Mac에서 각각 실행한다. 각자 만든 `W`를 끝까지 쓴다. 빈 개인 디렉터리의 0600 파일에 테스트용 Worker 키를 둔다(보호 수준 약함).
+
+```sh
+umask 077
+unset AEOS_ENROLLMENT_CODE AEOS_WORKER_STATE_DIR AEOS_WORKER_SYNC_DIR GRPC_BINARY_LOG_FILTER
+git rev-parse HEAD
+sw_vers
+uname -m
+mise exec -- git --version
+W=$(mktemp -d "$HOME/p1-worker.XXXXXXXX")
+mise exec -- make build
+```
+
+2. Mac 1에서 별도 개발 환경을 만든다. 아래 포트가 비어 있는지 확인한다. 개발 전용 브라우저 프로필로 인증서 fingerprint를 대조하고 [Compose 절차](COMPOSE.md)에 따라 신뢰한다. 경고를 무시하지 않는다. `https://127.0.0.1:18080/setup`에서 최초 설정 후 같은 사용자로 `/workers`를 연다.
+
+```sh
+export AEOS_DEV_DIR=$(mktemp -d "$HOME/p1-control.XXXXXXXX")
+export AEOS_WEB_PORT=18080 AEOS_GATEWAY_PORT=18443
+mise exec -- make dev-up
+openssl x509 -in "$AEOS_DEV_DIR/browser/cert.pem" -noout -sha256 -fingerprint
+mise exec -- make dev-code
+```
+
+3. Mac 2의 별도 터미널에서 기존 SSH 대상(사용자명@호스트)을 입력한다. Mac 1의 호스트 키를 대조하고 끝날 때까지 유지한다. Worker의 TLS와 fingerprint 검사는 터널 안에서도 동작한다.
+
+```sh
+read 'mac1?Mac 1 SSH 대상> '
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 "$mac1"
+```
+
+4. Mac 2의 원래 터미널에서 B의 첫 게시를 멈출 수 있는 빌드를 만든다. 재시작할 때는 일반 빌드를 쓴다.
+
+```sh
+python3 - <<'PY' > "$W/overlay.json"
+import json, pathlib
+root = pathlib.Path.cwd()
+print(json.dumps({"Replace": {str(root/"cmd/worker/gate_probe.go"):
+                              str(root/"internal/gatesmoke/testdata/probe.go")}}))
+PY
+mise exec -- go build -overlay "$W/overlay.json" -o "$W/worker-probe" ./cmd/worker
+```
+
+### a. 등록과 접속
+
+Mac 1의 `/workers`에서 `gate-a`, `gate-b`를 한 대씩 발급한다. 각각 화면에서 gateway fingerprint를 확인하고 일회용 code를 해당 Mac에 직접 입력한다. 두 Mac에서 각자 다음을 실행한다.
+
+```sh
+read 'pin?gateway fingerprint (sha256: 포함)> '
+read -rs 'one?일회용 code> '
+printf '\n'
+printf '%s\n' "$one" | bin/worker enroll --server 127.0.0.1:18443 --server-fingerprint "$pin" --state-dir "$W/state" --key-storage file
+unset one
+P="$W/sync/personal"
+```
+
+Mac 1에서 A를 시작한다.
+
+```sh
+bin/worker run --state-dir "$W/state" --sync-dir "$W/sync" &
+a=$!
+```
+
+Mac 2에서 B를 시작한다. 첫 줄의 디렉터리 경로만 복사한다. Mac 2에서 파일을 편집하고 상태를 보는 명령은 **다른 터미널**에서 같은 저장소 루트로 이동해 `read 'W?B 디렉터리> '`에 그 경로를 넣고 `P="$W/sync/personal"`을 실행한 뒤 진행한다.
+
+```sh
+printf '%s\n' "$W"
+GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerConfig/PublishConfig "$W/worker-probe" run --state-dir "$W/state" --sync-dir "$W/sync"
+```
+
+Mac 1의 로그인한 브라우저에서 `https://127.0.0.1:18080/v1/workers`를 새로 읽어 두 이름과 서로 다른 ID, 각각 `connected=true`, `config` 중 `kind=user`의 `status=applied`를 확인한 **뒤에** 파일을 만든다. 처음부터 있던 파일은 보류된다. 개인 설정은 보통 12–18초 간격으로 두 번 같은 변경을 본 뒤 게시한다. 아래에서 단계마다 최대 90초 기다리고 다음 단계 전에 보고와 파일을 모두 확인한다.
+
+### b. 같은 줄을 바꾼 두 PC
+
+1. A에서 `printf 'initial\n' > "$P/theme.txt"` 실행. B에서 다음을 확인한다. Mac 1 브라우저의 `/v1/config/revisions`에서 1번의 `id`(UUID)를 확인한다. 숫자 1과 다르다.
+
+```sh
+bin/worker config history --state-dir "$W/state"
+grep -Fx initial "$P/theme.txt"
+```
+
+2. B에서 `printf 'from B\n' > "$P/theme.txt"` 실행. B 실행 터미널에 `prepared`가 나온 뒤 A에서 `printf 'from A\n' > "$P/theme.txt"` 실행. `/v1/config/revisions`에 2번이 뜨면 B 실행 터미널에 **1번의 UUID**를 입력한다. `prepared`부터 2분 안에 끝낸다. `parent_mismatch`가 나오고 다음 동기화에서 충돌이 하나 생겨야 한다. 이력은 여전히 2 → 1이다.
+3. A에서 `grep -Fx 'from A' "$P/theme.txt"`, B에서 아래 명령으로 두 내용이 남았는지 본다. 확인 뒤 B의 편집을 선택한다. 3번이 게시되고 두 PC가 모두 `from B`가 되어야 한다.
+
+```sh
+grep -Fx 'from B' "$P/theme.txt"
+bin/worker config status --state-dir "$W/state"
+bin/worker config diff theme.txt --state-dir "$W/state"
+bin/worker config resolve --mine theme.txt --state-dir "$W/state"
+```
+
+### c. 제외 규칙
+
+A에서 합성 데이터만 쓴다. 마지막 명령은 4번 게시 뒤에 확인한다. `auth.json`은 `path.secret_name`, `sample.toml`은 `secret.`으로 시작하는 사유로 `not sent`여야 한다.
+
+```sh
+printf '{}\n' > "$P/auth.json"
+python3 -c 'import secrets,string; print("token = \"ghp_"+"".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36))+"\"")' > "$P/sample.toml"
+printf 'allowed\n' > "$P/safe.txt"
+bin/worker config status --state-dir "$W/state"
+```
+
+B에서 아래 검사가 성공해야 한다. Mac 1의 `/settings/sync` 개인 이력에서 1–3번은 theme.txt만, 4번은 theme.txt와 safe.txt만 있는지 확인한다. 직접 확인할 때는 `/v1/config/revisions/{id}/files?scopeId={scopeId}`에 같은 이력 항목의 두 값을 넣는다.
+
+```sh
+grep -Fx allowed "$P/safe.txt" && test ! -e "$P/auth.json" && test ! -e "$P/sample.toml" && echo OK
+```
+
+### d. 오프라인
+
+B 실행 터미널에서 Ctrl-C로 종료하고 SSH 터널은 둔다. `/v1/workers`에서 A만 연결된 것을 본다. A에서 `printf 'catch up\n' > "$P/offline.txt"`를 실행한다. 5번 게시 뒤 B에서 `test ! -e "$P/offline.txt" && echo OK`와 4번 적용 상태를 확인한다. B의 원래 실행 터미널에서 같은 state로 시작한다.
+
+```sh
+bin/worker run --state-dir "$W/state" --sync-dir "$W/sync"
+```
+
+양쪽에서 `bin/worker config history --state-dir "$W/state"`가 5번을 따르고 `grep -Fx 'catch up' "$P/offline.txt"`가 성공해야 한다. 5번에는 4번의 두 파일과 offline.txt만 있어야 한다. B에서 c의 검사도 반복한다.
+
+### e. 폐기와 종료
+
+Mac 1에서 두 Worker가 연결된 동안 `/workers`의 **gate-b**를 확인하고 폐기한다(`POST /v1/workers/{id}/revoke`). 다음 heartbeat에서 B가 거부되어 스스로 끝나는지 보고 B 실행 터미널에서 바로 다음을 실행한다.
+
+```sh
+echo $?
+bin/worker run --state-dir "$W/state" --sync-dir "$W/sync"
+echo $?
+```
+
+두 번 모두 인증서 거부와 종료값 1이어야 한다. `/v1/workers`에서 B는 revoked·미연결, A는 연결 유지와 `lastSeenAt` 증가를 확인한다. Mac 1에서 `kill -INT "$a"; wait "$a"`로 종료하고 테스트 A도 폐기한다. SSH 터미널에서 Ctrl-C, Mac 1에서 `mise exec -- make dev-down`을 실행한다. 개발 프로필의 신뢰를 제거한다. dev-down은 volume과 개발 디렉터리를 남긴다. 해당 환경과 두 W는 키가 든 개인 자료로 관리하고 증거에 넣지 않는다.
+
+## 기록지
+
+| 항목 | 확인할 것 | 실측·시각·PASS/FAIL/미실행 사유 |
+|---|---|---|
+| 환경 | commit, 양쪽 OS·CPU·Git, 연결 경로, 시작·종료 시각 | |
+| a | 두 이름, 연결과 첫 보고 | |
+| b | 1번 수신, 2번 뒤 parent_mismatch, 두 편집 보존, 3번 합의 | |
+| c | 제외 규칙 둘, 4번 허용 파일, B와 서버 목록 | |
+| d | B 종료, 5번 게시 시 미연결, 재접속·적용 시각 | |
+| e | 폐기·종료 시각, 재시도, 종료값 둘, A의 다음 heartbeat | |
+| f (자동) | 실행 환경, PASS와 JSON 한 줄, RSS 생략 사유 | |
+| 복구 (별도) | TestBackupRestore 판정, RPO 상한·RTO, 증거 경로 | |
+
+## 남는 한계
+
+가상 실행으로는 Mac 간 통신을 검증할 수 없다. 실제 절차도 SSH 터널을 쓰므로 직접 NAT 통과, WSS, 회선 장애와 장기 단절, OS keychain을 다루지 않는다. 오프라인은 프로세스 중지로 재현한다. 자동 측정은 관찰 코드를 포함한 로컬 한 번의 표본이다. 두 Mac 간 성능, 장기 부하와 운영 복구 목표 달성은 별도 확인이 필요하다.
