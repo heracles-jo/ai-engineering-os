@@ -851,14 +851,55 @@
     {
       "id": "P1-004C",
       "title": "백업 manifest와 복구 훈련",
-      "status": "IN_PROGRESS",
-      "depends_on": ["P1-006"],
+      "status": "IN_REVIEW",
+      "agent": "Claude Code",
+      "implementation": "605fe48",
+      "evidence": "context/evidence/P1-004C/",
+      "acceptance_result": "구현과 여덟 round의 수정이 독립 리뷰를 통과했다(마지막 round: Codex CLI Part A·Part B와 Claude Code 새 문맥 reviewer가 05e7ff8..a31c3e6에서 high·medium 없음). 그 변경(4791f49..a31c3e6)을 agent/P1-006-2 위로 옮긴 diff(2f7f1b2..0c15eaa)도 두 reviewer가 PASS(low만). 그 뒤 agent/P1-006-2(936276a)를 합쳤다. 검사 결과는 context/evidence/P1-004C/README.md의 \"main 쪽으로 옮기기\". (여기까지는 PR을 열기 전의 기록이다. 지금의 상태는 delivery: PR #35, 명시 승인 2026-12-22, main 5d13406을 합쳤다.) AT-025·AT-026은 PARTIAL. P1-004B(PR #30)와 P1-006(PR #34)은 main에 있다",
+      "cross_provider_review": "통과: Codex CLI(P1-004C_fix_codex_8a·8b, 05e7ff8..a31c3e6, high·medium 없음, low 6·6). 같은 공급자의 새 문맥 reviewer(Claude Code, P1-004C_claude_8, d378fbb..05e7ff8: PASS low 1 R5. P1-004C_claude_9, 05e7ff8..a31c3e6: PASS low 0, 권고 셋). 옮긴 diff 2f7f1b2..0c15eaa: Codex CLI 0.179.0(P1-004C_rec_codex_1a·1b: PASS, low 4·6), 새 문맥 reviewer(claude-opus-5-5, P1-004C_rec_claude_1: PASS, low 2). 936276a를 합친 merge commit과 그 뒤의 문서 commit, main을 합친 뒤의 commit의 판정은 delivery.review와 PR #35에 있다(base_sha 936276a는 옮길 때의 base다)",
+      "branch": "agent/P1-004C-2",
+      "base_sha": "936276a",
+      "reviewed_branch": "agent/P1-004C-1 (a31c3e6, base 4791f49): 리뷰받은 head로 보존한다",
+      "depends_on": ["P1-006", "P1-004B"],
       "policies": ["POL-025", "POL-026"],
       "requirements": ["REQ-025", "REQ-026"],
       "acceptance_tests": ["AT-025", "AT-026"],
       "acceptance": "백업 manifest 생성, 격리 환경 복원 후 hash·tenant 격리 검증, RPO/RTO 실측 기록. 파생 리빌드는 P4",
       "expected_files": ["internal/backup/", "docs/runbooks/RECOVERY.md", "Makefile"],
-      "estimated_cost": "0"
+      "estimated_cost": "0",
+      "delivery": {
+        "implemented": "YES agent/P1-004C-1의 4791f49..a31c3e6(Claude Code의 구현 605fe48과 여덟 round의 수정, 19 commit, 58 파일)을 agent/P1-004C-2로 옮긴 것: f0d5dc7(4791f49를 base로 한 3-way 한 번과 충돌 다섯의 해소), a54a2cc(리뷰의 권고: 진단 명령, r8l12c의 문장, 제안 task B), 0c15eaa(증거와 context), e972950(agent/P1-006-2 936276a를 합친 merge, 충돌은 PROJECT_STATUS.md 하나), 그 위의 문서 commit(옮긴 diff 리뷰의 low와 B-L19). 그 뒤: 3ca61c0(agent/P1-006-2 2f0cb5b를 합친 merge), ea2cba1(main 5d13406을 합친 merge: tree는 3ca61c0와 같다), 6dd8947(기록, 그리고 CI의 job linux amd64 (restore): 다음 commit이 뺐다), 그 다음 commit(job을 빼고 그 run의 출력을 증거로 둔 것)",
+        "tested": "YES context/evidence/P1-004C/ — a54a2cc(base 2f7f1b2)의 깨끗한 tree에서 make check, make docs-check, make contract-breaking, make test-integration(GOFLAGS='-count=1 -timeout=20m', PostgreSQL 18.7), make restore-test 모두 exit 0, 변형 9건 가운데 8건 검출·대조 1건 생존(r8l12c, 열린 low B-L12), git diff --check exit 0(move_*.txt). merge 뒤 문서 commit에서는 code가 바뀌지 않아 validate_bundle.py, make docs-check, make check, git diff --check만 다시 돌렸다(README의 \"옮긴 diff의 리뷰와 조치\"). make test-compose는 이 task가 Compose에 닿지 않아 돌리지 않았다. 모두 구현한 세션이 돌렸다(독립 검증 아님)",
+        "pr": "YES #35 (base main)",
+        "ci": "PENDING 리뷰받을 때의 run 50925202909(abb23fd)는 저장소 주인의 runner에서 성공했다. 6dd8947의 run 50988316166은 GitHub-hosted runner에서 job 여섯 모두 성공(그 commit에만 있던 job linux amd64 (restore) 포함). 최신 commit의 run은 PR #35에 적는다",
+        "review": "PENDING 원래 head a31c3e6: Codex CLI 8차(05e7ff8..a31c3e6) Part A PASS low 6(A6–A11)·Part B PASS low 6(B-L12, B-L14–B-L18), 새 문맥 reviewer 9차 PASS low 0. 옮긴 diff 2f7f1b2..0c15eaa: Codex CLI Part A PASS low 4(A12–A15)·Part B PASS low 6(B-L19와 이월 5), 새 문맥 reviewer PASS low 2(L1·L2). 936276a를 합친 merge와 문서 commit(ee1f969의 tree)까지 두 reviewer 모두 PASS(Codex low 14, 새 문맥 reviewer low 1). f94965e..6dd8947(main을 합친 merge 둘과 job·기록): Codex CLI FAIL(medium 1, low 2), 새 문맥의 Claude reviewer(claude-opus-5-5) FAIL(medium 1, low 4). medium은 같은 것이다(M1: 승인 뒤에 더한 workflow job이 승인 범위 밖). 둘 다 merge 둘과 job 자체에서는 결함을 내지 않았다. 다음 commit이 job을 뺐다: 그 commit의 재확인은 PR #35에 적는다. 경위는 context/evidence/P1-004C/README.md",
+        "approval": "YES 2026-12-22 사용자의 명시 승인(context/audits/2026-12-22_OWNER_INSTRUCTION_9.md 4절): ADR-026의 '승인받는 것' 1–10. code와 설계의 승인이고, 실제 운영 database의 변경·삭제·복구 실행과 실제 운영 비밀번호 변경은 들지 않는다. P1-004I·P1-004J는 들지 않는다(후속 검토). 이 PR은 그 열 가지 밖의 명시 승인 대상을 바꾸지 않는다: .github/workflows/는 main과 같다(6dd8947이 더했던 job은 승인 범위 밖이어서 뺐다. job을 두는 것은 제안이고 승인 전이다)",
+        "merged": "NO",
+        "main_verified": "NO"
+      },
+      "note": "DONE이 아니다. agent/P1-004C-1은 push하지 않은 local branch였고 그 base agent/P1-006-1은 main에 들어가지 못했다(context/audits/2026-12-21_RECOVERY.md). 이 branch가 그 복구다: 4791f49 위의 변경을 P1-006의 복구 branch agent/P1-006-2 위로 옮기고, 그 branch의 936276a(PR #34)를 합쳤다. 열린 low는 증거 README의 \"열린 low와 그 밖의 처분\". 남은 강화는 제안 task P1-004I·P1-004J"
+    },
+    {
+      "id": "P1-004I",
+      "title": "제안(승인 전): 복구 절차와 훈련의 충실도",
+      "status": "TODO",
+      "depends_on": ["P1-004C"],
+      "policies": ["POL-025", "POL-026"],
+      "acceptance": "원본 운영자를 3단계 끝에 끄고 창 안에서는 대조만 하는 것의 검사, runbook 검사에 backup 명령 넷·4→5단계의 순서·6단계의 대조와 끄는 문장·보이지 않는 글, 따옴표가 든 비밀번호와 값, 목록 값의 설정, 따옴표가 필요한 parameter 이름의 옮기기",
+      "expected_files": ["docs/runbooks/RECOVERY.md", "internal/configrepo/restore_integration_test.go", "docs/adr/ADR-026.md"],
+      "estimated_cost": "0",
+      "note": "제안, 승인 전. P1-004C 여섯째 리뷰에서 옮긴 결함(후속 A: M24, A-B-L1, B-L3, R2·B-L5, B-L6, B-M6). 지금은 ADR-026 한계 23·26·27. 출처: context/evidence/P1-004C/README.md의 \"제안 task\""
+    },
+    {
+      "id": "P1-004J",
+      "title": "제안(승인 전): backup inventory와 검사의 강화",
+      "status": "TODO",
+      "depends_on": ["P1-004C"],
+      "policies": ["POL-025", "POL-026"],
+      "acceptance": "inventory session에서 quote_all_identifiers를 끈다, default ACL 항목의 있음과 범위를 줄로 적는다, 허용 목록 밖의 key마다 따로 된 test, parameter가 둘인 권한 순서의 test, git의 stderr를 그대로 싣지 않는 설정 관련 오류 문장(허용된 key의 이상한 값)",
+      "expected_files": ["internal/backup/", "docs/adr/ADR-026.md"],
+      "estimated_cost": "0",
+      "note": "제안, 승인 전. P1-004C 여섯째 리뷰에서 옮긴 결함(후속 B: B-M4, B-M5, B-B-L1, B-L2)과 Codex 8차 B-L18. 지금은 ADR-026 한계 24·25. 출처: context/evidence/P1-004C/README.md의 \"제안 task\""
     },
     {
       "id": "P1-001D",

@@ -1,0 +1,25 @@
+# P1-004C 8차 리뷰 뒤의 변형 검사. commit 971fb32의 깨끗한 tree, GOFLAGS=-overlay=… (worktree는 바꾸지 않는다). script: mutate8.py (7차의 mutate7.py와 같은 실행부, 변형 목록만 다르다)
+# 단위 6개: python3 mutate8.py OUT -j 3 unit (종료 상태 0)
+r8a           unit  A1/B-M2/R5: the 7th round's settingName printed again (key form checked, subsection masked) -- KILLED
+              TestGitSettingNotRepeated, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_sealed, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_sealed, TestGitSettingNotRepeated/a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_verified, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_verified, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_verified, TestGitSettingNotRepeated/a_URL_with_a_password,_verified | backup_test.go:1031: the refusal repeats "url" of the key: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git has a git setting that no repository of a set may have (only what git init writes): see it with git config --list --local in that repository: url
+r8b           unit  A1/B-M2/R5: the key as git gave it is printed -- KILLED
+              TestGitSettingNotRepeated, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_sealed, TestGitSettingNotRepeated/a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_sealed, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_verified, TestGitSettingNotRepeated/a_URL_with_a_password,_verified, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_verified, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_verified | backup_test.go:1031: the refusal repeats "core" of the key: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git has a git setting that no repository of a set may have (only what git init writes): see it with git config --list --local in that repository: "c
+r8c           unit  A1/B-M2/R5: only the section of the key is printed -- KILLED
+              TestGitSettingNotRepeated, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_sealed, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_sealed, TestGitSettingNotRepeated/a_URL_with_a_password,_sealed, TestGitSettingNotRepeated/a_NUL_in_a_URL_with_a_password,_verified, TestGitSettingNotRepeated/a_key_of_the_form_section.name,_verified, TestGitSettingNotRepeated/a_URL_with_a_password,_verified, TestGitSettingNotRepeated/a_NUL_after_the_subsection,_verified | backup_test.go:1031: the refusal repeats "url" of the key: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git has a git setting that no repository of a set may have (only what git init writes): see it with git config --list --local in that repository (sec
+r8l12a        unit  B-L12: a manifest that lists no file is read -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_role, TestRoleNamesThatNeedQuotes/a_grant_to_a_role | backup_test.go:963: want a refusal that says "the manifest is of another format", got: backup: invalid or inconsistent snapshot: database.dump is not in the manifest
+r8l12b        unit  B-L12: a manifest without a format, or of format 0, is read -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_role, TestRoleNamesThatNeedQuotes/a_grant_to_a_role | backup_test.go:963: want a refusal that says "the manifest is of another format", got: <nil>
+r8l12c        unit  B-L12: an error of json.Unmarshal is not looked at (control: truncated JSON leaves m empty, which the format refuses) -- SURVIVED (the tests pass)
+
+# 훈련 3개: python3 mutate8.py OUT -j 3 drill (종료 상태 0)
+r8l11a        drill B-L11: the shell of step 6 has PGOPTIONS as a shell variable, not exported -- KILLED
+              TestBackupRestore | restore_integration_test.go:772: the shell of step 6 has not the PGOPTIONS of step 5
+r8l11b        drill B-L11: cliIn runs no shell at all -- KILLED
+              TestBackupRestore | restore_integration_test.go:775: the shell of step 6 did not run: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore1840351151/001/step-6-shell-ran: no such file or directory
+r8a5          drill A5 (fault injection): the second roles.sql fails and reading its report fails; the failure names both -- KILLED
+              TestBackupRestore | restore_integration_test.go:633: roles.sql: psql failed: exit status 3 (stderr bytes 0)
+# r8a5의 log에서 실패 문장 (진단이 보고를 읽는 오류를 함께 낸다)
+    restore_integration_test.go:633: roles.sql: psql failed: exit status 3 (stderr bytes 0)
+        roles-errors.txt:psql:roles.sql:14: ERROR:  role "aeos_ap" does not exist
+        (reading it: grep failed: exit status 2 (stderr bytes 47))

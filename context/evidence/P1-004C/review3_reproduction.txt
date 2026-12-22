@@ -1,0 +1,141 @@
+Reproduction of the findings of the third review of P1-004C (Codex: H1, H2, M10-M16, L10, L13; the
+fresh-context reviewer: R1-R3), before they were fixed. Unless a section says otherwise the code is
+9b850fa (the commit the reviewers read). Probes were test files given to the go command as an overlay,
+or a copy of 9b850fa exported outside the repository (git archive); neither changed the worktree.
+PostgreSQL: postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9 in
+throwaway containers (trust authentication, no password; removed afterwards). macOS arm64, APFS (not
+case-sensitive). The markers REVIEW_CANARY_* are made-up values, not secrets. Temporary paths and the
+published port were replaced by <...>. The probe sources are not in the repository.
+
+== H1 (Codex, high) = R1 (fresh context, low); H2 (high) ==
+go test -count=1 -overlay <probe> -run TestProbe -v ./internal/backup/   (package backup, on 9b850fa)
+TestProbeCase: the repository is moved away and a new directory holds HEAD and a file COMMONDIR / CommonDir
+that names it; or a file objects/info/ALTERNATES, objects/info/Http-Alternates, SHALLOW is added.
+TestProbeUnreachable: refs/heads/main is deleted and the blob notes.md of the signed commit is removed.
+TestProbeReplace: the signed commit object is removed, refs/replace/<commit> names another commit that
+has the same .aeos/manifest.json, no branch is left.
+"err=<nil>" is a set that was sealed, or verified.
+    probe_test.go:19: COMMONDIR: Create err=<nil>
+    probe_test.go:21: COMMONDIR: Verify err=<nil>
+    probe_test.go:23: COMMONDIR: the sealed repository has 0 entries under objects/
+    probe_test.go:19: CommonDir: Create err=<nil>
+    probe_test.go:21: CommonDir: Verify err=<nil>
+    probe_test.go:23: CommonDir: the sealed repository has 0 entries under objects/
+    probe_test.go:30: objects/info/ALTERNATES: Create err=<nil>
+    probe_test.go:30: objects/info/Http-Alternates: Create err=<nil>
+    probe_test.go:35: SHALLOW: Create err=<nil>
+--- PASS: TestProbeCase (3.84s)
+    probe_test.go:46: no ref, notes blob deleted: Create err=<nil>
+    probe_test.go:48: Verify err=<nil>
+--- PASS: TestProbeUnreachable (1.10s)
+    probe_test.go:65: signed commit object deleted, refs/replace names another commit with the same manifest: Create err=<nil>
+--- PASS: TestProbeReplace (0.68s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	6.143s
+
+How Go folds the names (go run, go1.27.5): the fix compares strings.ToLower(strings.ToUpper(name)).
+"\u017fhallow" -> ToLower: "\u017fhallow", ToLower(ToUpper): "shallow"
+"objects/pac\u212a/x.promi\u017for" -> ToLower: "objects/pack/x.promi\u017for", ToLower(ToUpper): "objects/pack/x.promisor"
+"CommonDir" -> ToLower: "commondir", ToLower(ToUpper): "commondir"
+
+== R3 (fresh context, low) ==
+9b850fa with http-alternates removed from foreign(): go test -count=1 ./internal/backup/
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	15.217s
+exit 0
+
+== M10 ==
+go test -count=1 -overlay <probe> -run TestProbe -v ./cmd/controlplane/   (pgx v5.13.0, as backup.go
+connects: pgx.ParseConfig(""))
+TestProbeServiceWins: PGSERVICEFILE and PGSERVICE name host source.invalid port 6001 dbname sourcedb;
+PGHOST=target.invalid PGPORT=6002 PGDATABASE=targetdb.
+TestProbeFirstHost (M11): PGHOST=first.invalid,second.invalid PGPORT=6001,6002.
+    probe_test.go:27: environment says target.invalid:6002/targetdb, pgx will connect to source.invalid:6001/sourcedb
+--- PASS: TestProbeServiceWins (0.02s)
+    probe_test.go:38: Host=first.invalid Port=6001, fallbacks=3 (second.invalid:6002)
+--- PASS: TestProbeFirstHost (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.045s
+
+The same precedence in libpq (psql of the image; the service file says dbname=from_service):
+PGDATABASE=postgres with a retained PGSERVICE whose dbname is from_service; psql (libpq) is in: from_service
+the same with -d postgres as an argument: postgres
+
+== M11 ==
+The first host does not answer (port 1), the second is a real server on a published port (PROBE_PORT):
+    probe_test.go:29: the server that answered listens on the published port (PROBE_PORT); the message of 9b850fa would say: at 127.0.0.1 port 1; the socket: remote port equals PROBE_PORT: true
+--- PASS: TestProbeFallback (0.03s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.851s
+
+The CLI itself, in the drill at 624c625 with the refusal of several hosts taken out (mutant r3m11a-drill):
+the server that answered is the restored cluster, the report names port 1.
+restore_integration_test.go:413: $ PGDATABASE=aeos_it_31f2b2b2e82a PGHOST=(changed) PGPORT=(changed) controlplane backup verify <tmp>/set a2588551b988485b913d13901feb7487c73fbfc2b93ec62bda6b452997d6fe64 --role drill_backup
+verified the sealed files and the database "aeos_it_31f2b2b2e82a" at 127.0.0.1 port 1
+(exit status 0)
+
+== M12, M13 (= R2), M14, M15 ==
+sh in the container, as the superuser over the local socket (psql -XAtq -v ON_ERROR_STOP=1):
+== M12: a role whose only tie to the database is a database-specific setting
+== M14: database-specific and global custom settings (synthetic markers)
+== M13: a parameter grant on the source
+-- pg_restore --create --file=- | grep -n 'SET\|PARAMETER\|CANARY'
+29:ALTER DATABASE fixture OWNER TO postgres;
+51:ALTER DATABASE fixture SET "app.review_marker" TO 'REVIEW_CANARY_DB';
+52:ALTER ROLE recovery_setting_only IN DATABASE fixture SET statement_timeout TO '30s';
+53:ALTER ROLE holder IN DATABASE fixture SET "app.review_role_marker" TO 'REVIEW_CANARY_ROLE_IN_DB';
+-- lines of the archive that name the global marker or a parameter grant: 0
+== M12: restore where the setting-only role does not exist
+pg_restore: error: could not execute query: ERROR:  role "recovery_setting_only" does not exist
+Command was: ALTER DATABASE fixture SET "app.review_marker" TO 'REVIEW_CANARY_DB';
+ALTER ROLE recovery_setting_only IN DATABASE fixture SET statement_timeout TO '30s';
+ALTER ROLE holder IN DATABASE fixture SET "app.review_role_marker" TO 'REVIEW_CANARY_ROLE_IN_DB';
+
+
+pg_restore exit 1
+== M15: a session that was open when the login became NOLOGIN
+   new session: psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  role "op" is not permitted to log in
+   sessions of op after NOLOGIN: 1
+   terminated: 1
+   sessions of op after pg_terminate_backend: 0
+   open session: before: op
+   open session: after NOLOGIN the open session reads 1 row as reader
+   open session: FATAL:  terminating connection due to administrator command
+   open session: server closed the connection unexpectedly
+   open session: 	This probably means the server terminated abnormally
+   open session: 	before or while processing the request.
+   open session: connection to server was lost
+== pg_control_system() as a login without privileges
+t
+127.0.0.1|t
+
+== M16, L10 ==
+A copy of 9b850fa (git archive), go test -count=1 -run TestProbeExistingAndVersion -v ./internal/backup/.
+RECOVERY.md of 9b850fa, step 3: "실패하면 ... NEW_DIR은 manifest가 없는 불완전 세트다: 지우고 다른 새 경로로 다시 한다."
+    probe_test.go:19: a second create onto the set that exists: mkdir /private<dir>/sealed: file exists
+    probe_test.go:23: a binary built without the Makefile's ldflags seals Versions[controlplane] = "0.0.0-dev unknown"
+--- PASS: TestProbeExistingAndVersion (1.11s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	1.635s
+
+== L13 ==
+git diff 4791f49..9b850fa -- scripts/test-integration.sh
+diff --git a/scripts/test-integration.sh b/scripts/test-integration.sh
+index ccf7da3..da3e131 100755
+--- a/scripts/test-integration.sh
++++ b/scripts/test-integration.sh
+@@ -43,6 +43,9 @@ if [ -z "$ready" ]; then
+ fi
+ echo "postgres: $(docker exec "$CID" postgres --version) on 127.0.0.1:$PORT"
+
++# The restore drill starts two clusters of its own from the same image and
++# labels them the same way (internal/configrepo/restore_integration_test.go).
++export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"
+ export AEOS_TEST_DATABASE_URL="postgres://postgres:${PASSWORD}@127.0.0.1:${PORT}/postgres?sslmode=disable"
+ # -p 1: packages share the cluster-wide aeos_app role, so they must not race to create it.
+ ${GO:-go} test -tags integration -count=1 -p 1 "$@" ./cmd/... ./internal/... ./db/...
+
+== the statements the runbook now gives (18.7) ==
+== step 5, where am I (over TCP)
+postgres|127.0.0.1|5432|<system identifier>
+== how a grant of ALTER SYSTEM on a parameter reads
+parameter log_min_messages: ALTER SYSTEM to r by postgres grantable=t

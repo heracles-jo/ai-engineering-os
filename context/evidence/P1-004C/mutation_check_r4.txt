@@ -1,0 +1,54 @@
+Mutation check of P1-004C, fourth review. One fix of this round is taken out at a time and a suite is run:
+unit = go test ./internal/backup/, cli = go test -run '^TestBackup' ./cmd/controlplane/,
+drill = go test -tags integration -run '^TestBackupRestore$' ./internal/configrepo/.
+Changed Go files reach the go command as an overlay (GOFLAGS), so the CLI binary the drill builds is changed too;
+the worktree is not changed. The drill reads docs/runbooks/RECOVERY.md when it runs, which an overlay does not
+reach: for r4d15, r4d17 and r4d18 a changed copy of the runbook is written beside the logs and the drill's path
+to the runbook is overlaid (the drill itself is not otherwise changed).
+r4p13, r4p15, r4p17, r4p18a and r4p18b change the procedure the drill follows (the drill file), not the product;
+r4p17, r4p18a and r4p18b also switch off the drill's check that the runbook gives its commands (else that check
+alone would kill them).
+KILLED: the suite failed; the line below names the failing tests and the last failure message.
+SURVIVED: the suite passed without the fix. Two ran at a time.
+The script (mutate4.py) is not in the repository; what each mutant changes is named on its line.
+The 104 mutants of the earlier rounds were not run again at this commit.
+commit: a92739218532530fa97a9cf2538db713d86e223c
+worktree changes: 0
+command: python3 /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/r4/mutate4.py /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/r4/final -j 2
+started: 2026-12-21T15:26:41Z, load: { 61.38 83.56 80.03 }
+----
+r4m19         unit  M19/F2: the checks of a repository only for the repositories a signed revision names (as before) -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_repository_no_revision_names,_that_leaves_objects_to_a_remote, TestCreateRefuses/no_signed_revision,_a_repository_that_leaves_objects_to_a_remote, TestCreateRefuses/a_repository_no_revision_names,_that_replaces_objects, TestCreateRefuses/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_leaves_objects_to_a_remote, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_replaces_objects | backup_test.go:574: want a refusal that says "replaces objects by others", got: <nil>
+r4f1          unit  F1: git fsck --strict (the object whose content is not its name) -- KILLED
+              TestCreateRefuses, TestCreateRefuses/git_fsck, TestCreateRefuses/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says, TestCreateRefuses/an_object_whose_content_is_not_its_name, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says | backup_test.go:574: want a refusal that says "fsck", got: <nil>
+r4l14a        unit  L14/F3: a manifest that could not be removed is told as such (Create) -- KILLED
+              TestCreateThatCannotReachTheDisk | backup_test.go:763: a set whose manifest stayed is not told as one with a manifest: fixture: the disk is gone at the manifest (and the manifest of the failed set is still there: remove /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk767362673/001/stuck/manifest.json: permission denied)
+r4l14b        cli   L14/F3: the last line for a set whose manifest stayed (command) -- KILLED
+              TestBackupSaysWhatAFailedCreateLeft | backup_test.go:145: want the reason and then "an incomplete set is left in /sets/new: its manifest could not be removed, and no digest was printed for it, so it is no set: this command made that directory, remove it", got "backup: the disk is gone\nan incomplete set without a manifest is left in /sets/new: this command made that
+r4l15         cli   L15: the CLI test of the environment isolated from the caller's PGSERVICE (run with PGSERVICE=retained) -- KILLED
+              TestBackupDoesNotPrintTheEnvironment | backup_test.go:118: want the reason of the failed connection, got PGSERVICE is set together with PGHOST: the service would win, and the server that is asked is not the one PGHOST names. Unset PGSERVICE, or unset PGHOST, PGPORT, PGDATABASE and PGUSER (191 bytes)
+r4m13a        unit  M13: backup roles lists a grant after the grant option it was made with -- KILLED
+              TestOfflineBackup | backup_test.go:257: the roles and parameter grants of the set: [aeos_app superuser=f parameter log_lock_waits: SET to aeos_app by drill_operator grantable=f parameter log_lock_waits: SET to drill_operator by postgres grantable=t parameter log_min_duration_statement: SET to aeos_app by postgres grantable=f], <nil>
+r4m13a-drill  drill M13: the same, in the drill -- KILLED
+              TestBackupRestore | restore_integration_test.go:389: backup roles lists a grant before the grant option it was made with
+r4p13         drill M13, the procedure: a delegated grant made by the superuser itself (no SET ROLE) -- KILLED
+              TestBackupRestore | restore_integration_test.go:516: Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+r4p15         drill M15, the procedure: the operator of the new cluster made with LOGIN in step 5 -- KILLED
+              TestBackupRestore | restore_integration_test.go:501: after a failed restore the operator of the new cluster may log in (rolcanlogin t)
+r4d15         drill M15, the runbook: step 6 does not give ALTER ROLE <login> LOGIN; -- KILLED
+              TestBackupRestore | restore_integration_test.go:112: RECOVERY.md does not give "ALTER ROLE <login> LOGIN;": the drill runs what the runbook gives
+r4p17         drill M17, the procedure: which server answers asked of PGDATABASE (no -d postgres; the drill's check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:408: RECOVERY.md step 5, which server answers: psql failed: exit status 2 (stderr bytes 123)
+r4d17         drill M17, the runbook: the command of step 5 without -d postgres -- KILLED
+              TestBackupRestore | restore_integration_test.go:112: RECOVERY.md does not give "psql -X -d postgres -Atc \"SELECT current_database(), inet_server_addr(), inet_server_port(), (SELECT system_identifier FROM pg_control_system())\"": the drill runs what the runbook gives
+r4p18a        drill M18, the procedure: pg_restore without PGOPTIONS (the server logs the statement that failed; the check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:887: a password or the value of the custom setting is in the log of the target server
+r4p18b        drill M18, the procedure: all that pg_restore reported is shown (cat instead of the lines of pg_restore; the check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:493: what the runbook shows of a failed pg_restore (282 bytes) repeats a marker, or does not say the role is missing
+r4d18         drill M18, the runbook: the restore of step 5 without PGOPTIONS -- KILLED
+              TestBackupRestore | restore_integration_test.go:112: RECOVERY.md does not give "PGOPTIONS='-c log_min_messages=panic' pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt": the drill runs what the runbook gives
+----
+ended: 2026-12-21T15:38:54Z, load: { 54.66 74.63 82.57 }
+
+r4p13, the line after the last message above:
+privileges: only in the sealed set: parameter log_lock_waits: SET to drill_idle by drill_operator grantable=f; only in the database: parameter log_lock_waits: SET to drill_idle by postgres grantable=f

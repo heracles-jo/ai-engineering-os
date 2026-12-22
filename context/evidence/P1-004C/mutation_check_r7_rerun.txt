@@ -1,0 +1,5 @@
+commit: a219ca7852bdfe13a20b9d8beccc3ceea1600c0c  git status --short lines: 0
+$ python3 mutate7.py mut2 r7l9b   (rerun: the first run left hadOptions unused and did not build; now it is assigned to _)
+r7l9b         drill B-L9: without the check of PGOPTIONS, the line of step 5 left out (survives: what the check is for) -- SURVIVED (the tests pass)
+
+exit: 0
