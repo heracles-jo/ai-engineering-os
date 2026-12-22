@@ -1,0 +1,148 @@
+$ python3 -I context/evidence/P1-006/probe_compose_errors.py
+# commit bd9e1ad, 2026-12-21T19:54:03Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+## The file that weakens the deployment (third reviews, M9)
+- empty --tls-cert= --tls-key= after the real flags
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the control healthcheck is /bin/true
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the control healthcheck is removed
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- another image pinned by digest
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the TLS flags as arguments of a no-op, serve with an http origin
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a command that prints the database URL
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a healthcheck that always succeeds: ["CMD", "true"]
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- stop_grace_period: 0s
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## A path that a variable changes (fourth review, M11)
+- the binary of control from ../../${XDG_RUNTIME_DIR-default}/../bin/compose/controlplane, the variable unset
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: a $ that is neither $$ nor one of the variables of the allowlist, written ${NAME:?} (VARIABLES in scripts/compose.py)
+    |   as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the same, read with --file-only
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the same, the variable set to /run/user/1000
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the binary from ../../bin/../bin/compose/controlplane
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## A value of a refused file is not printed (third and fourth reviews, M10)
+- POSTGRES_PASSWORD: the value, in the file and not in the environment
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the value as the host port: Compose refuses the file and quotes the port
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: ports is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the value as the message of a variable that is not set, in the path of the binary: Compose prints the message
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: a $ that is neither $$ nor one of the variables of the allowlist, written ${NAME:?} (VARIABLES in scripts/compose.py)
+    |   as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the value as a key that is given twice
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:94: a key is given twice (scripts/compose.py reads a subset of YAML)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- the value as a key of the database environment, given twice
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the value after a no-break space and a #, under interval: 2s: a comment to a reader that strips it, text of the time to Compose
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:22: a character that is not printable ASCII (a tab and a no-break space are such): this reader and Compose would not divide the line alike
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- a value with a backslash and quotes, in the file and inherited
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a plain scalar the reader refuses
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a key nobody listed
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## The test suite on a changed file: make compose-check runs it before the check (fourth review, M10 A)
+- python3 -I scripts/compose_test.py, the value as the host port
+    as expected: exit status 1; FAILED (failures=24, errors=5, skipped=1); lines with a part of the value: 0
+- python3 -I scripts/compose_test.py, the value as a service name, an image and a password, which Compose renders
+    as expected: exit status 1; FAILED (failures=21, errors=5, skipped=1); lines with a part of the value: 0
+
+## Anchors, aliases and merges are refused whole, and Compose is not given them (seventh reviews, M18 and M13)
+- an anchor name given twice, each aliased (Compose did not end on such a file)
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:8: an anchor or an alias (compose.yaml is written without them) (scripts/compose.py reads a subset of YAML)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- twelve levels of aliases in lists
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a merge of a mapping written in place
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## A file the reader cannot take is a problem, not a traceback (fourth reviews, L24 and A2)
+- retries: a number of 5000 digits
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml:23: a number that is read differently by different YAML versions: quote it (scripts/compose.py reads a subset of YAML)
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- 600 mappings inside one another
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- 1200 mappings inside one another
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml: longer than the 16384 characters this reads
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+- 1200 mappings inside one another under x-deep, which Compose renders
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: compose.yaml: longer than the 16384 characters this reads
+    |   (looked at as written only: a file refused as written is not given to docker compose)
+
+## What this reader and Compose divide differently (fourth review, A1), read with --file-only
+- a # line after U+3000 under POSTGRES_INITDB_ARGS (Compose reads it as more of the value, which the image evaluates)
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- working_dir: /tmp followed by U+00A0
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- cap_drop: [ALL followed by U+00A0]
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a tab after working_dir:
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+- a blank line in the folded command, before the certificate flags
+    as expected: exit status 1; reported by: as written; lines with Traceback: 0; lines with a part of the value: 0
+
+## What a subprocess says is shown quiet (fourth review, L22)
+- a child that prints the value of HOME, control characters, 3000 characters, an inherited value of two lines
+  and a value that only the child was given (as the Worker is given its enrollment code)
+    as expected: exit status 0; lines: 4; longest: 504 characters; control characters: 0; lines with the value of HOME: 0; lines with Traceback: 0; lines with a part of the value: 0
+    | refused: <HOME> ?[31m? xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    | <REVIEW_LINES>
+    | <REVIEW_LINES>
+    | code <REVIEW_GIVEN>
+
+## Nothing is started from a refused file (third review, L18; fourth reviews, M11 and A1)
+- compose.py code (stdout is a terminal), the operator has use_api_socket: true
+    as expected: exit status 1; containers of that project: 0; files it made in the development directory: 0; lines with Traceback: 0; lines with a part of the value: 0
+    | deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+    |   as written: operator: the key use_api_socket is not on the allowlist
+- compose.py up (stdout is a terminal), the binary of control from a path with a variable
+    as expected: exit status 1; containers of that project: 0; files it made in the development directory: 0; lines with Traceback: 0; lines with a part of the value: 0
+    | deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+    |   as written: control: a $ that is neither $$ nor one of the variables of the allowlist, written ${NAME:?} (VARIABLES in scripts/compose.py)
+    |   as written: control: volumes is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+- compose.py up (stdout is a terminal), a # line after U+3000 under POSTGRES_INITDB_ARGS
+    as expected: exit status 1; containers of that project: 0; files it made in the development directory: 0; lines with Traceback: 0; lines with a part of the value: 0
+    | deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+    |   as written: compose.yaml:16: a character that is not printable ASCII (a tab and a no-break space are such): this reader and Compose would not divide the line alike
+
+0 not as expected
+exit status: 0
+elapsed: 12s

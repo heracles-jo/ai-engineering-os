@@ -1,0 +1,22 @@
+$ python3 -I context/evidence/P1-006/rendering_before_after.py 70713f6
+# commit bd9e1ad, 2026-12-21T19:51:09Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+before: 70713f6:deploy/compose/compose.yaml, 2874 bytes, anchors 1, aliases 2, merges 2
+now: the working tree's deploy/compose/compose.yaml, 3268 bytes (the reader reads 16384), lines with an anchor, alias or merge: 0
+Docker Compose version v5.3.1
+## no profile
+  now, by its path:                 keys ['name', 'networks', 'services', 'volumes'], services ['control', 'db'], sha256 5fe66ca559941316
+  now, from stdin:                  sha256 5fe66ca559941316
+  now, from a 0600 copy elsewhere:  sha256 5fe66ca559941316
+  before:                           keys ['name', 'networks', 'services', 'volumes', 'x-process'], sha256 af263579900dc9c2
+  before without x-process:         sha256 5fe66ca559941316
+  the three ways of now are the same: True; before without x-process is now: True
+## --profile operator
+  now, by its path:                 keys ['name', 'networks', 'services', 'volumes'], services ['control', 'db', 'operator'], sha256 e5c2db3cc9a9179e
+  now, from stdin:                  sha256 e5c2db3cc9a9179e
+  now, from a 0600 copy elsewhere:  sha256 e5c2db3cc9a9179e
+  before:                           keys ['name', 'networks', 'services', 'volumes', 'x-process'], sha256 d786a115f725d031
+  before without x-process:         sha256 e5c2db3cc9a9179e
+  the three ways of now are the same: True; before without x-process is now: True
+PASS
+exit status: 0
+elapsed: 1s

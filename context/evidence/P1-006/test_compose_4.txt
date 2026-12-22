@@ -1,0 +1,85 @@
+$ mise exec -- make test-compose
+# commit d678ac2, 2026-12-21T14:58:08Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+cd web && pnpm install --frozen-lockfile
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 149ms using pnpm v12.30.1
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 179ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1201ms
+  Running TypeScript ...
+  Finished TypeScript in 5.4s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 576ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static conten
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d678ac2' -o bin/ ./cmd/...
+CGO_ENABLED=0 GOOS=linux GOARCH="$(go env GOHOSTARCH)" go build -ldflags '-X github.com/heracles-jo/ai-engineering-os/internal/version.Version=0.0.0-dev -X github.com/heracles-jo/ai-engineering-os/internal/version.Commit=d678ac2' -o bin/compose/ ./cmd/...
+python3 -I scripts/compose.py smoke
+ Network aeos-4e3fac9d60a2435ca0d4e7da_default Creating
+ Network aeos-4e3fac9d60a2435ca0d4e7da_default Created
+ Volume aeos-4e3fac9d60a2435ca0d4e7da_postgres Creating
+ Volume aeos-4e3fac9d60a2435ca0d4e7da_postgres Created
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Creating
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Created
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Starting
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Started
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Waiting
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Healthy
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Running
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Waiting
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Healthy
+ Container aeos-4e3fac9d60a2435ca0d4e7da-operator-run-c191ab9e2b57 Creating
+ Container aeos-4e3fac9d60a2435ca0d4e7da-operator-run-c191ab9e2b57 Created
+ Network aeos-4e3fac9d60a2435ca0d4e7da_loopback Creating
+ Network aeos-4e3fac9d60a2435ca0d4e7da_loopback Created
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Creating
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Created
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Starting
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Started
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Waiting
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Healthy
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Stopping
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Stopped
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Removing
+ Container aeos-4e3fac9d60a2435ca0d4e7da-control-1 Removed
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Stopping
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Stopped
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Removing
+ Container aeos-4e3fac9d60a2435ca0d4e7da-db-1 Removed
+ Network aeos-4e3fac9d60a2435ca0d4e7da_loopback Removing
+ Network aeos-4e3fac9d60a2435ca0d4e7da_default Removing
+ Volume aeos-4e3fac9d60a2435ca0d4e7da_postgres Removing
+ Volume aeos-4e3fac9d60a2435ca0d4e7da_postgres Removed
+ Network aeos-4e3fac9d60a2435ca0d4e7da_loopback Removed
+ Network aeos-4e3fac9d60a2435ca0d4e7da_default Removed
+Console: https://127.0.0.1:59915/setup   Worker gateway: 127.0.0.1:59916
+The deployment does not keep the conditions of ADR-025:
+  running db: the mounts are not the ones of the allowlist: bind /host_mnt/private<TMPDIR>tmpiti2zu81/db-pass at /run/db-pass ro; volume aeos-4e3fac9d60a2435ca0d4e7da_postgres at /var/lib/postgresql rw
+make: *** [test-compose] Error 1
+exit status: 2
+elapsed: 59s

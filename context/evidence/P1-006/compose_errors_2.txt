@@ -1,0 +1,201 @@
+$ <scratch>/probe_round2.sh
+# commit b3b84a8, 2026-12-21T05:46:39Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+## M6: the rendering is not optional
+$ CI=true PATH=<no docker> make compose-check
+python3 -I scripts/compose_test.py
+FAIL docker is not installed: in CI the rendering must be tested (docs/runbooks/CI_RUNNERS.md)
+make: *** [compose-check] Error 1
+exit status: 2
+$ CI=true PATH=<no docker> python3 -I scripts/compose.py check
+FAIL docker compose could not be run here, so what Compose renders from deploy/compose/compose.yaml was not checked (ADR-009 S29, ADR-025). The Linux CI runner must have the Docker Compose plugin (docs/runbooks/CI_RUNNERS.md). On a machine without Docker, outside CI, `make compose-check COMPOSE_CHECK_FLAGS=--file-only` reads the file only and says so.
+exit status: 1
+$ CI=true PATH=<docker without the compose plugin> python3 -I scripts/compose.py check
+FAIL docker compose could not be run here, so what Compose renders from deploy/compose/compose.yaml was not checked (ADR-009 S29, ADR-025). The Linux CI runner must have the Docker Compose plugin (docs/runbooks/CI_RUNNERS.md). On a machine without Docker, outside CI, `make compose-check COMPOSE_CHECK_FLAGS=--file-only` reads the file only and says so.
+exit status: 1
+$ CI=true python3 -I scripts/compose.py check --file-only
+FAIL --file-only is refused in CI: the Linux job must check what docker compose renders.
+exit status: 1
+$ GITHUB_ACTIONS=true make compose-check COMPOSE_CHECK_FLAGS=--file-only
+OK
+python3 -I scripts/compose.py check --file-only
+FAIL --file-only is refused in CI: the Linux job must check what docker compose renders.
+make: *** [compose-check] Error 1
+exit status: 2
+$ PATH=<no docker> python3 -I scripts/compose.py check          (not CI)
+FAIL docker compose could not be run here, so what Compose renders from deploy/compose/compose.yaml was not checked (ADR-009 S29, ADR-025). The Linux CI runner must have the Docker Compose plugin (docs/runbooks/CI_RUNNERS.md). On a machine without Docker, outside CI, `make compose-check COMPOSE_CHECK_FLAGS=--file-only` reads the file only and says so.
+exit status: 1
+$ PATH=<no docker> make compose-check COMPOSE_CHECK_FLAGS=--file-only   (not CI)
+
+OK (skipped=3)
+python3 -I scripts/compose.py check --file-only
+PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; --file-only: what docker compose renders was NOT checked
+exit status: 0
+$ PATH=<docker without the compose plugin> scripts/ci-preflight.sh docker
+docker: client 29.6.2, server 29.6.2
+docker: unknown command: docker compose
+preflight: the Docker Compose plugin is not installed: make compose-check cannot render the Compose file
+preflight: this runner cannot run the checks (docs/runbooks/CI_RUNNERS.md)
+exit status: 1
+$ scripts/ci-preflight.sh docker
+Python 3.9.6
+OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)
+docker: client 29.6.2, server 29.6.2
+Docker Compose version v5.3.1
+exit status: 0
+
+## L13: an inherited COMPOSE_PROFILES, COMPOSE_FILE
+$ COMPOSE_PROFILES=operator COMPOSE_FILE=/nonexistent.yaml python3 -I scripts/compose.py check
+PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written; docker compose 5.3.1 config agrees for 2 profile combinations
+exit status: 0
+
+## M8: a value of the environment does not reach the diagnostics
+(the web port of the file reads ${REVIEW_SAMPLE:?})
+$ REVIEW_SAMPLE=SYNTHETIC_CANARY python3 -I scripts/compose.py check
+FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+  as written: '127.0.0.1:${REVIEW_SAMPLE:?}:8080': only the variables DEV_DIR, DEV_USER, DEV_OWNER, DEV_WEB_PORT, DEV_GATEWAY_PORT may be read, each as ${NAME:?}
+  as written: control: ports: port '127.0.0.1:${REVIEW_SAMPLE:?}:8080' is not host address:host port:container port
+  rendered: docker compose config failed: error while interpolating services.control.ports.[]: required variable REVIEW_SAMPLE is missing a value
+  rendered --profile operator: docker compose config failed: error while interpolating services.control.ports.[]: required variable REVIEW_SAMPLE is missing a value
+exit status: 1
+lines of that output with SYNTHETIC_CANARY: 0
+(the same file, and a renderer that prints the value and control characters on stderr)
+exit status: 1
+longest line: 465 characters; control characters: 0 ; lines with the value of HOME: 0 ; lines with <HOME>: 2
+
+## L14, N5: input of the wrong shape
+(an empty service: `empty:` under services)
+$ python3 -I scripts/compose.py check
+FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+  as written: services: 'empty' is not on the allowlist
+  rendered: docker compose config failed: validating <PWD>/deploy/compose/compose.yaml: services.empty must be a mapping
+  rendered --profile operator: docker compose config failed: validating <PWD>/deploy/compose/compose.yaml: services.empty must be a mapping
+exit status: 1
+(the whole file is: services, db and control with nothing under them)
+$ python3 -I scripts/compose.py check
+  as written: control: the command must hold '--public-origin https://127.0.0.1:${DEV_WEB_PORT:?}'
+  as written: control: the command must hold '--gateway-addr :8443'
+  as written: db: a mapping was expected
+  as written: db: labels must be {'aeos.owner': '${DEV_OWNER:?}'}, not {}
+  as written: db: environment must be {'POSTGRES_PASSWORD_FILE': '/run/db-pass', 'POSTGRES_INITDB_ARGS': '--auth-host=scram-sha-256'}, not {}
+  as written: db: volumes must be [('bind', '${DEV_DIR:?}/db-pass', '/run/db-pass', True), ('volume', 'postgres', '/var/lib/postgresql', False)], not []
+  as written: db: the image must be named with its tag and pinned by digest
+  as written: network default: it is not there
+  as written: network loopback: it is not there
+  as written: volume postgres: must be a named volume of this project with no option
+  rendered: docker compose config failed: validating <PWD>/deploy/compose/compose.yaml: services.db must be a mapping
+  rendered --profile operator: docker compose config failed: validating <PWD>/deploy/compose/compose.yaml: services.db must be a mapping
+exit status: 1
+lines with Traceback in the two outputs: 0
+
+## L15: an unbuilt checkout is refused before Docker is asked anything
+bin/compose/controlplane in this copy: not there
+$ DOCKER_CONTEXT=no-such-context AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up
+No Linux control plane binary in this checkout: run make compose-build (make dev-up does) before this command.
+exit status: 1
+
+## N3: the daemon does not answer, or the volume is not there
+$ DOCKER_HOST=unix:///nonexistent/docker.sock AEOS_DEV_DIR=<initialized dev> python3 -I scripts/compose.py up
+Docker did not answer, so nothing was created or started:
+failed to connect to the docker API at <DOCKER_HOST>; check if the path is correct and if the daemon is running: dial unix /nonexistent/docker.sock: connect: no such file or directory
+exit status: 1
+$ AEOS_DEV_DIR=<initialized dev> python3 -I scripts/compose.py up
+Docker answered, and the PostgreSQL volume of this deployment is not there. Nothing was created or started: see the recovery section of docs/runbooks/COMPOSE.md.
+exit status: 1
+containers, networks, volumes of that project after it: 0, 0, 0
+
+## a changed file starts nothing
+(control has use_api_socket: true)
+$ AEOS_DEV_DIR=<empty dev> python3 -I scripts/compose.py up
+deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+  control: 'use_api_socket' is not on the allowlist
+exit status: 1
+files in that directory after it: project
+containers, networks, volumes of that project after it: 0, 0, 0
+scratch: <scratch>
+exit status: 0
+elapsed: 15s
+
+## the script (probe_round2.sh)
+#!/usr/bin/env bash
+# What `scripts/compose.py` and the preflight say in the cases the second
+# reviews asked about (M6, M8, L13, L14, L15, N3, N5). Cases that need a
+# changed Compose file run a copy of the script and the file in a scratch
+# checkout. Nothing is started in Docker.
+set -u
+W=<worktree>
+S=$(mktemp -d <scratch>)
+C="$S/copy"
+mkdir -p "$C/scripts" "$C/deploy/compose" "$S/nodocker" "$S/noplugin"
+cp "$W/scripts/compose.py" "$W/scripts/compose_test.py" "$W/scripts/ci-preflight.sh" "$C/scripts/"
+cp "$W/deploy/compose/compose.yaml" "$C/deploy/compose/"
+cp "$W/Makefile" "$C/"
+for tool in python3 make git sh bash env uname cc openssl curl tar; do ln -s "$(command -v "$tool")" "$S/nodocker/$tool"; done
+printf '#!/bin/sh\nif [ "$1" = compose ]; then echo "docker: unknown command: docker compose" >&2; exit 1; fi\nexec %s "$@"\n' "$(command -v docker)" > "$S/noplugin/docker"
+chmod 700 "$S/noplugin/docker"
+umask 077
+cd "$C" || exit 1
+show() { echo "\$ $1"; shift; "$@" 2>&1 | tail -n "${LINES_SHOWN:-4}"; echo "exit status: ${PIPESTATUS[0]}"; }
+change() { # change <python expression on text s>
+  cp "$W/deploy/compose/compose.yaml" deploy/compose/compose.yaml
+  python3 -I -c "import sys,pathlib; p=pathlib.Path('deploy/compose/compose.yaml'); s=p.read_text(); t=eval(sys.argv[1]); assert t!=s; p.write_text(t)" "$1"
+}
+
+echo "## M6: the rendering is not optional"
+show 'CI=true PATH=<no docker> make compose-check' env CI=true GITHUB_ACTIONS=true PATH="$S/nodocker" make compose-check
+show 'CI=true PATH=<no docker> python3 -I scripts/compose.py check' env CI=true GITHUB_ACTIONS=true PATH="$S/nodocker" python3 -I scripts/compose.py check
+show 'CI=true PATH=<docker without the compose plugin> python3 -I scripts/compose.py check' env CI=true PATH="$S/noplugin:$PATH" python3 -I scripts/compose.py check
+show 'CI=true python3 -I scripts/compose.py check --file-only' env CI=true python3 -I scripts/compose.py check --file-only
+show 'GITHUB_ACTIONS=true make compose-check COMPOSE_CHECK_FLAGS=--file-only' env GITHUB_ACTIONS=true make compose-check COMPOSE_CHECK_FLAGS=--file-only
+show 'PATH=<no docker> python3 -I scripts/compose.py check          (not CI)' env PATH="$S/nodocker" python3 -I scripts/compose.py check
+show 'PATH=<no docker> make compose-check COMPOSE_CHECK_FLAGS=--file-only   (not CI)' env PATH="$S/nodocker" make compose-check COMPOSE_CHECK_FLAGS=--file-only
+show 'PATH=<docker without the compose plugin> scripts/ci-preflight.sh docker' env PATH="$S/noplugin:$PATH" scripts/ci-preflight.sh docker
+show 'scripts/ci-preflight.sh docker' scripts/ci-preflight.sh docker
+
+echo; echo "## L13: an inherited COMPOSE_PROFILES, COMPOSE_FILE"
+show 'COMPOSE_PROFILES=operator COMPOSE_FILE=/nonexistent.yaml python3 -I scripts/compose.py check' env COMPOSE_PROFILES=operator COMPOSE_FILE=/nonexistent.yaml python3 -I scripts/compose.py check
+
+echo; echo "## M8: a value of the environment does not reach the diagnostics"
+change "s.replace('127.0.0.1:\${DEV_WEB_PORT:?}:8080', '127.0.0.1:\${REVIEW_SAMPLE:?}:8080')"
+echo '(the web port of the file reads ${REVIEW_SAMPLE:?})'
+REVIEW_SAMPLE=SYNTHETIC_CANARY LINES_SHOWN=8 show 'REVIEW_SAMPLE=SYNTHETIC_CANARY python3 -I scripts/compose.py check' python3 -I scripts/compose.py check
+echo "lines of that output with SYNTHETIC_CANARY: $(REVIEW_SAMPLE=SYNTHETIC_CANARY python3 -I scripts/compose.py check 2>&1 | grep -c SYNTHETIC_CANARY)"
+echo '(the same file, and a renderer that prints the value and control characters on stderr)'
+mkdir "$S/loud"; printf '#!/bin/sh\nif [ "$2" = version ]; then echo 5.0.0; exit 0; fi\nprintf "invalid hostPort: %%s \\033[31m\\007 %%s\\n" "$HOME" "$(head -c 3000 /dev/zero | tr "\\0" x)" >&2\nexit 15\n' > "$S/loud/docker"; chmod 700 "$S/loud/docker"
+PATH="$S/loud:$PATH" python3 -I scripts/compose.py check > "$S/loud.out" 2>&1; echo "exit status: $?"
+python3 -I -c "
+import os,sys; out=open(sys.argv[1]).read()
+print('longest line:', max(map(len, out.splitlines())), 'characters; control characters:', sum(1 for c in out if c!='\n' and not c.isprintable()), '; lines with the value of HOME:', sum(os.environ['HOME'] in l for l in out.splitlines()), '; lines with <HOME>:', sum('<HOME>' in l for l in out.splitlines()))" "$S/loud.out"
+
+echo; echo "## L14, N5: input of the wrong shape"
+change "s.replace('services:\n', 'services:\n  empty:\n')"
+echo '(an empty service: `empty:` under services)'
+LINES_SHOWN=6 show 'python3 -I scripts/compose.py check' python3 -I scripts/compose.py check
+printf 'services:\n  db:\n  control:\n' > deploy/compose/compose.yaml
+echo '(the whole file is: services, db and control with nothing under them)'
+LINES_SHOWN=12 show 'python3 -I scripts/compose.py check' python3 -I scripts/compose.py check
+echo "lines with Traceback in the two outputs: $( (python3 -I scripts/compose.py check; change "s.replace('services:\n', 'services:\n  empty:\n')"; python3 -I scripts/compose.py check) 2>&1 | grep -c Traceback)"
+cp "$W/deploy/compose/compose.yaml" deploy/compose/compose.yaml
+
+echo; echo "## L15: an unbuilt checkout is refused before Docker is asked anything"
+echo "bin/compose/controlplane in this copy: $(ls bin/compose/controlplane 2>/dev/null || echo 'not there')"
+mkdir "$S/dev0"; printf 'aeos-%s' "$(openssl rand -hex 12)" > "$S/dev0/project"
+show 'DOCKER_CONTEXT=no-such-context AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up' env DOCKER_CONTEXT=no-such-context AEOS_DEV_DIR="$S/dev0" python3 -I scripts/compose.py up
+
+echo; echo "## N3: the daemon does not answer, or the volume is not there"
+mkdir -p "$S/dev2/config/keys" "$S/dev2/ca" "$S/dev2/browser"; printf 'aeos-%s' "$(openssl rand -hex 12)" > "$S/dev2/project"
+for f in initialized prepared owner-url app-url db-pass config/keys/signing.pem ca/ca.pem ca/gateway.pem browser/key.pem browser/cert.pem; do : > "$S/dev2/$f"; done
+mkdir -p bin/compose; : > bin/compose/controlplane   # stands in for the built binary: nothing runs it here
+show 'DOCKER_HOST=unix:///nonexistent/docker.sock AEOS_DEV_DIR=<initialized dev> python3 -I scripts/compose.py up' env DOCKER_HOST=unix:///nonexistent/docker.sock AEOS_DEV_DIR="$S/dev2" python3 -I scripts/compose.py up
+show 'AEOS_DEV_DIR=<initialized dev> python3 -I scripts/compose.py up' env AEOS_DEV_DIR="$S/dev2" python3 -I scripts/compose.py up
+project=$(cat "$S/dev2/project")
+echo "containers, networks, volumes of that project after it: $(docker ps -a --format '{{.Names}}' | grep -c "$project"), $(docker network ls --format '{{.Name}}' | grep -c "$project"), $(docker volume ls -q | grep -c "$project")"
+
+echo; echo "## a changed file starts nothing"
+change "s.replace('    networks: [default, loopback]\n', '    networks: [default, loopback]\n    use_api_socket: true\n')"
+mkdir "$S/dev4"
+echo '(control has use_api_socket: true)'
+show 'AEOS_DEV_DIR=<empty dev> python3 -I scripts/compose.py up' env AEOS_DEV_DIR="$S/dev4" python3 -I scripts/compose.py up
+echo "files in that directory after it: $(ls "$S/dev4" | tr '\n' ' ')"
+project=$(cat "$S/dev4/project")
+echo "containers, networks, volumes of that project after it: $(docker ps -a --format '{{.Names}}' | grep -c "$project"), $(docker network ls --format '{{.Name}}' | grep -c "$project"), $(docker volume ls -q | grep -c "$project")"
+echo "scratch: $S" >&2

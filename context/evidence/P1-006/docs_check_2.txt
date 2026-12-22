@@ -1,0 +1,6 @@
+$ mise exec -- make docs-check
+# commit b3b84a8, 2026-12-21T05:44:03Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 19 NOT_RUN, 10 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+exit status: 0
+elapsed: 0s
