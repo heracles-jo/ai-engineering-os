@@ -303,3 +303,20 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 | 남은 home(`/Users/<계정>`, `/home/<계정>`: mise·Go의 설치와 module cache, osv cache) | `$HOME` (그 아래는 그대로) | 100 |
 
 13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안의 792곳에만 있다, host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.
+
+가린 script는 scratch에 두었다(그 정규식 자체가 위의 경로 꼴을 담아, 저장하면 확인 grep에 걸린다: 규칙은 위 표 그대로다). 이 README와 `mask-check.txt`는 규칙 자체를 적으므로 대상에서 뺀다. 그 뒤 저장한 3차 low의 출력(`r3c-*`, `round3c-mutations/`)도 같은 script로 가린 뒤 저장했다.
+
+## 3차 low의 마감 (HEAD `c0145c4`, 2026-12-22)
+
+- Codex N2: `vanish_test.go`가 이제 gateway가 본 전송(자르기 전 `[tr]`, 다시 붙은 뒤 `[tr tr]`), FIN이 실제로 나갔는지(`CloseWrite` 오류면 실패, FIN 수: fin이면 1 이상, silent면 0), 그리고 둘이 다르게 알아채짐(FIN은 한 interval 0.1 s 안, silent는 반 interval 0.05 s 뒤)을 본다. 한도의 근거: 측정은 FIN 0.011–0.027 s, silent 0.209–0.227 s(부하 약 12–21). FIN 한도 0.1 s는 측정의 네 배 가까이이고, 부하는 알아챔을 늦출 뿐이므로 silent의 아래 한도는 부하로 깨지지 않는다(silent는 침묵 타이머만 알아챌 수 있고 마지막 답은 자르기 전 한 interval 안에 왔으므로 최소 한 interval 뒤다). 변형(사본에서, `round3c-mutations/`): reviewer의 둘(n2a 모든 연결에 gRPC credentials → wss 경우가 "the gateway saw [grpc]"로 실패, n2b 모든 경우 silent → fin 경우가 "no FIN was sent"로 실패), n2c(FIN을 세되 보내지 않음 → 0.216 s로 "not within an interval" 실패), v1·v2 다시(모두 exit 1).
+
+| 명령 | 파일 | exit |
+|---|---|---|
+| `go test -race -count=10 -v -run TestAVanishedGatewayIsNoticedOnEitherTransport ./internal/worker/` | `r3c-vanish-race-count10.txt` | 0 |
+| 같은 것, gateway·configrepo·configsync의 `go test -race`를 동시에 돌린 부하 아래 | `r3c-vanish-race-count10-loaded.txt` | 0 |
+| `go test -count=1 ./internal/worker/... ./internal/gateway/... ./internal/workertransport/...` | `r3c-go-test-c0145c4.txt` | 0 |
+| `mise exec -- make check` | `r3c-make-check-c0145c4.txt` | 0 |
+| `make docs-check` | `r3c-docs-check-c0145c4.txt` | 0 |
+| `git diff --check origin/agent/P1-001D-2...HEAD` | `r3c-diff-check.txt` | 0 (commit 직전, staged 포함) |
+
+이 검증은 작성자 자신의 것이며 독립 리뷰가 아니다.
