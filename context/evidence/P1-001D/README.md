@@ -157,7 +157,7 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 | 고치기 전 코드(`553bafb` 사본)에 새 test: requests_test.go 그대로, review3 test는 옛 API에 맞춘 사본([before-change-4-base_review3_test.go.txt](before-change-4-base_review3_test.go.txt): lock은 `syscall.Flock`으로 쥐고, 역할·이름 건지기는 함수를 직접 부른다) | `553bafb` | 1 | [before-change-4-worker.txt](before-change-4-worker.txt) | 아홉 test 모두 FAIL(시간 초과 panic 없음, 단언으로) |
 | 같은 사본에 이 branch의 `identity_test.go`(옛 코드에 없는 `rotationRemoving` 경우만 뺌) | `553bafb` | 1 | [before-change-4-gateway.txt](before-change-4-gateway.txt) | FAIL("the others did not wait for the rotation") |
 | `go test -count=3 ./internal/worker/ ./internal/gateway/ ./internal/dirlock/`(commit 전의 작업 tree, 흔들림 점검) | 작업 tree | 0 | — | 셋 다 ok. 그 전의 `-count=4`에서 `TestABlockedSendEndsTheStream`이 한 번 실패했다(heartbeat 20ms의 답하는 stream이 바쁜 host에서 40ms 침묵으로 끊김): heartbeat를 50ms로 늘렸다 |
-| `make docs-check`, `git diff --check a50a524...HEAD` | DOCS_COMMIT | DOCS_RESULT | — | DOCS_DETAIL |
+| `git fetch origin` 뒤 `mise exec -- make docs-check`, `git diff --check a50a524...HEAD` | `2632cc1`(기록까지, 깨끗한 tree) | 0, 0 | [make-docs-check-4.txt](make-docs-check-4.txt) | validate_bundle PASS(30 policies, 30 trace rows, 30 acceptance cases; 20 NOT_RUN, 9 PARTIAL, 1 PASSED), test_pr_audit 60 tests OK. 공백 오류 없음 |
 
 새 test 가운데 고치기 전의 코드에서 build되지 않거나 그 동작이 없어 재현으로 쓰지 않은 것: `TestResolveDir`(`resolveDir`가 없다), `TestStoppedWhileItStartsAgainFromZero`(`dirlock`이 없다), `TestAnUnusedRenewalWhoseKeyCannotBeRemoved`와 `TestAnnouncementsAfterProgress`(같은 사본에서 돌려 둘 다 통과했다: 빠진 test였지 옛 코드의 결함이 아니다), `TestRollbackAfterTheWorkerMoved`(옛 사본에서 돌리지 않았다: 그 경우를 다루는 registry 코드는 바뀌지 않았고 결함은 runbook에 있었다), `TestLock`(새 package). 이것들의 근거는 아래 변형이다.
 
