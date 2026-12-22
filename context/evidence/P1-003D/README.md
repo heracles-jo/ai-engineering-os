@@ -24,6 +24,13 @@ Antigravity CLI의 분석은 "`configsync.openDesk`가 state directory를 받은
 
 직접 보인 것: [before_fix_library_test_with_gitexec_change.txt](before_fix_library_test_with_gitexec_change.txt)(1차, `gitexec.OK`만 고친 상태)에 git의 말 그대로 `fatal: not a git repository: '002/config/<scope>/repo.git'`(상대 경로)가 드러난다. 같은 결함이 Control Plane의 `configrepo.Open`에도 있다(상대 `--config-dir`: scanner의 파일을 상대 이름으로 만들고 gitleaks에 상대 이름을 넘긴다. gitleaks는 `cmd.Dir = ignoreDir`에서 돈다. 2차 M2).
 
+## 5차 뒤: 리뷰의 판정과 전달 (orchestrator가 merge 뒤 P1-GATE의 기록 PR에서 더했다)
+- 5차 독립 리뷰(`33dc83f`: `c075c71`과 기록 commit): 새 문맥의 Claude Code(claude-opus-5-5) **PASS**(결함 없음), Codex CLI **PASS**(M6·L7 닫힘, L6 일부 열림, 새 low L8). 두 reviewer 모두 high risk 목록에 걸리지 않는다고 보았다. 1–4차는 통과가 아니었다(아래 절들과 PR #43의 표).
+- 열린 low(고치지 않았다): L6의 두 문장(접은 directory가 없을 때의 실제 오류 문구는 `could not be read as its text folds: no such file or directory`다; "main은 상대 저장소를 열지 못한다"는 너무 넓다: `../../../store`처럼 scanner의 작업 directory에서도 같은 곳을 가리키는 철자는 main에서도 열렸다), L8(`errRootAppeared`: 첫 확인이 "없음"이 아닌 일시적 오류로 실패하고 다음 확인이 통과해도 "directory가 생겼다"고 말한다: 거절은 맞고 진단의 말이 부정확하다).
+- 두 번째 Mac의 전체 통합 test(`c075c71`, orchestrator가 돌렸다): exit 0, package 23 ok([r5_integration_second_mac.txt](r5_integration_second_mac.txt)). `33dc83f`의 CI run 51053158103 성공(job 다섯).
+- merge: PR #43, main `9bac5d1`(squash, tree가 `33dc83f`와 같다). merge 뒤 main의 CI run 51054575465 성공(Linux job 넷 성공, macOS job은 main에서 돌지 않는다: skipped).
+- 고친 binary로의 실제 두 Mac 재실행(상대 경로 `--state-dir`): a–e PASS, 충돌 중 `config diff` exit 0([실행 2](../P1-GATE/two_mac_run_2/two_mac_run_2.md)). 아래 "하지 않은 것"의 그 항목은 구현 세션이 쓴 때의 말이다.
+
 ## 5차: 4차 리뷰의 M6·L6·L7과 Claude의 low를 닫은 것 (지금의 상태는 3차 + 4차 + 이 절)
 4차(commit `d517031`)의 리뷰: 새 문맥의 Claude Code reviewer(1–3차를 본 같은 reviewer 문맥)는 PASS(low 하나: 철자 표의 두 칸과 `EvalSymlinks` 문장), Codex CLI는 FAIL(M6·L6·L7). reviewer의 보고는 주장으로 받아 code를 읽고 test로 재현한 뒤 고쳤다. `internal/gitexec`와 `configsync/sync.go`는 그대로 main과 같다([r5_git_diff_stat_gitexec_sync.txt](r5_git_diff_stat_gitexec_sync.txt)).
 

@@ -1,0 +1,31 @@
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:59071
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	5.632s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.375s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	1.802s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.280s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	7.153s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	175.492s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.281s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	13.738s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.627s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	5.288s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	54.812s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.643s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	8.287s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	3.082s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	0.763s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.692s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.885s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.265s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.299s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	16.253s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	88.599s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.270s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.552s
+exit-0
+
+# command (second Mac, clone at c075c71, by the orchestrator): AEOS_TEST_OWNER=p1-003d-5 scripts/test-integration.sh
+# exit code: 0 (the last line above is what the wrapper appended)
