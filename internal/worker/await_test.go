@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
 // AT-008, ADR-034: a file saved on one PC is published and applied on the
@@ -27,39 +28,82 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 			}
 			first := start(t, p.enroll(), follow(laptop))
 			second := start(t, p.enroll(), follow(desktop))
-			waitFor(t, "the laptop to apply the first revision", holds(laptop, "personal/notes.md", "v1\n"))
-			waitFor(t, "the desktop to apply the first revision", holds(desktop, "personal/notes.md", "v1\n"))
+			// head is the newest revision of the owner's own scope, and
+			// bothApplied says that both Workers reported having applied
+			// it. A file that appears says less than that report: the
+			// Worker may still be at work on the revision (ADR-015,
+			// limit 8).
+			head := func() (id, scope tenant.ID) {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				for _, sc := range store.scopes {
+					if sc.Kind == configrepo.KindUser && sc.Head != nil {
+						return sc.Head.ID, sc.ID
+					}
+				}
+				return id, scope
+			}
+			bothApplied := func() bool {
+				id, scope := head()
+				return store.saidBy(func(st configrepo.WorkerState) bool {
+					return st.ScopeID == scope && st.AppliedRevisionID == id && st.Status == configrepo.StateApplied
+				}) == 2
+			}
+			waitFor(t, "both Workers to report the first revision", bothApplied)
+			for name, dir := range map[string]string{"the laptop": laptop, "the desktop": desktop} {
+				if !holds(dir, "personal/notes.md", "v1\n")() {
+					t.Fatalf("%s reported the first revision without its file", name)
+				}
+			}
 
-			// The limit is the requirement itself (PRD line 22: thirty
-			// seconds from the save to the other PC). It is far above what
-			// it takes here (about five seconds), so a slow machine does
-			// not fail this; a Worker that waits for its interval does.
-			within := func(what string, ok func() bool) {
+			// crosses makes one change on one PC and waits for it on the
+			// other. The time runs from the moment the save has returned
+			// to the moment the other PC holds the result, and its limit
+			// is the requirement itself (PRD line 22: thirty seconds). It
+			// takes about five seconds here, so a slow machine does not
+			// fail this; a Worker that waits for its interval, an hour,
+			// does. After that both Workers must have reported the same
+			// revision, the one the change became.
+			crosses := func(what string, save func() error, there func() bool) {
 				t.Helper()
-				deadline := time.Now().Add(30 * time.Second)
-				for !ok() {
-					if time.Now().After(deadline) {
-						t.Fatalf("timed out waiting for %s", what)
+				before, _ := head()
+				if err := save(); err != nil {
+					t.Fatal(err)
+				}
+				saved := time.Now()
+				for !there() {
+					if time.Since(saved) > 30*time.Second {
+						t.Fatalf("%s: not on the other PC thirty seconds after the save", what)
 					}
 					time.Sleep(5 * time.Millisecond)
 				}
+				took := time.Since(saved)
+				t.Logf("%s over %s: saved to applied on the other PC in %s", what, tr, took.Round(10*time.Millisecond))
+				if took > 30*time.Second {
+					t.Fatalf("%s: %s from the save to the other PC", what, took)
+				}
+				waitFor(t, what+": both Workers to report the revision it became", func() bool {
+					now, _ := head()
+					return now != before && bothApplied()
+				})
 			}
-			saved := time.Now()
-			if err := os.WriteFile(filepath.Join(laptop, "personal", "notes.md"), []byte("v2, saved on the laptop\n"), 0o644); err != nil {
-				t.Fatal(err)
+			crosses("a changed file",
+				func() error {
+					return os.WriteFile(filepath.Join(laptop, "personal", "notes.md"), []byte("v2, saved on the laptop\n"), 0o644)
+				},
+				holds(desktop, "personal/notes.md", "v2, saved on the laptop\n"))
+			// And back, with a new file; then a removed one.
+			crosses("a new file",
+				func() error {
+					return os.WriteFile(filepath.Join(desktop, "personal", "from-desktop.md"), []byte("new\n"), 0o644)
+				},
+				holds(laptop, "personal/from-desktop.md", "new\n"))
+			crosses("a removed file",
+				func() error { return os.Remove(filepath.Join(laptop, "personal", "notes.md")) },
+				gone(desktop, "personal/notes.md"))
+			if !holds(laptop, "personal/from-desktop.md", "new\n")() || !holds(desktop, "personal/from-desktop.md", "new\n")() || !gone(laptop, "personal/notes.md")() {
+				t.Fatal("the two PCs do not hold the same files at the end")
 			}
-			within("the desktop to hold what the laptop saved", holds(desktop, "personal/notes.md", "v2, saved on the laptop\n"))
-			t.Logf("%s: saved to applied on the other PC in %s", tr, time.Since(saved).Round(10*time.Millisecond))
-
-			// And back, with a new file and a removed one.
-			if err := os.WriteFile(filepath.Join(desktop, "personal", "from-desktop.md"), []byte("new\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			within("the laptop to hold the desktop's new file", holds(laptop, "personal/from-desktop.md", "new\n"))
-			if err := os.Remove(filepath.Join(laptop, "personal", "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-			within("the desktop to lose the file the laptop removed", gone(desktop, "personal/notes.md"))
 
 			store.mu.Lock()
 			sent, awaits := len(store.publications), store.awaits
