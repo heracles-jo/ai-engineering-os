@@ -127,6 +127,66 @@ func TestTheStoreRefusesARelativeDirectoryReadTwoWays(t *testing.T) {
 	}
 }
 
+// The server reads its directory a third way (round three's review, M1):
+// LoadSigner joins the text, which cleans it, and the cleaned text is read
+// from the real working directory. A relative directory whose cleaned text
+// reads elsewhere than the path as written and the folded path do is
+// refused before anything is made: otherwise the server would sign with
+// one installation's key for another installation's store.
+func TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere(t *testing.T) {
+	base := t.TempDir()
+	real := filepath.Join(base, "real")
+	folded, read := filepath.Join(base, "store"), filepath.Join(real, "store")
+	for _, dir := range []string{filepath.Join(real, "child"), filepath.Join(base, "zzz"), folded, read} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The working directory is reached through alias; link2 is a link
+	// inside real, so that real/link2/.. is base for the system while
+	// "link2/.." vanishes from the cleaned text.
+	if err := os.Symlink(filepath.Join(real, "child"), filepath.Join(base, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(base, "zzz"), filepath.Join(real, "link2")); err != nil {
+		t.Fatal(err)
+	}
+	a, err := InitKeys(folded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := InitKeys(read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.KeyID() == b.KeyID() {
+		t.Fatal("the two signers are the same")
+	}
+	// "../link2/../store" from the alias: the system reads
+	// real/child/../link2/.. = base, so base/store; folded on the logical
+	// working directory base/alias it is base/store too. Cleaned it is
+	// "../store", which from real/child is real/store: the signer the
+	// server would load is b's, of the other store.
+	t.Chdir(filepath.Join(base, "alias"))
+	sep := string(filepath.Separator)
+	rel := ".." + sep + "link2" + sep + ".." + sep + "store"
+	signer, err := LoadSigner(rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signer.KeyID() != b.KeyID() {
+		t.Fatalf("the signer by %q is not the one the cleaned text leads to", rel)
+	}
+	if _, err := Open(context.Background(), rel); !errors.Is(err, errOtherReading) {
+		t.Fatalf("open by %q: %v", rel, err)
+	}
+	for _, dir := range []string{folded, read} {
+		if got := names(t, dir); got != "keys" {
+			t.Fatalf("after open by %q, %s holds: %s", rel, dir, got)
+		}
+	}
+}
+
 // An absolute directory is taken as given: nothing is read at the path
 // before the root is checked, so a spelling with a missing element before
 // ".." is refused as the missing directory it is for the system, and the

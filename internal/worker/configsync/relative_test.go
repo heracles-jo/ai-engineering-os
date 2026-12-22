@@ -195,24 +195,45 @@ func TestARelativeStateDirectoryMustBeOneDirectory(t *testing.T) {
 	if err := os.Symlink(filepath.Join(real, "child"), filepath.Join(base, "alias")); err != nil {
 		t.Fatal(err)
 	}
+	// A second link, inside real, for a path whose cleaned text reads
+	// elsewhere: real/link2/.. is base for the system, and "link2/.."
+	// vanishes when the text is cleaned.
+	if err := os.Mkdir(filepath.Join(base, "zzz"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(base, "zzz"), filepath.Join(real, "link2")); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	// The folded reading: "../state" from the alias and "alias/../state"
 	// from base both name base/state once folded.
 	folded := conflictAt(t, filepath.Join(base, "state"), poemOther+"the folded one's line\n")
 	foldedWas := folded.listing()
 
-	// held runs f with the lock of each given state held, and a deadline
-	// well short of the wait for a lock: a command that went to one of
-	// them would be told the deadline, not what f expects.
-	held := func(t *testing.T, states []*env, f func(ctx context.Context)) {
+	// holding takes the lock of each given state, as a Worker that is
+	// looking would, and returns what gives them back.
+	holding := func(t *testing.T, states []*env) func() {
 		t.Helper()
+		var unlocks []func()
 		for _, e := range states {
 			unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer unlock()
+			unlocks = append(unlocks, unlock)
 		}
+		return func() {
+			for _, unlock := range unlocks {
+				unlock()
+			}
+		}
+	}
+	// held runs f with the lock of each given state held, and a deadline
+	// well short of the wait for a lock: a command that went to one of
+	// them would be told the deadline, not what f expects.
+	held := func(t *testing.T, states []*env, f func(ctx context.Context)) {
+		t.Helper()
+		defer holding(t, states)()
 		short, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		f(short)
@@ -295,19 +316,36 @@ func TestARelativeStateDirectoryMustBeOneDirectory(t *testing.T) {
 		t.Chdir(filepath.Join(base, "alias"))
 		refused(t, "../state")
 	})
+	t.Run("a cleaned text that reads elsewhere", func(t *testing.T) {
+		// "../link2/../state" from the alias: the system reads
+		// real/child/../link2/.. = base, so base/state; folded, it is
+		// base/state too. But the text cleaned is "../state", which the
+		// Worker's enrollment reads by joining it (worker.LoadState), and
+		// that is real/state: a command that accepted the directory would
+		// work with one Worker's record under another's enrollment
+		// (round three's review, M1).
+		t.Chdir(filepath.Join(base, "alias"))
+		sep := string(filepath.Separator)
+		refused(t, ".."+sep+"link2"+sep+".."+sep+"state")
+	})
 	t.Run("the same directory both ways", func(t *testing.T) {
 		// A directory below the linked working directory: "state" read by
-		// the system and folded are both base/real/child/state.
+		// the system, folded and cleaned is base/real/child/state each
+		// way. The call works, with git and all, so it is not held to the
+		// short deadline of the refusals (the package's other tests bound
+		// a working command by the test's own deadline): one that went to
+		// a locked decoy would still fail, told ErrBusy after lockWait.
 		below := conflictAt(t, filepath.Join(real, "child", "state"), poemOther+"the lower one's line\n")
 		t.Chdir(filepath.Join(base, "alias"))
 		if st, err := ReadStatus("state"); err != nil || len(st) != 1 || len(st[0].Conflicts) != 1 || st[0].Conflicts[0].Mine != hashOf(poemOther+"the lower one's line\n") {
 			t.Fatalf("status: %+v, %v", st, err)
 		}
-		held(t, both, func(ctx context.Context) {
-			if err := Resolve(ctx, "state", "poem.md", false); err != nil {
-				t.Fatalf("resolve: %v", err)
-			}
-		})
+		unlock := holding(t, both)
+		err := Resolve(ctx, "state", "poem.md", false)
+		unlock()
+		if err != nil {
+			t.Fatalf("resolve: %v", err)
+		}
 		below.wantFiles(map[string]string{"personal/poem.md": poemTop})
 		folded.unchanged(foldedWas)
 		read.unchanged(readWas)

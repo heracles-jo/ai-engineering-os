@@ -155,21 +155,23 @@ func Open(ctx context.Context, root string) (*Store, error) {
 	return open(ctx, root, g, leaks)
 }
 
-// errOtherReading says a relative root would be read as one directory by
-// the system and as another once its text is folded: the signer the server
-// loaded by the folded text (LoadSigner) and the store would not be of the
-// same installation.
+// errOtherReading says a relative root is read as one directory one way
+// and as another the other way: the signer the server loaded by the same
+// text (LoadSigner) and the store would not be of the same installation.
 var errOtherReading = errors.New("configrepo: the store's directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
 
 // absRoot returns the root as the store keeps it. An absolute root is
 // returned as given. A relative one is made absolute with filepath.Abs,
-// which folds ".." in the text, and that is used only when it names the
-// directory the system reads at the path as written (from a working
-// directory reached through a link, "../store" and "link/../store" can
-// name another): otherwise the store is refused before anything is made.
-// A path the system reads nothing at is returned as given: prepareRoot
-// checks the root as written, before anything joins and folds it, and
-// refuses it as the missing root it is.
+// which folds ".." in the text on the logical working directory, and that
+// is used only when it names the same directory as the two other ways the
+// text is read: by the system as written, and by the system once the text
+// is cleaned (filepath.Join cleans it: that is how LoadSigner reads the
+// same argument). From a working directory reached through a link, or
+// with a link on the way, "../store", "link/../store" and "../link2/../
+// store" each make some two of the three differ: then the store is refused
+// before anything is made. A path the system reads nothing at is returned
+// as given: prepareRoot checks the root as written, before anything joins
+// and folds it, and refuses it as the missing root it is.
 func absRoot(root string) (string, error) {
 	if filepath.IsAbs(root) {
 		return root, nil
@@ -183,6 +185,9 @@ func absRoot(root string) (string, error) {
 		return "", fmt.Errorf("configrepo: the store's directory: %w", err)
 	}
 	if folded, err := os.Stat(abs); err != nil || !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	if cleaned, err := os.Stat(filepath.Clean(root)); err != nil || !os.SameFile(given, cleaned) {
 		return "", errOtherReading
 	}
 	return abs, nil

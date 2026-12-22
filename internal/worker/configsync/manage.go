@@ -45,8 +45,8 @@ type desk struct {
 
 func (d *desk) close() { d.closer() }
 
-// errOtherReading says a relative state directory would be read as one
-// directory by the system and as another once its text is folded.
+// errOtherReading says a relative state directory is read as one directory
+// one way and as another the other way.
 var errOtherReading = errors.New("configsync: the state directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
 
 // errNoStateDir says the system reads nothing at a relative state
@@ -58,12 +58,16 @@ var errNoStateDir = errors.New("configsync: nothing is at the state directory")
 // it: absolute, since git is run from elsewhere and a path relative to
 // where the command was run would point nowhere there. An absolute
 // directory is returned as given. A relative one is made absolute with
-// filepath.Abs, which folds ".." in the text, and that is used only when
-// it names the directory the system reads at the path as written: from a
-// working directory reached through a link, "../state" and "alias/../state"
-// can name another, and then the command refuses rather than read, lock
-// or change either. A path the system reads nothing at ("../state" from a
-// linked directory with nothing at the link's real parent, "missing/../
+// filepath.Abs, which folds ".." in the text on the logical working
+// directory, and that is used only when it names the same directory as
+// the two other ways the text is read: by the system as written, and by
+// the system once the text is cleaned (filepath.Join cleans it: that is
+// how the Worker's enrollment is read from the same argument). From a
+// working directory reached through a link, or with a link on the way,
+// "../state", "alias/../state" and "../link2/../state" each make some two
+// of the three differ: then the command refuses rather than read, lock or
+// change any of them. A path the system reads nothing at ("../state" from
+// a linked directory with nothing at the link's real parent, "missing/../
 // state") is errNoStateDir: joining the text would fold it and name a
 // directory the path as written does not reach. Any other failure to read
 // the path is told as it is.
@@ -83,6 +87,9 @@ func absStateDir(dir string) (string, error) {
 		return "", fmt.Errorf("configsync: the state directory: %w", err)
 	}
 	if folded, err := os.Stat(abs); err != nil || !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	if cleaned, err := os.Stat(filepath.Clean(dir)); err != nil || !os.SameFile(given, cleaned) {
 		return "", errOtherReading
 	}
 	return abs, nil
