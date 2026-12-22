@@ -657,10 +657,20 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 				otherErr error
 				reads    int
 				done     = make(chan struct{})
+				// The two enrollments are ordered by the lock of the
+				// state directory, a kernel lock the race detector does
+				// not see; both use the one in-memory keychain of
+				// keyring.MockInit. The other one's reading (made under
+				// the lock, so after this one let go of it) waits for this
+				// one to have returned, which the detector does see.
+				thisReturned = make(chan struct{})
 			)
 			readStateFile = func(path string) ([]byte, error) {
 				raw, err := keyfile.Read(path)
-				if reads++; reads == 1 {
+				if reads++; reads == 2 {
+					<-thisReturned
+				}
+				if reads == 1 {
 					go func() {
 						defer close(done)
 						other, otherErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
@@ -674,6 +684,7 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 				return raw, err
 			}
 			state, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
+			close(thisReturned)
 			if err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
