@@ -1,0 +1,190 @@
+commit: a92739218532530fa97a9cf2538db713d86e223c
+git status --short lines: 0
+command: AEOS_TEST_OWNER=p1-004c-fix mise exec -- make restore-test
+started: 2026-12-21T15:57:12Z, load: { 34.61 32.04 45.99 }
+----
+GO="go" scripts/test-integration.sh -v -run '^TestBackupRestore$'
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:57809
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.891s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.735s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	0.758s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.564s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	0.556s [no tests to run]
+=== RUN   TestBackupRestore
+    restore_integration_test.go:261: inventory as aeos_migrator_abcf27b4c7c3: backup: read table "public"."users": ERROR: query would be affected by row-level security policy for table "users" (SQLSTATE 42501)
+    restore_integration_test.go:261: inventory as aeos_app_login_abcf27b4c7c3: backup: read the schema version: ERROR: permission denied for table goose_db_version (SQLSTATE 42501)
+    restore_integration_test.go:278: $ PGDATABASE=aeos_it_abcf27b4c7c3 PATH=(changed) controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/leaked0 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/002 --role drill_backup --key-ref drill fixture: no keys kept
+        pg_dump: the fixture repeats the password: [redacted]
+        Error: backup: pg_dump: exit status 1
+        an incomplete set without a manifest is left in /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/leaked0: this command made that directory, remove it
+        (exit status 1)
+    restore_integration_test.go:278: $ PGDATABASE=aeos_it_abcf27b4c7c3 PATH=(changed) PGPASSWORD=(changed) PGPASSFILE=(changed) controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/leaked1 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/002 --role drill_backup --key-ref drill fixture: no keys kept
+        pg_dump: the fixture repeats the password: [redacted]
+        Error: backup: pg_dump: exit status 1
+        an incomplete set without a manifest is left in /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/leaked1: this command made that directory, remove it
+        (exit status 1)
+    restore_integration_test.go:289: $ PGDATABASE=(a connection URI that holds a password) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+        Error: connect to the database of the libpq environment: the database of PGDATABASE does not exist (SQLSTATE 3D000)
+        (exit status 1)
+    restore_integration_test.go:291: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGPASSWORD=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+        Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
+        (exit status 1)
+    restore_integration_test.go:339: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/002 --role drill_backup --key-ref drill fixture: no keys kept
+        521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b
+        (exit status 0)
+    restore_integration_test.go:349: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/002 --role drill_backup --key-ref drill fixture: no keys kept
+        Error: backup: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set exists already: name a directory that does not exist
+        nothing was written: this command made no directory and changed none
+        (exit status 1)
+    restore_integration_test.go:355: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+          rows of "public"."audit_heads", "public"."audit_links", "public"."audit_log", "public"."memberships", "public"."tenants", "public"."users"
+        (exit status 1)
+    restore_integration_test.go:358: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 1cbb2b2005637117d4b8eb4ad6d104ffaec68f31005b51790f5c9fc90e54339c
+        Error: backup: invalid or inconsistent snapshot: the manifest is not the one of the trusted digest
+        (exit status 1)
+    restore_integration_test.go:365: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b
+        verified the sealed files
+        (exit status 0)
+    restore_integration_test.go:368: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup roles /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b
+        aeos_app has member aeos_app_login_abcf27b4c7c3 admin=f inherit=t set=t
+        aeos_app has member aeos_migrator_abcf27b4c7c3 admin=t inherit=f set=f
+        aeos_app has member drill_idle admin=f inherit=t set=t
+        aeos_app superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        aeos_app_login_abcf27b4c7c3 superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+        aeos_migrator_abcf27b4c7c3 superuser=f bypassrls=f login=t createrole=t createdb=f replication=f inherit=t
+        drill_backup has member drill_operator admin=f inherit=t set=t
+        drill_backup superuser=f bypassrls=t login=f createrole=f createdb=f replication=f inherit=t
+        drill_idle superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+        drill_operator superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+        drill_setting superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_checkpoint superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_create_subscription superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_database_owner superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_execute_server_program superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_maintain superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_monitor superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_read_all_data superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_read_all_settings has member pg_monitor admin=f inherit=t set=t
+        pg_read_all_settings superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_read_all_stats has member pg_monitor admin=f inherit=t set=t
+        pg_read_all_stats superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_read_server_files superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_signal_autovacuum_worker superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_signal_backend superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_stat_scan_tables has member pg_monitor admin=f inherit=t set=t
+        pg_stat_scan_tables superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_use_reserved_connections superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_write_all_data superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        pg_write_server_files superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+        postgres superuser=t bypassrls=t login=t createrole=t createdb=t replication=t inherit=t
+        setting of aeos_app in every database: app.drill_marker sha256=a7c541010ea00a6c400fe97af6b39356e1474524f011523fa506d93a7a03e0bf
+        setting of drill_operator in every database: log_statement=all
+        setting of drill_setting in this database: statement_timeout=30s
+        setting of every role in this database: app.drill_sealed sha256=0eab7ab607a16b75b105189375e43f88677788bc5634ba05f485e1ddcce9c355
+        parameter log_lock_waits: SET to drill_operator by postgres grantable=t
+        parameter log_min_duration_statement: SET to drill_operator by postgres grantable=f
+        parameter log_lock_waits: SET to drill_idle by drill_operator grantable=f
+        (exit status 0)
+    restore_integration_test.go:412: $ PGDATABASE=aeos_it_abcf27b4c7c3 psql -X -d postgres -Atc "SELECT current_database(), inet_server_addr(), inet_server_port(), (SELECT system_identifier FROM pg_control_system())"
+        postgres|127.0.0.1|5432|7721787366187491378
+        (the same in the source cluster: system identifier 7721787153711349812)
+    restore_integration_test.go:441: $ psql -d postgres, as the superuser of the new cluster (passwords and the value of the custom setting not shown): the roles that `backup roles` listed: aeos_migrator_abcf27b4c7c3, aeos_app with aeos_migrator_abcf27b4c7c3 as its administrator and its setting app.drill_marker, aeos_app_login_abcf27b4c7c3 and drill_idle in aeos_app, drill_backup, drill_operator (NOLOGIN) in drill_backup with log_statement = all; and
+        GRANT SET ON PARAMETER log_lock_waits TO drill_operator WITH GRANT OPTION;
+        GRANT SET ON PARAMETER log_min_duration_statement TO drill_operator;
+        SET ROLE drill_operator; GRANT SET ON PARAMETER log_lock_waits TO drill_idle; RESET ROLE;
+        (drill_setting is left out: a mistake, below)
+    restore_integration_test.go:498: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGOPTIONS='-c log_min_messages=panic' pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set)
+        (PGOPTIONS='-c failed: exit status 1 (stderr bytes 0))
+        $ grep '^pg_restore: ' restore-errors.txt
+        pg_restore: error: could not execute query: ERROR:  role "drill_setting" does not exist
+        (restore-errors.txt: 282 bytes, among them the value of the setting of the database: not shown)
+    restore_integration_test.go:503: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
+        (exit status 1)
+    restore_integration_test.go:507: $ psql -d postgres, as the superuser of the new cluster
+        DROP DATABASE aeos_it_abcf27b4c7c3;
+        CREATE ROLE drill_setting NOLOGIN;
+    restore_integration_test.go:508: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGOPTIONS='-c log_min_messages=panic' pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set)
+        (pg_restore ended without an error)
+    restore_integration_test.go:511: $ psql -d postgres, as the superuser of the new cluster
+        ALTER ROLE drill_operator LOGIN;
+    restore_integration_test.go:514: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        verified the sealed files and the database "aeos_it_abcf27b4c7c3" at 127.0.0.1 port 59824
+        (exit status 0)
+    restore_integration_test.go:529: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGSERVICE=(changed) PGSERVICEFILE=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        Error: PGSERVICE is set together with PGHOST: the service would win, and the server that is asked is not the one PGHOST names. Unset PGSERVICE, or unset PGHOST, PGPORT, PGDATABASE and PGUSER
+        (exit status 1)
+    restore_integration_test.go:531: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGHOST=(changed) PGPORT=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        Error: the libpq environment names more than one server (a list in PGHOST or PGPORT, or in the service): name the one to read
+        (exit status 1)
+    restore_integration_test.go:650: $ PGDATABASE=aeos_it_abcf27b4c7c3 controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/set 521261781e0e37c206e6bb54fe15f69dffc29d9779bef9faa19a65f798f80a4b --role drill_backup
+        Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
+        (exit status 1)
+    restore_integration_test.go:668: $ PGDATABASE=aeos_it_abcf27b4c7c3 PGOPTIONS='-c log_min_messages=panic' pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore740555147/001/raced)
+        (pg_restore ended without an error)
+    restore_integration_test.go:899: restore drill: 3 tenants, 3 revisions and 3 users sealed (manifest 144291 bytes, dump 141778 bytes), 1 later user excluded, 49 changes of the restored database refused, RPO upper bound 3.048232792s, RTO 20.932936375s
+--- PASS: TestBackupRestore (150.36s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	151.091s
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.576s [no tests to run]
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.809s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	0.769s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	0.708s [no tests to run]
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.788s [no tests to run]
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.682s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.224s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.554s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	8.101s [no tests to run]
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.536s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.624s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	0.834s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	1.624s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.715s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.482s [no tests to run]
+----
+exit: 0, seconds: 239, ended: 2026-12-21T16:01:11Z, load: { 67.37 42.57 46.78 }

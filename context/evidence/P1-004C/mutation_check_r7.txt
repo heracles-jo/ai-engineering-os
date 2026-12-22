@@ -1,0 +1,27 @@
+commit: a219ca7852bdfe13a20b9d8beccc3ceea1600c0c  git status --short lines: 0
+load: 47.78 66.38 103.96
+$ python3 mutate7.py mut -j 2
+r7bm2a        unit  B-M2: a key with one dot is repeated as it is (the 6th round's rule) -- KILLED
+              TestGitSettingNotRepeated, TestSettingName | backup_test.go:999: settingName("core.name\x00") = "core.name\x00", want "(a key not shown: it is not of the form section.name)"
+r7bm2b        unit  B-M2: the form of the ends is not checked -- KILLED
+              TestGitSettingNotRepeated, TestSettingName | backup_test.go:999: settingName("core.name\x00") = "core.name\x00", want "(a key not shown: it is not of the form section.name)"
+r7bm2c        unit  B-M2: the name is not checked, only the section -- KILLED
+              TestGitSettingNotRepeated, TestSettingName | backup_test.go:999: settingName("core.") = "core.", want "(a key not shown: it is not of the form section.name)"
+r7bm2d        unit  B-M2: the token allows any character but a dot -- KILLED
+              TestGitSettingNotRepeated, TestSettingName | backup_test.go:999: settingName("url.https://user:S@localhost/") = "url.https://user:S@localhost/", want "(a key not shown: it is not of the form section.name)"
+r7l8a         unit  B-L8: the binary writes and reads format 4 -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_role, TestRoleNamesThatNeedQuotes/a_grant_to_a_role | backup_test.go:903: the manifest says format 4, want 3 (<nil>)
+r7l8b         unit  B-L8: only format 2 is refused -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_role, TestRoleNamesThatNeedQuotes/a_grant_to_a_role | backup_test.go:930: want a refusal that says "the manifest is of another format", got: <nil>
+r7l4a         drill B-L4: the lines of psql are taken though grep failed (grep also reads a file that is not there) -- SURVIVED (the tests pass)
+
+r7l4b         drill B-L4: the same with the check of the error kept (the fix) -- KILLED
+              TestBackupRestore | restore_integration_test.go:616: RECOVERY.md step 5, the lines of psql: grep failed: exit status 2 (stderr bytes 47)
+r7l9          drill B-L9: the shell of step 6 does not run the line of step 5 -- KILLED
+              TestBackupRestore | restore_integration_test.go:767: the shell of step 6 has not the PGOPTIONS of step 5
+r7l9b         drill B-L9: without the check of PGOPTIONS, the line of step 5 left out (survives: what the check is for) -- BUILD FAILED
+
+r7q           drill recommendation: the runbook does not give the rule '' -- KILLED
+              TestBackupRestore | restore_integration_test.go:193: RECOVERY.md does not give "**값과 비밀번호 안의 `'`는 `''`로 적는다**" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+exit: 0
+load: 73.85 64.80 96.30

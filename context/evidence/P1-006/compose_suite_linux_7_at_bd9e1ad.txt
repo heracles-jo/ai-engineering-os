@@ -1,0 +1,28 @@
+$ sh context/evidence/P1-006/suite_in_linux_container.sh
+# commit bd9e1ad, 2026-12-21T19:50:07Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+image: python:3.12-alpine@sha256:4c47124a8391cb7a9f571164147d154777cf012a4ece5f86097130d7a4478111
+docker client and Compose plugin from: docker:cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
+## HEAD, as root
+uid 0, Python 3.12.14, Docker Compose version v5.8.1
+Ran 66 tests in 3.747s
+OK
+suite exit status: 0
+## HEAD, as uid 1000
+uid 1000, Python 3.12.14, Docker Compose version v5.8.1
+Ran 66 tests in 4.049s
+OK
+suite exit status: 0
+## the fix for H1 taken out, as root (must fail as a suite)
+uid 0, Python 3.12.14, Docker Compose version v5.8.1
+ERROR: test_a_smoke_that_passed_is_taken_down_with_its_volumes_and_a_teardown_that_fails_fails_it (__main__.Deploy.test_a_smoke_that_passed_is_taken_down_with_its_volumes_and_a_teardown_that_fails_fails_it)
+FAIL: test_a_smoke_stopped_by_a_refused_file_takes_nothing_down_and_says_why_it_stopped (__main__.Deploy.test_a_smoke_stopped_by_a_refused_file_takes_nothing_down_and_says_why_it_stopped)
+FAIL: test_a_smoke_that_failed_is_not_taken_down_through_a_refused_file_and_its_failure_stays (__main__.Deploy.test_a_smoke_that_failed_is_not_taken_down_through_a_refused_file_and_its_failure_stays)
+FAIL: test_down_through_a_refused_file_runs_nothing (__main__.Deploy.test_down_through_a_refused_file_runs_nothing)
+FAIL: test_only_a_local_socket_is_used (__main__.Deploy.test_only_a_local_socket_is_used)
+FAIL: test_up_code_and_down_take_that_directory_from_dev_dir (__main__.Deploy.test_up_code_and_down_take_that_directory_from_dev_dir)
+Ran 66 tests in 4.029s
+FAILED (failures=5, errors=1)
+suite exit status: 1
+the run without the fix failed as a suite: yes
+exit status: 0
+elapsed: 24s

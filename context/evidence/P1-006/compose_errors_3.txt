@@ -1,0 +1,66 @@
+$ <scratch>
+# commit 06a9af2, 2026-12-21T06:57:17Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1, Python 3.9.6
+## M9: what a look at the shape of the command, the probe and the image let through
+- empty --tls-cert= --tls-key= after the real flags (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered --profile operator: control: command is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+- the control healthcheck is /bin/true (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the control healthcheck is removed (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- both: empty flags and /bin/true (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- another image pinned by digest (Claude)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the TLS flags as arguments of a no-op, serve with an http origin (Claude)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- a command that prints the database URL (Claude)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- a healthcheck that always succeeds: [\"CMD\", \"true\"] (Claude)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- stop_grace_period: 0s (Claude)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+
+## M10: a value of a refused file is not printed
+- POSTGRES_PASSWORD: SYNTHETIC-ONLY-1234 in the file, not in the environment (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   rendered: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+    |   rendered --profile operator: db: environment is not what the allowlist gives it (SERVICES['db'] in scripts/compose.py)
+- the same value where Compose itself refuses and quotes it: the host port
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- a value with a backslash and quotes, in the file and inherited (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a plain scalar the YAML reader refuses
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+- the value as a key nobody listed
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+
+## M10: what a subprocess says on stderr is shown quiet (a docker that prints an inherited value, control characters and 3000 characters)
+$ PATH=<that docker first> AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py down
+exit status: 1
+lines: 2 ; longest: 504 characters; control characters: 0 ; lines with the value of HOME: 0 ; lines with <HOME>: 1
+Stopped: exit status 9 from: docker compose --env-file /dev/null -f <PWD>/deploy/compose/compose.yaml -p aeos-fc33236c1d94d7855506f37e down
+
+## L18: dev-code does not run the operator from a refused file (stdout is a terminal)
+(the operator has use_api_socket: true)
+$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py code
+deploy/compose/compose.yaml is not what the allowlist of ADR-025 says:
+  operator: the key use_api_socket is not on the allowlist
+exit status: 1
+containers, networks of that project after it: 0, 0
+
+## L19: a port that is not ASCII digits
+- the container port of the web port is U+00B2 (Codex)
+    exit status 1; reported by: as written,rendered,rendered --profile operator; lines with Traceback: 0; lines with a part of the value: 0
+    | FAIL deploy/compose/compose.yaml is not what the allowlist of ADR-025 says (scripts/compose.py):
+    |   as written: control: ports is not what the allowlist gives it (SERVICES['control'] in scripts/compose.py)
+    |   rendered: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote it
+    |   rendered --profile operator: docker compose config refused the file (exit status 1). What it said is not repeated: the file as written is refused, and the message can quote it
+scratch: <scratch>
+exit status: 0
+elapsed: 22s

@@ -1,0 +1,68 @@
+$ python3 -I context/evidence/P1-006/mutation_compose_check.py
+# commit 6a1e0c0, 2026-12-21T04:42:57Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1
+KILLED    read-only root: remove read_only
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: read_only: true (read-only root)
+KILLED    read-only root: control sets read_only: false
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: read_only: true (read-only root)
+KILLED    capabilities: remove cap_drop
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: cap_drop: [ALL]
+KILLED    capabilities: add cap_add
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: must not set ['cap_add']
+KILLED    privilege: remove no-new-privileges
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: security_opt: [no-new-privileges:true] and nothing else
+KILLED    privilege: add seccomp:unconfined
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: security_opt: [no-new-privileges:true] and nothing else
+KILLED    privilege: privileged: true
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: must not set ['privileged']
+KILLED    user: remove user
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: user: the caller's own uid, never root
+KILLED    user: control runs as root
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: user: the caller's own uid, never root
+KILLED    loopback publish: web port on every interface
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: port '${DEV_WEB_PORT:?}:8080' must be published on 127.0.0.1 only
+KILLED    loopback publish: gateway port on 0.0.0.0
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: port '0.0.0.0:${DEV_GATEWAY_PORT:?}:8443' must be published on 127.0.0.1 only
+KILLED    internal network: remove internal: true
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: db: the database must be on internal networks only, not ['default']
+KILLED    internal network: db also on the published network
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: db: the database must be on internal networks only, not ['default', 'loopback']
+KILLED    internal network: db on the host network
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: db: must not set ['network_mode']
+KILLED    DB port: publish 5432
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: db: the database must not publish a port
+KILLED    DB port: publish 5432 on 127.0.0.1
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: db: the database must not publish a port
+KILLED    namespace: control in the host pid namespace
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: must not set ['pid']
+KILLED    Docker socket: a volume of control
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: must not be given the Docker socket
+KILLED    image: the control image without its digest
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: the image must be pinned by digest
+KILLED    repeated key: a second read_only: false
+          with docker compose: exit 1, reported by: -
+          without docker:      exit 1: compose.yaml:17: read_only is given twice (scripts/compose.py reads a subset of YAML)
+KILLED    profile: control behind a profile
+          with docker compose: exit 1, reported by: as written, rendered, rendered --profile operator
+          without docker:      exit 1: as written: control: a core service must not be in a profile (ADR-009 S29)
+restored: exit 0: PASS deploy/compose/compose.yaml: 3 services keep the conditions of ADR-025 as written; docker compose config agrees for 2 profile combinations
+21 mutations, 0 survived
+exit status: 0
