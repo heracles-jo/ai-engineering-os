@@ -2462,13 +2462,16 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name string
-		// fails makes the application fail, after the owner's change
-		// was published or a head of another PC is to be applied.
-		published bool
-		err       error
+		// What fails: the application of the revision the owner's
+		// change became ("published"), of a head of another PC
+		// ("head"), or the writing of a file of the revision that was
+		// never put here ("missing").
+		how string
+		err error
 	}{
-		{"the revision a publication became", true, os.ErrPermission},
-		{"a head, an operation out of its own time", false, fmt.Errorf("git: %w", context.DeadlineExceeded)},
+		{"the revision a publication became", "published", os.ErrPermission},
+		{"a head, an operation out of its own time", "head", fmt.Errorf("git: %w", context.DeadlineExceeded)},
+		{"a file never put here, an operation out of its own time", "missing", fmt.Errorf("git: %w", context.DeadlineExceeded)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -2479,21 +2482,38 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 			other.mustOnce()
 			tries := 0
 			broken := false
-			e.syncer.fault = func(step, path string) error {
-				if broken && step == "record" {
+			step := "record"
+			if tt.how == "missing" {
+				step = "commit"
+			}
+			e.syncer.fault = func(at, path string) error {
+				if broken && at == step {
 					tries++
 					return tt.err
 				}
 				return nil
 			}
-			if tt.published {
+			want := map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"}
+			switch tt.how {
+			case "published":
 				e.write("personal/a.md", "a1\n")
 				e.mustOnce()
 				e.plane.onPublish = func() { broken = true }
-			} else {
+			case "head":
 				other.write("personal/a.md", "a1\n")
 				other.looks(2)
 				broken = true
+			case "missing":
+				// a.md was never put here: the look writes it.
+				e.remove("personal/a.md")
+				dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
+				l := e.ledger(e.personal)
+				l.Unplaced = map[string]bool{"a.md": true}
+				if err := l.save(dir); err != nil {
+					t.Fatal(err)
+				}
+				broken = true
+				want = map[string]string{"personal/a.md": "a0\n", "personal/b.md": "b0\n"}
 			}
 			began := c.at
 			e.mustOnce()
@@ -2521,19 +2541,22 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 			if tries != 2 {
 				t.Fatalf("tried %d times at the time", tries)
 			}
-			// A newer head: at once.
-			other.mustOnce()
-			other.write("personal/b.md", "b1\n")
-			other.looks(2)
-			c.pass(time.Second)
-			e.mustOnce()
-			if tries != 3 {
-				t.Fatalf("tried %d times on a newer head", tries)
+			if tt.how != "missing" {
+				// A newer head: at once. (One that does not write a.md
+				// leaves nothing of the missing file to try.)
+				other.mustOnce()
+				other.write("personal/b.md", "b1\n")
+				other.looks(2)
+				c.pass(time.Second)
+				e.mustOnce()
+				if tries != 3 {
+					t.Fatalf("tried %d times on a newer head", tries)
+				}
 			}
 			broken = false
 			c.pass(8 * time.Second)
 			e.mustOnce()
-			for p, want := range map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"} {
+			for p, want := range want {
 				if raw, err := os.ReadFile(e.path(p)); err != nil || string(raw) != want {
 					t.Fatalf("%s: %q, %v", p, raw, err)
 				}
