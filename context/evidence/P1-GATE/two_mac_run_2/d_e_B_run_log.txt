@@ -1,0 +1,14 @@
+B restart 2026-12-22T12:33:25Z cwd=$W2 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync </dev/null
+12:33:25.896 stream
+12:33:25.928 {"time":"2026-12-22T21:33:25.919076+09:00","level":"INFO","msg":"connected","workerId":"01a29db8-6215-725c-b214-30ca93bde5d1","server":"127.0.0.1:18443","traceId":"d9595e2ab0380cf7392c960c77cfd3a7"}
+12:33:26.236 {"time":"2026-12-22T21:33:26.225857+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-6215-725c-b214-30ca93bde5d1","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":5,"changes":1,"conflicts":0}
+12:33:40.898 heartbeat 1797942820886795000
+12:33:40.912 rtt 14010000
+12:33:55.898 heartbeat 1797942835886503000
+12:33:55.919 rtt 20710000
+12:33:57.238 {"time":"2026-12-22T21:33:57.227067+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"01a29db8-6215-725c-b214-30ca93bde5d1","server":"127.0.0.1:18443","errorClass":"rpc.Unauthenticated"}
+12:34:10.897 heartbeat 1797942850884968000
+12:34:10.917 {"time":"2026-12-22T21:34:10.902874+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29db8-6215-725c-b214-30ca93bde5d1","server":"127.0.0.1:18443","code":"Unauthenticated"}
+12:34:10.917 Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+12:34:10.917 B exit=1
+B ssh ended 2026-12-22T12:34:10Z

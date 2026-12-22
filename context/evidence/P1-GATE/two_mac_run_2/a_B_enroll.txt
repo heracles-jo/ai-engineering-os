@@ -1,0 +1,9 @@
+$ cd $W2   # (no symlink, see env_mac2.txt)
+$ <code via ssh stdin> | ./worker enroll --server 127.0.0.1:18443 --server-fingerprint <pin> --state-dir state --key-storage file
+Enrolled. The enrollment is in state
+Worker 01a29db8-6215-725c-b214-30ca93bde5d1 (gate-b), tenant 01a29db7-a6c5-75b6-9c80-9f4034f7c27a
+Control Plane: 127.0.0.1:18443, trusted by fingerprint sha256:fdb37a649885ce5602b0d52c9151721a7de25059a05558ba2144aec1f705b28d
+Certificate feebc70037778dd3b7e5e9f0f3fd0a188bd9ffdbb61bb123bfeeb0e9ea31d2fb: valid until 2026-12-29T21:27:16+09:00
+Private key: in a file only its owner can read, in state (weak protection: anyone who can read this account's files can copy it)
+Connect with: aeos-worker run
+exit=0

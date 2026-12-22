@@ -1,0 +1,14 @@
+## e: revoke gate-b right after B's heartbeat ACK
+12:33:55.898 heartbeat 1797942835886503000
+12:33:55.919 rtt 20710000
+revoke request sent, Mac 1 UTC 2026-12-22T12:33:55.971+00:00
+{"name": "gate-b", "id": "01a29db8-6215-725c-b214-30ca93bde5d1", "status": "revoked", "connected": false, "revokedAt": "2026-12-22T12:33:56.00803Z"}
+HTTP 200
+revoke response received, Mac 1 UTC 2026-12-22T12:33:56.082+00:00
+## e: right after the revoke response (Mac 1 UTC 2026-12-22T12:33:56.117+00:00)
+{"name": "gate-a", "id": "01a29db8-5fda-72da-9058-a78b14b5ef5a", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T12:33:44.45802Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29dbd-e862-7e98-b5be-c2bbf720eb36", "appliedSeq": 5, "unsyncedCount": 2, "conflictCount": 0, "reportedAt": "2026-12-22T12:33:18.570672Z"} conflicts: []
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "unsyncedCount": 0, "conflictCount": 0, "reportedAt": "2026-12-22T12:27:29.558012Z"} conflicts: []
+{"name": "gate-b", "id": "01a29db8-6215-725c-b214-30ca93bde5d1", "status": "revoked", "connected": false, "lastSeenAt": "2026-12-22T12:33:55.903472Z", "revokedAt": "2026-12-22T12:33:56.00803Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29dbd-e862-7e98-b5be-c2bbf720eb36", "appliedSeq": 5, "unsyncedCount": 0, "conflictCount": 0, "reportedAt": "2026-12-22T12:33:26.238441Z"} conflicts: []
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "unsyncedCount": 0, "conflictCount": 0, "reportedAt": "2026-12-22T12:33:26.255556Z"} conflicts: []

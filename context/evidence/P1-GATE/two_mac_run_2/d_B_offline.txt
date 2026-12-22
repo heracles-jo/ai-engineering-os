@@ -1,0 +1,14 @@
+$ test ! -e sync/personal/offline.txt && echo OK
+OK
+exit=0
+$ ./worker config status --state-dir state
+Configuration, personal scope: revision 4 (2 files)
+exit=0
+$ ./worker config history --state-dir state
+Revisions of the owner's own configuration, newest first:
+     5  2026-12-22T12:33:18Z
+     4  2026-12-22T12:32:10Z  (this PC follows it)
+     3  2026-12-22T12:31:00Z
+     2  2026-12-22T12:30:13Z
+     1  2026-12-22T12:28:32Z
+exit=0
