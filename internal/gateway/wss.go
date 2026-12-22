@@ -58,17 +58,24 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
 		defer conn.Close()
 		stop := context.AfterFunc(s.wss, func() { _ = conn.Close() })
 		defer stop()
-		idle, writeByte := wssIdleTimeout, 2*s.lease
-		if d := time.Duration(s.wssIdle.Load()); d > 0 {
-			idle = d
-		}
-		if d := time.Duration(s.wssWriteByte.Load()); d > 0 {
-			writeByte = d
-		}
-		h2 := &http2.Server{IdleTimeout: idle, WriteByteTimeout: writeByte}
+		h2 := s.tunnelServer()
 		h2.ServeConn(conn, &http2.ServeConnOpts{
 			Context: s.wss, Handler: rpc,
 			BaseConfig: &http.Server{ErrorLog: log.New(errorLog{s.log}, "", 0)},
 		})
 	})
+}
+
+// tunnelServer is the HTTP/2 server of one upgraded connection: idle two
+// minutes, and a write that makes no progress for two leases ends the
+// connection (ADR-033 decision 9). Tests may shorten either.
+func (s *Server) tunnelServer() *http2.Server {
+	idle, writeByte := wssIdleTimeout, 2*s.lease
+	if d := time.Duration(s.wssIdle.Load()); d > 0 {
+		idle = d
+	}
+	if d := time.Duration(s.wssWriteByte.Load()); d > 0 {
+		writeByte = d
+	}
+	return &http2.Server{IdleTimeout: idle, WriteByteTimeout: writeByte}
 }

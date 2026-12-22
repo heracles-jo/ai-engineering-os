@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
@@ -145,7 +146,9 @@ func waitPingAck(conn net.Conn) error {
 }
 
 // The Worker's side: a message of 1 MiB from the gateway is read whole,
-// one byte more ends the connection with 1009.
+// one byte more ends the connection with 1009. The gateway's own side is
+// a private endpoint here, so what is checked after is that both ends'
+// goroutines ended, not the gateway's Drain.
 func TestWSSMessageLimitFromTheGateway(t *testing.T) {
 	for _, tc := range []struct {
 		size int
@@ -153,6 +156,7 @@ func TestWSSMessageLimitFromTheGateway(t *testing.T) {
 	}{{carrierLimit, true}, {carrierLimit + 1, false}} {
 		h := start(t, nil)
 		cert := h.ca.client(t)
+		before := runtime.NumGoroutine()
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -204,12 +208,33 @@ func TestWSSMessageLimitFromTheGateway(t *testing.T) {
 		_ = conn.Close()
 		cancel()
 		_ = srv.Close()
+		// Both ends let go: the Worker's connection and the endpoint's
+		// handler, and their goroutines with them.
+		waitFor(t, "the goroutines of both ends to end", func() bool { return runtime.NumGoroutine() <= before })
 		switch {
 		case tc.ok && err != nil:
 			t.Fatalf("a message of %d bytes: %v", tc.size, err)
 		case !tc.ok && (err == nil || code != websocket.StatusMessageTooBig):
 			t.Fatalf("a message of %d bytes: read %v, closed with %v; want 1009", tc.size, err, code)
 		}
+	}
+}
+
+// The limits the gateway runs with when no test shortens them: idle two
+// minutes, write progress two leases (ADR-033 decision 9; the second
+// review's Codex R2).
+func TestWSSTimeoutsByDefault(t *testing.T) {
+	h := start(t, nil)
+	h2 := h.gw.tunnelServer()
+	if h2.IdleTimeout != 2*time.Minute || h2.WriteByteTimeout != 2*h.gw.lease || h.gw.lease <= 0 {
+		t.Fatalf("idle %v, write progress %v with a lease of %v; want 2m and two leases", h2.IdleTimeout, h2.WriteByteTimeout, h.gw.lease)
+	}
+	gw, err := New(Options{Registry: &fakeRegistry{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h2 := gw.tunnelServer(); h2.IdleTimeout != 2*time.Minute || h2.WriteByteTimeout != 2*workerproto.Lease {
+		t.Fatalf("by default: idle %v, write progress %v; want 2m and %v", h2.IdleTimeout, h2.WriteByteTimeout, 2*workerproto.Lease)
 	}
 }
 
