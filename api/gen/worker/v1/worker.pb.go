@@ -322,10 +322,16 @@ func (x *Result) GetArtifactManifestRef() string {
 // Worker that resumes updates, seq is the ControlUpdate seq it has kept,
 // and every update up to it is acknowledged.
 type Ack struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seq   uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Set by the Control Plane on the answer to a heartbeat whose
+	// renewal_csr names a key that has a certificate already, which no
+	// update carries to the Worker any more (ADR-031). That key cannot be
+	// certified again: the Worker drops it and asks with a new one. Not set
+	// for a refusal that may pass.
+	RenewalKeySpent bool `protobuf:"varint,2,opt,name=renewal_key_spent,json=renewalKeySpent,proto3" json:"renewal_key_spent,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Ack) Reset() {
@@ -363,6 +369,13 @@ func (x *Ack) GetSeq() uint64 {
 		return x.Seq
 	}
 	return 0
+}
+
+func (x *Ack) GetRenewalKeySpent() bool {
+	if x != nil {
+		return x.RenewalKeySpent
+	}
+	return false
 }
 
 // ControlUpdate is a message of the Control Plane to one Worker that is
@@ -1015,9 +1028,10 @@ const file_engineering_worker_v1_worker_proto_rawDesc = "" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12%\n" +
 	"\x0echeckpoint_ref\x18\x05 \x01(\tR\rcheckpointRef\x122\n" +
-	"\x15artifact_manifest_ref\x18\x06 \x01(\tR\x13artifactManifestRef\"\x17\n" +
+	"\x15artifact_manifest_ref\x18\x06 \x01(\tR\x13artifactManifestRef\"C\n" +
 	"\x03Ack\x12\x10\n" +
-	"\x03seq\x18\x01 \x01(\x04R\x03seq\"\x9d\x01\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12*\n" +
+	"\x11renewal_key_spent\x18\x02 \x01(\bR\x0frenewalKeySpent\"\x9d\x01\n" +
 	"\rControlUpdate\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\\\n" +
 	"\x13renewed_certificate\x18\x03 \x01(\v2).engineering.worker.v1.RenewedCertificateH\x00R\x12renewedCertificateB\b\n" +

@@ -63,6 +63,12 @@ message Result {
 // and every update up to it is acknowledged.
 message Ack {
   uint64 seq = 1;
+  // Set by the Control Plane on the answer to a heartbeat whose
+  // renewal_csr names a key that has a certificate already, which no
+  // update carries to the Worker any more (ADR-031). That key cannot be
+  // certified again: the Worker drops it and asks with a new one. Not set
+  // for a refusal that may pass.
+  bool renewal_key_spent = 2;
 }
 
 // ControlUpdate is a message of the Control Plane to one Worker that is

@@ -398,10 +398,10 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 		env.Seq, env.TraceId = controlSeq, telemetry.ID(ctx)
 		return stream.Send(env)
 	}
-	ack := func(seq uint64) error {
-		return send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq}}})
+	ack := func(seq uint64, spent bool) error {
+		return send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq, RenewalKeySpent: spent}}})
 	}
-	if err := ack(lastSeq); err != nil {
+	if err := ack(lastSeq, false); err != nil {
 		return err
 	}
 	end := func(reason string, err error) error {
@@ -418,11 +418,11 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 	acked := hello.GetLastControlSeq()
 	var outstanding []uint64
 	sentUpTo := acked
-	exchange := func(x enrollment.Exchange) error {
+	exchange := func(x enrollment.Exchange) (enrollment.Renewal, error) {
 		x.Acked = acked
 		result, err := updater.Exchange(ctx, worker, epoch, x)
 		if err != nil {
-			return s.exchangeError(log, epoch, err)
+			return "", s.exchangeError(log, epoch, err)
 		}
 		switch result.Renewal {
 		case enrollment.RenewalNone:
@@ -436,12 +436,12 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 				continue
 			}
 			if err := send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_Update{Update: controlUpdate(u)}}); err != nil {
-				return err
+				return "", err
 			}
 			outstanding = append(outstanding, u.Seq)
 			sentUpTo = u.Seq
 		}
-		return nil
+		return result.Renewal, nil
 	}
 	if resume {
 		// The pins of the certificates this gateway loaded, and nothing
@@ -452,7 +452,7 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 				return end("send", err)
 			}
 		}
-		if err := exchange(enrollment.Exchange{}); err != nil {
+		if _, err := exchange(enrollment.Exchange{}); err != nil {
 			return end("update", err)
 		}
 	}
@@ -499,15 +499,19 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 			}
 			timer.Reset(s.lease)
 			holdWrites(ctx, 2*s.lease)
-			if err := ack(lastSeq); err != nil {
-				return end("send", err)
-			}
 			// A renewal request rides on a heartbeat, so it comes no more
-			// often than they do.
+			// often than they do. It is answered before the heartbeat is:
+			// the answer to the heartbeat says whether its key is spent.
+			spent := false
 			if csr := msg.GetHeartbeat().GetRenewalCsr(); resume && csr != "" {
-				if err := exchange(enrollment.Exchange{CSR: csr}); err != nil {
+				renewal, err := exchange(enrollment.Exchange{CSR: csr})
+				if err != nil {
 					return end("renewal", err)
 				}
+				spent = renewal == enrollment.RenewalSpent
+			}
+			if err := ack(lastSeq, spent); err != nil {
+				return end("send", err)
 			}
 		case *workerv1.WorkerEnvelope_Ack:
 			if !resume {
@@ -523,7 +527,7 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 				return end("protocol", status.Error(codes.InvalidArgument, "the ack names no update sent on this stream"))
 			}
 			acked, outstanding = seq, outstanding[i+1:]
-			if err := exchange(enrollment.Exchange{}); err != nil {
+			if _, err := exchange(enrollment.Exchange{}); err != nil {
 				return end("update", err)
 			}
 		case *workerv1.WorkerEnvelope_Hello:

@@ -46,10 +46,13 @@ const (
 	RenewalPending Renewal = "pending"
 	// RenewalEarly: the certificate in use is not in its renewal window.
 	RenewalEarly Renewal = "early"
-	// RenewalRefused: the key was certified before (and its certificate is
-	// not waiting for the Worker), the owner's role may not enroll Workers
-	// any more, or the CA cannot sign a certificate that outlives the one in
-	// use.
+	// RenewalSpent: the key was certified before, and no update carries
+	// that certificate to the Worker any more. It is never certified
+	// again; the Worker must ask with a new key.
+	RenewalSpent Renewal = "spent"
+	// RenewalRefused: the owner's role may not enroll Workers any more, or
+	// the CA cannot sign a certificate that outlives the one in use. Either
+	// may pass; the same key may ask again.
 	RenewalRefused Renewal = "refused"
 )
 
@@ -254,9 +257,10 @@ func (s *Service) renew(ctx context.Context, h *held, p Peer, req Request) (Rene
 	}
 	// A key is certified once. A renewal of the certificate in use for this
 	// key, not revoked and still waiting for the Worker, is the answer
-	// already. Any other certificate of the key is a refusal: the
-	// certificate in use, and a renewal the Worker was given and did not
-	// use (it then asks with a new key).
+	// already. Any other certificate of the key spends it: the certificate
+	// in use, a renewal the Worker was given and did not use, and one whose
+	// update a rollback of the schema took away. The Worker is told, and
+	// asks with a new key.
 	var waiting bool
 	err := h.tx.QueryRow(ctx,
 		`SELECT c.tenant_id = $2 AND c.worker_id = $3 AND c.revoked_at IS NULL AND c.renewed_from = $4
@@ -268,7 +272,7 @@ func (s *Service) renew(ctx context.Context, h *held, p Peer, req Request) (Rene
 	case err == nil && waiting:
 		return RenewalPending, nil
 	case err == nil:
-		return RenewalRefused, nil
+		return RenewalSpent, nil
 	case !errors.Is(err, pgx.ErrNoRows):
 		return "", fmt.Errorf("enrollment: renew: read the key: %w", err)
 	}
@@ -329,7 +333,8 @@ func (s *Service) renew(ctx context.Context, h *held, p Peer, req Request) (Rene
 		cert.Fingerprint[:], p.TenantID, p.WorkerID, cert.Serial, req.KeyHash[:], issuer[:], cert.NotBefore, cert.NotAfter, p.Fingerprint[:])
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == publicKeyConstraint {
-		return RenewalRefused, nil
+		// Certified in a tenant this scope does not see.
+		return RenewalSpent, nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("enrollment: renew: record the certificate: %w", err)

@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/heracles-jo/ai-engineering-os/db/migrations"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
@@ -128,7 +130,7 @@ func TestRenewal(t *testing.T) {
 	// Five days on, two remain of seven: in the window.
 	f.age(sha256Of(laptop.cert.Raw), 5)
 	// The key of the certificate in use is not a new key.
-	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, laptop.key, nil)}); got.Renewal != RenewalRefused {
+	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, laptop.key, nil)}); got.Renewal != RenewalSpent {
 		t.Fatalf("a request for the key in use: %+v", got)
 	}
 	next := newKey(t)
@@ -242,7 +244,7 @@ func TestRenewalGivenAndNotUsed(t *testing.T) {
 	}
 	// Acknowledged and not used: the same key is not answered again.
 	f.exchange(peer, epoch, Exchange{Acked: 1})
-	if got := f.exchange(peer, epoch, Exchange{Acked: 1, CSR: signingRequest(t, first, nil)}); got.Renewal != RenewalRefused || len(got.Updates) != 0 {
+	if got := f.exchange(peer, epoch, Exchange{Acked: 1, CSR: signingRequest(t, first, nil)}); got.Renewal != RenewalSpent || len(got.Updates) != 0 {
 		t.Fatalf("the key of a renewal given already: %+v", got)
 	}
 	two := f.exchange(peer, epoch, Exchange{Acked: 1, CSR: signingRequest(t, newKey(t), nil)})
@@ -371,7 +373,7 @@ func TestRenewalRefusals(t *testing.T) {
 		t.Fatalf("the replaced renewal: %v", err)
 	}
 	// Its key is not taken again.
-	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, first, nil)}); got.Renewal != RenewalRefused {
+	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, first, nil)}); got.Renewal != RenewalSpent {
 		t.Fatalf("the replaced key again: %+v", got)
 	}
 
@@ -577,5 +579,71 @@ func TestDatabaseGuardsControlUpdates(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A-N3 of the second review (docs/runbooks/WORKER_RENEWAL.md): a rollback
+// of 00012 and the migration again, with a renewal given and not yet
+// taken. The renewed certificate stays, valid and no longer linked to the
+// one it renews; its update is gone. The Worker that asks again for that
+// key is told it is spent, and its next request, for a new key, is
+// answered.
+func TestRenewalAcrossARollback(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	laptop := f.enroll(alice, "laptop")
+	peer := f.peer(laptop)
+	epoch := f.open(peer)
+	f.age(sha256Of(laptop.cert.Raw), 5)
+	waiting := newKey(t)
+	given := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, waiting, nil)})
+	if given.Renewal != RenewalIssued || !equal(seqs(given.Updates), 1) {
+		t.Fatalf("the renewal before the rollback: %+v", given)
+	}
+	lost := renewedWith(t, laptop, given.Updates[0], waiting)
+
+	owner := stdlib.OpenDBFromPool(f.db.Owner)
+	defer owner.Close()
+	if err := migrations.DownTo(ctx, owner, 11); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.Up(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+
+	// What the rollback left: the certificate, not revoked, and nothing
+	// that carries it to the Worker or says what it renews.
+	if _, err := f.svc.VerifyPeer(ctx, lost.cert); err != nil {
+		t.Fatalf("the renewed certificate after the rollback: %v", err)
+	}
+	var updates, linked int
+	f.asOwner([]string{"worker_control_updates", "worker_certificates"}, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM worker_control_updates),
+		                                (SELECT count(*) FROM worker_certificates WHERE renewed_from IS NOT NULL)`).Scan(&updates, &linked)
+	})
+	if updates != 0 || linked != 0 {
+		t.Fatalf("after the rollback: %d updates, %d linked certificates", updates, linked)
+	}
+
+	// The Worker, which never got it, asks again for the same key.
+	epoch = f.open(peer)
+	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, waiting, nil)}); got.Renewal != RenewalSpent || len(got.Updates) != 0 {
+		t.Fatalf("the key of the renewal the rollback lost: %+v", got)
+	}
+	next := newKey(t)
+	again := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, next, nil)})
+	if again.Renewal != RenewalIssued || len(again.Updates) != 1 {
+		t.Fatalf("a new key after the rollback: %+v", again)
+	}
+	renewed := renewedWith(t, laptop, again.Updates[0], next)
+	renewedPeer := f.peer(renewed)
+	if retired := f.activate(renewedPeer, f.open(renewedPeer)); !retired {
+		t.Fatal("the renewal after the rollback retired nothing")
+	}
+	// The one the rollback lost is not revoked by that: it stays valid
+	// until it ends, for whoever holds its key (the runbook says how to
+	// find it).
+	if _, err := f.svc.VerifyPeer(ctx, lost.cert); err != nil {
+		t.Fatalf("the lost renewal after the next one: %v", err)
 	}
 }

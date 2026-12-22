@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
@@ -259,7 +260,65 @@ func TestActivationFailureEndsTheStream(t *testing.T) {
 		h := startUpdating(t, reg, testPin, "")
 		s := h.worker()
 		send(t, s, hello(workerproto.Version))
-		wantEnd(t, s, c.code)
+		// The end is the first thing the Worker reads: nothing, an ack
+		// least of all, comes before it.
+		if msg, err := s.Recv(); err == nil || status.Code(err) != c.code {
+			t.Fatalf("%v: the first answer is %v, %v; want the end with %v", c.err, msg, err, c.code)
+		}
+	}
+}
+
+// B-M3 and A-N3 of the second review: the answer to a heartbeat that
+// carried a renewal request says whether the registry found its key spent,
+// and comes after the updates that request made. Nothing else says it: a
+// refusal that may pass, a request answered, a heartbeat that asked for
+// nothing.
+func TestTheAnswerSaysASpentKey(t *testing.T) {
+	reg := &updatingRegistry{}
+	h := startUpdating(t, reg, "", "")
+	s := h.worker()
+	send(t, s, resumingHello(0))
+	wantAck(t, s, 1, 1)
+	ask := func(seq uint64, csr string) *workerv1.WorkerEnvelope {
+		return &workerv1.WorkerEnvelope{Scope: testScope, Seq: seq, Payload: &workerv1.WorkerEnvelope_Heartbeat{Heartbeat: &workerv1.Heartbeat{RenewalCsr: csr}}}
+	}
+	answer := func(seq uint64) *workerv1.Ack {
+		t.Helper()
+		msg, err := s.Recv()
+		if err != nil || msg.GetAck() == nil || msg.GetAck().GetSeq() != seq {
+			t.Fatalf("got %v, %v; want the ack of %d", msg, err, seq)
+		}
+		return msg.GetAck()
+	}
+	seq := uint64(1)
+	for _, c := range []struct {
+		renewal enrollment.Renewal
+		csr     string
+		spent   bool
+	}{
+		{enrollment.RenewalSpent, "csr", true},
+		{enrollment.RenewalRefused, "csr", false},
+		{enrollment.RenewalEarly, "csr", false},
+		{enrollment.RenewalPending, "csr", false},
+		{enrollment.RenewalSpent, "", false},
+	} {
+		reg.setUpdates(func(u *updatingRegistry) { u.renewal = c.renewal })
+		seq++
+		send(t, s, ask(seq, c.csr))
+		if got := answer(seq).GetRenewalKeySpent(); got != c.spent {
+			t.Fatalf("%q with %q: spent %v, want %v", c.renewal, c.csr, got, c.spent)
+		}
+	}
+	// An issued certificate comes before the answer to its request.
+	reg.setUpdates(func(u *updatingRegistry) {
+		u.renewal = enrollment.RenewalIssued
+		u.updates = []enrollment.Update{{Seq: 1, Certificate: []byte{0x30}}}
+	})
+	seq++
+	send(t, s, ask(seq, "csr"))
+	wantUpdate(t, s, 1)
+	if answer(seq).GetRenewalKeySpent() {
+		t.Fatal("an issued certificate's request said spent")
 	}
 }
 
