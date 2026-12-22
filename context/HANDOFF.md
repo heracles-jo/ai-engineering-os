@@ -1,10 +1,12 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
 ## P1-001C 인계
-- **지금 (2026-12-22 19시)**: [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42)를 열었다. **PR #38(`agent/P1-001D-2`) 위에 쌓은 PR이다**: 그 branch를 지우면 이 PR이 merge 없이 닫힌다. #38이 main에 들어가면 base를 main으로 바꾼다. IN_REVIEW, DONE이 아니다.
-- 구현: `482f7c3`은 Codex CLI, 그 위는 Claude Code. [ADR-033](../docs/adr/ADR-033.md)(제안). gateway는 같은 TLS 1.3 listener의 `/wss` Upgrade 위에 같은 gRPC service를 싣고, Worker는 `--transport auto|grpc|wss`다. D3(WSS를 P1에서 할지)은 묻지 않았다: POL-004가 P1에 둔다.
-- 1차 독립 리뷰(`7f055cb`)는 둘 다 FAIL(새 문맥 Claude: medium 1·low 6, Codex CLI: medium 3·low 4. 모두 계약 test의 빈틈이었고 제품 결함의 보고는 없었다). `ee4c5f9..f09cbea`에서 P1-001D 6차(`28d2295`)를 합치고 고쳤다. 제품 code가 바뀐 곳은 하나다(`3596501`: WSS에서도 pin 불일치를 그렇게 말한다).
-- 다음: P1-001D의 7차가 나오면 다시 합친다(그 branch가 main `dcb73fb`를 합친 뒤에: 그래야 `TestStagingIsBounded`가 통과한다). 2차 독립 리뷰(같은 reviewer들), CI, 두 번째 Mac으로의 실제 WSS 실행, 명시 승인(ADR-033 "승인받는 것" 1–3) 요청.
+- **지금 (2026-12-22 밤)**: [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42). **PR #38(`agent/P1-001D-2`) 위에 쌓은 PR이다**: 그 branch를 지우면 이 PR이 merge 없이 닫힌다. #38이 main에 들어가면 base를 main으로 바꾼다. IN_REVIEW, DONE이 아니다.
+- 구현: `482f7c3`은 Codex CLI, 그 위는 Claude Code. [ADR-033](../docs/adr/ADR-033.md)(제안). gateway는 같은 TLS 1.3 listener의 `/v1/workers/connect` Upgrade 위에 같은 gRPC service를 싣고, Worker는 `--transport auto|grpc|wss`다. D3(WSS를 P1에서 할지)은 묻지 않았다: POL-004가 P1에 둔다.
+- 1차 독립 리뷰(`7f055cb`)는 둘 다 FAIL(새 문맥 Claude: medium 1·low 6, Codex CLI: medium 3·low 4. 대부분 계약 test의 빈틈이었다. 제품의 동작에 관한 지적도 있었다: WSS로 강제된 Worker의 pin 불일치 진단). `ee4c5f9..f09cbea`에서 P1-001D 6차(`28d2295`)를 합치고 고쳤다. 제품 code가 바뀐 곳은 하나다(`3596501`: WSS에서도 pin 불일치를 그렇게 말한다).
+- 2차 독립 리뷰(`0d65f51`)는 둘 다 PASS였다(Codex CLI low 4, 새 문맥 Claude low 2). 3차(`1f0691c..845e0f0`)에서 그 low를 고쳤다: 제품 변경은 하나(`5e22b9d`: WSS의 TLS handshake에 10초 기한을 되돌렸다). P1-001D 8차와 9차(`f63e8c1`, main `9bac5d1` 포함)를 합쳤다(`1f0691c`, `251e514`).
+- 3차의 전체 통합 test에서 `TestWorkerConnectsThroughTheGateway/wss`가 한 번 실패했다. 원인은 test였다(Worker가 Hello의 답을 받기 전에 gateway를 닫으면 log의 `connected`가 한 번뿐인데 둘을 기다렸다): gateway의 답을 늦춘 사본에서 옛 test는 매번 실패하고 고친 test는 매번 통과한다(`bd37113`, 증거 README "3차의 원인 조사"). 제품 code는 바꾸지 않았다. 끊긴 gateway를 두 전송에서 1초 안에 알아채는 test를 더했다(`b0833bc`).
+- 다음: 최신 commit의 3차 독립 리뷰(같은 reviewer들)와 CI, 명시 승인(ADR-033 "승인받는 것" 1–3) 요청. PR #38이 main에 들어가면 main을 합치고 base를 main으로 바꾼다. 두 번째 Mac으로의 실제 WSS 실행은 아직 하지 않았다.
 - 미검증: 실제 두 PC·NAT·HTTP/2를 막는 중간 장비, Windows 실행, 빠른 재접속 제한이 WSS 시도와 섞이는 경우.
 
 ## P1-001D 인계
