@@ -607,7 +607,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
-			published := err == nil && became.ID != ""
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time (its
@@ -637,11 +636,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// or begins its age. What was not sent for a failure or a
 			// refusal is what was found before, as old as it was: it
 			// waits for the interval (settled leaves nothing of it to be
-			// confirmed). After a publication, what is left that is ripe
-			// already is looked at again soon.
-			if left := s.settled(sc.ID, l, lc, current); len(left) > 0 && current && published {
-				s.unconfirmed, s.ripe = true, later(s.ripe, s.now())
-			}
+			// confirmed). What was left when these were sent was left to
+			// be confirmed then, at the first time some of it may go.
+			s.settled(sc.ID, l, lc, current)
 			changed = true
 		}
 		if changed {

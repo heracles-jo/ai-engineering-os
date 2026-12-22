@@ -2398,10 +2398,11 @@ func TestARetryComesAtTheIntervalAfterALongLook(t *testing.T) {
 			}
 			return nil
 		}
+		began := c.at
 		e.mustOnce()
 		e.plane.publishErr, e.syncer.fault = nil, nil
 		// The look at the shortest interval from its start.
-		c.pass(7 * time.Second)
+		c.at = began.Add(8 * time.Second)
 		e.mustOnce()
 		if e.plane.attempts != 2 || len(e.plane.published) != 1 {
 			t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
@@ -2712,3 +2713,27 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 // are scheduled as the system will. Bounds on list times allow it, on
 // either side; TestTheProductsPace checks the arithmetic exactly.
 const listSlack = 50 * time.Millisecond
+
+// A rest that ripens while a part is sent is looked at again soon, not at
+// the interval: the look after the publication finds it ripe.
+func TestARestThatRipensWhileAPartIsSent(t *testing.T) {
+	t.Parallel()
+	e, c := d2(t)
+	e.write("personal/a.md", "a1\n")
+	for i := range 4 {
+		e.write("personal/b.md", fmt.Sprintf("b%d\n", i+1))
+		e.mustOnce()
+		c.pass(time.Second)
+	}
+	// a.md has waited 4 s; b.md is b4 since the last look. The
+	// publication takes two seconds: b.md is ripe when it is done.
+	e.plane.onPublish = func() { c.pass(2 * time.Second) }
+	e.syncer.unconfirmed = false
+	e.mustOnce()
+	if len(e.plane.published) != 1 {
+		t.Fatalf("%d publications", len(e.plane.published))
+	}
+	if !e.syncer.unconfirmed || e.syncer.ripe.After(c.at) {
+		t.Fatalf("left to be confirmed %v at %s; now is %s", e.syncer.unconfirmed, e.syncer.ripe, c.at)
+	}
+}
