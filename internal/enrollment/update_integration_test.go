@@ -657,3 +657,53 @@ func TestRenewalAcrossARollback(t *testing.T) {
 		t.Fatalf("the lost renewal after the next one: %v", err)
 	}
 }
+
+// A-N7 of the third review: the rollback came after the Worker took up a
+// renewal and before a stream opened with it. The renewal is the
+// certificate in use; with renewed_from gone, opening the stream retires
+// nothing, and the certificate it renewed stays valid, unrevoked, until it
+// ends (ADR-031 limitation 15, the runbook's second case).
+func TestRollbackAfterTheWorkerMoved(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	laptop := f.enroll(alice, "laptop")
+	peer := f.peer(laptop)
+	epoch := f.open(peer)
+	f.age(sha256Of(laptop.cert.Raw), 5)
+	key := newKey(t)
+	given := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, key, nil)})
+	if given.Renewal != RenewalIssued || !equal(seqs(given.Updates), 1) {
+		t.Fatalf("the renewal: %+v", given)
+	}
+	// The Worker keeps it and acknowledges it.
+	if got := f.exchange(peer, epoch, Exchange{Acked: 1}); len(got.Updates) != 0 {
+		t.Fatalf("after the acknowledgement: %+v", got)
+	}
+	moved := renewedWith(t, laptop, given.Updates[0], key)
+
+	owner := stdlib.OpenDBFromPool(f.db.Owner)
+	defer owner.Close()
+	if err := migrations.DownTo(ctx, owner, 11); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.Up(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+
+	movedPeer := f.peer(moved)
+	if retired := f.activate(movedPeer, f.open(movedPeer)); retired {
+		t.Fatal("a renewal whose link the rollback removed retired its parent")
+	}
+	if _, err := f.svc.VerifyPeer(ctx, laptop.cert); err != nil {
+		t.Fatalf("the parent after the rollback: %v, want it valid", err)
+	}
+	if got := f.audits(alice, "worker.certificate.activated"); len(got) != 0 {
+		t.Fatalf("activations after the rollback: %v", got)
+	}
+	// The Worker renews on from the renewal, as from any certificate.
+	f.age(sha256Of(moved.cert.Raw), 5)
+	epoch = f.open(movedPeer)
+	if got := f.exchange(movedPeer, epoch, Exchange{CSR: signingRequest(t, newKey(t), nil)}); got.Renewal != RenewalIssued {
+		t.Fatalf("the next renewal: %+v", got)
+	}
+}
