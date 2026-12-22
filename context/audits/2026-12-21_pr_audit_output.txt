@@ -1,4 +1,4 @@
-python3 -B scripts/pr-audit.py  (2026-12-22 09:26 KST, clean work tree at commit 7cad15b, after git fetch origin; exit 1, nothing on stderr)
+python3 -B scripts/pr-audit.py  (2026-12-22 10:49 KST, clean work tree at commit 6237211, after git fetch origin; exit 1, nothing on stderr)
 pull requests of github.com/heracles-jo/ai-engineering-os, the repository that origin is
 origin/main d4c4699, 35 pull requests
 #1 agent/P0-001-1 -> main head 19dbafc merge f552893 MERGED_INTO_MAIN
@@ -30,20 +30,20 @@ origin/main d4c4699, 35 pull requests
 #27 agent/OPS-004-1 -> main head 26c253f merge 7f1d88d MERGED_INTO_MAIN
 #28 agent/P1-002B-1 -> main head f785b16 merge c6d7813 MERGED_INTO_MAIN
 #29 agent/P1-004E-2 -> main head 4fb73c6 merge dfdb573 MERGED_INTO_MAIN
-#30 agent/P1-004B-2 -> main head a50a524 OPEN checks: linux amd64 (go, web, docs)=in_progress, macos arm64 (go)=success
-#31 agent/OPS-006-1 -> main head 62e43e3 OPEN checks: linux amd64 (go, web, docs)=cancelled, macos arm64 (go)=success
+#30 agent/P1-004B-2 -> main head a50a524 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
+#31 agent/OPS-006-1 -> main head 9eae890 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #32 agent/P1-002C-1 -> main head a2d5d82 OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 #33 agent/OPS-004-2 -> main head 4293f48 merge d4c4699 MERGED_INTO_MAIN
-#34 agent/P1-006-2 -> main head 936276a OPEN checks: linux amd64 (go, web, docs)=queued, macos arm64 (go)=success
+#34 agent/P1-006-2 -> main head 936276a OPEN checks: linux amd64 (go, web, docs)=in_progress, macos arm64 (go)=success
 #35 agent/P1-004C-2 -> main head abb23fd OPEN checks: linux amd64 (go, web, docs)=success, macos arm64 (go)=success
 remote branches without a pull request, or whose tip is not the head of their pull request:
   agent/P0-003-1 69f9d27 is not the head of its pull request
   agent/P1-004D-1 b84bb93 is not the head of its pull request
 local branches and detached work trees with commits that are on no origin branch and in no pull request:
   agent/OPS-004-1 0d36e3e 2 commits
-  agent/OPS-006-1-next 7cad15b 4 commits
+  agent/OPS-006-1-next 6237211 2 commits
   agent/P1-001D-1 605fe48 1 commits
-  agent/P1-001D-2 87e0f61 15 commits
+  agent/P1-001D-2 79927bd 19 commits
   agent/P1-004B-1 076edb9 21 commits
   agent/P1-004C-1 a31c3e6 19 commits
   agent/P1-006-1 f418d8e 34 commits
@@ -51,6 +51,6 @@ local branches and detached work trees with commits that are on no origin branch
 work trees with uncommitted changes:
   /Users/heracles/project/ai-engineering-os (2 paths)
   /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2 (5 paths)
+  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2 (14 paths)
 commits on origin/main that call themselves a revert (read them before a phase gate):
 merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
