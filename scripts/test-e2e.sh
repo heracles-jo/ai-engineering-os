@@ -42,7 +42,7 @@ trap cleanup EXIT
 
 free_port() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 
-# Clean up by ID even if startup fails. The CI job also sweeps its label.
+# Clean up by ID even if startup fails.
 CID="$(docker create --name "$NAME" --label "aeos.owner=${AEOS_TEST_OWNER:-local}" \
   -e POSTGRES_PASSWORD="$SUPER" -p 127.0.0.1::5432 "$IMAGE")"
 docker start "$CID" >/dev/null
