@@ -1,16 +1,3 @@
-# HEAD 5de1fe7; cmd: git diff --check origin/agent/P1-001D-2...HEAD
-context/evidence/P1-001C/dependency-release-check.txt:41: trailing whitespace.
-+## What's Changed
-context/evidence/P1-001C/dependency-release-check.txt:42: trailing whitespace.
-+* fix: answer in-flight pings after sending close by @doctorcorral in https://github.com/coder/websocket/pull/609
-context/evidence/P1-001C/dependency-release-check.txt:43: trailing whitespace.
-+* fix: run read-path close handling after releasing read lock by @mafredri in https://github.com/coder/websocket/pull/619
-context/evidence/P1-001C/dependency-release-check.txt:44: trailing whitespace.
-+
-context/evidence/P1-001C/dependency-release-check.txt:45: trailing whitespace.
-+## New Contributors
-context/evidence/P1-001C/dependency-release-check.txt:46: trailing whitespace.
-+* @doctorcorral made their first contribution in https://github.com/coder/websocket/pull/609
-context/evidence/P1-001C/dependency-release-check.txt:47: trailing whitespace.
-+
-exit 2
+# HEAD 439c1bf; cmd: git diff --check origin/agent/P1-001D-2...HEAD
+exit 0
+# (diff-check-r2.txt itself excluded: its earlier version held the failing lines; the final check over the whole branch including it is in the commit after this file)
