@@ -562,6 +562,32 @@ func csrPEM(t *testing.T, key *ecdsa.PrivateKey) string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
 }
 
+// renewalState is what an acknowledgement or a renewal changes for a
+// Worker: the updates it has not acknowledged, its update cursor, and its
+// certificates (fingerprint, renewed from, revoked).
+type renewalState struct {
+	updates      string
+	controlSeq   int64
+	certificates string
+}
+
+func (p *renewalPlane) renewalState(t *testing.T, workerID tenant.ID) renewalState {
+	t.Helper()
+	var st renewalState
+	p.asOwner([]string{"worker_control_updates", "worker_sessions", "worker_certificates"}, func(tx pgx.Tx) error {
+		ctx := context.Background()
+		if err := tx.QueryRow(ctx, `SELECT coalesce(string_agg(seq::text, ',' ORDER BY seq), '') FROM worker_control_updates WHERE worker_id = $1`, workerID).Scan(&st.updates); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT control_seq FROM worker_sessions WHERE worker_id = $1`, workerID).Scan(&st.controlSeq); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT string_agg(encode(fingerprint, 'hex') || ':' || coalesce(encode(renewed_from, 'hex'), '-') || ':' || (revoked_at IS NOT NULL)::text, ',' ORDER BY issued_at, fingerprint)
+			FROM worker_certificates WHERE worker_id = $1`, workerID).Scan(&st.certificates)
+	})
+	return st
+}
+
 // sessionCert is the fingerprint of the certificate the Worker's session
 // row says the stream was opened with.
 func (p *renewalPlane) sessionCert(t *testing.T, workerID tenant.ID) []byte {
@@ -653,6 +679,25 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 			 WHERE fingerprint = $1`, fp[:])
 		return err
 	})
+	// The same certificate opens a stream on the other transport: the
+	// first stream's session is replaced. Its renewal request, in the
+	// window, is refused and changes nothing (ADR-033 decision 8).
+	before := p.renewalState(t, enr.Worker.ID)
+	current2 := rawTransport(other).open(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
+	wantPins(current2, "the stream on the other transport", current.Pin(), next.Pin())
+	staleKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.heartbeat(csrPEM(t, staleKey))
+	if c := s.ended(); c != codes.Aborted {
+		t.Fatalf("a renewal request of the replaced session: %v", c)
+	}
+	s.close()
+	if after := p.renewalState(t, enr.Worker.ID); after != before {
+		t.Fatalf("a refused renewal request changed the renewal state: %+v, was %+v", after, before)
+	}
+	s = current2
 	nextKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -687,11 +732,20 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	if !sameSeqs(updateSeqs(got), 1) || !bytes.Equal(got[0].GetRenewedCertificate().GetCertificate(), renewedDER) {
 		t.Fatalf("cross-transport replay: %v", updateSeqs(got))
 	}
+	pending := p.renewalState(t, enr.Worker.ID)
+	if pending.updates != "1" {
+		t.Fatalf("before the stale acknowledgement the pending updates are %q, want 1", pending.updates)
+	}
 	stale.ack(1)
 	if c := stale.ended(); c != codes.Aborted {
 		t.Fatalf("stale acknowledgement: %v", c)
 	}
 	stale.close()
+	// The refused acknowledgement removed nothing: update 1 is still
+	// pending, and the cursor did not move.
+	if after := p.renewalState(t, enr.Worker.ID); after != pending {
+		t.Fatalf("a refused acknowledgement changed the state: %+v, was %+v", after, pending)
+	}
 	s.ack(1)
 	s.heartbeat("")
 	if got := s.updates(quiet); len(got) != 0 {
