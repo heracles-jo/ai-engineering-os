@@ -146,3 +146,7 @@ test-compose: compose-build
 
 supply-chain:
 	bash scripts/supply-chain.sh
+
+.PHONY: restore-test
+restore-test:
+	GO="$(GO)" scripts/test-integration.sh -v -run '^TestBackupRestore$$'

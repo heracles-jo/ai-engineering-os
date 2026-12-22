@@ -1,0 +1,287 @@
+# GitHub Actions run 50988316166, job `linux amd64 (restore)` (id 157412566814), step `make restore-test`
+# commit 6dd8947 (branch agent/P1-004C-2, pull request #35), 2026-12-22 06:14:29Z-06:15:46Z, job conclusion success
+# runner: GitHub-hosted ubuntu-24.04 (x64). Read with `gh run view 50988316166 --log`: the lines of that step, with the
+# job and step columns taken off. The job existed only in commit 6dd8947 (see README, "Linux에서의 훈련").
+﻿2026-12-22T06:14:42.6579130Z ##[group]Run make restore-test
+2026-12-22T06:14:42.6579409Z ^[[36;1mmake restore-test^[[0m
+2026-12-22T06:14:42.6623477Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-22T06:14:42.6623739Z env:
+2026-12-22T06:14:42.6623899Z   NEXT_TELEMETRY_DISABLED: 1
+2026-12-22T06:14:42.6624086Z   GOFLAGS: -count=1
+2026-12-22T06:14:42.6624245Z   MISE_LOG_LEVEL: info
+2026-12-22T06:14:42.6624504Z   MISE_TRUSTED_CONFIG_PATHS: /home/runner/work/ai-engineering-os/ai-engineering-os
+2026-12-22T06:14:42.6624811Z   MISE_YES: 1
+2026-12-22T06:14:42.6625012Z   GOBIN: /home/runner/.local/share/mise/installs/go/1.27.5/bin
+2026-12-22T06:14:42.6625290Z   GOROOT: /home/runner/.local/share/mise/installs/go/1.27.5
+2026-12-22T06:14:42.6625520Z ##[endgroup]
+2026-12-22T06:14:42.7257214Z GO="go" scripts/test-integration.sh -v -run '^TestBackupRestore$'
+2026-12-22T06:14:42.7502253Z Unable to find image 'postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9' locally
+2026-12-22T06:14:43.9295711Z docker.io/library/postgres@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9: Pulling from library/postgres
+2026-12-22T06:14:44.1195840Z 40748add9f4f: Pulling fs layer
+2026-12-22T06:14:44.1196290Z 675277a66854: Pulling fs layer
+2026-12-22T06:14:44.1196571Z a7263c26aee2: Pulling fs layer
+2026-12-22T06:14:44.1196874Z 1c50fdadfc41: Pulling fs layer
+2026-12-22T06:14:44.1197152Z 1a564f044627: Pulling fs layer
+2026-12-22T06:14:44.1197445Z 8cdb35e48808: Pulling fs layer
+2026-12-22T06:14:44.1198109Z f1455b3e5767: Pulling fs layer
+2026-12-22T06:14:44.1198394Z d4a7a0674683: Pulling fs layer
+2026-12-22T06:14:44.1198674Z 54f8fbab6faf: Pulling fs layer
+2026-12-22T06:14:44.1198958Z cea1c879d483: Pulling fs layer
+2026-12-22T06:14:44.1199231Z 1e9131ba2f15: Pulling fs layer
+2026-12-22T06:14:44.1199508Z ca6530c991d0: Pulling fs layer
+2026-12-22T06:14:44.1199775Z 1c50fdadfc41: Waiting
+2026-12-22T06:14:44.1200031Z 1a564f044627: Waiting
+2026-12-22T06:14:44.1200273Z 8cdb35e48808: Waiting
+2026-12-22T06:14:44.1200523Z f1455b3e5767: Waiting
+2026-12-22T06:14:44.1200765Z d4a7a0674683: Waiting
+2026-12-22T06:14:44.1201011Z 54f8fbab6faf: Waiting
+2026-12-22T06:14:44.1201255Z cea1c879d483: Waiting
+2026-12-22T06:14:44.1201660Z 1e9131ba2f15: Waiting
+2026-12-22T06:14:44.1201901Z ca6530c991d0: Waiting
+2026-12-22T06:14:44.2544526Z 675277a66854: Verifying Checksum
+2026-12-22T06:14:44.2545325Z 675277a66854: Download complete
+2026-12-22T06:14:44.3517705Z a7263c26aee2: Download complete
+2026-12-22T06:14:44.4594421Z 40748add9f4f: Verifying Checksum
+2026-12-22T06:14:44.4595051Z 40748add9f4f: Download complete
+2026-12-22T06:14:44.4771778Z 1c50fdadfc41: Verifying Checksum
+2026-12-22T06:14:44.4772216Z 1c50fdadfc41: Download complete
+2026-12-22T06:14:44.6177229Z 1a564f044627: Verifying Checksum
+2026-12-22T06:14:44.6179946Z 1a564f044627: Download complete
+2026-12-22T06:14:44.6208583Z f1455b3e5767: Verifying Checksum
+2026-12-22T06:14:44.6209165Z f1455b3e5767: Download complete
+2026-12-22T06:14:44.6897771Z 8cdb35e48808: Verifying Checksum
+2026-12-22T06:14:44.6903219Z 8cdb35e48808: Download complete
+2026-12-22T06:14:44.7691308Z d4a7a0674683: Verifying Checksum
+2026-12-22T06:14:44.7692135Z d4a7a0674683: Download complete
+2026-12-22T06:14:44.8514578Z cea1c879d483: Verifying Checksum
+2026-12-22T06:14:44.8520166Z cea1c879d483: Download complete
+2026-12-22T06:14:44.9234092Z 1e9131ba2f15: Download complete
+2026-12-22T06:14:44.9984070Z ca6530c991d0: Verifying Checksum
+2026-12-22T06:14:44.9984558Z ca6530c991d0: Download complete
+2026-12-22T06:14:45.1364107Z 54f8fbab6faf: Verifying Checksum
+2026-12-22T06:14:45.1364564Z 54f8fbab6faf: Download complete
+2026-12-22T06:14:45.5579967Z 40748add9f4f: Pull complete
+2026-12-22T06:14:54.3214686Z 675277a66854: Pull complete
+2026-12-22T06:14:54.5190997Z a7263c26aee2: Pull complete
+2026-12-22T06:14:54.6498495Z 1c50fdadfc41: Pull complete
+2026-12-22T06:14:55.2110240Z 1a564f044627: Pull complete
+2026-12-22T06:14:55.2717445Z 8cdb35e48808: Pull complete
+2026-12-22T06:14:55.2783226Z f1455b3e5767: Pull complete
+2026-12-22T06:14:55.2865555Z d4a7a0674683: Pull complete
+2026-12-22T06:14:59.2520404Z 54f8fbab6faf: Pull complete
+2026-12-22T06:14:59.2620597Z cea1c879d483: Pull complete
+2026-12-22T06:14:59.2910118Z 1e9131ba2f15: Pull complete
+2026-12-22T06:14:59.2981944Z ca6530c991d0: Pull complete
+2026-12-22T06:14:59.3014259Z Digest: sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+2026-12-22T06:14:59.3020269Z Status: Downloaded newer image for postgres@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+2026-12-22T06:15:00.7435682Z postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:32768
+2026-12-22T06:15:02.3811901Z testing: warning: no tests to run
+2026-12-22T06:15:02.3812226Z PASS
+2026-12-22T06:15:02.3818897Z ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.006s [no tests to run]
+2026-12-22T06:15:02.8522853Z testing: warning: no tests to run
+2026-12-22T06:15:02.8523233Z PASS
+2026-12-22T06:15:02.8529897Z ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.005s [no tests to run]
+2026-12-22T06:15:03.3713061Z testing: warning: no tests to run
+2026-12-22T06:15:03.3713523Z PASS
+2026-12-22T06:15:03.3717684Z ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	0.004s [no tests to run]
+2026-12-22T06:15:03.4961287Z testing: warning: no tests to run
+2026-12-22T06:15:03.4961937Z PASS
+2026-12-22T06:15:03.4962227Z ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.002s [no tests to run]
+2026-12-22T06:15:03.9751753Z testing: warning: no tests to run
+2026-12-22T06:15:03.9752561Z PASS
+2026-12-22T06:15:03.9756189Z ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	0.004s [no tests to run]
+2026-12-22T06:15:05.6876648Z === RUN   TestBackupRestore
+2026-12-22T06:15:13.0734263Z     restore_integration_test.go:349: inventory as aeos_migrator_3ff66a5eb1a5: backup: read table "public"."users": ERROR: query would be affected by row-level security policy for table "users" (SQLSTATE 42501)
+2026-12-22T06:15:13.0806352Z     restore_integration_test.go:349: inventory as aeos_app_login_3ff66a5eb1a5: backup: read the schema version: ERROR: permission denied for table goose_db_version (SQLSTATE 42501)
+2026-12-22T06:15:13.2152580Z     restore_integration_test.go:366: $ PGDATABASE=aeos_it_3ff66a5eb1a5 PATH=(changed) controlplane backup create /tmp/TestBackupRestore238169980/001/leaked0 /tmp/TestBackupRestore238169980/002 --role drill_backup --key-ref drill fixture: no keys kept
+2026-12-22T06:15:13.2153777Z         pg_dump: the fixture repeats the password: [redacted]
+2026-12-22T06:15:13.2154211Z         Error: backup: pg_dump: exit status 1
+2026-12-22T06:15:13.2154863Z         an incomplete set without a manifest is left in /tmp/TestBackupRestore238169980/001/leaked0: this command made that directory, remove it
+2026-12-22T06:15:13.2155484Z         (exit status 1)
+2026-12-22T06:15:13.3366700Z     restore_integration_test.go:366: $ PGDATABASE=aeos_it_3ff66a5eb1a5 PATH=(changed) PGPASSWORD=(changed) PGPASSFILE=(changed) controlplane backup create /tmp/TestBackupRestore238169980/001/leaked1 /tmp/TestBackupRestore238169980/002 --role drill_backup --key-ref drill fixture: no keys kept
+2026-12-22T06:15:13.3368366Z         pg_dump: the fixture repeats the password: [redacted]
+2026-12-22T06:15:13.3368829Z         Error: backup: pg_dump: exit status 1
+2026-12-22T06:15:13.3369557Z         an incomplete set without a manifest is left in /tmp/TestBackupRestore238169980/001/leaked1: this command made that directory, remove it
+2026-12-22T06:15:13.3370212Z         (exit status 1)
+2026-12-22T06:15:13.3465715Z     restore_integration_test.go:377: $ PGDATABASE=(a connection URI that holds a password) controlplane backup verify /tmp/TestBackupRestore238169980/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+2026-12-22T06:15:13.3466919Z         Error: connect to the database of the libpq environment: the database of PGDATABASE does not exist (SQLSTATE 3D000)
+2026-12-22T06:15:13.3468858Z         (exit status 1)
+2026-12-22T06:15:13.3556875Z     restore_integration_test.go:379: $ PGDATABASE=aeos_it_3ff66a5eb1a5 PGPASSWORD=(changed) controlplane backup verify /tmp/TestBackupRestore238169980/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+2026-12-22T06:15:13.3558615Z         Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
+2026-12-22T06:15:13.3559148Z         (exit status 1)
+2026-12-22T06:15:14.5766169Z     restore_integration_test.go:427: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup create /tmp/TestBackupRestore238169980/001/set /tmp/TestBackupRestore238169980/002 --role drill_backup --key-ref drill fixture: no keys kept
+2026-12-22T06:15:14.5767470Z         3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130
+2026-12-22T06:15:14.5767876Z         (exit status 0)
+2026-12-22T06:15:14.7229191Z     restore_integration_test.go:437: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup create /tmp/TestBackupRestore238169980/001/set /tmp/TestBackupRestore238169980/002 --role drill_backup --key-ref drill fixture: no keys kept
+2026-12-22T06:15:14.7230945Z         Error: backup: /tmp/TestBackupRestore238169980/001/set exists already: name a directory that does not exist
+2026-12-22T06:15:14.7232216Z         nothing was written: this command made no directory and changed none
+2026-12-22T06:15:14.7233782Z         (exit status 1)
+2026-12-22T06:15:14.7811791Z     restore_integration_test.go:443: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:14.7813044Z         Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+2026-12-22T06:15:14.7813781Z           rows of "public"."audit_heads", "public"."audit_links", "public"."audit_log", "public"."memberships", "public"."tenants", "public"."users"
+2026-12-22T06:15:14.7814184Z         (exit status 1)
+2026-12-22T06:15:14.7883395Z     restore_integration_test.go:446: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 48de68e50bf00e4b9b359e845558c624b42e86f6323cc7c3e1f3ebcca7262ee8
+2026-12-22T06:15:14.7884173Z         Error: backup: invalid or inconsistent snapshot: the manifest is not the one of the trusted digest
+2026-12-22T06:15:14.7884576Z         (exit status 1)
+2026-12-22T06:15:14.8234291Z     restore_integration_test.go:453: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130
+2026-12-22T06:15:14.8235164Z         verified the sealed files
+2026-12-22T06:15:14.8235459Z         (exit status 0)
+2026-12-22T06:15:14.8583127Z     restore_integration_test.go:456: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup roles /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130
+2026-12-22T06:15:14.8584223Z         aeos_app has member aeos_app_login_3ff66a5eb1a5 admin=f inherit=t set=t
+2026-12-22T06:15:14.8584788Z         aeos_app has member aeos_migrator_3ff66a5eb1a5 admin=t inherit=f set=f
+2026-12-22T06:15:14.8585103Z         aeos_app has member drill_idle admin=f inherit=t set=t
+2026-12-22T06:15:14.8585596Z         aeos_app superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8586164Z         aeos_app_login_3ff66a5eb1a5 superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8586784Z         aeos_migrator_3ff66a5eb1a5 superuser=f bypassrls=f login=t createrole=t createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8587192Z         drill_backup has member drill_operator admin=f inherit=t set=t
+2026-12-22T06:15:14.8587663Z         drill_backup superuser=f bypassrls=t login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8588133Z         drill_idle superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8589097Z         drill_operator superuser=f bypassrls=f login=t createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8589584Z         drill_setting superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8590111Z         pg_checkpoint superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8590638Z         pg_create_subscription superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8591117Z         pg_database_owner superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8591801Z         pg_execute_server_program superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8592289Z         pg_maintain superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8592763Z         pg_monitor superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8593290Z         pg_read_all_data superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8593667Z         pg_read_all_settings has member pg_monitor admin=f inherit=t set=t
+2026-12-22T06:15:14.8594159Z         pg_read_all_settings superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8594543Z         pg_read_all_stats has member pg_monitor admin=f inherit=t set=t
+2026-12-22T06:15:14.8595146Z         pg_read_all_stats superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8595702Z         pg_read_server_files superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8596181Z         pg_signal_autovacuum_worker superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8596747Z         pg_signal_backend superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8597206Z         pg_stat_scan_tables has member pg_monitor admin=f inherit=t set=t
+2026-12-22T06:15:14.8597599Z         pg_stat_scan_tables superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8598170Z         pg_use_reserved_connections superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8598634Z         pg_write_all_data superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8599198Z         pg_write_server_files superuser=f bypassrls=f login=f createrole=f createdb=f replication=f inherit=t
+2026-12-22T06:15:14.8599739Z         postgres superuser=t bypassrls=t login=t createrole=t createdb=t replication=t inherit=t
+2026-12-22T06:15:14.8600248Z         setting of aeos_app in every database: app.drill_marker sha256=31d488ac6b1706836a49dbc21161f70cdc5310b9d05610efb56c3b98a73a9c8d
+2026-12-22T06:15:14.8600804Z         setting of drill_operator in every database: log_statement=all
+2026-12-22T06:15:14.8601186Z         setting of drill_setting in this database: statement_timeout=30s
+2026-12-22T06:15:14.8602142Z         setting of every role in this database: app.drill_sealed sha256=e20e2652a09c7fb8282b110d5fb0263b5654a0c4b80b909fcdc36f6b52fdd9ac
+2026-12-22T06:15:14.8602727Z         parameter log_lock_waits: SET to drill_operator by postgres grantable=t
+2026-12-22T06:15:14.8603106Z         parameter log_min_duration_statement: SET to drill_operator by postgres grantable=f
+2026-12-22T06:15:14.8603575Z         parameter log_lock_waits: SET to drill_idle by drill_operator grantable=f
+2026-12-22T06:15:14.8603852Z         (exit status 0)
+2026-12-22T06:15:17.6627146Z     restore_integration_test.go:506: $ unset PGSERVICE PGSERVICEFILE PGHOSTADDR; umask 077; export PGOPTIONS='-c log_min_messages=panic'
+2026-12-22T06:15:17.6628428Z         $ PGDATABASE=aeos_it_3ff66a5eb1a5 psql -X -d postgres -Atc "SELECT current_database(), inet_server_addr(), inet_server_port(), (SELECT system_identifier FROM pg_control_system())"
+2026-12-22T06:15:17.6629845Z         postgres|127.0.0.1|5432|7722008095633965107
+2026-12-22T06:15:17.6630260Z         (the same in the source cluster: system identifier 7722008063568859187)
+2026-12-22T06:15:17.8713702Z     restore_integration_test.go:520: $ mkdir -m 700 WORK && cd WORK (WORK=/restore/work; refused where a directory and where a symbolic link was)
+2026-12-22T06:15:18.1285462Z     restore_integration_test.go:624: $ psql -X -n -1 -v ON_ERROR_STOP=1 -d postgres -f roles.sql 2> roles-errors.txt (roles.sql: a setting of aeos_ap)
+2026-12-22T06:15:18.1286188Z         (failed)
+2026-12-22T06:15:18.1286380Z         $ grep '^psql:' roles-errors.txt
+2026-12-22T06:15:18.1286736Z         psql:roles.sql:14: ERROR:  role "aeos_ap" does not exist
+2026-12-22T06:15:18.2606397Z     restore_integration_test.go:635: $ psql -X -n -1 -v ON_ERROR_STOP=1 -d postgres -f roles.sql 2> roles-errors.txt
+2026-12-22T06:15:18.2607230Z         (roles.sql, passwords and the value kept apart not shown:
+2026-12-22T06:15:18.2607861Z         CREATE ROLE aeos_app NOSUPERUSER NOBYPASSRLS NOLOGIN NOCREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2608680Z         CREATE ROLE aeos_app_login_3ff66a5eb1a5 NOSUPERUSER NOBYPASSRLS LOGIN NOCREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2609394Z         ALTER ROLE aeos_app_login_3ff66a5eb1a5 PASSWORD '<kept apart>';
+2026-12-22T06:15:18.2609906Z         CREATE ROLE aeos_migrator_3ff66a5eb1a5 NOSUPERUSER NOBYPASSRLS LOGIN CREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2610979Z         ALTER ROLE aeos_migrator_3ff66a5eb1a5 PASSWORD '<kept apart>';
+2026-12-22T06:15:18.2611829Z         CREATE ROLE drill_backup NOSUPERUSER BYPASSRLS NOLOGIN NOCREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2612550Z         CREATE ROLE drill_idle NOSUPERUSER NOBYPASSRLS LOGIN NOCREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2613294Z         CREATE ROLE drill_operator NOSUPERUSER NOBYPASSRLS NOLOGIN NOCREATEROLE NOCREATEDB NOREPLICATION INHERIT;
+2026-12-22T06:15:18.2613874Z         ALTER ROLE drill_operator PASSWORD '<kept apart>';
+2026-12-22T06:15:18.2614365Z         GRANT aeos_app TO aeos_app_login_3ff66a5eb1a5 WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
+2026-12-22T06:15:18.2614970Z         GRANT aeos_app TO aeos_migrator_3ff66a5eb1a5 WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;
+2026-12-22T06:15:18.2615430Z         GRANT aeos_app TO drill_idle WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
+2026-12-22T06:15:18.2615786Z         GRANT drill_backup TO drill_operator WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
+2026-12-22T06:15:18.2616126Z         ALTER ROLE aeos_app SET app.drill_marker = '<kept apart>';
+2026-12-22T06:15:18.2616413Z         ALTER ROLE drill_operator SET log_statement = 'all';
+2026-12-22T06:15:18.2616722Z         GRANT SET ON PARAMETER log_lock_waits TO drill_operator WITH GRANT OPTION;
+2026-12-22T06:15:18.2617063Z         GRANT SET ON PARAMETER log_min_duration_statement TO drill_operator;
+2026-12-22T06:15:18.2617435Z         SET ROLE drill_operator; GRANT SET ON PARAMETER log_lock_waits TO drill_idle; RESET ROLE;
+2026-12-22T06:15:18.2617737Z         )
+2026-12-22T06:15:18.7954616Z     restore_integration_test.go:744: $ PGDATABASE=aeos_it_3ff66a5eb1a5 pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/tmp/TestBackupRestore238169980/001/set)
+2026-12-22T06:15:18.7955455Z         (pg_restore failed: exit status 1 (stderr bytes 0))
+2026-12-22T06:15:18.7955764Z         $ grep '^pg_restore: ' restore-errors.txt
+2026-12-22T06:15:18.7956181Z         pg_restore: error: could not execute query: ERROR:  role "drill_setting" does not exist
+2026-12-22T06:15:18.7956802Z         (restore-errors.txt: 282 bytes, mode 600, among them the value of the setting of the database: not shown)
+2026-12-22T06:15:18.8814245Z     restore_integration_test.go:749: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:18.8816714Z         Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
+2026-12-22T06:15:18.8817397Z         (exit status 1)
+2026-12-22T06:15:19.0633144Z     restore_integration_test.go:757: $ psql -X -d postgres -c 'DROP DATABASE aeos_it_3ff66a5eb1a5'
+2026-12-22T06:15:19.0633855Z         $ psql -d postgres, as the superuser of the new cluster
+2026-12-22T06:15:19.0634223Z         CREATE ROLE drill_setting NOLOGIN;
+2026-12-22T06:15:19.5186936Z     restore_integration_test.go:758: $ PGDATABASE=aeos_it_3ff66a5eb1a5 pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/tmp/TestBackupRestore238169980/001/set)
+2026-12-22T06:15:19.5187681Z         (pg_restore ended without an error)
+2026-12-22T06:15:19.6574367Z     restore_integration_test.go:761: $ psql -d postgres, as the superuser of the new cluster, for the comparison of step 6
+2026-12-22T06:15:19.6574966Z         ALTER ROLE drill_operator LOGIN;
+2026-12-22T06:15:19.7405775Z     restore_integration_test.go:770: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:19.7407078Z         verified the sealed files and the database "aeos_it_3ff66a5eb1a5" at 127.0.0.1 port 32770
+2026-12-22T06:15:19.7408000Z         (exit status 0)
+2026-12-22T06:15:19.7409009Z     restore_integration_test.go:777: (the comparison above ran after "unset PGSERVICE PGSERVICEFILE PGHOSTADDR; umask 077; export PGOPTIONS='-c log_min_messages=panic'" and "unset PGOPTIONS" in one shell)
+2026-12-22T06:15:19.7473600Z     restore_integration_test.go:789: $ PGDATABASE=aeos_it_3ff66a5eb1a5 PGSERVICE=(changed) PGSERVICEFILE=(changed) controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:19.7474769Z         Error: PGSERVICE is set together with PGHOST: the service would win, and the server that is asked is not the one PGHOST names. Unset PGSERVICE, or unset PGHOST, PGPORT, PGDATABASE and PGUSER
+2026-12-22T06:15:19.7475433Z         (exit status 1)
+2026-12-22T06:15:19.7533636Z     restore_integration_test.go:791: $ PGDATABASE=aeos_it_3ff66a5eb1a5 PGHOST=(changed) PGPORT=(changed) controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:19.7535096Z         Error: the libpq environment names more than one server (a list in PGHOST or PGPORT, or in the service): name the one to read
+2026-12-22T06:15:19.7535690Z         (exit status 1)
+2026-12-22T06:15:20.8187186Z     restore_integration_test.go:922: $ PGDATABASE=aeos_it_3ff66a5eb1a5 controlplane backup verify /tmp/TestBackupRestore238169980/001/set 3be9f7078330c5e0f3764cc13b2fc2085c1a57ded177d1f206631742c5bb9130 --role drill_backup
+2026-12-22T06:15:20.8188202Z         Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
+2026-12-22T06:15:20.8188634Z         (exit status 1)
+2026-12-22T06:15:21.4252338Z     restore_integration_test.go:940: $ PGDATABASE=aeos_it_3ff66a5eb1a5 pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/tmp/TestBackupRestore238169980/001/raced)
+2026-12-22T06:15:21.4253086Z         (pg_restore ended without an error)
+2026-12-22T06:15:21.6336154Z     restore_integration_test.go:942: $ psql -d postgres, as the superuser of the new cluster, for the comparison of the set sealed under two writes
+2026-12-22T06:15:21.6336724Z         ALTER ROLE drill_operator LOGIN;
+2026-12-22T06:15:22.2592400Z     restore_integration_test.go:1091: $ psql -d postgres, as the superuser of the new cluster, for the comparisons of the changed copies
+2026-12-22T06:15:22.2593854Z         ALTER ROLE drill_operator LOGIN;
+2026-12-22T06:15:31.1438045Z     restore_integration_test.go:1180: restore drill: 3 tenants, 3 revisions and 3 users sealed (manifest 144294 bytes, dump 141718 bytes), 1 later user excluded, 50 changes of the restored database refused, RPO upper bound 594.894639ms, RTO 5.942402897s
+2026-12-22T06:15:37.4057297Z --- PASS: TestBackupRestore (31.72s)
+2026-12-22T06:15:37.4057985Z PASS
+2026-12-22T06:15:37.4080811Z ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	31.728s
+2026-12-22T06:15:37.5383053Z testing: warning: no tests to run
+2026-12-22T06:15:37.5383506Z PASS
+2026-12-22T06:15:37.5383923Z ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.002s [no tests to run]
+2026-12-22T06:15:37.5403711Z ?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+2026-12-22T06:15:38.5257539Z testing: warning: no tests to run
+2026-12-22T06:15:38.5257969Z PASS
+2026-12-22T06:15:38.5275440Z ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.011s [no tests to run]
+2026-12-22T06:15:39.3995814Z testing: warning: no tests to run
+2026-12-22T06:15:39.3996194Z PASS
+2026-12-22T06:15:39.4002612Z ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	0.008s [no tests to run]
+2026-12-22T06:15:39.9449505Z testing: warning: no tests to run
+2026-12-22T06:15:39.9449843Z PASS
+2026-12-22T06:15:39.9456307Z ok  	github.com/heracles-jo/ai-engineering-os/internal/events	0.007s [no tests to run]
+2026-12-22T06:15:39.9482534Z ?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+2026-12-22T06:15:40.3926599Z testing: warning: no tests to run
+2026-12-22T06:15:40.3927040Z PASS
+2026-12-22T06:15:40.3932352Z ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.005s [no tests to run]
+2026-12-22T06:15:40.6602927Z testing: warning: no tests to run
+2026-12-22T06:15:40.6603349Z PASS
+2026-12-22T06:15:40.6608979Z ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.004s [no tests to run]
+2026-12-22T06:15:41.0968614Z testing: warning: no tests to run
+2026-12-22T06:15:41.0969014Z PASS
+2026-12-22T06:15:41.0974197Z ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.004s [no tests to run]
+2026-12-22T06:15:41.2082227Z testing: warning: no tests to run
+2026-12-22T06:15:41.2082591Z PASS
+2026-12-22T06:15:41.2084553Z ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	0.002s [no tests to run]
+2026-12-22T06:15:41.5417895Z testing: warning: no tests to run
+2026-12-22T06:15:41.5418234Z PASS
+2026-12-22T06:15:41.5423706Z ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.004s [no tests to run]
+2026-12-22T06:15:42.1929450Z testing: warning: no tests to run
+2026-12-22T06:15:42.1930073Z PASS
+2026-12-22T06:15:42.1967461Z ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.167s [no tests to run]
+2026-12-22T06:15:42.1990287Z ?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+2026-12-22T06:15:42.2963740Z testing: warning: no tests to run
+2026-12-22T06:15:42.2964207Z PASS
+2026-12-22T06:15:42.2965778Z ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.002s [no tests to run]
+2026-12-22T06:15:42.5718685Z testing: warning: no tests to run
+2026-12-22T06:15:42.5719083Z PASS
+2026-12-22T06:15:42.5722485Z ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.003s [no tests to run]
+2026-12-22T06:15:43.0563114Z testing: warning: no tests to run
+2026-12-22T06:15:43.0563450Z PASS
+2026-12-22T06:15:43.0569514Z ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	0.005s [no tests to run]
+2026-12-22T06:15:43.3935949Z testing: warning: no tests to run
+2026-12-22T06:15:43.3936344Z PASS
+2026-12-22T06:15:43.3941203Z ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	0.004s [no tests to run]
+2026-12-22T06:15:43.5039913Z testing: warning: no tests to run
+2026-12-22T06:15:43.5040241Z PASS
+2026-12-22T06:15:43.5042702Z ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.002s [no tests to run]
+2026-12-22T06:15:43.8566750Z testing: warning: no tests to run
+2026-12-22T06:15:43.8567329Z PASS
+2026-12-22T06:15:43.8571600Z ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	0.004s [no tests to run]
