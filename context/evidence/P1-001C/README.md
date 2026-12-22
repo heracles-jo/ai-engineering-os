@@ -27,16 +27,16 @@
 | `scripts/test-integration.sh -v -run '^(TestWorkerConnectsThroughTheGateway\|TestWorkerConfigTransport\|TestWorkerRenewsAndFollowsTheGateway\|TestUpdatesReplayOverTheStream)$' ./internal/controlplane` | `b602bba` | 0. 넷 모두 `/grpc`, `/wss` 하위 시험이 PASS, 남은 container 없음 | `test-integration-transports-v.txt` |
 | `git diff origin/agent/P1-001D-2 -- go.mod go.sum` | | 0. 새 직접 의존성은 `github.com/coder/websocket v1.8.17` 하나, go.sum 두 줄 | `dependency-diff.txt` |
 | `go mod verify` | | 0 | `go-mod-verify.txt` |
-| `make supply-chain` | `b602bba`(go.mod·go.sum은 지금과 같음) | 0. govulncheck "No vulnerabilities found", osv 결과 없음, licence 목록에 `github.com/coder/websocket … ISC` | `supply-chain.txt` |
+| `make supply-chain` | `b602bba`(go.mod·go.sum은 지금과 같음) | 0. govulncheck "No vulnerabilities found", osv 결과 없음. `supply-chain.txt`에는 licence의 집합(ISC 포함)과 `licenses.csv`의 sha256만 있다. 그 파일의 `github.com/coder/websocket,…,ISC` 줄과 같은 sha256은 2차에 `licence-row.txt`로 저장했다 | `supply-chain.txt`, `licence-row.txt` |
 | `make check` | `b19d884` | 0 | `make-check-b19d884.txt` |
 | `make contract-breaking` | `b19d884` | 0 | `contract-breaking-b19d884.txt` |
 | `go test -race -count=1` (위와 같은 package) | `b19d884` | 0 (DATA RACE 0건) | `go-test-race-b19d884.txt` |
-| `GOOS=windows GOARCH=amd64 go build ./cmd/worker`, `go vet` (Worker package) | `b19d884` | 0 | `windows-build.txt` |
+| `GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/worker && GOOS=windows GOARCH=amd64 go vet ./internal/worker/... ./internal/workertransport/... ./cmd/worker/...` | `b19d884` | 0 | `windows-build.txt` |
 | `make docs-check` | 이 기록을 쓴 work tree | `docs-check.txt`의 끝 줄 | `docs-check.txt` |
 
 ## 결함과 처리
 
-1. **gateway 시험의 bufconn이 hijack한 WSS 연결을 끊는다 (시험 대역의 결함, 제품 아님).** Codex의 sandbox가 socket을 열 수 없어 harness가 `bufconn`으로 바뀌었다. net/http는 Hijack 때 read deadline을 과거로 두었다가 지운다. bufconn은 과거 deadline에도 `time.AfterFunc`를 걸고, 지우는 `Stop`이 이미 시작된 함수를 막지 못하면 지운 뒤에 pipe가 timeout으로 표시된다. 다음 read가 실패하고 gateway가 WebSocket을 닫아 client는 EOF를 읽는다(기전은 bufconn source를 읽고 세운 설명이다; 아래 A/B가 증거다). 부하(바쁜 process 12개, `-race`, `-count=40`)에서 `0e3ced3`은 실패(`wss-flake-before-0e3ced3.txt`, exit 1), 실제 TCP로 바꾼 뒤 같은 조건에서 통과(`wss-flake-after.txt`, exit 0)했고, 같은 부하에서 gateway package 전체 `-count=5`도 통과했다. Codex 기록의 "처음에는 이 차이 때문에 preface가 끝나기 전에 연결이 닫혔다"도 같은 현상으로 보인다.
+1. **gateway 시험의 bufconn이 hijack한 WSS 연결을 끊는다 (시험 대역의 결함, 제품 아님).** Codex의 sandbox가 socket을 열 수 없어 harness가 `bufconn`으로 바뀌었다. net/http는 Hijack 때 read deadline을 과거로 두었다가 지운다. bufconn은 과거 deadline에도 `time.AfterFunc`를 걸고, 지우는 `Stop`이 이미 시작된 함수를 막지 못하면 지운 뒤에 pipe가 timeout으로 표시된다. 다음 read가 실패하고 gateway가 WebSocket을 닫아 client는 EOF를 읽는다(기전은 bufconn source를 읽고 세운 설명이다; 아래 A/B가 증거다). 부하(바쁜 process 12개, `-race`, `-count=40`)에서 `0e3ced3`은 실패(`wss-flake-before-0e3ced3.txt`, exit 1), 실제 TCP로 바꾼 뒤 같은 조건에서 통과(`wss-flake-after.txt`, exit 0)했고, 같은 부하에서 gateway package 전체 `-count=5`도 통과했다(이 실행의 출력은 저장하지 않았다: 관찰로만 읽는다). Codex 기록의 "처음에는 이 차이 때문에 preface가 끝나기 전에 연결이 닫혔다"도 같은 현상으로 보인다.
 2. **계약 시험의 일부만 두 전송에서 돌았다.** 수용 기준은 같은 schema·인증·replay·fencing 계약 시험이다. heartbeat 응답, lease, 설정 RPC 여섯 가운데 넷(`ListConfig`, `ReportConfig`, `ListConfigRevisions`, `RollbackConfig`), resume 없는 stream, 갱신 응답(`TestTheAnswerSaysASpentKey`, `TestExchangeErrors`, `TestActivationFailureEndsTheStream`)이 gRPC에서만 돌았다. 같은 `bothTransports` seam으로 옮겼고 두 전송 모두 처음부터 통과했다(제품 결함은 없었다; 고치기 전에 실패하는 시험이 없는 이유다).
 
 ## 보고된 race의 판정: P1-001D의 시험 대역
@@ -50,13 +50,13 @@
 
 ## 그 밖의 관찰
 
-- `TestRunBacksOff`가 `0e3ced3`의 race 실행에서 한 번 "attempt 7 came 627ms after …; the ceiling is 80ms"(상한 480ms)로 실패했다. 그때 다른 `-race` 시험이 동시에 돌고 있었다. 이 시험은 `--transport grpc`로 고정되어 WSS와 무관하고, 부하를 준 상태에서 이 branch와 P1-001D 사본 모두 `-count=10` 통과했다. 시간에 민감한 시험의 부하 flake로 보고 고치지 않았다.
+- `TestRunBacksOff`가 `0e3ced3`의 race 실행에서 한 번 "attempt 7 came 627ms after …; the ceiling is 80ms"(상한 480ms)로 실패했다. 그때 다른 `-race` 시험이 동시에 돌고 있었다. 이 시험은 `--transport grpc`로 고정되어 WSS와 무관하고, 부하를 준 상태에서 이 branch와 P1-001D 사본 모두 `-count=10` 통과했다(이 두 실행의 출력은 저장하지 않았다: 관찰로만 읽는다. 2차의 `go-test-race-fe4cde0.txt`에서는 통과). 시간에 민감한 시험의 부하 flake로 보고 고치지 않았다.
 
 ## 수용 기준 확인 (자체 검증, 독립 리뷰 아님)
 
 - 한 seam: gateway 단위 시험은 `bothTransports`와 `harness.channel`(→ `workertransport.Credentials`)로, 통합 시험은 `transportContract`와 `worker.Transport`로 같은 시험 본문을 전송마다 한 번 실행한다. 복사본이 아니다.
 - schema: 설정 RPC 여섯과 `Connect`가 두 전송에서 같은 시험을 통과(gateway 단위, `TestWorkerConfigTransport`).
-- 인증: `TestConfigCallsAreAuthenticated`, `TestConnectRefusesWhatTheRegistryRefuses`, `TestWSSUpgrade`(인증서 없음 401, 모르는 CA·TLS 1.2 handshake 거절, 꺼진 서버 404), `TestWSSChecksServer`(pin 실패가 HTTP 요청 전), `TestWSSShutdown`(gRPC peer의 TLS 정보가 그 연결의 인증서).
+- 인증: `TestConfigCallsAreAuthenticated`, `TestConnectRefusesWhatTheRegistryRefuses`, `TestWSSUpgrade`(인증서 없음 401, 모르는 CA·TLS 1.2 handshake 거절, 꺼진 서버 404), `TestWSSChecksServer`(서버 확인 callback이 불렸고 handshake가 실패했다는 것만 단언한다. HTTP 요청 수를 세지는 않는다), `TestWSSShutdown`(gRPC peer의 TLS 정보가 그 연결의 인증서).
 - replay와 fencing: `TestUpdatesFollowTheHello`, `TestCrossTransportReplayAndFencing`(옛 stream이 다른 전송의 새 stream 뒤에 ACK·heartbeat를 쓰면 Aborted, 기록 안 됨), 통합 `TestUpdatesReplayOverTheStream`(실제 registry에서 전송을 바꾼 replay와 옛 ACK 거절).
 - Origin·subprotocol·text frame·redirect 거절: `TestWSSUpgrade`, `TestWSSRejectsText`, `TestWSSRejectsRedirectAndMissingProtocol`. 압축은 라이브러리 기본값(꺼짐)이다.
 - fallback: Hello ACK 전의 `Unavailable`/`DeadlineExceeded`(답 없는 heartbeat 둘 포함)에서만 다음 시도 하나를 WSS로; 설정 명령은 첫 `ListConfig`만 다시 읽고 복원은 한 번(`TestTransportPolicy`, `TestBlockedHTTP2`, `TestRollbackUnavailableIsNotRetried`). 등록은 처음부터 HTTP/1.1 한 번.
@@ -109,3 +109,97 @@ Worker 시험의 저장소 코드는 loopback을 사용한다. 이 환경에서�
 - 소켓을 열 수 있는 환경에서 overlay 없이 전체 회귀 시험과 race 검사를 다시 실행한다. 오프라인 제약 때문에 전체 make check, 외부 문서·새 버전 조회를 하지 않았다.
 - Docker와 PostgreSQL이 있는 곳에서 통합 시험을 실행한다. TestWorkerConnectsThroughTheGateway는 폐기·재접속·추적, TestWorkerConfigTransport는 게시와 보고, 이력·복원과 내려받기, TestWorkerRenewsAndFollowsTheGateway는 갱신·pin 교체, TestUpdatesReplayOverTheStream은 놓친 갱신과 전송을 바꾼 뒤 옛 ACK 거부를 검증하도록 작성했다.
 - 실제 NAT·두 PC, 장기 실행, 중간 장비의 h2 차단과 WSS 허용은 확인하지 않았다. P1-001D 최종 변경과 맞춘 뒤 검증, 독립 리뷰 두 건, [소유자 승인](../../../docs/adr/ADR-033.md#승인받는-것)이 남았다.
+
+## 2차 (1차 독립 리뷰 뒤)
+
+### 1차 독립 리뷰의 판정 (받은 그대로)
+
+| reviewer | 본 commit | 판정 | 리뷰 파일 |
+|---|---|---|---|
+| 새 문맥의 Claude reviewer (`claude-opus-5-5`) | `7f055cb` | FAIL (medium 1, low 6) | orchestrator 보관 `P1-001C_claude_1.md` |
+| Codex CLI | `7f055cb` | FAIL (medium 3, low 4) | orchestrator 보관 `P1-001C_codex_1.md` |
+
+reviewer의 자리(ADR-027): `482f7c3`(Codex CLI의 구현)의 첫 reviewer는 새 문맥의 Claude, 그 위의 Claude Code commit(merge와 수정)의 첫 reviewer는 Codex CLI다. 아래는 Claude Code의 **자체 검증**이며 2차 독립 리뷰가 아니다.
+
+### commit (모두 Claude Code)
+
+| commit | 내용 |
+|---|---|
+| `ee4c5f9` | `origin/agent/P1-001D-2`(`28d2295`, P1-001D 6차) merge. 충돌 둘: `docs/runbooks/RECOVERY.md`의 "Worker 인증서가 만료되었다"·"Worker PC를 잃었다"(P1-001D의 문장을 택하고 P1-001C의 HTTP/2가 막힌 PC 문단은 유지), `internal/controlplane/renewal_integration_test.go`의 `TestWorkerRenewsAndFollowsTheGateway`(P1-001C의 `transportContract` 감싸기를 두고 P1-001D의 `lifetime = 30s`와 주석을 받음). context 세 파일은 충돌 없이 P1-001D와 같다 |
+| `0cf7c13` | 돌고 있는 Worker의 auto 전송 정책 시험(M-1, Codex M1, L-1, L-2) |
+| `3596501` | 강제 WSS도 TLS 단계 오류를 gRPC처럼 돌려준다(L-4, 제품 변경) |
+| `3248dc2` | WSS 한도마다의 시험, Upgrade의 정확성, 터널 안의 등록 부재(Codex M2, L-3) |
+| `4498420` | 대체된 session이 남기는 것을 두 순서로 PostgreSQL에서 확인(Codex M3) |
+| `fe4cde0` | 계약·위협 모델·ADR-033 문서, 의존성 release 재확인(L-5, Codex L1–L3) |
+| 이 commit | 이 기록과 증거(Codex L4) |
+
+### 결함마다의 조치
+
+| 결함 | 조치 | 시험 / 근거 |
+|---|---|---|
+| Claude M-1 · Codex M1 | 닫음 | 시도마다 전송과 시각을 기록하는 fixture(`helpers_test.go`의 `plane.record`, scripted 서버도 WSS를 받음). `TestAutoChoosesTheTransportOfEachAttempt`(ACK 전 Unavailable→WSS 하나, WSS 뒤 gRPC로 복귀, ACK 뒤 Unavailable→gRPC, Internal→gRPC, DeadlineExceeded→WSS, WSS 거절(소진)→gRPC, 답 없는 gRPC→WSS, WSS의 PermissionDenied→ErrRefused), `TestAutoEndsOnARefusalWithoutWSS`, `TestAutoStopsWhileWaitingForWSS`(취소), `TestAutoBacksOffAcrossTransports`(최소·최대·증가, 두 전송의 시도 모두 셈). 빠른 재접속 제한은 기존 `TestAnnouncementsThatComeAndGo`(review3)가 기본값 auto에서 지킨다: 그 경로의 오류는 Unavailable이 아니어서 WSS로 넘어가지 않는다. 새 시험은 아니다 |
+| Claude L-1 | 닫음 | w01, w08을 위 시험이 죽인다 |
+| Claude L-2 | 닫음 | `TestConfigRefusalIsNotAskedAgainOverWSS`(registry가 거절하면 HTTP/1.1·WSS 시도 0) |
+| Claude L-3 | 닫음 | `TestWSSUpgradeIsExact`(query·body·POST 400, `CloseWSS` 뒤 503), `TestWSSDoesNotCarryEnrollment`, 1 MiB는 M2 |
+| Claude L-4 | 닫음(제품 변경) | `workertransport` WSS credentials가 TLS handshake를 직접 하고 그 오류를 그대로 돌려준다. `TestPinMismatchIsSaidOnEitherTransport`(두 전송 모두 log에 `fingerprint mismatch`, registry 확인 0). 이전 code에서는 wss 하위 시험이 실패(`pin-mismatch-before-ee4c5f9.txt`). HTTP·WebSocket 단계의 오류는 여전히 고정 문장(ADR-033 결정 4, 한계 1). 보안 동작(연결 거부)은 같다 |
+| Claude L-5 · Codex L1·L2 | 닫음 | `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md` |
+| Claude L-6 | 손대지 않음 | context 파일은 orchestrator의 몫(지시) |
+| Codex M2 | 닫음 | `TestWSSMessageLimitFromTheWorker`·`…FromTheGateway`(1 MiB는 지나고 넘으면 1009), `TestWSSIdleConnectionEnds`(idle 만료), `TestWSSStalledConnectionEnds`(쓰기 진전 만료, session 정리), 각 시험 뒤 `Drain`과 goroutine 수 확인. 시간 값은 시험에서만 바꾸는 atomic(`wssIdle`, `wssWriteByte`)으로 줄였고 기다림은 모두 기한을 두고 사건을 기다린다. 기존 protobuf 64 KiB·stream deadline 시험은 그대로 |
+| Codex M3 | 닫음 | `TestUpdatesReplayOverTheStream`(grpc→wss, wss→grpc): 옛 ACK가 Aborted인 뒤 미수신 update가 남고, 옛 session의 갱신 CSR이 Aborted인 뒤 `worker_control_updates`·`control_seq`·`worker_certificates`가 그대로. 첫 실행 `test-integration-updates-replay-4498420.txt` |
+| Codex L3 | 닫음 | 2026-12-22 Go module proxy와 GitHub release 목록: v1.8.17(2026-12-18)이 최신, prerelease 아님 → pin 유지(`dependency-release-check.txt`, ADR-033) |
+| Codex L4 | 닫음 | licence 줄(`licence-row.txt`), 저장하지 않은 실행은 "관찰"로 낮춤, Windows 명령을 파일 그대로, `TestWSSChecksServer`의 설명을 단언한 것으로 좁힘(위 1차 기록을 고침) |
+
+library 동작 하나: coder/websocket은 `SetReadLimit(n)`에서 n+1 byte짜리 message를 넘긴 뒤 그다음 읽기에서 1009로 끊는다. 시험은 이 동작을 고정한다(ADR-033 결정 9, CONTRACTS).
+
+### 변형 (사본에서, `round2-mutations/`)
+
+작업 트리가 아닌 `fe4cde0`의 사본에서 하나씩 적용하고 시험한 뒤 되돌렸다(`mut.sh.txt`). 파일마다 변형 diff, 명령, 출력, `exit`가 있다. 모두 잡혔다.
+
+| 변형 | 빼낸 방어 | 잡은 시험 |
+|---|---|---|
+| w01 | Run의 `!connected` | `TestAutoChoosesTheTransportOfEachAttempt` |
+| w08 | Run의 status 조건 | `TestAutoChoosesTheTransportOfEachAttempt` |
+| w02b | WSS 시도 전 대기 | `TestAutoBacksOffAcrossTransports` |
+| w02c | auto에서 backoff 증가 | `TestAutoBacksOffAcrossTransports` |
+| w03 | 설정 명령의 status 조건 | `TestConfigRefusalIsNotAskedAgainOverWSS` |
+| l4 | TLS 오류 보존(고정 문장으로 되돌림) | `TestPinMismatchIsSaidOnEitherTransport/wss` |
+| m04 / m05 / m06 | Upgrade의 RequestURI / body / method 검사 | `TestWSSUpgradeIsExact` |
+| m11 | 종료 중 503 | `TestWSSUpgradeIsExact` |
+| m07 | `SetReadLimit(1 << 20)` | `TestWSSMessageLimitFromTheWorker`, `…FromTheGateway` |
+| m09 | 터널 안 handler에 등록 API | `TestWSSDoesNotCarryEnrollment` |
+| m12 | 안쪽 HTTP/2 `IdleTimeout` | `TestWSSIdleConnectionEnds` |
+| m13 | 안쪽 HTTP/2 `WriteByteTimeout` | `TestWSSStalledConnectionEnds` |
+| x1 | `Exchange`의 epoch 확인(PostgreSQL) | `TestUpdatesReplayOverTheStream/grpc`, `/wss` |
+| x3 | 대체된 session의 `Exchange`가 거절은 하되 쓴 것을 commit | 같음(`a refused acknowledgement changed the state`) |
+| x4 | x3 + heartbeat의 epoch 확인 | 같음(`a refused renewal request changed the renewal state`) |
+
+m12·m13의 첫 시도는 compile 오류로 실패해 변형을 고쳐 다시 돌렸다(요약에 적음). x2는 두 번째 치환이 적용되지 않아 x1과 같았으므로 버리고 x4로 대신했다.
+
+### 명령과 결과 (`fe4cde0`, 이 PC, macOS arm64; 다른 리뷰가 돌아 부하가 있음)
+
+| 명령 | 종료값 | 파일 |
+|---|---|---|
+| `make check` | 0 | `make-check-fe4cde0.txt` |
+| `make contract-breaking` | 0 | `contract-breaking-fe4cde0.txt` |
+| `go test -race -count=1 ./internal/gateway/... ./internal/worker/... ./internal/workertransport/... ./cmd/...` | 0, DATA RACE 0건 | `go-test-race-fe4cde0.txt` |
+| `go test -race -run TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace -count=20 ./internal/worker` | 0, DATA RACE 0건(1차에는 이 branch·P1-001D 모두 exit 1) | `race-repro-p1-001c-fe4cde0.txt` |
+| `AEOS_TEST_OWNER=p1-001c-2 GOFLAGS='-count=1 -timeout=20m' make test-integration` | **2**. 실패 하나: `internal/configrepo`의 `TestStagingIsBounded`(아래). 나머지 package는 모두 ok, `internal/controlplane`(WSS 통합 시험 넷 포함)·`internal/gateway`·`internal/worker` ok | `test-integration-fe4cde0.txt` |
+| `docker ps -a --filter label=aeos.owner=p1-001c-2` (와 `p1-001c-2-mut`) | 0, 남은 container 없음 | `test-integration-leftover-containers-fe4cde0.txt` |
+| `scripts/test-integration.sh -v -run '^TestUpdatesReplayOverTheStream$' ./internal/controlplane` (`4498420`) | 0 | `test-integration-updates-replay-4498420.txt` |
+| `go list -m -versions`·`@latest`, `gh api …/releases` | 0 | `dependency-release-check.txt` |
+| `make docs-check` | `docs-check-r2.txt`의 끝 줄(이 기록을 commit하기 전 work tree에서) | `docs-check-r2.txt` |
+| `git diff --check origin/agent/P1-001D-2...HEAD` | `diff-check-r2.txt`의 끝 줄(그 파일을 더한 다음 commit에서) | `diff-check-r2.txt` |
+
+`TestStagingIsBounded`의 실패는 P1-001C와 무관하고 시간 부하도 아니다. 시험은 고정 시각 2026-12-20T09:00Z에서 시작해 48시간 뒤(2026-12-22T09:00Z)에 sweep을 기대하지만, `open`은 `lastSweep`을 실제 시계(`time.Now`)로 둔다. 실제 시각이 2026-12-22T08:50Z를 넘은 뒤로는 `sweepEvery`(10분)가 차지 않아 sweep이 일어나지 않는다. 같은 시험이 `origin/main`(`6da7b0a`)의 사본에서도 실패한다(`staging-bounded-clock.txt`, 둘 다 exit 1). 이 branch는 `internal/configrepo`를 바꾸지 않았다(`git diff origin/agent/P1-001D-2...HEAD -- internal/configrepo` 비어 있음). 다른 task의 시험이라 고치지 않았다: 시험에서 `s.lastSweep`도 고정 시각으로 두면 된다.
+
+keyring 경쟁: P1-001D 6차의 시험 순서 변경 뒤 `-count=20`에서 재현되지 않는다. 새 시험의 시간 단언은 `TestAutoBacksOffAcrossTransports` 하나다: log에 적힌 대기(지터 ±20%)를 비교하고 실제 간격은 하한(0.8배)만 본다. 부하에서 늦어지는 쪽으로는 실패하지 않는다.
+
+### 남은 위험과 검증하지 않은 것
+
+- 실제 두 PC, NAT, HTTP/2를 막는 실제 중간 장비, Windows 실행은 그대로 미검증.
+- 빠른 재접속 제한은 auto에서 도는 기존 시험이 지키지만 WSS 시도와 섞인 경우의 전용 시험은 없다(그 경로는 Unavailable을 거치지 않는다).
+- WSS의 HTTP·WebSocket 단계 오류는 계속 고정 문장이다(서버가 보낸 내용을 log에 옮기지 않기 위해).
+- `x/net/http2.Server.ServeConn`의 deprecated 상태(ADR-033 한계 3)는 그대로.
+- 2차 독립 리뷰, CI, 소유자 승인은 아직 없다.
+
+증거 `.txt`는 `git diff --check`를 지나도록 tab을 공백으로 펴고 줄 끝 공백을 지웠다(내용은 같다). 시간 값과 commit은 각 파일의 첫 줄에 있다.

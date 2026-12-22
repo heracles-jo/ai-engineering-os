@@ -1,0 +1,4 @@
+# cmd: docker ps -a --filter label=aeos.owner=p1-001c-2 ; docker ps -a --filter label=aeos.owner=p1-001c-2-mut
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+exit 0

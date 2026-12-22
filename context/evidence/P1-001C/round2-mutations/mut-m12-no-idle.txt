@@ -1,0 +1,21 @@
+# mutation m12-no-idle
+diff --git a/internal/gateway/wss.go b/internal/gateway/wss.go
+index 4771782..b39ba63 100644
+--- a/internal/gateway/wss.go
++++ b/internal/gateway/wss.go
+@@ -65,7 +65,7 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
+                if d := time.Duration(s.wssWriteByte.Load()); d > 0 {
+                        writeByte = d
+                }
+-               h2 := &http2.Server{IdleTimeout: idle, WriteByteTimeout: writeByte}
++               h2 := &http2.Server{IdleTimeout: 0 * idle, WriteByteTimeout: writeByte}
+                h2.ServeConn(conn, &http2.ServeConnOpts{
+                        Context: s.wss, Handler: rpc,
+                        BaseConfig: &http.Server{ErrorLog: log.New(errorLog{s.log}, "", 0)},
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSIdleConnectionEnds (5.02s)
+    wss_limits_test.go:229: timed out waiting for the gateway to end the idle connection
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       18.004s
+FAIL
+exit 1

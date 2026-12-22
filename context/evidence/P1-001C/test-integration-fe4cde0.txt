@@ -1,0 +1,37 @@
+# HEAD fe4cde0; cmd: AEOS_TEST_OWNER=p1-001c-2 GOFLAGS='-count=1 -timeout=20m' make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:58615
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       11.272s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.982s
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 6.285s
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.472s
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        13.159s
+--- FAIL: TestStagingIsBounded (2.67s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    329.277s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.559s
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  252.652s
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       1.203s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    21.598s
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        12.037s
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       12.528s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       9.709s
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      9.655s
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       1.224s
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     1.417s
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        2.510s
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.471s
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.534s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        58.170s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     171.852s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.466s
+?       github.com/heracles-jo/ai-engineering-os/internal/workertransport       [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  1.543s
+FAIL
+make: *** [test-integration] Error 1
+exit 2

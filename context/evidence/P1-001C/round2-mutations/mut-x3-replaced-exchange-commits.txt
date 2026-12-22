@@ -1,0 +1,72 @@
+# mutation x3-replaced-exchange-commits
+diff --git a/internal/enrollment/update.go b/internal/enrollment/update.go
+index adcfdb9..97bab16 100644
+--- a/internal/enrollment/update.go
++++ b/internal/enrollment/update.go
+@@ -92,7 +92,8 @@ type held struct {
+ // newest and opened with this certificate.
+ func (s *Service) onStream(ctx context.Context, p Peer, epoch int64, fn func(h *held) error) error {
+        scope := tenant.Scope{TenantID: p.TenantID, UserID: p.OwnerUserID}
+-       return tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
++       replaced := false
++       err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
+                if err := setAuthHash(ctx, tx, p.Fingerprint[:]); err != nil {
+                        return err
+                }
+@@ -125,13 +126,18 @@ func (s *Service) onStream(ctx context.Context, p Peer, epoch int64, fn func(h *
+                         FOR UPDATE`,
+                        p.TenantID, p.WorkerID, epoch, p.Fingerprint[:]).Scan(&h.seq)
+                if errors.Is(err, pgx.ErrNoRows) {
+-                       return ErrSessionReplaced
++                       replaced = true
++                       err = tx.QueryRow(ctx, `SELECT control_seq FROM worker_sessions WHERE tenant_id = $1 AND worker_id = $2 AND $3::bigint > 0 AND cert_fingerprint = $4 AND disconnected_at IS NULL FOR UPDATE`, p.TenantID, p.WorkerID, epoch, p.Fingerprint[:]).Scan(&h.seq)
+                }
+                if err != nil {
+                        return fmt.Errorf("enrollment: read the session: %w", err)
+                }
+                return fn(h)
+        })
++       if err == nil && replaced {
++               return ErrSessionReplaced
++       }
++       return err
+ }
+
+ // fp is a fingerprint as an audit target writes it.
+# cmd: go test -count=1 -run '^TestUpdatesReplayOverTheStream$' ./internal/controlplane
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:51936
+--- FAIL: TestUpdatesReplayOverTheStream (9.88s)
+    --- FAIL: TestUpdatesReplayOverTheStream/grpc (4.87s)
+        renewal_integration_test.go:747: a refused acknowledgement changed the state: {updates: controlSeq:1 certificates:51a93d243d691a9ac69428e27bd944e10fce98f06569ecb1f21e6cbfcdaf6e5c:-:false,2843d2ea7132acad887ac014a037cec7db5fbacaf96e86cbda729ad113bbb6ce:51a93d243d691a9ac69428e27bd944e10fce98f06569ecb1f21e6cbfcdaf6e5c:false}, was {updates:1 controlSeq:1 certificates:51a93d243d691a9ac69428e27bd944e10fce98f06569ecb1f21e6cbfcdaf6e5c:-:false,2843d2ea7132acad887ac014a037cec7db5fbacaf96e86cbda729ad113bbb6ce:51a93d243d691a9ac69428e27bd944e10fce98f06569ecb1f21e6cbfcdaf6e5c:false}
+    --- FAIL: TestUpdatesReplayOverTheStream/wss (5.01s)
+        renewal_integration_test.go:747: a refused acknowledgement changed the state: {updates: controlSeq:1 certificates:bd9b510ae2266a2da3283d274b7de30543b24d1cc6109023e363b80cf7c2cb38:-:false,ad4ad050422237b61a7bbc98ccb83f352fb40a35531ba1527e98d53fce8a4693:bd9b510ae2266a2da3283d274b7de30543b24d1cc6109023e363b80cf7c2cb38:false}, was {updates:1 controlSeq:1 certificates:bd9b510ae2266a2da3283d274b7de30543b24d1cc6109023e363b80cf7c2cb38:-:false,ad4ad050422237b61a7bbc98ccb83f352fb40a35531ba1527e98d53fce8a4693:bd9b510ae2266a2da3283d274b7de30543b24d1cc6109023e363b80cf7c2cb38:false}
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/controlplane  10.714s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       0.789s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.563s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.456s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.336s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        0.335s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.514s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.321s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       0.300s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    0.712s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        0.499s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       0.707s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       0.374s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      0.422s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       0.277s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     0.713s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        1.616s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.346s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 1.069s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        0.811s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     0.370s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.585s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/workertransport       [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.654s [no tests to run]
+FAIL
+exit 1

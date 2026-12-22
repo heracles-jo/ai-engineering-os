@@ -1,0 +1,8 @@
+# HEAD fe4cde0; cmd: go test -race -count=1 ./internal/gateway/... ./internal/worker/... ./internal/workertransport/... ./cmd/...
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       18.527s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        71.433s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     219.565s
+?       github.com/heracles-jo/ai-engineering-os/internal/workertransport       [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       40.871s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     4.107s
+exit 0

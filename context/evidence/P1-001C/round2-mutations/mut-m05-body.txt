@@ -1,0 +1,21 @@
+# mutation m05-body
+diff --git a/internal/gateway/wss.go b/internal/gateway/wss.go
+index 4771782..75afbd3 100644
+--- a/internal/gateway/wss.go
++++ b/internal/gateway/wss.go
+@@ -32,7 +32,7 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
+                        return
+                }
+                if r.Method != http.MethodGet || r.Proto != "HTTP/1.1" || r.RequestURI != workertransport.Path ||
+-                       len(r.Header.Values("Origin")) != 0 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
++                       len(r.Header.Values("Origin")) != 0 ||
+                        len(r.Header.Values("Sec-WebSocket-Protocol")) != 1 || r.Header.Get("Sec-WebSocket-Protocol") != workertransport.Subprotocol {
+                        http.Error(w, "invalid upgrade", http.StatusBadRequest)
+                        return
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSUpgradeIsExact (0.04s)
+    wss_limits_test.go:340: body: status 101, want 400
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       12.463s
+FAIL
+exit 1
