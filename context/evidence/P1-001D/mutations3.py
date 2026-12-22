@@ -15,6 +15,12 @@ integ는 사본의 scripts/test-integration.sh(일회용 PostgreSQL container,
 - OTHER: 0이 아닌 종료이지만 단언 실패가 아니다(시간 초과, panic 등). 치지 않는다.
 - PATTERN n: 바꿀 글이 한 번이 아니라 n번 있다. 돌리지 않는다.
 - SURVIVED: test가 통과했다.
+
+그때의 설명이다(6차 리뷰 A-L3, 7차에 덧붙임. 동작은 바꾸지 않았다): 이
+script의 판정은 아래 글과 다르다. "--- FAIL"과 출력의 어느 줄에든
+"_test.go:"가 있으면 KILLED로 셌고, 그 줄은 panic의 stack에서 올 수 있다:
+보통의 panic도 KILLED가 될 수 있었다("panic: test timed out"만 OTHER).
+5차부터의 판정은 mutations5.py를 본다.
 """
 import os
 import shutil
