@@ -291,6 +291,9 @@ func TestPreparedRotation(t *testing.T) {
 	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
 		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
 	}
+	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
+		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
+	}
 	rotated, prepared, err := RotateIdentity(dir, testNow.Add(time.Hour))
 	if err != nil || !prepared || rotated.Pin() != next.Pin() {
 		t.Fatalf("rotate: prepared=%v same=%v %v", prepared, rotated != nil && rotated.Pin() == next.Pin(), err)

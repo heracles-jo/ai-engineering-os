@@ -626,7 +626,7 @@ func (s *session) renewed(next *State, der []byte) (bool, error) {
 	}
 	public, ok := cert.PublicKey.(*ecdsa.PublicKey)
 	switch {
-	case !ok || !public.Equal(&key.PublicKey) || keyIDOf(&key.PublicKey) != next.PendingKeyID:
+	case !ok || !public.Equal(&key.PublicKey):
 		return drop("another key")
 	case !sameIdentity(cert, s.cert):
 		return drop("another worker")
