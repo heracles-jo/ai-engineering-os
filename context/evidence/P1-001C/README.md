@@ -252,4 +252,3 @@ Claude N-2와 Codex R4의 HANDOFF 두 문장은 orchestrator가 고친다(지시
 - r3의 새 goroutine 단언만으로 잡히는 변형은 보이지 못했다.
 - 1·2차의 미검증(실제 두 PC, NAT, 실제 중간 장비, Windows 실행)은 그대로.
 - 3차 독립 리뷰, CI, 소유자 승인은 아직이다.
-
