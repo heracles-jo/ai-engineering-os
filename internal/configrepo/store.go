@@ -21,16 +21,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -226,7 +230,7 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 		if ok, err := s.isCommit(ctx, repo, head); err != nil {
 			return Staged{}, err
 		} else if !ok {
-			return Staged{}, fmt.Errorf("configrepo: the head %s is not in the repository", head)
+			return Staged{}, telemetry.WithCode(fmt.Errorf("configrepo: the head %s is not in the repository", head), telemetry.CodeHeadMissing)
 		}
 	}
 	staging := s.stagingDir(k)
@@ -394,7 +398,7 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 		if ok, err := s.isCommit(ctx, repo, commit); err != nil {
 			return Staged{}, err
 		} else if !ok {
-			return Staged{}, fmt.Errorf("configrepo: the revision's commit %s is not in the repository", commit)
+			return Staged{}, telemetry.WithCode(fmt.Errorf("configrepo: the revision's commit %s is not in the repository", commit), telemetry.CodeCommitMissing)
 		}
 		out, err := s.git.run(ctx, repo, nil, "rev-parse", "--verify", "--quiet", commit+"^{tree}")
 		if err != nil {
@@ -512,16 +516,130 @@ const incomingPrefix = "incoming-"
 
 // isCommit reports whether id names a commit object in v: the object
 // itself, not a tag that leads to one.
+//
+// "No" is an answer only when it was found out: git ran, ended well, said
+// the object is missing and complained of nothing, and every pack is there
+// with its index and can be opened by this process. git ends well and
+// answers "missing" for an object whose file it may not open and for one in
+// a pack it found damaged (it says so on its standard error only), and for
+// one in a pack it may not open or whose index is gone (it says nothing).
+// None of these is "no", and a git that failed is not either. They are
+// errors with a cause of their own for the log
+// (telemetry.CodeStoreUnreadable), so that a repository that cannot be
+// read is not taken for one that lost a commit (ADR-024).
 func (s *Store) isCommit(ctx context.Context, v view, id string) (bool, error) {
-	out, err := s.git.run(ctx, v, nil, "cat-file", "-t", id)
+	if !fullObjectID.MatchString(id) {
+		return false, nil
+	}
+	// A scope without a repository holds nothing, and that is known: the
+	// directory above it was read and has no such entry. (A directory that
+	// cannot be looked into is another error, and git fails on it below.)
+	if _, err := os.Lstat(v.gitDir); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	// --batch-check ends well whether the object is there or not, and
+	// says which. The id is a whole object id: nothing in it is read as a
+	// revision or as a second line.
+	out, complained, err := s.git.exec.RunHeeding(ctx, v.of(), strings.NewReader(id+"\n"), "cat-file", "--batch-check=%(objecttype)")
 	var failed *gitError
 	switch {
 	case errors.As(err, &failed):
-		return false, nil
+		return false, telemetry.WithCode(err, telemetry.CodeStoreUnreadable)
 	case err != nil:
 		return false, err
 	}
-	return strings.TrimSpace(string(out)) == "commit", nil
+	switch answer := strings.TrimSpace(string(out)); answer {
+	case "commit":
+		return true, nil
+	case id + " missing":
+		if complained {
+			return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: git found something wrong with the repository", id), telemetry.CodeStoreUnreadable)
+		}
+		if err := readable(v); err != nil {
+			return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: %w", id, err), telemetry.CodeStoreUnreadable)
+		}
+		return false, nil
+	case "tree", "blob", "tag": // another kind of object
+		return false, nil
+	default:
+		// Nothing, or what git does not answer: neither the object nor its
+		// absence (the seventh review's B-L12).
+		return false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: git gave no answer it gives", id), telemetry.CodeStoreUnreadable)
+	}
+}
+
+var fullObjectID = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// openable reports whether the file at path, of the type its directory
+// gives, is a file this process can open. What is not a file (a FIFO, a
+// directory, a link) is not opened: opening a FIFO waits for a writer. It
+// is opened without waiting and asked again, so that what took its place
+// since cannot hold the open either (the seventh review's B-M10).
+func openable(path string, kind fs.FileMode) error {
+	if !kind.IsRegular() {
+		return fmt.Errorf("%s is not a file", filepath.Base(path))
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil {
+		return err
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a file", filepath.Base(path))
+	}
+	return nil
+}
+
+// readable reports whether the packs of v are what git reads them as: each
+// is a pack and its index, both there, and this process can open both. git
+// says nothing of a pack it may not open, of a pack whose index is not
+// there, or of an index whose pack is not, and answers as if the objects in
+// it did not exist. (Of a loose object's file, or a directory, that it may
+// not open git complains, and isCommit heeds that.)
+//
+// git gives a pack its name before it gives the index its: one that is
+// asked while another upload's pack arrives may find the pack alone and
+// answer that the repository cannot be read. The next asking finds both.
+func readable(v view) error {
+	dirs := []string{filepath.Join(v.gitDir, "objects")}
+	if v.quarantine != "" {
+		dirs = append(dirs, v.quarantine)
+	}
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(filepath.Join(dir, "pack"))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		packs, indexes := map[string]bool{}, map[string]bool{}
+		for _, e := range entries {
+			if name, ok := strings.CutSuffix(e.Name(), ".pack"); ok {
+				packs[name] = true
+			} else if name, ok := strings.CutSuffix(e.Name(), ".idx"); ok {
+				indexes[name] = true
+			} else {
+				continue
+			}
+			if err := openable(filepath.Join(dir, "pack", e.Name()), e.Type()); err != nil {
+				return err
+			}
+		}
+		for name := range packs {
+			if !indexes[name] {
+				return fmt.Errorf("the pack %s has no index", name)
+			}
+		}
+		for name := range indexes {
+			if !packs[name] {
+				return fmt.Errorf("the index %s has no pack", name)
+			}
+		}
+	}
+	return nil
 }
 
 // keepWhatTheCommitAdds replaces what the bundle brought with the objects

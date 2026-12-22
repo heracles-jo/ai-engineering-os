@@ -14,6 +14,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -226,7 +227,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	current := func() bool {
 		ok, err := look()
 		if err != nil && ctx.Err() == nil {
-			h.log.Warn("event stream ended", "error", err.Error())
+			h.log.Warn("event stream ended", "errorClass", telemetry.Class(err))
 		}
 		return ok
 	}
@@ -346,7 +347,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			batch, pos, err := h.readEvents(ctx, scope, managers, at.seq)
 			if err != nil {
 				if ctx.Err() == nil {
-					h.log.Warn("event stream ended", "error", err.Error())
+					h.log.Warn("event stream ended", "errorClass", telemetry.Class(err))
 				}
 				return
 			}
@@ -374,7 +375,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			for _, e := range batch {
 				body, err := e.Envelope()
 				if err != nil {
-					h.log.Error("event stream ended", "error", err.Error())
+					h.log.Error("event stream ended", "errorClass", telemetry.Class(err))
 					return
 				}
 				at.seq = e.Seq

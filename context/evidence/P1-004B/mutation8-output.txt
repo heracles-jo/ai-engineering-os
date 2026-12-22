@@ -1,0 +1,422 @@
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	8.127s
+
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestNoLogCallCarriesAnError|TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText|TestAuditFailureIsAWordOfAFixedSet|TestServeWithoutTheStoreStartsWithAnOldGit' ./internal/telemetry/ ./internal/controlplane/ ./internal/configrepo/ ./cmd/controlplane/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.830s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.636s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.433s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	4.099s
+
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.588s
+
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksReenrollmentIsACommandThatRuns' ./cmd/worker/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	1.253s
+
+=== baseline: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	22.940s
+
+=== M10-open-as-before: openable opens with os.Open and does not look at the type first
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAPackEntryThatIsNotAFileIsNotOpened TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+--- FAIL: TestAPackEntryThatIsNotAFileIsNotOpened (90.05s)
+    seventh_review_unix_test.go:114: a FIFO: 5 of 5 Pack calls did not end
+--- FAIL: TestOpenableDoesNotWaitOnWhatTookAFilesPlace (30.01s)
+    seventh_review_unix_test.go:137: the open waited on a FIFO
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	125.224s
+FAIL
+
+=== M10-no-type-from-the-listing: the type the listing gives is not looked at
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAPackEntryThatIsNotAFileIsNotOpened
+--- FAIL: TestAPackEntryThatIsNotAFileIsNotOpened (0.49s)
+    seventh_review_unix_test.go:114: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:114: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:114: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:114: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:114: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:116: a link to a pack git reads: Pack: configrepo: no such commit is waiting to be published (the log would say "internal", want "store.unreadable")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.224s
+FAIL
+
+=== M10-no-nonblock: the open waits (no O_NONBLOCK)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+--- FAIL: TestOpenableDoesNotWaitOnWhatTookAFilesPlace (30.02s)
+    seventh_review_unix_test.go:137: the open waited on a FIFO
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	35.989s
+FAIL
+
+=== M10-no-fstat: what was opened is not looked at again
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+--- FAIL: TestOpenableDoesNotWaitOnWhatTookAFilesPlace (0.00s)
+    seventh_review_unix_test.go:133: a FIFO was taken for a file
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.419s
+FAIL
+
+=== L12-default-as-before: an answer git does not give is taken as another kind of object
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAnAnswerGitDoesNotGiveIsNotAMissingCommit
+--- FAIL: TestAnAnswerGitDoesNotGiveIsNotAMissingCommit (2.27s)
+    seventh_review_unix_test.go:190: git answers "\n": false, <nil> (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:190: git answers "commit\ncommit\n": false, <nil> (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:190: git answers "something else\n": false, <nil> (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:190: git answers "0000000000000000000000000000000000000001 ambiguous\n": false, <nil> (the log would say "internal", want "store.unreadable")
+    seventh_review_unix_test.go:190: git answers "": false, <nil> (the log would say "internal", want "store.unreadable")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.215s
+FAIL
+
+=== L12-tag-unreadable: a tag is not among the kinds of object
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAnAnswerGitDoesNotGiveIsNotAMissingCommit TestIsCommit
+--- FAIL: TestIsCommit (0.29s)
+    hardening_test.go:282: a tag of a commit: false, configrepo: whether the repository holds 4d32466b01b5a7f5a7a67d4cd1791dc0c4428b2a cannot be told: git gave no answer it gives; want false
+--- FAIL: TestAnAnswerGitDoesNotGiveIsNotAMissingCommit (2.21s)
+    seventh_review_unix_test.go:190: git answers "tag\n": false, configrepo: whether the repository holds 0000000000000000000000000000000000000001 cannot be told: git gave no answer it gives (the log would say "store.unreadable", want "")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.590s
+FAIL
+
+=== L18-start-as-before: a scan out of time before it started is scan.failed
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (1.53s)
+    scan_test.go:400: out of time before it started: the log would say "scan.failed", want "scan.timeout"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.679s
+FAIL
+
+=== L18-cancel-as-timeout: a scan cancelled before it started is scan.timeout
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (1.21s)
+    scan_test.go:400: cancelled before it started: the log would say "scan.timeout", want "scan.failed"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.165s
+FAIL
+
+=== M9-timeout-not-classified: a scan stopped by the clock while it ran is scan.failed
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (1.39s)
+    scan_test.go:373: stopped by context deadline exceeded: configrepo: the secret scan could not be completed: gitleaks did not finish (context deadline exceeded) (the log would say "scan.failed", want "scan.timeout")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	6.204s
+FAIL
+
+=== M9-cancel-as-timeout: a scan cancelled while it ran is scan.timeout
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (1.33s)
+    scan_test.go:373: stopped by context canceled: configrepo: the secret scan could not be completed: gitleaks did not finish (context canceled) (the log would say "scan.timeout", want "scan.failed")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.743s
+FAIL
+
+=== M9-cause-from-the-exit: the error says how gitleaks ended rather than why it was stopped
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (1.21s)
+    scan_test.go:373: stopped by context deadline exceeded: configrepo: the secret scan could not be completed: gitleaks did not finish (signal: killed) (the log would say "scan.timeout", want "scan.timeout")
+    scan_test.go:373: stopped by context canceled: configrepo: the secret scan could not be completed: gitleaks did not finish (signal: killed) (the log would say "scan.failed", want "scan.failed")
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.153s
+FAIL
+
+=== M9-test-fixture-without-sleep: (test) the fixture directory has no sleep, as at 2001ded
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
+exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
+--- FAIL: TestAScanThatFailsHasACauseForTheLog (2.26s)
+    scan_test.go:370: stopped by context deadline exceeded: the fixture did not run (stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestAScanThatFailsHasACauseForTheLog320512325/005/gitleaks.started: no such file or directory)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	8.448s
+FAIL
+
+=== R51-old-key-removed-before-the-record: the old key and certificate go before worker.json names the new enrollment
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestAReplacementThatCannotBeRecordedKeepsTheOldKey
+--- FAIL: TestAReplacementThatCannotBeRecordedKeepsTheOldKey (0.07s)
+    seventh_review_test.go:63: file: the old key is as it was: false, its certificate: false
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	22.759s
+FAIL
+
+=== L21-unreadable-record-taken: a record that cannot be read does not stop an enrollment without --replace
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+--- FAIL: TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead (0.08s)
+    seventh_review_test.go:122: file, not JSON: Enroll without --replace: <nil>; want why the record cannot be read
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	23.370s
+FAIL
+
+=== L16-decode-ignored: the record is read and not decoded
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+--- FAIL: TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead (0.05s)
+    seventh_review_test.go:122: file, not JSON: Enroll without --replace: worker: this directory already holds an enrollment; want why the record cannot be read
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	23.126s
+FAIL
+
+=== L16-no-start-anchor: an id may follow other text
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+--- FAIL: TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead (0.08s)
+    seventh_review_test.go:122: file, an id after a prefix: Enroll without --replace: worker: this directory already holds an enrollment; want why the record cannot be read
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	25.023s
+FAIL
+
+=== L16-new-storage-for-the-old-key: the old key is removed from the storage of the new one
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestAReplacementIntoAnotherStorageRemovesTheOldKeyWhereItIs
+--- FAIL: TestAReplacementIntoAnotherStorageRemovesTheOldKeyWhereItIs (0.09s)
+    seventh_review_test.go:161: file to os: the old key is still there: true, its certificate: false
+    seventh_review_test.go:161: os to file: the old key is still there: true, its certificate: false
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	23.500s
+FAIL
+
+=== L16-same-key-unguarded: the old key is removed even when it is the new one
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 0  SURVIVED  -
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	25.899s
+
+=== L17-no-this: only "the gateway speaks" is read
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/a_gateway_without_this_service TestRunTellsRefusalsFromFaults/a_message_found_malformed TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken
+--- FAIL: TestRunTellsRefusalsFromFaults (0.84s)
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_gateway_without_this_service (0.05s)
+        worker_test.go:920: the error does not say what the gateway speaks: worker: this build cannot talk to the Control Plane
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken (0.05s)
+        worker_test.go:920: the error does not say what the gateway speaks: worker: this build cannot talk to the Control Plane
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_message_found_malformed (0.04s)
+        worker_test.go:920: the error does not say what the gateway speaks: worker: this build cannot talk to the Control Plane
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	23.302s
+FAIL
+
+=== L17-no-end-anchor: the version need not end the sentence
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestAVersionThatIsNotOneIsNotRepeated
+--- FAIL: TestAVersionThatIsNotOneIsNotRepeated (0.17s)
+    seventh_review_test.go:178: "this gateway speaks 1.2.3.4": Run: worker: this build cannot talk to the Control Plane: the gateway speaks 1.2.3, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 2x": Run: worker: this build cannot talk to the Control Plane: the gateway speaks 2, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 123456": Run: worker: this build cannot talk to the Control Plane: the gateway speaks 12345, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 2 private-fixture": Run: worker: this build cannot talk to the Control Plane: the gateway speaks 2, want worker: this build cannot talk to the Control Plane and nothing more
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	22.750s
+FAIL
+
+=== L17-reason-in-the-incompatible-line: the log line of an incompatibility has the gateway's text
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/a_gateway_without_this_service TestRunTellsRefusalsFromFaults/a_message_found_malformed TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken
+--- FAIL: TestRunTellsRefusalsFromFaults (0.70s)
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_message_found_malformed (0.04s)
+        worker_test.go:923: the error (worker: this build cannot talk to the Control Plane: the gateway speaks 1) or the log repeats the gateway's text, or the log lacks the code:
+            {"time":"2026-12-22T05:48:15.85521+09:00","level":"ERROR","msg":"incompatible with the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:64064","code":"InvalidArgument","reason":"private-fixture: the protocol version is not supported; this gateway speaks 1"}
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_protocol_version_not_spoken (0.06s)
+        worker_test.go:923: the error (worker: this build cannot talk to the Control Plane: the gateway speaks 1) or the log repeats the gateway's text, or the log lacks the code:
+            {"time":"2026-12-22T05:48:16.086341+09:00","level":"ERROR","msg":"incompatible with the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:64079","code":"FailedPrecondition","reason":"private-fixture: the protocol version is not supported; this gateway speaks 1"}
+    --- FAIL: TestRunTellsRefusalsFromFaults/a_gateway_without_this_service (0.03s)
+        worker_test.go:923: the error (worker: this build cannot talk to the Control Plane: the gateway speaks 1) or the log repeats the gateway's text, or the log lacks the code:
+            {"time":"2026-12-22T05:48:16.120831+09:00","level":"ERROR","msg":"incompatible with the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:64082","code":"Unimplemented","reason":"private-fixture: the protocol version is not supported; this gateway speaks 1"}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	22.838s
+FAIL
+
+=== L17-reason-in-the-refused-line: the log line of a refusal has the gateway's text
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestRunTellsRefusalsFromFaults TestRunTellsRefusalsFromFaults/no_client_certificate_accepted TestRunTellsRefusalsFromFaults/the_scope_of_another_worker
+--- FAIL: TestRunTellsRefusalsFromFaults (0.80s)
+    --- FAIL: TestRunTellsRefusalsFromFaults/no_client_certificate_accepted (0.07s)
+        worker_test.go:923: the error (worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again) or the log repeats the gateway's text, or the log lacks the code:
+            {"time":"2026-12-22T05:48:46.563977+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:65024","code":"Unauthenticated","reason":"private-fixture: the protocol version is not supported; this gateway speaks 1"}
+    --- FAIL: TestRunTellsRefusalsFromFaults/the_scope_of_another_worker (0.05s)
+        worker_test.go:923: the error (worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again) or the log repeats the gateway's text, or the log lacks the code:
+            {"time":"2026-12-22T05:48:46.614822+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:65029","code":"PermissionDenied","reason":"private-fixture: the protocol version is not supported; this gateway speaks 1"}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	23.566s
+FAIL
+
+=== L17-text-in-the-fallback: an incompatibility without a version carries the gateway's text
+command: mise exec -- go test -count=1 -p 1 -timeout 30m ./internal/worker/
+exit 1  KILLED  TestAVersionThatIsNotOneIsNotRepeated
+--- FAIL: TestAVersionThatIsNotOneIsNotRepeated (0.22s)
+    seventh_review_test.go:178: "this gateway speaks 1.2.3.4": Run: worker: this build cannot talk to the Control Plane: this gateway speaks 1.2.3.4, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 2x": Run: worker: this build cannot talk to the Control Plane: this gateway speaks 2x, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 123456": Run: worker: this build cannot talk to the Control Plane: this gateway speaks 123456, want worker: this build cannot talk to the Control Plane and nothing more
+    seventh_review_test.go:178: "this gateway speaks 2 private-fixture": Run: worker: this build cannot talk to the Control Plane: this gateway speaks 2 private-fixture, want worker: this build cannot talk to the Control Plane and nothing more
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	21.566s
+FAIL
+
+=== AL1-no-server: the runbook's command has no --server
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksReenrollmentIsACommandThatRuns' ./cmd/worker/
+exit 1  KILLED  TestTheRunbooksReenrollmentIsACommandThatRuns
+--- FAIL: TestTheRunbooksReenrollmentIsACommandThatRuns (0.00s)
+    runbook_test.go:49: [enroll --replace --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestTheRunbooksReenrollmentIsACommandThatRuns3931805661/001/state]: --server is required, want it to fail only on the server
+        Error: --server is required
+    runbook_test.go:58: [enroll --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestTheRunbooksReenrollmentIsACommandThatRuns3931805661/001/state]: --server is required, want the record to stop it
+        Error: --server is required
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.763s
+FAIL
+
+=== AL1-as-before: the runbook's command is the bare one of 2001ded
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksReenrollmentIsACommandThatRuns' ./cmd/worker/
+exit 1  KILLED  TestTheRunbooksReenrollmentIsACommandThatRuns
+--- FAIL: TestTheRunbooksReenrollmentIsACommandThatRuns (0.00s)
+    runbook_test.go:31: the runbook gives no command for a worker.json it cannot load:
+        - **Worker의 state directory**(기본은 사용자 설정 directory의 `aeos-worker`): `worker.json`, `<key id>.crt`, 파일 보관이면 `<key id>.key`. 모두 0600. key 파일이나 keychain 항목을 잃으면 다시 등록한다. backup은 key의 사본이다. `worker.json`이 틀려서 Worker가 시작하지 않으면(`holds a tenant or a worker id that is not an id` 등) `aeos-worker enroll --replace`로 다시 등록한다(code는 표준 입력이나 `AEOS_ENROLLMENT_CODE`로 준다. `--server-fingerprint`는 Control Plane이 code와 함께 fingerprint를 보였을 때만, `--state-dir`는 기본 directory가 아닐 때만 붙인다): `worker.json`의 `keyStorage`와 `keyId`가 꼴에 맞으면 새 등록으로 넘어간 뒤 옛 key와 옛 인증서를 지운다. `worker.json`을 읽을 수 없거나 그 둘이 꼴에 맞지 않으면 옛 것이 남는다: 등록 뒤 directory에 `worker.json`의 `keyId`가 아닌 `<key id>.crt`·`<key id>.key`가 있으면 지우고, OS keychain에는 service `aeos-worker`의 옛 항목이 남는다(ADR-024 한계 17). 어느 경우든 목록의 옛 Worker는 폐기한다.
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.709s
+FAIL
+
+=== AL4-down-to-status: the rollback step runs goose status
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:76: the runbook's item on undoing 00011 does not say (4) `goose down`을 한 번 친다.
+    runbook_test.go:87: the runbook's item on undoing 00011 has goose status
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.742s
+FAIL
+
+=== AL4-version-10: the version looked at first is 10
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:76: the runbook's item on undoing 00011 does not say (3) `goose version`으로 지금 version이 11인지 본다. 11이 아니면 멈춘다.
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.885s
+FAIL
+
+=== AL4-down-before-the-version: goose down comes before the version is looked at
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:80: the runbook's item on undoing 00011 says (4) `goose down`을 한 번 친다. too early
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.736s
+FAIL
+
+=== AL4-binary-after-down: the binary goes back after goose down
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:76: the runbook's item on undoing 00011 does not say (1) **서버 binary를 이전 것으로 되돌린다**
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.758s
+FAIL
+
+=== AL4-no-tree: the item does not say which tree goose runs in
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:76: the runbook's item on undoing 00011 does not say (2) **00011 파일이 들어 있는 tree에서** 친다
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.740s
+FAIL
+
+=== AL4-url-after-a-period: the item has a URL after a period
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/
+exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+--- FAIL: TestTheRunbookSaysWhatUndoing00011Takes (0.00s)
+    runbook_test.go:91: the runbook's item on undoing 00011 has a URL in it
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.734s
+FAIL
+
+=== D35-auth-error-text: the revision_unverified line carries the error text again
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestNoLogCallCarriesAnError|TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText|TestAuditFailureIsAWordOfAFixedSet|TestServeWithoutTheStoreStartsWithAnOldGit' ./internal/telemetry/ ./internal/controlplane/ ./internal/configrepo/ ./cmd/controlplane/
+exit 1  KILLED  TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText TestNoLogCallCarriesAnError
+--- FAIL: TestNoLogCallCarriesAnError (1.61s)
+    logcalls_test.go:273: <scratch>/mut9/work/D35-auth-error-text/internal/controlplane/auth.go:338:3: a log call carries an error or its text; say telemetry.Class(err) (ADR-024)
+    logcalls_test.go:283: 22 packages, 71 log calls read
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	2.228s
+--- FAIL: TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText (0.00s)
+    unverified_log_test.go:37: signature: the log repeats the error:
+        {"time":"2026-12-22T05:50:00.523863+09:00","level":"ERROR","msg":"request failed","traceId":"1c402ccb1039d9328ca3a04cda2ff410","errorClass":"internal","code":"revision_unverified","error":"configrepo: the revision does not verify: signature"}
+        {"time":"2026-12-22T05:50:00.524085+09:00","level":"INFO","msg":"request","traceId":"1c402ccb1039d9328ca3a04cda2ff410","method":"GET","route":"/v1/config/revisions/{id}/files","status":503,"durationMs":0}
+    unverified_log_test.go:37: manifest_hash: the log repeats the error:
+        {"time":"2026-12-22T05:50:00.524145+09:00","level":"ERROR","msg":"request failed","traceId":"5963affdeb5f01e6985aea8f16cfc6ff","errorClass":"internal","code":"revision_unverified","error":"configrepo: the revision does not verify: manifest_hash"}
+        {"time":"2026-12-22T05:50:00.524149+09:00","level":"INFO","msg":"request","traceId":"5963affdeb5f01e6985aea8f16cfc6ff","method":"GET","route":"/v1/config/revisions/{id}/files","status":503,"durationMs":0}
+    unverified_log_test.go:37: private-fixture: the log repeats the error:
+        {"time":"2026-12-22T05:50:00.524167+09:00","level":"ERROR","msg":"request failed","traceId":"514acae34b59bcfee145fe08c6f469fd","errorClass":"internal","code":"revision_unverified","error":"configrepo: the revision does not verify: private-fixture"}
+        {"time":"2026-12-22T05:50:00.52417+09:00","level":"INFO","msg":"request","traceId":"514acae34b59bcfee145fe08c6f469fd","method":"GET","route":"/v1/config/revisions/{id}/files","status":503,"durationMs":0}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.611s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	1.026s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	4.183s
+FAIL
+
+=== D35-git-warning-text: the git version warning carries the error text again
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestNoLogCallCarriesAnError|TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText|TestAuditFailureIsAWordOfAFixedSet|TestServeWithoutTheStoreStartsWithAnOldGit' ./internal/telemetry/ ./internal/controlplane/ ./internal/configrepo/ ./cmd/controlplane/
+exit 1  KILLED  TestNoLogCallCarriesAnError TestServeWithoutTheStoreStartsWithAnOldGit
+--- FAIL: TestNoLogCallCarriesAnError (1.65s)
+    logcalls_test.go:273: <scratch>/mut9/work/D35-git-warning-text/cmd/controlplane/main.go:473:4: a log call carries an error or its text; say telemetry.Class(err) (ADR-024)
+    logcalls_test.go:283: 22 packages, 71 log calls read
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	2.219s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.592s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.549s
+--- FAIL: TestServeWithoutTheStoreStartsWithAnOldGit (3.00s)
+    main_test.go:553: an old git: the warning has a field "error": configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/001/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+    main_test.go:553: an old git: the warning repeats the refusal's text ("is git 2.34.1"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/001/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:17.707978+09:00"}
+    main_test.go:553: an old git: the warning repeats the refusal's text ("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/001/git"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/001/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:17.707978+09:00"}
+    main_test.go:565: old and writes beside: the warning has a field "error": configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/003/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+    main_test.go:565: old and writes beside: the warning repeats the refusal's text ("is git 2.34.1"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/003/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:18.197842+09:00"}
+    main_test.go:565: old and writes beside: the warning repeats the refusal's text ("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/003/git"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/003/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:18.197842+09:00"}
+    main_test.go:565: writes and fails: the warning has a field "error": configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/005/git" failed when asked for its version; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+    main_test.go:565: writes and fails: the warning repeats the refusal's text ("failed when asked for its version"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/005/git\" failed when asked for its version; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:18.714452+09:00"}
+    main_test.go:565: writes and fails: the warning repeats the refusal's text ("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/005/git"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/005/git\" failed when asked for its version; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:18.714452+09:00"}
+    main_test.go:565: writes no version: the warning has a field "error": configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/007/git" said no version that can be read; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+    main_test.go:565: writes no version: the warning repeats the refusal's text ("said no version that can be read"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/007/git\" said no version that can be read; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:19.193523+09:00"}
+    main_test.go:565: writes no version: the warning repeats the refusal's text ("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/007/git"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/007/git\" said no version that can be read; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:19.193523+09:00"}
+    main_test.go:576: the flag given empty: the warning has a field "error": configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/009/git" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does
+    main_test.go:576: the flag given empty: the warning repeats the refusal's text ("is git 2.34.1"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/009/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:19.67482+09:00"}
+    main_test.go:576: the flag given empty: the warning repeats the refusal's text ("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/009/git"): {"code":"config_store.git_unusable","error":"configrepo: git is too old or its version cannot be read: git 2.38.0 or newer is required, and \"/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestServeWithoutTheStoreStartsWithAnOldGit3466821410/009/git\" is git 2.34.1; the store relies on git to refuse a file mode that is not canonical, and not every older git does","errorClass":"internal","level":"WARN","msg":"the configuration store is off, and would not start with the git of this host","required":"2.38.0","time":"2026-12-22T05:50:19.67482+09:00"}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.740s
+FAIL
+
+=== D35-auditFailure-text: auditFailure answers with the error text
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestNoLogCallCarriesAnError|TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText|TestAuditFailureIsAWordOfAFixedSet|TestServeWithoutTheStoreStartsWithAnOldGit' ./internal/telemetry/ ./internal/controlplane/ ./internal/configrepo/ ./cmd/controlplane/
+exit 1  KILLED  TestAuditFailureIsAWordOfAFixedSet
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.796s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.585s
+--- FAIL: TestAuditFailureIsAWordOfAFixedSet (0.00s)
+    audit_failure_test.go:33: auditFailure(: private-fixture (SQLSTATE 4000private-fixture)) = "other: : private-fixture (SQLSTATE 4000private-fixture)", want "other"
+    audit_failure_test.go:33: auditFailure(: private-fixture (SQLSTATE 4000a)) = "other: : private-fixture (SQLSTATE 4000a)", want "other"
+    audit_failure_test.go:33: auditFailure(private-fixture) = "other: private-fixture", want "other"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.548s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	4.369s
+FAIL
+
+=== D35-auditFailure-any-sqlstate: auditFailure takes any SQLSTATE as one
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestNoLogCallCarriesAnError|TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText|TestAuditFailureIsAWordOfAFixedSet|TestServeWithoutTheStoreStartsWithAnOldGit' ./internal/telemetry/ ./internal/controlplane/ ./internal/configrepo/ ./cmd/controlplane/
+exit 1  KILLED  TestAuditFailureIsAWordOfAFixedSet
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	2.005s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	0.585s
+--- FAIL: TestAuditFailureIsAWordOfAFixedSet (0.00s)
+    audit_failure_test.go:33: auditFailure(: private-fixture (SQLSTATE 4000private-fixture)) = "sqlstate_4000private-fixture", want "other"
+    audit_failure_test.go:33: auditFailure(: private-fixture (SQLSTATE 4000a)) = "sqlstate_4000a", want "other"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.780s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.794s
+FAIL

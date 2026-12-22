@@ -1,0 +1,5 @@
+# mutation6: one line a mutation (name, exit status of its command, verdict, failed tests). Source: git archive 6bec2ba.
+# The command's baseline (no mutation) exited 0: mutation6-output.txt. The tool's own exit status: 0.
+L32-runbook-as-before                         exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+L32-url-on-the-command-line                   exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes
+L32-another-goose                             exit 1  KILLED  TestTheRunbookSaysWhatUndoing00011Takes

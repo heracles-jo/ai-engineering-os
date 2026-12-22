@@ -1,0 +1,202 @@
+# mutate5.py
+# -*- coding: utf-8 -*-
+# Mutation runner for the fourth round of P1-004B review fixes.
+# usage: python3 -X utf8 mutate5.py <source tree> <work dir> <output file> [names...]
+# Each mutation copies the source tree afresh, applies its replacements
+# (each must match exactly once), runs its command, and records the exit
+# status, the verdict (KILLED when the command fails, SURVIVED when it
+# passes) and the names of the failed tests. A baseline runs each command
+# once without a mutation first; a baseline that fails stops the run.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+src, work, out = sys.argv[1], sys.argv[2], sys.argv[3]
+only = set(sys.argv[4:])
+
+GO = 'mise exec -- go test -count=1 -p 1 -timeout 30m '
+T_WORKER = GO + "-run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/"
+T_NAMES = GO + "-run 'TestTheRunbookNamesEveryClass' ./internal/telemetry/"
+T_TABLE = GO + "-run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/"
+T_REPO = GO + "-tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/"
+T_SYNC = GO + "-tags integration -run 'TestAFailureIs|TestAFetchThatFailsIsTriedAgain|TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays' ./internal/worker/configsync/"
+
+RB = 'docs/runbooks/RECOVERY.md'
+SPEC = 'internal/configspec/spectest/runbook.go'
+ENROLL = 'internal/worker/enroll.go'
+STATE = 'internal/worker/state.go'
+SYNC = 'internal/worker/configsync/sync.go'
+CLASS = 'internal/telemetry/class_test.go'
+
+MAKE_OLD = '--initial-branch=main --object-format=sha1 repos'
+MAKE_NEW = '--initial-branch=main repos'
+NET_ROW = '| `net` |'
+
+mutations = [
+    # M-8
+    ('M8-second-reading-as-before', 'the key to remove is read again after the enrollment, as at 31f43ec', T_WORKER, [
+        (ENROLL, 'oldStorage, oldKeyID := replacedKey(record, o.Replace)',
+         'again, _ := readRecord(o.StateDir)\n\toldStorage, oldKeyID := replacedKey(again, true)'),
+    ]),
+    ('M8-second-reading-with-replace-only', 'read again, but only with --replace', T_WORKER, [
+        (ENROLL, 'oldStorage, oldKeyID := replacedKey(record, o.Replace)',
+         'again, _ := readRecord(o.StateDir)\n\toldStorage, oldKeyID := replacedKey(again, o.Replace)'),
+    ]),
+    ('M8-no-replace-gate', 'replacedKey ignores whether --replace was given', T_WORKER, [
+        (STATE, '\tif !replace {\n\t\treturn "", ""\n\t}\n', ''),
+    ]),
+    # L-18
+    ('L18-refused-key-kept', 'a refused enrollment leaves the key it made', T_WORKER, [
+        (ENROLL, '\tif err != nil {\n\t\t_ = store.Delete(keyID)\n\t\treturn State{}, err\n\t}\n\n\tstate := State{',
+         '\tif err != nil {\n\t\treturn State{}, err\n\t}\n\n\tstate := State{'),
+    ]),
+    ('L18-refused-keychain-key-kept', 'a refused enrollment leaves the key it made in the keychain (and removes it from a file)', T_WORKER, [
+        (ENROLL, '\tif err != nil {\n\t\t_ = store.Delete(keyID)\n\t\treturn State{}, err\n\t}\n\n\tstate := State{',
+         '\tif err != nil {\n\t\tif store.Kind() != StorageOS {\n\t\t\t_ = store.Delete(keyID)\n\t\t}\n\t\treturn State{}, err\n\t}\n\n\tstate := State{'),
+    ]),
+    # L-16
+    ('L16-no-object-format', 'the command to make a repository names no hash (runbook and test alike)', T_REPO, [
+        (SPEC, MAKE_OLD, MAKE_NEW), (RB, MAKE_OLD, MAKE_NEW),
+    ]),
+    ('L16-not-in-the-clean-shell', 'the test types the commands in the shell it was given, not the runbook\'s', T_REPO, [
+        (SPEC, '\t\tif clean {\n\t\t\tline = RunbookCleanShell + " -c " + quoted(line)\n\t\t}\n', ''),
+    ]),
+    ('L16-runbook-without-the-shell', 'the runbook does not name the clean shell', T_REPO, [
+        (RB, '`env -i PATH="$PATH" /bin/sh`로 연 shell', '환경을 물려받지 않은 shell'),
+    ]),
+    # L-15, Q-1
+    ('L15-index-copied-not-moved', 'the index of a lost pack is copied out, not moved (runbook and test alike)', T_REPO, [
+        (SPEC, 'RunbookSetAside   = "mv ', 'RunbookSetAside   = "cp '),
+        (RB, '`mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/`', '`cp repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/`'),
+    ]),
+    ('Q1-index-not-made-again', 'the command to make an index again does nothing (runbook and test alike)', T_REPO, [
+        (SPEC, 'RunbookIndexAgain = "git -C repos/<tenant>/<scope>.git index-pack objects/pack/pack-<hash>.pack"',
+         'RunbookIndexAgain = "git -C repos/<tenant>/<scope>.git verify-pack objects/pack/pack-<hash>.pack"'),
+        (RB, '`git -C repos/<tenant>/<scope>.git index-pack objects/pack/pack-<hash>.pack`', '`git -C repos/<tenant>/<scope>.git verify-pack objects/pack/pack-<hash>.pack`'),
+    ]),
+    ('L15-runbook-without-set-aside', 'the runbook does not give the command to move the index out', T_REPO, [
+        (RB, '`mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/`', 'index를 옮긴다'),
+    ]),
+    # L-17: rows the table reader passed over at 31f43ec, put into the real runbook
+    ('L17-row-without-a-bar-before-it', 'the runbook\'s table has the row "fs.gone | example | example |"', T_TABLE, [
+        (RB, NET_ROW, 'fs.gone | example | example |\n' + NET_ROW),
+    ]),
+    ('L17-row-whose-first-cell-is-a-dash', 'the runbook\'s table has the row "| - | example | example |"', T_TABLE, [
+        (RB, NET_ROW, '| - | example | example |\n' + NET_ROW),
+    ]),
+    ('L17-row-whose-first-cell-is-a-colon', 'the runbook\'s table has the row "| : | example | example |"', T_TABLE, [
+        (RB, NET_ROW, '| : | example | example |\n' + NET_ROW),
+    ]),
+    # Q-2: the reviewer's B6
+    ('Q2-forgotten-only-after-a-report-is-sent', 'the failure is forgotten only once a report was sent', T_SYNC, [
+        (SYNC, '\tif !report.Failed {\n\t\t// The failure is over: the same one, should it come back, is\n\t\t// logged again.\n\t\tdelete(s.logged, sc.ID)\n\t}\n', ''),
+        (SYNC, '\ts.sent[sc.ID] = report\n\treturn nil\n}', '\ts.sent[sc.ID] = report\n\tif !report.Failed {\n\t\tdelete(s.logged, sc.ID)\n\t}\n\treturn nil\n}'),
+    ]),
+]
+
+# The table reader as it was at 31f43ec, with each of the three rows above.
+OLD_READER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tablerows-31f43ec.go.txt'), encoding='utf-8').read()
+
+
+def new_reader(tree):
+    text = open(os.path.join(tree, CLASS), encoding='utf-8').read()
+    start = text.index('// tableCells returns')
+    end = text.index('// A line of the table is read however it is written')
+    return text[start:end]
+
+
+def copy(dst):
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=True)
+
+
+def apply(tree, edits):
+    for path, old, new in edits:
+        p = os.path.join(tree, path)
+        if old == '<reader>':
+            old = new_reader(tree)
+        text = open(p, encoding='utf-8').read()
+        n = text.count(old)
+        if n != 1:
+            raise SystemExit('%s: the text to replace is there %d times: %r' % (path, n, old[:80]))
+        open(p, 'w', encoding='utf-8').write(text.replace(old, new))
+
+
+for row_name, row in [('without-a-bar-before-it', 'fs.gone | example | example |'),
+                      ('whose-first-cell-is-a-dash', '| - | example | example |'),
+                      ('whose-first-cell-is-a-colon', '| : | example | example |')]:
+    mutations.append(('L17-reader-as-before-and-row-' + row_name,
+                      'REPRODUCTION (expected to survive): the table reader as at 31f43ec, and the row "%s" in the runbook' % row, T_NAMES, [
+                          (CLASS, '<reader>', OLD_READER),
+                          (RB, NET_ROW, row + '\n' + NET_ROW),
+                      ]))
+mutations.append(('L17-reader-as-before', 'the table reader as at 31f43ec, the runbook as it is', T_TABLE, [
+    (CLASS, '<reader>', OLD_READER),
+]))
+
+
+def run(tree, command):
+    p = subprocess.run(command, shell=True, cwd=tree, capture_output=True, text=True)
+    output = p.stdout + p.stderr
+    failed = sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', output, re.M)))
+    return p.returncode, failed, output
+
+
+with open(out, 'w', encoding='utf-8') as log:
+    for command in sorted({m[2] for m in mutations if not only or m[0] in only}):
+        tree = os.path.join(work, 'baseline')
+        copy(tree)
+        code, failed, output = run(tree, command)
+        log.write('baseline\ncommand: %s\nexit: %d\n%s\n\n' % (command, code, output.strip()))
+        log.flush()
+        if code != 0:
+            raise SystemExit('the baseline failed: ' + command)
+    for name, what, command, edits in mutations:
+        if only and name not in only:
+            continue
+        tree = os.path.join(work, 'mutant')
+        copy(tree)
+        apply(tree, edits)
+        code, failed, output = run(tree, command)
+        verdict = 'KILLED' if code != 0 else 'SURVIVED'
+        log.write('mutation: %s\nwhat: %s\ncommand: %s\nexit: %d\nverdict: %s\nfailed: %s\n%s\n\n' % (
+            name, what, command, code, verdict, ' '.join(failed) or '-', output.strip()))
+        log.flush()
+        print('%-50s exit %d  %s  %s' % (name, code, verdict, ' '.join(failed) or '-'), flush=True)
+
+# tablerows-31f43ec.go.txt (the table reader at 31f43ec, put back by the L17-reader-as-before mutations)
+// tableRows returns the first cell of every row of the one table in the
+// section: every line of the section that begins with "|", but for the
+// table's head (`errorClass`) and the rule under it. A row is not passed
+// over for the way it is written: its first cell is a class written as
+// code and nothing else, or reading the table fails.
+func tableRows(section string) (map[string]bool, error) {
+	rows, heads := map[string]bool{}, 0
+	for _, line := range strings.Split(section, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		first, _, _ := strings.Cut(line[1:], "|")
+		first = strings.TrimSpace(first)
+		switch class := strings.Trim(first, "`"); {
+		case first == "`errorClass`":
+			heads++
+		case first != "" && strings.Trim(first, "-:") == "":
+			// the rule between the head and the rows
+		case first != "`"+class+"`" || class == "" || strings.ContainsAny(class, "` "):
+			return nil, fmt.Errorf("the runbook's table has a row whose first cell is not one class written as code: %s", line)
+		case rows[class]:
+			return nil, fmt.Errorf("the runbook's table has two rows for `%s`", class)
+		default:
+			rows[class] = true
+		}
+	}
+	if heads != 1 {
+		return nil, fmt.Errorf("the section on the classes has %d tables headed `errorClass`, want one", heads)
+	}
+	return rows, nil
+}

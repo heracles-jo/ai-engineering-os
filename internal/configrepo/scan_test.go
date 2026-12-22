@@ -5,11 +5,14 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // These tests run the real gitleaks (pinned in mise.toml), as the server
@@ -296,5 +299,129 @@ func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 	cancel()
 	if _, err := g.scan(ctx, dir); !errors.Is(err, ErrScanner) {
 		t.Fatalf("a cancelled scan: %v", err)
+	}
+}
+
+// docs/runbooks/RECOVERY.md: a scan that ran out of time and a scan that
+// failed are told apart in the log, by a code and not by what gitleaks said.
+func TestAScanThatFailsHasACauseForTheLog(t *testing.T) {
+	dir := t.TempDir()
+	// The scanner runs with no PATH but its own directory: what a fixture
+	// runs beside the shell's own commands is put there (the seventh
+	// review's B-M9).
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// prepare writes a fixture; scanAt scans with it. A fixture that blocks
+	// leaves a mark beside itself once it runs.
+	prepare := func(script string) (bin, started string) {
+		t.Helper()
+		bin = filepath.Join(t.TempDir(), "gitleaks")
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(sleep, filepath.Join(filepath.Dir(bin), "sleep")); err != nil {
+			t.Fatal(err)
+		}
+		return bin, bin + ".started"
+	}
+	scanAt := func(ctx context.Context, bin string) error {
+		t.Helper()
+		g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
+		_, err := g.scan(ctx, dir)
+		if !errors.Is(err, ErrScanner) {
+			t.Fatalf("%v, want ErrScanner", err)
+		}
+		return err
+	}
+	for _, script := range []string{"echo 'private-fixture' >&2; exit 1", "echo 'no leaks found'; exit 0", "kill -9 $$"} {
+		bin, _ := prepare(script)
+		if err := scanAt(context.Background(), bin); telemetry.Class(err) != telemetry.CodeScanFailed {
+			t.Errorf("%s: the log would say %q, want %q", script, telemetry.Class(err), telemetry.CodeScanFailed)
+		}
+	}
+	// A scan that runs and is stopped: by the clock it is a timeout, by
+	// whoever asked it is not. The stop comes once the fixture has left its
+	// mark, so the scan stopped is one that ran; and what it says is why it
+	// stopped, not how the fixture ended. The mark is left only where the
+	// fixture finds sleep (command is the shell's own): a fixture that
+	// would end at once leaves none.
+	const blocks = `command -v sleep >/dev/null || exit 9; : > "$0.started"; exec sleep 30`
+	for _, tt := range []struct {
+		why  error
+		want string
+	}{
+		{context.DeadlineExceeded, telemetry.CodeScanTimeout},
+		{context.Canceled, telemetry.CodeScanFailed},
+	} {
+		bin, started := prepare(blocks)
+		ctx := &stopper{Context: context.Background(), done: make(chan struct{}), why: tt.why}
+		go func() {
+			defer close(ctx.done)
+			for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(started); err == nil {
+					return
+				}
+			}
+		}()
+		err := scanAt(ctx, bin)
+		if _, statErr := os.Stat(started); statErr != nil {
+			t.Fatalf("stopped by %v: the fixture did not run (%v)", tt.why, statErr)
+		}
+		if telemetry.Class(err) != tt.want || !strings.Contains(err.Error(), tt.why.Error()) {
+			t.Errorf("stopped by %v: %v (the log would say %q, want %q)", tt.why, err, telemetry.Class(err), tt.want)
+		}
+	}
+	// Out of time before it started, or stopped before it started: the
+	// same two, and the fixture does not run (B-L18).
+	for _, tt := range []struct {
+		name string
+		ctx  func() (context.Context, context.CancelFunc)
+		want string
+	}{
+		{"out of time", func() (context.Context, context.CancelFunc) {
+			return context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		}, telemetry.CodeScanTimeout},
+		{"cancelled", func() (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx, cancel
+		}, telemetry.CodeScanFailed},
+	} {
+		bin, started := prepare(blocks)
+		ctx, cancel := tt.ctx()
+		err := scanAt(ctx, bin)
+		cancel()
+		if _, statErr := os.Stat(started); statErr == nil {
+			t.Errorf("%s before it started: the fixture ran", tt.name)
+		}
+		if telemetry.Class(err) != tt.want {
+			t.Errorf("%s before it started: the log would say %q, want %q", tt.name, telemetry.Class(err), tt.want)
+		}
+	}
+	// The sentinel alone, as a caller sees it.
+	if telemetry.Class(ErrScanner) != telemetry.CodeScanFailed {
+		t.Errorf("ErrScanner: the log would say %q", telemetry.Class(ErrScanner))
+	}
+}
+
+// stopper is a context that ends when the test closes done, for the reason
+// the test gave: a deadline that passes when the test says and not by a
+// clock that a loaded machine can outrun.
+type stopper struct {
+	context.Context
+	done chan struct{}
+	why  error
+}
+
+func (s *stopper) Done() <-chan struct{} { return s.done }
+
+func (s *stopper) Err() error {
+	select {
+	case <-s.done:
+		return s.why
+	default:
+		return nil
 	}
 }

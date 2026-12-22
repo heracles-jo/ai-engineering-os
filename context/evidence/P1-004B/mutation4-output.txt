@@ -1,0 +1,364 @@
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	2.724s
+
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.634s
+
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.429s
+
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAFailureIs|TestAFetchThatFailsIsTriedAgain|TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays' ./internal/worker/configsync/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	6.851s
+
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	29.989s
+
+mutation: M8-second-reading-as-before
+what: the key to remove is read again after the enrollment, as at 31f43ec
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 1
+verdict: KILLED
+failed: TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace
+--- FAIL: TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace (1.60s)
+    worker_test.go:615: file, --replace not given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: file, --replace not given: the other enrollment's key is as it was: false, its certificate: false, directory map[fb64cf3529253fdb0f4a8e2d131466de.crt:-rw------- fb64cf3529253fdb0f4a8e2d131466de.key:-rw------- worker.json:-rw-------]
+    worker_test.go:635: file, --replace not given: the directory holds map[fb64cf3529253fdb0f4a8e2d131466de.crt:-rw------- fb64cf3529253fdb0f4a8e2d131466de.key:-rw------- worker.json:-rw-------], want 5 files
+    worker_test.go:615: file, --replace given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: file, --replace given: the other enrollment's key is as it was: false, its certificate: false, directory map[662114cbea686d9552082ded8471b2a2.crt:-rw------- 662114cbea686d9552082ded8471b2a2.key:-rw------- worker.json:-rw-------]
+    worker_test.go:635: file, --replace given: the directory holds map[662114cbea686d9552082ded8471b2a2.crt:-rw------- 662114cbea686d9552082ded8471b2a2.key:-rw------- worker.json:-rw-------], want 5 files
+    worker_test.go:615: os, --replace not given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: os, --replace not given: the other enrollment's key is as it was: false, its certificate: false, directory map[24a59b260083857e4f0b0ab82cbe91f6.crt:-rw------- worker.json:-rw-------]
+    worker_test.go:635: os, --replace not given: the directory holds map[24a59b260083857e4f0b0ab82cbe91f6.crt:-rw------- worker.json:-rw-------], want 3 files
+    worker_test.go:615: os, --replace given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: os, --replace given: the other enrollment's key is as it was: false, its certificate: false, directory map[d047956d94ec203c14ba3bfd36546f73.crt:-rw------- worker.json:-rw-------]
+    worker_test.go:635: os, --replace given: the directory holds map[d047956d94ec203c14ba3bfd36546f73.crt:-rw------- worker.json:-rw-------], want 3 files
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	7.256s
+FAIL
+
+mutation: M8-second-reading-with-replace-only
+what: read again, but only with --replace
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 1
+verdict: KILLED
+failed: TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace
+--- FAIL: TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace (0.27s)
+    worker_test.go:615: file, --replace not given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:615: file, --replace given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: file, --replace given: the other enrollment's key is as it was: false, its certificate: false, directory map[42681268d8098b646e4cab727cbc3b2b.crt:-rw------- 42681268d8098b646e4cab727cbc3b2b.key:-rw------- worker.json:-rw-------]
+    worker_test.go:635: file, --replace given: the directory holds map[42681268d8098b646e4cab727cbc3b2b.crt:-rw------- 42681268d8098b646e4cab727cbc3b2b.key:-rw------- worker.json:-rw-------], want 5 files
+    worker_test.go:615: os, --replace not given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:615: os, --replace given: two enrollments read worker.json 4 times; each reads it once
+    worker_test.go:623: os, --replace given: the other enrollment's key is as it was: false, its certificate: false, directory map[4ba2bc7967c386f2629f35a2a448b9bb.crt:-rw------- worker.json:-rw-------]
+    worker_test.go:635: os, --replace given: the directory holds map[4ba2bc7967c386f2629f35a2a448b9bb.crt:-rw------- worker.json:-rw-------], want 3 files
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.622s
+FAIL
+
+mutation: M8-no-replace-gate
+what: replacedKey ignores whether --replace was given
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 1
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (2.66s)
+    worker_test.go:563: a file key: without --replace replacedKey = "file", "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"; want nothing
+    worker_test.go:563: a keychain key: without --replace replacedKey = "os", "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"; want nothing
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	6.442s
+FAIL
+
+mutation: L18-refused-key-kept
+what: a refused enrollment leaves the key it made
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 1
+verdict: KILLED
+failed: TestEnrollChecksTheServerFirst TestEnrollChecksTheServerFirst/a_certificate_that_has_expired TestEnrollChecksTheServerFirst/a_certificate_that_is_not_valid_yet TestEnrollChecksTheServerFirst/no_pin_and_a_certificate_no_authority_signed TestEnrollChecksTheServerFirst/the_pin_of_another_server TestEnrollRefusedOrAnsweredWrongly TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed TestEnrollRefusedOrAnsweredWrongly/a_tenant_that_is_named_by_no_id TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it TestEnrollRefusedOrAnsweredWrongly/a_worker_that_is_named_by_no_id TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused TestReplacingAnEnrollmentThatCannotBeLoaded
+--- FAIL: TestEnrollChecksTheServerFirst (0.39s)
+    --- FAIL: TestEnrollChecksTheServerFirst/the_pin_of_another_server (0.01s)
+        worker_test.go:225: a failed enrollment left map[6e692b9efe4b10bf45384c4cf9d4e3c8.key:-rw-------]
+    --- FAIL: TestEnrollChecksTheServerFirst/no_pin_and_a_certificate_no_authority_signed (0.18s)
+        worker_test.go:225: a failed enrollment left map[dfc9e2ca4a86f4e36dd4b0f6c36891a7.key:-rw-------]
+    --- FAIL: TestEnrollChecksTheServerFirst/a_certificate_that_has_expired (0.07s)
+        worker_test.go:225: a failed enrollment left map[496c4e5f50ac594a2bb48fa1c9249e9d.key:-rw-------]
+    --- FAIL: TestEnrollChecksTheServerFirst/a_certificate_that_is_not_valid_yet (0.08s)
+        worker_test.go:225: a failed enrollment left map[ca72ec258c652f25e125f0d8b777812e.key:-rw-------]
+--- FAIL: TestEnrollRefusedOrAnsweredWrongly (0.58s)
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused (0.06s)
+        worker_test.go:297: a failed enrollment left map[a573871eb71aa3253150c848ba1ac9e4.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed (0.07s)
+        worker_test.go:297: a failed enrollment left map[86d28c7838ab0af2eb8812bc8f8db262.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key (0.05s)
+        worker_test.go:297: a failed enrollment left map[d952240f5d0ba56e6ecd3e3cac7c7eba.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired (0.05s)
+        worker_test.go:297: a failed enrollment left map[bb0b7eaa2cda2e3a63a486f41f059d99.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads (0.10s)
+        worker_test.go:297: a failed enrollment left map[da91a2b632549576433fd08adb9261bb.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_worker_that_is_named_by_no_id (0.05s)
+        worker_test.go:297: a failed enrollment left map[1a81748ac238023c7cf99ae6c0379b62.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_tenant_that_is_named_by_no_id (0.02s)
+        worker_test.go:297: a failed enrollment left map[fb5fc8d9ea5d3912563d1b06424a5724.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form (0.03s)
+        worker_test.go:297: a failed enrollment left map[9ca8843040406bd5d5bb1dee2983e54d.key:-rw-------]
+    --- FAIL: TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it (0.03s)
+        worker_test.go:297: a failed enrollment left map[0733e3214454dc85d94ee3a77eac059f.key:-rw-------]
+    worker_test.go:318: after a refused replacement: {Version:1 Server:127.0.0.1:50900 ServerPin:sha256:acf466d6defcecfa3e028e0cec1efcf1fbe3a3d7f5e226ae4da46481921384d6 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:dac88995880240405491bb2d0fc9e396}, <nil>, map[67b9edd4ab1093c5664d4039077328c3.key:-rw------- dac88995880240405491bb2d0fc9e396.crt:-rw------- dac88995880240405491bb2d0fc9e396.key:-rw------- worker.json:-rw-------]
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (0.11s)
+    worker_test.go:492: file, a worker by no id: after a refused replacement the old key is as it was: true, its certificate: true, directory map[52e3145f86e449ab1aeb46b814c73561.crt:-rw------- 52e3145f86e449ab1aeb46b814c73561.key:-rw------- fa8d45f19bfbf15d1a97c6d8cc9dccdb.key:-rw------- worker.json:-rw-------] (was map[52e3145f86e449ab1aeb46b814c73561.crt:-rw------- 52e3145f86e449ab1aeb46b814c73561.key:-rw------- worker.json:-rw-------])
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.812s
+FAIL
+
+mutation: L16-no-object-format
+what: the command to make a repository names no hash (runbook and test alike)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+--- FAIL: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays (7.34s)
+    store_test.go:1064: config of the repository the runbook makes (<tmp> is not that of one the server makes:
+        [extensions]
+            objectformat = sha256
+        [core]
+            repositoryformatversion = 1
+            filemode = true
+            bare = true
+            ignorecase = true
+            precomposeunicode = true
+
+        the server's:
+        [core]
+            repositoryformatversion = 0
+            filemode = true
+            bare = true
+            ignorecase = true
+            precomposeunicode = true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	27.105s
+FAIL
+
+mutation: L16-not-in-the-clean-shell
+what: the test types the commands in the shell it was given, not the runbook's
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+--- FAIL: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays (8.47s)
+    store_test.go:984: the runbook's command failed: git -C <repo.git> rev-list --objects --no-walk <git_commit> | git -C <repo.git> pack-objects --stdout > revision.pack
+        exit status 128
+        fatal: not a git repository: '<tmp>
+        fatal: not a git repository: '<tmp>
+--- FAIL: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays (3.56s)
+    store_test.go:1064: config of the repository the runbook makes (<tmp> is not that of one the server makes:
+        [core]
+            repositoryformatversion = 0
+            filemode = true
+            bare = true
+            ignorecase = true
+            precomposeunicode = true
+            sharedrepository = 2
+        [receive]
+            denyNonFastforwards = true
+
+        the server's:
+        [core]
+            repositoryformatversion = 0
+            filemode = true
+            bare = true
+            ignorecase = true
+            precomposeunicode = true
+    store_test.go:1074: <tmp> has the mode 775, want 700
+    store_test.go:1071: stat <tmp>: no such file or directory
+--- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (5.28s)
+    store_test.go:1191: the runbook's command failed: git -C <repo.git> rev-list --objects --no-walk <git_commit> | git -C <repo.git> pack-objects --stdout > revision.pack
+        exit status 128
+        fatal: not a git repository: '<tmp>
+        fatal: not a git repository: '<tmp>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	18.031s
+FAIL
+
+mutation: L16-runbook-without-the-shell
+what: the runbook does not name the clean shell
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+--- FAIL: TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays (9.10s)
+    store_test.go:984: the runbook does not give the command this test runs: env -i PATH="$PATH" /bin/sh
+--- FAIL: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays (4.00s)
+    store_test.go:1039: the runbook does not give the command this test runs: env -i PATH="$PATH" /bin/sh
+--- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (4.42s)
+    store_test.go:1173: the runbook does not give the command this test runs: env -i PATH="$PATH" /bin/sh
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	18.328s
+FAIL
+
+mutation: L15-index-copied-not-moved
+what: the index of a lost pack is copied out, not moved (runbook and test alike)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+--- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (4.84s)
+    store_test.go:1214: after the index was moved aside: packs [236265026e71966627f4c5d4e4a49cac7f315810 d77a9783efa8ed1bd057e9b78ce955951f52b1fd], indexes [236265026e71966627f4c5d4e4a49cac7f315810 5805fdf138b61903736e3aef96d799186af5649d d77a9783efa8ed1bd057e9b78ce955951f52b1fd]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	26.358s
+FAIL
+
+mutation: Q1-index-not-made-again
+what: the command to make an index again does nothing (runbook and test alike)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+--- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (2.20s)
+    store_test.go:1173: the runbook's command failed: git -C repos/<tenant>/<scope>.git verify-pack objects/pack/pack-<hash>.pack
+        exit status 1
+        fatal: Cannot open existing pack idx file for 'objects/pack/pack-5805fdf138b61903736e3aef96d799186af5649d.idx'
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	27.896s
+FAIL
+
+mutation: L15-runbook-without-set-aside
+what: the runbook does not give the command to move the index out
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays|TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays|TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays' ./internal/configrepo/
+exit: 1
+verdict: KILLED
+failed: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+--- FAIL: TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays (4.25s)
+    store_test.go:1201: the runbook does not give the command this test runs: mv repos/<tenant>/<scope>.git/objects/pack/pack-<hash>.idx <aside>/
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	25.880s
+FAIL
+
+mutation: L17-row-without-a-bar-before-it
+what: the runbook's table has the row "fs.gone | example | example |"
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 1
+verdict: KILLED
+failed: TestTheRunbookNamesEveryClass
+--- FAIL: TestTheRunbookNamesEveryClass (0.00s)
+    class_test.go:332: the runbook's table has a line that is not a row of 3 cells between bars: fs.gone | example | example |
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.681s
+FAIL
+
+mutation: L17-row-whose-first-cell-is-a-dash
+what: the runbook's table has the row "| - | example | example |"
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 1
+verdict: KILLED
+failed: TestTheRunbookNamesEveryClass
+--- FAIL: TestTheRunbookNamesEveryClass (0.00s)
+    class_test.go:332: the runbook's table has a row whose first cell is not one class written as code: | - | example | example |
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.458s
+FAIL
+
+mutation: L17-row-whose-first-cell-is-a-colon
+what: the runbook's table has the row "| : | example | example |"
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 1
+verdict: KILLED
+failed: TestTheRunbookNamesEveryClass
+--- FAIL: TestTheRunbookNamesEveryClass (0.00s)
+    class_test.go:332: the runbook's table has a row whose first cell is not one class written as code: | : | example | example |
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.426s
+FAIL
+
+mutation: Q2-forgotten-only-after-a-report-is-sent
+what: the failure is forgotten only once a report was sent
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -tags integration -run 'TestAFailureIs|TestAFetchThatFailsIsTriedAgain|TestARevisionCanBeTakenOutOfAWorkersRepositoryAsTheRunbookSays' ./internal/worker/configsync/
+exit: 1
+verdict: KILLED
+failed: TestAFailureIsForgottenWhenItIsOverAndByANewSyncer
+--- FAIL: TestAFailureIsForgottenWhenItIsOverAndByANewSyncer (2.63s)
+    sync_test.go:897: look 1 of a refusal that was over, unreported, and is back: logged 1 times in all, want 2:
+        {"time":"2026-12-21T23:56:20.181875+09:00","level":"WARN","msg":"a revision was refused","scope":"73000000-0000-7000-8000-000000000001","seq":1,"rule":"revision.older_than_applied"}
+        {"time":"2026-12-21T23:56:20.182228+09:00","level":"WARN","msg":"a scope was not followed this time","scope":"73000000-0000-7000-8000-000000000001","kind":"user","errorClass":"internal"}
+        {"time":"2026-12-21T23:56:20.28021+09:00","level":"WARN","msg":"a scope was not followed this time","scope":"73000000-0000-7000-8000-000000000001","kind":"user","errorClass":"internal"}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	15.076s
+FAIL
+
+mutation: L17-reader-as-before-and-row-without-a-bar-before-it
+what: REPRODUCTION (expected to survive): the table reader as at 31f43ec, and the row "fs.gone | example | example |" in the runbook
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 0
+verdict: SURVIVED
+failed: -
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	2.152s
+
+mutation: L17-reader-as-before-and-row-whose-first-cell-is-a-dash
+what: REPRODUCTION (expected to survive): the table reader as at 31f43ec, and the row "| - | example | example |" in the runbook
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 0
+verdict: SURVIVED
+failed: -
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.376s
+
+mutation: L17-reader-as-before-and-row-whose-first-cell-is-a-colon
+what: REPRODUCTION (expected to survive): the table reader as at 31f43ec, and the row "| : | example | example |" in the runbook
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 0
+verdict: SURVIVED
+failed: -
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.456s
+
+mutation: L17-reader-as-before
+what: the table reader as at 31f43ec, the runbook as it is
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksTableIsReadWhole|TestTheRunbookNamesEveryClass' ./internal/telemetry/
+exit: 1
+verdict: KILLED
+failed: TestTheRunbooksTableIsReadWhole
+--- FAIL: TestTheRunbooksTableIsReadWhole (0.00s)
+    class_test.go:212: a class without a bar before it: the table was read as map[net:true]
+    class_test.go:212: a row of fewer cells: the table was read as map[fs.other:true net:true]
+    class_test.go:212: no rule: the table was read as map[net:true]
+    class_test.go:212: a rule with a cell of colons: the table was read as map[net:true]
+    class_test.go:212: another table, written without bars: the table was read as map[net:true]
+    class_test.go:212: a row without a bar before it: the table was read as map[net:true]
+    class_test.go:212: another table above, without its bars: the table was read as map[net:true]
+    class_test.go:212: a row without a bar after it: the table was read as map[fs.gone:true net:true]
+    class_test.go:212: a row whose first cell is a dash: the table was read as map[net:true]
+    class_test.go:212: a second rule: the table was read as map[fs.other:true net:true]
+    class_test.go:212: a rule of fewer cells: the table was read as map[net:true]
+    class_test.go:212: a row whose first cell is a colon: the table was read as map[net:true]
+    class_test.go:212: a row of more cells: the table was read as map[fs.other:true net:true]
+    class_test.go:212: a rule with a cell that is none: the table was read as map[net:true]
+    class_test.go:212: a rule that is not the next line: the table was read as map[net:true]
+    class_test.go:212: nothing under the head: the table was read as map[]
+    class_test.go:212: a row after an empty line: the table was read as map[fs.gone:true net:true]
+    class_test.go:212: a row before the table: the table was read as map[fs.gone:true net:true]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.545s
+FAIL
+
+baseline
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	11.339s
+
+mutation: L18-refused-keychain-key-kept
+what: a refused enrollment leaves the key it made in the keychain (and removes it from a file)
+command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace|TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll' ./internal/worker/
+exit: 1
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (2.27s)
+    worker_test.go:500: os, a worker by no id: the key of the refused replacement is kept in "os": true, a certificate for it: false
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	5.674s
+FAIL

@@ -1,0 +1,191 @@
+# -*- coding: utf-8 -*-
+# mutate8.py
+# Mutation runner for the seventh round of P1-004B review fixes.
+# usage: python3 -I mutate8.py <source tree> <work dir> <output file> [names...]
+# The source tree is `git archive <commit> | tar x` of the commit under test.
+# Everything the runner needs is in this file (A-L5): no input file beside it.
+# Each mutation copies the source tree afresh, applies its replacements
+# (each must match exactly once), runs its command, and records the exit
+# status, the verdict (KILLED when the command fails, SURVIVED when it
+# passes) and the names of the failed tests. A baseline runs each command
+# once without a mutation first; a baseline that fails stops the run.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+src, work, out = sys.argv[1], sys.argv[2], sys.argv[3]
+only = set(sys.argv[4:])
+
+GO = 'mise exec -- go test -count=1 -p 1 -timeout 30m '
+T_CR = GO + "-run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/"
+T_W = GO + './internal/worker/'
+T_CW = GO + "-run 'TestTheRunbooksReenrollmentIsACommandThatRuns' ./cmd/worker/"
+T_CP = GO + "-run 'TestTheRunbookSaysWhatUndoing00011Takes' ./cmd/controlplane/"
+ST = 'internal/configrepo/store.go'
+SC = 'internal/configrepo/scan.go'
+SCT = 'internal/configrepo/scan_test.go'
+EN = 'internal/worker/enroll.go'
+STATE = 'internal/worker/state.go'
+CL = 'internal/worker/client.go'
+RB = 'docs/runbooks/RECOVERY.md'
+OLD_KEY_GOES = '''	if oldKeyID != "" && oldKeyID != keyID {
+		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
+			_ = old.Delete(oldKeyID)
+		}
+		if oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {
+			_ = os.Remove(oldCert)
+		}
+	}
+'''
+mutations = [
+    # B-M10
+    ('M10-open-as-before', 'openable opens with os.Open and does not look at the type first', T_CR, [
+        (ST, '\tif !kind.IsRegular() {\n\t\treturn fmt.Errorf("%s is not a file", filepath.Base(path))\n\t}\n\tf, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)',
+         '\t_ = syscall.O_NONBLOCK\n\tf, err := os.Open(path)'),
+    ]),
+    ('M10-no-type-from-the-listing', 'the type the listing gives is not looked at', T_CR, [
+        (ST, '\tif !kind.IsRegular() {\n\t\treturn fmt.Errorf("%s is not a file", filepath.Base(path))\n\t}\n', ''),
+    ]),
+    ('M10-no-nonblock', 'the open waits (no O_NONBLOCK)', T_CR, [
+        (ST, 'os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)', 'os.OpenFile(path, os.O_RDONLY|0*syscall.O_NONBLOCK, 0)'),
+    ]),
+    ('M10-no-fstat', 'what was opened is not looked at again', T_CR, [
+        (ST, '} else if !info.Mode().IsRegular() {', '} else if false && !info.Mode().IsRegular() {'),
+    ]),
+    # B-L12
+    ('L12-default-as-before', 'an answer git does not give is taken as another kind of object', T_CR, [
+        (ST, '\t\treturn false, telemetry.WithCode(fmt.Errorf("configrepo: whether the repository holds %s cannot be told: git gave no answer it gives", id), telemetry.CodeStoreUnreadable)',
+         '\t\treturn false, nil'),
+    ]),
+    ('L12-tag-unreadable', 'a tag is not among the kinds of object', T_CR, [
+        (ST, 'case "tree", "blob", "tag":', 'case "tree", "blob":'),
+    ]),
+    # B-L18
+    ('L18-start-as-before', 'a scan out of time before it started is scan.failed', T_CR, [
+        (SC, "seventh review's B-L18).\n\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {", "seventh review's B-L18).\n\t\tif false {"),
+    ]),
+    ('L18-cancel-as-timeout', 'a scan cancelled before it started is scan.timeout', T_CR, [
+        (SC, "seventh review's B-L18).\n\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {", "seventh review's B-L18).\n\t\tif ctx.Err() != nil {"),
+    ]),
+    # B-M9
+    ('M9-timeout-not-classified', 'a scan stopped by the clock while it ran is scan.failed', T_CR, [
+        (SC, 'firstNonNil(ctx.Err(), err))\n\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {', 'firstNonNil(ctx.Err(), err))\n\t\tif false {'),
+    ]),
+    ('M9-cancel-as-timeout', 'a scan cancelled while it ran is scan.timeout', T_CR, [
+        (SC, 'firstNonNil(ctx.Err(), err))\n\t\tif errors.Is(ctx.Err(), context.DeadlineExceeded) {', 'firstNonNil(ctx.Err(), err))\n\t\tif ctx.Err() != nil {'),
+    ]),
+    ('M9-cause-from-the-exit', 'the error says how gitleaks ended rather than why it was stopped', T_CR, [
+        (SC, 'firstNonNil(ctx.Err(), err)', 'firstNonNil(err, ctx.Err())'),
+    ]),
+    ('M9-test-fixture-without-sleep', '(test) the fixture directory has no sleep, as at 2001ded', T_CR, [
+        (SCT, '\t\tif err := os.Symlink(sleep, filepath.Join(filepath.Dir(bin), "sleep")); err != nil {', '\t\tif err := os.Symlink(sleep, filepath.Join(filepath.Dir(bin), "not-sleep")); err != nil {'),
+    ]),
+    # R7-1, A-L3, B-L16
+    ('R51-old-key-removed-before-the-record', 'the old key and certificate go before worker.json names the new enrollment', T_W, [
+        (EN, '\tif err := saveState(o.StateDir, state); err != nil {', OLD_KEY_GOES + '\tif err := saveState(o.StateDir, state); err != nil {'),
+    ]),
+    ('L21-unreadable-record-taken', 'a record that cannot be read does not stop an enrollment without --replace', T_W, [
+        (EN, 'case err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:', 'case false && err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:'),
+    ]),
+    ('L16-decode-ignored', 'the record is read and not decoded', T_W, [
+        (EN, '\t\t_, err = decodeState(record)', '\t\t_ = decodeState'),
+    ]),
+    ('L16-no-start-anchor', 'an id may follow other text', T_W, [
+        (STATE, 'regexp.MustCompile(`^[0-9a-f]{8}-', 'regexp.MustCompile(`[0-9a-f]{8}-'),
+    ]),
+    ('L16-new-storage-for-the-old-key', 'the old key is removed from the storage of the new one', T_W, [
+        (EN, 'openKeyStore(oldStorage, o.StateDir)', 'openKeyStore(store.Kind()+oldStorage[:0], o.StateDir)'),
+    ]),
+    ('L16-same-key-unguarded', 'the old key is removed even when it is the new one', T_W, [
+        (EN, 'if oldKeyID != "" && oldKeyID != keyID {', 'if oldKeyID != "" {'),
+    ]),
+    # B-L17
+    ('L17-no-this', 'only "the gateway speaks" is read', T_W, [
+        (CL, '(?:the|this) gateway speaks', '(?:the) gateway speaks'),
+    ]),
+    ('L17-no-end-anchor', 'the version need not end the sentence', T_W, [
+        (CL, '{0,2})$`)', '{0,2})`)'),
+    ]),
+    ('L17-reason-in-the-incompatible-line', 'the log line of an incompatibility has the gateway\'s text', T_W, [
+        (CL, 'log.Error("incompatible with the Control Plane", "code", status.Code(err).String())', 'log.Error("incompatible with the Control Plane", "code", status.Code(err).String(), "reason", status.Convert(err).Message())'),
+    ]),
+    ('L17-reason-in-the-refused-line', 'the log line of a refusal has the gateway\'s text', T_W, [
+        (CL, 'log.Error("refused by the Control Plane", "code", status.Code(err).String())', 'log.Error("refused by the Control Plane", "code", status.Code(err).String(), "reason", status.Convert(err).Message())'),
+    ]),
+    ('L17-text-in-the-fallback', 'an incompatibility without a version carries the gateway\'s text', T_W, [
+        (CL, '\t\t\treturn ErrIncompatible\n', '\t\t\treturn fmt.Errorf("%w: %s", ErrIncompatible, status.Convert(err).Message())\n'),
+    ]),
+    # A-L1
+    ('AL1-no-server', 'the runbook\'s command has no --server', T_CW, [
+        (RB, '`aeos-worker enroll --replace --server <host:port> --server-fingerprint', '`aeos-worker enroll --replace --server-fingerprint'),
+    ]),
+    ('AL1-as-before', 'the runbook\'s command is the bare one of 2001ded', T_CW, [
+        (RB, '새 code로 `aeos-worker enroll --replace --server <host:port> --server-fingerprint <fingerprint> --state-dir <dir>`을 쳐서 다시 등록한다', '`aeos-worker enroll --replace`로 다시 등록한다'),
+    ]),
+    # A-L4, B-L15, R7-4
+    ('AL4-down-to-status', 'the rollback step runs goose status', T_CP, [
+        (RB, '(4) `goose down`을 한 번 친다.', '(4) `goose status`를 한 번 친다.'),
+    ]),
+    ('AL4-version-10', 'the version looked at first is 10', T_CP, [
+        (RB, '지금 version이 11인지 본다. 11이 아니면 멈춘다.', '지금 version이 10인지 본다. 10이 아니면 멈춘다.'),
+    ]),
+    ('AL4-down-before-the-version', 'goose down comes before the version is looked at', T_CP, [
+        (RB, '(3) `goose version`으로 지금 version이 11인지 본다. 11이 아니면 멈춘다. (4) `goose down`을 한 번 친다.', '(4) `goose down`을 한 번 친다. (3) `goose version`으로 지금 version이 11인지 본다. 11이 아니면 멈춘다.'),
+    ]),
+    ('AL4-binary-after-down', 'the binary goes back after goose down', T_CP, [
+        (RB, '그래도 되돌린다면 이 순서로 한다. (1) **서버 binary를 이전 것으로 되돌린다**:', '그래도 되돌린다면 이 순서로 한다. 서버 binary는 마지막에 되돌린다:'),
+    ]),
+    ('AL4-no-tree', 'the item does not say which tree goose runs in', T_CP, [
+        (RB, '(2) **00011 파일이 들어 있는 tree에서** 친다: ', ''),
+    ]),
+    ('AL4-url-after-a-period', 'the item has a URL after a period', T_CP, [
+        (RB, '`GOOSE_DBSTRING`, 그 tree의', '`GOOSE_DBSTRING`. 예: postgres://owner:x@db/aeos, 그 tree의'),
+    ]),
+]
+
+
+def copy(dst):
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns('node_modules', '.next', 'bin'))
+
+
+def run(cmd, cwd):
+    p = subprocess.run(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return p.returncode, p.stdout
+
+
+def failed(text):
+    return sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+
+
+selected = [m for m in mutations if not only or m[0] in only]
+with open(out, 'w', encoding='utf-8') as log:
+    for cmd in sorted({m[2] for m in selected}):
+        base = os.path.join(work, 'baseline')
+        copy(base)
+        code, text = run(cmd, base)
+        log.write('=== baseline: %s\nexit %d\n%s\n' % (cmd, code, text))
+        log.flush()
+        if code != 0:
+            print('baseline failed:', cmd)
+            sys.exit(1)
+    for name, what, cmd, changes in selected:
+        dst = os.path.join(work, name)
+        copy(dst)
+        for path, old, new in changes:
+            full = os.path.join(dst, path)
+            body = open(full, encoding='utf-8').read()
+            n = body.count(old)
+            if n != 1:
+                print('%s: %s matches %d times' % (name, path, n))
+                sys.exit(2)
+            open(full, 'w', encoding='utf-8').write(body.replace(old, new))
+        code, text = run(cmd, dst)
+        verdict = 'KILLED' if code != 0 else 'SURVIVED'
+        names = failed(text)
+        log.write('=== %s: %s\ncommand: %s\nexit %d  %s  %s\n%s\n' % (name, what, cmd, code, verdict, ' '.join(names) or '-', text))
+        log.flush()
+        print('%-45s exit %d  %s  %s' % (name, code, verdict, ' '.join(names) or '-'))

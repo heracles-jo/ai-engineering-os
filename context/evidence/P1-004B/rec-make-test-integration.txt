@@ -1,0 +1,31 @@
+$ git status --short; git log --oneline -1
+12ee70c P1-004B: context 문서 셋을 main 기준으로 다시 쓰고, 제안 task 셋과 열린 low를 적는다
+$ GOFLAGS=-count=1 -timeout=20m AEOS_TEST_OWNER=p1-004b-rec mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:65372
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	19.224s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.771s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	39.149s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.594s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	548.579s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.551s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	27.769s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	28.964s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	15.800s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	6.120s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	19.924s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	21.961s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.553s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.968s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	7.308s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.487s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.527s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	25.556s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	180.439s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.462s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.574s
+exit=0

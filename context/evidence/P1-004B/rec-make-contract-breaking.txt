@@ -1,0 +1,7 @@
+$ git status --short; git log --oneline -1
+12ee70c P1-004B: context 문서 셋을 main 기준으로 다시 쓰고, 제안 task 셋과 열린 low를 적는다
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
+exit=0

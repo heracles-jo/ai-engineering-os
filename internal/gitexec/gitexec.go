@@ -33,6 +33,10 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// LogCode is what a log says of this error in place of its text, which
+// repeats what git wrote (telemetry.Class, ADR-024).
+func (e *Error) LogCode() string { return "git.failed" }
+
 // ErrNotInstalled means there is no git executable in PATH.
 var ErrNotInstalled = errors.New("git is not installed or not in PATH")
 
@@ -116,6 +120,16 @@ func (g Git) Command(ctx context.Context, v View, args ...string) *exec.Cmd {
 
 // Run executes one git command and returns its standard output.
 func (g Git) Run(ctx context.Context, v View, stdin io.Reader, args ...string) ([]byte, error) {
+	out, _, err := g.RunHeeding(ctx, v, stdin, args...)
+	return out, err
+}
+
+// RunHeeding is Run for a caller to whom it matters that git ended well
+// and yet complained: complained reports that git wrote to its standard
+// error. git ends well and answers "missing" for an object in a pack it
+// found damaged, and says so only there. What it wrote is not returned:
+// it is git's text, with paths in it.
+func (g Git) RunHeeding(ctx context.Context, v View, stdin io.Reader, args ...string) (out []byte, complained bool, err error) {
 	timeout, limit := g.Timeout, g.OutputLimit
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -130,16 +144,16 @@ func (g Git) Run(ctx context.Context, v View, stdin io.Reader, args ...string) (
 	stdout := &capped{limit: limit}
 	stderr := &capped{limit: stderrLimit, quiet: true}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	switch {
 	case stdout.over:
-		return nil, ErrOutputLimit
+		return nil, false, ErrOutputLimit
 	case ctx.Err() != nil:
-		return nil, fmt.Errorf("git %s: %w", args[0], ctx.Err())
+		return nil, false, fmt.Errorf("git %s: %w", args[0], ctx.Err())
 	case err != nil:
-		return nil, &Error{Command: args[0], Stderr: strings.TrimSpace(stderr.buf.String()), Err: err}
+		return nil, false, &Error{Command: args[0], Stderr: strings.TrimSpace(stderr.buf.String()), Err: err}
 	}
-	return stdout.buf.Bytes(), nil
+	return stdout.buf.Bytes(), stderr.buf.Len() > 0, nil
 }
 
 // OK reports whether a git command succeeded: true, false when git ran and

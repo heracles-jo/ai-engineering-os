@@ -1,0 +1,135 @@
+# the script
+
+#!/usr/bin/env bash
+# What git answers, asked the way the configuration store asks (cat-file
+# --batch-check), for a commit that IS in a pack of the repository when the
+# pack and its index are no longer a pair; and what the runbook's import
+# does when the scope has no repository. Scratch repositories only.
+set -u
+S=<scratch>/gitx8
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C
+export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.invalid GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@example.invalid
+export GIT_AUTHOR_DATE=2026-12-21T00:00:00Z GIT_COMMITTER_DATE=2026-12-21T00:00:00Z
+mkdir -p "$S" && cd "$S" || exit 1
+[ -e pc ] && { echo "run in an empty directory"; exit 1; }
+git --version
+git init -q -b main pc
+echo 1 > pc/f && git -C pc add f && git -C pc commit -q -m 1
+C=$(git -C pc rev-parse HEAD)
+git -C pc rev-list --objects --no-walk "$C" | git -C pc pack-objects -q --stdout > one.pack
+mkdir aside
+n=0
+fresh() {
+  n=$((n + 1)); R="packed.$n.git"
+  git init -q --bare "$R"
+  git -C "$R" index-pack --stdin < one.pack >/dev/null
+}
+ask() { # ask <what>
+  printf '%-52s' "$1"
+  answer=$(printf '%s\n' "$C" | git -C "$R" cat-file '--batch-check=%(objecttype)' 2>stderr.txt); code=$?
+  case "$answer" in "$C missing") answer="<id> missing";; esac
+  echo "| answer: ${answer:-(none)} | exit $code | stderr bytes: $(wc -c < stderr.txt | tr -d ' ')"
+  sed -e "s/$C/<id>/g" -e 's/^/      stderr: /' stderr.txt | cut -c1-150 | sort -u
+}
+names() { (cd "$R/objects/pack" && ls | sed -e 's/pack-[0-9a-f]*/pack-<hash>/' | tr '\n' ' '); echo; }
+
+echo "the commit <id> is in the one pack of every repository below"
+echo
+fresh; ask "whole"
+printf '      objects/pack holds: '; names
+echo
+echo "## the pack and its index are not a pair"
+fresh; mv "$R"/objects/pack/*.idx aside/; ask "the index moved out, the pack kept"
+printf '      objects/pack holds: '; names
+mv aside/*.idx "$R"/objects/pack/; ask "the index put back"
+fresh; mv "$R"/objects/pack/*.pack aside/; ask "the pack moved out, the index kept"
+printf '      objects/pack holds: '; names
+mv aside/*.pack "$R"/objects/pack/; ask "the pack put back"
+echo
+echo "## the index made again from the pack that is there"
+fresh; mv "$R"/objects/pack/*.idx aside/; ask "the index moved out, the pack kept"
+echo
+echo "\$ git -C <repository> index-pack objects/pack/pack-<hash>.pack"
+(cd "$R" && git index-pack objects/pack/*.pack | sed -e 's/[0-9a-f]\{40\}/<pack hash>/'; echo "[exit ${PIPESTATUS[0]}]")
+ask "after it"
+printf '      objects/pack holds: '; names
+if cmp -s aside/*.idx "$R"/objects/pack/*.idx; then echo "      the index is byte for byte the one that was moved out"; else echo "      the index differs from the one that was moved out"; fi
+rm -f aside/*.idx
+echo
+echo "## what else may lie in objects/pack and is no pack"
+fresh; : > "$R"/objects/pack/tmp_pack_abc; : > "$R"/objects/pack/pack-00.keep; ask "a tmp_pack_ file and a .keep beside the pack"
+
+echo
+echo "## the runbook's import when the scope has no repository"
+mkdir repos
+say() { echo; echo "\$ $*"; }
+say "git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack"
+git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack 2>&1 | sed -e "s#$S/##g"; echo "[exit ${PIPESTATUS[0]}]"
+say "(umask 077 && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init --bare --initial-branch=main repos/tenant/scope.git)"
+(umask 077 && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init --bare --initial-branch=main repos/tenant/scope.git) 2>&1 | sed -e "s#$S/##g"; echo "[exit ${PIPESTATUS[0]}]"
+say "git -C repos/tenant/scope.git symbolic-ref HEAD"
+git -C repos/tenant/scope.git symbolic-ref HEAD; echo "[exit $?]"
+say "git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack"
+git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack | sed -e 's/[0-9a-f]\{40\}/<pack hash>/'; echo "[exit ${PIPESTATUS[0]}]"
+say "git -C repos/tenant/scope.git cat-file -t <id>"
+git -C repos/tenant/scope.git cat-file -t "$C"; echo "[exit $?]"
+echo
+echo "modes after it:"
+ls -ld repos/tenant repos/tenant/scope.git repos/tenant/scope.git/objects repos/tenant/scope.git/HEAD | awk '{print "  " $1 "  " $NF}'
+
+# what it printed
+
+git version 2.56.1
+the commit <id> is in the one pack of every repository below
+
+whole                                               | answer: commit | exit 0 | stderr bytes: 0
+      objects/pack holds: pack-<hash>.idx pack-<hash>.pack pack-<hash>.rev
+
+## the pack and its index are not a pair
+the index moved out, the pack kept                  | answer: <id> missing | exit 0 | stderr bytes: 0
+      objects/pack holds: pack-<hash>.pack pack-<hash>.rev
+the index put back                                  | answer: commit | exit 0 | stderr bytes: 0
+the pack moved out, the index kept                  | answer: <id> missing | exit 0 | stderr bytes: 0
+      objects/pack holds: pack-<hash>.idx pack-<hash>.rev
+the pack put back                                   | answer: commit | exit 0 | stderr bytes: 0
+
+## the index made again from the pack that is there
+the index moved out, the pack kept                  | answer: <id> missing | exit 0 | stderr bytes: 0
+
+$ git -C <repository> index-pack objects/pack/pack-<hash>.pack
+<pack hash>
+[exit 0]
+after it                                            | answer: commit | exit 0 | stderr bytes: 0
+      objects/pack holds: pack-<hash>.idx pack-<hash>.pack pack-<hash>.rev
+      the index is byte for byte the one that was moved out
+
+## what else may lie in objects/pack and is no pack
+a tmp_pack_ file and a .keep beside the pack        | answer: commit | exit 0 | stderr bytes: 0
+
+## the runbook's import when the scope has no repository
+
+$ git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack
+fatal: cannot change to 'repos/tenant/scope.git': No such file or directory
+[exit 128]
+
+$ (umask 077 && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git init --bare --initial-branch=main repos/tenant/scope.git)
+Initialized empty Git repository in repos/tenant/scope.git/
+[exit 0]
+
+$ git -C repos/tenant/scope.git symbolic-ref HEAD
+refs/heads/main
+[exit 0]
+
+$ git -C repos/tenant/scope.git index-pack --stdin --fsck-objects < one.pack
+pack	<pack hash>
+[exit 0]
+
+$ git -C repos/tenant/scope.git cat-file -t <id>
+commit
+[exit 0]
+
+modes after it:
+  drwx------@  repos/tenant
+  drwx------@  repos/tenant/scope.git
+  -rw-------@  repos/tenant/scope.git/HEAD
+  drwx------@  repos/tenant/scope.git/objects
