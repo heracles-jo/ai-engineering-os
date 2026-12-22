@@ -1055,7 +1055,7 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 		t.Fatalf("not sent again in %s (%d attempts)", time.Since(began), len(times))
 	}
 	for i := 1; i < len(times); i++ {
-		if gap := times[i].Sub(times[i-1]); gap < floor {
+		if gap := times[i].Sub(times[i-1]); gap < floor-listSlack {
 			t.Fatalf("the look of attempt %d began %s after the one before; not before %s", i+1, gap, floor)
 		}
 	}
@@ -1486,7 +1486,7 @@ func TestWithoutGlancesAndWordsASaveIsPublishedAtTheIntervalAndTheQuietTime(t *t
 	// The look that found it came at the interval (from the start of
 	// the look before), the one that published it the quiet time after
 	// that one ended: measured to its start, whatever it took.
-	if found := starts[looks].Sub(saved); found > interval*12/10 {
+	if found := starts[looks].Sub(saved); found > interval*12/10+listSlack {
 		t.Fatalf("the look that found the save began %s after it", found)
 	}
 	if gap := starts[p-1].Sub(ends[p-2]); gap >= interval*8/10 {
@@ -1624,7 +1624,7 @@ func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	if p <= first {
 		t.Fatalf("A was published by look %d, the first after it came back; it was seen to change, so by a later one", p)
 	}
-	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet {
+	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet-listSlack {
 		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.quiet)
 	}
 	if got := r.sentFiles(t, 0); got["notes.md"] != "A\n" && got["notes.md"] != "A" {
@@ -1717,7 +1717,7 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		t.Fatalf("tried %d times in %s", len(times), time.Since(began))
 	}
 	for i := 1; i < len(times); i++ {
-		if gap := times[i].Sub(times[i-1]); gap < floor {
+		if gap := times[i].Sub(times[i-1]); gap < floor-listSlack {
 			t.Fatalf("the look that tried again began %s after the one before; not before %s", gap, floor)
 		}
 	}
@@ -1824,7 +1824,7 @@ func TestTheIntervalRunsFromTheStartOfALook(t *testing.T) {
 			for i := 1; i < 4; i++ {
 				gap, after := starts[i].Sub(starts[i-1]), starts[i].Sub(ends[i-1])
 				// A pause as long as the look took, and at least the quiet time.
-				if least := max(tt.takes, testTiming.quiet); after < least {
+				if least := max(tt.takes, testTiming.quiet) - listSlack; after < least {
 					t.Fatalf("look %d began %s after the one before ended; not before %s", i+1, after, least)
 				}
 				if most := max(tt.interval*12/10, 2*tt.takes) + 300*time.Millisecond; gap > most {
@@ -2025,7 +2025,7 @@ func TestAnUndoneApplicationCallsForNoLook(t *testing.T) {
 	var starts []time.Time
 	r.count(func() int { starts = slices.Clone(r.listTimes); return 0 })
 	for i := 1; i < len(starts); i++ {
-		if gap := starts[i].Sub(starts[i-1]); gap < interval*8/10 {
+		if gap := starts[i].Sub(starts[i-1]); gap < interval*8/10-listSlack {
 			t.Fatalf("look %d came %s after the one before; at the interval", i+1, gap)
 		}
 	}
@@ -2705,3 +2705,10 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 		})
 	}
 }
+
+// listSlack is how far a time the test source takes when it is asked
+// for the listing may be from the start of the look Run made it at: the
+// look takes the state directory and glances first, and the goroutines
+// are scheduled as the system will. Bounds on list times allow it, on
+// either side; TestTheProductsPace checks the arithmetic exactly.
+const listSlack = 50 * time.Millisecond
