@@ -122,6 +122,19 @@ Codex가 `c792362` 위에서 Docker와 소켓 없이 확인했다. Go 환경은 
 | `internal/configrepo/worker.go:221` 앞 | `if head != "" { return Revision{}, ErrParentMismatch }` 삽입 | b의 2번 게시 대기 실패. B가 prepared에서 대기 중이어도 종료·정리 확인 |
 | `cmd/controlplane/main.go:59` 앞 | `if len(os.Args) > 1 && os.Args[1] == "setup-code" { time.Sleep(time.Minute) }` 삽입. 기본 smoke에 `-timeout 80s` 추가 | 실행 마감(시작 후 20초) 전에 setup-code를 시작한 경우 30초 CLI 제한보다 먼저 중단. Go timeout panic 없이 실패·정리 확인 |
 
+### orchestrator가 돌린 것: 실행 4와 변형 둘 (2026-12-22)
+
+수정한 test와 원래의 제품 code로 기본 smoke: exit 0, `--- PASS: TestP1GateSmoke (54.62s)`([smoke_run_4.txt](smoke_run_4.txt)). e에서 B의 원래 stream은 폐기 응답 뒤 13.3초에 거부되었다(heartbeat 15초 안). 기계에는 다른 worktree의 test가 같이 돌고 있었다(load average 27–33).
+
+위 표의 일곱 가운데 medium 결함에 걸린 둘을 사본(`git ls-files`로 만든 복사본)에서 돌렸다. 나머지 다섯은 돌리지 않았다.
+
+| 변형 | 결과 | 출력 |
+|---|---|---|
+| 첫째(`scan.go`: `path.secret_name`만 무시) | 새 단위 test exit 1(`auth.json must be excluded locally by name`), smoke exit 1(`server refused path.secret_name: worker sent a locally excluded name`) | [mutation_secret_name.txt](mutation_secret_name.txt) |
+| 셋째(`server.go`: heartbeat의 인증서 재확인 삭제) | build exit 0, smoke exit 1(`B reconnected before certificate refusal`) | [mutation_heartbeat_verify.txt](mutation_heartbeat_verify.txt) |
+
+긴 실행(`AEOS_GATE_SMOKE_LONG=1`)은 이 수정 뒤에 다시 돌리지 않았다: 실행 3은 수정 전의 test다.
+
 ## 남은 검증
 
 - 수정 후 [실행 절차](../../../docs/runbooks/P1_GATE_SMOKE.md)에 따라 기본 실행과 긴 실행을 다시 하고 전체 `make test-integration` 결과를 PR에 남긴다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166). Codex의 sandbox가 돌리지 못한 Worker test(loopback listen)는 `make check`와 CI가 돌린다.
