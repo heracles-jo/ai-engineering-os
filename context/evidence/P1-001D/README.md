@@ -97,7 +97,8 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 | 같은 사본에 `TestOnlyTheAnswerToTheHelloOpensTheStream`, `TestAQuietWorkerNoticesTrustServer` | `79927bd` | 1 | [before-change-3-keys.txt](before-change-3-keys.txt) | 둘 다 FAIL |
 | `python3 context/evidence/P1-001D/mutations3.py unit`, 그 뒤 `unit S3` | `1a0e39a` 전의 작업 tree(사본) / `1a0e39a` | 0 | [mutations3-unit.txt](mutations3-unit.txt), [mutations3-unit-S3.txt](mutations3-unit-S3.txt) | 아래 |
 | `AEOS_TEST_OWNER=p1-001d-2 python3 context/evidence/P1-001D/mutations3.py integ` | `1a0e39a` | 0 | [mutations3-integ.txt](mutations3-integ.txt) | 아래 |
-| `make docs-check`, `git diff --check agent/P1-004B-2...HEAD` | 아래 "기록 뒤" | | | |
+| `git fetch origin` 뒤 `mise exec -- make docs-check` | `4a03aff`(기록까지, 깨끗한 tree) | 0 | [make-docs-check-3.txt](make-docs-check-3.txt) | validate_bundle PASS(30 policies, 30 trace rows, 30 acceptance cases; 20 NOT_RUN, 9 PARTIAL, 1 PASSED), test_pr_audit 60 tests OK(`pr-audit:` 줄은 test가 일부러 넣은 실패 입력의 출력) |
+| `git diff --check agent/P1-004B-2...HEAD` | `4a03aff` | 0 | — | 공백 오류 없음 |
 
 나머지 새 test(spent, 잃은 key, 지우지 못한 key, rotate, rollback)는 고치기 전의 코드에 없는 API(`Ack.renewal_key_spent`, `StaleKeyIDs`, `KeysLeftError`, `rotationRead`, `migrations.DownTo`)를 써서 build되지 않는다. 그 근거는 고친 조건을 되돌리는 변형이다.
 
