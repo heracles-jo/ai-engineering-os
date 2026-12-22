@@ -664,10 +664,15 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 				// the lock, so after this one let go of it) waits for this
 				// one to have returned, which the detector does see.
 				thisReturned = make(chan struct{})
+				// The other one's reading has begun: closed before that
+				// wait, so that it shows an overlap the wait would hide
+				// (the sixth review's B-L20).
+				otherRead = make(chan struct{})
 			)
 			readStateFile = func(path string) ([]byte, error) {
 				raw, err := keyfile.Read(path)
 				if reads++; reads == 2 {
+					close(otherRead)
 					<-thisReturned
 				}
 				if reads == 1 {
@@ -676,6 +681,8 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 						other, otherErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
 					}()
 					select {
+					case <-otherRead:
+						t.Errorf("%s: the other enrollment read worker.json while this one held what it read", name)
 					case <-done:
 						t.Errorf("%s: the other enrollment ran while this one held what it read", name)
 					case <-time.After(200 * time.Millisecond):
