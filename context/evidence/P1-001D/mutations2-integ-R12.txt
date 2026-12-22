@@ -4,4 +4,3 @@
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.490s
 FAIL
-

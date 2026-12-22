@@ -100,4 +100,3 @@ FAIL
     update_integration_test.go:522: another Worker removed 1 updates
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.996s
-

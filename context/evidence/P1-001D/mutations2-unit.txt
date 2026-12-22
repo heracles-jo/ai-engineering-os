@@ -127,4 +127,3 @@ FAIL
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.747s
 FAIL
-
