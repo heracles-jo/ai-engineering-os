@@ -357,6 +357,33 @@
       "note": "사용자 결정(2026-12-20): P1-003B에서 떼어 따로 한다. 사용자 결정(2026-12-20, P1-003C): 요청은 REST와 Worker 명령(aeos-worker config rollback, 자기 개인 scope) 둘 다, 권한은 게시와 같다(개인 scope는 주인만, 공용 scope는 owner·admin), 옛 revision의 내용은 지금의 규칙으로 다시 검사하고 통과하지 못하면 거부. Worker 명령이 들어가 expected_files에 proto·gateway·worker를 더했다. 구현하며 더한 것: migration 00009(restores_seq), internal/tenant/service.go(Mutation.Validate: key를 commit을 만들기 전에 본다)"
     },
     {
+      "id": "P1-003D",
+      "title": "설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (결함 수정)",
+      "status": "IN_REVIEW",
+      "agent": "Antigravity CLI (원인 분석), Claude Code (두 번째 Mac: 구현), Claude Code (orchestrator: 합치기·실행·기록)",
+      "branch": "agent/P1-003D-1",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/43",
+      "evidence": "context/evidence/P1-003D/",
+      "depends_on": ["P1-003C"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "상대 경로 --state-dir로 config diff·resolve·status·add가 절대 경로일 때와 같은 directory에서 같은 결과를 낸다. symlink를 거친 작업 directory에서도 OS가 읽는 그 directory만 잠그고 고친다. 상대 경로 --config-dir로 Control Plane의 설정 저장소가 열린다",
+      "expected_files": ["internal/gitexec/", "internal/worker/configsync/", "internal/configrepo/"],
+      "estimated_cost": "0",
+      "note": "P1 gate의 실제 Mac 두 대 실행(PR #41의 증거)에서 config diff가 한 번 실패해 찾은 제품 결함이다. 자동 smoke는 늘 절대 경로를 써서 드러나지 않았다. gitexec.OK가 git의 128을 \"없다\"로 돌려주는 것을 구분하자는 제안은 1차에서 넣었다가 되돌렸다(공용 helper의 뜻을 바꾸고 복구 test를 깨뜨렸다): 후속 제안으로만 남긴다(증거 README).",
+      "delivery": {
+        "implemented": "YES agent/P1-003D-1. 12d21aa(1차)와 be8c85e(2차)는 두 번째 Mac의 Claude Code가 쓴 그대로다. 2차: gitexec.Locate(OS가 읽는 대로 절대 경로로: 가는 길의 link는 풀고 마지막 요소는 쓴 그대로)를 configsync.New·openDesk·ReadStatus와 configrepo.Open이 쓴다. gitexec.OK는 main과 같다.",
+        "tested": "PENDING 구현 agent가 돌린 것은 증거 README(1차와 r2_*). orchestrator가 두 번째 Mac에서 돌린 것과 CI는 PR #43에 적는다. 1차(fea326b)의 전체 통합 test는 exit 1이었다(TestBackupRestore: 1차의 gitexec.OK 변경 때문, 2차에서 되돌렸다).",
+        "pr": "YES #43 (base main)",
+        "ci": "PENDING 1차 fea326b의 run 51029997015는 실패했다(linux amd64 (integration): TestBackupRestore). 2차의 run은 PR #43에 적는다",
+        "review": "NO 1차(fea326b): Codex CLI FAIL(high 1·medium 2·low 3), 새 문맥의 Claude reviewer FAIL(medium 2·low 2). Antigravity CLI의 추가 점검은 필수 리뷰가 아니다. 2차는 아직이다.",
+        "approval": "명시 승인 대상이 아니라고 본다(migration·인증·세션·인증서·workflow·의존성·공개 계약의 변경 없음. 두 reviewer도 1차에서 그렇게 보았다). reviewer가 달리 보면 승인을 요청한다.",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
       "id": "OPS-001",
       "title": "개발 운영 지침: 자율 진행, 독립 리뷰, 조건부 merge",
       "status": "DONE",
@@ -930,7 +957,7 @@
     {
       "id": "P1-GATE",
       "title": "P1 gate 보고",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "depends_on": ["P1-004C", "P1-001C"],
       "policies": ["POL-029"],
       "requirements": ["REQ-029"],
@@ -938,7 +965,7 @@
       "acceptance": "두 PC virtual/real worker smoke, conflicting revisions, secret exclusions, offline, revoke, backup restore, latency/memory 측정의 증거와 사람 승인",
       "expected_files": ["context/gates/P1_GATE.md"],
       "estimated_cost": "0",
-      "note": "real worker smoke에는 사용자의 두 번째 PC가 필요 (P1 계획 D2)"
+      "note": "준비는 main에 있다: 자동 smoke와 절차서(PR #39, main 6da7b0a), 실제 Mac 두 대 실행의 증거와 후속(PR #41, main 2223657. 두 번째 PC는 2026-12-22에 사용자가 제공했다). gate 보고서(context/gates/P1_GATE.md)와 사람 승인이 남았다: P1-001D(PR #38)·P1-001C(PR #42)의 승인과 merge, P1-003D(PR #43), 고친 binary로의 실제 두 대 재실행 뒤에 쓴다. 사람에게 물을 것: PRD의 30초 수렴(편집에서 다른 PC의 파일까지 35–47초로 쟀다. 증거 README)"
     }
   ]
 }
