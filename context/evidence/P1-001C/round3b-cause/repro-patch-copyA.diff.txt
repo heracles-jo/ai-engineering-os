@@ -1,0 +1,43 @@
+--- /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001C-1/internal/gateway/server.go    2026-12-22 20:18:21
++++ internal/gateway/server.go  2026-12-22 21:03:35
+@@ -448,6 +448,8 @@
+                }
+        }
+        log.Info("worker connected", "epoch", epoch)
++       // REPRO: the Hello answer comes 200ms after the session opened.
++       time.Sleep(120 * time.Millisecond)
+
+        lastSeq, controlSeq := first.GetSeq(), uint64(0)
+        // A Worker that takes nothing it is sent loses its stream as one that
+--- /dev/fd/11  2026-12-22 21:13:18
++++ internal/controlplane/gateway_integration_test.go   2026-12-22 21:02:54
+@@ -376,6 +376,7 @@
+        }
+
+        // --- stopped: disconnected at once, not after the lease ------------------
++       t.Logf("DEBUG end %s: %s", time.Now().Format("15:04:05.000"), desktop.logs)
+        desktop.cancel()
+        if err := desktop.wait(); err != nil {
+                t.Fatalf("a stopped Worker returned %v", err)
+@@ -384,10 +385,13 @@
+        // And back.
+        desktop.run()
+        waitConnected(desktop.id, true)
++       t.Logf("DEBUG after waitConnected %s: %s", time.Now().Format("15:04:05.000"), desktop.logs)
+
+        // --- the gateway goes away and comes back --------------------------------
++       t.Logf("DEBUG closing %s", time.Now().Format("15:04:05.000"))
+        _ = gatewayServer.Close()
+        gw.CloseWSS()
++       t.Logf("DEBUG closed %s", time.Now().Format("15:04:05.000"))
+        deadline := time.Now().Add(10 * time.Second)
+        for !strings.Contains(desktop.logs.String(), "connecting again") {
+                if time.Now().After(deadline) {
+@@ -421,6 +425,7 @@
+                }
+                time.Sleep(10 * time.Millisecond)
+        }
++       t.Logf("DEBUG reconnected %s: %s\nGATEWAY:\n%s", time.Now().Format("15:04:05.000"), desktop.logs, logs.String())
+        desktop.cancel()
+        if err := desktop.wait(); err != nil {
+                t.Fatal(err)

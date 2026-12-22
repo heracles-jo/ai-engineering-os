@@ -1,0 +1,10 @@
+# mutation v1 (graceful close) again, -v to see the times
+    vanish_test.go:139: grpc/silent: the next dial came 210.344542ms after the cut
+    vanish_test.go:139: grpc/fin: the next dial came 15.91475ms after the cut
+    vanish_test.go:139: wss/silent: the next dial came 1.2150165s after the cut
+    vanish_test.go:139: wss/fin: the next dial came 11.123917ms after the cut
+    vanish_test.go:139: grpc/silent: the next dial came 212.598833ms after the cut
+    vanish_test.go:139: grpc/fin: the next dial came 18.207375ms after the cut
+    vanish_test.go:139: wss/silent: the next dial came 1.209852417s after the cut
+    vanish_test.go:139: wss/fin: the next dial came 16.904291ms after the cut
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        3.760s
