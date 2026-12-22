@@ -1,0 +1,92 @@
+make check — tree f3f458e, exit 2. internal/configrepo TestStagingIsBounded의 날짜 폭탄(README 참조). 이 task가 바꾸지 않은 test다.
+
+== make-check.txt ==
+cd web && pnpm install --frozen-lockfile
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 313, reused 313, downloaded 0, added 310
+Progress: resolved 374, reused 374, downloaded 0, added 374, done
+Packages: +374 (100% reused)
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 1.5s using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 /private/tmp/claude-501/s/646896434162/scratchpad/r7/verify7/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  18:18:50
+   Duration  395ms (transform 65%, import 18%, tests 14%, worker 3%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 2.7s
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.1s
+  Running TypeScript ...
+  Finished TypeScript in 2.3s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 168ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   26.853s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 1.668s
+?       github.com/heracles-jo/ai-engineering-os/internal/audit [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 1.565s
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup    29.555s
+--- FAIL: TestStagingIsBounded (3.43s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    125.015s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    2.729s
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  9.586s
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock   3.581s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    4.504s
+ok      github.com/heracles-jo/ai-engineering-os/internal/events    4.767s
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   13.772s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec   31.341s
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity  3.797s
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile   3.653s
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry 5.749s
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant    2.433s
+ok      github.com/heracles-jo/ai-engineering-os/internal/version   2.140s
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.727s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    64.194s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 154.165s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   1.576s
+?       github.com/heracles-jo/ai-engineering-os/db/migrations  [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/api    2.422s
+?       github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1  [no test files]
+FAIL
+make: *** [test] Error 1
