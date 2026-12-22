@@ -1,0 +1,5 @@
+$ worker config status --state-dir state
+Configuration, personal scope: revision 4 (2 files), 2 not sent
+  not sent: auth.json (path.secret_name)
+  not sent: sample.toml (secret.github-pat)
+exit=0

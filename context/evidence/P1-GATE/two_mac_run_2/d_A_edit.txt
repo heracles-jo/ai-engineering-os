@@ -1,0 +1,4 @@
+$ date -u +%T; printf 'catch up
+' > sync/personal/offline.txt
+12:32:56
+exit=0

@@ -1,0 +1,18 @@
+$ ./worker config history --state-dir state
+Revisions of the owner's own configuration, newest first:
+     5  2026-12-22T12:33:18Z  (this PC follows it)
+     4  2026-12-22T12:32:10Z
+     3  2026-12-22T12:31:00Z
+     2  2026-12-22T12:30:13Z
+     1  2026-12-22T12:28:32Z
+exit=0
+$ grep -Fx 'catch up' sync/personal/offline.txt
+catch up
+exit=0
+$ grep -Fx allowed sync/personal/safe.txt && test ! -e sync/personal/auth.json && test ! -e sync/personal/sample.toml && echo OK
+allowed
+OK
+exit=0
+$ ./worker config status --state-dir state
+Configuration, personal scope: revision 5 (3 files)
+exit=0

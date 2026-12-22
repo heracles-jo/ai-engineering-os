@@ -1,0 +1,4 @@
+$ python3 -c "import time;print(\"Mac2 epoch %.3f\"%time.time())"; ./worker config resolve --mine theme.txt --state-dir state
+Mac2 epoch 1797942643.277
+theme.txt: this PC's file stays and is published at the Worker's next look.
+exit=0

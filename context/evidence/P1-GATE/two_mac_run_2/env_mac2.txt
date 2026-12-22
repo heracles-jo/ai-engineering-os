@@ -1,0 +1,13 @@
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Apple M4
+git version 2.54.0 (Apple Git-157)
+go/mise/docker: none
+$W2 = ~/aeos-lab/p1-gate-20261222T122634Z (new, 0700)
+$W2 logical=<HOME>/aeos-lab/p1-gate-20261222T122634Z physical=<HOME>/aeos-lab/p1-gate-20261222T122634Z
+cwd: no symlink in path
+sha256 (Mac 2):
+49ce10e933e772a920ec23334d3a8191ab4de252c7d068a5711d4bf006d5d60a  worker
+05ea8e169283314c08f82d18dc8c112f2b268f2f58cbbd8782fec6137cf85894  worker-probe
