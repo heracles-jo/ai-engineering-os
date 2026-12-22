@@ -431,3 +431,10 @@ RTO가 앞(10.0초)보다 긴 것은 훈련이 실패한 복원 한 번, databas
 - Compose로 띄운 설치(P1-006)에서의 절차, 실제 운영 role의 승인과 생성, 운영자 login을 켜고 끄는 것을 운영 cluster에서 해 본 것.
 - a219ca7에 대한 같은 reviewer들의 재리뷰(6차 리뷰 뒤 c08de7c의 재리뷰는 위에 적었다. 6차 리뷰 L24: 앞의 이 줄은 a927392의 재리뷰를 기다린다고 했으나 그 결과는 위에 있다).
 - 넷째 리뷰 뒤: Linux·CI(push 전), 실제 운영자 shell에서의 `PGOPTIONS`·`restore-errors.txt` 절차(훈련은 container 안의 `sh`로 돌린다), 실패한 COPY가 행을 인용하는 경우(훈련이 만드는 실패는 role이 없는 것 하나다), store가 만들다 죽은 임시 저장소가 있는 설정 directory의 봉인.
+
+## Linux에서의 훈련 (2026-12-22, main `5d13406`을 합친 뒤)
+
+- 사용자의 승인 지시(`context/audits/2026-12-22_OWNER_INSTRUCTION_9.md` 4절)가 `make restore-test`를 따로 돌려 기록하라고 했다. commit `6dd8947`이 CI에 job `linux amd64 (restore)`를 더했고 GitHub Actions run 50988316166에서 job 여섯이 모두 성공했다(GitHub-hosted, `ubuntu-24.04`·`macos-15`).
+- 그 job의 `make restore-test` 출력: [`ci_restore_job_50988316166.txt`](ci_restore_job_50988316166.txt). `--- PASS: TestBackupRestore (31.72s)`, `ok … internal/configrepo 31.728s`. 같은 run의 통합 test job에서 `internal/configrepo`는 163.480초, 통합 test job 전체는 4분 42초였다.
+- 독립 리뷰 둘(Codex CLI, 새 문맥의 Claude reviewer)이 그 job을 medium으로 냈다(M1: workflow 변경은 명시 승인 대상인데 승인은 ADR-026의 1–10이다). 다음 commit이 job을 뺐다: `.github/workflows/ci.yml`은 main의 것과 byte까지 같다(`git diff origin/main -- .github/workflows/` 출력 없음). 따라서 위 출력은 한 번 돌린 기록이고, 뒤의 commit에서는 `TestBackupRestore`가 통합 test job 안에서만 돈다.
+- 돌리지 않은 것: local의 `make test-integration`과 `make restore-test`(이 merge에서 제품 code가 바뀌지 않았다: `git diff 03ac4e3 f94965e`와 `git diff 5d13406 HEAD`의 code 부분이 같다). rootless Docker, 다른 file system.
