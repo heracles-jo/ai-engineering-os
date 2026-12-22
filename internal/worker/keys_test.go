@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -205,6 +206,30 @@ func TestASpentKeyIsDropped(t *testing.T) {
 	}
 }
 
+// The word is for the key of the request it answers: a Worker that waits
+// for another key by then (it dropped the first meanwhile) keeps waiting.
+func TestASpentWordForAnotherKeyKeepsThePendingKey(t *testing.T) {
+	p := startPlane(t)
+	dir := p.enroll()
+	st, waiting := pendingKey(t, dir)
+	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, now: time.Now}
+	if err := s.spent(strings.Repeat("e", 32)); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadedState(t, dir); got.PendingKeyID != waiting {
+		t.Fatalf("a word about another key dropped the one waited for: %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, waiting+keyFileSuffix)); err != nil {
+		t.Fatalf("its file: %v", err)
+	}
+	if err := s.spent(waiting); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadedState(t, dir); got.PendingKeyID != "" {
+		t.Fatalf("the word about the key waited for: %+v", got)
+	}
+}
+
 // B-M8 of the second review: a key made for the next certificate that is
 // gone or damaged (not PKCS#8, not ECDSA, another key under its id) is
 // lost: the Worker drops it and makes another, before it was certified
@@ -214,6 +239,7 @@ func TestALostPendingKey(t *testing.T) {
 	damage := map[string][]byte{
 		"not PKCS#8":       []byte("not a key"),
 		"not an ECDSA key": mustPKCS8Ed25519(t),
+		"another key":      mustOtherKey(t),
 	}
 	for name, content := range damage {
 		t.Run(name+", before it was certified", func(t *testing.T) {
@@ -340,6 +366,16 @@ func signForKey(p *plane, key any, in *x509.Certificate, lifetime time.Duration)
 		return nil, err
 	}
 	return signFor(p, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr})), in, lifetime)
+}
+
+// mustOtherKey is an ECDSA key in PKCS#8 that is not the one its id names.
+func mustOtherKey(t *testing.T) []byte {
+	t.Helper()
+	_, pkcs8, _, err := makeKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pkcs8
 }
 
 func mustPKCS8Ed25519(t *testing.T) []byte {

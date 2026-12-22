@@ -401,6 +401,16 @@ func TestRenewalRefusals(t *testing.T) {
 	if n := f.certificates(alice, laptop.ID); n != before {
 		t.Fatalf("refused renewals made certificates: %d, was %d", n, before)
 	}
+	// A key certified in a tenant this scope does not see is spent too, and
+	// the renewal that waits is not replaced by asking with it.
+	bob := f.user("bob")
+	bobs := f.enroll(bob, "desk of bob")
+	if got := f.exchange(peer, epoch, Exchange{CSR: signingRequest(t, bobs.key, nil)}); got.Renewal != RenewalSpent || !equal(seqs(got.Updates), 2) {
+		t.Fatalf("a key certified in another tenant: %+v", got)
+	}
+	if n := f.certificates(alice, laptop.ID); n != before {
+		t.Fatalf("a key of another tenant made certificates: %d, was %d", n, before)
+	}
 
 	// A stream opened with another certificate of the Worker, or closed,
 	// is not this one's.
