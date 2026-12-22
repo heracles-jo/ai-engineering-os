@@ -178,7 +178,7 @@ bin/worker config status --state-dir "$W/state"
 bin/worker config diff theme.txt --state-dir "$W/state"
 ```
 
-B의 status는 `1 in conflict`와 `theme.txt`를, diff는 `-from A`와 `+from B`를 보여야 한다. [실제 실행 1](../../context/evidence/P1-GATE/two_mac_run_1/b3_B.txt)에서 B가 연결 중인데도 diff만 `the applied revision is not on this PC whole`로 실패했다(exit 1). 원인은 조사 중이다. 두 Mac의 기본 smoke에 같은 단계를 추가한 실험에서는 Apple Git 2.54에서도 재현되지 않았다. 재발하면 해결 전에 시각·Git 버전·적용 순번·충돌 수·종료값을 남기고 실패로 기록한다.
+B의 status는 `1 in conflict`와 `theme.txt`를, diff는 `-from A`와 `+from B`를 보여야 한다. [실제 실행 1](../../context/evidence/P1-GATE/two_mac_run_1/b3_B.txt)에서 B가 연결 중인데도 diff만 `the applied revision is not on this PC whole`로 실패했다(exit 1). 원인은 상대 경로 `--state-dir`였고(제품 결함, P1-003D, main `9bac5d1`에서 고쳤다), 고친 binary의 [실제 실행 2](../../context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md)에서는 상대 경로로 status·diff·history·resolve가 모두 exit 0이었다. 다시 실패하면 해결 전에 시각·Git 버전·적용 순번·충돌 수·종료값, 그리고 준 경로의 철자와 작업 directory를 남기고 실패로 기록한다.
 
 ```sh
 bin/worker config resolve --mine theme.txt --state-dir "$W/state"

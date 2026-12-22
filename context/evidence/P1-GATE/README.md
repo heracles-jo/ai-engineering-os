@@ -162,6 +162,22 @@ Mac 1 전용 임시 환경에서 두 실행 파일을 빌드해 Mac 2로 복사�
 
 [정리 결과](two_mac_run_1/cleanup.txt)와 실행 기록에 따르면 두 Worker를 폐기하고 프로세스·터널·Compose 환경과 시험 volume, Mac 2의 실행 디렉터리를 정리했다. **Mac 1의 임시 디렉터리는 삭제가 차단돼 남았다.** 키·cookie 등 비공개 자료가 있어 소유자가 증거 밖의 잔여물을 정리해야 한다.
 
+## 실제 Mac 두 대 · 실행 2 (2026-12-22, 고친 binary, 상대 경로)
+
+[실행 기록과 측정 근거](two_mac_run_2/two_mac_run_2.md) · main `9bac5d1`(P1-003D가 들어간 뒤)의 사본, Mac 1의 A와 Mac 2의 B, 제품 기본 주기. 새 문맥의 Claude Code(claude-opus-5-5)가 실행 1과 같은 방법으로 실행하고 기록했다(실행한 쪽의 검증이다). **두 Mac 모두 Worker의 모든 명령(`enroll`, `run`, `config …`)에 상대 경로 `--state-dir state`·`--sync-dir sync`를 주었다.** 작업 directory는 link를 거치지 않는 실제 경로였다. **a–e PASS.** 실행 1에서 실패한 것, 곧 충돌 중인 B의 `config diff theme.txt`는 exit 0으로 `-from A`/`+from B`를 냈고([출력](two_mac_run_2/b3_B_config_diff.txt)), 같은 때의 `config status`·`config history`·`config resolve --mine`도 exit 0이었다.
+
+| 측정 (표본 하나나 둘) | 값 |
+|---|---|
+| A에서 파일을 고친 때 → B의 파일이 바뀐 때 | 37.2 s(1번), 53.9 s(4번). 실행 1은 35.6 s |
+| 그 가운데 편집 → 게시 | 22.5 s, 38.0 s (A가 같은 변경을 두 번 본 뒤 게시한다: 제품 주기 15 s ±20%의 조회 두 번. 4번의 38.0 s는 그 범위(12–36 s)를 조금 넘는다: 까닭은 조사하지 않았다) |
+| 그 가운데 게시 → B의 파일 | 약 14.7 s, 15.9 s |
+| 게시 → B 적용 보고 (서버 시각) | 14.70 s, 15.99 s. B가 게시한 3번 → A는 5.37 s |
+| 폐기 응답 → B의 종료 | 약 14.7 s |
+
+**PRD 22행과의 대조(판단하지 않았다: gate에서 사람이 정할 것).** "설정 변경 이벤트 30초 이내 온라인 Worker 수렴"에서 이벤트를 revision의 게시로 보면 잰 값은 5.4–16.0 s다(다른 Worker의 다음 조회까지: 길어야 18 s와 적용 시간). 사용자가 파일을 고친 때로 보면 잰 세 표본이 35.6·37.2·53.9 s로 모두 30 s를 넘고, 지금의 설계(같은 변경을 조회 두 번에 걸쳐 본 뒤 게시, 다른 쪽의 조회 대기)로는 채울 수 없다.
+
+하지 않은 것: link를 거치는 작업 directory에서의 상대 경로(단위 test와 P1-003D의 증거에만 있다), `config resolve --theirs`, A 쪽의 충돌 중 diff, Control Plane의 상대 `--config-dir`, 실행 1이 덤으로 본 REST 409. 정리: 두 Worker 폐기, process·터널·Compose 환경·volume·두 Mac의 실행 directory를 지웠고 남긴 것이 없다([cleanup.txt](two_mac_run_2/cleanup.txt)).
+
 ## 2차 리뷰 후속 변경
 
 PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토를 통과해 main `6da7b0a`에 반영됐다. 이번 후속 테스트는 기본·긴 실행 모두 해결 전 B의 status와 diff 양쪽 줄을 확인한다. 폐기와 세션 갱신이 겹치지 않도록 B의 새 heartbeat ACK를 기다린다. 재접속 금지와 다음 heartbeat 거부 조건은 유지하고 종료 관찰에 두 주기를 허용한다. `testdb.New`의 접속·DB 생성·migration은 `context.Background()`를 사용해 공용 마감이 적용되지 않는다. 지연 시 Go timeout 전에 정리 시간을 확보하지 못할 수 있다.
@@ -198,4 +214,4 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 - 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
 - PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다. 이벤트는 `clock_timestamp()`로 기록한다(`db/migrations/00010_events.sql:88`).
-- 실제 두 Mac 실행에서 실패한 diff의 원인은 찾았다(상대 경로 `--state-dir`, P1-003D). 그 수정(PR #43)의 독립 리뷰·CI·main 반영, 고친 binary로의 실제 두 대 재실행, 사람의 gate 승인이 남아 있다.
+- 실제 두 Mac 실행에서 실패한 diff의 원인은 찾았고(상대 경로 `--state-dir`, P1-003D) 그 수정은 main에 있다(PR #43, `9bac5d1`, 독립 리뷰 둘 PASS, main CI 성공). 고친 binary로의 실제 두 대 재실행도 했다(위 "실행 2"). gate 보고서와 사람의 gate 승인이 남아 있다: P1-001D(PR #38)와 P1-001C(PR #42)가 main에 들어간 뒤에 쓴다.
