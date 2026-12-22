@@ -149,8 +149,14 @@ var ErrUnavailable = errors.New("configsync: the Control Plane has no configurat
 var kindDirs = map[string]string{"user": "personal", "tenant": "shared"}
 
 const (
-	// DefaultInterval is how often the Worker asks for the heads.
-	DefaultInterval = 15 * time.Second
+	// DefaultInterval is how often the Worker asks for the heads. It is
+	// the safety net of ADR-034: with no glance and no word of the
+	// Control Plane, a save is published at the look at the interval
+	// (at most 12 s) and the one that confirms it (the quiet time
+	// after), and another PC takes it at its own (at most 12 s): within
+	// 30 s. The heartbeat (workerproto.HeartbeatInterval) is another
+	// interval.
+	DefaultInterval = 10 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
 	// most configspec.MaxTotalBytes of files.
 	maxPackBytes = 2 * configspec.MaxTotalBytes
@@ -236,8 +242,14 @@ type Syncer struct {
 	timing timing
 	// looked, when set, is told of every look Run makes. Tests set it.
 	looked func(error)
-	// glanced, when set, is told of every glance. Tests set it.
-	glanced func()
+	// glanced, when set, is told of every glance and may change what
+	// it found. Tests set it.
+	glanced func(*glimpse)
+	// wrote is, by the name of a scope's directory, whether the last
+	// look changed what is in it (applied, placed or undid files);
+	// undone, whether what it wrote there was undone or failed half way.
+	// Run tells by them which changes after a look are its own.
+	wrote, undone map[string]bool
 }
 
 // statement is the SHA-256 of everything a judgement of a head rests on:
@@ -334,6 +346,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
 	s.unconfirmed, s.ripe = false, time.Time{}
+	s.wrote, s.undone = map[string]bool{}, map[string]bool{}
 	// One process at a time: two that follow with the same record would
 	// each undo and overwrite what the other is doing.
 	unlock, err := lockDir(filepath.Join(s.o.StateDir, ledgerDir))
@@ -418,7 +431,19 @@ func (s *Syncer) verify(head Revision, l ledger, keys map[string]ed25519.PublicK
 
 // follow brings the directory of one scope to its head and reports where
 // it stands.
-func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[string]ed25519.PublicKey) error {
+func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[string]ed25519.PublicKey) (err error) {
+	// What this look wrote into the directory, and whether an
+	// application, or files it placed, failed: what it wrote then was
+	// undone or is half of it.
+	wrote, failed := false, false
+	defer func() {
+		if wrote {
+			s.wrote[name] = true
+			if failed || err != nil {
+				s.undone[name] = true
+			}
+		}
+	}()
 	dir := filepath.Join(s.o.StateDir, ledgerDir, sc.ID)
 	if err := keyfile.MakeDir(dir); err != nil {
 		return err
@@ -436,7 +461,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault}
+	t := tree{root: root, fault: s.fault, wrote: &wrote}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if err := r.ensure(ctx); err != nil {
 		return err
@@ -521,6 +546,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		case contextErr(ctx, err):
 			return err
 		default:
+			failed = true
 			s.fail(&report, sc.ID, *head, err)
 		}
 	}
@@ -536,6 +562,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
+				failed = true
 				if contextErr(ctx, err) {
 					return err
 				}
@@ -550,14 +577,18 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// depend on the revision they are made on: a scope that moves
 		// often does not keep this PC from publishing.
 		quiet := statementOf("", lc.changes)
-		stable := s.settled(sc.ID, quiet, lc)
+		stable := s.settled(sc.ID, quiet, lc, current)
 		said := statementOf(l.GitCommit, lc.changes)
 		if f, ok := s.failed[sc.ID]; ok && (f.said != said || !s.now().Before(f.until)) {
 			delete(s.failed, sc.ID)
 		}
 		if _, waits := s.failed[sc.ID]; current && stable && len(lc.changes) > 0 && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
-			if err != nil && became.ID == "" && !contextErr(ctx, err) {
+			if err != nil && became.ID == "" && ctx.Err() == nil {
+				// Not sent: the Control Plane could not be reached, or an
+				// operation of this look ran out of its own time (its
+				// deadline, not the Worker's). Not before the interval
+				// again.
 				s.failed[sc.ID] = failedProposal{said: said, until: s.now().Add(s.retryAfter)}
 			}
 			switch {
@@ -570,7 +601,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				return err
 			case became.ID != "":
 				// The revision the changes became was not applied.
-				current = false
+				current, failed = false, true
 				s.fail(&report, sc.ID, became, err)
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
@@ -583,7 +614,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// confirmed like any. What was not sent for a failure or a
 				// refusal is what was found before, as old as it was: it
 				// waits for the interval.
-				s.settled(sc.ID, statementOf("", lc.changes), lc)
+				s.settled(sc.ID, statementOf("", lc.changes), lc, current)
 			}
 			changed = true
 		}
@@ -630,8 +661,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 // their statement) and reports whether they may be published: what the
 // look before found, nothing moving, and first found at least confirmAge
 // ago. Changes that may not be published yet are left to be confirmed,
-// and ripe says when they are old enough.
-func (s *Syncer) settled(scopeID, said string, lc local) bool {
+// and ripe says when they are old enough: when the directory follows
+// the head (current). When it does not, an application failed: nothing
+// may be published, and the look that tries again is the one at the
+// interval, not a prompt one that would only fail again.
+func (s *Syncer) settled(scopeID, said string, lc local, current bool) bool {
 	now := s.now()
 	same := s.seen[scopeID] == said && !lc.moving
 	s.seen[scopeID] = said
@@ -649,8 +683,10 @@ func (s *Syncer) settled(scopeID, said string, lc local) bool {
 	if same && now.Sub(first) >= s.confirmAge {
 		return true
 	}
-	s.unconfirmed = true
-	s.ripe = later(s.ripe, first.Add(s.confirmAge))
+	if current {
+		s.unconfirmed = true
+		s.ripe = later(s.ripe, first.Add(s.confirmAge))
+	}
 	return false
 }
 

@@ -41,6 +41,16 @@ type tree struct {
 	// fault, when set, is asked before each step that changes the
 	// directory. Tests make an application fail with it.
 	fault func(step, path string) error
+	// wrote, when set, is made true before each change of what is in
+	// the directory (the staging directory aside): Run tells by it what
+	// a look did itself.
+	wrote *bool
+}
+
+func (t tree) writes() {
+	if t.wrote != nil {
+		*t.wrote = true
+	}
 }
 
 func (t tree) check(step, path string) error {
@@ -427,6 +437,7 @@ func (t tree) commit(changes []change) (done int, err error) {
 		if now != c.Before {
 			return i, refuse("apply.changed_meanwhile")
 		}
+		t.writes()
 		if c.After == "" {
 			if err := t.remove(c.Path); err != nil {
 				return i, fmt.Errorf("configsync: remove %s: %w", c.Path, err)
@@ -461,6 +472,7 @@ func (t tree) commit(changes []change) (done int, err error) {
 
 // remove deletes a file and the directories it leaves empty.
 func (t tree) remove(name string) error {
+	t.writes()
 	if err := t.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -535,6 +547,7 @@ func (t tree) replace(name string, content []byte, sum string) error {
 	if err := t.write(tmp, content); err != nil {
 		return err
 	}
+	t.writes()
 	if dir := path.Dir(name); dir != "." {
 		if err := t.root.MkdirAll(dir, 0o755); err != nil {
 			return err
