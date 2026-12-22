@@ -88,6 +88,10 @@ type Server struct {
 	// configTimeout, in nanoseconds, replaces configCallTimeout. Zero
 	// means the default. Tests set it.
 	configTimeout atomic.Int64
+	// wssIdle and wssWriteByte, in nanoseconds, replace the idle time and
+	// the write-progress time of an upgraded (WSS) connection's HTTP/2.
+	// Zero means the default. Tests set them.
+	wssIdle, wssWriteByte atomic.Int64
 }
 
 // maxMessageBytes bounds one message of a Worker. Envelopes carry ids and

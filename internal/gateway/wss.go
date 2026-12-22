@@ -13,6 +13,10 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
+// wssIdleTimeout ends an upgraded connection with no stream (ADR-033
+// decision 9).
+const wssIdleTimeout = 2 * time.Minute
+
 // CloseWSS stops upgraded connections, which http.Server.Close no longer
 // owns. Call after closing the listener and before Drain.
 func (s *Server) CloseWSS() {
@@ -54,7 +58,14 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
 		defer conn.Close()
 		stop := context.AfterFunc(s.wss, func() { _ = conn.Close() })
 		defer stop()
-		h2 := &http2.Server{IdleTimeout: 2 * time.Minute, WriteByteTimeout: 2 * s.lease}
+		idle, writeByte := wssIdleTimeout, 2*s.lease
+		if d := time.Duration(s.wssIdle.Load()); d > 0 {
+			idle = d
+		}
+		if d := time.Duration(s.wssWriteByte.Load()); d > 0 {
+			writeByte = d
+		}
+		h2 := &http2.Server{IdleTimeout: idle, WriteByteTimeout: writeByte}
 		h2.ServeConn(conn, &http2.ServeConnOpts{
 			Context: s.wss, Handler: rpc,
 			BaseConfig: &http.Server{ErrorLog: log.New(errorLog{s.log}, "", 0)},
