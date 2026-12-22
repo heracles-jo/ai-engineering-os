@@ -2167,9 +2167,12 @@ func TestAFileBeingWrittenDoesNotGoWithAnother(t *testing.T) {
 		e.mustOnce()
 		for range 4 {
 			c.pass(time.Second)
-			// A glance saw b.md change each time: it is the first part
-			// again when the look reads it.
+			// A glance saw b.md change each time, and read more than
+			// the first part; it is the first part again when the look
+			// reads it.
+			e.write("personal/b.md", "the first part and more")
 			e.syncer.touched(map[string]bool{"b.md": true})
+			e.write("personal/b.md", "the first part")
 			e.mustOnce()
 		}
 		if len(e.plane.published) != 1 {
