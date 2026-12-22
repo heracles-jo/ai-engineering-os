@@ -4,9 +4,9 @@
 - **운영 방식.** Claude Code가 Orchestrator이자 구현 A, Codex CLI가 구현 B다(P1에서도 둘을 함께 쓰는 것을 사용자가 승인했다. Codex는 사용자가 로그인한 그대로: API key나 새 과금 없음). 구현 agent마다 worktree와 branch가 따로이고 동시에 둘까지다. 공유 상태 파일(`context/`)은 Orchestrator가 마지막에 정리한다. 독립 리뷰는 그대로 둘이다(Claude 구현이면 Codex CLI가 첫 reviewer, Codex 구현이면 새 문맥의 Claude Code agent). 쌓은 PR은 실제 의존이 있을 때만이다.
 - **우선순위(지시 10).** 제품 기능의 구현이 먼저다. merge·conflict·기록은 CI와 리뷰를 기다리는 시간에 한다. 품질 기준·보안 정책·독립 리뷰·사용자 승인·자동 merge 조건은 그대로다. 새 정책 문서·ADR·도구를 이 지시 때문에 만들지 않는다.
 - **전달의 기록(지시 8).** 새 체계 없이 `context/ACTIVE_TASKS.yaml`의 `status`와 `delivery`(ADR-029)로 적는다. PR을 열었거나 리뷰·CI가 끝난 것만으로는 DONE이 아니다.
-- **2026-12-22 15시 반의 상태.** main `5d13406`. 이날 main에 들어간 것: #30(P1-004B, `5e8a496`), #36(OPS-007, `5ad04ab`), #31(OPS-006, `a444915`), #32(P1-002C, `7534096`) — 넷은 사용자가 GitHub에서 merge했다 — 와 #34(P1-006, `5d13406`, agent가 merge). 열린 PR: #35(P1-004C: 명시 승인됨, main을 합쳤다, 재확인 리뷰와 CI 중), #37(OPS-007의 후속: 이 기록이 든 PR).
-- **진행 중인 구현.** P1-001D(replay·idempotency·lease·인증서 갱신. Claude Code, `agent/P1-001D-2`, 5차 수정 중, push 전), P1-001C(인증된 WSS fallback. Codex CLI가 구현 중, `agent/P1-001C-1`: P1-001D 위에 쌓았다 — 같은 연결 code를 고친다. 새 의존성 `github.com/coder/websocket`은 ADR-009가 아직 제안이어서 명시 승인 대상이다).
-- **다음.** P1-004C merge → P1-001D의 리뷰·PR·승인 요청 → P1-001C의 검증·리뷰·PR → P1-GATE(둘째 PC가 필요하다: D2). P2는 사용자의 gate 승인 전에는 시작하지 않는다.
+- **2026-12-22 15시 45분의 상태.** main `37df047`. 이날 main에 들어간 것: #30(P1-004B, `5e8a496`), #36(OPS-007, `5ad04ab`), #31(OPS-006, `a444915`), #32(P1-002C, `7534096`) — 넷은 사용자가 GitHub에서 merge했다 — 와 #34(P1-006, `5d13406`)·#35(P1-004C, `37df047`): 이 둘은 agent가 merge했다(명시 승인, 리뷰 둘 PASS, CI 성공 뒤). 열린 PR: #37(OPS-007의 후속: 이 기록이 든 PR), #38(P1-001D: 5차 리뷰와 CI 중, 명시 승인 대상).
+- **진행 중인 구현.** P1-001D(replay·idempotency·lease·인증서 갱신. Claude Code, `agent/P1-001D-2`, PR #38), P1-001C(인증된 WSS fallback. Codex CLI가 구현 중, `agent/P1-001C-1`: P1-001D 위에 쌓았다 — 같은 연결 code를 고친다. 새 의존성 `github.com/coder/websocket`은 ADR-009가 아직 제안이어서 명시 승인 대상이다).
+- **다음.** P1-001D의 5차 리뷰와 승인 요청(ADR-031 "승인받는 것" 1–12) → P1-001C의 검증·리뷰·PR → P1-GATE(둘째 PC가 필요하다: D2). P2는 사용자의 gate 승인 전에는 시작하지 않는다.
 - **주인이 할 일(agent가 하지 않았다).** self-hosted runner 둘(`aeos-synology-linux-01`, `heracless-Mac-mini`)의 등록이 public 저장소에 남아 있다: workflow는 그 label을 쓰지 않지만, 등록을 지우는 것만이 fork PR이 그 runner에 닿지 않는다는 확실한 보장이다([runbook](../docs/runbooks/CI_RUNNERS.md)).
 
 ## P1-004B 인계
@@ -26,6 +26,7 @@
 - 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-006/README.md)의 "열린 low". 남은 강화는 제안 task P1-006A–P1-006E(승인 전)다.
 
 ## P1-004C 인계
+- **main에 들어갔다 (2026-12-22 15:31 KST, PR #35, main `37df047`. DONE).** main의 run 50991113641 성공. 아래는 PR이 열려 있던 때의 기록이다.
 - **지금 (2026-12-22 오후)**: PR은 [#35](https://github.com/heracles-jo/ai-engineering-os/pull/35)다(base main). P1-006(#34)이 main에 들어갔고(`5d13406`) 그 main을 합쳤다(`ea2cba1`). 사용자가 ADR-026의 승인 대상 1–10을 명시 승인했다([원문](audits/2026-12-22_OWNER_INSTRUCTION_9.md) 4절: code와 설계의 승인이고 실제 운영 database의 작업은 들지 않는다. P1-004I·P1-004J도 들지 않는다). 그 지시대로 복구 훈련(`make restore-test`)을 hosted runner의 Linux에서 따로 돌려 기록했다(run 50988316166, [ADR-026](../docs/adr/ADR-026.md)의 "CI가 GitHub-hosted runner로 바뀐 뒤, 그리고 승인"). 그러려고 더했던 CI의 job은 독립 리뷰 둘이 승인 범위 밖이라고 해서(M1) 뺐다: workflow는 main과 같다. job을 두는 것은 제안이다(승인 전). 남은 것: 그 수정의 재확인(두 reviewer), 최신 commit의 CI, merge, main의 CI. 판정과 run은 PR #35에 적는다. 아래는 그 전의 기록이다.
 - **DONE이 아니다.** 구현과 여덟 round의 수정(Claude Code)이 독립 리뷰를 통과했다: Codex CLI 8차(Part A low 6, Part B low 6)와 Claude Code 새 문맥 reviewer 9차(low 0)가 `05e7ff8..a31c3e6`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004C-1`(`a31c3e6`, base `4791f49`, worktree `.claude/worktrees/P1-004C-1`)이고 그대로 둔다.
 - 그 base는 main에 들어가지 못한 `agent/P1-006-1`이어서, 변경(`4791f49..a31c3e6`, 19 commit, 58 파일)을 P1-006의 복구 branch `agent/P1-006-2` 위로 옮긴 branch가 `agent/P1-004C-2`(worktree `.claude/worktrees/P1-004C-2`)다. 옮긴 diff(`2f7f1b2..0c15eaa`)도 두 reviewer가 PASS(Codex CLI low 4·6, 새 문맥 reviewer low 2). 그 뒤 `agent/P1-006-2`의 `936276a`(PR #34)를 합쳤고(충돌은 PROJECT_STATUS.md 하나), 리뷰의 low와 B-L19(안내하는 git 명령도 저장소 안에서는 시작할 때 include를 처리한다)를 문서로 고쳤다: 그 merge와 문서 commit의 확인은 PR에 적는다. backup의 위협은 T-46이다. [증거 README](evidence/P1-004C/README.md)의 "main 쪽으로 옮기기".
