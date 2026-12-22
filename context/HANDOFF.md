@@ -1,5 +1,12 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
+## P1-001C 인계
+- **지금 (2026-12-22 19시)**: [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42)를 열었다. **PR #38(`agent/P1-001D-2`) 위에 쌓은 PR이다**: 그 branch를 지우면 이 PR이 merge 없이 닫힌다. #38이 main에 들어가면 base를 main으로 바꾼다. IN_REVIEW, DONE이 아니다.
+- 구현: `482f7c3`은 Codex CLI, 그 위는 Claude Code. [ADR-033](../docs/adr/ADR-033.md)(제안). gateway는 같은 TLS 1.3 listener의 `/wss` Upgrade 위에 같은 gRPC service를 싣고, Worker는 `--transport auto|grpc|wss`다. D3(WSS를 P1에서 할지)은 묻지 않았다: POL-004가 P1에 둔다.
+- 1차 독립 리뷰(`7f055cb`)는 둘 다 FAIL(새 문맥 Claude: medium 1·low 6, Codex CLI: medium 3·low 4. 모두 계약 test의 빈틈이었고 제품 결함의 보고는 없었다). `ee4c5f9..f09cbea`에서 P1-001D 6차(`28d2295`)를 합치고 고쳤다. 제품 code가 바뀐 곳은 하나다(`3596501`: WSS에서도 pin 불일치를 그렇게 말한다).
+- 다음: P1-001D의 7차가 나오면 다시 합친다(그 branch가 main `dcb73fb`를 합친 뒤에: 그래야 `TestStagingIsBounded`가 통과한다). 2차 독립 리뷰(같은 reviewer들), CI, 두 번째 Mac으로의 실제 WSS 실행, 명시 승인(ADR-033 "승인받는 것" 1–3) 요청.
+- 미검증: 실제 두 PC·NAT·HTTP/2를 막는 중간 장비, Windows 실행, 빠른 재접속 제한이 WSS 시도와 섞이는 경우.
+
 ## P1-001D 인계
 - **지금 (2026-12-22 15시 40분)**: [PR #38](https://github.com/heracles-jo/ai-engineering-os/pull/38)을 열었다(base main). 5차 수정까지 commit했고(`ecaf73c`) main `37df047`을 합쳤다(`047677d`). 남은 것: 5차 독립 리뷰 둘(판정은 PR에), CI, 명시 승인(ADR-031 "승인받는 것" 1–12), merge. 아래에서 "push 전", "push하지 않는다"는 그 전의 말이다.
 - **IN_PROGRESS, DONE이 아니다.** branch `agent/P1-001D-2`(worktree `.claude/worktrees/P1-001D-2`)는 `agent/P1-004B-2` 위에서 개발했다(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge, 개발 이력의 base로 둔다). **PR #30은 main에 `5e8a496`으로 merge되었고 그 tree는 `a50a524`와 같다: 의존은 채워졌다.** main을 이 branch에 합치는 것은 coordinator가 한다. `58642c3`까지 push했고 PR #38이다(6차 commit `b825b00..1c33546`과 그 기록 commit도 push한다). [ADR-031](../docs/adr/ADR-031.md)(제안): Worker stream의 durable update(`ControlUpdate`, 지금은 갱신된 인증서뿐)와 ack 기준 replay, 연결된 동안 새 key로 인증서 갱신(마지막 1/3, 갱신 인증서로 stream을 열 때 Hello Ack 전에 옛 것 폐기), gateway pin의 알림(`gateway prepare`, DB에 두지 않고 stream마다, 그 stream의 연결이 받은 인증서가 `current`일 때만 채택). migration 00012, runbook [WORKER_RENEWAL.md](../docs/runbooks/WORKER_RENEWAL.md).

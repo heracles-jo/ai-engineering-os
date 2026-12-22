@@ -948,7 +948,11 @@
     {
       "id": "P1-001C",
       "title": "인증된 WSS fallback",
-      "status": "TODO",
+      "status": "IN_REVIEW",
+      "agent": "Codex (구현 482f7c3), Claude Code (P1-001D와의 통합, 계약 test, 리뷰의 수정)",
+      "branch": "agent/P1-001C-1",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/42",
+      "evidence": "context/evidence/P1-001C/",
       "depends_on": ["P1-001B", "P1-001D"],
       "policies": ["POL-004"],
       "requirements": ["REQ-004"],
@@ -956,7 +960,17 @@
       "acceptance": "gRPC와 WSS가 같은 schema·인증·replay·fencing 계약 테스트를 통과",
       "expected_files": ["api/", "internal/gateway/", "internal/worker/"],
       "estimated_cost": "0",
-      "note": "P1에서 할지 사용자 결정 필요 (P1 계획 D3)"
+      "note": "D3은 묻지 않았다: POL-004가 WSS fallback을 P1에 두므로 P1에서 했다(HANDOFF). ADR-033(제안). PR #42는 PR #38(agent/P1-001D-2) 위에 쌓았다: #38이 main에 들어가면 base를 main으로 바꾼다. 명시 승인 대상: 새 의존성 github.com/coder/websocket v1.8.17, 공개 전송 계약의 추가, 인증서·인증·session 경계(ADR-033 \"승인받는 것\" 1–3).",
+      "delivery": {
+        "implemented": "YES agent/P1-001C-1. 482f7c3은 Codex CLI의 구현(바꾸지 않고 commit), 그 위는 Claude Code: P1-001D와의 merge(0e3ced3: 58642c3, ee4c5f9: 28d2295), gateway test를 loopback TCP로, 두 전송의 계약 test, ADR-033. 1차 리뷰 뒤(0cf7c13..f09cbea): auto의 전송 선택·backoff test, WSS로 강제된 Worker의 pin 불일치 진단(제품 변경 3596501), WSS 한도마다의 test, 전송을 넘는 fencing의 남는 결과(PostgreSQL).",
+        "tested": "PENDING fe4cde0에서 make check, make contract-breaking, go test -race(gateway·worker·workertransport·cmd), make docs-check exit 0, 변형 17건 검출. make test-integration은 exit 2: 이 branch가 건드리지 않은 internal/configrepo의 TestStagingIsBounded 하나(날짜에 묶인 test, main에서도 실패, PR #40이 main dcb73fb에서 고쳤다). main을 합친 뒤 다시 돌린다. 실제 두 PC·NAT·Windows는 미검증.",
+        "pr": "YES #42 (base agent/P1-001D-2: 쌓은 PR)",
+        "ci": "PENDING",
+        "review": "NO 1차(7f055cb): 새 문맥의 Claude reviewer FAIL(medium 1, low 6), Codex CLI FAIL(medium 3, low 4). 고쳤고 2차는 아직이다.",
+        "approval": "PENDING 명시 승인 대상(ADR-033 \"승인받는 것\" 1–3). 요청 전이다.",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
     },
     {
       "id": "P1-GATE",
