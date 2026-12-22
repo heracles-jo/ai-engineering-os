@@ -75,6 +75,13 @@ M = [
      [("\t\t\tif err := send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_GatewayPins{\n\t\t\t\tGatewayPins: &workerv1.GatewayPins{Current: s.pin, Next: s.nextPin}}}); err != nil {\n\t\t\t\treturn end(\"send\", err)\n\t\t\t}\n",
        "\t\t\tfor range 2 {\n\t\t\t\tif err := send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_GatewayPins{\n\t\t\t\t\tGatewayPins: &workerv1.GatewayPins{Current: s.pin, Next: s.nextPin}}}); err != nil {\n\t\t\t\t\treturn end(\"send\", err)\n\t\t\t\t}\n\t\t\t}\n")],
      INTEG, "TestUpdatesReplayOverTheStream$"),
+    # Found in the seventh round's checks: no deadline after the handler returned
+    ("L1", "the handler does not say it is done", GS,
+     [("\t\t\tlive := newLiveController(w)\n\t\t\tdefer live.end()\n", "\t\t\tlive := newLiveController(w)\n")],
+     GP, "TestNoDeadlineAfterTheHandlerReturned$|TestDeadlinesWhileTheHandlerRuns$"),
+    ("L2", "a deadline is set after the end", GS,
+     [("\tif l.done {\n\t\treturn\n\t}\n", "")],
+     GP, "TestNoDeadlineAfterTheHandlerReturned$|TestDeadlinesWhileTheHandlerRuns$"),
     # The verdict does not count a panic (as W0 of the sixth round)
     ("W0", "a test that panics", "internal/worker/review4_test.go",
      [("\talternating(t, func(_ int, stream serverStream) error {\n\t\treturn stream.Send(ctlAck(99))\n\t}, 4)\n",
