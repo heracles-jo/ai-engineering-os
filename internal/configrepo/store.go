@@ -33,6 +33,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -132,6 +133,13 @@ type Store struct {
 // see what strictObjects names, or whose scan finds nothing, would accept
 // what it must refuse.
 func Open(ctx context.Context, root string) (*Store, error) {
+	// git and gitleaks are run from directories of their own: the root is
+	// made absolute, as the system reads it, before anything is set up
+	// under it or named to either.
+	root, err := gitexec.Locate(root)
+	if err != nil {
+		return nil, fmt.Errorf("configrepo: the store's directory: %w", err)
+	}
 	g, err := findGit()
 	if err != nil {
 		return nil, err
@@ -162,12 +170,6 @@ func prepareRoot(root string) error {
 }
 
 func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
-	// git is run from a directory of its own: a root relative to the
-	// server's working directory would name nothing there.
-	root, err := filepath.Abs(root)
-	if err != nil {
-		return nil, fmt.Errorf("configrepo: the store's directory: %w", err)
-	}
 	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
 		return nil, err
 	}

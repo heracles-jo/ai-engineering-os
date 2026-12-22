@@ -157,9 +157,7 @@ func (g Git) RunHeeding(ctx context.Context, v View, stdin io.Reader, args ...st
 }
 
 // OK reports whether a git command succeeded: true, false when git ran and
-// said no, and an error when it could not be asked. git says no by ending
-// with 1; it dies with 128 when it could not do what was asked at all (no
-// repository where GIT_DIR points, for one), which is no answer.
+// said no, and an error when it could not be asked.
 func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
 	_, err := g.Run(ctx, v, nil, args...)
 	var failed *Error
@@ -167,7 +165,7 @@ func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
 	switch {
 	case err == nil:
 		return true, nil
-	case errors.As(err, &failed) && errors.As(failed.Err, &exit) && exit.ExitCode() == 1:
+	case errors.As(err, &failed) && errors.As(failed.Err, &exit):
 		return false, nil
 	default:
 		return false, err

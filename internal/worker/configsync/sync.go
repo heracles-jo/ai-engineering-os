@@ -217,11 +217,13 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	git.OutputLimit = maxPackBytes
-	sync, err := filepath.Abs(o.SyncDir)
+	// Absolute, as the system reads them: git is run from elsewhere, and
+	// the commands a person runs must mean the same directories.
+	sync, err := gitexec.Locate(o.SyncDir)
 	if err != nil {
 		return nil, fmt.Errorf("configsync: the directory to apply to: %w", err)
 	}
-	state, err := filepath.Abs(o.StateDir)
+	state, err := gitexec.Locate(o.StateDir)
 	if err != nil {
 		return nil, fmt.Errorf("configsync: the state directory: %w", err)
 	}

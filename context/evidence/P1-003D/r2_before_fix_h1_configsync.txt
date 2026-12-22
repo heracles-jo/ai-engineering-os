@@ -1,0 +1,19 @@
+--- FAIL: TestARelativeDirectoryIsReadAsTheSystemReadsIt (3.61s)
+    relative_test.go:177: status read another directory's record: [{ScopeID:73000000-0000-7000-8000-000000000001 Name:personal Seq:2 Files:1 Drift:1 RefusedReason: Pending:0 Conflicts:[{Path:poem.md Base:3b1cb15d6db3a85b246eb4a3eea8d7d8f8f6743869db4e477c77c9d9922ad4da Mine:c9fae10fc18642c30b15e0db4bd9e1ee9c07f1c8d00f75efdcb6011a59361b4f Theirs:3faa987269dd72de48574bc13aa84036f52b3740004c03d895774f91c218c5e4}] Unsynced:map[] ProposalRefused:}], <nil>
+    relative_test.go:180: diff read another directory's record: <nil>
+        --- the scope: poem.md
+        +++ this PC: poem.md
+        @@ -1,7 +1,8 @@
+        -ONE
+        +uno
+         two
+         three
+         four
+         five
+         six
+         seven
+        +the decoy's line
+    relative_test.go:189: resolve went to another directory: context deadline exceeded
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	3.927s
+FAIL

@@ -51,7 +51,9 @@ func (d *desk) close() { d.closer() }
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
 	// As New has it: git is run from elsewhere, and a path it is handed
 	// that is relative to where the command was run would point nowhere.
-	stateDir, err := filepath.Abs(stateDir)
+	// The directory is the one the system reads at the path, links and
+	// all: not another one that cleaning the text would name.
+	stateDir, err := gitexec.Locate(stateDir)
 	if err != nil {
 		return nil, fmt.Errorf("configsync: the state directory: %w", err)
 	}

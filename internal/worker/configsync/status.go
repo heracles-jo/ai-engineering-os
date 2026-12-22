@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 )
 
 // ScopeStatus is what the record of one scope says, for a person to read.
@@ -49,7 +51,7 @@ const Held = whyHeld
 // configuration is applied to.
 func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 	// As New and the other commands have it.
-	stateDir, err := filepath.Abs(stateDir)
+	stateDir, err := gitexec.Locate(stateDir)
 	if err != nil {
 		return nil, fmt.Errorf("configsync: the state directory: %w", err)
 	}
