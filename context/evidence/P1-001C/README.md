@@ -290,3 +290,16 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 | `git diff --check origin/agent/P1-001D-2...HEAD` | `r3b-diff-check.txt`의 끝 줄 | `r3b-diff-check.txt` |
 
 부하를 주려고 함께 돌린 `scripts/test-integration.sh -count=2`(enrollment, gateway, configrepo와 그 script가 붙이는 나머지 package)는 판정에 쓰지 않았다. `-count=2`로 같은 DB에서 두 번 돌면 project 이름이 겹치는 tenant 시험과 configrepo의 10분 기한이 실패했고, 부하로서 할 일을 마친 뒤 멈췄다(scratchpad에만 있다).
+
+## 증거의 경로를 가렸다 (3차 리뷰 Codex N1, Claude L3-1)
+
+공개 저장소이므로 이 directory(`context/evidence/P1-001C/`만)의 출력에서 이 PC의 계정 이름이 든 home 경로와 기계마다 다른 임시 directory를 script로 기계적으로 바꿨다. 규칙(위에서부터 먼저 적용):
+
+| 바꾼 것 | 바꾼 꼴 | 곳 |
+|---|---|---|
+| 이 저장소의 worktree 경로(`<home>/project/ai-engineering-os/.claude/worktrees/<이름>`)와 checkout 경로 | `<repo>` | 60 |
+| Claude 세션의 scratch directory(`/private/tmp/claude-<uid>/…/scratchpad`) | `<tmp>` (그 아래의 상대 경로는 그대로) | 30 |
+| 그 밖의 `/tmp/claude-<uid>/…`, `/var/folders/…/T`, `/private/tmp` | `<tmp>` | 0 |
+| 남은 home(`/Users/<계정>`, `/home/<계정>`: mise·Go의 설치와 module cache, osv cache) | `$HOME` (그 아래는 그대로) | 100 |
+
+13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안의 792곳에만 있다, host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.

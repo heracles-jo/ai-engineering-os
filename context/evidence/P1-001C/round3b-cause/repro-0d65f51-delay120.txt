@@ -8,23 +8,23 @@ panic: runtime error: invalid memory address or nil pointer dereference
 
 goroutine 363 [running]:
 net/http/internal/http2.(*responseWriter).SetWriteDeadline(0xe8fb115c3d0, {0x104d36dd0?, 0x104d3ab70?, 0x106211ca0?})
-        /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2741 +0x30
+        $HOME/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2741 +0x30
 net/http.(*ResponseController).SetWriteDeadline(0xc2c2b7f53a4b9968?, {0x1c754d784a?, 0x106211ca0?, 0x106211ca0?})
-        /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/responsecontroller.go:110 +0xe4
+        $HOME/.local/share/mise/installs/go/1.27.5/src/net/http/responsecontroller.go:110 +0xe4
 github.com/heracles-jo/ai-engineering-os/internal/gateway.holdWrites({0x10615b530?, 0xe8fb107fb30?}, 0x1bf08eb000)
-        /private/tmp/claude-501/s/646896434162/scratchpad/r4/C/internal/gateway/server.go:199 +0x74
+        <tmp>/r4/C/internal/gateway/server.go:199 +0x74
 github.com/heracles-jo/ai-engineering-os/internal/gateway.(*Server).Connect(0xe8fb0eaf5e0, {0x10615fa38, 0xe8fb1033c80})
-        /private/tmp/claude-501/s/646896434162/scratchpad/r4/C/internal/gateway/server.go:417 +0x1068
+        <tmp>/r4/C/internal/gateway/server.go:417 +0x1068
 github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1._WorkerGateway_Connect_Handler({0x105f106b8?, 0xe8fb0eaf5e0}, {0x10615d830, 0xe8fb0fc4d00})
-        /private/tmp/claude-501/s/646896434162/scratchpad/r4/C/api/gen/worker/v1/worker_grpc.pb.go:103 +0xe4
+        <tmp>/r4/C/api/gen/worker/v1/worker_grpc.pb.go:103 +0xe4
 google.golang.org/grpc.(*Server).processRPC(0xe8fb0eff208, {0x10615b530, 0xe8fb107f7d0}, 0xe8fb126ce00, 0xe8fb0fa8f30, 0x1061f64a0, 0x0)
-        /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1453 +0xd58
+        $HOME/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1453 +0xd58
 google.golang.org/grpc.(*Server).handleStream(0xe8fb0eff208, {0x10615bdb8, 0xe8fb0ef9590}, 0xe8fb126ce00)
-        /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1598 +0x780
+        $HOME/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1598 +0x780
 google.golang.org/grpc.(*Server).serveStreams.func2.1()
-        /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1099 +0x70
+        $HOME/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1099 +0x70
 created by google.golang.org/grpc.(*Server).serveStreams.func2 in goroutine 360
-        /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1110 +0x128
+        $HOME/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1110 +0x128
 FAIL    github.com/heracles-jo/ai-engineering-os/internal/controlplane  3.088s
 testing: warning: no tests to run
 PASS

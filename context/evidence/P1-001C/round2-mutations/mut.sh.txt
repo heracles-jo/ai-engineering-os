@@ -1,6 +1,6 @@
 #!/bin/zsh
 # usage: mut.sh name file perl-expr "pkgs" testregex [integration]
-S=/private/tmp/claude-501/s/646896434162/scratchpad/r2
+S=<tmp>/r2
 cd $S/src || exit 2
 name=$1 file=$2 expr=$3 pkg=$4 re=$5 integ=$6
 out=$S/out/mut-$name.txt

@@ -2,18 +2,18 @@ bash scripts/supply-chain.sh
 Supply chain reports: bin/scan.ZjqagAZB
 No vulnerabilities found.
 W1222 16:31:38.029541   72528 library.go:141] "github.com/cespare/xxhash/v2" contains non-Go code that can't be inspected for further dependencies:
-/Users/heracles/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0/xxhash_arm64.s
+$HOME/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0/xxhash_arm64.s
 W1222 16:31:38.029701   72528 library.go:141] "golang.org/x/sys/unix" contains non-Go code that can't be inspected for further dependencies:
-/Users/heracles/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/asm_bsd_arm64.s
-/Users/heracles/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/zsyscall_darwin_arm64.s
+$HOME/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/asm_bsd_arm64.s
+$HOME/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/zsyscall_darwin_arm64.s
 W1222 16:31:38.029801   72528 library.go:141] "github.com/coder/websocket" contains non-Go code that can't be inspected for further dependencies:
-/Users/heracles/go/pkg/mod/github.com/coder/websocket@v1.8.17/mask_arm64.s
+$HOME/go/pkg/mod/github.com/coder/websocket@v1.8.17/mask_arm64.s
 Starting filesystem walk for root: /
-Scanned /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001C-1/web/pnpm-lock.yaml file and found 501 packages
-Scanned /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001C-1/go.mod file and found 35 packages
+Scanned <repo>/web/pnpm-lock.yaml file and found 501 packages
+Scanned <repo>/go.mod file and found 35 packages
 End status: 0 dirs visited, 2 inodes visited, 2 Extract calls, 16.401125ms elapsed, 16.402ms wall time
-Loaded npm local db from /Users/heracles/Library/Caches/osv-scalibr/npm/all.zip
-Loaded Go local db from /Users/heracles/Library/Caches/osv-scalibr/Go/all.zip
+Loaded npm local db from $HOME/Library/Caches/osv-scalibr/npm/all.zip
+Loaded Go local db from $HOME/Library/Caches/osv-scalibr/Go/all.zip
 pkg:golang/ 34
 pkg:npm/ 501
 Go licenses: ['Apache-2.0', 'BSD-3-Clause', 'ISC', 'MIT']
