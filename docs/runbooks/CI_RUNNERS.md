@@ -1,8 +1,76 @@
-# CI runner (self-hosted)
+# CI runner (GitHub-hosted)
 
-CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에서만 돈다([ADR-022](../adr/ADR-022.md), 사용자 지시 2026-12-21). GitHub-hosted runner는 쓰지 않고, 그리로 넘어가는 길도 없다. 이 문서는 runner가 무엇을 갖춰야 하는지, job이 runner에 무엇을 남기는지, 무엇을 조심해야 하는지를 적는다. runner를 만들고 고치는 것은 저장소 주인의 일이다: 이 저장소에는 runner의 구성 파일이 없다.
+CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈다([ADR-032](../adr/ADR-032.md), 사용자 지시 2026-12-22). 저장소는 public이고 그 runner는 public 저장소에서 무료다. 저장소 주인의 self-hosted runner는 쓰지 않고 그리로 넘어가는 길도 없다. 2026-12-21–22의 self-hosted 구성([ADR-022](../adr/ADR-022.md))은 맨 아래 "지난 구성"에 그때의 글 그대로 두었다.
 
-## runner 둘
+## job 넷
+
+| check의 이름 | `runs-on` | 돌리는 것 | 언제 | 한도 |
+|---|---|---|---|---|
+| `linux amd64 (go, web, docs)` | `ubuntu-24.04` (x64) | `make check`, pull request에서 `make contract-breaking` | pull request, main의 push | 10분 |
+| `linux amd64 (integration)` | `ubuntu-24.04` | `make test-integration` | pull request, main의 push | 15분 |
+| `linux amd64 (e2e)` | `ubuntu-24.04` | Chromium 설치, `make test-e2e` | pull request, main의 push | 10분 |
+| `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 10분 |
+
+- job은 서로 기다리지 않고 나란히 돈다. **"CI 통과"는 그 commit의 run 전체의 성공이다**: `linux amd64 (go, web, docs)` 하나의 성공은 통합 test와 e2e test의 통과를 뜻하지 않는다.
+- 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`).
+- 잰 시간은 ADR-032 결정 5에 있다.
+
+run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/actions/runs/<id>/jobs --jq '.jobs[] | "\(.name) \(.runner_group_name) \(.labels|join(","))"'`. hosted runner의 group은 `GitHub Actions`다.
+
+## runner의 image가 주는 것
+
+`mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 image의 것이고 GitHub가 주마다 바꾼다**: 이 저장소는 image를 고정하지 않는다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, (Docker를 쓰는 job에서) Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. 확인한 version은 job의 log에 남는다.
+
+| 도구 | 조건 | 왜 |
+|---|---|---|
+| git | **2.38 이상** | 설정 저장소는 git이 정리해 보여 주는 file mode(`100664` 따위)를 `index-pack --strict=badFilemode=error`로 거부한다. 옛 git은 tree의 mode를 정리한 뒤에 검사해서 그런 mode를 보지 못한다. 잰 것: 2.34.1과 2.36.6·2.37.0·2.37.1·2.37.2는 받아들이고 2.37.3·2.37.7·2.38.0과 2.39.5·2.40.4·2.43.0은 거부한다(경계는 2.37.2와 2.37.3 사이다. 고친 것은 2.37.3과 2.38.0의 release note에 있다: ADR-028 배경). 받아들이는 git에서는 `internal/configrepo`의 `TestReceiveRefusesAFileModeGitWouldTidy`가 실패한다(runner의 git이 2.34.1일 때 그랬다). 조건은 2.38 그대로다: preflight는 major.minor만 견주므로 그 검사가 있는 2.37.3–2.37.7의 runner도 멈추고, 그때 preflight가 내는 문구("it does not refuse a non-canonical file mode")는 그 git에는 맞지 않는다(script는 gate라 P1-002B가 고치지 않았다: ADR-028 한계 6) |
+| make, C compiler(`cc`), python3, openssl, curl, tar | 있어야 한다 | `Makefile`, Go의 cgo, `scripts/*.py`(표준 library만 쓴다), `scripts/test-integration.sh`의 password 생성, mise의 설치 |
+| Docker (`(integration)`, `(e2e)` job) | CLI가 있고 daemon이 답한다 | `scripts/test-integration.sh`와 `scripts/test-e2e.sh`가 digest로 고정한 PostgreSQL을 `-p 127.0.0.1::5432`로 띄우고 그 port로 붙는다 |
+| Chromium (`(e2e)` job) | Playwright의 `install --with-deps chromium`이 browser를 받고(cache에 있으면 받지 않는다) OS package를 설치한다 | `make test-e2e` |
+
+이 저장소의 제품도 같은 git을 쓴다: **Control Plane을 돌리는 host의 git도 2.38 이상이어야 한다**(ADR-028).
+
+## cache
+
+읽는 것은 Linux job 셋, **저장하는 것은 main의 push의 run뿐이다**(ADR-032 결정 4). pull request의 run은 fork의 것이든 아니든 cache를 저장하지 않는다. macOS job은 cache를 쓰지 않는다.
+
+| cache | key의 앞머리 | 저장하는 job |
+|---|---|---|
+| mise의 도구 | `mise-v1-` (`jdx/mise-action`이 정한다) | `linux amd64 (go, web, docs)` |
+| Go의 module과 build cache | `go-Linux-X64-` | `linux amd64 (go, web, docs)` |
+| pnpm의 store | `pnpm-Linux-X64-` | `linux amd64 (go, web, docs)` |
+| Playwright의 browser | `playwright-Linux-X64-` | `linux amd64 (e2e)` |
+
+- 보기: `gh cache list`. 지우기: `gh cache delete <key>`(다음 main의 push가 다시 저장한다). 그동안의 pull request는 모두 새로 받는다: 느려질 뿐이다.
+- cache가 깨져 job이 실패하는 것으로 보이면 그 key를 지운다.
+- test는 cache와 상관없이 매번 전부 돈다(`GOFLAGS=-count=1`).
+- 저장소마다 10 GB이고 7일 동안 읽히지 않은 cache는 GitHub가 지운다. 2026-12-22에 hosted runner 때(2026-12-20 전)의 cache 27개가 남아 있었다.
+
+## 실패했을 때
+
+- preflight에서 멈췄다: image가 바뀌어 도구가 없거나 git이 낮아진 것이다. log의 version을 보고 workflow나 조건을 고친다(gate의 변경: 사용자 승인).
+- job이 시작되지 않는다: [GitHub의 상태](https://www.githubstatus.com/)를 본다. public 저장소의 Standard runner에는 요금이 없다. "spending limit" 알림이 나오면 저장소가 private으로 바뀌었거나 larger runner를 부른 것이다.
+- 한도에 닿았다: 성공이 아니다. 잰 시간(ADR-032 결정 5)과 견주어 test가 느려진 것인지 runner가 느린 것인지 본다.
+- 끝난 run을 다시 돌리기: `gh run rerun <id> --failed`.
+
+## 보안: public 저장소
+
+- pull request의 code는 버려지는 가상 기계에서 돈다. workflow에 secret이 없고 token은 `contents: read`다. fork의 run은 읽기만 하는 token을 받는다.
+- **fork의 pull request는 workflow도 바꿔 온다.** 외부 기여자의 run은 주인이 승인해야 돈다(2026-12-22에 모든 외부 기여자로 올렸다). 보기와 되돌리기:
+  - `gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval`
+  - `gh api -X PUT repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors` (전의 값)
+- **외부 pull request의 run을 승인하기 전에 `.github/workflows/`의 변경을 본다.** 특히 `runs-on`.
+- **self-hosted runner 둘이 아직 등록되어 있다**(2026-12-22). 등록이 남아 있으면 `runs-on: self-hosted`로 바꾼 pull request의 run이 승인될 때 NAS와 Mac mini에서 돈다. **떼기를 권한다**(주인의 일이다. NAS와 Mac mini의 data는 지워지지 않는다):
+  - 등록 보기: `gh api repos/<owner>/<repo>/actions/runners --jq '.runners[] | "\(.id) \(.name) \(.status)"'`
+  - 등록 지우기: `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<id>` (runner의 process는 그 뒤 GitHub에 붙지 못한다. NAS의 container `aeos-linux-runner`와 Mac mini의 runner process를 멈추는 것은 그 기계에서 한다)
+  - 다시 쓰려면 runner를 새로 등록해야 한다. public 저장소에서는 권하지 않는다(GitHub 문서).
+- workflow를 고칠 때: `make docs-check`가 `runs-on`, `uses`, `permissions`와 금지 낱말을 글자로 본다(ADR-032 결정 6). 주석에 `runs-on`, `uses:`, `permissions`, `secrets`, `self-hosted`라고 써도 거부한다. 꺼 놓은 job이나 `|| true`는 잡지 못하니 리뷰에서 본다.
+
+## 지난 구성: self-hosted runner (2026-12-21 – 2026-12-22, ADR-022)
+
+아래는 그때의 runbook이다. **지금의 CI에는 해당하지 않는다.** runner를 떼기 전까지 그 기계들에 남아 있는 것(도구의 directory, 익명 volume, 등록)을 정리할 때 본다.
+
+### runner 둘
 
 | | Linux | macOS |
 |---|---|---|
@@ -16,7 +84,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 등록 상태 보기: `gh api repos/<owner>/<repo>/actions/runners --jq '.runners[] | "\(.name) \(.status) \(.labels|map(.name)|join(","))"'`.
 
-## runner가 갖춰야 하는 것
+### runner가 갖춰야 하는 것
 
 `mise.toml`이 고정하는 것(Go, Node, pnpm, buf, vacuum, protoc plugin, gitleaks)은 job이 스스로 받는다. **나머지는 runner의 것이다.** GitHub-hosted runner에서는 image가 주던 것이다. job의 `scripts/ci-preflight.sh`가 아래 표의 도구가 있는지, git의 version, Docker daemon이 답하는지를 확인하고, 없거나 낮으면 이유를 말하고 job을 멈춘다. Chromium은 별도 설치 단계에서 검증한다. 표의 나머지(database의 port에 닿는지, 밖으로 나가는 network)는 확인하지 않는다: job이 돌면서 드러난다.
 
@@ -30,7 +98,7 @@ CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에�
 
 이 저장소의 제품도 같은 git을 쓴다: **Control Plane을 돌리는 host의 git도 2.38 이상이어야 한다**(설정 저장소를 여는 Control Plane은 뜰 때 git의 version을 확인하고 2.38.0보다 낮으면 뜨지 않는다: ADR-028. 제품과 preflight가 version을 읽는 규칙은 같지 않다: ADR-028 한계 6).
 
-## job이 runner에 남기는 것
+### job이 runner에 남기는 것
 
 hosted runner는 job마다 새 기계였다. self-hosted runner는 남는다. 그래서 workflow가 아래를 한다.
 
@@ -44,13 +112,13 @@ Linux runner에서 `$RUNNER_TOOL_CACHE`는 container 안의 `/opt/hostedtoolcach
 
 runner를 비우려면 `$RUNNER_TOOL_CACHE/aeos`를 지운다(다음 job이 다시 받는다). test container가 남았는지 보려면 `docker ps -a --filter label=aeos.owner`.
 
-## runner가 꺼져 있으면
+### runner가 꺼져 있으면
 
 job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공으로 끝나는 길은 없고, 다른 runner로 넘어가지도 않는다.** 기다리는 CI는 통과한 CI가 아니다: merge의 조건(AGENTS.md "조건부 merge"의 CI 통과)을 채우지 못한다. runner가 job을 돌리던 중에 꺼지면 그 job은 성공으로 끝나지 않는다. 한 번 본 것(2026-12-21, runner를 다시 띄웠을 때): 돌던 job이 GitHub에 "진행 중"으로 남아 같은 branch의 다음 run을 막았고, `gh run cancel <id>`로는 풀리지 않았다. `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/force-cancel` 뒤에 "취소됨"으로 끝났고 다음 run이 시작되었다(그 명령들의 출력은 두지 않았다: 증거에는 그 run의 마지막 상태와 시각이 있다). 끝난 run을 다시 돌리려면 `gh run rerun <id> --failed`.
 
 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`). runner 하나는 job을 하나씩 돈다: PR 둘이 같이 올라오면 뒤의 것이 기다린다.
 
-## 보안: job이 그 기계에서 할 수 있는 것
+### 보안: job이 그 기계에서 할 수 있는 것
 
 **job은 PR의 code를 그 기계에서 그대로 실행한다**(test, build script, 의존성의 설치 script). hosted runner에서는 버려지는 가상 기계 안의 일이었다. 지금은 아니다(위협 모델 T-44).
 
@@ -71,7 +139,7 @@ job은 기다린다. 하루가 지나면 GitHub가 실패로 끝낸다. **성공
 - Linux: runner container에 host의 Docker socket을 주는 대신, rootless Docker daemon이나 NAS의 가상 기계 안에서 runner를 돌린다. 그러면 job이 닿는 것이 그 daemon의 사용자나 가상 기계에 그친다(같은 NAS에서 root로 도는 daemon을 하나 더 두는 것은 격리가 아니다). runner container에 memory와 CPU의 한도를 준다. NAS의 Docker를 28 이상으로 올리면 `127.0.0.1`에 내놓은 port가 LAN에 보이지 않는다.
 - **먼저 확인할 것**: Linux runner를 무엇으로 등록했는지. 오래가는 personal access token이 container의 환경 변수나 data volume에 있으면 job이 읽을 수 있다(이 저장소의 작업은 그것을 보지 않았다). 한 번 쓰는 등록 token으로 등록하거나, 그 token이 할 수 있는 것을 runner의 등록에 한정한다. Mac mini의 그 계정에 로그인해 둔 `gh`와 SSH key도 같다: CI만 도는 계정이면 두지 않는다.
 
-## 처음 옮길 때 남은 것 (2026-12-21)
+### 처음 옮길 때 남은 것 (2026-12-21)
 
 - 첫 실행이 Mac mini의 `~/.local/share/mise`에 mise와 도구 여덟을 받았다(workflow가 runner의 directory를 쓰게 하기 전이다). 자리를 정한 뒤의 macOS job은 runner의 directory의 것을 썼다(run 50670230500의 log). 그 directory가 그 전부터 있었는지, 주인의 다른 일이 쓰는지는 보지 않았다: 주인이 mise를 따로 쓰지 않을 때에만 지운다.
 - GitHub의 cache에 hosted runner 때의 것 27개(6.7 GB)가 남아 있다. 더는 쓰이지 않고, GitHub가 일주일 동안 쓰이지 않은 cache를 지운다. 먼저 지우는 것은 주인의 선택이다.
