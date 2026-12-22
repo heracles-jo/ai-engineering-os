@@ -1,0 +1,36 @@
+=== RUN   TestTheCommandsTakeARelativeStateDirectory
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--mine
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/status
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/add
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/no_record
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/an_absolute_directory_is_taken_as_given
+--- PASS: TestTheCommandsTakeARelativeStateDirectory (3.60s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff (0.63s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.50s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.56s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--mine (0.78s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/status (0.54s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/add (0.05s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/no_record (0.00s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/an_absolute_directory_is_taken_as_given (0.55s)
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/the_path_as_written_reads_nothing
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_missing_element_before_..
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_path
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_working_directory
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/the_same_directory_both_ways
+--- PASS: TestARelativeStateDirectoryMustBeOneDirectory (1.59s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/the_path_as_written_reads_nothing (0.00s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/a_missing_element_before_.. (0.00s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_path (0.00s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_working_directory (0.00s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/the_same_directory_both_ways (0.56s)
+=== RUN   TestNewRequiresItsDirectories
+--- PASS: TestNewRequiresItsDirectories (0.02s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	5.622s
+exit 0
+(command: go test -count=1 -v -run 'TestTheCommandsTakeARelativeStateDirectory|TestARelativeStateDirectoryMustBeOneDirectory|TestNewRequiresItsDirectories' ./internal/worker/configsync/ ; state: round three as submitted)

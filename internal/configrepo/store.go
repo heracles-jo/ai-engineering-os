@@ -33,7 +33,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -134,11 +133,10 @@ type Store struct {
 // what it must refuse.
 func Open(ctx context.Context, root string) (*Store, error) {
 	// git and gitleaks are run from directories of their own: the root is
-	// made absolute, as the system reads it, before anything is set up
-	// under it or named to either.
-	root, err := gitexec.Locate(root)
+	// made absolute before anything is set up under it or named to either.
+	root, err := absRoot(root)
 	if err != nil {
-		return nil, fmt.Errorf("configrepo: the store's directory: %w", err)
+		return nil, err
 	}
 	g, err := findGit()
 	if err != nil {
@@ -155,6 +153,39 @@ func Open(ctx context.Context, root string) (*Store, error) {
 		return nil, err
 	}
 	return open(ctx, root, g, leaks)
+}
+
+// errOtherReading says a relative root would be read as one directory by
+// the system and as another once its text is folded: the signer the server
+// loaded by the folded text (LoadSigner) and the store would not be of the
+// same installation.
+var errOtherReading = errors.New("configrepo: the store's directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
+
+// absRoot returns the root as the store keeps it. An absolute root is
+// returned as given. A relative one is made absolute with filepath.Abs,
+// which folds ".." in the text, and that is used only when it names the
+// directory the system reads at the path as written (from a working
+// directory reached through a link, "../store" and "link/../store" can
+// name another): otherwise the store is refused before anything is made.
+// A path the system reads nothing at is returned as given: prepareRoot
+// checks the root as written, before anything joins and folds it, and
+// refuses it as the missing root it is.
+func absRoot(root string) (string, error) {
+	if filepath.IsAbs(root) {
+		return root, nil
+	}
+	given, err := os.Stat(root)
+	if err != nil {
+		return root, nil
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("configrepo: the store's directory: %w", err)
+	}
+	if folded, err := os.Stat(abs); err != nil || !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	return abs, nil
 }
 
 func prepareRoot(root string) error {

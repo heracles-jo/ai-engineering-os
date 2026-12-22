@@ -1,0 +1,8 @@
+=== RUN   TestTheStoreTakesAnAbsoluteDirectoryAsGiven
+    relative_test.go:147: open by the absolute spelling: <nil>
+--- FAIL: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.42s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.747s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestTheStoreTakesAnAbsoluteDirectoryAsGiven' ./internal/configrepo/ ; state: round two's internal/gitexec/path.go (Locate) and store.go (commit 9d7bb02) temporarily in place, real gitleaks on PATH, plus a scratch _test.go file defining errOtherReading so that the package compiles. Review H3: round two accepted the absolute "base/absent/../store" that main refuses, and made the store at base/store)

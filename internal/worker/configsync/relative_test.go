@@ -3,7 +3,6 @@ package configsync
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,6 +125,24 @@ func TestTheCommandsTakeARelativeStateDirectory(t *testing.T) {
 			t.Fatalf("status with no record: %+v, %v", st, err)
 		}
 	})
+	t.Run("an absolute directory is taken as given", func(t *testing.T) {
+		// Nothing is read at the path before it is used: an absolute
+		// spelling with a missing element before ".." is folded where it
+		// is joined, as it always was, and names the state.
+		base := t.TempDir()
+		e := conflictAt(t, filepath.Join(base, "state"), poemOther)
+		sep := string(filepath.Separator)
+		spelled := base + sep + "absent" + sep + ".." + sep + "state"
+		if filepath.Clean(spelled) != e.stateDir {
+			t.Fatal(spelled)
+		}
+		if st, err := ReadStatus(spelled); err != nil || len(st) != 1 || len(st[0].Conflicts) != 1 {
+			t.Fatalf("status by the absolute spelling: %+v, %v", st, err)
+		}
+		if got, err := Diff(ctx, spelled, "poem.md"); err != nil || !strings.Contains(got, "-ONE\n+uno\n") {
+			t.Fatalf("diff by the absolute spelling: %v\n%s", err, got)
+		}
+	})
 }
 
 // conflictAt returns a PC whose state is kept at stateDir, with one
@@ -150,13 +167,26 @@ func conflictAt(t *testing.T, stateDir, mine string) *env {
 	return e
 }
 
-// A relative directory means what the operating system reads at it, not
-// what cleaning the text would say (P1-003D, review H1). The working
-// directory is reached through a link: from there, ".." leads to the
-// link's real parent, while "alias/.." cleaned lexically names the
-// directory the link is in. A state kept there must be neither read, nor
-// locked, nor changed.
-func TestARelativeDirectoryIsReadAsTheSystemReadsIt(t *testing.T) {
+// unchanged fails the test when a PC's files or its record of the conflict
+// are not as they were.
+func (e *env) unchanged(was map[string]string) {
+	e.t.Helper()
+	if got := e.listing(); len(got) != len(was) || got["personal/poem.md"] != was["personal/poem.md"] {
+		e.t.Errorf("the files at %s were changed:\n %v\nwas\n %v", e.stateDir, got, was)
+	}
+	if l := e.ledger(e.personal); len(l.Conflicts) != 1 {
+		e.t.Errorf("the record at %s was changed: %+v", e.stateDir, l)
+	}
+}
+
+// A relative state directory must be one directory: the one the system
+// reads at the path as written, and the one its text names once ".." is
+// folded (P1-003D, reviews H1, H2, H3, L4). The working directory is
+// reached through a link: from there ".." leads to the link's real parent,
+// while "alias/.." folded names the directory the link is in. When the two
+// differ no state is read, locked or changed; when the path as written
+// reads nothing, the commands answer as they do for a missing directory.
+func TestARelativeStateDirectoryMustBeOneDirectory(t *testing.T) {
 	base := t.TempDir()
 	real := filepath.Join(base, "real")
 	if err := os.MkdirAll(filepath.Join(real, "child"), 0o700); err != nil {
@@ -165,104 +195,121 @@ func TestARelativeDirectoryIsReadAsTheSystemReadsIt(t *testing.T) {
 	if err := os.Symlink(filepath.Join(real, "child"), filepath.Join(base, "alias")); err != nil {
 		t.Fatal(err)
 	}
-	// What "../state" names from the alias is base/real/state. The decoy
-	// is at base/state, where "alias/../state" points once cleaned.
-	decoy := conflictAt(t, filepath.Join(base, "state"), poemOther+"the decoy's line\n")
-	untouched := decoy.listing()
-	t.Chdir(filepath.Join(base, "alias"))
 	ctx := context.Background()
+	// The folded reading: "../state" from the alias and "alias/../state"
+	// from base both name base/state once folded.
+	folded := conflictAt(t, filepath.Join(base, "state"), poemOther+"the folded one's line\n")
+	foldedWas := folded.listing()
 
-	// Nothing is at base/real/state yet: the commands find no record.
-	if st, err := ReadStatus("../state"); err != nil || st != nil {
-		t.Errorf("status read another directory's record: %+v, %v", st, err)
-	}
-	if diff, err := Diff(ctx, "../state", "poem.md"); !errors.Is(err, ErrNoOwnScope) {
-		t.Errorf("diff read another directory's record: %v\n%s", err, diff)
-	}
-	// With the decoy's lock held: a command that went there would wait.
-	unlock, err := lockDir(filepath.Join(decoy.stateDir, ledgerDir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	short, cancel := context.WithTimeout(ctx, 3*time.Second)
-	if err := Resolve(short, "../state", "poem.md", false); !errors.Is(err, ErrNoOwnScope) {
-		t.Errorf("resolve went to another directory: %v", err)
-	}
-	cancel()
-	unlock()
-	if got := decoy.listing(); len(got) != len(untouched) || got["personal/poem.md"] != untouched["personal/poem.md"] {
-		t.Errorf("the decoy was changed:\n %v\nwas\n %v", got, untouched)
-	}
-	if l := decoy.ledger(decoy.personal); len(l.Conflicts) != 1 {
-		t.Errorf("the decoy's record was changed: %+v", l)
-	}
-	if t.Failed() {
-		t.FailNow()
-	}
-
-	// A state where the path leads: the commands work with that one, with
-	// the decoy locked all the while.
-	meant := conflictAt(t, filepath.Join(real, "state"), poemOther)
-	unlock, err = lockDir(filepath.Join(decoy.stateDir, ledgerDir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer unlock()
-	short, cancel = context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	want, err := Diff(short, meant.stateDir, "poem.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Diff(short, "../state", "poem.md"); err != nil || got != want || strings.Contains(got, "decoy") {
-		t.Fatalf("diff through the link: %v\n%s", err, got)
-	}
-	if st, err := ReadStatus("../state"); err != nil || len(st) != 1 || len(st[0].Conflicts) != 1 || st[0].Conflicts[0].Mine != hashOf(poemOther) {
-		t.Fatalf("status through the link: %+v, %v", st, err)
-	}
-	if err := Resolve(short, "../state", "poem.md", false); err != nil {
-		t.Fatalf("resolve through the link: %v", err)
-	}
-	meant.wantFiles(map[string]string{"personal/poem.md": poemTop})
-	decoy.wantFiles(untouched)
-	if l := decoy.ledger(decoy.personal); len(l.Conflicts) != 1 {
-		t.Fatalf("the decoy's record was changed: %+v", l)
-	}
-}
-
-// The Worker itself, given relative directories from a working directory
-// reached through a link, keeps its record where the path leads and makes
-// the directory to apply to there too: the same place the commands read
-// (review H1 asked what New does; it did the same as the commands).
-func TestTheWorkerReadsItsDirectoriesAsTheSystemDoes(t *testing.T) {
-	base := t.TempDir()
-	real := filepath.Join(base, "real")
-	for _, dir := range []string{filepath.Join(real, "child"), filepath.Join(real, "state"), filepath.Join(base, "state")} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
+	// held runs f with the lock of each given state held, and a deadline
+	// well short of the wait for a lock: a command that went to one of
+	// them would be told the deadline, not what f expects.
+	held := func(t *testing.T, states []*env, f func(ctx context.Context)) {
+		t.Helper()
+		for _, e := range states {
+			unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlock()
 		}
+		short, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		f(short)
 	}
-	if err := os.Symlink(filepath.Join(real, "child"), filepath.Join(base, "alias")); err != nil {
-		t.Fatal(err)
+
+	t.Run("the path as written reads nothing", func(t *testing.T) {
+		// Nothing is at base/real/state: as for any missing directory.
+		t.Chdir(filepath.Join(base, "alias"))
+		if st, err := ReadStatus("../state"); err != nil || st != nil {
+			t.Errorf("status read another directory's record: %+v, %v", st, err)
+		}
+		held(t, []*env{folded}, func(ctx context.Context) {
+			if diff, err := Diff(ctx, "../state", "poem.md"); !errors.Is(err, ErrNoOwnScope) {
+				t.Errorf("diff: %v\n%s", err, diff)
+			}
+			if _, err := Add(ctx, "../state", nil, true); !errors.Is(err, ErrNoOwnScope) {
+				t.Errorf("add: %v", err)
+			}
+			if err := Resolve(ctx, "../state", "poem.md", false); !errors.Is(err, ErrNoOwnScope) {
+				t.Errorf("resolve: %v", err)
+			}
+		})
+		folded.unchanged(foldedWas)
+	})
+
+	t.Run("a missing element before ..", func(t *testing.T) {
+		// The system reads nothing at "missing/../state"; folded, it is
+		// base/state, and main's commands folded it where the path was
+		// joined and read it (review H3). As for any missing directory.
+		t.Chdir(base)
+		if st, err := ReadStatus("missing/../state"); err != nil || st != nil {
+			t.Errorf("status read the folded directory's record: %+v, %v", st, err)
+		}
+		held(t, []*env{folded}, func(ctx context.Context) {
+			if diff, err := Diff(ctx, "missing/../state", "poem.md"); !errors.Is(err, ErrNoOwnScope) {
+				t.Errorf("diff: %v\n%s", err, diff)
+			}
+			if err := Resolve(ctx, "missing/../state", "poem.md", false); !errors.Is(err, ErrNoOwnScope) {
+				t.Errorf("resolve: %v", err)
+			}
+		})
+		folded.unchanged(foldedWas)
+	})
+
+	// From here both readings exist and differ: base/real/state is what
+	// the system reads, base/state what the text names once folded.
+	read := conflictAt(t, filepath.Join(real, "state"), poemOther)
+	readWas := read.listing()
+	both := []*env{folded, read}
+	refused := func(t *testing.T, rel string) {
+		t.Helper()
+		if st, err := ReadStatus(rel); !errors.Is(err, errOtherReading) {
+			t.Errorf("status %q: %+v, %v", rel, st, err)
+		}
+		held(t, both, func(ctx context.Context) {
+			if diff, err := Diff(ctx, rel, "poem.md"); !errors.Is(err, errOtherReading) {
+				t.Errorf("diff %q: %v\n%s", rel, err, diff)
+			}
+			if _, err := Add(ctx, rel, nil, true); !errors.Is(err, errOtherReading) {
+				t.Errorf("add %q: %v", rel, err)
+			}
+			if err := Resolve(ctx, rel, "poem.md", false); !errors.Is(err, errOtherReading) {
+				t.Errorf("resolve --theirs %q: %v", rel, err)
+			}
+			if err := Resolve(ctx, rel, "poem.md", true); !errors.Is(err, errOtherReading) {
+				t.Errorf("resolve --mine %q: %v", rel, err)
+			}
+		})
+		folded.unchanged(foldedWas)
+		read.unchanged(readWas)
 	}
-	e := newEnv(t)
-	t.Chdir(filepath.Join(base, "alias"))
-	s, err := New(Options{StateDir: "../state", SyncDir: "../newsync", TenantID: e.plane.tenant, Source: e.plane})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, _ := os.Stat(s.o.StateDir)
-	b, err := os.Stat(filepath.Join(real, "state"))
-	if err != nil || !os.SameFile(a, b) {
-		t.Fatalf("the Worker's state directory is %s, not the one the path leads to", s.o.StateDir)
-	}
-	if entries, err := os.ReadDir(filepath.Join(base, "state")); err != nil || len(entries) != 0 {
-		t.Fatalf("the record went where cleaning the text points: %v, %v", entries, err)
-	}
-	if _, err := os.Stat(filepath.Join(real, "newsync")); err != nil {
-		t.Fatalf("the directory to apply to was not made where the path leads: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(base, "newsync")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("a directory was made where cleaning the text points: %v", err)
-	}
+	t.Run("a link in the path", func(t *testing.T) {
+		// From base, the physical directory (review L4: main's ReadStatus
+		// read base/real/state here, and main's commands locked it and
+		// read base/state).
+		t.Chdir(base)
+		refused(t, "alias/../state")
+	})
+	t.Run("a link in the working directory", func(t *testing.T) {
+		t.Chdir(filepath.Join(base, "alias"))
+		refused(t, "../state")
+	})
+	t.Run("the same directory both ways", func(t *testing.T) {
+		// A directory below the linked working directory: "state" read by
+		// the system and folded are both base/real/child/state.
+		below := conflictAt(t, filepath.Join(real, "child", "state"), poemOther+"the lower one's line\n")
+		t.Chdir(filepath.Join(base, "alias"))
+		if st, err := ReadStatus("state"); err != nil || len(st) != 1 || len(st[0].Conflicts) != 1 || st[0].Conflicts[0].Mine != hashOf(poemOther+"the lower one's line\n") {
+			t.Fatalf("status: %+v, %v", st, err)
+		}
+		held(t, both, func(ctx context.Context) {
+			if err := Resolve(ctx, "state", "poem.md", false); err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+		})
+		below.wantFiles(map[string]string{"personal/poem.md": poemTop})
+		folded.unchanged(foldedWas)
+		read.unchanged(readWas)
+	})
 }

@@ -1,0 +1,12 @@
+=== RUN   TestTheStoreTakesAPlainRelativeDirectory
+--- PASS: TestTheStoreTakesAPlainRelativeDirectory (0.99s)
+=== RUN   TestTheStoreRefusesARelativeDirectoryReadTwoWays
+    relative_test.go:110: open by "link/../store": <nil>
+--- FAIL: TestTheStoreRefusesARelativeDirectoryReadTwoWays (0.42s)
+=== RUN   TestTheStoreTakesAnAbsoluteDirectoryAsGiven
+--- PASS: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.01s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	1.750s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestTheStoreTakesAPlainRelativeDirectory|TestTheStoreRefusesARelativeDirectoryReadTwoWays|TestTheStoreTakesAnAbsoluteDirectoryAsGiven' ./internal/configrepo/ ; state: absRoot's relative branch temporarily replaced by filepath.Abs alone at the top of Open, no guard; real gitleaks on PATH. Open accepted "link/../store" and made the store where the folded text points)

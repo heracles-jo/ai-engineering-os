@@ -45,17 +45,59 @@ type desk struct {
 
 func (d *desk) close() { d.closer() }
 
+// errOtherReading says a relative state directory would be read as one
+// directory by the system and as another once its text is folded.
+var errOtherReading = errors.New("configsync: the state directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
+
+// errNoStateDir says the system reads nothing at a relative state
+// directory as written. The commands answer it as they do a directory
+// with no record: they do not fold the text and look there.
+var errNoStateDir = errors.New("configsync: nothing is at the state directory")
+
+// absStateDir returns the state directory for the commands as New keeps
+// it: absolute, since git is run from elsewhere and a path relative to
+// where the command was run would point nowhere there. An absolute
+// directory is returned as given. A relative one is made absolute with
+// filepath.Abs, which folds ".." in the text, and that is used only when
+// it names the directory the system reads at the path as written: from a
+// working directory reached through a link, "../state" and "alias/../state"
+// can name another, and then the command refuses rather than read, lock
+// or change either. A path the system reads nothing at ("../state" from a
+// linked directory with nothing at the link's real parent, "missing/../
+// state") is errNoStateDir: joining the text would fold it and name a
+// directory the path as written does not reach. Any other failure to read
+// the path is told as it is.
+func absStateDir(dir string) (string, error) {
+	if filepath.IsAbs(dir) {
+		return dir, nil
+	}
+	given, err := os.Stat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", errNoStateDir
+	}
+	if err != nil {
+		return "", fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	if folded, err := os.Stat(abs); err != nil || !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	return abs, nil
+}
+
 // openDesk takes the lock and opens the owner's own scope. A Worker that
 // is running holds the lock while it looks, which is short: the command
 // waits for it.
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
-	// As New has it: git is run from elsewhere, and a path it is handed
-	// that is relative to where the command was run would point nowhere.
-	// The directory is the one the system reads at the path, links and
-	// all: not another one that cleaning the text would name.
-	stateDir, err := gitexec.Locate(stateDir)
+	stateDir, err := absStateDir(stateDir)
+	if errors.Is(err, errNoStateDir) {
+		return nil, ErrNoOwnScope
+	}
 	if err != nil {
-		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+		return nil, err
 	}
 	root := filepath.Join(stateDir, ledgerDir)
 	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {

@@ -2,13 +2,10 @@ package configsync
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
-
-	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 )
 
 // ScopeStatus is what the record of one scope says, for a person to read.
@@ -50,10 +47,13 @@ const Held = whyHeld
 // asks nothing of the Control Plane and looks at no file of the directory
 // configuration is applied to.
 func ReadStatus(stateDir string) ([]ScopeStatus, error) {
-	// As New and the other commands have it.
-	stateDir, err := gitexec.Locate(stateDir)
+	// As the other commands have it.
+	stateDir, err := absStateDir(stateDir)
+	if errors.Is(err, errNoStateDir) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+		return nil, err
 	}
 	root := filepath.Join(stateDir, ledgerDir)
 	entries, err := os.ReadDir(root)
