@@ -140,10 +140,13 @@ func (s *Syncer) Run(ctx context.Context) {
 	// a store, does not walk the directories. That look takes what is
 	// there as the directories once it holds the state directory and has
 	// the heads, before it looks at them: what changes after, while it
-	// runs or later, is found by the glance after it.
+	// runs or later, is found by the glance after it. What was found
+	// before, while nothing watched the directories (another process held
+	// them, or there was no store), is not old: its age begins again.
 	baseline := false
 	s.following = func() {
 		if !baseline {
+			clear(s.ages)
 			mark = s.glance()
 			glanceAt = time.Now().Add(tm.glance)
 			baseline = true
@@ -193,8 +196,10 @@ func (s *Syncer) Run(ctx context.Context) {
 			last = time.Now()
 			switch {
 			case busy || unavailable:
-				// No glances while only the interval makes the Worker look.
+				// No glances while only the interval makes the Worker look,
+				// and what was found is not watched: it is not old.
 				baseline = false
+				clear(s.ages)
 			case !baseline:
 				// The look did not come to the directories: the next takes
 				// what is there then.

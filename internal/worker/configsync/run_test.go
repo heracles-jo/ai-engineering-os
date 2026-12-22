@@ -2540,3 +2540,74 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 		})
 	}
 }
+
+// N9: what a look found before the Worker could not follow (another
+// process held the state directory, or there was no store) is not old
+// when it can again: no glance watched it meanwhile. A file found half
+// written, extended and then back to that half while nothing watched, is
+// not published by the first look after: its age begins again there.
+func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"busy", "unavailable"} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			var unlock func()
+			stopped := make(chan struct{})
+			// Without a store the Worker looks at twenty intervals.
+			r := e.run("absent", 250*time.Millisecond, nil)
+			r.count(func() int {
+				r.onLooked = func(int) {
+					// Run's own goroutine, right after the look that
+					// found the half: the next cannot follow.
+					if unlock != nil || len(r.syncer.ages[e.personal.ID]) == 0 {
+						return
+					}
+					unlock = func() {}
+					if state == "busy" {
+						u, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						unlock = u
+					} else {
+						e.plane.listErr = ErrUnavailable
+					}
+					close(stopped)
+				}
+				return 0
+			})
+			e.write("personal/notes.md", "the first half\n")
+			<-stopped
+			waitFor(t, "a look that cannot follow", func() bool {
+				return r.count(func() int {
+					if n := len(r.errs); n > 0 && r.errs[n-1] != nil {
+						return 1
+					}
+					return 0
+				}) == 1
+			})
+			// No glance watches now.
+			e.write("personal/notes.md", "the first half\nand the second\n")
+			e.write("personal/notes.md", "the first half\n")
+			time.Sleep(2 * testTiming.quiet)
+			lists := r.count(func() int {
+				if state == "busy" {
+					unlock()
+				} else {
+					e.plane.listErr = nil
+				}
+				return r.lists
+			})
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if at := r.count(func() int { return r.publishedAt[0] }); at < lists+2 {
+				t.Fatalf("published at the %d-th look after the Worker could follow again; not before the second", at-lists)
+			}
+			if got := r.sentFiles(t, 0); got["notes.md"] != "the first half\n" {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}
