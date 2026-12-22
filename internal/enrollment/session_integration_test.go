@@ -287,7 +287,7 @@ func TestDatabaseGuardsWorkerSessions(t *testing.T) {
 		 WHERE table_schema = 'public' AND table_name = 'worker_sessions'`).Scan(&columns); err != nil {
 		t.Fatal(err)
 	}
-	if want := "capability_ids,cert_fingerprint,connected_at,control_next_pin,control_pin,control_seq,disconnected_at,epoch,last_heartbeat_at,os_arch,protocol_version,tenant_id,worker_id,worker_version"; columns != want {
+	if want := "capability_ids,cert_fingerprint,connected_at,control_seq,disconnected_at,epoch,last_heartbeat_at,os_arch,protocol_version,tenant_id,worker_id,worker_version"; columns != want {
 		t.Errorf("worker_sessions has columns %s, want %s", columns, want)
 	}
 

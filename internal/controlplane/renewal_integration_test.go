@@ -280,10 +280,10 @@ func TestWorkerRenewsAndFollowsTheGateway(t *testing.T) {
 	enrolledAt := time.Now()
 	m.run()
 
-	// The pins come as an update the Worker keeps.
+	// The pins come on the stream.
 	waitFor(t, 20*time.Second, "the next pin", func() bool {
 		st, err := worker.LoadState(m.dir)
-		return err == nil && st.NextServerPin == next.Pin() && st.ServerPin == current.Pin() && st.ControlSeq >= 1
+		return err == nil && st.NextServerPin == next.Pin() && st.ServerPin == current.Pin()
 	}, m)
 
 	// Renewal after renewal, the same Worker stays.
@@ -390,6 +390,8 @@ type rawStream struct {
 	seq    uint64
 	inbox  chan received2
 	cancel context.CancelFunc
+	// pins are the GatewayPins messages read so far.
+	pins []*workerv1.GatewayPins
 }
 
 type received2 struct {
@@ -471,6 +473,9 @@ func (r *rawStream) updates(d time.Duration) []*workerv1.ControlUpdate {
 		if u := msg.GetUpdate(); u != nil {
 			out = append(out, u)
 		}
+		if p := msg.GetGatewayPins(); p != nil {
+			r.pins = append(r.pins, p)
+		}
 	}
 	return out
 }
@@ -518,10 +523,25 @@ func csrPEM(t *testing.T, key *ecdsa.PrivateKey) string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
 }
 
-// AT-004 (P1-001D), on the wire: what a Worker did not acknowledge comes
-// again on its next stream, after what it acknowledged, in order and once;
-// a Worker that does not keep updates is sent none; a Worker ahead of the
-// registry is told OutOfRange; an ack of nothing sent ends the stream.
+// sessionCert is the fingerprint of the certificate the Worker's session
+// row says the stream was opened with.
+func (p *renewalPlane) sessionCert(t *testing.T, workerID tenant.ID) []byte {
+	t.Helper()
+	var fp []byte
+	p.asOwner([]string{"worker_sessions"}, func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `SELECT cert_fingerprint FROM worker_sessions WHERE worker_id = $1`, workerID).Scan(&fp)
+	})
+	return fp
+}
+
+// AT-004 (P1-001D), on the wire: a Worker that keeps updates is told the
+// pins of the certificates the gateway loaded on every stream; what it did
+// not acknowledge comes again on its next stream, after what it
+// acknowledged, in order and once; a Worker that does not keep updates is
+// sent none; a Worker ahead of the registry is told OutOfRange; an ack of
+// nothing sent ends the stream. A stream opened with a renewed certificate
+// retires the old one before it is answered, whether or not the Worker
+// keeps updates, and a stream of the old certificate still open loses it.
 func TestUpdatesReplayOverTheStream(t *testing.T) {
 	p := newRenewalPlane(t, 0)
 	next, err := gateway.PrepareIdentity(p.caDir, time.Now())
@@ -546,26 +566,28 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	cert := tls.Certificate{Certificate: [][]byte{enr.Certificate.DER}, PrivateKey: key}
 	scope := &workerv1.Scope{TenantId: tenant.FormatID(enr.Worker.TenantID), WorkerId: tenant.FormatID(enr.Worker.ID)}
 	const quiet = 700 * time.Millisecond
+	wantPins := func(s *rawStream, what, current, next string) {
+		t.Helper()
+		if len(s.pins) != 1 || s.pins[0].GetCurrent() != current || s.pins[0].GetNext() != next {
+			t.Fatalf("%s: pins %v, want %s %s", what, s.pins, current, next)
+		}
+	}
 
-	// The first stream gets the pins, and acknowledges something it was
-	// never sent: the stream ends.
+	// The first stream gets the pins and no update, and acknowledges
+	// something it was never sent: the stream ends.
 	s := openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
-	got := s.updates(quiet)
-	if !sameSeqs(updateSeqs(got), 1) || got[0].GetGatewayPins().GetCurrent() != current.Pin() || got[0].GetGatewayPins().GetNext() != next.Pin() {
+	if got := s.updates(quiet); len(got) != 0 {
 		t.Fatalf("the first stream: %v", got)
 	}
+	wantPins(s, "the first stream", current.Pin(), next.Pin())
 	s.ack(5)
 	if c := s.ended(); c != codes.InvalidArgument {
 		t.Fatalf("an ack of nothing sent: %v", c)
 	}
 
-	// Not acknowledged, it comes again.
-	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
-	if got := s.updates(quiet); !sameSeqs(updateSeqs(got), 1) {
-		t.Fatalf("the second stream: %v", updateSeqs(got))
-	}
-	s.ack(1)
 	// Early, a renewal request gets nothing.
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
+	s.updates(quiet)
 	s.heartbeat(csrPEM(t, key))
 	if got := s.updates(quiet); len(got) != 0 {
 		t.Fatalf("an early renewal: %v", got)
@@ -584,8 +606,8 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.heartbeat(csrPEM(t, nextKey))
-	got = s.updates(quiet)
-	if !sameSeqs(updateSeqs(got), 2) || got[0].GetRenewedCertificate() == nil {
+	got := s.updates(quiet)
+	if !sameSeqs(updateSeqs(got), 1) || got[0].GetRenewedCertificate() == nil {
 		t.Fatalf("a renewal in the window: %v", got)
 	}
 	renewedDER := got[0].GetRenewedCertificate().GetCertificate()
@@ -599,50 +621,51 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	// The stream breaks before the Worker keeps it.
 	s.close()
 
-	// The next stream, after 1, gets 2 and not 1.
-	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
+	// Not acknowledged, it comes again.
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
 	got = s.updates(quiet)
-	if !sameSeqs(updateSeqs(got), 2) || string(got[0].GetRenewedCertificate().GetCertificate()) != string(renewedDER) {
-		t.Fatalf("after 1: %v", updateSeqs(got))
+	if !sameSeqs(updateSeqs(got), 1) || string(got[0].GetRenewedCertificate().GetCertificate()) != string(renewedDER) {
+		t.Fatalf("after 0: %v", updateSeqs(got))
 	}
-	s.ack(2)
+	s.ack(1)
 	s.heartbeat("")
 	if got := s.updates(quiet); len(got) != 0 {
-		t.Fatalf("after acknowledging 2: %v", got)
+		t.Fatalf("after acknowledging 1: %v", got)
 	}
 	s.close()
 
-	// After 2, nothing.
-	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 2})
+	// After 1, nothing.
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
 	if got := s.updates(quiet); len(got) != 0 {
-		t.Fatalf("after 2: %v", got)
+		t.Fatalf("after 1: %v", got)
 	}
 	s.close()
 
-	// Another rotation is prepared. A Worker that does not keep updates
-	// is not told; one that does is.
-	other, err := os.ReadFile(filepath.Join(p.caDir, gateway.NextIdentityFile))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Another rotation is prepared and the server restarted. A Worker that
+	// does not keep updates is told nothing; one that does is told the
+	// pins the gateway loaded now, not what it was told before.
 	if err := os.Remove(filepath.Join(p.caDir, gateway.NextIdentityFile)); err != nil {
 		t.Fatal(err)
 	}
 	third, err := gateway.PrepareIdentity(p.caDir, time.Now())
-	if err != nil || len(other) == 0 {
+	if err != nil {
 		t.Fatal(err)
 	}
 	p.restart(current, third.Pin())
 	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{})
-	if got := s.updates(quiet); len(got) != 0 {
-		t.Fatalf("a Worker that keeps no updates: %v", got)
+	if got := s.updates(quiet); len(got) != 0 || len(s.pins) != 0 {
+		t.Fatalf("a Worker that keeps no updates: %v, %v", got, s.pins)
 	}
 	s.close()
-	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 2})
-	got = s.updates(quiet)
-	if !sameSeqs(updateSeqs(got), 3) || got[0].GetGatewayPins().GetNext() != third.Pin() {
-		t.Fatalf("the third rotation: %v", got)
-	}
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
+	s.updates(quiet)
+	wantPins(s, "the third rotation", current.Pin(), third.Pin())
+	s.close()
+	// Withdrawn, the next pin is told as none.
+	p.restart(current, "")
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
+	s.updates(quiet)
+	wantPins(s, "a withdrawn rotation", current.Pin(), "")
 	s.close()
 
 	// A Worker ahead of the registry is told so.
@@ -651,10 +674,17 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 		t.Fatalf("a Worker ahead: %v", c)
 	}
 
-	// The renewed certificate opens a stream and the old one is retired.
+	// A stream of the old certificate is open when a Worker that keeps no
+	// updates (an older build) opens one with the renewed certificate:
+	// the old certificate is retired before that stream is answered, and
+	// the old stream loses it at its next heartbeat.
+	oldStream := openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
+	oldStream.updates(quiet)
 	renewedCert := tls.Certificate{Certificate: [][]byte{renewedDER}, PrivateKey: nextKey}
-	s = openRaw(t, p.addr, renewedCert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 3})
-	s.updates(quiet)
+	s = openRaw(t, p.addr, renewedCert, scope, &workerv1.Hello{})
+	if msg, err, ok := s.next(15 * time.Second); !ok || err != nil || msg.GetAck() == nil {
+		t.Fatalf("the renewed certificate's stream: %v, %v, %v", msg, err, ok)
+	}
 	old, err := x509.ParseCertificate(enr.Certificate.DER)
 	if err != nil {
 		t.Fatal(err)
@@ -662,8 +692,16 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	if _, err := p.registry.VerifyPeer(context.Background(), old); !errors.Is(err, enrollment.ErrCertificateRejected) {
 		t.Fatalf("the old certificate after the switch: %v", err)
 	}
+	renewedFP := sha256.Sum256(renewedDER)
+	if got := p.sessionCert(t, enr.Worker.ID); string(got) != string(renewedFP[:]) {
+		t.Fatalf("the session is of %x, want the renewed certificate", got)
+	}
+	oldStream.heartbeat("")
+	if c := oldStream.ended(); c != codes.Unauthenticated && c != codes.Aborted {
+		t.Fatalf("the old certificate's stream: %v", c)
+	}
 	s.close()
-	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 3})
+	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
 	if c := s.ended(); c != codes.Unauthenticated {
 		t.Fatalf("the retired certificate: %v", c)
 	}
@@ -674,7 +712,7 @@ func TestUpdatesReplayOverTheStream(t *testing.T) {
 	}, enr.Worker.ID); err != nil {
 		t.Fatal(err)
 	}
-	s = openRaw(t, p.addr, renewedCert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 3})
+	s = openRaw(t, p.addr, renewedCert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
 	if c := s.ended(); c != codes.Unauthenticated {
 		t.Fatalf("a revoked Worker: %v", c)
 	}

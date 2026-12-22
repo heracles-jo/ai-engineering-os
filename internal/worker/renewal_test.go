@@ -2,13 +2,17 @@ package worker
 
 import (
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"log/slog"
+	"math/big"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +41,17 @@ type updateScript struct {
 	certs   [][]byte
 	got     []*workerv1.WorkerEnvelope
 	streams int
+	errs    []error
 	serve   func(attempt int, stream serverStream, hello *workerv1.Hello) error
+}
+
+// fail records what went wrong in a handler, which runs on a goroutine of
+// the server where t.Fatal must not be called. The test fails at its end.
+func (s *updateScript) fail(err error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.errs = append(s.errs, err)
+	return err
 }
 
 func (s *updateScript) Connect(stream serverStream) error {
@@ -75,6 +89,13 @@ func (s *updateScript) snapshot() (hellos []*workerv1.Hello, certs [][]byte, got
 func startUpdateScript(t *testing.T, serve func(attempt int, stream serverStream, hello *workerv1.Hello) error) (*plane, *updateScript) {
 	t.Helper()
 	s := &updateScript{serve: serve}
+	t.Cleanup(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, err := range s.errs {
+			t.Errorf("in the gateway: %v", err)
+		}
+	})
 	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), script: s}
 	if err := keyfile.MakeDir(p.dir); err != nil {
 		t.Fatal(err)
@@ -123,15 +144,30 @@ func (s *updateScript) answer(stream serverStream, then func(*workerv1.WorkerEnv
 // csrKey is the public key of a signing request.
 func csrKey(t *testing.T, text string) *ecdsa.PublicKey {
 	t.Helper()
+	key, err := parseCSR(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func parseCSR(text string) (*ecdsa.PublicKey, error) {
 	block, _ := pem.Decode([]byte(text))
 	if block == nil {
-		t.Fatal("no PEM signing request")
+		return nil, errors.New("no PEM signing request")
 	}
 	csr, err := x509.ParseCertificateRequest(block.Bytes)
-	if err != nil || csr.CheckSignature() != nil {
-		t.Fatalf("the signing request: %v", err)
+	if err != nil {
+		return nil, err
 	}
-	return csr.PublicKey.(*ecdsa.PublicKey)
+	if err := csr.CheckSignature(); err != nil {
+		return nil, err
+	}
+	key, ok := csr.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		return nil, errors.New("not an ECDSA key")
+	}
+	return key, nil
 }
 
 func loadedState(t *testing.T, dir string) State {
@@ -217,19 +253,27 @@ func TestRenewalWaitsForTheWindow(t *testing.T) {
 
 // signFor signs what the gateway would for the key of a signing request:
 // a certificate that names the Worker as the one in use does.
-func signFor(t *testing.T, p *plane, csr string, in *x509.Certificate, lifetime time.Duration) []byte {
-	t.Helper()
+func signFor(p *plane, csr string, in *x509.Certificate, lifetime time.Duration) ([]byte, error) {
+	key, err := parseCSR(csr)
+	if err != nil {
+		return nil, err
+	}
 	certPEM, err := p.ca.sign(&x509.Certificate{
-		Subject:     pkix.Name{CommonName: in.Subject.CommonName},
+		Subject:     in.Subject,
 		URIs:        in.URIs,
 		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	}, csrKey(t, csr), lifetime)
+	}, key, lifetime)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	block, _ := pem.Decode(certPEM)
-	return block.Bytes
+	return block.Bytes, nil
+}
+
+func renewal(seq uint64, der []byte) *workerv1.ControlEnvelope {
+	return update(&workerv1.ControlUpdate{Seq: seq, Change: &workerv1.ControlUpdate_RenewedCertificate{
+		RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}})
 }
 
 // A renewed certificate is kept before it is acknowledged, and the next
@@ -255,10 +299,12 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 			if csr == "" || renewed.Load() != nil {
 				return nil
 			}
-			der := signFor(t, p, csr, oldCert, 2*time.Hour)
+			der, err := signFor(p, csr, oldCert, 2*time.Hour)
+			if err != nil {
+				return script.fail(err)
+			}
 			renewed.Store(&der)
-			return stream.Send(update(&workerv1.ControlUpdate{Seq: 1, Change: &workerv1.ControlUpdate_RenewedCertificate{
-				RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}}))
+			return stream.Send(renewal(1, der))
 		})
 	}
 	// Thirty minutes from an hour ago: in the window at once.
@@ -299,26 +345,42 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 	}
 }
 
-// A certificate that is not for the key made for it, or names another
-// Worker, is acknowledged and not used: the Worker goes on with the one it
-// has.
+// A certificate that is not for the key made for it, names another
+// Worker, ends no later than the one in use, or comes for a key that is
+// gone, is acknowledged and not used: the Worker goes on with the one it
+// has, drops the key made for it and asks for the next with a new key (the
+// registry gives a key one certificate, so asking again with the same key
+// would never end).
 func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
-	for name, bad := range map[string]func(t *testing.T, p *plane, csr string, in *x509.Certificate) []byte{
-		"another key": func(t *testing.T, p *plane, _ string, in *x509.Certificate) []byte {
-			other := newKey(t)
-			der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, other)
+	for name, bad := range map[string]func(p *plane, dir, csr string, in *x509.Certificate) ([]byte, error){
+		"another key": func(p *plane, _, _ string, in *x509.Certificate) ([]byte, error) {
+			der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, newKeyOrPanic())
 			if err != nil {
-				t.Fatal(err)
+				return nil, err
 			}
-			return signFor(t, p, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})), in, 2*time.Hour)
+			return signFor(p, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})), in, 2*time.Hour)
 		},
-		"another name": func(t *testing.T, p *plane, csr string, _ *x509.Certificate) []byte {
-			return signFor(t, p, csr, &x509.Certificate{Subject: pkix.Name{CommonName: "someone else"}}, 2*time.Hour)
+		"another name": func(p *plane, _, csr string, in *x509.Certificate) ([]byte, error) {
+			return signFor(p, csr, &x509.Certificate{Subject: pkix.Name{CommonName: "someone else"}, URIs: in.URIs}, 2*time.Hour)
 		},
-		"shorter": func(t *testing.T, p *plane, csr string, in *x509.Certificate) []byte {
-			return signFor(t, p, csr, in, 10*time.Minute)
+		"a URI more": func(p *plane, _, csr string, in *x509.Certificate) ([]byte, error) {
+			uris := append(append([]*url.URL(nil), in.URIs...), &url.URL{Scheme: "urn", Opaque: "aeos:worker:x:y"})
+			return signFor(p, csr, &x509.Certificate{Subject: in.Subject, URIs: uris}, 2*time.Hour)
 		},
-		"not a certificate": func(*testing.T, *plane, string, *x509.Certificate) []byte { return []byte{0x30, 0x00} },
+		"shorter": func(p *plane, _, csr string, in *x509.Certificate) ([]byte, error) {
+			return signFor(p, csr, in, 10*time.Minute)
+		},
+		"not a certificate": func(*plane, string, string, *x509.Certificate) ([]byte, error) { return []byte{0x30, 0x00}, nil },
+		"its key gone": func(p *plane, dir, csr string, in *x509.Certificate) ([]byte, error) {
+			key, err := parseCSR(csr)
+			if err != nil {
+				return nil, err
+			}
+			if err := os.Remove(filepath.Join(dir, keyIDOf(key)+keyFileSuffix)); err != nil {
+				return nil, err
+			}
+			return signFor(p, csr, in, 2*time.Hour)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var sent atomic.Bool
@@ -336,24 +398,158 @@ func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
 					if csr == "" || sent.Swap(true) {
 						return nil
 					}
-					return stream.Send(update(&workerv1.ControlUpdate{Seq: 1, Change: &workerv1.ControlUpdate_RenewedCertificate{
-						RenewedCertificate: &workerv1.RenewedCertificate{Certificate: bad(t, p, csr, oldCert)}}}))
+					der, err := bad(p, dir, csr, oldCert)
+					if err != nil {
+						return script.fail(err)
+					}
+					return stream.Send(renewal(1, der))
 				})
 			}
 			r := start(t, dir, nil)
 			waitFor(t, "the update kept", func() bool { return loadedState(t, dir).ControlSeq == 1 })
-			waitFor(t, "a later heartbeat", func() bool {
+			waitFor(t, "a request for another key", func() bool {
 				_, _, got := script.snapshot()
-				return len(got) > 0 && got[len(got)-1].GetSeq() > 4
+				all := csrs(got)
+				return len(all) >= 2 && !csrKey(t, all[0]).Equal(csrKey(t, all[len(all)-1]))
 			})
 			r.stillRunning()
 			r.stop()
-			hellos, _, _ := script.snapshot()
+			hellos, _, got := script.snapshot()
 			st := loadedState(t, dir)
-			if len(hellos) != 1 || st.KeyID != old.KeyID || st.PendingKeyID == "" {
+			first := keyIDOf(csrKey(t, csrs(got)[0]))
+			if len(hellos) != 1 || st.KeyID != old.KeyID || st.PendingKeyID == first {
 				t.Fatalf("after a certificate that does not fit: %d streams, %+v", len(hellos), st)
 			}
+			if _, err := os.Stat(filepath.Join(dir, first+keyFileSuffix)); !os.IsNotExist(err) {
+				t.Errorf("the key of the certificate not used stays: %v", err)
+			}
 		})
+	}
+}
+
+func newKeyOrPanic() *ecdsa.PrivateKey {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return key
+}
+
+// A Worker whose clock is behind the registry's takes the renewal the
+// registry gives: whether it is valid yet is for the gateway to judge by
+// its own clock when the next stream opens with it. (Before, the Worker
+// refused it and asked again for the same key, which the registry answers
+// once: it never renewed.)
+func TestRenewalWithASkewedClock(t *testing.T) {
+	var issued atomic.Int32
+	script := &updateScript{}
+	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), script: script}
+	if err := keyfile.MakeDir(p.dir); err != nil {
+		t.Fatal(err)
+	}
+	// The gateway's own certificate is valid by the Worker's clock too.
+	id, err := gateway.InitIdentity(p.dir, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.serve(id)
+	p.set(func(p *plane) { p.lifetime = 3 * time.Minute })
+	dir := p.enroll()
+	old := loadedState(t, dir)
+	oldCert, err := loadCertificate(dir, old.KeyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
+		return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+			csr := msg.GetHeartbeat().GetRenewalCsr()
+			if csr == "" || issued.Load() > 0 {
+				return nil
+			}
+			issued.Add(1)
+			// Valid from five minutes ago by the gateway's clock, as the
+			// registry signs: in the future by the Worker's.
+			key, err := parseCSR(csr)
+			if err != nil {
+				return script.fail(err)
+			}
+			now := time.Now()
+			der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
+				SerialNumber: big.NewInt(now.UnixNano()),
+				Subject:      oldCert.Subject, URIs: oldCert.URIs,
+				NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(2 * time.Hour),
+				KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+			}, p.ca.cert, key, p.ca.key)
+			if err != nil {
+				return script.fail(err)
+			}
+			return stream.Send(renewal(1, der))
+		})
+	}
+	// Ten minutes behind; three-minute certificates are in their window
+	// at once.
+	r := start(t, dir, func(o *RunOptions) { o.Now = func() time.Time { return time.Now().Add(-10 * time.Minute) } })
+	waitFor(t, "the renewed certificate in use", func() bool { return loadedState(t, dir).KeyID != old.KeyID })
+	waitFor(t, "the second stream", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 2 })
+	r.stop()
+	if issued.Load() != 1 {
+		t.Fatalf("%d certificates issued", issued.Load())
+	}
+}
+
+// The key of the certificate a renewal replaced stays until a stream opened
+// with the renewed certificate is answered: the gateway retires the old
+// certificate before it answers, and a stream that fails before that
+// leaves a Worker that may still need the old key.
+func TestReplacedKeyGoesOnlyAfterTheAnswer(t *testing.T) {
+	release := make(chan struct{})
+	var renewedDER atomic.Pointer[[]byte]
+	p, script := startUpdateScript(t, nil)
+	p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
+	dir := p.enroll()
+	old := loadedState(t, dir)
+	oldCert, err := loadCertificate(dir, old.KeyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
+		switch attempt {
+		case 1:
+			return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+				csr := msg.GetHeartbeat().GetRenewalCsr()
+				if csr == "" || renewedDER.Load() != nil {
+					return nil
+				}
+				der, err := signFor(p, csr, oldCert, 2*time.Hour)
+				if err != nil {
+					return script.fail(err)
+				}
+				renewedDER.Store(&der)
+				return stream.Send(renewal(1, der))
+			})
+		case 2:
+			// The activation failed: no answer.
+			return status.Error(codes.Unavailable, "the gateway cannot open a session now")
+		case 3:
+			// The answer waits.
+			<-release
+		}
+		return script.answer(stream, nil)
+	}
+	r := start(t, dir, nil)
+	waitFor(t, "the third stream", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 3 })
+	st := loadedState(t, dir)
+	if st.KeyID == old.KeyID || st.RetiredKeyID != old.KeyID {
+		t.Fatalf("before the answer: %+v", st)
+	}
+	if _, err := os.Stat(filepath.Join(dir, old.KeyID+keyFileSuffix)); err != nil {
+		t.Fatalf("the replaced key went before the answer: %v", err)
+	}
+	close(release)
+	waitFor(t, "the replaced key to go", func() bool { return loadedState(t, dir).RetiredKeyID == "" })
+	r.stop()
+	if _, err := os.Stat(filepath.Join(dir, old.KeyID+keyFileSuffix)); !os.IsNotExist(err) {
+		t.Fatalf("the replaced key stays after the answer: %v", err)
 	}
 }
 
@@ -365,8 +561,7 @@ func TestPins(t *testing.T) {
 	a := "sha256:" + strings.Repeat("a", 64)
 	b := "sha256:" + strings.Repeat("b", 64)
 	c := "sha256:" + strings.Repeat("c", 64)
-	s := &session{log: slog.New(slog.DiscardHandler)}
-	s.sawPin(a)
+	s := &session{log: slog.New(slog.DiscardHandler), peerPin: a}
 	for _, tt := range []struct {
 		name  string
 		state State
@@ -463,27 +658,126 @@ func TestOutOfRangeStartsFromZero(t *testing.T) {
 	}
 }
 
-// An update kept already is not kept again; a change this build does not
-// know is kept as seen.
+// An update kept already, or older than what was kept, is not kept again;
+// a change this build does not know is kept as seen.
 func TestKeepIsOnce(t *testing.T) {
 	p := startPlane(t)
 	dir := p.enroll()
 	st := loadedState(t, dir)
 	st.ControlSeq = 3
-	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, now: time.Now}
-	s.sawPin(st.ServerPin)
-	if renewed, err := s.keep(&workerv1.ControlUpdate{Seq: 3, Change: &workerv1.ControlUpdate_GatewayPins{
-		GatewayPins: &workerv1.GatewayPins{Current: st.ServerPin, Next: "sha256:" + strings.Repeat("d", 64)}}}); err != nil || renewed {
-		t.Fatal(renewed, err)
+	if err := saveState(dir, st); err != nil {
+		t.Fatal(err)
 	}
-	if got := loadedState(t, dir); got.NextServerPin != "" {
-		t.Fatalf("an update kept before was kept again: %+v", got)
+	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, now: time.Now}
+	for _, seq := range []uint64{2, 3} {
+		if renewed, err := s.keep(&workerv1.ControlUpdate{Seq: seq}); err != nil || renewed {
+			t.Fatal(renewed, err)
+		}
+		if got := loadedState(t, dir); got.ControlSeq != 3 {
+			t.Fatalf("update %d, kept before, was kept again: %+v", seq, got)
+		}
 	}
 	if _, err := s.keep(&workerv1.ControlUpdate{Seq: 4}); err != nil {
 		t.Fatal(err)
 	}
 	if got := loadedState(t, dir); got.ControlSeq != 4 {
 		t.Fatalf("an unknown change: %+v", got)
+	}
+}
+
+// A running Worker does not write over what trust-server or another
+// enrollment wrote to worker.json while it was connected: what it would
+// record is not recorded, and it reads worker.json again.
+func TestRunningWorkerKeepsWhatAnotherCommandWrote(t *testing.T) {
+	var push atomic.Bool
+	p, script := startUpdateScript(t, nil)
+	dir := p.enroll()
+	script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
+		return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+			if msg.GetHeartbeat() == nil || !push.CompareAndSwap(true, false) {
+				return nil
+			}
+			return stream.Send(update(&workerv1.ControlUpdate{Seq: 1}))
+		})
+	}
+	r := start(t, dir, nil)
+	waitFor(t, "a heartbeat", func() bool { _, _, got := script.snapshot(); return len(got) >= 1 })
+	operator := "sha256:" + strings.Repeat("c", 64)
+	if _, err := TrustServer(dir, operator); err != nil {
+		t.Fatal(err)
+	}
+	push.Store(true)
+	waitFor(t, "the Worker to read worker.json again", func() bool { return strings.Contains(r.logs.String(), "changed by another command") })
+	r.stop()
+	if got := loadedState(t, dir); got.ServerPin != operator || got.ControlSeq != 0 {
+		t.Fatalf("worker.json after trust-server: %+v", got)
+	}
+}
+
+// A stream that cannot record what the gateway's answer settles ends.
+func TestSettleThatCannotBeRecordedEndsTheStream(t *testing.T) {
+	p := startPlane(t)
+	dir := p.enroll()
+	st := loadedState(t, dir)
+	next := "sha256:" + strings.Repeat("b", 64)
+	st.NextServerPin = next
+	if err := saveState(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: st, now: time.Now, peerPin: next}
+	if err := s.settle(); status.Code(err) != codes.Unavailable {
+		t.Fatalf("settle that cannot write: %v", err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.settle(); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadedState(t, dir); got.ServerPin != next || got.NextServerPin != "" {
+		t.Fatalf("after settle: %+v", got)
+	}
+}
+
+// A Worker takes pins only from the connection of the stream that carries
+// them: a gateway that presents the pinned certificate may name the next,
+// and one that names a certificate it does not present is ignored, though
+// the Worker trusts that certificate too.
+func TestPinsFollowTheConnectionOfTheStream(t *testing.T) {
+	p, script := startUpdateScript(t, nil)
+	dir := p.enroll()
+	pinned := loadedState(t, dir).ServerPin
+	prepared, err := gateway.PrepareIdentity(p.dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := "sha256:" + strings.Repeat("c", 64)
+	var told atomic.Pointer[workerv1.GatewayPins]
+	told.Store(&workerv1.GatewayPins{Current: pinned, Next: prepared.Pin()})
+	script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
+		if err := stream.Send(ctlAck(1)); err != nil {
+			return err
+		}
+		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 2, Payload: &workerv1.ControlEnvelope_GatewayPins{GatewayPins: told.Load()}}); err != nil {
+			return err
+		}
+		return script.answer(stream, nil)
+	}
+	r := start(t, dir, nil)
+	waitFor(t, "the next pin", func() bool { return loadedState(t, dir).NextServerPin == prepared.Pin() })
+	r.stop()
+	// Pins said of the prepared certificate, on a connection that presents
+	// the pinned one, are not taken.
+	told.Store(&workerv1.GatewayPins{Current: prepared.Pin(), Next: other})
+	r = start(t, dir, nil)
+	waitFor(t, "the warning", func() bool { return strings.Contains(r.logs.String(), "does not present") })
+	r.stop()
+	if got := loadedState(t, dir); got.ServerPin != pinned || got.NextServerPin != prepared.Pin() {
+		t.Fatalf("after pins of another certificate: %+v", got)
 	}
 }
 
@@ -513,5 +807,81 @@ func TestStateOfUpdates(t *testing.T) {
 	}
 	if st, err := TrustServer(dir, "sha256:"+strings.Repeat("c", 64)); err != nil || st.NextServerPin != "" {
 		t.Fatalf("trust-server: %+v, %v", st, err)
+	}
+}
+
+// Two certificates name the same Worker when their subjects and URI names
+// are the same, name for name.
+func TestSameIdentity(t *testing.T) {
+	worker := func(cn string, uris ...string) *x509.Certificate {
+		c := &x509.Certificate{RawSubject: []byte(cn)}
+		for _, u := range uris {
+			parsed, err := url.Parse(u)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.URIs = append(c.URIs, parsed)
+		}
+		return c
+	}
+	a := worker("w", "urn:aeos:worker:t:1")
+	for name, c := range map[string]struct {
+		other *x509.Certificate
+		same  bool
+	}{
+		"the same":        {worker("w", "urn:aeos:worker:t:1"), true},
+		"another worker":  {worker("w", "urn:aeos:worker:t:2"), false},
+		"another subject": {worker("v", "urn:aeos:worker:t:1"), false},
+		"no URI":          {worker("w"), false},
+		"a URI more":      {worker("w", "urn:aeos:worker:t:1", "urn:aeos:worker:t:2"), false},
+	} {
+		if got := sameIdentity(a, c.other); got != c.same {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+// Enrolling again with --replace removes the key a renewal was waiting
+// for and the key of a certificate a renewal replaced, as well as the key
+// in use: none of them belongs to the new Worker.
+func TestReplaceRemovesTheKeysOfARenewal(t *testing.T) {
+	p := startPlane(t)
+	dir := p.enroll()
+	st := loadedState(t, dir)
+	store, err := openKeyStore(st.KeyStorage, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var extra []string
+	for range 2 {
+		_, pkcs8, id, err := makeKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Put(id, pkcs8); err != nil {
+			t.Fatal(err)
+		}
+		extra = append(extra, id)
+	}
+	st.PendingKeyID, st.RetiredKeyID = extra[0], extra[1]
+	if err := os.WriteFile(filepath.Join(dir, extra[1]+certFileSuffix), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced.PendingKeyID != "" || replaced.RetiredKeyID != "" {
+		t.Fatalf("the new enrollment: %+v", replaced)
+	}
+	for _, id := range append(extra, st.KeyID) {
+		for _, suffix := range []string{keyFileSuffix, certFileSuffix} {
+			if _, err := os.Stat(filepath.Join(dir, id+suffix)); !os.IsNotExist(err) {
+				t.Errorf("%s%s stays: %v", id, suffix, err)
+			}
+		}
 	}
 }

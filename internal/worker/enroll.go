@@ -107,7 +107,7 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	case err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:
 		return State{}, err
 	}
-	oldStorage, oldKeyID := replacedKey(record, o.Replace)
+	oldStorage, oldKeyIDs := replacedKeys(record, o.Replace)
 
 	key, pkcs8, keyID, err := makeKey()
 	if err != nil {
@@ -159,7 +159,12 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	// replace are of no use any more. Nothing else is removed: not what an
 	// enrollment without --replace finds here, and not what another
 	// enrollment put here after this one read worker.json.
-	if oldKeyID != "" && oldKeyID != keyID {
+	// That is the key in use and, after a renewal began or ended (ADR-031),
+	// the key made for the next certificate and the one it replaced.
+	for _, oldKeyID := range oldKeyIDs {
+		if oldKeyID == keyID {
+			continue
+		}
 		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
 			_ = old.Delete(oldKeyID)
 		}
@@ -253,7 +258,7 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	req.Header.Set("Content-Type", "application/json")
 	// A proxy of the environment is used as the stream uses it. TLS runs
 	// through it to the gateway, which is checked all the same.
-	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now, nil), ForceAttemptHTTP2: true}
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now), ForceAttemptHTTP2: true}
 	defer transport.CloseIdleConnections()
 	// No redirect is followed: the code goes to the server that was named.
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {

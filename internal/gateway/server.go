@@ -9,6 +9,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -35,11 +36,15 @@ type Registry interface {
 	CloseSession(ctx context.Context, peer enrollment.Peer, epoch int64) error
 }
 
-// Updater is what the gateway needs from the registry to deliver durable
-// control updates and renew certificates (ADR-031). *enrollment.Service
-// implements it. A registry that does not leaves Workers without either:
-// the gateway then answers as before P1-001D.
+// Updater is what the gateway needs from the registry to renew
+// certificates and deliver durable control updates (ADR-031).
+// *enrollment.Service implements it. A registry that does not leaves
+// Workers without either: the gateway then answers as before P1-001D.
 type Updater interface {
+	// Activate settles the opening of a stream: a certificate issued by
+	// renewal retires the one it renews. It is called for every stream,
+	// before Hello is acknowledged.
+	Activate(ctx context.Context, peer enrollment.Peer, epoch int64) (retired bool, err error)
 	Exchange(ctx context.Context, peer enrollment.Peer, epoch int64, x enrollment.Exchange) (enrollment.ExchangeResult, error)
 }
 
@@ -53,8 +58,10 @@ type Options struct {
 	Logger *slog.Logger
 	// GatewayPin and NextGatewayPin are the pins of the certificate the
 	// gateway presents and of the one prepared to replace it (ADR-031),
-	// told to Workers as an update. Both are empty for a certificate the
-	// operator supplied: Workers verify that one with their system roots.
+	// told to every Worker that resumes updates on every stream. They come
+	// from the certificates the gateway loaded, never from the database.
+	// Both are empty for a certificate the operator supplied: Workers
+	// verify that one with their system roots.
 	GatewayPin, NextGatewayPin string
 	// The timing defaults to the values of workerproto. Tests shorten it.
 	Lease                time.Duration
@@ -166,6 +173,21 @@ func restartCallLimit(ctx context.Context) {
 // configMethods is the path every method of WorkerConfig starts with.
 var configMethods = "/" + workerv1.WorkerConfig_ServiceDesc.ServiceName + "/"
 
+// connectMethod is the path of the Worker stream.
+var connectMethod = workerv1.WorkerGateway_Connect_FullMethodName
+
+type writeLimitKey struct{}
+
+// holdWrites gives what the stream of ctx writes until d from now. A
+// Worker that stops taking what it is sent holds the write; past d the
+// HTTP/2 stream is reset and the handler's write fails. A stream served without this listener (a test's gRPC server) has
+// no such limit.
+func holdWrites(ctx context.Context, d time.Duration) {
+	if rc, ok := ctx.Value(writeLimitKey{}).(*http.ResponseController); ok {
+		_ = rc.SetWriteDeadline(time.Now().Add(d))
+	}
+}
+
 func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -174,6 +196,8 @@ func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() tim
 				limit := &callLimit{rc: http.NewResponseController(w), timeout: configTimeout()}
 				limit.restart()
 				r = r.WithContext(context.WithValue(r.Context(), callLimitKey{}, limit))
+			} else if r.URL.Path == connectMethod {
+				r = r.WithContext(context.WithValue(r.Context(), writeLimitKey{}, http.NewResponseController(w)))
 			}
 			grpcServer.ServeHTTP(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:
@@ -346,15 +370,36 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 			log.Warn("close session", "epoch", epoch, "errorClass", telemetry.Class(err))
 		}
 	}()
+	// What a renewed certificate retires is settled before the Worker is
+	// told the stream is open, whatever it negotiates (ADR-031): the
+	// Worker removes the key of the certificate it replaced only after
+	// that answer.
+	updater, updates := s.registry.(Updater)
+	if updates {
+		retired, err := updater.Activate(ctx, worker, epoch)
+		if err != nil {
+			return s.exchangeError(log, epoch, err)
+		}
+		if retired {
+			log.Info("renewed certificate in use; the one it renews is revoked", "epoch", epoch)
+		}
+	}
 	log.Info("worker connected", "epoch", epoch)
 
 	lastSeq, controlSeq := first.GetSeq(), uint64(0)
-	ack := func(seq uint64) error {
+	// A Worker that takes nothing it is sent loses its stream as one that
+	// sends nothing does. The lease ends a stream that waits for the
+	// Worker, with its status; a write the Worker does not take blocks
+	// where the lease cannot end it, so writes have a lease more, and are
+	// then cut.
+	holdWrites(ctx, 2*s.lease)
+	send := func(env *workerv1.ControlEnvelope) error {
 		controlSeq++
-		return stream.Send(&workerv1.ControlEnvelope{
-			Seq: controlSeq, TraceId: telemetry.ID(ctx),
-			Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq}},
-		})
+		env.Seq, env.TraceId = controlSeq, telemetry.ID(ctx)
+		return stream.Send(env)
+	}
+	ack := func(seq uint64) error {
+		return send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_Ack{Ack: &workerv1.Ack{Seq: seq}}})
 	}
 	if err := ack(lastSeq); err != nil {
 		return err
@@ -365,13 +410,16 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 	}
 
 	// Durable updates (ADR-031), for a Worker that keeps them. acked is
-	// the last update it kept, sent the last one this stream sent it.
-	updater, resume := s.registry.(Updater)
-	resume = resume && hello.GetResumeUpdates()
+	// the last update it kept; outstanding are those this stream sent and
+	// the Worker has not acknowledged, in seq order. Seqs may skip (a
+	// renewal replaces one not taken up), so only a seq this stream sent
+	// may be acknowledged.
+	resume := updates && hello.GetResumeUpdates()
 	acked := hello.GetLastControlSeq()
-	sent := acked
+	var outstanding []uint64
+	sentUpTo := acked
 	exchange := func(x enrollment.Exchange) error {
-		x.Acked, x.GatewayPin, x.NextGatewayPin = acked, s.pin, s.nextPin
+		x.Acked = acked
 		result, err := updater.Exchange(ctx, worker, epoch, x)
 		if err != nil {
 			return s.exchangeError(log, epoch, err)
@@ -380,31 +428,31 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 		case enrollment.RenewalNone:
 		case enrollment.RenewalIssued:
 			log.Info("certificate renewed", "epoch", epoch)
-		case enrollment.RenewalBacklog:
-			log.Warn("certificate not renewed", "epoch", epoch, "reason", string(result.Renewal))
 		default:
 			log.Debug("certificate not renewed", "epoch", epoch, "reason", string(result.Renewal))
 		}
-		if result.Retired {
-			log.Info("renewed certificate in use; the one it renews is revoked", "epoch", epoch)
-		}
 		for _, u := range result.Updates {
-			if u.Seq <= sent {
+			if u.Seq <= sentUpTo {
 				continue
 			}
-			controlSeq++
-			if err := stream.Send(&workerv1.ControlEnvelope{
-				Seq: controlSeq, TraceId: telemetry.ID(ctx),
-				Payload: &workerv1.ControlEnvelope_Update{Update: controlUpdate(u)},
-			}); err != nil {
+			if err := send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_Update{Update: controlUpdate(u)}}); err != nil {
 				return err
 			}
-			sent = u.Seq
+			outstanding = append(outstanding, u.Seq)
+			sentUpTo = u.Seq
 		}
 		return nil
 	}
 	if resume {
-		if err := exchange(enrollment.Exchange{Opened: true}); err != nil {
+		// The pins of the certificates this gateway loaded, and nothing
+		// else: what a Worker trusts next is never read from the database.
+		if s.pin != "" {
+			if err := send(&workerv1.ControlEnvelope{Payload: &workerv1.ControlEnvelope_GatewayPins{
+				GatewayPins: &workerv1.GatewayPins{Current: s.pin, Next: s.nextPin}}}); err != nil {
+				return end("send", err)
+			}
+		}
+		if err := exchange(enrollment.Exchange{}); err != nil {
 			return end("update", err)
 		}
 	}
@@ -450,6 +498,7 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 				return end("registry", status.Error(codes.Unavailable, "the gateway cannot record the heartbeat now"))
 			}
 			timer.Reset(s.lease)
+			holdWrites(ctx, 2*s.lease)
 			if err := ack(lastSeq); err != nil {
 				return end("send", err)
 			}
@@ -469,10 +518,11 @@ func (s *Server) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope
 			// this stream sent and the Worker had not acknowledged may be
 			// acknowledged: at most one look per update sent.
 			seq := msg.GetAck().GetSeq()
-			if seq <= acked || seq > sent {
+			i := slices.Index(outstanding, seq)
+			if i < 0 {
 				return end("protocol", status.Error(codes.InvalidArgument, "the ack names no update sent on this stream"))
 			}
-			acked = seq
+			acked, outstanding = seq, outstanding[i+1:]
 			if err := exchange(enrollment.Exchange{}); err != nil {
 				return end("update", err)
 			}
@@ -510,13 +560,8 @@ func (s *Server) exchangeError(log *slog.Logger, epoch int64, err error) error {
 
 // controlUpdate is the message of an update.
 func controlUpdate(u enrollment.Update) *workerv1.ControlUpdate {
-	out := &workerv1.ControlUpdate{Seq: u.Seq}
-	if u.Certificate != nil {
-		out.Change = &workerv1.ControlUpdate_RenewedCertificate{RenewedCertificate: &workerv1.RenewedCertificate{Certificate: u.Certificate}}
-	} else {
-		out.Change = &workerv1.ControlUpdate_GatewayPins{GatewayPins: &workerv1.GatewayPins{Current: u.GatewayPin, Next: u.NextGatewayPin}}
-	}
-	return out
+	return &workerv1.ControlUpdate{Seq: u.Seq, Change: &workerv1.ControlUpdate_RenewedCertificate{
+		RenewedCertificate: &workerv1.RenewedCertificate{Certificate: u.Certificate}}}
 }
 
 // next returns the Worker's next message, or the status to end the stream

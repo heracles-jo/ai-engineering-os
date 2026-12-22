@@ -177,17 +177,36 @@ func LoadState(dir string) (State, error) {
 // something that is no id does not start a Worker (LoadState), and its key
 // is still the key to remove.
 func replacedKey(record []byte, replace bool) (storage, keyID string) {
-	if !replace {
+	storage, ids := replacedKeys(record, replace)
+	if len(ids) == 0 {
 		return "", ""
+	}
+	return storage, ids[0]
+}
+
+// replacedKeys is replacedKey with the keys a renewal made (ADR-031): the
+// key in use first, then the one made for the next certificate and the one
+// a renewal replaced, each only when it is what a key id is.
+func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
+	if !replace {
+		return "", nil
 	}
 	var s struct {
-		KeyStorage string `json:"keyStorage"`
-		KeyID      string `json:"keyId"`
+		KeyStorage   string `json:"keyStorage"`
+		KeyID        string `json:"keyId"`
+		PendingKeyID string `json:"pendingKeyId"`
+		RetiredKeyID string `json:"retiredKeyId"`
 	}
 	if json.Unmarshal(record, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
-		return "", ""
+		return "", nil
 	}
-	return s.KeyStorage, s.KeyID
+	ids = []string{s.KeyID}
+	for _, id := range []string{s.PendingKeyID, s.RetiredKeyID} {
+		if keyIDPattern.MatchString(id) && id != s.KeyID {
+			ids = append(ids, id)
+		}
+	}
+	return s.KeyStorage, ids
 }
 
 func saveState(dir string, s State) error {
@@ -239,9 +258,8 @@ var systemRoots *x509.CertPool
 // gateway said it presents after its rotation, inside its validity period,
 // and nothing else: no authority can vouch for another one. Without a pin
 // it verifies the certificate by name with the roots of the system, and
-// next is not looked at. seen, when not nil, is told the pin a handshake
-// accepted.
-func serverTLS(pin, next string, now func() time.Time, seen func(pin string)) *tls.Config {
+// next is not looked at.
+func serverTLS(pin, next string, now func() time.Time) *tls.Config {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
 	if pin == "" {
 		cfg.RootCAs = systemRoots
@@ -263,9 +281,6 @@ func serverTLS(pin, next string, now func() time.Time, seen func(pin string)) *t
 		}
 		if t := now(); t.Before(leaf.NotBefore) || !t.Before(leaf.NotAfter) {
 			return errors.New("worker: the server's certificate is not valid now")
-		}
-		if seen != nil {
-			seen(got)
 		}
 		return nil
 	}

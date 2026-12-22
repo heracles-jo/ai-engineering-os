@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -15,12 +17,13 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
-	"sync/atomic"
 	"time"
 
+	"github.com/zalando/go-keyring"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -64,9 +67,8 @@ var (
 
 // enrolled reads what enrolling left in stateDir: where the Control Plane
 // is, the Worker's certificate, and the TLS configuration that presents the
-// certificate and holds the server to what the Worker trusts. seen, when
-// not nil, is told the pin each handshake accepted.
-func enrolled(stateDir string, now func() time.Time, seen func(pin string)) (State, *x509.Certificate, *tls.Config, error) {
+// certificate and holds the server to what the Worker trusts.
+func enrolled(stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
 	state, err := LoadState(stateDir)
 	if err != nil {
 		return State{}, nil, nil, err
@@ -82,10 +84,14 @@ func enrolled(stateDir string, now func() time.Time, seen func(pin string)) (Sta
 	if public, isECDSA := cert.PublicKey.(*ecdsa.PublicKey); !isECDSA || !public.Equal(&key.PublicKey) {
 		return State{}, nil, nil, errors.New("worker: the private key does not belong to the certificate")
 	}
-	tlsConfig := serverTLS(state.ServerPin, state.NextServerPin, now, seen)
+	tlsConfig := serverTLS(state.ServerPin, state.NextServerPin, now)
 	tlsConfig.Certificates = []tls.Certificate{{Certificate: [][]byte{cert.Raw}, PrivateKey: key, Leaf: cert}}
 	return state, cert, tlsConfig, nil
 }
+
+// errKeyMissing says a key store has no key with the id asked for, as
+// opposed to a store that cannot answer now.
+var errKeyMissing = errors.New("worker: the key is not in its store")
 
 // loadKey reads the private key with id from the store storage names.
 func loadKey(storage, stateDir, id string) (*ecdsa.PrivateKey, error) {
@@ -94,6 +100,9 @@ func loadKey(storage, stateDir, id string) (*ecdsa.PrivateKey, error) {
 		return nil, err
 	}
 	pkcs8, err := store.Get(id)
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, keyring.ErrNotFound) {
+		return nil, fmt.Errorf("%w: %w", errKeyMissing, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -112,11 +121,10 @@ func loadKey(storage, stateDir, id string) (*ecdsa.PrivateKey, error) {
 // it breaks. It returns nil when ctx ends, and an error when connecting
 // again cannot help: ErrRefused, ErrCertificateExpired or ErrIncompatible.
 //
-// While connected it keeps what the Control Plane sends as updates
-// (ADR-031): the gateway certificate to trust next, and the certificate it
-// renews in the last third of the one in use, for a key made here. A
-// renewed certificate is taken up at once: the stream ends and the next
-// one opens with it.
+// While connected it keeps what the Control Plane sends (ADR-031): the
+// gateway certificate to trust next, and the certificate it renews in the
+// last third of the one in use, for a key made here. A renewed certificate
+// is taken up at once: the stream ends and the next one opens with it.
 func Run(ctx context.Context, o RunOptions) error {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
@@ -137,13 +145,20 @@ func Run(ctx context.Context, o RunOptions) error {
 		o.Version = "unknown"
 	}
 	// What enrolling left must be usable before anything else happens.
-	if _, _, _, err := enrolled(o.StateDir, o.Now, nil); err != nil {
+	if _, _, _, err := enrolled(o.StateDir, o.Now); err != nil {
 		return err
 	}
 	backoff := o.MinBackoff
 	for {
-		// Read for every stream: a renewal or a pin changes it.
+		// Read for every stream: a renewal, a pin, trust-server or another
+		// enrollment changes it.
+		state, cert, tlsConfig, err := enrolled(o.StateDir, o.Now)
+		if err != nil {
+			return err
+		}
+		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server)
 		w := &session{
+			state: state, cert: cert, tls: tlsConfig, log: log,
 			interval: o.HeartbeatInterval,
 			now:      o.Now,
 			stateDir: o.StateDir,
@@ -151,12 +166,6 @@ func Run(ctx context.Context, o RunOptions) error {
 			syncWait: o.SyncInterval,
 			version:  o.Version,
 		}
-		state, cert, tlsConfig, err := enrolled(o.StateDir, o.Now, w.sawPin)
-		if err != nil {
-			return err
-		}
-		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server)
-		w.state, w.cert, w.tls, w.log = state, cert, tlsConfig, log
 		if !o.Now().Before(cert.NotAfter) {
 			return ErrCertificateExpired
 		}
@@ -164,9 +173,16 @@ func Run(ctx context.Context, o RunOptions) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		if errors.Is(err, errRenewed) {
+		switch {
+		case errors.Is(err, errRenewed):
 			// The next stream opens with the renewed certificate, now.
 			log.Info("certificate renewed; connecting with it")
+			backoff = o.MinBackoff
+			continue
+		case errors.Is(err, errStateChanged):
+			// trust-server or another enrollment changed worker.json while
+			// this stream was up. What it says now is what counts.
+			log.Warn("worker.json was changed by another command; reading it again")
 			backoff = o.MinBackoff
 			continue
 		}
@@ -185,7 +201,7 @@ func Run(ctx context.Context, o RunOptions) error {
 			// after a restore of its database for one. It starts again
 			// from zero: an update is a state, kept twice it is kept once.
 			log.Warn("the Control Plane does not know the last update this Worker kept; starting again from zero")
-			if err := w.resetUpdates(); err != nil {
+			if err := w.change(func(next *State) error { next.ControlSeq = 0; return nil }); err != nil && !errors.Is(err, errStateChanged) {
 				return err
 			}
 		}
@@ -239,6 +255,11 @@ var errStalled = status.Error(codes.Unavailable, "no answer to the last heartbea
 // next stream opens with it.
 var errRenewed = errors.New("worker: the certificate was renewed")
 
+// errStateChanged ends a stream when worker.json is no longer what the
+// stream was opened with: another command (trust-server, enroll --replace)
+// wrote it. The stream does not write over that.
+var errStateChanged = errors.New("worker: worker.json was changed by another command")
+
 type session struct {
 	state    State
 	cert     *x509.Certificate
@@ -252,22 +273,32 @@ type session struct {
 	stateDir string
 	syncDir  string
 	syncWait time.Duration
-	// pin is what the handshake of this stream accepted, for a Worker that
-	// pins the gateway.
-	pin atomic.Pointer[string]
+	// peerPin is the pin of the certificate the gateway presented on the
+	// connection that carries this stream, read from the stream itself
+	// once the gateway answered Hello. It does not change while the stream
+	// lasts.
+	peerPin string
 }
 
-func (s *session) sawPin(pin string) { s.pin.Store(&pin) }
-
-func (s *session) peerPin() string {
-	if p := s.pin.Load(); p != nil {
-		return *p
+// change applies fn to worker.json and records the result in one rename.
+// worker.json must still be what this stream read: when another command
+// wrote it in the meantime, nothing is written and errStateChanged is
+// returned.
+func (s *session) change(fn func(next *State) error) error {
+	now, err := LoadState(s.stateDir)
+	if err != nil {
+		return err
 	}
-	return ""
-}
-
-// save records next as the state, in one rename.
-func (s *session) save(next State) error {
+	if now != s.state {
+		return errStateChanged
+	}
+	next := s.state
+	if err := fn(&next); err != nil {
+		return err
+	}
+	if next == s.state {
+		return nil
+	}
 	if err := saveState(s.stateDir, next); err != nil {
 		return err
 	}
@@ -275,15 +306,23 @@ func (s *session) save(next State) error {
 	return nil
 }
 
-// resetUpdates forgets which update was kept last.
-func (s *session) resetUpdates() error {
-	next := s.state
-	next.ControlSeq = 0
-	return s.save(next)
-}
-
 func (s *session) scope() *workerv1.Scope {
 	return &workerv1.Scope{TenantId: s.state.TenantID, WorkerId: s.state.WorkerID}
+}
+
+// streamPin is the pin of the certificate the server presented on the
+// transport that carries stream, once the stream has a message back.
+func streamPin(stream grpc.ClientStream) string {
+	p, ok := peer.FromContext(stream.Context())
+	if !ok {
+		return ""
+	}
+	info, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(info.State.PeerCertificates) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(info.State.PeerCertificates[0].Raw)
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // run holds one stream until it breaks. connected says whether the gateway
@@ -384,9 +423,14 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 			}
 			if r.msg.GetAck() != nil {
 				if !connected {
+					// The gateway answers Hello after it settled what a
+					// renewed certificate retires (ADR-031).
 					connected = true
+					s.peerPin = streamPin(stream)
 					s.log.Info("connected", "traceId", telemetry.CheckedID(r.msg.GetTraceId()))
-					s.settle()
+					if err := s.settle(); err != nil {
+						return connected, err
+					}
 					if s.syncDir != "" {
 						following = make(chan struct{})
 						go func() {
@@ -397,12 +441,18 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				}
 				silence.Reset(2 * s.interval)
 			}
-			if u := r.msg.GetUpdate(); u != nil {
+			if p := r.msg.GetGatewayPins(); p != nil && connected {
+				if err := s.change(func(next *State) error { s.pins(next, p); return nil }); err != nil {
+					s.log.Error("could not record the gateway's pins", "errorClass", telemetry.Class(err))
+					return connected, stateError(err)
+				}
+			}
+			if u := r.msg.GetUpdate(); u != nil && connected {
 				renewed, err := s.keep(u)
 				if err != nil {
 					// Not acknowledged: it comes again on the next stream.
 					s.log.Error("could not keep an update", "seq", u.GetSeq(), "errorClass", telemetry.Class(err))
-					return connected, status.Error(codes.Unavailable, "an update could not be kept")
+					return connected, stateError(err)
 				}
 				if err := send(&workerv1.WorkerEnvelope{Payload: &workerv1.WorkerEnvelope_Ack{Ack: &workerv1.Ack{Seq: u.GetSeq()}}}); err != nil {
 					return connected, ended(err)
@@ -421,6 +471,9 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 			heartbeat := &workerv1.Heartbeat{}
 			if workerproto.RenewalDue(s.cert.NotBefore, s.cert.NotAfter, s.now()) {
 				csr, err := s.renewalRequest()
+				if errors.Is(err, errStateChanged) {
+					return connected, err
+				}
 				if err != nil {
 					s.log.Error("could not make a renewal request", "errorClass", telemetry.Class(err))
 				}
@@ -435,36 +488,52 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 	}
 }
 
-// settle is what a stream that the gateway accepted settles: a pin the
-// gateway said it would present next becomes the one trusted once a
-// handshake showed it, and the key of a certificate a renewal replaced
-// goes once the renewed one opened a stream.
-func (s *session) settle() {
-	next := s.state
-	if next.NextServerPin != "" && s.peerPin() == next.NextServerPin {
-		next.ServerPin, next.NextServerPin = next.NextServerPin, ""
-		s.log.Info("the gateway presents the certificate it announced; trusting it from now on")
+// stateError is how a stream ends when what it received could not be
+// recorded: errStateChanged as it is (Run reads worker.json again), and
+// anything else as a fault the next stream may not have.
+func stateError(err error) error {
+	if errors.Is(err, errStateChanged) {
+		return err
 	}
-	retired := next.RetiredKeyID
+	return status.Error(codes.Unavailable, "what the gateway sent could not be recorded")
+}
+
+// settle is what a stream that the gateway accepted settles: a pin the
+// gateway said it would present next becomes the one trusted once this
+// stream's connection showed it, and the key of a certificate a renewal
+// replaced goes, now that the gateway retired that certificate. A stream
+// that cannot record this ends: going on with what worker.json does not
+// say could leave a Worker trusting a certificate it will not trust after
+// a restart.
+func (s *session) settle() error {
+	retired := s.state.RetiredKeyID
 	if retired != "" {
-		if store, err := openKeyStore(next.KeyStorage, s.stateDir); err == nil {
-			if err := store.Delete(retired); err != nil {
-				s.log.Warn("could not remove the key of the replaced certificate", "errorClass", telemetry.Class(err))
-				retired = ""
-			}
+		store, err := openKeyStore(s.state.KeyStorage, s.stateDir)
+		if err == nil {
+			err = store.Delete(retired)
 		}
-		if path, err := certPath(s.stateDir, next.RetiredKeyID); err == nil && retired != "" {
+		if err != nil {
+			// Its name stays, and the next stream tries again.
+			s.log.Warn("could not remove the key of the replaced certificate", "errorClass", telemetry.Class(err))
+			retired = ""
+		} else if path, err := certPath(s.stateDir, retired); err == nil {
 			_ = os.Remove(path)
+		}
+	}
+	err := s.change(func(next *State) error {
+		if next.NextServerPin != "" && s.peerPin == next.NextServerPin {
+			next.ServerPin, next.NextServerPin = next.NextServerPin, ""
 		}
 		if retired != "" {
 			next.RetiredKeyID = ""
 		}
+		return nil
+	})
+	if err != nil {
+		s.log.Error("could not record the state", "errorClass", telemetry.Class(err))
+		return stateError(err)
 	}
-	if next != s.state {
-		if err := s.save(next); err != nil {
-			s.log.Warn("could not record the state", "errorClass", telemetry.Class(err))
-		}
-	}
+	return nil
 }
 
 // keep applies an update and records it with its seq, in one rename of
@@ -475,31 +544,28 @@ func (s *session) keep(u *workerv1.ControlUpdate) (renewed bool, err error) {
 		// Kept already. The gateway sends what follows the last kept.
 		return false, nil
 	}
-	next := s.state
-	next.ControlSeq = u.GetSeq()
-	switch change := u.GetChange().(type) {
-	case *workerv1.ControlUpdate_GatewayPins:
-		s.pins(&next, change.GatewayPins)
-	case *workerv1.ControlUpdate_RenewedCertificate:
-		renewed, err = s.renewed(&next, change.RenewedCertificate.GetCertificate())
-		if err != nil {
-			return false, err
+	err = s.change(func(next *State) error {
+		next.ControlSeq = u.GetSeq()
+		if c, ok := u.GetChange().(*workerv1.ControlUpdate_RenewedCertificate); ok {
+			var err error
+			renewed, err = s.renewed(next, c.RenewedCertificate.GetCertificate())
+			return err
 		}
-	default:
 		// A change this build does not know. Kept, and nothing done.
-	}
-	return renewed, s.save(next)
+		return nil
+	})
+	return renewed, err
 }
 
 // pins takes what the gateway said about its certificates. Only a Worker
 // that pins the gateway listens, and only to a gateway that presents the
-// certificate it pins (or the one announced) on this very connection: the
+// certificate it names as current on the connection of this stream: the
 // connection is the authority for what is trusted next.
 func (s *session) pins(next *State, p *workerv1.GatewayPins) {
 	if next.ServerPin == "" {
 		return
 	}
-	if p.GetCurrent() == "" || p.GetCurrent() != s.peerPin() {
+	if p.GetCurrent() == "" || p.GetCurrent() != s.peerPin {
 		s.log.Warn("the gateway announced pins for a certificate it does not present; ignored")
 		return
 	}
@@ -522,37 +588,64 @@ func (s *session) pins(next *State, p *workerv1.GatewayPins) {
 }
 
 // renewed takes a renewed certificate: it must be for the key this Worker
-// made for it, name this Worker as the one in use does, be valid now and
-// outlive the one in use. The certificate goes beside the one in use and
-// worker.json switches to it with the seq. A certificate that is not for
-// the pending key is kept as seen and not used: the key that would make it
-// useful is gone, and the next renewal replaces it.
+// made for it, name this Worker as the one in use does, and end later than
+// the one in use. Whether it is valid now is the gateway's to judge, by its
+// clock, when the next stream opens with it; this Worker's clock may be
+// off. The certificate goes beside the one in use and worker.json switches
+// to it with the seq.
+//
+// A certificate this Worker will not use is acknowledged, and the key made
+// for it is dropped with it: the next request is for a new key, and the
+// registry then replaces the renewal it gave (it does not give a key a
+// second certificate). A key that the store cannot give now is a fault
+// that may pass: the update is not acknowledged and comes again.
 func (s *session) renewed(next *State, der []byte) (bool, error) {
+	drop := func(why string) (bool, error) {
+		s.log.Warn("the renewed certificate is not used; the next request is for a new key", "reason", why)
+		if next.PendingKeyID != "" {
+			if store, err := openKeyStore(next.KeyStorage, s.stateDir); err == nil {
+				_ = store.Delete(next.PendingKeyID)
+			}
+			next.PendingKeyID = ""
+		}
+		return false, nil
+	}
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
-		s.log.Warn("the renewed certificate cannot be parsed; ignored")
-		return false, nil
+		return drop("malformed")
 	}
 	if next.PendingKeyID == "" {
-		s.log.Warn("a renewed certificate came for no key of this Worker; ignored")
-		return false, nil
+		return drop("no pending key")
 	}
 	key, err := loadKey(next.KeyStorage, s.stateDir, next.PendingKeyID)
+	if errors.Is(err, errKeyMissing) {
+		return drop("pending key gone")
+	}
 	if err != nil {
 		return false, err
 	}
-	now := s.now()
 	public, ok := cert.PublicKey.(*ecdsa.PublicKey)
 	switch {
-	case !ok || !public.Equal(&key.PublicKey):
-		s.log.Warn("the renewed certificate is not for the key made for it; ignored")
-		return false, nil
+	case !ok || !public.Equal(&key.PublicKey) || keyIDOf(&key.PublicKey) != next.PendingKeyID:
+		return drop("another key")
 	case !sameIdentity(cert, s.cert):
-		s.log.Warn("the renewed certificate names another Worker; ignored")
-		return false, nil
-	case now.Before(cert.NotBefore) || !now.Before(cert.NotAfter) || !cert.NotAfter.After(s.cert.NotAfter):
-		s.log.Warn("the renewed certificate is not valid now or ends no later than the one in use; ignored")
-		return false, nil
+		return drop("another worker")
+	case !cert.NotAfter.After(s.cert.NotAfter):
+		return drop("ends no later")
+	}
+	// A key a renewal replaced and that could not be removed yet goes
+	// first: its name is about to be taken by the key in use now.
+	if next.RetiredKeyID != "" {
+		store, err := openKeyStore(next.KeyStorage, s.stateDir)
+		if err == nil {
+			err = store.Delete(next.RetiredKeyID)
+		}
+		if err != nil {
+			return false, err
+		}
+		if path, err := certPath(s.stateDir, next.RetiredKeyID); err == nil {
+			_ = os.Remove(path)
+		}
 	}
 	path, err := certPath(s.stateDir, next.PendingKeyID)
 	if err != nil {
@@ -587,8 +680,13 @@ func sameIdentity(a, b *x509.Certificate) bool {
 // may already be on its way fits.
 func (s *session) renewalRequest() ([]byte, error) {
 	if id := s.state.PendingKeyID; id != "" {
-		if key, err := loadKey(s.state.KeyStorage, s.stateDir, id); err == nil && keyIDOf(&key.PublicKey) == id {
+		key, err := loadKey(s.state.KeyStorage, s.stateDir, id)
+		if err == nil && keyIDOf(&key.PublicKey) == id {
 			return signingRequest(key)
+		}
+		if err != nil && !errors.Is(err, errKeyMissing) {
+			// The store cannot answer now; the next heartbeat asks again.
+			return nil, err
 		}
 		s.log.Warn("the key made for the next certificate is gone; making another")
 	}
@@ -603,10 +701,8 @@ func (s *session) renewalRequest() ([]byte, error) {
 	if err := store.Put(id, pkcs8); err != nil {
 		return nil, err
 	}
-	next := s.state
-	old := next.PendingKeyID
-	next.PendingKeyID = id
-	if err := s.save(next); err != nil {
+	old := s.state.PendingKeyID
+	if err := s.change(func(next *State) error { next.PendingKeyID = id; return nil }); err != nil {
 		_ = store.Delete(id)
 		return nil, err
 	}
