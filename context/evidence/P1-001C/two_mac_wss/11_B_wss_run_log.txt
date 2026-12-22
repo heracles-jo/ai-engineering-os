@@ -1,0 +1,11 @@
+B start 2026-12-22T13:32:27Z cwd=$W2 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport wss </dev/null
+13:32:28.444 stream
+13:32:28.466 {"time":"2026-12-22T22:32:28.465682+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:32:43.447 heartbeat 1797946363444130000
+13:32:43.459 rtt 12354000
+13:32:58.447 heartbeat 1797946378441996000
+13:32:58.459 rtt 14245000
+13:33:13.445 heartbeat 1797946393443778000
+13:33:13.459 rtt 12815000
+13:33:18.784 B exit=0
+B ssh ended 2026-12-22T13:33:18Z

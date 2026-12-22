@@ -1,0 +1,6 @@
+## 5: stop control plane container (this run's project only)
+stop requested 2026-12-22T13:38:50.024+00:00
+docker stop exit=0 done 2026-12-22T13:38:50.579+00:00
+start requested 2026-12-22T13:39:15.632+00:00
+docker start exit=0 returned 2026-12-22T13:39:16.823+00:00
+health=healthy at 2026-12-22T13:39:19.386+00:00

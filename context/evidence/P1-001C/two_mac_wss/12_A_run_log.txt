@@ -1,0 +1,74 @@
+A start 2026-12-22T13:33:27Z cwd=$W1 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect worker-probe run --state-dir state --sync-dir sync  (no --transport: default auto)
+13:33:28.036 stream
+13:33:28.102 {"time":"2026-12-22T22:33:28.101657+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","traceId":"3ac17de84587bb03913f735b1105398b"}
+13:33:42.999 heartbeat 1797946422999358000
+13:33:43.002 rtt 3241000
+13:33:58.004 heartbeat 1797946438003626000
+13:33:58.014 rtt 11074000
+13:34:12.999 heartbeat 1797946452999488000
+13:34:13.007 rtt 7486000
+13:34:16.972 {"time":"2026-12-22T22:34:16.972343+09:00","level":"INFO","msg":"changes were published","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":1,"changes":1}
+13:34:17.106 {"time":"2026-12-22T22:34:17.106895+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":1,"changes":0,"conflicts":0}
+13:34:28.001 heartbeat 1797946468001312000
+13:34:28.010 rtt 8881000
+13:34:43.002 heartbeat 1797946483002377000
+13:34:43.008 rtt 6272000
+13:34:58.003 heartbeat 1797946498002188000
+13:34:58.019 rtt 16976000
+13:35:13.002 heartbeat 1797946513000902000
+13:35:13.022 rtt 21492000
+13:35:16.891 {"time":"2026-12-22T22:35:16.891247+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","scope":"01a29df4-1094-7773-9485-a7a18020344b","seq":2,"changes":1,"conflicts":0}
+13:35:28.001 heartbeat 1797946528000744000
+13:35:28.011 rtt 10412000
+13:35:43.002 heartbeat 1797946543001327000
+13:35:43.026 rtt 24628000
+13:35:58.010 heartbeat 1797946558006241000
+13:35:58.050 rtt 43819000
+13:36:13.003 heartbeat 1797946573003083000
+13:36:13.019 rtt 16706000
+13:36:28.005 heartbeat 1797946588003709000
+13:36:28.120 rtt 116873000
+13:36:43.001 heartbeat 1797946603000745000
+13:36:43.014 rtt 13768000
+13:36:58.009 heartbeat 1797946618008591000
+13:36:58.134 rtt 126104000
+13:37:13.005 heartbeat 1797946633003004000
+13:37:13.025 rtt 21765000
+13:37:28.005 heartbeat 1797946648004452000
+13:37:28.025 rtt 20825000
+13:37:43.005 heartbeat 1797946663004155000
+13:37:43.013 rtt 9038000
+13:37:58.004 heartbeat 1797946678003602000
+13:37:58.018 rtt 14404000
+13:38:13.010 heartbeat 1797946693006249000
+13:38:13.026 rtt 19872000
+13:38:28.002 heartbeat 1797946708001940000
+13:38:28.011 rtt 9267000
+13:38:43.003 heartbeat 1797946723002378000
+13:38:43.006 rtt 4381000
+13:38:50.081 {"time":"2026-12-22T22:38:50.081505+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","in":"1.064821867s","error":"Unavailable"}
+13:38:51.150 {"time":"2026-12-22T22:38:51.150268+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc"}
+13:38:51.150 {"time":"2026-12-22T22:38:51.150293+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","in":"2.221140403s","error":"Unavailable"}
+13:38:53.373 {"time":"2026-12-22T22:38:53.373028+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"wss","in":"3.557899892s","error":"Unavailable"}
+13:38:56.933 {"time":"2026-12-22T22:38:56.933759+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc"}
+13:38:56.933 {"time":"2026-12-22T22:38:56.933773+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","in":"6.722110466s","error":"Unavailable"}
+13:39:03.661 {"time":"2026-12-22T22:39:03.659495+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"wss","in":"13.441270361s","error":"Unavailable"}
+13:39:17.116 {"time":"2026-12-22T22:39:17.114237+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc"}
+13:39:17.117 {"time":"2026-12-22T22:39:17.114344+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"grpc","in":"32.130770155s","error":"Unavailable"}
+13:39:49.260 stream
+13:39:49.281 {"time":"2026-12-22T22:39:49.281484+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e42f-7f01-9ab0-73162374df89","server":"127.0.0.1:18443","transport":"wss","traceId":"3ac17de84587bb03913f735b1105398b"}
+13:40:04.262 heartbeat 1797946804261248000
+13:40:04.269 rtt 8503000
+13:40:19.262 heartbeat 1797946819262068000
+13:40:19.272 rtt 10049000
+13:40:34.262 heartbeat 1797946834261169000
+13:40:34.269 rtt 8565000
+13:40:49.263 heartbeat 1797946849262438000
+13:40:49.268 rtt 5440000
+13:41:04.261 heartbeat 1797946864261449000
+13:41:04.266 rtt 4538000
+13:41:19.263 heartbeat 1797946879263444000
+13:41:19.275 rtt 11767000
+13:41:34.262 heartbeat 1797946894262259000
+13:41:34.266 rtt 3865000
+A exit=0 2026-12-22T13:41:47Z

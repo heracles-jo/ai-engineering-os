@@ -306,9 +306,24 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 
 가린 script는 scratch에 두었다(그 정규식 자체가 위의 경로 꼴을 담아, 저장하면 확인 grep에 걸린다: 규칙은 위 표 그대로다). 이 README와 `mask-check.txt`는 규칙 자체를 적으므로 대상에서 뺀다. 그 뒤 저장한 3차 low의 출력(`r3c-*`, `round3c-mutations/`)도 같은 script로 가린 뒤 저장했다.
 
+## 실제 Mac 두 대에서의 WSS (2026-12-22, `9833e11`의 binary, orchestrator가 맡긴 실행)
+위 절들의 "미검증: 실제 두 PC"는 이 실행으로 일부 채워졌다. 기록은 [two_mac_wss/two_mac_wss_run.md](two_mac_wss/two_mac_wss_run.md)(출력 27개 파일, 저장 전에 계정·host·IP·경로를 가렸다). 작성 쪽의 실행이다: 독립 리뷰가 아니다. 제품 code는 `9833e11`과 같다(그 뒤의 commit은 test·증거·기록만 바꿨다: `git diff 9833e11..HEAD -- '*.go' ':!*_test.go'`가 비어 있다).
+
+| # | 본 것 | 판정 |
+|---|---|---|
+| 1 | 두 번째 Mac의 Worker를 `--transport wss`로 등록·실행: Worker 로그 `connected` `"transport":"wss"`, `/v1/workers`의 connected, heartbeat 모두 ACK | PASS |
+| 2 | gRPC Worker(Mac 1)와 WSS Worker(Mac 2) 사이의 설정 동기화 양방향: 게시 → 적용 보고 12.6 s, 16.1 s | PASS |
+| 3 | `--transport auto`로 다시 실행: gRPC로 붙음 | PASS |
+| 4 | fallback: ClientHello의 ALPN에 h2가 있는 연결만 끊는 relay(python 표준 library, TLS를 끝내지 않는다) 뒤에서 `grpc` 강제는 30초 동안 연결 0, `auto`는 `next attempt uses WSS` 뒤 약 2초 만에 wss로 붙고 heartbeat가 이어짐 | PASS |
+| 5 | 끊김: gateway(이 실행의 container만)를 25초 멈췄다 다시 띄움, 터널을 끊었다 다시 엶: 두 번 모두 wss로 다시 붙음(재개 요청부터 약 6.9 s) | PASS |
+| 6 | 폐기: 거부되고 exit 1, 재시도(wss, auto)도 거부·exit 1. auto는 거부 뒤 WSS로 다시 시도하지 않음 | PASS |
+
+여전히 미검증: 실제 NAT와 HTTP/2를 막는 실제 중간 장비(4는 만든 조건이다: TLS 연결을 끊는 실패만 보았고 `DeadlineExceeded`·무응답 경로는 보지 않았다), Windows, WSS 경로의 rollback·인증서 갱신 중 전송 교체·한도·장시간 실행. 관찰 셋(결함으로 단정하지 않았다): dev Compose에는 `--gateway-wss`가 없어 사본의 Compose 정의에만 더했다(`two_mac_wss/00_compose_wss_change.diff`: 이 저장소의 Compose는 바꾸지 않았다), 일시 장애 뒤 `auto`의 첫 성공이 WSS면 그 stream이 끝날 때까지 WSS에 머문다(ADR-033 결정 6대로), 서버 로그에는 전송이 보이지 않는다.
+
 ## 3차 low의 마감 (HEAD `c0145c4`, 2026-12-22)
 
 - Codex N2: `vanish_test.go`가 이제 gateway가 본 전송(자르기 전 `[tr]`, 다시 붙은 뒤 `[tr tr]`), FIN이 실제로 나갔는지(`CloseWrite` 오류면 실패, FIN 수: fin이면 1 이상, silent면 0), 그리고 둘이 다르게 알아채짐(FIN은 한 interval 0.1 s 안, silent는 반 interval 0.05 s 뒤)을 본다. 한도의 근거: 측정은 FIN 0.011–0.027 s, silent 0.209–0.227 s(부하 약 12–21). FIN 한도 0.1 s는 측정의 네 배 가까이이고, 부하는 알아챔을 늦출 뿐이므로 silent의 아래 한도는 부하로 깨지지 않는다(silent는 침묵 타이머만 알아챌 수 있고 마지막 답은 자르기 전 한 interval 안에 왔으므로 최소 한 interval 뒤다). 변형(사본에서, `round3c-mutations/`): reviewer의 둘(n2a 모든 연결에 gRPC credentials → wss 경우가 "the gateway saw [grpc]"로 실패, n2b 모든 경우 silent → fin 경우가 "no FIN was sent"로 실패), n2c(FIN을 세되 보내지 않음 → 0.216 s로 "not within an interval" 실패), v1·v2 다시(모두 exit 1).
+- **그 뒤의 정정 (orchestrator, 같은 날):** FIN과 silent를 가르는 두 시간 한도(0.1 s 안, 0.05 s 뒤)를 **Worker가 스스로 적는 이유**의 확인으로 바꿨다. 0.1 s는 이 PC에서의 측정의 네 배일 뿐이라 느린 CI 장비에서 흔들릴 수 있다고 보았다. 지금의 단언: silent 뒤에는 Worker의 `disconnected; connecting again` 줄의 `error`가 `no answer to the last heartbeats`(침묵 timer, `client.go`의 `errStalled`)이고, FIN 뒤에는 그것이 아니다. 시간 한도는 1 s 하나만 남는다(`CloseNow`와 기다리는 close를 가른다). 위 문단의 "한 interval 안 / 반 interval 뒤"와 n2c의 실패 문구는 바꾸기 전의 것이다. 다시 본 것: 부하 아래 `-race -count=20` exit 0(`r3d-vanish-race-count20-loaded.txt`), FIN을 세되 보내지 않는 변형은 사본에서 exit 1("after a FIN the Worker says the silence ended the stream", `round3c-mutations/mut-n2c-fin-counted-not-sent-r3d.txt`). reviewer의 두 변형(n2a, n2b)이 걸리는 단언(전송, FIN 수)은 그대로다: 다시 돌리지는 않았다.
 
 | 명령 | 파일 | exit |
 |---|---|---|

@@ -1,0 +1,5 @@
+## 2a: after A's edit (Mac 1 UTC 2026-12-22T13:34:30Z)
+{"id": "01a29df5-bb78-7c9d-958c-2d53c812de67", "seq": 1, "parent": null, "createdAt": "2026-12-22T13:34:16.936992Z"}
+## 2b: after B's edit (Mac 1 UTC 2026-12-22T13:35:20Z)
+{"id": "01a29df6-66cb-7480-accf-7aa29bf0678a", "seq": 2, "parent": "01a29df5-bb78-7c9d-958c-2d53c812de67", "createdAt": "2026-12-22T13:35:00.771514Z"}
+{"id": "01a29df5-bb78-7c9d-958c-2d53c812de67", "seq": 1, "parent": null, "createdAt": "2026-12-22T13:34:16.936992Z"}
