@@ -54,7 +54,21 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. �
 
 ## 명령과 결과 (6차)
 
-(아래 "6차 검증" 표에 채운다.)
+돌린 tree는 `da23a4c`(scratch의 깨끗한 detached worktree, 이 기록 commit의 바로 앞). 줄 끝 공백은 지우고 tab은 공백 넷으로 펼쳤다. 다른 worktree의 test가 같이 돌던 host였다(load 34–57).
+
+| 명령 | tree | exit | 출력 | 결과 |
+|---|---|---|---|---|
+| `git fetch origin` 뒤 `mise exec -- make check` | `da23a4c` | 0 | [make-check-6.txt](make-check-6.txt) | `ok` 23줄, 서로 다른 package 22(`api`가 두 번). `internal/worker` 68.8초 |
+| `mise exec -- go test -count=1 -race ./internal/worker/... ./internal/gateway/ ./cmd/controlplane/ ./cmd/worker/ ./internal/enrollment/` | `da23a4c` | 0 | [race-6.txt](race-6.txt) | 여섯 package ok, DATA RACE 없음 |
+| `mise exec -- make contract-breaking` | `da23a4c` | 0 | [make-contract-breaking-6.txt](make-contract-breaking-6.txt) | `buf breaking` 통과, REST "No changes detected" |
+| `GOOS=windows go vet ./internal/worker ./internal/dirlock ./internal/gateway ./cmd/...`, 같은 것을 `GOOS=linux` | `da23a4c` | 0, 0 | — (출력 없음) | build 확인만 |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-001d-6 mise exec -- make test-integration` | `da23a4c` | 0 | [make-test-integration-6.txt](make-test-integration-6.txt) | PostgreSQL 18.7, 서로 다른 package 23 ok, FAIL 없음(`internal/controlplane` 118.3초). 끝난 뒤 `aeos.owner=p1-001d-6` container 0개 |
+| `mise exec -- make docs-check`, `git diff --check a50a524...HEAD` | `da23a4c` | 0, 0 | [make-docs-check-6.txt](make-docs-check-6.txt) | validate_bundle PASS(30 policies, 30 trace rows, 30 acceptance cases), 66 tests OK. 공백 오류 없음(앞선 실행이 `mutations6-*`의 tab과 끝 빈 줄을 잡아 `da23a4c`에서 고쳤다) |
+| `python3 context/evidence/P1-001D/mutations6.py unit` | 코드는 `4af52df`와 같은 working tree | 0 | [mutations6-unit.txt](mutations6-unit.txt) | 아래 "변형 검사 (6차)" |
+
+이 표 앞의 실행 하나는 버렸다: 그 `make test-integration`이 도는 사이 같은 worktree의 test 파일을 고쳐(Claude L1) 섞인 tree를 돌렸다(exit 0이었으나 기록으로 쓰지 않는다). 그 실행의 `go test -race`는 위 "결함마다의 처리"의 DATA RACE를 잡아 1이었다.
+
+부하에서 본 것(기록만): 고치는 중에 같은 worktree에서 `go test -race -count=3 ./internal/worker/...`를 load 54에서 돌렸을 때 `TestASpentKeyIsDropped/in_the_answer_to_the_request`와 `TestReplacedKeyGoesOnlyAfterTheAnswer`가 한 번씩 실패했고 `internal/worker/configsync`가 10분 시간 초과로 끝났다. 둘은 6차가 바꾸지 않은 길이다(update가 없어 `ownAcks`는 비어 있다). 같은 둘을 같은 load에서 `-race -count=5`로 다시 돌려 10번 모두 통과했다. 짧은 heartbeat 간격의 침묵 timer가 부하에서 stream을 끊어 그 stream의 `spent` 답을 잃는 것으로 보이나 log를 남기지 않은 실행이라 확인하지 못했다: "열린 것"에 적었다.
 
 ## 변형 검사 (6차)
 
@@ -503,5 +517,6 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 - 사용자가 고를 것: 갱신의 끝(상한 없음 / 7일보다 긴 사슬 총수명 상한), ADR-013·ADR-011·ADR-024 문장의 변경, rollback 뒤 남는 부모 인증서의 정리.
 - 남은 경쟁: 명령이 lock을 얻은 뒤 그 경로의 directory를 옮기거나 link를 바꾸는 것(ADR-031 한계 18, 닫는 길 `openat`은 "제안(승인 전)").
 - test가 없는 것: 실제 OS keychain이 해독 오류를 내는 경우(그 오류형은 메모리 keychain으로 넣었다), Windows의 `LockFileEx`와 Windows의 경로 철자(build와 `GOOS=windows go vet`만), Linux에서의 실행(`GOOS=linux go vet`만), 사람이 lock 없이 `worker.json`을 고치는 경우(한계 12), 멈춘 key store 호출(끊을 수 없다, 한계 12), `ca rotate`의 철자(`serve`의 입구는 6차에 test가 생겼다: B-L17).
+- 부하에서 한 번씩 실패한 단위 test 둘(`TestASpentKeyIsDropped`의 한 경우, `TestReplacedKeyGoesOnlyAfterTheAnswer`, 위 "명령과 결과 (6차)"). 원인은 확인하지 못했다.
 - 시간에 기대는 test 가운데 이번에 바꾸지 않은 것: `TestWaitingForTheLockEnds`의 기다림, trust test의 1.5초, identity test의 300ms 창(`TestRotationRemovesOnlyWhatItRead`, `TestAServerReadsTheCertificatesOfOneMoment`, `TestServeWaitsForTheCertificateCommands`: 기다리지 않는 쪽은 그 안에 끝나므로 바쁜 host에서는 놓칠 수 있다. 거짓 실패가 아니라 거짓 통과 쪽이다).
 - 실제 Keychain·Secret Service에서의 갱신, Linux binary, 두 PC·NAT(AT-004는 `PARTIAL` 그대로), 실제 시계로 7일.
