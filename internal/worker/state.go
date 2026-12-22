@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -127,15 +128,76 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a malformed next server fingerprint", stateFile)
 	case s.PendingKeyID != "" && (!keyIDPattern.MatchString(s.PendingKeyID) || s.PendingKeyID == s.KeyID):
 		return fmt.Errorf("worker: %s holds a malformed pending key id", stateFile)
-	case s.RetiredKeyID != "" && (!keyIDPattern.MatchString(s.RetiredKeyID) || s.RetiredKeyID == s.KeyID):
+	case s.RetiredKeyID != "" && (!keyIDPattern.MatchString(s.RetiredKeyID) || s.RetiredKeyID == s.KeyID || s.RetiredKeyID == s.PendingKeyID):
 		return fmt.Errorf("worker: %s holds a malformed retired key id", stateFile)
 	}
-	for _, id := range s.StaleKeyIDs {
-		if !keyIDPattern.MatchString(id) || id == s.KeyID || id == s.PendingKeyID {
+	// A key has one role: in use, made for the next certificate, replaced
+	// by a renewal, or left to remove.
+	for i, id := range s.StaleKeyIDs {
+		if !keyIDPattern.MatchString(id) || id == s.KeyID || id == s.PendingKeyID || id == s.RetiredKeyID || slices.Contains(s.StaleKeyIDs[:i], id) {
 			return fmt.Errorf("worker: %s holds a malformed stale key id", stateFile)
 		}
 	}
 	return nil
+}
+
+// resolveDir is the state directory dir as the system finds it: absolute,
+// with every symbolic link followed where the system follows it, so that
+// "d/link/.." is the parent of where link points, as open(2) has it, and
+// not "d", as filepath.Clean has it (the third review's B-M5). Every
+// command resolves it once and uses that for the lock, worker.json, the
+// certificates and the key files: two spellings of one directory are one
+// lock. What does not exist yet is kept as it is spelled, cleaned: it
+// holds no link.
+func resolveDir(dir string) (string, error) {
+	if dir == "" {
+		dir = "."
+	}
+	if !filepath.IsAbs(dir) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
+		}
+		// Not filepath.Join, which would clean dir before it is resolved.
+		dir = wd + string(filepath.Separator) + dir
+	}
+	var missing []string
+	for {
+		resolved, err := filepath.EvalSymlinks(dir)
+		if err == nil {
+			return filepath.Join(append([]string{resolved}, missing...)...), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
+		}
+		parent, name := splitLast(dir)
+		if parent == "" {
+			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
+		}
+		missing = append([]string{name}, missing...)
+		dir = parent
+	}
+}
+
+// splitLast splits the last name off path as it is spelled. parent is ""
+// when there is none.
+func splitLast(path string) (parent, name string) {
+	end := len(path)
+	for end > 0 && os.IsPathSeparator(path[end-1]) {
+		end--
+	}
+	i := end - 1
+	for i >= 0 && !os.IsPathSeparator(path[i]) {
+		i--
+	}
+	if i < 0 || end == 0 || i == end-1 {
+		return "", ""
+	}
+	parent = path[:i]
+	if parent == "" || filepath.VolumeName(path) == parent {
+		parent += string(filepath.Separator)
+	}
+	return parent, path[i+1 : end]
 }
 
 // readStateFile reads worker.json. Tests put their own reader here, to
@@ -174,6 +236,15 @@ func decodeState(record []byte) (State, error) {
 
 // LoadState reads the enrollment in dir.
 func LoadState(dir string) (State, error) {
+	dir, err := resolveDir(dir)
+	if err != nil {
+		return State{}, err
+	}
+	return loadState(dir)
+}
+
+// loadState is LoadState for a resolved state directory.
+func loadState(dir string) (State, error) {
 	record, err := readRecord(dir)
 	if err != nil {
 		return State{}, err
@@ -222,12 +293,15 @@ func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 		}
 		return v
 	}
-	storage, keyID := text("keyStorage"), text("keyId")
-	if !keyIDPattern.MatchString(keyID) || (storage != StorageOS && storage != StorageFile) {
+	// Without a known store no key can be found. With one, every name
+	// that reads as a key id is one to remove, whatever the others are:
+	// a damaged key in use does not keep the keys of a renewal (the third
+	// review's A-N8, B-M6).
+	storage = text("keyStorage")
+	if storage != StorageOS && storage != StorageFile {
 		return "", nil
 	}
-	ids = []string{keyID}
-	more := []string{text("pendingKeyId"), text("retiredKeyId")}
+	more := []string{text("keyId"), text("pendingKeyId"), text("retiredKeyId")}
 	var stale []json.RawMessage
 	_ = json.Unmarshal(fields["staleKeyIds"], &stale)
 	for _, raw := range stale {
@@ -241,10 +315,24 @@ func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 			ids = append(ids, id)
 		}
 	}
+	if len(ids) == 0 {
+		return "", nil
+	}
 	return storage, ids
 }
 
 func saveState(dir string, s State) error {
+	// What could not be read back is not written: a writer that would
+	// give one key two roles stops here (ADR-031 decision 10).
+	if err := s.validate(); err != nil {
+		return err
+	}
+	return writeState(dir, s)
+}
+
+// writeState writes s as it is. Only saveState and tests that need a
+// worker.json no writer would write call it.
+func writeState(dir string, s State) error {
 	raw, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return fmt.Errorf("worker: encode state: %w", err)
@@ -335,12 +423,16 @@ func TrustServer(dir, pin string) (State, error) {
 			return State{}, err
 		}
 	}
-	unlock, err := lockState(dir)
+	dir, err := resolveDir(dir)
+	if err != nil {
+		return State{}, err
+	}
+	unlock, err := lockForCommand(context.Background(), dir)
 	if err != nil {
 		return State{}, err
 	}
 	defer unlock()
-	state, err := LoadState(dir)
+	state, err := loadState(dir)
 	if err != nil {
 		return State{}, err
 	}

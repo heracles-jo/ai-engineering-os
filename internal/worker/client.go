@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
@@ -67,11 +68,20 @@ var (
 	ErrIncompatible = errors.New("worker: this build cannot talk to the Control Plane")
 )
 
-// enrolled reads what enrolling left in stateDir: where the Control Plane
-// is, the Worker's certificate, and the TLS configuration that presents the
-// certificate and holds the server to what the Worker trusts.
-func enrolled(stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
-	state, err := LoadState(stateDir)
+// enrolled reads what enrolling left in the resolved state directory
+// stateDir: where the Control Plane is, the Worker's certificate, and the
+// TLS configuration that presents the certificate and holds the server to
+// what the Worker trusts. It reads them under the lock of the directory,
+// so that they are one enrollment: an enroll --replace that runs meanwhile
+// waits, and is read whole by the next reading (the third review's
+// B-M10). Waiting for the lock ends with ctx.
+func enrolled(ctx context.Context, stateDir string, now func() time.Time) (State, *x509.Certificate, *tls.Config, error) {
+	unlock, err := lockState(ctx, stateDir)
+	if err != nil {
+		return State{}, nil, nil, err
+	}
+	defer unlock()
+	state, err := loadState(stateDir)
 	if err != nil {
 		return State{}, nil, nil, err
 	}
@@ -104,6 +114,9 @@ func loadKey(storage, stateDir, id string) (*ecdsa.PrivateKey, error) {
 	pkcs8, err := store.Get(id)
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, keyring.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", errKeyMissing, err)
+	}
+	if encodingBroken(err) {
+		return nil, fmt.Errorf("%w: its store cannot decode what it holds", errKeyDamaged)
 	}
 	if err != nil {
 		return nil, err
@@ -146,15 +159,32 @@ func Run(ctx context.Context, o RunOptions) error {
 	if o.Version == "" || !workerproto.ValidLabel(o.Version) {
 		o.Version = "unknown"
 	}
+	dir, err := resolveDir(o.StateDir)
+	if err != nil {
+		return err
+	}
 	// What enrolling left must be usable before anything else happens.
-	if _, _, _, err := enrolled(o.StateDir, o.Now); err != nil {
+	if _, _, _, err := enrolled(ctx, dir, o.Now); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
 	backoff := o.MinBackoff
+	// quick counts the streams in a row that ended to be opened again at
+	// once (a trust change, worker.json changed) before the gateway
+	// answered a heartbeat or sent an update. Past maxQuick they wait as
+	// any other: a gateway that announces one thing and then another
+	// does not make this Worker connect without end (the third review's
+	// B-M12).
+	quick := 0
 	for {
 		// Read for every stream: a renewal, a pin, trust-server or another
 		// enrollment changes it.
-		state, cert, tlsConfig, err := enrolled(o.StateDir, o.Now)
+		state, cert, tlsConfig, err := enrolled(ctx, dir, o.Now)
+		if ctx.Err() != nil {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -163,7 +193,8 @@ func Run(ctx context.Context, o RunOptions) error {
 			state: state, cert: cert, tls: tlsConfig, log: log,
 			interval: o.HeartbeatInterval,
 			now:      o.Now,
-			stateDir: o.StateDir,
+			stateDir: dir,
+			ctx:      ctx,
 			syncDir:  o.SyncDir,
 			syncWait: o.SyncInterval,
 			version:  o.Version,
@@ -175,24 +206,35 @@ func Run(ctx context.Context, o RunOptions) error {
 		if ctx.Err() != nil {
 			return nil
 		}
+		if w.progressed {
+			quick = 0
+		}
+		again := false
 		switch {
 		case errors.Is(err, errRenewed):
 			// The next stream opens with the renewed certificate, now.
 			log.Info("certificate renewed; connecting with it")
-			backoff = o.MinBackoff
-			continue
+			again = true
 		case errors.Is(err, errTrustChanged):
 			// The stream's channel checked the gateway with what was
 			// trusted before; the next one checks it with what is now.
 			log.Info("trusted gateway certificates changed; connecting with them")
-			backoff = o.MinBackoff
-			continue
+			again = true
 		case errors.Is(err, errStateChanged):
 			// trust-server or another enrollment changed worker.json while
 			// this stream was up. What it says now is what counts.
 			log.Warn("worker.json was changed by another command; reading it again")
-			backoff = o.MinBackoff
-			continue
+			again = true
+		}
+		if again {
+			if !w.progressed {
+				quick++
+			}
+			if quick <= maxQuick {
+				backoff = o.MinBackoff
+				continue
+			}
+			log.Warn("what this Worker trusts or reads keeps changing before the gateway answers a heartbeat; waiting before connecting again")
 		}
 		switch status.Code(err) {
 		case codes.Unauthenticated, codes.PermissionDenied:
@@ -210,6 +252,10 @@ func Run(ctx context.Context, o RunOptions) error {
 			// from zero: an update is a state, kept twice it is kept once.
 			log.Warn("the Control Plane does not know the last update this Worker kept; starting again from zero")
 			if err := w.change(func(next *State) error { next.ControlSeq = 0; return nil }); err != nil && !errors.Is(err, errStateChanged) {
+				if ctx.Err() != nil {
+					// Stopped while it waited for the state directory.
+					return nil
+				}
 				return err
 			}
 		}
@@ -277,7 +323,15 @@ var errTrustChanged = errors.New("worker: the trusted gateway certificates chang
 // helloSeq is the seq of the Hello, the first message of every stream.
 const helloSeq = 1
 
+// maxQuick is how many streams in a row may end, without a heartbeat
+// answered or an update sent, to be opened again at once. A rotation
+// takes two (the announcement, then the promotion).
+const maxQuick = 3
+
 type session struct {
+	// ctx is what waiting for the lock of the state directory ends with:
+	// the stream's while it runs, Run's otherwise.
+	ctx      context.Context
 	state    State
 	cert     *x509.Certificate
 	tls      *tls.Config
@@ -295,6 +349,17 @@ type session struct {
 	// once the gateway answered Hello. It does not change while the stream
 	// lasts.
 	peerPin string
+	// progressed says the gateway answered a heartbeat of this stream or
+	// sent it an update.
+	progressed bool
+}
+
+// lockCtx is the context waiting for the lock ends with.
+func (s *session) lockCtx() context.Context {
+	if s.ctx == nil {
+		return context.Background()
+	}
+	return s.ctx
 }
 
 // change applies fn to worker.json and records the result in one rename,
@@ -304,12 +369,12 @@ type session struct {
 // this stream read: when another command wrote it in the meantime, fn
 // does not run, nothing is written and errStateChanged is returned.
 func (s *session) change(fn func(next *State) error) error {
-	unlock, err := lockState(s.stateDir)
+	unlock, err := lockState(s.lockCtx(), s.stateDir)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	now, err := LoadState(s.stateDir)
+	now, err := loadState(s.stateDir)
 	if err != nil {
 		return err
 	}
@@ -334,7 +399,7 @@ func (s *session) change(fn func(next *State) error) error {
 // changedOutside reports whether worker.json no longer says what this
 // stream read: another command wrote it, or it cannot be read.
 func (s *session) changedOutside() bool {
-	now, err := LoadState(s.stateDir)
+	now, err := loadState(s.stateDir)
 	return err != nil || !now.equal(s.state)
 }
 
@@ -374,6 +439,10 @@ func streamPin(stream grpc.ClientStream) string {
 func (s *session) run(ctx context.Context) (connected bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// Waiting for the lock of the state directory ends with the stream.
+	parent := s.ctx
+	s.ctx = ctx
+	defer func() { s.ctx = parent }()
 	// The gateway answers every heartbeat. Two intervals without an answer
 	// and the connection is taken for dead, though TCP may not know yet.
 	// The timer ends the stream by itself, so that a send that blocks
@@ -472,9 +541,11 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 		}
 	}
 
-	// The heartbeat that carried the last renewal request, and the key it
-	// was for: the gateway's answer to that heartbeat may say the key is
-	// spent.
+	// The heartbeat that carries the renewal request the gateway has not
+	// answered yet, and the key it is for: its answer may say the key is
+	// spent. One request at a time is out: the next is sent once this one
+	// was answered, and an answer is taken once (the third review's B-M3,
+	// A-N3). A request still out when the stream ends goes with it.
 	var csrSeq uint64
 	var csrKey string
 	beat := time.NewTicker(s.interval)
@@ -510,12 +581,21 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						}()
 					}
 				}
-				if a.GetRenewalKeySpent() && a.GetSeq() == csrSeq && csrKey != "" {
-					if err := s.spent(csrKey); err != nil {
-						s.log.Error("could not drop a spent key", "errorClass", telemetry.Class(err))
-						return connected, stateError(err)
+				if a.GetSeq() > helloSeq {
+					s.progressed = true
+				}
+				// The gateway answers heartbeats in order: an answer to a
+				// later one means the request's answer is past too.
+				if csrSeq != 0 && a.GetSeq() >= csrSeq {
+					spent := a.GetSeq() == csrSeq && a.GetRenewalKeySpent()
+					key := csrKey
+					csrSeq, csrKey = 0, ""
+					if spent {
+						if err := s.spent(key); err != nil {
+							s.log.Error("could not drop a spent key", "errorClass", telemetry.Class(err))
+							return connected, stateError(err)
+						}
 					}
-					csrKey = ""
 				}
 				silence.Reset(2 * s.interval)
 			}
@@ -530,6 +610,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				}
 			}
 			if u := r.msg.GetUpdate(); u != nil && connected {
+				s.progressed = true
 				renewed, err := s.keep(u)
 				if err != nil {
 					// Not acknowledged: it comes again on the next stream.
@@ -558,7 +639,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 			}
 			heartbeat := &workerv1.Heartbeat{}
 			var asked string
-			if workerproto.RenewalDue(s.cert.NotBefore, s.cert.NotAfter, s.now()) {
+			if csrSeq == 0 && workerproto.RenewalDue(s.cert.NotBefore, s.cert.NotAfter, s.now()) {
 				csr, id, err := s.renewalRequest()
 				if errors.Is(err, errStateChanged) {
 					return connected, err
@@ -674,6 +755,17 @@ func (s *session) pins(next *State, p *workerv1.GatewayPins) {
 		}
 	}
 	next.NextServerPin = announced
+}
+
+// encodingBroken says a key store failed to decode what it holds for a
+// key: the macOS keychain library keeps a key in base64 or hex of its own
+// and decodes it before the Worker sees it (the third review's B-M8).
+// What it holds stays as it is; asking again cannot help. A store that is
+// locked, denies access or cannot be reached fails otherwise.
+func encodingBroken(err error) bool {
+	var corrupt base64.CorruptInputError
+	var invalid hex.InvalidByteError
+	return errors.As(err, &corrupt) || errors.As(err, &invalid) || errors.Is(err, hex.ErrLength)
 }
 
 // errKeyDamaged says a key store gave something for a key id that is not

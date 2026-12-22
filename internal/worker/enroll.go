@@ -89,13 +89,20 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if code == "" {
 		return State{}, errors.New("worker: an enrollment code is required")
 	}
+	// The directory is resolved once, and the lock, worker.json, the
+	// certificates and a file key store are all of what it names.
+	dir, err := resolveDir(o.StateDir)
+	if err != nil {
+		return State{}, err
+	}
+	o.StateDir = dir
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
 	// The lock of the state directory is held from the one reading of
 	// worker.json to the last write (ADR-031): a running Worker does not
 	// renew the enrollment this one replaces while it is replaced.
-	unlock, err := lockState(o.StateDir)
+	unlock, err := lockForCommand(ctx, o.StateDir)
 	if err != nil {
 		return State{}, err
 	}
@@ -359,7 +366,11 @@ type Status struct {
 
 // ReadStatus reads the enrollment in dir.
 func ReadStatus(dir string) (Status, error) {
-	state, err := LoadState(dir)
+	dir, err := resolveDir(dir)
+	if err != nil {
+		return Status{}, err
+	}
+	state, err := loadState(dir)
 	if err != nil {
 		return Status{}, err
 	}

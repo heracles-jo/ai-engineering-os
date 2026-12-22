@@ -468,7 +468,7 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 			}
 			broken := old
 			change(&broken)
-			if err := saveState(dir, broken); err != nil {
+			if err := writeState(dir, broken); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {
@@ -528,7 +528,7 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 	}
 	broken := old
 	broken.KeyStorage = "cloud"
-	if err := saveState(dir, broken); err != nil {
+	if err := writeState(dir, broken); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
@@ -1184,11 +1184,24 @@ func TestState(t *testing.T) {
 		"a worker id and more": func(s *State) { s.WorkerID += " " + notAnID },
 		"no key id":            func(s *State) { s.KeyID = "" },
 		"an unknown storage":   func(s *State) { s.KeyStorage = "cloud" },
+		// One key, one role (the third review's B-M6).
+		"a pending key that is retired": func(s *State) { s.PendingKeyID, s.RetiredKeyID = strings.Repeat("b", 32), strings.Repeat("b", 32) },
+		"a stale key that is retired": func(s *State) {
+			s.RetiredKeyID, s.StaleKeyIDs = strings.Repeat("b", 32), []string{strings.Repeat("b", 32)}
+		},
+		"a stale key that is pending": func(s *State) {
+			s.PendingKeyID, s.StaleKeyIDs = strings.Repeat("b", 32), []string{strings.Repeat("b", 32)}
+		},
+		"a stale key twice": func(s *State) { s.StaleKeyIDs = []string{strings.Repeat("b", 32), strings.Repeat("b", 32)} },
 	} {
 		s := valid
 		change(&s)
 		dir := stateDir()
-		if err := saveState(dir, s); err != nil {
+		// No writer writes what cannot be read back.
+		if err := saveState(dir, s); err == nil {
+			t.Errorf("%s: saveState wrote it", name)
+		}
+		if err := writeState(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {

@@ -492,6 +492,23 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 				t.Errorf("%s: %q, %v", name, storage, ids)
 			}
 		}
+		// The third review's A-N8 and B-M6: a damaged key in use does not
+		// keep the keys of a renewal; an unknown store keeps all.
+		third, fourth := strings.Repeat("c", 32), strings.Repeat("d", 32)
+		for name, tt := range map[string]struct {
+			record  string
+			storage string
+			ids     []string
+		}{
+			"a key id in use that is a number": {`{"keyStorage":"file","keyId":7,"pendingKeyId":"` + other + `","retiredKeyId":"` + third + `","staleKeyIds":["` + fourth + `"]}`, StorageFile, []string{other, third, fourth}},
+			"no key id in use":                 {`{"keyStorage":"os","pendingKeyId":"` + other + `"}`, StorageOS, []string{other}},
+			"a key id in use that is a path":   {`{"keyStorage":"file","keyId":"../x","retiredKeyId":"` + third + `"}`, StorageFile, []string{third}},
+			"an unknown store":                 {`{"keyStorage":"cloud","keyId":"` + key + `","pendingKeyId":"` + other + `"}`, "", nil},
+		} {
+			if storage, ids := replacedKeys([]byte(tt.record), true); storage != tt.storage || !slices.Equal(ids, tt.ids) {
+				t.Errorf("%s: %q, %v; want %q, %v", name, storage, ids, tt.storage, tt.ids)
+			}
+		}
 	})
 }
 

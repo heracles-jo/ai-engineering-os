@@ -110,7 +110,7 @@ func TestStateWritersTakeTurns(t *testing.T) {
 		if got := loadedState(t, dir); got.KeyID != replaced.KeyID {
 			t.Fatalf("worker.json names key %s; the enrollment that replaced it, %s", got.KeyID, replaced.KeyID)
 		}
-		if _, _, _, err := enrolled(dir, time.Now); err != nil {
+		if _, _, _, err := enrolled(ctx, dir, time.Now); err != nil {
 			t.Fatalf("the enrollment that replaced the one in use: %v", err)
 		}
 	})
