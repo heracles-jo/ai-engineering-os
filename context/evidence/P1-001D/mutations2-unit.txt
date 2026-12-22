@@ -1,0 +1,130 @@
+## G1 activation is skipped: KILLED
+--- FAIL: TestUpdatesFollowTheHello (0.02s)
+    updates_test.go:156: 0 activations before the Hello's ack
+--- FAIL: TestNoUpdatesWithoutResume (0.02s)
+    updates_test.go:229: 0 activations of a Worker that keeps no updates
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.727s
+
+## G2 an activation error is ignored: KILLED
+--- FAIL: TestActivationFailureEndsTheStream (0.45s)
+    updates_test.go:262: the stream ended with rpc error: code = DeadlineExceeded desc = no heartbeat arrived within the lease, want Unauthenticated
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	1.155s
+FAIL
+
+## G3 any seq up to the last sent may be acknowledged: KILLED
+--- FAIL: TestUpdatesFollowTheHello (0.44s)
+    updates_test.go:170: the stream ended with rpc error: code = DeadlineExceeded desc = no heartbeat arrived within the lease, want InvalidArgument
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	1.115s
+FAIL
+
+## G4 writes have no limit: KILLED
+--- FAIL: TestAWorkerThatTakesNothingLosesItsStream (3.84s)
+    updates_test.go:316: the session of a Worker that takes nothing is still open
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	4.556s
+FAIL
+
+## G5 pins are told by a gateway that pins nothing: KILLED
+--- FAIL: TestNoPinsFromAnOperatorCertificate (0.04s)
+    updates_test.go:215: got seq:2 trace_id:"cfc6ce0566cc37d328d3ed3d7271750a" gateway_pins:{}, want update 1
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.709s
+FAIL
+
+## G6 pins are told to a Worker that keeps no updates: KILLED
+--- FAIL: TestNoUpdatesWithoutResume (0.04s)
+    updates_test.go:234: got seq:2 trace_id:"b3cfaad298485b541b1c48d5fb858ef9" gateway_pins:{current:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" next:"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, want control message 2 acknowledging 3
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.731s
+FAIL
+
+## W1 pins of a certificate the Worker trusts but is not shown are taken: KILLED
+--- FAIL: TestPinsFollowTheConnectionOfTheStream (10.10s)
+    renewal_test.go:777: timed out waiting for the warning
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.812s
+FAIL
+
+## W2 the replaced key goes before the gateway answers: KILLED
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.21s)
+    renewal_test.go:543: before the answer: {Version:1 Server:127.0.0.1:59698 ServerPin:sha256:ce0b35474f6c788fcae12ec5954ba58c79ea368a4d754d54f333ea3f74180468 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:239ece8ff9e840002db5cacae54039bb NextServerPin: ControlSeq:1 PendingKeyID: RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.896s
+FAIL
+
+## W3 settle ignores a state it cannot record: KILLED
+--- FAIL: TestSettleThatCannotBeRecordedEndsTheStream (0.09s)
+    renewal_test.go:733: settle that cannot write: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.817s
+FAIL
+
+## W4 a stream writes over what another command wrote: KILLED
+--- FAIL: TestRunningWorkerKeepsWhatAnotherCommandWrote (10.19s)
+    renewal_test.go:710: timed out waiting for the Worker to read worker.json again
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.884s
+FAIL
+
+## W5 a renewal for a key that is gone is not acknowledged: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (10.05s)
+        renewal_test.go:409: timed out waiting for the update kept
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.771s
+FAIL
+
+## W6 a renewal not used keeps its key for the next request: SURVIVED
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	2.404s
+
+## W7 the Worker refuses a renewal not valid yet by its clock: KILLED
+--- FAIL: TestRenewalWithASkewedClock (10.04s)
+    renewal_test.go:492: timed out waiting for the renewed certificate in use
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	11.012s
+FAIL
+
+## W8 an older update is kept again: KILLED
+--- FAIL: TestKeepIsOnce (0.07s)
+    renewal_test.go:677: update 2, kept before, was kept again: {Version:1 Server:127.0.0.1:60912 ServerPin:sha256:721853f71a8ba9b7ba0c98897490731681ffc29a754d8c6c69128679524c3ebf TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:49a3acb38139031e681b0e85418fb0ec NextServerPin: ControlSeq:2 PendingKeyID: RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.780s
+FAIL
+
+## W9 URI names are not compared: KILLED
+--- FAIL: TestSameIdentity (0.00s)
+    renewal_test.go:839: another worker: true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.700s
+FAIL
+
+## W10 a renewal that ends no later is used: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (0.33s)
+        renewal_test.go:421: after a certificate that does not fit: 2 streams, {Version:1 Server:127.0.0.1:61002 ServerPin:sha256:a946dd0325cb34e3ec60a2f5c320e28d54d443b86981b909017818d369202d88 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:08cff06a95ce5510cef3b68551088e8b NextServerPin: ControlSeq:1 PendingKeyID:a79def26a180fa953cad1504dc2a2f05 RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.105s
+FAIL
+
+## W11 replace keeps the pending key: KILLED
+--- FAIL: TestReplaceRemovesTheKeysOfARenewal (0.09s)
+    renewal_test.go:883: c5a547e1d756973330a598ed3cf3ebed.key stays: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.816s
+FAIL
+
+## C1 serve does not tell the prepared pin: KILLED
+--- FAIL: TestServeGatewayPins (0.06s)
+    main_test.go:684: prepared: "sha256:680c7a0b889ff827d747c2747d51942e025304bcbb26d27f351e9e40af07e68d" "" <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.878s
+FAIL
+
+## C2 rotate takes an expired prepared certificate: KILLED
+--- FAIL: TestPreparedRotation (0.04s)
+    identity_test.go:292: a refused rotation changed the certificate in use: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.747s
+FAIL
+

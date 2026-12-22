@@ -1,9 +1,10 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
 ## P1-001D 인계
-- **IN_PROGRESS, DONE이 아니다.** branch `agent/P1-001D-2`(worktree `.claude/worktrees/P1-001D-2`)는 `agent/P1-004B-2`(`de88c86`) 위에 있다: **PR #30에 의존한다.** push하지 않았다. [ADR-031](../docs/adr/ADR-031.md)(제안): Worker stream의 durable update(`ControlUpdate`)와 ack 기준 replay, 연결된 동안 새 key로 인증서 갱신(마지막 1/3, 처음 쓰일 때 옛 것 폐기), gateway pin의 알림(`gateway prepare`, 그 연결이 받은 인증서가 `current`일 때만 채택). migration 00012, runbook [WORKER_RENEWAL.md](../docs/runbooks/WORKER_RENEWAL.md).
+- **IN_PROGRESS, DONE이 아니다.** branch `agent/P1-001D-2`(worktree `.claude/worktrees/P1-001D-2`)는 `agent/P1-004B-2` 위에 있다(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge): **PR #30에 의존한다.** push하지 않았다. [ADR-031](../docs/adr/ADR-031.md)(제안): Worker stream의 durable update(`ControlUpdate`, 지금은 갱신된 인증서뿐)와 ack 기준 replay, 연결된 동안 새 key로 인증서 갱신(마지막 1/3, 갱신 인증서로 stream을 열 때 Hello Ack 전에 옛 것 폐기), gateway pin의 알림(`gateway prepare`, DB에 두지 않고 stream마다, 그 stream의 연결이 받은 인증서가 `current`일 때만 채택). migration 00012, runbook [WORKER_RENEWAL.md](../docs/runbooks/WORKER_RENEWAL.md).
+- **1차 독립 리뷰(c51de80)는 셋 다 FAIL**(Codex A high 2·medium 8·low 4, Codex B high 2·medium 7·low 4, 새 문맥 Claude medium 2·low 6). `706cd84..3e5d3be`에서 원인을 고쳤다: 결함마다의 표는 [증거](evidence/P1-001D/README.md). A-M5·Claude M2(탈취된 key의 "최대 7일"이 갱신으로 바뀜)는 고치지 않고 사용자 결정으로 올렸다(ADR-031 "승인받는 것" 4·5: ADR-011 근거의 변경, 무기한 갱신과 사슬 총수명 상한 가운데 고르기). ADR-013 결정 1의 문장이 바뀌는 것도 "승인받는 것" 3으로 따로 두었다.
 - Codex가 옛 worktree `.claude/worktrees/P1-001D-1`에 남긴 commit되지 않은 작업(ref `refs/backup/recovery-20261221/wip-P1-001D-1`)은 `990b6e9`로 바꾸지 않고 옮겼고, 그 뒤에 무엇을 남기고 바꿨는지는 ADR-031 "Codex의 commit되지 않은 작업". 옛 worktree는 읽기만 했다.
-- 다음: 독립 리뷰 둘(Codex CLI, 새 문맥 reviewer), PR #30 뒤에 push와 PR, CI, 명시 승인(ADR-031 "승인받는 것": migration 00012, 인증서·세션, protobuf 추가, pin 자동 채택과 `gateway prepare`, test용 수명 단축). 검증과 변형은 [증거](evidence/P1-001D/README.md). 7일은 실제 시계로 기다리지 않았다.
+- 다음: 2차 독립 리뷰(ADR-031 "리뷰 계획": 990b6e9는 새 문맥 Claude Code가 첫 reviewer로 45ba553과의 동일성까지, 나머지는 Codex CLI가 첫, 새 문맥 Claude Code가 둘째), PR #30 뒤에 push와 PR, CI, 명시 승인(ADR-031 "승인받는 것" 1–9). 7일은 실제 시계로 기다리지 않았다.
 
 ## P1-004B 인계
 - **DONE이 아니다.** 구현(Codex, `3a77810`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex(Part A·Part B)와 Claude Code 새 문맥 reviewer가 `076edb9`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004B-1`(`076edb9`, base `9007a00`, worktree `.claude/worktrees/P1-004B-1`)이고 그대로 둔다.
