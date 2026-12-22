@@ -8,11 +8,12 @@ IMAGE="postgres:18.7@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13
 NAME="aeos-it-$$-$(openssl rand -hex 4)"
 PASSWORD="$(openssl rand -hex 16)"
 
-# The label marks the container for whoever runs this: a CI runner's name, or
-# "local". A CI runner removes every container that carries its label, so
-# what a killed job left behind is removed when the next job's cleanup step
-# runs and succeeds. Nothing is removed by name (.github/workflows/ci.yml).
-# The label is a mark, not proof of who made the container.
+# The label marks the container for whoever runs this: the value of
+# AEOS_TEST_OWNER, or "local". Nothing sweeps by the label any more: CI runs
+# on a machine that is thrown away after the job (ADR-032). It stays so that
+# several runs on one machine can be told apart
+# (docker ps -a --filter label=aeos.owner=<value>). The label is a mark, not
+# proof of who made the container.
 #
 # The container is removed by the id Docker returned for it, and only once it
 # exists: if the name were taken, the container of that name is not this

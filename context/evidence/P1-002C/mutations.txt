@@ -1,0 +1,35 @@
+# 고친 조건을 빼거나 바꾼 변형. store.go의 사본을 go test -overlay로 넘겼다(worktree는 바꾸지 않았다).
+# m1: checkLikeTheDoor 호출을 뺀다 / m2: index-pack에서 strictObjects를 뺀다 / m3: 거부를 RejectedError가 아닌 git 오류(5xx)로 돌린다
+# m4: 규칙을 tree.mode로 바꾼다 / m5: 대상 대신 head의 tree를 검사한다
+$ for m in ...; do mise exec -- go test -count=1 -overlay <m>.json -run TestRestoreChecksTheRawTreeAsTheDoorDoes ./internal/configrepo/; done
+== m1_no_call
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (2.09s)
+    restore_test.go:569: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.607s
+== m2_no_strict
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (2.23s)
+    restore_test.go:569: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.756s
+== m3_server_fault
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (1.61s)
+    restore_test.go:569: the rollback to the tree: git index-pack: exit status 128: error: object 8344cf1669558b1c1eef97230dfd554a8cb068da: badFilemode: contains bad file modes
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.127s
+== m4_other_rule
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (2.16s)
+    restore_test.go:569: the rollback to the tree: configrepo: the revision breaks the rules: tree.mode ([{Rule:tree.mode Path: Line:0}]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.675s
+== m5_head_tree
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (1.66s)
+    restore_test.go:569: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.191s
+
+# 통합 test에 m1 (PostgreSQL 18.7, scripts/test-integration.sh -overlay m1_no_call.json -run TestRollbackChecksTheRawTreeAsTheDoorDoes; 출력은 grep으로 추림)
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:55015
+--- FAIL: TestRollbackChecksTheRawTreeAsTheDoorDoes (6.40s)
+    rollback_integration_test.go:465: the rollback to the tree: <nil> ([])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	7.057s

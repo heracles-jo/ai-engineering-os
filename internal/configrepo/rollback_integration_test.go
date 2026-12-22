@@ -436,6 +436,64 @@ func TestRollbackChecksByTheRulesOfNow(t *testing.T) {
 	}
 }
 
+// ADR-017, decision 3 (D24) and ADR-030: a revision whose tree an older git
+// let in with a file mode that is not canonical is not restored, by REST or
+// by a Worker. The answer and the record are those of an upload of that
+// tree today, and nothing is made, published or left waiting.
+func TestRollbackChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
+	f := setup(t)
+	alice := f.user("alice")
+	own, _ := f.scopes(alice)
+	key := RepoKey{TenantID: alice.TenantID, ScopeID: own.ID}
+	c := newClient(t)
+	oddRevision(c, map[string]string{"notes.md": "# Notes\n", "sub/odd.md": "x\n"}, "sub/odd.md")
+	_, door := f.upload(alice, own.ID, c, nil)
+	if got := violationsOf(door); len(got) != 1 || got[0] != (Violation{Rule: "bundle.invalid"}) {
+		t.Fatalf("the upload of the tree: %v", door)
+	}
+	undo := olderGit(t, f.store)
+	first := f.publish(alice, own.ID, c, nil)
+	undo()
+	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n"})
+	second := f.publish(alice, own.ID, c, &first)
+	c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n", "other.md": "o\n"})
+	third := f.publish(alice, own.ID, c, &second)
+
+	in := RollbackInput{ScopeID: own.ID, ExpectedParent: third.ID, TargetID: first.ID}
+	_, _, err := f.svc.Rollback(ctx, alice, rollbackMutation(in), in)
+	if !reflect.DeepEqual(violationsOf(err), violationsOf(door)) {
+		t.Fatalf("the rollback to the tree: %v (%+v)", err, violationsOf(err))
+	}
+	worker := f.worker(alice, "laptop")
+	_, err = f.svc.WorkerRollback(ctx, worker, own.ID, third.ID, 1)
+	if !reflect.DeepEqual(violationsOf(err), violationsOf(door)) {
+		t.Fatalf("the same from a Worker: %v (%+v)", err, violationsOf(err))
+	}
+	if got := f.revisions(alice, own.ID); len(got) != 3 || !same(got[0], third) {
+		t.Fatalf("revisions: %+v", got)
+	}
+	if head, err := f.store.Head(ctx, key); err != nil || head != third.GitCommit {
+		t.Fatalf("the repository's branch: %q, %v", head, err)
+	}
+	if left := f.staged(alice, own.ID); len(left) != 0 {
+		t.Fatalf("staging holds %v", left)
+	}
+	// Recorded as the upload's refusal is: by rule, once for each.
+	want := "config_scope:" + tenant.FormatID(own.ID) + " rules:bundle.invalid"
+	if audits := f.audits(alice, "config.rejected"); !reflect.DeepEqual(audits, []string{want, want, want}) {
+		t.Fatalf("audits: %q", audits)
+	}
+	if audits := f.audits(alice, "config.rolled_back"); len(audits) != 0 {
+		t.Fatalf("audits: %q", audits)
+	}
+	// An ordinary revision of the same scope is restored.
+	in = RollbackInput{ScopeID: own.ID, ExpectedParent: third.ID, TargetID: second.ID}
+	rev, _, err := f.svc.Rollback(ctx, alice, rollbackMutation(in), in)
+	if err != nil || rev.Seq != 4 || rev.RestoresSeq != 2 || rev.ManifestHash != second.ManifestHash {
+		t.Fatalf("a rollback to an ordinary revision: %+v, %v (%+v)", rev, err, violationsOf(err))
+	}
+}
+
 // ADR-017, decision 2: of the requests that see one head, one makes the
 // next revision, whether they are rollbacks, the same rollback sent twice
 // or a publication. The others are told the head moved, and no commit that
