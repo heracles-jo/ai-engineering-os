@@ -283,5 +283,10 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 | `go test -race -count=30 -v -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker` (같은 때) | 0 | `r3b-vanish-race-count30.txt` |
 | `go test -race -count=1 ./internal/gateway/... ./internal/worker/... ./internal/workertransport/...` (`b0833bc`) | 0, DATA RACE 0건 | `r3b-go-test-race-b0833bc.txt` |
 | `scripts/test-integration.sh -race -count=1 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane` (`b0833bc`) | 0, DATA RACE 0건 | `r3b-connects-race-b0833bc.txt` |
+| `AEOS_TEST_OWNER=p1-001c-3b make test-integration` (`2c9fbd6`, 깨끗한 tree) | 0 | `r3b-test-integration-2c9fbd6.txt` |
+| `docker ps -a --filter label=aeos.owner=p1-001c-3b` (그 뒤) | 0, container 0개 | `r3b-leftover-containers-2c9fbd6.txt` |
+| `make check` (`2c9fbd6`) | 0 | `r3b-make-check-2c9fbd6.txt` |
+| `make docs-check` (`2c9fbd6`) | 0 | `r3b-docs-check-2c9fbd6.txt` |
+| `git diff --check origin/agent/P1-001D-2...HEAD` | `r3b-diff-check.txt`의 끝 줄 | `r3b-diff-check.txt` |
 
 부하를 주려고 함께 돌린 `scripts/test-integration.sh -count=2`(enrollment, gateway, configrepo와 그 script가 붙이는 나머지 package)는 판정에 쓰지 않았다. `-count=2`로 같은 DB에서 두 번 돌면 project 이름이 겹치는 tenant 시험과 configrepo의 10분 기한이 실패했고, 부하로서 할 일을 마친 뒤 멈췄다(scratchpad에만 있다).
