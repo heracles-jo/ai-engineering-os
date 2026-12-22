@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
 // spelledTree is a state directory d with an enrollment in it (no private
@@ -24,6 +25,13 @@ import (
 // system takes "d/alias/.." to e, which holds what no command may read as
 // d's: a worker.json that cannot be parsed and a configuration record that
 // cannot be either.
+// noRecordYet is what config status says of a directory with no
+// configuration record.
+const noRecordYet = "Configuration: nothing applied yet"
+
+// eScope names e's configuration record, as the Worker names it.
+const eScope = "0c5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+
 type spelledTree struct {
 	base, d, e, workerID string
 }
@@ -32,7 +40,7 @@ func newSpelledTree(t *testing.T) spelledTree {
 	t.Helper()
 	base := t.TempDir()
 	tr := spelledTree{base: base, d: filepath.Join(base, "d"), e: filepath.Join(base, "e"), workerID: "0b5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b"}
-	for _, dir := range []string{tr.d, filepath.Join(tr.e, "sub"), filepath.Join(tr.e, "config")} {
+	for _, dir := range []string{tr.d, filepath.Join(tr.e, "sub"), filepath.Join(tr.e, "config", eScope)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +70,9 @@ func newSpelledTree(t *testing.T) spelledTree {
 	write(filepath.Join(tr.d, keyID+".crt"), string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})))
 	write(filepath.Join(tr.d, "worker.json"), `{"version":1,"server":"127.0.0.1:1","tenantId":"0a5e3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b","workerId":"`+tr.workerID+`","name":"w","keyStorage":"file","keyId":"`+keyID+`"}`)
 	write(filepath.Join(tr.e, "worker.json"), "{")
-	write(filepath.Join(tr.e, "config", "where.json"), "{")
+	// A record ReadStatus reads and cannot parse (the sixth review's
+	// B-L17: a file it skips told d from e apart in no way).
+	write(filepath.Join(tr.e, "config", eScope, "state.json"), "{")
 	return tr
 }
 
@@ -98,7 +108,9 @@ func TestEveryCommandTakesTheStateDirectoryAsSpelled(t *testing.T) {
 		{"config diff", []string{"config", "diff", "x"}, noOwnScope},
 		// The fifth review's B-L17: d has no configuration record; e's
 		// cannot be parsed.
-		{"config status", []string{"config", "status"}, func(_ spelledTree, _ string, err error) bool { return err == nil }},
+		{"config status", []string{"config", "status"}, func(_ spelledTree, out string, err error) bool {
+			return err == nil && strings.Contains(out, noRecordYet)
+		}},
 		{"config history", []string{"config", "history"}, keyMissing},
 		{"config rollback", []string{"config", "rollback", "--to", "1"}, keyMissing},
 	}
@@ -116,6 +128,14 @@ func TestEveryCommandTakesTheStateDirectoryAsSpelled(t *testing.T) {
 		for _, sp := range spellings {
 			t.Run(c.name+", "+sp.name, func(t *testing.T) {
 				tr := newSpelledTree(t)
+				// The tree tells the two apart: e's record cannot be
+				// read, d has none.
+				if _, err := configsync.ReadStatus(tr.e); err == nil {
+					t.Fatal("e's configuration record reads")
+				}
+				if scopes, err := configsync.ReadStatus(tr.d); err != nil || len(scopes) != 0 {
+					t.Fatalf("d's configuration records: %v, %v", scopes, err)
+				}
 				t.Chdir(tr.base)
 				out, err := run(t, "", append(c.args, "--state-dir", sp.dir(tr))...)
 				if !c.ok(tr, out, err) {
