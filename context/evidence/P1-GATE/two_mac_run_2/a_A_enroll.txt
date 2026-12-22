@@ -1,0 +1,10 @@
+$ cd $W1   # logical=<scratch>/twomac2/wA physical=<scratch>/twomac2/wA
+cwd: no symlink in path
+$ <code> | worker enroll --server 127.0.0.1:18443 --server-fingerprint <pin> --state-dir state --key-storage file
+Enrolled. The enrollment is in state
+Worker 01a29db8-5fda-72da-9058-a78b14b5ef5a (gate-a), tenant 01a29db7-a6c5-75b6-9c80-9f4034f7c27a
+Control Plane: 127.0.0.1:18443, trusted by fingerprint sha256:fdb37a649885ce5602b0d52c9151721a7de25059a05558ba2144aec1f705b28d
+Certificate 78f96602eb9c504a99f4a673dc3feddbbfe894ce0db22ae8da8b4ce65bc1e012: valid until 2026-12-29T21:27:15+09:00
+Private key: in a file only its owner can read, in state (weak protection: anyone who can read this account's files can copy it)
+Connect with: aeos-worker run
+exit=0

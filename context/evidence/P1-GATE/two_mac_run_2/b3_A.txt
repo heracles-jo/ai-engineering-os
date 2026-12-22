@@ -1,0 +1,3 @@
+$ grep -Fx 'from A' sync/personal/theme.txt
+from A
+exit=0

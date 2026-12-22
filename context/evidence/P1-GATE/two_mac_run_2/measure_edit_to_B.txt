@@ -1,0 +1,4 @@
+b1: A edit just before, Mac1 epoch 1797942490.454
+b1: B file sync/personal/theme.txt == 'initial\n' at Mac2 epoch 1797942527.727
+c: A edit just before, Mac1 epoch 1797942692.601
+c: B file sync/personal/safe.txt == 'allowed\n' at Mac2 epoch 1797942746.572
