@@ -5,6 +5,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
@@ -101,6 +103,11 @@ func InitIdentity(dir string, now time.Time) (*Identity, error) {
 // hand. The old certificate need not be valid any more. prepared says
 // which it was.
 func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err error) {
+	dir, unlock, err := lockIdentities(dir)
+	if err != nil {
+		return nil, false, err
+	}
+	defer unlock()
 	if _, err := readIdentity(dir); err != nil {
 		return nil, false, err
 	}
@@ -138,6 +145,7 @@ func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err
 		case err != nil:
 			return nil, false, err
 		case bytes.Equal(now, content):
+			rotationRemoving()
 			if err := os.Remove(nextPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return nil, false, fmt.Errorf("gateway: remove the prepared certificate: %w", err)
 			}
@@ -147,10 +155,44 @@ func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err
 	return id, prepared, err
 }
 
+// identityLockWait is how long prepare and rotate wait for one another.
+// Tests shorten it.
+var identityLockWait = time.Minute
+
+// ErrIdentityBusy says another prepare or rotate held the directory for
+// longer than identityLockWait.
+var ErrIdentityBusy = errors.New("gateway: another gateway prepare or rotate is changing the directory; try again when it is done")
+
+// lockIdentities takes the lock of the CA directory dir for a prepare or a
+// rotate, so that they change the certificates one at a time (the third
+// review's B-L5, A-N9): what a rotation read is what it puts in place and
+// removes. dir is resolved as the system finds it, so that two spellings
+// of one directory are one lock; the resolved directory is returned.
+func lockIdentities(dir string) (string, func(), error) {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), identityLockWait)
+	defer cancel()
+	unlock, err := dirlock.Lock(ctx, resolved, "gateway.lock")
+	if errors.Is(err, dirlock.ErrBusy) {
+		return "", nil, ErrIdentityBusy
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	return resolved, unlock, nil
+}
+
 // rotationRead runs when RotateIdentity has read the prepared certificate.
 // Tests put their own here, to have something happen at that moment;
 // nothing else writes it.
 var rotationRead = func() {}
+
+// rotationRemoving runs when RotateIdentity is about to remove the prepared
+// certificate it read, as rotationRead does.
+var rotationRemoving = func() {}
 
 // ErrNextExists is returned by PrepareIdentity when a certificate is
 // prepared already.
@@ -161,6 +203,11 @@ var ErrNextExists = errors.New("gateway: a certificate is prepared already; rota
 // RotateIdentity puts it in its place. A server started meanwhile tells
 // its pin to every Worker that pins the gateway (ADR-031).
 func PrepareIdentity(dir string, now time.Time) (*Identity, error) {
+	dir, unlock, err := lockIdentities(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	if _, err := readIdentity(dir); err != nil {
 		return nil, err
 	}

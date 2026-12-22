@@ -332,36 +332,58 @@ func TestPrepareReturnsWhatItWrote(t *testing.T) {
 	}
 }
 
-// B-L5 of the second review: a rotation removes the prepared certificate
-// it read and put in place, and no other. One prepared after another
-// rotation took the first stays, for the rotation after.
+// B-L5 of the second review and of the third (A-N9): a rotation removes
+// the prepared certificate it read and put in place, and no other. A
+// rotation and a preparation started while it runs, after it read the
+// prepared certificate or just before it removes it, wait for it; the
+// preparation that follows stays, for the rotation after.
 func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
-	dir := caDir(t)
-	if _, err := InitIdentity(dir, testNow); err != nil {
-		t.Fatal(err)
-	}
-	first, err := PrepareIdentity(dir, testNow)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var second *Identity
-	rotationRead = func() {
-		rotationRead = func() {}
-		// Meanwhile: another rotation, and another preparation.
-		if _, _, err := RotateIdentity(dir, testNow); err != nil {
-			t.Errorf("the other rotation: %v", err)
-		}
-		if second, err = PrepareIdentity(dir, testNow); err != nil {
-			t.Errorf("the other preparation: %v", err)
-		}
-	}
-	t.Cleanup(func() { rotationRead = func() {} })
-	rotated, prepared, err := RotateIdentity(dir, testNow)
-	if err != nil || !prepared || rotated.Pin() != first.Pin() {
-		t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
-	}
-	next, err := LoadNextIdentity(dir, testNow)
-	if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
-		t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
+	for name, hook := range map[string]*func(){
+		"after the reading":  &rotationRead,
+		"before the removal": &rotationRemoving,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := caDir(t)
+			if _, err := InitIdentity(dir, testNow); err != nil {
+				t.Fatal(err)
+			}
+			first, err := PrepareIdentity(dir, testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var second *Identity
+			others := make(chan error, 1)
+			*hook = func() {
+				*hook = func() {}
+				// Meanwhile: another rotation, and another preparation.
+				go func() {
+					if _, _, err := RotateIdentity(dir, testNow); err != nil {
+						others <- err
+						return
+					}
+					var err error
+					second, err = PrepareIdentity(dir, testNow)
+					others <- err
+				}()
+				select {
+				case err := <-others:
+					t.Errorf("the others did not wait for the rotation: %v", err)
+					others <- err
+				case <-time.After(300 * time.Millisecond):
+				}
+			}
+			t.Cleanup(func() { *hook = func() {} })
+			rotated, prepared, err := RotateIdentity(dir, testNow)
+			if err != nil || !prepared || rotated.Pin() != first.Pin() {
+				t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
+			}
+			if err := <-others; err != nil {
+				t.Fatalf("the others: %v", err)
+			}
+			next, err := LoadNextIdentity(dir, testNow)
+			if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
+				t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
+			}
+		})
 	}
 }
