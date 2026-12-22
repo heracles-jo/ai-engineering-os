@@ -1,0 +1,10 @@
+# 변형 (Mac 2의 사본): internal/worker/configsync/manage.go의 Diff가 충돌이 열려 있으면 'the applied revision is not on this PC whole'을 돌려준다. 2026-12-22, orchestrator
+# go build ./... → exit 0, 기본 smoke → exit 1
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:32: setup: long=false elapsed=2.956389375s
+    smoke_integration_test.go:97: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:108: a: enroll and wait for both initial directory surveys elapsed=1.355872708s
+    smoke_integration_test.go:181: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:230: worker config failed: exit status 1
+--- FAIL: TestP1GateSmoke (13.03s)
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	13.375s
