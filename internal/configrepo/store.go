@@ -162,6 +162,12 @@ func prepareRoot(root string) error {
 }
 
 func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
+	// git is run from a directory of its own: a root relative to the
+	// server's working directory would name nothing there.
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("configrepo: the store's directory: %w", err)
+	}
 	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
 		return nil, err
 	}

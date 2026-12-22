@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -47,6 +48,11 @@ const Held = whyHeld
 // asks nothing of the Control Plane and looks at no file of the directory
 // configuration is applied to.
 func ReadStatus(stateDir string) ([]ScopeStatus, error) {
+	// As New and the other commands have it.
+	stateDir, err := filepath.Abs(stateDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+	}
 	root := filepath.Join(stateDir, ledgerDir)
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {

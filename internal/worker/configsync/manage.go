@@ -49,6 +49,12 @@ func (d *desk) close() { d.closer() }
 // is running holds the lock while it looks, which is short: the command
 // waits for it.
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
+	// As New has it: git is run from elsewhere, and a path it is handed
+	// that is relative to where the command was run would point nowhere.
+	stateDir, err := filepath.Abs(stateDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+	}
 	root := filepath.Join(stateDir, ledgerDir)
 	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
 		return nil, ErrNoOwnScope

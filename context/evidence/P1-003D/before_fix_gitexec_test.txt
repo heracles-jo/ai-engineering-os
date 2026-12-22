@@ -1,0 +1,5 @@
+--- FAIL: TestOKTellsNoFromNoRepository (0.06s)
+    relative_test.go:48: no repository at GIT_DIR: false, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.370s
+FAIL
