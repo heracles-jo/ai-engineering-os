@@ -1,0 +1,59 @@
+# 재현 시도 (2026-12-22, orchestrator): main 6da7b0a의 smoke에 resolve 앞의 'config status'와 'config diff theme.txt'(B) 두 줄만 더한 사본
+# (1) Mac 1, 기본 실행 → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:32: setup: long=false elapsed=6.7601865s
+    smoke_integration_test.go:97: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:108: a: enroll and wait for both initial directory surveys elapsed=3.75130925s
+    smoke_integration_test.go:181: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:235: b: publish, apply, then race two edits on the same base elapsed=17.472526542s
+    smoke_integration_test.go:249: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:265: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=6.598710833s
+    smoke_integration_test.go:330: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:352: d: disconnect B, publish while it is stopped and resume with the same state elapsed=5.193564875s
+    smoke_integration_test.go:410: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:426: B refused on original stream, observed 13.470382791s after revoke response
+    smoke_integration_test.go:436: e: revoke connected B and try the same certificate again elapsed=14.238130875s
+    smoke_integration_test.go:462: f: sample heartbeat/ack pairs from A and live RSS
+    smoke_integration_test.go:500: P1_GATE_METRICS {"controlplane_rss_kib":29744,"edit_to_observed_ns":4423498875,"heartbeat_rtt_ns":{"count":3,"max":212802000,"median":83588000,"min":71438000,"p95":212802000},"long":false,"publish_to_applied_ns":800581000,"worker_a_rss_kib":22176}
+    smoke_integration_test.go:501: f: sample heartbeat/ack pairs from A and live RSS elapsed=18.361334ms
+--- PASS: TestP1GateSmoke (54.21s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	54.820s
+# (2) Mac 2(Apple Git 2.54.0), 기본 실행 → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:32: setup: long=false elapsed=2.871552625s
+    smoke_integration_test.go:97: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:108: a: enroll and wait for both initial directory surveys elapsed=1.347280333s
+    smoke_integration_test.go:181: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:235: b: publish, apply, then race two edits on the same base elapsed=12.45841175s
+    smoke_integration_test.go:249: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:265: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=4.560814125s
+    smoke_integration_test.go:330: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:352: d: disconnect B, publish while it is stopped and resume with the same state elapsed=3.040597167s
+    smoke_integration_test.go:410: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:426: B refused on original stream, observed 14.460060458s after revoke response
+    smoke_integration_test.go:436: e: revoke connected B and try the same certificate again elapsed=14.517102875s
+    smoke_integration_test.go:462: f: sample heartbeat/ack pairs from A and live RSS
+    smoke_integration_test.go:500: P1_GATE_METRICS {"controlplane_rss_kib":159552,"edit_to_observed_ns":3316736875,"heartbeat_rtt_ns":{"count":2,"max":9498000,"median":8504000,"min":7510000,"p95":9498000},"long":false,"publish_to_applied_ns":977904000,"worker_a_rss_kib":24800}
+    smoke_integration_test.go:501: f: sample heartbeat/ack pairs from A and live RSS elapsed=12.361917ms
+--- PASS: TestP1GateSmoke (38.85s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	39.023s
+# (3) Mac 2, AEOS_GATE_SMOKE_LONG=1(제품 간격) → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:32: setup: long=true elapsed=2.4632235s
+    smoke_integration_test.go:97: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:108: a: enroll and wait for both initial directory surveys elapsed=933.90075ms
+    smoke_integration_test.go:181: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:235: b: publish, apply, then race two edits on the same base elapsed=2m26.672034375s
+    smoke_integration_test.go:249: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:265: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=50.742972084s
+    smoke_integration_test.go:330: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:352: d: disconnect B, publish while it is stopped and resume with the same state elapsed=21.162883834s
+    smoke_integration_test.go:410: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:426: B refused on original stream, observed 14.464523042s after revoke response
+    smoke_integration_test.go:436: e: revoke connected B and try the same certificate again elapsed=14.496889167s
+    smoke_integration_test.go:462: f: sample heartbeat/ack pairs from A and live RSS
+    smoke_integration_test.go:500: P1_GATE_METRICS {"controlplane_rss_kib":73024,"edit_to_observed_ns":40087957042,"heartbeat_rtt_ns":{"count":20,"max":13312000,"median":8909000,"min":7043000,"p95":11837000},"long":true,"publish_to_applied_ns":6960615000,"worker_a_rss_kib":25520}
+    smoke_integration_test.go:501: f: sample heartbeat/ack pairs from A and live RSS elapsed=1m6.713120125s
+--- PASS: TestP1GateSmoke (303.22s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	303.390s
+exit 0

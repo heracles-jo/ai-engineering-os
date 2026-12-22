@@ -177,8 +177,25 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 | `diff -r ../inputs/P1-GATE-2/twomac context/evidence/P1-GATE/two_mac_run_1`, `python3 -` | 21개 원본 대조, 상대 링크·런북 셸 블록 20개(`zsh -fn`)·Python 구문, RTT 재계산 |
 | `gofmt -l internal/gatesmoke`, `make fmt-check`, `make docs-check`, `git diff --check` | 형식·문서·pr-audit 테스트 66건·추적 파일 공백 검사 |
 
+### orchestrator가 Mac 2에서 돌린 것: 실행 5·6, 변형 하나, 재현 시도 (2026-12-22)
+
+구현한 Codex의 sandbox는 Docker와 socket을 쓰지 못한다. 그래서 orchestrator(Claude Code)가 같은 Mac 2(macOS 27.0.1, Apple M4, Go 1.27.5, Apple Git 2.54.0, Docker 29.10.2, gitleaks 8.30.1)의 clone에서 sandbox 밖으로 돌렸다. 대상은 `5054349`의 파일이다.
+
+| 실행 | 방식 | 결과 | 출력 |
+|---|---|---|---|
+| 5 | 기본(`long=false`) | exit 0, `--- PASS: TestP1GateSmoke (55.88s)`. B의 거부는 폐기 응답 뒤 14.6초에 관찰 | [smoke_run_5.txt](smoke_run_5.txt) |
+| 6 | `AEOS_GATE_SMOKE_LONG=1`(제품 binary와 간격) | exit 0, `--- PASS: TestP1GateSmoke (303.25s)`. `edit_to_observed_ns` 47.37초, `publish_to_applied_ns` 17.37초, heartbeat RTT 20쌍 중앙값 9.5 ms·p95 11.0 ms | [smoke_run_6.txt](smoke_run_6.txt) |
+
+실행 6의 두 시간은 실행 3(35.24초, 5.53초)보다 길다. 둘 다 표본 하나이고 관찰 code의 조회 간격을 포함한 상한이다. PRD의 30초 목표에 대한 판정은 여전히 이 증거로 하지 않는다: gate에서 사람이 정할 질문으로 둔다.
+
+변형 하나를 Mac 2의 사본에서 돌렸다: `Diff`가 충돌이 열려 있으면 실제 두 대 실행에서 본 오류를 돌려주게 하면, 기본 smoke가 exit 1로 실패한다(`smoke_integration_test.go:230: worker config failed: exit status 1`, [mutation_conflict_diff.txt](mutation_conflict_diff.txt)). 구현자가 권한 나머지 변형 다섯은 돌리지 않았다.
+
+**실제 두 대 실행의 `config diff` 실패는 재현하지 못했다.** main `6da7b0a`의 smoke에 같은 단계만 더한 사본이 Mac 1 기본, Mac 2 기본, Mac 2 제품 간격에서 모두 통과했다([conflict_diff_repro_attempts.txt](conflict_diff_repro_attempts.txt)), 실행 5·6도 그 단계를 지나 통과했다. Mac 2의 Apple Git 2.54.0으로 `go test ./internal/worker/configsync`도 exit 0이었다(68.3초). 그러므로 Git 버전만으로, 또는 충돌이 열려 있다는 것만으로 나는 실패가 아니다. 실제 실행과 다른 점으로 남은 것: Worker 둘이 서로 다른 기계였다, SSH 터널을 거쳤다, 사람이 고른 시점에 명령을 불렀다(충돌을 보고한 뒤 약 25초), probe가 `prepared`에서 35초 멈춰 있었다. 원인은 모른다. 한 번의 관찰이다.
+
+실행 기록이 적은 "Mac 1의 임시 디렉터리가 남았다"는 것은 그 뒤 orchestrator가 지웠다(2026-12-22, 증거 directory만 남겼다).
+
 ## 남은 검증
 
-- 실행 4 이후 변경한 후속 테스트로 [기본·긴 실행](../../../docs/runbooks/P1_GATE_SMOKE.md)과 전체 `make test-integration`을 수행해 결과를 남긴다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
+- 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
 - PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다. 이벤트는 `clock_timestamp()`로 기록한다(`db/migrations/00010_events.sql:88`).
-- 실제 두 Mac 실행에서 실패한 diff의 원인 조사, Mac 1 잔여물 정리 확인, 후속 변경의 독립 리뷰·CI·main 반영 확인과 사람의 gate 승인이 남아 있다.
+- 실제 두 Mac 실행에서 실패한 diff의 원인 조사(재현하지 못했다), 후속 변경의 독립 리뷰·CI·main 반영 확인과 사람의 gate 승인이 남아 있다.
