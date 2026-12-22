@@ -58,7 +58,9 @@ assert len({v['operationId'] for path in spec['paths'].values() for v in path.va
 # - uses is written in the line of a step alone, with an action of another
 #   repository by a full commit id and the release of that id after it;
 # - the token gets one grant, to read the contents, written once for the whole
-#   workflow, and nothing may continue that block.
+#   workflow, and nothing may continue that block: the next line that is not
+#   empty is the next key of the workflow, not a comment (an indented line
+#   after a comment at the left edge would still belong to the block).
 # It does not see a job or a step that is switched off, a command whose
 # failure is swallowed, a step that was taken out, a key that is spelled with
 # an escape, or whether the commit id is the release the comment names.
@@ -98,7 +100,7 @@ for f in workflows:
  assert low.count('uses')==len(uses), f'{f.name}: uses written twice in one line'
  for line in [line for line in text.split('\n') if 'uses' in line.lower()]:
   assert re.fullmatch(r'      (- |  )uses:'+PIN,line), f'{f.name}: uses may be written in the line of a step alone, and an action must be pinned to a full commit id, with its release after it, got {line.strip()[:90]}'
- assert low.count('permissions')==1 and re.search(r'\npermissions:\n  contents: read\n\n[^ \n]',text), f'{f.name}: the token must get contents: read and nothing else, said once for the whole workflow, with an empty line and a line at the left edge after it'
+ assert low.count('permissions')==1 and re.search(r'\npermissions:\n  contents: read\n\n[a-z]+:',text), f'{f.name}: the token must get contents: read and nothing else, said once for the whole workflow, with an empty line and the next key of the workflow after it'
 assert all(n in named for n in NAMED), f'the jobs {", ".join(NAMED)} must exist under these names: the names are what a required check is tied to'
 counts=', '.join(f'{n} {s}' for s in STATUSES if (n:=sum(c['status']==s for c in cases)))
 print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. This validator checks records and runs no product tests.')

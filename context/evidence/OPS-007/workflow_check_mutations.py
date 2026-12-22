@@ -2,9 +2,10 @@
 
 Each case changes a copy of the repository's files as HEAD has them, runs
 scripts/validate_bundle.py there and prints its exit status and the last line
-it wrote. The first case changes nothing and must pass. Every other case must
-be refused by the check it names: a case that passes, or that fails with
-another message, makes this script exit 1.
+it wrote. Two cases must pass: the first, which changes nothing, and 'a second workflow
+that keeps every rule'. Every other case must be refused by the check it
+names: a case that passes, or that fails with another message, makes this
+script exit 1.
 
     python3 context/evidence/OPS-007/workflow_check_mutations.py
 """
@@ -74,6 +75,9 @@ CASES = [
     ('one more grant after an empty line', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n\n  issues: read\n\n'), 'the token must get contents: read'),
     ('one more grant after two empty lines', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n\n\n  issues: read\n\n'), 'the token must get contents: read'),
     ('one more grant after a comment', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n  # and\n  issues: read\n\n'), 'the token must get contents: read'),
+    ('one more grant after a comment at the left edge', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n\n# more grants\n  actions: write\n\n'), 'the token must get contents: read'),
+    ('one more grant after an empty comment at the left edge', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n\n#\n  id-token: write\n\n'), 'the token must get contents: read'),
+    ('a comment at the left edge after the grant, nothing more', CI, swap('permissions:\n  contents: read\n\n', 'permissions:\n  contents: read\n\n# only a remark\n'), 'the token must get contents: read'),
     ('the grant in capitals', CI, swap('permissions:\n  contents: read\n', 'Permissions:\n  contents: read\n'), 'a line at the left edge'),
     ('a grant for one job', CI, swap('    timeout-minutes: 15\n', '    timeout-minutes: 15\n    permissions:\n      contents: write\n'), 'the token must get contents: read'),
     ('no grant written (the default of the repository applies)', CI, swap('permissions:\n  contents: read\n\n', ''), 'the token must get contents: read'),
