@@ -389,6 +389,34 @@
       "note": "문서만 바꾼다. 처음의 PR #19(branch agent/OPS-002-1, base agent/OPS-001-1, commit `ac5f9d1`)는 merge되지 않고 닫혔다: PR #18이 merge된 뒤 그 base branch가 지워지자 GitHub가 닫았다(2026-12-20). 같은 변경을 main(`da0e3fc`) 위에 다시 올린 것이 agent/OPS-002-2다(첫 commit `e63b112`가 `ac5f9d1`의 cherry-pick이고 tree가 같다. OPS-001의 commit은 들어 있지 않다). 그 뒤의 commit은 상태 기록과 독립 리뷰에서 고친 것이다(context/evidence/OPS-002/README.md). 사용자의 답이 필요한 것은 ADR-020 C1–C6과 C8이다(C7, C8은 리뷰에서 나왔다. C7은 2026-12-21에 답을 받았다: ADR-027). 옛 branch와 commit은 그대로 있다. gate 자체를 바꾸는 PR이므로 agent가 merge하지 않는다. TRACEABILITY.csv는 고치지 않았다(정책 하나에 한 줄, validator가 30줄 확인). 새 task P3-006, P3-007, P4-000은 TASK_CATALOG에만 있다(그 Phase에 들어갈 때 여기로 옮긴다)"
     },
     {
+      "id": "OPS-007",
+      "title": "CI를 GitHub-hosted Standard runner로 (저장소 public 전환, ADR-032)",
+      "status": "IN_REVIEW",
+      "depends_on": ["OPS-003"],
+      "policies": ["POL-021", "POL-019", "POL-020", "POL-016"],
+      "requirements": ["REQ-021", "REQ-019", "REQ-020"],
+      "acceptance_tests": ["AT-021", "AT-019", "AT-020"],
+      "acceptance": "사용자 지시(2026-12-22, context/audits/2026-12-22_OWNER_INSTRUCTION_6.md): CI의 job을 GitHub의 Standard hosted runner(ubuntu-24.04, macos-15)에서 돌린다. larger runner와 self-hosted 예비 없음. Linux amd64와 macOS arm64의 검증, job의 이름과 검증 범위, trigger, action의 SHA 고정, 최소 권한, 앞선 run의 취소를 유지한다. self-hosted를 강제하던 검사는 새 정책을 검사하게 바꾼다(지우지 않는다). cache와 병렬 job으로 시간을 줄이되 어떤 검증도 빼지 않는다. public 저장소의 fork PR과 cache의 신뢰 경계를 다룬다. 실제 hosted runner에서 돌아 통과한 것을 확인하고, 독립 리뷰 둘 뒤에 main에 merge하고 main의 run을 확인한다. 그 뒤 열려 있는 PR을 새 workflow로 다시 돌린다",
+      "acceptance_result": "PR #36의 첫 run 50979407387(commit 10e912e)에서 job 넷이 GitHub-hosted runner(group GitHub Actions, label ubuntu-24.04·macos-15)에서 success: run 전체 6분 10초(self-hosted에서는 Linux job 하나가 35분쯤). 기록 검사에 넣어 본 32가지가 모두 예상대로. 마지막 commit의 run과 독립 리뷰의 결과는 PR #36에 적는다",
+      "expected_files": [".github/workflows/ci.yml", "scripts/validate_bundle.py", "scripts/ci-preflight.sh", "scripts/test-integration.sh", "scripts/test-e2e.sh", "docs/adr/ADR-032.md", "docs/adr/ADR-022.md", "docs/adr/ADR-004.md", "docs/runbooks/CI_RUNNERS.md", "docs/security/THREAT_MODEL.md", "context/"],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-007-1",
+      "base_sha": "5e8a496",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/36",
+      "evidence": "context/evidence/OPS-007/",
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)와 승인된 ADR-022의 대체다: 지시문 7절이 그 변경과 검증 통과 뒤의 merge를 명시 승인했다. 지시가 글자로 정하지 않아 agent가 정한 것 다섯은 ADR-032 '승인'에 적었다(Linux의 일을 job 셋으로 나눈 것과 새 check 이름 둘, cache는 main의 push만 저장, 검사에 더한 조건, fork run의 승인 설정을 모든 외부 기여자로 올린 것, 제한 시간의 값). self-hosted runner 둘의 등록은 지우지 않았다(주인의 일. 위협 모델 55번). script 둘(test-integration.sh, test-e2e.sh)과 preflight는 주석만 고쳤다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
+      "delivery": {
+        "implemented": "YES PR #36의 commit 10e912e(workflow, 검사, script의 주석)와 그 뒤의 문서 commit",
+        "tested": "YES 실제 hosted runner의 run 50979407387(job 넷 success), 기록 검사의 변형 32가지(context/evidence/OPS-007/workflow_check_mutations.txt), local의 검증은 PR에 적는다",
+        "pr": "YES #36",
+        "ci": "PENDING 최신 commit의 run은 PR에 적는다",
+        "review": "PENDING Codex CLI와 새 문맥의 Claude Code agent",
+        "approval": "YES 사용자 지시문 7절(2026-12-22, context/audits/2026-12-22_OWNER_INSTRUCTION_6.md): workflow·runner ADR과 정책·runner 검증 code·관련 문서의 변경과 필수 검증 통과 뒤의 main merge",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
       "id": "OPS-003",
       "title": "CI를 self-hosted runner로 전환",
       "status": "DONE",

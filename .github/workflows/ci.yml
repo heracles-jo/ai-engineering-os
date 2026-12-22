@@ -47,7 +47,8 @@ jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Took 1m54s with nothing restored but the tools (ADR-032 decision 5).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,7 +105,9 @@ jobs:
   integration:
     name: linux amd64 (integration)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Took 6m09s; the longest package 3m13s, under Go's own 10 minutes for
+    # one package.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,7 +138,8 @@ jobs:
     # The console in a real browser, against the real binaries (ADR-021).
     name: linux amd64 (e2e)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Took 2m49s, the download of the browser in it.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -194,6 +198,7 @@ jobs:
     name: macos arm64 (go)
     if: github.event_name == 'pull_request'
     runs-on: macos-15
+    # Took 3m25s without a cache.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

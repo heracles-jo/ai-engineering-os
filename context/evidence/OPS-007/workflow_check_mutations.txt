@@ -1,0 +1,33 @@
+as expected | nothing changed | exit 0 | PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 20 NOT_RUN, 9 PARTIAL, 1 PASSED. This validator checks records and runs no prod
+as expected | an image that moves | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: ubuntu-latest
+as expected | the owner's runner, by label | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: [self-hosted, linux, x64, aeos-linux]
+as expected | a larger runner | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: ubuntu-24.04-16core
+as expected | a larger macOS runner | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: macos-15-xlarge
+as expected | an Intel macOS runner | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: macos-15-intel
+as expected | a runner from a variable | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: ${{ vars.RUNNER }}
+as expected | a hosted runner and the owner's, as a list | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: [ubuntu-24.04, self-hosted]
+as expected | a runner group | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on:
+as expected | the right runner with a note after it | exit 1 | AssertionError: ci.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: ubuntu-24.04 # for now
+as expected | the word in a comment | exit 1 | AssertionError: ci.yml: runs-on outside a job line
+as expected | no job | exit 1 | AssertionError: ci.yml: no job
+as expected | a step that may fail | exit 1 | AssertionError: ci.yml: continue-on-error lets a failed check pass
+as expected | an action by tag | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: actions/checkout@v7
+as expected | an action by a short commit id | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: actions/checkout@3d3c42e # v7.0.1
+as expected | an action by commit id without its release | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+as expected | an action by branch | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: actions/checkout@main # v7.0.1
+as expected | an action of this repository | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: ./.github/actions/setup
+as expected | an image as an action | exit 1 | AssertionError: ci.yml: an action must be pinned to a full commit id, with its release after it, got uses: docker://alpine:3
+as expected | uses: in a comment | exit 1 | AssertionError: ci.yml: uses: outside a step line
+as expected | the token may change the contents | exit 1 | AssertionError: ci.yml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | the token gets every grant | exit 1 | AssertionError: ci.yml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | one more grant | exit 1 | AssertionError: ci.yml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | a grant for one job | exit 1 | AssertionError: ci.yml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | no grant written (the default of the repository applies) | exit 1 | AssertionError: ci.yml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | the trigger that hands a fork the token | exit 1 | AssertionError: ci.yml: pull_request_target runs with the token of this repository for the pull request of a fork
+as expected | a run after a run of a fork | exit 1 | AssertionError: ci.yml: workflow_run runs with the token of this repository after a run that a fork started
+as expected | a secret in a step | exit 1 | AssertionError: ci.yml: secrets reads a secret, or hands the secrets to another workflow
+as expected | the owner's runner named in a comment | exit 1 | AssertionError: ci.yml: self-hosted names a machine of the owner, where a pull request of anybody would run
+as expected | a second workflow on the owner's runner | exit 1 | AssertionError: other.yml: a job must name one of the standard hosted runners ubuntu-24.04, macos-15, got runs-on: [self-hosted]
+as expected | a second workflow whose token is not limited | exit 1 | AssertionError: other.yaml: the token must get contents: read and nothing else, said once for the whole workflow
+as expected | no workflow | exit 1 | AssertionError: no CI workflow
+32 cases, 0 not as expected
