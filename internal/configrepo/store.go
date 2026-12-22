@@ -132,6 +132,12 @@ type Store struct {
 // see what strictObjects names, or whose scan finds nothing, would accept
 // what it must refuse.
 func Open(ctx context.Context, root string) (*Store, error) {
+	// git and gitleaks are run from directories of their own: the root is
+	// made absolute before anything is set up under it or named to either.
+	root, err := absRoot(root)
+	if err != nil {
+		return nil, err
+	}
 	g, err := findGit()
 	if err != nil {
 		return nil, err
@@ -147,6 +153,79 @@ func Open(ctx context.Context, root string) (*Store, error) {
 		return nil, err
 	}
 	return open(ctx, root, g, leaks)
+}
+
+// errOtherReading says a relative root is read as one directory one way
+// and as another the other way: the signer the server loaded by the same
+// text (LoadSigner) and the store would not be of the same installation.
+var errOtherReading = errors.New("configrepo: the store's directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
+
+// errRootAppeared says the root was not there when Open first looked and
+// was there when it looked again: it is not used under a path that was
+// never compared.
+var errRootAppeared = errors.New("configrepo: the store's directory appeared while it was being opened; try again")
+
+// statRoot reads the root as written, once, before it is compared. Tests
+// put their own reader here, to have the directory appear at that moment;
+// nothing else sets it.
+var statRoot = os.Stat
+
+// absRoot returns the root as the store keeps it. An absolute root is
+// returned as given. A relative one is made absolute with filepath.Abs,
+// which folds ".." in the text on the logical working directory, and that
+// is used only when it names the same directory as the two other ways the
+// text is read: by the system as written, and by the system once the text
+// is cleaned (filepath.Join cleans it: that is how LoadSigner reads the
+// same argument). From a working directory reached through a link, or
+// with a link on the way, "../store", "link/../store" and "../link2/../
+// store" each make some two of the three differ: then the store is refused
+// before anything is made. A path the system reads nothing at, or cannot
+// read, is refused here with the refusal prepareRoot gives for the root
+// as written (keyfile.CheckDir: missing, not a directory, unreadable):
+// Open does not go on to look again, so no path that was not compared
+// reaches what makes directories.
+func absRoot(root string) (string, error) {
+	if filepath.IsAbs(root) {
+		return root, nil
+	}
+	given, err := statRoot(root)
+	if err != nil {
+		if err := keyfile.CheckDir(root); err != nil {
+			return "", err
+		}
+		return "", errRootAppeared
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("configrepo: the store's directory: %w", err)
+	}
+	folded, err := os.Stat(abs)
+	if err != nil {
+		return "", unreadable("as its text folds", err)
+	}
+	if !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	cleaned, err := os.Stat(filepath.Clean(root))
+	if err != nil {
+		return "", unreadable("as its text is cleaned", err)
+	}
+	if !os.SameFile(given, cleaned) {
+		return "", errOtherReading
+	}
+	return abs, nil
+}
+
+// unreadable says the root could not be read the given way, with what the
+// system said and not the path it said it of: the path is the folded or
+// cleaned form of the caller's own text, and the refusal names the way
+// instead.
+func unreadable(how string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("configrepo: the store's directory could not be read %s: %w", how, err)
 }
 
 func prepareRoot(root string) error {

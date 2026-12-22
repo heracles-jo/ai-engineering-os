@@ -1,0 +1,4 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	9.695s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.285s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	6.666s

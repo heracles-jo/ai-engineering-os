@@ -1,0 +1,26 @@
+=== RUN   TestTheCommandsTakeARelativeStateDirectory
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--mine
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/status
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/add
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/no_record
+--- PASS: TestTheCommandsTakeARelativeStateDirectory (3.33s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff (0.66s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.53s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.62s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--mine (0.87s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/status (0.59s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/add (0.05s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/no_record (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	3.449s
+=== RUN   TestOKTellsNoFromNoRepository
+--- PASS: TestOKTellsNoFromNoRepository (0.05s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.165s
+=== RUN   TestTheStoreTakesARelativeDirectory
+--- PASS: TestTheStoreTakesARelativeDirectory (0.22s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.335s

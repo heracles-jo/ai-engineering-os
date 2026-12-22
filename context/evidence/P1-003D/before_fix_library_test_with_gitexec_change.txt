@@ -1,0 +1,10 @@
+--- FAIL: TestTheCommandsTakeARelativeStateDirectory (3.01s)
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/diff (0.62s)
+        relative_test.go:44: with the relative directory: git cat-file: exit status 128: fatal: not a git repository: '002/config/73000000-0000-7000-8000-000000000001/repo.git'
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.49s)
+        relative_test.go:68: diff: configsync: git printed no difference for two files that differ
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.54s)
+        relative_test.go:74: with the relative directory: git cat-file: exit status 128: fatal: not a git repository: '002/config/73000000-0000-7000-8000-000000000001/repo.git'
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	3.331s
+FAIL

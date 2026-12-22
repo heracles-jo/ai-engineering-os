@@ -1,0 +1,38 @@
+=== RUN   TestTheCommandsTakeARelativeStateDirectory
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--mine
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/status
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/add
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/no_record
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/an_absolute_directory_is_taken_as_given
+--- PASS: TestTheCommandsTakeARelativeStateDirectory (3.61s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff (0.64s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.48s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.57s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--mine (0.78s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/status (0.54s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/add (0.05s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/no_record (0.00s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/an_absolute_directory_is_taken_as_given (0.56s)
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/the_path_as_written_reads_nothing
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_missing_element_before_..
+    relative_test.go:247: status read the folded directory's record: [{ScopeID:73000000-0000-7000-8000-000000000001 Name:personal Seq:2 Files:1 Drift:1 RefusedReason: Pending:0 Conflicts:[{Path:poem.md Base:3b1cb15d6db3a85b246eb4a3eea8d7d8f8f6743869db4e477c77c9d9922ad4da Mine:0290c6e2143759d05d49db8cf8466f815f828247e18fa40e50f34d49aa15f515 Theirs:3faa987269dd72de48574bc13aa84036f52b3740004c03d895774f91c218c5e4}] Unsynced:map[] ProposalRefused:}], <nil>
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_path
+    relative_test.go:292: status "alias/../state": [{ScopeID:73000000-0000-7000-8000-000000000001 Name:personal Seq:2 Files:1 Drift:1 RefusedReason: Pending:0 Conflicts:[{Path:poem.md Base:3b1cb15d6db3a85b246eb4a3eea8d7d8f8f6743869db4e477c77c9d9922ad4da Mine:0290c6e2143759d05d49db8cf8466f815f828247e18fa40e50f34d49aa15f515 Theirs:3faa987269dd72de48574bc13aa84036f52b3740004c03d895774f91c218c5e4}] Unsynced:map[] ProposalRefused:}], <nil>
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_working_directory
+    relative_test.go:296: status "../state": [{ScopeID:73000000-0000-7000-8000-000000000001 Name:personal Seq:2 Files:1 Drift:1 RefusedReason: Pending:0 Conflicts:[{Path:poem.md Base:3b1cb15d6db3a85b246eb4a3eea8d7d8f8f6743869db4e477c77c9d9922ad4da Mine:ec5d96fedb0c3dcc3b63b256586c1d64b665752cd15de1cd26873206148ab900 Theirs:3faa987269dd72de48574bc13aa84036f52b3740004c03d895774f91c218c5e4}] Unsynced:map[] ProposalRefused:}], <nil>
+=== RUN   TestARelativeStateDirectoryMustBeOneDirectory/the_same_directory_both_ways
+--- FAIL: TestARelativeStateDirectoryMustBeOneDirectory (1.60s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/the_path_as_written_reads_nothing (0.00s)
+    --- FAIL: TestARelativeStateDirectoryMustBeOneDirectory/a_missing_element_before_.. (0.00s)
+    --- FAIL: TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_path (0.00s)
+    --- FAIL: TestARelativeStateDirectoryMustBeOneDirectory/a_link_in_the_working_directory (0.00s)
+    --- PASS: TestARelativeStateDirectoryMustBeOneDirectory/the_same_directory_both_ways (0.55s)
+FAIL
+exit 1 (the line below is go's; the exit code of the command was 1)
+(command: go test -count=1 -v -run 'TestTheCommandsTakeARelativeStateDirectory|TestARelativeStateDirectoryMustBeOneDirectory' ./internal/worker/configsync/ ; state: only status.go as on origin/main, manage.go fixed — review L4: ReadStatus guarded on its own)
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	5.538s
+FAIL

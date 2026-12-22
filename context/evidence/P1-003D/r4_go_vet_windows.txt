@@ -1,0 +1,3 @@
+command: GOOS=windows go vet ./...
+output: (none)
+exit 0

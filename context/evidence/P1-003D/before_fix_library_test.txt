@@ -1,0 +1,10 @@
+--- FAIL: TestTheCommandsTakeARelativeStateDirectory (3.09s)
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/diff (0.64s)
+        relative_test.go:44: with the relative directory: configsync: the applied revision is not on this PC whole; run the Worker while it is connected, then try again
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.50s)
+        relative_test.go:68: diff: configsync: git printed no difference for two files that differ
+    --- FAIL: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.56s)
+        relative_test.go:74: with the relative directory: configsync: the applied revision is not on this PC whole; run the Worker while it is connected, then try again
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	3.418s
+FAIL

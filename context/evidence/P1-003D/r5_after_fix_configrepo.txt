@@ -1,0 +1,17 @@
+=== RUN   TestTheStoreTakesAPlainRelativeDirectory
+--- PASS: TestTheStoreTakesAPlainRelativeDirectory (1.00s)
+=== RUN   TestTheStoreRefusesARelativeDirectoryReadTwoWays
+--- PASS: TestTheStoreRefusesARelativeDirectoryReadTwoWays (0.02s)
+=== RUN   TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere
+--- PASS: TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere (0.01s)
+=== RUN   TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening
+    relative_test.go:251: refused with: configrepo: the store's directory appeared while it was being opened; try again
+--- PASS: TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening (0.00s)
+=== RUN   TestTheStoreTellsAnUnreadablePathFromAnotherDirectory
+--- PASS: TestTheStoreTellsAnUnreadablePathFromAnotherDirectory (0.00s)
+=== RUN   TestTheStoreTakesAnAbsoluteDirectoryAsGiven
+--- PASS: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.01s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	1.371s
+exit 0
+(command: go test -count=1 -v -run 'TestTheStoreTakesAPlainRelativeDirectory|TestTheStoreRefusesARelativeDirectoryReadTwoWays|TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere|TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening|TestTheStoreTellsAnUnreadablePathFromAnotherDirectory|TestTheStoreTakesAnAbsoluteDirectoryAsGiven' ./internal/configrepo/ ; state: round five as submitted: a failed first stat of a relative root is final (keyfile.CheckDir's error, or errRootAppeared when the directory appeared in between), a failed second or third stat is "could not be read ... as its text folds / as its text is cleaned" wrapping only the cause; real gitleaks on PATH)
