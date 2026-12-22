@@ -381,15 +381,32 @@ func workerConnects(t *testing.T, tr worker.Transport) {
 		t.Fatalf("a stopped Worker returned %v", err)
 	}
 	waitConnected(desktop.id, false)
-	// And back.
+	// And back. The registry says connected once the session opens, before
+	// the gateway answers the Hello; the Worker says so once it has the
+	// answer. Both, before the gateway goes: a gateway that went between
+	// the two left a Worker that never logged that stream as connected,
+	// and its next "connected" was the only one (round three's failure of
+	// this test, context/evidence/P1-001C).
 	desktop.run()
 	waitConnected(desktop.id, true)
+	connects := func() int { return strings.Count(desktop.logs.String(), `"msg":"connected"`) }
+	disconnects := func() int { return strings.Count(desktop.logs.String(), "connecting again") }
+	deadline := time.Now().Add(10 * time.Second)
+	for connects() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the Worker did not say it connected; its log:\n%s", desktop.logs)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 
 	// --- the gateway goes away and comes back --------------------------------
+	// What the Worker logged before the gateway went is not what it does
+	// after: count from here.
+	connectsBefore, disconnectsBefore := connects(), disconnects()
 	_ = gatewayServer.Close()
 	gw.CloseWSS()
-	deadline := time.Now().Add(10 * time.Second)
-	for !strings.Contains(desktop.logs.String(), "connecting again") {
+	deadline = time.Now().Add(10 * time.Second)
+	for disconnects() == disconnectsBefore {
 		if time.Now().After(deadline) {
 			t.Fatalf("the Worker did not notice; its log:\n%s", desktop.logs)
 		}
@@ -414,8 +431,10 @@ func workerConnects(t *testing.T, tr worker.Transport) {
 	defer gw2.CloseWSS()
 	defer restarted.Close()
 	waitConnected(desktop.id, true)
+	// The old gateway's listener and upgraded connections are closed, so
+	// a stream the Worker says is connected from here is the new one's.
 	deadline = time.Now().Add(10 * time.Second)
-	for strings.Count(desktop.logs.String(), `"msg":"connected"`) < 2 {
+	for connects() == connectsBefore {
 		if time.Now().After(deadline) {
 			t.Fatalf("the Worker did not connect again; its log:\n%s", desktop.logs)
 		}
