@@ -564,14 +564,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		switch {
 		case err == nil:
 			current = true
-		case contextErr(ctx, err):
+		case ctx.Err() != nil:
 			return err
 		default:
 			failed = true
-			s.fail(&report, sc.ID, *head, err)
-			if ruleOf(err) == "" {
-				s.stalled[sc.ID] = stalledHead{head: head.ID, until: s.began.Add(s.retryAfter)}
-			}
+			s.applyFailed(&report, sc.ID, *head, err)
 		}
 	}
 
@@ -623,12 +620,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// the heads waits on it.
 				s.heads[sc.ID] = became.ID
 			case err == nil:
-			case contextErr(ctx, err):
+			case ctx.Err() != nil:
 				return err
 			case became.ID != "":
 				// The revision the changes became was not applied.
 				current, failed = false, true
-				s.fail(&report, sc.ID, became, err)
+				s.applyFailed(&report, sc.ID, became, err)
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
@@ -835,6 +832,20 @@ func (s *Syncer) touched(paths map[string]bool) {
 			}
 			delete(ages, p)
 		}
+	}
+}
+
+// applyFailed reports that head could not be applied to the directory of
+// scopeID, and, unless it was refused, remembers it: the same head is not
+// tried again before retryAfter from the start of this look, whatever
+// makes the Worker look. A refusal is remembered as such (l.Refused). It
+// is the one place for both applications: of a head a listing named, and
+// of the revision a publication became. Only the Worker's own context
+// ending is no failure; an operation that ran out of its own time is.
+func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
+	s.fail(report, scopeID, head, err)
+	if ruleOf(err) == "" {
+		s.stalled[scopeID] = stalledHead{head: head.ID, until: s.began.Add(s.retryAfter)}
 	}
 }
 

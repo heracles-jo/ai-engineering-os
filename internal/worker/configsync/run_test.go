@@ -2448,3 +2448,95 @@ func startsOf(times, starts []time.Time) []time.Time {
 	}
 	return out
 }
+
+// N8: the application of the revision a publication became, when it
+// fails, is remembered like any: the looks that follow at once (a hint,
+// activity elsewhere) do not try it again, the look at the time does, and
+// a newer head is tried at once. So is an application whose operation
+// ran out of its own time (not the Worker's).
+func TestEveryFailedApplicationIsRemembered(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		// fails makes the application fail, after the owner's change
+		// was published or a head of another PC is to be applied.
+		published bool
+		err       error
+	}{
+		{"the revision a publication became", true, os.ErrPermission},
+		{"a head, an operation out of its own time", false, fmt.Errorf("git: %w", context.DeadlineExceeded)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			e, c := d2(t)
+			e.syncer.confirmAge, e.syncer.groupWait = 0, 0
+			e.syncer.retryAfter = 8 * time.Second
+			other := e.peer()
+			other.mustOnce()
+			tries := 0
+			broken := false
+			e.syncer.fault = func(step, path string) error {
+				if broken && step == "record" {
+					tries++
+					return tt.err
+				}
+				return nil
+			}
+			if tt.published {
+				e.write("personal/a.md", "a1\n")
+				e.mustOnce()
+				e.plane.onPublish = func() { broken = true }
+			} else {
+				other.write("personal/a.md", "a1\n")
+				other.looks(2)
+				broken = true
+			}
+			began := c.at
+			e.mustOnce()
+			if tries != 1 {
+				t.Fatalf("tried %d times", tries)
+			}
+			if got := e.last(e.personal); !got.Failed || got.Reason != "apply.failed" {
+				t.Fatalf("the report: %+v", got)
+			}
+			// A hint at once, and activity elsewhere, a second apart.
+			for range 7 {
+				e.write("shared/elsewhere.md", "x\n")
+				e.mustOnce()
+				c.pass(time.Second)
+			}
+			if tries != 1 {
+				t.Fatalf("tried %d times before the time", tries)
+			}
+			if got := e.last(e.personal); !got.Failed || got.Reason != "apply.failed" {
+				t.Fatalf("the report while it waits: %+v", got)
+			}
+			// The time counts from the start of the look that failed.
+			c.at = began.Add(8 * time.Second)
+			e.mustOnce()
+			if tries != 2 {
+				t.Fatalf("tried %d times at the time", tries)
+			}
+			// A newer head: at once.
+			other.mustOnce()
+			other.write("personal/b.md", "b1\n")
+			other.looks(2)
+			c.pass(time.Second)
+			e.mustOnce()
+			if tries != 3 {
+				t.Fatalf("tried %d times on a newer head", tries)
+			}
+			broken = false
+			c.pass(8 * time.Second)
+			e.mustOnce()
+			for p, want := range map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b1\n"} {
+				if raw, err := os.ReadFile(e.path(p)); err != nil || string(raw) != want {
+					t.Fatalf("%s: %q, %v", p, raw, err)
+				}
+			}
+			if got := e.last(e.personal); got.Failed || got.AppliedRevisionID != e.personal.Head.ID {
+				t.Fatalf("the report once applied: %+v", got)
+			}
+		})
+	}
+}
