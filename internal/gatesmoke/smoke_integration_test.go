@@ -3,6 +3,7 @@
 package gatesmoke_test
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +19,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 )
 
 func TestP1GateSmoke(t *testing.T) {
@@ -30,6 +36,7 @@ func TestP1GateSmoke(t *testing.T) {
 	l.offline()
 	l.revoke()
 	l.measure(delay)
+	l.checkRejections()
 }
 
 // Defer the elapsed log so a failed scenario also records its duration.
@@ -84,12 +91,14 @@ func (l *lab) workers() (worker, worker) {
 	return a, b
 }
 
+const connectRPC = "engineering.worker.v1.WorkerGateway/Connect"
+
 func (l *lab) connectBoth() {
 	defer scenario(l.t, "a: enroll and wait for both initial directory surveys")()
 	l.a, l.b = l.enroll("gate-a"), l.enroll("gate-b")
-	l.a.connect("engineering.worker.v1.WorkerGateway/Connect")
+	l.a.connect(connectRPC)
 	l.b.connect("engineering.worker.v1.WorkerConfig/PublishConfig")
-	waitFor(l.t, "both active streams and initial personal reports", 45*time.Second, func() bool {
+	l.waitFor("both active streams and initial personal reports", 45*time.Second, func() bool {
 		l.a.p.alive(l.t)
 		l.b.p.alive(l.t)
 		a, b := l.workers()
@@ -112,7 +121,7 @@ func (l *lab) history() []revision {
 
 func (l *lab) published(seq int) revision {
 	var head revision
-	waitFor(l.t, fmt.Sprintf("publication of revision %d", seq), 90*time.Second, func() bool {
+	l.waitFor(fmt.Sprintf("publication of revision %d", seq), 90*time.Second, func() bool {
 		l.a.p.alive(l.t)
 		h := l.history()
 		if len(h) < seq {
@@ -127,15 +136,26 @@ func (l *lab) published(seq int) revision {
 	return head
 }
 
+func (c report) matches(head revision, conflicts int) bool {
+	return c.Status == "applied" && c.AppliedRevisionID == head.ID && c.AppliedSeq == head.Seq &&
+		c.ConflictCount == conflicts
+}
+
 func (l *lab) applied(head revision, conflicts int) report {
 	var c report
-	waitFor(l.t, fmt.Sprintf("both reports for revision %d (%d conflicts on B)", head.Seq, conflicts), 50*time.Second, func() bool {
+	l.waitFor(fmt.Sprintf("both reports for revision %d (%d conflicts on B)", head.Seq, conflicts), 50*time.Second, func() bool {
 		l.a.p.alive(l.t)
 		l.b.p.alive(l.t)
 		a, b := l.workers()
+		left := a.personal()
 		c = b.personal()
-		return a.Connected && b.Connected && a.personal().Status == "applied" && c.Status == "applied" &&
-			a.personal().AppliedRevisionID == head.ID && c.AppliedRevisionID == head.ID && c.AppliedSeq == head.Seq && c.ConflictCount == conflicts
+		if !a.Connected || !b.Connected || !left.matches(head, 0) || !c.matches(head, conflicts) {
+			return false
+		}
+		if len(left.Conflicts) != 0 || len(c.Conflicts) != conflicts {
+			l.t.Fatal("conflict lists disagree with the reported counts")
+		}
+		return true
 	})
 	return c
 }
@@ -175,7 +195,7 @@ func (l *lab) publishAndConflict() firstChange {
 	}
 
 	l.b.write("theme.txt", local)
-	waitFor(t, "B's first PublishConfig stream", 65*time.Second, func() bool {
+	l.waitFor("B's first PublishConfig stream", 65*time.Second, func() bool {
 		l.b.p.alive(t)
 		return strings.Contains(l.b.p.events(), "prepared\n")
 	})
@@ -183,7 +203,7 @@ func (l *lab) publishAndConflict() firstChange {
 	second := l.published(2)
 	_, err := fmt.Fprintln(l.b.p.in, first.ID)
 	check(t, err)
-	waitFor(t, "B's stale expected_parent_id and ParentMismatch on that RPC", 15*time.Second, func() bool {
+	l.waitFor("B's stale expected_parent_id and ParentMismatch on that RPC", 15*time.Second, func() bool {
 		return strings.Contains(l.b.p.events(), "parent_mismatch\n")
 	})
 	c = l.applied(second, 1)
@@ -237,8 +257,30 @@ func (l *lab) excludeSecrets() {
 		!strings.Contains(status, "not sent: sample.toml (secret.") {
 		t.Fatal("expected separate path and secret scanner refusals")
 	}
+	l.checkRejections()
 	l.b.expect("safe.txt", "allowed\n")
 	l.b.noSecrets()
+}
+
+// CLI status merges local exclusions and server refusals. In this fresh DB
+// the server must have seen the synthetic scanner fixture, but never refused
+// a secret name. Read only rule indicators, under the setup session's scope.
+func (l *lab) checkRejections() {
+	l.t.Helper()
+	var scanner, secretName bool
+	check(l.t, tenant.InScope(l.ctx, l.app, l.scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(l.ctx, `SELECT
+			count(*) FILTER (WHERE strpos(target, 'secret.') > 0) > 0,
+			count(*) FILTER (WHERE strpos(target, 'path.secret_name') > 0) > 0
+			FROM audit_log WHERE tenant_id = $1 AND action = 'config.rejected'`,
+			l.scope.TenantID).Scan(&scanner, &secretName)
+	}))
+	if secretName {
+		l.t.Fatal("server refused path.secret_name: worker sent a locally excluded name")
+	}
+	if !scanner {
+		l.t.Fatal("missing server audit for the synthetic scanner refusal")
+	}
 }
 
 // The public store view lists the paths and hashes in every published tree.
@@ -288,7 +330,7 @@ func (l *lab) offline() {
 	if !l.b.p.cmd.ProcessState.Success() {
 		t.Fatal("B did not stop cleanly")
 	}
-	waitFor(t, "B offline", 30*time.Second, func() bool {
+	l.waitFor("B offline", 30*time.Second, func() bool {
 		a, b := l.workers()
 		return a.Connected && !b.Connected && b.Status == "active"
 	})
@@ -298,7 +340,7 @@ func (l *lab) offline() {
 	if _, err := os.Lstat(l.b.file("offline.txt")); !errors.Is(err, os.ErrNotExist) || b.Connected || b.personal().AppliedSeq != 4 {
 		t.Fatal("B did not remain offline at revision 4")
 	}
-	l.b.connect("")
+	l.b.connect(connectRPC)
 	l.applied(head, 0)
 	l.b.expect("offline.txt", "catch up\n")
 	l.b.expect("safe.txt", "allowed\n")
@@ -307,16 +349,57 @@ func (l *lab) offline() {
 	l.verifyStore()
 }
 
-func (p *process) refused(t *testing.T, retry bool) {
+func (l *lab) refused(retry bool, since time.Time, timeout time.Duration) {
+	t, p := l.t, l.b.p
 	t.Helper()
+	ctx, cancel := context.WithDeadline(l.ctx, since.Add(timeout))
+	defer cancel()
 	select {
 	case <-p.done:
-		if p.cmd.ProcessState.ExitCode() != 1 || !strings.Contains(p.stderr.String(), `"msg":"refused by the Control Plane"`) ||
-			(retry && strings.Contains(p.stderr.String(), `"msg":"connected"`)) {
-			t.Fatal("expected certificate refusal and exit 1")
+	case <-ctx.Done():
+		t.Fatal("revoked worker did not exit in time")
+	}
+	events, logs := p.events(), p.stderr.String()
+	refused := false
+	for line := range strings.Lines(logs) {
+		var entry struct{ Msg, Code string }
+		if json.Unmarshal([]byte(line), &entry) == nil && entry.Msg == "refused by the Control Plane" && entry.Code == "Unauthenticated" {
+			refused = true
 		}
-	case <-time.After(35 * time.Second):
-		t.Fatal("revoked worker did not exit")
+	}
+	if p.cmd.ProcessState.ExitCode() != 1 || !refused {
+		t.Fatal("expected certificate refusal (Unauthenticated) and exit 1")
+	}
+	if strings.Count(events, "stream\n") != 1 || strings.Contains(logs, `"msg":"disconnected; connecting again"`) {
+		t.Fatal("B reconnected before certificate refusal")
+	}
+	if retry {
+		if strings.Contains(logs, `"msg":"connected"`) || strings.Contains(events, "heartbeat ") {
+			t.Fatal("B's revoked certificate connected on retry")
+		}
+		return
+	}
+	// Earlier beats may have been acknowledged before revocation. The last
+	// one must be the only unanswered beat on the original Connect RPC.
+	var pending int64
+	for line := range strings.Lines(events) {
+		if raw, ok := strings.CutPrefix(line, "heartbeat "); ok {
+			if pending != 0 {
+				t.Fatal("B sent a second heartbeat before refusal")
+			}
+			ns, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+			check(t, err)
+			pending = ns
+		} else if strings.HasPrefix(line, "rtt ") {
+			// A beat sent during the POST may still be acknowledged.
+			if pending >= since.UnixNano() {
+				t.Fatal("B's post-revocation heartbeat was acknowledged")
+			}
+			pending = 0
+		}
+	}
+	if strings.Count(logs, `"msg":"connected"`) != 1 || pending == 0 {
+		t.Fatal("expected refusal on B's next heartbeat")
 	}
 }
 
@@ -332,22 +415,34 @@ func (l *lab) revoke() {
 	if revoked.ID != b.ID || revoked.Status != "revoked" || revoked.Connected {
 		t.Fatal("revoke failed")
 	}
-	l.b.p.refused(t, false)
-	l.b.connect("")
-	l.b.p.refused(t, true)
-	waitFor(t, "A's next heartbeat with B still revoked", 35*time.Second, func() bool {
+	revokedAt := time.Now()
+	baseline, _ := l.workers()
+	if baseline.ID != a.ID || !baseline.Connected || baseline.LastSeenAt.IsZero() {
+		t.Fatal("missing A's post-revocation heartbeat baseline")
+	}
+	l.refused(false, revokedAt, workerproto.HeartbeatInterval+5*time.Second)
+	t.Logf("B refused on original stream, observed %s after revoke response", time.Since(revokedAt))
+	l.b.connect(connectRPC)
+	l.refused(true, time.Now(), 35*time.Second)
+	l.waitFor("A's next heartbeat with B still revoked", 35*time.Second, func() bool {
 		now, other := l.workers()
 		if !now.Connected || now.ID != a.ID || other.ID != b.ID || other.Status != "revoked" || other.Connected {
 			t.Fatal("wrong worker state after revocation")
 		}
-		return now.LastSeenAt.After(a.LastSeenAt)
+		return now.LastSeenAt.After(baseline.LastSeenAt)
 	})
 }
 
-func rss(t *testing.T, p *process) *int {
+func (l *lab) rss(p *process) *int {
+	t := l.t
 	t.Helper()
 	p.alive(t)
-	out, err := exec.CommandContext(t.Context(), "ps", "-o", "rss=", "-p", strconv.Itoa(p.cmd.Process.Pid)).Output()
+	ctx, cancel := context.WithTimeout(l.ctx, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ps", "-o", "rss=", "-p", strconv.Itoa(p.cmd.Process.Pid))
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.Output()
+	check(t, l.ctx.Err())
 	p.alive(t)
 	if err != nil {
 		t.Logf("SKIP RSS %s: ps -o rss= unavailable on %s (%v)", filepath.Base(p.cmd.Path), runtime.GOOS, err)
@@ -369,7 +464,7 @@ func (l *lab) measure(delay firstChange) {
 	}
 	// The probe has been recording since A connected in scenario a.
 	var events string
-	waitFor(t, fmt.Sprintf("%d heartbeat pairs", minPairs), timeout, func() bool {
+	l.waitFor(fmt.Sprintf("%d heartbeat pairs", minPairs), timeout, func() bool {
 		l.a.p.alive(t)
 		events = l.a.p.events()
 		return strings.Count(events, "rtt ") >= minPairs
@@ -397,7 +492,7 @@ func (l *lab) measure(delay firstChange) {
 		"long":                  l.long,
 		"publish_to_applied_ns": delay.publishToReport.Nanoseconds(),
 		"edit_to_observed_ns":   delay.editToObserved.Nanoseconds(),
-		"controlplane_rss_kib":  rss(t, l.cp), "worker_a_rss_kib": rss(t, l.a.p),
+		"controlplane_rss_kib":  l.rss(l.cp), "worker_a_rss_kib": l.rss(l.a.p),
 	})
 	check(t, err)
 	t.Logf("P1_GATE_METRICS %s", data)

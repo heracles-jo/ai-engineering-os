@@ -15,11 +15,20 @@ mise exec -- make restore-test
 
 첫 명령에 smoke도 들어 있다. 성공 로그를 보려면 둘째 명령으로 따로 실행한다. 스크립트가 임시 PostgreSQL 18.7을 띄우고 끝나면 지운다. 셋째는 제품 주기로 측정하는 선택 실행이다. 환경 변수는 해당 명령에만 설정한다. 넷째는 별도 [복구 훈련](../adr/ADR-026.md)이다. `internal/configrepo/restore_integration_test.go`의 `TestBackupRestore`가 PASS인지 확인하고 `restore drill:` 줄의 RPO 상한과 RTO를 보관한다. SKIP은 복구 성공 증거가 아니다.
 
-[테스트](../../internal/gatesmoke/smoke_integration_test.go)는 실제 Control Plane과 gateway, 별도 state·sync를 쓰는 Worker 둘을 loopback에서 실행한다. 아래 a–e를 차례로 확인하며, 게시된 다섯 revision의 서명 검증을 거친 파일 목록과 SHA-256을 REST로 대조한다. 서버 검사가 필요한 합성 패턴은 검사 요청으로 서버에 전송된다. 게시된 이력과 B에 없어야 한다. 거부된 요청의 임시 저장소나 디스크 잔여물은 검사하지 않는다.
+[테스트](../../internal/gatesmoke/smoke_integration_test.go)는 실제 Control Plane과 gateway, 별도 state·sync를 쓰는 Worker 둘을 loopback에서 실행한다. 아래 a–e를 차례로 확인하며, 게시된 다섯 revision의 서명 검증을 거친 파일 목록과 SHA-256을 REST로 대조한다. 적용 때마다 양쪽의 revision ID·순번·충돌 수와 충돌 목록 길이를 확인한다. 충돌은 2번의 B에만 한 건이며 해결 뒤 두 목록은 비어야 한다.
+
+c와 실행 마지막에는 새 테스트 DB에서 최초 세션의 tenant 범위로 `config.rejected` 감사 기록을 읽는다. 서버 검사에 보낸 합성 패턴의 `secret.` 규칙이 있어야 하고, Worker에서 제외할 `auth.json`의 `path.secret_name`은 한 건도 없어야 한다. 서버가 받은 경로를 검사하고 거부를 기록하는 동작에 의존한다. 두 파일 모두 게시 이력과 B에 없어야 한다. 거부된 요청의 임시 저장소나 디스크 잔여물은 검사하지 않는다.
 
 - 기본 실행에서는 [테스트 전용 실행 파일](../../internal/gatesmoke/testdata/fast.go)이 `worker.Run`의 `SyncInterval`만 1초(±20%)로 정한다. 등록과 설정 명령은 Worker CLI로 실행한다. 빠른 실행 결과는 제품의 동기화 속도를 나타내지 않는다.
 - `AEOS_GATE_SMOKE_LONG=1`이면 `worker run`도 CLI로 실행한다. 설정 조회 간격은 15초(±20%)다. heartbeat 20쌍을 모으려면 연결 후 약 5분이 필요하다.
-- 두 실행 모두 heartbeat는 15초마다 보낸다. [관찰 코드](../../internal/gatesmoke/testdata/probe.go)는 기본 실행 파일에 함께 빌드하고 긴 실행에서는 `go build -overlay`로 CLI에 더한다. gRPC binarylog의 공개 인터페이스로 A에서는 Connect, B에서는 첫 실행의 PublishConfig만 본다. 원문은 저장하지 않는다. B가 첫 제안을 준비하면 전송 직전 기다렸다가 A의 게시 뒤에 보낸다. gRPC의 `parent_mismatch`와 같은 부모를 제시한 REST 요청의 HTTP 409 `parent_mismatch`를 모두 확인한다.
+- 두 실행 모두 heartbeat는 15초마다 보낸다. [관찰 코드](../../internal/gatesmoke/testdata/probe.go)는 기본 실행 파일에 함께 빌드하고 긴 실행에서는 `go build -overlay`로 CLI에 더한다. gRPC binarylog의 공개 인터페이스로 A의 Connect, B의 첫 실행에서는 PublishConfig, d에서 다시 띄운 B와 e의 재시도에서는 Connect를 본다. 원문은 저장하지 않는다. B가 첫 제안을 준비하면 전송 직전 기다렸다가 A의 게시 뒤에 보낸다. gRPC의 `parent_mismatch`와 같은 부모를 제시한 REST 요청의 HTTP 409 `parent_mismatch`를 모두 확인한다.
+- e에서는 폐기 응답 직후 A의 `lastSeenAt`을 새로 읽고 이후 증가와 기존 stream 유지를 확인한다. d에서 시작한 B는 Connect가 한 번이어야 한다. 마지막 heartbeat만 ACK 없이 끝나야 하며 폐기 응답 뒤에 보낸 heartbeat에 ACK가 오거나 자동 재접속하면 실패한다. 폐기 요청 중 보낸 heartbeat 자체가 거부될 수도 있다. 응답부터 종료 관찰까지 heartbeat 한 주기(15초)에 스케줄링·처리·종료 여유 5초를 더한다. 엄밀한 15초 성능 판정은 하지 않는다. 별도 재시도는 연결 성공이나 heartbeat가 없어야 한다. 두 프로세스 각각 `Unauthenticated` 거부와 종료값 1을 요구한다.
+
+### 자동 실행이 중단되면
+
+Go 테스트 제한 시간의 마지막 1분은 정리에 남긴다. 빌드, CLI, 상주 프로세스, `ps`, HTTP, 감사 조회와 조건·거부 대기에 같은 실행 마감을 적용한다. 정상 종료와 일반 실패 시 자식에 중단 신호를 보내고 stdin을 닫아 대기를 푼다. 12초 뒤에도 남으면 직접 자식을 강제 종료하고 최대 3초 더 기다린다.
+
+테스트 프로세스 자체가 SIGKILL이나 Go timeout panic으로 끝나면 정리를 보장할 수 없다. 하위 프로세스나 임시 디렉터리, 컨테이너가 남을 수 있다. 해당 실행의 임시 경로와 PID를 대조한 뒤 남은 Worker와 Control Plane만 중지하고 종료를 확인한다. `docker ps -a --filter label=aeos.owner=p1-gate-1`에서 이번 실행의 컨테이너 ID를 따로 확인하고 그 ID만 정리한다. label 하나로 일괄 삭제하지 않는다. 임시 디렉터리에 키가 있으므로 공유하지 말고 해당 실행의 디렉터리만 정리한다.
 
 ### f. 측정값 읽기
 
@@ -131,7 +140,7 @@ bin/worker config resolve --mine theme.txt --state-dir "$W/state"
 
 ### c. 제외 규칙
 
-A에서 합성 데이터만 쓴다. 마지막 명령은 4번 게시 뒤에 확인한다. `auth.json`은 `path.secret_name`, `sample.toml`은 `secret.`으로 시작하는 사유로 `not sent`여야 한다.
+수동 절차의 상태와 이력만으로는 서버의 경로 거부와 로컬 제외를 구별할 수 없다. 이 구분은 자동 실행 c에서 확인한다. A에서 합성 데이터만 쓴다. 마지막 명령은 4번 게시 뒤에 확인한다. `auth.json`은 `path.secret_name`, `sample.toml`은 `secret.`으로 시작하는 사유로 `not sent`여야 한다.
 
 ```sh
 printf '{}\n' > "$P/auth.json"
@@ -166,7 +175,15 @@ bin/worker run --state-dir "$W/state" --sync-dir "$W/sync"
 echo $?
 ```
 
-두 번 모두 인증서 거부와 종료값 1이어야 한다. `/v1/workers`에서 B는 revoked·미연결, A는 연결 유지와 `lastSeenAt` 증가를 확인한다. Mac 1에서 `kill -INT "$a"; wait "$a"`로 종료하고 테스트 A도 폐기한다. SSH 터미널에서 Ctrl-C, Mac 1에서 `mise exec -- make dev-down`을 실행한다. 개발 프로필의 신뢰를 제거한다. dev-down은 volume과 개발 디렉터리를 남긴다. 해당 환경과 두 W는 키가 든 개인 자료로 관리하고 증거에 넣지 않는다.
+두 번 모두 재접속 시도 없이 인증서 거부(`Unauthenticated`)와 종료값 1이어야 한다. 재시도에서는 `connected`가 없어야 한다. `/v1/workers`에서 B는 revoked·미연결, A는 연결 유지와 폐기 응답 후 읽은 `lastSeenAt`의 추가 증가를 확인한다.
+
+### 성공 또는 중단 뒤 정리
+
+실패한 경우에도 아래에서 시작한 항목을 모두 정리한다.
+
+1. Mac 2에서 B가 `prepared`에서 멈춰 있다면 UUID를 입력하지 말고 B 터미널에서 Ctrl-C를 누른다. 빈 줄에서 Ctrl-D로 EOF를 보내도 된다. probe는 입력 대기 중 취소·EOF·2분 경과 시 게시하지 않고 종료값 2로 끝난다. 그 밖에 실행 중인 B도 Ctrl-C로 종료한다.
+2. Mac 1에서 이번 A가 실행 중인지 확인하고 시작했던 터미널에서 `kill -INT "$a"` 뒤 `wait "$a"`를 실행한다. 두 Worker가 끝났는지 확인하고 개발 환경에 접속할 수 있으면 등록한 테스트 Worker 중 아직 유효한 것만 폐기한다.
+3. Mac 2의 SSH 터널 터미널에서 Ctrl-C로 종료한다. Mac 1에서 준비 때와 같은 `AEOS_DEV_DIR`로 `mise exec -- make dev-down`을 실행한다. 개발 프로필에 추가한 임시 인증서 신뢰를 제거한다. 남은 volume·개발 디렉터리와 두 `W`는 키가 든 개인 자료로 관리하고 증거에 넣지 않는다. 정리할 수 없던 항목은 실패 기록에 남긴다.
 
 ## 기록지
 

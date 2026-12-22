@@ -4,9 +4,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 	"time"
 
 	"google.golang.org/grpc/binarylog"
@@ -49,10 +52,7 @@ func (s *gateSink) Write(e *pb.GrpcLogEntry) error {
 			}
 			// B has prepared its proposal. NewStream has not returned
 			// to the caller yet. Let A advance the head before Send.
-			fmt.Println("prepared")
-			if _, err := fmt.Fscanln(os.Stdin, &s.base); err != nil {
-				os.Exit(2)
-			}
+			s.base = waitForParent()
 		}
 		return nil
 	}
@@ -80,6 +80,7 @@ func (s *gateSink) Write(e *pb.GrpcLogEntry) error {
 		var msg v1.WorkerEnvelope
 		if proto.Unmarshal(data, &msg) == nil && msg.GetHeartbeat() != nil {
 			s.seq, s.sent = msg.Seq, e.Timestamp.AsTime()
+			fmt.Println("heartbeat", s.sent.UnixNano())
 		}
 	case pb.GrpcLogEntry_EVENT_TYPE_SERVER_MESSAGE:
 		var msg v1.ControlEnvelope
@@ -89,4 +90,30 @@ func (s *gateSink) Write(e *pb.GrpcLogEntry) error {
 		}
 	}
 	return nil
+}
+
+// The worker waits for config sync on shutdown. Interrupt the test binary
+// even when the terminal is still waiting for a line, without sending.
+func waitForParent() string {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	parent := make(chan string, 1)
+	fmt.Println("prepared")
+	go func() {
+		var id string
+		if _, err := fmt.Fscanln(os.Stdin, &id); err != nil {
+			id = ""
+		}
+		parent <- id
+	}()
+	select {
+	case id := <-parent:
+		if id != "" && ctx.Err() == nil {
+			return id
+		}
+	case <-ctx.Done():
+	case <-time.After(2 * time.Minute):
+	}
+	os.Exit(2)
+	return ""
 }

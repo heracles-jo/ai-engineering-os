@@ -19,6 +19,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/testdb"
 )
 
@@ -29,17 +32,33 @@ func check(t *testing.T, err error) {
 	}
 }
 
-func waitFor(t *testing.T, what string, timeout time.Duration, ready func() bool) {
-	t.Helper()
-	end := time.Now().Add(timeout)
-	if limit, ok := t.Deadline(); ok && end.After(limit.Add(-time.Minute)) {
-		end = limit.Add(-time.Minute) // leave time to stop and reap all children
+// Keep one minute of the package timeout for cleanup. On normal completion
+// let Cleanup interrupt and reap the children before cancelling their context.
+func executionContext(t *testing.T) context.Context {
+	parent := context.WithoutCancel(t.Context())
+	if end, ok := t.Deadline(); ok {
+		ctx, cancel := context.WithDeadline(parent, end.Add(-time.Minute))
+		t.Cleanup(cancel)
+		return ctx
 	}
-	for !ready() {
-		if time.Now().After(end) {
-			t.Fatalf("timed out waiting for %s", what)
+	ctx, cancel := context.WithCancel(parent)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func (l *lab) waitFor(what string, timeout time.Duration, ready func() bool) {
+	l.t.Helper()
+	ctx, cancel := context.WithTimeout(l.ctx, timeout)
+	defer cancel()
+	for {
+		if ctx.Err() == nil && ready() {
+			return
 		}
-		time.Sleep(400 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			l.t.Fatalf("timed out waiting for %s", what)
+		case <-time.After(400 * time.Millisecond):
+		}
 	}
 }
 
@@ -71,7 +90,6 @@ func start(t *testing.T, cmd *exec.Cmd) *process {
 	in, err := cmd.StdinPipe()
 	check(t, err)
 	p.in = in
-	cmd.WaitDelay = 2 * time.Second
 	check(t, cmd.Start())
 	go func() { _ = cmd.Wait(); close(p.done) }()
 	t.Cleanup(func() { p.stop(t) })
@@ -89,10 +107,15 @@ func (p *process) stop(t *testing.T) {
 	_ = p.in.Close() // also release a blocked publication on failure
 	select {
 	case <-p.done:
+		return
 	case <-time.After(12 * time.Second):
 		_ = p.cmd.Process.Kill()
-		<-p.done
+	}
+	select {
+	case <-p.done:
 		t.Errorf("%s needed a forced stop", filepath.Base(p.cmd.Path))
+	case <-time.After(3 * time.Second):
+		t.Fatalf("%s did not exit after kill", filepath.Base(p.cmd.Path))
 	}
 }
 
@@ -106,6 +129,9 @@ func (p *process) alive(t *testing.T) {
 }
 
 type lab struct {
+	ctx               context.Context
+	app               tenant.Beginner
+	scope             tenant.Scope
 	t                 *testing.T
 	long              bool
 	dir, api, gateway string
@@ -116,13 +142,14 @@ type lab struct {
 
 // No host state, enrollment code, proxy, keychain or deployment settings.
 func (l *lab) command(binary string, args ...string) *exec.Cmd {
-	ctx := context.Background() // long-lived processes are stopped by t.Cleanup
+	ctx := l.ctx
 	if args[0] != "serve" && args[0] != "run" {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(l.t.Context(), 30*time.Second)
+		ctx, cancel = context.WithTimeout(l.ctx, 30*time.Second)
 		l.t.Cleanup(cancel)
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(l.dir, binary), args...)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = l.dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + l.dir, "TMPDIR=" + l.dir}
 	return cmd
@@ -137,14 +164,15 @@ func run(t *testing.T, cmd *exec.Cmd) string {
 	return string(out)
 }
 
-func build(t *testing.T, dir string, long bool) {
+func build(ctx context.Context, t *testing.T, dir string, long bool) {
 	root, err := filepath.Abs("../..")
 	check(t, err)
 	// The long run adds only the observer to the CLI. The fast launcher
 	// compiles the same observer directly alongside its own main.
 	buildBinary := func(name string, args ...string) {
 		t.Helper()
-		cmd := exec.CommandContext(t.Context(), "go", append([]string{"build", "-o", filepath.Join(dir, name)}, args...)...)
+		cmd := exec.CommandContext(ctx, "go", append([]string{"build", "-o", filepath.Join(dir, name)}, args...)...)
+		cmd.WaitDelay = 2 * time.Second
 		cmd.Dir = root
 		if err := cmd.Run(); err != nil {
 			t.Fatalf("build %s: %v", name, err)
@@ -181,12 +209,18 @@ func newLab(t *testing.T) *lab {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	check(t, err)
 	long := os.Getenv("AEOS_GATE_SMOKE_LONG") == "1"
-	build(t, dir, long)
+	ctx := executionContext(t)
+	build(ctx, t, dir, long)
 	db := testdb.New(t)
 	jar, err := cookiejar.New(nil)
 	check(t, err)
-	l := &lab{t: t, long: long, dir: dir, http: &http.Client{Jar: jar, Transport: &http.Transport{}, Timeout: 10 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	l := &lab{
+		ctx: ctx, app: db.App, t: t, long: long, dir: dir,
+		http: &http.Client{
+			Jar: jar, Transport: &http.Transport{}, Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
 	t.Cleanup(l.http.CloseIdleConnections)
 	ca, store := filepath.Join(dir, "ca"), filepath.Join(dir, "store")
 	run(t, l.command("controlplane", "ca", "init", "--ca-dir", ca))
@@ -205,16 +239,25 @@ func newLab(t *testing.T) *lab {
 	serve := l.command("controlplane", "serve", "--addr", addr, "--gateway-addr", gw, "--ca-dir", ca, "--config-dir", store)
 	serve.Env = append(serve.Env, "AEOS_DATABASE_URL="+db.App.Config().ConnString())
 	l.cp = start(t, serve)
-	waitFor(t, "control plane readiness", 45*time.Second, func() bool {
+	l.waitFor("control plane readiness", 45*time.Second, func() bool {
 		l.cp.alive(t)
-		r, err := l.http.Get(l.api + "/readyz")
+		req, err := http.NewRequestWithContext(ctx, "GET", l.api+"/readyz", nil)
+		check(t, err)
+		r, err := l.http.Do(req)
 		if err != nil {
 			return false
 		}
 		r.Body.Close()
 		return r.StatusCode == 200
 	})
-	l.request("POST", "/v1/auth/setup", map[string]string{"code": code, "loginName": "gate", "displayName": "Gate", "passphrase": rand.Text()}, 200, nil)
+	var session struct {
+		User, Tenant struct{ ID pgtype.UUID }
+	}
+	l.request("POST", "/v1/auth/setup", map[string]string{"code": code, "loginName": "gate", "displayName": "Gate", "passphrase": rand.Text()}, 200, &session)
+	if !session.User.ID.Valid || !session.Tenant.ID.Valid {
+		t.Fatal("missing setup session scope")
+	}
+	l.scope = tenant.Scope{UserID: session.User.ID.Bytes, TenantID: session.Tenant.ID.Bytes}
 	return l
 }
 
@@ -224,7 +267,7 @@ func (l *lab) request(method, path string, body map[string]string, want int, res
 	if body != nil {
 		check(l.t, json.NewEncoder(&buf).Encode(body))
 	}
-	req, err := http.NewRequestWithContext(l.t.Context(), method, l.api+path, &buf)
+	req, err := http.NewRequestWithContext(l.ctx, method, l.api+path, &buf)
 	check(l.t, err)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
