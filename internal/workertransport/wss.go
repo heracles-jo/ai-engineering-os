@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
-	"time"
 
 	"github.com/coder/websocket"
 	"google.golang.org/grpc/credentials"
@@ -51,25 +50,38 @@ func (*websocketTLS) ServerHandshake(net.Conn) (net.Conn, credentials.AuthInfo, 
 }
 
 func (c *websocketTLS) ClientHandshake(ctx context.Context, authority string, raw net.Conn) (net.Conn, credentials.AuthInfo, error) {
-	// The Upgrade must never go to a different endpoint or follow a
-	// redirect. net/http performs the handshake against the authority
-	// with the same pins or root pool and client key as direct gRPC.
-	var once sync.Once
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
+	// The TLS handshake is this side's, as for direct gRPC: its checks
+	// (pins or roots and name, the client key) and its errors are the
+	// same, so a pin that does not match says so on either transport.
+	// What the server says after it (HTTP, WebSocket) is not passed on.
 	cfg := c.config.Clone()
 	cfg.NextProtos = []string{"http/1.1"}
 	cfg.MinVersion = tls.VersionTLS13
+	if cfg.ServerName == "" {
+		host, _, err := net.SplitHostPort(authority)
+		if err != nil {
+			host = authority
+		}
+		cfg.ServerName = host
+	}
+	conn := tls.Client(raw, cfg)
+	if err := conn.HandshakeContext(ctx); err != nil {
+		return nil, nil, err
+	}
+	// The Upgrade must never go to a different endpoint or follow a
+	// redirect: net/http gets this one connection, once.
+	var once sync.Once
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
 	tr := &http.Transport{
-		Protocols: protocols, TLSClientConfig: cfg,
-		TLSHandshakeTimeout: 10 * time.Second, MaxResponseHeaderBytes: 64 << 10,
-		DialContext: func(context.Context, string, string) (net.Conn, error) {
-			var conn net.Conn
-			once.Do(func() { conn = raw })
-			if conn == nil {
+		Protocols: protocols, MaxResponseHeaderBytes: 64 << 10,
+		DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
+			var given net.Conn
+			once.Do(func() { given = conn })
+			if given == nil {
 				return nil, net.ErrClosed
 			}
-			return conn, nil
+			return given, nil
 		},
 	}
 	defer tr.CloseIdleConnections()
@@ -81,6 +93,7 @@ func (c *websocketTLS) ClientHandshake(ctx context.Context, authority string, ra
 		Subprotocols: []string{Subprotocol},
 	})
 	if err != nil {
+		_ = conn.Close()
 		// Do not propagate response headers, bodies or WebSocket errors.
 		return nil, nil, errors.New("worker: WSS handshake failed")
 	}

@@ -104,3 +104,27 @@ func TestRollbackUnavailableIsNotRetried(t *testing.T) {
 		t.Fatalf("rollback attempted %d times", n)
 	}
 }
+
+// A gateway that is not the one this Worker trusts is told apart in the
+// log on either transport (RECOVERY.md: `fingerprint mismatch`), and is
+// tried again, not trusted.
+func TestPinMismatchIsSaidOnEitherTransport(t *testing.T) {
+	for _, tr := range []Transport{GRPC, WSS} {
+		t.Run(string(tr), func(t *testing.T) {
+			p := startPlane(t)
+			dir := p.enroll()
+			if _, err := TrustServer(dir, "sha256:"+strings.Repeat("c", 64)); err != nil {
+				t.Fatal(err)
+			}
+			r := start(t, dir, func(o *RunOptions) { o.Transport = tr })
+			waitFor(t, "the mismatch in the log", func() bool {
+				return strings.Contains(r.logs.String(), `"error":"fingerprint mismatch"`)
+			})
+			r.stillRunning()
+			r.stop()
+			if n, _, _, _ := p.reg.counts(); n != 0 {
+				t.Fatalf("the registry was asked %d times through an untrusted gateway", n)
+			}
+		})
+	}
+}

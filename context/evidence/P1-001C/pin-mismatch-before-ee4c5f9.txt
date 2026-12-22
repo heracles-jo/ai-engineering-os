@@ -1,0 +1,9 @@
+# before the fix: internal/workertransport/wss.go of ee4c5f9, the test of this commit
+# cmd: go test -count=1 -run TestPinMismatchIsSaidOnEitherTransport ./internal/worker
+--- FAIL: TestPinMismatchIsSaidOnEitherTransport (10.08s)
+    --- FAIL: TestPinMismatchIsSaidOnEitherTransport/wss (10.04s)
+        transport_test.go:120: timed out waiting for the mismatch in the log
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.806s
+FAIL
+exit 1
