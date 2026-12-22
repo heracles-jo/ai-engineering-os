@@ -34,7 +34,7 @@ env:
 # pinned to a commit, or when the token is given more than reading the
 # contents. That catches a slip, not every way around it.
 #
-# The three Linux jobs do not depend on each other and run side by side. What
+# The Linux jobs do not depend on each other and run side by side. What
 # one job downloads and compiles, another does again: nothing is handed from
 # job to job.
 #
@@ -234,6 +234,39 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: make test-compose
+
+  restore:
+    name: linux amd64 (restore)
+    runs-on: ubuntu-24.04
+    # The backup and restore drill of ADR-026 by its own target, with what
+    # each step did in the log. The same test also runs, without that log,
+    # among the integration tests.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh docker
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache_save: false # the job `linux` saves it
+      - name: where Go keeps what it downloads and compiles
+        id: dirs
+        run: |
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - run: make restore-test
 
   macos:
     # Runs on pull requests only and skips the web build, as before.
