@@ -366,6 +366,25 @@ func (o serveOptions) gatewayIdentity(now time.Time) (*gateway.Identity, error) 
 	return gateway.LoadIdentity(o.caDir, now)
 }
 
+// gatewayPins are what the gateway tells Workers of its certificates
+// (ADR-031): the pin of id, and the pin of the certificate prepared in the
+// CA directory to replace it. An operator's certificate has no pin, and no
+// next.
+func (o serveOptions) gatewayPins(id *gateway.Identity, now time.Time) (pin, next string, err error) {
+	if id == nil || id.Pin() == "" {
+		return "", "", nil
+	}
+	pin = id.Pin()
+	prepared, err := gateway.LoadNextIdentity(o.caDir, now)
+	if err != nil {
+		return "", "", err
+	}
+	if prepared != nil && prepared.Pin() != pin {
+		next = prepared.Pin()
+	}
+	return pin, next, nil
+}
+
 func newMigrateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "migrate",
@@ -476,20 +495,9 @@ func serve(ctx context.Context, o serveOptions) error {
 	if err != nil {
 		return err
 	}
-	gatewayPin, nextGatewayPin := "", ""
-	if gatewayID != nil {
-		gatewayPin = gatewayID.Pin()
-	}
-	// A certificate prepared to replace a pinned one is told to Workers
-	// (ADR-031). An operator's certificate has no pin, and no next.
-	if gatewayPin != "" {
-		next, err := gateway.LoadNextIdentity(o.caDir, time.Now())
-		if err != nil {
-			return err
-		}
-		if next != nil && next.Pin() != gatewayPin {
-			nextGatewayPin = next.Pin()
-		}
+	gatewayPin, nextGatewayPin, err := o.gatewayPins(gatewayID, time.Now())
+	if err != nil {
+		return err
 	}
 
 	// And for the configuration store: it needs its signing key, a git

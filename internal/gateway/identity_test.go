@@ -285,6 +285,12 @@ func TestPreparedRotation(t *testing.T) {
 	if _, err := LoadNextIdentity(dir, testNow.Add(identityLifetime)); err == nil {
 		t.Fatal("an expired prepared certificate was loaded")
 	}
+	if _, _, err := RotateIdentity(dir, testNow.Add(identityLifetime)); err == nil {
+		t.Fatal("rotated to an expired prepared certificate")
+	}
+	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
+		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
+	}
 	rotated, prepared, err := RotateIdentity(dir, testNow.Add(time.Hour))
 	if err != nil || !prepared || rotated.Pin() != next.Pin() {
 		t.Fatalf("rotate: prepared=%v same=%v %v", prepared, rotated != nil && rotated.Pin() == next.Pin(), err)
@@ -296,5 +302,32 @@ func TestPreparedRotation(t *testing.T) {
 	fresh, prepared, err := RotateIdentity(dir, testNow.Add(2*time.Hour))
 	if err != nil || prepared || fresh.Pin() == next.Pin() {
 		t.Fatalf("rotate with nothing prepared: prepared=%v %v", prepared, err)
+	}
+}
+
+// What prepare returns is the certificate it wrote, though a rotation may
+// take the file before prepare returns (B-L1): it is never nil without an
+// error.
+func TestPrepareReturnsWhatItWrote(t *testing.T) {
+	dir := caDir(t)
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	next, err := PrepareIdentity(dir, testNow)
+	if err != nil || next == nil {
+		t.Fatalf("prepare: %v, %v", next, err)
+	}
+	// The rotation that took it presents what prepare said.
+	rotated, prepared, err := RotateIdentity(dir, testNow)
+	if err != nil || !prepared || rotated.Pin() != next.Pin() {
+		t.Fatalf("rotate: %v, %v", prepared, err)
+	}
+	// And an expired prepared certificate cannot be loaded, though it
+	// was written.
+	if _, err := PrepareIdentity(dir, testNow.Add(-identityLifetime-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadNextIdentity(dir, testNow); err == nil {
+		t.Fatal("an expired prepared certificate was loaded")
 	}
 }

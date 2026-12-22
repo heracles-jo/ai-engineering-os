@@ -656,3 +656,37 @@ func TestExitCode(t *testing.T) {
 		t.Errorf("the help does not say what the exit status means: %v\n%s", err, out)
 	}
 }
+
+// The pins serve tells Workers (ADR-031): the gateway's, and the one
+// prepared in the CA directory to replace it; a prepared file that cannot
+// be used stops the server.
+func TestServeGatewayPins(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "ca")
+	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	o := serveOptions{caDir: dir}
+	if pin, next, err := o.gatewayPins(nil, time.Now()); pin != "" || next != "" || err != nil {
+		t.Fatalf("no gateway: %q %q %v", pin, next, err)
+	}
+	id, err := gateway.InitIdentity(dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != "" || err != nil {
+		t.Fatalf("nothing prepared: %q %q %v", pin, next, err)
+	}
+	prepared, err := gateway.PrepareIdentity(dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
+		t.Fatalf("prepared: %q %q %v", pin, next, err)
+	}
+	if err := os.Chmod(filepath.Join(dir, gateway.NextIdentityFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := o.gatewayPins(id, time.Now()); err == nil {
+		t.Fatal("an exposed prepared file was told")
+	}
+}

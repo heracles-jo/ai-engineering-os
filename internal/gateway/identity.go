@@ -158,7 +158,9 @@ func PrepareIdentity(dir string, now time.Time) (*Identity, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	return LoadNextIdentity(dir, now)
+	// What was written, not what the file holds by now: a rotation may
+	// have taken it already.
+	return parseStoredIdentity(content, NextIdentityFile)
 }
 
 // LoadNextIdentity reads the certificate prepared to replace the gateway
