@@ -63,7 +63,7 @@ gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 �
 ## 설정 rollback (ADR-017)
 rollback은 scope **전체**를 옛 revision의 내용으로 되돌리는 **새 revision**이다. 이력은 지워지지 않는다: 되돌린 것도 다시 되돌릴 수 있다. 파일 하나만 되돌리는 명령과 이력에서 내용을 지우는 명령은 없다.
 
-- **개인 설정을 되돌린다 (PC에서)**: `aeos-worker config history`로 순번을 보고 `aeos-worker config rollback --to <순번>`. 명령은 Control Plane에 요청만 한다: 이 PC의 파일은 실행 중인 Worker가 다음 look(15~35초)에 바꾼다. Worker가 돌고 있지 않아도 요청은 되고, 파일은 Worker를 띄울 때 바뀐다. `history`는 20개까지 보여 준다(`--limit`로 100개까지. 그보다 옛것은 REST `listRevisions`로 본다).
+- **개인 설정을 되돌린다 (PC에서)**: `aeos-worker config history`로 순번을 보고 `aeos-worker config rollback --to <순번>`. 명령은 Control Plane에 요청만 한다: 이 PC의 파일은 실행 중인 Worker가 바꾼다: 새 revision을 알리는 Control Plane이면 몇 초 안에, 알리지 않는 옛 Control Plane이면 다음 주기의 look(15초 ±20%)에(ADR-034). Worker가 돌고 있지 않아도 요청은 되고, 파일은 Worker를 띄울 때 바뀐다. `history`는 20개까지 보여 준다(`--limit`로 100개까지. 그보다 옛것은 REST `listRevisions`로 본다).
 - **공용 설정을 되돌린다**: PC의 명령으로는 안 된다(`history --shared`로 보기만 한다). owner·admin이 로그인해서 `GET /v1/config/scopes/{id}/revisions`로 대상 revision의 id를 찾고 `POST /v1/config/scopes/{id}/rollback`에 `{"expectedParent": "<지금 head의 id>", "targetRevisionId": "<대상의 id>"}`와 `Idempotency-Key`를 보낸다. 개인 scope도 같은 요청으로 된다(주인만).
 - **`nothing_to_restore`(명령은 `Nothing to do`)**: 그 revision의 파일들이 지금 head와 같다. head 자신이거나, 이미 그 내용으로 되돌린 뒤다. 할 일이 없다.
 - **`parent_mismatch`(명령은 `the configuration got a new revision just now`)**: 요청하는 사이 다른 revision이 게시되었다. 만들어진 것은 없다. `history`를 다시 보고 다시 한다.
@@ -80,7 +80,7 @@ rollback은 scope **전체**를 옛 revision의 내용으로 되돌리는 **새 
 ## Worker의 설정 동기화 (ADR-015, ADR-016)
 Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따른다. `<dir>/personal`과 `<dir>/shared`에 파일을 쓰고, 장부는 `<state-dir>/config/<scope id>/`에 둔다: `state.json`(적용한 revision과 파일별 SHA-256, 보류·충돌·거부된 것), `journal.json`(적용하다 만 일이 있을 때만), `repo.git`(적용한 revision의 Git 객체), `kept/`(병합하기 전의 내 파일, 적용하는 동안만), `outgoing/`(올리는 commit을 만드는 동안만). `<state-dir>/config/where.json`은 sync directory의 위치다. `<dir>/personal/.aeos-dir`는 Worker의 표식이다(장부가 이 directory의 것임을 확인한다. 지우지 않는다. 지워도 파일을 잃지는 않는다: 아래). PC에 `git`이 있어야 한다. 지금 상태는 그 PC에서 `aeos-worker status`와 `aeos-worker config status`로, 전체는 `listWorkers`의 `config`로 본다.
 
-**`personal/`은 양방향이다**(ADR-016): 거기서 고치고, 만들고, 지운 것은 15~35초 뒤에 주인의 개인 scope의 다음 revision이 되어 주인의 다른 PC에도 적용된다. **파일을 지우면 모든 PC에서 지워진다**(이력에는 남는다). `shared/`는 받기만 한다: 거기서 고친 것은 "다름"으로 남고, 지운 것은 다시 써진다.
+**`personal/`은 양방향이다**(ADR-016): 거기서 고치고, 만들고, 지운 것은 저장이 멈추고 몇 초 뒤에(Worker가 1초쯤마다 이름·크기·수정 시각을 훑어 변경을 알아채고, 2초 동안 더 바뀌지 않은 것을 연이은 두 look이 같게 보면 올린다) 주인의 개인 scope의 다음 revision이 되어 주인의 다른 PC에도 적용된다. 다른 PC는 Control Plane이 새 revision을 알리면 곧, 알리지 않는 옛 Control Plane이면 다음 주기(15초 ±20%)에 받는다(ADR-034). 크기와 수정 시각이 그대로 남는 변경, 그리고 `config add`·`config resolve --mine`처럼 장부만 바꾸는 명령은 다음 주기의 look이 본다. **파일을 지우면 모든 PC에서 지워진다**(이력에는 남는다). `shared/`는 받기만 한다: 거기서 고친 것은 "다름"으로 남고, 지운 것은 다시 써진다.
 
 - **두 PC가 같은 revision인지 본다**: `listWorkers`에서 두 Worker의 `config[].appliedSeq`가 scope마다 같고 `status`가 `applied`이며 `driftCount`가 0이면 같다. `driftCount`가 0이 아니면 그 PC에서 고친 파일이 그만큼 있다(그 파일은 플랫폼이 건드리지 않는다).
 - **`status`가 `failed`다**: `reasonCode`를 본다.
@@ -91,7 +91,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - `apply.not_undone`: 실패한 적용을 되돌리지 못했다. sync directory가 두 revision 사이에 있다. Worker log의 `an application could not be undone` 줄의 `errorClass`를 본다(대개 PC의 권한이나 disk다: `fs.permission`, `fs.no_space`, `fs.read_only`. `internal`은 장부가 말하는 옛 내용이 그 PC의 `repo.git`에도 없는 경우 등이다). 원인을 없애면 다음 주기에 Worker가 journal로 되돌린 뒤 다시 적용한다.
 - **`shared/`에서 "다름"을 없앤다**: 그 파일을 지운다. 다음 주기에 Worker가 revision의 내용으로 다시 쓴다. 고친 내용을 살리려면 다른 곳에 옮겨 두고 로그인해서 게시한다(공용 scope는 Worker가 올리지 않는다). **`personal/`에서는 이렇게 하지 않는다**: 지우면 삭제가 게시된다. 고친 것을 버리려면 `aeos-worker config resolve --theirs <path>`.
 - **`personal/`에서 지운 파일을 되살린다**: 삭제가 이미 게시되었으면 그 파일을 다시 만들어 넣는다(새 파일로 올라간다). 내용은 서버의 저장소 이력에 있다. 파일 하나만 되돌리는 명령은 없다: scope 전체를 되돌리는 법은 아래 "설정 rollback"에 있다.
-- **`pendingCount`가 0이 되지 않는다**: 그 PC에서 `aeos-worker config status`. 파일이 계속 바뀌고 있거나(15초 넘게 그대로여야 올린다), Control Plane에 닿지 않거나, 제안 전체가 거부된 것이다(`aeos-worker status`에 `the changes were refused (<규칙>)`이 나온다. Worker는 변경이 달라지거나 1시간이 지나면 다시 올린다).
+- **`pendingCount`가 0이 되지 않는다**: 그 PC에서 `aeos-worker config status`. 파일이 계속 바뀌고 있거나(저장이 멈추고 2초 넘게 그대로여서 연이은 두 look이 같은 내용을 보아야 올린다), Control Plane에 닿지 않거나, 제안 전체가 거부된 것이다(`aeos-worker status`에 `the changes were refused (<규칙>)`이 나온다. Worker는 변경이 달라지거나 1시간이 지나면 다시 올린다).
 - **`unsyncedCount`가 0이 아니다**: `config status`가 파일마다 이유를 말한다.
   - `held`: Worker가 그 directory를 처음 볼 때 이미 있던 파일이다. 올리려면 `aeos-worker config add <path>` 또는 `--all`. 올리지 않을 것이면 sync directory 밖으로 옮긴다.
   - `path.hidden`, `path.charset`, `path.secret_name`, `path.session` 등: 그 이름은 revision에 들어갈 수 없다(`.`으로 시작하는 이름, `.env`, 세션 파일 등). 이름을 바꾸거나 밖으로 옮긴다.

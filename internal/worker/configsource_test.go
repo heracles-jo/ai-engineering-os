@@ -38,6 +38,21 @@ type fakeConfigClient struct {
 	// sendErr ends the sending after that many messages, as a gateway
 	// that answered early does.
 	sendEnds int
+	// What a wait was asked with, and its answer.
+	awaited *workerv1.AwaitConfigRequest
+	changed bool
+}
+
+func (f *fakeConfigClient) AwaitConfig(ctx context.Context, in *workerv1.AwaitConfigRequest, _ ...grpc.CallOption) (*workerv1.AwaitConfigResponse, error) {
+	f.awaited = in
+	if f.hangs {
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &workerv1.AwaitConfigResponse{Changed: f.changed}, nil
 }
 
 func (f *fakeConfigClient) PublishConfig(ctx context.Context, _ ...grpc.CallOption) (grpc.ClientStreamingClient[workerv1.PublishConfigRequest, workerv1.PublishConfigResponse], error) {
@@ -337,10 +352,47 @@ func TestConfigSourcePublish(t *testing.T) {
 	}
 }
 
+func TestConfigSourceAwait(t *testing.T) {
+	client := &fakeConfigClient{changed: true}
+	source := configSource{client: client, scope: sourceScope}
+	var _ configsync.Awaiter = source
+	changed, err := source.Await(ctx, map[string]string{"s2": "", "s1": "r1"})
+	if err != nil || !changed {
+		t.Fatalf("changed %v, %v", changed, err)
+	}
+	// Every head the Worker has seen, in one order, with its scope.
+	req := client.awaited
+	if req.GetScope() != sourceScope || len(req.GetSeen()) != 2 ||
+		req.GetSeen()[0].GetScopeId() != "s1" || req.GetSeen()[0].GetRevisionId() != "r1" ||
+		req.GetSeen()[1].GetScopeId() != "s2" || req.GetSeen()[1].GetRevisionId() != "" {
+		t.Fatalf("the request: %v", req)
+	}
+	client.changed = false
+	if changed, err := source.Await(ctx, map[string]string{"s1": "r1"}); err != nil || changed {
+		t.Fatalf("the wait ended: changed %v, %v", changed, err)
+	}
+	// An older gateway does not know the call; any other failure is a
+	// failure.
+	client.err = status.Error(codes.Unimplemented, "unknown method")
+	if _, err := source.Await(ctx, nil); !errors.Is(err, configsync.ErrNoAwait) {
+		t.Fatalf("an older gateway: %v", err)
+	}
+	client.err = status.Error(codes.Unavailable, "later")
+	if _, err := source.Await(ctx, nil); status.Code(err) != codes.Unavailable {
+		t.Fatalf("a gateway that cannot answer: %v", err)
+	}
+	// The wait is longer than the gateway holds one (about 20 seconds)
+	// and shorter than it gives any call.
+	if configAwaitTimeout <= 20*time.Second || configAwaitTimeout >= 2*time.Minute {
+		t.Fatalf("a wait is given %s", configAwaitTimeout)
+	}
+}
+
 func TestConfigSourceDoesNotWaitWithoutEnd(t *testing.T) {
 	client := &fakeConfigClient{hangs: true, pieces: [][]byte{[]byte("PACK")}}
-	source := configSource{client: client, scope: sourceScope, ask: 50 * time.Millisecond, fetch: 80 * time.Millisecond, publish: 60 * time.Millisecond}
+	source := configSource{client: client, scope: sourceScope, ask: 50 * time.Millisecond, fetch: 80 * time.Millisecond, publish: 60 * time.Millisecond, await: 70 * time.Millisecond}
 	for name, call := range map[string]func() error{
+		"await":   func() error { _, err := source.Await(ctx, nil); return err },
 		"list":    func() error { _, err := source.List(ctx); return err },
 		"publish": func() error { _, err := source.Publish(ctx, "s1", "", []byte("BUNDLE")); return err },
 		"report":  func() error { return source.Report(ctx, configsync.Report{ScopeID: "s1"}) },
