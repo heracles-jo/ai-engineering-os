@@ -1,0 +1,10 @@
+=== RUN   TestScratchM1
+    scratch_m1_test.go:57: git cat-file -e 31260170cc710bf71f9f3caf4fca85c912cfc9a9:a.txt: exit 0; OK as main has it: true, <nil>
+    scratch_m1_test.go:57: git cat-file -e 31260170cc710bf71f9f3caf4fca85c912cfc9a9:missing.txt: exit 128; OK as main has it: false, <nil>
+    scratch_m1_test.go:57: git cat-file -e 0123456789abcdef0123456789abcdef01234567: exit 1; OK as main has it: false, <nil>
+    scratch_m1_test.go:57: git cat-file -e 31260170cc710bf71f9f3caf4fca85c912cfc9a9^{commit}: exit 0; OK as main has it: true, <nil>
+    scratch_m1_test.go:57: git cat-file -e 0123456789abcdef0123456789abcdef01234567^{commit}: exit 128; OK as main has it: false, <nil>
+    scratch_m1_test.go:57: git cat-file -e HEAD: exit 128; OK as main has it: false, <nil>
+--- PASS: TestScratchM1 (0.14s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.581s

@@ -45,10 +45,90 @@ type desk struct {
 
 func (d *desk) close() { d.closer() }
 
+// errOtherReading says a relative state directory is read as one directory
+// one way and as another the other way.
+var errOtherReading = errors.New("configsync: the state directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path")
+
+// errNoStateDir says the system reads nothing at a relative state
+// directory as written. The commands answer it as they do a directory
+// with no record: they do not fold the text and look there.
+var errNoStateDir = errors.New("configsync: nothing is at the state directory")
+
+// absStateDir returns the state directory for the commands as New keeps
+// it: absolute, since git is run from elsewhere and a path relative to
+// where the command was run would point nowhere there. An absolute
+// directory is returned as given. A relative one is made absolute with
+// filepath.Abs, which folds ".." in the text on the logical working
+// directory, and that is used only when it names the same directory as
+// the two other ways the text is read: by the system as written, and by
+// the system once the text is cleaned (filepath.Join cleans it: that is
+// how the Worker's enrollment is read from the same argument). From a
+// working directory reached through a link, or with a link on the way,
+// "../state", "alias/../state" and "../link2/../state" each make some two
+// of the three differ: then the command refuses rather than read, lock or
+// change any of them. A path the system reads nothing at ("../state" from
+// a linked directory with nothing at the link's real parent, "missing/../
+// state") is errNoStateDir: joining the text would fold it and name a
+// directory the path as written does not reach. Any other failure to read
+// the path as written is told as it is; a failure to read it the other
+// ways is told as that (unreadable), apart from a directory that differs.
+// Every answer but the absolute path is final: no caller goes on with a
+// directory that was not compared.
+func absStateDir(dir string) (string, error) {
+	if filepath.IsAbs(dir) {
+		return dir, nil
+	}
+	given, err := os.Stat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", errNoStateDir
+	}
+	if err != nil {
+		return "", fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	folded, err := os.Stat(abs)
+	if err != nil {
+		return "", unreadable("as its text folds", err)
+	}
+	if !os.SameFile(given, folded) {
+		return "", errOtherReading
+	}
+	cleaned, err := os.Stat(filepath.Clean(dir))
+	if err != nil {
+		return "", unreadable("as its text is cleaned", err)
+	}
+	if !os.SameFile(given, cleaned) {
+		return "", errOtherReading
+	}
+	return abs, nil
+}
+
+// unreadable says the state directory could not be read the given way,
+// with what the system said and not the path it said it of: the path is
+// the folded or cleaned form of the person's own text, and the refusal
+// names the way instead.
+func unreadable(how string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("configsync: the state directory could not be read %s: %w", how, err)
+}
+
 // openDesk takes the lock and opens the owner's own scope. A Worker that
 // is running holds the lock while it looks, which is short: the command
 // waits for it.
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
+	stateDir, err := absStateDir(stateDir)
+	if errors.Is(err, errNoStateDir) {
+		return nil, ErrNoOwnScope
+	}
+	if err != nil {
+		return nil, err
+	}
 	root := filepath.Join(stateDir, ledgerDir)
 	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
 		return nil, ErrNoOwnScope

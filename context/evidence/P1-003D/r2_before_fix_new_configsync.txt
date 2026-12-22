@@ -1,0 +1,5 @@
+--- FAIL: TestTheWorkerReadsItsDirectoriesAsTheSystemDoes (0.04s)
+    relative_test.go:257: the Worker's state directory is <tmp>/TestTheWorkerReadsItsDirectoriesAsTheSystemDoes1348310/001/state, not the one the path leads to
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	0.439s
+FAIL

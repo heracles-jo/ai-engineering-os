@@ -1,0 +1,32 @@
+--- FAIL: TestOpenRefusesAGitThatIsTooOld (0.00s)
+    hardening_test.go:474: exec: "gitleaks": executable file not found in $PATH
+--- FAIL: TestARefusedOpenLeavesTheStoreAsItWas (0.00s)
+    hardening_test.go:613: exec: "gitleaks": executable file not found in $PATH
+--- FAIL: TestTheStoreRunsTheGitItChecked (0.01s)
+    hardening_test.go:668: configrepo: gitleaks is not installed or not in PATH
+--- FAIL: TestStagingIsBounded (1.42s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+--- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed (0.05s)
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/in_a_file_gitleaks_skips_by_its_name (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/in_a_file_gitleaks_skips_by_its_kind (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/in_a_file_under_a_vendor_directory (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/a_private_key (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/in_a_settings_file (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+    --- FAIL: TestGitleaksRefusesSecretsHoweverTheyAreDressed/with_the_comment_that_asks_to_be_let_by (0.01s)
+        scan_test.go:41: configrepo: gitleaks is not installed or not in PATH
+--- FAIL: TestGitleaksRefusesASecretInTheCommitMessage (0.01s)
+    scan_test.go:76: configrepo: gitleaks is not installed or not in PATH
+--- FAIL: TestGitleaksLetsOrdinarySettingsThrough (0.01s)
+    scan_test.go:87: configrepo: gitleaks is not installed or not in PATH
+--- FAIL: TestGitleaksWithMoreFindingsThanItReads (0.02s)
+    scan_test.go:184: configrepo: gitleaks is not installed or not in PATH
+--- FAIL: TestGitleaksScanReportsWhereNotWhat (0.00s)
+    scan_test.go:264: configrepo: gitleaks is not installed or not in PATH
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	43.331s
+FAIL

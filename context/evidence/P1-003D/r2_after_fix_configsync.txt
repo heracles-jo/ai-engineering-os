@@ -1,0 +1,24 @@
+=== RUN   TestTheCommandsTakeARelativeStateDirectory
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/resolve_--mine
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/status
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/add
+=== RUN   TestTheCommandsTakeARelativeStateDirectory/no_record
+--- PASS: TestTheCommandsTakeARelativeStateDirectory (3.06s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff (0.62s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/diff_of_a_file_the_scope_removed (0.49s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--theirs (0.58s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/resolve_--mine (0.78s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/status (0.54s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/add (0.05s)
+    --- PASS: TestTheCommandsTakeARelativeStateDirectory/no_record (0.00s)
+=== RUN   TestARelativeDirectoryIsReadAsTheSystemReadsIt
+--- PASS: TestARelativeDirectoryIsReadAsTheSystemReadsIt (1.13s)
+=== RUN   TestTheWorkerReadsItsDirectoriesAsTheSystemDoes
+--- PASS: TestTheWorkerReadsItsDirectoriesAsTheSystemDoes (0.02s)
+=== RUN   TestNewRequiresItsDirectories
+--- PASS: TestNewRequiresItsDirectories (0.02s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	4.552s

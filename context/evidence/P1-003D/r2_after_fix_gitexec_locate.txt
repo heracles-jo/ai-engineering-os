@@ -1,0 +1,4 @@
+=== RUN   TestLocateReadsAPathAsTheSystemDoes
+--- PASS: TestLocateReadsAPathAsTheSystemDoes (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	0.400s

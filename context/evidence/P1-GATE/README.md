@@ -147,7 +147,7 @@ Codex가 `c792362` 위에서 Docker와 소켓 없이 확인했다. Go 환경은 
 | d | 5번 게시 중 B는 미연결이고 [로컬 status는 4번](two_mac_run_1/d_B_offline.txt)이었다. 같은 state로 재접속해 5번과 누락 파일을 받았다. |
 | e | [B](two_mac_run_1/d_e_B_run_log.txt)는 설정 조회 경고 뒤 다음 heartbeat에서 ACK 없이 거부됐다. 재접속은 없었고 [별도 재시도](two_mac_run_1/e_B_retry.txt)도 연결되지 않았다. 둘 다 `Unauthenticated`, exit 1이었다. A는 연결을 유지하고 폐기 응답 뒤에도 `lastSeenAt`이 증가했다. |
 
-**조사 중** — [B의 충돌 중 출력](two_mac_run_1/b3_B.txt)에서 status는 충돌 한 건이었지만 연결 중인 B의 `config diff theme.txt`는 `the applied revision is not on this PC whole`로 실패했다(exit 1). 3번 적용 뒤에는 `No difference.`로 성공했다. orchestrator가 기본 smoke의 resolve 앞에 status와 diff를 넣어 두 Mac에서 각각 실행했을 때는 Apple Git 2.54를 포함해 재현되지 않았다. 원인은 밝혀지지 않았다. 제품 코드는 변경하지 않았다.
+**조사 중** — [B의 충돌 중 출력](two_mac_run_1/b3_B.txt)에서 status는 충돌 한 건이었지만 연결 중인 B의 `config diff theme.txt`는 `the applied revision is not on this PC whole`로 실패했다(exit 1). 3번 적용 뒤에는 `No difference.`로 성공했다. orchestrator가 기본 smoke의 resolve 앞에 status와 diff를 넣어 두 Mac에서 각각 실행했을 때는 Apple Git 2.54를 포함해 재현되지 않았다. 그때는 원인을 밝히지 못했다. **그 뒤 찾았다(P1-003D, PR #43)**: 실제 실행은 `--state-dir state`처럼 상대 경로를 주었고 smoke는 늘 절대 경로를 준다. 상대 경로면 git에 넘긴 `GIT_DIR`가 아무것도 가리키지 않아 적용된 revision을 읽지 못했다(제품 결함). 재현 test와 수정은 [P1-003D의 증거](../P1-003D/README.md). 이 PR(#41)에서는 제품 코드를 변경하지 않았다.
 
 ### 측정과 한계
 
@@ -190,7 +190,7 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 변형 하나를 Mac 2의 사본에서 돌렸다: `Diff`가 충돌이 열려 있으면 실제 두 대 실행에서 본 오류를 돌려주게 하면, 기본 smoke가 exit 1로 실패한다(`smoke_integration_test.go:230: worker config failed: exit status 1`, [mutation_conflict_diff.txt](mutation_conflict_diff.txt)). 구현자가 권한 나머지 변형 다섯은 돌리지 않았다.
 
-**실제 두 대 실행의 `config diff` 실패는 재현하지 못했다.** main `6da7b0a`의 smoke에 같은 단계만 더한 사본이 Mac 1 기본, Mac 2 기본, Mac 2 제품 간격에서 모두 통과했다([conflict_diff_repro_attempts.txt](conflict_diff_repro_attempts.txt)), 실행 5·6도 그 단계를 지나 통과했다. Mac 2의 Apple Git 2.54.0으로 `go test ./internal/worker/configsync`도 exit 0이었다(68.3초). 그러므로 Git 버전만으로, 또는 충돌이 열려 있다는 것만으로 나는 실패가 아니다. 실제 실행과 다른 점으로 남은 것: Worker 둘이 서로 다른 기계였다, SSH 터널을 거쳤다, 사람이 고른 시점에 명령을 불렀다(충돌을 보고한 뒤 약 25초), probe가 `prepared`에서 35초 멈춰 있었다. 원인은 모른다. 한 번의 관찰이다.
+**실제 두 대 실행의 `config diff` 실패는 재현하지 못했다.** main `6da7b0a`의 smoke에 같은 단계만 더한 사본이 Mac 1 기본, Mac 2 기본, Mac 2 제품 간격에서 모두 통과했다([conflict_diff_repro_attempts.txt](conflict_diff_repro_attempts.txt)), 실행 5·6도 그 단계를 지나 통과했다. Mac 2의 Apple Git 2.54.0으로 `go test ./internal/worker/configsync`도 exit 0이었다(68.3초). 그러므로 Git 버전만으로, 또는 충돌이 열려 있다는 것만으로 나는 실패가 아니다. 실제 실행과 다른 점으로 남은 것: Worker 둘이 서로 다른 기계였다, SSH 터널을 거쳤다, 사람이 고른 시점에 명령을 불렀다(충돌을 보고한 뒤 약 25초), probe가 `prepared`에서 35초 멈춰 있었다. 이 문단을 쓸 때는 원인을 몰랐다. 빠뜨린 차이가 원인이었다: 실제 실행은 상대 경로 `--state-dir`를 썼다(위 "조사 중" 항목의 덧붙임, P1-003D).
 
 실행 기록이 적은 "Mac 1의 임시 디렉터리가 남았다"는 것은 그 뒤 orchestrator가 지웠다(2026-12-22, 증거 directory만 남겼다).
 
@@ -198,4 +198,4 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 - 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
 - PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다. 이벤트는 `clock_timestamp()`로 기록한다(`db/migrations/00010_events.sql:88`).
-- 실제 두 Mac 실행에서 실패한 diff의 원인 조사(재현하지 못했다), 후속 변경의 독립 리뷰·CI·main 반영 확인과 사람의 gate 승인이 남아 있다.
+- 실제 두 Mac 실행에서 실패한 diff의 원인은 찾았다(상대 경로 `--state-dir`, P1-003D). 그 수정(PR #43)의 독립 리뷰·CI·main 반영, 고친 binary로의 실제 두 대 재실행, 사람의 gate 승인이 남아 있다.

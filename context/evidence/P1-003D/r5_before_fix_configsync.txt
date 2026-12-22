@@ -1,0 +1,8 @@
+=== RUN   TestARelativeStateDirectoryThatCannotBeReadTheOtherWay
+    relative_test.go:392: "link/../file/state": configsync: the state directory is read differently from this working directory than its text says (a link is on the way); give it as an absolute path
+--- FAIL: TestARelativeStateDirectoryThatCannotBeReadTheOtherWay (0.00s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	0.296s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestARelativeStateDirectoryThatCannotBeReadTheOtherWay' ./internal/worker/configsync/ ; state: manage.go as in round four (commit d517031), the round-five test. Review 4 L7: an unreadable folded path was told as "a link is on the way")
