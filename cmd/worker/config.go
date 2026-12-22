@@ -94,6 +94,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 	add.Flags().BoolVar(&all, "all", false, "add every file that is held back")
 
 	var shared bool
+	var transport string
 	var limit int
 	history := &cobra.Command{
 		Use:   "history",
@@ -103,7 +104,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if err := requireDir(); err != nil {
 				return err
 			}
-			h, err := worker.ReadConfigHistory(cmd.Context(), *stateDir, shared, limit)
+			h, err := worker.Transport(transport).ReadConfigHistory(cmd.Context(), *stateDir, shared, limit)
 			if err != nil {
 				return err
 			}
@@ -143,7 +144,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if to < 1 {
 				return errors.New("name the revision to restore with --to, by its number in 'config history'")
 			}
-			res, err := worker.RollbackConfig(cmd.Context(), *stateDir, to)
+			res, err := worker.Transport(transport).RollbackConfig(cmd.Context(), *stateDir, to)
 			if err != nil {
 				return err
 			}
@@ -151,6 +152,8 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 		},
 	}
 	rollback.Flags().Int64Var(&to, "to", 0, "the number of the revision to restore")
+	transportFlag(history, &transport)
+	transportFlag(rollback, &transport)
 
 	cmd.AddCommand(
 		&cobra.Command{

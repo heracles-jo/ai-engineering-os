@@ -1,0 +1,6 @@
+2a: A edit just before, Mac1 epoch 1797946430.825
+2a A->B: B file sync/personal/fromA.txt == 'from A over grpc\n' at Mac2 epoch 1797946469.530
+$ python3 -c "import time;print(\"2b: B edit just before, Mac2 epoch %.3f\"%time.time())"; printf "from B over wss\n" > sync/personal/fromB.txt
+2b: B edit just before, Mac2 epoch 1797946478.452
+exit=0
+2b B->A: A file <scratch>/wA/sync/personal/fromB.txt == 'from B over wss\n' at Mac1 epoch 1797946516.916

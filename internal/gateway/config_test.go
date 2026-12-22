@@ -16,7 +16,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -160,7 +159,7 @@ func (f *fakeConfigStore) called() []string {
 // connection with cert, or with no certificate.
 func (h *harness) configClient(cert *tls.Certificate) (workerv1.WorkerConfigClient, context.Context) {
 	h.t.Helper()
-	conn, err := grpc.NewClient(h.addr, grpc.WithTransportCredentials(credentials.NewTLS(h.clientTLS(cert))))
+	conn, err := h.channel(cert)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -246,12 +245,22 @@ func wantEach(t *testing.T, got map[string]codes.Code, want codes.Code) {
 // Every call is authenticated like a stream, and the store is asked only
 // as the Worker the registry named.
 func TestConfigCallsAreAuthenticated(t *testing.T) {
+	bothTransports(t, configAuthentication)
+}
+
+func configAuthentication(t *testing.T, wss bool) {
 	store := &fakeConfigStore{pack: []byte("PACK")}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 
 	t.Run("no certificate", func(t *testing.T) {
 		c, ctx := h.configClient(nil)
+		if wss {
+			// The upgrade itself is denied before any RPC.
+			wantEach(t, each(ctx, c, testScope), codes.Unavailable)
+			return
+		}
 		wantEach(t, each(ctx, c, testScope), codes.Unauthenticated)
 	})
 	t.Run("a certificate the registry refuses", func(t *testing.T) {
@@ -304,8 +313,13 @@ func TestConfigCallsAreAuthenticated(t *testing.T) {
 }
 
 func TestListConfig(t *testing.T) {
+	bothTransports(t, listConfig)
+}
+
+func listConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	res, err := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
@@ -335,12 +349,17 @@ func TestListConfig(t *testing.T) {
 }
 
 func TestFetchConfig(t *testing.T) {
+	bothTransports(t, fetchConfig)
+}
+
+func fetchConfig(t *testing.T, wss bool) {
 	pack := make([]byte, 2*packChunkBytes+17)
 	for i := range pack {
 		pack[i] = byte(i * 31)
 	}
 	store := &fakeConfigStore{pack: pack}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	req := &workerv1.FetchConfigRequest{Scope: testScope, ScopeId: tenant.FormatID(testConfigScope), GitCommit: testCommit}
@@ -375,8 +394,13 @@ func TestFetchConfig(t *testing.T) {
 }
 
 func TestReportConfig(t *testing.T) {
+	bothTransports(t, reportConfig)
+}
+
+func reportConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	_, err := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{
@@ -432,8 +456,13 @@ func TestReportConfig(t *testing.T) {
 // the bundle whole, for the scope and on the revision the start named,
 // as the Worker of the certificate.
 func TestPublishConfig(t *testing.T) {
+	bothTransports(t, publishConfig)
+}
+
+func publishConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	rev := configrepo.Revision{
@@ -586,8 +615,13 @@ func TestOnePublicationAtATime(t *testing.T) {
 // The history of a scope, as the store lists it for the Worker's owner: a
 // page of the newest, what each restores, and where the rest begins.
 func TestListConfigRevisions(t *testing.T) {
+	bothTransports(t, listConfigRevisions)
+}
+
+func listConfigRevisions(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 123e6, time.FixedZone("KST", 9*3600))
@@ -658,8 +692,13 @@ func TestListConfigRevisions(t *testing.T) {
 // A rollback is a number: the store is asked, as the Worker of the
 // certificate, for the scope and on the revision the request named.
 func TestRollbackConfig(t *testing.T) {
+	bothTransports(t, rollbackConfig)
+}
+
+func rollbackConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	rev := configrepo.Revision{
@@ -897,6 +936,7 @@ func TestConfigCallsAreLimited(t *testing.T) {
 	asked := len(store.called())
 	wantEach(t, each(ctx, c, testScope), codes.ResourceExhausted)
 	// A new connection with the same certificate is the same caller.
+	h.wss = true
 	again, ctx2 := h.configClient(&cert)
 	wantEach(t, each(ctx2, again, testScope), codes.ResourceExhausted)
 	if after, _, _, _ := h.reg.snapshot(); after != verified || len(store.called()) != asked {

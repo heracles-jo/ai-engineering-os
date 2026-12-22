@@ -1,0 +1,26 @@
+# mutation n2b-silent-cut-always
+diff --git a/internal/worker/vanish_test.go b/internal/worker/vanish_test.go
+index 52f541c..c6ace1b 100644
+--- a/internal/worker/vanish_test.go
++++ b/internal/worker/vanish_test.go
+@@ -170,7 +170,7 @@ func TestAVanishedGatewayIsNoticedOnEitherTransport(t *testing.T) {
+                                }
+                                before := proxy.accepts.Load()
+                                cutAt := time.Now()
+-                               proxy.cutAll(fin)
++                               proxy.cutAll(false)
+                                waitFor(t, "the next dial", func() bool { return proxy.accepts.Load() > before })
+                                took := time.Since(cutAt)
+                                t.Logf("%s: the next dial came %v after the cut", name, took)
+# cmd: go test -count=1 -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (1.09s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin (0.27s)
+        vanish_test.go:176: grpc/fin: the next dial came 214.503125ms after the cut
+        vanish_test.go:182: no FIN was sent to the open connection
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin (0.27s)
+        vanish_test.go:176: wss/fin: the next dial came 216.051041ms after the cut
+        vanish_test.go:182: no FIN was sent to the open connection
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        1.801s
+FAIL
+exit 1

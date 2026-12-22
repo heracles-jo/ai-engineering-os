@@ -2,7 +2,7 @@
 POL-001,REQ-001,docs/specifications/TENANT.md,P0,AT-001,개인 설치 후 별도 조직 활성화 시 개인 데이터가 노출되지 않는다,PARTIAL
 POL-002,REQ-002,docs/specifications/DEPLOY.md,P1,AT-002,"로컬 설치와 별도 Worker 연결, 설정 기반 배포 검증",PARTIAL
 POL-003,REQ-003,docs/specifications/DATA.md,P0,AT-003,저장소 Adapter 시험 및 파생 인덱스 재구축,NOT_RUN
-POL-004,REQ-004,docs/specifications/WORKER.md,P1,AT-004,"NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패; 재접속 replay, 연결 중 인증서 갱신, gateway pin 전달(P1-001D)",PARTIAL
+POL-004,REQ-004,docs/specifications/WORKER.md,P1,AT-004,"NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패; 재접속 replay, 연결 중 인증서 갱신, gateway pin 전달(P1-001D); gRPC·WSS 공통 계약과 전송 전환 시 fencing(P1-001C)",PARTIAL
 POL-005,REQ-005,docs/specifications/RUNTIME.md,P2,AT-005,OAuth 원문이 중앙·로그·Git에 없고 인증 미지원 실행 차단,NOT_RUN
 POL-006,REQ-006,docs/specifications/ORCHESTRATION.md,P3,AT-006,제약 충족 후보만 배치하고 평가 실패 시 대안 제안,NOT_RUN
 POL-007,REQ-007,docs/specifications/SDLC.md,P3,AT-007,"동시 작업 충돌 격리, 경로·symlink 탈출 거부",NOT_RUN

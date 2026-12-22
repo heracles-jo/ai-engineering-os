@@ -1,0 +1,27 @@
+## Mac 1
+ProductName:		macOS
+ProductVersion:		26.5.2
+BuildVersion:		25F84
+arm64
+Apple M1 Max
+git version 2.56.1
+go version go1.27.5 darwin/arm64
+Docker Engine 29.6.2
+commit 9833e118e8a2441aa844c6373d05e299c4d87696
+sha256 (Mac 1 build):
+2c506e797f20fb7ca3f55f46e2344b9b537bbb67e11a7087a3ed6e669f2d859d  bin/worker
+2b5b02411115721e2505a50af147ea2c2fae9a91b132e4051b13fd32efde0627  bin/worker-probe
+537b60fd896e3e6ca038d21d165e90c78f4fa47c1307d60dd874071eae884c12  bin/controlplane
+9073c34c6fbcf12400f48db09ddf914bc0d0bce011d476ac0cb9c6ff9738f2a3  bin/compose/controlplane
+## Mac 2
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Apple M4
+git version 2.54.0 (Apple Git-157)
+W2 = ~/aeos-lab/p1-001c-20261222T133154Z
+logical=$HOME/aeos-lab/p1-001c-20261222T133154Z physical=$HOME/aeos-lab/p1-001c-20261222T133154Z
+2c506e797f20fb7ca3f55f46e2344b9b537bbb67e11a7087a3ed6e669f2d859d  worker
+2b5b02411115721e2505a50af147ea2c2fae9a91b132e4051b13fd32efde0627  worker-probe
+aeos-worker 0.0.0-dev (commit 9833e118e8a2441aa844c6373d05e299c4d87696)

@@ -22,6 +22,8 @@ CA는 Control Plane host의 directory 하나다(`--ca-dir` 또는 `AEOS_CA_DIR`)
 ## Worker gateway와 Worker (ADR-013)
 gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 인증서는 운영자가 준 것(`--gateway-tls-cert`, `--gateway-tls-key`)이거나 CA directory의 `gateway.pem`이다.
 
+**HTTP/2가 막힌 PC**에서는 [WSS 연결 절차](WORKER_RENEWAL.md#worker-연결과-wss-fallback)를 따른다. 기본으로 gateway의 WSS는 꺼져 있다. 두 전송의 인증서 교체와 갱신도 같은 문서를 따른다.
+
 - **처음 켠다**: `controlplane gateway init --ca-dir <dir>`(한 번) → `serve --ca-dir <dir> --gateway-addr host:port`. 명령이 출력한 fingerprint는 등록 code 발급 응답에도 나온다.
 - **backup**: `gateway.pem`(그리고 준비해 둔 것이 있으면 `gateway-next.pem`)은 `ca.pem`과 함께, 같은 수준으로 보관한다. 둘 다 private key의 사본이다. 복원 뒤 권한은 0600이어야 하고 아니면 서버가 시작하지 않는다.
 - **정기 교체 / 만료(10년)**: [WORKER_RENEWAL.md](WORKER_RENEWAL.md) "gateway 인증서 교체"의 절차(`gateway prepare` → 서버 재시작 → Worker가 다음 pin을 받을 시간 → `gateway rotate` → 서버 재시작)를 쓴다(P1-001D, ADR-031 제안): 알림을 받은 Worker는 손대지 않아도 새 인증서로 붙는다. `rotate`는 **준비된 `gateway-next.pem`이 있으면 그것을 제자리에 놓고**, 없으면 새로 만든다. 준비 없이 바꾸면 예전처럼 겹치는 기간이 없다: fingerprint로 등록한 Worker는 전부 붙지 못하고 계속 다시 시도하므로 PC마다 `aeos-worker trust-server --fingerprint <새 값>`을 실행하고 Worker를 다시 띄운다. 인증서와 key는 그대로이므로 다시 등록할 필요는 없다. `rotate`는 지금 파일을 먼저 읽으므로 파일이 깨졌거나 권한이 0600이 아니면 거부한다: 권한은 고친다.

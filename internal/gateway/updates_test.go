@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"log/slog"
-	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -83,22 +82,15 @@ func startUpdating(t *testing.T, reg Registry, pin, next string) *harness {
 		t.Fatal(err)
 	}
 	gw, err := New(Options{
-		Registry: reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: 1,
+		EnableWSS: true,
+		Registry:  reg, Lease: testLease, HelloTimeout: testLease, MinHeartbeatInterval: 1,
 		GatewayPin: pin, NextGatewayPin: next,
 		Logger: slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.addr = ln.Addr().String()
-	srv := gw.HTTPServer(h.addr, h.id, h.ca.pool(), nil)
-	h.gw, h.srv = gw, srv
-	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	t.Cleanup(func() { _ = srv.Close() })
+	h.serve(gw, nil)
 	return h
 }
 
@@ -145,11 +137,16 @@ func wantPins(t *testing.T, s stream, current, next string) {
 // updates after what the Worker kept, in order and once per stream; an ack
 // of one sent is taken, any other ends the stream.
 func TestUpdatesFollowTheHello(t *testing.T) {
+	bothTransports(t, updatesFollowHello)
+}
+
+func updatesFollowHello(t *testing.T, wss bool) {
 	reg := &updatingRegistry{updates: []enrollment.Update{
 		{Seq: 2, Certificate: []byte{0x30, 0x01}},
 		{Seq: 5, Certificate: []byte{0x30, 0x02}},
 	}}
 	h := startUpdating(t, reg, testPin, testNext)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(1))
 	wantAck(t, s, 1, 1)
@@ -221,8 +218,13 @@ func TestNoPinsFromAnOperatorCertificate(t *testing.T) {
 // certificate retires the old one too. It is sent no updates and no pins,
 // and what it acks or asks for is not taken to the registry.
 func TestNoUpdatesWithoutResume(t *testing.T) {
+	bothTransports(t, noUpdatesWithoutResume)
+}
+
+func noUpdatesWithoutResume(t *testing.T, wss bool) {
 	reg := &updatingRegistry{updates: []enrollment.Update{{Seq: 1, Certificate: []byte{0x30}}}, retired: true}
 	h := startUpdating(t, reg, testPin, testNext)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
@@ -238,6 +240,7 @@ func TestNoUpdatesWithoutResume(t *testing.T) {
 	}
 	// And a registry that keeps none sends none, to a Worker that would.
 	h = start(t, nil)
+	h.wss = wss
 	s = h.worker()
 	send(t, s, resumingHello(0))
 	wantAck(t, s, 1, 1)
@@ -248,6 +251,10 @@ func TestNoUpdatesWithoutResume(t *testing.T) {
 // A stream whose activation fails is not acknowledged: the Worker does not
 // remove the key of the certificate it replaced.
 func TestActivationFailureEndsTheStream(t *testing.T) {
+	bothTransports(t, activationFailure)
+}
+
+func activationFailure(t *testing.T, wss bool) {
 	for _, c := range []struct {
 		err  error
 		code codes.Code
@@ -258,6 +265,7 @@ func TestActivationFailureEndsTheStream(t *testing.T) {
 	} {
 		reg := &updatingRegistry{activateErr: c.err}
 		h := startUpdating(t, reg, testPin, "")
+		h.wss = wss
 		s := h.worker()
 		send(t, s, hello(workerproto.Version))
 		// The end is the first thing the Worker reads: nothing, an ack
@@ -274,8 +282,13 @@ func TestActivationFailureEndsTheStream(t *testing.T) {
 // refusal that may pass, a request answered, a heartbeat that asked for
 // nothing.
 func TestTheAnswerSaysASpentKey(t *testing.T) {
+	bothTransports(t, answerSaysASpentKey)
+}
+
+func answerSaysASpentKey(t *testing.T, wss bool) {
 	reg := &updatingRegistry{}
 	h := startUpdating(t, reg, "", "")
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(0))
 	wantAck(t, s, 1, 1)
@@ -325,6 +338,10 @@ func TestTheAnswerSaysASpentKey(t *testing.T) {
 // What the registry says of an exchange is the status the stream ends
 // with.
 func TestExchangeErrors(t *testing.T) {
+	bothTransports(t, exchangeErrors)
+}
+
+func exchangeErrors(t *testing.T, wss bool) {
 	for _, c := range []struct {
 		err  error
 		code codes.Code
@@ -337,6 +354,7 @@ func TestExchangeErrors(t *testing.T) {
 	} {
 		reg := &updatingRegistry{err: c.err}
 		h := startUpdating(t, reg, "", "")
+		h.wss = wss
 		s := h.worker()
 		send(t, s, resumingHello(0))
 		wantAck(t, s, 1, 1)
@@ -356,6 +374,10 @@ func TestNewRefusesANextPinWithoutAPin(t *testing.T) {
 // what the gateway does for it, past the lease: the write that it holds
 // is cut and the session closes.
 func TestAWorkerThatTakesNothingLosesItsStream(t *testing.T) {
+	bothTransports(t, stalledWorker)
+}
+
+func stalledWorker(t *testing.T, wss bool) {
 	big := make([]byte, 8192)
 	var updates []enrollment.Update
 	for i := range 4000 {
@@ -363,6 +385,7 @@ func TestAWorkerThatTakesNothingLosesItsStream(t *testing.T) {
 	}
 	reg := &updatingRegistry{updates: updates}
 	h := startUpdating(t, reg, "", "")
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(0))
 	// Nothing is read from here on.

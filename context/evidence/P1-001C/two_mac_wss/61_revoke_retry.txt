@@ -1,0 +1,19 @@
+## 6 retry --transport wss (Mac 1 UTC 2026-12-22T13:41:35Z), cwd=$W2
+$ GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport wss </dev/null
+13:41:35.298 stream
+13:41:35.309 {"time":"2026-12-22T22:41:35.305272+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","code":"Unauthenticated"}
+13:41:35.309 Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+13:41:35.309 exit=1
+## 6 retry --transport auto (Mac 1 UTC 2026-12-22T13:41:35Z), cwd=$W2
+$ GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport auto </dev/null
+13:41:35.520 stream
+13:41:35.530 {"time":"2026-12-22T22:41:35.525474+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"grpc","code":"Unauthenticated"}
+13:41:35.530 Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+13:41:35.530 exit=1
+## 6: after B exit and retries (Mac 1 UTC 2026-12-22T13:41:40.580+00:00)
+{"name": "gate-a", "id": "01a29df3-e42f-7f01-9ab0-73162374df89", "status": "active", "connected": true, "lastSeenAt": "2026-12-22T13:41:34.264097Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.311645Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:39:49.318616Z"}
+{"name": "gate-b", "id": "01a29df3-e571-7e03-a0e1-96e498c79ce1", "status": "revoked", "connected": false, "lastSeenAt": "2026-12-22T13:41:14.864502Z", "revokedAt": "2026-12-22T13:41:15.004642Z"}
+    {"kind": "user", "status": "applied", "appliedRevisionId": "01a29df6-66cb-7480-accf-7aa29bf0678a", "appliedSeq": 2, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.899612Z"}
+    {"kind": "tenant", "status": "applied", "appliedRevisionId": null, "appliedSeq": null, "conflictCount": 0, "reportedAt": "2026-12-22T13:40:59.913253Z"}

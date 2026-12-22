@@ -1,0 +1,13 @@
+# 2026-12-22T09:29:28Z cmd: go test -count=1 -run '^TestStagingIsBounded$' ./internal/configrepo  (in this work tree fe4cde0, then in git archive of origin/main 6da7b0a)
+--- FAIL: TestStagingIsBounded (2.15s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    2.713s
+FAIL
+exit 1
+--- FAIL: TestStagingIsBounded (3.23s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    3.851s
+FAIL
+exit 1

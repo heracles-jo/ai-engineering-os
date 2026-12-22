@@ -113,7 +113,7 @@ func newRootCmd() *cobra.Command {
 }
 
 func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
-	var syncDir string
+	var syncDir, transport string
 	cmd := &cobra.Command{
 		Use:   "run",
 		Short: "Connect to the Control Plane and stay connected",
@@ -147,16 +147,22 @@ func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
 				syncDir = dirlock.Dir(syncDir)
 			}
 			return worker.Run(cmd.Context(), worker.RunOptions{
-				StateDir: *stateDir,
-				Version:  version.Version,
-				Logger:   slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), nil)),
-				SyncDir:  syncDir,
+				Transport: worker.Transport(transport),
+				StateDir:  *stateDir,
+				Version:   version.Version,
+				Logger:    slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), nil)),
+				SyncDir:   syncDir,
 			})
 		},
 	}
 	cmd.Flags().StringVar(&syncDir, "sync-dir", os.Getenv(envSyncDir),
 		"directory to apply the owner's configuration to (env "+envSyncDir+"); empty: configuration is not followed")
+	transportFlag(cmd, &transport)
 	return cmd
+}
+
+func transportFlag(cmd *cobra.Command, value *string) {
+	cmd.Flags().StringVar(value, "transport", "auto", "gateway transport: auto (gRPC first, WSS fallback), grpc or wss")
 }
 
 func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {

@@ -33,11 +33,44 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
+	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
+
+// Transport selects the gateway transport. The zero value is auto.
+type Transport string
+
+const (
+	Auto Transport = "auto"
+	GRPC Transport = "grpc"
+	WSS  Transport = "wss"
+)
+
+func (t Transport) first() (Transport, error) {
+	switch t {
+	case "", Auto, GRPC:
+		return GRPC, nil
+	case WSS:
+		return WSS, nil
+	default:
+		return "", errors.New("worker: --transport must be auto, grpc or wss")
+	}
+}
+
+// fallback is considered only before Hello was acknowledged or the
+// read-only ListConfig answered. Never resubmit a mutation.
+func (t Transport) fallback(attempt Transport, err error) bool {
+	return (t == "" || t == Auto) && attempt == GRPC &&
+		(status.Code(err) == codes.Unavailable || status.Code(err) == codes.DeadlineExceeded)
+}
+
+func (t Transport) client(addr string, config *tls.Config) (*grpc.ClientConn, error) {
+	return grpc.NewClient(addr, grpc.WithTransportCredentials(workertransport.Credentials(config, t == WSS)))
+}
 
 // RunOptions is what Run needs.
 type RunOptions struct {
-	StateDir string
+	StateDir  string
+	Transport Transport
 	// Version is this build's version, reported to the Control Plane.
 	Version string
 	Logger  *slog.Logger
@@ -141,6 +174,11 @@ func loadKey(storage, stateDir, id string) (*ecdsa.PrivateKey, error) {
 // last third of the one in use, for a key made here. A renewed certificate
 // is taken up at once: the stream ends and the next one opens with it.
 func Run(ctx context.Context, o RunOptions) error {
+	first, err := o.Transport.first()
+	if err != nil {
+		return err
+	}
+	attempt := first
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
@@ -187,9 +225,10 @@ func Run(ctx context.Context, o RunOptions) error {
 		if err != nil {
 			return err
 		}
-		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server)
+		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server, "transport", string(attempt))
 		w := &session{
-			state: state, cert: cert, tls: tlsConfig, log: log,
+			transport: attempt,
+			state:     state, cert: cert, tls: tlsConfig, log: log,
 			interval: o.HeartbeatInterval,
 			now:      o.Now,
 			stateDir: dir,
@@ -204,6 +243,11 @@ func Run(ctx context.Context, o RunOptions) error {
 		connected, err := w.run(ctx)
 		if ctx.Err() != nil {
 			return nil
+		}
+		attempt = first
+		if !connected && o.Transport.fallback(w.transport, err) {
+			attempt = WSS
+			log.Info("gateway unavailable before Hello acknowledgement; next attempt uses WSS")
 		}
 		if w.progressed {
 			quick = 0
@@ -328,6 +372,7 @@ const helloSeq = 1
 const maxQuick = 3
 
 type session struct {
+	transport Transport
 	// ctx is what waiting for the lock of the state directory ends with:
 	// the stream's while it runs, Run's otherwise.
 	ctx      context.Context
@@ -465,7 +510,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 	// every connection of the channel is checked with what worker.json
 	// said when the stream began: a stream that changes what is trusted
 	// ends with its channel (errTrustChanged).
-	conn, err := grpc.NewClient(s.state.Server, grpc.WithTransportCredentials(credentials.NewTLS(s.tls.Clone())))
+	conn, err := s.transport.client(s.state.Server, s.tls.Clone())
 	if err != nil {
 		return false, status.Error(codes.InvalidArgument, "the server address cannot be used")
 	}

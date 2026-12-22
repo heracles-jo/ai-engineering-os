@@ -1,0 +1,8 @@
+# copy of the work tree at a596095's code (1f0691c + the round-three changes before they were committed), never the work tree; mut.sh as in round two
+r2a-idle-one-minute: killed (exit 1) --- FAIL: TestWSSTimeoutsByDefault (0.01s)
+r2b-write-one-lease: killed (exit 1) --- FAIL: TestWSSTimeoutsByDefault (0.01s)
+r3-close-keeps-websocket: SURVIVED (its output file was not kept)
+live-tunnel-bypasses-handler: killed (exit 1) --- FAIL: TestAWorkerThatTakesNothingLosesItsStream (4.67s)  --- FAIL: TestAWorkerThatTakesNothingLosesItsStream/wss (3.85s) --- FAIL: TestWSSDoesNotCarryEnrollment (0.01s)
+r1-no-handshake-bound: killed (exit 1) --- FAIL: TestTheHandshakeHasItsOwnBound (30.00s)
+r3-close-does-nothing: killed (exit 1) --- FAIL: TestWSSMessageLimitFromTheGateway (10.05s)
+# r1's first try did not compile (hctx unused) and was redone as summary2; r3-close-keeps-websocket SURVIVED: binaryConn.Close's NetConn close also closes the WebSocket, so it removed no defence; r3-close-does-nothing is caught by the endpoint-end check, before the new goroutine check.

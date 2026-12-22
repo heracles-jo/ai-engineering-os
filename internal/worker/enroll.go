@@ -321,7 +321,11 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	req.Header.Set("Content-Type", "application/json")
 	// A proxy of the environment is used as the stream uses it. TLS runs
 	// through it to the gateway, which is checked all the same.
-	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now), ForceAttemptHTTP2: true}
+	// Enrollment must also work where offering h2 is blocked. Use HTTP/1.1
+	// from the outset: a one-time code must never be retried.
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now), Protocols: protocols}
 	defer transport.CloseIdleConnections()
 	// No redirect is followed: the code goes to the server that was named.
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {

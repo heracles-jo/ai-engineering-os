@@ -1,0 +1,25 @@
+# tree: git archive 0e3ced3 (before the fix), 12 'yes' processes as load
+# cmd: go test -race -run 'TestCrossTransportReplayAndFencing|TestWSS|TestUpdatesFollowTheHello' -count=40 ./internal/gateway
+--- FAIL: TestCrossTransportReplayAndFencing (0.34s)
+    --- FAIL: TestCrossTransportReplayAndFencing/wss (0.16s)
+        --- FAIL: TestCrossTransportReplayAndFencing/wss/ack (0.04s)
+            wss_test.go:64: Recv: rpc error: code = Unavailable desc = error reading from server: failed to get reader: failed to read frame header: EOF, want an ack of 1
+--- FAIL: TestUpdatesFollowTheHello (0.17s)
+    --- FAIL: TestUpdatesFollowTheHello/wss (0.09s)
+        updates_test.go:196: Recv: rpc error: code = Unavailable desc = error reading from server: failed to get reader: failed to read frame header: EOF, want an ack of 1
+--- FAIL: TestCrossTransportReplayAndFencing (0.31s)
+    --- FAIL: TestCrossTransportReplayAndFencing/wss (0.18s)
+        --- FAIL: TestCrossTransportReplayAndFencing/wss/ack (0.05s)
+            wss_test.go:64: Recv: rpc error: code = Unavailable desc = error reading from server: failed to get reader: failed to read frame header: EOF, want an ack of 1
+--- FAIL: TestCrossTransportReplayAndFencing (0.34s)
+    --- FAIL: TestCrossTransportReplayAndFencing/grpc (0.14s)
+        --- FAIL: TestCrossTransportReplayAndFencing/grpc/ack (0.09s)
+            wss_test.go:64: Recv: rpc error: code = Unavailable desc = error reading from server: failed to get reader: failed to read frame header: EOF, want an ack of 1
+--- FAIL: TestCrossTransportReplayAndFencing (0.36s)
+    --- FAIL: TestCrossTransportReplayAndFencing/grpc (0.16s)
+        --- FAIL: TestCrossTransportReplayAndFencing/grpc/heartbeat (0.06s)
+            wss_test.go:64: Recv: rpc error: code = Unavailable desc = error reading from server: failed to get reader: failed to read frame header: EOF, want an ack of 1
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	37.126s
+FAIL
+exit 1

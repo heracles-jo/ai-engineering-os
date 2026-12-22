@@ -1,0 +1,194 @@
+# copy A with a 200 ms delay (first try): the test passed, because 200 ms let the Worker's first heartbeat queue behind the Hello and the gateway ended those streams for flooding ('"reason":"flood"'), which made extra 'connected' lines; so the repro uses 120 ms, below the first heartbeat (250 ms). cmd: scripts/test-integration.sh -v -count=1 -run '^TestWorkerConnectsThroughTheGateway$/wss' ./internal/controlplane
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:50456
+=== RUN   TestWorkerConnectsThroughTheGateway
+=== RUN   TestWorkerConnectsThroughTheGateway/wss
+    gateway_integration_test.go:379: DEBUG end 21:03:02.479: {"time":"2026-12-22T21:03:01.869313+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","traceId":"7baf89c0962049843930c6e1474aada4"}
+        {"time":"2026-12-22T21:03:02.057254+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","in":"9.428006ms","error":"ResourceExhausted"}
+        {"time":"2026-12-22T21:03:02.382398+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","traceId":"7baf89c0962049843930c6e1474aada4"}
+        {"time":"2026-12-22T21:03:02.414972+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","in":"8.98688ms","error":"ResourceExhausted"}
+    gateway_integration_test.go:388: DEBUG after waitConnected 21:03:02.716:
+    gateway_integration_test.go:391: DEBUG closing 21:03:02.716
+    gateway_integration_test.go:394: DEBUG closed 21:03:02.716
+    gateway_integration_test.go:428: DEBUG reconnected 21:03:03.238: {"time":"2026-12-22T21:03:02.71695+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","in":"9.349589ms","error":"Unavailable"}
+        {"time":"2026-12-22T21:03:02.950522+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","traceId":"7baf89c0962049843930c6e1474aada4"}
+        {"time":"2026-12-22T21:03:02.995232+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","in":"10.348981ms","error":"ResourceExhausted"}
+        {"time":"2026-12-22T21:03:03.237251+09:00","level":"INFO","msg":"connected","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","server":"127.0.0.1:50561","transport":"wss","traceId":"7baf89c0962049843930c6e1474aada4"}
+
+        GATEWAY:
+        {"time":"2026-12-22T21:03:00.834647+09:00","level":"INFO","msg":"request","traceId":"a439e647a86eb63713635b8508050487","method":"POST","route":"/v1/auth/setup","status":200,"durationMs":39}
+        {"time":"2026-12-22T21:03:00.834926+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"a439e647a86eb63713635b8508050487","spanId":"9b0fa9d85c6528d6","parentSpanId":"","durationUs":39448}
+        {"time":"2026-12-22T21:03:00.852458+09:00","level":"INFO","msg":"request","traceId":"7677db1a0d87c1316ed8dc650f79ef89","method":"POST","route":"/v1/workers/enrollment-codes","status":201,"durationMs":17}
+        {"time":"2026-12-22T21:03:00.852504+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"7677db1a0d87c1316ed8dc650f79ef89","spanId":"bc82d4165d5cfe3e","parentSpanId":"","durationUs":17259}
+        {"time":"2026-12-22T21:03:00.902037+09:00","level":"INFO","msg":"request","traceId":"1181c6e28fb0116bf25801846310d325","method":"POST","route":"/v1/workers/enroll","status":201,"durationMs":17}
+        {"time":"2026-12-22T21:03:00.902051+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"1181c6e28fb0116bf25801846310d325","spanId":"4cb11889ebc57f2d","parentSpanId":"","durationUs":17409}
+        {"time":"2026-12-22T21:03:00.921856+09:00","level":"INFO","msg":"request","traceId":"d782e3debfe4b12e95b295defd9fc9a7","method":"POST","route":"/v1/workers/enroll","status":401,"durationMs":2}
+        {"time":"2026-12-22T21:03:00.921875+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"d782e3debfe4b12e95b295defd9fc9a7","spanId":"8786afc5457ad034","parentSpanId":"","durationUs":2568}
+        {"time":"2026-12-22T21:03:00.938092+09:00","level":"INFO","msg":"request","traceId":"d6df0fbcdd88a92340d1a7bc3c4a22f8","method":"GET","route":"/v1/workers","status":200,"durationMs":14}
+        {"time":"2026-12-22T21:03:00.938117+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"d6df0fbcdd88a92340d1a7bc3c4a22f8","spanId":"af2a9b3dfc785186","parentSpanId":"","durationUs":14517}
+        {"time":"2026-12-22T21:03:00.956169+09:00","level":"INFO","msg":"request","traceId":"ba156aa4dfd248c212d4525082788f98","method":"GET","route":"/v1/workers","status":200,"durationMs":17}
+        {"time":"2026-12-22T21:03:00.95618+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"ba156aa4dfd248c212d4525082788f98","spanId":"598faed752033907","parentSpanId":"","durationUs":17420}
+        {"time":"2026-12-22T21:03:00.994999+09:00","level":"INFO","msg":"request","traceId":"0cbb31db125abda37b64247666b989dd","method":"GET","route":"/v1/workers","status":200,"durationMs":12}
+        {"time":"2026-12-22T21:03:00.995014+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"0cbb31db125abda37b64247666b989dd","spanId":"095e3e911de4a201","parentSpanId":"","durationUs":12920}
+        {"time":"2026-12-22T21:03:00.996774+09:00","level":"INFO","msg":"worker connected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":1}
+        {"time":"2026-12-22T21:03:01.001558+09:00","level":"INFO","msg":"request","traceId":"9cc242ce389a33308297a934ded749fb","method":"GET","route":"/v1/workers","status":200,"durationMs":6}
+        {"time":"2026-12-22T21:03:01.001566+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"9cc242ce389a33308297a934ded749fb","spanId":"3ef4caf5b06aad80","parentSpanId":"","durationUs":6356}
+        {"time":"2026-12-22T21:03:01.040167+09:00","level":"INFO","msg":"request","traceId":"71ff2b5879682489cdbf9c9e177c3984","method":"GET","route":"/v1/workers","status":200,"durationMs":16}
+        {"time":"2026-12-22T21:03:01.040177+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"71ff2b5879682489cdbf9c9e177c3984","spanId":"4d254f4a510ac99c","parentSpanId":"","durationUs":16964}
+        {"time":"2026-12-22T21:03:01.077055+09:00","level":"INFO","msg":"request","traceId":"b8c1ecd22478d17cbe2cebb74c38da58","method":"GET","route":"/v1/workers","status":200,"durationMs":7}
+        {"time":"2026-12-22T21:03:01.07708+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"b8c1ecd22478d17cbe2cebb74c38da58","spanId":"f3c35a5de0d52e99","parentSpanId":"","durationUs":7677}
+        {"time":"2026-12-22T21:03:01.121897+09:00","level":"INFO","msg":"request","traceId":"12eb9093f9f65cb7f60e7b6cc6697080","method":"GET","route":"/v1/workers","status":200,"durationMs":8}
+        {"time":"2026-12-22T21:03:01.12191+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"12eb9093f9f65cb7f60e7b6cc6697080","spanId":"87e8bc8bea9695e1","parentSpanId":"","durationUs":8825}
+        {"time":"2026-12-22T21:03:01.164814+09:00","level":"INFO","msg":"request","traceId":"3283d7485cb373b0c86f9600775e4fe6","method":"GET","route":"/v1/workers","status":200,"durationMs":17}
+        {"time":"2026-12-22T21:03:01.164825+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"3283d7485cb373b0c86f9600775e4fe6","spanId":"9cb1f3b1f70c94d9","parentSpanId":"","durationUs":17469}
+        {"time":"2026-12-22T21:03:01.196758+09:00","level":"INFO","msg":"request","traceId":"573791e726e03b390a1bbebe921a451b","method":"GET","route":"/v1/workers","status":200,"durationMs":11}
+        {"time":"2026-12-22T21:03:01.196772+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"573791e726e03b390a1bbebe921a451b","spanId":"4da0448bc0fce4f2","parentSpanId":"","durationUs":11497}
+        {"time":"2026-12-22T21:03:01.240402+09:00","level":"INFO","msg":"worker disconnected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":1,"reason":"flood"}
+        {"time":"2026-12-22T21:03:01.264787+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"1181c6e28fb0116bf25801846310d325","spanId":"79b1d35e867fbbdc","parentSpanId":"4cb11889ebc57f2d","durationUs":298670}
+        {"time":"2026-12-22T21:03:01.287707+09:00","level":"INFO","msg":"request","traceId":"68813bd6226942ddc5580fe1e2a48fd5","method":"GET","route":"/v1/workers","status":200,"durationMs":69}
+        {"time":"2026-12-22T21:03:01.287719+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"68813bd6226942ddc5580fe1e2a48fd5","spanId":"5c6712e3bea582e7","parentSpanId":"","durationUs":69560}
+        {"time":"2026-12-22T21:03:01.393189+09:00","level":"INFO","msg":"request","traceId":"534428ba36208a75f27b3ea469ed032b","method":"GET","route":"/v1/workers","status":200,"durationMs":84}
+        {"time":"2026-12-22T21:03:01.39322+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"534428ba36208a75f27b3ea469ed032b","spanId":"7d3ba20327b930bc","parentSpanId":"","durationUs":84773}
+        {"time":"2026-12-22T21:03:01.411656+09:00","level":"INFO","msg":"worker connected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":2}
+        {"time":"2026-12-22T21:03:01.484489+09:00","level":"INFO","msg":"request","traceId":"6140a230918c187bec09aeed3063704f","method":"POST","route":"/v1/workers/enrollment-codes","status":201,"durationMs":89}
+        {"time":"2026-12-22T21:03:01.484823+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"6140a230918c187bec09aeed3063704f","spanId":"7fd2792c7e4178f9","parentSpanId":"","durationUs":89698}
+        {"time":"2026-12-22T21:03:01.56435+09:00","level":"INFO","msg":"request","traceId":"7baf89c0962049843930c6e1474aada4","method":"POST","route":"/v1/workers/enroll","status":201,"durationMs":61}
+        {"time":"2026-12-22T21:03:01.564363+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"44d323700b150fc6","parentSpanId":"","durationUs":61607}
+        {"time":"2026-12-22T21:03:01.593328+09:00","level":"INFO","msg":"request","traceId":"6c9f20ca82c83ae1f6a99b0ebba1adec","method":"POST","route":"/v1/workers/enroll","status":401,"durationMs":7}
+        {"time":"2026-12-22T21:03:01.593343+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"6c9f20ca82c83ae1f6a99b0ebba1adec","spanId":"f840a88a63adccb5","parentSpanId":"","durationUs":7097}
+        {"time":"2026-12-22T21:03:01.624027+09:00","level":"INFO","msg":"request","traceId":"7789514766aa0ee7edf7e0af28d29f14","method":"GET","route":"/v1/workers","status":200,"durationMs":30}
+        {"time":"2026-12-22T21:03:01.62404+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"7789514766aa0ee7edf7e0af28d29f14","spanId":"7a750743125c59a2","parentSpanId":"","durationUs":30186}
+        {"time":"2026-12-22T21:03:01.663761+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":1}
+        {"time":"2026-12-22T21:03:01.674998+09:00","level":"INFO","msg":"worker disconnected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":2,"reason":"flood"}
+        {"time":"2026-12-22T21:03:01.681221+09:00","level":"INFO","msg":"request","traceId":"5738c72d9681ac97641e7be106acaae1","method":"GET","route":"/v1/workers","status":200,"durationMs":30}
+        {"time":"2026-12-22T21:03:01.681242+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"5738c72d9681ac97641e7be106acaae1","spanId":"53d831d221719f73","parentSpanId":"","durationUs":31599}
+        {"time":"2026-12-22T21:03:01.689859+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"1181c6e28fb0116bf25801846310d325","spanId":"765f678016267a17","parentSpanId":"4cb11889ebc57f2d","durationUs":385782}
+        {"time":"2026-12-22T21:03:01.750219+09:00","level":"INFO","msg":"worker connected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":3}
+        {"time":"2026-12-22T21:03:01.978637+09:00","level":"INFO","msg":"worker disconnected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":1,"reason":"flood"}
+        {"time":"2026-12-22T21:03:02.048602+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"0f22afec6e7c2bfc","parentSpanId":"44d323700b150fc6","durationUs":433988}
+        {"time":"2026-12-22T21:03:02.066798+09:00","level":"INFO","msg":"worker disconnected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":3,"reason":"flood"}
+        {"time":"2026-12-22T21:03:02.108675+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"1181c6e28fb0116bf25801846310d325","spanId":"df04390fef225a26","parentSpanId":"4cb11889ebc57f2d","durationUs":383632}
+        {"time":"2026-12-22T21:03:02.181717+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":2}
+        {"time":"2026-12-22T21:03:02.220274+09:00","level":"INFO","msg":"worker connected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":4}
+        {"time":"2026-12-22T21:03:02.300779+09:00","level":"INFO","msg":"request","traceId":"aa56e7a8fcbfddbcf36eeb610d7b4fba","method":"GET","route":"/v1/workers","status":200,"durationMs":18}
+        {"time":"2026-12-22T21:03:02.300791+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"aa56e7a8fcbfddbcf36eeb610d7b4fba","spanId":"b1143cb0f5e5cc45","parentSpanId":"","durationUs":18994}
+        {"time":"2026-12-22T21:03:02.40198+09:00","level":"INFO","msg":"request","traceId":"a215e3eebbf0ce78030ee49d84a19492","method":"GET","route":"/v1/workers","status":200,"durationMs":100}
+        {"time":"2026-12-22T21:03:02.402006+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"a215e3eebbf0ce78030ee49d84a19492","spanId":"9bac27e35fcf4f37","parentSpanId":"","durationUs":100960}
+        {"time":"2026-12-22T21:03:02.409991+09:00","level":"INFO","msg":"worker disconnected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":2,"reason":"flood"}
+        {"time":"2026-12-22T21:03:02.414622+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"69e56435e1ccfa49","parentSpanId":"44d323700b150fc6","durationUs":302246}
+        {"time":"2026-12-22T21:03:02.435974+09:00","level":"INFO","msg":"request","traceId":"ddf2a570ebf6894d1ae9607d1022186f","method":"POST","route":"/v1/workers/{id}/revoke","status":200,"durationMs":28}
+        {"time":"2026-12-22T21:03:02.435983+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"ddf2a570ebf6894d1ae9607d1022186f","spanId":"19a50e5a8c3b8af5","parentSpanId":"","durationUs":28802}
+        {"time":"2026-12-22T21:03:02.436883+09:00","level":"INFO","msg":"certificate refused","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","reason":"it is revoked"}
+        {"time":"2026-12-22T21:03:02.436901+09:00","level":"INFO","msg":"worker disconnected","traceId":"1181c6e28fb0116bf25801846310d325","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2c95-7fb9-a3bf-3b23614d84b7","epoch":4,"reason":"update"}
+        {"time":"2026-12-22T21:03:02.439628+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"1181c6e28fb0116bf25801846310d325","spanId":"4473c8e63dc81054","parentSpanId":"4cb11889ebc57f2d","durationUs":275334}
+        {"time":"2026-12-22T21:03:02.453779+09:00","level":"INFO","msg":"certificate refused","reason":"it is revoked","fingerprint":"sha256:ea7ea43e427b6e3374055a1cd785a9b31f8f11e4e60bb714a387079a5d8921e0"}
+        {"time":"2026-12-22T21:03:02.457345+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":3}
+        {"time":"2026-12-22T21:03:02.469387+09:00","level":"INFO","msg":"request","traceId":"a040a9ee4e248a2f5b1a973d7c850042","method":"GET","route":"/v1/workers","status":200,"durationMs":14}
+        {"time":"2026-12-22T21:03:02.469409+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"a040a9ee4e248a2f5b1a973d7c850042","spanId":"7a127ddeeb2ffa31","parentSpanId":"","durationUs":14969}
+        {"time":"2026-12-22T21:03:02.479683+09:00","level":"INFO","msg":"request","traceId":"bed0ac921d67fd784d3db2b50b4048b5","method":"GET","route":"/v1/workers","status":200,"durationMs":10}
+        {"time":"2026-12-22T21:03:02.479694+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"bed0ac921d67fd784d3db2b50b4048b5","spanId":"4d14162ec70cb5b5","parentSpanId":"","durationUs":10048}
+        {"time":"2026-12-22T21:03:02.495404+09:00","level":"INFO","msg":"request","traceId":"f83a1bcf4d2c7c234997453b7885eafe","method":"GET","route":"/v1/workers","status":200,"durationMs":15}
+        {"time":"2026-12-22T21:03:02.495421+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"f83a1bcf4d2c7c234997453b7885eafe","spanId":"3786c21670f3bb6e","parentSpanId":"","durationUs":15283}
+        {"time":"2026-12-22T21:03:02.528366+09:00","level":"INFO","msg":"request","traceId":"bfe1ed0bc14d96e1f8522409d5461036","method":"GET","route":"/v1/workers","status":200,"durationMs":12}
+        {"time":"2026-12-22T21:03:02.528378+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"bfe1ed0bc14d96e1f8522409d5461036","spanId":"4123d2c677d1d5c3","parentSpanId":"","durationUs":12208}
+        {"time":"2026-12-22T21:03:02.558201+09:00","level":"INFO","msg":"request","traceId":"df25599cc683c7354f9724dbca55488a","method":"GET","route":"/v1/workers","status":200,"durationMs":9}
+        {"time":"2026-12-22T21:03:02.558215+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"df25599cc683c7354f9724dbca55488a","spanId":"05a9e93d71881aea","parentSpanId":"","durationUs":9131}
+        {"time":"2026-12-22T21:03:02.589598+09:00","level":"INFO","msg":"request","traceId":"9dc998baa7c2391f5d4ae99bec8dfe29","method":"GET","route":"/v1/workers","status":200,"durationMs":8}
+        {"time":"2026-12-22T21:03:02.58961+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"9dc998baa7c2391f5d4ae99bec8dfe29","spanId":"bf68cb1d09a86071","parentSpanId":"","durationUs":8951}
+        {"time":"2026-12-22T21:03:02.619218+09:00","level":"INFO","msg":"request","traceId":"ac41b8014557c3a2fd891d79a6ef94bb","method":"GET","route":"/v1/workers","status":200,"durationMs":8}
+        {"time":"2026-12-22T21:03:02.61923+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"ac41b8014557c3a2fd891d79a6ef94bb","spanId":"df27455ccc848fe3","parentSpanId":"","durationUs":8370}
+        {"time":"2026-12-22T21:03:02.648076+09:00","level":"INFO","msg":"request","traceId":"fc20f3f5425e1d4ecda0e4e9b11f009d","method":"GET","route":"/v1/workers","status":200,"durationMs":7}
+        {"time":"2026-12-22T21:03:02.648086+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"fc20f3f5425e1d4ecda0e4e9b11f009d","spanId":"8501dbe240f4c434","parentSpanId":"","durationUs":7216}
+        {"time":"2026-12-22T21:03:02.663291+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"35e0dd6fd891973e","parentSpanId":"44d323700b150fc6","durationUs":230685}
+        {"time":"2026-12-22T21:03:02.677342+09:00","level":"INFO","msg":"request","traceId":"31eb59913ffbdc172f3b6234e1a56042","method":"GET","route":"/v1/workers","status":200,"durationMs":7}
+        {"time":"2026-12-22T21:03:02.677353+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"31eb59913ffbdc172f3b6234e1a56042","spanId":"3b2989c451e764fc","parentSpanId":"","durationUs":7698}
+        {"time":"2026-12-22T21:03:02.688796+09:00","level":"INFO","msg":"request","traceId":"c9e440d528104a72edf17278d5cb3f25","method":"GET","route":"/v1/workers","status":200,"durationMs":10}
+        {"time":"2026-12-22T21:03:02.688807+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"c9e440d528104a72edf17278d5cb3f25","spanId":"b5b916ae25b25147","parentSpanId":"","durationUs":10755}
+        {"time":"2026-12-22T21:03:02.695955+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":4}
+        {"time":"2026-12-22T21:03:02.716495+09:00","level":"INFO","msg":"request","traceId":"585577ee990a5faa6c67b4bbdb2bdc25","method":"GET","route":"/v1/workers","status":200,"durationMs":6}
+        {"time":"2026-12-22T21:03:02.716505+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"585577ee990a5faa6c67b4bbdb2bdc25","spanId":"8496b1040e5dfe97","parentSpanId":"","durationUs":6277}
+        {"time":"2026-12-22T21:03:02.737275+09:00","level":"INFO","msg":"request","traceId":"9f831629a8f563a0b178f31590f4fe19","method":"GET","route":"/v1/workers","status":200,"durationMs":8}
+        {"time":"2026-12-22T21:03:02.737285+09:00","level":"DEBUG","msg":"span","name":"api.request","traceId":"9f831629a8f563a0b178f31590f4fe19","spanId":"6ee7dfef86d56318","parentSpanId":"","durationUs":8611}
+        {"time":"2026-12-22T21:03:02.748232+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":5}
+        {"time":"2026-12-22T21:03:02.900098+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"cad00a640154dfc9","parentSpanId":"44d323700b150fc6","durationUs":215109}
+        {"time":"2026-12-22T21:03:02.985887+09:00","level":"INFO","msg":"worker disconnected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":5,"reason":"flood"}
+        {"time":"2026-12-22T21:03:02.99477+09:00","level":"DEBUG","msg":"span","name":"worker.connect","traceId":"7baf89c0962049843930c6e1474aada4","spanId":"f26302efd3fa6b93","parentSpanId":"44d323700b150fc6","durationUs":258606}
+        {"time":"2026-12-22T21:03:03.036074+09:00","level":"INFO","msg":"worker connected","traceId":"7baf89c0962049843930c6e1474aada4","tenantId":"01a29da2-2c48-7774-8d8c-171c98c3ec01","workerId":"01a29da2-2f0c-772d-8e93-e4b027e4071f","epoch":6}
+--- PASS: TestWorkerConnectsThroughTheGateway (2.85s)
+    --- PASS: TestWorkerConnectsThroughTheGateway/wss (2.85s)
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  3.637s
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       0.592s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.502s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.434s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.275s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        0.319s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.498s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.307s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       0.292s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    0.533s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        0.448s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gatesmoke     0.415s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       0.510s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       0.372s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      0.427s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       0.283s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     0.469s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        0.913s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.282s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.334s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        0.515s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     0.371s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.292s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/workertransport       0.373s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.405s [no tests to run]

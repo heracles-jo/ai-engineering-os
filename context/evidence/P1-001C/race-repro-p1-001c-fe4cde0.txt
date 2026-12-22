@@ -1,0 +1,3 @@
+# HEAD fe4cde0; cmd: go test -race -run TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace -count=20 ./internal/worker
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        23.873s
+exit 0

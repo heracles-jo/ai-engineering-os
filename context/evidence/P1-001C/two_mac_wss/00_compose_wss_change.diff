@@ -1,0 +1,22 @@
+--- <scratch>/priv/compose.yaml.orig	2026-12-22 22:30:54
++++ deploy/compose/compose.yaml	2026-12-22 22:30:54
+@@ -69,7 +69,7 @@
+         exec /opt/controlplane serve --addr :8080
+         --tls-cert /data/browser/cert.pem --tls-key /data/browser/key.pem
+         --public-origin https://127.0.0.1:${DEV_WEB_PORT:?}
+-        --gateway-addr :8443 --ca-dir /data/ca --config-dir /data/config
++        --gateway-addr :8443 --gateway-wss --ca-dir /data/ca --config-dir /data/config
+     networks: [default, loopback]
+     ports:
+       - "127.0.0.1:${DEV_WEB_PORT:?}:8080"
+--- <scratch>/priv/compose.py.orig	2026-12-22 22:30:54
++++ scripts/compose.py	2026-12-22 22:30:54
+@@ -425,7 +425,7 @@
+         command=['export AEOS_DATABASE_URL="$$(cat /run/app-url)" && exec /opt/controlplane serve --addr :8080 '
+                  '--tls-cert /data/browser/cert.pem --tls-key /data/browser/key.pem '
+                  '--public-origin https://127.0.0.1:${DEV_WEB_PORT:?} '
+-                 '--gateway-addr :8443 --ca-dir /data/ca --config-dir /data/config'],
++                 '--gateway-addr :8443 --gateway-wss --ca-dir /data/ca --config-dir /data/config'],
+         healthcheck=dict(test=['CMD', '/opt/controlplane', 'probe', '/data/browser/cert.pem'],
+                          interval=30, timeout=3, retries=3, start_period=60, start_interval=2),
+         stop_grace_period=40),

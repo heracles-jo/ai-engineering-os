@@ -1,0 +1,21 @@
+# mutation m11-shutdown-check
+diff --git a/internal/gateway/wss.go b/internal/gateway/wss.go
+index 4771782..8495422 100644
+--- a/internal/gateway/wss.go
++++ b/internal/gateway/wss.go
+@@ -46,7 +46,7 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
+                }
+                s.streams.Add(1)
+                defer s.streams.Add(-1)
+-               if s.wss.Err() != nil {
++               if false {
+                        http.Error(w, "shutting down", http.StatusServiceUnavailable)
+                        return
+                }
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSUpgradeIsExact (0.04s)
+    wss_limits_test.go:345: while shutting down: status 101, want 503
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       13.300s
+FAIL
+exit 1

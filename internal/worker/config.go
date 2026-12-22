@@ -10,7 +10,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -251,7 +250,11 @@ type ConfigRollbackResult struct {
 // askConfig runs fn with the gateway's configuration service, on a
 // connection that presents the certificate of the Worker enrolled in
 // stateDir.
-func askConfig(ctx context.Context, stateDir string, fn func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope) error) error {
+func (t Transport) askConfig(ctx context.Context, stateDir, kind string, fn func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope, *workerv1.ConfigScope) error) error {
+	attempt, err := t.first()
+	if err != nil {
+		return err
+	}
 	// A command waits for the state directory as long as any does.
 	lockCtx, cancel := context.WithTimeout(ctx, commandLockWait)
 	state, cert, tlsConfig, err := enrolled(lockCtx, stateDir, time.Now)
@@ -262,12 +265,26 @@ func askConfig(ctx context.Context, stateDir string, fn func(context.Context, wo
 	if !time.Now().Before(cert.NotAfter) {
 		return ErrCertificateExpired
 	}
-	conn, err := grpc.NewClient(state.Server, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
-	if err != nil {
-		return errors.New("worker: the server address cannot be used")
+	scope := &workerv1.Scope{TenantId: state.TenantID, WorkerId: state.WorkerID}
+	for {
+		conn, dialErr := attempt.client(state.Server, tlsConfig)
+		if dialErr != nil {
+			return errors.New("worker: the server address cannot be used")
+		}
+		client := workerv1.NewWorkerConfigClient(conn)
+		var sc *workerv1.ConfigScope
+		sc, err = scopeOf(ctx, client, scope, kind)
+		if err == nil {
+			defer conn.Close()
+			err = fn(ctx, client, scope, sc)
+			break
+		}
+		_ = conn.Close()
+		if ctx.Err() != nil || !t.fallback(attempt, err) {
+			break
+		}
+		attempt = WSS
 	}
-	defer conn.Close()
-	err = fn(ctx, workerv1.NewWorkerConfigClient(conn), &workerv1.Scope{TenantId: state.TenantID, WorkerId: state.WorkerID})
 	switch status.Code(err) {
 	case codes.OK:
 		return err
@@ -303,6 +320,11 @@ func scopeOf(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1
 // owner's own scope, or of the shared one: at most limit of them (1 to
 // 100), newest first.
 func ReadConfigHistory(ctx context.Context, stateDir string, shared bool, limit int) (ConfigHistory, error) {
+	return Auto.ReadConfigHistory(ctx, stateDir, shared, limit)
+}
+
+// ReadConfigHistory uses t for both the scope lookup and history.
+func (t Transport) ReadConfigHistory(ctx context.Context, stateDir string, shared bool, limit int) (ConfigHistory, error) {
 	if limit < 1 || limit > 100 {
 		return ConfigHistory{}, errors.New("worker: between 1 and 100 revisions can be listed")
 	}
@@ -310,11 +332,7 @@ func ReadConfigHistory(ctx context.Context, stateDir string, shared bool, limit 
 	if shared {
 		out.Kind = "tenant"
 	}
-	err := askConfig(ctx, stateDir, func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) error {
-		sc, err := scopeOf(ctx, c, scope, out.Kind)
-		if err != nil {
-			return err
-		}
+	err := t.askConfig(ctx, stateDir, out.Kind, func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope, sc *workerv1.ConfigScope) error {
 		ctx, cancel := context.WithTimeout(ctx, configAskTimeout)
 		defer cancel()
 		res, err := c.ListConfigRevisions(ctx, &workerv1.ListConfigRevisionsRequest{Scope: scope, ScopeId: sc.GetScopeId(), Limit: uint32(limit)})
@@ -341,15 +359,16 @@ func ReadConfigHistory(ctx context.Context, stateDir string, shared bool, limit 
 // (ADR-017). It changes nothing on this PC: a running Worker receives the
 // new revision at its next look, as every other PC of the owner does.
 func RollbackConfig(ctx context.Context, stateDir string, targetSeq int64) (ConfigRollbackResult, error) {
+	return Auto.RollbackConfig(ctx, stateDir, targetSeq)
+}
+
+// RollbackConfig uses t for the lookup. The rollback is attempted once.
+func (t Transport) RollbackConfig(ctx context.Context, stateDir string, targetSeq int64) (ConfigRollbackResult, error) {
 	if targetSeq < 1 {
 		return ConfigRollbackResult{}, ErrNoSuchRevision
 	}
 	var out ConfigRollbackResult
-	err := askConfig(ctx, stateDir, func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope) error {
-		sc, err := scopeOf(ctx, c, scope, "user")
-		if err != nil {
-			return err
-		}
+	err := t.askConfig(ctx, stateDir, "user", func(ctx context.Context, c workerv1.WorkerConfigClient, scope *workerv1.Scope, sc *workerv1.ConfigScope) error {
 		head := sc.GetHead()
 		switch {
 		case head == nil:

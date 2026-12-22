@@ -1,0 +1,23 @@
+$ worker config history --state-dir state
+Revisions of the owner's own configuration, newest first:
+     2  2026-12-22T13:35:00Z  (this PC follows it)
+     1  2026-12-22T13:34:16Z
+exit=0
+$ ls -A sync/personal
+.aeos-dir
+fromA.txt
+fromB.txt
+exit=0
+$ ./worker config history --state-dir state --transport wss
+Revisions of the owner's own configuration, newest first:
+     2  2026-12-22T13:35:00Z  (this PC follows it)
+     1  2026-12-22T13:34:16Z
+exit=0
+$ ./worker config status --state-dir state
+Configuration, personal scope: revision 2 (2 files)
+exit=0
+$ ls -A sync/personal
+.aeos-dir
+fromA.txt
+fromB.txt
+exit=0

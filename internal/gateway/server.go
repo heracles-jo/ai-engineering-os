@@ -52,6 +52,8 @@ type Updater interface {
 // Options configures a Server.
 type Options struct {
 	Registry Registry
+	// EnableWSS accepts authenticated HTTP/1.1 upgrades on the TLS listener.
+	EnableWSS bool
 	// Config is the configuration store Workers follow (ADR-015). Nil
 	// when the Control Plane has none: the configuration calls then
 	// answer Unimplemented.
@@ -73,6 +75,8 @@ type Options struct {
 // Server implements WorkerGateway.
 type Server struct {
 	workerv1.UnimplementedWorkerGatewayServer
+	wss          context.Context
+	closeWSS     context.CancelFunc
 	registry     Registry
 	config       Config
 	log          *slog.Logger
@@ -85,6 +89,10 @@ type Server struct {
 	// configTimeout, in nanoseconds, replaces configCallTimeout. Zero
 	// means the default. Tests set it.
 	configTimeout atomic.Int64
+	// wssIdle and wssWriteByte, in nanoseconds, replace the idle time and
+	// the write-progress time of an upgraded (WSS) connection's HTTP/2.
+	// Zero means the default. Tests set them.
+	wssIdle, wssWriteByte atomic.Int64
 }
 
 // maxMessageBytes bounds one message of a Worker. Envelopes carry ids and
@@ -115,8 +123,12 @@ func New(o Options) (*Server, error) {
 	if o.GatewayPin == "" && o.NextGatewayPin != "" {
 		return nil, errors.New("gateway: a next pin needs a pin")
 	}
-	return &Server{registry: o.Registry, config: o.Config, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout,
-		minBeat: o.MinHeartbeatInterval, pin: o.GatewayPin, nextPin: o.NextGatewayPin}, nil
+	s := &Server{registry: o.Registry, config: o.Config, log: o.Logger, lease: o.Lease, helloTimeout: o.HelloTimeout,
+		minBeat: o.MinHeartbeatInterval, pin: o.GatewayPin, nextPin: o.NextGatewayPin}
+	if o.EnableWSS {
+		s.wss, s.closeWSS = context.WithCancel(context.Background())
+	}
+	return s, nil
 }
 
 // GRPCServer returns a gRPC server that serves s.
@@ -260,14 +272,22 @@ func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() tim
 // It has no read or write deadline of its own, because a Worker's stream
 // stays open; a stream ends when its lease does.
 func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool, api http.Handler) *http.Server {
+	rpc := s.GRPCServer()
+	timeout := func() time.Duration {
+		if d := time.Duration(s.configTimeout.Load()); d > 0 {
+			return d
+		}
+		return configCallTimeout
+	}
+	h := handler(rpc, api, timeout)
+	if s.wss != nil {
+		// Share the very same configServer, including its per-certificate
+		// call and publication limits. Enrollment is never tunneled.
+		h = s.withWSS(h, handler(rpc, nil, timeout))
+	}
 	return &http.Server{
-		Addr: addr,
-		Handler: handler(s.GRPCServer(), api, func() time.Duration {
-			if d := time.Duration(s.configTimeout.Load()); d > 0 {
-				return d
-			}
-			return configCallTimeout
-		}),
+		Addr:              addr,
+		Handler:           h,
 		TLSConfig:         id.TLSConfig(clientCAs),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,

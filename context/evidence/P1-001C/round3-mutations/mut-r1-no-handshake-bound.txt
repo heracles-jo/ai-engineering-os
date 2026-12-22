@@ -1,0 +1,21 @@
+# mutation r1-no-handshake-bound
+diff --git a/internal/workertransport/wss.go b/internal/workertransport/wss.go
+index 2d7f318..e95ad64 100644
+--- a/internal/workertransport/wss.go
++++ b/internal/workertransport/wss.go
+@@ -72,7 +72,7 @@ func (c *websocketTLS) ClientHandshake(ctx context.Context, authority string, ra
+                cfg.ServerName = host
+        }
+        conn := tls.Client(raw, cfg)
+-       hctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
++       hctx, cancel := context.WithCancel(ctx)
+        err := conn.HandshakeContext(hctx)
+        cancel()
+        if err != nil {
+# cmd: go test -count=1 -run '.' ./internal/workertransport
+--- FAIL: TestTheHandshakeHasItsOwnBound (30.00s)
+    wss_test.go:53: the handshake waited past its own bound for the caller's deadline
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/workertransport       30.583s
+FAIL
+exit 1
