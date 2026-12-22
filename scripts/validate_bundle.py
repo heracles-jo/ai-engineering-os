@@ -43,14 +43,24 @@ spec=json.loads((r/'api/openapi/openapi.yaml').read_text())
 for v in re.findall(r'#/components/schemas/(\w+)',json.dumps(spec)):
  assert v in spec['components']['schemas']
 assert len({v['operationId'] for path in spec['paths'].values() for v in path.values()}) == sum(len(v) for v in spec['paths'].values())
-# CI runs on the owner's self-hosted runners only (ADR-022). A job that names
-# a GitHub-hosted runner, or lets a failed step pass, changes what CI costs or
-# what it proves. This reads the workflows as text and catches the slip, not
-# every way around it: each line that says runs-on must be a one-line list that
-# begins with self-hosted and names a label, and the words continue-on-error
-# must not appear. It does not see a job that is switched off, a command whose
-# failure is swallowed, a step that was taken out or a reusable workflow
-# (ADR-022 decision 5).
+# CI runs on GitHub's standard hosted runners only (ADR-032). The repository is
+# public: a job on a machine of the owner would run the code of anybody's pull
+# request there, and a larger runner is billed. This reads the workflows as
+# text and catches the slip, not every way around it. Each line that says
+# runs-on must name one of the two runners below and nothing else. Each line
+# that says uses must name an action by a full commit id, with the release
+# that the id belongs to after it. The token gets one grant, to read the
+# contents, written once for the whole workflow. And five words must not
+# appear at all, in a comment either: the reason is beside each. It does not
+# see a job that is switched off, a command whose failure is swallowed, a step
+# that was taken out, a workflow that another repository holds, or whether the
+# commit id is the release the comment names (ADR-032 decision 6).
+RUNNERS=('ubuntu-24.04','macos-15')
+REFUSED=(('continue-on-error','lets a failed check pass'),
+ ('self-hosted','names a machine of the owner, where a pull request of anybody would run'),
+ ('pull_request_target','runs with the token of this repository for the pull request of a fork'),
+ ('workflow_run','runs with the token of this repository after a run that a fork started'),
+ ('secrets','reads a secret, or hands the secrets to another workflow'))
 workflows=sorted((r/'.github/workflows').glob('*.y*ml'))
 assert workflows, 'no CI workflow'
 for f in workflows:
@@ -59,7 +69,13 @@ for f in workflows:
  assert runs, f'{f.name}: no job'
  assert len(runs)==len(re.findall(r'runs-on',text)), f'{f.name}: runs-on outside a job line'
  for v in runs:
-  assert re.fullmatch(r' \[self-hosted(, [A-Za-z0-9_-]+)+\]',v), f'{f.name}: a job must name self-hosted runners by label, got runs-on:{v}'
- assert 'continue-on-error' not in text, f'{f.name}: continue-on-error lets a failed check pass'
+  assert v[:1]==' ' and v[1:] in RUNNERS, f'{f.name}: a job must name one of the standard hosted runners {", ".join(RUNNERS)}, got runs-on:{v}'
+ uses=re.findall(r'^[ \t]*(?:- )?uses:(.*)$',text,re.M)
+ assert len(uses)==len(re.findall(r'uses:',text)), f'{f.name}: uses: outside a step line'
+ for v in uses:
+  assert re.fullmatch(r' [A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+',v), f'{f.name}: an action must be pinned to a full commit id, with its release after it, got uses:{v}'
+ assert len(re.findall(r'permissions',text))==1 and '\npermissions:\n  contents: read\n\n' in text, f'{f.name}: the token must get contents: read and nothing else, said once for the whole workflow'
+ for word,why in REFUSED:
+  assert word not in text, f'{f.name}: {word} {why}'
 counts=', '.join(f'{n} {s}' for s in STATUSES if (n:=sum(c['status']==s for c in cases)))
 print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. This validator checks records and runs no product tests.')

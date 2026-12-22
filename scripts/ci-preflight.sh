@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # What the runner has to bring itself. mise.toml pins Go, Node and the
 # contract tools; git, make, a C compiler, python3, openssl and Docker come
-# from the machine the job runs on. On a GitHub-hosted runner that was the
-# image. On a self-hosted runner it is whatever its owner installed
-# (docs/runbooks/CI_RUNNERS.md), so this says what is there and stops the job
+# from the machine the job runs on. On a GitHub-hosted runner that is the
+# image, which GitHub replaces about once a week and which this repository
+# does not pin (docs/runbooks/CI_RUNNERS.md). On a developer's machine it is
+# whatever is installed there. So this says what is there and stops the job
 # with the reason when something is missing or too old. It checks that the
 # tools are there, the version of git, and that the Docker daemon answers: the
 # network and the published database port are found out by the job itself. It
@@ -11,7 +12,9 @@
 # tools, and nothing else of the environment.
 #
 #   scripts/ci-preflight.sh          tools of every job
-#   scripts/ci-preflight.sh docker   and a Docker daemon (integration tests)
+#   scripts/ci-preflight.sh docker   and a Docker daemon with the Compose plugin
+#                                    (every Linux job asks for both, though only
+#                                    make check and make test-compose use Compose)
 set -euo pipefail
 
 # The configuration store has git refuse a file mode git would tidy

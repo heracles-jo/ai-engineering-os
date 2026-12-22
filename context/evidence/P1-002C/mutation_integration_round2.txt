@@ -1,0 +1,7 @@
+# m6_root_only (rev-list를 root tree 하나로) + 통합 test
+$ AEOS_TEST_OWNER=p1-002c mise exec -- scripts/test-integration.sh -overlay m6_root_only.json -run TestRollbackChecksTheRawTreeAsTheDoorDoes
+exit 1
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:55698
+--- FAIL: TestRollbackChecksTheRawTreeAsTheDoorDoes (9.63s)
+    rollback_integration_test.go:465: the rollback to the tree: <nil> ([])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	10.566s

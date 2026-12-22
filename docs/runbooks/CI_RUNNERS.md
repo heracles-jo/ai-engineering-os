@@ -1,5 +1,7 @@
 # CI runner (self-hosted)
 
+> **2026-12-22: 이 문서의 runner 구성은 지난 것이다.** CI는 GitHub의 표준 hosted runner로 옮겨 갔다(OPS-007, PR #36, main `5ad04ab`). 이 문서를 그 구성으로 고쳐 쓰는 것은 PR #37이다. 그때까지 아래에서 지금도 맞는 것은 P1-006이 더한 요구다: `docker compose` plugin(`make compose-check`), `mise.toml`의 syft와 osv-scanner, `make supply-chain`이 run마다 받는 취약점 DB. 지금은 맞지 않는 것: Linux job 하나가 통합 test와 e2e test까지 돌린다는 것(job이 나뉘었다), NAS runner의 Compose plugin을 확인하지 못했다는 것(run 50949574324에서 v5.8.1이었고, 지금은 hosted image의 것을 쓴다), workflow가 `XDG_CACHE_HOME`을 정한다는 것(그 단계가 없어졌다).
+
 CI(`.github/workflows/ci.yml`)는 저장소 주인의 self-hosted runner 둘에서만 돈다([ADR-022](../adr/ADR-022.md), 사용자 지시 2026-12-21). GitHub-hosted runner는 쓰지 않고, 그리로 넘어가는 길도 없다. 이 문서는 runner가 무엇을 갖춰야 하는지, job이 runner에 무엇을 남기는지, 무엇을 조심해야 하는지를 적는다. runner를 만들고 고치는 것은 저장소 주인의 일이다: 이 저장소에는 runner의 구성 파일이 없다.
 
 ## runner 둘
