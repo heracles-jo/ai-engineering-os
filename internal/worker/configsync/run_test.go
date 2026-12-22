@@ -2611,3 +2611,97 @@ func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
 		})
 	}
 }
+
+// M3-C(a): a change a glance saw touched keeps its age when its file
+// still holds what the look found: only its times or its mode changed
+// (the mode is no part of a revision). It begins again when the file
+// holds something else, cannot be read, was there when it was gone, or
+// when what could not be looked at may be it.
+func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
+	t.Parallel()
+	e, c := d2(t)
+	e.write("personal/a.md", "a1\n")
+	if err := os.Remove(e.path("personal/b.md")); err != nil {
+		t.Fatal(err)
+	}
+	e.mustOnce()
+	s, scope := e.syncer, e.personal.ID
+	first := c.at
+	kept := func(p string) bool { return s.ages[scope][p].since.Equal(first) }
+	c.pass(time.Second)
+	touch := func(p string) { s.touched(map[string]bool{p: true}) }
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(e.path("personal/a.md"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(e.path("personal/a.md"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	touch("a.md")
+	touch("b.md")
+	if !kept("a.md") || !kept("b.md") {
+		t.Fatalf("times and mode alone: %+v", s.ages[scope])
+	}
+	if os.Geteuid() != 0 {
+		if err := os.Chmod(e.path("personal/a.md"), 0); err != nil {
+			t.Fatal(err)
+		}
+		touch("a.md")
+		if _, ok := s.ages[scope]["a.md"]; ok {
+			t.Fatal("a file that cannot be read kept its age")
+		}
+		if err := os.Chmod(e.path("personal/a.md"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.write("personal/b.md", "b0\n")
+	touch("b.md")
+	if _, ok := s.ages[scope]["b.md"]; ok {
+		t.Fatal("a removal kept its age though the file is there")
+	}
+	e.mustOnce()
+	e.write("personal/a.md", "a2\n")
+	touch("a.md")
+	if _, ok := s.ages[scope]["a.md"]; ok {
+		t.Fatal("a file that holds something else kept its age")
+	}
+	e.mustOnce()
+	touch(notPath + "more")
+	if len(s.ages[scope]) != 0 {
+		t.Fatalf("what could not be looked at: %+v", s.ages[scope])
+	}
+}
+
+// Under Run: a process that only sets the times of a file, or its mode,
+// again and again does not put its publication off.
+func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"times", "mode"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			r := e.run("", never, nil)
+			r.settle(t)
+			e.write("personal/notes.md", "v2\n")
+			i := 0
+			stop := activity(t, func() error {
+				i++
+				p := e.path("personal/notes.md")
+				if how == "times" {
+					at := time.Now().Add(time.Duration(i) * time.Hour)
+					return os.Chtimes(p, at, at)
+				}
+				return os.Chmod(p, os.FileMode(0o600+(i%2)*0o044))
+			})
+			defer stop()
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if n := stop(); n < 3 {
+				t.Fatalf("only %d steps of activity", n)
+			}
+			if got := r.sentFiles(t, 0); got["notes.md"] != "v2\n" {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}

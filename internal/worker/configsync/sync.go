@@ -20,6 +20,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -821,8 +822,11 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 
 // touched is told what a glance found changed in the directory of the
 // owner's own scope, by path (and keys that are no path, for what could
-// not be looked at). Those changes are found anew by the next look: their
-// age begins again there. What could not be looked at may be any of them.
+// not be looked at). A change at one of them keeps its age only when the
+// file still holds what the look found, read as a look reads it, and did
+// not change while it was read: its times or its mode alone changed.
+// Otherwise it is found anew by the next look: its age begins again
+// there. What could not be looked at may be any of them.
 func (s *Syncer) touched(paths map[string]bool) {
 	for scopeID, ages := range s.ages {
 		for p := range paths {
@@ -830,9 +834,46 @@ func (s *Syncer) touched(paths map[string]bool) {
 				delete(s.ages, scopeID)
 				break
 			}
-			delete(ages, p)
+			if a, ok := ages[p]; ok && !s.holds(p, a.digest) {
+				delete(ages, p)
+			}
 		}
 	}
+}
+
+// holds says whether the file at p of the owner's directory holds what a
+// look found there (its SHA-256 as measure takes it, "" for none), and
+// was the same file of the same size, mode and times before and after it
+// was read. What cannot be opened or read, a link, something that is no
+// ordinary file, or a file larger than one of a revision may be holds
+// nothing.
+func (s *Syncer) holds(p, digest string) bool {
+	top, err := openReal(nil, s.o.SyncDir)
+	if err != nil {
+		return false
+	}
+	defer top.Close()
+	root, err := openReal(top, kindDirs["user"])
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	before := stamp(root, p)
+	sum, _, err := tree{root: root}.measure(p)
+	return err == nil && sum != unsafe && sum == digest && before != "" && stamp(root, p) == before
+}
+
+// stamp is what the file system tells of the file at p without reading
+// it, "none" when there is none and "" when it cannot tell.
+func stamp(root *os.Root, p string) string {
+	info, err := root.Lstat(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "none"
+	case err != nil:
+		return ""
+	}
+	return fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info))
 }
 
 // applyFailed reports that head could not be applied to the directory of
