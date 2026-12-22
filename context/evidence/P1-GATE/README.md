@@ -176,7 +176,7 @@ Mac 1 전용 임시 환경에서 두 실행 파일을 빌드해 Mac 2로 복사�
 
 **PRD 22행과의 대조(판단하지 않았다: gate에서 사람이 정할 것).** "설정 변경 이벤트 30초 이내 온라인 Worker 수렴"에서 이벤트를 revision의 게시로 보면 잰 값은 5.4–16.0 s다(다른 Worker의 다음 조회까지: 길어야 18 s와 적용 시간). 사용자가 파일을 고친 때로 보면 잰 세 표본이 35.6·37.2·53.9 s로 모두 30 s를 넘었다(53.9 s는 거절 한 번이 낀 표본이다). 지금의 설계(같은 변경을 조회 두 번에 걸쳐 본 뒤 게시, 다른 쪽의 조회 대기)에서 편집 → 다른 PC의 파일은 조회 대기만으로 12–54 s다: 30 s 안에 드는 경우도 있지만 **보장할 수 없다**. 표본은 셋뿐이다.
 
-하지 않은 것: link를 거치는 작업 directory에서의 상대 경로(단위 test와 P1-003D의 증거에만 있다), `config resolve --theirs`, A 쪽의 충돌 중 diff, Control Plane의 상대 `--config-dir`, 실행 1이 덤으로 본 REST 409. 정리: 두 Worker 폐기, process·터널·Compose 환경·volume·두 Mac의 실행 directory를 지웠고 남긴 것이 없다고 실행한 쪽이 보고했다. [cleanup.txt](two_mac_run_2/cleanup.txt)에 출력이 있는 것은 Mac 2의 directory 삭제와 두 Mac의 process·listener·Compose 확인이고, Mac 1 임시 directory의 삭제는 보고뿐이다. 실행 기록 "확인하지 못한 것 · 관찰" 9에 출력 없이 보고로만 남은 것을 모았다.
+하지 않은 것: link를 거치는 작업 directory에서의 상대 경로(단위 test와 P1-003D의 증거에만 있다), `config resolve --theirs`, A 쪽의 충돌 중 diff, Control Plane의 상대 `--config-dir`, 실행 1이 덤으로 본 REST 409. 정리: 두 Worker 폐기, process·터널·Compose 환경·volume·두 Mac의 실행 directory를 지웠고 남긴 것이 없다고 실행한 쪽이 보고했다. [cleanup.txt](two_mac_run_2/cleanup.txt)에 출력이 있는 것은 Mac 2의 directory 삭제와 두 Mac의 process·listener·Compose 확인이고, Mac 1 임시 directory의 삭제는 보고뿐이다. 실행 기록 "확인하지 못한 것 · 관찰" 9에 출력 없이 보고로만 남은 것을 적었다(환경·정리의 것과, 단계 안의 확인 가운데 찾은 것: 빠짐없다고 하지는 않는다).
 
 ## 2차 리뷰 후속 변경
 
