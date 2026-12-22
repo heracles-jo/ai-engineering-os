@@ -265,10 +265,10 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 
 ### 배제한 후보와 근거
 
-- (a) WebSocket 닫기가 기다림에 걸린다: library v1.8.17의 `Close`는 close frame 쓰기 5초, 답 기다리기 5초, goroutine 기다리기 15초의 기한을 둔다. Worker의 `binaryConn.Close`는 `CloseNow`를 먼저 불러 기다리지 않는다. 새 시험 `TestAVanishedGatewayIsNoticedOnEitherTransport`(proxy가 연결을 조용히 끊거나 FIN만 보냄, close frame·GOAWAY 없음)로 쟀다: 다음 dial까지 silent 최대 0.227 s(grpc)·0.222 s(wss), FIN 최대 0.024 s(`-race -count=30`, load 약 21, `r3b-vanish-race-count30.txt`). `CloseNow` 대신 기다리는 `Close`로 바꾸면 wss/silent가 1.2 s가 되어 시험이 잡는다(`mut-v1-graceful-close.txt`, exit 1). `mut-v1-graceful-close-times.txt`는 시간만 보려고 그 앞에 돈 실행이다: 그때 시험의 한도는 `2*testInterval + 3s`(3.2 s)여서 1.2 s로도 통과했고 package가 ok로 끝났다. 그 측정을 보고 한도를 1초로 줄였으며(`b0833bc`), 줄인 한도로 다시 돌린 것이 `mut-v1-graceful-close.txt`다. 실패한 실행에서도 Worker는 닫힌 바로 그때 `Unavailable`을 적었다.
+- (a) WebSocket 닫기가 기다림에 걸린다: library v1.8.17의 `Close`는 close frame 쓰기 5초, 답 기다리기 5초, goroutine 기다리기 15초의 기한을 둔다. Worker의 `binaryConn.Close`는 `CloseNow`를 먼저 불러 기다리지 않는다. 새 시험 `TestAVanishedGatewayIsNoticedOnEitherTransport`(proxy가 연결을 조용히 끊거나 FIN만 보냄, close frame·GOAWAY 없음)로 쟀다: 다음 dial까지 silent 최대 0.227 s(grpc)·0.222 s(wss), FIN 최대 0.024 s(`-race -count=30`, load 약 21, `r3b-vanish-race-count30.txt`). `CloseNow` 대신 기다리는 `Close`로 바꾸면 wss/silent가 1.2 s가 되어 시험이 잡는다(`mut-v1-graceful-close.txt`, exit 1). `mut-v1-graceful-close-times.txt`는 시간만 보려고 그 앞에 돈 실행이다: 그때 시험의 한도는 `2*testInterval + 3s`(3.2 s)여서 1.2 s로도 통과했고 package가 ok로 끝났다. 그 측정을 보고 한도를 1초로 줄였으며(`b0833bc`), 줄인 한도로 다시 돌린 것이 `mut-v1-graceful-close.txt`다. 실패한 실행의 log에는 gateway를 닫은 시각이 없어, Worker가 닫힌 바로 그때 `Unavailable`을 적었는지는 그 log로 확인할 수 없다: 닫는 시각을 함께 적은 재현(`round3b-cause/repro-old-test-delay120.txt`)에서는 그랬다.
 - (b) gateway를 내리는 순서가 연결을 반쯤 열어 둔다: 위 silent 경우가 바로 TCP가 열린 채 쓰기는 성공하고 답이 없는 경우다. heartbeat의 침묵(두 간격)이 두 전송에서 끊는다. 침묵 timer를 없애면 silent 두 경우가 10초 안에 다시 dial하지 않아 시험이 잡는다(`mut-v2-no-silence-timer.txt`).
 - (c) 이번 round의 변경: 재현은 WSS handshake를 쓰지 않는 grpc에서도 같고, 원인은 Hello 답의 시점이다. `0d65f51` 사본에 같은 지연을 넣으면 P1-001D가 `fb4dde5`에서 고친 gateway panic(handler가 끝난 뒤 `holdWrites`)이 먼저 나서 비교할 수 없었다(`repro-0d65f51-delay120.txt`). 그 panic은 merge로 들어온 `liveController`가 막는 것이다.
-- (d) 지적한 약점("알아챘다"가 앞의 `Unavailable` 줄에 맞음)은 이번 실패에서는 원인이 아니었다(그 줄들이 닫은 뒤의 것이었다). 그러나 같은 꼴의 약점이므로 함께 고쳤다.
+- (d) 지적한 약점("알아챘다"가 앞의 `Unavailable` 줄에 맞음)은 재현한 경합에서는 원인이 아니었다(재현에서 그 줄들은 닫은 뒤의 것이었다. 원래 실패의 log에는 닫은 시각이 없어 그 순서를 직접 되짚을 수 없다). 그러나 같은 꼴의 약점이므로 함께 고쳤다.
 
 ### 고친 것
 
@@ -302,7 +302,7 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 | 그 밖의 `/tmp` 아래 `claude-<uid>`, `/var/folders` 아래의 임시 directory, `/private/tmp` | `<tmp>` | 0 |
 | 남은 home(`/Users` 또는 `/home` 아래의 계정 directory: mise·Go의 설치와 module cache, osv cache) | `$HOME` (그 아래는 그대로) | 100 |
 
-13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`, README도 포함해 directory 전체): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안에만 있다(가린 때 792곳, 3차 low의 출력을 더한 뒤 838곳), host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.
+13개 파일, 190곳. 상대 source 경로, 의존성 version, 줄 번호, 시각, exit code, test 이름과 출력은 바꾸지 않았다. 바꾸기 전의 파일은 이 branch의 앞선 commit(`9833e11`)에 그대로 남아 있다. 확인(`mask-check.txt`, README도 포함해 directory 전체): 위 경로 꼴의 grep 0건, 계정 이름은 공개된 Go module·저장소 이름 `heracles-jo` 안에만 있다(가린 때 792곳, 3차 low의 출력을 더한 `429b431`에서 838곳: `mask-check.txt`는 그때의 수다. 그 뒤에 더한 출력으로 수는 더 늘었고 모두 공개된 Go module 경로다), host 이름 0건. 이 뒤에 저장하는 출력도 같은 규칙으로 가린 뒤 저장한다.
 
 가린 script는 scratch에 두었다(그 정규식 자체가 위의 경로 꼴을 담아, 저장하면 확인 grep에 걸린다: 규칙은 위 표 그대로다). 이 README와 `mask-check.txt`는 규칙 자체를 적으므로 대상에서 뺀다. 그 뒤 저장한 3차 low의 출력(`r3c-*`, `round3c-mutations/`)도 같은 script로 가린 뒤 저장했다.
 
@@ -324,6 +324,7 @@ registry는 `OpenSession`이 끝나면 `connected`라고 하고, gateway는 그 
 
 - Codex N2: `vanish_test.go`가 이제 gateway가 본 전송(자르기 전 `[tr]`, 다시 붙은 뒤 `[tr tr]`), FIN이 실제로 나갔는지(`CloseWrite` 오류면 실패, FIN 수: fin이면 1 이상, silent면 0), 그리고 둘이 다르게 알아채짐(FIN은 한 interval 0.1 s 안, silent는 반 interval 0.05 s 뒤)을 본다. 한도의 근거: 측정은 FIN 0.011–0.027 s, silent 0.209–0.227 s(부하 약 12–21). FIN 한도 0.1 s는 측정의 네 배 가까이이고, 부하는 알아챔을 늦출 뿐이므로 silent의 아래 한도는 부하로 깨지지 않는다(silent는 침묵 타이머만 알아챌 수 있고 마지막 답은 자르기 전 한 interval 안에 왔으므로 최소 한 interval 뒤다). 변형(사본에서, `round3c-mutations/`): reviewer의 둘(n2a 모든 연결에 gRPC credentials → wss 경우가 "the gateway saw [grpc]"로 실패, n2b 모든 경우 silent → fin 경우가 "no FIN was sent"로 실패), n2c(FIN을 세되 보내지 않음 → 0.216 s로 "not within an interval" 실패), v1·v2 다시(모두 exit 1).
 - **그 뒤의 정정 (orchestrator, 같은 날):** FIN과 silent를 가르는 두 시간 한도(0.1 s 안, 0.05 s 뒤)를 **Worker가 스스로 적는 이유**의 확인으로 바꿨다. 0.1 s는 이 PC에서의 측정의 네 배일 뿐이라 느린 CI 장비에서 흔들릴 수 있다고 보았다. 지금의 단언: silent 뒤에는 Worker의 `disconnected; connecting again` 줄의 `error`가 `no answer to the last heartbeats`(침묵 timer, `client.go`의 `errStalled`)이고, FIN 뒤에는 그것이 아니다. 시간 한도는 1 s 하나만 남는다(`CloseNow`와 기다리는 close를 가른다). 위 문단의 "한 interval 안 / 반 interval 뒤"와 n2c의 실패 문구는 바꾸기 전의 것이다. 다시 본 것: 부하 아래 `-race -count=20` exit 0(`r3d-vanish-race-count20-loaded.txt`), FIN을 세되 보내지 않는 변형은 사본에서 exit 1("after a FIN the Worker says the silence ended the stream", `round3c-mutations/mut-n2c-fin-counted-not-sent-r3d.txt`). reviewer의 두 변형(n2a, n2b)이 걸리는 단언(전송, FIN 수)은 그대로다: 다시 돌리지는 않았다.
+- **그 확인에서 나온 것 (Codex, `b4e6832`):** 이유의 단언이 log 전체를 뒤져, 첫 stream 전에 침묵으로 끝난 시도가 있으면(느린 장비에서 생길 수 있다) FIN 경우가 그 줄 때문에 잘못 실패할 수 있었다(reviewer가 첫 시도를 300 ms 늦춰 재현). 자른 뒤에 쓰인 첫 `disconnected` 줄만 읽게 고쳤다. FIN이 두 interval 동안 읽히지 않으면 침묵으로 끝나는 것은 제품의 정한 동작이고(`client.go`의 `why`), 그때는 이 test가 실패한다: 남은 민감함으로 적어 둔다. 다시 본 것: 사본에서 경우마다 첫 시도를 300 ms 늦추면 고치기 전의 test는 FIN 경우 둘이 실패하고(3/3, `round3c-mutations/r3e-delayed-first-attempt-before.txt`) 고친 test는 통과한다(3/3, `…-after.txt`). 부하 아래 `-race -count=20` exit 0(`r3e-vanish-race-count20-loaded.txt`).
 
 | 명령 | 파일 | exit |
 |---|---|---|

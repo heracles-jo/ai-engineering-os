@@ -1,0 +1,2 @@
+# go test -race -count=20 -run TestAVanishedGatewayIsNoticedOnEitherTransport ./internal/worker/ (gateway race tests alongside); exit 0
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	15.968s

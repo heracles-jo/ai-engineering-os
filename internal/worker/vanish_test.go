@@ -168,6 +168,10 @@ func TestAVanishedGatewayIsNoticedOnEitherTransport(t *testing.T) {
 					t.Fatalf("the gateway saw %v before the cut, want [%s]", seen, tr)
 				}
 				before := proxy.accepts.Load()
+				// What the Worker logged before the cut is not about the cut:
+				// an attempt that ran out before the first stream leaves a
+				// "disconnected" line of its own.
+				mark := len(r.logs.String())
 				cutAt := time.Now()
 				proxy.cutAll(fin)
 				waitFor(t, "the next dial", func() bool { return proxy.accepts.Load() > before })
@@ -182,11 +186,19 @@ func TestAVanishedGatewayIsNoticedOnEitherTransport(t *testing.T) {
 				case !fin && fins != 0:
 					t.Fatalf("a silent cut sent %d FINs", fins)
 				}
-				// The first "disconnected" line carries the reason.
+				// The first "disconnected" line after the cut carries the
+				// reason; it is written whole before the next dial.
+				var reason string
 				waitFor(t, "the Worker's word on why the stream ended", func() bool {
-					return strings.Contains(r.logs.String(), `"msg":"disconnected; connecting again"`)
+					for _, line := range strings.Split(r.logs.String()[mark:], "\n") {
+						if strings.Contains(line, `"msg":"disconnected; connecting again"`) {
+							reason = line
+							return true
+						}
+					}
+					return false
 				})
-				silence := strings.Contains(r.logs.String(), `"error":"`+describe(errStalled)+`"`)
+				silence := strings.Contains(reason, `"error":"`+describe(errStalled)+`"`)
 				switch {
 				case fin && silence:
 					t.Fatalf("after a FIN the Worker says the silence ended the stream (%v after the cut): the FIN was not noticed. Log:\n%s", took, r.logs)

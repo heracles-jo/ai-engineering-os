@@ -41,7 +41,7 @@
 |---|---|---|
 | 게시 → 적용 보고 (서버 시각) | A(grpc) 게시 → B(wss) 12.558 s; B(wss) 게시 → A(grpc) 16.121 s | `createdAt` → `reportedAt` |
 | 파일 편집 → 상대 Mac 파일 | A → B 38.62 s(보정; 그대로 38.705 s), 그중 편집 → 게시 26.11 s. B → A 38.55 s(보정; 그대로 38.464 s), 그중 편집 → 게시 약 22.41 s | `20_measure_sync.txt` (0.05 s polling) |
-| WSS heartbeat RTT (B, 터널 경유) | 20쌍(네 번의 wss 실행) 모두 ACK: min 8.4 / median 13.0 / p95 24.1 / max 35.1 ms | probe 출력 |
+| WSS heartbeat RTT (B, 터널 경유) | 폐기 전의 heartbeat 20개(네 번의 wss 실행)는 모두 ACK, 폐기 뒤의 스물한 번째는 ACK 없이 거부(6단계). 값은 ACK를 받은 20쌍의 것: min 8.4 / median 13.0 / p95 24.1 / max 35.1 ms | probe 출력 |
 | gRPC heartbeat RTT (B, 터널 경유, 참고) | 3쌍: 108.4, 31.0, 45.6 ms | `30_B_auto_run_log.txt` |
 | auto fallback: 시작 → WSS 연결 | B 시작 13:37:15Z, gRPC 거절 후 1.08 s backoff, WSS `connected` 서버 13:37:17.117Z (약 2 s) | `43_…`, `41_…` |
 | gateway 재시작 → B(wss) 재연결 | `docker start` 요청부터 6.90 s, 서버 listening부터 4.93 s, healthy부터 3.15 s. B 단절 전체(서버 disconnected → connected) 32.45 s | `51_…`, `70_…` |

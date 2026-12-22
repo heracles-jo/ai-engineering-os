@@ -1,0 +1,20 @@
+# scratch copy: every third session (the first of each case) pauses 300 ms before it dials, so it ends by the silence before the first stream. The test as of b4e6832 (reason searched in the whole log). go test -count=1 -v -run TestAVanishedGatewayIsNoticedOnEitherTransport ./internal/worker/; exit 1 (three runs of three)
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/silent
+    vanish_test.go:175: grpc/silent: the next dial came 214.24375ms after the cut
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin
+    vanish_test.go:175: grpc/fin: the next dial came 10.252083ms after the cut
+    vanish_test.go:192: after a FIN the Worker says the silence ended the stream (10.252083ms after the cut): the FIN was not noticed. Log:
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent
+    vanish_test.go:175: wss/silent: the next dial came 211.7185ms after the cut
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin
+    vanish_test.go:175: wss/fin: the next dial came 11.571208ms after the cut
+    vanish_test.go:192: after a FIN the Worker says the silence ended the stream (11.571208ms after the cut): the FIN was not noticed. Log:
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (1.93s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/silent (0.64s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin (0.38s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent (0.56s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin (0.36s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.622s
+FAIL
