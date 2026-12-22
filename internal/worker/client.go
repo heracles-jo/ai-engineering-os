@@ -488,7 +488,10 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 	send := func(env *workerv1.WorkerEnvelope) error {
 		seq++
 		env.Scope, env.Seq = scope, seq
-		return stream.Send(env)
+		sent := sending(seq)
+		err := stream.Send(env)
+		sent(err)
+		return err
 	}
 	hello := &workerv1.Hello{
 		ProtocolVersion: workerproto.Version,
@@ -547,6 +550,11 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 	// A-N3). A request still out when the stream ends goes with it.
 	var csrSeq uint64
 	var csrKey string
+	// acked is the last of this Worker's messages the gateway answered.
+	// Only an answer to a message sent and not answered yet is a sign of
+	// life and of progress: an answer again, or to nothing sent, is not
+	// (the fourth review's B-L10).
+	var acked uint64
 	beat := time.NewTicker(s.interval)
 	defer beat.Stop()
 	for {
@@ -558,12 +566,17 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				return connected, why(r.err)
 			}
 			if a := r.msg.GetAck(); a != nil {
+				if !connected && a.GetSeq() != helloSeq {
+					// Only the answer to the Hello opens the stream.
+					s.log.Warn("the gateway answered something before the Hello; ignored")
+					continue
+				}
+				if a.GetSeq() <= acked || a.GetSeq() > seq {
+					s.log.Warn("the gateway answered something answered already or not sent; ignored")
+					continue
+				}
+				acked = a.GetSeq()
 				if !connected {
-					if a.GetSeq() != helloSeq {
-						// Only the answer to the Hello opens the stream.
-						s.log.Warn("the gateway answered something before the Hello; ignored")
-						continue
-					}
 					// The gateway answers Hello after it settled what a
 					// renewed certificate retires (ADR-031).
 					connected = true
@@ -609,7 +622,10 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 				}
 			}
 			if u := r.msg.GetUpdate(); u != nil && connected {
-				s.progressed = true
+				// An update kept already is no progress (B-L10).
+				if u.GetSeq() > s.state.ControlSeq {
+					s.progressed = true
+				}
 				renewed, err := s.keep(u)
 				if err != nil {
 					// Not acknowledged: it comes again on the next stream.
@@ -657,6 +673,11 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 		}
 	}
 }
+
+// sending runs before a stream sends its message number seq, and what it
+// returns runs once the send returned, with what it returned. Tests put
+// their own here, to see a send that blocks; nothing else writes it.
+var sending = func(seq uint64) func(error) { return func(error) {} }
 
 // stateError is how a stream ends when what it received could not be
 // recorded: errStateChanged as it is (Run reads worker.json again), and
