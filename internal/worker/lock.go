@@ -26,8 +26,8 @@ var commandLockWait = time.Minute
 // holds it while it reads, decides and writes (ADR-031): the running
 // Worker, trust-server and enroll. A running Worker reads worker.json,
 // its certificate and its key under it too, so that what it reads is
-// one enrollment. dir is a resolved state directory (resolveDir): the
-// lock and the files are then of the same directory.
+// one enrollment. The lock is of the directory the files filepath.Join
+// names in dir are in (dirlock.Dir).
 func lockState(ctx context.Context, dir string) (unlock func(), err error) {
 	unlock, err = dirlock.Lock(ctx, dir, lockFile)
 	switch {
@@ -39,12 +39,6 @@ func lockState(ctx context.Context, dir string) (unlock func(), err error) {
 		}
 		return nil, ErrStateBusy
 	case err != nil:
-		return nil, err
-	}
-	// Waiting may have outlasted the caller: what it would change now is
-	// for no one.
-	if err := ctx.Err(); err != nil {
-		unlock()
 		return nil, err
 	}
 	return unlock, nil

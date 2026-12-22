@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -24,12 +23,12 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
-// B-M5 of the third review: a state directory spelled with a symbolic link
-// followed by ".." is the directory the system finds, for the lock and for
-// worker.json alike. trust-server given a spelling that the system takes
-// to another directory does not write the Worker's worker.json without
-// the Worker's lock; given a spelling of the same directory it waits for
-// the Worker.
+// B-M5 of the third and fourth reviews: a state directory spelled with a
+// symbolic link followed by ".." is the directory filepath.Join cleans it
+// to, for the lock as for worker.json (dirlock.Dir), wherever the link
+// points. trust-server given such a spelling of the Worker's directory
+// waits for the Worker's lock and writes after it; where the link points
+// is not touched.
 func TestAStateDirectorySpelledAnotherWay(t *testing.T) {
 	operator := "sha256:" + strings.Repeat("c", 64)
 	for name, tt := range map[string]struct {
@@ -37,8 +36,8 @@ func TestAStateDirectorySpelledAnotherWay(t *testing.T) {
 		// state directory itself.
 		elsewhere bool
 	}{
-		"a spelling of another directory":  {elsewhere: true},
-		"a spelling of the same directory": {elsewhere: false},
+		"a link to another directory":    {elsewhere: true},
+		"a link into the same directory": {elsewhere: false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startPlane(t)
@@ -53,64 +52,22 @@ func TestAStateDirectorySpelledAnotherWay(t *testing.T) {
 			if err := os.Symlink(target, filepath.Join(dir, "alias")); err != nil {
 				t.Fatal(err)
 			}
-			// Not filepath.Join, which would clean it to dir.
+			// Not filepath.Join, which would clean it.
 			spelled := dir + string(filepath.Separator) + "alias" + string(filepath.Separator) + ".."
-			s := &session{log: slog.New(slog.DiscardHandler), stateDir: mustResolve(t, dir), state: loadedState(t, dir), now: time.Now}
+			s := &session{log: slog.New(slog.DiscardHandler), stateDir: dir, state: loadedState(t, dir), now: time.Now}
 			var trustErr error
 			done := meanwhile(t, 1, func() { _, trustErr = TrustServer(spelled, operator) })
 			if err := s.change(func(next *State) error { next.ControlSeq = 5; return nil }); err != nil {
 				t.Fatal(err)
 			}
 			<-done
-			got := loadedState(t, dir)
-			if tt.elsewhere {
-				if !errors.Is(trustErr, ErrNotEnrolled) || got.ServerPin == operator || got.ControlSeq != 5 {
-					t.Fatalf("trust-server by a spelling of another directory: %v; worker.json %+v", trustErr, got)
-				}
-				return
+			if got := loadedState(t, dir); trustErr != nil || got.ServerPin != operator || got.ControlSeq != 5 {
+				t.Fatalf("trust-server by %q: %v; worker.json %+v", spelled, trustErr, got)
 			}
-			if trustErr != nil || got.ServerPin != operator || got.ControlSeq != 5 {
-				t.Fatalf("trust-server by a spelling of the same directory: %v; worker.json %+v", trustErr, got)
+			if entries, err := os.ReadDir(target); err != nil || len(entries) != 0 {
+				t.Fatalf("where the link points: %v, %v", entries, err)
 			}
 		})
-	}
-}
-
-func mustResolve(t *testing.T, dir string) string {
-	t.Helper()
-	resolved, err := resolveDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return resolved
-}
-
-// resolveDir finds what does not exist yet below what does, relative
-// paths from the working directory, and a link followed by "..".
-func TestResolveDir(t *testing.T) {
-	base := mustResolve(t, t.TempDir())
-	other := filepath.Join(base, "other")
-	if err := os.MkdirAll(filepath.Join(other, "sub"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(other, "sub"), filepath.Join(base, "link")); err != nil {
-		t.Fatal(err)
-	}
-	sep := string(filepath.Separator)
-	for spelled, want := range map[string]string{
-		base + sep + "link" + sep + "..":                           other,
-		base + sep + "link" + sep + ".." + sep + "new" + sep:       filepath.Join(other, "new"),
-		base + sep + "link":                                        filepath.Join(other, "sub"),
-		base + sep + "new" + sep + "deeper":                        filepath.Join(base, "new", "deeper"),
-		base + sep + "link" + sep + "new" + sep + ".." + sep + "x": filepath.Join(other, "sub", "x"),
-	} {
-		if got := mustResolve(t, spelled); got != want {
-			t.Errorf("resolveDir(%q) = %q, want %q", spelled, got, want)
-		}
-	}
-	t.Chdir(base)
-	if got := mustResolve(t, "link"+sep+".."); got != other {
-		t.Errorf("a relative spelling: %q", got)
 	}
 }
 
@@ -209,15 +166,20 @@ func TestStoppedWhileItStartsAgainFromZero(t *testing.T) {
 
 // B-M10 of the third review: an enroll --replace that runs while a Worker
 // reads its enrollment does not make it read half of one and half of the
-// other. The Worker reads one, and then the other, and runs on.
+// other. The Worker reads one, and then the other, and opens a session
+// with the certificate of the other (the fourth review's B-L14).
 func TestReplacedWhileTheWorkerReads(t *testing.T) {
 	p := startPlane(t)
 	dir := p.enroll()
 	var fired atomic.Bool
 	replaced := make(chan State, 1)
+	// The first reading of worker.json after the Worker starts is that of
+	// its enrollment: the replacement starts there. It waits for the
+	// lock the Worker holds; one that does not wait is done well within
+	// the second given to it.
 	readStateFile = func(path string) ([]byte, error) {
 		raw, err := keyfile.Read(path)
-		if strings.Contains(string(debug.Stack()), "worker.enrolled(") && !fired.Swap(true) {
+		if !fired.Swap(true) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
@@ -229,23 +191,31 @@ func TestReplacedWhileTheWorkerReads(t *testing.T) {
 			}()
 			select {
 			case <-done:
-			case <-time.After(300 * time.Millisecond):
+			case <-time.After(time.Second):
 			}
 		}
 		return raw, err
 	}
 	t.Cleanup(func() { readStateFile = keyfile.Read })
 	r := start(t, dir, nil)
-	st := <-replaced
-	waitFor(t, "a stream with the enrollment that replaced the first", func() bool {
+	var st State
+	select {
+	case st = <-replaced:
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the replacement did not end; the Worker's log:\n%s", r.logs)
+	}
+	cert, err := loadCertificate(dir, st.KeyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a session with the certificate of the enrollment that replaced the first", func() bool {
 		select {
 		case err := <-r.done:
 			t.Fatalf("Run returned %v while an enrollment replaced the one it read; its log:\n%s", err, r.logs)
 		default:
 		}
-		return strings.Count(r.logs.String(), `"msg":"connected"`) >= 1 && loadedState(t, dir).KeyID == st.KeyID
+		return p.reg.openedWith(cert.Raw)
 	})
-	time.Sleep(3 * testInterval)
 	r.stillRunning()
 	r.stop()
 }
@@ -255,54 +225,26 @@ func TestReplacedWhileTheWorkerReads(t *testing.T) {
 // connect again at once without end. After a few streams in a row that
 // ended so before a heartbeat was answered, it waits, and says why.
 func TestAnnouncementsThatComeAndGo(t *testing.T) {
-	p, script := startUpdateScript(t, nil)
-	other := "sha256:" + strings.Repeat("d", 64)
-	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
-		if err := stream.Send(ctlAck(helloSeq)); err != nil {
-			return err
-		}
-		pins := &workerv1.GatewayPins{Current: p.pin}
-		if attempt%2 == 1 {
-			pins.Next = other
-		}
-		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 2, Payload: &workerv1.ControlEnvelope_GatewayPins{GatewayPins: pins}}); err != nil {
-			return err
-		}
-		return script.answer(stream, nil)
-	}
-	dir := p.enroll()
-	r := start(t, dir, func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = 400*time.Millisecond, 400*time.Millisecond })
-	time.Sleep(2 * time.Second)
-	r.stillRunning()
-	r.stop()
-	hellos, _, _ := script.snapshot()
-	// At once four times, then every 400ms (320ms at the least): twelve
-	// at the most in two seconds.
-	if len(hellos) > 12 || len(hellos) < 5 {
-		t.Fatalf("%d streams in two seconds", len(hellos))
-	}
-	if !strings.Contains(r.logs.String(), "keeps changing before the gateway answers a heartbeat") {
-		t.Fatalf("the wait was not said:\n%s", r.logs)
-	}
+	alternating(t, nil, 4)
 }
 
-// A stream on which the gateway answered a heartbeat made progress: the
-// count of quick reconnects starts again. Two streams that end at once,
-// then one that made progress, and again: the Worker never waits.
-func TestAnnouncementsAfterProgress(t *testing.T) {
+// alternating has a gateway announce a next certificate on every other
+// stream and withdraw it on the others, each after extra; Run waits a
+// minute after a stream that ends at once. With quick > 0 the Worker must
+// say it waits once quick streams were opened, and open no other: what is
+// seen is the event itself, not a count in a window of time (the fourth
+// review's B timing table). With quick == 0 it must open streams without
+// waiting, eight of them, and say no wait.
+func alternating(t *testing.T, extra func(attempt int, stream serverStream) error, quick int) {
+	t.Helper()
 	p, script := startUpdateScript(t, nil)
 	other := "sha256:" + strings.Repeat("d", 64)
 	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
 		if err := stream.Send(ctlAck(helloSeq)); err != nil {
 			return err
 		}
-		if attempt%3 == 0 {
-			msg, err := stream.Recv()
-			if err != nil {
-				return nil
-			}
-			script.record(msg)
-			if err := stream.Send(ctlAck(msg.GetSeq())); err != nil {
+		if extra != nil {
+			if err := extra(attempt, stream); err != nil {
 				return err
 			}
 		}
@@ -310,24 +252,45 @@ func TestAnnouncementsAfterProgress(t *testing.T) {
 		if attempt%2 == 1 {
 			pins.Next = other
 		}
-		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 2, Payload: &workerv1.ControlEnvelope_GatewayPins{GatewayPins: pins}}); err != nil {
+		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 9, Payload: &workerv1.ControlEnvelope_GatewayPins{GatewayPins: pins}}); err != nil {
 			return err
 		}
 		return script.answer(stream, nil)
 	}
 	dir := p.enroll()
-	r := start(t, dir, func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = time.Second, time.Second })
-	time.Sleep(2 * time.Second)
+	r := start(t, dir, func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = time.Minute, time.Minute })
+	const said = "keeps changing before the gateway answers a heartbeat"
+	if quick == 0 {
+		waitFor(t, "eight streams", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 8 })
+		r.stillRunning()
+		r.stop()
+		if strings.Contains(r.logs.String(), said) {
+			t.Fatalf("a wait was said though the streams made progress:\n%s", r.logs)
+		}
+		return
+	}
+	waitFor(t, "the wait to be said", func() bool { return strings.Contains(r.logs.String(), said) })
 	r.stillRunning()
 	r.stop()
-	hellos, _, _ := script.snapshot()
-	// No wait of a second between them.
-	if len(hellos) < 8 {
-		t.Fatalf("%d streams in two seconds: the Worker waited though every third made progress\n%s", len(hellos), r.logs)
+	if hellos, _, _ := script.snapshot(); len(hellos) != quick {
+		t.Fatalf("%d streams before the wait, want %d", len(hellos), quick)
 	}
-	if strings.Contains(r.logs.String(), "keeps changing before the gateway answers a heartbeat") {
-		t.Fatalf("a wait was said though every third stream made progress:\n%s", r.logs)
-	}
+}
+
+// A stream on which the gateway answered a heartbeat made progress: the
+// count of quick reconnects starts again. Two streams that end at once,
+// then one that made progress, and again: the Worker never waits.
+func TestAnnouncementsAfterProgress(t *testing.T) {
+	alternating(t, func(attempt int, stream serverStream) error {
+		if attempt%3 != 0 {
+			return nil
+		}
+		msg, err := stream.Recv()
+		if err != nil {
+			return err
+		}
+		return stream.Send(ctlAck(msg.GetSeq()))
+	}, 0)
 }
 
 // B-M8 of the third review: a key store that cannot decode what it holds
@@ -338,6 +301,8 @@ func TestAKeychainThatCannotDecodeTheKey(t *testing.T) {
 	for name, broken := range map[string]error{
 		"base64": fmt.Errorf("keychain: %w", base64.CorruptInputError(7)),
 		"hex":    fmt.Errorf("keychain: %w", hex.InvalidByteError('z')),
+		// Claude's L1 of the fourth review: hex of an odd length.
+		"hex of an odd length": fmt.Errorf("keychain: %w", hex.ErrLength),
 	} {
 		t.Run(name, func(t *testing.T) {
 			chain := useKeychain(t)

@@ -1,16 +1,19 @@
 package gateway
 
 import (
+	"context"
 	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
@@ -385,5 +388,78 @@ func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
 				t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
 			}
 		})
+	}
+}
+
+// B-M16 of the fourth review: a server that starts reads the certificate
+// in use and the one prepared at one moment. A rotation that runs while it
+// reads waits for it: the server does not present the old certificate
+// while telling Workers that none is prepared.
+func TestAServerReadsTheCertificatesOfOneMoment(t *testing.T) {
+	dir := caDir(t)
+	old, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := PrepareIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated := make(chan error, 1)
+	identitiesRead = func() {
+		identitiesRead = func() {}
+		go func() { _, _, err := RotateIdentity(dir, testNow); rotated <- err }()
+		// A rotation that does not wait ends well within this.
+		select {
+		case err := <-rotated:
+			t.Errorf("the rotation did not wait for the server's reading: %v", err)
+			rotated <- err
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	t.Cleanup(func() { identitiesRead = func() {} })
+	current, next, err := LoadIdentities(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
+		t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
+	}
+	if err := <-rotated; err != nil {
+		t.Fatal(err)
+	}
+	if current, next, err := LoadIdentities(dir, testNow); err != nil || current.Pin() != prepared.Pin() || next != nil {
+		t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
+	}
+}
+
+// Claude's L1 of the fourth review: prepare, rotate and a server that
+// starts each take the lock of the CA directory, and say so when another
+// holds it for longer than they wait. A preparation that does not wait
+// writes nothing.
+func TestTheCertificateCommandsTakeTheLock(t *testing.T) {
+	dir := caDir(t)
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	wait := identityLockWait
+	identityLockWait = 50 * time.Millisecond
+	t.Cleanup(func() { identityLockWait = wait })
+	if _, err := PrepareIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("prepare: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("prepare wrote without the lock: %v", err)
+	}
+	if _, _, err := RotateIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("rotate: %v", err)
+	}
+	if _, _, err := LoadIdentities(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("a server that starts: %v", err)
 	}
 }

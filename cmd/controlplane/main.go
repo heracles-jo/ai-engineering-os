@@ -24,6 +24,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
@@ -92,10 +93,13 @@ func newCACmd() *cobra.Command {
 			"private key is never printed and never stored anywhere else.",
 	}
 	cmd.PersistentFlags().StringVar(&dir, "ca-dir", os.Getenv(envCADir), "CA directory (default $"+envCADir+")")
+	// Every subcommand calls this first: the directory is decided here,
+	// once, by dirlock.Dir, as by every other command that takes one.
 	requireDir := func() error {
 		if dir == "" {
 			return fmt.Errorf("--ca-dir or %s is required", envCADir)
 		}
+		dir = dirlock.Dir(dir)
 		return nil
 	}
 	describe := func(cmd *cobra.Command, ca *enrollment.Authority) {
@@ -161,10 +165,13 @@ func newGatewayCmd() *cobra.Command {
 			"enrollment code. The private key is never printed.",
 	}
 	cmd.PersistentFlags().StringVar(&dir, "ca-dir", os.Getenv(envCADir), "CA directory (default $"+envCADir+")")
+	// Every subcommand calls this first: the directory is decided here,
+	// once, by dirlock.Dir, as by every other command that takes one.
 	requireDir := func() error {
 		if dir == "" {
 			return fmt.Errorf("--ca-dir or %s is required", envCADir)
 		}
+		dir = dirlock.Dir(dir)
 		return nil
 	}
 	describe := func(cmd *cobra.Command, id *gateway.Identity) {
@@ -322,6 +329,10 @@ func newServeCmd() *cobra.Command {
 		Short: "Serve the API (" + envAppDatabaseURL + " must be set)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// The CA directory is decided as every command decides one.
+			if o.caDir != "" {
+				o.caDir = dirlock.Dir(o.caDir)
+			}
 			return serve(cmd.Context(), o)
 		},
 	}
@@ -348,41 +359,36 @@ type serveOptions struct {
 }
 
 // gatewayIdentity returns the certificate the gateway presents: the
-// operator's if one is given, otherwise the one `gateway init` made.
-func (o serveOptions) gatewayIdentity(now time.Time) (*gateway.Identity, error) {
+// operator's if one is given, otherwise the one `gateway init` made. With
+// it come what the gateway tells Workers of its certificates (ADR-031):
+// its pin, and the pin of the certificate prepared in the CA directory to
+// replace it, read with it as of one moment, under the lock prepare and
+// rotate hold (the fourth review's B-M16). An operator's certificate has
+// no pin, and no next.
+func (o serveOptions) gatewayIdentity(now time.Time) (id *gateway.Identity, pin, next string, err error) {
 	switch {
 	case o.gatewayAddr == "":
 		if o.gatewayCert != "" || o.gatewayKey != "" {
-			return nil, errors.New("--gateway-tls-cert and --gateway-tls-key need --gateway-addr")
+			return nil, "", "", errors.New("--gateway-tls-cert and --gateway-tls-key need --gateway-addr")
 		}
-		return nil, nil
+		return nil, "", "", nil
 	case o.caDir == "":
-		return nil, fmt.Errorf("--gateway-addr needs the Worker CA: give --ca-dir or %s", envCADir)
+		return nil, "", "", fmt.Errorf("--gateway-addr needs the Worker CA: give --ca-dir or %s", envCADir)
 	case (o.gatewayCert == "") != (o.gatewayKey == ""):
-		return nil, errors.New("--gateway-tls-cert and --gateway-tls-key go together")
+		return nil, "", "", errors.New("--gateway-tls-cert and --gateway-tls-key go together")
 	case o.gatewayCert != "":
-		return gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, now)
+		id, err := gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, now)
+		return id, "", "", err
 	}
-	return gateway.LoadIdentity(o.caDir, now)
-}
-
-// gatewayPins are what the gateway tells Workers of its certificates
-// (ADR-031): the pin of id, and the pin of the certificate prepared in the
-// CA directory to replace it. An operator's certificate has no pin, and no
-// next.
-func (o serveOptions) gatewayPins(id *gateway.Identity, now time.Time) (pin, next string, err error) {
-	if id == nil || id.Pin() == "" {
-		return "", "", nil
+	id, prepared, err := gateway.LoadIdentities(o.caDir, now)
+	if err != nil {
+		return nil, "", "", err
 	}
 	pin = id.Pin()
-	prepared, err := gateway.LoadNextIdentity(o.caDir, now)
-	if err != nil {
-		return "", "", err
-	}
 	if prepared != nil && prepared.Pin() != pin {
 		next = prepared.Pin()
 	}
-	return pin, next, nil
+	return id, pin, next, nil
 }
 
 func newMigrateCmd() *cobra.Command {
@@ -491,11 +497,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	}
 	// The same holds for the gateway: one that is asked for and cannot
 	// start stops the server.
-	gatewayID, err := o.gatewayIdentity(time.Now())
-	if err != nil {
-		return err
-	}
-	gatewayPin, nextGatewayPin, err := o.gatewayPins(gatewayID, time.Now())
+	gatewayID, gatewayPin, nextGatewayPin, err := o.gatewayIdentity(time.Now())
 	if err != nil {
 		return err
 	}

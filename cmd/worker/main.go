@@ -17,6 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
@@ -63,10 +64,14 @@ func newRootCmd() *cobra.Command {
 	}
 	root.PersistentFlags().StringVar(&stateDir, "state-dir", defaultStateDir(),
 		"directory that holds this Worker's enrollment (default $"+envStateDir+" or the user's configuration directory)")
+	// Every command that uses the state directory calls this first: the
+	// directory is decided here, once, by dirlock.Dir, and everything the
+	// command does names its files from what it decided (ADR-031).
 	requireDir := func() error {
 		if stateDir == "" {
 			return fmt.Errorf("--state-dir or %s is required", envStateDir)
 		}
+		stateDir = dirlock.Dir(stateDir)
 		return nil
 	}
 	root.AddCommand(
@@ -137,6 +142,9 @@ func newRunCmd(stateDir *string, requireDir func() error) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireDir(); err != nil {
 				return err
+			}
+			if syncDir != "" {
+				syncDir = dirlock.Dir(syncDir)
 			}
 			return worker.Run(cmd.Context(), worker.RunOptions{
 				StateDir: *stateDir,
@@ -247,17 +255,7 @@ func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
 				}
 				return err
 			}
-			status, err := worker.ReadStatus(*stateDir)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Enrolled. The enrollment is in %s\n", *stateDir)
-			describe(cmd.OutOrStdout(), status, *stateDir)
-			fmt.Fprintln(cmd.OutOrStdout(), "Connect with: "+binary+" run")
-			if left != nil {
-				return left
-			}
-			return nil
+			return enrolled(cmd.OutOrStdout(), *stateDir, left)
 		},
 	}
 	cmd.Flags().StringVar(&o.Server, "server", "", "host:port of the Control Plane's Worker gateway")
@@ -267,6 +265,27 @@ func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
 		"where to keep the private key: os (the OS keychain), file (a file only its owner can read), or auto (os, else file)")
 	cmd.Flags().BoolVar(&o.Replace, "replace", false, "enroll again as a new Worker where an enrollment exists")
 	return cmd
+}
+
+// enrolled says what enroll did, and returns left, the keys of the
+// replaced enrollment that could not be removed, when there are any: the
+// command fails with them even when what was enrolled cannot be read back,
+// for they are said nowhere else (the fourth review's B-L13).
+func enrolled(out io.Writer, stateDir string, left *worker.KeysLeftError) error {
+	status, err := worker.ReadStatus(stateDir)
+	if err != nil {
+		if left != nil {
+			return errors.Join(err, left)
+		}
+		return err
+	}
+	fmt.Fprintf(out, "Enrolled. The enrollment is in %s\n", stateDir)
+	describe(out, status, stateDir)
+	fmt.Fprintln(out, "Connect with: "+binary+" run")
+	if left != nil {
+		return left
+	}
+	return nil
 }
 
 // readCode returns the enrollment code from the environment or from the

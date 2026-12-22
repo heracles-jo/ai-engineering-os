@@ -68,9 +68,9 @@ var (
 	ErrIncompatible = errors.New("worker: this build cannot talk to the Control Plane")
 )
 
-// enrolled reads what enrolling left in the resolved state directory
-// stateDir: where the Control Plane is, the Worker's certificate, and the
-// TLS configuration that presents the certificate and holds the server to
+// enrolled reads what enrolling left in the state directory stateDir:
+// where the Control Plane is, the Worker's certificate, and the TLS
+// configuration that presents the certificate and holds the server to
 // what the Worker trusts. It reads them under the lock of the directory,
 // so that they are one enrollment: an enroll --replace that runs meanwhile
 // waits, and is read whole by the next reading (the third review's
@@ -159,10 +159,9 @@ func Run(ctx context.Context, o RunOptions) error {
 	if o.Version == "" || !workerproto.ValidLabel(o.Version) {
 		o.Version = "unknown"
 	}
-	dir, err := resolveDir(o.StateDir)
-	if err != nil {
-		return err
-	}
+	// The directory as the command gave it (dirlock.Dir): the lock and
+	// every file are named from it.
+	dir := o.StateDir
 	// What enrolling left must be usable before anything else happens.
 	if _, _, _, err := enrolled(ctx, dir, o.Now); err != nil {
 		if ctx.Err() != nil {

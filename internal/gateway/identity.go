@@ -103,7 +103,7 @@ func InitIdentity(dir string, now time.Time) (*Identity, error) {
 // hand. The old certificate need not be valid any more. prepared says
 // which it was.
 func RotateIdentity(dir string, now time.Time) (id *Identity, prepared bool, err error) {
-	dir, unlock, err := lockIdentities(dir)
+	unlock, err := lockIdentities(dir)
 	if err != nil {
 		return nil, false, err
 	}
@@ -163,27 +163,49 @@ var identityLockWait = time.Minute
 // longer than identityLockWait.
 var ErrIdentityBusy = errors.New("gateway: another gateway prepare or rotate is changing the directory; try again when it is done")
 
-// lockIdentities takes the lock of the CA directory dir for a prepare or a
-// rotate, so that they change the certificates one at a time (the third
-// review's B-L5, A-N9): what a rotation read is what it puts in place and
-// removes. dir is resolved as the system finds it, so that two spellings
-// of one directory are one lock; the resolved directory is returned.
-func lockIdentities(dir string) (string, func(), error) {
-	resolved, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return "", nil, err
-	}
+// lockIdentities takes the lock of the CA directory dir for a prepare, a
+// rotate or a server that starts, so that the certificates are changed one
+// at a time (the third review's B-L5, A-N9): what a rotation read is what
+// it puts in place and removes, and what a server reads is of one moment
+// (the fourth review's B-M16). The lock is of the directory the files
+// filepath.Join names in dir are in (dirlock.Dir), as the files are.
+func lockIdentities(dir string) (func(), error) {
 	ctx, cancel := context.WithTimeout(context.Background(), identityLockWait)
 	defer cancel()
-	unlock, err := dirlock.Lock(ctx, resolved, "gateway.lock")
+	unlock, err := dirlock.Lock(ctx, dir, "gateway.lock")
 	if errors.Is(err, dirlock.ErrBusy) {
-		return "", nil, ErrIdentityBusy
+		return nil, ErrIdentityBusy
 	}
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	return resolved, unlock, nil
+	return unlock, nil
 }
+
+// LoadIdentities reads the certificate the gateway made for itself and the
+// one prepared to replace it, as LoadIdentity and LoadNextIdentity do, at
+// one moment: under the lock prepare and rotate hold, so that a rotation
+// that runs meanwhile is not read half (the fourth review's B-M16). next is
+// nil when none is prepared.
+func LoadIdentities(dir string, now time.Time) (current, next *Identity, err error) {
+	unlock, err := lockIdentities(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer unlock()
+	if current, err = LoadIdentity(dir, now); err != nil {
+		return nil, nil, err
+	}
+	identitiesRead()
+	if next, err = LoadNextIdentity(dir, now); err != nil {
+		return nil, nil, err
+	}
+	return current, next, nil
+}
+
+// identitiesRead runs when LoadIdentities has read the certificate in use,
+// as rotationRead does.
+var identitiesRead = func() {}
 
 // rotationRead runs when RotateIdentity has read the prepared certificate.
 // Tests put their own here, to have something happen at that moment;
@@ -203,7 +225,7 @@ var ErrNextExists = errors.New("gateway: a certificate is prepared already; rota
 // RotateIdentity puts it in its place. A server started meanwhile tells
 // its pin to every Worker that pins the gateway (ADR-031).
 func PrepareIdentity(dir string, now time.Time) (*Identity, error) {
-	dir, unlock, err := lockIdentities(dir)
+	unlock, err := lockIdentities(dir)
 	if err != nil {
 		return nil, err
 	}
