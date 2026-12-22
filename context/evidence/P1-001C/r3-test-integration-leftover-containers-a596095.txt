@@ -1,0 +1,3 @@
+# 2026-12-22T11:48:03Z cmd: docker ps -a --filter label=aeos.owner=p1-001c-3 -q | wc -l
+       0
+exit 0

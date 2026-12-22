@@ -1,0 +1,32 @@
+# HEAD a596095 2026-12-22T11:49:59Z; uptime: 20:49  up 164 days,  3:17, 15 users, load averages: 11.42 12.78 13.92
+# cmd: AEOS_TEST_OWNER=p1-001c-3 GOFLAGS='-count=1' scripts/test-integration.sh -count=8 -run '^TestWorkerConnectsThroughTheGateway$' ./internal/controlplane
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:64801
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  33.778s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       0.795s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.666s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.664s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.473s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        0.511s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.692s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.499s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       0.477s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    0.688s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        0.703s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gatesmoke     0.616s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       0.691s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       0.539s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      0.607s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       0.475s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     0.571s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        0.956s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.470s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.535s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        0.685s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     0.551s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.289s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/workertransport       0.408s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.431s [no tests to run]
+exit 0

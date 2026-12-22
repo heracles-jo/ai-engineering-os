@@ -1,0 +1,21 @@
+# mutation r2a-idle-one-minute
+diff --git a/internal/gateway/wss.go b/internal/gateway/wss.go
+index 7683ea8..eb9f92f 100644
+--- a/internal/gateway/wss.go
++++ b/internal/gateway/wss.go
+@@ -15,7 +15,7 @@ import (
+
+ // wssIdleTimeout ends an upgraded connection with no stream (ADR-033
+ // decision 9).
+-const wssIdleTimeout = 2 * time.Minute
++const wssIdleTimeout = 1 * time.Minute
+
+ // CloseWSS stops upgraded connections, which http.Server.Close no longer
+ // owns. Call after closing the listener and before Drain.
+# cmd: go test -count=1 -run '^TestWSS' ./internal/gateway
+--- FAIL: TestWSSTimeoutsByDefault (0.01s)
+    wss_limits_test.go:230: idle 1m0s, write progress 800ms with a lease of 400ms; want 2m and two leases
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       1.373s
+FAIL
+exit 1

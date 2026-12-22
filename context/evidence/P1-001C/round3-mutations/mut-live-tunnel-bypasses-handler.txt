@@ -1,0 +1,24 @@
+# mutation live-tunnel-bypasses-handler
+diff --git a/internal/gateway/server.go b/internal/gateway/server.go
+index 0963459..f979e7f 100644
+--- a/internal/gateway/server.go
++++ b/internal/gateway/server.go
+@@ -283,7 +283,7 @@ func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool,
+        if s.wss != nil {
+                // Share the very same configServer, including its per-certificate
+                // call and publication limits. Enrollment is never tunneled.
+-               h = s.withWSS(h, handler(rpc, nil, timeout))
++               h = s.withWSS(h, rpc)
+        }
+        return &http.Server{
+                Addr:              addr,
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestAWorkerThatTakesNothingLosesItsStream (4.67s)
+    --- FAIL: TestAWorkerThatTakesNothingLosesItsStream/wss (3.85s)
+        updates_test.go:398: the session of a Worker that takes nothing is still open
+--- FAIL: TestWSSDoesNotCarryEnrollment (0.01s)
+    wss_limits_test.go:420: through WSS: status 415, asked 1
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       15.057s
+FAIL
+exit 1

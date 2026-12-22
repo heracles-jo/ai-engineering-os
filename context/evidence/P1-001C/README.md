@@ -144,7 +144,7 @@ reviewer의 자리(ADR-027): `482f7c3`(Codex CLI의 구현)의 첫 reviewer는 �
 | Claude L-4 | 닫음(제품 변경) | `workertransport` WSS credentials가 TLS handshake를 직접 하고 그 오류를 그대로 돌려준다. `TestPinMismatchIsSaidOnEitherTransport`(두 전송 모두 log에 `fingerprint mismatch`, registry 확인 0). 이전 code에서는 wss 하위 시험이 실패(`pin-mismatch-before-ee4c5f9.txt`). HTTP·WebSocket 단계의 오류는 여전히 고정 문장(ADR-033 결정 4, 한계 1). 보안 동작(연결 거부)은 같다 |
 | Claude L-5 · Codex L1·L2 | 닫음 | `api/CONTRACTS.md`, `docs/security/THREAT_MODEL.md` |
 | Claude L-6 | 손대지 않음 | context 파일은 orchestrator의 몫(지시) |
-| Codex M2 | 닫음 | `TestWSSMessageLimitFromTheWorker`·`…FromTheGateway`(1 MiB는 지나고 넘으면 1009), `TestWSSIdleConnectionEnds`(idle 만료), `TestWSSStalledConnectionEnds`(쓰기 진전 만료, session 정리), 각 시험 뒤 `Drain`과 goroutine 수 확인. 시간 값은 시험에서만 바꾸는 atomic(`wssIdle`, `wssWriteByte`)으로 줄였고 기다림은 모두 기한을 두고 사건을 기다린다. 기존 protobuf 64 KiB·stream deadline 시험은 그대로 |
+| Codex M2 | 닫음 | `TestWSSMessageLimitFromTheWorker`·`…FromTheGateway`(1 MiB는 지나고 넘으면 1009), `TestWSSIdleConnectionEnds`(idle 만료), `TestWSSStalledConnectionEnds`(쓰기 진전 만료, session 정리), `…FromTheWorker`·idle·쓰기 진전 시험 뒤 `Drain`과 goroutine 수 확인(`…FromTheGateway`는 시험의 endpoint를 써서 2차에는 정리를 보지 않았다: 3차에서 두 끝의 goroutine 수를 더했다). 시간 값은 시험에서만 바꾸는 atomic(`wssIdle`, `wssWriteByte`)으로 줄였고 기다림은 모두 기한을 두고 사건을 기다린다. 기존 protobuf 64 KiB·stream deadline 시험은 그대로 |
 | Codex M3 | 닫음 | `TestUpdatesReplayOverTheStream`(grpc→wss, wss→grpc): 옛 ACK가 Aborted인 뒤 미수신 update가 남고, 옛 session의 갱신 CSR이 Aborted인 뒤 `worker_control_updates`·`control_seq`·`worker_certificates`가 그대로. 첫 실행 `test-integration-updates-replay-4498420.txt` |
 | Codex L3 | 닫음 | 2026-12-22 Go module proxy와 GitHub release 목록: v1.8.17(2026-12-18)이 최신, prerelease 아님 → pin 유지(`dependency-release-check.txt`, ADR-033) |
 | Codex L4 | 닫음 | licence 줄(`licence-row.txt`), 저장하지 않은 실행은 "관찰"로 낮춤, Windows 명령을 파일 그대로, `TestWSSChecksServer`의 설명을 단언한 것으로 좁힘(위 1차 기록을 고침) |
@@ -203,3 +203,53 @@ keyring 경쟁: P1-001D 6차의 시험 순서 변경 뒤 `-count=20`에서 재�
 - 2차 독립 리뷰, CI, 소유자 승인은 아직 없다.
 
 증거 `.txt`는 `git diff --check`를 지나도록 tab을 공백으로 펴고 줄 끝 공백을 지웠다(내용은 같다). 시간 값과 commit은 각 파일의 첫 줄에 있다.
+
+## 3차 (2차 독립 리뷰 뒤, P1-001D 7·8차의 merge)
+
+2차 독립 리뷰(받은 그대로): 새 문맥의 Claude reviewer(`claude-opus-5-5`) PASS(low 2: N-1, N-2), Codex CLI PASS(low 4: R1–R4), 둘 다 `0d65f51`. 아래는 Claude Code의 자체 검증이며 3차 독립 리뷰가 아니다.
+
+### commit (모두 Claude Code)
+
+| commit | 내용 |
+|---|---|
+| `1f0691c` | `origin/agent/P1-001D-2`(`581b048`) merge. 충돌은 `context/PROJECT_STATUS.md` 하나(같은 자리의 두 기록 줄, 둘 다 남김). `internal/gateway/server.go`는 충돌 없이 합쳐졌다: WSS 터널의 안쪽 handler도 `handler(rpc, nil, timeout)`이라 `fb4dde5`의 `liveController`·`holdWrites`·설정 호출 기한이 WSS로 온 gRPC 요청에도 걸리고, `wss.go`에는 따로 쓰는 `ResponseController`가 없다. 그래서 WSS 쪽은 고치지 않았다 |
+| `e31211b` | `updatesReplay`의 전송 교차 replay 읽기를 P1-001D M17의 꼴(`awaitUpdates`: 기한까지 기다린 뒤 조용한 구간)로 |
+| `5e22b9d` | WSS TLS handshake의 10초 상한을 child context로 되살림(Codex R1, 제품), `TestTheHandshakeHasItsOwnBound` |
+| `d727427` | `tunnelServer()`와 `TestWSSTimeoutsByDefault`(Codex R2), `TestWSSMessageLimitFromTheGateway`의 정리 확인(Codex R3). 동작 변화 없음 |
+| `a596095` | ADR-033(결정 4·9, 검증, 리뷰 표, 승인받는 것 3), THREAT_MODEL 87행(Claude N-1, Codex R1·R3·R4) |
+| 이 commit | 이 기록과 증거 |
+
+Claude N-2와 Codex R4의 HANDOFF 두 문장은 orchestrator가 고친다(지시).
+
+### 변형 (`round3-mutations/`)
+
+| 변형 | 빼낸 방어 | 결과 |
+|---|---|---|
+| r1 | handshake의 child context(= `3596501`의 상태) | `TestTheHandshakeHasItsOwnBound` 실패(30초에 "waited past its own bound") |
+| r2a / r2b | idle 2분 → 1분 / 쓰기 진전 lease 둘 → 하나 | `TestWSSTimeoutsByDefault` 실패 |
+| r3 | Worker 쪽 `binaryConn.Close`가 아무것도 닫지 않음 | `TestWSSMessageLimitFromTheGateway` 실패. 단 새 goroutine 단언보다 앞의 "endpoint가 끝나지 않았다"에서 잡혔다: 새 단언만으로 잡는 변형은 보이지 못했다 |
+| live | HTTPServer가 터널 안쪽에 `handler` 대신 grpc server를 바로 줌(`liveController`·기한을 건너뜀) | `TestAWorkerThatTakesNothingLosesItsStream/wss`, `TestWSSDoesNotCarryEnrollment` 실패 |
+
+### 명령과 결과 (`a596095`, 깨끗한 tree, macOS arm64, load 약 11–14)
+
+| 명령 | 종료값 | 파일 |
+|---|---|---|
+| `make check` | 0 | `r3-make-check-a596095.txt` |
+| `make contract-breaking` | 0 | `r3-contract-breaking-a596095.txt` |
+| `go test -race -count=1 ./internal/gateway/... ./internal/worker/... ./internal/workertransport/... ./cmd/... ./internal/enrollment/...` | 0, DATA RACE 0건 | `r3-go-test-race-a596095.txt` |
+| `AEOS_TEST_OWNER=p1-001c-3 make test-integration` | **2** | `r3-test-integration-a596095.txt` — 실패 하나: `TestWorkerConnectsThroughTheGateway/wss`(아래). 나머지 package 모두 ok(gatesmoke, gateway, worker, configrepo 포함) |
+| `docker ps -a --filter label=aeos.owner=p1-001c-3` (통합 시험 뒤) | 0, container 0개 | `r3-test-integration-leftover-containers-a596095.txt` |
+| 같은 시험 다시: `scripts/test-integration.sh -count=8 -run '^TestWorkerConnectsThroughTheGateway$'` | 0 (grpc·wss 각 8회) | `r3-connects-repeat-a596095.txt` |
+| `scripts/test-integration.sh -count=25 -run '^TestWorkerConnectsThroughTheGateway$/^wss$'` | 0 (25회) | `r3-connects-wss-repeat-a596095.txt` |
+| `make docs-check` | `r3-docs-check.txt`의 끝 줄 | `r3-docs-check.txt` |
+| `git diff --check origin/agent/P1-001D-2...HEAD` | `r3-diff-check.txt`의 끝 줄 | `r3-diff-check.txt` |
+
+**`TestWorkerConnectsThroughTheGateway/wss`의 한 번 실패 (원인 미확정).** "the gateway goes away and comes back" 단계에서 다시 띄운 gateway에 10초 안에 다시 붙지 않았다. 그 Worker의 log(다시 시작한 뒤의 것)는 `Unavailable` 두 줄, `connected` 한 줄이고, gateway를 닫은 뒤 10초 동안 아무 줄도 없다. heartbeat가 250ms이고 답 없는 heartbeat 둘이면 끊으므로, 부하(load 약 12)만으로는 설명되지 않는다. 시간 문제라고 판정하지 않는다. 같은 시험을 33회(두 전송 8회, wss 25회) 다시 돌려 모두 통과했다. 이 시험의 "Worker가 알아챘다" 기다림은 log에 `connecting again`이 있는지만 보는데, 다시 시작할 때의 `Unavailable` 줄이 이미 그 문장을 담고 있어 실제로 알아챘는지를 기다리지 않는다(시험의 약점, 2차까지 통과). 이 시험과 그 code(`gateway_integration_test.go`)는 이번에 바뀌지 않았고, 이번 제품 변경(handshake 10초 상한, merge가 가져온 `liveController`)과의 관계는 확인하지 못했다. 2차(`fe4cde0`)와 1차의 전체 통합 실행에서는 통과했다.
+
+### 남은 위험과 확인하지 못한 것
+
+- 위 간헐 실패의 원인.
+- r3의 새 goroutine 단언만으로 잡히는 변형은 보이지 못했다.
+- 1·2차의 미검증(실제 두 PC, NAT, 실제 중간 장비, Windows 실행)은 그대로.
+- 3차 독립 리뷰, CI, 소유자 승인은 아직이다.
+
