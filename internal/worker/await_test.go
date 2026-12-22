@@ -30,12 +30,13 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 			waitFor(t, "the laptop to apply the first revision", holds(laptop, "personal/notes.md", "v1\n"))
 			waitFor(t, "the desktop to apply the first revision", holds(desktop, "personal/notes.md", "v1\n"))
 
-			// The limit is far above what it takes (about five seconds)
-			// and far below the interval: a slow machine does not fail
-			// this, a Worker that waits for its interval does.
+			// The limit is the requirement itself (PRD line 22: thirty
+			// seconds from the save to the other PC). It is far above what
+			// it takes here (about five seconds), so a slow machine does
+			// not fail this; a Worker that waits for its interval does.
 			within := func(what string, ok func() bool) {
 				t.Helper()
-				deadline := time.Now().Add(time.Minute)
+				deadline := time.Now().Add(30 * time.Second)
 				for !ok() {
 					if time.Now().After(deadline) {
 						t.Fatalf("timed out waiting for %s", what)
