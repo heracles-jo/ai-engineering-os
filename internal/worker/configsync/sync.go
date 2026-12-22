@@ -245,11 +245,17 @@ type Syncer struct {
 	// glanced, when set, is told of every glance and may change what
 	// it found. Tests set it.
 	glanced func(*glimpse)
-	// wrote is, by the name of a scope's directory, whether the last
-	// look changed what is in it (applied, placed or undid files);
-	// undone, whether what it wrote there was undone or failed half way.
+	// wrote is, by the name of a scope's directory, the paths the last
+	// look changed there (applied, placed or undid files); undone,
+	// whether an application there failed (and was undone) or files it
+	// placed could not all be written.
 	// Run tells by them which changes after a look are its own.
-	wrote, undone map[string]bool
+	wrote  map[string]map[string]bool
+	undone map[string]bool
+	// stalled is, by scope, the head an application failed on (not a
+	// refusal: the disk, git, the record) and when a look tries it again
+	// (ADR-034): looks for other reasons before then do not.
+	stalled map[string]stalledHead
 	// following, when set, is called by Once when it holds the state
 	// directory and has the heads, before it looks at a directory. Run
 	// sets it.
@@ -318,7 +324,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
 		since: map[string]time.Time{}, confirmAge: defaultTiming.quiet, candidate: map[string]map[string]bool{},
-		failed: map[string]failedProposal{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -350,7 +356,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
 	s.unconfirmed, s.ripe = false, time.Time{}
-	s.wrote, s.undone = map[string]bool{}, map[string]bool{}
+	s.wrote, s.undone = map[string]map[string]bool{}, map[string]bool{}
 	// One process at a time: two that follow with the same record would
 	// each undo and overwrite what the other is doing.
 	unlock, err := lockDir(filepath.Join(s.o.StateDir, ledgerDir))
@@ -442,13 +448,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// What this look wrote into the directory, and whether an
 	// application, or files it placed, failed: what it wrote then was
 	// undone or is half of it.
-	wrote, failed := false, false
+	wrote, failed := map[string]bool{}, false
 	defer func() {
-		if wrote {
-			s.wrote[name] = true
-			if failed || err != nil {
-				s.undone[name] = true
-			}
+		if len(wrote) > 0 {
+			s.wrote[name] = wrote
+			s.undone[name] = failed
 		}
 	}()
 	dir := filepath.Join(s.o.StateDir, ledgerDir, sc.ID)
@@ -468,7 +472,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault, wrote: &wrote}
+	t := tree{root: root, fault: s.fault, wrote: wrote}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if err := r.ensure(ctx); err != nil {
 		return err
@@ -545,7 +549,14 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if head := sc.Head; !current && head != nil {
+	if st, ok := s.stalled[sc.ID]; ok && (sc.Head == nil || st.head != sc.Head.ID || !s.now().Before(st.until)) {
+		delete(s.stalled, sc.ID)
+	}
+	if st, waits := s.stalled[sc.ID]; waits && !current {
+		// The application of this head failed a moment ago: it is tried
+		// again at the interval, not at every look.
+		report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
 		case err == nil:
@@ -555,6 +566,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		default:
 			failed = true
 			s.fail(&report, sc.ID, *head, err)
+			if ruleOf(err) == "" {
+				s.stalled[sc.ID] = stalledHead{head: head.ID, until: s.now().Add(s.retryAfter)}
+			}
 		}
 	}
 
@@ -710,6 +724,13 @@ func (s *Syncer) touched(paths map[string]bool) {
 			}
 		}
 	}
+}
+
+// stalledHead is a head whose application failed, and when it may be
+// tried again.
+type stalledHead struct {
+	head  string
+	until time.Time
 }
 
 // failedProposal is a publication that failed: the statement of its
