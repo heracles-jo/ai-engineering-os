@@ -838,6 +838,17 @@
       "note": "제안, 승인 전. P1-006 여섯째·일곱째 round의 제안 5(Codex M17, L30). 출처: context/evidence/P1-006/README.md의 \"제안 목록의 정리\""
     },
     {
+      "id": "P1-006E",
+      "title": "제안(승인 전): Compose 배포의 smoke를 Linux CI에서 돌린다",
+      "status": "TODO",
+      "depends_on": ["P1-006"],
+      "policies": ["POL-002"],
+      "acceptance": "GitHub-hosted ubuntu-24.04 runner에서 make test-compose가 도는지 잰다(Engine 28 이상, bind mount의 host 경로, 0600 파일의 소유권). 돌면 CI 단계로 둔다(workflow 변경: 명시 승인). 돌지 않으면 까닭을 ADR-025의 한계 3에 적는다. 이것이 \"Linux 실행 smoke\"의 넓은 해석 (나)를 채운다",
+      "expected_files": [".github/workflows/ci.yml", "docs/adr/ADR-025.md", "context/evidence/P1-006/"],
+      "estimated_cost": "0",
+      "note": "제안, 승인 전. 2026-12-22 CI가 GitHub-hosted runner로 바뀐 뒤(ADR-032) 생긴 가능성이다: ADR-025의 \"CI가 GitHub-hosted runner로 바뀐 뒤\". 재 보지 않았다"
+    },
+    {
       "id": "P1-004C",
       "title": "백업 manifest와 복구 훈련",
       "status": "IN_PROGRESS",
