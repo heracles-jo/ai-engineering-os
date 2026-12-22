@@ -1,0 +1,26 @@
+bash scripts/supply-chain.sh
+Supply chain reports: bin/scan.ZjqagAZB
+No vulnerabilities found.
+W1222 16:31:38.029541   72528 library.go:141] "github.com/cespare/xxhash/v2" contains non-Go code that can't be inspected for further dependencies:
+/Users/heracles/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0/xxhash_arm64.s
+W1222 16:31:38.029701   72528 library.go:141] "golang.org/x/sys/unix" contains non-Go code that can't be inspected for further dependencies:
+/Users/heracles/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/asm_bsd_arm64.s
+/Users/heracles/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/zsyscall_darwin_arm64.s
+W1222 16:31:38.029801   72528 library.go:141] "github.com/coder/websocket" contains non-Go code that can't be inspected for further dependencies:
+/Users/heracles/go/pkg/mod/github.com/coder/websocket@v1.8.17/mask_arm64.s
+Starting filesystem walk for root: /
+Scanned /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001C-1/web/pnpm-lock.yaml file and found 501 packages
+Scanned /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001C-1/go.mod file and found 35 packages
+End status: 0 dirs visited, 2 inodes visited, 2 Extract calls, 16.401125ms elapsed, 16.402ms wall time
+Loaded npm local db from /Users/heracles/Library/Caches/osv-scalibr/npm/all.zip
+Loaded Go local db from /Users/heracles/Library/Caches/osv-scalibr/Go/all.zip
+pkg:golang/ 34
+pkg:npm/ 501
+Go licenses: ['Apache-2.0', 'BSD-3-Clause', 'ISC', 'MIT']
+Web licenses: ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'BlueOak-1.0.0', 'CC-BY-4.0', 'CC0-1.0', 'ISC', 'LGPL-3.0-or-later', 'MIT', 'MPL-2.0']
+govulncheck.txt 3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5
+licenses.csv fb3a83112aa01dc243e6af97fea6521f919a040359a60c3025be27bbd51af9a8
+osv.json 54345d5194d238b6017d0f3181f392109ce35023cc6b4bdfa8c134943dcb578e
+sbom.json eda39ff09d5cdbca873a75b5213e7c697729134e98560b0ab986f72ad3b59041
+web-licenses.json 3737c74527cd81ba274e8ccd56f2ceac70d3196624b057dc2bf137a8f13d30ba
+exit 0

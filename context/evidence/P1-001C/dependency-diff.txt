@@ -1,0 +1,25 @@
+diff --git a/go.mod b/go.mod
+index 7f4e6a3..7854e2f 100644
+--- a/go.mod
++++ b/go.mod
+@@ -3,6 +3,7 @@ module github.com/heracles-jo/ai-engineering-os
+ go 1.27.5
+ 
+ require (
++	github.com/coder/websocket v1.8.17
+ 	github.com/go-chi/chi/v5 v5.5.0
+ 	github.com/jackc/pgx/v5 v5.13.0
+ 	github.com/pressly/goose/v3 v3.30.2
+diff --git a/go.sum b/go.sum
+index cfe238d..7021be4 100644
+--- a/go.sum
++++ b/go.sum
+@@ -1,5 +1,7 @@
+ github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
+ github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
++github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
++github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
+ github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
+ github.com/danieljoos/wincred v1.2.3 h1:v7dZC2x32Ut3nEfRH+vhoZGvN72+dQ/snVXo/vMFLdQ=
+ github.com/danieljoos/wincred v1.2.3/go.mod h1:6qqX0WNrS4RzPZ1tnroDzq9kY3fu1KwE7MRLQK4X0bs=
+exit 0
