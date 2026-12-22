@@ -557,7 +557,7 @@ func (p *plane) stop() {
 func (p *plane) rotate() string {
 	p.t.Helper()
 	p.stop()
-	id, _, err := gateway.RotateIdentity(p.dir, time.Now())
+	id, _, err := gateway.RotateIdentity(p.dir, time.Now)
 	if err != nil {
 		p.t.Fatal(err)
 	}

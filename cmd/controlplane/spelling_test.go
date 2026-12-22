@@ -73,7 +73,7 @@ func TestEveryCommandTakesTheCADirectoryAsSpelled(t *testing.T) {
 			if o.caDir != filepath.Clean(spelled) {
 				t.Fatalf("serve by %q takes %q", spelled, o.caDir)
 			}
-			if id, pin, nextPin, err := o.gatewayIdentity(time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
+			if id, pin, nextPin, err := o.gatewayIdentity(time.Now); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
 				t.Fatalf("serve by %q: %q %q %v", spelled, pin, nextPin, err)
 			}
 			if out, err := run(t, "gateway", "rotate", "--ca-dir", spelled); err != nil {
@@ -142,7 +142,7 @@ func TestServeWaitsForTheCertificateCommands(t *testing.T) {
 	read := make(chan error, 1)
 	go func() {
 		o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
-		_, _, _, err := o.gatewayIdentity(time.Now())
+		_, _, _, err := o.gatewayIdentity(time.Now)
 		read <- err
 	}()
 	// A server that does not wait reads well within this.

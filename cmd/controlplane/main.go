@@ -203,7 +203,7 @@ func newGatewayCmd() *cobra.Command {
 			if err := requireDir(); err != nil {
 				return err
 			}
-			id, err := gateway.PrepareIdentity(dir, time.Now())
+			id, err := gateway.PrepareIdentity(dir, time.Now)
 			if err != nil {
 				return err
 			}
@@ -222,7 +222,7 @@ func newGatewayCmd() *cobra.Command {
 			if err := requireDir(); err != nil {
 				return err
 			}
-			id, prepared, err := gateway.RotateIdentity(dir, time.Now())
+			id, prepared, err := gateway.RotateIdentity(dir, time.Now)
 			if err != nil {
 				return err
 			}
@@ -378,7 +378,7 @@ type serveOptions struct {
 // replace it, read with it as of one moment, under the lock prepare and
 // rotate hold (the fourth review's B-M16). An operator's certificate has
 // no pin, and no next.
-func (o serveOptions) gatewayIdentity(now time.Time) (id *gateway.Identity, pin, next string, err error) {
+func (o serveOptions) gatewayIdentity(clock func() time.Time) (id *gateway.Identity, pin, next string, err error) {
 	switch {
 	case o.gatewayAddr == "":
 		if o.gatewayWSS {
@@ -393,10 +393,10 @@ func (o serveOptions) gatewayIdentity(now time.Time) (id *gateway.Identity, pin,
 	case (o.gatewayCert == "") != (o.gatewayKey == ""):
 		return nil, "", "", errors.New("--gateway-tls-cert and --gateway-tls-key go together")
 	case o.gatewayCert != "":
-		id, err := gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, now)
+		id, err := gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, clock())
 		return id, "", "", err
 	}
-	id, prepared, err := gateway.LoadIdentities(o.caDir, now)
+	id, prepared, err := gateway.LoadIdentities(o.caDir, clock)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -517,7 +517,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	}
 	// The same holds for the gateway: one that is asked for and cannot
 	// start stops the server.
-	gatewayID, gatewayPin, nextGatewayPin, err := o.gatewayIdentity(time.Now())
+	gatewayID, gatewayPin, nextGatewayPin, err := o.gatewayIdentity(time.Now)
 	if err != nil {
 		return err
 	}

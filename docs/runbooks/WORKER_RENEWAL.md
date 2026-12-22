@@ -42,8 +42,9 @@ gateway가 스스로 만든 인증서를 쓸 때(`gateway init`)의 절차다. �
 
 이 절차를 쓰지 않는다: 알림은 지금 인증서로 인증된 연결로 가므로, 그 key를 가진 쪽도 같은 알림을 보낼 수 있다. 돌고 있는 Worker가 `worker.json`의 변경을 알아채는 것(heartbeat마다, ADR-031 한계 13)에도 기대지 않는다. 순서:
 
+0. 절차가 끝날 때까지 그 `--ca-dir`의 다른 gateway 관리(다른 운영자나 자동화의 `gateway prepare`·`rotate`)를 멈춘다. 명령마다 lock을 쥐지만 1과 2 사이는 묶지 않는다: 그 사이 누가 `prepare`하면 2의 `rotate`가 그것을 제자리에 놓는다(6차 리뷰 A-N25).
 1. `gateway-next.pem`을 **먼저** 지운다(남아 있으면 다음 `rotate`가 그것을 제자리에 놓는다: 의심되는 key일 수 있다).
-2. `gateway rotate`(준비된 것이 없으니 새로 만든다)로 바꾸고 서버를 다시 띄운다. 출력된 `Gateway certificate fingerprint`를 Control Plane 기계에서 직접 읽어 적는다(메신저·메일로 받은 값을 쓰지 않는다).
+2. `gateway rotate`(준비된 것이 없으니 새로 만든다)로 바꾼다. 출력이 "This is the prepared certificate."를 말하면 **멈춘다**: 1 뒤에 누가 준비한 것이 제자리에 놓였다. 서버를 띄우지 않고 0부터 다시 한다(제자리에 놓인 그 인증서는 다시 하는 `rotate`가 새것으로 바꾼다). 그 말이 없으면 서버를 다시 띄운다. 출력된 `Gateway certificate fingerprint`를 Control Plane 기계에서 직접 읽어 적는다(메신저·메일로 받은 값을 쓰지 않는다).
 3. PC마다: Worker와 **그 state directory를 쓰는 다른 `aeos-worker` 명령(설정 명령 포함)을 멈추고**, `aeos-worker trust-server --fingerprint <2에서 적은 값>`을 실행하고, `aeos-worker status`의 `trusted by fingerprint`가 그 값인지 확인한 뒤 Worker를 다시 띄운다. 멈추지 않고 실행해도 `trust-server`는 돌고 있는 Worker와 차례를 지켜 쓰고(state directory lock) Worker는 다음 heartbeat에 그것을 읽지만, 그 사이(heartbeat 하나, 보통 15초. Worker가 다른 일에 막혀 있으면 더 길다: ADR-031 한계 13)는 옛 pin으로 확인한 연결이 열려 있을 수 있다. 그래서 멈추는 것이 이 절차다.
 4. Control Plane의 CA directory 자체가 새어 나갔다고 보면(`gateway.pem`과 `ca.pem`은 같은 directory에 있다) Worker CA의 key도 탈취된 것으로 다루고 [RECOVERY.md](RECOVERY.md) "Worker CA"의 "key 탈취가 의심된다"를 함께 한다.
 
@@ -58,27 +59,20 @@ gateway가 스스로 만든 인증서를 쓸 때(`gateway init`)의 절차다. �
 - `worker_certificates.renewed_from`과 그 외래 key, unique `(tenant_id, worker_id, fingerprint)`가 지워진다: 어느 인증서가 어느 것을 갱신했는지의 행 기록이 사라진다(감사 기록의 `worker.certificate.renewed` target에는 남는다).
 - 되돌린 뒤에는 이 판의 Control Plane을 띄우지 않는다: 활성화가 지워진 표·column을 찾다 실패해, 모든 stream이 Hello에 답을 받기 전에 `Unavailable`로 끝난다. 앞 판의 binary로 돌아간다. 이 판의 Worker는 앞 판의 gateway에 붙을 수 있다(`resume_updates`를 모르는 gateway는 update를 보내지 않는다). 그러면 갱신이 없으므로 인증서가 끝나기 전에 다시 00012를 올리거나 다시 등록해야 한다.
 
-**값이 있는 채로 되돌렸다가 다시 올렸을 때** (test `TestRenewalAcrossARollback`, `TestRollbackAfterTheWorkerMoved`):
+**값이 있는 채로 되돌렸을 때: Worker를 분류하지 않는다. 폐기하고 다시 등록한다** (7차 리뷰 A-N7에 따른 결정. test `TestRenewalAcrossARollback`, `TestRollbackAfterTheWorkerMoved`):
 
-되돌린 때 갱신이 오가던 Worker마다 셋 가운데 하나가 남는다. 무엇이 남았는지를 기록으로 끝까지 가를 수 있는 경우는 드물다: 아래 "읽을 수 있는 것"을 먼저 본다. 가르지 못하면 "판정 불가"이고 더 나쁜 쪽(남은 인증서를 누가 쓸 수 있다)으로 다룬다(5차 리뷰 A-N7).
+되돌리면 갱신 인증서가 폐기되지 않은 채 남을 수 있다: Worker가 받지 않았거나 받았지만 쓰지 않은 갱신(그 update가 지워진다), 그리고 Worker가 옮긴 갱신의 부모(그 갱신으로 stream이 열려도 `renewed_from`이 없어 부모를 찾지 못한다). 어느 Worker에 무엇이 남았는지는 **가리지 않는다**. 운영자가 모을 수 있는 증거로는 확정할 수 없기 때문이다:
 
-- **(가) Worker가 받지 못한 갱신**: 갱신 인증서가 발급되었지만 Worker에 닿기 전에 되돌렸다. 그 인증서는 폐기되지 않은 채 끝날 때까지(7일) 유효하다. Worker는 스스로 돌아온다: 같은 key로 다시 묻고, registry가 `spent`로 답하고, Worker가 그 key를 버리고 새 key로 갱신을 받는다(그 Worker의 인증서가 그때까지 끝나지 않아야 한다). 남은 인증서의 key는 Worker가 지웠다.
-- **(나) Worker가 그 갱신으로 옮겼고, 그것으로 stream을 열기 전에 되돌렸다**: Worker는 갱신 인증서를 쓴다. 그것으로 stream이 열려도 활성화가 부모를 찾지 못해 **부모 인증서가 폐기되지 않은 채** 끝날 때까지 유효하다. 부모의 key는 Worker가 지웠다(지우지 못했으면 `staleKeyIds`에 있다).
-- **(다) 새 요청이 대신한 갱신**: 앞선 갱신 인증서는 뒤 갱신이 이미 폐기했다. 남는 것이 없다.
+- 발급의 commit과 gateway의 `certificate renewed` log는 따로다(registry의 transaction이 commit된 뒤 log를 쓰기 전에 gateway가 멈출 수 있다). 그래서 "뒤의 log가 없다"는 "뒤의 발급이 없다"가 아니다: 기록해 둔 갱신 뒤에 또 하나가 발급되어 앞의 것을 폐기했을 수 있다.
+- Worker는 갱신을 받고도 쓰지 않을 수 있다(ack하고 버림. 맞지 않는 인증서, key를 잃음). PC에 깔린 인증서(`aeos-worker status`)는 무엇이 발급되었고 무엇을 받았는지를 말하지 않는다. REST의 `certFingerprint`는 읽은 때 가장 늦게 발급된 것 하나뿐이다.
+- 지난 session이 어느 인증서로 열렸는지(`worker_sessions`는 마지막 한 행), 인증서의 폐기 여부와 계보, 감사 행의 `renews:`·`retires:`를 읽는 지원된 명령은 없다(두 표는 FORCE RLS이고 정책을 끄고 읽지 않는다).
+- 옛 key가 지워졌다고 가정할 수도 없다: 지우기는 실패할 수 있고(`staleKeyIds`), 갱신을 지킨 뒤 Hello의 답을 받기 전에는 일부러 남아 있다.
 
-**읽을 수 있는 것** (모두 읽기만 하고, RLS를 지키는 지원된 길이다):
+**조치**: 00012가 적용되어 있던 동안 갱신이 발급되었을 수 있는 Worker는 모두 폐기하고 다시 등록한다. 그 Worker들을 확실히 가려낼 증거가 없으면 그 기간에 Control Plane에 접속한 모든 Worker를, 그것도 모르면 그 tenant들의 모든 Worker를 대상으로 한다.
 
-- PC의 `aeos-worker status`: Worker에 깔린 인증서의 fingerprint와 만료. **양의 증거**다: 되돌린 시각 전에 발급되었고 그 뒤에 Worker가 새로 갱신하지 않은 인증서가 깔려 있으면 (나)다. Worker log(사람이 남겨 둔 경우)의 "certificate renewed; connecting with it"과 그 시각도 설치의 증거다.
-- REST `GET /v1/workers`(그 Worker를 볼 수 있는 구성원의 세션): `certFingerprint`·`certExpiresAt`은 가장 늦게 **발급된** 인증서다. 쓰였는지는 말하지 않는다: 발급만 된 (가)의 인증서가 여기 나온다. `lastSeenAt`·`connected`는 지금 붙어 있는지다.
-- 서버 log의 `certificate renewed`·`renewed certificate in use; the one it renews is revoked`(Info)에는 fingerprint가 없다: 그 시각에 그 Worker에 갱신과 활성화가 있었다는 것만 말한다.
+1. Worker마다 폐기한다(`POST /v1/workers/{id}/revoke`). Worker의 상태가 `revoked`이면 registry는 그 Worker의 어느 인증서도 받지 않는다: 계보를 잃은 갱신 인증서와 폐기되지 않은 부모도 그렇다. 되돌린 schema에서 폐기해도, 다시 올린 뒤에도 같다(위 두 test의 끝: 원래 인증서, 계보를 잃은 갱신, 그 뒤의 갱신이 모두 `revoked`로 거절된다). test는 이 판의 registry code로 되돌린 schema에서 폐기했다. 되돌린 뒤 띄우는 앞 판의 binary로 폐기하는 것은 돌려 보지 않았다(그 폐기와 거절은 이 task 전부터 있는 code이고 00012의 표·column을 쓰지 않는다: code를 읽은 것이다).
+2. 각 PC에서 새 code로 `aeos-worker enroll --replace`를 한다. 다시 등록된 Worker는 새 Worker다.
+3. key가 PC 밖으로 나갔을 수 있다고 보든 아니든 위와 같다: 폐기가 그 key의 인증서를 모두 쓸모없게 한다.
 
-**읽을 수 없는 것**: `worker_sessions`는 Worker마다 마지막 session 한 행만 남고, 새 session이 열리면 그 `cert_fingerprint`를 덮어쓴다(ADR-013): 지난 stream이 어느 인증서로 열렸는지는 남지 않는다. `worker_certificates`의 폐기 여부와 감사 행의 `renews:`·`retires:`는 표에 있지만 그 행을 읽는 API·명령은 이 판에 없고, 두 표는 FORCE RLS여서 migration 소유자 role로도 정책을 지나지 않으면 읽히지 않는다. 정책을 끄고 읽는 것은 지원된 운영이 아니다(그렇게 하지 않는다).
-
-**판정과 조치**:
-
-- PC에서 (나)를 양으로 보였으면: 사람이 할 일은 없다. 남은 위험은 폐기되지 않은 부모(그 key는 Worker가 지웠다)뿐이다.
-- PC에서 Worker가 되돌린 뒤에 스스로 갱신한 인증서를 쓰고 있고 (나)의 증거가 없으면: (가)나 (다)다. 남은 위험은 폐기되지 않았을 수 있는 (가)의 인증서(그 key는 Worker가 지웠다)뿐이다.
-- 그 밖(PC를 볼 수 없다, Worker log가 없다, 둘이 맞지 않는다)은 **판정 불가**다: 그 Worker를 폐기하고(`POST /v1/workers/{id}/revoke`: 그 Worker의 모든 인증서가 거절된다) PC에서 새 code로 `aeos-worker enroll --replace`로 다시 등록한다. (가)·(나)의 남은 인증서가 어느 쪽이든 이것으로 쓸모를 잃는다.
-- 어느 판정이든 key가 복사되었을 수 있다고 보면 판정 불가와 같이 한다.
 - `OutOfRange`: 다시 올린 뒤 Worker가 기억하는 seq가 서버의 것(`control_seq`, 다시 올리면 0)보다 크면 받는다. 그때 Worker는 seq를 0으로 `worker.json`에 쓰고 다시 붙는다(log "the Control Plane does not know the last update this Worker kept; starting again from zero"). 그 쓰기가 실패하면 Worker는 오류로 끝난다: state directory의 권한을 본다. 기억하는 seq가 0인 Worker는 받지 않는다.
-- 남은 위험: (가)의 인증서와 (나)의 부모는 끝날 때까지(갱신 인증서는 7일, 부모는 그 남은 수명) 유효하다. 인증서 하나만 폐기하는 운영 명령, 인증서 행과 감사 행을 읽는 명령, 부모의 자동 정리는 없다(ADR-031 "제안(승인 전)", 한계 15).
+- 남은 위험: 폐기하기 전까지는 남은 인증서(쓰이지 않은 갱신, 폐기되지 않은 부모)가 끝날 때까지(갱신 인증서는 7일, 부모는 그 남은 수명) 유효하다. 다시 등록하는 동안 그 PC의 Worker는 붙지 못한다. 인증서 하나만 폐기하는 운영 명령, 인증서 행과 감사 행을 읽는 명령, 부모의 자동 정리는 없다(ADR-031 "제안(승인 전)", 한계 15).

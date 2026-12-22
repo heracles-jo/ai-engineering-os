@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -161,7 +162,7 @@ func Handler(grpcServer *grpc.Server, api http.Handler) http.Handler {
 
 // callLimit is the deadline of one call about configuration.
 type callLimit struct {
-	rc      *http.ResponseController
+	rc      *liveController
 	timeout time.Duration
 }
 
@@ -170,8 +171,48 @@ type callLimitKey struct{}
 // restart gives the call its whole time from now.
 func (l *callLimit) restart() {
 	deadline := time.Now().Add(l.timeout)
-	_ = l.rc.SetReadDeadline(deadline)
-	_ = l.rc.SetWriteDeadline(deadline)
+	l.rc.setDeadlines(deadline, deadline)
+}
+
+// liveController is the ResponseController of a gRPC request, for the
+// method that serves it. grpc's ServeHTTP returns when the request ends
+// (the client reset the stream), while the method's own goroutine goes on
+// until it sees that; once the HTTP handler has returned, its
+// ResponseWriter must not be used: net/http then reads freed state, and
+// panics (found by the race detector in the seventh round's checks: a
+// nil dereference in SetWriteDeadline that would stop the whole server).
+// Every use takes the lock and does nothing once the handler is done.
+type liveController struct {
+	mu   sync.Mutex
+	rc   *http.ResponseController
+	done bool
+}
+
+func newLiveController(w http.ResponseWriter) *liveController {
+	return &liveController{rc: http.NewResponseController(w)}
+}
+
+// setDeadlines sets the deadlines that are not zero, while the handler
+// runs.
+func (l *liveController) setDeadlines(read, write time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.done {
+		return
+	}
+	if !read.IsZero() {
+		_ = l.rc.SetReadDeadline(read)
+	}
+	if !write.IsZero() {
+		_ = l.rc.SetWriteDeadline(write)
+	}
+}
+
+// end says the handler is returning: the ResponseWriter is not used again.
+func (l *liveController) end() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.done = true
 }
 
 // restartCallLimit gives the call of ctx its whole time from now: a call
@@ -195,8 +236,8 @@ type writeLimitKey struct{}
 // HTTP/2 stream is reset and the handler's write fails. A stream served without this listener (a test's gRPC server) has
 // no such limit.
 func holdWrites(ctx context.Context, d time.Duration) {
-	if rc, ok := ctx.Value(writeLimitKey{}).(*http.ResponseController); ok {
-		_ = rc.SetWriteDeadline(time.Now().Add(d))
+	if rc, ok := ctx.Value(writeLimitKey{}).(*liveController); ok {
+		rc.setDeadlines(time.Time{}, time.Now().Add(d))
 	}
 }
 
@@ -204,12 +245,14 @@ func handler(grpcServer *grpc.Server, api http.Handler, configTimeout func() tim
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc"):
+			live := newLiveController(w)
+			defer live.end()
 			if strings.HasPrefix(r.URL.Path, configMethods) {
-				limit := &callLimit{rc: http.NewResponseController(w), timeout: configTimeout()}
+				limit := &callLimit{rc: live, timeout: configTimeout()}
 				limit.restart()
 				r = r.WithContext(context.WithValue(r.Context(), callLimitKey{}, limit))
 			} else if r.URL.Path == connectMethod {
-				r = r.WithContext(context.WithValue(r.Context(), writeLimitKey{}, http.NewResponseController(w)))
+				r = r.WithContext(context.WithValue(r.Context(), writeLimitKey{}, live))
 			}
 			grpcServer.ServeHTTP(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == EnrollPath && api != nil:

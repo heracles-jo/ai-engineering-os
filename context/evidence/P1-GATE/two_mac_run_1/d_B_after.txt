@@ -1,0 +1,21 @@
+$ ./worker config history --state-dir state
+Revisions of the owner's own configuration, newest first:
+     5  2026-12-22T08:48:25Z  (this PC follows it)
+     4  2026-12-22T08:47:39Z
+     3  2026-12-22T08:46:27Z
+     2  2026-12-22T08:45:37Z
+     1  2026-12-22T08:44:02Z
+exit=0
+$ grep -Fx "catch up" sync/personal/offline.txt
+catch up
+exit=0
+$ grep -Fx allowed sync/personal/safe.txt && test ! -e sync/personal/auth.json && test ! -e sync/personal/sample.toml && echo OK
+allowed
+OK
+exit=0
+$ ls -A sync/personal
+.aeos-dir
+offline.txt
+safe.txt
+theme.txt
+exit=0

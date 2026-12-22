@@ -1,0 +1,83 @@
+M17의 원인 (7차). 28d2295의 TestRenewedCertificateIsTakenUp에 진단 한 줄(갱신이 없으면 Worker log와 함께 t.Fatalf DIAG)을 넣은 사본. diag-gomaxprocs1: GOMAXPROCS=1 -race -count=150 하나만(exit 0). diag-par-N: 같은 binary를 GOMAXPROCS=1 -count=60으로 여덟 개 동시에(load 약 23).
+
+== diag-gomaxprocs1.txt ==
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    36.191s
+exit 0
+
+== diag-par-1.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.45s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:03.677754+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61625","traceId":""}
+        {"time":"2026-12-22T17:43:03.918491+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61625","in":"11.45624ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:03.943436+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61625","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.44s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:09.182123+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62184","traceId":""}
+        {"time":"2026-12-22T17:43:09.41304+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62184","in":"8.615027ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:09.451969+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62184","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:10.277641+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62260","traceId":""}
+        {"time":"2026-12-22T17:43:10.493118+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62260","in":"8.488248ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:10.521703+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62260","traceId":""}
+FAIL
+exit 1
+
+== diag-par-2.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:10.576611+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62283","traceId":""}
+        {"time":"2026-12-22T17:43:10.834497+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62283","in":"11.236341ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:10.880601+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62283","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.44s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+FAIL
+exit 1
+
+== diag-par-3.txt ==
+PASS
+exit 0
+
+== diag-par-4.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.36s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:00.412302+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61204","traceId":""}
+        {"time":"2026-12-22T17:43:00.625154+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61204","in":"8.762516ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:00.649687+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61204","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.48s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:10.276656+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62265","traceId":""}
+        {"time":"2026-12-22T17:43:10.494273+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62265","in":"10.477356ms","error":"no answer to the last heartbeats"}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.40s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.40s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+FAIL
+exit 1
+
+== diag-par-5.txt ==
+PASS
+exit 0
+
+== diag-par-6.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.58s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+FAIL
+exit 1
+
+== diag-par-7.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.47s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:03.66828+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61622","traceId":""}
+        {"time":"2026-12-22T17:43:03.895713+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61622","in":"10.704191ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:03.943674+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61622","traceId":""}
+FAIL
+exit 1
+
+== diag-par-8.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.42s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:43:03.231696+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61581","traceId":""}
+        {"time":"2026-12-22T17:43:03.436177+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:61581","in":"10.721323ms","error":"no answer to the last heartbeats"}
+FAIL
+exit 1

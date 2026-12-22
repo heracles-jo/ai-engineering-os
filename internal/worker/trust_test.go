@@ -155,7 +155,7 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			next, err := gateway.PrepareIdentity(gwDir, time.Now())
+			next, err := gateway.PrepareIdentity(gwDir, time.Now)
 			if err != nil {
 				t.Fatal(err)
 			}

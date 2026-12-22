@@ -272,7 +272,7 @@ func workerRenews(t *testing.T, tr worker.Transport) {
 	p := newRenewalPlane(t, lifetime)
 	// A rotation is prepared before the Worker enrolls; the server is
 	// restarted to tell it.
-	next, err := gateway.PrepareIdentity(p.caDir, time.Now())
+	next, err := gateway.PrepareIdentity(p.caDir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +356,7 @@ func workerRenews(t *testing.T, tr worker.Transport) {
 
 	// The rotation: the prepared certificate takes its place. The Worker
 	// trusts it already and makes it the one it pins.
-	rotated, prepared, err := gateway.RotateIdentity(p.caDir, time.Now())
+	rotated, prepared, err := gateway.RotateIdentity(p.caDir, time.Now)
 	if err != nil {
 		t.Fatalf("rotate: %v", err)
 	}
@@ -498,6 +498,29 @@ func (r *rawStream) updates(d time.Duration) []*workerv1.ControlUpdate {
 	return out
 }
 
+// awaitUpdates reads until n updates came or within passed, then for a
+// quiet spell more, and returns all the updates read.
+func (r *rawStream) awaitUpdates(n int, within, quiet time.Duration) []*workerv1.ControlUpdate {
+	r.t.Helper()
+	var out []*workerv1.ControlUpdate
+	for deadline := time.Now().Add(within); len(out) < n && time.Now().Before(deadline); {
+		msg, err, ok := r.next(time.Until(deadline))
+		if !ok {
+			break
+		}
+		if err != nil {
+			r.t.Fatalf("the stream ended: %v", err)
+		}
+		if u := msg.GetUpdate(); u != nil {
+			out = append(out, u)
+		}
+		if p := msg.GetGatewayPins(); p != nil {
+			r.pins = append(r.pins, p)
+		}
+	}
+	return append(out, r.updates(quiet)...)
+}
+
 // untilPins reads what the gateway sends until pins came or d passed,
 // failing on an error. Updates read meanwhile are kept in early.
 func (r *rawStream) untilPins(d time.Duration) {
@@ -618,7 +641,7 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 		other = worker.WSS
 	}
 	p := newRenewalPlane(t, 0)
-	next, err := gateway.PrepareIdentity(p.caDir, time.Now())
+	next, err := gateway.PrepareIdentity(p.caDir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,6 +681,9 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	if got := append(s.early, s.updates(quiet)...); len(got) != 0 {
 		t.Fatalf("the first stream: %v", got)
 	}
+	// Once: the quiet spell brought no second announcement (the sixth
+	// review's B-L19).
+	wantPins(s, "the first stream, after the quiet spell", current.Pin(), next.Pin())
 	s.ack(5)
 	if c := s.ended(); c != codes.InvalidArgument {
 		t.Fatalf("an ack of nothing sent: %v", c)
@@ -703,7 +729,10 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 		t.Fatal(err)
 	}
 	s.heartbeat(csrPEM(t, nextKey))
-	got := s.updates(quiet)
+	// What is to come is waited for up to a deadline, and the quiet spell
+	// after it shows that nothing more comes (the sixth review's B, on
+	// positive observations in a fixed spell).
+	got := s.awaitUpdates(1, 15*time.Second, quiet)
 	if !sameSeqs(updateSeqs(got), 1) || got[0].GetRenewedCertificate() == nil {
 		t.Fatalf("a renewal in the window: %v", got)
 	}
@@ -720,7 +749,7 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 
 	// Not acknowledged, it comes again.
 	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
-	got = s.updates(quiet)
+	got = s.awaitUpdates(1, 15*time.Second, quiet)
 	if !sameSeqs(updateSeqs(got), 1) || string(got[0].GetRenewedCertificate().GetCertificate()) != string(renewedDER) {
 		t.Fatalf("after 0: %v", updateSeqs(got))
 	}
@@ -766,7 +795,7 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	if err := os.Remove(filepath.Join(p.caDir, gateway.NextIdentityFile)); err != nil {
 		t.Fatal(err)
 	}
-	third, err := gateway.PrepareIdentity(p.caDir, time.Now())
+	third, err := gateway.PrepareIdentity(p.caDir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -777,14 +806,16 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	}
 	s.close()
 	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
-	s.updates(quiet)
 	wantPins(s, "the third rotation", current.Pin(), third.Pin())
+	s.updates(quiet)
+	wantPins(s, "the third rotation, after the quiet spell", current.Pin(), third.Pin())
 	s.close()
 	// Withdrawn, the next pin is told as none.
 	p.restart(current, "")
 	s = openRaw(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true, LastControlSeq: 1})
-	s.updates(quiet)
 	wantPins(s, "a withdrawn rotation", current.Pin(), "")
+	s.updates(quiet)
+	wantPins(s, "a withdrawn rotation, after the quiet spell", current.Pin(), "")
 	s.close()
 
 	// A Worker ahead of the registry is told so.

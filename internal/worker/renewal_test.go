@@ -119,8 +119,19 @@ func update(u *workerv1.ControlUpdate) *workerv1.ControlEnvelope {
 // answer acknowledges what the Worker sends, keeps it, and calls then on
 // each message.
 func (s *updateScript) answer(stream serverStream, then func(*workerv1.WorkerEnvelope) error) error {
+	return s.answerAfter(stream, nil, then)
+}
+
+// answerAfter is answer that sends first right after the answer to the
+// Hello, as the gateway sends what was not acknowledged.
+func (s *updateScript) answerAfter(stream serverStream, first []*workerv1.ControlEnvelope, then func(*workerv1.WorkerEnvelope) error) error {
 	if err := stream.Send(ctlAck(1)); err != nil {
 		return err
+	}
+	for _, env := range first {
+		if err := stream.Send(env); err != nil {
+			return err
+		}
 	}
 	for {
 		msg, err := stream.Recv()
@@ -279,69 +290,136 @@ func renewal(seq uint64, der []byte) *workerv1.ControlEnvelope {
 // A renewed certificate is kept before it is acknowledged, and the next
 // stream opens with it at once, after the last update kept; the key and
 // certificate it replaced are removed then.
+//
+// The gateway issues on the first request it gets, on whatever stream, and
+// sends what was not acknowledged again on the next stream, as the
+// registry does. The test waits for what the renewal does, not for a count
+// of streams: a stream that ends before the request (the sixth review's
+// B-M17: on a loaded host the 200 ms silence of the test interval ended the
+// first stream before its request, and the test read a renewal never made)
+// is one more stream. "cut before the request" makes that happen.
 func TestRenewedCertificateIsTakenUp(t *testing.T) {
-	var renewed atomic.Pointer[[]byte]
-	p, script := startUpdateScript(t, nil)
-	p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
-	dir := p.enroll()
-	old := loadedState(t, dir)
-	oldCert, err := loadCertificate(dir, old.KeyID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The first stream answers a request with a certificate.
-	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
-		if attempt > 1 {
-			return script.answer(stream, nil)
-		}
-		return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
-			csr := msg.GetHeartbeat().GetRenewalCsr()
-			if csr == "" || renewed.Load() != nil {
-				return nil
-			}
-			der, err := signFor(p, csr, oldCert, 2*time.Hour)
+	for _, cut := range []bool{false, true} {
+		t.Run(map[bool]string{false: "issued on the first request", true: "cut before the request"}[cut], func(t *testing.T) {
+			var (
+				renewed  atomic.Pointer[[]byte]
+				issuedOn atomic.Int64
+			)
+			p, script := startUpdateScript(t, nil)
+			p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
+			dir := p.enroll()
+			old := loadedState(t, dir)
+			oldCert, err := loadCertificate(dir, old.KeyID)
 			if err != nil {
-				return script.fail(err)
+				t.Fatal(err)
 			}
-			renewed.Store(&der)
-			return stream.Send(renewal(1, der))
+			script.serve = func(attempt int, stream serverStream, hello *workerv1.Hello) error {
+				if cut && attempt == 1 {
+					// Answered, and ended before any heartbeat.
+					if err := stream.Send(ctlAck(1)); err != nil {
+						return err
+					}
+					return status.Error(codes.Unavailable, "cut")
+				}
+				if der := renewed.Load(); der != nil && hello.GetLastControlSeq() < 1 {
+					// Not acknowledged: sent again after the answer.
+					return script.answerAfter(stream, []*workerv1.ControlEnvelope{renewal(1, *der)}, nil)
+				}
+				return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+					csr := msg.GetHeartbeat().GetRenewalCsr()
+					if csr == "" || renewed.Load() != nil {
+						return nil
+					}
+					der, err := signFor(p, csr, oldCert, 2*time.Hour)
+					if err != nil {
+						return script.fail(err)
+					}
+					renewed.Store(&der)
+					issuedOn.Store(int64(attempt))
+					return stream.Send(renewal(1, der))
+				})
+			}
+			// Thirty minutes from an hour ago: in the window at once. The
+			// interval is longer than the package's: a Worker that kept a
+			// renewal waits an interval for the gateway to read its
+			// acknowledgement and end the stream, and on a loaded host
+			// 100 ms was not always enough for the acknowledgement to be
+			// read (it is not lost to the registry: the next Hello says
+			// the same seq).
+			r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = 400 * time.Millisecond })
+			// What the renewal does, each seen for itself: issued, kept
+			// (another key, the seq), a stream opened with it, the
+			// replaced key gone.
+			waitForLogged(t, r, "a renewal issued", func() bool { return renewed.Load() != nil })
+			der := *renewed.Load()
+			waitForLogged(t, r, "the renewal kept", func() bool {
+				st := loadedState(t, dir)
+				return st.KeyID != old.KeyID && st.ControlSeq == 1
+			})
+			opened := func() int {
+				_, certs, _ := script.snapshot()
+				for i, c := range certs {
+					if string(c) == string(der) {
+						return i
+					}
+				}
+				return -1
+			}
+			waitForLogged(t, r, "a stream opened with the renewed certificate", func() bool { return opened() >= 0 })
+			waitForLogged(t, r, "the replaced key to go", func() bool { return loadedState(t, dir).RetiredKeyID == "" })
+			r.stop()
+
+			hellos, certs, got := script.snapshot()
+			first, n := opened(), int(issuedOn.Load())
+			if cut && n < 2 {
+				t.Fatalf("issued on stream %d after a stream cut before the request", n)
+			}
+			// Every stream before the first one with the renewed
+			// certificate opened with the old one and had kept nothing;
+			// that one opened after the update kept.
+			for i := 0; i < first; i++ {
+				if !hellos[i].GetResumeUpdates() || hellos[i].GetLastControlSeq() != 0 || string(certs[i]) != string(oldCert.Raw) {
+					t.Fatalf("stream %d before the switch: %v", i+1, hellos[i])
+				}
+			}
+			if first < n || hellos[first].GetLastControlSeq() != 1 {
+				t.Fatalf("the stream with the renewed certificate is %d (issued on %d): %v", first+1, n, hellos[first])
+			}
+			var ackSeen bool
+			for _, m := range got {
+				if m.GetAck().GetSeq() == 1 {
+					ackSeen = true
+				}
+			}
+			if !ackSeen {
+				t.Fatal("the renewed certificate was not acknowledged")
+			}
+			st := loadedState(t, dir)
+			sum := sha256.Sum256(der)
+			if st.KeyID == old.KeyID || st.ControlSeq != 1 || st.PendingKeyID != "" || st.RetiredKeyID != "" {
+				t.Fatalf("the state after the renewal: %+v", st)
+			}
+			if status, err := ReadStatus(dir); err != nil || status.CertFingerprint != hex.EncodeToString(sum[:]) {
+				t.Fatalf("status after the renewal: %+v, %v", status, err)
+			}
+			for _, gone := range []string{old.KeyID + keyFileSuffix, old.KeyID + certFileSuffix} {
+				if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
+					t.Errorf("%s stays: %v", gone, err)
+				}
+			}
 		})
 	}
-	// Thirty minutes from an hour ago: in the window at once.
-	r := start(t, dir, nil)
-	waitFor(t, "the second stream", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 2 })
-	waitFor(t, "the replaced key to go", func() bool { return loadedState(t, dir).RetiredKeyID == "" })
-	r.stop()
+}
 
-	hellos, certs, got := script.snapshot()
-	der := *renewed.Load()
-	if !hellos[0].GetResumeUpdates() || hellos[0].GetLastControlSeq() != 0 || hellos[1].GetLastControlSeq() != 1 {
-		t.Fatalf("the Hellos: %v, %v", hellos[0], hellos[1])
-	}
-	if string(certs[0]) != string(oldCert.Raw) || string(certs[1]) != string(der) {
-		t.Fatal("the second stream did not open with the renewed certificate")
-	}
-	var acked bool
-	for _, m := range got {
-		if m.GetAck().GetSeq() == 1 {
-			acked = true
+// waitForLogged is waitFor that shows the Worker's log when it times out.
+func waitForLogged(t *testing.T, r *running, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s; the Worker's log:\n%s", what, r.logs)
 		}
-	}
-	if !acked {
-		t.Fatal("the renewed certificate was not acknowledged")
-	}
-	st := loadedState(t, dir)
-	sum := sha256.Sum256(der)
-	if st.KeyID == old.KeyID || st.ControlSeq != 1 || st.PendingKeyID != "" || st.RetiredKeyID != "" {
-		t.Fatalf("the state after the renewal: %+v", st)
-	}
-	if status, err := ReadStatus(dir); err != nil || status.CertFingerprint != hex.EncodeToString(sum[:]) {
-		t.Fatalf("status after the renewal: %+v, %v", status, err)
-	}
-	for _, gone := range []string{old.KeyID + keyFileSuffix, old.KeyID + certFileSuffix} {
-		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
-			t.Errorf("%s stays: %v", gone, err)
-		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -383,7 +461,7 @@ func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var sent atomic.Bool
+			var sent atomic.Pointer[[]byte]
 			p, script := startUpdateScript(t, nil)
 			p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 			dir := p.enroll()
@@ -392,16 +470,29 @@ func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
+			// Made for the first request and sent again on a stream that
+			// opens before it was acknowledged (a stream cut on a loaded
+			// host: the sixth review's B-M17).
+			var once sync.Mutex
+			script.serve = func(_ int, stream serverStream, hello *workerv1.Hello) error {
+				if der := sent.Load(); der != nil && hello.GetLastControlSeq() < 1 {
+					return script.answerAfter(stream, []*workerv1.ControlEnvelope{renewal(1, *der)}, nil)
+				}
 				return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
 					csr := msg.GetHeartbeat().GetRenewalCsr()
-					if csr == "" || sent.Swap(true) {
+					if csr == "" {
+						return nil
+					}
+					once.Lock()
+					defer once.Unlock()
+					if sent.Load() != nil {
 						return nil
 					}
 					der, err := bad(p, dir, csr, oldCert)
 					if err != nil {
 						return script.fail(err)
 					}
+					sent.Store(&der)
 					return stream.Send(renewal(1, der))
 				})
 			}
@@ -421,11 +512,23 @@ func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
 			})
 			r.stillRunning()
 			r.stop()
-			hellos, _, got := script.snapshot()
+			_, certs, got := script.snapshot()
 			st := loadedState(t, dir)
 			first := keyIDOf(csrKey(t, csrs(got)[0]))
-			if len(hellos) != 1 || st.KeyID != old.KeyID || (st.PendingKeyID == first) != keeps {
-				t.Fatalf("after a certificate that does not fit: %d streams, %+v", len(hellos), st)
+			// Not taken up: every stream opened with the old certificate,
+			// and the Worker never said it connects with a renewed one. (A
+			// count of one stream was the check before; a stream cut by
+			// the silence on a loaded host is no sign of a take-up.)
+			for i, c := range certs {
+				if string(c) != string(oldCert.Raw) {
+					t.Fatalf("stream %d opened with another certificate", i+1)
+				}
+			}
+			if strings.Contains(r.logs.String(), "certificate renewed; connecting with it") {
+				t.Fatalf("the Worker took the certificate up:\n%s", r.logs)
+			}
+			if st.KeyID != old.KeyID || (st.PendingKeyID == first) != keeps {
+				t.Fatalf("after a certificate that does not fit: %d streams, %+v", len(certs), st)
 			}
 			if _, err := os.Stat(filepath.Join(dir, first+keyFileSuffix)); os.IsNotExist(err) == keeps {
 				t.Errorf("the key the Worker waited for: kept %v, want %v (%v)", err == nil, keeps, err)
@@ -519,32 +622,46 @@ func TestReplacedKeyGoesOnlyAfterTheAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
-		switch attempt {
-		case 1:
-			return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
-				csr := msg.GetHeartbeat().GetRenewalCsr()
-				if csr == "" || renewedDER.Load() != nil {
-					return nil
-				}
-				der, err := signFor(p, csr, oldCert, 2*time.Hour)
-				if err != nil {
-					return script.fail(err)
-				}
-				renewedDER.Store(&der)
-				return stream.Send(renewal(1, der))
-			})
-		case 2:
-			// The activation failed: no answer.
-			return status.Error(codes.Unavailable, "the gateway cannot open a session now")
-		case 3:
-			// The answer waits.
-			<-release
+	// The phases follow the certificate a stream opens with, not the
+	// count of streams (the sixth review's B-M17: a stream cut before the
+	// request on a loaded host shifted the count). The renewal is issued on
+	// the first request and sent again until it is acknowledged; the first
+	// stream with it fails before the answer, the next ones wait for it.
+	var withRenewed atomic.Int32
+	script.serve = func(attempt int, stream serverStream, hello *workerv1.Hello) error {
+		_, certs, _ := script.snapshot()
+		der := renewedDER.Load()
+		if der != nil && string(certs[attempt-1]) == string(*der) {
+			switch withRenewed.Add(1) {
+			case 1:
+				// The activation failed: no answer.
+				return status.Error(codes.Unavailable, "the gateway cannot open a session now")
+			default:
+				// The answer waits, on this stream and on any that
+				// follows it while it waits (the Worker gives up on a
+				// silent stream and opens another).
+				<-release
+			}
+			return script.answer(stream, nil)
 		}
-		return script.answer(stream, nil)
+		if der != nil && hello.GetLastControlSeq() < 1 {
+			return script.answerAfter(stream, []*workerv1.ControlEnvelope{renewal(1, *der)}, nil)
+		}
+		return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+			csr := msg.GetHeartbeat().GetRenewalCsr()
+			if csr == "" || renewedDER.Load() != nil {
+				return nil
+			}
+			der, err := signFor(p, csr, oldCert, 2*time.Hour)
+			if err != nil {
+				return script.fail(err)
+			}
+			renewedDER.Store(&der)
+			return stream.Send(renewal(1, der))
+		})
 	}
 	r := start(t, dir, nil)
-	waitFor(t, "the third stream", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 3 })
+	waitForLogged(t, r, "a second stream with the renewed certificate", func() bool { return withRenewed.Load() >= 2 })
 	st := loadedState(t, dir)
 	if st.KeyID == old.KeyID || st.RetiredKeyID != old.KeyID {
 		t.Fatalf("before the answer: %+v", st)
@@ -597,7 +714,7 @@ func TestPins(t *testing.T) {
 func TestWorkerFollowsAnAnnouncedRotation(t *testing.T) {
 	p := startPlane(t)
 	dir := p.enroll()
-	next, err := gateway.PrepareIdentity(p.dir, time.Now())
+	next, err := gateway.PrepareIdentity(p.dir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -613,7 +730,7 @@ func TestWorkerFollowsAnAnnouncedRotation(t *testing.T) {
 		t.Fatalf("before the rotation: %+v", got)
 	}
 	p.stop()
-	rotated, prepared, err := gateway.RotateIdentity(p.dir, time.Now())
+	rotated, prepared, err := gateway.RotateIdentity(p.dir, time.Now)
 	if err != nil || !prepared {
 		t.Fatal(prepared, err)
 	}
@@ -627,7 +744,7 @@ func TestWorkerFollowsAnAnnouncedRotation(t *testing.T) {
 	// Told nothing, a Worker does not follow a rotation.
 	other := p.enroll()
 	p.stop()
-	again, _, err := gateway.RotateIdentity(p.dir, time.Now())
+	again, _, err := gateway.RotateIdentity(p.dir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,7 +898,7 @@ func TestPinsFollowTheConnectionOfTheStream(t *testing.T) {
 	p, script := startUpdateScript(t, nil)
 	dir := p.enroll()
 	pinned := loadedState(t, dir).ServerPin
-	prepared, err := gateway.PrepareIdentity(p.dir, time.Now())
+	prepared, err := gateway.PrepareIdentity(p.dir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

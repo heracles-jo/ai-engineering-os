@@ -1,0 +1,62 @@
+## R1 a kept renewal does not become the key in use: KILLED
+--- FAIL: TestRenewedCertificateIsTakenUp (20.98s)
+        renewal_test.go:355: timed out waiting for the renewal kept; the Worker's log:
+        renewal_test.go:355: timed out waiting for the renewal kept; the Worker's log:
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    21.649s
+FAIL
+
+## R2 the replaced key goes when the renewal is kept, before the answer: KILLED
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.19s)
+    renewal_test.go:667: before the answer: {Version:1 Server:127.0.0.1:60573 ServerPin:sha256:ce74e3162eb67953a84341bf1834d11f478ef265322a9117be1c23522bf16590 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:e8eced7756e12764a0c426ba4a47bcbf NextServerPin: ControlSeq:1 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    1.107s
+FAIL
+
+## B1 the silence does not cut the stream: KILLED
+--- FAIL: TestABlockedSendEndsTheStream (90.08s)
+    stall_test.go:163: no deaf stream ended with a send that blocked (1 deaf streams, the longest cut sends []); its log:
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    90.801s
+FAIL
+
+## Q4 a readable record's stale keys are not removed: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.38s)
+        keys_test.go:542: a readable record with stale keys: "os", [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    1.086s
+FAIL
+
+## E1 enroll takes no lock of the state directory: KILLED
+--- FAIL: TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace (0.07s)
+    worker_test.go:685: file, --replace not given: the other enrollment read worker.json while this one held what it read
+    worker_test.go:707: file, --replace not given: the other enrollment: <nil>
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    0.857s
+FAIL
+
+## T2 the clock is read before the lock: KILLED
+--- FAIL: TestAnOperationThatWaitedChecksTheTimeItGotTheLock (0.06s)
+        identity_test.go:524: checked by a time read before the lock: <nil>
+        identity_test.go:524: checked by a time read before the lock: <nil>
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway   0.749s
+FAIL
+
+## D1 config status reads the directory beside the one it was given: KILLED
+--- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.20s)
+        spelling_test.go:142: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_status,_a249331672/001/d/alias/..": configsync: state.json is not what this Worker wrote: unexpected end of JSON input
+        spelling_test.go:142: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_status,_a32853351/001/d/": configsync: state.json is not what this Worker wrote: unexpected end of JSON input
+        spelling_test.go:142: "d/alias/..": configsync: state.json is not what this Worker wrote: unexpected end of JSON input
+        spelling_test.go:142: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_status,_a1992229837/001/link": configsync: state.json is not what this Worker wrote: unexpected end of JSON input
+        spelling_test.go:142: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_status,_.613346088/001/d/./x/..": configsync: state.json is not what this Worker wrote: unexpected end of JSON input
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/cmd/worker 0.887s
+
+## W0 a test that panics: OTHER
+--- FAIL: TestAnAnswerToNothingSentIsNoProgress (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+panic({0x103c13730?, 0x103d43e80?})
+    /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/p1-001d-mut7-_9yo6hx6/internal/worker/review4_test.go:46 +0x38
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker    0.679s
+FAIL

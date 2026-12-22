@@ -1,0 +1,20 @@
+# 2026-12-22, orchestrator(Claude Code)가 돌렸다. agent/P1-GATE-1의 b4a4fea의 파일, macOS arm64, Docker Desktop. 긴 실행(long=true: probe overlay로 빌드한 cmd/worker, 제품 기본 주기)
+# AEOS_TEST_OWNER=p1-gate-1 AEOS_GATE_SMOKE_LONG=1 mise exec -- scripts/test-integration.sh -v -run '^TestP1GateSmoke$'   → exit 0
+=== RUN   TestP1GateSmoke
+    smoke_integration_test.go:26: setup: long=true elapsed=6.064362333s
+    smoke_integration_test.go:88: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:99: a: enroll and wait for both initial directory surveys elapsed=1.7894035s
+    smoke_integration_test.go:161: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:213: b: publish, apply, then race two edits on the same base elapsed=2m33.087569833s
+    smoke_integration_test.go:227: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:242: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=1m0.123696792s
+    smoke_integration_test.go:286: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:308: d: disconnect B, publish while it is stopped and resume with the same state elapsed=16.918441208s
+    smoke_integration_test.go:325: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:345: e: revoke connected B and try the same certificate again elapsed=14.64295625s
+    smoke_integration_test.go:365: f: sample heartbeat/ack pairs from A and live RSS
+    smoke_integration_test.go:403: P1_GATE_METRICS {"controlplane_rss_kib":23712,"edit_to_observed_ns":35238868000,"heartbeat_rtt_ns":{"count":20,"max":153128000,"median":14734500,"min":8675000,"p95":117554000},"long":true,"publish_to_applied_ns":5531459000,"worker_a_rss_kib":16688}
+    smoke_integration_test.go:404: f: sample heartbeat/ack pairs from A and live RSS elapsed=55.036398083s
+--- PASS: TestP1GateSmoke (307.73s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	308.174s

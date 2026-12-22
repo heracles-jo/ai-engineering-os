@@ -1,0 +1,23 @@
+## revisions: b1 after initial (Mac 1 UTC 2026-12-22T08:44:34Z)
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}
+## revisions: b2: revision 2 by A while B is prepared (Mac 1 UTC 2026-12-22T08:45:38Z)
+{"seq": 2, "id": "01a29ced-7760-77ec-903b-da688c95d2d4", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "createdAt": "2026-12-22T08:45:37.966003Z"}
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}
+## revisions: b2: after stale REST CAS (expect still 2 -> 1) (Mac 1 UTC 2026-12-22T08:46:02Z)
+{"seq": 2, "id": "01a29ced-7760-77ec-903b-da688c95d2d4", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "createdAt": "2026-12-22T08:45:37.966003Z"}
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}
+## revisions: b3: after resolve --mine (Mac 1 UTC 2026-12-22T08:46:47Z)
+{"seq": 3, "id": "01a29cee-3813-7509-b8a0-644d705647b1", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29ced-7760-77ec-903b-da688c95d2d4", "createdAt": "2026-12-22T08:46:27.168998Z"}
+{"seq": 2, "id": "01a29ced-7760-77ec-903b-da688c95d2d4", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "createdAt": "2026-12-22T08:45:37.966003Z"}
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}
+## revisions: c: after auth.json, sample.toml, safe.txt on A (Mac 1 UTC 2026-12-22T08:47:40Z)
+{"seq": 4, "id": "01a29cef-5303-70d7-96cd-6ca37dc110b8", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cee-3813-7509-b8a0-644d705647b1", "createdAt": "2026-12-22T08:47:39.729786Z"}
+{"seq": 3, "id": "01a29cee-3813-7509-b8a0-644d705647b1", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29ced-7760-77ec-903b-da688c95d2d4", "createdAt": "2026-12-22T08:46:27.168998Z"}
+{"seq": 2, "id": "01a29ced-7760-77ec-903b-da688c95d2d4", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "createdAt": "2026-12-22T08:45:37.966003Z"}
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}
+## revisions: d: revision 5 while B is offline (Mac 1 UTC 2026-12-22T08:48:26Z)
+{"seq": 5, "id": "01a29cf0-04e6-71ab-8e30-a4abcd77bd43", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cef-5303-70d7-96cd-6ca37dc110b8", "createdAt": "2026-12-22T08:48:25.269619Z"}
+{"seq": 4, "id": "01a29cef-5303-70d7-96cd-6ca37dc110b8", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cee-3813-7509-b8a0-644d705647b1", "createdAt": "2026-12-22T08:47:39.729786Z"}
+{"seq": 3, "id": "01a29cee-3813-7509-b8a0-644d705647b1", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29ced-7760-77ec-903b-da688c95d2d4", "createdAt": "2026-12-22T08:46:27.168998Z"}
+{"seq": 2, "id": "01a29ced-7760-77ec-903b-da688c95d2d4", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "createdAt": "2026-12-22T08:45:37.966003Z"}
+{"seq": 1, "id": "01a29cec-0290-7b5b-8fb4-78db2775d5a3", "scopeId": "01a29cea-9d67-7337-af63-2f1b3dae82c3", "parent": null, "createdAt": "2026-12-22T08:44:02.406106Z"}

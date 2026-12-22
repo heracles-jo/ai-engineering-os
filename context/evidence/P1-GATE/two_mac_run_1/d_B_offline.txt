@@ -1,0 +1,12 @@
+$ test ! -e offline.txt && echo OK (B, offline)
+OK
+$ worker config status (B, offline)
+Configuration, personal scope: revision 4 (2 files)
+$ worker config history (B, offline)
+Revisions of the owner's own configuration, newest first:
+     5  2026-12-22T08:48:25Z
+     4  2026-12-22T08:47:39Z  (this PC follows it)
+     3  2026-12-22T08:46:27Z
+     2  2026-12-22T08:45:37Z
+     1  2026-12-22T08:44:02Z
+no worker-probe process

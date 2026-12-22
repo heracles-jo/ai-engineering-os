@@ -1,6 +1,100 @@
 # P1-001D 검증 · 2026-12-22
 
-Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. 개발 이력의 base는 `agent/P1-004B-2`다(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge). PR #30은 main에 `5e8a496`으로 merge되었고(2026-12-22 10:55 KST) 그 tree는 `a50a524`와 같다: 의존은 채워졌다. 이 branch에 main을 합치는 것은 이 구현 세션이 하지 않았다. 결정은 [ADR-031](../../../docs/adr/ADR-031.md)(제안). **아래 명령과 변형은 모두 구현한 세션이 돌린 것이다. 독립 리뷰가 아니다.** 독립 리뷰의 판정은 "1차–5차 독립 리뷰"에 reviewer가 낸 그대로 옮겼다.
+Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. 개발 이력의 base는 `agent/P1-004B-2`다(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge). PR #30은 main에 `5e8a496`으로 merge되었고(2026-12-22 10:55 KST) 그 tree는 `a50a524`와 같다: 의존은 채워졌다. 이 branch에 main을 합치는 것은 이 구현 세션이 하지 않았다. 결정은 [ADR-031](../../../docs/adr/ADR-031.md)(제안). **아래 명령과 변형은 모두 구현한 세션이 돌린 것이다. 독립 리뷰가 아니다.** 독립 리뷰의 판정은 "1차–6차 독립 리뷰"에 reviewer가 낸 그대로 옮겼다.
+
+## 7차 독립 리뷰 (f536bf2)
+
+coordinator가 전한 판정(이 세션은 reviewer를 돌리지 않았다): Codex 7A **FAIL**(medium 2: N7, M4-A. low 5), Codex 7B **PASS**(low 5: L21–L25), 새 문맥 Claude는 이 기록 때 아직 도는 중이었다. CI는 `f536bf2`에서 다섯 job 모두 성공했다(coordinator). 보고서: coordinator의 scratchpad `P1-001D_codex_7a.md`, `P1-001D_codex_7b.md`. **아래의 처리와 명령은 구현한 세션의 것이고 독립 리뷰가 아니다.**
+
+## 결함마다의 처리 (7차 리뷰)
+
+| 지적 | 내용 | 처리 | 근거·test |
+|---|---|---|---|
+| A-N7 (medium) | rollback 분류의 맞물린 증거가 모자란다: 발급의 commit과 gateway의 `certificate renewed` log는 따로여서 "뒤의 log 없음"이 "뒤의 발급 없음"이 아니다. 받았지만 쓰지 않은 갱신 | 고침(문서, test). orchestrator의 결정대로 **분류를 없앴다** | [WORKER_RENEWAL.md](../../../docs/runbooks/WORKER_RENEWAL.md) "migration 00012 되돌리기": 값이 있는 채로 되돌렸으면 어느 Worker도 분류하지 않고, 00012가 적용되어 있던 동안 갱신이 발급되었을 수 있는 Worker(확실히 가려낼 증거가 없으면 그 기간에 접속한 모든 Worker, 그것도 모르면 전부)를 폐기하고 다시 등록한다. 옛 key가 지워졌다고 가정하지 않는다. 왜 분류할 수 없는지만 짧게 남기고 (가)·(나)·(다), 맞물린 증거, 예, "되돌리기 전에 남길 것"은 지웠다(test가 받치지 않던 "C가 설치되었다" 같은 문장 포함). 폐기가 모든 인증서를 거절하는지: code(`VerifyPeer`는 `workers.status`가 `revoked`이면 인증서의 행과 계보와 상관없이 `revoked`로 거절한다. `Revoke`는 `workers`와 `worker_certificates`만 쓰고 00012의 표·column을 쓰지 않는다)와 test. 받치는 test가 없어 `TestRenewalAcrossARollback`·`TestRollbackAfterTheWorkerMoved`의 끝에 `revokedAcrossARollback`을 더했다: 00012를 다시 되돌리고 그 schema에서 Worker를 폐기한 뒤, 원래 인증서, 계보를 잃은 갱신, 그 뒤의 갱신이 모두 `revoked`로 거절되는지를 되돌린 schema와 다시 올린 schema에서 본다. 두 test 통과([test-integration-8.txt](test-integration-8.txt)). 제품 code는 바꾸지 않았고 제품 결함은 보지 못했다. ADR-031 한계 15·"승인받는 것" 1, THREAT_MODEL(T-07, 남은 위험 22), [RECOVERY.md](../../../docs/runbooks/RECOVERY.md)(00012 항목을 새로)를 같은 말로 맞췄다 |
+| A-M4 (medium) | ADR-031 "승인받는 것" 10에 `mutations7.py`가 없다 | 고침(문서) | 실행할 수 있는 script 여섯(`mutations2.py`–`mutations7.py`)과 옛 것 하나. `mutations7.py`가 하는 일: `git ls-files -co --exclude-standard`의 파일을 임시 directory에 복사, 사본의 source 변형, `go vet`, 단위(`go test -run`)나 통합(사본의 `scripts/test-integration.sh`, `AEOS_TEST_OWNER` label의 일회용 container) 실행, 판정 기준(6차와 같다), 결과를 저장소의 증거 directory에 쓰기. ACTIVE_TASKS의 approval 항목과 PR 본문은 coordinator가 고친다 |
+| A-N28 (low) | `liveController`가 main에 있던 설정 RPC의 기한 제어에도 걸린다는 것이 ADR에 없다 | 고침(문서) | ADR-031 결정 7과 "승인받는 것" 3(ADR-013 결정 4·한계 3의 항목): controller가 handler가 도는 동안만 쓰이고, 설정 RPC의 `callLimit`·`restartCallLimit`도 같은 controller를 쓴다. 바뀐 것은 controller의 수명이고 timeout 값은 그대로다 |
+| A-N18 (low) | `worker.proto`의 `ControlUpdate` 주석 첫머리가 무조건 전달("delivered at least once", "not sent at all")을 말한다 | 고침(주석) | 첫머리를 "Control Plane이 갖고 있는 동안 보낸다, seq는 건너뛸 수 있다, ack되지 않은 채 끝날 수 있다"로. `make gen`으로 `worker.pb.go`를 다시 만들었다(주석 줄만 바뀌었다). `make contract-breaking` exit 0 |
+| A-N29 (low) | stress-7의 설정 동기화 실패를 "바꾸지 않은 길"로만 적었다 | 고침(이 README) | 다섯 가운데 셋은 `gateway.holdWrites` race(`fb4dde5`가 고침)와 함께였고, 둘(`config_test.go:402` 시간 초과, `:489` fetch 3회)은 원인을 밝히지 못한 관찰로 따로 적었다(아래 "스스로 찾은 것 (7차)"의 줄과 "열린 것") |
+| A-L3, A-N23 (low) | ACTIVE_TASKS·HANDOFF·PR 본문 | coordinator가 고친다 | 이 세션은 건드리지 않았다 |
+| B-L21–L25 (low) | test fixture의 경쟁(L21), 7차가 낮춘 단언의 민감도(L22·L23), ack 관찰의 시간 의존(L24), deadline test의 범위(L25) | 고치지 않음(후속) | 7B가 PASS였고 code를 바꾸면 code 리뷰가 다시 필요하다(orchestrator의 결정). "열린 것"에 하나씩 적었다. L22·L23은 7차가 민감도를 낮춘 것임을 그대로 적었다 |
+
+## 명령과 결과 (8차)
+
+이 세션이 macOS(arm64)에서 돌렸다. 독립 리뷰가 아니다.
+
+| 명령 | 대상 | exit | 기록 |
+|---|---|---|---|
+| `AEOS_TEST_OWNER=p1-001d-8 scripts/test-integration.sh -run 'TestRenewalAcrossARollback$\|TestRollbackAfterTheWorkerMoved$' -v` | `68cb092`의 test | 0 (두 test PASS). 끝난 뒤 그 label의 container 0개 | [test-integration-8.txt](test-integration-8.txt) |
+| `make contract-breaking` | `859a18a` | 0 | [contract-breaking-8.txt](contract-breaking-8.txt) |
+| `make check` | `859a18a`(이 README의 고침은 commit 전) | 0. Go test 일부는 `(cached)`다. 7차에 실패하던 `TestStagingIsBounded`도 통과했다(merge된 main의 것) | [make-check-8.txt](make-check-8.txt) |
+| `make docs-check` | `859a18a`(README 고침 commit 전), 그리고 README commit 뒤 다시 | 0 | [docs-check-8.txt](docs-check-8.txt) |
+| `git diff --check` | 각 commit 전 | 0 | — |
+
+돌리지 않은 것: 통합 test 전체(`make test-integration`), `-race`, 변형 검사(8차는 제품 code를 바꾸지 않았다), 7B가 보인 재현(L21–L25).
+
+## 6차 독립 리뷰 (28d2295)
+
+Codex CLI Part A FAIL(medium 1: N7의 나머지, low 7), Part B FAIL(medium 1: M17, low 4), 둘째 자리의 새 문맥 Claude reviewer(claude-opus-5-5, 990b6e9의 남은 것) PASS(결함 없음), 같은 새 문맥의 Claude reviewer(claude-opus-5-5)의 6차 PASS(low 4), CI run 51009650137 실패(M17). 모두 28d2295.
+
+| reviewer | 도구·model | 본 범위 | 판정 | 보고 |
+|---|---|---|---|---|
+| Codex 6A | Codex CLI(사용자가 로그인한 그대로), `gpt-6.3-astra` | HEAD `28d2295`, task 전체와 6차의 바뀜 | **FAIL**: medium 1(N7의 나머지), low 7(N25·N26·N27 새로, N18·N24·L3·N23 일부 남음) | coordinator의 scratchpad `P1-001D_codex_6a.md` |
+| Codex 6B | Codex CLI, 보고서의 머리에 "OpenAI Codex, GPT-6" | HEAD `28d2295`, 5차 B의 처리와 6차의 바뀜 | **FAIL**: medium 1(M17 새로: CI의 `TestRenewedCertificateIsTakenUp` panic), low 4(L17·L18 일부 남음, L19·L20 새로) | `P1-001D_codex_6b.md` |
+| 새 문맥 Claude Code, `990b6e9`의 둘째 자리 | Claude Code subagent `claude-opus-5-5` | `990b6e9`(Codex WIP를 옮긴 것)의 남은 것 | **PASS**: 결함 없음 | `P1-001D_claude_6_seat2.md` |
+| 새 문맥 Claude Code | Claude Code subagent `claude-opus-5-5`(작성자의 문맥·결론 없음) | `28d2295` | **PASS**: high·medium 없음, low 4(L1 고정 창의 양성 확인, L2 읽히는 기록의 `staleKeyIds`에 test 없음, L3 = Codex M17, L4 `TestABlockedSendEndsTheStream`이 부하에서 거짓으로 실패). reviewer가 따로 적은 것: 최신 commit의 CI는 실패였다 | `P1-001D_claude_6.md` |
+| CI | GitHub Actions run 51009650137, job "linux amd64 (go, web, docs)" | `28d2295`(merge `a83af85`) | **실패**: `make check`에서 `TestRenewedCertificateIsTakenUp` panic(`renewal_test.go:317`, nil 역참조) | — |
+
+Codex가 FAIL이고 CI가 실패했으므로 7차에서 고쳤다. id 앞의 A·B는 Codex 6A·6B, Claude는 새 문맥 Claude Code(28d2295)의 것이다. **아래의 명령·재현·변형은 모두 구현한 세션이 돌린 것이고 독립 리뷰가 아니다.**
+
+## 결함마다의 처리 (6차 리뷰)
+
+"변형"은 [mutations7.py](mutations7.py)(임시 사본, 판정은 mutations6.py와 같다). 결과 [mutations7-unit.txt](mutations7-unit.txt), [mutations7-integ.txt](mutations7-integ.txt).
+
+| 지적 | 내용 | 처리 | 근거·test·재현·변형 |
+|---|---|---|---|
+| B-M17 (medium) = Claude L3 | `TestRenewedCertificateIsTakenUp`이 갱신 없이도 참인 조건(Hello 둘, 빈 `RetiredKeyID`)을 기다리고 nil을 읽어 CI에서 panic | 고침(test). **원인은 test다** | 원인을 먼저 가렸다([m17-cause-7.txt](m17-cause-7.txt)): `28d2295`의 test에 "갱신이 없으면 Worker log와 함께 실패"하는 진단 한 줄을 넣은 사본. 혼자 `GOMAXPROCS=1 -race -count=150`은 모두 통과, 같은 binary 여덟 개를 동시에(load 약 23) 돌리면 여섯이 실패했고 실패마다 Worker log가 `connected` → 약 230ms 뒤 `"no answer to the last heartbeats"`(침묵 timer: test 간격 100ms의 둘, 200ms) → 둘째 `connected`이고 갱신이 없다. 둘째 stream(attempt 2는 갱신하지 않는다)이 두 기다림을 채워 nil을 읽었다. 제품 쪽 가설(6차의 `ownAcks`, Worker가 자기 pending key 쓰기를 "다른 명령의 변경"으로 보는 것)은 log에 없다: 끊긴 까닭은 침묵이고, update가 없어 `ownAcks`는 비어 있으며, `changedOutside`는 Worker 자신의 쓰기를 `s.state`로 따라간다. 고친 것: gateway는 **어느 stream이든 처음 온 요청에** 갱신을 내고 ack될 때까지 다음 stream에서 다시 보낸다. test는 갱신의 양성 증거(nil 아닌 renewed, 바뀐 key와 seq 1, 갱신 인증서로 연 stream, 옛 key의 지움)를 하나씩 기다리고, 시간이 넘으면 Worker log와 함께 실패한다(`waitForLogged`). 기존 단언(갱신 전 stream은 옛 인증서·seq 0, 갱신 인증서로 연 stream은 seq 1, ack, 상태, fingerprint, 옛 key·인증서의 지움)은 그대로. "첫 요청 전에 끊김"을 실제로 돌리는 경우를 더했다(첫 stream은 Hello에 답한 뒤 끝난다). 갱신을 지킨 Worker가 gateway가 그 ack를 읽기를 기다리는 시간이 한 간격이어서 부하에서 ack가 읽히지 않은 일이 있어(8×60 가운데 2) 이 test의 간격을 400ms로 했다. 같은 꼴(한 번만, 어느 stream에서든)의 test를 함께 고쳤다: `TestReplacedKeyGoesOnlyAfterTheAnswer`(stream의 차례가 아니라 그 stream이 연 인증서로 단계를 정한다), `TestRenewedCertificateThatDoesNotFitIsNotUsed`(stream 수 대신 모든 stream이 옛 인증서로 열렸고 "certificate renewed"가 log에 없음), `TestASpentKeyIsDropped`·`TestUndeletableKeysAreKept`의 spent(처음 요청의 key마다 spent라고 답한다). 부하 반복([stress-7.txt](stress-7.txt)): 고치기 전 binary 여덟은 모두 exit 1(TakenUp 52, ReplacedKey 61, SpentKey 8 실패), 고친 binary 여덟은 같은 부하에서 모두 exit 0. 변형 R1(지킨 갱신이 쓰는 key가 되지 않음)·R2(옛 key를 답 전에 지움) 검출. `internal/controlplane`의 통합 test에는 nil을 읽는 같은 꼴이 없었고, 고정 창의 양성 확인은 아래 Claude L1로 고쳤다 |
+| A-N7 (medium) | rollback 분류가 모자란 증거로 (나)·(가)를 정한다 | 고침(문서) | [WORKER_RENEWAL.md](../../../docs/runbooks/WORKER_RENEWAL.md): (가)·(나)는 맞물린 증거가 모두 있을 때만(되돌리기 전에 남긴 REST `certFingerprint`와 `status`가 서로 다름, 그 뒤 서버 log에 그 `workerId`의 `certificate renewed` 없음, 되돌린 뒤 다시 붙기 전의 `status`가 A면 (가), B면 (나)). 지금 깔린 인증서, 되돌린 뒤의 갱신, log가 없음은 각각으로는 근거가 아니라고 적었다. (다)는 가르지 않는다. 그 밖은 모두 판정 불가: 폐기하고 다시 등록. 옛 key는 지웠다고 보지 않는다(`staleKeyIds`, Hello의 답 전의 `retiredKeyId`). "되돌리기 전에 남길 것"을 더했다. 예: `TestRenewalAcrossARollback`, `TestRollbackAfterTheWorkerMoved`, 기록 없음. ADR-031 한계 15와 승인받는 것 1을 맞췄다. 새 권한·RLS 변경 없음 |
+| A-N25 (low) | 탈취 절차가 gateway 관리를 혼자 한다고 가정한다 | 고침(문서) | WORKER_RENEWAL.md 0단계(다른 `prepare`·`rotate`를 멈춘다)와 2단계("This is the prepared certificate."면 멈추고 처음부터), RECOVERY.md의 같은 절 |
+| A-N26 (low) | ADR-011:149–150, ADR-013:98의 대응이 없다. 대체 status가 항목 3 안에서 어긋난다 | 고침(문서) | ADR-031 승인받는 것 3에 ADR-013 결정 4(98행)의 항목, 4에 ADR-011의 DB column 목록(149–150행)과 `renewed_from`. 결정 2의 항목과 더할 문장에 `Unauthenticated`의 우선을 적었다 |
+| A-N27 (low) | 답으로 치는 조건에 6차의 제외가 없다 | 고침(문서) | `api/CONTRACTS.md`와 ADR-031 결정 7: Hello·heartbeat의 답만, update `Ack`의 seq에 온 답은 살아 있음도 진전도 아니다 |
+| A-N18 (low) | proto 주석과 ADR-031:30의 무조건 재전송, CONTRACTS의 부모 폐기에 rollback 예외가 없다 | 고침(문서) | `worker.proto`의 `ControlUpdate` 주석(생성 code `worker.pb.go`도 `make gen`으로), ADR-031 결정 2, CONTRACTS의 활성화·갱신 문장(갱신 관계가 남아 있을 때) |
+| A-N24 (low) | ADR-031:231과 T-26이 `staleKeyIds`를 무조건으로 적는다 | 고침(문서) | 둘 다 결정 10의 조건(같은 store이고 다시 써 내면, 아니면 사람이 지울 id) |
+| A-L3 (low) | 옛 script의 머리말이 판정을 부풀린다 | 고침(문서) | `mutations3.py`·`mutations4.py`·`mutations5.py`의 머리말에 "그때의 설명"과 실제 판정을 덧붙였다(동작은 그대로). `ACTIVE_TASKS.yaml:939`는 coordinator가 고친다 |
+| A-N23 (low) | 지금 상태의 낡은 문장 | 이 README만 | 아래 "열린 것"의 첫 줄을 고쳤다. HANDOFF·ACTIVE_TASKS·PR 본문은 coordinator가 고친다 |
+| B-L17 (low) | `config status`의 철자 test가 d와 e를 가르지 못한다 | 고침(test) | e에 `config/<UUID>/state.json`(읽히지 않는 기록), test가 먼저 `ReadStatus(e)`가 실패하고 `ReadStatus(d)`가 비었는지 보고, 명령의 출력이 "nothing applied yet"인지 본다. 변형 D1(e를 읽음)이 지금은 검출, `28d2295`의 test에서는 살아남았다(사본에서 돌림, exit 0). 입구의 인자를 잡는 것은 하지 않았다: `ReadStatus`가 안에서 `filepath.Join`으로 정리하므로 이 명령에서는 입구의 정리가 결과를 바꾸지 않는다 |
+| B-L18 (low) | 유효 기간을 lock 전에 읽은 시각(단조 시계로 옮긴 것)으로 본다 | 고침 | `RotateIdentity`·`PrepareIdentity`·`LoadIdentities`가 시계(`func() time.Time`)를 받아 lock을 얻은 뒤 읽는다. `serve`는 `time.Now`. test `TestAnOperationThatWaitedChecksTheTimeItGotTheLock`(rotate와 시작하는 server): 기다리기 시작한 것을 hook으로 안 뒤 시계를 만료 뒤로 옮긴다(정해진 sleep 없음). 변형 T2(lock 전에 읽음) 검출 |
+| B-L19 (low) | replay 통합 test가 pins의 중복을 보지 않는다 | 고침(test) | 조용한 구간 뒤에 `wantPins`를 다시(첫 stream, 셋째 rotation, 거둔 rotation). 변형 P1(pins를 두 번 알림)이 새 줄(`renewal_integration_test.go:641`, 첫 stream의 조용한 구간 뒤)에서 검출 |
+| B-L20 (low) | 교체 test의 이른 끝 단언이 자기 동기화에 가려진다 | 고침(test) | 다른 enrollment가 `worker.json`을 읽기 시작하면(기다리기 전에) 닫는 channel을 따로 두고, 이쪽이 쥐고 있는 동안 그것이 오면 실패. 변형 E1(enroll이 lock을 쥐지 않음)이 그 줄(`worker_test.go:685`)에서 검출 |
+| Claude L1 (low) | 통합 test 642·659행의 "update가 와야 한다"가 고정 700ms 창 | 고침(test) | `awaitUpdates`: 기다리는 수가 올 때까지 15초 기한, 그 뒤 조용한 구간은 "더 오지 않는다"에만 |
+| Claude L2 (low) | 읽히는 기록의 `staleKeyIds`를 `--replace`가 지우는 것에 test가 없다 | 고침(test) | `TestUndeletableKeysAreKept`에 stale key 둘이 있는 읽히는 기록. 변형 Q4 검출 |
+| Claude L4 (low) | `TestABlockedSendEndsTheStream`이 부하에서 거짓으로 실패 | 고침(test) | 막힌 send로 끝난 stream이 나올 때까지(다섯까지) stream을 막는다. 아니면 끊긴 send의 시간들과 Worker log와 함께 실패. 고치기 전 package 전체를 여섯 개 동시에(load 약 44) 돌렸을 때 여섯 모두 이것으로 실패했다([stress-7.txt](stress-7.txt)의 pkg-stress). 변형 B1(침묵이 stream을 끊지 않음) 검출 |
+
+### 스스로 찾은 것 (7차)
+
+| 찾은 것 | 처리 |
+|---|---|
+| B-L18의 바뀜(시계를 받는 함수)이 test 호출부를 고치므로, 그 호출부가 든 앞의 두 commit(`88c674a` M17, `e313af1` B-L19)은 그 자체로는 Worker·통합 test가 build되지 않는다 | 고치지 않았다(amend·rebase 금지). `07c628d`부터 build된다. commit message에 적었다 |
+| **제품 결함(스스로 찾음)**: `f3f458e`의 검증에서 `go test -race ./internal/worker/...`가 gateway의 DATA RACE와 panic(nil 역참조, `net/http/internal/http2.(*responseWriter).SetWriteDeadline`, `holdWrites` ← `Connect`의 heartbeat 처리)을 냈다. grpc의 `ServeHTTP`는 요청이 끝나면(client가 stream을 reset) 돌아오지만 method의 goroutine은 그것을 알 때까지 돈다. 그 사이 `holdWrites`가 끝난 handler의 ResponseWriter에 deadline을 두면 server process 전체가 panic으로 멈춘다(인증된 Worker의 stream 끝과 heartbeat가 겹치는 때). 설정 RPC의 `restartCallLimit`(P1-006부터 있는 것)도 같은 꼴이다 | 고침(`fb4dde5`): 두 controller를 lock 뒤에 두고 handler가 돌아오면 아무것도 하지 않는다(`liveController`). test `TestNoDeadlineAfterTheHandlerReturned`(실제 `grpc.Server`와 `handler`로, method가 handler가 돌아온 뒤 `holdWrites`·`restartCallLimit`을 부른다), `TestDeadlinesWhileTheHandlerRuns`. 변형 L1(handler가 끝을 알리지 않음)·L2(끝을 보지 않음) 검출([mutations7-unit-L1-L2.txt](mutations7-unit-L1-L2.txt)). 출력 [race-7-f3f458e.txt](race-7-f3f458e.txt) |
+| `make check`가 `internal/configrepo`의 `TestStagingIsBounded`(`hardening_test.go:809`)에서 실패한다. `28d2295`와 `origin/main`(`6da7b0a`)의 사본에서도 같다 | **이 task가 바꾸지 않은 test의 날짜 폭탄이다**: test는 고정 시계 `2026-12-20 09:00 UTC`에서 48시간 뒤(2026-12-22 09:00 UTC)의 sweep을 기대하는데, store의 `lastSweep`은 `New`가 실제 시각으로 잡는다(`store.go:171`). 실제 시각이 2026-12-22 09:00 UTC를 넘은 뒤로는 `now - lastSweep`이 음수여서 sweep이 돌지 않는다. 고치지 않았다(다른 task의 code, 이 task의 수용 기준 밖): coordinator에게 보고한다. main의 CI도 지금부터 이것으로 실패한다 |
+| package 전체를 부하에서 돌릴 때 `internal/worker`의 설정 동기화 test가 다섯 번 실패했다(stress-7의 pkg-stress) | 8차에 다시 읽었다(7차 리뷰 A-N29): 셋(pkg-stress-1·2·6의 `TestRunPublishesWhatWasChanged`, "race detected during execution of test")은 같은 실행의 `gateway.holdWrites` DATA RACE와 함께였다. 그 race는 `fb4dde5`가 고친 것이다(위 줄). 나머지 둘(pkg-stress-3의 `TestRunFollowsAgainAfterReconnecting` "fetched 3 times for two revisions"(`config_test.go:489`), pkg-stress-4의 `TestRunPublishesWhatWasChanged` "timed out waiting for the desktop to get the change"(`config_test.go:402`))에는 race 보고가 없고 **원인을 밝히지 못한 관찰**이다. 고치지 않고 "열린 것"에 적었다 |
+
+## 명령과 결과 (7차)
+
+돌린 tree는 `19a4a1d`(scratch의 깨끗한 detached worktree, `git fetch origin` 뒤). 다른 worktree의 test가 같이 돌던 host였다(load 16–20). 그 앞의 `f3f458e` 실행은 gateway의 race를 잡았다(위 "스스로 찾은 것", [race-7-f3f458e.txt](race-7-f3f458e.txt), [make-check-7-f3f458e.txt](make-check-7-f3f458e.txt), [make-test-integration-7-f3f458e.txt](make-test-integration-7-f3f458e.txt)).
+
+| 명령 | exit | 출력 | 결과 |
+|---|---|---|---|
+| `mise exec -- make check` | **2** | [make-check-7.txt](make-check-7.txt) | `ok` 21줄. **실패는 `internal/configrepo`의 `TestStagingIsBounded` 하나**: 이 task가 바꾸지 않은 test의 날짜 폭탄(위). `28d2295`와 `origin/main` `6da7b0a`의 사본에서도 실패한다 |
+| `mise exec -- go test -count=1 -race ./internal/worker/... ./internal/gateway/ ./cmd/controlplane/ ./cmd/worker/ ./internal/enrollment/` | 0 | [race-7.txt](race-7.txt) | 여섯 package ok, DATA RACE 없음 |
+| `mise exec -- make contract-breaking` | 0 | [contract-breaking-7.txt](contract-breaking-7.txt) | `buf breaking` 통과(proto는 주석만 바뀌었다) |
+| `GOOS=windows mise exec -- go vet ./internal/worker ./internal/dirlock ./internal/gateway ./cmd/...`, 같은 것을 `GOOS=linux` | 0, 0 | — (출력 없음) | build 확인만 |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-001d-7 mise exec -- make test-integration` | **2** | [test-integration-7.txt](test-integration-7.txt) | PostgreSQL 18.7, `ok` 22줄. **실패는 같은 `TestStagingIsBounded` 하나**. 끝난 뒤 `aeos.owner=p1-001d-7` container 0개 |
+| `mise exec -- make docs-check` | 0 | [docs-check-7.txt](docs-check-7.txt) | 66 tests OK |
+| `git diff --check a50a524...HEAD` | 0 | — | 공백 오류 없음 |
+| `python3 context/evidence/P1-001D/mutations7.py unit`, `... unit L1,L2`, `AEOS_TEST_OWNER=p1-001d-7 ... integ` | 0, 0, 0 | [mutations7-unit.txt](mutations7-unit.txt), [mutations7-unit-L1-L2.txt](mutations7-unit-L1-L2.txt), [mutations7-integ.txt](mutations7-integ.txt) | R1·R2·B1·Q4·E1·T2·D1·L1·L2·P1 검출, 대조 W0 OTHER. 변형 D1은 `28d2295`의 test에서 살아남았다(사본, exit 0) |
+| 부하 반복(M17 원인과 고친 뒤) | — | [m17-cause-7.txt](m17-cause-7.txt), [stress-7.txt](stress-7.txt) | 위 "결함마다의 처리 (6차 리뷰)"의 M17 |
+
+**완료로 적지 않는다**: `make check`와 `make test-integration`이 날짜 폭탄 하나로 0이 아니다. 이 task의 test는 모두 통과했지만, 검증 실패 상태이므로 그 test가 고쳐지기 전에는 CI도 실패한다.
 
 ## 5차 독립 리뷰 (58642c3)
 
@@ -512,11 +606,17 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 
 ## 열린 것
 
-- 지금(6차 수정 때): branch는 push되어 있고 PR #38이 main을 향해 열려 있다(coordinator가 main `37df047`을 합치고 push했다: 이 문단의 5차 판 "main을 합치는 것, push, PR"은 그때 이미 끝난 일이었다, 5차 리뷰 A-N23). 6차 수정의 commit은 이 세션이 push하지 않았다. 남은 것: 6차 수정에 대한 독립 리뷰(Codex와 새 문맥 Claude Code, 5차의 새 문맥 Claude 판정도 아직), 최신 commit의 CI, 명시 승인(ADR-031 "승인받는 것" 1–13), merge. `990b6e9`의 둘째 reviewer 자리는 비어 있다.
+- 지금(7차 수정 때): branch는 push되어 있고 PR #38이 main을 향해 열려 있다. 6차 수정은 리뷰를 받았다(위 "6차 독립 리뷰": Codex A·B FAIL, 새 문맥 Claude PASS 둘, `28d2295`의 CI 실패). 7차 수정의 commit은 이 세션이 push하지 않았다. 남은 것: 7차 수정에 대한 독립 리뷰(Codex와 새 문맥 Claude Code), 최신 commit의 CI, 명시 승인(ADR-031 "승인받는 것" 1–13), merge. `990b6e9`의 둘째 reviewer 자리는 6차에 채워졌다(PASS).
 - 예전부터 있는 것(5차 리뷰 B 4절): 상대 경로와 논리적 `PWD`로, 설정 directory 분리 검사(`configsync.New`의 `filepath.Abs`)와 직접 여는 파일이 다른 directory를 볼 수 있다. main에도 있고 이 task가 바꾸지 않았다. ADR-015의 분리 보장에 걸린다: "제안(승인 전)" task 감.
 - 사용자가 고를 것: 갱신의 끝(상한 없음 / 7일보다 긴 사슬 총수명 상한), ADR-013·ADR-011·ADR-024 문장의 변경, rollback 뒤 남는 부모 인증서의 정리.
 - 남은 경쟁: 명령이 lock을 얻은 뒤 그 경로의 directory를 옮기거나 link를 바꾸는 것(ADR-031 한계 18, 닫는 길 `openat`은 "제안(승인 전)").
 - test가 없는 것: 실제 OS keychain이 해독 오류를 내는 경우(그 오류형은 메모리 keychain으로 넣었다), Windows의 `LockFileEx`와 Windows의 경로 철자(build와 `GOOS=windows go vet`만), Linux에서의 실행(`GOOS=linux go vet`만), 사람이 lock 없이 `worker.json`을 고치는 경우(한계 12), 멈춘 key store 호출(끊을 수 없다, 한계 12), `ca rotate`의 철자(`serve`의 입구는 6차에 test가 생겼다: B-L17).
-- 부하에서 한 번씩 실패한 단위 test 둘(`TestASpentKeyIsDropped`의 한 경우, `TestReplacedKeyGoesOnlyAfterTheAnswer`, 위 "명령과 결과 (6차)"). 원인은 확인하지 못했다.
+- 6차에 부하에서 한 번씩 실패한 단위 test 둘(`TestASpentKeyIsDropped`의 한 경우, `TestReplacedKeyGoesOnlyAfterTheAnswer`)은 7차에 M17과 같은 꼴(한 번만, 어느 stream에서든)로 보고 고쳤다(위 "결함마다의 처리 (6차 리뷰)"). 남은 부하 흔들림: package 전체를 `GOMAXPROCS=1`로 여섯 개 동시에(load 약 44) 돌릴 때 `internal/worker`의 설정 동기화 test가 다섯 번 실패했다([stress-7.txt](stress-7.txt)). 셋(pkg-stress-1·2·6, `TestRunPublishesWhatWasChanged`)은 같은 실행의 `gateway.holdWrites` DATA RACE와 함께였고 그 race는 `fb4dde5`가 고쳤다(고친 뒤 같은 부하로 다시 돌려 보지는 않았다). 나머지 둘은 race 보고가 없고 원인을 밝히지 못했다: pkg-stress-3의 `TestRunFollowsAgainAfterReconnecting`("fetched 3 times for two revisions", `config_test.go:489`), pkg-stress-4의 `TestRunPublishesWhatWasChanged`("timed out waiting for the desktop to get the change", `config_test.go:402`). CI에서 실패한 적은 없다. 고치지 않았다(7차 리뷰 A-N29).
+- 7차 리뷰 B의 low 다섯(후속. Codex 7B는 PASS였고, 8차는 code를 바꾸지 않았다: 바꾸면 code 리뷰가 다시 필요하다):
+  - B-L21: `TestRenewedCertificateIsTakenUp`의 test gateway는 replay를 stream이 열릴 때 정하고, heartbeat 처리는 갱신이 이미 있으면(`renewed.Load() != nil`) 아무것도 하지 않는다. 앞 stream의 handler가 서명하고 저장하는 것이 다음 stream의 replay 판단 뒤에 오면 그 갱신은 지금 stream에 가지 않고, 지금 stream은 답을 계속 받으므로 다시 열리지 않아 test가 시간 초과로 실패할 수 있다(reviewer가 사본에서 그 순서를 잡아 재현했다). `Load`·서명·`Store`가 따로여서 겹친 handler가 한 번만 발급한다는 보장도 없다. 제품의 registry는 session 단위로 직렬화하고 교환 때 남은 update를 읽는다(reviewer: 새 제품 결함 없음). 8차는 그 줄을 읽어 확인했고 재현은 돌리지 않았다. 닫는 길: fixture의 발급을 직렬화하고 뒤의 CSR 처리에서 남은 갱신을 다시 보내기, 재접속의 replay 판단 직후의 발급을 test로.
+  - B-L22: **7차가 단언의 민감도를 낮췄다.** `firstKeyOnly`(`keys_test.go`)는 재전송을 받치려고 첫 key의 요청마다 `spent`를 답한다. 그래서 Worker가 seq가 맞는 첫 답을 무시하고 뒤의 답으로 회복해도 통과한다: reviewer의 변형(`spent && seq != 2`)이 `28d2295`에서는 실패하고 `f536bf2`에서는 통과했다. 모든 `spent`를 무시하는 변형은 아직 잡는다. 또 214·470행의 기다림은 gateway가 답을 보내기 전의 요청 수를 세므로, Worker가 유효한 답을 받기 전에 test가 Worker를 멈출 수 있다(reviewer가 첫 답을 끊고 둘째를 늦춰 재현). 닫는 길: 끊기지 않은 첫 답의 경우를 따로 두고(다음 CSR이 다른 key인지), 재접속의 경우는 pending/stale key의 바뀜을 기다리기.
+  - B-L23: **7차가 단언의 민감도를 낮췄다.** `TestRenewedCertificateThatDoesNotFitIsNotUsed`의 `len(hellos) == 1`을 stream마다의 인증서 비교와 성공 log의 부재로 바꾸어, 맞지 않는 갱신을 거절한 뒤 건강한 stream이 그대로 도는지를 더 보지 않는다: 지키지 않은 update를 ack한 뒤 쓸데없이 다시 붙는 변형이 `28d2295`에서는 실패하고 `f536bf2`에서는 통과했다. 그 ack가 빠지는 것은 (전부터) 잡지 않는다. 닫는 길: 끊기지 않는 stream에서 update의 ack와 그 뒤의 CSR이 같은 stream에 오는지 보는 경우를 따로 두고, 끊김을 허용하는 경우는 그대로 두기.
+  - B-L24: `TestRenewedCertificateIsTakenUp`의 ack 관찰은 여전히 시간에 기댄다. 간격을 400ms로 늘려 확률을 줄였을 뿐, Worker를 멈추고 기록을 읽기 전에 gateway가 ack를 받은 것을 기다리지 않는다(reviewer: 갱신을 보낸 뒤 gateway의 다음 receive를 520ms 늦추면 두 subtest가 "the renewed certificate was not acknowledged"로 실패). 처음의 nil panic(M17)과는 다른 것이다. 닫는 길: gateway 쪽의 ack 사건으로 동기화하고, 끊긴 ack와 `Hello.last_control_seq`로의 회복은 따로.
+  - B-L25: gateway의 deadline test(`live_test.go`)는 handler가 돌아온 뒤 write 수만 비교하고, `TestDeadlinesWhileTheHandlerRuns`는 controller를 직접 만들어 handler의 연결과 설정 RPC의 기한을 거치지 않는다. 설정 RPC의 기한 적용을 지우는 변형과 Connect의 controller를 요청 context에서 빼는 변형이 두 test를 통과한다(reviewer). 느린 reader를 보는 다른 gateway test(`updates_test.go`, `config_test.go`)가 있어 심각도는 낮다. 닫는 길: 돌고 있는 method의 context에서 두 helper를 거치고, Connect의 write deadline과 설정 RPC의 처음·다시 둔 read/write deadline을 단언하고, 돌아온 뒤 두 수를 보기.
 - 시간에 기대는 test 가운데 이번에 바꾸지 않은 것: `TestWaitingForTheLockEnds`의 기다림, trust test의 1.5초, identity test의 300ms 창(`TestRotationRemovesOnlyWhatItRead`, `TestAServerReadsTheCertificatesOfOneMoment`, `TestServeWaitsForTheCertificateCommands`: 기다리지 않는 쪽은 그 안에 끝나므로 바쁜 host에서는 놓칠 수 있다. 거짓 실패가 아니라 거짓 통과 쪽이다).
 - 실제 Keychain·Secret Service에서의 갱신, Linux binary, 두 PC·NAT(AT-004는 `PARTIAL` 그대로), 실제 시계로 7일.

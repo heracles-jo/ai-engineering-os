@@ -1,0 +1,127 @@
+make docs-check @ 859a18a (README edits uncommitted): exit 0
+
+== docs-check.txt ==
+python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
+python3 -B scripts/test_pr_audit.py
+pr-audit: IsADirectoryError (Is a directory)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: gh listed no pull request
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+..pr-audit: diff-tree failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+....pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: FileNotFoundError (No such file or directory)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: status failed
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+...pr-audit: git status exited 128 (what it said is not shown here: run it by hand to read it)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.....pr-audit: pull request #11 is listed twice
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: CLOSED_UNMERGED.json is not an object
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: pull request record 1 of the 1 listed is malformed (what it holds is not shown here)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.......pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.........................................pr-audit: refs/remotes/origin/main does not name a commit (git fetch origin)
+pr-audit: a command failed or the input is malformed, nothing can be concluded
+.
+----------------------------------------------------------------------
+Ran 66 tests in 76.498s
+
+OK
