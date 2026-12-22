@@ -1,0 +1,69 @@
+# 리뷰 1차 뒤의 변형 아홉. store.go(50d6f6a의 것과 같은 내용)의 사본을 go test -overlay로 넘겼다(worktree는 바꾸지 않았다).
+# m1 호출을 뺀다 / m2 strictObjects를 뺀다 / m3 거부를 git 오류(5xx)로 / m4 규칙을 tree.mode로 / m5 head의 tree를 검사
+# m6 rev-list 대신 root tree 하나만 검사(Claude L1) / m7 door를 지우지 않는다(Codex L2, Claude L3) / m8 검사를 Store.check 뒤로(Claude L3) / m9 검사를 검사 자리 전으로(Claude L3)
+$ for m in m1..m9; do mise exec -- go test -count=1 -overlay <m>.json -run 'TestRestore|TestARestored' ./internal/configrepo/; done   (FAIL 줄과 test의 메시지만 추림)
+== m1_no_call
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (12.02s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (5.32s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (6.70s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (4.95s)
+    restore_test.go:656: the rollback to the tree: configrepo: the revision breaks the rules: secret.later-rule ([{Rule:secret.later-rule Path:notes.md Line:1}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	61.797s
+== m2_no_strict
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (9.33s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (5.10s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (4.23s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (3.47s)
+    restore_test.go:656: the rollback to the tree: configrepo: the revision breaks the rules: secret.later-rule ([{Rule:secret.later-rule Path:notes.md Line:1}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	54.483s
+== m3_server_fault
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (11.21s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (7.48s)
+        restore_test.go:597: the rollback to the tree: git index-pack: exit status 128: error: object 8344cf1669558b1c1eef97230dfd554a8cb068da: badFilemode: contains bad file modes
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (3.73s)
+        restore_test.go:597: the rollback to the tree: git index-pack: exit status 128: error: object 340721164d33b2dfb1b1ee39cbf9c813e3906f37: badFilemode: contains bad file modes
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (2.87s)
+    restore_test.go:656: the rollback to the tree: git index-pack: exit status 128: error: object 511f2ad78fbfa44e1ea9c0bfa46a605efffdc08a: badFilemode: contains bad file modes
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	53.103s
+== m4_other_rule
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (7.87s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (3.46s)
+        restore_test.go:597: the rollback to the tree: configrepo: the revision breaks the rules: tree.mode ([{Rule:tree.mode Path: Line:0}]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (4.41s)
+        restore_test.go:597: the rollback to the tree: configrepo: the revision breaks the rules: tree.mode ([{Rule:tree.mode Path: Line:0}]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (3.87s)
+    restore_test.go:656: the rollback to the tree: configrepo: the revision breaks the rules: tree.mode ([{Rule:tree.mode Path: Line:0}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	44.317s
+== m5_head_tree
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (7.93s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (3.96s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (3.97s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (2.91s)
+    restore_test.go:656: the rollback to the tree: configrepo: the revision breaks the rules: secret.later-rule ([{Rule:secret.later-rule Path:notes.md Line:1}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	45.059s
+== m6_root_only
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (5.44s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (2.75s)
+        restore_test.go:597: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	31.853s
+== m7_no_remove
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (6.85s)
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (4.42s)
+        restore_test.go:617: the check's directory was left behind: [/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestRestoreChecksTheRawTreeAsTheDoorDoesodd.md1166856088/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/24642fb6e44e3d3c4d5d503a71ca3c5a1625cc5a/door]
+    --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (2.43s)
+        restore_test.go:617: the check's directory was left behind: [/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestRestoreChecksTheRawTreeAsTheDoorDoessubodd.md1850605536/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/9206310841fb04e1b2bc128e36d655768757493a/door]
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	41.809s
+== m8_after_check
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (1.10s)
+    restore_test.go:656: the rollback to the tree: configrepo: the revision breaks the rules: secret.later-rule ([{Rule:secret.later-rule Path:notes.md Line:1}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	17.755s
+== m9_before_turn
+--- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (2.31s)
+    restore_test.go:664: with every place taken: configrepo: the revision breaks the rules: bundle.invalid ([{Rule:bundle.invalid Path: Line:0}])
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	23.102s
