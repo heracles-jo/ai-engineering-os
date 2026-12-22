@@ -52,4 +52,3 @@ panic({0x1013032c8?, 0x101433e70?})
 	/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/p1-001d-mut6-efub9xp0/internal/worker/review4_test.go:46 +0x38
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.833s
 FAIL
-
