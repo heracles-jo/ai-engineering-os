@@ -14,7 +14,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,6 +67,17 @@ type State struct {
 	// is removed, with its certificate, once a stream opened with the new
 	// one.
 	RetiredKeyID string `json:"retiredKeyId,omitempty"`
+	// StaleKeyIDs name keys, in KeyStorage, that this enrollment no longer
+	// uses and that could not be removed yet. They are removed, with their
+	// certificates, each time a stream opens.
+	StaleKeyIDs []string `json:"staleKeyIds,omitempty"`
+}
+
+// equal reports whether two states say the same.
+func (s State) equal(o State) bool {
+	a, b := s, o
+	a.StaleKeyIDs, b.StaleKeyIDs = nil, nil
+	return reflect.DeepEqual(a, b) && slices.Equal(s.StaleKeyIDs, o.StaleKeyIDs)
 }
 
 var pinPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -116,6 +129,11 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a malformed pending key id", stateFile)
 	case s.RetiredKeyID != "" && (!keyIDPattern.MatchString(s.RetiredKeyID) || s.RetiredKeyID == s.KeyID):
 		return fmt.Errorf("worker: %s holds a malformed retired key id", stateFile)
+	}
+	for _, id := range s.StaleKeyIDs {
+		if !keyIDPattern.MatchString(id) || id == s.KeyID || id == s.PendingKeyID {
+			return fmt.Errorf("worker: %s holds a malformed stale key id", stateFile)
+		}
 	}
 	return nil
 }
@@ -185,28 +203,45 @@ func replacedKey(record []byte, replace bool) (storage, keyID string) {
 }
 
 // replacedKeys is replacedKey with the keys a renewal made (ADR-031): the
-// key in use first, then the one made for the next certificate and the one
-// a renewal replaced, each only when it is what a key id is.
+// key in use first, then the one made for the next certificate, the one a
+// renewal replaced and those that could not be removed yet, each only when
+// it is what a key id is. Each field is read by itself: one that is
+// damaged does not keep the others from going.
 func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 	if !replace {
 		return "", nil
 	}
-	var s struct {
-		KeyStorage   string `json:"keyStorage"`
-		KeyID        string `json:"keyId"`
-		PendingKeyID string `json:"pendingKeyId"`
-		RetiredKeyID string `json:"retiredKeyId"`
-	}
-	if json.Unmarshal(record, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(record, &fields) != nil {
 		return "", nil
 	}
-	ids = []string{s.KeyID}
-	for _, id := range []string{s.PendingKeyID, s.RetiredKeyID} {
-		if keyIDPattern.MatchString(id) && id != s.KeyID {
+	text := func(name string) string {
+		var v string
+		if json.Unmarshal(fields[name], &v) != nil {
+			return ""
+		}
+		return v
+	}
+	storage, keyID := text("keyStorage"), text("keyId")
+	if !keyIDPattern.MatchString(keyID) || (storage != StorageOS && storage != StorageFile) {
+		return "", nil
+	}
+	ids = []string{keyID}
+	more := []string{text("pendingKeyId"), text("retiredKeyId")}
+	var stale []json.RawMessage
+	_ = json.Unmarshal(fields["staleKeyIds"], &stale)
+	for _, raw := range stale {
+		var id string
+		if json.Unmarshal(raw, &id) == nil {
+			more = append(more, id)
+		}
+	}
+	for _, id := range more {
+		if keyIDPattern.MatchString(id) && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
-	return s.KeyStorage, ids
+	return storage, ids
 }
 
 func saveState(dir string, s State) error {
@@ -290,16 +325,24 @@ func serverTLS(pin, next string, now func() time.Time) *tls.Config {
 // TrustServer changes how this Worker checks the gateway: by the
 // fingerprint pin, or with an empty pin by name with the roots of the
 // system. It is what a Worker is told after the gateway certificate
-// changed.
+// changed. It holds the lock of the state directory while it reads and
+// writes, as every writer of worker.json does: a running Worker does not
+// write over it, and it does not write over the Worker.
 func TrustServer(dir, pin string) (State, error) {
-	state, err := LoadState(dir)
-	if err != nil {
-		return State{}, err
-	}
 	if pin != "" {
+		var err error
 		if pin, err = NormalizePin(pin); err != nil {
 			return State{}, err
 		}
+	}
+	unlock, err := lockState(dir)
+	if err != nil {
+		return State{}, err
+	}
+	defer unlock()
+	state, err := LoadState(dir)
+	if err != nil {
+		return State{}, err
 	}
 	// What the gateway said it presents next is forgotten with the rest:
 	// whoever runs this decides what the Worker trusts.

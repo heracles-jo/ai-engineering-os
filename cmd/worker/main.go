@@ -232,6 +232,12 @@ func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			}
 			o.StateDir, o.Code = *stateDir, code
 			_, err = worker.Enroll(cmd.Context(), o)
+			// Enrolled, with keys of the replaced enrollment left: said
+			// after what was enrolled, and the command fails.
+			var left *worker.KeysLeftError
+			if errors.As(err, &left) {
+				err = nil
+			}
 			if errors.Is(err, worker.ErrAlreadyEnrolled) {
 				return fmt.Errorf("%w; --replace enrolls again as a new Worker (revoke the old one in the Control Plane)", err)
 			}
@@ -248,6 +254,9 @@ func newEnrollCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			fmt.Fprintf(cmd.OutOrStdout(), "Enrolled. The enrollment is in %s\n", *stateDir)
 			describe(cmd.OutOrStdout(), status, *stateDir)
 			fmt.Fprintln(cmd.OutOrStdout(), "Connect with: "+binary+" run")
+			if left != nil {
+				return left
+			}
 			return nil
 		},
 	}

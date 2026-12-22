@@ -92,6 +92,14 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
+	// The lock of the state directory is held from the one reading of
+	// worker.json to the last write (ADR-031): a running Worker does not
+	// renew the enrollment this one replaces while it is replaced.
+	unlock, err := lockState(o.StateDir)
+	if err != nil {
+		return State{}, err
+	}
+	defer unlock()
 	// worker.json is read once. Whether this enrollment may go on, and
 	// which key it replaces if it was asked to replace one, are both said
 	// by that one reading (the fourth review's M-8): read twice, another
@@ -161,18 +169,71 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	// enrollment put here after this one read worker.json.
 	// That is the key in use and, after a renewal began or ended (ADR-031),
 	// the key made for the next certificate and the one it replaced.
+	// A key that cannot be removed now is not forgotten: when it is in the
+	// store of the new enrollment, worker.json names it and the Worker
+	// removes it when it connects; either way Enroll says so.
+	var left []string
 	for _, oldKeyID := range oldKeyIDs {
 		if oldKeyID == keyID {
 			continue
 		}
-		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
-			_ = old.Delete(oldKeyID)
-		}
-		if oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {
-			_ = os.Remove(oldCert)
+		if err := removeKey(oldStorage, o.StateDir, oldKeyID); err != nil {
+			left = append(left, oldKeyID)
 		}
 	}
-	return state, nil
+	if len(left) == 0 {
+		return state, nil
+	}
+	kept := false
+	if oldStorage == state.KeyStorage {
+		next := state
+		next.StaleKeyIDs = left
+		if saveState(o.StateDir, next) == nil {
+			state, kept = next, true
+		}
+	}
+	return state, &KeysLeftError{Storage: oldStorage, KeyIDs: left, Kept: kept}
+}
+
+// KeysLeftError says an enrollment that replaced another succeeded, and
+// that keys of the one it replaced could not be removed.
+type KeysLeftError struct {
+	// Storage is the store they are in, and KeyIDs their ids.
+	Storage string
+	KeyIDs  []string
+	// Kept says worker.json names them: the Worker removes them when it
+	// connects. Otherwise they must be removed by hand.
+	Kept bool
+}
+
+func (e *KeysLeftError) Error() string {
+	where := "remove them by hand"
+	if e.Kept {
+		where = "worker.json names them and the Worker removes them when it connects"
+	}
+	return fmt.Sprintf("worker: enrolled, but %d key(s) of the replaced enrollment could not be removed from the %s key store (%s): %s",
+		len(e.KeyIDs), e.Storage, where, strings.Join(e.KeyIDs, ", "))
+}
+
+// removeKey removes the key with id from the store storage names and its
+// certificate from dir. A key or a certificate that is not there is
+// removed already.
+func removeKey(storage, dir, id string) error {
+	store, err := openKeyStore(storage, dir)
+	if err != nil {
+		return err
+	}
+	if err := store.Delete(id); err != nil {
+		return err
+	}
+	path, err := certPath(dir, id)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("worker: remove a certificate: %w", err)
+	}
+	return nil
 }
 
 // makeKey makes a key pair for a certificate: the private key, its PKCS#8

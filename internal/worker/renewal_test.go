@@ -407,21 +407,28 @@ func TestRenewedCertificateThatDoesNotFitIsNotUsed(t *testing.T) {
 			}
 			r := start(t, dir, nil)
 			waitFor(t, "the update kept", func() bool { return loadedState(t, dir).ControlSeq == 1 })
-			waitFor(t, "a request for another key", func() bool {
+			// A certificate that is not for the key the Worker waits for
+			// answers an earlier request: the key stays, and is asked for
+			// again. One for that key spends it, used or not.
+			keeps := name == "another key" || name == "not a certificate"
+			waitFor(t, "the next request", func() bool {
 				_, _, got := script.snapshot()
 				all := csrs(got)
-				return len(all) >= 2 && !csrKey(t, all[0]).Equal(csrKey(t, all[len(all)-1]))
+				if len(all) < 2 {
+					return false
+				}
+				return csrKey(t, all[0]).Equal(csrKey(t, all[len(all)-1])) == keeps
 			})
 			r.stillRunning()
 			r.stop()
 			hellos, _, got := script.snapshot()
 			st := loadedState(t, dir)
 			first := keyIDOf(csrKey(t, csrs(got)[0]))
-			if len(hellos) != 1 || st.KeyID != old.KeyID || st.PendingKeyID == first {
+			if len(hellos) != 1 || st.KeyID != old.KeyID || (st.PendingKeyID == first) != keeps {
 				t.Fatalf("after a certificate that does not fit: %d streams, %+v", len(hellos), st)
 			}
-			if _, err := os.Stat(filepath.Join(dir, first+keyFileSuffix)); !os.IsNotExist(err) {
-				t.Errorf("the key of the certificate not used stays: %v", err)
+			if _, err := os.Stat(filepath.Join(dir, first+keyFileSuffix)); os.IsNotExist(err) == keeps {
+				t.Errorf("the key the Worker waited for: kept %v, want %v (%v)", err == nil, keeps, err)
 			}
 		})
 	}
@@ -735,7 +742,9 @@ func TestSettleThatCannotBeRecordedEndsTheStream(t *testing.T) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.settle(); err != nil {
+	// Recorded, it changed what is trusted: the stream ends with its
+	// channel.
+	if err := s.settle(); !errors.Is(err, errTrustChanged) {
 		t.Fatal(err)
 	}
 	if got := loadedState(t, dir); got.ServerPin != next || got.NextServerPin != "" {
