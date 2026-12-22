@@ -12,7 +12,9 @@
 # tools, and nothing else of the environment.
 #
 #   scripts/ci-preflight.sh          tools of every job
-#   scripts/ci-preflight.sh docker   and a Docker daemon (integration tests)
+#   scripts/ci-preflight.sh docker   and a Docker daemon with the Compose plugin
+#                                    (every Linux job asks for both, though only
+#                                    make check and make test-compose use Compose)
 set -euo pipefail
 
 # The configuration store has git refuse a file mode git would tidy

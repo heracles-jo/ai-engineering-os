@@ -769,7 +769,7 @@
       "agent": "Codex (구현), Claude Code (수정)",
       "implementation": "820a49f",
       "evidence": "context/evidence/P1-006/",
-      "acceptance_result": "구현과 일곱 round의 수정이 독립 리뷰를 통과했다(마지막 round: Codex CLI와 Claude Code 새 문맥 reviewer가 f418d8e에서 high·medium 없음). 그 변경(eedf860..f418d8e)을 agent/P1-004B-2 위로 옮긴 diff(de88c86..2f7f1b2)도 두 reviewer가 PASS(low만). 검사 결과는 context/evidence/P1-006/README.md의 \"main 쪽으로 옮기기\". PR, 최신 CI, 사람의 명시 승인 대기. P1-004B(PR #30)에 의존한다: #30이 먼저 main에 들어가야 한다",
+      "acceptance_result": "구현과 일곱 round의 수정이 독립 리뷰를 통과했다(마지막 round: Codex CLI와 Claude Code 새 문맥 reviewer가 f418d8e에서 high·medium 없음). 그 변경(eedf860..f418d8e)을 agent/P1-004B-2 위로 옮긴 diff(de88c86..2f7f1b2)도 두 reviewer가 PASS(low만). 검사 결과는 context/evidence/P1-006/README.md의 \"main 쪽으로 옮기기\". P1-004B(PR #30)는 main에 들어갔다(5e8a496). PR은 #34이고 사용자의 명시 승인을 받았다(delivery.approval). 남은 것은 main 7534096을 합친 뒤의 commit의 독립 리뷰 둘과 CI, merge, main의 CI다(delivery)",
       "cross_provider_review": "통과: Codex CLI 0.179.0(gpt-6.3-astra, P1-006_fix_codex_7, 70713f6..f418d8e, high·medium 없음, low 7). 같은 공급자의 새 문맥 reviewer(claude-fable-5-2, P1-006_claude_8, 70713f6..f418d8e): 통과(low 5). 옮긴 diff(de88c86..2f7f1b2): Codex CLI 0.179.0(gpt-6.3-astra) PASS low 3, 새 문맥 reviewer(claude-fable-5-2) PASS low 2. 그 뒤 base를 합친 merge와 low를 다룬 문서 commit의 확인은 PR에 적는다",
       "branch": "agent/P1-006-2",
       "base_sha": "a50a524",
@@ -786,8 +786,8 @@
         "tested": "YES context/evidence/P1-006/ — 95d2618(base de88c86)의 깨끗한 tree에서 make check, make docs-check, make test-compose, make supply-chain, make test-integration(GOFLAGS='-count=1 -timeout=20m', PostgreSQL 18.7), make test-e2e(Chromium 16 passed), make contract-breaking, suite_in_linux_container.sh(root·uid 1000 67 OK, 수정을 뺀 실행은 FAILED), 변형 121건·281건(0 생존), git diff --check 모두 exit 0(move_*.txt, README의 \"main 쪽으로 옮기기\"). 모두 구현한 세션이 돌렸다(독립 검증 아님)",
         "pr": "YES #34 (base main). 처음의 PR #26은 merge된 것으로 보이지만 main이 아니라 base branch agent/P1-004B-1로 들어갔다(note)",
         "ci": "PENDING 옛 head 03ac4e3의 run 50949574324는 성공했다(저장소 주인의 runner에서). main이 GitHub-hosted runner로 바뀐 뒤(ADR-032) main 7534096을 합친 7584c0b와 그 뒤의 commit의 run은 PR #34에 적는다",
-        "review": "YES 리뷰받은 head f418d8e는 두 reviewer 모두 PASS(Codex CLI 0.179.0 gpt-6.3-astra low 7, 새 문맥 reviewer claude-fable-5-2 low 5). 옮긴 diff(de88c86..2f7f1b2): Codex CLI 0.179.0(gpt-6.3-astra) PASS low 3, 새 문맥 reviewer(claude-fable-5-2) PASS low 2. base a50a524를 합친 merge와 low를 다룬 문서 commit(2f7f1b2..936276a)도 둘 다 PASS(Codex low 2: L49·L50, 이 commit에서 고쳤다). main 7534096을 합치며 손으로 푼 workflow(7584c0b)의 리뷰 둘은 PR #34에 적는다. 경위는 context/evidence/P1-006/README.md",
-        "approval": "YES 2026-12-22 사용자 지시(\"34번은 또 컨플릭 발생 수정및 merge 진행해줘.\"). 그 앞에 일곱 항목으로 올린 승인 대상: workflow(.github/workflows/ci.yml), Makefile, mise.toml(syft·osv-scanner의 고정), scripts(ci-preflight.sh, supply-chain.sh, test-e2e.sh, compose.py, compose_test.py)와 증거의 재는 script, deploy/compose/compose.yaml(Control Plane의 실행 base로 gitleaks image를 쓰는 것 포함), 브라우저 TLS(serve --tls-cert/--tls-key, cmd/controlplane/browser_tls.go), 새 도구와 image의 고정(syft, osv-scanner, govulncheck, go-licenses, PostgreSQL·gitleaks image), \"Linux 실행 smoke\"는 좁은 해석 (가). NAS runner의 Compose plugin은 정할 것이 없어졌다(ADR-025 \"CI가 GitHub-hosted runner로 바뀐 뒤\"). 독립 리뷰와 CI가 통과한 뒤에 merge한다",
+        "review": "PENDING 리뷰받은 head f418d8e는 두 reviewer 모두 PASS(Codex CLI 0.179.0 gpt-6.3-astra low 7, 새 문맥 reviewer claude-fable-5-2 low 5). 옮긴 diff(de88c86..2f7f1b2): Codex PASS low 3, 새 문맥 reviewer PASS low 2. base a50a524를 합친 merge와 문서 commit(2f7f1b2..936276a): 둘 다 PASS(Codex low 2). 남은 것: main 7534096을 합치며 손으로 푼 workflow와 그 뒤의 commit(7584c0b..). 1차(c7c0c7b)는 둘 다 FAIL이었다: Codex CLI medium 2(이 칸을 YES로 적은 것, 승인 기록이 사용자가 고르지 않은 해석을 고른 것으로 적은 것)·low 3, 새 문맥 reviewer(claude-opus-5-5) medium 1(같은 승인 기록)·low 5. 둘 다 합친 workflow에서는 high·medium을 찾지 못했다. 고친 commit의 판정은 PR #34에 적는다. 경위는 context/evidence/P1-006/README.md",
+        "approval": "YES 2026-12-22 사용자의 명시 승인(context/audits/2026-12-22_OWNER_INSTRUCTION_9.md 3절: PR #34의 본문에 적힌 승인 대상과 설계 결정). 그 글이 든 것: ADR-025에 따른 구현과 설계 결정, Compose 배포 구성, 브라우저 TLS와 인증서 처리, 공급망 검증, workflow 변경, Makefile과 mise.toml, CI와 배포의 scripts, PostgreSQL과 container image의 선정, syft·osv-scanner·govulncheck·go-licenses·gitleaks. \"Linux 실행 smoke\"의 두 해석 가운데 하나를 글자로 고르지는 않았다: \"Linux 환경의 Compose 실행 검증은 가능한 범위에서 격리된 Linux 테스트 환경을 통해 수행한다\"고 했고, 그래서 job linux amd64 (compose)를 더했다(ADR-025 \"CI가 GitHub-hosted runner로 바뀐 뒤\"). NAS runner의 Compose plugin은 정할 것이 없어졌다. 그 앞의 지시(\"34번은 또 컨플릭 발생 수정및 merge 진행해줘.\")는 충돌의 수정과 merge를 시킨 것이다. merge는 독립 리뷰와 CI가 통과한 뒤다",
         "merged": "NO",
         "main_verified": "NO"
       },
@@ -846,7 +846,7 @@
       "acceptance": "GitHub-hosted ubuntu-24.04 runner에서 make test-compose가 도는지 잰다(Engine 28 이상, bind mount의 host 경로, 0600 파일의 소유권). 돌면 CI 단계로 둔다(workflow 변경: 명시 승인). 돌지 않으면 까닭을 ADR-025의 한계 3에 적는다. 이것이 \"Linux 실행 smoke\"의 넓은 해석 (나)를 채운다",
       "expected_files": [".github/workflows/ci.yml", "docs/adr/ADR-025.md", "context/evidence/P1-006/"],
       "estimated_cost": "0",
-      "note": "제안, 승인 전. 2026-12-22 CI가 GitHub-hosted runner로 바뀐 뒤(ADR-032) 생긴 가능성이다: ADR-025의 \"CI가 GitHub-hosted runner로 바뀐 뒤\". 재 보지 않았다"
+      "note": "제안, 승인 전. 2026-12-22 CI가 GitHub-hosted runner로 바뀐 뒤 생긴 가능성이다. 같은 날 사용자의 승인 지시가 Linux에서의 Compose 실행 검증을 요구해 P1-006의 PR #34가 job linux amd64 (compose)를 더했다: 그 job이 통과해 main에 들어가면 이 제안은 할 일이 없다(닫는다). 통과하지 못해 뺐으면 이 제안이 그 까닭에서 시작한다"
     },
     {
       "id": "P1-004C",
