@@ -399,7 +399,7 @@ func TestRunPublishesWhatWasChanged(t *testing.T) {
 	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 	laptopState, desktopState := p.enroll(), p.enroll()
 	// The gateway takes forty calls in ten seconds from a certificate. A
-	// Worker looks every fifteen seconds; one that looks as often as the
+	// Worker looks every ten seconds; one that looks as often as the
 	// other tests make it would be refused for most of this test.
 	followOptions := func(dir string) func(*RunOptions) {
 		return func(o *RunOptions) { o.SyncDir, o.SyncInterval = dir, 400*time.Millisecond }

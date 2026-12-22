@@ -62,7 +62,7 @@ const (
 	offFactor = 20
 )
 
-var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second, deferMost: 3}
+var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second, deferMost: 2}
 
 // Run looks at the heads now and then until ctx ends. A look is Once; one
 // that fails is logged and a later one tries again.
@@ -77,7 +77,7 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 //   - when the look before left changes to be confirmed, once they are old
 //     enough and the glances found nothing new in the owner's own scope
 //     for the quiet time; saves that go on there put it off, but for no
-//     more than deferMost (3) quiet times after the look before;
+//     more than deferMost (2) quiet times after the look before;
 //   - when the Awaiter says a head moved, at most once in the hint time.
 //
 // Whatever the look is for, Once publishes only changes that the look
