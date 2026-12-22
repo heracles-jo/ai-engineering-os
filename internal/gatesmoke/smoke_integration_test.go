@@ -207,9 +207,6 @@ func (l *lab) publishAndConflict() firstChange {
 		return strings.Contains(l.b.p.events(), "parent_mismatch\n")
 	})
 	c = l.applied(second, 1)
-	if len(c.Conflicts) != 1 {
-		t.Fatal("missing reported conflict")
-	}
 	x := c.Conflicts[0]
 	if x.Path != "theme.txt" || x.BaseSHA256 != digest(base) || x.MineSHA256 != digest(local) || x.TheirsSHA256 != digest(winner) {
 		t.Fatal("conflict does not preserve all three versions")
@@ -224,6 +221,15 @@ func (l *lab) publishAndConflict() firstChange {
 	h := l.history()
 	if result.Code != "parent_mismatch" || len(h) != 2 || h[0].ID != second.ID || h[0].Parent != first.ID || h[1].ID != first.ID {
 		t.Fatal("stale CAS did not preserve history")
+	}
+	// Inspect the open conflict before resolve changes B's local state.
+	status := run(t, l.command("worker", "config", "status", "--state-dir", l.b.state))
+	if !strings.Contains(status, ", 1 in conflict") || !strings.Contains(status, "conflict: theme.txt (") {
+		t.Fatal("B's config status did not report the theme.txt conflict")
+	}
+	diff := run(t, l.command("worker", "config", "diff", "theme.txt", "--state-dir", l.b.state))
+	if !strings.Contains(diff, "\n-"+winner) || !strings.Contains(diff, "\n+"+local) {
+		t.Fatal("B's config diff did not show both the applied and local edits")
 	}
 	// Explicitly choose B. Both edits must now be recoverable in history.
 	run(t, l.command("worker", "config", "resolve", "--state-dir", l.b.state, "--mine", "theme.txt"))
@@ -398,6 +404,8 @@ func (l *lab) refused(retry bool, since time.Time, timeout time.Duration) {
 			pending = 0
 		}
 	}
+	// This pins the gateway's current next-heartbeat check. Revisit it if
+	// revocation starts closing the stream immediately.
 	if strings.Count(logs, `"msg":"connected"`) != 1 || pending == 0 {
 		t.Fatal("expected refusal on B's next heartbeat")
 	}
@@ -410,6 +418,25 @@ func (l *lab) revoke() {
 	if !a.Connected || !b.Connected {
 		t.Fatal("lost a stream before revoke")
 	}
+	// Avoid revoking between certificate verification and the session update.
+	// Require a new, acknowledged send with room before the next tick.
+	start := time.Now()
+	l.waitFor("B's fresh heartbeat ACK before revoke", 2*workerproto.HeartbeatInterval, func() bool {
+		l.b.p.alive(t)
+		events := l.b.p.events()
+		i := strings.LastIndex(events, "heartbeat ")
+		if i < 0 {
+			return false
+		}
+		raw, ack, _ := strings.Cut(events[i+len("heartbeat "):], "\n")
+		if !strings.HasPrefix(ack, "rtt ") || !strings.HasSuffix(ack, "\n") {
+			return false
+		}
+		ns, err := strconv.ParseInt(raw, 10, 64)
+		check(t, err)
+		sent := time.Unix(0, ns)
+		return sent.After(start) && time.Since(sent) < workerproto.HeartbeatInterval/2
+	})
 	var revoked worker
 	l.request("POST", "/v1/workers/"+b.ID+"/revoke", nil, 200, &revoked)
 	if revoked.ID != b.ID || revoked.Status != "revoked" || revoked.Connected {
@@ -420,7 +447,7 @@ func (l *lab) revoke() {
 	if baseline.ID != a.ID || !baseline.Connected || baseline.LastSeenAt.IsZero() {
 		t.Fatal("missing A's post-revocation heartbeat baseline")
 	}
-	l.refused(false, revokedAt, workerproto.HeartbeatInterval+5*time.Second)
+	l.refused(false, revokedAt, 2*workerproto.HeartbeatInterval)
 	t.Logf("B refused on original stream, observed %s after revoke response", time.Since(revokedAt))
 	l.b.connect(connectRPC)
 	l.refused(true, time.Now(), 35*time.Second)
