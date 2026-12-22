@@ -1,0 +1,156 @@
+## T1 a promotion keeps the channel: KILLED
+--- FAIL: TestTrustChangeEndsTheChannel (3.16s)
+        trust_test.go:190: call 16 of 70 came over the certificate trusted no more (current): [next next next next next next next next next next next next next next next current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current current]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	3.894s
+FAIL
+
+## T2 an announcement or withdrawal keeps the channel: KILLED
+--- FAIL: TestTrustChangeEndsTheChannel (3.15s)
+        trust_test.go:190: call 16 of 71 came over the certificate trusted no more (next): [current current current current current current current current current current current current current current current next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next next]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	3.857s
+FAIL
+
+## L1 the running Worker writes without the lock: KILLED
+--- FAIL: TestStateWritersTakeTurns (0.20s)
+        lock_test.go:64: worker.json after both: {Version:1 Server:127.0.0.1:63211 ServerPin:sha256:16d20b2a6bfa706e5069cc90bd511272c23331b7be830dc21794d6c48a99de69 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:0e20dc8aabbab8598bc9de34d906b013 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+        lock_test.go:90: the Worker's change: <nil>; worker.json: {Version:1 Server:127.0.0.1:63214 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:cb4753976228e3471e3e1102161cae24 NextServerPin: ControlSeq:0 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+        lock_test.go:111: worker.json names key b52d62820347b27b1622b5ebd77cf613; the enrollment that replaced it, 194c6b51bce72854bbd6f047c8da4b21
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.978s
+FAIL
+
+## L2 trust-server writes without the lock: KILLED
+--- FAIL: TestStateWritersTakeTurns (0.34s)
+        lock_test.go:64: worker.json after both: {Version:1 Server:127.0.0.1:63256 ServerPin:sha256:f043417a976f4b10f155dfd2ee3cc81cbb38d8f7efb845508ee5fa02c714c48e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:c0f2be095b7ca466ef96d8e5391fbbc3 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+        lock_test.go:90: the Worker's change: <nil>; worker.json: {Version:1 Server:127.0.0.1:63258 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:19fee27962375305512daba1763716d8 NextServerPin: ControlSeq:0 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.018s
+FAIL
+
+## L3 enroll writes without the lock: KILLED
+--- FAIL: TestStateWritersTakeTurns (0.58s)
+        lock_test.go:111: worker.json names key 5646382f7aad0d6f96c5654524a57b65; the enrollment that replaced it, 2bcd2c8ac0661fd5686cb24b6e667fde
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.259s
+FAIL
+
+## H1 the heartbeat does not read worker.json: KILLED
+--- FAIL: TestAQuietWorkerNoticesTrustServer (10.18s)
+    keys_test.go:523: timed out waiting for the Worker to read worker.json again
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.890s
+FAIL
+
+## K1 a certificate for another key drops the pending key: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (11.41s)
+        renewal_test.go:414: timed out waiting for the next request
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	12.086s
+FAIL
+
+## S1 the Worker does not listen to spent: KILLED
+--- FAIL: TestASpentKeyIsDropped (0.69s)
+        keys_test.go:197: a spent key: asked for 2bde547cc919cd8baf31e50dd284f3d0 then 2bde547cc919cd8baf31e50dd284f3d0, worker.json {Version:1 Server:127.0.0.1:64093 ServerPin:sha256:487377aad368e211fb91064f2d66a98eaaa7c2399d044623bde80cdaed1ab20a TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:bc08cd31b1fd1f2d2778bff8196d5230 NextServerPin: ControlSeq:0 PendingKeyID:2bde547cc919cd8baf31e50dd284f3d0 RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.423s
+FAIL
+
+## S2 spent in the answer to any message drops the key: KILLED
+--- FAIL: TestASpentKeyIsDropped (0.69s)
+        keys_test.go:202: a word not for the request: asked for f44ac021c1ae87635ca370bd874769e1 then 38e93225c366031b5121242d14ccd38b, worker.json {Version:1 Server:127.0.0.1:64150 ServerPin:sha256:c88c4735ded47c3d23542d45d3cf01d4012c00be5dab8b10e149ca5be2a44123 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7ed0d00b24f6d7e92a34a3b078395bc0 NextServerPin: ControlSeq:0 PendingKeyID:38e93225c366031b5121242d14ccd38b RetiredKeyID: StaleKeyIDs:[]}, its file: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestASpentKeyIsDroppedin_the_answer_to_another_message4200425611/002/state/f44ac021c1ae87635ca370bd874769e1.key: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.508s
+FAIL
+
+## S3 spent drops whatever key is pending: SURVIVED
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	1.365s
+
+## S4 the gateway does not say spent: KILLED
+--- FAIL: TestTheAnswerSaysASpentKey (0.02s)
+    updates_test.go:309: "spent" with "csr": spent false, want true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.696s
+FAIL
+
+## D1 a damaged pending key is a temporary fault: KILLED
+--- FAIL: TestALostPendingKey (60.42s)
+        keys_test.go:230: timed out waiting for a request
+        keys_test.go:271: timed out waiting for the update kept
+        keys_test.go:230: timed out waiting for a request
+        keys_test.go:271: timed out waiting for the update kept
+        keys_test.go:230: timed out waiting for a request
+        keys_test.go:272: timed out waiting for a request for another key
+FAIL
+
+## D2 any key store error loses the pending key: KILLED
+--- FAIL: TestALostPendingKey (11.30s)
+        keys_test.go:320: timed out waiting for three streams
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	12.023s
+FAIL
+
+## D3 another key under the pending id is used: KILLED
+--- FAIL: TestALostPendingKey (1.00s)
+        keys_test.go:234: asked for 1ca7aae18dd024a5fcd8468386eb08ca with c39c790c0838d830670da665d6ad32c5 damaged; worker.json {Version:1 Server:127.0.0.1:51275 ServerPin:sha256:e4744be47bc619db94ebf54b73a4c2e2958bdbe1b6351d0bd3157b5906edfc27 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:3e8d44a07ecec6c0791a448c143b4c8d NextServerPin: ControlSeq:0 PendingKeyID:c39c790c0838d830670da665d6ad32c5 RetiredKeyID: StaleKeyIDs:[]}
+        keys_test.go:279: after the certificate of a damaged key: {Version:1 Server:127.0.0.1:51280 ServerPin:sha256:6934a95dd1ed72e72b22b83cadb15c9cff20499b1a45efa6aa9a90d5e4e57dda TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:c9e56f30909ec12bbbcd596fcc0ac093 NextServerPin: ControlSeq:1 PendingKeyID:5a1c53e5fb51654ce2da9665751b378a RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.690s
+FAIL
+
+## R1 an undeletable key is forgotten: KILLED
+--- FAIL: TestUndeletableKeysAreKept (10.36s)
+        keys_test.go:385: timed out waiting for the key kept as one to remove
+        keys_test.go:423: a spent key that could not be deleted: {Version:1 Server:127.0.0.1:51682 ServerPin:sha256:678d1313e8bc5987e480b65c47b7c961f4c11a89a9c6fbc8f800f00b1747f873 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:os KeyID:17b7a363c27a64660242478aefd9b9f7 NextServerPin: ControlSeq:0 PendingKeyID:10698697f176d53de86b5a22b28ed5bf RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	11.081s
+FAIL
+
+## R2 stale keys are not removed again: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.35s)
+        keys_test.go:398: the key stayed
+        keys_test.go:453: the key stayed
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.136s
+FAIL
+
+## R3 enroll --replace says nothing of keys left: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.37s)
+        keys_test.go:443: Enroll --replace that could not remove a key: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.093s
+FAIL
+
+## R4 a damaged field drops every replaced key: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.39s)
+        keys_test.go:467: a pending key id that is a number: "", []
+        keys_test.go:467: stale key ids that are not a list: "", []
+        keys_test.go:467: a stale key id that is not a text: "", []
+        keys_test.go:467: a retired key id that is an object: "", []
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.145s
+FAIL
+
+## O1 any first Ack opens the stream: KILLED
+--- FAIL: TestOnlyTheAnswerToTheHelloOpensTheStream (30.18s)
+        keys_test.go:495: timed out waiting for two streams
+        keys_test.go:495: timed out waiting for two streams
+        keys_test.go:495: timed out waiting for two streams
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	30.873s
+FAIL
+
+## B1 the silence does not cancel the stream: KILLED
+--- FAIL: TestABlockedSendEndsTheStream (40.09s)
+    stall_test.go:108: the Worker stayed on the stream its gateway stopped reading; its log:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	40.788s
+FAIL
+
+## G1 rotate removes whatever is prepared: KILLED
+--- FAIL: TestRotationRemovesOnlyWhatItRead (0.04s)
+    identity_test.go:365: the certificate prepared meanwhile: <nil>, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.710s
+FAIL
