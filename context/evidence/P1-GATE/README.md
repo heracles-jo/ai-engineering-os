@@ -1,4 +1,4 @@
-# P1-GATE · 가상 Worker smoke (2026-12-22)
+# P1-GATE · 가상 Worker와 실제 Mac 두 대의 smoke (2026-12-22)
 
 `agent/P1-GATE-1`, base `37df047`, REQ-029 / AT-029. **한 호스트에서 실행 1·2·3 통과**. Codex CLI가 smoke를 구현했고(`b4a4fea`) orchestrator(Claude Code)가 실행과 결과를 기록했다(`c792362`). 세 출력은 모두 1차 리뷰 수정 전의 기록이다. PR #39의 `c792362`은 CI를 통과했으나 두 독립 리뷰에서 모두 FAIL이었다. 아래에서 수정 전 측정과 수정 후 검증을 구분한다.
 
@@ -124,7 +124,7 @@ Codex가 `c792362` 위에서 Docker와 소켓 없이 확인했다. Go 환경은 
 
 ### orchestrator가 돌린 것: 실행 4와 변형 둘 (2026-12-22)
 
-수정한 test와 원래의 제품 code로 기본 smoke: exit 0, `--- PASS: TestP1GateSmoke (54.62s)`([smoke_run_4.txt](smoke_run_4.txt)). e에서 B의 원래 stream은 폐기 응답 뒤 13.3초에 거부되었다(heartbeat 15초 안). 기계에는 다른 worktree의 test가 같이 돌고 있었다(load average 27–33).
+수정한 test와 원래의 제품 code로 기본 smoke: exit 0, `--- PASS: TestP1GateSmoke (54.62s)`([smoke_run_4.txt](smoke_run_4.txt)). e의 13.3초는 폐기 응답부터 B의 원래 stream 거부와 프로세스 종료를 테스트가 확인하기까지 잰 관찰 상한이다. gateway의 거부 시각은 따로 재지 않았다. 기계에는 다른 worktree의 test가 같이 돌고 있었다(load average 27–33).
 
 위 표의 일곱 가운데 medium 결함에 걸린 둘을 사본(`git ls-files`로 만든 복사본)에서 돌렸다. 나머지 다섯은 돌리지 않았다.
 
@@ -135,8 +135,50 @@ Codex가 `c792362` 위에서 Docker와 소켓 없이 확인했다. Go 환경은 
 
 긴 실행(`AEOS_GATE_SMOKE_LONG=1`)은 이 수정 뒤에 다시 돌리지 않았다: 실행 3은 수정 전의 test다.
 
+## 실제 Mac 두 대 · 실행 1 (2026-12-22)
+
+[실행 기록과 측정 근거](two_mac_run_1/two_mac_run_1.md) · `625a465` 사본, Mac 1의 A와 Mac 2의 B, 제품 기본 주기. **a–e 판정 항목 PASS, b의 추가 확인 `config diff`는 FAIL**. 자동 f와 복구 훈련은 이 실행 범위 밖이다.
+
+| 항목 | 관찰 |
+|---|---|
+| a | [두 Worker](two_mac_run_1/workers.txt)의 ID가 다르고 둘 다 연결·개인 설정 적용을 보고했다. |
+| b | 1번 수신 뒤 B의 오래된 부모를 gRPC와 REST(409)에서 거부했다. 이력은 2 → 1을 유지했다. 양쪽 파일과 충돌의 세 해시로 두 편집 보존을 확인했다. B의 `--mine` 선택 뒤 양쪽 모두 3번·충돌 0·`from B`였다. |
+| c | A에서 이름과 합성 패턴의 제외 사유를 확인했다. B와 [서버 이력](two_mac_run_1/revision_files_after_c.txt)에 두 파일이 없고 4번에 허용 파일이 추가됐다. 수동으로는 거부 감사를 확인하지 않았다. |
+| d | 5번 게시 중 B는 미연결이고 [로컬 status는 4번](two_mac_run_1/d_B_offline.txt)이었다. 같은 state로 재접속해 5번과 누락 파일을 받았다. |
+| e | [B](two_mac_run_1/d_e_B_run_log.txt)는 설정 조회 경고 뒤 다음 heartbeat에서 ACK 없이 거부됐다. 재접속은 없었고 [별도 재시도](two_mac_run_1/e_B_retry.txt)도 연결되지 않았다. 둘 다 `Unauthenticated`, exit 1이었다. A는 연결을 유지하고 폐기 응답 뒤에도 `lastSeenAt`이 증가했다. |
+
+**조사 중** — [B의 충돌 중 출력](two_mac_run_1/b3_B.txt)에서 status는 충돌 한 건이었지만 연결 중인 B의 `config diff theme.txt`는 `the applied revision is not on this PC whole`로 실패했다(exit 1). 3번 적용 뒤에는 `No difference.`로 성공했다. orchestrator가 기본 smoke의 resolve 앞에 status와 diff를 넣어 두 Mac에서 각각 실행했을 때는 Apple Git 2.54를 포함해 재현되지 않았다. 원인은 밝혀지지 않았다. 제품 코드는 변경하지 않았다.
+
+### 측정과 한계
+
+- DB의 게시 → 상대 적용 보고는 1번 A → B 8.021초, 4번 A → B 1.808초, 3번 B → A 7.991초였다. 조회 대기를 포함한 트랜잭션 시작 시각 차이다.
+- 1번은 A 편집 직전 → 게시 27.604초, 게시 → B 파일 확인 7.971초로 총 35.575초였다(50 ms 간격 조회). 한 표본이며 변경 이벤트와 실제 적용 시각을 직접 재지 않아 PRD 30초 목표를 판정할 수 없다.
+- B 재접속 → 5번 적용 보고 0.235초, 폐기 응답 → B 거부 로그 8.789초였다. 서로 다른 시계로 잰 값에는 SSH 왕복 중간값 기준 약 ±0.2초의 불확도가 있다. Mac 2와 Mac 1의 시각 차이는 시작 전 +12~86 ms, 종료 후 +0~56 ms로 추정했다. NTP 동기 여부는 확인하지 않았다.
+- heartbeat RTT는 터널을 거친 B에서 1쌍 36.3 ms뿐이라 성능을 판단할 수 없다. A는 loopback 29쌍으로 최소 5.7, 중앙값 24.4, p95 67.2, 최대 92.0 ms였다.
+
+### 당시 절차와 달랐던 점과 정리
+
+Mac 1 전용 임시 환경에서 두 실행 파일을 빌드해 Mac 2로 복사하고 SHA-256을 대조했다. Mac 1에서 SSH `-R`로 연결하고 브라우저 대신 `--cacert`를 준 curl과 임시 cookie jar를 썼다. 최초 설정 code는 가상 터미널에서 발급하고 등록 code는 stdin으로 전달했다. B는 FIFO로 부모 UUID를 받고 SIGINT로 중지했다. A와 재시작·재시도한 B에도 Connect probe를 썼다. 오래된 부모의 REST 거부도 따로 확인했다.
+
+[정리 결과](two_mac_run_1/cleanup.txt)와 실행 기록에 따르면 두 Worker를 폐기하고 프로세스·터널·Compose 환경과 시험 volume, Mac 2의 실행 디렉터리를 정리했다. **Mac 1의 임시 디렉터리는 삭제가 차단돼 남았다.** 키·cookie 등 비공개 자료가 있어 소유자가 증거 밖의 잔여물을 정리해야 한다.
+
+## 2차 리뷰 후속 변경
+
+PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토를 통과해 main `6da7b0a`에 반영됐다. 이번 후속 테스트는 기본·긴 실행 모두 해결 전 B의 status와 diff 양쪽 줄을 확인한다. 폐기와 세션 갱신이 겹치지 않도록 B의 새 heartbeat ACK를 기다린다. 재접속 금지와 다음 heartbeat 거부 조건은 유지하고 종료 관찰에 두 주기를 허용한다. `testdb.New`의 접속·DB 생성·migration은 `context.Background()`를 사용해 공용 마감이 적용되지 않는다. 지연 시 Go timeout 전에 정리 시간을 확보하지 못할 수 있다.
+
+`agent/P1-GATE-2`에서 Go 1.27.5, Apple Git 2.54.0으로 확인했다. 아래 명령은 각각 exit 0이었다. 임시 overlay는 저장소에 남기지 않았다.
+
+| 명령 | 확인 범위 |
+|---|---|
+| `go build ./...`, `go vet -tags integration ./internal/gatesmoke/...`, `go test -c -tags integration -o /dev/null ./internal/gatesmoke` | 빌드·정적 검사·smoke 컴파일 |
+| `go test -count=1 ./internal/worker/configsync -run 'TestTheSameLinesChangedOnTwoPCsConflict\|TestAConflictIsResolved\|TestSurveyExcludesSecretNameBeforePublication'` | 기존 충돌·해결·이름 제외 테스트 |
+| `python3 -`로 `go build -o "$tmp/worker" ./cmd/worker` 후 `go test -overlay "$overlay" -count=1 -run '^TestGateConflictCLI$' ./internal/worker/configsync` | 테스트의 두 PC 환경에서 실제 CLI로 B의 status·diff 두 줄·resolve 확인. 수동 실패 미재현 |
+| `python3 -`로 `go test -tags integration -overlay "$overlay" -run '^TestGateAckSnapshots$' -count=1 ./internal/gatesmoke` | 대기 조건에 빈 출력·과거 ACK·미응답·부분 출력·새 ACK·다음 송신을 대입해 새 ACK만 허용하는지 확인 |
+| `diff -r ../inputs/P1-GATE-2/twomac context/evidence/P1-GATE/two_mac_run_1`, `python3 -` | 21개 원본 대조, 상대 링크·런북 셸 블록 20개(`zsh -fn`)·Python 구문, RTT 재계산 |
+| `gofmt -l internal/gatesmoke`, `make fmt-check`, `make docs-check`, `git diff --check` | 형식·문서·pr-audit 테스트 66건·추적 파일 공백 검사 |
+
 ## 남은 검증
 
-- 수정 후 [실행 절차](../../../docs/runbooks/P1_GATE_SMOKE.md)에 따라 기본 실행과 긴 실행을 다시 하고 전체 `make test-integration` 결과를 PR에 남긴다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166). Codex의 sandbox가 돌리지 못한 Worker test(loopback listen)는 `make check`와 CI가 돌린다.
+- 실행 4 이후 변경한 후속 테스트로 [기본·긴 실행](../../../docs/runbooks/P1_GATE_SMOKE.md)과 전체 `make test-integration`을 수행해 결과를 남긴다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
 - PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다. 이벤트는 `clock_timestamp()`로 기록한다(`db/migrations/00010_events.sql:88`).
-- 1차 리뷰 수정본의 가상 실행·CI·두 reviewer의 재검토, 소유자의 실제 두 Mac 실행, main 반영 확인 및 사람의 gate 승인이 남아 있다.
+- 실제 두 Mac 실행에서 실패한 diff의 원인 조사, Mac 1 잔여물 정리 확인, 후속 변경의 독립 리뷰·CI·main 반영 확인과 사람의 gate 승인이 남아 있다.
