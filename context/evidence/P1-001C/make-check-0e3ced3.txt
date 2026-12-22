@@ -33,9 +33,9 @@ $ next build
   Finished TypeScript in 3.0s ...
   Collecting page data using 9 workers ...
   Generating static pages using 9 workers (0/8) ...
-  Generating static pages using 9 workers (2/8) 
-  Generating static pages using 9 workers (4/8) 
-  Generating static pages using 9 workers (6/8) 
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
 ✓ Generating static pages using 9 workers (8/8) in 173ms
   Finalizing page optimization ...
 
@@ -215,7 +215,7 @@ python3 -I scripts/compose_test.py
 Ran 67 tests in 4.976s
 
 OK
-python3 -I scripts/compose.py check 
+python3 -I scripts/compose.py check
 PASS deploy/compose/compose.yaml: 3 services are what the allowlist of ADR-025 says, as written and as rendered by docker compose 5.3.1 config for 2 profile combinations
 buf generate -o bin/.gen-check
 buf format --diff --exit-code
