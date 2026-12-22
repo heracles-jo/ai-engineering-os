@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -19,7 +18,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/grpc/test/bufconn"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
@@ -48,7 +46,7 @@ func (b *syncBuffer) String() string {
 }
 
 type harness struct {
-	ln   *bufconn.Listener
+	ln   net.Listener
 	wss  bool
 	t    *testing.T
 	ca   *testCA
@@ -97,45 +95,30 @@ func startGateway(t *testing.T, api http.Handler, minBeat time.Duration, config 
 	return h
 }
 
-// Exercise the production TLS listener over buffered in-memory sockets.
+// Serve the production TLS listener on a loopback port. A real socket,
+// not bufconn: bufconn's read deadline can fire after it was cleared,
+// which ends a hijacked (WSS) connection that net/http had just handed
+// over, and only under load.
 func (h *harness) serve(gw *Server, api http.Handler) {
-	h.addr = "127.0.0.1:443"
-	h.ln = bufconn.Listen(256 << 10)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.ln, h.addr = ln, ln.Addr().String()
 	srv := gw.HTTPServer(h.addr, h.id, h.ca.pool(), api)
 	h.gw, h.srv = gw, srv
-	go func() { _ = srv.ServeTLS(tlsListener{h.ln}, "", "") }()
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
 	h.t.Cleanup(func() { _ = srv.Close(); gw.CloseWSS() })
 }
 
-// net/http interrupts its pending read on Hijack and clears the deadline.
-// bufconn's timeout is permanent to crypto/tls (Temporary is false).
-// Give TLS the same recoverable deadline error as a TCP socket.
-type tlsListener struct{ net.Listener }
-type testSocket struct{ net.Conn }
-
-func (l tlsListener) Accept() (net.Conn, error) {
-	conn, err := l.Listener.Accept()
-	if err != nil {
-		return nil, err
-	}
-	return testSocket{conn}, nil
-}
-
-func (c testSocket) Read(p []byte) (int, error) {
-	n, err := c.Conn.Read(p)
-	if e, ok := err.(net.Error); ok && e.Timeout() {
-		return n, os.ErrDeadlineExceeded
-	}
-	return n, err
-}
-
 func (h *harness) dial(ctx context.Context, _, _ string) (net.Conn, error) {
-	return h.ln.DialContext(ctx)
+	var d net.Dialer
+	return d.DialContext(ctx, "tcp", h.addr)
 }
 
 func (h *harness) channel(cert *tls.Certificate) (*grpc.ClientConn, error) {
 	return grpc.NewClient(h.addr, grpc.WithTransportCredentials(workertransport.Credentials(h.clientTLS(cert), h.wss)),
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return h.ln.DialContext(ctx) }))
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return h.dial(ctx, "", "") }))
 }
 
 // clientTLS trusts the gateway by its pin, as a Worker does.
@@ -524,7 +507,7 @@ func streamViolations(t *testing.T, wss bool) {
 func TestListenerRefusesOldTLS(t *testing.T) {
 	h := start(t, nil)
 	for version, want := range map[uint16]bool{tls.VersionTLS12: false, tls.VersionTLS13: true} {
-		raw, err := h.ln.DialContext(t.Context())
+		raw, err := h.dial(t.Context(), "", "")
 		if err != nil {
 			t.Fatal(err)
 		}

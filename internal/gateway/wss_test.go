@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -13,7 +14,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
-	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
@@ -203,7 +203,7 @@ func TestWSSChecksServer(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	raw, err := h.ln.DialContext(ctx)
+	raw, err := h.dial(ctx, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,10 @@ func TestWSSRejectsRedirectAndMissingProtocol(t *testing.T) {
 	for _, redirect := range []bool{true, false} {
 		h := start(t, nil)
 		cert := h.ca.client(t)
-		ln := bufconn.Listen(64 << 10)
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
 		srv := h.gw.HTTPServer(h.addr, h.id, h.ca.pool(), nil)
 		var requests atomic.Int32
 		srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -234,9 +237,10 @@ func TestWSSRejectsRedirectAndMissingProtocol(t *testing.T) {
 				_ = ws.CloseNow()
 			}
 		})
-		go func() { _ = srv.ServeTLS(tlsListener{ln}, "", "") }()
+		go func() { _ = srv.ServeTLS(ln, "", "") }()
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-		raw, err := ln.DialContext(ctx)
+		var d net.Dialer
+		raw, err := d.DialContext(ctx, "tcp", ln.Addr().String())
 		if err != nil {
 			cancel()
 			t.Fatal(err)
