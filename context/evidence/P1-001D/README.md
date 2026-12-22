@@ -1,6 +1,62 @@
 # P1-001D 검증 · 2026-12-22
 
-Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`, base `agent/P1-004B-2`(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge, PR #30에 의존한다). 결정은 [ADR-031](../../../docs/adr/ADR-031.md)(제안). **아래 명령과 변형은 모두 구현한 세션이 돌린 것이다. 독립 리뷰가 아니다.** 독립 리뷰의 판정은 "1차 독립 리뷰"와 "2차 독립 리뷰"에 reviewer가 낸 그대로 옮겼다.
+Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. 개발 이력의 base는 `agent/P1-004B-2`다(처음 `de88c86`, `a50a524`를 `a8f1091`에서 merge). PR #30은 main에 `5e8a496`으로 merge되었고(2026-12-22 10:55 KST) 그 tree는 `a50a524`와 같다: 의존은 채워졌다. 이 branch에 main을 합치는 것은 이 구현 세션이 하지 않았다. 결정은 [ADR-031](../../../docs/adr/ADR-031.md)(제안). **아래 명령과 변형은 모두 구현한 세션이 돌린 것이다. 독립 리뷰가 아니다.** 독립 리뷰의 판정은 "1차·2차·3차 독립 리뷰"에 reviewer가 낸 그대로 옮겼다.
+
+## 3차 독립 리뷰 (553bafb)
+
+| reviewer | 도구·model | 본 범위 | 판정 | 보고 |
+|---|---|---|---|---|
+| Codex 3A | Codex CLI(사용자가 로그인한 그대로), `gpt-6.3-astra` | `79927bd..553bafb`(rework 여덟 commit), `a50a524..553bafb`. main 기준 `5e8a496` | **FAIL**: medium 4(M4 남음, N3 일부, N7·N8 새로), low 7(L3·N4 남음, N9–N13) | coordinator의 scratchpad `P1-001D_codex_3a.md` |
+| Codex 3B | Codex CLI, `gpt-6.3-astra` | `a50a524..553bafb`의 Go code와 문서 | **FAIL**: medium 7(M3·M5·M6·M8 남음, M10–M12 새로), low 3(L5 남음, L8·L9) | `P1-001D_codex_3b.md` |
+| 새 문맥 Claude Code | Claude Code subagent `claude-opus-5-5`(작성자의 문맥·결론 없음) | `79927bd..553bafb`와 `git diff a50a524 553bafb`. 변형 X1–X10을 스스로 넣었다 | **PASS**: low 2(L1 PR #30 의존의 기록, L2 X10 생존) | `P1-001D_claude_3.md` |
+
+통과는 둘 다여야 하므로(Codex FAIL) 4차에서 고쳤다. id 앞의 A·B는 Codex 3A·3B, Claude는 새 문맥 Claude Code의 것이다. 1·2차 Codex의 model도 각 log의 9행이 `gpt-6.3-astra`라고 적는다(3차 리뷰 N11).
+
+## 결함마다의 처리 (3차 리뷰)
+
+"재현"은 고치기 전의 코드(`553bafb`를 `git archive`로 푼 scratch 사본)에 새 test를 넣어 돌린 것이고(출력은 이 directory의 `before-change-4-*.txt`), "변형"은 [mutations4.py](mutations4.py)가 고친 코드에서 그 조건만 되돌린 것이다(아래 "변형 검사 (4차)"). 틀렸다고 본 지적은 없다.
+
+| 지적 | 내용 | 처리 | 근거·test·재현·변형 |
+|---|---|---|---|
+| B-M3, A-N3 | 늦은 `spent` 답을 놓쳐 갱신이 묶인다 | 고침 | 갱신 요청은 한 번에 하나(답이 오기 전에는 다음 heartbeat에 싣지 않는다), 답은 한 번, 나가 있는 요청은 stream과 함께 사라진다(ADR-031 결정 3, CONTRACTS). `TestALateAnswerToTheRequestOut`(heartbeat 15초에 답이 16·22·29초 늦게, 순서대로, 그 사이 Hello의 답을 반 간격마다 되풀이해 침묵 없음), `TestAnAnswerIsTakenOnce`(같은 seq에 "아님" 뒤 "spent" 둘). 재현: before-change-4-worker.txt 둘 다 FAIL(셋 다 key가 바뀌지 않음, 다시 온 말이 key를 버림). 변형 Q1·Q2 |
+| B-M5 | 다른 철자의 state directory가 lock을 비켜 간다 | 고침 | 명령마다 시작할 때 한 번 풀어(`resolveDir`: 절대 경로, system이 따르는 대로 link를 따른다) lock·파일 모두에 쓴다(결정 8). `TestAStateDirectorySpelledAnotherWay`(`d/alias/..`가 다른 directory를 가리킬 때와 같은 directory를 가리킬 때, Worker가 쓰는 사이에 `trust-server`), `TestResolveDir`. 재현: 다른 directory의 경우 FAIL(lock 없이 Worker의 `worker.json`을 썼다). 변형 P1 |
+| B-M6, A-N8 | 망가진 key 이름 하나가 다른 key의 정리를 막는다 / 역할이 겹친다 | 고침 | key store를 알면 꼴이 맞는 이름은 모두 지운다. 같은 id의 두 역할과 stale의 중복은 읽지도 쓰지도 않는다(`saveState`가 검사한다, 결정 10). `TestUndeletableKeysAreKept`(쓰는 key id가 숫자·없음·경로, 모르는 store), `TestState`(네 역할 모순: 읽기 거절과 쓰기 거절). 재현: 숫자 key id에서 아무것도 건지지 못함, 두 역할을 씀. 변형 S1·S2·V1–V4 |
+| B-M8 | keychain library의 해독 오류를 지나갈 것으로 본다 | 고침 | `base64.CorruptInputError`, `hex.InvalidByteError`, `hex.ErrLength`는 손상(결정 4). 잠김·권한·연결은 그대로 지나갈 것, 쓰는 key는 fail-closed. `TestAKeychainThatCannotDecodeTheKey`(store interface로 그 오류형을 돌려주는 메모리 keychain, base64·hex). 재현: 둘 다 FAIL(update를 ack하지 않고 같은 key를 붙잡음). 변형 E1·E2 |
+| B-M10 | 다시 읽는 사이의 `enroll --replace`가 Worker를 끝낸다 | 고침 | stream마다 `worker.json`·인증서·key를 lock 아래에서 함께 읽는다(결정 8). `TestReplacedWhileTheWorkerReads`(Worker가 등록을 읽는 순간에 `--replace`를 시작). 재현: FAIL("Run returned keyfile: <옛 id>.crt: file does not exist"). 변형 R1 |
+| B-M11 | lock을 기다리는 Worker가 멈추지 않는다 | 고침 | 새 package `internal/dirlock`: 막지 않고 시도해 20ms마다 다시, ctx가 끝나면 그만둔다. Worker는 stream·`Run`의 ctx로, 얻은 뒤에도 멈추었으면 바꾸지 않는다. 명령(`enroll`·`trust-server`·설정 명령)은 1분(`ErrStateBusy`). ADR-031 한계 12를 고쳐 썼다. `TestWaitingForTheLockEnds`(lock을 쥔 채 Worker를 멈춤, 줄인 기다림으로 `trust-server`와 설정 명령), `TestLock`(dirlock). 재현: FAIL(10초 안에 멈추지 않음). 변형 C1·C2·C3 |
+| B-M12 | 알림과 거둠을 번갈아 받으면 쉬지 않고 다시 붙는다 | 고침 | 진전(heartbeat의 답, update) 없이 바로 다시 붙기는 셋까지, 그 뒤 backoff와 Warn(결정 11). channel은 그대로 바로 버린다. `TestAnnouncementsThatComeAndGo`(2초에 stream 5–12개와 Warn), `TestAnnouncementsAfterProgress`(진전이 있으면 다시 센다). 재현: FAIL(2초에 stream 256개). 변형 B1–B3 |
+| A-N7 | 값이 있는 rollback의 셋째 경우가 runbook에 없다 | 고침 | runbook "migration 00012 되돌리기": 후보 목록, 지금 쓰는 fingerprint와 폐기 여부로 (가) 받지 못함 (나) 이미 옮김(부모가 폐기되지 않음) (다) 대신되어 폐기됨을 가른다. `OutOfRange`가 나는 때. ADR-031 한계 15, "제안(승인 전)"과 "승인받는 것" 1에 부모의 정리. `TestRollbackAfterTheWorkerMoved`(설치와 활성화 사이의 rollback: 활성화는 아무것도 은퇴시키지 않고 부모는 유효, 감사 없음, 다음 갱신은 된다). 변형 RB1(통합) |
+| A-M4 | "승인받는 것"이 승인된 문장을 다 들지 않는다 | 고침(문서) | ADR-031 "승인받는 것" 3에 ADR-013 6·18·167, 48·169·200, 60–65·78·87·178, 88·176, 92–94·200–201, 153·155, 185, 189. 4에 ADR-011 56·173. 12에 ADR-024 105(`KeysLeftError`). 겹치는 신뢰 기간을 Codex의 다섯 단계대로(시간 상한 없음). THREAT_MODEL T-25의 서로 어긋난 두 문장 |
+| A-L3 | 변형 script 둘을 한데 적었다 | 고침(문서) | ADR-031 "승인받는 것" 10: 셋 다 증거 directory에 쓰고, mutations2만 0이 아닌 종료를 모두 센다 |
+| A-N4 | "무기한 갱신이 수용 기준"이 남았다 / 발급과 활성화 | 고침(문서) | 이 README 1차 표 A-M5 행, THREAT_MODEL T-07·T-26·위험 22: 상한은 사용자의 선택, 이기는 것은 활성화 |
+| A-N9, B-L5 | rotate의 마지막 비교와 지우기 사이 | 고침 | `gateway prepare`·`rotate`가 `--ca-dir`의 dirlock을 쥐고 하나씩(결정 8). `TestRotationRemovesOnlyWhatItRead`(읽은 뒤와 지우기 직전, 두 hook에서 다른 rotate·prepare를 시작: 그것들은 앞의 rotate가 끝날 때까지 기다린다). 재현: before-change-4-gateway.txt FAIL. 변형 G1 |
+| A-N10, Claude L1 | PR #30의 의존이 지금의 일처럼 적혔다 | 고침(문서) | ADR-031 머리, 이 README 머리, ACTIVE_TASKS, HANDOFF, PROJECT_STATUS: merge됨(`5e8a496`), 의존 채워짐, 개발 이력의 base는 그대로 |
+| A-N11 | reviewer model이 적히지 않았다 | 고침(문서) | ADR-031 리뷰 표와 이 README의 표: Codex `gpt-6.3-astra`, Claude `claude-opus-5-5` |
+| A-N12 | "56시간" | 고침(문서) | 약 56시간, 정확히는 168시간 5분의 1/3 = 56시간 1분 40초(CA가 줄인 인증서는 더 짧다): ADR-031 결정 3, runbook |
+| A-N13 | `unix` build tag의 범위 | 고침(문서) | ADR-031 결정 8·한계 12: `unix`는 macOS·Linux와 FreeBSD 등, 돌려 본 것은 macOS, Linux·Windows는 vet만 |
+| B-L8 | 둘째 handshake와 새 신뢰로의 회복을 보지 않는다 | 고침 | `TestTrustChangeEndsTheChannel`: 연결이 셋 넘게 시도되고 `fingerprint mismatch`로 거절된 것, gateway가 믿는 인증서를 내자 그 인증서로 call이 오는 것. 변형 L8 |
+| B-L9 | 막힌 send가 아니라 침묵이 끝냈을 수 있다 | 고침 | `TestABlockedSendEndsTheStream`: gateway는 첫 stream에서 끝까지 2ms마다 답하고, Worker는 답하는 둘째 stream에 머문다(그래서 첫 stream을 끝낸 것은 막힌 loop다). 변형 L9 |
+| Claude L2 | X10(쓰지 않을 갱신의 지우지 못한 key)에 test가 없다 | 고침 | `TestAnUnusedRenewalWhoseKeyCannotBeRemoved`. 변형 X10 |
+
+### 스스로 찾아 고친 것
+
+| 찾은 것 | 처리 |
+|---|---|
+| 설정 명령(`aeos-worker config …`)이 등록을 읽을 때 lock을 끝없이 기다렸다(B-M11과 같은 종류, 리뷰가 든 명령 밖) | 1분으로 묶었다. `TestWaitingForTheLockEnds`의 설정 명령 단언, 변형 C3 |
+| `OutOfRange` 뒤 seq를 0으로 쓰려고 lock을 기다리는 동안 멈추면 `Run`이 `context canceled`를 오류로 돌려주었다(자기 점검 (마)) | 멈춘 것으로 nil. `TestStoppedWhileItStartsAgainFromZero`, 변형 C4 |
+| 진전을 센 값이 다시 0이 되는 것을 test가 보지 않았다(변형 B3이 처음 생존) | `TestAnnouncementsAfterProgress`(둘은 바로 끝나고 셋째는 heartbeat에 답한다) |
+
+### 자기 점검 (지시의 (가)–(사))
+
+| 점검 | 본 것 | 결과 |
+|---|---|---|
+| (가) 늦은·되풀이된·순서가 바뀐 답 | heartbeat 15초에 16·22·29초 늦은 답, 같은 seq의 다른 말, 뒤 seq의 답이 먼저 오는 경우 | 앞 둘은 test. 순서가 바뀐 경우(지금 gateway는 하지 않는다): 뒤 seq의 답이 요청을 끝낸 것으로 보므로 늦게 온 `spent`는 무시되고, 같은 key로 다시 묻는 다음 요청이 다시 `spent`를 받아 버린다(한 번 더 도는 값). ADR-031 한계 19 |
+| (나) 다른 철자 | state directory(link + `..`, 상대 경로, 끝 `/`, 없는 꼬리), gateway `--ca-dir`(link), key id(대문자·경로·숫자), pin | 경로는 `resolveDir`/`EvalSymlinks`. key id와 pin은 꼴 검사(소문자 hex)가 다른 철자를 거절한다. `TestResolveDir`, `TestUndeletableKeysAreKept` |
+| (다) 기록의 field마다 망가짐과 역할 모순 | `keyStorage`·`keyId`·`pendingKeyId`·`retiredKeyId`·`staleKeyIds` 각각이 숫자·object·경로·없음, 두 역할, 중복 | 읽기는 거절(Worker는 끝남, `--replace`는 이름을 건짐), 쓰기는 `saveState`가 거절. settle·갱신·spent·drop은 새 id를 무작위로 만들고 버린 id만 stale에 넣으므로 모순을 만들지 않는다(코드로 확인) |
+| (라) writer·reader의 모든 끼어듦 | Worker 쓰기 ↔ `trust-server`·`enroll`(두 순서), Worker 읽기 ↔ `--replace`, 다른 철자의 `trust-server`, rotate ↔ rotate·prepare(두 지점) | `TestStateWritersTakeTurns`, `TestReplacedWhileTheWorkerReads`, `TestAStateDirectorySpelledAnotherWay`, `TestRotationRemovesOnlyWhatItRead`. 사람이 lock 없이 고치는 것은 한계 12 |
+| (마) 멈춤·끝냄을 막을 수 있는 기다림 | dirlock(Worker·명령·gateway), HTTP 등록(30초), key store 호출, 막힌 send, backoff, `OutOfRange` 뒤 쓰기 | key store 호출(OS keychain)은 끊을 수 없다: 한계 12. `OutOfRange` 뒤의 것은 위에서 고쳤다. 나머지는 ctx·timer로 끝난다 |
+| (바) 진전 없는 재접속 | 갱신 지킴, 신뢰 바뀜, `worker.json` 바뀜, `OutOfRange`, 오류 | 앞 셋은 결정 11로 셋까지. `OutOfRange`와 오류는 원래 backoff |
+| (사) ADR-031의 문장마다 바뀐 승인 문장 | 결정 1–11과 한계를 ADR-013·ADR-011·ADR-024의 문장과 대조 | "승인받는 것" 3·4·12에 더했다(A-M4 행) |
 
 ## 1차 독립 리뷰 (c51de80)
 
@@ -21,6 +77,10 @@ ADR-027로 본 자리: `990b6e9`(Codex가 쓴 WIP를 바꾸지 않고 옮긴 것
 | 새 문맥 Claude Code | Claude Code subagent `claude-opus-5-5`(작성자의 문맥·결론 없음) | `c51de80..79927bd`와 `git diff a50a524 79927bd`. `990b6e9`의 첫 reviewer로 `git diff 605fe48 45ba553`과 `git diff 990b6e9^ 990b6e9`가 같음을 확인. `make check`·통합 test 등을 돌렸다 | **PASS**: low 2(N1·N2) | `P1-001D_claude_2.md` |
 
 통과는 둘 다여야 하므로(Codex FAIL) 3차에서 고쳤다. 리뷰의 자리(ADR-027)는 ADR-031 "리뷰 기록과 계획"에 고쳐 적었다(A-M8: `076cebe..HEAD`는 `076cebe`를 빠뜨렸다). id 앞의 A·B는 Codex 2A·2B, Claude는 새 문맥 Claude Code의 것이다.
+
+## 2차·1차 리뷰 표의 model (3차 리뷰 N11)
+
+아래 "1차 독립 리뷰"와 "2차 독립 리뷰"의 Codex는 모두 `gpt-6.3-astra`(각 log의 9행), 새 문맥 Claude Code는 모두 `claude-opus-5-5`(각 보고의 끝)다.
 
 ## 결함마다의 처리 (2차 리뷰)
 
@@ -61,7 +121,7 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 | A-M2, B-M2 | pending key를 잃으면 끝없는 replay와 재접속 | 고침 | Worker: key store에 없는 pending key의 갱신은 ack하고 key를 버린다. registry: update가 기다릴 때만 `pending`, 그 밖의 같은 key는 `refused`. `TestRenewedCertificateThatDoesNotFitIsNotUsed/its_key_gone`, `TestRenewalGivenAndNotUsed`. 변형 W5, R7 |
 | A-M3, B-M3, Claude M1 | 쓰지 못한 갱신이 영영 막힌다 / 시계가 늦으면 갱신이 끝나지 않는다 | 고침 | Worker는 유효 기간을 자기 시계로 보지 않는다. 쓰지 않을 갱신의 key는 버리고 다음 요청을 새 key로. 1차 판의 "다음 갱신이 대신한다"는 같은 key에서는 틀렸다(ADR에서 고침). `TestRenewalWithASkewedClock`(registry처럼 5분 앞당겨 서명, Worker 시계 −10분), `TestRenewedCertificateThatDoesNotFitIsNotUsed`(다음 요청은 다른 key). 변형 W6(생존, 아래), W7. 바뀌기 전 코드의 재현: [before-change-2.txt](before-change-2.txt)의 `TestRVSkewedClockNeverRenews` FAIL |
 | A-M4, Claude L5 | ADR-013의 신뢰 모델 변경을 낮춰 적었다 / 바뀌는 문장을 이름으로 적지 않았다 | 고침(문서) | ADR-031 결정 5에서 "신뢰 근거는 그대로"를 지우고 "승인받는 것" 3에 바뀌는 문장과 승인되면 더할 문장. THREAT_MODEL T-25, CONTRACTS |
-| A-M5, Claude M2 | 탈취된 key의 "최대 7일"이 바뀐다 | 근거와 함께 열어 둠(사용자 결정) | 무기한 갱신은 수용 기준이다. ADR-031 한계 4(탐지에 대해 남는 것과 남지 않는 것), "승인받는 것" 4·5(사슬 총수명 상한은 대안). THREAT_MODEL T-07·T-26·위험 22 |
+| A-M5, Claude M2 | 탈취된 key의 "최대 7일"이 바뀐다 | 근거와 함께 열어 둠(사용자 결정) | 수용 기준은 "7일을 넘겨" 이어지는 것이고, 7일보다 긴 유한한 사슬 상한도 그것을 채운다. 구현한 판에는 상한이 없고, 상한을 둘지와 그 길이는 사용자가 고른다(3차 리뷰 A-N4로 고친 문장). ADR-031 한계 4(탐지에 대해 남는 것과 남지 않는 것), "승인받는 것" 4·5(사슬 총수명 상한은 대안). THREAT_MODEL T-07·T-26·위험 22 |
 | A-M6 | runbook이 감사 기록에 없는 계보를 약속한다 | 고침 | 감사 target `worker:<id> certificate:<새> renews:<옛>` / `retires:<옛>`. `TestRenewal`이 두 target을 그대로 비교. 변형 R9 |
 | A-M7, B-M6 | 다시 등록하면 pending·retired key가 남는다 | 고침 | `replacedKeys`. `TestReplaceRemovesTheKeysOfARenewal`. 변형 W11 |
 | A-M8 | 리뷰 계획이 두 provider를 다루지 않는다 | 고침(문서) | ADR-031 "리뷰 계획", 위 "1차 독립 리뷰" |
@@ -81,6 +141,56 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 | Claude L4 | settle이 옛 key를 못 지워도 이름을 잊는다 / `renewed`가 `RetiredKeyID`를 덮는다 | 고침 | settle은 삭제가 실패하면 이름을 남기고, `renewed`는 남은 retired key를 먼저 지우고 실패하면 ack하지 않는다. key store가 실패하는 test는 없다(file store를 실패시킬 길이 없다: 코드로만 판단) |
 | Claude L6 | `renewed_from`이 같은 Worker로 묶이지 않는다 | 고침 | 복합 외래 key. `TestDatabaseGuardsControlUpdates`(다른 Worker의 인증서를 부모로: 23503). 변형 D1 |
 | Codex R5, B의 "덮이지 않은 조건" | 개별 폐기 인증서, 만료, 다른 인증서·닫힌 stream, `!mayEnroll`, 부모보다 먼저 끝남, 더 오래된 seq, 유효 시작 검사, URI 비교, pending key id 검사, rotation의 유효 기간 | 고침 / 조건을 뺌 | `TestRenewalRefusals`(R1–R6), `TestKeepIsOnce`(W8), `TestSameIdentity`(W9), `TestPreparedRotation`(C2). 유효 시작 검사는 조건 자체를 뺐다(Claude M1). pending key id 검사는 뺐다: key store가 그 이름으로 준 key의 공개키가 인증서와 같은지를 이미 보고, 이름과 key가 어긋나는 것은 state directory를 고친 경우뿐이다 |
+
+## 명령과 결과 (4차)
+
+코드는 `57b8850`, 돌린 tree는 그 위에 변형 script와 재현 출력만 더한 `fbbe5e2`(scratch의 깨끗한 detached worktree, 돌린 뒤 지웠다). 출력 파일의 줄 끝 공백은 지웠다.
+
+| 명령 | tree | exit | 출력 | 결과 |
+|---|---|---|---|---|
+| `git fetch origin` 뒤 `mise exec -- make check` | `fbbe5e2` | 0 | [make-check-4.txt](make-check-4.txt) | Go vet·단위 test(22 package ok, `internal/worker` 58.0초, `internal/dirlock` 3.1초)·lint·contract-check·web(9 file, 77 test) 통과 |
+| `mise exec -- make contract-breaking` | `fbbe5e2` | 0 | [make-contract-breaking-4.txt](make-contract-breaking-4.txt) | `buf breaking --against origin/main` 통과, REST "No changes detected" |
+| `GOOS=windows go vet ./internal/worker ./internal/dirlock ./internal/gateway`, 같은 것을 `GOOS=linux` | `fbbe5e2` | 0, 0 | — | build 확인만. Windows·Linux에서 돌리지 않았다 |
+| `GOFLAGS='-count=1 -timeout=20m' AEOS_TEST_OWNER=p1-001d-2 mise exec -- make test-integration` | `fbbe5e2` | 0 | [make-test-integration-4.txt](make-test-integration-4.txt) | PostgreSQL 18.7, 22 package ok, FAIL 없음(`internal/controlplane` 72.0초, `internal/enrollment` 17.9초, `internal/worker` 57.1초). 끝난 뒤 `aeos.owner=p1-001d-2` container 0개 |
+| `python3 context/evidence/P1-001D/mutations4.py unit` | `fbbe5e2` | 0 | [mutations4-unit.txt](mutations4-unit.txt) | 아래 |
+| `AEOS_TEST_OWNER=p1-001d-2 python3 context/evidence/P1-001D/mutations4.py integ` | `fbbe5e2` | 0 | [mutations4-integ.txt](mutations4-integ.txt) | 아래 |
+| 고치기 전 코드(`553bafb` 사본)에 새 test: requests_test.go 그대로, review3 test는 옛 API에 맞춘 사본([before-change-4-base_review3_test.go.txt](before-change-4-base_review3_test.go.txt): lock은 `syscall.Flock`으로 쥐고, 역할·이름 건지기는 함수를 직접 부른다) | `553bafb` | 1 | [before-change-4-worker.txt](before-change-4-worker.txt) | 아홉 test 모두 FAIL(시간 초과 panic 없음, 단언으로) |
+| 같은 사본에 이 branch의 `identity_test.go`(옛 코드에 없는 `rotationRemoving` 경우만 뺌) | `553bafb` | 1 | [before-change-4-gateway.txt](before-change-4-gateway.txt) | FAIL("the others did not wait for the rotation") |
+| `go test -count=3 ./internal/worker/ ./internal/gateway/ ./internal/dirlock/`(commit 전의 작업 tree, 흔들림 점검) | 작업 tree | 0 | — | 셋 다 ok. 그 전의 `-count=4`에서 `TestABlockedSendEndsTheStream`이 한 번 실패했다(heartbeat 20ms의 답하는 stream이 바쁜 host에서 40ms 침묵으로 끊김): heartbeat를 50ms로 늘렸다 |
+| `make docs-check`, `git diff --check a50a524...HEAD` | DOCS_COMMIT | DOCS_RESULT | — | DOCS_DETAIL |
+
+새 test 가운데 고치기 전의 코드에서 build되지 않거나 그 동작이 없어 재현으로 쓰지 않은 것: `TestResolveDir`(`resolveDir`가 없다), `TestStoppedWhileItStartsAgainFromZero`(`dirlock`이 없다), `TestAnUnusedRenewalWhoseKeyCannotBeRemoved`와 `TestAnnouncementsAfterProgress`(같은 사본에서 돌려 둘 다 통과했다: 빠진 test였지 옛 코드의 결함이 아니다), `TestRollbackAfterTheWorkerMoved`(옛 사본에서 돌리지 않았다: 그 경우를 다루는 registry 코드는 바뀌지 않았고 결함은 runbook에 있었다), `TestLock`(새 package). 이것들의 근거는 아래 변형이다.
+
+## 변형 검사 (4차)
+
+[mutations4.py](mutations4.py)는 [mutations3.py](mutations3.py)와 같은 틀이다(임시 사본, 단언 실패만 KILLED, BUILD·OTHER·PATTERN은 따로). **단위 23건, 통합 1건 모두 검출. BUILD·OTHER·PATTERN·SURVIVED 없음**(마지막 실행). 그 전의 실행에서: Q2는 변형이 고친 동작과 같은 쪽을 건드려 생존했다(변형을 "spent일 때만 지운다"로 고쳐 검출), B3은 생존했다(test가 진전 뒤 다시 세는 것을 만들지 않았다: `TestAnnouncementsAfterProgress`를 더해 검출), E2·V3은 BUILD였다(쓰지 않는 변수: 컴파일되는 꼴로 고쳐 검출). 파일의 결과는 그 뒤 처음부터 다시 돌린 것이다.
+
+| id | 변형 | 결과 (test) |
+|---|---|---|
+| Q1 | heartbeat마다 갱신 요청을 싣는다 | 검출 (`TestALateAnswerToTheRequestOut`) |
+| Q2 | 답을 한 번보다 많이 받는다 | 검출 (`TestAnAnswerIsTakenOnce`) |
+| P1 | state directory를 철자대로 정리한다(`filepath.Abs`) | 검출 (`TestAStateDirectorySpelledAnotherWay`, `TestResolveDir`) |
+| C1 | lock 기다림이 ctx로 끝나지 않는다 | 검출 (`TestWaitingForTheLockEnds`) |
+| C2 | 명령이 끝없이 기다린다 | 검출 (같은 test) |
+| C3 | 설정 명령이 끝없이 기다린다 | 검출 (같은 test) |
+| C4 | `OutOfRange` 뒤 멈추면 오류 | 검출 (`TestStoppedWhileItStartsAgainFromZero`) |
+| R1 | 등록을 lock 없이 읽는다 | 검출 (`TestReplacedWhileTheWorkerReads`) |
+| B1 | 바뀔 때마다 바로 다시 붙는다 | 검출 (`TestAnnouncementsThatComeAndGo`) |
+| B2 | 기다림을 말하지 않는다 | 검출 (같은 test) |
+| B3 | 진전이 세기를 되돌리지 않는다 | 검출 (`TestAnnouncementsAfterProgress`) |
+| E1 | 해독 오류를 지나갈 것으로 | 검출 (`TestAKeychainThatCannotDecodeTheKey`) |
+| E2 | hex 해독 오류를 지나갈 것으로 | 검출 (같은 test, hex) |
+| S1 | 망가진 쓰는 key 이름이 다른 이름을 막는다 | 검출 (`TestUndeletableKeysAreKept`) |
+| S2 | 모르는 store에서도 이름을 건진다 | 검출 (같은 test) |
+| V1 | pending이 retired여도 된다 | 검출 (`TestState`) |
+| V2 | stale이 retired여도 된다 | 검출 (같은 test) |
+| V3 | stale에 두 번 | 검출 (같은 test) |
+| V4 | `saveState`가 검사하지 않는다 | 검출 (같은 test) |
+| X10 | 쓰지 않을 갱신의 지우지 못한 key를 잊는다 | 검출 (`TestAnUnusedRenewalWhoseKeyCannotBeRemoved`) |
+| G1 | gateway 인증서 작업이 하나씩 돌지 않는다 | 검출 (`TestRotationRemovesOnlyWhatItRead`) |
+| L8 | 신뢰가 바뀐 뒤 다시 붙지 않고 기다린다 | 검출 (`TestTrustChangeEndsTheChannel`: 옛 단언만으로는 통과한다) |
+| L9 | 답이 침묵 timer를 되돌리지 않는다 | 검출 (`TestABlockedSendEndsTheStream`: 옛 단언만으로는 통과한다) |
+| RB1 | 활성화가 연결 없이도 다른 인증서를 은퇴시킨다(통합) | 검출 (`TestRollbackAfterTheWorkerMoved`) |
 
 ## 명령과 결과 (3차)
 
@@ -200,7 +310,7 @@ Worker가 자기 상태(`worker.json`, key 셋, pin 둘)를 스스로 바꾸게 
 
 ## 열린 것
 
-- 3차 독립 리뷰(ADR-031 "리뷰 기록과 계획"), push, PR, CI, 명시 승인(ADR-031 "승인받는 것" 1–11). `990b6e9`의 둘째 reviewer 자리는 비어 있다.
+- 4차 독립 리뷰(ADR-031 "리뷰 기록과 계획"), main을 합치는 것(coordinator), push, PR, CI, 명시 승인(ADR-031 "승인받는 것" 1–12). `990b6e9`의 둘째 reviewer 자리는 비어 있다.
 - 사용자가 고를 것: 갱신의 끝(상한 없음 / 7일보다 긴 사슬 총수명 상한), ADR-013·ADR-011 문장의 변경.
-- test가 없는 것: OS keychain이 base64가 아닌 값을 돌려줄 때(`osKeyStore.Get`의 손상 판정, 실제 keyring이 필요하다), Windows의 `LockFileEx`(build와 `GOOS=windows go vet`만), 사람이 lock 없이 `worker.json`을 고치는 경우(한계 12), `enroll`이 lock을 쥔 30초 동안 돌고 있는 Worker의 stream(한계 12).
+- test가 없는 것: 실제 OS keychain이 해독 오류를 내는 경우(그 오류형은 메모리 keychain으로 넣었다), Windows의 `LockFileEx`(build와 `GOOS=windows go vet`만), Linux에서의 실행(`GOOS=linux go vet`만), 사람이 lock 없이 `worker.json`을 고치는 경우(한계 12), 멈춘 key store 호출(끊을 수 없다, 한계 12).
 - 실제 Keychain·Secret Service에서의 갱신, Linux binary, 두 PC·NAT(AT-004는 `PARTIAL` 그대로), 실제 시계로 7일.

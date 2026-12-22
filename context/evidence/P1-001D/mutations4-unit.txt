@@ -1,0 +1,177 @@
+## Q1 a request with every heartbeat: KILLED
+--- FAIL: TestALateAnswerToTheRequestOut (30.29s)
+        requests_test.go:120: timed out waiting for a request for another key
+        requests_test.go:120: timed out waiting for a request for another key
+        requests_test.go:120: timed out waiting for a request for another key
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	31.026s
+FAIL
+
+## Q2 an answer is taken more than once: KILLED
+--- FAIL: TestAnAnswerIsTakenOnce (0.49s)
+    requests_test.go:163: request 2 is for 6486167bbb3183c388cfd9a603921a00, the first for 5d89a70c255deef95e8e99c415825e3e: a word that came again dropped the key
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.181s
+FAIL
+
+## P1 the state directory cleaned as spelled: KILLED
+--- FAIL: TestAStateDirectorySpelledAnotherWay (0.55s)
+        review3_test.go:68: trust-server by a spelling of another directory: <nil>; worker.json {Version:1 Server:127.0.0.1:60963 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:5c9f5327a5c7baed6e84595ee6aafe91 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestResolveDir (0.00s)
+    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/..") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other"
+    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/../new/") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/new", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/new"
+    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/sub"
+    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/new/../x") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/x", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/sub/x"
+    review3_test.go:113: a relative spelling: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001"
+
+## C1 waiting for the lock does not end with the context: KILLED
+--- FAIL: TestWaitingForTheLockEnds (3.68s)
+    review3_test.go:143: Run did not stop while it waited for the lock
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	4.384s
+FAIL
+
+## C2 a command waits without bound: KILLED
+--- FAIL: TestWaitingForTheLockEnds (10.69s)
+    review3_test.go:160: trust-server waited for the held directory without end
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	11.379s
+FAIL
+
+## C3 a configuration command waits without bound: KILLED
+--- FAIL: TestWaitingForTheLockEnds (10.87s)
+    review3_test.go:174: a configuration command waited for the held directory without end
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	11.572s
+FAIL
+
+## C4 stopped while starting again from zero is a failure: KILLED
+--- FAIL: TestStoppedWhileItStartsAgainFromZero (0.37s)
+    review3_test.go:203: Run stopped while it waited to start again from zero: context canceled
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.045s
+FAIL
+
+## R1 the enrollment read without the lock: KILLED
+--- FAIL: TestReplacedWhileTheWorkerReads (0.07s)
+    review3_test.go:243: Run returned keyfile: 1cc767e33e4747681996ed3732b54d4e.crt: file does not exist while an enrollment replaced the one it read; its log:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.942s
+FAIL
+
+## B1 every change reconnects at once: KILLED
+--- FAIL: TestAnnouncementsThatComeAndGo (2.04s)
+    review3_test.go:282: 215 streams in two seconds
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.779s
+FAIL
+
+## B2 the wait is not said: KILLED
+--- FAIL: TestAnnouncementsThatComeAndGo (2.06s)
+    review3_test.go:285: the wait was not said:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.748s
+FAIL
+
+## B3 progress does not reset the count: KILLED
+--- FAIL: TestAnnouncementsAfterProgress (2.05s)
+    review3_test.go:326: 6 streams in two seconds: the Worker waited though every third made progress
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.730s
+FAIL
+
+## E1 a decoding failure is temporary: KILLED
+--- FAIL: TestAKeychainThatCannotDecodeTheKey (20.10s)
+        review3_test.go:378: timed out waiting for the update kept
+        review3_test.go:378: timed out waiting for the update kept
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	20.800s
+FAIL
+
+## E2 hex is not a decoding failure: KILLED
+--- FAIL: TestAKeychainThatCannotDecodeTheKey (10.23s)
+        review3_test.go:378: timed out waiting for the update kept
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.949s
+FAIL
+
+## S1 a damaged key in use keeps the others: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.45s)
+        keys_test.go:509: a key id in use that is a number: "", []; want "file", [bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb cccccccccccccccccccccccccccccccc dddddddddddddddddddddddddddddddd]
+        keys_test.go:509: no key id in use: "", []; want "os", [bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]
+        keys_test.go:509: a key id in use that is a path: "", []; want "file", [cccccccccccccccccccccccccccccccc]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.159s
+FAIL
+
+## S2 an unknown store is salvaged: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.39s)
+        keys_test.go:509: an unknown store: "cloud", [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]; want "", []
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.107s
+FAIL
+
+## V1 a pending key may be retired: KILLED
+--- FAIL: TestState (0.15s)
+    worker_test.go:1202: a pending key that is retired: saveState wrote it
+    worker_test.go:1208: a pending key that is retired: LoadState = <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.871s
+FAIL
+
+## V2 a stale key may be retired: KILLED
+--- FAIL: TestState (0.14s)
+    worker_test.go:1202: a stale key that is retired: saveState wrote it
+    worker_test.go:1208: a stale key that is retired: LoadState = <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.901s
+FAIL
+
+## V3 a stale key may come twice: KILLED
+--- FAIL: TestState (0.11s)
+    worker_test.go:1202: a stale key twice: saveState wrote it
+    worker_test.go:1208: a stale key twice: LoadState = <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.832s
+FAIL
+
+## V4 saveState writes what cannot be read back: KILLED
+--- FAIL: TestState (0.20s)
+    worker_test.go:1202: no server: saveState wrote it
+    worker_test.go:1202: a malformed pin: saveState wrote it
+    worker_test.go:1202: no worker: saveState wrote it
+    worker_test.go:1202: a worker by no id: saveState wrote it
+    worker_test.go:1202: no key id: saveState wrote it
+    worker_test.go:1202: a stale key twice: saveState wrote it
+    worker_test.go:1202: another version: saveState wrote it
+
+## X10 an unused renewal's key is forgotten: KILLED
+--- FAIL: TestAnUnusedRenewalWhoseKeyCannotBeRemoved (0.06s)
+    review3_test.go:429: an unused renewal whose key could not be removed: {Version:1 Server:127.0.0.1:65262 ServerPin:sha256:76b09920f6a1350257d7a4fd7d68910eccd9e3fa910aaf8aa1d17ead42282c0b TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:os KeyID:bb41c9483bd8d07da96f34e9339036f3 NextServerPin: ControlSeq:1 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}, kept true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.746s
+FAIL
+
+## G1 identity work not serialized: KILLED
+--- FAIL: TestRotationRemovesOnlyWhatItRead (0.08s)
+        identity_test.go:370: the others did not wait for the rotation: <nil>
+        identity_test.go:370: the others did not wait for the rotation: <nil>
+        identity_test.go:385: the certificate prepared meanwhile: <nil>, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.770s
+FAIL
+
+## L8 the Worker stops trying after a trust change: KILLED
+--- FAIL: TestTrustChangeEndsTheChannel (3.19s)
+        trust_test.go:210: 1 connections: the later ones were not tried
+        trust_test.go:210: 1 connections: the later ones were not tried
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	3.879s
+FAIL
+
+## L9 the silence timer is not reset by an answer: KILLED
+--- FAIL: TestABlockedSendEndsTheStream (1.44s)
+    stall_test.go:117: 12 streams: the Worker left a gateway that answers; its log:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.142s
+FAIL
