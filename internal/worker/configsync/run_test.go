@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,7 +23,7 @@ import (
 // or two, and far apart, so that a slow machine does not turn one rule
 // into another. What the tests assert is what happened and in which
 // order, with generous upper bounds, never a window of time.
-var testTiming = timing{quiet: 300 * time.Millisecond, glance: 10 * time.Millisecond, hint: 100 * time.Millisecond, shortWait: 100 * time.Millisecond, deferMost: 3}
+var testTiming = timing{quiet: 300 * time.Millisecond, glance: 10 * time.Millisecond, hint: 100 * time.Millisecond, shortWait: 100 * time.Millisecond, deferMost: 2}
 
 // never is an interval that does not come in a test: what happens, happens
 // for a change, a hint, or a look that is to be confirmed.
@@ -59,14 +60,20 @@ type served struct {
 	refuse int
 	// tm, when set, is the timing of Run instead of testTiming.
 	tm *timing
-	// blind makes every glance find the same; fault is the Syncer's.
-	blind bool
-	fault func(step, path string) error
+	// blind makes every glance find what the first blind one found;
+	// fault is the Syncer's.
+	blind  bool
+	frozen *glimpse
+	fault  func(step, path string) error
 	// onLooked runs, with mu held, after the n-th look of Run ends and
 	// before Run glances at what it left.
 	onLooked func(n int)
-	// lookTimes is when each look of Run ended.
+	// reportFails is how many reports to fail.
+	reportFails int
+	// lookTimes is when each look of Run ended; listTimes, when each
+	// asked for the heads (as it began).
 	lookTimes []time.Time
+	listTimes []time.Time
 	// publishedTimes is when each publication arrived.
 	publishedTimes []time.Time
 	inFlight       int
@@ -79,6 +86,7 @@ func (s *served) List(ctx context.Context) (Listing, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lists++
+	s.listTimes = append(s.listTimes, time.Now())
 	if s.onList != nil {
 		s.onList()
 	}
@@ -94,6 +102,10 @@ func (s *served) Fetch(ctx context.Context, scopeID, commit string, limit int) (
 func (s *served) Report(ctx context.Context, r Report) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.reportFails > 0 {
+		s.reportFails--
+		return errors.New("the gateway cannot be reached")
+	}
 	return s.p.Report(ctx, r)
 }
 
@@ -244,7 +256,12 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		srv.mu.Lock()
 		r.glances++
 		if srv.blind {
-			*g = glimpse{}
+			if srv.frozen == nil {
+				first := *g
+				srv.frozen = &first
+			} else {
+				*g = *srv.frozen
+			}
 		}
 		srv.mu.Unlock()
 	}
@@ -927,7 +944,10 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 	// The interval looks go on: no waiting for Run to be still.
 	r := e.run("", interval, nil)
 	r.count(func() int { e.plane.publishErr = errors.New("the gateway cannot be reached"); return 0 })
-	floor := r.syncer.retryAfter
+	floor := interval * 4 / 5
+	if r.syncer.retryAfter != floor {
+		t.Fatalf("a failed publication waits %s; 80%% of the interval is %s", r.syncer.retryAfter, floor)
+	}
 	e.write("personal/notes.md", "v2\n")
 	waitFor(t, "a publication that fails", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	began := time.Now()
@@ -1368,20 +1388,31 @@ func TestWithoutGlancesAndWordsASaveIsPublishedAtTheIntervalAndTheQuietTime(t *t
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	const interval = 2 * time.Second
 	r := e.run("absent", interval, func(s *served) { s.blind = true })
+	// Right after a look ends: the next is an interval away.
+	l0 := r.looked()
+	waitFor(t, "a look at the interval", func() bool { return r.looked() > l0 })
 	looks := r.looked()
 	e.write("personal/notes.md", "v2\n")
+	saved := time.Now()
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
-	// Each look of Run asks for the heads once: the publication came at
-	// look p, and the look before it ended gap before p ended.
-	p := r.count(func() int { return r.publishedAt[0] })
-	waitFor(t, "the end of the look that published", func() bool { return r.looked() >= p })
-	var times []time.Time
-	r.count(func() int { times = slices.Clone(r.lookTimes); return 0 })
-	if p < looks+2 {
-		t.Fatalf("published at look %d; the save came after look %d", p, looks)
+	// Each look of Run asks for the heads once, as it begins.
+	var p int
+	var starts, ends []time.Time
+	r.count(func() int {
+		p, starts, ends = r.publishedAt[0], slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+		return 0
+	})
+	if p != looks+2 {
+		t.Fatalf("published at look %d; the save came after look %d, so at look %d", p, looks, looks+2)
 	}
-	if gap := times[p-1].Sub(times[p-2]); gap >= interval*8/10 {
-		t.Fatalf("published at a look %s after the one before; the confirming look comes the quiet time after", gap)
+	// The look that found it came at the interval (from the start of
+	// the look before), the one that published it the quiet time after
+	// that one ended: measured to its start, whatever it took.
+	if found := starts[looks].Sub(saved); found > interval*12/10 {
+		t.Fatalf("the look that found the save began %s after it", found)
+	}
+	if gap := starts[p-1].Sub(ends[p-2]); gap >= interval*8/10 {
+		t.Fatalf("the look that published began %s after the one before ended; the quiet time after", gap)
 	}
 	if got := r.sentFiles(t, 0); got["notes.md"] != "v2\n" {
 		t.Fatalf("published %v", got)
@@ -1394,42 +1425,131 @@ func TestWithoutGlancesAndWordsASaveIsPublishedAtTheIntervalAndTheQuietTime(t *t
 // the interval.
 func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 	t.Parallel()
+	for _, wrote := range []bool{false, true} {
+		t.Run(fmt.Sprintf("that look wrote into the directory: %v", wrote), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
+			r := e.run("absent", never, nil)
+			r.settle(t)
+			looks := r.looked()
+			saved := false
+			r.count(func() int {
+				// A revision of the owner's own scope from another PC.
+				e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r1\n"})
+				r.onLooked = func(n int) {
+					switch n {
+					case looks + 1:
+						if wrote {
+							// Another one, for the one more look to apply.
+							e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r2\n"})
+						}
+					case looks + 2:
+						// The one more look: the save comes after it looked,
+						// before the glance after it.
+						e.write("personal/late.md", "late\n")
+						saved = true
+					}
+				}
+				return 0
+			})
+			// Without a word of the Control Plane, a glance at the shared
+			// scope makes the Worker look, and the look applies the
+			// revision.
+			at := time.Now().Add(time.Hour)
+			if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if r.count(func() int {
+				if saved {
+					return 1
+				}
+				return 0
+			}) != 1 {
+				t.Fatal("the save was never made")
+			}
+			want := "r1\n"
+			if wrote {
+				want = "r2\n"
+			}
+			if got := r.sentFiles(t, 0); got["late.md"] != "late\n" || got["remote.md"] != want {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}
+
+// The reviewer's case of round five: a look for a word of the Control
+// Plane that is the one more look after an application applies another
+// revision; after it read the first part A of a file the owner writes,
+// the owner writes more; the glance after the look sees that; then the
+// file is A again and no glance sees it before the confirming look. That
+// look reads A, what the looks before read: but A was seen to change, so
+// its age begins again there, and it is published only a quiet time
+// after.
+func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
-	e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
-	r := e.run("absent", never, nil)
+	tm := testTiming
+	tm.quiet = 5 * time.Second
+	r := e.run("", never, func(s *served) { s.tm = &tm })
 	r.settle(t)
 	looks := r.looked()
-	saved := false
+	e.write("personal/notes.md", "A")
+	waitFor(t, "the look that finds A", func() bool { return r.looked() > looks })
+	// A revision from another PC: the look for the word applies it and
+	// calls for one more look.
 	r.count(func() int {
-		// A revision of the owner's own scope from another PC.
-		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r\n"})
-		r.onLooked = func(n int) {
-			// The look after the one that applied it: the save comes
-			// after it looked, before the glance after it.
-			if n == looks+2 {
-				e.write("personal/late.md", "late\n")
-				saved = true
-			}
-		}
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r1\n"})
 		return 0
 	})
-	// Without a word of the Control Plane, a glance at the shared scope
-	// makes the Worker look, and the look applies the revision.
-	at := time.Now().Add(time.Hour)
-	if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil {
-		t.Fatal(err)
+	waitFor(t, "the look that applies it", func() bool { return r.looked() > looks+1 })
+	var glancesAfter int
+	r.count(func() int {
+		r.onLooked = func(n int) {
+			if n == looks+3 {
+				// After the one more look (for the next word) read A.
+				e.write("personal/notes.md", "A, and B")
+				glancesAfter = r.glances
+			}
+		}
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r2\n"})
+		return 0
+	})
+	waitFor(t, "the glance after that look", func() bool {
+		return r.count(func() int {
+			if r.looks >= looks+3 && r.glances > glancesAfter && glancesAfter > 0 {
+				return 1
+			}
+			return 0
+		}) == 1
+	})
+	// From here no glance sees anything: A comes back unseen.
+	r.count(func() int { r.blind = true; return 0 })
+	glances := r.count(func() int { return r.glances })
+	waitFor(t, "a blind glance", func() bool { return r.count(func() int { return r.glances }) > glances })
+	e.write("personal/notes.md", "A")
+	back := time.Now()
+	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
+		t.Fatalf("published before A came back (%d)", n)
 	}
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
-	if r.count(func() int {
-		if saved {
-			return 1
-		}
-		return 0
-	}) != 1 {
-		t.Fatal("the save was never made")
+	// The first look after A came back finds it anew: the look that
+	// publishes it is a later one, a quiet time after.
+	var p int
+	var starts []time.Time
+	r.count(func() int { p, starts = r.publishedAt[0], slices.Clone(r.listTimes); return 0 })
+	first := slices.IndexFunc(starts, func(at time.Time) bool { return at.After(back) }) + 1
+	if p <= first {
+		t.Fatalf("A was published by look %d, the first after it came back; it was seen to change, so by a later one", p)
 	}
-	if got := r.sentFiles(t, 0); got["late.md"] != "late\n" || got["remote.md"] != "r\n" {
+	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet {
+		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.quiet)
+	}
+	if got := r.sentFiles(t, 0); got["notes.md"] != "A\n" && got["notes.md"] != "A" {
 		t.Fatalf("published %v", got)
 	}
 }
@@ -1441,32 +1561,75 @@ func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 // directory follows and the change is published.
 func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 	t.Parallel()
-	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	e.plane.publish(e.shared, map[string]string{"team.md": "t0\n"})
+	e.looks(2)
+	other := e.peer()
+	other.mustOnce()
 	other.write("personal/poem.md", poemTop)
 	other.looks(2)
 	e.write("personal/poem.md", poemBottom)
 	var (
-		mu     sync.Mutex
-		tries  []time.Time
-		broken atomic.Bool
+		mu       sync.Mutex
+		tries    []time.Time
+		failedIt atomic.Bool
+		broken   atomic.Bool
+		lost     []int
+		shared   = map[string]bool{}
 	)
 	broken.Store(true)
 	const interval = time.Second
+	floor := interval * 4 / 5
 	began := time.Now()
 	r := e.start("absent", interval, func(s *served) {
-		s.fault = func(step, _ string) error {
-			if step == "record" {
+		s.fault = func(step, path string) error {
+			// The merged poem is put in place; reading it back fails, and
+			// the application is undone.
+			if step == "readback" && path == "poem.md" {
 				mu.Lock()
 				tries = append(tries, time.Now())
 				mu.Unlock()
 				if broken.Load() {
+					failedIt.Store(true)
 					return os.ErrPermission
 				}
 			}
 			return nil
 		}
+		s.onLooked = func(n int) {
+			// After every look that failed, before anything else: the
+			// owner's change is there.
+			if failedIt.Swap(false) {
+				if raw, err := os.ReadFile(e.path("personal/poem.md")); err != nil || string(raw) != poemBottom {
+					lost = append(lost, n)
+				}
+			}
+			if raw, err := os.ReadFile(e.path("shared/team.md")); err == nil {
+				shared[string(raw)] = true
+			}
+		}
+	})
+	// Saves in the shared scope, and new revisions of it, all the while:
+	// each makes the Worker look, and none tries the failed head again.
+	step, last := 0, ""
+	stop := activity(t, func() error {
+		step++
+		if step%25 == 0 {
+			last = fmt.Sprintf("t%d\n", step)
+			r.count(func() int { e.plane.publish(e.shared, map[string]string{"team.md": last}); return 0 })
+			return nil
+		}
+		at := time.Now().Add(time.Duration(step) * time.Second)
+		if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
 	})
 	time.Sleep(5 * interval)
+	if n := stop(); n < 5 {
+		t.Fatalf("only %d steps of activity", n)
+	}
 	mu.Lock()
 	times := slices.Clone(tries)
 	mu.Unlock()
@@ -1474,20 +1637,157 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		t.Fatalf("tried %d times in %s", len(times), time.Since(began))
 	}
 	for i := 1; i < len(times); i++ {
-		if gap := times[i].Sub(times[i-1]); gap < interval*8/10 {
-			t.Fatalf("tried again %s after the try before; at the interval (%s ±20%%)", gap, interval)
+		if gap := times[i].Sub(times[i-1]); gap < floor {
+			t.Fatalf("tried again %s after the try before; not before %s", gap, floor)
 		}
 	}
-	if raw, err := os.ReadFile(e.path("personal/poem.md")); err != nil || string(raw) != poemBottom {
-		t.Fatalf("the owner's change: %q, %v", raw, err)
-	}
+	waitFor(t, "the last shared revision", func() bool {
+		raw, err := os.ReadFile(e.path("shared/team.md"))
+		return err == nil && string(raw) == last
+	})
+	r.count(func() int {
+		if len(lost) > 0 {
+			t.Errorf("the owner's change was not there after looks %v", lost)
+		}
+		if len(shared) < 3 {
+			t.Errorf("the looks saw %d shared revisions while the application failed", len(shared))
+		}
+		return 0
+	})
 	broken.Store(false)
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	if got := r.sentFiles(t, 0); got["poem.md"] != poemBoth {
 		t.Fatalf("published %v", got)
 	}
 	other.mustOnce()
-	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n"})
+	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n", "shared/team.md": last})
+}
+
+// The memory of a failed application, look by look: the same head is not
+// tried again before the time, and is at it; a new head is tried at once.
+func TestAFailedApplicationIsRemembered(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	e.write("personal/poem.md", poemBottom)
+	c := e.clocked(0)
+	e.syncer.retryAfter = time.Minute
+	tries := 0
+	e.syncer.fault = func(step, path string) error {
+		if step == "readback" && path == "poem.md" {
+			tries++
+			return os.ErrPermission
+		}
+		return nil
+	}
+	e.mustOnce()
+	if tries != 1 {
+		t.Fatalf("tried %d times", tries)
+	}
+	failed := e.last(e.personal)
+	if !failed.Failed || failed.Reason != "apply.failed" {
+		t.Fatalf("the report: %+v", failed)
+	}
+	c.pass(time.Minute - time.Nanosecond)
+	e.looks(2)
+	if tries != 1 {
+		t.Fatal("tried again before the time")
+	}
+	if got := e.last(e.personal); !got.Failed || got.FailedRevisionID != failed.FailedRevisionID || got.Reason != failed.Reason {
+		t.Fatalf("the report while it waits: %+v", got)
+	}
+	if raw, err := os.ReadFile(e.path("personal/poem.md")); err != nil || string(raw) != poemBottom {
+		t.Fatalf("the owner's change: %q, %v", raw, err)
+	}
+	c.pass(time.Nanosecond)
+	e.mustOnce()
+	if tries != 2 {
+		t.Fatalf("tried %d times at the time", tries)
+	}
+	// A new head is tried at once.
+	other.write("personal/x.md", "x2\n")
+	other.looks(2)
+	e.mustOnce()
+	if tries != 3 {
+		t.Fatalf("tried %d times on a new head", tries)
+	}
+	e.syncer.fault = nil
+	c.pass(time.Minute)
+	e.mustOnce()
+	e.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x2\n"})
+}
+
+// The interval runs from the start of a look: the time a look takes does
+// not add to it. A look that takes longer than the interval is followed
+// by the quiet time, not at once.
+func TestTheIntervalRunsFromTheStartOfALook(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name     string
+		interval time.Duration
+		takes    time.Duration
+	}{
+		{"a look shorter than the interval", 2 * time.Second, 1500 * time.Millisecond},
+		{"a look longer than the interval", time.Second, 1500 * time.Millisecond},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			r := e.run("absent", tt.interval, func(s *served) {
+				s.blind = true
+				s.onList = func() { time.Sleep(tt.takes) }
+			})
+			waitFor(t, "four looks", func() bool { return r.looked() >= 4 })
+			var starts, ends []time.Time
+			r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
+			for i := 1; i < 4; i++ {
+				gap, after := starts[i].Sub(starts[i-1]), starts[i].Sub(ends[i-1])
+				if after < testTiming.quiet {
+					t.Fatalf("look %d began %s after the one before ended; not before the quiet time", i+1, after)
+				}
+				if most := max(tt.interval*12/10, tt.takes+testTiming.quiet) + 300*time.Millisecond; gap > most {
+					t.Fatalf("look %d began %s after the one before began; at most %s", i+1, gap, most)
+				}
+			}
+		})
+	}
+}
+
+// The pace of the product (ADR-034), as arithmetic: the interval of 10 s
+// is 8 to 12 s from the start of the look before; the look that confirms
+// comes the quiet time (2 s) after the look before ended, put off by
+// saves for at most twice that.
+func TestTheProductsPace(t *testing.T) {
+	t.Parallel()
+	tm := defaultTiming
+	if DefaultInterval != 10*time.Second || tm.quiet != 2*time.Second || tm.deferMost != 2 {
+		t.Fatalf("interval %s, quiet %s, deferMost %d", DefaultInterval, tm.quiet, tm.deferMost)
+	}
+	if lo, hi := spread(DefaultInterval, 0), spread(DefaultInterval, math.Nextafter(1, 0)); lo != 8*time.Second || hi > 12*time.Second || hi < 12*time.Second-time.Microsecond {
+		t.Fatalf("the interval is %s to %s", lo, hi)
+	}
+	start := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Second)
+	if got := tm.nextLook(start, end, DefaultInterval, math.Nextafter(1, 0)); got.Sub(start) > 12*time.Second || got.Sub(start) < 12*time.Second-time.Microsecond {
+		t.Fatalf("the latest look at the interval: %s after the start of the one before", got.Sub(start))
+	}
+	if got := tm.nextLook(start, start.Add(time.Minute), DefaultInterval, 0); got.Sub(start) != time.Minute+tm.quiet {
+		t.Fatalf("after a look of a minute: %s", got.Sub(start))
+	}
+	// Changes first found as the look began, nothing seen since.
+	ripe := start.Add(tm.quiet)
+	if got := tm.confirmAt(ripe, end, time.Time{}); got.Sub(end) != 2*time.Second {
+		t.Fatalf("the confirming look: %s after the look before ended", got.Sub(end))
+	}
+	// A save a second after: put off by the quiet time from it.
+	if got := tm.confirmAt(ripe, end, end.Add(time.Second)); got.Sub(end) != 3*time.Second {
+		t.Fatalf("after a save: %s", got.Sub(end))
+	}
+	// Saves that go on: at most 4 s.
+	if got := tm.confirmAt(ripe, end, end.Add(time.Hour)); got.Sub(end) != 4*time.Second {
+		t.Fatalf("while saves go on: %s", got.Sub(end))
+	}
 }
 
 // What Run takes as the directories when it follows again is what is
@@ -1556,7 +1856,17 @@ func TestAFailedPublicationIsRemembered(t *testing.T) {
 				if e.plane.attempts != 1 {
 					t.Fatal("sent again at once")
 				}
-				c.pass(time.Minute)
+				// A revision that comes meanwhile is applied at once.
+				e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
+				c.pass(time.Minute - time.Nanosecond)
+				e.mustOnce()
+				if raw, err := os.ReadFile(e.path("shared/team.md")); err != nil || string(raw) != "t1\n" {
+					t.Fatalf("the shared revision was not applied during the wait: %q, %v", raw, err)
+				}
+				if e.plane.attempts != 1 {
+					t.Fatal("sent again just before the time")
+				}
+				c.pass(time.Nanosecond)
 				e.mustOnce()
 				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
 					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
@@ -1601,5 +1911,69 @@ func TestASaveDuringTheFirstLook(t *testing.T) {
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	if got := r.sentFiles(t, 0); got["late.md"] != "late\n" {
 		t.Fatalf("published %v", got)
+	}
+}
+
+// What an application wrote and undid calls for no look: with nothing
+// else going on, the Worker looks at the interval only.
+func TestAnUndoneApplicationCallsForNoLook(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	e.write("personal/poem.md", poemBottom)
+	const interval = time.Second
+	var tries atomic.Int32
+	r := e.start("absent", interval, func(s *served) {
+		s.fault = func(step, path string) error {
+			if step == "readback" && path == "poem.md" {
+				tries.Add(1)
+				return os.ErrPermission
+			}
+			return nil
+		}
+	})
+	waitFor(t, "four looks", func() bool { return r.looked() >= 4 })
+	if n := tries.Load(); n < 2 {
+		t.Fatalf("tried %d times", n)
+	}
+	var starts []time.Time
+	r.count(func() int { starts = slices.Clone(r.listTimes); return 0 })
+	for i := 1; i < len(starts); i++ {
+		if gap := starts[i].Sub(starts[i-1]); gap < interval*8/10 {
+			t.Fatalf("look %d came %s after the one before; at the interval", i+1, gap)
+		}
+	}
+}
+
+// An application that succeeded is not undone because something after it
+// failed (here: the report of it): what it wrote calls for one more look.
+func TestAnApplicationIsNotUndoneByALaterError(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
+	r := e.run("absent", never, nil)
+	r.settle(t)
+	looks := r.looked()
+	r.count(func() int {
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r\n"})
+		r.reportFails = 1
+		return 0
+	})
+	// A glance at the shared scope makes the Worker look; the look
+	// applies the revision, and its report fails.
+	at := time.Now().Add(time.Hour)
+	if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the look that applies it, and one more", func() bool { return r.looked() >= looks+2 })
+	if err := r.count(func() int {
+		if r.errs[looks] == nil {
+			return 1
+		}
+		return 0
+	}); err != 0 {
+		t.Fatal("the report of the application did not fail")
 	}
 }

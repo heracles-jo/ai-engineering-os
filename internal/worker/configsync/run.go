@@ -71,7 +71,8 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // modes and modification times; nothing is read) and, where the Source is
 // an Awaiter, holds one wait for the heads to move (ADR-034). It looks
 //   - at the interval (±20%; twenty times it while the Control Plane has no
-//     configuration store), counted from the end of the look before;
+//     configuration store), counted from the start of the look before,
+//     but not sooner than the quiet time after its end;
 //   - when a glance found the directories changed, at once, but not
 //     sooner than the quiet time after the look before;
 //   - when the look before left changes to be confirmed, once they are old
@@ -86,10 +87,11 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // to its time.
 //
 // What a look did itself is no change to look at again: where it wrote
-// (applied a revision, placed or undid files) one more look follows, and
-// a change after that one, or where it wrote nothing, is somebody's and
-// is looked at soon. Where an application failed or was undone, its
-// writes call for nothing: it is tried again at the interval. A look
+// (applied a revision, placed or undid files: by path in the owner's own
+// scope, by scope elsewhere) one more look follows, and a change after
+// that one, or where it wrote nothing, is somebody's and is looked at
+// soon. Where an application failed and was undone, its writes call for
+// nothing: the head is tried again at the interval. A look
 // that failed is followed by none of these but a new change or a new
 // word of the Awaiter. While another process holds the state directory,
 // or there is no store, and until the first look that follows, Run looks
@@ -154,13 +156,13 @@ func (s *Syncer) Run(ctx context.Context) {
 		// When changes left to be confirmed may be looked at: old enough,
 		// a quiet time after the look before, and either the owner's
 		// scope quiet for that long or put off for long enough.
-		confirmAt := later(later(s.ripe, last.Add(tm.quiet)), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
+		confirmAt := tm.confirmAt(s.ripe, last, changedAt)
 		due := !now.Before(next) ||
 			(hinted && !now.Before(hintAt.Add(tm.hint))) ||
 			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
 			(!calm && s.unconfirmed && !now.Before(confirmAt))
 		if due {
-			forHint, wasEcho := hinted, dirty && echo
+			started, forHint, wasEcho := now, hinted, dirty && echo
 			if forHint {
 				hintAt = now
 			}
@@ -197,38 +199,37 @@ func (s *Syncer) Run(ctx context.Context) {
 				// The look did not come to the directories: the next takes
 				// what is there then.
 			default:
-				// What changed while the look ran. In a directory the look
-				// did not write to, somebody else changed it: a look soon,
-				// as for any glance. Where the look wrote, the change may
-				// be its own: one more look tells, but not after a look
-				// that was itself that one more look, nor after an
-				// application that failed or was undone, which is tried
-				// again at the interval; those take what is there now as
-				// the directories, and their own writes do not make
-				// changes found anew.
+				// What changed while the look ran. Every change in the
+				// owner's own scope begins the age of the changes it touches
+				// again, whoever made it. A change the look did not make
+				// (a path of the owner's scope it did not write; a scope it
+				// did not write to) is somebody's: a look soon, as for any
+				// glance. One it may have made gets one more look, but not
+				// after a look that was itself that one more look, nor after
+				// an application that failed and was undone, which is tried
+				// again at the interval.
 				own, other := glance()
 				prompt, again := false, false
-				judge := func(name string, changed bool) bool {
+				judge := func(name string, theirs bool) {
 					switch {
-					case !changed:
-						return false
-					case !s.wrote[name]:
+					case theirs:
 						prompt = true
-						return true
 					case s.undone[name] || wasEcho:
-						return false
 					default:
 						again = true
-						return true
 					}
 				}
-				if judge(kindDirs["user"], len(own) > 0) {
+				if len(own) > 0 {
 					s.touched(own)
 					changedAt = last
+					mine := s.wrote[kindDirs["user"]]
+					for p := range own {
+						judge(kindDirs["user"], !mine[p])
+					}
 				}
 				for kind, name := range kindDirs {
-					if kind != "user" {
-						judge(name, other)
+					if kind != "user" && other {
+						judge(name, len(s.wrote[name]) == 0)
 					}
 				}
 				switch {
@@ -242,7 +243,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			if unavailable {
 				wait *= 20
 			}
-			next = last.Add(jitter(wait))
+			next = tm.nextLook(started, last, wait, rand.Float64())
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {
 				// The wait is on heads that are not the ones seen now, or
 				// nothing but the interval is to make the Worker look.
@@ -350,8 +351,28 @@ func (s *Syncer) Run(ctx context.Context) {
 }
 
 // jitter is 80% to 120% of d, so that many Workers do not ask at once.
-func jitter(d time.Duration) time.Duration {
-	return time.Duration(float64(d) * (0.8 + 0.4*rand.Float64()))
+func jitter(d time.Duration) time.Duration { return spread(d, rand.Float64()) }
+
+// spread is d scaled by 80% plus 40% of f, f in [0, 1).
+func spread(d time.Duration, f float64) time.Duration {
+	return time.Duration(float64(d) * (0.8 + 0.4*f))
+}
+
+// nextLook is when the look at the interval (wait, spread by f) after a
+// look that began at started and ended at ended comes. The interval runs
+// from when the look began, so that the time a look takes does not add
+// to it; but a look that took longer than that is followed by the quiet
+// time, not at once.
+func (tm timing) nextLook(started, ended time.Time, wait time.Duration, f float64) time.Time {
+	return later(started.Add(spread(wait, f)), ended.Add(tm.quiet))
+}
+
+// confirmAt is when changes left to be confirmed may be looked at: old
+// enough (ripe), a quiet time after the look before ended (last), and
+// either the owner's scope quiet for that long since a glance last found
+// it changed, or put off for deferMost quiet times after that look.
+func (tm timing) confirmAt(ripe, last, changedAt time.Time) time.Time {
+	return later(later(ripe, last.Add(tm.quiet)), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
 }
 
 func later(a, b time.Time) time.Time {
