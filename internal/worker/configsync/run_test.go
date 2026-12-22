@@ -1,8 +1,10 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +17,7 @@ import (
 // or two, and far apart, so that a slow machine does not turn one rule
 // into another. What the tests assert is what happened and in which
 // order, with generous upper bounds, never a window of time.
-var testTiming = timing{quiet: 300 * time.Millisecond, glance: 10 * time.Millisecond, hint: 100 * time.Millisecond, shortWait: 100 * time.Millisecond}
+var testTiming = timing{quiet: 300 * time.Millisecond, glance: 10 * time.Millisecond, hint: 100 * time.Millisecond, shortWait: 100 * time.Millisecond, deferMost: 3}
 
 // never is an interval that does not come in a test: what happens, happens
 // for a change, a hint, or a look that is to be confirmed.
@@ -45,10 +47,17 @@ type served struct {
 	how        string
 	serverWait time.Duration
 	awaits     int
-	inFlight   int
-	most       int
-	cancelled  int
-	seen       []map[string]string
+	// refuse is how many waits to refuse for the moment, before the rest
+	// are answered as how says.
+	refuse int
+	// tm, when set, is the timing of Run instead of testTiming.
+	tm *timing
+	// publishedTimes is when each publication arrived.
+	publishedTimes []time.Time
+	inFlight       int
+	most           int
+	cancelled      int
+	seen           []map[string]string
 }
 
 func (s *served) List(ctx context.Context) (Listing, error) {
@@ -77,6 +86,7 @@ func (s *served) Publish(ctx context.Context, scopeID, parentID string, bundle [
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.publishedAt = append(s.publishedAt, s.lists)
+	s.publishedTimes = append(s.publishedTimes, time.Now())
 	return s.p.Publish(ctx, scopeID, parentID, bundle)
 }
 
@@ -98,6 +108,10 @@ func (s *served) Await(ctx context.Context, seen map[string]string) (bool, error
 	s.most = max(s.most, s.inFlight)
 	s.seen = append(s.seen, seen)
 	how, wait := s.how, s.serverWait
+	if s.refuse > 0 {
+		s.refuse--
+		how = "refuse"
+	}
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
@@ -110,6 +124,8 @@ func (s *served) Await(ctx context.Context, seen map[string]string) (bool, error
 	switch how {
 	case "none":
 		return false, ErrNoAwait
+	case "refuse":
+		return false, ErrAwaitRefused
 	case "fail":
 		return false, errors.New("the gateway cannot be reached")
 	case "quick":
@@ -171,6 +187,7 @@ func (s *served) sentFiles(t *testing.T, i int) map[string]string {
 type running struct {
 	*served
 	syncer *Syncer
+	logs   *lockedBuffer
 	looks  int
 	errs   []error
 }
@@ -190,12 +207,17 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 	if set != nil {
 		set(srv)
 	}
-	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: srv, Interval: interval})
+	logs := &lockedBuffer{}
+	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: srv, Interval: interval,
+		Logger: slog.New(slog.NewTextHandler(logs, nil))})
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	s.timing = testTiming
-	r := &running{served: srv, syncer: s}
+	if srv.tm != nil {
+		s.timing = *srv.tm
+	}
+	r := &running{served: srv, syncer: s, logs: logs}
 	s.looked = func(err error) {
 		srv.mu.Lock()
 		r.looks++
@@ -283,6 +305,11 @@ func TestGlanceSeesWhatALookWouldAndNothingElse(t *testing.T) {
 	changed("a file written again")
 	e.write("personal/new.md", "longer\n")
 	changed("a file of another size")
+	// A known mode first, whatever the umask made of the file.
+	if err := os.Chmod(e.path("personal/new.md"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before = e.syncer.glance()
 	if err := os.Chmod(e.path("personal/new.md"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -494,16 +521,51 @@ func TestAHintIsFollowedAtOnce(t *testing.T) {
 	}
 }
 
-// A Control Plane that does not wait is not asked to again; the Worker
-// looks at its interval.
+// A Control Plane that does not wait is asked to again only rarely; the
+// Worker looks at its interval. Once it waits (it was upgraded), the
+// Worker uses it. Each turn is logged once.
 func TestAControlPlaneThatDoesNotWait(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	r := e.run("none", 100*time.Millisecond, nil)
+	const interval = 100 * time.Millisecond
+	r := e.run("none", interval, nil)
 	waitFor(t, "looks at the interval", func() bool { return r.looked() >= 6 })
 	if n := r.count(func() int { return r.awaits }); n != 1 {
-		t.Fatalf("asked to wait %d times", n)
+		t.Fatalf("asked to wait %d times in six intervals", n)
 	}
+	// Asked again offFactor intervals later.
+	waitFor(t, "a second wait", func() bool { return r.count(func() int { return r.awaits }) >= 2 })
+	if n := r.logs.count("does not say when the configuration changes"); n != 1 {
+		t.Fatalf("said %d times that the Control Plane does not wait", n)
+	}
+	r.count(func() int { r.how, r.serverWait = "", 200*time.Millisecond; return 0 })
+	waitFor(t, "waits that are answered", func() bool { return r.count(func() int { return r.awaits }) >= 5 })
+	if n := r.logs.count("says when the configuration changes again"); n != 1 {
+		t.Fatalf("said %d times that the Control Plane waits again", n)
+	}
+}
+
+// A wait the Control Plane refuses for the moment (the one it replaces is
+// still held there) is asked for again soon, but only a few times.
+func TestAWaitRefusedForTheMoment(t *testing.T) {
+	t.Parallel()
+	t.Run("then taken", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		r := e.run("", never, func(s *served) { s.refuse, s.serverWait = 2, 200*time.Millisecond })
+		// Without the retry, the next wait would be an hour away.
+		waitFor(t, "a wait that is taken", func() bool { return r.count(func() int { return r.awaits }) >= 4 })
+	})
+	t.Run("again and again", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		r := e.run("", never, func(s *served) { s.refuse = 1000 })
+		waitFor(t, "the retries", func() bool { return r.count(func() int { return r.awaits }) >= 1+awaitRetries })
+		time.Sleep(10 * testTiming.hint)
+		if n := r.count(func() int { return r.awaits }); n != 1+awaitRetries {
+			t.Fatalf("%d waits; after %d refusals the next is at the interval", n, awaitRetries)
+		}
+	})
 }
 
 // A wait that fails, or that ends at once with nothing, is not asked for
@@ -617,4 +679,286 @@ func TestAFailedLookIsNotRepeatedAtOnce(t *testing.T) {
 	r.count(func() int { e.plane.publishErr = nil; return 0 })
 	e.write("personal/other.md", "o\n")
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(e.plane.published) }) >= 1 })
+}
+
+// lockedBuffer is a log that Run writes and a test reads.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) count(line string) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return strings.Count(b.buf.String(), line)
+}
+
+// Whatever made the Worker look, changes are published only when the look
+// before found them too and they are at least the quiet time old: two
+// looks in a row, closer than that, do not publish what is being written.
+func TestChangesArePublishedOnlyWhenOldEnough(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.looks(2)
+	const age = 300 * time.Millisecond
+	e.syncer.confirmAge = age
+	e.write("personal/notes.md", "the first half")
+	e.mustOnce()
+	e.mustOnce()
+	if len(e.plane.published) != 0 {
+		t.Fatal("published at a look right after the one that first found it")
+	}
+	if !e.syncer.unconfirmed || time.Until(e.syncer.ripe) <= 0 {
+		t.Fatalf("left to be confirmed: %v, ripe in %s", e.syncer.unconfirmed, time.Until(e.syncer.ripe))
+	}
+	e.write("personal/notes.md", "the first half, and the rest\n")
+	e.mustOnce()
+	time.Sleep(age)
+	e.mustOnce()
+	if len(e.plane.published) != 1 || e.syncer.unconfirmed {
+		t.Fatalf("%d publications, left to be confirmed %v", len(e.plane.published), e.syncer.unconfirmed)
+	}
+	e.wantFiles(map[string]string{"personal/notes.md": "the first half, and the rest\n"})
+	if got := e.personal.Head.Seq; got != 2 {
+		t.Fatalf("head %d", got)
+	}
+}
+
+// The reviewer's case: a look finds half a file, a new revision of the
+// shared scope makes the Control Plane say a head moved, and the look for
+// that comes a moment later and finds the same half. The revision is
+// applied at once; the half is not published. Once the writer is done and
+// the quiet time has passed, what it wrote is published, once.
+func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	// The product's quiet time: far longer than a look for a hint takes
+	// to come, even on a loaded machine.
+	tm := testTiming
+	tm.quiet = 2 * time.Second
+	r := e.run("", never, func(s *served) { s.tm = &tm })
+	r.settle(t)
+	looks := r.looked()
+	e.write("personal/notes.md", "the first half")
+	waitFor(t, "a look at the half", func() bool { return r.looked() > looks })
+	looks = r.looked()
+	r.count(func() int { e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"}); return 0 })
+	// The look for the hint has ended (it applies the shared scope before
+	// it looks at the owner's own).
+	waitFor(t, "the look for the hint", func() bool {
+		raw, err := os.ReadFile(e.path("shared/team.md"))
+		return err == nil && string(raw) == "t1\n" && r.looked() > looks
+	})
+	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
+		t.Fatalf("the half was published by the look for the hint (%d publications)", n)
+	}
+	e.write("personal/notes.md", "the first half, and the rest\n")
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	r.settle(t)
+	if n := r.count(func() int { return len(r.publishedAt) }); n != 1 {
+		t.Fatalf("%d publications", n)
+	}
+	if got := r.sentFiles(t, 0); got["notes.md"] != "the first half, and the rest\n" || len(got) != 1 {
+		t.Fatalf("published %v", got)
+	}
+}
+
+// Saves that go on put the publication off: it comes no sooner than the
+// quiet time after the last save, and while they go on the Worker reads
+// the directory in full only now and then.
+func TestSavesThatGoOnPutOffTheLook(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	// Saves every 20 ms against a quiet time of 400 ms: a gap of twenty
+	// times the usual between two saves would be needed for the quiet
+	// time to pass while they go on.
+	tm := testTiming
+	tm.quiet = 400 * time.Millisecond
+	r := e.run("", never, func(s *served) { s.tm = &tm })
+	r.settle(t)
+	looks := r.looked()
+	var lastSave time.Time
+	for began, i := time.Now(), 0; time.Since(began) < 10*tm.quiet; i++ {
+		lastSave = time.Now()
+		e.write("personal/notes.md", "draft "+strings.Repeat("x", i)+"\n")
+		time.Sleep(20 * time.Millisecond)
+	}
+	during := r.looked() - looks
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	r.settle(t)
+	if n := r.count(func() int { return len(r.publishedAt) }); n != 1 {
+		t.Fatalf("%d publications", n)
+	}
+	var published time.Time
+	r.count(func() int { published = r.publishedTimes[0]; return 0 })
+	if gap := published.Sub(lastSave); gap < tm.quiet {
+		t.Fatalf("published %s after the last save; the quiet time is %s", gap, tm.quiet)
+	}
+	// The look the first save makes, and one at least every deferMost
+	// quiet times: at most five in ten quiet times. Without putting off,
+	// one every quiet time and a little more.
+	if most := 2 + 10/tm.deferMost; during > most {
+		t.Fatalf("%d looks while saves went on for ten quiet times; at most %d", during, most)
+	}
+}
+
+// What changes in the shared scope does not put off the confirmation of a
+// change in the owner's own: a program touching a shared file all the time
+// does not keep a save from being published.
+func TestActivityElsewhereDoesNotPutOffTheConfirmation(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
+	e.looks(2)
+	before := e.syncer.glance()
+	if err := os.Chtimes(e.path("shared/team.md"), time.Now(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if now := e.syncer.glance(); now.own != before.own || now.other == before.other {
+		t.Fatal("a change of the shared scope is not told apart from one of the owner's own")
+	}
+
+	// Saves in the owner's own scope would put the look off for good: only
+	// they may.
+	tm := testTiming
+	tm.deferMost = 1000
+	r := e.start("", never, func(s *served) { s.tm = &tm })
+	r.settle(t)
+	stop := make(chan struct{})
+	touched := make(chan struct{})
+	go func() {
+		defer close(touched)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
+			at := time.Now().Add(time.Duration(i) * time.Second)
+			_ = os.Chtimes(e.path("shared/team.md"), at, at)
+		}
+	}()
+	defer func() { close(stop); <-touched }()
+	e.write("personal/notes.md", "v2\n")
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) == 1 })
+}
+
+// A glance keeps to the directory to apply to: a scope directory, or the
+// directory itself, that is a link is nothing to glance at, and where it
+// leads is not walked: outside the directory, or the other scope's.
+func TestGlanceDoesNotFollowALinkAtTheTop(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, link, to string }{
+		{"personal, elsewhere", "personal", ""},
+		{"shared, elsewhere", "shared", ""},
+		{"personal, to the shared scope", "personal", "shared"},
+		{"the directory itself", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.looks(2)
+			// Where the link leads holds what a scope directory would.
+			target, files := t.TempDir(), "personal/notes.md"
+			if tc.to != "" {
+				target, files = tc.to, "../shared/notes.md"
+			}
+			at := e.path(tc.link)
+			if tc.link == "" {
+				at = e.syncDir
+				// The directory has another name now; a link is in its place.
+				if err := os.Rename(at, at+".moved"); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.RemoveAll(at); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, at); err != nil {
+				t.Fatal(err)
+			}
+			write := func(content string) {
+				t.Helper()
+				for _, rel := range []string{files, "notes.md", "shared/team.md"} {
+					p := filepath.Join(target, filepath.FromSlash(rel))
+					if tc.to != "" {
+						p = filepath.Join(at, filepath.FromSlash(rel))
+					}
+					if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			write("x\n")
+			before := e.syncer.glance()
+			for i := range 3 {
+				write(strings.Repeat("y", i+2) + "\n")
+				now := e.syncer.glance()
+				if tc.to != "" {
+					// The shared scope itself changed; the owner's own
+					// scope is a link, and nothing.
+					now.other, before.other = "", ""
+				}
+				if now != before {
+					t.Fatalf("a change where the link leads changed the glance")
+				}
+			}
+		})
+	}
+}
+
+// A Worker that holds a wait when another process takes the state
+// directory, or when the Control Plane loses its store, ends the wait: in
+// either state only the interval makes it look.
+func TestAWaitEndsWhenTheWorkerCannotFollow(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"busy", "unavailable"} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+			r := e.run("deaf", never, nil)
+			r.settle(t)
+			waitFor(t, "a wait", func() bool { return r.count(func() int { return r.inFlight }) == 1 })
+			looks := r.looked()
+			if state == "busy" {
+				unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unlock()
+			} else {
+				r.count(func() int { e.plane.listErr = ErrUnavailable; return 0 })
+			}
+			// A save makes the Worker look; the look cannot follow.
+			e.write("personal/notes.md", "v2\n")
+			waitFor(t, "a look that cannot follow", func() bool { return r.looked() > looks })
+			waitFor(t, "the wait to end", func() bool { return r.count(func() int { return r.inFlight }) == 0 })
+			awaits := r.count(func() int { return r.awaits })
+			// Neither new waits nor looks for saves.
+			for i := range 20 {
+				e.write("personal/notes.md", "v"+strings.Repeat("3", i)+"\n")
+				time.Sleep(20 * time.Millisecond)
+			}
+			time.Sleep(4 * testTiming.quiet)
+			if n := r.count(func() int { return r.awaits }); n != awaits {
+				t.Fatalf("%d waits while the Worker cannot follow", n-awaits)
+			}
+			if n := r.looked() - looks; n != 1 {
+				t.Fatalf("%d looks while the Worker cannot follow", n)
+			}
+		})
+	}
 }

@@ -265,6 +265,9 @@ func (e *env) newSyncer() *Syncer {
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	// These tests look by calling Once: two looks in a row confirm a
+	// change, as before ADR-034. Run sets its own quiet time.
+	s.confirmAge = 0
 	return s
 }
 
