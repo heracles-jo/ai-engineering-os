@@ -1,7 +1,7 @@
 # P1 gate 보고 (초안, 2026-12-22)
 
 - 상태: **승인 요청 전 초안이다. gate는 통과가 아니다.** P1-001C(PR #42)가 main에 들어가고 아래 "gate 전에 남은 일"을 채운 뒤 확정해 승인을 요청한다. 판정은 모두 작성 쪽의 **제안**이고 정하는 것은 사람이다. <!-- P1-001C merge 뒤 갱신 -->
-- 대상: main `30e43af`(2026-12-22). 제품 code는 `8c99c90`(P1-001D)과 같다: `8c99c90..30e43af`는 `context/`와 `docs/runbooks/P1_GATE_SMOKE.md` 한 줄만 바꿨다(`git diff --name-only`). `30e43af`의 CI run 51083252602는 이 글을 쓸 때 진행 중이었다(통합 job 말고 넷은 끝났다: compose·e2e·go 성공, macOS는 main에서 skipped). `8c99c90`의 CI run 51078371585는 성공했다. <!-- P1-001C merge 뒤 갱신 -->
+- 대상: main `30e43af`(2026-12-22). 제품 code는 `8c99c90`(P1-001D)과 같다: `8c99c90..30e43af`는 `context/`와 `docs/runbooks/P1_GATE_SMOKE.md` 한 줄만 바꿨다(`git diff --name-only`). `30e43af`의 CI run 51083252602는 성공했다(2026-12-22 확인: Linux job 넷 integration·compose·e2e·go 성공, macOS job은 main에서 skipped). `8c99c90`의 CI run 51078371585는 성공했다. <!-- P1-001C merge 뒤 갱신 -->
 - 기준: [P1 계획](../../docs/P1_PLAN.md) 24–36행의 gate 항목 여덟(= [ROADMAP](../../docs/ROADMAP.md) P1 절, [P1 prompt](../../prompts/phases/P1.md) "완료 Gate"). 그리고 [ADR-029](../../docs/adr/ADR-029.md) 결정 7이 gate 보고서에 요구하는 네 가지(아래 "ADR-029 결정 7의 점검").
 - 검증의 성격:
   - **독립 리뷰를 받은 것**: 2026-12-20 이후의 PR(#21부터)은 Codex CLI와 새 문맥의 Claude Code가 읽었다(ADR-018, ADR-027). gate 준비 PR #39·#41·#44도 두 reviewer PASS 뒤 merge했다. reviewer가 본 것은 diff와 저장된 출력이다: 실행을 다시 한 것은 일부다(PR 설명에 적힌 것만).
@@ -57,7 +57,7 @@ gate 항목 여덟 가운데 일곱은 증거가 있어 **충족**을 제안하�
 | (가) | 필수 task마다 `DONE`, `delivery`의 `merged`·`main_verified`가 근거와 함께 `YES` | P1-004B(#30, main `5e8a496`)·P1-006(#34, `5d13406`)·P1-004C(#35, `37df047`)는 감사 도구가 `MERGED_INTO_MAIN`이지만 기록은 `IN_REVIEW`, `merged: NO`, `main_verified: NO`다. P1-002C(#32, `7534096`)도 같고 감사 도구는 `NOT_VERIFIED`다. P1-001C는 PR #42가 열려 있고 기록은 `TODO`다 | 미충족 <!-- P1-001C merge 뒤 갱신 --> |
 | (나) | `scripts/pr-audit.py` exit 0, 또는 `NOT_VERIFIED`마다 따로 확인한 기록 | 2026-12-22 `git fetch origin` 뒤 exit 1. #24·#26 `NOT_VERIFIED`(base branch로 merge: 그 내용은 #29·#34로 main에 있다고 기록되어 있다), #25 `CLOSED_UNRESOLVED`(`context/audits/CLOSED_UNMERGED.json`에 기록 없음), #32 `NOT_VERIFIED`("the merge commit does not replace exactly what the head commit replaces") | 미충족 |
 | (다) | revert commit과 그 뒤의 commit을 읽어 되돌린 것이 없다는 기록 | 도구가 나열한 revert commit은 없다. 필수 task의 파일을 건드린 그 뒤의 commit은 이 초안에서 읽지 않았다 | 미확인 |
-| (라) | gate 수용 기준을 main의 끝 commit에서 실행한 결과와 그 run | `30e43af`의 run 51083252602 진행 중(작성 때). 제품 code가 같은 `8c99c90`의 run 51078371585는 성공(gatesmoke·configrepo 포함) | 확정 때 다시 본다 <!-- P1-001C merge 뒤 갱신 --> |
+| (라) | gate 수용 기준을 main의 끝 commit에서 실행한 결과와 그 run | `30e43af`의 run 51083252602 성공(job 결과만 보았다). 제품 code가 같은 `8c99c90`의 run 51078371585는 성공이고 그 통합 job의 로그에서 gatesmoke·configrepo package `ok`를 보았다 | 확정 때 다시 본다 <!-- P1-001C merge 뒤 갱신 --> |
 
 ## P1에서 도입·진전된 정책의 수용시험
 상태 값은 지금 `docs/TRACEABILITY.csv`와 `evals/CASES.json`의 값이다. 이 초안은 둘을 바꾸지 않았다. "제안"은 사람이 정한다.
