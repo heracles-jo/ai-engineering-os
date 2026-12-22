@@ -133,10 +133,21 @@ func (s *Syncer) Run(ctx context.Context) {
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
 		return mark.ownChanges(was), mark.other != was.other
 	}
-	// The glances begin after the first look that follows: a Worker that
+	// The glances begin with the first look that follows: a Worker that
 	// starts while another process holds the state directory, or without
-	// a store, does not walk the directories.
+	// a store, does not walk the directories. That look takes what is
+	// there as the directories once it holds the state directory and has
+	// the heads, before it looks at them: what changes after, while it
+	// runs or later, is found by the glance after it.
 	baseline := false
+	s.following = func() {
+		if !baseline {
+			mark = s.glance()
+			glanceAt = time.Now().Add(tm.glance)
+			baseline = true
+		}
+	}
+	defer func() { s.following = nil }()
 	for {
 		now := time.Now()
 		calm := busy || unavailable || !baseline
@@ -183,11 +194,8 @@ func (s *Syncer) Run(ctx context.Context) {
 				// No glances while only the interval makes the Worker look.
 				baseline = false
 			case !baseline:
-				// Following (again): what is there now is the directories.
-				// This look found what changed before.
-				mark = s.glance()
-				glanceAt = time.Now().Add(tm.glance)
-				baseline = true
+				// The look did not come to the directories: the next takes
+				// what is there then.
 			default:
 				// What changed while the look ran. In a directory the look
 				// did not write to, somebody else changed it: a look soon,

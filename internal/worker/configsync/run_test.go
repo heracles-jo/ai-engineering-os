@@ -1581,3 +1581,25 @@ func TestAFailedPublicationIsRemembered(t *testing.T) {
 		})
 	}
 }
+
+// A save made while the first look of Run runs, after it looked at the
+// owner's directory (the look has reported what it applied, and the
+// owner saves at once): the glances begin with what was there before the
+// look looked, so the glance after it finds the save.
+func TestASaveDuringTheFirstLook(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.looks(2)
+	r := e.start("absent", never, func(s *served) {
+		s.onLooked = func(n int) {
+			if n == 1 {
+				e.write("personal/late.md", "late\n")
+			}
+		}
+	})
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	if got := r.sentFiles(t, 0); got["late.md"] != "late\n" {
+		t.Fatalf("published %v", got)
+	}
+}

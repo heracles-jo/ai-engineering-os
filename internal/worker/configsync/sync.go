@@ -250,6 +250,10 @@ type Syncer struct {
 	// undone, whether what it wrote there was undone or failed half way.
 	// Run tells by them which changes after a look are its own.
 	wrote, undone map[string]bool
+	// following, when set, is called by Once when it holds the state
+	// directory and has the heads, before it looks at a directory. Run
+	// sets it.
+	following func()
 }
 
 // statement is the SHA-256 of everything a judgement of a head rests on:
@@ -365,6 +369,9 @@ func (s *Syncer) Once(ctx context.Context) error {
 		} else {
 			s.heads[sc.ID] = ""
 		}
+	}
+	if s.following != nil {
+		s.following()
 	}
 	var first error
 	seen := map[string]bool{}
