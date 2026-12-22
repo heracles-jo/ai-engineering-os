@@ -7,7 +7,7 @@ CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈�
 | check의 이름 | `runs-on` | 돌리는 것 | 언제 | 한도 |
 |---|---|---|---|---|
 | `linux amd64 (go, web, docs)` | `ubuntu-24.04` (x64) | `make check`, pull request에서 `make contract-breaking` | pull request, main의 push | 10분 |
-| `linux amd64 (integration)` | `ubuntu-24.04` | `make test-integration` | pull request, main의 push | 15분 |
+| `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 15분 |
 | `linux amd64 (e2e)` | `ubuntu-24.04` | Chromium 설치, `make test-e2e` | pull request, main의 push | 10분 |
 | `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 10분 |
 
@@ -32,7 +32,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 
 ## cache
 
-읽는 것은 Linux job 셋, **저장하는 것은 main의 push의 run뿐이다**(ADR-032 결정 4). pull request의 run은 fork의 것이든 아니든 cache를 저장하지 않는다. macOS job은 cache를 쓰지 않는다.
+읽는 것은 Linux job 셋, **main의 workflow대로면 저장하는 것은 main의 push의 run뿐이다**(ADR-032 결정 4). workflow를 바꾼 pull request는 cache를 저장할 수 있지만 GitHub가 그것을 그 pull request의 범위에 가둔다: main과 다른 pull request는 읽지 못한다. macOS job은 cache를 쓰지 않는다. mise의 도구는 action이 받은 직후에 저장한다(검사 전). 나머지 셋은 그 job의 검사가 통과한 뒤에 저장한다.
 
 | cache | key의 앞머리 | 저장하는 job |
 |---|---|---|
@@ -41,8 +41,8 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 | pnpm의 store | `pnpm-Linux-X64-` | `linux amd64 (go, web, docs)` |
 | Playwright의 browser | `playwright-Linux-X64-` | `linux amd64 (e2e)` |
 
-- 보기: `gh cache list`. 지우기: `gh cache delete <key>`(다음 main의 push가 다시 저장한다). 그동안의 pull request는 모두 새로 받는다: 느려질 뿐이다.
-- cache가 깨져 job이 실패하는 것으로 보이면 그 key를 지운다.
+- 보기: `gh cache list`. 지우기: `gh cache delete <key>`(다음 main의 push가 다시 저장한다).
+- **key 하나를 지워도 새로 받는다는 보장은 없다**: Go와 pnpm의 cache는 같은 앞머리의 다른 key로 되살아난다(`restore-keys`). cache가 깨져 job이 실패하는 것으로 보이면 그 앞머리의 key를 모두 지운다(`gh cache list --key go-Linux-X64-`로 보고 하나씩 `gh cache delete`). 그동안의 run은 모두 새로 받는다: 느려질 뿐이다.
 - test는 cache와 상관없이 매번 전부 돈다(`GOFLAGS=-count=1`).
 - 저장소마다 10 GB이고 7일 동안 읽히지 않은 cache는 GitHub가 지운다. 2026-12-22에 hosted runner 때(2026-12-20 전)의 cache 27개가 남아 있었다.
 
@@ -51,7 +51,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 - preflight에서 멈췄다: image가 바뀌어 도구가 없거나 git이 낮아진 것이다. log의 version을 보고 workflow나 조건을 고친다(gate의 변경: 사용자 승인).
 - job이 시작되지 않는다: [GitHub의 상태](https://www.githubstatus.com/)를 본다. public 저장소의 Standard runner에는 요금이 없다. "spending limit" 알림이 나오면 저장소가 private으로 바뀌었거나 larger runner를 부른 것이다.
 - 한도에 닿았다: 성공이 아니다. 잰 시간(ADR-032 결정 5)과 견주어 test가 느려진 것인지 runner가 느린 것인지 본다.
-- 끝난 run을 다시 돌리기: `gh run rerun <id> --failed`.
+- 끝난 run을 다시 돌리기: 실패한 job만은 `gh run rerun <id> --failed`, 전부는 `gh run rerun <id>`. **다시 돌린 run은 처음의 commit과 그 commit의 workflow를 그대로 쓴다.** 2026-12-22 14:27 KST 전에 시작한 run(self-hosted runner의 것)은 다시 돌리지 않는다: 주인의 기계에서 돈다(아래 "보안"). 그런 commit은 main을 합친 새 commit을 올려 새 run을 받는다.
 
 ## 보안: public 저장소
 
@@ -59,12 +59,17 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 - **fork의 pull request는 workflow도 바꿔 온다.** 외부 기여자의 run은 주인이 승인해야 돈다(2026-12-22에 모든 외부 기여자로 올렸다). 보기와 되돌리기:
   - `gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval`
   - `gh api -X PUT repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors` (전의 값)
-- **외부 pull request의 run을 승인하기 전에 `.github/workflows/`의 변경을 본다.** 특히 `runs-on`.
-- **self-hosted runner 둘이 아직 등록되어 있다**(2026-12-22). 등록이 남아 있으면 `runs-on: self-hosted`로 바꾼 pull request의 run이 승인될 때 NAS와 Mac mini에서 돈다. **떼기를 권한다**(주인의 일이다. NAS와 Mac mini의 data는 지워지지 않는다):
+- **외부 pull request의 run을 승인하기 전에** 보는 것은 그 pull request가 고친 줄이 아니라 **그 run이 쓰게 될 workflow 전체**다. pull request가 workflow를 고치지 않았어도 그 branch가 2026-12-22 전의 main에서 갈라졌으면 workflow가 주인의 runner를 부른다.
+  1. 그 pull request의 head에 있는 workflow를 읽는다: `gh api "repos/<owner>/<repo>/contents/.github/workflows/ci.yml?ref=<head의 commit id>" --jq .content | base64 -d | grep -n "runs-on"`(head가 fork에 있으면 `<owner>/<repo>`는 fork의 것이다). `.github/workflows/`에 다른 파일이 없는지도 본다(같은 API로 directory를 읽는다).
+  2. `runs-on`이 모두 `ubuntu-24.04`나 `macos-15`인 때에만 승인한다. 그 밖의 것, 특히 목록이나 `self-hosted`가 있으면 승인하지 않는다.
+  3. 승인한 뒤에는 run이 어디서 돌았는지 본다(이 문서 맨 위의 명령: group이 `GitHub Actions`여야 한다).
+  4. 새 commit이 오면 다시 본다: 승인은 run마다다.
+- **self-hosted runner 둘이 아직 등록되어 있다**(2026-12-22). 등록이 남아 있으면 주인의 runner를 부르는 workflow의 run이 승인될 때 NAS(Docker socket: host의 root와 같다)와 Mac mini(주인의 계정)에서 돈다. 위의 확인은 사람의 눈에 기대는 것이다. **그 길을 닫는 것은 등록을 떼는 것뿐이다. 주인이 떼기를 권한다**(NAS와 Mac mini의 data와 설정은 지워지지 않는다):
   - 등록 보기: `gh api repos/<owner>/<repo>/actions/runners --jq '.runners[] | "\(.id) \(.name) \(.status)"'`
   - 등록 지우기: `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<id>` (runner의 process는 그 뒤 GitHub에 붙지 못한다. NAS의 container `aeos-linux-runner`와 Mac mini의 runner process를 멈추는 것은 그 기계에서 한다)
   - 다시 쓰려면 runner를 새로 등록해야 한다. public 저장소에서는 권하지 않는다(GitHub 문서).
-- workflow를 고칠 때: `make docs-check`가 `runs-on`, `uses`, `permissions`와 금지 낱말을 글자로 본다(ADR-032 결정 6). 주석에 `runs-on`, `uses:`, `permissions`, `secrets`, `self-hosted`라고 써도 거부한다. 꺼 놓은 job이나 `|| true`는 잡지 못하니 리뷰에서 본다.
+  - 뗀 뒤에는 이 항목과 ADR-032 결정 7, 위협 모델 55번을 고친다.
+- workflow를 고칠 때: `make docs-check`가 글자로 본다(ADR-032 결정 6에 받는 꼴과 거부하는 꼴이 있다). job은 id, `name:`, `runs-on:`의 세 줄로 시작하고, 이름은 `linux amd64 (`나 `macos arm64 (`로 시작하며 runner는 그 platform의 것이어야 한다. 주석에 `runs-on`, `uses`, `permissions`, `secrets`, `self-hosted`라고 써도(그 글자가 든 다른 낱말도) 거부한다. 꺼 놓은 job이나 `|| true`는 잡지 못하니 리뷰에서 본다.
 
 ## 지난 구성: self-hosted runner (2026-12-21 – 2026-12-22, ADR-022)
 

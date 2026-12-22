@@ -1,6 +1,6 @@
 # OPS-007 증거 — CI를 GitHub-hosted Standard runner로 (ADR-032)
 
-모두 구현한 세션(Claude Code)이 돌린 것이다. 독립 리뷰의 결과는 PR #36에 적는다.
+모두 구현한 세션(Claude Code)이 돌린 것이다. PR #36은 첫 commit `10e912e`에서 리뷰 전에 main에 들어갔고(`5ad04ab`), 문서와 리뷰 뒤의 수정은 PR #37이다(ADR-032 "들어간 순서와 리뷰 뒤의 보완"). 독립 리뷰의 결과는 PR #37에 적는다.
 
 ## 지시와 승인
 
@@ -43,13 +43,23 @@ run [50979407387](https://github.com/heracles-jo/ai-engineering-os/actions/runs/
 | `macos arm64 (go)` | group `GitHub Actions`, label `macos-15` | `macos-15-arm64` 20261207.648, Darwin 24.6.0 arm64, git 2.56.1 | 05:16:20 → 05:19:45 | 3분 25초 |
 
 - 통합 test: package 21개 `ok`, 가장 긴 것 `internal/configrepo` 193초.
-- cache: mise의 도구는 되살렸다("Cache restored successfully"). Go·pnpm·browser는 "Cache not found"(main이 아직 저장하지 않았다). 저장하는 단계 넷은 pull request라서 `skipped`.
+- cache: mise의 도구는 되살렸다("Cache restored successfully"). Go·pnpm·browser는 "Cache not found"(main이 아직 저장하지 않았다). 저장하는 단계 셋(Go, pnpm, browser)은 pull request라서 `skipped`이고, mise의 action은 `cache_save`가 꺼져 저장하지 않았다(action 안의 일이라 step으로는 보이지 않는다).
 - 단계별 시간과 전과의 비교는 ADR-032 결정 5.
 - 뒤의 commit의 run은 PR에 적는다.
 
+### merge 뒤의 run (cache를 저장한 run과 되살린 run)
+
+| run | commit | job과 걸린 시간 | cache |
+|---|---|---|---|
+| [50981145345](https://github.com/heracles-jo/ai-engineering-os/actions/runs/50981145345) (main의 push) | `5ad04ab` | `(go, web, docs)` 1분 48초, `(integration)` 5분 10초, `(e2e)` 2분 39초, macOS는 돌지 않는다 | Go·pnpm·browser를 처음 저장했다(113 MB, 138 MB, 307 MB: `gh cache list`) |
+| [50982434289](https://github.com/heracles-jo/ai-engineering-os/actions/runs/50982434289) (PR #37) | `b638d01` | `(go, web, docs)` 1분 44초, `(integration)` 4분 5초, `(e2e)` 2분 29초, macOS 3분 24초. 전체 4분 5초 | 넷 다 되살렸다(log의 "Cache restored from key") |
+| [50982471511](https://github.com/heracles-jo/ai-engineering-os/actions/runs/50982471511) (main의 push) | `7534096` | `(go, web, docs)` 1분 33초, `(integration)` 4분 20초, `(e2e)` 2분 38초 | |
+
+main `a444915`(#31의 merge)의 run 50982410803은 바로 뒤의 push(`7534096`)에 밀려 취소되었다(`concurrency`). 그 commit만의 main run은 없다.
+
 ## 기록 검사가 거부하는 것
 
-`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 32가지(바꾸지 않은 것 하나는 통과, 서른하나는 그 검사의 말로 거부), 예상과 다른 것 0, exit 0.
+`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 61가지(통과해야 하는 것 둘은 통과, 쉰아홉은 그 검사의 말로 거부), 예상과 다른 것 0, exit 0. `10e912e`의 검사에는 32가지였다. 독립 리뷰 둘이 찾은, 그 검사를 지나가는 길마다 한 가지씩 더했다(ADR-032 결정 6).
 
 ## local 검증
 
@@ -57,6 +67,5 @@ PR에 적는다(마지막 commit에서 돌린 것).
 
 ## 하지 않은 것, 남은 위험
 
-- **cache를 저장하는 단계는 main의 push에서만 돈다**: merge 뒤 main의 run이 처음이다. 그 run과, cache가 채워진 뒤의 PR의 run 시간을 여기에 더한다.
 - self-hosted runner의 등록을 지우지 않았다(주인의 일). 그때까지의 위험은 ADR-032 결정 7과 위협 모델 55번.
-- 열려 있는 PR(#31, #32, #34, #35)은 merge 뒤 main을 합쳐 hosted runner에서 다시 돌린다. #34(P1-006)는 workflow를 고치므로 이 구조에 맞춰 손으로 합친다.
+- 전환 때 열려 있던 PR 넷: #31과 #32는 주인이 옛 commit(self-hosted의 CI 결과)에서 merge했고, 그 뒤 main의 run(50982471511, hosted)이 성공했다. #34(P1-006)와 #35(P1-004C)는 main을 합쳐 hosted runner에서 다시 돌린다(그 PR들에 적는다).
