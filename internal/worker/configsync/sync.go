@@ -205,6 +205,20 @@ type Syncer struct {
 	// are what the look before found and are at least confirmAge old
 	// (ADR-034, decision 2), whatever made the Worker look.
 	since map[string]time.Time
+	// candidate is, by scope, the paths of those changes. A glance that
+	// finds one of them changed makes the next look find the changes
+	// anew (touched): content a look found, that was then seen to
+	// change, is not the same content when a look finds it again.
+	candidate map[string]map[string]bool
+	// failed is, by scope, a publication that failed (no refusal: the
+	// Control Plane could not be reached, or the commit not be made) and
+	// when the same changes on the same revision may be sent again
+	// (ADR-034, decision 5). Another look, for a hint say, applies what
+	// is new but does not send them again before then.
+	failed map[string]failedProposal
+	// retryAfter is that time. New makes it the least interval of Run
+	// (80% of it); only tests that call Once themselves set it to zero.
+	retryAfter time.Duration
 	// confirmAge is that age. New makes it the quiet time of Run, and Run
 	// sets it to its own; only tests that call Once themselves set it to
 	// zero, where the look before is all that is asked (as before
@@ -222,6 +236,8 @@ type Syncer struct {
 	timing timing
 	// looked, when set, is told of every look Run makes. Tests set it.
 	looked func(error)
+	// glanced, when set, is told of every glance. Tests set it.
+	glanced func()
 }
 
 // statement is the SHA-256 of everything a judgement of a head rests on:
@@ -285,7 +301,8 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
-		since: map[string]time.Time{}, confirmAge: defaultTiming.quiet}, nil
+		since: map[string]time.Time{}, confirmAge: defaultTiming.quiet, candidate: map[string]map[string]bool{},
+		failed: map[string]failedProposal{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -458,6 +475,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		delete(s.seen, sc.ID)
 		delete(s.since, sc.ID)
+		delete(s.candidate, sc.ID)
 	}
 	if own && !l.Surveyed {
 		// The first look at this directory with a record of this form.
@@ -534,8 +552,14 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		quiet := statementOf("", lc.changes)
 		stable := s.settled(sc.ID, quiet, lc)
 		said := statementOf(l.GitCommit, lc.changes)
-		if current && stable && len(lc.changes) > 0 {
+		if f, ok := s.failed[sc.ID]; ok && (f.said != said || !s.now().Before(f.until)) {
+			delete(s.failed, sc.ID)
+		}
+		if _, waits := s.failed[sc.ID]; current && stable && len(lc.changes) > 0 && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
+			if err != nil && became.ID == "" && !contextErr(ctx, err) {
+				s.failed[sc.ID] = failedProposal{said: said, until: s.now().Add(s.retryAfter)}
+			}
 			switch {
 			case err == nil && became.ID != "":
 				// The head is the revision the changes became: a wait on
@@ -608,13 +632,15 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 // ago. Changes that may not be published yet are left to be confirmed,
 // and ripe says when they are old enough.
 func (s *Syncer) settled(scopeID, said string, lc local) bool {
-	now := time.Now()
+	now := s.now()
 	same := s.seen[scopeID] == said && !lc.moving
 	s.seen[scopeID] = said
 	if len(lc.changes) == 0 && !lc.moving {
 		delete(s.since, scopeID)
+		delete(s.candidate, scopeID)
 		return same
 	}
+	s.candidate[scopeID] = keys(lc.changes)
 	first, known := s.since[scopeID]
 	if !same || !known {
 		first = now
@@ -626,6 +652,29 @@ func (s *Syncer) settled(scopeID, said string, lc local) bool {
 	s.unconfirmed = true
 	s.ripe = later(s.ripe, first.Add(s.confirmAge))
 	return false
+}
+
+// touched is told what a glance found changed in the directory of the
+// owner's own scope, by path (and keys that are no path, for what could
+// not be looked at). Changes that one of them is among are found anew by
+// the next look: their age begins again there.
+func (s *Syncer) touched(paths map[string]bool) {
+	for scopeID, candidate := range s.candidate {
+		for p := range paths {
+			if candidate[p] || strings.HasPrefix(p, notPath) {
+				delete(s.since, scopeID)
+				break
+			}
+		}
+	}
+}
+
+// failedProposal is a publication that failed: the statement of its
+// changes, on the revision they were made on, and when it may be sent
+// again.
+type failedProposal struct {
+	said  string
+	until time.Time
 }
 
 // failure is what the log said of a revision that was not applied: which

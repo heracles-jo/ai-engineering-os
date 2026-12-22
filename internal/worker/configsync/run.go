@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"math/rand/v2"
@@ -54,7 +53,8 @@ const (
 	glanceCost = 20
 	// awaitRetries is how many waits in a row the Control Plane may
 	// refuse for the moment (one of a certificate is still held, or it is
-	// asked too often) before the next is asked for at the interval.
+	// asked too often): after each refusal before that the next wait is
+	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
@@ -115,13 +115,20 @@ func (s *Syncer) Run(ctx context.Context) {
 			call.stop()
 		}
 	}()
-	glance := func() (ownChanged, changed bool) {
+	// glance takes a new glimpse and returns what changed in the owner's
+	// own scope since the one before, by path, and whether anything did.
+	// Changes found that the owner's scope had are found anew by the next
+	// look (Syncer.touched): what a look found, then saw change, is not
+	// the same content when a look finds it again.
+	glance := func() (own map[string]bool, changed bool) {
 		began := time.Now()
 		was := mark
 		mark = s.glance()
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
-		return mark.own != was.own, mark != was
+		own = mark.ownChanges(was)
+		s.touched(own)
+		return own, len(own) > 0 || mark.other != was.other
 	}
 	glance()
 	for {
@@ -136,7 +143,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
 			(!calm && s.unconfirmed && !now.Before(confirmAt))
 		if due {
-			forHint, wasEcho := hinted, dirty && echo
+			forHint, wasEcho, wasCalm := hinted, dirty && echo, calm
 			if forHint {
 				hintAt = now
 			}
@@ -164,7 +171,19 @@ func (s *Syncer) Run(ctx context.Context) {
 				s.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))
 			}
 			busy, unavailable = errors.Is(err, ErrBusy), errors.Is(err, ErrUnavailable)
-			ownChanged, changed := glance()
+			var own map[string]bool
+			changed := false
+			switch {
+			case busy || unavailable:
+				// No glances while only the interval makes the Worker look.
+			case wasCalm:
+				// Following again: what is there now is the directories.
+				// This look found what changed meanwhile.
+				mark = s.glance()
+				glanceAt = time.Now().Add(tm.glance)
+			default:
+				own, changed = glance()
+			}
 			last = time.Now()
 			if changed && !wasEcho {
 				// Changed while the look ran: by the look itself (a revision
@@ -173,7 +192,7 @@ func (s *Syncer) Run(ctx context.Context) {
 				// directories: what the look wrote is no change of theirs.
 				// A look for that alone does not call for another.
 				dirty, echo = true, true
-				if ownChanged {
+				if len(own) > 0 {
 					changedAt = last
 				}
 			}
@@ -253,9 +272,10 @@ func (s *Syncer) Run(ctx context.Context) {
 					s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
 				}
 				callAt = end.Add(jitter(offFactor * s.o.Interval))
-			case errors.Is(a.err, ErrAwaitRefused) && refused < awaitRetries:
+			case errors.Is(a.err, ErrAwaitRefused) && refused+1 < awaitRetries:
 				// Most likely the wait this one replaces is not over at the
-				// Control Plane yet.
+				// Control Plane yet. The awaitRetries-th refusal in a row
+				// waits for the interval.
 				refused++
 				callAt = end.Add(tm.hint)
 			case a.err != nil:
@@ -270,9 +290,9 @@ func (s *Syncer) Run(ctx context.Context) {
 			call = nil
 		case <-timer.C:
 			if !calm && !time.Now().Before(glanceAt) {
-				if ownChanged, changed := glance(); changed {
+				if own, changed := glance(); changed {
 					dirty, echo = true, false
-					if ownChanged {
+					if len(own) > 0 {
 						changedAt = time.Now()
 					}
 				}
@@ -345,17 +365,50 @@ func headsKey(heads map[string]string) string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-// glimpse is what a glance found: a digest of the directory of the
-// owner's own scope, and one of the rest.
-type glimpse struct{ own, other string }
+// glimpse is what a glance found: of the directory of the owner's own
+// scope, what each path was (and what could not be looked at, under keys
+// that are no path), and a digest of the rest.
+type glimpse struct {
+	own   map[string]string
+	other string
+}
 
-// glance returns digests of the directories of the scopes as the names,
-// kinds, sizes, modes and modification times of what is in them tell:
-// nothing is read. It walks as walk does and leaves out what walk leaves
-// out, and every path no revision may hold (configspec.CheckPath): a
-// change there is nothing a look could publish, and an application that
-// keeps its own files there does not make the Worker look again and again.
-// What cannot be opened or listed is in the digest as such.
+// ownChanges returns the keys of the owner's own scope that are not what
+// they were in was.
+func (g glimpse) ownChanges(was glimpse) map[string]bool {
+	out := map[string]bool{}
+	for k, v := range g.own {
+		if w, ok := was.own[k]; !ok || w != v {
+			out[k] = true
+		}
+	}
+	for k := range was.own {
+		if _, ok := g.own[k]; !ok {
+			out[k] = true
+		}
+	}
+	return out
+}
+
+func (g glimpse) same(o glimpse) bool {
+	return g.other == o.other && maps.Equal(g.own, o.own)
+}
+
+// notPath begins every key of a glimpse that is no path: a path never
+// does.
+const notPath = "\x00"
+
+// glance returns what the directories of the scopes hold as the names,
+// kinds, sizes, modes, modification times and, where the system tells
+// them, inode numbers and inode change times of what is in them tell:
+// nothing is read. A write that keeps the size, the mode and the
+// modification time of a file still changes its inode change time, or
+// its inode when it replaces the file; a read changes neither. It walks
+// as walk does and leaves out what walk leaves out, and every path no
+// revision may hold (configspec.CheckPath): a change there is nothing a
+// look could publish, and an application that keeps its own files there
+// does not make the Worker look again and again. What cannot be opened or
+// listed is in the glimpse as such.
 //
 // It keeps to the directory to apply to as a look does: the directory
 // and the directory of each scope are opened only when they are
@@ -363,32 +416,32 @@ type glimpse struct{ own, other string }
 // (os.SameFile), so that one swapped for a link meanwhile is not walked
 // either. A link at the place of either is nothing to glance at.
 func (s *Syncer) glance() glimpse {
-	var out glimpse
-	digest := func(name string, root *os.Root) string {
-		sum := sha256.New()
-		if root == nil {
-			fmt.Fprintln(sum, "no directory")
-		} else {
-			glanceScope(sum, root, name)
-		}
-		return hex.EncodeToString(sum.Sum(nil))
+	if s.glanced != nil {
+		s.glanced()
 	}
+	out := glimpse{own: map[string]string{}}
 	top, err := openReal(nil, s.o.SyncDir)
 	if top != nil {
 		defer top.Close()
 	}
 	for _, name := range slices.Sorted(maps.Values(kindDirs)) {
-		var d string
-		if err != nil {
-			d = digest(name, nil)
-		} else {
-			d = digest(name, top)
-		}
 		if name == kindDirs["user"] {
-			out.own = d
-		} else {
-			out.other += d
+			emit := func(k, v string) { out.own[k] = v }
+			if err != nil {
+				emit(notPath+"directory", "none")
+			} else {
+				glanceScope(emit, top, name)
+			}
+			continue
 		}
+		sum := sha256.New()
+		emit := func(k, v string) { fmt.Fprintf(sum, "%d:%s %s\n", len(k), k, v) }
+		if err != nil {
+			emit(notPath+"directory", "none")
+		} else {
+			glanceScope(emit, top, name)
+		}
+		out.other += hex.EncodeToString(sum.Sum(nil))
 	}
 	return out
 }
@@ -419,10 +472,10 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 	return root, nil
 }
 
-func glanceScope(w io.Writer, top *os.Root, name string) {
+func glanceScope(emit func(key, value string), top *os.Root, name string) {
 	root, err := openReal(top, name)
 	if err != nil {
-		fmt.Fprintf(w, "unopened %t\n", errors.Is(err, fs.ErrNotExist))
+		emit(notPath+"unopened", fmt.Sprint(errors.Is(err, fs.ErrNotExist)))
 		return
 	}
 	defer root.Close()
@@ -431,7 +484,7 @@ func glanceScope(w io.Writer, top *os.Root, name string) {
 	walk = func(dir string) bool {
 		entries, err := fs.ReadDir(root.FS(), dir)
 		if err != nil {
-			fmt.Fprintf(w, "unlisted %d:%s\n", len(dir), dir)
+			emit(notPath+"unlisted "+dir, "")
 			return true
 		}
 		for _, e := range entries {
@@ -443,7 +496,7 @@ func glanceScope(w io.Writer, top *os.Root, name string) {
 			}
 			if n++; n > maxScanned {
 				// The look says there are too many.
-				fmt.Fprintln(w, "more")
+				emit(notPath+"more", "")
 				return false
 			}
 			if e.IsDir() {
@@ -462,10 +515,10 @@ func glanceScope(w io.Writer, top *os.Root, name string) {
 			}
 			info, err := e.Info()
 			if err != nil {
-				fmt.Fprintf(w, "gone %d:%s\n", len(name), name)
+				emit(name, "gone")
 				continue
 			}
-			fmt.Fprintf(w, "%d:%s %v %d %d\n", len(name), name, info.Mode(), info.Size(), info.ModTime().UnixNano())
+			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}
 		return true
 	}
