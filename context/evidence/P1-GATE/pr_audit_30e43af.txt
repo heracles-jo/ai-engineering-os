@@ -1,7 +1,7 @@
-# $ git fetch origin; mise exec -- python3 scripts/pr-audit.py   (2026-12-23 KST, 이 worktree의 HEAD 5f534cb, CLOSED_UNMERGED.json에 #25를 더한 뒤)
+# $ git fetch origin; mise exec -- python3 scripts/pr-audit.py   (2026-12-23 KST, 이 worktree의 HEAD 9350bc4, CLOSED_UNMERGED.json에 #25를 더하고 P1-004B의 기록을 고친 뒤)
 # 경로는 저장소의 root를 <repo>로 가렸다. exit 아래 줄.
 pull requests of github.com/heracles-jo/ai-engineering-os, the repository that origin is
-origin/main 30e43af, 44 pull requests
+origin/main b9f7638, 44 pull requests
 #1 agent/P0-001-1 -> main head 19dbafc merge f552893 MERGED_INTO_MAIN
 #2 agent/P0-002-1 -> main head 2041b86 merge ef0ca1d MERGED_INTO_MAIN
 #3 agent/P0-003-1 -> main head bef9c17 merge 084e98f MERGED_INTO_MAIN
@@ -26,7 +26,7 @@ origin/main 30e43af, 44 pull requests
 #22 agent/OPS-003-1 -> main head 7e5f34f merge a6b2c85 MERGED_INTO_MAIN
 #23 agent/P1-004D-1 -> main head f82acae merge ec57500 MERGED_INTO_MAIN
 #24 agent/P1-004E-1 -> agent/P1-004D-1 head 64a2137 merge b84bb93 NOT_VERIFIED: merge commit is not an ancestor of origin/main
-#25 agent/P1-004B-1 -> agent/P1-004E-1 head d566531 CLOSED_REPLACED by #30 (35 of its 48 changed files differ from origin/main)
+#25 agent/P1-004B-1 -> agent/P1-004E-1 head d566531 CLOSED_REPLACED by #30 (37 of its 48 changed files differ from origin/main)
 #26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 merge d566531 NOT_VERIFIED: merge commit is not an ancestor of origin/main
 #27 agent/OPS-004-1 -> main head 26c253f merge 7f1d88d MERGED_INTO_MAIN
 #28 agent/P1-002B-1 -> main head f785b16 merge c6d7813 MERGED_INTO_MAIN
@@ -43,7 +43,7 @@ origin/main 30e43af, 44 pull requests
 #39 agent/P1-GATE-1 -> main head 625a465 merge 6da7b0a MERGED_INTO_MAIN
 #40 agent/P1-002-clock-1 -> main head a94508c merge dcb73fb MERGED_INTO_MAIN
 #41 agent/P1-GATE-2 -> main head 4738e38 merge 2223657 MERGED_INTO_MAIN
-#42 agent/P1-001C-1 -> main head 8ff007e OPEN checks: linux amd64 (compose)=success, linux amd64 (e2e)=success, linux amd64 (go, web, docs)=success, linux amd64 (integration)=success, macos arm64 (go)=success
+#42 agent/P1-001C-1 -> main head 8ff007e merge b9f7638 MERGED_INTO_MAIN
 #43 agent/P1-003D-1 -> main head 33dc83f merge 9bac5d1 MERGED_INTO_MAIN
 #44 agent/P1-GATE-3 -> main head 0dacf17 merge 30e43af MERGED_INTO_MAIN
 remote branches without a pull request, or whose tip is not the head of their pull request:
@@ -56,7 +56,7 @@ local branches and detached work trees with commits that are on no origin branch
   agent/P1-004B-1 076edb9 21 commits
   agent/P1-004C-1 a31c3e6 19 commits
   agent/P1-006-1 f418d8e 34 commits
-  agent/P1-GATE-4 5f534cb 7 commits
+  agent/P1-GATE-4 9350bc4 11 commits
   backup/P1-004A-1-before-rebase 3afd598 6 commits
 work trees with uncommitted changes:
   <repo> (2 paths)
