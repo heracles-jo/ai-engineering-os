@@ -581,14 +581,19 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		if len(lc.missing) > 0 {
+		if st, waits := s.stalled[sc.ID]; waits && len(lc.missing) > 0 && st.head == l.RevisionID {
+			// Writing them failed a moment ago: they are written again at
+			// the interval, not at every look.
+			report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
 				failed = true
-				if contextErr(ctx, err) {
+				if ctx.Err() != nil {
 					return err
 				}
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+				s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
