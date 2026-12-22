@@ -217,10 +217,29 @@ func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 	if !replace {
 		return "", nil
 	}
-	// The names of the fields are matched as decodeState matches them,
-	// whatever their case (the fourth review's B-M6): a record the Worker
-	// reads as naming its key names it here too. Each value is kept as it
-	// is and read by itself.
+	// A record the Worker reads is read here as the Worker reads it, and
+	// its keys are the ones to remove (the fifth review's B-M6): whatever
+	// the record repeats, in whatever case, the keys the Worker would use
+	// are the keys that go.
+	if s, err := decodeState(record); err == nil {
+		for _, id := range append([]string{s.KeyID, s.PendingKeyID, s.RetiredKeyID}, s.StaleKeyIDs...) {
+			// Only a name that is what a key id is names a key: the Worker
+			// reads a key id in use it cannot find (validate does not look
+			// at its form), and a path is no key to remove.
+			if keyIDPattern.MatchString(id) && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) == 0 {
+			return "", nil
+		}
+		return s.KeyStorage, ids
+	}
+	// A record the Worker does not read is read field by field, so that
+	// one damaged field does not keep the others from going. The names of
+	// the fields are matched as decodeState matches them, whatever their
+	// case (the fourth review's B-M6). Each value is kept as it is and
+	// read by itself.
 	var fields struct {
 		KeyStorage   json.RawMessage `json:"keyStorage"`
 		KeyID        json.RawMessage `json:"keyId"`

@@ -568,6 +568,38 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 		}
 	}
 
+	// The fifth review's B-M6: a name the record gives twice, the second
+	// time in another case and null. The Worker reads the first (null
+	// leaves a string as it is); so does a replacement, which removes the
+	// key and certificate the Worker would have used.
+	for _, storage := range []string{StorageFile, StorageOS} {
+		for _, name := range []string{"keyStorage", "keyId"} {
+			dir := filepath.Join(t.TempDir(), "state")
+			old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			record := readFile(t, filepath.Join(dir, stateFile))
+			record = strings.TrimSuffix(strings.TrimSpace(record), "}") + `,"` + strings.ToUpper(name[:1]) + name[1:] + `":null}`
+			if err := keyfile.Replace(filepath.Join(dir, stateFile), []byte(record)); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := LoadState(dir); err != nil || got.KeyID != old.KeyID || got.KeyStorage != storage {
+				t.Fatalf("%s, %s and null: the Worker reads %+v, %v", storage, name, got, err)
+			}
+			replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true})
+			if err != nil {
+				t.Fatalf("%s, %s and null: %v", storage, name, err)
+			}
+			if key, cert := held(storage, dir, old.KeyID); key || cert {
+				t.Errorf("%s, %s and null: the old key is still kept: %v, its certificate: %v", storage, name, key, cert)
+			}
+			if key, cert := held(storage, dir, replaced.KeyID); !key || !cert {
+				t.Errorf("%s, %s and null: the new key is kept: %v, its certificate: %v", storage, name, key, cert)
+			}
+		}
+	}
+
 	keyID := strings.Repeat("0a", 16)
 	for name, tt := range map[string]struct {
 		record      string
