@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -149,6 +148,34 @@ func (s *updateScript) serveAcks(stream serverStream, hello *workerv1.ControlEnv
 	}
 }
 
+// firstKeyOnly says whether csr is a request with the key of the first
+// request the gateway got. The key is said to be spent at every such
+// request, not once: a stream that ends before the Worker read the word
+// (on a loaded host, the 200 ms silence of the test interval) would
+// otherwise leave the Worker asking with that key for ever (the sixth
+// review's B-M17, the same shape: something done once on whatever stream).
+func firstKeyOnly(script *updateScript) func(csr string) bool {
+	var mu sync.Mutex
+	var first string
+	return func(csr string) bool {
+		if csr == "" {
+			return false
+		}
+		key, err := parseCSR(csr)
+		if err != nil {
+			_ = script.fail(err)
+			return false
+		}
+		id := keyIDOf(key)
+		mu.Lock()
+		defer mu.Unlock()
+		if first == "" {
+			first = id
+		}
+		return id == first
+	}
+}
+
 func spentAck(seq uint64) *workerv1.ControlEnvelope {
 	a := ctlAck(seq)
 	a.GetAck().RenewalKeySpent = true
@@ -168,13 +195,13 @@ func TestASpentKeyIsDropped(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dropped := answerSeq(10) == 10
-			var said atomic.Bool
 			p, script := startUpdateScript(t, nil)
+			spentFor := firstKeyOnly(script)
 			p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 			dir := p.enroll()
 			script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
 				return script.serveAcks(stream, ctlAck(helloSeq), func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope {
-					if msg.GetHeartbeat().GetRenewalCsr() == "" || said.Swap(true) {
+					if !spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
 						return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
 					}
 					if seq := answerSeq(msg.GetSeq()); seq != msg.GetSeq() {
@@ -429,10 +456,10 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		p, script := startUpdateScript(t, nil)
 		p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 		dir := enrollOS(t, p)
-		var said atomic.Bool
+		spentFor := firstKeyOnly(script)
 		script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
 			return script.serveAcks(stream, ctlAck(helloSeq), func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope {
-				if msg.GetHeartbeat().GetRenewalCsr() == "" || said.Swap(true) {
+				if !spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
 					return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
 				}
 				return []*workerv1.ControlEnvelope{spentAck(msg.GetSeq())}
