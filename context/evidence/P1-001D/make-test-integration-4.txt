@@ -1,0 +1,28 @@
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:61588
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	9.783s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.687s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	6.951s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.455s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	258.298s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.558s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	72.032s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/dirlock	0.909s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	17.865s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	9.246s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.548s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	15.769s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	9.247s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.322s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.175s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	2.560s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.496s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.536s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	57.106s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	121.181s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.675s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.461s

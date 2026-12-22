@@ -1,0 +1,9 @@
+# 553bafb 사본 + 이 branch의 internal/gateway/identity_test.go(rotationRemoving hook은 옛 코드에 없어 그 경우만 뺐다)
+# go test -count=1 -run TestRotationRemovesOnlyWhatItRead ./internal/gateway
+--- FAIL: TestRotationRemovesOnlyWhatItRead (0.05s)
+    --- FAIL: TestRotationRemovesOnlyWhatItRead/after_the_reading (0.05s)
+        identity_test.go:369: the others did not wait for the rotation: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.704s
+FAIL
+exit 1

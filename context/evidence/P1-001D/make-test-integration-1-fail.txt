@@ -1,0 +1,33 @@
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:56976
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	18.959s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.833s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	13.090s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.474s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	768.560s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.547s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	121.032s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	93.510s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	50.690s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	7.662s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	14.468s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	47.799s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	4.336s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	4.338s
+--- FAIL: TestRolesAndTablesAreHardened (0.02s)
+    tenant_integration_test.go:246: tables in public: got 22 rows, want 21
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/tenant	33.011s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	1.230s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.606s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	41.958s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	298.400s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.540s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	5.865s
+FAIL
+make: *** [test-integration] Error 1
+exit=2

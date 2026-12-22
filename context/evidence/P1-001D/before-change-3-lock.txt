@@ -1,0 +1,11 @@
+--- FAIL: TestStateWritersTakeTurns (0.17s)
+    --- FAIL: TestStateWritersTakeTurns/trust-server_while_the_Worker_writes (0.07s)
+        lock_test.go:64: worker.json after both: {Version:1 Server:127.0.0.1:51017 ServerPin:sha256:f09b85f6cc397a227fbff81dae9a992e0a989c57adb85b6975978f4ac817ce71 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:20a2ea9822c97103bf010201e388e719 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID:}
+    --- FAIL: TestStateWritersTakeTurns/the_Worker_while_trust-server_writes (0.04s)
+        lock_test.go:90: the Worker's change: <nil>; worker.json: {Version:1 Server:127.0.0.1:51019 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:23021965f51661686ee941732e147ce0 NextServerPin: ControlSeq:0 PendingKeyID: RetiredKeyID:}
+    --- FAIL: TestStateWritersTakeTurns/enroll_--replace_while_the_Worker_writes (0.06s)
+        lock_test.go:111: worker.json names key fe253f9b7a4d310770cc2e5b55e6a770; the enrollment that replaced it, 1024d7e576ea69d1d57ed40a94a651df
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.898s
+FAIL
+exit 1

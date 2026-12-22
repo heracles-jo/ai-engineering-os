@@ -1,16 +1,20 @@
 package gateway
 
 import (
+	"context"
 	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
@@ -76,9 +80,9 @@ func TestInitIdentity(t *testing.T) {
 	}
 
 	// Rotation gives another certificate and another key.
-	rotated, err := RotateIdentity(dir, testNow.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
+	rotated, prepared, err := RotateIdentity(dir, at(testNow.Add(time.Hour)))
+	if err != nil || prepared {
+		t.Fatalf("rotate: prepared=%v, %v", prepared, err)
 	}
 	if rotated.Pin() == pin || rotated.leaf.PublicKey.(interface{ Equal(crypto.PublicKey) bool }).Equal(leaf.PublicKey) {
 		t.Error("rotation kept the certificate or the key")
@@ -96,7 +100,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "gateway init") {
 		t.Fatalf("no certificate: %v", err)
 	}
-	if _, err := RotateIdentity(dir, testNow); err == nil {
+	if _, _, err := RotateIdentity(dir, at(testNow)); err == nil {
 		t.Fatal("rotating a certificate that does not exist succeeded")
 	}
 	if _, err := InitIdentity(dir, testNow); err != nil {
@@ -113,7 +117,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if fresh, err := RotateIdentity(dir, testNow.Add(identityLifetime+time.Hour)); err != nil {
+	if fresh, _, err := RotateIdentity(dir, at(testNow.Add(identityLifetime+time.Hour))); err != nil {
 		t.Errorf("rotating an expired certificate: %v", err)
 	} else if _, err := LoadIdentity(dir, fresh.NotAfter().Add(-time.Hour)); err != nil {
 		t.Errorf("the certificate after rotating an expired one: %v", err)
@@ -126,7 +130,7 @@ func TestLoadIdentityRefusals(t *testing.T) {
 	if _, err := LoadIdentity(dir, testNow); err == nil || !strings.Contains(err.Error(), "0600") {
 		t.Errorf("an exposed file: %v", err)
 	}
-	if _, err := RotateIdentity(dir, testNow); err == nil {
+	if _, _, err := RotateIdentity(dir, at(testNow)); err == nil {
 		t.Error("an exposed file was rotated")
 	}
 
@@ -231,4 +235,298 @@ func TestLoadOperatorIdentity(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+}
+
+// A rotation prepared ahead (ADR-031): the next certificate waits beside
+// the one in use, its pin is known before the switch, and rotate puts that
+// very certificate in place.
+func TestPreparedRotation(t *testing.T) {
+	dir := caDir(t)
+	if _, err := PrepareIdentity(dir, at(testNow)); err == nil {
+		t.Fatal("prepared a rotation with no certificate in use")
+	}
+	current, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next, err := LoadNextIdentity(dir, testNow); err != nil || next != nil {
+		t.Fatalf("no rotation prepared: %v, %v", next, err)
+	}
+	next, err := PrepareIdentity(dir, at(testNow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Pin() == "" || next.Pin() == current.Pin() {
+		t.Fatalf("the prepared pin %q", next.Pin())
+	}
+	if info, err := os.Stat(filepath.Join(dir, NextIdentityFile)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the prepared file: %v, %v", info, err)
+	}
+	if _, err := PrepareIdentity(dir, at(testNow)); err != ErrNextExists {
+		t.Fatalf("a second prepare: %v", err)
+	}
+	if again, err := LoadNextIdentity(dir, testNow); err != nil || again.Pin() != next.Pin() {
+		t.Fatalf("loading the prepared one: %v", err)
+	}
+	// The one in use is untouched until the rotation.
+	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
+		t.Fatalf("the certificate in use after prepare: %v", err)
+	}
+	// Exposed, it is refused.
+	if err := os.Chmod(filepath.Join(dir, NextIdentityFile), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadNextIdentity(dir, testNow); err == nil {
+		t.Fatal("an exposed prepared file was loaded")
+	}
+	if _, _, err := RotateIdentity(dir, at(testNow)); err == nil {
+		t.Fatal("rotated to an exposed prepared file")
+	}
+	if err := os.Chmod(filepath.Join(dir, NextIdentityFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Outside its validity it is refused too.
+	if _, err := LoadNextIdentity(dir, testNow.Add(identityLifetime)); err == nil {
+		t.Fatal("an expired prepared certificate was loaded")
+	}
+	if _, _, err := RotateIdentity(dir, at(testNow.Add(identityLifetime))); err == nil {
+		t.Fatal("rotated to an expired prepared certificate")
+	}
+	if still, err := LoadIdentity(dir, testNow); err != nil || still.Pin() != current.Pin() {
+		t.Fatalf("a refused rotation changed the certificate in use: %v", err)
+	}
+	rotated, prepared, err := RotateIdentity(dir, at(testNow.Add(time.Hour)))
+	if err != nil || !prepared || rotated.Pin() != next.Pin() {
+		t.Fatalf("rotate: prepared=%v same=%v %v", prepared, rotated != nil && rotated.Pin() == next.Pin(), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !os.IsNotExist(err) {
+		t.Fatalf("the prepared file stays after the rotation: %v", err)
+	}
+	// With nothing prepared, rotate makes a new one as before.
+	fresh, prepared, err := RotateIdentity(dir, at(testNow.Add(2*time.Hour)))
+	if err != nil || prepared || fresh.Pin() == next.Pin() {
+		t.Fatalf("rotate with nothing prepared: prepared=%v %v", prepared, err)
+	}
+}
+
+// What prepare returns is the certificate it wrote, though a rotation may
+// take the file before prepare returns (B-L1): it is never nil without an
+// error.
+func TestPrepareReturnsWhatItWrote(t *testing.T) {
+	dir := caDir(t)
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	next, err := PrepareIdentity(dir, at(testNow))
+	if err != nil || next == nil {
+		t.Fatalf("prepare: %v, %v", next, err)
+	}
+	// The rotation that took it presents what prepare said.
+	rotated, prepared, err := RotateIdentity(dir, at(testNow))
+	if err != nil || !prepared || rotated.Pin() != next.Pin() {
+		t.Fatalf("rotate: %v, %v", prepared, err)
+	}
+	// And an expired prepared certificate cannot be loaded, though it
+	// was written.
+	if _, err := PrepareIdentity(dir, at(testNow.Add(-identityLifetime-time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadNextIdentity(dir, testNow); err == nil {
+		t.Fatal("an expired prepared certificate was loaded")
+	}
+}
+
+// B-L5 of the second review and of the third (A-N9): a rotation removes
+// the prepared certificate it read and put in place, and no other. A
+// rotation and a preparation started while it runs, after it read the
+// prepared certificate or just before it removes it, wait for it; the
+// preparation that follows stays, for the rotation after.
+func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
+	for name, hook := range map[string]*func(){
+		"after the reading":  &rotationRead,
+		"before the removal": &rotationRemoving,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := caDir(t)
+			if _, err := InitIdentity(dir, testNow); err != nil {
+				t.Fatal(err)
+			}
+			first, err := PrepareIdentity(dir, at(testNow))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var second *Identity
+			others := make(chan error, 1)
+			*hook = func() {
+				*hook = func() {}
+				// Meanwhile: another rotation, and another preparation.
+				go func() {
+					if _, _, err := RotateIdentity(dir, at(testNow)); err != nil {
+						others <- err
+						return
+					}
+					var err error
+					second, err = PrepareIdentity(dir, at(testNow))
+					others <- err
+				}()
+				select {
+				case err := <-others:
+					t.Errorf("the others did not wait for the rotation: %v", err)
+					others <- err
+				case <-time.After(300 * time.Millisecond):
+				}
+			}
+			t.Cleanup(func() { *hook = func() {} })
+			rotated, prepared, err := RotateIdentity(dir, at(testNow))
+			if err != nil || !prepared || rotated.Pin() != first.Pin() {
+				t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
+			}
+			if err := <-others; err != nil {
+				t.Fatalf("the others: %v", err)
+			}
+			next, err := LoadNextIdentity(dir, testNow)
+			if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
+				t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
+			}
+		})
+	}
+}
+
+// B-M16 of the fourth review: a server that starts reads the certificate
+// in use and the one prepared at one moment. A rotation that runs while it
+// reads waits for it: the server does not present the old certificate
+// while telling Workers that none is prepared.
+func TestAServerReadsTheCertificatesOfOneMoment(t *testing.T) {
+	dir := caDir(t)
+	old, err := InitIdentity(dir, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := PrepareIdentity(dir, at(testNow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated := make(chan error, 1)
+	identitiesRead = func() {
+		identitiesRead = func() {}
+		go func() { _, _, err := RotateIdentity(dir, at(testNow)); rotated <- err }()
+		// A rotation that does not wait ends well within this.
+		select {
+		case err := <-rotated:
+			t.Errorf("the rotation did not wait for the server's reading: %v", err)
+			rotated <- err
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	t.Cleanup(func() { identitiesRead = func() {} })
+	current, next, err := LoadIdentities(dir, at(testNow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
+		t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
+	}
+	if err := <-rotated; err != nil {
+		t.Fatal(err)
+	}
+	if current, next, err := LoadIdentities(dir, at(testNow)); err != nil || current.Pin() != prepared.Pin() || next != nil {
+		t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
+	}
+}
+
+// Claude's L1 of the fourth review: prepare, rotate and a server that
+// starts each take the lock of the CA directory, and say so when another
+// holds it for longer than they wait. A preparation that does not wait
+// writes nothing.
+func TestTheCertificateCommandsTakeTheLock(t *testing.T) {
+	dir := caDir(t)
+	if _, err := InitIdentity(dir, testNow); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	wait := identityLockWait
+	identityLockWait = 50 * time.Millisecond
+	t.Cleanup(func() { identityLockWait = wait })
+	if _, err := PrepareIdentity(dir, at(testNow)); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("prepare: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("prepare wrote without the lock: %v", err)
+	}
+	if _, _, err := RotateIdentity(dir, at(testNow)); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("rotate: %v", err)
+	}
+	if _, _, err := LoadIdentities(dir, at(testNow)); !errors.Is(err, ErrIdentityBusy) {
+		t.Errorf("a server that starts: %v", err)
+	}
+}
+
+// B-L18 of the fifth and sixth reviews: an operation that waited for the
+// lock checks validity by the clock read once it holds the lock, not by a
+// time read before. The clock here stands before the certificate expires
+// while the operation waits for the lock, and after once it is known to
+// wait: a rotation then refuses the prepared certificate, which expired
+// meanwhile, and keeps the one in use; a server that starts refuses the
+// one in use, which expired meanwhile. Nothing here waits for a set time.
+func TestAnOperationThatWaitedChecksTheTimeItGotTheLock(t *testing.T) {
+	for name, tt := range map[string]struct {
+		expires func(current, prepared *Identity) time.Time
+		op      func(dir string, clock func() time.Time) error
+	}{
+		"rotate": {
+			expires: func(_, prepared *Identity) time.Time { return prepared.NotAfter() },
+			op: func(dir string, clock func() time.Time) error {
+				_, _, err := RotateIdentity(dir, clock)
+				return err
+			},
+		},
+		"a server that starts": {
+			expires: func(current, _ *Identity) time.Time { return current.NotAfter() },
+			op: func(dir string, clock func() time.Time) error {
+				_, _, err := LoadIdentities(dir, clock)
+				return err
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := caDir(t)
+			current, err := InitIdentity(dir, testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Prepared later than the one in use: it expires later too.
+			prepared, err := PrepareIdentity(dir, at(testNow.Add(time.Hour)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			expires := tt.expires(current, prepared)
+			var now atomic.Pointer[time.Time]
+			before, after := expires.Add(-time.Minute), expires.Add(time.Minute)
+			now.Store(&before)
+			clock := func() time.Time { return *now.Load() }
+			unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+			if err != nil {
+				t.Fatal(err)
+			}
+			waiting := make(chan struct{})
+			identitiesLocking = func() { close(waiting) }
+			done := make(chan error, 1)
+			go func() { done <- tt.op(dir, clock) }()
+			<-waiting
+			identitiesLocking = func() {}
+			now.Store(&after)
+			unlock()
+			if err := <-done; err == nil || !strings.Contains(err.Error(), "not valid now") {
+				t.Fatalf("checked by a time read before the lock: %v", err)
+			}
+			if got, err := LoadIdentity(dir, testNow); err != nil || got.Pin() != current.Pin() {
+				t.Fatalf("the certificate in use changed: %v", err)
+			}
+		})
+	}
+	t.Cleanup(func() { identitiesLocking = func() {} })
 }

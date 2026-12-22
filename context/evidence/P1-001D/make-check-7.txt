@@ -1,0 +1,91 @@
+make-check — tree 19a4a1d(깨끗한 detached worktree), 결과는 README "명령과 결과 (7차)".
+
+== make-check.txt ==
+cd web && pnpm install --frozen-lockfile
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 374, reused 374, downloaded 0, added 374, done
+Packages: +374 (100% reused)
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Done in 1.1s using pnpm v12.30.1
+cd web && pnpm lint
+$ eslint
+cd web && pnpm test
+$ vitest run
+
+ RUN  v5.1.2 /private/tmp/claude-501/s/646896434162/scratchpad/r7/verify7b/web
+
+
+ Test Files  9 passed (9)
+      Tests  77 passed (77)
+   Start at  18:43:29
+   Duration  493ms (transform 76%, import 12%, tests 10%, worker 2%)
+
+cd web && pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 3.1s
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.0s
+  Running TypeScript ...
+  Finished TypeScript in 2.0s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 122ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /login
+├ ○ /overview
+├ ○ /settings/sync
+├ ○ /setup
+└ ○ /workers
+
+
+○  (Static)  prerendered as static content
+
+find internal/webui/dist -mindepth 1 ! -name .placeholder -delete
+cp -R web/out/. internal/webui/dist/
+go vet ./cmd/... ./internal/... ./db/... ./api/...
+go test ./cmd/... ./internal/... ./db/... ./api/...
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   26.554s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 0.985s
+?       github.com/heracles-jo/ai-engineering-os/internal/audit [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 1.498s
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup    29.109s
+--- FAIL: TestStagingIsBounded (2.91s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    121.026s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    2.487s
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  9.338s
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock   3.568s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    4.543s
+ok      github.com/heracles-jo/ai-engineering-os/internal/events    4.793s
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   13.313s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec   32.309s
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity  3.840s
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile   3.525s
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry 6.341s
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant    2.587s
+ok      github.com/heracles-jo/ai-engineering-os/internal/version   2.390s
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 2.381s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    60.328s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 147.797s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   2.102s
+?       github.com/heracles-jo/ai-engineering-os/db/migrations  [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/api    1.712s
+?       github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1  [no test files]
+FAIL
+make: *** [test] Error 1

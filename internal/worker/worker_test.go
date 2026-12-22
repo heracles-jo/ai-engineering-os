@@ -114,10 +114,10 @@ func TestEnroll(t *testing.T) {
 		Version: 1, Server: p.addr, ServerPin: p.pin, TenantID: tenant.FormatID(testTenant), WorkerID: tenant.FormatID(testWorker),
 		Name: "laptop", KeyStorage: StorageFile, KeyID: state.KeyID,
 	}
-	if state != want {
+	if !state.equal(want) {
 		t.Fatalf("state = %+v, want %+v", state, want)
 	}
-	if loaded, err := LoadState(dir); err != nil || loaded != state {
+	if loaded, err := LoadState(dir); err != nil || !loaded.equal(state) {
 		t.Fatalf("LoadState = %+v, %v", loaded, err)
 	}
 
@@ -166,7 +166,7 @@ func TestEnroll(t *testing.T) {
 
 	st, err := ReadStatus(dir)
 	fingerprint := sha256.Sum256(cert.Raw)
-	if err != nil || st.State != state || !st.CertNotAfter.Equal(cert.NotAfter) || st.CertFingerprint != hex.EncodeToString(fingerprint[:]) {
+	if err != nil || !st.State.equal(state) || !st.CertNotAfter.Equal(cert.NotAfter) || st.CertFingerprint != hex.EncodeToString(fingerprint[:]) {
 		t.Fatalf("ReadStatus = %+v, %v", st, err)
 	}
 
@@ -314,7 +314,7 @@ func TestEnrollRefusedOrAnsweredWrongly(t *testing.T) {
 		t.Fatal("a refused replacement succeeded")
 	}
 	after, err := LoadState(dir)
-	if err != nil || after != before || files(t, dir)[before.KeyID+".key"] != 0o600 || len(files(t, dir)) != 3 {
+	if err != nil || !after.equal(before) || files(t, dir)[before.KeyID+".key"] != 0o600 || len(files(t, dir)) != 3 {
 		t.Fatalf("after a refused replacement: %+v, %v, %v", after, err, files(t, dir))
 	}
 }
@@ -468,7 +468,7 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 			}
 			broken := old
 			change(&broken)
-			if err := saveState(dir, broken); err != nil {
+			if err := writeState(dir, broken); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {
@@ -513,7 +513,7 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 			if key, cert := held(storage, dir, replaced.KeyID); !key || !cert || len(files(t, dir)) != len(before) {
 				t.Errorf("%s: after the replacement the new key is kept: %v, its certificate: %v, directory %v", name, key, cert, files(t, dir))
 			}
-			if got, err := LoadState(dir); err != nil || got != replaced {
+			if got, err := LoadState(dir); err != nil || !got.equal(replaced) {
 				t.Errorf("%s: LoadState after the replacement = %+v, %v", name, got, err)
 			}
 		}
@@ -528,7 +528,7 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 	}
 	broken := old
 	broken.KeyStorage = "cloud"
-	if err := saveState(dir, broken); err != nil {
+	if err := writeState(dir, broken); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
@@ -536,6 +536,68 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 	}
 	if key, cert := held(StorageFile, dir, old.KeyID); !key || !cert || len(files(t, dir)) != 5 {
 		t.Errorf("a record that names no key store: the old key is kept: %v, its certificate: %v, directory %v", key, cert, files(t, dir))
+	}
+
+	// The fourth review's B-M6: a record the Worker reads, whose names are
+	// spelled in another case, names the keys a replacement removes.
+	for _, storage := range []string{StorageFile, StorageOS} {
+		dir := filepath.Join(t.TempDir(), "state")
+		old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage})
+		if err != nil {
+			t.Fatal(err)
+		}
+		record := readFile(t, filepath.Join(dir, stateFile))
+		for _, name := range []string{"keyStorage", "keyId"} {
+			record = strings.Replace(record, `"`+name+`"`, `"`+strings.ToUpper(name[:1])+name[1:]+`"`, 1)
+		}
+		if err := keyfile.Replace(filepath.Join(dir, stateFile), []byte(record)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := LoadState(dir); err != nil || got.KeyID != old.KeyID || got.KeyStorage != storage {
+			t.Fatalf("%s: the Worker reads %+v, %v", storage, got, err)
+		}
+		replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true})
+		if err != nil {
+			t.Fatalf("%s: %v", storage, err)
+		}
+		if key, cert := held(storage, dir, old.KeyID); key || cert {
+			t.Errorf("%s, names in another case: the old key is still kept: %v, its certificate: %v", storage, key, cert)
+		}
+		if key, cert := held(storage, dir, replaced.KeyID); !key || !cert {
+			t.Errorf("%s, names in another case: the new key is kept: %v, its certificate: %v", storage, key, cert)
+		}
+	}
+
+	// The fifth review's B-M6: a name the record gives twice, the second
+	// time in another case and null. The Worker reads the first (null
+	// leaves a string as it is); so does a replacement, which removes the
+	// key and certificate the Worker would have used.
+	for _, storage := range []string{StorageFile, StorageOS} {
+		for _, name := range []string{"keyStorage", "keyId"} {
+			dir := filepath.Join(t.TempDir(), "state")
+			old, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			record := readFile(t, filepath.Join(dir, stateFile))
+			record = strings.TrimSuffix(strings.TrimSpace(record), "}") + `,"` + strings.ToUpper(name[:1]) + name[1:] + `":null}`
+			if err := keyfile.Replace(filepath.Join(dir, stateFile), []byte(record)); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := LoadState(dir); err != nil || got.KeyID != old.KeyID || got.KeyStorage != storage {
+				t.Fatalf("%s, %s and null: the Worker reads %+v, %v", storage, name, got, err)
+			}
+			replaced, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: true})
+			if err != nil {
+				t.Fatalf("%s, %s and null: %v", storage, name, err)
+			}
+			if key, cert := held(storage, dir, old.KeyID); key || cert {
+				t.Errorf("%s, %s and null: the old key is still kept: %v, its certificate: %v", storage, name, key, cert)
+			}
+			if key, cert := held(storage, dir, replaced.KeyID); !key || !cert {
+				t.Errorf("%s, %s and null: the new key is kept: %v, its certificate: %v", storage, name, key, cert)
+			}
+		}
 	}
 
 	keyID := strings.Repeat("0a", 16)
@@ -565,12 +627,12 @@ func TestReplacingAnEnrollmentThatCannotBeLoaded(t *testing.T) {
 	}
 }
 
-// The fourth review's M-8. Enroll reads worker.json once, and that reading
-// says both whether it may go on and which key it replaces. An enrollment
-// that finishes in the same directory right after that reading loses
-// nothing to this one: not to one without --replace, which removes no key
-// at all, and not to one with it, which was asked to replace what it read
-// and not what came later. What is left over is left (ADR-024).
+// The fourth review's M-8, and ADR-031. Enroll reads worker.json once, and
+// that reading says both whether it may go on and which key it replaces.
+// It holds the lock of the state directory from that reading to its last
+// write: an enrollment that starts meanwhile waits, and then reads what
+// this one wrote. Without --replace it is refused; with it, it replaces
+// this one, and only this one.
 func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 	t.Cleanup(keyring.MockInit)
 	keyring.MockInit()
@@ -588,56 +650,89 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 				}
 			}
 
-			// The other enrollment runs from start to end at the moment the
-			// first one has read worker.json and done nothing else yet.
+			// The other enrollment starts at the moment this one has read
+			// worker.json and done nothing else yet.
 			var (
-				other               State
-				otherKey, otherCert string
-				reads               int
+				other    State
+				otherErr error
+				reads    int
+				done     = make(chan struct{})
+				// The two enrollments are ordered by the lock of the
+				// state directory, a kernel lock the race detector does
+				// not see; both use the one in-memory keychain of
+				// keyring.MockInit. The other one's reading (made under
+				// the lock, so after this one let go of it) waits for this
+				// one to have returned, which the detector does see.
+				thisReturned = make(chan struct{})
+				// The other one's reading has begun: closed before that
+				// wait, so that it shows an overlap the wait would hide
+				// (the sixth review's B-L20).
+				otherRead = make(chan struct{})
 			)
 			readStateFile = func(path string) ([]byte, error) {
 				raw, err := keyfile.Read(path)
-				if reads++; reads == 1 {
-					var enrollErr error
-					if other, enrollErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace}); enrollErr != nil {
-						t.Fatalf("%s: the other enrollment: %v", name, enrollErr)
+				if reads++; reads == 2 {
+					close(otherRead)
+					<-thisReturned
+				}
+				if reads == 1 {
+					go func() {
+						defer close(done)
+						other, otherErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
+					}()
+					select {
+					case <-otherRead:
+						t.Errorf("%s: the other enrollment read worker.json while this one held what it read", name)
+					case <-done:
+						t.Errorf("%s: the other enrollment ran while this one held what it read", name)
+					case <-time.After(200 * time.Millisecond):
 					}
-					otherKey, otherCert = credential(t, storage, dir, other.KeyID)
 				}
 				return raw, err
 			}
 			state, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
-			readStateFile = keyfile.Read
+			close(thisReturned)
 			if err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
+			<-done
+			readStateFile = keyfile.Read
 			if reads != 2 {
 				t.Errorf("%s: two enrollments read worker.json %d times; each reads it once", name, reads)
 			}
-			if otherKey == "" || otherCert == "" || other.KeyID == state.KeyID {
-				t.Fatalf("%s: the other enrollment kept a key: %v, a certificate: %v", name, otherKey != "", otherCert != "")
+			key, cert := credential(t, storage, dir, state.KeyID)
+			if !replace {
+				// It read this one's worker.json: there is an enrollment.
+				if !errors.Is(otherErr, ErrAlreadyEnrolled) {
+					t.Fatalf("%s: the other enrollment: %v", name, otherErr)
+				}
+				if key == "" || cert == "" {
+					t.Errorf("%s: this enrollment keeps a key: %v, a certificate: %v", name, key != "", cert != "")
+				}
+				if got, err := LoadState(dir); err != nil || !got.equal(state) {
+					t.Errorf("%s: LoadState = %+v, %v; want %+v", name, got, err, state)
+				}
+				continue
 			}
-
-			// The other enrollment's key and certificate are as it left them.
-			if key, cert := credential(t, storage, dir, other.KeyID); key != otherKey || cert != otherCert {
-				t.Errorf("%s: the other enrollment's key is as it was: %v, its certificate: %v, directory %v", name, key == otherKey, cert == otherCert, files(t, dir))
+			if otherErr != nil {
+				t.Fatalf("%s: the other enrollment: %v", name, otherErr)
 			}
-			// This one is recorded, the last to write (ADR-013), and works.
-			if key, cert := credential(t, storage, dir, state.KeyID); key == "" || cert == "" {
-				t.Errorf("%s: this enrollment keeps a key: %v, a certificate: %v", name, key != "", cert != "")
+			// It replaced this one, which had replaced the first: the last
+			// is recorded (ADR-013), and the keys of both before it are gone.
+			if got, err := LoadState(dir); err != nil || !got.equal(other) {
+				t.Errorf("%s: LoadState = %+v, %v; want %+v", name, got, err, other)
 			}
-			if got, err := LoadState(dir); err != nil || got != state {
-				t.Errorf("%s: LoadState = %+v, %v; want %+v", name, got, err, state)
+			if key, cert := credential(t, storage, dir, other.KeyID); key == "" || cert == "" {
+				t.Errorf("%s: the last enrollment keeps a key: %v, a certificate: %v", name, key != "", cert != "")
 			}
-			// What both were asked to replace is gone; nothing else is.
-			want := map[string]int{StorageFile: 5, StorageOS: 3}[storage]
+			for _, gone := range []State{first, state} {
+				if key, cert := credential(t, storage, dir, gone.KeyID); key != "" || cert != "" {
+					t.Errorf("%s: a replaced enrollment still has a key: %v, a certificate: %v", name, key != "", cert != "")
+				}
+			}
+			want := map[string]int{StorageFile: 3, StorageOS: 2}[storage]
 			if got := files(t, dir); len(got) != want {
 				t.Errorf("%s: the directory holds %v, want %d files", name, got, want)
-			}
-			if replace {
-				if key, cert := credential(t, storage, dir, first.KeyID); key != "" || cert != "" {
-					t.Errorf("%s: the enrollment both replaced still has a key: %v, a certificate: %v", name, key != "", cert != "")
-				}
 			}
 		}
 	}
@@ -703,7 +798,7 @@ func TestEnrollThatCannotBeRecorded(t *testing.T) {
 		t.Fatalf("the directory holds %v, before the attempt %v", after, before)
 	}
 	// The enrollment that was to be replaced still connects.
-	if loaded, err := LoadState(dir); err != nil || loaded != old {
+	if loaded, err := LoadState(dir); err != nil || !loaded.equal(old) {
 		t.Fatalf("the earlier enrollment: %+v, %v", loaded, err)
 	}
 	_, opened, _, _ := p.reg.counts()
@@ -1169,11 +1264,24 @@ func TestState(t *testing.T) {
 		"a worker id and more": func(s *State) { s.WorkerID += " " + notAnID },
 		"no key id":            func(s *State) { s.KeyID = "" },
 		"an unknown storage":   func(s *State) { s.KeyStorage = "cloud" },
+		// One key, one role (the third review's B-M6).
+		"a pending key that is retired": func(s *State) { s.PendingKeyID, s.RetiredKeyID = strings.Repeat("b", 32), strings.Repeat("b", 32) },
+		"a stale key that is retired": func(s *State) {
+			s.RetiredKeyID, s.StaleKeyIDs = strings.Repeat("b", 32), []string{strings.Repeat("b", 32)}
+		},
+		"a stale key that is pending": func(s *State) {
+			s.PendingKeyID, s.StaleKeyIDs = strings.Repeat("b", 32), []string{strings.Repeat("b", 32)}
+		},
+		"a stale key twice": func(s *State) { s.StaleKeyIDs = []string{strings.Repeat("b", 32), strings.Repeat("b", 32)} },
 	} {
 		s := valid
 		change(&s)
 		dir := stateDir()
-		if err := saveState(dir, s); err != nil {
+		// No writer writes what cannot be read back.
+		if err := saveState(dir, s); err == nil {
+			t.Errorf("%s: saveState wrote it", name)
+		}
+		if err := writeState(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := LoadState(dir); err == nil || errors.Is(err, ErrNotEnrolled) {

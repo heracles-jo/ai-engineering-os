@@ -787,3 +787,36 @@ func TestIdentityOfRejectsOtherNames(t *testing.T) {
 		t.Errorf("the identity does not round-trip: %+v, %v", id, ok)
 	}
 }
+
+// WithLifetime only shortens, for tests that watch a certificate run out.
+func TestWithLifetime(t *testing.T) {
+	a, err := InitAuthority(filepath.Join(t.TempDir(), "ca"), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []time.Duration{0, time.Millisecond, CertificateLifetime, CertificateLifetime + time.Hour} {
+		if _, err := a.WithLifetime(d); err == nil {
+			t.Errorf("WithLifetime(%s) was taken", d)
+		}
+	}
+	short, err := a.WithLifetime(15 * time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := Identity{TenantID: tenant.ID{1}, WorkerID: tenant.ID{2}}
+	req, err := ParseRequest(signingRequest(t, newKey(t), nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := short.issue(req, id, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cert.NotAfter.Sub(cert.NotBefore); got != 15*time.Second {
+		t.Fatalf("a short certificate lasts %s", got)
+	}
+	// The authority it was copied from is untouched.
+	if cert, err := a.issue(req, id, testNow); err != nil || cert.NotAfter.Sub(cert.NotBefore) != CertificateLifetime+clockSkew {
+		t.Fatalf("the original authority: %v", err)
+	}
+}

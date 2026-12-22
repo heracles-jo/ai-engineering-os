@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -14,7 +15,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +54,31 @@ type State struct {
 	KeyStorage string `json:"keyStorage"`
 	// KeyID names the key in that store.
 	KeyID string `json:"keyId"`
+	// NextServerPin is the fingerprint of the certificate the gateway will
+	// present after its rotation, as the gateway told it (ADR-031). It is
+	// trusted besides ServerPin, and takes its place once a handshake
+	// shows it. Empty when no rotation is prepared or ServerPin is empty.
+	NextServerPin string `json:"nextServerPin,omitempty"`
+	// ControlSeq is the seq of the last control update this Worker kept.
+	ControlSeq uint64 `json:"controlSeq,omitempty"`
+	// PendingKeyID names the key made for the next certificate, in
+	// KeyStorage, while a renewal is under way.
+	PendingKeyID string `json:"pendingKeyId,omitempty"`
+	// RetiredKeyID names the key of the certificate a renewal replaced. It
+	// is removed, with its certificate, once a stream opened with the new
+	// one.
+	RetiredKeyID string `json:"retiredKeyId,omitempty"`
+	// StaleKeyIDs name keys, in KeyStorage, that this enrollment no longer
+	// uses and that could not be removed yet. They are removed, with their
+	// certificates, each time a stream opens.
+	StaleKeyIDs []string `json:"staleKeyIds,omitempty"`
+}
+
+// equal reports whether two states say the same.
+func (s State) equal(o State) bool {
+	a, b := s, o
+	a.StaleKeyIDs, b.StaleKeyIDs = nil, nil
+	return reflect.DeepEqual(a, b) && slices.Equal(s.StaleKeyIDs, o.StaleKeyIDs)
 }
 
 var pinPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -96,6 +124,19 @@ func (s State) validate() error {
 		return fmt.Errorf("worker: %s holds a tenant or a worker id that is not an id", stateFile)
 	case s.KeyStorage != StorageOS && s.KeyStorage != StorageFile:
 		return fmt.Errorf("worker: %s names an unknown key storage", stateFile)
+	case s.NextServerPin != "" && (s.ServerPin == "" || !pinPattern.MatchString(s.NextServerPin)):
+		return fmt.Errorf("worker: %s holds a malformed next server fingerprint", stateFile)
+	case s.PendingKeyID != "" && (!keyIDPattern.MatchString(s.PendingKeyID) || s.PendingKeyID == s.KeyID):
+		return fmt.Errorf("worker: %s holds a malformed pending key id", stateFile)
+	case s.RetiredKeyID != "" && (!keyIDPattern.MatchString(s.RetiredKeyID) || s.RetiredKeyID == s.KeyID || s.RetiredKeyID == s.PendingKeyID):
+		return fmt.Errorf("worker: %s holds a malformed retired key id", stateFile)
+	}
+	// A key has one role: in use, made for the next certificate, replaced
+	// by a renewal, or left to remove.
+	for i, id := range s.StaleKeyIDs {
+		if !keyIDPattern.MatchString(id) || id == s.KeyID || id == s.PendingKeyID || id == s.RetiredKeyID || slices.Contains(s.StaleKeyIDs[:i], id) {
+			return fmt.Errorf("worker: %s holds a malformed stale key id", stateFile)
+		}
 	}
 	return nil
 }
@@ -135,7 +176,10 @@ func decodeState(record []byte) (State, error) {
 }
 
 // LoadState reads the enrollment in dir.
-func LoadState(dir string) (State, error) {
+func LoadState(dir string) (State, error) { return loadState(dir) }
+
+// loadState is LoadState.
+func loadState(dir string) (State, error) {
 	record, err := readRecord(dir)
 	if err != nil {
 		return State{}, err
@@ -157,20 +201,104 @@ func LoadState(dir string) (State, error) {
 // something that is no id does not start a Worker (LoadState), and its key
 // is still the key to remove.
 func replacedKey(record []byte, replace bool) (storage, keyID string) {
+	storage, ids := replacedKeys(record, replace)
+	if len(ids) == 0 {
+		return "", ""
+	}
+	return storage, ids[0]
+}
+
+// replacedKeys is replacedKey with the keys a renewal made (ADR-031): the
+// key in use first, then the one made for the next certificate, the one a
+// renewal replaced and those that could not be removed yet, each only when
+// it is what a key id is. Each field is read by itself: one that is
+// damaged does not keep the others from going.
+func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 	if !replace {
-		return "", ""
+		return "", nil
 	}
-	var s struct {
-		KeyStorage string `json:"keyStorage"`
-		KeyID      string `json:"keyId"`
+	// A record the Worker reads is read here as the Worker reads it, and
+	// its keys are the ones to remove (the fifth review's B-M6): whatever
+	// the record repeats, in whatever case, the keys the Worker would use
+	// are the keys that go.
+	if s, err := decodeState(record); err == nil {
+		for _, id := range append([]string{s.KeyID, s.PendingKeyID, s.RetiredKeyID}, s.StaleKeyIDs...) {
+			// Only a name that is what a key id is names a key: the Worker
+			// reads a key id in use it cannot find (validate does not look
+			// at its form), and a path is no key to remove.
+			if keyIDPattern.MatchString(id) && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) == 0 {
+			return "", nil
+		}
+		return s.KeyStorage, ids
 	}
-	if json.Unmarshal(record, &s) != nil || !keyIDPattern.MatchString(s.KeyID) || (s.KeyStorage != StorageOS && s.KeyStorage != StorageFile) {
-		return "", ""
+	// A record the Worker does not read is read field by field, so that
+	// one damaged field does not keep the others from going. The names of
+	// the fields are matched as decodeState matches them, whatever their
+	// case (the fourth review's B-M6). Each value is kept as it is and
+	// read by itself.
+	var fields struct {
+		KeyStorage   json.RawMessage `json:"keyStorage"`
+		KeyID        json.RawMessage `json:"keyId"`
+		PendingKeyID json.RawMessage `json:"pendingKeyId"`
+		RetiredKeyID json.RawMessage `json:"retiredKeyId"`
+		StaleKeyIDs  json.RawMessage `json:"staleKeyIds"`
 	}
-	return s.KeyStorage, s.KeyID
+	if json.Unmarshal(record, &fields) != nil {
+		return "", nil
+	}
+	text := func(raw json.RawMessage) string {
+		var v string
+		if json.Unmarshal(raw, &v) != nil {
+			return ""
+		}
+		return v
+	}
+	// Without a known store no key can be found, and none is removed:
+	// as before this task, nothing is said of it (ADR-024 limit 17,
+	// ADR-031 decision 10). With one, every name that reads as a key id
+	// is one to remove, whatever the others are:
+	// a damaged key in use does not keep the keys of a renewal (the third
+	// review's A-N8, B-M6).
+	storage = text(fields.KeyStorage)
+	if storage != StorageOS && storage != StorageFile {
+		return "", nil
+	}
+	more := []string{text(fields.KeyID), text(fields.PendingKeyID), text(fields.RetiredKeyID)}
+	var stale []json.RawMessage
+	_ = json.Unmarshal(fields.StaleKeyIDs, &stale)
+	for _, raw := range stale {
+		var id string
+		if json.Unmarshal(raw, &id) == nil {
+			more = append(more, id)
+		}
+	}
+	for _, id := range more {
+		if keyIDPattern.MatchString(id) && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return storage, ids
 }
 
 func saveState(dir string, s State) error {
+	// What could not be read back is not written: a writer that would
+	// give one key two roles stops here (ADR-031 decision 10).
+	if err := s.validate(); err != nil {
+		return err
+	}
+	return writeState(dir, s)
+}
+
+// writeState writes s as it is. Only saveState and tests that need a
+// worker.json no writer would write call it.
+func writeState(dir string, s State) error {
 	raw, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return fmt.Errorf("worker: encode state: %w", err)
@@ -215,10 +343,12 @@ func parseCertificate(raw []byte) (*x509.Certificate, error) {
 var systemRoots *x509.CertPool
 
 // serverTLS is how this Worker checks the gateway. With a pin it accepts
-// exactly the certificate with that fingerprint, inside its validity
-// period, and nothing else: no authority can vouch for another one. Without
-// a pin it verifies the certificate by name with the roots of the system.
-func serverTLS(pin string, now func() time.Time) *tls.Config {
+// exactly the certificate with that fingerprint, or with next, the one the
+// gateway said it presents after its rotation, inside its validity period,
+// and nothing else: no authority can vouch for another one. Without a pin
+// it verifies the certificate by name with the roots of the system, and
+// next is not looked at.
+func serverTLS(pin, next string, now func() time.Time) *tls.Config {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
 	if pin == "" {
 		cfg.RootCAs = systemRoots
@@ -234,7 +364,8 @@ func serverTLS(pin string, now func() time.Time) *tls.Config {
 		}
 		leaf := cs.PeerCertificates[0]
 		sum := sha256.Sum256(leaf.Raw)
-		if "sha256:"+hex.EncodeToString(sum[:]) != pin {
+		got := "sha256:" + hex.EncodeToString(sum[:])
+		if got != pin && (next == "" || got != next) {
 			return errors.New("worker: the server's certificate is not the one this Worker trusts (fingerprint mismatch)")
 		}
 		if t := now(); t.Before(leaf.NotBefore) || !t.Before(leaf.NotAfter) {
@@ -248,18 +379,28 @@ func serverTLS(pin string, now func() time.Time) *tls.Config {
 // TrustServer changes how this Worker checks the gateway: by the
 // fingerprint pin, or with an empty pin by name with the roots of the
 // system. It is what a Worker is told after the gateway certificate
-// changed.
+// changed. It holds the lock of the state directory while it reads and
+// writes, as every writer of worker.json does: a running Worker does not
+// write over it, and it does not write over the Worker.
 func TrustServer(dir, pin string) (State, error) {
-	state, err := LoadState(dir)
-	if err != nil {
-		return State{}, err
-	}
 	if pin != "" {
+		var err error
 		if pin, err = NormalizePin(pin); err != nil {
 			return State{}, err
 		}
 	}
-	state.ServerPin = pin
+	unlock, err := lockForCommand(context.Background(), dir)
+	if err != nil {
+		return State{}, err
+	}
+	defer unlock()
+	state, err := loadState(dir)
+	if err != nil {
+		return State{}, err
+	}
+	// What the gateway said it presents next is forgotten with the rest:
+	// whoever runs this decides what the Worker trusts.
+	state.ServerPin, state.NextServerPin = pin, ""
 	if err := saveState(dir, state); err != nil {
 		return State{}, err
 	}

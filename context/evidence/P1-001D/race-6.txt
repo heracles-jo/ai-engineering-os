@@ -1,0 +1,6 @@
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    70.844s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 225.095s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   12.926s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   40.289s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 3.211s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    6.292s

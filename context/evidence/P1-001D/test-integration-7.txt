@@ -1,0 +1,37 @@
+test-integration — tree 19a4a1d(깨끗한 detached worktree), 결과는 README "명령과 결과 (7차)".
+
+== test-integration.txt ==
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:49492
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   12.704s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 0.843s
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 6.338s
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.467s
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup    12.530s
+--- FAIL: TestStagingIsBounded (2.74s)
+    hardening_test.go:809: 8 entries of the first scope are still there after two days
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/configrepo    347.572s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.799s
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  120.962s
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock   0.997s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    28.770s
+ok      github.com/heracles-jo/ai-engineering-os/internal/events    15.902s
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   8.355s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec   12.275s
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity  10.524s
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile   1.191s
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry 1.124s
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant    3.910s
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb    [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version   0.458s
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.526s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    54.730s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 160.976s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.553s
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  1.272s
+FAIL
+make: *** [test-integration] Error 1
