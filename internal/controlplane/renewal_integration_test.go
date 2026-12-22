@@ -757,7 +757,7 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	// identical unacknowledged update and fences the first stream's ACK.
 	stale := s
 	s = rawTransport(other).open(t, p.addr, cert, scope, &workerv1.Hello{ResumeUpdates: true})
-	got = s.updates(quiet)
+	got = s.awaitUpdates(1, 15*time.Second, quiet)
 	if !sameSeqs(updateSeqs(got), 1) || !bytes.Equal(got[0].GetRenewedCertificate().GetCertificate(), renewedDER) {
 		t.Fatalf("cross-transport replay: %v", updateSeqs(got))
 	}
