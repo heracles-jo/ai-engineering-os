@@ -1,3 +1,4 @@
+# timing only: run with the bound of that time (2*testInterval + 3s), so the package passed although wss/silent took 1.2 s; the bound became 1 s after this (b0833bc), and mut-v1-graceful-close.txt is the run with it (exit 1)
 # mutation v1 (graceful close) again, -v to see the times
     vanish_test.go:139: grpc/silent: the next dial came 210.344542ms after the cut
     vanish_test.go:139: grpc/fin: the next dial came 15.91475ms after the cut
