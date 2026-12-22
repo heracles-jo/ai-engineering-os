@@ -5,6 +5,7 @@ package enrollment
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"testing"
@@ -694,6 +695,36 @@ func TestRenewalAcrossARollback(t *testing.T) {
 	if _, err := f.svc.VerifyPeer(ctx, lost.cert); err != nil {
 		t.Fatalf("the lost renewal after the next one: %v", err)
 	}
+	// What the runbook does after such a rollback: revoke the Worker. Every
+	// certificate of it is refused then, the one whose lineage the rollback
+	// removed too, in the schema of the rollback and after it.
+	f.revokedAcrossARollback(alice, laptop.ID, laptop.cert, lost.cert, renewed.cert)
+}
+
+// revokedAcrossARollback rolls 00012 back again, revokes the Worker there,
+// and checks that each certificate is refused as revoked, with 00012 rolled
+// back and up again.
+func (f *fixture) revokedAcrossARollback(s tenant.Scope, id tenant.ID, certs ...*x509.Certificate) {
+	f.t.Helper()
+	owner := stdlib.OpenDBFromPool(f.db.Owner)
+	defer owner.Close()
+	if err := migrations.DownTo(ctx, owner, 11); err != nil {
+		f.t.Fatal(err)
+	}
+	f.revoke(s, id)
+	refused := func(when string) {
+		f.t.Helper()
+		for i, c := range certs {
+			if _, err := f.svc.VerifyPeer(ctx, c); RejectionReason(err) != string(reasonRevoked) {
+				f.t.Errorf("%s: certificate %d of the revoked Worker: %v", when, i, err)
+			}
+		}
+	}
+	refused("with 00012 rolled back")
+	if err := migrations.Up(ctx, owner); err != nil {
+		f.t.Fatal(err)
+	}
+	refused("with 00012 up again")
 }
 
 // A-N7 of the third review: the rollback came after the Worker took up a
@@ -741,7 +772,20 @@ func TestRollbackAfterTheWorkerMoved(t *testing.T) {
 	// The Worker renews on from the renewal, as from any certificate.
 	f.age(sha256Of(moved.cert.Raw), 5)
 	epoch = f.open(movedPeer)
-	if got := f.exchange(movedPeer, epoch, Exchange{CSR: signingRequest(t, newKey(t), nil)}); got.Renewal != RenewalIssued {
-		t.Fatalf("the next renewal: %+v", got)
+	next := f.exchange(movedPeer, epoch, Exchange{CSR: signingRequest(t, newKey(t), nil)})
+	if next.Renewal != RenewalIssued {
+		t.Fatalf("the next renewal: %+v", next)
 	}
+	// Revoking the Worker refuses the parent the rollback left unrevoked,
+	// the renewal it moved to, and the one issued after (the runbook).
+	certs := []*x509.Certificate{laptop.cert, moved.cert}
+	for _, u := range next.Updates {
+		if u.Certificate != nil {
+			certs = append(certs, mustParse(t, u.Certificate))
+		}
+	}
+	if len(certs) != 3 {
+		t.Fatalf("the next renewal carries no certificate: %+v", next)
+	}
+	f.revokedAcrossARollback(alice, laptop.ID, certs...)
 }
