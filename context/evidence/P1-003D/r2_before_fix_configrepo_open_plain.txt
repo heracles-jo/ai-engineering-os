@@ -1,0 +1,5 @@
+--- FAIL: TestTheStoreTakesAPlainRelativeDirectory (0.16s)
+    relative_test.go:70: open with a plain relative directory: configrepo: scanner self-test: configrepo: the secret scan could not be completed: gitleaks did not finish (exit status 1)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.487s
+FAIL

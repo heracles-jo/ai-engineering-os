@@ -1,0 +1,3 @@
+command: git diff --stat origin/main -- internal/gitexec internal/worker/configsync/sync.go
+output: (none: internal/gitexec and internal/worker/configsync/sync.go are as on origin/main; round two's path.go and path_test.go are gone)
+exit 0

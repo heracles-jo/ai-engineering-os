@@ -1,0 +1,3 @@
+command: gofmt -l internal cmd
+output: (none)
+exit 0

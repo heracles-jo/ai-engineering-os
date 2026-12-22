@@ -47,6 +47,14 @@ const Held = whyHeld
 // asks nothing of the Control Plane and looks at no file of the directory
 // configuration is applied to.
 func ReadStatus(stateDir string) ([]ScopeStatus, error) {
+	// As the other commands have it.
+	stateDir, err := absStateDir(stateDir)
+	if errors.Is(err, errNoStateDir) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	root := filepath.Join(stateDir, ledgerDir)
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {

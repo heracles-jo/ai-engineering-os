@@ -1,0 +1,5 @@
+--- FAIL: TestTheStoreTakesARelativeDirectory (0.11s)
+    relative_test.go:28: Receive: configrepo: the revision breaks the rules: bundle.invalid
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.433s
+FAIL

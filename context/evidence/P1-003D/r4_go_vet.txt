@@ -1,0 +1,3 @@
+command: go vet ./...
+output: (none)
+exit 0

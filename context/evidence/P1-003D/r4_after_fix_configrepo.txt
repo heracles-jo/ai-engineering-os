@@ -1,0 +1,12 @@
+=== RUN   TestTheStoreTakesAPlainRelativeDirectory
+--- PASS: TestTheStoreTakesAPlainRelativeDirectory (0.99s)
+=== RUN   TestTheStoreRefusesARelativeDirectoryReadTwoWays
+--- PASS: TestTheStoreRefusesARelativeDirectoryReadTwoWays (0.02s)
+=== RUN   TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere
+--- PASS: TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere (0.01s)
+=== RUN   TestTheStoreTakesAnAbsoluteDirectoryAsGiven
+--- PASS: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.01s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	1.351s
+exit 0
+(command: go test -count=1 -v -run 'TestTheStoreTakesAPlainRelativeDirectory|TestTheStoreRefusesARelativeDirectoryReadTwoWays|TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere|TestTheStoreTakesAnAbsoluteDirectoryAsGiven' ./internal/configrepo/ ; state: round four as submitted, three readings compared, real gitleaks on PATH)

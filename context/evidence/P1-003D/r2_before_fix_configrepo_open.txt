@@ -1,0 +1,5 @@
+--- FAIL: TestTheStoreTakesARelativeDirectory (0.02s)
+    relative_test.go:35: open with the relative directory: configrepo: scanner self-test: stat <tmp>/TestTheStoreTakesARelativeDirectory52725795/001/store/scanner: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.341s
+FAIL

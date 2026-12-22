@@ -1,0 +1,32 @@
+=== RUN   TestProbeFirstStatFailures
+    zz_probe_test.go:28: absStateDir("file/../state"): configsync: the state directory: stat file/../state: not a directory (ENOTDIR=true ELOOP=false, other reading=false, no state=false)
+    zz_probe_test.go:30: ReadStatus("file/../state"): status=[] err=configsync: the state directory: stat file/../state: not a directory
+    zz_probe_test.go:28: absStateDir("loop/../state"): configsync: the state directory: stat loop/../state: too many levels of symbolic links (ENOTDIR=false ELOOP=true, other reading=false, no state=false)
+    zz_probe_test.go:30: ReadStatus("loop/../state"): status=[] err=configsync: the state directory: stat loop/../state: too many levels of symbolic links
+--- PASS: TestProbeFirstStatFailures (0.00s)
+=== RUN   TestProbeRemovedWorkingDirectory
+    zz_probe_test.go:45: absStateDir(".") in a removed working directory: configsync: the state directory could not be read as its text folds: no such file or directory (other reading=false, no state=false)
+    zz_probe_test.go:47: ReadStatus("."): status=[] err=configsync: the state directory could not be read as its text folds: no such file or directory
+--- PASS: TestProbeRemovedWorkingDirectory (0.00s)
+=== RUN   TestProbeLongLogicalWorkingDirectoryPastPathMax
+    zz_probe_test.go:124: logical working directory length 1109 (PWD); os.Getwd gives a path of length 123 (the logical one = false); physical is the short real directory
+    zz_probe_test.go:124: state as written: a directory = true
+    zz_probe_test.go:125: absStateDir("state"): <nil> (ENAMETOOLONG=false, other reading=false, no state=false)
+    zz_probe_test.go:125: ReadStatus("state"): status=[] err=<nil> (ENAMETOOLONG=false)
+--- PASS: TestProbeLongLogicalWorkingDirectoryPastPathMax (0.00s)
+=== RUN   TestProbeLongLogicalWorkingDirectoryStateTooLong
+    zz_probe_test.go:130: logical working directory length 1023 (PWD); os.Getwd gives a path of length 123 (the logical one = false); physical is the short real directory
+    zz_probe_test.go:130: state as written: a directory = true
+    zz_probe_test.go:131: absStateDir("state"): <nil> (ENAMETOOLONG=false, other reading=false, no state=false)
+    zz_probe_test.go:131: ReadStatus("state"): status=[] err=<nil> (ENAMETOOLONG=false)
+--- PASS: TestProbeLongLogicalWorkingDirectoryStateTooLong (0.00s)
+=== RUN   TestProbeLongLogicalWorkingDirectoryConfigTooLong
+    zz_probe_test.go:136: logical working directory length 1015 (PWD); os.Getwd gives a path of length 1015 (the logical one = true); physical is the short real directory
+    zz_probe_test.go:136: state as written: a directory = true
+    zz_probe_test.go:137: absStateDir("state"): configsync: the state directory could not be read as its text folds: file name too long (ENAMETOOLONG=true, other reading=false, no state=false)
+    zz_probe_test.go:137: ReadStatus("state"): status=[] err=configsync: the state directory could not be read as its text folds: file name too long (ENAMETOOLONG=true)
+--- PASS: TestProbeLongLogicalWorkingDirectoryConfigTooLong (0.00s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	0.412s
+exit 0
+(command: go test -count=1 -v -run 'TestProbe' ./internal/worker/configsync/ ; state: round five as submitted, plus a temporary probe file internal/worker/configsync/zz_probe_test.go that only logs what absStateDir and ReadStatus answer and asserts nothing; it was deleted after this run and is not part of the change. Purpose: the README's rows for failures other than "does not exist", a removed working directory and over-long paths (review 4 L6). The long logical working directories are built one component at a time under the test's temporary directory and entered through a link to a short physical directory, with PWD set to the logical text; lengths are in bytes.)

@@ -1,0 +1,4 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	15.141s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	73.801s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	7.815s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.334s

@@ -1,0 +1,6 @@
+=== RUN   TestTheStoreTakesARelativeDirectory
+--- PASS: TestTheStoreTakesARelativeDirectory (1.41s)
+=== RUN   TestTheStoreTakesAPlainRelativeDirectory
+--- PASS: TestTheStoreTakesAPlainRelativeDirectory (0.98s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.715s

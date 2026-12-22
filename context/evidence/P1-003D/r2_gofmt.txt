@@ -1,0 +1,3 @@
+gofmt -l internal cmd
+(no output: no file to reformat)
+exit 0

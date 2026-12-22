@@ -1,0 +1,13 @@
+=== RUN   TestTheStoreTakesAPlainRelativeDirectory
+    relative_test.go:31: open with a plain relative directory: configrepo: scanner self-test: configrepo: the secret scan could not be completed: gitleaks did not finish (exit status 1)
+--- FAIL: TestTheStoreTakesAPlainRelativeDirectory (0.15s)
+=== RUN   TestTheStoreRefusesARelativeDirectoryReadTwoWays
+    relative_test.go:110: open by "link/../store": configrepo: scanner self-test: configrepo: the secret scan could not be completed: gitleaks did not finish (exit status 1)
+--- FAIL: TestTheStoreRefusesARelativeDirectoryReadTwoWays (0.15s)
+=== RUN   TestTheStoreTakesAnAbsoluteDirectoryAsGiven
+--- PASS: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.01s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.644s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestTheStoreTakesAPlainRelativeDirectory|TestTheStoreRefusesARelativeDirectoryReadTwoWays|TestTheStoreTakesAnAbsoluteDirectoryAsGiven' ./internal/configrepo/ ; state: store.go as on origin/main, the round-three tests, real gitleaks on PATH, plus a scratch _test.go file defining errOtherReading so that the package compiles)
