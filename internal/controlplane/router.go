@@ -25,6 +25,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
@@ -182,7 +183,7 @@ func (h *handler) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
 	defer cancel()
 	if err := h.identity.Ready(ctx); err != nil {
-		h.log.Warn("not ready", "error", err.Error())
+		h.log.Warn("not ready", "errorClass", telemetry.Class(err))
 		writeStatus(w, http.StatusServiceUnavailable, "unavailable")
 		return
 	}

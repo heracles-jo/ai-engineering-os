@@ -1,0 +1,23 @@
+# mutation4: one line a mutation (name, exit status of its command, verdict, failed tests).
+# Every command's baseline (no mutation) exited 0: mutation4-output.txt.
+# L17-reader-as-before-and-row-*: reproductions of L-17 at 31f43ec (TestTheRunbookNamesEveryClass alone); SURVIVED is what they reproduce.
+# L18-refused-keychain-key-kept was run apart, after the others (its baseline and output are at the end of mutation4-output.txt).
+M8-second-reading-as-before                        exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace
+M8-second-reading-with-replace-only                exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace
+M8-no-replace-gate                                 exit 1  KILLED  TestReplacingAnEnrollmentThatCannotBeLoaded
+L18-refused-key-kept                               exit 1  KILLED  TestEnrollChecksTheServerFirst TestEnrollChecksTheServerFirst/a_certificate_that_has_expired TestEnrollChecksTheServerFirst/a_certificate_that_is_not_valid_yet TestEnrollChecksTheServerFirst/no_pin_and_a_certificate_no_authority_signed TestEnrollChecksTheServerFirst/the_pin_of_another_server TestEnrollRefusedOrAnsweredWrongly TestEnrollRefusedOrAnsweredWrongly/a_certificate_for_another_key TestEnrollRefusedOrAnsweredWrongly/a_certificate_that_has_expired TestEnrollRefusedOrAnsweredWrongly/a_redirect_is_not_followed TestEnrollRefusedOrAnsweredWrongly/a_tenant_that_is_named_by_no_id TestEnrollRefusedOrAnsweredWrongly/a_worker_id_in_another_form TestEnrollRefusedOrAnsweredWrongly/a_worker_id_with_more_after_it TestEnrollRefusedOrAnsweredWrongly/a_worker_that_is_named_by_no_id TestEnrollRefusedOrAnsweredWrongly/an_answer_larger_than_a_Worker_reads TestEnrollRefusedOrAnsweredWrongly/the_code_is_refused TestReplacingAnEnrollmentThatCannotBeLoaded
+L16-no-object-format                               exit 1  KILLED  TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+L16-not-in-the-clean-shell                         exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+L16-runbook-without-the-shell                      exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays
+L15-index-copied-not-moved                         exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+Q1-index-not-made-again                            exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+L15-runbook-without-set-aside                      exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays
+L17-row-without-a-bar-before-it                    exit 1  KILLED  TestTheRunbookNamesEveryClass
+L17-row-whose-first-cell-is-a-dash                 exit 1  KILLED  TestTheRunbookNamesEveryClass
+L17-row-whose-first-cell-is-a-colon                exit 1  KILLED  TestTheRunbookNamesEveryClass
+Q2-forgotten-only-after-a-report-is-sent           exit 1  KILLED  TestAFailureIsForgottenWhenItIsOverAndByANewSyncer
+L17-reader-as-before-and-row-without-a-bar-before-it exit 0  SURVIVED  -
+L17-reader-as-before-and-row-whose-first-cell-is-a-dash exit 0  SURVIVED  -
+L17-reader-as-before-and-row-whose-first-cell-is-a-colon exit 0  SURVIVED  -
+L17-reader-as-before                               exit 1  KILLED  TestTheRunbooksTableIsReadWhole
+L18-refused-keychain-key-kept                      exit 1  KILLED  TestReplacingAnEnrollmentThatCannotBeLoaded

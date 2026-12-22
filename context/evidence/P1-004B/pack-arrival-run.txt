@@ -1,0 +1,43 @@
+# the script
+
+# Does a pack get its name before its index does, while git index-pack
+# --stdin puts it into a repository? A thread lists objects/pack as fast as
+# it can while index-pack runs, again and again, each time with another pack.
+import os, subprocess, sys, threading, tempfile, shutil
+env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", LC_ALL="C",
+           GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@example.invalid")
+root = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(__file__)), prefix="gitx7-")
+def git(*a, **k): return subprocess.run(["git", *a], env=env, check=True, capture_output=True, **k).stdout
+git("init", "-q", "-b", "main", root + "/pc"); git("init", "-q", "--bare", root + "/host.git")
+packdir = root + "/host.git/objects/pack"
+seen = {"lists": 0, "pack alone": 0, "index alone": 0}
+stop = False
+def watch():
+    while not stop:
+        names = os.listdir(packdir); seen["lists"] += 1
+        packs = {n[:-5] for n in names if n.endswith(".pack")}; idx = {n[:-4] for n in names if n.endswith(".idx")}
+        if packs - idx: seen["pack alone"] += 1
+        if idx - packs: seen["index alone"] += 1
+t = threading.Thread(target=watch); t.start()
+runs = int(sys.argv[1])
+for i in range(runs):
+    with open(root + "/pc/f", "w") as f: f.write(str(i))
+    git("-C", root + "/pc", "add", "f"); git("-C", root + "/pc", "commit", "-q", "-m", str(i))
+    c = git("-C", root + "/pc", "rev-parse", "HEAD").strip()
+    pack = subprocess.run(["git", "-C", root + "/pc", "pack-objects", "-q", "--stdout"], input=git("-C", root + "/pc", "rev-list", "--objects", "--no-walk", c.decode()), env=env, check=True, capture_output=True).stdout
+    subprocess.run(["git", "-C", root + "/host.git", "index-pack", "--stdin"], input=pack, env=env, check=True, capture_output=True)
+stop = True; t.join()
+print(git("--version").decode().strip())
+print("index-pack --stdin runs: %d, each with another pack" % runs)
+print("listings of objects/pack taken meanwhile: %d" % seen["lists"])
+print("listings with a .pack whose .idx was not there yet: %d" % seen["pack alone"])
+print("listings with an .idx whose .pack was not there: %d" % seen["index alone"])
+shutil.rmtree(root)
+
+# what it printed (python3 racewatch.py 400)
+
+git version 2.56.1
+index-pack --stdin runs: 400, each with another pack
+listings of objects/pack taken meanwhile: 158846
+listings with a .pack whose .idx was not there yet: 1438
+listings with an .idx whose .pack was not there: 6

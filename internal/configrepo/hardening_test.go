@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 // What these tests are for was found by reading the store as an attacker
@@ -255,7 +256,9 @@ func TestReceiveRefusesATagAsTheTip(t *testing.T) {
 }
 
 // isCommit is asked about the object itself. A tag that leads to a commit
-// is not one, and neither is a tree.
+// is not one, and neither is a tree. It is asked by a whole object id:
+// what git would read as a name of the commit, or as an id cut short, is
+// not asked at all.
 func TestIsCommit(t *testing.T) {
 	s, c := newStore(t), newClient(t)
 	commit := c.revision(basic)
@@ -265,15 +268,73 @@ func TestIsCommit(t *testing.T) {
 		id   string
 		want bool
 	}{
-		"a commit":           {commit, true},
-		"a tag of a commit":  {c.git("rev-parse", "refs/tags/v1"), false},
-		"a tree":             {c.git("rev-parse", commit+"^{tree}"), false},
-		"a file":             {c.git("rev-parse", commit+":shared/notes.md"), false},
-		"nothing by that id": {strings.Repeat("0", 39) + "1", false},
+		"a commit":                    {commit, true},
+		"a tag of a commit":           {c.git("rev-parse", "refs/tags/v1"), false},
+		"a tree":                      {c.git("rev-parse", commit+"^{tree}"), false},
+		"a file":                      {c.git("rev-parse", commit+":shared/notes.md"), false},
+		"nothing by that id":          {strings.Repeat("0", 39) + "1", false},
+		"a name of the commit":        {"HEAD", false},
+		"the commit's id cut short":   {commit[:12], false},
+		"the commit by its tag":       {"v1^{commit}", false},
+		"the commit's id in capitals": {strings.ToUpper(commit), false},
 	} {
 		if got, err := s.isCommit(context.Background(), in, tt.id); err != nil || got != tt.want {
 			t.Errorf("%s: %v, %v; want %v", name, got, err, tt.want)
 		}
+	}
+	if kind := c.git("cat-file", "-t", "HEAD"); kind != "commit" || c.git("cat-file", "-t", commit[:12]) != "commit" {
+		t.Fatalf("git does not read HEAD and the short id as the commit (%s): the test proves nothing", kind)
+	}
+}
+
+// A commit that waits in quarantine is asked for in the quarantine's packs
+// too, and the same holds of them: a pack there that cannot be opened is
+// not a commit that is not there (the third review's P-4).
+func TestIsCommitInAQuarantineThatCannotBeRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads what the mode forbids")
+	}
+	ctx := context.Background()
+	s, c := newStore(t), newClient(t)
+	commit := c.revision(basic)
+	if err := s.ensureRepo(ctx, testKey); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := s.git.run(ctx, view{gitDir: filepath.Join(c.dir, ".git")}, strings.NewReader(commit+"\n"), "pack-objects", "--revs", "--stdout", "-q")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := view{gitDir: s.repoDir(testKey), quarantine: filepath.Join(t.TempDir(), "objects")}
+	if err := os.Mkdir(q.quarantine, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.git.run(ctx, q, bytes.NewReader(pack), "index-pack", "--stdin"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.isCommit(ctx, q, commit); err != nil || !ok {
+		t.Fatalf("the commit in the quarantine: %v, %v", ok, err)
+	}
+	if ok, err := s.isCommit(ctx, view{gitDir: q.gitDir}, commit); err != nil || ok {
+		t.Fatalf("the commit in the repository, where it is not: %v, %v", ok, err)
+	}
+	packs, err := filepath.Glob(filepath.Join(q.quarantine, "pack", "*.pack"))
+	if err != nil || len(packs) != 1 {
+		t.Fatalf("the quarantine's packs: %v, %v", packs, err)
+	}
+	if err := os.Chmod(packs[0], 0); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.isCommit(ctx, q, commit); ok || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+		t.Errorf("the quarantine's pack may not be opened: %v, %v (the log would say %q, want %q)", ok, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
+	}
+	if err := os.Chmod(packs[0], 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(strings.TrimSuffix(packs[0], ".pack")+".idx", packs[0]+".aside"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.isCommit(ctx, q, commit); ok || telemetry.Class(err) != telemetry.CodeStoreUnreadable {
+		t.Errorf("the quarantine's pack has no index: %v, %v (the log would say %q, want %q)", ok, err, telemetry.Class(err), telemetry.CodeStoreUnreadable)
 	}
 }
 

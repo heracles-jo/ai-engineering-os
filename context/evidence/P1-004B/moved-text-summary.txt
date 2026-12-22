@@ -1,0 +1,115 @@
+# 오류의 글을 다른 값으로 먼저 옮긴 뒤 log 호출에 넣는 변형(ADR-024 한계 7의 (가))을 자리마다 하나씩 넣고,
+# 그 줄이 있는 package의 test 전체를 통합 test까지 돌린 것. SURVIVED = 그 자리의 값을 보는 test가 없다.
+# 사본은 commit 전의 작업 tree다(cb27984에 3차 수정을 더한 것). test가 아닌 Go code는 4070a6b와 같고(store.go의 주석 한 줄의 줄바꿈만 다르다),
+# 줄 번호도 같다. test는 sync_test.go가 다르다: 4070a6b는 TestAFailureIsLoggedOnceWhateverBecomesOfItsReport에 경우 둘이 더 있다.
+# 자리 21곳: KILLED 5, SURVIVED 16. 도구는 이 파일의 끝에 있다.
+
+cmd/controlplane/main.go:564 | "worker sessions were left open" | SURVIVED | exit 0 (13s) | go test -tags integration -count=1 -p 1 -timeout 30m ./cmd/controlplane/
+internal/configrepo/service.go:342 | "a refused configuration upload was not audited" | SURVIVED | exit 0 (471s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/configrepo/
+internal/configrepo/service.go:506 | "the repository's branch was not moved to the new revision" | SURVIVED | exit 0 (289s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/configrepo/
+internal/controlplane/auth.go:344 | "request failed" | KILLED | exit 1 (44s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/controlplane/
+    실패한 test: TestAFailureIsLoggedByItsClass, TestLogsCarryNoCredentials
+internal/controlplane/events.go:230 | "event stream ended" | SURVIVED | exit 0 (29s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/controlplane/
+internal/controlplane/events.go:350 | "event stream ended" | SURVIVED | exit 0 (34s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/controlplane/
+internal/controlplane/events.go:378 | "event stream ended" | SURVIVED | exit 0 (31s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/controlplane/
+internal/controlplane/router.go:186 | "not ready" | SURVIVED | exit 0 (32s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/controlplane/
+internal/events/hub.go:145 | "the event listener lost its connection" | SURVIVED | exit 0 (17s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/events/
+internal/gateway/config.go:171 | what | KILLED | exit 1 (11s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/gateway/
+    실패한 test: TestConfigErrors
+internal/gateway/server.go:320 | "open session" | SURVIVED | exit 0 (9s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/gateway/
+internal/gateway/server.go:328 | "close session" | SURVIVED | exit 0 (8s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/gateway/
+internal/gateway/server.go:386 | "heartbeat" | SURVIVED | exit 0 (11s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/gateway/
+internal/gateway/server.go:430 | "verify certificate" | SURVIVED | exit 0 (10s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/gateway/
+internal/worker/config.go:194 | "configuration is not followed" | SURVIVED | exit 0 (27s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/
+internal/worker/configsync/sync.go:295 | "configuration was not followed this time" | SURVIVED | exit 0 (179s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+internal/worker/configsync/sync.go:334 | "a scope was not followed this time" | KILLED | exit 1 (167s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+    실패한 test: TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass
+internal/worker/configsync/sync.go:506 | "files of the revision could not be written" | SURVIVED | exit 0 (175s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+internal/worker/configsync/sync.go:531 | "changes were not published this time" | SURVIVED | exit 0 (170s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+internal/worker/configsync/sync.go:603 | "a revision was not applied" | KILLED | exit 1 (175s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+    실패한 test: TestAFetchThatFailsIsTriedAgain
+internal/worker/configsync/sync.go:965 | "an application could not be undone" | KILLED | exit 1 (145s) | go test -tags integration -count=1 -p 1 -timeout 30m ./internal/worker/configsync/
+    실패한 test: TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass, TestUndoingPutsBackOnlyWhatTheRecordSays
+
+# the tool
+
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""The text of an error, moved into another value before the log call.
+
+ADR-024, limit 7 (가): `moved := err.Error()` and then `"why", moved` in the
+log call is a form TestNoLogCallCarriesAnError does not see. At every log call
+that leaves an errorClass this puts that form in, one place at a time, in a
+copy of the tree (work5/, made from src5/), and runs the whole test set of the
+package the call is in, with the integration tests. A place where every test
+passes has no test that looks at the value of that line.
+
+usage: moved.py <out file> [site ...]
+"""
+import os, re, shutil, subprocess, sys, time
+
+B = '<scratch>'
+SRC, WORK = os.path.join(B, 'src5'), os.path.join(B, 'work5')
+
+SITES = {}
+for root, _, files in os.walk(SRC):
+    for name in sorted(files):
+        if not name.endswith('.go') or name.endswith('_test.go'):
+            continue
+        rel = os.path.relpath(os.path.join(root, name), SRC)
+        if not (rel.startswith('cmd/') or rel.startswith('internal/')):
+            continue
+        lines = open(os.path.join(root, name), encoding='utf-8').read().split('\n')
+        for i, line in enumerate(lines):
+            m = re.search(r'"errorClass", (telemetry\.Class\((\w+)\)|cause)\)(\.\.\.\))?$', line)
+            if not m:
+                continue
+            var = m.group(2) or 'err'
+            indent = re.match(r'\s*', line).group(0)
+            tail = m.group(3) or ''
+            new = indent + 'moved := %s.Error()\n' % var + line[:m.start()] + '"errorClass", %s, "why", moved)%s' % (m.group(1), tail)
+            message = re.search(r'\.(?:Warn|Error|Info)\(("[^"]*"|\w+)', line).group(1)
+            SITES['%s:%d' % (rel, i + 1)] = (rel, i, new, message)
+
+
+def run(pkg):
+    cmd = ['mise', 'exec', '--', 'go', 'test', '-tags', 'integration', '-count=1', '-p', '1', '-timeout', '30m', './' + pkg + '/']
+    t = time.time()
+    p = subprocess.run(cmd, cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return ' '.join(cmd), p.returncode, p.stdout, time.time() - t
+
+
+def main():
+    out = open(sys.argv[1], 'a', encoding='utf-8')
+    for site in sys.argv[2:] or sorted(SITES):
+        rel, i, new, message = SITES[site]
+        shutil.copy2(os.path.join(SRC, rel), os.path.join(WORK, rel))
+        lines = open(os.path.join(WORK, rel), encoding='utf-8').read().split('\n')
+        lines[i] = new
+        open(os.path.join(WORK, rel), 'w', encoding='utf-8').write('\n'.join(lines))
+        cmd, code, text, took = run(os.path.dirname(rel))
+        shutil.copy2(os.path.join(SRC, rel), os.path.join(WORK, rel))
+        failed = sorted(set(re.findall(r'^\s*--- FAIL: (\S+)', text, re.M)))
+        built = '[build failed]' not in text and '[setup failed]' not in text
+        if code != 0 and failed and built:
+            verdict = 'KILLED'
+        elif code == 0:
+            verdict = 'SURVIVED'
+        elif not built:
+            verdict = 'DOES-NOT-BUILD'
+        else:
+            verdict = 'NOT-RUN (the run broke)'
+        out.write('=== %s: %s\n$ %s\nexit %d (%.0fs)\nverdict: %s\nfailed: %s\n%s\n' % (site, message, cmd, code, took, verdict, ' '.join(failed), text))
+        out.flush()
+        print('%-48s %-14s %s' % (site, verdict.split()[0], ' '.join(t for t in failed if '/' not in t)), flush=True)
+    out.close()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--list':
+        for k in sorted(SITES):
+            print(k, '|', SITES[k][3])
+            print(SITES[k][2])
+        print('sites', len(SITES))
+    else:
+        main()

@@ -5,6 +5,7 @@ package controlplane_test
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -17,12 +18,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
+	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
@@ -266,6 +269,7 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		t.Errorf("the revoked Worker held its stream for %s", took)
 	}
 	// Started again, it is refused and stops.
+	laptopConnectedLog := laptop.logs.String()
 	laptop.run()
 	if err := laptop.wait(); !errors.Is(err, worker.ErrRefused) {
 		t.Fatalf("the revoked Worker started again: %v, want ErrRefused", err)
@@ -329,16 +333,66 @@ func TestWorkerConnectsThroughTheGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Enrollment request -> authenticated connection -> ACK on the real Worker.
+	enrolled := map[string]bool{}
+	connected := map[string]string{}
+	for _, line := range strings.Split(logs.String(), "\n") {
+		var entry struct {
+			Msg, Route, TraceID, WorkerID string
+			Status                        int
+		}
+		if line == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Route == "/v1/workers/enroll" && entry.Status/100 == 2 {
+			enrolled[entry.TraceID] = true
+		}
+		if entry.Msg == "worker connected" {
+			connected[entry.WorkerID] = entry.TraceID
+		}
+	}
+	for _, m := range []*machine{laptop, desktop} {
+		id := connected[m.id]
+		workerLog := m.logs.String()
+		if m == laptop {
+			workerLog = laptopConnectedLog
+		}
+		if len(id) != 32 || !enrolled[id] || !strings.Contains(workerLog, `"traceId":"`+id+`"`) {
+			t.Errorf("missing link from enrollment to Worker %s", m.id)
+		}
+	}
+	if connected[laptop.id] == connected[desktop.id] {
+		t.Error("two Workers share one trace")
+	}
 	// --- nothing secret in any log --------------------------------------------
-	all := logs.String() + laptop.logs.String() + desktop.logs.String()
+	all := logs.String() + laptopConnectedLog + laptop.logs.String() + desktop.logs.String()
 	for _, secret := range append(enrollmentCodes, "PRIVATE KEY", passphrase) {
 		if strings.Contains(all, secret) {
 			t.Errorf("a log holds %q", secret)
 		}
 	}
-	for _, want := range []string{"worker connected", "certificate refused"} {
+	// The refusal names the certificate by its pin and says why in the
+	// registry's own sentence.
+	for _, want := range []string{"worker connected", `"msg":"certificate refused","reason":"it is revoked","fingerprint":"sha256:`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("the gateway log has no %q", want)
 		}
+	}
+
+	// --- the audit chain after real use ----------------------------------------
+	// The setup, the codes, two enrollments and a revocation wrote their
+	// audit records through the API. Every one of them is in the chain: a
+	// record the trigger had missed would have no link, and the chain
+	// would not verify (ADR-024).
+	tenantID, _, _ := alice.session()
+	var key pgtype.UUID
+	if err := key.Scan(tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if cp, err := audit.Export(ctx, db.Owner, key.Bytes, nil); err != nil || cp.Count < 4 {
+		t.Errorf("the audit chain after the flow: %+v, %v", cp, err)
 	}
 }

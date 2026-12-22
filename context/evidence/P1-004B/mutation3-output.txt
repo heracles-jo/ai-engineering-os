@@ -1,0 +1,196 @@
+# `git archive 4070a6b`의 사본, 처음부터 끝까지
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 0 (7s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 0 (8s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 0 (10s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 0 (27s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+exit 0 (10s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+exit 0 (13s)
+=== baseline (변형 없음)
+$ mise exec -- go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass ./internal/telemetry/
+exit 0 (17s)
+=== M7-from-loadstate: 옛 key의 위치를 LoadState의 결과에서 얻음(고치기 전의 동작)
+files: internal/worker/enroll.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (21s)
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-nothing-removed: --replace가 옛 key와 인증서를 지우지 않음
+files: internal/worker/enroll.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (17s)
+verdict: KILLED
+failed: TestEnroll TestKeyStorage TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-key-kept: --replace가 옛 인증서만 지우고 key는 둠
+files: internal/worker/enroll.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (7s)
+verdict: KILLED
+failed: TestEnroll TestKeyStorage TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-certificate-kept: --replace가 옛 key만 지우고 인증서는 둠
+files: internal/worker/enroll.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (8s)
+verdict: KILLED
+failed: TestEnroll TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-removed-when-refused: 새 등록이 거절돼도 옛 key와 인증서를 지움
+files: internal/worker/enroll.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (8s)
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-storage-unchecked: recordedKey: key 보관 위치의 꼴을 보지 않음
+files: internal/worker/state.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (14s)
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M7-keyid-unchecked: recordedKey: key id의 꼴을 보지 않음
+files: internal/worker/state.go
+$ mise exec -- go test -count=1 -p 1 -run TestReplacingAnEnrollmentThatCannotBeLoaded|TestEnroll$|TestKeyStorage$ ./internal/worker/
+exit 1 (10s)
+verdict: KILLED
+failed: TestReplacingAnEnrollmentThatCannotBeLoaded
+=== M4-pack-without-index: readable: index 없는 pack을 보지 않음(고치기 전의 동작)
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 1 (12s)
+verdict: KILLED
+failed: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit TestIsCommitInAQuarantineThatCannotBeRead
+=== M4-index-without-pack: readable: pack 없는 index를 보지 않음(고치기 전의 동작)
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 1 (15s)
+verdict: KILLED
+failed: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit
+=== M4-pairs-unchecked: readable: 짝을 보지 않음(고치기 전의 동작)
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 1 (21s)
+verdict: KILLED
+failed: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit TestIsCommitInAQuarantineThatCannotBeRead
+=== P4-any-name: isCommit: id가 온전한 객체 id인지 보지 않음
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 1 (25s)
+verdict: KILLED
+failed: TestIsCommit
+=== P4-quarantine-unread: readable: quarantine의 pack은 보지 않음
+files: internal/configrepo/store.go
+$ mise exec -- go test -count=1 -p 1 -run TestARepositoryThatCannotBeReadIsNotOneThatLostACommit|TestIsCommit ./internal/configrepo/
+exit 1 (18s)
+verdict: KILLED
+failed: TestIsCommitInAQuarantineThatCannotBeRead
+=== M6-runbook-other-command: runbook의 만드는 명령이 test가 실행하는 것과 다름
+files: docs/runbooks/RECOVERY.md
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 1 (9s)
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+=== M6-no-branch: 만드는 명령에서 `--initial-branch=main` 빼기(runbook과 test 둘 다)
+files: docs/runbooks/RECOVERY.md, internal/configspec/spectest/runbook.go
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+=== M6-no-umask: 만드는 명령에서 `umask 077` 빼기(둘 다)
+files: docs/runbooks/RECOVERY.md, internal/configspec/spectest/runbook.go
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 1 (11s)
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+=== M6-users-config: 만드는 명령이 사용자의 git 설정을 읽음(환경 변수 둘 빼기, 둘 다)
+files: docs/runbooks/RECOVERY.md, internal/configspec/spectest/runbook.go
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+=== M6-not-bare: 만드는 명령에서 `--bare` 빼기(둘 다)
+files: docs/runbooks/RECOVERY.md, internal/configspec/spectest/runbook.go
+$ mise exec -- go test -count=1 -p 1 -run TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays ./internal/configrepo/
+exit 1 (6s)
+verdict: KILLED
+failed: TestAScopeWithoutARepositoryIsMendedAsTheRunbookSays
+=== L13-by-the-report: 실패 줄을 마지막으로 닿은 보고와 견줌(고치기 전의 동작)
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+=== L13-never-forgotten: 실패가 끝나도 남긴 것을 잊지 않음
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (9s)
+verdict: KILLED
+failed: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+=== L13-every-look: 실패 줄을 look마다 남김
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (10s)
+verdict: KILLED
+failed: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport TestAFetchThatFailsIsTriedAgain
+=== L13-cause-not-compared: 원인을 견주지 않음
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (11s)
+verdict: KILLED
+failed: TestAFetchThatFailsIsTriedAgain
+=== L13-revision-not-compared: revision을 견주지 않음
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+=== L13-rule-not-compared: rule을 견주지 않음
+files: internal/worker/configsync/sync.go
+$ mise exec -- go test -count=1 -p 1 -run TestAFailureIsLoggedOnceWhateverBecomesOfItsReport|TestAFetchThatFailsIsTriedAgain|TestRefusesToGoBack ./internal/worker/configsync/
+exit 1 (8s)
+verdict: KILLED
+failed: TestAFailureIsLoggedOnceWhateverBecomesOfItsReport
+=== L11-values-not-found: 읽는 test: 값으로 쓰인 log 함수를 찾지 않음(고치기 전의 동작)
+files: internal/telemetry/logcalls_test.go
+$ mise exec -- go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+exit 1 (5s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+=== L11-a-method-value-in-the-code: gateway의 `open session` 줄: `say := log.Error` 뒤에 `say(…, "why", err)`
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+exit 1 (4s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+=== L11-a-logger-method-handed-on: gateway의 `open session` 줄: `log.Error`를 다른 함수에 넘김
+files: internal/gateway/server.go
+$ mise exec -- go test -count=1 -p 1 -run TestNoLogCallCarriesAnError ./internal/telemetry/
+exit 1 (3s)
+verdict: KILLED
+failed: TestNoLogCallCarriesAnError
+=== L11-row-without-marks: runbook 표에 따옴표 없는 행 `| fs.gone | example | example |` 더하기
+files: docs/runbooks/RECOVERY.md
+$ mise exec -- go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestTheRunbookNamesEveryClass
+=== L11-rows-passed-over: 표의 test: code로 적지 않은 행을 지나침(고치기 전의 동작)
+files: internal/telemetry/class_test.go
+$ mise exec -- go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass|TestTheRunbooksTableIsReadWhole ./internal/telemetry/
+exit 1 (2s)
+verdict: KILLED
+failed: TestTheRunbooksTableIsReadWhole
+=== L11-row-without-marks-and-passed-over: 위 둘을 함께: 따옴표 없는 행을 더하고 test가 지나침
+files: docs/runbooks/RECOVERY.md, internal/telemetry/class_test.go
+$ mise exec -- go test -count=1 -p 1 -run TestTheRunbookNamesEveryClass ./internal/telemetry/
+exit 0 (2s)
+verdict: SURVIVED
+failed:

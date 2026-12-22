@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
@@ -141,7 +142,7 @@ func (h *Hub) Listen(ctx context.Context, connect Connector, log *slog.Logger) e
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		log.Warn("the event listener lost its connection", "error", err.Error())
+		log.Warn("the event listener lost its connection", "errorClass", telemetry.Class(err))
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

@@ -1,0 +1,27 @@
+# mutation5: one line a mutation (name, exit status of its command, verdict, failed tests). Source: git archive 003687c.
+# Every command's baseline (no mutation) exited 0: mutation5-output.txt. The tool's own exit status: 0.
+M12-trust-server-without-the-lock             exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
+M12-enroll-without-the-lock                   exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
+M12-status-without-the-lock                   exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock
+M12-run-and-config-without-the-lock           exit 1  KILLED  TestEveryCommandOfAStateDirectoryTakesItsLock
+M12-writers-share-the-lock                    exit 1  KILLED  TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace TestEveryCommandOfAStateDirectoryTakesItsLock TestTrustServerDoesNotUndoAnEnrollment
+M10-refused-key-not-reported                  exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
+M10-old-key-not-reported                      exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
+M10-old-certificate-not-reported              exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
+M10-keychain-copy-kept                        exit 1  KILLED  TestEnrollSaysWhatItCouldNotRemove
+M11-refusal-in-the-servers-words              exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode TestTheServerCannotHaveTheWorkerPrintTheCode/refused,_a_code_with_a_break TestTheServerCannotHaveTheWorkerPrintTheCode/refused,_an_unknown_code_that_is_the_code
+M11-name-not-checked                          exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_a_line_break TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_an_escape TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_more_than_a_name_can_be TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code_in_another_case
+M11-name-may-hold-the-code                    exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code TestTheServerCannotHaveTheWorkerPrintTheCode/named_by_the_code_in_another_case
+M11-unreached-in-its-own-words                exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode
+M11-address-as-before                         exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode
+M11-status-message-back                       exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode
+M11-violations-as-answered                    exit 1  KILLED  TestTheServerCannotHaveTheWorkerPrintTheCode
+M11-name-not-checked-when-read                exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
+M9-index-set-aside-whatever                   exit 1  KILLED  TestAnIndexWhosePackComesBackByItsNameStays
+L19-take-out-in-a-pipeline                    exit 1  KILLED  TestTheRunbooksCommandsStopAtTheStepThatFailed
+L19-what-it-held-in-a-pipeline                exit 1  KILLED  TestTheRunbooksCommandsStopAtTheStepThatFailed
+L24-no-umask                                  exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAStoreOlderThanTheDatabaseIsMendedAsTheRunbookSays TestAnIndexWhosePackComesBackByItsNameStays
+L20-list-cut-short                            exit 1  KILLED  TestAPackAndAnIndexThatAreNoPairAreMendedAsTheRunbookSays TestAnIndexWhosePackComesBackByItsNameStays
+L22-runbook-enroll-without-server             exit 1  KILLED  TestTheRunbooksEnrollCommandsRun
+R51-old-key-removed-before-the-record         exit 1  KILLED  TestAReplacementThatCannotBeRecordedKeepsTheOldKey
+L21-unreadable-record-taken                   exit 1  KILLED  TestEnrollDoesNotTakeTheDirectoryOfARecordItCannotRead
