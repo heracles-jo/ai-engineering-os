@@ -33,8 +33,8 @@ env:
 # for its platform, when a step is told to continue after an error, when an
 # action is not pinned to a commit, or when the token is given more than
 # reading the contents. It accepts one way of writing each of these: a job
-# begins with its id, name: and runs-on:, in that order. That catches a slip,
-# not every way around it.
+# begins with three lines, its id, its name and its runner, in that order.
+# That catches a slip, not every way around it.
 #
 # The three Linux jobs do not depend on each other and run side by side. What
 # one job downloads and compiles, another does again: nothing is handed from
