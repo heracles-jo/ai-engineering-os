@@ -72,7 +72,7 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // an Awaiter, holds one wait for the heads to move (ADR-034). It looks
 //   - at the interval (±20%; twenty times it while the Control Plane has no
 //     configuration store), counted from the start of the look before,
-//     but not sooner than the quiet time after its end;
+//     but not sooner after its end than it took, or the quiet time;
 //   - when a glance found the directories changed, at once, but not
 //     sooner than the quiet time after the look before;
 //   - when the look before left changes to be confirmed, once they are old
@@ -98,7 +98,7 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // at the interval only, and neither glances nor waits.
 func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
-	s.confirmAge = tm.quiet
+	s.confirmAge, s.groupWait = tm.quiet, time.Duration(tm.deferMost)*tm.quiet
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool
@@ -361,10 +361,11 @@ func spread(d time.Duration, f float64) time.Duration {
 // nextLook is when the look at the interval (wait, spread by f) after a
 // look that began at started and ended at ended comes. The interval runs
 // from when the look began, so that the time a look takes does not add
-// to it; but a look that took longer than that is followed by the quiet
-// time, not at once.
+// to it; but a look is followed by a pause as long as it took, and at
+// least the quiet time: one that takes longer than the interval does not
+// make the Worker look all the time.
 func (tm timing) nextLook(started, ended time.Time, wait time.Duration, f float64) time.Time {
-	return later(started.Add(spread(wait, f)), ended.Add(tm.quiet))
+	return later(started.Add(spread(wait, f)), ended.Add(max(tm.quiet, ended.Sub(started))))
 }
 
 // confirmAt is when changes left to be confirmed may be looked at: old

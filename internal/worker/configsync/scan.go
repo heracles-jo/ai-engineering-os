@@ -186,6 +186,19 @@ type local struct {
 	missing []string
 }
 
+// only returns lc with the changes at paths alone (none for none).
+func (lc local) only(paths map[string]bool) local {
+	out := lc
+	out.changes, out.content = map[string]string{}, map[string][]byte{}
+	for p := range paths {
+		out.changes[p] = lc.changes[p]
+		if data, ok := lc.content[p]; ok {
+			out.content[p] = data
+		}
+	}
+	return out
+}
+
 // survey compares the directory with the revision l follows and returns
 // what is to be published and what is not sent. It brings what l says of
 // conflicts and held files up to what the directory holds now; changed
