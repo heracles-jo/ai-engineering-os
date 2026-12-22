@@ -1,6 +1,16 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
+## 병렬 개발과 전달 (사용자 지시 2026-12-22: [7](audits/2026-12-22_OWNER_INSTRUCTION_7.md), [8](audits/2026-12-22_OWNER_INSTRUCTION_8.md), [9](audits/2026-12-22_OWNER_INSTRUCTION_9.md), [10](audits/2026-12-22_OWNER_INSTRUCTION_10.md))
+- **운영 방식.** Claude Code가 Orchestrator이자 구현 A, Codex CLI가 구현 B다(P1에서도 둘을 함께 쓰는 것을 사용자가 승인했다. Codex는 사용자가 로그인한 그대로: API key나 새 과금 없음). 구현 agent마다 worktree와 branch가 따로이고 동시에 둘까지다. 공유 상태 파일(`context/`)은 Orchestrator가 마지막에 정리한다. 독립 리뷰는 그대로 둘이다(Claude 구현이면 Codex CLI가 첫 reviewer, Codex 구현이면 새 문맥의 Claude Code agent). 쌓은 PR은 실제 의존이 있을 때만이다.
+- **우선순위(지시 10).** 제품 기능의 구현이 먼저다. merge·conflict·기록은 CI와 리뷰를 기다리는 시간에 한다. 품질 기준·보안 정책·독립 리뷰·사용자 승인·자동 merge 조건은 그대로다. 새 정책 문서·ADR·도구를 이 지시 때문에 만들지 않는다.
+- **전달의 기록(지시 8).** 새 체계 없이 `context/ACTIVE_TASKS.yaml`의 `status`와 `delivery`(ADR-029)로 적는다. PR을 열었거나 리뷰·CI가 끝난 것만으로는 DONE이 아니다.
+- **2026-12-22 15시 반의 상태.** main `5d13406`. 이날 main에 들어간 것: #30(P1-004B, `5e8a496`), #36(OPS-007, `5ad04ab`), #31(OPS-006, `a444915`), #32(P1-002C, `7534096`) — 넷은 사용자가 GitHub에서 merge했다 — 와 #34(P1-006, `5d13406`, agent가 merge). 열린 PR: #35(P1-004C: 명시 승인됨, main을 합쳤다, 재확인 리뷰와 CI 중), #37(OPS-007의 후속: 이 기록이 든 PR).
+- **진행 중인 구현.** P1-001D(replay·idempotency·lease·인증서 갱신. Claude Code, `agent/P1-001D-2`, 5차 수정 중, push 전), P1-001C(인증된 WSS fallback. Codex CLI가 구현 중, `agent/P1-001C-1`: P1-001D 위에 쌓았다 — 같은 연결 code를 고친다. 새 의존성 `github.com/coder/websocket`은 ADR-009가 아직 제안이어서 명시 승인 대상이다).
+- **다음.** P1-004C merge → P1-001D의 리뷰·PR·승인 요청 → P1-001C의 검증·리뷰·PR → P1-GATE(둘째 PC가 필요하다: D2). P2는 사용자의 gate 승인 전에는 시작하지 않는다.
+- **주인이 할 일(agent가 하지 않았다).** self-hosted runner 둘(`aeos-synology-linux-01`, `heracless-Mac-mini`)의 등록이 public 저장소에 남아 있다: workflow는 그 label을 쓰지 않지만, 등록을 지우는 것만이 fork PR이 그 runner에 닿지 않는다는 확실한 보장이다([runbook](../docs/runbooks/CI_RUNNERS.md)).
+
 ## P1-004B 인계
+- **main에 들어갔다 (2026-12-22 10:55 KST, PR #30, main `5e8a496`. DONE).** 아래는 PR이 열려 있던 때의 기록이다.
 - **DONE이 아니다.** 구현(Codex, `3a77810`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex(Part A·Part B)와 Claude Code 새 문맥 reviewer가 `076edb9`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-004B-1`(`076edb9`, base `9007a00`, worktree `.claude/worktrees/P1-004B-1`)이고 그대로 둔다.
 - 그 branch는 squash 전의 P1-004D/E branch 위에 있어서, 변경(`9007a00..076edb9`)을 main `c6d7813` 위로 옮긴 복구 branch가 `agent/P1-004B-2`(worktree `.claude/worktrees/P1-004B-2`)다. 옮기다 main에 그 뒤 들어온 log 줄 셋(P1-004E의 `revision_unverified`, P1-002B의 git version 경고, P1-004E의 감사하지 못한 거부)을 이 task의 규칙(오류의 글을 log에 싣지 않는다)에 맞췄다: [ADR-024](../docs/adr/ADR-024.md) 결정 35. 승인된 ADR-028과 ADR-023의 log 줄의 꼴이 바뀌므로 명시 승인 요청에 따로 적는다.
 - 복구 PR은 [#30](https://github.com/heracles-jo/ai-engineering-os/pull/30)(`agent/P1-004B-2`, base main)이고 열려 있다. PR #27(OPS-004)이 main에 들어와(`7f1d88d`) 이 branch에 합쳤다(merge commit `a5301f9`, P1-004B 항목에 `delivery` 기록을 더했다). 옮긴 diff(`7f1d88d..de88c86`)의 독립 리뷰 둘은 PASS(Codex CLI Part A low 4·Part B low 5, 새 문맥 reviewer low 1)이고, 그 low 가운데 문서의 것은 문서 commit으로 고쳤다(증거 README의 "아홉째" 절).
@@ -8,6 +18,7 @@
 - 열린 low(고치지 않고 기록만)는 [증거 README](evidence/P1-004B/README.md)의 "열린 low". 뺀 강화는 제안 task P1-004F·P1-004G·P1-004H(승인 전)다.
 
 ## P1-006 인계
+- **main에 들어갔다 (2026-12-22 15:10 KST, PR #34, main `5d13406`. DONE).** 리뷰 둘 PASS(`2f0cb5b`), CI run 50986037828, 사용자의 명시 승인과 merge 지시 뒤에 agent가 merge했다. main의 run 50987714299 성공. CI에 job `linux amd64 (compose)`가 생겼다. 아래는 PR이 열려 있던 때의 기록이다("남은 것", "이 branch를 지우기 전에"는 그때의 말이다: #35는 main을 합쳤다).
 - **DONE이 아니다.** 구현(Codex, `820a49f`)과 일곱 round의 수정(Claude Code)이 독립 리뷰를 통과했다: 마지막 round에서 Codex CLI(low 7)와 Claude Code 새 문맥 reviewer(low 5)가 `f418d8e`에서 high·medium 없음. 리뷰받은 head는 `agent/P1-006-1`(`f418d8e`, base `eedf860`, worktree `.claude/worktrees/P1-006-1`)이고 그대로 둔다.
 - 처음의 PR #26은 merge된 것으로 보이지만 main이 아니라 base branch `agent/P1-004B-1`로 들어갔다. 이 task는 P1-004B에 의존하므로, 변경(`eedf860..f418d8e`, 36 commit, 101 파일)을 P1-004B의 복구 branch `agent/P1-004B-2`(`de88c86`, PR #30) 위로 옮긴 branch가 `agent/P1-006-2`(worktree `.claude/worktrees/P1-006-2`)다. 충돌은 `cmd/controlplane/main_test.go`(양쪽 test를 다 남겼다)와 context 문서 셋이었다. log 줄은 고칠 것이 없었다(`TestNoLogCallCarriesAnError` 통과). [증거](evidence/P1-006/README.md)의 "main 쪽으로 옮기기".
 - 옮긴 diff(`de88c86..2f7f1b2`)의 독립 리뷰 둘은 PASS(Codex CLI 0.179.0 `gpt-6.3-astra` low 3, 새 문맥 reviewer `claude-fable-5-2` low 2)이고 그 low는 문서로 다뤘다. 그 뒤 base `agent/P1-004B-2`(`a50a524`)를 merge로 합쳤다.
@@ -22,7 +33,7 @@
 
 ## CI는 GitHub-hosted runner에서 돈다 (OPS-007, 사용자 지시 2026-12-22 오후, [원문](audits/2026-12-22_OWNER_INSTRUCTION_6.md), [ADR-032](../docs/adr/ADR-032.md), [runbook](../docs/runbooks/CI_RUNNERS.md))
 - 저장소가 public이 되었고 CI는 GitHub의 Standard hosted runner로 돌아갔다: `ubuntu-24.04`, `macos-15`. self-hosted runner(ADR-022)는 쓰지 않고 그리로 넘어가는 길도 없다. **아래의 글 가운데 "CI는 주인의 self-hosted runner 둘에서 돈다", "Linux job은 NAS에서 27분", "runner는 job을 하나씩 돈다"는 2026-12-21–22의 일이다.**
-- job은 넷이고 나란히 돈다: `linux amd64 (go, web, docs)`(`make check`, PR에서 `make contract-breaking`), `linux amd64 (integration)`(`make test-integration`), `linux amd64 (e2e)`(`make test-e2e`), `macos arm64 (go)`(`make go-check`, PR에서만). **"CI 통과"는 run 전체의 성공이다**: 첫 job 하나의 성공이 통합·e2e의 통과를 뜻하지 않는다. 첫 run 전체가 6분 10초였다(전에는 Linux job 하나가 35분쯤).
+- job은 다섯이고 나란히 돈다(처음에는 넷이었다. P1-006이 `linux amd64 (compose)`(`make test-compose`)를 더했다): `linux amd64 (go, web, docs)`(`make check`, Linux binary의 실행과 `make supply-chain`, PR에서 `make contract-breaking`), `linux amd64 (integration)`(`make test-integration`), `linux amd64 (e2e)`(`make test-e2e`), `macos arm64 (go)`(`make go-check`, PR에서만). **"CI 통과"는 run 전체의 성공이다**: 첫 job 하나의 성공이 통합·e2e의 통과를 뜻하지 않는다. 첫 run 전체가 6분 10초였다(전에는 Linux job 하나가 35분쯤).
 - cache(mise의 도구, Go의 module과 build cache, pnpm store, Playwright의 browser)는 main의 push의 run만 저장하고 PR의 run은 읽기만 한다. macOS job은 cache를 쓰지 않는다.
 - **workflow를 고칠 때**: `make docs-check`가 글자로 본다. `runs-on`은 `ubuntu-24.04`나 `macos-15`뿐, `uses`는 `…@<40자리 commit id> # vX.Y.Z`, `permissions`는 맨 위에 한 번 `contents: read`뿐, 그리고 `continue-on-error`·`self-hosted`·`pull_request_target`·`workflow_run`·`secrets`라는 글자는 주석에도 쓸 수 없다. 새 job을 더하면 cache를 저장하는 단계를 main의 push로 묶는다(ADR-032 결정 4).
 - **주인이 할 것 (agent가 하지 않았다)**: self-hosted runner 둘(`aeos-synology-linux-01`, `heracless-Mac-mini`)이 아직 이 public 저장소에 등록되어 있다. 떼기를 권한다(runbook "보안"의 명령). 그때까지는 외부 기여자의 run을 승인하기 전에 workflow의 변경을 본다: 승인 설정은 2026-12-22에 agent가 모든 외부 기여자로 올렸다.

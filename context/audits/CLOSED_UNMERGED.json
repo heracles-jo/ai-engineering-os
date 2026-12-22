@@ -3,5 +3,10 @@
     "head": "ac5f9d1d914684956fb1c8f5170e1d5e2cd0b6fe",
     "replaced_by": 20,
     "note": "base branch agent/OPS-001-1이 지워져 merge 없이 닫혔다(2026-12-20). 같은 변경을 main 위에 다시 올린 것이 #20이다: git diff 4b91749 ac5f9d1 과 git diff da0e3fc e63b112 의 git patch-id --stable 이 같고(ef50f9075530), ac5f9d1과 e63b112의 tree가 같다. context/audits/2026-12-21_PR_AUDIT.md"
+  },
+  "25": {
+    "head": "d5665317cf977d002317e4900e764d7317646d91",
+    "replaced_by": 30,
+    "note": "base branch agent/P1-004E-1이 지워져 merge 없이 닫혔다(2026-12-21, context/audits/2026-12-21_RECOVERY.md). 같은 task(P1-004B)를 main 위로 옮겨 다시 올린 것이 #30이고 2026-12-22 main 5e8a496으로 들어갔다. 닫힌 head와 #30의 head는 tree가 같지 않다: 옮긴 뒤 리뷰의 수정과 main의 merge가 더 있다. 옮긴 방법과 비교는 context/evidence/P1-004B/README.md의 \"main 위로 옮기기\""
   }
 }
