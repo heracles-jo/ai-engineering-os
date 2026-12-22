@@ -313,8 +313,13 @@ func configAuthentication(t *testing.T, wss bool) {
 }
 
 func TestListConfig(t *testing.T) {
+	bothTransports(t, listConfig)
+}
+
+func listConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	res, err := c.ListConfig(ctx, &workerv1.ListConfigRequest{Scope: testScope})
@@ -389,8 +394,13 @@ func fetchConfig(t *testing.T, wss bool) {
 }
 
 func TestReportConfig(t *testing.T) {
+	bothTransports(t, reportConfig)
+}
+
+func reportConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	_, err := c.ReportConfig(ctx, &workerv1.ReportConfigRequest{
@@ -605,8 +615,13 @@ func TestOnePublicationAtATime(t *testing.T) {
 // The history of a scope, as the store lists it for the Worker's owner: a
 // page of the newest, what each restores, and where the rest begins.
 func TestListConfigRevisions(t *testing.T) {
+	bothTransports(t, listConfigRevisions)
+}
+
+func listConfigRevisions(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 123e6, time.FixedZone("KST", 9*3600))
@@ -677,8 +692,13 @@ func TestListConfigRevisions(t *testing.T) {
 // A rollback is a number: the store is asked, as the Worker of the
 // certificate, for the scope and on the revision the request named.
 func TestRollbackConfig(t *testing.T) {
+	bothTransports(t, rollbackConfig)
+}
+
+func rollbackConfig(t *testing.T, wss bool) {
 	store := &fakeConfigStore{}
 	h := startConfig(t, nil, time.Nanosecond, store)
+	h.wss = wss
 	cert := h.ca.client(t)
 	c, ctx := h.configClient(&cert)
 	rev := configrepo.Revision{

@@ -218,8 +218,13 @@ func TestNoPinsFromAnOperatorCertificate(t *testing.T) {
 // certificate retires the old one too. It is sent no updates and no pins,
 // and what it acks or asks for is not taken to the registry.
 func TestNoUpdatesWithoutResume(t *testing.T) {
+	bothTransports(t, noUpdatesWithoutResume)
+}
+
+func noUpdatesWithoutResume(t *testing.T, wss bool) {
 	reg := &updatingRegistry{updates: []enrollment.Update{{Seq: 1, Certificate: []byte{0x30}}}, retired: true}
 	h := startUpdating(t, reg, testPin, testNext)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
@@ -235,6 +240,7 @@ func TestNoUpdatesWithoutResume(t *testing.T) {
 	}
 	// And a registry that keeps none sends none, to a Worker that would.
 	h = start(t, nil)
+	h.wss = wss
 	s = h.worker()
 	send(t, s, resumingHello(0))
 	wantAck(t, s, 1, 1)
@@ -245,6 +251,10 @@ func TestNoUpdatesWithoutResume(t *testing.T) {
 // A stream whose activation fails is not acknowledged: the Worker does not
 // remove the key of the certificate it replaced.
 func TestActivationFailureEndsTheStream(t *testing.T) {
+	bothTransports(t, activationFailure)
+}
+
+func activationFailure(t *testing.T, wss bool) {
 	for _, c := range []struct {
 		err  error
 		code codes.Code
@@ -255,6 +265,7 @@ func TestActivationFailureEndsTheStream(t *testing.T) {
 	} {
 		reg := &updatingRegistry{activateErr: c.err}
 		h := startUpdating(t, reg, testPin, "")
+		h.wss = wss
 		s := h.worker()
 		send(t, s, hello(workerproto.Version))
 		// The end is the first thing the Worker reads: nothing, an ack
@@ -271,8 +282,13 @@ func TestActivationFailureEndsTheStream(t *testing.T) {
 // refusal that may pass, a request answered, a heartbeat that asked for
 // nothing.
 func TestTheAnswerSaysASpentKey(t *testing.T) {
+	bothTransports(t, answerSaysASpentKey)
+}
+
+func answerSaysASpentKey(t *testing.T, wss bool) {
 	reg := &updatingRegistry{}
 	h := startUpdating(t, reg, "", "")
+	h.wss = wss
 	s := h.worker()
 	send(t, s, resumingHello(0))
 	wantAck(t, s, 1, 1)
@@ -322,6 +338,10 @@ func TestTheAnswerSaysASpentKey(t *testing.T) {
 // What the registry says of an exchange is the status the stream ends
 // with.
 func TestExchangeErrors(t *testing.T) {
+	bothTransports(t, exchangeErrors)
+}
+
+func exchangeErrors(t *testing.T, wss bool) {
 	for _, c := range []struct {
 		err  error
 		code codes.Code
@@ -334,6 +354,7 @@ func TestExchangeErrors(t *testing.T) {
 	} {
 		reg := &updatingRegistry{err: c.err}
 		h := startUpdating(t, reg, "", "")
+		h.wss = wss
 		s := h.worker()
 		send(t, s, resumingHello(0))
 		wantAck(t, s, 1, 1)

@@ -377,7 +377,12 @@ func checkHello(t *testing.T, wss bool) {
 // heartbeat: each one is acknowledged, recorded, and the certificate is
 // judged again.
 func TestHeartbeatsAreAcknowledged(t *testing.T) {
+	bothTransports(t, heartbeatsAcknowledged)
+}
+
+func heartbeatsAcknowledged(t *testing.T, wss bool) {
 	h := start(t, nil)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
@@ -433,7 +438,12 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 // heartbeat 끊김 감지: a stream without heartbeats ends when the lease
 // does, and heartbeats keep it open past the lease.
 func TestLease(t *testing.T) {
+	bothTransports(t, leaseEnds)
+}
+
+func leaseEnds(t *testing.T, wss bool) {
 	h := start(t, nil)
+	h.wss = wss
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
