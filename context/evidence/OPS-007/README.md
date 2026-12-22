@@ -71,7 +71,7 @@ main `a444915`(#31의 merge)의 run 50982410803은 바로 뒤의 push(`7534096`)
 
 ## 기록 검사가 거부하는 것
 
-`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 64가지(통과해야 하는 것 둘은 통과, 예순둘은 그 검사의 말로 거부), 예상과 다른 것 0, exit 0. `10e912e`의 검사에는 32가지였다. 독립 리뷰 둘이 찾은, 그 검사를 지나가는 길마다 한 가지씩 더했다(1차 뒤 61가지, 2차 뒤 64가지: ADR-032 결정 6). 저장한 출력은 `d0d41e9`의 파일에서 돌린 것이다: 통과하는 두 줄에 찍히는 acceptance의 수(`NOT_RUN 18, PARTIAL 11, PASSED 1`)는 그때의 `docs/ACCEPTANCE_TESTS.yaml`의 것이고 main이 바뀌면 달라진다(거부하는 줄은 달라지지 않는다).
+`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 67가지(통과해야 하는 것 둘은 통과, 예순다섯은 그 검사의 말로 거부), 예상과 다른 것 0, exit 0. `10e912e`의 검사에는 32가지였다. 독립 리뷰 둘이 찾은, 그 검사를 지나가는 길마다 한 가지씩 더했다(1차 뒤 61가지, 2차 뒤 64가지, 3차 뒤 67가지: ADR-032 결정 6). 저장한 출력은 3차의 검사 commit의 파일에서 돌린 것이다(script는 `git archive HEAD`의 사본을 쓴다). 그 commit 전(`16611df`)에는 새 세 가지가 통과했다: [`workflow_check_mutations_before_r3.txt`](workflow_check_mutations_before_r3.txt)(67가지 가운데 예상과 다른 것 3, exit 1). 통과하는 두 줄에 찍히는 acceptance의 수(`NOT_RUN 18, PARTIAL 11, PASSED 1`)는 그때의 `evals/CASES.json`의 것이고 main이 바뀌면 달라진다(거부하는 줄은 달라지지 않는다).
 
 ## local 검증
 

@@ -60,7 +60,9 @@ assert len({v['operationId'] for path in spec['paths'].values() for v in path.va
 # - the token gets one grant, to read the contents, written once for the whole
 #   workflow, and nothing may continue that block: the next line that is not
 #   empty is the next key of the workflow, not a comment (an indented line
-#   after a comment at the left edge would still belong to the block).
+#   after a comment at the left edge would still belong to the block). Above
+#   jobs: no quoted value runs on to the next line: the lines of such a value
+#   would look like keys to this check and be text to YAML.
 # It does not see a job or a step that is switched off, a command whose
 # failure is swallowed, a step that was taken out, a key that is spelled with
 # an escape, or whether the commit id is the release the comment names.
@@ -85,6 +87,8 @@ for f in workflows:
  for line in text.split('\n'):
   assert line[:1] in ('',' ','#') or re.match(r'[a-z]+:',line) and line.split(':')[0] in TOP, f'{f.name}: a line at the left edge that is not one of the keys {", ".join(TOP)}: {line[:40]}'
  assert text.count('\njobs:\n')==1 and not re.search(r'^[^ #\n]',text.split('\njobs:\n')[1],re.M), f'{f.name}: jobs: must be written once, on its own line, as the last key'
+ for line in text.split('\njobs:\n')[0].split('\n'):
+  assert line.lstrip()[:1]=='#' or line.count('"')%2==0 and line.count("'")%2==0 and '\\' not in line, f'{f.name}: above jobs: a quoted value must end on its own line, without a backslash (a value that runs on could hold lines this check reads as keys): {line[:40]}'
  lines=text.split('\njobs:\n')[1].split('\n')
  jobs=[i for i,line in enumerate(lines) if re.match(r'  [^ #]',line)]
  assert jobs, f'{f.name}: no job'

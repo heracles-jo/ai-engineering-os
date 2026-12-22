@@ -53,7 +53,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 - preflight에서 멈췄다: image가 바뀌어 도구가 없거나 git이 낮아진 것이다. log의 version을 보고 workflow나 조건을 고친다(gate의 변경: 사용자 승인).
 - job이 시작되지 않는다: [GitHub의 상태](https://www.githubstatus.com/)를 본다. public 저장소의 Standard runner에는 요금이 없다. "spending limit" 알림이 나오면 저장소가 private으로 바뀌었거나 larger runner를 부른 것이다.
 - 한도에 닿았다: 성공이 아니다. 잰 시간(ADR-032 결정 5)과 견주어 test가 느려진 것인지 runner가 느린 것인지 본다.
-- 끝난 run을 다시 돌리기: 실패한 job만은 `gh run rerun <id> --failed`, 전부는 `gh run rerun <id>`. **다시 돌린 run은 처음의 commit과 그 commit의 workflow를 그대로 쓴다.** 2026-12-22 14:27 KST 전에 시작한 run(self-hosted runner의 것)은 다시 돌리지 않는다: 주인의 기계에서 돈다(아래 "보안"). 그런 commit은 main을 합친 새 commit을 올려 새 run을 받는다.
+- 끝난 run을 다시 돌리기: 실패한 job만은 `gh run rerun <id> --failed`, 전부는 `gh run rerun <id>`. **다시 돌린 run은 처음의 commit과 그 commit의 workflow를 그대로 쓴다.** workflow가 주인의 runner를 고르는 run은 다시 돌리지 않는다: 주인의 기계에서 돈다(아래 "보안"). 2026-12-22 14:27 KST에 main이 바뀌기 전에 만들어진 run이 그렇다(PR #36의 run만은 그 전에도 hosted였다). 가릴 때에는 시각이 아니라 그 run의 "Workflow file"의 `runs-on`을 본다. 그런 commit은 main을 합친 새 commit을 올려 새 run을 받는다.
 
 ## 보안: public 저장소
 
