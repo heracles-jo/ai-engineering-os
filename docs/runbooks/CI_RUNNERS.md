@@ -34,7 +34,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 
 ## cache
 
-읽는 것은 Linux job 셋, **main의 workflow대로면 저장하는 것은 main의 push의 run뿐이다**(ADR-032 결정 4). workflow를 바꾼 pull request는 cache를 저장할 수 있지만 GitHub가 그것을 그 pull request의 범위에 가둔다: main과 다른 pull request는 읽지 못한다. macOS job은 cache를 쓰지 않는다. mise의 도구는 action이 받은 직후에 저장한다(검사 전). 나머지 셋은 그 job의 검사가 통과한 뒤에 저장한다.
+읽는 것은 Linux job 넷(넷 모두 mise의 도구와 Go·pnpm의 cache를, `(e2e)`는 browser도), **main의 workflow대로면 저장하는 것은 main의 push의 run뿐이다**(ADR-032 결정 4). workflow를 바꾼 pull request는 cache를 저장할 수 있지만 GitHub가 그것을 그 pull request의 범위에 가둔다: main과 다른 pull request는 읽지 못한다. macOS job은 cache를 쓰지 않는다. mise의 도구는 action이 받은 직후에 저장한다(검사 전). 나머지 셋은 그 job의 검사가 통과한 뒤에 저장한다.
 
 | cache | key의 앞머리 | 저장하는 job |
 |---|---|---|
@@ -61,12 +61,15 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 - **fork의 pull request는 workflow도 바꿔 온다.** 외부 기여자의 run은 주인이 승인해야 돈다(2026-12-22에 모든 외부 기여자로 올렸다). 보기와 되돌리기:
   - `gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval`
   - `gh api -X PUT repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors` (전의 값)
-- **외부 pull request의 run을 승인하기 전에** 보는 것은 그 pull request가 고친 줄이 아니라 **그 run이 쓰게 될 workflow 전체**다. pull request가 workflow를 고치지 않았어도 그 branch가 2026-12-22 전의 main에서 갈라졌으면 workflow가 주인의 runner를 부른다.
-  1. 그 pull request의 head에 있는 workflow를 읽는다: `gh api "repos/<owner>/<repo>/contents/.github/workflows/ci.yml?ref=<head의 commit id>" --jq .content | base64 -d | grep -n "runs-on"`(head가 fork에 있으면 `<owner>/<repo>`는 fork의 것이다). `.github/workflows/`에 다른 파일이 없는지도 본다(같은 API로 directory를 읽는다).
-  2. `runs-on`이 모두 `ubuntu-24.04`나 `macos-15`인 때에만 승인한다. 그 밖의 것, 특히 목록이나 `self-hosted`가 있으면 승인하지 않는다.
-  3. 승인한 뒤에는 run이 어디서 돌았는지 본다(이 문서 맨 위의 명령: group이 `GitHub Actions`여야 한다).
-  4. 새 commit이 오면 다시 본다: 승인은 run마다다.
+- **외부 pull request의 run을 승인하기 전에** 보는 것은 그 pull request가 고친 줄도, head의 파일도 아니고 **승인을 기다리는 바로 그 run이 쓰게 될 workflow 전체**다. `pull_request`의 run은 head를 그때의 base(main)에 합친 commit(`refs/pull/<번호>/merge`)의 workflow를 쓴다(GitHub 문서 "Events that trigger workflows"). 그래서 head의 파일과 run이 쓰는 파일은 다를 수 있다: PR #32는 workflow를 고치지 않았는데 head `26385c8`의 workflow는 주인의 runner를 불렀고 main에 합친 것은 hosted runner를 불렀다. workflow를 고친 pull request는 합친 뒤에도 고친 것이 남는다. 이미 만들어진 run은 만들어질 때의 commit을 그대로 쓴다(다시 돌려도).
+  1. 기다리는 run을 찾는다: `gh run list --event pull_request --status action_required --json databaseId,headSha,headBranch,createdAt`.
+  2. **그 run의 workflow 파일을 읽는다**: `https://github.com/<owner>/<repo>/actions/runs/<run id>/workflow`(run의 화면의 "Workflow file"). 그 run이 실제로 쓰는 파일이다. job마다의 `runs-on`을 모두 읽는다.
+  3. 견주어 본다: 합친 commit의 파일(`gh api "repos/<owner>/<repo>/contents/.github/workflows/ci.yml?ref=refs/pull/<번호>/merge" --jq .content | base64 -d | grep -n "runs-on"`)과, `.github/workflows/`에 다른 파일이 없는지(같은 API로 directory를 읽는다). 이 ref는 base가 움직이면 바뀌므로 2를 대신하지 못한다: 둘이 다르면 2가 그 run의 것이다.
+  4. 2에서 `runs-on`이 모두 `ubuntu-24.04`나 `macos-15`인 때에만 승인한다. 그 밖의 것(목록, `self-hosted`, 식, 다른 label)이 하나라도 있으면 승인하지 않는다. **2의 파일을 읽지 못했거나 그 run이 어느 runner에서 돌지 확정하지 못해도 승인하지 않는다**: 기여자에게 지금의 main을 합친 새 commit을 올려 달라고 하고 새 run을 본다.
+  5. 승인한 뒤에는 run이 어디서 돌았는지 본다(이 문서 맨 위의 명령: group이 `GitHub Actions`여야 한다).
+  6. 새 commit이 오면 다시 본다: 승인은 run마다다.
 - **self-hosted runner 둘이 아직 등록되어 있다**(2026-12-22). 등록이 남아 있으면 주인의 runner를 부르는 workflow의 run이 승인될 때 NAS(Docker socket: host의 root와 같다)와 Mac mini(주인의 계정)에서 돈다. 위의 확인은 사람의 눈에 기대는 것이다. **그 길을 닫는 것은 등록을 떼는 것뿐이다. 주인이 떼기를 권한다**(NAS와 Mac mini의 data와 설정은 지워지지 않는다):
+  - 주인의 결정: **아직 없다**(2026-12-22. agent가 보고에서 알렸고 답을 받지 않았다). 그때까지 지시 6의 6절 "외부 Fork PR이 Self-hosted Runner에서 실행되지 않도록 한다"는 **일부만** 채워졌다: 승인 없이는 돌지 않지만 승인되면 돈다.
   - 등록 보기: `gh api repos/<owner>/<repo>/actions/runners --jq '.runners[] | "\(.id) \(.name) \(.status)"'`
   - 등록 지우기: `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<id>` (runner의 process는 그 뒤 GitHub에 붙지 못한다. NAS의 container `aeos-linux-runner`와 Mac mini의 runner process를 멈추는 것은 그 기계에서 한다)
   - 다시 쓰려면 runner를 새로 등록해야 한다. public 저장소에서는 권하지 않는다(GitHub 문서).

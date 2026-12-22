@@ -55,11 +55,23 @@ run [50979407387](https://github.com/heracles-jo/ai-engineering-os/actions/runs/
 | [50982434289](https://github.com/heracles-jo/ai-engineering-os/actions/runs/50982434289) (PR #37) | `b638d01` | `(go, web, docs)` 1분 44초, `(integration)` 4분 5초, `(e2e)` 2분 29초, macOS 3분 24초. 전체 4분 5초 | 넷 다 되살렸다(log의 "Cache restored from key") |
 | [50982471511](https://github.com/heracles-jo/ai-engineering-os/actions/runs/50982471511) (main의 push) | `7534096` | `(go, web, docs)` 1분 33초, `(integration)` 4분 20초, `(e2e)` 2분 38초 | |
 
-main `a444915`(#31의 merge)의 run 50982410803은 바로 뒤의 push(`7534096`)에 밀려 취소되었다(`concurrency`). 그 commit만의 main run은 없다.
+main `a444915`(#31의 merge)의 run 50982410803은 바로 뒤의 push(`7534096`)에 밀려 취소되었다(`concurrency`): GitHub에 그 run은 `cancelled`로 남아 있고, 그 commit에서 끝까지 돈 main run은 없다. 그 내용을 담은 다음 commit `7534096`의 run 50982471511이 성공했다.
+
+그 뒤의 hosted run(job 다섯. `gh run view <id> --json jobs`의 시작과 끝):
+
+| run | commit | `(go, web, docs)` | `(integration)` | `(e2e)` | `(compose)` | `macos arm64 (go)` |
+|---|---|---|---|---|---|---|
+| 50986037828 (PR #34) | `2f0cb5b` | 1분 57초 | 5분 36초 | 2분 20초 | 1분 15초 | 3분 18초 |
+| 50987714299 (main, #34의 merge) | `5d13406` | 2분 13초 | 4분 17초 | 2분 24초 | 1분 6초 | — |
+| 50990026847 (PR #35) | `0d001d1` | 1분 59초 | 4분 29초 | 2분 39초 | 1분 17초 | 3분 29초 |
+| 50991113641 (main, #35의 merge) | `37df047` | 1분 39초 | 4분 27초 | 2분 35초 | 1분 8초 | — |
+| 50993627669 (PR #37, console을 짓는 통합 job) | `3d3f456` | 1분 36초 | 4분 41초 | 2분 37초 | 1분 9초 | 3분 36초 |
+
+통합 job은 PR #37에서 console을 짓고 나서 test를 돌린다: 4분 41초였다(한도 15분).
 
 ## 기록 검사가 거부하는 것
 
-`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 61가지(통과해야 하는 것 둘은 통과, 쉰아홉은 그 검사의 말로 거부), 예상과 다른 것 0, exit 0. `10e912e`의 검사에는 32가지였다. 독립 리뷰 둘이 찾은, 그 검사를 지나가는 길마다 한 가지씩 더했다(ADR-032 결정 6).
+`python3 context/evidence/OPS-007/workflow_check_mutations.py` → [`workflow_check_mutations.txt`](workflow_check_mutations.txt): 64가지(통과해야 하는 것 둘은 통과, 예순둘은 그 검사의 말로 거부), 예상과 다른 것 0, exit 0. `10e912e`의 검사에는 32가지였다. 독립 리뷰 둘이 찾은, 그 검사를 지나가는 길마다 한 가지씩 더했다(1차 뒤 61가지, 2차 뒤 64가지: ADR-032 결정 6). 저장한 출력은 `d0d41e9`의 파일에서 돌린 것이다: 통과하는 두 줄에 찍히는 acceptance의 수(`NOT_RUN 18, PARTIAL 11, PASSED 1`)는 그때의 `docs/ACCEPTANCE_TESTS.yaml`의 것이고 main이 바뀌면 달라진다(거부하는 줄은 달라지지 않는다).
 
 ## local 검증
 
@@ -68,4 +80,4 @@ PR에 적는다(마지막 commit에서 돌린 것).
 ## 하지 않은 것, 남은 위험
 
 - self-hosted runner의 등록을 지우지 않았다(주인의 일). 그때까지의 위험은 ADR-032 결정 7과 위협 모델 55번.
-- 전환 때 열려 있던 PR 넷: #31과 #32는 주인이 옛 commit(self-hosted의 CI 결과)에서 merge했고, 그 뒤 main의 run(50982471511, hosted)이 성공했다. #34(P1-006)와 #35(P1-004C)는 main을 합쳐 hosted runner에서 다시 돌린다(그 PR들에 적는다).
+- 전환 때 열려 있던 PR 넷: #31과 #32는 주인이 옛 commit(self-hosted의 CI 결과)에서 merge했고, 그 뒤 main의 run(50982471511, hosted)이 성공했다. #34(P1-006)와 #35(P1-004C)는 main을 합쳐 hosted runner에서 다시 돌렸고(run 50986037828, 50990026847: 성공) 명시 승인 뒤 agent가 merge했다(main `5d13406`, `37df047`. main의 run 50987714299, 50991113641: 성공).
