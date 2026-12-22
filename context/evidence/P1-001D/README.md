@@ -14,7 +14,7 @@ Claude Code, branch `agent/P1-001D-2`, worktree `.claude/worktrees/P1-001D-2`. �
 
 ## 결함마다의 처리 (4차 리뷰)
 
-"재현"은 고치기 전의 코드(`f63c00f`를 `git archive`로 푼 scratch 사본)에 새 test를 넣어 돌린 것이다. 옛 API에 맞춘 곳은 [before-change-5-adapted-tests.diff.txt](before-change-5-adapted-tests.diff.txt)(`-`가 이 branch, `+`가 사본: `dirlock.Dir` 대신 `filepath.Clean`, serve는 옛 `gatewayIdentity`와 `gatewayPins`, L13 test는 뺌)이고 출력은 [before-change-5-commands-worker.txt](before-change-5-commands-worker.txt)와 [before-change-5-dirlock-gateway.txt](before-change-5-dirlock-gateway.txt)다. 사본의 첫 dirlock 실행은 새 test가 옛 코드에서 끝없이 기다려 10분 시간 초과로 끝났고(그 test의 기다림에 5초 상한을 두고 다시 돌렸다: 둘째 파일), 그 줄은 첫 파일에서 뺐다. "변형"은 [mutations5.py](mutations5.py)가 고친 코드에서 그 조건만 되돌린 것이다(아래 "변형 검사 (5차)"). 틀렸다고 본 지적은 없다.
+"재현"은 고치기 전의 코드(`f63c00f`를 `git archive`로 푼 scratch 사본)에 새 test를 넣어 돌린 것이다. 옛 API에 맞춘 곳은 [before-change-5-adapted-tests.diff.txt](before-change-5-adapted-tests.diff.txt)(tab을 공백 넷으로 펼친 unified diff. `-`가 이 branch, `+`가 사본: `dirlock.Dir` 대신 `filepath.Clean`, serve는 옛 `gatewayIdentity`와 `gatewayPins`, L13 test는 뺌)이고 출력은 [before-change-5-commands-worker.txt](before-change-5-commands-worker.txt)와 [before-change-5-dirlock-gateway.txt](before-change-5-dirlock-gateway.txt)다. 사본의 첫 dirlock 실행은 새 test가 옛 코드에서 끝없이 기다려 10분 시간 초과로 끝났고(그 test의 기다림에 5초 상한을 두고 다시 돌렸다: 둘째 파일), 그 줄은 첫 파일에서 뺐다. "변형"은 [mutations5.py](mutations5.py)가 고친 코드에서 그 조건만 되돌린 것이다(아래 "변형 검사 (5차)"). 틀렸다고 본 지적은 없다.
 
 | 지적 | 내용 | 처리 | 근거·test·재현·변형 |
 |---|---|---|---|

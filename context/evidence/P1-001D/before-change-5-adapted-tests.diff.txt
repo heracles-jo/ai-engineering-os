@@ -1,39 +1,39 @@
 --- branch/cmd/controlplane/main_test.go
 +++ f63c00f-copy/cmd/controlplane/main_test.go
 @@ -665,28 +665,28 @@
- 	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
- 		t.Fatal(err)
- 	}
--	if id, pin, next, err := (serveOptions{caDir: dir}).gatewayIdentity(time.Now()); id != nil || pin != "" || next != "" || err != nil {
--		t.Fatalf("no gateway: %v %q %q %v", id, pin, next, err)
-+	o := serveOptions{caDir: dir}
-+	if pin, next, err := o.gatewayPins(nil, time.Now()); pin != "" || next != "" || err != nil {
-+		t.Fatalf("no gateway: %q %q %v", pin, next, err)
- 	}
--	o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
- 	id, err := gateway.InitIdentity(dir, time.Now())
- 	if err != nil {
- 		t.Fatal(err)
- 	}
--	if got, pin, next, err := o.gatewayIdentity(time.Now()); err != nil || got.Pin() != id.Pin() || pin != id.Pin() || next != "" {
-+	if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != "" || err != nil {
- 		t.Fatalf("nothing prepared: %q %q %v", pin, next, err)
- 	}
- 	prepared, err := gateway.PrepareIdentity(dir, time.Now())
- 	if err != nil {
- 		t.Fatal(err)
- 	}
--	if _, pin, next, err := o.gatewayIdentity(time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
-+	if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
- 		t.Fatalf("prepared: %q %q %v", pin, next, err)
- 	}
- 	if err := os.Chmod(filepath.Join(dir, gateway.NextIdentityFile), 0o644); err != nil {
- 		t.Fatal(err)
- 	}
--	if _, _, _, err := o.gatewayIdentity(time.Now()); err == nil {
-+	if _, _, err := o.gatewayPins(id, time.Now()); err == nil {
- 		t.Fatal("an exposed prepared file was told")
- 	}
+    if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
+        t.Fatal(err)
+    }
+-   if id, pin, next, err := (serveOptions{caDir: dir}).gatewayIdentity(time.Now()); id != nil || pin != "" || next != "" || err != nil {
+-       t.Fatalf("no gateway: %v %q %q %v", id, pin, next, err)
++   o := serveOptions{caDir: dir}
++   if pin, next, err := o.gatewayPins(nil, time.Now()); pin != "" || next != "" || err != nil {
++       t.Fatalf("no gateway: %q %q %v", pin, next, err)
+    }
+-   o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
+    id, err := gateway.InitIdentity(dir, time.Now())
+    if err != nil {
+        t.Fatal(err)
+    }
+-   if got, pin, next, err := o.gatewayIdentity(time.Now()); err != nil || got.Pin() != id.Pin() || pin != id.Pin() || next != "" {
++   if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != "" || err != nil {
+        t.Fatalf("nothing prepared: %q %q %v", pin, next, err)
+    }
+    prepared, err := gateway.PrepareIdentity(dir, time.Now())
+    if err != nil {
+        t.Fatal(err)
+    }
+-   if _, pin, next, err := o.gatewayIdentity(time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
++   if pin, next, err := o.gatewayPins(id, time.Now()); pin != id.Pin() || next != prepared.Pin() || err != nil {
+        t.Fatalf("prepared: %q %q %v", pin, next, err)
+    }
+    if err := os.Chmod(filepath.Join(dir, gateway.NextIdentityFile), 0o644); err != nil {
+        t.Fatal(err)
+    }
+-   if _, _, _, err := o.gatewayIdentity(time.Now()); err == nil {
++   if _, _, err := o.gatewayPins(id, time.Now()); err == nil {
+        t.Fatal("an exposed prepared file was told")
+    }
  }
 --- branch/cmd/controlplane/spelling_test.go
 +++ f63c00f-copy/cmd/controlplane/spelling_test.go
@@ -41,73 +41,73 @@
  package main
 
  import (
--	"context"
- 	"os"
- 	"path/filepath"
- 	"testing"
- 	"time"
+-   "context"
+    "os"
+    "path/filepath"
+    "testing"
+    "time"
 
--	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
--	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
- 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
+-   "github.com/heracles-jo/ai-engineering-os/internal/dirlock"
+-   "github.com/heracles-jo/ai-engineering-os/internal/enrollment"
+    "github.com/heracles-jo/ai-engineering-os/internal/gateway"
  )
 
 @@ -65,8 +62,12 @@
- 				t.Fatalf("c holds no prepared certificate: %v", err)
- 			}
- 			// serve decides the directory as its command does, and reads c.
--			o := serveOptions{caDir: dirlock.Dir(spelled), gatewayAddr: "127.0.0.1:0"}
--			if id, pin, nextPin, err := o.gatewayIdentity(time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
-+			o := serveOptions{caDir: spelled, gatewayAddr: "127.0.0.1:0"}
-+			id, err := o.gatewayIdentity(time.Now())
-+			if err != nil {
-+				t.Fatalf("serve by %q: %v", spelled, err)
-+			}
-+			if pin, nextPin, err := o.gatewayPins(id, time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
- 				t.Fatalf("serve by %q: %q %q %v", spelled, pin, nextPin, err)
- 			}
- 			if out, err := run(t, "gateway", "rotate", "--ca-dir", spelled); err != nil {
+                t.Fatalf("c holds no prepared certificate: %v", err)
+            }
+            // serve decides the directory as its command does, and reads c.
+-           o := serveOptions{caDir: dirlock.Dir(spelled), gatewayAddr: "127.0.0.1:0"}
+-           if id, pin, nextPin, err := o.gatewayIdentity(time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
++           o := serveOptions{caDir: spelled, gatewayAddr: "127.0.0.1:0"}
++           id, err := o.gatewayIdentity(time.Now())
++           if err != nil {
++               t.Fatalf("serve by %q: %v", spelled, err)
++           }
++           if pin, nextPin, err := o.gatewayPins(id, time.Now()); err != nil || id.Pin() != current.Pin() || pin != current.Pin() || nextPin != next.Pin() {
+                t.Fatalf("serve by %q: %q %q %v", spelled, pin, nextPin, err)
+            }
+            if out, err := run(t, "gateway", "rotate", "--ca-dir", spelled); err != nil {
 @@ -117,41 +118,3 @@
- 		t.Fatalf("c/new: %v", err)
- 	}
+        t.Fatalf("c/new: %v", err)
+    }
  }
 -
 -// B-M16 of the fourth review: serve reads its certificates under the lock
 -// prepare and rotate take, so it waits while one of them runs.
 -func TestServeWaitsForTheCertificateCommands(t *testing.T) {
--	dir := filepath.Join(t.TempDir(), "ca")
--	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
--		t.Fatal(err)
--	}
--	if _, err := gateway.InitIdentity(dir, time.Now()); err != nil {
--		t.Fatal(err)
--	}
--	unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
--	if err != nil {
--		t.Fatal(err)
--	}
--	read := make(chan error, 1)
--	go func() {
--		o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
--		_, _, _, err := o.gatewayIdentity(time.Now())
--		read <- err
--	}()
--	// A server that does not wait reads well within this.
--	select {
--	case err := <-read:
--		unlock()
--		t.Fatalf("serve read the certificates while the lock was held: %v", err)
--	case <-time.After(300 * time.Millisecond):
--	}
--	unlock()
--	select {
--	case err := <-read:
--		if err != nil {
--			t.Fatal(err)
--		}
--	case <-time.After(30 * time.Second):
--		t.Fatal("serve did not read once the lock was free")
--	}
+-   dir := filepath.Join(t.TempDir(), "ca")
+-   if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
+-       t.Fatal(err)
+-   }
+-   if _, err := gateway.InitIdentity(dir, time.Now()); err != nil {
+-       t.Fatal(err)
+-   }
+-   unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+-   if err != nil {
+-       t.Fatal(err)
+-   }
+-   read := make(chan error, 1)
+-   go func() {
+-       o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
+-       _, _, _, err := o.gatewayIdentity(time.Now())
+-       read <- err
+-   }()
+-   // A server that does not wait reads well within this.
+-   select {
+-   case err := <-read:
+-       unlock()
+-       t.Fatalf("serve read the certificates while the lock was held: %v", err)
+-   case <-time.After(300 * time.Millisecond):
+-   }
+-   unlock()
+-   select {
+-   case err := <-read:
+-       if err != nil {
+-           t.Fatal(err)
+-       }
+-   case <-time.After(30 * time.Second):
+-       t.Fatal("serve did not read once the lock was free")
+-   }
 -}
 --- branch/cmd/worker/spelling_test.go
 +++ f63c00f-copy/cmd/worker/spelling_test.go
@@ -115,78 +115,78 @@
  package main
 
  import (
--	"bytes"
- 	"crypto/ecdsa"
- 	"crypto/elliptic"
- 	"crypto/rand"
- 	"crypto/x509"
- 	"crypto/x509/pkix"
- 	"encoding/pem"
--	"errors"
- 	"math/big"
- 	"os"
- 	"path/filepath"
+-   "bytes"
+    "crypto/ecdsa"
+    "crypto/elliptic"
+    "crypto/rand"
+    "crypto/x509"
+    "crypto/x509/pkix"
+    "encoding/pem"
+-   "errors"
+    "math/big"
+    "os"
+    "path/filepath"
 @@ -16,7 +14,6 @@
- 	"testing"
- 	"time"
+    "testing"
+    "time"
 
--	"github.com/heracles-jo/ai-engineering-os/internal/worker"
+-   "github.com/heracles-jo/ai-engineering-os/internal/worker"
  )
 
  // spelledTree is a state directory d with an enrollment in it (no private
 @@ -167,14 +164,3 @@
- 	return err != nil && strings.Contains(err.Error(), "has not followed its owner's own scope")
+    return err != nil && strings.Contains(err.Error(), "has not followed its owner's own scope")
  }
 
 -// B-L13 of the fourth review: the keys a replacement could not remove are
 -// said even when what was enrolled cannot be read back.
 -func TestKeysLeftAreSaidWhateverFollows(t *testing.T) {
--	left := &worker.KeysLeftError{Storage: worker.StorageOS, KeyIDs: []string{strings.Repeat("ab", 16)}}
--	var out bytes.Buffer
--	err := enrolled(&out, filepath.Join(t.TempDir(), "none"), left)
--	var got *worker.KeysLeftError
--	if !errors.As(err, &got) || !errors.Is(err, worker.ErrNotEnrolled) {
--		t.Fatalf("%v", err)
--	}
+-   left := &worker.KeysLeftError{Storage: worker.StorageOS, KeyIDs: []string{strings.Repeat("ab", 16)}}
+-   var out bytes.Buffer
+-   err := enrolled(&out, filepath.Join(t.TempDir(), "none"), left)
+-   var got *worker.KeysLeftError
+-   if !errors.As(err, &got) || !errors.Is(err, worker.ErrNotEnrolled) {
+-       t.Fatalf("%v", err)
+-   }
 -}
 --- branch/internal/dirlock/dirlock_test.go
 +++ f63c00f-copy/internal/dirlock/dirlock_test.go
 @@ -73,7 +73,7 @@
- 		t.Skipf("no symbolic links here: %v", err)
- 	}
- 	spelled := filepath.Join(d, "alias") + string(filepath.Separator) + ".."
--	if got := Dir(spelled); got != d {
-+	if got := filepath.Clean(spelled); got != d {
- 		t.Fatalf("Dir(%q) = %q, want %q", spelled, got, d)
- 	}
- 	unlock, err := Lock(context.Background(), spelled, "x.lock")
+        t.Skipf("no symbolic links here: %v", err)
+    }
+    spelled := filepath.Join(d, "alias") + string(filepath.Separator) + ".."
+-   if got := Dir(spelled); got != d {
++   if got := filepath.Clean(spelled); got != d {
+        t.Fatalf("Dir(%q) = %q, want %q", spelled, got, d)
+    }
+    unlock, err := Lock(context.Background(), spelled, "x.lock")
 --- branch/internal/gateway/identity_test.go
 +++ f63c00f-copy/internal/gateway/identity_test.go
 @@ -1,19 +1,16 @@
  package gateway
 
  import (
--	"context"
- 	"crypto"
- 	"crypto/tls"
- 	"crypto/x509"
- 	"crypto/x509/pkix"
--	"errors"
- 	"os"
- 	"path/filepath"
- 	"strings"
- 	"testing"
- 	"time"
+-   "context"
+    "crypto"
+    "crypto/tls"
+    "crypto/x509"
+    "crypto/x509/pkix"
+-   "errors"
+    "os"
+    "path/filepath"
+    "strings"
+    "testing"
+    "time"
 
--	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
- 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+-   "github.com/heracles-jo/ai-engineering-os/internal/dirlock"
+    "github.com/heracles-jo/ai-engineering-os/internal/keyfile"
  )
 
 @@ -388,78 +385,5 @@
- 				t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
- 			}
- 		})
--	}
+                t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
+            }
+        })
+-   }
 -}
 -
 -// B-M16 of the fourth review: a server that starts reads the certificate
@@ -194,41 +194,41 @@
 -// reads waits for it: the server does not present the old certificate
 -// while telling Workers that none is prepared.
 -func TestAServerReadsTheCertificatesOfOneMoment(t *testing.T) {
--	dir := caDir(t)
--	old, err := InitIdentity(dir, testNow)
--	if err != nil {
--		t.Fatal(err)
--	}
--	prepared, err := PrepareIdentity(dir, testNow)
--	if err != nil {
--		t.Fatal(err)
--	}
--	rotated := make(chan error, 1)
--	identitiesRead = func() {
--		identitiesRead = func() {}
--		go func() { _, _, err := RotateIdentity(dir, testNow); rotated <- err }()
--		// A rotation that does not wait ends well within this.
--		select {
--		case err := <-rotated:
--			t.Errorf("the rotation did not wait for the server's reading: %v", err)
--			rotated <- err
--		case <-time.After(300 * time.Millisecond):
--		}
--	}
--	t.Cleanup(func() { identitiesRead = func() {} })
--	current, next, err := LoadIdentities(dir, testNow)
--	if err != nil {
--		t.Fatal(err)
--	}
--	if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
--		t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
- 	}
--	if err := <-rotated; err != nil {
--		t.Fatal(err)
--	}
--	if current, next, err := LoadIdentities(dir, testNow); err != nil || current.Pin() != prepared.Pin() || next != nil {
--		t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
--	}
+-   dir := caDir(t)
+-   old, err := InitIdentity(dir, testNow)
+-   if err != nil {
+-       t.Fatal(err)
+-   }
+-   prepared, err := PrepareIdentity(dir, testNow)
+-   if err != nil {
+-       t.Fatal(err)
+-   }
+-   rotated := make(chan error, 1)
+-   identitiesRead = func() {
+-       identitiesRead = func() {}
+-       go func() { _, _, err := RotateIdentity(dir, testNow); rotated <- err }()
+-       // A rotation that does not wait ends well within this.
+-       select {
+-       case err := <-rotated:
+-           t.Errorf("the rotation did not wait for the server's reading: %v", err)
+-           rotated <- err
+-       case <-time.After(300 * time.Millisecond):
+-       }
+-   }
+-   t.Cleanup(func() { identitiesRead = func() {} })
+-   current, next, err := LoadIdentities(dir, testNow)
+-   if err != nil {
+-       t.Fatal(err)
+-   }
+-   if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
+-       t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
+    }
+-   if err := <-rotated; err != nil {
+-       t.Fatal(err)
+-   }
+-   if current, next, err := LoadIdentities(dir, testNow); err != nil || current.Pin() != prepared.Pin() || next != nil {
+-       t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
+-   }
  }
 -
 -// Claude's L1 of the fourth review: prepare, rotate and a server that
@@ -236,30 +236,30 @@
 -// holds it for longer than they wait. A preparation that does not wait
 -// writes nothing.
 -func TestTheCertificateCommandsTakeTheLock(t *testing.T) {
--	dir := caDir(t)
--	if _, err := InitIdentity(dir, testNow); err != nil {
--		t.Fatal(err)
--	}
--	unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
--	if err != nil {
--		t.Fatal(err)
--	}
--	defer unlock()
--	wait := identityLockWait
--	identityLockWait = 50 * time.Millisecond
--	t.Cleanup(func() { identityLockWait = wait })
--	if _, err := PrepareIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
--		t.Errorf("prepare: %v", err)
--	}
--	if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !errors.Is(err, os.ErrNotExist) {
--		t.Errorf("prepare wrote without the lock: %v", err)
--	}
--	if _, _, err := RotateIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
--		t.Errorf("rotate: %v", err)
--	}
--	if _, _, err := LoadIdentities(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
--		t.Errorf("a server that starts: %v", err)
--	}
+-   dir := caDir(t)
+-   if _, err := InitIdentity(dir, testNow); err != nil {
+-       t.Fatal(err)
+-   }
+-   unlock, err := dirlock.Lock(context.Background(), dir, "gateway.lock")
+-   if err != nil {
+-       t.Fatal(err)
+-   }
+-   defer unlock()
+-   wait := identityLockWait
+-   identityLockWait = 50 * time.Millisecond
+-   t.Cleanup(func() { identityLockWait = wait })
+-   if _, err := PrepareIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+-       t.Errorf("prepare: %v", err)
+-   }
+-   if _, err := os.Stat(filepath.Join(dir, NextIdentityFile)); !errors.Is(err, os.ErrNotExist) {
+-       t.Errorf("prepare wrote without the lock: %v", err)
+-   }
+-   if _, _, err := RotateIdentity(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+-       t.Errorf("rotate: %v", err)
+-   }
+-   if _, _, err := LoadIdentities(dir, testNow); !errors.Is(err, ErrIdentityBusy) {
+-       t.Errorf("a server that starts: %v", err)
+-   }
 -}
 --- branch/internal/worker/stall_test.go
 +++ f63c00f-copy/internal/worker/stall_test.go
@@ -277,155 +277,155 @@
 +// fills the flow-control window of the stream, and the Worker's send
 +// blocks. Later streams are answered as usual.
  type deafGateway struct {
- 	workerv1.UnimplementedWorkerGatewayServer
- 	streams atomic.Int32
--	// sent are the numbers of the first stream's messages whose send
--	// returned without an error.
--	sent chan uint64
+    workerv1.UnimplementedWorkerGatewayServer
+    streams atomic.Int32
+-   // sent are the numbers of the first stream's messages whose send
+-   // returned without an error.
+-   sent chan uint64
  }
 
  func (g *deafGateway) Connect(stream serverStream) error {
 @@ -51,14 +45,17 @@
- 			}
- 		}
- 	}
--	for {
-+	// Acknowledgements keep coming until the stream ends: the gateway
-+	// is never silent, and only a Worker whose loop is held up in a send
-+	// that blocks stops taking them (the third review's L9). A Worker
-+	// that kept reading would see an answer every 2ms and stay.
-+	tick := time.NewTicker(2 * time.Millisecond)
-+	defer tick.Stop()
-+	for seq := uint64(2); ; seq++ {
- 		select {
- 		case <-stream.Context().Done():
- 			return nil
--		case seq := <-g.sent:
--			if seq <= helloSeq {
--				continue
--			}
-+		case <-tick.C:
- 			if err := stream.Send(ctlAck(seq)); err != nil {
- 				return nil
- 			}
+            }
+        }
+    }
+-   for {
++   // Acknowledgements keep coming until the stream ends: the gateway
++   // is never silent, and only a Worker whose loop is held up in a send
++   // that blocks stops taking them (the third review's L9). A Worker
++   // that kept reading would see an answer every 2ms and stay.
++   tick := time.NewTicker(2 * time.Millisecond)
++   defer tick.Stop()
++   for seq := uint64(2); ; seq++ {
+        select {
+        case <-stream.Context().Done():
+            return nil
+-       case seq := <-g.sent:
+-           if seq <= helloSeq {
+-               continue
+-           }
++       case <-tick.C:
+            if err := stream.Send(ctlAck(seq)); err != nil {
+                return nil
+            }
 @@ -82,35 +79,7 @@
- 	if err != nil {
- 		t.Fatal(err)
- 	}
--	g := &deafGateway{sent: make(chan uint64, 1<<16)}
--	// What the first stream's sends did: the longest one that returned
--	// an error, cut with its stream.
--	var first atomic.Bool
--	first.Store(true)
--	var longest atomic.Int64
--	sending = func(seq uint64) func(error) {
--		if !first.Load() {
--			return func(error) {}
--		}
--		if seq == helloSeq && g.streams.Load() > 0 {
--			// The Hello of a later stream.
--			first.Store(false)
--			return func(error) {}
--		}
--		began := time.Now()
--		return func(err error) {
--			if took := time.Since(began); err != nil && int64(took) > longest.Load() {
--				longest.Store(int64(took))
--			}
--			if err == nil {
--				select {
--				case g.sent <- seq:
--				default:
--				}
--			}
--		}
--	}
--	t.Cleanup(func() { sending = func(uint64) func(error) { return func(error) {} } })
-+	g := &deafGateway{}
- 	// The smallest windows gRPC has, so that a little fills them.
- 	srv := grpc.NewServer(grpc.Creds(credentials.NewTLS(id.TLSConfig(p.ca.pool()))),
- 		grpc.InitialWindowSize(64<<10), grpc.InitialConnWindowSize(64<<10))
+    if err != nil {
+        t.Fatal(err)
+    }
+-   g := &deafGateway{sent: make(chan uint64, 1<<16)}
+-   // What the first stream's sends did: the longest one that returned
+-   // an error, cut with its stream.
+-   var first atomic.Bool
+-   first.Store(true)
+-   var longest atomic.Int64
+-   sending = func(seq uint64) func(error) {
+-       if !first.Load() {
+-           return func(error) {}
+-       }
+-       if seq == helloSeq && g.streams.Load() > 0 {
+-           // The Hello of a later stream.
+-           first.Store(false)
+-           return func(error) {}
+-       }
+-       began := time.Now()
+-       return func(err error) {
+-           if took := time.Since(began); err != nil && int64(took) > longest.Load() {
+-               longest.Store(int64(took))
+-           }
+-           if err == nil {
+-               select {
+-               case g.sent <- seq:
+-               default:
+-               }
+-           }
+-       }
+-   }
+-   t.Cleanup(func() { sending = func(uint64) func(error) { return func(error) {} } })
++   g := &deafGateway{}
+    // The smallest windows gRPC has, so that a little fills them.
+    srv := grpc.NewServer(grpc.Creds(credentials.NewTLS(id.TLSConfig(p.ca.pool()))),
+        grpc.InitialWindowSize(64<<10), grpc.InitialConnWindowSize(64<<10))
 @@ -127,8 +96,10 @@
- 		t.Fatal(err)
- 	}
+        t.Fatal(err)
+    }
 
--	// Heartbeats every 50ms, each with a renewal request (each answered,
--	// so the next one asks again), fill the window in a few seconds.
-+	// Heartbeats every 50ms, each with a renewal request (the
-+	// acknowledgements that keep coming answer the one out), fill the
-+	// window in a few seconds. Long enough that a stream that is answered
-+	// does not fall silent on a busy host.
- 	const interval = 50 * time.Millisecond
- 	r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
- 	deadline := time.Now().Add(90 * time.Second)
+-   // Heartbeats every 50ms, each with a renewal request (each answered,
+-   // so the next one asks again), fill the window in a few seconds.
++   // Heartbeats every 50ms, each with a renewal request (the
++   // acknowledgements that keep coming answer the one out), fill the
++   // window in a few seconds. Long enough that a stream that is answered
++   // does not fall silent on a busy host.
+    const interval = 50 * time.Millisecond
+    r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
+    deadline := time.Now().Add(90 * time.Second)
 @@ -138,17 +109,15 @@
- 		}
- 		time.Sleep(10 * time.Millisecond)
- 	}
-+	// On a stream whose gateway reads and answers, the Worker stays: the
-+	// first ended because its loop was held in a send, not for a silence
-+	// that answers would have broken (the third review's L9).
-+	time.Sleep(25 * interval)
-+	if n := g.streams.Load(); n != 2 {
-+		t.Fatalf("%d streams: the Worker left a gateway that answers; its log:\n%s", n, r.logs)
-+	}
- 	r.stillRunning()
- 	r.stop()
--	// Seen, not inferred (the fourth review's B-L9): on the first stream,
--	// where every send that returned was answered at once, a send was
--	// held — from its heartbeat until the silence, two intervals after
--	// the last answer, cut the stream: about an interval — and returned
--	// only then, with the stream's end. A send that does not block
--	// returns at once; half an interval is far from both.
--	if took := time.Duration(longest.Load()); took < interval/2 {
--		t.Fatalf("no send of the first stream blocked until it was cut: the longest cut send took %v; its log:\n%s", took, r.logs)
--	}
- 	if !strings.Contains(r.logs.String(), "no answer to the last heartbeats") {
- 		t.Fatalf("the first stream did not end for silence; its log:\n%s", r.logs)
- 	}
+        }
+        time.Sleep(10 * time.Millisecond)
+    }
++   // On a stream whose gateway reads and answers, the Worker stays: the
++   // first ended because its loop was held in a send, not for a silence
++   // that answers would have broken (the third review's L9).
++   time.Sleep(25 * interval)
++   if n := g.streams.Load(); n != 2 {
++       t.Fatalf("%d streams: the Worker left a gateway that answers; its log:\n%s", n, r.logs)
++   }
+    r.stillRunning()
+    r.stop()
+-   // Seen, not inferred (the fourth review's B-L9): on the first stream,
+-   // where every send that returned was answered at once, a send was
+-   // held — from its heartbeat until the silence, two intervals after
+-   // the last answer, cut the stream: about an interval — and returned
+-   // only then, with the stream's end. A send that does not block
+-   // returns at once; half an interval is far from both.
+-   if took := time.Duration(longest.Load()); took < interval/2 {
+-       t.Fatalf("no send of the first stream blocked until it was cut: the longest cut send took %v; its log:\n%s", took, r.logs)
+-   }
+    if !strings.Contains(r.logs.String(), "no answer to the last heartbeats") {
+        t.Fatalf("the first stream did not end for silence; its log:\n%s", r.logs)
+    }
 --- /dev/null
 +++ f63c00f-copy/cmd/controlplane/onemoment_test.go
 @@ -0,0 +1,43 @@
 +package main
 +
 +import (
-+	"path/filepath"
-+	"testing"
-+	"time"
++   "path/filepath"
++   "testing"
++   "time"
 +
-+	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
-+	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
++   "github.com/heracles-jo/ai-engineering-os/internal/enrollment"
++   "github.com/heracles-jo/ai-engineering-os/internal/gateway"
 +)
 +
 +// B-M16 on f63c00f: serve reads the certificate in use and the prepared one
 +// in two steps with nothing held between them. A rotation that ends
 +// between them leaves the old certificate told with nothing prepared.
 +func TestBeforeAServerReadsTheCertificatesOfOneMoment(t *testing.T) {
-+	dir := filepath.Join(t.TempDir(), "ca")
-+	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
-+		t.Fatal(err)
-+	}
-+	old, err := gateway.InitIdentity(dir, time.Now())
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	prepared, err := gateway.PrepareIdentity(dir, time.Now())
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
-+	id, err := o.gatewayIdentity(time.Now())
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	if _, _, err := gateway.RotateIdentity(dir, time.Now()); err != nil {
-+		t.Fatal(err)
-+	}
-+	pin, next, err := o.gatewayPins(id, time.Now())
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	if pin != old.Pin() || next != prepared.Pin() {
-+		t.Fatalf("told (current is the old one %v, next is the prepared one %v, next %q): a pair that never was", pin == old.Pin(), next == prepared.Pin(), next)
-+	}
++   dir := filepath.Join(t.TempDir(), "ca")
++   if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
++       t.Fatal(err)
++   }
++   old, err := gateway.InitIdentity(dir, time.Now())
++   if err != nil {
++       t.Fatal(err)
++   }
++   prepared, err := gateway.PrepareIdentity(dir, time.Now())
++   if err != nil {
++       t.Fatal(err)
++   }
++   o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
++   id, err := o.gatewayIdentity(time.Now())
++   if err != nil {
++       t.Fatal(err)
++   }
++   if _, _, err := gateway.RotateIdentity(dir, time.Now()); err != nil {
++       t.Fatal(err)
++   }
++   pin, next, err := o.gatewayPins(id, time.Now())
++   if err != nil {
++       t.Fatal(err)
++   }
++   if pin != old.Pin() || next != prepared.Pin() {
++       t.Fatalf("told (current is the old one %v, next is the prepared one %v, next %q): a pair that never was", pin == old.Pin(), next == prepared.Pin(), next)
++   }
 +}
