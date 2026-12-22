@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -121,6 +120,22 @@ type Source interface {
 	Publish(ctx context.Context, scopeID, expectedParentID string, bundle []byte) (Published, error)
 }
 
+// Awaiter is what a Source may also be: one that can wait for the heads
+// to move (ADR-034). What it says is a hint and never a reason to trust
+// anything: the heads are asked with List and checked as before, and a
+// Source that is no Awaiter is asked at the interval.
+type Awaiter interface {
+	// Await returns changed as soon as the head of a scope the Worker
+	// follows is not the one in seen (scope id to revision id, "" for a
+	// scope without one), or not changed when the wait the Control Plane
+	// allows is over. ErrNoAwait says the Control Plane does not wait.
+	Await(ctx context.Context, seen map[string]string) (changed bool, err error)
+}
+
+// ErrNoAwait is returned by an Awaiter whose Control Plane does not serve
+// the wait. The Worker asks at its interval.
+var ErrNoAwait = errors.New("configsync: the Control Plane does not say when the configuration changes")
+
 // ErrUnavailable is returned by a Source when the Control Plane has no
 // configuration store. It is not a fault: there is nothing to follow.
 var ErrUnavailable = errors.New("configsync: the Control Plane has no configuration store")
@@ -180,6 +195,17 @@ type Syncer struct {
 	fault func(step, path string) error
 	// now is the clock. Tests set it.
 	now func() time.Time
+	// unconfirmed says the last look left changes of the directory for
+	// the look that confirms them (ADR-034, decision 2): Run looks again
+	// once the directory is quiet, not at the interval.
+	unconfirmed bool
+	// heads is, by scope, the head the last listing named ("" for none):
+	// what Run waits on with an Awaiter.
+	heads map[string]string
+	// timing is how Run paces its looks. Tests shorten it.
+	timing timing
+	// looked, when set, is told of every look Run makes. Tests set it.
+	looked func(error)
 }
 
 // statement is the SHA-256 of everything a judgement of a head rests on:
@@ -242,7 +268,7 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now}, nil
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, seen: map[string]string{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -267,47 +293,13 @@ func realDir(dir string) error {
 	return nil
 }
 
-// Run looks at the heads now and then every interval until ctx ends. A
-// look that fails is logged and the next one tries again.
-func (s *Syncer) Run(ctx context.Context) {
-	busy := false
-	for {
-		err := s.Once(ctx)
-		wait := s.o.Interval
-		if busy && !errors.Is(err, ErrBusy) {
-			busy = false
-			s.log.Info("the other Worker process is gone; configuration is followed again")
-		}
-		switch {
-		case ctx.Err() != nil:
-			return
-		case errors.Is(err, ErrBusy):
-			// Said once, not at every look for as long as it lasts.
-			if !busy {
-				busy = true
-				s.log.Warn("configuration is not followed while another process works with this state directory")
-			}
-		case errors.Is(err, ErrUnavailable):
-			// Nothing to follow. Ask again, but rarely.
-			s.log.Info("the Control Plane has no configuration store; configuration is not followed")
-			wait *= 20
-		case err != nil:
-			s.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))
-		}
-		// 80% to 120%, so that many Workers do not ask at once.
-		wait = time.Duration(float64(wait) * (0.8 + 0.4*rand.Float64()))
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-	}
-}
-
 // Once asks for the heads and brings every scope's directory to its head.
 // What goes wrong with one scope does not stop the others; the first such
 // error is returned.
 func (s *Syncer) Once(ctx context.Context) error {
+	// A look that fails leaves nothing to confirm soon: the interval
+	// tries again.
+	s.unconfirmed = false
 	// One process at a time: two that follow with the same record would
 	// each undo and overwrite what the other is doing.
 	unlock, err := lockDir(filepath.Join(s.o.StateDir, ledgerDir))
@@ -318,6 +310,14 @@ func (s *Syncer) Once(ctx context.Context) error {
 	listing, err := s.o.Source.List(ctx)
 	if err != nil {
 		return err
+	}
+	s.heads = map[string]string{}
+	for _, sc := range listing.Scopes {
+		if sc.Head != nil {
+			s.heads[sc.ID] = sc.Head.ID
+		} else {
+			s.heads[sc.ID] = ""
+		}
 	}
 	var first error
 	seen := map[string]bool{}
@@ -516,10 +516,19 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		quiet := statementOf("", lc.changes)
 		stable := s.seen[sc.ID] == quiet && !lc.moving
 		s.seen[sc.ID] = quiet
+		if (len(lc.changes) > 0 || lc.moving) && !stable {
+			// Seen for the first time, or still moving: the look that
+			// confirms them comes when the directory is quiet.
+			s.unconfirmed = true
+		}
 		said := statementOf(l.GitCommit, lc.changes)
 		if current && stable && len(lc.changes) > 0 {
 			became, err := s.publish(ctx, dir, t, r, &l, lc, said, keys)
 			switch {
+			case err == nil && became.ID != "":
+				// The head is the revision the changes became: a wait on
+				// the heads waits on it.
+				s.heads[sc.ID] = became.ID
 			case err == nil:
 			case contextErr(ctx, err):
 				return err
@@ -534,6 +543,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				return err
 			}
 			s.seen[sc.ID] = statementOf("", lc.changes)
+			if (len(lc.changes) > 0 && s.seen[sc.ID] != quiet) || lc.moving {
+				// Changed again while these were sent. What was not sent
+				// for a failure or a refusal waits for the interval.
+				s.unconfirmed = true
+			}
 			changed = true
 		}
 		if changed {
