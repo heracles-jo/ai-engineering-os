@@ -117,6 +117,20 @@ Antigravity CLI의 분석은 "`configsync.openDesk`가 state directory를 받은
 
 거부의 문구는 경로를 담지 않고 절대 경로를 치라고 말한다(fail-safe). 받아들인 뒤의 `os` 오류에는 절대 경로가 들어간다(사용자 터미널에만, 2차 L1).
 
+#### P1-001D(PR #38)가 들어간 뒤의 Worker 명령 (P1-001D 9차 확인에서 더함)
+위의 표와 아래의 표는 `9bac5d1`의 세 입구(helper)를 그대로 부른 답이다. P1-001D는 Worker의 모든 명령이 directory 인자를 입구에서 한 번 `filepath.Clean`으로 정리하게 한다(`dirlock.Dir`, ADR-031 결정 8). 그것이 들어가면 **`aeos-worker`의 명령으로는** 가운데의 `x/..`가 helper에 닿기 전에 접혀, 아래 줄들의 답이 달라진다(P1-001D의 merge commit `bf9a822`에서 두 reviewer가 build한 binary와 probe로 본 것이다. 이 표를 적은 세션이 직접 돌린 것은 `../state`의 거절과 `alias/../state`(P와 L)의 L 읽기 둘이다). Control Plane의 `--config-dir`는 `dirlock.Dir`를 거치지 않아 위의 표 그대로다.
+
+| 철자 (작업 directory) | 무엇이 있나 | 위 표의 답 | P1-001D가 들어간 뒤 Worker 명령의 답 |
+|---|---|---|---|
+| `missing/../state` (base) | L | 기록 없음 | L을 읽는다(`state`로 정리된다) |
+| `alias/../state` (base) | P만 | 거부 | 기록 없음 |
+| `alias/../state` (base) | L만 | 기록 없음 | L을 읽는다 |
+| `alias/../state` (base) | P와 L | 거부 | L을 읽는다 |
+| `../link2/../state` (alias) | L만 / P와 L | 거부 | `../state`로 정리되어 그 줄들처럼: L만이면 기록 없음, 둘 다면 거부 |
+| `../link2/../state` (alias) | P만 | 기록 없음 | `could not be read as its text folds` 오류 |
+| `../state` (alias) | P만 | 위 표는 `errOtherReading`이라 적었으나 5차 뒤의 실제 답은 `could not be read as its text folds: no such file or directory`다(P1-003D 5차 리뷰 L6) | 그 오류 그대로(`9bac5d1`과 같다) |
+| `file/../state`, `loop/../state` | 접은 `state`는 있다 | 첫 `Stat`의 오류 | 정리된 `state`를 읽는다 |
+
 #### "없음"이 아닌 실패, 지워진 작업 directory, 너무 긴 경로 (5차, 4차 리뷰 L6)
 configsync의 helper와 `ReadStatus`로 이 PC(macOS, APFS)에서 돌려 본 것이다([r5_probe_configsync.txt](r5_probe_configsync.txt): 단언 없이 답만 적는 임시 probe test, 돌린 뒤 지웠다). `Open`은 code로 읽었다: 첫 `Stat`의 실패는 `keyfile.CheckDir`가 같은 root에 내는 문구이고, 그 뒤의 실패는 같은 꼴의 "could not be read …"다. main의 답은 code로 읽었고(`Join`한 상대 경로를 물리 작업 directory에서 읽는다) 지워진 작업 directory·긴 경로의 main 칸은 4차 Codex reviewer의 관찰이다.
 
