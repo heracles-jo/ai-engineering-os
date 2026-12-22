@@ -1111,7 +1111,8 @@ func TestRunReconnectsWhenHeartbeatsGoUnanswered(t *testing.T) {
 func TestRunBacksOff(t *testing.T) {
 	const min, max = 20 * time.Millisecond, 80 * time.Millisecond
 	p, script := startScripted(t, func(_ int, _ serverStream) error { return status.Error(codes.Unavailable, "down") })
-	// This script counts direct attempts only, with no WSS endpoint.
+	// gRPC only: the default auto, which alternates with WSS, is
+	// TestAutoBacksOffAcrossTransports.
 	r := start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
 	waitFor(t, "eight attempts", func() bool { return len(script.times()) >= 8 })
 	r.stop()
