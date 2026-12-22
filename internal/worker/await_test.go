@@ -58,12 +58,14 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 
 			// crosses makes one change on one PC and waits for it on the
 			// other. The time runs from the moment the save has returned
-			// to the moment the other PC holds the result, and its limit
-			// is the requirement itself (PRD line 22: thirty seconds). It
-			// takes about five seconds here, so a slow machine does not
-			// fail this; a Worker that waits for its interval, an hour,
-			// does. After that both Workers must have reported the same
-			// revision, the one the change became.
+			// to the moment the other PC has finished applying it: the
+			// file is there and both Workers have reported the revision
+			// the change became (a file that is there is not yet a
+			// revision applied: the readback and the ledger come after
+			// it). Its limit is the requirement itself (PRD line 22:
+			// thirty seconds). It takes about five seconds here, so a slow
+			// machine does not fail this; a Worker that waits for its
+			// interval, an hour, does.
 			crosses := func(what string, save func() error, there func() bool) {
 				t.Helper()
 				before, _ := head()
@@ -71,9 +73,13 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 					t.Fatal(err)
 				}
 				saved := time.Now()
-				for !there() {
+				applied := func() bool {
+					now, _ := head()
+					return there() && now != before && bothApplied()
+				}
+				for !applied() {
 					if time.Since(saved) > 30*time.Second {
-						t.Fatalf("%s: not on the other PC thirty seconds after the save", what)
+						t.Fatalf("%s: not applied on the other PC thirty seconds after the save (the file there: %v)", what, there())
 					}
 					time.Sleep(5 * time.Millisecond)
 				}
@@ -82,10 +88,6 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 				if took > 30*time.Second {
 					t.Fatalf("%s: %s from the save to the other PC", what, took)
 				}
-				waitFor(t, what+": both Workers to report the revision it became", func() bool {
-					now, _ := head()
-					return now != before && bothApplied()
-				})
 			}
 			crosses("a changed file",
 				func() error {
