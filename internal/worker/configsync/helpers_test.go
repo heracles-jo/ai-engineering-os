@@ -267,7 +267,7 @@ func (e *env) newSyncer() *Syncer {
 	}
 	// These tests look by calling Once: two looks in a row confirm a
 	// change, as before ADR-034. Run sets its own quiet time.
-	s.confirmAge = 0
+	s.confirmAge, s.retryAfter = 0, 0
 	return s
 }
 
