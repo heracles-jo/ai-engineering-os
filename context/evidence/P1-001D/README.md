@@ -58,8 +58,8 @@ ADR-027로 본 자리: `990b6e9`(Codex가 쓴 WIP를 바꾸지 않고 옮긴 것
 | 같은 명령 | `3e5d3be` | 0 | [make-test-integration-2.txt](make-test-integration-2.txt) | PostgreSQL 18.7, 21 package ok, FAIL 없음(`internal/controlplane` 77.1초, `internal/enrollment` 29.6초, `internal/worker` 23.0초), 670초. container는 script가 지웠다(`aeos.owner=p1-001d-2` label 0개) |
 | 리뷰 재현 test 둘을 `a8f1091` 사본에서 `go test -run TestRV ./internal/worker/` | `a8f1091` | 1 | [before-change-2.txt](before-change-2.txt) | 둘 다 FAIL(바뀌기 전의 결함이 재현된다) |
 | `python3 context/evidence/P1-001D/mutations2.py unit` / `integ` | `9324aab`의 tree(사본) | 0 | mutations2-*.txt | 아래 |
-| `mise exec -- make docs-check` | `c33e80e` | 0 | [make-docs-check-2.txt](make-docs-check-2.txt) | validate_bundle PASS(30 policies, 30 trace rows, 30 acceptance cases; 20 NOT_RUN, 9 PARTIAL, 1 PASSED), test_pr_audit 60 tests OK (`pr-audit:` lines are the test cases' deliberate failure inputs) |
-| `git diff --check agent/P1-004B-2...HEAD` | `c33e80e` → this record's commit | 2 → 0 | — | At first the variant files tripped on a blank line at EOF (three files). Only the blank lines at the ends of the files were removed (content unchanged). The rerun was exit 0 on this record's commit |
+| `mise exec -- make docs-check` | `c33e80e` | 0 | [make-docs-check-2.txt](make-docs-check-2.txt) | validate_bundle PASS(30 policies, 30 trace rows, 30 acceptance cases; 20 NOT_RUN, 9 PARTIAL, 1 PASSED), test_pr_audit 60 tests OK(`pr-audit:` 줄은 test가 일부러 넣은 실패 입력의 출력) |
+| `git diff --check agent/P1-004B-2...HEAD` | `c33e80e` → `214c66c` | 2 → 0 | — | 처음에는 변형 출력 파일 셋의 끝 빈 줄에 걸렸다. 파일 끝의 빈 줄만 지웠다(내용은 그대로). 다시 돌린 결과는 `214c66c`에서 exit 0 |
 
 ## 변형 검사 (2차)
 
