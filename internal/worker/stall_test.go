@@ -17,12 +17,18 @@ import (
 )
 
 // deafGateway answers the Hello, then reads nothing more from its first
-// stream while it goes on sending acknowledgements. What the Worker sends
-// fills the flow-control window of the stream, and the Worker's send
-// blocks. Later streams are answered as usual.
+// stream. It answers, in order, every message the Worker's send of that
+// stream returned from (the test learns them from sending): it is never
+// silent for what was sent, and only a send that does not return leaves
+// the Worker without answers. What the Worker sends fills the
+// flow-control window of the stream, and a send blocks. Later streams are
+// read and answered as usual.
 type deafGateway struct {
 	workerv1.UnimplementedWorkerGatewayServer
 	streams atomic.Int32
+	// sent are the numbers of the first stream's messages whose send
+	// returned without an error.
+	sent chan uint64
 }
 
 func (g *deafGateway) Connect(stream serverStream) error {
@@ -45,17 +51,14 @@ func (g *deafGateway) Connect(stream serverStream) error {
 			}
 		}
 	}
-	// Acknowledgements keep coming until the stream ends: the gateway
-	// is never silent, and only a Worker whose loop is held up in a send
-	// that blocks stops taking them (the third review's L9). A Worker
-	// that kept reading would see an answer every 2ms and stay.
-	tick := time.NewTicker(2 * time.Millisecond)
-	defer tick.Stop()
-	for seq := uint64(2); ; seq++ {
+	for {
 		select {
 		case <-stream.Context().Done():
 			return nil
-		case <-tick.C:
+		case seq := <-g.sent:
+			if seq <= helloSeq {
+				continue
+			}
 			if err := stream.Send(ctlAck(seq)); err != nil {
 				return nil
 			}
@@ -79,7 +82,35 @@ func TestABlockedSendEndsTheStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &deafGateway{}
+	g := &deafGateway{sent: make(chan uint64, 1<<16)}
+	// What the first stream's sends did: the longest one that returned
+	// an error, cut with its stream.
+	var first atomic.Bool
+	first.Store(true)
+	var longest atomic.Int64
+	sending = func(seq uint64) func(error) {
+		if !first.Load() {
+			return func(error) {}
+		}
+		if seq == helloSeq && g.streams.Load() > 0 {
+			// The Hello of a later stream.
+			first.Store(false)
+			return func(error) {}
+		}
+		began := time.Now()
+		return func(err error) {
+			if took := time.Since(began); err != nil && int64(took) > longest.Load() {
+				longest.Store(int64(took))
+			}
+			if err == nil {
+				select {
+				case g.sent <- seq:
+				default:
+				}
+			}
+		}
+	}
+	t.Cleanup(func() { sending = func(uint64) func(error) { return func(error) {} } })
 	// The smallest windows gRPC has, so that a little fills them.
 	srv := grpc.NewServer(grpc.Creds(credentials.NewTLS(id.TLSConfig(p.ca.pool()))),
 		grpc.InitialWindowSize(64<<10), grpc.InitialConnWindowSize(64<<10))
@@ -96,10 +127,8 @@ func TestABlockedSendEndsTheStream(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Heartbeats every 50ms, each with a renewal request (the
-	// acknowledgements that keep coming answer the one out), fill the
-	// window in a few seconds. Long enough that a stream that is answered
-	// does not fall silent on a busy host.
+	// Heartbeats every 50ms, each with a renewal request (each answered,
+	// so the next one asks again), fill the window in a few seconds.
 	const interval = 50 * time.Millisecond
 	r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
 	deadline := time.Now().Add(90 * time.Second)
@@ -109,15 +138,17 @@ func TestABlockedSendEndsTheStream(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// On a stream whose gateway reads and answers, the Worker stays: the
-	// first ended because its loop was held in a send, not for a silence
-	// that answers would have broken (the third review's L9).
-	time.Sleep(25 * interval)
-	if n := g.streams.Load(); n != 2 {
-		t.Fatalf("%d streams: the Worker left a gateway that answers; its log:\n%s", n, r.logs)
-	}
 	r.stillRunning()
 	r.stop()
+	// Seen, not inferred (the fourth review's B-L9): on the first stream,
+	// where every send that returned was answered at once, a send was
+	// held — from its heartbeat until the silence, two intervals after
+	// the last answer, cut the stream: about an interval — and returned
+	// only then, with the stream's end. A send that does not block
+	// returns at once; half an interval is far from both.
+	if took := time.Duration(longest.Load()); took < interval/2 {
+		t.Fatalf("no send of the first stream blocked until it was cut: the longest cut send took %v; its log:\n%s", took, r.logs)
+	}
 	if !strings.Contains(r.logs.String(), "no answer to the last heartbeats") {
 		t.Fatalf("the first stream did not end for silence; its log:\n%s", r.logs)
 	}

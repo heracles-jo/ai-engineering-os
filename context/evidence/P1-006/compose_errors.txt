@@ -1,0 +1,87 @@
+$ probe_errors.sh  (what scripts/compose.py says when it cannot go on; the script is quoted at the end)
+# commit 6a1e0c0, 2026-12-21T04:43:58Z, Darwin arm64, Python 3.9.6
+## L1: dev-code in a checkout with no bin/compose/controlplane (stdout is a terminal)
+$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py code
+No Linux control plane binary in this checkout: run make compose-build (make dev-up does) before this command.
+exit status: 1
+bin/compose/controlplane after it: not there
+networks of that project: 0
+$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up
+No Linux control plane binary in this checkout: run make compose-build (make dev-up does) before this command.
+exit status: 1
+bin/compose/controlplane after it: not there
+networks of that project: 0
+
+## L5: a port that is not a number
+$ AEOS_WEB_PORT=abc AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py down
+Select two different ports between 1024 and 65535.
+exit status: 1
+
+## L5: an initialized deployment whose PostgreSQL volume is gone
+$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up
+The PostgreSQL volume of this deployment is not there. Nothing was created or started: see the recovery section of docs/runbooks/COMPOSE.md.
+exit status: 1
+networks of that project: 0
+containers of that project: 0
+
+## L5: openssl fails while the browser certificate is made
+$ PATH=<a failing openssl first> AEOS_DEV_DIR=<empty dev> python3 -I scripts/compose.py up
+openssl could not make the browser certificate:
+stub openssl: cannot write the key
+
+exit status: 1
+containers of that project: 0
+
+## L5: docker is not installed
+$ PATH=/usr/bin:/bin AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py down
+Stopped: No such file or directory: docker
+exit status: 1
+
+## the script
+#!/usr/bin/env bash
+# What scripts/compose.py says when it cannot go on (review L1, L5). Each case
+# runs a copy of the script in a scratch checkout that was never built, with a
+# scratch development directory. Nothing is started in Docker.
+set -u
+W=<worktree>
+S=<scratch>
+C="$S/copy"
+mkdir -p "$C/scripts" "$C/deploy/compose"
+cp "$W/scripts/compose.py" "$C/scripts/"; cp "$W/deploy/compose/compose.yaml" "$C/deploy/compose/"
+cd "$C" || exit 1
+umask 077
+new_dev() { mkdir "$S/$1"; printf 'aeos-%s' "$(openssl rand -hex 12)" > "$S/$1/project"; }
+networks() { echo "networks of that project: $(docker network ls --format '{{.Name}}' | grep -c "$(cat "$S/$1/project")")"; }
+
+echo "## L1: dev-code in a checkout with no bin/compose/controlplane (stdout is a terminal)"
+new_dev dev1; printf 'postgres://x:y@db:5432/aeos' > "$S/dev1/owner-url"
+echo '$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py code'
+AEOS_DEV_DIR="$S/dev1" python3 "$S/with_terminal.py" python3 -I scripts/compose.py code
+echo "bin/compose/controlplane after it: $(ls -d bin/compose/controlplane 2>/dev/null || echo 'not there')"; networks dev1
+echo '$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up'
+AEOS_DEV_DIR="$S/dev1" python3 -I scripts/compose.py up; echo "exit status: $?"
+echo "bin/compose/controlplane after it: $(ls -d bin/compose/controlplane 2>/dev/null || echo 'not there')"; networks dev1
+
+echo; echo "## L5: a port that is not a number"
+echo '$ AEOS_WEB_PORT=abc AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py down'
+AEOS_WEB_PORT=abc AEOS_DEV_DIR="$S/dev1" python3 -I scripts/compose.py down; echo "exit status: $?"
+
+echo; echo "## L5: an initialized deployment whose PostgreSQL volume is gone"
+new_dev dev2; mkdir -p "$S/dev2/config/keys" "$S/dev2/ca" "$S/dev2/browser"
+for f in initialized prepared owner-url app-url db-pass config/keys/signing.pem ca/ca.pem ca/gateway.pem browser/key.pem browser/cert.pem; do : > "$S/dev2/$f"; done
+mkdir -p bin/compose; : > bin/compose/controlplane   # stands in for the built binary: nothing runs it here
+echo '$ AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py up'
+AEOS_DEV_DIR="$S/dev2" python3 -I scripts/compose.py up; echo "exit status: $?"
+networks dev2; echo "containers of that project: $(docker ps -a --format '{{.Names}}' | grep -c "$(cat "$S/dev2/project")")"
+
+echo; echo "## L5: openssl fails while the browser certificate is made"
+mkdir -p "$S/stub" bin; printf '#!/bin/sh\necho "stub openssl: cannot write the key" >&2\nexit 1\n' > "$S/stub/openssl"; chmod 700 "$S/stub/openssl"
+cp "$W/bin/controlplane" bin/controlplane
+mkdir "$S/dev3"
+echo '$ PATH=<a failing openssl first> AEOS_DEV_DIR=<empty dev> python3 -I scripts/compose.py up'
+PATH="$S/stub:$PATH" AEOS_DEV_DIR="$S/dev3" python3 -I scripts/compose.py up; echo "exit status: $?"
+echo "containers of that project: $(docker ps -a --format '{{.Names}}' | grep -c "$(cat "$S/dev3/project")")"
+
+echo; echo "## L5: docker is not installed"
+echo '$ PATH=/usr/bin:/bin AEOS_DEV_DIR=<dev> python3 -I scripts/compose.py down'
+PATH=/usr/bin:/bin AEOS_DEV_DIR="$S/dev1" python3 -I scripts/compose.py down; echo "exit status: $?"

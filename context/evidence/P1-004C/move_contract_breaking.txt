@@ -1,0 +1,11 @@
+commit: a54a2cc5e81a0b52b60a64a2453aa9f94da184d5  git status --short lines: 0
+load: 67.79 68.67 68.05
+start: 2026-12-21T22:11:50Z
+$ mise exec -- make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
+exit: 0
+end: 2026-12-21T22:11:55Z
+load: 67.32 68.55 68.02
+git status --short lines after: 0

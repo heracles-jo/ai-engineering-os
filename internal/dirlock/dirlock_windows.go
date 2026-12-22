@@ -30,8 +30,10 @@ const (
 type lock struct{ f *os.File }
 
 func open(dir, file string) (*lock, error) {
-	if _, err := os.Stat(dir); err != nil {
+	if info, err := os.Stat(dir); err != nil {
 		return nil, fmt.Errorf("dirlock: open the directory: %w", err)
+	} else if !info.IsDir() {
+		return nil, fmt.Errorf("dirlock: %s is not a directory", dir)
 	}
 	f, err := os.OpenFile(filepath.Join(dir, file), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {

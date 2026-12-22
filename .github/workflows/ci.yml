@@ -20,138 +20,234 @@ defaults:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
-  # A self-hosted runner keeps what earlier jobs left, Go's test cache
-  # among it. A clean machine ran every test every time: so does this.
-  # The limit for one package's tests is Go's default of 10 minutes doubled:
-  # on the NAS the integration tests of internal/configrepo took 9m15s.
-  GOFLAGS: -count=1 -timeout=20m
-  # Go does not read the settings file (`go env -w`) of the account the
-  # runner runs as. Environment variables the runner's own process inherited
-  # still reach the job.
-  GOENV: "off"
+  # Every test runs every time. A job restores a Go build cache that another
+  # run saved: with -count=1 Go neither reads a test result from it nor puts
+  # one there.
+  GOFLAGS: -count=1
 
-# Both jobs run on the owner's self-hosted runners (ADR-022,
-# docs/runbooks/CI_RUNNERS.md). There is no other runner to fall back to: a
-# job whose runner is not online waits, and fails after a day. `make
-# docs-check` reads this file as text and fails when the line that names a
-# job's runner is not a one-line list that begins with self-hosted, or when a
-# step is told to continue after an error. That catches a slip, not every way
-# around it.
+# Every job runs on a standard GitHub-hosted runner (ADR-032,
+# docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
+# away after it. The repository is public: on the owner's own machines a job
+# would run the code of anybody's pull request there. `make docs-check` reads
+# this file as text and fails when a job names a runner other than the two
+# below, when a step is told to continue after an error, when an action is not
+# pinned to a commit, or when the token is given more than reading the
+# contents. That catches a slip, not every way around it.
+#
+# The three Linux jobs do not depend on each other and run side by side. What
+# one job downloads and compiles, another does again: nothing is handed from
+# job to job.
+#
+# Caches (ADR-032 decision 4). Every job only restores. A cache is saved by a
+# run of a push to main alone, by the one job named for it, after that job's
+# checks passed: a pull request, from a fork or not, never saves one. The
+# macOS job runs on pull requests only, so there is no run that could save a
+# cache for it: it uses none.
 jobs:
   linux:
     name: linux amd64 (go, web, docs)
-    runs-on: [self-hosted, linux, x64, aeos-linux]
-    # 15 on the GitHub-hosted runner, where the job took about 7 minutes. On
-    # the NAS it took 27 (ADR-022 decision 8).
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      # Where the job installs and caches is pointed at the runner's own
-      # directory, not at the home of the account the runner runs as. mise's
-      # own configuration directory too, and mise does not look above the
-      # workspace for a project configuration file (a global file that a
-      # variable names is still read). The names written here replace what
-      # the runner's process inherited under the same names. A variable of
-      # another name that it inherited (GOMODCACHE, say) is still used.
-      - name: keep tools and caches inside the runner's directory
-        run: |
-          base="${RUNNER_TOOL_CACHE:?}/aeos"
-          above="$(dirname "${GITHUB_WORKSPACE:?}")"
-          mkdir -p "$base"
-          {
-            echo "MISE_DATA_DIR=$base/mise"
-            echo "MISE_CACHE_DIR=$base/mise-cache"
-            echo "MISE_STATE_DIR=$base/mise-state"
-            echo "MISE_CONFIG_DIR=$base/mise-config"
-            echo "MISE_CEILING_PATHS=$above"
-            echo "GOPATH=$base/go"
-            echo "GOCACHE=$base/go-build"
-            echo "PLAYWRIGHT_BROWSERS_PATH=$base/playwright"
-            echo "AEOS_TEST_OWNER=ci-${RUNNER_NAME:?}"
-          } >> "$GITHUB_ENV"
-      # A hosted runner's machine went away with the job. Here a test
-      # database of a run that was cancelled or killed would stay: every
-      # container that carries this runner's label is removed, with the
-      # anonymous volumes it made (-v). The label is the runner's, not one
-      # job's: the runner runs one job at a time. It is spelled out here and
-      # not read from the step above, so that this cannot run with an empty
-      # one. If Docker does not answer, the step fails.
-      - name: remove the test containers that carry this runner's label, first
-        run: |
-          ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
-          if [ -n "$ids" ]; then docker rm -f -v $ids; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        id: checkout
         with:
           persist-credentials: false
           fetch-depth: 0 # contract-breaking compares against origin/main
+      # docker: make check renders the Compose file with the Compose plugin.
       - run: scripts/ci-preflight.sh docker
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
-          cache: false # the tools stay on the runner: nothing is stored at GitHub
+          cache_save: ${{ github.event_name == 'push' }}
+      - name: where Go and pnpm keep what they download and compile
+        id: dirs
+        run: |
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+            echo "pnpm=$(cd web && pnpm store path)"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: make check
-      - run: make test-integration
-      # The console in a real browser, against the real binaries (ADR-021).
-      - name: browser for the end-to-end test
-        run: cd web && pnpm exec playwright install --with-deps chromium
-      - run: make test-e2e
+      - name: Linux binaries and supply chain checks
+        run: |
+          bin/linux-amd64/controlplane version | grep '^aeos-controlplane '
+          bin/linux-amd64/worker version | grep '^aeos-worker '
+          make supply-chain
       - name: worker protocol and REST contract compatibility against main
         if: github.event_name == 'pull_request'
         run: make contract-breaking
-      - name: remove the test containers that carry this runner's label
-        if: always()
+      - name: save the Go modules and the Go build cache (push to main, new key)
+        if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+      - name: save the pnpm store (push to main, new key)
+        if: github.event_name == 'push' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
+
+  integration:
+    name: linux amd64 (integration)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh docker
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache_save: false # the job `linux` saves it
+      - name: where Go keeps what it downloads and compiles
+        id: dirs
         run: |
-          ids="$(docker ps -aq --filter "label=aeos.owner=ci-${RUNNER_NAME:?}")"
-          if [ -n "$ids" ]; then docker rm -f -v $ids; fi
-      # Back to the commit the checkout fetched, and nothing untracked. Only
-      # when this job's own checkout succeeded and the workspace is a
-      # repository itself: without its own .git, git would act on a repository
-      # above it. Otherwise nothing is done here, and the next job's checkout
-      # cleans the directory.
-      - name: leave the workspace as the checkout made it
-        if: always() && steps.checkout.outcome == 'success'
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - run: make test-integration
+
+  e2e:
+    # The console in a real browser, against the real binaries (ADR-021).
+    name: linux amd64 (e2e)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh docker
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache_save: false # the job `linux` saves it
+      - name: where Go, pnpm and Playwright keep what they download and compile
+        id: dirs
         run: |
-          if [ -d .git ]; then
-            git reset -q --hard "${GITHUB_SHA:?}"
-            git clean -ffdxq
-          fi
+          browsers="$HOME/.cache/ms-playwright"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+            echo "pnpm=$(cd web && pnpm store path)"
+            echo "browsers=$browsers"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the browser of Playwright
+        id: browser-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.browsers }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - run: make web-install
+      # With the browser restored this downloads nothing and installs the
+      # packages of the operating system that the browser needs.
+      - name: browser for the end-to-end test
+        run: cd web && pnpm exec playwright install --with-deps chromium
+      - run: make test-e2e
+      - name: save the browser of Playwright (push to main, new key)
+        if: github.event_name == 'push' && steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.browsers }}
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+
+  compose:
+    name: linux amd64 (compose)
+    runs-on: ubuntu-24.04
+    # The local deployment of ADR-025, started for real on a Linux host:
+    # control plane, console, database and two workers, then removed with
+    # its volumes. Until now it had run on a developer's macOS only.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh docker
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache_save: false # the job `linux` saves it
+      - name: where Go and pnpm keep what they download and compile
+        id: dirs
+        run: |
+          {
+            echo "gomod=$(go env GOMODCACHE)"
+            echo "gobuild=$(go env GOCACHE)"
+            echo "pnpm=$(cd web && pnpm store path)"
+          } >> "$GITHUB_OUTPUT"
+      - name: restore the Go modules and the Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gomod }}
+            ${{ steps.dirs.outputs.gobuild }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-
+      - name: restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.dirs.outputs.pnpm }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
+      - run: make test-compose
 
   macos:
-    # Runs on pull requests only and skips the web build, as it did on the
-    # GitHub-hosted runner (where macOS minutes cost about 10x Linux).
+    # Runs on pull requests only and skips the web build, as before.
     name: macos arm64 (go)
     if: github.event_name == 'pull_request'
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
-      - name: keep tools and caches inside the runner's directory
-        run: |
-          base="${RUNNER_TOOL_CACHE:?}/aeos"
-          above="$(dirname "${GITHUB_WORKSPACE:?}")"
-          mkdir -p "$base"
-          {
-            echo "MISE_DATA_DIR=$base/mise"
-            echo "MISE_CACHE_DIR=$base/mise-cache"
-            echo "MISE_STATE_DIR=$base/mise-state"
-            echo "MISE_CONFIG_DIR=$base/mise-config"
-            echo "MISE_CEILING_PATHS=$above"
-            echo "GOPATH=$base/go"
-            echo "GOCACHE=$base/go-build"
-          } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        id: checkout
         with:
           persist-credentials: false
       - run: scripts/ci-preflight.sh
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.12
-          cache: false # the tools stay on the runner: nothing is stored at GitHub
+          cache: false # no run of this job could save one
       - run: make go-check
-      - name: leave the workspace as the checkout made it
-        if: always() && steps.checkout.outcome == 'success'
-        run: |
-          if [ -d .git ]; then
-            git reset -q --hard "${GITHUB_SHA:?}"
-            git clean -ffdxq
-          fi

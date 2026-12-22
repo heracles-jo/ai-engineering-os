@@ -1,0 +1,92 @@
+# P1-004C 다섯째 리뷰의 재현 (작성자가 돌린 것)
+
+## 1. M13/B-M2: 51c6716의 parameterGrant가 ' by '가 든 role 이름을 다르게 나눈다
+$ go run . (the expression of internal/backup/backup.go at 51c6716 applied to the lines of 5th review M13; main.go below)
+package main
+
+import (
+	"fmt"
+	"regexp"
+)
+
+// The expression of internal/backup/backup.go at 51c6716.
+var parameterGrant = regexp.MustCompile(`^parameter (.+): (SET|ALTER SYSTEM) to (.+) by (.+) grantable=([tf])$`)
+
+func main() {
+	for _, line := range []string{
+		"parameter log_lock_waits: SET to a by z by team grantable=f",
+		"parameter log_lock_waits: SET to z by team by postgres grantable=t",
+	} {
+		m := parameterGrant.FindStringSubmatch(line)
+		fmt.Printf("%s\n  grantee=%q grantor=%q\n", line, m[3], m[4])
+	}
+}
+--- output
+parameter log_lock_waits: SET to a by z by team grantable=f
+  grantee="a by z" grantor="team"
+parameter log_lock_waits: SET to z by team by postgres grantable=t
+  grantee="z by team" grantor="postgres"
+exit 0
+
+## 2. B-M1/N3, M13/B-M2: 51c6716의 backup.go·inventory.go에 1e26a75의 test를 돌린다
+$ GOFLAGS=-overlay=old.json go test -count=1 ./internal/backup/   (backup.go and inventory.go of 51c6716, the tests of 1e26a75)
+--- FAIL: TestCreateRefuses (0.00s)
+    --- FAIL: TestCreateRefuses/a_remote_that_supplies_missing_objects (1.58s)
+        backup_test.go:581: want a refusal that says "remote.origin.promisor, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestCreateRefuses/a_partial_clone (1.60s)
+        backup_test.go:581: want a refusal that says "extensions.partialclone, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestCreateRefuses/no_signed_revision,_a_repository_that_leaves_objects_to_a_remote (1.64s)
+        backup_test.go:581: want a refusal that says "which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestCreateRefuses/a_repository_no_revision_names,_that_leaves_objects_to_a_remote (2.15s)
+        backup_test.go:581: want a refusal that says "remote.origin.promisor, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000009.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestCreateRefuses/a_configuration_that_includes_a_file_where_the_repository_is_restored (2.64s)
+        backup_test.go:581: want a refusal that says "includeif.gitdir:", got: <nil>
+    --- FAIL: TestCreateRefuses/a_filter_of_a_partial_clone (2.88s)
+        backup_test.go:581: want a refusal that says "remote.origin.partialclonefilter, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestCreateRefuses/a_configuration_that_includes_a_file_outside_the_set (3.30s)
+        backup_test.go:581: want a refusal that says "include.path, which no repository of a set may have", got: <nil>
+    --- FAIL: TestCreateRefuses/a_command_of_the_host (1.62s)
+        backup_test.go:581: want a refusal that says "core.fsmonitor, which no repository of a set may have", got: <nil>
+--- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet (0.00s)
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_remote_that_supplies_missing_objects (2.31s)
+        backup_test.go:614: want a refusal that says "remote.origin.promisor, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_partial_clone (2.45s)
+        backup_test.go:614: want a refusal that says "extensions.partialclone, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_filter_of_a_partial_clone (2.51s)
+        backup_test.go:614: want a refusal that says "remote.origin.partialclonefilter, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_outside_the_set (2.74s)
+        backup_test.go:614: want a refusal that says "include.path, which no repository of a set may have", got: <nil>
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_leaves_objects_to_a_remote (3.33s)
+        backup_test.go:614: want a refusal that says "remote.origin.promisor, which no repository of a set may have", got: backup: invalid or inconsistent snapshot: repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000009.git leaves objects to a remote: the repository is not whole
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_command_of_the_host (3.08s)
+        backup_test.go:614: want a refusal that says "core.fsmonitor, which no repository of a set may have", got: <nil>
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_where_the_repository_is_restored (2.55s)
+        backup_test.go:614: want a refusal that says "includeif.gitdir:", got: <nil>
+--- FAIL: TestRoleNamesThatNeedQuotes (1.40s)
+    --- FAIL: TestRoleNamesThatNeedQuotes/a_role (0.82s)
+        backup_test.go:884: want a refusal that says "roles: \"z by team\" superuser=f", got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+    --- FAIL: TestRoleNamesThatNeedQuotes/a_grant_to_a_role (0.57s)
+        backup_test.go:884: want a refusal that says "RECOVERY.md can make again", got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/backup	25.739s
+FAIL
+exit 1
+
+## 3. B-M3/L17: umask는 이미 있는 파일의 mode를 바꾸지 않는다 (macOS sh)
+$ sh -c 'umask 022; : > restore-errors.txt; chmod 644 restore-errors.txt; umask 077; echo report > restore-errors.txt; stat -f "%Lp %N" restore-errors.txt; rm restore-errors.txt; echo report > restore-errors.txt; stat -f "%Lp %N (new)" restore-errors.txt'
+644 restore-errors.txt
+600 restore-errors.txt (new)
+exit 0
+
+## 4. L19/N1/B-L4: 51c6716의 T-45에 shell이 backtick을 명령으로 돌려 남긴 문장
+$ git show 51c6716:docs/security/THREAT_MODEL.md | grep -c "This account is currently not available"
+1
+$ git show a81d717:docs/security/THREAT_MODEL.md | grep -c "This account is currently not available"
+0
+
+## 5. L21: make_check_r4.txt의 ok 줄, package, cache의 수
+$ grep -cE '^ok ' make_check_r4.txt; ... | awk '{print $2}' | sort -u | wc -l; (cached) ... sort -u | wc -l
+21
+20
+17
+github.com/heracles-jo/ai-engineering-os/api

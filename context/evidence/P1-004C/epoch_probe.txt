@@ -1,0 +1,11 @@
+commit: 0f77b4ad397c8760bf7ad8877adbd1bc720d30c4, with one row added to the drill by go test -overlay (the worktree is unchanged):
+  {`rows of "public"."event_epoch"`, "BEGIN; SELECT set_config('app.events_assign', 'on', true); UPDATE event_epoch SET id = gen_random_uuid(); COMMIT", ""}
+that is, the epoch renewal of RECOVERY.md made on a copy of the restored database before the comparison of step 6.
+$ AEOS_TEST_POSTGRES_IMAGE=postgres:18.7@sha256:3eab16bc…9ac9 AEOS_TEST_OWNER=p1-004c-impl mise exec -- go test -tags integration -count=1 -v -overlay epoch_probe.json -run '^TestBackupRestore$' ./internal/configrepo/
+    restore_integration_test.go:363: probe: after the epoch renewal of RECOVERY.md the comparison says: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+          rows of "public"."event_epoch"
+    restore_integration_test.go:388: restore drill: 3 tenants, 3 revisions and 3 users sealed (manifest 134063 bytes, dump 140916 bytes), 1 later user excluded, 29 changes of the restored database refused, RPO upper bound 3.21074575s, RTO 8.327873417s
+--- PASS: TestBackupRestore (55.47s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	56.324s
+exit status: 0

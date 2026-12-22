@@ -255,13 +255,9 @@ func (t Transport) askConfig(ctx context.Context, stateDir, kind string, fn func
 	if err != nil {
 		return err
 	}
-	dir, err := resolveDir(stateDir)
-	if err != nil {
-		return err
-	}
 	// A command waits for the state directory as long as any does.
 	lockCtx, cancel := context.WithTimeout(ctx, commandLockWait)
-	state, cert, tlsConfig, err := enrolled(lockCtx, dir, time.Now)
+	state, cert, tlsConfig, err := enrolled(lockCtx, stateDir, time.Now)
 	cancel()
 	if err != nil {
 		return err

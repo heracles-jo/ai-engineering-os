@@ -109,8 +109,44 @@ contract-breaking:
 	GO="$(GO)" PYTHON="$(PYTHON)" scripts/rest-breaking.sh '$(CONTRACT_BASE)'
 
 # The console is built first: the binaries that go-check builds hold it.
-check: web-check go-check docs-check contract-check
+check: web-check go-check docs-check compose-check contract-check
 
 clean:
 	rm -rf bin web/.next web/out
 	find $(WEB_DIST) -mindepth 1 ! -name .placeholder -delete
+
+.PHONY: compose-check compose-build dev-up dev-down dev-code test-compose supply-chain
+# Fails when deploy/compose/compose.yaml is not what the allowlist in
+# scripts/compose.py says (ADR-025): the services, and for each the keys,
+# mounts, ports, networks and user it may have. It reads the file and what
+# `docker compose config` renders from it for each profile combination
+# (ADR-009 S29). Starts nothing and needs no daemon, but it needs the Compose
+# plugin and fails without it. On a machine without Docker, outside CI,
+# `make compose-check COMPOSE_CHECK_FLAGS=--file-only` reads the file only and
+# says so in its last line.
+COMPOSE_CHECK_FLAGS ?=
+compose-check:
+	$(PYTHON) -I scripts/compose_test.py
+	$(PYTHON) -I scripts/compose.py check $(COMPOSE_CHECK_FLAGS)
+
+compose-build: web-install web-dist build
+	CGO_ENABLED=0 GOOS=linux GOARCH="$$($(GO) env GOHOSTARCH)" $(GO) build -ldflags '$(LDFLAGS)' -o bin/compose/ ./cmd/...
+
+dev-up: compose-build
+	$(PYTHON) -I scripts/compose.py up
+
+dev-code:
+	$(PYTHON) -I scripts/compose.py code
+
+dev-down:
+	$(PYTHON) -I scripts/compose.py down
+
+test-compose: compose-build
+	$(PYTHON) -I scripts/compose.py smoke
+
+supply-chain:
+	bash scripts/supply-chain.sh
+
+.PHONY: restore-test
+restore-test:
+	GO="$(GO)" scripts/test-integration.sh -v -run '^TestBackupRestore$$'

@@ -1,0 +1,36 @@
+commit: a219ca7852bdfe13a20b9d8beccc3ceea1600c0c  git status --short lines: 0
+load: 171.60 186.21 154.92
+start: 2026-12-21T19:14:15Z
+$ mise exec -- make test-integration
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:60170
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	3.264s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.696s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	6.406s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.464s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	31.360s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	610.402s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.521s
+?   	github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	23.749s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	20.076s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	12.305s
+?   	github.com/heracles-jo/ai-engineering-os/internal/events/eventstest	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	5.980s
+?   	github.com/heracles-jo/ai-engineering-os/internal/gitexec	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	13.300s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.367s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	0.493s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	4.447s
+?   	github.com/heracles-jo/ai-engineering-os/internal/testdb	[no test files]
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.658s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.509s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	20.597s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	151.784s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.445s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	1.739s
+exit: 0
+end: 2026-12-21T19:29:52Z
+load: 32.91 77.00 114.81
+git status --short lines after: 0

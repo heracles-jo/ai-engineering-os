@@ -1,0 +1,22 @@
+# 고치기 전의 code(main 7f1d88d의 store.go)에 새 test만 더한 working tree에서
+$ mise exec -- go test -count=1 -run 'TestRestoreChecksTheRawTreeAsTheDoorDoes' ./internal/configrepo/
+--- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (2.00s)
+    restore_test.go:569: the rollback to the tree: <nil> ([]); the upload of it: [{Rule:bundle.invalid Path: Line:0}]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	2.488s
+FAIL
+
+# 고친 뒤(같은 working tree, store.go 수정 후): rollback·restore test 전부
+$ mise exec -- go test -count=1 -run 'TestRestore|TestARestored' -v ./internal/configrepo/  (--- 줄과 결과만 추림)
+--- PASS: TestRestoreMakesACommitOfTheOldContent (1.16s)
+--- PASS: TestRestoreTwice (1.72s)
+--- PASS: TestRestoreOfWhatTheHeadHolds (1.43s)
+--- PASS: TestRestoreChecksTheContentAgain (1.42s)
+--- PASS: TestRestoreChecksItsOwnCommit (1.27s)
+--- PASS: TestRestoreNeedsCommitsOfTheRepository (1.10s)
+--- PASS: TestARestoredCommitAddsOnlyItself (2.01s)
+--- PASS: TestRestoreFromARepositoryThatLostAnObject (1.01s)
+--- PASS: TestRestoreWaitsItsTurn (1.58s)
+--- PASS: TestRestoreChecksTheRawTreeAsTheDoorDoes (1.98s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	15.179s

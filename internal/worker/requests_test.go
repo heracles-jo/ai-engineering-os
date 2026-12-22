@@ -9,42 +9,23 @@ import (
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 )
 
-// lateGateway answers every heartbeat, in order, late by delay: the
-// answers to the next heartbeats come after them. answer says what the
-// answer to a heartbeat is; it may be more than one message. The answer
-// to the Hello is said again every half interval meanwhile, so that the
-// stream is never silent.
+// lateGateway answers the Hello and then every heartbeat, in order, late
+// by delay: the answers to the next heartbeats come after them. answer
+// says what the answer to a heartbeat is; it may be more than one message.
+// Nothing is answered twice (the fourth review's B-L10): the stream lives
+// on answers alone. The Hello is answered halfway between the end of the
+// Worker's first silence and the answer to its first heartbeat, so that
+// with delay under two intervals no gap between answers is longer than
+// two intervals less half of what delay leaves of them.
 func (s *updateScript) lateGateway(stream serverStream, delay, interval time.Duration, answer func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope) error {
-	var mu sync.Mutex
-	send := func(env *workerv1.ControlEnvelope) error {
-		mu.Lock()
-		defer mu.Unlock()
-		return stream.Send(env)
-	}
-	if err := send(ctlAck(helloSeq)); err != nil {
-		return err
-	}
 	done := make(chan struct{})
 	defer close(done)
-	go func() {
-		tick := time.NewTicker(interval / 2)
-		defer tick.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-tick.C:
-				if send(ctlAck(helloSeq)) != nil {
-					return
-				}
-			}
-		}
-	}()
 	type due struct {
 		at  time.Time
 		out []*workerv1.ControlEnvelope
 	}
 	queue := make(chan due, 1024)
+	queue <- due{time.Now().Add((delay + interval) / 2), []*workerv1.ControlEnvelope{ctlAck(helloSeq)}}
 	go func() {
 		for {
 			select {
@@ -57,7 +38,7 @@ func (s *updateScript) lateGateway(stream serverStream, delay, interval time.Dur
 				case <-time.After(time.Until(d.at)):
 				}
 				for _, env := range d.out {
-					if send(env) != nil {
+					if stream.Send(env) != nil {
 						return
 					}
 				}
@@ -125,14 +106,21 @@ func lateAnswer(t *testing.T, delay time.Duration) {
 	r.stillRunning()
 	r.stop()
 	_, _, got := script.snapshot()
+	// On the first stream: a stream that ends for another reason (a busy
+	// machine's silence) is followed by one that may ask again, rightly
+	// (the fourth review's B timing table). A new stream starts its
+	// numbers again.
 	asked := 0
-	for _, csr := range csrs(got) {
-		if keyIDOf(csrKey(t, csr)) == first {
+	for i, msg := range got {
+		if i > 0 && msg.GetSeq() <= got[i-1].GetSeq() {
+			break
+		}
+		if csr := msg.GetHeartbeat().GetRenewalCsr(); csr != "" && keyIDOf(csrKey(t, csr)) == first {
 			asked++
 		}
 	}
 	if asked != 1 {
-		t.Fatalf("the spent key was asked for %d times; one request is out at a time", asked)
+		t.Fatalf("the spent key was asked for %d times on one stream; one request is out at a time", asked)
 	}
 }
 

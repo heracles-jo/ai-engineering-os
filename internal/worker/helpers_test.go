@@ -139,10 +139,13 @@ func (ca *testCA) sign(template *x509.Certificate, public any, lifetime time.Dur
 // fakeRegistry stands in for the Worker registry. It accepts every
 // certificate as the test Worker until told otherwise.
 type fakeRegistry struct {
-	mu         sync.Mutex
-	verifyErr  error
-	verified   int
-	opened     []enrollment.Hello
+	mu        sync.Mutex
+	verifyErr error
+	verified  int
+	opened    []enrollment.Hello
+	// sessions are the fingerprints of the certificates sessions were
+	// opened with, in order.
+	sessions   [][32]byte
 	heartbeats int
 	closed     int
 }
@@ -157,6 +160,13 @@ func (f *fakeRegistry) counts() (verified, opened, heartbeats, closed int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.verified, len(f.opened), f.heartbeats, f.closed
+}
+
+// openedWith says whether a session was opened with the certificate der.
+func (f *fakeRegistry) openedWith(der []byte) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.sessions, sha256.Sum256(der))
 }
 
 func (f *fakeRegistry) hello(i int) enrollment.Hello {
@@ -177,10 +187,11 @@ func (f *fakeRegistry) VerifyPeer(_ context.Context, cert *x509.Certificate) (en
 	}, nil
 }
 
-func (f *fakeRegistry) OpenSession(_ context.Context, _ enrollment.Peer, h enrollment.Hello) (int64, error) {
+func (f *fakeRegistry) OpenSession(_ context.Context, p enrollment.Peer, h enrollment.Hello) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.opened = append(f.opened, h)
+	f.sessions = append(f.sessions, p.Fingerprint)
 	return int64(len(f.opened)), nil
 }
 

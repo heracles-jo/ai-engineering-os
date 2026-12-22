@@ -24,6 +24,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
+	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/events"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
@@ -67,7 +68,7 @@ func newRootCmd() *cobra.Command {
 		Short:        "AI Engineering OS control plane",
 		SilenceUsage: true,
 	}
-	root.AddCommand(newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
+	root.AddCommand(newBackupCmd(), newProbeCmd(), newAuditCmd(), newVersionCmd(), newServeCmd(), newMigrateCmd(), newSetupCodeCmd(), newCACmd(), newGatewayCmd(), newConfigCmd())
 	return root
 }
 
@@ -92,10 +93,13 @@ func newCACmd() *cobra.Command {
 			"private key is never printed and never stored anywhere else.",
 	}
 	cmd.PersistentFlags().StringVar(&dir, "ca-dir", os.Getenv(envCADir), "CA directory (default $"+envCADir+")")
+	// Every subcommand calls this first: the directory is decided here,
+	// once, by dirlock.Dir, as by every other command that takes one.
 	requireDir := func() error {
 		if dir == "" {
 			return fmt.Errorf("--ca-dir or %s is required", envCADir)
 		}
+		dir = dirlock.Dir(dir)
 		return nil
 	}
 	describe := func(cmd *cobra.Command, ca *enrollment.Authority) {
@@ -161,10 +165,13 @@ func newGatewayCmd() *cobra.Command {
 			"enrollment code. The private key is never printed.",
 	}
 	cmd.PersistentFlags().StringVar(&dir, "ca-dir", os.Getenv(envCADir), "CA directory (default $"+envCADir+")")
+	// Every subcommand calls this first: the directory is decided here,
+	// once, by dirlock.Dir, as by every other command that takes one.
 	requireDir := func() error {
 		if dir == "" {
 			return fmt.Errorf("--ca-dir or %s is required", envCADir)
 		}
+		dir = dirlock.Dir(dir)
 		return nil
 	}
 	describe := func(cmd *cobra.Command, id *gateway.Identity) {
@@ -322,11 +329,17 @@ func newServeCmd() *cobra.Command {
 		Short: "Serve the API (" + envAppDatabaseURL + " must be set)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// The CA directory is decided as every command decides one.
+			if o.caDir != "" {
+				o.caDir = dirlock.Dir(o.caDir)
+			}
 			return serve(cmd.Context(), o)
 		},
 	}
 	addr, publicOrigin, caDir := &o.addr, &o.publicOrigin, &o.caDir
 	cmd.Flags().StringVar(addr, "addr", "127.0.0.1:8080", "listen address")
+	cmd.Flags().StringVar(&o.browserCert, "tls-cert", "", "HTTPS certificate chain for the console and API")
+	cmd.Flags().StringVar(&o.browserKey, "tls-key", "", "private key of --tls-cert, readable by its owner only")
 	cmd.Flags().StringVar(publicOrigin, "public-origin", "",
 		"origin browsers use to reach this server, e.g. https://aeos.example; required unless listening on loopback")
 	cmd.Flags().StringVar(caDir, "ca-dir", os.Getenv(envCADir),
@@ -344,50 +357,49 @@ func newServeCmd() *cobra.Command {
 
 type serveOptions struct {
 	gatewayWSS                           bool
+	browserCert, browserKey              string
 	addr, publicOrigin, caDir            string
 	gatewayAddr, gatewayCert, gatewayKey string
 	configDir                            string
+	// listening, when set, is told the address the browser listener is
+	// bound to. Tests set it to find a listener on port 0.
+	listening func(net.Addr)
 }
 
 // gatewayIdentity returns the certificate the gateway presents: the
-// operator's if one is given, otherwise the one `gateway init` made.
-func (o serveOptions) gatewayIdentity(now time.Time) (*gateway.Identity, error) {
+// operator's if one is given, otherwise the one `gateway init` made. With
+// it come what the gateway tells Workers of its certificates (ADR-031):
+// its pin, and the pin of the certificate prepared in the CA directory to
+// replace it, read with it as of one moment, under the lock prepare and
+// rotate hold (the fourth review's B-M16). An operator's certificate has
+// no pin, and no next.
+func (o serveOptions) gatewayIdentity(now time.Time) (id *gateway.Identity, pin, next string, err error) {
 	switch {
 	case o.gatewayAddr == "":
 		if o.gatewayWSS {
-			return nil, errors.New("--gateway-wss needs --gateway-addr")
+			return nil, "", "", errors.New("--gateway-wss needs --gateway-addr")
 		}
 		if o.gatewayCert != "" || o.gatewayKey != "" {
-			return nil, errors.New("--gateway-tls-cert and --gateway-tls-key need --gateway-addr")
+			return nil, "", "", errors.New("--gateway-tls-cert and --gateway-tls-key need --gateway-addr")
 		}
-		return nil, nil
+		return nil, "", "", nil
 	case o.caDir == "":
-		return nil, fmt.Errorf("--gateway-addr needs the Worker CA: give --ca-dir or %s", envCADir)
+		return nil, "", "", fmt.Errorf("--gateway-addr needs the Worker CA: give --ca-dir or %s", envCADir)
 	case (o.gatewayCert == "") != (o.gatewayKey == ""):
-		return nil, errors.New("--gateway-tls-cert and --gateway-tls-key go together")
+		return nil, "", "", errors.New("--gateway-tls-cert and --gateway-tls-key go together")
 	case o.gatewayCert != "":
-		return gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, now)
+		id, err := gateway.LoadOperatorIdentity(o.gatewayCert, o.gatewayKey, now)
+		return id, "", "", err
 	}
-	return gateway.LoadIdentity(o.caDir, now)
-}
-
-// gatewayPins are what the gateway tells Workers of its certificates
-// (ADR-031): the pin of id, and the pin of the certificate prepared in the
-// CA directory to replace it. An operator's certificate has no pin, and no
-// next.
-func (o serveOptions) gatewayPins(id *gateway.Identity, now time.Time) (pin, next string, err error) {
-	if id == nil || id.Pin() == "" {
-		return "", "", nil
+	id, prepared, err := gateway.LoadIdentities(o.caDir, now)
+	if err != nil {
+		return nil, "", "", err
 	}
 	pin = id.Pin()
-	prepared, err := gateway.LoadNextIdentity(o.caDir, now)
-	if err != nil {
-		return "", "", err
-	}
 	if prepared != nil && prepared.Pin() != pin {
 		next = prepared.Pin()
 	}
-	return pin, next, nil
+	return id, pin, next, nil
 }
 
 func newMigrateCmd() *cobra.Command {
@@ -463,6 +475,10 @@ func serve(ctx context.Context, o serveOptions) error {
 	if err != nil {
 		return err
 	}
+	browserTLS, err := o.browserTLS()
+	if err != nil {
+		return err
+	}
 	url, err := requireEnv(envAppDatabaseURL)
 	if err != nil {
 		return err
@@ -496,11 +512,7 @@ func serve(ctx context.Context, o serveOptions) error {
 	}
 	// The same holds for the gateway: one that is asked for and cannot
 	// start stops the server.
-	gatewayID, err := o.gatewayIdentity(time.Now())
-	if err != nil {
-		return err
-	}
-	gatewayPin, nextGatewayPin, err := o.gatewayPins(gatewayID, time.Now())
+	gatewayID, gatewayPin, nextGatewayPin, err := o.gatewayIdentity(time.Now())
 	if err != nil {
 		return err
 	}
@@ -575,18 +587,10 @@ func serve(ctx context.Context, o serveOptions) error {
 	// what is left when the server has stopped waiting can be given up.
 	requests, cutRequests := context.WithCancel(context.Background())
 	defer cutRequests()
-	servers := []*http.Server{{
-		Addr:              addr,
-		Handler:           api,
-		BaseContext:       func(net.Listener) context.Context { return requests },
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}}
+	servers := []*http.Server{browserServer(requests, addr, api, browserTLS, logger)}
 	servers[0].RegisterOnShutdown(hub.Close)
 	errCh := make(chan error, 2)
-	go func() { errCh <- servers[0].ListenAndServe() }()
+	go func() { errCh <- serveBrowser(servers[0], net.Listen, o.listening) }()
 	var gw *gateway.Server
 	if gatewayID != nil {
 		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger, EnableWSS: o.gatewayWSS,

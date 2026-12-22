@@ -1,0 +1,38 @@
+Reproductions of the fourth review's findings, at 3005980 (before the fix a927392).
+The worktree was not changed for these: the code of 3005980 reached the go command as an overlay.
+
+== L15: the CLI test with a PGSERVICE in the caller's environment (3005980, unchanged)
+$ PGSERVICE=retained mise exec -- go test -count=1 -run 'TestBackupDoesNotPrintTheEnvironment' ./cmd/controlplane/
+--- FAIL: TestBackupDoesNotPrintTheEnvironment (0.00s)
+    backup_test.go:100: want the reason of the failed connection, got PGSERVICE is set together with PGHOST: the service would win, and the server that is asked is not the one PGHOST names. Unset PGSERVICE, or unset PGHOST, PGPORT, PGDATABASE and PGUSER (191 bytes)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.810s
+FAIL
+
+== M19 (= F2): the tests of a927392's internal/backup/backup_test.go against backup.go of 3005980
+$ git show 3005980:internal/backup/backup.go > old_backup.go
+$ GOFLAGS=-overlay=old.json mise exec -- go test -count=1 -run 'TestCreateRefuses|TestVerifyRefuses' ./internal/backup/   (old.json replaces backup.go by old_backup.go)
+(lines of --- FAIL, the test's message, and the result)
+    --- FAIL: TestCreateRefuses/no_signed_revision,_a_repository_that_leaves_objects_to_a_remote (2.27s)
+        backup_test.go:537: want a refusal that says "leaves objects to a remote", got: <nil>
+    --- FAIL: TestCreateRefuses/a_repository_no_revision_names,_that_replaces_objects (3.97s)
+        backup_test.go:537: want a refusal that says "replaces objects by others", got: <nil>
+    --- FAIL: TestCreateRefuses/a_repository_no_revision_names,_that_leaves_objects_to_a_remote (4.47s)
+        backup_test.go:537: want a refusal that says "leaves objects to a remote", got: <nil>
+    --- FAIL: TestCreateRefuses/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says (2.65s)
+        backup_test.go:537: want a refusal that says "fsck", got: <nil>
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says (3.59s)
+        backup_test.go:570: want a refusal that says "fsck", got: <nil>
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_leaves_objects_to_a_remote (1.98s)
+        backup_test.go:570: want a refusal that says "leaves objects to a remote", got: <nil>
+    --- FAIL: TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_replaces_objects (2.37s)
+        backup_test.go:570: want a refusal that says "replaces objects by others", got: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/backup	15.264s
+FAIL
+
+The other findings are reproduced by the mutants of mutation_check_r4.txt that put the code or procedure of 3005980 back:
+M13 r4p13 (a delegated grant made again by the superuser itself: 'only in the database: parameter log_lock_waits: SET to drill_idle by postgres'),
+M15 r4p15 (the operator made with LOGIN: after a failed restore it may log in), M17 r4p17 (which server answers, asked of PGDATABASE:
+psql fails on the new cluster), M18 r4p18a (pg_restore without PGOPTIONS: the value of the setting of the database is in the log of
+the server) and r4p18b (all of restore-errors.txt shown: it holds that value), L14 r4l14a/r4l14b, F1 r4f1.

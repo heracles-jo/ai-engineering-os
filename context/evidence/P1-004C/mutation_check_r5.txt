@@ -1,0 +1,71 @@
+commit: a81d7174f451068ae013503eb1b43fdbcfc5371f  git status --short lines: 0
+load: 35.02 21.79 33.12
+$ python3 mutate5.py mut3 -j 2
+r5m13a        unit  M13/B-M2: valid() takes a role line that begins with a quote -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_role | backup_test.go:884: want a refusal that says "roles: \"z by team\" superuser=f", got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+r5m13a-drill  drill M13/B-M2: the same, in the drill (a role "z by team" that holds a parameter grant) -- KILLED
+              TestBackupRestore | restore_integration_test.go:1071: want a refusal that says "roles: \"z by team\" superuser=f" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: privileges: parameter log_lock_waits: SET to z by team by postgres grantable=f: not a grant on a server parameter that RECOVERY.md can make again
+r5m13b        unit  M13/B-M2: valid() takes a parameter line of another form -- KILLED
+              TestRoleNamesThatNeedQuotes, TestRoleNamesThatNeedQuotes/a_grant_to_a_role | backup_test.go:884: want a refusal that says "RECOVERY.md can make again", got: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
+r5m13c        drill M13/B-M2: catalog.sql writes the name of a role as it is (no quote_ident) -- KILLED
+              TestBackupRestore | restore_integration_test.go:1071: want a refusal that says "roles: \"z by team\" superuser=f" and repeats no password or marker, got: backup: invalid or inconsistent snapshot: privileges: parameter log_lock_waits: SET to z by team by postgres grantable=f: not a grant on a server parameter that RECOVERY.md can make again
+r5b1a         unit  B-M1/N3: no check of the keys of the configuration of a repository -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_partial_clone, TestCreateRefuses/a_remote_that_supplies_missing_objects, TestCreateRefuses/a_configuration_that_includes_a_file_where_the_repository_is_restored, TestCreateRefuses/a_filter_of_a_partial_clone, TestCreateRefuses/a_configuration_that_includes_a_file_outside_the_set, TestCreateRefuses/a_repository_no_revision_names,_that_leaves_objects_to_a_remote, TestCreateRefuses/no_signed_revision,_a_repository_that_leaves_objects_to_a_remote, TestCreateRefuses/a_command_of_the_host, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_remote_that_supplies_missing_objects, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_outside_the_set, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_that_leaves_objects_to_a_remote, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_where_the_repository_is_restored, TestVerifyRefusesWhatReadsOutsideTheSet/a_command_of_the_host, TestVerifyRefusesWhatReadsOutsideTheSet/a_partial_clone, TestVerifyRefusesWhatReadsOutsideTheSet/a_filter_of_a_partial_clone | backup_test.go:614: want a refusal that says "remote.origin.partialclonefilter, which no repository of a set may have", got: <nil>
+r5b1b         unit  B-M1/N3: the list of refused keys as before (promisor settings) instead of the list of allowed ones -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_configuration_that_includes_a_file_outside_the_set, TestCreateRefuses/a_configuration_that_includes_a_file_where_the_repository_is_restored, TestCreateRefuses/a_command_of_the_host, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_command_of_the_host, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_where_the_repository_is_restored, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_outside_the_set | backup_test.go:614: want a refusal that says "include.path, which no repository of a set may have", got: <nil>
+r5b1c         unit  B-M1/N3: the configuration read with its includes followed -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_configuration_that_includes_a_file_where_the_repository_is_restored, TestCreateRefuses/a_configuration_that_includes_a_file_outside_the_set, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_outside_the_set, TestVerifyRefusesWhatReadsOutsideTheSet/a_configuration_that_includes_a_file_where_the_repository_is_restored | backup_test.go:614: want a refusal that says "includeif.gitdir:", got: <nil>
+r5p20         drill M20, the procedure: roles.sql gives no password -- KILLED
+              TestBackupRestore | restore_integration_test.go:720: want a refusal that says "the server does not accept this login" and repeats no password or marker, got: Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
+r5d20         drill M20, the runbook: the form of the password is not given -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "ALTER ROLE <login> PASSWORD '<비밀번호>';" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5p21a        drill M21/B-M4, the procedure: the session line without PGOPTIONS (check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:1109: a password or the value of the custom setting is in the log of the target server
+r5p21b        drill M21/B-M4, the procedure: log_min_messages=log, which leaves out errors but keeps statements logged at LOG (check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:1109: a password or the value of the custom setting is in the log of the target server
+r5p21c        drill M21/B-M4, the procedure: statements left out (log_statement=none, log_min_duration_statement=-1) but errors logged (check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:1109: a password or the value of the custom setting is in the log of the target server
+r5d21a        drill M21/B-M4, the runbook: no session line -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "unset PGSERVICE PGSERVICEFILE PGHOSTADDR; umask 077; export PGOPTIONS='-c log_min_messages=panic'" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5d21b        drill M21/B-M4, the runbook: roles made in an interactive psql (no psql -f command) -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "psql -X -n -1 -v ON_ERROR_STOP=1 -d postgres -f roles.sql 2> roles-errors.txt" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5p3a         drill B-M3/L17, the procedure: the session line without umask 077 (check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:617: WORK, roles.sql and roles-errors.txt have the modes 700 600 644, want 700 600 600
+r5p3b         drill B-M3/L17, the procedure: WORK made where something is (mkdir -p; check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:500: RECOVERY.md step 5: making /restore/taken as WORK: <nil>
+r5d3          drill B-M3/L17, the runbook: no command that makes WORK -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "mkdir -m 700 WORK && cd WORK" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5p5a         drill B-M5/L18, the procedure: the roles of a backup made in the new cluster as it starts -- KILLED
+              TestBackupRestore | restore_integration_test.go:477: the new cluster has roles before step 5 checked which server answers: drill_backup drill_operator
+r5p5b         drill B-M5/L18, the procedure: the check does not tell the source from the new cluster -- KILLED
+              TestBackupRestore | restore_integration_test.go:483: RECOVERY.md step 5: the check of which server answers takes the source for the new cluster
+r5d5          drill B-M5/L18, the runbook: no check of which server answers -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "psql -X -d postgres -Atc \"SELECT current_database(), inet_server_addr(), inet_server_port(), (SELECT system_identifier FROM pg_control_system())\"" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5p6          drill B-M6, the procedure: a comparison does not end the login it began -- KILLED
+              TestBackupRestore | restore_integration_test.go:888: a restore begins while the operator of the new cluster may log in (rolcanlogin t)
+r5d6          drill B-M6, the runbook: step 6 does not give ALTER ROLE <login> LOGIN; -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "ALTER ROLE <login> LOGIN;" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5p1u         drill B-L1, the procedure: the session line without unset (a service of the backup is left; check of the runbook off) -- KILLED
+              TestBackupRestore | restore_integration_test.go:487: RECOVERY.md step 5, which server answers: psql failed: exit status 2 (stderr bytes 74)
+r5d1a         drill B-L1, the runbook: 2>&1 after the report of pg_restore -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5d1b         drill N2, the runbook: no rule that the operator is made NOLOGIN -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "**운영자 login은 `NOLOGIN`으로 만든다**" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5d1c         drill N2, the runbook: no SET ROLE for a delegated grant -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "SET ROLE <준 role>; GRANT … ; RESET ROLE;" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5d1d         drill B-L1, the runbook: the restore given before the roles are made (order) -- KILLED
+              TestBackupRestore | restore_integration_test.go:184: RECOVERY.md does not give "grep '^psql:' roles-errors.txt" where the drill runs it (after what comes before it): the drill runs what the runbook gives
+r5l2a         unit  B-L2: one pass of the order of grants, the rest appended -- KILLED
+              TestParameterGrantOrder | backup_test.go:937: the grants in the order
+r5l2b         unit  B-L2: a grant option of one privilege holds back a grant of another -- KILLED
+              TestParameterGrantOrder | backup_test.go:937: the grants in the order
+r5l3a         unit  B-L3: fsck without --strict -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_tree_only_a_strict_fsck_refuses | backup_test.go:581: want a refusal that says "zeroPaddedFilemode", got: <nil>
+r5l3b         unit  B-L3: no check that the repository a revision names is in the set -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_signed_revision_whose_repository_the_set_lacks | backup_test.go:581: want a refusal that says "the set has no repository repos/", got: backup: invalid or inconsistent snapshot: revision 018f0000-0000-7000-8000-000000000003: commit 8f78e07e276f1e5fa107ba16050e082770b2669c is not in repos/018f0000-0000-7000-8000-000000000001/018f0000-0000-7000-8000-000000000002.git
+r5l3c         unit  B-L3: extensions.partialclone allowed -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_partial_clone, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_partial_clone | backup_test.go:614: want a refusal that says "extensions.partialclone, which no repository of a set may have", got: <nil>
+r5l3d         unit  B-L3: remote.*.partialclonefilter allowed -- KILLED
+              TestCreateRefuses, TestCreateRefuses/a_filter_of_a_partial_clone, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_filter_of_a_partial_clone | backup_test.go:614: want a refusal that says "remote.origin.partialclonefilter, which no repository of a set may have", got: <nil>
+exit: 0
+load: 63.00 44.85 39.99

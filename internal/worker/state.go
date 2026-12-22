@@ -141,65 +141,6 @@ func (s State) validate() error {
 	return nil
 }
 
-// resolveDir is the state directory dir as the system finds it: absolute,
-// with every symbolic link followed where the system follows it, so that
-// "d/link/.." is the parent of where link points, as open(2) has it, and
-// not "d", as filepath.Clean has it (the third review's B-M5). Every
-// command resolves it once and uses that for the lock, worker.json, the
-// certificates and the key files: two spellings of one directory are one
-// lock. What does not exist yet is kept as it is spelled, cleaned: it
-// holds no link.
-func resolveDir(dir string) (string, error) {
-	if dir == "" {
-		dir = "."
-	}
-	if !filepath.IsAbs(dir) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
-		}
-		// Not filepath.Join, which would clean dir before it is resolved.
-		dir = wd + string(filepath.Separator) + dir
-	}
-	var missing []string
-	for {
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err == nil {
-			return filepath.Join(append([]string{resolved}, missing...)...), nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
-		}
-		parent, name := splitLast(dir)
-		if parent == "" {
-			return "", fmt.Errorf("worker: resolve the state directory: %w", err)
-		}
-		missing = append([]string{name}, missing...)
-		dir = parent
-	}
-}
-
-// splitLast splits the last name off path as it is spelled. parent is ""
-// when there is none.
-func splitLast(path string) (parent, name string) {
-	end := len(path)
-	for end > 0 && os.IsPathSeparator(path[end-1]) {
-		end--
-	}
-	i := end - 1
-	for i >= 0 && !os.IsPathSeparator(path[i]) {
-		i--
-	}
-	if i < 0 || end == 0 || i == end-1 {
-		return "", ""
-	}
-	parent = path[:i]
-	if parent == "" || filepath.VolumeName(path) == parent {
-		parent += string(filepath.Separator)
-	}
-	return parent, path[i+1 : end]
-}
-
 // readStateFile reads worker.json. Tests put their own reader here, to
 // have something happen at a known moment after the file was read; nothing
 // else writes it.
@@ -235,15 +176,9 @@ func decodeState(record []byte) (State, error) {
 }
 
 // LoadState reads the enrollment in dir.
-func LoadState(dir string) (State, error) {
-	dir, err := resolveDir(dir)
-	if err != nil {
-		return State{}, err
-	}
-	return loadState(dir)
-}
+func LoadState(dir string) (State, error) { return loadState(dir) }
 
-// loadState is LoadState for a resolved state directory.
+// loadState is LoadState.
 func loadState(dir string) (State, error) {
 	record, err := readRecord(dir)
 	if err != nil {
@@ -282,28 +217,40 @@ func replacedKeys(record []byte, replace bool) (storage string, ids []string) {
 	if !replace {
 		return "", nil
 	}
-	var fields map[string]json.RawMessage
+	// The names of the fields are matched as decodeState matches them,
+	// whatever their case (the fourth review's B-M6): a record the Worker
+	// reads as naming its key names it here too. Each value is kept as it
+	// is and read by itself.
+	var fields struct {
+		KeyStorage   json.RawMessage `json:"keyStorage"`
+		KeyID        json.RawMessage `json:"keyId"`
+		PendingKeyID json.RawMessage `json:"pendingKeyId"`
+		RetiredKeyID json.RawMessage `json:"retiredKeyId"`
+		StaleKeyIDs  json.RawMessage `json:"staleKeyIds"`
+	}
 	if json.Unmarshal(record, &fields) != nil {
 		return "", nil
 	}
-	text := func(name string) string {
+	text := func(raw json.RawMessage) string {
 		var v string
-		if json.Unmarshal(fields[name], &v) != nil {
+		if json.Unmarshal(raw, &v) != nil {
 			return ""
 		}
 		return v
 	}
-	// Without a known store no key can be found. With one, every name
-	// that reads as a key id is one to remove, whatever the others are:
+	// Without a known store no key can be found, and none is removed:
+	// as before this task, nothing is said of it (ADR-024 limit 17,
+	// ADR-031 decision 10). With one, every name that reads as a key id
+	// is one to remove, whatever the others are:
 	// a damaged key in use does not keep the keys of a renewal (the third
 	// review's A-N8, B-M6).
-	storage = text("keyStorage")
+	storage = text(fields.KeyStorage)
 	if storage != StorageOS && storage != StorageFile {
 		return "", nil
 	}
-	more := []string{text("keyId"), text("pendingKeyId"), text("retiredKeyId")}
+	more := []string{text(fields.KeyID), text(fields.PendingKeyID), text(fields.RetiredKeyID)}
 	var stale []json.RawMessage
-	_ = json.Unmarshal(fields["staleKeyIds"], &stale)
+	_ = json.Unmarshal(fields.StaleKeyIDs, &stale)
 	for _, raw := range stale {
 		var id string
 		if json.Unmarshal(raw, &id) == nil {
@@ -422,10 +369,6 @@ func TrustServer(dir, pin string) (State, error) {
 		if pin, err = NormalizePin(pin); err != nil {
 			return State{}, err
 		}
-	}
-	dir, err := resolveDir(dir)
-	if err != nil {
-		return State{}, err
 	}
 	unlock, err := lockForCommand(context.Background(), dir)
 	if err != nil {

@@ -1,0 +1,52 @@
+# The reviewer's mutation (M2): read_only, cap_drop and security_opt taken out of deploy/compose/compose.yaml,
+# then the smoke test. Before this fix it passed (reviewer's out/mutation-compose-smoke.txt).
+$ git diff --stat deploy/compose/compose.yaml; mise exec -- python3 -I scripts/compose.py smoke
+# commit 6a1e0c0 with that change, 2026-12-21T04:43:22Z, Darwin arm64, docker 29.6.2, Docker Compose version v5.3.1
+ deploy/compose/compose.yaml | 3 ---
+ 1 file changed, 3 deletions(-)
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_default Creating
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_default Created
+ Volume aeos-8a3fd2d85dc09f954c4f3bc5_postgres Creating
+ Volume aeos-8a3fd2d85dc09f954c4f3bc5_postgres Created
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Creating
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Created
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Starting
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Started
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Waiting
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Healthy
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Running
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Waiting
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Healthy
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-operator-run-51bace93697b Creating
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-operator-run-51bace93697b Created
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_loopback Creating
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_loopback Created
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Creating
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Created
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Starting
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Started
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Waiting
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Healthy
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Stopping
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Stopped
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Removing
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-control-1 Removed
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Stopping
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Stopped
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Removing
+ Container aeos-8a3fd2d85dc09f954c4f3bc5-db-1 Removed
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_loopback Removing
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_default Removing
+ Volume aeos-8a3fd2d85dc09f954c4f3bc5_postgres Removing
+ Volume aeos-8a3fd2d85dc09f954c4f3bc5_postgres Removed
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_loopback Removed
+ Network aeos-8a3fd2d85dc09f954c4f3bc5_default Removed
+Console: https://127.0.0.1:61087/setup   Worker gateway: 127.0.0.1:61088
+The deployment does not keep the conditions of ADR-025:
+  control: read_only: true (read-only root)
+  control: cap_drop: [ALL]
+  control: security_opt: [no-new-privileges:true] and nothing else
+  running control: the root file system is writable
+  running control: capabilities are left
+  running control: privileges can be gained
+exit status: 1

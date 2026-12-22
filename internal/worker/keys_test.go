@@ -487,6 +487,9 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 			"stale key ids that are not a list":  `{"keyStorage":"file","keyId":"` + key + `","staleKeyIds":"x","retiredKeyId":"` + other + `"}`,
 			"a stale key id that is not a text":  `{"keyStorage":"file","keyId":"` + key + `","staleKeyIds":[1,"` + other + `"]}`,
 			"a retired key id that is an object": `{"keyStorage":"file","keyId":"` + key + `","retiredKeyId":{},"pendingKeyId":"` + other + `"}`,
+			// The fourth review's B-M6: names in another case, which the
+			// Worker reads as these.
+			"names in other cases": `{"KeyStorage":"file","KEYID":"` + key + `","PendingKeyId":"` + other + `"}`,
 		} {
 			if storage, ids := replacedKeys([]byte(record), true); storage != StorageFile || !slices.Equal(ids, []string{key, other}) {
 				t.Errorf("%s: %q, %v", name, storage, ids)

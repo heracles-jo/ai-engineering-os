@@ -1,0 +1,38 @@
+# Is docker compose on the Linux runner? What could be found out without running a job there (2026-12-21).
+# The runner is a container of the image myoung34/github-runner (docs/runbooks/CI_RUNNERS.md). Its client is
+# docker 29.10.2 (ci-preflight.sh in run 50719360575). The image's build script, as it is upstream today:
+$ curl -fsSL https://raw.githubusercontent.com/myoung34/docker-github-actions-runner/master/build/tools.sh | grep -n -A8 "function install_docker"
+50:function install_docker-cli() {
+51-  apt-get install -y docker-ce-cli --no-install-recommends --allow-unauthenticated
+52-}
+53-
+54:function install_docker() {
+55-  apt-get install -y docker-ce docker-ce-cli docker-buildx-plugin containerd.io docker-compose-plugin --no-install-recommends --allow-unauthenticated
+56-
+57-  echo -e '#!/bin/sh\ndocker compose --compatibility "$@"' > /usr/local/bin/docker-compose
+58-  chmod +x /usr/local/bin/docker-compose
+59-
+60-  sed -i 's/ulimit -Hn/# ulimit -Hn/g' /etc/init.d/docker
+61-}
+62-
+exit status: 0
+$ curl -fsSL .../master/build/config.json | grep -n -B2 -A6 "\"category\": \"docker"
+43-    },
+44-    {
+45:      "category": "docker-cli",
+46-      "source": "script",
+47-      "packages": [
+48-        "docker-cli"
+49-      ]
+50-    },
+51-    {
+52:      "category": "docker",
+53-      "source": "script",
+54-      "packages": [
+55-        "docker"
+56-      ]
+57-    },
+58-    {
+# Read: the image installs docker-ce-cli alone and also the set with docker-compose-plugin. That is the source of
+# today's image, not the container on the NAS: whether that runner has the plugin was NOT confirmed. The check
+# prints which of the two it did in its last line (make compose-check).
