@@ -118,7 +118,7 @@ func (osKeyStore) Get(id string) ([]byte, error) {
 	}
 	pkcs8, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, errors.New("worker: the key in the OS keychain is damaged")
+		return nil, fmt.Errorf("%w: the OS keychain holds no base64", errKeyDamaged)
 	}
 	return pkcs8, nil
 }

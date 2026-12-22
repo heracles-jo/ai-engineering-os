@@ -1,0 +1,75 @@
+--- FAIL: TestEveryCommandTakesTheCADirectoryAsSpelled (0.13s)
+    --- FAIL: TestEveryCommandTakesTheCADirectoryAsSpelled/a_link_and_.. (0.02s)
+        spelling_test.go:62: c holds no prepared certificate: <nil>
+    --- FAIL: TestEveryCommandTakesTheCADirectoryAsSpelled/relative (0.03s)
+        spelling_test.go:62: c holds no prepared certificate: <nil>
+--- FAIL: TestCAInitMakesTheDirectoryAsSpelled (0.01s)
+    spelling_test.go:106: enrollment: write CA: link /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2274361087/001/c/alias/../new/ca.pem.132830523 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2274361087/001/c/new/ca.pem: no such file or directory
+        Error: enrollment: write CA: link /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2274361087/001/c/alias/../new/ca.pem.132830523 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2274361087/001/c/new/ca.pem: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.438s
+--- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.19s)
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/status,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledstatus,_a_link_a2789268350/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/status,_relative (0.00s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/trust-server,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledtrust-server,_a_2716048663/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/trust-server,_relative (0.00s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/run,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledrun,_a_link_and_1269902847/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/run,_relative (0.00s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/enroll,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_link_a1283639539/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/enroll,_relative (0.01s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/config_history,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_history,_4234279908/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/config_history,_relative (0.00s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/config_rollback,_a_link_and_.. (0.00s)
+        spelling_test.go:116: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledconfig_rollback,3599433301/001/d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/config_rollback,_relative (0.00s)
+        spelling_test.go:116: "d/alias/..": worker: worker.json cannot be parsed
+            Error: worker: worker.json cannot be parsed
+    --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled/enroll,_a_directory_that_does_not_exist_yet (0.00s)
+        spelling_test.go:135: d/new: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_direct1271376468/001/d/new: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.941s
+FAIL
+--- FAIL: TestUndeletableKeysAreKept (0.37s)
+    --- FAIL: TestUndeletableKeysAreKept/a_damaged_field_of_the_replaced_record (0.00s)
+        keys_test.go:495: names in other cases: "", []
+--- FAIL: TestAStateDirectorySpelledAnotherWay (0.33s)
+    --- FAIL: TestAStateDirectorySpelledAnotherWay/a_link_to_another_directory (0.05s)
+        review3_test.go:65: trust-server by "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestAStateDirectorySpelledAnotherWaya_link_to_another_directory1265284701/002/state/alias/..": worker: not enrolled; run `enroll` first; worker.json {Version:1 Server:127.0.0.1:57629 ServerPin:sha256:ab23228ea69698f6b1b7dffd8379b9bdbd057f1a6c953112d046d632be3fba4c TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:6cc91c7ab23eb41e8fc0c7e43d0f92c7 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestAnAnswerSaidAgainIsNoSignOfLife (10.03s)
+    review4_test.go:37: timed out waiting for a second stream
+--- FAIL: TestAnAnswerToNothingSentIsNoProgress (10.06s)
+    review4_test.go:45: timed out waiting for the wait to be said
+--- FAIL: TestAnUpdateSentAgainIsNoProgress (10.03s)
+    review4_test.go:53: timed out waiting for the wait to be said
+--- FAIL: TestTheDirectoriesStayApart (20.41s)
+    --- FAIL: TestTheDirectoriesStayApart/the_other_under_the_state_directory (10.13s)
+        review4_test.go:99: timed out waiting for the configuration to be refused
+    --- FAIL: TestTheDirectoriesStayApart/the_state_directory_under_the_other (10.27s)
+        review4_test.go:99: timed out waiting for the configuration to be refused
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (0.67s)
+    worker_test.go:564: file, names in another case: the old key is still kept: true, its certificate: true
+    worker_test.go:564: os, names in another case: the old key is still kept: true, its certificate: true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	56.246s
+FAIL

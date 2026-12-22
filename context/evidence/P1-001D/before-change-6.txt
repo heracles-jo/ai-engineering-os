@@ -1,0 +1,32 @@
+# P1-001D 6차: 고치기 전의 코드(58642c3)에 새 test를 먼저 넣고 돌린 출력. 같은 worktree에서, 고치기 전에.
+# go test -count=1 -run '<test>' ./internal/worker/ 또는 ./internal/gateway/ (mise exec). exit는 모두 1.
+
+## B-M6 (TestReplacingAnEnrollmentThatCannotBeLoaded의 null 끝 중복 항목, TestUndeletableKeysAreKept의 null 기록)
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (1.10s)
+    worker_test.go:595: file, keyStorage and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: file, keyId and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: os, keyStorage and null: the old key is still kept: true, its certificate: true
+    worker_test.go:595: os, keyId and null: the old key is still kept: true, its certificate: true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.620s
+FAIL
+--- FAIL: TestUndeletableKeysAreKept (0.35s)
+    --- FAIL: TestUndeletableKeysAreKept/a_damaged_field_of_the_replaced_record (0.00s)
+        keys_test.go:508: names again as null: "", []
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.883s
+FAIL
+
+## B-L10
+--- FAIL: TestAnAnswerToAnAcknowledgementIsNoProgress (10.04s)
+    review4_test.go:64: timed out waiting for the wait to be said
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.795s
+FAIL
+
+## B-L18
+--- FAIL: TestARotationThatWaitedChecksTheTimeItGotTheLock (0.59s)
+    identity_test.go:493: a certificate that expired while the rotation waited was put in place
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	1.313s
+FAIL

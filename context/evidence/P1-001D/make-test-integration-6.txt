@@ -1,0 +1,29 @@
+go vet -tags integration ./cmd/... ./internal/... ./db/... ./api/...
+GO="go" scripts/test-integration.sh
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:56867
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   13.350s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 0.903s
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 6.757s
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.469s
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup    14.357s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    361.866s
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.529s
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  118.303s
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock   0.987s
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    29.785s
+ok      github.com/heracles-jo/ai-engineering-os/internal/events    20.963s
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   8.909s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec   13.691s
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity  15.496s
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile   1.269s
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry 1.710s
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant    4.534s
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb    [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version   0.477s
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.539s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    56.730s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 138.814s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.497s
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  1.616s

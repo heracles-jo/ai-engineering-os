@@ -1,0 +1,17 @@
+## L1 the handler does not say it is done: KILLED
+--- FAIL: TestNoDeadlineAfterTheHandlerReturned (0.00s)
+        live_test.go:54: a deadline was set on the ResponseWriter after its handler returned (0 before, 1 after)
+        live_test.go:54: a deadline was set on the ResponseWriter after its handler returned (1 before, 2 after)
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway   0.699s
+FAIL
+
+## L2 a deadline is set after the end: KILLED
+--- FAIL: TestNoDeadlineAfterTheHandlerReturned (0.00s)
+        live_test.go:54: a deadline was set on the ResponseWriter after its handler returned (0 before, 1 after)
+        live_test.go:54: a deadline was set on the ResponseWriter after its handler returned (1 before, 2 after)
+--- FAIL: TestDeadlinesWhileTheHandlerRuns (0.00s)
+    live_test.go:72: holdWrites after the end set a deadline
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway   0.666s
+FAIL

@@ -1,0 +1,17 @@
+--- FAIL: TestLockIsOfTheDirectoryAsSpelled (5.16s)
+    dirlock_test.go:90: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestLockIsOfTheDirectoryAsSpelled1128822720/001/d", the same directory: <nil>
+    dirlock_test.go:98: where the link points: dirlock: another process holds the lock of the directory
+--- FAIL: TestLockAfterTheContextEnded (0.00s)
+    dirlock_test.go:110: a free lock with an ended context: <nil>
+--- FAIL: TestLockRefusesAFile (0.00s)
+    dirlock_test.go:129: a file: <nil>
+--- FAIL: TestLockRefusesAPipe (10.00s)
+    fifo_test.go:35: opening a pipe waited for a writer
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	16.031s
+FAIL
+--- FAIL: TestBeforeAServerReadsTheCertificatesOfOneMoment (0.03s)
+    onemoment_test.go:41: told (current is the old one true, next is the prepared one false, next ""): a pair that never was
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.768s
+FAIL

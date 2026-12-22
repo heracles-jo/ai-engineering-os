@@ -89,9 +89,19 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	if code == "" {
 		return State{}, errors.New("worker: an enrollment code is required")
 	}
+	// The lock, worker.json, the certificates and a file key store are
+	// all named from the directory as it was given (dirlock.Dir).
 	if err := keyfile.MakeDir(o.StateDir); err != nil {
 		return State{}, err
 	}
+	// The lock of the state directory is held from the one reading of
+	// worker.json to the last write (ADR-031): a running Worker does not
+	// renew the enrollment this one replaces while it is replaced.
+	unlock, err := lockForCommand(ctx, o.StateDir)
+	if err != nil {
+		return State{}, err
+	}
+	defer unlock()
 	// worker.json is read once. Whether this enrollment may go on, and
 	// which key it replaces if it was asked to replace one, are both said
 	// by that one reading (the fourth review's M-8): read twice, another
@@ -107,33 +117,20 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	case err != nil && !errors.Is(err, ErrNotEnrolled) && !o.Replace:
 		return State{}, err
 	}
-	oldStorage, oldKeyID := replacedKey(record, o.Replace)
+	oldStorage, oldKeyIDs := replacedKeys(record, o.Replace)
 
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, pkcs8, keyID, err := makeKey()
 	if err != nil {
-		return State{}, fmt.Errorf("worker: generate key: %w", err)
+		return State{}, err
 	}
-	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	csr, err := signingRequest(key)
 	if err != nil {
-		return State{}, fmt.Errorf("worker: encode key: %w", err)
+		return State{}, err
 	}
-	spki, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
-	if err != nil {
-		return State{}, fmt.Errorf("worker: encode public key: %w", err)
-	}
-	// The server decides every name in the certificate; the request
-	// carries the public key and proves possession of the private one.
-	csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
-	if err != nil {
-		return State{}, fmt.Errorf("worker: make signing request: %w", err)
-	}
-	csr := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER})
 
 	// The key is stored before the request is sent. If the answer came
 	// first and storing failed, the certificate would be for a key that is
 	// gone, and the code would be spent.
-	sum := sha256.Sum256(spki)
-	keyID := hex.EncodeToString(sum[:16])
 	store, err := chooseKeyStore(o.KeyStorage, o.StateDir, keyID, pkcs8)
 	if err != nil {
 		return State{}, err
@@ -172,15 +169,109 @@ func Enroll(ctx context.Context, o EnrollOptions) (State, error) {
 	// replace are of no use any more. Nothing else is removed: not what an
 	// enrollment without --replace finds here, and not what another
 	// enrollment put here after this one read worker.json.
-	if oldKeyID != "" && oldKeyID != keyID {
-		if old, err := openKeyStore(oldStorage, o.StateDir); err == nil {
-			_ = old.Delete(oldKeyID)
+	// That is the key in use and, after a renewal began or ended (ADR-031),
+	// the key made for the next certificate and the one it replaced.
+	// A key that cannot be removed now is not forgotten: when it is in the
+	// store of the new enrollment, worker.json names it and the Worker
+	// removes it when it connects; either way Enroll says so.
+	var left []string
+	for _, oldKeyID := range oldKeyIDs {
+		if oldKeyID == keyID {
+			continue
 		}
-		if oldCert, err := certPath(o.StateDir, oldKeyID); err == nil {
-			_ = os.Remove(oldCert)
+		if err := removeKey(oldStorage, o.StateDir, oldKeyID); err != nil {
+			left = append(left, oldKeyID)
 		}
 	}
-	return state, nil
+	if len(left) == 0 {
+		return state, nil
+	}
+	kept := false
+	if oldStorage == state.KeyStorage {
+		next := state
+		next.StaleKeyIDs = left
+		if saveState(o.StateDir, next) == nil {
+			state, kept = next, true
+		}
+	}
+	return state, &KeysLeftError{Storage: oldStorage, KeyIDs: left, Kept: kept}
+}
+
+// KeysLeftError says an enrollment that replaced another succeeded, and
+// that keys of the one it replaced could not be removed.
+type KeysLeftError struct {
+	// Storage is the store they are in, and KeyIDs their ids.
+	Storage string
+	KeyIDs  []string
+	// Kept says worker.json names them: the Worker removes them when it
+	// connects. Otherwise they must be removed by hand.
+	Kept bool
+}
+
+func (e *KeysLeftError) Error() string {
+	where := "remove them by hand"
+	if e.Kept {
+		where = "worker.json names them and the Worker removes them when it connects"
+	}
+	return fmt.Sprintf("worker: enrolled, but %d key(s) of the replaced enrollment could not be removed from the %s key store (%s): %s",
+		len(e.KeyIDs), e.Storage, where, strings.Join(e.KeyIDs, ", "))
+}
+
+// removeKey removes the key with id from the store storage names and its
+// certificate from dir. A key or a certificate that is not there is
+// removed already.
+func removeKey(storage, dir, id string) error {
+	store, err := openKeyStore(storage, dir)
+	if err != nil {
+		return err
+	}
+	if err := store.Delete(id); err != nil {
+		return err
+	}
+	path, err := certPath(dir, id)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("worker: remove a certificate: %w", err)
+	}
+	return nil
+}
+
+// makeKey makes a key pair for a certificate: the private key, its PKCS#8
+// encoding and its key id, the first 16 bytes of the SHA-256 of its public
+// key in hex.
+func makeKey() (*ecdsa.PrivateKey, []byte, string, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("worker: generate key: %w", err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("worker: encode key: %w", err)
+	}
+	return key, pkcs8, keyIDOf(&key.PublicKey), nil
+}
+
+// keyIDOf is the key id of a public key.
+func keyIDOf(public *ecdsa.PublicKey) string {
+	spki, err := x509.MarshalPKIXPublicKey(public)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(spki)
+	return hex.EncodeToString(sum[:16])
+}
+
+// signingRequest is the PEM signing request for key. The server decides
+// every name in the certificate; the request carries the public key and
+// proves possession of the private one.
+func signingRequest(key *ecdsa.PrivateKey) ([]byte, error) {
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+	if err != nil {
+		return nil, fmt.Errorf("worker: make signing request: %w", err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}), nil
 }
 
 type enrollResponse struct {
@@ -230,7 +321,7 @@ func requestCertificate(ctx context.Context, server, pin, code string, csr []byt
 	req.Header.Set("Content-Type", "application/json")
 	// A proxy of the environment is used as the stream uses it. TLS runs
 	// through it to the gateway, which is checked all the same.
-	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, now), ForceAttemptHTTP2: true}
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: serverTLS(pin, "", now), ForceAttemptHTTP2: true}
 	defer transport.CloseIdleConnections()
 	// No redirect is followed: the code goes to the server that was named.
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -270,7 +361,7 @@ type Status struct {
 
 // ReadStatus reads the enrollment in dir.
 func ReadStatus(dir string) (Status, error) {
-	state, err := LoadState(dir)
+	state, err := loadState(dir)
 	if err != nil {
 		return Status{}, err
 	}

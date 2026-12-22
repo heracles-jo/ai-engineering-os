@@ -1,0 +1,20 @@
+# 6차 변형 I1 (통합, 손으로 한 번): 활성화가 넘겨준 update를 지우지 않는다. 저장소의 임시 사본에서 돌렸다.
+# AEOS_TEST_OWNER=p1-001d-6 GO="mise exec -- go" scripts/test-integration.sh -run TestActivationRemovesTheUpdateItDelivers  (사본에서, exit 1 = KILLED)
+--- a/internal/enrollment/update.go 2026-12-22 10:32:35
++++ b/internal/enrollment/update.go 2026-12-22 16:28:08
+@@ -180,7 +180,7 @@
+            }
+        }
+        if _, err := h.tx.Exec(ctx,
+-           `DELETE FROM worker_control_updates WHERE tenant_id = $1 AND worker_id = $2 AND sha256(certificate) = $3`,
++           `DELETE FROM worker_control_updates WHERE tenant_id = $1 AND worker_id = $2 AND sha256(certificate) = $3 AND false`,
+            p.TenantID, p.WorkerID, p.Fingerprint[:]); err != nil {
+            return fmt.Errorf("enrollment: activate: remove the delivered certificate: %w", err)
+        }
+
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:58698
+--- FAIL: TestActivationRemovesTheUpdateItDelivers (0.80s)
+    update_integration_test.go:263: 1 updates wait after the renewed certificate opened a stream, unacknowledged; want 0
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/enrollment    1.487s
+FAIL

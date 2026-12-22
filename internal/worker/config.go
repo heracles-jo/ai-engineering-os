@@ -252,7 +252,10 @@ type ConfigRollbackResult struct {
 // connection that presents the certificate of the Worker enrolled in
 // stateDir.
 func askConfig(ctx context.Context, stateDir string, fn func(context.Context, workerv1.WorkerConfigClient, *workerv1.Scope) error) error {
-	state, cert, tlsConfig, err := enrolled(stateDir, time.Now)
+	// A command waits for the state directory as long as any does.
+	lockCtx, cancel := context.WithTimeout(ctx, commandLockWait)
+	state, cert, tlsConfig, err := enrolled(lockCtx, stateDir, time.Now)
+	cancel()
 	if err != nil {
 		return err
 	}

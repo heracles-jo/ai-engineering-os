@@ -1,0 +1,939 @@
+부하 반복 (7차). old-stress-N: 28d2295에 진단 한 줄을 넣은 test binary(-race, m17-cause-7.txt와 같은 것: TakenUp은 panic 대신 DIAG로 실패한다), new-stress-N: 고친 test binary(-race, e313af1 전의 working tree), 둘을 GOMAXPROCS=1 -count=30으로 각 여덟 개, 모두 열여섯 개 동시에(-run 'TestRenewedCertificateIsTakenUp$|TestReplacedKeyGoesOnlyAfterTheAnswer$|TestASpentKeyIsDropped$', load 약 37). stress7-N: c579de9 위에 L2·L4를 더한 working tree(ea4e599와 같은 test code)의 binary(-race)를 GOMAXPROCS=1 -count=10으로 여덟 개 동시에, 바꾼 Worker test 일곱. pkg-stress-N: package 전체를 GOMAXPROCS=1로 여섯 개 동시에(load 약 44, TestRenewedCertificateThatDoesNotFitIsNotUsed와 L4를 고치기 전의 binary: 그 실패가 그 둘을 고친 까닭이다).
+
+== old-stress-1.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.51s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50704 ServerPin:sha256:b85cf3a5de1c07b0ece9d5f5f91a78dfb1d97829ee9d0efe75bd88e7cc06796e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:39959d88cbee4c7c17a423f5ca1e4ed8 NextServerPin: ControlSeq:0 PendingKeyID:2dfedb09312fa733388c56e32c592f8f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.59s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52193 ServerPin:sha256:1ae031f623406456473f945c6dfececf88ad3144e67de4127400cb2f55ebe745 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:dfaf51c2cb4eded43a048c4c21fa8282 NextServerPin: ControlSeq:0 PendingKeyID:4225a4923c089ddd5b07b9384dc37899 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.53s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:43.406874+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52413","traceId":""}
+        {"time":"2026-12-22T17:48:43.686764+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52413","in":"8.455585ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:43.724615+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52413","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.53s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:46.238621+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52728","traceId":""}
+        {"time":"2026-12-22T17:48:46.47117+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52728","in":"8.608785ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:46.499493+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52728","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.57s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52786 ServerPin:sha256:3d9606e98af217e44fae9a90e885d4569289a232ca49c8ee395b850bec29237e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:e11d62f85871d7067c8a737de4426955 NextServerPin: ControlSeq:0 PendingKeyID:a44b31439d6a6be09709818a5e49f289 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.55s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53410 ServerPin:sha256:e71b80cb6795f4ceaa015a89001fa3f0f789c4b418e7095ff4fb80c5bdb21963 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:f05a1900173ef4f3418f96c40cafbf05 NextServerPin: ControlSeq:0 PendingKeyID:61267fe278e2891b1e9d7d8bb279bfe6 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.63s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53756 ServerPin:sha256:15c15a7920c092192e07a68346a2ee81fa19cc3e26635a9699c1463f715429f6 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:c29e45d91d12c10fd0b83cf131e7bdfb NextServerPin: ControlSeq:0 PendingKeyID:dce19b78317be200856b637db3a4ecec RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.53s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:56.95268+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54078","traceId":""}
+        {"time":"2026-12-22T17:48:57.212399+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54078","in":"10.649424ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:57.235299+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54078","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.61s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:54152 ServerPin:sha256:a110421bb1bc066c6c0e0ac7a941cee65082f987e74c2b9637dfc000d5da3114 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ab19c29ad356085ff8278eba33d164c0 NextServerPin: ControlSeq:0 PendingKeyID:123b3f5906746ee3d173051d1beca0f4 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.46s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:59.487896+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54382","traceId":""}
+        {"time":"2026-12-22T17:48:59.689182+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54382","in":"8.211049ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:59.716101+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54382","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.53s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:55160 ServerPin:sha256:c91ad8ae86a593b7ee8b1b5a423ccd966bb363996871d97ffe06a80f5e3c5de4 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ac1a051ec605ac227360ac96ccbef936 NextServerPin: ControlSeq:0 PendingKeyID:f0a44244373627f47f9a237f7d5b3b20 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.66s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:12.409346+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56187","traceId":""}
+        {"time":"2026-12-22T17:49:12.680662+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56187","in":"11.982543ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:12.708152+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56187","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.73s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56262 ServerPin:sha256:ea56321f8f43bd44e6f27b42bc4fd95b16388ea26ab046b23ade88dd6095c9b2 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:4c11df20bd08195e949ccd05c5f9656d NextServerPin: ControlSeq:0 PendingKeyID:5147fa309a7c154aebd12f5bcc07a81a RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.73s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56556 ServerPin:sha256:68601930a1be20a3b79d52711337d45cfc48941b7ddc6629460b929886c74ec2 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:076a54f46c38c2e284072e89f4d9ddf6 NextServerPin: ControlSeq:0 PendingKeyID:50c76c6a902f401d6cc8716c355fd83d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.81s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:18.104917+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56801","traceId":""}
+        {"time":"2026-12-22T17:49:18.351604+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56801","in":"9.517858ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:18.379243+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56801","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.43s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:20.530234+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57082","traceId":""}
+        {"time":"2026-12-22T17:49:20.750677+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57082","in":"10.523ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:20.77736+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57082","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.71s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57129 ServerPin:sha256:473a4c2c48e05f8525b7c08172a62b39ef5d08d4b5013fe525e2aa3c1d7997dd TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:9d19dc73208963032d67188be501a373 NextServerPin: ControlSeq:0 PendingKeyID:4d890191020ce7974b68817d1805b834 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:31.845414+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58302","traceId":""}
+        {"time":"2026-12-22T17:49:32.060513+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58302","in":"8.300554ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:32.085797+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58302","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.51s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.48s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.63s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:38.852523+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59253","traceId":""}
+        {"time":"2026-12-22T17:49:39.086393+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59253","in":"11.26107ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:39.223398+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59253","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+FAIL
+exit 1
+
+== old-stress-2.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.50s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50695 ServerPin:sha256:dc2325439b6781c448ae91a933dfae0c7b07c14e4f9d43f1b62b2dfdd0664737 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:14db7c540bd9a3d2efafb2ec556b6730 NextServerPin: ControlSeq:0 PendingKeyID:b3a8974e8841f003be4694a2d26842a1 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:46.528299+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52758","traceId":""}
+        {"time":"2026-12-22T17:48:46.757005+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52758","in":"11.283683ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:46.788105+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52758","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.55s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52815 ServerPin:sha256:612ace22e244aafb570f0342da9db249bcb601701e8c4ba9b0e1246a7ba4ecce TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:3bf5beec1ba3e7d49ca5846ed92371bb NextServerPin: ControlSeq:0 PendingKeyID:35bcca04b2593351da21eb6a143acbb6 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.56s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:53.902285+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53693","traceId":""}
+        {"time":"2026-12-22T17:48:54.111835+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53693","in":"10.647139ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:54.137362+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53693","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.81s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53760 ServerPin:sha256:50e4edeb30f9e043daf11156d5b13aaf5a24c1abb8e8e646ea2cfebedba39934 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:71974b6016ac88b76e7a297d0c91d4c5 NextServerPin: ControlSeq:0 PendingKeyID:fe51cde95eabda28ae54128842bc6230 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.51s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:54473 ServerPin:sha256:7c592715bef446e29a98c0b57983f4d610228c7d392aed061c35ad7d45fcbda5 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7ea552d96d45e9201745887c807ed62e NextServerPin: ControlSeq:0 PendingKeyID:04a9bb1b6194259447d86cc3283bd5d7 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.45s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:04.531848+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55018","traceId":""}
+        {"time":"2026-12-22T17:49:04.740811+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55018","in":"8.997278ms","error":"no answer to the last heartbeats"}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.59s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:55912 ServerPin:sha256:80cd82eaaf71fd4a88bbb0d0dd248243361ce8f35e8384cf553d7e889c853110 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:9526ed8e563f4332d632a696c5205d2b NextServerPin: ControlSeq:0 PendingKeyID:907a8f5e8460226e3cac03735240ae86 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.51s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:12.060371+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56148","traceId":""}
+        {"time":"2026-12-22T17:49:12.273124+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56148","in":"9.428583ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:12.307404+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56148","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.72s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56211 ServerPin:sha256:45ca1e0c62b0ccb203361d884b3a08316015ab021f1e8e93e99ab8f15eb02937 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:730b56add536a5bbe64ba95545a1cd09 NextServerPin: ControlSeq:0 PendingKeyID:a3ec619549bd7e6f63dda2e352040316 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.70s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:15.027161+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56474","in":"10.042014ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:15.08164+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56474","traceId":""}
+        {"time":"2026-12-22T17:49:15.310277+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56474","in":"9.339649ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:15.340218+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56474","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.47s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56548 ServerPin:sha256:d81b74d1145747260346c7f5f8aee13130b89b66ca75a339034abf6be8f9792d TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:b70fada5ab35e0dab033cafa512f1912 NextServerPin: ControlSeq:0 PendingKeyID:e74ca611edcbe88146dd170785a818c6 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.69s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:19.817016+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56997","traceId":""}
+        {"time":"2026-12-22T17:49:20.153704+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56997","in":"10.614699ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:20.176928+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56997","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.64s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57409 ServerPin:sha256:3fba39e5cb07e03ec5f55a2d9f34115b3abcf150cc2ba0f29d1666f38d2bfd86 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:b4fbc76d746c191dd1de5ab5227adcdb NextServerPin: ControlSeq:0 PendingKeyID:cac8cf5bc87cfd701b0d1cb35e37f902 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.58s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57716 ServerPin:sha256:b425e54a95515395943693c5b81288c4a1954d00200650f9804ed007258dc3aa TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:bc9607f92337f95e5b93776d00732cb0 NextServerPin: ControlSeq:0 PendingKeyID:bebd61864e15f6e22b01a608d7e7e15f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestASpentKeyIsDropped (1.21s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.68s)
+        keys_test.go:198: a spent key: asked for 4ce3ab44b5573814ee809615d814c4fa then 4ce3ab44b5573814ee809615d814c4fa, worker.json {Version:1 Server:127.0.0.1:57790 ServerPin:sha256:5152cf11d05001bf7197cd9cbfa44e83e5e75b766cfe4a485a781161bcdc7284 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:407bdc05809213f096b358950befd72c NextServerPin: ControlSeq:0 PendingKeyID:4ce3ab44b5573814ee809615d814c4fa RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.56s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59022 ServerPin:sha256:4ef10a72aba2928c273ff6ff71f92b4992c91e6d59902249091404390ada81c3 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:de67f99dd31b4ccf901f07e8deb2c29e NextServerPin: ControlSeq:0 PendingKeyID:ad9a2acada571e1ed40398703a1a1de5 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.58s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59672 ServerPin:sha256:b5e9a1f9b6860fa1159ea5e044c0a14feeaf802977d7b92a3d02239c719fdd31 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:b459571de1e4e25d5560819ff7a23fb5 NextServerPin: ControlSeq:0 PendingKeyID:b618212cade7a471d38e36a03a7e54d1 RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+exit 1
+
+== old-stress-3.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.50s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50693 ServerPin:sha256:1b7ae780422d2a01a8f5b87ee701c20b77c67998cc78266ab3958d193fe153dc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:8d493c0717154216aa606434e4ef0c6d NextServerPin: ControlSeq:0 PendingKeyID:27b086cef07dda6baf18dbd10bb63614 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.51s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:48.569739+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53009","traceId":""}
+        {"time":"2026-12-22T17:48:48.808907+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53009","in":"9.877899ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:48.837083+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53009","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.74s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53084 ServerPin:sha256:fad62ee4ad709a21ed75a76a09b685e436f058017a876e60f604a5559f9a2a77 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:b932095ff0f5e330578b662bb71ead4c NextServerPin: ControlSeq:0 PendingKeyID:44105321460e3287eeaf56bf320dcd73 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.96s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53781 ServerPin:sha256:ea0e6071f3a2ceb2a210dd4769a62ef01f7736265117063c7db81dc0bcb30a93 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:b01e353a287ef42951d21473ce345327 NextServerPin: ControlSeq:0 PendingKeyID:ce0c650e1ff764dedab689385746e808 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestASpentKeyIsDropped (1.36s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.74s)
+        keys_test.go:198: a spent key: asked for 2a6677f84819f987c12f5279c21b280e then 2a6677f84819f987c12f5279c21b280e, worker.json {Version:1 Server:127.0.0.1:54897 ServerPin:sha256:5ecf74459fe24560bbd06feedfef46b915fe8cc41cb901c7cfa058c7db93d2bf TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:6175d46420380085538f2f928b128425 NextServerPin: ControlSeq:0 PendingKeyID:2a6677f84819f987c12f5279c21b280e RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestRenewedCertificateIsTakenUp (0.70s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:12.383928+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56182","traceId":""}
+        {"time":"2026-12-22T17:49:12.641952+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56182","in":"11.389716ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:12.669846+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56182","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.55s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56259 ServerPin:sha256:c7d05756bf398d45a5c9eacd50ad6fd5c247fc1e8ec6763eb71d1664dd505bf5 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:8688a5b7b52420aaa151f2e70127741d NextServerPin: ControlSeq:0 PendingKeyID:e52b25e732df0377d8da8434e980af3d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.57s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.71s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:23.863844+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57366","traceId":""}
+        {"time":"2026-12-22T17:49:24.113905+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57366","in":"11.314318ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:24.153948+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57366","traceId":""}
+--- FAIL: TestASpentKeyIsDropped (1.38s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.82s)
+        keys_test.go:198: a spent key: asked for c591c9fd654b169ec8244424458357db then c591c9fd654b169ec8244424458357db, worker.json {Version:1 Server:127.0.0.1:57516 ServerPin:sha256:b4afd9063e22199941d11a82758102eb291532356ba22814c8e93e2dfc059b35 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:88e31f23f9498422906c80f0930972c1 NextServerPin: ControlSeq:0 PendingKeyID:c591c9fd654b169ec8244424458357db RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestRenewedCertificateIsTakenUp (0.53s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:31.84048+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58300","traceId":""}
+        {"time":"2026-12-22T17:49:32.050799+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58300","in":"9.888159ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:32.073234+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58300","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.48s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:34.403026+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58601","traceId":""}
+        {"time":"2026-12-22T17:49:34.607788+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58601","in":"9.360902ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:34.628785+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58601","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.58s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:58662 ServerPin:sha256:44272ac827cb8a86cb3c5f9d3b5c9ca7492471c4323cfc765defc0cfbb14a64f TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:4f1d32551346a272ad247447aa0b0ba0 NextServerPin: ControlSeq:0 PendingKeyID:7be386c6df69aa1361d67197f5bfe797 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.47s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.61s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59635 ServerPin:sha256:0ccf5e9750bf2fad6d208366141cdc1f63f5cc9faae0629f8123c9d4bc43acb9 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:1666a39c0134b4e65017c8b014a8f5c8 NextServerPin: ControlSeq:0 PendingKeyID:55c685b1e196acb181335867ae1e0812 RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+exit 1
+
+== old-stress-4.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.48s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50979 ServerPin:sha256:7c57004d476eb22937e901dc68333cbefef61c0b8f85084df53c4b5f5369b9a1 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:bee220b0e3f28495ffbe6493b1e25191 NextServerPin: ControlSeq:0 PendingKeyID:489cf4d62b20c190e4ec8a0f9dfb366d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.58s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:43.569208+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52418","traceId":""}
+        {"time":"2026-12-22T17:48:43.816019+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52418","in":"9.198297ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:43.848837+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52418","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.54s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52789 ServerPin:sha256:1e215972db19ff3e14dca7b9513b69a5598b578bb797d4566914ee76975426b9 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:6cbefb1a133089992695bbffa3ec7160 NextServerPin: ControlSeq:0 PendingKeyID:62d0de5106586e609e0294454db4569f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestASpentKeyIsDropped (1.26s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.71s)
+        keys_test.go:198: a spent key: asked for 59acf334a3ba4c7b3420285fc8f21f76 then 59acf334a3ba4c7b3420285fc8f21f76, worker.json {Version:1 Server:127.0.0.1:52859 ServerPin:sha256:45196fb810da48b997f5b6bf7f360d58cc5325685004f1b6fee6f369c5d8b3ff TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:2af221e1310f7f9161e5a4e6f12e43cc NextServerPin: ControlSeq:0 PendingKeyID:59acf334a3ba4c7b3420285fc8f21f76 RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestRenewedCertificateIsTakenUp (0.47s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:53.941628+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53710","traceId":""}
+        {"time":"2026-12-22T17:48:54.153852+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53710","in":"8.703963ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:54.176526+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53710","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.60s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:54105 ServerPin:sha256:d10f19d7c757fa0d8f2bfb931276c367d49871a19af2c7c170ee464933ecb71a TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:35dfd27fc9ae7c9eb6231eee2a2f489b NextServerPin: ControlSeq:0 PendingKeyID:ce3c8aa2fd48f0ac90a675698fbb143d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:01.764866+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54642","traceId":""}
+        {"time":"2026-12-22T17:49:01.977437+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54642","in":"8.933907ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:02.012286+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54642","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.45s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:06.994165+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55472","traceId":""}
+        {"time":"2026-12-22T17:49:07.202715+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55472","in":"9.638741ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:07.228013+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55472","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.48s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:09.261674+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55807","traceId":""}
+        {"time":"2026-12-22T17:49:09.468974+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55807","in":"11.598168ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:09.49286+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:55807","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.59s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:17.647885+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56768","traceId":""}
+        {"time":"2026-12-22T17:49:17.891733+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56768","in":"11.121416ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:17.9632+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56768","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.41s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57089 ServerPin:sha256:81fd433feaf27e02c8b721d5ee06b44f9a9930ea7d937eed2d88f98d22c2126e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:66f4e8b12787f8db7c85a63720d8391c NextServerPin: ControlSeq:0 PendingKeyID:9c23041a49aa0960924ba1991268a0f6 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.59s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57435 ServerPin:sha256:48338213ee96cbe520dbff8c63cd2577da17bd6f9879657faa7a2dc55d02f052 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:caa41982943d7fafee293136be4dc649 NextServerPin: ControlSeq:0 PendingKeyID:18194f20d54e347a49faeb9087f1bd88 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.53s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:26.468959+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57652","traceId":""}
+        {"time":"2026-12-22T17:49:26.703476+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57652","in":"11.149579ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:26.732011+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57652","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.48s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59040 ServerPin:sha256:50241f427a522bad2e2a8a3e8c06f65cefca2bfb7c77260150a6e5169d08cf2d TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:88b79ee1cb16b35dc400a9e3b396b346 NextServerPin: ControlSeq:0 PendingKeyID:04e0605b96ca66c77a532553413861c5 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.52s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:38.780679+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59248","traceId":""}
+        {"time":"2026-12-22T17:49:39.057835+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59248","in":"8.464295ms","error":"no answer to the last heartbeats"}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.55s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59629 ServerPin:sha256:4727efe7e967ba7829923024c24adb00932b03344d555e65334e84d32c002549 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:bafdb17c1d36dc17df8847093e50fd0f NextServerPin: ControlSeq:0 PendingKeyID:4f7b6045063d49225446f2fa96ed20c8 RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+exit 1
+
+== old-stress-5.txt ==
+--- FAIL: TestRenewedCertificateIsTakenUp (0.57s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.52s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52583 ServerPin:sha256:bc2f488382df5a557d97eb0367bf6f062e5ba2fdb0e4af972ad51fb0137b8f19 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:0132eb06da987e94e650c12b8f7aaa0c NextServerPin: ControlSeq:0 PendingKeyID:f222e2843375091d0ef3a6975c232e2a RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (1.02s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:54.910004+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53809","in":"11.413606ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:54.966646+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53809","traceId":""}
+        {"time":"2026-12-22T17:48:55.197289+09:00","level":"ERROR","msg":"could not make a renewal request","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53809","errorClass":"cancelled"}
+        {"time":"2026-12-22T17:48:55.20051+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53809","in":"10.875243ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:55.357909+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53809","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.60s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:57.946951+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54194","traceId":""}
+        {"time":"2026-12-22T17:48:58.154392+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54194","in":"10.985168ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:58.177371+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54194","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.61s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:54273 ServerPin:sha256:20a3b092b51a5eaede4e77e1b02301c78f0f999330e6942867ac96616fc18c04 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7f20263ab0f10046b71abf37aafb21ff NextServerPin: ControlSeq:0 PendingKeyID:b6f3bb8a49c7dca2d1420fb6db5f5715 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.64s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:55342 ServerPin:sha256:7760b6c3c904f9f66d05c5e67e31d3e7775f79c798204388ddf79e89deba17bd TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ea20ec539d073b43de378ba6b23990da NextServerPin: ControlSeq:0 PendingKeyID:6234bd5c1f39c477ec493376d5ef6c3b RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.88s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:22.517569+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57250","traceId":""}
+        {"time":"2026-12-22T17:49:22.860281+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57250","in":"8.193603ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:22.881154+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57250","traceId":""}
+FAIL
+exit 1
+
+== old-stress-6.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.56s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:51001 ServerPin:sha256:fd6786bd464fc1fb94ab5ab54208a95bccbc5547cc5b6f03d3b06d5137d855db TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:6faafa4167b29587d3c329e8c89ee7f8 NextServerPin: ControlSeq:0 PendingKeyID:d0505cac8a08567a04f9ebc9622459bd RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.59s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:46.788142+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52783","traceId":""}
+        {"time":"2026-12-22T17:48:47.04328+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52783","in":"10.757047ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:47.071146+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52783","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.56s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52850 ServerPin:sha256:2f66c1a75806c9cb9406e2b283913c2548d0c2f2a9d36854b39c657d97685546 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:e4f39b65a9746f6a1dab38bdb734f0d2 NextServerPin: ControlSeq:0 PendingKeyID:70a30ea3c2522a24502ef00424d0d896 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.52s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53490 ServerPin:sha256:495f6781a200f1cf46d74f5fd7867605d377262f066fc84eba6a71fe368e8b32 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:d5a8d480ace406f172107601408135c1 NextServerPin: ControlSeq:0 PendingKeyID:9b459512d56b5ce36fdad9fd6fae209d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.91s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53886 ServerPin:sha256:678e3691d2eb3257790687887ed8f53b8ac190abd9bc681409518f63c01bcc1f TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7c20345638911d09174e4d2bea9725bc NextServerPin: ControlSeq:0 PendingKeyID:bb7b30da831bf36fb978327a8a315c4e RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.57s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:54971 ServerPin:sha256:7634b27f612f6a1592e6b4ed5fee56bd76620b86b4b3d994d648a5c729645aa2 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:6b68626845de9ea630e4d2caafe7ce0e NextServerPin: ControlSeq:0 PendingKeyID:12f584eb3848bb11da8404eb5f0dda19 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (1.01s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:23.193561+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57295","traceId":""}
+        {"time":"2026-12-22T17:49:23.471001+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57295","in":"10.150078ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:23.557312+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57295","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.65s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57372 ServerPin:sha256:9a5c80b9997328ca830e9d3868dbcb3cf5fa0900f3383a6e35523bcdb0bfdb88 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:4fcf4faa411af3f4be5ab630ffea37b8 NextServerPin: ControlSeq:0 PendingKeyID:8f5e32f2ed2a9d0aac56a6ef62307e5f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.53s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:58311 ServerPin:sha256:865c6d5b50e716f371551231423ab13a10d55d64057a8743ba72cd5fe78afc30 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:e64adeeddfb016f828267d0da43503c8 NextServerPin: ControlSeq:0 PendingKeyID:50bc7583e2847d087de929182fff66ea RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestASpentKeyIsDropped (1.60s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.72s)
+        keys_test.go:198: a spent key: asked for 449ab2461cb5694057dd40f0a2669e03 then 449ab2461cb5694057dd40f0a2669e03, worker.json {Version:1 Server:127.0.0.1:58476 ServerPin:sha256:04a8dffafd9af0b2549670128d686d858710f9124e71ad4147208801f9a58b39 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:d86adc8a6414b4ec7f0cd969776a4a4d NextServerPin: ControlSeq:0 PendingKeyID:449ab2461cb5694057dd40f0a2669e03 RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestRenewedCertificateIsTakenUp (0.50s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:38.603901+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59231","traceId":""}
+        {"time":"2026-12-22T17:49:38.816009+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59231","in":"8.082544ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:38.834709+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59231","traceId":""}
+--- FAIL: TestASpentKeyIsDropped (1.32s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.81s)
+        keys_test.go:198: a spent key: asked for c116873eda3e26d5432bddc00071b305 then c116873eda3e26d5432bddc00071b305, worker.json {Version:1 Server:127.0.0.1:59394 ServerPin:sha256:9e890d1912f2bc7259822a2bff91b2286cdf3d2c2746235316fb7d6bd3bdddad TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:3177d02fab075df06099fc8d54a7735a NextServerPin: ControlSeq:0 PendingKeyID:c116873eda3e26d5432bddc00071b305 RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.66s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59618 ServerPin:sha256:27ee18084cab1828722f927e23b4c989bf6009032ce3eb4c0ff9838b51cc9640 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:eafd4503f2cfa54f2aefeb313370a6b3 NextServerPin: ControlSeq:0 PendingKeyID:a8e75811c2e2709e9d04cb1b5b6e0cd1 RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+exit 1
+
+== old-stress-7.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.51s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50998 ServerPin:sha256:542475a6c8bb65aa6aaa0c481c64cbfb1d4be3c24efb769ccba57aa413176f94 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:604506fb8cd59dfeba42e8c96e20e1a0 NextServerPin: ControlSeq:0 PendingKeyID:9ab076e921044bd15629b9caccd67e8d RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.60s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52250 ServerPin:sha256:3a614de30ec439266e6f9f28305f3821c9b7c625247a2017d6b32e0626c40c23 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7f6efb6ee6da9dfae0b75794aa93b205 NextServerPin: ControlSeq:0 PendingKeyID:b545008df6595ec82cc99fdf209b6f65 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.54s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:46.487198+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52754","traceId":""}
+        {"time":"2026-12-22T17:48:46.70291+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52754","in":"11.722144ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:46.732565+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52754","traceId":""}
+        {"time":"2026-12-22T17:48:46.732654+09:00","level":"ERROR","msg":"could not record the state","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:52754","errorClass":"cancelled"}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.58s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52812 ServerPin:sha256:d47fbaca6b636a1fa80b0201c77fecf4392ed92700d2a96fc8e114662dca3348 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:bc345a517e70f04adca7049fdec9de72 NextServerPin: ControlSeq:0 PendingKeyID:1cf536d6b8b00da01ebc287e6c3a1e7f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.55s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:48.794853+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53034","traceId":""}
+        {"time":"2026-12-22T17:48:49.020271+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53034","in":"11.356208ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:49.059771+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53034","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.63s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53110 ServerPin:sha256:ee83ade5b310b114c86d237bccd4acf0c004ddefb248179bbf10127fb2e839c6 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:91da668fba93ad7be4c0a6071e826a4c NextServerPin: ControlSeq:0 PendingKeyID:f317f74491ef0fea53e978711b2b5f7c RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.55s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53752 ServerPin:sha256:33590e74e67cf57ff3606ea7eba21e65fcca119d4f8d1bf0b540d3c430a294d6 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:e5a5e6581064b8573058d4e8846853ad NextServerPin: ControlSeq:0 PendingKeyID:f9c0e0f7691df1648906e23d543fb836 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.52s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:02.670211+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54758","traceId":""}
+        {"time":"2026-12-22T17:49:02.887785+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:54758","in":"11.444647ms","error":"no answer to the last heartbeats"}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.59s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56014 ServerPin:sha256:91fd258abcecd1fff0c568b3a440cb22b17cfaaa667c474bbfdca6f8636bf0f4 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:c8d38fa6fa59f89c39e522a6030b3843 NextServerPin: ControlSeq:0 PendingKeyID:87c0627c8ad713c6e25c59d4aa08e025 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.59s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:13.426044+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56301","traceId":""}
+        {"time":"2026-12-22T17:49:13.633503+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56301","in":"10.503204ms","error":"no answer to the last heartbeats"}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.56s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:15.797238+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56561","traceId":""}
+        {"time":"2026-12-22T17:49:16.024675+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56561","in":"8.94608ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:16.059318+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:56561","traceId":""}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.82s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:21.402832+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57151","traceId":""}
+        {"time":"2026-12-22T17:49:21.635154+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57151","in":"9.916509ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:21.656223+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57151","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.78s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57227 ServerPin:sha256:983d3636b9d4080cd9cf2de98a328057ad0ecd03b524ec29792b9ad7a2e08515 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ef4cdcafadff7ee9de38c243a80d8d23 NextServerPin: ControlSeq:0 PendingKeyID:3f5c5d2c4ecb9318687120a57a3edfe7 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.66s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:57524 ServerPin:sha256:898c9c3d419ffd5ca20df5decde8a6551825c865aa8ced373a7acf66164d21e4 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:97399abbd35bd315f88e46e0eac4632c NextServerPin: ControlSeq:0 PendingKeyID:8d9853e5d28cde36b3cddb58d11979be RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.48s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:32.71321+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58395","traceId":""}
+        {"time":"2026-12-22T17:49:32.921525+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58395","in":"8.236984ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:32.944482+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:58395","traceId":""}
+--- FAIL: TestASpentKeyIsDropped (1.77s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.71s)
+        keys_test.go:198: a spent key: asked for 06b1e5cf629c22463cb1268866832af0 then 06b1e5cf629c22463cb1268866832af0, worker.json {Version:1 Server:127.0.0.1:59213 ServerPin:sha256:6d737e3452a10d478219e4191db1ca0992473240bfa84da929ea50d6d5e4fe65 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:0493a062fbe92ed907ad3933b84d8af0 NextServerPin: ControlSeq:0 PendingKeyID:06b1e5cf629c22463cb1268866832af0 RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.50s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:59768 ServerPin:sha256:f6370f5ff0a4381851349b388bb27f005d43071fc8693fdfd9d4c2b3474bdd62 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ebb62fd07812caaffe4faadfffc39a24 NextServerPin: ControlSeq:0 PendingKeyID:bc95b7cf34c19a7c8a2a63e26766d4c0 RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+exit 1
+
+== old-stress-8.txt ==
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.53s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:50992 ServerPin:sha256:984c80d390e6b95b6208fb5f24b2d2fa823aa4a52db40fff7abf3f95ca9660f7 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:d92a19075ed7c31f2c5329a157daa4c3 NextServerPin: ControlSeq:0 PendingKeyID:c789dac80f13624cd70aa7912fb67cd2 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.51s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:51960 ServerPin:sha256:67d4cd7d4831041c98b4a455b64c908cbea0ea81301f0d50a0332663e2128e03 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:d44ba399241c5aa740a5ad79fcf6505b NextServerPin: ControlSeq:0 PendingKeyID:5c95725349d1801c017d37336a94e36e RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.60s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:52519 ServerPin:sha256:350958822a0ad2b9a8c6a206b13b737d83a9044479d64e856bce8b6667bbba36 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:4453139cfd7875ff369298c6ec26ee7a NextServerPin: ControlSeq:0 PendingKeyID:5003cf2ea9b0f505f77ca0a0b98e7a79 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.45s)
+    renewal_test.go:322: the Hellos: protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true, protocol_version:"1"  worker_version:"1.2.3"  os_arch:"darwin/arm64"  capability_ids:"key_protection.weak"  resume_updates:true
+--- FAIL: TestRenewedCertificateIsTakenUp (0.60s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:48:48.79108+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53029","traceId":""}
+        {"time":"2026-12-22T17:48:49.027111+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53029","in":"9.453196ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:48:49.05684+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:53029","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.83s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:53754 ServerPin:sha256:37c10ee87d609679faef003615fa9868125965a0f1e665b8ea550b48beb11509 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7580225b509231c1c70ee9e409c9373d NextServerPin: ControlSeq:0 PendingKeyID:bce3576b57073569e6bf65e81e51d69b RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.62s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:55332 ServerPin:sha256:c30f508ddd957d6d0bd3bb926d00954981f133542970bb107f4181951058910e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:deb853a995489978850b1404ae62529f NextServerPin: ControlSeq:0 PendingKeyID:48f7c7fe1d95441717c799af29348a65 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.58s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:56020 ServerPin:sha256:51a2c59ac74adaa25510358656a4622c7c590bd6863ca9cce5d8072cb5089522 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:291e998cd88fa5a7ee1abf646f532ad0 NextServerPin: ControlSeq:0 PendingKeyID:f10a9da78a44cd2ebf672696c87f37cc RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestASpentKeyIsDropped (1.28s)
+    --- FAIL: TestASpentKeyIsDropped/in_the_answer_to_the_request (0.67s)
+        keys_test.go:198: a spent key: asked for cad80c556846d3fe5515916e9771ae2a then cad80c556846d3fe5515916e9771ae2a, worker.json {Version:1 Server:127.0.0.1:56988 ServerPin:sha256:160c4a5113bab06553c3a79dd12a859278ee26af8ee3bfd5a9b6c5cee31bfaf9 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:ce268af4c9d67a8ce94607d3ce0a0b42 NextServerPin: ControlSeq:0 PendingKeyID:cad80c556846d3fe5515916e9771ae2a RetiredKeyID: StaleKeyIDs:[]}, its file: <nil>
+--- FAIL: TestRenewedCertificateIsTakenUp (0.62s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:20.958975+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57122","traceId":""}
+        {"time":"2026-12-22T17:49:21.214569+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57122","in":"9.83204ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:21.235379+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:57122","traceId":""}
+--- FAIL: TestReplacedKeyGoesOnlyAfterTheAnswer (0.54s)
+    renewal_test.go:553: before the answer: {Version:1 Server:127.0.0.1:58144 ServerPin:sha256:145898230d35747403a89d76c581ba898bdb8f2e11c41f1f26096a0106f996db TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:0da32bd0a11d716daa04c65638006a9e NextServerPin: ControlSeq:0 PendingKeyID:90c61e38cb0ea02f079e4512867cc74f RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestRenewedCertificateIsTakenUp (0.70s)
+    renewal_test.go:318: DIAG no renewal; hellos 2; worker log:
+        {"time":"2026-12-22T17:49:43.134643+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59737","traceId":""}
+        {"time":"2026-12-22T17:49:43.366208+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59737","in":"10.007112ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:49:43.546689+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:59737","traceId":""}
+FAIL
+exit 1
+
+== new-stress-1.txt ==
+PASS
+exit 0
+
+== new-stress-2.txt ==
+PASS
+exit 0
+
+== new-stress-3.txt ==
+PASS
+exit 0
+
+== new-stress-4.txt ==
+PASS
+exit 0
+
+== new-stress-5.txt ==
+PASS
+exit 0
+
+== new-stress-6.txt ==
+PASS
+exit 0
+
+== new-stress-7.txt ==
+PASS
+exit 0
+
+== new-stress-8.txt ==
+PASS
+exit 0
+
+== stress7-1.txt ==
+PASS
+exit 0
+
+== stress7-2.txt ==
+PASS
+exit 0
+
+== stress7-3.txt ==
+PASS
+exit 0
+
+== stress7-4.txt ==
+PASS
+exit 0
+
+== stress7-5.txt ==
+PASS
+exit 0
+
+== stress7-6.txt ==
+PASS
+exit 0
+
+== stress7-7.txt ==
+PASS
+exit 0
+
+== stress7-8.txt ==
+PASS
+exit 0
+
+== pkg-stress-1.txt ==
+==================
+WARNING: DATA RACE
+Write at 0x00c000002bc8 by goroutine 2040:
+  net/http/internal/http2.(*responseWriter).handlerDone()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2948 +0x64
+  net/http/internal/http2.(*serverConn).runHandler.func1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2329 +0x42c
+  runtime.deferreturn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/panic.go:668 +0x58
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+
+Previous read at 0x00c000002bc8 by goroutine 2043:
+  net/http/internal/http2.(*responseWriter).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2741 +0x40
+  net/http.http2ResponseWriter.SetWriteDeadline()
+      <autogenerated>:1 +0x44
+  net/http.(*ResponseController).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/responsecontroller.go:110 +0x100
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.holdWrites()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:187 +0x80
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.(*Server).Connect()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:501 +0x2784
+  github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1._WorkerGateway_Connect_Handler()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/api/gen/worker/v1/worker_grpc.pb.go:103 +0xe4
+  google.golang.org/grpc.(*Server).processRPC()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1453 +0x140c
+  google.golang.org/grpc.(*Server).handleStream()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1598 +0xbd4
+  google.golang.org/grpc.(*Server).serveStreams.func2.1()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1099 +0xd0
+
+Goroutine 2040 (running) created at:
+  net/http/internal/http2.(*serverConn).scheduleHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x1c0
+  net/http/internal/http2.(*serverConn).processHeaders()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1985 +0xa2c
+  net/http/internal/http2.(*serverConn).processFrame()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1468 +0x21c
+  net/http/internal/http2.(*serverConn).processFrameFromReader()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1406 +0x25c
+  net/http/internal/http2.(*serverConn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:844 +0x1038
+  net/http/internal/http2.(*Server).serveConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:390 +0x1318
+  net/http/internal/http2.(*Server).ServeConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:246 +0x110
+  net/http.(*Server).serveHTTP2Conn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:102 +0x6ec
+  net/http.(*conn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2028 +0x19e0
+  net/http.(*Server).Serve.gowrap3()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3608 +0x40
+
+Goroutine 2043 (finished) created at:
+  google.golang.org/grpc.(*Server).serveStreams.func2()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1110 +0x1cc
+  google.golang.org/grpc/internal/transport.(*serverHandlerTransport).HandleStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/internal/transport/handler_server.go:607 +0x824
+  google.golang.org/grpc.(*Server).serveStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1093 +0x46c
+  google.golang.org/grpc.(*Server).ServeHTTP()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1155 +0x170
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.handler.func1()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:202 +0x2a8
+  net/http.HandlerFunc.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2362 +0x48
+  net/http.serverHandler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3440 +0x268
+  net/http.http2Handler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:137 +0x530
+  net/http.(*http2Handler).ServeHTTP()
+      <autogenerated>:1 +0x48
+  net/http/internal/http2.Handler.ServeHTTP-fm()
+      <autogenerated>:1 +0x4c
+  net/http/internal/http2.(*serverConn).runHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2331 +0x12c
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+==================
+--- FAIL: TestRunPublishesWhatWasChanged (14.30s)
+    testing.go:1867: race detected during execution of test
+    config_test.go:360: the laptop's Worker:
+        {"time":"2026-12-22T17:50:30.512792+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"983e6848c7598a94bd0cc9b699dc8a99"}
+        {"time":"2026-12-22T17:50:31.087254+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":1,"changes":2,"conflicts":0}
+        {"time":"2026-12-22T17:50:33.341887+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":3}
+        {"time":"2026-12-22T17:50:33.64561+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:35.571036+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":1}
+        {"time":"2026-12-22T17:50:36.62538+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"10.02759ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:36.723112+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"062de00b9f4477b451ca61a071b38a31"}
+        {"time":"2026-12-22T17:50:38.031846+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:42.518761+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"10.437676ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.777553+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"19.452439ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.857305+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"6e0134322e48ffeb8c2b38b89c828ec9"}
+        {"time":"2026-12-22T17:50:43.765371+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":1,"conflicts":0}
+
+        the desktop's Worker:
+        {"time":"2026-12-22T17:50:35.600548+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"99233c59b5a7805449bc3d47b355b6a5"}
+        {"time":"2026-12-22T17:50:36.633912+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"8.632353ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:36.746538+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"83a96cb4e16271a236bf8f9f45e5c4b0"}
+        {"time":"2026-12-22T17:50:38.438312+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":1}
+        {"time":"2026-12-22T17:50:42.518885+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"10.408169ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.777369+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","in":"19.264744ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.911737+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","traceId":"4c2368b346dc77b2ab6a3375ecc9187f"}
+        {"time":"2026-12-22T17:50:43.679033+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62961","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":0,"conflicts":0}
+    config_test.go:364: the laptop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:4 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+    config_test.go:364: the desktop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:4 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+--- FAIL: TestABlockedSendEndsTheStream (2.06s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 31.292µs; its log:
+        {"time":"2026-12-22T17:51:31.438648+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50559","traceId":""}
+        {"time":"2026-12-22T17:51:33.186364+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50559","in":"10.730249ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.232229+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50559","traceId":""}
+FAIL
+exit 1
+
+== pkg-stress-2.txt ==
+==================
+WARNING: DATA RACE
+Write at 0x00c000002cb0 by goroutine 1098:
+  net/http/internal/http2.(*responseWriter).handlerDone()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2948 +0x64
+  net/http/internal/http2.(*serverConn).runHandler.func1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2329 +0x42c
+  runtime.deferreturn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/panic.go:668 +0x58
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+
+Previous read at 0x00c000002cb0 by goroutine 1101:
+  net/http/internal/http2.(*responseWriter).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2741 +0x40
+  net/http.http2ResponseWriter.SetWriteDeadline()
+      <autogenerated>:1 +0x44
+  net/http.(*ResponseController).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/responsecontroller.go:110 +0x100
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.holdWrites()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:187 +0x80
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.(*Server).Connect()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:501 +0x2784
+  github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1._WorkerGateway_Connect_Handler()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/api/gen/worker/v1/worker_grpc.pb.go:103 +0xe4
+  google.golang.org/grpc.(*Server).processRPC()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1453 +0x140c
+  google.golang.org/grpc.(*Server).handleStream()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1598 +0xbd4
+  google.golang.org/grpc.(*Server).serveStreams.func2.1()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1099 +0xd0
+
+Goroutine 1098 (running) created at:
+  net/http/internal/http2.(*serverConn).scheduleHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x1c0
+  net/http/internal/http2.(*serverConn).processHeaders()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1985 +0xa2c
+  net/http/internal/http2.(*serverConn).processFrame()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1468 +0x21c
+  net/http/internal/http2.(*serverConn).processFrameFromReader()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1406 +0x25c
+  net/http/internal/http2.(*serverConn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:844 +0x1038
+  net/http/internal/http2.(*Server).serveConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:390 +0x1318
+  net/http/internal/http2.(*Server).ServeConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:246 +0x110
+  net/http.(*Server).serveHTTP2Conn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:102 +0x6ec
+  net/http.(*conn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2028 +0x19e0
+  net/http.(*Server).Serve.gowrap3()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3608 +0x40
+
+Goroutine 1101 (finished) created at:
+  google.golang.org/grpc.(*Server).serveStreams.func2()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1110 +0x1cc
+  google.golang.org/grpc/internal/transport.(*serverHandlerTransport).HandleStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/internal/transport/handler_server.go:607 +0x824
+  google.golang.org/grpc.(*Server).serveStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1093 +0x46c
+  google.golang.org/grpc.(*Server).ServeHTTP()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1155 +0x170
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.handler.func1()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:202 +0x2a8
+  net/http.HandlerFunc.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2362 +0x48
+  net/http.serverHandler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3440 +0x268
+  net/http.http2Handler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:137 +0x530
+  net/http.(*http2Handler).ServeHTTP()
+      <autogenerated>:1 +0x48
+  net/http/internal/http2.Handler.ServeHTTP-fm()
+      <autogenerated>:1 +0x4c
+  net/http/internal/http2.(*serverConn).runHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2331 +0x12c
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+==================
+--- FAIL: TestRunPublishesWhatWasChanged (14.24s)
+    testing.go:1867: race detected during execution of test
+    config_test.go:360: the laptop's Worker:
+        {"time":"2026-12-22T17:50:30.211281+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"0d5d7f09d58172b1a18d0381ec924338"}
+        {"time":"2026-12-22T17:50:30.917603+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":1,"changes":2,"conflicts":0}
+        {"time":"2026-12-22T17:50:33.207906+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":3}
+        {"time":"2026-12-22T17:50:33.558412+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:36.337051+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":1}
+        {"time":"2026-12-22T17:50:37.905447+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:40.946226+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","in":"11.846812ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.181277+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"58fec4dc8eb3e2653718daff2ea9f1bf"}
+        {"time":"2026-12-22T17:50:42.323184+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","in":"9.5973ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.523943+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"5fa3e53671d4c7298377fb7f4df55af9"}
+        {"time":"2026-12-22T17:50:43.596214+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":1,"conflicts":0}
+
+        the desktop's Worker:
+        {"time":"2026-12-22T17:50:36.37684+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"7486b1eb579e0c901c49bde431cfd5f1"}
+        {"time":"2026-12-22T17:50:38.298949+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":1}
+        {"time":"2026-12-22T17:50:40.945864+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","in":"10.872331ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.17265+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"152e61c1c0832fef9eefea36487f79cc"}
+        {"time":"2026-12-22T17:50:42.323358+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","in":"11.57374ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.554767+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","in":"20.344219ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.73205+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62960","traceId":"d9e10704d097af3a30a2a751d3970c7b"}
+    config_test.go:364: the laptop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:4 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+    config_test.go:364: the desktop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:3 Files:2 Drift:1 RefusedReason: Pending:1 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+--- FAIL: TestABlockedSendEndsTheStream (1.92s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 0s; its log:
+        {"time":"2026-12-22T17:51:31.495915+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50572","traceId":""}
+        {"time":"2026-12-22T17:51:33.179406+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50572","in":"8.170491ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.251117+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50572","traceId":""}
+        {"time":"2026-12-22T17:51:33.251267+09:00","level":"ERROR","msg":"could not record the state","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50572","errorClass":"cancelled"}
+FAIL
+exit 1
+
+== pkg-stress-3.txt ==
+--- FAIL: TestRunFollowsAgainAfterReconnecting (3.32s)
+    config_test.go:489: fetched 3 times for two revisions
+--- FAIL: TestABlockedSendEndsTheStream (2.01s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 33.042µs; its log:
+        {"time":"2026-12-22T17:51:31.535309+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50574","traceId":""}
+        {"time":"2026-12-22T17:51:33.187007+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50574","in":"11.329543ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.338335+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50574","in":"17.861593ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.431672+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50574","traceId":""}
+        {"time":"2026-12-22T17:51:33.431786+09:00","level":"ERROR","msg":"could not record the state","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50574","errorClass":"cancelled"}
+FAIL
+exit 1
+
+== pkg-stress-4.txt ==
+--- FAIL: TestRunPublishesWhatWasChanged (11.91s)
+    config_test.go:402: timed out waiting for the desktop to get the change
+    config_test.go:360: the laptop's Worker:
+        {"time":"2026-12-22T17:50:30.166903+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"8a92fbb6c053a5fadd05ac88c1918a5f"}
+        {"time":"2026-12-22T17:50:30.898603+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","scope":"a1000000-0000-0000-0000-000000000001","seq":1,"changes":2,"conflicts":0}
+        {"time":"2026-12-22T17:50:32.462091+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.658163ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:32.497041+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"dc14b968a930b297e614bc01b9d42139"}
+        {"time":"2026-12-22T17:50:32.869775+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.848349ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:32.900248+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"e90ba13e6251ad982ab76b080605ccb2"}
+        {"time":"2026-12-22T17:50:33.166748+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.413792ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:33.19072+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"28034293488cd1d78b23794875c905a3"}
+        {"time":"2026-12-22T17:50:33.556299+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.535263ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:33.588295+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"b8eed150c45a0af06c654f558e57c365"}
+        {"time":"2026-12-22T17:50:34.317615+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.98894ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:34.364445+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"58ac9a08dde176ac5a516cf997afad81"}
+        {"time":"2026-12-22T17:50:34.608391+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.418027ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:34.643531+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"ca9d54c736592de603665a1d5c8123d9"}
+        {"time":"2026-12-22T17:50:35.014742+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.761453ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:35.086962+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"13ab95ee50a30c5bc97b45c9fb10ae9c"}
+        {"time":"2026-12-22T17:50:35.334504+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.120264ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:35.356666+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"e08d34d962226a0bacacddb40be74d97"}
+        {"time":"2026-12-22T17:50:36.625448+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.409053ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:36.79028+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"1bb756aa9bf0ee72c9bf8642826015ce"}
+        {"time":"2026-12-22T17:50:37.636866+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.13667ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:37.697155+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"0aa6ab6def86a74981de2870039c0ee1"}
+        {"time":"2026-12-22T17:50:38.314191+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.841896ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:38.347305+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"9fe0d158e1829485c2a0b5f7b034c1d6"}
+        {"time":"2026-12-22T17:50:38.719104+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.78596ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:38.778559+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"befca75692a6b048319515a00f0f6169"}
+        {"time":"2026-12-22T17:50:39.475599+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.301795ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:39.507233+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"ce01eea8b7f1bc3689720a1d1c6b1e6e"}
+        {"time":"2026-12-22T17:50:39.937844+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.929467ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:39.989889+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"f6a6617907c844bb3d15dd957a22688c"}
+        {"time":"2026-12-22T17:50:40.575065+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.990667ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:40.618017+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"02df7a993c106d9993809a94f05bf61d"}
+
+        the desktop's Worker:
+        {"time":"2026-12-22T17:50:30.210504+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"371fcac3466972e58ae0bc216de8843e"}
+        {"time":"2026-12-22T17:50:30.891874+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","scope":"a1000000-0000-0000-0000-000000000001","seq":1,"changes":2,"conflicts":0}
+        {"time":"2026-12-22T17:50:32.440565+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.35424ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:32.48179+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"e0db89868f6be76854c564fd82c16571"}
+        {"time":"2026-12-22T17:50:32.751762+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.860314ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:32.870672+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"1bba8018388f02b9d1ae829704896640"}
+        {"time":"2026-12-22T17:50:33.435443+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.252675ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:33.559937+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"6a1a09027532ff1f5a696c38bbbef69e"}
+        {"time":"2026-12-22T17:50:34.310199+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.831242ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:34.347245+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"a37ef6a01c6a0c61942bb050e6cc21fb"}
+        {"time":"2026-12-22T17:50:34.608201+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"11.130266ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:34.655293+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"edb2279a3cc5027942a63c5c2fe1a48e"}
+        {"time":"2026-12-22T17:50:35.628169+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.026505ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:35.658979+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"caf0c77bfcbe2e19860facb666c71a11"}
+        {"time":"2026-12-22T17:50:36.48804+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.45594ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:36.629681+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"ef74dad80a77a9712f491ea0382cd963"}
+        {"time":"2026-12-22T17:50:37.069303+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"10.713012ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:37.309102+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"18.809754ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:37.547908+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"41.339908ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:37.643579+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"8770237df348d5abde56405cf63bffaa"}
+        {"time":"2026-12-22T17:50:37.945357+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.650841ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:38.245093+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"23.071939ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:38.322145+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"6e9b83d5dc534ef879f4cbf3996ed765"}
+        {"time":"2026-12-22T17:50:38.648285+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"8.036381ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:38.724515+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"aae3d81cb50933b2753234487e63a466"}
+        {"time":"2026-12-22T17:50:38.778482+09:00","level":"WARN","msg":"a scope was not followed this time","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","scope":"a1000000-0000-0000-0000-000000000002","kind":"tenant","errorClass":"rpc.ResourceExhausted"}
+        {"time":"2026-12-22T17:50:38.778523+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","errorClass":"rpc.ResourceExhausted"}
+        {"time":"2026-12-22T17:50:38.926616+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"9.632816ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:39.262061+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"21.988577ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:39.467676+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"b7fdba055f78752b0ddd23819dab9643"}
+        {"time":"2026-12-22T17:50:39.476606+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","errorClass":"rpc.ResourceExhausted"}
+        {"time":"2026-12-22T17:50:39.762987+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","in":"11.501314ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:39.938121+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","traceId":"95e05ec46c5b7d406707aaa3acfd3c7a"}
+        {"time":"2026-12-22T17:50:39.9707+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62957","errorClass":"rpc.ResourceExhausted"}
+    config_test.go:364: the desktop: notes.md "v1\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:1 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+    config_test.go:364: the laptop: notes.md "edited on the laptop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:1 Files:2 Drift:2 RefusedReason: Pending:3 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+--- FAIL: TestABlockedSendEndsTheStream (6.35s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 0s; its log:
+        {"time":"2026-12-22T17:51:27.1429+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50303","traceId":""}
+        {"time":"2026-12-22T17:51:33.187774+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50303","in":"11.440597ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.354283+09:00","level":"ERROR","msg":"could not make a renewal request","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50303","errorClass":"cancelled"}
+        {"time":"2026-12-22T17:51:33.355088+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50303","in":"16.823199ms","error":"no answer to the last heartbeats"}
+FAIL
+exit 1
+
+== pkg-stress-5.txt ==
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (2.06s)
+    --- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed/shorter (0.54s)
+        renewal_test.go:506: after a certificate that does not fit: 2 streams, {Version:1 Server:127.0.0.1:64966 ServerPin:sha256:8cefb27fc0c0c807541185e68a029913e81a63eb0644643a3fdfb8941cebc57e TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:676fa181df6eb19576f4ea968489a322 NextServerPin: ControlSeq:1 PendingKeyID:efaf0d17096a86e38ded0cacfd10a3d9 RetiredKeyID: StaleKeyIDs:[]}
+--- FAIL: TestABlockedSendEndsTheStream (8.12s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 0s; its log:
+        {"time":"2026-12-22T17:51:25.279571+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50211","traceId":""}
+        {"time":"2026-12-22T17:51:33.225692+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50211","in":"11.640537ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:51:33.322427+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50211","traceId":""}
+        {"time":"2026-12-22T17:51:33.324411+09:00","level":"ERROR","msg":"could not record the state","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50211","errorClass":"cancelled"}
+FAIL
+exit 1
+
+== pkg-stress-6.txt ==
+==================
+WARNING: DATA RACE
+Write at 0x00c000002288 by goroutine 2278:
+  net/http/internal/http2.(*responseWriter).handlerDone()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2948 +0x64
+  net/http/internal/http2.(*serverConn).runHandler.func1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2329 +0x42c
+  runtime.deferreturn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/runtime/panic.go:668 +0x58
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+
+Previous read at 0x00c000002288 by goroutine 2281:
+  net/http/internal/http2.(*responseWriter).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2741 +0x40
+  net/http.http2ResponseWriter.SetWriteDeadline()
+      <autogenerated>:1 +0x44
+  net/http.(*ResponseController).SetWriteDeadline()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/responsecontroller.go:110 +0x100
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.holdWrites()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:187 +0x80
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.(*Server).Connect()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:501 +0x2784
+  github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1._WorkerGateway_Connect_Handler()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/api/gen/worker/v1/worker_grpc.pb.go:103 +0xe4
+  google.golang.org/grpc.(*Server).processRPC()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1453 +0x140c
+  google.golang.org/grpc.(*Server).handleStream()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1598 +0xbd4
+  google.golang.org/grpc.(*Server).serveStreams.func2.1()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1099 +0xd0
+
+Goroutine 2278 (running) created at:
+  net/http/internal/http2.(*serverConn).scheduleHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x1c0
+  net/http/internal/http2.(*serverConn).processHeaders()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1985 +0xa2c
+  net/http/internal/http2.(*serverConn).processFrame()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1468 +0x21c
+  net/http/internal/http2.(*serverConn).processFrameFromReader()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:1406 +0x25c
+  net/http/internal/http2.(*serverConn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:844 +0x1038
+  net/http/internal/http2.(*Server).serveConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:390 +0x1318
+  net/http/internal/http2.(*Server).ServeConn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:246 +0x110
+  net/http.(*Server).serveHTTP2Conn()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:102 +0x6ec
+  net/http.(*conn).serve()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2028 +0x19e0
+  net/http.(*Server).Serve.gowrap3()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3608 +0x40
+
+Goroutine 2281 (finished) created at:
+  google.golang.org/grpc.(*Server).serveStreams.func2()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1110 +0x1cc
+  google.golang.org/grpc/internal/transport.(*serverHandlerTransport).HandleStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/internal/transport/handler_server.go:607 +0x824
+  google.golang.org/grpc.(*Server).serveStreams()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1093 +0x46c
+  google.golang.org/grpc.(*Server).ServeHTTP()
+      /Users/heracles/go/pkg/mod/google.golang.org/grpc@v1.86.0/server.go:1155 +0x170
+  github.com/heracles-jo/ai-engineering-os/internal/gateway.handler.func1()
+      /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2/internal/gateway/server.go:202 +0x2a8
+  net/http.HandlerFunc.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:2362 +0x48
+  net/http.serverHandler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/server.go:3440 +0x268
+  net/http.http2Handler.ServeHTTP()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/http2.go:137 +0x530
+  net/http.(*http2Handler).ServeHTTP()
+      <autogenerated>:1 +0x48
+  net/http/internal/http2.Handler.ServeHTTP-fm()
+      <autogenerated>:1 +0x4c
+  net/http/internal/http2.(*serverConn).runHandler()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2331 +0x12c
+  net/http/internal/http2.(*serverConn).scheduleHandler.gowrap1()
+      /Users/heracles/.local/share/mise/installs/go/1.27.5/src/net/http/internal/http2/server.go:2255 +0x48
+==================
+--- FAIL: TestRunPublishesWhatWasChanged (14.14s)
+    testing.go:1867: race detected during execution of test
+    config_test.go:360: the laptop's Worker:
+        {"time":"2026-12-22T17:50:30.524696+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"c3e0c4786bc6b9069747bdc1ebc34784"}
+        {"time":"2026-12-22T17:50:31.049971+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":1,"changes":2,"conflicts":0}
+        {"time":"2026-12-22T17:50:33.080084+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":3}
+        {"time":"2026-12-22T17:50:33.478647+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":2,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:35.353503+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":1}
+        {"time":"2026-12-22T17:50:36.202691+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":0}
+        {"time":"2026-12-22T17:50:41.023975+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"9.193501ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.139614+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"4de6c739be5c37340b0a26256cfe7f84"}
+        {"time":"2026-12-22T17:50:41.778466+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"10.153858ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.840955+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"c3077c0d8e84203e6c93a02d4d271d22"}
+        {"time":"2026-12-22T17:50:42.267788+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"11.99458ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.524608+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"18.368148ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.756342+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"5e4124ae984e542a674b11b26ca66391"}
+        {"time":"2026-12-22T17:50:43.579878+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":1,"conflicts":0}
+
+        the desktop's Worker:
+        {"time":"2026-12-22T17:50:35.392644+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"6cd34b1a28675ff2dc16264967c84683"}
+        {"time":"2026-12-22T17:50:37.60504+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":3,"changes":0,"conflicts":1}
+        {"time":"2026-12-22T17:50:39.54491+09:00","level":"INFO","msg":"changes were published","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":1}
+        {"time":"2026-12-22T17:50:41.023111+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"10.847909ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.109281+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"a6f636279a21149269257df4cd5cc6ee"}
+        {"time":"2026-12-22T17:50:41.77907+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"9.000404ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:41.852919+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"0d9acccf163015a8e843ee195e8ccc55"}
+        {"time":"2026-12-22T17:50:42.296719+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"9.154175ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.524671+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","in":"21.877963ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:50:42.73461+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","traceId":"d0c7a42f1563f571b999d4bb64dcaae4"}
+        {"time":"2026-12-22T17:50:43.585632+09:00","level":"INFO","msg":"a revision was applied","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:62959","scope":"a1000000-0000-0000-0000-000000000001","seq":4,"changes":0,"conflicts":0}
+    config_test.go:364: the laptop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:4 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+    config_test.go:364: the desktop: notes.md "edited on the desktop\n" (<nil>); status [{ScopeID:a1000000-0000-0000-0000-000000000001 Name:personal Seq:4 Files:2 Drift:0 RefusedReason: Pending:0 Conflicts:[] Unsynced:map[] ProposalRefused:}] (<nil>)
+--- FAIL: TestABlockedSendEndsTheStream (1.97s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 46.708µs; its log:
+        {"time":"2026-12-22T17:51:31.439499+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50558","traceId":""}
+        {"time":"2026-12-22T17:51:33.18804+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:50558","in":"11.718352ms","error":"no answer to the last heartbeats"}
+FAIL
+exit 1

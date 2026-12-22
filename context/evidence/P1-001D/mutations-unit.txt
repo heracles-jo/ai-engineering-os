@@ -1,0 +1,134 @@
+# unit mutations (run 1; W1 and W11 did not compile in that run and were rerun)
+## G1 gateway accepts any ack seq: KILLED
+--- FAIL: TestUpdatesFollowTheHello (0.58s)
+    updates_test.go:154: the stream ended with rpc error: code = DeadlineExceeded desc = no heartbeat arrived within the lease, want InvalidArgument
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	1.351s
+FAIL
+
+## G2 gateway resends updates already sent on the stream: KILLED
+--- FAIL: TestUpdatesFollowTheHello (0.14s)
+    updates_test.go:140: got seq:4 trace_id:"c76651ae468427a4afea4ce338734164" update:{seq:3 renewed_certificate:{certificate:"0\x01"}}, want control message 4 acknowledging 3
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.862s
+FAIL
+
+## G3 gateway sends updates without resume_updates: KILLED
+--- FAIL: TestNoUpdatesWithoutResume (0.04s)
+    updates_test.go:175: got seq:2  trace_id:"57880ca28b2e39b4c005b54e9ce1db93"  update:{seq:1  gateway_pins:{current:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}, want control message 2 acknowledging 3
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.739s
+FAIL
+
+## G4 ErrCursor not mapped to OutOfRange: KILLED
+--- FAIL: TestExchangeErrors (0.03s)
+    updates_test.go:206: the stream ended with rpc error: code = Unavailable desc = the acknowledged update is unknown; start again from zero, want OutOfRange
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.735s
+FAIL
+
+## W1 Worker takes a renewed cert for another key: KILLED
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker [build failed]
+FAIL
+
+## W2 Worker takes a renewed cert naming another Worker: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (1.74s)
+        renewal_test.go:354: after a certificate that does not fit: 2 streams, {Version:1 Server:127.0.0.1:50915 ServerPin:sha256:52747a9f342d816c504dd8c35e256d841d845d471e78c0e7df651281920ca65c TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:15a634786b53292382cd0fe5ccf1cd1d NextServerPin: ControlSeq:1 PendingKeyID: RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.475s
+FAIL
+
+## W3 Worker takes a shorter renewed cert: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (1.65s)
+        renewal_test.go:354: after a certificate that does not fit: 2 streams, {Version:1 Server:127.0.0.1:51012 ServerPin:sha256:ba2e8045e3df503ec1e3b02498def84a6fc34027630679cf55264aa1b0cfc488 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:8335348aaa938d1df7f91df8e8a954a5 NextServerPin: ControlSeq:1 PendingKeyID:a583501d3b39da090feea8d83059d3dd RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.416s
+FAIL
+
+## W4 Worker trusts pins of a certificate it is not connected to: KILLED
+--- FAIL: TestPins (0.00s)
+    renewal_test.go:388: of another certificate: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"; want next "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.711s
+FAIL
+
+## W5 system-roots Worker takes pins: KILLED
+--- FAIL: TestPins (0.00s)
+    renewal_test.go:388: system roots: "", "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"; want next ""
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.747s
+FAIL
+
+## W6 Worker TLS does not accept the next pin: KILLED
+--- FAIL: TestWorkerFollowsAnAnnouncedRotation (10.19s)
+    renewal_test.go:419: timed out waiting for the rotated pin
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.921s
+FAIL
+
+## W7 Worker asks before the window: KILLED
+--- FAIL: TestRenewalWaitsForTheWindow (0.58s)
+    renewal_test.go:174: the Worker asked for a certificate on day 4
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.392s
+FAIL
+
+## W8 Worker makes a new key at every request: KILLED
+--- FAIL: TestRenewalWaitsForTheWindow (0.79s)
+    renewal_test.go:187: the Worker asked for two keys
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.512s
+FAIL
+
+## W9 Worker does not reset on OutOfRange: KILLED
+--- FAIL: TestOutOfRangeStartsFromZero (0.10s)
+    renewal_test.go:462: the Hellos say 7, then 7
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.811s
+FAIL
+
+## W10 Worker keeps an update it kept before: KILLED
+--- FAIL: TestKeepIsOnce (0.07s)
+    renewal_test.go:480: an update kept before was kept again: {Version:1 Server:127.0.0.1:51946 ServerPin:sha256:01bae4e75b2c59a7e26fff33ccd7ed83485dee490b42ac17dc54b3da38f12754 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7f35e164dd2ba49e3f21dc016d33f9d9 NextServerPin:sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd ControlSeq:3 PendingKeyID: RetiredKeyID:}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.775s
+FAIL
+
+## W11 Worker does not remove the retired key: KILLED
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker [build failed]
+FAIL
+
+## W12 trust-server keeps the announced pin: KILLED
+--- FAIL: TestStateOfUpdates (0.07s)
+    renewal_test.go:515: trust-server: {Version:1 Server:127.0.0.1:52137 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:29eec86ce1eb3bf5cf5cc0945fb730f6 NextServerPin:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ControlSeq:0 PendingKeyID: RetiredKeyID:}, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.779s
+FAIL
+
+## P1 RenewalDue always true: KILLED
+--- FAIL: TestRenewalDue (0.00s)
+    workerproto_test.go:69: RenewalDue at 2026-12-01 00:00:00 +0000 UTC = true, want false
+    workerproto_test.go:69: RenewalDue at 2026-12-05 00:00:00 +0000 UTC = true, want false
+    workerproto_test.go:69: RenewalDue at 2026-12-05 15:58:19 +0000 UTC = true, want false
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.653s
+
+# rerun W1, W11
+## W1 Worker takes a renewed cert for another key: KILLED
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker [build failed]
+FAIL
+
+## W11 Worker does not remove the retired key: KILLED
+--- FAIL: TestRenewedCertificateIsTakenUp (0.22s)
+    renewal_test.go:297: daf132195595bc5f667de89c29eaa974.key stays: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.897s
+FAIL
+
+# rerun W1 (compiling form)
+## W1 Worker takes a renewed cert for another key: KILLED
+--- FAIL: TestRenewedCertificateThatDoesNotFitIsNotUsed (11.30s)
+        renewal_test.go:345: timed out waiting for a later heartbeat
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	12.017s
+FAIL
