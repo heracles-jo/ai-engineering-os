@@ -85,10 +85,15 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // a hint applies a new revision at once and leaves a change of this PC
 // to its time.
 //
-// A look that failed is followed by none of these but a new change or a
-// new word of the Awaiter. While another process holds the state
-// directory, or there is no store, Run looks at the interval only, and
-// neither glances nor waits.
+// What a look did itself is no change to look at again: where it wrote
+// (applied a revision, placed or undid files) one more look follows, and
+// a change after that one, or where it wrote nothing, is somebody's and
+// is looked at soon. Where an application failed or was undone, its
+// writes call for nothing: it is tried again at the interval. A look
+// that failed is followed by none of these but a new change or a new
+// word of the Awaiter. While another process holds the state directory,
+// or there is no store, and until the first look that follows, Run looks
+// at the interval only, and neither glances nor waits.
 func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
 	s.confirmAge = tm.quiet
@@ -120,20 +125,32 @@ func (s *Syncer) Run(ctx context.Context) {
 	// Changes found that the owner's scope had are found anew by the next
 	// look (Syncer.touched): what a look found, then saw change, is not
 	// the same content when a look finds it again.
-	glance := func() (own map[string]bool, changed bool) {
+	glance := func() (own map[string]bool, other bool) {
 		began := time.Now()
 		was := mark
 		mark = s.glance()
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
-		own = mark.ownChanges(was)
-		s.touched(own)
-		return own, len(own) > 0 || mark.other != was.other
+		return mark.ownChanges(was), mark.other != was.other
 	}
-	glance()
+	// The glances begin with the first look that follows: a Worker that
+	// starts while another process holds the state directory, or without
+	// a store, does not walk the directories. That look takes what is
+	// there as the directories once it holds the state directory and has
+	// the heads, before it looks at them: what changes after, while it
+	// runs or later, is found by the glance after it.
+	baseline := false
+	s.following = func() {
+		if !baseline {
+			mark = s.glance()
+			glanceAt = time.Now().Add(tm.glance)
+			baseline = true
+		}
+	}
+	defer func() { s.following = nil }()
 	for {
 		now := time.Now()
-		calm := busy || unavailable
+		calm := busy || unavailable || !baseline
 		// When changes left to be confirmed may be looked at: old enough,
 		// a quiet time after the look before, and either the owner's
 		// scope quiet for that long or put off for long enough.
@@ -143,7 +160,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
 			(!calm && s.unconfirmed && !now.Before(confirmAt))
 		if due {
-			forHint, wasEcho, wasCalm := hinted, dirty && echo, calm
+			forHint, wasEcho := hinted, dirty && echo
 			if forHint {
 				hintAt = now
 			}
@@ -171,29 +188,54 @@ func (s *Syncer) Run(ctx context.Context) {
 				s.log.Warn("configuration was not followed this time", "errorClass", telemetry.Class(err))
 			}
 			busy, unavailable = errors.Is(err, ErrBusy), errors.Is(err, ErrUnavailable)
-			var own map[string]bool
-			changed := false
+			last = time.Now()
 			switch {
 			case busy || unavailable:
 				// No glances while only the interval makes the Worker look.
-			case wasCalm:
-				// Following again: what is there now is the directories.
-				// This look found what changed meanwhile.
-				mark = s.glance()
-				glanceAt = time.Now().Add(tm.glance)
+				baseline = false
+			case !baseline:
+				// The look did not come to the directories: the next takes
+				// what is there then.
 			default:
-				own, changed = glance()
-			}
-			last = time.Now()
-			if changed && !wasEcho {
-				// Changed while the look ran: by the look itself (a revision
-				// was applied), or by a save after it looked. One more look
-				// tells, and the glances take what is there now as the
-				// directories: what the look wrote is no change of theirs.
-				// A look for that alone does not call for another.
-				dirty, echo = true, true
-				if len(own) > 0 {
+				// What changed while the look ran. In a directory the look
+				// did not write to, somebody else changed it: a look soon,
+				// as for any glance. Where the look wrote, the change may
+				// be its own: one more look tells, but not after a look
+				// that was itself that one more look, nor after an
+				// application that failed or was undone, which is tried
+				// again at the interval; those take what is there now as
+				// the directories, and their own writes do not make
+				// changes found anew.
+				own, other := glance()
+				prompt, again := false, false
+				judge := func(name string, changed bool) bool {
+					switch {
+					case !changed:
+						return false
+					case !s.wrote[name]:
+						prompt = true
+						return true
+					case s.undone[name] || wasEcho:
+						return false
+					default:
+						again = true
+						return true
+					}
+				}
+				if judge(kindDirs["user"], len(own) > 0) {
+					s.touched(own)
 					changedAt = last
+				}
+				for kind, name := range kindDirs {
+					if kind != "user" {
+						judge(name, other)
+					}
+				}
+				switch {
+				case prompt:
+					dirty, echo = true, false
+				case again:
+					dirty, echo = true, true
 				}
 			}
 			wait := s.o.Interval
@@ -256,7 +298,8 @@ func (s *Syncer) Run(ctx context.Context) {
 			timer.Stop()
 			call.cancel()
 			end := time.Now()
-			if a.err == nil || !errors.Is(a.err, ErrAwaitRefused) {
+			if !errors.Is(a.err, ErrAwaitRefused) {
+				// An answer, or another error, ends the run of refusals.
 				refused = 0
 			}
 			if a.err == nil && callOff {
@@ -272,15 +315,19 @@ func (s *Syncer) Run(ctx context.Context) {
 					s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
 				}
 				callAt = end.Add(jitter(offFactor * s.o.Interval))
-			case errors.Is(a.err, ErrAwaitRefused) && refused+1 < awaitRetries:
+			case errors.Is(a.err, ErrAwaitRefused):
 				// Most likely the wait this one replaces is not over at the
-				// Control Plane yet. The awaitRetries-th refusal in a row
-				// waits for the interval.
+				// Control Plane yet. From the awaitRetries-th refusal in a
+				// row on, until a wait is answered, the next is asked for
+				// at the interval.
 				refused++
-				callAt = end.Add(tm.hint)
+				if refused < awaitRetries {
+					callAt = end.Add(tm.hint)
+				} else {
+					callAt = end.Add(jitter(s.o.Interval))
+				}
 			case a.err != nil:
 				s.log.Debug("the wait for a new revision failed", "errorClass", telemetry.Class(a.err))
-				refused = 0
 				callAt = end.Add(jitter(s.o.Interval))
 			case a.changed:
 				hinted, hintKey = true, call.key
@@ -290,9 +337,10 @@ func (s *Syncer) Run(ctx context.Context) {
 			call = nil
 		case <-timer.C:
 			if !calm && !time.Now().Before(glanceAt) {
-				if own, changed := glance(); changed {
+				if own, other := glance(); len(own) > 0 || other {
 					dirty, echo = true, false
 					if len(own) > 0 {
+						s.touched(own)
 						changedAt = time.Now()
 					}
 				}
@@ -415,11 +463,11 @@ const notPath = "\x00"
 // directories and no links, and are the directories that were checked
 // (os.SameFile), so that one swapped for a link meanwhile is not walked
 // either. A link at the place of either is nothing to glance at.
-func (s *Syncer) glance() glimpse {
+func (s *Syncer) glance() (out glimpse) {
 	if s.glanced != nil {
-		s.glanced()
+		defer s.glanced(&out)
 	}
-	out := glimpse{own: map[string]string{}}
+	out = glimpse{own: map[string]string{}}
 	top, err := openReal(nil, s.o.SyncDir)
 	if top != nil {
 		defer top.Close()

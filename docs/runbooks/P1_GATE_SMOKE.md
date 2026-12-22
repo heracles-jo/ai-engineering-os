@@ -20,7 +20,7 @@ mise exec -- make restore-test
 c와 실행 마지막에는 새 테스트 DB에서 최초 세션의 tenant 범위로 `config.rejected` 감사 기록을 읽는다. 서버 검사에 보낸 합성 패턴의 `secret.` 규칙이 있어야 하고, Worker에서 제외할 `auth.json`의 `path.secret_name`은 한 건도 없어야 한다. 서버가 받은 경로를 검사하고 거부를 기록하는 동작에 의존한다. 두 파일 모두 게시 이력과 B에 없어야 한다. 거부된 요청의 임시 저장소나 디스크 잔여물은 검사하지 않는다.
 
 - 기본 실행에서는 [테스트 전용 실행 파일](../../internal/gatesmoke/testdata/fast.go)이 `worker.Run`의 `SyncInterval`만 1초(±20%)로 정한다. 등록과 설정 명령은 Worker CLI로 실행한다. 빠른 실행 결과는 제품의 동기화 속도를 나타내지 않는다.
-- `AEOS_GATE_SMOKE_LONG=1`이면 `worker run`도 CLI로 실행한다. 설정 조회 간격은 15초(±20%)다. heartbeat 20쌍을 모으려면 연결 후 약 5분이 필요하다.
+- `AEOS_GATE_SMOKE_LONG=1`이면 `worker run`도 CLI로 실행한다. 설정 조회 간격은 10초(±20%)다(ADR-034). heartbeat 20쌍을 모으려면 연결 후 약 5분이 필요하다.
 - 두 실행 모두 heartbeat는 15초마다 보낸다. [관찰 코드](../../internal/gatesmoke/testdata/probe.go)는 기본 실행 파일에 함께 빌드하고 긴 실행에서는 `go build -overlay`로 CLI에 더한다. gRPC binarylog의 공개 인터페이스로 A의 Connect, B의 첫 실행에서는 PublishConfig, d에서 다시 띄운 B와 e의 재시도에서는 Connect를 본다. 원문은 저장하지 않는다. B가 첫 제안을 준비하면 전송 직전 기다렸다가 A의 게시 뒤에 보낸다. gRPC의 `parent_mismatch`와 같은 부모를 제시한 REST 요청의 HTTP 409 `parent_mismatch`를 모두 확인한다.
 - b에서는 해결 전 B의 `config status`에서 충돌 한 건과 경로를, `config diff theme.txt`에서 `-from A`와 `+from B` 두 줄을 확인한다.
 - e에서는 B가 새 heartbeat의 ACK를 받은 직후 폐기하고, 응답 직후 A의 `lastSeenAt`을 새로 읽고 이후 증가와 기존 stream 유지를 확인한다. d에서 시작한 B는 Connect가 한 번이어야 한다. 마지막 heartbeat만 ACK 없이 끝나야 하며 폐기 응답 뒤에 보낸 heartbeat에 ACK가 오거나 자동 재접속하면 실패한다. 응답부터 종료 관찰까지 부하와 종료 처리를 감안해 두 주기(30초)를 허용한다. 엄밀한 15초 성능 판정은 하지 않는다. 별도 재시도는 연결 성공이나 heartbeat가 없어야 한다. 두 프로세스 각각 `Unauthenticated` 거부와 종료값 1을 요구한다.

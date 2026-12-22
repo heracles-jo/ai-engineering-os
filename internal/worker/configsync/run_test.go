@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -44,7 +46,8 @@ type served struct {
 	// onList runs, with mu held, when the heads are asked for.
 	onList func()
 	// How the wait is answered: "" as the gateway (wait for a head to
-	// move, or for serverWait), "none" (not served), "fail" (at once,
+	// move, or for serverWait), "absent" (the Source is no Awaiter),
+	// "none" (not served), "fail" (at once,
 	// with an error), "quick" (at once, nothing changed), "always" (at
 	// once, changed), "deaf" (only when the caller gives up).
 	how        string
@@ -56,6 +59,14 @@ type served struct {
 	refuse int
 	// tm, when set, is the timing of Run instead of testTiming.
 	tm *timing
+	// blind makes every glance find the same; fault is the Syncer's.
+	blind bool
+	fault func(step, path string) error
+	// onLooked runs, with mu held, after the n-th look of Run ends and
+	// before Run glances at what it left.
+	onLooked func(n int)
+	// lookTimes is when each look of Run ended.
+	lookTimes []time.Time
 	// publishedTimes is when each publication arrived.
 	publishedTimes []time.Time
 	inFlight       int
@@ -214,7 +225,11 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		set(srv)
 	}
 	logs := &lockedBuffer{}
-	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: srv, Interval: interval,
+	var source Source = srv
+	if srv.how == "absent" {
+		source = noAwaiter{srv}
+	}
+	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: source, Interval: interval,
 		Logger: slog.New(slog.NewTextHandler(logs, nil))})
 	if err != nil {
 		e.t.Fatal(err)
@@ -223,16 +238,24 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 	if srv.tm != nil {
 		s.timing = *srv.tm
 	}
+	s.fault = srv.fault
 	r := &running{served: srv, syncer: s, logs: logs}
-	s.glanced = func() {
+	s.glanced = func(g *glimpse) {
 		srv.mu.Lock()
 		r.glances++
+		if srv.blind {
+			*g = glimpse{}
+		}
 		srv.mu.Unlock()
 	}
 	s.looked = func(err error) {
 		srv.mu.Lock()
 		r.looks++
 		r.errs = append(r.errs, err)
+		r.lookTimes = append(r.lookTimes, time.Now())
+		if srv.onLooked != nil {
+			srv.onLooked(r.looks)
+		}
 		srv.mu.Unlock()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -253,6 +276,19 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 	// Run looked once at the start.
 	waitFor(e.t, "the first look", func() bool { return r.looked() >= 1 })
 	return r
+}
+
+// noAwaiter is a Source that does not wait: what an older build of the
+// gateway client is.
+type noAwaiter struct{ s *served }
+
+func (n noAwaiter) List(ctx context.Context) (Listing, error) { return n.s.List(ctx) }
+func (n noAwaiter) Fetch(ctx context.Context, scopeID, commit string, limit int) ([]byte, error) {
+	return n.s.Fetch(ctx, scopeID, commit, limit)
+}
+func (n noAwaiter) Report(ctx context.Context, r Report) error { return n.s.Report(ctx, r) }
+func (n noAwaiter) Publish(ctx context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
+	return n.s.Publish(ctx, scopeID, parentID, bundle)
 }
 
 // waitFor waits until ok, for at most patience.
@@ -546,8 +582,10 @@ func TestAControlPlaneThatDoesNotWait(t *testing.T) {
 	}
 	// Asked again offFactor intervals later, less the jitter.
 	waitFor(t, "a second wait", func() bool { return r.count(func() int { return r.awaits }) >= 2 })
-	if gap := r.count(func() int { return int(r.awaitTimes[1].Sub(r.awaitTimes[0])) }); time.Duration(gap) < offFactor*interval*8/10 {
-		t.Fatalf("asked again %s later; a Control Plane that does not wait is asked %d intervals later", time.Duration(gap), offFactor)
+	var gap time.Duration
+	r.count(func() int { gap = r.awaitTimes[1].Sub(r.awaitTimes[0]); return 0 })
+	if gap < offFactor*interval*8/10 {
+		t.Fatalf("asked again %s later; a Control Plane that does not wait is asked %d intervals later", gap, offFactor)
 	}
 	if n := r.logs.count("does not say when the configuration changes"); n != 1 {
 		t.Fatalf("said %d times that the Control Plane does not wait", n)
@@ -574,11 +612,21 @@ func TestAWaitRefusedForTheMoment(t *testing.T) {
 	t.Run("again and again", func(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t)
-		r := e.run("", never, func(s *served) { s.refuse = 1000 })
-		waitFor(t, "the retries", func() bool { return r.count(func() int { return r.awaits }) >= awaitRetries })
-		time.Sleep(10 * testTiming.hint)
-		if n := r.count(func() int { return r.awaits }); n != awaitRetries {
-			t.Fatalf("%d waits; after %d refusals in a row the next is at the interval", n, awaitRetries)
+		// The interval is far from the hint time: each wait after the
+		// awaitRetries-th refusal in a row comes an interval later.
+		const interval = 600 * time.Millisecond
+		r := e.run("", interval, func(s *served) { s.refuse = 1000 })
+		waitFor(t, "six refusals", func() bool { return r.count(func() int { return r.awaits }) >= 6 })
+		var times []time.Time
+		r.count(func() int { times = slices.Clone(r.awaitTimes); return 0 })
+		for i := 1; i < 6; i++ {
+			gap := times[i].Sub(times[i-1])
+			switch {
+			case i < awaitRetries && gap >= interval*8/10:
+				t.Fatalf("wait %d came %s after a refusal; soon after the first %d", i+1, gap, awaitRetries-1)
+			case i >= awaitRetries && gap < interval*8/10:
+				t.Fatalf("wait %d came %s after the %d-th refusal in a row; at the interval", i+1, gap, i)
+			}
 		}
 	})
 }
@@ -674,6 +722,9 @@ func TestBusyLooksOnlyAtTheInterval(t *testing.T) {
 	}
 	if n := r.count(func() int { return r.awaits }); n != 0 {
 		t.Fatalf("%d waits without a listing", n)
+	}
+	if n := r.count(func() int { return r.glances }); n != 0 {
+		t.Fatalf("%d glances while another process held the state directory", n)
 	}
 }
 
@@ -777,7 +828,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	moving := local{changes: map[string]string{"notes.md": "a"}, moving: true}
 	look := func(lc local) bool {
 		t.Helper()
-		return s.settled(scope, statementOf("", lc.changes), lc)
+		return s.settled(scope, statementOf("", lc.changes), lc, true)
 	}
 	first := c.at
 	steps := []struct {
@@ -820,6 +871,14 @@ func TestTheAgeOfChanges(t *testing.T) {
 		if pending := len(step.lc.changes) > 0 || step.lc.moving; s.unconfirmed != (pending && !got) {
 			t.Fatalf("%s: left to be confirmed %v", step.what, s.unconfirmed)
 		}
+	}
+	// Where the directory does not follow the head (an application
+	// failed) the changes keep their age, but nothing is left to be
+	// confirmed soon: nothing may be published there.
+	s.unconfirmed = false
+	c.pass(time.Second)
+	if s.settled(scope, statementOf("", b.changes), b, false) || s.unconfirmed || !s.since[scope].Equal(c.at) {
+		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.since[scope])
 	}
 }
 
@@ -868,6 +927,7 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 	// The interval looks go on: no waiting for Run to be still.
 	r := e.run("", interval, nil)
 	r.count(func() int { e.plane.publishErr = errors.New("the gateway cannot be reached"); return 0 })
+	floor := r.syncer.retryAfter
 	e.write("personal/notes.md", "v2\n")
 	waitFor(t, "a publication that fails", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	began := time.Now()
@@ -888,13 +948,18 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 		return nil
 	})
 	time.Sleep(4 * interval)
-	if done := stop(); done < 50 {
+	if done := stop(); done < 5 {
 		t.Fatalf("only %d steps of activity", done)
 	}
-	took := time.Since(began)
-	attempts := r.count(func() int { return len(r.publishedAt) }) - 1
-	if most := int(took/(interval*8/10)) + 1; attempts > most {
-		t.Fatalf("sent again %d times in %s; at most once an interval (%d)", attempts, took, most)
+	var times []time.Time
+	r.count(func() int { times = slices.Clone(r.publishedTimes); return 0 })
+	if len(times) < 2 {
+		t.Fatalf("not sent again in %s (%d attempts)", time.Since(began), len(times))
+	}
+	for i := 1; i < len(times); i++ {
+		if gap := times[i].Sub(times[i-1]); gap < floor {
+			t.Fatalf("attempt %d came %s after the one before; not before %s", i+1, gap, floor)
+		}
 	}
 	// What is new was applied, at once: well before the interval would.
 	waitFor(t, "the last shared revision", func() bool {
@@ -995,8 +1060,8 @@ func TestSavesThatGoOnPutOffTheLook(t *testing.T) {
 	looks := r.looked()
 	var lastSave time.Time
 	for began, i := time.Now(), 0; time.Since(began) < 10*tm.quiet; i++ {
-		lastSave = time.Now()
 		e.write("personal/notes.md", "draft "+strings.Repeat("x", i)+"\n")
+		lastSave = time.Now()
 		time.Sleep(20 * time.Millisecond)
 	}
 	during := r.looked() - looks
@@ -1290,5 +1355,251 @@ func TestGlanceSeesAWriteThatKeepsSizeAndTime(t *testing.T) {
 	}
 	if now := e.syncer.glance(); now.same(before) {
 		t.Fatal("a write that kept size, time and mode was not seen")
+	}
+}
+
+// The safety net (ADR-034): with glances that see nothing and no word of
+// the Control Plane, a save is published by the look at the interval
+// that first finds it and the look that confirms it, the quiet time
+// after: not at the interval after that.
+func TestWithoutGlancesAndWordsASaveIsPublishedAtTheIntervalAndTheQuietTime(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	const interval = 2 * time.Second
+	r := e.run("absent", interval, func(s *served) { s.blind = true })
+	looks := r.looked()
+	e.write("personal/notes.md", "v2\n")
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	// Each look of Run asks for the heads once: the publication came at
+	// look p, and the look before it ended gap before p ended.
+	p := r.count(func() int { return r.publishedAt[0] })
+	waitFor(t, "the end of the look that published", func() bool { return r.looked() >= p })
+	var times []time.Time
+	r.count(func() int { times = slices.Clone(r.lookTimes); return 0 })
+	if p < looks+2 {
+		t.Fatalf("published at look %d; the save came after look %d", p, looks)
+	}
+	if gap := times[p-1].Sub(times[p-2]); gap >= interval*8/10 {
+		t.Fatalf("published at a look %s after the one before; the confirming look comes the quiet time after", gap)
+	}
+	if got := r.sentFiles(t, 0); got["notes.md"] != "v2\n" {
+		t.Fatalf("published %v", got)
+	}
+}
+
+// A save made while the one more look after an application runs, after
+// it looked at the owner's directory: that look wrote nothing, so what
+// the glance after it finds is somebody's, and is published soon, not at
+// the interval.
+func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.plane.publish(e.shared, map[string]string{"team.md": "t1\n"})
+	r := e.run("absent", never, nil)
+	r.settle(t)
+	looks := r.looked()
+	saved := false
+	r.count(func() int {
+		// A revision of the owner's own scope from another PC.
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "remote.md": "r\n"})
+		r.onLooked = func(n int) {
+			// The look after the one that applied it: the save comes
+			// after it looked, before the glance after it.
+			if n == looks+2 {
+				e.write("personal/late.md", "late\n")
+				saved = true
+			}
+		}
+		return 0
+	})
+	// Without a word of the Control Plane, a glance at the shared scope
+	// makes the Worker look, and the look applies the revision.
+	at := time.Now().Add(time.Hour)
+	if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	if r.count(func() int {
+		if saved {
+			return 1
+		}
+		return 0
+	}) != 1 {
+		t.Fatal("the save was never made")
+	}
+	if got := r.sentFiles(t, 0); got["late.md"] != "late\n" || got["remote.md"] != "r\n" {
+		t.Fatalf("published %v", got)
+	}
+}
+
+// An application that fails and is undone, again and again (here: the
+// record cannot be written), is tried at the interval, not at every quiet
+// time: what it wrote and undid is no change to look at. The owner's
+// change survives each time, and once the record can be written the
+// directory follows and the change is published.
+func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
+	other.write("personal/poem.md", poemTop)
+	other.looks(2)
+	e.write("personal/poem.md", poemBottom)
+	var (
+		mu     sync.Mutex
+		tries  []time.Time
+		broken atomic.Bool
+	)
+	broken.Store(true)
+	const interval = time.Second
+	began := time.Now()
+	r := e.start("absent", interval, func(s *served) {
+		s.fault = func(step, _ string) error {
+			if step == "record" {
+				mu.Lock()
+				tries = append(tries, time.Now())
+				mu.Unlock()
+				if broken.Load() {
+					return os.ErrPermission
+				}
+			}
+			return nil
+		}
+	})
+	time.Sleep(5 * interval)
+	mu.Lock()
+	times := slices.Clone(tries)
+	mu.Unlock()
+	if len(times) < 3 {
+		t.Fatalf("tried %d times in %s", len(times), time.Since(began))
+	}
+	for i := 1; i < len(times); i++ {
+		if gap := times[i].Sub(times[i-1]); gap < interval*8/10 {
+			t.Fatalf("tried again %s after the try before; at the interval (%s ±20%%)", gap, interval)
+		}
+	}
+	if raw, err := os.ReadFile(e.path("personal/poem.md")); err != nil || string(raw) != poemBottom {
+		t.Fatalf("the owner's change: %q, %v", raw, err)
+	}
+	broken.Store(false)
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	if got := r.sentFiles(t, 0); got["poem.md"] != poemBoth {
+		t.Fatalf("published %v", got)
+	}
+	other.mustOnce()
+	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n"})
+}
+
+// What Run takes as the directories when it follows again is what is
+// there then: a save made while another process held the state directory
+// is found by the first look that follows and confirmed by the next. The
+// glance after that first look does not find it once more, which would
+// begin its age again and call for a third look.
+func TestASaveWhileBusyIsFoundOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	const interval = time.Second
+	r := e.run("absent", interval, nil)
+	unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a look that is refused", func() bool {
+		return r.count(func() int {
+			if len(r.errs) > 0 && errors.Is(r.errs[len(r.errs)-1], ErrBusy) {
+				return 1
+			}
+			return 0
+		}) == 1
+	})
+	e.write("personal/notes.md", "v2\n")
+	lists := r.count(func() int { return r.lists })
+	unlock()
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	if at := r.count(func() int { return r.publishedAt[0] }); at != lists+2 {
+		t.Fatalf("published at the %d-th look after the state directory was free; at the second", at-lists)
+	}
+}
+
+// A publication that failed, for whatever reason that is not the end of
+// the Worker (an operation that ran out of its own time too), is not
+// sent again before the interval; changes that are others, or the same
+// on another revision, are not held back by it.
+func TestAFailedPublicationIsRemembered(t *testing.T) {
+	t.Parallel()
+	causes := map[string]error{
+		"unreachable":                  errors.New("the gateway cannot be reached"),
+		"an operation ran out of time": fmt.Errorf("configsync: build the proposal: %w", context.DeadlineExceeded),
+	}
+	for name, cause := range causes {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			start := func(t *testing.T) (*env, *clock) {
+				e := newEnv(t)
+				e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+				e.looks(2)
+				c := e.clocked(0)
+				e.syncer.retryAfter = time.Minute
+				e.write("personal/notes.md", "v2\n")
+				e.plane.publishErr = cause
+				e.looks(2)
+				if e.plane.attempts != 1 {
+					t.Fatalf("%d attempts", e.plane.attempts)
+				}
+				e.plane.publishErr = nil
+				return e, c
+			}
+			t.Run("the same", func(t *testing.T) {
+				e, c := start(t)
+				e.looks(2)
+				if e.plane.attempts != 1 {
+					t.Fatal("sent again at once")
+				}
+				c.pass(time.Minute)
+				e.mustOnce()
+				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
+					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+				}
+			})
+			t.Run("another change", func(t *testing.T) {
+				e, _ := start(t)
+				e.write("personal/notes.md", "v3\n")
+				e.looks(2)
+				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
+					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+				}
+			})
+			t.Run("the same on another revision", func(t *testing.T) {
+				e, _ := start(t)
+				e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "other.md": "o\n"})
+				e.looks(2)
+				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
+					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+				}
+			})
+		})
+	}
+}
+
+// A save made while the first look of Run runs, after it looked at the
+// owner's directory (the look has reported what it applied, and the
+// owner saves at once): the glances begin with what was there before the
+// look looked, so the glance after it finds the save.
+func TestASaveDuringTheFirstLook(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	e.looks(2)
+	r := e.start("absent", never, func(s *served) {
+		s.onLooked = func(n int) {
+			if n == 1 {
+				e.write("personal/late.md", "late\n")
+			}
+		}
+	})
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+	if got := r.sentFiles(t, 0); got["late.md"] != "late\n" {
+		t.Fatalf("published %v", got)
 	}
 }

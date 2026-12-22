@@ -39,7 +39,9 @@ type plane struct {
 	// of publishing it, when set.
 	published  []sent
 	publishErr error
-	answer     *Published
+	// attempts counts the bundles sent, taken or not.
+	attempts int
+	answer   *Published
 	// loseAnswer makes a publication happen and its answer not arrive.
 	loseAnswer bool
 	// origin is the plane this one is another seat at: see peer.
@@ -64,6 +66,7 @@ type sent struct {
 // tested there; a test that needs a refusal sets answer.
 func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
 	p.t.Helper()
+	p.attempts++
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
 	}
