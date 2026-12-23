@@ -7,10 +7,10 @@ CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈�
 | check의 이름 | `runs-on` | 돌리는 것 | 언제 | 한도 |
 |---|---|---|---|---|
 | `linux amd64 (go, web, docs)` | `ubuntu-24.04` (x64) | `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`(P1-006, ADR-025), pull request에서 `make contract-breaking` | pull request, main의 push | 10분 |
-| `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 15분 |
+| `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 30분 (2026-12-24: 지금 12분 40초–14분 45초 걸린다. ADR-032 결정 5) |
 | `linux amd64 (e2e)` | `ubuntu-24.04` | Chromium 설치, `make test-e2e` | pull request, main의 push | 10분 |
 | `linux amd64 (compose)` | `ubuntu-24.04` | `make test-compose`: ADR-025의 개발 배포를 Linux host에서 실제로 띄웠다 내린다(P1-006) | pull request, main의 push | 15분 |
-| `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 10분 |
+| `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 20분 (2026-12-24: 지금 7분 41초–7분 53초 걸린다) |
 
 - job은 서로 기다리지 않고 나란히 돈다. **"CI 통과"는 그 commit의 run 전체의 성공이다**: `linux amd64 (go, web, docs)` 하나의 성공은 통합 test와 e2e test의 통과를 뜻하지 않는다.
 - 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`).
@@ -53,7 +53,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 - preflight에서 멈췄다: image가 바뀌어 도구가 없거나 git이 낮아진 것이다. log의 version을 보고 workflow나 조건을 고친다(gate의 변경: 사용자 승인).
 - job이 시작되지 않는다: [GitHub의 상태](https://www.githubstatus.com/)를 본다. public 저장소의 Standard runner에는 요금이 없다. "spending limit" 알림이 나오면 저장소가 private으로 바뀌었거나 larger runner를 부른 것이다.
 - 한도에 닿았다: 성공이 아니다. 잰 시간(ADR-032 결정 5)과 견주어 test가 느려진 것인지 runner가 느린 것인지 본다.
-- 끝난 run을 다시 돌리기: 실패한 job만은 `gh run rerun <id> --failed`, 전부는 `gh run rerun <id>`. **다시 돌린 run은 처음의 commit과 그 commit의 workflow를 그대로 쓴다.** workflow가 주인의 runner를 고르는 run은 다시 돌리지 않는다: 주인의 기계에서 돈다(아래 "보안"). 2026-12-22 14:27 KST에 main이 바뀌기 전에 만들어진 run이 그렇다(PR #36의 run만은 그 전에도 hosted였다). 가릴 때에는 시각이 아니라 그 run의 "Workflow file"의 `runs-on`을 본다. 그런 commit은 main을 합친 새 commit을 올려 새 run을 받는다.
+- 끝난 run을 다시 돌리기: 실패한 job만은 `gh run rerun <id> --failed`, 전부는 `gh run rerun <id>`. **다시 돌린 run은 처음의 commit과 그 commit의 workflow를 그대로 쓴다.** workflow가 주인의 runner를 고르는 run은 다시 돌리지 않는다: 2026-12-24부터 등록된 runner가 없어 그런 run은 받을 runner 없이 기다리다 실패하고, runner가 다시 등록되어 있으면 주인의 기계에서 돈다(아래 "보안"). 2026-12-22 14:27 KST에 main이 바뀌기 전에 만들어진 run이 그렇다(PR #36의 run만은 그 전에도 hosted였다). 가릴 때에는 시각이 아니라 그 run의 "Workflow file"의 `runs-on`을 본다. 그런 commit은 main을 합친 새 commit을 올려 새 run을 받는다.
 
 ## 보안: public 저장소
 
@@ -78,7 +78,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 
 ## 지난 구성: self-hosted runner (2026-12-21 – 2026-12-22, ADR-022)
 
-아래는 그때의 runbook이다. **지금의 CI에는 해당하지 않는다.** P1-006(PR #34)이 이 글에 더한 문장(Compose plugin, syft·osv-scanner, 취약점 DB, label로 고르는 명령)은 그 task가 self-hosted 구성일 때 쓴 것이고, 지금도 맞는 것은 위의 표에 옮겼다. runner를 떼기 전까지 그 기계들에 남아 있는 것(도구의 directory, 익명 volume, 등록)을 정리할 때 본다.
+아래는 그때의 runbook이다. **지금의 CI에는 해당하지 않는다.** P1-006(PR #34)이 이 글에 더한 문장(Compose plugin, syft·osv-scanner, 취약점 DB, label로 고르는 명령)은 그 task가 self-hosted 구성일 때 쓴 것이고, 지금도 맞는 것은 위의 표에 옮겼다. 그 기계들에 남아 있는 것(도구의 directory, 익명 volume, runner의 process와 container)을 정리할 때 본다(GitHub의 등록은 2026-12-24에 지웠다: 위 "보안").
 
 ### runner 둘
 
