@@ -1,0 +1,102 @@
+## R1 an individually revoked certificate is not refused: KILLED
+--- FAIL: TestRenewalRefusals (1.18s)
+    update_integration_test.go:426: a revoked certificate of an active Worker: enrollment: the session was replaced or closed
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.851s
+FAIL
+
+## R2 an expired certificate is not refused: KILLED
+--- FAIL: TestRenewalRefusals (0.98s)
+    update_integration_test.go:434: an expired certificate: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.676s
+FAIL
+
+## R3 the stream's certificate is not compared: KILLED
+--- FAIL: TestRenewalRefusals (0.61s)
+    update_integration_test.go:407: another certificate on the stream: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.277s
+FAIL
+
+## R4 a closed stream is not refused: KILLED
+--- FAIL: TestRenewalRefusals (1.34s)
+    update_integration_test.go:413: a closed stream: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.002s
+FAIL
+
+## R5 an owner who may not enroll is renewed: KILLED
+--- FAIL: TestRenewalRefusals (1.04s)
+    update_integration_test.go:385: without the right to enroll: {Updates:[{Seq:3 Certificate:[48 130 2 20 48 130 1 186 160 3 2 1 2 2 16 77 194 254 132 145 21 175 108 19 93 35 154 201 198 204 70 48 10 6 8 42 134 72 206 61 4 3 2 48 34 49 32 48 30 6 3 85 4 3 19 23 65 69 79 83 32 87 111 114 107 101 114 32 67 65 32 100 99 53 98 50 97 100 56 48 30 23 13 50 54 49 50 50 50 48 48 49 50 49 54 90 23 13 50 54 49 50 50 57 48 48 49 55 49 54 90 48 54 49 52 48 50 6 3 85 4 3 19 43 119 111 114 107 101 114 32 48 49 97 50 57 98 49 99 45 48 99 97 100 45 55 97 54 53 45 97 54 54 52 45 52 97 100 57 49 50 54 49 52 101 101 56 48 89 48 19 6 7 42 134 72 206 61 2 1 6 8 42 134 72 206 61 3 1 7 3 66 0 4 202 87 238 238 211 210 104 27 239 116 161 245 85 102 14 135 64 159 138 81 191 56 222 182 95 239 30 92 252 140 113 253 195 183 97 34 67 231 113 88 132 239 190 1 150 227 37 81 72 246 227 24 114 163 130 62 240 37 59 36 208 228 142 58 163 129 189 48 129 186 48 14 6 3 85 29 15 1 1 255 4 4 3 2 7 128 48 19 6 3 85 29 37 4 12 48 10 6 8 43 6 1 5 5 7 3 2 48 12 6 3 85 29 19 1 1 255 4 2 48 0 48 31 6 3 85 29 35 4 24 48 22 128 20 4 54 140 22 35 4 216 4 146 53 70 109 164 179 179 7 71 202 32 155 48 100 6 3 85 29 17 4 93 48 91 134 89 117 114 110 58 97 101 111 115 58 119 111 114 107 101 114 58 48 49 97 50 57 98 49 99 45 48 99 56 98 45 55 48 55 101 45 57 52 57 51 45 50 98 56 52 52 98 54 48 98 54 51 48 58 48 49 97 50 57 98 49 99 45 48 99 97 100 45 55 97 54 53 45 97 54 54 52 45 52 97 100 57 49 50 54 49 52 101 101 56 48 10 6 8 42 134 72 206 61 4 3 2 3 72 0 48 69 2 32 81 160 114 133 201 189 220 237 109 129 7 29 174 52 203 234 99 107 152 233 143 34 0 148 175 242 38 221 46 146 235 52 2 33 0 206 148 97 102 85 69 143 235 159 159 39 140 31 96 203 213 208 142 250 214 70 44 154 67 8 154 170 105 248 76 80 24]}] Renewal:issued}, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.745s
+FAIL
+
+## R6 a renewal that ends first is issued: KILLED
+--- FAIL: TestRenewalRefusals (0.73s)
+    update_integration_test.go:397: a renewal that ends first: {Updates:[{Seq:3 Certificate:[48 130 2 20 48 130 1 186 160 3 2 1 2 2 16 75 27 113 12 221 149 179 239 14 185 243 169 29 155 168 91 48 10 6 8 42 134 72 206 61 4 3 2 48 34 49 32 48 30 6 3 85 4 3 19 23 65 69 79 83 32 87 111 114 107 101 114 32 67 65 32 53 54 52 56 50 51 48 102 48 30 23 13 50 54 49 50 50 50 48 48 49 55 50 48 90 23 13 50 54 49 50 50 50 48 49 49 55 50 48 90 48 54 49 52 48 50 6 3 85 4 3 19 43 119 111 114 107 101 114 32 48 49 97 50 57 98 49 99 45 49 97 54 48 45 55 52 51 53 45 98 54 53 51 45 48 53 57 48 51 57 51 98 100 52 56 102 48 89 48 19 6 7 42 134 72 206 61 2 1 6 8 42 134 72 206 61 3 1 7 3 66 0 4 4 17 146 69 145 15 104 112 129 127 163 165 203 137 95 112 203 82 188 183 188 70 32 231 159 61 39 217 101 154 216 208 168 214 41 217 227 112 244 213 165 31 204 198 169 192 170 106 233 49 51 32 223 111 234 92 15 175 167 89 232 35 77 31 163 129 189 48 129 186 48 14 6 3 85 29 15 1 1 255 4 4 3 2 7 128 48 19 6 3 85 29 37 4 12 48 10 6 8 43 6 1 5 5 7 3 2 48 12 6 3 85 29 19 1 1 255 4 2 48 0 48 31 6 3 85 29 35 4 24 48 22 128 20 97 11 13 20 154 220 125 92 114 120 45 172 20 192 111 75 11 83 208 217 48 100 6 3 85 29 17 4 93 48 91 134 89 117 114 110 58 97 101 111 115 58 119 111 114 107 101 114 58 48 49 97 50 57 98 49 99 45 49 97 52 54 45 55 52 48 50 45 56 57 56 54 45 101 48 52 100 101 48 97 99 56 53 102 48 58 48 49 97 50 57 98 49 99 45 49 97 54 48 45 55 52 51 53 45 98 54 53 51 45 48 53 57 48 51 57 51 98 100 52 56 102 48 10 6 8 42 134 72 206 61 4 3 2 3 72 0 48 69 2 32 118 50 113 220 80 240 230 101 42 254 85 240 33 205 141 89 244 21 76 143 93 159 102 176 93 98 135 192 1 125 68 68 2 33 0 214 7 244 167 81 200 186 195 163 207 56 12 152 43 33 62 126 78 147 212 36 244 77 34 165 252 68 19 233 29 111 155]}] Renewal:issued}, <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.441s
+FAIL
+
+## R7 a renewal given and not used is pending for ever: KILLED
+--- FAIL: TestRenewalGivenAndNotUsed (0.98s)
+    update_integration_test.go:246: the key of a renewal given already: {Updates:[] Renewal:pending}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.695s
+FAIL
+
+## R8 activation does not revoke the parent: KILLED
+--- FAIL: TestRenewal (1.87s)
+    update_integration_test.go:210: the old certificate after the switch: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.558s
+FAIL
+
+## R9 the audit record does not carry the lineage: KILLED
+--- FAIL: TestRenewal (0.88s)
+    update_integration_test.go:161: renewal audit records ["worker:01a29b1c-46c3-7cec-a587-6ea843e825b7 certificate:5c51bf0852d2fda3210d07e8621061b10e0bf07eec5a78400a77ac254acaa707"], want "worker:01a29b1c-46c3-7cec-a587-6ea843e825b7 certificate:5c51bf0852d2fda3210d07e8621061b10e0bf07eec5a78400a77ac254acaa707 renews:0d8abd09449f5ac223dc1a4b801ef9a3fdb9aadeee99a3f91cb06599c70e3eea"
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.591s
+FAIL
+
+## R10 a cursor ahead is accepted: KILLED
+--- FAIL: TestRenewal (0.83s)
+    update_integration_test.go:196: an ack ahead of the registry: <nil>
+--- FAIL: TestUpdatesReplayAfterTheAck (0.76s)
+    update_integration_test.go:335: an ack ahead: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.322s
+
+## R11 no page limit: KILLED
+--- FAIL: TestUpdatesReplayAfterTheAck (0.91s)
+    update_integration_test.go:320: a page: [2 3 4 5 6 7 8 9 10 11 12]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.585s
+FAIL
+
+## R12 an earlier renewal is not replaced: PATTERN 0
+
+
+## R13 a stream of a replaced epoch activates: KILLED
+--- FAIL: TestUpdatesReplayAfterTheAck (1.15s)
+    update_integration_test.go:303: the replaced stream: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	2.641s
+FAIL
+
+## D1 renewed_from may name another Worker's certificate: KILLED
+--- FAIL: TestDatabaseGuardsControlUpdates (0.89s)
+    update_integration_test.go:561: a renewal of another Worker's certificate: err = <nil>, want SQLSTATE 23503 worker_certificates_renewed_from
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.599s
+FAIL
+
+## D2 RLS lets any certificate reach updates: KILLED
+--- FAIL: TestDatabaseGuardsControlUpdates (1.30s)
+    update_integration_test.go:505: the owner sees 1 updates
+    update_integration_test.go:518: another Worker sees 1 updates
+    update_integration_test.go:522: another Worker removed 1 updates
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.996s

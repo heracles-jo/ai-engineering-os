@@ -113,6 +113,23 @@ type Authority struct {
 	// trusted are the certificates a Worker certificate may chain to: the
 	// current CA first, then earlier ones kept through a rotation.
 	trusted []*x509.Certificate
+	// lifetime, when set, replaces CertificateLifetime and clockSkew
+	// (WithLifetime).
+	lifetime time.Duration
+}
+
+// WithLifetime returns a copy of a that signs certificates valid for
+// lifetime from the moment they are issued, with no allowance for clock
+// skew. It is for tests that watch a certificate run its course and be
+// renewed (ADR-031); lifetime must be shorter than CertificateLifetime.
+// Nothing in the binaries calls it.
+func (a *Authority) WithLifetime(lifetime time.Duration) (*Authority, error) {
+	if lifetime < time.Second || lifetime >= CertificateLifetime {
+		return nil, errors.New("enrollment: a test lifetime must be at least a second and shorter than CertificateLifetime")
+	}
+	short := *a
+	short.lifetime = lifetime
+	return &short, nil
 }
 
 // InitAuthority creates a new CA in dir, creating dir if needed. It refuses
@@ -481,9 +498,13 @@ func (a *Authority) issue(req Request, id Identity, now time.Time) (Certificate,
 		return Certificate{}, err
 	}
 	now = now.UTC().Truncate(time.Second)
+	lifetime, skew := CertificateLifetime, clockSkew
+	if a.lifetime > 0 {
+		lifetime, skew = a.lifetime, 0
+	}
 	// A certificate that outlived its CA would stop verifying before its
 	// own end.
-	notAfter := now.Add(CertificateLifetime)
+	notAfter := now.Add(lifetime)
 	if notAfter.After(a.cert.NotAfter) {
 		notAfter = a.cert.NotAfter
 	}
@@ -494,7 +515,7 @@ func (a *Authority) issue(req Request, id Identity, now time.Time) (Certificate,
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "worker " + tenant.FormatID(id.WorkerID)},
 		URIs:                  []*url.URL{id.uri()},
-		NotBefore:             now.Add(-clockSkew),
+		NotBefore:             now.Add(-skew),
 		NotAfter:              notAfter,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},

@@ -1,0 +1,26 @@
+# mutation n2c-fin-counted-not-sent
+diff --git a/internal/worker/vanish_test.go b/internal/worker/vanish_test.go
+index 52f541c..3077925 100644
+--- a/internal/worker/vanish_test.go
++++ b/internal/worker/vanish_test.go
+@@ -115,7 +115,7 @@ func (p *cutProxy) cutAll(fin bool) {
+                // The gateway never hears from this Worker again.
+                _ = upstream.Close()
+                if fin && open {
+-                       if err := client.(*net.TCPConn).CloseWrite(); err != nil {
++                       if err := error(nil); err != nil {
+                                p.t.Fatalf("the FIN to an open connection: %v", err)
+                        }
+                        p.fins++
+# cmd: go test -count=1 -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (1.11s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin (0.25s)
+        vanish_test.go:176: grpc/fin: the next dial came 216.051583ms after the cut
+        vanish_test.go:186: a FIN was noticed 216.051583ms after the cut, not within an interval (100ms): the silence, not the FIN, ended the stream
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin (0.30s)
+        vanish_test.go:176: wss/fin: the next dial came 219.828583ms after the cut
+        vanish_test.go:186: a FIN was noticed 219.828583ms after the cut, not within an interval (100ms): the silence, not the FIN, ended the stream
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        1.846s
+FAIL
+exit 1

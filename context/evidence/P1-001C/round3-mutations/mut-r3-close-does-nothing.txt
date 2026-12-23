@@ -1,0 +1,21 @@
+# mutation r3-close-does-nothing
+diff --git a/internal/workertransport/wss.go b/internal/workertransport/wss.go
+index 2d7f318..d49f21f 100644
+--- a/internal/workertransport/wss.go
++++ b/internal/workertransport/wss.go
+@@ -139,7 +139,5 @@ func (c *binaryConn) ConnectionState() tls.ConnectionState { return c.state }
+
+ // Do not wait for the peer's close handshake on cancellation or shutdown.
+ func (c *binaryConn) Close() error {
+-       err := c.ws.CloseNow()
+-       _ = c.Conn.Close() // stop NetConn's deadline timers after the socket is closed
+-       return err
++       return nil
+ }
+# cmd: go test -count=1 -run '^TestWSSMessageLimitFromTheGateway$' ./internal/gateway
+--- FAIL: TestWSSMessageLimitFromTheGateway (10.05s)
+    wss_limits_test.go:206: size 1048576: the endpoint did not end (read <nil>)
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       10.734s
+FAIL
+exit 1

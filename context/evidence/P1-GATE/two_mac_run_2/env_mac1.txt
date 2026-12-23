@@ -1,0 +1,10 @@
+ProductName:		macOS
+ProductVersion:		26.5.2
+BuildVersion:		25F84
+arm64
+Apple M1 Max
+git version 2.56.1
+git version 2.56.1
+go version go1.27.5 darwin/arm64
+Docker Engine 29.6.2
+Docker Compose version v5.3.1

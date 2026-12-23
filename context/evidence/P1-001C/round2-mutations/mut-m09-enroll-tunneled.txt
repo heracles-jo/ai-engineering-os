@@ -1,0 +1,21 @@
+# mutation m09-enroll-tunneled
+diff --git a/internal/gateway/server.go b/internal/gateway/server.go
+index 0445fed..16aa2d2 100644
+--- a/internal/gateway/server.go
++++ b/internal/gateway/server.go
+@@ -240,7 +240,7 @@ func (s *Server) HTTPServer(addr string, id *Identity, clientCAs *x509.CertPool,
+        if s.wss != nil {
+                // Share the very same configServer, including its per-certificate
+                // call and publication limits. Enrollment is never tunneled.
+-               h = s.withWSS(h, handler(rpc, nil, timeout))
++               h = s.withWSS(h, handler(rpc, api, timeout))
+        }
+        return &http.Server{
+                Addr:              addr,
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSDoesNotCarryEnrollment (0.01s)
+    wss_limits_test.go:395: through WSS: status 418, asked 2
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       12.600s
+FAIL
+exit 1

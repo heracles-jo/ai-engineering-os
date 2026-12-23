@@ -49,6 +49,11 @@ type configStore struct {
 	// rollbacks how often a rollback was asked for.
 	history   map[tenant.ID][]configrepo.Revision
 	rollbacks int
+	// moved is closed, and made anew, each time a scope gets a head:
+	// what the Workers that wait in WorkerAwait are woken by. awaits
+	// counts those calls.
+	moved  chan struct{}
+	awaits int
 }
 
 // keep makes rev the head of sc and a part of its history.
@@ -56,6 +61,54 @@ func (c *configStore) keep(sc *configrepo.Scope, rev *configrepo.Revision) {
 	rev.CreatedAt = time.Date(2026, 12, 20, 9, c.n, 0, 0, time.UTC)
 	sc.Head = rev
 	c.history[sc.ID] = append(c.history[sc.ID], *rev)
+	if c.moved != nil {
+		close(c.moved)
+	}
+	c.moved = make(chan struct{})
+}
+
+// awaitLimit is how long the store holds a WorkerAwait, as the Control
+// Plane does (ADR-034), only shorter.
+const awaitLimit = 2 * time.Second
+
+// WorkerAwait answers as the Control Plane's store does: at once when a
+// head is not what the Worker saw, and otherwise when one moves or the
+// wait is over.
+func (c *configStore) WorkerAwait(ctx context.Context, p configrepo.WorkerPeer, seen map[tenant.ID]tenant.ID) (bool, error) {
+	limit := time.NewTimer(awaitLimit)
+	defer limit.Stop()
+	c.mu.Lock()
+	c.awaits++
+	c.peers[p] = true
+	c.mu.Unlock()
+	for {
+		c.mu.Lock()
+		differ := len(seen) != len(c.scopes)
+		for _, sc := range c.scopes {
+			var head tenant.ID
+			if sc.Head != nil {
+				head = sc.Head.ID
+			}
+			if id, ok := seen[sc.ID]; !ok || id != head {
+				differ = true
+			}
+		}
+		if c.moved == nil {
+			c.moved = make(chan struct{})
+		}
+		moved := c.moved
+		c.mu.Unlock()
+		if differ {
+			return true, nil
+		}
+		select {
+		case <-moved:
+		case <-limit.C:
+			return false, nil
+		case <-ctx.Done():
+			return false, ctx.Err()
+		}
+	}
 }
 
 func newConfigStore(t *testing.T) *configStore {
@@ -346,7 +399,7 @@ func TestRunPublishesWhatWasChanged(t *testing.T) {
 	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 	laptopState, desktopState := p.enroll(), p.enroll()
 	// The gateway takes forty calls in ten seconds from a certificate. A
-	// Worker looks every fifteen seconds; one that looks as often as the
+	// Worker looks every eight seconds; one that looks as often as the
 	// other tests make it would be refused for most of this test.
 	followOptions := func(dir string) func(*RunOptions) {
 		return func(o *RunOptions) { o.SyncDir, o.SyncInterval = dir, 400*time.Millisecond }

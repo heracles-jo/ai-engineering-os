@@ -22,6 +22,9 @@ import (
 
 var testNow = time.Now()
 
+// at is a clock that stands at t.
+func at(t time.Time) func() time.Time { return func() time.Time { return t } }
+
 // testCA is a certificate authority for tests: it stands in for the Worker
 // CA, and for a public authority that signs an operator's certificate.
 type testCA struct {

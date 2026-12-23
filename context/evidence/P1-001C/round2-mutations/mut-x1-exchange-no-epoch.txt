@@ -1,0 +1,51 @@
+# mutation x1-exchange-no-epoch
+diff --git a/internal/enrollment/update.go b/internal/enrollment/update.go
+index adcfdb9..f1a2721 100644
+--- a/internal/enrollment/update.go
++++ b/internal/enrollment/update.go
+@@ -121,7 +121,7 @@ func (s *Service) onStream(ctx context.Context, p Peer, epoch int64, fn func(h *
+                }
+                err = tx.QueryRow(ctx,
+                        `SELECT control_seq FROM worker_sessions
+-                        WHERE tenant_id = $1 AND worker_id = $2 AND epoch = $3 AND cert_fingerprint = $4 AND disconnected_at IS NULL
++                        WHERE tenant_id = $1 AND worker_id = $2 AND $3::bigint > 0 AND cert_fingerprint = $4 AND disconnected_at IS NULL
+                         FOR UPDATE`,
+                        p.TenantID, p.WorkerID, epoch, p.Fingerprint[:]).Scan(&h.seq)
+                if errors.Is(err, pgx.ErrNoRows) {
+# cmd: go test -count=1 -run '^TestUpdatesReplayOverTheStream$' ./internal/controlplane
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:59686
+--- FAIL: TestUpdatesReplayOverTheStream (42.91s)
+    --- FAIL: TestUpdatesReplayOverTheStream/grpc (22.26s)
+        renewal_integration_test.go:740: the stream did not end
+    --- FAIL: TestUpdatesReplayOverTheStream/wss (20.65s)
+        renewal_integration_test.go:740: the stream did not end
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/controlplane  43.821s
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane       0.773s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker     0.714s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.578s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.439s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup        0.489s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.655s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.463s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock       0.477s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    0.692s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/events        0.640s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest     [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       0.674s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec       0.560s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity      0.600s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile       0.478s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry     0.637s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant        1.042s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb        [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/internal/version       0.473s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.500s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        0.684s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     0.571s [no tests to run]
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.454s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/workertransport       [no test files]
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.631s [no tests to run]
+FAIL
+exit 1

@@ -1,0 +1,6 @@
+## RB1 activation retires the parent without the link: KILLED
+--- FAIL: TestRollbackAfterTheWorkerMoved (0.54s)
+    update_integration_test.go:695: a renewal whose link the rollback removed retired its parent
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	1.223s
+FAIL

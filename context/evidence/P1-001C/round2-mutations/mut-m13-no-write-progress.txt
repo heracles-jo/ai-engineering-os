@@ -1,0 +1,21 @@
+# mutation m13-no-write-progress
+diff --git a/internal/gateway/wss.go b/internal/gateway/wss.go
+index 4771782..8a21f47 100644
+--- a/internal/gateway/wss.go
++++ b/internal/gateway/wss.go
+@@ -65,7 +65,7 @@ func (s *Server) withWSS(direct, rpc http.Handler) http.Handler {
+                if d := time.Duration(s.wssWriteByte.Load()); d > 0 {
+                        writeByte = d
+                }
+-               h2 := &http2.Server{IdleTimeout: idle, WriteByteTimeout: writeByte}
++               h2 := &http2.Server{IdleTimeout: idle, WriteByteTimeout: 0 * writeByte}
+                h2.ServeConn(conn, &http2.ServeConnOpts{
+                        Context: s.wss, Handler: rpc,
+                        BaseConfig: &http.Server{ErrorLog: log.New(errorLog{s.log}, "", 0)},
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSStalledConnectionEnds (10.02s)
+    wss_limits_test.go:286: the upgraded connection was not let go: gateway: 2 streams were still open: context deadline exceeded
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       21.976s
+FAIL
+exit 1

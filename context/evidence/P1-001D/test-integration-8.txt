@@ -1,0 +1,82 @@
+AEOS_TEST_OWNER=p1-001d-8 scripts/test-integration.sh -run 'TestRenewalAcrossARollback$|TestRollbackAfterTheWorkerMoved$' -v @ 68cb092: exit 0; container 0 after
+
+== r8-integ.txt ==
+postgres: postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) on 127.0.0.1:55072
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/controlplane   0.810s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/cmd/worker 0.669s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/audit 0.625s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/authz 0.455s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/backup    0.516s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configrepo    0.681s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/configspec    0.525s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest   [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/controlplane  0.852s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/dirlock   0.467s [no tests to run]
+=== RUN   TestRenewalAcrossARollback
+--- PASS: TestRenewalAcrossARollback (0.57s)
+=== RUN   TestRollbackAfterTheWorkerMoved
+--- PASS: TestRollbackAfterTheWorkerMoved (0.77s)
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/enrollment    2.106s
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/events    0.645s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/events/eventstest [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gatesmoke 0.597s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway   0.667s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/gitexec   0.528s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/identity  0.631s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/keyfile   0.462s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/telemetry 0.588s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/tenant    0.919s [no tests to run]
+?       github.com/heracles-jo/ai-engineering-os/internal/testdb    [no test files]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/version   0.464s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/webui 0.513s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker    0.667s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync 0.675s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/internal/workerproto   0.451s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok      github.com/heracles-jo/ai-engineering-os/db/migrations  0.729s [no tests to run]

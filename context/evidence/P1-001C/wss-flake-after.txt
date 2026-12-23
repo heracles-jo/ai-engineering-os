@@ -1,0 +1,4 @@
+# tree: work tree with the fix (loopback TCP), 12 'yes' processes as load
+# cmd: go test -race -run 'TestCrossTransportReplayAndFencing|TestWSS|TestUpdatesFollowTheHello' -count=40 ./internal/gateway
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	52.254s
+exit 0

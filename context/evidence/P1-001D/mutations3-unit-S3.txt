@@ -1,0 +1,6 @@
+## S3 spent drops whatever key is pending: KILLED
+--- FAIL: TestASpentWordForAnotherKeyKeepsThePendingKey (0.05s)
+    keys_test.go:220: a word about another key dropped the one waited for: {Version:1 Server:127.0.0.1:55276 ServerPin:sha256:3ca4535f07abbf6ad288951b15df03da95440063a0d4309af20bfa73fd91b676 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:91e3fb0779b8045052b8b210beba2b15 NextServerPin: ControlSeq:0 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.458s
+FAIL

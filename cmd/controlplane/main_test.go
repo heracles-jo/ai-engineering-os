@@ -239,6 +239,34 @@ func TestGatewayCommands(t *testing.T) {
 		t.Fatalf("gateway rotate:\n%s", out)
 	}
 	noGatewayKey(out)
+
+	// prepare, then rotate to what was prepared (ADR-031).
+	out, err = run(t, "gateway", "prepare")
+	if err != nil {
+		t.Fatalf("gateway prepare: %v\n%s", err, out)
+	}
+	next, err := gateway.LoadNextIdentity(dir, time.Now())
+	if err != nil || next == nil {
+		t.Fatalf("after prepare: %v", err)
+	}
+	if !strings.Contains(out, "fingerprint: "+next.Pin()) || !strings.Contains(out, "gateway rotate") {
+		t.Fatalf("gateway prepare:\n%s", out)
+	}
+	noGatewayKey(out)
+	if out, err := run(t, "gateway", "prepare"); err == nil {
+		t.Fatalf("a second prepare succeeded:\n%s", out)
+	}
+	if still, err := gateway.LoadIdentity(dir, time.Now()); err != nil || still.Pin() != rotated.Pin() {
+		t.Fatalf("prepare changed the certificate in use: %v", err)
+	}
+	out, err = run(t, "gateway", "rotate")
+	if err != nil {
+		t.Fatalf("gateway rotate to the prepared one: %v\n%s", err, out)
+	}
+	if now, err := gateway.LoadIdentity(dir, time.Now()); err != nil || now.Pin() != next.Pin() || !strings.Contains(out, "prepared certificate") {
+		t.Fatalf("gateway rotate to the prepared one:\n%s (%v)", out, err)
+	}
+	noGatewayKey(out)
 	// The CA is untouched by either command.
 	if _, err := enrollment.LoadAuthority(dir, time.Now()); err != nil {
 		t.Fatalf("the CA after the gateway commands: %v", err)
@@ -262,6 +290,7 @@ func TestServeRefusesAnUnusableGateway(t *testing.T) {
 		want string
 	}{
 		"a gateway without a CA":          {[]string{"--gateway-addr", "127.0.0.1:0"}, "needs the Worker CA"},
+		"WSS without a gateway":           {[]string{"--gateway-wss"}, "needs --gateway-addr"},
 		"a certificate without a gateway": {[]string{"--ca-dir", dir, "--gateway-tls-cert", "tls.crt", "--gateway-tls-key", "tls.key"}, "need --gateway-addr"},
 		"a certificate without its key":   {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0", "--gateway-tls-cert", "tls.crt"}, "go together"},
 		"a key without its certificate":   {[]string{"--ca-dir", dir, "--gateway-addr", "127.0.0.1:0", "--gateway-tls-key", "tls.key"}, "go together"},
@@ -626,6 +655,40 @@ func TestExitCode(t *testing.T) {
 	}
 	if out, err := run(t, "audit", "--help"); err != nil || !strings.Contains(out, "Exit status: 0") || !strings.Contains(out, "3 it does not") {
 		t.Errorf("the help does not say what the exit status means: %v\n%s", err, out)
+	}
+}
+
+// The pins serve tells Workers (ADR-031): the gateway's, and the one
+// prepared in the CA directory to replace it; a prepared file that cannot
+// be used stops the server.
+func TestServeGatewayPins(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "ca")
+	if _, err := enrollment.InitAuthority(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if id, pin, next, err := (serveOptions{caDir: dir}).gatewayIdentity(time.Now); id != nil || pin != "" || next != "" || err != nil {
+		t.Fatalf("no gateway: %v %q %q %v", id, pin, next, err)
+	}
+	o := serveOptions{caDir: dir, gatewayAddr: "127.0.0.1:0"}
+	id, err := gateway.InitIdentity(dir, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, pin, next, err := o.gatewayIdentity(time.Now); err != nil || got.Pin() != id.Pin() || pin != id.Pin() || next != "" {
+		t.Fatalf("nothing prepared: %q %q %v", pin, next, err)
+	}
+	prepared, err := gateway.PrepareIdentity(dir, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, pin, next, err := o.gatewayIdentity(time.Now); pin != id.Pin() || next != prepared.Pin() || err != nil {
+		t.Fatalf("prepared: %q %q %v", pin, next, err)
+	}
+	if err := os.Chmod(filepath.Join(dir, gateway.NextIdentityFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := o.gatewayIdentity(time.Now); err == nil {
+		t.Fatal("an exposed prepared file was told")
 	}
 }
 

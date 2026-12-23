@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
@@ -19,11 +20,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/zalando/go-keyring"
+	"golang.org/x/net/http2"
 	"google.golang.org/grpc"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
@@ -31,6 +35,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
 
 func TestMain(m *testing.M) {
@@ -137,10 +142,13 @@ func (ca *testCA) sign(template *x509.Certificate, public any, lifetime time.Dur
 // fakeRegistry stands in for the Worker registry. It accepts every
 // certificate as the test Worker until told otherwise.
 type fakeRegistry struct {
-	mu         sync.Mutex
-	verifyErr  error
-	verified   int
-	opened     []enrollment.Hello
+	mu        sync.Mutex
+	verifyErr error
+	verified  int
+	opened    []enrollment.Hello
+	// sessions are the fingerprints of the certificates sessions were
+	// opened with, in order.
+	sessions   [][32]byte
 	heartbeats int
 	closed     int
 }
@@ -155,6 +163,13 @@ func (f *fakeRegistry) counts() (verified, opened, heartbeats, closed int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.verified, len(f.opened), f.heartbeats, f.closed
+}
+
+// openedWith says whether a session was opened with the certificate der.
+func (f *fakeRegistry) openedWith(der []byte) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.sessions, sha256.Sum256(der))
 }
 
 func (f *fakeRegistry) hello(i int) enrollment.Hello {
@@ -175,10 +190,11 @@ func (f *fakeRegistry) VerifyPeer(_ context.Context, cert *x509.Certificate) (en
 	}, nil
 }
 
-func (f *fakeRegistry) OpenSession(_ context.Context, _ enrollment.Peer, h enrollment.Hello) (int64, error) {
+func (f *fakeRegistry) OpenSession(_ context.Context, p enrollment.Peer, h enrollment.Hello) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.opened = append(f.opened, h)
+	f.sessions = append(f.sessions, p.Fingerprint)
 	return int64(len(f.opened)), nil
 }
 
@@ -212,9 +228,20 @@ type plane struct {
 	// config, when set, is the gateway's configuration store.
 	config gateway.Config
 
-	mu       sync.Mutex
-	srv      *http.Server
-	requests []map[string]string
+	mu                        sync.Mutex
+	srv                       *http.Server
+	gw                        *gateway.Server
+	blockH2                   bool
+	h2Attempts, http1Attempts int
+	requests                  []map[string]string
+	// attempts are the Worker's streams in the order they reached the
+	// listener, each by its transport: a gRPC Connect, or a WSS upgrade
+	// (refused or not). wssRefused, when set, refuses the upgrade that
+	// would be attempt n.
+	attempts   []attempt
+	wssRefused func(n int) bool
+	// wssDone ends the upgraded connections of a scripted plane.
+	wssDone context.Context
 	// What the enrollment API does in place of signing.
 	refuse   int           // answer this status with a refusal
 	redirect string        // redirect to this URL
@@ -385,23 +412,125 @@ func (p *plane) serve(id *gateway.Identity) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	gw, err := gateway.New(gateway.Options{
-		Registry: p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
+		EnableWSS: true,
+		Registry:  p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
 	})
 	if err != nil {
 		p.t.Fatal(err)
 	}
 	srv := gw.HTTPServer(ln.Addr().String(), id, p.ca.pool(), p)
+	srv.TLSConfig.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if slices.Contains(hello.SupportedProtos, "h2") {
+			p.h2Attempts++
+			if p.blockH2 {
+				return nil, errors.New("h2 blocked")
+			}
+		} else {
+			p.http1Attempts++
+		}
+		return nil, nil
+	}
 	if p.script != nil {
 		scripted := grpc.NewServer()
 		workerv1.RegisterWorkerGatewayServer(scripted, p.script)
-		srv.Handler = gateway.Handler(scripted, p)
+		srv.Handler = p.scriptedWSS(gateway.Handler(scripted, p), gateway.Handler(scripted, nil))
 	}
+	srv.Handler = p.record(srv.Handler)
 	srv.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, slog.LevelDebug)
 	p.mu.Lock()
 	p.srv, p.addr, p.pin = srv, ln.Addr().String(), id.Pin()
+	p.gw = gw
 	p.mu.Unlock()
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	p.t.Cleanup(func() { _ = srv.Close() })
+	p.t.Cleanup(func() { _ = srv.Close(); gw.CloseWSS() })
+}
+
+// attempt is one stream of the Worker as the listener saw it.
+type attempt struct {
+	transport Transport
+	at        time.Time
+}
+
+// record notes each stream the Worker opens, by transport, before the
+// gateway (or the script) sees it.
+func (p *plane) record(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var tr Transport
+		switch {
+		case r.URL.Path == workertransport.Path:
+			tr = WSS
+		case r.ProtoMajor == 2 && r.URL.Path == workerv1.WorkerGateway_Connect_FullMethodName:
+			tr = GRPC
+		}
+		if tr != "" {
+			p.mu.Lock()
+			p.attempts = append(p.attempts, attempt{tr, time.Now()})
+			refuse := tr == WSS && p.wssRefused != nil && p.wssRefused(len(p.attempts))
+			p.mu.Unlock()
+			if refuse {
+				http.Error(w, "refused", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// transportsSeen returns the transports of the Worker's streams so far.
+func (p *plane) transportsSeen() []Transport {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]Transport, len(p.attempts))
+	for i, a := range p.attempts {
+		out[i] = a.transport
+	}
+	return out
+}
+
+func (p *plane) attemptTimes() []time.Time {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]time.Time, len(p.attempts))
+	for i, a := range p.attempts {
+		out[i] = a.at
+	}
+	return out
+}
+
+type transportKey struct{}
+
+// scriptedWSS serves the script over WSS as the gateway would: binary
+// WebSocket messages carrying HTTP/2 on the same TLS connection. It is
+// the script's endpoint, not the gateway's (whose WSS is tested in
+// internal/gateway); what is tested here is which transport the Worker
+// chooses.
+func (p *plane) scriptedWSS(direct, inner http.Handler) http.Handler {
+	if p.wssDone == nil {
+		var cancel context.CancelFunc
+		p.wssDone, cancel = context.WithCancel(context.Background())
+		p.t.Cleanup(cancel)
+	}
+	done := p.wssDone
+	tagged := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), transportKey{}, WSS)))
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != workertransport.Path {
+			direct.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), transportKey{}, GRPC)))
+			return
+		}
+		ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{workertransport.Subprotocol}})
+		if err != nil {
+			return
+		}
+		conn := workertransport.BinaryConn(ws, *r.TLS)
+		defer conn.Close()
+		stop := context.AfterFunc(done, func() { _ = conn.Close() })
+		defer stop()
+		(&http2.Server{}).ServeConn(conn, &http2.ServeConnOpts{Context: done, Handler: tagged})
+	})
 }
 
 // serveSame starts the listener again with the certificate it has.
@@ -417,9 +546,10 @@ func (p *plane) serveSame() {
 // stop closes the listener and every connection.
 func (p *plane) stop() {
 	p.mu.Lock()
-	srv := p.srv
+	srv, gw := p.srv, p.gw
 	p.mu.Unlock()
 	_ = srv.Close()
+	gw.CloseWSS()
 }
 
 // rotate replaces the gateway certificate, as `gateway rotate` and a
@@ -427,7 +557,7 @@ func (p *plane) stop() {
 func (p *plane) rotate() string {
 	p.t.Helper()
 	p.stop()
-	id, err := gateway.RotateIdentity(p.dir, time.Now())
+	id, _, err := gateway.RotateIdentity(p.dir, time.Now)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -512,12 +642,15 @@ type scripted struct {
 	mu       sync.Mutex
 	attempts []time.Time
 	serve    func(attempt int, stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope, workerv1.ControlEnvelope]) error
+	// serveBy, when set, is told the transport the stream came by.
+	serveBy func(attempt int, tr Transport, stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope, workerv1.ControlEnvelope]) error
 }
 
 func (s *scripted) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope, workerv1.ControlEnvelope]) error {
 	s.mu.Lock()
 	s.attempts = append(s.attempts, time.Now())
 	attempt := len(s.attempts)
+	serveBy := s.serveBy
 	s.mu.Unlock()
 	hello, err := stream.Recv()
 	if err != nil {
@@ -526,6 +659,10 @@ func (s *scripted) Connect(stream grpc.BidiStreamingServer[workerv1.WorkerEnvelo
 	if hello.GetHello() == nil {
 		return errors.New("the first message is no Hello")
 	}
+	if serveBy != nil {
+		tr, _ := stream.Context().Value(transportKey{}).(Transport)
+		return serveBy(attempt, tr, stream)
+	}
 	return s.serve(attempt, stream)
 }
 
@@ -533,6 +670,17 @@ func (s *scripted) times() []time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]time.Time(nil), s.attempts...)
+}
+
+// startScriptedBy runs a Control Plane whose stream is served by serve
+// on either transport.
+func startScriptedBy(t *testing.T, serve func(attempt int, tr Transport, stream grpc.BidiStreamingServer[workerv1.WorkerEnvelope, workerv1.ControlEnvelope]) error) *plane {
+	t.Helper()
+	p, s := startScripted(t, nil)
+	s.mu.Lock()
+	s.serveBy = serve
+	s.mu.Unlock()
+	return p
 }
 
 // startScripted runs a Control Plane whose stream is served by serve.

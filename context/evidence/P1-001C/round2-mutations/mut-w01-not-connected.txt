@@ -1,0 +1,38 @@
+# mutation w01-not-connected
+diff --git a/internal/worker/client.go b/internal/worker/client.go
+index 51ed408..0ceb7ed 100644
+--- a/internal/worker/client.go
++++ b/internal/worker/client.go
+@@ -245,7 +245,7 @@ func Run(ctx context.Context, o RunOptions) error {
+                        return nil
+                }
+                attempt = first
+-               if !connected && o.Transport.fallback(w.transport, err) {
++               if o.Transport.fallback(w.transport, err) {
+                        attempt = WSS
+                        log.Info("gateway unavailable before Hello acknowledgement; next attempt uses WSS")
+                }
+# cmd: go test -count=1 -run '.' ./internal/worker
+--- FAIL: TestAutoChoosesTheTransportOfEachAttempt (0.36s)
+    fallback_test.go:74: attempts by transport:
+         got [grpc wss grpc wss grpc wss grpc wss]
+        want [grpc wss grpc grpc grpc wss grpc wss]
+        log:
+        {"time":"2026-12-22T17:43:24.414424+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc"}
+        {"time":"2026-12-22T17:43:24.414432+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc","in":"5.537434ms","error":"Unavailable"}
+        {"time":"2026-12-22T17:43:24.426583+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"wss","traceId":""}
+        {"time":"2026-12-22T17:43:24.426901+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"wss","in":"5.181899ms","error":"Unavailable"}
+        {"time":"2026-12-22T17:43:24.436209+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc","traceId":""}
+        {"time":"2026-12-22T17:43:24.436403+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc"}
+        {"time":"2026-12-22T17:43:24.436407+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc","in":"4.417523ms","error":"Unavailable"}
+        {"time":"2026-12-22T17:43:24.447912+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"wss","in":"10.003736ms","error":"Internal"}
+        {"time":"2026-12-22T17:43:24.46141+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc"}
+        {"time":"2026-12-22T17:43:24.461416+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc","in":"16.84498ms","error":"DeadlineExceeded"}
+        {"time":"2026-12-22T17:43:24.480961+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"wss","in":"22.281741ms","error":"Unavailable"}
+        {"time":"2026-12-22T17:43:24.705365+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc"}
+        {"time":"2026-12-22T17:43:24.705375+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"grpc","in":"21.834014ms","error":"no answer to the last heartbeats"}
+        {"time":"2026-12-22T17:43:24.729739+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:63097","transport":"wss","code":"PermissionDenied"}
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        63.650s
+FAIL
+exit 1

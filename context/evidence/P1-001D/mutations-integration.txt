@@ -1,0 +1,95 @@
+# registry and migration mutations (PostgreSQL 18.7, run 1)
+## R1 registry does not remove acknowledged updates: KILLED
+--- FAIL: TestRenewal (2.95s)
+    update_integration_test.go:117: the renewed certificate names [urn:aeos:worker:01a29aad-5c70-7166-b8c6-f3403c93043e:01a29aad-5cfa-79e6-8398-63e265c1d9cd] until 2026-12-28 22:16:22 +0000 UTC; the old one [urn:aeos:worker:01a29aad-5c70-7166-b8c6-f3403c93043e:01a29aad-5cfa-79e6-8398-63e265c1d9cd] until 2026-12-28 22:16:22 +0000 UTC
+--- FAIL: TestUpdatesReplayAfterTheAck (1.83s)
+    update_integration_test.go:252: from zero: [2 3]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	5.510s
+
+## R2 registry renews outside the window: KILLED
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment [build failed]
+FAIL
+
+## R3 first use does not retire the renewed certificate: KILLED
+--- FAIL: TestRenewal (3.97s)
+    update_integration_test.go:170: the first stream of the renewed certificate: {Updates:[] Renewal: Retired:false}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.730s
+FAIL
+
+## R4 a cursor ahead is accepted: KILLED
+--- FAIL: TestRenewal (3.38s)
+    update_integration_test.go:159: an ack ahead of the registry: <nil>
+--- FAIL: TestUpdatesReplayAfterTheAck (2.25s)
+    update_integration_test.go:268: an ack ahead: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	6.324s
+
+## R5 a revoked Worker is not refused: SURVIVED
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.899s
+
+## R6 a lost renewal is not replaced: KILLED
+--- FAIL: TestRenewalRefusals (4.42s)
+    update_integration_test.go:291: the second renewal: {Updates:[{Seq:1 GatewayPin: NextGatewayPin: Certificate:[48 130 2 19 48 130 1 186 160 3 2 1 2 2 16 83 226 31 35 211 26 223 180 149 224 92 17 142 98 60 138 48 10 6 8 42 134 72 206 61 4 3 2 48 34 49 32 48 30 6 3 85 4 3 19 23 65 69 79 83 32 87 111 114 107 101 114 32 67 65 32 50 57 49 56 54 99 48 53 48 30 23 13 50 54 49 50 50 49 50 50 49 50 48 5 …(cut: certificate DER bytes)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	5.464s
+FAIL
+
+## R7 no backlog bound: KILLED
+--- FAIL: TestRenewalRefusals (2.96s)
+    update_integration_test.go:316: with a full backlog: renewal "issued", 8 updates
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.897s
+FAIL
+
+## R8 older pins are not superseded: KILLED
+--- FAIL: TestUpdatesReplayAfterTheAck (4.15s)
+    update_integration_test.go:228: a second prepared rotation: [{Seq:1 GatewayPin:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa NextGatewayPin:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb Certificate:[]} {Seq:2 GatewayPin:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa NextGatewayPin:sha256:cccccccccccccccccccccccccccccc …(cut: certificate DER bytes)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.847s
+FAIL
+
+## R9 the key in use counts as a pending renewal: KILLED
+--- FAIL: TestRenewal (2.45s)
+    update_integration_test.go:105: a request for the key in use: {Updates:[] Renewal:pending Retired:false}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.189s
+FAIL
+
+## R10 the stale epoch is not fenced: KILLED
+--- FAIL: TestUpdatesReplayAfterTheAck (6.77s)
+    update_integration_test.go:256: the replaced stream: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	7.503s
+FAIL
+
+## D1 RLS lets any certificate reach updates: KILLED
+--- FAIL: TestDatabaseGuardsControlUpdates (3.92s)
+    update_integration_test.go:355: the owner sees 1 updates
+    update_integration_test.go:368: another Worker sees 1 updates
+    update_integration_test.go:372: another Worker removed 1 updates
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.674s
+
+## D2 updates of both kinds allowed: KILLED
+--- FAIL: TestDatabaseGuardsControlUpdates (3.34s)
+    update_integration_test.go:397: an update of both kinds: err = <nil>, want SQLSTATE 23514 worker_control_updates_kind
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.147s
+FAIL
+
+# rerun R1, R2 after commit 0f5094f (test fix) and the R2 form that compiles
+## R1 registry does not remove acknowledged updates: KILLED
+--- FAIL: TestUpdatesReplayAfterTheAck (1.95s)
+    update_integration_test.go:257: from zero: [2 3]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	4.271s
+FAIL
+
+## R2 registry renews outside the window: KILLED
+--- FAIL: TestRenewal (3.03s)
+    update_integration_test.go:96: an early request: {Updates:[] Renewal:refused Retired:false}
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/enrollment	3.796s
+FAIL

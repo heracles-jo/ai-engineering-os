@@ -1,0 +1,14 @@
+B restart 2026-12-22T08:48:35Z
+08:48:35 stream
+08:48:35 {"time":"2026-12-22T17:48:35.728545+09:00","level":"INFO","msg":"connected","workerId":"01a29cea-5fab-7001-9a65-fea027aad5ab","server":"127.0.0.1:18443","traceId":"6f8203e0d32b9aa0df548644124d25a8"}
+08:48:35 {"time":"2026-12-22T17:48:35.913209+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29cea-5fab-7001-9a65-fea027aad5ab","server":"127.0.0.1:18443","scope":"01a29cea-9d67-7337-af63-2f1b3dae82c3","seq":5,"changes":1,"conflicts":0}
+08:48:50 heartbeat 1797929330695853000
+08:48:50 rtt 36260000
+08:49:05 {"time":"2026-12-22T17:49:05.121853+09:00","level":"WARN","msg":"configuration was not followed this time","workerId":"01a29cea-5fab-7001-9a65-fea027aad5ab","server":"127.0.0.1:18443","errorClass":"rpc.Unauthenticated"}
+08:49:05 heartbeat 1797929345695616000
+08:49:05 {"time":"2026-12-22T17:49:05.718388+09:00","level":"ERROR","msg":"refused by the Control Plane","workerId":"01a29cea-5fab-7001-9a65-fea027aad5ab","server":"127.0.0.1:18443","code":"Unauthenticated"}
+08:49:05 Error: worker: the Control Plane does not accept this Worker's certificate (revoked, expired, or its owner left the organization); enroll again
+08:49:05 B exit=1
+B ssh ended 2026-12-22T08:49:05Z
+
+[exited with code 0]

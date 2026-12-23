@@ -1,0 +1,5 @@
+# HEAD fe4cde0; cmd: make contract-breaking
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
+exit 0

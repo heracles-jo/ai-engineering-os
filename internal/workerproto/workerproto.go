@@ -39,6 +39,18 @@ const (
 	MaxCapabilityLength = 64
 )
 
+// RenewalDue reports whether a certificate valid from notBefore to
+// notAfter is in its renewal window at now: the last third of its
+// validity (ADR-031). For a Worker certificate of seven days that is about
+// the last 56 hours. Both sides judge it: the Worker to ask, the Control
+// Plane to grant.
+func RenewalDue(notBefore, notAfter, now time.Time) bool {
+	if !notBefore.Before(notAfter) {
+		return false
+	}
+	return !now.Before(notAfter.Add(-notAfter.Sub(notBefore) / 3))
+}
+
 // Supported reports whether the gateway of this build accepts a Worker that
 // speaks protocol version v.
 func Supported(v string) bool { return v == Version }

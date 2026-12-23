@@ -1,0 +1,30 @@
+$ grep -Fx "from B" sync/personal/theme.txt
+from B
+exit=0
+$ ./worker config status --state-dir state
+Configuration, personal scope: revision 2 (1 files), 1 in conflict
+  conflict: theme.txt (this PC changed it, the configuration changed it)
+  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.
+exit=0
+$ ./worker config diff theme.txt --state-dir state
+Error: configsync: the applied revision is not on this PC whole; run the Worker while it is connected, then try again
+exit=1
+$ ./worker config resolve --mine theme.txt --state-dir state
+theme.txt: this PC's file stays and is published at the Worker's next look.
+exit=0
+resolve done at Mac2 epoch 1797929168.419
+$ grep -Fx "from B" sync/personal/theme.txt
+from B
+exit=0
+$ ./worker config history --state-dir state
+Revisions of the owner's own configuration, newest first:
+     3  2026-12-22T08:46:27Z  (this PC follows it)
+     2  2026-12-22T08:45:37Z
+     1  2026-12-22T08:44:02Z
+exit=0
+$ ./worker config status --state-dir state
+Configuration, personal scope: revision 3 (1 files)
+exit=0
+$ ./worker config diff theme.txt --state-dir state
+No difference.
+exit=0

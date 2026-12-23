@@ -1,0 +1,13 @@
+# github.com/heracles-jo/ai-engineering-os/internal/enrollment
+# [github.com/heracles-jo/ai-engineering-os/internal/enrollment]
+vet: internal/enrollment/update_integration_test.go:41:51: undefined: Exchange
+# github.com/heracles-jo/ai-engineering-os/internal/gateway
+# [github.com/heracles-jo/ai-engineering-os/internal/gateway]
+vet: internal/gateway/updates_test.go:24:25: undefined: enrollment.Exchange
+# github.com/heracles-jo/ai-engineering-os/internal/worker
+# [github.com/heracles-jo/ai-engineering-os/internal/worker]
+vet: internal/worker/renewal_test.go:94:25: undefined: workerv1.ControlUpdate
+# github.com/heracles-jo/ai-engineering-os/internal/controlplane_test
+# [github.com/heracles-jo/ai-engineering-os/internal/controlplane_test]
+vet: internal/controlplane/renewal_integration_test.go:460:58: undefined: workerv1.ControlUpdate
+exit=1

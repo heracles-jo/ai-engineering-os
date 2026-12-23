@@ -1,0 +1,17 @@
+# 변형 3 (사본): internal/gateway/server.go의 heartbeat에서 s.verify(ctx, cert) 조건문 삭제. 2026-12-22, orchestrator
+# go build ./... → exit 0, smoke → exit 1
+    smoke_integration_test.go:32: setup: long=false elapsed=6.664476416s
+    smoke_integration_test.go:97: a: enroll and wait for both initial directory surveys
+    smoke_integration_test.go:108: a: enroll and wait for both initial directory surveys elapsed=2.883663834s
+    smoke_integration_test.go:181: b: publish, apply, then race two edits on the same base
+    smoke_integration_test.go:233: b: publish, apply, then race two edits on the same base elapsed=14.7966475s
+    smoke_integration_test.go:247: c: exercise both path exclusion and server scanning alongside a publishable change
+    smoke_integration_test.go:263: c: exercise both path exclusion and server scanning alongside a publishable change elapsed=6.251792875s
+    smoke_integration_test.go:328: d: disconnect B, publish while it is stopped and resume with the same state
+    smoke_integration_test.go:350: d: disconnect B, publish while it is stopped and resume with the same state elapsed=3.652005667s
+    smoke_integration_test.go:408: e: revoke connected B and try the same certificate again
+    smoke_integration_test.go:423: B reconnected before certificate refusal
+--- FAIL: TestP1GateSmoke (49.49s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	50.095s
+FAIL

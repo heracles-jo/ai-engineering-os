@@ -1,0 +1,18 @@
+#!/bin/zsh
+# usage: mut.sh name file perl-expr "pkgs" testregex [integration]
+S=<tmp>/r2
+cd $S/src || exit 2
+name=$1 file=$2 expr=$3 pkg=$4 re=$5 integ=$6
+out=$S/out/mut-$name.txt
+perl -0pi -e "$expr" ${=file}
+if git diff --quiet; then echo "$name: MUTATION NOT APPLIED"; exit 3; fi
+{ echo "# mutation $name"; git diff; echo "# cmd: go test -count=1 -run '$re' $pkg"; } > $out
+if [ -n "$integ" ]; then
+  AEOS_TEST_OWNER=p1-001c-2-mut GOFLAGS='-count=1 -timeout=20m' GO=go mise exec -- scripts/test-integration.sh -run "$re" ${=pkg} >> $out 2>&1
+else
+  mise exec -- go test -count=1 -run "$re" ${=pkg} >> $out 2>&1
+fi
+rc=$?
+echo "exit $rc" >> $out
+git checkout -q -- .
+if [ $rc -eq 0 ]; then echo "$name: SURVIVED"; else echo "$name: killed (exit $rc) $(grep -E '^\s*--- FAIL' $out | head -4 | tr -s ' ' | tr '\n' ' ')"; fi

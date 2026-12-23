@@ -1,0 +1,4 @@
+$ python3 -c "import time;print(\"A edit at Mac1 epoch %.3f\"%time.time())"; printf "from A
+" > sync/personal/theme.txt
+A edit at Mac1 epoch 1797942586.598
+exit=0

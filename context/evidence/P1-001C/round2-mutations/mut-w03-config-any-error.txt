@@ -1,0 +1,21 @@
+# mutation w03-config-any-error
+diff --git a/internal/worker/config.go b/internal/worker/config.go
+index f6ad438..8e1db99 100644
+--- a/internal/worker/config.go
++++ b/internal/worker/config.go
+@@ -280,7 +280,7 @@ func (t Transport) askConfig(ctx context.Context, stateDir, kind string, fn func
+                        break
+                }
+                _ = conn.Close()
+-               if ctx.Err() != nil || !t.fallback(attempt, err) {
++               if ctx.Err() != nil || attempt == WSS || t == GRPC {
+                        break
+                }
+                attempt = WSS
+# cmd: go test -count=1 -run '.' ./internal/worker
+--- FAIL: TestConfigRefusalIsNotAskedAgainOverWSS (0.18s)
+    fallback_test.go:182: HTTP/1.1 connections 1 → 2, h2 1, attempts [wss]: the refusal was asked again over WSS
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        76.917s
+FAIL
+exit 1

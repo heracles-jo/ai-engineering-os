@@ -1,0 +1,33 @@
+# 553bafb을 git archive로 푼 사본 + requests_test.go(이 branch의 것 그대로) + base_review3_test.go(before-change-4-base_review3_test.go.txt)
+# go test -count=1 -timeout 10m -run '<아래 test>' ./internal/worker/ — 단언 줄과 판정만 옮겼다(긴 Worker log는 뺐다)
+--- FAIL: TestAStateDirectorySpelledAnotherWay (0.32s)
+    --- FAIL: TestAStateDirectorySpelledAnotherWay/a_spelling_of_another_directory (0.07s)
+        base_review3_test.go:64: trust-server by a spelling of another directory: <nil>; worker.json {Version:1 Server:127.0.0.1:51178 ServerPin:sha256:300fd6614b065f603d16ee5f0a09d2117247a10f8730a55c4c79a89cd1c258c2 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:c62a370c4580d72371823c6f76db0ca3 NextServerPin: ControlSe
+--- FAIL: TestReplacedWhileTheWorkerReads (0.07s)
+    base_review3_test.go:108: Run returned keyfile: 4f5fba25d80cbb748b280c43239c7ab5.crt: file does not exist while an enrollment replaced the one it read; its log:
+--- FAIL: TestAnnouncementsThatComeAndGo (2.03s)
+    base_review3_test.go:147: 212 streams in two seconds
+--- FAIL: TestAKeychainThatCannotDecodeTheKey (20.09s)
+    --- FAIL: TestAKeychainThatCannotDecodeTheKey/base64 (10.04s)
+        base_review3_test.go:199: timed out waiting for the update kept
+    --- FAIL: TestAKeychainThatCannotDecodeTheKey/hex (10.05s)
+        base_review3_test.go:199: timed out waiting for the update kept
+--- FAIL: TestWaitingForTheLockEnds (10.68s)
+    base_review3_test.go:236: Run did not stop in 10.001778334s while it waited for the lock
+--- FAIL: TestReplacedKeysWithADamagedKeyInUse (0.00s)
+    base_review3_test.go:244: "", []
+--- FAIL: TestSaveStateRefusesTwoRoles (0.06s)
+    base_review3_test.go:255: saveState wrote a pending key that is also retired
+--- FAIL: TestALateAnswerToTheRequestOut (30.14s)
+    --- FAIL: TestALateAnswerToTheRequestOut/16s (10.03s)
+        requests_test.go:120: timed out waiting for a request for another key
+    --- FAIL: TestALateAnswerToTheRequestOut/22s (10.06s)
+        requests_test.go:120: timed out waiting for a request for another key
+    --- FAIL: TestALateAnswerToTheRequestOut/29s (10.05s)
+        requests_test.go:120: timed out waiting for a request for another key
+--- FAIL: TestAnAnswerIsTakenOnce (0.48s)
+    requests_test.go:163: request 2 is for c27c6cc32cfda10c5fb3ac3703eb3da6, the first for 67664037d5185cd64c354dda085fe765: a word that came again dropped the key
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	64.700s
+FAIL
+exit 1

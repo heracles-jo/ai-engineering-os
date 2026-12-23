@@ -1,0 +1,70 @@
+A start 2026-12-22T12:27:28Z cwd=$W1 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect worker-probe run --state-dir state --sync-dir sync
+12:27:29.442 stream
+12:27:29.467 {"time":"2026-12-22T21:27:29.4675+09:00","level":"INFO","msg":"connected","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","traceId":"1782bb9152bf6751e633722ec7027b92"}
+12:27:44.447 heartbeat 1797942464446601000
+12:27:44.474 rtt 27926000
+12:27:59.448 heartbeat 1797942479447086000
+12:27:59.451 rtt 4648000
+12:28:14.447 heartbeat 1797942494446217000
+12:28:14.463 rtt 17670000
+12:28:29.449 heartbeat 1797942509448052000
+12:28:29.476 rtt 27431000
+12:28:33.030 {"time":"2026-12-22T21:28:33.029029+09:00","level":"INFO","msg":"changes were published","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":1,"changes":1}
+12:28:33.251 {"time":"2026-12-22T21:28:33.250927+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":1,"changes":0,"conflicts":0}
+12:28:44.446 heartbeat 1797942524446532000
+12:28:44.453 rtt 7134000
+12:28:59.448 heartbeat 1797942539447622000
+12:28:59.474 rtt 27184000
+12:29:14.446 heartbeat 1797942554445932000
+12:29:14.451 rtt 5988000
+12:29:29.446 heartbeat 1797942569445604000
+12:29:29.461 rtt 15669000
+12:29:44.448 heartbeat 1797942584447886000
+12:29:44.459 rtt 11607000
+12:29:59.447 heartbeat 1797942599446701000
+12:29:59.454 rtt 7846000
+12:30:13.153 {"time":"2026-12-22T21:30:13.153135+09:00","level":"INFO","msg":"changes were published","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":2,"changes":1}
+12:30:13.271 {"time":"2026-12-22T21:30:13.271565+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":2,"changes":0,"conflicts":0}
+12:30:14.448 heartbeat 1797942614448046000
+12:30:14.451 rtt 3887000
+12:30:29.450 heartbeat 1797942629449549000
+12:30:29.486 rtt 36739000
+12:30:44.449 heartbeat 1797942644449012000
+12:30:44.455 rtt 6164000
+12:30:59.449 heartbeat 1797942659448407000
+12:30:59.457 rtt 8702000
+12:31:05.454 {"time":"2026-12-22T21:31:05.454815+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":3,"changes":1,"conflicts":0}
+12:31:14.449 heartbeat 1797942674449448000
+12:31:14.457 rtt 7780000
+12:31:29.449 heartbeat 1797942689448267000
+12:31:29.460 rtt 11722000
+12:31:44.450 heartbeat 1797942704449811000
+12:31:44.457 rtt 7558000
+12:31:55.040 {"time":"2026-12-22T21:31:55.03956+09:00","level":"WARN","msg":"files were refused and are left out","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","files":1}
+12:31:59.451 heartbeat 1797942719450964000
+12:31:59.460 rtt 9189000
+12:32:10.644 {"time":"2026-12-22T21:32:10.644512+09:00","level":"INFO","msg":"changes were published","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":4,"changes":1}
+12:32:10.777 {"time":"2026-12-22T21:32:10.777458+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":4,"changes":0,"conflicts":0}
+12:32:14.448 heartbeat 1797942734448893000
+12:32:14.463 rtt 14410000
+12:32:29.451 heartbeat 1797942749450821000
+12:32:29.456 rtt 6062000
+12:32:44.453 heartbeat 1797942764451091000
+12:32:44.455 rtt 4325000
+12:32:59.453 heartbeat 1797942779452427000
+12:32:59.458 rtt 6086000
+12:33:14.451 heartbeat 1797942794451612000
+12:33:14.457 rtt 4622000
+12:33:18.460 {"time":"2026-12-22T21:33:18.460332+09:00","level":"INFO","msg":"changes were published","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":5,"changes":1}
+12:33:18.563 {"time":"2026-12-22T21:33:18.563377+09:00","level":"INFO","msg":"a revision was applied","workerId":"01a29db8-5fda-72da-9058-a78b14b5ef5a","server":"127.0.0.1:18443","scope":"01a29db8-9547-7316-a3d4-ff5f7b65b04e","seq":5,"changes":0,"conflicts":0}
+12:33:29.454 heartbeat 1797942809452749000
+12:33:29.463 rtt 11044000
+12:33:44.454 heartbeat 1797942824454021000
+12:33:44.462 rtt 8259000
+12:33:59.451 heartbeat 1797942839451179000
+12:33:59.456 rtt 5393000
+12:34:14.454 heartbeat 1797942854453435000
+12:34:14.460 rtt 6909000
+12:34:29.460 heartbeat 1797942869459141000
+12:34:29.487 rtt 28153000
+A exit=0 2026-12-22T12:34:42Z

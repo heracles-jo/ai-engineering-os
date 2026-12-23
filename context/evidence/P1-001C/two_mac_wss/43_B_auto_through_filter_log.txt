@@ -1,0 +1,13 @@
+B start 2026-12-22T13:37:15Z cwd=$W2 cmd: GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerGateway/Connect ./worker-probe run --state-dir state --sync-dir sync --transport auto </dev/null
+13:37:15.865 {"time":"2026-12-22T22:37:15.861897+09:00","level":"INFO","msg":"gateway unavailable before Hello acknowledgement; next attempt uses WSS","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"grpc"}
+13:37:15.865 {"time":"2026-12-22T22:37:15.861955+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"grpc","in":"1.077698841s","error":"Unavailable"}
+13:37:17.026 stream
+13:37:17.129 {"time":"2026-12-22T22:37:17.127003+09:00","level":"INFO","msg":"connected","workerId":"01a29df3-e571-7e03-a0e1-96e498c79ce1","server":"127.0.0.1:18443","transport":"wss","traceId":"2328bb380cfaef92620d68901b92d1aa"}
+13:37:32.027 heartbeat 1797946652025405000
+13:37:32.040 rtt 13072000
+13:37:47.028 heartbeat 1797946667025306000
+13:37:47.043 rtt 12668000
+13:38:02.028 heartbeat 1797946682025220000
+13:38:02.042 rtt 13064000
+13:38:05.876 B exit=0
+B ssh ended 2026-12-22T13:38:05Z

@@ -1,0 +1,8 @@
+=== RUN   TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere
+    relative_test.go:181: open by "../link2/../store": <nil>
+--- FAIL: TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere (0.47s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	0.810s
+FAIL
+exit 1
+(command: go test -count=1 -v -run 'TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere' ./internal/configrepo/ ; state: store.go as in round three (commit e1d05c9: two readings compared), the round-four test, real gitleaks on PATH. Review 3 M1: LoadSigner("../link2/../store") loaded the key of base/real/store and Open opened base/store)

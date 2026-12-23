@@ -584,6 +584,7 @@ func TestWorkerConfigOperations(t *testing.T) {
 		"PublishConfig":       "stream PublishConfigRequest -> PublishConfigResponse",
 		"ListConfigRevisions": "ListConfigRevisionsRequest -> ListConfigRevisionsResponse",
 		"RollbackConfig":      "RollbackConfigRequest -> RollbackConfigResponse",
+		"AwaitConfig":         "AwaitConfigRequest -> AwaitConfigResponse",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("WorkerConfig = %v\nwant         %v", got, want)

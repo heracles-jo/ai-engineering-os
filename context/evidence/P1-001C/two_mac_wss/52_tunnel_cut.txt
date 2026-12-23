@@ -1,0 +1,5 @@
+## 5b: tunnel 3 cut (TERM) at 2026-12-22T13:40:30.369+00:00
+## tunnel 4 reopen requested 2026-12-22T13:40:52.949+00:00
+tunnel 4 listener check 13:41:00
+COMMAND     PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+sshd-sess 74199 <user>   12u  IPv4 0xb6b3bca40fa4c2f0      0t0  TCP 127.0.0.1:18443 (LISTEN)

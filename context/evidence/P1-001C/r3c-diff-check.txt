@@ -1,0 +1,2 @@
+# HEAD c0145c4 2026-12-22T13:41:30Z, with the r3c files staged; cmd: git diff --check origin/agent/P1-001D-2...HEAD && git diff --cached --check
+exit 0

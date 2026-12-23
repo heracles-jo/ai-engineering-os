@@ -1,0 +1,29 @@
+# mutation w02b-zero-wait-before-wss
+diff --git a/internal/worker/client.go b/internal/worker/client.go
+index 51ed408..664acbf 100644
+--- a/internal/worker/client.go
++++ b/internal/worker/client.go
+@@ -311,6 +311,9 @@ func Run(ctx context.Context, o RunOptions) error {
+                        log.Warn("another connection took this Worker's place; is a second copy running?")
+                }
+                wait := jitter(backoff)
++               if attempt == WSS {
++                       wait = 0
++               }
+                log.Warn("disconnected; connecting again", "in", wait.String(), "error", describe(err))
+                select {
+                case <-ctx.Done():
+# cmd: go test -count=1 -run '.' ./internal/worker
+--- FAIL: TestAutoBacksOffAcrossTransports (0.26s)
+    fallback_test.go:135: wait 1 said 0s; want 20ms ±20%
+    fallback_test.go:138: attempt 2 (wss) came 1.826375ms after the one before; want at least 16ms
+    fallback_test.go:135: wait 3 said 0s; want 80ms ±20%
+    fallback_test.go:138: attempt 4 (wss) came 1.76425ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 5 said 0s; want 80ms ±20%
+    fallback_test.go:138: attempt 6 (wss) came 2.764291ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 7 said 0s; want 80ms ±20%
+    fallback_test.go:138: attempt 8 (wss) came 1.836667ms after the one before; want at least 64ms
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        70.546s
+FAIL
+exit 1

@@ -1,0 +1,8 @@
+--- FAIL: TestRVRunningWorkerUndoesTrustServer (0.27s)
+    rv_overwrite_test.go:38: OVERWRITTEN: trust-server set sha256:ccccccccc, worker.json now pins sha256:123325c94
+--- FAIL: TestRVSkewedClockNeverRenews (0.44s)
+    rv_skew_test.go:80: streams=1 issued=1 requests=4 sameKey=true keyIDChanged=false pending="bfe5bf86b9e80e076396fa21650d51a6"
+    rv_skew_test.go:82: STUCK: the Worker ignored the one certificate the registry will issue for its pending key and keeps asking for the same key
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.394s
+FAIL

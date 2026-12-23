@@ -1,0 +1,6 @@
+# HEAD c0145c4 2026-12-22T13:34:45Z; cmd: go test -count=1 ./internal/worker/... ./internal/gateway/... ./internal/workertransport/...
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker        57.458s
+ok      github.com/heracles-jo/ai-engineering-os/internal/worker/configsync     134.923s
+ok      github.com/heracles-jo/ai-engineering-os/internal/gateway       11.865s
+ok      github.com/heracles-jo/ai-engineering-os/internal/workertransport       1.670s
+exit 0

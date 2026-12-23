@@ -1,0 +1,17 @@
+# the same scratch copy with the test of this commit (only the first disconnect line after the cut is read); exit 0 (three runs of three)
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/silent
+    vanish_test.go:179: grpc/silent: the next dial came 213.786417ms after the cut
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin
+    vanish_test.go:179: grpc/fin: the next dial came 13.235667ms after the cut
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent
+    vanish_test.go:179: wss/silent: the next dial came 216.860041ms after the cut
+=== RUN   TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin
+    vanish_test.go:179: wss/fin: the next dial came 10.972625ms after the cut
+--- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport (1.89s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/silent (0.58s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/grpc/fin (0.37s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent (0.57s)
+    --- PASS: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/fin (0.37s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	2.619s

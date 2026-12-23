@@ -1,0 +1,25 @@
+# mutation v1-graceful-close
+diff --git a/internal/workertransport/wss.go b/internal/workertransport/wss.go
+index 2d7f318..05fd517 100644
+--- a/internal/workertransport/wss.go
++++ b/internal/workertransport/wss.go
+@@ -139,7 +139,7 @@ func (c *binaryConn) ConnectionState() tls.ConnectionState { return c.state }
+
+ // Do not wait for the peer's close handshake on cancellation or shutdown.
+ func (c *binaryConn) Close() error {
+-       err := c.ws.CloseNow()
++       err := c.ws.Close(websocket.StatusNormalClosure, "")
+        _ = c.Conn.Close() // stop NetConn's deadline timers after the socket is closed
+        return err
+ }
+# cmd: go test -count=1 -run '^TestAVanishedGatewayIsNoticedOnEitherTransport$' ./internal/worker
+--- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport (1.67s)
+    --- FAIL: TestAVanishedGatewayIsNoticedOnEitherTransport/wss/silent (1.25s)
+        vanish_test.go:176: wss/silent: the next dial came 1.212949459s after the cut
+        vanish_test.go:178: the next dial came 1.212949459s after the cut; the silence is 200ms. Log:
+            {"time":"2026-12-22T22:27:28.048179+09:00","level":"INFO","msg":"connected","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:49365","transport":"wss","traceId":"edb4456a8df149631008499fc0751a5d"}
+            {"time":"2026-12-22T22:27:29.249358+09:00","level":"WARN","msg":"disconnected; connecting again","workerId":"0190a1b2-0000-7000-8000-00000000000b","server":"127.0.0.1:49365","transport":"wss","in":"8.62183ms","error":"no answer to the last heartbeats"}
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        2.386s
+FAIL
+exit 1

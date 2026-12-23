@@ -1,0 +1,31 @@
+# mutation w02c-no-growth-auto
+diff --git a/internal/worker/client.go b/internal/worker/client.go
+index 51ed408..3653bb2 100644
+--- a/internal/worker/client.go
++++ b/internal/worker/client.go
+@@ -310,6 +310,7 @@ func Run(ctx context.Context, o RunOptions) error {
+                if status.Code(err) == codes.Aborted {
+                        log.Warn("another connection took this Worker's place; is a second copy running?")
+                }
++               if o.Transport != GRPC { backoff = o.MinBackoff }
+                wait := jitter(backoff)
+                log.Warn("disconnected; connecting again", "in", wait.String(), "error", describe(err))
+                select {
+# cmd: go test -count=1 -run '.' ./internal/worker
+--- FAIL: TestAutoBacksOffAcrossTransports (0.31s)
+    fallback_test.go:135: wait 2 said 17.016921ms; want 40ms ±20%
+    fallback_test.go:138: attempt 3 (grpc) came 31.555542ms after the one before; want at least 32ms
+    fallback_test.go:135: wait 3 said 18.280346ms; want 80ms ±20%
+    fallback_test.go:138: attempt 4 (wss) came 45.008791ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 4 said 20.340828ms; want 80ms ±20%
+    fallback_test.go:138: attempt 5 (grpc) came 27.637917ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 5 said 20.843224ms; want 80ms ±20%
+    fallback_test.go:138: attempt 6 (wss) came 26.176ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 6 said 21.144887ms; want 80ms ±20%
+    fallback_test.go:138: attempt 7 (grpc) came 25.310375ms after the one before; want at least 64ms
+    fallback_test.go:135: wait 7 said 23.842728ms; want 80ms ±20%
+    fallback_test.go:138: attempt 8 (wss) came 30.739458ms after the one before; want at least 64ms
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/worker        61.870s
+FAIL
+exit 1

@@ -190,8 +190,11 @@ type change struct {
 type journal struct {
 	Version int `json:"version"`
 	// FromCommit is the revision the changes start from, "" for none.
-	FromCommit string   `json:"fromCommit"`
-	ToCommit   string   `json:"toCommit"`
+	FromCommit string `json:"fromCommit"`
+	ToCommit   string `json:"toCommit"`
+	// ToRevision is the id of the revision being applied ("" in a
+	// journal an older Worker wrote): what a failure to undo it names.
+	ToRevision string   `json:"toRevision,omitempty"`
 	Changes    []change `json:"changes"`
 }
 

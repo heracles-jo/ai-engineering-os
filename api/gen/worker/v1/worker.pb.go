@@ -83,9 +83,16 @@ type Hello struct {
 	OsArch          string                 `protobuf:"bytes,3,opt,name=os_arch,json=osArch,proto3" json:"os_arch,omitempty"`
 	CapabilityIds   []string               `protobuf:"bytes,4,rep,name=capability_ids,json=capabilityIds,proto3" json:"capability_ids,omitempty"`
 	// Last control sequence the Worker processed, for bounded replay.
+	// With resume_updates it is the seq of the last ControlUpdate the
+	// Worker kept (ADR-031); the gateway sends the ones after it.
 	LastControlSeq uint64 `protobuf:"varint,5,opt,name=last_control_seq,json=lastControlSeq,proto3" json:"last_control_seq,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The Worker keeps durable control updates: it reports
+	// last_control_seq, keeps each update before it acknowledges it, and
+	// acknowledges it with an Ack of its seq. A Worker that does not say so
+	// is sent no update, and its renewal_csr is ignored.
+	ResumeUpdates bool `protobuf:"varint,6,opt,name=resume_updates,json=resumeUpdates,proto3" json:"resume_updates,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -153,10 +160,22 @@ func (x *Hello) GetLastControlSeq() uint64 {
 	return 0
 }
 
+func (x *Hello) GetResumeUpdates() bool {
+	if x != nil {
+		return x.ResumeUpdates
+	}
+	return false
+}
+
 type Heartbeat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AttemptId     string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
-	LeaseEpoch    uint64                 `protobuf:"varint,2,opt,name=lease_epoch,json=leaseEpoch,proto3" json:"lease_epoch,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	AttemptId  string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	LeaseEpoch uint64                 `protobuf:"varint,2,opt,name=lease_epoch,json=leaseEpoch,proto3" json:"lease_epoch,omitempty"`
+	// A PKCS#10 signing request in PEM for a key the Worker made for its
+	// next certificate, sent while its certificate is in the renewal window
+	// (ADR-031). The private key never leaves the Worker. The renewed
+	// certificate comes back as a ControlUpdate.
+	RenewalCsr    string `protobuf:"bytes,3,opt,name=renewal_csr,json=renewalCsr,proto3" json:"renewal_csr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -203,6 +222,13 @@ func (x *Heartbeat) GetLeaseEpoch() uint64 {
 		return x.LeaseEpoch
 	}
 	return 0
+}
+
+func (x *Heartbeat) GetRenewalCsr() string {
+	if x != nil {
+		return x.RenewalCsr
+	}
+	return ""
 }
 
 // Result carries references only. Logs, artifacts and secrets never travel in
@@ -292,11 +318,20 @@ func (x *Result) GetArtifactManifestRef() string {
 	return ""
 }
 
+// From the Control Plane, seq is the WorkerEnvelope seq it answers. From a
+// Worker that resumes updates, seq is the ControlUpdate seq it has kept,
+// and every update up to it is acknowledged.
 type Ack struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seq   uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Set by the Control Plane on the answer to a heartbeat whose
+	// renewal_csr names a key that has a certificate already, which no
+	// update carries to the Worker any more (ADR-031). That key cannot be
+	// certified again: the Worker drops it and asks with a new one. Not set
+	// for a refusal that may pass.
+	RenewalKeySpent bool `protobuf:"varint,2,opt,name=renewal_key_spent,json=renewalKeySpent,proto3" json:"renewal_key_spent,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Ack) Reset() {
@@ -336,6 +371,202 @@ func (x *Ack) GetSeq() uint64 {
 	return 0
 }
 
+func (x *Ack) GetRenewalKeySpent() bool {
+	if x != nil {
+		return x.RenewalKeySpent
+	}
+	return false
+}
+
+// ControlUpdate is a message of the Control Plane to one Worker that is
+// sent, across streams, for as long as the Control Plane keeps it
+// (ADR-031). seq counts the Worker's updates and only grows; updates arrive
+// in seq order, and seqs may skip. The Worker keeps an update and then
+// acknowledges its seq; until then it is sent again on the next stream
+// while it is kept. An update may go unacknowledged, and so may never have
+// been delivered or be delivered and not sent again: a renewed
+// certificate's update goes when a stream opens with that certificate or
+// a later renewal replaces it.
+type ControlUpdate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seq   uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Types that are valid to be assigned to Change:
+	//
+	//	*ControlUpdate_RenewedCertificate
+	Change        isControlUpdate_Change `protobuf_oneof:"change"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ControlUpdate) Reset() {
+	*x = ControlUpdate{}
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ControlUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ControlUpdate) ProtoMessage() {}
+
+func (x *ControlUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ControlUpdate.ProtoReflect.Descriptor instead.
+func (*ControlUpdate) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ControlUpdate) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ControlUpdate) GetChange() isControlUpdate_Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *ControlUpdate) GetRenewedCertificate() *RenewedCertificate {
+	if x != nil {
+		if x, ok := x.Change.(*ControlUpdate_RenewedCertificate); ok {
+			return x.RenewedCertificate
+		}
+	}
+	return nil
+}
+
+type isControlUpdate_Change interface {
+	isControlUpdate_Change()
+}
+
+type ControlUpdate_RenewedCertificate struct {
+	RenewedCertificate *RenewedCertificate `protobuf:"bytes,3,opt,name=renewed_certificate,json=renewedCertificate,proto3,oneof"`
+}
+
+func (*ControlUpdate_RenewedCertificate) isControlUpdate_Change() {}
+
+// GatewayPins are the fingerprints, "sha256:<hex>", of the certificate the
+// gateway presents now and of the one it will present after its rotation;
+// next is empty when none is prepared. The gateway tells them on every
+// stream of a Worker that resumes updates, from the certificates it loaded,
+// right after the Ack of Hello. They are not acknowledged: the next stream
+// tells them again. A Worker that verifies the gateway by a pin, and that
+// received current on this very connection, trusts next as well from then
+// on; one that verifies it with the roots of its system ignores both.
+type GatewayPins struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Current       string                 `protobuf:"bytes,1,opt,name=current,proto3" json:"current,omitempty"`
+	Next          string                 `protobuf:"bytes,2,opt,name=next,proto3" json:"next,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GatewayPins) Reset() {
+	*x = GatewayPins{}
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GatewayPins) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GatewayPins) ProtoMessage() {}
+
+func (x *GatewayPins) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GatewayPins.ProtoReflect.Descriptor instead.
+func (*GatewayPins) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GatewayPins) GetCurrent() string {
+	if x != nil {
+		return x.Current
+	}
+	return ""
+}
+
+func (x *GatewayPins) GetNext() string {
+	if x != nil {
+		return x.Next
+	}
+	return ""
+}
+
+// RenewedCertificate is the certificate issued for the key of the
+// Worker's renewal_csr, DER. The Worker opens its next stream with it.
+type RenewedCertificate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Certificate   []byte                 `protobuf:"bytes,1,opt,name=certificate,proto3" json:"certificate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewedCertificate) Reset() {
+	*x = RenewedCertificate{}
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewedCertificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewedCertificate) ProtoMessage() {}
+
+func (x *RenewedCertificate) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewedCertificate.ProtoReflect.Descriptor instead.
+func (*RenewedCertificate) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RenewedCertificate) GetCertificate() []byte {
+	if x != nil {
+		return x.Certificate
+	}
+	return nil
+}
+
 // Assignment grants a lease. The run spec is fetched by reference and checked
 // against run_spec_hash; no command line or secret is embedded here.
 type Assignment struct {
@@ -353,7 +584,7 @@ type Assignment struct {
 
 func (x *Assignment) Reset() {
 	*x = Assignment{}
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[5]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -365,7 +596,7 @@ func (x *Assignment) String() string {
 func (*Assignment) ProtoMessage() {}
 
 func (x *Assignment) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[5]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,7 +609,7 @@ func (x *Assignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Assignment.ProtoReflect.Descriptor instead.
 func (*Assignment) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{5}
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Assignment) GetTaskId() string {
@@ -434,7 +665,7 @@ type Cancel struct {
 
 func (x *Cancel) Reset() {
 	*x = Cancel{}
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[6]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +677,7 @@ func (x *Cancel) String() string {
 func (*Cancel) ProtoMessage() {}
 
 func (x *Cancel) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[6]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -459,7 +690,7 @@ func (x *Cancel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cancel.ProtoReflect.Descriptor instead.
 func (*Cancel) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{6}
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Cancel) GetAttemptId() string {
@@ -503,7 +734,7 @@ type WorkerEnvelope struct {
 
 func (x *WorkerEnvelope) Reset() {
 	*x = WorkerEnvelope{}
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[7]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +746,7 @@ func (x *WorkerEnvelope) String() string {
 func (*WorkerEnvelope) ProtoMessage() {}
 
 func (x *WorkerEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[7]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +759,7 @@ func (x *WorkerEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkerEnvelope) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{7}
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WorkerEnvelope) GetScope() *Scope {
@@ -633,6 +864,8 @@ type ControlEnvelope struct {
 	//	*ControlEnvelope_Assignment
 	//	*ControlEnvelope_Cancel
 	//	*ControlEnvelope_Ack
+	//	*ControlEnvelope_Update
+	//	*ControlEnvelope_GatewayPins
 	Payload       isControlEnvelope_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -640,7 +873,7 @@ type ControlEnvelope struct {
 
 func (x *ControlEnvelope) Reset() {
 	*x = ControlEnvelope{}
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[8]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +885,7 @@ func (x *ControlEnvelope) String() string {
 func (*ControlEnvelope) ProtoMessage() {}
 
 func (x *ControlEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_worker_proto_msgTypes[8]
+	mi := &file_engineering_worker_v1_worker_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +898,7 @@ func (x *ControlEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlEnvelope.ProtoReflect.Descriptor instead.
 func (*ControlEnvelope) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{8}
+	return file_engineering_worker_v1_worker_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ControlEnvelope) GetSeq() uint64 {
@@ -716,6 +949,24 @@ func (x *ControlEnvelope) GetAck() *Ack {
 	return nil
 }
 
+func (x *ControlEnvelope) GetUpdate() *ControlUpdate {
+	if x != nil {
+		if x, ok := x.Payload.(*ControlEnvelope_Update); ok {
+			return x.Update
+		}
+	}
+	return nil
+}
+
+func (x *ControlEnvelope) GetGatewayPins() *GatewayPins {
+	if x != nil {
+		if x, ok := x.Payload.(*ControlEnvelope_GatewayPins); ok {
+			return x.GatewayPins
+		}
+	}
+	return nil
+}
+
 type isControlEnvelope_Payload interface {
 	isControlEnvelope_Payload()
 }
@@ -732,11 +983,23 @@ type ControlEnvelope_Ack struct {
 	Ack *Ack `protobuf:"bytes,12,opt,name=ack,proto3,oneof"`
 }
 
+type ControlEnvelope_Update struct {
+	Update *ControlUpdate `protobuf:"bytes,13,opt,name=update,proto3,oneof"`
+}
+
+type ControlEnvelope_GatewayPins struct {
+	GatewayPins *GatewayPins `protobuf:"bytes,14,opt,name=gateway_pins,json=gatewayPins,proto3,oneof"`
+}
+
 func (*ControlEnvelope_Assignment) isControlEnvelope_Payload() {}
 
 func (*ControlEnvelope_Cancel) isControlEnvelope_Payload() {}
 
 func (*ControlEnvelope_Ack) isControlEnvelope_Payload() {}
+
+func (*ControlEnvelope_Update) isControlEnvelope_Payload() {}
+
+func (*ControlEnvelope_GatewayPins) isControlEnvelope_Payload() {}
 
 var File_engineering_worker_v1_worker_proto protoreflect.FileDescriptor
 
@@ -745,18 +1008,21 @@ const file_engineering_worker_v1_worker_proto_rawDesc = "" +
 	"\"engineering/worker/v1/worker.proto\x12\x15engineering.worker.v1\"A\n" +
 	"\x05Scope\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1b\n" +
-	"\tworker_id\x18\x02 \x01(\tR\bworkerId\"\xc3\x01\n" +
+	"\tworker_id\x18\x02 \x01(\tR\bworkerId\"\xea\x01\n" +
 	"\x05Hello\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\tR\x0fprotocolVersion\x12%\n" +
 	"\x0eworker_version\x18\x02 \x01(\tR\rworkerVersion\x12\x17\n" +
 	"\aos_arch\x18\x03 \x01(\tR\x06osArch\x12%\n" +
 	"\x0ecapability_ids\x18\x04 \x03(\tR\rcapabilityIds\x12(\n" +
-	"\x10last_control_seq\x18\x05 \x01(\x04R\x0elastControlSeq\"K\n" +
+	"\x10last_control_seq\x18\x05 \x01(\x04R\x0elastControlSeq\x12%\n" +
+	"\x0eresume_updates\x18\x06 \x01(\bR\rresumeUpdates\"l\n" +
 	"\tHeartbeat\x12\x1d\n" +
 	"\n" +
 	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x1f\n" +
 	"\vlease_epoch\x18\x02 \x01(\x04R\n" +
-	"leaseEpoch\"\xd6\x01\n" +
+	"leaseEpoch\x12\x1f\n" +
+	"\vrenewal_csr\x18\x03 \x01(\tR\n" +
+	"renewalCsr\"\xd6\x01\n" +
 	"\x06Result\x12\x1d\n" +
 	"\n" +
 	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x1f\n" +
@@ -765,9 +1031,19 @@ const file_engineering_worker_v1_worker_proto_rawDesc = "" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12%\n" +
 	"\x0echeckpoint_ref\x18\x05 \x01(\tR\rcheckpointRef\x122\n" +
-	"\x15artifact_manifest_ref\x18\x06 \x01(\tR\x13artifactManifestRef\"\x17\n" +
+	"\x15artifact_manifest_ref\x18\x06 \x01(\tR\x13artifactManifestRef\"C\n" +
 	"\x03Ack\x12\x10\n" +
-	"\x03seq\x18\x01 \x01(\x04R\x03seq\"\xd5\x01\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12*\n" +
+	"\x11renewal_key_spent\x18\x02 \x01(\bR\x0frenewalKeySpent\"\x9d\x01\n" +
+	"\rControlUpdate\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\\\n" +
+	"\x13renewed_certificate\x18\x03 \x01(\v2).engineering.worker.v1.RenewedCertificateH\x00R\x12renewedCertificateB\b\n" +
+	"\x06changeJ\x04\b\x02\x10\x03R\fgateway_pins\";\n" +
+	"\vGatewayPins\x12\x18\n" +
+	"\acurrent\x18\x01 \x01(\tR\acurrent\x12\x12\n" +
+	"\x04next\x18\x02 \x01(\tR\x04next\"6\n" +
+	"\x12RenewedCertificate\x12 \n" +
+	"\vcertificate\x18\x01 \x01(\fR\vcertificate\"\xd5\x01\n" +
 	"\n" +
 	"Assignment\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1d\n" +
@@ -795,7 +1071,7 @@ const file_engineering_worker_v1_worker_proto_rawDesc = "" +
 	"\theartbeat\x18\v \x01(\v2 .engineering.worker.v1.HeartbeatH\x00R\theartbeat\x127\n" +
 	"\x06result\x18\f \x01(\v2\x1d.engineering.worker.v1.ResultH\x00R\x06result\x12.\n" +
 	"\x03ack\x18\r \x01(\v2\x1a.engineering.worker.v1.AckH\x00R\x03ackB\t\n" +
-	"\apayload\"\xf7\x01\n" +
+	"\apayload\"\x80\x03\n" +
 	"\x0fControlEnvelope\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\x19\n" +
 	"\btrace_id\x18\x02 \x01(\tR\atraceId\x12C\n" +
@@ -804,7 +1080,9 @@ const file_engineering_worker_v1_worker_proto_rawDesc = "" +
 	" \x01(\v2!.engineering.worker.v1.AssignmentH\x00R\n" +
 	"assignment\x127\n" +
 	"\x06cancel\x18\v \x01(\v2\x1d.engineering.worker.v1.CancelH\x00R\x06cancel\x12.\n" +
-	"\x03ack\x18\f \x01(\v2\x1a.engineering.worker.v1.AckH\x00R\x03ackB\t\n" +
+	"\x03ack\x18\f \x01(\v2\x1a.engineering.worker.v1.AckH\x00R\x03ack\x12>\n" +
+	"\x06update\x18\r \x01(\v2$.engineering.worker.v1.ControlUpdateH\x00R\x06update\x12G\n" +
+	"\fgateway_pins\x18\x0e \x01(\v2\".engineering.worker.v1.GatewayPinsH\x00R\vgatewayPinsB\t\n" +
 	"\apayload2m\n" +
 	"\rWorkerGateway\x12\\\n" +
 	"\aConnect\x12%.engineering.worker.v1.WorkerEnvelope\x1a&.engineering.worker.v1.ControlEnvelope(\x010\x01BEZCgithub.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1b\x06proto3"
@@ -821,34 +1099,40 @@ func file_engineering_worker_v1_worker_proto_rawDescGZIP() []byte {
 	return file_engineering_worker_v1_worker_proto_rawDescData
 }
 
-var file_engineering_worker_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_engineering_worker_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_engineering_worker_v1_worker_proto_goTypes = []any{
-	(*Scope)(nil),           // 0: engineering.worker.v1.Scope
-	(*Hello)(nil),           // 1: engineering.worker.v1.Hello
-	(*Heartbeat)(nil),       // 2: engineering.worker.v1.Heartbeat
-	(*Result)(nil),          // 3: engineering.worker.v1.Result
-	(*Ack)(nil),             // 4: engineering.worker.v1.Ack
-	(*Assignment)(nil),      // 5: engineering.worker.v1.Assignment
-	(*Cancel)(nil),          // 6: engineering.worker.v1.Cancel
-	(*WorkerEnvelope)(nil),  // 7: engineering.worker.v1.WorkerEnvelope
-	(*ControlEnvelope)(nil), // 8: engineering.worker.v1.ControlEnvelope
+	(*Scope)(nil),              // 0: engineering.worker.v1.Scope
+	(*Hello)(nil),              // 1: engineering.worker.v1.Hello
+	(*Heartbeat)(nil),          // 2: engineering.worker.v1.Heartbeat
+	(*Result)(nil),             // 3: engineering.worker.v1.Result
+	(*Ack)(nil),                // 4: engineering.worker.v1.Ack
+	(*ControlUpdate)(nil),      // 5: engineering.worker.v1.ControlUpdate
+	(*GatewayPins)(nil),        // 6: engineering.worker.v1.GatewayPins
+	(*RenewedCertificate)(nil), // 7: engineering.worker.v1.RenewedCertificate
+	(*Assignment)(nil),         // 8: engineering.worker.v1.Assignment
+	(*Cancel)(nil),             // 9: engineering.worker.v1.Cancel
+	(*WorkerEnvelope)(nil),     // 10: engineering.worker.v1.WorkerEnvelope
+	(*ControlEnvelope)(nil),    // 11: engineering.worker.v1.ControlEnvelope
 }
 var file_engineering_worker_v1_worker_proto_depIdxs = []int32{
-	0, // 0: engineering.worker.v1.WorkerEnvelope.scope:type_name -> engineering.worker.v1.Scope
-	1, // 1: engineering.worker.v1.WorkerEnvelope.hello:type_name -> engineering.worker.v1.Hello
-	2, // 2: engineering.worker.v1.WorkerEnvelope.heartbeat:type_name -> engineering.worker.v1.Heartbeat
-	3, // 3: engineering.worker.v1.WorkerEnvelope.result:type_name -> engineering.worker.v1.Result
-	4, // 4: engineering.worker.v1.WorkerEnvelope.ack:type_name -> engineering.worker.v1.Ack
-	5, // 5: engineering.worker.v1.ControlEnvelope.assignment:type_name -> engineering.worker.v1.Assignment
-	6, // 6: engineering.worker.v1.ControlEnvelope.cancel:type_name -> engineering.worker.v1.Cancel
-	4, // 7: engineering.worker.v1.ControlEnvelope.ack:type_name -> engineering.worker.v1.Ack
-	7, // 8: engineering.worker.v1.WorkerGateway.Connect:input_type -> engineering.worker.v1.WorkerEnvelope
-	8, // 9: engineering.worker.v1.WorkerGateway.Connect:output_type -> engineering.worker.v1.ControlEnvelope
-	9, // [9:10] is the sub-list for method output_type
-	8, // [8:9] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	7,  // 0: engineering.worker.v1.ControlUpdate.renewed_certificate:type_name -> engineering.worker.v1.RenewedCertificate
+	0,  // 1: engineering.worker.v1.WorkerEnvelope.scope:type_name -> engineering.worker.v1.Scope
+	1,  // 2: engineering.worker.v1.WorkerEnvelope.hello:type_name -> engineering.worker.v1.Hello
+	2,  // 3: engineering.worker.v1.WorkerEnvelope.heartbeat:type_name -> engineering.worker.v1.Heartbeat
+	3,  // 4: engineering.worker.v1.WorkerEnvelope.result:type_name -> engineering.worker.v1.Result
+	4,  // 5: engineering.worker.v1.WorkerEnvelope.ack:type_name -> engineering.worker.v1.Ack
+	8,  // 6: engineering.worker.v1.ControlEnvelope.assignment:type_name -> engineering.worker.v1.Assignment
+	9,  // 7: engineering.worker.v1.ControlEnvelope.cancel:type_name -> engineering.worker.v1.Cancel
+	4,  // 8: engineering.worker.v1.ControlEnvelope.ack:type_name -> engineering.worker.v1.Ack
+	5,  // 9: engineering.worker.v1.ControlEnvelope.update:type_name -> engineering.worker.v1.ControlUpdate
+	6,  // 10: engineering.worker.v1.ControlEnvelope.gateway_pins:type_name -> engineering.worker.v1.GatewayPins
+	10, // 11: engineering.worker.v1.WorkerGateway.Connect:input_type -> engineering.worker.v1.WorkerEnvelope
+	11, // 12: engineering.worker.v1.WorkerGateway.Connect:output_type -> engineering.worker.v1.ControlEnvelope
+	12, // [12:13] is the sub-list for method output_type
+	11, // [11:12] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_engineering_worker_v1_worker_proto_init() }
@@ -856,16 +1140,21 @@ func file_engineering_worker_v1_worker_proto_init() {
 	if File_engineering_worker_v1_worker_proto != nil {
 		return
 	}
-	file_engineering_worker_v1_worker_proto_msgTypes[7].OneofWrappers = []any{
+	file_engineering_worker_v1_worker_proto_msgTypes[5].OneofWrappers = []any{
+		(*ControlUpdate_RenewedCertificate)(nil),
+	}
+	file_engineering_worker_v1_worker_proto_msgTypes[10].OneofWrappers = []any{
 		(*WorkerEnvelope_Hello)(nil),
 		(*WorkerEnvelope_Heartbeat)(nil),
 		(*WorkerEnvelope_Result)(nil),
 		(*WorkerEnvelope_Ack)(nil),
 	}
-	file_engineering_worker_v1_worker_proto_msgTypes[8].OneofWrappers = []any{
+	file_engineering_worker_v1_worker_proto_msgTypes[11].OneofWrappers = []any{
 		(*ControlEnvelope_Assignment)(nil),
 		(*ControlEnvelope_Cancel)(nil),
 		(*ControlEnvelope_Ack)(nil),
+		(*ControlEnvelope_Update)(nil),
+		(*ControlEnvelope_GatewayPins)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -873,7 +1162,7 @@ func file_engineering_worker_v1_worker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_engineering_worker_v1_worker_proto_rawDesc), len(file_engineering_worker_v1_worker_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

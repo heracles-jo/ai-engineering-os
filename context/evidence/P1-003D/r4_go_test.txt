@@ -1,0 +1,9 @@
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	8.323s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	18.083s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	85.367s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	61.254s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	9.802s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	6.983s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.356s
+exit 0
+(command: go test -count=1 ./internal/gitexec/... ./internal/worker/... ./internal/configrepo/... ./internal/backup/... ./cmd/... ; state: round four as submitted, real gitleaks on PATH, loopback listeners allowed in this session)

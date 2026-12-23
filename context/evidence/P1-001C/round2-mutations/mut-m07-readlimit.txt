@@ -1,0 +1,23 @@
+# mutation m07-readlimit
+diff --git a/internal/workertransport/wss.go b/internal/workertransport/wss.go
+index 607413f..21cecfa 100644
+--- a/internal/workertransport/wss.go
++++ b/internal/workertransport/wss.go
+@@ -114,7 +114,6 @@ func BinaryConn(ws *websocket.Conn, state tls.ConnectionState) net.Conn {
+        conn := websocket.NetConn(context.Background(), ws, websocket.MessageBinary)
+        // NetConn disables the library limit. Bound each carrier message
+        // separately from the protobuf limits enforced inside the channel.
+-       ws.SetReadLimit(1 << 20)
+        return &binaryConn{conn, ws, state}
+ }
+
+# cmd: go test -count=1 -run '.' ./internal/gateway
+--- FAIL: TestWSSMessageLimitFromTheWorker (10.04s)
+    wss_limits_test.go:127: a message of 1048577 bytes: failed to get reader: context deadline exceeded
+        not closed with 1009
+--- FAIL: TestWSSMessageLimitFromTheGateway (10.08s)
+    wss_limits_test.go:202: size 1048577: the endpoint did not end (read failed to get reader: failed to read frame header: EOF)
+FAIL
+FAIL    github.com/heracles-jo/ai-engineering-os/internal/gateway       32.807s
+FAIL
+exit 1

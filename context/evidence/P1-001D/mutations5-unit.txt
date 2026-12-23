@@ -1,0 +1,157 @@
+## D1 the lock opens the directory as spelled, not as cleaned: KILLED
+--- FAIL: TestLockIsOfTheDirectoryAsSpelled (5.16s)
+    dirlock_test.go:90: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestLockIsOfTheDirectoryAsSpelled1498049965/001/d", the same directory: <nil>
+    dirlock_test.go:98: where the link points: dirlock: another process holds the lock of the directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	5.635s
+FAIL
+
+## D2 Dir resolves links, as the fourth round did: KILLED
+--- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.25s)
+        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledstatus,_a_link_a877867196/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledtrust-server,_a_2420840291/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledrun,_a_link_and_2287446195/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_link_a2113613584/001/d/alias/..": worker: worker.json cannot be parsed
+
+## D3 aeos-worker takes the state directory as given: KILLED
+--- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.14s)
+        spelling_test.go:138: d/new: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_direct504250048/001/d/new: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.819s
+FAIL
+
+## D4 the gateway commands take the CA directory as given: KILLED
+--- FAIL: TestCAInitMakesTheDirectoryAsSpelled (0.01s)
+    spelling_test.go:105: enrollment: write CA: link /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/alias/../new/ca.pem.375368774 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/new/ca.pem: no such file or directory
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.892s
+FAIL
+
+## D5 the configuration follower is given the state directory as the system finds it: KILLED
+--- FAIL: TestTheDirectoriesStayApart (20.44s)
+        review4_test.go:99: timed out waiting for the configuration to be refused
+        review4_test.go:99: timed out waiting for the configuration to be refused
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	21.138s
+FAIL
+
+## D6 a free lock is taken after the context ended: KILLED
+--- FAIL: TestLockAfterTheContextEnded (0.00s)
+    dirlock_test.go:110: a free lock with an ended context: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	2.460s
+FAIL
+
+## D7 the directory is opened waiting for a writer: KILLED
+--- FAIL: TestLockRefusesAPipe (10.01s)
+    fifo_test.go:35: opening a pipe waited for a writer
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	10.903s
+FAIL
+
+## D8 a file is locked as a directory: KILLED
+--- FAIL: TestLockRefusesAFile (0.00s)
+    dirlock_test.go:129: a file: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	0.666s
+FAIL
+
+## G2 a server reads the certificates without the lock: KILLED
+--- FAIL: TestAServerReadsTheCertificatesOfOneMoment (0.03s)
+    identity_test.go:415: the rotation did not wait for the server's reading: <nil>
+    identity_test.go:426: read: the old one true, the prepared one false
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.739s
+FAIL
+
+## G3 prepare takes no lock: KILLED
+--- FAIL: TestTheCertificateCommandsTakeTheLock (0.13s)
+    identity_test.go:454: prepare: <nil>
+    identity_test.go:457: prepare wrote without the lock: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/gateway	0.827s
+FAIL
+
+## G4 serve reads the certificate in use and the prepared one apart: KILLED
+--- FAIL: TestServeWaitsForTheCertificateCommands (0.02s)
+    spelling_test.go:145: serve read the certificates while the lock was held: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	1.014s
+FAIL
+
+## K1 a replacement matches field names by their case: KILLED
+--- FAIL: TestUndeletableKeysAreKept (0.49s)
+        keys_test.go:495: names in other cases: "", []
+--- FAIL: TestReplacingAnEnrollmentThatCannotBeLoaded (0.87s)
+    worker_test.go:564: file, names in another case: the old key is still kept: true, its certificate: true
+    worker_test.go:564: os, names in another case: the old key is still kept: true, its certificate: true
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	2.083s
+FAIL
+
+## A1 an answer said again keeps the stream alive: KILLED
+--- FAIL: TestAnAnswerSaidAgainIsNoSignOfLife (10.07s)
+    review4_test.go:37: timed out waiting for a second stream
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.783s
+FAIL
+
+## A2 an answer to nothing sent is progress: KILLED
+--- FAIL: TestAnAnswerToNothingSentIsNoProgress (10.04s)
+    review4_test.go:45: timed out waiting for the wait to be said
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.726s
+FAIL
+
+## A3 an update kept already is progress: KILLED
+--- FAIL: TestAnUpdateSentAgainIsNoProgress (10.05s)
+    review4_test.go:53: timed out waiting for the wait to be said
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.778s
+FAIL
+
+## Y3 an update is no progress: KILLED
+--- FAIL: TestANewUpdateIsProgress (10.04s)
+    review4_test.go:62: timed out waiting for eight streams
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	10.782s
+FAIL
+
+## Y9 hex of an odd length is a passing fault: KILLED
+--- FAIL: TestAKeychainThatCannotDecodeTheKey (10.35s)
+        review3_test.go:343: timed out waiting for the update kept
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	11.222s
+FAIL
+
+## E3 the keys left are dropped when status fails: KILLED
+--- FAIL: TestKeysLeftAreSaidWhateverFollows (0.00s)
+    spelling_test.go:178: worker: not enrolled; run `enroll` first
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.730s
+FAIL
+
+## L9 the silence timer is not reset by an answer: KILLED
+--- FAIL: TestABlockedSendEndsTheStream (0.23s)
+    stall_test.go:150: no send of the first stream blocked until it was cut: the longest cut send took 0s; its log:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.997s
+FAIL
+
+## R1 the enrollment read without the lock: KILLED
+--- FAIL: TestReplacedWhileTheWorkerReads (0.14s)
+    review3_test.go:214: Run returned keyfile: 8412866e76a368798809238d39d759f6.crt: file does not exist while an enrollment replaced the one it read; its log:
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.867s
+FAIL
+
+## V5 a test that panics: OTHER
+--- FAIL: TestAnAnswerToNothingSentIsNoProgress (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+panic({0x104f83270?, 0x1050b3e70?})
+	/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/p1-001d-mut5-jy8adomz/internal/worker/review4_test.go:46 +0x38
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.811s
+FAIL

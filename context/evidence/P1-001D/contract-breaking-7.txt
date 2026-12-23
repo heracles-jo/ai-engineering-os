@@ -1,0 +1,6 @@
+contract-breaking — tree 19a4a1d(깨끗한 detached worktree), 결과는 README "명령과 결과 (7차)".
+
+== contract-breaking.txt ==
+buf breaking --against '.git#ref=origin/main'
+GO="go" PYTHON="python3" scripts/rest-breaking.sh 'origin/main'
+No changes detected
