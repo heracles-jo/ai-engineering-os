@@ -1,0 +1,204 @@
+지시 23 §2가 이름한 항목을 main에서 확인한 명령과 출력 (2026-12-23, 작업 tree는 origin/main 06ebcd3 위의 agent/OPS-009-1이고
+아래에서 읽은 파일은 이 branch가 바꾸지 않은 것이다. `gh`가 덧붙인 안내 줄은 뺐다.)
+
+명령 (절의 순서대로):
+  P1-004F   ls internal/dirlock | head -3; grep -c KeysLeftError internal/worker/*.go (0이 아닌 것); sed -n 80,86p internal/worker/keystore.go;
+            grep -c "PC에서 실패\|끝난 등록" docs/runbooks/RECOVERY.md
+  P1-004G   sed -n 55,63p internal/worker/enroll.go; sed -n 104,112p internal/worker/state.go
+  P1-004H   grep -n "절차는 아직 이 문서에 없다" docs/runbooks/RECOVERY.md | cut -c1-160
+  P1-004I   grep -n '"create"\|"verify"\|"roles"' internal/configrepo/restore_integration_test.go | head -8;
+            git log --oneline 37df047..HEAD -- internal/backup internal/configrepo/restore_integration_test.go cmd/controlplane/backup.go | wc -l
+  P1-004J   grep -rn quote_all_identifiers internal cmd scripts db | wc -l; sed -n 58,67p internal/backup/inventory.go;
+            grep -n -i 'worktreeconfig\|sshcommand\|attributesfile' internal/backup/backup_test.go | wc -l
+  P1-006A/B git log --oneline -- scripts/compose.py scripts/compose_test.py; sed -n 675,691p scripts/compose.py;
+            grep -c 'loopback: false\|postgres: \[\]\|driver_opts: false' scripts/compose_test.py
+  P1-006C   grep -rn host_mnt --include='*.py' --include='*.sh' . | wc -l; grep -rln host_mnt . --include='*.md' --include='*.yaml'
+  P1-006D   ls context/evidence/P1-006/probe_host_mnt.py; grep -c "def fifth\|fifth(" context/evidence/P1-006/probe_compose_errors.py;
+            grep -n "docker rm\|prune" context/evidence/P1-006/*.py context/evidence/P1-006/*.sh
+  N26/N27/N46  gh pr view 45 --json state,mergeable,reviewDecision,headRefOid; grep -rc AwaitConfig internal api (0이 아닌 파일의 수); ls docs/adr/ADR-034.md
+  OPS-005   grep -c 'MERGED_ELSEWHERE\|mergeable_state' scripts/pr-audit.py; git branch -r | grep -c OPS-005; git log -1 agent/OPS-005-1
+  OPS-007   gh pr view 37 --json state,mergeable,headRefOid; ls docs/adr/ADR-032.md;
+            grep -c ADR-032 .github/workflows/ci.yml scripts/validate_bundle.py docs/adr/ADR-025.md context/ACTIVE_TASKS.yaml
+  P1-003D의 후속  grep -n "OK\b" internal/gitexec/gitexec.go; grep -rn "func New(" internal/worker/configsync/;
+            grep -n "filepath.Abs\|EvalSymlinks\|relative" internal/worker/configsync/sync.go; sed -n 156,178p internal/gitexec/gitexec.go;
+            sed -n 216,228p internal/worker/configsync/sync.go
+  P1-006E   gh run view 51254959052 --json jobs,headSha,conclusion (출력은 맨 아래)
+  GitHub의 지금 상태  gh api repos/{owner}/{repo}/actions/runners; gh api repos/{owner}/{repo}; gh api repos/{owner}/{repo}/branches/main/protection;
+            gh api repos/{owner}/{repo}/rulesets; gh api repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval (출력은 맨 아래)
+
+출력:
+## HEAD 06ebcd3 origin/main 06ebcd3
+## P1-004F
+dirlock_other.go
+dirlock_test.go
+dirlock_unix.go
+internal/worker/enroll.go:4
+internal/worker/enroll.go:4
+internal/worker/keys_test.go:1
+				return keychain, nil
+			}
+			// A keychain that takes a key and does not give it back must
+			// not keep a copy of the key this Worker goes on to use.
+			_ = keychain.Delete(id)
+		}
+		file := fileKeyStore{dir: dir}
+0
+## P1-004G
+}
+
+func (e *ServerError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("worker: the server answered %d", e.Status)
+	}
+	return fmt.Sprintf("worker: the server refused: %s (%s)", e.Message, e.Code)
+}
+
+
+func checkServer(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || host == "" || port == "" {
+		return errors.New("worker: the server must be host:port")
+	}
+	return nil
+}
+
+## P1-004H
+49:- **DB는 복원했는데 저장소가 더 옛것이다**: DB에 있는 revision의 commit이 저장소에 없다. 그 scope는 목록은 나오지만 내용을 줄 수 없고(Worker의 받기가 `NotFound`로 실패하고 Worker는 `apply.failed`를 보고하며 주기마다 다시
+51:- **올리기·rollback·Worker의 받기가 503(Worker에게는 `Unavailable`)이고 `errorClass`가 `store.unreadable`이다**: 서버가 그 scope의 저장소를 읽지 못해서 commit이 있는지 없는지 알 수 없었다. commit을 잃
+## P1-004I
+367:			"create", left, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+377:	_, err = cli(source, "postgres://"+operator+":"+inURI+"@127.0.0.1/"+original, "verify", dir, zeros, "--role", backupRole)
+379:	_, err = cliWith(source, original, []string{"PGPASSWORD=" + rand.Text()}, "verify", dir, zeros, "--role", backupRole)
+427:	digest, err := cli(source, original, "create", root, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+437:	_, err = cli(source, original, "create", root, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+443:	_, err = cli(source, original, "verify", root, digest, "--role", backupRole)
+446:	_, err = cli(source, original, "verify", root, racedDigest)
+453:	if _, err = cli(source, original, "verify", root, digest); err != nil {
+       0
+## P1-004J
+       0
+var session = []string{
+	"SET LOCAL row_security = off",
+	"SET LOCAL jit = off",
+	"SET LOCAL search_path = pg_catalog",
+	"SET LOCAL timezone = 'UTC'",
+	"SET LOCAL bytea_output = 'hex'",
+	"SET LOCAL datestyle = 'ISO, YMD'",
+	"SET LOCAL intervalstyle = 'postgres'",
+	"SET LOCAL extra_float_digits = 1",
+}
+       0
+## P1-006A/B
+5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34)
+    networks = keys('networks', top.get('networks') or {}, NETWORKS)
+    for name, internal in NETWORKS.items():
+        network = keys(f'network {name}', networks.get(name) or {},
+                       ('name', 'internal', 'ipam', 'driver', 'driver_opts', 'external'))
+        if name not in networks:
+            problems.append(f'network {name}: it is not there')
+        elif (network.get('internal', False) is not internal or network.get('ipam') or network.get('driver_opts')
+              or network.get('driver', 'bridge') != 'bridge' or network.get('external')
+              or network.get('name', None if not rendered else '') != (f'{rendered["project"]}_{name}' if rendered else None)):
+            problems.append(f'network {name}: must be {"internal" if internal else "not internal"}, a bridge of '
+                            f'this project, with no driver option, address plan or outside network')
+    volumes = keys('volumes', top.get('volumes') or {}, VOLUMES)
+    for name in VOLUMES:
+        volume = keys(f'volume {name}', volumes.get(name) or {}, ('name',))
+        if name not in volumes or volume.get('name', None if not rendered else '') != (
+                f'{rendered["project"]}_{name}' if rendered else None):
+            problems.append(f'volume {name}: must be a named volume of this project with no option')
+0
+## P1-006C
+       0
+context/ACTIVE_TASKS.yaml
+context/BACKLOG.yaml
+context/evidence/P1-006/README.md
+docs/adr/ADR-025.md
+docs/runbooks/COMPOSE.md
+## P1-006D
+ls: context/evidence/P1-006/probe_host_mnt.py: No such file or directory
+0
+context/evidence/P1-006/suite_in_linux_container.sh:44:  docker rm "$made" > /dev/null || exit 2
+## P1-003D follow-ups
+## N26/N27/N46
+OPEN	MERGEABLE		b6c1234
+       0
+ls: docs/adr/ADR-034.md: No such file or directory
+## OPS-005
+0
+0
+00921a1 2026-12-21 OPS-004: 9차 리뷰에 낼 증거 — docs-check, 감사 도구의 출력, 변형 86건
+## OPS-007 / PR 37
+OPEN	CONFLICTING	4bc268f
+ls: docs/adr/ADR-032.md: No such file or directory
+.github/workflows/ci.yml:2
+scripts/validate_bundle.py:2
+docs/adr/ADR-025.md:4
+context/ACTIVE_TASKS.yaml:1
+## P1-003D follow-ups (2)
+159:// OK reports whether a git command succeeded: true, false when git ran and
+161:func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
+internal/worker/configsync/sync.go:205:func New(o Options) (*Syncer, error) {
+220:	sync, err := filepath.Abs(o.SyncDir)
+224:	state, err := filepath.Abs(o.StateDir)
+4:internal/worker/config.go:183:	syncer, err := configsync.New(configsync.Options{
+	return stdout.buf.Bytes(), stderr.buf.Len() > 0, nil
+}
+
+// OK reports whether a git command succeeded: true, false when git ran and
+// said no, and an error when it could not be asked.
+func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
+	_, err := g.Run(ctx, v, nil, args...)
+	var failed *Error
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &failed) && errors.As(failed.Err, &exit):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+// capped keeps what is written to it up to a limit. Past the limit a quiet
+// one drops the rest; the other fails the write, which stops the command.
+type capped struct {
+	buf   bytes.Buffer
+	if err != nil {
+		return nil, err
+	}
+	git.OutputLimit = maxPackBytes
+	sync, err := filepath.Abs(o.SyncDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the directory to apply to: %w", err)
+	}
+	state, err := filepath.Abs(o.StateDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	// The state directory holds the Worker's key and its record of what
+## P1-006E
+{"conclusion":"success","event":"push","headSha":"06ebcd3","jobs":[{"conclusion":"success","name":"linux amd64 (compose)"},{"conclusion":"success","name":"linux amd64 (e2e)"},{"conclusion":"success","name":"linux amd64 (integration)"},{"conclusion":"success","name":"linux amd64 (go, web, docs)"},{"conclusion":"skipped","name":"macos arm64 (go)"}]}
+## GitHub의 지금 상태 (2026-12-23)
+{"registered":2,"runners":[{"busy":false,"os":"Linux","status":"online"},{"busy":false,"os":"macOS","status":"online"}]}
+{"default_branch":"main","visibility":"public"}
+branch protection of main: Branch not protected
+rulesets: 0
+{"approval_policy":"all_external_contributors"}
+## 덧붙인 확인
+# grep -n host_mnt docs/runbooks/COMPOSE.md docs/adr/ADR-025.md | cut -c1-260
+docs/runbooks/COMPOSE.md:15:- 독립 임시 환경 확인은 `mise exec -- make test-compose`다(CI에서는 돌지 않는다. 뜬 container에서도 위 조건을 `docker inspect`로 본다). 실패하면 그 임시 배포를 내리되 허용 목록이 받은 파일로만 내린다: 내리지 못했으면 그 project의 이름과, 그 container를 찾는 명령을 한 줄로 알려 준다: 그 project의 container, network,
+docs/adr/ADR-025.md:98:- **(나) 재는 script를 줄였다** (Codex M17, L30). `probe_host_mnt.py`는 뺐다. 그것이 낸 `probe_host_mnt_5.txt`는 5차의 기록으로 남는다. `probe_compose_errors.py`의 5차 절(`fifth()`)도 뺐다. 그 경우들은 suite의 test가 본다.
+docs/adr/ADR-025.md:127:- 재는 script(`context/evidence/P1-006/mutation_compose_checker.py`, `probe_compose_errors.py`, `mutation_compose_check.py`, `mutation_browser_tls.py`, `mutation_compose_smoke.py`): gate target은 아니지만, 애매하면 넣으라는 규칙에 따라 적는다. 6차에서 `probe_hos
+docs/adr/ADR-025.md:142:3. **Linux host에서 Compose를 돌려 본 적이 없다.** 돌려 본 것은 macOS arm64의 Docker Desktop(Engine 29.6.2, Compose 5.3.1)뿐이고 CI는 smoke를 돌리지 않는다. NAS runner의 Engine은 24.0.2다(CI log). 이 구성은 Engine 28 이상을 요구하고(`127.0.0.1` publish) `start_interval`은 Engin
+docs/adr/ADR-025.md:145:   - 5차에 내가 작은 container를 `docker run`과 `docker compose up`으로 20번씩 띄운 probe(`probe_host_mnt_5.txt`. 그 script는 6차에서 뺐다)에서는 나오지 않았다. 그 probe는 이 현상을 내지 못한다.
+docs/adr/ADR-025.md:147:   - 닫힌 쪽으로만 틀린다. `/host_mnt`를 받아 주면 그 접두어가 붙은 다른 경로도 받게 되므로 비교를 느슨하게 하지 않았다. 그 줄로 실패하면 다시 돌리되, 다른 줄로 실패한 것을 다시 돌려 넘기지 않는다([runbook](../runbooks/COMPOSE.md)).
+# grep -n 'backup' scripts/validate_bundle.py scripts/*.py | grep -i 'runbook\|command' | head
+# P1-004I task acceptance (git show origin/main:context/ACTIVE_TASKS.yaml)
+P1-004G | 등록 거절의 문장, 응답의 이름, 답이 없는 등록의 오류, server 주소의 꼴, config 명령의 gRPC 오류와 rollback 거절, 등록 transport의 연결 재사용(net/http 기본 logger의 줄: B-M6)에서 server가 쓴 글을 Worker CLI가 그대로 출력하지 않는다
+
+P1-004H | DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령과 그 명령을 실제로 치는 test
+
+P1-004I | 원본 운영자를 3단계 끝에 끄고 창 안에서는 대조만 하는 것의 검사, runbook 검사에 backup 명령 넷·4→5단계의 순서·6단계의 대조와 끄는 문장·보이지 않는 글, 따옴표가 든 비밀번호와 값, 목록 값의 설정, 따옴표가 필요한 parameter 이름의 옮기기
+
