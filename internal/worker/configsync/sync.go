@@ -508,7 +508,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// failure is remembered reports the scope as it is: the report
 		// of the look before may not have arrived.
 		if st, ok := s.stalled[sc.ID]; ok && known != nil && err != nil && !reported && ctx.Err() == nil {
-			err = errors.Join(err, s.send(ctx, s.stateOf(sc, *known, st)))
+			err = errors.Join(err, s.send(ctx, s.stateOf(sc, *known, st, keys)))
 		}
 	}()
 	dir := filepath.Join(s.o.StateDir, ledgerDir, sc.ID)
@@ -630,7 +630,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// before the time, whatever head is listed meanwhile (a failure of
 		// the disk would fail for it too), and the scope stays failed, as
 		// its state says (stateOf).
-		s.failedAsItIs(&report, sc, l, st)
+		s.failedAsItIs(&report, sc, l, st, keys)
 	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
@@ -1087,12 +1087,30 @@ func unfinished(dir string, sc Scope, l ledger) string {
 	return l.RevisionID
 }
 
+// refusedNow reports whether head is refused at this look: the record
+// holds a refusal of everything it is judged from now (statement, with
+// keys) and the refusal is within its retry time. advance then answers
+// with it and does not judge the head again.
+func (s *Syncer) refusedNow(l ledger, head Revision, keys map[string]ed25519.PublicKey) bool {
+	r := l.Refused
+	if r == nil || r.Statement != statement(head, keys[head.KeyID]) {
+		return false
+	}
+	age := s.now().Sub(r.At)
+	return age >= 0 && age < refusalRetry
+}
+
 // failedAsItIs makes report say, while st is remembered, what the state of
-// the scope says at this look: the head refused by verification when the
-// head listed now is the one refused, else the failure remembered. (A
-// failure found earlier in this look stays the report's: Report.failed.)
-func (s *Syncer) failedAsItIs(report *Report, sc Scope, l ledger, st stalledHead) {
-	if h := sc.Head; h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID && !(h.ID == l.RevisionID && h.GitCommit == l.GitCommit) {
+// the scope says at this look. A failure of the head listed now itself is
+// the report whatever is said of the head now: the directory is between
+// revisions, and that is what is to be acted on. Else the head refused by
+// verification when it is refused now (refusedNow, by the keys of the
+// look); a refusal that no longer holds (what it was judged from changed,
+// or it is older than its retry time) is not the report: the head was
+// judged again, or will be. Else the failure remembered. (A failure found
+// earlier in this look stays the report's: Report.failed.)
+func (s *Syncer) failedAsItIs(report *Report, sc Scope, l ledger, st stalledHead, keys map[string]ed25519.PublicKey) {
+	if h := sc.Head; h != nil && st.head != h.ID && !(h.ID == l.RevisionID && h.GitCommit == l.GitCommit) && s.refusedNow(l, *h, keys) {
 		s.fail(report, sc.ID, *h, refuse(l.Refused.Reason))
 		return
 	}
@@ -1103,9 +1121,9 @@ func (s *Syncer) failedAsItIs(report *Report, sc Scope, l ledger, st stalledHead
 // leaves the scope before its report is made: what the record l says
 // (the revision applied, the counts and conflicts it holds), failed as
 // the state says (failedAsItIs).
-func (s *Syncer) stateOf(sc Scope, l ledger, st stalledHead) Report {
+func (s *Syncer) stateOf(sc Scope, l ledger, st stalledHead, keys map[string]ed25519.PublicKey) Report {
 	r := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID, Drift: l.Drift, Pending: l.Pending, Unsynced: l.Unsynced, Conflicts: l.conflicts()}
-	s.failedAsItIs(&r, sc, l, st)
+	s.failedAsItIs(&r, sc, l, st, keys)
 	return r
 }
 
@@ -1299,10 +1317,8 @@ var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 // at its time.
 func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) error {
 	said := statement(head, keys[head.KeyID])
-	if r := l.Refused; r != nil && r.Statement == said {
-		if age := s.now().Sub(r.At); age >= 0 && age < refusalRetry {
-			return refuse(r.Reason)
-		}
+	if s.refusedNow(*l, head, keys) {
+		return refuse(l.Refused.Reason)
 	}
 	next, err := s.apply(ctx, dir, t, r, l, head, keys)
 	if rule := ruleOf(err); refusedByVerification(err) {
