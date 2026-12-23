@@ -396,7 +396,7 @@
    "approval_reason": null,
    "members": [],
    "confidence": "high",
-   "registered_as": "BL-068"
+   "registered_as": "BL-197"
   },
   {
    "key": "adr015-l16-wss-carries-config-rpcs",
@@ -1649,7 +1649,7 @@
    "approval_reason": null,
    "members": [],
    "confidence": "medium",
-   "registered_as": "BL-086"
+   "registered_as": "BL-198"
   },
   {
    "key": "p1-002-open-lows-configrepo",

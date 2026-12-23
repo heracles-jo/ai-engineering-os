@@ -8,5 +8,5 @@
 6. 다음 AI/PC가 동일 상태에서 이어받도록 HANDOFF에 commit/base SHA, 변경/실패, checkpoint/artifact refs와 다음 Task를 적는다.
 7. 개발 주체는 Phase에 따라 바뀐다(docs/adr/ADR-020.md): P3까지는 Claude Code 중심, P2에서 상용 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 검증한다. P3 gate와 Development Transition Gate(docs/DEVELOPMENT_TRANSITION.md), 사용자의 P4 승인 뒤에는 P4-000으로 이 저장소를 관리 대상 project로 등록하고 내부 Orchestrator와 서로 다른 provider 둘 이상으로 개발한다(docs/MULTI_AI_DEVELOPMENT_POLICY.md, docs/SELF_DEVELOPMENT_RUNBOOK.md). 그 전에 뒤 Phase의 기능을 앞당겨 만들지 않는다. 자기 변경의 최종 승인 금지.
 8. 독립 리뷰의 진행은 AGENTS.md "리뷰의 진행"과 docs/adr/ADR-035.md를 따른다: 리뷰 전 자체 점검, 같은 commit의 reviewer 둘, 결함을 모아 한 번에 수정, 바뀐 범위의 재리뷰, 3차부터 원인 분석. 품질 기준과 merge 조건은 줄지 않는다.
-9. 끝내지 않고 남긴 일은 AGENTS.md "backlog"와 docs/adr/ADR-036.md를 따른다: context/BACKLOG.yaml에 적고, Phase 진입·task 선정·관련 module 수정·리뷰 완료·merge 완료·gate 검증·세션 재시작 때 관련 항목을 확인하며, 승인 범위 안의 것은 묻지 않고 개발 task로 편입한다. 명시 승인이 필요한 변경과 merge 조건은 줄지 않는다.
+9. 끝내지 않고 남긴 일은 AGENTS.md "backlog"와 docs/adr/ADR-036.md를 따른다: context/BACKLOG.yaml에 적고, Phase 진입·task 선정·관련 module 수정·리뷰 완료·merge 완료·gate 검증·세션 재시작 때 관련 항목을 확인하며, 승인되었거나 결정이 필요 없는 것만 묻지 않고 개발 task로 편입한다(소유자의 결정이 필요한 NEEDS_APPROVAL 항목은 답을 받기 전에는 편입하지 않고 모아서 묻는다). 명시 승인이 필요한 변경과 merge 조건은 줄지 않는다.
 첫 작업: prompts/phases/P0.md. 아직 제품 구현이 없는 문서 패키지 상태이므로 코드가 있다고 가정하지 말라.

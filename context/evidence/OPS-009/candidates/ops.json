@@ -495,7 +495,7 @@
     }
    ],
    "confidence": "high",
-   "registered_as": "BL-151"
+   "registered_as": "BL-199"
   },
   {
    "key": "ops007-open-lows-docs",
@@ -557,7 +557,7 @@
     }
    ],
    "confidence": "low",
-   "registered_as": "BL-151"
+   "registered_as": "BL-199"
   },
   {
    "key": "ops007-no-task-record-on-main",
@@ -707,7 +707,7 @@
    "approval_reason": null,
    "members": [],
    "confidence": "high",
-   "registered_as": "BL-151"
+   "registered_as": "BL-199"
   },
   {
    "key": "adr032-agent-decided-five",
@@ -775,7 +775,7 @@
     }
    ],
    "confidence": "medium",
-   "registered_as": "BL-151"
+   "registered_as": "BL-200"
   },
   {
    "key": "adr032-limits-accepted",
@@ -1816,7 +1816,7 @@
    "approval_reason": null,
    "members": [],
    "confidence": "medium",
-   "registered_as": "BL-160"
+   "registered_as": "BL-201"
   },
   {
    "key": "main-branch-protection-not-enabled",
@@ -2788,7 +2788,7 @@
     }
    ],
    "confidence": "high",
-   "registered_as": "BL-168"
+   "registered_as": "BL-192"
   },
   {
    "key": "adr022-limits-superseded-by-hosted-runners",
@@ -3135,7 +3135,7 @@
    "approval_reason": "독립 리뷰의 reviewer 지정(gate)과 provider 승인 범위의 변경이다.",
    "members": [],
    "confidence": "medium",
-   "registered_as": "BL-168"
+   "registered_as": "BL-194"
   },
   {
    "key": "adr035-limits-accepted",

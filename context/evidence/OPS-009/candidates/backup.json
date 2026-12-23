@@ -370,7 +370,7 @@
    "approval_reason": "인증·권한·비밀 처리: DB 권한의 대조 범위와 세트의 줄이 바뀐다(ADR-026 승인받는 것 7의 연장)",
    "members": [],
    "confidence": "high",
-   "registered_as": "BL-141"
+   "registered_as": "BL-183"
   },
   {
    "key": "ci-restore-job-proposal",
@@ -603,7 +603,7 @@
     }
    ],
    "confidence": "high",
-   "registered_as": "BL-141"
+   "registered_as": "BL-182"
   },
   {
    "key": "p1-004c-open-lows-drill",

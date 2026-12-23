@@ -1,0 +1,24 @@
+ADR-004: approval commit f552893; limit lines then 4 (numbered 0), now 4 (numbered 0); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-006: approval commit 084e98f; limit lines then 6 (numbered 0), now 6 (numbered 0); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-008: approval commit 92932c0; limit lines then 3 (numbered 0), now 3 (numbered 0); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-010: approval commit f64c08c; limit lines then 11 (numbered 11), now 11 (numbered 11); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-011: approval commit 443825d; limit lines then 20 (numbered 20), now 20 (numbered 20); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-012: approval commit fdd9383; limit lines then 15 (numbered 15), now 15 (numbered 15); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-013: approval commit 682f4b5; limit lines then 25 (numbered 25), now 25 (numbered 25); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-014: approval commit 879f753; limit lines then 15 (numbered 15), now 15 (numbered 15); commits on origin/main that touched the file since: 3; lines now that were not there then: 0
+ADR-015: approval commit 61091c6; limit lines then 17 (numbered 17), now 17 (numbered 17); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-016: approval commit 464bedd; limit lines then 19 (numbered 19), now 19 (numbered 19); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-017: approval commit 835fc6d; limit lines then 17 (numbered 17), now 17 (numbered 17); commits on origin/main that touched the file since: 3; lines now that were not there then: 0
+ADR-019: approval commit e996a77; limit lines then 19 (numbered 19), now 19 (numbered 19); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-021: approval commit ec57500; limit lines then 17 (numbered 17), now 17 (numbered 17); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-022: approval commit a6b2c85; limit lines then 20 (numbered 14), now 20 (numbered 14); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-025: approval commit 5d13406; limit lines then 8 (numbered 8), now 8 (numbered 8); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+ADR-026: approval commit 37df047; limit lines then 28 (numbered 28), now 28 (numbered 28); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+ADR-027: approval commit 7f1d88d; limit lines then 4 (numbered 4), now 4 (numbered 4); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-028: approval commit c6d7813; limit lines then 8 (numbered 8), now 8 (numbered 8); commits on origin/main that touched the file since: 2; lines now that were not there then: 0
+ADR-029: approval commit 7f1d88d; limit lines then 12 (numbered 12), now 12 (numbered 12); commits on origin/main that touched the file since: 1; lines now that were not there then: 0
+ADR-030: approval commit 7534096; limit lines then 8 (numbered 8), now 8 (numbered 8); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+ADR-031: approval commit 8c99c90; limit lines then 19 (numbered 19), now 19 (numbered 19); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+ADR-033: approval commit b9f7638; limit lines then 4 (numbered 4), now 4 (numbered 4); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+ADR-035: approval commit 0d20e58; limit lines then 5 (numbered 5), now 5 (numbered 5); commits on origin/main that touched the file since: 0; lines now that were not there then: 0
+lines added after the approval commit: 0
