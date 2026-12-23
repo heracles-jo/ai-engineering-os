@@ -3798,3 +3798,241 @@ func (s *Syncer) sawChange(g glimpse, paths ...string) {
 	}
 	s.observed(g, changed)
 }
+
+// Liveness (round 9): a file of the owner's scope that is saved once and
+// stays as it is goes, through Run, within a bounded number of looks and
+// time, whatever else is going on: in each of the states that once held
+// such a file back. (The interval is short, as a safety net: the bound
+// is a few of them.)
+func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
+	t.Parallel()
+	const interval = 3 * time.Second
+	var failedOnce atomic.Bool
+	type state struct {
+		name string
+		// files is the revision to begin with; live the file saved
+		// once (a new one unless the revision holds it).
+		files map[string]string
+		live  string
+		// before runs before Run starts; during, once it runs, and
+		// returns what to stop.
+		before func(t *testing.T, e *env, srv *served)
+		during func(t *testing.T, e *env, r *running) func()
+		short  bool
+	}
+	keepWriting := func(path string, every time.Duration) func() {
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; ; i++ {
+				select {
+				case <-stop:
+					return
+				case <-time.After(every):
+				}
+				_ = os.WriteFile(path, []byte(fmt.Sprintf("%d\n", i)), 0o644)
+			}
+		}()
+		return func() { close(stop); <-done }
+	}
+	states := []state{
+		{name: "ordinary", short: true},
+		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			p := e.path("personal/live.md")
+			if err := os.Chmod(p, 0o644|fs.ModeSetgid); err != nil {
+				t.Skipf("setgid: %v", err)
+			}
+			if info, err := os.Lstat(p); err != nil || info.Mode()&fs.ModeSetgid == 0 {
+				t.Skip("the system did not keep the setgid bit")
+			}
+			return nil
+		}},
+		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			if os.Geteuid() == 0 {
+				t.Skip("as root every directory can be listed")
+			}
+			t.Cleanup(func() { _ = os.Chmod(e.syncDir, 0o755) })
+			if err := os.Chmod(e.syncDir, 0o311); err != nil {
+				t.Fatal(err)
+			}
+			return func() { _ = os.Chmod(e.syncDir, 0o755) }
+		}},
+		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
+			for i := range maxScanned + 1 {
+				if err := os.MkdirAll(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}},
+		{name: "another file changing all the time", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			return keepWriting(e.path("personal/busy.md"), testTiming.quiet/3)
+		}},
+		{name: "a rename by case pending", short: true, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() {
+			if !caseBlind(t) {
+				t.Skip("names one case apart are two files here")
+			}
+			stop, done := make(chan struct{}), make(chan struct{})
+			go func() {
+				defer close(done)
+				names := []string{"Foo.md", "foo.md"}
+				for i := 0; ; i++ {
+					select {
+					case <-stop:
+						return
+					case <-time.After(testTiming.quiet / 3):
+					}
+					_ = os.Rename(e.path("personal/"+names[i%2]), e.path("personal/"+names[(i+1)%2]))
+				}
+			}()
+			return func() { close(stop); <-done }
+		}},
+		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", during: func(t *testing.T, e *env, r *running) func() {
+			e.write("personal/new.md", "no room\n")
+			return keepWriting(e.path("personal/f/0001.md"), testTiming.quiet/3)
+		}},
+		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			r.count(func() int {
+				e.plane.publishErr = errors.New("unreachable")
+				e.plane.onPublish = nil
+				return 0
+			})
+			waitFor(t, "the failed publication", func() bool { return r.count(func() int { return e.plane.attempts }) >= 1 })
+			r.count(func() int { e.plane.publishErr = nil; return 0 })
+			return nil
+		}},
+		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
+			srv.fault = func(step, path string) error {
+				if step == "readback" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
+					return os.ErrPermission
+				}
+				return nil
+			}
+		}, during: func(t *testing.T, e *env, r *running) func() {
+			r.count(func() int {
+				files := map[string]string{"x.md": "x\n", "other.md": "from another PC\n"}
+				e.plane.publish(e.personal, files)
+				return 0
+			})
+			waitFor(t, "the failed application", failedOnce.Load)
+			return nil
+		}},
+	}
+	for _, st := range states {
+		t.Run(st.name, func(t *testing.T) {
+			t.Parallel()
+			if testing.Short() && !st.short {
+				t.Skip("it takes long to make")
+			}
+			e := newEnv(t)
+			files := map[string]string{"x.md": "x\n"}
+			maps.Copy(files, st.files)
+			live := st.live
+			if live == "" {
+				live = "live.md"
+			}
+			if live == "f/0000.md" {
+				for i := 0; len(files) < configspec.MaxFiles; i++ {
+					files[fmt.Sprintf("f/%04d.md", i)] = "f\n"
+				}
+			}
+			e.plane.publish(e.personal, files)
+			r := e.run("absent", interval, func(srv *served) {
+				if st.before != nil {
+					st.before(t, e, srv)
+				}
+			})
+			e.write("personal/"+live, "live\n")
+			from := r.looked()
+			began := time.Now()
+			if st.during != nil {
+				if stop := st.during(t, e, r); stop != nil {
+					defer stop()
+				}
+			}
+			var at int
+			waitFor(t, "the publication of "+live, func() bool {
+				return r.count(func() int {
+					for i, look := range r.publishedAt {
+						if i < len(e.plane.published) && e.plane.sentFiles(t, i)[live] == "live\n" {
+							at = look
+							return 1
+						}
+					}
+					return 0
+				}) == 1
+			})
+			if n := at - from; n > 12 {
+				t.Fatalf("published by the %d-th look after it was saved", n)
+			}
+			if d := time.Since(began); d > 5*interval {
+				t.Fatalf("published %s after it was saved", d)
+			} else {
+				t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
+			}
+		})
+	}
+}
+
+// Safety (round 9): nothing is published that did not stay as it is for
+// the quiet time. A writer saves version after version of a file, each
+// for less than the quiet time (same size and other sizes by turns), then
+// leaves the last: only the last is ever published, whatever the glances
+// and looks saw in between.
+func TestWhatDidNotStayIsNotPublished(t *testing.T) {
+	t.Parallel()
+	// Looks for glances only; at a short interval; and for words of the
+	// Control Plane that the shared scope moved, all the time (looks closer
+	// than the quiet time: two of them may find a version that did not
+	// stay).
+	for _, how := range []struct {
+		name, how string
+		interval  time.Duration
+	}{{"glances", "absent", never}, {"a short interval", "absent", testTiming.quiet / 2}, {"the shared scope moving all the time", "", never}} {
+		t.Run(how.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run(how.how, how.interval, nil)
+			p := e.path("personal/notes.md")
+			for i := range 40 {
+				if how.how == "" {
+					// A word of the Control Plane, and a look, soon.
+					r.count(func() int {
+						e.plane.publish(e.shared, map[string]string{"s.md": fmt.Sprintf("%d\n", i)})
+						return 0
+					})
+				}
+				content := fmt.Sprintf("v%02d\n", i)
+				if i%3 == 0 {
+					content = fmt.Sprintf("version %d\n", i)
+				}
+				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(testTiming.quiet / time.Duration(2+i%3))
+			}
+			if err := os.WriteFile(p, []byte("last\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the publication", func() bool {
+				return r.count(func() int {
+					for i := range e.plane.published {
+						if e.plane.sentFiles(t, i)["notes.md"] == "last\n" {
+							return 1
+						}
+					}
+					return 0
+				}) == 1
+			})
+			r.count(func() int {
+				for i := range e.plane.published {
+					if got, ok := e.plane.sentFiles(t, i)["notes.md"]; ok && got != "last\n" {
+						t.Errorf("publication %d has notes.md %q, a version that did not stay", i, got)
+					}
+				}
+				return 0
+			})
+		})
+	}
+}
