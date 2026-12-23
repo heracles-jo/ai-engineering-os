@@ -55,6 +55,9 @@ type served struct {
 	sentAt []int
 	// onList runs, with mu held, when the heads are asked for.
 	onList func()
+	// reads counts the sizes of a revision read of git (settled);
+	// measures, every measure, read or known.
+	reads, measures int
 	// How the wait is answered: "" as the gateway (wait for a head to
 	// move, or for serverWait), "absent" (the Source is no Awaiter),
 	// "none" (not served), "fail" (at once,
@@ -279,6 +282,14 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
+	s.measured = func(_ string, _ map[string]int64, read bool) {
+		srv.mu.Lock()
+		srv.measures++
+		if read {
+			srv.reads++
+		}
+		srv.mu.Unlock()
+	}
 	r := &running{served: srv, syncer: s, logs: logs}
 	s.glanced = func(g *glimpse) {
 		srv.mu.Lock()
@@ -3830,23 +3841,65 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 	e.plane.publish(e.personal, files)
 	e.looks(2)
 	c := e.clocked(2 * time.Second)
+	// Every measure of a look, checked against the sizes git has.
+	type measure struct {
+		commit string
+		sizes  map[string]int64
+		read   bool
+	}
+	var measures []measure
+	e.syncer.measured = func(commit string, sizes map[string]int64, read bool) {
+		measures = append(measures, measure{commit, sizes, read})
+	}
+	known, nothingRipe := 0, true
+	look := func() {
+		t.Helper()
+		measures = nil
+		e.mustOnce()
+		reads := 0
+		for _, m := range measures {
+			if m.read {
+				reads++
+			} else {
+				known++
+			}
+			want := map[string]int64{}
+			for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", m.commit)), "\n") {
+				fields := strings.Fields(line)
+				n, err := strconv.ParseInt(fields[3], 10, 64)
+				if err != nil {
+					t.Fatal(line)
+				}
+				if path := line[strings.IndexByte(line, '\t')+1:]; path != configspec.ManifestPath {
+					want[path] = n
+				}
+			}
+			if !maps.Equal(m.sizes, want) {
+				t.Fatalf("the sizes of %s (read %v) are not git's", m.commit, m.read)
+			}
+		}
+		if reads > 1 || nothingRipe && len(measures) > 0 {
+			t.Fatalf("a look read the sizes %d times (measured %d times; nothing ripe %v)", reads, len(measures), nothingRipe)
+		}
+		nothingRipe = false
+	}
 	e.write("personal/a.md", "a1\n")
 	e.write("personal/b.md", text(528<<10, 'B'))
 	e.write("personal/c.md", "c 0\n")
 	found := c.at
-	e.mustOnce()
-	look := func(cMoves bool, i int) {
+	look()
+	next := func(cMoves bool, i int) {
 		c.pass(time.Second)
 		if cMoves {
 			e.write("personal/c.md", fmt.Sprintf("c %d\n", i))
 		}
-		e.mustOnce()
+		look()
 	}
 	for i := 1; len(e.plane.published) == 0; i++ {
 		if i == 12 {
 			t.Fatal("a.md was not published while c.md kept changing")
 		}
-		look(true, i)
+		next(true, i)
 	}
 	if at := c.at.Sub(found); at != 4*time.Second {
 		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
@@ -3856,13 +3909,13 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 		t.Fatalf("the first publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
 	}
 	for i := range 4 {
-		look(true, 100+i)
+		next(true, 100+i)
 	}
 	if n := len(e.plane.published); n != 1 {
 		t.Fatalf("%d publications while c.md kept changing", n)
 	}
 	for range 4 {
-		look(false, 0)
+		next(false, 0)
 	}
 	if n := len(e.plane.published); n != 2 {
 		t.Fatalf("%d publications once c.md stayed", n)
@@ -3884,6 +3937,9 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 		if total > configspec.MaxTotalBytes {
 			t.Errorf("publication %d: a tree of %d bytes", i, total)
 		}
+	}
+	if known == 0 {
+		t.Error("the sizes of the revision a part became were read again, not known")
 	}
 }
 
@@ -3924,6 +3980,53 @@ func TestAFileOfTheRevisionThatIsNotSentIsMeasured(t *testing.T) {
 	if total > configspec.MaxTotalBytes {
 		t.Errorf("a tree of %d bytes", total)
 	}
+}
+
+// What waits for room makes no look by itself (follow-up to N26): a
+// revision near the size it may have, a file of it that is no text now (it
+// is not sent, and keeps its place in the revision), and a change that
+// grows the tree past that size. It is left out, and nothing else
+// changes: Run looks at the interval, not every quiet time. Nothing is
+// measured while nothing may be published; once something may, a look
+// reads the sizes once at the most.
+func TestWhatWaitsForRoomMakesNoLook(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	e.write("personal/c.md", "c\x00\n")
+	const interval = 2 * time.Second
+	r := e.run("", interval, nil)
+	reads := func() int { return r.count(func() int { return r.reads }) }
+	// A standing file that is not sent, and nothing else: nothing to
+	// measure.
+	from := r.looked()
+	waitFor(t, "two looks", func() bool { return r.looked() >= from+2 })
+	if n := reads(); n != 0 {
+		t.Fatalf("the sizes were read %d times with nothing to publish", n)
+	}
+	e.write("personal/b.md", text(528<<10, 'B'))
+	waitFor(t, "the sizes read", func() bool { return reads() >= 1 })
+	// Settled: what follows is the interval.
+	time.Sleep(testTiming.quiet * 2)
+	from, before := r.looked(), reads()
+	time.Sleep(10 * testTiming.quiet)
+	looks := r.looked() - from
+	if looks > 3 {
+		t.Fatalf("%d looks in %s with only a change waiting for room (the interval is %s)", looks, 10*testTiming.quiet, interval)
+	}
+	if n := reads() - before; n > looks {
+		t.Fatalf("the sizes were read %d times in %d looks", n, looks)
+	}
+	if n := len(e.plane.published); n != 0 {
+		t.Fatalf("%d publications", n)
+	}
+	t.Logf("%d looks in %s", looks, 10*testTiming.quiet)
 }
 
 // N27: a publication that meets a head that moved on (another PC published

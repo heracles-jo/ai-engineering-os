@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -272,6 +273,10 @@ type Syncer struct {
 	// glanced, when set, is told of every glance and may change what
 	// it found. Tests set it.
 	glanced func(*glimpse)
+	// measured, when set, is told of every measure of a revision's
+	// sizes settled takes: the commit, the sizes, and whether git was
+	// asked (read) or they were known. Tests set it.
+	measured func(commit string, sizes map[string]int64, read bool)
 	// wrote is, by the name of a scope's directory, the paths the last
 	// look changed there (applied, placed or undid files); undone,
 	// whether an application there failed (and was undone) or files it
@@ -678,7 +683,29 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// often does not keep this PC from publishing.
 		// What may be published: the ripe changes, all of them or, when
 		// the rest keeps changing, those alone (settled).
-		measure := func(commit string) (map[string]int64, error) { return r.sizes(ctx, commit) }
+		// The sizes of the revision's files, read of git once a look at
+		// the most: a revision the changes became is the one they were
+		// made on with them.
+		var known struct {
+			commit string
+			sizes  map[string]int64
+		}
+		measure := func(commit string) (map[string]int64, error) {
+			if known.sizes != nil && known.commit == commit {
+				if s.measured != nil {
+					s.measured(commit, known.sizes, false)
+				}
+				return known.sizes, nil
+			}
+			got, err := r.sizes(ctx, commit)
+			if err == nil {
+				known.commit, known.sizes = commit, got
+				if s.measured != nil {
+					s.measured(commit, got, true)
+				}
+			}
+			return got, err
+		}
 		sub := lc.only(s.settled(sc.ID, l, lc, current, measure))
 		said := statementOf(l.GitCommit, sub.changes)
 		// Forgotten at its time, or when something else may be sent:
@@ -687,6 +714,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			delete(s.failed, sc.ID)
 		}
 		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
+			base := l.GitCommit
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
@@ -700,6 +728,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The head is the revision the changes became: a wait on
 				// the heads waits on it.
 				s.heads[sc.ID] = became.ID
+				if known.sizes != nil && known.commit == base {
+					sizes := maps.Clone(known.sizes)
+					for p, sum := range sub.changes {
+						if sum == "" {
+							delete(sizes, p)
+						} else {
+							sizes[p] = int64(len(sub.content[p]))
+						}
+					}
+					known.commit, known.sizes = l.GitCommit, sizes
+				}
 			case err == nil:
 			case ctx.Err() != nil:
 				return err
@@ -831,10 +870,14 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
-// ripe change that was left out (waiting) has none, and no look is made
-// for it alone: it goes with the rest, or once the revision has room for
-// it. When it is all that is left (the room is taken by a file of the
-// revision that is not sent), it waits for that file, as the rest did.
+// ripe change that was left out (waiting) has none and is not to be
+// confirmed: no look is made for it. It goes with the rest, or once the
+// revision has room for it. When it is all that is left (the room is
+// taken by a file of the revision that is not sent: all is ripe, and all
+// is measured), nothing is left to be confirmed, and the look at the
+// interval, or one a change of the directory or of the head makes, tries
+// again. The sizes are measured only when something ripe may be published
+// (current), so a file that is not sent and nothing else costs no git.
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
@@ -878,7 +921,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 	}
 	whole := len(ripe) == len(ages) && !moving
 	switch {
-	case whole && !lc.uncounted:
+	case whole && (!lc.uncounted || len(ripe) == 0):
 		out = ripe
 	case whole, waited:
 		holds := make(map[string]bool, len(l.Files)+len(ripe))
@@ -896,8 +939,10 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 		// files as git has them. When they cannot be read (the
 		// repository was lost, say), the part goes unmeasured, and the
 		// Control Plane judges it.
+		// Not measured when nothing may be published (not current): it
+		// would change nothing.
 		var sized *sizes
-		if measure != nil {
+		if measure != nil && current {
 			if was, err := measure(l.GitCommit); err == nil {
 				sized = &sizes{was: was, now: map[string]int64{}}
 				for p := range ripe {
@@ -929,18 +974,25 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 	// The first time at which what is left may be published: all of it
 	// once the last is ripe, or one of it alone once it has waited for
 	// the rest. A file that was changing is read again a quiet time on.
+	// What waits for room (waiting) is not to be confirmed: it makes no
+	// look by itself. It is tried again with the rest, at the look at
+	// the interval, or at one that a change of the directory or of the
+	// head makes.
 	var next, all time.Time
+	confirming := false
 	for p, a := range ages {
-		if out[p] {
+		if out[p] || waiting[p] {
 			continue
 		}
+		confirming = true
 		all = later(all, a.since.Add(s.confirmAge))
-		if !waiting[p] {
-			alone := a.since.Add(max(s.confirmAge, s.groupWait))
-			if next.IsZero() || alone.Before(next) {
-				next = alone
-			}
+		alone := a.since.Add(max(s.confirmAge, s.groupWait))
+		if next.IsZero() || alone.Before(next) {
+			next = alone
 		}
+	}
+	if !confirming && !moving {
+		return out
 	}
 	if moving {
 		all = now.Add(s.confirmAge)
