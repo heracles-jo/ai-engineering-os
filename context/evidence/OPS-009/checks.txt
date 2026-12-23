@@ -1,17 +1,13 @@
-끝내기 전에 돌린 검사 (2026-12-24 00:24–00:40 KST, 구현 agent). validator·docs-check·JSON·diff --check는 commit 182ed23의 내용에 named_checks.txt의 끝 빈 줄만 고친 작업 tree에서, 변형 실행은 그 뒤 commit(출력의 줄 끝 빈칸만 없앤 script)에서 다시 돌렸다. 그 사이에 registry와 validator는 바뀌지 않았다.
+끝내기 전에 돌린 검사 (2026-12-24 01:22 KST, 구현 agent). commit 3061e46(agent/OPS-009-1: main dde676b를 합치고, 첫 증분 확인을 하고, registry의 검사를 따로 된 변경으로 뺀 뒤)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일과 OPS-009의 delivery.tested만 바꾼다.
+앞선 실행(2026-12-24 00:24–00:40 KST, main 06ebcd3 위의 commit 182ed23·a355138: 항목 176개, 변형 24건)의 기록은 이 파일의 앞 판(commit a355138)에 있다.
 
-$ python3 scripts/validate_bundle.py
-PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 176 items, 122 open. This validator checks records and runs no product tests.
-exit 0
-
-$ python3 context/evidence/OPS-009/backlog_check_mutations.py   (출력 전체는 backlog_check_mutations.txt)
-24 cases, 0 not as expected
+$ python3 scripts/validate_bundle.py   (main의 검사 그대로다: 이 변경은 scripts/를 바꾸지 않는다. registry는 JSON으로 읽히고 겹친 key가 없다는 것까지 본다)
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
 exit 0
 
 $ mise exec -- make docs-check   (끝의 줄들)
-.
 ----------------------------------------------------------------------
-Ran 66 tests in 55.602s
+Ran 66 tests in 54.399s
 
 OK
 exit 0
@@ -21,5 +17,40 @@ json ok context/BACKLOG.yaml
 json ok context/ACTIVE_TASKS.yaml
 exit 0
 
-$ git diff --check origin/main
+$ git diff --check origin/main..HEAD
 exit 0 (출력 없음)
+
+$ git diff --stat origin/main..HEAD -- scripts .github policies Makefile | wc -l
+0   (이 변경은 그 경로를 바꾸지 않는다)
+
+$ python3 context/evidence/OPS-009/instruction22_reach.py
+P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003G TODO -> BL-073 SCHEDULED High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval merge | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+exit 0
+
+## 제안한 registry 검사를 이 변경의 두 파일에 한 번 돌린 것 (one-off)
+
+registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(ADR-036 적용 세부 9: 검증 script의 변경이라 따로 소유자의 승인을 기다린다, BL-181).
+이 변경의 두 파일이 그 규칙을 지키는지는 그 검사를 한 번 빌려 돌려 보았다: commit 3061e46의 파일을 임시 directory에 풀고(git archive HEAD),
+scripts/validate_bundle.py만 그 검사가 든 판(이 branch의 commit 61e69ab의 것: branch agent/OPS-009-2가 그대로 싣는다)으로 바꿔 돌렸다.
+
+$ (임시 directory에서) python3 -I scripts/validate_bundle.py   # 61e69ab의 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 181 items, 125 open. This validator checks records and runs no product tests.
+exit 0
+
+같은 것에, 제안 branch가 더하는 규칙 하나(task의 backlog 객체에 backlog_ids가 있고 registry의 값을 겹쳐 적지 않는다: ADR-036 적용 세부 2)를 넣은 판:
+
+$ (임시 directory에서) python3 -I scripts/validate_bundle.py   # 위의 것 + 그 규칙 네 줄
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 181 items, 125 open. This validator checks records and runs no product tests.
+exit 0
+
+이것은 한 번의 실행이다. 이 뒤에 두 파일을 고치는 변경은, 그 검사가 main에 들어오기 전에는, 작성자가 같은 방법으로 돌려 보거나 규칙을 읽어 확인하고 reviewer가 본다.
+
+## 개인 정보와 비밀의 검색
+
+$ git diff origin/main..HEAD 의 더해진 줄에서 home directory 경로, e-mail 주소, 장비 이름, ssh 명령의 대상, 비밀 key의 꼴을 찾았다
+개인 장비의 경로·계정·e-mail·host 이름·token: 0건. IPv4 꼴은 127.0.0.1뿐이다(5번).
+걸린 글귀는 일반 낱말이다: "SSO/users/teams"(task 이름), "소문자 /users/<이름>"(ADR-014 한계의 인용), 후보 기록 안의 grep 명령의 글자 "ssh -N".
+
+돌리지 않은 것: 제품 test(make check, make test-integration, e2e). 이 변경은 제품 code를 바꾸지 않는다. CI는 PR의 최신 commit에서 본다.

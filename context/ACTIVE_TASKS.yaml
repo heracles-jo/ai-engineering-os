@@ -776,7 +776,7 @@
       "base_sha": "06ebcd3",
       "delivery": {
         "implemented": "YES agent/OPS-009-1의 commit들(ADR-036, registry, 감사 보고서와 첫 증분 확인, 지침 문서). validator의 backlog 검사는 뺐다(OPS-009B, branch agent/OPS-009-2)",
-        "tested": "YES context/evidence/OPS-009/checks.txt — 2026-12-24 구현 agent가 돌렸다: python3 scripts/validate_bundle.py exit 0, registry 검사의 변형 24건이 모두 기대대로(backlog_check_mutations.txt), mise exec -- make docs-check exit 0(66 tests OK), git diff --check exit 0. 제품 test는 돌리지 않았다(제품 code를 바꾸지 않았다)",
+        "tested": "YES context/evidence/OPS-009/checks.txt — 2026-12-24 구현 agent가 commit 3061e46에서 돌렸다: python3 scripts/validate_bundle.py exit 0(main의 검사 그대로), mise exec -- make docs-check exit 0(66 tests OK), 두 파일의 JSON, git diff --check exit 0. 제안한 registry 검사(BL-181)를 이 변경의 두 파일에 한 번 돌려 통과했다(181 items, 125 open). 제품 test는 돌리지 않았다(제품 code를 바꾸지 않았다)",
         "pr": "NO",
         "ci": "PENDING 최신 commit의 run은 PR에 적는다",
         "review": "PENDING 독립 리뷰 둘(Codex CLI와 새 문맥의 reviewer)",
