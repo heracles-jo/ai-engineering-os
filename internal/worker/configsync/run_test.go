@@ -4004,6 +4004,12 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
 			r := e.run(how.how, how.interval, nil)
 			p := e.path("personal/notes.md")
+			// How long each version may have been there at the most: from
+			// before it was written to after the next was. On a loaded
+			// machine a sleep may last longer than asked: a version that
+			// did stay the quiet time may go.
+			began, ended := map[string]time.Time{}, map[string]time.Time{}
+			var prev string
 			for i := range 40 {
 				if how.how == "" {
 					// A word of the Control Plane, and a look, soon.
@@ -4016,14 +4022,20 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 				if i%3 == 0 {
 					content = fmt.Sprintf("version %d\n", i)
 				}
+				began[content] = time.Now()
 				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				if prev != "" {
+					ended[prev] = time.Now()
+				}
+				prev = content
 				time.Sleep(testTiming.quiet / time.Duration(2+i%3))
 			}
 			if err := os.WriteFile(p, []byte("last\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			ended[prev] = time.Now()
 			waitFor(t, "the publication", func() bool {
 				return r.count(func() int {
 					for i := range e.plane.published {
@@ -4036,8 +4048,14 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 			})
 			r.count(func() int {
 				for i := range e.plane.published {
-					if got, ok := e.plane.sentFiles(t, i)["notes.md"]; ok && got != "last\n" {
-						t.Errorf("publication %d has notes.md %q, a version that did not stay", i, got)
+					got, ok := e.plane.sentFiles(t, i)["notes.md"]
+					if !ok || got == "last\n" {
+						continue
+					}
+					if stayed := ended[got].Sub(began[got]); stayed < testTiming.quiet {
+						t.Errorf("publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
+					} else {
+						t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)
 					}
 				}
 				return 0
