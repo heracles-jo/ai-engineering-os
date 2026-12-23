@@ -395,7 +395,7 @@
     {
       "id": "P1-003E",
       "title": "파일을 저장한 때부터 다른 PC에 적용될 때까지 30초: 변경을 빨리 알아채고 빨리 알린다",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "agent": "Claude Code (orchestrator: 설계·계약·합치기), 구현은 두 장비의 두 provider에 나눈다(PR에 적는다)",
       "branch": "agent/P1-003E-1",
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/45",
@@ -407,7 +407,7 @@
       "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 이 30초의 범위 밖으로 소유자가 명시적으로 둔 경우 둘(소유자 지시 21, 2026-12-23): revision이 크기 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌어 일부 게시가 크기 상한에 걸려 거절되는 경우(ADR-034 한계 12 → P1-003F), 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시해 revision 경합이 되풀이되는 경우(한계 15 → P1-003G). 조건은 그 한계에 적힌 대로이고 그보다 넓지 않다. 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
       "expected_files": ["api/protobuf/engineering/worker/v1/config.proto", "api/gen/", "internal/worker/configsync/", "internal/worker/", "internal/gateway/", "internal/configrepo/", "docs/adr/ADR-034.md", "docs/PRD.md"],
       "estimated_cost": "0",
-      "note": "소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
+      "note": "DONE (2026-12-24 P1-GATE의 기록: PR #45, main dde676b, main CI run 51375970409 성공). 소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
       "delivery": {
         "implemented": "YES 계약·합치기·문서는 Claude Code, 서버 쪽은 Codex CLI(두 번째 Mac), Worker 쪽은 다른 문맥의 Claude 구현 agent. 누가 어느 commit을 썼는지는 context/evidence/P1-003E/README.md",
         "tested": "YES 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오를 양방향으로 쟀다(구현 commit 1f92b92와 code가 같은 b6c1234): 정상 온라인의 측정 466건에 30초 초과 0, 최대 11.40초. 충돌·offline 재접속·재시작의 내용 비교는 context/evidence/P1-003E/measurement/final_b6c1234_s8_s9_s10.json. 단위·통합·e2e는 CI와 이 PC. 수치와 명령은 증거 문서",
@@ -416,7 +416,7 @@
         "review": "YES PR의 head 3147e8e에서 Codex CLI 16차 PASS, 새 문맥의 Claude reviewer A 15차 PASS(새 low는 둘 다 backlog로 분류: Codex N55–N58, A의 A–C. 문서 표기의 것은 P1-GATE의 기록 갱신이 고쳤다). 그 앞의 문서 commit 699eee6에서는 Codex 15차 FAIL(medium 2), A 14차 FAIL(medium 1)이었고 3147e8e가 닫았다. code에 대한 리뷰: Worker 쪽과 전체는 Codex CLI 14차(b6c1234) PASS, 새 문맥의 Claude reviewer A 13차(1f92b92, code가 같다) PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G). 2026-12-24 P1-GATE가 PR #45 본문에서 옮겨 적었다",
         "approval": "YES 소유자 지시 19 §6(2026-12-23): 이 요구사항을 채우기 위한 기존 아키텍처 범위 안의 변경과, 독립 리뷰·필수 CI 통과 뒤의 실제 merge. 새 외부 의존성·보안 정책 변경·범위를 벗어나는 설계 결정은 기존 승인 정책대로(그런 것이 생기면 PENDING으로 바꾼다)",
         "merged": "YES main dde676b(PR #45, squash, 2026-12-23T16:00:54Z)",
-        "main_verified": "PENDING main dde676b의 CI run 51375970409가 2026-12-24 이 기록을 쓸 때 진행 중이다. 그 결론 뒤에 YES 또는 NO로 바꾸고, 그때 status를 정한다"
+        "main_verified": "YES 감사 도구 MERGED_INTO_MAIN(main dde676b, context/evidence/P1-GATE/pr_audit_dde676b.txt), main dde676b의 CI run 51375970409 성공(push: linux amd64의 go·web·docs, integration, e2e, compose success. macos arm64 (go)는 main의 push run에서 skipped이고 같은 tree 3a642d621b97인 PR head 3147e8e의 run 51373112351에서 성공), ADR-029 결정 7 (다)의 확인에서 이 merge의 파일이 main 끝에 그대로 있다(context/evidence/P1-GATE/decision7/later_commits_dde676b.txt). 2026-12-24 P1-GATE가 적었다"
       }
     },
     {
