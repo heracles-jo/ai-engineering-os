@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -922,7 +923,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
-		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
+		got := s.settled(scope, ledger{}, step.lc, true, nil)["notes.md"]
 		if since := s.ages[scope]["notes.md"].since; got != step.want || !since.Equal(step.since) {
 			t.Fatalf("%s: may be published %v (want %v), found first at %s (want %s)", step.what, got, step.want, since, step.since)
 		}
@@ -935,7 +936,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	// confirmed soon: nothing may be published there.
 	s.unconfirmed = false
 	c.pass(time.Second)
-	s.settled(scope, ledger{}, at("b"), false)
+	s.settled(scope, ledger{}, at("b"), false, nil)
 	if s.unconfirmed || !s.ages[scope]["notes.md"].since.Equal(c.at) {
 		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.ages[scope]["notes.md"].since)
 	}
@@ -952,7 +953,7 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 		for _, p := range moving {
 			lc.unsynced[p] = whyMoving
 		}
-		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true)))
+		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true, nil)))
 	}
 	start := func(t *testing.T) (*Syncer, *clock) {
 		e := newEnv(t)
@@ -3811,6 +3812,81 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 	}
 }
 
+// N26 (the size of a part): at a revision near the size a revision may
+// have, a.md changed and kept its size, b.md grew, and c.md, a large file,
+// was made small and keeps changing. All of it fits; a.md and b.md without
+// c.md made small do not. a.md goes alone at its time; b.md, which grows
+// the tree, waits, and goes once c.md stays. Nothing is sent that is
+// larger than a revision may be, by the Control Plane's measure (every
+// blob of the tree, the manifest with them).
+func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	c := e.clocked(2 * time.Second)
+	e.write("personal/a.md", "a1\n")
+	e.write("personal/b.md", text(528<<10, 'B'))
+	e.write("personal/c.md", "c 0\n")
+	found := c.at
+	e.mustOnce()
+	look := func(cMoves bool, i int) {
+		c.pass(time.Second)
+		if cMoves {
+			e.write("personal/c.md", fmt.Sprintf("c %d\n", i))
+		}
+		e.mustOnce()
+	}
+	for i := 1; len(e.plane.published) == 0; i++ {
+		if i == 12 {
+			t.Fatal("a.md was not published while c.md kept changing")
+		}
+		look(true, i)
+	}
+	if at := c.at.Sub(found); at != 4*time.Second {
+		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
+	}
+	got := e.plane.sentFiles(t, 0)
+	if got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
+		t.Fatalf("the first publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
+	}
+	for i := range 4 {
+		look(true, 100+i)
+	}
+	if n := len(e.plane.published); n != 1 {
+		t.Fatalf("%d publications while c.md kept changing", n)
+	}
+	for range 4 {
+		look(false, 0)
+	}
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("%d publications once c.md stayed", n)
+	}
+	got = e.plane.sentFiles(t, 1)
+	if got["b.md"] != text(528<<10, 'B') || !strings.HasPrefix(got["c.md"], "c ") {
+		t.Fatalf("the second publication: b.md %d bytes, c.md %q", len(got["b.md"]), got["c.md"])
+	}
+	for i, sent := range e.plane.published {
+		total := 0
+		for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", sent.commit)), "\n") {
+			fields := strings.Fields(line)
+			n, err := strconv.Atoi(fields[3])
+			if err != nil {
+				t.Fatal(line)
+			}
+			total += n
+		}
+		if total > configspec.MaxTotalBytes {
+			t.Errorf("publication %d: a tree of %d bytes", i, total)
+		}
+	}
+}
+
 // N27: a publication that meets a head that moved on (another PC published
 // another file between the heads and the publication) is tried again at
 // once, not at the interval, on the head as it is then: that look applies
@@ -4678,6 +4754,73 @@ func TestWhatAViewSaysOfAPath(t *testing.T) {
 			if _, got := v.at(p); got != row.want[lf] {
 				t.Errorf("%s, the ancestor at %d %s, leaf %d: %d, want %d", p, row.at, names[row.kind], lf, got, row.want[lf])
 			}
+		}
+	}
+}
+
+// The manifest of a revision is measured as configspec writes it.
+func TestTheManifestIsMeasuredAsItIsWritten(t *testing.T) {
+	t.Parallel()
+	for _, paths := range [][]string{{"a.md"}, {"a.md", "b/c.md"}, {"x.md", "deep/er/name_-.txt", "Z9.md", strings.Repeat("n", 100) + ".md"}} {
+		sums := map[string]string{}
+		want := int64(manifestHeadBytes)
+		for _, p := range paths {
+			sums[p] = strings.Repeat("0", 64)
+			want += manifestEntryBytes(p)
+		}
+		raw, _ := configspec.BuildManifestOfSums(sums)
+		if int64(len(raw)) != want {
+			t.Errorf("%v: %d bytes, measured %d", paths, len(raw), want)
+		}
+	}
+}
+
+// N26: the size rule of a part leaves out changes that grow the tree, the
+// last by path first, until it fits; a change that does not grow it is
+// never left out, however large the tree.
+func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
+	t.Parallel()
+	const M = configspec.MaxTotalBytes
+	for _, c := range []struct {
+		name     string
+		was, now map[string]int64
+		want     map[string]string
+	}{
+		{
+			name: "it fits",
+			was:  map[string]int64{"a.md": 10, "b.md": 10},
+			now:  map[string]int64{"a.md": 20, "n.md": 30},
+			want: map[string]string{},
+		},
+		{
+			name: "the last that grows goes first, and enough",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 1000},
+			now:  map[string]int64{"a.md": 300, "b.md": 600, "c.md": 400},
+			want: map[string]string{"c.md": "tree.too_large", "b.md": "tree.too_large"},
+		},
+		{
+			name: "what does not grow stays, though the tree is too large",
+			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M},
+			now:  map[string]int64{"a.md": 10, "b.md": 100},
+			want: map[string]string{},
+		},
+		{
+			name: "a shrink beside a growth",
+			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M - 600},
+			now:  map[string]int64{"a.md": 2000, "b.md": 100},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+	} {
+		holds := map[string]bool{}
+		for p := range c.was {
+			holds[p] = true
+		}
+		for p := range c.now {
+			holds[p] = true
+		}
+		got := leftOut(holds, func(p string) bool { _, in := c.was[p]; return !in }, &sizes{was: c.was, now: c.now})
+		if !maps.Equal(got, c.want) {
+			t.Errorf("%s: left out %v, want %v", c.name, got, c.want)
 		}
 	}
 }

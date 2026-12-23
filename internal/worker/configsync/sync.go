@@ -675,7 +675,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// often does not keep this PC from publishing.
 		// What may be published: the ripe changes, all of them or, when
 		// the rest keeps changing, those alone (settled).
-		sub := lc.only(s.settled(sc.ID, l, lc, current))
+		measure := func(commit string) (map[string]int64, error) { return r.sizes(ctx, commit) }
+		sub := lc.only(s.settled(sc.ID, l, lc, current, measure))
 		said := statementOf(l.GitCommit, sub.changes)
 		// Forgotten at its time, or when something else may be sent:
 		// not when nothing may be, for a moment.
@@ -715,7 +716,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// waits for the interval (settled leaves nothing of it to be
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
-			s.settled(sc.ID, l, lc, current)
+			s.settled(sc.ID, l, lc, current, measure)
 			changed = true
 		}
 		if changed {
@@ -833,7 +834,7 @@ func (a pathAge) against(g glimpse, p string) verdict {
 // head (current). When it does not, an application failed: nothing may be
 // published, and the look that tries again is the one at the interval,
 // not a prompt one that would only fail again.
-func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[string]bool {
+func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measure func(commit string) (map[string]int64, error)) map[string]bool {
 	now := s.now()
 	was := s.ages[scopeID]
 	ages := make(map[string]pathAge, len(lc.changes))
@@ -883,10 +884,25 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 				holds[p] = true
 			}
 		}
+		// The size of the part's tree, by the sizes of the revision's
+		// files as git has them. When they cannot be read (the
+		// repository was lost, say), the part goes unmeasured, and the
+		// Control Plane judges it.
+		var sized *sizes
+		if measure != nil {
+			if was, err := measure(l.GitCommit); err == nil {
+				sized = &sizes{was: was, now: map[string]int64{}}
+				for p := range ripe {
+					if lc.changes[p] != "" {
+						sized.now[p] = int64(len(lc.content[p]))
+					}
+				}
+			}
+		}
 		left := leftOut(holds, func(p string) bool {
 			_, held := l.Files[p]
 			return ripe[p] && !held
-		})
+		}, sized)
 		out = map[string]bool{}
 		for p := range ripe {
 			if left[p] != "" {
