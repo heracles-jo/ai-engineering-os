@@ -54,6 +54,8 @@ type served struct {
 	sentAt []int
 	// onList runs, with mu held, when the heads are asked for.
 	onList func()
+	// glanceLimit, when set, is the glance's limit of entries.
+	glanceLimit int
 	// How the wait is answered: "" as the gateway (wait for a head to
 	// move, or for serverWait), "absent" (the Source is no Awaiter),
 	// "none" (not served), "fail" (at once,
@@ -278,6 +280,9 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
+	if srv.glanceLimit > 0 {
+		s.glanceLimit = srv.glanceLimit
+	}
 	r := &running{served: srv, syncer: s, logs: logs}
 	s.glanced = func(g *glimpse) {
 		srv.mu.Lock()
@@ -3636,7 +3641,7 @@ func TestAFileWithSpecialModeBitsIsPublished(t *testing.T) {
 // N25: a glance that did not see the whole scope does not take a path it
 // did not see for one that is gone. (A) The sync directory can be passed
 // through but not listed: the looks reach personal/ by its path, the
-// glance cannot open the directory. (B) The glance stops at maxScanned
+// glance cannot open the directory. (B) The glance stops at its limit of
 // entries, empty directories counted, before the file; the look counts
 // files. Either way the file goes.
 func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
@@ -3668,16 +3673,19 @@ func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
 		e := newEnv(t)
 		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
 		e.looks(2)
-		for i := range maxScanned + 1 {
+		// The limit of a glance, made small (it is maxScanned).
+		const limit = 50
+		for i := range limit + 1 {
 			if err := os.Mkdir(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
 		// The glance stops in the directories, before z.md comes.
+		e.syncer.glanceLimit = limit
 		if g := e.syncer.glance(); g.view.listed["."] {
 			t.Fatal("the glance listed the whole directory")
 		}
-		r := e.run("absent", time.Second, nil)
+		r := e.run("absent", time.Second, func(s *served) { s.glanceLimit = limit })
 		e.write("personal/z.md", "z\n")
 		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 		if got := r.sentFiles(t, 0); got["z.md"] != "z\n" {
@@ -4185,8 +4193,10 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			at := time.Now()
 			return func() ([]time.Time, error) { return []time.Time{at}, os.Chmod(e.syncDir, 0o755) }
 		}},
-		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
-			for i := range maxScanned + 1 {
+		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, s *served) {
+			// The limit of a glance, made small (it is maxScanned).
+			s.glanceLimit = 50
+			for i := range s.glanceLimit + 1 {
 				if err := os.MkdirAll(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -4457,6 +4467,8 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 // end), or when its own entry could not be told of.
 func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 	t.Parallel()
+	// limit is the glance's, small for the test of it.
+	const limit = 40
 	glanced := func(t *testing.T, dir string) view {
 		t.Helper()
 		top, err := os.OpenRoot(dir)
@@ -4465,7 +4477,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		}
 		defer top.Close()
 		v := newView()
-		glanceScope(func(string, string) {}, &v, top, "personal")
+		glanceScope(func(string, string) {}, &v, top, "personal", limit)
 		return v
 	}
 	mk := func(t *testing.T, dir string, files ...string) {
@@ -4551,7 +4563,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		// a/ comes first and is listed; the glance stops in the d…
 		// directories, before m/ and z.md.
 		mk(t, dir, "a/f.md", "m/f.md", "z.md")
-		for i := range maxScanned {
+		for i := range limit {
 			if err := os.Mkdir(filepath.Join(dir, "personal", fmt.Sprintf("d%05d", i)), 0o755); err != nil {
 				t.Fatal(err)
 			}

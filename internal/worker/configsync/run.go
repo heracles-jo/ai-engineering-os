@@ -74,7 +74,9 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // that fails is logged and a later one tries again.
 //
 // Between looks Run glances at the directories (names, kinds, sizes,
-// modes and modification times; nothing is read) and, where the Source is
+// modes and modification times; no content is read, but for a path a look
+// found changed whose metadata changed and whose size stayed: observed
+// reads it) and, where the Source is
 // an Awaiter, holds one wait for the heads to move (ADR-034). It looks
 //   - at the interval (±20%; twenty times it while the Control Plane has no
 //     configuration store), counted from the start of the look before,
@@ -263,12 +265,12 @@ func (s *Syncer) Run(ctx context.Context) {
 			// one before it that met a moved head (the head moved: another
 			// PC published), at once: the next look begins as this one
 			// ended, the one exception to a quiet time between looks
-			// (nextLook). What bounds such looks in a row is how many
-			// other PCs have a publication ready: each look at once needs
-			// a newer head than the last mismatch was made on, that is a
-			// publication of another PC in between (which may itself look
-			// at once after its own mismatch, or after a hint); and made
-			// on the same revision again, a quiet
+			// (nextLook). Each look at once needs a newer head than the
+			// last mismatch was made on (another PC published in between)
+			// and costs one look; nothing here bounds how many come in a
+			// row while other PCs keep publishing (two PCs by turns can
+			// each have a new one every quiet time and look). Made on the
+			// same revision again, a quiet
 			// time later, twice in a row at most, then at the interval: a
 			// Control Plane that always says so, with no head to follow,
 			// is not asked at once, nor every quiet time.
@@ -637,7 +639,7 @@ func (s *Syncer) glance() (out glimpse) {
 			if err != nil {
 				emit(notPath+"directory", "none")
 			} else {
-				glanceScope(emit, &out.view, top, name)
+				glanceScope(emit, &out.view, top, name, s.glanceLimit)
 			}
 			continue
 		}
@@ -646,7 +648,7 @@ func (s *Syncer) glance() (out glimpse) {
 		if err != nil {
 			emit(notPath+"directory", "none")
 		} else {
-			glanceScope(emit, nil, top, name)
+			glanceScope(emit, nil, top, name, s.glanceLimit)
 		}
 		out.other += hex.EncodeToString(sum.Sum(nil))
 	}
@@ -679,7 +681,10 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 	return root, nil
 }
 
-func glanceScope(emit func(key, value string), v *view, top *os.Root, name string) {
+// glanceScope glances at the directory of one scope, name under top: it
+// emits what it finds and, with v, records what it knows of each path. It
+// looks at limit entries at most (Syncer.glanceLimit).
+func glanceScope(emit func(key, value string), v *view, top *os.Root, name string, limit int) {
 	root, err := openReal(top, name)
 	if err != nil {
 		emit(notPath+"unopened", fmt.Sprint(errors.Is(err, fs.ErrNotExist)))
@@ -701,7 +706,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 			} else if name == tmpDir || name == markFile {
 				continue
 			}
-			if n++; n > maxScanned {
+			if n++; n > limit {
 				// The glance stops: this directory, and every one it is
 				// in, is not listed to its end. (The look counts files
 				// only: it may see further.)

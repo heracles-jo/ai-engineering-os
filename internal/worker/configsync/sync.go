@@ -272,6 +272,9 @@ type Syncer struct {
 	// glanced, when set, is told of every glance and may change what
 	// it found. Tests set it.
 	glanced func(*glimpse)
+	// glanceLimit is how many entries of a scope's directory a glance
+	// looks at (maxScanned). Tests make it small.
+	glanceLimit int
 	// wrote is, by the name of a scope's directory, the paths the last
 	// look changed there (applied, placed or undid files); undone,
 	// whether an application there failed (and was undone) or files it
@@ -353,7 +356,7 @@ func New(o Options) (*Syncer, error) {
 	if err := writeJSON(filepath.Join(o.StateDir, ledgerDir, whereFile), where{SyncDir: o.SyncDir}); err != nil {
 		return nil, err
 	}
-	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
+	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
 		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
@@ -492,16 +495,20 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// application, or files it placed, failed: what it wrote then was
 	// undone or is half of it.
 	wrote, failed := map[string]bool{}, false
-	// The revision the record of the scope names, once it was read
-	// (read): "" when nothing is applied yet.
-	applied, read, reported := "", false, false
+	// The record of the scope, once it was read; and whether this look
+	// sent its report.
+	var known *ledger
+	reported := false
 	defer func() {
 		if len(wrote) > 0 {
 			s.wrote[name] = wrote
 			s.undone[name] = failed
 		}
-		if st, ok := s.stalled[sc.ID]; ok && err != nil && !reported && ctx.Err() == nil {
-			err = errors.Join(err, s.send(ctx, st.failed(sc.ID, read, applied)))
+		// A look that leaves the scope before its report while a
+		// failure is remembered reports the scope as it is: the report
+		// of the look before may not have arrived.
+		if st, ok := s.stalled[sc.ID]; ok && known != nil && err != nil && !reported && ctx.Err() == nil {
+			err = errors.Join(err, s.send(ctx, s.stateOf(sc, *known, st)))
 		}
 	}()
 	dir := filepath.Join(s.o.StateDir, ledgerDir, sc.ID)
@@ -512,7 +519,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
-	applied, read = l.RevisionID, true
+	known = &l
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
 		return err
@@ -544,16 +551,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if ctx.Err() == nil {
 			if wasRemembered {
 				// The same failure, tried again: remembered as it was.
-				s.stalled[sc.ID] = stalledHead{head: ended.head, reason: ended.reason, report: ended.report, since: s.began, until: s.began.Add(s.retryAfter)}
+				s.stall(sc.ID, ended.head, ended.reason)
 			} else {
 				// Left by a look this process does not remember (it was
-				// started since): the revision it was applying is the
-				// head, when the head is that commit.
-				id := l.RevisionID
-				if j, _ := loadJournal(dir); j != nil && sc.Head != nil && sc.Head.GitCommit == j.ToCommit {
-					id = sc.Head.ID
-				}
-				s.stall(sc.ID, id, "apply.not_undone")
+				// started since).
+				s.stall(sc.ID, unfinished(dir, sc, l), "apply.not_undone")
 			}
 		}
 		return err
@@ -623,17 +625,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	st, waits := s.stalled[sc.ID]
-	if waits {
+	if st, waits := s.stalled[sc.ID]; waits {
 		// Writing here failed a moment ago: nothing is written here again
 		// before the time, whatever head is listed meanwhile (a failure of
-		// the disk would fail for it too), and the scope stays failed. A
-		// head refused before is still reported as such: that says more.
-		if h := sc.Head; !current && h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID {
-			s.fail(&report, sc.ID, *h, refuse(l.Refused.Reason))
-		} else {
-			report.failed(st.head, st.reason)
-		}
+		// the disk would fail for it too), and the scope stays failed, as
+		// its state says (stateOf).
+		s.failedAsItIs(&report, sc, l, st)
 	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
@@ -740,9 +737,16 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// of the look: a head refused in it says more.
 		report.Drift = l.Drift
 		if _, waits := s.stalled[sc.ID]; waits {
-			// Counted, not written.
+			// Counted, not written; the record holds the count, which a
+			// look that leaves before its report reports (stateOf).
 			if found, err := t.plan(l.Files, l.Files, false, nil); err == nil {
 				report.Drift = found.drift
+				if l.Drift != found.drift {
+					l.Drift = found.drift
+					if err := l.save(dir); err != nil {
+						return err
+					}
+				}
 			}
 		} else if drift, err := s.settle(ctx, t, r, l); err == nil {
 			report.Drift = drift
@@ -761,12 +765,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
-	if st, ok := s.stalled[sc.ID]; ok && st.since.Equal(s.began) && !st.report.Failed {
-		// The look that failed: its report is the scope's for as long
-		// as the failure is remembered.
-		st.report = report
-		s.stalled[sc.ID] = st
-	}
 	reported = true
 	return s.send(ctx, report)
 }
@@ -1062,35 +1060,52 @@ func (s *Syncer) writeFailed(report *Report, scopeID string, rev Revision, err e
 
 // stall remembers that writing into the directory of scopeID failed, for
 // the revision id, by the rule reason: until retryAfter from the start of
-// this look. The report of this look is kept with it at its end (follow).
+// this look.
 func (s *Syncer) stall(scopeID, id, reason string) {
-	s.stalled[scopeID] = stalledHead{head: id, reason: reason, since: s.began, until: s.began.Add(s.retryAfter)}
+	s.stalled[scopeID] = stalledHead{head: id, reason: reason, until: s.began.Add(s.retryAfter)}
 }
 
 // stalledHead is the revision a failure to write was of, by which rule,
-// when the look that failed began (since) and when the memory of it ends;
-// and the report of that look, once it was made (report.Failed).
+// and when the memory of it ends.
 type stalledHead struct {
 	head, reason string
-	since, until time.Time
-	report       Report
+	until        time.Time
 }
 
-// failed is the report of a scope while st is remembered and a look
-// leaves the scope before its report is made: the report of the look that
-// failed, or, when that look left before its report was made, one that
-// says the same failure. applied is the revision the record of the scope
-// names, when it was read ("" when nothing is applied yet: the failure is
-// reported all the same); when it was not, that report alone, or none.
-func (st stalledHead) failed(scopeID string, read bool, applied string) Report {
-	if st.report.Failed {
-		return st.report
+// unfinished is the revision an application left unfinished in dir was
+// of: the one its journal names; for a journal an older Worker wrote, the
+// head whose commit it was going to, else the head; else the revision
+// applied.
+func unfinished(dir string, sc Scope, l ledger) string {
+	j, _ := loadJournal(dir)
+	switch {
+	case j != nil && j.ToRevision != "":
+		return j.ToRevision
+	case sc.Head != nil:
+		return sc.Head.ID
 	}
-	if !read {
-		return Report{}
+	return l.RevisionID
+}
+
+// failedAsItIs makes report say, while st is remembered, what the state of
+// the scope says at this look: the head refused by verification when the
+// head listed now is the one refused, else the failure remembered. (A
+// failure found earlier in this look stays the report's: Report.failed.)
+func (s *Syncer) failedAsItIs(report *Report, sc Scope, l ledger, st stalledHead) {
+	if h := sc.Head; h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID && !(h.ID == l.RevisionID && h.GitCommit == l.GitCommit) {
+		s.fail(report, sc.ID, *h, refuse(l.Refused.Reason))
+		return
 	}
-	r := Report{ScopeID: scopeID, AppliedRevisionID: applied}
-	r.failed(st.head, st.reason)
+	report.failed(st.head, st.reason)
+}
+
+// stateOf is the report of a scope while st is remembered, of a look that
+// leaves the scope before its report is made: what the record l says
+// (the revision applied, the counts and conflicts it holds), failed as
+// the state says (failedAsItIs).
+func (s *Syncer) stateOf(sc Scope, l ledger, st stalledHead) Report {
+	r := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID, Drift: l.Drift, Pending: l.Pending, Unsynced: l.Unsynced, Conflicts: l.conflicts()}
+	s.failedAsItIs(&r, sc, l, st)
 	return r
 }
 
@@ -1106,10 +1121,20 @@ func (s *Syncer) send(ctx context.Context, report Report) error {
 		// logged again.
 		delete(s.logged, report.ScopeID)
 	}
+	if report.Failed && report.FailedRevisionID == "" {
+		// A failure that names no revision is no report the Control
+		// Plane takes; not sent.
+		s.log.Error("a failure names no revision; it is not reported", "scope", report.ScopeID, "reasonCode", report.Reason)
+		return nil
+	}
 	if last, ok := s.sent[report.ScopeID]; ok && reflect.DeepEqual(last, report) {
 		return nil
 	}
 	if err := s.o.Source.Report(ctx, report); err != nil {
+		// It may have arrived all the same (the answer was lost): what
+		// arrived is not known, and the next report is sent whatever it
+		// is.
+		delete(s.sent, report.ScopeID)
 		return fmt.Errorf("configsync: report: %w", err)
 	}
 	s.sent[report.ScopeID] = report
@@ -1528,7 +1553,7 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		data, ok := contents[blobOf[sum]]
 		return data, ok
 	}
-	j := journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, Changes: changes}
+	j := journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
 	if err := j.save(dir); err != nil {
 		return err
 	}
