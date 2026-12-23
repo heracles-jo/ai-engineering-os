@@ -1,0 +1,194 @@
+package configsync
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// writeInPlace writes content into the file at path as an editor that
+// saves in place does: the same file, truncated and written.
+func writeInPlace(t *testing.T, path, content string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC|os.O_CREATE, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// saveByRename writes content to a file beside path and renames it over
+// path, as an editor that saves safely does.
+func saveByRename(t *testing.T, path, content string) {
+	t.Helper()
+	tmp := filepath.Join(filepath.Dir(path), ".~save")
+	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ADR-037 A: a save made while the Worker puts a revision's file in place
+// is not lost, wherever in that step it lands: after the Worker looked at
+// the file and before it put the new one there (written in place, saved
+// by rename, a file made where none was, a file written that the revision
+// removes), or after it was put there and before it was read back, or
+// while an application that failed is undone. The application stops as
+// changed meanwhile (the undoing one fails as it did), and the save is
+// what the path holds then, and after the looks that follow: in the shared
+// scope a file changed here, in the owner's own scope a change of this PC.
+func TestASaveWhileAFileIsPutInPlaceIsKept(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"shared", "personal"} {
+		for _, w := range []struct {
+			name, step, path string
+			save             func(t *testing.T, path, content string)
+			// failAt, when set, fails the application at this commit, so
+			// that the save lands while it is undone.
+			failAt string
+			reason string
+		}{
+			{"written in place after the look", "place", "a.md", writeInPlace, "", "apply.changed_meanwhile"},
+			{"saved by rename after the look", "place", "a.md", saveByRename, "", "apply.changed_meanwhile"},
+			{"made where the revision makes a file", "place", "f/g.md", writeInPlace, "", "apply.changed_meanwhile"},
+			{"written in place before it is removed", "place", "b.md", writeInPlace, "", "apply.changed_meanwhile"},
+			{"written in place after it was put in place", "readback", "a.md", writeInPlace, "", "apply.changed_meanwhile"},
+			{"saved by rename after it was put in place", "readback", "a.md", saveByRename, "", "apply.changed_meanwhile"},
+			{"written in place while it is put back", "place", "a.md", writeInPlace, "f/g.md", "apply.failed"},
+		} {
+			t.Run(kind+", "+w.name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				sc := e.shared
+				if kind == "personal" {
+					sc = e.personal
+				}
+				e.plane.scopes = []*Scope{sc}
+				first := e.plane.publish(sc, firstFiles)
+				e.looks(2)
+				second := e.plane.publish(sc, secondFiles)
+				target := e.path(kind + "/" + w.path)
+				const mine = "saved just now\n"
+				hits, saved := 0, false
+				e.syncer.fault = func(step, path string) error {
+					if w.failAt != "" && step == "commit" && path == w.failAt {
+						return errors.New("the disk said no")
+					}
+					if step == w.step && path == w.path {
+						hits++
+						// While it is undone: the second time it is
+						// put in place.
+						if !saved && (w.failAt == "" || hits == 2) {
+							saved = true
+							if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+								t.Fatal(err)
+							}
+							w.save(t, target, mine)
+						}
+					}
+					return nil
+				}
+				_ = e.once()
+				if !saved {
+					t.Fatal("the application never reached the step the test saves at")
+				}
+				got, err := os.ReadFile(target)
+				if err != nil || string(got) != mine {
+					t.Fatalf("%s after the look: %q, %v; want the save", w.path, got, err)
+				}
+				if r := e.last(sc); !r.Failed || r.Reason != w.reason || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
+					t.Fatalf("reported %+v; want %s of %s", r, w.reason, second.ID)
+				}
+				e.syncer.fault = nil
+				e.syncer.retryAfter = 0
+				e.looks(3)
+				if got, err := os.ReadFile(target); err != nil || string(got) != mine {
+					t.Fatalf("%s after the looks that follow: %q, %v; want the save", w.path, got, err)
+				}
+				if kind == "personal" {
+					// The save is this PC's change: what was published
+					// holds it, or it conflicts with the revision.
+					l := e.ledger(sc)
+					if _, conflicting := l.Conflicts[w.path]; !conflicting && l.Files[w.path] != sha256Hex([]byte(mine)) {
+						t.Fatalf("the save is neither published nor a conflict: %+v", l)
+					}
+				}
+			})
+		}
+	}
+}
+
+// ADR-037 limit 2: a program that opened the file before it was put in
+// place, and writes through what it opened after the Worker looked at
+// what it held, writes into the file that is no longer at the path. That
+// write is lost; the path holds the revision's file. (This documents the
+// limit; it is not what is wanted.)
+func TestAWriteThroughADescriptorOpenedBeforeIsLost(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirst(t)
+	var f *os.File
+	e.syncer.fault = func(step, path string) error {
+		if step == "commit" && path == "a.md" && f == nil {
+			var err error
+			if f, err = os.OpenFile(e.path("shared/a.md"), os.O_WRONLY, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return nil
+	}
+	e.mustOnce()
+	if f == nil {
+		t.Fatal("the application never reached the step the test opens the file at")
+	}
+	defer f.Close()
+	if _, err := f.WriteAt([]byte("late\n"), 0); err != nil {
+		t.Fatal(err)
+	}
+	e.wantFiles(withSecond)
+}
+
+// ADR-037 A: a program that opened the file before it was put in place,
+// and writes through what it opened before the Worker looked at what the
+// path held, has its write put back at the path.
+func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
+	t.Parallel()
+	e, first, second := atFirst(t)
+	var f *os.File
+	defer func() {
+		if f != nil {
+			f.Close()
+		}
+	}()
+	e.syncer.fault = func(step, path string) error {
+		switch {
+		case step == "place" && path == "a.md" && f == nil:
+			var err error
+			if f, err = os.OpenFile(e.path("shared/a.md"), os.O_WRONLY|os.O_TRUNC, 0); err != nil {
+				t.Fatal(err)
+			}
+		case step == "held" && path == "a.md" && f != nil:
+			if _, err := f.WriteString("written late\n"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return nil
+	}
+	_ = e.once()
+	if f == nil {
+		t.Fatal("the application never reached the step the test opens the file at")
+	}
+	if got, err := os.ReadFile(e.path("shared/a.md")); err != nil || string(got) != "written late\n" {
+		t.Fatalf("a.md: %q, %v", got, err)
+	}
+	if r := e.last(e.shared); !r.Failed || r.Reason != "apply.changed_meanwhile" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
+		t.Fatalf("reported %+v", r)
+	}
+}

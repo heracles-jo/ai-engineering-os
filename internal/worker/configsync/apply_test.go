@@ -131,10 +131,12 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 	}
 }
 
-// What was staged, or what was put in place, is not what was sent: as when
-// another process writes in the directory at that moment. The application
-// fails and the file is put back as the previous revision had it; it is
-// not left there to be taken for a file the user changed.
+// What was staged is not what was sent: as when another process writes in
+// the staging directory at that moment. The application fails and the
+// file is as the previous revision had it; what was staged is not put in
+// place. (A file of the directory that is written after it was put in
+// place is somebody's save, not what was staged: it is kept,
+// TestASaveWhileAFileIsPutInPlaceIsKept.)
 func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 	for name, tt := range map[string]struct {
 		step   string
@@ -152,11 +154,6 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 				}
 			}
 		}, true},
-		"the file was changed right after it was put in place": {"readback", func(e *env) {
-			if err := os.WriteFile(e.path("shared/a.md"), []byte("not what was signed\n"), 0o644); err != nil {
-				e.t.Fatal(err)
-			}
-		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, first, second := atFirst(t)

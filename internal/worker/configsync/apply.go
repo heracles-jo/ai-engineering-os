@@ -458,12 +458,28 @@ func (t tree) commit(changes []change) (done int, err error) {
 // before; it reads the file back after it moved it. moved says whether
 // the file was changed (then it counts as done, whatever err says).
 //
-// A file that does not read back as it was staged is still what this put
-// there. Its change is then made to say what is there, so that undoing
-// takes it back like any other and it is not taken for the user's.
+// Nothing that is saved meanwhile is destroyed (ADR-037 A): the file that
+// was there is held while the new one is put in its place (placeOver), a
+// new file is put where none is without replacing one that came meanwhile
+// (placeNew), and a file that goes is moved aside first (takeAway). What
+// was saved meanwhile is put back, or left where it is, and the change
+// is refused as changed meanwhile. A file that does not read back as it
+// was staged was saved after it was put there: what was staged was read
+// back right before it was moved, and a rename does not change content.
+// It is left as it is, and so is it when the application is undone.
 func (t tree) commitOne(i int, c *change) (moved bool, err error) {
 	if err := t.check("commit", c.Path); err != nil {
 		return false, err
+	}
+	if c.After != "" {
+		if dir := path.Dir(c.Path); dir != "." {
+			if err := t.root.MkdirAll(dir, 0o755); err != nil {
+				return false, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
+			}
+		}
+		if got, err := t.look(staged(i)); err != nil || got != c.After {
+			return false, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
+		}
 	}
 	now, err := t.look(c.Path)
 	if err != nil {
@@ -473,35 +489,161 @@ func (t tree) commitOne(i int, c *change) (moved bool, err error) {
 		return false, refuse("apply.changed_meanwhile")
 	}
 	t.writes(c.Path)
-	if c.After == "" {
-		if err := t.remove(c.Path); err != nil {
-			return false, fmt.Errorf("configsync: remove %s: %w", c.Path, err)
+	if err := t.check("place", c.Path); err != nil {
+		return false, err
+	}
+	hold := tmpDir + "/held-" + strconv.Itoa(i)
+	switch {
+	case c.After == "":
+		if moved, err = t.takeAway(c.Path, c.Before, hold); err != nil {
+			return moved, err
 		}
 		return true, nil
+	case c.Before == absent:
+		moved, err = t.placeNew(staged(i), c.Path)
+	default:
+		moved, err = t.placeOver(staged(i), c.Path, c.Before, c.After, hold)
 	}
-	if dir := path.Dir(c.Path); dir != "." {
-		if err := t.root.MkdirAll(dir, 0o755); err != nil {
-			return false, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
-		}
-	}
-	if got, err := t.look(staged(i)); err != nil || got != c.After {
-		return false, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
-	}
-	if err := t.root.Rename(staged(i), c.Path); err != nil {
-		return false, fmt.Errorf("configsync: put %s in place: %w", c.Path, err)
+	if err != nil {
+		return moved, err
 	}
 	// From here the file is changed: it counts as done whether or not
 	// it reads back right.
 	if err := t.check("readback", c.Path); err != nil {
 		return true, err
 	}
-	if got, err := t.look(c.Path); err != nil || got != c.After {
-		if err == nil && got != unsafe {
-			c.After = got
-		}
-		return true, fmt.Errorf("configsync: %s does not read back as it was written", c.Path)
+	got, err := t.look(c.Path)
+	if err != nil {
+		return true, fmt.Errorf("configsync: %s does not read back: %w", c.Path, err)
+	}
+	if got != c.After {
+		return true, refuse("apply.changed_meanwhile")
 	}
 	return true, nil
+}
+
+// linkless says that an error making a hard link is the file system's:
+// it makes none (FAT, exFAT, some network file systems). There the Worker
+// places files as it did before ADR-037, with nothing held.
+func linkless(err error) bool {
+	return err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrExist)
+}
+
+// placeOver puts the file src at name, where a file that holds expect
+// was a moment ago, and after is what src holds. The file that is there
+// is held at hold (a hard link) while src is moved over it; if it holds
+// something else then, a save landed in it meanwhile, or replaced it: it
+// is put back, unless name was saved again since (then that stays), and
+// the change is refused as changed meanwhile.
+func (t tree) placeOver(src, name, expect, after, hold string) (moved bool, err error) {
+	held := true
+	if err := t.root.Remove(hold); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	if err := t.root.Link(name, hold); err != nil {
+		if !linkless(err) {
+			// Gone since it was looked at: removed meanwhile.
+			return false, refuse("apply.changed_meanwhile")
+		}
+		held = false
+	}
+	if err := t.root.Rename(src, name); err != nil {
+		if held {
+			_ = t.root.Remove(hold)
+		}
+		return false, fmt.Errorf("configsync: put %s in place: %w", name, err)
+	}
+	if !held {
+		return true, nil
+	}
+	if err := t.check("held", name); err != nil {
+		return true, err
+	}
+	was, err := t.look(hold)
+	if err != nil {
+		return true, fmt.Errorf("configsync: look at what %s held: %w", name, err)
+	}
+	if was == expect {
+		_ = t.root.Remove(hold)
+		return true, nil
+	}
+	if now, err := t.look(name); err != nil || now != after {
+		// Saved again since it was put there: the latest save stays.
+		return true, refuse("apply.changed_meanwhile")
+	}
+	if err := t.root.Rename(hold, name); err != nil {
+		return true, fmt.Errorf("configsync: put back what was saved at %s: %w", name, err)
+	}
+	return false, refuse("apply.changed_meanwhile")
+}
+
+// placeNew puts the file src at name, where nothing was a moment ago: as a
+// hard link, which replaces nothing. A file made there meanwhile stays, and
+// the change is refused as changed meanwhile.
+func (t tree) placeNew(src, name string) (moved bool, err error) {
+	err = t.root.Link(src, name)
+	switch {
+	case err == nil:
+		_ = t.root.Remove(src)
+		return true, nil
+	case errors.Is(err, fs.ErrExist):
+		return false, refuse("apply.changed_meanwhile")
+	case !linkless(err):
+		return false, fmt.Errorf("configsync: put %s in place: %w", name, err)
+	}
+	if err := t.root.Rename(src, name); err != nil {
+		return false, fmt.Errorf("configsync: put %s in place: %w", name, err)
+	}
+	return true, nil
+}
+
+// takeAway removes the file at name, which held expect a moment ago, and
+// the directories it leaves empty. It is moved aside to hold first; if it
+// holds something else then, a save landed in it meanwhile, or replaced
+// it: it is put back where nothing came since, and the removal is refused
+// as changed meanwhile. moved says whether the file is gone.
+func (t tree) takeAway(name, expect, hold string) (moved bool, err error) {
+	t.writes(name)
+	if err := t.root.Rename(name, hold); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			// Removed meanwhile: what this would do is done.
+			t.removeEmpty(name)
+			return true, nil
+		}
+		return false, err
+	}
+	if err := t.check("held", name); err != nil {
+		return true, err
+	}
+	was, err := t.look(hold)
+	if err != nil {
+		return true, fmt.Errorf("configsync: look at what %s held: %w", name, err)
+	}
+	if was == expect {
+		_ = t.root.Remove(hold)
+		t.removeEmpty(name)
+		return true, nil
+	}
+	err = t.root.Link(hold, name)
+	if linkless(err) {
+		if now, lookErr := t.look(name); lookErr == nil && now == absent {
+			err = t.root.Rename(hold, name)
+		}
+	}
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		return true, fmt.Errorf("configsync: put back what was saved at %s: %w", name, err)
+	}
+	// Put back, or another file was made there since, which stays.
+	return false, refuse("apply.changed_meanwhile")
+}
+
+// removeEmpty removes the directories on the way to name that are empty.
+func (t tree) removeEmpty(name string) {
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if t.root.Remove(dir) != nil {
+			break // not empty, or not ours to remove
+		}
+	}
 }
 
 // remove deletes a file and the directories it leaves empty.
@@ -510,22 +652,19 @@ func (t tree) remove(name string) error {
 	if err := t.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-		if t.root.Remove(dir) != nil {
-			break // not empty, or not ours to remove
-		}
-	}
+	t.removeEmpty(name)
 	return nil
 }
 
 // undo puts back what the changes replaced. A change is undone only where
 // the directory still holds what the change put there: a file that is
-// something else by now is left alone. old returns the content the
-// directory held before, by SHA-256.
+// something else by now is left alone, and so is one that is saved while
+// it is put back (ADR-037 A). old returns the content the directory held
+// before, by SHA-256.
 func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) error {
 	var first error
 	note := func(err error) {
-		if first == nil {
+		if first == nil && ruleOf(err) != "apply.changed_meanwhile" {
 			first = err
 		}
 	}
@@ -539,8 +678,16 @@ func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) err
 		if now != c.After || now == c.Before {
 			continue
 		}
+		if err := t.check("place", c.Path); err != nil {
+			note(err)
+			continue
+		}
 		if c.Before == absent {
-			if err := t.remove(c.Path); err != nil {
+			if err := t.makeRoom(); err != nil {
+				note(fmt.Errorf("configsync: take %s back: %w", c.Path, err))
+				continue
+			}
+			if _, err := t.takeAway(c.Path, c.After, tmpDir+"/held-undo"); err != nil {
 				note(fmt.Errorf("configsync: take %s back: %w", c.Path, err))
 			}
 			continue
@@ -550,7 +697,7 @@ func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) err
 			note(fmt.Errorf("configsync: the content %s held before is gone", c.Path))
 			continue
 		}
-		if err := t.replace(c.Path, data, c.Before); err != nil {
+		if err := t.replace(c.Path, data, c.Before, c.After); err != nil {
 			note(fmt.Errorf("configsync: put %s back: %w", c.Path, err))
 		}
 	}
@@ -560,18 +707,24 @@ func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) err
 	return first
 }
 
-// replace writes content at name through the staging directory, so that
-// the file is whole whenever it is seen.
-func (t tree) replace(name string, content []byte, sum string) error {
-	// A link in the place of the staging directory would lead what
-	// follows to another directory of the scope: it is removed, the
-	// link and not what it names.
+// makeRoom makes the staging directory, where a file is written or held
+// on its way. A link in its place would lead what follows to another
+// directory of the scope: it is removed, the link and not what it names.
+func (t tree) makeRoom() error {
 	if info, err := t.root.Lstat(tmpDir); err == nil && !info.IsDir() {
 		if err := t.root.Remove(tmpDir); err != nil {
 			return err
 		}
 	}
-	if err := t.root.MkdirAll(tmpDir, 0o700); err != nil {
+	return t.root.MkdirAll(tmpDir, 0o700)
+}
+
+// replace writes content (sum) at name, which holds expect (absent: no
+// file), through the staging directory, so that the file is whole
+// whenever it is seen, and nothing saved there meanwhile is destroyed
+// (placeOver, placeNew): that stays.
+func (t tree) replace(name string, content []byte, sum, expect string) error {
+	if err := t.makeRoom(); err != nil {
 		return err
 	}
 	tmp := tmpDir + "/undo"
@@ -587,11 +740,20 @@ func (t tree) replace(name string, content []byte, sum string) error {
 			return err
 		}
 	}
-	if err := t.root.Rename(tmp, name); err != nil {
+	place := func() (bool, error) { return t.placeOver(tmp, name, expect, sum, tmpDir+"/held-undo") }
+	if expect == absent {
+		place = func() (bool, error) { return t.placeNew(tmp, name) }
+	}
+	if _, err := place(); err != nil {
 		return err
 	}
-	if got, err := t.look(name); err != nil || got != sum {
-		return errors.New("it does not read back as it was")
+	got, err := t.look(name)
+	if err != nil {
+		return fmt.Errorf("it does not read back: %w", err)
+	}
+	if got != sum {
+		// Saved since it was put back: that stays.
+		return refuse("apply.changed_meanwhile")
 	}
 	return nil
 }
