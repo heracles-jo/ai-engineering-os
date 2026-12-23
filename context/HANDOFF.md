@@ -1,5 +1,14 @@
 # 인계 — main의 기록 (2026-12-21에 OPS-004가 "지금 상태"의 앞 항목들을 더했다. 그 아래는 2026-12-20–21의 옛 기록이다)
 
+## OPS-009 인계 (backlog의 관리와 자동 개발 편입, ADR-036)
+- **지금 (2026-12-23)**: 소유자 지시 23([원문](audits/2026-12-23_OWNER_INSTRUCTION_23.md))을 [ADR-036](../docs/adr/ADR-036.md)과 AGENTS.md "운영 방식"의 "backlog"로 반영하고, P0부터의 최초 소급 감사를 한 변경이다. IN_PROGRESS(branch `agent/OPS-009-1`, base는 main `06ebcd3`): 독립 리뷰와 PR이 남았다. DONE이 아니다. 문서·기록의 변경과 `scripts/validate_bundle.py`의 검사 추가뿐이고 제품 code, `policies/`, workflow는 바꾸지 않았다.
+- **끝내지 않고 남긴 일의 자리는 [`context/BACKLOG.yaml`](BACKLOG.yaml) 하나다**(내용은 JSON, 항목 176개, 열린 것 122개). 파일이 크다: 통째로 읽지 않고 상태·목표 Phase·`related_task`로 걸러 읽는다(ADR-036 적용 세부 1). 개발의 진행 상태는 `context/ACTIVE_TASKS.yaml`에만 적고 둘은 ID로 잇는다(항목의 `related_task`, task의 `backlog_ids`). `make docs-check`가 둘의 어긋남을 거부한다.
+- 다음 세션과 다른 provider가 알아야 할 것: 세션을 시작할 때와 task를 고를 때 지금 Phase의 열린 항목과 High를 본다. 리뷰가 backlog로 가른 것과 남긴 low는 그 PR에서 registry에 등록한다(reviewer의 high·medium은 등록으로 닫히지 않는다). `READY`는 task가 있어야 하고, task가 `DONE`이 되는 변경에서만 항목을 `VERIFIED_DONE`으로 고친다. 사용자의 결정 없이 항목을 지우거나 닫지 않는다. Phase gate 보고서에 backlog 절을 둔다(ADR-036 결정 10, 적용 세부 7).
+- 최초 감사([보고](audits/2026-12-23_BACKLOG_AUDIT.md)): VERIFIED_DONE 10, DUPLICATE 4, SUPERSEDED 6, ACCEPTED_LIMITATION 32, REJECTED 2, 열린 것 122(READY 29, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49, BLOCKED 8, NEEDS_APPROVAL 31). `main`에서 확인된 Critical은 없다. 소유자의 결정을 기다리는 것은 36개이고 보고의 "소유자의 승인이 필요한 것"에 까닭과 권장안이 모여 있다: 답이 오기 전에는 시작하지 않는다. merge 때 명시 승인이 필요한 것은 34개다.
+- "제안(승인 전)" task 아홉(P1-004F–J, P1-006A–D)을 개발 task로 바꿨고(지시 23 §6), P1-006E는 할 일이 없어 DONE으로 닫았으며, 새 task 여덟(OPS-010, P1-005C, P1-001E, P1-001F, P1-001G, P1-003I, P1-004K, P1-004L)을 만들었다. 모두 TODO다. 목표 Phase가 P1인 열린 High: BL-150, BL-151, BL-165.
+- **PR #45가 main에 들어온 뒤 할 일**: N26·N27·N46의 항목에 `related_task`(P1-003F·G·H)를, 그 task에 `backlog_ids`를 적는다(ADR-036 한계 6). **PR #37을 main 위로 옮길 때**: `scripts/validate_bundle.py`와 P1-006E의 기록이 이 변경과 겹친다(이 변경은 P1-006E를 DONE으로 닫았다). push되지 않은 gate branch(`agent/P1-GATE-4`)는 P1-GATE의 `note`를 고친다: 이 변경은 P1-GATE에 `backlog_ids`를 더했다.
+- 등록하지 않은 것: P1-003E의 수용 기준, 두 Mac 11개 시나리오의 측정, P1 gate 보고서와 그 승인은 **P1 gate의 필수 항목이고 backlog가 아니다**.
+
 ## OPS-008 인계 (리뷰의 진행, ADR-035)
 - **지금 (2026-12-23)**: 소유자 지시 20([원문](audits/2026-12-23_OWNER_INSTRUCTION_20.md))을 [ADR-035](../docs/adr/ADR-035.md)와 AGENTS.md "운영 방식"의 "리뷰의 진행"으로 반영하는 문서 PR이다. IN_REVIEW, DONE이 아니다. 문서 변경뿐이고 reviewer의 수·지정, 통과 기준, merge 조건, 금지는 그대로다.
 - 다음 세션과 다른 provider가 알아야 할 것: 리뷰를 요청하기 전에 자체 점검을 적는다. reviewer 둘을 할 수 있으면 같은 commit에서 함께 돌린다. 두 결과를 다 받은 뒤에(예외 없이) 공통 원인을 묶어 고친다. 재리뷰에는 바뀐 commit 범위를 더해 주고 그 reviewer는 자기 앞 보고서를 본다(작성자의 설명은 주지 않는다). reviewer의 high·medium을 작성자가 낮추거나 backlog로 옮기지 않는다. 3차가 필요하면 원인을 PR에 적고, 같은 원인이 되풀이되면 구조를 다시 본다. 횟수를 이유로 merge하지 않는다.
