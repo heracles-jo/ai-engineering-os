@@ -1,9 +1,12 @@
 package configsync
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -190,5 +193,145 @@ func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
 	}
 	if r := e.last(e.shared); !r.Failed || r.Reason != "apply.changed_meanwhile" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
 		t.Fatalf("reported %+v", r)
+	}
+}
+
+// A tree over a directory of its own, with the staging directory made.
+func heldTree(t *testing.T) (tree, string) {
+	t.Helper()
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+	if err := root.Mkdir(tmpDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return tree{root: root}, dir
+}
+
+func fileIs(t *testing.T, path, want string) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if want == "" {
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s: %q, %v; want none", path, got, err)
+		}
+		return
+	}
+	if err != nil || string(got) != want {
+		t.Fatalf("%s: %q, %v; want %q", path, got, err, want)
+	}
+}
+
+// What was held to be put back is not left under the staging directory
+// once it is put back, nor when the path was saved again since (ADR-037
+// limit 3: the earlier save is let go).
+func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
+	t.Parallel()
+	sum := func(s string) string { return sha256Hex([]byte(s)) }
+	t.Run("a removal, put back", func(t *testing.T) {
+		t.Parallel()
+		tr, dir := heldTree(t)
+		writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
+		tr.fault = func(step, _ string) error {
+			if step == "held" {
+				writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "saved\n")
+			}
+			return nil
+		}
+		if _, err := tr.takeAway("a.md", sum("a1\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
+			t.Fatalf("takeAway: %v", err)
+		}
+		fileIs(t, filepath.Join(dir, "a.md"), "saved\n")
+		fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
+	})
+	t.Run("a replacement, saved again since", func(t *testing.T) {
+		t.Parallel()
+		tr, dir := heldTree(t)
+		writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
+		writeInPlace(t, filepath.Join(dir, tmpDir, "0"), "a2\n")
+		tr.fault = func(step, _ string) error {
+			if step == "held" {
+				writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "first save\n")
+				saveByRename(t, filepath.Join(dir, "a.md"), "second save\n")
+			}
+			return nil
+		}
+		if _, err := tr.placeOver(tmpDir+"/0", "a.md", sum("a1\n"), sum("a2\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
+			t.Fatalf("placeOver: %v", err)
+		}
+		fileIs(t, filepath.Join(dir, "a.md"), "second save\n")
+		fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
+	})
+}
+
+// ADR-037 A 7: where the file system makes no hard links, files are put in
+// place as before, with nothing held, and the Worker says so once a
+// scope. A link refused for one file only, or any other error making it,
+// refuses the application instead: it is tried again at its time, and
+// nothing is put in place with nothing held.
+func TestWhereNoLinkCanBeMade(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		// err is what making a link for a.md (and f/g.md) returns;
+		// probe, what making one for a file of the Worker's own returns.
+		err, probe error
+		placed     bool
+	}{
+		{"the file system makes none", errors.ErrUnsupported, nil, true},
+		{"refused, and for a file of the Worker's own too", os.ErrPermission, os.ErrPermission, true},
+		{"refused for this file only", os.ErrPermission, nil, false},
+		{"another error", errors.New("too many links"), nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, first, second := atFirst(t)
+			var logs bytes.Buffer
+			e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+			e.syncer.fault = func(step, path string) error {
+				switch {
+				case step != "link":
+				case path == "a.md" || path == "f/g.md":
+					return c.err
+				case path == tmpDir+"/probe":
+					return c.probe
+				}
+				return nil
+			}
+			e.mustOnce()
+			warned := strings.Count(logs.String(), `"msg":"files are put in place with nothing held`)
+			if !c.placed {
+				e.wantFiles(withFirst)
+				if r := e.last(e.shared); !r.Failed || r.Reason != "apply.failed" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
+					t.Fatalf("reported %+v", r)
+				}
+				if warned != 0 {
+					t.Fatalf("warned %d times", warned)
+				}
+				e.syncer.fault = nil
+				e.mustOnce()
+				e.wantFiles(withSecond)
+				return
+			}
+			e.wantFiles(withSecond)
+			e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
+			// Once a scope, though another revision is put in place so.
+			third := map[string]string{}
+			for k, v := range secondFiles {
+				third[k] = v
+			}
+			third["a.md"] = "a3\n"
+			e.plane.publish(e.shared, third)
+			e.mustOnce()
+			if got, err := os.ReadFile(e.path("shared/a.md")); err != nil || string(got) != "a3\n" {
+				t.Fatalf("a.md: %q, %v", got, err)
+			}
+			if warned := strings.Count(logs.String(), `"msg":"files are put in place with nothing held`); warned != 1 {
+				t.Fatalf("warned %d times, want once:\n%s", warned, logs.String())
+			}
+		})
 	}
 }

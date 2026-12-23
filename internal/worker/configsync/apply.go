@@ -45,6 +45,9 @@ type tree struct {
 	// changed (the staging directory aside): Run tells by it what a look
 	// did itself.
 	wrote map[string]bool
+	// unheld, when set, is called when a file is placed with nothing
+	// held (noLinksHere).
+	unheld func()
 }
 
 func (t tree) writes(name string) {
@@ -522,30 +525,71 @@ func (t tree) commitOne(i int, c *change) (moved bool, err error) {
 	return true, nil
 }
 
-// linkless says that an error making a hard link is the file system's:
-// it makes none (FAT, exFAT, some network file systems). There the Worker
-// places files as it did before ADR-037, with nothing held.
-func linkless(err error) bool {
-	return err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrExist)
+// link makes newname a hard link to the file at oldname. The fault seam
+// is asked first with path, the path of the directory the link is for.
+func (t tree) link(oldname, newname, path string) error {
+	if err := t.check("link", path); err != nil {
+		return err
+	}
+	return t.root.Link(oldname, newname)
+}
+
+// noLinksHere says whether err, which making a hard link returned, says
+// that this file system makes none (FAT, exFAT, some network file
+// systems): not supported, or across devices; or refused, when a link to
+// own, a file the Worker made in the staging directory, is refused too.
+// A refusal for this one file only (one the Worker's user does not own,
+// where the system protects such links), a limit of links, or an error
+// of the disk is not: the application is refused then, and tried again
+// at its time, rather than made with nothing held.
+func (t tree) noLinksHere(err error, own string) bool {
+	switch {
+	case errors.Is(err, errors.ErrUnsupported), errors.Is(err, syscall.EXDEV):
+		return true
+	case !errors.Is(err, fs.ErrPermission) || own == "":
+		return false
+	}
+	probe := tmpDir + "/probe"
+	_ = t.root.Remove(probe)
+	perr := t.link(own, probe, probe)
+	if perr == nil {
+		_ = t.root.Remove(probe)
+		return false
+	}
+	return errors.Is(perr, fs.ErrPermission) || errors.Is(perr, errors.ErrUnsupported)
+}
+
+// placedUnheld says that a file is placed with nothing held: the file
+// system makes no hard links (ADR-037 A 7).
+func (t tree) placedUnheld() {
+	if t.unheld != nil {
+		t.unheld()
+	}
 }
 
 // placeOver puts the file src at name, where a file that holds expect
 // was a moment ago, and after is what src holds. The file that is there
 // is held at hold (a hard link) while src is moved over it; if it holds
 // something else then, a save landed in it meanwhile, or replaced it: it
-// is put back, unless name was saved again since (then that stays), and
-// the change is refused as changed meanwhile.
+// is put back, unless name was saved again since (then that stays, and
+// the earlier save, held, is let go: ADR-037 limit 3), and the change is
+// refused as changed meanwhile.
 func (t tree) placeOver(src, name, expect, after, hold string) (moved bool, err error) {
 	held := true
 	if err := t.root.Remove(hold); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
-	if err := t.root.Link(name, hold); err != nil {
-		if !linkless(err) {
+	if err := t.link(name, hold, name); err != nil {
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
 			// Gone since it was looked at: removed meanwhile.
 			return false, refuse("apply.changed_meanwhile")
+		case t.noLinksHere(err, src):
+			held = false
+			t.placedUnheld()
+		default:
+			return false, fmt.Errorf("configsync: hold %s while it is replaced: %w", name, err)
 		}
-		held = false
 	}
 	if err := t.root.Rename(src, name); err != nil {
 		if held {
@@ -569,6 +613,7 @@ func (t tree) placeOver(src, name, expect, after, hold string) (moved bool, err 
 	}
 	if now, err := t.look(name); err != nil || now != after {
 		// Saved again since it was put there: the latest save stays.
+		_ = t.root.Remove(hold)
 		return true, refuse("apply.changed_meanwhile")
 	}
 	if err := t.root.Rename(hold, name); err != nil {
@@ -581,16 +626,17 @@ func (t tree) placeOver(src, name, expect, after, hold string) (moved bool, err 
 // hard link, which replaces nothing. A file made there meanwhile stays, and
 // the change is refused as changed meanwhile.
 func (t tree) placeNew(src, name string) (moved bool, err error) {
-	err = t.root.Link(src, name)
+	err = t.link(src, name, name)
 	switch {
 	case err == nil:
 		_ = t.root.Remove(src)
 		return true, nil
 	case errors.Is(err, fs.ErrExist):
 		return false, refuse("apply.changed_meanwhile")
-	case !linkless(err):
+	case !t.noLinksHere(err, src):
 		return false, fmt.Errorf("configsync: put %s in place: %w", name, err)
 	}
+	t.placedUnheld()
 	if err := t.root.Rename(src, name); err != nil {
 		return false, fmt.Errorf("configsync: put %s in place: %w", name, err)
 	}
@@ -624,16 +670,23 @@ func (t tree) takeAway(name, expect, hold string) (moved bool, err error) {
 		t.removeEmpty(name)
 		return true, nil
 	}
-	err = t.root.Link(hold, name)
-	if linkless(err) {
+	// Put back as a link, which replaces nothing; where no link can be
+	// made, by a rename where nothing is.
+	err = t.link(hold, name, name)
+	if err != nil && !errors.Is(err, fs.ErrExist) {
 		if now, lookErr := t.look(name); lookErr == nil && now == absent {
 			err = t.root.Rename(hold, name)
 		}
 	}
-	if err != nil && !errors.Is(err, fs.ErrExist) {
+	switch {
+	case err == nil:
+	case errors.Is(err, fs.ErrExist):
+		// Another file was made there since: it stays, and the earlier
+		// save is let go (ADR-037 limit 3).
+	default:
 		return true, fmt.Errorf("configsync: put back what was saved at %s: %w", name, err)
 	}
-	// Put back, or another file was made there since, which stays.
+	_ = t.root.Remove(hold)
 	return false, refuse("apply.changed_meanwhile")
 }
 

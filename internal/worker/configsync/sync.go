@@ -283,6 +283,9 @@ type Syncer struct {
 	// Run tells by them which changes after a look are its own.
 	wrote  map[string]map[string]bool
 	undone map[string]bool
+	// unheld is, by scope, whether files were put in place there with
+	// nothing held (tree.unheld): it is said once.
+	unheld map[string]bool
 	// stalled is, by scope, the memory of a failure to write into its
 	// directory: of applying a head (not a refusal by rule: that has its
 	// own memory, l.Refused), of placing files of the revision, or of
@@ -359,7 +362,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -530,7 +533,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault, wrote: wrote}
+	t := tree{root: root, fault: s.fault, wrote: wrote, unheld: func() {
+		// Once a scope, for as long as the Worker runs.
+		if !s.unheld[sc.ID] {
+			s.unheld[sc.ID] = true
+			s.log.Warn("files are put in place with nothing held: the file system makes no hard links, and a save made at that moment may be lost", "scope", sc.ID)
+		}
+	}}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if err := r.ensure(ctx); err != nil {
 		return err

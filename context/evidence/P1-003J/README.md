@@ -36,6 +36,23 @@
 | `sentFrom`이 앞의 revision을 기준으로 둔다(전의 동작) | B 6경우 |
 | `sentFrom`이 보낸 지움을 기준에 넣지 않는다 | B의 다시 만든 지움(3) |
 
+## A의 뒤따른 수정 (link 오류의 구분, 잡아 둔 link의 정리)
+
+orchestrator가 `832e1d4`를 읽고 낸 두 점이다.
+
+1. 전에는 not-exist·exist가 아닌 모든 link 오류를 "link를 만들 수 없는 file system"으로 보아 아무것도 잡지 않고 조용히 놓았다. 이제 그렇게 보는 것은 지원하지 않음(`errors.ErrUnsupported`), device를 건넘(`EXDEV`), Worker 자기 파일로 다시 해 보아도 거절인 거절뿐이다. 그 밖(그 파일에만 거절, link 수 한도, disk 오류)은 그 적용을 `apply.failed`로 멈춘다. 보호 없이 놓을 때는 scope마다 한 번 경고한다(ADR-037 결정 A 7).
+2. 되돌려 놓은 뒤와, 두 번 저장되어 앞의 저장을 놓아 줄 때, 잡아 둔 link를 바로 지운다(ADR-037 결정 A 8, 한계 3). code로 확인한 것: 전에도 그 적용이 멈추면 되돌리기가 `.aeos-tmp`를 통째로 지웠으므로 둘째 이름이 남는 것은 그 적용이 끝날 때까지였다(다음 staging까지는 아니다).
+
+test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오류를 넣는다), `TestWhatWasHeldIsNotLeftBehind`(두 경우). mutation 다섯이 모두 잡혔다:
+
+| mutation | 실패한 test |
+|---|---|
+| 모든 link 오류를 file system의 것으로 본다(`832e1d4`의 동작) | 그 파일에만 거절, 다른 오류 |
+| 거절을 자기 파일로 다시 해 보지 않는다 | 자기 파일도 거절 |
+| 보호 없이 놓아도 경고하지 않는다 | 지원하지 않음, 자기 파일도 거절 |
+| 되돌려 놓은 link를 남긴다 | 지우는 파일의 되돌림 |
+| 두 번 저장에서 앞의 저장을 남긴다 | 다시 저장된 바꾸는 파일 |
+
 ## 실행한 명령과 결과 (commit `25f5b62`, 문서는 작업 tree)
 
 | 명령 | 결과 |
