@@ -4198,14 +4198,13 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		files map[string]string
 		live  string
 		// before runs before Run starts; during, once it runs, and
-		// returns what to stop: that says how often it did what it does,
-		// and what failed.
+		// returns what to stop: that says when it did what it does, and
+		// what failed.
 		before func(t *testing.T, e *env, srv *served)
-		during func(t *testing.T, e *env, r *running) func() (int, error)
+		during func(t *testing.T, e *env, r *running) func() ([]time.Time, error)
 		short  bool
 		// beside is how many times at least what during does is done
-		// before the file is published (a third of the quiet time
-		// apart: it waits that long at the least).
+		// before the look that publishes the file began.
 		beside int
 		// after checks what the looks found, once it is published.
 		after func(t *testing.T, e *env, r *running, at int)
@@ -4214,10 +4213,11 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 	// (the state at the file limit).
 	capacityKept := map[int]bool{}
 	// keepDoing does do every so often until it is stopped.
-	keepDoing := func(every time.Duration, do func(i int) error) func() (int, error) {
+	keepDoing := func(every time.Duration, do func(i int) error) func() ([]time.Time, error) {
 		stop := make(chan struct{})
 		done := make(chan struct{})
-		n, errs := 0, []error(nil)
+		var times []time.Time
+		var errs []error
 		go func() {
 			defer close(done)
 			for i := 0; ; i++ {
@@ -4229,18 +4229,18 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				if err := do(i); err != nil {
 					errs = append(errs, err)
 				} else {
-					n++
+					times = append(times, time.Now())
 				}
 			}
 		}()
-		return func() (int, error) { close(stop); <-done; return n, errors.Join(errs...) }
+		return func() ([]time.Time, error) { close(stop); <-done; return times, errors.Join(errs...) }
 	}
-	keepWriting := func(path string, every time.Duration) func() (int, error) {
+	keepWriting := func(path string, every time.Duration) func() ([]time.Time, error) {
 		return keepDoing(every, func(i int) error { return os.WriteFile(path, []byte(fmt.Sprintf("%d\n", i)), 0o644) })
 	}
 	states := []state{
 		{name: "ordinary", short: true},
-		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			p := e.path("personal/live.md")
 			if err := os.Chmod(p, 0o644|fs.ModeSetgid); err != nil {
 				t.Skipf("setgid: %v", err)
@@ -4250,7 +4250,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			}
 			return nil
 		}},
-		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			if os.Geteuid() == 0 {
 				t.Skip("as root every directory can be listed")
 			}
@@ -4258,7 +4258,8 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			if err := os.Chmod(e.syncDir, 0o311); err != nil {
 				t.Fatal(err)
 			}
-			return func() (int, error) { return 1, os.Chmod(e.syncDir, 0o755) }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, os.Chmod(e.syncDir, 0o755) }
 		}},
 		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
 			for i := range maxScanned + 1 {
@@ -4267,10 +4268,10 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 			}
 		}},
-		{name: "another file changing all the time", short: true, beside: 3, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "another file changing all the time", short: true, beside: 3, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			return keepWriting(e.path("personal/busy.md"), testTiming.quiet/3)
 		}},
-		{name: "a rename by case pending", short: true, beside: 3, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "a rename by case pending", short: true, beside: 3, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			if !caseBlind(t) {
 				t.Skip("names one case apart are two files here")
 			}
@@ -4285,7 +4286,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		// the new file with the ripe changes alone is not. The look that
 		// publishes the file kept new.md as a change (survey did not leave
 		// it out) and did not send it: the part's rule left it out.
-		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 2, after: func(t *testing.T, e *env, r *running, at int) {
+		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 1, after: func(t *testing.T, e *env, r *running, at int) {
 			r.count(func() int {
 				if !capacityKept[at] {
 					t.Errorf("the look that published (%d) did not keep new.md as a change: %v", at, capacityKept)
@@ -4297,11 +4298,12 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 				return 0
 			})
-		}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			e.remove("personal/f/0002.md")
 			e.write("personal/new.md", "no room\n")
 			pair := []string{"f/0002.md", "f/0003.md"}
-			flips, errs := 0, []error(nil)
+			var flips []time.Time
+			var errs []error
 			dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 			r.count(func() int {
 				r.onLooked = func(n int) {
@@ -4310,21 +4312,21 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 					capacityKept[n] = err == nil && l.Why["new.md"] == "" && !sent
 					// Between looks: the one gone comes back, the other
 					// goes.
-					flips++
+					flips = append(flips, time.Now())
 					errs = append(errs,
-						os.WriteFile(e.path("personal/"+pair[(flips+1)%2]), []byte("f\n"), 0o644),
-						os.Remove(e.path("personal/"+pair[flips%2])))
+						os.WriteFile(e.path("personal/"+pair[(len(flips)+1)%2]), []byte("f\n"), 0o644),
+						os.Remove(e.path("personal/"+pair[len(flips)%2])))
 				}
 				return 0
 			})
-			return func() (int, error) {
-				var n int
+			return func() ([]time.Time, error) {
+				var n []time.Time
 				var err error
 				r.count(func() int { r.onLooked, n, err = nil, flips, errors.Join(errs...); return 0 })
 				return n, err
 			}
 		}},
-		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			r.count(func() int {
 				e.plane.publishErr = errors.New("unreachable")
 				e.plane.onPublish = nil
@@ -4332,7 +4334,8 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			})
 			waitFor(t, "the failed publication", func() bool { return r.count(func() int { return e.plane.attempts }) >= 1 })
 			r.count(func() int { e.plane.publishErr = nil; return 0 })
-			return func() (int, error) { return 1, nil }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, nil }
 		}},
 		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
 			srv.fault = func(step, path string) error {
@@ -4341,14 +4344,15 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 				return nil
 			}
-		}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			r.count(func() int {
 				files := map[string]string{"x.md": "x\n", "other.md": "from another PC\n"}
 				e.plane.publish(e.personal, files)
 				return 0
 			})
 			waitFor(t, "the failed application", failedOnce.Load)
-			return func() (int, error) { return 1, nil }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, nil }
 		}},
 	}
 	for _, st := range states {
@@ -4378,9 +4382,14 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			e.write("personal/"+live, "live\n")
 			from := r.looked()
 			began := time.Now()
-			var stop func() (int, error)
+			var stop func() ([]time.Time, error)
 			if st.during != nil {
-				stop = st.during(t, e, r)
+				// Stopped once: when the test ends however it ends, and
+				// before what it did is counted.
+				if f := st.during(t, e, r); f != nil {
+					stop = sync.OnceValues(f)
+					defer stop()
+				}
 			}
 			var at int
 			// Looks of a directory of thousands of entries take seconds
@@ -4405,13 +4414,22 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			}
 			d := time.Since(began)
 			waitFor(t, "the end of the look that published it", func() bool { return r.looked() >= at })
-			// What else was going on went on while it waited.
+			// What else was going on went on while it waited: before the
+			// look that published it began.
 			if stop != nil {
-				n, err := stop()
-				if err != nil || n < max(st.beside, 1) {
-					t.Fatalf("beside it: done %d times, %v", n, err)
+				times, err := stop()
+				var publishing time.Time
+				r.count(func() int { publishing = r.listTimes[at-1]; return 0 })
+				n := 0
+				for _, done := range times {
+					if done.Before(publishing) {
+						n++
+					}
 				}
-				t.Logf("beside it: done %d times", n)
+				if err != nil || n < max(st.beside, 1) {
+					t.Fatalf("beside it: done %d times before the look that published it (%d in all), %v", n, len(times), err)
+				}
+				t.Logf("beside it: done %d times before the look that published it", n)
 			}
 			t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
 			if st.after != nil {
