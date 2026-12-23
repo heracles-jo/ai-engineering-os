@@ -431,38 +431,14 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		holds[p] = true
 	}
 
-	// The rules about a revision as a whole. A new file that would break
-	// one is left out; the files of the revision stay.
-	names := make([]string, 0, len(holds))
-	for p := range holds {
-		names = append(names, p)
-	}
-	sort.Strings(names)
-	drop := func(p, why string) {
-		if _, added := lc.changes[p]; added && l.Files[p] == "" {
-			delete(lc.changes, p)
-			delete(lc.content, p)
-			delete(holds, p)
-			lc.unsynced[p] = why
-		}
-	}
-	// Two names that differ only in case, or a file where the other has
-	// a directory: the Control Plane names the later of the two, which
-	// may be the revision's. The new one is what is left out.
-	for _, p := range collisions(names, func(p string) bool {
+	// The rules about a revision as a whole.
+	for p, why := range leftOut(holds, func(p string) bool {
 		_, added := lc.changes[p]
 		return added && l.Files[p] == ""
 	}) {
-		drop(p, "path.case_conflict")
-	}
-	if len(holds) > configspec.MaxFiles {
-		over := len(holds) - configspec.MaxFiles
-		for i := len(names) - 1; i >= 0 && over > 0; i-- {
-			if _, added := lc.changes[names[i]]; added && l.Files[names[i]] == "" {
-				drop(names[i], "tree.too_many_files")
-				over--
-			}
-		}
+		delete(lc.changes, p)
+		delete(lc.content, p)
+		lc.unsynced[p] = why
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -470,6 +446,36 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 	return lc, changed, nil
+}
+
+// leftOut returns the new files a revision that holds the paths of holds
+// leaves out, each with the rule it would break, so that the rest is
+// within the rules about a revision as a whole (the files that are not new
+// stay): two names that differ only in case, or a file where another path
+// has a directory (collisions: the Control Plane names the later of the
+// two, which may be the revision's; the new one is left out), and more
+// files than one may hold (the new ones last in order of their paths). It
+// is the one rule for a revision of every change (survey) and for one of
+// a part of them (Syncer.settled). The size of a revision is not judged
+// here: see survey.
+func leftOut(holds map[string]bool, isNew func(string) bool) map[string]string {
+	names := make([]string, 0, len(holds))
+	for p := range holds {
+		names = append(names, p)
+	}
+	sort.Strings(names)
+	out := map[string]string{}
+	for _, p := range collisions(names, isNew) {
+		out[p] = "path.case_conflict"
+	}
+	over := len(holds) - len(out) - configspec.MaxFiles
+	for i := len(names) - 1; i >= 0 && over > 0; i-- {
+		if p := names[i]; isNew(p) && out[p] == "" {
+			out[p] = "tree.too_many_files"
+			over--
+		}
+	}
+	return out
 }
 
 // collisions returns the new paths among names that cannot be in one
