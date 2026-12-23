@@ -1101,14 +1101,16 @@ func (s *Syncer) refusedNow(l ledger, head Revision, keys map[string]ed25519.Pub
 }
 
 // failedAsItIs makes report say, while st is remembered, what the state of
-// the scope says at this look: the head refused by verification when the
-// head listed now is refused now (refusedNow, by the keys of the look),
-// else the failure remembered. A refusal that no longer holds (what it
-// was judged from changed, or it is older than its retry time) is not
-// the report: the head was judged again, or will be. (A failure found
+// the scope says at this look. A failure of the head listed now itself is
+// the report whatever is said of the head now: the directory is between
+// revisions, and that is what is to be acted on. Else the head refused by
+// verification when it is refused now (refusedNow, by the keys of the
+// look); a refusal that no longer holds (what it was judged from changed,
+// or it is older than its retry time) is not the report: the head was
+// judged again, or will be. Else the failure remembered. (A failure found
 // earlier in this look stays the report's: Report.failed.)
 func (s *Syncer) failedAsItIs(report *Report, sc Scope, l ledger, st stalledHead, keys map[string]ed25519.PublicKey) {
-	if h := sc.Head; h != nil && !(h.ID == l.RevisionID && h.GitCommit == l.GitCommit) && s.refusedNow(l, *h, keys) {
+	if h := sc.Head; h != nil && st.head != h.ID && !(h.ID == l.RevisionID && h.GitCommit == l.GitCommit) && s.refusedNow(l, *h, keys) {
 		s.fail(report, sc.ID, *h, refuse(l.Refused.Reason))
 		return
 	}

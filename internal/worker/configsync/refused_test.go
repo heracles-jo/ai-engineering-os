@@ -23,14 +23,16 @@ import (
 // undone. The report of that look does not arrive. With reporting back,
 // the undo still blocked and R1 still the head, every report of the scope
 // is the failure to undo R1, never the refusal; and so after a restart,
-// the journal left.
+// the journal left. So too when, after that look, the key is withdrawn
+// again inside the hour, and the old refusal holds again: the directory
+// is between revisions, and the failure of the head itself is the report.
 func TestARefusalThatNoLongerHoldsIsNotTheReport(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes anywhere")
 	}
 	for _, kind := range []string{"personal", "shared"} {
-		for _, how := range []string{"the key shown", "the refusal an hour old"} {
+		for _, how := range []string{"the key shown", "the refusal an hour old", "the key withdrawn again"} {
 			t.Run(kind+", "+how, func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
@@ -46,10 +48,16 @@ func TestARefusalThatNoLongerHoldsIsNotTheReport(t *testing.T) {
 				r1 := e.plane.publish(sc, map[string]string{"a.md": "a1\n", "b.md": "b0\n", "c.md": "c1\n"})
 				want := "signature.unknown_key"
 				var mend func()
-				if how == "the key shown" {
+				after := func() {}
+				if how != "the refusal an hour old" {
 					keys := e.plane.keys
 					e.plane.keys = map[string]ed25519.PublicKey{}
 					mend = func() { e.plane.keys = keys }
+					if how == "the key withdrawn again" {
+						// Inside the hour: what R1 was refused for is
+						// said of it again.
+						after = func() { e.plane.keys = map[string]ed25519.PublicKey{} }
+					}
 				} else {
 					want = "pack.incomplete"
 					whole := e.plane.packs[r1.GitCommit]
@@ -86,6 +94,7 @@ func TestARefusalThatNoLongerHoldsIsNotTheReport(t *testing.T) {
 				if l := e.ledger(sc); l.Refused == nil || l.Refused.RevisionID != r1.ID {
 					t.Fatalf("the setup: the record no longer holds the refusal: %+v", l.Refused)
 				}
+				after()
 				check := func(when string) {
 					t.Helper()
 					sent := len(e.plane.reports)
