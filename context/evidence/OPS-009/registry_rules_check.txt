@@ -1,0 +1,85 @@
+registry_rules_check: 207 items, 58 tasks
+R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
+      flagged: 0
+R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
+      flagged: 0
+R03  ok    `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application detail 3)
+      flagged: 0
+R04  ok    `no` <=> approval_status not_required; an open item that is not `no` states its approval_reason; an open `merge` reason names the approved content and the protected path
+      flagged: 0
+R05  ok    a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7)
+      flagged: 0
+R06  ok    a READY item names a task that exists; item.related_task and task.backlog_ids point at each other (registry rules 2 and 3)
+      flagged: 0
+R07  ok    nothing is closed as done before its task is DONE, and no open item is left on a DONE task (registry rule 3)
+      flagged: 0
+R08  ok    a group line (a member with `status`) carries the candidate's severity; in a closed item it carries the candidate's evidence too (registry rule 9, ADR-036 application detail 1)
+      flagged: 0
+R09  ok    no item groups a high or medium candidate with a low one (registry rule 9)
+      flagged: 0
+R10  ok    every item has related_requirements; an empty list has related_requirements_reason (registry rule 8, instruction 22 section 2)
+      flagged: 0
+R11  ok    a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase when the item waits for a PR or for an item of a later phase; no item depends on an item of a later phase
+      flagged: 0
+R12  ok    every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled, or carry merged and main_verified only: decision 7); a DONE task with a delivery has merged and main_verified YES
+      flagged: 0
+R13  ok    an open item marked `no` does not, by its own acceptance criteria or the acceptance carried from its sources (source_acceptance), change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)
+      flagged: 0
+R14  ok    the acceptance criteria (and the carried source_acceptance) of an item that is Critical or High, or of a line a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner's
+      flagged: 0
+R15  ok    the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state about the registry are the numbers recomputed from the registry
+      flagged: 0
+R16  ok    every BL id a document names exists in the registry
+      flagged: 0
+R17  ok    every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the approval it rests on: `approval_basis` entries with source (file:line), words that stand on that line, and what the words cover (registry rule 4, ADR-036 application details 3 and 5)
+      flagged: 0
+R18  ok    every audit candidate is registered in exactly one item or listed as not registered; the evidence files agree with the registry
+      flagged: 0
+exceptions used: 4
+      - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
+      - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
+      - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
+      - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
+counts:
+      items = 207
+      open = 158
+      PARTIALLY_IMPLEMENTED = 5
+      READY = 36
+      SCHEDULED = 44
+      BLOCKED = 5
+      NEEDS_APPROVAL = 68
+      VERIFIED_DONE = 15
+      DUPLICATE = 4
+      SUPERSEDED = 6
+      ACCEPTED_LIMITATION = 22
+      REJECTED = 2
+      open_Critical = 2
+      open_High = 29
+      open_Medium = 69
+      open_Low = 53
+      open_Enhancement = 5
+      open_decision = 68
+      open_merge = 30
+      open_no = 60
+      decision_P1 = 19
+      decision_later_phase = 47
+      decision_module = 2
+      open_target_P1 = 40
+      open_target_P2 = 68
+      open_target_P3 = 21
+      open_target_P4 = 6
+      open_target_P5 = 4
+      open_target_P6 = 0
+      open_target_P7 = 7
+      open_target_관련 모듈 변경 시 = 12
+      open_with_task = 41
+      tasks_linked = 24
+      members = 1264
+      candidates_registered = 379
+      tasks = 58
+not checked by a program (applied by reading; the reading is in the items):
+      - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
+      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
+      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether related_requirements names the right ids (R10 checks presence)
+total flagged: 0

@@ -1,11 +1,11 @@
-items 201 | open 147 | closed 54
-related_requirements: with ids 194 | empty with a reason 7
-ids per item: {0: 7, 3: 79, 6: 71, 9: 12, 12: 22, 15: 4, 18: 2, 21: 3, 27: 1}
+items 207 | open 158 | closed 49
+related_requirements: with ids 200 | empty with a reason 7
+ids per item: {0: 7, 3: 83, 6: 71, 9: 14, 12: 21, 15: 4, 18: 3, 21: 3, 27: 1}
 tasks that name items: 25 | items that name a task: 43
 P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008
 P1-003G TODO -> BL-073 NEEDS_APPROVAL High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval decision | requirements REQ-008,POL-008,AT-008
 P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008
 P1-003J IN_PROGRESS -> BL-069 READY Critical P1 | P1-003J(지금 진행 중). P2 진입 전 | approval merge | requirements POL-008,REQ-008,AT-008
 P1-003J IN_PROGRESS -> BL-070 READY High P1 | P1-003J(지금 진행 중). P2 진입 전 | approval merge | requirements POL-008,REQ-008,AT-008
-P1-003J IN_PROGRESS -> BL-189 READY High P1 | P1-003J(지금 진행 중). P2 진입 전 | approval merge | requirements POL-008,REQ-008,AT-008
+P1-003J IN_PROGRESS -> BL-189 READY Critical P1 | P1-003J(지금 진행 중). P2 진입 전 | approval merge | requirements POL-008,REQ-008,AT-008
 missing or unreachable: 0

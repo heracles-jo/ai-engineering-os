@@ -272,3 +272,13 @@ P1-003H TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority
 P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
 P1-003G TODO -> BL-073 SCHEDULED High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval merge | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
 P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+
+## 소유자 지시 26 뒤의 확인 (2026-12-24, 읽기 전용. 구현 agent가 branch agent/OPS-009-1의 worktree에서 돌렸다)
+
+$ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'
+0
+(등록된 self-hosted runner가 없다. 지시 26 §1의 삭제는 총괄 agent가 했다: 이 조회는 그 결과를 읽은 것뿐이다. BL-150)
+
+$ gh pr view 37 --json state,mergeable,headRefOid,updatedAt --jq '[.state,.mergeable,.headRefOid[0:7],.updatedAt]|@tsv'
+OPEN	MERGEABLE	12a2e2e	2026-12-23T17:49:47Z
+(PR #37은 열려 있고 main과 충돌하지 않는다. BL-151)

@@ -1,0 +1,27 @@
+{
+ "note": "Hand table for conservation_check.py part C: a clause of an earlier acceptance text that is no longer found word for word in any open item. Each entry says where the clause lives now (to + home_words, checked by the script), or that it is done on main (done), or what replaced it (replaced). Clauses that moved inside a carried candidate text are recorded in the registry itself (source_acceptance[].moved).",
+ "clauses": [
+  {"item": "BL-037", "clause": "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다",
+   "done": "PR #49가 main에서 했다(124cfa4): P1-001C, P1-002C, P1-004B, P1-004C, P1-006, OPS-004, OPS-006, OPS-008이 DONE이고 merged·main_verified가 YES, P1-000·P1-005A·B·P1-001A·B에 merged·main_verified, ADR-025·026·030·031·033의 상태 줄이 승인. 확인한 것은 BL-037의 note와 source_acceptance의 moved에 있다",
+   "to": "BL-037", "home_words": "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)"},
+  {"item": "BL-037", "clause": "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다",
+   "done": "OPS-008의 기록과 P1-001A·B의 delivery는 PR #49가 main에서 했다(124cfa4)", "to": "BL-037", "home_words": "P1-001B의 pull_request가 #13도 적는다"},
+  {"item": "BL-048", "clause": "못 한 것은 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다", "to": "BL-048", "home_words": "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다",
+   "replaced": "독립 리뷰 1차 뒤에 직접 LAN 단계의 조건을 따로 적으면서 문장을 고쳤다. 못 한 것은 AT를 PARTIAL로 남긴다는 뜻은 그대로다"},
+  {"item": "BL-058", "clause": "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다",
+   "done": "ADR-031의 상태 줄은 PR #49가 main에서 고쳤다(124cfa4)", "to": "BL-058", "home_words": "ADR-013·ADR-011·ADR-024에 ADR-031 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다"},
+  {"item": "BL-091", "clause": "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다", "to": "BL-091", "home_words": "묶음의 문장마다 고쳐져 있다",
+   "replaced": "3차에서 고쳤다: 이 항목을 이룬 후보의 수용 기준은 승인된 ADR의 문장도 고치는 것이다(source_acceptance). 고치지 않고 넘기는 갈래를 지우고 항목을 `merge`로 고쳤다. 뜻을 바꿔야 하는 문장만 BL-088에 더한다"},
+  {"item": "BL-151", "clause": "ADR-032에서 agent가 정한 다섯을 소유자가 확인한 기록이 있다", "to": "BL-200", "home_words": "소유자가 확인했다는(또는 되돌렸다는) 기록이 있고"},
+  {"item": "BL-156", "clause": "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)", "done": "PR #49가 main에서 했다(124cfa4): OPS-004·OPS-006·OPS-008이 DONE이고 merged·main_verified가 YES다(context/ACTIVE_TASKS.yaml)"},
+  {"item": "BL-157", "clause": "main의 `context/audits/`에 지시 6·7·8·10·24·25의 원문과 승인 30–38의 기록이 있다", "to": "BL-157", "home_words": "main의 `context/audits/`에 지시 6·7·8·10의 원문이 있다",
+   "done": "지시 24·25의 원문과 PR #30·#38의 승인 기록은 PR #49로 main에 들어왔다(124cfa4)"},
+  {"item": "BL-189", "clause": "요지: 쓰는 중인 파일(2초 넘게 쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다", "to": "BL-189", "home_words": "쓰다 만 내용이 게시되지 않는다",
+   "replaced": "총괄 agent의 결정(독립 리뷰 2차 뒤): 수용 기준은 막는 것이다. 까닭을 다시 적는 갈래를 지웠고, 막지 못하는 경우는 소유자의 결정을 묻는 항목으로 올린다"},
+  {"item": "BL-191", "clause": "검색 경로의 tenant 필터 test가 있고, P2·P3의 몫(BL-012, BL-190)이 끝나 있으면 AT-019가 PASSED가 된다", "to": "BL-191", "home_words": "검색 경로의 tenant 필터 test가 있다",
+   "replaced": "AT-019를 PASSED로 고치는 조건에 전 경로 redaction 검증(BL-203)을 더했다"}
+ ],
+ "members": [
+  {"candidate": "p0:at019-remaining", "member": "task·검색 경로의 교차 tenant", "now": ["BL-190 / task 경로의 교차 tenant", "BL-191 / 검색 경로의 교차 tenant"], "why": "Phase마다 나눌 때 한 줄을 경로 둘로 갈랐다"}
+ ]
+}

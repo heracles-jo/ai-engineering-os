@@ -1,0 +1,43 @@
+conservation check of context/BACKLOG.yaml (207 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df
+A  candidates of open items and their own acceptance text: 379 rows
+       210  carried in source_acceptance
+        87  closed: the item rests on its verification_evidence
+        82  word for word in acceptance_criteria
+      clauses recorded as moved inside a carried text: 18 (to another item 6, done on main 9, replaced 3)
+      - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
+      - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
+      - BL-141 backup:p1-004j-inventory-and-checks: "허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고, 허용된 key의 이상한 값이 거부 문장에 나오지 않는다" -> BL-182
+      - BL-037 backup:p1-004c-stale-status-records: "ADR-026의 상태 문장이 2026-12-22의 승인과 merge를 말한다" -> done on main
+      - BL-091 compose:p1-006-records-not-covered-by-pr37: "ADR-025 머리줄에 승인 일자와 근거(지시 9의 3절, PR #34)가 있고" -> done on main
+      - BL-037 config:p1-002c-state-docs-stale: "ACTIVE_TASKS의 P1-002C가 DONE이고" -> done on main
+      - BL-037 config:p1-002c-state-docs-stale: "ADR-030의 상태 줄이 승인과 그 근거를 말한다" -> done on main
+      - BL-156 ops:ops-task-records-stale-on-main: "OPS-004·006·008이 DONE이고 `delivery`의 merged·main_verified가 merge commit과 main의 CI run을 적는다." -> done on main
+      - BL-157 ops:owner-instruction-records-off-main: "main의 `context/audits/`에 지시 6·7·8·10·19·21·22의 원문과 승인 30–38의 기록이 있다." -> replaced
+      - BL-012 p0:at019-remaining: "요청자와 승인자의 분리 test" -> BL-190
+      - BL-012 p0:at019-remaining: "검색 경로의 tenant 필터 test가 있고 AT-019가 PASSED가 된다" -> BL-191
+      - BL-025 p0:openapi-examples-missing: "규칙을 다시 켤지 정한다." -> BL-205
+      - BL-151 sync_gate:doc-active-tasks-no-ops-007-entry: "닫히고 그 까닭이 기록된다" -> replaced
+      - BL-176 sync_gate:doc-p2-prompt-previous-gate-phrase: "바꾸지 않는다. gate 보고서의 '어긋나는 것'에서 이 항목을 뺀다." -> replaced
+      - BL-037 worker_abc:p1-001c-status-docs-stale: "ADR-033 상태 줄이 승인(날짜·PR #42·b9f7638)을 적고" -> done on main
+      - BL-037 worker_abc:p1-001c-status-docs-stale: "ACTIVE_TASKS P1-001C가 DONE과 delivery(merged·main_verified의 근거)를 갖고" -> done on main
+      - BL-037 worker_abc:p1-001ab-delivery-record: "P1-001A·B의 delivery에 merged(443825d, 682f4b5, a9a578e)와 main_verified가 확인한 명령과 함께 있다." -> done on main
+      - BL-058 worker_d:p1001d-approved-adr-sentences-not-applied: "ADR-031의 상태 줄이 승인(날짜, PR #38, main 8c99c90)이고" -> done on main
+B  member lines of the candidates: 978 rows, in the item of the candidate or another item; split by hand: 1
+      - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews): 267 distinct clauses of 149 items
+        10  hand table
+       253  same item
+         3  the item is closed now
+         1  word for word in another open item
+      - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
+      - BL-037 "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다" -> BL-037: "P1-001B의 pull_request가 #13도 적는다" / done on main
+      - BL-048 "못 한 것은 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다" -> BL-048: "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다" / replaced
+      - BL-058 "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" -> BL-058: "ADR-013·ADR-011·ADR-024에 ADR-031 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" / done on main
+      - BL-091 "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다" -> BL-091: "묶음의 문장마다 고쳐져 있다" / replaced
+      - BL-151 "ADR-032에서 agent가 정한 다섯을 소유자가 확인한 기록이 있다" -> BL-200: "소유자가 확인했다는(또는 되돌렸다는) 기록이 있고"
+      - BL-156 "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)" -> done on main
+      - BL-157 "main의 `context/audits/`에 지시 6·7·8·10·24·25의 원문과 승인 30–38의 기록이 있다" -> BL-157: "main의 `context/audits/`에 지시 6·7·8·10의 원문이 있다" / done on main
+      - BL-189 "요지: 쓰는 중인 파일(2초 넘게 쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다" -> BL-189: "쓰다 만 내용이 게시되지 않는다" / replaced
+      - BL-191 "검색 경로의 tenant 필터 test가 있고, P2·P3의 몫(BL-012, BL-190)이 끝나 있으면 AT-019가 PASSED가 된다" -> BL-191: "검색 경로의 tenant 필터 test가 있다" / replaced
+D  items whose title changed since the first audit: 33 (old and new titles are in the table)
+flagged: 0

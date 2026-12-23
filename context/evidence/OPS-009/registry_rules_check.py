@@ -176,7 +176,7 @@ def done_before_adr029():
     if r.returncode != 0:
         sys.stderr.write('git cannot read 7f1d88d:context/ACTIVE_TASKS.yaml: %s\n' % r.stderr.strip()); sys.exit(2)
     return set(t['id'] for t in json.loads(r.stdout)['tasks'] if t['status'] == 'DONE')
-@check('R12', 'every task that is not TODO has a `delivery` object with ADR-029 decision 5\'s eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled); a DONE task with a delivery has merged and main_verified YES')
+@check('R12', 'every task that is not TODO has a `delivery` object with ADR-029 decision 5\'s eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled, or carry merged and main_verified only: decision 7); a DONE task with a delivery has merged and main_verified YES')
 def _(flag):
     old = done_before_adr029()
     for t in TASKS['tasks']:
@@ -185,27 +185,48 @@ def _(flag):
         if d is None:
             if not (t['status'] == 'DONE' and t['id'] in old): flag(t['id'], '%s without delivery' % t['status'])
             continue
-        if list(d.keys()) != DELIVERY: flag(t['id'], 'delivery keys %s' % list(d.keys()))
+        if t['status'] == 'DONE' and t['id'] in old and list(d.keys()) == ['merged', 'main_verified']:
+            pass      # ADR-029 decisions 5 and 7: a task DONE before the decision that a gate requires gets these two
+        elif list(d.keys()) != DELIVERY: flag(t['id'], 'delivery keys %s' % list(d.keys()))
         for k, v in d.items():
             if not re.match(r'^(YES|NO|PENDING|N/A)\b', str(v)): flag(t['id'], 'delivery.%s does not start with YES, NO, PENDING or N/A' % k)
         if t['status'] == 'DONE' and not (str(d.get('merged', '')).startswith('YES') and str(d.get('main_verified', '')).startswith('YES')):
             flag(t['id'], 'DONE without merged and main_verified YES')
 
-PROTECTED = re.compile(r'(AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/workflows|scripts/[a-z_.\-]+|Makefile|policies/|PROJECT_CONSTITUTION|db/migrations|ADR(?:-\d{3})?[^.]{0,60}?(?:본문|문장)[^.]{0,25}?(?:고친|고쳐|더한|더해|적는|적혀|적어|옮겨|바꾼|바꿔|들어간)|상태 줄[^.]{0,30}?(?:고친|고쳐|맞|적힌|적는|승인))')
-@check('R13', 'an open item marked `no` does not, by its own acceptance criteria, change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)')
+def binding_parts(i):
+    """What the item must meet: its acceptance criteria and the acceptance its source candidates carried
+    (source_acceptance), without the clauses recorded as moved elsewhere, done on main or replaced.
+    Each part comes with the reviewer severity it belongs to."""
+    out = [(i.get('acceptance_criteria') or '', i['original_severity'])]
+    sev = dict((m['id'], m.get('severity')) for m in i.get('members') or [] if 'status' in m)
+    for e in i.get('source_acceptance') or []:
+        t = e['text']
+        for mv in e.get('moved') or []:
+            t = t.replace(mv['clause'], ' ')
+        out.append((t, sev.get(e['candidate'].split(':', 1)[1], i['original_severity'])))
+    return out
+
+
+def binding(i):
+    return ' '.join(t for t, _ in binding_parts(i))
+
+
+PROTECTED = re.compile(r'(AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/workflows|scripts/[a-z_.\-]+|Makefile|policies/|PROJECT_CONSTITUTION|db/migrations|ADR(?:-\d{3})?[^.]{0,60}?(?:본문|문장)[^.]{0,25}?(?:고친|고쳐|더한|더해|적는|적혀|적어|옮겨|바꾼|바꿔|들어간)|상태 줄[^.]{0,30}?(?:고친|고쳐|맞|적힌|적는|승인))|ADR-\d{3}(?: 결정 \d+| 한계 \d+)?(?:에 (?:있다|적)|의 목록과[^.]{0,40}같다)|한계 \d+의 글')
+@check('R13', 'an open item marked `no` does not, by its own acceptance criteria or the acceptance carried from its sources (source_acceptance), change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)')
 def _(flag):
     for i in ITEMS:
         if is_open(i) and i['approval_required'] == 'no':
-            hits = sorted(set(m.group(0)[:40] for m in PROTECTED.finditer(i.get('acceptance_criteria') or '')))
+            hits = sorted(set(m.group(0)[:40] for m in PROTECTED.finditer(binding(i))))
             if hits: flag(i['id'], 'acceptance names ' + ' | '.join(hits))
 
 ALT = re.compile(r'(거나|또는)[^.]{0,70}?(까닭|이유가|차이가 문서|경우와)')
-@check('R14', 'the acceptance criteria of an item that is Critical or High, or that a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner\'s')
+@check('R14', 'the acceptance criteria (and the carried source_acceptance) of an item that is Critical or High, or of a line a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner\'s')
 def _(flag):
     for i in ITEMS:
         if is_open(i) and i['approval_required'] != 'decision' and (i['priority'] in ('Critical', 'High') or i['original_severity'] in ('high', 'medium')):
-            m = ALT.search(i.get('acceptance_criteria') or '')
-            if m: flag(i['id'], '…%s…' % (i['acceptance_criteria'][max(0, m.start() - 30):m.end() + 10]))
+            for text, sev in binding_parts(i):
+                m = ALT.search(text)
+                if m and (sev in ('high', 'medium') or i['priority'] in ('Critical', 'High')): flag(i['id'], '…%s…' % (text[max(0, m.start() - 30):m.end() + 10]))
 
 # --- counts, recomputed here; the documents' sentences are generated from these numbers
 def counts():
@@ -231,7 +252,8 @@ AUDIT, HANDOFF, STATUS = 'context/audits/2026-12-23_BACKLOG_AUDIT.md', 'context/
 SENTENCES = [  # (file, which matches, regex with groups, the count keys the groups must equal)
  (AUDIT, 'all', r'열린 Critical은 (\d+)개다', ('open_Critical',)),
  (AUDIT, 'all', r'열린 High는 (\d+)개다', ('open_High',)),
- (AUDIT, 'all', r'목표 Phase가 P1인 것 (\d+), 뒤 Phase의 것 (\d+)', ('decision_P1', 'decision_later_phase')),
+ (AUDIT, 'all', r'목표 Phase가 P1인 것 (\d+), 뒤 Phase의 것 (\d+), 관련 module을 바꿀 때의 것 (\d+)', ('decision_P1', 'decision_later_phase', 'decision_module')),
+ (AUDIT, 'all', r'ACCEPTED_LIMITATION (\d+), REJECTED (\d+), 열린 `merge` (\d+)개마다', ('ACCEPTED_LIMITATION', 'REJECTED', 'open_merge')),
  (AUDIT, 'all', r'\| 전체 발견 항목 \| (\d+) \|', ('items',)),
  (AUDIT, 'all', r'\| 자동 개발 편입 항목 \| (\d+) \| 개발 task를 가리키는 열린 항목. task는 (\d+)개다', ('open_with_task', 'tasks_linked')),
  (AUDIT, 'all', r'\| 별도 사용자 승인이 필요한 항목 \| (\d+) \+ (\d+) \|', ('NEEDS_APPROVAL', 'open_merge')),
@@ -239,7 +261,9 @@ SENTENCES = [  # (file, which matches, regex with groups, the count keys the gro
  (HANDOFF, 'all', r'VERIFIED_DONE (\d+), DUPLICATE (\d+), SUPERSEDED (\d+), ACCEPTED_LIMITATION (\d+), REJECTED (\d+), 열린 것 (\d+)\(READY (\d+), PARTIALLY_IMPLEMENTED (\d+), SCHEDULED (\d+), BLOCKED (\d+), NEEDS_APPROVAL (\d+)\)',
   ('VERIFIED_DONE', 'DUPLICATE', 'SUPERSEDED', 'ACCEPTED_LIMITATION', 'REJECTED', 'open', 'READY', 'PARTIALLY_IMPLEMENTED', 'SCHEDULED', 'BLOCKED', 'NEEDS_APPROVAL')),
  (HANDOFF, 'all', r'열린 Critical은 (\d+)개다', ('open_Critical',)),
- (HANDOFF, 'all', r'목표 Phase가 P1인 것 (\d+), 뒤 Phase의 것 (\d+)', ('decision_P1', 'decision_later_phase')),
+ (HANDOFF, 'all', r'목표 Phase가 P1인 것 (\d+), 뒤 Phase의 것 (\d+), 관련 module을 바꿀 때의 것 (\d+)', ('decision_P1', 'decision_later_phase', 'decision_module')),
+ (HANDOFF, 'all', r'merge 때 명시 승인이 필요한 것은 (\d+)개다', ('open_merge',)),
+ (STATUS, 'last', r'열린 Critical (\d+)\*\*', ('open_Critical',)),
  (STATUS, 'last', r'registry: 항목 (\d+)개, 열린 것 (\d+)개, 소유자의 결정을 기다리는 것 (\d+)개, 받아들인 한계 (\d+)개', ('items', 'open', 'NEEDS_APPROVAL', 'ACCEPTED_LIMITATION')),
 ]
 @check('R15', 'the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state about the registry are the numbers recomputed from the registry')

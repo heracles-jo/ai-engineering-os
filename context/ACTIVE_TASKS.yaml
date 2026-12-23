@@ -821,7 +821,7 @@
       "acceptance": "소유자 지시 23(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)을 공통 운영 지침으로 반영한다: ADR-036이 기준 문서이고 AGENTS.md \"운영 방식\"의 \"backlog\" 항목이 요약이며, CLAUDE.md, GEMINI.md, prompts/MASTER_PROMPT.md, prompts/roles/review.md, docs/TASK_CATALOG.md, docs/ROADMAP.md, docs/SELF_DEVELOPMENT_RUNBOOK.md, context/HANDOFF.md는 그것을 가리킨다. P0부터의 미처리 항목을 main에 대어 감사한 결과가 context/BACKLOG.yaml(registry)과 context/audits/2026-12-23_BACKLOG_AUDIT.md(보고서)에 있고, 지시 §2가 이름한 항목마다 지금의 상태가 명령으로 확인되어 있다. 승인 조건을 채운 항목은 개발 task가 되어 이 파일에 있고 양쪽이 서로를 가리킨다. registry와 task 목록의 어긋남을 거부하는 검사(scripts/validate_bundle.py)는 이 task에서 뺐다(2026-12-24: 검증 script의 변경이라 따로 소유자의 명시 승인을 받는다, context/BACKLOG.yaml의 BL-181): 이 task에서는 그 검사를 두 파일에 한 번 돌린 결과가 증거에 있다. ADR-018·027·035와 보안·품질 gate를 약화하지 않는다. backlog 관리 시스템, dashboard, scheduler를 만들지 않는다. make docs-check 통과",
       "expected_files": ["docs/adr/ADR-036.md", "context/BACKLOG.yaml", "context/audits/", "context/evidence/OPS-009/", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "prompts/", "docs/TASK_CATALOG.md", "docs/ROADMAP.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "context/"],
       "estimated_cost": "0",
-      "note": "소유자 지시 23으로 시작했다. gate 파일의 변경이다(AGENTS.md, CLAUDE.md, GEMINI.md, prompts/): 지시 23 §12가 문서 반영과 관련 지침 변경, 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다. scripts/validate_bundle.py의 검사 추가는 총괄 agent의 판단으로 2026-12-24에 이 task에서 뺐다(검증 script는 gate 파일이고 지시 23 §6이 품질 gate의 변경을 명시 승인으로 둔다): branch agent/OPS-009-2의 task OPS-009B가 그것이고 BL-181이 가리킨다. 2026-12-24에 PR #45가 들어온 main(dde676b)을 이 branch에 합치고(merge commit d1179b9, rebase 없음) 첫 증분 확인을 했다: P1-003F·G·H를 BL-072·073·074와 이었고 그 task의 backlog 객체에 있던 분류 값을 registry로 옮겼다(ADR-036 적용 세부 2, 한계 6). PR #37(OPS-007 후속)도 P1-006E의 기록을 고친다: 뒤에 들어오는 쪽이 충돌을 푼다. 2026-12-24에 독립 리뷰 1차(0788a4f)의 지적을 한 번에 고쳤다(ADR-035): 승인의 경계를 하나의 규칙으로 적어 모든 항목에 적용하고(ADR-036 적용 세부 3·4), 승인된 근거가 없는 ACCEPTED_LIMITATION을 다시 열고, 심각도와 Phase가 섞인 항목을 나누고, 모든 항목에 related_requirements를 적고, BL-069를 Critical·P1로 고쳐 task P1-003J(총괄 agent가 같은 날 시작했다)에 이었다. 그 task의 기록은 이 branch에 최소로만 두었다: 온전한 기록은 branch agent/P1-003J-1이 적고 뒤에 merge되는 쪽이 둘을 맞춘다. 판정의 근거와 수의 변화는 감사 보고의 \"독립 리뷰 뒤의 재분류\"에 있다. branch agent/OPS-009-2의 registry 사본은 재분류 전의 것이다: 승인되면 이 branch의 끝 위에 다시 만든다",
+      "note": "소유자 지시 23으로 시작했다. gate 파일의 변경이다(AGENTS.md, CLAUDE.md, GEMINI.md, prompts/): 지시 23 §12가 문서 반영과 관련 지침 변경, 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다. scripts/validate_bundle.py의 검사 추가는 총괄 agent의 판단으로 2026-12-24에 이 task에서 뺐다(검증 script는 gate 파일이고 지시 23 §6이 품질 gate의 변경을 명시 승인으로 둔다): branch agent/OPS-009-2의 task OPS-009B가 그것이고 BL-181이 가리킨다. 2026-12-24에 PR #45가 들어온 main(dde676b)을 이 branch에 합치고(merge commit d1179b9, rebase 없음) 첫 증분 확인을 했다: P1-003F·G·H를 BL-072·073·074와 이었고 그 task의 backlog 객체에 있던 분류 값을 registry로 옮겼다(ADR-036 적용 세부 2, 한계 6). PR #37(OPS-007 후속)도 P1-006E의 기록을 고친다: 뒤에 들어오는 쪽이 충돌을 푼다. 2026-12-24에 독립 리뷰 1차(0788a4f)의 지적을 한 번에 고쳤다(ADR-035): 승인의 경계를 하나의 규칙으로 적어 모든 항목에 적용하고(ADR-036 적용 세부 3·4), 승인된 근거가 없는 ACCEPTED_LIMITATION을 다시 열고, 심각도와 Phase가 섞인 항목을 나누고, 모든 항목에 related_requirements를 적고, BL-069를 Critical·P1로 고쳐 task P1-003J(총괄 agent가 같은 날 시작했다)에 이었다. 그 task의 기록은 이 branch에 최소로만 두었다: 온전한 기록은 branch agent/P1-003J-1이 적고 뒤에 merge되는 쪽이 둘을 맞춘다. 판정의 근거와 수의 변화는 감사 보고의 \"독립 리뷰 뒤의 재분류\"에 있다. branch agent/OPS-009-2의 registry 사본은 재분류 전의 것이다: 승인되면 이 branch의 끝 위에 다시 만든다. 2026-12-24에 PR #49가 들어온 main(124cfa4)을 합쳤다(merge commit d7a9e6f, rebase 없음): P1-003J의 기록은 main의 것이고 이 branch의 최소 기록은 지웠다(backlog_ids만 main의 기록에 더했다). 같은 날 독립 리뷰 2차(a7925df)의 지적을 고쳤다. 세 번째 회차여서 고치기 전에 원인을 분석했다(ADR-035 결정 7, 적용 세부 5): 분류 — 수정이 만든 새 결함, 잘못된 설계. 원인은 셋이다: 규칙을 글로만 적고 모든 기록에 대어 보는 검사가 없었다, 항목을 묶고 나누고 좁힐 때 앞의 수용 기준이 어디로 갔는지 대어 보지 않았다, \"이미 승인되었다\"를 ADR의 상태 줄에서 읽고 그 승인의 기록이 적는 대상을 읽지 않았다. 그래서 방법을 바꿨다: 규칙마다 모든 항목과 task를 보는 읽기 전용 검사(context/evidence/OPS-009/registry_rules_check.py)와 보존 대조(conservation_check.py)를 증거로 두고(gate가 아니다) 그것이 찾은 기록을 모두 고쳤으며, 닫힌 한계와 merge 항목마다 기대는 승인의 글을 옮겨 적었다(approval_basis). 원인과 바꾼 방법, 검사마다 고치기 전에 걸린 수는 context/evidence/OPS-009/README.md와 감사 보고의 \"3차 수정\"에 있다. 같은 회차에 소유자 지시 26(context/audits/2026-12-24_OWNER_INSTRUCTION_26.md: 이 변경이 글자 그대로 더했다)을 반영했다: BL-150(runner 등록 둘은 지워졌다: 결정 대기에서 나왔고 기록이 PR #37로 main에 들어갈 때까지 열려 있다), BL-189(12초 안정화 대기의 승인에 맞춘 수용 기준), BL-207(그 뒤의 속도 개선: Medium, P2), 그리고 P1 전체 backlog의 해소가 P1의 완료 조건이 아니라는 것(§4)을 감사 보고·registry 머리·ADR-036 적용 세부 7에 옮겨 적었다(규칙은 바꾸지 않았다)",
       "branch": "agent/OPS-009-1",
       "base_sha": "06ebcd3",
       "delivery": {
@@ -837,27 +837,27 @@
     },
     {
       "id": "OPS-010",
-      "backlog_ids": ["BL-010", "BL-027", "BL-058", "BL-091", "BL-123", "BL-124", "BL-153", "BL-156", "BL-175"],
+      "backlog_ids": ["BL-010", "BL-027", "BL-058", "BL-091", "BL-123", "BL-153", "BL-156", "BL-175"],
       "title": "기록과 문서의 정합: backlog 감사에서 나온, main의 사실과 다른 기록과 문장 (backlog에서 편입)",
       "status": "TODO",
       "depends_on": ["OPS-009"],
       "policies": ["POL-016", "POL-030"],
-      "acceptance": "context/BACKLOG.yaml에서 이 task를 가리키는 항목마다 수용 기준을 채운다: evals/CASES.json의 remaining, 낡은 상태 문장과 겹친 번호, ADR-031이 승인되면 더하기로 한 문장(승인된 글 그대로), 열린 low 가운데 문서와 증거의 문장, 닫힌 PR #25의 처분 기록, P1-004C의 구현 provider 기록, OPS-008의 전달 기록, 첫 지시 §7의 문서 대조, 지시 7·8의 한 번 하는 일, P1-004B의 출처 commit과 리뷰 보고서의 보존, OPS-002 증거 문서의 누락 둘(BL-175). 승인 기록이 없는 ADR의 상태 줄과 승인된 ADR의 본문은 고치지 않고 소유자 확인으로 넘긴다. gate 파일(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI.md, prompts/, .github/workflows/, 검증 target과 script)은 건드리지 않는다. make docs-check 통과",
+      "acceptance": "context/BACKLOG.yaml에서 이 task를 가리키는 항목마다 수용 기준을 채운다: evals/CASES.json의 remaining, 낡은 상태 문장과 겹친 번호, ADR-031이 승인되면 더하기로 한 문장(승인된 글 그대로), 열린 low 가운데 문서와 증거의 문장, P1-004C의 구현 provider 기록, 첫 지시 §7의 문서 대조, 지시 7·8의 한 번 하는 일, P1-004B의 출처 commit과 리뷰 보고서의 보존, OPS-002 증거 문서의 누락 둘(BL-175). ADR-031 \"승인받는 것\" 3·4·12·13이 글자 그대로 승인한 문장을 ADR-013·ADR-011·ADR-024에 옮겨 적는 것(BL-058)은 한다: 승인된 ADR의 글을 고치는 것이어서 그 PR은 리뷰와 CI까지 마치고 merge 때 소유자의 명시 승인을 기다린다. 승인된 ADR-029와 ADR-024의 낡은 문장을 사실에 맞추는 것(BL-091)도 한다: 결정과 한계의 뜻은 바꾸지 않고, 같은 까닭으로 merge 때 명시 승인을 기다린다. 결정이나 한계의 뜻을 바꿔야 하는 문장과, 승인 기록이 없는 ADR의 상태 줄은 고치지 않고 소유자 확인으로 넘긴다(BL-088). gate 파일(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI.md, prompts/, .github/workflows/, 검증 target과 script)은 건드리지 않는다. make docs-check 통과",
       "expected_files": ["context/", "evals/CASES.json", "docs/adr/", "docs/security/THREAT_MODEL.md", "docs/TASK_CATALOG.md", "docs/runbooks/"],
       "estimated_cost": "0",
-      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). 문서와 기록만 고친다. P1 gate 작업 branch가 이미 고친 기록(P1-002C, P1-006, P1-004C, OPS-004, OPS-006, P1-004B, P1-001C의 상태와 delivery, ADR-025·026·030·031·033의 상태 줄)은 P1-GATE의 backlog_ids에 있다: 겹치지 않게 그 PR이 main에 들어온 뒤의 것만 한다"
+      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). 문서와 기록만 고친다. P1 gate 작업 branch가 이미 고친 기록(P1-002C, P1-006, P1-004C, OPS-004, OPS-006, P1-004B, P1-001C의 상태와 delivery, ADR-025·026·030·031·033의 상태 줄)은 P1-GATE의 backlog_ids에 있다: 겹치지 않게 그 PR이 main에 들어온 뒤의 것만 한다. 2026-12-24: 그 PR(#49)이 main에 들어왔다(124cfa4). 닫힌 PR #25의 처분 기록(BL-124)과 OPS-008의 전달 기록은 그 PR이 했다: 이 task의 backlog_ids와 수용 기준에서 뺐다. BL-058은 승인된 ADR에 승인된 문장을 넣고 BL-091은 승인된 ADR의 낡은 문장을 사실에 맞추므로 이 task의 PR은 merge 때 명시 승인 대상이다(그 둘을 따로 된 PR로 내면 나머지는 조건부 merge의 대상이다)"
     },
     {
       "id": "OPS-011",
       "backlog_ids": ["BL-180"],
       "title": "Agent 점검·복구 절차와 임시 실행 제한의 추적·해제를 공통 지침에 싣는다 (소유자 지시 24·25, backlog에서 편입)",
-      "status": "BLOCKED", "blocked_on": ["PR #49(P1 gate 보고서의 PR)가 main에 들어와 소유자 지시 24·25의 기록이 main에 있는 것"],
+      "status": "TODO", "blocked_on": ["PR #49(P1 gate 보고서의 PR)가 main에 들어와 소유자 지시 24·25의 기록이 main에 있는 것"],
       "depends_on": ["OPS-009"],
       "policies": ["POL-029", "POL-030"],
       "acceptance": "AGENTS.md \"운영 방식\"에 요약 한 항목을 두고 CLAUDE.md·GEMINI.md·자체 개발 runbook은 그것을 가리킨다: 실행한 agent와 장시간 명령을 진행의 증거로 점검한다(10분에 상태 확인, 20분에 원인 분석), 작업 특성에 맞는 timeout과 종료 조건을 둔다, agent가 만든 임시 제한(test 금지 표시 파일, lock, 중단 flag, 대기 조건)은 만들 때 목적·만든 agent와 task·시각·해제 조건·예상 유지 시간을 적고 조건이 차면 곧 푼다, 자기가 만들었고 더 필요 없음이 확인된 것만 스스로 풀고 다른 process의 lock·사용자의 제한·보안 정책·품질 gate는 풀지 않는다. 문장은 소유자 지시 24 §6과 지시 25 §1–§4의 원문(context/audits/2026-12-24_OWNER_INSTRUCTION_24.md, _25.md)을 가리키고 그것을 넓히거나 줄이지 않는다. 새 watchdog·dashboard·관리 시스템을 만들지 않는다. 정책 30개, 보안 경계, 독립 리뷰와 merge 조건은 바꾸지 않는다. make docs-check 통과",
       "expected_files": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "context/"],
       "estimated_cost": "0",
-      "note": "backlog에서 편입한 개발 task다(2026-12-24, ADR-036 결정 6·적용 세부 4, context/BACKLOG.yaml의 BL-180). 문서만 고친다. gate 파일(AGENTS.md, CLAUDE.md, GEMINI.md)의 변경이라 그 PR의 merge는 소유자의 명시 승인 대상이다. 지시 24·25의 원문(context/audits/2026-12-24_OWNER_INSTRUCTION_24.md, _25.md)은 P1 gate의 PR #49가 main에 넣는다(2026-12-24에 열려 있고 merge 전이다): 그때까지 BLOCKED이고, 그 PR이 main에 들어오면 다음 확인을 기다리지 않고 곧 TODO로 고쳐 시작한다(registry의 BL-180도 함께 READY로 고친다). 총괄 agent가 같은 일을 다른 task(P1 gate의 PR 등)에서 이미 하고 있으면 이 task를 그것에 잇고 닫는다"
+      "note": "backlog에서 편입한 개발 task다(2026-12-24, ADR-036 결정 6·적용 세부 4, context/BACKLOG.yaml의 BL-180). 문서만 고친다. gate 파일(AGENTS.md, CLAUDE.md, GEMINI.md)의 변경이라 그 PR의 merge는 소유자의 명시 승인 대상이다. 지시 24·25의 원문(context/audits/2026-12-24_OWNER_INSTRUCTION_24.md, _25.md)은 P1 gate의 PR #49가 main에 넣는다(2026-12-24에 열려 있고 merge 전이다): 그때까지 BLOCKED이고, 그 PR이 main에 들어오면 다음 확인을 기다리지 않고 곧 TODO로 고쳐 시작한다(registry의 BL-180도 함께 READY로 고친다). 2026-12-24: 그 조건이 채워졌다(PR #49의 merge commit 124cfa4: 두 원문이 main에 있다). BLOCKED에서 TODO로 고치고 BL-180을 READY로 고쳤다. 일정: 처음 적은 \"P1 gate 보고 전\"은 선행 조건이 그 gate 보고서의 PR이어서 지킬 수 없었다: PR #49 뒤, gate의 재판정 보고 전으로 고쳤다. 총괄 agent가 같은 일을 다른 task(P1 gate의 PR 등)에서 이미 하고 있으면 이 task를 그것에 잇고 닫는다"
     },
     {
       "id": "P1-002B",
@@ -1170,7 +1170,7 @@
         "review": "YES 이 task의 변경은 따로 없고 job은 P1-006의 PR #34로 들어갔다. 그 PR의 독립 리뷰 둘은 2f0cb5b에서 PASS다(merge commit 5d13406의 글: \"독립 리뷰 둘 PASS(2f0cb5b), CI run 50986037828 success\"). task P1-006의 delivery는 main에서 아직 옛 값으로 남아 있다(낡은 기록: context/BACKLOG.yaml의 BL-037)",
         "approval": "YES workflow의 변경은 2026-12-22 소유자의 승인 지시(Linux에서의 Compose 실행 검증)로 P1-006이 넣었다",
         "merged": "YES 5d13406 (PR #34)",
-        "main_verified": "YES merge 직후 main 5d13406의 push run 50987714299에서 linux amd64 (compose) success. 그 뒤 main 06ebcd3의 run 51254959052에서도 success(gh run view <run> --json jobs, 2026-12-24에 다시 확인)"
+        "main_verified": "YES 감사 도구 MERGED_INTO_MAIN(#34 agent/P1-006-2 -> main, merge 5d13406: 2026-12-24에 origin/main 124cfa4에서 돌린 scripts/pr-audit.py의 출력, context/evidence/OPS-009/pr_audit_124cfa4.txt. main dde676b에서의 같은 줄은 context/evidence/P1-GATE/pr_audit_dde676b.txt 38행). merge 직후 main 5d13406의 push run 50987714299에서 linux amd64 (compose) success. 그 뒤에 되돌려지지 않았다: main 124cfa4의 .github/workflows/ci.yml에 job compose(linux amd64 (compose), make test-compose)가 그대로 있고(git show origin/main:.github/workflows/ci.yml 198–236행), 그 뒤의 main run 51254959052(06ebcd3)와 51375970409(dde676b), 51398392966(124cfa4)에서 그 job이 success다(gh run view <run> --json jobs, 2026-12-24). 감사 도구가 내는 \"되돌림이라고 적은 commit\"의 목록은 비어 있다(같은 출력)"
       }
     },
     {
@@ -1283,10 +1283,10 @@
       "status": "TODO",
       "depends_on": ["P1-003D"],
       "policies": ["POL-008"],
-      "acceptance": "git이 오류(exit 128)로 끝난 것을 \"없다\"로 읽는 곳이 없고 그 경우의 test가 있다. link를 거친 작업 directory에서 run --state-dir에 상대 경로를 써도 lock·등록·설정 follower가 같은 directory를 본다(test). 명령을 거치는 상대 경로 test가 Linux CI에서 돈다. P1-002C, P1-003C·D, P1-004B·E, PR #40의 열린 low 가운데 internal/configrepo·configspec·gitexec·worker/configsync에 드는 것(context/BACKLOG.yaml의 해당 항목의 members)마다 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다",
-      "expected_files": ["internal/gitexec/", "internal/configrepo/", "internal/configspec/", "internal/worker/configsync/", "cmd/worker/", "docs/adr/"],
+      "acceptance": "git이 오류(exit 128)로 끝난 것을 \"없다\"로 읽는 곳이 없고 그 경우의 test가 있다. link를 거친 작업 directory에서 run --state-dir에 상대 경로를 써도 lock·등록·설정 follower가 같은 directory를 본다(test). 명령을 거치는 상대 경로 test가 Linux CI에서 돈다. 실제 Store.Restore가 만든 rollback commit을 실제 Worker가 받아 적용하는 자동 test가 internal/gatesmoke의 한 단계로 있다(BL-198: test의 가짜 저장소가 만드는 commit은 author와 message가 실제와 다르다). P1-002C, P1-003C·D, P1-004B·E, PR #40의 열린 low 가운데 internal/configrepo·configspec·gitexec·worker/configsync에 드는 것(context/BACKLOG.yaml의 해당 항목의 members)마다 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다",
+      "expected_files": ["internal/gitexec/", "internal/configrepo/", "internal/configspec/", "internal/worker/configsync/", "cmd/worker/", "internal/gatesmoke/", "docs/adr/"],
       "estimated_cost": "0",
-      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). PR #45(P1-003E)가 internal/worker/configsync를 크게 바꿨다. 그 PR이 main에 들어온 뒤에 시작하기로 했던 조건은 2026-12-24에 채워졌다(dde676b): 시작할 수 있다. 항목의 재현과 줄 번호는 지금의 code에 대어 다시 확인하고 시작한다. 서명·manifest 검사의 규칙을 바꾸는 부분이 생기면 그 PR은 명시 승인 대상이다"
+      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). PR #45(P1-003E)가 internal/worker/configsync를 크게 바꿨다. 그 PR이 main에 들어온 뒤에 시작하기로 했던 조건은 2026-12-24에 채워졌다(dde676b): 시작할 수 있다. 항목의 재현과 줄 번호는 지금의 code에 대어 다시 확인하고 시작한다. 서명·manifest 검사의 규칙을 바꾸는 부분이 생기면 그 PR은 명시 승인 대상이다. 고치지 않는 low를 한계로 적는 자리가 승인된 ADR(ADR-030, ADR-023·ADR-024)의 글이면 그 PR도 merge 때 명시 승인 대상이다(BL-086이 그래서 `merge`다): code와 test만 고치는 PR은 해당 없다"
     },
     {
       "id": "P1-004K",
@@ -1310,7 +1310,7 @@
       "acceptance": "P1-004D·E의 열린 low 가운데 화면의 test에 드는 것(context/BACKLOG.yaml의 해당 항목의 members)마다 test가 생겼거나 하지 않는 까닭이 적혀 있다. e2e의 8초에 묶인 두 단계가 사건을 기다리는 꼴로 바뀌고 6번 test의 실패 원인이 재현과 함께 적힌다. e2e가 계정 둘로 사람이 바뀌는 경우와 권한 없는 구성원의 화면을 본다. 기본 오류 화면과 session_moved의 문구가 고쳐진다",
       "expected_files": ["web/", "scripts/test-e2e.sh", "docs/adr/ADR-021.md", "docs/adr/ADR-009.md"],
       "estimated_cost": "0",
-      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). scripts/test-e2e.sh의 준비 단계를 바꾸는 부분(둘째 계정)은 검증 script의 변경이어서 그 PR의 merge가 명시 승인 대상이다. 새 의존성을 넣어야 하는 test와 @types/node의 version을 바꾸는 것(ADR-009의 고정 목록)은 이 task에서 하지 않는다(2026-12-24: 소유자의 결정이 먼저다. 필요하다고 나오면 registry에 결정 항목으로 따로 올린다, BL-114의 note). 브라우저를 더하는 것과 접근성 검사 도구는 범위 밖이다(소유자의 결정 대기: context/BACKLOG.yaml)"
+      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). scripts/test-e2e.sh의 준비 단계를 바꾸는 부분(둘째 계정)은 검증 script의 변경이어서 그 PR의 merge가 명시 승인 대상이다. 새 의존성을 넣어야 하는 test와 @types/node의 version을 바꾸는 것(ADR-009의 고정 목록)은 이 task에서 하지 않는다(2026-12-24: 소유자의 결정이 먼저다. `@types/node`의 version은 registry의 BL-206이 소유자에게 묻는다. 새 의존성이 필요하다고 나오면 registry에 결정 항목으로 따로 올린다: BL-114의 수용 기준). 브라우저를 더하는 것과 접근성 검사 도구는 범위 밖이다(소유자의 결정 대기: context/BACKLOG.yaml)"
     },
     {
       "id": "P1-001D",
@@ -1385,7 +1385,7 @@
     },
     {
       "id": "P1-GATE",
-      "backlog_ids": ["BL-037", "BL-101"],
+      "backlog_ids": ["BL-037", "BL-101", "BL-202"],
       "title": "P1 gate 보고",
       "status": "BLOCKED",
       "depends_on": ["P1-004C", "P1-001C", "P1-003E", "P1-003J"],
