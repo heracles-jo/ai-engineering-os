@@ -32,14 +32,14 @@ R02  ok  an open item has priority, target phase, milestone, activation conditio
 R03  ok  `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application d
 R04  ok  `no` <=> approval_status not_required; an open item that is not `no` states its appr
 R05  ok  a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7
-R06  ok  a READY item names a task that exists; item.related_task and task.backlog_ids point 
+R06  ok  a READY item names a task that exists; item.related_task and task.backlog_ids point
 R07  ok  nothing is closed as done before its task is DONE, and no open item is left on a DON
-R08  ok  a group line (a member with `status`) carries the candidate's severity; in a closed 
+R08  ok  a group line (a member with `status`) carries the candidate's severity; in a closed
 R09  ok  no item groups a high or medium candidate with a low one (registry rule 9)
 R10  ok  every item has related_requirements; an empty list has related_requirements_reason (
 R11  ok  a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase
-R12  ok  every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight 
-R13  ok  an open item marked `no` does not, by its own acceptance criteria or the acceptance 
+R12  ok  every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight
+R13  ok  an open item marked `no` does not, by its own acceptance criteria or the acceptance
 R14  ok  the acceptance criteria (and the carried source_acceptance) of an item that is Criti
 R15  ok  the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state
 R16  ok  every BL id a document names exists in the registry
