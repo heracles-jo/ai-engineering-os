@@ -1,6 +1,6 @@
 # OPS-009의 증거 — backlog의 소급 감사와 registry의 검사
 
-기준 문서는 [ADR-036](../../../docs/adr/ADR-036.md), 결과는 [`context/BACKLOG.yaml`](../../BACKLOG.yaml)과 [감사 보고](../../audits/2026-12-23_BACKLOG_AUDIT.md)다. 감사는 2026-12-23에 `main` 06ebcd3을 보고 했다.
+기준 문서는 [ADR-036](../../../docs/adr/ADR-036.md), 결과는 [`context/BACKLOG.yaml`](../../BACKLOG.yaml)과 [감사 보고](../../audits/2026-12-23_BACKLOG_AUDIT.md)다. 감사는 2026-12-23에 `main` 06ebcd3을 보고 했고, 2026-12-24에 PR #45가 들어온 `main` dde676b에 대어 바뀐 것만 다시 보았다(첫 증분 확인).
 
 이것은 작성한 agent의 기록이다. 독립 리뷰의 결과가 아니다.
 
@@ -10,7 +10,8 @@
 |---|---|
 | `candidates/<영역>.json` (열 개) | 영역 조사가 낸 후보 388개. 후보마다 출처(`source`), 기록이 말한 것(`record_says`), `main`에 대어 본 명령과 결과(`main_check`), 조사가 낸 분류(`status`), 그리고 registry의 어느 항목이 되었는지(`registered_as`)가 있다. 파일 머리의 `sources_read`는 그 조사가 읽은 것, `not_examined`는 읽지 못한 것이다 |
 | `not_registered.json` | registry에 넣지 않은 후보 9개와 까닭 |
-| `named_checks.txt` | 지시 23 §2가 이름한 항목마다 `main`에서 돌린 명령과 출력, GitHub의 지금 상태(runner 등록, 공개 여부, `main`의 보호 규칙, ruleset, fork run의 승인 설정), `main` 끝의 CI run |
+| `named_checks.txt` | 지시 23 §2가 이름한 항목마다 `main`에서 돌린 명령과 출력, GitHub의 지금 상태(runner 등록, 공개 여부, `main`의 보호 규칙, ruleset, fork run의 승인 설정), `main` 끝의 CI run. 끝의 "증분 확인" 절은 2026-12-24에 `main` dde676b에서 돌린 것이다 |
+| `instruction22_reach.py` | 소유자 지시 22 §2가 backlog마다 적으라고 한 것이 P1-003F·G·H에서 registry의 항목을 거쳐 모두 닿는지 보는 작은 확인(출력은 `named_checks.txt`의 끝) |
 | `backlog_check_mutations.py` | `scripts/validate_bundle.py`의 backlog 검사가 무엇을 거부하는지 보이는 변형 실행. HEAD의 파일을 임시 directory에 풀고, 경우마다 한 곳을 바꿔 검사를 돌린다 |
 | `backlog_check_mutations.txt` | 그 실행의 출력 |
 | `checks.txt` | 끝내기 전에 돌린 검사의 명령과 종료 code |

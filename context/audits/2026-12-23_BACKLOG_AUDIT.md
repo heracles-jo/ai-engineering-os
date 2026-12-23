@@ -1,6 +1,6 @@
 # backlog 소급 감사 (2026-12-23, OPS-009)
 
-소유자 지시 23([원문](2026-12-23_OWNER_INSTRUCTION_23.md)) §1–§3, §5, §13에 따라 P0부터 지금까지 끝내지 않고 남긴 일을 모아 `main`(06ebcd3)에 대어 본 결과다. 항목의 원본은 [`context/BACKLOG.yaml`](../BACKLOG.yaml)이고 이 문서는 그 날의 보고서다: 뒤에 상태가 바뀌면 registry가 맞고 이 문서는 고치지 않는다. 관리 방식은 [ADR-036](../../docs/adr/ADR-036.md)이 정한다.
+소유자 지시 23([원문](2026-12-23_OWNER_INSTRUCTION_23.md)) §1–§3, §5, §13에 따라 P0부터 지금까지 끝내지 않고 남긴 일을 모아 `main`(06ebcd3)에 대어 본 결과다. 2026-12-24에 PR #45(P1-003E)가 `main`에 들어와(dde676b) 그 merge가 바꾼 사실만 다시 보았고(아래 "증분 확인"), 이 문서의 표와 수는 그 증분 확인 뒤의 registry에서 낸 것이다. 항목의 원본은 [`context/BACKLOG.yaml`](../BACKLOG.yaml)이고 이 문서는 그때의 보고서다: 뒤에 상태가 바뀌면 registry가 맞고 이 문서는 고치지 않는다. 관리 방식은 [ADR-036](../../docs/adr/ADR-036.md)이 정한다.
 
 이 감사는 작성한 agent의 일이다. 독립 리뷰는 따로 받는다.
 
@@ -25,22 +25,70 @@
 
 | 항목 | 수 | 무엇을 센 것인가 |
 |---|---|---|
-| 전체 발견 항목 | 176 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것이고, 항목 안에 묶인 개별 지적·한계는 1262개다. 후보 9개는 등록하지 않았다(아래) |
-| 이미 해결된 항목 | 10 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
+| 전체 발견 항목 | 180 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것이고, 항목 안에 묶인 개별 지적·한계는 1265개다. 후보 9개는 등록하지 않았다(아래) |
+| 이미 해결된 항목 | 11 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
-| 실제 미해결 항목 | 122 | READY 29, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49, BLOCKED 8, NEEDS_APPROVAL 31. 우선순위: High 23, Medium 61, Low 33, Enhancement 5, Critical 0 |
-| 자동 개발 편입 항목 | 31 | 개발 task를 가리키는 열린 항목. task는 19개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 8, 이미 있던 것 2(P1-GATE, OPS-005) |
-| P2 개발 예정 항목 | 61 | 열린 항목 가운데 목표 Phase가 P2 |
+| 실제 미해결 항목 | 124 | READY 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 52, BLOCKED 6, NEEDS_APPROVAL 31. 우선순위: High 23, Medium 62, Low 34, Enhancement 5, Critical 0 |
+| 자동 개발 편입 항목 | 35 | 개발 task를 가리키는 열린 항목. task는 23개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 9, 이미 있던 것 5(OPS-005, P1-003F, P1-003G, P1-003H, P1-GATE) |
+| P2 개발 예정 항목 | 62 | 열린 항목 가운데 목표 Phase가 P2 |
 | P3 개발 예정 항목 | 19 | 목표 Phase가 P3 |
 | P4 이후 개발 예정 항목 | 13 | P4 3, P5 4, P6 0, P7 6 |
-| 별도 사용자 승인이 필요한 항목 | 36 + 34 | 시작하기 전에 결정이 필요한 것 36(아래의 일괄 요청), 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 34 |
+| 별도 사용자 승인이 필요한 항목 | 36 + 35 | 시작하기 전에 결정이 필요한 것 36(아래의 일괄 요청), 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 35 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
-그 밖의 수: 목표 Phase가 P1인 열린 항목 21, "관련 모듈 변경 시" 8. ACCEPTED_LIMITATION 32, REJECTED 2.
+그 밖의 수: 목표 Phase가 P1인 열린 항목 20, "관련 모듈 변경 시" 10. ACCEPTED_LIMITATION 33, REJECTED 2.
+
+## 증분 확인 (2026-12-24, `main` dde676b)
+
+PR #45(P1-003E)가 2026-12-23T16:00:54Z에 `main`에 들어왔다(dde676b). ADR-036 적용 세부 6의 "PR merge 완료"대로, 전체를 다시 조사하지 않고 그 merge가 사실을 바꾼 항목과 그 PR이 registry로 넘긴 것만 보았다. 명령과 출력은 [`named_checks.txt`](../evidence/OPS-009/named_checks.txt)의 "증분 확인" 절에 있다. 읽기만 했고 제품 test는 돌리지 않았다.
+
+**바뀐 항목**
+
+| 항목 | 앞(06ebcd3) | 지금(dde676b) | 까닭 |
+|---|---|---|---|
+| BL-072, BL-073, BL-074 | SCHEDULED, task 없음(task가 PR #45의 branch에 있었다) | SCHEDULED, task P1-003F·P1-003G·P1-003H | 세 task가 `main`에 들어와 항목의 `related_task`와 task의 `backlog_ids`로 이었다. task의 `backlog` 객체에 있던 우선순위·목표 Phase·시작 조건·완료 목표·승인 필요 여부는 registry의 항목으로 옮겼다(값은 지시 22 §1 그대로다). 지시 22 §2의 열네 가지는 task에서 항목을 거쳐 닿는다. BL-074에는 새 문맥 reviewer의 13차 low 둘(빠진 test)을 `members`로 더했다 |
+| BL-099 | BLOCKED (ADR-034가 `main`에 없었다) | ACCEPTED_LIMITATION | 막던 조건이 채워졌다. 근거는 `main`의 ADR-034 "한계" 1–8, 11, 13과 그 상태 줄이다(지시 19 §2·§3·§6이 승인한 범위 안의 결정). 소유자가 한계를 하나씩 받아들인다고 적은 것은 아니다 |
+| BL-163 | BLOCKED (지시 19의 원문이 `main`에 없었다) | SCHEDULED, P2, merge 때 승인 | 지시 19의 원문이 `main`에 들어왔다. ADR-020 C1과 `prompts/phases/P2.md` 20행에는 아직 답이 적혀 있지 않다 |
+| BL-174 | SCHEDULED | VERIFIED_DONE | PR #45의 증거 문서가 ADR-035의 첫 적용을 적었다("왜 열네 번이 되었나", "자체 점검의 기록"). 기록을 읽은 것이다 |
+| BL-157 | BLOCKED (PR #37, PR #45) | BLOCKED (PR #37, P1 gate의 PR) | 지시 19·21·22는 `main`에 들어왔다. 남은 것은 지시 6·7·8·10(PR #37)과, 그 뒤에 온 지시 24·25·승인 30–38의 기록(P1 gate의 branch: `context/audits/2026-12-24_OWNER_INSTRUCTION_24.md`, `_25.md`)이다 |
+| BL-075 | DUPLICATE, task 없음 | DUPLICATE → P1-003E | P1-003E의 task 항목이 `main`에 있다. 끝났는지는 그 task의 기록이 말한다(아직 IN_REVIEW·merged NO로 적혀 있다: BL-156에 더했다) |
+| BL-100, BL-052, BL-070, BL-071, BL-101 | "PR #45의 branch에 있다"는 문장 | `main`에 있다 | 분류는 그대로다. BL-070의 의존성(PR #45의 merge)을 지웠다. BL-071: 번갈아 쓰는 주기가 30초쯤에서 5초쯤이 되었다(ADR-034 한계 9) |
+| BL-056, BL-085, BL-086 | — | 분류 그대로, `note`에 다시 본 것 | PR #45가 바꾼 파일을 가리키는 항목이다. `internal/gitexec`은 바뀌지 않았고 `configsync.New`는 여전히 `filepath.Abs`만 쓴다. 흔들리는 test의 줄 번호는 옮겨졌다. `internal/worker/configsync`의 열린 low를 하나씩 다시 대어 보지는 않았다: task P1-003I가 시작할 때 본다. 그 task의 "PR #45 뒤에 시작한다"는 조건은 풀렸다 |
+
+**PR #45가 registry로 넘긴 것** (그 증거 문서의 표 "알려진 한계와 backlog")
+
+| 그 표의 행 | registry |
+|---|---|
+| 크기 상한 가까이의 일부 게시 (N26) | BL-072 → P1-003F |
+| 여러 PC의 잇단 게시 (N27) | BL-073 → P1-003G |
+| 옛 journal + head 없던 확인 뒤의 보고 (N46), 빠진 test 둘 | BL-074 → P1-003H |
+| 재시작 뒤의 되돌리기 실패의 이름 (11차 자체 점검 L3) | **BL-179** (새 항목. Low, 관련 모듈 변경 시) |
+| offline 뒤 재접속의 간격 | **BL-177** (새 항목. Low, P2) |
+| 부하가 큰 장비에서 가벼운 확인의 간격 | **BL-178** (새 항목. Low, 관련 모듈 변경 시) |
+| 묶어 둔 호출의 서버 쪽 비용 | BL-052에 이미 있다(ADR-034 한계 10) |
+| 되돌리는 도중의 저장을 덮어쓸 수 있는 짧은 틈 | 이미 있다: BL-070(ADR-034 한계 14), BL-069(ADR-015 한계 8, ADR-016 한계 19) |
+
+**그 사이에 온 소유자 지시 24·25에서 온 것**: **BL-180** (새 항목. Medium, READY → task OPS-011, merge 때 승인). agent가 만든 test 금지 표시 파일이 측정 뒤에도 남아 여러 agent가 기다린 일에서 나왔다. 임시 실행 제한 자체는 backlog가 아니고 registry에 적지 않는다(ADR-036 적용 세부 6). 등록한 것은 그 점검·해제 절차를 공통 지침 문서에 싣는 일 하나다: 총괄 agent가 같은 일을 다른 곳에서 하고 있으면 그것에 잇는다.
+
+**수의 변화** (지시 23 §13의 항목)
+
+| 항목 | 06ebcd3 → dde676b |
+|---|---|
+| 전체 | 176 → 180 |
+| 이미 해결(VERIFIED_DONE) | 10 → 11 |
+| 중복(DUPLICATE) | 4 |
+| 실제 미해결 | 122 → 124 (READY 29 → 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49 → 52, BLOCKED 8 → 6, NEEDS_APPROVAL 31) |
+| 우선순위(열린 것) | High 23, Medium 61 → 62, Low 33 → 34, Enhancement 5, Critical 0 |
+| 자동 개발 편입 | 31 → 35 |
+| P2 / P3 / P4 이후 | 61 → 62 / 19 / 13 |
+| 승인: 시작 전 결정 + merge 때 | 36 + 34 → 35 |
+| ACCEPTED_LIMITATION | 32 → 33 |
+
+새 Critical은 없다. 열린 High의 목록은 그대로다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
-아래의 상태는 2026-12-23에 `main`(06ebcd3)에서 명령을 돌려 본 것이다. 명령과 출력은 [`context/evidence/OPS-009/named_checks.txt`](../evidence/OPS-009/named_checks.txt)에 있다.
+아래의 상태는 2026-12-23에 `main`(06ebcd3)에서 명령을 돌려 본 것이다. N26·N27·N46의 행은 2026-12-24에 `main`(dde676b)에서 다시 보았고, P1-004H와 P1-003D의 후속의 행은 그때 다시 확인해 그대로였다. 명령과 출력은 [`context/evidence/OPS-009/named_checks.txt`](../evidence/OPS-009/named_checks.txt)에 있다.
 
 | 이름 | 지금의 상태 | 본 것 | registry |
 |---|---|---|---|
@@ -55,14 +103,14 @@
 | P1-006D | READY → 개발 task(확인만 남았다) | 결함이 있던 `probe_host_mnt.py`와 `fifth()`가 `main`에 없다. 남은 도구가 지우는 것은 자기가 만든 container 하나다(`suite_in_linux_container.sh` 44행). 돌려서 확인한 적은 없다 | BL-132 |
 | P1-006E | VERIFIED_DONE (task를 DONE으로 닫았다) | `ci.yml`의 job `linux amd64 (compose)`가 ubuntu-24.04에서 `make test-compose`를 돌린다. `main` 06ebcd3의 run 51254959052에서 success다 | BL-128 |
 | P1-003D의 후속 | READY → 개발 task P1-003I | `gitexec.OK`는 git의 어떤 종료 code든 "없다"로 돌려준다(exit 128 포함). `configsync.New`는 `filepath.Abs`만 쓴다(link를 풀지 않는다) | BL-085, BL-086, BL-098 |
-| N26 | SCHEDULED, Medium, P2(P2 종료 전) | PR #45가 열려 있다(MERGEABLE, b6c1234). task P1-003F가 그 branch에 있다. `main`에는 `AwaitConfig`도 ADR-034도 없다 | BL-072 |
-| N27 | SCHEDULED, High, P3(P3 종료 전) | 같다. task P1-003G. 서버 계약을 바꾸게 되면 설계 승인을 따로 받는다 | BL-073 |
-| N46 | SCHEDULED, Low, 관련 모듈 변경 시(P3 종료 전 재평가) | 같다. task P1-003H | BL-074 |
+| N26 | SCHEDULED, Medium, P2(P2 종료 전) → task P1-003F(TODO) | PR #45가 `main`에 들어왔다(dde676b). `AwaitConfig`와 ADR-034가 `main`에 있고 한계 12가 이 결함이다. task와 항목이 서로를 가리킨다 | BL-072 |
+| N27 | SCHEDULED, High, P3(P3 종료 전) → task P1-003G(TODO) | 같다. ADR-034 한계 15. 서버 계약을 바꾸게 되면 설계안과 함께 승인을 따로 받는다. High이므로 풀리기 전의 gate 보고서마다 미해결로 적는다 | BL-073 |
+| N46 | SCHEDULED, Low, 관련 모듈 변경 시(P3 종료 전 재평가) → task P1-003H(TODO) | 같다. 그 task의 수용 기준에 같은 함수의 빠진 test 둘(새 문맥 reviewer의 13차 low)이 더해져 있다 | BL-074 |
 | OPS-005 | PARTIALLY_IMPLEMENTED, merge 때 승인 | `scripts/pr-audit.py`에 `MERGED_ELSEWHERE`가 0번 나온다. branch `agent/OPS-005-1`은 local에만 있다(00921a1) | BL-155 |
 | OPS-007과 PR #37 | PARTIALLY_IMPLEMENTED, High, merge 때 승인 | PR #37은 OPEN·CONFLICTING(4bc268f)이다. `docs/adr/ADR-032.md`가 `main`에 없고 `ci.yml`·`validate_bundle.py`·ADR-025·ACTIVE_TASKS가 그것을 가리킨다 | BL-151, BL-150 |
 | 그 밖의 OPS 후속 | 항목마다 | OPS-008의 기록이 IN_REVIEW로 남아 있다. 첫 지시 §7의 문서 대조가 끝나지 않았다. `delivery`를 보는 검사가 없다 | BL-156, BL-158, BL-160 |
 | PR마다 연기된 low | 영역마다 묶어 등록했다 | 영역 조사가 PR 본문·증거 README·ADR의 열린 low를 `main`의 code에 대어 보았다. 고친 것은 VERIFIED_DONE, 한계로 적은 것은 ACCEPTED_LIMITATION, 남은 것은 module마다 묶어 개발 task에 넣었다 | members가 있는 항목 |
-| ADR의 한계와 후속 | ADR마다 한 항목 | 받아들인 한계는 ACCEPTED_LIMITATION으로 ADR마다 하나, 뒤 task가 메운 것은 VERIFIED_DONE·SUPERSEDED, 후속을 약속한 것은 따로 된 항목 | ACCEPTED_LIMITATION 32개 외 |
+| ADR의 한계와 후속 | ADR마다 한 항목 | 받아들인 한계는 ACCEPTED_LIMITATION으로 ADR마다 하나, 뒤 task가 메운 것은 VERIFIED_DONE·SUPERSEDED, 후속을 약속한 것은 따로 된 항목 | ACCEPTED_LIMITATION 33개 외 |
 | Phase에서 넘긴 일 | P0→P1은 끝났다. P1→P2 이후는 SCHEDULED | P0 gate가 넘긴 열 가지는 `main`에 있다. 수용시험은 PASSED 1, PARTIAL 11, NOT_RUN 18이다(`evals/CASES.json`) | BL-001 외 |
 | local branch `agent/P1-GATE-4` | push되지 않았다(16 commit) | gate 보고서 초안(`context/gates/P1_GATE.md`)과 기록의 수정이 거기에만 있다. 초안의 "알려진 제한사항"과 "사람이 정할 것"을 항목으로 옮겼다 | BL-102, BL-101, BL-037 |
 
@@ -111,7 +159,7 @@
 | BL-035 | Enhancement | SCHEDULED | Windows와 Intel에서의 실행은 검증하지 않았다: Windows Worker는 고려하지 않았다 (ADR-013 한계 16) | 새 지원 플랫폼(새 제품 요구, 파일 권한 보안 모델) | 지금은 정하지 않는다. Windows를 지원 대상으로 내세우기로 할 때(P7의 계획) 소유자가 정한다. 새 지원 platform은 새 제품 요구사항이다. 그 전에는 받아들인 한계다. |
 | BL-077 | Enhancement | SCHEDULED | 승인된 실행 파일(Skill·MCP·hook)의 동기화는 승인 절차가 생긴 뒤다 | 새 제품 요구와 보안 정책(실행 파일 승인 절차) | 지금은 정하지 않는다. 승인 절차(실행 파일의 승인)가 생긴 뒤 범위와 승인 흐름을 소유자가 정한다. P2의 adapter는 실행 파일을 옮기지 않는다. |
 
-### 개발은 시작할 수 있고 merge에 명시 승인이 필요한 것 (34)
+### 개발은 시작할 수 있고 merge에 명시 승인이 필요한 것 (35)
 
 AGENTS.md의 "조건을 채워도 명시 승인이 필요한 변경"에 드는 것이다. 지금 답할 것은 없다: PR이 리뷰와 CI를 마치면 그때 7항목 형식으로 한 번에 요청한다.
 
@@ -120,7 +168,7 @@ AGENTS.md의 "조건을 채워도 명시 승인이 필요한 변경"에 드는 �
 | BL-019 | High | SCHEDULED | Antigravity CLI의 공식 문서 검증이 없다 (ADR-005 미검증, P2-004 선행 조건) | GEMINI.md·prompts/의 변경, 세 번째 provider의 인증 정책 |
 | BL-044 | High | SCHEDULED | P3가 일을 내려보내기 직전에 인증서를 다시 확인한다 (ADR-013 한계 3) | 인증서 확인의 자리를 더하는 변경이다(인증·인증서 처리) |
 | BL-061 | High | SCHEDULED | P3의 Assign·Cancel이 durable update와 stream을 쓰기 전에: stream send마다의 시간 제한, 갱신 인증서 하나로만 검증한 durable … | DB migration(worker_control_updates의 꼴)과 공개 계약(worker.proto)의 추가, P3 진입 뒤의 설계(Phase gate) |
-| BL-073 | High | SCHEDULED | N27(ADR-034 한계 15): 여러 PC가 번갈아 게시하면 한 PC의 게시가 끝없이 밀릴 수 있다 — task P1-003G가 이미 있다 | 공개 계약(protobuf)을 바꾸게 되면 그때 승인이 필요하다고 task에 적혀 있다. |
+| BL-073 | High | SCHEDULED | N27(ADR-034 한계 15): 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하면 한 PC의 게시가 받아들여지는 시간에 상한이 없다 | 서버의 공개 계약(게시를 head 위에서만 받는 규칙, protobuf·API)을 바꾸게 되면 그 시점에 설계안과 함께 승인을 요청한다(소유자 지시 22 §1, 지시 23 §7) |
 | BL-137 | High | SCHEDULED | P1-006의 SBOM·scan 산출물이 EVOLUTION 명세의 요구를 채우는지의 확인 (P3-007, TG-10) | 확인의 기록 자체는 승인 대상이 아니다. 산출물을 GitHub artifact로 남기기로 하면 ADR-025의 결정("전송하지 않는다")과 .github/workflows/를 바꾸는 것이라 명시 승인이 필요하다 |
 | BL-151 | High | PARTIALLY_IMPLEMENTED | OPS-007의 나머지(PR #37)가 열려 있고 main과 충돌한다: ADR-032가 main에 없는데 main이 그것을 가리키고, workflow 검사의 medium 넷(Codex … | quality gate 변경(.github/workflows/ci.yml, scripts/validate_bundle.py)과 승인된 ADR-022의 대체다. PR #37은 지시 6의 7절이 승인했다고 적는다(원문은 branch에만 있다). H1을 닫는 데에는 소유자의 결정이 따로 필요하다. / quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다). / quality gate 변경(.github/workflows/ci.yml): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'GitHub Actions Workflow 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다). / quality gate(workflow, 검증 script)와 저장소 설정에 대한 결정이다. |
 | BL-168 | High | SCHEDULED | 개발 주체의 전환에서 뒤 Phase로 둔 것: provider adapter·orchestrator·대체 표·자체 project 등록(P2–P4), 전환 gate의 조건 열 … | quality gate 변경(prompts/는 gate 파일이다): merge에 소유자의 명시 승인이 필요하다. / 독립 리뷰의 reviewer 지정(gate)과 provider 승인 범위의 변경이다. |
@@ -141,7 +189,8 @@ AGENTS.md의 "조건을 채워도 명시 승인이 필요한 변경"에 드는 �
 | BL-139 | Medium | READY | P1-004I: 복구 절차와 훈련의 충실도 — 여덟 절 가운데 일곱이 main에서 그대로다 (M24, B-M6 포함) | 인증·권한·비밀 처리(AGENTS.md의 명시 승인 대상, ADR-026 승인받는 것 6·10): 조항 6(비밀번호를 roles.sql에 적는 규칙), 조항 7·8(role 설정과 server parameter 권한을 복원 cluster에 다시 주는 규칙)이 runbook 5단계를 바꾼다. / 인증·권한·비밀 처리: 복원 cluster에 권한을 다시 주는 절차(ADR-026 승인받는 것 6) |
 | BL-141 | Medium | READY | P1-004J: backup inventory와 검사의 강화 — 다섯 절 가운데 넷이 main에서 그대로다 (B-M4, B-M5, B-L19와 internal/backup의 열린 low 포함) | 인증·권한·비밀 처리(AGENTS.md의 명시 승인 대상): 조항 2(DB 권한의 대조 범위를 바꾸고, 줄이 달라져 이전에 봉인한 세트를 거부하거나 형식을 올리게 된다: ADR-026 승인받는 것 7 '명령이 거부하게 된 것'의 연장). 조항 5와 B-L19(명령이 내는 거부 문장: 비밀이 출력에 실리는 길에 닿아 애매하므로 넣는다). / 인증·권한·비밀 처리: DB 권한의 대조 범위와 세트의 줄이 바뀐다(ADR-026 승인받는 것 7의 연장) |
 | BL-155 | Medium | PARTIALLY_IMPLEMENTED | OPS-005: 쌓은 PR이 main이 아닌 branch로 merge되는 일의 재발 방지 — 감사 도구의 판정과 기록 꼴(ADR-029 결정 10)이 main에 없다 | quality gate 변경(scripts/pr-audit.py와 그 test는 검증 script)과 승인된 ADR-029에 결정을 더하는 것이다. task의 note가 명시 승인 대상이라고 적는다. / OPS-005와 같다(검증 script와 승인된 ADR의 변경). |
-| BL-163 | Medium | BLOCKED | ADR-020 C1(세 번째 provider)의 답이 main에 없다: 지시 19가 Antigravity CLI로 정했고 그 원문은 PR #45에 있다 | prompts/phases/P2.md를 고치는 부분은 gate 파일의 변경이어서 merge에 명시 승인이 필요하다. ADR-020의 C1을 답으로 적는 것은 소유자의 말(지시 19)의 기록이다. |
+| BL-163 | Medium | SCHEDULED | ADR-020 C1(세 번째 provider)의 답이 ADR-020과 P2 prompt에 적혀 있지 않다: 지시 19 §9가 Antigravity CLI로 정했다 | prompts/phases/P2.md를 고치는 부분은 gate 파일의 변경이어서 merge에 명시 승인이 필요하다. ADR-020의 C1을 답으로 적는 것은 소유자의 말(지시 19)의 기록이다. |
+| BL-180 | Medium | READY | Agent 점검·복구 절차와 agent가 만든 임시 실행 제한의 추적·해제(지시 11–18의 16절, 지시 24·25)가 공통 지침 문서에 없다 | AGENTS.md와 그것을 가리키는 지침 문서(CLAUDE.md, GEMINI.md, prompts/)는 gate 파일이다: merge에 소유자의 명시 승인이 필요하다. 내용은 소유자가 지시 24·25로 정했다 |
 | BL-025 | Low | SCHEDULED | OpenAPI에 예시가 하나도 없고 lint 규칙 oas3-missing-example이 꺼진 채다 | 규칙을 켜는 부분만: 검증 target의 설정(vacuum-ruleset.yaml) 변경 |
 | BL-031 | Low | READY | P1-005A·B의 열린 지적과 test 공백 — internal/identity, 로그인 handler, internal/tenant | internal/identity·authz의 code를 고치는 부분은 인증·세션·권한 처리다(AGENTS.md의 명시 승인 대상). test만이면 해당 없다 |
 | BL-051 | Low | SCHEDULED | protocol version의 범위(min/max) 협상은 version이 둘이 될 때 한다 (ADR-013 결정 3) | worker.proto의 변경이 호환되지 않으면 공개 계약의 breaking change다 |
@@ -172,7 +221,7 @@ AGENTS.md의 "조건을 채워도 명시 승인이 필요한 변경"에 드는 �
 
 P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"으로 남은 task는 없다. ADR-031이 적어 둔 제안 일곱은 task가 아니었고 모두 새 기록·새 계약이나 승인된 결정의 변경이어서 결정이 필요한 것으로 두었다(BL-059, BL-060).
 
-### 새로 만든 개발 task (8)
+### 새로 만든 개발 task (9)
 
 | task | 제목 | 항목 | 우선순위 | merge의 명시 승인 |
 |---|---|---|---|---|
@@ -184,12 +233,13 @@ P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"�
 | P1-003I | 설정 저장소와 동기화의 작은 결함과 열린 low: gitexec의 exit 128, 도는 Worker의 경로 확인, test 공백 (backlog에서 편입) | BL-085, BL-086 | Medium | 아니오 |
 | P1-004K | Control Plane의 종료·log 수준·event stream의 열린 low와 test 공백 (backlog에서 편입) | BL-109 | Medium | 아니오 |
 | P1-004L | 화면(web)의 열린 low와 test 공백: 시간에 기대는 e2e, 계정이 하나뿐인 e2e, 작은 문구 (backlog에서 편입) | BL-114 | Medium | merge 때 |
+| OPS-011 | Agent 점검·복구 절차와 임시 실행 제한의 추적·해제를 공통 지침에 싣는다 (소유자 지시 24·25, backlog에서 편입) | BL-180 | Medium | merge 때 |
 
-이미 있던 task에 붙인 것: P1-GATE(BL-037, BL-101), OPS-005(BL-155).
+이미 있던 task에 붙인 것: P1-GATE(BL-037, BL-101), OPS-005(BL-155), 소유자가 미리 정한 P1-003F(BL-072)·P1-003G(BL-073)·P1-003H(BL-074).
 
-새 task는 모두 TODO다. 순서는 우선순위와 의존성으로 정한다(ADR-036 결정 5·8): High인 P1-001G와, PR #45 뒤에 시작하는 P1-003I, P1 gate 보고 전에 하는 OPS-010이 먼저다. 목표는 핵심 기능 80, backlog 20이다(고정 비율이 아니다).
+새 task는 모두 TODO다. 순서는 우선순위와 의존성으로 정한다(ADR-036 결정 5·8): High인 P1-001G와, PR #45가 들어와 시작할 수 있게 된 P1-003I, P1 gate 보고 전에 하는 OPS-010이 먼저다. OPS-011은 2026-12-24의 증분 확인에서 더했다. 목표는 핵심 기능 80, backlog 20이다(고정 비율이 아니다).
 
-SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4).
+SCHEDULED 52개는 지금 task로 만들지 않았다: 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4).
 
 ## 판단이 갈린 것
 
@@ -296,9 +346,9 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 | BL-069 | P1 | Worker가 revision을 놓는 순간에 같은 파일에 쓴 저장을 그 PC에서 잃는다 (ADR-016 한계 19, ADR-015 한계 8): P2에서 adapter가 이 directory를 쓰기 전에 정하기로 한 … | High | SCHEDULED | P2 | 아니오 |
 | BL-070 | P1 | ADR-034 한계 14: 게시를 보내는 동안 이전 내용으로 되돌린 저장이 덮어쓰인다(task 없음) | Medium | SCHEDULED | P2 | 아니오 |
 | BL-071 | P1 | 두 PC의 도구가 같은 파일을 번갈아 고쳐 쓰면 끝없이 게시된다: 막는 장치가 없다 (ADR-016 한계 16, ADR-034 한계 9) — P2에서 정하기로 한 것 | High | SCHEDULED | P2 | 아니오 |
-| BL-072 | P1 | N26(ADR-034 한계 12): 크기 한도 근처의 부분 게시가 30초 밖으로 밀린다 — task P1-003F가 이미 있다 | Medium | SCHEDULED | P2 | 아니오 |
-| BL-073 | P1 | N27(ADR-034 한계 15): 여러 PC가 번갈아 게시하면 한 PC의 게시가 끝없이 밀릴 수 있다 — task P1-003G가 이미 있다 | High | SCHEDULED | P3 | merge 때 |
-| BL-074 | P1 | N46: 옛 journal(toRevision 없음)의 되돌리기 실패가 head 이름으로 보고되지 않는다 — task P1-003H가 이미 있다 | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
+| BL-072 | P1 | N26(ADR-034 한계 12): 크기 상한 가까이에서의 일부 게시 — 무관한 익은 변경이 그 변경이 멈출 때까지 늦어진다 | Medium | SCHEDULED | P2 | 아니오 |
+| BL-073 | P1 | N27(ADR-034 한계 15): 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하면 한 PC의 게시가 받아들여지는 시간에 상한이 없다 | High | SCHEDULED | P3 | merge 때 |
+| BL-074 | P1 | N46과 같은 함수의 빠진 test 둘: 옛 journal의 되돌리지 못한 적용이 head가 생긴 뒤에도 revision을 이름해 보고되지 않는다 | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
 | BL-075 | P1 | head가 바뀐 뒤 Worker가 알기까지 한 주기(15초)가 걸리고 주기를 바꾸는 flag가 없다 | — | DUPLICATE | — | — |
 | BL-076 | P1 | 실제 Runtime 설정(~/.claude, ~/.codex 등)으로의 변환은 P2 adapter다 | High | SCHEDULED | P2 | 아니오 |
 | BL-077 | P1 | 승인된 실행 파일(Skill·MCP·hook)의 동기화는 승인 절차가 생긴 뒤다 | Enhancement | SCHEDULED | P2 | 결정 필요 |
@@ -323,7 +373,7 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 | BL-096 | P1 | ADR-028 받아들인 한계와 하지 않은 대안 | — | ACCEPTED_LIMITATION | — | — |
 | BL-097 | P1 | ADR-030 받아들인 한계 | — | ACCEPTED_LIMITATION | — | — |
 | BL-098 | P1 | P1-003D의 받아들인 한계(절대 경로의 link, 말없는 "기록 없음", TOCTOU, Windows)와, 폐기된 Worker의 stream이 다음 heartbeat까지 사는 것(의도한 동작) | — | ACCEPTED_LIMITATION | — | — |
-| BL-099 | P1 | ADR-034의 받아들인 한계(1–8, 11, 13과 결정 7의 느린 look) | Low | BLOCKED | P1 | 아니오 |
+| BL-099 | P1 | ADR-034의 받아들인 한계(1–8, 11, 13과 결정 7의 느린 look) | — | ACCEPTED_LIMITATION | — | — |
 | BL-100 | P1 | PRD 22행을 '이벤트 시각 → 적용 시각'으로 직접 재는 검증: 정의가 바뀌었다 | — | SUPERSEDED | — | — |
 | BL-101 | P1 | P1 gate 보고서의 PR에서 고치기로 한 것: PR #41·#44의 열린 low 열다섯(문서와 기록), 절차서에 없는 실행 2의 두 가지, 증거 README의 RSS 범위, 돌리지 않은 smoke 변형 다섯 | Low | READY | P1 | 아니오 |
 | BL-102 | P1 | P1 gate 보고서 초안이 소유자에게 묻는 결정 여덟 (PRD 목표값의 측정, 알려진 제한사항의 수용, 합산 idle 메모리, 둘째 Mac의 RSS, SSH tunnel과 AT-004, 조건부 승인, … | Medium | NEEDS_APPROVAL | P1 | 결정 필요 |
@@ -381,13 +431,13 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 | BL-154 | P1 | ADR-032의 한계 (받아들인 것: 문서는 PR #37의 branch에만 있다) | Low | BLOCKED | P1 | 아니오 |
 | BL-155 | P1 | OPS-005: 쌓은 PR이 main이 아닌 branch로 merge되는 일의 재발 방지 — 감사 도구의 판정과 기록 꼴(ADR-029 결정 10)이 main에 없다 | Medium | PARTIALLY_IMPLEMENTED | P2 | merge 때 |
 | BL-156 | P1 | 운영 기록의 남은 것: OPS-008이 IN_REVIEW·merged NO로 남아 있다, 첫 지시 §7의 문서 대조(TASK_CATALOG·TRACEABILITY·ROADMAP)가 끝나지 않았다, 지시 7·8의 한 … | Low | READY | P1 | 아니오 |
-| BL-157 | P1 | 소유자 지시 원문 가운데 main에 없는 것: 6·7·8·10은 PR #37, 19·21·22는 PR #45의 branch에만 있다 | Low | BLOCKED | P1 | 아니오 |
+| BL-157 | P1 | 소유자 지시 원문 가운데 main에 없는 것: 6·7·8·10은 PR #37, 24·25와 승인 30–38의 기록은 P1 gate의 branch에만 있다 | Low | BLOCKED | P1 | 아니오 |
 | BL-158 | P1 | validator가 task의 `delivery`를 검사하지 않는다: '따로 제안한다'고 적고 제안이 없다 | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-159 | P1 | ADR-029의 받아들인 한계와, OPS-006에서 Codex가 "미뤄도 된다"고 한 low(감사 도구와 그 test) | — | ACCEPTED_LIMITATION | — | — |
 | BL-160 | P1 | 운영 task의 후속 가운데 main에서 끝난 것 여덟 (B11-M1, 쌓은 PR 셋의 정상화, PR #33의 low, C7, ADR-022 한계 2, #19→#20, OPS-006-next branch, PR … | — | VERIFIED_DONE | — | — |
 | BL-161 | P1 | main에 GitHub의 보호 규칙이 없다: 켜는 것은 소유자의 결정 (ADR-018 한계 1, ADR-020 C5, ADR-029 한계 4) | High | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-162 | P1 | ADR-018의 받아들인 한계 2–6과, PR #18(운영 지침의 도입)이 독립 리뷰 없이 소유자의 merge로 들어간 것 | — | ACCEPTED_LIMITATION | — | — |
-| BL-163 | P1 | ADR-020 C1(세 번째 provider)의 답이 main에 없다: 지시 19가 Antigravity CLI로 정했고 그 원문은 PR #45에 있다 | Medium | BLOCKED | P2 | merge 때 |
+| BL-163 | P1 | ADR-020 C1(세 번째 provider)의 답이 ADR-020과 P2 prompt에 적혀 있지 않다: 지시 19 §9가 Antigravity CLI로 정했다 | Medium | SCHEDULED | P2 | merge 때 |
 | BL-164 | P1 | ADR-020 C2: Orchestrator가 provider를 사람 없이 실행하는 길 (대화형만 / 공식 허용이 확인된 무인 surface / API key profile과 예산) | High | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-165 | P1 | 둘째 Mac에서 Claude Code를 `-p`로 실행한 것은 orchestrator의 해석이다: 소유자의 확인이 기록에 없다 | High | NEEDS_APPROVAL | P1 | 결정 필요 |
 | BL-166 | P1 | ADR-020 C3·C6·C8: POL-027의 최초 도입 Phase(P5)와 자체 project 등록(P4-000)의 순서, "제한된 self-development"의 해석, 경미한 작업의 리뷰 | High | NEEDS_APPROVAL | P3 | 결정 필요 |
@@ -398,9 +448,13 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 | BL-171 | P1 | ADR-022의 한계 가운데 남는 것 (1·7·8) | — | ACCEPTED_LIMITATION | — | — |
 | BL-172 | P1 | ADR-027의 한계 (받아들인 것 1–4) | — | ACCEPTED_LIMITATION | — | — |
 | BL-173 | P1 | ADR-035의 한계 (받아들인 것 1–5) | — | ACCEPTED_LIMITATION | — | — |
-| BL-174 | P1 | ADR-035를 PR #45에 처음 적용한 기록이 아직 없다 (지시 20의 8절) | Low | SCHEDULED | P1 | 아니오 |
+| BL-174 | P1 | ADR-035를 PR #45에 처음 적용한 기록이 아직 없다 (지시 20의 8절) | — | VERIFIED_DONE | — | — |
 | BL-175 | P1 | OPS-002 열린 low — 증거 문서의 누락 (고치지 않고 적어 둔 것) | — | ACCEPTED_LIMITATION | — | — |
 | BL-176 | P0 | Phase prompt 여덟의 둘째 줄이 모두 "이전 phase gate 기록 확인(없음: P0)"이다 | Low | SCHEDULED | P2 | merge 때 |
+| BL-177 | P1 | offline 뒤 재접속의 간격: 길을 다시 연 때부터 적용까지 36–42초가 걸린 시행이 있다 (P1-003E의 두 Mac 측정, 시나리오 9) | Low | SCHEDULED | P2 | 아니오 |
+| BL-178 | P1 | 부하가 큰 장비에서 가벼운 확인(1초 간격)의 간격을 늘리는 것 — 리뷰의 제안이고 지금 규모의 측정에서는 문제가 없었다 | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
+| BL-179 | P1 | 재시작 뒤의 되돌리기 실패는 원인이 무엇이든 `apply.not_undone`으로 이름한다 (P1-003E 11차 자체 점검 L3) | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
+| BL-180 | P1 | Agent 점검·복구 절차와 agent가 만든 임시 실행 제한의 추적·해제(지시 11–18의 16절, 지시 24·25)가 공통 지침 문서에 없다 | Medium | READY | P1 | merge 때 |
 
 ## 감사를 어떻게 했는가
 
@@ -421,8 +475,8 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 ## 조사하지 못한 범위
 
 1. **독립 리뷰 보고서의 원문.** 대부분 저장소와 PR에 없다(작업 세션의 임시 directory에 있었다). 지적은 PR 본문과 증거 README에 옮겨진 표로 읽었다. 번호만 남고 내용을 확인하지 못한 low가 있다: P1-004C의 A7·A8·B-L14, P1-006의 Y14·Y21·Y24·Y25와 N-·Z- 번호의 일부, PR #37의 Codex N4·N6·N7, OPS-004의 B12-L3·L5, P1-004E의 L-15, PR #41·#44의 low 가운데 넷. 보고서에만 있고 ADR·README로 옮겨지지 않은 지적이 더 있는지는 알 수 없다. (BL-123)
-2. **P1-003E(PR #45)의 1–13차 리뷰의 지적.** PR에 리뷰 기록이 없고 증거 README가 "작성 중"이다. ADR-034의 본문, commit message 87개, 지시 21에 옮겨진 것만 읽었다. N26·N27·N46 밖에 열린 low가 더 있는지는 알 수 없다: 그 PR이 `main`에 들어온 뒤의 증분 확인에서 본다.
-3. **실행으로만 볼 수 있는 것.** 같은 장비에서 시간 측정이 돌고 있어 test·build·변형 검사를 돌리지 않았다. VERIFIED_DONE은 code와 test를 읽은 것과 `main` 끝의 CI run이 성공한 것에 근거한다. "가끔 실패한다"류의 항목은 지금도 재현되는지 모른다.
+2. **P1-003E(PR #45)의 리뷰 회차마다의 보고서 원문.** 최초 감사 때에는 그 PR이 열려 있었고 증거 문서가 "작성 중"이었다. 2026-12-24의 증분 확인에서 `main`에 들어온 증거 문서가 모아 둔 표("알려진 한계와 backlog")와 ADR-034의 한계 열다섯을 registry에 대어 보았다(위 "증분 확인"). 열네 차의 보고서 원문을 하나씩 읽은 것은 아니다: 그 표로 옮겨지지 않은 low가 있는지는 알 수 없다.
+3. **실행으로만 볼 수 있는 것.** 최초 감사 때에는 같은 장비에서 시간 측정이 돌고 있어 test·build·변형 검사를 돌리지 않았다(그 금지 표시는 측정이 끝난 뒤에도 남아 있었고, 그 일이 소유자 지시 25와 BL-180로 이어졌다). 증분 확인에서도 제품 test는 돌리지 않았다. VERIFIED_DONE은 code와 test를 읽은 것과 `main` 끝의 CI run이 성공한 것에 근거한다. "가끔 실패한다"류의 항목은 지금도 재현되는지 모른다.
 4. **증거 directory의 출력 파일 원문.** README가 인용한 수의 원본(수백 개의 `.txt`)은 대부분 열지 않았다.
 5. **commit message 전부.** 영역 조사는 자기 task의 commit을 읽었다. 전체 644개에 대해서는 낱말 검색으로 92개를 가렸을 뿐이고 그 하나하나를 registry와 대조하지는 않았다.
 6. **squash 전의 이력.** local에만 있는 branch 가운데 tree가 `main`과 다른 것의 내용을 줄 단위로 대조한 것은 일부다(위 2의 영역 조사가 읽은 것). `agent/P1-PLAN-1`과 `backup/P1-004A-1-before-rebase`는 tip의 제목만 보았다.
@@ -434,6 +488,7 @@ SCHEDULED 49개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 
 ## 이 뒤에 하는 일
 
-- PR #45가 `main`에 들어오면: BL-072·BL-073·BL-074의 `related_task`를 P1-003F·G·H로 채우고 그 task에 `backlog_ids`를 적는다. 그 task의 `backlog` 객체에 있는 우선순위·목표 Phase·기한·승인은 registry와 같은 값이다: 다르면 registry가 맞다(ADR-036 한계 6).
+- PR #45가 `main`에 들어온 뒤에 하기로 한 것(세 항목과 P1-003F·G·H를 잇는 것)은 2026-12-24에 했다(위 "증분 확인").
+- P1 gate의 PR이 `main`에 들어오면: BL-157의 남은 부분(지시 24·25, 승인 30–38)과 BL-037, BL-156의 P1-003E 줄을 다시 본다.
 - PR #37을 `main` 위로 옮길 때: `scripts/validate_bundle.py`와 P1-006E의 기록이 이 변경과 겹친다.
 - 그 뒤로는 전체를 다시 조사하지 않는다. ADR-036의 확인 시점마다 바뀐 것만 본다.

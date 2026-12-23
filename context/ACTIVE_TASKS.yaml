@@ -412,7 +412,10 @@
     },
     {
      "id": "P1-003F",
-     "title": "backlog(우선순위 Medium, P2 안에): 크기 상한 가까이에서의 일부 게시 — 일부의 크기를 정확히 재고, 걸리지 않는 독립 변경은 보낸다",
+     "backlog_ids": [
+      "BL-072"
+     ],
+     "title": "크기 상한 가까이에서의 일부 게시 — 일부의 크기를 정확히 재고, 걸리지 않는 독립 변경은 보낸다 (backlog BL-072, N26)",
      "status": "TODO",
      "depends_on": [
       "P1-003E"
@@ -437,17 +440,16 @@
       "origin": "P1-003E, PR #45 (독립 리뷰 10–13차의 N26, N26-A, N26-B)",
       "cause": "일부 게시는 익지 않은 파일의 자리에 revision의 내용을 두는데 장부에는 그 내용의 크기가 없어 일부의 전체 크기를 이 PC에서 재지 못한다. 서버는 크기로 거절할 때 경로를 이름하지 않고, Worker는 그 일부를 1시간 기억한다",
       "impact": "revision이 16 MiB 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안, 무관한 익은 변경의 동기화가 그 변경이 멈출 때까지 늦어지고 그 지연에는 상한이 없다(거절된 일부는 1시간 기억되고, 그 뒤 다시 보내 또 거절되면 다시 1시간이다). 유실과 조기 게시는 없다",
-      "priority": "Medium",
-      "target_phase": "P2 (진행 중에 개발)",
-      "start_condition": "P2 진입. 기존 승인 범위 안의 Worker 쪽 변경이므로 자동 편입한다(소유자 지시 22 §1)",
-      "due": "P2 종료 전",
-      "approval_needed": "없음(기존 아키텍처 안의 Worker 변경). 새 의존성·공개 계약 변경·장부 형식의 호환되지 않는 변경이 필요해지면 그 변경만 승인을 요청한다",
+      "registry": "context/BACKLOG.yaml의 BL-072. 우선순위, 개발 예정 Phase, 시작 조건, 완료 목표, 승인 필요 여부, 관련 요구사항, 지금의 분류는 그 항목에 있다(소유자 지시 22 §1의 값 그대로: 2026-12-24에 여기에서 옮겼다, ADR-036 결정 4와 적용 세부 2). 진행 상태는 이 task의 status다",
       "related": "PR #45; ADR-034 결정 8·한계 12; 11차의 시도 commit 092ff05·5fcc7c5·a0df06e, 뺀 commit f877061"
      }
     },
     {
      "id": "P1-003G",
-     "title": "backlog(우선순위 High, P3 안에): 여러 PC가 같은 scope에 계속 게시할 때 — 서버가 겹치지 않는 변경을 합쳐 받고, 한 Worker가 한없이 기다리지 않는다",
+     "backlog_ids": [
+      "BL-073"
+     ],
+     "title": "여러 PC가 같은 scope에 계속 게시할 때 — 서버가 겹치지 않는 변경을 합쳐 받고, 한 Worker가 한없이 기다리지 않는다 (backlog BL-073, N27)",
      "status": "TODO",
      "depends_on": [
       "P1-003E"
@@ -475,17 +477,16 @@
       "origin": "P1-003E, PR #45 (독립 리뷰 8–13차의 N27)",
       "cause": "게시는 head 위에서만 받아들여진다(ADR-016). 다른 PC가 먼저 올리면 새 head를 받아 적용하고 다시 올려야 하고, 두 대 이상이 번갈아 올리면 그 사이가 메워진다. Worker의 재시도만으로는 한도를 만들 수 없다",
       "impact": "여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하는 동안 한 PC의 게시가 얼마 안에 받아들여진다는 상한이 없다(재현 예: 세 PC, 23번, 30.85초). 유실은 없고 다른 PC의 게시가 멈추면 간다. 여러 Agent와 팀이 공유 설정을 동시에 바꾸는 운영에서는 흔해진다",
-      "priority": "High",
-      "target_phase": "P3 (다중 Worker orchestration을 설계할 때)",
-      "start_condition": "P3의 다중 Worker orchestration 설계를 시작할 때. 설계안(ADR)이 먼저다",
-      "due": "P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전",
-      "approval_needed": "있음: 서버의 공개 계약(게시를 head 위에서만 받는 규칙, protobuf·API)을 바꾸게 되면 그 시점에 설계안과 함께 승인을 요청한다(소유자 지시 22 §1)",
+      "registry": "context/BACKLOG.yaml의 BL-073. 우선순위, 개발 예정 Phase, 시작 조건, 완료 목표, 승인 필요 여부, 관련 요구사항, 지금의 분류는 그 항목에 있다(소유자 지시 22 §1의 값 그대로: 2026-12-24에 여기에서 옮겼다, ADR-036 결정 4와 적용 세부 2). 진행 상태는 이 task의 status다",
       "related": "PR #45(독립 리뷰가 본 구현 commit 1f92b92); ADR-034 결정 7·한계 15; ADR-016 결정 3·6"
      }
     },
     {
      "id": "P1-003H",
-     "title": "backlog(우선순위 Low): 옛 Worker가 남긴 journal의 되돌리지 못한 적용 — head가 없던 확인 뒤 head가 생겨도 보고에 revision이 이름되지 않는다",
+     "backlog_ids": [
+      "BL-074"
+     ],
+     "title": "옛 Worker가 남긴 journal의 되돌리지 못한 적용 — head가 없던 확인 뒤 head가 생겨도 보고에 revision이 이름되지 않는다 (backlog BL-074, N46)",
      "status": "TODO",
      "depends_on": [
       "P1-003E"
@@ -509,11 +510,7 @@
       "origin": "P1-003E, PR #45 (독립 리뷰 13차: Codex CLI의 N46, 새 문맥 reviewer의 low 둘)",
       "cause": "되돌리기가 또 실패하면 기억한 실패를 앞의 것 그대로 새로 적는다(`ended.head`). 이름이 비어 있어도 `unfinished`로 다시 정하지 않는다",
       "impact": "옛 journal + head 없는 나열 + 계속되는 되돌리기 실패가 겹친 때에만, head가 생긴 뒤에도 Control Plane이 그 실패를 모른다(log에는 남는다). 재시작하면 보고된다",
-      "priority": "Low",
-      "target_phase": "정하지 않음: 관련 모듈을 바꿀 때 같이 검토",
-      "start_condition": "internal/worker/configsync의 실패 기억·보고를 바꾸는 task가 생길 때(P1-003F가 그 하나일 수 있다)",
-      "due": "P3 종료 전까지 재평가",
-      "approval_needed": "없음",
+      "registry": "context/BACKLOG.yaml의 BL-074. 우선순위, 개발 예정 Phase, 시작 조건, 완료 목표, 승인 필요 여부, 관련 요구사항, 지금의 분류는 그 항목에 있다(소유자 지시 22 §1의 값 그대로: 2026-12-24에 여기에서 옮겼다, ADR-036 결정 4와 적용 세부 2). 진행 상태는 이 task의 status다",
       "related": "PR #45(독립 리뷰가 본 구현 commit 1f92b92); ADR-034 결정 5"
      }
     },
@@ -774,7 +771,7 @@
       "acceptance": "소유자 지시 23(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)을 공통 운영 지침으로 반영한다: ADR-036이 기준 문서이고 AGENTS.md \"운영 방식\"의 \"backlog\" 항목이 요약이며, CLAUDE.md, GEMINI.md, prompts/MASTER_PROMPT.md, prompts/roles/review.md, docs/TASK_CATALOG.md, docs/ROADMAP.md, docs/SELF_DEVELOPMENT_RUNBOOK.md, context/HANDOFF.md는 그것을 가리킨다. P0부터의 미처리 항목을 main에 대어 감사한 결과가 context/BACKLOG.yaml(registry)과 context/audits/2026-12-23_BACKLOG_AUDIT.md(보고서)에 있고, 지시 §2가 이름한 항목마다 지금의 상태가 명령으로 확인되어 있다. 승인 조건을 채운 항목은 개발 task가 되어 이 파일에 있고 양쪽이 서로를 가리킨다. scripts/validate_bundle.py가 registry와 task 목록의 어긋남을 거부하고 그 변형 검사가 증거에 있다. ADR-018·027·035와 보안·품질 gate를 약화하지 않는다. backlog 관리 시스템, dashboard, scheduler를 만들지 않는다. make docs-check 통과",
       "expected_files": ["docs/adr/ADR-036.md", "context/BACKLOG.yaml", "context/audits/", "context/evidence/OPS-009/", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "prompts/", "docs/TASK_CATALOG.md", "docs/ROADMAP.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "scripts/validate_bundle.py", "context/"],
       "estimated_cost": "0",
-      "note": "소유자 지시 23으로 시작했다. gate 파일의 변경이다(AGENTS.md, CLAUDE.md, GEMINI.md, prompts/, scripts/validate_bundle.py): 지시 23 §12가 문서 반영과 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다. PR #45(P1-003E)가 넣는 P1-003F·G·H와 지시 21·22의 기록은 이 branch에 없다: 그 PR이 main에 들어온 뒤 registry의 N26·N27·N46 항목에 related_task를 채운다(ADR-036 한계 6). PR #37(OPS-007 후속)도 scripts/validate_bundle.py와 P1-006E의 기록을 고친다: 뒤에 들어오는 쪽이 충돌을 푼다",
+      "note": "소유자 지시 23으로 시작했다. gate 파일의 변경이다(AGENTS.md, CLAUDE.md, GEMINI.md, prompts/, scripts/validate_bundle.py): 지시 23 §12가 문서 반영과 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다. 2026-12-24에 PR #45가 들어온 main(dde676b)을 이 branch에 합치고(merge commit d1179b9, rebase 없음) 첫 증분 확인을 했다: P1-003F·G·H를 BL-072·073·074와 이었고 그 task의 backlog 객체에 있던 분류 값을 registry로 옮겼다(ADR-036 적용 세부 2, 한계 6). PR #37(OPS-007 후속)도 scripts/validate_bundle.py와 P1-006E의 기록을 고친다: 뒤에 들어오는 쪽이 충돌을 푼다",
       "branch": "agent/OPS-009-1",
       "base_sha": "06ebcd3",
       "delivery": {
@@ -799,6 +796,18 @@
       "expected_files": ["context/", "evals/CASES.json", "docs/adr/", "docs/THREAT_MODEL.md", "docs/TASK_CATALOG.md", "docs/runbooks/"],
       "estimated_cost": "0",
       "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). 문서와 기록만 고친다. P1 gate 작업 branch가 이미 고친 기록(P1-002C, P1-006, P1-004C, OPS-004, OPS-006, P1-004B, P1-001C의 상태와 delivery, ADR-025·026·030·031·033의 상태 줄)은 P1-GATE의 backlog_ids에 있다: 겹치지 않게 그 PR이 main에 들어온 뒤의 것만 한다"
+    },
+    {
+      "id": "OPS-011",
+      "backlog_ids": ["BL-180"],
+      "title": "Agent 점검·복구 절차와 임시 실행 제한의 추적·해제를 공통 지침에 싣는다 (소유자 지시 24·25, backlog에서 편입)",
+      "status": "TODO",
+      "depends_on": ["OPS-009"],
+      "policies": ["POL-029", "POL-030"],
+      "acceptance": "AGENTS.md \"운영 방식\"에 요약 한 항목을 두고 CLAUDE.md·GEMINI.md·자체 개발 runbook은 그것을 가리킨다: 실행한 agent와 장시간 명령을 진행의 증거로 점검한다(10분에 상태 확인, 20분에 원인 분석), 작업 특성에 맞는 timeout과 종료 조건을 둔다, agent가 만든 임시 제한(test 금지 표시 파일, lock, 중단 flag, 대기 조건)은 만들 때 목적·만든 agent와 task·시각·해제 조건·예상 유지 시간을 적고 조건이 차면 곧 푼다, 자기가 만들었고 더 필요 없음이 확인된 것만 스스로 풀고 다른 process의 lock·사용자의 제한·보안 정책·품질 gate는 풀지 않는다. 문장은 소유자 지시 24 §6과 지시 25 §1–§4의 원문(context/audits/2026-12-24_OWNER_INSTRUCTION_24.md, _25.md)을 가리키고 그것을 넓히거나 줄이지 않는다. 새 watchdog·dashboard·관리 시스템을 만들지 않는다. 정책 30개, 보안 경계, 독립 리뷰와 merge 조건은 바꾸지 않는다. make docs-check 통과",
+      "expected_files": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "docs/SELF_DEVELOPMENT_RUNBOOK.md", "context/"],
+      "estimated_cost": "0",
+      "note": "backlog에서 편입한 개발 task다(2026-12-24, ADR-036 결정 6·적용 세부 4, context/BACKLOG.yaml의 BL-180). 문서만 고친다. gate 파일(AGENTS.md, CLAUDE.md, GEMINI.md)의 변경이라 그 PR의 merge는 소유자의 명시 승인 대상이다. 지시 24·25의 원문은 P1 gate의 PR이 main에 넣는다: 그 뒤에 시작하면 가리킬 파일이 있다. 총괄 agent가 같은 일을 다른 task(P1 gate의 PR 등)에서 이미 하고 있으면 이 task를 그것에 잇고 닫는다"
     },
     {
       "id": "P1-002B",
@@ -1227,7 +1236,7 @@
       "acceptance": "git이 오류(exit 128)로 끝난 것을 \"없다\"로 읽는 곳이 없고 그 경우의 test가 있다. link를 거친 작업 directory에서 run --state-dir에 상대 경로를 써도 lock·등록·설정 follower가 같은 directory를 본다(test). 명령을 거치는 상대 경로 test가 Linux CI에서 돈다. P1-002C, P1-003C·D, P1-004B·E, PR #40의 열린 low 가운데 internal/configrepo·configspec·gitexec·worker/configsync에 드는 것(context/BACKLOG.yaml의 해당 항목의 members)마다 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다",
       "expected_files": ["internal/gitexec/", "internal/configrepo/", "internal/configspec/", "internal/worker/configsync/", "cmd/worker/", "docs/adr/"],
       "estimated_cost": "0",
-      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). PR #45(P1-003E)가 internal/worker/configsync를 크게 바꾼다: 그 PR이 main에 들어온 뒤에 시작한다. 서명·manifest 검사의 규칙을 바꾸는 부분이 생기면 그 PR은 명시 승인 대상이다"
+      "note": "backlog에서 편입한 개발 task다(2026-12-23, 소유자 지시 23 §6(context/audits/2026-12-23_OWNER_INSTRUCTION_23.md)과 ADR-036 결정 6). PR #45(P1-003E)가 internal/worker/configsync를 크게 바꿨다. 그 PR이 main에 들어온 뒤에 시작하기로 했던 조건은 2026-12-24에 채워졌다(dde676b): 시작할 수 있다. 항목의 재현과 줄 번호는 지금의 code에 대어 다시 확인하고 시작한다. 서명·manifest 검사의 규칙을 바꾸는 부분이 생기면 그 PR은 명시 승인 대상이다"
     },
     {
       "id": "P1-004K",

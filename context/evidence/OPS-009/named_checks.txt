@@ -201,3 +201,74 @@ P1-004G | 등록 거절의 문장, 응답의 이름, 답이 없는 등록의 오
 P1-004H | DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령과 그 명령을 실제로 치는 test
 
 P1-004I | 원본 운영자를 3단계 끝에 끄고 창 안에서는 대조만 하는 것의 검사, runbook 검사에 backup 명령 넷·4→5단계의 순서·6단계의 대조와 끄는 문장·보이지 않는 글, 따옴표가 든 비밀번호와 값, 목록 값의 설정, 따옴표가 필요한 parameter 이름의 옮기기
+
+## 증분 확인 (2026-12-24, origin/main dde676b: PR #45가 들어온 뒤. 작업 tree는 그것을 합친 agent/OPS-009-1)
+# gh pr view 45 --json state,mergedAt,mergeCommit
+MERGED	2026-12-23T16:00:54Z	dde676b
+# gh run list --branch main --limit 2
+51375970409	dde676b	in_progress		push
+51254959052	06ebcd3	completed	success	push
+# ls docs/adr/ADR-034.md context/audits/2026-12-23_OWNER_INSTRUCTION_{19,21,22}.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_19.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_21.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_22.md
+docs/adr/ADR-034.md
+# ls context/audits | grep -c 'INSTRUCTION_\(6\|7\|8\|10\|24\|25\)\.md\|APPROVALS_30_38'
+0
+# grep -rl AwaitConfig internal api --include='*.go' --include='*.proto' | wc -l
+       9
+# git show origin/main:context/ACTIVE_TASKS.yaml | (P1-003E·F·G·H의 status와 delivery.merged)
+P1-003E IN_REVIEW NO []
+P1-003F TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+P1-003G TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+P1-003H TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+# grep -n 'filepath.Abs\|EvalSymlinks' internal/worker/configsync/sync.go
+334:	sync, err := filepath.Abs(o.SyncDir)
+338:	state, err := filepath.Abs(o.StateDir)
+# git diff --stat 06ebcd3 origin/main -- internal/gitexec | tail -1 (빈 출력이면 바뀌지 않았다)
+# grep -n '절차는 아직 이 문서에 없다' docs/runbooks/RECOVERY.md | cut -c1-60
+49:- **DB는 복원했는데 저장소가 더 옛것이다**: DB에 있는 revision의 commit이 저장소
+51:- **올리기·rollback·Worker의 받기가 503(Worker에게는 `Unavailable`)
+# grep -n 'C1' docs/adr/ADR-020.md | cut -c1-200 | head -4; grep -n 'Gemini CLI' prompts/phases/P2.md | cut -c1-120
+3:- 상태: **사용자 지시 (2026-12-20)를 기록한 것.** 이 문서를 담은 PR의 merge로 확정하는 것은 결정 1–8의 기록과 그 문서 반영이다. "확인이 필요한 것"(지시와 맞닿는 C1–C6, 독립 리뷰에서 나온 C7–C8)은 merge로 답한 것이 되지 않는다: 사용자가 답하기 전까지 아래에 적은 보수적 해석으로 두고, 답을 받으면 그
+15:   - P2: 상용 AI provider들의 **실제 실행 기반**을 확보한다 — Claude Code, OpenAI Codex, Google 계열 CLI(아래 C1), 나중에 추가할 상용 provider. 특정 provider에 묶이지 않는 adapter 구조를 지킨다. provider마다 인증, 세션 관리, 작업 실행, 작업 중단, 결과 수집,
+47:- **C1. 세 번째 provider: Gemini CLI인가 Antigravity CLI인가.** 지시는 "Gemini CLI"다. 그런데 ADR-005(사용자 승인, 2026-12-19)가 세 번째 runtime을 Gemini CLI에서 Google Antigravity CLI로 바꿨다: 2026-06-18부터 무료·Google AI Pro/Ul
+84:2. C1–C8을 답을 받을 때까지 "지금의 해석"으로 두는 것. 해석을 확정하는 것이 아니다: 여덟 항목은 사용자의 답을 기다린다. 다르게 정하면 그 항목만 고친다. (2026-12-21: C7은 답을 받았다, ADR-027. 남은 것은 일곱이다.)
+20:- P2-004: Gemini CLI integration and authentication policy
+27:- 위 목록의 P2-004는 "Gemini CLI"로 적혀 있지만 세 번째 runtime은 승인된 ADR-005에 따라 Antigravity CLI다. Gemini CLI로 되돌리는 것은 사용자의 결정이다(AD
+# grep -c 'ADR-035\|자체 점검' context/evidence/P1-003E/README.md; gh pr view 45 --json body --jq .body | grep -c 'ADR-035\|자체 점검'
+8
+2
+# grep -n '^## ' context/evidence/P1-003E/README.md
+5:## 요구사항과 그 범위 (소유자 결정)
+13:## 누가 무엇을 했나
+24:## 실제 Mac 두 대의 측정
+108:## 명령과 결과 (자체 검증)
+119:## 독립 리뷰
+152:## 자체 점검의 기록 (독립 리뷰가 아니다)
+160:## 알려진 한계와 backlog
+175:## 검증하지 않은 것
+# grep -n 'ADR-035\|자체 점검\|왜 열네 번\|같은 commit\|재리뷰' context/evidence/P1-003E/README.md | cut -c1-260
+11:- 이 결정이 나온 경위: 독립 reviewer 둘의 판정이 이 두 건에서 10차부터 13차까지 갈렸다(Codex CLI: 이 task의 필수, 새 문맥의 Claude reviewer: backlog). 작성자는 reviewer의 판정을 낮추지 않고 ADR-035 결정 6의 절차대로 소유자에게 한 번 물었다. 아래 측정의 시나리오는 이 두 경우를 만들지 않는다.
+105:- `8445030`에서의 한 실행은 같은 장비에 부하를 준 탓에 중단했고 증거로 쓰지 않는다(아래 "자체 점검의 기록").
+142:### 왜 열네 번이 되었나 (ADR-035 결정 7: 3차 이상이면 원인을 적는다)
+146:- **과도하게 복잡한 구현**: 일부만 보내는 규칙에 예외를 쌓은 것(5–8차), 실패 기억이 여럿이던 것, 11차에 넣은 이 PC의 크기 측정(자체 점검에서 셋, 리뷰에서 셋이 나왔다. 그 가운데 N41은 main에서의 회귀였고, 자체 점검에서 "변경 전과 결과가 같다"고 본 작성자의 판단이 틀렸다).
+149:- **진행 방식의 잘못(작성자)**: 8·9차를 한 reviewer의 보고만 받고 고치기 시작했고, 재리뷰 지시문에 고친 목록을 넣었다. 소유자 지시 20과 ADR-035가 이것을 고쳤다: 두 보고를 모은 뒤 한꺼번에 고치고, 재리뷰에는 diff 범위와 명세와 그 reviewer 자신의 앞 보고만 준다.
+152:## 자체 점검의 기록 (독립 리뷰가 아니다)
+154:- push 전마다: 구현 agent가 바꾼 함수마다 호출자와 달라지는 점, 실패 경로마다의 사유·revision·기억·그것을 확인하는 test, test마다의 변형(그 성질을 깨면 실패하는가)을 적어 냈다. orchestrator가 diff를 읽었고, 11차에는 새 문맥의 agent에게 결함 찾기를 따로 맡겼다(그 결과가 위의 "자체 점검에서 셋"이다).
+170:| 재시작 뒤의 되돌리기 실패는 원인이 무엇이든 `apply.not_undone`으로 이름한다 | 11차 자체 점검 L3 | log에 원인이 있다 | 같은 모듈을 바꿀 때 |
+# gh pr view 45 --json body | grep -n 'ADR-035\|자체 점검' | cut -c1-260
+19:독립 reviewer 둘의 판정이 이 두 건에서 10–13차 내내 갈렸고(필수와 backlog), 작성자는 판정을 낮추지 않고 ADR-035 결정 6대로 소유자에게 한 번 물었다. low 하나(N46)는 P1-003H.
+38:구현은 열네 차(code의 마지막 판정은 13·14차), 그 뒤 문서와 증거만 더한 commit 둘에 대한 확인이 두 차였다. 왜 그랬는지와 무엇을 바꿨는지는 증거 문서의 "왜 열네 번이 되었나"(ADR-035 결정 7).
+# grep -n 'fetched %d times\|timed out waiting for the desktop\|func TestRunFollowsAgainAfterReconnecting\|func TestRunPublishesWhatWasChanged' internal/worker/config_test.go
+395:func TestRunPublishesWhatWasChanged(t *testing.T) {
+528:func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
+542:		t.Errorf("fetched %d times for two revisions", fetches)
+# 같은 것, main 06ebcd3
+342:func TestRunPublishesWhatWasChanged(t *testing.T) {
+475:func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
+489:		t.Errorf("fetched %d times for two revisions", fetches)
+# python3 context/evidence/OPS-009/instruction22_reach.py   (지시 22 §2의 열네 가지가 task에서 registry의 항목을 거쳐 닿는가)
+P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003G TODO -> BL-073 SCHEDULED High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval merge | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
