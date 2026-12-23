@@ -507,8 +507,11 @@ func TestTheWorkersRepository(t *testing.T) {
 	other, _ := e.plane.author.Commit("", map[string]string{"a.md": "not a2\n"})
 	e.plane.packs[second.GitCommit] = e.plane.author.Pack(other)
 	e.remove("shared/a.md")
-	if err := e.once(); err == nil {
-		t.Fatal("a look that could not read the applied revision returned no error")
+	// The file is not written again, and that is reported as a failed
+	// application (ADR-034, N21), not left for the log alone.
+	e.mustOnce()
+	if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != second.ID {
+		t.Fatalf("the report of a look that could not read the applied revision: %+v", got)
 	}
 	if _, err := os.Stat(e.path("shared/a.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a file was written from a pack that is not the revision's: %v", err)

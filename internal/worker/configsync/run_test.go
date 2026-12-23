@@ -1618,10 +1618,9 @@ func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 			return 0
 		}) == 1
 	})
-	// From here no glance sees anything: A comes back unseen.
-	r.count(func() int { r.blind = true; return 0 })
-	glances := r.count(func() int { return r.glances })
-	waitFor(t, "a blind glance", func() bool { return r.count(func() int { return r.glances }) > glances })
+	// A comes back. (A glance that missed it would have to see the size
+	// it has: one frozen at "A, and B" would be no glance, and would
+	// take A's age away at every glance, ADR-034 N20.)
 	e.write("personal/notes.md", "A")
 	back := time.Now()
 	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
