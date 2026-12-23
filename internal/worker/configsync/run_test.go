@@ -3277,22 +3277,24 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
 			// Looks at the interval: the glances find nothing to look for.
 			r := e.run("absent", time.Second, nil)
-			p := e.path("personal/x.md")
+			rel := "x.md"
 			if !removal {
-				p = e.path("personal/new.md")
+				rel = "new.md"
 			}
+			p := e.path("personal/" + rel)
+			var errs []error
 			do := func() {
 				if removal {
-					_ = os.Remove(p)
+					errs = append(errs, os.Remove(p))
 				} else {
-					_ = os.WriteFile(p, []byte("the first part"), 0o644)
+					errs = append(errs, os.WriteFile(p, []byte("the first part"), 0o644))
 				}
 			}
 			undo := func() {
 				if removal {
-					_ = os.WriteFile(p, []byte("x\n"), 0o644)
+					errs = append(errs, os.WriteFile(p, []byte("x\n"), 0o644))
 				} else {
-					_ = os.Remove(p)
+					errs = append(errs, os.Remove(p))
 				}
 			}
 			// The glances of the test see the directory as it is now:
@@ -3300,7 +3302,7 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			// soon or too late for either would.
 			r.count(func() int { r.blind = true; return 0 })
 			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
-			step, again := 0, 0
+			step, again, established := 0, 0, false
 			r.count(func() int {
 				r.onList = func() {
 					switch step {
@@ -3314,6 +3316,8 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				}
 				r.onLooked = func(int) {
 					if step == 1 {
+						// Run's goroutine, between the look and its glance.
+						_, established = r.syncer.ages[e.personal.ID][rel]
 						step = 2
 						undo()
 					}
@@ -3321,18 +3325,31 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				return 0
 			})
 			waitFor(t, "the change made again", func() bool { return r.count(func() int { return step }) == 3 })
-			time.Sleep(time.Duration(testTiming.deferMost+1) * testTiming.quiet)
-			if at := r.count(func() int {
-				if len(r.publishedAt) == 0 {
-					return 0
+			waitFor(t, "the look that found it made again", func() bool { return r.looked() >= again })
+			r.count(func() int {
+				if !established {
+					t.Errorf("the first look did not find %s changed", rel)
 				}
-				return r.publishedAt[0]
-			}); at != 0 && at <= again {
-				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
+				if err := errors.Join(errs...); err != nil || len(errs) != 3 {
+					t.Errorf("the changes: %v", errs)
+				}
+				if err := r.errs[again-1]; err != nil {
+					t.Errorf("look %d: %v", again, err)
+				}
+				if len(r.publishedAt) > 0 && r.publishedAt[0] <= again {
+					t.Errorf("published by look %d, the one that found it made again (%d) or before", r.publishedAt[0], again)
+				}
+				return 0
+			})
+			if t.Failed() {
+				t.FailNow()
 			}
 			// Glances that see the directory: it goes once it is ripe.
 			r.count(func() int { r.blind, r.frozen = false, nil; return 0 })
 			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if at := r.count(func() int { return r.publishedAt[0] }); at <= again {
+				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
+			}
 			got := r.sentFiles(t, 0)
 			if _, there := got["x.md"]; removal == there || (!removal && got["new.md"] != "the first part") {
 				t.Fatalf("published %v", got)
