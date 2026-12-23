@@ -518,6 +518,32 @@
      }
     },
     {
+      "id": "P1-003J",
+      "title": "설정 동기화의 데이터 보호: Worker가 놓는 순간의 저장(BL-069), 게시하는 사이의 되돌림(BL-070), 쓰다 쉰 내용의 게시(ADR-034 한계 2)",
+      "status": "IN_PROGRESS",
+      "agent": "Claude Code (구현 agent, orchestrator가 배정)",
+      "branch": "agent/P1-003J-1",
+      "evidence": "context/evidence/P1-003J/",
+      "depends_on": ["P1-003E"],
+      "policies": ["POL-008"],
+      "requirements": ["REQ-008"],
+      "acceptance_tests": ["AT-008"],
+      "acceptance": "소유자 지시 19 §4의 '파일 변경 유실 방지', '부분 저장 파일의 잘못된 게시 방지', '사용자 로컬 변경사항 보존'을 거스르는 기록된 한계 셋을 닫는다(P1 gate 독립 리뷰의 high). A(BL-069, ADR-016 한계 19·ADR-015 한계 8): Worker가 파일을 놓는 단계가 그 사이의 저장을 없애지 않는다. B(BL-070, ADR-034 한계 14): 게시하는 사이에 앞의 내용으로 되돌린 파일이 덮어써지지 않는다(답을 잃은 경우와 재시작 포함). C(ADR-034 한계 2): 2초 넘게 쉬는 제자리 쓰기의 중간 내용이 게시되지 않는다. 각각 고치기 전의 code에서 실패하는 test가 먼저 있고, 기존 보호(fencing, replay, CAS 충돌 처리, 원자 적용, undo, 비밀 제외, tombstone, 보고 규칙)와 test는 그대로다. 새 의존성·계약 변경·migration 없음",
+      "expected_files": ["internal/worker/configsync/", "docs/adr/ADR-037.md", "docs/adr/ADR-015.md", "docs/adr/ADR-016.md", "docs/adr/ADR-034.md", "context/"],
+      "estimated_cost": "0",
+      "note": "소유자 지시 19 §4(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md)와, 그 목록에 걸리는 한계 셋을 high로 본 P1 gate 보고서의 독립 리뷰가 근거다. 소유자가 범위 밖으로 둔 둘(N26, N27: 지시 21)과는 다르다. backlog BL-069(A), BL-070(B): context/BACKLOG.yaml은 아직 main에 없어 고치지 않았다. C는 측정된 지연을 바꾸므로 소유자의 결정을 기다린다(ADR-037 \"C: 고를 것\", 권고 C1)",
+      "delivery": {
+        "implemented": "PARTIAL A(commit 832e1d4)와 B(commit 25f5b62)는 구현했다. C는 구현하지 않았다: 소유자가 ADR-037의 C1–C4 가운데 고르기를 기다린다",
+        "tested": "PARTIAL A·B: 고치기 전의 code에서 실패하는 test(A 14경우, B 6경우)를 먼저 썼고 고친 뒤 통과. make check, -race 전체, 새 test -race -count=20. 실제 두 Mac의 측정은 하지 않았다(orchestrator가 리뷰 뒤 마련한다). 명령과 결과는 context/evidence/P1-003J/README.md",
+        "pr": "NO",
+        "ci": "NO",
+        "review": "NO",
+        "approval": "PENDING A·B는 기존 아키텍처·의존성 안의 구현이라 명시 승인 대상이 아니라고 본다(구현 agent의 판단, 리뷰가 확인한다). C는 소유자의 결정이 필요하다",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
       "id": "OPS-001",
       "title": "개발 운영 지침: 자율 진행, 독립 리뷰, 조건부 merge",
       "status": "DONE",
