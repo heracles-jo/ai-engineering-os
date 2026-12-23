@@ -210,3 +210,64 @@ func TestTheFirstFailureOfALookIsTheReport(t *testing.T) {
 		})
 	}
 }
+
+// Files of the revision followed that are written where none is (placed
+// in the owner's scope, written again in the shared one): one that
+// somebody puts there meanwhile is theirs, left as it is, and the others
+// are written in the same look; that is no failure. Any other error,
+// typed or not, is a failure to write: apply.failed, remembered.
+func TestAFileWrittenMeanwhileWhereOneIsPutIsLeft(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"personal", "shared"} {
+		for _, how := range []string{"somebody put a file there", "another error with a rule"} {
+			t.Run(kind+", "+how, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				sc := e.shared
+				if kind == "personal" {
+					sc = e.personal
+				}
+				e.plane.publish(sc, map[string]string{"a.md": "a0\n", "b.md": "b0\n", "x.md": "x0\n"})
+				e.looks(2)
+				e.syncer.retryAfter = DefaultInterval * 4 / 5
+				e.remove(kind + "/a.md")
+				e.remove(kind + "/b.md")
+				if kind == "personal" {
+					// Never put here (ledger.Unplaced): placed.
+					l := e.ledger(e.personal)
+					l.Unplaced = map[string]bool{"a.md": true, "b.md": true}
+					if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				e.syncer.fault = func(step, path string) error {
+					if step == "commit" && path == "a.md" {
+						if how == "another error with a rule" {
+							return refuse("path.reserved")
+						}
+						return os.WriteFile(e.path(kind+"/a.md"), []byte("theirs\n"), 0o644)
+					}
+					return nil
+				}
+				reports := len(e.plane.reports)
+				_ = e.once()
+				_, stalled := e.syncer.stalled[sc.ID]
+				got := e.last(sc)
+				if how == "another error with a rule" {
+					if len(e.plane.reports) == reports || !got.Failed || got.Reason != "apply.failed" || !stalled {
+						t.Fatalf("the report %+v, remembered %v", got, stalled)
+					}
+					return
+				}
+				if got.Failed || stalled {
+					t.Fatalf("the report %+v, remembered %v", got, stalled)
+				}
+				for p, want := range map[string]string{"a.md": "theirs\n", "b.md": "b0\n"} {
+					if raw, err := os.ReadFile(e.path(kind + "/" + p)); err != nil || string(raw) != want {
+						t.Fatalf("%s: %q, %v", p, raw, err)
+					}
+				}
+			})
+		}
+	}
+}

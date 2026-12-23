@@ -1686,11 +1686,26 @@ func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []ch
 		_ = t.root.RemoveAll(tmpDir)
 		return err
 	}
-	_, err = t.commit(changes)
-	_ = t.root.RemoveAll(tmpDir)
-	if err != nil && ruleOf(err) == "" {
-		return err
+	defer func() { _ = t.root.RemoveAll(tmpDir) }()
+	written := 0
+	for i := range changes {
+		_, err := t.commitOne(i, &changes[i])
+		switch {
+		case err == nil:
+			written++
+		case ruleOf(err) == "apply.changed_meanwhile":
+			// Somebody put a file there meanwhile: it is theirs and is
+			// left as it is (the next survey finds it, as any change
+			// made here). The other files are written all the same.
+		default:
+			if written > 0 {
+				s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
+			}
+			return err
+		}
 	}
-	s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", len(changes))
+	if written > 0 {
+		s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
+	}
 	return nil
 }
