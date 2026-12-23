@@ -880,11 +880,13 @@ func TestAFailureIsForgottenWhenItIsOverAndByANewSyncer(t *testing.T) {
 	if err := e.once(); err == nil {
 		t.Fatal("a look whose report failed returned no error")
 	}
-	// Over: the report is the one that arrived last, and nothing is sent.
-	// With the network still down, a look that sent one would fail.
+	// Over. The report of the failure may have arrived though its answer
+	// did not: the report of the look that finds it over is sent, though
+	// it is the one that arrived before (with the network still down, the
+	// look fails).
 	e.personal.Head = &second
-	if err := e.once(); err != nil {
-		t.Fatalf("the look that found the failure over: %v; this case is the one that sends nothing", err)
+	if err := e.once(); err == nil {
+		t.Fatal("the look that found the failure over sent nothing")
 	}
 	// Back.
 	e.personal.Head = &first

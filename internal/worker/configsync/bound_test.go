@@ -227,7 +227,9 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		if l := e.ledger(e.personal); len(l.Unplaced) != 2 {
 			t.Fatalf("not placed: %+v", l.Unplaced)
 		}
-		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID, Drift: 2})
+		// The writing failed like an application: reported as such.
+		head := e.personal.Head.ID
+		e.wantReport(e.personal, Report{AppliedRevisionID: head, Failed: true, FailedRevisionID: head, Reason: "apply.failed", Drift: 2})
 		e.syncer.fault = nil
 		e.looks(2)
 		e.nothingPublished()

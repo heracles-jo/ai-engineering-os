@@ -1054,6 +1054,163 @@ func (x *ConfigViolation) GetLine() uint32 {
 	return 0
 }
 
+// ConfigSeenHead is the newest revision of one scope as the Worker last
+// saw it in ListConfig.
+type ConfigSeenHead struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	ScopeId string                 `protobuf:"bytes,1,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
+	// Empty when the Worker saw the scope without a revision.
+	RevisionId    string `protobuf:"bytes,2,opt,name=revision_id,json=revisionId,proto3" json:"revision_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigSeenHead) Reset() {
+	*x = ConfigSeenHead{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigSeenHead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigSeenHead) ProtoMessage() {}
+
+func (x *ConfigSeenHead) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigSeenHead.ProtoReflect.Descriptor instead.
+func (*ConfigSeenHead) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ConfigSeenHead) GetScopeId() string {
+	if x != nil {
+		return x.ScopeId
+	}
+	return ""
+}
+
+func (x *ConfigSeenHead) GetRevisionId() string {
+	if x != nil {
+		return x.RevisionId
+	}
+	return ""
+}
+
+type AwaitConfigRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Scope *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// One entry per scope the Worker follows. A scope the Worker follows
+	// and does not name counts as changed, and so does a named scope the
+	// Worker does not follow: the answer comes at once and ListConfig says
+	// what is true.
+	Seen          []*ConfigSeenHead `protobuf:"bytes,2,rep,name=seen,proto3" json:"seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AwaitConfigRequest) Reset() {
+	*x = AwaitConfigRequest{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AwaitConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AwaitConfigRequest) ProtoMessage() {}
+
+func (x *AwaitConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AwaitConfigRequest.ProtoReflect.Descriptor instead.
+func (*AwaitConfigRequest) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AwaitConfigRequest) GetScope() *Scope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *AwaitConfigRequest) GetSeen() []*ConfigSeenHead {
+	if x != nil {
+		return x.Seen
+	}
+	return nil
+}
+
+type AwaitConfigResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when a head is not what the Worker said it saw. False when the
+	// wait ended without that: the Worker asks again.
+	Changed       bool `protobuf:"varint,1,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AwaitConfigResponse) Reset() {
+	*x = AwaitConfigResponse{}
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AwaitConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AwaitConfigResponse) ProtoMessage() {}
+
+func (x *AwaitConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AwaitConfigResponse.ProtoReflect.Descriptor instead.
+func (*AwaitConfigResponse) Descriptor() ([]byte, []int) {
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AwaitConfigResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
 type ListConfigRevisionsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Scope   *Scope                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
@@ -1069,7 +1226,7 @@ type ListConfigRevisionsRequest struct {
 
 func (x *ListConfigRevisionsRequest) Reset() {
 	*x = ListConfigRevisionsRequest{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[16]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1238,7 @@ func (x *ListConfigRevisionsRequest) String() string {
 func (*ListConfigRevisionsRequest) ProtoMessage() {}
 
 func (x *ListConfigRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[16]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1251,7 @@ func (x *ListConfigRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConfigRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConfigRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{16}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListConfigRevisionsRequest) GetScope() *Scope {
@@ -1136,7 +1293,7 @@ type ListConfigRevisionsResponse struct {
 
 func (x *ListConfigRevisionsResponse) Reset() {
 	*x = ListConfigRevisionsResponse{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[17]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1305,7 @@ func (x *ListConfigRevisionsResponse) String() string {
 func (*ListConfigRevisionsResponse) ProtoMessage() {}
 
 func (x *ListConfigRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[17]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1318,7 @@ func (x *ListConfigRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConfigRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConfigRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{17}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListConfigRevisionsResponse) GetEntries() []*ConfigHistoryEntry {
@@ -1193,7 +1350,7 @@ type ConfigHistoryEntry struct {
 
 func (x *ConfigHistoryEntry) Reset() {
 	*x = ConfigHistoryEntry{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[18]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1362,7 @@ func (x *ConfigHistoryEntry) String() string {
 func (*ConfigHistoryEntry) ProtoMessage() {}
 
 func (x *ConfigHistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[18]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,7 +1375,7 @@ func (x *ConfigHistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigHistoryEntry.ProtoReflect.Descriptor instead.
 func (*ConfigHistoryEntry) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{18}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ConfigHistoryEntry) GetRevision() *ConfigRevision {
@@ -1257,7 +1414,7 @@ type RollbackConfigRequest struct {
 
 func (x *RollbackConfigRequest) Reset() {
 	*x = RollbackConfigRequest{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[19]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1426,7 @@ func (x *RollbackConfigRequest) String() string {
 func (*RollbackConfigRequest) ProtoMessage() {}
 
 func (x *RollbackConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[19]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1439,7 @@ func (x *RollbackConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackConfigRequest.ProtoReflect.Descriptor instead.
 func (*RollbackConfigRequest) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{19}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RollbackConfigRequest) GetScope() *Scope {
@@ -1329,7 +1486,7 @@ type RollbackConfigResponse struct {
 
 func (x *RollbackConfigResponse) Reset() {
 	*x = RollbackConfigResponse{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[20]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1498,7 @@ func (x *RollbackConfigResponse) String() string {
 func (*RollbackConfigResponse) ProtoMessage() {}
 
 func (x *RollbackConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[20]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1511,7 @@ func (x *RollbackConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackConfigResponse.ProtoReflect.Descriptor instead.
 func (*RollbackConfigResponse) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{20}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RollbackConfigResponse) GetOutcome() isRollbackConfigResponse_Outcome {
@@ -1442,7 +1599,7 @@ type ConfigNothingToRestore struct {
 
 func (x *ConfigNothingToRestore) Reset() {
 	*x = ConfigNothingToRestore{}
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[21]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1454,7 +1611,7 @@ func (x *ConfigNothingToRestore) String() string {
 func (*ConfigNothingToRestore) ProtoMessage() {}
 
 func (x *ConfigNothingToRestore) ProtoReflect() protoreflect.Message {
-	mi := &file_engineering_worker_v1_config_proto_msgTypes[21]
+	mi := &file_engineering_worker_v1_config_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1467,7 +1624,7 @@ func (x *ConfigNothingToRestore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigNothingToRestore.ProtoReflect.Descriptor instead.
 func (*ConfigNothingToRestore) Descriptor() ([]byte, []int) {
-	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{21}
+	return file_engineering_worker_v1_config_proto_rawDescGZIP(), []int{24}
 }
 
 var File_engineering_worker_v1_config_proto protoreflect.FileDescriptor
@@ -1549,7 +1706,16 @@ const file_engineering_worker_v1_config_proto_rawDesc = "" +
 	"\x0fConfigViolation\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
-	"\x04line\x18\x03 \x01(\rR\x04line\"\x9c\x01\n" +
+	"\x04line\x18\x03 \x01(\rR\x04line\"L\n" +
+	"\x0eConfigSeenHead\x12\x19\n" +
+	"\bscope_id\x18\x01 \x01(\tR\ascopeId\x12\x1f\n" +
+	"\vrevision_id\x18\x02 \x01(\tR\n" +
+	"revisionId\"\x83\x01\n" +
+	"\x12AwaitConfigRequest\x122\n" +
+	"\x05scope\x18\x01 \x01(\v2\x1c.engineering.worker.v1.ScopeR\x05scope\x129\n" +
+	"\x04seen\x18\x02 \x03(\v2%.engineering.worker.v1.ConfigSeenHeadR\x04seen\"/\n" +
+	"\x13AwaitConfigResponse\x12\x18\n" +
+	"\achanged\x18\x01 \x01(\bR\achanged\"\x9c\x01\n" +
 	"\x1aListConfigRevisionsRequest\x122\n" +
 	"\x05scope\x18\x01 \x01(\v2\x1c.engineering.worker.v1.ScopeR\x05scope\x12\x19\n" +
 	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12\x19\n" +
@@ -1574,7 +1740,7 @@ const file_engineering_worker_v1_config_proto_rawDesc = "" +
 	"\brejected\x18\x03 \x01(\v2&.engineering.worker.v1.ConfigRejectionH\x00R\brejected\x12]\n" +
 	"\x12nothing_to_restore\x18\x04 \x01(\v2-.engineering.worker.v1.ConfigNothingToRestoreH\x00R\x10nothingToRestoreB\t\n" +
 	"\aoutcome\"\x18\n" +
-	"\x16ConfigNothingToRestore2\x9d\x05\n" +
+	"\x16ConfigNothingToRestore2\x83\x06\n" +
 	"\fWorkerConfig\x12a\n" +
 	"\n" +
 	"ListConfig\x12(.engineering.worker.v1.ListConfigRequest\x1a).engineering.worker.v1.ListConfigResponse\x12f\n" +
@@ -1582,7 +1748,8 @@ const file_engineering_worker_v1_config_proto_rawDesc = "" +
 	"\fReportConfig\x12*.engineering.worker.v1.ReportConfigRequest\x1a+.engineering.worker.v1.ReportConfigResponse\x12l\n" +
 	"\rPublishConfig\x12+.engineering.worker.v1.PublishConfigRequest\x1a,.engineering.worker.v1.PublishConfigResponse(\x01\x12|\n" +
 	"\x13ListConfigRevisions\x121.engineering.worker.v1.ListConfigRevisionsRequest\x1a2.engineering.worker.v1.ListConfigRevisionsResponse\x12m\n" +
-	"\x0eRollbackConfig\x12,.engineering.worker.v1.RollbackConfigRequest\x1a-.engineering.worker.v1.RollbackConfigResponseBEZCgithub.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1b\x06proto3"
+	"\x0eRollbackConfig\x12,.engineering.worker.v1.RollbackConfigRequest\x1a-.engineering.worker.v1.RollbackConfigResponse\x12d\n" +
+	"\vAwaitConfig\x12).engineering.worker.v1.AwaitConfigRequest\x1a*.engineering.worker.v1.AwaitConfigResponseBEZCgithub.com/heracles-jo/ai-engineering-os/api/gen/worker/v1;workerv1b\x06proto3"
 
 var (
 	file_engineering_worker_v1_config_proto_rawDescOnce sync.Once
@@ -1596,7 +1763,7 @@ func file_engineering_worker_v1_config_proto_rawDescGZIP() []byte {
 	return file_engineering_worker_v1_config_proto_rawDescData
 }
 
-var file_engineering_worker_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_engineering_worker_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_engineering_worker_v1_config_proto_goTypes = []any{
 	(*ConfigRevision)(nil),              // 0: engineering.worker.v1.ConfigRevision
 	(*ConfigScope)(nil),                 // 1: engineering.worker.v1.ConfigScope
@@ -1614,53 +1781,60 @@ var file_engineering_worker_v1_config_proto_goTypes = []any{
 	(*ConfigParentMismatch)(nil),        // 13: engineering.worker.v1.ConfigParentMismatch
 	(*ConfigRejection)(nil),             // 14: engineering.worker.v1.ConfigRejection
 	(*ConfigViolation)(nil),             // 15: engineering.worker.v1.ConfigViolation
-	(*ListConfigRevisionsRequest)(nil),  // 16: engineering.worker.v1.ListConfigRevisionsRequest
-	(*ListConfigRevisionsResponse)(nil), // 17: engineering.worker.v1.ListConfigRevisionsResponse
-	(*ConfigHistoryEntry)(nil),          // 18: engineering.worker.v1.ConfigHistoryEntry
-	(*RollbackConfigRequest)(nil),       // 19: engineering.worker.v1.RollbackConfigRequest
-	(*RollbackConfigResponse)(nil),      // 20: engineering.worker.v1.RollbackConfigResponse
-	(*ConfigNothingToRestore)(nil),      // 21: engineering.worker.v1.ConfigNothingToRestore
-	(*Scope)(nil),                       // 22: engineering.worker.v1.Scope
+	(*ConfigSeenHead)(nil),              // 16: engineering.worker.v1.ConfigSeenHead
+	(*AwaitConfigRequest)(nil),          // 17: engineering.worker.v1.AwaitConfigRequest
+	(*AwaitConfigResponse)(nil),         // 18: engineering.worker.v1.AwaitConfigResponse
+	(*ListConfigRevisionsRequest)(nil),  // 19: engineering.worker.v1.ListConfigRevisionsRequest
+	(*ListConfigRevisionsResponse)(nil), // 20: engineering.worker.v1.ListConfigRevisionsResponse
+	(*ConfigHistoryEntry)(nil),          // 21: engineering.worker.v1.ConfigHistoryEntry
+	(*RollbackConfigRequest)(nil),       // 22: engineering.worker.v1.RollbackConfigRequest
+	(*RollbackConfigResponse)(nil),      // 23: engineering.worker.v1.RollbackConfigResponse
+	(*ConfigNothingToRestore)(nil),      // 24: engineering.worker.v1.ConfigNothingToRestore
+	(*Scope)(nil),                       // 25: engineering.worker.v1.Scope
 }
 var file_engineering_worker_v1_config_proto_depIdxs = []int32{
 	0,  // 0: engineering.worker.v1.ConfigScope.head:type_name -> engineering.worker.v1.ConfigRevision
-	22, // 1: engineering.worker.v1.ListConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	25, // 1: engineering.worker.v1.ListConfigRequest.scope:type_name -> engineering.worker.v1.Scope
 	1,  // 2: engineering.worker.v1.ListConfigResponse.scopes:type_name -> engineering.worker.v1.ConfigScope
 	2,  // 3: engineering.worker.v1.ListConfigResponse.signing_keys:type_name -> engineering.worker.v1.ConfigSigningKey
-	22, // 4: engineering.worker.v1.FetchConfigRequest.scope:type_name -> engineering.worker.v1.Scope
-	22, // 5: engineering.worker.v1.ReportConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	25, // 4: engineering.worker.v1.FetchConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	25, // 5: engineering.worker.v1.ReportConfigRequest.scope:type_name -> engineering.worker.v1.Scope
 	8,  // 6: engineering.worker.v1.ReportConfigRequest.conflicts:type_name -> engineering.worker.v1.ConfigConflict
 	11, // 7: engineering.worker.v1.PublishConfigRequest.start:type_name -> engineering.worker.v1.PublishConfigStart
-	22, // 8: engineering.worker.v1.PublishConfigStart.scope:type_name -> engineering.worker.v1.Scope
+	25, // 8: engineering.worker.v1.PublishConfigStart.scope:type_name -> engineering.worker.v1.Scope
 	0,  // 9: engineering.worker.v1.PublishConfigResponse.revision:type_name -> engineering.worker.v1.ConfigRevision
 	13, // 10: engineering.worker.v1.PublishConfigResponse.parent_mismatch:type_name -> engineering.worker.v1.ConfigParentMismatch
 	14, // 11: engineering.worker.v1.PublishConfigResponse.rejected:type_name -> engineering.worker.v1.ConfigRejection
 	15, // 12: engineering.worker.v1.ConfigRejection.violations:type_name -> engineering.worker.v1.ConfigViolation
-	22, // 13: engineering.worker.v1.ListConfigRevisionsRequest.scope:type_name -> engineering.worker.v1.Scope
-	18, // 14: engineering.worker.v1.ListConfigRevisionsResponse.entries:type_name -> engineering.worker.v1.ConfigHistoryEntry
-	0,  // 15: engineering.worker.v1.ConfigHistoryEntry.revision:type_name -> engineering.worker.v1.ConfigRevision
-	22, // 16: engineering.worker.v1.RollbackConfigRequest.scope:type_name -> engineering.worker.v1.Scope
-	0,  // 17: engineering.worker.v1.RollbackConfigResponse.revision:type_name -> engineering.worker.v1.ConfigRevision
-	13, // 18: engineering.worker.v1.RollbackConfigResponse.parent_mismatch:type_name -> engineering.worker.v1.ConfigParentMismatch
-	14, // 19: engineering.worker.v1.RollbackConfigResponse.rejected:type_name -> engineering.worker.v1.ConfigRejection
-	21, // 20: engineering.worker.v1.RollbackConfigResponse.nothing_to_restore:type_name -> engineering.worker.v1.ConfigNothingToRestore
-	3,  // 21: engineering.worker.v1.WorkerConfig.ListConfig:input_type -> engineering.worker.v1.ListConfigRequest
-	5,  // 22: engineering.worker.v1.WorkerConfig.FetchConfig:input_type -> engineering.worker.v1.FetchConfigRequest
-	7,  // 23: engineering.worker.v1.WorkerConfig.ReportConfig:input_type -> engineering.worker.v1.ReportConfigRequest
-	10, // 24: engineering.worker.v1.WorkerConfig.PublishConfig:input_type -> engineering.worker.v1.PublishConfigRequest
-	16, // 25: engineering.worker.v1.WorkerConfig.ListConfigRevisions:input_type -> engineering.worker.v1.ListConfigRevisionsRequest
-	19, // 26: engineering.worker.v1.WorkerConfig.RollbackConfig:input_type -> engineering.worker.v1.RollbackConfigRequest
-	4,  // 27: engineering.worker.v1.WorkerConfig.ListConfig:output_type -> engineering.worker.v1.ListConfigResponse
-	6,  // 28: engineering.worker.v1.WorkerConfig.FetchConfig:output_type -> engineering.worker.v1.FetchConfigResponse
-	9,  // 29: engineering.worker.v1.WorkerConfig.ReportConfig:output_type -> engineering.worker.v1.ReportConfigResponse
-	12, // 30: engineering.worker.v1.WorkerConfig.PublishConfig:output_type -> engineering.worker.v1.PublishConfigResponse
-	17, // 31: engineering.worker.v1.WorkerConfig.ListConfigRevisions:output_type -> engineering.worker.v1.ListConfigRevisionsResponse
-	20, // 32: engineering.worker.v1.WorkerConfig.RollbackConfig:output_type -> engineering.worker.v1.RollbackConfigResponse
-	27, // [27:33] is the sub-list for method output_type
-	21, // [21:27] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	25, // 13: engineering.worker.v1.AwaitConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	16, // 14: engineering.worker.v1.AwaitConfigRequest.seen:type_name -> engineering.worker.v1.ConfigSeenHead
+	25, // 15: engineering.worker.v1.ListConfigRevisionsRequest.scope:type_name -> engineering.worker.v1.Scope
+	21, // 16: engineering.worker.v1.ListConfigRevisionsResponse.entries:type_name -> engineering.worker.v1.ConfigHistoryEntry
+	0,  // 17: engineering.worker.v1.ConfigHistoryEntry.revision:type_name -> engineering.worker.v1.ConfigRevision
+	25, // 18: engineering.worker.v1.RollbackConfigRequest.scope:type_name -> engineering.worker.v1.Scope
+	0,  // 19: engineering.worker.v1.RollbackConfigResponse.revision:type_name -> engineering.worker.v1.ConfigRevision
+	13, // 20: engineering.worker.v1.RollbackConfigResponse.parent_mismatch:type_name -> engineering.worker.v1.ConfigParentMismatch
+	14, // 21: engineering.worker.v1.RollbackConfigResponse.rejected:type_name -> engineering.worker.v1.ConfigRejection
+	24, // 22: engineering.worker.v1.RollbackConfigResponse.nothing_to_restore:type_name -> engineering.worker.v1.ConfigNothingToRestore
+	3,  // 23: engineering.worker.v1.WorkerConfig.ListConfig:input_type -> engineering.worker.v1.ListConfigRequest
+	5,  // 24: engineering.worker.v1.WorkerConfig.FetchConfig:input_type -> engineering.worker.v1.FetchConfigRequest
+	7,  // 25: engineering.worker.v1.WorkerConfig.ReportConfig:input_type -> engineering.worker.v1.ReportConfigRequest
+	10, // 26: engineering.worker.v1.WorkerConfig.PublishConfig:input_type -> engineering.worker.v1.PublishConfigRequest
+	19, // 27: engineering.worker.v1.WorkerConfig.ListConfigRevisions:input_type -> engineering.worker.v1.ListConfigRevisionsRequest
+	22, // 28: engineering.worker.v1.WorkerConfig.RollbackConfig:input_type -> engineering.worker.v1.RollbackConfigRequest
+	17, // 29: engineering.worker.v1.WorkerConfig.AwaitConfig:input_type -> engineering.worker.v1.AwaitConfigRequest
+	4,  // 30: engineering.worker.v1.WorkerConfig.ListConfig:output_type -> engineering.worker.v1.ListConfigResponse
+	6,  // 31: engineering.worker.v1.WorkerConfig.FetchConfig:output_type -> engineering.worker.v1.FetchConfigResponse
+	9,  // 32: engineering.worker.v1.WorkerConfig.ReportConfig:output_type -> engineering.worker.v1.ReportConfigResponse
+	12, // 33: engineering.worker.v1.WorkerConfig.PublishConfig:output_type -> engineering.worker.v1.PublishConfigResponse
+	20, // 34: engineering.worker.v1.WorkerConfig.ListConfigRevisions:output_type -> engineering.worker.v1.ListConfigRevisionsResponse
+	23, // 35: engineering.worker.v1.WorkerConfig.RollbackConfig:output_type -> engineering.worker.v1.RollbackConfigResponse
+	18, // 36: engineering.worker.v1.WorkerConfig.AwaitConfig:output_type -> engineering.worker.v1.AwaitConfigResponse
+	30, // [30:37] is the sub-list for method output_type
+	23, // [23:30] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_engineering_worker_v1_config_proto_init() }
@@ -1674,7 +1848,7 @@ func file_engineering_worker_v1_config_proto_init() {
 		(*PublishConfigResponse_ParentMismatch)(nil),
 		(*PublishConfigResponse_Rejected)(nil),
 	}
-	file_engineering_worker_v1_config_proto_msgTypes[20].OneofWrappers = []any{
+	file_engineering_worker_v1_config_proto_msgTypes[23].OneofWrappers = []any{
 		(*RollbackConfigResponse_Revision)(nil),
 		(*RollbackConfigResponse_ParentMismatch)(nil),
 		(*RollbackConfigResponse_Rejected)(nil),
@@ -1686,7 +1860,7 @@ func file_engineering_worker_v1_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_engineering_worker_v1_config_proto_rawDesc), len(file_engineering_worker_v1_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

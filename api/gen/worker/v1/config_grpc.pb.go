@@ -25,6 +25,7 @@ const (
 	WorkerConfig_PublishConfig_FullMethodName       = "/engineering.worker.v1.WorkerConfig/PublishConfig"
 	WorkerConfig_ListConfigRevisions_FullMethodName = "/engineering.worker.v1.WorkerConfig/ListConfigRevisions"
 	WorkerConfig_RollbackConfig_FullMethodName      = "/engineering.worker.v1.WorkerConfig/RollbackConfig"
+	WorkerConfig_AwaitConfig_FullMethodName         = "/engineering.worker.v1.WorkerConfig/AwaitConfig"
 )
 
 // WorkerConfigClient is the client API for WorkerConfig service.
@@ -63,6 +64,15 @@ type WorkerConfigClient interface {
 	// it by the rules every upload is checked by. Nothing of the history is
 	// changed or removed.
 	RollbackConfig(ctx context.Context, in *RollbackConfigRequest, opts ...grpc.CallOption) (*RollbackConfigResponse, error)
+	// AwaitConfig returns as soon as the newest revision of a scope the
+	// Worker follows is not the one the Worker says it has seen, or when the
+	// wait the server allows is over, whichever comes first (ADR-034). It
+	// says only that: what changed is asked with ListConfig and checked as
+	// before. It is a hint and never a reason to trust anything: a Worker
+	// that never calls it, or a server that does not serve it
+	// (Unimplemented), leaves the Worker asking ListConfig at its interval.
+	// One call per certificate waits at a time.
+	AwaitConfig(ctx context.Context, in *AwaitConfigRequest, opts ...grpc.CallOption) (*AwaitConfigResponse, error)
 }
 
 type workerConfigClient struct {
@@ -145,6 +155,16 @@ func (c *workerConfigClient) RollbackConfig(ctx context.Context, in *RollbackCon
 	return out, nil
 }
 
+func (c *workerConfigClient) AwaitConfig(ctx context.Context, in *AwaitConfigRequest, opts ...grpc.CallOption) (*AwaitConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AwaitConfigResponse)
+	err := c.cc.Invoke(ctx, WorkerConfig_AwaitConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkerConfigServer is the server API for WorkerConfig service.
 // All implementations must embed UnimplementedWorkerConfigServer
 // for forward compatibility.
@@ -181,6 +201,15 @@ type WorkerConfigServer interface {
 	// it by the rules every upload is checked by. Nothing of the history is
 	// changed or removed.
 	RollbackConfig(context.Context, *RollbackConfigRequest) (*RollbackConfigResponse, error)
+	// AwaitConfig returns as soon as the newest revision of a scope the
+	// Worker follows is not the one the Worker says it has seen, or when the
+	// wait the server allows is over, whichever comes first (ADR-034). It
+	// says only that: what changed is asked with ListConfig and checked as
+	// before. It is a hint and never a reason to trust anything: a Worker
+	// that never calls it, or a server that does not serve it
+	// (Unimplemented), leaves the Worker asking ListConfig at its interval.
+	// One call per certificate waits at a time.
+	AwaitConfig(context.Context, *AwaitConfigRequest) (*AwaitConfigResponse, error)
 	mustEmbedUnimplementedWorkerConfigServer()
 }
 
@@ -208,6 +237,9 @@ func (UnimplementedWorkerConfigServer) ListConfigRevisions(context.Context, *Lis
 }
 func (UnimplementedWorkerConfigServer) RollbackConfig(context.Context, *RollbackConfigRequest) (*RollbackConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RollbackConfig not implemented")
+}
+func (UnimplementedWorkerConfigServer) AwaitConfig(context.Context, *AwaitConfigRequest) (*AwaitConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AwaitConfig not implemented")
 }
 func (UnimplementedWorkerConfigServer) mustEmbedUnimplementedWorkerConfigServer() {}
 func (UnimplementedWorkerConfigServer) testEmbeddedByValue()                      {}
@@ -320,6 +352,24 @@ func _WorkerConfig_RollbackConfig_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerConfig_AwaitConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AwaitConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerConfigServer).AwaitConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerConfig_AwaitConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerConfigServer).AwaitConfig(ctx, req.(*AwaitConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkerConfig_ServiceDesc is the grpc.ServiceDesc for WorkerConfig service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -342,6 +392,10 @@ var WorkerConfig_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RollbackConfig",
 			Handler:    _WorkerConfig_RollbackConfig_Handler,
+		},
+		{
+			MethodName: "AwaitConfig",
+			Handler:    _WorkerConfig_AwaitConfig_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

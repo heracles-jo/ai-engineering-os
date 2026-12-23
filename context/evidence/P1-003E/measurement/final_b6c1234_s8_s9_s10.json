@@ -1,0 +1,590 @@
+{
+ "what": "Scenarios 8, 9 and 10 of the final two-Mac run (b6c1234), copied from the measurement tool's per-trial records (trials.jsonl) with the fields that say what was compared. matched = the SHA-256 of the file at the target path on the other PC equals that of the content saved on the source PC. trees_equal_after = the path-to-SHA-256 listing of the whole personal sync directory is the same on both PCs (tree_diff lists the paths that differ). converged = both Workers report the head revision as applied, with no conflict and nothing pending. final_trees = the same listing comparison for both scopes at the end of the run.",
+ "trials": [
+  {
+   "scenario": "s8_conflict",
+   "i": 0,
+   "path": "bench/conflict/c0-bc96e2.txt",
+   "save_gap_s": 0.005488395690917969,
+   "conflict_side": [
+    "B"
+   ],
+   "conflict_reported_after_s": 10.63668942451477,
+   "both_contents_in_history": true,
+   "sha": {
+    "A_content": "0369140e7a94",
+    "B_content": "c18d330b588c",
+    "base": "d153ee2f74d3"
+   },
+   "observations": [
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 554,
+      "B": 554
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 554,
+     "t": 1798038694.838891
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 554,
+      "B": 554
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 555,
+     "t": 1798038703.30241
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 555,
+      "B": 555
+     },
+     "conflicts": {
+      "A": [],
+      "B": [
+       "bench/conflict/c0-bc96e2.txt"
+      ]
+     },
+     "head": 555,
+     "t": 1798038705.408299
+    }
+   ],
+   "resolve": {
+    "matched": true,
+    "out": "bench/conflict/c0-bc96e2.txt: this PC's file stays and is published at the Worker's next look.\n",
+    "rc": 0,
+    "resolve_to_converged_s": 7.05690860748291,
+    "side": "B"
+   },
+   "after_resolve": {
+    "applied": {
+     "A": 556,
+     "B": 556
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 556,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038718.5570838
+   },
+   "trees_equal_after": true,
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:11:42.376536Z",
+     "file_sha": [
+      "0369140e7a94"
+     ],
+     "seq": 555
+    }
+   ]
+  },
+  {
+   "scenario": "s8_conflict",
+   "i": 1,
+   "path": "bench/conflict/c1-05a656.txt",
+   "save_gap_s": 0.0023491382598876953,
+   "conflict_side": [
+    "B"
+   ],
+   "conflict_reported_after_s": 10.566075086593628,
+   "both_contents_in_history": true,
+   "sha": {
+    "A_content": "0369140e7a94",
+    "B_content": "c18d330b588c",
+    "base": "d153ee2f74d3"
+   },
+   "observations": [
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 557,
+      "B": 557
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 557,
+     "t": 1798038727.034056
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 557,
+      "B": 557
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 558,
+     "t": 1798038735.4863071
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 558,
+      "B": 557
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 558,
+     "t": 1798038736.530657
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 558,
+      "B": 558
+     },
+     "conflicts": {
+      "A": [],
+      "B": [
+       "bench/conflict/c1-05a656.txt"
+      ]
+     },
+     "head": 558,
+     "t": 1798038737.563775
+    }
+   ],
+   "resolve": {
+    "matched": true,
+    "out": "bench/conflict/c1-05a656.txt: this PC's file stays and is published at the Worker's next look.\n",
+    "rc": 0,
+    "resolve_to_converged_s": 14.129940748214722,
+    "side": "B"
+   },
+   "after_resolve": {
+    "applied": {
+     "A": 559,
+     "B": 559
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 559,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038757.8705869
+   },
+   "trees_equal_after": true,
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:12:14.709809Z",
+     "file_sha": [
+      "0369140e7a94"
+     ],
+     "seq": 558
+    }
+   ]
+  },
+  {
+   "scenario": "s8_conflict",
+   "i": 2,
+   "path": "bench/conflict/c2-bd1ff2.txt",
+   "save_gap_s": 0.004592180252075195,
+   "conflict_side": [
+    "B"
+   ],
+   "conflict_reported_after_s": 10.51766586303711,
+   "both_contents_in_history": true,
+   "sha": {
+    "A_content": "0369140e7a94",
+    "B_content": "c18d330b588c",
+    "base": "d153ee2f74d3"
+   },
+   "observations": [
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 560,
+      "B": 560
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 560,
+     "t": 1798038766.12927
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 560,
+      "B": 560
+     },
+     "conflicts": {
+      "A": [],
+      "B": []
+     },
+     "head": 561,
+     "t": 1798038774.5073211
+    },
+    {
+     "A": "0369140e7a94",
+     "B": "c18d330b588c",
+     "applied": {
+      "A": 561,
+      "B": 561
+     },
+     "conflicts": {
+      "A": [],
+      "B": [
+       "bench/conflict/c2-bd1ff2.txt"
+      ]
+     },
+     "head": 561,
+     "t": 1798038776.604574
+    }
+   ],
+   "resolve": {
+    "matched": true,
+    "out": "bench/conflict/c2-bd1ff2.txt: this PC's file stays and is published at the Worker's next look.\n",
+    "rc": 0,
+    "resolve_to_converged_s": 14.46718955039978,
+    "side": "B"
+   },
+   "after_resolve": {
+    "applied": {
+     "A": 562,
+     "B": 562
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 562,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038797.2504032
+   },
+   "trees_equal_after": true,
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:12:53.991803Z",
+     "file_sha": [
+      "0369140e7a94"
+     ],
+     "seq": 561
+    }
+   ]
+  },
+  {
+   "scenario": "s9_offline",
+   "i": 0,
+   "A_published_while_B_offline": true,
+   "B_connected_before_reopen": false,
+   "A>B_matched": true,
+   "B>A_matched": true,
+   "A>B_reopen_to_applied_s": 36.402443170547485,
+   "B>A_reopen_to_applied_s": 42.16789674758911,
+   "converged": {
+    "applied": {
+     "A": 564,
+     "B": 564
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 564,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038868.748996
+   },
+   "trees_equal_after": true,
+   "tree_diff": [],
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:14:26.532269Z",
+     "seq": 564
+    },
+    {
+     "createdAt": "2026-12-23T15:13:25.204245Z",
+     "seq": 563
+    }
+   ],
+   "success": true
+  },
+  {
+   "scenario": "s9_offline",
+   "i": 1,
+   "A_published_while_B_offline": true,
+   "B_connected_before_reopen": false,
+   "A>B_matched": true,
+   "B>A_matched": true,
+   "A>B_reopen_to_applied_s": 2.637293815612793,
+   "B>A_reopen_to_applied_s": 8.786308765411377,
+   "converged": {
+    "applied": {
+     "A": 566,
+     "B": 566
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 566,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038906.594193
+   },
+   "trees_equal_after": true,
+   "tree_diff": [],
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:15:04.356663Z",
+     "seq": 566
+    },
+    {
+     "createdAt": "2026-12-23T15:14:36.572587Z",
+     "seq": 565
+    }
+   ],
+   "success": true
+  },
+  {
+   "scenario": "s9_offline",
+   "i": 2,
+   "A_published_while_B_offline": true,
+   "B_connected_before_reopen": false,
+   "A>B_matched": true,
+   "B>A_matched": true,
+   "A>B_reopen_to_applied_s": 4.024886846542358,
+   "B>A_reopen_to_applied_s": 10.154432773590088,
+   "converged": {
+    "applied": {
+     "A": 568,
+     "B": 568
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 568,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038945.839659
+   },
+   "trees_equal_after": true,
+   "tree_diff": [],
+   "revisions": [
+    {
+     "createdAt": "2026-12-23T15:15:43.652328Z",
+     "seq": 568
+    },
+    {
+     "createdAt": "2026-12-23T15:15:14.532772Z",
+     "seq": 567
+    }
+   ],
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "A>B",
+   "i": 0,
+   "published_while_B_stopped": true,
+   "matched": true,
+   "start_to_applied_s": 1.1494739055633545,
+   "converged": {
+    "applied": {
+     "A": 569,
+     "B": 569
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 569,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038956.565374
+   },
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "B>A",
+   "i": 0,
+   "matched": true,
+   "start_to_applied_s": 6.131586313247681,
+   "converged": {
+    "applied": {
+     "A": 570,
+     "B": 570
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 570,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038968.3355992
+   },
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "A>B",
+   "i": 1,
+   "published_while_B_stopped": true,
+   "matched": true,
+   "start_to_applied_s": 0.9207601547241211,
+   "converged": {
+    "applied": {
+     "A": 571,
+     "B": 571
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 571,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038977.6405299
+   },
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "B>A",
+   "i": 1,
+   "matched": true,
+   "start_to_applied_s": 5.981515169143677,
+   "converged": {
+    "applied": {
+     "A": 572,
+     "B": 572
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 572,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038989.260834
+   },
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "A>B",
+   "i": 2,
+   "published_while_B_stopped": true,
+   "matched": true,
+   "start_to_applied_s": 0.9366309642791748,
+   "converged": {
+    "applied": {
+     "A": 573,
+     "B": 573
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 573,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798038999.631447
+   },
+   "success": true
+  },
+  {
+   "scenario": "s10_restart",
+   "direction": "B>A",
+   "i": 2,
+   "matched": true,
+   "start_to_applied_s": 6.415847063064575,
+   "converged": {
+    "applied": {
+     "A": 574,
+     "B": 574
+    },
+    "conflicts": {
+     "A": 0,
+     "B": 0
+    },
+    "head": 574,
+    "ok": true,
+    "pending": {
+     "A": 0,
+     "B": 0
+    },
+    "t": 1798039011.666678
+   },
+   "success": true
+  }
+ ],
+ "final_trees": [
+  {
+   "diff": [],
+   "personal_files": 1281
+  },
+  {
+   "diff": [],
+   "shared_files": 50
+  }
+ ]
+}
