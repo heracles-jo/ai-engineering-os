@@ -728,6 +728,15 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The pins are sent before the gateway has looked for updates to send
+	// again, and it counts the time between heartbeats from after that
+	// look: a heartbeat sent as soon as the pins are here may be waiting
+	// when the count begins and be taken for a flood (ResourceExhausted,
+	// seen once in CI on a loaded runner). As with the stream above, a
+	// quiet spell first.
+	if got := s.updates(quiet); len(got) != 0 {
+		t.Fatalf("the stream on the other transport, before its renewal request: %v", got)
+	}
 	s.heartbeat(csrPEM(t, nextKey))
 	// What is to come is waited for up to a deadline, and the quiet spell
 	// after it shows that nothing more comes (the sixth review's B, on
