@@ -271,3 +271,171 @@ func TestAFileWrittenMeanwhileWhereOneIsPutIsLeft(t *testing.T) {
 		}
 	}
 }
+
+// While a failure to write is remembered, the scope is reported failed,
+// as the look that failed reported it, until that report arrives: a look
+// in the memory sends it when the report of the look that failed did not
+// arrive, and sends nothing when it did. For every failure the memory
+// holds, whatever way the look in the memory leaves the scope.
+func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
+	t.Parallel()
+	type kind struct {
+		name  string
+		scope func(e *env) *Scope
+		// setup makes the next look fail so.
+		setup func(t *testing.T, e *env)
+	}
+	unwritable := func(e *env, path string) {
+		e.syncer.fault = func(step, p string) error {
+			if p == path && (step == "stage" || step == "commit") {
+				return os.ErrPermission
+			}
+			return nil
+		}
+	}
+	shared := func(e *env) *Scope { return e.shared }
+	kinds := []kind{
+		{"an application undone", shared, func(t *testing.T, e *env) {
+			e.syncer.fault = func(step, path string) error {
+				if step == "readback" && path == "a.md" {
+					return os.ErrPermission
+				}
+				return nil
+			}
+		}},
+		{"apply.changed_meanwhile", shared, func(t *testing.T, e *env) {
+			n := 0
+			e.syncer.fault = func(step, path string) error {
+				if step == "commit" && path == "b.md" {
+					n++
+					return os.WriteFile(e.path("shared/d/e.md"), []byte(fmt.Sprintf("changed just now %d\n", n)), 0o644)
+				}
+				return nil
+			}
+		}},
+		{"apply.not_undone, the journal left", shared, func(t *testing.T, e *env) {
+			dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
+			l := e.ledger(e.shared)
+			l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
+			if err := l.save(dir); err != nil {
+				t.Fatal(err)
+			}
+			e.write("shared/a.md", "not of the first revision\n")
+			e.syncer.fault = func(step, path string) error {
+				if step == "record" {
+					return errors.New("the disk said no")
+				}
+				return nil
+			}
+		}},
+		{"files of the revision that cannot be placed", func(e *env) *Scope { return e.personal }, func(t *testing.T, e *env) {
+			e.remove("personal/a.md")
+			l := e.ledger(e.personal)
+			l.Unplaced = map[string]bool{"a.md": true}
+			if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				t.Fatal(err)
+			}
+			unwritable(e, "a.md")
+		}},
+		{"files of the shared revision that cannot be written again", shared, func(t *testing.T, e *env) {
+			e.remove("shared/c.md")
+			unwritable(e, "c.md")
+		}},
+	}
+	for _, k := range kinds {
+		for _, arrives := range []bool{false, true} {
+			name := k.name + ", the report lost"
+			if arrives {
+				name = k.name + ", the report arrived"
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				var e *env
+				if k.name == "files of the revision that cannot be placed" {
+					e = newEnv(t)
+					e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "x.md": "x0\n"})
+					e.looks(2)
+				} else if k.name == "files of the shared revision that cannot be written again" {
+					e = newEnv(t)
+					e.plane.publish(e.shared, map[string]string{"c.md": "c0\n", "x.md": "x0\n"})
+					e.looks(2)
+				} else {
+					e, _, _ = atFirst(t)
+				}
+				sc := k.scope(e)
+				c := e.clocked(2 * time.Second)
+				e.syncer.retryAfter = DefaultInterval * 4 / 5
+				k.setup(t, e)
+				reports := len(e.plane.reports)
+				if !arrives {
+					e.plane.reportErr = errors.New("the gateway cannot be reached")
+				}
+				began := c.at
+				_ = e.once()
+				if _, ok := e.syncer.stalled[sc.ID]; !ok {
+					t.Fatal("the failure is not remembered")
+				}
+				var first Report
+				if arrives {
+					first = e.last(sc)
+					if !first.Failed || len(e.plane.reports) == reports {
+						t.Fatalf("the report of the look that failed: %+v", first)
+					}
+				}
+				e.plane.reportErr = nil
+				sent := len(e.plane.reports)
+				c.pass(time.Second)
+				_ = e.once()
+				var again []Report
+				for _, r := range e.plane.reports[sent:] {
+					if r.ScopeID == sc.ID {
+						again = append(again, r)
+					}
+				}
+				// The retry fails again, the same way: what arrived is not
+				// sent again, and the failure is remembered again.
+				retry := func() {
+					t.Helper()
+					if k.name == "apply.changed_meanwhile" {
+						// d/e.md is a file changed here by then, kept: the
+						// retry applies the rest.
+						return
+					}
+					sent := len(e.plane.reports)
+					c.at = began.Add(e.syncer.retryAfter)
+					_ = e.once()
+					for _, r := range e.plane.reports[sent:] {
+						if r.ScopeID == sc.ID {
+							t.Fatalf("the retry sent %+v", r)
+						}
+					}
+					if st, ok := e.syncer.stalled[sc.ID]; !ok || !st.since.Equal(c.at) {
+						t.Fatalf("the retry's failure is not remembered: %+v", st)
+					}
+				}
+				if arrives {
+					if len(again) != 0 {
+						t.Fatalf("sent again: %+v (first %+v)", again, first)
+					}
+					retry()
+					return
+				}
+				if len(again) != 1 || !again[0].Failed || again[0].FailedRevisionID == "" {
+					t.Fatalf("the look in the memory sent %+v", again)
+				}
+				defer retry()
+				// As the look that failed would have.
+				want := map[string]string{
+					"an application undone":                                     "apply.failed",
+					"apply.changed_meanwhile":                                   "apply.changed_meanwhile",
+					"apply.not_undone, the journal left":                        "apply.not_undone",
+					"files of the revision that cannot be placed":               "apply.failed",
+					"files of the shared revision that cannot be written again": "apply.failed",
+				}[k.name]
+				if again[0].Reason != want {
+					t.Fatalf("the look in the memory sent %+v, want the reason %s", again[0], want)
+				}
+			})
+		}
+	}
+}
