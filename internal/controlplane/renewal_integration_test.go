@@ -112,9 +112,18 @@ func newRenewalPlane(t *testing.T, lifetime time.Duration) *renewalPlane {
 func (p *renewalPlane) serve(ln net.Listener, id *gateway.Identity, nextPin string) {
 	p.t.Helper()
 	logger := slog.New(slog.NewJSONHandler(p.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	// No least time between heartbeats here (a nanosecond: zero means the
+	// product's). The gateway counts it for the first heartbeat of a
+	// stream from when its work of opening the stream is done, which is
+	// after the last thing it sends (the pins), so a stream driven by hand
+	// has nothing to wait for before its first heartbeat: one sent within
+	// the least time of that moment is cut off as a flood
+	// (ResourceExhausted; TestUpdatesReplayOverTheStream failed so once in
+	// CI). The rule is not what these tests are about: it is tested in
+	// internal/gateway.
 	gw, err := gateway.New(gateway.Options{
 		EnableWSS: true, Config: p.config,
-		Registry: p.registry, Logger: logger, MinHeartbeatInterval: 10 * time.Millisecond,
+		Registry: p.registry, Logger: logger, MinHeartbeatInterval: time.Nanosecond,
 		GatewayPin: id.Pin(), NextGatewayPin: nextPin,
 	})
 	if err != nil {
@@ -727,15 +736,6 @@ func updatesReplay(t *testing.T, tr worker.Transport) {
 	nextKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
-	}
-	// The pins are sent before the gateway has looked for updates to send
-	// again, and it counts the time between heartbeats from after that
-	// look: a heartbeat sent as soon as the pins are here may be waiting
-	// when the count begins and be taken for a flood (ResourceExhausted,
-	// seen once in CI on a loaded runner). As with the stream above, a
-	// quiet spell first.
-	if got := s.updates(quiet); len(got) != 0 {
-		t.Fatalf("the stream on the other transport, before its renewal request: %v", got)
 	}
 	s.heartbeat(csrPEM(t, nextKey))
 	// What is to come is waited for up to a deadline, and the quiet spell
