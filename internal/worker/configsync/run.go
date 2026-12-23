@@ -58,8 +58,9 @@ const (
 	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
 	// mismatchRetries is how many looks in a row whose publication, made
-	// on the same revision, met a head that had moved on are followed by
-	// one a quiet time after them rather than at the interval.
+	// on the same revision as the one before, met a head that had moved on
+	// are followed by one a quiet time after them rather than at the
+	// interval. (The first on a revision is followed by one at once.)
 	mismatchRetries = 2
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
@@ -257,14 +258,17 @@ func (s *Syncer) Run(ctx context.Context) {
 				wait *= 20
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
-			// A publication that met a head that moved on is tried again a
-			// quiet time after this look, on the head as it is then.
-			// Another PC that publishes again and again moves the head
-			// each time, and each publication here is made on the newer
-			// revision: that is tried again soon however often. Made on the
-			// same revision as the one before, twice in a row at most, then
-			// at the interval: a Control Plane that always says so, with no
-			// head to follow, is not asked every quiet time.
+			// A publication that met a head that moved on is tried again
+			// on the head as it is then. Made on another revision than the
+			// one before it that met a moved head (the head moved: another
+			// PC published), at once: the next look begins as this one
+			// ended, the one exception to a quiet time between looks
+			// (nextLook). Another PC publishes no sooner than a quiet time
+			// after its look before, so the look at once is not raced by
+			// the same PC again. Made on the same revision again, a quiet
+			// time later, twice in a row at most, then at the interval: a
+			// Control Plane that always says so, with no head to follow,
+			// is not asked at once, nor every quiet time.
 			switch {
 			case !s.mismatched:
 				mismatches, mismatchOn = 0, ""
@@ -273,7 +277,10 @@ func (s *Syncer) Run(ctx context.Context) {
 			default:
 				mismatches, mismatchOn = 1, s.mismatchedOn
 			}
-			if mismatches > 0 && mismatches <= mismatchRetries {
+			switch {
+			case mismatches == 1:
+				next = last
+			case mismatches > 1 && mismatches <= 1+mismatchRetries:
 				next = earlier(next, last.Add(tm.quiet))
 			}
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {

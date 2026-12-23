@@ -3812,11 +3812,11 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 }
 
 // N27: a publication that meets a head that moved on (another PC published
-// another file between the heads and the publication) is tried again a
-// quiet time after that look, not at the interval, on the head as it is
-// then: that look applies the other PC's file and sends a.md as old as it
-// was. A Control Plane that answers so again and again is asked twice a
-// quiet time on, then at the interval.
+// another file between the heads and the publication) is tried again at
+// once, not at the interval, on the head as it is then: that look applies
+// the other PC's file and sends a.md as old as it was. A Control Plane
+// that answers so again and again on the same revision is asked at once,
+// then twice a quiet time on, then at the interval.
 func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 	t.Parallel()
 	const interval = 10 * time.Second
@@ -3914,6 +3914,56 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			t.Fatalf("published %v", got)
 		}
 	})
+	// At the product's pace (a quiet time of 2 s, an interval of 8 s): the
+	// other PC publishes another file eight times in a row, each between
+	// this PC's listing and its publication. Each attempt is made on the
+	// revision the one before met: the next look begins as soon as the
+	// one before ended, and a.md goes by the ninth attempt, in nine looks
+	// and no pause.
+	t.Run("another PC published eight times in a row, at the product's pace", func(t *testing.T) {
+		t.Parallel()
+		const others = 8
+		tm := testTiming
+		tm.quiet = 2 * time.Second
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", DefaultInterval, func(s *served) { s.tm = &tm })
+		n := 0
+		r.count(func() int {
+			e.plane.onPublish = func() {
+				if n++; n == others {
+					e.plane.onPublish = nil
+				}
+				files := map[string]string{"x.md": "x\n"}
+				for i := 1; i <= n; i++ {
+					files[fmt.Sprintf("b%d.md", i)] = "b\n"
+				}
+				e.plane.publish(e.personal, files)
+			}
+			return 0
+		})
+		e.write("personal/a.md", "a1\n")
+		var at []int
+		var starts, ends []time.Time
+		waitFor(t, "the look of the last attempt", func() bool {
+			return r.count(func() int {
+				at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+				return btoi(len(at) > others && len(ends) >= at[others])
+			}) == 1
+		})
+		for i := 1; i <= others; i++ {
+			if at[i] != at[i-1]+1 {
+				t.Fatalf("attempts by looks %v", at)
+			}
+			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > tm.quiet/4 {
+				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
+			}
+		}
+		t.Logf("%d attempts in %s", others+1, ends[at[others]-1].Sub(starts[at[0]-1]))
+		if got := r.sentFiles(t, others); got["a.md"] != "a1\n" || got[fmt.Sprintf("b%d.md", others)] != "b\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
 	t.Run("a Control Plane that always says the head moved", func(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t)
@@ -3921,26 +3971,29 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		r := e.run("absent", interval, nil)
 		r.count(func() int { e.plane.answer = &Published{ParentMismatch: true}; return 0 })
 		e.write("personal/a.md", "a1\n")
-		waitFor(t, "three attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 3 })
+		waitFor(t, "four attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 4 })
 		var at []int
 		var starts, ends []time.Time
 		r.count(func() int {
 			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
 			return 0
 		})
-		for i := 1; i < 3; i++ {
+		for i := 1; i < 4; i++ {
 			if at[i] != at[i-1]+1 {
 				t.Fatalf("attempts by looks %v", at)
 			}
-			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > soon {
+			d := starts[at[i]-1].Sub(ends[at[i-1]-1])
+			// The second at once; the third and the fourth, made on the
+			// same revision again, a quiet time later.
+			if (i == 1 && d > testTiming.quiet/2) || (i > 1 && (d < testTiming.quiet-listSlack || d > soon)) {
 				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
 			}
 		}
-		third := at[2]
-		waitFor(t, "the look after the third attempt", func() bool { return r.looked() > third })
+		fourth := at[3]
+		waitFor(t, "the look after the fourth attempt", func() bool { return r.looked() > fourth })
 		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
-		if d := starts[third].Sub(ends[third-1]); d < interval*8/10-testTiming.quiet {
-			t.Fatalf("the look after three attempts in a row began %s after the third, not at the interval", d)
+		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-testTiming.quiet {
+			t.Fatalf("the look after four attempts in a row began %s after the fourth, not at the interval", d)
 		}
 	})
 }
