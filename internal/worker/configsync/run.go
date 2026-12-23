@@ -127,7 +127,7 @@ func (s *Syncer) Run(ctx context.Context) {
 	// Changes found that the owner's scope had are found anew by the next
 	// look (Syncer.touched): what a look found, then saw change, is not
 	// the same content when a look finds it again.
-	glance := func() (own map[string]bool, other bool) {
+	glance := func() (own map[string]string, other bool) {
 		began := time.Now()
 		was := mark
 		mark = s.glance()
@@ -159,7 +159,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		// When changes left to be confirmed may be looked at: old enough,
 		// a quiet time after the look before, and either the owner's
 		// scope quiet for that long or put off for long enough.
-		confirmAt := tm.confirmAt(s.ripe, last, changedAt)
+		confirmAt := tm.confirmAt(s.ripe, s.alone, last, changedAt)
 		due := !now.Before(next) ||
 			(hinted && !now.Before(hintAt.Add(tm.hint))) ||
 			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
@@ -373,12 +373,18 @@ func (tm timing) nextLook(started, ended time.Time, wait time.Duration, f float6
 	return later(started.Add(spread(wait, f)), ended.Add(max(tm.quiet, ended.Sub(started))))
 }
 
-// confirmAt is when changes left to be confirmed may be looked at: old
-// enough (ripe), a quiet time after the look before ended (last), and
-// either the owner's scope quiet for that long since a glance last found
-// it changed, or put off for deferMost quiet times after that look.
-func (tm timing) confirmAt(ripe, last, changedAt time.Time) time.Time {
-	return later(later(ripe, last.Add(tm.quiet)), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
+// confirmAt is when changes left to be confirmed may be looked at, a
+// quiet time after the look before ended (last) at the soonest: when a
+// ripe change may go alone (alone, when it is not zero), whatever is
+// saved meanwhile; or when all are old enough (ripe), with either the
+// owner's scope quiet for a quiet time since a glance last found it
+// changed, or put off for deferMost quiet times after that look.
+func (tm timing) confirmAt(ripe, alone, last, changedAt time.Time) time.Time {
+	all := later(later(ripe, last.Add(tm.quiet)), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
+	if alone.IsZero() {
+		return all
+	}
+	return earlier(all, later(alone, last.Add(tm.quiet)))
 }
 
 func later(a, b time.Time) time.Time {
@@ -449,17 +455,17 @@ type glimpse struct {
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
-// they were in was.
-func (g glimpse) ownChanges(was glimpse) map[string]bool {
-	out := map[string]bool{}
+// they were in was, with what g found there ("" for nothing).
+func (g glimpse) ownChanges(was glimpse) map[string]string {
+	out := map[string]string{}
 	for k, v := range g.own {
 		if w, ok := was.own[k]; !ok || w != v {
-			out[k] = true
+			out[k] = v
 		}
 	}
 	for k := range was.own {
 		if _, ok := g.own[k]; !ok {
-			out[k] = true
+			out[k] = ""
 		}
 	}
 	return out
