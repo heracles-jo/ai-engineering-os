@@ -180,14 +180,21 @@ const (
 	maxConflicts = 50
 )
 
-// validReport is what the Control Plane holds a report of a scope to
-// (the gateway's ids, configrepo's WorkerState.validate): ids that are
-// UUIDs or none; a failed revision and a reason exactly when it failed,
-// the reason a rule id; counts in range; no more conflicts listed than
-// there are.
+// validReport is what the Control Plane holds a report of a scope to,
+// judged on what the Worker sends of it (worker's configSource.Report:
+// each count at most maxDrift, the conflicts counted whole and listed by
+// their first maxConflicts): the gateway's ids, UUIDs or none, and
+// configrepo's WorkerState.validate: a failed revision and a reason
+// exactly when it failed, the reason a rule id; counts in range; no more
+// conflicts listed than there are; each a path a revision can hold, in
+// order of path, its hashes SHA-256 in hex or none, mine not theirs.
 func validReport(r Report) error {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	rule := regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+	sum := regexp.MustCompile(`^([0-9a-f]{64})?$`)
+	// What is sent.
+	drift, pending, unsynced := min(r.Drift, maxDrift), min(r.Pending, maxDrift), min(r.Unsynced, maxDrift)
+	count, listed := min(len(r.Conflicts), maxDrift), r.Conflicts[:min(len(r.Conflicts), maxConflicts)]
 	switch {
 	case !uuid.MatchString(r.ScopeID):
 		return errors.New("scope_id is no UUID")
@@ -200,10 +207,22 @@ func validReport(r Report) error {
 		return errors.New("reasonCode is set exactly when the status is failed")
 	case r.Failed && !rule.MatchString(r.Reason):
 		return errors.New("reasonCode is no rule id")
-	case r.Drift < 0 || r.Drift > maxDrift || r.Pending < 0 || r.Pending > maxDrift || r.Unsynced < 0 || r.Unsynced > maxDrift:
+	case drift < 0 || pending < 0 || unsynced < 0:
 		return errors.New("a count is out of range")
-	case len(r.Conflicts) > maxConflicts:
-		return errors.New("conflicts lists more than a state holds")
+	case len(listed) > maxConflicts || len(listed) > count:
+		return errors.New("conflicts lists more than there are or than a state holds")
+	}
+	for i, c := range listed {
+		switch {
+		case configspec.CheckPath(c.Path) != "" || c.Path == configspec.ManifestPath:
+			return errors.New("a conflict names a path no revision can hold")
+		case i > 0 && listed[i-1].Path >= c.Path:
+			return errors.New("conflicts must be sorted by path, each path once")
+		case !sum.MatchString(c.Base) || !sum.MatchString(c.Mine) || !sum.MatchString(c.Theirs):
+			return errors.New("a hash of a conflict is no SHA-256 in hex")
+		case c.Mine == c.Theirs:
+			return errors.New("a conflict names a file that is the same on both sides")
+		}
 	}
 	return nil
 }
