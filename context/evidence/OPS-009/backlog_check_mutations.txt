@@ -1,4 +1,4 @@
-as expected | nothing changed | exit 0 | PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 176 items, 122 open. This validator 
+as expected | nothing changed | exit 0 | PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 176 items, 122 open. This validator
 as expected | an id used twice | exit 1 | AssertionError: BACKLOG.yaml: an id appears twice: ['BL-001']
 as expected | an id of another shape | exit 1 | AssertionError: BACKLOG.yaml: 'BL-1' is not BL-NNN
 as expected | a status that is not one of the ten | exit 1 | AssertionError: BL-011: unknown status 'DONE'

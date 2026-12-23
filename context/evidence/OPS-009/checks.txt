@@ -1,4 +1,4 @@
-끝내기 전에 돌린 검사 (2026-12-24 00:24–00:30 KST, HEAD 182ed23의 내용에 named_checks.txt의 끝 빈 줄만 고친 작업 tree)
+끝내기 전에 돌린 검사 (2026-12-24 00:24–00:40 KST, 구현 agent). validator·docs-check·JSON·diff --check는 commit 182ed23의 내용에 named_checks.txt의 끝 빈 줄만 고친 작업 tree에서, 변형 실행은 그 뒤 commit(출력의 줄 끝 빈칸만 없앤 script)에서 다시 돌렸다. 그 사이에 registry와 validator는 바뀌지 않았다.
 
 $ python3 scripts/validate_bundle.py
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 176 items, 122 open. This validator checks records and runs no product tests.
