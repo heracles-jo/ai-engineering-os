@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"google.golang.org/grpc"
@@ -27,6 +30,11 @@ const (
 	// A publication is sent, checked and recorded by the gateway before
 	// it answers: the time of a fetch and that of a check.
 	configPublishTimeout = 5 * time.Minute
+	// A wait for a new revision is held by the gateway for its own time
+	// (about 20 seconds, ADR-034) and ends long before the two minutes it
+	// gives a call. Neither transport cuts a call that is waited on: the
+	// connection carries the stream's heartbeats meanwhile.
+	configAwaitTimeout = time.Minute
 	// publishChunkBytes is how much of a bundle one message carries. The
 	// gateway takes no message of a Worker larger than 64 KiB.
 	publishChunkBytes = 32 << 10
@@ -37,8 +45,9 @@ const (
 type configSource struct {
 	client workerv1.WorkerConfigClient
 	scope  *workerv1.Scope
-	// ask, fetch and publish replace the timeouts above. Tests set them.
-	ask, fetch, publish time.Duration
+	// ask, fetch, publish and await replace the timeouts above. Tests set
+	// them.
+	ask, fetch, publish, await time.Duration
 }
 
 func (c configSource) within(ctx context.Context, set, usual time.Duration) (context.Context, context.CancelFunc) {
@@ -76,6 +85,32 @@ func (c configSource) List(ctx context.Context) (configsync.Listing, error) {
 		out.Scopes = append(out.Scopes, item)
 	}
 	return out, nil
+}
+
+// Await waits for a head of the scopes the Worker follows to be another
+// than the one in seen (configsync.Awaiter). A gateway that does not know
+// the call is an older one: the Worker asks at its interval.
+func (c configSource) Await(ctx context.Context, seen map[string]string) (bool, error) {
+	ctx, cancel := c.within(ctx, c.await, configAwaitTimeout)
+	defer cancel()
+	req := &workerv1.AwaitConfigRequest{Scope: c.scope}
+	for _, id := range slices.Sorted(maps.Keys(seen)) {
+		req.Seen = append(req.Seen, &workerv1.ConfigSeenHead{ScopeId: id, RevisionId: seen[id]})
+	}
+	res, err := c.client.AwaitConfig(ctx, req)
+	switch status.Code(err) {
+	case codes.Unimplemented:
+		return false, configsync.ErrNoAwait
+	case codes.ResourceExhausted:
+		// One wait of this certificate is still held (the one this
+		// replaces may not have ended at the gateway yet), or the Worker
+		// asks too often.
+		return false, fmt.Errorf("%w: %w", configsync.ErrAwaitRefused, err)
+	}
+	if err != nil {
+		return false, err
+	}
+	return res.GetChanged(), nil
 }
 
 func (c configSource) Fetch(ctx context.Context, scopeID, commit string, limit int) ([]byte, error) {
