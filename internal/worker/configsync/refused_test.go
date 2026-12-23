@@ -190,6 +190,64 @@ func TestARefusalThatChangedWhileAnotherFailureIsRemembered(t *testing.T) {
 	}
 }
 
+// The revision applied shown with another commit is refused
+// (revision.replaced), and its id is the id of the revision applied. A
+// failure remembered of writing the files of the revision applied again
+// names that id too, and is no failure of applying the head: the refusal,
+// which holds, stays the report.
+func TestTheAppliedRevisionReplacedWhileItsFilesAreNotWritten(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"personal", "shared"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sc := e.shared
+			if kind == "personal" {
+				sc = e.personal
+			}
+			first := *e.plane.publish(sc, map[string]string{"x.md": "x0\n", "y.md": "y0\n"})
+			second := *e.plane.publish(sc, map[string]string{"x.md": "x1\n", "y.md": "y1\n"})
+			e.looks(2)
+			c := e.clocked(2 * time.Second)
+			e.syncer.retryAfter = DefaultInterval * 4 / 5
+			if kind == "personal" {
+				e.remove("personal/x.md")
+				l := e.ledger(e.personal)
+				l.Unplaced = map[string]bool{"x.md": true}
+				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				e.remove("shared/x.md")
+			}
+			changed := second
+			changed.GitCommit = first.GitCommit
+			if kind == "personal" {
+				e.personal.Head = &changed
+			} else {
+				e.shared.Head = &changed
+			}
+			e.syncer.fault = func(step, path string) error {
+				if path == "x.md" && (step == "stage" || step == "commit") {
+					return os.ErrPermission
+				}
+				return nil
+			}
+			e.mustOnce()
+			if st, ok := e.syncer.stalled[sc.ID]; !ok || st.head != second.ID {
+				t.Fatalf("the failure to write the revision applied is not remembered: %+v", st)
+			}
+			for i := 0; i < 3; i++ {
+				if got := e.last(sc); !got.Failed || got.FailedRevisionID != second.ID || got.Reason != "revision.replaced" || got.AppliedRevisionID != second.ID {
+					t.Fatalf("look %d reported %+v; want the head refused, revision.replaced", i, got)
+				}
+				c.pass(time.Second)
+				e.mustOnce()
+			}
+		})
+	}
+}
+
 // A failure to undo that can name no revision: a journal an older Worker
 // wrote (it names none), nothing applied before, and no head listed now.
 // It is not sent (the Control Plane takes no failure without a revision);
