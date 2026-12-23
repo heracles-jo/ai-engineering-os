@@ -155,10 +155,12 @@ const (
 	// Control Plane, a save is found by the look at the interval (at
 	// most 9.6 s after the one before began), published by the one that
 	// confirms it (the quiet time after; while other files keep being
-	// saved, 4 s after it was found, or 2 s after a look that ended just
-	// before that), and another PC takes it at its own (at most 9.6 s):
-	// 25.2 s and the work of the looks, within 30 s
-	// (TestTheProductsPace). The heartbeat
+	// saved, 4 s after it was found, or, when a look ends just before
+	// that, the rest of that look and 2 s after it: 6 s and that work),
+	// and another PC takes it at its own (at most 9.6 s): 25.2 s and four
+	// stretches of work at the most (the look that finds it, the one that
+	// ends just before its time, the one that publishes it, and the other
+	// PC's), within 30 s (TestTheProductsPace). The heartbeat
 	// (workerproto.HeartbeatInterval) is another interval.
 	DefaultInterval = 8 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at

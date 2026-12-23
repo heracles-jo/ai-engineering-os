@@ -3392,3 +3392,35 @@ func TestNothingIsWrittenInTheSharedScopeWhileAFailureIsRemembered(t *testing.T)
 		t.Fatalf("the report once applied: %+v", got)
 	}
 }
+
+// A file the Worker never put in place stays so though a later revision
+// leaves it as it is: the owner's held foo.md is here, a revision brings
+// Foo.md (not placed: this file system finds foo.md under that name); a
+// later revision that leaves Foo.md as it is does not take foo.md for
+// Foo.md renamed here, and no revision without Foo.md is published.
+func TestAFileNeverPlacedIsNoRenameHere(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) {
+		t.Skip("the file system of the test takes names one case apart for two: the case it is about does not arise")
+	}
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/foo.md", "mine\n")
+	e.looks(2)
+	e.plane.publish(e.personal, map[string]string{"Foo.md": "theirs\n"})
+	e.looks(2)
+	if l := e.ledger(e.personal); !l.Unplaced["Foo.md"] {
+		t.Fatalf("not placed: %v", l.Unplaced)
+	}
+	e.plane.publish(e.personal, map[string]string{"Foo.md": "theirs\n", "x.md": "x\n"})
+	e.looks(3)
+	if n := len(e.plane.published); n != 0 {
+		t.Fatalf("%d publications: %v", n, e.plane.sentFiles(t, 0))
+	}
+	if l := e.ledger(e.personal); !l.Unplaced["Foo.md"] || l.Files["Foo.md"] == "" {
+		t.Fatalf("files %v, not placed %v", slices.Sorted(maps.Keys(l.Files)), l.Unplaced)
+	}
+	if raw, err := os.ReadFile(e.path("personal/foo.md")); err != nil || string(raw) != "mine\n" {
+		t.Fatalf("the owner's file: %q, %v", raw, err)
+	}
+}
