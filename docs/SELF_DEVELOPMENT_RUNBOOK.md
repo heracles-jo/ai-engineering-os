@@ -34,6 +34,7 @@
 ## 지키는 것
 
 - 단계 7·8·9·10을 맡는 agent는 단계 6을 맡은 agent가 아니다. 실질적인 구현 task에서는 단계 7의 cross-model reviewer가 단계 6과 다른 provider다(새 문맥의 reviewer에 대한 조건은 ADR-018 결정 3 그대로다).
+- 단계 6의 agent는 단계 7을 요청하기 전에 자체 점검을 하고, 단계 7의 reviewer 둘은 같은 commit에서 범위 전체를 보며, 수정은 두 결과를 모은 뒤에 하고, 재리뷰는 바뀐 범위를 본다([ADR-035](adr/ADR-035.md)). Orchestrator는 reviewer의 high·medium을 낮추지 않는다.
 - 단계 7은 ADR-018 결정 3의 독립 리뷰 둘을 줄이지 않는다: 다른 공급자의 model, 그리고 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer(Codex가 구현한 변경의 경우는 [ADR-020](adr/ADR-020.md) C7). 한 provider로 해도 되는 경미한 task에도 merge의 조건은 같다([정책](MULTI_AI_DEVELOPMENT_POLICY.md) "두 provider 규칙").
 - 단계 13의 규칙은 AGENTS.md의 "운영 방식" 그대로다: 조건을 다 채운 low risk만 사람 확인 없이 merge하고, AGENTS.md가 명시 승인이 필요하다고 적은 것 전부(migration과 되돌리기 어려운 data 변경, 인증·세션·권한·RLS·인증서·서명·비밀 처리, 운영 배포, 승인된 ADR에 없는 새 의존성·기술 stack과 공개 계약의 breaking change, gate 자체)는 사람의 명시 승인이다. **변경을 만든 agent는 그 변경을 승인하지 않는다.** merge를 누가 실행하든 그것을 허락하는 것은 독립 리뷰와 CI, 사람의 승인이고, 변경을 만든 agent의 판단이 아니다. 조건부 merge를 실행하는 주체는 P4-000에서 정해 적는다.
 - 실패하면 실패로 적는다. test나 리뷰가 통과하지 못한 task는 끝난 것으로 표시하지 않는다.

@@ -6,6 +6,7 @@
 AGENTS.md의 "운영 방식"을 따른다(자율 진행, 독립 리뷰, 조건부 merge, docs/adr/ADR-018.md). Claude Code에서는:
 - 방향을 묻는 질문 대신 결정을 ADR에 근거와 대안으로 적는다. 질문은 AGENTS.md가 정한 "멈추고 확인하는 경우"에만 한다.
 - 독립 리뷰의 첫 reviewer는 구현한 provider와 다른 provider다(docs/adr/ADR-027.md): 내가 구현한 변경은 Codex CLI(사용자가 로그인한 상태 그대로)가, Codex가 구현한 변경은 이 세션의 문맥과 작성자의 결론을 넘기지 않은 새 Claude Code agent가 본다. 둘째 reviewer는 이 세션의 문맥을 넘기지 않은 새 문맥의 reviewer다. 작성자의 작업을 인계받아 이어 가는 세션은 그 문맥을 이어받은 것이어서 reviewer가 아니다: 그때는 새 agent에게 diff 범위와 명세만 준다. fork한 agent나 내 결론을 받은 agent는 독립 reviewer가 아니다. reviewer에게는 diff 범위와 명세만 준다.
+- 리뷰의 진행은 AGENTS.md의 "리뷰의 진행"과 docs/adr/ADR-035.md를 따른다(세션을 다시 시작하거나 context를 압축한 뒤에도, subagent를 만들 때도 같다): 리뷰를 요청하기 전에 자체 점검을 적고, reviewer 둘을 같은 commit에서 함께 돌리고, 두 결과를 다 받은 뒤 공통 원인을 묶어 고치고, 재리뷰에는 바뀐 범위와 그 reviewer의 앞 보고서를 준다. reviewer의 high·medium을 내가 낮추거나 backlog로 옮기지 않는다.
 - 조건부 merge 전에 diff를 AGENTS.md의 high risk 목록에 대어 본다. 해당하면 merge하지 않고 보고한 뒤 다음 task를 그 branch 위에서 이어 간다.
 - 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
 
