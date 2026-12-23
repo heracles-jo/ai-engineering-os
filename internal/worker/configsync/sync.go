@@ -788,13 +788,18 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //     changing while it was read (a path that was is no change: it is
 //     not sent);
 //   - when every change is ripe and nothing was changing, all of them;
-//   - otherwise the ripe ones alone, once one of them has waited
-//     groupWait for the rest, and only when the revision they would make
-//     holds no more files than one may and no two names one case apart
-//     (the rest may be what keeps it within the rules: a rename); when it
-//     would not, the ripe ones of them that change or remove a file of
-//     the revision, without the ripe additions;
+//   - otherwise, once one ripe change has waited groupWait for the rest, a
+//     part: every ripe change of a file the revision holds (a change or a
+//     removal: it names nothing new, so the revision it makes is within
+//     the rules about the revision as a whole), and the ripe additions
+//     too when the revision with them holds no more files than one may
+//     and no two names one case apart (fitsAlone; the rest may be what
+//     keeps it so: a removal, a rename). A part that is empty is none;
 //   - otherwise nothing.
+//
+// The alone time of a change left is when it has waited groupWait; a
+// ripe addition that was left out of a part has none: it goes with the
+// rest, or in a part once the revision has room for it.
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
@@ -832,37 +837,27 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	// waiting are ripe additions that did not fit with the rest: they go
 	// with the rest, not alone, and no look is made for them alone.
 	waiting := map[string]bool{}
+	waited := false
+	for p := range ripe {
+		waited = waited || now.Sub(ages[p].since) >= s.groupWait
+	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
 		out = ripe
-	case len(ripe) > 0:
+	case waited:
+		out = map[string]bool{}
 		for p := range ripe {
-			if now.Sub(ages[p].since) >= s.groupWait {
-				out = ripe
-				break
+			if _, held := l.Files[p]; held {
+				out[p] = true
+			} else {
+				waiting[p] = true
 			}
 		}
-		if out != nil && !fitsAlone(l, lc, out) {
-			// Without the additions: what changes or removes files the
-			// revision holds names nothing new, so it holds no more files
-			// than the revision and no name one case apart from another.
-			// The additions wait for the rest (a removal may be what
-			// makes room for them).
-			held := map[string]bool{}
-			for p := range out {
-				if _, ok := l.Files[p]; ok {
-					held[p] = true
-				} else {
-					waiting[p] = true
-				}
-			}
-			if len(held) == 0 || !fitsAlone(l, lc, held) {
-				for p := range out {
-					waiting[p] = true
-				}
-				held = nil
-			}
-			out = held
+		if fitsAlone(l, lc, ripe) {
+			out, waiting = ripe, map[string]bool{}
+		}
+		if len(out) == 0 {
+			out = nil
 		}
 	}
 	if !current || (len(ages) == len(out) && !moving) {
