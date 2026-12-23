@@ -263,8 +263,8 @@ jobs:
     runs-on: macos-15
     # Runs on pull requests only and skips the web build, as before.
     if: github.event_name == 'pull_request'
-    # Took 3m25s without a cache at first (2026-12-22); 7m41s to 7m53s
-    # with the tests main has gained since (2026-12-24, three runs). More
+    # Took 3m25s without a cache at first (2026-12-22); 7m41s to 8m21s
+    # with the tests main has gained since (2026-12-24, four runs). More
     # than twice the longest run, in steps of five (ADR-032 decision 5).
     timeout-minutes: 20
     steps:

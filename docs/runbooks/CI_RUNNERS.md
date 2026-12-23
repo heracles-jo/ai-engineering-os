@@ -10,7 +10,7 @@ CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈�
 | `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 30분 (2026-12-24: 지금 12분 40초–14분 45초 걸린다. ADR-032 결정 5) |
 | `linux amd64 (e2e)` | `ubuntu-24.04` | Chromium 설치, `make test-e2e` | pull request, main의 push | 10분 |
 | `linux amd64 (compose)` | `ubuntu-24.04` | `make test-compose`: ADR-025의 개발 배포를 Linux host에서 실제로 띄웠다 내린다(P1-006) | pull request, main의 push | 15분 |
-| `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 20분 (2026-12-24: 지금 7분 41초–7분 53초 걸린다) |
+| `macos arm64 (go)` | `macos-15` (arm64) | `make go-check` | pull request | 20분 (2026-12-24: 지금 7분 41초–8분 21초 걸린다) |
 
 - job은 서로 기다리지 않고 나란히 돈다. **"CI 통과"는 그 commit의 run 전체의 성공이다**: `linux amd64 (go, web, docs)` 하나의 성공은 통합 test와 e2e test의 통과를 뜻하지 않는다.
 - 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`).
