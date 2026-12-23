@@ -136,6 +136,7 @@ type Service struct {
 	store  *Store
 	signer *Signer
 	log    *slog.Logger
+	heads  headNotifier
 	// How long the record of a refused revision may take (revision_files.go).
 	unverifiedWait time.Duration
 }
@@ -501,6 +502,9 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		return Revision{}, false, err
 	}
 	if !replayed {
+		// All publications and rollbacks reach here after commit. The
+		// revision is already readable even if moving the branch fails.
+		s.heads.notify(key)
 		// The database has the revision, and the database decides the
 		// head. The repository's branch is moved to it now, wherever it
 		// was; if that fails, the next publication moves it.

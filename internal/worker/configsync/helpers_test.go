@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -32,6 +33,12 @@ type plane struct {
 	reports []Report
 	// Errors to answer with, when set.
 	listErr, fetchErr, reportErr error
+	// ackLost, when set, is answered to a report the plane took: it
+	// arrived, and the answer did not.
+	ackLost error
+	// refusedReports are the reports the plane did not take as the
+	// Control Plane would not (WorkerState.validate).
+	refusedReports []Report
 	// fetchHangs makes a fetch wait until its caller gives up.
 	fetchHangs bool
 	revisions  int
@@ -39,7 +46,9 @@ type plane struct {
 	// of publishing it, when set.
 	published  []sent
 	publishErr error
-	answer     *Published
+	// attempts counts the bundles sent, taken or not.
+	attempts int
+	answer   *Published
 	// loseAnswer makes a publication happen and its answer not arrive.
 	loseAnswer bool
 	// origin is the plane this one is another seat at: see peer.
@@ -64,6 +73,7 @@ type sent struct {
 // tested there; a test that needs a refusal sets answer.
 func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
 	p.t.Helper()
+	p.attempts++
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
 	}
@@ -154,7 +164,66 @@ func (p *plane) Report(_ context.Context, r Report) error {
 	if p.reportErr != nil {
 		return p.reportErr
 	}
+	if err := validReport(r); err != nil {
+		p.refusedReports = append(p.refusedReports, r)
+		p.t.Errorf("a report the Control Plane does not take (%v): %+v", err, r)
+		return err
+	}
 	p.reports = append(p.reports, r)
+	return p.ackLost
+}
+
+// configrepo.MaxDrift and MaxConflicts (the Worker does not import the
+// server's packages).
+const (
+	maxDrift     = 100000
+	maxConflicts = 50
+)
+
+// validReport is what the Control Plane holds a report of a scope to,
+// judged on what the Worker sends of it (worker's configSource.Report:
+// each count at most maxDrift, the conflicts counted whole and listed by
+// their first maxConflicts): the gateway's ids, UUIDs or none, and
+// configrepo's WorkerState.validate: a failed revision and a reason
+// exactly when it failed, the reason a rule id; counts in range; no more
+// conflicts listed than there are; each a path a revision can hold, in
+// order of path, its hashes SHA-256 in hex or none, mine not theirs.
+func validReport(r Report) error {
+	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	rule := regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+	sum := regexp.MustCompile(`^([0-9a-f]{64})?$`)
+	// What is sent.
+	drift, pending, unsynced := min(r.Drift, maxDrift), min(r.Pending, maxDrift), min(r.Unsynced, maxDrift)
+	count, listed := min(len(r.Conflicts), maxDrift), r.Conflicts[:min(len(r.Conflicts), maxConflicts)]
+	switch {
+	case !uuid.MatchString(r.ScopeID):
+		return errors.New("scope_id is no UUID")
+	case r.AppliedRevisionID != "" && !uuid.MatchString(r.AppliedRevisionID),
+		r.FailedRevisionID != "" && !uuid.MatchString(r.FailedRevisionID):
+		return errors.New("a revision id is no UUID")
+	case r.Failed != (r.FailedRevisionID != ""):
+		return errors.New("failedRevisionId is set exactly when the status is failed")
+	case r.Failed != (r.Reason != ""):
+		return errors.New("reasonCode is set exactly when the status is failed")
+	case r.Failed && !rule.MatchString(r.Reason):
+		return errors.New("reasonCode is no rule id")
+	case drift < 0 || pending < 0 || unsynced < 0:
+		return errors.New("a count is out of range")
+	case len(listed) > maxConflicts || len(listed) > count:
+		return errors.New("conflicts lists more than there are or than a state holds")
+	}
+	for i, c := range listed {
+		switch {
+		case configspec.CheckPath(c.Path) != "" || c.Path == configspec.ManifestPath:
+			return errors.New("a conflict names a path no revision can hold")
+		case i > 0 && listed[i-1].Path >= c.Path:
+			return errors.New("conflicts must be sorted by path, each path once")
+		case !sum.MatchString(c.Base) || !sum.MatchString(c.Mine) || !sum.MatchString(c.Theirs):
+			return errors.New("a hash of a conflict is no SHA-256 in hex")
+		case c.Mine == c.Theirs:
+			return errors.New("a conflict names a file that is the same on both sides")
+		}
+	}
 	return nil
 }
 
@@ -265,6 +334,9 @@ func (e *env) newSyncer() *Syncer {
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	// These tests look by calling Once: two looks in a row confirm a
+	// change, as before ADR-034. Run sets its own quiet time.
+	s.confirmAge, s.retryAfter = 0, 0
 	return s
 }
 

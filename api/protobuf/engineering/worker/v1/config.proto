@@ -38,6 +38,15 @@ service WorkerConfig {
   // it by the rules every upload is checked by. Nothing of the history is
   // changed or removed.
   rpc RollbackConfig(RollbackConfigRequest) returns (RollbackConfigResponse);
+  // AwaitConfig returns as soon as the newest revision of a scope the
+  // Worker follows is not the one the Worker says it has seen, or when the
+  // wait the server allows is over, whichever comes first (ADR-034). It
+  // says only that: what changed is asked with ListConfig and checked as
+  // before. It is a hint and never a reason to trust anything: a Worker
+  // that never calls it, or a server that does not serve it
+  // (Unimplemented), leaves the Worker asking ListConfig at its interval.
+  // One call per certificate waits at a time.
+  rpc AwaitConfig(AwaitConfigRequest) returns (AwaitConfigResponse);
 }
 
 // ConfigRevision is a revision as the Control Plane signed it. The signed
@@ -176,6 +185,29 @@ message ConfigViolation {
   string rule = 1;
   string path = 2;
   uint32 line = 3;
+}
+
+// ConfigSeenHead is the newest revision of one scope as the Worker last
+// saw it in ListConfig.
+message ConfigSeenHead {
+  string scope_id = 1;
+  // Empty when the Worker saw the scope without a revision.
+  string revision_id = 2;
+}
+
+message AwaitConfigRequest {
+  Scope scope = 1;
+  // One entry per scope the Worker follows. A scope the Worker follows
+  // and does not name counts as changed, and so does a named scope the
+  // Worker does not follow: the answer comes at once and ListConfig says
+  // what is true.
+  repeated ConfigSeenHead seen = 2;
+}
+
+message AwaitConfigResponse {
+  // True when a head is not what the Worker said it saw. False when the
+  // wait ended without that: the Worker asks again.
+  bool changed = 1;
 }
 
 message ListConfigRevisionsRequest {

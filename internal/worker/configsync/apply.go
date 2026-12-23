@@ -41,6 +41,16 @@ type tree struct {
 	// fault, when set, is asked before each step that changes the
 	// directory. Tests make an application fail with it.
 	fault func(step, path string) error
+	// wrote, when set, is given each path of the directory before it is
+	// changed (the staging directory aside): Run tells by it what a look
+	// did itself.
+	wrote map[string]bool
+}
+
+func (t tree) writes(name string) {
+	if t.wrote != nil {
+		t.wrote[name] = true
+	}
 }
 
 func (t tree) check(step, path string) error {
@@ -312,11 +322,26 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
+		respelled := false
 		if now != absent || want != absent {
 			// A file under another spelling is another file, and a
 			// file to write is not written under another directory.
+			read := now
+			if err := t.check("spell", p); err != nil {
+				return outcome{}, err
+			}
 			if now, err = sp.fit(p, now); err != nil {
 				return outcome{}, err
+			}
+			if read != absent && read != unsafe && now == unsafe {
+				// Here under another spelling, known as such: not a
+				// directory that cannot be listed, where the spelling
+				// is not known.
+				how, err := sp.of(p)
+				if err != nil {
+					return outcome{}, err
+				}
+				respelled = how == aliased
 			}
 		}
 		if unplaced[p] && now != unsafe && now != was {
@@ -333,7 +358,11 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			// Not a file the Worker reads or replaces.
 			out.drift++
 			out.kept[p] = true
-			if want != absent {
+			// A file it put here, that the revision leaves as it is and
+			// that is here under another spelling, was renamed here: the
+			// look that follows finds the rename. Not blocked, which
+			// would take it for a file never put here.
+			if want != absent && !(respelled && want == was && !unplaced[p]) {
 				out.blocked[p] = true
 			}
 		case own && now == was:
@@ -410,57 +439,74 @@ func (t tree) write(name string, content []byte) error {
 // commit moves every staged file into place and removes what is to go,
 // in order, and returns how many changes it made before it stopped. Each
 // file is looked at again first, and so is what was staged for it: one
-// that changed since stops the application. Each file moved is read back.
-//
-// A file that does not read back as it was staged is still what this put
-// there. Its change is then made to say what is there, so that undoing
-// takes it back like any other and it is not taken for the user's.
+// that changed since stops the application (commitOne).
 func (t tree) commit(changes []change) (done int, err error) {
-	for i, c := range changes {
-		if err := t.check("commit", c.Path); err != nil {
+	for i := range changes {
+		if moved, err := t.commitOne(i, &changes[i]); err != nil {
+			if moved {
+				return i + 1, err
+			}
 			return i, err
-		}
-		now, err := t.look(c.Path)
-		if err != nil {
-			return i, fmt.Errorf("configsync: look at %s: %w", c.Path, err)
-		}
-		if now != c.Before {
-			return i, refuse("apply.changed_meanwhile")
-		}
-		if c.After == "" {
-			if err := t.remove(c.Path); err != nil {
-				return i, fmt.Errorf("configsync: remove %s: %w", c.Path, err)
-			}
-			continue
-		}
-		if dir := path.Dir(c.Path); dir != "." {
-			if err := t.root.MkdirAll(dir, 0o755); err != nil {
-				return i, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
-			}
-		}
-		if got, err := t.look(staged(i)); err != nil || got != c.After {
-			return i, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
-		}
-		if err := t.root.Rename(staged(i), c.Path); err != nil {
-			return i, fmt.Errorf("configsync: put %s in place: %w", c.Path, err)
-		}
-		// From here the file is changed: it counts as done whether or
-		// not it reads back right.
-		if err := t.check("readback", c.Path); err != nil {
-			return i + 1, err
-		}
-		if got, err := t.look(c.Path); err != nil || got != c.After {
-			if err == nil && got != unsafe {
-				changes[i].After = got
-			}
-			return i + 1, fmt.Errorf("configsync: %s does not read back as it was written", c.Path)
 		}
 	}
 	return len(changes), nil
 }
 
+// commitOne makes the i-th change c of an application: it looks at the
+// file again first, and at what was staged for it, and refuses
+// (apply.changed_meanwhile) when the file is not what c says it was
+// before; it reads the file back after it moved it. moved says whether
+// the file was changed (then it counts as done, whatever err says).
+//
+// A file that does not read back as it was staged is still what this put
+// there. Its change is then made to say what is there, so that undoing
+// takes it back like any other and it is not taken for the user's.
+func (t tree) commitOne(i int, c *change) (moved bool, err error) {
+	if err := t.check("commit", c.Path); err != nil {
+		return false, err
+	}
+	now, err := t.look(c.Path)
+	if err != nil {
+		return false, fmt.Errorf("configsync: look at %s: %w", c.Path, err)
+	}
+	if now != c.Before {
+		return false, refuse("apply.changed_meanwhile")
+	}
+	t.writes(c.Path)
+	if c.After == "" {
+		if err := t.remove(c.Path); err != nil {
+			return false, fmt.Errorf("configsync: remove %s: %w", c.Path, err)
+		}
+		return true, nil
+	}
+	if dir := path.Dir(c.Path); dir != "." {
+		if err := t.root.MkdirAll(dir, 0o755); err != nil {
+			return false, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
+		}
+	}
+	if got, err := t.look(staged(i)); err != nil || got != c.After {
+		return false, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
+	}
+	if err := t.root.Rename(staged(i), c.Path); err != nil {
+		return false, fmt.Errorf("configsync: put %s in place: %w", c.Path, err)
+	}
+	// From here the file is changed: it counts as done whether or not
+	// it reads back right.
+	if err := t.check("readback", c.Path); err != nil {
+		return true, err
+	}
+	if got, err := t.look(c.Path); err != nil || got != c.After {
+		if err == nil && got != unsafe {
+			c.After = got
+		}
+		return true, fmt.Errorf("configsync: %s does not read back as it was written", c.Path)
+	}
+	return true, nil
+}
+
 // remove deletes a file and the directories it leaves empty.
 func (t tree) remove(name string) error {
+	t.writes(name)
 	if err := t.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -535,6 +581,7 @@ func (t tree) replace(name string, content []byte, sum string) error {
 	if err := t.write(tmp, content); err != nil {
 		return err
 	}
+	t.writes(name)
 	if dir := path.Dir(name); dir != "." {
 		if err := t.root.MkdirAll(dir, 0o755); err != nil {
 			return err
