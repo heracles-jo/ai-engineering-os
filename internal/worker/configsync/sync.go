@@ -791,17 +791,19 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //     not sent);
 //   - when every change is ripe and nothing was changing, all of them;
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
-//     part: every ripe change of a file the revision holds (a change or a
-//     removal: it names nothing new, so the revision it makes is within
-//     the rules about the revision as a whole), and the ripe additions
-//     too when the revision with them holds no more files than one may
-//     and no two names one case apart (fitsAlone; the rest may be what
-//     keeps it so: a removal, a rename). A part that is empty is none;
+//     part: the ripe changes, but for the additions the revision of the
+//     part would leave out by the rules about a revision as a whole, by
+//     the rule survey holds the revision of all of them to (leftOut; the
+//     rest may be what keeps it within them: a removal, a rename). A
+//     change of a file the revision holds is never left out. A part that
+//     is empty is none;
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
-// ripe addition that was left out of a part has none: it goes with the
-// rest, or in a part once the revision has room for it.
+// ripe addition that was left out of a part (waiting) has none, and no
+// look is made for it alone: it goes with the rest, or in a part once the
+// revision has room for it. (It is never all that is left: were it, all
+// would be ripe, and all would go.)
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
@@ -847,16 +849,28 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	case len(ripe) == len(ages) && !moving:
 		out = ripe
 	case waited:
-		out = map[string]bool{}
+		holds := make(map[string]bool, len(l.Files)+len(ripe))
+		for p := range l.Files {
+			holds[p] = true
+		}
 		for p := range ripe {
-			if _, held := l.Files[p]; held {
-				out[p] = true
+			if lc.changes[p] == "" {
+				delete(holds, p)
 			} else {
-				waiting[p] = true
+				holds[p] = true
 			}
 		}
-		if fitsAlone(l, lc, ripe) {
-			out, waiting = ripe, map[string]bool{}
+		left := leftOut(holds, func(p string) bool {
+			_, held := l.Files[p]
+			return ripe[p] && !held
+		})
+		out = map[string]bool{}
+		for p := range ripe {
+			if left[p] != "" {
+				waiting[p] = true
+			} else {
+				out[p] = true
+			}
 		}
 		if len(out) == 0 {
 			out = nil
@@ -899,36 +913,6 @@ func earlier2(a, b time.Time) time.Time {
 		return a
 	}
 	return earlier(a, b)
-}
-
-// fitsAlone says whether the changes at paths, without the other changes
-// of lc, make a revision within the rules about a revision as a whole
-// that the other changes could be needed for: how many files it holds,
-// and no two names one case apart. (Its size is the Control Plane's to
-// judge: a refusal of the whole is remembered for the statement of these
-// changes alone, and the changes go together later.)
-func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
-	holds := make(map[string]bool, len(l.Files)+len(paths))
-	for p := range l.Files {
-		holds[p] = true
-	}
-	for p := range paths {
-		if lc.changes[p] == "" {
-			delete(holds, p)
-		} else {
-			holds[p] = true
-		}
-	}
-	if len(holds) > configspec.MaxFiles {
-		return false
-	}
-	// A rename by case left out is no matter: the application of the
-	// revision keeps the file as the rename here it is (tree.plan).
-	names := make([]string, 0, len(holds))
-	for p := range holds {
-		names = append(names, p)
-	}
-	return len(configspec.CaseConflicts(names)) == 0
 }
 
 // observed is told every glance of the directories, with what it found

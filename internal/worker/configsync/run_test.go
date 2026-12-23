@@ -1003,6 +1003,46 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 			t.Fatalf("published %v", got)
 		}
 	})
+
+	// N26: a part is held to the rule the whole is held to (leftOut),
+	// addition by addition: what breaks it waits, the rest goes.
+	t.Run("of additions, those that fit go", func(t *testing.T) {
+		s, c := start(t)
+		// One file less than a revision may hold; r1.md and r2.md are
+		// removed by turns, so neither removal ripens.
+		l := ledger{Files: map[string]string{"r1.md": "r1", "r2.md": "r2"}}
+		for i := 0; len(l.Files) < configspec.MaxFiles-1; i++ {
+			l.Files[fmt.Sprintf("f/%04d.md", i)] = "f"
+		}
+		changes := func(gone string) map[string]string {
+			return map[string]string{"a.md": "a", "new.md": "n", gone: ""}
+		}
+		look(s, l, changes("r1.md"))
+		c.pass(2 * time.Second)
+		look(s, l, changes("r2.md"))
+		c.pass(2 * time.Second)
+		// a.md and new.md waited 4 s; with both and no removal the
+		// revision would hold one file too many: new.md, the later,
+		// waits.
+		s.alone = time.Time{} // as Once does
+		if got := look(s, l, changes("r1.md")); !slices.Equal(got, []string{"a.md"}) {
+			t.Fatalf("published %v", got)
+		}
+		// new.md has no time of its own: the next look for it alone is
+		// the removal's, found now.
+		if want := c.at.Add(4 * time.Second); !s.alone.Equal(want) {
+			t.Fatalf("the next look for a change alone at %s, want %s", s.alone, want)
+		}
+	})
+	t.Run("of additions, one a case apart from a file still there waits", func(t *testing.T) {
+		s, c := start(t)
+		l := ledger{Files: map[string]string{"Foo.md": "f"}}
+		look(s, l, map[string]string{"foo.md": "f", "bar.md": "b"})
+		c.pass(4 * time.Second)
+		if got := look(s, l, map[string]string{"foo.md": "f", "bar.md": "b", "Foo.md": ""}); !slices.Equal(got, []string{"bar.md"}) {
+			t.Fatalf("published %v", got)
+		}
+	})
 }
 
 // A change made while a publication is sent is a new change: its age
@@ -1644,23 +1684,36 @@ func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 			return 0
 		}) == 1
 	})
-	// A comes back. (A glance that missed it would have to see the size
-	// it has: one frozen at "A, and B" would be no glance, and would
-	// take A's age away at every glance, ADR-034 N20.)
-	e.write("personal/notes.md", "A")
-	back := time.Now()
-	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
-		t.Fatalf("published before A came back (%d)", n)
-	}
+	// A comes back, in the next look, after it asked for the heads and
+	// before it reads the directory: that look is the first after A came
+	// back, and no look is half way when it does. (A glance that missed
+	// it would have to see the size it has: one frozen at "A, and B"
+	// would be no glance, and would take A's age away at every glance,
+	// ADR-034 N20.)
+	first := 0
+	var backErr error
+	r.count(func() int {
+		if n := len(r.publishedAt); n != 0 {
+			t.Errorf("published before A came back (%d)", n)
+		}
+		r.onList = func() {
+			r.onList = nil
+			backErr = os.WriteFile(e.path("personal/notes.md"), []byte("A"), 0o644)
+			first = r.lists
+		}
+		return 0
+	})
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	// The first look after A came back finds it anew: the look that
 	// publishes it is a later one, a quiet time after.
 	var p int
 	var starts []time.Time
 	r.count(func() int { p, starts = r.publishedAt[0], slices.Clone(r.listTimes); return 0 })
-	first := slices.IndexFunc(starts, func(at time.Time) bool { return at.After(back) }) + 1
+	if backErr != nil || first == 0 {
+		t.Fatalf("A came back in look %d: %v", first, backErr)
+	}
 	if p <= first {
-		t.Fatalf("A was published by look %d, the first after it came back; it was seen to change, so by a later one", p)
+		t.Fatalf("A was published by look %d, the first after it came back (%d); it was seen to change, so by a later one", p, first)
 	}
 	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet-listSlack {
 		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.quiet)
@@ -3636,6 +3689,72 @@ func TestAModificationIsNotHeldForAnAdditionThatDoesNotFit(t *testing.T) {
 	}
 	if _, there := got["new.md"]; there {
 		t.Fatal("new.md went beside both removals' files")
+	}
+	// The removal stays: new.md goes with it once it is ripe.
+	for range 3 {
+		c.pass(time.Second)
+		e.mustOnce()
+	}
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("%d publications", n)
+	}
+	got = e.plane.sentFiles(t, 1)
+	if _, there := got[gone]; there || got["new.md"] != "new\n" || len(got) != configspec.MaxFiles {
+		t.Fatalf("published %d files, %s there %v, new.md %q", len(got), gone, there, got["new.md"])
+	}
+}
+
+// N26 (Codex's reproduction): at a revision of one file less than one may
+// hold, two new files ripe beside removals that keep changing (r1.md and
+// r2.md removed by turns): a.md, which fits, goes at its time; new.md,
+// which would make one file too many, waits, and goes once a removal
+// ripens with it.
+func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("a revision of as many files as one may hold takes a minute to make")
+	}
+	e := newEnv(t)
+	files := map[string]string{"r1.md": "r1\n", "r2.md": "r2\n"}
+	for i := 0; len(files) < configspec.MaxFiles-1; i++ {
+		files[fmt.Sprintf("f/%04d.md", i)] = "f\n"
+	}
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	c := e.clocked(2 * time.Second)
+	e.write("personal/a.md", "a\n")
+	e.write("personal/new.md", "new\n")
+	e.remove("personal/r1.md")
+	found := c.at
+	e.mustOnce()
+	gone := "r1.md"
+	alternate := func() {
+		c.pass(time.Second)
+		back := gone
+		gone = map[string]string{"r1.md": "r2.md", "r2.md": "r1.md"}[gone]
+		e.write("personal/"+back, files[back])
+		e.remove("personal/" + gone)
+		e.mustOnce()
+	}
+	for i := 0; len(e.plane.published) == 0; i++ {
+		if i == 12 {
+			t.Fatal("a.md was not published while the removals kept changing")
+		}
+		alternate()
+	}
+	if at := c.at.Sub(found); at != 4*time.Second {
+		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
+	}
+	got := e.plane.sentFiles(t, 0)
+	if _, there := got["new.md"]; there || len(got) != configspec.MaxFiles || got["a.md"] != "a\n" || got["r1.md"] != "r1\n" || got["r2.md"] != "r2\n" {
+		t.Fatalf("published %d files, a.md %q, new.md there %v, r1.md %q, r2.md %q", len(got), got["a.md"], there, got["r1.md"], got["r2.md"])
+	}
+	// While the removals keep changing, new.md does not fit.
+	for range 6 {
+		alternate()
+	}
+	if n := len(e.plane.published); n != 1 {
+		t.Fatalf("%d publications while no removal ripened", n)
 	}
 	// The removal stays: new.md goes with it once it is ripe.
 	for range 3 {
