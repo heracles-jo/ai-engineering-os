@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -56,6 +57,10 @@ const (
 	// asked too often): after each refusal before that the next wait is
 	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
+	// mismatchRetries is how many looks in a row whose publication met a
+	// head that had moved on are followed by one a quiet time after them
+	// rather than at the interval.
+	mismatchRetries = 2
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
 	// upgrade of the Control Plane comes to use the wait.
@@ -116,6 +121,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		callAt            time.Time // no wait begins before this
 		callOff           bool      // the Control Plane did not wait at the last call
 		refused           int       // waits refused for the moment, in a row
+		mismatches        int       // looks in a row whose publication met a moved head
 	)
 	defer func() {
 		if call != nil {
@@ -125,16 +131,17 @@ func (s *Syncer) Run(ctx context.Context) {
 	// glance takes a new glimpse and returns what changed in the owner's
 	// own scope since the one before, by path, and whether anything did.
 	// Changes found that the owner's scope had are found anew by the next
-	// look (Syncer.touched): what a look found, then saw change, is not
+	// look (Syncer.observed): what a look found, then saw change, is not
 	// the same content when a look finds it again.
 	glance := func() (own map[string]string, other bool) {
 		began := time.Now()
 		was := mark
 		mark = s.glance()
-		s.contradicted(mark)
+		own = mark.ownChanges(was)
+		s.observed(mark, own)
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
-		return mark.ownChanges(was), mark.other != was.other
+		return own, mark.other != was.other
 	}
 	// The glances begin with the first look that follows: a Worker that
 	// starts while another process holds the state directory, or without
@@ -226,7 +233,6 @@ func (s *Syncer) Run(ctx context.Context) {
 					}
 				}
 				if len(own) > 0 {
-					s.touched(own)
 					changedAt = last
 					mine := s.wrote[kindDirs["user"]]
 					for p := range own {
@@ -250,6 +256,18 @@ func (s *Syncer) Run(ctx context.Context) {
 				wait *= 20
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
+			// A publication that met a head that moved on is tried again a
+			// quiet time after this look, on the head as it is then: twice
+			// in a row at most, then at the interval (a Control Plane that
+			// always says so is not asked every quiet time).
+			if s.mismatched {
+				mismatches++
+			} else {
+				mismatches = 0
+			}
+			if s.mismatched && mismatches <= mismatchRetries {
+				next = earlier(next, last.Add(tm.quiet))
+			}
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {
 				// The wait is on heads that are not the ones seen now, or
 				// nothing but the interval is to make the Worker look.
@@ -347,7 +365,6 @@ func (s *Syncer) Run(ctx context.Context) {
 				if own, other := glance(); len(own) > 0 || other {
 					dirty, echo = true, false
 					if len(own) > 0 {
-						s.touched(own)
 						changedAt = time.Now()
 					}
 				}
@@ -448,11 +465,24 @@ func headsKey(heads map[string]string) string {
 }
 
 // glimpse is what a glance found: of the directory of the owner's own
-// scope, what each path was (and what could not be looked at, under keys
-// that are no path), and a digest of the rest.
+// scope, what each path was as text, for what changed (and what could not
+// be looked at, under keys that are no path), what it was (seen), and
+// whether the glance saw all of it (whole: it could open and list every
+// directory of it and stopped nowhere; a path missing from a glimpse that
+// is not whole may be one it did not see); and a digest of the rest.
 type glimpse struct {
 	own   map[string]string
+	seen  map[string]observation
+	whole bool
 	other string
+}
+
+// observation is what a glance saw at a path: an ordinary file as the
+// look takes it (Mode().IsRegular: the setuid, setgid and sticky bits do
+// not matter) and its size, or something else.
+type observation struct {
+	regular bool
+	size    int64
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
@@ -501,18 +531,23 @@ func (s *Syncer) glance() (out glimpse) {
 	if s.glanced != nil {
 		defer s.glanced(&out)
 	}
-	out = glimpse{own: map[string]string{}}
+	out = glimpse{own: map[string]string{}, seen: map[string]observation{}, whole: true}
 	top, err := openReal(nil, s.o.SyncDir)
 	if top != nil {
 		defer top.Close()
 	}
 	for _, name := range slices.Sorted(maps.Values(kindDirs)) {
 		if name == kindDirs["user"] {
-			emit := func(k, v string) { out.own[k] = v }
+			emit := func(k, v string) {
+				out.own[k] = v
+				if strings.HasPrefix(k, notPath) {
+					out.whole = false
+				}
+			}
 			if err != nil {
 				emit(notPath+"directory", "none")
 			} else {
-				glanceScope(emit, top, name)
+				glanceScope(emit, func(p string, o observation) { out.seen[p] = o }, top, name)
 			}
 			continue
 		}
@@ -521,7 +556,7 @@ func (s *Syncer) glance() (out glimpse) {
 		if err != nil {
 			emit(notPath+"directory", "none")
 		} else {
-			glanceScope(emit, top, name)
+			glanceScope(emit, func(string, observation) {}, top, name)
 		}
 		out.other += hex.EncodeToString(sum.Sum(nil))
 	}
@@ -554,7 +589,7 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 	return root, nil
 }
 
-func glanceScope(emit func(key, value string), top *os.Root, name string) {
+func glanceScope(emit func(key, value string), see func(string, observation), top *os.Root, name string) {
 	root, err := openReal(top, name)
 	if err != nil {
 		emit(notPath+"unopened", fmt.Sprint(errors.Is(err, fs.ErrNotExist)))
@@ -597,9 +632,11 @@ func glanceScope(emit func(key, value string), top *os.Root, name string) {
 			}
 			info, err := e.Info()
 			if err != nil {
-				emit(name, "gone")
+				// Listed, and gone or not to be told of by now: not seen.
+				emit(notPath+"gone "+name, "")
 				continue
 			}
+			see(name, observation{regular: info.Mode().IsRegular(), size: info.Size()})
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}
 		return true

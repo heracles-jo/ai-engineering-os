@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"math"
@@ -18,6 +19,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 )
 
 // The times of Run in these tests: short, so that a test takes a second
@@ -889,14 +893,23 @@ func TestTheAgeOfChanges(t *testing.T) {
 		{"its file was seen to change", time.Second, at("a"), "notes.md", false, first.Add(38 * time.Second)},
 		{"and then young", 5 * time.Second, at("a"), "", false, first.Add(38 * time.Second)},
 		{"and then old enough", 5 * time.Second, at("a"), "", true, first.Add(38 * time.Second)},
-		// What could not be looked at may be anything.
-		{"the directory could not be listed", 0, at("a"), notPath + "unlisted .", false, first.Add(48 * time.Second)},
+		// What a glance did not see is left to the looks: the age stays.
+		{"the directory could not be listed", 0, at("a"), notPath + "unlisted .", true, first.Add(38 * time.Second)},
 		{"no changes", 0, none, "", false, time.Time{}},
 	}
 	for _, step := range steps {
 		c.pass(step.pass)
 		if step.touched != "" {
-			s.touched(map[string]string{step.touched: ""})
+			// A glance that saw step.touched gone (or, for a key that is
+			// no path, could not see it all), and the rest as the look
+			// found it.
+			g := glimpse{seen: map[string]observation{}, whole: !strings.HasPrefix(step.touched, notPath)}
+			for p, a := range s.ages[scope] {
+				if p != step.touched {
+					g.seen[p] = observation{regular: true, size: a.size}
+				}
+			}
+			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
 		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
@@ -1582,6 +1595,17 @@ func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 // after.
 func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	t.Parallel()
+	// Another size, or the same size: then only reading the file tells
+	// the glance after the look that it holds something else.
+	for _, middle := range []string{"A, and B", "B"} {
+		t.Run(middle, func(t *testing.T) {
+			t.Parallel()
+			aChangeSeenAfterALookThatWrote(t, middle)
+		})
+	}
+}
+
+func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	tm := testTiming
@@ -1603,7 +1627,7 @@ func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 		r.onLooked = func(n int) {
 			if n == looks+3 {
 				// After the one more look (for the next word) read A.
-				e.write("personal/notes.md", "A, and B")
+				e.write("personal/notes.md", middle)
 				glancesAfter = r.glances
 			}
 		}
@@ -1797,12 +1821,18 @@ func TestAFailedApplicationIsRemembered(t *testing.T) {
 	if tries != 2 {
 		t.Fatalf("tried %d times at the time", tries)
 	}
-	// A new head is tried at once.
+	// A new head is not tried before the time either (the memory is of
+	// writing here, and ends by time alone); at the time it is.
 	other.write("personal/x.md", "x2\n")
 	other.looks(2)
 	e.mustOnce()
+	if tries != 2 {
+		t.Fatalf("tried %d times on a new head before the time", tries)
+	}
+	c.pass(time.Minute)
+	e.mustOnce()
 	if tries != 3 {
-		t.Fatalf("tried %d times on a new head", tries)
+		t.Fatalf("tried %d times on a new head at the time", tries)
 	}
 	e.syncer.fault = nil
 	c.pass(time.Minute)
@@ -2221,7 +2251,7 @@ func TestAFileBeingWrittenDoesNotGoWithAnother(t *testing.T) {
 			// the first part; it is the first part again when the look
 			// reads it.
 			e.write("personal/b.md", "the first part and more")
-			e.syncer.touched(map[string]string{"b.md": e.syncer.glance().own["b.md"]})
+			e.syncer.sawChange(e.syncer.glance(), "b.md")
 			e.write("personal/b.md", "the first part")
 			e.mustOnce()
 		}
@@ -2604,15 +2634,22 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 				t.Fatalf("tried %d times at the time", tries)
 			}
 			if tt.how != "missing" {
-				// A newer head: at once. (One that does not write a.md
-				// leaves nothing of the missing file to try.)
+				// A newer head is not tried before the time either: the
+				// memory is of writing here, and ends by time alone. (One
+				// that does not write a.md leaves nothing of the missing
+				// file to try.)
 				other.mustOnce()
 				other.write("personal/b.md", "b1\n")
 				other.looks(2)
 				c.pass(time.Second)
 				e.mustOnce()
+				if tries != 2 {
+					t.Fatalf("tried %d times on a newer head before the time", tries)
+				}
+				c.at = began.Add(16 * time.Second)
+				e.mustOnce()
 				if tries != 3 {
-					t.Fatalf("tried %d times on a newer head", tries)
+					t.Fatalf("tried %d times on a newer head at the time", tries)
 				}
 			}
 			broken = false
@@ -2722,7 +2759,7 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	first := c.at
 	kept := func(p string) bool { return s.ages[scope][p].since.Equal(first) }
 	c.pass(time.Second)
-	touch := func(p string) { s.touched(map[string]string{p: s.glance().own[p]}) }
+	touch := func(p string) { s.sawChange(s.glance(), p) }
 	later := time.Now().Add(time.Hour)
 	if err := os.Chtimes(e.path("personal/a.md"), later, later); err != nil {
 		t.Fatal(err)
@@ -2759,9 +2796,16 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 		t.Fatal("a file that holds something else kept its age")
 	}
 	e.mustOnce()
-	touch(notPath + "more")
-	if len(s.ages[scope]) != 0 {
-		t.Fatalf("what could not be looked at: %+v", s.ages[scope])
+	// A glance that stopped before it came to a.md says nothing of it:
+	// the age stays, unread (the looks read it again).
+	g := s.glance()
+	g.whole = false
+	delete(g.seen, "a.md")
+	g.own[notPath+"more"] = ""
+	was := s.ages[scope]["a.md"]
+	s.sawChange(g, notPath+"more")
+	if got, ok := s.ages[scope]["a.md"]; !ok || got != was {
+		t.Fatalf("what a glance did not see: %+v", s.ages[scope])
 	}
 }
 
@@ -3004,7 +3048,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		e.write("personal/a.md", "the first part")
 		e.mustOnce()
 		e.write("personal/a.md", "the first part and more")
-		seen := e.syncer.glance().own["a.md"]
+		seen := e.syncer.glance()
 		e.write("personal/a.md", "the first part")
 		reads := 0
 		e.syncer.fault = func(step, _ string) error {
@@ -3013,7 +3057,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 			}
 			return nil
 		}
-		e.syncer.touched(map[string]string{"a.md": seen})
+		e.syncer.sawChange(seen, "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the glance saw another size")
 		}
@@ -3029,7 +3073,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
 			t.Fatal(err)
 		}
-		seen := e.syncer.glance().own["a.md"]
+		seen := e.syncer.glance()
 		e.syncer.fault = func(step, path string) error {
 			if step == "hold" {
 				at = at.Add(time.Hour)
@@ -3037,7 +3081,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 			}
 			return nil
 		}
-		e.syncer.touched(map[string]string{"a.md": seen})
+		e.syncer.sawChange(seen, "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the file changed while it was read")
 		}
@@ -3048,7 +3092,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
 			t.Fatal(err)
 		}
-		e.syncer.touched(map[string]string{"a.md": e.syncer.glance().own["a.md"]})
+		e.syncer.sawChange(e.syncer.glance(), "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; !ok {
 			t.Fatal("the age was not kept though only the times changed")
 		}
@@ -3273,22 +3317,24 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
 			// Looks at the interval: the glances find nothing to look for.
 			r := e.run("absent", time.Second, nil)
-			p := e.path("personal/x.md")
+			rel := "x.md"
 			if !removal {
-				p = e.path("personal/new.md")
+				rel = "new.md"
 			}
+			p := e.path("personal/" + rel)
+			var errs []error
 			do := func() {
 				if removal {
-					_ = os.Remove(p)
+					errs = append(errs, os.Remove(p))
 				} else {
-					_ = os.WriteFile(p, []byte("the first part"), 0o644)
+					errs = append(errs, os.WriteFile(p, []byte("the first part"), 0o644))
 				}
 			}
 			undo := func() {
 				if removal {
-					_ = os.WriteFile(p, []byte("x\n"), 0o644)
+					errs = append(errs, os.WriteFile(p, []byte("x\n"), 0o644))
 				} else {
-					_ = os.Remove(p)
+					errs = append(errs, os.Remove(p))
 				}
 			}
 			// The glances of the test see the directory as it is now:
@@ -3296,7 +3342,7 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			// soon or too late for either would.
 			r.count(func() int { r.blind = true; return 0 })
 			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
-			step, again := 0, 0
+			step, again, established := 0, 0, false
 			r.count(func() int {
 				r.onList = func() {
 					switch step {
@@ -3310,6 +3356,8 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				}
 				r.onLooked = func(int) {
 					if step == 1 {
+						// Run's goroutine, between the look and its glance.
+						_, established = r.syncer.ages[e.personal.ID][rel]
 						step = 2
 						undo()
 					}
@@ -3317,18 +3365,31 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				return 0
 			})
 			waitFor(t, "the change made again", func() bool { return r.count(func() int { return step }) == 3 })
-			time.Sleep(time.Duration(testTiming.deferMost+1) * testTiming.quiet)
-			if at := r.count(func() int {
-				if len(r.publishedAt) == 0 {
-					return 0
+			waitFor(t, "the look that found it made again", func() bool { return r.looked() >= again })
+			r.count(func() int {
+				if !established {
+					t.Errorf("the first look did not find %s changed", rel)
 				}
-				return r.publishedAt[0]
-			}); at != 0 && at <= again {
-				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
+				if err := errors.Join(errs...); err != nil || len(errs) != 3 {
+					t.Errorf("the changes: %v", errs)
+				}
+				if err := r.errs[again-1]; err != nil {
+					t.Errorf("look %d: %v", again, err)
+				}
+				if len(r.publishedAt) > 0 && r.publishedAt[0] <= again {
+					t.Errorf("published by look %d, the one that found it made again (%d) or before", r.publishedAt[0], again)
+				}
+				return 0
+			})
+			if t.Failed() {
+				t.FailNow()
 			}
 			// Glances that see the directory: it goes once it is ripe.
 			r.count(func() int { r.blind, r.frozen = false, nil; return 0 })
 			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if at := r.count(func() int { return r.publishedAt[0] }); at <= again {
+				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
+			}
 			got := r.sentFiles(t, 0)
 			if _, there := got["x.md"]; removal == there || (!removal && got["new.md"] != "the first part") {
 				t.Fatalf("published %v", got)
@@ -3422,5 +3483,583 @@ func TestAFileNeverPlacedIsNoRenameHere(t *testing.T) {
 	}
 	if raw, err := os.ReadFile(e.path("personal/foo.md")); err != nil || string(raw) != "mine\n" {
 		t.Fatalf("the owner's file: %q, %v", raw, err)
+	}
+}
+
+// N24: a file with the setuid, setgid or sticky bit is an ordinary file
+// to the glance as to the look: it ripens and goes, its bytes as they are.
+func TestAFileWithSpecialModeBitsIsPublished(t *testing.T) {
+	t.Parallel()
+	for _, bit := range []fs.FileMode{fs.ModeSetgid, fs.ModeSticky, fs.ModeSetuid} {
+		t.Run(bit.String(), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run("absent", time.Second, nil)
+			p := e.path("personal/s.md")
+			if err := os.WriteFile(p, []byte("special\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(p, 0o644|bit); err != nil {
+				t.Skipf("the system does not let this user set %v: %v", bit, err)
+			}
+			if info, err := os.Lstat(p); err != nil || info.Mode()&bit == 0 || !info.Mode().IsRegular() {
+				t.Skipf("the system did not keep %v: %v, %v", bit, info, err)
+			}
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if got := r.sentFiles(t, 0); got["s.md"] != "special\n" || got["x.md"] != "x\n" {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}
+
+// N25: a glance that did not see the whole scope does not take a path it
+// did not see for one that is gone. (A) The sync directory can be passed
+// through but not listed: the looks reach personal/ by its path, the
+// glance cannot open the directory. (B) The glance stops at maxScanned
+// entries, empty directories counted, before the file; the look counts
+// files. Either way the file goes.
+func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
+	t.Parallel()
+	t.Run("a sync directory that cannot be listed", func(t *testing.T) {
+		t.Parallel()
+		if os.Geteuid() == 0 {
+			t.Skip("as root every directory can be listed")
+		}
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", time.Second, nil)
+		t.Cleanup(func() { _ = os.Chmod(e.syncDir, 0o755) })
+		if err := os.Chmod(e.syncDir, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		if f, err := os.Open(e.syncDir); err == nil {
+			f.Close()
+			t.Skip("the sync directory can still be opened")
+		}
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+		if got := r.sentFiles(t, 0); got["a.md"] != "a1\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
+	t.Run("more entries than a glance looks at", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		e.looks(2)
+		for i := range maxScanned + 1 {
+			if err := os.Mkdir(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The glance stops in the directories, before z.md comes.
+		if g := e.syncer.glance(); g.whole {
+			t.Fatal("the glance saw the whole scope")
+		}
+		r := e.run("absent", time.Second, nil)
+		e.write("personal/z.md", "z\n")
+		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+		if got := r.sentFiles(t, 0); got["z.md"] != "z\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
+}
+
+// N26: at a revision of as many files as one may hold, a.md changed once
+// goes alone at its time though a new file, ripe beside it, would make one
+// file too many without a removal, and the removals keep changing (r1.md
+// and r2.md are removed by turns, the other put back). new.md goes once a
+// removal ripens with it.
+func TestAModificationIsNotHeldForAnAdditionThatDoesNotFit(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("a revision of as many files as one may hold takes a minute to make")
+	}
+	e := newEnv(t)
+	files := map[string]string{"a.md": "a0\n", "r1.md": "r1\n", "r2.md": "r2\n"}
+	for i := 0; len(files) < configspec.MaxFiles; i++ {
+		files[fmt.Sprintf("f/%04d.md", i)] = "f\n"
+	}
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	c := e.clocked(2 * time.Second)
+	e.write("personal/a.md", "a1\n")
+	e.write("personal/new.md", "new\n")
+	e.remove("personal/r1.md")
+	found := c.at
+	e.mustOnce()
+	gone := "r1.md"
+	for i := 0; len(e.plane.published) == 0; i++ {
+		if i == 12 {
+			t.Fatal("a.md was not published while the removals kept changing")
+		}
+		c.pass(time.Second)
+		back := gone
+		gone = map[string]string{"r1.md": "r2.md", "r2.md": "r1.md"}[gone]
+		e.write("personal/"+back, files[back])
+		e.remove("personal/" + gone)
+		e.mustOnce()
+	}
+	if at := c.at.Sub(found); at != 4*time.Second {
+		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
+	}
+	got := e.plane.sentFiles(t, 0)
+	if len(got) != configspec.MaxFiles || got["a.md"] != "a1\n" || got["r1.md"] != "r1\n" || got["r2.md"] != "r2\n" {
+		t.Fatalf("published %d files, a.md %q, r1.md %q, r2.md %q, new.md %q", len(got), got["a.md"], got["r1.md"], got["r2.md"], got["new.md"])
+	}
+	if _, there := got["new.md"]; there {
+		t.Fatal("new.md went beside both removals' files")
+	}
+	// The removal stays: new.md goes with it once it is ripe.
+	for range 3 {
+		c.pass(time.Second)
+		e.mustOnce()
+	}
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("%d publications", n)
+	}
+	got = e.plane.sentFiles(t, 1)
+	if _, there := got[gone]; there || got["new.md"] != "new\n" || len(got) != configspec.MaxFiles {
+		t.Fatalf("published %d files, %s there %v, new.md %q", len(got), gone, there, got["new.md"])
+	}
+}
+
+// N27: a publication that meets a head that moved on (another PC published
+// another file between the heads and the publication) is tried again a
+// quiet time after that look, not at the interval, on the head as it is
+// then: that look applies the other PC's file and sends a.md as old as it
+// was. A Control Plane that answers so again and again is asked twice a
+// quiet time on, then at the interval.
+func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
+	t.Parallel()
+	const interval = 10 * time.Second
+	soon := testTiming.quiet + time.Second
+	t.Run("another PC published meanwhile", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n", "b.md": "b0\n"})
+		r := e.run("absent", interval, nil)
+		r.count(func() int {
+			e.plane.onPublish = func() {
+				e.plane.onPublish = nil
+				e.plane.publish(e.personal, map[string]string{"x.md": "x\n", "b.md": "b1\n"})
+			}
+			return 0
+		})
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "the second attempt", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 2 })
+		var first, second int
+		var ended, began time.Time
+		waitFor(t, "the look of the second attempt", func() bool {
+			return r.count(func() int {
+				first, second = r.publishedAt[0], r.publishedAt[1]
+				if len(r.lookTimes) < second {
+					return 0
+				}
+				ended, began = r.lookTimes[first-1], r.listTimes[second-1]
+				return 1
+			}) == 1
+		})
+		if second != first+1 {
+			t.Fatalf("tried again by look %d after look %d", second, first)
+		}
+		if d := began.Sub(ended); d > soon {
+			t.Fatalf("the look that tried again began %s after the one that met the moved head ended", d)
+		}
+		if got := r.sentFiles(t, 1); got["a.md"] != "a1\n" || got["b.md"] != "b1\n" {
+			t.Fatalf("published %v", got)
+		}
+		if raw, err := os.ReadFile(e.path("personal/b.md")); err != nil || string(raw) != "b1\n" {
+			t.Fatalf("b.md: %q, %v", raw, err)
+		}
+	})
+	t.Run("a Control Plane that always says the head moved", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", interval, nil)
+		r.count(func() int { e.plane.answer = &Published{ParentMismatch: true}; return 0 })
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "three attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 3 })
+		var at []int
+		var starts, ends []time.Time
+		r.count(func() int {
+			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+			return 0
+		})
+		for i := 1; i < 3; i++ {
+			if at[i] != at[i-1]+1 {
+				t.Fatalf("attempts by looks %v", at)
+			}
+			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > soon {
+				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
+			}
+		}
+		third := at[2]
+		waitFor(t, "the look after the third attempt", func() bool { return r.looked() > third })
+		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
+		if d := starts[third].Sub(ends[third-1]); d < interval*8/10-testTiming.quiet {
+			t.Fatalf("the look after three attempts in a row began %s after the third, not at the interval", d)
+		}
+	})
+}
+
+// N28: files of the shared revision that cannot be written again are
+// remembered on their own, by time alone: not tried before the time
+// whatever head is listed, and not reported over a head refused in the
+// same look. Whatever the error: a pack fetched again that is refused
+// too is not fetched again before the time.
+func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
+	t.Parallel()
+	t.Run("beside a refused head", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		c := e.clocked(2 * time.Second)
+		e.syncer.retryAfter = 8 * time.Second
+		e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"})
+		e.mustOnce()
+		r0 := e.shared.Head.ID
+		e.remove("shared/x.md")
+		refused := e.plane.author.CommitEntries("", []spectest.Entry{{Path: "x.md", Content: "no manifest\n"}})
+		e.plane.head(e.shared, refused, sha256Sum(""))
+		r1 := e.shared.Head.ID
+		tries := 0
+		e.syncer.fault = func(step, path string) error {
+			if path == "x.md" && (step == "stage" || step == "commit") {
+				tries++
+				return os.ErrPermission
+			}
+			return nil
+		}
+		began := c.at
+		for i := range 8 {
+			e.mustOnce()
+			if tries != 1 {
+				t.Fatalf("look %d: %d attempts to write x.md", i+1, tries)
+			}
+			if got := e.last(e.shared); !got.Failed || got.Reason != "manifest.missing" || got.FailedRevisionID != r1 || got.AppliedRevisionID != r0 {
+				t.Fatalf("look %d: the report %+v", i+1, got)
+			}
+			c.pass(time.Second)
+		}
+		c.at = began.Add(8 * time.Second)
+		e.syncer.fault = nil
+		e.mustOnce()
+		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
+			t.Fatalf("x.md: %q, %v", raw, err)
+		}
+	})
+	t.Run("a pack fetched again that is refused", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		c := e.clocked(2 * time.Second)
+		e.syncer.retryAfter = 8 * time.Second
+		e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"})
+		e.mustOnce()
+		applied := e.shared.Head
+		if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
+			t.Fatal(err)
+		}
+		good := e.plane.packs[applied.GitCommit]
+		e.plane.packs[applied.GitCommit] = []byte("PACK, but not one")
+		e.remove("shared/x.md")
+		fetched := len(e.plane.fetched)
+		began := c.at
+		for i := range 8 {
+			e.mustOnce()
+			if n := len(e.plane.fetched) - fetched; n != 1 {
+				t.Fatalf("look %d: fetched %d times", i+1, n)
+			}
+			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID {
+				t.Fatalf("look %d: the report %+v", i+1, got)
+			}
+			c.pass(time.Second)
+		}
+		e.plane.packs[applied.GitCommit] = good
+		c.at = began.Add(8 * time.Second)
+		e.mustOnce()
+		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
+			t.Fatalf("x.md: %q, %v", raw, err)
+		}
+		if got := e.last(e.shared); got.Failed {
+			t.Fatalf("the report once written: %+v", got)
+		}
+	})
+}
+
+// sawChange is a glance g that saw the paths change: Run's glance tells
+// observed so.
+func (s *Syncer) sawChange(g glimpse, paths ...string) {
+	changed := map[string]string{}
+	for _, p := range paths {
+		changed[p] = g.own[p]
+	}
+	s.observed(g, changed)
+}
+
+// Liveness (round 9): a file of the owner's scope that is saved once and
+// stays as it is goes, through Run, within a bounded number of looks and
+// time, whatever else is going on: in each of the states that once held
+// such a file back. (The interval is short, as a safety net: the bound
+// is a few of them.)
+func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
+	t.Parallel()
+	const interval = 3 * time.Second
+	var failedOnce atomic.Bool
+	type state struct {
+		name string
+		// files is the revision to begin with; live the file saved
+		// once (a new one unless the revision holds it).
+		files map[string]string
+		live  string
+		// before runs before Run starts; during, once it runs, and
+		// returns what to stop.
+		before func(t *testing.T, e *env, srv *served)
+		during func(t *testing.T, e *env, r *running) func()
+		short  bool
+	}
+	keepWriting := func(path string, every time.Duration) func() {
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; ; i++ {
+				select {
+				case <-stop:
+					return
+				case <-time.After(every):
+				}
+				_ = os.WriteFile(path, []byte(fmt.Sprintf("%d\n", i)), 0o644)
+			}
+		}()
+		return func() { close(stop); <-done }
+	}
+	states := []state{
+		{name: "ordinary", short: true},
+		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			p := e.path("personal/live.md")
+			if err := os.Chmod(p, 0o644|fs.ModeSetgid); err != nil {
+				t.Skipf("setgid: %v", err)
+			}
+			if info, err := os.Lstat(p); err != nil || info.Mode()&fs.ModeSetgid == 0 {
+				t.Skip("the system did not keep the setgid bit")
+			}
+			return nil
+		}},
+		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			if os.Geteuid() == 0 {
+				t.Skip("as root every directory can be listed")
+			}
+			t.Cleanup(func() { _ = os.Chmod(e.syncDir, 0o755) })
+			if err := os.Chmod(e.syncDir, 0o311); err != nil {
+				t.Fatal(err)
+			}
+			return func() { _ = os.Chmod(e.syncDir, 0o755) }
+		}},
+		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
+			for i := range maxScanned + 1 {
+				if err := os.MkdirAll(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}},
+		{name: "another file changing all the time", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			return keepWriting(e.path("personal/busy.md"), testTiming.quiet/3)
+		}},
+		{name: "a rename by case pending", short: true, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() {
+			if !caseBlind(t) {
+				t.Skip("names one case apart are two files here")
+			}
+			stop, done := make(chan struct{}), make(chan struct{})
+			go func() {
+				defer close(done)
+				names := []string{"Foo.md", "foo.md"}
+				for i := 0; ; i++ {
+					select {
+					case <-stop:
+						return
+					case <-time.After(testTiming.quiet / 3):
+					}
+					_ = os.Rename(e.path("personal/"+names[i%2]), e.path("personal/"+names[(i+1)%2]))
+				}
+			}()
+			return func() { close(stop); <-done }
+		}},
+		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", during: func(t *testing.T, e *env, r *running) func() {
+			e.write("personal/new.md", "no room\n")
+			return keepWriting(e.path("personal/f/0001.md"), testTiming.quiet/3)
+		}},
+		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() {
+			r.count(func() int {
+				e.plane.publishErr = errors.New("unreachable")
+				e.plane.onPublish = nil
+				return 0
+			})
+			waitFor(t, "the failed publication", func() bool { return r.count(func() int { return e.plane.attempts }) >= 1 })
+			r.count(func() int { e.plane.publishErr = nil; return 0 })
+			return nil
+		}},
+		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
+			srv.fault = func(step, path string) error {
+				if step == "readback" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
+					return os.ErrPermission
+				}
+				return nil
+			}
+		}, during: func(t *testing.T, e *env, r *running) func() {
+			r.count(func() int {
+				files := map[string]string{"x.md": "x\n", "other.md": "from another PC\n"}
+				e.plane.publish(e.personal, files)
+				return 0
+			})
+			waitFor(t, "the failed application", failedOnce.Load)
+			return nil
+		}},
+	}
+	for _, st := range states {
+		t.Run(st.name, func(t *testing.T) {
+			t.Parallel()
+			if testing.Short() && !st.short {
+				t.Skip("it takes long to make")
+			}
+			e := newEnv(t)
+			files := map[string]string{"x.md": "x\n"}
+			maps.Copy(files, st.files)
+			live := st.live
+			if live == "" {
+				live = "live.md"
+			}
+			if live == "f/0000.md" {
+				for i := 0; len(files) < configspec.MaxFiles; i++ {
+					files[fmt.Sprintf("f/%04d.md", i)] = "f\n"
+				}
+			}
+			e.plane.publish(e.personal, files)
+			r := e.run("absent", interval, func(srv *served) {
+				if st.before != nil {
+					st.before(t, e, srv)
+				}
+			})
+			e.write("personal/"+live, "live\n")
+			from := r.looked()
+			began := time.Now()
+			if st.during != nil {
+				if stop := st.during(t, e, r); stop != nil {
+					defer stop()
+				}
+			}
+			var at int
+			// Looks of a directory of thousands of entries take seconds
+			// under the race detector: the bound for them is in looks.
+			until := time.Now().Add(patience)
+			if !st.short {
+				until = time.Now().Add(5 * time.Minute)
+			}
+			for !(r.count(func() int {
+				for i, look := range r.publishedAt {
+					if i < len(e.plane.published) && e.plane.sentFiles(t, i)[live] == "live\n" {
+						at = look
+						return 1
+					}
+				}
+				return 0
+			}) == 1) {
+				if time.Now().After(until) {
+					t.Fatalf("%s was not published", live)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			d := time.Since(began)
+			t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
+			if n := at - from; n > 12 {
+				t.Fatalf("published by the %d-th look after it was saved", n)
+			}
+			if st.short && d > 5*interval {
+				t.Fatalf("published %s after it was saved", d)
+			}
+		})
+	}
+}
+
+// Safety (round 9): nothing is published that did not stay as it is for
+// the quiet time. A writer saves version after version of a file, each
+// for less than the quiet time (same size and other sizes by turns), then
+// leaves the last: only the last is ever published, whatever the glances
+// and looks saw in between.
+func TestWhatDidNotStayIsNotPublished(t *testing.T) {
+	t.Parallel()
+	// Looks for glances only; at a short interval; and for words of the
+	// Control Plane that the shared scope moved, all the time (looks closer
+	// than the quiet time: two of them may find a version that did not
+	// stay).
+	for _, how := range []struct {
+		name, how string
+		interval  time.Duration
+	}{{"glances", "absent", never}, {"a short interval", "absent", testTiming.quiet / 2}, {"the shared scope moving all the time", "", never}} {
+		t.Run(how.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run(how.how, how.interval, nil)
+			p := e.path("personal/notes.md")
+			// How long each version may have been there at the most: from
+			// before it was written to after the next was. On a loaded
+			// machine a sleep may last longer than asked: a version that
+			// did stay the quiet time may go.
+			began, ended := map[string]time.Time{}, map[string]time.Time{}
+			var prev string
+			for i := range 40 {
+				if how.how == "" {
+					// A word of the Control Plane, and a look, soon.
+					r.count(func() int {
+						e.plane.publish(e.shared, map[string]string{"s.md": fmt.Sprintf("%d\n", i)})
+						return 0
+					})
+				}
+				content := fmt.Sprintf("v%02d\n", i)
+				if i%3 == 0 {
+					content = fmt.Sprintf("version %d\n", i)
+				}
+				began[content] = time.Now()
+				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if prev != "" {
+					ended[prev] = time.Now()
+				}
+				prev = content
+				time.Sleep(testTiming.quiet / time.Duration(2+i%3))
+			}
+			if err := os.WriteFile(p, []byte("last\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ended[prev] = time.Now()
+			waitFor(t, "the publication", func() bool {
+				return r.count(func() int {
+					for i := range e.plane.published {
+						if e.plane.sentFiles(t, i)["notes.md"] == "last\n" {
+							return 1
+						}
+					}
+					return 0
+				}) == 1
+			})
+			r.count(func() int {
+				for i := range e.plane.published {
+					got, ok := e.plane.sentFiles(t, i)["notes.md"]
+					if !ok || got == "last\n" {
+						continue
+					}
+					if stayed := ended[got].Sub(began[got]); stayed < testTiming.quiet {
+						t.Errorf("publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
+					} else {
+						t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)
+					}
+				}
+				return 0
+			})
+		})
 	}
 }

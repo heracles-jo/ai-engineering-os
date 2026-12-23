@@ -212,10 +212,11 @@ type Syncer struct {
 	// and when a look first found that (ADR-016 decision 4, ADR-034
 	// decision 2). A change is ripe when the look before found it too, it
 	// is at least confirmAge old, and it was not changing while it was
-	// read; whatever made the Worker look. A glance that finds a path
-	// changed makes the next look find it anew (touched): content a look
-	// found, that was then seen to change, is not the same content when a
-	// look finds it again.
+	// read; whatever made the Worker look. A glance that contradicts it, or
+	// finds its path changed and the file holding something else, makes
+	// the next look find it anew (observed): content a look found, that was
+	// then seen to change, is not the same content when a look finds it
+	// again.
 	ages map[string]map[string]pathAge
 	// groupWait is how long a ripe change waits for the other changes of
 	// its scope to ripen too, counted from when a look first found it:
@@ -245,7 +246,10 @@ type Syncer struct {
 	// the look that confirms them: Run looks again once they are old
 	// enough (ripe) and the directory is quiet, not at the interval.
 	unconfirmed bool
-	ripe        time.Time
+	// mismatched says the Control Plane answered a publication of the last
+	// look that the head moved on meanwhile: Run looks again soon.
+	mismatched bool
+	ripe       time.Time
 	// alone, when it is not zero, is when a ripe change may go without
 	// the rest of its scope (groupWait after a look first found it): a
 	// time Run keeps to, whatever is saved meanwhile (ADR-034).
@@ -270,9 +274,13 @@ type Syncer struct {
 	// Run tells by them which changes after a look are its own.
 	wrote  map[string]map[string]bool
 	undone map[string]bool
-	// stalled is, by scope, the head an application failed on (not a
-	// refusal: the disk, git, the record) and when a look tries it again
-	// (ADR-034): looks for other reasons before then do not.
+	// stalled is, by scope, the memory of a failure to write into its
+	// directory: of applying a head (not a refusal by rule: that has its
+	// own memory, l.Refused), of placing files of the revision, or of
+	// writing them again, whatever the error and whatever the head. It ends
+	// by time alone (retryAfter from the start of the look that failed).
+	// While it lives nothing is written into that directory, nothing of
+	// it is published, and its report says it failed (ADR-034).
 	stalled map[string]stalledHead
 	// following, when set, is called by Once when it holds the state
 	// directory and has the heads, before it looks at a directory. Run
@@ -373,7 +381,7 @@ func realDir(dir string) error {
 func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
-	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
+	s.unconfirmed, s.ripe, s.alone, s.mismatched = false, time.Time{}, time.Time{}, false
 	s.began = s.now()
 	if s.begun != nil {
 		s.begun(s.began)
@@ -569,13 +577,20 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if st, ok := s.stalled[sc.ID]; ok && (sc.Head == nil || st.head != sc.Head.ID || !s.began.Before(st.until)) {
+	if st, ok := s.stalled[sc.ID]; ok && !s.began.Before(st.until) {
 		delete(s.stalled, sc.ID)
 	}
-	if st, waits := s.stalled[sc.ID]; waits && !current {
-		// The application of this head failed a moment ago: it is tried
-		// again at the interval, not at every look.
-		report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+	st, waits := s.stalled[sc.ID]
+	if waits {
+		// Writing here failed a moment ago: nothing is written here again
+		// before the time, whatever head is listed meanwhile (a failure of
+		// the disk would fail for it too), and the scope stays failed. A
+		// head refused before is still reported as such: that says more.
+		if h := sc.Head; !current && h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID {
+			s.fail(&report, sc.ID, *h, refuse(l.Refused.Reason))
+		} else {
+			report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+		}
 	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
@@ -597,15 +612,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		if st, waits := s.stalled[sc.ID]; waits {
-			// An application failed a moment ago, of a head or of files
-			// of the revision: nothing is written here again before the
-			// time, and nothing is published (the directory does not
-			// follow its revision).
+		if _, waits := s.stalled[sc.ID]; waits {
+			// Nothing is written here before the time, and nothing is
+			// published (the directory does not follow its revision).
 			current = false
-			if len(lc.missing) > 0 {
-				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
-			}
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
@@ -614,7 +624,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-				s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+				s.fail(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+				s.stall(sc.ID, l.RevisionID)
 				current = false
 			}
 			if lc, _, err = t.survey(&l); err != nil {
@@ -680,28 +691,29 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	} else if l.RevisionID != "" {
 		// The shared scope is only received: the directory is brought to
 		// the revision it follows. A file that went missing is written
-		// again, and what was changed here is counted and left. While an
-		// application failure is remembered, nothing is written here
-		// before the time (as in the owner's scope); writing them failing
-		// is such a failure.
+		// again, and what was changed here is counted and left; not while
+		// a failure to write here is remembered (stalled), and failing to
+		// write them is such a failure, whatever the error (a pack fetched
+		// again that is refused too). The report keeps the first failure
+		// of the look: a head refused in it says more.
 		report.Drift = l.Drift
-		if st, waits := s.stalled[sc.ID]; waits {
-			if !report.Failed {
-				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
-			}
-		} else if drift, err := s.settle(ctx, t, r, l); err != nil {
-			if ctx.Err() != nil {
+		if _, waits := s.stalled[sc.ID]; !waits {
+			if drift, err := s.settle(ctx, t, r, l); err == nil {
+				report.Drift = drift
+				if l.Drift != drift {
+					l.Drift = drift
+					if err := l.save(dir); err != nil {
+						return err
+					}
+				}
+			} else if ctx.Err() != nil {
 				return err
-			}
-			failed = true
-			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-			s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
-		} else {
-			report.Drift = drift
-			if l.Drift != drift {
-				l.Drift = drift
-				if err := l.save(dir); err != nil {
-					return err
+			} else {
+				failed = true
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+				s.stall(sc.ID, l.RevisionID)
+				if !report.Failed {
+					report.Failed, report.FailedRevisionID, report.Reason = true, l.RevisionID, "apply.failed"
 				}
 			}
 		}
@@ -730,20 +742,35 @@ type pathAge struct {
 	size   int64 // of the content the look read
 }
 
-// fits says whether what a glance saw at the path (its glimpse, "" for
-// nothing there) can be what the look found: nothing for a removal, an
-// ordinary file of the size the look read otherwise. When it cannot, the
-// glance saw something else there, whatever is there by now.
-func (a pathAge) fits(seen string) bool {
-	if a.digest == "" {
-		return seen == ""
+// verdict is what an observation of a glance says of a change a look
+// found: it contradicts it, it is consistent with it, or the glance did
+// not see the path (unknown: the looks decide, it neither forgets nor
+// confirms).
+type verdict int
+
+const (
+	unknown verdict = iota
+	consistent
+	contradicts
+)
+
+// against says what g says of the change a at path p: something there
+// for a removal, nothing there for a file (when g saw the whole scope),
+// no ordinary file, or another size, contradicts it.
+func (a pathAge) against(g glimpse, p string) verdict {
+	o, there := g.seen[p]
+	switch {
+	case !there && !g.whole:
+		return unknown
+	case a.digest == "":
+		if there {
+			return contradicts
+		}
+		return consistent
+	case there && o.regular && o.size == a.size:
+		return consistent
 	}
-	f := strings.Fields(seen)
-	if len(f) < 2 || !strings.HasPrefix(f[0], "-") {
-		return false
-	}
-	n, err := strconv.ParseInt(f[1], 10, 64)
-	return err == nil && n == a.size
+	return contradicts
 }
 
 // settled records what a look found of the changes of a scope and
@@ -753,11 +780,18 @@ func (a pathAge) fits(seen string) bool {
 //     changing while it was read (a path that was is no change: it is
 //     not sent);
 //   - when every change is ripe and nothing was changing, all of them;
-//   - otherwise the ripe ones alone, once one of them has waited
-//     groupWait for the rest, and only when the revision they would make
-//     holds no more files than one may and no two names one case apart
-//     (the rest may be what keeps it within the rules: a rename);
+//   - otherwise, once one ripe change has waited groupWait for the rest, a
+//     part: every ripe change of a file the revision holds (a change or a
+//     removal: it names nothing new, so the revision it makes is within
+//     the rules about the revision as a whole), and the ripe additions
+//     too when the revision with them holds no more files than one may
+//     and no two names one case apart (fitsAlone; the rest may be what
+//     keeps it so: a removal, a rename). A part that is empty is none;
 //   - otherwise nothing.
+//
+// The alone time of a change left is when it has waited groupWait; a
+// ripe addition that was left out of a part has none: it goes with the
+// rest, or in a part once the revision has room for it.
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
@@ -792,19 +826,30 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		}
 	}
 	var out map[string]bool
-	fits := true
+	// waiting are ripe additions that did not fit with the rest: they go
+	// with the rest, not alone, and no look is made for them alone.
+	waiting := map[string]bool{}
+	waited := false
+	for p := range ripe {
+		waited = waited || now.Sub(ages[p].since) >= s.groupWait
+	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
 		out = ripe
-	case len(ripe) > 0:
+	case waited:
+		out = map[string]bool{}
 		for p := range ripe {
-			if now.Sub(ages[p].since) >= s.groupWait {
-				out = ripe
-				break
+			if _, held := l.Files[p]; held {
+				out[p] = true
+			} else {
+				waiting[p] = true
 			}
 		}
-		if out != nil && !fitsAlone(l, lc, out) {
-			out, fits = nil, false
+		if fitsAlone(l, lc, ripe) {
+			out, waiting = ripe, map[string]bool{}
+		}
+		if len(out) == 0 {
+			out = nil
 		}
 	}
 	if !current || (len(ages) == len(out) && !moving) {
@@ -819,7 +864,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			continue
 		}
 		all = later(all, a.since.Add(s.confirmAge))
-		if fits {
+		if !waiting[p] {
 			alone := a.since.Add(max(s.confirmAge, s.groupWait))
 			if next.IsZero() || alone.Before(next) {
 				next = alone
@@ -876,39 +921,26 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 	return len(configspec.CaseConflicts(names)) == 0
 }
 
-// touched is told what a glance found changed in the directory of the
-// owner's own scope: by path, what the glance saw there ("" for nothing;
-// and keys that are no path, for what could not be looked at). A change
-// at one of them keeps its age only when what the glance saw can be what
-// the look found (fits), and the file still holds that, read as a look
-// reads it, and did not change while it was read: its times or its mode
-// alone changed. Otherwise it is found anew by the next look: its age
-// begins again there. What could not be looked at may be any of them.
-func (s *Syncer) touched(seen map[string]string) {
-	for scopeID, ages := range s.ages {
-		for p, glimpsed := range seen {
-			if strings.HasPrefix(p, notPath) {
-				delete(s.ages, scopeID)
-				break
-			}
-			if a, ok := ages[p]; ok && !(a.fits(glimpsed) && s.holds(p, a.digest)) {
-				delete(ages, p)
-			}
-		}
-	}
-}
-
-// contradicted is told every glance of the directories: a change of the
-// owner's own scope that what the glance saw at its path cannot be (fits:
-// nothing there for a file, something for a removal, another size, no
-// ordinary file) is found anew by the next look, whatever the glance
-// before saw there. (A look may have found it between the two, and the
-// writer undone it before either.)
-func (s *Syncer) contradicted(g glimpse) {
+// observed is told every glance of the directories, with what it found
+// changed in the owner's own scope since the glance before (by path; keys
+// that are no path are ignored: what they stand for is in g.whole). A
+// change a look found keeps its age unless the glance contradicts it
+// (against), whatever the glance before saw there: a look may have found
+// it between the two, and the writer undone it before either. One the
+// glance saw changed and is consistent with keeps it only when the file
+// still holds what the look found, read as a look reads it, and did not
+// change while it was read: its times or its mode alone changed. One it
+// did not see keeps it, unread: the next looks read it again.
+func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	for _, ages := range s.ages {
 		for p, a := range ages {
-			if !a.fits(g.own[p]) {
+			switch a.against(g, p) {
+			case contradicts:
 				delete(ages, p)
+			case consistent:
+				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
+					delete(ages, p)
+				}
 			}
 		}
 	}
@@ -954,21 +986,29 @@ func stamp(root *os.Root, p string) string {
 }
 
 // applyFailed reports that head could not be applied to the directory of
-// scopeID, and, unless it was refused, remembers it: the same head is not
-// tried again before retryAfter from the start of this look, whatever
-// makes the Worker look. A refusal is remembered as such (l.Refused). It
-// is the one place for both applications: of a head a listing named, and
-// of the revision a publication became. Only the Worker's own context
-// ending is no failure; an operation that ran out of its own time is.
+// scopeID, and, unless it was refused by rule, remembers it (stall). A
+// refusal is remembered as such (l.Refused), and is met again at every
+// look: were it a failure to write, its memory would be renewed at every
+// look, and the files of the revision followed would never be written
+// again. It is the one place for both applications: of a head a listing
+// named, and of the revision a publication became. Only the Worker's own
+// context ending is no failure; an operation that ran out of its own
+// time is.
 func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
 	s.fail(report, scopeID, head, err)
 	if ruleOf(err) == "" {
-		s.stalled[scopeID] = stalledHead{head: head.ID, until: s.began.Add(s.retryAfter)}
+		s.stall(scopeID, head.ID)
 	}
 }
 
-// stalledHead is a head whose application failed, and when it may be
-// tried again.
+// stall remembers that writing into the directory of scopeID failed, for
+// the revision id: until retryAfter from the start of this look.
+func (s *Syncer) stall(scopeID, id string) {
+	s.stalled[scopeID] = stalledHead{head: id, until: s.began.Add(s.retryAfter)}
+}
+
+// stalledHead is the revision a failure to write was of, and when the
+// memory of it ends.
 type stalledHead struct {
 	head  string
 	until time.Time
@@ -996,8 +1036,8 @@ type failure struct{ revision, rule, cause string }
 func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
 	rule, cause := ruleOf(err), ""
 	if rule == "" {
-		// Not a judgement of the revision: the disk, git. It is tried
-		// again at the next look.
+		// Not a judgement of the revision: the disk, git. It is
+		// remembered (stalled) and tried again at its time.
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
 	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
@@ -1068,7 +1108,9 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
 	case answer.ParentMismatch:
-		// The scope moved on. The next look follows it and tries again.
+		// The scope moved on. The next look follows it and tries again:
+		// soon (Run), not at the interval.
+		s.mismatched = true
 		return Revision{}, nil
 	}
 	// Refused. A file that is named and is one of the changes is left
@@ -1104,7 +1146,8 @@ var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 // advance applies head in place of the revision of l and makes l say so.
 // A refusal of the revision itself is remembered in l, so that the same
 // head is not fetched and judged again at every look; a failure to apply
-// it is not, and is tried again.
+// it is remembered by the caller (applyFailed: stalled), and tried again
+// at its time.
 func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) error {
 	said := statement(head, keys[head.KeyID])
 	if r := l.Refused; r != nil && r.Statement == said {
