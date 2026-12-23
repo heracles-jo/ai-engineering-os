@@ -123,7 +123,7 @@ rm -r ~/aeos-lab/p1-gate-20261222T122634Z                                       
 6. B의 heartbeat RTT는 2쌍뿐이다(B의 첫 실행은 PublishConfig filter였다). 성능 판단에 쓸 수 없다.
 7. 시계는 NTP 동기 여부를 확인하지 않았고 SSH 왕복 가운데 값으로만 쟀다.
 8. "A 편집 → B 파일"의 4번 표본(53.9 s)에서 편집부터 게시까지 38.0 s가 걸린 까닭은 실행한 쪽이 보지 않았다. 리뷰에서 찾았다: 게시가 파일 하나를 거절당해 조회를 한 번 더 거쳤다(위 "측정"의 정정).
-9. 따로 저장한 출력이 없어 실행한 쪽의 보고로만 남은 것(Codex reviewer L2): Mac 1에서 지은 binary의 SHA-256(Mac 2의 값은 `env_mac2.txt`에 있다), 시작 전 port 18443·18080이 비어 있었다는 것, 임시 비밀 파일의 권한(0600)과 쓴 뒤의 삭제, Mac 1 작업 directory가 link를 거치지 않는다는 것(증거에는 두 경로가 자리표시로 가려져 판정 줄만 남았다), Mac 1 임시 directory의 삭제. 이 목록은 환경과 정리의 것만이다: 단계 안의 확인 가운데에도 출력 없이 기록지의 말로만 남은 것이 있다(Mac 2의 18443 listener가 loopback의 `sshd-sess` 하나였다는 것, 처음 설정의 HTTP 200과 등록 code 발급의 HTTP 201 둘, 개인 scope의 id를 넣은 시각).
+9. 따로 저장한 출력이 없어 실행한 쪽의 보고로만 남은 것(Codex reviewer L2): Mac 1에서 지은 binary의 SHA-256(Mac 2의 값은 `env_mac2.txt`에 있다), 시작 전 port 18443·18080이 비어 있었다는 것, 임시 비밀 파일의 권한(0600)과 쓴 뒤의 삭제, Mac 1 작업 directory가 link를 거치지 않는다는 것(증거에는 두 경로가 자리표시로 가려져 판정 줄만 남았다), Mac 1 임시 directory의 삭제. 이 목록은 환경과 정리의 것만이다: 단계 안의 확인 가운데에도 출력 없이 기록지의 말로만 남은 것이 있다(Mac 2의 18443 listener가 loopback의 `sshd-sess` 하나였다는 것, 처음 설정의 HTTP 200과 등록 code 발급의 HTTP 201 둘, B의 probe 입력(FIFO)에 1번 revision의 UUID(`01a29db9-8d6b-…`, `revisions.txt`의 seq 1)를 넣은 시각. 개인 scope의 id(`01a29db8-9547-…`)가 아니다: 이 이름은 PR #44 리뷰 뒤에 고쳤다).
 
 ## 정리 결과
 
