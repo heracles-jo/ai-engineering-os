@@ -113,7 +113,7 @@ def main():
             else:
                 ok = done.returncode != 0 and words in said
             wrong += not ok
-            print(f"{'as expected' if ok else 'NOT AS EXPECTED'} | {name} | exit {done.returncode} | {said[:230]}")
+            print(f"{'as expected' if ok else 'NOT AS EXPECTED'} | {name} | exit {done.returncode} | {said[:230].rstrip()}")
     print(f'{len(CASES)} cases, {wrong} not as expected')
     return 1 if wrong else 0
 
