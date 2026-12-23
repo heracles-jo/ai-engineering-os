@@ -4031,8 +4031,11 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		// apart: it waits that long at the least).
 		beside int
 		// after checks what the looks found, once it is published.
-		after func(t *testing.T, e *env, r *running)
+		after func(t *testing.T, e *env, r *running, at int)
 	}
+	// capacityKept says, by look, whether new.md was a change of it
+	// (the state at the file limit).
+	capacityKept := map[int]bool{}
 	// keepDoing does do every so often until it is stopped.
 	keepDoing := func(every time.Duration, do func(i int) error) func() (int, error) {
 		stop := make(chan struct{})
@@ -4099,19 +4102,17 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				return os.Rename(e.path("personal/"+names[i%2]), e.path("personal/"+names[(i+1)%2]))
 			})
 		}},
-		// A new file and removals that keep changing (one of two files is
-		// gone, by turns): the whole is within the rules, the new file
-		// with the ripe changes alone is not (leftOut in settled, not in
-		// survey).
-		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 3, after: func(t *testing.T, e *env, r *running) {
-			// new.md was a change of every look (survey did not leave it
-			// out), and was not sent beside the file.
-			var why string
-			r.count(func() int { why = e.ledger(e.personal).Why["new.md"]; return 0 })
-			if why != "" {
-				t.Fatalf("new.md was left out of the whole: %s", why)
-			}
+		// A new file and a removal that changes at every look (one of two
+		// files is gone, by turns, the other put back between looks, so
+		// that every look sees one gone): the whole is within the rules,
+		// the new file with the ripe changes alone is not. The look that
+		// publishes the file kept new.md as a change (survey did not leave
+		// it out) and did not send it: the part's rule left it out.
+		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 2, after: func(t *testing.T, e *env, r *running, at int) {
 			r.count(func() int {
+				if !capacityKept[at] {
+					t.Errorf("the look that published (%d) did not keep new.md as a change: %v", at, capacityKept)
+				}
 				for i := range r.sentAt {
 					if _, there := e.plane.sentFiles(t, i)["new.md"]; there {
 						t.Errorf("new.md was sent in publication %d", i)
@@ -4123,11 +4124,28 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			e.remove("personal/f/0002.md")
 			e.write("personal/new.md", "no room\n")
 			pair := []string{"f/0002.md", "f/0003.md"}
-			return keepDoing(testTiming.quiet/3, func(i int) error {
-				return errors.Join(
-					os.WriteFile(e.path("personal/"+pair[i%2]), []byte("f\n"), 0o644),
-					os.Remove(e.path("personal/"+pair[(i+1)%2])))
+			flips, errs := 0, []error(nil)
+			dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
+			r.count(func() int {
+				r.onLooked = func(n int) {
+					l, err := loadLedger(dir, e.personal.ID, e.personal.Kind)
+					_, sent := l.Files["new.md"]
+					capacityKept[n] = err == nil && l.Why["new.md"] == "" && !sent
+					// Between looks: the one gone comes back, the other
+					// goes.
+					flips++
+					errs = append(errs,
+						os.WriteFile(e.path("personal/"+pair[(flips+1)%2]), []byte("f\n"), 0o644),
+						os.Remove(e.path("personal/"+pair[flips%2])))
+				}
+				return 0
 			})
+			return func() (int, error) {
+				var n int
+				var err error
+				r.count(func() int { r.onLooked, n, err = nil, flips, errors.Join(errs...); return 0 })
+				return n, err
+			}
 		}},
 		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
 			r.count(func() int {
@@ -4209,6 +4227,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				time.Sleep(50 * time.Millisecond)
 			}
 			d := time.Since(began)
+			waitFor(t, "the end of the look that published it", func() bool { return r.looked() >= at })
 			// What else was going on went on while it waited.
 			if stop != nil {
 				n, err := stop()
@@ -4219,7 +4238,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			}
 			t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
 			if st.after != nil {
-				st.after(t, e, r)
+				st.after(t, e, r, at)
 			}
 			if n := at - from; n > 12 {
 				t.Fatalf("published by the %d-th look after it was saved", n)
