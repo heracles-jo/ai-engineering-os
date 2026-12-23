@@ -220,6 +220,21 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 [pr_audit_dde676b.txt](pr_audit_dde676b.txt): PR #45의 merge 뒤 `scripts/pr-audit.py`를 다시 돌린 출력이다(exit 1). #45·#46·#47은 `MERGED_INTO_MAIN`이다. exit 1의 셋(#24·#26·#32 `NOT_VERIFIED`)은 앞의 출력(`pr_audit_b9f7638.txt`)과 같고 따로 확인한 기록은 [decision7/](decision7/)이다. main에 revert라고 하는 commit은 없다.
 
+## PRD 20행·26행의 측정 (2026-12-23 16:03–16:20Z, Mac mini M4 16 GB, 2026-12-24 수록)
+
+[nfr_b6c1234/](nfr_b6c1234/SUMMARY.md). 측정 agent(Claude)가 둘째 Mac(Mac mini M4 16 GB)에서 code `b6c1234`(main `dde676b`의 code와 같다)의 Compose stack과 Worker 셋으로 잰 것이다. 독립 리뷰가 아니고 독립 재현도 아니다. 결과: 합산 idle(`control`+`db`) 중앙값 230 MiB·최대 294 MiB(가장 넓게 잡은 값 약 2.7 GiB, 목표 4 GB), 제어 API p95 31.5 ms(같은 Mac)·71.0 ms(다른 Mac, 목표 500 ms), 이벤트 반영 p95 301 ms(목표 2 s). 측정의 조건과 그것이 좁히는 것(한 계정의 다섯 세션, 고른 연산 혼합, 요청마다 새 TLS 연결, `429 too_many_enrollment_codes` 271·276건, 이벤트 한 종류, 둘째 Mac의 swap 4.23/5 GiB, 짧은 idle 창)은 [P1 gate 보고서](../../gates/P1_GATE.md) "PRD 20행·26행의 측정"이 적는다.
+
+이 directory의 파일은 측정 agent가 가린 사본을 그대로 옮겼다. CSV 여섯의 줄 끝(CRLF)만 LF로 바꿨고(`git diff --check`가 CR을 줄 끝 공백으로 본다) 값은 바꾸지 않았다. 옮기기 전에 사본 전체를 주소·host 이름·계정·home 경로·비밀 값으로 grep했고 찾은 것이 없다(로그인 이름 `bench`는 측정용 계정이고, passphrase는 도구가 저장소 밖의 파일에서 읽는다). 이 보고서가 CSV에서 다시 계산한 값(p95, 합산 idle의 중앙값·최대, 이벤트 p95)은 사본의 표와 같았다.
+
+## gate 보고서의 자체 점검 (ADR-035 결정 1, 2026-12-24, 리뷰 요청 전)
+
+작성 쪽의 점검이다. 독립 리뷰가 아니다.
+- 보고서 전체를 한 번 읽고, 지금 사실이 아닌 "진행 중", "merge 전", "(branch)", "초안", "대기"를 찾아 고쳤다(제목과 상태 줄, Task 표의 날짜와 P1-003E 행, 후속 제안 표의 P1-003E, "실측 값"의 옛 문장, 앞 판을 가리키는 "초안"). 남긴 것은 그때의 기록임을 밝힌 문장(phase 1의 "충족(branch)", 2026-12-22 첫 판)과 OPS-009의 감사가 merge 전이라는 사실이다.
+- 보고서가 거는 상대 경로 link와 backtick 경로를 모두 대조했다: 없는 것은 넷이고 모두 뜻한 것이다(`context/evidence/<task>/`와 `prompts/phases/*.md`는 틀, `context/BACKLOG.yaml`·`context/audits/2026-12-23_BACKLOG_AUDIT.md`는 branch `agent/OPS-009-1`에 있다고 본문이 적는다).
+- 명령: `mise exec -- make docs-check` exit 0(66 tests OK), `mise exec -- python3 scripts/validate_bundle.py` exit 0, `git diff --check` exit 0, `context/ACTIVE_TASKS.yaml`의 `json.loads` 성공.
+- `git diff origin/main`의 더한 줄 전체를 `/Users`·`/private`·`/tmp/`·`/home/`·사설 IP·`.local`·`HostName`·`BatchMode`·계정 이름·passphrase로 grep했다. 나온 것: 지시 24 기록의 `ssh -o BatchMode=yes -o ConnectTimeout=10 (두 번째 Mac의 SSH alias)`(alias를 가린 줄), 감사 기록의 공개 저장소 owner login 비교, 측정 도구가 passphrase를 파일에서 읽는 code. 비밀 값과 장비를 가리키는 값은 없다.
+- 하지 않은 것: 통합·race test(main CI run 51375970409가 돌았다), 측정의 재현.
+
 ## 남은 검증
 
 - 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
