@@ -507,37 +507,48 @@ const (
 	something
 )
 
-// at says what the glance knows to be at path p: what it saw there, when
-// it could tell; something else (no observation: a directory, a name no
-// revision may hold); nothing (a directory on the way was listed to its
-// end and does not hold the next name of the path); or not known (no such
-// directory: the one that would hold it could not be listed, the glance
-// stopped before its end, or the way to it is not known; or the entry was
-// found and could not be told of).
+// at says what the glance knows to be at path p. The directories on its
+// way decide first, from the top: something seen at one of them that is
+// no directory, or one missing from a directory listed to its end, says
+// nothing is at p; one missing from a directory not listed to its end, or
+// an entry that could not be told of, says it is not known. Past them, p
+// itself: what the glance saw there (an observation), something that is
+// not a file it could tell of (no observation: a directory), not known
+// (its entry could not be told of), nothing (its directory was listed to
+// its end without it), or not known (its directory was not listed to its
+// end: it could not be listed, or the glance stopped first).
 func (v view) at(p string) (observation, presence) {
-	if o, ok := v.seen[p]; ok {
-		return o, something
-	}
-	if v.unseen[p] {
-		return observation{}, notKnown
-	}
 	dir := "."
 	for i := 0; ; {
 		next := strings.IndexByte(p[i:], '/')
-		child := p
-		if next >= 0 {
-			child = p[:i+next]
+		if next < 0 {
+			break
 		}
+		child := p[:i+next]
 		switch {
 		case !v.entries[child] && v.listed[dir]:
 			return observation{}, nothing
-		case !v.entries[child]:
+		case !v.entries[child], v.unseen[child]:
 			return observation{}, notKnown
-		case next < 0:
-			return observation{}, something
+		}
+		if _, file := v.seen[child]; file {
+			// Seen, and no directory (a directory is walked, not seen).
+			return observation{}, nothing
 		}
 		dir, i = child, i+next+1
 	}
+	if o, ok := v.seen[p]; ok {
+		return o, something
+	}
+	switch {
+	case v.unseen[p]:
+		return observation{}, notKnown
+	case v.entries[p]:
+		return observation{}, something
+	case v.listed[dir]:
+		return observation{}, nothing
+	}
+	return observation{}, notKnown
 }
 
 // observation is what a glance saw at a path: an ordinary file as the

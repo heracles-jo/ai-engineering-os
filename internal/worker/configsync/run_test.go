@@ -3373,13 +3373,19 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 	for _, c := range []struct {
 		name            string
 		removal, locked bool
+		// fileForDir: the new file is d/new.md, and between the looks d
+		// is a file, which the glance after the first look sees.
+		fileForDir bool
 	}{
-		{"a new file", false, false},
-		{"a removal", true, false},
+		{"a new file", false, false, false},
+		{"a removal", true, false, false},
 		// N31: a directory the glance cannot list is no reason not to
 		// know what is in one it listed.
-		{"a new file beside a directory that cannot be listed", false, true},
-		{"a removal beside a directory that cannot be listed", true, true},
+		{"a new file beside a directory that cannot be listed", false, true, false},
+		{"a removal beside a directory that cannot be listed", true, true, false},
+		// N36: a file where a directory on the way was is no directory
+		// that may hold the new file.
+		{"a new file whose directory was a file meanwhile", false, false, true},
 	} {
 		removal := c.removal
 		t.Run(c.name, func(t *testing.T) {
@@ -3407,19 +3413,33 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			if !removal {
 				rel = "new.md"
 			}
+			if c.fileForDir {
+				rel = "d/new.md"
+			}
 			p := e.path("personal/" + rel)
+			d := e.path("personal/d")
 			var errs []error
 			do := func() {
-				if removal {
+				switch {
+				case removal:
 					errs = append(errs, os.Remove(p))
-				} else {
+				case c.fileForDir:
+					if err := os.Remove(d); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						errs = append(errs, err)
+						return
+					}
+					errs = append(errs, errors.Join(os.Mkdir(d, 0o755), os.WriteFile(p, []byte("the first part"), 0o644)))
+				default:
 					errs = append(errs, os.WriteFile(p, []byte("the first part"), 0o644))
 				}
 			}
 			undo := func() {
-				if removal {
+				switch {
+				case removal:
 					errs = append(errs, os.WriteFile(p, []byte("x\n"), 0o644))
-				} else {
+				case c.fileForDir:
+					errs = append(errs, errors.Join(os.RemoveAll(d), os.WriteFile(d, []byte("a file\n"), 0o644)))
+				default:
 					errs = append(errs, os.Remove(p))
 				}
 			}
@@ -3434,6 +3454,19 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 					switch step {
 					case 0:
 						step = 1
+						if c.fileForDir {
+							// The glances see d as a file (as they would
+							// between the first look and the next), and
+							// the looks never do.
+							if err := os.WriteFile(d, []byte("a file\n"), 0o644); err != nil {
+								errs = append(errs, err)
+							}
+							g := e.syncer.glance()
+							if o, is := g.view.at("d"); is != something || !o.regular {
+								errs = append(errs, fmt.Errorf("the glance saw d as %+v, %d", o, is))
+							}
+							r.frozen = &g
+						}
 						do()
 					case 2:
 						step, again = 3, r.lists
@@ -3477,7 +3510,7 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
 			}
 			got := r.sentFiles(t, 0)
-			if _, there := got["x.md"]; removal == there || (!removal && got["new.md"] != "the first part") {
+			if _, there := got["x.md"]; removal == there || (!removal && got[rel] != "the first part") {
 				t.Fatalf("published %v", got)
 			}
 		})
@@ -4452,4 +4485,131 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 			want{"b.md", notKnown},
 		)
 	})
+}
+
+// N36: what view.at says of a path, by what the glance knew of one
+// directory on its way (the ancestor) and of the path itself (the leaf),
+// at every depth; every other directory on the way was listed to its end.
+// Each row writes out what at says for the four leaves: a file seen, an
+// entry seen that is no file, an entry that could not be told of, and
+// nothing. Some pairs cannot come of a glance (a leaf seen under an
+// ancestor that is absent): the ancestor decides them all the same.
+func TestWhatAViewSaysOfAPath(t *testing.T) {
+	t.Parallel()
+	const (
+		S = something
+		N = nothing
+		U = notKnown
+	)
+	type ancestor int
+	const (
+		absentInListed ancestor = iota
+		absentInUnlisted
+		listedDir
+		unlistedDir
+		notWalkedDir // a directory whose name no revision may hold: entered, never listed
+		fileSeen     // something seen that is no directory
+		entryUnseen
+	)
+	names := []string{"absent in a listed directory", "absent in a directory not listed", "a listed directory", "a directory not listed", "a directory not walked", "something seen that is no directory", "an entry not told of"}
+	type leaf int
+	const (
+		leafFile leaf = iota
+		leafOther
+		leafUnseen
+		leafAbsent
+	)
+	for _, row := range []struct {
+		depth, at int // the ancestor is the at-th name of the path (0: the scope's directory)
+		kind      ancestor
+		want      [4]presence // file, other, unseen, absent
+	}{
+		{1, 0, listedDir, [4]presence{S, S, U, N}},
+		{1, 0, unlistedDir, [4]presence{S, S, U, U}},
+
+		{2, 1, absentInListed, [4]presence{N, N, N, N}},
+		{2, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+		{2, 1, listedDir, [4]presence{S, S, U, N}},
+		{2, 1, unlistedDir, [4]presence{S, S, U, U}},
+		{2, 1, notWalkedDir, [4]presence{S, S, U, U}},
+		{2, 1, fileSeen, [4]presence{N, N, N, N}},
+		{2, 1, entryUnseen, [4]presence{U, U, U, U}},
+
+		{3, 1, absentInListed, [4]presence{N, N, N, N}},
+		{3, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+		{3, 1, listedDir, [4]presence{S, S, U, N}},
+		// a was not listed to its end (the glance stopped in it), but
+		// a/b, which it came to, was.
+		{3, 1, unlistedDir, [4]presence{S, S, U, N}},
+		{3, 1, notWalkedDir, [4]presence{U, U, U, U}},
+		{3, 1, fileSeen, [4]presence{N, N, N, N}},
+		{3, 1, entryUnseen, [4]presence{U, U, U, U}},
+
+		{3, 2, absentInListed, [4]presence{N, N, N, N}},
+		{3, 2, absentInUnlisted, [4]presence{U, U, U, U}},
+		{3, 2, listedDir, [4]presence{S, S, U, N}},
+		{3, 2, unlistedDir, [4]presence{S, S, U, U}},
+		{3, 2, notWalkedDir, [4]presence{S, S, U, U}},
+		{3, 2, fileSeen, [4]presence{N, N, N, N}},
+		{3, 2, entryUnseen, [4]presence{U, U, U, U}},
+	} {
+		parts := []string{"a", "b", "c"}[:row.depth]
+		p := strings.Join(parts, "/")
+		for lf := leafFile; lf <= leafAbsent; lf++ {
+			v := newView()
+			// Every directory on the way is listed, but the ancestor.
+			dir := "."
+			for i := 0; i < row.depth; i++ {
+				if i > 0 {
+					dir = strings.Join(parts[:i], "/")
+					v.entries[dir] = true
+				}
+				v.listed[dir] = true
+			}
+			anc := "."
+			if row.at > 0 {
+				anc = strings.Join(parts[:row.at], "/")
+			}
+			parent := "."
+			if row.at > 1 {
+				parent = strings.Join(parts[:row.at-1], "/")
+			}
+			switch row.kind {
+			case absentInListed:
+				delete(v.entries, anc)
+			case absentInUnlisted:
+				delete(v.entries, anc)
+				delete(v.listed, parent)
+			case listedDir:
+			case unlistedDir, notWalkedDir:
+				delete(v.listed, anc)
+			case fileSeen:
+				delete(v.listed, anc)
+				v.seen[anc] = observation{regular: true, size: 3}
+			case entryUnseen:
+				delete(v.listed, anc)
+				v.unseen[anc] = true
+			}
+			if row.at > 0 && (row.kind == absentInListed || row.kind == absentInUnlisted || row.kind == notWalkedDir) {
+				// Nothing under a name that is not there, or under one the
+				// glance did not enter, was seen as a directory.
+				for i := row.at + 1; i < row.depth; i++ {
+					d := strings.Join(parts[:i], "/")
+					delete(v.entries, d)
+					delete(v.listed, d)
+				}
+			}
+			switch lf {
+			case leafFile:
+				v.entries[p], v.seen[p] = true, observation{regular: true, size: 5}
+			case leafOther:
+				v.entries[p], v.seen[p] = true, observation{}
+			case leafUnseen:
+				v.entries[p], v.unseen[p] = true, true
+			}
+			if _, got := v.at(p); got != row.want[lf] {
+				t.Errorf("%s, the ancestor at %d %s, leaf %d: %d, want %d", p, row.at, names[row.kind], lf, got, row.want[lf])
+			}
+		}
+	}
 }
