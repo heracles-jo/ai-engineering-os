@@ -248,7 +248,7 @@ type Syncer struct {
 	// mismatched says the Control Plane answered a publication of the last
 	// look that the head moved on meanwhile: Run looks again soon.
 	mismatched bool
-	ripe        time.Time
+	ripe       time.Time
 	// alone, when it is not zero, is when a ripe change may go without
 	// the rest of its scope (groupWait after a look first found it): a
 	// time Run keeps to, whatever is saved meanwhile (ADR-034).
@@ -277,6 +277,10 @@ type Syncer struct {
 	// refusal: the disk, git, the record) and when a look tries it again
 	// (ADR-034): looks for other reasons before then do not.
 	stalled map[string]stalledHead
+	// restoring is, by scope, when files of the revision the shared
+	// directory follows, which could not be written again, are tried
+	// again: whatever the heads say meanwhile.
+	restoring map[string]time.Time
 	// following, when set, is called by Once when it holds the state
 	// directory and has the heads, before it looks at a directory. Run
 	// sets it.
@@ -345,7 +349,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, restoring: map[string]time.Time{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -685,28 +689,41 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// the revision it follows. A file that went missing is written
 		// again, and what was changed here is counted and left. While an
 		// application failure is remembered, nothing is written here
-		// before the time (as in the owner's scope); writing them failing
-		// is such a failure.
+		// before the time (as in the owner's scope). Writing them failing,
+		// whatever the error (a pack fetched again that is refused too), is
+		// remembered on its own, by time alone: not before retryAfter,
+		// whatever head is listed. It is reported as the failure of the
+		// revision followed only when nothing else of this look failed (a
+		// head refused or not applied says more).
 		report.Drift = l.Drift
-		if st, waits := s.stalled[sc.ID]; waits {
-			if !report.Failed {
-				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
-			}
-		} else if drift, err := s.settle(ctx, t, r, l); err != nil {
-			if ctx.Err() != nil {
-				return err
-			}
-			failed = true
-			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-			s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
-		} else {
-			report.Drift = drift
-			if l.Drift != drift {
-				l.Drift = drift
-				if err := l.save(dir); err != nil {
-					return err
+		if until, ok := s.restoring[sc.ID]; ok && !s.began.Before(until) {
+			delete(s.restoring, sc.ID)
+		}
+		_, stalled := s.stalled[sc.ID]
+		_, restoring := s.restoring[sc.ID]
+		if !stalled && !restoring {
+			if drift, err := s.settle(ctx, t, r, l); err == nil {
+				report.Drift = drift
+				if l.Drift != drift {
+					l.Drift = drift
+					if err := l.save(dir); err != nil {
+						return err
+					}
 				}
+			} else if ctx.Err() != nil {
+				return err
+			} else {
+				failed, restoring = true, true
+				s.restoring[sc.ID] = s.began.Add(s.retryAfter)
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
+		}
+		if (stalled || restoring) && !report.Failed {
+			id := l.RevisionID
+			if st, ok := s.stalled[sc.ID]; ok {
+				id = st.head
+			}
+			report.Failed, report.FailedRevisionID, report.Reason = true, id, "apply.failed"
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID

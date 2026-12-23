@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 )
 
 // The times of Run in these tests: short, so that a test takes a second
@@ -3644,6 +3645,89 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
 		if d := starts[third].Sub(ends[third-1]); d < interval*8/10-testTiming.quiet {
 			t.Fatalf("the look after three attempts in a row began %s after the third, not at the interval", d)
+		}
+	})
+}
+
+// N28: files of the shared revision that cannot be written again are
+// remembered on their own, by time alone: not tried before the time
+// whatever head is listed, and not reported over a head refused in the
+// same look. Whatever the error: a pack fetched again that is refused
+// too is not fetched again before the time.
+func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
+	t.Parallel()
+	t.Run("beside a refused head", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		c := e.clocked(2 * time.Second)
+		e.syncer.retryAfter = 8 * time.Second
+		e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"})
+		e.mustOnce()
+		r0 := e.shared.Head.ID
+		e.remove("shared/x.md")
+		refused := e.plane.author.CommitEntries("", []spectest.Entry{{Path: "x.md", Content: "no manifest\n"}})
+		e.plane.head(e.shared, refused, sha256Sum(""))
+		r1 := e.shared.Head.ID
+		tries := 0
+		e.syncer.fault = func(step, path string) error {
+			if path == "x.md" && (step == "stage" || step == "commit") {
+				tries++
+				return os.ErrPermission
+			}
+			return nil
+		}
+		began := c.at
+		for i := range 8 {
+			e.mustOnce()
+			if tries != 1 {
+				t.Fatalf("look %d: %d attempts to write x.md", i+1, tries)
+			}
+			if got := e.last(e.shared); !got.Failed || got.Reason != "manifest.missing" || got.FailedRevisionID != r1 || got.AppliedRevisionID != r0 {
+				t.Fatalf("look %d: the report %+v", i+1, got)
+			}
+			c.pass(time.Second)
+		}
+		c.at = began.Add(8 * time.Second)
+		e.syncer.fault = nil
+		e.mustOnce()
+		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
+			t.Fatalf("x.md: %q, %v", raw, err)
+		}
+	})
+	t.Run("a pack fetched again that is refused", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		c := e.clocked(2 * time.Second)
+		e.syncer.retryAfter = 8 * time.Second
+		e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"})
+		e.mustOnce()
+		applied := e.shared.Head
+		if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
+			t.Fatal(err)
+		}
+		good := e.plane.packs[applied.GitCommit]
+		e.plane.packs[applied.GitCommit] = []byte("PACK, but not one")
+		e.remove("shared/x.md")
+		fetched := len(e.plane.fetched)
+		began := c.at
+		for i := range 8 {
+			e.mustOnce()
+			if n := len(e.plane.fetched) - fetched; n != 1 {
+				t.Fatalf("look %d: fetched %d times", i+1, n)
+			}
+			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID {
+				t.Fatalf("look %d: the report %+v", i+1, got)
+			}
+			c.pass(time.Second)
+		}
+		e.plane.packs[applied.GitCommit] = good
+		c.at = began.Add(8 * time.Second)
+		e.mustOnce()
+		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
+			t.Fatalf("x.md: %q, %v", raw, err)
+		}
+		if got := e.last(e.shared); got.Failed {
+			t.Fatalf("the report once written: %+v", got)
 		}
 	})
 }
