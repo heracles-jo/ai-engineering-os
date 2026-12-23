@@ -1,0 +1,600 @@
+{
+ "note": "OPS-009(PR #48)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로다. 보고서의 원문은 저장소에 없다(PR의 기록과 작업 기록에 있다). disposition: closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), fixed(고친 commit 범위: 그 reviewer의 확인을 기다린다, where), item(registry 항목으로 등록: items, trigger). context/evidence/OPS-009/registry_rules_check.py의 R22가 읽는다.",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "0788a4f",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "FAIL"
+   }
+  },
+  {
+   "round": 2,
+   "head": "a7925df",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 3,
+   "head": "4bad3f6",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M1",
+   "severity": "medium",
+   "about": "소유자의 결정을 기다리는 항목이 개발에 편입될 수 있다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M2",
+   "severity": "medium",
+   "about": "승인 등급이 보인 권한을 넘는다(`no`·`merge`로 적은 보호 대상의 일)",
+   "disposition": null
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M3",
+   "severity": "medium",
+   "about": "P1-004J가 호환되지 않을 수 있는 backup 형식 변경을 담는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M4",
+   "severity": "medium",
+   "about": "LAN에 여는 것을 알리기만 하면 되는 일로 적었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M5",
+   "severity": "medium",
+   "about": "받아들인 한계에 결정의 근거가 모자란다",
+   "disposition": null
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M6",
+   "severity": "medium",
+   "about": "확인된 data 유실이 Critical 아래로 분류되었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M7",
+   "severity": "medium",
+   "about": "승인된 roadmap에서 채울 수 없는 완료 일정",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M8",
+   "severity": "medium",
+   "about": "요구사항 추적(related_requirements)이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M9",
+   "severity": "medium",
+   "about": "reviewer의 심각도를 registry의 규칙과 달리 한 항목에 묶었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M10",
+   "severity": "medium",
+   "about": "P1-006E의 DONE 기록이 틀린 CI와 모자란 리뷰 근거를 든다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L1",
+   "severity": "low",
+   "about": "P1-004F·G·H의 시작 조건 문장이 제안 승인 전의 말이다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L2",
+   "severity": "low",
+   "about": "자체 개발 runbook의 backlog 등록 단계가 merge 뒤다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L3",
+   "severity": "low",
+   "about": "ADR-036이 지시 22의 인계 때 점검과 위험·차단의 보고를 빠뜨렸다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F1",
+   "severity": "medium",
+   "about": "받아들인 한계로 닫은 것의 근거(승인의 기록)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F2",
+   "severity": "low",
+   "about": "`decision`이어야 할 항목",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F3",
+   "severity": "low",
+   "about": "지시 24·25의 기록이 없는데 그것에 기대는 문장",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F4",
+   "severity": "low",
+   "about": "`decision`과 NEEDS_APPROVAL의 수",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F5",
+   "severity": "low",
+   "about": "BL-069의 우선순위",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F6",
+   "severity": "low",
+   "about": "T-23의 재평가 항목",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F7",
+   "severity": "low",
+   "about": "등록하지 않은 후보의 지금 상태",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F8",
+   "severity": "low",
+   "about": "OPS-010의 expected_files",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F9",
+   "severity": "low",
+   "about": "관련 요구사항",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F10",
+   "severity": "low",
+   "about": "P1-001G의 직접 LAN 단계",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M11",
+   "severity": "medium",
+   "about": "닫힌 묶음의 후보 줄 열일곱에 근거가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M12",
+   "severity": "medium",
+   "about": "BL-189가 data 보호 대신 문서화를 갈래로 둔다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M13",
+   "severity": "medium",
+   "about": "AT-019를 나누며 전 경로 redaction 검증이 빠졌다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M14",
+   "severity": "medium",
+   "about": "BL-136을 좁히며 복구의 끝까지 가는 훈련이 빠졌다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M15",
+   "severity": "medium",
+   "about": "BL-180의 시작 조건과 완료 일정이 어긋난다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M16",
+   "severity": "medium",
+   "about": "P1-003J의 기록에 delivery가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L4",
+   "severity": "low",
+   "about": "열린 High의 수",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L5",
+   "severity": "low",
+   "about": "ADR 한계 대조 script가 git 실패를 지나치고 앞 25자만 견준다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L6",
+   "severity": "low",
+   "about": "BL-198의 test가 P1-003I의 수용 기준에 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "열린 High 30과 29, PR #45의 날짜",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "닫힌 묶음의 후보 줄에 evidence가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "승인된 ADR의 글을 고치는 `no` 항목(BL-058, BL-037)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "lint 규칙의 약속이 note에만 있다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N5",
+   "severity": "low",
+   "about": "지시 19 §4를 고치라는 지시로 옮겼다, P1-003J에 delivery가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N6",
+   "severity": "low",
+   "about": "related_requirements가 거칠다(여러 ID를 넓게 든다)",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M17",
+   "severity": "medium",
+   "about": "BL-192의 source_acceptance가 P4-000의 구절을 P2 항목에 다시 묶는다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M18",
+   "severity": "medium",
+   "about": "gate를 막는 것의 요약이 필수 검증을 빠뜨린다, BL-102가 main의 gate 보고서와 맞지 않는다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M19",
+   "severity": "medium",
+   "about": "BL-037·BL-202가 시작 조건 전에 READY다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M20",
+   "severity": "medium",
+   "about": "이 PR이 미룬 지적(N6, ADR-036 한계 12)이 registry에 없다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L7",
+   "severity": "low",
+   "about": "보존 대조 B가 member id를 source 없이 견준다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L8",
+   "severity": "low",
+   "about": "BL-012의 설명이 셋이라 적는다, BL-191과 BL-203이 서로 의존한다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L9",
+   "severity": "low",
+   "about": "main의 기록을 합친 뒤 낡은 문장 둘",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L10",
+   "severity": "low",
+   "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L11",
+   "severity": "low",
+   "about": "BL-040: ADR-033의 한계가 승인 요청 밖이었다는 문장",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L12",
+   "severity": "low",
+   "about": "PR #48의 설명과 BL-199의 PR #37 상태",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-1",
+   "severity": "low",
+   "about": "BL-189에 지시 26 §2의 조건 하나(N26·N27 예외 범위 유지)가 없다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-2",
+   "severity": "low",
+   "about": "ADR-036 적용 세부 7이 소유자의 P1 문장을 모든 Phase로 넓혀 그대로 읽은 것이라 적는다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-3",
+   "severity": "low",
+   "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-4",
+   "severity": "low",
+   "about": "ADR에 적는 `no` 항목 둘을 R13이 잡지 못한다(BL-109, BL-178)",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-5",
+   "severity": "low",
+   "about": "상태 줄만으로 닫아 둔 것 셋(규칙 4)",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-6",
+   "severity": "low",
+   "about": "BL-151이 지시 26 §1에 없는 merge 조건을 둔다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-7",
+   "severity": "low",
+   "about": "수용 기준 여섯의 깨진 조건문",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-8",
+   "severity": "low",
+   "about": "낡거나 어긋난 기록의 세부",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-9",
+   "severity": "low",
+   "about": "approval_basis의 파일:줄이 곧 바뀔 파일을 가리킨다",
+   "disposition": null
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-10",
+   "severity": "low",
+   "about": "BL-202의 출처 보고서가 저장소에 없다",
+   "disposition": null
+  }
+ ]
+}

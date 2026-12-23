@@ -219,7 +219,7 @@ def _(flag):
             hits = sorted(set(m.group(0)[:40] for m in PROTECTED.finditer(binding(i))))
             if hits: flag(i['id'], 'acceptance names ' + ' | '.join(hits))
 
-ALT = re.compile(r'(거나|또는)[^.]{0,70}?(까닭|이유가|차이가 문서|경우와)')
+ALT = re.compile(r'(거나|또는)[^.]{0,70}?(까닭|이유가|차이가 문서|경우와)|(?:그대로 두|하지 않|가르지 않|늘리지 않|바꾸지 않)기로 하면|닫히거나')
 @check('R14', 'the acceptance criteria (and the carried source_acceptance) of an item that is Critical or High, or of a line a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner\'s')
 def _(flag):
     for i in ITEMS:
@@ -323,6 +323,113 @@ def _(flag):
     for k in where:
         if k not in seen: flag(k, 'registered in %s, not in the evidence files' % where[k])
 
+# ---------------------------------------------------------------- fourth round (2026-12-24): invariants over every record
+# R19  what an item that needs no decision names. Not a verb pattern: every mention of an ADR, a policy, a gate file,
+#      a verification target or script, a migration or the public contract has to be accounted for, item by item.
+MENTION = re.compile(r'ADR-\d{3}|ADR(?!-\d)|POL-\d{3}|policies/|POLICY_REGISTRY|PROJECT_CONSTITUTION|헌법|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|validate_bundle|make [a-z][a-z-]+|db/migrations|migration|goose|api/|OpenAPI|\.proto|CONTRACTS')
+def members_text(i):
+    return ' '.join('%s %s' % (m['id'], m.get('gist') or '') for m in i.get('members') or [])
+READINGS = []
+@check('R19', 'an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. A statement that names something the item no longer mentions is flagged too')
+def _(flag):
+    for i in ITEMS:
+        if not is_open(i) or i['approval_required'] == 'decision': continue
+        no = i['approval_required'] == 'no'
+        text = ' '.join([i['title'], binding(i), members_text(i)] + ([i['description']] if no else []))
+        found = set(MENTION.findall(text))
+        pr = i.get('protected_reading') or {}
+        ment = pr.get('mentions') or []
+        named = set(n for m in ment for n in m.get('names') or [])
+        need = found if no else set(x for x in found if x not in (i.get('approval_reason') or ''))
+        why = []
+        if no and not pr.get('changes'): why.append('`no` without protected_reading.changes')
+        miss = sorted(need - named)
+        if miss: why.append('names without a statement: ' + ', '.join(miss))
+        stale = sorted(named - found)
+        if stale: why.append('a statement names what the item does not mention: ' + ', '.join(stale))
+        if any(not m.get('use') for m in ment): why.append('a statement without `use`')
+        if why: flag(i['id'], '%s (%s): %s' % (i['approval_required'], i['status'], '; '.join(why)))
+        if pr: READINGS.append((i['id'], i['approval_required'], pr))
+
+# R20  the basis of a closure. Registry rule 4: the record of the approval must itself name the content.
+OWNER_FILE = re.compile(r'^context/audits/\d{4}-\d{2}-\d{2}_OWNER_(INSTRUCTION|APPROVALS)')
+NOT_BY_NAME = re.compile(r'항목별 답은 따로 없었다|승인으로 읽었|따로 고르지는 않았다')
+_adr_cache = {}
+def adr_lines(path):
+    if path not in _adr_cache:
+        f = ROOT / path
+        _adr_cache[path] = f.read_text(encoding='utf-8').split('\n') if f.is_file() else None
+    return _adr_cache[path]
+def in_approval_section(lines, n):
+    """Line n (1-based) stands under a heading that lists what the approval is asked for or what it settles."""
+    head = None
+    for k in range(n - 1, -1, -1):
+        if lines[k].startswith('## '): head = lines[k]; break
+    return bool(head and re.search(r'승인받는 것|승인하면 정해지는 것', head))
+@check('R20', 'an ACCEPTED_LIMITATION or REJECTED item rests on at least one approval_basis entry that stands in a record of the owner\'s own words (context/audits/…OWNER_INSTRUCTION or OWNER_APPROVALS) or in the list an approved ADR was approved on ("승인받는 것", "승인하면 정해지는 것"); a status line alone is not a basis; no ADR it cites is still "제안"; neither the cited words nor the cited ADR\'s status line say that the owner gave no answer item by item or did not choose (registry rule 4)')
+def _(flag):
+    for i in ITEMS:
+        if i['status'] not in ('ACCEPTED_LIMITATION', 'REJECTED'): continue
+        strong = 0; why = []
+        for n, e in enumerate(i.get('approval_basis') or [], 1):
+            m = re.match(r'^(.+):(\d+)$', e.get('source') or '')
+            if not m: continue
+            path, line = m.group(1), int(m.group(2))
+            if OWNER_FILE.match(path): strong += 1
+            if NOT_BY_NAME.search(e.get('words') or ''): why.append('basis %d: the cited words say the owner did not answer or choose by name' % n)
+            if path.startswith('docs/adr/'):
+                ls = adr_lines(path)
+                if ls is None: continue
+                status = ls[2] if len(ls) > 2 else ''
+                if '제안' in status.split('승인 전의 상태')[0] and not re.search(r'\*\*승인', status): why.append('basis %d: %s is still "제안" on its status line' % (n, path))
+                if NOT_BY_NAME.search(status): why.append('basis %d: the status line of %s says the approval was read from a merge, with no answer item by item' % (n, path))
+                if line != 3 and in_approval_section(ls, line): strong += 1
+        if not strong: why.append('no basis in the owner\'s words or in an approved ADR\'s approval list: a status line alone (whole-document approval)')
+        if why: flag(i['id'], '%s: %s' % (i['status'], '; '.join(sorted(set(why)))))
+
+# R21  READY means the work can start today.
+@check('R21', 'a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies')
+def _(flag):
+    for i in ITEMS:
+        if i['status'] != 'READY': continue
+        t = T.get(i.get('related_task')); why = []
+        if t is None: why.append('no task')
+        else:
+            if t['status'] not in ('TODO', 'IN_PROGRESS', 'IN_REVIEW'): why.append('task %s is %s' % (t['id'], t['status']))
+            und = ['%s (%s)' % (d, T[d]['status'] if d in T else 'unknown') for d in t.get('depends_on') or [] if d not in T or T[d]['status'] != 'DONE']
+            if und: why.append('task %s waits for %s' % (t['id'], ', '.join(und)))
+            if t.get('blocked_on'): why.append('task %s has blocked_on' % t['id'])
+        if i.get('dependencies'): why.append('names a dependency: %s' % '; '.join(i['dependencies'])[:90])
+        if not re.match(r'^(지금 할 수 있다|시작했다)', i.get('activation_condition') or ''): why.append('activation_condition does not say it can start now: "%s"' % (i.get('activation_condition') or '')[:60])
+        if why: flag(i['id'], '; '.join(why))
+
+# R22  this change's own review findings (registry rule: what a review leaves open is registered).
+LEDGER = 'context/evidence/OPS-009/review_findings.json'
+@check('R22', 'every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a later round, fixed in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged')
+def _(flag):
+    f = ROOT / LEDGER
+    if not f.is_file(): flag(LEDGER, 'no ledger of this change\'s review findings'); return
+    seen = set()
+    for e in json.loads(f.read_text(encoding='utf-8'))['findings']:
+        key = 'round %s %s %s' % (e.get('round'), e.get('reviewer'), e.get('id'))
+        if key in seen: flag(key, 'listed twice')
+        seen.add(key)
+        if e.get('severity') not in ('high', 'medium', 'low'): flag(key, 'severity %r' % e.get('severity'))
+        d = e.get('disposition') or {}
+        k = d.get('kind')
+        if k == 'closed_by_reviewer':
+            if not d.get('round'): flag(key, 'closed_by_reviewer without the round')
+        elif k == 'fixed':
+            if not d.get('where'): flag(key, 'fixed without where')
+        elif k == 'item':
+            its = d.get('items') or []
+            if not its: flag(key, 'registered without an item')
+            for b in its:
+                if b not in BY: flag(key, 'registered as %s, which does not exist' % b)
+                elif not is_open(BY[b]): flag(key, 'registered as %s, which is %s' % (b, BY[b]['status']))
+            if not d.get('trigger'): flag(key, 'registered without its trigger')
+        else: flag(key, '%s (%s): no disposition' % (e.get('severity'), (e.get('about') or '')[:70]))
+
 total = 0
 print('registry_rules_check: %d items, %d tasks' % (len(ITEMS), len(TASKS['tasks'])))
 for cid, rule, flags in RESULTS:
@@ -330,6 +437,11 @@ for cid, rule, flags in RESULTS:
     print('%s  %s  %s' % (cid, 'ok  ' if not flags else 'FLAG', rule))
     print('      flagged: %d' % len(flags))
     for f in flags: print('      - ' + f)
+print('R19 statements (protected_reading), as the items carry them: %d' % len(READINGS))
+for bid, cls, pr in READINGS:
+    print('      - %s (%s) changes: %s' % (bid, cls, pr.get('changes') or '-'))
+    for m in pr.get('mentions') or []:
+        print('          %s: %s' % (', '.join(m.get('names') or []), m.get('use')))
 print('exceptions used: %d' % len(USED_EXC))
 for cid, rec, e in USED_EXC:
     print('      - %s %s: %s%s' % (cid, rec, e['reason'], (' [tracked by %s]' % e['tracked_by']) if e.get('tracked_by') else ''))
@@ -342,6 +454,9 @@ print('not checked by a program (applied by reading; the reading is in the items
 print('      - whether the quoted words of an approval cover the item\'s content (R17 checks only that the words stand where the item says)')
 print('      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)')
 print('      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file')
+print('      - whether an R19 statement is true (the check sees that every name has one and prints them), and work on protected code that the item describes without any of the names R19 looks for (authentication, sessions, permissions, certificates, signatures, secrets: read item by item for the `no` and `merge` items, not for `decision`)')
+print('      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)')
+print('      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)')
 print('      - whether related_requirements names the right ids (R10 checks presence)')
 print('total flagged: %d' % total)
 if '--counts' in sys.argv:

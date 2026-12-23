@@ -11,13 +11,21 @@ It is evidence for task OPS-009, not a gate: nothing in `make` or CI runs it.
      item's source_acceptance. A clause recorded there as moved must stand in the carried text and
      say where it went: `to` an item that exists, with home_words that stand in that item's
      acceptance; or `done` (finished on main, with the evidence); or `replaced` (what took its place).
-  B  every member line of every candidate is a member line of some item (the item the candidate is
-     registered in, or another one after a split). Lines that were split by hand are in
-     conservation_map.json.
+  B  every member line of every candidate is a member line of some item, matched by its source: a line
+     written "<candidate key> / <member id>" anywhere, or the bare member id in the item the candidate
+     is registered in (when no other candidate of that item has a member of that id), or the bare id
+     in another item when no other candidate has a member of that id. A bare id that several
+     candidates share is not taken as a home in another item: such a line, and a line split by hand,
+     is in conservation_map.json with its home.
   C  every clause of the acceptance_criteria an open item had at each earlier state of this change
-     (the first audit and the two commits the independent reviews read) is still found word for
+     (the first audit and the commits the independent reviews read) is still found word for
      word in the acceptance of an open item, or the item is closed now with its evidence, or the
      clause is in the hand table conservation_map.json with its home.
+  E  every candidate of an open item whose member lines live in another item as well (a split): for each
+     such other item, the carried text has a clause recorded as moved `to` that item, or
+     conservation_map.json states (splits: candidate, item, home_words, why) which words of that
+     item's acceptance hold its part and why no clause of the candidate's text is that item's alone.
+     A clause is then the work of one item: the one that carries it without `moved`.
   D  the items whose title changed, for a reader: the old and the new title. A program cannot tell
      whether a dropped phrase was an obligation: part D only lists.
 
@@ -31,7 +39,7 @@ import collections, glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
 OPEN = ('PARTIALLY_IMPLEMENTED', 'READY', 'SCHEDULED', 'BLOCKED', 'NEEDS_APPROVAL')
-STATES = collections.OrderedDict([('8fcc080', 'the first audit'), ('0788a4f', 'read by the first pair of reviews'), ('a7925df', 'read by the second pair of reviews')])
+STATES = collections.OrderedDict([('8fcc080', 'the first audit'), ('0788a4f', 'read by the first pair of reviews'), ('a7925df', 'read by the second pair of reviews'), ('4bad3f6', 'read by the third pair of reviews')])
 
 
 def die(msg):
@@ -71,10 +79,21 @@ for i in NOW.values():
 
 
 def binding(i):
+    out = [i.get('acceptance_criteria') or '']
+    for e in i.get('source_acceptance') or []:
+        t = e['text']
+        for mv in e.get('moved') or []:
+            t = t.replace(mv['clause'], ' ')
+        out.append(t)
+    return ' '.join(out)
+
+
+def carried(i):
     return ' '.join([i.get('acceptance_criteria') or ''] + [e['text'] for e in i.get('source_acceptance') or []])
 
 
-BIND = dict((k, binding(v)) for k, v in NOW.items())
+BIND = dict((k, binding(v)) for k, v in NOW.items())      # what the item must meet
+CARR = dict((k, carried(v)) for k, v in NOW.items())      # every word it carries (part C looks for a clause word for word)
 flags = []
 table = collections.OrderedDict()
 
@@ -124,28 +143,84 @@ for k, c in CANDS.items():
 table['A'] = A
 
 # ---------------------------------------------------------------- B
-MEM = collections.defaultdict(list)       # member id -> item ids
+KEYS = set(k.split(':', 1)[1] for k in CANDS)
+QUAL = collections.defaultdict(list)      # "key / member id" -> item ids
+BARE = collections.defaultdict(list)      # bare member id (a line without `status`) -> item ids
 for i in NOW.values():
     for m in i.get('members') or []:
-        MEM[m['id']].append(i['id'])
+        if 'status' in m:
+            continue
+        (QUAL if m['id'].split(' / ', 1)[0] in KEYS and ' / ' in m['id'] else BARE)[m['id']].append(i['id'])
+SHARED = collections.Counter(str(m.get('id')) for k, c in CANDS.items() if k in OWNER for m in c.get('members') or [])
 SPLIT = dict(((x['candidate'], x['member']), x) for x in MAP.get('members') or [])
+used_split = set()
 B = []
+CROSS = collections.defaultdict(set)      # candidate -> other items that hold its member lines
 for k, c in CANDS.items():
     if k not in OWNER:
         continue
     key = k.split(':', 1)[1]
+    own = OWNER[k]
     for m in c.get('members') or []:
         mid = str(m.get('id'))
-        homes = sorted(set(MEM.get(mid, []) + MEM.get('%s / %s' % (key, mid), [])))
-        row = collections.OrderedDict([('candidate', k), ('member', mid), ('items', homes)])
+        row = collections.OrderedDict([('candidate', k), ('member', mid)])
+        homes = sorted(set(QUAL.get('%s / %s' % (key, mid), [])))
+        how = 'qualified'
+        if not homes and own in BARE.get(mid, []):
+            same = [k2 for k2 in NOW[own].get('audit_candidates') or [] if k2 != k and any(str(mm.get('id')) == mid for mm in CANDS[k2].get('members') or [])]
+            if not same:
+                homes = [own]; how = 'bare id in the item of the candidate'
+        if not homes and SHARED[mid] == 1 and BARE.get(mid):
+            homes = sorted(set(BARE[mid])); how = 'bare id, the only candidate with a member of that id'
         if not homes:
             sp = SPLIT.get((k, mid))
-            if sp and all(x.split(' / ', 1)[1] in [mm['id'] for mm in NOW[x.split(' / ', 1)[0]]['members']] for x in sp['now']):
-                row['items'] = sp['now']; row['why'] = sp['why']
+            if sp and all(x.split(' / ', 1)[0] in NOW and x.split(' / ', 1)[1] in [mm['id'] for mm in NOW[x.split(' / ', 1)[0]]['members']] for x in sp['now']):
+                used_split.add((k, mid))
+                row['items'] = sp['now']; row['how'] = 'hand table'; row['why'] = sp['why']
+                for x in sp['now']:
+                    if x.split(' / ', 1)[0] != own: CROSS[k].add(x.split(' / ', 1)[0])
             else:
-                flags.append('B %s: member line %r is in no item' % (k, mid))
+                row['items'] = []; row['how'] = 'NO HOME'
+                flags.append('B %s: member line %r has no home that can be told from its source' % (k, mid))
+        else:
+            row['items'] = homes; row['how'] = how
+            for h in homes:
+                if h != own: CROSS[k].add(h)
         B.append(row)
+for key in SPLIT:
+    if key not in used_split:
+        flags.append('B %s: the hand table has a member entry that is not needed any more: %s' % key)
 table['B'] = B
+
+# ---------------------------------------------------------------- E
+HSPLIT = dict(((x['candidate'], x['item']), x) for x in MAP.get('splits') or [])
+used_hs = set()
+E = []
+for k in sorted(CROSS):
+    own = NOW[OWNER[k]]
+    if own['status'] not in OPEN:
+        continue
+    entry = [e for e in own.get('source_acceptance') or [] if e['candidate'] == k]
+    to = set(mv.get('to') for e in entry for mv in e.get('moved') or [] if mv.get('to'))
+    for y in sorted(CROSS[k]):
+        row = collections.OrderedDict([('candidate', k), ('item', own['id']), ('other', y)])
+        if y in to:
+            row['how'] = 'a clause of the carried text is recorded as moved to %s' % y
+        elif (k, y) in HSPLIT:
+            h = HSPLIT[(k, y)]; used_hs.add((k, y))
+            if not h.get('why') or not h.get('home_words') or h['home_words'] not in BIND.get(y, ''):
+                row['how'] = 'HAND STATEMENT DOES NOT HOLD'
+                flags.append('E %s: the hand statement for %s has no why, or its home_words do not stand in the acceptance of %s' % (k, y, y))
+            else:
+                row['how'] = 'hand statement'; row['home_words'] = h['home_words']; row['why'] = h['why']
+        else:
+            row['how'] = 'NOT RECORDED'
+            flags.append('E %s (%s): member lines of this candidate are in %s, and neither a moved clause nor a statement says which part of the candidate\'s acceptance is the work of %s' % (k, own['id'], y, y))
+        E.append(row)
+for key in HSPLIT:
+    if key not in used_hs:
+        flags.append('E %s: the hand table has a split statement that is not needed any more: %s' % key)
+table['E'] = E
 
 # ---------------------------------------------------------------- C
 HAND = dict(((x['item'], x['clause']), x) for x in MAP.get('clauses') or [])
@@ -168,12 +243,12 @@ for (k, c), e in C.items():
     cur = NOW.get(k)
     if cur is None:
         e['home'] = 'THE ITEM IS GONE'; flags.append('C %s: the item is not in the registry any more' % k); continue
-    if c in BIND[k]:
+    if c in CARR[k]:
         e['home'] = 'same item'
     elif cur['status'] not in OPEN:
         e['home'] = 'the item is closed now: %s' % cur['status']
     else:
-        others = [x for x, t in BIND.items() if c in t and NOW[x]['status'] in OPEN]
+        others = [x for x, t in CARR.items() if c in t and NOW[x]['status'] in OPEN]
         if others:
             e['home'] = 'word for word in ' + ', '.join(others)
         elif (k, c) in HAND:
@@ -189,10 +264,10 @@ table['C'] = list(C.values())
 
 # ---------------------------------------------------------------- D
 D = []
-first = at(list(STATES)[0]); mid = at(list(STATES)[1]); last = at(list(STATES)[2])
+_states = [at(r) for r in STATES]
 for k, cur in NOW.items():
     titles = []
-    for s in (first, mid, last):
+    for s in _states:
         if k in s and (not titles or s[k]['title'] != titles[-1]):
             titles.append(s[k]['title'])
     if titles and cur['title'] != titles[-1]:
@@ -212,10 +287,15 @@ print('      clauses recorded as moved inside a carried text: %d (to another ite
     len(mv), sum(1 for _, m in mv if m.get('to')), sum(1 for _, m in mv if m.get('done')), sum(1 for _, m in mv if m.get('replaced') and not m.get('to'))))
 for r, m in mv:
     print('      - %s %s: "%s" -> %s' % (r['item'], r['candidate'], m['clause'], m.get('to') or ('done on main' if m.get('done') else 'replaced')))
-print('B  member lines of the candidates: %d rows, in the item of the candidate or another item; split by hand: %d' % (len(B), sum(1 for r in B if r.get('why'))))
+print('B  member lines of the candidates, matched by their source: %d rows' % len(B))
+for k, n in sorted(collections.Counter(r['how'] for r in B).items()):
+    print('      %4d  %s' % (n, k))
 for r in B:
     if r.get('why'):
         print('      - %s "%s" -> %s' % (r['candidate'], r['member'], '; '.join(r['items'])))
+print('E  candidates of open items whose member lines are in another item as well: %d pairs' % len(E))
+for r in E:
+    print('      - %s (%s) / %s: %s' % (r['candidate'], r['item'], r['other'], r['how']))
 h = collections.Counter(e['home'].split(':')[0] if e['home'].startswith('the item is closed') else ('word for word in another open item' if e['home'].startswith('word for word in') else e['home']) for e in C.values())
 print('C  clauses of earlier acceptance texts (%s): %d distinct clauses of %d items' % (', '.join('%s %s' % x for x in STATES.items()), len(C), len(set(k for k, _ in C))))
 for k, n in sorted(h.items()):
