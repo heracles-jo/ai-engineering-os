@@ -3958,14 +3958,14 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				until = time.Now().Add(5 * time.Minute)
 			}
 			for !(r.count(func() int {
-					for i, look := range r.publishedAt {
-						if i < len(e.plane.published) && e.plane.sentFiles(t, i)[live] == "live\n" {
-							at = look
-							return 1
-						}
+				for i, look := range r.publishedAt {
+					if i < len(e.plane.published) && e.plane.sentFiles(t, i)[live] == "live\n" {
+						at = look
+						return 1
 					}
-					return 0
-				}) == 1) {
+				}
+				return 0
+			}) == 1) {
 				if time.Now().After(until) {
 					t.Fatalf("%s was not published", live)
 				}
