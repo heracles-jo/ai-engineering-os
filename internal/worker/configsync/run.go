@@ -58,8 +58,9 @@ const (
 	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
 	// mismatchRetries is how many looks in a row whose publication, made
-	// on the same revision, met a head that had moved on are followed by
-	// one a quiet time after them rather than at the interval.
+	// on the same revision as the one before, met a head that had moved on
+	// are followed by one a quiet time after them rather than at the
+	// interval. (The first on a revision is followed by one at once.)
 	mismatchRetries = 2
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
@@ -257,14 +258,20 @@ func (s *Syncer) Run(ctx context.Context) {
 				wait *= 20
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
-			// A publication that met a head that moved on is tried again a
-			// quiet time after this look, on the head as it is then.
-			// Another PC that publishes again and again moves the head
-			// each time, and each publication here is made on the newer
-			// revision: that is tried again soon however often. Made on the
-			// same revision as the one before, twice in a row at most, then
-			// at the interval: a Control Plane that always says so, with no
-			// head to follow, is not asked every quiet time.
+			// A publication that met a head that moved on is tried again
+			// on the head as it is then. Made on another revision than the
+			// one before it that met a moved head (the head moved: another
+			// PC published), at once: the next look begins as this one
+			// ended, the one exception to a quiet time between looks
+			// (nextLook). What bounds such looks in a row is how many
+			// other PCs have a publication ready: each look at once needs
+			// a newer head than the last mismatch was made on, that is a
+			// publication of another PC in between (which may itself look
+			// at once after its own mismatch, or after a hint); and made
+			// on the same revision again, a quiet
+			// time later, twice in a row at most, then at the interval: a
+			// Control Plane that always says so, with no head to follow,
+			// is not asked at once, nor every quiet time.
 			switch {
 			case !s.mismatched:
 				mismatches, mismatchOn = 0, ""
@@ -273,7 +280,10 @@ func (s *Syncer) Run(ctx context.Context) {
 			default:
 				mismatches, mismatchOn = 1, s.mismatchedOn
 			}
-			if mismatches > 0 && mismatches <= mismatchRetries {
+			switch {
+			case mismatches == 1:
+				next = last
+			case mismatches > 1 && mismatches <= 1+mismatchRetries:
 				next = earlier(next, last.Add(tm.quiet))
 			}
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {
@@ -484,18 +494,29 @@ type glimpse struct {
 
 // view is what a glance knows of the paths of the owner's own scope:
 // what it saw at each path it could tell of (seen), every name it found
-// in a directory (entries), the directories it listed to their end
-// (listed: it read them and was not stopped before their last entry by
-// the limit), and the entries it found but could not tell of (unseen).
+// in a directory and whether it is a directory, as the directory says of
+// it (entries: every name, whatever it is called and whether or not it
+// was told of further), the directories it listed to their end (listed:
+// it read them and was not stopped before their last entry by the
+// limit), and the entries it found but could not tell of (unseen).
 type view struct {
 	seen    map[string]observation
-	entries map[string]bool
+	entries map[string]entry
 	listed  map[string]bool
 	unseen  map[string]bool
 }
 
+// entry is what a directory says of a name in it.
+type entry int
+
+const (
+	noEntry     entry = iota
+	aDirectory        // a directory (not a link to one)
+	noDirectory       // anything else: nothing is under it
+)
+
 func newView() view {
-	return view{seen: map[string]observation{}, entries: map[string]bool{}, listed: map[string]bool{}, unseen: map[string]bool{}}
+	return view{seen: map[string]observation{}, entries: map[string]entry{}, listed: map[string]bool{}, unseen: map[string]bool{}}
 }
 
 // presence is what a glance knows of whether something is at a path.
@@ -507,37 +528,48 @@ const (
 	something
 )
 
-// at says what the glance knows to be at path p: what it saw there, when
-// it could tell; something else (no observation: a directory, a name no
-// revision may hold); nothing (a directory on the way was listed to its
-// end and does not hold the next name of the path); or not known (no such
-// directory: the one that would hold it could not be listed, the glance
-// stopped before its end, or the way to it is not known; or the entry was
-// found and could not be told of).
+// at says what the glance knows to be at path p. The directories on its
+// way decide first, from the top: an entry at one of them that is no
+// directory (however it is named, and whether or not it was told of
+// further), or one missing from a directory listed to its end, says
+// nothing is at p; one missing from a directory not listed to its end
+// says it is not known. Past them, p
+// itself: what the glance saw there (an observation), something that is
+// not a file it could tell of (no observation: a directory), not known
+// (its entry could not be told of), nothing (its directory was listed to
+// its end without it), or not known (its directory was not listed to its
+// end: it could not be listed, or the glance stopped first).
 func (v view) at(p string) (observation, presence) {
-	if o, ok := v.seen[p]; ok {
-		return o, something
-	}
-	if v.unseen[p] {
-		return observation{}, notKnown
-	}
 	dir := "."
 	for i := 0; ; {
 		next := strings.IndexByte(p[i:], '/')
-		child := p
-		if next >= 0 {
-			child = p[:i+next]
+		if next < 0 {
+			break
 		}
-		switch {
-		case !v.entries[child] && v.listed[dir]:
-			return observation{}, nothing
-		case !v.entries[child]:
+		child := p[:i+next]
+		switch v.entries[child] {
+		case noEntry:
+			if v.listed[dir] {
+				return observation{}, nothing
+			}
 			return observation{}, notKnown
-		case next < 0:
-			return observation{}, something
+		case noDirectory:
+			return observation{}, nothing
 		}
 		dir, i = child, i+next+1
 	}
+	if o, ok := v.seen[p]; ok {
+		return o, something
+	}
+	switch {
+	case v.unseen[p]:
+		return observation{}, notKnown
+	case v.entries[p] != noEntry:
+		return observation{}, something
+	case v.listed[dir]:
+		return observation{}, nothing
+	}
+	return observation{}, notKnown
 }
 
 // observation is what a glance saw at a path: an ordinary file as the
@@ -677,7 +709,10 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 				return false
 			}
 			if v != nil {
-				v.entries[name] = true
+				v.entries[name] = noDirectory
+				if e.IsDir() {
+					v.entries[name] = aDirectory
+				}
 			}
 			if e.IsDir() {
 				// Nothing under it can be in a revision: its name, or one

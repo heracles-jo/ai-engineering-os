@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -54,6 +55,9 @@ type served struct {
 	sentAt []int
 	// onList runs, with mu held, when the heads are asked for.
 	onList func()
+	// reads counts the sizes of a revision read of git (settled);
+	// measures, every measure, read or known.
+	reads, measures int
 	// How the wait is answered: "" as the gateway (wait for a head to
 	// move, or for serverWait), "absent" (the Source is no Awaiter),
 	// "none" (not served), "fail" (at once,
@@ -278,6 +282,14 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
+	s.measured = func(_ string, _ map[string]int64, read bool) {
+		srv.mu.Lock()
+		srv.measures++
+		if read {
+			srv.reads++
+		}
+		srv.mu.Unlock()
+	}
 	r := &running{served: srv, syncer: s, logs: logs}
 	s.glanced = func(g *glimpse) {
 		srv.mu.Lock()
@@ -915,14 +927,14 @@ func TestTheAgeOfChanges(t *testing.T) {
 			g.view.listed["."] = !strings.HasPrefix(step.touched, notPath)
 			for p, a := range s.ages[scope] {
 				if p != step.touched {
-					g.view.entries[p] = true
+					g.view.entries[p] = noDirectory
 					g.view.seen[p] = observation{regular: true, size: a.size}
 				}
 			}
 			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
-		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
+		got := s.settled(scope, ledger{}, step.lc, true, nil)["notes.md"]
 		if since := s.ages[scope]["notes.md"].since; got != step.want || !since.Equal(step.since) {
 			t.Fatalf("%s: may be published %v (want %v), found first at %s (want %s)", step.what, got, step.want, since, step.since)
 		}
@@ -935,7 +947,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	// confirmed soon: nothing may be published there.
 	s.unconfirmed = false
 	c.pass(time.Second)
-	s.settled(scope, ledger{}, at("b"), false)
+	s.settled(scope, ledger{}, at("b"), false, nil)
 	if s.unconfirmed || !s.ages[scope]["notes.md"].since.Equal(c.at) {
 		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.ages[scope]["notes.md"].since)
 	}
@@ -952,7 +964,7 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 		for _, p := range moving {
 			lc.unsynced[p] = whyMoving
 		}
-		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true)))
+		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true, nil)))
 	}
 	start := func(t *testing.T) (*Syncer, *clock) {
 		e := newEnv(t)
@@ -3373,13 +3385,19 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 	for _, c := range []struct {
 		name            string
 		removal, locked bool
+		// fileForDir: the new file is d/new.md, and between the looks d
+		// is a file, which the glance after the first look sees.
+		fileForDir bool
 	}{
-		{"a new file", false, false},
-		{"a removal", true, false},
+		{"a new file", false, false, false},
+		{"a removal", true, false, false},
 		// N31: a directory the glance cannot list is no reason not to
 		// know what is in one it listed.
-		{"a new file beside a directory that cannot be listed", false, true},
-		{"a removal beside a directory that cannot be listed", true, true},
+		{"a new file beside a directory that cannot be listed", false, true, false},
+		{"a removal beside a directory that cannot be listed", true, true, false},
+		// N36: a file where a directory on the way was is no directory
+		// that may hold the new file.
+		{"a new file whose directory was a file meanwhile", false, false, true},
 	} {
 		removal := c.removal
 		t.Run(c.name, func(t *testing.T) {
@@ -3407,19 +3425,33 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			if !removal {
 				rel = "new.md"
 			}
+			if c.fileForDir {
+				rel = "d/new.md"
+			}
 			p := e.path("personal/" + rel)
+			d := e.path("personal/d")
 			var errs []error
 			do := func() {
-				if removal {
+				switch {
+				case removal:
 					errs = append(errs, os.Remove(p))
-				} else {
+				case c.fileForDir:
+					if err := os.Remove(d); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						errs = append(errs, err)
+						return
+					}
+					errs = append(errs, errors.Join(os.Mkdir(d, 0o755), os.WriteFile(p, []byte("the first part"), 0o644)))
+				default:
 					errs = append(errs, os.WriteFile(p, []byte("the first part"), 0o644))
 				}
 			}
 			undo := func() {
-				if removal {
+				switch {
+				case removal:
 					errs = append(errs, os.WriteFile(p, []byte("x\n"), 0o644))
-				} else {
+				case c.fileForDir:
+					errs = append(errs, errors.Join(os.RemoveAll(d), os.WriteFile(d, []byte("a file\n"), 0o644)))
+				default:
 					errs = append(errs, os.Remove(p))
 				}
 			}
@@ -3434,6 +3466,19 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 					switch step {
 					case 0:
 						step = 1
+						if c.fileForDir {
+							// The glances see d as a file (as they would
+							// between the first look and the next), and
+							// the looks never do.
+							if err := os.WriteFile(d, []byte("a file\n"), 0o644); err != nil {
+								errs = append(errs, err)
+							}
+							g := e.syncer.glance()
+							if o, is := g.view.at("d"); is != something || !o.regular {
+								errs = append(errs, fmt.Errorf("the glance saw d as %+v, %d", o, is))
+							}
+							r.frozen = &g
+						}
 						do()
 					case 2:
 						step, again = 3, r.lists
@@ -3477,7 +3522,7 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
 			}
 			got := r.sentFiles(t, 0)
-			if _, there := got["x.md"]; removal == there || (!removal && got["new.md"] != "the first part") {
+			if _, there := got["x.md"]; removal == there || (!removal && got[rel] != "the first part") {
 				t.Fatalf("published %v", got)
 			}
 		})
@@ -3778,12 +3823,219 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 	}
 }
 
+// N26 (the size of a part): at a revision near the size a revision may
+// have, a.md changed and kept its size, b.md grew, and c.md, a large file,
+// was made small and keeps changing. All of it fits; a.md and b.md without
+// c.md made small do not. a.md goes alone at its time; b.md, which grows
+// the tree, waits, and goes once c.md stays. Nothing is sent that is
+// larger than a revision may be, by the Control Plane's measure (every
+// blob of the tree, the manifest with them).
+func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c'), "d.md": "d\n"}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	c := e.clocked(2 * time.Second)
+	// Every measure of a look, checked against the sizes git has.
+	type measure struct {
+		commit string
+		sizes  map[string]int64
+		read   bool
+	}
+	var measures []measure
+	e.syncer.measured = func(commit string, sizes map[string]int64, read bool) {
+		measures = append(measures, measure{commit, sizes, read})
+	}
+	known, nothingRipe := 0, true
+	look := func() {
+		t.Helper()
+		measures = nil
+		e.mustOnce()
+		reads := 0
+		for _, m := range measures {
+			if m.read {
+				reads++
+			} else {
+				known++
+			}
+			want := map[string]int64{}
+			for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", m.commit)), "\n") {
+				fields := strings.Fields(line)
+				n, err := strconv.ParseInt(fields[3], 10, 64)
+				if err != nil {
+					t.Fatal(line)
+				}
+				if path := line[strings.IndexByte(line, '\t')+1:]; path != configspec.ManifestPath {
+					want[path] = n
+				}
+			}
+			if !maps.Equal(m.sizes, want) {
+				t.Fatalf("the sizes of %s (read %v) are not git's", m.commit, m.read)
+			}
+		}
+		if reads > 1 || nothingRipe && len(measures) > 0 {
+			t.Fatalf("a look read the sizes %d times (measured %d times; nothing ripe %v)", reads, len(measures), nothingRipe)
+		}
+		nothingRipe = false
+	}
+	e.write("personal/a.md", "a1\n")
+	e.remove("personal/d.md")
+	e.write("personal/b.md", text(528<<10, 'B'))
+	e.write("personal/c.md", "c 0\n")
+	found := c.at
+	look()
+	next := func(cMoves bool, i int) {
+		c.pass(time.Second)
+		if cMoves {
+			e.write("personal/c.md", fmt.Sprintf("c %d\n", i))
+		}
+		look()
+	}
+	for i := 1; len(e.plane.published) == 0; i++ {
+		if i == 12 {
+			t.Fatal("a.md was not published while c.md kept changing")
+		}
+		next(true, i)
+	}
+	if at := c.at.Sub(found); at != 4*time.Second {
+		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
+	}
+	got := e.plane.sentFiles(t, 0)
+	if _, there := got["d.md"]; there || got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
+		t.Fatalf("the first publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
+	}
+	for i := range 4 {
+		next(true, 100+i)
+	}
+	if n := len(e.plane.published); n != 1 {
+		t.Fatalf("%d publications while c.md kept changing", n)
+	}
+	for range 4 {
+		next(false, 0)
+	}
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("%d publications once c.md stayed", n)
+	}
+	got = e.plane.sentFiles(t, 1)
+	if got["b.md"] != text(528<<10, 'B') || !strings.HasPrefix(got["c.md"], "c ") {
+		t.Fatalf("the second publication: b.md %d bytes, c.md %q", len(got["b.md"]), got["c.md"])
+	}
+	for i, sent := range e.plane.published {
+		total := 0
+		for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", sent.commit)), "\n") {
+			fields := strings.Fields(line)
+			n, err := strconv.Atoi(fields[3])
+			if err != nil {
+				t.Fatal(line)
+			}
+			total += n
+		}
+		if total > configspec.MaxTotalBytes {
+			t.Errorf("publication %d: a tree of %d bytes", i, total)
+		}
+	}
+	if known == 0 {
+		t.Error("the sizes of the revision a part became were read again, not known")
+	}
+}
+
+// N26 (the size of the whole): a file of the revision that is not sent
+// (here one that is no text now) stays in the revision as it is, at a size
+// the directory does not tell. Every other change being ripe, what goes is
+// measured as a part is, so that it is no larger than a revision may be by
+// the Control Plane's measure: b.md, which grows the tree past it, waits.
+func TestAFileOfTheRevisionThatIsNotSentIsMeasured(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	e.write("personal/a.md", "a1\n")
+	e.write("personal/b.md", text(528<<10, 'B'))
+	e.write("personal/c.md", "c\x00\n")
+	e.looks(3)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("%d publications", len(e.plane.published))
+	}
+	got := e.plane.sentFiles(t, 0)
+	if got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
+		t.Fatalf("the publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
+	}
+	total := 0
+	for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", e.plane.published[0].commit)), "\n") {
+		n, err := strconv.Atoi(strings.Fields(line)[3])
+		if err != nil {
+			t.Fatal(line)
+		}
+		total += n
+	}
+	if total > configspec.MaxTotalBytes {
+		t.Errorf("a tree of %d bytes", total)
+	}
+}
+
+// What waits for room makes no look by itself (follow-up to N26): a
+// revision near the size it may have, a file of it that is no text now (it
+// is not sent, and keeps its place in the revision), and a change that
+// grows the tree past that size. It is left out, and nothing else
+// changes: Run looks at the interval, not every quiet time. Nothing is
+// measured while nothing may be published; once something may, a look
+// reads the sizes once at the most.
+func TestWhatWaitsForRoomMakesNoLook(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	e.write("personal/c.md", "c\x00\n")
+	const interval = 2 * time.Second
+	r := e.run("", interval, nil)
+	reads := func() int { return r.count(func() int { return r.reads }) }
+	// A standing file that is not sent, and nothing else: nothing to
+	// measure.
+	from := r.looked()
+	waitFor(t, "two looks", func() bool { return r.looked() >= from+2 })
+	if n := reads(); n != 0 {
+		t.Fatalf("the sizes were read %d times with nothing to publish", n)
+	}
+	e.write("personal/b.md", text(528<<10, 'B'))
+	waitFor(t, "the sizes read", func() bool { return reads() >= 1 })
+	// Settled: what follows is the interval.
+	time.Sleep(testTiming.quiet * 2)
+	from, before := r.looked(), reads()
+	time.Sleep(10 * testTiming.quiet)
+	looks := r.looked() - from
+	if looks > 3 {
+		t.Fatalf("%d looks in %s with only a change waiting for room (the interval is %s)", looks, 10*testTiming.quiet, interval)
+	}
+	if n := reads() - before; n > looks {
+		t.Fatalf("the sizes were read %d times in %d looks", n, looks)
+	}
+	if n := len(e.plane.published); n != 0 {
+		t.Fatalf("%d publications", n)
+	}
+	t.Logf("%d looks in %s", looks, 10*testTiming.quiet)
+}
+
 // N27: a publication that meets a head that moved on (another PC published
-// another file between the heads and the publication) is tried again a
-// quiet time after that look, not at the interval, on the head as it is
-// then: that look applies the other PC's file and sends a.md as old as it
-// was. A Control Plane that answers so again and again is asked twice a
-// quiet time on, then at the interval.
+// another file between the heads and the publication) is tried again at
+// once, not at the interval, on the head as it is then: that look applies
+// the other PC's file and sends a.md as old as it was. A Control Plane
+// that answers so again and again on the same revision is asked at once,
+// then twice a quiet time on, then at the interval.
 func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 	t.Parallel()
 	const interval = 10 * time.Second
@@ -3881,6 +4133,56 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			t.Fatalf("published %v", got)
 		}
 	})
+	// At the product's pace (a quiet time of 2 s, an interval of 8 s): the
+	// other PC publishes another file eight times in a row, each between
+	// this PC's listing and its publication. Each attempt is made on the
+	// revision the one before met: the next look begins as soon as the
+	// one before ended, and a.md goes by the ninth attempt, in nine looks
+	// and no pause.
+	t.Run("another PC published eight times in a row, at the product's pace", func(t *testing.T) {
+		t.Parallel()
+		const others = 8
+		tm := testTiming
+		tm.quiet = 2 * time.Second
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", DefaultInterval, func(s *served) { s.tm = &tm })
+		n := 0
+		r.count(func() int {
+			e.plane.onPublish = func() {
+				if n++; n == others {
+					e.plane.onPublish = nil
+				}
+				files := map[string]string{"x.md": "x\n"}
+				for i := 1; i <= n; i++ {
+					files[fmt.Sprintf("b%d.md", i)] = "b\n"
+				}
+				e.plane.publish(e.personal, files)
+			}
+			return 0
+		})
+		e.write("personal/a.md", "a1\n")
+		var at []int
+		var starts, ends []time.Time
+		waitFor(t, "the look of the last attempt", func() bool {
+			return r.count(func() int {
+				at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+				return btoi(len(at) > others && len(ends) >= at[others])
+			}) == 1
+		})
+		for i := 1; i <= others; i++ {
+			if at[i] != at[i-1]+1 {
+				t.Fatalf("attempts by looks %v", at)
+			}
+			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > tm.quiet/4 {
+				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
+			}
+		}
+		t.Logf("%d attempts in %s", others+1, ends[at[others]-1].Sub(starts[at[0]-1]))
+		if got := r.sentFiles(t, others); got["a.md"] != "a1\n" || got[fmt.Sprintf("b%d.md", others)] != "b\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
 	t.Run("a Control Plane that always says the head moved", func(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t)
@@ -3888,26 +4190,29 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		r := e.run("absent", interval, nil)
 		r.count(func() int { e.plane.answer = &Published{ParentMismatch: true}; return 0 })
 		e.write("personal/a.md", "a1\n")
-		waitFor(t, "three attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 3 })
+		waitFor(t, "four attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 4 })
 		var at []int
 		var starts, ends []time.Time
 		r.count(func() int {
 			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
 			return 0
 		})
-		for i := 1; i < 3; i++ {
+		for i := 1; i < 4; i++ {
 			if at[i] != at[i-1]+1 {
 				t.Fatalf("attempts by looks %v", at)
 			}
-			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > soon {
+			d := starts[at[i]-1].Sub(ends[at[i-1]-1])
+			// The second at once; the third and the fourth, made on the
+			// same revision again, a quiet time later.
+			if (i == 1 && d > testTiming.quiet/2) || (i > 1 && (d < testTiming.quiet-listSlack || d > soon)) {
 				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
 			}
 		}
-		third := at[2]
-		waitFor(t, "the look after the third attempt", func() bool { return r.looked() > third })
+		fourth := at[3]
+		waitFor(t, "the look after the fourth attempt", func() bool { return r.looked() > fourth })
 		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
-		if d := starts[third].Sub(ends[third-1]); d < interval*8/10-testTiming.quiet {
-			t.Fatalf("the look after three attempts in a row began %s after the third, not at the interval", d)
+		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-testTiming.quiet {
+			t.Fatalf("the look after four attempts in a row began %s after the fourth, not at the interval", d)
 		}
 	})
 }
@@ -3956,6 +4261,10 @@ func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
 		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
 			t.Fatalf("x.md: %q, %v", raw, err)
 		}
+		// The head is still the refused one: so says the report.
+		if got := e.last(e.shared); !got.Failed || got.Reason != "manifest.missing" || got.FailedRevisionID != r1 || got.AppliedRevisionID != r0 {
+			t.Fatalf("the retry: the report %+v", got)
+		}
 	})
 	t.Run("a pack fetched again that is refused", func(t *testing.T) {
 		t.Parallel()
@@ -3978,13 +4287,24 @@ func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
 			if n := len(e.plane.fetched) - fetched; n != 1 {
 				t.Fatalf("look %d: fetched %d times", i+1, n)
 			}
-			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID {
+			// A failure to write the files of the revision followed,
+			// whatever the error: not a refusal of the revision.
+			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID || got.Reason != "apply.failed" {
 				t.Fatalf("look %d: the report %+v", i+1, got)
 			}
 			c.pass(time.Second)
 		}
-		e.plane.packs[applied.GitCommit] = good
+		// The retry, the pack still refused: the same failure.
 		c.at = began.Add(8 * time.Second)
+		e.mustOnce()
+		if n := len(e.plane.fetched) - fetched; n != 2 {
+			t.Fatalf("the retry: fetched %d times", n)
+		}
+		if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID || got.Reason != "apply.failed" {
+			t.Fatalf("the retry: the report %+v", got)
+		}
+		e.plane.packs[applied.GitCommit] = good
+		c.at = began.Add(16 * time.Second)
 		e.mustOnce()
 		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
 			t.Fatalf("x.md: %q, %v", raw, err)
@@ -4021,14 +4341,13 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		files map[string]string
 		live  string
 		// before runs before Run starts; during, once it runs, and
-		// returns what to stop: that says how often it did what it does,
-		// and what failed.
+		// returns what to stop: that says when it did what it does, and
+		// what failed.
 		before func(t *testing.T, e *env, srv *served)
-		during func(t *testing.T, e *env, r *running) func() (int, error)
+		during func(t *testing.T, e *env, r *running) func() ([]time.Time, error)
 		short  bool
 		// beside is how many times at least what during does is done
-		// before the file is published (a third of the quiet time
-		// apart: it waits that long at the least).
+		// before the look that publishes the file began.
 		beside int
 		// after checks what the looks found, once it is published.
 		after func(t *testing.T, e *env, r *running, at int)
@@ -4037,10 +4356,11 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 	// (the state at the file limit).
 	capacityKept := map[int]bool{}
 	// keepDoing does do every so often until it is stopped.
-	keepDoing := func(every time.Duration, do func(i int) error) func() (int, error) {
+	keepDoing := func(every time.Duration, do func(i int) error) func() ([]time.Time, error) {
 		stop := make(chan struct{})
 		done := make(chan struct{})
-		n, errs := 0, []error(nil)
+		var times []time.Time
+		var errs []error
 		go func() {
 			defer close(done)
 			for i := 0; ; i++ {
@@ -4052,18 +4372,18 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				if err := do(i); err != nil {
 					errs = append(errs, err)
 				} else {
-					n++
+					times = append(times, time.Now())
 				}
 			}
 		}()
-		return func() (int, error) { close(stop); <-done; return n, errors.Join(errs...) }
+		return func() ([]time.Time, error) { close(stop); <-done; return times, errors.Join(errs...) }
 	}
-	keepWriting := func(path string, every time.Duration) func() (int, error) {
+	keepWriting := func(path string, every time.Duration) func() ([]time.Time, error) {
 		return keepDoing(every, func(i int) error { return os.WriteFile(path, []byte(fmt.Sprintf("%d\n", i)), 0o644) })
 	}
 	states := []state{
 		{name: "ordinary", short: true},
-		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "special mode bits", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			p := e.path("personal/live.md")
 			if err := os.Chmod(p, 0o644|fs.ModeSetgid); err != nil {
 				t.Skipf("setgid: %v", err)
@@ -4073,7 +4393,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			}
 			return nil
 		}},
-		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "a sync directory the glance cannot open", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			if os.Geteuid() == 0 {
 				t.Skip("as root every directory can be listed")
 			}
@@ -4081,7 +4401,8 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			if err := os.Chmod(e.syncDir, 0o311); err != nil {
 				t.Fatal(err)
 			}
-			return func() (int, error) { return 1, os.Chmod(e.syncDir, 0o755) }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, os.Chmod(e.syncDir, 0o755) }
 		}},
 		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
 			for i := range maxScanned + 1 {
@@ -4090,10 +4411,10 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 			}
 		}},
-		{name: "another file changing all the time", short: true, beside: 3, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "another file changing all the time", short: true, beside: 3, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			return keepWriting(e.path("personal/busy.md"), testTiming.quiet/3)
 		}},
-		{name: "a rename by case pending", short: true, beside: 3, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "a rename by case pending", short: true, beside: 3, files: map[string]string{"Foo.md": "foo\n"}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			if !caseBlind(t) {
 				t.Skip("names one case apart are two files here")
 			}
@@ -4108,7 +4429,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		// the new file with the ripe changes alone is not. The look that
 		// publishes the file kept new.md as a change (survey did not leave
 		// it out) and did not send it: the part's rule left it out.
-		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 2, after: func(t *testing.T, e *env, r *running, at int) {
+		{name: "a revision at the file limit with an addition pending", live: "f/0000.md", beside: 1, after: func(t *testing.T, e *env, r *running, at int) {
 			r.count(func() int {
 				if !capacityKept[at] {
 					t.Errorf("the look that published (%d) did not keep new.md as a change: %v", at, capacityKept)
@@ -4120,11 +4441,12 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 				return 0
 			})
-		}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			e.remove("personal/f/0002.md")
 			e.write("personal/new.md", "no room\n")
 			pair := []string{"f/0002.md", "f/0003.md"}
-			flips, errs := 0, []error(nil)
+			var flips []time.Time
+			var errs []error
 			dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 			r.count(func() int {
 				r.onLooked = func(n int) {
@@ -4133,21 +4455,21 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 					capacityKept[n] = err == nil && l.Why["new.md"] == "" && !sent
 					// Between looks: the one gone comes back, the other
 					// goes.
-					flips++
+					flips = append(flips, time.Now())
 					errs = append(errs,
-						os.WriteFile(e.path("personal/"+pair[(flips+1)%2]), []byte("f\n"), 0o644),
-						os.Remove(e.path("personal/"+pair[flips%2])))
+						os.WriteFile(e.path("personal/"+pair[(len(flips)+1)%2]), []byte("f\n"), 0o644),
+						os.Remove(e.path("personal/"+pair[len(flips)%2])))
 				}
 				return 0
 			})
-			return func() (int, error) {
-				var n int
+			return func() ([]time.Time, error) {
+				var n []time.Time
 				var err error
 				r.count(func() int { r.onLooked, n, err = nil, flips, errors.Join(errs...); return 0 })
 				return n, err
 			}
 		}},
-		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		{name: "after a failed publication", short: true, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			r.count(func() int {
 				e.plane.publishErr = errors.New("unreachable")
 				e.plane.onPublish = nil
@@ -4155,7 +4477,8 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			})
 			waitFor(t, "the failed publication", func() bool { return r.count(func() int { return e.plane.attempts }) >= 1 })
 			r.count(func() int { e.plane.publishErr = nil; return 0 })
-			return func() (int, error) { return 1, nil }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, nil }
 		}},
 		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
 			srv.fault = func(step, path string) error {
@@ -4164,14 +4487,15 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 				return nil
 			}
-		}, during: func(t *testing.T, e *env, r *running) func() (int, error) {
+		}, during: func(t *testing.T, e *env, r *running) func() ([]time.Time, error) {
 			r.count(func() int {
 				files := map[string]string{"x.md": "x\n", "other.md": "from another PC\n"}
 				e.plane.publish(e.personal, files)
 				return 0
 			})
 			waitFor(t, "the failed application", failedOnce.Load)
-			return func() (int, error) { return 1, nil }
+			at := time.Now()
+			return func() ([]time.Time, error) { return []time.Time{at}, nil }
 		}},
 	}
 	for _, st := range states {
@@ -4201,9 +4525,14 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			e.write("personal/"+live, "live\n")
 			from := r.looked()
 			began := time.Now()
-			var stop func() (int, error)
+			var stop func() ([]time.Time, error)
 			if st.during != nil {
-				stop = st.during(t, e, r)
+				// Stopped once: when the test ends however it ends, and
+				// before what it did is counted.
+				if f := st.during(t, e, r); f != nil {
+					stop = sync.OnceValues(f)
+					defer stop()
+				}
 			}
 			var at int
 			// Looks of a directory of thousands of entries take seconds
@@ -4228,13 +4557,22 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			}
 			d := time.Since(began)
 			waitFor(t, "the end of the look that published it", func() bool { return r.looked() >= at })
-			// What else was going on went on while it waited.
+			// What else was going on went on while it waited: before the
+			// look that published it began.
 			if stop != nil {
-				n, err := stop()
-				if err != nil || n < max(st.beside, 1) {
-					t.Fatalf("beside it: done %d times, %v", n, err)
+				times, err := stop()
+				var publishing time.Time
+				r.count(func() int { publishing = r.listTimes[at-1]; return 0 })
+				n := 0
+				for _, done := range times {
+					if done.Before(publishing) {
+						n++
+					}
 				}
-				t.Logf("beside it: done %d times", n)
+				if err != nil || n < max(st.beside, 1) {
+					t.Fatalf("beside it: done %d times before the look that published it (%d in all), %v", n, len(times), err)
+				}
+				t.Logf("beside it: done %d times before the look that published it", n)
 			}
 			t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
 			if st.after != nil {
@@ -4422,8 +4760,8 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		// What glanceScope records when Info fails: the name, unseen.
 		v := newView()
 		v.listed["."] = true
-		v.entries["u.md"], v.unseen["u.md"] = true, true
-		v.entries["f.md"], v.seen["f.md"] = true, observation{regular: true, size: 1}
+		v.entries["u.md"], v.unseen["u.md"] = noDirectory, true
+		v.entries["f.md"], v.seen["f.md"] = noDirectory, observation{regular: true, size: 1}
 		check(t, v, want{"u.md", notKnown}, want{"f.md", something}, want{"x.md", nothing})
 	})
 	t.Run("the limit of entries", func(t *testing.T) {
@@ -4452,4 +4790,462 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 			want{"b.md", notKnown},
 		)
 	})
+}
+
+// What a glance knew of one directory on the way to a path (the
+// ancestor), and of the path itself (the leaf): the rows of
+// TestWhatAViewSaysOfAPath and TestWhatAGlanceSaysOfAPath.
+type ancestor int
+
+const (
+	absentInListed ancestor = iota
+	absentInUnlisted
+	listedDir
+	unlistedDir
+	notWalkedDir // a directory whose name no revision may hold: entered, never listed
+	fileSeen     // something seen that is no directory
+	entryUnseen  // no directory, that could not be told of
+	fileNotTold  // no directory, not told of further (its name is no path a revision may hold)
+)
+
+var ancestorNames = []string{"absent in a listed directory", "absent in a directory not listed", "a listed directory", "a directory not listed", "a directory not walked", "something seen that is no directory", "an entry not told of", "no directory, of a name not told of"}
+
+type leaf int
+
+const (
+	leafFile leaf = iota
+	leafOther
+	leafUnseen
+	leafAbsent
+)
+
+type viewRow struct {
+	depth, at int // the ancestor is the at-th name of the path (0: the scope's directory)
+	kind      ancestor
+	want      [4]presence // file, other, unseen, absent
+}
+
+const (
+	S = something
+	N = nothing
+	U = notKnown
+)
+
+var viewRows = []viewRow{
+	{1, 0, listedDir, [4]presence{S, S, U, N}},
+	{1, 0, unlistedDir, [4]presence{S, S, U, U}},
+
+	{2, 1, absentInListed, [4]presence{N, N, N, N}},
+	{2, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+	{2, 1, listedDir, [4]presence{S, S, U, N}},
+	{2, 1, unlistedDir, [4]presence{S, S, U, U}},
+	{2, 1, notWalkedDir, [4]presence{S, S, U, U}},
+	{2, 1, fileSeen, [4]presence{N, N, N, N}},
+	{2, 1, entryUnseen, [4]presence{N, N, N, N}},
+	{2, 1, fileNotTold, [4]presence{N, N, N, N}},
+
+	{3, 1, absentInListed, [4]presence{N, N, N, N}},
+	{3, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+	{3, 1, listedDir, [4]presence{S, S, U, N}},
+	// a was not listed to its end (the glance stopped in it), but
+	// a/b, which it came to, was.
+	{3, 1, unlistedDir, [4]presence{S, S, U, N}},
+	{3, 1, notWalkedDir, [4]presence{U, U, U, U}},
+	{3, 1, fileSeen, [4]presence{N, N, N, N}},
+	{3, 1, entryUnseen, [4]presence{N, N, N, N}},
+	{3, 1, fileNotTold, [4]presence{N, N, N, N}},
+
+	{3, 2, absentInListed, [4]presence{N, N, N, N}},
+	{3, 2, absentInUnlisted, [4]presence{U, U, U, U}},
+	{3, 2, listedDir, [4]presence{S, S, U, N}},
+	{3, 2, unlistedDir, [4]presence{S, S, U, U}},
+	{3, 2, notWalkedDir, [4]presence{S, S, U, U}},
+	{3, 2, fileSeen, [4]presence{N, N, N, N}},
+	{3, 2, entryUnseen, [4]presence{N, N, N, N}},
+	{3, 2, fileNotTold, [4]presence{N, N, N, N}},
+}
+
+// N36: what view.at says, of a view made by hand, of a path, by what the glance knew of one
+// directory on its way (the ancestor) and of the path itself (the leaf),
+// at every depth; every other directory on the way was listed to its end.
+// Each row writes out what at says for the four leaves: a file seen, an
+// entry seen that is no file, an entry that could not be told of, and
+// nothing. Some pairs cannot come of a glance (a leaf seen under an
+// ancestor that is absent): the ancestor decides them all the same.
+func TestWhatAViewSaysOfAPath(t *testing.T) {
+	t.Parallel()
+	for _, row := range viewRows {
+		parts := []string{"a", "b", "c"}[:row.depth]
+		p := strings.Join(parts, "/")
+		for lf := leafFile; lf <= leafAbsent; lf++ {
+			v := newView()
+			// Every directory on the way is listed, but the ancestor.
+			dir := "."
+			for i := 0; i < row.depth; i++ {
+				if i > 0 {
+					dir = strings.Join(parts[:i], "/")
+					v.entries[dir] = aDirectory
+				}
+				v.listed[dir] = true
+			}
+			anc := "."
+			if row.at > 0 {
+				anc = strings.Join(parts[:row.at], "/")
+			}
+			parent := "."
+			if row.at > 1 {
+				parent = strings.Join(parts[:row.at-1], "/")
+			}
+			switch row.kind {
+			case absentInListed:
+				delete(v.entries, anc)
+			case absentInUnlisted:
+				delete(v.entries, anc)
+				delete(v.listed, parent)
+			case listedDir:
+			case unlistedDir, notWalkedDir:
+				delete(v.listed, anc)
+			case fileSeen:
+				delete(v.listed, anc)
+				v.entries[anc], v.seen[anc] = noDirectory, observation{regular: true, size: 3}
+			case fileNotTold:
+				delete(v.listed, anc)
+				v.entries[anc] = noDirectory
+			case entryUnseen:
+				delete(v.listed, anc)
+				v.entries[anc], v.unseen[anc] = noDirectory, true
+			}
+			if row.at > 0 && (row.kind == absentInListed || row.kind == absentInUnlisted || row.kind == notWalkedDir) {
+				// Nothing under a name that is not there, or under one the
+				// glance did not enter, was seen as a directory.
+				for i := row.at + 1; i < row.depth; i++ {
+					d := strings.Join(parts[:i], "/")
+					delete(v.entries, d)
+					delete(v.listed, d)
+				}
+			}
+			switch lf {
+			case leafFile:
+				v.entries[p], v.seen[p] = noDirectory, observation{regular: true, size: 5}
+			case leafOther:
+				v.entries[p], v.seen[p] = noDirectory, observation{}
+			case leafUnseen:
+				v.entries[p], v.unseen[p] = noDirectory, true
+			}
+			if _, got := v.at(p); got != row.want[lf] {
+				t.Errorf("%s, the ancestor at %d %s, leaf %d: %d, want %d", p, row.at, ancestorNames[row.kind], lf, got, row.want[lf])
+			}
+		}
+	}
+}
+
+// F3: the rows of TestWhatAViewSaysOfAPath, of a view a glance made of a
+// real directory: every ancestor that can be made on disk (a link to a
+// directory and a file of a secret's name among them), every leaf that
+// can (a file, a link, nothing). What the glance cannot see under an
+// ancestor it does not walk is, by the rows, as nothing at the leaf.
+func TestWhatAGlanceSaysOfAPath(t *testing.T) {
+	t.Parallel()
+	type made struct {
+		name string
+		kind ancestor // the row it answers to
+		make func(path string) error
+	}
+	mkdir := func(path string) error { return os.Mkdir(path, 0o755) }
+	file := func(path string) error { return os.WriteFile(path, []byte("a file\n"), 0o644) }
+	ancestors := []made{
+		{"", absentInListed, nil},
+		{"", listedDir, mkdir},
+		{"with space", notWalkedDir, mkdir},
+		{"", fileSeen, file},
+		{"my.key", fileNotTold, file},
+		{"id_rsa_keys", fileNotTold, file},
+		{"", fileSeen, func(path string) error {
+			// A link to a directory: no directory as the directory
+			// says, and not followed.
+			if err := os.Mkdir(path+".there", 0o755); err != nil {
+				return err
+			}
+			return os.Symlink(filepath.Base(path)+".there", path)
+		}},
+	}
+	leaves := []leaf{leafFile, leafOther, leafAbsent}
+	for _, row := range viewRows {
+		if row.at == 0 {
+			continue
+		}
+		for ai, a := range ancestors {
+			if a.kind != row.kind {
+				continue
+			}
+			for _, lf := range leaves {
+				t.Run(fmt.Sprintf("%d/%d %s %d leaf %d", row.depth, row.at, ancestorNames[a.kind], ai, lf), func(t *testing.T) {
+					t.Parallel()
+					e := newEnv(t)
+					e.looks(1)
+					parts := []string{"a", "b", "c"}[:row.depth]
+					if a.name != "" {
+						parts[row.at-1] = a.name
+					}
+					p := strings.Join(parts, "/")
+					root := e.path("personal")
+					// The directories above the ancestor, then it.
+					for i := 1; i < row.at; i++ {
+						if err := os.Mkdir(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i], "/"))), 0o755); err != nil {
+							t.Fatal(err)
+						}
+					}
+					anc := filepath.Join(root, filepath.FromSlash(strings.Join(parts[:row.at], "/")))
+					if a.make != nil {
+						if err := a.make(anc); err != nil {
+							t.Fatal(err)
+						}
+					}
+					// Under a directory, the way and the leaf.
+					want := row.want[leafAbsent]
+					if a.kind == listedDir || a.kind == notWalkedDir {
+						for i := row.at + 1; i < row.depth; i++ {
+							if err := os.Mkdir(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i], "/"))), 0o755); err != nil {
+								t.Fatal(err)
+							}
+						}
+						leafPath := filepath.Join(root, filepath.FromSlash(p))
+						var err error
+						switch lf {
+						case leafFile:
+							err = os.WriteFile(leafPath, []byte("x\n"), 0o644)
+						case leafOther:
+							err = os.Symlink("elsewhere", leafPath)
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+						if a.kind == listedDir {
+							want = row.want[lf]
+						}
+					} else if lf != leafAbsent {
+						t.Skip("nothing can be under it")
+					}
+					g := e.syncer.glance()
+					if _, got := g.view.at(p); got != want {
+						t.Errorf("%s: %d, want %d (the view: %+v)", p, got, want, g.view)
+					}
+				})
+			}
+		}
+	}
+}
+
+// The manifest of a revision is measured as configspec writes it.
+func TestTheManifestIsMeasuredAsItIsWritten(t *testing.T) {
+	t.Parallel()
+	for _, paths := range [][]string{{"a.md"}, {"a.md", "b/c.md"}, {"x.md", "deep/er/name_-.txt", "Z9.md", strings.Repeat("n", 100) + ".md"}} {
+		sums := map[string]string{}
+		want := int64(manifestHeadBytes)
+		for _, p := range paths {
+			sums[p] = strings.Repeat("0", 64)
+			want += manifestEntryBytes(p)
+		}
+		raw, _ := configspec.BuildManifestOfSums(sums)
+		if int64(len(raw)) != want {
+			t.Errorf("%v: %d bytes, measured %d", paths, len(raw), want)
+		}
+	}
+}
+
+// N26: the size rule of a part takes the changes that grow the tree in
+// order of their paths, each that still fits (first fit), from the tree
+// with none of them; a change that does not grow it is never left out,
+// however large the tree.
+func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
+	t.Parallel()
+	const M = configspec.MaxTotalBytes
+	// big is the size of big.md that leaves room bytes in a tree of it and
+	// of files named in others, each of was bytes.
+	big := func(room int64, was int64, others ...string) int64 {
+		n := M - int64(manifestHeadBytes) - manifestEntryBytes("big.md") - room
+		for _, p := range others {
+			n -= manifestEntryBytes(p) + was
+		}
+		return n
+	}
+	for _, c := range []struct {
+		name     string
+		was, now map[string]int64
+		want     map[string]string
+	}{
+		{
+			name: "it fits",
+			was:  map[string]int64{"a.md": 10, "b.md": 10},
+			now:  map[string]int64{"a.md": 20, "n.md": 30},
+			want: map[string]string{},
+		},
+		{
+			name: "a small growth after a large one that does not fit",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 500_000, "b.md": 20},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "a small growth before a large one that does not fit",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 20, "b.md": 500_000},
+			want: map[string]string{"b.md": "tree.too_large"},
+		},
+		{
+			name: "a new file after a large growth that does not fit",
+			was:  map[string]int64{"a.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 500_000, "n.md": 20},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "the first that fits takes the room",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": big(1000, 10, "a.md", "b.md")},
+			now:  map[string]int64{"a.md": 610, "b.md": 610},
+			want: map[string]string{"b.md": "tree.too_large"},
+		},
+		{
+			name: "a growth to the very size",
+			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
+			now:  map[string]int64{"a.md": 110},
+			want: map[string]string{},
+		},
+		{
+			name: "a growth to one byte more",
+			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
+			now:  map[string]int64{"a.md": 111},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "a new file to the very size",
+			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
+			now:  map[string]int64{"n.md": 100},
+			want: map[string]string{},
+		},
+		{
+			name: "a new file to one byte more",
+			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
+			now:  map[string]int64{"n.md": 101},
+			want: map[string]string{"n.md": "tree.too_large"},
+		},
+		{
+			name: "what does not grow stays, though the tree is too large",
+			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M},
+			now:  map[string]int64{"a.md": 10, "b.md": 100},
+			want: map[string]string{},
+		},
+		{
+			name: "a shrink beside a growth",
+			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M - 600},
+			now:  map[string]int64{"a.md": 2000, "b.md": 100},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+	} {
+		holds := map[string]bool{}
+		for p := range c.was {
+			holds[p] = true
+		}
+		for p := range c.now {
+			holds[p] = true
+		}
+		got := leftOut(holds, func(p string) bool { _, in := c.was[p]; return !in }, &sizes{was: c.was, now: c.now})
+		if !maps.Equal(got, c.want) {
+			t.Errorf("%s: left out %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// F3: an ancestor that is a file of a name no revision may hold as a
+// file (a secret's name), though a directory may have it: the glance
+// knows it is no directory, and a change under it is contradicted.
+func TestAnAncestorThatIsAFileOfASecretName(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"d", "my.key", "id_rsa_keys", "auth.json", "certs.pem"} {
+		rel := dir + "/new.md"
+		if rule := configspec.CheckPath(rel); rule != "" {
+			t.Fatalf("%s: %s", rel, rule)
+		}
+		e := newEnv(t)
+		e.looks(1)
+		if err := os.WriteFile(e.path("personal/"+dir), []byte("a file\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		g := e.syncer.glance()
+		_, is := g.view.at(rel)
+		verdict := pathAge{digest: "0", size: 14}.against(g, rel)
+		if is != nothing || verdict != contradicts {
+			t.Errorf("%s: the glance saw %s as a file and says %d of the path under it (%d against a change there)", rel, dir, is, verdict)
+		}
+	}
+}
+
+// F3 through Run: TestAChangeUndoneBetweenGlancesIsFoundAnew, "a new file
+// whose directory was a file meanwhile", with the directory named d and
+// named my.key.
+func TestAnAncestorOfASecretNameThroughRun(t *testing.T) {
+	t.Parallel()
+	for _, dirName := range []string{"d", "my.key"} {
+		t.Run(dirName, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run("absent", time.Second, nil)
+			rel := dirName + "/new.md"
+			p := e.path("personal/" + rel)
+			d := e.path("personal/" + dirName)
+			var errs []error
+			do := func() {
+				if err := os.Remove(d); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					errs = append(errs, err)
+					return
+				}
+				errs = append(errs, errors.Join(os.Mkdir(d, 0o755), os.WriteFile(p, []byte("the first part"), 0o644)))
+			}
+			undo := func() {
+				errs = append(errs, errors.Join(os.RemoveAll(d), os.WriteFile(d, []byte("a file\n"), 0o644)))
+			}
+			r.count(func() int { r.blind = true; return 0 })
+			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
+			step, again, established := 0, 0, false
+			r.count(func() int {
+				r.onList = func() {
+					switch step {
+					case 0:
+						step = 1
+						if err := os.WriteFile(d, []byte("a file\n"), 0o644); err != nil {
+							errs = append(errs, err)
+						}
+						g := e.syncer.glance()
+						r.frozen = &g
+						do()
+					case 2:
+						step, again = 3, r.lists
+						do()
+					}
+				}
+				r.onLooked = func(int) {
+					if step == 1 {
+						_, established = r.syncer.ages[e.personal.ID][rel]
+						step = 2
+						undo()
+					}
+				}
+				return 0
+			})
+			waitFor(t, "the change made again", func() bool { return r.count(func() int { return step }) == 3 })
+			waitFor(t, "the look that found it made again", func() bool { return r.looked() >= again })
+			r.count(func() int {
+				if !established {
+					t.Errorf("the first look did not find %s changed", rel)
+				}
+				if err := errors.Join(errs...); err != nil || len(errs) != 3 {
+					t.Errorf("the changes: %v", errs)
+				}
+				if len(r.publishedAt) > 0 && r.publishedAt[0] <= again {
+					t.Errorf("published by look %d, the one that found it made again (%d) or before", r.publishedAt[0], again)
+				}
+				return 0
+			})
+		})
+	}
 }

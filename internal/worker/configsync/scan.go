@@ -185,6 +185,12 @@ type local struct {
 	// directory and have nothing in their place now: they are written,
 	// not published as removed (see ledger.Unplaced).
 	missing []string
+	// uncounted says a file of the revision is not as the revision has
+	// it and is not sent (being written, refused, in conflict, missing):
+	// a publication keeps it as the revision has it, at a size survey did
+	// not count. What goes is then measured by the sizes git has
+	// (Syncer.settled), as a part is.
+	uncounted bool
 }
 
 // only returns lc with the changes at paths alone (none for none).
@@ -354,12 +360,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		holds[p] = true
 	}
 	// What a revision of these changes would hold in all, as far as it
-	// is known here: the files of the revision that are as it has them,
-	// and its manifest (a line to a file). More than a revision may hold
-	// is not read to be sent.
-	total := int64(256)
+	// is known here, by the Control Plane's measure (every blob of its
+	// tree: the files and the manifest): the files of the revision that
+	// are as it has them, and its manifest. More than a revision may hold
+	// is not read to be sent. (A file of the revision that is changed
+	// here and not sent, one being written say, keeps its content in the
+	// revision, whose size is not known here: it is not counted, and
+	// lc.uncounted says so.)
+	total := int64(manifestHeadBytes)
 	for p, was := range l.Files {
-		if total += int64(len(p)) + 80; found[p] == was {
+		if total += manifestEntryBytes(p); found[p] == was {
 			total += sizes[p]
 		}
 	}
@@ -421,7 +431,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.unsynced[p] = r.Rule
 			continue
 		}
-		size := int64(len(data)) + int64(len(p)) + 80
+		// First fit in order of paths, at the new size: the size of the
+		// file in the revision is not known here, so a file made smaller
+		// may not fit after a file before it that grows (tree.too_large),
+		// though alone it would only make room. (The measure of a part,
+		// leftOut, never leaves out a change that does not grow.)
+		size := int64(len(data))
+		if was == "" {
+			size += manifestEntryBytes(p)
+		}
 		if total+size > configspec.MaxTotalBytes {
 			lc.unsynced[p] = "tree.too_large"
 			continue
@@ -435,10 +453,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	for p, why := range leftOut(holds, func(p string) bool {
 		_, added := lc.changes[p]
 		return added && l.Files[p] == ""
-	}) {
+	}, nil) {
 		delete(lc.changes, p)
 		delete(lc.content, p)
 		lc.unsynced[p] = why
+	}
+	for p, was := range l.Files {
+		if _, sent := lc.changes[p]; !sent && found[p] != was {
+			lc.uncounted = true
+		}
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -448,17 +471,24 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	return lc, changed, nil
 }
 
-// leftOut returns the new files a revision that holds the paths of holds
+// leftOut returns the changes a revision that holds the paths of holds
 // leaves out, each with the rule it would break, so that the rest is
-// within the rules about a revision as a whole (the files that are not new
-// stay): two names that differ only in case, or a file where another path
-// has a directory (collisions: the Control Plane names the later of the
-// two, which may be the revision's; the new one is left out), and more
-// files than one may hold (the new ones last in order of their paths). It
-// is the one rule for a revision of every change (survey) and for one of
-// a part of them (Syncer.settled). The size of a revision is not judged
-// here: see survey.
-func leftOut(holds map[string]bool, isNew func(string) bool) map[string]string {
+// within the rules about a revision as a whole: two names that differ
+// only in case, or a file where another path has a directory (collisions:
+// the Control Plane names the later of the two, which may be the
+// revision's; the new one is left out), and more files than one may hold
+// (the new ones last in order of their paths) leave out new files only;
+// and, when the sizes are known (sized), more bytes than a revision may
+// have leaves out changes that grow the tree (a new file counts from
+// nothing): those that do not fit, taken in order of their paths, first
+// fit. In this measure a change that does not grow the tree is never left
+// out; survey, which takes the changes of the whole first fit at their
+// new size without the sizes of the revision, may leave out one that
+// makes a file smaller behind one that grows it (see survey). It is the one rule for a revision of
+// every change (survey, which measures the size of that revision as it
+// reads the files: sized is nil) and for one of a part of them
+// (Syncer.settled).
+func leftOut(holds map[string]bool, isNew func(string) bool, sized *sizes) map[string]string {
 	names := make([]string, 0, len(holds))
 	for p := range holds {
 		names = append(names, p)
@@ -475,8 +505,65 @@ func leftOut(holds map[string]bool, isNew func(string) bool) map[string]string {
 			over--
 		}
 	}
+	if sized == nil {
+		return out
+	}
+	// The tree's size by the Control Plane's measure: every file and the
+	// manifest. First with every change that grows the tree left at its
+	// size in the revision (a new file not there), which is within the
+	// limit whenever the revision is; then the changes that grow it, in
+	// order of their paths, each taken when it still fits and left out
+	// when it does not (first fit, as survey takes the changes of the
+	// whole).
+	grows := func(p string) bool {
+		n, changed := sized.now[p]
+		return changed && out[p] == "" && n > sized.was[p]
+	}
+	total := int64(manifestHeadBytes)
+	var growing []string
+	for _, p := range names {
+		switch {
+		case isNew(p) && out[p] != "":
+		case grows(p):
+			growing = append(growing, p)
+			if !isNew(p) {
+				total += manifestEntryBytes(p) + sized.was[p]
+			}
+		default:
+			n, changed := sized.now[p]
+			if !changed || out[p] != "" {
+				n = sized.was[p]
+			}
+			total += manifestEntryBytes(p) + n
+		}
+	}
+	for _, p := range growing {
+		more := sized.now[p] - sized.was[p]
+		if isNew(p) {
+			more = manifestEntryBytes(p) + sized.now[p]
+		}
+		if total+more > configspec.MaxTotalBytes {
+			out[p] = "tree.too_large"
+			continue
+		}
+		total += more
+	}
 	return out
 }
+
+// sizes are the sizes of the files of a revision (was: as git has them,
+// the files of the revision) and of the changes made to them (now: the
+// changes sent, not removals).
+type sizes struct {
+	was, now map[string]int64
+}
+
+// The manifest of a revision, as configspec.BuildManifestOfSums writes it:
+// manifestHeadBytes, and manifestEntryBytes for each file (paths are
+// written as they are: the characters a path may have need no escape).
+const manifestHeadBytes = 68
+
+func manifestEntryBytes(p string) int64 { return 158 + int64(len(p)) }
 
 // collisions returns the new paths among names that cannot be in one
 // revision with the rest: a name on the way that another path spells in

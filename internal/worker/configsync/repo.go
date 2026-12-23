@@ -199,6 +199,34 @@ type file struct {
 	sha256 string
 }
 
+// sizes returns the size of every file of commit, as git has it (the
+// manifest not among them), without reading the files.
+func (r repo) sizes(ctx context.Context, commit string) (map[string]int64, error) {
+	listing, err := r.git.Run(ctx, r.view(), nil, "ls-tree", "-r", "-z", "-l", commit)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int64{}
+	for _, item := range bytes.Split(bytes.TrimSuffix(listing, []byte{0}), []byte{0}) {
+		if len(item) == 0 {
+			continue
+		}
+		meta, path, found := strings.Cut(string(item), "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) != 4 {
+			return nil, errors.New("configsync: ls-tree: a line it does not read")
+		}
+		size, err := strconv.ParseInt(fields[3], 10, 64)
+		if err != nil || size < 0 {
+			return nil, errors.New("configsync: ls-tree: a size it does not read")
+		}
+		if path != configspec.ManifestPath {
+			out[path] = size
+		}
+	}
+	return out, nil
+}
+
 // files reads the commit and returns what it holds, by path, the
 // manifest's own entry left out. Everything a Worker requires of a
 // revision's content is checked here (ADR-015, decision 4): the tree holds
