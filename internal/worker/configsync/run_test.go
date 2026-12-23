@@ -893,14 +893,23 @@ func TestTheAgeOfChanges(t *testing.T) {
 		{"its file was seen to change", time.Second, at("a"), "notes.md", false, first.Add(38 * time.Second)},
 		{"and then young", 5 * time.Second, at("a"), "", false, first.Add(38 * time.Second)},
 		{"and then old enough", 5 * time.Second, at("a"), "", true, first.Add(38 * time.Second)},
-		// What could not be looked at may be anything.
-		{"the directory could not be listed", 0, at("a"), notPath + "unlisted .", false, first.Add(48 * time.Second)},
+		// What a glance did not see is left to the looks: the age stays.
+		{"the directory could not be listed", 0, at("a"), notPath + "unlisted .", true, first.Add(38 * time.Second)},
 		{"no changes", 0, none, "", false, time.Time{}},
 	}
 	for _, step := range steps {
 		c.pass(step.pass)
 		if step.touched != "" {
-			s.touched(map[string]string{step.touched: ""})
+			// A glance that saw step.touched gone (or, for a key that is
+			// no path, could not see it all), and the rest as the look
+			// found it.
+			g := glimpse{seen: map[string]observation{}, whole: !strings.HasPrefix(step.touched, notPath)}
+			for p, a := range s.ages[scope] {
+				if p != step.touched {
+					g.seen[p] = observation{regular: true, size: a.size}
+				}
+			}
+			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
 		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
@@ -1586,6 +1595,17 @@ func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 // after.
 func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	t.Parallel()
+	// Another size, or the same size: then only reading the file tells
+	// the glance after the look that it holds something else.
+	for _, middle := range []string{"A, and B", "B"} {
+		t.Run(middle, func(t *testing.T) {
+			t.Parallel()
+			aChangeSeenAfterALookThatWrote(t, middle)
+		})
+	}
+}
+
+func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	tm := testTiming
@@ -1607,7 +1627,7 @@ func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 		r.onLooked = func(n int) {
 			if n == looks+3 {
 				// After the one more look (for the next word) read A.
-				e.write("personal/notes.md", "A, and B")
+				e.write("personal/notes.md", middle)
 				glancesAfter = r.glances
 			}
 		}
@@ -2225,7 +2245,7 @@ func TestAFileBeingWrittenDoesNotGoWithAnother(t *testing.T) {
 			// the first part; it is the first part again when the look
 			// reads it.
 			e.write("personal/b.md", "the first part and more")
-			e.syncer.touched(map[string]string{"b.md": e.syncer.glance().own["b.md"]})
+			e.syncer.sawChange(e.syncer.glance(), "b.md")
 			e.write("personal/b.md", "the first part")
 			e.mustOnce()
 		}
@@ -2726,7 +2746,7 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	first := c.at
 	kept := func(p string) bool { return s.ages[scope][p].since.Equal(first) }
 	c.pass(time.Second)
-	touch := func(p string) { s.touched(map[string]string{p: s.glance().own[p]}) }
+	touch := func(p string) { s.sawChange(s.glance(), p) }
 	later := time.Now().Add(time.Hour)
 	if err := os.Chtimes(e.path("personal/a.md"), later, later); err != nil {
 		t.Fatal(err)
@@ -2763,9 +2783,16 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 		t.Fatal("a file that holds something else kept its age")
 	}
 	e.mustOnce()
-	touch(notPath + "more")
-	if len(s.ages[scope]) != 0 {
-		t.Fatalf("what could not be looked at: %+v", s.ages[scope])
+	// A glance that stopped before it came to a.md says nothing of it:
+	// the age stays, unread (the looks read it again).
+	g := s.glance()
+	g.whole = false
+	delete(g.seen, "a.md")
+	g.own[notPath+"more"] = ""
+	was := s.ages[scope]["a.md"]
+	s.sawChange(g, notPath+"more")
+	if got, ok := s.ages[scope]["a.md"]; !ok || got != was {
+		t.Fatalf("what a glance did not see: %+v", s.ages[scope])
 	}
 }
 
@@ -3008,7 +3035,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		e.write("personal/a.md", "the first part")
 		e.mustOnce()
 		e.write("personal/a.md", "the first part and more")
-		seen := e.syncer.glance().own["a.md"]
+		seen := e.syncer.glance()
 		e.write("personal/a.md", "the first part")
 		reads := 0
 		e.syncer.fault = func(step, _ string) error {
@@ -3017,7 +3044,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 			}
 			return nil
 		}
-		e.syncer.touched(map[string]string{"a.md": seen})
+		e.syncer.sawChange(seen, "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the glance saw another size")
 		}
@@ -3033,7 +3060,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
 			t.Fatal(err)
 		}
-		seen := e.syncer.glance().own["a.md"]
+		seen := e.syncer.glance()
 		e.syncer.fault = func(step, path string) error {
 			if step == "hold" {
 				at = at.Add(time.Hour)
@@ -3041,7 +3068,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 			}
 			return nil
 		}
-		e.syncer.touched(map[string]string{"a.md": seen})
+		e.syncer.sawChange(seen, "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the file changed while it was read")
 		}
@@ -3052,7 +3079,7 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
 			t.Fatal(err)
 		}
-		e.syncer.touched(map[string]string{"a.md": e.syncer.glance().own["a.md"]})
+		e.syncer.sawChange(e.syncer.glance(), "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; !ok {
 			t.Fatal("the age was not kept though only the times changed")
 		}
@@ -3515,7 +3542,7 @@ func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
 			}
 		}
 		// The glance stops in the directories, before z.md comes.
-		if g := e.syncer.glance(); g.whole() {
+		if g := e.syncer.glance(); g.whole {
 			t.Fatal("the glance saw the whole scope")
 		}
 		r := e.run("absent", time.Second, nil)
@@ -3747,4 +3774,14 @@ func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
 			t.Fatalf("the report once written: %+v", got)
 		}
 	})
+}
+
+// sawChange is a glance g that saw the paths change: Run's glance tells
+// observed so.
+func (s *Syncer) sawChange(g glimpse, paths ...string) {
+	changed := map[string]string{}
+	for _, p := range paths {
+		changed[p] = g.own[p]
+	}
+	s.observed(g, changed)
 }

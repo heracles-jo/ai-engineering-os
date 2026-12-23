@@ -750,20 +750,35 @@ type pathAge struct {
 	size   int64 // of the content the look read
 }
 
-// fits says whether what a glance saw at the path (its glimpse, "" for
-// nothing there) can be what the look found: nothing for a removal, an
-// ordinary file of the size the look read otherwise. When it cannot, the
-// glance saw something else there, whatever is there by now.
-func (a pathAge) fits(seen string) bool {
-	if a.digest == "" {
-		return seen == ""
+// verdict is what an observation of a glance says of a change a look
+// found: it contradicts it, it is consistent with it, or the glance did
+// not see the path (unknown: the looks decide, it neither forgets nor
+// confirms).
+type verdict int
+
+const (
+	unknown verdict = iota
+	consistent
+	contradicts
+)
+
+// against says what g says of the change a at path p: something there
+// for a removal, nothing there for a file (when g saw the whole scope),
+// no ordinary file, or another size, contradicts it.
+func (a pathAge) against(g glimpse, p string) verdict {
+	o, there := g.seen[p]
+	switch {
+	case !there && !g.whole:
+		return unknown
+	case a.digest == "":
+		if there {
+			return contradicts
+		}
+		return consistent
+	case there && o.regular && o.size == a.size:
+		return consistent
 	}
-	f := strings.Fields(seen)
-	if len(f) < 2 || f[0] != "file" {
-		return false
-	}
-	n, err := strconv.ParseInt(f[1], 10, 64)
-	return err == nil && n == a.size
+	return contradicts
 }
 
 // settled records what a look found of the changes of a scope and
@@ -919,42 +934,26 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 	return len(configspec.CaseConflicts(names)) == 0
 }
 
-// touched is told what a glance found changed in the directory of the
-// owner's own scope: by path, what the glance saw there ("" for nothing;
-// and keys that are no path, for what could not be looked at). A change
-// at one of them keeps its age only when what the glance saw can be what
-// the look found (fits), and the file still holds that, read as a look
-// reads it, and did not change while it was read: its times or its mode
-// alone changed. Otherwise it is found anew by the next look: its age
-// begins again there. What could not be looked at may be any of them.
-func (s *Syncer) touched(seen map[string]string) {
-	for scopeID, ages := range s.ages {
-		for p, glimpsed := range seen {
-			if strings.HasPrefix(p, notPath) {
-				delete(s.ages, scopeID)
-				break
-			}
-			if a, ok := ages[p]; ok && !(a.fits(glimpsed) && s.holds(p, a.digest)) {
-				delete(ages, p)
-			}
-		}
-	}
-}
-
-// contradicted is told every glance of the directories: a change of the
-// owner's own scope that what the glance saw at its path cannot be (fits:
-// something for a removal, another size, no ordinary file; nothing for a
-// file, when the glance saw the whole scope) is found anew by the next
-// look, whatever the glance before saw there. (A look may have found it
-// between the two, and the writer undone it before either.) What a
-// glance did not see is left to the looks: they read it again.
-func (s *Syncer) contradicted(g glimpse) {
-	whole := g.whole()
+// observed is told every glance of the directories, with what it found
+// changed in the owner's own scope since the glance before (by path; keys
+// that are no path are ignored: what they stand for is in g.whole). A
+// change a look found keeps its age unless the glance contradicts it
+// (against), whatever the glance before saw there: a look may have found
+// it between the two, and the writer undone it before either. One the
+// glance saw changed and is consistent with keeps it only when the file
+// still holds what the look found, read as a look reads it, and did not
+// change while it was read: its times or its mode alone changed. One it
+// did not see keeps it, unread: the next looks read it again.
+func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	for _, ages := range s.ages {
 		for p, a := range ages {
-			seen, there := g.own[p]
-			if (there || whole) && !a.fits(seen) {
+			switch a.against(g, p) {
+			case contradicts:
 				delete(ages, p)
+			case consistent:
+				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
+					delete(ages, p)
+				}
 			}
 		}
 	}
