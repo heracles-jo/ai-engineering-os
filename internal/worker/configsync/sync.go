@@ -484,12 +484,12 @@ func (s *Syncer) verify(head Revision, l ledger, keys map[string]ed25519.PublicK
 // follow brings the directory of one scope to its head and reports where
 // it stands.
 //
-// While a failure to write here is remembered (stalled), the scope is
-// reported failed, as the look that failed reported it, until that report
-// arrives, whichever way a look leaves the scope: the tail reports, and
-// every other way out, with an error, reports the remembered failure
-// (stalledHead.failed). Either sends a report only when it is not the
-// one that last arrived (send).
+// While a failure to write here is remembered (stalled), every look
+// reports the scope failed, as its state is at that look (failedAsItIs),
+// whichever way the look leaves the scope: the tail reports, and every
+// other way out, with an error, reports what the record says (stateOf).
+// Either sends a report only when it is not the one that last arrived;
+// one whose sending failed is not taken to have arrived (send).
 func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[string]ed25519.PublicKey) (err error) {
 	// What this look wrote into the directory, and whether an
 	// application, or files it placed, failed: what it wrote then was
@@ -1073,8 +1073,8 @@ type stalledHead struct {
 }
 
 // unfinished is the revision an application left unfinished in dir was
-// of: the one its journal names; for a journal an older Worker wrote, the
-// head whose commit it was going to, else the head; else the revision
+// of: the one its journal names; for a journal that names none (an older
+// Worker wrote it), the head listed now; with no head, the revision
 // applied.
 func unfinished(dir string, sc Scope, l ledger) string {
 	j, _ := loadJournal(dir)
