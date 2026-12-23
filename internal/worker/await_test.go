@@ -63,9 +63,11 @@ func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 			// the change became (a file that is there is not yet a
 			// revision applied: the readback and the ledger come after
 			// it). Its limit is the requirement itself (PRD line 22:
-			// thirty seconds). It takes about five seconds here, so a slow
-			// machine does not fail this; a Worker that waits for its
-			// interval, an hour, does.
+			// thirty seconds). The changed file and the new one are saved
+			// in place, as most programs save, and wait the unsure time
+			// (twelve seconds, ADR-037 C): they take about fifteen seconds
+			// here; the removal, about five. A Worker that waits for its
+			// interval, an hour, fails this.
 			crosses := func(what string, save func() error, there func() bool) {
 				t.Helper()
 				before, _ := head()

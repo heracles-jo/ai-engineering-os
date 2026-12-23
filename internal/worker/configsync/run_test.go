@@ -1999,17 +1999,55 @@ func TestTheProductsPace(t *testing.T) {
 			t.Fatalf("confirmed %s after it was found", got.Sub(found))
 		}
 	}
-	// The whole budget, with no glance and no word of the Control Plane:
-	// the save just after a look began; the look at the interval finds
-	// it (at most 9.6 s after the one before began); the look that
-	// publishes it begins at most 4 s after that (alone, while other
-	// files keep being saved), or 2 s after a look that ended just
-	// before that; another PC's look at the interval (at most 9.6 s).
-	// 9.6 + 6 + 9.6 = 25.2 s, which leaves more than 2 s for the work
-	// of the looks within 30 s.
-	budget := most + (4*time.Second + tm.quiet) + most
-	if budget > 25200*time.Millisecond || budget+2*time.Second >= 30*time.Second {
-		t.Fatalf("the budget is %s", budget)
+	// The bound table of ADR-037 C, from the save of a file to its
+	// application on the other PC, with 2 s for the work of the looks
+	// (four pieces of at most 0.5 s each on the two Macs). Saves are found
+	// by a look at most a quiet time after a glance (1 s) finds them, also
+	// while another file keeps being saved (a fresh path); a glance that
+	// misses the save leaves it to the look at the interval. A file that
+	// may still be being written is ripe the unsure time after; while
+	// other files keep being saved it goes alone the groupWait grace
+	// after that, or a quiet time after a look that ended just before.
+	// The other PC: the word of the Control Plane (the hint time), the
+	// look at the interval when the word is lost, the poll when the
+	// Control Plane does not wait.
+	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second {
+		t.Fatalf("unsure %s, poll %s", tm.unsure, tm.poll)
+	}
+	const work = 2 * time.Second
+	poll := spread(tm.poll, math.Nextafter(1, 0))
+	grace := time.Duration(tm.deferMost)*tm.quiet - tm.quiet
+	findAt := max(tm.glance, tm.quiet)
+	quietScope := findAt + tm.unsure
+	busyScope := findAt + tm.unsure + grace + tm.quiet
+	missed := most + tm.unsure
+	missedBusy := most + tm.unsure + grace + tm.quiet
+	for _, row := range []struct {
+		name string
+		took time.Duration
+		most time.Duration
+	}{
+		{"in place", quietScope + tm.hint + work, 17 * time.Second},
+		{"in place, other files saved", busyScope + tm.hint + work, 21 * time.Second},
+		{"in place, the glance misses it", missed + tm.hint + work, 24600 * time.Millisecond},
+		{"in place, a Control Plane that does not wait", quietScope + poll + work, 20800 * time.Millisecond},
+		{"in place, the word lost", quietScope + most + work, 25600 * time.Millisecond},
+		{"other files saved, a Control Plane that does not wait", busyScope + poll + work, 24800 * time.Millisecond},
+		{"the glance misses it, a Control Plane that does not wait", missed + poll + work, 28400 * time.Millisecond},
+		{"other files saved, the word lost", busyScope + most + work, 29600 * time.Millisecond},
+		{"the glance misses it, other files saved", missedBusy + tm.hint + work, 28600 * time.Millisecond},
+		{"the glance misses it, the word lost (ADR-037 limit)", missed + most + work, 33200 * time.Millisecond},
+		{"the glance misses it, other files saved, a Control Plane that does not wait (limit)", missedBusy + poll + work, 32400 * time.Millisecond},
+	} {
+		if row.took.Round(time.Millisecond) != row.most {
+			t.Errorf("%s: %s, the table says %s", row.name, row.took, row.most)
+		}
+	}
+	// One way to be slower at most, and the target of about 27 s holds.
+	for _, single := range []time.Duration{busyScope + tm.hint, missed + tm.hint, quietScope + poll, quietScope + most} {
+		if single+work > 27*time.Second {
+			t.Errorf("a row with one way to be slower: %s", single+work)
+		}
 	}
 }
 

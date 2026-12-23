@@ -222,6 +222,19 @@ type Syncer struct {
 	// then seen to change, is not the same content when a look finds it
 	// again.
 	ages map[string]map[string]pathAge
+	// unsureAge is the age a change must have when the file may still be
+	// being written (pathAge.whole is not set): New and Run make it the
+	// unsure time of Run; tests that call Once themselves set it to zero
+	// with confirmAge (ADR-037 C).
+	unsureAge time.Duration
+	// whole is, by path of the owner's own scope, whether the last glance
+	// that saw it changed saw its file arrive whole (wholeAt); seen is
+	// what the last glance saw there (view.seen). Run keeps both.
+	whole map[string]bool
+	seen  map[string]observation
+	// found is the paths the last look found changed in the owner's own
+	// scope (Run.freshIn).
+	found map[string]bool
 	// groupWait is how long a ripe change waits for the other changes of
 	// its scope to ripen too, counted from when a look first found it:
 	// after that the ripe ones are published without them. Files that
@@ -361,7 +374,7 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
-		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
+		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]bool{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
 		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
@@ -785,6 +798,26 @@ type pathAge struct {
 	digest string
 	since  time.Time
 	size   int64 // of the content the look read
+	// whole says the file was seen to arrive whole (Syncer.whole): it is
+	// ripe after confirmAge, not unsureAge.
+	whole bool
+}
+
+// need is how old a change must be to be ripe: confirmAge for a file
+// seen to arrive whole, unsureAge for any other (ADR-037 C).
+func (s *Syncer) need(a pathAge) time.Duration {
+	if a.whole || a.digest == "" {
+		return s.confirmAge
+	}
+	return max(s.confirmAge, s.unsureAge)
+}
+
+// aloneAfter is how long after a look first found it a ripe change waits
+// for the other changes of its scope: groupWait, or, for one that ripens
+// later than that, as long after it ripens as groupWait leaves after the
+// quiet time. The wait for ripeness and groupWait overlap.
+func (s *Syncer) aloneAfter(a pathAge) time.Duration {
+	return max(s.groupWait, s.need(a)+s.groupWait-s.confirmAge)
 }
 
 // verdict is what an observation of a glance says of a change a look
@@ -854,11 +887,11 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	for p, digest := range lc.changes {
 		a, known := was[p]
 		if !known || a.digest != digest {
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p]))}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), whole: s.whole[p]}
 			continue
 		}
 		ages[p] = a
-		if now.Sub(a.since) >= s.confirmAge {
+		if now.Sub(a.since) >= s.need(a) {
 			ripe[p] = true
 		}
 	}
@@ -866,6 +899,13 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		delete(s.ages, scopeID)
 	} else {
 		s.ages[scopeID] = ages
+	}
+	if s.found == nil {
+		s.found = map[string]bool{}
+	}
+	clear(s.found)
+	for p := range ages {
+		s.found[p] = true
 	}
 	moving := false
 	for _, why := range lc.unsynced {
@@ -879,7 +919,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	waiting := map[string]bool{}
 	waited := false
 	for p := range ripe {
-		waited = waited || now.Sub(ages[p].since) >= s.groupWait
+		waited = waited || now.Sub(ages[p].since) >= s.aloneAfter(ages[p])
 	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
@@ -923,9 +963,9 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		if out[p] {
 			continue
 		}
-		all = later(all, a.since.Add(s.confirmAge))
+		all = later(all, a.since.Add(s.need(a)))
 		if !waiting[p] {
-			alone := a.since.Add(max(s.confirmAge, s.groupWait))
+			alone := a.since.Add(s.aloneAfter(a))
 			if next.IsZero() || alone.Before(next) {
 				next = alone
 			}
@@ -962,19 +1002,100 @@ func earlier2(a, b time.Time) time.Time {
 // change while it was read: its times or its mode alone changed. One whose
 // path the glance does not know (view.at) keeps it, unread: the next
 // looks read it again.
+//
+// It also tells, of each path it saw changed, whether its file arrived
+// whole (wholeAt): what a look finds there next is ripe after the quiet
+// time; a change it keeps the age of becomes ripe so too, or no longer.
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
+	if s.whole == nil {
+		s.whole = map[string]bool{}
+	}
+	was := s.seen
+	var byID map[string]string
+	for p := range changed {
+		o, seen := g.view.seen[p]
+		if !seen {
+			delete(s.whole, p)
+			continue
+		}
+		if byID == nil {
+			byID = idsOf(was)
+		}
+		if wholeAt(p, o, was, g.view.seen, byID) {
+			s.whole[p] = true
+		} else {
+			delete(s.whole, p)
+		}
+	}
+	s.seen = g.view.seen
 	for _, ages := range s.ages {
 		for p, a := range ages {
 			switch a.against(g, p) {
 			case contradicts:
 				delete(ages, p)
 			case consistent:
-				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
-					delete(ages, p)
+				if _, ok := changed[p]; !ok {
+					continue
 				}
+				if !s.holds(p, a.digest) {
+					delete(ages, p)
+					continue
+				}
+				a.whole = s.whole[p]
+				ages[p] = a
 			}
 		}
 	}
+}
+
+// idsOf returns, by file (observation.id), the path a glance saw it at,
+// for the files it can tell; "" for a file it saw at more than one path.
+func idsOf(seen map[string]observation) map[string]string {
+	out := make(map[string]string, len(seen))
+	for p, o := range seen {
+		if o.id == "" || !o.regular {
+			continue
+		}
+		if _, twice := out[o.id]; twice {
+			out[o.id] = ""
+			continue
+		}
+		out[o.id] = p
+	}
+	return out
+}
+
+// wholeAt says whether the file a glance saw at p (o, now: what it saw)
+// arrived whole: it is another file than the glance before saw at p, and
+// that glance saw it, by its device and inode, at another path q, of the
+// same size and modification time, and this one does not (q is gone, or
+// holds another file): it was moved from q to p, as a save that writes
+// another file and renames it over the one it saves does (byID: the
+// paths of was by file). Anything else may still be being written: a
+// file written where it is (the same file), a new file the glance before
+// did not see (a copy, or a save whose other file the glances never saw),
+// a file seen at two paths (a hard link), one whose inode may have been
+// given again to a new file (its size or time is not the other's), and
+// every file where the Worker cannot tell one file from another.
+func wholeAt(p string, o observation, was, now map[string]observation, byID map[string]string) bool {
+	if o.id == "" || !o.regular {
+		return false
+	}
+	if before, ok := was[p]; ok && before.id == o.id {
+		return false
+	}
+	q := byID[o.id]
+	if q == "" || q == p {
+		return false
+	}
+	from := was[q]
+	if from.size != o.size || from.mtime != o.mtime {
+		return false
+	}
+	if there, ok := now[q]; ok && there.id == o.id {
+		return false
+	}
+	return true
 }
 
 // holds says whether the file at p of the owner's directory holds what a
