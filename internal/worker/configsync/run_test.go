@@ -3951,8 +3951,13 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 				}
 			}
 			var at int
-			waitFor(t, "the publication of "+live, func() bool {
-				return r.count(func() int {
+			// Looks of a directory of thousands of entries take seconds
+			// under the race detector: the bound for them is in looks.
+			until := time.Now().Add(patience)
+			if !st.short {
+				until = time.Now().Add(5 * time.Minute)
+			}
+			for !(r.count(func() int {
 					for i, look := range r.publishedAt {
 						if i < len(e.plane.published) && e.plane.sentFiles(t, i)[live] == "live\n" {
 							at = look
@@ -3960,15 +3965,19 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 						}
 					}
 					return 0
-				}) == 1
-			})
+				}) == 1) {
+				if time.Now().After(until) {
+					t.Fatalf("%s was not published", live)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			d := time.Since(began)
+			t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
 			if n := at - from; n > 12 {
 				t.Fatalf("published by the %d-th look after it was saved", n)
 			}
-			if d := time.Since(began); d > 5*interval {
+			if st.short && d > 5*interval {
 				t.Fatalf("published %s after it was saved", d)
-			} else {
-				t.Logf("published by the %d-th look after it was saved, %s after", at-from, d)
 			}
 		})
 	}
