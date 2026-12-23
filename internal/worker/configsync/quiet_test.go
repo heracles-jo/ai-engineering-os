@@ -380,8 +380,8 @@ func TestAChangeWaitsForTheRestAsLongAfterItIsRipeAsBefore(t *testing.T) {
 }
 
 // Run keeps its unsure time: a file saved in place is published no sooner
-// than that after the save, and one saved by rename, whose other file a
-// glance saw, goes before it, by itself, though both were saved together.
+// than that after the save, and one saved by rename at the same time,
+// whose other file a glance saw, goes with it (they were saved together).
 func TestRunKeepsTheUnsureTime(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -398,20 +398,15 @@ func TestRunKeepsTheUnsureTime(t *testing.T) {
 	if err := os.Rename(e.path("personal/draft.md"), e.path("personal/other.md")); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the first publication", func() bool { return r.count(func() int { return len(e.plane.published) }) >= 1 })
-	first := r.count(func() int { return len(e.plane.published) })
-	if first != 1 {
-		t.Fatalf("%d publications at once", first)
-	}
-	if sent := e.plane.sentFiles(t, 0); sent["other.md"] != "o2\n" || sent["notes.md"] != "v1\n" {
-		t.Fatalf("the first publication holds %v", sent)
-	}
-	waitFor(t, "the second publication", func() bool { return r.count(func() int { return len(e.plane.published) }) >= 2 })
+	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(e.plane.published) }) >= 1 })
 	if took := time.Since(saved); took < tm.unsure {
-		t.Fatalf("the file saved in place was published %s after the save", took)
+		t.Fatalf("published %s after the save", took)
 	}
-	if sent := e.plane.sentFiles(t, 1); sent["notes.md"] != "v2\n" {
-		t.Fatalf("the second publication holds %v", sent)
+	if n := r.count(func() int { return len(e.plane.published) }); n != 1 {
+		t.Fatalf("%d publications", n)
+	}
+	if sent := e.plane.sentFiles(t, 0); sent["other.md"] != "o2\n" || sent["notes.md"] != "v2\n" {
+		t.Fatalf("the publication holds %v", sent)
 	}
 }
 
@@ -590,5 +585,29 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 				t.Fatalf("%s from the save to the other PC; the bound is %s", took, c.bound)
 			}
 		})
+	}
+}
+
+// Changes saved together go together, though one of them could go after
+// the quiet time: a removal and a file written in place, found by one
+// look, are published as one revision once the file is ripe.
+func TestARemovalGoesWithAFileSavedWithIt(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	q.plane.publish(q.personal, map[string]string{"notes.md": "v1\n", "gone.md": "g\n"})
+	q.after(time.Second)
+	q.after(time.Second)
+	q.wantSent("notes.md")
+	q.remove("personal/gone.md")
+	writeInPlace(t, q.path("personal/notes.md"), "v2\n")
+	q.after(time.Second)
+	for range int(defaultTiming.unsure/time.Second) - 1 {
+		q.after(time.Second)
+	}
+	q.wantSent("notes.md")
+	q.after(time.Second)
+	q.wantSent("notes.md", "v2\n")
+	if _, there := q.plane.sentFiles(t, 0)["gone.md"]; there {
+		t.Fatal("the removal did not go with it")
 	}
 }

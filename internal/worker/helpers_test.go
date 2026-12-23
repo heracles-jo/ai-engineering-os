@@ -73,9 +73,12 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+// waitFor waits for ok, up to thirty seconds: a file saved in place takes
+// about fifteen to cross (ADR-037 C). It is patience, not a bound: the
+// tests that hold the time to a bound say so themselves.
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)

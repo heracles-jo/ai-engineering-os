@@ -812,6 +812,24 @@ func (s *Syncer) need(a pathAge) time.Duration {
 	return max(s.confirmAge, s.unsureAge)
 }
 
+// aloneAt is when the change at p may go without the rest of its scope:
+// aloneAfter it was found, and not before the changes found with it (no
+// later than the part of groupWait after the quiet time) are ripe: a
+// removal saved with a file written in place goes with it, not 12 s
+// before it. A change found again later (one that keeps changing) holds
+// nothing up. It is never later than aloneAfter for the longest need.
+func (s *Syncer) aloneAt(p string, ages map[string]pathAge) time.Time {
+	a := ages[p]
+	at := a.since.Add(s.aloneAfter(a))
+	with := a.since.Add(s.groupWait - s.confirmAge)
+	for q, b := range ages {
+		if q != p && !b.since.After(with) {
+			at = later(at, b.since.Add(s.need(b)))
+		}
+	}
+	return at
+}
+
 // aloneAfter is how long after a look first found it a ripe change waits
 // for the other changes of its scope: groupWait, or, for one that ripens
 // later than that, as long after it ripens as groupWait leaves after the
@@ -919,7 +937,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	waiting := map[string]bool{}
 	waited := false
 	for p := range ripe {
-		waited = waited || now.Sub(ages[p].since) >= s.aloneAfter(ages[p])
+		waited = waited || !now.Before(s.aloneAt(p, ages))
 	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
@@ -965,7 +983,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		}
 		all = later(all, a.since.Add(s.need(a)))
 		if !waiting[p] {
-			alone := a.since.Add(s.aloneAfter(a))
+			alone := s.aloneAt(p, ages)
 			if next.IsZero() || alone.Before(next) {
 				next = alone
 			}
