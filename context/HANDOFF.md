@@ -2,8 +2,8 @@
 
 ## OPS-008 인계 (리뷰의 진행, ADR-035)
 - **지금 (2026-12-23)**: 소유자 지시 20([원문](audits/2026-12-23_OWNER_INSTRUCTION_20.md))을 [ADR-035](../docs/adr/ADR-035.md)와 AGENTS.md "운영 방식"의 "리뷰의 진행"으로 반영하는 문서 PR이다. IN_REVIEW, DONE이 아니다. 문서 변경뿐이고 reviewer의 수·지정, 통과 기준, merge 조건, 금지는 그대로다.
-- 다음 세션과 다른 provider가 알아야 할 것: 리뷰를 요청하기 전에 자체 점검을 적는다. reviewer 둘을 같은 commit에서 함께 돌린다. 두 결과를 다 받은 뒤 공통 원인을 묶어 고친다. 재리뷰에는 바뀐 범위와 그 reviewer의 앞 보고서를 준다. reviewer의 high·medium을 작성자가 낮추거나 backlog로 옮기지 않는다. 3차에 들어가면 원인을 PR에 적고, 같은 원인이 되풀이되면 구조를 고친다. 횟수를 이유로 merge하지 않는다.
-- 이 지시는 진행 중이던 개발(PR #45, P1-003E)을 멈추지 않았다: 그 PR의 9차 수정부터 적용했다.
+- 다음 세션과 다른 provider가 알아야 할 것: 리뷰를 요청하기 전에 자체 점검을 적는다. reviewer 둘을 할 수 있으면 같은 commit에서 함께 돌린다. 두 결과를 다 받은 뒤에(예외 없이) 공통 원인을 묶어 고친다. 재리뷰에는 바뀐 commit 범위를 더해 주고 그 reviewer는 자기 앞 보고서를 본다(작성자의 설명은 주지 않는다). reviewer의 high·medium을 작성자가 낮추거나 backlog로 옮기지 않는다. 3차가 필요하면 원인을 PR에 적고, 같은 원인이 되풀이되면 구조를 다시 본다. 횟수를 이유로 merge하지 않는다.
+- 이 지시는 진행 중이던 개발(PR #45, P1-003E)을 멈추지 않는다. 그 PR에 바로 적용하라는 지시이고(§8), 적용한 기록은 그 PR에 적는다: 이 글을 쓴 때에는 아직 거기에 없다.
 
 ## P1-001C 인계
 - **지금 (2026-12-22 밤)**: [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42). **PR #38(`agent/P1-001D-2`) 위에 쌓은 PR이다**: 그 branch를 지우면 이 PR이 merge 없이 닫힌다. #38이 main에 들어가면 base를 main으로 바꾼다. IN_REVIEW, DONE이 아니다.
