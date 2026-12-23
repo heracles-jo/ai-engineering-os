@@ -411,12 +411,12 @@
       "delivery": {
         "implemented": "YES 계약·합치기·문서는 Claude Code, 서버 쪽은 Codex CLI(두 번째 Mac), Worker 쪽은 다른 문맥의 Claude 구현 agent. 누가 어느 commit을 썼는지는 context/evidence/P1-003E/README.md",
         "tested": "YES 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오를 양방향으로 쟀다(구현 commit 1f92b92와 code가 같은 b6c1234): 정상 온라인의 측정 466건에 30초 초과 0, 최대 11.40초. 충돌·offline 재접속·재시작의 내용 비교는 context/evidence/P1-003E/measurement/final_b6c1234_s8_s9_s10.json. 단위·통합·e2e는 CI와 이 PC. 수치와 명령은 증거 문서",
-        "pr": "YES #45",
-        "ci": "PENDING PR의 최신 commit(이 기록을 담은 문서 commit)의 run을 기다린다: 결과는 PR에 적고 merge 뒤의 기록이 YES로 바꾼다. 그 앞의 commit b6c1234(code가 같다)는 job 다섯 성공(run 51335603896)",
-        "review": "PENDING 이 기록과 측정 증거를 담은 문서 commit에 대한 두 reviewer의 확인을 기다린다: 결과는 PR에 적고 merge 뒤의 기록이 YES로 바꾼다. 그 앞까지: 독립 리뷰 열네 차. Worker 쪽과 전체: Codex CLI는 14차(b6c1234)에서 PASS, 새 문맥의 Claude reviewer는 13차(1f92b92, code가 같다)에서 PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G).",
+        "pr": "YES #45 (squash merge 2026-12-23T16:00:54Z, main dde676b, main의 tree가 리뷰받은 head 3147e8e의 tree 3a642d621b97과 같다)",
+        "ci": "YES PR의 head 3147e8e: job 다섯 모두 성공(run 51373112351). code가 같은 b6c1234: job 다섯 성공(run 51335603896). merge 뒤 main dde676b의 CI(run 51375970409)는 main_verified에 적는다. 2026-12-24 P1-GATE가 적었다(merge 때의 기록은 PENDING이었다)",
+        "review": "YES PR의 head 3147e8e에서 Codex CLI 16차 PASS, 새 문맥의 Claude reviewer A 15차 PASS(새 low는 둘 다 backlog로 분류: Codex N55–N58, A의 A–C. 문서 표기의 것은 P1-GATE의 기록 갱신이 고쳤다). 그 앞의 문서 commit 699eee6에서는 Codex 15차 FAIL(medium 2), A 14차 FAIL(medium 1)이었고 3147e8e가 닫았다. code에 대한 리뷰: Worker 쪽과 전체는 Codex CLI 14차(b6c1234) PASS, 새 문맥의 Claude reviewer A 13차(1f92b92, code가 같다) PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G). 2026-12-24 P1-GATE가 PR #45 본문에서 옮겨 적었다",
         "approval": "YES 소유자 지시 19 §6(2026-12-23): 이 요구사항을 채우기 위한 기존 아키텍처 범위 안의 변경과, 독립 리뷰·필수 CI 통과 뒤의 실제 merge. 새 외부 의존성·보안 정책 변경·범위를 벗어나는 설계 결정은 기존 승인 정책대로(그런 것이 생기면 PENDING으로 바꾼다)",
-        "merged": "NO",
-        "main_verified": "NO"
+        "merged": "YES main dde676b(PR #45, squash, 2026-12-23T16:00:54Z)",
+        "main_verified": "PENDING main dde676b의 CI run 51375970409가 2026-12-24 이 기록을 쓸 때 진행 중이다. 그 결론 뒤에 YES 또는 NO로 바꾸고, 그때 status를 정한다"
       }
     },
     {
@@ -725,7 +725,7 @@
     {
       "id": "OPS-008",
       "title": "리뷰의 진행: 품질 기준은 그대로 두고 반복을 줄인다 (ADR-035, 소유자 지시 20)",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "depends_on": [
         "OPS-004"
       ],
@@ -764,13 +764,13 @@
       "base_sha": "b9f7638",
       "delivery": {
         "implemented": "YES PR #46의 commit 1c786b5(ADR-035, AGENTS.md 등 문서)와 1차 리뷰의 수정(이 기록을 담은 commit)",
-        "tested": "PENDING make docs-check의 결과는 PR에 적는다",
+        "tested": "YES make docs-check exit 0 (2026-12-23, 1c786b5, 307c40e, a4ad0ae에서 각각: PR #46 본문)",
         "pr": "YES #46",
-        "ci": "PENDING 최신 commit의 run은 PR에 적는다",
-        "review": "PENDING 1차(1c786b5): Codex CLI FAIL(medium 4, low 4), 새 문맥의 Claude reviewer FAIL(medium 1, low 6). 두 결과를 받은 뒤 원인별로 묶어 고쳤다(307c40e). 2차(307c40e, 범위 1c786b5..307c40e): 새 문맥의 Claude reviewer PASS(1차의 일곱을 닫았다, low 1: 요구사항의 글을 고친다는 문장), Codex CLI FAIL(1차의 여덟 가운데 일곱을 닫았다. medium 1: M2 — 2차 수정이 넣은 \"심각도를 고쳐 적을 때까지\"가 닫는 것 말고 다른 출구가 된다, low 1: 검증 절이 가리킨 PR 설명이 비어 있다). 두 결과를 받은 뒤 고쳤다(이 기록을 담은 commit). 3차의 결과는 PR에 적는다",
+        "ci": "YES 최신 commit a4ad0ae의 run 51233963578: job 다섯 모두 성공. 첫 run 51231447072(1c786b5)의 integration 실패는 main에 있던 test의 timing이었고 PR #47이 고쳤다",
+        "review": "YES 3차(a4ad0ae, 범위 307c40e..a4ad0ae): Codex CLI PASS(M2와 low를 닫음), 새 문맥의 Claude reviewer PASS(low를 닫음. low 1: PR 설명의 표가 비어 있었다, 채웠다). 1차(1c786b5): Codex CLI FAIL(medium 4, low 4), 새 문맥의 Claude reviewer FAIL(medium 1, low 6). 2차(307c40e): 새 문맥의 Claude reviewer PASS, Codex CLI FAIL(medium 1: M2). 2026-12-24 P1-GATE가 PR #46 본문에서 옮겨 적었다",
         "approval": "YES 소유자 지시 20 §10(2026-12-23): 문서 변경과 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다",
-        "merged": "NO",
-        "main_verified": "NO"
+        "merged": "YES main 0d20e58(PR #46, 2026-12-23T03:14:54Z, main의 tree가 리뷰받은 head a4ad0ae의 tree 394daded2498과 같다)",
+        "main_verified": "YES main 0d20e58의 CI run 51235781924 성공(push). 감사 도구 MERGED_INTO_MAIN(context/evidence/P1-GATE/pr_audit_dde676b.txt)"
       }
     },
     {

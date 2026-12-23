@@ -210,6 +210,16 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 실행 기록이 적은 "Mac 1의 임시 디렉터리가 남았다"는 것은 그 뒤 orchestrator가 지웠다(2026-12-22, 증거 directory만 남겼다).
 
+## 옛 서버 + P1-003E의 새 Worker: 시나리오 12 (2026-12-23 측정, 2026-12-24 수록)
+
+[oldserver_b6c1234/](oldserver_b6c1234/SUMMARY.md). 옛 Control Plane(main `b9f7638`, `AwaitConfig` 없음)에 `b6c1234`에서 build한 Worker A·B를 붙인 한 실행(15:22:10Z–15:54:19Z, gRPC, 다시 돌린 것 없음)이다. 측정 agent(Claude)가 돌렸고 독립 리뷰가 아니다. 시나리오 1·2의 40건은 PR #45의 증거(`context/evidence/P1-003E/measurement/oldserver_b6c1234_trials.csv`)와 같은 값이고, 그 문서가 "P1 gate의 증거에 적는다"고 남긴 시나리오 12(다른 파일을 계속 저장하는 동안 끝난 파일) 20건이 여기 있다: 20/20 성공, 내용 일치 20/20, 30초 초과 0건, 중앙값 12.22초, P95 16.73초, 최대 17.52초(`tables.md`). 받는 쪽은 서버의 알림 없이 주기로 묻는다(게시→적용 0.58–8.83초).
+
+이 directory의 파일은 측정 agent가 장비의 주소·이름·계정·경로를 가린 사본에서 옮겼다(`SUMMARY.md` = 그 사본의 `SUMMARY_oldserver.md`, `tables.md`, `trials.csv`, `clock_offsets.csv`, `load_start_end.txt`). 두 CSV의 줄 끝(CRLF)만 LF로 바꿨고 값은 바꾸지 않았다. `SUMMARY.md`가 가리키는 `fix_b6c1234/`, `harness_8445030/`은 저장소 밖 측정 directory의 이름이다. log와 장비 정보가 든 원본은 싣지 않았다.
+
+## 감사 도구 (main `dde676b`)
+
+[pr_audit_dde676b.txt](pr_audit_dde676b.txt): PR #45의 merge 뒤 `scripts/pr-audit.py`를 다시 돌린 출력이다(exit 1). #45·#46·#47은 `MERGED_INTO_MAIN`이다. exit 1의 셋(#24·#26·#32 `NOT_VERIFIED`)은 앞의 출력(`pr_audit_b9f7638.txt`)과 같고 따로 확인한 기록은 [decision7/](decision7/)이다. main에 revert라고 하는 commit은 없다.
+
 ## 남은 검증
 
 - 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
