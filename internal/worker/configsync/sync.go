@@ -245,6 +245,9 @@ type Syncer struct {
 	// the look that confirms them: Run looks again once they are old
 	// enough (ripe) and the directory is quiet, not at the interval.
 	unconfirmed bool
+	// mismatched says the Control Plane answered a publication of the last
+	// look that the head moved on meanwhile: Run looks again soon.
+	mismatched bool
 	ripe        time.Time
 	// alone, when it is not zero, is when a ripe change may go without
 	// the rest of its scope (groupWait after a look first found it): a
@@ -373,7 +376,7 @@ func realDir(dir string) error {
 func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
-	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
+	s.unconfirmed, s.ripe, s.alone, s.mismatched = false, time.Time{}, time.Time{}, false
 	s.began = s.now()
 	if s.begun != nil {
 		s.begun(s.began)
@@ -756,7 +759,9 @@ func (a pathAge) fits(seen string) bool {
 //   - otherwise the ripe ones alone, once one of them has waited
 //     groupWait for the rest, and only when the revision they would make
 //     holds no more files than one may and no two names one case apart
-//     (the rest may be what keeps it within the rules: a rename);
+//     (the rest may be what keeps it within the rules: a rename); when it
+//     would not, the ripe ones of them that change or remove a file of
+//     the revision, without the ripe additions;
 //   - otherwise nothing.
 //
 // Changes that are not published now are left to be confirmed, and ripe
@@ -792,7 +797,9 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		}
 	}
 	var out map[string]bool
-	fits := true
+	// waiting are ripe additions that did not fit with the rest: they go
+	// with the rest, not alone, and no look is made for them alone.
+	waiting := map[string]bool{}
 	switch {
 	case len(ripe) == len(ages) && !moving:
 		out = ripe
@@ -804,7 +811,26 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			}
 		}
 		if out != nil && !fitsAlone(l, lc, out) {
-			out, fits = nil, false
+			// Without the additions: what changes or removes files the
+			// revision holds names nothing new, so it holds no more files
+			// than the revision and no name one case apart from another.
+			// The additions wait for the rest (a removal may be what
+			// makes room for them).
+			held := map[string]bool{}
+			for p := range out {
+				if _, ok := l.Files[p]; ok {
+					held[p] = true
+				} else {
+					waiting[p] = true
+				}
+			}
+			if len(held) == 0 || !fitsAlone(l, lc, held) {
+				for p := range out {
+					waiting[p] = true
+				}
+				held = nil
+			}
+			out = held
 		}
 	}
 	if !current || (len(ages) == len(out) && !moving) {
@@ -819,7 +845,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			continue
 		}
 		all = later(all, a.since.Add(s.confirmAge))
-		if fits {
+		if !waiting[p] {
 			alone := a.since.Add(max(s.confirmAge, s.groupWait))
 			if next.IsZero() || alone.Before(next) {
 				next = alone
@@ -1071,7 +1097,9 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
 	case answer.ParentMismatch:
-		// The scope moved on. The next look follows it and tries again.
+		// The scope moved on. The next look follows it and tries again:
+		// soon (Run), not at the interval.
+		s.mismatched = true
 		return Revision{}, nil
 	}
 	// Refused. A file that is named and is one of the changes is left

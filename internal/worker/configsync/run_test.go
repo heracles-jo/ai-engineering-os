@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // The times of Run in these tests: short, so that a test takes a second
@@ -3503,6 +3505,145 @@ func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
 		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 		if got := r.sentFiles(t, 0); got["z.md"] != "z\n" {
 			t.Fatalf("published %v", got)
+		}
+	})
+}
+
+// N26: at a revision of as many files as one may hold, a.md changed once
+// goes alone at its time though a new file, ripe beside it, would make one
+// file too many without a removal, and the removals keep changing (r1.md
+// and r2.md are removed by turns, the other put back). new.md goes once a
+// removal ripens with it.
+func TestAModificationIsNotHeldForAnAdditionThatDoesNotFit(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("a revision of as many files as one may hold takes a minute to make")
+	}
+	e := newEnv(t)
+	files := map[string]string{"a.md": "a0\n", "r1.md": "r1\n", "r2.md": "r2\n"}
+	for i := 0; len(files) < configspec.MaxFiles; i++ {
+		files[fmt.Sprintf("f/%04d.md", i)] = "f\n"
+	}
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	c := e.clocked(2 * time.Second)
+	e.write("personal/a.md", "a1\n")
+	e.write("personal/new.md", "new\n")
+	e.remove("personal/r1.md")
+	found := c.at
+	e.mustOnce()
+	gone := "r1.md"
+	for i := 0; len(e.plane.published) == 0; i++ {
+		if i == 12 {
+			t.Fatal("a.md was not published while the removals kept changing")
+		}
+		c.pass(time.Second)
+		back := gone
+		gone = map[string]string{"r1.md": "r2.md", "r2.md": "r1.md"}[gone]
+		e.write("personal/"+back, files[back])
+		e.remove("personal/" + gone)
+		e.mustOnce()
+	}
+	if at := c.at.Sub(found); at != 4*time.Second {
+		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
+	}
+	got := e.plane.sentFiles(t, 0)
+	if len(got) != configspec.MaxFiles || got["a.md"] != "a1\n" || got["r1.md"] != "r1\n" || got["r2.md"] != "r2\n" {
+		t.Fatalf("published %d files, a.md %q, r1.md %q, r2.md %q, new.md %q", len(got), got["a.md"], got["r1.md"], got["r2.md"], got["new.md"])
+	}
+	if _, there := got["new.md"]; there {
+		t.Fatal("new.md went beside both removals' files")
+	}
+	// The removal stays: new.md goes with it once it is ripe.
+	for range 3 {
+		c.pass(time.Second)
+		e.mustOnce()
+	}
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("%d publications", n)
+	}
+	got = e.plane.sentFiles(t, 1)
+	if _, there := got[gone]; there || got["new.md"] != "new\n" || len(got) != configspec.MaxFiles {
+		t.Fatalf("published %d files, %s there %v, new.md %q", len(got), gone, there, got["new.md"])
+	}
+}
+
+// N27: a publication that meets a head that moved on (another PC published
+// another file between the heads and the publication) is tried again a
+// quiet time after that look, not at the interval, on the head as it is
+// then: that look applies the other PC's file and sends a.md as old as it
+// was. A Control Plane that answers so again and again is asked twice a
+// quiet time on, then at the interval.
+func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
+	t.Parallel()
+	const interval = 10 * time.Second
+	soon := testTiming.quiet + time.Second
+	t.Run("another PC published meanwhile", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n", "b.md": "b0\n"})
+		r := e.run("absent", interval, nil)
+		r.count(func() int {
+			e.plane.onPublish = func() {
+				e.plane.onPublish = nil
+				e.plane.publish(e.personal, map[string]string{"x.md": "x\n", "b.md": "b1\n"})
+			}
+			return 0
+		})
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "the second attempt", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 2 })
+		var first, second int
+		var ended, began time.Time
+		waitFor(t, "the look of the second attempt", func() bool {
+			return r.count(func() int {
+				first, second = r.publishedAt[0], r.publishedAt[1]
+				if len(r.lookTimes) < second {
+					return 0
+				}
+				ended, began = r.lookTimes[first-1], r.listTimes[second-1]
+				return 1
+			}) == 1
+		})
+		if second != first+1 {
+			t.Fatalf("tried again by look %d after look %d", second, first)
+		}
+		if d := began.Sub(ended); d > soon {
+			t.Fatalf("the look that tried again began %s after the one that met the moved head ended", d)
+		}
+		if got := r.sentFiles(t, 1); got["a.md"] != "a1\n" || got["b.md"] != "b1\n" {
+			t.Fatalf("published %v", got)
+		}
+		if raw, err := os.ReadFile(e.path("personal/b.md")); err != nil || string(raw) != "b1\n" {
+			t.Fatalf("b.md: %q, %v", raw, err)
+		}
+	})
+	t.Run("a Control Plane that always says the head moved", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", interval, nil)
+		r.count(func() int { e.plane.answer = &Published{ParentMismatch: true}; return 0 })
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "three attempts", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 3 })
+		var at []int
+		var starts, ends []time.Time
+		r.count(func() int {
+			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+			return 0
+		})
+		for i := 1; i < 3; i++ {
+			if at[i] != at[i-1]+1 {
+				t.Fatalf("attempts by looks %v", at)
+			}
+			if d := starts[at[i]-1].Sub(ends[at[i-1]-1]); d > soon {
+				t.Fatalf("attempt %d began %s after the one before ended", i+1, d)
+			}
+		}
+		third := at[2]
+		waitFor(t, "the look after the third attempt", func() bool { return r.looked() > third })
+		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
+		if d := starts[third].Sub(ends[third-1]); d < interval*8/10-testTiming.quiet {
+			t.Fatalf("the look after three attempts in a row began %s after the third, not at the interval", d)
 		}
 	})
 }

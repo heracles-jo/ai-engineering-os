@@ -57,6 +57,10 @@ const (
 	// asked too often): after each refusal before that the next wait is
 	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
+	// mismatchRetries is how many looks in a row whose publication met a
+	// head that had moved on are followed by one a quiet time after them
+	// rather than at the interval.
+	mismatchRetries = 2
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
 	// upgrade of the Control Plane comes to use the wait.
@@ -117,6 +121,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		callAt            time.Time // no wait begins before this
 		callOff           bool      // the Control Plane did not wait at the last call
 		refused           int       // waits refused for the moment, in a row
+		mismatches        int       // looks in a row whose publication met a moved head
 	)
 	defer func() {
 		if call != nil {
@@ -251,6 +256,18 @@ func (s *Syncer) Run(ctx context.Context) {
 				wait *= 20
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
+			// A publication that met a head that moved on is tried again a
+			// quiet time after this look, on the head as it is then: twice
+			// in a row at most, then at the interval (a Control Plane that
+			// always says so is not asked every quiet time).
+			if s.mismatched {
+				mismatches++
+			} else {
+				mismatches = 0
+			}
+			if s.mismatched && mismatches <= mismatchRetries {
+				next = earlier(next, last.Add(tm.quiet))
+			}
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {
 				// The wait is on heads that are not the ones seen now, or
 				// nothing but the interval is to make the Worker look.
