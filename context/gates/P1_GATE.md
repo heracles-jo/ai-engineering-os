@@ -1,19 +1,21 @@
-# P1 gate 보고 (초안, 2026-12-22. ADR-029 결정 7의 기록 정상화 2026-12-23. P1-001C merge와 소유자 지시 19 반영 2026-12-23)
+# P1 gate 보고 (2026-12-22 초안. 2026-12-23 ADR-029 결정 7의 기록 정상화, P1-001C merge, 소유자 지시 19. 2026-12-24 P1-003E의 증거와 소유자 지시 20–25)
 
-- 상태: **승인 요청 전 초안이다. gate는 통과가 아니다. 지금은 P2에 들어갈 수 없다**(아래 "P2 진입 가능 여부"). P1-001C(PR #42)는 main `b9f7638`에 들어갔다. 소유자 지시 19(2026-12-23)가 PRD 22행의 30초를 "원본 PC의 저장 → 다른 PC의 적용"으로 확정했고, main `b9f7638`은 그것을 **채우지 못한다**. 그것을 고치는 P1-003E(ADR-034: branch `agent/P1-003E-1`의 `docs/adr/ADR-034.md`, main에 없다)가 진행 중이고 merge되지 않았다. 판정은 모두 작성 쪽의 **제안**이고 정하는 것은 사람이다. <!-- P1-003E merge 뒤 갱신 -->
-- 대상: main `b9f7638`(2026-12-22T15:11:42Z, PR #42 squash). main의 tree는 승인받은 head `8ff007e`의 tree와 같다(`65a70a9d068a`). `b9f7638`의 CI run 51092177890은 성공했다(2026-12-22T15:23:08Z: Linux job 넷 integration·compose·e2e·go 성공, macOS job은 main에서 skipped). 앞선 main `30e43af`의 run 51083252602, `8c99c90`의 run 51078371585도 성공했다. <!-- P1-003E merge 뒤 갱신 -->
-- 기준: [P1 계획](../../docs/P1_PLAN.md) 24–36행의 gate 항목 여덟(= [ROADMAP](../../docs/ROADMAP.md) P1 절, [P1 prompt](../../prompts/phases/P1.md) "완료 Gate"), [ADR-029](../../docs/adr/ADR-029.md) 결정 7이 gate 보고서에 요구하는 네 가지, 그리고 소유자 지시 19 §7의 Exit Criteria 열아홉과 §8의 보고서 항목 열(지시의 원문은 branch `agent/P1-003E-1`의 `context/audits/2026-12-23_OWNER_INSTRUCTION_19.md`. main에는 아직 없다: P1-003E의 PR로 들어온다).
+- 상태: **최종본으로 가는 중이다. gate는 통과가 아니고, 지금은 P2에 들어갈 수 없다**(아래 "P2 진입 가능 여부": 네 조건 가운데 지금 보인 것이 없다). 판정은 모두 작성 쪽의 **제안**이다. 이 보고서는 독립 리뷰(Codex CLI와 새 문맥의 reviewer) 전이다.
+- 대상: 지금의 main `06ebcd3`(2026-12-23T05:18:32Z, PR #47. 그 CI run 51254959052 성공)과 **merge되지 않은** PR #45(P1-003E, head `699eee6`)의 증거. PR #45의 증거는 그 branch에 있고 main에 없다: 이 보고서는 그 파일을 main에 들어갈 경로로 적는다(`context/evidence/P1-003E/…`, `docs/adr/ADR-034.md`, `context/audits/2026-12-23_OWNER_INSTRUCTION_19.md`·`_21.md`·`_22.md`). 링크로 걸지 않았다: 이 branch에는 아직 없다. **PR #45의 merge commit, merge 뒤 main의 CI run, (라)의 결과는 아직 없다.** <!-- P1-003E merge 뒤 갱신 (phase 2): merge commit, main CI run, (라) -->
+- 기준: [P1 계획](../../docs/P1_PLAN.md) 24–36행의 gate 항목 여덟(= [ROADMAP](../../docs/ROADMAP.md) P1 절, [P1 prompt](../../prompts/phases/P1.md) "완료 Gate"), [ADR-029](../../docs/adr/ADR-029.md) 결정 7의 네 가지, 소유자 지시 19 §7의 Exit Criteria 열아홉과 §8의 보고서 항목 열, 소유자 지시 23 §11이 Phase gate 보고에 요구하는 backlog의 수.
 - 이 보고서의 절: 아래 열 절이 소유자 지시 19 §8의 열 항목이다(같은 이름). 그 뒤에 "사람이 정할 것", "gate 전에 남은 일", "기록끼리 어긋나는 것", "비용", "사용자 결정"이 있다.
+- phase 2의 자리: `<!-- P1-003E merge 뒤 갱신 (phase 2) … -->` 주석이 붙은 곳이다. 거기에 들어갈 것은 PR #45의 merge commit, merge 뒤 main의 CI run, ADR-029 결정 7의 (가)·(나)·(다)·(라)를 그 main에서 다시 한 결과, PR #45 마지막 commit `699eee6`에 대한 두 reviewer의 확인과 그 commit의 CI다.
 - 검증의 성격:
-  - **독립 리뷰를 받은 것**: 2026-12-20 이후의 PR(#21부터)은 Codex CLI와 새 문맥의 Claude Code가 읽었다(ADR-018, ADR-027). gate 준비 PR #39·#41·#44도 두 reviewer PASS 뒤 merge했다. reviewer가 본 것은 diff와 저장된 출력이다: 실행을 다시 한 것은 일부다(PR 설명에 적힌 것만).
-  - **작성 쪽의 실행인 것**: 실제 Mac 두 대 실행 1·2, 단일 host smoke 실행 1–6, P1-001C의 두 Mac WSS 실행, 모든 변형 검사, 복구 훈련의 local 실행. `evals/CASES.json`의 P1 관련 수용시험은 모두 `verified_by: self`다.
-  - **독립 검토가 없던 것**: P1-000부터 P1-003C까지(PR #8–#17)는 같은 세션의 reviewer agent만 읽었다(그 task들의 `acceptance_result`: "독립 검토 없음"). 사람이 merge하고 ADR을 승인했다.
+  - **독립 리뷰를 받은 것**: 2026-12-20 이후의 PR(#21부터)은 Codex CLI와 새 문맥의 Claude Code가 읽었다(ADR-018, ADR-027, 2026-12-23부터 ADR-035의 진행). gate 준비 PR #39·#41·#44도 두 reviewer PASS 뒤 merge했다. reviewer가 본 것은 diff와 저장된 출력이다.
+  - **작성 쪽의 실행인 것**: 실제 Mac 두 대 실행 1·2, 단일 host smoke 실행 1–6, P1-001C의 두 Mac WSS 실행, P1-003E의 두 Mac 측정(측정 agent), 모든 변형 검사, 복구 훈련의 local 실행. `evals/CASES.json`의 P1 관련 수용시험은 모두 `verified_by: self`다.
+  - **독립 검토가 없던 것**: P1-000부터 P1-003C까지(PR #8–#17)는 같은 세션의 reviewer agent만 읽었다(그때의 규칙은 독립 리뷰를 요구하지 않았다: ADR-018은 2026-12-20부터). 소급 리뷰는 backlog BL-023(High, 승인 대기)이다.
 
 ## 판정 요약
-- gate 항목 여덟(P1 계획) 가운데 일곱은 증거가 있어 **충족**을 제안한다. latency/memory는 잰 값은 있으나 **PRD 22행의 30초를 채우지 못하고**(소유자 지시 19 §2의 정의로) 다른 목표와 견줄 수 있는 값이 아니어서 **미충족**을 제안한다. 실제 두 PC는 macOS 두 대뿐이고 연결은 SSH 역방향 터널이다(실제 NAT가 아니다).
-- Exit Criteria 열아홉(지시 19 §7) 가운데 "설정 동기화 30초 이내"는 **미충족**이고 "성능 및 메모리"는 **부분**이다. 열 가지는 P1-003E가 영향을 주어 **그 merge 뒤 다시** 보아야 한다(아래 표).
-- ADR-029 결정 7: (가)는 `context/ACTIVE_TASKS.yaml`의 P1 필수 task 모두 `DONE`이고 `merged`·`main_verified`가 `YES`다(P1-001C 포함, 2026-12-23). 그러나 지시 19가 요구하는 P1-003E가 main에 없다(ACTIVE_TASKS에 아직 항목이 없다: 그 branch가 더한다). (나)는 도구가 exit 1이지만 `NOT_VERIFIED` 셋(#24·#26·#32)을 따로 확인했다. (다)는 되돌린 것을 찾지 못했다. (라)는 P1-003E merge 뒤 main의 끝에서 한다. <!-- P1-003E merge 뒤 갱신 -->
-- **결론(제안): 지금은 gate에 들어갈 수 없다.** 남은 것은 P1-003E의 merge, 그 뒤의 다시 보기(Exit Criteria 표의 "다시"), (라), 그리고 사람의 판단이다.
+- **Exit Criteria 열아홉**(지시 19 §7, 아래 표): main `06ebcd3`에서 이미 보인 것 일곱(1·3·5·6·13·14·15: merge 뒤 main 끝의 CI로 회귀만 본다), **PR #45 branch에서 보였고 main 반영을 기다리는 것 아홉**(2·4·7·8·9·10·11·12·16), **부분 하나**(17 성능 및 메모리: PRD 20행의 p95 둘을 재지 않았고, PRD 26행의 메모리 목표를 그 기준 장비에서 재지 않았다), **확인 대기 둘**(18 필수 테스트·독립 리뷰: PR #45 마지막 commit의 확인과 이 보고서의 리뷰 전. 19 main CI: merge 뒤의 run이 없다).
+- **설정 동기화 30초**(지시 19 §2의 정의, 지시 21이 뺀 두 경우를 뺀 범위): PR #45 branch의 code(`b6c1234`, code는 `1f92b92`와 같다)로 실제 Mac 두 대에서 정상 온라인 380건 모두 30초 안(최대 7.93 s, P95 6.80 s), 지연을 잰 466건 모두 30초 안(최대 11.40 s). 고치기 전의 main `b9f7638`은 60건 가운데 56건이 30초를 넘었다. 뺀 두 경우는 풀린 것이 아니라 알려진 한계이자 기술 부채다(P1-003F Medium, P1-003G High).
+- **gate 항목 여덟**(P1 계획): 여덟 모두 증거가 있다. 8(latency/memory)은 위 17과 같은 까닭으로 **부분**이다.
+- **ADR-029 결정 7**: (가)는 ACTIVE_TASKS의 P1 필수 task가 main `06ebcd3`에서 모두 `DONE`이지만 P1-003E가 merge되지 않았다. (나)·(다)·(라)는 PR #45의 merge 뒤 main에서 다시 한다. <!-- P1-003E merge 뒤 갱신 (phase 2): (가)–(라) -->
+- **결론(제안): 지금은 gate를 통과할 수 없고 P2에 들어갈 수 없다.** 빠진 것은 아래 "P2 진입 가능 여부"의 목록이다.
 
 ## 전체 P1 Task 완료 현황
 `context/ACTIVE_TASKS.yaml`의 2026-12-23 값이다. 근거는 [decision7/delivery_check.txt](../evidence/P1-GATE/decision7/delivery_check.txt)와 [not_verified_and_closed.txt](../evidence/P1-GATE/decision7/not_verified_and_closed.txt)(둘 다 main `30e43af` 때의 출력이다. P1-001C는 이 절의 2026-12-23 확인: `git rev-parse`, `gh pr view 42`, `gh run view 51092177890`, 감사 도구). "리뷰"는 기록과 PR 본문에 적힌 것의 요약이다(PR #30–#35에는 comment와 GitHub review가 없다). merge는 모두 저장소 소유자의 계정이다(agent도 같은 계정을 쓴다). **ACTIVE_TASKS의 `status`가 `DONE`이 아닌 것은 DONE으로 적지 않았다.**
@@ -45,7 +47,9 @@
 | P1-006A–E | 없음 | 없음 | — | — | 제안(승인 전) | TODO |
 | P1-GATE | #39, #41, #44 (준비) | `6da7b0a`, `2223657`, `30e43af` | 성공 | 셋 다 두 reviewer PASS 뒤 merge | gate 자체는 사람 승인 | IN_PROGRESS |
 
-- **P1-003E**(저장 → 다른 PC 30초, ADR-034): 소유자 지시 19 §2·§3·§6이 요구한 P1의 필수 작업이다. branch `agent/P1-003E-1`에 계약과 설계(`ad50c31`)가 있고 진행 중이다. merge되지 않았고 main에 없다. 이 branch는 ACTIVE_TASKS에 그 항목을 더하지 않는다(그 branch가 더한다). <!-- P1-003E merge 뒤 갱신 -->
+- **P1-003E**(저장 → 다른 PC 30초, ADR-034): 소유자 지시 19 §2·§3·§6이 요구한 P1의 필수 작업이다. **PR #45, 열림, merge 전**(head `699eee6`, branch `agent/P1-003E-1`). 그 branch의 기록: `IN_REVIEW`, implemented·tested·pr·ci·review·approval YES, `merged` NO, `main_verified` NO. 구현은 Claude Code(계약·합치기·문서), Codex CLI(서버 쪽), 다른 문맥의 Claude 구현 agent(Worker 쪽). 독립 리뷰 열네 차(아래 "독립 리뷰 결과"). 후속 backlog task P1-003F(Medium, P2)·P1-003G(High, P3)·P1-003H(Low, P3 종료 전 재평가)도 그 branch에 있다. 이 branch는 그 기록을 바꾸지 않는다(merge로 들어온다). <!-- P1-003E merge 뒤 갱신 (phase 2): merge commit, main CI run -->
+- **PR #46**(OPS-008: 리뷰의 진행, ADR-035, 소유자 지시 20. 문서만): main `0d20e58`(2026-12-23T03:14:54Z, squash). main의 tree가 리뷰받은 head `a4ad0ae`의 tree와 같다(`394daded2498`). merge 뒤 main CI run 51235781924 성공(Linux job 넷, macOS는 main에서 skipped). 독립 리뷰 3차 `a4ad0ae`에서 둘 다 PASS. 명시 승인: 지시 20 §10(gate 문서의 변경과 그 merge). 감사 도구: `MERGED_INTO_MAIN`. main의 ACTIVE_TASKS는 OPS-008을 아직 `IN_REVIEW`로 적는다(BL-156): phase 2에서 고친다.
+- **PR #47**(P1-001C 후속, test만: `TestUpdatesReplayOverTheStream`의 시간 가정): main `06ebcd3`(2026-12-23T05:18:32Z, squash). main의 tree가 리뷰받은 head `2757089`의 tree와 같다(`36d6bc4a038c`). merge 뒤 main CI run 51254959052 성공. 독립 리뷰 2차 `2757089`에서 둘 다 PASS(low 각 1, backlog). test만이라 명시 승인 대상이 아니다(조건부 merge). 감사 도구: `MERGED_INTO_MAIN`.
 - P1 task는 아니지만 P1 동안 main에 들어간 운영 task: OPS-001–003(DONE). **OPS-006 DONE**(#31, `a444915`: 그 main run 50982410803은 cancelled, 다음 main commit `7534096`의 run 성공. 3차 `bf0eb0d` 리뷰 둘 다 PASS, 승인은 지시 9의 1절). **OPS-004 DONE**(#27 `7f1d88d`·#33 `d4c4699`: PR #31 본문의 "OPS-004는 이 PR이 main에 들어가야 DONE이 된다"를 채웠다). OPS-007(#36 main `5ad04ab`. ACTIVE_TASKS에 항목이 없다. 후속 #37은 열림), OPS-005(PR 없음, `IN_PROGRESS`). #40은 test 하나의 수정이다(`dcb73fb`).
 
 ### P1-001C가 gate의 필수인가 (기록: 이제 main에 있다)
@@ -56,29 +60,29 @@
 ## 요구사항별 Acceptance Criteria 충족 여부
 
 ### P1 Exit Criteria (소유자 지시 19 §7)
-판정은 main `b9f7638` 기준의 제안이다. "다시"는 P1-003E가 바꾸는 길(원본 PC의 변경 감지와 안정화, 새 RPC `WorkerConfig.AwaitConfig`: ADR-034 결정 1–5)에 닿아 **P1-003E merge 뒤 main의 끝에서 다시 실행해야 하는 것**이다. "회귀"는 그 길에 닿지 않아(ADR-034 결정 6이 바꾸지 않는다고 적은 것) main 끝의 CI와 (라)로 회귀만 확인하는 것이다.
+판정은 2026-12-24의 제안이다. "판정"의 낱말: **충족(main)**은 main `06ebcd3`에 있는 code와 증거로 보인 것, **충족(branch)**은 merge되지 않은 PR #45의 code(`b6c1234`, code는 `1f92b92`와 같다)와 그 증거로 보인 것이다: 그 code가 main에 들어가고 main 끝의 CI가 성공해야 P1의 사실이 된다. "증거"의 **재사용**은 P1-003E 전의 증거가 그대로 유효한 것(ADR-034 결정 6이 바꾸지 않는다고 적은 길), **새것**은 PR #45가 더한 test와 두 Mac 측정이다. PR #45의 경로는 main에 들어갈 경로로 적었다.
 
-| # | Exit Criterion | 지금의 판정 (제안) | 증거 (파일, test, run) | P1-003E merge 뒤 |
+| # | Exit Criterion | 판정 (제안) | 증거 | 재사용 / 새것 |
 |---|---|---|---|---|
-| 1 | Worker Enrollment | 충족 | P1-001A([증거](../evidence/P1-001A/README.md)): 등록 code·CSR 발급 test. gate smoke(실행 2–6), 두 Mac 실행 1·2의 a. CI run 51092177890 | 회귀 |
-| 2 | mTLS 및 인증서 자동 갱신 | 충족 (한계: 7일을 실제 시계로 넘긴 갱신 없음) | P1-001D([증거](../evidence/P1-001D/README.md)): `TestWorkerRenewsAndFollowsTheGateway`, `TestRenewal`, ADR-031. P1-001C의 WSS TLS·인증 test(`TestWSSUpgrade`, `TestConfigCallsAreAuthenticated`) | 다시(일부): 새 RPC가 같은 mTLS 인증서로 인증하는지, 인증서 하나에 기다리는 호출 하나인지(ADR-034 결정 4) |
-| 3 | Heartbeat | 충족 | P1-001B: `TestWorkerConnectsThroughTheGateway`. gate smoke의 RTT 20쌍(실행 1·3·6), 두 Mac RTT(실행 1·2), WSS RTT 20쌍(P1-001C 두 Mac). 폐기 뒤 거부는 다음 heartbeat에서(15 s 주기) | 회귀 |
-| 4 | gRPC 및 WSS Fallback | 충족 (P1-001C, main `b9f7638`) | [P1-001C 증거](../evidence/P1-001C/README.md): `TestTransportPolicy`, `TestBlockedHTTP2`, `TestForcedWSS`, 두 전송의 계약 test. [두 Mac WSS 실행](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md) 여섯 단계 PASS(`9833e11`의 binary) | **다시**: 기다리는 호출(`AwaitConfig`)이 gRPC와 WSS 두 전송 모두를 지난다(ADR-034 결정 3) |
-| 5 | 재접속 Replay | 충족 | P1-001D: `TestUpdatesReplayOverTheStream`, `TestUpdatesReplayAfterTheAck`. 두 Mac 실행 2의 d(재접속 0.319 s 뒤 밀린 revision 적용) | 회귀 |
-| 6 | Fencing | 충족 | P1-001D·P1-001C: `TestCrossTransportReplayAndFencing`(PostgreSQL, 전송을 넘는 fencing) | 회귀(ADR-034 결정 6: replay와 fencing은 바꾸지 않는다) |
-| 7 | 설정 동기화 30초 이내 | **미충족** | 저장 → 다른 PC: 35.2–53.9 s, 잰 일곱 표본 모두 30 s 초과(아래 "동기화 성능 개선 전후 비교"). 게시 → 적용 1.8–17.4 s는 지시 19 §2에 따라 이 기준의 근거가 아니다 | **다시**(P1-003E가 고치는 대상) |
-| 8 | Conflict 처리 | 충족 | P1-002: `TestPublishIsCompareAndSwap`, `TestConcurrentPublishHasOneWinner`. P1-003B: `TestTheSameLinesChangedOnTwoPCsConflict`, `TestAConflictIsResolved`. 두 Mac 실행 1·2의 b | **다시**: 게시 시점과 안정화 규칙의 간격이 바뀐다(ADR-034 결정 2) |
-| 9 | Revision 및 Rollback | 충족 | P1-003C·P1-002C: `restore_test.go`, `rollback_integration_test.go`, ADR-017·ADR-030. 두 Mac 실행의 같은 revision hash | 일부 다시: "같은 논리 revision과 같은 내용"은 30초 측정과 함께 다시 본다. rollback 자체는 회귀 |
-| 10 | Tenant Isolation | 충족 (P1 범위. AT-001·AT-019·AT-026은 PARTIAL) | P0-003의 RLS, P1-005B의 API 범위, P1-004C의 복원 격리 대조 | **다시**: 새 호출의 답("바뀌었다/아니다")이 scope에 대해 한 bit를 알린다. 그 Worker가 따르는 scope만 보는지 확인해야 한다(ADR-034 결정 4) |
-| 11 | Secret Exclusion | 충족 | P1-002: `TestReceiveRefuses`, `TestGitleaksRefusesSecretsHoweverTheyAreDressed`. P1-003B: `TestFilesThatCannotBePublishedAreLeftOut`. `TestSurveyExcludesSecretNameBeforePublication`. 두 Mac 실행 2의 c | 다시(권고): 검사 자체는 그대로이나 게시를 부르는 길이 바뀐다(ADR-034 결정 1·2) |
-| 12 | Offline Recovery | 충족 | P1-003B: `TestTheSameFileChangedInTwoPlacesIsMerged`, `TestAnAnswerThatDidNotArriveAndAnotherPCWentOn`. 두 Mac 실행 2의 d, P1-001C 두 Mac WSS 실행의 터널 단절 | **다시**: 알림이 끊기면 주기로 돌아가는 길(ADR-034 결정 4·5) |
-| 13 | 감사 로그 및 무결성 | 충족 (AT-024 PARTIAL) | P1-004B: 감사 hash chain, `controlplane audit verify`·`export`, ADR-024 | 회귀 |
-| 14 | Backup 및 Restore | 충족 (한계: RPO가 목표와 견줄 수 없다) | P1-004C: `TestBackupRestore`, run 50988316166의 `RPO upper bound 594.894639ms, RTO 5.942402897s` | 회귀 |
-| 15 | Docker Compose 배포 | 충족 | P1-006: CI job `linux amd64 (compose)`(run 51092177890 성공), 두 Mac 실행의 `make dev-up` | 회귀 |
-| 16 | 실제 두 PC 연동 테스트 | 충족 (macOS 두 대, SSH 터널) | [실행 1](../evidence/P1-GATE/two_mac_run_1/two_mac_run_1.md), [실행 2](../evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md), [두 Mac WSS 실행](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md) | **다시**: 지시 19 §5의 열한 시나리오와 반복 측정 |
-| 17 | 성능 및 메모리 측정 | **부분** | 아래 "실측 값". heartbeat RTT·RSS는 표본이 작고, PRD 20행 p95 둘과 27행 합산 idle 4 GB는 재지 않았다 | **다시**: 지시 19 §5의 횟수·최소·평균·P95·최대·30 s 초과 횟수·성공률·정합성·CPU·Memory |
-| 18 | 필수 테스트 및 독립 리뷰 | 충족 (main `b9f7638`까지의 merge된 P1 task. P1-000–P1-003C는 독립 리뷰 없음) | 위 "전체 P1 Task 완료 현황"과 아래 "독립 리뷰 결과" | **다시**: P1-003E의 test와 두 독립 리뷰 |
-| 19 | main CI 결과 | 충족 (`b9f7638`: run 51092177890 성공) | `gh run view 51092177890` | **다시**: P1-003E merge 뒤 main 끝 commit의 run |
+| 1 | Worker Enrollment | 충족(main) | P1-001A([증거](../evidence/P1-001A/README.md)): 등록 code·CSR 발급 test. gate smoke(실행 2–6), 두 Mac 실행 1·2의 a. P1-003E의 두 Mac 측정은 등록 절차를 따로 재지 않았다 | 재사용. merge 뒤 main 끝 CI로 회귀 |
+| 2 | mTLS 및 인증서 자동 갱신 | 충족(branch). 한계: 7일을 실제 시계로 넘긴 갱신은 없다 | P1-001D([증거](../evidence/P1-001D/README.md)): `TestWorkerRenewsAndFollowsTheGateway`, `TestRenewal`, ADR-031. P1-001C: `TestWSSUpgrade`. 새 RPC: `internal/gateway/config_test.go`의 `TestConfigCallsAreAuthenticated`가 `AwaitConfig`를 다른 설정 RPC와 함께 두 전송에서 인증서 없음, registry가 거절한 인증서, 그 인증서의 것이 아닌 scope로 부른다(PR #45), `TestImmediateAwaitConfigIsLimited` | 재사용 + 새것(새 RPC의 인증) |
+| 3 | Heartbeat | 충족(main) | P1-001B: `TestWorkerConnectsThroughTheGateway`. gate smoke의 RTT 20쌍(실행 1·3·6), 두 Mac RTT(실행 1·2), WSS RTT 20쌍. 폐기 뒤 거부는 다음 heartbeat에서(15 s 주기) | 재사용 |
+| 4 | gRPC 및 WSS Fallback | 충족(branch) | P1-001C([증거](../evidence/P1-001C/README.md)): `TestTransportPolicy`, `TestBlockedHTTP2`, `TestForcedWSS`, 두 전송의 계약 test, [두 Mac WSS 실행](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md). 새것: `internal/gateway/await_test.go`의 `TestAwaitConfig`(두 전송), `TestAwaitConfigHeldAcrossTransports`. 두 Mac 최종 실행의 시나리오 11(B만 WSS, 양쪽 WSS) 80건: 최대 7.93 s, 30 s 초과 0(`context/evidence/P1-003E/measurement/final_b6c1234_tables.md`) | 재사용 + 새것 |
+| 5 | 재접속 Replay | 충족(main) | P1-001D: `TestUpdatesReplayOverTheStream`, `TestUpdatesReplayAfterTheAck`. 그 test가 CI에서 한 번 실패한 원인(test의 시간 가정)은 PR #47(main `06ebcd3`)이 test만 고쳐 없앴다. 두 Mac 실행 2의 d | 재사용. main 끝 CI로 회귀 |
+| 6 | Fencing | 충족(main) | `TestCrossTransportReplayAndFencing`(PostgreSQL, 전송을 넘는 fencing). ADR-034 결정 6: replay와 fencing은 바꾸지 않는다 | 재사용. main 끝 CI로 회귀 |
+| 7 | 설정 동기화 30초 이내 | 충족(branch), **소유자가 뺀 두 경우를 뺀 범위에서.** 뺀 두 경우는 풀리지 않았다 | 정의: 지시 19 §2(원본 PC의 저장을 마친 때 → 다른 온라인 PC의 적용을 마친 때, 게시를 시작으로 삼지 않는다). 범위: 지시 21이 뺀 두 경우(ADR-034 한계 12의 크기 상한 가까이의 일부 게시 → P1-003F Medium, P2 종료 전. 한계 15의 여러 PC의 잇단 게시 → P1-003G High, P3 종료 전). 측정: `context/evidence/P1-003E/README.md`와 `measurement/final_b6c1234_tables.md`·`final_b6c1234_trials.csv`: 정상 온라인(시나리오 1–7과 11) 380건, 최소 1.23(아래 주의) / 평균 4.81 / P95 6.80 / 최대 7.93 s, 30 s 초과 0, 성공 380/380, 내용 일치 380/380. 지연을 잰 모든 시행 466건 최대 11.40 s, 30 s 초과 0. 고치기 전 main `b9f7638` 60건: 30 s 초과 56 | 새것. 아래 "동기화 성능 개선 전후 비교"의 주의 셋 |
+| 8 | Conflict 처리 | 충족(branch) | 재사용: P1-002 `TestPublishIsCompareAndSwap`, `TestConcurrentPublishHasOneWinner`, P1-003B `TestTheSameLinesChangedOnTwoPCsConflict`, `TestAConflictIsResolved`, 두 Mac 실행 1·2의 b. 새것: 최종 실행의 시나리오 8, 3건: 세 번 모두 한쪽에 충돌로 보고(10.5–10.6 s 뒤), 두 내용이 이력에 있고, 푼 뒤 두 PC가 같은 revision(conflicts 0, pending 0) | 재사용 + 새것 |
+| 9 | Revision 및 Rollback | 충족(branch: 같은 revision·내용) / 충족(main: rollback) | 같은 논리 revision과 내용: 최종 실행 380/380 내용 일치, trials의 `head_seq`·`applied_seq`. rollback: P1-003C·P1-002C의 test(`restore_test.go`, `rollback_integration_test.go`), ADR-017·ADR-030 | 새것(revision) + 재사용(rollback) |
+| 10 | Tenant Isolation | 충족(branch), P1의 범위에서(AT-001·AT-019·AT-026은 PARTIAL) | 재사용: P0-003의 RLS, P1-005B의 API 범위, P1-004C의 복원 격리 대조. 새것: 새 호출의 답(바뀌었다/아니다)이 그 Worker가 따르는 scope만 본다 — `internal/configrepo/await_test.go`의 `TestAwaitOnlyFollowedScopes`, `TestAwaitDifferentHeads` | 재사용 + 새것 |
+| 11 | Secret Exclusion | 충족(branch) | 재사용: P1-002 `TestReceiveRefuses`, `TestGitleaksRefusesSecretsHoweverTheyAreDressed`, P1-003B `TestFilesThatCannotBePublishedAreLeftOut`, `TestSurveyExcludesSecretNameBeforePublication`, 두 Mac 실행 2의 c. 이 test들은 PR #45의 CI(run 51335603896, `b6c1234`)에서 통과했다. 두 Mac 최종 실행에는 비밀 파일의 시나리오가 없다 | 재사용(새 게시 경로 위에서 CI로) |
+| 12 | Offline Recovery | 충족(branch). 첫 재접속이 30초보다 길었다(정상 온라인 밖) | 최종 실행의 시나리오 9, 3건: 세 번 모두 수렴(trials의 `converged` True, 두 PC의 `applied_seq`가 `head_seq`와 같다). 길을 다시 연 때부터 적용까지 첫 번째 36.4 s(A→B)·42.2 s(B→A), 나머지 2.6–10.2 s(P1-001B의 재접속 backoff). 시나리오 10(Worker 재시작) 6건 모두 수렴, 0.9–6.1 s. 재사용: P1-003B의 offline test, 두 Mac 실행 2의 d. **표의 `content identical` 열이 시나리오 9에서 0/3이다**: README는 "내용이 같았다"고 적는다(아래 "기록끼리 어긋나는 것") | 새것 + 재사용 |
+| 13 | 감사 로그 및 무결성 | 충족(main) (AT-024 PARTIAL) | P1-004B: 감사 hash chain, `controlplane audit verify`·`export`, ADR-024. P1-004B의 승인 기록은 소유자 확인 전의 해석이다(사람이 정할 것 5-1) | 재사용 |
+| 14 | Backup 및 Restore | 충족(main). 한계: RPO가 목표와 견줄 수 없다 | P1-004C: `TestBackupRestore`, run 50988316166의 `RPO upper bound 594.894639ms, RTO 5.942402897s` | 재사용 |
+| 15 | Docker Compose 배포 | 충족(main) | P1-006: CI job `linux amd64 (compose)`(main `06ebcd3`의 run 51254959052 성공), 두 Mac 실행과 P1-003E 측정의 Control Plane이 Compose로 돌았다 | 재사용 |
+| 16 | 실제 두 PC 연동 테스트 | 충족(branch) (macOS 두 대) | [실행 1](../evidence/P1-GATE/two_mac_run_1/two_mac_run_1.md), [실행 2](../evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md), [두 Mac WSS 실행](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md), P1-003E 최종 실행(지시 19 §5의 시나리오 열하나 모두, 양방향, 시행 478) | 새것 + 재사용. 실제 NAT·LAN의 직접 연결은 보지 않았다(앞 실행은 SSH 역방향 터널, 최종 실행의 연결 경로는 증거에 적혀 있지 않다): AT-004의 몫(BL-048) |
+| 17 | 성능 및 메모리 측정 | **부분** | 잰 것: 지시 19 §5의 값 모두(횟수·최소·평균·P95·최대·30 s 초과·성공률·내용 일치·CPU·Memory, 위 7), Worker의 CPU·RSS, Control Plane의 `control`·`db` container(`measurement/final_b6c1234_tables.md` "Resources"). **재지 않은 것**: PRD 20행의 제어 API p95 500 ms와 이벤트 반영 p95 2 s. PRD 26행(합산 idle 4 GB)은 그 기준 장비가 아닌 첫째 Mac에서 쟀다(아래 "PRD 26행의 메모리") | 새것. 빠진 것은 사람이 정할 것 5-2 |
+| 18 | 필수 테스트 및 독립 리뷰 | **확인 대기** | main까지의 P1 task: 위 "전체 P1 Task 완료 현황"(ADR-018 이후의 task는 두 독립 리뷰. P1-000–P1-003C는 그때 규칙대로 독립 리뷰 없음, 소급은 BL-023). PR #45: Codex CLI 14차 `b6c1234` PASS, 새 문맥의 Claude reviewer 13차 `1f92b92` PASS(code가 같다), 서버 쪽은 새 문맥의 Claude reviewer `139a58d` PASS. **마지막 commit `699eee6`(문서와 증거)에 대한 두 reviewer의 확인과 그 commit의 CI가 아직 없다.** 이 gate 보고서의 두 리뷰도 아직 없다 | <!-- P1-003E merge 뒤 갱신 (phase 2): 699eee6의 두 확인과 CI --> |
+| 19 | main CI 결과 | **확인 대기** | 지금의 main `06ebcd3`: run 51254959052 성공(Linux job 넷 성공, macOS는 main에서 skipped). PR #45의 merge 뒤 main 끝 commit의 run이 없다 | <!-- P1-003E merge 뒤 갱신 (phase 2): main CI run --> |
 
 ### Gate 항목 (P1 계획 24–36행)
 판정은 제안이다. "CI"는 GitHub-hosted runner의 run이다(OPS-007, PR #36. 그 ADR-032는 PR #37에 있고 main에 없다).
@@ -92,7 +96,7 @@
 | 5 | offline | 충족 | P1-003B: `TestTheSameFileChangedInTwoPlacesIsMerged`, `TestAnAnswerThatDidNotArriveAndAnotherPCWentOn`, tombstone의 `TestALostRecordNeitherRemovesNorBringsBack`. 두 Mac 실행 2의 d: B 미연결 중 5번 게시, 재접속 0.319 s(Mac 2 로그 그대로) 뒤 5번 적용 보고. P1-001D(PR #38, main `8c99c90`): ack 기준 replay `TestUpdatesReplayOverTheStream`, `TestUpdatesReplayAfterTheAck`. P1-001C(main `b9f7638`)의 두 Mac WSS 실행: 터널 단절 뒤 WSS로 다시 붙음 | 두 Mac 실행 1·2의 offline은 Worker process를 SIGINT로 멈춘 것이다(터널은 살아 있었다). 끊긴 시간은 약 45 s다. 망 단절은 WSS 실행의 터널 끊기뿐이다 |
 | 6 | revoke | 충족 | P1-001A·P1-001B: `TestRevokedWorkerHasNoSession`, `TestStreamEndsOnAProtocolViolationOrARefusal`, `TestWorkerConnectsThroughTheGateway`. gate smoke e와 변형 `mutation_heartbeat_verify.txt`(heartbeat의 인증서 재확인을 지우면 smoke가 실패). 두 Mac 실행 2의 e: 폐기 응답 → B 거부 log 약 14.7 s(시계 보정), 재접속 없음, 재시도 exit 1, A는 연결 유지. WSS 실행의 폐기 뒤 거부와 exit 1 | 거부는 다음 heartbeat(15 s 주기)에서 일어난다: 즉시가 아니다. 폐기 직후 화면의 `connected=false`와 실제 stream 종료 사이에 약 14.7 s의 차이가 있다(실행 기록 관찰 3) |
 | 7 | backup restore | 충족 | P1-004C(PR #35, main `37df047`, `DONE`): [증거](../evidence/P1-004C/README.md). `make restore-test`를 hosted Linux에서 따로 돌린 run 50988316166(PR #35의 `6dd8947`): `TestBackupRestore` PASS, `RPO upper bound 594.894639ms, RTO 5.942402897s`([출력](../evidence/P1-004C/ci_restore_job_50988316166.txt)). `TestBackupRestore`는 `make test-integration`에도 든다: main `8c99c90`의 run 51078371585에서 `internal/configrepo` package `ok` | RPO는 훈련이 스스로 둔 간격이라 목표(개인 1h/4h)와 견줄 수 없다. RTO는 fixture 하나(tenant 3, revision 3)에서 잰 것이고 장비 확보·오프사이트 회수는 들지 않는다. 설치 전체의 복원만 했다(tenant별 내보내기 없음). AT-025·AT-026 `PARTIAL` |
-| 8 | latency/memory 측정 | **미충족** (측정은 있다. PRD 22행 30초를 채우지 못한다) | 아래 "실측 값"과 "동기화 성능 개선 전후 비교". 출처는 smoke 출력 `smoke_run_1–6.txt`의 `P1_GATE_METRICS` 줄, 두 Mac 실행 기록의 "측정" 절 | heartbeat RTT의 두 PC 표본이 1–2쌍이고, RSS는 한 시점의 값(최대 아님)이며 PostgreSQL·화면은 들지 않았다. PRD 20행 p95 둘과 27행 합산 idle 4 GB와 견줄 수 있는 측정이 아니다. 22행은 소유자 지시 19 §2로 확정되었고 채우지 못한다 <!-- P1-003E merge 뒤 갱신 --> |
+| 8 | latency/memory 측정 | **부분** (측정은 있다. PRD 20행의 p95 둘은 재지 않았고 26행은 기준 장비에서 재지 않았다) | 아래 "실측 값"(P1-003E 전), "동기화 성능 개선 전후 비교"와 "PRD 26행의 메모리"(P1-003E 최종 실행, merge 전) | PRD 22행의 30초는 PR #45 branch의 code로 채운다(Exit Criterion 7). heartbeat RTT의 두 PC 표본이 1–2쌍(WSS 20쌍)이다 |
 
 ### P1에서 도입·진전된 정책의 수용시험
 상태 값은 지금 `docs/TRACEABILITY.csv`와 `evals/CASES.json`의 값이다. 이 보고서는 둘의 상태를 바꾸지 않았다(`scripts/validate_bundle.py` 16행이 두 파일의 상태가 같기를 요구하고, `evals/`는 이 작업이 고치지 않는다). "제안"은 사람이 정한다.
@@ -101,7 +105,7 @@
 |---|---|---|---|---|---|
 | POL-002 / AT-002 (P1) | PARTIAL | 로컬 설치와 별도 Worker 연결, 설정 기반 배포 검증 | Compose 배포와 native Worker 둘(P1-006). hosted Linux의 job `linux amd64 (compose)`(run 51092177890). 두 Mac 실행은 `make dev-up`의 Compose stack에 다른 PC의 Worker를 붙였다 | Linux host 실기기의 배포, 운영 환경 | `remaining`의 "self-hosted CI와 실제 2대 검증 대기"는 낡았다: 고칠 것을 제안. PASSED 여부는 사람 |
 | POL-004 / AT-004 (P1) | PARTIAL | NAT 뒤 연결 및 재연결; 인증서 폐기 후 접속 실패; 재접속 replay, 연결 중 인증서 갱신, gateway pin 전달(P1-001D); gRPC·WSS 공통 계약과 전송 전환 시 fencing(P1-001C) | 폐기 후 거부(P1-001A/B, 두 Mac e), 재연결(P1-001B, 두 Mac d), replay·갱신·pin 전달(P1-001D), WSS fallback과 두 전송의 계약·fencing(P1-001C, main `b9f7638`, 두 Mac WSS 실행) | 실제 NAT(터널만), HTTP/2를 막는 실제 중간 장비(relay로 흉내), 7일을 실제 시계로 넘긴 갱신, 실제 Keychain, Linux·Windows Worker 실행 | PARTIAL 유지. `evidence`에 P1-001D·P1-001C와 두 Mac 실행을 더하고 `remaining`에서 끝난 것을 빼는 것을 제안 |
-| POL-008 / AT-008 (P1) | PARTIAL | 두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인 | P1-002·003A–D·004E의 test, 두 Mac 실행 b·c·d(양방향, 충돌, 같은 revision의 hash) | PRD 22행의 30초(지시 19 §2, P1-003E), 실제 Runtime 설정으로의 변환(P2 adapter), Linux·Windows | PARTIAL 유지. `remaining`에 30초(P1-003E)를 더하고 "실제 두 PC에서의 실행"은 macOS 두 대로 채워졌다고 갱신 제안 <!-- P1-003E merge 뒤 갱신 --> |
+| POL-008 / AT-008 (P1) | PARTIAL | 두 PC 양방향 변경 비교 및 충돌 표시, 동일 revision 확인 | P1-002·003A–D·004E의 test, 두 Mac 실행 b·c·d(양방향, 충돌, 같은 revision의 hash). PR #45(merge 전): 30초(지시 19 §2)를 두 Mac 380건으로, 내용 일치 380/380 | 지시 21이 뺀 두 경우(P1-003F·P1-003G), 실제 Runtime 설정으로의 변환(P2 adapter), Linux·Windows | PARTIAL 유지. `remaining`에 P1-003F·G를 적고 "실제 두 PC에서의 실행"은 채워졌다고 갱신 제안(BL-010) |
 | POL-023 / AT-023 (P1) | PARTIAL | 작업 이벤트 재접속 재생 및 승인/중단 UI | 서버 재생(P1-004A), 브라우저 재생(P1-004D, Chromium) | 승인/중단 UI(P3), Firefox·Safari | 그대로 |
 | POL-024 / AT-024 (P1) | PARTIAL | Trace로 실행-판단-평가 연결, secret redaction | 감사 hash chain과 trace 기반(P1-004B) | 판단·평가 연결(P3), 전체 경로 redaction | 그대로 |
 | POL-025 / AT-025 (P1) | PARTIAL | 복구 실측 RPO/RTO 기록, 파생 리빌드 및 삭제 tombstone 유지 | 복구 훈련과 RPO 상한·RTO(P1-004C), 설정 저장소 삭제의 유지 | 파생 리빌드(P4), 목표와 견줄 수 있는 RPO | 그대로 |
@@ -115,11 +119,14 @@ POL-003(P0, AT-003)은 P1에서 진전이 없다(`NOT_RUN`). POL-030/AT-030은 `
 
 ## 실제 테스트 결과 및 증거
 - task마다의 명령과 출력은 각 task의 `context/evidence/<task>/` README와 ACTIVE_TASKS의 `delivery.tested`에 있다(위 표의 링크). main에 들어간 뒤의 확인은 merge 뒤 main CI run(위 표)이다.
-- gate 자체의 증거: [context/evidence/P1-GATE/](../evidence/P1-GATE/README.md)(smoke 실행 1–6, 두 Mac 실행 1·2), [decision7/](../evidence/P1-GATE/decision7/README.md)(ADR-029 결정 7의 (가)–(다)), 감사 도구 출력 [pr_audit_b9f7638.txt](../evidence/P1-GATE/pr_audit_b9f7638.txt).
-- (라) gate 수용 기준의 main 끝 실행: **P1-003E merge 뒤 main의 끝 commit에서 한다(자리만).** main `b9f7638`에서 돌린 중간 실행이 있다(orchestrator의 실행). 그 출력은 orchestrator가 나중에 준다: 받으면 이 자리에 출처와 함께 적는다. 중간 실행은 (라)를 대신하지 않는다. <!-- P1-003E merge 뒤 갱신 -->
+- gate 자체의 증거: [context/evidence/P1-GATE/](../evidence/P1-GATE/README.md)(smoke 실행 1–6, 두 Mac 실행 1·2), [decision7/](../evidence/P1-GATE/decision7/README.md)(ADR-029 결정 7의 (가)–(다), main `30e43af` 때), 감사 도구 출력 [pr_audit_b9f7638.txt](../evidence/P1-GATE/pr_audit_b9f7638.txt)(main `b9f7638` 때. phase 2에서 다시 낸다).
+- P1-003E(PR #45, merge 전): `context/evidence/P1-003E/README.md`(누가 무엇을 했나, 명령과 결과, 열네 차의 독립 리뷰), `context/evidence/P1-003E/measurement/`(최종 실행의 표 `final_b6c1234_tables.md`, 시행 478건 `final_b6c1234_trials.csv`, 옛 서버 호환 40건 `oldserver_b6c1234_trials.csv`). PR #45의 CI: `b6c1234`의 run 51335603896 성공(job 다섯). 마지막 commit `699eee6`의 run은 아직 끝나지 않았다(2026-12-24 00:42 KST 기준 진행 중). <!-- P1-003E merge 뒤 갱신 (phase 2): 699eee6의 CI -->
+- (라) gate 수용 기준의 main 끝 실행: **PR #45의 merge 뒤 main 끝 commit의 CI run으로 한다(orchestrator).** `b9f7638`에서 돌린 중간 실행이 있으나 그 출력은 받지 못했다: (라)를 대신하지 않는다. <!-- P1-003E merge 뒤 갱신 (phase 2): (라)의 결과 -->
 
-### 실측 값
-표본이 작다. 최대값이 아닌 것은 그렇다고 적는다. 모두 main `b9f7638` 또는 그 전의 binary다(P1-003E 전).
+### 실측 값 (P1-003E 전)
+아래는 main `b9f7638` 또는 그 전의 binary로 잰 값이다. P1-003E의 값은 아래 "동기화 성능 개선 전후 비교".
+
+표본이 작다. 최대값이 아닌 것은 그렇다고 적는다.
 
 | 측정 | 무엇의 값 | 값 | 표본 | 출처 |
 |---|---|---|---|---|
@@ -141,51 +148,60 @@ POL-003(P0, AT-003)은 P1에서 진전이 없다(`NOT_RUN`). POL-030/AT-030은 `
 - 두 Mac 실행에서는 RSS를 재지 않았다. PostgreSQL과 화면의 메모리는 어디서도 재지 않았다. CPU는 어디서도 재지 않았다.
 
 ## 실제 두 Mac 연동 결과
-Mac 1(Control Plane과 Worker A, dev Compose)과 두 번째 Mac(Worker B). 연결은 SSH 역방향 터널로 두 번째 Mac의 loopback에 gateway를 붙인 것이다(실제 NAT·LAN이 아니다). 실행과 기록은 작성 쪽이 했다.
+첫째 Mac(Control Plane은 Docker Compose, Worker A)과 둘째 Mac(Worker B). 실행 1·2와 WSS 실행의 연결은 SSH 역방향 터널로 둘째 Mac의 loopback에 gateway를 붙인 것이다(실제 NAT·LAN이 아니다). P1-003E 최종 실행의 연결 경로는 그 증거에 적혀 있지 않다(장비의 주소·이름·경로를 싣지 않았다고 적는다). 실행과 기록은 모두 작성 쪽이 했다(독립 리뷰가 아니다).
 
 | 실행 | binary | 결과 | 기록 |
 |---|---|---|---|
 | 실행 1 (2026-12-22) | `625a465`(제품 코드는 main `37df047`과 같다: 기록 9행) | a–e PASS. 충돌 중 `config diff` 한 번 FAIL(상대 경로 `--state-dir`의 제품 결함 → P1-003D가 고침) | [two_mac_run_1.md](../evidence/P1-GATE/two_mac_run_1/two_mac_run_1.md) |
 | 실행 2 (2026-12-22) | main `9bac5d1` | a–e PASS(등록·연결, 양방향 동기화와 충돌, 비밀 제외, offline 뒤 재수렴, 폐기) | [two_mac_run_2.md](../evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md) |
-| WSS 실행 (2026-12-22) | `9833e11`(P1-001C branch, 지금 main `b9f7638`에 든 내용의 앞 판) | 여섯 단계 PASS: `--transport wss`의 등록·연결·heartbeat, gRPC Worker와 WSS Worker 사이의 양방향 동기화, `auto`가 gRPC를 고름, h2를 막는 relay 뒤 약 2초 만에 WSS로, gateway 재시작·터널 단절 뒤 WSS로 다시 붙음, 폐기 뒤 거부와 exit 1 | [two_mac_wss_run.md](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md) |
-| 지시 19 §5의 열한 시나리오와 반복 측정 | P1-003E merge 뒤 main | 하지 않았다 | <!-- P1-003E merge 뒤 갱신 --> |
+| WSS 실행 (2026-12-22) | `9833e11`(P1-001C branch, 지금 main에 든 내용의 앞 판) | 여섯 단계 PASS: `--transport wss`의 등록·연결·heartbeat, 두 전송 사이의 양방향 동기화, `auto`, h2를 막는 relay 뒤 WSS로, 재시작·터널 단절 뒤 다시 붙음, 폐기 뒤 거부 | [two_mac_wss_run.md](../evidence/P1-001C/two_mac_wss/two_mac_wss_run.md) |
+| P1-003E 고치기 전 (2026-12-23) | main `b9f7638` | 시나리오 1–7·11의 60건 가운데 56건이 30 s 초과(최대 46.71 s). 저장 시점을 흩뜨린 20건 가운데 12건 | `context/evidence/P1-003E/README.md` |
+| **P1-003E 최종** (2026-12-23 22:06 – 12-24 00:20 KST) | PR #45 `b6c1234`(merge 전) | 지시 19 §5의 시나리오 열하나를 양방향으로, 시행 478. 정상 온라인 380건 모두 30 s 안(최대 7.93 s), 지연을 잰 466건 모두 30 s 안(최대 11.40 s). 충돌 3/3 보고, offline 3/3 수렴, 재시작 6/6 수렴 | `context/evidence/P1-003E/measurement/final_b6c1234_tables.md` |
+| P1-003E 옛 서버 호환 | 새 Worker `b6c1234` + 옛 Control Plane `b9f7638` | 시나리오 1·2 40건: 최대 13.12 s, 30 s 초과 0. 같은 실행의 시나리오 12(다른 파일을 계속 저장하는 동안)는 README를 쓸 때 돌고 있었고(그때까지 네 건 11.9–16.7 s) 그 결과는 "P1 gate의 증거에 적는다"고 되어 있다: **이 보고서는 그 결과를 아직 받지 못했다** | `measurement/oldserver_b6c1234_trials.csv` <!-- P1-003E merge 뒤 갱신 (phase 2): 옛 서버 시나리오 12의 결과 (orchestrator가 주면) --> |
 
-- 모든 실행에서 편집 → 상대 PC는 30 s를 넘었다(아래 절).
-- 하지 않은 것: 실제 NAT·방화벽, 실제 Keychain, 브라우저(curl만), 장시간 실행. 실행 2에서 `config resolve --theirs`, 충돌 없는 쪽의 diff, REST 409, `config.rejected` 감사.
+- 하지 않은 것: 실제 NAT·방화벽을 거친 직접 연결(BL-048), 실제 Keychain, 브라우저(curl만), 세 대 이상, Linux·Windows의 실제 장비, 장시간 실행.
 
 ## 동기화 성능 개선 전후 비교
-**요구사항(소유자 지시 19 §2, 2026-12-23):** 시작은 사용자가 원본 PC에서 동기화 대상 파일의 수정과 저장을 마친 때, 끝은 다른 온라인 PC의 Worker가 그 파일을 실제 대상 경로에 적용을 마친 때. 그 구간이 30초 이내(필수), 수동 게시 없이, 정상적으로 연결된 온라인 Worker 기준, 같은 논리 revision과 같은 내용. 지시의 원문: "서버에 게시된 시점을 동기화 시작 시점으로 변경하여 요구사항을 충족한 것으로 처리하지 마라." 5–10초는 권장 목표다.
+**요구사항(소유자 지시 19 §2, 2026-12-23):** 시작은 사용자가 원본 PC에서 파일의 수정과 저장을 마친 때, 끝은 다른 온라인 PC의 Worker가 그 파일을 실제 대상 경로에 적용을 마친 때. 30초 이내(필수), 수동 게시 없이, 정상적으로 연결된 온라인 Worker 기준, 같은 논리 revision과 같은 내용. "서버에 게시된 시점을 동기화 시작 시점으로 변경하여 요구사항을 충족한 것으로 처리하지 마라." 권장 목표는 5–10초다.
 
-**판정 (main `b9f7638`): 요구사항을 채우지 못한다.** 고치는 작업은 P1-003E(ADR-034, branch `agent/P1-003E-1`, 진행 중, merge 안 됨)다. latency gate의 판정은 열어 둔다.
+**범위(소유자 지시 21, 2026-12-23):** 두 경우를 P1-003E의 30초 보장 밖으로 명시적으로 뺐다. "다만 해결 완료로 간주하지 않고 후속 개선이 필요한 기술 부채로 관리한다." (1) 크기 상한(16 MiB) 가까이에서 일부 게시가 크기 상한에 걸리는 경우(ADR-034 한계 12, P1-003F Medium, P2 종료 전), (2) 여러 PC가 같은 scope에 번갈아 계속 게시하는 경우(ADR-034 한계 15, P1-003G High, P3 종료 전: "30.85초는 특정 재현 사례이며, 지속적인 경합에서는 지연 상한이 없다"). 지시 21: "이번 예외 승인을 근거로 다른 일반적인 지연 문제나 필수 기능 결함을 임의로 제외하지 않는다." 측정의 시나리오는 이 두 경우를 만들지 않았다.
 
-### 전 (main `b9f7638`과 그 전의 binary)
-| 측정 | 값 | 출처 |
-|---|---|---|
-| 저장 → 상대 PC의 파일, 두 Mac | 35.6 s(실행 1), 37.2 s·53.9 s(실행 2), 38.6 s·38.6 s(WSS 실행) | 실행 1·2 기록, WSS 실행 기록 |
-| 저장 → 관찰의 상한, 단일 host smoke | 35.2 s(실행 3), 47.4 s(실행 6) | `smoke_run_3.txt`, `smoke_run_6.txt` |
-| 요약 | 일곱 표본, 최소 35.2 s, 최대 53.9 s, 두 Mac 다섯 표본의 평균 40.8 s, **30 s 초과 7/7**. P95는 표본이 작아 내지 않았다. 성공률(적용됨)은 7/7, 내용은 각 기록에서 hash로 확인 | 위 |
-| 참고: 게시 → 적용 보고(서버 시각) | 1.8–17.4 s(두 Mac 1.81–15.99 s, smoke 5.53–17.37 s, WSS 12.6·16.1 s). **이 구간은 지시 19 §2의 기준이 아니다** | 위 "실측 값" |
-| 까닭(설계) | Worker의 확인 주기 `DefaultInterval = 15 * time.Second`(`internal/worker/configsync/sync.go` 133행, 0.8–1.2배: 297–298행), 같은 변경을 두 번 본 뒤에 게시(516–520행), 다른 PC도 15 s마다 묻는다: 대기만으로 약 12–54 s | ADR-034 "지금의 지연" |
+**판정 (제안):** PR #45 branch의 code로는 그 범위에서 채운다. main에서는 아직 아니다(PR #45가 merge되지 않았다). <!-- P1-003E merge 뒤 갱신 (phase 2): main 반영 -->
 
-### 후 (P1-003E merge 뒤)
-<!-- P1-003E merge 뒤 갱신 -->
-| 측정 | 값 | 출처 |
-|---|---|---|
-| 측정 횟수, 최소, 평균, P95, 최대, 30 s 초과 횟수, 성공률, 정합성, CPU·Memory (지시 19 §5) | 아직 없다 | — |
-| 방향, 전송(gRPC/WSS), 시계 오차 | 아직 없다 | — |
+### 전과 후 (정상 온라인: 시나리오 1–7과 11, 초. 출처 `context/evidence/P1-003E/README.md`)
+| 실행 | commit | 시행 | 최소 | 평균 | 중앙값 | P95 | 최대 | 30초 초과 | 성공 | 내용 일치 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 전 (main) | `b9f7638` | 60 | 24.44 | 37.27 | 37.17 | 45.44 | 46.71 | **56** | 60/60 | 60/60 |
+| 전, 저장 시점을 흩뜨림 | `b9f7638` | 20 | 19.99 | 33.31 | 32.43 | 45.29 | 46.10 | **12** | 20/20 | 20/20 |
+| 2차 리뷰 때 | `139a58d` | 380 | 3.17 | 5.77 | 5.51 | 8.89 | 15.72 | 0 | 380/380 | 380/380 |
+| 4차 리뷰 때 | `961b3c9` | 380 | 2.84 | 5.02 | 4.71 | 7.17 | 15.36 | 0 | 380/380 | 380/380 |
+| **후 (최종)** | `b6c1234` | 380 | 1.23* | 4.81 | 4.57 | 6.80 | 7.93 | **0** | 380/380 | 380/380 |
+
+최종 실행을 나눈 것(`measurement/final_b6c1234_tables.md`): A→B 190건 최대 7.93 s, B→A 190건 최대 7.80 s. gRPC 300건 최대 7.31 s, WSS(한쪽 또는 양쪽) 80건 최대 7.93 s. 단계: 저장→게시 중앙값 4.07 s(P95 5.84, 최대 6.99), 게시→적용 중앙값 0.51 s(P95 1.08, 최대 2.17). 지연을 잰 모든 시행 466건: 평균 5.34, P95 8.15, 최대 11.40 s, 30 s 초과 0. 권장 목표 5–10초를 넘은 것은 시나리오 12("다른 파일을 계속 저장하는 동안" 끝난 파일, 최대 11.40 s)의 일부다. 앞선 측정(P1-003E 전의 실행 1·2, smoke, WSS 실행)의 저장→다른 PC 일곱 표본은 35.2–53.9 s로 모두 30 s를 넘었다(아래 "실측 값").
+
+**측정의 주의 (증거가 스스로 적은 것):**
+- \* **최소 1.23 s는 시계가 뛴 순간의 산물이다.** 두 장비의 시계 차이가 22:18:15–22:19:14 KST 사이에 한 번 0.126 s에서 2.068 s로 뛰었고, 그 사이에 끝난 시행 하나(시나리오 1, B→A)가 뛰기 전의 차이로 보정되어 1.23 s로 적혔다. 증거는 실제로는 3.2 s쯤이라고 적고, 값을 고치지 않았다. 그 시행을 빼면 최소는 3.00 s다. 오차는 길어야 1.94 s이고 한 시행에만 걸려 30 s 초과 0과 최대값의 판정은 바뀌지 않는다고 증거가 적는다.
+- **2초 넘게 쉬며 쓰는 writer는 쓰다 만 내용이 중간 revision으로 게시된다**(ADR-034 한계 2). 덧붙인 시나리오 "쓰다가 5초 쉬고 이어 쓴 파일" 10건 모두 쓰다 만 내용이 한 revision으로 게시되었고 그 다음 revision이 끝난 내용이었다. 1초 쉰 경우 10건은 게시되지 않았다. 전에는 12–18초 넘게 쉬는 경우에 그랬다. 이 지연은 마지막 쓰기부터 잰 것이다.
+- **offline 뒤 재접속은 한 번 36–42 s 걸렸다**(시나리오 9의 첫 시행: 36.4 s A→B, 42.2 s B→A. 나머지 둘은 2.6–10.2 s). 재접속은 P1-001B의 backoff를 따르고 offline은 "정상적으로 연결된 온라인 Worker" 밖이다(ADR-034 한계 4): 30초의 시행에 넣지 않았다. backlog에 있다(증거 README "알려진 한계와 backlog").
+- 첫째 Mac은 다른 project의 container가 떠 있던 상태였다(load average 6.8–8.8). 측정 agent의 실행이고 독립 리뷰가 아니다. 장비는 macOS 두 대뿐이다.
+
+### PRD 26행의 메모리 (Control Plane/DB/Web 합산 idle 4 GB 이하, 기준 장비 Mac mini M4 16 GB)
+- 잰 것: 최종 실행의 "Resources"(`measurement/final_b6c1234_tables.md`)에서 Compose container 둘의 idle 5분(docker stats 48 표본): `control` RSS 중앙값 129.1 MiB(최대 172.0), `db` 57.1 MiB(최대 57.6). 합은 중앙값 186.2 MiB, 최대끼리 더해 229.6 MiB다. 화면(Web)은 `control` binary가 함께 낸다(P1-006의 Compose: "embedded console") — 그래서 Control Plane·DB·Web은 이 둘에 든다.
+- 덮지 않는 것: **기준 장비가 아니다.** Compose는 첫째 Mac에서 돌았고, Mac mini인 둘째 Mac(지시 19 §5)은 Worker B만 돌렸다. 둘째 Mac의 사양이 M4 16 GB인지는 증거에 없다. docker stats는 container의 사용량이라 Docker Desktop VM과 host 쪽의 부담은 들지 않는다. CLI의 메모리는 PRD가 따로 재라고 적었고 재지 않았다. 측정 중의 값(`control` 중앙값 58.8 MiB, `db` 70.5 MiB)은 idle이 아니다.
+- 판정: 목표값 4 GB에 비해 작은 값이지만 **PRD 26행이 정한 장비에서 잰 것이 아니다**: Exit Criterion 17을 "부분"으로 두는 까닭 가운데 하나다(사람이 정할 것 5-2).
 
 ## 관련 PR 및 Merge Commit
-PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. 아래는 그것을 main의 내용으로 대어 본 ADR-029 결정 7의 점검이다.
+PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. P1-001C 뒤에 main에 들어간 것: PR #46(OPS-008, main `0d20e58`)과 PR #47(P1-001C의 test, main `06ebcd3`). PR #45(P1-003E)는 열려 있다. 아래는 그것을 main의 내용으로 대어 본 ADR-029 결정 7의 점검이다.
 
 ### ADR-029 결정 7의 점검
-확인한 명령과 출력은 [decision7/](../evidence/P1-GATE/decision7/)에 있다. PR의 "Merged" 표시가 아니라 main의 내용(blob, patch-id, 3-way merge, 더한 줄)으로 대었다. 작성 쪽의 실행이다(독립 검증 아님). decision7의 출력은 main `30e43af` 때의 것이고, P1-001C(`b9f7638`)는 위 표의 2026-12-23 확인이다.
+확인한 명령과 출력은 [decision7/](../evidence/P1-GATE/decision7/)에 있다. PR의 "Merged" 표시가 아니라 main의 내용(blob, patch-id, 3-way merge, 더한 줄)으로 대었다. 작성 쪽의 실행이다(독립 검증 아님). decision7의 출력은 main `30e43af` 때의 것이고, P1-001C(`b9f7638`)와 #46·#47은 tree의 비교로 확인했다(위 표).
 
-| | 요구 | 지금 (2026-12-23, main `b9f7638`) | 판정 |
+| | 요구 | 지금 (2026-12-24, main `06ebcd3`) | 판정 |
 |---|---|---|---|
-| (가) | 필수 task마다 `DONE`, `delivery`의 `merged`·`main_verified`가 근거와 함께 `YES` | ACTIVE_TASKS의 P1 필수 task 모두 충족: P1-002C·P1-006·P1-004C·P1-004B(2026-12-23), P1-001C(PR #42, main `b9f7638`, 2026-12-23). ADR-029 전에 끝난 P1 task 아홉에 `merged`·`main_verified`를 채웠다. **그러나 P1-003E(지시 19가 요구한 필수 작업)는 main에 없다** | ACTIVE_TASKS 기준 충족. P1 전체로는 미충족(P1-003E) <!-- P1-003E merge 뒤 갱신 --> |
-| (나) | `scripts/pr-audit.py` exit 0, 또는 `NOT_VERIFIED`마다 따로 확인한 명령과 결과. 닫힌 PR은 기록 | 출력은 exit 1이고 문제는 셋이다([pr_audit_b9f7638.txt](../evidence/P1-GATE/pr_audit_b9f7638.txt)). #42는 `MERGED_INTO_MAIN`. #25는 `context/audits/CLOSED_UNMERGED.json`에 `replaced_by: 30`을 적어 `CLOSED_REPLACED by #30`이다. 남은 `NOT_VERIFIED` 셋은 아래 표대로 따로 확인했다. 도구에는 `NOT_VERIFIED`를 기록으로 닫는 꼴이 없어 exit 1이 남는다 | 충족(따로 확인한 기록으로) |
-| (다) | revert commit과 그 뒤의 commit을 읽어 되돌린 것이 없다는 기록 | 도구가 나열한 revert commit은 없다. 필수 task 열아홉(merge commit 스물)마다 그 뒤 main의 commit을 나열하고, main 끝의 파일이 merge 전으로 돌아간 것이 없음과 더한 줄이 남아 있는 정도를 쟀다(main `30e43af` 때). 많이 바뀐 P1-002의 넷은 P1-003A가 `internal/configspec`으로 옮긴 것이다([later_commits.txt](../evidence/P1-GATE/decision7/later_commits.txt)). `b9f7638`이 그 뒤에 더해졌다: P1-003E merge 뒤 main의 끝에서 다시 잰다 | 충족(`30e43af`까지. 글자 대조의 한계는 decision7 README) <!-- P1-003E merge 뒤 갱신 --> |
-| (라) | gate 수용 기준을 main의 끝 commit에서 실행한 결과와 그 run | P1-003E merge 뒤 main의 끝에서 채운다(orchestrator). `b9f7638`의 중간 실행이 있다: 출력은 나중에 받는다 | 자리만 <!-- P1-003E merge 뒤 갱신 --> |
+| (가) | 필수 task마다 `DONE`, `delivery`의 `merged`·`main_verified`가 근거와 함께 `YES` | main의 ACTIVE_TASKS에 있는 P1 필수 task는 모두 충족(P1-001C까지). **P1-003E는 `IN_REVIEW`, `merged: NO`, `main_verified: NO`다**(PR #45 branch의 기록) | 미충족(P1-003E) <!-- P1-003E merge 뒤 갱신 (phase 2): (가) --> |
+| (나) | `scripts/pr-audit.py` exit 0, 또는 `NOT_VERIFIED`마다 따로 확인한 명령과 결과. 닫힌 PR은 기록 | main `b9f7638` 때의 출력은 exit 1이고 문제는 셋이다([pr_audit_b9f7638.txt](../evidence/P1-GATE/pr_audit_b9f7638.txt)). 남은 `NOT_VERIFIED` 셋(#24·#26·#32)은 아래 표대로 따로 확인했다. #25는 `CLOSED_REPLACED by #30` | 그때까지 충족(따로 확인한 기록으로). PR #45 merge 뒤 다시 낸다 <!-- P1-003E merge 뒤 갱신 (phase 2): (나) --> |
+| (다) | revert commit과 그 뒤의 commit을 읽어 되돌린 것이 없다는 기록 | main `30e43af`까지: 도구가 나열한 revert commit 없음, 필수 task 열아홉의 변경이 남아 있음([later_commits.txt](../evidence/P1-GATE/decision7/later_commits.txt)). 그 뒤의 `b9f7638`·`0d20e58`·`06ebcd3`과 PR #45는 아직 재지 않았다 | `30e43af`까지 충족 <!-- P1-003E merge 뒤 갱신 (phase 2): (다) --> |
+| (라) | gate 수용 기준을 main의 끝 commit에서 실행한 결과와 그 run | PR #45 merge 뒤 main 끝 commit의 CI run(orchestrator) | 자리만 <!-- P1-003E merge 뒤 갱신 (phase 2): (라) --> |
 
 ### (나) NOT_VERIFIED와 닫힌 PR을 따로 확인한 것
 | PR | 도구 | 확인한 것 | 판정 |
@@ -196,43 +212,100 @@ PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. 아래는
 | #25 P1-004B (닫힘) | `CLOSED_UNRESOLVED` → `CLOSED_REPLACED by #30` | P1-004B 부분은 #30(main `5e8a496`), P1-006 부분은 #34. 37 파일: 같은 blob 27, 3-way 1, `9c3226d`(ADR-024 결정 35)만큼 다른 것 2, 뒤 commit 2, 손으로 푼 충돌 5(code·위협 모델의 더한 줄은 모두 있다) | 기록함(이 파일은 감사 도구의 입력이다: 독립 리뷰 대상) |
 
 ## 독립 리뷰 결과
-- **PR #21부터(P1-004A 이후)**: 두 독립 reviewer(Codex CLI, 작성자의 문맥을 받지 않은 새 문맥의 Claude Code)가 diff·명세·ADR만 보고 판정했고, merge한 head 또는 내용이 같은 commit에서 둘 다 high·medium 없음이었다. task마다의 round와 판정은 위 표와 각 PR 본문, ACTIVE_TASKS의 `delivery.review`에 있다. P1-001C는 `5f52ad9`에서 둘 다 PASS(Codex low 2: 재현에서 끊김 줄이 "닫은 뒤"가 아니라 "닫는 동안 또는 직후"다 / 세 번 돌렸다는 출력이 한 번치만 저장됨. Claude 관찰 둘). 그 low는 고치지 않았다(PR #42 본문 "남은 low").
+- **PR #21부터(P1-004A 이후)**: 두 독립 reviewer(Codex CLI, 작성자의 문맥을 받지 않은 새 문맥의 Claude Code)가 diff·명세·ADR만 보고 판정했고, merge한 head 또는 내용이 같은 commit에서 둘 다 high·medium 없음이었다. task마다의 round와 판정은 위 표와 각 PR 본문, ACTIVE_TASKS의 `delivery.review`에 있다.
+- **P1-001C**(#42): `5f52ad9`에서 둘 다 PASS(Codex low 2, Claude 관찰 둘: 고치지 않았다, PR #42 본문 "남은 low").
+- **PR #46**(OPS-008, ADR-035, 문서만): 3차 `a4ad0ae`에서 Codex CLI PASS·새 문맥 Claude PASS(1·2차의 FAIL은 PR 본문의 표). **PR #47**(test만): 2차 `2757089`에서 둘 다 PASS(low 각 1, backlog).
+- **PR #45**(P1-003E, merge 전. `context/evidence/P1-003E/README.md` "독립 리뷰"): 열네 차. 서버 쪽(Codex CLI가 구현)은 새 문맥의 Claude reviewer가 1차 `5b9578e` PASS(low 3), 2차 `139a58d`에서 그 low를 닫았고 그 뒤 서버 code가 바뀌지 않았다. Worker 쪽과 전체(Claude가 구현)는:
+
+| 회차 | commit | Codex CLI | 새 문맥의 Claude reviewer (A) |
+|---|---|---|---|
+| 1 | `5b9578e` | FAIL (high 1, medium 2, low 4) | FAIL (medium 1, low 4) |
+| 2–4 | `139a58d`, `70a9e6c`, `961b3c9` | FAIL | PASS (low) |
+| 5 | `03823cc` | FAIL | FAIL (medium 1) |
+| 6–7 | `31509a8`, `8445030` | FAIL (6차 high 1: 대소문자만 바꾼 이름 변경, 7차 medium N18–N21) | PASS (low) |
+| 8 | `63384a2` | FAIL (medium N24–N28) | FAIL (medium 1 = N24) |
+| 9–12 | `5c1979f`, `7ded257`, `71bcd84`, `a14f7e9` | FAIL (N26·N27과 새 medium들) | PASS (low) |
+| 13 | `1f92b92` | FAIL (N26·N27뿐, 둘 다 소유자의 결정에만 달림. low N46은 backlog) | PASS (low 2, backlog) |
+| 14 | `b6c1234` (문서만: 지시 21·22의 반영) | **PASS** (N26·N27을 바뀐 수용 기준으로 닫음, low N47–N49) | 따로 보지 않음(code가 13차와 같다) |
+| 마지막 | `699eee6` (증거와 task 기록) | 확인 중 | 확인 중 |
+
+  열네 번이 된 원인은 증거 README "왜 열네 번이 되었나"(ADR-035 결정 7)가 적는다: 수정이 만든 새 결함, 한 규칙을 일부 경로에만 적용, 과도하게 복잡한 구현, 계약을 넓힌 문장, reviewer 간 기준 불일치(N26·N27, 소유자 결정으로 풀림), 작성자의 진행 방식의 잘못(지시 20과 ADR-035가 고쳤다). <!-- P1-003E merge 뒤 갱신 (phase 2): 699eee6의 두 확인 -->
 - **gate 준비 PR**: #39·#41·#44는 두 reviewer PASS 뒤 merge했다.
-- **P1-000부터 P1-003C까지(PR #8–#17)**: 같은 세션의 reviewer agent만 읽었다. **독립 리뷰가 아니다.** 사람이 merge하고 ADR을 승인했다. 그 뒤의 task들이 그 code를 고치고 독립 리뷰를 받은 범위(예: P1-002B·P1-002C의 rollback)가 있으나 원래 PR의 독립 리뷰를 대신하지 않는다.
-- **이 보고서**: 아직 독립 리뷰를 받지 않았다(이 branch는 push하지 않았다). gate 보고서도 다른 변경과 같은 두 reviewer를 받는다.
-- **P1-003E**: 리뷰 전이다. <!-- P1-003E merge 뒤 갱신 -->
+- **P1-000부터 P1-003C까지(PR #8–#17)**: 같은 세션의 reviewer agent만 읽었다. **독립 리뷰가 아니다.** 그때의 규칙은 요구하지 않았다(ADR-018은 "진행 중인 task부터"). 소급 리뷰는 BL-023(High, 소유자 승인 대기).
+- **이 보고서**: 아직 독립 리뷰를 받지 않았다. Codex CLI와 새 문맥의 reviewer가 본다.
 
 ## 알려진 제한사항
-증거 README들의 "미검증"을 모았다.
-- **동기화 시간**: main `b9f7638`은 PRD 22행의 30초(지시 19 §2)를 채우지 못한다. P1-003E 전이다.
-- **망**: 실제 NAT·LAN·방화벽, HTTP/2를 막는 실제 중간 장비(P1-001C는 loopback relay로 흉내 냈다). 두 Mac은 SSH 터널이다.
-- **기기와 OS**: Linux 실기기, Windows 실행, 실제 Keychain·Secret Service(두 Mac 실행은 file key store), 실제 홈 directory(Worker 전용 directory만 쓴다: D15).
-- **시간**: 장시간 실행(두 Mac 실행 2의 A는 약 7분 돌았다), 7일을 실제 시계로 넘긴 인증서 갱신(15·30초 수명과 시계 주입으로만), 부하 아래의 장기 안정성.
-- **크기**: 큰 revision과 많은 파일(fixture는 파일 셋 이하, 복구 훈련은 tenant 3·revision 3), 많은 Worker(최대 둘).
-- **목표 측정**: PRD 20행의 제어 API p95 500 ms와 이벤트 반영 p95 2 s, 27행의 합산 idle 메모리. heartbeat RTT의 두 PC 표본은 1–2쌍(WSS는 20쌍)이다. 시계 동기(NTP)는 확인하지 않았다(SSH 왕복으로 차이를 쟀다). CPU는 재지 않았다.
+**소유자가 승인한 예외 둘 (지시 21, 2026-12-23)** — 30초 보장 밖. 풀린 것이 아니다. 지시 21의 글: "이번에 승인된 두 예외 사항을 알려진 한계로 Gate 보고서에 명확히 기록한다."
+1. **크기 상한 가까이에서의 일부 게시**(N26, ADR-034 한계 12): revision이 16 MiB 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안, 일부 게시가 크기 상한에 걸려 거절되면 무관한 파일의 동기화가 그 변경이 멈출 때까지 늦어질 수 있고 그 지연에 상한이 없다(거절된 일부는 1시간 동안 다시 보내지 않는다). 잃는 것과 일찍 올라가는 것은 없다. 후속: **P1-003F, 우선순위 Medium, P2 안에 시작해 P2 종료 전**(지시 22 §1).
+2. **여러 PC의 지속적인 동시 게시**(N27, ADR-034 한계 15): 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하는 동안 한 PC의 게시가 받아들여지는 시간에 상한이 없다. 30.85초는 재현한 예 하나다. 후속: **P1-003G, 우선순위 High, P3의 다중 Worker orchestration 설계 때 시작해 P3 종료 전**, 여러 Agent와 팀이 공유 설정을 본격적으로 쓰기 전(지시 22 §1). backlog BL-073(High). 서버 공개 계약을 바꾸게 되면 그때 설계안과 함께 승인을 요청한다.
+
+**그 밖의 한계** (증거 README들의 "미검증"과 ADR-034 한계):
+- **동기화**: 2초 넘게 쉬며 쓰는 저장은 쓰다 만 내용이 중간 revision으로 게시된다(ADR-034 한계 2, 측정 10/10). offline 뒤 재접속은 P1-001B의 backoff를 따라 한 번 36–42 s 걸렸다(정상 온라인 밖, 한계 4). 게시를 보내는 1–2초 사이에 앞의 내용으로 되돌린 저장은 덮어써진다(한계 14, BL-070 Medium). 두 PC의 도구가 같은 파일을 번갈아 고쳐 쓰면 끝없이 게시된다(한계 9, BL-071 High). 알림은 한 Control Plane process 안에서만 전해진다(한계 3). 기다리는 호출의 서버 비용은 재지 않았다(한계 10, BL-052). Worker가 revision을 놓는 순간 같은 파일에 쓴 저장을 그 PC에서 잃을 수 있다(ADR-016 한계 19, BL-069 High: P2-001의 선행 조건으로 적혀 있다). 옛 Worker가 남긴 journal의 보고(N46, P1-003H Low).
+- **망**: 실제 NAT·LAN·방화벽의 직접 연결, HTTP/2를 막는 실제 중간 장비(P1-001C는 loopback relay로 흉내 냈다). 앞선 두 Mac 실행은 SSH 터널이다(BL-048 High).
+- **기기와 OS**: 측정은 macOS 두 대뿐이다. Linux 실기기(BL-047), Windows 실행(BL-035), 실제 Keychain·Secret Service, 실제 홈 directory(Worker 전용 directory만 쓴다: D15).
+- **시간**: 장시간 실행, 7일을 실제 시계로 넘긴 인증서 갱신(15·30초 수명과 시계 주입으로만), 부하 아래의 장기 안정성.
+- **크기**: 큰 revision과 많은 파일(최종 측정의 큰 directory는 1,281 파일), 세 대 이상의 PC.
+- **목표 측정**: PRD 20행의 제어 API p95 500 ms와 이벤트 반영 p95 2 s는 재지 않았다. PRD 26행의 합산 idle은 기준 장비에서 재지 않았다(위 "PRD 26행의 메모리").
 - **복구**: RPO는 목표와 견줄 수 없는 훈련 간격이다. tenant별 내보내기·복원, 오프사이트 사본, 장비 확보를 포함한 RTO는 없다(AT-025·AT-026).
 - **화면**: 두 Mac 실행은 브라우저를 쓰지 않았다(curl). 브라우저 test는 Chromium 하나다(AT-023).
-- **두 Mac 실행 2에서 하지 않은 것**: `config resolve --theirs`, 충돌 없는 쪽의 diff, link를 거친 작업 directory의 상대 경로, Control Plane의 상대 `--config-dir`, REST 409, `config.rejected` 감사, `/settings/sync` 화면.
-- **재현성**: smoke 실행 1의 test는 어느 commit에도 없다. 수정 뒤 제품 주기의 긴 smoke는 두 번째 Mac에서 한 번(실행 6)이다.
-- **검증의 독립성**: 실행과 측정은 모두 작성 쪽이 했다. P1-000–P1-003C는 독립 리뷰가 없었다. 수용시험은 모두 `verified_by: self`다.
+- **재현성**: smoke 실행 1의 test는 어느 commit에도 없다.
+- **검증의 독립성**: 실행과 측정은 모두 작성 쪽(측정 agent 포함)이 했다. P1-000–P1-003C는 독립 리뷰가 없었다(BL-023). 수용시험은 모두 `verified_by: self`다.
 
 ## 잔여 위험 및 후속 Backlog
-- **P2 전에 닫아야 할 것(제안)**: P1-003E(필수, 지시 19), 그 뒤의 다시 보기와 (라). 그 밖의 "P2 전" 항목은 아래 "사람이 정할 것" 4의 표에 있다(증거 파일의 home 경로, OPS-007 self-hosted runner 등록, ADR-020 C1·C2·C5, ADR 상태 줄).
-- **위험**: P1-003E가 변경 감지와 새 RPC를 더한다: 지시 19 §4가 지키라고 한 것(변경 유실 방지, 부분 저장 게시 방지, 충돌 감지, 비밀 제외, 원자 적용, rollback, offline·재접속, replay·fencing, mTLS)이 회귀할 수 있다. 그래서 Exit Criteria 표의 "다시"가 열이다.
-- **Backlog**: 아래 "사람이 정할 것" 4의 표에서 "backlog"로 분류한 것. 지시 19 §7: "승인 전 추가 개선 제안은 P1 필수 수용 기준에 해당하지 않는 한 별도 Backlog로 유지한다."
+**backlog의 수 (소유자 지시 23 §11).** 출처는 첫 소급 감사 `context/audits/2026-12-23_BACKLOG_AUDIT.md`와 registry `context/BACKLOG.yaml`(OPS-009, ADR-036)이다. **그 감사는 merge되지 않았고 push되지 않았고 독립 리뷰를 받지 않은 local branch `agent/OPS-009-1`(`a355138`)에 있다**: 아래 수는 작성 쪽의 집계이고 바뀔 수 있다. 감사의 기준은 main `06ebcd3`이다(PR #45 전).
+
+| §11의 항목 | 수 | 근거 |
+|---|---|---|
+| 기존 backlog 전체 수 | 176 | registry의 항목(후보 388개를 합친 것) |
+| 신규 등록 수 | 176 | 첫 감사라 모두 이번에 등록되었다 |
+| 실제 개발 편입 수 | 31 | 개발 task를 가리키는 열린 항목(task 19개) |
+| 완료 수 | 10 | VERIFIED_DONE (그 밖에 SUPERSEDED 6, DUPLICATE 4, REJECTED 2, ACCEPTED_LIMITATION 32) |
+| 미완료 수 | 122 | READY 29, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49, BLOCKED 8, NEEDS_APPROVAL 31 |
+| 승인 대기 수 | 31 / 70 | 상태가 NEEDS_APPROVAL인 것 31. `approval_status`가 pending인 열린 항목 70(시작 전 결정 36, merge 때 승인 34: 감사의 통계) |
+| 우선순위별 잔여 수 | Critical 0, High 23, Medium 61, Low 33, Enhancement 5 | |
+| 목표 Phase 초과 항목 | **없다** | 목표 Phase가 P0인 열린 항목이 없다. 목표가 P1인 열린 항목 21개는 P1 안이다: 그 가운데 19개의 목표가 "P1 gate 보고 전", 2개가 "PR #45의 merge 때"·"PR #37의 merge 때"다. **지금이 그 기한이다**(아래) |
+| 반복 이월 항목 | 집계 없음 | 첫 감사라 이월 횟수의 기록이 없다 |
+| 다음 Phase 개발 예정 항목 | 61 | 목표 Phase P2. P3 19, P4 이후 13, "관련 모듈 변경 시" 8 |
+
+**열린 High 23개** (id): BL-012, BL-019, BL-020, BL-023, BL-036, BL-044, BL-048, BL-061, BL-069, BL-071, BL-073, BL-076, BL-103, BL-118, BL-137, BL-150, BL-151, BL-161, BL-164, BL-165, BL-166, BL-167, BL-168. 감사가 "지금 소유자의 결정이 걸린 것"으로 든 것: BL-150(self-hosted runner 등록 둘), BL-161(main의 보호 규칙), BL-165(둘째 Mac의 `-p` 실행), BL-023(PR #1–#17의 소급 리뷰), BL-151(OPS-007의 나머지, PR #37). Critical은 0이다. 감사는 Critical의 범주(data 유실)에 드는 것으로 BL-069(High)와 BL-070(Medium)을 따로 적었다.
+
+**목표가 "P1 gate 보고 전"인 열린 항목 19개**: BL-010, 027, 029, 037, 058, 065, 088, 091, 101, 102, 123, 124, 150, 151, 153, 156, 157, 165, 174. 그 가운데 High는 BL-150, BL-151, BL-165다(셋 다 소유자의 결정이나 승인 대기). 이 셋은 열아홉 Exit Criteria나 네 조건의 글에 직접 들지 않는다(보안 경계·CI 구성·실행 방식의 결정이다). 그러나 감사가 그 기한을 이 보고서 앞으로 두었으므로 열린 채 gate에 온다는 것을 여기 적는다: 지시 23 §11 "기존 필수 Gate를 충족하지 못한 항목을 단순 Backlog 이관으로 우회하지 않는다." 이 보고서의 PR이 할 수 있는 것은 BL-037·BL-101·BL-156의 일부(기록)다.
+
+**잔여 위험**:
+- PR #45가 merge되지 않은 동안 위 "충족(branch)"는 P1의 사실이 아니다.
+- P1-003E가 바꾼 길 위에서 지시 19 §4가 지키라고 한 것(변경 유실 방지, 부분 저장 게시 방지, 충돌 감지, 비밀 제외, 원자 적용, rollback, offline·재접속, replay·fencing, mTLS)은 test와 측정으로 보았지만, 측정은 macOS 두 대, 작성 쪽의 실행이다.
+- 소유자가 뺀 두 경우는 상한 없는 지연이다(P1-003F·P1-003G).
 
 ## P2 진입 가능 여부
-**판정 (제안): 지금은 아니다.** P1에서 P2로 가는 것은 사람의 승인이다. 소유자 지시 19 §8이 조건부 승인을 적었고, 그 조건은 지금 모두 채워지지 않았다(P1-003E가 열려 있다). 아래는 그 조건과, 정책 문서가 Phase 전환의 승인에 대해 말하는 것이다. **조건부 승인이 이 저장소의 정책에서 인정되는지는 이 보고서가 정하지 않는다.**
+**판정 (제안): 아직 아니다.** P1에서 P2로 가는 것은 사람의 승인이다. 소유자 지시 19 §8이 조건부 승인을 적었다. 그 네 조건 가운데 지금 증거로 보인 것이 없다(아래). **조건부 승인이 이 저장소의 정책에서 인정되는지는 이 보고서가 정하지 않는다.**
 
 ### 조건부 승인의 네 조건 (소유자 지시 19 §8)
 원문: "P1의 모든 필수 Exit Criteria가 충족되고 / 필수 독립 리뷰 및 테스트가 통과하며 / 최신 main의 정상 동작이 확인되고 / 동기화 30초 요구사항이 검증된 경우에 한하여 / P1 완료 및 P2 진입을 승인한다."
 
-| 조건 | 무엇이 보일 것인가 (증거) | 지금 |
-|---|---|---|
-| 모든 필수 Exit Criteria 충족 | 위 Exit Criteria 표의 열아홉 행이 모두 "충족"이고, "다시" 행은 P1-003E merge 뒤 main 끝에서 다시 실행한 결과가 붙은 것 | 아니다: #7 미충족, #17 부분, "다시" 열 행이 남았다 |
-| 필수 독립 리뷰 및 테스트 통과 | P1-003E PR의 두 독립 리뷰(high·medium 없음)와 test, 이 gate 보고서의 리뷰, 필수 task의 `delivery.review`·`tested` | 아니다: P1-003E 리뷰 전, 이 보고서 리뷰 전 |
-| 최신 main의 정상 동작 확인 | (라): P1-003E merge 뒤 main 끝 commit에서 gate 수용 기준을 돌린 결과와 그 commit의 CI run 성공 | 아니다: (라)는 자리만(`b9f7638`의 CI는 성공) |
-| 동기화 30초 요구사항 검증 | 지시 19 §5의 두 Mac 반복 측정: 저장 → 다른 PC 적용, 횟수·최소·평균·P95·최대·30 s 초과 횟수·성공률·정합성·CPU·Memory, 양방향, gRPC·WSS, 시계 오차 | 아니다: `b9f7638`에서 일곱 표본 모두 30 s 초과 |
+| 조건 | 무엇이 보일 것인가 | 지금 (2026-12-24) | 판정 |
+|---|---|---|---|
+| 모든 필수 Exit Criteria 충족 | 열아홉 행이 모두 충족이고, 충족(branch)이 main에서 확인된 것 | 17은 **부분**(PRD 20행 p95 둘 미측정, PRD 26행을 기준 장비에서 재지 않음). 아홉 행은 merge 전의 branch 증거. 18·19는 확인 대기 | **보이지 않았다** |
+| 필수 독립 리뷰 및 테스트 통과 | PR #45 마지막 commit의 두 확인과 CI, 이 gate 보고서의 두 리뷰 | PR #45: 14차 Codex PASS(`b6c1234`), 13차 Claude PASS(`1f92b92`, code가 같다), `699eee6`의 확인과 CI는 진행 중. 이 보고서: 리뷰 전 | **보이지 않았다** <!-- P1-003E merge 뒤 갱신 (phase 2) --> |
+| 최신 main의 정상 동작 확인 | (라): PR #45 merge 뒤 main 끝 commit의 CI run 성공 | 지금의 main `06ebcd3`은 run 51254959052 성공. P1-003E가 든 main의 run은 아직 없다 | **보이지 않았다** <!-- P1-003E merge 뒤 갱신 (phase 2) --> |
+| 동기화 30초 요구사항 검증 | 지시 19 §5의 두 Mac 반복 측정을 main의 code로 | PR #45의 code(`b6c1234`)로는 보였다(위 7). main에는 그 code가 없다 | **branch에서만 보였다** <!-- P1-003E merge 뒤 갱신 (phase 2) --> |
+
+**빠진 것 (P2에 들어가려면)**:
+1. PR #45의 merge, 그 merge commit, merge 뒤 main 끝 commit의 CI run 성공((라)), ADR-029 결정 7 (가)–(다)를 그 main에서 다시 한 기록. <!-- P1-003E merge 뒤 갱신 (phase 2) -->
+2. PR #45 마지막 commit `699eee6`에 대한 두 reviewer의 확인과 그 commit의 CI.
+3. 이 gate 보고서의 두 독립 리뷰(high·medium 없음).
+4. Exit Criterion 17: PRD 20행의 p95 둘의 측정과 PRD 26행을 기준 장비(Mac mini M4 16 GB)에서 잰 합산 idle. **또는** 소유자가 그것이 P1의 필수가 아니라고 정하는 것(사람이 정할 것 5-2). 작성 쪽은 어느 쪽인지 정하지 않는다.
+5. 조건부 승인이 정책상 인정되는지에 대한 소유자의 판단(사람이 정할 것 7). 아래의 글은 소유자가 그 승인을 유지한다고 거듭 적은 것이지만, 이 보고서가 그것을 정책의 해석으로 바꾸지 않는다.
+
+### 조건부 승인에 대해 소유자가 그 뒤에 적은 것 (원문 그대로)
+- **지시 21**(2026-12-23, `context/audits/2026-12-23_OWNER_INSTRUCTION_21.md`, PR #45 branch) "■ P1 완료 및 P2 진입": "#45 Merge 이후 최신 main 통합 검증을 수행하고 / P1 Gate 보고서를 완성한다. // 이번에 승인된 두 예외 사항을 알려진 한계로 / Gate 보고서에 명확히 기록한다. // 기존에 전달한 P1 완료 및 P2 조건부 진입 승인, / Development First, 병렬 개발, 자동 Merge, / ADR-035 리뷰 효율화 정책은 계속 유효하다. // 기존 Gate 정책상 필요한 승인 조건이 충족되면 / 별도의 반복 지시를 기다리지 말고 / P2 Multi-AI Runtime 개발을 시작한다. // 상태 보고만 하고 종료하지 말고 실제 개발을 계속하라."
+- **지시 24 §7**(2026-12-24 00:20 KST, [원문](../audits/2026-12-24_OWNER_INSTRUCTION_24.md)): "복구가 완료되면 다음 우선순위로 진행한다. // 1. PR #45 독립 리뷰 결과 확정 / 2. 실제 Mac 두 대 성능 측정 및 증거 등록 / 3. 기존 승인 및 품질 조건 충족 시 #45 실제 Merge / 4. main 통합 검증 / 5. P1 Gate 보고서 완료 / 6. 기존 조건부 승인에 따른 P2 진입 / 7. P2-001 실제 개발 시작"
+- **지시 25 §5**(2026-12-24 00:23 KST, [원문](../audits/2026-12-24_OWNER_INSTRUCTION_25.md)): "이미 완료된 두 Mac 측정 466건의 결과를 보존하고 / 불필요하게 전체 측정을 반복하지 않는다. // 필수 검증과 독립 리뷰를 완료한 후 / PR #45 실제 Merge 및 P1 Gate 절차를 진행한다. // 기존 승인 조건에 따라 P2 개발로 이어간다."
+
+(`//`는 원문의 빈 줄, `/`는 줄바꿈이다.)
+
+**소유자의 글이 말하는 것**: 지시 19 §8의 조건부 승인은 유효하고(지시 21 "계속 유효하다"), 그 조건이 채워지면 반복 지시를 기다리지 않고 P2를 시작하라는 것이다. 순서는 #45 merge → main 통합 검증 → gate 보고서 완료 → P2 진입이다(지시 24 §7). 지시 21의 조건은 "기존 Gate 정책상 필요한 승인 조건이 충족되면"이다.
+
+**작성 쪽(agent)의 읽기 — 소유자의 글이 아니다**: 세 글은 소유자가 조건부 승인을 유지한다는 뜻을 분명히 한다. 그러나 셋 모두 "기존 Gate 정책상 필요한 승인 조건", "기존 조건부 승인에 따른", "기존 승인 조건에 따라"로 판단을 기존 정책에 맡긴다. 기존 정책 문서(아래 표)는 "gate 검증 결과와 미해결 사항을 보고하고 사람의 승인을 받는다"(ADR-018 22행), "phase gate를 사람에게 보고하고 다음 단계는 승인 후 수행한다"(MASTER_PROMPT 7행)고 적고, 보고서보다 먼저 준 조건부 승인을 인정하거나 금지하는 문장이 없다. 그래서 이 글들이 (가) 정책이 요구하는 사람의 승인 그 자체인지, (나) 최종 보고서 뒤에 한 번 더 확인을 받아야 하는지는 글로 정해지지 않는다. 또 조건이 채워졌는지를 누가 판정하는지 적혀 있지 않고, 작성 쪽이 스스로 판정하면 AGENTS.md 20행의 "자기 변경의 승인" 금지에 닿는지도 문서가 말하지 않는다. 지시 19 §8이 스스로 둔 갈림("사전 조건부 승인이 인정되는 경우 … 다시 요청하지 않고 P2로 진행" / "별도의 사람 승인이 반드시 필요한 경우에는 보고서와 승인 대상만 한 번에 정리하여 요청")의 어느 쪽인지는 **소유자가 정한다**. 위의 네 조건은 지금 어느 읽기에서도 채워지지 않았다.
 
 ### 정책 문서가 Phase 전환의 승인에 대해 말하는 것 (찾은 문장 그대로)
 | 파일:행 | 문장 |
@@ -268,13 +341,25 @@ PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. 아래는
 - [Development Transition Gate](../../docs/DEVELOPMENT_TRANSITION.md)의 조건 열 개(TG-01–TG-10)는 P3가 끝날 때 검증하는 것이다(그 문서 3행: "조건 열 개 모두 NOT_RUN. P3가 끝날 때 검증한다"). P1 gate는 그것을 판정하지 않는다.
 
 ## 사람이 정할 것
+각 항목에 그것이 Exit Criteria 열아홉이나 네 조건에 닿는지와 그 까닭을 적었다. 닿는 것은 위 표에 미충족·확인 대기로 보였다. 닿지 않는 것은 열린 결정으로 남고 backlog에 있다(감사의 BL id. 감사는 merge 전이다). 감사는 이 초안의 결정 여덟을 BL-102(Medium, 승인 대기)로 묶었다.
 
-### 1. PRD 22행의 30초 (정해졌다: 소유자 지시 19 §2)
-[PRD](../../docs/PRD.md) 22행: "설정 변경 이벤트 30초 이내 온라인 Worker 수렴(충돌 제외). 동일 논리 revision 100%."
+| # | 결정 | 닿는가 | 까닭 | backlog |
+|---|---|---|---|---|
+| 1 | PRD 22행의 30초가 무엇을 재는가 | 닫힘 | 지시 19 §2가 정했고 지시 21이 범위를 정했다. 판정은 Exit Criterion 7 | — |
+| 2 | Linux·Windows Worker의 실제 기기 smoke 없음을 받아들이는가 (D2) | 닿지 않는다 | Criterion 16은 "실제 두 PC"이고 macOS 두 대로 보였다. Linux·Windows는 AT-028(macOS/Linux)의 남은 것이고 열아홉에 이름으로 없다 | BL-047(Medium), BL-035(Enhancement) |
+| 3 | P1-001C를 gate 전에 넣는가 | 닫힘 | PR #42가 승인과 함께 merge되었다 | — |
+| 4 | 후속 제안의 분류 | 닿지 않는다 | 아래 표의 항목은 열아홉의 글 밖이다(P1-003F·P1-003G는 지시 21이 Criterion 7의 범위 밖으로 둔 것) | 표의 항목마다 |
+| 5-1 | P1-004B(#30)의 승인 해석 | 간접으로 닿는다 | Criterion 13(감사 로그)의 task이고 ADR-029 결정 7 (가)의 `approval`이다. 기록은 소유자의 글("30을 승인 했더니")을 승인으로 읽은 YES이고 그 읽기는 확인 전이다: Criterion 13 행에 그렇게 적었다. 소유자가 읽기를 부정하면 (가)가 P1-004B에서 깨진다 | BL-102 |
+| 5-2 | PRD의 목표값(20행 p95 둘, 26행 합산 idle 메모리)이 gate의 "측정"에 드는가 | **닿는다** | Criterion 17(성능 및 메모리 측정)이다. 20행은 재지 않았고 26행은 기준 장비에서 재지 않았다: **17을 "부분"으로, 조건 1을 "보이지 않았다"로 적었다** | BL-102 |
+| 5-3 | 둘째 Mac의 Control Plane RSS 157.0·88.6 MiB(smoke 실행 5·6)를 조사하는가 | 닿지 않는다 | Criterion 17의 측정은 있다. 이 값의 원인 조사는 목표(4 GB)에 견준 판정을 바꾸지 않는다 | BL-102 |
+| 5-4 | SSH 터널로 AT-004의 "NAT 뒤 연결"을 갈음하는가 | 닿지 않는다(열아홉의 글에) | Criterion 16은 두 PC의 연동이고 보였다. NAT는 AT-004(POL-004)의 수용이고 열아홉에 이름으로 없다. AT-004는 PARTIAL로 둔다 | BL-048(High), BL-102 |
+| 5-5 | 승인 기록 없이 "제안"으로 남은 ADR 상태 줄(ADR-009·021·023·024, ADR-018 결정 4–6) | 닿지 않는다 | 문서의 상태이고 task의 merge와 delivery는 따로 기록되었다 | BL-088(Low) |
+| 5-6 | OPS-004·OPS-006을 DONE으로 읽은 것 | 닿지 않는다 | 운영 task이고 P1의 Exit Criteria에 들지 않는다 | BL-102 |
+| 7 | 지시 19 §8의 조건부 승인이 정책에서 인정되는가 | **P2 진입 자체에 닿는다** | 네 조건 밖의 문제다: 조건이 채워진 뒤 P2로 가는 길이 무엇인지다. 위 "조건부 승인에 대해 소유자가 그 뒤에 적은 것" | BL-102 |
 
-- **정해진 것(2026-12-23)**: 시작은 원본 PC의 저장, 끝은 다른 온라인 PC의 적용이다. 게시를 시작으로 바꾸지 않는다. 30초를 완화하지 않는다. 이 초안이 2026-12-22에 낸 권고 A(게시 기준으로 명세를 분명히 한다)는 **지웠다**: 지시 19 §2가 그것을 금지했다.
-- **지금의 사실**: main `b9f7638`은 채우지 못한다(위 "동기화 성능 개선 전후 비교"). P1-003E가 고친다.
-- **남은 결정**: 없다(이 항목은 P1-003E merge 뒤의 측정으로 닫힌다). PRD 22행의 글을 지시 19 §2의 정의로 고칠지는 P1-003E가 다룬다(ADR-034 "요구사항"). <!-- P1-003E merge 뒤 갱신 -->
+### 1. PRD 22행의 30초 (정해졌다: 소유자 지시 19 §2, 범위는 지시 21)
+- 정해진 것: 시작은 원본 PC의 저장, 끝은 다른 온라인 PC의 적용. 게시를 시작으로 바꾸지 않는다. 30초를 완화하지 않는다. 이 초안이 2026-12-22에 낸 권고 A(게시 기준)는 지웠다. 지시 21이 두 경우를 범위 밖으로 뺐다(위 "알려진 제한사항"). PR #45가 PRD 22행의 글을 그 정의와 범위로 고쳤다(merge 전).
+- 지금의 사실: PR #45 branch의 code로는 그 범위에서 채운다. main에서는 merge 뒤에 확인한다. <!-- P1-003E merge 뒤 갱신 (phase 2) -->
 
 ### 2. Linux·Windows Worker의 실제 기기 smoke가 없는 것을 받아들이는가 (D2)
 - D2(2026-12-19)의 답은 "두 번째 PC는 macOS. Linux Worker의 실제 기기 smoke는 없다"였다.
@@ -288,7 +373,8 @@ PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. 아래는
 ### 4. 후속 제안의 분류 (P2 전에 / backlog)
 | 항목 | 근거 | 제안 |
 |---|---|---|
-| P1-003E(저장 → 다른 PC 30초) | 소유자 지시 19 §2·§3·§6, ADR-034 | **P2 전(필수)**. 진행 중 |
+| P1-003E(저장 → 다른 PC 30초) | 소유자 지시 19 §2·§3·§6, ADR-034 | **P2 전(필수)**. PR #45 열림(merge 전) |
+| P1-003F(크기 상한 가까이의 일부 게시), P1-003G(여러 PC의 잇단 게시), P1-003H(옛 journal의 보고) | 소유자 지시 21·22 | P1-003F: P2 안(Medium). P1-003G: P3 안(High, BL-073). P1-003H: P3 종료 전 재평가(Low) |
 | P1-004B의 `status` | ADR-029 결정 7(가). 2026-12-23에 #30의 승인 글을 옮겨 적고 `DONE`으로 고쳤다 | 했다. 해석의 확인은 사람이 정할 것 5-1 |
 | main의 증거 파일에 남은 home 절대 경로: `context/evidence/` 아래 22개 파일(P1-001D 7, P1-004C 7, P1-002C 3, P1-004E 2, P1-002·P1-002B·P1-004A 1씩) | 공개 저장소. P1-001C는 자기 증거를 가렸다 | **P2 전**: 문서만 고친다. 이력에는 남는다(force push 금지) |
 | OPS-007의 self-hosted runner 등록 둘(지울지, 위험을 받아들일지) | PR #37 설명 "주인의 결정이 필요한 것". 리뷰의 H1이 이 결정 없이 닫히지 않는다 | **P2 전**(보안 경계, 사람 결정) |
@@ -308,36 +394,43 @@ PR과 main commit은 위 "전체 P1 Task 완료 현황" 표에 있다. 아래는
 
 ### 5. 그 밖에 사람의 결정이 필요한 것
 1. **P1-004B(#30)의 명시 승인: 기록함. 해석이 맞는지 소유자가 gate에서 확인한다.** 소유자의 글(2026-12-22T01:56:19Z, 세션): "아니 승인대기라고 해서 30을 승인 했더니 32가 컨플릭이 발생했어~! 뭐가 문제지?" #30은 그 1분 앞(01:55:02Z)에 소유자가 GitHub에서 직접 merge했다(agent가 merge하지 않았다). 이 글을 PR #30 본문의 "승인이 필요한 결정"에 대한 명시 승인으로 읽어 [2026-12-23_OWNER_APPROVALS_30_38.md](../audits/2026-12-23_OWNER_APPROVALS_30_38.md)에 옮겨 적고 P1-004B를 `DONE`으로 고쳤다. 해석이 틀리면 소유자가 바로잡는다. 그 전의 기록(2026-12-23 오전): 저장소 기록에서 찾지 못했다(2026-12-23에 찾은 곳: `context/audits/`의 소유자 지시 파일, PR #30의 본문, PR #30의 comment 0개). `2026-12-22_OWNER_INSTRUCTION_9.md`는 #30을 5절 "#30 Merge 및 main 반영 확인"으로만 든다. (이 문장들은 그 파일을 쓰기 전의 것이다.)
-2. **PRD 27행의 메모리 목표**(Mac mini M4 16 GB에서 Control Plane/DB/Web 합산 idle 4 GB 이하). 이 측정은 없다(위 표: process 하나의 한 시점 RSS, DB 없음). Exit Criterion 17("성능 및 메모리")이 이것까지 뜻하는지 정해 주어야 한다. 권고: 지시 19 §5의 CPU·Memory 측정 때 Compose stack의 합산 idle도 잰다(같은 실행이라 비용이 작다).
+2. **PRD의 목표값이 gate의 "측정"에 드는가.** PRD 20행(제어 API p95 500 ms, 이벤트 반영 p95 2 s)은 재지 않았다. PRD 26행(Mac mini M4 16 GB에서 Control Plane/DB/Web 합산 idle 4 GB 이하)은 P1-003E 최종 실행이 Compose container 둘을 첫째 Mac에서 쟀다(중앙값 합 186.2 MiB: 위 "PRD 26행의 메모리"). 기준 장비에서 재지 않았다. Exit Criterion 17이 이것을 뜻하면 17은 "부분"이고 조건 1이 채워지지 않는다(지금 그렇게 적었다). 소유자가 정한다: (가) 둘을 재고 gate를 다시 본다, (나) P1의 필수가 아니라고 정한다.
 3. **두 번째 Mac에서의 Control Plane RSS 157.0·88.6 MiB**(실행 5·6). 첫 Mac의 3–6배다. 결함인지 보지 않았다. 조사할지 정해 주어야 한다. 권고: backlog(목표 4 GB에 비해 작다).
-4. **"실제 두 PC"의 연결 방식.** 모든 두 Mac 실행이 SSH 역방향 터널로 두 번째 Mac의 loopback에 gateway를 붙였다. Worker의 outbound mTLS가 실제 LAN·NAT를 지나는 것은 보지 않았다. 이것으로 AT-004의 "NAT 뒤 연결"을 갈음할지 정해 주어야 한다. 권고: 갈음하지 않는다(AT-004는 PARTIAL 유지).
+4. **"실제 두 PC"의 연결 방식.** 실행 1·2와 WSS 실행은 SSH 역방향 터널로(P1-003E 최종 실행의 연결 경로는 증거에 적혀 있지 않다) 두 번째 Mac의 loopback에 gateway를 붙였다. Worker의 outbound mTLS가 실제 LAN·NAT를 지나는 것은 보지 않았다. 이것으로 AT-004의 "NAT 뒤 연결"을 갈음할지 정해 주어야 한다. 권고: 갈음하지 않는다(AT-004는 PARTIAL 유지).
 5. **ADR의 상태 줄.** 2026-12-23에 소유자의 승인 글이 저장소에 있는 것만 고쳤다(아래 "기록끼리 어긋나는 것"). **남긴 것**: ADR-009(근거는 PROJECT_STATUS 2026-12-19 "P1-000 DONE, ADR-009 승인": agent가 쓴 줄이고 소유자의 글이 아니다), ADR-021(근거는 P1-004D `delivery.approval`의 GitHub merged_by: agent도 같은 계정을 쓰고 소유자의 글은 찾지 못했다), ADR-024(근거는 #30의 "30을 승인 했더니": 승인으로 읽은 것이 작성 쪽의 해석이고 위 5-1이 확인을 기다린다), ADR-023("제안, 독립 검토 대기". P1-004E의 승인은 agent의 해석이다), ADR-018 결정 4–6("제안 (승인 필요)"). ADR-032는 main에 없다(PR #37). 선택지: (가) 소유자가 각각을 확인하고 상태 줄을 고친다, (나) 그대로 두고 승인의 근거를 각 task의 `delivery.approval`로만 둔다. 권고: (가).
 6. **OPS-004·OPS-006을 DONE으로 적은 것.** OPS-004의 독립 리뷰는 #27에서 열한 round 모두 통과하지 못했고, 11차의 medium을 OPS-006(#31)이 고쳐 두 reviewer가 `bf0eb0d`에서 PASS했다. #31의 본문이 "OPS-004는 이 PR이 main에 들어가야 DONE이 된다"고 적었고 그 조건대로 `DONE`으로 적었다. 이 읽기가 맞는지 확인해 주어야 한다.
 7. **조건부 승인(지시 19 §8)이 정책에서 인정되는가.** 위 "P2 진입 가능 여부"의 인용대로 문서는 이것을 정하지 않는다. 소유자가 정한다.
 
 ## gate 전에 남은 일 (작성 쪽이 할 수 있는 것)
-1. P1-003E: merge 뒤 이 보고서에서 "P1-003E merge 뒤 갱신" HTML 주석이 달린 자리를 고친다: 전후 비교의 "후", Exit Criteria의 "다시" 열 행, (가)·(다)·(라), 판정 요약. <!-- P1-003E merge 뒤 갱신 -->
-2. ADR-029 결정 7 (라): P1-003E merge 뒤 main 끝 commit에서 실행과 CI. `b9f7638`의 중간 실행 출력을 받으면 출처와 함께 적는다. <!-- P1-003E merge 뒤 갱신 -->
-3. 사람이 정할 것 2·4·5의 답을 받아 이 보고서와 `docs/TRACEABILITY.csv`·`evals/CASES.json`(사람이 고른 것만)을 고친다.
+1. **phase 2** — PR #45의 merge 뒤: `origin/main`을 이 branch에 한 번 합치고, "P1-003E merge 뒤 갱신 (phase 2)" 주석의 자리를 채운다: merge commit, main CI run, (가)·(나)·(다)·(라), `699eee6`의 두 확인과 CI, 판정 요약과 Exit Criteria의 "충족(branch)"를 main의 사실로. `scripts/pr-audit.py`를 다시 돌려 출력을 남긴다. ACTIVE_TASKS의 OPS-008 `delivery`를 merge된 사실로 고친다(그 항목은 main에만 있어 합친 뒤에 고친다). <!-- P1-003E merge 뒤 갱신 (phase 2) -->
+2. 옛 서버의 시나리오 12 결과를 받으면 출처와 함께 적는다.
+3. 사람이 정할 것 5-2·7의 답을 받아 이 보고서와 `docs/TRACEABILITY.csv`·`evals/CASES.json`(사람이 고른 것만)을 고친다.
 4. 이 보고서의 두 독립 리뷰.
 
 ## 기록끼리 어긋나는 것
-2026-12-23에 고친 것:
-- ACTIVE_TASKS의 P1-002C·P1-006·P1-004C·OPS-006·OPS-004·P1-004B·P1-001C의 `status`와 `delivery`, ADR-029 전 P1 task 아홉의 `merged`·`main_verified`, `CLOSED_UNMERGED.json`의 #25. HANDOFF와 PROJECT_STATUS의 옛 줄은 지우지 않고 그 절 맨 위(PROJECT_STATUS는 끝)에 지금의 사실을 더했다.
-- ADR 상태 줄(승인 글이 저장소에 있는 것만): ADR-025·ADR-026·ADR-030(소유자 지시 9의 3·4·2절), ADR-031("38 승인. merge 진행해줘.", PR #38 comment), ADR-033("42 승인. merge 진행해줘.", PR #42 comment, 지시 19 §1). 옛 상태는 각 줄에 남겼다.
-- P1-003C의 `acceptance_result`: "ADR-017은 제안 상태"는 merge 전의 문장이라고 덧붙이고 그 뒤의 승인 기록을 가리켰다.
+2026-12-23–24에 고친 것:
+- ACTIVE_TASKS의 P1-002C·P1-006·P1-004C·OPS-006·OPS-004·P1-004B·P1-001C의 `status`와 `delivery`, ADR-029 전 P1 task 아홉의 `merged`·`main_verified`, `CLOSED_UNMERGED.json`의 #25. HANDOFF와 PROJECT_STATUS의 옛 줄은 지우지 않고 지금의 사실을 더했다.
+- ADR 상태 줄(승인 글이 저장소에 있는 것만): ADR-025·ADR-026·ADR-030(소유자 지시 9의 3·4·2절), ADR-031, ADR-033. 옛 상태는 각 줄에 남겼다.
+- P1-003C의 `acceptance_result`: "ADR-017은 제안 상태"는 merge 전의 문장이라고 덧붙였다.
+- 이 보고서가 PRD의 메모리 목표를 "27행"이라 적었다: main과 PR #45 branch의 `docs/PRD.md`에서 그 줄은 **26행**이다. 고쳤다.
 
-고치지 않은 것:
-- `context/ACTIVE_TASKS.yaml`: OPS-007 항목이 없다. P1-003E 항목이 없다(그 branch가 더한다). P1-001B의 `pull_request`는 #12만 적는다(#13도 이 task의 것이다: `delivery.merged`에 적었다).
-- `docs/TRACEABILITY.csv`: P1 행은 main과 맞다(상태 열 하나뿐이고 evidence·PR 열이 없다. POL-004 행의 수용 문장은 #42가 이미 고쳤다). 상태는 `evals/CASES.json`과 같아야 하고(`scripts/validate_bundle.py` 16행) 바꿀 근거도 없다.
-- 이 작업이 고치지 않는 파일에서 낡은 것: `evals/CASES.json`의 AT-002 `remaining`("self-hosted CI … 대기"), AT-028 `remaining`("CI의 Linux amd64 실행 확인"), AT-004 `remaining`(P1-001D·P1-001C가 끝난 것), AT-008 `remaining`(두 PC 실행이 macOS로 채워진 것, 30초가 지시 19로 정해진 것). `prompts/phases/P2.md` 2행 "이전 phase gate 기록 확인(없음: P0)": P2의 앞 gate는 P1이다(`prompts/phases/P1.md` 2행도 같은 괄호를 쓰는데 P0 gate 보고서 `context/gates/P0_GATE.md`가 있다).
-- `context/evidence/P1-GATE/README.md` 42행의 RSS 범위는 "(실행 1–3)"이라 적혀 있어 틀리지는 않지만, 실행 4–6(Control Plane 29.7, 157.0, 88.6 MiB)을 요약하지 않는다.
-- 소유자 지시 6(`context/audits/2026-12-22_OWNER_INSTRUCTION_6.md`)은 PR #37 설명이 근거로 들지만 main의 `context/audits/`에 없다. 소유자 지시 19도 아직 main에 없다(P1-003E의 PR로 들어온다).
-- 지시 19 §3은 "게시 이후 적용 5.4~16초"를 인용한다: 두 Mac 실행 2의 값(5.37–15.99 s)이다. 실행 1(1.81–8.02 s)과 smoke(5.53–17.37 s), WSS(12.6·16.1 s)를 합치면 1.8–17.4 s다.
+고치지 않은 것 (찾은 것):
+- **P1-003E 증거의 시나리오 9**: `measurement/final_b6c1234_tables.md`의 `s9_offline` 행과 `final_b6c1234_trials.csv`의 세 행은 `content_identical`이 False(0/3)다. 같은 행의 `converged`는 True이고 `head_seq`·`applied_seq_A`·`applied_seq_B`가 같다(564, 566, 568). 증거 README는 "세 번 모두 수렴하고 내용이 같았다"고 적는다. 어느 쪽이 맞는지 이 보고서는 정하지 않았다(측정 도구가 이 시나리오에서 내용을 비교하지 않은 것일 수 있다): PR #45의 작성 쪽이 확인할 일이다. 시나리오 8의 `success` 0/3은 충돌이 보고된 것이라 뜻이 다르다(README).
+- **P1-003E 증거 README의 offline 재접속**: "알려진 한계와 backlog" 표는 "약 33초가 걸린 측정이 있다"고, "30초 측정이 아닌 시나리오" 표는 36.4·42.2 s라고 적는다.
+- **옛 서버의 시나리오 12**: README가 그 결과를 "P1 gate의 증거에 적는다"고 했으나 이 보고서에 없다(받지 못했다).
+- `context/ACTIVE_TASKS.yaml`: OPS-007 항목이 없다. P1-001B의 `pull_request`는 #12만 적는다. main의 OPS-008은 `IN_REVIEW`·`merged` NO로 남아 있다(PR #46은 merge되었다: 이 branch에는 그 항목이 없어 phase 2에서 고친다).
+- `docs/TRACEABILITY.csv`: P1 행은 main과 맞다(상태 열 하나뿐. 상태는 `evals/CASES.json`과 같아야 한다: `scripts/validate_bundle.py` 16행).
+- 이 작업이 고치지 않는 파일에서 낡은 것: `evals/CASES.json`의 AT-002·AT-004·AT-008·AT-028 `remaining`(BL-010), `prompts/phases/*.md` 2행의 "(없음: P0)"(BL-176).
+- `context/evidence/P1-GATE/README.md` 42행의 RSS 범위는 "(실행 1–3)"이라 적혀 있어 실행 4–6을 요약하지 않는다(BL-101).
+- 소유자 지시 6은 main에 없다(PR #37). 지시 19·21·22는 PR #45의 branch에, 지시 23은 local branch `agent/OPS-009-1`에만 있다(BL-157). 지시 24·25는 이 branch에 더했다.
+- 지시 24의 기록에서 SSH alias 이름 하나를 뺐다(공개 저장소에 접속 정보를 적지 않는다는 앞선 지시. 지시 19의 기록과 같은 처리): 그 기록의 머리말에 적었다.
 
 ## 비용
 AI API 0. GitHub Actions는 public 저장소의 Standard hosted runner라 무료라고 ADR-032가 적었다(ADR-032는 PR #37에 있고 main에 없다). P1 전체의 합계는 집계하지 않았다. ROADMAP의 P1 추정(3–4주)은 고치지 않았다.
 
 ## 사용자 결정
-- 2026-12-23 소유자 지시 19: PR #42·ADR-033의 명시 승인(§1, merge 뒤에 온 글. merge 앞의 말은 "42 승인. merge 진행해줘."), PRD 22행 30초의 정의(§2), 동기화 개선의 구현·merge 승인(§6), P1 완료와 P2 진입의 **조건부** 승인(§8). 원문은 branch `agent/P1-003E-1`의 `context/audits/2026-12-23_OWNER_INSTRUCTION_19.md`.
-- gate의 승인은 아직 없다. 조건부 승인의 조건은 채워지지 않았다(위 "P2 진입 가능 여부").
+- 2026-12-23 소유자 지시 19: PR #42·ADR-033의 명시 승인(§1), PRD 22행 30초의 정의(§2), 동기화 개선의 구현·merge 승인(§6), P1 완료와 P2 진입의 **조건부** 승인(§8).
+- 2026-12-23 소유자 지시 20: 리뷰 효율화(ADR-035)와 그 문서 변경의 merge 승인(§10). PR #46으로 main `0d20e58`에 들어갔다.
+- 2026-12-23 소유자 지시 21: N26·N27을 P1-003E의 수용 기준에서 빼고 backlog로(기술 부채, 해결 아님). 지시 22: 그 backlog의 일정과 공통 관리 정책. 지시 23: backlog 소급 감사와 Phase gate 때의 보고(§11).
+- 2026-12-24 소유자 지시 24(장시간 실행의 진단과 복구, §7의 진행 순서)와 지시 25(스스로 만든 제한의 관리, §5).
+- **gate의 승인은 아직 없다.** 조건부 승인의 네 조건은 지금 채워지지 않았다(위 "P2 진입 가능 여부").
