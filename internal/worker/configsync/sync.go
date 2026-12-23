@@ -273,14 +273,14 @@ type Syncer struct {
 	// Run tells by them which changes after a look are its own.
 	wrote  map[string]map[string]bool
 	undone map[string]bool
-	// stalled is, by scope, the head an application failed on (not a
-	// refusal: the disk, git, the record) and when a look tries it again
-	// (ADR-034): looks for other reasons before then do not.
+	// stalled is, by scope, the memory of a failure to write into its
+	// directory: of applying a head (not a refusal by rule: that has its
+	// own memory, l.Refused), of placing files of the revision, or of
+	// writing them again, whatever the error and whatever the head. It ends
+	// by time alone (retryAfter from the start of the look that failed).
+	// While it lives nothing is written into that directory, nothing of
+	// it is published, and its report says it failed (ADR-034).
 	stalled map[string]stalledHead
-	// restoring is, by scope, when files of the revision the shared
-	// directory follows, which could not be written again, are tried
-	// again: whatever the heads say meanwhile.
-	restoring map[string]time.Time
 	// following, when set, is called by Once when it holds the state
 	// directory and has the heads, before it looks at a directory. Run
 	// sets it.
@@ -349,7 +349,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, restoring: map[string]time.Time{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -576,13 +576,20 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if st, ok := s.stalled[sc.ID]; ok && (sc.Head == nil || st.head != sc.Head.ID || !s.began.Before(st.until)) {
+	if st, ok := s.stalled[sc.ID]; ok && !s.began.Before(st.until) {
 		delete(s.stalled, sc.ID)
 	}
-	if st, waits := s.stalled[sc.ID]; waits && !current {
-		// The application of this head failed a moment ago: it is tried
-		// again at the interval, not at every look.
-		report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+	st, waits := s.stalled[sc.ID]
+	if waits {
+		// Writing here failed a moment ago: nothing is written here again
+		// before the time, whatever head is listed meanwhile (a failure of
+		// the disk would fail for it too), and the scope stays failed. A
+		// head refused before is still reported as such: that says more.
+		if h := sc.Head; !current && h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID {
+			s.fail(&report, sc.ID, *h, refuse(l.Refused.Reason))
+		} else {
+			report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+		}
 	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
@@ -604,15 +611,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		if st, waits := s.stalled[sc.ID]; waits {
-			// An application failed a moment ago, of a head or of files
-			// of the revision: nothing is written here again before the
-			// time, and nothing is published (the directory does not
-			// follow its revision).
+		if _, waits := s.stalled[sc.ID]; waits {
+			// Nothing is written here before the time, and nothing is
+			// published (the directory does not follow its revision).
 			current = false
-			if len(lc.missing) > 0 {
-				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
-			}
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
@@ -621,7 +623,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-				s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+				s.fail(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+				s.stall(sc.ID, l.RevisionID)
 				current = false
 			}
 			if lc, _, err = t.survey(&l); err != nil {
@@ -687,21 +690,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	} else if l.RevisionID != "" {
 		// The shared scope is only received: the directory is brought to
 		// the revision it follows. A file that went missing is written
-		// again, and what was changed here is counted and left. While an
-		// application failure is remembered, nothing is written here
-		// before the time (as in the owner's scope). Writing them failing,
-		// whatever the error (a pack fetched again that is refused too), is
-		// remembered on its own, by time alone: not before retryAfter,
-		// whatever head is listed. It is reported as the failure of the
-		// revision followed only when nothing else of this look failed (a
-		// head refused or not applied says more).
+		// again, and what was changed here is counted and left; not while
+		// a failure to write here is remembered (stalled), and failing to
+		// write them is such a failure, whatever the error (a pack fetched
+		// again that is refused too). The report keeps the first failure
+		// of the look: a head refused in it says more.
 		report.Drift = l.Drift
-		if until, ok := s.restoring[sc.ID]; ok && !s.began.Before(until) {
-			delete(s.restoring, sc.ID)
-		}
-		_, stalled := s.stalled[sc.ID]
-		_, restoring := s.restoring[sc.ID]
-		if !stalled && !restoring {
+		if _, waits := s.stalled[sc.ID]; !waits {
 			if drift, err := s.settle(ctx, t, r, l); err == nil {
 				report.Drift = drift
 				if l.Drift != drift {
@@ -713,17 +708,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			} else if ctx.Err() != nil {
 				return err
 			} else {
-				failed, restoring = true, true
-				s.restoring[sc.ID] = s.began.Add(s.retryAfter)
+				failed = true
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+				s.stall(sc.ID, l.RevisionID)
+				if !report.Failed {
+					report.Failed, report.FailedRevisionID, report.Reason = true, l.RevisionID, "apply.failed"
+				}
 			}
-		}
-		if (stalled || restoring) && !report.Failed {
-			id := l.RevisionID
-			if st, ok := s.stalled[sc.ID]; ok {
-				id = st.head
-			}
-			report.Failed, report.FailedRevisionID, report.Reason = true, id, "apply.failed"
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
@@ -994,21 +985,29 @@ func stamp(root *os.Root, p string) string {
 }
 
 // applyFailed reports that head could not be applied to the directory of
-// scopeID, and, unless it was refused, remembers it: the same head is not
-// tried again before retryAfter from the start of this look, whatever
-// makes the Worker look. A refusal is remembered as such (l.Refused). It
-// is the one place for both applications: of a head a listing named, and
-// of the revision a publication became. Only the Worker's own context
-// ending is no failure; an operation that ran out of its own time is.
+// scopeID, and, unless it was refused by rule, remembers it (stall). A
+// refusal is remembered as such (l.Refused), and is met again at every
+// look: were it a failure to write, its memory would be renewed at every
+// look, and the files of the revision followed would never be written
+// again. It is the one place for both applications: of a head a listing
+// named, and of the revision a publication became. Only the Worker's own
+// context ending is no failure; an operation that ran out of its own
+// time is.
 func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
 	s.fail(report, scopeID, head, err)
 	if ruleOf(err) == "" {
-		s.stalled[scopeID] = stalledHead{head: head.ID, until: s.began.Add(s.retryAfter)}
+		s.stall(scopeID, head.ID)
 	}
 }
 
-// stalledHead is a head whose application failed, and when it may be
-// tried again.
+// stall remembers that writing into the directory of scopeID failed, for
+// the revision id: until retryAfter from the start of this look.
+func (s *Syncer) stall(scopeID, id string) {
+	s.stalled[scopeID] = stalledHead{head: id, until: s.began.Add(s.retryAfter)}
+}
+
+// stalledHead is the revision a failure to write was of, and when the
+// memory of it ends.
 type stalledHead struct {
 	head  string
 	until time.Time

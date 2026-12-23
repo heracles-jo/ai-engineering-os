@@ -1821,12 +1821,18 @@ func TestAFailedApplicationIsRemembered(t *testing.T) {
 	if tries != 2 {
 		t.Fatalf("tried %d times at the time", tries)
 	}
-	// A new head is tried at once.
+	// A new head is not tried before the time either (the memory is of
+	// writing here, and ends by time alone); at the time it is.
 	other.write("personal/x.md", "x2\n")
 	other.looks(2)
 	e.mustOnce()
+	if tries != 2 {
+		t.Fatalf("tried %d times on a new head before the time", tries)
+	}
+	c.pass(time.Minute)
+	e.mustOnce()
 	if tries != 3 {
-		t.Fatalf("tried %d times on a new head", tries)
+		t.Fatalf("tried %d times on a new head at the time", tries)
 	}
 	e.syncer.fault = nil
 	c.pass(time.Minute)
@@ -2628,15 +2634,22 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 				t.Fatalf("tried %d times at the time", tries)
 			}
 			if tt.how != "missing" {
-				// A newer head: at once. (One that does not write a.md
-				// leaves nothing of the missing file to try.)
+				// A newer head is not tried before the time either: the
+				// memory is of writing here, and ends by time alone. (One
+				// that does not write a.md leaves nothing of the missing
+				// file to try.)
 				other.mustOnce()
 				other.write("personal/b.md", "b1\n")
 				other.looks(2)
 				c.pass(time.Second)
 				e.mustOnce()
+				if tries != 2 {
+					t.Fatalf("tried %d times on a newer head before the time", tries)
+				}
+				c.at = began.Add(16 * time.Second)
+				e.mustOnce()
 				if tries != 3 {
-					t.Fatalf("tried %d times on a newer head", tries)
+					t.Fatalf("tried %d times on a newer head at the time", tries)
 				}
 			}
 			broken = false
