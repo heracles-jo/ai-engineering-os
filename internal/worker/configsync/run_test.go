@@ -3887,6 +3887,45 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 	}
 }
 
+// N26 (the size of the whole): a file of the revision that is not sent
+// (here one that is no text now) stays in the revision as it is, at a size
+// the directory does not tell. Every other change being ripe, what goes is
+// measured as a part is, so that it is no larger than a revision may be by
+// the Control Plane's measure: b.md, which grows the tree past it, waits.
+func TestAFileOfTheRevisionThatIsNotSentIsMeasured(t *testing.T) {
+	t.Parallel()
+	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
+	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	for i := range 15 {
+		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, files)
+	e.looks(2)
+	e.write("personal/a.md", "a1\n")
+	e.write("personal/b.md", text(528<<10, 'B'))
+	e.write("personal/c.md", "c\x00\n")
+	e.looks(3)
+	if len(e.plane.published) != 1 {
+		t.Fatalf("%d publications", len(e.plane.published))
+	}
+	got := e.plane.sentFiles(t, 0)
+	if got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
+		t.Fatalf("the publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
+	}
+	total := 0
+	for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", e.plane.published[0].commit)), "\n") {
+		n, err := strconv.Atoi(strings.Fields(line)[3])
+		if err != nil {
+			t.Fatal(line)
+		}
+		total += n
+	}
+	if total > configspec.MaxTotalBytes {
+		t.Errorf("a tree of %d bytes", total)
+	}
+}
+
 // N27: a publication that meets a head that moved on (another PC published
 // another file between the heads and the publication) is tried again at
 // once, not at the interval, on the head as it is then: that look applies

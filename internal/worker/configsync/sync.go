@@ -816,21 +816,25 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //     it was first found at least confirmAge ago, and it was not
 //     changing while it was read (a path that was is no change: it is
 //     not sent);
-//   - when every change is ripe and nothing was changing, all of them;
+//   - when every change is ripe and nothing was changing, all of them,
+//     measured as a part is when a file of the revision is not sent
+//     (lc.uncounted: survey could not count its size);
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
-//     part: the ripe changes, but for the additions the revision of the
-//     part would leave out by the rules about a revision as a whole, by
-//     the rule survey holds the revision of all of them to (leftOut; the
-//     rest may be what keeps it within them: a removal, a rename). A
-//     change of a file the revision holds is never left out. A part that
-//     is empty is none;
+//     part: the ripe changes, but for those the revision of the part
+//     would leave out by the rules about a revision as a whole, by the
+//     rule survey holds the revision of all of them to (leftOut: new
+//     files that collide or are too many, and changes that grow the tree
+//     past its size, measured by the sizes git has of the revision's
+//     files; the rest may be what keeps it within them: a removal, a
+//     rename, a file made smaller). A change that does not grow the tree
+//     is never left out. A part that is empty is none;
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
-// ripe addition that was left out of a part (waiting) has none, and no
-// look is made for it alone: it goes with the rest, or in a part once the
-// revision has room for it. (It is never all that is left: were it, all
-// would be ripe, and all would go.)
+// ripe change that was left out (waiting) has none, and no look is made
+// for it alone: it goes with the rest, or once the revision has room for
+// it. When it is all that is left (the room is taken by a file of the
+// revision that is not sent), it waits for that file, as the rest did.
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
@@ -872,10 +876,11 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 	for p := range ripe {
 		waited = waited || now.Sub(ages[p].since) >= s.groupWait
 	}
+	whole := len(ripe) == len(ages) && !moving
 	switch {
-	case len(ripe) == len(ages) && !moving:
+	case whole && !lc.uncounted:
 		out = ripe
-	case waited:
+	case whole, waited:
 		holds := make(map[string]bool, len(l.Files)+len(ripe))
 		for p := range l.Files {
 			holds[p] = true

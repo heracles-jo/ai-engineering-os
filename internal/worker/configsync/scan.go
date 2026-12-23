@@ -185,6 +185,12 @@ type local struct {
 	// directory and have nothing in their place now: they are written,
 	// not published as removed (see ledger.Unplaced).
 	missing []string
+	// uncounted says a file of the revision is not as the revision has
+	// it and is not sent (being written, refused, in conflict, missing):
+	// a publication keeps it as the revision has it, at a size survey did
+	// not count. What goes is then measured by the sizes git has
+	// (Syncer.settled), as a part is.
+	uncounted bool
 }
 
 // only returns lc with the changes at paths alone (none for none).
@@ -359,8 +365,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// are as it has them, and its manifest. More than a revision may hold
 	// is not read to be sent. (A file of the revision that is changed
 	// here and not sent, one being written say, keeps its content in the
-	// revision, whose size is not known here: it is not counted, and the
-	// Control Plane judges.)
+	// revision, whose size is not known here: it is not counted, and
+	// lc.uncounted says so.)
 	total := int64(manifestHeadBytes)
 	for p, was := range l.Files {
 		if total += manifestEntryBytes(p); found[p] == was {
@@ -446,6 +452,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		delete(lc.changes, p)
 		delete(lc.content, p)
 		lc.unsynced[p] = why
+	}
+	for p, was := range l.Files {
+		if _, sent := lc.changes[p]; !sent && found[p] != was {
+			lc.uncounted = true
+		}
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
