@@ -177,8 +177,9 @@ type local struct {
 	unsynced map[string]string
 	// drift is how many files of the revision differ in the directory.
 	drift int
-	// moving says a file changed while it was read: nothing is published
-	// at this look.
+	// moving says a file changed while it was read: that file is not
+	// published at this look, and the others go only as a part
+	// (Syncer.settled), not as the whole.
 	moving bool
 	// missing are the files of the revision that were never put in the
 	// directory and have nothing in their place now: they are written,

@@ -2897,6 +2897,10 @@ func TestOneApplicationFailureAtATime(t *testing.T) {
 			e.syncer.retryAfter = 8 * time.Second
 			other := e.peer()
 			other.mustOnce()
+			// A change of the owner's, ripe at the look that fails.
+			e.write("personal/a.md", "a1\n")
+			e.mustOnce()
+			c.pass(2 * time.Second)
 			unplaced(e, "b.md")
 			tries := map[string]int{}
 			broken := true
@@ -2911,14 +2915,15 @@ func TestOneApplicationFailureAtATime(t *testing.T) {
 				other.write("personal/x.md", "x\n")
 				other.looks(2)
 			}
-			// A change of the owner's, ripe 2 s on.
-			e.write("personal/a.md", "a1\n")
 			began := c.at
 			e.mustOnce()
 			// The head, when there is one, writes b.md too, first.
 			want := map[string]int{"b.md": 1}
 			if !maps.Equal(tries, want) {
 				t.Fatalf("tried %v", tries)
+			}
+			if e.plane.attempts != 0 {
+				t.Fatalf("%d attempts to publish in the look that failed", e.plane.attempts)
 			}
 			for range 7 {
 				c.pass(time.Second)
@@ -3002,9 +3007,19 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		e.write("personal/a.md", "the first part and more")
 		seen := e.syncer.glance().own["a.md"]
 		e.write("personal/a.md", "the first part")
+		reads := 0
+		e.syncer.fault = func(step, _ string) error {
+			if step == "hold" {
+				reads++
+			}
+			return nil
+		}
 		e.syncer.touched(map[string]string{"a.md": seen})
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the glance saw another size")
+		}
+		if reads != 0 {
+			t.Fatalf("read %d times though the glance said enough", reads)
 		}
 	})
 	t.Run("changed while it is read", func(t *testing.T) {
@@ -3075,51 +3090,68 @@ func names(t *testing.T, dir string) []string {
 	return out
 }
 
-// N11: a rename by case that is not ripe yet keeps a ripe change from
-// going alone (the revision would keep the old name, which this file
-// system finds under the new one); the two go together, and both PCs end
-// with the new name, also after the Worker starts again.
+// N11 and N19: a ripe change goes alone at its time beside renames by
+// case that are not ripe yet, one after another, while another file keeps
+// being saved; the revision it makes does not strand the renames (the
+// application keeps a file renamed here by case as the rename it is), and
+// they go once they are ripe. Both PCs end with the new names, also after
+// the Worker starts again.
 func TestARenameByCaseIsNotLeftBehind(t *testing.T) {
 	t.Parallel()
 	if !caseBlind(t) {
 		t.Skip("the file system of the test takes names one case apart for two: the case it is about does not arise")
 	}
 	e := newEnv(t)
-	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "Foo.md": "foo\n"})
+	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "b.md": "b0\n", "Foo.md": "foo\n", "Bar.md": "bar\n"})
 	e.looks(2)
 	c := e.clocked(2 * time.Second)
 	other := e.peer()
 	other.mustOnce()
+	rename := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(e.path("personal/"+from), e.path("personal/"+to)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	e.write("personal/a.md", "a1\n")
-	e.mustOnce()
-	c.pass(4 * time.Second)
-	if err := os.Rename(e.path("personal/Foo.md"), e.path("personal/foo.md")); err != nil {
-		t.Fatal(err)
+	found := c.at
+	last := ""
+	for i := 0; i <= 10; i++ {
+		switch i {
+		case 4:
+			rename("Foo.md", "foo.md")
+		case 5:
+			rename("Bar.md", "bar.md")
+		}
+		last = fmt.Sprintf("b%d\n", i+1)
+		e.write("personal/b.md", last)
+		e.mustOnce()
+		if i == 4 {
+			// a.md at its time: 4 s after it was found.
+			if n := len(e.plane.published); n != 1 || c.at.Sub(found) != 4*time.Second {
+				t.Fatalf("%d publications %s after a.md was found", n, c.at.Sub(found))
+			}
+			if got := e.plane.sentFiles(t, 0); !maps.Equal(got, map[string]string{"a.md": "a1\n", "b.md": "b0\n", "Foo.md": "foo\n", "Bar.md": "bar\n"}) {
+				t.Fatalf("published %v", got)
+			}
+		}
+		c.pass(time.Second)
 	}
-	e.mustOnce()
-	if n := len(e.plane.published); n != 0 {
-		t.Fatalf("%d publications while the rename was not ripe: %v", n, e.plane.sentFiles(t, 0))
+	n := len(e.plane.published)
+	if got := e.plane.sentFiles(t, n-1); !maps.Equal(got, map[string]string{"a.md": "a1\n", "b.md": "b0\n", "foo.md": "foo\n", "bar.md": "bar\n"}) {
+		t.Fatalf("publication %d: %v", n, got)
 	}
-	c.pass(2 * time.Second)
-	e.mustOnce()
-	if n := len(e.plane.published); n != 1 {
-		t.Fatalf("%d publications", n)
-	}
-	if got := e.plane.sentFiles(t, 0); !maps.Equal(got, map[string]string{"a.md": "a1\n", "foo.md": "foo\n"}) {
-		t.Fatalf("published %v", got)
-	}
-	// The Worker starts again; another change goes.
+	// The Worker starts again; b.md, done now, goes.
 	e.syncer = e.newSyncer()
 	c = e.clocked(2 * time.Second)
-	e.write("personal/foo.md", "foo2\n")
 	e.mustOnce()
 	c.pass(2 * time.Second)
 	e.mustOnce()
-	if n := len(e.plane.published); n != 2 {
-		t.Fatalf("%d publications after the start", n)
+	if got := e.plane.sentFiles(t, len(e.plane.published)-1); got["b.md"] != last {
+		t.Fatalf("after the start: %v", got)
 	}
 	other.looks(2)
-	want := []string{"a.md", "foo.md"}
+	want := []string{"a.md", "b.md", "bar.md", "foo.md"}
 	for _, pc := range []*env{e, other} {
 		if got := names(t, pc.path("personal")); !slices.Equal(got, want) {
 			t.Fatalf("the names: %v", got)
@@ -3129,7 +3161,7 @@ func TestARenameByCaseIsNotLeftBehind(t *testing.T) {
 			t.Fatalf("the ledger: files %v, not placed %v", slices.Sorted(maps.Keys(l.Files)), l.Unplaced)
 		}
 	}
-	if raw, err := os.ReadFile(other.path("personal/foo.md")); err != nil || string(raw) != "foo2\n" {
+	if raw, err := os.ReadFile(other.path("personal/b.md")); err != nil || string(raw) != last {
 		t.Fatalf("the other PC: %q, %v", raw, err)
 	}
 }
@@ -3173,5 +3205,191 @@ func TestARenameByCaseOutlivesARevisionOfAnotherPC(t *testing.T) {
 		if !slices.Equal(slices.Sorted(maps.Keys(l.Files)), want) || len(l.Unplaced) != 0 {
 			t.Fatalf("the ledger: files %v, not placed %v", slices.Sorted(maps.Keys(l.Files)), l.Unplaced)
 		}
+	}
+}
+
+// N18: a file whose spelling cannot be known (its directory cannot be
+// listed when the application asks) is not taken for a file renamed here.
+// A revision of another PC applied then leaves it as one not put in place,
+// as before; when the directory can be listed again and the file is not
+// there, it is written again, and no removal is published. (Through
+// os.Root a file in a directory that cannot be listed cannot be read
+// either: the directory is made so between the read and the listing.)
+func TestAFileWhoseSpellingIsNotKnownIsNoRename(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every directory can be listed")
+	}
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "dir/x.md": "x\n"})
+	e.looks(2)
+	other := e.peer()
+	other.mustOnce()
+	dir := e.path("personal/dir")
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	e.syncer.fault = func(step, path string) error {
+		if step == "spell" && path == "dir/x.md" {
+			return os.Chmod(dir, 0o311)
+		}
+		return nil
+	}
+	other.write("personal/a.md", "a1\n")
+	other.looks(2)
+	e.mustOnce()
+	e.syncer.fault = nil
+	if raw, err := os.ReadFile(e.path("personal/a.md")); err != nil || string(raw) != "a1\n" {
+		t.Fatalf("a.md: %q, %v", raw, err)
+	}
+	if l := e.ledger(e.personal); !l.Unplaced["dir/x.md"] {
+		t.Fatalf("not placed: %v", l.Unplaced)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.remove("personal/dir/x.md")
+	e.looks(3)
+	if n := len(e.plane.published); n != 0 {
+		t.Fatalf("%d publications: %v", n, e.plane.sentFiles(t, 0))
+	}
+	if raw, err := os.ReadFile(e.path("personal/dir/x.md")); err != nil || string(raw) != "x\n" {
+		t.Fatalf("dir/x.md: %q, %v", raw, err)
+	}
+}
+
+// N20: a glance that sees a change undone restarts its age, though the
+// glance before saw the same: a look found it in between. Through Run: a
+// file made during a look and gone before the glance after it, then made
+// again with the same content during the look that would confirm it, is
+// not published by that look; and so for a removal undone and done again.
+func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
+	t.Parallel()
+	for _, removal := range []bool{false, true} {
+		name := "a new file"
+		if removal {
+			name = "a removal"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			// Looks at the interval: the glances find nothing to look for.
+			r := e.run("absent", time.Second, nil)
+			p := e.path("personal/x.md")
+			if !removal {
+				p = e.path("personal/new.md")
+			}
+			do := func() {
+				if removal {
+					_ = os.Remove(p)
+				} else {
+					_ = os.WriteFile(p, []byte("the first part"), 0o644)
+				}
+			}
+			undo := func() {
+				if removal {
+					_ = os.WriteFile(p, []byte("x\n"), 0o644)
+				} else {
+					_ = os.Remove(p)
+				}
+			}
+			// The glances of the test see the directory as it is now:
+			// neither the change nor its undoing, as one that comes too
+			// soon or too late for either would.
+			r.count(func() int { r.blind = true; return 0 })
+			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
+			step, again := 0, 0
+			r.count(func() int {
+				r.onList = func() {
+					switch step {
+					case 0:
+						step = 1
+						do()
+					case 2:
+						step, again = 3, r.lists
+						do()
+					}
+				}
+				r.onLooked = func(int) {
+					if step == 1 {
+						step = 2
+						undo()
+					}
+				}
+				return 0
+			})
+			waitFor(t, "the change made again", func() bool { return r.count(func() int { return step }) == 3 })
+			time.Sleep(time.Duration(testTiming.deferMost+1) * testTiming.quiet)
+			if at := r.count(func() int {
+				if len(r.publishedAt) == 0 {
+					return 0
+				}
+				return r.publishedAt[0]
+			}); at != 0 && at <= again {
+				t.Fatalf("published by look %d, the one that found it made again (%d) or before", at, again)
+			}
+			// Glances that see the directory: it goes once it is ripe.
+			r.count(func() int { r.blind, r.frozen = false, nil; return 0 })
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			got := r.sentFiles(t, 0)
+			if _, there := got["x.md"]; removal == there || (!removal && got["new.md"] != "the first part") {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// N21: in the shared scope too, nothing is written while an application
+// failure is remembered: not the file of the revision it follows that
+// went missing either. The failure is reported at every look meanwhile,
+// and the head is applied once its time has come and the fault is gone.
+func TestNothingIsWrittenInTheSharedScopeWhileAFailureIsRemembered(t *testing.T) {
+	t.Parallel()
+	e, c := d2(t)
+	e.syncer.retryAfter = 8 * time.Second
+	e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"})
+	e.mustOnce()
+	e.remove("shared/x.md")
+	e.plane.publish(e.shared, map[string]string{"x.md": "x1\n"})
+	tries, broken := 0, true
+	e.syncer.fault = func(step, path string) error {
+		if path == "x.md" && (step == "stage" || step == "commit") {
+			tries++
+			if broken {
+				return os.ErrPermission
+			}
+		}
+		return nil
+	}
+	began := c.at
+	e.mustOnce()
+	if tries != 1 {
+		t.Fatalf("%d writes in the look that failed", tries)
+	}
+	for i := range 7 {
+		c.pass(time.Second)
+		e.write("personal/a.md", fmt.Sprintf("a%d\n", i+1))
+		e.mustOnce()
+		if tries != 1 {
+			t.Fatalf("%d writes before the time", tries)
+		}
+		if got := e.last(e.shared); !got.Failed || got.Reason != "apply.failed" || got.FailedRevisionID != e.shared.Head.ID {
+			t.Fatalf("the report of the shared scope while it waits: %+v", got)
+		}
+	}
+	broken = false
+	c.at = began.Add(8 * time.Second)
+	e.mustOnce()
+	if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x1\n" {
+		t.Fatalf("shared/x.md: %q, %v", raw, err)
+	}
+	if got := e.last(e.shared); got.Failed || got.AppliedRevisionID != e.shared.Head.ID {
+		t.Fatalf("the report once applied: %+v", got)
 	}
 }
