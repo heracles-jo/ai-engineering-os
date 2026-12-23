@@ -401,10 +401,10 @@
       "note": "소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
       "delivery": {
         "implemented": "YES 계약·합치기·문서는 Claude Code, 서버 쪽은 Codex CLI(두 번째 Mac), Worker 쪽은 다른 문맥의 Claude 구현 agent. 누가 어느 commit을 썼는지는 context/evidence/P1-003E/README.md",
-        "tested": "YES 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오를 양방향으로 쟀다(구현 commit 1f92b92와 code가 같은 b6c1234): 정상 온라인의 측정 466건에 30초 초과 0, 최대 11.40초. 단위·통합·e2e는 CI와 이 PC. 수치와 명령은 증거 문서",
+        "tested": "YES 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오를 양방향으로 쟀다(구현 commit 1f92b92와 code가 같은 b6c1234): 정상 온라인의 측정 466건에 30초 초과 0, 최대 11.40초. 충돌·offline 재접속·재시작의 내용 비교는 context/evidence/P1-003E/measurement/final_b6c1234_s8_s9_s10.json. 단위·통합·e2e는 CI와 이 PC. 수치와 명령은 증거 문서",
         "pr": "YES #45",
-        "ci": "YES b6c1234에서 job 다섯 성공(run 51335603896). 이 기록을 담은 마지막 문서 commit의 CI는 PR에 적는다",
-        "review": "YES 독립 리뷰 열네 차. Worker 쪽과 전체: Codex CLI는 14차(b6c1234)에서 PASS, 새 문맥의 Claude reviewer는 13차(1f92b92, code가 같다)에서 PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G). 마지막 문서 commit에 대한 두 reviewer의 확인은 PR에 적는다",
+        "ci": "PENDING PR의 최신 commit(이 기록을 담은 문서 commit)의 run을 기다린다: 결과는 PR에 적고 merge 뒤의 기록이 YES로 바꾼다. 그 앞의 commit b6c1234(code가 같다)는 job 다섯 성공(run 51335603896)",
+        "review": "PENDING 이 기록과 측정 증거를 담은 문서 commit에 대한 두 reviewer의 확인을 기다린다: 결과는 PR에 적고 merge 뒤의 기록이 YES로 바꾼다. 그 앞까지: 독립 리뷰 열네 차. Worker 쪽과 전체: Codex CLI는 14차(b6c1234)에서 PASS, 새 문맥의 Claude reviewer는 13차(1f92b92, code가 같다)에서 PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G).",
         "approval": "YES 소유자 지시 19 §6(2026-12-23): 이 요구사항을 채우기 위한 기존 아키텍처 범위 안의 변경과, 독립 리뷰·필수 CI 통과 뒤의 실제 merge. 새 외부 의존성·보안 정책 변경·범위를 벗어나는 설계 결정은 기존 승인 정책대로(그런 것이 생기면 PENDING으로 바꾼다)",
         "merged": "NO",
         "main_verified": "NO"
@@ -499,14 +499,14 @@
      "acceptance_tests": [
       "AT-008"
      ],
-     "acceptance": "`toRevision`이 없는 journal(이 변경 전의 Worker가 쓴 것), 적용한 revision 없음, head 없는 확인에서 되돌리기가 실패해 이름 없이 기억된 실패가, 그 뒤 head가 나열되면 다시 시작하지 않아도 그 head를 이름해 `apply.not_undone`으로 보고된다. 그 경우의 test가 있다",
+     "acceptance": "`toRevision`이 없는 journal(이 변경 전의 Worker가 쓴 것), 적용한 revision 없음, head 없는 확인에서 되돌리기가 실패해 이름 없이 기억된 실패가, 그 뒤 head가 나열되면 다시 시작하지 않아도 그 head를 이름해 `apply.not_undone`으로 보고된다. 그 경우의 test가 있다. 같은 함수의 test 둘도 더한다(독립 리뷰 13차의 새 문맥 reviewer의 low 둘: code는 맞고 test가 없다): 1시간이 지난 거절은 보고가 되지 않는다는 조건, 일찍 나온 확인의 보고에 넘기는 key",
      "expected_files": [
       "internal/worker/configsync/"
      ],
      "estimated_cost": "0",
      "note": "소유자 지시 21·22로 등록한 backlog. reviewer의 분류대로 low이고 정상 동기화에서는 생기지 않는 조합이다(Worker를 다시 시작하면 head를 이름한다). 관련 모듈(internal/worker/configsync의 실패 기억과 보고)을 바꿀 때 같이 본다",
      "backlog": {
-      "origin": "P1-003E, PR #45 (독립 리뷰 13차의 N46)",
+      "origin": "P1-003E, PR #45 (독립 리뷰 13차: Codex CLI의 N46, 새 문맥 reviewer의 low 둘)",
       "cause": "되돌리기가 또 실패하면 기억한 실패를 앞의 것 그대로 새로 적는다(`ended.head`). 이름이 비어 있어도 `unfinished`로 다시 정하지 않는다",
       "impact": "옛 journal + head 없는 나열 + 계속되는 되돌리기 실패가 겹친 때에만, head가 생긴 뒤에도 Control Plane이 그 실패를 모른다(log에는 남는다). 재시작하면 보고된다",
       "priority": "Low",
