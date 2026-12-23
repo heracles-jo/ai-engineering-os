@@ -244,8 +244,11 @@ reviewer의 판정은 낸 그대로 적는다. 보고서 파일은 저장소 밖
 | 회차 | commit | Codex CLI | 새 문맥의 Claude reviewer |
 |---|---|---|---|
 | 1 | `8244e71` | **FAIL** (high 2, medium 4, low 5) | **FAIL** (medium 1, low 8) |
+| 2 | `efb5ada` (범위 `8244e71..efb5ada`) | **FAIL** (medium 3: M3 열림, N1, N2. low: N3, N4, L2와 L5는 일부 열림) | **PASS** (low 4: N1–N4) |
 
 1차 뒤 한 번에 고친 것(ADR-035: 두 결과를 다 받은 뒤 묶어 고치고, 각 reviewer가 바뀐 범위를 다시 본다): Exit Criterion 7을 30초의 지연과 지시 19 §4의 보호로 나누고 뒤의 것을 보이지 않은 것으로(ADR-034 한계 2·14, ADR-016 한계 19 → P1-003J), 17을 부분으로(잰 stack에 `--gateway-wss`), 18을 충족이 아닌 것으로(OPS-007의 리뷰), orchestrator의 결정을 바꿈(`cc86904`의 결정을 거두고 보고 → 답 → P2), 466건의 P95를 9.60 s로(8.15 s는 442번째 값이었다), race의 출처, OPS-008의 (다)와 `tested`의 출처, NFR의 두 모집단, 낮은 것들(Criterion 6의 test 이름, AGENTS.md의 행 번호, backlog의 기준 commit, P1-GATE 기록, 낡은 문장, `git diff --check dde676b..HEAD`의 줄 끝 공백 열둘).
+
+2차 뒤 고친 것: OPS-008의 `tested`가 가리킬 저장소 기록([decision7/ops008_delivery.md](decision7/ops008_delivery.md)), ADR-029 결정 7 (가)를 P1-003J가 열린 동안 충족이 아닌 것으로(P1-003E까지의 확인으로 범위를 좁혔다) 그리고 Task 표·`depends_on`·ACTIVE_TASKS에 P1-003J, P1-GATE의 `status`를 `BLOCKED`로(P1 prompt 8행), 결함 셋의 내력(1은 P1-003E가 약하게 했고, 2는 그 전부터 있어 ADR-034가 backlog에 두었고, 3은 소유자가 승인한 ADR-016의 한계로 때를 P2로 정했다)과 "받아들인 한계가 아니다"가 reviewer의 읽기와 orchestrator의 기본값이라는 것, 두 Mac 동기화 측정도 `--gateway-wss`를 더한 Compose 정의였다는 것(두 측정을 한 기준으로), WSS는 같은 TLS listener(ADR-033 결정 2: `SUMMARY.md`에는 편집자 주를 달았다), 소유자의 말을 그대로(지시 19 §4), PR #21의 round 수, ACTIVE_TASKS의 `updated`, PR #48 판정의 출처.
 
 ## 남은 검증
 

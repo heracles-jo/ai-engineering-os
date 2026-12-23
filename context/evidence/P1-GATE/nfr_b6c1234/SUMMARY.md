@@ -206,7 +206,7 @@
   - 각 Worker의 log(`w1`–`w3`의 `worker.log`)는 Mac 2의 lab 디렉터리 안에 있었다. 정리 때 Mac 1로 복사하지 않고 디렉터리와 함께 지웠다. 따라서 B와 C 동안 세 Worker가 gRPC로 붙었는지 WSS로 붙었는지는 **기록되지 않았다**.
   - 참고: 같은 binary로 한 두 Mac 동기화 측정에서는 `auto`인 Worker의 log가 gateway가 gRPC와 WSS를 다 받을 때 `transport: grpc`였다. 이 측정의 사실은 아니다.
 - **이 차이가 영향을 주는 것과 주지 않는 것**:
-  - **메모리(A)**: `--gateway-wss`를 켠 control process를 쟀다. WSS listener 하나가 더 있는 상태다. option이 없는 배포와의 차이는 재지 않았다. 그래서 A는 "이 option을 켠 stack"의 값이다. 이 차이로 4 GB 대비 판정이 바뀔지는 재지 않았으므로 알 수 없다. 다만 측정한 합은 최대 294 MiB였다.
+  - **메모리(A)**: `--gateway-wss`를 켠 control process를 쟀다. WSS listener 하나가 더 있는 상태다. [편집자 주, 2026-12-24, gate 보고서 작성 쪽: 이 문장은 정확하지 않다. ADR-033 결정 2대로 `--gateway-wss`는 gateway의 같은 TLS listener(`:8443`)에서 WSS upgrade를 받게 할 뿐이고 새 listener나 port를 만들지 않는다. 측정 agent의 원문은 그대로 두었다.] option이 없는 배포와의 차이는 재지 않았다. 그래서 A는 "이 option을 켠 stack"의 값이다. 이 차이로 4 GB 대비 판정이 바뀔지는 재지 않았으므로 알 수 없다. 다만 측정한 합은 최대 294 MiB였다.
   - **제어 API(B)**: B의 요청은 모두 web/API listener(`:8080` → host `127.0.0.1:28080`)로 갔다. WSS는 gateway listener(`:8443`)의 Worker 전용 경로이므로, B의 요청이 WSS를 지나지는 않았다. 같은 process가 처리했으므로 영향이 전혀 없다고 단정할 수는 없지만, 그 영향은 재지 않았다.
   - **이벤트 반영(C)**: 이벤트 stream(`GET /v1/events`)과 변경(rollback)은 모두 API listener로 오갔다. 주 지표인 `config.published`는 서버의 API 처리가 commit한 것으로, Worker의 전송과 관계가 없다. 보조 지표인 `config.applied`는 Worker가 보고한 것이라 Worker의 전송(기록되지 않음)에 따라 달라질 수 있다.
 

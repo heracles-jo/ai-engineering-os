@@ -10,6 +10,7 @@ PR의 "Merged" 표시를 믿지 않고 main의 내용으로 확인했다. 대상
 | [later_commits.txt](later_commits.txt) | (다) revert commit과, 필수 task마다 그 merge 뒤에 그 파일을 건드린 main의 commit |
 | [later_commits_dde676b.txt](later_commits_dde676b.txt) | 같은 것을 main `dde676b`에서 다시 낸 것(2026-12-24, P1-001C `b9f7638`과 P1-003E `dde676b`를 더했다) |
 | [later_commits_ops008_dde676b.txt](later_commits_ops008_dde676b.txt) | 같은 방식을 OPS-008(PR #46)의 merge `0d20e58`에 대해 main `dde676b`에서 낸 것(2026-12-24): 돌아간 파일 없음, 더한 줄 77개 모두 그대로, 그 뒤 그 파일을 건드린 main commit 없음(빈 목록. `git log 0d20e58..origin/main -- <그 열 파일>`도 비었다) |
+| [ops008_delivery.md](ops008_delivery.md) | OPS-008의 `tested`·`main_verified`가 가리키는 기록: PR #46 본문의 검증 명령·결과·commit을 2026-12-24에 읽어 옮긴 것과 위 파일의 요약 |
 | [delivery_check.txt](delivery_check.txt) | (가) main commit과 PR head의 CI run, 마지막 리뷰 판정이 적힌 PR 본문의 줄, 승인의 출처를 찾은 명령 |
 | [../pr_audit_30e43af.txt](../pr_audit_30e43af.txt) | 기록을 고친 뒤의 `scripts/pr-audit.py` 전체 출력과 exit |
 | [scripts/](scripts/) | 위 출력을 다시 내는 script. 모두 읽기만 한다(`git merge-file -p`는 임시 파일에 쓴다). worktree의 root에서 `bash context/evidence/P1-GATE/decision7/scripts/gen_*.sh` |
