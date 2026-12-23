@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1408,19 +1409,11 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		blobOf[f.sha256] = f.blob
 	}
 	own := l.Kind == "user"
-	found, err := t.plan(l.Files, next.Files, own, l.Unplaced)
+	found, err := t.plan(sentFrom(*l, next.Files), next.Files, own, l.Unplaced)
 	if err != nil {
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	// What this Worker sent last. The answer may not have arrived, and
-	// the commit may be the head, or under the head, all the same: where
-	// the revision has what was sent of a file, the file is not judged
-	// against it (below).
-	var sent map[string]string
-	if l.Proposed != nil {
-		sent = l.Proposed.Changes
-	}
 	// A commit that was sent is of no use once the scope has moved.
 	next.Proposed = nil
 	if own {
@@ -1463,14 +1456,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			}
 		}
 		for _, b := range found.both {
-			if was, mine := sent[b.path]; mine && was == b.want {
-				// The revision has what this Worker sent of the file,
-				// and the file was changed again since: that is the
-				// next change to send, not two changes to join. Which
-				// commit brought it does not matter: what is here was
-				// made from that content.
-				continue
-			}
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
 			if mergeable {
@@ -1508,6 +1493,35 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes),
 		"conflicts", len(next.Conflicts))
 	return next, nil
+}
+
+// sentFrom is what the directory is judged against when it is to follow
+// a revision of files target (ADR-037 B): the files of the revision l
+// follows, but where target has what this Worker sent last of a path
+// (l.Proposed: written down before it was sent), what was sent. That is
+// what the directory held there when it was read: what is there now, if
+// it is something else, was saved here since, whatever it is (the content
+// of the revision before included, or a file made again that was sent as
+// removed), and it is a change of this PC, to send next. Which commit
+// brought what was sent does not matter: the answer may not have arrived,
+// and the commit may be the head, or under the head, all the same.
+func sentFrom(l ledger, target map[string]string) map[string]string {
+	if l.Proposed == nil {
+		return l.Files
+	}
+	base := make(map[string]string, len(l.Files))
+	maps.Copy(base, l.Files)
+	for p, sum := range l.Proposed.Changes {
+		if target[p] != sum {
+			continue
+		}
+		if sum == absent {
+			delete(base, p)
+		} else {
+			base[p] = sum
+		}
+	}
+	return base
 }
 
 // merge joins what the directory holds at b.path with what the revision
