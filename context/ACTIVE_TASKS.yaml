@@ -386,25 +386,25 @@
     {
       "id": "P1-003E",
       "title": "파일을 저장한 때부터 다른 PC에 적용될 때까지 30초: 변경을 빨리 알아채고 빨리 알린다",
-      "status": "IN_PROGRESS",
+      "status": "IN_REVIEW",
       "agent": "Claude Code (orchestrator: 설계·계약·합치기), 구현은 두 장비의 두 provider에 나눈다(PR에 적는다)",
       "branch": "agent/P1-003E-1",
-      "pull_request": "",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/45",
       "evidence": "context/evidence/P1-003E/",
       "depends_on": ["P1-003B", "P1-001C"],
       "policies": ["POL-008"],
       "requirements": ["REQ-008"],
       "acceptance_tests": ["AT-008"],
-      "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 이 30초의 범위 밖으로 소유자가 명시적으로 둔 경우 둘(소유자 지시 21, 2026-12-23): revision이 크기 상한 가까이에 있을 때의 일부 게시(ADR-034 한계 12 → P1-003F), 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하는 동안의 게시(한계 15 → P1-003G). 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
+      "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 이 30초의 범위 밖으로 소유자가 명시적으로 둔 경우 둘(소유자 지시 21, 2026-12-23): revision이 크기 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌어 일부 게시가 크기 상한에 걸려 거절되는 경우(ADR-034 한계 12 → P1-003F), 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시해 revision 경합이 되풀이되는 경우(한계 15 → P1-003G). 조건은 그 한계에 적힌 대로이고 그보다 넓지 않다. 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
       "expected_files": ["api/protobuf/engineering/worker/v1/config.proto", "api/gen/", "internal/worker/configsync/", "internal/worker/", "internal/gateway/", "internal/configrepo/", "docs/adr/ADR-034.md", "docs/PRD.md"],
       "estimated_cost": "0",
       "note": "소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
       "delivery": {
-        "implemented": "NO",
-        "tested": "NO",
-        "pr": "NO",
-        "ci": "NO",
-        "review": "NO",
+        "implemented": "YES 계약·합치기·문서는 Claude Code, 서버 쪽은 Codex CLI(두 번째 Mac), Worker 쪽은 다른 문맥의 Claude 구현 agent. 누가 어느 commit을 썼는지는 context/evidence/P1-003E/README.md",
+        "tested": "YES 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오를 양방향으로 쟀다(구현 commit 1f92b92와 code가 같은 b6c1234): 정상 온라인의 측정 466건에 30초 초과 0, 최대 11.40초. 단위·통합·e2e는 CI와 이 PC. 수치와 명령은 증거 문서",
+        "pr": "YES #45",
+        "ci": "YES b6c1234에서 job 다섯 성공(run 51335603896). 이 기록을 담은 마지막 문서 commit의 CI는 PR에 적는다",
+        "review": "YES 독립 리뷰 열네 차. Worker 쪽과 전체: Codex CLI는 14차(b6c1234)에서 PASS, 새 문맥의 Claude reviewer는 13차(1f92b92, code가 같다)에서 PASS. 서버 쪽(Codex 구현): 새 문맥의 Claude reviewer가 139a58d에서 PASS, 그 뒤 서버 code 변경 없음. 열려 있던 medium 둘(N26, N27)은 소유자 지시 21이 수용 기준에서 빼 reviewer가 닫았다(풀린 것이 아니다: P1-003F, P1-003G). 마지막 문서 commit에 대한 두 reviewer의 확인은 PR에 적는다",
         "approval": "YES 소유자 지시 19 §6(2026-12-23): 이 요구사항을 채우기 위한 기존 아키텍처 범위 안의 변경과, 독립 리뷰·필수 CI 통과 뒤의 실제 merge. 새 외부 의존성·보안 정책 변경·범위를 벗어나는 설계 결정은 기존 승인 정책대로(그런 것이 생기면 PENDING으로 바꾼다)",
         "merged": "NO",
         "main_verified": "NO"
@@ -436,7 +436,7 @@
      "backlog": {
       "origin": "P1-003E, PR #45 (독립 리뷰 10–13차의 N26, N26-A, N26-B)",
       "cause": "일부 게시는 익지 않은 파일의 자리에 revision의 내용을 두는데 장부에는 그 내용의 크기가 없어 일부의 전체 크기를 이 PC에서 재지 못한다. 서버는 크기로 거절할 때 경로를 이름하지 않고, Worker는 그 일부를 1시간 기억한다",
-      "impact": "revision이 16 MiB 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안, 무관한 익은 변경의 동기화가 그 변경이 멈출 때까지(같은 일부이면 1시간까지) 늦어진다. 유실과 조기 게시는 없다",
+      "impact": "revision이 16 MiB 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안, 무관한 익은 변경의 동기화가 그 변경이 멈출 때까지 늦어지고 그 지연에는 상한이 없다(거절된 일부는 1시간 기억되고, 그 뒤 다시 보내 또 거절되면 다시 1시간이다). 유실과 조기 게시는 없다",
       "priority": "Medium",
       "target_phase": "P2 (진행 중에 개발)",
       "start_condition": "P2 진입. 기존 승인 범위 안의 Worker 쪽 변경이므로 자동 편입한다(소유자 지시 22 §1)",
@@ -480,7 +480,7 @@
       "start_condition": "P3의 다중 Worker orchestration 설계를 시작할 때. 설계안(ADR)이 먼저다",
       "due": "P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전",
       "approval_needed": "있음: 서버의 공개 계약(게시를 head 위에서만 받는 규칙, protobuf·API)을 바꾸게 되면 그 시점에 설계안과 함께 승인을 요청한다(소유자 지시 22 §1)",
-      "related": "PR #45; ADR-034 결정 7·한계 15; ADR-016 결정 3·6"
+      "related": "PR #45(독립 리뷰가 본 구현 commit 1f92b92); ADR-034 결정 7·한계 15; ADR-016 결정 3·6"
      }
     },
     {
@@ -514,7 +514,7 @@
       "start_condition": "internal/worker/configsync의 실패 기억·보고를 바꾸는 task가 생길 때(P1-003F가 그 하나일 수 있다)",
       "due": "P3 종료 전까지 재평가",
       "approval_needed": "없음",
-      "related": "PR #45; ADR-034 결정 5"
+      "related": "PR #45(독립 리뷰가 본 구현 commit 1f92b92); ADR-034 결정 5"
      }
     },
     {
