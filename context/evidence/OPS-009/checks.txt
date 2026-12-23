@@ -1,0 +1,25 @@
+끝내기 전에 돌린 검사 (2026-12-24 00:24–00:30 KST, HEAD 182ed23의 내용에 named_checks.txt의 끝 빈 줄만 고친 작업 tree)
+
+$ python3 scripts/validate_bundle.py
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 176 items, 122 open. This validator checks records and runs no product tests.
+exit 0
+
+$ python3 context/evidence/OPS-009/backlog_check_mutations.py   (출력 전체는 backlog_check_mutations.txt)
+24 cases, 0 not as expected
+exit 0
+
+$ mise exec -- make docs-check   (끝의 줄들)
+.
+----------------------------------------------------------------------
+Ran 66 tests in 55.602s
+
+OK
+exit 0
+
+$ python3 -c "json.load(...)"  # 두 파일
+json ok context/BACKLOG.yaml
+json ok context/ACTIVE_TASKS.yaml
+exit 0
+
+$ git diff --check origin/main
+exit 0 (출력 없음)
