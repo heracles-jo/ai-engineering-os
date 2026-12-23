@@ -3833,7 +3833,7 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 	t.Parallel()
 	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
-	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
+	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c'), "d.md": "d\n"}
 	for i := range 15 {
 		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
 	}
@@ -3884,6 +3884,7 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 		nothingRipe = false
 	}
 	e.write("personal/a.md", "a1\n")
+	e.remove("personal/d.md")
 	e.write("personal/b.md", text(528<<10, 'B'))
 	e.write("personal/c.md", "c 0\n")
 	found := c.at
@@ -3905,7 +3906,7 @@ func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
 		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
 	}
 	got := e.plane.sentFiles(t, 0)
-	if got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
+	if _, there := got["d.md"]; there || got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
 		t.Fatalf("the first publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
 	}
 	for i := range 4 {
