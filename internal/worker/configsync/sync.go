@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -273,10 +272,6 @@ type Syncer struct {
 	// glanced, when set, is told of every glance and may change what
 	// it found. Tests set it.
 	glanced func(*glimpse)
-	// measured, when set, is told of every measure of a revision's
-	// sizes settled takes: the commit, the sizes, and whether git was
-	// asked (read) or they were known. Tests set it.
-	measured func(commit string, sizes map[string]int64, read bool)
 	// wrote is, by the name of a scope's directory, the paths the last
 	// look changed there (applied, placed or undid files); undone,
 	// whether an application there failed (and was undone) or files it
@@ -685,30 +680,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// often does not keep this PC from publishing.
 		// What may be published: the ripe changes, all of them or, when
 		// the rest keeps changing, those alone (settled).
-		// The sizes of the revision's files, read of git once a look at
-		// the most: a revision the changes became is the one they were
-		// made on with them.
-		var known struct {
-			commit string
-			sizes  map[string]int64
-		}
-		measure := func(commit string) (map[string]int64, error) {
-			if known.sizes != nil && known.commit == commit {
-				if s.measured != nil {
-					s.measured(commit, known.sizes, false)
-				}
-				return known.sizes, nil
-			}
-			got, err := r.sizes(ctx, commit)
-			if err == nil {
-				known.commit, known.sizes = commit, got
-				if s.measured != nil {
-					s.measured(commit, got, true)
-				}
-			}
-			return got, err
-		}
-		sub := lc.only(s.settled(sc.ID, l, lc, current, measure))
+		sub := lc.only(s.settled(sc.ID, l, lc, current))
 		said := statementOf(l.GitCommit, sub.changes)
 		// Forgotten at its time, or when something else may be sent:
 		// not when nothing may be, for a moment.
@@ -716,7 +688,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			delete(s.failed, sc.ID)
 		}
 		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
-			base := l.GitCommit
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
@@ -730,17 +701,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The head is the revision the changes became: a wait on
 				// the heads waits on it.
 				s.heads[sc.ID] = became.ID
-				if known.sizes != nil && known.commit == base {
-					sizes := maps.Clone(known.sizes)
-					for p, sum := range sub.changes {
-						if sum == "" {
-							delete(sizes, p)
-						} else {
-							sizes[p] = int64(len(sub.content[p]))
-						}
-					}
-					known.commit, known.sizes = l.GitCommit, sizes
-				}
 			case err == nil:
 			case ctx.Err() != nil:
 				return err
@@ -760,7 +720,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// waits for the interval (settled leaves nothing of it to be
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
-			s.settled(sc.ID, l, lc, current, measure)
+			s.settled(sc.ID, l, lc, current)
 			changed = true
 		}
 		if changed {
@@ -857,39 +817,28 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //     it was first found at least confirmAge ago, and it was not
 //     changing while it was read (a path that was is no change: it is
 //     not sent);
-//   - when every change is ripe and nothing was changing, all of them,
-//     measured as a part is when a file of the revision is not sent
-//     (lc.uncounted: survey could not count its size);
+//   - when every change is ripe and nothing was changing, all of them;
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
-//     part: the ripe changes, but for those the revision of the part
-//     would leave out by the rules about a revision as a whole, by the
-//     rule survey holds the revision of all of them to (leftOut: new
-//     files that collide or are too many, and changes that grow the tree
-//     that do not fit, first fit in order of their paths, measured by the
-//     sizes git has of the revision's files; the rest may be what keeps
-//     it within them: a removal, a rename, a file made smaller). By this
-//     measure a change that does not grow the tree is never left out;
-//     survey, which takes the changes of the whole first fit at their new
-//     size, may have left one out already (tree.too_large) behind a
-//     growth before it in order of paths. A part that is empty is none;
+//     part: the ripe changes, but for the additions the revision of the
+//     part would leave out by the rules about a revision as a whole, by
+//     the rule survey holds the revision of all of them to (leftOut; the
+//     rest may be what keeps it within them: a removal, a rename). A
+//     change of a file the revision holds is never left out. A part that
+//     is empty is none;
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
-// ripe change that was left out (waiting) has none and is not to be
-// confirmed: no look is made for it. It goes with the rest, or once the
-// revision has room for it. When it is all that is left (the room is
-// taken by a file of the revision that is not sent: all is ripe, and all
-// is measured), nothing is left to be confirmed, and the look at the
-// interval, or one a change of the directory or of the head makes, tries
-// again. The sizes are measured only when something ripe may be published
-// (current), so a file that is not sent and nothing else costs no git.
+// ripe addition that was left out of a part (waiting) has none, and no
+// look is made for it alone: it goes with the rest, or in a part once the
+// revision has room for it. (It is never all that is left: were it, all
+// would be ripe, and all would go.)
 //
 // Changes that are not published now are left to be confirmed, and ripe
 // says when the first of them may be: when the directory follows the
 // head (current). When it does not, an application failed: nothing may be
 // published, and the look that tries again is the one at the interval,
 // not a prompt one that would only fail again.
-func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measure func(commit string) (map[string]int64, error)) map[string]bool {
+func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[string]bool {
 	now := s.now()
 	was := s.ages[scopeID]
 	ages := make(map[string]pathAge, len(lc.changes))
@@ -924,11 +873,10 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 	for p := range ripe {
 		waited = waited || now.Sub(ages[p].since) >= s.groupWait
 	}
-	whole := len(ripe) == len(ages) && !moving
 	switch {
-	case whole && (!lc.uncounted || len(ripe) == 0):
+	case len(ripe) == len(ages) && !moving:
 		out = ripe
-	case whole, waited:
+	case waited:
 		holds := make(map[string]bool, len(l.Files)+len(ripe))
 		for p := range l.Files {
 			holds[p] = true
@@ -940,27 +888,10 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 				holds[p] = true
 			}
 		}
-		// The size of the part's tree, by the sizes of the revision's
-		// files as git has them. When they cannot be read (the
-		// repository was lost, say), the part goes unmeasured, and the
-		// Control Plane judges it.
-		// Not measured when nothing may be published (not current): it
-		// would change nothing.
-		var sized *sizes
-		if measure != nil && current {
-			if was, err := measure(l.GitCommit); err == nil {
-				sized = &sizes{was: was, now: map[string]int64{}}
-				for p := range ripe {
-					if lc.changes[p] != "" {
-						sized.now[p] = int64(len(lc.content[p]))
-					}
-				}
-			}
-		}
 		left := leftOut(holds, func(p string) bool {
 			_, held := l.Files[p]
 			return ripe[p] && !held
-		}, sized)
+		})
 		out = map[string]bool{}
 		for p := range ripe {
 			if left[p] != "" {
@@ -979,25 +910,18 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool, measu
 	// The first time at which what is left may be published: all of it
 	// once the last is ripe, or one of it alone once it has waited for
 	// the rest. A file that was changing is read again a quiet time on.
-	// What waits for room (waiting) is not to be confirmed: it makes no
-	// look by itself. It is tried again with the rest, at the look at
-	// the interval, or at one that a change of the directory or of the
-	// head makes.
 	var next, all time.Time
-	confirming := false
 	for p, a := range ages {
-		if out[p] || waiting[p] {
+		if out[p] {
 			continue
 		}
-		confirming = true
 		all = later(all, a.since.Add(s.confirmAge))
-		alone := a.since.Add(max(s.confirmAge, s.groupWait))
-		if next.IsZero() || alone.Before(next) {
-			next = alone
+		if !waiting[p] {
+			alone := a.since.Add(max(s.confirmAge, s.groupWait))
+			if next.IsZero() || alone.Before(next) {
+				next = alone
+			}
 		}
-	}
-	if !confirming && !moving {
-		return out
 	}
 	if moving {
 		all = now.Add(s.confirmAge)
