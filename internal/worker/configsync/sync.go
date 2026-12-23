@@ -212,10 +212,11 @@ type Syncer struct {
 	// and when a look first found that (ADR-016 decision 4, ADR-034
 	// decision 2). A change is ripe when the look before found it too, it
 	// is at least confirmAge old, and it was not changing while it was
-	// read; whatever made the Worker look. A glance that finds a path
-	// changed makes the next look find it anew (touched): content a look
-	// found, that was then seen to change, is not the same content when a
-	// look finds it again.
+	// read; whatever made the Worker look. A glance that contradicts it, or
+	// finds its path changed and the file holding something else, makes
+	// the next look find it anew (observed): content a look found, that was
+	// then seen to change, is not the same content when a look finds it
+	// again.
 	ages map[string]map[string]pathAge
 	// groupWait is how long a ripe change waits for the other changes of
 	// its scope to ripen too, counted from when a look first found it:
@@ -1035,8 +1036,8 @@ type failure struct{ revision, rule, cause string }
 func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
 	rule, cause := ruleOf(err), ""
 	if rule == "" {
-		// Not a judgement of the revision: the disk, git. It is tried
-		// again at the next look.
+		// Not a judgement of the revision: the disk, git. It is
+		// remembered (stalled) and tried again at its time.
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
 	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
@@ -1145,7 +1146,8 @@ var reasonText = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 // advance applies head in place of the revision of l and makes l say so.
 // A refusal of the revision itself is remembered in l, so that the same
 // head is not fetched and judged again at every look; a failure to apply
-// it is not, and is tried again.
+// it is remembered by the caller (applyFailed: stalled), and tried again
+// at its time.
 func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *ledger, head Revision, keys map[string]ed25519.PublicKey) error {
 	said := statement(head, keys[head.KeyID])
 	if r := l.Refused; r != nil && r.Statement == said {
