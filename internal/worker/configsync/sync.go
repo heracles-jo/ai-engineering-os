@@ -508,8 +508,21 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return err
 	}
 
-	// An application that did not end is undone before anything else.
-	if err := s.recover(ctx, dir, t, r, l); err != nil {
+	// An application that did not end is undone before anything else:
+	// once per retry time, as every write here (stalled). While a failure
+	// to write is remembered, a journal left is not undone, and nothing
+	// else is done here either.
+	if st, ok := s.stalled[sc.ID]; ok && !s.began.Before(st.until) {
+		delete(s.stalled, sc.ID)
+	}
+	if _, waits := s.stalled[sc.ID]; waits {
+		if j, err := loadJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
+			return errors.Join(errUnfinished, err)
+		}
+	} else if err := s.recover(ctx, dir, t, r, l); err != nil {
+		if ctx.Err() == nil {
+			s.stall(sc.ID, l.RevisionID)
+		}
 		return err
 	}
 	own := sc.Kind == "user"
@@ -577,9 +590,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 	}
-	if st, ok := s.stalled[sc.ID]; ok && !s.began.Before(st.until) {
-		delete(s.stalled, sc.ID)
-	}
 	st, waits := s.stalled[sc.ID]
 	if waits {
 		// Writing here failed a moment ago: nothing is written here again
@@ -589,7 +599,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if h := sc.Head; !current && h != nil && l.Refused != nil && l.Refused.RevisionID == h.ID {
 			s.fail(&report, sc.ID, *h, refuse(l.Refused.Reason))
 		} else {
-			report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+			report.failed(st.head, "apply.failed")
 		}
 	} else if head := sc.Head; !current && head != nil {
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
@@ -624,8 +634,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-				s.fail(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
-				s.stall(sc.ID, l.RevisionID)
+				s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 				current = false
 			}
 			if lc, _, err = t.survey(&l); err != nil {
@@ -697,25 +706,25 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// again that is refused too). The report keeps the first failure
 		// of the look: a head refused in it says more.
 		report.Drift = l.Drift
-		if _, waits := s.stalled[sc.ID]; !waits {
-			if drift, err := s.settle(ctx, t, r, l); err == nil {
-				report.Drift = drift
-				if l.Drift != drift {
-					l.Drift = drift
-					if err := l.save(dir); err != nil {
-						return err
-					}
-				}
-			} else if ctx.Err() != nil {
-				return err
-			} else {
-				failed = true
-				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
-				s.stall(sc.ID, l.RevisionID)
-				if !report.Failed {
-					report.Failed, report.FailedRevisionID, report.Reason = true, l.RevisionID, "apply.failed"
+		if _, waits := s.stalled[sc.ID]; waits {
+			// Counted, not written.
+			if found, err := t.plan(l.Files, l.Files, false, nil); err == nil {
+				report.Drift = found.drift
+			}
+		} else if drift, err := s.settle(ctx, t, r, l); err == nil {
+			report.Drift = drift
+			if l.Drift != drift {
+				l.Drift = drift
+				if err := l.save(dir); err != nil {
+					return err
 				}
 			}
+		} else if ctx.Err() != nil {
+			return err
+		} else {
+			failed = true
+			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+			s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
@@ -985,20 +994,44 @@ func stamp(root *os.Root, p string) string {
 	return fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info))
 }
 
+// errUnfinished is why a look leaves a scope alone whose application did
+// not end and could not be undone: it is undone again at its time.
+var errUnfinished = errors.New("configsync: an application that did not end waits to be undone")
+
+// refusedByVerification says whether err is a refusal of a revision
+// itself, by its verification (its signature, its manifest, its files):
+// what advance remembers in l.Refused. Every other failure of an
+// application, typed (apply.changed_meanwhile, apply.not_undone) or not,
+// is a failure to write here: the scope's memory of it (stall) holds it.
+// Each failure is held by exactly one of the two.
+func refusedByVerification(err error) bool {
+	rule := ruleOf(err)
+	return rule != "" && !strings.HasPrefix(rule, "apply.")
+}
+
 // applyFailed reports that head could not be applied to the directory of
-// scopeID, and, unless it was refused by rule, remembers it (stall). A
-// refusal is remembered as such (l.Refused), and is met again at every
-// look: were it a failure to write, its memory would be renewed at every
+// scopeID, and remembers it: a refusal by verification is in l.Refused
+// (advance), met again at every look; anything else in the scope's
+// memory (stall). (A refusal in that memory would be renewed at every
 // look, and the files of the revision followed would never be written
-// again. It is the one place for both applications: of a head a listing
+// again.) It is the one place for both applications: of a head a listing
 // named, and of the revision a publication became. Only the Worker's own
-// context ending is no failure; an operation that ran out of its own
-// time is.
+// context ending is no failure; an operation that ran out of its own time
+// is.
 func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
 	s.fail(report, scopeID, head, err)
-	if ruleOf(err) == "" {
+	if !refusedByVerification(err) {
 		s.stall(scopeID, head.ID)
 	}
+}
+
+// writeFailed reports that files of the revision followed (rev) could not
+// be written into the directory of scopeID, when they are placed or
+// written again, and remembers it (stall), whatever the error: nothing
+// else remembers it (no head is refused).
+func (s *Syncer) writeFailed(report *Report, scopeID string, rev Revision, err error) {
+	s.fail(report, scopeID, rev, err)
+	s.stall(scopeID, rev.ID)
 }
 
 // stall remembers that writing into the directory of scopeID failed, for
@@ -1027,7 +1060,10 @@ type failedProposal struct {
 // revision, of which class.
 type failure struct{ revision, rule, cause string }
 
-// fail makes report say that head was not applied, and why. It is logged
+// fail makes report say that head was not applied, and why, unless the
+// report already says something of this scope failed in this look: the
+// first failure is the report (a head refused says more than the files of
+// the revision before it that could not be written). It is logged
 // once, not at every look for as long as it lasts, and again when the
 // cause becomes another: the runbook reads the cause from this line. What
 // was logged is remembered here and not read from the last report that
@@ -1040,7 +1076,9 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 		// remembered (stalled) and tried again at its time.
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
-	report.Failed, report.FailedRevisionID, report.Reason = true, head.ID, rule
+	if !report.failed(head.ID, rule) {
+		return
+	}
 	now := failure{revision: head.ID, rule: rule, cause: cause}
 	if s.logged[scopeID] == now {
 		return
@@ -1051,6 +1089,17 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 	} else {
 		s.log.Warn("a revision was refused", "scope", scopeID, "seq", head.Seq, "rule", rule)
 	}
+}
+
+// failed makes r say that revision id failed, for reason, unless it
+// already says something failed: the first failure of a look is its
+// report. It says whether it did.
+func (r *Report) failed(id, reason string) bool {
+	if r.Failed {
+		return false
+	}
+	r.Failed, r.FailedRevisionID, r.Reason = true, id, reason
+	return true
 }
 
 // conflicts lists the conflicts of l by path.
@@ -1156,7 +1205,7 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 		}
 	}
 	next, err := s.apply(ctx, dir, t, r, l, head, keys)
-	if rule := ruleOf(err); rule != "" && !strings.HasPrefix(rule, "apply.") {
+	if rule := ruleOf(err); refusedByVerification(err) {
 		// What was fetched of it is not kept.
 		switch {
 		case l.RevisionID == "":
