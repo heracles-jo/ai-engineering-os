@@ -927,7 +927,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 			g.view.listed["."] = !strings.HasPrefix(step.touched, notPath)
 			for p, a := range s.ages[scope] {
 				if p != step.touched {
-					g.view.entries[p] = true
+					g.view.entries[p] = noDirectory
 					g.view.seen[p] = observation{regular: true, size: a.size}
 				}
 			}
@@ -4760,8 +4760,8 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		// What glanceScope records when Info fails: the name, unseen.
 		v := newView()
 		v.listed["."] = true
-		v.entries["u.md"], v.unseen["u.md"] = true, true
-		v.entries["f.md"], v.seen["f.md"] = true, observation{regular: true, size: 1}
+		v.entries["u.md"], v.unseen["u.md"] = noDirectory, true
+		v.entries["f.md"], v.seen["f.md"] = noDirectory, observation{regular: true, size: 1}
 		check(t, v, want{"u.md", notKnown}, want{"f.md", something}, want{"x.md", nothing})
 	})
 	t.Run("the limit of entries", func(t *testing.T) {
@@ -4792,7 +4792,80 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 	})
 }
 
-// N36: what view.at says of a path, by what the glance knew of one
+// What a glance knew of one directory on the way to a path (the
+// ancestor), and of the path itself (the leaf): the rows of
+// TestWhatAViewSaysOfAPath and TestWhatAGlanceSaysOfAPath.
+type ancestor int
+
+const (
+	absentInListed ancestor = iota
+	absentInUnlisted
+	listedDir
+	unlistedDir
+	notWalkedDir // a directory whose name no revision may hold: entered, never listed
+	fileSeen     // something seen that is no directory
+	entryUnseen  // no directory, that could not be told of
+	fileNotTold  // no directory, not told of further (its name is no path a revision may hold)
+)
+
+var ancestorNames = []string{"absent in a listed directory", "absent in a directory not listed", "a listed directory", "a directory not listed", "a directory not walked", "something seen that is no directory", "an entry not told of", "no directory, of a name not told of"}
+
+type leaf int
+
+const (
+	leafFile leaf = iota
+	leafOther
+	leafUnseen
+	leafAbsent
+)
+
+type viewRow struct {
+	depth, at int // the ancestor is the at-th name of the path (0: the scope's directory)
+	kind      ancestor
+	want      [4]presence // file, other, unseen, absent
+}
+
+const (
+	S = something
+	N = nothing
+	U = notKnown
+)
+
+var viewRows = []viewRow{
+	{1, 0, listedDir, [4]presence{S, S, U, N}},
+	{1, 0, unlistedDir, [4]presence{S, S, U, U}},
+
+	{2, 1, absentInListed, [4]presence{N, N, N, N}},
+	{2, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+	{2, 1, listedDir, [4]presence{S, S, U, N}},
+	{2, 1, unlistedDir, [4]presence{S, S, U, U}},
+	{2, 1, notWalkedDir, [4]presence{S, S, U, U}},
+	{2, 1, fileSeen, [4]presence{N, N, N, N}},
+	{2, 1, entryUnseen, [4]presence{N, N, N, N}},
+	{2, 1, fileNotTold, [4]presence{N, N, N, N}},
+
+	{3, 1, absentInListed, [4]presence{N, N, N, N}},
+	{3, 1, absentInUnlisted, [4]presence{U, U, U, U}},
+	{3, 1, listedDir, [4]presence{S, S, U, N}},
+	// a was not listed to its end (the glance stopped in it), but
+	// a/b, which it came to, was.
+	{3, 1, unlistedDir, [4]presence{S, S, U, N}},
+	{3, 1, notWalkedDir, [4]presence{U, U, U, U}},
+	{3, 1, fileSeen, [4]presence{N, N, N, N}},
+	{3, 1, entryUnseen, [4]presence{N, N, N, N}},
+	{3, 1, fileNotTold, [4]presence{N, N, N, N}},
+
+	{3, 2, absentInListed, [4]presence{N, N, N, N}},
+	{3, 2, absentInUnlisted, [4]presence{U, U, U, U}},
+	{3, 2, listedDir, [4]presence{S, S, U, N}},
+	{3, 2, unlistedDir, [4]presence{S, S, U, U}},
+	{3, 2, notWalkedDir, [4]presence{S, S, U, U}},
+	{3, 2, fileSeen, [4]presence{N, N, N, N}},
+	{3, 2, entryUnseen, [4]presence{N, N, N, N}},
+	{3, 2, fileNotTold, [4]presence{N, N, N, N}},
+}
+
+// N36: what view.at says, of a view made by hand, of a path, by what the glance knew of one
 // directory on its way (the ancestor) and of the path itself (the leaf),
 // at every depth; every other directory on the way was listed to its end.
 // Each row writes out what at says for the four leaves: a file seen, an
@@ -4801,63 +4874,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 // ancestor that is absent): the ancestor decides them all the same.
 func TestWhatAViewSaysOfAPath(t *testing.T) {
 	t.Parallel()
-	const (
-		S = something
-		N = nothing
-		U = notKnown
-	)
-	type ancestor int
-	const (
-		absentInListed ancestor = iota
-		absentInUnlisted
-		listedDir
-		unlistedDir
-		notWalkedDir // a directory whose name no revision may hold: entered, never listed
-		fileSeen     // something seen that is no directory
-		entryUnseen
-	)
-	names := []string{"absent in a listed directory", "absent in a directory not listed", "a listed directory", "a directory not listed", "a directory not walked", "something seen that is no directory", "an entry not told of"}
-	type leaf int
-	const (
-		leafFile leaf = iota
-		leafOther
-		leafUnseen
-		leafAbsent
-	)
-	for _, row := range []struct {
-		depth, at int // the ancestor is the at-th name of the path (0: the scope's directory)
-		kind      ancestor
-		want      [4]presence // file, other, unseen, absent
-	}{
-		{1, 0, listedDir, [4]presence{S, S, U, N}},
-		{1, 0, unlistedDir, [4]presence{S, S, U, U}},
-
-		{2, 1, absentInListed, [4]presence{N, N, N, N}},
-		{2, 1, absentInUnlisted, [4]presence{U, U, U, U}},
-		{2, 1, listedDir, [4]presence{S, S, U, N}},
-		{2, 1, unlistedDir, [4]presence{S, S, U, U}},
-		{2, 1, notWalkedDir, [4]presence{S, S, U, U}},
-		{2, 1, fileSeen, [4]presence{N, N, N, N}},
-		{2, 1, entryUnseen, [4]presence{U, U, U, U}},
-
-		{3, 1, absentInListed, [4]presence{N, N, N, N}},
-		{3, 1, absentInUnlisted, [4]presence{U, U, U, U}},
-		{3, 1, listedDir, [4]presence{S, S, U, N}},
-		// a was not listed to its end (the glance stopped in it), but
-		// a/b, which it came to, was.
-		{3, 1, unlistedDir, [4]presence{S, S, U, N}},
-		{3, 1, notWalkedDir, [4]presence{U, U, U, U}},
-		{3, 1, fileSeen, [4]presence{N, N, N, N}},
-		{3, 1, entryUnseen, [4]presence{U, U, U, U}},
-
-		{3, 2, absentInListed, [4]presence{N, N, N, N}},
-		{3, 2, absentInUnlisted, [4]presence{U, U, U, U}},
-		{3, 2, listedDir, [4]presence{S, S, U, N}},
-		{3, 2, unlistedDir, [4]presence{S, S, U, U}},
-		{3, 2, notWalkedDir, [4]presence{S, S, U, U}},
-		{3, 2, fileSeen, [4]presence{N, N, N, N}},
-		{3, 2, entryUnseen, [4]presence{U, U, U, U}},
-	} {
+	for _, row := range viewRows {
 		parts := []string{"a", "b", "c"}[:row.depth]
 		p := strings.Join(parts, "/")
 		for lf := leafFile; lf <= leafAbsent; lf++ {
@@ -4867,7 +4884,7 @@ func TestWhatAViewSaysOfAPath(t *testing.T) {
 			for i := 0; i < row.depth; i++ {
 				if i > 0 {
 					dir = strings.Join(parts[:i], "/")
-					v.entries[dir] = true
+					v.entries[dir] = aDirectory
 				}
 				v.listed[dir] = true
 			}
@@ -4890,10 +4907,13 @@ func TestWhatAViewSaysOfAPath(t *testing.T) {
 				delete(v.listed, anc)
 			case fileSeen:
 				delete(v.listed, anc)
-				v.seen[anc] = observation{regular: true, size: 3}
+				v.entries[anc], v.seen[anc] = noDirectory, observation{regular: true, size: 3}
+			case fileNotTold:
+				delete(v.listed, anc)
+				v.entries[anc] = noDirectory
 			case entryUnseen:
 				delete(v.listed, anc)
-				v.unseen[anc] = true
+				v.entries[anc], v.unseen[anc] = noDirectory, true
 			}
 			if row.at > 0 && (row.kind == absentInListed || row.kind == absentInUnlisted || row.kind == notWalkedDir) {
 				// Nothing under a name that is not there, or under one the
@@ -4906,14 +4926,111 @@ func TestWhatAViewSaysOfAPath(t *testing.T) {
 			}
 			switch lf {
 			case leafFile:
-				v.entries[p], v.seen[p] = true, observation{regular: true, size: 5}
+				v.entries[p], v.seen[p] = noDirectory, observation{regular: true, size: 5}
 			case leafOther:
-				v.entries[p], v.seen[p] = true, observation{}
+				v.entries[p], v.seen[p] = noDirectory, observation{}
 			case leafUnseen:
-				v.entries[p], v.unseen[p] = true, true
+				v.entries[p], v.unseen[p] = noDirectory, true
 			}
 			if _, got := v.at(p); got != row.want[lf] {
-				t.Errorf("%s, the ancestor at %d %s, leaf %d: %d, want %d", p, row.at, names[row.kind], lf, got, row.want[lf])
+				t.Errorf("%s, the ancestor at %d %s, leaf %d: %d, want %d", p, row.at, ancestorNames[row.kind], lf, got, row.want[lf])
+			}
+		}
+	}
+}
+
+// F3: the rows of TestWhatAViewSaysOfAPath, of a view a glance made of a
+// real directory: every ancestor that can be made on disk (a link to a
+// directory and a file of a secret's name among them), every leaf that
+// can (a file, a link, nothing). What the glance cannot see under an
+// ancestor it does not walk is, by the rows, as nothing at the leaf.
+func TestWhatAGlanceSaysOfAPath(t *testing.T) {
+	t.Parallel()
+	type made struct {
+		name string
+		kind ancestor // the row it answers to
+		make func(path string) error
+	}
+	mkdir := func(path string) error { return os.Mkdir(path, 0o755) }
+	file := func(path string) error { return os.WriteFile(path, []byte("a file\n"), 0o644) }
+	ancestors := []made{
+		{"", absentInListed, nil},
+		{"", listedDir, mkdir},
+		{"with space", notWalkedDir, mkdir},
+		{"", fileSeen, file},
+		{"my.key", fileNotTold, file},
+		{"id_rsa_keys", fileNotTold, file},
+		{"", fileSeen, func(path string) error {
+			// A link to a directory: no directory as the directory
+			// says, and not followed.
+			if err := os.Mkdir(path+".there", 0o755); err != nil {
+				return err
+			}
+			return os.Symlink(filepath.Base(path)+".there", path)
+		}},
+	}
+	leaves := []leaf{leafFile, leafOther, leafAbsent}
+	for _, row := range viewRows {
+		if row.at == 0 {
+			continue
+		}
+		for ai, a := range ancestors {
+			if a.kind != row.kind {
+				continue
+			}
+			for _, lf := range leaves {
+				t.Run(fmt.Sprintf("%d/%d %s %d leaf %d", row.depth, row.at, ancestorNames[a.kind], ai, lf), func(t *testing.T) {
+					t.Parallel()
+					e := newEnv(t)
+					e.looks(1)
+					parts := []string{"a", "b", "c"}[:row.depth]
+					if a.name != "" {
+						parts[row.at-1] = a.name
+					}
+					p := strings.Join(parts, "/")
+					root := e.path("personal")
+					// The directories above the ancestor, then it.
+					for i := 1; i < row.at; i++ {
+						if err := os.Mkdir(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i], "/"))), 0o755); err != nil {
+							t.Fatal(err)
+						}
+					}
+					anc := filepath.Join(root, filepath.FromSlash(strings.Join(parts[:row.at], "/")))
+					if a.make != nil {
+						if err := a.make(anc); err != nil {
+							t.Fatal(err)
+						}
+					}
+					// Under a directory, the way and the leaf.
+					want := row.want[leafAbsent]
+					if a.kind == listedDir || a.kind == notWalkedDir {
+						for i := row.at + 1; i < row.depth; i++ {
+							if err := os.Mkdir(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i], "/"))), 0o755); err != nil {
+								t.Fatal(err)
+							}
+						}
+						leafPath := filepath.Join(root, filepath.FromSlash(p))
+						var err error
+						switch lf {
+						case leafFile:
+							err = os.WriteFile(leafPath, []byte("x\n"), 0o644)
+						case leafOther:
+							err = os.Symlink("elsewhere", leafPath)
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+						if a.kind == listedDir {
+							want = row.want[lf]
+						}
+					} else if lf != leafAbsent {
+						t.Skip("nothing can be under it")
+					}
+					g := e.syncer.glance()
+					if _, got := g.view.at(p); got != want {
+						t.Errorf("%s: %d, want %d (the view: %+v)", p, got, want, g.view)
+					}
+				})
 			}
 		}
 	}
@@ -4936,12 +5053,22 @@ func TestTheManifestIsMeasuredAsItIsWritten(t *testing.T) {
 	}
 }
 
-// N26: the size rule of a part leaves out changes that grow the tree, the
-// last by path first, until it fits; a change that does not grow it is
-// never left out, however large the tree.
+// N26: the size rule of a part takes the changes that grow the tree in
+// order of their paths, each that still fits (first fit), from the tree
+// with none of them; a change that does not grow it is never left out,
+// however large the tree.
 func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
 	t.Parallel()
 	const M = configspec.MaxTotalBytes
+	// big is the size of big.md that leaves room bytes in a tree of it and
+	// of files named in others, each of was bytes.
+	big := func(room int64, was int64, others ...string) int64 {
+		n := M - int64(manifestHeadBytes) - manifestEntryBytes("big.md") - room
+		for _, p := range others {
+			n -= manifestEntryBytes(p) + was
+		}
+		return n
+	}
 	for _, c := range []struct {
 		name     string
 		was, now map[string]int64
@@ -4954,10 +5081,52 @@ func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
 			want: map[string]string{},
 		},
 		{
-			name: "the last that grows goes first, and enough",
-			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 1000},
-			now:  map[string]int64{"a.md": 300, "b.md": 600, "c.md": 400},
-			want: map[string]string{"c.md": "tree.too_large", "b.md": "tree.too_large"},
+			name: "a small growth after a large one that does not fit",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 500_000, "b.md": 20},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "a small growth before a large one that does not fit",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 20, "b.md": 500_000},
+			want: map[string]string{"b.md": "tree.too_large"},
+		},
+		{
+			name: "a new file after a large growth that does not fit",
+			was:  map[string]int64{"a.md": 10, "big.md": M - 100_000},
+			now:  map[string]int64{"a.md": 500_000, "n.md": 20},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "the first that fits takes the room",
+			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": big(1000, 10, "a.md", "b.md")},
+			now:  map[string]int64{"a.md": 610, "b.md": 610},
+			want: map[string]string{"b.md": "tree.too_large"},
+		},
+		{
+			name: "a growth to the very size",
+			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
+			now:  map[string]int64{"a.md": 110},
+			want: map[string]string{},
+		},
+		{
+			name: "a growth to one byte more",
+			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
+			now:  map[string]int64{"a.md": 111},
+			want: map[string]string{"a.md": "tree.too_large"},
+		},
+		{
+			name: "a new file to the very size",
+			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
+			now:  map[string]int64{"n.md": 100},
+			want: map[string]string{},
+		},
+		{
+			name: "a new file to one byte more",
+			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
+			now:  map[string]int64{"n.md": 101},
+			want: map[string]string{"n.md": "tree.too_large"},
 		},
 		{
 			name: "what does not grow stays, though the tree is too large",
@@ -4983,5 +5152,100 @@ func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
 		if !maps.Equal(got, c.want) {
 			t.Errorf("%s: left out %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// F3: an ancestor that is a file of a name no revision may hold as a
+// file (a secret's name), though a directory may have it: the glance
+// knows it is no directory, and a change under it is contradicted.
+func TestAnAncestorThatIsAFileOfASecretName(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"d", "my.key", "id_rsa_keys", "auth.json", "certs.pem"} {
+		rel := dir + "/new.md"
+		if rule := configspec.CheckPath(rel); rule != "" {
+			t.Fatalf("%s: %s", rel, rule)
+		}
+		e := newEnv(t)
+		e.looks(1)
+		if err := os.WriteFile(e.path("personal/"+dir), []byte("a file\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		g := e.syncer.glance()
+		_, is := g.view.at(rel)
+		verdict := pathAge{digest: "0", size: 14}.against(g, rel)
+		if is != nothing || verdict != contradicts {
+			t.Errorf("%s: the glance saw %s as a file and says %d of the path under it (%d against a change there)", rel, dir, is, verdict)
+		}
+	}
+}
+
+// F3 through Run: TestAChangeUndoneBetweenGlancesIsFoundAnew, "a new file
+// whose directory was a file meanwhile", with the directory named d and
+// named my.key.
+func TestAnAncestorOfASecretNameThroughRun(t *testing.T) {
+	t.Parallel()
+	for _, dirName := range []string{"d", "my.key"} {
+		t.Run(dirName, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run("absent", time.Second, nil)
+			rel := dirName + "/new.md"
+			p := e.path("personal/" + rel)
+			d := e.path("personal/" + dirName)
+			var errs []error
+			do := func() {
+				if err := os.Remove(d); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					errs = append(errs, err)
+					return
+				}
+				errs = append(errs, errors.Join(os.Mkdir(d, 0o755), os.WriteFile(p, []byte("the first part"), 0o644)))
+			}
+			undo := func() {
+				errs = append(errs, errors.Join(os.RemoveAll(d), os.WriteFile(d, []byte("a file\n"), 0o644)))
+			}
+			r.count(func() int { r.blind = true; return 0 })
+			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
+			step, again, established := 0, 0, false
+			r.count(func() int {
+				r.onList = func() {
+					switch step {
+					case 0:
+						step = 1
+						if err := os.WriteFile(d, []byte("a file\n"), 0o644); err != nil {
+							errs = append(errs, err)
+						}
+						g := e.syncer.glance()
+						r.frozen = &g
+						do()
+					case 2:
+						step, again = 3, r.lists
+						do()
+					}
+				}
+				r.onLooked = func(int) {
+					if step == 1 {
+						_, established = r.syncer.ages[e.personal.ID][rel]
+						step = 2
+						undo()
+					}
+				}
+				return 0
+			})
+			waitFor(t, "the change made again", func() bool { return r.count(func() int { return step }) == 3 })
+			waitFor(t, "the look that found it made again", func() bool { return r.looked() >= again })
+			r.count(func() int {
+				if !established {
+					t.Errorf("the first look did not find %s changed", rel)
+				}
+				if err := errors.Join(errs...); err != nil || len(errs) != 3 {
+					t.Errorf("the changes: %v", errs)
+				}
+				if len(r.publishedAt) > 0 && r.publishedAt[0] <= again {
+					t.Errorf("published by look %d, the one that found it made again (%d) or before", r.publishedAt[0], again)
+				}
+				return 0
+			})
+		})
 	}
 }

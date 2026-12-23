@@ -497,14 +497,16 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// application, or files it placed, failed: what it wrote then was
 	// undone or is half of it.
 	wrote, failed := map[string]bool{}, false
-	applied, reported := "", false
+	// The revision the record of the scope names, once it was read
+	// (read): "" when nothing is applied yet.
+	applied, read, reported := "", false, false
 	defer func() {
 		if len(wrote) > 0 {
 			s.wrote[name] = wrote
 			s.undone[name] = failed
 		}
 		if st, ok := s.stalled[sc.ID]; ok && err != nil && !reported && ctx.Err() == nil {
-			err = errors.Join(err, s.send(ctx, st.failed(sc.ID, applied)))
+			err = errors.Join(err, s.send(ctx, st.failed(sc.ID, read, applied)))
 		}
 	}()
 	dir := filepath.Join(s.o.StateDir, ledgerDir, sc.ID)
@@ -515,7 +517,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
-	applied = l.RevisionID
+	applied, read = l.RevisionID, true
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
 		return err
@@ -863,10 +865,13 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //     would leave out by the rules about a revision as a whole, by the
 //     rule survey holds the revision of all of them to (leftOut: new
 //     files that collide or are too many, and changes that grow the tree
-//     past its size, measured by the sizes git has of the revision's
-//     files; the rest may be what keeps it within them: a removal, a
-//     rename, a file made smaller). A change that does not grow the tree
-//     is never left out. A part that is empty is none;
+//     that do not fit, first fit in order of their paths, measured by the
+//     sizes git has of the revision's files; the rest may be what keeps
+//     it within them: a removal, a rename, a file made smaller). By this
+//     measure a change that does not grow the tree is never left out;
+//     survey, which takes the changes of the whole first fit at their new
+//     size, may have left one out already (tree.too_large) behind a
+//     growth before it in order of paths. A part that is empty is none;
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
@@ -1151,12 +1156,13 @@ type stalledHead struct {
 // leaves the scope before its report is made: the report of the look that
 // failed, or, when that look left before its report was made, one that
 // says the same failure. applied is the revision the record of the scope
-// names ("" when it was not read: then that report alone, or none).
-func (st stalledHead) failed(scopeID, applied string) Report {
+// names, when it was read ("" when nothing is applied yet: the failure is
+// reported all the same); when it was not, that report alone, or none.
+func (st stalledHead) failed(scopeID string, read bool, applied string) Report {
 	if st.report.Failed {
 		return st.report
 	}
-	if applied == "" {
+	if !read {
 		return Report{}
 	}
 	r := Report{ScopeID: scopeID, AppliedRevisionID: applied}

@@ -431,6 +431,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.unsynced[p] = r.Rule
 			continue
 		}
+		// First fit in order of paths, at the new size: the size of the
+		// file in the revision is not known here, so a file made smaller
+		// may not fit after a file before it that grows (tree.too_large),
+		// though alone it would only make room. (The measure of a part,
+		// leftOut, never leaves out a change that does not grow.)
 		size := int64(len(data))
 		if was == "" {
 			size += manifestEntryBytes(p)
@@ -474,9 +479,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 // revision's; the new one is left out), and more files than one may hold
 // (the new ones last in order of their paths) leave out new files only;
 // and, when the sizes are known (sized), more bytes than a revision may
-// have leaves out the changes that grow the tree (a new file counts from
-// nothing), the last in order of their paths first: a change that does not
-// grow the tree is never left out. It is the one rule for a revision of
+// have leaves out changes that grow the tree (a new file counts from
+// nothing): those that do not fit, taken in order of their paths, first
+// fit. In this measure a change that does not grow the tree is never left
+// out; survey, which takes the changes of the whole first fit at their
+// new size without the sizes of the revision, may leave out one that
+// makes a file smaller behind one that grows it (see survey). It is the one rule for a revision of
 // every change (survey, which measures the size of that revision as it
 // reads the files: sized is nil) and for one of a part of them
 // (Syncer.settled).
@@ -500,34 +508,45 @@ func leftOut(holds map[string]bool, isNew func(string) bool, sized *sizes) map[s
 	if sized == nil {
 		return out
 	}
-	// The tree's size by the Control Plane's measure: every file at its
-	// size after the change, or in the revision when it has none here or
-	// was left out, and the manifest.
-	size := func(p string) int64 {
-		if n, changed := sized.now[p]; changed && out[p] == "" {
-			return n
-		}
-		return sized.was[p]
+	// The tree's size by the Control Plane's measure: every file and the
+	// manifest. First with every change that grows the tree left at its
+	// size in the revision (a new file not there), which is within the
+	// limit whenever the revision is; then the changes that grow it, in
+	// order of their paths, each taken when it still fits and left out
+	// when it does not (first fit, as survey takes the changes of the
+	// whole).
+	grows := func(p string) bool {
+		n, changed := sized.now[p]
+		return changed && out[p] == "" && n > sized.was[p]
 	}
 	total := int64(manifestHeadBytes)
+	var growing []string
 	for _, p := range names {
-		if isNew(p) && out[p] != "" {
-			continue
+		switch {
+		case isNew(p) && out[p] != "":
+		case grows(p):
+			growing = append(growing, p)
+			if !isNew(p) {
+				total += manifestEntryBytes(p) + sized.was[p]
+			}
+		default:
+			n, changed := sized.now[p]
+			if !changed || out[p] != "" {
+				n = sized.was[p]
+			}
+			total += manifestEntryBytes(p) + n
 		}
-		total += manifestEntryBytes(p) + size(p)
 	}
-	for i := len(names) - 1; i >= 0 && total > configspec.MaxTotalBytes; i-- {
-		p := names[i]
-		n, changed := sized.now[p]
-		if !changed || out[p] != "" || n <= sized.was[p] {
+	for _, p := range growing {
+		more := sized.now[p] - sized.was[p]
+		if isNew(p) {
+			more = manifestEntryBytes(p) + sized.now[p]
+		}
+		if total+more > configspec.MaxTotalBytes {
+			out[p] = "tree.too_large"
 			continue
 		}
-		if isNew(p) {
-			total -= manifestEntryBytes(p) + n
-		} else {
-			total -= n - sized.was[p]
-		}
-		out[p] = "tree.too_large"
+		total += more
 	}
 	return out
 }
