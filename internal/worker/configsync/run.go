@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -472,6 +473,18 @@ func (g glimpse) ownChanges(was glimpse) map[string]string {
 	return out
 }
 
+// whole says whether the glance saw all of the owner's own scope: it
+// could open and list every directory of it and stopped nowhere. A path
+// missing from a glimpse that is not whole may be one it did not see.
+func (g glimpse) whole() bool {
+	for k := range g.own {
+		if strings.HasPrefix(k, notPath) {
+			return false
+		}
+	}
+	return true
+}
+
 func (g glimpse) same(o glimpse) bool {
 	return g.other == o.other && maps.Equal(g.own, o.own)
 }
@@ -600,7 +613,14 @@ func glanceScope(emit func(key, value string), top *os.Root, name string) {
 				emit(name, "gone")
 				continue
 			}
-			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
+			// The kind first, as the look decides it (a file with the
+			// setuid, setgid or sticky bit is an ordinary file too); the
+			// mode after it, for what changes.
+			kind := "file"
+			if !info.Mode().IsRegular() {
+				kind = "other"
+			}
+			emit(name, fmt.Sprintf("%s %d %v %d%s", kind, info.Size(), info.Mode(), info.ModTime().UnixNano(), inode(info)))
 		}
 		return true
 	}

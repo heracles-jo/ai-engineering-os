@@ -739,7 +739,7 @@ func (a pathAge) fits(seen string) bool {
 		return seen == ""
 	}
 	f := strings.Fields(seen)
-	if len(f) < 2 || !strings.HasPrefix(f[0], "-") {
+	if len(f) < 2 || f[0] != "file" {
 		return false
 	}
 	n, err := strconv.ParseInt(f[1], 10, 64)
@@ -900,14 +900,17 @@ func (s *Syncer) touched(seen map[string]string) {
 
 // contradicted is told every glance of the directories: a change of the
 // owner's own scope that what the glance saw at its path cannot be (fits:
-// nothing there for a file, something for a removal, another size, no
-// ordinary file) is found anew by the next look, whatever the glance
-// before saw there. (A look may have found it between the two, and the
-// writer undone it before either.)
+// something for a removal, another size, no ordinary file; nothing for a
+// file, when the glance saw the whole scope) is found anew by the next
+// look, whatever the glance before saw there. (A look may have found it
+// between the two, and the writer undone it before either.) What a
+// glance did not see is left to the looks: they read it again.
 func (s *Syncer) contradicted(g glimpse) {
+	whole := g.whole()
 	for _, ages := range s.ages {
 		for p, a := range ages {
-			if !a.fits(g.own[p]) {
+			seen, there := g.own[p]
+			if (there || whole) && !a.fits(seen) {
 				delete(ages, p)
 			}
 		}

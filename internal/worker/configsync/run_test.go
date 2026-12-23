@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"math"
@@ -3423,4 +3424,85 @@ func TestAFileNeverPlacedIsNoRenameHere(t *testing.T) {
 	if raw, err := os.ReadFile(e.path("personal/foo.md")); err != nil || string(raw) != "mine\n" {
 		t.Fatalf("the owner's file: %q, %v", raw, err)
 	}
+}
+
+// N24: a file with the setuid, setgid or sticky bit is an ordinary file
+// to the glance as to the look: it ripens and goes, its bytes as they are.
+func TestAFileWithSpecialModeBitsIsPublished(t *testing.T) {
+	t.Parallel()
+	for _, bit := range []fs.FileMode{fs.ModeSetgid, fs.ModeSticky, fs.ModeSetuid} {
+		t.Run(bit.String(), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			r := e.run("absent", time.Second, nil)
+			p := e.path("personal/s.md")
+			if err := os.WriteFile(p, []byte("special\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(p, 0o644|bit); err != nil {
+				t.Skipf("the system does not let this user set %v: %v", bit, err)
+			}
+			if info, err := os.Lstat(p); err != nil || info.Mode()&bit == 0 || !info.Mode().IsRegular() {
+				t.Skipf("the system did not keep %v: %v, %v", bit, info, err)
+			}
+			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+			if got := r.sentFiles(t, 0); got["s.md"] != "special\n" || got["x.md"] != "x\n" {
+				t.Fatalf("published %v", got)
+			}
+		})
+	}
+}
+
+// N25: a glance that did not see the whole scope does not take a path it
+// did not see for one that is gone. (A) The sync directory can be passed
+// through but not listed: the looks reach personal/ by its path, the
+// glance cannot open the directory. (B) The glance stops at maxScanned
+// entries, empty directories counted, before the file; the look counts
+// files. Either way the file goes.
+func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
+	t.Parallel()
+	t.Run("a sync directory that cannot be listed", func(t *testing.T) {
+		t.Parallel()
+		if os.Geteuid() == 0 {
+			t.Skip("as root every directory can be listed")
+		}
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		r := e.run("absent", time.Second, nil)
+		t.Cleanup(func() { _ = os.Chmod(e.syncDir, 0o755) })
+		if err := os.Chmod(e.syncDir, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		if f, err := os.Open(e.syncDir); err == nil {
+			f.Close()
+			t.Skip("the sync directory can still be opened")
+		}
+		e.write("personal/a.md", "a1\n")
+		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+		if got := r.sentFiles(t, 0); got["a.md"] != "a1\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
+	t.Run("more entries than a glance looks at", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+		e.looks(2)
+		for i := range maxScanned + 1 {
+			if err := os.Mkdir(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The glance stops in the directories, before z.md comes.
+		if g := e.syncer.glance(); g.whole() {
+			t.Fatal("the glance saw the whole scope")
+		}
+		r := e.run("absent", time.Second, nil)
+		e.write("personal/z.md", "z\n")
+		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
+		if got := r.sentFiles(t, 0); got["z.md"] != "z\n" {
+			t.Fatalf("published %v", got)
+		}
+	})
 }
