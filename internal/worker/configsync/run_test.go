@@ -901,12 +901,14 @@ func TestTheAgeOfChanges(t *testing.T) {
 		c.pass(step.pass)
 		if step.touched != "" {
 			// A glance that saw step.touched gone (or, for a key that is
-			// no path, could not see it all), and the rest as the look
-			// found it.
-			g := glimpse{seen: map[string]observation{}, whole: !strings.HasPrefix(step.touched, notPath)}
+			// no path, could not list the directory), and the rest as the
+			// look found it.
+			g := glimpse{view: newView()}
+			g.view.listed["."] = !strings.HasPrefix(step.touched, notPath)
 			for p, a := range s.ages[scope] {
 				if p != step.touched {
-					g.seen[p] = observation{regular: true, size: a.size}
+					g.view.entries[p] = true
+					g.view.seen[p] = observation{regular: true, size: a.size}
 				}
 			}
 			s.observed(g, map[string]string{step.touched: ""})
@@ -2799,8 +2801,9 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	// A glance that stopped before it came to a.md says nothing of it:
 	// the age stays, unread (the looks read it again).
 	g := s.glance()
-	g.whole = false
-	delete(g.seen, "a.md")
+	delete(g.view.listed, ".")
+	delete(g.view.entries, "a.md")
+	delete(g.view.seen, "a.md")
 	g.own[notPath+"more"] = ""
 	was := s.ages[scope]["a.md"]
 	s.sawChange(g, notPath+"more")
@@ -3306,15 +3309,37 @@ func TestAFileWhoseSpellingIsNotKnownIsNoRename(t *testing.T) {
 // not published by that look; and so for a removal undone and done again.
 func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 	t.Parallel()
-	for _, removal := range []bool{false, true} {
-		name := "a new file"
-		if removal {
-			name = "a removal"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		removal, locked bool
+	}{
+		{"a new file", false, false},
+		{"a removal", true, false},
+		// N31: a directory the glance cannot list is no reason not to
+		// know what is in one it listed.
+		{"a new file beside a directory that cannot be listed", false, true},
+		{"a removal beside a directory that cannot be listed", true, true},
+	} {
+		removal := c.removal
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
 			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			if c.locked {
+				if os.Geteuid() == 0 {
+					t.Skip("as root every directory can be listed")
+				}
+				e.looks(2)
+				locked := e.path("personal/locked")
+				e.write("personal/locked/y.md", "y\n")
+				if err := os.Chmod(locked, 0); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+				if g := e.syncer.glance(); g.view.listed["locked"] || !g.view.listed["."] {
+					t.Fatalf("listed: %v", g.view.listed)
+				}
+			}
 			// Looks at the interval: the glances find nothing to look for.
 			r := e.run("absent", time.Second, nil)
 			rel := "x.md"
@@ -3555,8 +3580,8 @@ func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
 			}
 		}
 		// The glance stops in the directories, before z.md comes.
-		if g := e.syncer.glance(); g.whole {
-			t.Fatal("the glance saw the whole scope")
+		if g := e.syncer.glance(); g.view.listed["."] {
+			t.Fatal("the glance listed the whole directory")
 		}
 		r := e.run("absent", time.Second, nil)
 		e.write("personal/z.md", "z\n")
@@ -4062,4 +4087,127 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 			})
 		})
 	}
+}
+
+// N31: what a glance knows of a path is known of that path: nothing is at
+// it when a directory on its way was listed to its end without its next
+// name; it is not known only when no such directory is there (the one
+// that would hold it could not be listed, or the glance stopped before its
+// end), or when its own entry could not be told of.
+func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
+	t.Parallel()
+	glanced := func(t *testing.T, dir string) view {
+		t.Helper()
+		top, err := os.OpenRoot(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer top.Close()
+		v := newView()
+		glanceScope(func(string, string) {}, &v, top, "personal")
+		return v
+	}
+	mk := func(t *testing.T, dir string, files ...string) {
+		t.Helper()
+		for _, f := range files {
+			p := filepath.Join(dir, "personal", filepath.FromSlash(f))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte("12345"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	type want struct {
+		path string
+		is   presence
+	}
+	check := func(t *testing.T, v view, wants ...want) {
+		t.Helper()
+		for _, w := range wants {
+			if _, is := v.at(w.path); is != w.is {
+				t.Errorf("%s: %d, want %d", w.path, is, w.is)
+			}
+		}
+	}
+	t.Run("listed directories", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		mk(t, dir, "f.md", "d/g.md", "d/sub/h.md")
+		v := glanced(t, dir)
+		if o, is := v.at("f.md"); is != something || !o.regular || o.size != 5 {
+			t.Errorf("f.md: %+v %d", o, is)
+		}
+		if o, is := v.at("d"); is != something || o.regular {
+			t.Errorf("d: %+v %d", o, is)
+		}
+		check(t, v,
+			want{"d/sub/h.md", something},
+			want{"x.md", nothing},
+			// Its directory is gone from one listed to its end.
+			want{"gone/x.md", nothing},
+			want{"gone/deeper/x.md", nothing},
+			want{"d/gone/x.md", nothing},
+			want{"d/sub/x.md", nothing},
+		)
+	})
+	t.Run("a directory that cannot be listed", func(t *testing.T) {
+		t.Parallel()
+		if os.Geteuid() == 0 {
+			t.Skip("as root every directory can be listed")
+		}
+		dir := t.TempDir()
+		mk(t, dir, "f.md", "locked/y.md", "d/g.md")
+		locked := filepath.Join(dir, "personal", "locked")
+		if err := os.Chmod(locked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		v := glanced(t, dir)
+		check(t, v,
+			want{"locked/y.md", notKnown},
+			want{"locked/sub/z.md", notKnown},
+			// Everything else as it is.
+			want{"f.md", something},
+			want{"x.md", nothing},
+			want{"d/x.md", nothing},
+			want{"gone/x.md", nothing},
+		)
+	})
+	t.Run("an entry that could not be told of", func(t *testing.T) {
+		t.Parallel()
+		// What glanceScope records when Info fails: the name, unseen.
+		v := newView()
+		v.listed["."] = true
+		v.entries["u.md"], v.unseen["u.md"] = true, true
+		v.entries["f.md"], v.seen["f.md"] = true, observation{regular: true, size: 1}
+		check(t, v, want{"u.md", notKnown}, want{"f.md", something}, want{"x.md", nothing})
+	})
+	t.Run("the limit of entries", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		// a/ comes first and is listed; the glance stops in the d…
+		// directories, before m/ and z.md.
+		mk(t, dir, "a/f.md", "m/f.md", "z.md")
+		for i := range maxScanned {
+			if err := os.Mkdir(filepath.Join(dir, "personal", fmt.Sprintf("d%05d", i)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		v := glanced(t, dir)
+		if v.listed["."] {
+			t.Fatal("the glance listed the whole directory")
+		}
+		check(t, v,
+			want{"a/f.md", something},
+			// After its directory was listed to its end.
+			want{"a/x.md", nothing},
+			// Before the glance came to it.
+			want{"z.md", notKnown},
+			want{"m/f.md", notKnown},
+			want{"m/x.md", notKnown},
+			want{"b.md", notKnown},
+		)
+	})
 }

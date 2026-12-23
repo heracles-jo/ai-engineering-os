@@ -763,20 +763,21 @@ const (
 	contradicts
 )
 
-// against says what g says of the change a at path p: something there
-// for a removal, nothing there for a file (when g saw the whole scope),
-// no ordinary file, or another size, contradicts it.
+// against says what g says of the change a at path p (view.at):
+// something there for a removal, nothing there for a file, no ordinary
+// file, or another size, contradicts it; what the glance does not know
+// there is unknown.
 func (a pathAge) against(g glimpse, p string) verdict {
-	o, there := g.seen[p]
+	o, there := g.view.at(p)
 	switch {
-	case !there && !g.whole:
+	case there == notKnown:
 		return unknown
 	case a.digest == "":
-		if there {
+		if there == something {
 			return contradicts
 		}
 		return consistent
-	case there && o.regular && o.size == a.size:
+	case there == something && o.regular && o.size == a.size:
 		return consistent
 	}
 	return contradicts
@@ -932,14 +933,15 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 
 // observed is told every glance of the directories, with what it found
 // changed in the owner's own scope since the glance before (by path; keys
-// that are no path are ignored: what they stand for is in g.whole). A
+// that are no path are ignored: what they stand for is in g.view). A
 // change a look found keeps its age unless the glance contradicts it
 // (against), whatever the glance before saw there: a look may have found
 // it between the two, and the writer undone it before either. One the
 // glance saw changed and is consistent with keeps it only when the file
 // still holds what the look found, read as a look reads it, and did not
-// change while it was read: its times or its mode alone changed. One it
-// did not see keeps it, unread: the next looks read it again.
+// change while it was read: its times or its mode alone changed. One whose
+// path the glance does not know (view.at) keeps it, unread: the next
+// looks read it again.
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	for _, ages := range s.ages {
 		for p, a := range ages {

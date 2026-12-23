@@ -466,15 +466,70 @@ func headsKey(heads map[string]string) string {
 
 // glimpse is what a glance found: of the directory of the owner's own
 // scope, what each path was as text, for what changed (and what could not
-// be looked at, under keys that are no path), what it was (seen), and
-// whether the glance saw all of it (whole: it could open and list every
-// directory of it and stopped nowhere; a path missing from a glimpse that
-// is not whole may be one it did not see); and a digest of the rest.
+// be looked at, under keys that are no path), and what it knows of each
+// path (view); and a digest of the rest.
 type glimpse struct {
 	own   map[string]string
-	seen  map[string]observation
-	whole bool
+	view  view
 	other string
+}
+
+// view is what a glance knows of the paths of the owner's own scope:
+// what it saw at each path it could tell of (seen), every name it found
+// in a directory (entries), the directories it listed to their end
+// (listed: it read them and was not stopped before their last entry by
+// the limit), and the entries it found but could not tell of (unseen).
+type view struct {
+	seen    map[string]observation
+	entries map[string]bool
+	listed  map[string]bool
+	unseen  map[string]bool
+}
+
+func newView() view {
+	return view{seen: map[string]observation{}, entries: map[string]bool{}, listed: map[string]bool{}, unseen: map[string]bool{}}
+}
+
+// presence is what a glance knows of whether something is at a path.
+type presence int
+
+const (
+	notKnown presence = iota
+	nothing
+	something
+)
+
+// at says what the glance knows to be at path p: what it saw there, when
+// it could tell; something else (no observation: a directory, a name no
+// revision may hold); nothing (a directory on the way was listed to its
+// end and does not hold the next name of the path); or not known (no such
+// directory: the one that would hold it could not be listed, the glance
+// stopped before its end, or the way to it is not known; or the entry was
+// found and could not be told of).
+func (v view) at(p string) (observation, presence) {
+	if o, ok := v.seen[p]; ok {
+		return o, something
+	}
+	if v.unseen[p] {
+		return observation{}, notKnown
+	}
+	dir := "."
+	for i := 0; ; {
+		next := strings.IndexByte(p[i:], '/')
+		child := p
+		if next >= 0 {
+			child = p[:i+next]
+		}
+		switch {
+		case !v.entries[child] && v.listed[dir]:
+			return observation{}, nothing
+		case !v.entries[child]:
+			return observation{}, notKnown
+		case next < 0:
+			return observation{}, something
+		}
+		dir, i = child, i+next+1
+	}
 }
 
 // observation is what a glance saw at a path: an ordinary file as the
@@ -531,23 +586,18 @@ func (s *Syncer) glance() (out glimpse) {
 	if s.glanced != nil {
 		defer s.glanced(&out)
 	}
-	out = glimpse{own: map[string]string{}, seen: map[string]observation{}, whole: true}
+	out = glimpse{own: map[string]string{}, view: newView()}
 	top, err := openReal(nil, s.o.SyncDir)
 	if top != nil {
 		defer top.Close()
 	}
 	for _, name := range slices.Sorted(maps.Values(kindDirs)) {
 		if name == kindDirs["user"] {
-			emit := func(k, v string) {
-				out.own[k] = v
-				if strings.HasPrefix(k, notPath) {
-					out.whole = false
-				}
-			}
+			emit := func(k, v string) { out.own[k] = v }
 			if err != nil {
 				emit(notPath+"directory", "none")
 			} else {
-				glanceScope(emit, func(p string, o observation) { out.seen[p] = o }, top, name)
+				glanceScope(emit, &out.view, top, name)
 			}
 			continue
 		}
@@ -556,7 +606,7 @@ func (s *Syncer) glance() (out glimpse) {
 		if err != nil {
 			emit(notPath+"directory", "none")
 		} else {
-			glanceScope(emit, func(string, observation) {}, top, name)
+			glanceScope(emit, nil, top, name)
 		}
 		out.other += hex.EncodeToString(sum.Sum(nil))
 	}
@@ -589,7 +639,7 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 	return root, nil
 }
 
-func glanceScope(emit func(key, value string), see func(string, observation), top *os.Root, name string) {
+func glanceScope(emit func(key, value string), v *view, top *os.Root, name string) {
 	root, err := openReal(top, name)
 	if err != nil {
 		emit(notPath+"unopened", fmt.Sprint(errors.Is(err, fs.ErrNotExist)))
@@ -612,9 +662,14 @@ func glanceScope(emit func(key, value string), see func(string, observation), to
 				continue
 			}
 			if n++; n > maxScanned {
-				// The look says there are too many.
+				// The glance stops: this directory, and every one it is
+				// in, is not listed to its end. (The look counts files
+				// only: it may see further.)
 				emit(notPath+"more", "")
 				return false
+			}
+			if v != nil {
+				v.entries[name] = true
 			}
 			if e.IsDir() {
 				// Nothing under it can be in a revision: its name, or one
@@ -632,12 +687,21 @@ func glanceScope(emit func(key, value string), see func(string, observation), to
 			}
 			info, err := e.Info()
 			if err != nil {
-				// Listed, and gone or not to be told of by now: not seen.
+				// Listed, and gone or not to be told of by now: this
+				// entry is not known, nothing else.
+				if v != nil {
+					v.unseen[name] = true
+				}
 				emit(notPath+"gone "+name, "")
 				continue
 			}
-			see(name, observation{regular: info.Mode().IsRegular(), size: info.Size()})
+			if v != nil {
+				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size()}
+			}
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
+		}
+		if v != nil {
+			v.listed[dir] = true
 		}
 		return true
 	}
