@@ -210,8 +210,87 @@ PR #39의 1차 수정본은 기본 실행 4와 두 독립 reviewer의 재검토�
 
 실행 기록이 적은 "Mac 1의 임시 디렉터리가 남았다"는 것은 그 뒤 orchestrator가 지웠다(2026-12-22, 증거 directory만 남겼다).
 
+## 옛 서버 + P1-003E의 새 Worker: 시나리오 12 (2026-12-23 측정, 2026-12-24 수록)
+
+[oldserver_b6c1234/](oldserver_b6c1234/SUMMARY.md). 옛 Control Plane(main `b9f7638`, `AwaitConfig` 없음)에 `b6c1234`에서 build한 Worker A·B를 붙인 한 실행(15:22:10Z–15:54:19Z, gRPC, 다시 돌린 것 없음)이다. 측정 agent(Claude)가 돌렸고 독립 리뷰가 아니다. 시나리오 1·2의 40건은 PR #45의 증거(`context/evidence/P1-003E/measurement/oldserver_b6c1234_trials.csv`)와 같은 값이고, 그 문서가 "P1 gate의 증거에 적는다"고 남긴 시나리오 12(다른 파일을 계속 저장하는 동안 끝난 파일) 20건이 여기 있다: 20/20 성공, 내용 일치 20/20, 30초 초과 0건, 중앙값 12.22초, P95 16.73초, 최대 17.52초(`tables.md`). 받는 쪽은 서버의 알림 없이 주기로 묻는다(게시→적용 0.58–8.83초).
+
+이 directory의 파일은 측정 agent가 장비의 주소·이름·계정·경로를 가린 사본에서 옮겼다(`SUMMARY.md` = 그 사본의 `SUMMARY_oldserver.md`, `tables.md`, `trials.csv`, `clock_offsets.csv`, `load_start_end.txt`). 두 CSV의 줄 끝(CRLF)만 LF로 바꿨고 값은 바꾸지 않았다. `SUMMARY.md`가 가리키는 `fix_b6c1234/`, `harness_8445030/`은 저장소 밖 측정 directory의 이름이다. log와 장비 정보가 든 원본은 싣지 않았다.
+
+## 감사 도구 (main `dde676b`)
+
+[pr_audit_dde676b.txt](pr_audit_dde676b.txt): PR #45의 merge 뒤 `scripts/pr-audit.py`를 다시 돌린 출력이다(exit 1). #45·#46·#47은 `MERGED_INTO_MAIN`이다. exit 1의 셋(#24·#26·#32 `NOT_VERIFIED`)은 앞의 출력(`pr_audit_b9f7638.txt`)과 같고 따로 확인한 기록은 [decision7/](decision7/)이다. main에 revert라고 하는 commit은 없다.
+
+## PRD 20행·26행의 측정 (2026-12-23 16:03–16:20Z, Mac mini M4 16 GB, 2026-12-24 수록)
+
+[nfr_b6c1234/](nfr_b6c1234/SUMMARY.md). 측정 agent(Claude)가 둘째 Mac(Mac mini M4 16 GB)에서 code `b6c1234`(main `dde676b`의 code와 같다)의 Compose stack으로 잰 것이다. **잰 stack은 제품 Compose 정의 그대로가 아니다**: 측정 사본의 `deploy/compose/compose.yaml`과 `scripts/compose.py` allowlist에 `--gateway-wss`가 더해져 있었다(`SUMMARY.md` "실행 구성의 정정과 보충 (리뷰 뒤)" 1). idle 메모리는 Worker·사용자 없이, 제어 API와 이벤트는 Worker 셋이 연결된 채로 쟀고, B·C 동안 Worker의 전송은 기록되지 않았다. 독립 리뷰가 아니고 독립 재현도 아니다. 결과: 합산 idle(`control`+`db`) 중앙값 230 MiB·최대 294 MiB(host 쪽으로 가장 넓게 잡은 값 1,817 + 857 = 2,674 MiB, 약 2.6 GiB. `SUMMARY.md`는 "약 2.7 GiB"로 적는다. 목표 4 GB), 제어 API p95 31.5 ms(같은 Mac)·71.0 ms(다른 Mac, 목표 500 ms), 이벤트 반영 p95 301 ms(목표 2 s). 측정의 조건과 그것이 좁히는 것(한 계정의 다섯 세션, 고른 연산 혼합, 요청마다 새 TLS 연결, `429 too_many_enrollment_codes` 271·276건, 이벤트 한 종류, 둘째 Mac의 swap 4.23/5 GiB, 짧은 idle 창)은 [P1 gate 보고서](../../gates/P1_GATE.md) "PRD 20행·26행의 측정"이 적는다.
+
+이 directory의 파일은 측정 agent가 가린 사본을 그대로 옮겼다. CSV 여섯의 줄 끝(CRLF)만 LF로 바꿨고(`git diff --check`가 CR을 줄 끝 공백으로 본다) 값은 바꾸지 않았다. 2026-12-24 리뷰 1차 뒤 측정 agent가 `SUMMARY.md`에 "실행 구성의 정정과 보충 (리뷰 뒤)" 절을 더했고(다시 잰 것은 없고 값은 바꾸지 않았다고 그 절이 적는다) 그 판으로 바꿔 실었다(이미 LF였다). 그 판도 주소·host 이름·계정·home 경로로 grep했다: 나온 것은 loopback 주소와 가린 이름(`<mac2>`, `<lab>`)뿐이다. 옮기기 전에 사본 전체를 주소·host 이름·계정·home 경로·비밀 값으로 grep했고 찾은 것이 없다(로그인 이름 `bench`는 측정용 계정이고, passphrase는 도구가 저장소 밖의 파일에서 읽는다). 이 보고서가 CSV에서 다시 계산한 값(p95, 합산 idle의 중앙값·최대, 이벤트 p95)은 사본의 표와 같았다.
+
+## gate 보고서의 자체 점검 (ADR-035 결정 1, 2026-12-24, 리뷰 요청 전)
+
+작성 쪽의 점검이다. 독립 리뷰가 아니다.
+- 보고서 전체를 한 번 읽고, 지금 사실이 아닌 "진행 중", "merge 전", "(branch)", "초안", "대기"를 찾아 고쳤다(제목과 상태 줄, Task 표의 날짜와 P1-003E 행, 후속 제안 표의 P1-003E, "실측 값"의 옛 문장, 앞 판을 가리키는 "초안"). 남긴 것은 그때의 기록임을 밝힌 문장(phase 1의 "충족(branch)", 2026-12-22 첫 판)과 OPS-009의 감사가 merge 전이라는 사실이다.
+- 보고서가 거는 상대 경로 link와 backtick 경로를 모두 대조했다: 없는 것은 넷이고 모두 뜻한 것이다(`context/evidence/<task>/`와 `prompts/phases/*.md`는 틀, `context/BACKLOG.yaml`·`context/audits/2026-12-23_BACKLOG_AUDIT.md`는 branch `agent/OPS-009-1`에 있다고 본문이 적는다).
+- 명령: `mise exec -- make docs-check` exit 0(66 tests OK), `mise exec -- python3 scripts/validate_bundle.py` exit 0, `git diff --check` exit 0, `context/ACTIVE_TASKS.yaml`의 `json.loads` 성공.
+- `git diff origin/main`의 더한 줄 전체를 `/Users`·`/private`·`/tmp/`·`/home/`·사설 IP·`.local`·`HostName`·`BatchMode`·계정 이름·passphrase로 grep했다. 나온 것: 지시 24 기록의 `ssh -o BatchMode=yes -o ConnectTimeout=10 (두 번째 Mac의 SSH alias)`(alias를 가린 줄), 감사 기록의 공개 저장소 owner login 비교, 측정 도구가 passphrase를 파일에서 읽는 code. 비밀 값과 장비를 가리키는 값은 없다.
+- 하지 않은 것: 통합 test(main CI run 51375970409의 통합 job이 돌았다), race test, 측정의 재현. **race는 CI가 돌리지 않는다**: `.github/workflows/ci.yml`(env `GOFLAGS: -count=1`), `Makefile` 35–41행, `scripts/test-integration.sh` 52행 어디에도 `-race`가 없다. P1-003E의 race 증거는 그 증거 README 113–114행의 것이다: 이 PC의 `go test -race -count=1 -short -p 1 ./internal/worker/... ./cmd/worker/...`(`1f92b92`의 tree)와 구현 agent의 `-race` 실행(`04e9189`, `./internal/worker/... ./cmd/worker/... ./api/...`). main `dde676b`에서 race를 돌린 기록은 없다.
+- (리뷰 1차 뒤, 2026-12-24) 고친 diff 전체를 한 번 더 점검했다: 지금 사실이 아닌 "충족 열여덟", "확인 대기", "셋째와 넷째", "P95 8.15", "약 2.7 GiB", "정상 온라인의 측정 466건", "AGENTS.md 20행"을 찾아 고쳤다(그때의 기록임을 밝힌 HANDOFF·PROJECT_STATUS의 앞 줄은 남기고 뒤에 고친 줄을 더했다). 명령: `mise exec -- make docs-check` exit 0(66 tests OK), `mise exec -- python3 scripts/validate_bundle.py` exit 0, `git diff --check dde676b..HEAD` exit 0(commit 뒤), `context/ACTIVE_TASKS.yaml`의 `json.loads` 성공, 더한 줄의 주소·계정·host·home 경로 grep에서 나온 것 없음. 보고서의 없는 경로는 앞과 같은 넷(뜻한 것)이다.
+- (리뷰 1차 뒤 고침) 위 줄의 앞 판은 "통합·race test(main CI run 51375970409가 돌았다)"였다: 그 run은 race를 돌리지 않는다.
+
+## gate 보고서의 독립 리뷰
+
+reviewer의 판정은 낸 그대로 적는다. 보고서 파일은 저장소 밖(작업 scratchpad)에 있다: PR #49에 그 요약을 적는다.
+
+| 회차 | commit | Codex CLI | 새 문맥의 Claude reviewer |
+|---|---|---|---|
+| 1 | `8244e71` | **FAIL** (high 2, medium 4, low 5) | **FAIL** (medium 1, low 8) |
+| 2 | `efb5ada` (범위 `8244e71..efb5ada`) | **FAIL** (medium 3: M3 열림, N1, N2. low: N3, N4, L2와 L5는 일부 열림) | **PASS** (low 4: N1–N4) |
+| 3 | `67f3a32` (범위 `efb5ada..67f3a32`) | **FAIL** (medium 2: N5 원인 분석이 없다, N6 재측정 계획이 `s12_keepsaving_Bwss`를 빠뜨렸다. low 3: N7 1차만 적은 리뷰 문장, N8 막지 않는 선택이 "막는 결정"에, N9 "main의 binary". 앞의 일곱(M3, N1–N4, L2, L5)은 닫힘) | **PASS** (결함 없음. 참고 둘: 1을 "이 선택에 들지 않는다"고 적은 말, P1-003J의 작업 branch에 task 기록이 없다) |
+
+1차 뒤 한 번에 고친 것(ADR-035: 두 결과를 다 받은 뒤 묶어 고치고, 각 reviewer가 바뀐 범위를 다시 본다): Exit Criterion 7을 30초의 지연과 지시 19 §4의 보호로 나누고 뒤의 것을 보이지 않은 것으로(ADR-034 한계 2·14, ADR-016 한계 19 → P1-003J), 17을 부분으로(잰 stack에 `--gateway-wss`), 18을 충족이 아닌 것으로(OPS-007의 리뷰), orchestrator의 결정을 바꿈(`cc86904`의 결정을 거두고 보고 → 답 → P2), 466건의 P95를 9.60 s로(8.15 s는 442번째 값이었다), race의 출처, OPS-008의 (다)와 `tested`의 출처, NFR의 두 모집단, 낮은 것들(Criterion 6의 test 이름, AGENTS.md의 행 번호, backlog의 기준 commit, P1-GATE 기록, 낡은 문장, `git diff --check dde676b..HEAD`의 줄 끝 공백 열둘).
+
+2차 뒤 고친 것: OPS-008의 `tested`가 가리킬 저장소 기록([decision7/ops008_delivery.md](decision7/ops008_delivery.md)), ADR-029 결정 7 (가)를 P1-003J가 열린 동안 충족이 아닌 것으로(P1-003E까지의 확인으로 범위를 좁혔다) 그리고 Task 표·`depends_on`·ACTIVE_TASKS에 P1-003J, P1-GATE의 `status`를 `BLOCKED`로(P1 prompt 8행), 결함 셋의 내력(1은 P1-003E가 약하게 했고, 2는 그 전부터 있어 ADR-034가 backlog에 두었고, 3은 소유자가 승인한 ADR-016의 한계로 때를 P2로 정했다)과 "받아들인 한계가 아니다"가 reviewer의 읽기와 orchestrator의 기본값이라는 것, 두 Mac 동기화 측정도 `--gateway-wss`를 더한 Compose 정의였다는 것(두 측정을 한 기준으로), WSS는 같은 TLS listener(ADR-033 결정 2: `SUMMARY.md`에는 편집자 주를 달았다), 소유자의 말을 그대로(지시 19 §4), PR #21의 round 수, ACTIVE_TASKS의 `updated`, PR #48 판정의 출처.
+
+3차 뒤 고친 것: 원인 분석과 아래 점검표(N5), 재측정 계획을 CSV의 변형마다 전송으로 정하고 `s12_keepsaving_Bwss`를 넣음(N6: 보고서 "다시 재기", P1-003J의 `acceptance`), 1차만 적던 리뷰 문장(N7), 2와 3의 때의 선택을 막지 않는 항목으로(N8), "`b6c1234`에서 build한 binary"(N9), Claude의 참고 둘(1을 선택지로 내지 않는다는 말, P1-003J의 기록이 지금 어디에 있는지), PR #37의 CI run 51387011528 성공, PR #48의 지금 head `a7925df`.
+
+### 3차부터의 원인 분석 (ADR-035 결정 7, 적용 세부 5)
+
+작성 쪽(gate 보고서를 쓴 agent)의 분석이다. orchestrator가 낸 읽기를 세 회차의 결함에 대어 보고 고쳤다.
+
+- **(가) 수정이 만든 새 결함(결정 7의 "수정 과정에서 발생한 신규 결함")**: 판정이나 사실 하나를 고칠 때 그것을 적은 한 곳만 고치고 같은 것을 적은 다른 곳을 두었다. 2차 N1(1차 뒤 P1-003J를 gate 전의 필수 task로 더했으나 요약, 결정 7 (가), 조건, Task 표, `depends_on`에는 "필수 task 모두 DONE"을 그대로 둠), 2차 N2(보고서의 글은 gate가 막혔다고 고쳤으나 ACTIVE_TASKS와 Task 표의 `status`는 `IN_PROGRESS`로 둠), 3차 N7(리뷰 회차를 1차로만 적은 여섯 곳), 3차 N9(같은 "main의 binary"가 두 곳)이 이것이다. 원인은 둘이다: 고친 뒤 같은 판정을 적은 모든 곳을 대어 보는 점검이 없었고, 보고서가 같은 판정을 상태 줄, 요약, Criteria 표, 조건 표, "빠진 것", 소유자 절, "gate 전에 남은 일"과 HANDOFF·PROJECT_STATUS·ACTIVE_TASKS·이 README·PR 본문에 거듭 적는 구조다.
+- **(나) 규칙을 반만 채운 수정(결정 7의 "최초 리뷰의 누락"에 가깝다)**: 1차 M3(OPS-008의 `tested`)가 2차에도 열렸다. 1차 뒤 결함의 문장(출처를 적으라)을 따라 고쳤고 그 결함이 기댄 규칙의 글(ADR-029 결정 5: `tested`는 명령과 결과를 담은 증거 파일을 가리킨다)을 읽어 대지 않았다. 2차 뒤 규칙의 글대로 파일을 만들어 닫혔다.
+- **(다) 앞으로 할 일의 문장을 증거에 대지 않았다**: 3차 N6. "WSS가 필요한 것은 시나리오 11뿐"을 CSV의 시나리오와 전송에 대어 보지 않았다. CSV에는 `s12_keepsaving_Bwss`(`A=grpc B=wss`, 10건)가 있고 466건의 최대값(11.40 s)이 거기서 나왔다. 결정 7의 일곱 가운데 가장 가까운 것은 (가)와 같은 "신규 결함"이다(2차의 계획 문장이 새로 만들었다).
+- **원인이 아닌 것**: reviewer 사이의 기준 불일치, 불명확한 요구사항, 범위 확대. 회차마다의 결함은 처음부터 있던 규칙(ADR-029, 지시 19, P1 prompt)과 증거(CSV, ACTIVE_TASKS)에 기댔고, reviewer가 기준을 옮기지 않았다. 3차 N5(원인 분석이 없다)는 ADR-035 적용 세부 5를 3차에 들어가며 하지 않은 것이다.
+- **같은 원인이 되풀이되었다**: (가)는 2차와 3차에 다시 나왔다. 결정 7대로 증상만 막지 않고 고치는 방법을 바꿨다:
+  1. 고치기 전에 판정과 핵심 사실마다 그것을 적은 모든 곳의 표를 만들고(아래), 그 표로 고치고, 고친 뒤 그 표로 다시 점검한다.
+  2. 판정을 거듭 적던 곳은 한 곳을 가리키게 했다. gate 보고서 안에서 리뷰 회차와 판정은 "독립 리뷰 결과"의 "이 보고서"에만, 재측정 계획은 "orchestrator의 결정"의 "다시 재기"에만 적는다(이 README와 context 기록은 날짜를 단 이력으로 남긴다). 보고서 전체의 구조는 바꾸지 않았다.
+  3. 결함이 든 규칙은 규칙의 글을 읽어 수정을 대어 본다(N5: ADR-035 결정 7·적용 세부 5, N8: 지시 19 §8의 둘째 갈래, N6: ADR-033 결정 2와 BL-054).
+  4. 앞으로 잴 것과 할 것의 문장은 증거의 목록에 대어 본다(N6: CSV의 `scenario`와 `transport`를 셌다).
+
+### 판정과 핵심 사실이 적힌 곳 (3차 뒤의 점검표)
+
+`67f3a32`에서 grep으로 찾고, 고친 뒤 다시 찾았다. 줄 번호는 3차 수정 commit의 것이다. "고친 곳"은 그 행에서 낡았거나 어긋났던 곳의 수다.
+
+| 판정·사실 | 기준이 되는 곳 (P1_GATE.md) | 같은 것을 적은 다른 곳 | 고친 곳 |
+|---|---|---|---|
+| gate 판정(통과가 아니다, 답 전에는 P2 없음) | 3, 18, "P2 진입 가능 여부" | 371, 379, 532. ACTIVE_TASKS P1-GATE `note`. HANDOFF·PROJECT_STATUS의 날짜 단 줄 | 0 |
+| 충족이 아닌 7·18과 부분 17 | Criteria 표 75, 85, 86 | 3, 14, 345, 441. ACTIVE_TASKS P1-GATE `note` | 0 (86의 리뷰 문장은 아래 리뷰 회차 행에 센다) |
+| 네 조건(셋째만) | 조건 표 343–349 | 3, 379, 532. ACTIVE_TASKS P1-GATE `note` | 0 |
+| 결정 7 (가)–(라) | "ADR-029 결정 7의 점검" 223–232 | 3, 7, 17, 351, 434–442. ACTIVE_TASKS P1-GATE `note` | 0 |
+| P1-GATE의 status `BLOCKED` | ACTIVE_TASKS P1-GATE `status` | 3, 50 | 0 |
+| 이 보고서의 리뷰 회차와 판정 | 278–286 (3차 뒤 이 한 곳으로) | 1, 7, 50, 86, 346, 355, 496, 499은 가리키기로. ACTIVE_TASKS P1-GATE `note`, 이 README의 표 | 10 (1, 7, 50, 86, 278, 346, 355, 496, 499, ACTIVE_TASKS `note`의 "재리뷰가 남았다") |
+| 결함 셋과 내력 | "알려진 제한사항" 295–298 | 15, 77, 422, 462. ACTIVE_TASKS P1-003J | 2 (298의 "이 선택에 들지 않는다", 422로 옮긴 선택) |
+| 잰 stack(`--gateway-wss`, `b6c1234`의 binary) | 75, 194 | 3, 83, 85, 129, 139, 149, 306, 348, 376, 485. NFR README 단락 | 2 (75, 194: "main의 binary") |
+| 재측정 계획 | "다시 재기" 374–377 (3차 뒤 이 한 곳으로) | 18, 85, 149, 194, 353, 497은 가리키기로. ACTIVE_TASKS P1-003J `acceptance`·P1-GATE `note`, HANDOFF·PROJECT_STATUS의 2차 줄 | 11 (18, 85, 149, 194, 353, 374, 497, P1-003J `acceptance`, P1-GATE `note`, HANDOFF, PROJECT_STATUS) |
+| 2와 3의 때의 선택(막지 않는다) | 소유자 절 422 | 298 | 2 (막는 결정에서 옮김과 번호, 298) |
+| P1-003J의 상태와 기록 | Task 표 46 | 15, 297, 462, 519. ACTIVE_TASKS P1-003J | 2 (519, ACTIVE_TASKS P1-003J `note`: 작업 branch `25f5b62`에는 아직 항목이 없다) |
+| PR #37의 상태 | "독립 리뷰 결과" 247–256 | 18, 50, 86, 346, 354, 379, 418, 518–525 | 1 (256: CI run 51387011528이 "도는 중" → 성공) |
+| PR #48의 상태 | "잔여 위험" 313 | 425, 427, 518 | 2 (313: 지금 head `a7925df`, 425: 313을 가리키기로) |
+
+행 13, 고친 곳 32. 줄 번호는 P1_GATE.md의 것이다. HANDOFF·PROJECT_STATUS의 날짜 단 줄은 이력이라 그 날의 판정을 그대로 두었다(2차 줄의 재측정 문장만 3차 계획으로 고쳤다: reviewer가 지금의 계획으로 읽었다).
+
 ## 남은 검증
 
 - 후속 테스트의 기본·긴 실행은 했다(실행 5·6, Mac 2). 전체 `make test-integration`은 CI의 통합 job이 돈다. `make restore-test`의 복구 기록은 P1-004C의 것이 있다(`context/evidence/P1-004C/`, PR #35의 hosted run 50988316166).
-- PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다. 이벤트는 `clock_timestamp()`로 기록한다(`db/migrations/00010_events.sql:88`).
-- 실제 두 Mac 실행에서 실패한 diff의 원인은 찾았고(상대 경로 `--state-dir`, P1-003D) 그 수정은 main에 있다(PR #43, `9bac5d1`, 독립 리뷰 둘 PASS, main CI 성공). 고친 binary로의 실제 두 대 재실행도 했다(위 "실행 2"). gate 보고서와 사람의 gate 승인이 남아 있다: P1-001D(PR #38)와 P1-001C(PR #42)가 main에 들어간 뒤에 쓴다.
+- (이력, 2026-12-22) "PRD 목표를 직접 검증하려면 같은 revision의 변경 이벤트 발생 시각과 온라인 Worker의 실제 적용 시각을 비교해야 한다"고 적었다. 그 뒤 소유자 지시 19 §2가 30초를 원본 PC의 저장 → 다른 PC의 적용으로 정했고(게시 시각을 시작으로 삼지 않는다), P1-003E가 그 정의로 두 Mac에서 쟀다(`context/evidence/P1-003E/`).
+- 실제 두 Mac 실행에서 실패한 diff의 원인은 찾았고(상대 경로 `--state-dir`, P1-003D) 그 수정은 main에 있다(PR #43, `9bac5d1`, 독립 리뷰 둘 PASS, main CI 성공). 고친 binary로의 실제 두 대 재실행도 했다(위 "실행 2"). (이력) 그때는 "P1-001D(PR #38)와 P1-001C(PR #42)가 main에 들어간 뒤에 gate 보고서를 쓴다"고 적었다. 둘은 main에 있고(`8c99c90`, `b9f7638`), 보고서는 [P1_GATE.md](../../gates/P1_GATE.md)(PR #49)다. 사람의 gate 승인이 남아 있다.

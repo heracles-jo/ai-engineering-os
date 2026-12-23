@@ -1,0 +1,12 @@
+# ADR-029 결정 7 (다)를 OPS-008(PR #46)의 merge 0d20e58에 대해 main dde676b에서 낸 것. 방식은 later_commits_dde676b.txt와 같다(같은 later.py, 목록만 다르다).
+# 2026-12-24 KST, git fetch origin 뒤. 명령: echo 'OPS-008 0d20e58' | mise exec -- python3 -I context/evidence/P1-GATE/decision7/scripts/later.py
+
+main tip: dde676b
+revert commits on main (git log --first-parent origin/main -i --grep=revert --oneline):
+  dde676b P1-003E: 저장부터 다른 PC 적용까지 30초 — 빠른 변경 감지와 AwaitConfig (ADR-034) (#45)
+7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27)
+
+## OPS-008 merge 0d20e58 (14 files; watched 10: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 77; not present verbatim at the main tip: 0
+  later main commits touching watched files:

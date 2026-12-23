@@ -1,0 +1,2 @@
+oldserver start 2026-12-23T15:22:10Z mac1 load [5.96 7.65 8.50] mac2 load [1.59 1.87 1.86]
+oldserver end 2026-12-23T15:54:19Z mac1 load [9.20 10.59 9.71] mac2 load [1.93 1.80 1.72]
