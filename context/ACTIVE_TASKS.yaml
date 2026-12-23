@@ -395,7 +395,7 @@
       "policies": ["POL-008"],
       "requirements": ["REQ-008"],
       "acceptance_tests": ["AT-008"],
-      "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
+      "acceptance": "사용자가 원본 PC에서 파일의 수정과 저장을 마친 때부터 다른 온라인 PC의 Worker가 그 파일을 대상 경로에 적용을 마친 때까지 30초 이내(소유자 결정 2026-12-23, PRD 22행). 수동 게시 없음. 실제 Mac 두 대에서 소유자 지시 19 §5의 시나리오 열하나를 양방향으로 반복해 재고(횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·내용 일치·CPU·memory), 정상 온라인에서 30초 초과가 없다. 이 30초의 범위 밖으로 소유자가 명시적으로 둔 경우 둘(소유자 지시 21, 2026-12-23): revision이 크기 상한 가까이에 있을 때의 일부 게시(ADR-034 한계 12 → P1-003F), 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하는 동안의 게시(한계 15 → P1-003G). 안정화 규칙, 충돌 감지, 제외·비밀 검사, 서명 검증, 원자 적용, rollback, offline 재수렴, replay·fencing, mTLS는 그대로다",
       "expected_files": ["api/protobuf/engineering/worker/v1/config.proto", "api/gen/", "internal/worker/configsync/", "internal/worker/", "internal/gateway/", "internal/configrepo/", "docs/adr/ADR-034.md", "docs/PRD.md"],
       "estimated_cost": "0",
       "note": "소유자 지시 19(context/audits/2026-12-23_OWNER_INSTRUCTION_19.md) §2·§3·§6이 근거다: 요구사항의 정의는 소유자의 결정, 방법은 ADR-034(1초 간격의 가벼운 확인과 2초의 조용함 뒤 게시, 서버가 묶어 두는 AwaitConfig 호출). 새 외부 의존성 없음. P1 gate의 필수 수용 기준이다(§7 \"설정 동기화 30초 이내\").",
@@ -409,6 +409,113 @@
         "merged": "NO",
         "main_verified": "NO"
       }
+    },
+    {
+     "id": "P1-003F",
+     "title": "backlog(우선순위 Medium, P2 안에): 크기 상한 가까이에서의 일부 게시 — 일부의 크기를 정확히 재고, 걸리지 않는 독립 변경은 보낸다",
+     "status": "TODO",
+     "depends_on": [
+      "P1-003E"
+     ],
+     "policies": [
+      "POL-008"
+     ],
+     "requirements": [
+      "REQ-008"
+     ],
+     "acceptance_tests": [
+      "AT-008"
+     ],
+     "acceptance": "revision이 크기 상한(16 MiB) 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안에도, 그 자체로 받아들여질 수 있는 익은 변경은 제 시한에 게시된다: 일부 게시 대상의 크기를 정확히 잰다(manifest의 크기 포함), 크기에 걸리지 않는 독립 변경을 골라 보낸다(파일 수 규칙과 한 번에 본다), 경로 없는 `tree.too_large` 거절 뒤의 1시간 지연을 줄인다, 데이터 정합성(잃지 않는다, 일찍 올리지 않는다, revision 검증)을 그대로 둔다. 독립 리뷰의 재현 셋(N26, N26-A 빈 새 파일, N26-B 수와 크기의 두 단계)이 test로 고정된다. `main`의 전체 확인이 올리던 것은 계속 올라간다",
+     "expected_files": [
+      "internal/worker/configsync/",
+      "docs/adr/ADR-034.md"
+     ],
+     "estimated_cost": "0",
+     "note": "소유자 지시 21·22(context/audits/2026-12-23_OWNER_INSTRUCTION_21.md, _22.md)로 등록한 backlog이고 기술 부채다: P1-003E의 수용 기준에서 소유자가 명시적으로 뺐을 뿐 풀린 것이 아니다. 지금은 ADR-034 한계 12. PR #45의 11차에 이 PC의 측정으로 풀려 했으나 그 측정에서 결함이 나와(빈 새 파일, 두 단계, main에서의 회귀) 12차에 뺐다: 그 기록은 context/evidence/P1-003E/README.md",
+     "backlog": {
+      "origin": "P1-003E, PR #45 (독립 리뷰 10–13차의 N26, N26-A, N26-B)",
+      "cause": "일부 게시는 익지 않은 파일의 자리에 revision의 내용을 두는데 장부에는 그 내용의 크기가 없어 일부의 전체 크기를 이 PC에서 재지 못한다. 서버는 크기로 거절할 때 경로를 이름하지 않고, Worker는 그 일부를 1시간 기억한다",
+      "impact": "revision이 16 MiB 상한 가까이에 있고 그것을 상한 안에 두는 변경이 계속 바뀌는 동안, 무관한 익은 변경의 동기화가 그 변경이 멈출 때까지(같은 일부이면 1시간까지) 늦어진다. 유실과 조기 게시는 없다",
+      "priority": "Medium",
+      "target_phase": "P2 (진행 중에 개발)",
+      "start_condition": "P2 진입. 기존 승인 범위 안의 Worker 쪽 변경이므로 자동 편입한다(소유자 지시 22 §1)",
+      "due": "P2 종료 전",
+      "approval_needed": "없음(기존 아키텍처 안의 Worker 변경). 새 의존성·공개 계약 변경·장부 형식의 호환되지 않는 변경이 필요해지면 그 변경만 승인을 요청한다",
+      "related": "PR #45; ADR-034 결정 8·한계 12; 11차의 시도 commit 092ff05·5fcc7c5·a0df06e, 뺀 commit f877061"
+     }
+    },
+    {
+     "id": "P1-003G",
+     "title": "backlog(우선순위 High, P3 안에): 여러 PC가 같은 scope에 계속 게시할 때 — 서버가 겹치지 않는 변경을 합쳐 받고, 한 Worker가 한없이 기다리지 않는다",
+     "status": "TODO",
+     "depends_on": [
+      "P1-003E"
+     ],
+     "policies": [
+      "POL-008"
+     ],
+     "requirements": [
+      "REQ-008"
+     ],
+     "acceptance_tests": [
+      "AT-008"
+     ],
+     "acceptance": "여러 PC가 같은 scope에 번갈아 쉬지 않고 게시해도 각 PC의 게시가 정해진 시간 안에 받아들여진다: 서버 쪽에서 겹치지 않는 변경을 합쳐 받는다, 동시 게시의 공정성을 보장한다, 특정 Worker의 무기한 대기가 없다, 여러 Worker의 동시성을 실제로 검증한다(독립 리뷰의 세 PC 일정 포함), 기존 revision과 충돌 처리의 정합성(ADR-014·016)을 그대로 둔다",
+     "expected_files": [
+      "internal/configrepo/",
+      "internal/gateway/",
+      "internal/worker/configsync/",
+      "api/",
+      "docs/adr/"
+     ],
+     "estimated_cost": "0",
+     "note": "소유자 지시 21·22(context/audits/2026-12-23_OWNER_INSTRUCTION_21.md, _22.md)로 등록한 backlog이고 기술 부채다: P1-003E의 30초 보장 범위에서 소유자가 명시적으로 뺐을 뿐 풀린 것이 아니다. 지금은 ADR-034 한계 15(재현 예 30.85초, 경합이 이어지면 상한 없음). 우선순위 High이므로 풀리기 전의 Phase gate 보고서마다 미해결로 적는다",
+     "backlog": {
+      "origin": "P1-003E, PR #45 (독립 리뷰 8–13차의 N27)",
+      "cause": "게시는 head 위에서만 받아들여진다(ADR-016). 다른 PC가 먼저 올리면 새 head를 받아 적용하고 다시 올려야 하고, 두 대 이상이 번갈아 올리면 그 사이가 메워진다. Worker의 재시도만으로는 한도를 만들 수 없다",
+      "impact": "여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하는 동안 한 PC의 게시가 얼마 안에 받아들여진다는 상한이 없다(재현 예: 세 PC, 23번, 30.85초). 유실은 없고 다른 PC의 게시가 멈추면 간다. 여러 Agent와 팀이 공유 설정을 동시에 바꾸는 운영에서는 흔해진다",
+      "priority": "High",
+      "target_phase": "P3 (다중 Worker orchestration을 설계할 때)",
+      "start_condition": "P3의 다중 Worker orchestration 설계를 시작할 때. 설계안(ADR)이 먼저다",
+      "due": "P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전",
+      "approval_needed": "있음: 서버의 공개 계약(게시를 head 위에서만 받는 규칙, protobuf·API)을 바꾸게 되면 그 시점에 설계안과 함께 승인을 요청한다(소유자 지시 22 §1)",
+      "related": "PR #45; ADR-034 결정 7·한계 15; ADR-016 결정 3·6"
+     }
+    },
+    {
+     "id": "P1-003H",
+     "title": "backlog(우선순위 Low): 옛 Worker가 남긴 journal의 되돌리지 못한 적용 — head가 없던 확인 뒤 head가 생겨도 보고에 revision이 이름되지 않는다",
+     "status": "TODO",
+     "depends_on": [
+      "P1-003E"
+     ],
+     "policies": [
+      "POL-008"
+     ],
+     "requirements": [
+      "REQ-008"
+     ],
+     "acceptance_tests": [
+      "AT-008"
+     ],
+     "acceptance": "`toRevision`이 없는 journal(이 변경 전의 Worker가 쓴 것), 적용한 revision 없음, head 없는 확인에서 되돌리기가 실패해 이름 없이 기억된 실패가, 그 뒤 head가 나열되면 다시 시작하지 않아도 그 head를 이름해 `apply.not_undone`으로 보고된다. 그 경우의 test가 있다",
+     "expected_files": [
+      "internal/worker/configsync/"
+     ],
+     "estimated_cost": "0",
+     "note": "소유자 지시 21·22로 등록한 backlog. reviewer의 분류대로 low이고 정상 동기화에서는 생기지 않는 조합이다(Worker를 다시 시작하면 head를 이름한다). 관련 모듈(internal/worker/configsync의 실패 기억과 보고)을 바꿀 때 같이 본다",
+     "backlog": {
+      "origin": "P1-003E, PR #45 (독립 리뷰 13차의 N46)",
+      "cause": "되돌리기가 또 실패하면 기억한 실패를 앞의 것 그대로 새로 적는다(`ended.head`). 이름이 비어 있어도 `unfinished`로 다시 정하지 않는다",
+      "impact": "옛 journal + head 없는 나열 + 계속되는 되돌리기 실패가 겹친 때에만, head가 생긴 뒤에도 Control Plane이 그 실패를 모른다(log에는 남는다). 재시작하면 보고된다",
+      "priority": "Low",
+      "target_phase": "정하지 않음: 관련 모듈을 바꿀 때 같이 검토",
+      "start_condition": "internal/worker/configsync의 실패 기억·보고를 바꾸는 task가 생길 때(P1-003F가 그 하나일 수 있다)",
+      "due": "P3 종료 전까지 재평가",
+      "approval_needed": "없음",
+      "related": "PR #45; ADR-034 결정 5"
+     }
     },
     {
       "id": "OPS-001",
