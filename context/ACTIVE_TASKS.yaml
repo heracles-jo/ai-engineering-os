@@ -1,6 +1,6 @@
 {
   "phase": "P1",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "gate": {
     "phase": "P0",
     "status": "APPROVED",
@@ -575,6 +575,57 @@
         "ci": "PENDING 최신 commit의 run은 PR에 적는다",
         "review": "PENDING 1차(62e43e3): 새 문맥의 reviewer(claude-opus-5-5) PASS(low 1: 꼴이 틀린 PR 기록의 내용이 오류에 실린다), Codex CLI 0.179.0(gpt-6.3-astra)은 기록(Part A) PASS(low 1: A12-L1)·code(Part B) FAIL(medium 1: B12-M1 — 같은 자리와 기록 파일의 key, low 8: B12-L1–L8. 11차의 B11-M1과 B11-L1–L7은 닫혔다고 했다). d9697bc가 B12-M1, B12-L1, L2, L7, A12-L1과 L3·L5·L8의 일부를 고쳤다. 2차(9eae890, 범위 62e43e3..9eae890): 새 문맥의 reviewer PASS(low 2: 조건 하나를 test가 지키지 않는다, ADR-029의 실행기 변형 수), Codex CLI는 기록 PASS(low 5: A13-L1–L5)·code FAIL(medium 1: B13-M1 — branch 이름의 검사가 C1 제어 문자를 통과시켜 꼴이 틀린 기록이 exit 0으로 출력에 실린다. 그 전의 commit에도 있던 것이다. low 11: B12-L1·L3–L8의 남은 것과 B13-L1–L4. B12-M1과 B12-L2, A12-L1은 닫혔다고 했다). 2차의 수정이 B13-M1, B13-L1–L4, A13-L1–L5, 새 문맥 reviewer의 둘, B12-L3의 출력 길 셋, B12-L7의 식, B12-L8의 이름을 고쳤다. 열어 둔 low(2차의 Codex CLI가 미뤄도 된다고 한 것): B12-L1(check run 이름의 구분, ADR-029 한계 12), B12-L4(test의 gh stub이 인자의 경계를 남기지 않는다), B12-L5(merge된 PR만 있는 목록의 비교), B12-L6(실행기 test가 보지 않는 조건들), B12-L3의 나머지(하위 명령 이름의 꼴, strerror가 없는 OSError), B12-L7의 남은 가정(ADR-029 한계 10). 수정에 대한 3차의 결과는 PR에 적는다",
         "approval": "PENDING 검증 script(scripts/pr-audit.py)와 승인된 ADR-029의 글을 바꾼다. 리뷰와 CI 뒤에 요청한다",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
+      "id": "OPS-008",
+      "title": "리뷰의 진행: 품질 기준은 그대로 두고 반복을 줄인다 (ADR-035, 소유자 지시 20)",
+      "status": "IN_REVIEW",
+      "depends_on": [
+        "OPS-004"
+      ],
+      "policies": [
+        "POL-016",
+        "POL-021",
+        "POL-029",
+        "POL-030"
+      ],
+      "requirements": [
+        "REQ-016",
+        "REQ-021",
+        "REQ-029",
+        "REQ-030"
+      ],
+      "acceptance_tests": [
+        "AT-016",
+        "AT-021",
+        "AT-029",
+        "AT-030"
+      ],
+      "acceptance": "소유자 지시 20(context/audits/2026-12-23_OWNER_INSTRUCTION_20.md)을 공통 운영 지침으로 반영한다: ADR-035가 기준 문서이고 AGENTS.md \"운영 방식\"의 \"리뷰의 진행\" 항목이 요약이며, CLAUDE.md, GEMINI.md, prompts/roles/review.md, prompts/roles/coding.md, prompts/MASTER_PROMPT.md, Multi-AI 개발 정책, 자체 개발 runbook이 그것을 가리킨다. reviewer의 수와 지정, 통과 기준, merge 조건, 명시 승인이 필요한 변경, 금지는 바꾸지 않는다. 문서 변경뿐이다. 독립 리뷰 둘과 CI를 지난 뒤 merge한다(gate 문서의 변경이고, 소유자가 지시 20 §10에서 이 변경과 그 merge를 승인했다)",
+      "expected_files": [
+        "docs/adr/ADR-035.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "prompts/",
+        "docs/MULTI_AI_DEVELOPMENT_POLICY.md",
+        "docs/SELF_DEVELOPMENT_RUNBOOK.md",
+        "docs/adr/ADR-027.md",
+        "context/audits/"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-008-1",
+      "base_sha": "b9f7638",
+      "delivery": {
+        "implemented": "YES PR #46의 commit 1c786b5(ADR-035, AGENTS.md 등 문서)와 1차 리뷰의 수정(이 기록을 담은 commit)",
+        "tested": "PENDING make docs-check의 결과는 PR에 적는다",
+        "pr": "YES #46",
+        "ci": "PENDING 최신 commit의 run은 PR에 적는다",
+        "review": "PENDING 1차(1c786b5): Codex CLI FAIL(medium 4, low 4), 새 문맥의 Claude reviewer FAIL(medium 1, low 6). 두 결과를 받은 뒤 원인별로 묶어 고쳤다(307c40e). 2차(307c40e, 범위 1c786b5..307c40e): 새 문맥의 Claude reviewer PASS(1차의 일곱을 닫았다, low 1: 요구사항의 글을 고친다는 문장), Codex CLI FAIL(1차의 여덟 가운데 일곱을 닫았다. medium 1: M2 — 2차 수정이 넣은 \"심각도를 고쳐 적을 때까지\"가 닫는 것 말고 다른 출구가 된다, low 1: 검증 절이 가리킨 PR 설명이 비어 있다). 두 결과를 받은 뒤 고쳤다(이 기록을 담은 commit). 3차의 결과는 PR에 적는다",
+        "approval": "YES 소유자 지시 20 §10(2026-12-23): 문서 변경과 필수 검증·독립 리뷰 통과 뒤의 merge를 승인했다",
         "merged": "NO",
         "main_verified": "NO"
       }
