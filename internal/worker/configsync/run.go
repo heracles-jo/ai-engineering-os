@@ -57,9 +57,9 @@ const (
 	// asked too often): after each refusal before that the next wait is
 	// asked for in the hint time, after that many at the interval.
 	awaitRetries = 3
-	// mismatchRetries is how many looks in a row whose publication met a
-	// head that had moved on are followed by one a quiet time after them
-	// rather than at the interval.
+	// mismatchRetries is how many looks in a row whose publication, made
+	// on the same revision, met a head that had moved on are followed by
+	// one a quiet time after them rather than at the interval.
 	mismatchRetries = 2
 	// offFactor: a Control Plane that does not wait is asked again this
 	// many intervals later, so that a Worker that runs on across an
@@ -121,7 +121,8 @@ func (s *Syncer) Run(ctx context.Context) {
 		callAt            time.Time // no wait begins before this
 		callOff           bool      // the Control Plane did not wait at the last call
 		refused           int       // waits refused for the moment, in a row
-		mismatches        int       // looks in a row whose publication met a moved head
+		mismatches        int       // looks in a row whose publication on mismatchOn met a moved head
+		mismatchOn        string    // the revision those publications were made on
 	)
 	defer func() {
 		if call != nil {
@@ -257,15 +258,22 @@ func (s *Syncer) Run(ctx context.Context) {
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
 			// A publication that met a head that moved on is tried again a
-			// quiet time after this look, on the head as it is then: twice
-			// in a row at most, then at the interval (a Control Plane that
-			// always says so is not asked every quiet time).
-			if s.mismatched {
+			// quiet time after this look, on the head as it is then.
+			// Another PC that publishes again and again moves the head
+			// each time, and each publication here is made on the newer
+			// revision: that is tried again soon however often. Made on the
+			// same revision as the one before, twice in a row at most, then
+			// at the interval: a Control Plane that always says so, with no
+			// head to follow, is not asked every quiet time.
+			switch {
+			case !s.mismatched:
+				mismatches, mismatchOn = 0, ""
+			case mismatches > 0 && s.mismatchedOn == mismatchOn:
 				mismatches++
-			} else {
-				mismatches = 0
+			default:
+				mismatches, mismatchOn = 1, s.mismatchedOn
 			}
-			if s.mismatched && mismatches <= mismatchRetries {
+			if mismatches > 0 && mismatches <= mismatchRetries {
 				next = earlier(next, last.Add(tm.quiet))
 			}
 			if call != nil && (busy || unavailable || call.key != headsKey(s.heads)) {

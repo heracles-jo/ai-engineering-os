@@ -247,9 +247,11 @@ type Syncer struct {
 	// enough (ripe) and the directory is quiet, not at the interval.
 	unconfirmed bool
 	// mismatched says the Control Plane answered a publication of the last
-	// look that the head moved on meanwhile: Run looks again soon.
-	mismatched bool
-	ripe       time.Time
+	// look that the head moved on meanwhile, and mismatchedOn which
+	// revision it was made on ("" for none yet): Run looks again soon.
+	mismatched   bool
+	mismatchedOn string
+	ripe         time.Time
 	// alone, when it is not zero, is when a ripe change may go without
 	// the rest of its scope (groupWait after a look first found it): a
 	// time Run keeps to, whatever is saved meanwhile (ADR-034).
@@ -381,7 +383,8 @@ func realDir(dir string) error {
 func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
-	s.unconfirmed, s.ripe, s.alone, s.mismatched = false, time.Time{}, time.Time{}, false
+	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
+	s.mismatched, s.mismatchedOn = false, ""
 	s.began = s.now()
 	if s.begun != nil {
 		s.begun(s.began)
@@ -1145,7 +1148,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	case answer.ParentMismatch:
 		// The scope moved on. The next look follows it and tries again:
 		// soon (Run), not at the interval.
-		s.mismatched = true
+		s.mismatched, s.mismatchedOn = true, l.RevisionID
 		return Revision{}, nil
 	}
 	// Refused. A file that is named and is one of the changes is left
