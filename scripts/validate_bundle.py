@@ -77,38 +77,5 @@ for f in workflows:
  assert len(re.findall(r'permissions',text))==1 and '\npermissions:\n  contents: read\n\n' in text, f'{f.name}: the token must get contents: read and nothing else, said once for the whole workflow'
  for word,why in REFUSED:
   assert word not in text, f'{f.name}: {word} {why}'
-# Backlog registry (ADR-036). The registry classifies an item; the progress of
-# the work is written in the task list only. This reads the two files and
-# catches where they disagree: an id used twice, a word that is not one of the
-# statuses or priorities, a closed item that names no evidence, a READY item
-# with no task, a link to a task that does not exist or that does not link
-# back, work that is delivered on one side and open on the other. It does not
-# see whether an item is classified rightly.
-BACKLOG_STATUSES=('VERIFIED_DONE','PARTIALLY_IMPLEMENTED','READY','SCHEDULED','BLOCKED','NEEDS_APPROVAL','DUPLICATE','SUPERSEDED','ACCEPTED_LIMITATION','REJECTED')
-BACKLOG_OPEN=('PARTIALLY_IMPLEMENTED','READY','SCHEDULED','BLOCKED','NEEDS_APPROVAL')
-PRIORITIES=('Critical','High','Medium','Low','Enhancement')
-tasks={t['id']:t for t in json.loads((r/'context/ACTIVE_TASKS.yaml').read_text())['tasks']}
-items=json.loads((r/'context/BACKLOG.yaml').read_text())['items']
-ids=[b['id'] for b in items]
-assert len(ids)==len(set(ids)), f'BACKLOG.yaml: an id appears twice: {sorted(i for i in set(ids) if ids.count(i)>1)}'
-for b in items:
- i,s,t=b['id'],b['status'],b['related_task']
- assert re.fullmatch(r'BL-\d{3}',i), f'BACKLOG.yaml: {i!r} is not BL-NNN'
- assert s in BACKLOG_STATUSES, f'{i}: unknown status {s!r}'
- assert b['priority'] in PRIORITIES or (b['priority'] is None and s not in BACKLOG_OPEN), f"{i}: an open item needs one of the priorities, got {b['priority']!r}"
- assert b['approval_required'] in ('no','merge','decision') and (s!='NEEDS_APPROVAL' or b['approval_required']=='decision'), f"{i}: approval_required is {b['approval_required']!r}"
- assert b['verification_evidence'] or s in BACKLOG_OPEN, f'{i}: {s} names no evidence'
- assert t is not None or s!='READY', f'{i}: READY and no task'
- if t is None: continue
- assert t in tasks, f'{i}: related_task {t!r} is not a task in ACTIVE_TASKS.yaml'
- done=tasks[t]['status']=='DONE'
- if s=='DUPLICATE': continue
- assert i in tasks[t].get('backlog_ids',[]), f'{i}: task {t} does not name it in backlog_ids'
- assert not (done and s in BACKLOG_OPEN), f'{i}: task {t} is DONE and the item is still {s}'
- assert not (s=='VERIFIED_DONE' and not done), f"{i}: VERIFIED_DONE and task {t} is {tasks[t]['status']}"
-for t in tasks.values():
- for i in t.get('backlog_ids',[]):
-  assert any(b['id']==i and b['related_task']==t['id'] for b in items), f"{t['id']}: backlog_ids names {i}, which does not name this task in related_task"
-still_open=sum(b['status'] in BACKLOG_OPEN for b in items)
 counts=', '.join(f'{n} {s}' for s in STATUSES if (n:=sum(c['status']==s for c in cases)))
-print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. Backlog: {len(items)} items, {still_open} open. This validator checks records and runs no product tests.')
+print(f'PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: {counts}. This validator checks records and runs no product tests.')

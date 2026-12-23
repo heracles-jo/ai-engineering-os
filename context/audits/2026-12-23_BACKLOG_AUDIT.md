@@ -25,18 +25,18 @@
 
 | 항목 | 수 | 무엇을 센 것인가 |
 |---|---|---|
-| 전체 발견 항목 | 180 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것이고, 항목 안에 묶인 개별 지적·한계는 1265개다. 후보 9개는 등록하지 않았다(아래) |
+| 전체 발견 항목 | 181 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것이고, 항목 안에 묶인 개별 지적·한계는 1265개다. 후보 9개는 등록하지 않았다(아래) |
 | 이미 해결된 항목 | 11 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
-| 실제 미해결 항목 | 124 | READY 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 52, BLOCKED 6, NEEDS_APPROVAL 31. 우선순위: High 23, Medium 62, Low 34, Enhancement 5, Critical 0 |
+| 실제 미해결 항목 | 125 | READY 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 52, BLOCKED 6, NEEDS_APPROVAL 32. 우선순위: High 23, Medium 63, Low 34, Enhancement 5, Critical 0 |
 | 자동 개발 편입 항목 | 35 | 개발 task를 가리키는 열린 항목. task는 23개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 9, 이미 있던 것 5(OPS-005, P1-003F, P1-003G, P1-003H, P1-GATE) |
 | P2 개발 예정 항목 | 62 | 열린 항목 가운데 목표 Phase가 P2 |
 | P3 개발 예정 항목 | 19 | 목표 Phase가 P3 |
 | P4 이후 개발 예정 항목 | 13 | P4 3, P5 4, P6 0, P7 6 |
-| 별도 사용자 승인이 필요한 항목 | 36 + 35 | 시작하기 전에 결정이 필요한 것 36(아래의 일괄 요청), 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 35 |
+| 별도 사용자 승인이 필요한 항목 | 37 + 35 | 시작하기 전에 결정이 필요한 것 37(아래의 일괄 요청), 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 35 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
-그 밖의 수: 목표 Phase가 P1인 열린 항목 20, "관련 모듈 변경 시" 10. ACCEPTED_LIMITATION 33, REJECTED 2.
+그 밖의 수: 목표 Phase가 P1인 열린 항목 21, "관련 모듈 변경 시" 10. ACCEPTED_LIMITATION 33, REJECTED 2.
 
 ## 증분 확인 (2026-12-24, `main` dde676b)
 
@@ -70,21 +70,23 @@ PR #45(P1-003E)가 2026-12-23T16:00:54Z에 `main`에 들어왔다(dde676b). ADR-
 
 **그 사이에 온 소유자 지시 24·25에서 온 것**: **BL-180** (새 항목. Medium, READY → task OPS-011, merge 때 승인). agent가 만든 test 금지 표시 파일이 측정 뒤에도 남아 여러 agent가 기다린 일에서 나왔다. 임시 실행 제한 자체는 backlog가 아니고 registry에 적지 않는다(ADR-036 적용 세부 6). 등록한 것은 그 점검·해제 절차를 공통 지침 문서에 싣는 일 하나다: 총괄 agent가 같은 일을 다른 곳에서 하고 있으면 그것에 잇는다.
 
+**registry의 검사를 따로 된 변경으로 나눈 것**: **BL-181** (새 항목. Medium, NEEDS_APPROVAL). registry와 task 목록의 어긋남을 거부하는 검사를 `scripts/validate_bundle.py`에 더하는 것은 검증 script의 변경, 곧 품질 gate의 변경이다. 소유자의 승인(지시 23 §12)은 정책의 문서 반영과 관련 지침의 변경을 이름하므로, 총괄 agent의 판단으로 그 검사와 변형 실행을 이 변경에서 빼 따로 된 작은 변경(branch `agent/OPS-009-2`, task OPS-009B)으로 제안했다: 아래 "시작하기 전에 결정이 필요한 것"에 권장안과 함께 있다. 그때까지 두 파일의 일관성은 절차와 리뷰로 지킨다. 이 변경의 두 파일은 그 검사를 한 번 돌려 통과했다([`checks.txt`](../evidence/OPS-009/checks.txt)).
+
 **수의 변화** (지시 23 §13의 항목)
 
 | 항목 | 06ebcd3 → dde676b |
 |---|---|
-| 전체 | 176 → 180 |
+| 전체 | 176 → 181 |
 | 이미 해결(VERIFIED_DONE) | 10 → 11 |
 | 중복(DUPLICATE) | 4 |
-| 실제 미해결 | 122 → 124 (READY 29 → 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49 → 52, BLOCKED 8 → 6, NEEDS_APPROVAL 31) |
-| 우선순위(열린 것) | High 23, Medium 61 → 62, Low 33 → 34, Enhancement 5, Critical 0 |
+| 실제 미해결 | 122 → 125 (READY 29 → 30, PARTIALLY_IMPLEMENTED 5, SCHEDULED 49 → 52, BLOCKED 8 → 6, NEEDS_APPROVAL 31 → 32) |
+| 우선순위(열린 것) | High 23, Medium 61 → 63, Low 33 → 34, Enhancement 5, Critical 0 |
 | 자동 개발 편입 | 31 → 35 |
 | P2 / P3 / P4 이후 | 61 → 62 / 19 / 13 |
-| 승인: 시작 전 결정 + merge 때 | 36 + 34 → 35 |
+| 승인: 시작 전 결정 + merge 때 | 36 → 37 + 34 → 35 |
 | ACCEPTED_LIMITATION | 32 → 33 |
 
-새 Critical은 없다. 열린 High의 목록은 그대로다.
+새 Critical은 없다. 열린 High의 목록은 그대로다. 표의 왼쪽 값이 최초 감사 때의 수다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
@@ -116,9 +118,9 @@ PR #45(P1-003E)가 2026-12-23T16:00:54Z에 `main`에 들어왔다(dde676b). ADR-
 
 ## 소유자의 승인이 필요한 것 (일괄)
 
-### 시작하기 전에 결정이 필요한 것 (36)
+### 시작하기 전에 결정이 필요한 것 (37)
 
-권장안은 agent의 의견이다. 답이 오기 전에는 시작하지 않는다. 31개는 지금 답할 수 있는 것(NEEDS_APPROVAL)이고, 나머지 5개는 뒤 Phase에서 그때 정할 것이라 일정만 잡아 둔 것이다(상태 열이 SCHEDULED·BLOCKED인 것: 지금 답하지 않아도 된다).
+권장안은 agent의 의견이다. 답이 오기 전에는 시작하지 않는다. 32개는 지금 답할 수 있는 것(NEEDS_APPROVAL)이고, 나머지 5개는 뒤 Phase에서 그때 정할 것이라 일정만 잡아 둔 것이다(상태 열이 SCHEDULED·BLOCKED인 것: 지금 답하지 않아도 된다).
 
 | ID | 우선순위 | 상태 | 내용 | 왜 승인이 필요한가 | 권장 |
 |---|---|---|---|---|---|
@@ -144,6 +146,7 @@ PR #45(P1-003E)가 2026-12-23T16:00:54Z에 `main`에 들어왔다(dde676b). ADR-
 | BL-127 | Medium | NEEDS_APPROVAL | 보안 명세의 감사 항목 가운데 서명 export, 별도 append credential, 삭제·보존 규정이 없고 배정된 task도 없다 | 인증·세션·권한·RLS·인증서·서명·비밀 처리와 db/migrations: DB role과 grant, 서명 key, 감사 행의 삭제·보존은 모두 명시 승인 대상이다. 새 task를 만드는 것도 계획의 변경이다. | P5(Autonomous SDLC)의 계획 때 task로 정한다 — 목표 Phase는 기록에 없고 감사의 추정이다. 서명 export는 서명 key의 처리, 별도 append credential은 DB 권한 모델, 보존 규정은 정책이다. |
 | BL-145 | Medium | NEEDS_APPROVAL | 실제 운영 cluster에서의 backup: 운영자 login의 비밀번호 보관·교체와 server log의 보존 기간이 정해지지 않았고, backup role의 신설과 실제 복구는 한 번도 하지 … | security/auth 정책(비밀 처리와 보존 기간의 결정) / production data/deploy와 인증·권한(운영 role의 신설, 운영 database 접속) | 실제 운영 data를 담기 전에 (1) 비밀번호의 보관 장소·교체 주기와 log 보존 기간을 정책으로 정하고 (2) 운영 cluster에서의 첫 backup·복구 훈련을 승인한다. 운영 data와 운영 role의 신설, 보안 정책이다. 목표 Phase(P5)는 기록에 없고 "실제 운영 data 전"을 옮긴 것이다. |
 | BL-158 | Medium | NEEDS_APPROVAL | validator가 task의 `delivery`를 검사하지 않는다: '따로 제안한다'고 적고 제안이 없다 | quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. | 한다. `delivery`가 낡은 채 남은 task가 여덟이었다: 사람이 지키는 규칙만으로는 어긋난다. DONE인 task는 merged와 main_verified가 YES이고 IN_REVIEW인데 merged YES인 모순을 거부하는 작은 검사다. 검증 script의 변경(품질 gate)이라 제안으로 올린다. ADR-029가 "따로 제안한다"고 적고 제안한 적이 없다. |
+| BL-181 | Medium | NEEDS_APPROVAL | registry와 task 목록의 어긋남을 거부하는 검사(scripts/validate_bundle.py)가 main에 없다: 검증 script의 변경이라 OPS-009에서 빼 따로 승인을 기다린다 | quality gate 변경(scripts/validate_bundle.py는 검증 script다): 소유자의 명시 승인이 필요하다. 지시 23 §12의 승인(정책의 문서 반영과 관련 지침 변경)이 검증 script의 변경까지 덮는지가 분명하지 않아 승인이 필요한 쪽으로 두었다(AGENTS.md: 애매하면 명시 승인) | 승인한다. 두 파일을 사람이 적는 ID로 잇기 때문에 검사가 없으면 어긋남이 쌓인다(main의 task 기록 여럿이 낡은 채 남아 있던 것과 같은 꼴이다). 검사는 기록의 꼴과 두 파일의 맞물림만 보고 제품 동작과 다른 gate를 바꾸지 않는다. 승인하면 branch `agent/OPS-009-2`의 PR이 독립 리뷰와 CI 뒤에 들어간다. `related_task`를 비워 둔다: task OPS-009B는 그 branch의 task 목록에 있고 이 branch에는 없다. 그 변경에서 이 항목은 READY(merge 때 승인)가 되어 그 task와 이어진다. 이 변경(OPS-009)의 두 파일은 그 검사를 한 번 돌려 통과했다(context/evidence/OPS-009/checks.txt). 같은 자리의 다른 제안: BL-158("validator가 delivery를 검사하지 않는다" 항목). |
 | BL-016 | Low | NEEDS_APPROVAL | AI 지침 파일(AGENTS.md·CLAUDE.md·GEMINI.md)의 동기화를 검증하는 수단이 없다 | 검증 script와 AGENTS.md·CLAUDE.md·GEMINI.md·prompts/의 변경 | 검사 도구를 만들지 않고, 지침 문서를 바꾸는 PR의 독립 리뷰가 세 파일의 정합을 본다. GEMINI.md의 이름과 P2 prompt의 "Gemini CLI"는 ADR-020 C1의 답이 main에 들어온 뒤 한 번에 고친다(`prompts/`는 gate 파일). |
 | BL-018 | Low | NEEDS_APPROVAL | S3 호환 object store의 선택이 P1 ADR에서 내려지지 않았다 | 새 외부 의존성·기술의 선택 | P4(지식 저장) 계획 때 정한다. 그 전에는 local filesystem을 그대로 쓴다. |
 | BL-028 | Low | NEEDS_APPROVAL | POLICY_REGISTRY의 implementation이 30개 모두 not_started다 | policies/의 변경 | `policies/`는 사용자 결정의 원본이라 agent가 고치지 않는다. 구현 상태는 `evals/CASES.json`과 TRACEABILITY가 말하므로 이 필드를 지우거나 "TRACEABILITY를 본다"로 바꾸는 것을 소유자가 정한다. |
@@ -455,6 +458,7 @@ SCHEDULED 52개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 | BL-178 | P1 | 부하가 큰 장비에서 가벼운 확인(1초 간격)의 간격을 늘리는 것 — 리뷰의 제안이고 지금 규모의 측정에서는 문제가 없었다 | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
 | BL-179 | P1 | 재시작 뒤의 되돌리기 실패는 원인이 무엇이든 `apply.not_undone`으로 이름한다 (P1-003E 11차 자체 점검 L3) | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
 | BL-180 | P1 | Agent 점검·복구 절차와 agent가 만든 임시 실행 제한의 추적·해제(지시 11–18의 16절, 지시 24·25)가 공통 지침 문서에 없다 | Medium | READY | P1 | merge 때 |
+| BL-181 | P1 | registry와 task 목록의 어긋남을 거부하는 검사(scripts/validate_bundle.py)가 main에 없다: 검증 script의 변경이라 OPS-009에서 빼 따로 승인을 기다린다 | Medium | NEEDS_APPROVAL | P1 | 결정 필요 |
 
 ## 감사를 어떻게 했는가
 
@@ -470,7 +474,7 @@ SCHEDULED 52개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 2. **영역 열로 나눠 읽었다.** 새 문맥의 조사 agent 열이 영역마다(P0·P1-000·P1-005, P1-001A–C, P1-001D, 설정 저장소와 동기화, P1-003D·E와 gate, 화면과 event, 감사와 trace, Compose와 공급망, backup, OPS와 전환) ADR의 한계·후속, 증거 README, PR 본문과 댓글, 감사·gate 기록, 명세, runbook을 읽고, 후보마다 `main`의 code와 기록에 대어 본 명령과 결과를 적었다. 읽기만 했고 test와 build는 돌리지 않았다. 후보 388개와 그 확인은 [`context/evidence/OPS-009/candidates/`](../evidence/OPS-009/candidates/)에 있다(후보마다 `main_check`와 `registered_as`).
 3. **하나로 합쳤다.** 같은 일을 여러 영역이 낸 것을 합치고(항목 40개가 두 영역 이상에서 왔다), 받아들인 한계는 ADR마다 하나로, 작은 low는 module마다 묶었다. 영역 조사의 분류를 그대로 쓰지 않은 곳은 "판단이 갈린 것"에 적었다.
 4. **이름이 있는 것은 직접 확인했다.** 지시 §2의 항목마다 `main`에서 명령을 돌렸다(`named_checks.txt`). GitHub의 지금 상태도 읽었다: runner 등록(`gh api …/actions/runners`), 저장소의 공개 여부, `main`의 보호 규칙과 ruleset, fork run의 승인 설정, `main` 끝의 CI run. 읽기만 했다.
-5. **registry와 task 목록을 맞췄다.** `scripts/validate_bundle.py`의 backlog 검사가 두 파일의 어긋남을 거부한다. 그 검사가 무엇을 거부하는지는 `context/evidence/OPS-009/backlog_check_mutations.py`가 보인다.
+5. **registry와 task 목록을 맞췄다.** 두 파일의 어긋남을 거부하는 검사는 이 변경에 들어 있지 않다: `scripts/validate_bundle.py`에 더하는 것은 검증 script의 변경이라 따로 소유자의 승인을 받는 변경으로 제안했다(BL-181, ADR-036 적용 세부 9). 이 변경의 두 파일은 그 검사를 한 번 돌려 통과한 것이고(`context/evidence/OPS-009/checks.txt`), 그것이 들어오기 전에는 작성자의 확인과 리뷰가 그 규칙을 지킨다.
 
 ## 조사하지 못한 범위
 
@@ -490,5 +494,6 @@ SCHEDULED 52개는 지금 task로 만들지 않았다: 목표 Phase의 개발 �
 
 - PR #45가 `main`에 들어온 뒤에 하기로 한 것(세 항목과 P1-003F·G·H를 잇는 것)은 2026-12-24에 했다(위 "증분 확인").
 - P1 gate의 PR이 `main`에 들어오면: BL-157의 남은 부분(지시 24·25, 승인 30–38)과 BL-037, BL-156의 P1-003E 줄을 다시 본다.
-- PR #37을 `main` 위로 옮길 때: `scripts/validate_bundle.py`와 P1-006E의 기록이 이 변경과 겹친다.
+- PR #37을 `main` 위로 옮길 때: P1-006E의 기록이 이 변경과 겹친다. `scripts/validate_bundle.py`는 registry의 검사를 제안하는 변경(BL-181)과 겹친다.
+- 소유자가 BL-181를 승인하면: branch `agent/OPS-009-2`의 PR을 올려 독립 리뷰와 CI를 받는다.
 - 그 뒤로는 전체를 다시 조사하지 않는다. ADR-036의 확인 시점마다 바뀐 것만 본다.
