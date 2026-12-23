@@ -68,12 +68,12 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
   4. 2에서 `runs-on`이 모두 `ubuntu-24.04`나 `macos-15`인 때에만 승인한다. 그 밖의 것(목록, `self-hosted`, 식, 다른 label)이 하나라도 있으면 승인하지 않는다. **2의 파일을 읽지 못했거나 그 run이 어느 runner에서 돌지 확정하지 못해도 승인하지 않는다**: 기여자에게 지금의 main을 합친 새 commit을 올려 달라고 하고 새 run을 본다.
   5. 승인한 뒤에는 run이 어디서 돌았는지 본다(이 문서 맨 위의 명령: group이 `GitHub Actions`여야 한다).
   6. 새 commit이 오면 다시 본다: 승인은 run마다다.
-- **self-hosted runner 둘이 아직 등록되어 있다**(2026-12-22). 등록이 남아 있으면 주인의 runner를 부르는 workflow의 run이 승인될 때 NAS(Docker socket: host의 root와 같다)와 Mac mini(주인의 계정)에서 돈다. 위의 확인은 사람의 눈에 기대는 것이다. **그 길을 닫는 것은 등록을 떼는 것뿐이다. 주인이 떼기를 권한다**(NAS와 Mac mini의 data와 설정은 지워지지 않는다):
-  - 주인의 결정: **아직 없다**(2026-12-22. agent가 보고에서 알렸고 답을 받지 않았다). 그때까지 지시 6의 6절 "외부 Fork PR이 Self-hosted Runner에서 실행되지 않도록 한다"는 **일부만** 채워졌다: 승인 없이는 돌지 않지만 승인되면 돈다.
+- **self-hosted runner의 등록은 없다 (2026-12-24부터 0개).** 소유자가 지우기로 정했고([소유자 지시 26](../../context/audits/2026-12-24_OWNER_INSTRUCTION_26.md) 1절) orchestrator가 id 21(NAS의 Linux runner)과 id 22(Mac mini의 runner)의 등록을 지웠다: 직전에 id와 이름을 확인했고 뒤에 등록이 0개인 것을 확인했다([증거](../../context/evidence/OPS-007/runner_unregistration.txt)). 지운 것은 GitHub의 등록뿐이다. 그 기계의 runner process와 container, data, 설정은 건드리지 않았다(등록이 없어 job을 받지 못한다. 멈추거나 치우는 것은 그 기계에서 소유자가 정한다). 그래서 지금은 workflow가 주인의 runner를 골라도 그 run은 돌 곳이 없다. **runner를 다시 등록하지 않는다**(public 저장소: GitHub 문서, ADR-032 결정 7). 다시 등록하면 아래의 위험이 돌아온다. 위의 승인 전 확인은 그대로 한다(hosted runner에서도 남의 code가 돈다). 등록이 다시 생겼는지는 아래 "등록 보기"로 본다. 아래는 등록이 남아 있던 때(2026-12-22–23)의 글이다. 등록이 남아 있으면 주인의 runner를 부르는 workflow의 run이 승인될 때 NAS(Docker socket: host의 root와 같다)와 Mac mini(주인의 계정)에서 돈다. 위의 확인은 사람의 눈에 기대는 것이다. **그 길을 닫는 것은 등록을 떼는 것뿐이다. 주인이 떼기를 권한다**(NAS와 Mac mini의 data와 설정은 지워지지 않는다):
+  - 주인의 결정: **2026-12-24 지우기로 정했고 지웠다**(위). 그 전의 기록: 아직 없다(2026-12-22. agent가 보고에서 알렸고 답을 받지 않았다). 그때까지 지시 6의 6절 "외부 Fork PR이 Self-hosted Runner에서 실행되지 않도록 한다"는 **일부만** 채워졌다: 승인 없이는 돌지 않지만 승인되면 돈다.
   - 등록 보기: `gh api repos/<owner>/<repo>/actions/runners --jq '.runners[] | "\(.id) \(.name) \(.status)"'`
   - 등록 지우기: `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<id>` (runner의 process는 그 뒤 GitHub에 붙지 못한다. NAS의 container `aeos-linux-runner`와 Mac mini의 runner process를 멈추는 것은 그 기계에서 한다)
   - 다시 쓰려면 runner를 새로 등록해야 한다. public 저장소에서는 권하지 않는다(GitHub 문서).
-  - 뗀 뒤에는 이 항목과 ADR-032 결정 7, 위협 모델 55번을 고친다.
+  - 뗀 뒤에는 이 항목과 ADR-032 결정 7, 위협 모델 55번을 고친다. (2026-12-24에 뗐고 셋을 고쳤다.)
 - workflow를 고칠 때: `make docs-check`가 글자로 본다(ADR-032 결정 6에 받는 꼴과 거부하는 꼴이 있다). job은 id, `name:`, `runs-on:`의 세 줄로 시작하고, 이름은 `linux amd64 (`나 `macos arm64 (`로 시작하며 runner는 그 platform의 것이어야 한다. 주석에 `runs-on`, `uses`, `permissions`, `secrets`, `self-hosted`라고 써도(그 글자가 든 다른 낱말도) 거부한다. 꺼 놓은 job이나 `|| true`는 잡지 못하니 리뷰에서 본다.
 
 ## 지난 구성: self-hosted runner (2026-12-21 – 2026-12-22, ADR-022)

@@ -12,7 +12,7 @@
 |---|---|
 | 저장소의 공개 여부 (`gh repo view --json visibility`) | `PUBLIC` |
 | 돌거나 기다리는 run (`gh run list --status in_progress\|queued\|waiting\|pending\|requested`) | **없음**: 취소한 run이 없다. 마지막 self-hosted run 50958599439(PR #31, `20062c5`)는 04:51:37Z에 성공으로 끝나 있었다. 그날 앞서 agent가 취소한 것은 50949664164(PR #35, `f94965e`: #34가 들어간 뒤 다시 돌려야 해서 queue에서 뺐다) 하나다 |
-| 등록된 runner (`gh api …/actions/runners`) | `aeos-synology-linux-01`(online), `heracless-Mac-mini`(online). **지우지 않았다**: 주인의 기계의 일이다(ADR-032 결정 7, runbook) |
+| 등록된 runner (`gh api …/actions/runners`) | 2026-12-22: `aeos-synology-linux-01`(online), `heracless-Mac-mini`(online), 그때는 지우지 않았다(주인의 결정이 없었다). **2026-12-24: 소유자 지시 26 1절의 승인으로 둘의 등록을 지웠다. 지금 0개**([runner_unregistration.txt](runner_unregistration.txt): 직전의 확인, 삭제 둘의 응답 204, 뒤의 확인 total_count=0과 두 id의 404) |
 | workflow | `ci.yml` 하나 |
 | secret, variable, environment | 없음 (0, 0, 0) |
 | 저장소의 기본 token 권한 | `read`, PR 승인 불가 |
@@ -79,5 +79,5 @@ PR에 적는다(마지막 commit에서 돌린 것).
 
 ## 하지 않은 것, 남은 위험
 
-- self-hosted runner의 등록을 지우지 않았다(주인의 일). 그때까지의 위험은 ADR-032 결정 7과 위협 모델 55번.
+- self-hosted runner의 등록: 2026-12-24에 지웠다(소유자 지시 26 1절, [runner_unregistration.txt](runner_unregistration.txt)). 하지 않은 것은 그 기계의 runner process와 container를 멈추거나 치우는 것이다(소유자의 기계의 일. 등록이 없어 job을 받지 못한다). 2026-12-23까지의 기록: 등록을 지우지 않았다(주인의 일), 그때까지의 위험은 ADR-032 결정 7과 위협 모델 55번.
 - 전환 때 열려 있던 PR 넷: #31과 #32는 주인이 옛 commit(self-hosted의 CI 결과)에서 merge했고, 그 뒤 main의 run(50982471511, hosted)이 성공했다. #34(P1-006)와 #35(P1-004C)는 main을 합쳐 hosted runner에서 다시 돌렸고(run 50986037828, 50990026847: 성공) 명시 승인 뒤 agent가 merge했다(main `5d13406`, `37df047`. main의 run 50987714299, 50991113641: 성공).

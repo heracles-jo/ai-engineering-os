@@ -614,14 +614,14 @@
       "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/37",
       "superseded_pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/36",
       "evidence": "context/evidence/OPS-007/",
-      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)와 승인된 ADR-022의 대체다: 지시문 7절이 그 변경과 검증 통과 뒤의 merge를 명시 승인했다. 지시가 글자로 정하지 않아 agent가 정한 것 다섯은 ADR-032 '승인'에 적었다(Linux의 일을 job 셋으로 나눈 것과 새 check 이름 둘, cache는 main의 push만 저장, 검사에 더한 조건, fork run의 승인 설정을 모든 외부 기여자로 올린 것, 제한 시간의 값). self-hosted runner 둘의 등록은 지우지 않았다(주인의 일. 위협 모델 55번). script 둘(test-integration.sh, test-e2e.sh)과 preflight는 주석만 고쳤다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
+      "note": "제품 code 변경 없음. gate 자체(workflow, 검증 script)와 승인된 ADR-022의 대체다: 지시문 7절이 그 변경과 검증 통과 뒤의 merge를 명시 승인했다. 지시가 글자로 정하지 않아 agent가 정한 것 다섯은 ADR-032 '승인'에 적었다(Linux의 일을 job 셋으로 나눈 것과 새 check 이름 둘, cache는 main의 push만 저장, 검사에 더한 조건, fork run의 승인 설정을 모든 외부 기여자로 올린 것, 제한 시간의 값). self-hosted runner 둘의 등록은 2026-12-24에 지웠다(소유자 지시 26 1절의 승인: context/audits/2026-12-24_OWNER_INSTRUCTION_26.md. 직전의 확인·삭제·뒤의 확인은 context/evidence/OPS-007/runner_unregistration.txt. 지금 등록 0개. 2026-12-23까지는 지우지 않았다: 주인의 결정이 없었다, 위협 모델 55번). script 둘(test-integration.sh, test-e2e.sh)과 preflight는 주석만 고쳤다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다",
       "delivery": {
         "implemented": "YES PR #36의 commit 10e912e(workflow, 검사, script의 주석: main 5ad04ab). 후속 PR #37: b638d01(ADR-032·runbook·위협 모델·기록·증거, 제한 시간), 0952c05·8a1bbdd(검사를 한 가지 꼴만 받게, 통합 test job이 console을 build), 7c182ff(리뷰 1차의 문서 수정), 2850de3(main 5d13406의 merge)과 그 뒤의 기록 commit",
         "tested": "YES hosted runner의 run: PR #36 50979407387(10e912e, job 넷), main 50981145345(5ad04ab), PR #37 50982434289(b638d01)·50985575764(7c182ff). 기록 검사의 변형 61가지 모두 예상대로(context/evidence/OPS-007/workflow_check_mutations.txt)",
         "pr": "YES #36 (merge됨), 후속 #37 (열려 있다)",
         "ci": "PENDING #36의 최신 commit 10e912e의 run 50979407387 성공. 후속 #37의 최신 commit의 run은 PR #37에 적는다",
         "review": "PENDING 1차(5e8a496..890a30b: #36의 commit과 그때의 문서 commit)는 둘 다 FAIL — Codex CLI high 1(승인 절차가 run이 실제로 쓰는 workflow와 runner를 보아야 한다)·medium 5·low 8, 새 문맥의 Claude reviewer(claude-opus-5-5) high 1(#36이 리뷰와 문서 없이 merge되었다)·medium 1·low 3. 판정은 #36이 merge된 뒤에 나왔다. 수정은 PR #37이고 같은 두 reviewer의 재확인은 PR #37에 적는다",
-        "approval": "YES 사용자 지시문 7절(2026-12-22, context/audits/2026-12-22_OWNER_INSTRUCTION_6.md): workflow·runner ADR과 정책·runner 검증 code·관련 문서의 변경과 필수 검증 통과 뒤의 main merge",
+        "approval": "YES 사용자 지시문 7절(2026-12-22, context/audits/2026-12-22_OWNER_INSTRUCTION_6.md): workflow·runner ADR과 정책·runner 검증 code·관련 문서의 변경과 필수 검증 통과 뒤의 main merge. 후속 PR #37: 소유자 지시 26 1절(2026-12-24, context/audits/2026-12-24_OWNER_INSTRUCTION_26.md) \"PR #37의 남은 리뷰 지적 사항을 해결하고 기존 필수 검증과 독립 리뷰를 통과하면 실제 main Merge까지 진행한다.\" runner 등록 둘(id 21, 22)의 삭제도 그 1절의 승인이다",
         "merged": "YES #36: 5ad04ab (squash, 2026-12-22T05:27:42Z = 14:27 KST, 저장소 소유자의 계정이 GitHub에서 merge했다. head 10e912e. 독립 리뷰가 끝나기 전이고 ADR-032 등 문서 commit이 push되기 전이었다). 후속 #37: NO",
         "main_verified": "YES #36: merge 뒤 main의 run 50981145345 성공(5ad04ab, hosted runner, cache를 처음 저장). git fetch origin 뒤 scripts/pr-audit.py(2026-12-22 15:20 KST경, main 5d13406)는 #36을 MERGED_INTO_MAIN으로 낸다. 후속 #37: NO"
       }
