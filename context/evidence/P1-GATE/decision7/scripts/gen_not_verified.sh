@@ -33,7 +33,7 @@ P $D/scripts/cmp.py "#26 vs #34" eedf860 4791f49 5d13406 > $C26
 sed -n '1,8p' $C26
 echo "(main commit이 더 바꾼 파일의 이름은 줄였다. 그 가운데 context/evidence/P1-006/ 아래가 $(comm -13 <(git diff --name-only eedf860 4791f49|sort) <(git diff --name-only 7534096 5d13406|sort) | grep -c '^context/evidence/P1-006/')개이고 나머지는 아래 명령으로 낸다)"
 echo '$ comm -13 <(git diff --name-only eedf860 4791f49|sort) <(git diff --name-only 7534096 5d13406|sort) | grep -v "^context/evidence/P1-006/"'
-comm -13 <(git diff --name-only eedf860 4791f49|sort) <(git diff --name-only 7534096 5d13406|sort) | grep -v '^context/evidence/P1-006/' 
+comm -13 <(git diff --name-only eedf860 4791f49|sort) <(git diff --name-only 7534096 5d13406|sort) | grep -v '^context/evidence/P1-006/'
 sed -n '/^status |/,$p' $C26; rm -f $C26
 echo '$ python3 -I scripts/chain.py ... eedf860 4791f49 f418d8e 7534096 5d13406   (A: PR head -> 리뷰받은 끝 f418d8e, B: 그 끝 -> main commit)'
 P $D/scripts/chain.py "#26 (P1-006) -> P1-006-1 tip f418d8e -> #34 main 5d13406" eedf860 4791f49 f418d8e 7534096 5d13406

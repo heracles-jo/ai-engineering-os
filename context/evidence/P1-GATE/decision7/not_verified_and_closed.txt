@@ -203,12 +203,12 @@ internal/worker/configsync/sync.go | head 3ed719652e tip 8725833b09 main 8725833
 internal/worker/configsync/sync_test.go | head 08caa71c2c tip 89837a043f main 89837a043f | A: changed by ab3a8e6,e225fb9,4070a6b,f3fc4f1,8962859 | B: same
 B counts: {'same': 27, 'DIFFERS from the clean 3-way merge': 2, '3-way merge conflicts; main commit is a hand resolution': 5, 'DIFFERS although main parent = PR base for this file': 2, '= 3-way merge with main (main changed the file meanwhile)': 1}
 $ git log --format=%h a50a524 ^076edb9 ^d4c4699 -- <파일>   (P1-004B-2 branch에서 그 파일을 바꾼 commit. a50a524는 #30의 head)
-cmd/controlplane/main.go: 9c3226d 9f770e1 
-internal/controlplane/auth.go: 9c3226d 9f770e1 
-context/evidence/P1-004B/README.md: c356f97 de88c86 6a56181 12ee70c 9f770e1 
-docs/adr/ADR-024.md: c356f97 12ee70c 9c3226d 9f770e1 
-cmd/controlplane/main_test.go: 9c3226d 9f770e1 
-docs/security/THREAT_MODEL.md: 9f770e1 
+cmd/controlplane/main.go: 9c3226d 9f770e1
+internal/controlplane/auth.go: 9c3226d 9f770e1
+context/evidence/P1-004B/README.md: c356f97 de88c86 6a56181 12ee70c 9f770e1
+docs/adr/ADR-024.md: c356f97 12ee70c 9c3226d 9f770e1
+cmd/controlplane/main_test.go: 9c3226d 9f770e1
+docs/security/THREAT_MODEL.md: 9f770e1
 $ git show --format="%h %s" -s 9f770e1 9c3226d
 9f770e1 P1-004B: agent/P1-004B-1의 9007a00..076edb9를 main c6d7813 위로 옮긴다
 9c3226d P1-004B: main에 그 뒤 들어온 log 줄 셋도 오류의 글을 싣지 않는다 (ADR-024 결정 35)
@@ -263,13 +263,13 @@ context/ACTIVE_TASKS.yaml: added non-empty lines 11, present verbatim in 5e8a496
    missing:       "base_sha": "9007a00",
 context/HANDOFF.md: added non-empty lines 12, present verbatim in 5e8a496: 1, missing: 11
    missing: # 인계 — 2026-12-21, P1-004B IN_REVIEW
-   missing: - Codex, agent/P1-004B-1, .claude/worktrees/P1-004B-1. #24 위 구현 3a77810. 변경 파일은 `git show --stat 3a77810`. migration 00011과 internal/audit, internal/telemetry, 
-   missing: - 로컬 전체 검사 통과. AT-019와 AT-024는 PARTIAL. 구현 때의 Codex 새 문맥 검토(review_b)는 통과였다. 교차 공급자 검토는 그때 BLOCKED(Claude Code 한도, C7)였고 그 뒤에 풀렸다(아래). 사용자 승인과 최신 CI도 필요하다. 다음은 
+   missing: - Codex, agent/P1-004B-1, .claude/worktrees/P1-004B-1. #24 위 구현 3a77810. 변경 파일은 `git show --stat 3a77810`. migration 00011과 internal/audit, internal/telemetry,
+   missing: - 로컬 전체 검사 통과. AT-019와 AT-024는 PARTIAL. 구현 때의 Codex 새 문맥 검토(review_b)는 통과였다. 교차 공급자 검토는 그때 BLOCKED(Claude Code 한도, C7)였고 그 뒤에 풀렸다(아래). 사용자 승인과 최신 CI도 필요하다. 다음은
    missing: - **독립 리뷰와 수정 (2026-12-21).** 누가 무엇을 하는가는 사용자 결정 2026-12-21(ADR-020 C7의 답)을 따른다: 구현이 Codex이면 첫 reviewer는 Claude Code, 수정은 Claude Code, 수정의 교차 공급자 reviewer는 Code
    missing:   1. 1차: Claude Code 새 문맥 reviewer가 `eedf860`을 봤다. **FAIL**(medium 2: M-1 변조 검출 test, M-2 오류 log의 분류. low 8: L-1–L-8).
    missing:   2. 1차 수정: Claude Code, `8962859`(code·test·문서)와 `d40578b`(증거). `controlplane audit verify`·`export`의 종료 상태가 갈렸다: 변조 **3**, 검증을 하지 못함 1, 맞음 0. log는 오류의 원문 대신 고
-   missing:   3. 2차(`eedf860..d40578b`): Claude Code 새 문맥 reviewer **PASS**(high 0, medium 0, low 7: N-1–N-7. 1차의 M-1·M-2는 닫힘). Codex **FAIL**(medium 3: M-3 Worker가 서버가 말한 
+   missing:   3. 2차(`eedf860..d40578b`): Claude Code 새 문맥 reviewer **PASS**(high 0, medium 0, low 7: N-1–N-7. 1차의 M-1·M-2는 닫힘). Codex **FAIL**(medium 3: M-3 Worker가 서버가 말한
    missing:   4. 2차 수정: Claude Code, `f3fc4f1`(code·test·문서)와 그 위의 증거 commit. M-3–M-5와 low 11건에 한 일은 [검증 기록](evidence/P1-004B/README.md)의 "둘째 리뷰의 결함과 조치"에, 결정과 한계는 ADR-024의
 context/PROJECT_STATUS.md: added non-empty lines 2, present verbatim in 5e8a496: 0, missing: 2
-   missing: - 2026-12-21: **P1-004B IN_REVIEW**. Codex가 #24 위 3a77810에서 tenant별 감사 검증 및 등록 API와 Worker 추적을 구현했다. [검증](evidence/P1-004B/README.md). 타 공급자 리뷰는 그때 BLOCKED였고 그 
-   missing: - 2026-12-21: **P1-004B 독립 리뷰와 수정** (PR #25, 아직 IN_REVIEW). 사용자 결정 2026-12-21(ADR-020 C7의 답. ADR-027은 아직 merge되지 않은 PR #27에 있다)에 따라 구현 Codex, 첫 reviewer Claude 
+   missing: - 2026-12-21: **P1-004B IN_REVIEW**. Codex가 #24 위 3a77810에서 tenant별 감사 검증 및 등록 API와 Worker 추적을 구현했다. [검증](evidence/P1-004B/README.md). 타 공급자 리뷰는 그때 BLOCKED였고 그
+   missing: - 2026-12-21: **P1-004B 독립 리뷰와 수정** (PR #25, 아직 IN_REVIEW). 사용자 결정 2026-12-21(ADR-020 C7의 답. ADR-027은 아직 merge되지 않은 PR #27에 있다)에 따라 구현 Codex, 첫 reviewer Claude
