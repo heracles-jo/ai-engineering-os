@@ -1,6 +1,8 @@
 # 전체 예정 작업 카탈로그
 
 상태는 모두 NOT_STARTED. 각 작업 세부 acceptance는 해당 Phase gate 및 정책 추적표를 사용하고 시작 시 세분화한다.
+
+이 목록은 Phase마다 예정한 기능 task다. 앞 Phase가 끝내지 않고 남긴 일(backlog)은 [`context/BACKLOG.yaml`](../context/BACKLOG.yaml)에 있고 규칙은 [ADR-036](adr/ADR-036.md)이다: Phase에 들어가 task를 세분화할 때 목표 Phase가 그 Phase인 backlog 항목을 `context/ACTIVE_TASKS.yaml`의 task 목록에 함께 넣는다.
 ## P0
 - P0-001: dependency lock / official auth policy evidence
 - P0-002: Go module, Web scaffold, CI checks

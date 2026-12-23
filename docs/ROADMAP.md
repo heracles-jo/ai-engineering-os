@@ -68,3 +68,11 @@ POL-029를 풀어 적은 것이다. Phase의 범위와 Gate는 위 그대로다.
 - 전환은 P3 gate와 전환 gate의 조건 열 개, 사용자의 P4 승인이 모두 있어야 한다. 조건은 실제 provider로 검증한다(mock만으로는 안 된다).
 - 전환 뒤에도 자기 변경의 최종 승인 금지, high risk의 사람 승인, Phase gate는 그대로다.
 - 기간 추정은 바꾸지 않았다. P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다.
+
+## backlog의 편입 ([ADR-036](adr/ADR-036.md))
+Phase의 범위와 Gate는 위 그대로다. 앞 Phase가 끝내지 않고 남긴 일은 [`context/BACKLOG.yaml`](../context/BACKLOG.yaml)에 목표 Phase와 함께 적혀 있다.
+
+- Phase에 들어가 계획을 세울 때 목표 Phase가 그 Phase인 승인된 backlog 항목을 task 목록에 넣는다(사용자의 지시를 따로 기다리지 않는다). 명시 승인이 필요한 변경은 기존 규칙 그대로다.
+- 핵심 제품 기능 80%, backlog와 기술 부채 20%가 운영 목표다(고정 비율이 아니다).
+- Phase gate 보고서에 backlog의 수, High 이상의 미해결 항목, 목표 Phase를 넘긴 항목을 적는다. 필수 Gate의 미충족을 backlog로 옮겨 우회하지 않고, 보통의 low는 Phase를 막지 않는다.
+- 지금은 사람이 읽는 registry와 절차뿐이다. backlog의 자동 선정과 실행은 P5(Autonomous SDLC)의 자동화 요구사항이다: 그 전에 따로 된 관리 시스템, dashboard, scheduler를 만들지 않는다.
