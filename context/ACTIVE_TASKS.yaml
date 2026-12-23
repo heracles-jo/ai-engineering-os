@@ -776,7 +776,7 @@
       "base_sha": "06ebcd3",
       "delivery": {
         "implemented": "YES agent/OPS-009-1의 commit들(ADR-036, registry, 감사 보고서와 첫 증분 확인, 지침 문서). validator의 backlog 검사는 뺐다(OPS-009B, branch agent/OPS-009-2)",
-        "tested": "YES context/evidence/OPS-009/checks.txt — 2026-12-24 구현 agent가 commit 3061e46에서 돌렸다: python3 scripts/validate_bundle.py exit 0(main의 검사 그대로), mise exec -- make docs-check exit 0(66 tests OK), 두 파일의 JSON, git diff --check exit 0. 제안한 registry 검사(BL-181)를 이 변경의 두 파일에 한 번 돌려 통과했다(181 items, 125 open). 제품 test는 돌리지 않았다(제품 code를 바꾸지 않았다)",
+        "tested": "YES context/evidence/OPS-009/checks.txt — 2026-12-24 구현 agent가 commit 3b208fc(독립 리뷰 1차 뒤의 수정)에서 돌렸다: python3 scripts/validate_bundle.py exit 0(main의 검사 그대로), mise exec -- make docs-check exit 0(66 tests OK), 두 파일의 JSON, git diff --check exit 0, instruction22_reach.py exit 0(모든 항목: missing 0), adr_limits_check.py(더해진 줄 0). 제안한 registry 검사(BL-181, agent/OPS-009-2 e1f8cf8의 script)를 이 변경의 두 파일에 한 번 돌려 통과했다(201 items, 147 open). 앞선 실행(3061e46: 181 items, 125 open)은 그 파일의 앞 판에 있다. 제품 test는 돌리지 않았다(제품 code를 바꾸지 않았다)",
         "pr": "YES #48 (agent/OPS-009-1 → main)",
         "ci": "PENDING 최신 commit의 run은 PR에 적는다",
         "review": "PENDING 1차(2026-12-24, 둘 다 commit 0788a4f, diff dde676b..0788a4f): Codex CLI FAIL(medium 10: M1–M10, low 3: L1–L3), 새 문맥의 Claude Code FAIL(medium 1: F1, low 9: F2–F10). 두 결과를 다 받은 뒤 한 번에 고쳤다. reviewer의 판정과 심각도는 그대로다. 각 reviewer의 재리뷰(바뀐 범위)가 남았다: 그 결과는 PR에 적는다",
