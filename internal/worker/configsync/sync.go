@@ -155,10 +155,12 @@ const (
 	// Control Plane, a save is found by the look at the interval (at
 	// most 9.6 s after the one before began), published by the one that
 	// confirms it (the quiet time after; while other files keep being
-	// saved, 4 s after it was found, or 2 s after a look that ended just
-	// before that), and another PC takes it at its own (at most 9.6 s):
-	// 25.2 s and the work of the looks, within 30 s
-	// (TestTheProductsPace). The heartbeat
+	// saved, 4 s after it was found, or, when a look ends just before
+	// that, the rest of that look and 2 s after it: 6 s and that work),
+	// and another PC takes it at its own (at most 9.6 s): 25.2 s and four
+	// stretches of work at the most (the look that finds it, the one that
+	// ends just before its time, the one that publishes it, and the other
+	// PC's), within 30 s (TestTheProductsPace). The heartbeat
 	// (workerproto.HeartbeatInterval) is another interval.
 	DefaultInterval = 8 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
@@ -216,10 +218,11 @@ type Syncer struct {
 	// look finds it again.
 	ages map[string]map[string]pathAge
 	// groupWait is how long a ripe change waits for the other changes of
-	// its scope to ripen too: after that the ripe ones are published
-	// without them. Files a tool writes together go in one revision; a
-	// file that is done is not held for one that keeps changing. New and
-	// Run make it deferMost quiet times.
+	// its scope to ripen too, counted from when a look first found it:
+	// after that the ripe ones are published without them. Files that
+	// ripen within it go together; files written together do not always
+	// (one written again goes later). A file that is done is not held for
+	// one that keeps changing. New and Run make it deferMost quiet times.
 	groupWait time.Duration
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
@@ -677,16 +680,29 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	} else if l.RevisionID != "" {
 		// The shared scope is only received: the directory is brought to
 		// the revision it follows. A file that went missing is written
-		// again, and what was changed here is counted and left.
-		drift, err := s.settle(ctx, t, r, l)
-		if err != nil {
-			return err
-		}
-		report.Drift = drift
-		if l.Drift != drift {
-			l.Drift = drift
-			if err := l.save(dir); err != nil {
+		// again, and what was changed here is counted and left. While an
+		// application failure is remembered, nothing is written here
+		// before the time (as in the owner's scope); writing them failing
+		// is such a failure.
+		report.Drift = l.Drift
+		if st, waits := s.stalled[sc.ID]; waits {
+			if !report.Failed {
+				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+			}
+		} else if drift, err := s.settle(ctx, t, r, l); err != nil {
+			if ctx.Err() != nil {
 				return err
+			}
+			failed = true
+			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+			s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+		} else {
+			report.Drift = drift
+			if l.Drift != drift {
+				l.Drift = drift
+				if err := l.save(dir); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -851,17 +867,11 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 	if len(holds) > configspec.MaxFiles {
 		return false
 	}
-	// A file left out that is here under a name one case apart from one
-	// the revision keeps (a rename by case whose removal is left out
-	// too) would be taken for that one where the revision is applied.
-	names := make([]string, 0, len(holds)+len(lc.changes))
+	// A rename by case left out is no matter: the application of the
+	// revision keeps the file as the rename here it is (tree.plan).
+	names := make([]string, 0, len(holds))
 	for p := range holds {
 		names = append(names, p)
-	}
-	for p, digest := range lc.changes {
-		if !paths[p] && digest != "" && !holds[p] {
-			names = append(names, p)
-		}
 	}
 	return len(configspec.CaseConflicts(names)) == 0
 }
@@ -882,6 +892,22 @@ func (s *Syncer) touched(seen map[string]string) {
 				break
 			}
 			if a, ok := ages[p]; ok && !(a.fits(glimpsed) && s.holds(p, a.digest)) {
+				delete(ages, p)
+			}
+		}
+	}
+}
+
+// contradicted is told every glance of the directories: a change of the
+// owner's own scope that what the glance saw at its path cannot be (fits:
+// nothing there for a file, something for a removal, another size, no
+// ordinary file) is found anew by the next look, whatever the glance
+// before saw there. (A look may have found it between the two, and the
+// writer undone it before either.)
+func (s *Syncer) contradicted(g glimpse) {
+	for _, ages := range s.ages {
+		for p, a := range ages {
+			if !a.fits(g.own[p]) {
 				delete(ages, p)
 			}
 		}

@@ -131,6 +131,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		began := time.Now()
 		was := mark
 		mark = s.glance()
+		s.contradicted(mark)
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
 		return mark.ownChanges(was), mark.other != was.other

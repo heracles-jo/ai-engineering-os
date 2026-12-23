@@ -327,10 +327,22 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			// A file under another spelling is another file, and a
 			// file to write is not written under another directory.
 			read := now
+			if err := t.check("spell", p); err != nil {
+				return outcome{}, err
+			}
 			if now, err = sp.fit(p, now); err != nil {
 				return outcome{}, err
 			}
-			respelled = read != absent && read != unsafe && now == unsafe
+			if read != absent && read != unsafe && now == unsafe {
+				// Here under another spelling, known as such: not a
+				// directory that cannot be listed, where the spelling
+				// is not known.
+				how, err := sp.of(p)
+				if err != nil {
+					return outcome{}, err
+				}
+				respelled = how == aliased
+			}
 		}
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or
