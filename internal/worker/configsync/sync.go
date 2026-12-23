@@ -160,7 +160,10 @@ const (
 	// and another PC takes it at its own (at most 9.6 s): 25.2 s and four
 	// stretches of work at the most (the look that finds it, the one that
 	// ends just before its time, the one that publishes it, and the other
-	// PC's), within 30 s (TestTheProductsPace). The heartbeat
+	// PC's), within 30 s (TestTheProductsPace), when the publication is
+	// taken. One answered that the head moved (another PC published
+	// meanwhile) adds a look at once for each such answer: one stretch of
+	// work and no pause (Run). The heartbeat
 	// (workerproto.HeartbeatInterval) is another interval.
 	DefaultInterval = 8 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
@@ -1544,8 +1547,9 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 	}
 	fail := func(cause error, done []change) error {
 		if undoErr := s.undo(ctx, dir, t, r, from, done); undoErr != nil {
-			// The journal stays: the next look tries to undo again
-			// before it does anything else.
+			// The journal stays: the first look after the retry time
+			// (stalled) tries to undo again before it does anything
+			// else, and the looks before it leave the scope alone.
 			s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))
 			return refuse("apply.not_undone")
 		}
