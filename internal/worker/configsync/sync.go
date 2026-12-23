@@ -152,12 +152,15 @@ var kindDirs = map[string]string{"user": "personal", "tenant": "shared"}
 const (
 	// DefaultInterval is how often the Worker asks for the heads. It is
 	// the safety net of ADR-034: with no glance and no word of the
-	// Control Plane, a save is published at the look at the interval
-	// (at most 12 s) and the one that confirms it (the quiet time
-	// after), and another PC takes it at its own (at most 12 s): within
-	// 30 s. The heartbeat (workerproto.HeartbeatInterval) is another
-	// interval.
-	DefaultInterval = 10 * time.Second
+	// Control Plane, a save is found by the look at the interval (at
+	// most 9.6 s after the one before began), published by the one that
+	// confirms it (the quiet time after; while other files keep being
+	// saved, 4 s after it was found, or 2 s after a look that ended just
+	// before that), and another PC takes it at its own (at most 9.6 s):
+	// 25.2 s and the work of the looks, within 30 s
+	// (TestTheProductsPace). The heartbeat
+	// (workerproto.HeartbeatInterval) is another interval.
+	DefaultInterval = 8 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
 	// most configspec.MaxTotalBytes of files.
 	maxPackBytes = 2 * configspec.MaxTotalBytes
@@ -240,6 +243,10 @@ type Syncer struct {
 	// enough (ripe) and the directory is quiet, not at the interval.
 	unconfirmed bool
 	ripe        time.Time
+	// alone, when it is not zero, is when a ripe change may go without
+	// the rest of its scope (groupWait after a look first found it): a
+	// time Run keeps to, whatever is saved meanwhile (ADR-034).
+	alone time.Time
 	// heads is, by scope, the head the last listing named ("" for none):
 	// what Run waits on with an Awaiter.
 	heads map[string]string
@@ -247,6 +254,9 @@ type Syncer struct {
 	timing timing
 	// looked, when set, is told of every look Run makes. Tests set it.
 	looked func(error)
+	// begun, when set, is told when each look begins (began). Tests set
+	// it.
+	begun func(time.Time)
 	// glanced, when set, is told of every glance and may change what
 	// it found. Tests set it.
 	glanced func(*glimpse)
@@ -360,8 +370,11 @@ func realDir(dir string) error {
 func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
-	s.unconfirmed, s.ripe = false, time.Time{}
+	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
 	s.began = s.now()
+	if s.begun != nil {
+		s.begun(s.began)
+	}
 	s.wrote, s.undone = map[string]map[string]bool{}, map[string]bool{}
 	// One process at a time: two that follow with the same record would
 	// each undo and overwrite what the other is doing.
@@ -581,10 +594,15 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		if st, waits := s.stalled[sc.ID]; waits && len(lc.missing) > 0 && st.head == l.RevisionID {
-			// Writing them failed a moment ago: they are written again at
-			// the interval, not at every look.
-			report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+		if st, waits := s.stalled[sc.ID]; waits {
+			// An application failed a moment ago, of a head or of files
+			// of the revision: nothing is written here again before the
+			// time, and nothing is published (the directory does not
+			// follow its revision).
+			current = false
+			if len(lc.missing) > 0 {
+				report.Failed, report.FailedRevisionID, report.Reason = true, st.head, "apply.failed"
+			}
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
@@ -594,6 +612,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				}
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 				s.applyFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+				current = false
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
@@ -607,7 +626,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// the rest keeps changing, those alone (settled).
 		sub := lc.only(s.settled(sc.ID, l, lc, current))
 		said := statementOf(l.GitCommit, sub.changes)
-		if f, ok := s.failed[sc.ID]; ok && (f.said != said || !s.began.Before(f.until)) {
+		// Forgotten at its time, or when something else may be sent:
+		// not when nothing may be, for a moment.
+		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
 			delete(s.failed, sc.ID)
 		}
 		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
@@ -690,6 +711,23 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 type pathAge struct {
 	digest string
 	since  time.Time
+	size   int64 // of the content the look read
+}
+
+// fits says whether what a glance saw at the path (its glimpse, "" for
+// nothing there) can be what the look found: nothing for a removal, an
+// ordinary file of the size the look read otherwise. When it cannot, the
+// glance saw something else there, whatever is there by now.
+func (a pathAge) fits(seen string) bool {
+	if a.digest == "" {
+		return seen == ""
+	}
+	f := strings.Fields(seen)
+	if len(f) < 2 || !strings.HasPrefix(f[0], "-") {
+		return false
+	}
+	n, err := strconv.ParseInt(f[1], 10, 64)
+	return err == nil && n == a.size
 }
 
 // settled records what a look found of the changes of a scope and
@@ -718,7 +756,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	for p, digest := range lc.changes {
 		a, known := was[p]
 		if !known || a.digest != digest {
-			ages[p] = pathAge{digest: digest, since: now}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p]))}
 			continue
 		}
 		ages[p] = a
@@ -772,14 +810,12 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			}
 		}
 	}
-	switch {
-	case moving:
-		next = earlier2(next, now.Add(s.confirmAge))
-	default:
-		next = earlier2(next, all)
+	if moving {
+		all = now.Add(s.confirmAge)
 	}
 	s.unconfirmed = true
-	s.ripe = later(s.ripe, next)
+	s.ripe = later(s.ripe, all)
+	s.alone = earlier2(s.alone, next)
 	return out
 }
 
@@ -815,28 +851,37 @@ func fitsAlone(l ledger, lc local, paths map[string]bool) bool {
 	if len(holds) > configspec.MaxFiles {
 		return false
 	}
-	names := make([]string, 0, len(holds))
+	// A file left out that is here under a name one case apart from one
+	// the revision keeps (a rename by case whose removal is left out
+	// too) would be taken for that one where the revision is applied.
+	names := make([]string, 0, len(holds)+len(lc.changes))
 	for p := range holds {
 		names = append(names, p)
+	}
+	for p, digest := range lc.changes {
+		if !paths[p] && digest != "" && !holds[p] {
+			names = append(names, p)
+		}
 	}
 	return len(configspec.CaseConflicts(names)) == 0
 }
 
 // touched is told what a glance found changed in the directory of the
-// owner's own scope, by path (and keys that are no path, for what could
-// not be looked at). A change at one of them keeps its age only when the
-// file still holds what the look found, read as a look reads it, and did
-// not change while it was read: its times or its mode alone changed.
-// Otherwise it is found anew by the next look: its age begins again
-// there. What could not be looked at may be any of them.
-func (s *Syncer) touched(paths map[string]bool) {
+// owner's own scope: by path, what the glance saw there ("" for nothing;
+// and keys that are no path, for what could not be looked at). A change
+// at one of them keeps its age only when what the glance saw can be what
+// the look found (fits), and the file still holds that, read as a look
+// reads it, and did not change while it was read: its times or its mode
+// alone changed. Otherwise it is found anew by the next look: its age
+// begins again there. What could not be looked at may be any of them.
+func (s *Syncer) touched(seen map[string]string) {
 	for scopeID, ages := range s.ages {
-		for p := range paths {
+		for p, glimpsed := range seen {
 			if strings.HasPrefix(p, notPath) {
 				delete(s.ages, scopeID)
 				break
 			}
-			if a, ok := ages[p]; ok && !s.holds(p, a.digest) {
+			if a, ok := ages[p]; ok && !(a.fits(glimpsed) && s.holds(p, a.digest)) {
 				delete(ages, p)
 			}
 		}
@@ -862,6 +907,10 @@ func (s *Syncer) holds(p, digest string) bool {
 	defer root.Close()
 	before := stamp(root, p)
 	sum, _, err := tree{root: root}.measure(p)
+	if s.fault != nil {
+		// Tests change the file here, while it is read.
+		_ = s.fault("hold", p)
+	}
 	return err == nil && sum != unsafe && sum == digest && before != "" && stamp(root, p) == before
 }
 

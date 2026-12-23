@@ -322,12 +322,15 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
+		respelled := false
 		if now != absent || want != absent {
 			// A file under another spelling is another file, and a
 			// file to write is not written under another directory.
+			read := now
 			if now, err = sp.fit(p, now); err != nil {
 				return outcome{}, err
 			}
+			respelled = read != absent && read != unsafe && now == unsafe
 		}
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or
@@ -343,7 +346,11 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			// Not a file the Worker reads or replaces.
 			out.drift++
 			out.kept[p] = true
-			if want != absent {
+			// A file it put here, that the revision leaves as it is and
+			// that is here under another spelling, was renamed here: the
+			// look that follows finds the rename. Not blocked, which
+			// would take it for a file never put here.
+			if want != absent && !(respelled && want == was && !unplaced[p]) {
 				out.blocked[p] = true
 			}
 		case own && now == was:
