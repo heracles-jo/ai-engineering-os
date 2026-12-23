@@ -1,0 +1,473 @@
+# ADR-029 결정 7 (다): revert commit과, 필수 task의 merge 뒤에 그 task의 파일을 건드린 main의 commit
+# 2026-12-23 KST, git fetch origin 뒤. 명령: python3 -I scripts/later.py < (task와 merge commit의 목록, 아래)
+# 'watched'는 그 merge commit이 바꾼 파일에서 context/의 상태 문서(PROJECT_STATUS.md, HANDOFF.md, ACTIVE_TASKS.yaml 등 context/evidence/ 밖)를 뺀 것이다: 상태 문서는 task마다 다시 쓴다.
+# 판정에 쓴 세 가지: (1) main 끝의 내용이 merge 전의 내용으로 돌아간 파일(통째로 되돌림), (2) 그 merge가 더한 줄 가운데 main 끝의 같은 파일에 글자 그대로 없는 수, (3) 그 뒤 main의 first-parent commit 목록과 그 파일들에 대한 diffstat.
+
+$ git log -1 --format=%B 7f1d88d | grep -n -i revert   (넓은 grep이 낸 commit의 본문에서 revert가 든 줄)
+32:  MERGED_INTO_MAIN으로 바꿨다: 이력의 사실이고 그 뒤의 revert는 따로 본다.
+164:* OPS-004: 독립 리뷰 7차의 결함 수정 — content filter를 끄고 세기, test의 git 설정 격리, revert 목록
+170:- pr-audit: revert 목록을 git log --grep이 아니라 git rev-list로 받아 고른다
+195:- pr-audit: revert 목록을 UTF-8로 받고 NUL로 나눈다. 이미 main에 있는 원격 branch의 끝도 낸다.
+
+main tip: 30e43af
+revert commits on main (git log --first-parent origin/main -i --grep=revert --oneline):
+  7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27)
+
+## P1-000 merge dc3b34a (10 files; watched 7: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 282; not present verbatim at the main tip: 1
+    docs/P1_PLAN.md: 1 of 1
+  later main commits touching watched files:
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 2 files changed, 3 insertions(+), 1 deletion(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 1 file changed, 1 insertion(+), 1 deletion(-)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 1 file changed, 9 insertions(+), 4 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 1 file changed, 4 insertions(+), 1 deletion(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 1 file changed, 6 insertions(+), 1 deletion(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 1 file changed, 8 insertions(+), 3 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 1 file changed, 6 insertions(+), 2 deletions(-)
+    a9a578e P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록 (#13) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    682f4b5 P1-001B: Worker gateway, mTLS stream과 heartbeat (ADR-013) (#12) | 1 file changed, 8 insertions(+), 4 deletions(-)
+    443825d P1-001A: Worker enrollment and certificate issue/revocation (ADR-011) (#11) | 1 file changed, 5 insertions(+), 3 deletions(-)
+    fdd9383 P1-005B: tenant-scoped API and role permissions (ADR-012) (#10) | 1 file changed, 3 insertions(+), 2 deletions(-)
+    f64c08c P1-005A: local sign-in and sessions (ADR-010) (#9) | 1 file changed, 14 insertions(+), 11 deletions(-)
+
+## P1-005A merge f64c08c (35 files; watched 32: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 3926; not present verbatim at the main tip: 100
+    internal/controlplane/auth.go: 27 of 280
+    cmd/controlplane/main.go: 15 of 111
+    internal/controlplane/contract_test.go: 13 of 137
+    api/contract_test.go: 8 of 71
+    internal/controlplane/auth_test.go: 7 of 376
+    internal/controlplane/router.go: 7 of 103
+    docs/security/THREAT_MODEL.md: 6 of 14
+    api/CONTRACTS.md: 5 of 9
+    docs/P1_PLAN.md: 3 of 14
+    api/openapi/openapi.yaml: 2 of 343
+    docs/adr/ADR-010.md: 2 of 94
+    evals/CASES.json: 2 of 3
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 4 files changed, 91 insertions(+), 33 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 3 files changed, 14 insertions(+), 6 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 3 files changed, 39 insertions(+), 21 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 12 files changed, 152 insertions(+), 37 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 2 files changed, 15 insertions(+), 6 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 8 files changed, 145 insertions(+), 17 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 6 files changed, 49 insertions(+), 6 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 13 files changed, 304 insertions(+), 28 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 9 files changed, 170 insertions(+), 24 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 7 files changed, 164 insertions(+), 38 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 9 files changed, 223 insertions(+), 28 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 11 files changed, 690 insertions(+), 45 deletions(-)
+    a9a578e P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록 (#13) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    682f4b5 P1-001B: Worker gateway, mTLS stream과 heartbeat (ADR-013) (#12) | 12 files changed, 278 insertions(+), 59 deletions(-)
+    443825d P1-001A: Worker enrollment and certificate issue/revocation (ADR-011) (#11) | 11 files changed, 603 insertions(+), 48 deletions(-)
+    fdd9383 P1-005B: tenant-scoped API and role permissions (ADR-012) (#10) | 16 files changed, 1022 insertions(+), 69 deletions(-)
+
+## P1-005B merge fdd9383 (43 files; watched 40: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 4084; not present verbatim at the main tip: 38
+    internal/controlplane/tenants.go: 7 of 255
+    internal/controlplane/contract_test.go: 6 of 63
+    docs/security/THREAT_MODEL.md: 4 of 10
+    api/CONTRACTS.md: 3 of 18
+    api/openapi/openapi.yaml: 3 of 533
+    internal/controlplane/router.go: 3 of 22
+    internal/tenant/tenant_integration_test.go: 3 of 4
+    cmd/controlplane/main.go: 2 of 4
+    internal/identity/identity.go: 2 of 87
+    internal/tenant/service.go: 2 of 359
+    docs/P1_PLAN.md: 1 of 3
+    docs/adr/ADR-012.md: 1 of 120
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 4 files changed, 91 insertions(+), 33 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 4 files changed, 18 insertions(+), 6 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 5 files changed, 119 insertions(+), 23 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    5ad04ab OPS-007: CI on GitHub's standard hosted runners (ADR-032) (#36) | 1 file changed, 153 insertions(+), 103 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 10 files changed, 119 insertions(+), 37 deletions(-)
+    7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27) | 1 file changed, 1 insertion(+)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 2 files changed, 15 insertions(+), 6 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 8 files changed, 145 insertions(+), 17 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 7 files changed, 80 insertions(+), 9 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 13 files changed, 304 insertions(+), 28 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 2 files changed, 110 insertions(+), 5 deletions(-)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 10 files changed, 175 insertions(+), 24 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 7 files changed, 164 insertions(+), 38 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 9 files changed, 223 insertions(+), 28 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 13 files changed, 707 insertions(+), 45 deletions(-)
+    a9a578e P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록 (#13) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    682f4b5 P1-001B: Worker gateway, mTLS stream과 heartbeat (ADR-013) (#12) | 11 files changed, 265 insertions(+), 63 deletions(-)
+    443825d P1-001A: Worker enrollment and certificate issue/revocation (ADR-011) (#11) | 16 files changed, 667 insertions(+), 68 deletions(-)
+
+## P1-001A merge 443825d (40 files; watched 37: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 5559; not present verbatim at the main tip: 98
+    internal/enrollment/enrollment_integration_test.go: 21 of 1227
+    internal/enrollment/enrollment.go: 19 of 500
+    cmd/controlplane/main.go: 10 of 97
+    internal/controlplane/contract_test.go: 7 of 36
+    docs/TRACEABILITY.csv: 6 of 31
+    docs/security/THREAT_MODEL.md: 6 of 12
+    api/openapi/openapi.yaml: 5 of 308
+    api/CONTRACTS.md: 4 of 12
+    evals/CASES.json: 4 of 10
+    docs/P1_PLAN.md: 3 of 5
+    internal/controlplane/router.go: 3 of 16
+    internal/controlplane/workers.go: 3 of 158
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 10 files changed, 220 insertions(+), 44 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 39 insertions(+), 9 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 5 files changed, 55 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 2 files changed, 3 insertions(+), 3 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 11 files changed, 255 insertions(+), 76 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 4 files changed, 316 insertions(+), 8 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 8 files changed, 145 insertions(+), 17 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 5 files changed, 48 insertions(+), 5 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 14 files changed, 263 insertions(+), 29 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 11 files changed, 195 insertions(+), 26 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 10 files changed, 231 insertions(+), 54 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 12 files changed, 353 insertions(+), 32 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 15 files changed, 725 insertions(+), 46 deletions(-)
+    a9a578e P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록 (#13) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    682f4b5 P1-001B: Worker gateway, mTLS stream과 heartbeat (ADR-013) (#12) | 16 files changed, 496 insertions(+), 73 deletions(-)
+
+## P1-001B merge 682f4b5 (57 files; watched 54: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 7509; not present verbatim at the main tip: 264
+    internal/worker/client.go: 47 of 265
+    api/gen/worker/v1/worker.pb.go: 36 of 769
+    cmd/controlplane/main.go: 23 of 164
+    internal/gateway/server.go: 21 of 356
+    internal/worker/enroll.go: 21 of 254
+    internal/worker/worker_test.go: 17 of 833
+    cmd/worker/main.go: 15 of 192
+    internal/worker/state.go: 13 of 194
+    internal/worker/helpers_test.go: 10 of 484
+    api/CONTRACTS.md: 9 of 24
+    docs/runbooks/RECOVERY.md: 7 of 16
+    docs/security/THREAT_MODEL.md: 7 of 11
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 21 files changed, 2446 insertions(+), 286 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 42 insertions(+), 8 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 6 files changed, 90 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 2 files changed, 3 insertions(+), 3 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 21 files changed, 847 insertions(+), 105 deletions(-)
+    7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27) | 1 file changed, 1 insertion(+)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 4 files changed, 316 insertions(+), 8 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 7 files changed, 144 insertions(+), 16 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 7 files changed, 76 insertions(+), 10 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 14 files changed, 228 insertions(+), 34 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 11 files changed, 319 insertions(+), 44 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 12 files changed, 264 insertions(+), 53 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 18 files changed, 511 insertions(+), 51 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 12 files changed, 619 insertions(+), 43 deletions(-)
+    a9a578e P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록 (#13) | 5 files changed, 25 insertions(+), 6 deletions(-)
+
+## P1-001B merge a9a578e (9 files; watched 6: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 46; not present verbatim at the main tip: 2
+    docs/P1_PLAN.md: 2 of 2
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 1 file changed, 152 insertions(+), 44 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 3 files changed, 392 insertions(+), 15 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 1 file changed, 1 insertion(+), 1 deletion(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 1 file changed, 1 insertion(+), 1 deletion(-)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 1 file changed, 9 insertions(+), 4 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 1 file changed, 4 insertions(+), 1 deletion(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 2 files changed, 12 insertions(+), 3 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 2 files changed, 15 insertions(+), 4 deletions(-)
+    879f753 P1-002: 설정 저장소 (Git bundle 업로드, manifest, CAS 게시, 서명), ADR-014 (#14) | 1 file changed, 6 insertions(+), 2 deletions(-)
+
+## P1-002 merge 879f753 (46 files; watched 43: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 7422; not present verbatim at the main tip: 651
+    internal/configrepo/pack.go: 164 of 173
+    internal/configrepo/policy.go: 149 of 271
+    internal/configrepo/git.go: 99 of 157
+    internal/configrepo/manifest.go: 83 of 150
+    internal/configrepo/store_test.go: 22 of 642
+    internal/configrepo/service.go: 21 of 444
+    internal/configrepo/signing.go: 20 of 217
+    internal/configrepo/store.go: 15 of 900
+    api/CONTRACTS.md: 8 of 31
+    internal/configrepo/service_integration_test.go: 8 of 874
+    cmd/controlplane/main.go: 7 of 103
+    docs/runbooks/RECOVERY.md: 7 of 15
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 6 files changed, 101 insertions(+), 41 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 1 file changed, 79 insertions(+)
+    dcb73fb P1-002: TestStagingIsBounded no longer depends on the day it runs (#40) | 1 file changed, 7 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 39 insertions(+), 9 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 5 files changed, 43 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 3 files changed, 40 insertions(+), 6 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 15 files changed, 762 insertions(+), 52 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 7 files changed, 321 insertions(+), 12 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 11 files changed, 346 insertions(+), 20 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 5 files changed, 48 insertions(+), 5 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 14 files changed, 282 insertions(+), 32 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 14 files changed, 669 insertions(+), 48 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 16 files changed, 299 insertions(+), 157 deletions(-)
+    61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15) | 22 files changed, 385 insertions(+), 566 deletions(-)
+
+## P1-003A merge 61091c6 (74 files; watched 71: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 8871; not present verbatim at the main tip: 417
+    internal/worker/configsync/sync.go: 66 of 693
+    internal/worker/configsync/apply_test.go: 65 of 457
+    internal/worker/configsync/sync_test.go: 49 of 783
+    api/gen/worker/v1/config.pb.go: 34 of 615
+    internal/worker/configsync/apply.go: 17 of 322
+    api/CONTRACTS.md: 14 of 30
+    internal/gateway/config.go: 14 of 269
+    api/gen/worker/v1/config_grpc.pb.go: 13 of 206
+    internal/configrepo/worker.go: 12 of 276
+    api/contract_test.go: 11 of 69
+    internal/controlplane/workers.go: 11 of 49
+    internal/worker/configsync/link_test.go: 11 of 200
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 11 files changed, 1077 insertions(+), 126 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 2 files changed, 87 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 4 files changed, 38 insertions(+), 8 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 3 files changed, 39 insertions(+), 21 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 3 files changed, 40 insertions(+), 6 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 20 files changed, 852 insertions(+), 80 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 6 files changed, 69 insertions(+), 12 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 8 files changed, 337 insertions(+), 19 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 4 files changed, 25 insertions(+), 4 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 12 files changed, 236 insertions(+), 27 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 22 files changed, 1975 insertions(+), 148 deletions(-)
+    464bedd P1-003B: Worker가 PC의 변경을 올리기, 충돌, tombstone (PublishConfig, ADR-016) (#16) | 40 files changed, 3622 insertions(+), 492 deletions(-)
+
+## P1-003B merge 464bedd (67 files; watched 64: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 7627; not present verbatim at the main tip: 106
+    api/gen/worker/v1/config.pb.go: 38 of 495
+    internal/gateway/config.go: 13 of 124
+    api/CONTRACTS.md: 9 of 21
+    internal/worker/configsync/sync.go: 8 of 523
+    api/gen/worker/v1/config_grpc.pb.go: 6 of 50
+    internal/gateway/config_test.go: 6 of 220
+    api/contract_test.go: 5 of 28
+    cmd/worker/config.go: 4 of 161
+    internal/configrepo/service.go: 3 of 47
+    api/openapi/openapi.yaml: 2 of 69
+    docs/runbooks/RECOVERY.md: 2 of 25
+    docs/security/THREAT_MODEL.md: 2 of 12
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 5 files changed, 68 insertions(+), 29 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 2 files changed, 88 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 3 files changed, 37 insertions(+), 7 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 2 files changed, 26 insertions(+), 10 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 2 files changed, 3 insertions(+), 3 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 13 files changed, 741 insertions(+), 44 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 3 files changed, 7 insertions(+), 5 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 8 files changed, 302 insertions(+), 18 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 3 files changed, 11 insertions(+), 4 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 10 files changed, 238 insertions(+), 29 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 3 files changed, 11 insertions(+), 6 deletions(-)
+    835fc6d P1-003C: 설정 rollback (rollbackConfig, RollbackConfig, ADR-017) (#17) | 23 files changed, 2050 insertions(+), 123 deletions(-)
+
+## P1-003C merge 835fc6d (46 files; watched 43: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 4275; not present verbatim at the main tip: 36
+    internal/worker/client.go: 11 of 33
+    api/CONTRACTS.md: 4 of 19
+    internal/configrepo/store.go: 4 of 135
+    docs/adr/ADR-017.md: 3 of 92
+    api/openapi/openapi.yaml: 2 of 104
+    evals/CASES.json: 2 of 3
+    internal/controlplane/contract_test.go: 2 of 2
+    internal/gateway/config.go: 2 of 118
+    api/contract_test.go: 1 of 27
+    context/evidence/P1-003C/README.md: 1 of 88
+    docs/P1_PLAN.md: 1 of 4
+    docs/security/THREAT_MODEL.md: 1 of 6
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 5 files changed, 726 insertions(+), 79 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 1 file changed, 79 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 3 files changed, 37 insertions(+), 7 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 2 files changed, 26 insertions(+), 10 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 6 files changed, 277 insertions(+), 7 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 12 files changed, 341 insertions(+), 52 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 3 files changed, 13 insertions(+), 6 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 12 files changed, 347 insertions(+), 21 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 4 files changed, 34 insertions(+), 5 deletions(-)
+    e996a77 P1-004A: Event 저장과 SSE 재생 (GET /v1/events, ADR-019) (#21) | 12 files changed, 297 insertions(+), 33 deletions(-)
+    a6b2c85 OPS-003: CI on the self-hosted runners (ADR-022) (#22) | 1 file changed, 4 insertions(+)
+    da0e3fc OPS-001: 개발 운영 지침 — 자율 진행, 독립 리뷰, 조건부 merge (ADR-018) (#18) | 5 files changed, 13 insertions(+), 8 deletions(-)
+
+## P1-004A merge e996a77 (64 files; watched 61: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 6977; not present verbatim at the main tip: 25
+    docs/adr/ADR-019.md: 3 of 164
+    evals/CASES.json: 3 of 5
+    internal/controlplane/events.go: 3 of 421
+    api/CONTRACTS.md: 2 of 16
+    docs/runbooks/RECOVERY.md: 2 of 11
+    internal/controlplane/contract_test.go: 2 of 28
+    internal/enrollment/events_integration_test.go: 2 of 297
+    api/openapi/openapi.yaml: 1 of 9
+    cmd/controlplane/main.go: 1 of 27
+    docs/P1_PLAN.md: 1 of 1
+    internal/controlplane/auth.go: 1 of 23
+    internal/enrollment/session.go: 1 of 35
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 7 files changed, 323 insertions(+), 54 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 39 insertions(+), 9 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 4 files changed, 40 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 2 files changed, 3 insertions(+), 3 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 18 files changed, 236 insertions(+), 78 deletions(-)
+    7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27) | 1 file changed, 1 insertion(+), 1 deletion(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 4 files changed, 21 insertions(+), 10 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 9 files changed, 148 insertions(+), 18 deletions(-)
+    ec57500 P1-004D: 화면 기반, 로그인·첫 설정, /overview, /workers, SSE 재접속 재생 (ADR-021) (#23) | 5 files changed, 48 insertions(+), 5 deletions(-)
+
+## P1-004D merge ec57500 (93 files; watched 90: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 8261; not present verbatim at the main tip: 19
+    web/app/providers.tsx: 3 of 171
+    web/lib/live.ts: 3 of 176
+    .github/workflows/ci.yml: 2 of 5
+    web/lib/api.ts: 2 of 267
+    Makefile: 1 of 23
+    docs/adr/ADR-021.md: 1 of 222
+    docs/security/THREAT_MODEL.md: 1 of 7
+    evals/CASES.json: 1 of 3
+    scripts/test-e2e.sh: 1 of 85
+    web/e2e/console.spec.ts: 1 of 851
+    web/lib/api.test.ts: 1 of 213
+    web/lib/live.test.ts: 1 of 267
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 2 files changed, 75 insertions(+), 24 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 4 files changed, 18 insertions(+), 6 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 7 files changed, 129 insertions(+), 29 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 1 file changed, 2 insertions(+), 2 deletions(-)
+    5ad04ab OPS-007: CI on GitHub's standard hosted runners (ADR-032) (#36) | 2 files changed, 154 insertions(+), 104 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 5 files changed, 38 insertions(+), 12 deletions(-)
+    7f1d88d OPS-004: 독립 리뷰의 첫 reviewer(ADR-027, C7의 답), 전달 상태 기록과 미병합 PR 점검(ADR-029) (#27) | 1 file changed, 1 insertion(+)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 3 files changed, 17 insertions(+), 8 deletions(-)
+    dfdb573 P1-004E: 설정 이력 비교, Worker 충돌 표시와 복원 (ADR-023) (#29) | 13 files changed, 469 insertions(+), 20 deletions(-)
+
+## P1-004E merge dfdb573 (41 files; watched 38: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 2877; not present verbatim at the main tip: 8
+    docs/adr/ADR-023.md: 3 of 42
+    docs/runbooks/CI_RUNNERS.md: 2 of 2
+    internal/controlplane/auth.go: 2 of 5
+    api/CONTRACTS.md: 1 of 10
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 2 files changed, 19 insertions(+), 13 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 2 files changed, 13 insertions(+), 5 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 3 files changed, 34 insertions(+), 16 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 2 files changed, 4 insertions(+), 3 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 7 files changed, 98 insertions(+), 25 deletions(-)
+    c6d7813 P1-002B: Control Plane이 git의 version을 확인한다 (ADR-028) (#28) | 2 files changed, 4 insertions(+), 4 deletions(-)
+
+## P1-002B merge c6d7813 (39 files; watched 36: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 2895; not present verbatim at the main tip: 19
+    cmd/controlplane/main_test.go: 10 of 290
+    docs/adr/ADR-028.md: 5 of 107
+    docs/runbooks/RECOVERY.md: 2 of 4
+    cmd/controlplane/main.go: 1 of 13
+    docs/security/THREAT_MODEL.md: 1 of 2
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 4 files changed, 146 insertions(+), 31 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 1 file changed, 79 insertions(+)
+    dcb73fb P1-002: TestStagingIsBounded no longer depends on the day it runs (#40) | 1 file changed, 7 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 3 files changed, 26 insertions(+), 3 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 4 files changed, 51 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 4 files changed, 44 insertions(+), 10 deletions(-)
+    5e8a496 P1-004B: 감사 hash chain과 trace 기반 (ADR-024) — #25의 복구 (#30) | 7 files changed, 317 insertions(+), 36 deletions(-)
+
+## P1-004B merge 5e8a496 (135 files; watched 131: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 12485; not present verbatim at the main tip: 48
+    internal/worker/worker_test.go: 33 of 337
+    internal/worker/state.go: 6 of 57
+    internal/worker/enroll.go: 5 of 23
+    docs/runbooks/RECOVERY.md: 2 of 47
+    cmd/controlplane/main.go: 1 of 10
+    internal/gateway/server.go: 1 of 33
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 14 files changed, 1518 insertions(+), 202 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 1 file changed, 79 insertions(+)
+    dcb73fb P1-002: TestStagingIsBounded no longer depends on the day it runs (#40) | 1 file changed, 7 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 39 insertions(+), 9 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 5 files changed, 55 insertions(+), 22 deletions(-)
+    7534096 P1-002C: rollback이 옛 tree의 raw file mode도 지금의 규칙으로 검사한다 (ADR-030) (#32) | 4 files changed, 44 insertions(+), 10 deletions(-)
+
+## P1-002C merge 7534096 (23 files; watched 20: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 1192; not present verbatim at the main tip: 0
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 2 files changed, 15 insertions(+), 13 deletions(-)
+    9bac5d1 P1-003D: 설정 명령과 설정 저장소가 상대 경로 directory에서도 동작한다 (#43) | 1 file changed, 79 insertions(+)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 2 files changed, 25 insertions(+), 2 deletions(-)
+    5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34) | 1 file changed, 15 insertions(+), 5 deletions(-)
+
+## P1-006 merge 5d13406 (114 files; watched 110: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 15323; not present verbatim at the main tip: 1
+    cmd/controlplane/main.go: 1 of 13
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 4 files changed, 138 insertions(+), 25 deletions(-)
+    37df047 P1-004C: offline 백업의 봉인과 복구 훈련 (ADR-026) (#35) | 5 files changed, 19 insertions(+), 7 deletions(-)
+
+## P1-004C merge 37df047 (66 files; watched 63: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 8421; not present verbatim at the main tip: 0
+  later main commits touching watched files:
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 4 files changed, 85 insertions(+), 32 deletions(-)
+
+## P1-003D merge 9bac5d1 (76 files; watched 73: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 1831; not present verbatim at the main tip: 2
+    context/evidence/P1-003D/README.md: 1 of 268
+    context/evidence/P1-GATE/README.md: 1 of 3
+  later main commits touching watched files:
+    30e43af P1-GATE: 고친 binary로의 실제 두 Mac 실행 2와 기록 (#44) | 2 files changed, 25 insertions(+), 2 deletions(-)
+    8c99c90 P1-001D: 재접속 replay와 Worker 인증서 자동 갱신 (ADR-031) (#38) | 1 file changed, 14 insertions(+)
+
+## P1-001D merge 8c99c90 (133 files; watched 130: context/*.md and ACTIVE_TASKS.yaml left out)
+  files whose main-tip content is the pre-merge content again: none
+  added non-empty lines in watched files: 16228; not present verbatim at the main tip: 0
+  later main commits touching watched files:
+    30e43af P1-GATE: 고친 binary로의 실제 두 Mac 실행 2와 기록 (#44) | 1 file changed, 8 insertions(+), 1 deletion(-)
+
+# (2)가 가장 큰 P1-002의 네 파일: 빠진 줄이 main 끝의 다른 internal/*.go에 있는가(앞뒤 공백을 뺀 줄의 대조)
+$ git show --stat --format="%h %s" 61091c6 -- internal/configrepo/{pack,policy,git,manifest}.go
+61091c6 P1-003A: Worker가 revision을 받아 원자적으로 적용 (WorkerConfig, ADR-015) (#15)
+
+ internal/configrepo/git.go      | 139 +++++-------------------------
+ internal/configrepo/manifest.go | 112 +++----------------------
+ internal/configrepo/pack.go     | 182 ++++------------------------------------
+ internal/configrepo/policy.go   | 132 ++++-------------------------
+ 4 files changed, 60 insertions(+), 505 deletions(-)
+$ git ls-tree --name-only origin/main internal/configspec/
+internal/configspec/content.go
+internal/configspec/content_test.go
+internal/configspec/manifest.go
+internal/configspec/pack.go
+internal/configspec/record.go
+internal/configspec/record_test.go
+internal/configspec/spec.go
+internal/configspec/spectest
+internal/configrepo/pack.go: added 173, missing in the same file 164, of which present in some internal/*.go at origin/main 141
+internal/configrepo/policy.go: added 271, missing in the same file 142, of which present in some internal/*.go at origin/main 120
+internal/configrepo/git.go: added 157, missing in the same file 98, of which present in some internal/*.go at origin/main 61
+internal/configrepo/manifest.go: added 150, missing in the same file 80, of which present in some internal/*.go at origin/main 70
