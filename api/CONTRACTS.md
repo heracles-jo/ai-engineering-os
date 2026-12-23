@@ -94,7 +94,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | `RollbackConfig` | `scope`, `scope_id`, `expected_parent_id`(Worker가 본 head. 비어 있을 수 없다), `target_seq`(되돌릴 revision의 순번, 1 이상) | 넷 중 하나: `revision`(새로 게시된 revision), `parent_mismatch`, `rejected`(`violations`), `nothing_to_restore` |
 
 - 모든 요청의 `scope`는 인증서의 tenant·Worker와 같아야 한다. 요청에 다른 Worker를 가리키는 필드는 없다: 상태는 인증서의 Worker 것으로 기록된다.
-- Worker는 stream이 붙어 있는 동안 10초마다(±20%. ADR-034 전에는 15초) `ListConfig`로 확인한다. 그 사이 `AwaitConfig`로 알림을 받으면 바로 `ListConfig`로 다시 묻고 기존대로 서명·manifest·hash를 검증한다. 알림은 같은 Control Plane process에서만 오므로 주기적인 확인을 유지한다. 옛 Worker는 이 호출을 생략한다([ADR-034](../docs/adr/ADR-034.md)).
+- Worker는 stream이 붙어 있는 동안 8초마다(±20%. ADR-034 전에는 15초) `ListConfig`로 확인한다. 그 사이 `AwaitConfig`로 알림을 받으면 바로 `ListConfig`로 다시 묻고 기존대로 서명·manifest·hash를 검증한다. 알림은 같은 Control Plane process에서만 오므로 주기적인 확인을 유지한다. 옛 Worker는 이 호출을 생략한다([ADR-034](../docs/adr/ADR-034.md)).
 - `AwaitConfig`도 인증서당 10초에 40번인 설정 호출 한도에 센다. 두 전송을 합쳐 인증서 하나에 한 번만 기다릴 수 있다. 두 번째 요청은 `ResourceExhausted`로 거절하고 첫 요청은 유지한다. `seen`에 같은 scope가 두 번 나오면 `InvalidArgument`다.
 - `failed_revision_id`와 `reason_code`는 `status`가 `failed`일 때만, 그리고 그때는 둘 다 있다. `reason_code`는 규칙의 이름이다(소문자·숫자·`_`·`.`, 64자까지). 경로와 내용은 넣지 않는다. `drift_count`는 0–100000.
 - `pending_count`(올리려고 기다리는 변경), `conflict_count`(충돌한 파일), `unsynced_count`(보류했거나 올릴 수 없는 파일)도 0–100000이다. `conflicts`는 충돌한 파일을 경로순으로 처음 50개까지: `path`(revision의 경로 규칙을 통과하는 것만)와 `base_sha256`·`mine_sha256`·`theirs_sha256`(SHA-256 hex 64자, 그쪽에 파일이 없으면 빈 문자열). 경로는 정렬되어 있고 한 번씩만 나와야 하며, `conflict_count`보다 많을 수 없고, 내 것과 서버 것이 같은 항목은 거부한다. **내용은 보내지 않는다.**
