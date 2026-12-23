@@ -1017,9 +1017,17 @@ func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err 
 // writeFailed reports that files of the revision followed (rev) could not
 // be written into the directory of scopeID, when they are placed or
 // written again, and remembers it (stall), whatever the error: nothing
-// else remembers it (no head is refused).
+// else remembers it (no head is refused). It is reported as apply.failed
+// whatever rule the error names (a pack of the revision refused when it
+// was fetched again, say): the revision was judged when it was applied,
+// and this is a failure to write it here, tried again at its time. The
+// rule, or the class of the error, is in the log.
 func (s *Syncer) writeFailed(report *Report, scopeID string, rev Revision, err error) {
-	s.fail(report, scopeID, rev, err)
+	cause := ruleOf(err)
+	if cause == "" {
+		cause = telemetry.Class(err)
+	}
+	s.failAs(report, scopeID, rev, "apply.failed", cause)
 	s.stall(scopeID, rev.ID)
 }
 
@@ -1065,6 +1073,12 @@ func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) 
 		// remembered (stalled) and tried again at its time.
 		rule, cause = "apply.failed", telemetry.Class(err)
 	}
+	s.failAs(report, scopeID, head, rule, cause)
+}
+
+// failAs is fail with the rule the report names and the cause the log
+// names ("" for a refusal, which the log names by its rule).
+func (s *Syncer) failAs(report *Report, scopeID string, head Revision, rule, cause string) {
 	if !report.failed(head.ID, rule) {
 		return
 	}

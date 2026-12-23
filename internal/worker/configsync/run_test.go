@@ -3989,6 +3989,10 @@ func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
 		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
 			t.Fatalf("x.md: %q, %v", raw, err)
 		}
+		// The head is still the refused one: so says the report.
+		if got := e.last(e.shared); !got.Failed || got.Reason != "manifest.missing" || got.FailedRevisionID != r1 || got.AppliedRevisionID != r0 {
+			t.Fatalf("the retry: the report %+v", got)
+		}
 	})
 	t.Run("a pack fetched again that is refused", func(t *testing.T) {
 		t.Parallel()
@@ -4011,13 +4015,24 @@ func TestAFailedRestorationIsRememberedOnItsOwn(t *testing.T) {
 			if n := len(e.plane.fetched) - fetched; n != 1 {
 				t.Fatalf("look %d: fetched %d times", i+1, n)
 			}
-			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID {
+			// A failure to write the files of the revision followed,
+			// whatever the error: not a refusal of the revision.
+			if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID || got.Reason != "apply.failed" {
 				t.Fatalf("look %d: the report %+v", i+1, got)
 			}
 			c.pass(time.Second)
 		}
-		e.plane.packs[applied.GitCommit] = good
+		// The retry, the pack still refused: the same failure.
 		c.at = began.Add(8 * time.Second)
+		e.mustOnce()
+		if n := len(e.plane.fetched) - fetched; n != 2 {
+			t.Fatalf("the retry: fetched %d times", n)
+		}
+		if got := e.last(e.shared); !got.Failed || got.FailedRevisionID != applied.ID || got.Reason != "apply.failed" {
+			t.Fatalf("the retry: the report %+v", got)
+		}
+		e.plane.packs[applied.GitCommit] = good
+		c.at = began.Add(16 * time.Second)
 		e.mustOnce()
 		if raw, err := os.ReadFile(e.path("shared/x.md")); err != nil || string(raw) != "x0\n" {
 			t.Fatalf("x.md: %q, %v", raw, err)
