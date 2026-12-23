@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -32,6 +33,12 @@ type plane struct {
 	reports []Report
 	// Errors to answer with, when set.
 	listErr, fetchErr, reportErr error
+	// ackLost, when set, is answered to a report the plane took: it
+	// arrived, and the answer did not.
+	ackLost error
+	// refusedReports are the reports the plane did not take as the
+	// Control Plane would not (WorkerState.validate).
+	refusedReports []Report
 	// fetchHangs makes a fetch wait until its caller gives up.
 	fetchHangs bool
 	revisions  int
@@ -157,7 +164,47 @@ func (p *plane) Report(_ context.Context, r Report) error {
 	if p.reportErr != nil {
 		return p.reportErr
 	}
+	if err := validReport(r); err != nil {
+		p.refusedReports = append(p.refusedReports, r)
+		p.t.Errorf("a report the Control Plane does not take (%v): %+v", err, r)
+		return err
+	}
 	p.reports = append(p.reports, r)
+	return p.ackLost
+}
+
+// configrepo.MaxDrift and MaxConflicts (the Worker does not import the
+// server's packages).
+const (
+	maxDrift     = 100000
+	maxConflicts = 50
+)
+
+// validReport is what the Control Plane holds a report of a scope to
+// (the gateway's ids, configrepo's WorkerState.validate): ids that are
+// UUIDs or none; a failed revision and a reason exactly when it failed,
+// the reason a rule id; counts in range; no more conflicts listed than
+// there are.
+func validReport(r Report) error {
+	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	rule := regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+	switch {
+	case !uuid.MatchString(r.ScopeID):
+		return errors.New("scope_id is no UUID")
+	case r.AppliedRevisionID != "" && !uuid.MatchString(r.AppliedRevisionID),
+		r.FailedRevisionID != "" && !uuid.MatchString(r.FailedRevisionID):
+		return errors.New("a revision id is no UUID")
+	case r.Failed != (r.FailedRevisionID != ""):
+		return errors.New("failedRevisionId is set exactly when the status is failed")
+	case r.Failed != (r.Reason != ""):
+		return errors.New("reasonCode is set exactly when the status is failed")
+	case r.Failed && !rule.MatchString(r.Reason):
+		return errors.New("reasonCode is no rule id")
+	case r.Drift < 0 || r.Drift > maxDrift || r.Pending < 0 || r.Pending > maxDrift || r.Unsynced < 0 || r.Unsynced > maxDrift:
+		return errors.New("a count is out of range")
+	case len(r.Conflicts) > maxConflicts:
+		return errors.New("conflicts lists more than a state holds")
+	}
 	return nil
 }
 

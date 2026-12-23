@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,9 +54,8 @@ type served struct {
 	sentAt []int
 	// onList runs, with mu held, when the heads are asked for.
 	onList func()
-	// reads counts the sizes of a revision read of git (settled);
-	// measures, every measure, read or known.
-	reads, measures int
+	// glanceLimit, when set, is the glance's limit of entries.
+	glanceLimit int
 	// How the wait is answered: "" as the gateway (wait for a head to
 	// move, or for serverWait), "absent" (the Source is no Awaiter),
 	// "none" (not served), "fail" (at once,
@@ -282,13 +280,8 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
-	s.measured = func(_ string, _ map[string]int64, read bool) {
-		srv.mu.Lock()
-		srv.measures++
-		if read {
-			srv.reads++
-		}
-		srv.mu.Unlock()
+	if srv.glanceLimit > 0 {
+		s.glanceLimit = srv.glanceLimit
 	}
 	r := &running{served: srv, syncer: s, logs: logs}
 	s.glanced = func(g *glimpse) {
@@ -934,7 +927,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
-		got := s.settled(scope, ledger{}, step.lc, true, nil)["notes.md"]
+		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
 		if since := s.ages[scope]["notes.md"].since; got != step.want || !since.Equal(step.since) {
 			t.Fatalf("%s: may be published %v (want %v), found first at %s (want %s)", step.what, got, step.want, since, step.since)
 		}
@@ -947,7 +940,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	// confirmed soon: nothing may be published there.
 	s.unconfirmed = false
 	c.pass(time.Second)
-	s.settled(scope, ledger{}, at("b"), false, nil)
+	s.settled(scope, ledger{}, at("b"), false)
 	if s.unconfirmed || !s.ages[scope]["notes.md"].since.Equal(c.at) {
 		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.ages[scope]["notes.md"].since)
 	}
@@ -964,7 +957,7 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 		for _, p := range moving {
 			lc.unsynced[p] = whyMoving
 		}
-		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true, nil)))
+		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true)))
 	}
 	start := func(t *testing.T) (*Syncer, *clock) {
 		e := newEnv(t)
@@ -3648,7 +3641,7 @@ func TestAFileWithSpecialModeBitsIsPublished(t *testing.T) {
 // N25: a glance that did not see the whole scope does not take a path it
 // did not see for one that is gone. (A) The sync directory can be passed
 // through but not listed: the looks reach personal/ by its path, the
-// glance cannot open the directory. (B) The glance stops at maxScanned
+// glance cannot open the directory. (B) The glance stops at its limit of
 // entries, empty directories counted, before the file; the look counts
 // files. Either way the file goes.
 func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
@@ -3680,16 +3673,19 @@ func TestWhatAGlanceDidNotSeeIsNotGone(t *testing.T) {
 		e := newEnv(t)
 		e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
 		e.looks(2)
-		for i := range maxScanned + 1 {
+		// The limit of a glance, made small (it is maxScanned).
+		const limit = 50
+		for i := range limit + 1 {
 			if err := os.Mkdir(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
 		// The glance stops in the directories, before z.md comes.
+		e.syncer.glanceLimit = limit
 		if g := e.syncer.glance(); g.view.listed["."] {
 			t.Fatal("the glance listed the whole directory")
 		}
-		r := e.run("absent", time.Second, nil)
+		r := e.run("absent", time.Second, func(s *served) { s.glanceLimit = limit })
 		e.write("personal/z.md", "z\n")
 		waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 		if got := r.sentFiles(t, 0); got["z.md"] != "z\n" {
@@ -3821,213 +3817,6 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 	if _, there := got[gone]; there || got["new.md"] != "new\n" || len(got) != configspec.MaxFiles {
 		t.Fatalf("published %d files, %s there %v, new.md %q", len(got), gone, there, got["new.md"])
 	}
-}
-
-// N26 (the size of a part): at a revision near the size a revision may
-// have, a.md changed and kept its size, b.md grew, and c.md, a large file,
-// was made small and keeps changing. All of it fits; a.md and b.md without
-// c.md made small do not. a.md goes alone at its time; b.md, which grows
-// the tree, waits, and goes once c.md stays. Nothing is sent that is
-// larger than a revision may be, by the Control Plane's measure (every
-// blob of the tree, the manifest with them).
-func TestAChangeThatFitsIsNotHeldByOneThatGrowsTheTree(t *testing.T) {
-	t.Parallel()
-	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
-	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c'), "d.md": "d\n"}
-	for i := range 15 {
-		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
-	}
-	e := newEnv(t)
-	e.plane.publish(e.personal, files)
-	e.looks(2)
-	c := e.clocked(2 * time.Second)
-	// Every measure of a look, checked against the sizes git has.
-	type measure struct {
-		commit string
-		sizes  map[string]int64
-		read   bool
-	}
-	var measures []measure
-	e.syncer.measured = func(commit string, sizes map[string]int64, read bool) {
-		measures = append(measures, measure{commit, sizes, read})
-	}
-	known, nothingRipe := 0, true
-	look := func() {
-		t.Helper()
-		measures = nil
-		e.mustOnce()
-		reads := 0
-		for _, m := range measures {
-			if m.read {
-				reads++
-			} else {
-				known++
-			}
-			want := map[string]int64{}
-			for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", m.commit)), "\n") {
-				fields := strings.Fields(line)
-				n, err := strconv.ParseInt(fields[3], 10, 64)
-				if err != nil {
-					t.Fatal(line)
-				}
-				if path := line[strings.IndexByte(line, '\t')+1:]; path != configspec.ManifestPath {
-					want[path] = n
-				}
-			}
-			if !maps.Equal(m.sizes, want) {
-				t.Fatalf("the sizes of %s (read %v) are not git's", m.commit, m.read)
-			}
-		}
-		if reads > 1 || nothingRipe && len(measures) > 0 {
-			t.Fatalf("a look read the sizes %d times (measured %d times; nothing ripe %v)", reads, len(measures), nothingRipe)
-		}
-		nothingRipe = false
-	}
-	e.write("personal/a.md", "a1\n")
-	e.remove("personal/d.md")
-	e.write("personal/b.md", text(528<<10, 'B'))
-	e.write("personal/c.md", "c 0\n")
-	found := c.at
-	look()
-	next := func(cMoves bool, i int) {
-		c.pass(time.Second)
-		if cMoves {
-			e.write("personal/c.md", fmt.Sprintf("c %d\n", i))
-		}
-		look()
-	}
-	for i := 1; len(e.plane.published) == 0; i++ {
-		if i == 12 {
-			t.Fatal("a.md was not published while c.md kept changing")
-		}
-		next(true, i)
-	}
-	if at := c.at.Sub(found); at != 4*time.Second {
-		t.Fatalf("a.md went %s after it was found, not at its time (4s)", at)
-	}
-	got := e.plane.sentFiles(t, 0)
-	if _, there := got["d.md"]; there || got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
-		t.Fatalf("the first publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
-	}
-	for i := range 4 {
-		next(true, 100+i)
-	}
-	if n := len(e.plane.published); n != 1 {
-		t.Fatalf("%d publications while c.md kept changing", n)
-	}
-	for range 4 {
-		next(false, 0)
-	}
-	if n := len(e.plane.published); n != 2 {
-		t.Fatalf("%d publications once c.md stayed", n)
-	}
-	got = e.plane.sentFiles(t, 1)
-	if got["b.md"] != text(528<<10, 'B') || !strings.HasPrefix(got["c.md"], "c ") {
-		t.Fatalf("the second publication: b.md %d bytes, c.md %q", len(got["b.md"]), got["c.md"])
-	}
-	for i, sent := range e.plane.published {
-		total := 0
-		for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", sent.commit)), "\n") {
-			fields := strings.Fields(line)
-			n, err := strconv.Atoi(fields[3])
-			if err != nil {
-				t.Fatal(line)
-			}
-			total += n
-		}
-		if total > configspec.MaxTotalBytes {
-			t.Errorf("publication %d: a tree of %d bytes", i, total)
-		}
-	}
-	if known == 0 {
-		t.Error("the sizes of the revision a part became were read again, not known")
-	}
-}
-
-// N26 (the size of the whole): a file of the revision that is not sent
-// (here one that is no text now) stays in the revision as it is, at a size
-// the directory does not tell. Every other change being ripe, what goes is
-// measured as a part is, so that it is no larger than a revision may be by
-// the Control Plane's measure: b.md, which grows the tree past it, waits.
-func TestAFileOfTheRevisionThatIsNotSentIsMeasured(t *testing.T) {
-	t.Parallel()
-	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
-	files := map[string]string{"a.md": "a0\n", "b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
-	for i := range 15 {
-		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
-	}
-	e := newEnv(t)
-	e.plane.publish(e.personal, files)
-	e.looks(2)
-	e.write("personal/a.md", "a1\n")
-	e.write("personal/b.md", text(528<<10, 'B'))
-	e.write("personal/c.md", "c\x00\n")
-	e.looks(3)
-	if len(e.plane.published) != 1 {
-		t.Fatalf("%d publications", len(e.plane.published))
-	}
-	got := e.plane.sentFiles(t, 0)
-	if got["a.md"] != "a1\n" || got["b.md"] != files["b.md"] || got["c.md"] != files["c.md"] {
-		t.Fatalf("the publication: a.md %q, b.md %d bytes, c.md %d bytes", got["a.md"], len(got["b.md"]), len(got["c.md"]))
-	}
-	total := 0
-	for _, line := range strings.Split(strings.TrimSpace(e.plane.author.Git(nil, "ls-tree", "-r", "-l", e.plane.published[0].commit)), "\n") {
-		n, err := strconv.Atoi(strings.Fields(line)[3])
-		if err != nil {
-			t.Fatal(line)
-		}
-		total += n
-	}
-	if total > configspec.MaxTotalBytes {
-		t.Errorf("a tree of %d bytes", total)
-	}
-}
-
-// What waits for room makes no look by itself (follow-up to N26): a
-// revision near the size it may have, a file of it that is no text now (it
-// is not sent, and keeps its place in the revision), and a change that
-// grows the tree past that size. It is left out, and nothing else
-// changes: Run looks at the interval, not every quiet time. Nothing is
-// measured while nothing may be published; once something may, a look
-// reads the sizes once at the most.
-func TestWhatWaitsForRoomMakesNoLook(t *testing.T) {
-	t.Parallel()
-	text := func(n int, c byte) string { return strings.Repeat(string([]byte{c, c, c, c, c, c, c, '\n'}), n/8) }
-	files := map[string]string{"b.md": text(16<<10, 'b'), "c.md": text(768<<10, 'c')}
-	for i := range 15 {
-		files[fmt.Sprintf("f/%02d.md", i)] = text(configspec.MaxFileBytes, 'f')
-	}
-	e := newEnv(t)
-	e.plane.publish(e.personal, files)
-	e.looks(2)
-	e.write("personal/c.md", "c\x00\n")
-	const interval = 2 * time.Second
-	r := e.run("", interval, nil)
-	reads := func() int { return r.count(func() int { return r.reads }) }
-	// A standing file that is not sent, and nothing else: nothing to
-	// measure.
-	from := r.looked()
-	waitFor(t, "two looks", func() bool { return r.looked() >= from+2 })
-	if n := reads(); n != 0 {
-		t.Fatalf("the sizes were read %d times with nothing to publish", n)
-	}
-	e.write("personal/b.md", text(528<<10, 'B'))
-	waitFor(t, "the sizes read", func() bool { return reads() >= 1 })
-	// Settled: what follows is the interval.
-	time.Sleep(testTiming.quiet * 2)
-	from, before := r.looked(), reads()
-	time.Sleep(10 * testTiming.quiet)
-	looks := r.looked() - from
-	if looks > 3 {
-		t.Fatalf("%d looks in %s with only a change waiting for room (the interval is %s)", looks, 10*testTiming.quiet, interval)
-	}
-	if n := reads() - before; n > looks {
-		t.Fatalf("the sizes were read %d times in %d looks", n, looks)
-	}
-	if n := len(e.plane.published); n != 0 {
-		t.Fatalf("%d publications", n)
-	}
-	t.Logf("%d looks in %s", looks, 10*testTiming.quiet)
 }
 
 // N27: a publication that meets a head that moved on (another PC published
@@ -4404,8 +4193,10 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 			at := time.Now()
 			return func() ([]time.Time, error) { return []time.Time{at}, os.Chmod(e.syncDir, 0o755) }
 		}},
-		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, _ *served) {
-			for i := range maxScanned + 1 {
+		{name: "more entries than a glance looks at", before: func(t *testing.T, e *env, s *served) {
+			// The limit of a glance, made small (it is maxScanned).
+			s.glanceLimit = 50
+			for i := range s.glanceLimit + 1 {
 				if err := os.MkdirAll(e.path(fmt.Sprintf("personal/d%05d", i)), 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -4676,6 +4467,8 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 // end), or when its own entry could not be told of.
 func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 	t.Parallel()
+	// limit is the glance's, small for the test of it.
+	const limit = 40
 	glanced := func(t *testing.T, dir string) view {
 		t.Helper()
 		top, err := os.OpenRoot(dir)
@@ -4684,7 +4477,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		}
 		defer top.Close()
 		v := newView()
-		glanceScope(func(string, string) {}, &v, top, "personal")
+		glanceScope(func(string, string) {}, &v, top, "personal", limit)
 		return v
 	}
 	mk := func(t *testing.T, dir string, files ...string) {
@@ -4770,7 +4563,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		// a/ comes first and is listed; the glance stops in the d…
 		// directories, before m/ and z.md.
 		mk(t, dir, "a/f.md", "m/f.md", "z.md")
-		for i := range maxScanned {
+		for i := range limit {
 			if err := os.Mkdir(filepath.Join(dir, "personal", fmt.Sprintf("d%05d", i)), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -5032,125 +4825,6 @@ func TestWhatAGlanceSaysOfAPath(t *testing.T) {
 					}
 				})
 			}
-		}
-	}
-}
-
-// The manifest of a revision is measured as configspec writes it.
-func TestTheManifestIsMeasuredAsItIsWritten(t *testing.T) {
-	t.Parallel()
-	for _, paths := range [][]string{{"a.md"}, {"a.md", "b/c.md"}, {"x.md", "deep/er/name_-.txt", "Z9.md", strings.Repeat("n", 100) + ".md"}} {
-		sums := map[string]string{}
-		want := int64(manifestHeadBytes)
-		for _, p := range paths {
-			sums[p] = strings.Repeat("0", 64)
-			want += manifestEntryBytes(p)
-		}
-		raw, _ := configspec.BuildManifestOfSums(sums)
-		if int64(len(raw)) != want {
-			t.Errorf("%v: %d bytes, measured %d", paths, len(raw), want)
-		}
-	}
-}
-
-// N26: the size rule of a part takes the changes that grow the tree in
-// order of their paths, each that still fits (first fit), from the tree
-// with none of them; a change that does not grow it is never left out,
-// however large the tree.
-func TestWhatTheSizeOfAPartLeavesOut(t *testing.T) {
-	t.Parallel()
-	const M = configspec.MaxTotalBytes
-	// big is the size of big.md that leaves room bytes in a tree of it and
-	// of files named in others, each of was bytes.
-	big := func(room int64, was int64, others ...string) int64 {
-		n := M - int64(manifestHeadBytes) - manifestEntryBytes("big.md") - room
-		for _, p := range others {
-			n -= manifestEntryBytes(p) + was
-		}
-		return n
-	}
-	for _, c := range []struct {
-		name     string
-		was, now map[string]int64
-		want     map[string]string
-	}{
-		{
-			name: "it fits",
-			was:  map[string]int64{"a.md": 10, "b.md": 10},
-			now:  map[string]int64{"a.md": 20, "n.md": 30},
-			want: map[string]string{},
-		},
-		{
-			name: "a small growth after a large one that does not fit",
-			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
-			now:  map[string]int64{"a.md": 500_000, "b.md": 20},
-			want: map[string]string{"a.md": "tree.too_large"},
-		},
-		{
-			name: "a small growth before a large one that does not fit",
-			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": M - 100_000},
-			now:  map[string]int64{"a.md": 20, "b.md": 500_000},
-			want: map[string]string{"b.md": "tree.too_large"},
-		},
-		{
-			name: "a new file after a large growth that does not fit",
-			was:  map[string]int64{"a.md": 10, "big.md": M - 100_000},
-			now:  map[string]int64{"a.md": 500_000, "n.md": 20},
-			want: map[string]string{"a.md": "tree.too_large"},
-		},
-		{
-			name: "the first that fits takes the room",
-			was:  map[string]int64{"a.md": 10, "b.md": 10, "big.md": big(1000, 10, "a.md", "b.md")},
-			now:  map[string]int64{"a.md": 610, "b.md": 610},
-			want: map[string]string{"b.md": "tree.too_large"},
-		},
-		{
-			name: "a growth to the very size",
-			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
-			now:  map[string]int64{"a.md": 110},
-			want: map[string]string{},
-		},
-		{
-			name: "a growth to one byte more",
-			was:  map[string]int64{"a.md": 10, "big.md": big(100, 10, "a.md")},
-			now:  map[string]int64{"a.md": 111},
-			want: map[string]string{"a.md": "tree.too_large"},
-		},
-		{
-			name: "a new file to the very size",
-			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
-			now:  map[string]int64{"n.md": 100},
-			want: map[string]string{},
-		},
-		{
-			name: "a new file to one byte more",
-			was:  map[string]int64{"big.md": big(manifestEntryBytes("n.md")+100, 0)},
-			now:  map[string]int64{"n.md": 101},
-			want: map[string]string{"n.md": "tree.too_large"},
-		},
-		{
-			name: "what does not grow stays, though the tree is too large",
-			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M},
-			now:  map[string]int64{"a.md": 10, "b.md": 100},
-			want: map[string]string{},
-		},
-		{
-			name: "a shrink beside a growth",
-			was:  map[string]int64{"a.md": 10, "b.md": 500, "big.md": M - 600},
-			now:  map[string]int64{"a.md": 2000, "b.md": 100},
-			want: map[string]string{"a.md": "tree.too_large"},
-		},
-	} {
-		holds := map[string]bool{}
-		for p := range c.was {
-			holds[p] = true
-		}
-		for p := range c.now {
-			holds[p] = true
-		}
-		got := leftOut(holds, func(p string) bool { _, in := c.was[p]; return !in }, &sizes{was: c.was, now: c.now})
-		if !maps.Equal(got, c.want) {
-			t.Errorf("%s: left out %v, want %v", c.name, got, c.want)
 		}
 	}
 }

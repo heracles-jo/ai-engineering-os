@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -211,6 +212,85 @@ func TestTheFirstFailureOfALookIsTheReport(t *testing.T) {
 	}
 }
 
+// N33: the report of a look is what the state of the scope is at that
+// look. R0 is applied; R1 is refused by its verification
+// (manifest.missing), and a file of R0 cannot be written in the same look;
+// that look's report does not arrive. Before the retry time the head is
+// R2. The next look reports the failure remembered, of R0 (apply.failed):
+// R1 is no longer the head, and its refusal is not sent again. At the
+// retry time, with the disk mended, R2 is applied and so reported.
+func TestAReportSaysTheStateOfItsLook(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"personal", "shared"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sc := e.shared
+			if kind == "personal" {
+				sc = e.personal
+			}
+			r0 := e.plane.publish(sc, map[string]string{"x.md": "x0\n", "y.md": "y0\n"})
+			e.looks(2)
+			c := e.clocked(2 * time.Second)
+			e.syncer.retryAfter = DefaultInterval * 4 / 5
+			if kind == "personal" {
+				e.remove("personal/x.md")
+				l := e.ledger(e.personal)
+				l.Unplaced = map[string]bool{"x.md": true}
+				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				e.remove("shared/x.md")
+			}
+			commit := e.plane.author.CommitEntries("", []spectest.Entry{{Path: "x.md", Content: "no manifest\n"}})
+			e.plane.head(sc, commit, sha256Sum(""))
+			r1 := sc.Head.ID
+			e.syncer.fault = func(step, path string) error {
+				if path == "x.md" && (step == "stage" || step == "commit") {
+					return os.ErrPermission
+				}
+				return nil
+			}
+			held := func() []Report {
+				var out []Report
+				for _, r := range e.plane.reports {
+					if r.ScopeID == sc.ID {
+						out = append(out, r)
+					}
+				}
+				return out
+			}
+			before := len(held())
+			began := c.at
+			e.plane.reportErr = errors.New("the gateway cannot be reached")
+			_ = e.once()
+			e.plane.reportErr = nil
+			if n := len(held()); n != before {
+				t.Fatalf("look 1: the plane holds %d more reports", n-before)
+			}
+			r2 := e.plane.publish(sc, map[string]string{"x.md": "x0\n", "y.md": "y0\n", "z.md": "z0\n"})
+			c.pass(time.Second)
+			_ = e.once()
+			got := held()[before:]
+			if len(got) != 1 || !got[0].Failed || got[0].FailedRevisionID != r0.ID || got[0].Reason != "apply.failed" || got[0].AppliedRevisionID != r0.ID {
+				t.Fatalf("look 2 (R2 the head, R0 not written): the plane holds %+v; want the failure of R0, apply.failed", got)
+			}
+			for _, r := range got {
+				if r.FailedRevisionID == r1 {
+					t.Fatalf("the refusal of R1, no longer the head, was sent: %+v", r)
+				}
+			}
+			e.syncer.fault = nil
+			c.at = began.Add(e.syncer.retryAfter)
+			e.mustOnce()
+			if last := e.last(sc); last.Failed || last.AppliedRevisionID != r2.ID {
+				t.Fatalf("look 3 (the retry time, the disk mended): the plane holds %+v", last)
+			}
+		})
+	}
+}
+
 // Files of the revision followed that are written where none is (placed
 // in the owner's scope, written again in the shared one): one that
 // somebody puts there meanwhile is theirs, left as it is, and the others
@@ -343,10 +423,15 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 		}},
 	}
 	for _, k := range kinds {
-		for _, mode := range []string{"the report lost", "the report arrived", "the report lost until the retry"} {
-			arrives, lostLonger := mode == "the report arrived", mode == "the report lost until the retry"
+		for _, mode := range []string{"the report lost", "the report arrived", "the report lost until the retry", "the report arrived and its answer was lost"} {
+			arrives, lostLonger, ackLost := mode == "the report arrived", mode == "the report lost until the retry", mode == "the report arrived and its answer was lost"
 			if lostLonger && k.name == "apply.changed_meanwhile" {
 				// Its retry does not fail.
+				continue
+			}
+			if ackLost && k.name == "apply.not_undone, the journal left" {
+				// What it failed of is not mended by the retry (what a.md
+				// held before is gone).
 				continue
 			}
 			name := k.name + ", " + mode
@@ -369,13 +454,34 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 				e.syncer.retryAfter = DefaultInterval * 4 / 5
 				k.setup(t, e)
 				reports := len(e.plane.reports)
-				if !arrives {
+				switch {
+				case ackLost:
+					e.plane.ackLost = errors.New("the answer did not come")
+				case !arrives:
 					e.plane.reportErr = errors.New("the gateway cannot be reached")
 				}
 				began := c.at
 				_ = e.once()
 				if _, ok := e.syncer.stalled[sc.ID]; !ok {
 					t.Fatal("the failure is not remembered")
+				}
+				if ackLost {
+					// The failure arrived, its answer did not. What it
+					// failed of is mended; the look at the retry time
+					// finds the scope well, and that is what the plane
+					// holds: the report of a look is sent whatever the
+					// one before it, whose arrival is not known.
+					if got := e.last(sc); !got.Failed {
+						t.Fatalf("the report of the look that failed: %+v", got)
+					}
+					e.plane.ackLost = nil
+					e.syncer.fault = nil
+					c.at = began.Add(e.syncer.retryAfter)
+					_ = e.once()
+					if got := e.last(sc); got.Failed {
+						t.Fatalf("the scope is well again, and the plane holds %+v", got)
+					}
+					return
 				}
 				var first Report
 				if arrives {
@@ -439,7 +545,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 							t.Fatalf("the retry sent %+v", r)
 						}
 					}
-					if st, ok := e.syncer.stalled[sc.ID]; !ok || !st.since.Equal(c.at) {
+					if st, ok := e.syncer.stalled[sc.ID]; !ok || !st.until.Equal(c.at.Add(e.syncer.retryAfter)) {
 						t.Fatalf("the retry's failure is not remembered: %+v", st)
 					}
 				}
@@ -463,30 +569,45 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 	}
 }
 
-// F4: a revision of a scope is applied half way and cannot be undone; the
-// report of that look does not arrive; the Worker is started again (the
-// failure is remembered anew, naming the head the journal was writing).
-// The scope is reported failed once, whether a revision was applied before
-// or none was (an empty applied revision).
+// F4, N39: a revision of a scope is applied half way and cannot be undone;
+// the report of that look does not arrive; the Worker is started again,
+// with the head as it was or moved on meanwhile (the failure is
+// remembered anew). The scope is reported failed once, as the Control
+// Plane takes it: naming the revision the journal was applying, by the
+// rule of an application not undone, and the revision applied before
+// (none, when there was none). A journal an older Worker wrote names no
+// revision: the failure names the head.
 func TestNothingAppliedAndNotUndoneIsReported(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes anywhere")
 	}
-	for _, appliedBefore := range []bool{true, false} {
-		t.Run(fmt.Sprintf("a revision applied before: %v", appliedBefore), func(t *testing.T) {
+	for _, c := range []struct {
+		kind                                   string
+		appliedBefore, headMoved, olderJournal bool
+	}{
+		{"shared", true, false, false}, {"shared", false, false, false},
+		{"shared", true, true, false}, {"shared", false, true, false},
+		{"shared", false, false, true}, {"shared", false, true, true},
+		{"personal", false, true, false}, {"personal", true, true, false},
+	} {
+		t.Run(fmt.Sprintf("%s, applied before %v, the head moved %v, a journal of an older Worker %v", c.kind, c.appliedBefore, c.headMoved, c.olderJournal), func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
+			sc := e.shared
+			if c.kind == "personal" {
+				sc = e.personal
+			}
 			var head *Revision
 			applied := ""
-			if appliedBefore {
-				applied = e.plane.publish(e.shared, map[string]string{"x.md": "x0\n"}).ID
+			if c.appliedBefore {
+				applied = e.plane.publish(sc, map[string]string{"x.md": "x0\n"}).ID
 				e.looks(2)
-				head = e.plane.publish(e.shared, map[string]string{"x.md": "x0\n", "a.md": "a0\n", "b.md": "b0\n"})
+				head = e.plane.publish(sc, map[string]string{"x.md": "x0\n", "a.md": "a0\n", "b.md": "b0\n"})
 			} else {
-				head = e.plane.publish(e.shared, map[string]string{"a.md": "a0\n", "b.md": "b0\n"})
+				head = e.plane.publish(sc, map[string]string{"a.md": "a0\n", "b.md": "b0\n"})
 			}
-			dir := e.path("shared")
+			dir := e.path(c.kind)
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -505,33 +626,55 @@ func TestNothingAppliedAndNotUndoneIsReported(t *testing.T) {
 			}
 			e.plane.reportErr = errors.New("the gateway cannot be reached")
 			_ = e.once()
-			st, stalled := e.syncer.stalled[e.shared.ID]
-			if !stalled || st.reason != "apply.not_undone" || !e.journalLeft(e.shared) {
-				t.Fatalf("the setup: remembered %v (%+v), journal left %v", stalled, st, e.journalLeft(e.shared))
+			st, stalled := e.syncer.stalled[sc.ID]
+			if !stalled || st.reason != "apply.not_undone" || !e.journalLeft(sc) {
+				t.Fatalf("the setup: remembered %v (%+v), journal left %v", stalled, st, e.journalLeft(sc))
+			}
+			want := head.ID
+			if c.olderJournal {
+				path := filepath.Join(e.stateDir, ledgerDir, sc.ID, journalFile)
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var j map[string]any
+				if err := json.Unmarshal(raw, &j); err != nil || j["toRevision"] != head.ID {
+					t.Fatalf("the journal: %v, %v", j, err)
+				}
+				delete(j, "toRevision")
+				if raw, err = json.Marshal(j); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, raw, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.headMoved {
+				moved := e.plane.publish(sc, map[string]string{"c.md": "c0\n"})
+				if c.olderJournal {
+					want = moved.ID
+				}
 			}
 			// Started again; the gateway is back; the directory still
 			// cannot be written.
 			e.plane.reportErr = nil
 			e.syncer = e.newSyncer()
 			e.syncer.retryAfter = DefaultInterval * 4 / 5
-			c := &clock{at: time.Now()}
-			e.syncer.now = c.now
+			clock := &clock{at: time.Now()}
+			e.syncer.now = clock.now
 			sent := len(e.plane.reports)
 			for range 12 {
 				_ = e.once()
-				c.pass(time.Second)
+				clock.pass(time.Second)
 			}
 			var got []Report
 			for _, r := range e.plane.reports[sent:] {
-				if r.ScopeID == e.shared.ID {
+				if r.ScopeID == sc.ID {
 					got = append(got, r)
 				}
 			}
-			// Once, naming the head the journal was writing, by the rule
-			// of an application not undone, and the revision applied
-			// before (none, when there was none).
-			if len(got) != 1 || !got[0].Failed || got[0].Reason != "apply.not_undone" || got[0].FailedRevisionID != head.ID || got[0].AppliedRevisionID != applied {
-				t.Fatalf("the scope, half applied and not undone, was reported %+v; want once, apply.not_undone of %s, %q applied", got, head.ID, applied)
+			if len(got) != 1 || !got[0].Failed || got[0].Reason != "apply.not_undone" || got[0].FailedRevisionID != want || got[0].AppliedRevisionID != applied {
+				t.Fatalf("the scope, half applied and not undone, was reported %+v; want once, apply.not_undone of %s, %q applied", got, want, applied)
 			}
 		})
 	}
