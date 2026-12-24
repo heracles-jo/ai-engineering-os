@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
@@ -193,9 +195,13 @@ func TestWSSRejectsText(t *testing.T) {
 // Exercise the credentials on a real TLS socket without trusting the
 // server. A pin failure must end the handshake before the HTTP request.
 func TestWSSChecksServer(t *testing.T) {
-	h := start(t, nil)
-	cert := h.ca.client(t)
-	cfg := h.clientTLS(&cert)
+	id, err := InitIdentity(caDir(t), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := newTestCA(t)
+	cert := ca.client(t)
+	cfg := (&harness{id: id}).clientTLS(&cert)
 	var checked atomic.Bool
 	cfg.VerifyConnection = func(tls.ConnectionState) error {
 		checked.Store(true)
@@ -203,12 +209,37 @@ func TestWSSChecksServer(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	raw, err := h.dial(ctx, "", "")
+	ln := bufconn.Listen(64 << 10)
+	defer ln.Close()
+	requests := make(chan int, 1)
+	go func() {
+		raw, err := ln.Accept()
+		if err != nil {
+			requests <- -1
+			return
+		}
+		defer raw.Close()
+		c := tls.Server(raw, id.TLSConfig(ca.pool()))
+		if _, err := http.ReadRequest(bufio.NewReader(c)); err == nil {
+			requests <- 1
+			return
+		}
+		requests <- 0
+	}()
+	raw, err := ln.DialContext(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer raw.Close()
-	_, _, err = workertransport.Credentials(cfg, true).ClientHandshake(ctx, h.addr, raw)
+	_, _, err = workertransport.Credentials(cfg, true).ClientHandshake(ctx, "gateway.test:443", raw)
+	_ = raw.Close()
+	select {
+	case n := <-requests:
+		if n != 0 {
+			t.Fatalf("HTTP requests after failed verification: %d", n)
+		}
+	case <-ctx.Done():
+		t.Fatal("server did not finish reading")
+	}
 	if !checked.Load() || err == nil || ctx.Err() != nil {
 		t.Fatalf("verified %v, result %v", checked.Load(), err)
 	}

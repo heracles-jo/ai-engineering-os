@@ -46,12 +46,12 @@ func TestNoDeadlineAfterTheHandlerReturned(t *testing.T) {
 			if got == nil {
 				t.Fatal("the method did not run")
 			}
-			before := w.writes.Load()
+			reads, before := w.reads.Load(), w.writes.Load()
 			// The method goes on after the handler returned.
 			holdWrites(*got, time.Minute)
 			restartCallLimit(*got)
-			if after := w.writes.Load(); after != before {
-				t.Fatalf("a deadline was set on the ResponseWriter after its handler returned (%d before, %d after)", before, after)
+			if after := w.writes.Load(); after != before || w.reads.Load() != reads {
+				t.Fatalf("a deadline was set on the ResponseWriter after its handler returned (reads %d to %d, writes %d to %d)", reads, w.reads.Load(), before, after)
 			}
 		})
 	}
@@ -59,16 +59,55 @@ func TestNoDeadlineAfterTheHandlerReturned(t *testing.T) {
 
 // While the handler runs, the deadlines are set.
 func TestDeadlinesWhileTheHandlerRuns(t *testing.T) {
-	w := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
-	live := newLiveController(w)
-	ctx := context.WithValue(context.Background(), writeLimitKey{}, live)
-	holdWrites(ctx, time.Minute)
-	if w.writes.Load() != 1 || w.reads.Load() != 0 {
-		t.Fatalf("holdWrites set %d write and %d read deadlines, want 1 and 0", w.writes.Load(), w.reads.Load())
+	for _, path := range []string{connectMethod, configMethods + "Fetch"} {
+		t.Run(path, func(t *testing.T) {
+			w := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+			type counts struct{ read, write int32 }
+			observed := make(chan [2]counts, 1)
+			srv := grpc.NewServer(grpc.UnknownServiceHandler(func(_ any, stream grpc.ServerStream) error {
+				before := counts{w.reads.Load(), w.writes.Load()}
+				if path == connectMethod {
+					holdWrites(stream.Context(), time.Minute)
+				} else {
+					restartCallLimit(stream.Context())
+				}
+				observed <- [2]counts{before, {w.reads.Load(), w.writes.Load()}}
+				return nil
+			}))
+			defer srv.Stop()
+			r := httptest.NewRequest(http.MethodPost, path, nil)
+			r.ProtoMajor, r.ProtoMinor, r.Proto = 2, 0, "HTTP/2"
+			r.Header.Set("Content-Type", "application/grpc")
+			handler(srv, nil, func() time.Duration { return time.Minute }).ServeHTTP(w, r)
+			want := [2]counts{{0, 0}, {0, 1}}
+			if path != connectMethod {
+				want = [2]counts{{1, 1}, {2, 2}}
+			}
+			select {
+			case got := <-observed:
+				if got != want {
+					t.Fatalf("deadlines before and after method helper: %v, want %v", got, want)
+				}
+			default:
+				t.Fatal("method did not run")
+			}
+		})
 	}
-	live.end()
-	holdWrites(ctx, time.Minute)
-	if w.writes.Load() != 1 {
-		t.Fatalf("holdWrites after the end set a deadline")
+}
+
+func TestGatewayHandshakeBudget(t *testing.T) {
+	gw, err := New(Options{Registry: &fakeRegistry{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := InitIdentity(caDir(t), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := gw.HTTPServer("gateway.test:443", id, newTestCA(t).pool(), nil)
+	// net/http bounds the handshake by the shortest positive header,
+	// read or write timeout. Streams must not have a global I/O timeout.
+	if srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 0 || srv.WriteTimeout != 0 {
+		t.Fatalf("header/read/write timeouts = %v/%v/%v", srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout)
 	}
 }

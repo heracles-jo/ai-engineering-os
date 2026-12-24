@@ -438,6 +438,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 // heartbeat 끊김 감지: a stream without heartbeats ends when the lease
 // does, and heartbeats keep it open past the lease.
 func TestLease(t *testing.T) {
+	t.Run("clock", checkLeaseClock)
 	bothTransports(t, leaseEnds)
 }
 
@@ -447,18 +448,10 @@ func leaseEnds(t *testing.T, wss bool) {
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
-	opened := time.Now()
-	for seq := uint64(2); time.Since(opened) < 2*testLease; seq++ {
-		time.Sleep(testLease / 4)
-		send(t, s, heartbeat(seq))
-		wantAck(t, s, seq, seq)
-	}
-	last := time.Now()
+	// Check the wire status and registry cleanup here. checkLeaseClock
+	// covers extension past multiple leases and the exact expiry boundary.
 	if msg := wantEnd(t, s, codes.DeadlineExceeded); !strings.Contains(msg, "lease") {
 		t.Errorf("the refusal does not mention the lease: %q", msg)
-	}
-	if silent := time.Since(last); silent < testLease/2 || silent > 4*testLease {
-		t.Errorf("the stream ended %s after the last heartbeat; the lease is %s", silent, testLease)
 	}
 	waitFor(t, "the session to be closed", func() bool {
 		_, _, _, closed := h.reg.snapshot()
