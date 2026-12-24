@@ -754,6 +754,37 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 
 검사가 보지 못한 것(작성 agent의 읽기로 남는 것): 줄마다의 표의 판정(`ready_members.md`), 앞선 것과 관계의 손으로 읽은 분류, BL-268·BL-269의 승인 구분, BL-091·BL-058의 approval_reason에 더한 자리가 그 줄들을 덮는지.
 
+### 독립 리뷰 3차 뒤의 수정
+
+`635eb6d`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`만 바꾼다(다른 출력은 `635eb6d`의 tree에서 낸 것 그대로다).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make check` | exit 0. web: test 파일 9, test 77 통과. Go: `ok` 줄 24, 실패 0. docs-check: validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. compose-check 67 OK와 PASS. contract-check 통과(OpenAPI lint와 `go test ./api/...`). 끝난 뒤 작업 tree에 바뀐 것 없음 |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| JSON 읽기: `context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `review_findings.json`, `context/evidence/OPS-009/conservation_map.json`, `ordering_scan_read.json`, `stale_numbers_read.json` | 여섯 다 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 항목 269, task 62, 규칙 스물일곱, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(`diff`) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다 |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다 |
+| `python3 context/evidence/OPS-014/predecessors.py` | exit 0. 출력이 `predecessors.txt`와 같다(읽은 항목 102, `dependencies`에 없는 자리 120) |
+| `python3 context/evidence/OPS-014/ordering_scan.py --all` | exit 0. 출력이 `ordering_scan.txt`와 같다(항목 269, 288곳, 읽기가 없는 것 0) |
+| `python3 context/evidence/OPS-014/stale_numbers.py` | exit 0. 출력이 `stale_numbers.txt`와 같다(파일 25, 58곳, 읽기가 없는 것 0) |
+| `python3 context/evidence/OPS-014/relations.py` | exit 0, 걸린 것 0. 출력이 `relations.txt`와 같다. 이 도구는 이 README의 줄 수를 세므로 이 절을 적은 뒤에 다시 내어 같은 commit에 두었다 |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 돌린 출력이 `resorted_inputs.txt`와 같다. 머리의 파일 수 1351은 `git ls-tree -r --name-only HEAD`의 줄 수와 같다(이 절을 적은 commit은 파일을 더하지 않는다) |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 33개가 모두 `context/` 아래다(`context/gates/`는 아니다) |
+| 더한 줄의 개인 정보 검사(`635eb6d`에서 더한 줄 7130개에 첫 판과 같은 꼴) | 0건. `.local`로 끝나는 글은 주소의 꼴을 적은 자리뿐이다 |
+| 바뀐 문서의 상대 link(`635eb6d`에서 384개. 이 절을 적은 뒤에 다시 보았다) | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log -1 --format=%ae` | noreply 주소로 끝난다. `-c user.email`을 쓰지 않았다 |
+| base | `git fetch origin` 뒤 `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+| PR #53의 CI | head `9e269c5`의 run 51580530782: job 다섯 성공(조정 agent가 전했다). 이 commit들의 run은 조정 agent가 올린 뒤에 돈다 |
+
+고치는 도중에 검사와 도구가 낸 것과 고친 것: R26(BL-253의 한 부분을 BL-227에 묶으면서 "그 답 전에는 … 시작하지 않는다"의 문장이 없었다: `dependencies`에 적었다), R27 셋(BL-091과 BL-058의 새 수용 기준의 문장이 옮긴 구절을 글자 그대로 따왔다: 풀어 적었다). `resorted_inputs.py`의 출력에서 READY인 BL-091의 note가 원격의 ref에 없는 commit을 이름한 것을 보고 그 note를 고쳤다(`635eb6d`). 관계를 손으로 읽다가 BL-267의 설명이 따온 낡은 문장을 찾아 고쳤다(같은 commit). 마지막 실행은 모두 걸린 것 0이다. `make check`는 `648171f`에서 한 번, `635eb6d`에서 한 번 돌렸고 둘 다 exit 0이다: 위 표의 것은 뒤의 것이다.
+
+검사가 보지 못한 것(작성 agent의 읽기로 남는 것): [`obligations.md`](obligations.md)의 답의 열, [`ordering_scan_read.json`](ordering_scan_read.json)의 읽기 116개, [`stale_numbers_read.json`](stale_numbers_read.json)의 읽기 열둘과 판이나 때의 낱말이 가까이 있는 46곳을 읽은 것, BL-156의 읽는 법이 HANDOFF의 그 절을 채우기에 충분한지, 훑기가 낸 자리 가운데 선행이 아니라고 읽은 것.
+
 ## commit
 
 | commit | 내용 |
@@ -765,7 +796,12 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 | `4ba9c08` | 1차 뒤의 수정의 돌린 명령과 결과, commit의 표. 독립 리뷰 2차가 본 head다 |
 | `c279777` | 2차 뒤: 3차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
 | `9b1efb7` | 2차 뒤의 수정: registry, 감사 보고서, task 기록, HANDOFF·PROJECT_STATUS, 장부, PR 기록의 사본, 줄마다의 표, 도구 셋과 출력, 이 README |
-| (이 README의 "독립 리뷰 2차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `resorted_inputs.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `ec6129e` | 2차 뒤의 수정의 돌린 명령과 결과, commit의 표, `resorted_inputs.txt` |
+| `9e269c5` | `relations.txt`를 README를 고친 뒤의 것으로. 독립 리뷰 3차가 본 head다 |
+| `46da003` | 3차 뒤: 4차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
+| `648171f` | 3차 뒤의 수정: registry, 손으로 적는 표, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, PR 기록의 사본, 줄마다의 표, 새 표와 도구 둘과 출력, 이 README |
+| `635eb6d` | 3차 뒤의 수정에 이은 것: registry의 BL-091의 note와 BL-267의 설명, 장부, 다시 낸 출력, 이 README |
+| (이 README의 "독립 리뷰 3차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
