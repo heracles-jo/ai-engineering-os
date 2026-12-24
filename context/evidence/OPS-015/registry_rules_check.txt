@@ -612,8 +612,8 @@ exceptions used: 4
 counts:
       items = 274
       open = 229
-      PARTIALLY_IMPLEMENTED = 3
-      READY = 27
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 26
       SCHEDULED = 74
       BLOCKED = 22
       NEEDS_APPROVAL = 103

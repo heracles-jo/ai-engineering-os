@@ -16,12 +16,12 @@
 3. tables of the other documents changed
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
-  context/evidence/OPS-015/README.md: tables 45, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 46, rows with a wrong column count 0
   docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
   docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
   docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
 4. relative links of the documents changed
-  relative links 209, dead 0
+  relative links 212, dead 0
 5. sentences quoted from owner instructions 34 and 35
   quotes 36, not in the recorded text 0, not used in a document 0
 6. tasks named for Reference E
@@ -64,15 +64,20 @@
   context/evidence/OPS-015/sweep_list_c035415.tsv
   context/evidence/OPS-015/sweep_list_final.tsv
   context/evidence/OPS-015/sweep_results.tsv
+  context/evidence/P1-001E/README.md
+  context/evidence/P1-001E/conservation_check.txt
+  context/evidence/P1-001E/delivery_check.txt
+  context/evidence/P1-001E/registry_rules_check.txt
+  context/evidence/P1-001E/review_findings.json
   docs/TASK_CATALOG.md
   docs/adr/ADR-039.md
   docs/architecture/COMMAND_CENTER_GAP.md
   docs/architecture/REFERENCE_ANALYSIS.md
-  context/ACTIVE_TASKS.yaml: +60 -0
-  context/BACKLOG.yaml: +117 -0
-  context/HANDOFF.md: +8 -2
-  context/PROJECT_STATUS.md: +1 -0
-  context/audits/2026-12-23_BACKLOG_AUDIT.md: +66 -9
+  context/ACTIVE_TASKS.yaml: +68 -8
+  context/BACKLOG.yaml: +128 -5
+  context/HANDOFF.md: +10 -3
+  context/PROJECT_STATUS.md: +2 -0
+  context/audits/2026-12-23_BACKLOG_AUDIT.md: +84 -12
   docs/TASK_CATALOG.md: +3 -1
   docs/adr/ADR-039.md: +62 -0
   docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
@@ -143,8 +148,8 @@
   결과가 적히지 않은 문장: 0
   RESULT: PASS
   대상: 작업 tree
-  뽑은 문장: 1378
-  E에 대한 문장이 아니다(N): 957
+  뽑은 문장: 1381
+  E에 대한 문장이 아니다(N): 960
   E에 대한 문장: 421
     줄로 받쳐진다(S): 147
     한정하는 꼴이다(B): 146
