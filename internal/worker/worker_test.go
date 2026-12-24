@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -682,12 +684,13 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 						defer close(done)
 						other, otherErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
 					}()
+					waitForStateLock(t)
 					select {
 					case <-otherRead:
 						t.Errorf("%s: the other enrollment read worker.json while this one held what it read", name)
 					case <-done:
 						t.Errorf("%s: the other enrollment ran while this one held what it read", name)
-					case <-time.After(200 * time.Millisecond):
+					default:
 					}
 				}
 				return raw, err
@@ -1007,7 +1010,7 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				// review's B-L17).
 				return status.Error(tt.code, said+"; this gateway speaks "+workerproto.Version)
 			})
-			r := start(t, p.enroll(), nil)
+			r := start(t, p.enroll(), beforeHeartbeats)
 			if tt.want != nil {
 				err := r.wait()
 				if !errors.Is(err, tt.want) {
@@ -1016,8 +1019,30 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks "+workerproto.Version) {
 					t.Errorf("the error does not say what the gateway speaks: %v", err)
 				}
-				if logs := r.logs.String(); strings.Contains(err.Error(), said) || strings.Contains(logs, said) || !strings.Contains(logs, `"code":"`+tt.code.String()+`"`) {
-					t.Errorf("the error (%v) or the log repeats the gateway's text, or the log lacks the code:\n%s", err, logs)
+				want := tt.want.Error()
+				if tt.want == ErrIncompatible {
+					want += ": the gateway speaks " + workerproto.Version
+				}
+				if err.Error() != want {
+					t.Errorf("error %q, want %q", err, want)
+				}
+				var found bool
+				for _, line := range strings.Split(strings.TrimSpace(r.logs.String()), "\n") {
+					var fields map[string]any
+					if e := json.Unmarshal([]byte(line), &fields); e != nil {
+						t.Fatal(e)
+					}
+					for key, value := range fields {
+						if strings.Contains(key, "private-fixture") || strings.Contains(fmt.Sprint(value), "private-fixture") || strings.Contains(fmt.Sprint(value), "not supported") {
+							t.Errorf("gateway text in log field %s", key)
+						}
+					}
+					if fields["level"] == "ERROR" && fields["code"] == tt.code.String() {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("missing fatal code %s", tt.code)
 				}
 				if n := len(script.times()); n != 1 {
 					t.Errorf("%d attempts were made, want 1", n)
@@ -1120,7 +1145,11 @@ func TestRunBacksOff(t *testing.T) {
 	p, script := startScripted(t, func(_ int, _ serverStream) error { return status.Error(codes.Unavailable, "down") })
 	// gRPC only: the default auto, which alternates with WSS, is
 	// TestAutoBacksOffAcrossTransports.
-	r := start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
+	dir := p.enroll()
+	r := start(t, dir, func(o *RunOptions) {
+		beforeHeartbeats(o)
+		o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max
+	})
 	waitFor(t, "eight attempts", func() bool { return len(script.times()) >= 8 })
 	r.stop()
 	times := script.times()
@@ -1130,32 +1159,52 @@ func TestRunBacksOff(t *testing.T) {
 		if gap < least*8/10 {
 			t.Errorf("attempt %d came %s after the one before; want at least %s", i+2, gap, least*8/10)
 		}
-		// Without the ceiling the seventh wait would be 1.28 s.
-		if i >= 3 && gap > 6*max {
-			t.Errorf("attempt %d came %s after the one before; the ceiling is %s", i+2, gap, max)
-		}
 	}
+	checkRetryClock(t, dir, GRPC)
 
 	// Six refusals, then a stream that is accepted and breaks.
 	const failures = 6
-	p, script = startScripted(t, func(attempt int, stream serverStream) error {
-		if attempt <= failures {
-			return status.Error(codes.Unavailable, "down")
+	withResponsiveStream(t, func(interval time.Duration) bool {
+		beat := make(chan struct{}, 1)
+		p, script := startScripted(t, func(attempt int, stream serverStream) error {
+			if attempt <= failures {
+				return status.Error(codes.Unavailable, "down")
+			}
+			if err := ack(stream, 1); err != nil {
+				return err
+			}
+			// Break the accepted stream only after a heartbeat arrives.
+			if msg, err := stream.Recv(); err != nil || msg.GetHeartbeat() == nil {
+				return status.Error(codes.Internal, "missing heartbeat")
+			}
+			if attempt == failures+1 {
+				beat <- struct{}{}
+			}
+			return status.Error(codes.Unavailable, "restarting")
+		})
+		r := start(t, p.enroll(), func(o *RunOptions) {
+			o.HeartbeatInterval = interval
+			o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute
+		})
+		defer func() {
+			t.Logf("attempts=%d heartbeat received=%t; Worker log:\n%s", len(script.times()), len(beat) != 0, r.logs)
+		}()
+		waitForLogged(t, r, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 || streamInterrupted(r) })
+		// Ignore cancellation caused by stopping the next attempt.
+		interrupted := streamInterrupted(r)
+		r.stop()
+		if interrupted {
+			return false
 		}
-		if err := ack(stream, 1); err != nil {
-			return err
+		if len(beat) != 1 || !strings.Contains(r.logs.String(), `"msg":"connected"`) {
+			t.Fatalf("missing heartbeat or Hello acceptance after %d failures: %s", failures, r.logs)
 		}
-		time.Sleep(testInterval)
-		return status.Error(codes.Unavailable, "restarting")
+		waits := saidWaits(t, r.logs.String())
+		if len(waits) <= failures || waits[failures] < min*8/10 || waits[failures] > min*12/10 {
+			t.Errorf("after acceptance the wait must reset to %s ±20%%: %v", min, waits)
+		}
+		return true
 	})
-	r = start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute })
-	waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 })
-	r.stop()
-	times = script.times()
-	// Not started over, the wait would be 64 times the minimum.
-	if gap := times[failures+1].Sub(times[failures]); gap > 32*min {
-		t.Errorf("after a stream that was accepted the next attempt came after %s; the wait starts over at %s", gap, min)
-	}
 }
 
 func TestRunNeedsAUsableEnrollment(t *testing.T) {
@@ -1327,4 +1376,50 @@ func TestState(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestGatewayVersionTwoIsReported(t *testing.T) {
+	p, _ := startScripted(t, func(int, serverStream) error { return status.Error(codes.FailedPrecondition, "the gateway speaks 2") })
+	err := start(t, p.enroll(), beforeHeartbeats).wait()
+	if !errors.Is(err, ErrIncompatible) || err.Error() != ErrIncompatible.Error()+": the gateway speaks 2" {
+		t.Fatalf("incompatible gateway version: %v", err)
+	}
+}
+
+// The script finishes each exchange before a heartbeat is needed.
+// Keep both the first tick and silence cancellation beyond the test's
+// 10 s failure deadline.
+func beforeHeartbeats(o *RunOptions) { o.HeartbeatInterval = time.Minute }
+
+// Run starts its silence timer even before dialing. On a busy host a
+// healthy exchange may be interrupted. Repeat only an interrupted setup
+// with a fresh enrollment and script, never a failed assertion.
+func withResponsiveStream(t *testing.T, exercise func(time.Duration) bool) {
+	t.Helper()
+	for _, interval := range []time.Duration{testInterval, 3 * testInterval, 9 * testInterval} {
+		if exercise(interval) {
+			return
+		}
+		t.Logf("interrupted exchange at %s heartbeat interval", interval)
+	}
+	t.Fatal("no uninterrupted exchange in three runs")
+}
+
+// A silence cut during a state change can return stateError directly,
+// bypassing why(err). Count only cancellation of the stream's work,
+// never an arbitrary Unavailable or a storage failure.
+func streamInterrupted(r *running) bool {
+	logs := r.logs.String()
+	if strings.Contains(logs, `"error":"`+describe(errStalled)+`"`) {
+		return true
+	}
+	for line := range strings.SplitSeq(logs, "\n") {
+		if strings.Contains(line, `"errorClass":"cancelled"`) &&
+			(strings.Contains(line, `"msg":"could not record the state"`) ||
+				strings.Contains(line, `"msg":"could not keep an update"`) ||
+				strings.Contains(line, `"msg":"could not drop a spent key"`)) {
+			return true
+		}
+	}
+	return false
 }
