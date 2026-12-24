@@ -1,6 +1,6 @@
 # P1-004K 증거
 
-2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 구현은 `61512ae`, 조정 agent가 ADR과 검증 결과를 더한 1차 리뷰 대상은 `c596ccc`다. 조정 agent의 DB 실행 결과는 맨 아래에 있다. 독립 리뷰 A·B는 1차 모두 FAIL, 수정 `a181334`와 조정 agent의 문서 변경을 포함한 `bdb3129`에서 2차 모두 PASS다. 아래 2차 뒤 수정의 재검토·최신 CI·소유자 승인·merge·main 반영과 그 CI는 확인 전이다.
+2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 구현은 `61512ae`, 조정 agent가 ADR과 검증 결과를 더한 1차 리뷰 대상은 `c596ccc`다. 조정 agent의 DB 실행 결과는 맨 아래에 있다. 독립 리뷰 A·B는 1차 모두 FAIL, 수정 `a181334`와 조정 agent의 문서 변경을 포함한 `bdb3129`에서 2차 모두 PASS다. 아래 2차 뒤 수정의 재검토·최신 CI·소유자 승인·merge·main 반영과 그 CI는 확인 전이다. (2026-12-25에 더함: 2차 뒤 수정의 재검토는 `294843a`에서 A·B 모두 PASS이고 그 commit의 CI는 성공이다. 맨 아래 "바뀐 범위 재리뷰와 기록의 commit". 기록의 commit에 대한 재확인과 그 CI, 소유자 승인, merge, main 반영은 확인 전이다.)
 
 ## 수용 기준과 결정
 
@@ -170,26 +170,26 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`)
 
 | 항목 | 남은 부분 | module | 필요한 때 | 이관 |
 |---|---|---|---|---|
-| 결정 30 / L-32 | 미설치인 goose v3.30.2 CLI로 runbook의 00011 되돌리기 명령을 그대로 쳐서 결과 확인 | cmd/controlplane · db/migrations | 도구와 폐기용 DB가 준비될 때 | registry: 조정 agent가 등록 |
-| 한계 10-가 | 설정 게시와 Worker 보고를 감사·event 기록과 동시에 실행 | internal/configrepo · internal/worker | 설정 동시성 검증 때 | registry: 조정 agent가 등록 |
-| 한계 10-나 | 00011 도중 실패를 주입하고 transaction 되돌림 확인 | db/migrations | migration 검증 범위와 필요한 승인이 갖춰질 때 | registry: 조정 agent가 등록 |
+| 결정 30 / L-32 | 미설치인 goose v3.30.2 CLI로 runbook의 00011 되돌리기 명령을 그대로 쳐서 결과 확인 | cmd/controlplane · db/migrations | 도구와 폐기용 DB가 준비될 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 결정 30 / L-32`. 2026-12-25에 등록 |
+| 한계 10-가 | 설정 게시와 Worker 보고를 감사·event 기록과 동시에 실행 | internal/configrepo · internal/worker | 설정 동시성 검증 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 한계 10-가`. 2026-12-25에 등록 |
+| 한계 10-나 | 00011 도중 실패를 주입하고 transaction 되돌림 확인 | db/migrations | migration 검증 범위와 필요한 승인이 갖춰질 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 한계 10-나`. 2026-12-25에 등록 |
 | 한계 10-라 | Compose 설치의 role로 audit verify·export 종료 상태와 checkpoint 확인. 조정 agent가 실행한다 | deploy/compose · cmd/controlplane | 일회용 Compose 설치에서 | **끝냈다**(2026-12-24, 아래 "Compose 설치에서의 `audit verify`·`audit export`"). registry에 올리지 않는다(2026-12-25에 고침: A-N4, B-N2) |
-| 한계 16 / N-4 | 쓰는 쪽이 많은 지속 부하에서 snapshot 일관성과 처리량 측정 | internal/audit | 장시간 동시 export 검증 때 | registry: 조정 agent가 등록 |
-| 결정 27 / L-23 | owner URL 입력 절차와 TTY echo 복구 확인 | docs/runbooks/RECOVERY.md · cmd/controlplane | 실제 TTY와 폐기용 DB가 있을 때 | registry: 조정 agent가 등록 |
-| 한계 1 / L-1·L-2 | 40,000행을 넘는 backfill 시간 측정 | db/migrations | 큰 DB의 00011 적용 시간 산정 때 | registry: 조정 agent가 등록 |
-| 한계 18 | pack 도착과 게시가 겹치는 순서를 재현 | internal/configrepo | pack 설치 시점을 제어할 수 있을 때 | registry: 조정 agent가 등록 |
-| 증거 1–7차 / root | root 서버에서 저장소 권한과 오류 분류 확인. host sudo 금지, root container 미시도 | cmd/controlplane · internal/configrepo | 격리된 root 실행 환경에서 | registry: 조정 agent가 등록 |
-| 증거 1–7차 / 다른 git version | 판정 보류. Apple Git 2.54.0을 sandbox 밖에서 재검증하고 버전 영향 분리 | internal/gitexec · internal/configrepo | 같은 실행 파일로 두 환경을 비교할 때 | registry: 조정 agent가 등록 |
-| 증거 1–7차 / 두 process | 같은 상태 directory를 쓰는 실제 두 process의 경합 확인 | cmd/worker · internal/worker | Worker 등록 경합 시험 때 | registry: 조정 agent가 등록 |
-| 증거 1–7차 / 실제 keychain (BL-045) | 실제 keychain에서 재등록·실패 시 키 정리 확인 | internal/worker | 해당 Mac과 소유자 동의가 있을 때 | registry: 조정 agent가 등록 |
-| 증거 1–7차 / Windows (BL-035) | Windows의 `openable` 동작 확인 | internal/configrepo/store.go | 해당 검증 환경과 선행 조건이 갖춰질 때 | registry: 조정 agent가 등록 |
-| 결정 35 | 옮긴 세 번째 log 줄의 검증과 세 줄에서 잃은 정보에 대한 운영자 판단 | internal/configrepo · internal/controlplane · cmd/controlplane | 운영자가 실제 기록으로 진단 가능성을 검토할 때 | registry: 조정 agent가 등록 |
-| P1-004B / A-L7 | L16-same-key-unguarded 변형의 동등성 검증 | internal/worker/enroll.go | 등록 시 새 키와 교체 대상의 관계 검증 때 | registry: 조정 agent가 등록 |
-| A-L4 (low) | backtick 밖의 DROP TABLE·controlplane migrate 누락, 무해한 코드 표기와 GOOSE_DBSTRING 반복의 오탐 | cmd/controlplane/runbook_test.go | RECOVERY.md의 00011 절차 편집 때 | registry: 조정 agent가 등록 |
+| 한계 16 / N-4 | 쓰는 쪽이 많은 지속 부하에서 snapshot 일관성과 처리량 측정 | internal/audit | 장시간 동시 export 검증 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 한계 16 / N-4`. 2026-12-25에 등록 |
+| 결정 27 / L-23 | owner URL 입력 절차와 TTY echo 복구 확인 | docs/runbooks/RECOVERY.md · cmd/controlplane | 실제 TTY와 폐기용 DB가 있을 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 결정 27 / L-23`. 2026-12-25에 등록 |
+| 한계 1 / L-1·L-2 | 40,000행을 넘는 backfill 시간 측정 | db/migrations | 큰 DB의 00011 적용 시간 산정 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 한계 1 / L-1·L-2`. 2026-12-25에 등록 |
+| 한계 18 | pack 도착과 게시가 겹치는 순서를 재현 | internal/configrepo | pack 설치 시점을 제어할 수 있을 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 한계 18`. 2026-12-25에 등록 |
+| 증거 1–7차 / root | root 서버에서 저장소 권한과 오류 분류 확인. host sudo 금지, root container 미시도 | cmd/controlplane · internal/configrepo | 격리된 root 실행 환경에서 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 증거 1–7차 (root로 도는 서버)`. 2026-12-25에 등록 |
+| 증거 1–7차 / 다른 git version | 판정 보류. Apple Git 2.54.0을 sandbox 밖에서 재검증하고 버전 영향 분리 | internal/gitexec · internal/configrepo | 같은 실행 파일로 두 환경을 비교할 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 증거 1–7차 (다른 git version)`. 2026-12-25에 등록 |
+| 증거 1–7차 / 두 process | 같은 상태 directory를 쓰는 실제 두 process의 경합 확인 | cmd/worker · internal/worker | Worker 등록 경합 시험 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 증거 1–7차 (두 process)`. 2026-12-25에 등록 |
+| 증거 1–7차 / 실제 keychain (BL-045) | 실제 keychain에서 재등록·실패 시 키 정리 확인 | internal/worker | 해당 Mac과 소유자 동의가 있을 때 | registry: BL-045의 줄 `p1-004b-unverified / 증거 1–7차 (실제 keychain의 몫)`. main의 registry에 이미 있었다: 더하지 않았다(2026-12-25에 확인) |
+| 증거 1–7차 / Windows (BL-035) | Windows의 `openable` 동작 확인 | internal/configrepo/store.go | 해당 검증 환경과 선행 조건이 갖춰질 때 | registry: BL-035의 줄 `p1-004b-unverified / 증거 1–7차 (Windows의 몫)`. main의 registry에 이미 있었다: 더하지 않았다(2026-12-25에 확인) |
+| 결정 35 | 옮긴 세 번째 log 줄의 검증과 세 줄에서 잃은 정보에 대한 운영자 판단 | internal/configrepo · internal/controlplane · cmd/controlplane | 운영자가 실제 기록으로 진단 가능성을 검토할 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / 결정 35`. 2026-12-25에 등록 |
+| P1-004B / A-L7 | L16-same-key-unguarded 변형의 동등성 검증 | internal/worker/enroll.go | 등록 시 새 키와 교체 대상의 관계 검증 때 | registry: BL-109의 줄 `P1-004K 뒤에 남은 것 / A-L7 (P1-004B)`. 2026-12-25에 등록 |
+| A-L4 (low) | backtick 밖의 DROP TABLE·controlplane migrate 누락, 무해한 코드 표기와 GOOSE_DBSTRING 반복의 오탐 | cmd/controlplane/runbook_test.go | RECOVERY.md의 00011 절차 편집 때 | registry: BL-109의 줄 `P1-004K 독립 리뷰 1차 / reviewer A L4`(low). 2026-12-25에 등록 |
 | A-L5 (low) | cancelled 행에 INFO와 ERROR의 운영상 차이를 적기 | docs/runbooks/RECOVERY.md | log 수준 변경 반영 때 | **끝냈다**(`bdb3129`가 `cancelled` 행에 적었다). registry에 올리지 않는다(2026-12-25에 고침: A-N4, B-N2) |
-| A-L8 (low) | DARWIN_USER_TEMP_DIR 경고가 missing을 store.unreadable로 바꾸는 조건 추적 | internal/gitexec · internal/configrepo | P2 이후 Apple Git을 제한된 sandbox에서 돌릴 때 | registry: 조정 agent가 등록 |
-| B-L3 (low) | 세 _assign 정책의 실제 대상 role을 pg_policies로 확인 | internal/events | 후속 migration이 정책에 닿을 때 | registry: 조정 agent가 등록 |
-| B-L6 (low) | ADR-019의 3–6차 항목과 ADR-024 한계 10·16·25에 날짜와 해결 범위 주석 | docs/adr/ADR-019.md · ADR-024.md | 조정 agent가 이번 결과를 기록할 때 | registry: 조정 agent가 등록 |
+| A-L8 (low) | DARWIN_USER_TEMP_DIR 경고가 missing을 store.unreadable로 바꾸는 조건 추적 | internal/gitexec · internal/configrepo | P2 이후 Apple Git을 제한된 sandbox에서 돌릴 때 | registry: BL-109의 줄 `P1-004K 독립 리뷰 1차 / reviewer A L8`(low). 2026-12-25에 등록 |
+| B-L3 (low) | 세 _assign 정책의 실제 대상 role을 pg_policies로 확인 | internal/events | 후속 migration이 정책에 닿을 때 | registry: BL-109의 줄 `P1-004K 독립 리뷰 1차 / reviewer B L3`(low). 2026-12-25에 등록 |
+| B-L6 (low) | ADR-019의 3–6차 항목과 ADR-024 한계 10·16·25에 날짜와 해결 범위 주석 | docs/adr/ADR-019.md · ADR-024.md | 조정 agent가 이번 결과를 기록할 때 | registry: BL-109의 줄 `P1-004K 독립 리뷰 1차 / reviewer B L6 (ADR-019의 몫)`(low). ADR-024의 몫은 `bdb3129`가 적었다. 2026-12-25에 등록 |
 
 ## 독립 리뷰 2차 뒤의 수정
 
@@ -326,3 +326,66 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 checkout 밖 임시 
 **reviewer B의 O1을 어떻게 했는가(조정 agent의 결정, 2026-12-25).** O1은 이 변경 밖의 결함이다: 인증서를 준 browser listener(HTTP/2)에서 조용한 event stream이 마지막 쓰기 10초 뒤에 reset된다. main에도 같고, reviewer는 그것만 놓고 보면 medium이라고 적었다. 구현자는 BL-048의 구성원으로 등록하자고 넘겼으나 조정 agent는 등록만 하지 않고 고치기로 했다: 재현된 제품 결함이고, ADR-038 결정 2의 조건 7(풀리지 않은 high·medium 결함이 없다)과 결정 4("실제 제품 결함을 임의로 Backlog로 변경하여 통과시키지 않는다")에 따라 P1 gate를 막는 것으로 읽었다(둘로 읽히면 더 막는 쪽이다). 새 task P1-004M으로, 이 branch 위에 쌓아 고친다(같은 파일을 고친다). 구현은 Codex CLI, 리뷰는 새 문맥의 reviewer 둘이다. ADR-019의 글이 바뀌므로 그 PR의 merge는 소유자의 명시 승인을 받는다. 이 PR(P1-004K)은 event stream의 쓰기 기한을 건드리지 않았고 O1을 닫지 않는다.
 
 **아직 이 PR에 없는 것(merge 전에 넣는다, 위의 같은 이름의 문단에 더한다).** task 기록과 BL-109의 상태, "남은 부분과 이관" 표가 registry로 넘긴 것의 등록(끝낸 두 줄은 빼고), 2차의 것 가운데 고치지 않고 남긴 것(구현자의 표: HTTP/1.1에서 wrapper를 거치는지 직접 보는 test가 없다는 것, 확인과 기한 걸기 사이에 들어오는 reset), BL-048의 `sse-over-https-http2-unverified`를 P1-004M에 잇는 것과 task P1-004M의 기록. `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에 적을 것은 위와 같다(ADR-024의 글, `internal/controlplane/auth.go`의 log 수준, 새 파일 `write_limit.go`의 쓰기 한도 인계, 종료 때의 순서와 client가 보는 것, runbook의 `cancelled` 행).
+
+## 바뀐 범위 재리뷰와 기록의 commit (2026-12-25)
+
+이 절은 구현자(Codex CLI)의 글도 조정 agent의 글도 아니다. 조정 agent가 기록의 commit을 맡긴 새 문맥의 작성 agent(Claude)가 두 reviewer의 보고서 여섯과 이 문서를 읽고 적었다. 독립 리뷰가 아니다. 앞 절들이 적은 결과와 판정은 고치지 않았다: 이 commit이 이 문서에서 고친 곳은 머리말에 날짜를 달아 더한 문장 하나, "남은 부분과 이관" 표의 이관 열, 그리고 이 절이다.
+
+### 바뀐 범위 재리뷰
+
+2차를 본 같은 두 reviewer가 `294843a`에서 `bdb3129..294843a`를 보았다(ADR-035 결정 5). 판정은 reviewer가 낸 그대로다.
+
+| reviewer | 판정 | 앞 회차의 지적에 대해 적은 것 | 새 지적 |
+|---|---|---|---|
+| A (`P1-004K_claude_a_3.md`) | **PASS** | 2차의 N1–N4 닫힘. 1차의 L5·L7 닫힘. L3·L4·L8은 등록을 기다린다고, L6은 승인 요청에 적을 것의 목록이 빠짐없다고 적었다 | low 둘: R1, R2 |
+| B (`P1-004K_claude_b_3.md`) | **PASS** | 2차의 N1·N2 닫힘. 1차의 L1·L2·L5 닫힘. L3은 registry로 넘긴 그대로이고 아직 등록되지 않았다고, L4는 등록이 merge의 선행 조건으로 열려 있다고, L6은 그대로(ADR-019의 몫은 registry로)라고 적었다. O1은 이 PR이 닫지 않았고 나쁘게 하지도 않았다는 것을 `294843a`에서 다시 재어 적었다 | low 하나: R3-L1 |
+
+| reviewer·ID | 심각도 | reviewer가 적은 것 | 어디로 갔는가 |
+|---|---|---|---|
+| A-R1 | low · backlog나 test 하나, 기록 | P/write_limit.go의 `finish`의 만료 표시 확인(`!w.expired.Load()`, 93행)을 붙드는 test가 없다. 그 확인을 뺀 변형이 WriteLimit의 세 test와 Listener·BrowserShutdown의 세 test를 5/5로 지나간다(위 "2차 뒤의 검증"의 변형 표의 마지막 줄이 미검출로 적는 것과 같다). 조건은 wrapper의 timer가 요청에 표시하고 reset을 청한 바로 뒤, net/http가 stream의 context를 취소하기 전에 handler가 돌아오는 순간이고, 확인이 없으면 그 좁은 경합에서 `RST_STREAM`이 한 번 더 나간다. 확인은 있고 맞다. 그리고 위 "아직 이 PR에 없는 것"의 목록에 이것이 빠져 있다 | registry: BL-109의 줄 `P1-004K 바뀐 범위 재리뷰 / reviewer A R1`(low). module `internal/controlplane/write_limit.go`, `finish`를 다시 고칠 때. 목록에는 아래에서 더했다 |
+| A-R2 | low · diff 밖의 기록의 글, 기록의 commit이나 승인 요청과 함께 고친다 | PR #56의 본문이 이 문서보다 낡았다. (가) "하지 않은 것"의 문장이 Compose 설치의 audit 명령과 소유자의 접속·승인을 든다(1차의 L3부터 열려 있었다). (나) O1의 문단이 registry에 올린다고 적는다: 뒤의 결정은 P1-004M이다. (다) 조정 agent의 실행을 "새 test 50회 ok"로 적은 것이 그 pattern이 실제로 돌린 것보다 넓다 | 저장소의 파일이 아니어서 이 commit이 고칠 수 없다. 조정 agent가 PR 본문의 세 곳을 날짜를 달아 고쳤다: 이 절을 쓰면서 `gh pr view 56`으로 읽은 본문에 세 곳이 모두 고쳐져 있다. reviewer A의 확인 전이다 |
+| B-R3-L1 | low · 기록, 기록의 commit과 함께. 막지 않는다 | P/write_limit_test.go의 `TestWriteLimitHandoff`의 event stream 경우(`/v1/events`)가 요청을 HTTP/2로 표시하고 쓰기 기한이 10·25·40초에 걸리는 45초의 stream을 단언한다: 실제 HTTP/2 stream은 10초에 끝난다. 2차에 O1 가운데 이 변경 안의 면으로 low로 매긴 것인데, 위 2차의 표가 그 심각도와 함께 싣지 않았고 목록이 그 단언을 P1-004M과 함께 고쳐야 한다고 적지 않았다. 제품에는 영향이 없다. reviewer는 P1-004M의 task 기록에 한 줄로 적으라고 했다 | registry: BL-109의 줄 `P1-004K 바뀐 범위 재리뷰 / reviewer B R3-L1`(low). 리뷰가 남긴 low는 그 PR의 변경에 넣는다(ADR-036 적용 세부 5)고 읽었고, P1-004M의 기록은 이 branch에 없다. P1-004M의 task 기록에 한 줄로 적는 것은 그 task의 PR의 일이다: 조정 agent에게 넘겼다 |
+
+두 reviewer가 지적이 아니라고 적은 것(기록만 한다): ADR-024에 날짜를 달아 더한 문장이 문단의 가운데에 놓였다는 것, 조정 agent의 `-count=50` pattern 가운데 `TestListeners`에 맞는 test가 없다는 것(위 "독립 리뷰 2차 뒤의 수정에 대한 조정 agent의 실행 결과"가 이미 적는다), reviewer A가 source에서 읽은 좁은 틈 가운데 둘째(종료가 취소한 뒤 handler가 돌아오기 전에 들어오는 reset. 첫째는 아래 목록에 있다). reviewer A는 리뷰하는 동안 main이 `e0dfb15`로 움직였고 base를 다시 맞춰야 한다고 적었다.
+
+### "아직 이 PR에 없는 것"의 목록에 더하는 것
+
+위의 같은 이름의 두 문단에 2026-12-25에 더한다.
+
+- reviewer A의 R1: `finish`의 만료 표시 확인을 붙드는 test가 없다(module `internal/controlplane/write_limit.go`, `finish`를 다시 고칠 때). 변형 표가 미검출로 적었는데 목록에 빠져 있었다.
+- reviewer B의 R3-L1: `TestWriteLimitHandoff`의 event stream 경우의 단언을 P1-004M이 쓰기 기한을 고칠 때 함께 고친다.
+- 목록의 "BL-048의 `sse-over-https-http2-unverified`를 P1-004M에 잇는 것과 task P1-004M의 기록"은 이 PR이 아니라 P1-004M의 PR이 쓴다(조정 agent가 기록의 commit을 맡기며 정했다). 이 PR은 O1에 대해 이 task의 것만 적었다: reviewer B가 2차에 이 변경 밖에서 찾았다는 것, reviewer가 적은 심각도(그것만 놓고 보면 medium, 이 변경에 대한 지적은 아니다), P1-004M이 맡는다는 것. 적은 곳은 task P1-004K의 note, BL-109의 note, 인계 문서다. registry에 O1의 줄은 이 commit에 없다.
+
+### 이 commit이 넣은 것
+
+| 목록의 것 | 넣은 곳 |
+|---|---|
+| task 기록 | `context/ACTIVE_TASKS.yaml`의 P1-004K: IN_REVIEW, 수용 기준의 구절마다의 결과(`acceptance_result`), `delivery`의 여덟 값(review와 ci는 이 commit을 본 것이 아직 없어 PENDING, approval은 PENDING, merged와 main_verified는 NO) |
+| BL-109의 상태 | READY 그대로다: task가 DONE이 되는 변경에서만 고친다(registry 규칙 3, ADR-036 적용 세부 2). 서른 줄마다의 결과는 그 항목의 note에 적었다 |
+| "남은 부분과 이관" 표 | BL-109의 줄 열둘(위 표의 이관 열). 표가 끝냈다고 적은 둘(한계 10-라, A-L5)은 등록하지 않았다. 실제 keychain과 Windows의 줄은 BL-045와 BL-035에 이미 있었다 |
+| 종료 test가 재지 않은 것(serve 자신의 준비 부분, pool.Close까지의 시간) | BL-109의 줄 `P1-004K 뒤에 남은 것 / shutdown-cut-has-no-go-test (serve의 준비와 pool.Close까지의 시간)`. 위 "BL-109의 항목별 결과"와 "1차 뒤의 검증"이 재지 않았다고 적은 것이다. 두 reviewer가 1차의 지적을 닫으면서 덮이지 않았다고 적었고, 심각도를 매긴 열린 지적은 아니다 |
+| 1차의 low 가운데 registry로 넘긴 것 | A-L4, A-L8, B-L3, B-L6의 ADR-019의 몫: BL-109의 줄 넷(low) |
+| 2차 뒤에 구현자가 남긴 둘 | BL-109의 줄 `P1-004K 독립 리뷰 2차 뒤에 구현자가 남긴 것 / HTTP/1.1이 쓰기 한도의 wrapper를 거치지 않는 것을 직접 보는 test가 없다`(두 reviewer가 심각도를 매기지 않았다)와 `… / 확인과 기한 걸기 사이에 들어오는 reset`(reviewer B가 바뀐 범위 재리뷰에서 low로 적었다) |
+| 바뀐 범위 재리뷰의 low | A-R1, B-R3-L1: 위 표 |
+| `internal/worker/configsync`의 실패(위 "독립 리뷰 1차 뒤의 수정에 대한 조정 agent의 실행 결과"가 registry에 올린다고 적은 것) | BL-086의 줄 `PR #56(P1-004K)의 통합 test 실행에서 본 것 / internal/worker/configsync의 시간에 기대는 test`. 다른 PR 둘의 Linux CI에서 난 실패는 이 commit이 본 것이 아니어서 적지 않았다 |
+| 감사 보고서(`context/audits/2026-12-23_BACKLOG_AUDIT.md`) | "task P1-004K의 기록" 절을 더했고, 묶인 줄의 수(1361 → 1383), 승인 표의 BL-109의 행(고친 `approval_reason`과 같은 글), task 표의 P1-004K의 행(IN_REVIEW)을 맞췄다. registry의 `incremental_checks`에 기록 하나를 더했다 |
+| 승인 | BL-109의 `approval_reason`의 끝 문장("code와 test만 고치는 부분은 해당 없다")이 맞지 않아 실제 diff에 맞춰 고쳤다(A-L6). 승인은 필요하고 요청 전이며 받은 것이 없다: task의 `delivery.approval`에 구하는 것 다섯을 적었다 |
+
+**BL-109는 이 task가 끝나도 끝나지 않는다.** 그 항목이 실은 후보의 수용 기준 가운데 "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다"가 채워지지 않았고(결정 30 / L-32) 남은 줄이 있다. task가 DONE이 되는 변경에서 남은 줄을 새 항목으로 나누거나 그 항목을 PARTIALLY_IMPLEMENTED로 둔다(ADR-036 적용 세부 2, 한계 5). 지금 새 항목으로 나누지 않은 까닭은 BL-109의 note에 있다.
+
+**main.** PR #53이 들어온 main `e0dfb15`를 이 branch에 합쳤다(merge commit `e2e4f21`, 충돌 없음). 이 PR이 바꾸는 파일 가운데 main이 그 사이에 바꾼 것은 없었다.
+
+**기록의 commit에서 돌린 검사(작성 agent, 2026-12-25).** code를 건드리지 않아 Go test는 다시 돌리지 않았다.
+
+| 한 것 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | 0 |
+| `mise exec -- make docs-check` | 0 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 0, `total flagged: 0`(고치기 전의 main의 registry도 0이었다. 묶인 줄의 수만 1361에서 1383으로 바뀌었다) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 0, `flagged: 0`(출력이 고치기 전과 같다) |
+| `git diff --check origin/main..HEAD` | 0 |
+| `context/BACKLOG.yaml`과 `context/ACTIVE_TASKS.yaml`의 JSON 읽기, 겹친 key | 둘 다 읽히고 겹친 key가 없다 |
+| registry를 `origin/main`의 것과 칸마다 견줌 | 다른 항목은 둘이다: BL-109(`approval_reason`, `updated_at`, `related_pr`(없음 → 56), `protected_reading`, `authorization_reading`, `note`, 줄 21개 추가)와 BL-086(`updated_at`, `note`, 줄 하나 추가). 항목 밖에서는 `incremental_checks`에 이 기록 하나가 더해졌다. 항목의 수, 상태, 승인 구분은 그대로다 |
+| 더한 줄의 개인 정보(집 경로, 계정·장비 이름, 메일 주소, IP 주소, 접속 문자열) 찾기 | 없다 |
+
+**남은 것.** 이 commit을 두 reviewer가 보는 것(등록한 줄이 낸 지적을 그대로 싣는지는 낸 reviewer가 본다), 이 head의 CI, 소유자에게 승인을 요청하고 답을 받는 것, merge, main의 확인. P1-004M의 task 기록과 BL-048의 줄과의 연결은 그 task의 PR이 쓴다.
