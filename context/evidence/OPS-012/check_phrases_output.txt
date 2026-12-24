@@ -1,0 +1,145 @@
+phrasings: 12, files read: 1276
+lines that match: 100
+  same line names ADR-038 (history or dated note): 43
+  covered by allow.json: 57
+  REMAINS: 0
+
+-- same line names ADR-038
+AGENTS.md:8 [human-gate,transition-is-human]
+AGENTS.md:21 [transition-is-human]
+AGENTS.md:28 [p4-approval,not-before-approval]
+context/ACTIVE_TASKS.yaml:1302 [gate-then-human]
+context/ACTIVE_TASKS.yaml:1305 [gate-then-human,p2-waits-for-answer]
+context/HANDOFF.md:16 [p2-waits-for-answer]
+context/HANDOFF.md:51 [gate-then-human,p2-waits-for-answer]
+context/HANDOFF.md:108 [transition-is-human]
+context/HANDOFF.md:138 [p4-approval]
+context/HANDOFF.md:140 [transition-is-human]
+context/PROJECT_STATUS.md:125 [human-gate,transition-is-human]
+context/gates/P1_GATE.md:340 [p2-waits-for-answer]
+docs/DEVELOPMENT_TRANSITION.md:8 [p4-approval]
+docs/DEVELOPMENT_TRANSITION.md:72 [p4-approval,no-auto-entry]
+docs/DEVELOPMENT_TRANSITION.md:73 [p4-approval]
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:3 [p4-approval]
+docs/P1_PLAN.md:8 [no-auto-entry]
+docs/P1_PLAN.md:60 [gate-then-human]
+docs/ROADMAP.md:31 [p4-approval]
+docs/ROADMAP.md:70 [p4-approval]
+docs/SELF_DEVELOPMENT_RUNBOOK.md:8 [p4-approval]
+docs/SELF_DEVELOPMENT_RUNBOOK.md:32 [gate-then-human]
+docs/TASK_CATALOG.md:31 [after-user-approval]
+docs/adr/ADR-018.md:22 [report-then-approval]
+docs/adr/ADR-018.md:59 [transition-is-human]
+docs/adr/ADR-018.md:64 [human-gate,transition-is-human]
+docs/adr/ADR-020.md:17 [p4-approval,not-before-approval]
+docs/adr/ADR-020.md:18 [after-user-approval]
+docs/adr/ADR-020.md:40 [p4-approval,no-auto-entry]
+docs/adr/ADR-020.md:52 [transition-is-human]
+docs/adr/ADR-035.md:38 [transition-is-human]
+docs/specifications/EVOLUTION.md:5 [p4-approval]
+docs/specifications/ROADMAP.md:3 [operator-review]
+prompts/MASTER_PROMPT.md:7 [report-then-approval]
+prompts/MASTER_PROMPT.md:9 [p4-approval]
+prompts/phases/P1.md:12 [no-auto-entry]
+prompts/phases/P2.md:12 [no-auto-entry]
+prompts/phases/P3.md:12 [no-auto-entry]
+prompts/phases/P3.md:29 [p4-approval,not-before-approval]
+prompts/phases/P4.md:12 [no-auto-entry]
+prompts/phases/P4.md:24 [p4-approval]
+prompts/phases/P5.md:12 [no-auto-entry]
+prompts/phases/P6.md:12 [no-auto-entry]
+
+-- allow.json entries and how many lines each covers
+[0] 9  docs/adr/ADR-038.md
+      docs/adr/ADR-038.md:11 [human-gate,transition-is-human,report-then-approval,p4-approval,not-before-approval]
+      docs/adr/ADR-038.md:52 [phase-approval]
+      docs/adr/ADR-038.md:115 [phase-approval]
+      docs/adr/ADR-038.md:123 [human-gate,transition-is-human]
+      docs/adr/ADR-038.md:124 [transition-is-human]
+      docs/adr/ADR-038.md:125 [p4-approval,not-before-approval]
+      docs/adr/ADR-038.md:126 [report-then-approval]
+      docs/adr/ADR-038.md:127 [report-then-approval,no-auto-entry]
+      docs/adr/ADR-038.md:128 [operator-review]
+[1] 2  context/audits/
+      context/audits/2026-12-22_OWNER_INSTRUCTION_11.md:40 [human-gate]
+      context/audits/2026-12-24_OWNER_INSTRUCTION_31.md:115 [phase-approval]
+[2] 2  context/evidence/
+      context/evidence/P1-GATE/README.md:276 [p2-waits-for-answer]
+      context/evidence/P1-GATE/README.md:296 [human-gate]
+[3] 2  context/gates/P0_GATE.md
+      context/gates/P0_GATE.md:51 [human-gate]
+      context/gates/P0_GATE.md:65 [human-gate]
+[4] 20  context/gates/P1_GATE.md
+      context/gates/P1_GATE.md:18 [p2-waits-for-answer]
+      context/gates/P1_GATE.md:338 [p2-waits-for-answer]
+      context/gates/P1_GATE.md:369 [report-then-approval]
+      context/gates/P1_GATE.md:373 [p2-waits-for-answer]
+      context/gates/P1_GATE.md:374 [report-then-approval]
+      context/gates/P1_GATE.md:380 [phase-approval]
+      context/gates/P1_GATE.md:381 [phase-approval]
+      context/gates/P1_GATE.md:386 [human-gate,transition-is-human]
+      context/gates/P1_GATE.md:387 [transition-is-human]
+      context/gates/P1_GATE.md:391 [report-then-approval]
+      context/gates/P1_GATE.md:393 [transition-is-human]
+      context/gates/P1_GATE.md:394 [p4-approval,not-before-approval]
+      context/gates/P1_GATE.md:395 [p4-approval,no-auto-entry]
+      context/gates/P1_GATE.md:399 [no-auto-entry]
+      context/gates/P1_GATE.md:401 [report-then-approval]
+      context/gates/P1_GATE.md:403 [operator-review]
+      context/gates/P1_GATE.md:406 [transition-is-human,no-auto-entry,operator-review]
+      context/gates/P1_GATE.md:408 [human-gate,report-then-approval]
+      context/gates/P1_GATE.md:413 [p2-waits-for-answer]
+      context/gates/P1_GATE.md:421 [phase-approval]
+[5] 7  context/PROJECT_STATUS.md ~ /^- 2026-12-(19|2[0-4])( [가-힣]+)?: /
+      context/PROJECT_STATUS.md:12 [gate-then-human]
+      context/PROJECT_STATUS.md:13 [human-gate]
+      context/PROJECT_STATUS.md:57 [p4-approval]
+      context/PROJECT_STATUS.md:70 [gate-then-human]
+      context/PROJECT_STATUS.md:108 [gate-then-human]
+      context/PROJECT_STATUS.md:109 [gate-then-human]
+      context/PROJECT_STATUS.md:121 [p2-waits-for-answer]
+[6] 1  context/HANDOFF.md ~ /^- \*\*2026-12-24 \(gate 보고서, 독립 리뷰 1차 뒤\)\*\*/
+      context/HANDOFF.md:54 [p2-waits-for-answer]
+[7] 1  context/HANDOFF.md ~ /^- \*\*P1 gate는 통과하지 않았다: 준비만 main에 있다\.\*\*/
+      context/HANDOFF.md:59 [gate-then-human]
+[8] 1  context/HANDOFF.md ~ /^- 고친 binary\(main `9bac5d1`\)로 실제 두 대 실행을 다시 했다/
+      context/HANDOFF.md:62 [gate-then-human]
+[9] 1  context/HANDOFF.md ~ /^- \*\*다음\.\*\* P1-001D의 5차 리뷰/
+      context/HANDOFF.md:73 [human-gate,not-before-approval]
+[10] 1  context/HANDOFF.md ~ /^- #21과 #23의 CI는 각각/
+      context/HANDOFF.md:164 [not-before-approval]
+[11] 1  context/HANDOFF.md ~ /^- 보고서의 결정 사항 세 가지\(gate 승인,/
+      context/HANDOFF.md:491 [human-gate]
+[12] 1  context/HANDOFF.md ~ /P1은 사람 승인 전 착수하지 않는다/
+      context/HANDOFF.md:509 [not-before-approval]
+[13] 3  docs/P0_PLAN.md
+      docs/P0_PLAN.md:4 [no-auto-entry]
+      docs/P0_PLAN.md:23 [human-gate]
+      docs/P0_PLAN.md:48 [not-before-approval]
+[14] 1  prompts/phases/P0.md ~ /다음 P1로 자동 진입 금지/
+      prompts/phases/P0.md:12 [no-auto-entry]
+[15] 1  prompts/phases/P7.md ~ /다음 release로 자동 진입 금지/
+      prompts/phases/P7.md:12 [no-auto-entry]
+[16] 1  docs/security/THREAT_MODEL.md ~ /T-19/
+      docs/security/THREAT_MODEL.md:53 [human-gate]
+[17] 1  docs/specifications/ROADMAP.md ~ /^Phase gates: /
+      docs/specifications/ROADMAP.md:2 [operator-review]
+[18] 1  docs/runbooks/P1_GATE_SMOKE.md ~ /이 절차로 Phase 전환을 승인하지 않는다/
+      docs/runbooks/P1_GATE_SMOKE.md:3 [smoke-does-not-approve]
+
+-- REMAINS (old phrasing, no note on the line, not in allow.json)
+(none)
+
+-- condition lists in one place
+ok   필수 PR이 실제로 merge되었다 -> docs/adr/ADR-038.md x1
+ok   backlog를 검토하고 분류했다 -> docs/adr/ADR-038.md x1
+ok   따로 승인이 필요한 선행 결정이 끝났다 -> docs/adr/ADR-038.md x1
+ok   provider 사이의 작업 인계의 검증 -> docs/adr/ADR-038.md x1
+ok   병렬 worktree의 검증 -> docs/adr/ADR-038.md x1
+ok   ADR-020에서 따로 결정이 필요한 사항의 해결 -> docs/adr/ADR-038.md x1
+ok   필수 PR의 실제 Merge 완료 -> context/audits/2026-12-24_OWNER_INSTRUCTION_31.md x1
+ok   Backlog 검토 및 분류 완료 -> context/audits/2026-12-24_OWNER_INSTRUCTION_31.md x1
+ok   병렬 Worktree 검증 -> context/audits/2026-12-24_OWNER_INSTRUCTION_31.md x1
+ok   Provider 간 작업 인계 검증 -> context/audits/2026-12-24_OWNER_INSTRUCTION_31.md x1
+
+PASS: REMAINS 0, lists not in one place 0

@@ -1,0 +1,21 @@
+[
+ {"path": "docs/adr/ADR-038.md", "reason": "기준 문서다. 옛 문장을 배경과 대조표에서 이력으로 인용한다"},
+ {"path": "context/audits/", "reason": "소유자 지시의 원문과 그때의 감사 기록이다. 고치지 않는다"},
+ {"path": "context/evidence/", "reason": "다른 task의 증거 기록이다(그때 본 것). 이 task의 증거 directory는 점검이 읽지 않는다"},
+ {"path": "context/gates/P0_GATE.md", "reason": "2026-12-19에 사람의 승인으로 지난 gate의 보고서다. P0→P1은 지시 31의 여섯 전환에 들지 않는다"},
+ {"path": "context/gates/P1_GATE.md", "file_must_contain": "2026-12-24 뒤의 주 (OPS-012. 이 보고서의 판정을 바꾸지 않는다)", "reason": "지시 31 전의 규칙 아래에서 쓴 gate 보고서다. 'P2 진입 가능 여부'의 머리에 날짜가 있는 주를 달았고 판정은 건드리지 않았다. 문장들은 gate를 다시 판정할 때 고친다"},
+ {"path": "context/PROJECT_STATUS.md", "line": "^- 2026-12-(19|2[0-4])( [가-힣]+)?: ", "file_must_contain": "Phase 전환의 사전 조건부 승인 (소유자 지시 31, ADR-038)", "reason": "날짜가 있는 기록이다(그날의 상태). 2026-12-24의 OPS-012 줄이 무엇이 바뀌었는지 적는다"},
+ {"path": "context/HANDOFF.md", "line": "^- \\*\\*2026-12-24 \\(gate 보고서, 독립 리뷰 1차 뒤\\)\\*\\*", "file_must_contain": "2026-12-24 (소유자 지시 31 뒤, OPS-012)", "reason": "'P1-GATE와 P1-003D 인계' 절의 2026-12-24 기록(그때의 결정: 답 전에는 P2를 시작하지 않는다). 절의 머리에 지시 31 뒤의 기록을 더했다"},
+ {"path": "context/HANDOFF.md", "line": "^- \\*\\*P1 gate는 통과하지 않았다: 준비만 main에 있다\\.\\*\\*", "file_must_contain": "2026-12-24 (소유자 지시 31 뒤, OPS-012)", "reason": "같은 절의 2026-12-22 기록. 절의 머리에 지시 31 뒤의 기록을 더했다"},
+ {"path": "context/HANDOFF.md", "line": "^- 고친 binary\\(main `9bac5d1`\\)로 실제 두 대 실행을 다시 했다", "file_must_contain": "2026-12-24 (소유자 지시 31 뒤, OPS-012)", "reason": "같은 절의 2026-12-22 기록. 절의 머리에 지시 31 뒤의 기록을 더했다"},
+ {"path": "context/HANDOFF.md", "line": "^- \\*\\*다음\\.\\*\\* P1-001D의 5차 리뷰", "file_must_contain": "## OPS-012 인계", "reason": "'병렬 개발과 전달 — 2026-12-22의 기록이다(그 뒤의 상태는 위 절들)' 절"},
+ {"path": "context/HANDOFF.md", "line": "^- #21과 #23의 CI는 각각", "file_must_contain": "## OPS-012 인계", "reason": "'Codex 인계 (P1 한시 전환. PR #21과 #23이 열려 있던 때의 기록이다)' 절"},
+ {"path": "context/HANDOFF.md", "line": "^- 보고서의 결정 사항 세 가지\\(gate 승인,", "file_must_contain": "## OPS-012 인계", "reason": "'P0 gate (승인됨)' 절: 2026-12-19에 사람의 승인으로 지난 gate의 기록"},
+ {"path": "context/HANDOFF.md", "line": "P1은 사람 승인 전 착수하지 않는다", "file_must_contain": "## OPS-012 인계", "reason": "'다음: P0 gate 보고' 절(2026-12-19의 기록, P0→P1)"},
+ {"path": "docs/P0_PLAN.md", "reason": "끝난 Phase의 계획이다. P0→P1은 여섯 전환에 들지 않고 2026-12-19에 사람의 승인으로 지났다. 23행의 '사람 gate'는 ADR-004의 승인이다"},
+ {"path": "prompts/phases/P0.md", "line": "다음 P1로 자동 진입 금지", "reason": "P0→P1은 여섯 전환에 들지 않는다(이미 지났다)"},
+ {"path": "prompts/phases/P7.md", "line": "다음 release로 자동 진입 금지", "reason": "ADR-038 결정 6의 9: P7 완료 뒤의 정식 release와 운영 배포는 사용자 승인이다"},
+ {"path": "docs/security/THREAT_MODEL.md", "line": "T-19", "reason": "자체 진화가 보안 설정을 바꾸는 위협의 통제다(결정 6의 2: 보안 정책 변경은 사용자 승인). Phase 전환이 아니다"},
+ {"path": "docs/specifications/ROADMAP.md", "line": "^Phase gates: ", "file_must_contain": "운영 기준 (소유자 지시 31, 2026-12-24)", "reason": "명세의 조항은 고치지 않고 바로 아래 줄에 운영 기준을 더했다(SDLC 명세의 '운영 기준' 줄과 같은 방식)"},
+ {"path": "docs/runbooks/P1_GATE_SMOKE.md", "line": "이 절차로 Phase 전환을 승인하지 않는다", "reason": "지금도 맞다: smoke 절차는 증거를 모으는 것이고 그것만으로 gate가 통과되지 않는다(ADR-038 결정 2의 마지막 문장). 수동 승인을 말하는 문장이 아니다"}
+]
