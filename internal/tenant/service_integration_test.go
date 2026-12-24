@@ -3,6 +3,7 @@
 package tenant_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"strings"
@@ -468,6 +469,87 @@ func expire(t *testing.T, s tenant.Scope, key string) {
 	})
 	if err != nil {
 		t.Fatalf("expire the record: %v", err)
+	}
+}
+
+func TestCreateProjectKeyTimeout(t *testing.T) {
+	scope := newUser(t, randHex(8))
+	m := post(newKey(), "project")
+	tx, err := appPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	first, replayed, err := tenant.NewService(tx, roles).CreateProject(ctx, scope, m, "project", "")
+	if err != nil || replayed {
+		t.Fatalf("first create: replayed=%v err=%v", replayed, err)
+	}
+
+	// Keep the caller's deadline well beyond the upper bound under test.
+	caller, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	start := time.Now()
+	done := blockedBy(t, tx, func(db tenant.Beginner) error {
+		_, _, err := tenant.NewService(db, roles).CreateProject(caller, scope, m, "project", "")
+		return err
+	})
+	err = <-done
+	if elapsed := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || elapsed > 8*time.Second || caller.Err() != nil {
+		t.Fatalf("blocked create after %v: %v, want lock deadline within 8s", elapsed, err)
+	}
+	// A separate transaction cannot see the first request's uncommitted rows.
+	checkRows := func(want int) {
+		t.Helper()
+		wantCount(t, "projects", count(t, scope, `SELECT count(*) FROM projects`), want)
+		wantCount(t, "records for the key", count(t, scope, `SELECT count(*) FROM idempotency_keys WHERE key = $1`, m.Key), want)
+	}
+	checkRows(0)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, replayed, err := tenant.NewService(appPool, roles).CreateProject(ctx, scope, m, "project", "")
+	if err != nil || !replayed || !sameProject(got, first) {
+		t.Fatalf("retry: %+v replayed=%v err=%v", got, replayed, err)
+	}
+	checkRows(1)
+}
+
+func TestIdempotentWaitsPastTenantLimit(t *testing.T) {
+	scope := newUser(t, randHex(8))
+	m := post(newKey(), "request")
+	tx, err := appPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	first, replayed, err := tenant.Idempotent(ctx, tx, scope, m, nil, func(pgx.Tx) (string, error) {
+		return "stored", nil
+	})
+	if err != nil || replayed {
+		t.Fatalf("first request: replayed=%v err=%v", replayed, err)
+	}
+	caller, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	done := blockedBy(t, tx, func(db tenant.Beginner) error {
+		got, replayed, err := tenant.Idempotent(caller, db, scope, m, nil, func(pgx.Tx) (string, error) {
+			return "", errors.New("duplicate executed the mutation")
+		})
+		if err == nil && (!replayed || got != first) {
+			return errors.New("duplicate did not replay the stored result")
+		}
+		return err
+	})
+	// Measure from the observed wait, not from starting the goroutine.
+	select {
+	case err := <-done:
+		t.Fatalf("duplicate returned before commit: %v", err)
+	case <-time.After(3100 * time.Millisecond):
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 

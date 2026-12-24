@@ -36,6 +36,8 @@ const (
 	// internal/enrollment uses 1003 for a member's enrollment codes.
 	lockIdempotency = 1001
 	lockMemberships = 1002
+
+	tenantLockWait = 3 * time.Second
 )
 
 var (
@@ -188,7 +190,7 @@ func (s *Service) CreateOrganization(ctx context.Context, scope Scope, m Mutatio
 		return Membership{}, false, err
 	}
 	// No role is needed: the organization is the caller's own.
-	return idempotent(ctx, s.db, scope, m, nil, func(tx pgx.Tx) (Membership, error) {
+	return idempotent(ctx, s.db, scope, m, tenantLockWait, nil, func(tx pgx.Tx) (Membership, error) {
 		org, err := CreateOrganization(ctx, tx, scope.UserID, name)
 		if err != nil {
 			return Membership{}, err
@@ -271,7 +273,7 @@ func (s *Service) CreateProject(ctx context.Context, scope Scope, m Mutation, na
 	authorize := func(tx pgx.Tx) error {
 		return requireRole(ctx, tx, scope, s.policy, authz.ProjectCreate)
 	}
-	result, replayed, err = idempotent(ctx, s.db, scope, m, authorize, func(tx pgx.Tx) (Project, error) {
+	result, replayed, err = idempotent(ctx, s.db, scope, m, tenantLockWait, authorize, func(tx pgx.Tx) (Project, error) {
 		rows, err := tx.Query(ctx,
 			`INSERT INTO projects (tenant_id, name, classification) VALUES ($1, $2, $3)
 			 RETURNING id, name, classification, version, created_at, updated_at`,
@@ -312,8 +314,12 @@ func cleanName(field, name string) (string, error) {
 
 // Limit just the wait for the lock. Once acquired, the transaction owns
 // it until commit or rollback and continues under the caller's context.
-func advisoryLock(ctx context.Context, tx pgx.Tx, query string, args ...any) error {
-	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+func advisoryLock(ctx context.Context, tx pgx.Tx, limit time.Duration, query string, args ...any) error {
+	if limit == 0 {
+		_, err := tx.Exec(ctx, query, args...)
+		return err
+	}
+	wait, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	_, err := tx.Exec(wait, query, args...)
 	if err != nil && wait.Err() != nil {
@@ -323,9 +329,10 @@ func advisoryLock(ctx context.Context, tx pgx.Tx, query string, args ...any) err
 }
 
 // Idempotent is the idempotency store for other tenant-scoped services
-// (internal/enrollment). See idempotent.
+// (configrepo and enrollment). It waits for the key lock under the caller's
+// context alone, then replays a matching committed result. See idempotent.
 func Idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, authorize func(tx pgx.Tx) error, fn func(tx pgx.Tx) (T, error)) (result T, replayed bool, err error) {
-	return idempotent(ctx, db, s, m, authorize, fn)
+	return idempotent(ctx, db, s, m, 0, authorize, fn)
 }
 
 // idempotent runs fn at most once for the mutation m in scope s. The first
@@ -338,9 +345,10 @@ func Idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, au
 // refuses gets neither a new result nor a stored one.
 //
 // Requests with the same key are serialised by a transaction-scoped advisory
-// lock: the second one waits for the first to finish and then replays it,
-// instead of running fn a second time.
-func idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, authorize func(tx pgx.Tx) error, fn func(tx pgx.Tx) (T, error)) (result T, replayed bool, err error) {
+// lock. CreateOrganization and CreateProject wait up to 3 seconds for it,
+// or less if ctx ends sooner. Idempotent passes zero to wait under ctx alone.
+// After acquisition the transaction continues under ctx, including replay.
+func idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, lockWait time.Duration, authorize func(tx pgx.Tx) error, fn func(tx pgx.Tx) (T, error)) (result T, replayed bool, err error) {
 	if err := m.validate(); err != nil {
 		return result, false, err
 	}
@@ -354,7 +362,7 @@ func idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, au
 			}
 		}
 		lock := strings.Join([]string{FormatID(s.TenantID), FormatID(s.UserID), m.Method, m.Path, m.Key}, "\n")
-		if err := advisoryLock(ctx, tx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIdempotency, lock); err != nil {
+		if err := advisoryLock(ctx, tx, lockWait, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIdempotency, lock); err != nil {
 			return fmt.Errorf("tenant: lock idempotency key: %w", err)
 		}
 

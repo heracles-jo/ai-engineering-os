@@ -107,7 +107,12 @@ tenant_unit = [
 
 new_unit = [
     change(identity, "UnknownLoginChecksDummy", "if known {", "if !known { return Session{}, ErrInvalidCredentials }; if known {", note="new"),
-    change(service, "AdvisoryLockDeadline", "context.WithTimeout(ctx, 3*time.Second)", "context.WithCancel(ctx)", note="new"),
+    change(service, "AdvisoryLockDeadline", "context.WithTimeout(ctx, limit)", "context.WithCancel(ctx)", note="new"),
+    # N10-N12 follow the original N3-N9 integration cases.
+    change(service, "KeyLockContext", "m, 0, authorize, fn)", "m, tenantLockWait, authorize, fn)", note="new"),
+    change(service, "KeyLockContext", "m, tenantLockWait, authorize,", "m, 0, authorize,", note="new"),
+    change(service, "KeyLockContext", "err = pgx.BeginFunc(ctx, db,",
+           "if lockWait > 0 { var cancel context.CancelFunc; ctx, cancel = context.WithTimeout(ctx, lockWait); defer cancel(); lockWait = 0 }; err = pgx.BeginFunc(ctx, db,", note="new"),
 ]
 
 

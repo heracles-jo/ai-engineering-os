@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -392,22 +393,26 @@ func TestSignInAttemptsAreCountedOneAtATime(t *testing.T) {
 		}
 		// Wait for both connections to block. With FOR UPDATE removed they
 		// both get as far as UPDATE with the same stale failure count.
+		observe, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
 		for {
-			select {
-			case <-results:
-				return errors.New("sign-in finished before the row was released")
-			default:
-			}
 			var waiting int
-			if err := tx.QueryRow(ctx, `SELECT count(DISTINCT pid) FROM pg_locks
+			if err := tx.QueryRow(observe, `SELECT count(DISTINCT pid) FROM pg_locks
 				WHERE NOT granted AND pid IN (
 					SELECT pid FROM pg_locks WHERE relation = 'local_credentials'::regclass
 					AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
 				)`).Scan(&waiting); err != nil {
-				return err
+				return fmt.Errorf("observe sign-ins waiting for local_credentials in pg_locks: %w", err)
 			}
 			if waiting == attempts {
 				return nil
+			}
+			select {
+			case <-results:
+				return errors.New("sign-in finished before the row was released")
+			case <-observe.Done():
+				return fmt.Errorf("after 5s, %d of %d sign-ins blocked on local_credentials", waiting, attempts)
+			case <-time.After(10 * time.Millisecond):
 			}
 		}
 	})

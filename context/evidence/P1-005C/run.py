@@ -18,7 +18,7 @@ TASKS = {
     "P0-004": ("C", 15, 0),
     "P1-005A": ("A", 6, 14),
     "P1-005B": ("B", 13, 31),
-    "P1-005C": ("N", 2, 7),
+    "P1-005C": ("N", 5, 7),
 }
 
 
@@ -87,6 +87,7 @@ def test(pkg, names, integration, extra=()):
     # skipped or missing test is not a detection.
     events = [json.loads(line) for line in result.stdout.splitlines()]
     invalid = ("panic:", "fatal error:", "migrate:", "connect admin:", "provision database:",
+               "add local user ", "read the verifier to copy:", "add local credential for ", "parse AEOS_TEST_DATABASE_URL",
                "open owner:", "app pool:", "owner pool:", "ping as application role:")
     for e in events:
         if e["Action"] in ("skip", "build-fail") or any(msg in e.get("Output", "") for msg in invalid):
@@ -111,13 +112,15 @@ def main(tmp):
         unit_cases, db_cases = m.cases[task]
         if (len(unit_cases), len(db_cases)) != (units, db):
             sys.exit(task + ": incomplete list")
-        for i, case in enumerate(unit_cases + db_cases, 1):
-            label = prefix + str(i)
+        # Preserve N3-N9 when appending unit cases after the original two.
+        numbers = [1, 2, 10, 11, 12, *range(3, 10)] if prefix == "N" else range(1, units + db + 1)
+        for i, case in enumerate(unit_cases + db_cases):
+            label = prefix + str(numbers[i])
             try:
                 data = mutate(case)
             except (KeyError, OSError, ValueError, TypeError):
                 sys.exit(label + ": no longer applies")
-            groups.setdefault((task, i > units), []).append((label, case, data))
+            groups.setdefault((task, i >= units), []).append((label, case, data))
 
     counts = {}
     for integration in (False, True):
@@ -129,12 +132,20 @@ def main(tmp):
         batch = {t: entries for (t, db), entries in groups.items() if db == integration}
         if not args.compile_db:
             baseline = {}
+            controls = {}
             for entries in batch.values():
                 for _, case, _ in entries:
-                    baseline.setdefault(package(case), set()).add(case.test)
+                    pkg = package(case)
+                    baseline.setdefault(pkg, set()).add(case.test)
+                    if pkg == "api":
+                        controls.setdefault(case.test, case)
             for pkg, names in baseline.items():
                 if test(pkg, sorted(names), integration) != "pass":
                     sys.exit(pkg + ": baseline failed")
+            for name, case in controls.items():
+                flag = overlay(tmp, case, (ROOT / case.source).read_text(encoding="utf-8"))
+                if test("api", [name], integration, [flag]) != "pass":
+                    sys.exit("api " + name + ": unmutated overlay control failed")
         for task, entries in batch.items():
             for label, case, data in entries:
                 flag = overlay(tmp, case, data)

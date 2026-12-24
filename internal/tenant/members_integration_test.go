@@ -3,8 +3,10 @@
 package tenant_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -134,34 +136,50 @@ func competingChanges(t *testing.T, first, second func(tenant.Beginner) error) e
 	if err := first(tx); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := appPool.Acquire(ctx)
-	if err != nil {
+	done := blockedBy(t, tx, second)
+	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Release()
+	return <-done
+}
+
+// blockedBy starts the second request on a known backend and returns only
+// once it is waiting on the holder's advisory lock. The caller keeps a
+// deferred rollback on the holder so a failed observation also releases it.
+func blockedBy(t *testing.T, holder pgx.Tx, second func(tenant.Beginner) error) <-chan error {
+	t.Helper()
+	observe, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	conn, err := appPool.Acquire(observe)
+	if err != nil {
+		t.Fatalf("acquire second connection: %v", err)
+	}
 	pid := conn.Conn().PgConn().PID()
 	done := make(chan error, 1)
-	go func() { done <- second(conn) }()
+	go func() {
+		defer conn.Release()
+		done <- second(conn)
+	}()
 	for {
-		select {
-		case <-done:
-			t.Fatal("second change finished while the first was uncommitted")
-		default:
-		}
 		var waiting, advisory bool
-		err := tx.QueryRow(ctx, `SELECT count(*) > 0, count(*) FILTER (WHERE locktype = 'advisory') > 0
-			FROM pg_locks WHERE pid = $1 AND NOT granted
-			  AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`, int32(pid)).Scan(&waiting, &advisory)
-		if err != nil || waiting {
-			commitErr := tx.Commit(ctx)
-			result := <-done
-			if err != nil || commitErr != nil {
-				t.Fatalf("observation: %v, commit: %v", err, commitErr)
-			}
+		err := holder.QueryRow(observe, `SELECT count(*) > 0, count(*) FILTER (WHERE locktype = 'advisory') > 0
+            FROM pg_locks WHERE pid = $1 AND NOT granted
+              AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`, int32(pid)).Scan(&waiting, &advisory)
+		if err != nil {
+			t.Fatalf("observe advisory wait of backend %d in pg_locks: %v", pid, err)
+		}
+		if waiting {
 			if !advisory {
 				t.Fatal("the second transaction did not wait on the advisory lock")
 			}
-			return result
+			return done
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("second change finished while the first was uncommitted: %v", err)
+		case <-observe.Done():
+			t.Fatalf("backend %d did not wait on the first transaction's advisory lock within 5s", pid)
+		case <-time.After(10 * time.Millisecond):
 		}
 	}
 }

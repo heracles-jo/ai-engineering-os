@@ -42,7 +42,7 @@ func changeMembership(ctx context.Context, db Beginner, s Scope, policy authz.Po
 		// roles read below are still true when the change is made. It is
 		// the lock the database trigger takes; the trigger remains the
 		// guard for every path that does not come through here.
-		if err := advisoryLock(ctx, tx,
+		if err := advisoryLock(ctx, tx, tenantLockWait,
 			`SELECT pg_advisory_xact_lock($1, hashtext($2::uuid::text))`, lockMemberships, s.TenantID); err != nil {
 			return err
 		}

@@ -1,39 +1,42 @@
 # P1-005C 증거 — 로그인·tenant 회귀 시험과 변형 검사
 
-2026-12-24 · 기준 `b0eca3d` · macOS arm64, Go 1.27.5 · POL-001 / AT-001, POL-019 / AT-019. 자체 검증이다. **PostgreSQL 실행과 독립 리뷰가 남아 있다.** BL-026과 BL-031의 완료 판정은 보류한다.
+2026-12-24 · 기준 `b0eca3d` · macOS arm64, Go 1.27.5 · POL-001 / AT-001, POL-019 / AT-019. 2026-12-25 수정. 조정 agent가 첫 구현의 PostgreSQL 검증을 마쳤고, `c1316cd`의 독립 리뷰 1차는 A·B 모두 FAIL이다. 아래 수정본은 구현자의 자체 검증까지다. 수정본의 DB 실행·재리뷰와 BL-026·BL-031의 완료 판정은 남아 있다.
 
 ## product code changed
 
-**있음. tenant의 명시적인 advisory lock 대기 두 곳이다.** `internal/identity`, `internal/authz`의 제품 코드 변경은 없다. 역할 판단, 인증·세션 처리, 오류 본문·상태 코드, 계약, migration도 바꾸지 않았다. 구성원 변경 경로에 닿으므로 조정자는 소유자에게 이 diff를 명시하고 merge 승인 여부를 확인한다(ADR-036 적용 세부 3).
+**있음.** `origin/main`(`b0eca3d`)과 비교해 client가 달라진 응답을 받을 수 있는 연산은 **`createTenant`와 `createProject`**다. 같은 key를 앞 요청이 계속 잡고 있어 두 번째 요청이 3초 안에 lock을 얻지 못하면 기존 오류 처리로 HTTP 503 `unavailable`(`retryable: true`)을 받는다(`internal/controlplane/auth.go:350–353`, 코드 확인). 앞 요청이 성공해 commit한 뒤 같은 요청을 보관 기간 안에 다시 보내면 권한 확인을 거쳐 그 결과를 replay한다. 역할 판단, 인증·세션 처리, 오류 응답을 만드는 코드, 계약, migration은 그대로다.
 
-| 파일·줄 | 변경 전 | 변경 후와 이유 |
+| 파일·줄 | 연산 | 수정 뒤 대기와 근거 |
 |---|---|---|
-| [internal/tenant/service.go 313–323, 357–359](../../../internal/tenant/service.go#L313) | 같은 key의 앞 transaction이 끝날 때까지 호출자에게 기한이 없으면 연결을 계속 점유 | BL-031 한계 14. lock을 얻는 SQL에만 3초 상한을 두고 더 짧은 호출자 기한을 지킨다. 대기가 만료되면 `errors.Is(err, context.DeadlineExceeded)`로 구분되고 transaction을 되돌린다. HTTP는 기존 공통 오류 처리의 503 `unavailable`을 따른다(`internal/controlplane/auth.go` 350–353, 코드 확인). |
-| [internal/tenant/members.go 45–48](../../../internal/tenant/members.go#L45) | 구성원 변경 때도 같은 무기한 대기 가능 | 역할을 읽기 전 같은 helper로 기다린다. lock 번호·순서와 소유 기간은 그대로다. 이 경로의 구성원 관리 REST API는 없다. |
+| [internal/tenant/service.go](../../../internal/tenant/service.go#L193) 40, 193, 276, 315–328, 365 | `CreateOrganization`(`createTenant`), `CreateProject`(`createProject`) | BL-031 한계 14. key lock을 얻는 SQL에만 3초 상한을 둔다. 호출자 기한이 더 짧으면 그것을 따른다. 만료되면 `errors.Is(err, context.DeadlineExceeded)`이고 transaction을 되돌린다. |
+| [internal/tenant/members.go](../../../internal/tenant/members.go#L45) 45–48 | `ChangeRole`, `RemoveMember`의 `changeMembership` | 역할을 읽기 전 구성원 lock 대기도 같은 3초다. 저장소의 Go 코드를 검색했다. **두 함수 모두 test에서만 호출하며 지금 제품 호출자는 없다.** |
+| [internal/tenant/service.go](../../../internal/tenant/service.go#L331) 331–335, 318–320, 365 | 공개 `tenant.Idempotent`를 쓰는 `publishConfig`, `rollbackConfig`, Worker RPC `PublishConfig`·`RollbackConfig`, `revokeWorker` | `origin/main`과 같다. 호출자 context로 기다리고 앞 요청이 성공하면 같은 요청은 replay한다. `TestKeyLockContext/Idempotent`와 `TestIdempotentWaitsPastTenantLimit`가 store 경계에서 확인하는 동작이다. 후자는 이번에 컴파일만 했다. |
 
-3초는 ADR-012에 값이 없어 ADR-010의 자원 대기 상한을 참고한 구현 선택이다. 즉시 거절하면 정상적인 동시 재전송도 replay를 받지 못한다. 획득 뒤에는 원래 context를 사용한다. 전체 요청, 다른 row lock, 직접 SQL이나 trigger 내부의 대기까지 제한하지 않는다. 만료되면 연결이 교체될 수 있고 같은 key로 재시도할 수 있다. 되돌리려면 두 호출을 이전 `tx.Exec`로 복구하고 helper를 뺀다. 데이터 변환은 없다.
+3초는 ADR-012에 값이 없어 ADR-010의 자원 대기 상한을 참고한 구현 선택이다. 즉시 거절하면 정상적인 동시 재전송도 replay를 받지 못한다. 게시 경로는 key를 잡은 채 scope lock을 기다리고 Git 명령을 실행한다(`internal/configrepo/service.go:376,382,417`, `git.go:17`의 명령당 기한 30초). 정상적인 작업도 3초를 넘길 수 있어 공유 store에 일괄 적용하던 상한을 호출별로 나눴다. ADR-014 121행·ADR-016 47행·ADR-017 26행의 replay 동작은 유지한다.
+
+lock 번호·순서·보유 기간은 그대로다. 획득 뒤에는 원래 context를 사용한다. 전체 요청, 다른 row lock, 직접 SQL이나 trigger 내부의 대기까지 제한하지 않는다. 되돌릴 때는 두 명시적 lock의 실행을 기존 `tx.Exec`로 복구하고 helper와 대기 인자를 뺀다. 데이터 변환은 없다.
 
 ## BL-031 — members별 처리
 
-아래 A는 `p1005a-open-identity`, B는 `p1005b-open-tenant`이다. 파일명 앞 경로는 각각 `internal/identity/`, `internal/tenant/`다. **검출**은 변형 시 지정한 test가 실제로 실패했다는 뜻이다. **컴파일**은 integration test binary만 만들었다는 뜻으로, SQL 실행·경합 재현·검출 여부는 미확인이다.
+아래 A는 `p1005a-open-identity`, B는 `p1005b-open-tenant`이다. 파일명 앞 경로는 각각 `internal/identity/`, `internal/tenant/`다. **검출**은 변형 시 지정한 test가 실제로 실패했다는 뜻이다. 표의 **조정자 실행**은 맨 아래 「조정 agent의 실행 결과 (2026-12-24)」의 첫 구현(`d4bac93`) DB 검출·반복 결과를 가리킨다. 수정본의 실행 범위는 「독립 리뷰 1차 뒤의 수정」에 적었다.
 
 | member | 파일과 test, 확인한 동작 또는 남긴 이유 | 변형과 결과 |
 |---|---|---|
-| A (묶음) | `identity_integration_test.go`의 `TestSignInAttemptsAreCountedOneAtATime`은 두 hash 자리를 쓰는 시도가 모두 잠금 대기에 들어간 것을 `pg_locks`에서 본 뒤 행을 놓는다. 종전 500 ms 대기를 없앴다. | A8 시도 수를 읽는 `FOR UPDATE` 제거, 컴파일 |
-| A / 지적 4 | 같은 파일 `TestResetWinsOverInFlightLogin`. 시도 수 1이 commit된 뒤 로그인 성공 transaction을 열기 직전 별도 service에서 실제 reset을 마친다. 진행 중이던 로그인은 `ErrInvalidCredentials`, 반환 token 없음, 유효한 세션은 reset으로 연 하나뿐이다. | N3 검증한 verifier 일치 조건과 해당 인자 제거, 컴파일 |
+| A (묶음) | `identity_integration_test.go`의 `TestSignInAttemptsAreCountedOneAtATime`은 두 hash 자리를 쓰는 시도가 모두 잠금 대기에 들어간 것을 `pg_locks`에서 본 뒤 행을 놓는다. 종전 500 ms 대기를 없앴다. | A8 시도 수를 읽는 `FOR UPDATE` 제거, 조정자 실행 |
+| A / 지적 4 | 같은 파일 `TestResetWinsOverInFlightLogin`. 시도 수 1이 commit된 뒤 로그인 성공 transaction을 열기 직전 별도 service에서 실제 reset을 마친다. 진행 중이던 로그인은 `ErrInvalidCredentials`, 반환 token 없음, 유효한 세션은 reset으로 연 하나뿐이다. | N3 검증한 verifier 일치 조건과 해당 인자 제거, 조정자 실행 |
 | A / 지적 8 | `identity_test.go`의 `TestUnknownLoginChecksDummy`는 이름을 찾지 못해도 dummy 검증을 거치는지 확인한다. 이름이 있을 때 추가되는 DB 작업의 시간차는 측정하지 않았다. 실측 환경과 통계 기준이 없고 실행 시간에 의존하는 단언은 두지 않는다(ADR-010 한계 5). | N1 없는 이름을 즉시 거부, 검출 |
-| A / 지적 2 | 기존 `identity_integration_test.go`의 `TestApplicationRoleIsConfined`가 문맥 누락·다른 사용자와 쓰기 제약을 확인한다. 임의 SQL까지 격리하려면 role·함수 경계와 migration 승인이 필요하다(ADR-006, ADR-010 한계 1). | A14–20 폐기·수명·열 권한·조회·설정 code·강제 RLS 제약 제거, 컴파일 |
+| A / 지적 2 | 기존 `identity_integration_test.go`의 `TestApplicationRoleIsConfined`가 문맥 누락·다른 사용자와 쓰기 제약을 확인한다. 임의 SQL까지 격리하려면 role·함수 경계와 migration 승인이 필요하다(ADR-006, ADR-010 한계 1). | A14–20 폐기·수명·열 권한·조회·설정 code·강제 RLS 제약 제거, 조정자 실행 |
 | A / 브라우저의 cross-origin | 기존 `internal/controlplane/auth_test.go`의 `TestCrossOriginRequestsAreRejected`, `TestLoginSetsTheSessionCookie`로 서버 처리를 확인했다. 실제 브라우저와 다른 origin은 허용 경로·네트워크 밖이다. 아래 인계 참조. | A1–3 검사 또는 cookie 속성 제거, 검출 |
 | A / 부하·반복 측정 | `identity_test.go`의 `TestAcquireWaitIsBounded`를 `testing/synctest` 가상 시간으로 바꿨다. 포화·취소·재사용을 확인한다. 실제 RSS·지연 분포는 별도 서버·DB와 부하 조건이 필요하며 race 반복 실행으로 대체할 수 없다. | A6 timer 신호 제거, 검출 |
-| B (묶음) | 기존 `internal/authz/authz_test.go`의 `TestRolePolicy`, `TestCheck`와 `service_integration_test.go`의 `TestServiceChecksTheRole`로 역할 표와 replay 전 재확인을 유지한다. | B4–6 역할 확대·nil 허용 검출, B14–16 transaction 안의 권한 확인 약화 컴파일 |
-| B / 한계 14 (의심) | `lock_test.go`의 `TestAdvisoryLockDeadline`. 두 실제 진입점에 잠금을 주지 않는 transaction 대역을 넣어 가상 3초와 호출자 1초, 오류와 rollback을 확인한다. | N2 내부 deadline 제거, 검출. 수정 전 두 경로 모두 실패 |
-| B / 한계 13 | `service_integration_test.go`의 `TestProjectMutationLocks`. 상위 transaction 안에서 project를 만든 뒤 별도 연결에서 SHARE는 성공, NO KEY UPDATE NOWAIT는 55P03, 같은 key의 try-lock은 실패해야 한다. commit 뒤 갱신 잠금은 성공한다. | N4 `FOR SHARE` 제거, B19 같은 key의 advisory lock 제거, 모두 컴파일 |
-| B / 한계 6 (low) | 같은 파일 `TestReplayStoredProject`. 현재 struct로 다시 인코딩하지 않고 기존 JSON 표현을 직접 심어 ID·이름·분류·버전·시각과 새 쓰기 없음을 확인한다. ADR-012대로 최초 응답을 유지한다. 미래 저장 형식 변경의 자동 변환은 없다. | N7 replay decode 생략, 컴파일 |
-| B / 한계 10 (low) | 같은 파일 `TestTenantListBound`. 501개 중 personal 우선, 500개 반환을 확인한다. 페이지 추가는 승인된 목록 계약 범위 밖이다. | N6 상한 501, 컴파일 |
+| B (묶음) | 기존 `internal/authz/authz_test.go`의 `TestRolePolicy`, `TestCheck`와 `service_integration_test.go`의 `TestServiceChecksTheRole`로 역할 표와 replay 전 재확인을 유지한다. | B4–6 역할 확대·nil 허용 검출, B14–16 transaction 안의 권한 확인 약화 조정자 실행 |
+| B / 한계 14 (의심) | `lock_test.go`의 `TestAdvisoryLockDeadline`. 두 실제 진입점에 잠금을 주지 않는 transaction 대역을 넣어 가상 3초와 호출자 1초, 오류와 rollback을 확인한다. | N2 내부 deadline 제거, 검출. 수정 전 두 경로 모두 실패. N10–12는 아래 수정 기록 참조 |
+| B / 한계 13 | `service_integration_test.go`의 `TestProjectMutationLocks`. 상위 transaction 안에서 project를 만든 뒤 별도 연결에서 SHARE는 성공, NO KEY UPDATE NOWAIT는 55P03, 같은 key의 try-lock은 실패해야 한다. commit 뒤 갱신 잠금은 성공한다. | N4 `FOR SHARE` 제거, B19 같은 key의 advisory lock 제거, 조정자 실행 |
+| B / 한계 6 (low) | 같은 파일 `TestReplayStoredProject`. 현재 struct로 다시 인코딩하지 않고 기존 JSON 표현을 직접 심어 ID·이름·분류·버전·시각과 새 쓰기 없음을 확인한다. ADR-012대로 최초 응답을 유지한다. 미래 저장 형식 변경의 자동 변환은 없다. | N7 replay decode 생략, 조정자 실행 |
+| B / 한계 10 (low) | 같은 파일 `TestTenantListBound`. 501개 중 personal 우선, 500개 반환을 확인한다. 페이지 추가는 승인된 목록 계약 범위 밖이다. | N6 상한 501, 조정자 실행 |
 | B / 한계 12 | 기존 `internal/controlplane/tenants_test.go`의 `TestTenantErrorsMapToTheContract`, `TestSwitchTenant`가 403·404 구분을 확인한다. 서로 다른 연산의 실제 지연 분포는 측정 환경과 평가 기준이 없어 남겼다. | B11–12 상태 코드 교환, 검출 |
-| B / 한계 5 (medium의 나머지) | `service_integration_test.go`의 `TestExpiredSweepBound`. 만료 101건이 변경 두 번 뒤 1건, 0건으로 줄어야 한다. 기존 `TestMutationsAreIdempotent`는 다른 actor와 유효 기록 보존도 확인한다. 돌아오지 않는 actor의 주기 청소는 ADR-012 한계 5에 따라 P1-006 배포 설계에 남는다. | N5 한 번에 101건, B17 청소 0건, 컴파일 |
-| B / 확률에 기대는 test 둘 | `members_integration_test.go`의 `TestOwnersCannotRemoveEachOtherAtOnce`, `TestTriggerSerialisesOwnerRemoval`. 첫 변경을 미확정으로 두고 두 번째 연결이 첫 연결의 advisory lock을 기다리는지 PID로 확인한 뒤 commit한다. 제거·강등의 패자, SQL trigger의 마지막 owner 제약과 남은 owner 수를 확인한다. | N8 Go 잠금 제거, B30 trigger 잠금 제거, 컴파일 |
-| `p1-002-open-lows-configrepo / Linux container: internal/tenant 통합 test의 -test.count=2 실패` | `tenant_integration_test.go`의 `newUser`가 매번 새 subject를 만든다. `TestEnsurePersonalTenantIsIdempotent`만 한 번 만든 subject로 두 번 호출한다. 전체 package를 같은 process에서 두 번 실행하는 검사를 DB baseline에 포함했다. | N9 기존 personal tenant 조회 무효화, 컴파일. fixture 회귀는 별도로 `-count=2`에서 확인해야 한다. |
+| B / 한계 5 (medium의 나머지) | `service_integration_test.go`의 `TestExpiredSweepBound`. 만료 101건이 변경 두 번 뒤 1건, 0건으로 줄어야 한다. 기존 `TestMutationsAreIdempotent`는 다른 actor와 유효 기록 보존도 확인한다. 돌아오지 않는 actor의 주기 청소는 ADR-012 한계 5에 따라 P1-006 배포 설계에 남는다. | N5 한 번에 101건, B17 청소 0건, 조정자 실행 |
+| B / 확률에 기대는 test 둘 | `members_integration_test.go`의 `TestOwnersCannotRemoveEachOtherAtOnce`, `TestTriggerSerialisesOwnerRemoval`. 첫 변경을 미확정으로 두고 두 번째 연결이 첫 연결의 advisory lock을 기다리는지 PID로 확인한 뒤 commit한다. 제거·강등의 패자, SQL trigger의 마지막 owner 제약과 남은 owner 수를 확인한다. | N8 Go 잠금 제거, B30 trigger 잠금 제거, 조정자 실행 |
+| `p1-002-open-lows-configrepo / Linux container: internal/tenant 통합 test의 -test.count=2 실패` | `tenant_integration_test.go`의 `newUser`가 매번 새 subject를 만든다. `TestEnsurePersonalTenantIsIdempotent`만 한 번 만든 subject로 두 번 호출한다. 전체 package를 같은 process에서 두 번 실행하는 검사를 DB baseline에 포함했다. | N9 기존 personal tenant 조회 무효화, 조정자 실행. 같은 절의 tenant `-count=2` 참조. |
 
 ## BL-026 — 한 명령으로 재실행
 
@@ -43,22 +46,22 @@
 python3 context/evidence/P1-005C/run.py
 ```
 
-- [목록](mutations.py)은 [P0-003](../P0-003/mutation_check.txt) M1–7, [P0-004](../P0-004/mutation_check.txt) C1–15, [P1-005A](../P1-005A/mutation_check.txt) A1–20, [P1-005B](../P1-005B/mutation_check.txt) B1–44의 원래 출력 순서다. 옛 script가 없어 출력에 적힌 동작을 복원했다. N1–9는 이번에 추가했다. 각 항목에 대상 파일·변형 전후·실패해야 하는 test가 있다.
+- [목록](mutations.py)은 [P0-003](../P0-003/mutation_check.txt) M1–7, [P0-004](../P0-004/mutation_check.txt) C1–15, [P1-005A](../P1-005A/mutation_check.txt) A1–20, [P1-005B](../P1-005B/mutation_check.txt) B1–44의 원래 출력 순서다. 옛 script가 없어 출력에 적힌 동작을 복원했다. N1–9는 첫 구현에서, N10–12는 1차 리뷰 뒤에 추가했다. 각 항목에 대상 파일·변형 전후·실패해야 하는 test가 있다.
 - `kept`는 같은 동작, `adapted`는 A4(공용 decoder가 tenants.go로 이동), A6(실제 timeout 대신 가상 시간 단언), B19(겹칠 때까지 반복하는 대신 같은 key의 잠금 직접 확인)다. 폐기한 항목은 없다.
-- [run.py](run.py)는 DB 유무와 상관없이 전체 목록의 원문 일치와 개수를 먼저 확인한다. 원본 test 통과 뒤 한 번에 한 변형만 `go test -overlay`로 실행한다. SQL은 embed 입력을 바꾼다. 계약은 실행 중 파일을 읽으므로 임시 사본과 작업 경로를 옮기는 test 전용 overlay를 쓴다. checkout에 덮어쓰지 않는다. 원문 누락·중복, baseline 실패, 생존, 빌드 실패, panic, skip, 지정 test 실패가 없는 경우 exit 0으로 끝나지 않는다. 하위 명령의 원문은 출력하지 않는다.
+- [run.py](run.py)는 DB 유무와 상관없이 전체 목록의 원문 일치와 개수를 먼저 확인한다. 원본 test 통과 뒤 한 번에 한 변형만 `go test -overlay`로 실행한다. SQL은 embed 입력을 바꾼다. 계약은 실행 중 파일을 읽으므로 임시 사본과 작업 경로를 옮기는 test 전용 overlay를 쓴다. 계약 test 8개는 같은 overlay에 원문을 놓고 각각 한 번 먼저 통과해야 한다. checkout에 덮어쓰지 않는다. 원문 누락·중복, baseline 실패, 생존, 빌드 실패, panic, skip, 지정 test 실패가 없는 경우 exit 0으로 끝나지 않는다. 하위 명령의 원문은 출력하지 않는다.
 - `scripts/test-integration.sh`와 같이 **폐기할 PostgreSQL 18 클러스터**의 `AEOS_TEST_DATABASE_URL`을 실행 환경에만 주면 같은 명령이 DB 그룹도 순차 실행한다. 실제 URL은 적지 않는다. 기존 통합 fixture가 만드는 DB와 role은 그 클러스터와 함께 폐기한다. URL이 없으면 DB 그룹은 건너뛴다. `--compile-db`는 DB 연결 없이 그 그룹만 `go test -tags=integration -c`로 빌드한다. Makefile·CI에 연결하지 않았다.
 
-| task | 로컬 검출 (1차·2차 동일) | DB 그룹 컴파일만 | DB 포함 시 검출 목표 |
+| task | 수정본 로컬 검출 (두 번 동일) | 수정본 DB 그룹 컴파일만 | DB 포함 시 검출 목표 |
 |---|---:|---:|---:|
 | P0-003 | 0건 대상 | M1–7 7건 | 7 |
 | P0-004 | C1–15 15/15 | 없음 | 15 |
 | P1-005A | A1–6 6/6 | A7–20 14건 | 20 |
 | P1-005B | B1–13 13/13 | B14–44 31건 | 44 |
 | 기존 합계 | 34/34 | 52건 | 86 |
-| P1-005C | N1–2 2/2 | N3–9 7건 | 9 |
-| 전체 | 36/36 | 59건 | 95 |
+| P1-005C | N1–2, N10–12 5/5 | N3–9 7건 | 12 |
+| 전체 | 39/39 | 59건 | 98 |
 
-## 실행한 명령과 결과
+## 첫 구현에서 실행한 명령과 결과 (2026-12-24)
 
 기본 Go build cache에 쓰기가 거절되어 임시 `GOCACHE`를 썼다. `GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`. 아래 `$pkgs`는 `./internal/identity/... ./internal/tenant/... ./internal/authz/... ./api/...` 네 인자다.
 
@@ -74,12 +77,66 @@ python3 context/evidence/P1-005C/run.py
 | `python3 -B`로 메모리에서 단일 항목을 바꾼 음성 대조 | 없는 원문은 `no longer applies`, 동작이 그대로인 설명 변경은 `survived`로 각각 실패. 최초 N2는 대역이 취소 가능 여부만 봐서 유효하지 않은 실행이었다. 기한 유무를 확인하도록 고친 뒤 단언 실패로 검출했다. |
 | `git diff --check` | exit 0 |
 
-## 조정자에게 남기는 검증
+## 첫 구현 때 조정자에게 넘긴 검증 (2026-12-24)
 
 1. 이 환경은 URL이 없고 `docker info`가 exit 1이었다. 폐기용 DB에서 `go test -tags integration -count=2 -p 1 ./internal/tenant/...`, `go test -tags integration -count=1 -p 1 ./internal/identity/...`와 위 변형 명령을 실행한다. 특히 N3·N4·N8·B30과 두 번째 tenant 반복을 확인한다. 컴파일만 한 59건을 검출로 집계하지 않는다.
 2. 브라우저 검증은 `web/e2e/console.spec.ts`에서 서로 다른 두 origin을 띄우고 실제 브라우저가 보낸 설정·로그인·로그아웃 POST를 관찰한다. 다른 origin의 form POST는 403과 세션 불변, 같은 origin의 정상 요청은 성공, cookie의 HttpOnly·SameSite와 HTTPS에서 Secure를 확인한다. `internal/controlplane/auth_integration_test.go`의 `TestSignInOverHTTP`는 브라우저 동작을 대신하지 않는다.
 3. 지연과 부하는 계측 가능한 격리 환경에서 로그인 실패 유형별, 권한 거부와 다른 tenant 조회별 분포와 동시 요청 수별 RSS·응답 지연을 별도로 기록한다. 이번 작업에서 이 수치나 시간차의 유무를 판정하지 않았다.
 4. ADR-036 결정 6·적용 세부 3과 ADR-029 결정 5에 따라 조정자가 검증·승인·전달 상태를 별도로 기록한다. 이 작업에서는 commit·PR·CI·독립 리뷰·merge를 수행하지 않았다.
+
+## 독립 리뷰 1차 뒤의 수정
+
+2026-12-25 · PR #58 · 두 reviewer 모두 `c1316cd`를 보았다. high 없음, 각각 medium 하나로 FAIL이다. 두 보고서를 다 받은 뒤 같은 원인을 한 번에 고쳤다. 아래는 구현자가 한 일과 조정자에게 넘기는 일이다. **A-M1·B-M1을 닫는 판정은 각각 그 reviewer에게 남아 있다.**
+
+| 지적 | 심각도 | 처리 |
+|---|---|---|
+| A-M1, B-M1 | medium | 호출별 대기 상한과 위 제품 범위를 고쳤다. `TestKeyLockContext`(N10–12), 아래 PostgreSQL test 둘을 더했다. 조정자는 ADR-012와 승인 문단에 해당 연산·3초·503·재시도 및 제외 경로를 반영한다. |
+| A-L1 | low | `idempotent`와 `Idempotent`의 주석에 호출별 기한과 획득 뒤의 context를 적었다. |
+| A-L2, B-L1 | low | registry. `internal/tenant`·`internal/controlplane`에서 중복 요청이 잦아져 Error 로그가 경보를 내거나 호출자 기한과 구별해야 할 때 다룬다. 지금은 같은 `DeadlineExceeded`이고 늦게 온 driver 오류도 가릴 수 있다. 별도 오류와 매핑을 검토한다. `internal/gateway`는 이번 상한을 받지 않으며 향후 적용할 때 함께 본다. |
+| A-L3, B-L3 | low | 실제 대기·재시도와 3초를 넘긴 replay test를 더했다(아래, DB 실행은 조정자). 획득 뒤 context는 단위 test와 N12로 확인했다. |
+| A-L4, B-L4 | low | `competingChanges`와 새 test들이 쓰는 `blockedBy`, `TestSignInAttemptsAreCountedOneAtATime`의 관찰에 query를 포함한 5초 기한과 조회 사이 10 ms 대기를 뒀다. 실패하면 기다리던 backend나 로그인 시도 수와 대상을 알린다. |
+| A-L5 | low | registry. 부하로 `internal/tenant`의 `competingChanges` 또는 `TestConcurrentRequestsWithOneKeyRunOnce`가 3초를 넘겨 실패할 때 실행 환경과 동기화를 확인한다. 1차 리뷰에서 재현되지 않았다. |
+| A-L6, B-L5 | low | `run.py`에서 원문 overlay 대조군을 test별로 한 번 실행한다. 실패하면 test 이름과 함께 중단한다. 대조군은 검출 수에 넣지 않는다. |
+| A-L7 | low | `internal/testdb/testdb.go:92,99,106,122`의 fixture 준비 전용 메시지 넷을 `run.py`의 무효 판정에 한 줄 더했다. registry에 남는 것은 133행의 표식 없는 `t.Fatal(err)`와 새 준비 오류다. fixture 변경이나 원인 불명 검출 때 준비 실패를 따로 식별할 방법을 검토한다. |
+| B-L2 | low | registry. `internal/tenant`에서 같은 key에 지속적인 부하가 걸리거나 연결 한도가 작을 때 본다. pgx의 대기 만료마다 연결 종료·취소 연결·재연결 비용이 들고, 취소 연결이 거절되면 서버 대기가 남을 수 있다(1차 리뷰 관찰과 분석). 서버에서 제한하는 `SET LOCAL lock_timeout`(55P03)과 획득 뒤 설정 복구를 검토한다. |
+| B-L6 | low | registry. `context/evidence/P1-005C/run.py`를 강제로 중단하거나 CI에서 반복 취소할 때 임시 cache·빌드 directory와 남은 Go 자식 process의 정리를 확인한다. |
+| B-L7 | low | 첫머리·제품 동작·member 표와 주석을 고쳤다. 아래 조정자 원문의 승인 문단 갱신은 조정자 몫이다. |
+| B-L8 | low | 조정자가 BL-031 `approval_reason`에 `internal/tenant`의 실제 변경 경로를, `authorization_reading.approved_value`에 승인된 ADR-012 한계 14의 변경과 3초 승인 필요를 적는다. P1-005C의 수용 기준과 승인 목록을 대조한 시점과 결과도 기록한다(ADR-036 적용 세부 11). |
+
+### 수정본의 검증
+
+- `TestKeyLockContext`는 기한이 없는 호출과 1분 기한의 호출을 대역에 넣는다. tenant 두 연산은 가상 시간 3초, 공개 함수는 호출자 기한 그대로다. transaction 시작과 lock 뒤 첫 조회는 원래 context여야 한다. N10은 공개 함수에도 상한을 주고, N11은 `CreateProject`에서 빼고, N12는 대기 대신 transaction 전체에 준다.
+- `TestCreateProjectKeyTimeout`은 첫 생성을 상위 transaction 안에 두고 pgx로 같은 요청을 보낸다. `pg_locks`와 `pg_blocking_pids`에서 두 번째 연결이 첫 연결의 advisory lock을 기다리는 것을 본다. 호출자 기한 12초 전에 8초 이내로 `DeadlineExceeded`가 돌아와야 한다. 다른 transaction에서 project·key 기록이 각각 0건이고 첫 commit 뒤 재시도는 같은 project의 replay이며 각각 1건이어야 한다.
+- `TestIdempotentWaitsPastTenantLimit`은 공개 함수로 첫 기록을 만들고 같은 방식으로 실제 대기를 확인한 때부터 3.1초 더 잡아 둔다. 그 뒤 commit하면 두 번째 호출은 함수를 다시 실행하지 않고 첫 결과를 받아야 한다. 예상 시간은 앞 test 약 3초, 이 test 약 3.1초에 각각 DB 준비·조회 시간이 더해진다. **두 test 모두 이 환경에서 실측하지 않았다.**
+
+`$pkgs`와 오프라인 설정은 첫 구현과 같다. 임시 Go build cache를 썼다.
+
+| 명령 | 이번 결과 |
+|---|---|
+| `go test ./internal/tenant -run '^TestKeyLockContext$'` | 수정 전 공개 함수에서만 실패(기한 없는 호출에 3초). 수정 뒤 `go test ./internal/tenant -run 'TestKeyLockContext\|TestAdvisoryLockDeadline'` 통과 |
+| `gofmt -l internal/tenant/{lock_test,members,members_integration_test,service,service_integration_test}.go internal/identity/identity_integration_test.go` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 각각 exit 0 |
+| `go build ./...` | exit 0. sandbox가 module 통계 cache 쓰기를 거절한 경고가 있었다. |
+| `go test -race -count=20 $pkgs` | exit 0. identity 17.100초, tenant 1.317초, authz 1.616초, api 5.096초. 생성된 Worker 코드에는 test 없음 |
+| `python3 context/evidence/P1-005C/run.py` | DB 없이 새 임시 소스 사본과 빈 build cache로 두 번, 각각 exit 0. 매번 `historical detected=34 total detected=39`. 위 BL-026 표 참조 |
+| `python3 context/evidence/P1-005C/run.py --compile-db` | exit 0. `historical compiled=52 total compiled=59`. M1–7, A7–20, B14–44, N3–9는 컴파일만 했다. |
+| `python3 -B`에서 overlay 음성 대조 | N10은 공개 함수, N11은 project의 기한 단언에서, N12는 두 tenant 연산의 context 단언에서 실패했다. 대조군의 임시 계약 파일을 비우니 `api TestOpenAPIOperationRules: unmutated overlay control failed`로 중단했다. |
+| `git diff --check` | exit 0 |
+
+**조정자가 다시 돌릴 것.** 폐기용 PostgreSQL 18에서 `go test -tags integration -count=2 -p 1 ./internal/tenant/...`, `go test -tags integration -count=1 -p 1 ./internal/identity/...`, `go test -race -tags integration -count=5 -p 1 -timeout 60m $pkgs`와 DB를 준 `python3 context/evidence/P1-005C/run.py`를 실행한다. 새 두 test와 관찰을 바꾼 `TestOwnersCannotRemoveEachOtherAtOnce`, `TestTriggerSerialisesOwnerRemoval`, `TestSignInAttemptsAreCountedOneAtATime` 모두 이번에는 컴파일만 했다. 검출 목표는 기존 7+15+20+44=86과 이번 12를 합친 98이다. 아래 95건은 첫 구현의 결과다.
+
+### 조정자에게 넘기는 기록과 승인
+
+- 양쪽 보고서의 등록 목록을 합쳐 BL-031의 지적 8·한계 12(시간차), 실제 브라우저 cross-origin, 부하·반복 측정은 별도 항목으로 잇거나 BL-031을 `PARTIALLY_IMPLEMENTED`로 둔다. 지적 2는 ADR-010 한계 1(role 경계·migration 결정), 한계 5의 주기 청소는 BL-032에 남는다. 한계 6의 저장 형식 이행과 한계 10의 paging 계약도 이번 test로 끝나지 않는다.
+- 별도 상한이 없는 대기도 registry에서 추적한다. 같은 key의 게시·rollback·폐기 요청이 겹칠 때 공개 `Idempotent`(`internal/tenant/service.go:318–320,335,365`, 호출은 `internal/configrepo/service.go:376`·`internal/enrollment/enrollment.go:441`), 같은 scope의 게시가 겹칠 때 `internal/configrepo/service.go:382`, 같은 Worker·scope의 보고가 겹칠 때 `internal/configrepo/worker.go:375`, 같은 구성원의 code 발급이 겹칠 때 `internal/enrollment/enrollment.go:209`, 구성원 추가·owner 제거 또는 강등이 겹칠 때 trigger(`db/migrations/00003_tenant_api.sql:57,67`)다. 대기 중 연결 점유와 정상 replay 조건을 경로별로 검토한다.
+- 조정자는 아래 첫 구현의 승인 문단과 PR에 위 제품 범위, 제외한 다섯 연산과 ADR-014·016·017의 동작 유지, ADR-012 「승인받는 것」 8에 든 한계 14와 3초 값까지 명시해 소유자에게 merge 승인을 요청한다. 이번 수정에서 ADR·registry·task 기록은 고치지 않았다.
+
+**ADR-012 추가 문안(조정자 제안용, 승인 전)**
+
+- Idempotency의 같은 key 항목에 덧붙일 문장 — 2026-12-25 추가. tenant API의 `createTenant`와 `createProject`는 같은 key의 advisory lock을 최대 3초 기다린다(호출자 기한이 더 짧으면 그때까지). 앞 요청이 계속 lock을 잡고 있어 3초 안에 얻지 못한 두 번째 요청은 HTTP 503 `unavailable`(`retryable: true`)을 받는다. 앞 요청이 성공해 commit한 뒤 같은 요청을 보관 기간 안에 다시 보내면 권한 확인을 거쳐 그 결과를 돌려받는다. 다른 서비스가 쓰는 `tenant.Idempotent`는 호출자 context 외에 별도 대기 상한을 두지 않는다.
+- 한계 14에 덧붙일 문장 — 2026-12-25 추가. 위 두 연산의 key lock과 `changeMembership`의 명시적 advisory lock은 획득 대기에만 3초 상한을 둔다. 획득 뒤에는 호출자 context를 따르며 다른 서비스의 key lock, trigger 내부의 대기와 다른 row lock에는 이 상한이 없다. 대기 중에는 요청마다 DB 연결 하나를 점유하고 기한이 지나면 연결을 교체할 수 있다.
+
+아래는 수정 전 조정자가 남긴 원문이다. 실행 결과와 승인 문단 모두 첫 구현 기준이다.
 
 ## 조정 agent의 실행 결과 (2026-12-24)
 
