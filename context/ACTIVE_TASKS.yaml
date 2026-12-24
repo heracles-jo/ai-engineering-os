@@ -847,7 +847,7 @@
       "evidence": "context/evidence/OPS-013/README.md",
       "note": "gate 파일에 줄을 더했다(prompts/phases/P2.md–P7.md, AGENTS.md, CLAUDE.md: 더한 줄과 근거는 증거 README). 그래서 조건을 채워도 merge는 명시 승인 대상이다. 승인의 근거로 읽은 것: 지시 28 §12, 지시 29 §8, 지시 30의 10(문서·ADR·Roadmap·Backlog·Phase별 검증 기준에 반영). GEMINI.md, P1 prompt, P1 gate 보고서, 추적표, evals/는 건드리지 않았다. backlog registry에 할 변경은 context/evidence/OPS-013/backlog_changes.md.",
       "delivery": {
-        "implemented": "YES branch agent/OPS-013-1의 commit de3dfd6(문서)과 이 기록을 담은 commit",
+        "implemented": "YES branch agent/OPS-013-1의 commit de3dfd6(문서), e754973(이 기록과 증거), 그 뒤의 commit(로드맵에 더한 줄의 자리와 새 문장 셋의 수정: 증거 README의 commit 표)",
         "tested": "YES 문서 작업이다. commit de3dfd6에서(2026-12-24): python3 scripts/validate_bundle.py exit 0(PASS 30/30/30), mise exec -- make docs-check exit 0, mise exec -- make check exit 0(web-check, go-check, docs-check, compose-check, contract-check), git diff --check 출력 없음, 더한 줄의 개인 정보 검사 0건, 금지 경로의 diff 없음. 여섯 대상의 go build·go vet은 cb37a8b에서 exit 0(context/evidence/OPS-013/cross_build.txt). 명령과 결과: context/evidence/OPS-013/README.md. 이 기록을 담은 commit에서 다시 돌린 결과는 PR에 적는다",
         "pr": "NO 아직 없다. 작성 agent는 push하지 않는다: 조정 agent가 확인하고 올린다",
         "ci": "NO PR이 없다",

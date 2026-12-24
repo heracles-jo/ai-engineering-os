@@ -13,7 +13,8 @@
 | commit | 내용 |
 |---|---|
 | `de3dfd6` | 문서 전부(ADR 둘, 차이 분석, 명세·계획·prompt의 더한 절과 주, cross build 기록, backlog 변경 목록) |
-| 이 파일을 담은 commit | 이 README, `context/ACTIVE_TASKS.yaml`의 OPS-013 기록, `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 항목 |
+| `e754973` | 이 README, `context/ACTIVE_TASKS.yaml`의 OPS-013 기록, `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 항목 |
+| 그 뒤의 commit(이 줄을 담았다) | 작성자가 리뷰 전에 스스로 고친 것 둘. (1) 로드맵의 P2·P3 절에 더한 줄의 자리를 Gate 줄 바로 뒤로 옮겼다: 다른 열린 branch(OPS-012)가 고치는 "개발 방식" 줄과 붙어 있어 merge가 부딪쳤다(`git merge-tree`로 확인). (2) 이 작업이 새로 쓴 문장 가운데 Phase를 넘어가는 절차를 말하던 셋(로드맵의 대조 절 둘, 인계 하나)을 그 절차를 말하지 않게 고쳤다: 그 절차는 이 task의 범위가 아니고 OPS-012(ADR-038)가 다룬다. `e754973`에서 다시 돌린 것: `make check` exit 0, `validate_bundle.py` PASS, `git diff --check` 출력 없음 |
 
 ## 돌린 명령과 결과
 
@@ -31,7 +32,7 @@
 | 상대 link: 바꾼 Markdown 파일의 link가 가리키는 파일이 있는가(임시 script, 저장소에 넣지 않았다) | `de3dfd6`에서 없는 것: 소유자 지시 28·29·30의 기록(OPS-012가 더한다)과 이 README(다음 commit에 있다). 그 밖에는 없다 |
 | 여섯 대상의 `go build ./...`와 `go vet ./...` (`cb37a8b`) | 여섯 모두 exit 0: [cross_build.txt](cross_build.txt) |
 
-이 파일을 담은 commit에서 다시 돌린 결과는 저장소가 아니라 작성자의 보고와 PR에 적는다(이 파일이 자기 commit의 결과를 담을 수 없다).
+마지막 commit에서 다시 돌린 결과는 저장소가 아니라 작성자의 보고와 PR에 적는다(이 파일이 자기 commit의 결과를 담을 수 없다).
 
 **돌리지 않은 것**: `make check` 밖의 것 — 브라우저 e2e(Playwright), integration tag의 test와 `go vet -tags integration`, Compose stack을 실제로 올리는 test, gate smoke, CI(push하지 않았다), AI CLI. 공급자의 공식 문서와 Reference 프로젝트는 이 세션에서 다시 읽지 않았다(아래 "확인한 것과 받아 쓴 것").
 
@@ -61,7 +62,7 @@
 | 수용 기준 | ACTIVE_TASKS의 OPS-013 기록의 (1)–(8)을 하나씩 대어 보았다. 지시 28 §12의 아홉 가지 정보가 task catalog의 표 열에 다 있는지(스물세 줄), 지시 28 §13의 여섯 보고 항목이 차이 분석 3절에 다 있는지, 지시 30의 열 항목이 ADR-040 결정 7·8과 prompt의 줄에 다 있는지 보았다 |
 | 정상과 예외 처리 | code가 없다. 계약의 글에서 본 것: capability가 SUPPORTED가 아닐 때, 값이 없을 때(UNKNOWN과 0의 구분), provider의 공식 수단이 없을 때(UNVERIFIED), 수집이 멈출 때, stream이 끊길 때의 동작이 Runtime·관측 명세에 적혀 있는가 |
 | 경계값 | 표의 개수를 세었다: capability 15, 지원 상태 5, 세션 상태 17, 장애 10, OS 기능 15, 화면 19(표 17줄: Skills·MCP Servers·Plugins가 한 줄), 요구사항 18, 검증 상태 6. P2와 P3의 경계(단일 run과 배정)가 ADR-039, Runtime 명세, CONTRACTS의 주, P2·P3 prompt에서 같은 말인지 보았다 |
-| 동시성과 경쟁 상태 | code가 없다. 다른 열린 branch(OPS-009, OPS-012)와 같은 줄을 고치지 않도록 넣는 자리를 골랐다. 그래도 `context/PROJECT_STATUS.md`의 끝과 `context/HANDOFF.md`는 시간순 파일이어서 글의 충돌이 날 수 있다 |
+| 동시성과 경쟁 상태 | code가 없다. 다른 열린 branch(OPS-009 `880a61b`, OPS-012 `d7b2a9f`)와 같은 줄을 고치지 않도록 넣는 자리를 골랐고 `git merge-tree`로 대어 보았다: 부딪치는 것은 `context/PROJECT_STATUS.md`의 끝 하나다(시간순으로 끝에 붙이는 파일이어서 두 branch 모두와 부딪친다. 양쪽 줄을 다 두면 풀린다) |
 | 데이터 유실과 중복 처리 | 기존 문장을 지우지 않았다(지워진 줄 11개는 모두 줄 끝에 주를 붙인 것). task와 backlog의 중복: 기존 task·항목이 가진 것은 새로 만들지 않고 구절을 더했다(차이 분석 3절의 표, backlog 변경 목록 3절). 계약의 글에서: 결과가 불명확하면 다시 실행하지 않는다 |
 | 실패 뒤의 복구 | 문서 변경이다. 되돌리려면 이 branch의 commit을 revert한다: 다른 파일이 새 문서에 기대지 않는다(새 절과 주가 새 ADR을 가리킬 뿐이다) |
 | 기존 기능의 회귀 | `make check` 결과는 위 표. 제품 code·test·workflow·script의 diff가 없다 |
