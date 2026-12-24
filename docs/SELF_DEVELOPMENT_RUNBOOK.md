@@ -5,7 +5,7 @@
 
 ## 전제
 
-- [전환 gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개가 PASSED이고 사용자가 P4 진입을 승인했다.
+- [전환 gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개가 PASSED이고 P3→P4 전환의 조건([ADR-038](adr/ADR-038.md) 결정 5)이 모두 채워졌다(소유자가 그 전환을 2026-12-24에 미리, 조건부로 승인했다. 그 전의 문장은 "조건 열 개가 PASSED이고 사용자가 P4 진입을 승인했다."였다).
 - [ADR-020](adr/ADR-020.md)의 C3, C7, C8에 사용자의 답이 있고 그 답이 요구하는 것이 채워져 있다([전환 gate](DEVELOPMENT_TRANSITION.md) "승인과 그 뒤"). 아니면 P4-000을 시작하지 않는다.
 - 자체 개발 project가 등록되어 있다(P4-000): 저장소, 격리된 worktree의 위치, 쓸 수 있는 권한, 승인자.
 - 자체 개발 작업은 운영 중인 Control Plane의 자격증명·설정·DB에 닿지 않는다. 변경은 PR로만 들어간다.
@@ -29,7 +29,7 @@
 | 12 | 외부 CI 검증 | (외부 CI) | 최신 commit의 CI 결과 | 실패 |
 | 13 | 기존 정책에 따른 승인과 merge | 사람 또는 조건부 merge | 누가 승인했는지, merge commit | high risk는 사람 승인 전까지 대기 |
 | 14 | 개발 결과와 실행 이력 기록 | Documentation | context 문서, 추적표, 증거, 인계 | |
-| 15 | 다음 승인된 task | Orchestrator | | Phase의 끝이면 gate 보고와 사람 승인 |
+| 15 | 다음 승인된 task | Orchestrator | | Phase의 끝이면 gate의 판정과 보고: [ADR-038](adr/ADR-038.md)의 조건이 모두 채워지면 답을 기다리지 않고 다음 Phase의 첫 task, 아니면 원인을 고쳐 다시 판정(2026-12-24 전에는 "Phase의 끝이면 gate 보고와 사람 승인"이었다). P7 뒤의 release는 사람 승인 |
 
 ## 지키는 것
 

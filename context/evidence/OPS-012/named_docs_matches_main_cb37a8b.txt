@@ -1,0 +1,136 @@
+AGENTS.md:2:- 정책: docs/PROJECT_CONSTITUTION.md 및 policies/POLICY_REGISTRY.yaml이 사용자 결정 원본. PRD와 상세 명세 참조. 변경은 ADR+승인. 충돌하거나 정보 부족하면 진행 중단 및 질문.
+AGENTS.md:5:- 코드 변경은 별도 worktree, 사용자 변경 보존; Git force push, production write, 보안 정책 변경, 외부 전송/결제/비밀 접근은 권한·승인 없이 금지. 자체 검증을 독립 reviewer 승인으로 가장하지 않는다.
+AGENTS.md:6:- 상용 AI만. Ollama/Hermes 금지. 공식 OAuth는 CLI에서 사용자 직접 로그인, raw token 금지. Claude -p 기본 off. API 자동 전환 금지. 모델/effort unsupported면 block 또는 승인된 대안. 공식 문서 최신 확인.
+AGENTS.md:8:- 빌드/테스트/contract/security 점검 결과를 실제 수행한 명령과 상태로 기록. 실패하면 완료 처리 금지. docs/API/schema/traceability와 context 갱신. 다음 Phase 진입은 사람 gate 승인.
+AGENTS.md:13:- 자율 진행: 정책·승인된 ADR·명세·ACTIVE_TASKS 안에서 상세 구현 설계, 내부 인터페이스·패키지 구성, 디자인 패턴, 기존 기술 스택 안의 구현 방법, 테스트·검증 방법, 성능 최적화, 오류 처리·복구, 호환성을 지키는 리팩터링은 묻지 않고 정한다. 대안은 공식 문서·기존 코드·보안성·유지보수성·확장성·테스트 가능성으로 고른다. 중요한 결정은 ADR이나 작업 이력에 근거와 대안을 적는다.
+AGENTS.md:14:- 멈추고 사용자에게 확인하는 경우: 확정 정책 변경, 핵심 아키텍처·기술 스택 변경, 인증·보안·권한 모델 변경, 새 비용·예산 초과, 되돌리기 어려운 데이터 변경, 풀 수 없는 요구사항 충돌, 기존 정책이 명시적으로 승인을 요구하는 경우, 권한 범위를 넘는 외부 시스템 작업. "충돌하거나 정보 부족하면 진행 중단 및 질문"은 이 경우들과 명세로 풀 수 없는 모순에 적용한다.
+AGENTS.md:16:- 독립 리뷰: 작성한 agent가 아닌 reviewer 둘이 한다 — 구현한 provider와 다른 provider의 model(사용자 결정 2026-12-21, docs/adr/ADR-027.md: Claude Code가 구현했으면 Codex CLI, Codex가 구현했으면 Claude Code, 그 밖의 승인된 provider가 구현했으면 그와 다른 승인된 provider. 사용자가 로그인한 상태 
+AGENTS.md:17:- 리뷰의 진행 (사용자 결정 2026-12-23, docs/adr/ADR-035.md가 기준 문서다. 위의 reviewer, 통과 기준, 아래의 merge 조건과 금지는 그대로이고, 모든 Phase와 모든 provider·장비·agent에 적용한다): 구현한 agent는 리뷰를 요청하기 전에 수용 기준, 정상·예외 처리, 경계값, 동시성, 유실·중복, 실패 뒤 복구, 회귀, 빠진 test, ADR·계약
+AGENTS.md:18:- 조건부 merge: 모두 만족하면 사용자 확인 없이 작업 PR을 merge한다 — 수용 기준 충족, 단위·통합 테스트 통과, 회귀 테스트 통과, CI 통과(최신 commit), 독립 리뷰 통과, 보안·아키텍처 정책 준수, conflict 없음(base가 지금의 main), 변경 이력과 rollback 가능, 대상 branch의 보호 규칙·필수 승인 충족. 하나라도 아니면 merge하지 않고 보고한다.
+AGENTS.md:19:- 조건을 채워도 명시 승인이 필요한 변경(SDLC 명세의 high risk, 애매하면 여기에 넣는다): db/migrations와 되돌리기 어려운 데이터 변경, 인증·세션·권한·RLS·인증서·서명·비밀 처리, 운영 배포, 승인된 ADR에 없는 새 의존성·기술 스택과 공개 계약의 breaking change, 그리고 gate 자체(policies/, 헌법, AGENTS.md·CLAUDE.md·GEMINI
+AGENTS.md:20:- 전달 상태와 미병합 PR (사용자 지시 2026-12-21, docs/adr/ADR-029.md 결정 1–4): task마다 구현 완료, 테스트 완료, PR 생성, CI 통과(최신 commit), 독립 리뷰 완료, 사용자 승인 대기, merge 완료, main 반영 검증 완료를 구분해 적는다. PR을 만든 것을 merge로 적지 않는다. task를 끝낼 때와 다음 task를 시작할 때 미병합 PR을 
+AGENTS.md:21:- 금지 그대로: 자기 변경의 승인, reviewer 판정의 변경·누락, 필수 리뷰·검증 우회, force push, 보호 규칙 변경, 검증 실패 상태의 merge, 이 지침을 바꿔 자기 권한을 넓히는 것. 정책 변경과 Phase 전환은 사람 승인이다.
+AGENTS.md:25:- P0–P1은 Claude Code 중심으로 개발한다. P2는 상용 provider(Claude Code, Codex, ADR-005의 Google 계열 CLI, 나중의 승인된 provider)의 실제 실행 기반을 특정 provider에 묶이지 않는 adapter 구조로 확보하고, provider마다 인증·세션 관리·작업 실행·작업 중단·결과 수집·오류 처리·사용량과 비용의 확인 범위·자동화 지원 여부
+AGENTS.md:27:- P3가 끝날 때 기존 P3 gate와 함께 Development Transition Gate의 조건 열 개를 검증하고(docs/DEVELOPMENT_TRANSITION.md) 개발 방식 전환 보고서를 낸다. 사용자가 P4 진입을 승인하기 전에는 넘어가지 않는다.
+AGENTS.md:29:- 필수 provider를 쓸 수 없으면 승인된 대체 provider 정책을 적용한다. 대체는 인증·과금 경로를 바꾸지 않는다. 대체할 수 없으면 BLOCKED로 기록하고 원인과 해결 방법을 보고한다. 승인 없이 단독 개발로 돌아가지 않는다.
+AGENTS.md:30:- 자기가 만든 변경을 그 agent가 최종 승인하지 않는다. 모든 자기 개선은 평가·검증·rollback이 가능해야 한다.
+AGENTS.md:31:- 지금 Phase에서는 이 방식의 정책·계획·명세·검증 기준만 둔다. P2·P3·P4의 기능을 앞당겨 만들지 않는다. 전환 전까지의 개발 방식은 위 "운영 방식"이다. 전환 뒤에도 "운영 방식"의 멈추는 경우, 독립 리뷰 둘, merge 조건, 명시 승인이 필요한 변경, 금지는 그대로다: 바뀌는 것은 누가 구현하고 누가 검토하는가이다.
+CLAUDE.md:3:공식 로그인 사용, OAuth 비밀 수집/이동 금지. -p 기본 비활성, 권한 승인 우회 옵션 사용 금지. 작업은 prompts/MASTER_PROMPT.md와 현재 Phase 파일에 맞춘다.
+CLAUDE.md:11:- 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
+CLAUDE.md:15:- P3까지는 지금처럼 Claude Code가 구현하고 독립 리뷰를 받는다. P4-000 뒤에는 Claude Code도 Orchestrator가 역할을 배정하는 provider 가운데 하나다: 배정받은 역할만 하고, 자기가 구현한 변경의 리뷰·평가·승인을 맡지 않는다.
+CLAUDE.md:16:- `-p` 기본 비활성과 권한 승인 우회 금지는 전환 뒤에도 그대로다. Orchestrator가 Claude Code를 실행하는 길은 P2에서 검증하고 사용자가 승인한 surface뿐이다(ADR-020 C2).
+GEMINI.md:4:운영 방식(자율 진행, 독립 리뷰, 리뷰의 진행, 조건부 merge)은 AGENTS.md의 "운영 방식"과 docs/adr/ADR-018.md, docs/adr/ADR-035.md를 따른다. 작성한 agent는 자기 변경을 승인하지 않는다.
+docs/DEVELOPMENT_TRANSITION.md:8:P3까지는 Claude Code가 이 저장소를 개발한다. 이 gate를 통과하고 사용자가 P4 진입을 승인하면, AI Engineering OS 자신을 관리 대상 project로 등록하고(P4-000) 그 뒤의 개발을 내부 Orchestrator와 여러 provider로 한다([Multi-AI 개발 정책](MULTI_AI_DEVELOPMENT_POLICY.md), [자
+docs/DEVELOPMENT_TRANSITION.md:14:| TG-01 | Claude Code 실제 연동 | 승인된 surface로 Orchestrator가 task를 시작·중단하고 결과와 오류를 받은 실행 기록. P2의 아홉 항목(아래) 결과 | P2-002, P3-006 | POL-005, POL-012, RUNTIME |
+docs/DEVELOPMENT_TRANSITION.md:21:| TG-08 | 실패 복구와 rollback | Worker 종료, provider 오류, 예산 소진을 주입했을 때의 복구 기록과, merge된 변경을 되돌린 기록. provider를 쓸 수 없게 했을 때의 기록: 승인된 대체 표가 없는 동안은 대체하지 않고 `BLOCKED`가 되는 것, 표가 승인되어 있으면 그 표대로의 대체(아래 "범위") | P3-005, P3
+docs/DEVELOPMENT_TRANSITION.md:23:| TG-10 | 자체 개발 project 등록 준비 | 등록에 쓸 설정 초안(저장소, 격리된 worktree 위치, 쓸 수 있는 권한, 접근하지 못하는 것, 승인자), 대체 provider 표의 초안, 빠진 역할 prompt(Orchestrator, Planning, QA: [정책](MULTI_AI_DEVELOPMENT_POLICY.md)의 역할 표에 "없음"으로 
+docs/DEVELOPMENT_TRANSITION.md:30:- **대체 provider.** 실제 대체의 실행은 사용자가 대체 표를 승인한 뒤에만 한다([ADR-020](adr/ADR-020.md) C4). 그 전의 검증은 대체하지 않고 `BLOCKED`가 되는 것을 실제로 보이는 것이다.
+docs/DEVELOPMENT_TRANSITION.md:41:- 실행 surface: 쓰인 surface가 전부 공식 문서로 확인되고 사용자가 승인한 것이다. PTY로 무인 호출을 우회하지 않았다([ADR-020](adr/ADR-020.md) C2).
+docs/DEVELOPMENT_TRANSITION.md:42:- 비용: 검증에 든 비용이 승인된 예산 안이고, 알 수 없는 비용은 알 수 없다고 적혀 있다. 인증·과금 경로가 자동으로 바뀐 적이 없다(POL-020).
+docs/DEVELOPMENT_TRANSITION.md:45:- 외부 전송: 저장소의 내용이 승인된 provider와 승인된 범위 밖으로 나가지 않았다. egress allowlist 밖의 전송과 redaction에 실패한 전송이 거부된 기록(SECURITY 명세 "unapproved data transfer"는 hard deny, POL-019).
+docs/DEVELOPMENT_TRANSITION.md:47:- 승인: high risk 작업이 승인 없이 실행되지 않았다(POL-011). 변경을 만든 agent가 그 변경을 승인한 적이 없다.
+docs/DEVELOPMENT_TRANSITION.md:49:- 원격 저장소의 보호 규칙: 이 저장소의 `main`에 필수 CI와 독립 승인(필수 리뷰)이 GitHub에서 강제된다(SDLC 명세, EVOLUTION 명세 "protected branch independent approval", [ADR-020](adr/ADR-020.md) C5). 켜는 것은 사용자다. GitHub 계정이 하나인 동안에는 필수 리뷰를 작성자가 채
+docs/DEVELOPMENT_TRANSITION.md:55:- 실제 provider를 부르는 검증은 사용자가 로그인해 두고 승인한 범위에서만 한다(RUNTIME 명세: 실제 smoke는 사용자가 별도 실행. CLI capability matrix: 사용자가 직접 로그인한 뒤 승인된 범위에서 수행).
+docs/DEVELOPMENT_TRANSITION.md:66:4. 풀리지 않은 문제와 위험, [ADR-020](adr/ADR-020.md)의 "확인이 필요한 것" 가운데 아직 열려 있는 것, 그리고 실제로 돌려 보지 못한 것(예: 대체 표가 승인되지 않아 실제 대체를 한 번도 실행하지 못했으면 그 사실).
+docs/DEVELOPMENT_TRANSITION.md:70:## 승인과 그 뒤
+docs/DEVELOPMENT_TRANSITION.md:72:- P4 진입은 사용자의 승인이다. 조건을 다 채워도 자동으로 넘어가지 않는다.
+docs/DEVELOPMENT_TRANSITION.md:73:- P4-000은 [ADR-020](adr/ADR-020.md)의 C3, C7, C8에 사용자의 답이 있고 **그 답이 요구하는 것이 채워져 있어야** 시작한다(무엇 없이 자체 개발을 시작하는가, 누가 검토하는가). 예: C3의 답이 "artifact 서명이 먼저"이면 서명이 생기기 전에는 시작하지 않는다. P4 진입의 승인만으로는 그 답이 되지 않는다. 답이 없거나
+docs/DEVELOPMENT_TRANSITION.md:74:- 승인 뒤의 첫 task는 P4-000이다. 그 전까지 자체 개발은 꺼져 있다. P4-000 자체는 전환 전의 방식(AGENTS.md "운영 방식")으로 한다: 자체 개발 절차는 P4-000이 끝나야 쓴다.
+docs/DEVELOPMENT_TRANSITION.md:75:- 전환한 뒤에 조건이 깨지면(예: 필수 provider를 쓸 수 없고 대체도 안 됨) 해당 task를 BLOCKED로 두고 보고한다. 승인 없이 한 provider의 단독 개발로 돌아가지 않는다.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:3:- 근거: [ADR-020](adr/ADR-020.md), POL-006, POL-010, POL-012, POL-016, POL-020, POL-022 · 상태: **아직 적용하지 않는다.** [전환 gate](DEVELOPMENT_TRANSITION.md)와 사용자의 P4 승인 뒤, P4-000부터다.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:9:- 더 쓸 수 있는 것: Google 계열 CLI(ADR-005에 따라 Antigravity CLI, [ADR-020](adr/ADR-020.md) C1), 그 밖에 승인된 상용 provider.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:10:- 상용 AI만이다. local LLM은 쓰지 않는다. provider를 쓰는 길은 P2에서 검증하고 승인된 surface와 인증 profile뿐이다([RUNTIME 명세](specifications/RUNTIME.md), ADR-002).
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:11:- 새 provider는 adapter 계약 test와 실제 검증(아홉 항목)을 통과하고 사용자가 승인한 뒤에 후보가 된다.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:33:역할을 누구에게 줄지는 task마다 정한다. 순서는 [ORCHESTRATION 명세](specifications/ORCHESTRATION.md)의 선택 알고리즘 그대로다: **정책 filter가 먼저**(tenant·data 등급, 승인된 surface와 인증, 예산, 동시 실행 한도), 그다음 점수.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:48:- 이 예외가 없애는 것은 Orchestrator가 그 task에 두 provider를 배정할 의무뿐이다. merge의 조건은 줄지 않는다: 한 provider로 한 변경도 agent가 merge하려면 AGENTS.md "운영 방식"의 조건 전부(CI, 독립 리뷰 둘, high risk면 사람의 명시 승인)를 채워야 한다. 독립 리뷰가 필요 없는 종류의 변경
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:49:- **전환 뒤의 독립 리뷰.** ADR-018 결정 3의 reviewer 둘은 그대로다: 다른 공급자의 model과, 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer. 두 provider 규칙의 "독립 검토"는 앞의 것이고 뒤의 것을 대신하지 않는다. 앞의 reviewer는 구현한 provider와 다른 공급자의 model이다. 뒤의 revie
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:54:1. 필수 provider를 쓸 수 없으면(인증 만료, quota 소진, 장애, surface 미지원) 승인된 대체 표를 본다.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:55:2. 대체는 **미리 승인된 provider가 자기의 승인된 인증 profile과 예산으로** 같은 역할을 맡는 것이다. 인증 방식이나 과금 경로를 바꾸는 것(구독 → API key)은 대체가 아니다: 비용 승인이 필요하다(POL-005, POL-020).
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:58:5. 승인 없이 한 provider의 단독 개발로 돌아가지 않는다.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:60:대체 표(무엇을 무엇으로, 어떤 조건에서)는 P3-007에서 초안을 내고 사용자가 승인한다. 승인된 표가 없는 동안은 4번이다([ADR-020](adr/ADR-020.md) C4).
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:64:- 자기가 만든 변경의 승인(최종이든 아니든: AGENTS.md "운영 방식"의 금지를 좁히지 않는다). reviewer 판정의 변경·누락.
+docs/MULTI_AI_DEVELOPMENT_POLICY.md:66:- 승인 없는 유료 전환, 계정·과금의 자동 순환.
+docs/PROJECT_CONSTITUTION.md:3:사용자가 선택한 정책이 최상위 제품 요구사항이다. 정책 변경은 ADR와 사용자 승인으로 관리한다. 상세 기본값은 제안이며 실행 권한을 부여하지 않는다.
+docs/PROJECT_CONSTITUTION.md:56:- 실현 요구: 위험·예산에 따라 자동/승인/차단; 권한 상승 금지
+docs/PROJECT_CONSTITUTION.md:57:- 검증: 고위험 작업 승인 없이는 실행 불가
+docs/PROJECT_CONSTITUTION.md:96:- 실현 요구: 신원·최소권한·격리·데이터 등급·감사; 고위험 승인
+docs/PROJECT_CONSTITUTION.md:101:- 실현 요구: 사용량/비용/예산/동시성/품질 통합; unknown 값 명시; API 비용 승인
+docs/PROJECT_CONSTITUTION.md:106:- 실현 요구: 요구→설계→개발→검증→PR→배포→학습; 위험 기반 승인
+docs/PROJECT_CONSTITUTION.md:112:- 검증: 새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단
+docs/PROJECT_CONSTITUTION.md:117:- 검증: 작업 이벤트 재접속 재생 및 승인/중단 UI 검증
+docs/PROJECT_CONSTITUTION.md:131:- 실현 요구: 개인/기업/팀 격리 및 공유 승인, 논리→물리 분리 가능
+docs/PROJECT_CONSTITUTION.md:136:- 실현 요구: 자체 repo 등록, 격리 개발, 외부 CI/승인/서명/롤백
+docs/ROADMAP.md:19:- Gate: mock adapter full conformance; 실제 계정별 approved auth/session/cancel smoke; unsupported blocked; cost switch approval
+docs/ROADMAP.md:29:- 개발 방식 (ADR-020): Claude Code 중심. 끝날 때 이 Gate와 함께 [Development Transition Gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개를 검증한다(P3-006, P3-007). 통과와 사용자 승인 전에는 P4로 가지 않는다
+docs/ROADMAP.md:40:- Gate: integration tests on test repo/CI, risk approvals, canary and rollback drill, signed build
+docs/ROADMAP.md:42:- 제한: no self approval
+docs/ROADMAP.md:56:- 제한: enterprise deployment requires operator acceptance
+docs/ROADMAP.md:68:- 전환은 P3 gate와 전환 gate의 조건 열 개, 사용자의 P4 승인이 모두 있어야 한다. 조건은 실제 provider로 검증한다(mock만으로는 안 된다).
+docs/ROADMAP.md:69:- 전환 뒤에도 자기 변경의 최종 승인 금지, high risk의 사람 승인, Phase gate는 그대로다.
+docs/SELF_DEVELOPMENT_RUNBOOK.md:8:- [전환 gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개가 PASSED이고 사용자가 P4 진입을 승인했다.
+docs/SELF_DEVELOPMENT_RUNBOOK.md:9:- [ADR-020](adr/ADR-020.md)의 C3, C7, C8에 사용자의 답이 있고 그 답이 요구하는 것이 채워져 있다([전환 gate](DEVELOPMENT_TRANSITION.md) "승인과 그 뒤"). 아니면 P4-000을 시작하지 않는다.
+docs/SELF_DEVELOPMENT_RUNBOOK.md:10:- 자체 개발 project가 등록되어 있다(P4-000): 저장소, 격리된 worktree의 위치, 쓸 수 있는 권한, 승인자.
+docs/SELF_DEVELOPMENT_RUNBOOK.md:12:- `main`에 필수 CI와 독립 승인이 원격 저장소에서 강제된다(독립 승인을 무엇으로 강제할지는 [ADR-020](adr/ADR-020.md) C5).
+docs/SELF_DEVELOPMENT_RUNBOOK.md:30:| 13 | 기존 정책에 따른 승인과 merge | 사람 또는 조건부 merge | 누가 승인했는지, merge commit | high risk는 사람 승인 전까지 대기 |
+docs/SELF_DEVELOPMENT_RUNBOOK.md:32:| 15 | 다음 승인된 task | Orchestrator | | Phase의 끝이면 gate 보고와 사람 승인 |
+docs/SELF_DEVELOPMENT_RUNBOOK.md:39:- 단계 13의 규칙은 AGENTS.md의 "운영 방식" 그대로다: 조건을 다 채운 low risk만 사람 확인 없이 merge하고, AGENTS.md가 명시 승인이 필요하다고 적은 것 전부(migration과 되돌리기 어려운 data 변경, 인증·세션·권한·RLS·인증서·서명·비밀 처리, 운영 배포, 승인된 ADR에 없는 새 의존성·기술 stack과 공개 계약의
+docs/SELF_DEVELOPMENT_RUNBOOK.md:47:- P4 Memory & Knowledge: 단계 14의 기록이 기억과 지식으로 쌓인다 — 개발 경험, 실패 사례와 해결 방법, project 지식, 검증된 절차의 재사용, 승인된 범위의 agent 간 지식 공유.
+docs/TASK_CATALOG.md:21:- P2-005: approved automation API path, plugin quarantine and PTY
+docs/TASK_CATALOG.md:31:- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate·사용자 승인 뒤. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
+docs/specifications/EVOLUTION.md:2:Evolution scope: agent role, skill, prompt, memory indexing, routing weights, plan strategies; external model weights not modifiable. Version immutable with baseline, candidate config diff, evidence, autho
+docs/specifications/EVOLUTION.md:3:Proactive scheduler driven by explicit user goals, events and schedules; max tasks/time/budget per goal, dedupe key goal+trigger+source revision, cooldown, user jobs priority; state PAUSED/ACTIVE/EXHAUSTED
+docs/specifications/EVOLUTION.md:4:Self-development repo project registered after P3 gates: separate worktree, no access live Control Plane credentials/config; external CI checks, artifact signatures, SBOM, dependency/license scanning, prot
+docs/specifications/EVOLUTION.md:5:Development transition (ADR-020, POL-029의 구체화): P0–P3 Claude Code 중심 개발; P2 상용 provider별 실제 실행 기반 검증(auth/session/run/cancel/result/error/usage·cost visibility/automation/handoff, unsupported automation 금지
+docs/specifications/ROADMAP.md:2:Phase gates: documented acceptance, tests recorded, threat model, updated docs/handoff, operator review; fail closed on critical tests. Build vertical slices with interfaces not placeholders labeled complete
+docs/specifications/SDLC.md:2:Requirements→ADR→spec/contract→task DAG→isolated worktree→tests→review→PR→approved merge→CI release→observe→knowledge. Task includes policy/req/acceptance IDs, scope, expected files/commands, owner, dependencie
+docs/specifications/SDLC.md:3:Independent reviewer cannot be same approval identity, branch protection enforced by remote repository not prompt. Auto Merge only low-risk policy + required CI + review + current base check. High risk (schema,
+docs/specifications/SDLC.md:4:Living spec: canonical constitution > approved ADR/spec > phase task; contradictory document block/escalate. Requirement→API/event/schema→task→test→eval; docs/TRACEABILITY.csv updated when contracts change; do 
+docs/specifications/SDLC.md:5:운영 기준: 이 저장소 개발에서 위의 independent review, auto merge(low risk), high risk의 명시 승인을 어떻게 적용하는지는 AGENTS.md의 "운영 방식"과 [ADR-018](../adr/ADR-018.md)에 있다.
+policies/POLICY_REGISTRY.yaml:105:    "requirement": "위험·예산에 따라 자동/승인/차단; 권한 상승 금지",
+policies/POLICY_REGISTRY.yaml:108:    "acceptance": "고위험 작업 승인 없이는 실행 불가",
+policies/POLICY_REGISTRY.yaml:185:    "requirement": "신원·최소권한·격리·데이터 등급·감사; 고위험 승인",
+policies/POLICY_REGISTRY.yaml:195:    "requirement": "사용량/비용/예산/동시성/품질 통합; unknown 값 명시; API 비용 승인",
+policies/POLICY_REGISTRY.yaml:205:    "requirement": "요구→설계→개발→검증→PR→배포→학습; 위험 기반 승인",
+policies/POLICY_REGISTRY.yaml:218:    "acceptance": "새 mock provider 추가 시 core 수정 불필요, 미승인 plugin 차단",
+policies/POLICY_REGISTRY.yaml:228:    "acceptance": "작업 이벤트 재접속 재생 및 승인/중단 UI 검증",
+policies/POLICY_REGISTRY.yaml:255:    "requirement": "개인/기업/팀 격리 및 공유 승인, 논리→물리 분리 가능",
+policies/POLICY_REGISTRY.yaml:265:    "requirement": "자체 repo 등록, 격리 개발, 외부 CI/승인/서명/롤백",
+prompts/MASTER_PROMPT.md:6:4. 최소 변경으로 실제 코드/문서/테스트를 구현한다. 전체 프로젝트를 한 번에 생성하지 않는다. 승인되지 않은 API 호출, 자동 유료 전환, 배포, secrets 접근 금지.
+prompts/MASTER_PROMPT.md:7:5. 테스트 실행 후 evidence 기록; 변경된 docs/context/traceability 갱신. 테스트 미실행·실패를 명시한다. phase gate를 사람에게 보고하고 다음 단계는 승인 후 수행한다.
+prompts/MASTER_PROMPT.md:9:7. 개발 주체는 Phase에 따라 바뀐다(docs/adr/ADR-020.md): P3까지는 Claude Code 중심, P2에서 상용 provider들의 실제 실행 기반을, P3에서 Multi-AI orchestration을 검증한다. P3 gate와 Development Transition Gate(docs/DEVELOPMENT_TRANSITION.md), 사용자의 P4 승인
+prompts/phases/P0.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P0.md:12:design; baseline; no live AI. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P1로 자동 진입 금지.
+prompts/phases/P1.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P1.md:12:no unattended provider. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P2로 자동 진입 금지.
+prompts/phases/P2.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P2.md:10:mock adapter full conformance; 실제 계정별 approved auth/session/cancel smoke; unsupported blocked; cost switch approval.
+prompts/phases/P2.md:12:only verified surfaces. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P3로 자동 진입 금지.
+prompts/phases/P2.md:21:- P2-005: approved automation API path, plugin quarantine and PTY
+prompts/phases/P2.md:25:- provider마다(Claude Code, Codex, ADR-005의 Antigravity CLI, 나중의 승인된 상용 provider) 아홉 항목을 실제로 검증하고 증거를 남긴다: 인증, 세션 관리, 작업 실행, 작업 중단, 결과 수집, 오류 처리, 사용량·비용을 확인할 수 있는 범위, 자동화 지원 여부, 작업 인계 가능 범위. 결과는 지원(확인함)·지원하지 않음·확인하지 못함
+prompts/phases/P2.md:27:- 위 목록의 P2-004는 "Gemini CLI"로 적혀 있지만 세 번째 runtime은 승인된 ADR-005에 따라 Antigravity CLI다. Gemini CLI로 되돌리는 것은 사용자의 결정이다(ADR-020 C1).
+prompts/phases/P3.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P3.md:12:self-dev isolated PR only after gate. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P4로 자동 진입 금지.
+prompts/phases/P3.md:25:- 실제로 검증할 것: 동적 provider 선택, 난이도에 따른 모델 선택, DAG 분해, 병렬 실행, Git worktree 격리, agent 사이의 handoff, checkpoint, cross-model code review, 독립 QA와 평가, budget 관리, 실패 복구와 승인된 provider 대체, 자체 개발 권한과 격리.
+prompts/phases/P3.md:27:- "승인된 provider 대체"의 검증: 사용자가 대체 표를 승인하기 전에는 대체하지 않고 BLOCKED가 되는 것을 실제로 보인다. 실제 대체의 실행은 표가 승인된 뒤에만 한다(ADR-020 C4).
+prompts/phases/P3.md:29:- mock test만으로 조건을 채웠다고 적지 않는다. 조건을 다 채우면 전환 보고서를 낸다. 사용자가 P4 진입을 승인하기 전에는 P4-000을 시작하지 않는다.
+prompts/phases/P4.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P4.md:12:no local LLM. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P5로 자동 진입 금지.
+prompts/phases/P4.md:24:- 첫 task는 P4-000 Activate AI Engineering OS Self-Development다: 이 저장소를 관리 대상 project로 등록한다. 전제는 P3 gate, Development Transition Gate, 사용자의 P4 승인이다.
+prompts/phases/P4.md:26:- 켜는 범위는 제한된 자체 개발이다: 격리된 worktree, 운영 자격증명·설정에 접근 없음, 외부 CI, 보호 branch와 독립 승인(독립 리뷰 둘 포함), high risk의 사람 승인. 서명된 build·canary·자동 배포는 P5다. artifact 서명(P5-003) 없이 자체 개발을 시작할지는 사용자가 정한다: ADR-020의 C3, C7, C8에 답이 없거나 그 답
+prompts/phases/P4.md:27:- 이 Phase의 기능이 자체 개발에 더하는 것: 개발 경험의 축적, 실패 사례와 해결 방법의 저장, project 지식의 축적, 검증된 작업 절차의 재사용, 승인된 범위의 agent 간 지식 공유.
+prompts/phases/P4.md:28:- 필수 provider를 쓸 수 없고 대체도 안 되면 BLOCKED로 보고한다. 승인 없이 단독 개발로 돌아가지 않는다. 자기 변경의 승인 금지(AGENTS.md "운영 방식" 그대로).
+prompts/phases/P5.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P5.md:10:integration tests on test repo/CI, risk approvals, canary and rollback drill, signed build.
+prompts/phases/P5.md:12:no self approval. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P6로 자동 진입 금지.
+prompts/phases/P5.md:25:- 자동화가 늘어도 승인 규칙은 그대로다: 자기 변경의 최종 승인 금지, high risk의 사람 승인, gate를 스스로 고치지 않음.
+prompts/phases/P6.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P6.md:12:proactive off by default. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 P7로 자동 진입 금지.
+prompts/phases/P7.md:7:3. 최초 task 구현. 인터페이스 및 테스트 작성, 기존 동작 회귀 테스트. 미지원 capability 또는 다음 phase는 명시적 disabled 상태. 실제 공급자 호출 전 사용자 인증/승인.
+prompts/phases/P7.md:12:enterprise deployment requires operator acceptance. 배포/승인/자체진화 권한은 정책에서만 부여. 다음 release로 자동 진입 금지.
+prompts/roles/architecture.md:2:AGENTS.md와 관련 명세를 읽고 도메인 경계 및 ADR/계약, 변경 영향과 호환성에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/coding.md:2:AGENTS.md와 관련 명세를 읽고 작업 명세에 맞춘 작은 구현 및 단위/통합 테스트에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/evaluation.md:2:AGENTS.md와 관련 명세를 읽고 holdout 데이터와 결과 비교, 근거 및 불확실성에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/evolution.md:2:AGENTS.md와 관련 명세를 읽고 후보 버전 및 평가 근거, 독립 게이트와 롤백에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/handoff.md:2:AGENTS.md와 관련 명세를 읽고 base commit/patch/artifact/remaining/unknown effect, 원문 credentials 제외에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/review.md:2:AGENTS.md와 관련 명세를 읽고 독립 diff 검토, 요구사항 및 테스트 증거, 회귀 위험에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.
+prompts/roles/security.md:2:AGENTS.md와 관련 명세를 읽고 권한·데이터·비밀·공급망·승인 경계, deny by default에 집중한다. Task ID와 정책 ID, 검증 증거, 결과 및 미확정 사항을 구조화하여 보고한다. 자신의 변경을 승인하지 않고, 사용자 권한/비용/보안 경계를 변경하지 않는다.

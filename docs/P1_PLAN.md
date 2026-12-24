@@ -5,7 +5,7 @@
 - 2026-12-19 변경: P1-005를 P1-005A(로그인과 세션)와 P1-005B(tenant 범위 API와 역할 권한)로 나눴다. 한 PR로 검토하기에 범위가 컸다.
 - 2026-12-19 변경: P1-001B에서 재접속 replay와 인증서 자동 갱신을 떼어 **P1-001D**로 만들었다(사용자 결정, [ADR-013](adr/ADR-013.md) 결정 7).
 - 2026-12-20 변경: P1-004A를 셋으로 나눴다(사용자 결정 D25): **P1-004A**(event 저장과 SSE 재생, 서버), **P1-004D**(화면 기반·로그인·`/overview`·`/workers`), **P1-004E**(`/settings/sync`). 화면은 Control Plane binary가 같이 낸다(D26).
-- 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인(2026-12-20부터: low risk이고 조건을 모두 채운 PR은 조건부 merge, [ADR-018](adr/ADR-018.md)), 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다.
+- 원칙은 P0와 같다: task 하나씩 순차 진행, task마다 별도 worktree `agent/<task-id>-<attempt>`와 PR, merge는 사용자 명시 승인(2026-12-20부터: low risk이고 조건을 모두 채운 PR은 조건부 merge, [ADR-018](adr/ADR-018.md)), 수용 기준을 통과하지 못하면 완료 처리하지 않는다. P2로 자동 진입하지 않는다(2026-12-24 소유자 지시 31, [ADR-038](adr/ADR-038.md): 그 변경이 main에 반영되고 검증된 뒤에는 P1 gate의 조건이 모두 채워지면 결과를 보고하고 답을 기다리지 않고 P2를 시작한다. gate가 채워지지 않으면 들어가지 않는 것은 그대로다).
 - 기계 판독용 상태는 [ACTIVE_TASKS](../context/ACTIVE_TASKS.yaml)가 원본이다.
 
 ## P1이 끝나면 되는 것
@@ -57,7 +57,7 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 9 | **P1-006** Compose 배포와 공급망 점검 | control·db Compose(화면은 Control Plane이 낸다: D26), `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
 | 10 | **P1-004C** 백업 manifest와 복구 훈련 | PostgreSQL·Git 백업과 manifest, 격리 환경 복원, hash와 tenant 격리 검증, `restore-test` | POL-025, POL-026 · AT-025, AT-026 | 복원 후 통합 테스트 통과, RPO/RTO 실측 기록 |
 | 11 | **P1-001C** 인증된 WSS fallback | gRPC와 같은 schema·인증·replay·fencing 계약 | POL-004 · AT-004 | 두 전송 방식이 같은 계약 테스트를 통과 (결정 D3) |
-| 12 | **P1 gate 보고** | 위 표의 증거 수집, 두 PC smoke, latency·memory 실측 | POL-029 | 사람 승인 |
+| 12 | **P1 gate 보고** | 위 표의 증거 수집, 두 PC smoke, latency·memory 실측 | POL-029 | 사람 승인(2026-12-24 소유자 지시 31, [ADR-038](adr/ADR-038.md): main에 반영되고 검증된 뒤에는 ADR-038 결정 2의 조건과 gate 보고서의 독립 리뷰 둘의 통과) |
 
 P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승인/중단 UI"와 AT-024의 "실행-판단-평가 연결"은 task 실행이 생기는 P3에서 완성된다. AT-025의 "파생 리빌드"는 파생 저장소가 생기는 P4다. P1에서는 해당 부분을 `PARTIAL`로 기록한다.
 
