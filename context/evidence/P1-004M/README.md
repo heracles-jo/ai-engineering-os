@@ -19,7 +19,7 @@ waiting for keepalive after 10s: stream ended: stream error: stream ID 1; INTERN
 
 ## 읽은 것과 바꾼 것
 
-- 빌드에 쓴 Go 1.27.5의 `net/http/internal/http2/server.go` 2098–2100행은 서버의 쓰기 한도로 stream에 timer를 건다. `SetWriteDeadline`(2740–2764행)은 지난 시각이면 바로 `onWriteTimeout`을 부른다. 그 밖에는 서버의 처리 goroutine에서 기존 timer를 멈추고, 영 시각이면 없애고, 미래 시각이면 새로 만들거나 다시 맞춘다. 이미 만료됐거나 닫혀 멈출 수 없으면 돌아간다. `onWriteTimeout`(1855–1863행)은 쓰기가 진행 중인지 묻지 않고 그 stream에 `ErrCodeInternal`과 `os.ErrDeadlineExceeded`를 붙인 `StreamError`를 보낸다. 기한을 넘긴 뒤 다음 쓰기에서 고쳐 걸 기회가 없다.
+- 빌드에 쓴 Go 1.27.5의 `net/http/internal/http2/server.go` 2098–2100행은 서버의 쓰기 한도로 stream에 timer를 건다. `SetWriteDeadline`(2740–2764행)은 지난 시각이면 바로 `onWriteTimeout`을 부른다. 그 밖에는 서버의 처리 goroutine에서 기존 timer를 멈추고, 영 시각이면 없애고, 미래 시각이면 새로 만들거나 다시 맞춘다. 이미 만료됐거나 닫혀 멈출 수 없으면 돌아간다. `onWriteTimeout`(1855–1863행)은 쓰기가 진행 중인지 묻지 않고 그 stream에 `ErrCodeInternal`과 `os.ErrDeadlineExceeded`를 붙인 `StreamError`를 쓰도록 요청한다. 실제 reset은 연결의 쓰기 순서를 기다린다. 기한을 넘긴 뒤 다음 쓰기에서 고쳐 걸 기회가 없다.
 - `internal/controlplane/events.go`의 `send`가 원래 쓰기를 마치며 잡던 `writing` 잠금 안에서 `SetWriteDeadline(time.Time{})`을 부른다. 기한 설정·Write·Flush 중 어디서 돌아가도 지난다. `context.AfterFunc`도 같은 잠금 아래 `inWrite`를 본다. 먼저 취소되면 기다리는 쓰기를 지금 끊고, 쓰기 정리가 먼저면 취소가 기한을 다시 걸지 않는다. 첫 message를 보낸 뒤부터 hub 종료를 받는 순서는 그대로다. keepalive를 앞당기거나 쓰기 한도를 늘리면 결정 7·8과 한계 5의 시간이 바뀌어 그렇게 하지 않았다.
 - [ADR-024](../../../docs/adr/ADR-024.md) 결정 2 끝의 P1-004K 문단대로 HTTP/2에서 `TrackWriteLimit`은 응답 전까지만 만료를 가른다. `WriteHeader`에서 `finish`가 남은 서버 기한을 돌려준다. 그 뒤 `SetWriteDeadline`은 그대로 전달되고 `finish`는 다시 인계하지 않는다. 첫 frame이 30초 기한을 10초 기한으로 바꾸고 flush 뒤에 푼다. 30초 기한은 남지 않는다. `write_limit.go`·인증·세션·권한·event 형식·재생은 바꾸지 않았다.
 
@@ -29,27 +29,29 @@ waiting for keepalive after 10s: stream ended: stream error: stream ID 1; INTERN
 |---|---|
 | 결정 7·8, 한가할 때와 세션 종료 | `TestIdleEventStreamTLS`의 session 경우(두 protocol)은 같은 응답에서 retry·ready와 15·30·45초의 keepalive를 끝까지 읽는다. 확인은 여는 때부터 하나씩 늘고 세션 사용은 0번이다. 45초 뒤 세션을 빼면 60초의 확인에서 다음 frame 없이 EOF이고 구독도 끝난다. |
 | 결정 8, 응답 시작과 서버 한도 | `TestWriteLimitHandoff`의 event 경우는 진입 때 해제, header에서 30초 인계, ready와 두 keepalive에서 각각 10·25·40초의 절대 기한과 매번 그 뒤 해제를 본다. `TestIdleEventStreamTLS`의 shutdown 경우는 15초 읽기·30초 쓰기 한도보다 긴 **한 번의 공백** 뒤 40초에 첫 keepalive를 받는다. hub를 닫은 시각에 EOF와 구독 반환을 본다. |
-| 결정 8, 오류 | `TestEventWriteFailureClearsDeadline`은 첫 frame에서 기한 설정·Write·Flush를 하나씩 실패시킨다. 실패한 단계까지 순서대로 불리고 끝에 해제가 한 번 있다. |
+| 결정 8, 오류 | `TestEventWriteFailureClearsDeadline`은 첫 frame에서 기한 설정·Write·Flush를 하나씩 실패시킨다. 실패한 단계까지 순서대로 불리고 frame 기한을 한 번 푼 뒤 HTTP/1 종료 기한 설정을 시도한다. |
 | 결정 8, 한계 5·14, 받지 않는 reader | `TestBlockedEventStreamTLS`의 deadline 경우는 본문을 읽지 않는다. 다음 event는 서버 buffer에 들어가지만 HTTP/1.1에서는 pipe, HTTP/2에서는 256 byte의 stream 수신 창 때문에 flush가 막힌다. `synctest.Wait`로 두 번째 flush에 들어가 구독이 남은 것을 확인한다. 두 경우 다 10초에 오류와 handler 반환·구독 해제를 본다. HTTP/1.1은 transport flush의 `os.ErrDeadlineExceeded`, HTTP/2는 그 뒤 본문을 읽은 쪽의 `INTERNAL_ERROR`까지 본다. 11초는 실패를 알리는 상한이다. |
 | 결정 8, 멈출 때 | 같은 test의 shutdown 경우는 막힌 뒤 hub를 닫으면 0초에 같은 결과다. `TestNoKeepaliveAfterHubClosedDuringLook`은 확인 도중 멈춘 경우를 본다. 기존 `TestClosingTheHubEndsEveryStream`(여는 중 포함)·`TestClosingTheHubEndsAStreamThatWaitsOnTheStore`·`TestClosingTheHubEndsAStreamThatWaitsOnItsReader`는 loopback이 필요하다. |
 | 결정 7, 한계 5, 확인의 나이 | `TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn`·`TestLooksAreAKeepaliveApartFromWhenTheyBegan`·`TestAStreamLimitsItsLooksAtTheStore`가 확인의 시작 시각과 한도를 본다. 종료를 즉시 알아내는 것은 아니다. 마지막 좋은 확인을 시작한 뒤 15초 안에는 쓰기가 시작될 수 있고 한 번에 최대 200개를 쓰는 데 10초까지 걸린다. 바쁠 때와 tenant·사용자 변경은 기존 `TestABusyStreamEndsWithItsSession`·`TestAStreamEndsWithItsSession`, 확인 뒤 보낼 것이 없는 경우는 `TestALookAfterAReadIsFollowedByAKeepalive`가 본다(loopback 필요). |
 
 ## 변형
 
-정상본이 통과한 뒤 `go test -race -count=1 -timeout 25s -overlay=<json> -run <해당 test> ./internal/controlplane`으로 한 번에 한 가지씩 바꿨다. 모두 컴파일되고 단언으로 실패했다(각각 1). overlay는 남기지 않았다.
+아래는 2026-12-25 후속 수정까지 포함해 다시 돌린 결과다. 정상본이 통과한 뒤 `go test -race -count=1 -timeout 25s -overlay=<json> -run <해당 test> ./internal/controlplane`으로 한 번에 한 가지씩 바꿨다. 모두 컴파일되고 단언으로 실패했다(각각 1). overlay는 남기지 않았다.
 
 | 변형 | 검출 |
 |---|---|
-| 해제 제거 | `TestIdleEventStreamTLS`의 HTTP/2가 10초에 reset, HTTP/1.1의 session 경우가 60초에 TLS 오류. `TestWriteLimitHandoff`에도 해제가 빠졌다. |
-| 성공할 때만 해제 | `TestEventWriteFailureClearsDeadline`의 set·write·flush 셋 모두 마지막 clear가 빠졌다. |
-| flush 전에 해제 | 같은 test가 `set write clear flush`를 보았다. `TestBlockedEventStreamTLS`의 두 protocol 다 11초에도 막혀 있었다. |
+| 해제 제거 | `TestIdleEventStreamTLS`의 HTTP/2가 10초에 reset됐다. HTTP/1.1은 이제 종료 때 새 기한을 받아 예전의 60초 TLS 오류가 나지 않는다. `TestWriteLimitHandoff`에도 해제가 빠졌다. |
+| 성공할 때만 해제 | `TestEventWriteFailureClearsDeadline`의 set·write·flush 셋 모두 종료 기한을 걸기 전 clear가 빠졌다. |
+| flush 전에 해제 | 같은 test가 `set write clear flush set`를 보았다. `TestBlockedEventStreamTLS`의 두 protocol 다 11초에도 막혀 있었다. |
 | 쓰기마다 기한을 거는 줄 제거 | 두 protocol 다 11초에도 막혀 있었다. |
 | 해제할 때 서버의 원래 기한 복원 | `TestIdleEventStreamTLS`에서 HTTP/2가 30초에 reset됐다. `TestWriteLimitHandoff`에서는 해제할 자리에 30초가 남았다. |
 | header에서 인계 생략 | `TestWriteLimitHandoff`에서 event와 설정 응답 모두 인계가 빠졌다. |
 | 응답을 시작한 뒤의 기한 변경 무시 | HTTP/2가 30초에 reset됐다. recorder에는 첫 해제와 인계만 남았다. |
 | 종료 callback에서 지금으로 기한을 옮기는 줄 제거 | `TestBlockedEventStreamTLS`의 shutdown 두 경우가 0초 대신 10초에 끝났다. |
+| HTTP/1 종료 기한 제거 | `TestHTTP1EventTermination`의 plain·TLS 각각 session·hub는 종료 시도 11초 뒤, cancel은 5초 뒤에도 연결이 active이고 쓰기가 막혀 있었다. `TestEventWriteFailureClearsDeadline` 세 경우 모두 마지막 set이 빠졌다. |
+| HTTP/2에도 종료 기한 설정 | `TestWriteLimitHandoff`의 event에 55초 기한이 하나 더 있었다. `TestHTTP2EventTermination`의 연결 쓰기는 그래도 막혀 있었다. |
 
-## 구현자가 돌린 명령과 결과
+## 구현자가 돌린 명령과 결과 (첫 수정)
 
 macOS arm64, Go 1.27.5. 처음에는 기본 build cache가 쓰기 금지여서 checkout 밖 임시 `GOCACHE`로 돌렸다. Go 검사에는 `GOPROXY=off GOSUMDB=off GOTELEMETRY=off`를 썼다. 별도로 `go doc net/http.HTTP2Config`를 한 번 이 설정 없이 호출해 Go가 module metadata를 조회하려다 sandbox에서 이름 해석이 거부됐다. 내려받거나 설치한 것은 없다. 아래 `$p`는 `./internal/controlplane/...`, `$c`는 `./cmd/controlplane/...`, `$e`는 `./internal/events/...`다.
 
@@ -72,6 +74,38 @@ existing='^Test(AnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn|LooksAre
 - `internal/controlplane`은 `TestEventsNeedASession`에서 IPv6 listener를 열지 못해 panic으로 중단됐다. `cmd/controlplane`은 `TestServeOpensTheBrowserListenerOverTLSOnly`·`TestBrowserListenerServesOnlyTLS`·`TestBrowserListenerWithoutACertificateIsPlain`·`TestServeWithoutTheStoreStartsWithAnOldGit`에서 IPv4 bind 실패를 보았다.
 - 범위 밖에서 본 test의 지연도 있다. bind가 금지된 곳에서 `go test -race -count=1 -v -run '^Test(ServeOpensTheBrowserListenerOverTLSOnly|BrowserListenerServesOnlyTLS|BrowserListenerWithoutACertificateIsPlain)$' ./cmd/controlplane`은 1이다. 첫 test는 0.37초에 bind 오류가 나고 뒤 둘은 각각 10.00초 뒤에 listener가 시작되지 않았다고 한 다음 cleanup에서 같은 오류를 보여 준다. `cmd/controlplane/browser_tls_test.go`의 `startBrowser`가 시작을 기다릴 때는 `bound`와 10초 timer만 보고 `done`은 cleanup에서야 읽는다. 제품의 10초 쓰기 한도와 무관하다. 수정하지 않았다.
 
+## 2026-12-25 후속 확인 — 마지막 frame 뒤에 응답을 끝내는 쓰기
+
+조정 agent가 독립 리뷰 전에 물었다. frame마다 기한을 풀면 handler가 돌아간 뒤 응답을 끝내는 쓰기는 무엇이 끊는가? **HTTP/1.1에서 끝 chunk의 한도가 사라졌다.** `internal/controlplane/events.go` 328–335행에서 응답을 시작한 HTTP/1에만 반환 시각부터 `h.writeTimeout`을 새로 건다. 마지막 frame을 쓴 지 얼마나 됐든 같다. `send`의 정리가 끝나면 `inWrite`가 거짓이므로 취소 callback은 그 기한을 옮기지 않는다. 응답 전 오류와 HTTP/2의 인계는 그대로다.
+
+### HTTP/1.1
+
+- Go 1.27.5 `net/http/server.go` 505–506, 1038–1041, 2153–2189행. handler를 부른 연결 goroutine이 반환 뒤 요청 context를 취소하고 `finishRequest`를 부른다. 1718–1730, 409–423행에서 응답 buffer를 비우고 `chunkWriter.close`가 연결 buffer에 `0\r\n`과 빈 줄을 쓴 뒤 그 buffer를 flush한다. 그 다음에야 2169행이 연결 쓰기 기한을 푼다. 재사용할 때 idle 한도는 읽기에 걸고 다음 요청 header를 읽고 돌아갈 때 서버 쓰기 기한을 다시 건다.
+- 1656–1662, 2060, 4282–4288, 1763–1767, 1804–1817행과 `bufio/bufio.go` 635–653, 676–696, 747–775행. 연결의 4 KiB writer는 쓰기 오류를 기억한다. 앞서 실제 연결 쓰기가 실패했으면 추가 WriteString·Flush도 그 오류로 돌아가고 종료 때 재시도하지 않는다. `checkConnErrorWriter`도 첫 오류를 기록하고 context를 취소하며 서버는 그 연결을 재사용하지 않는다. 마지막 flush가 **성공**한 경우에는 끝 chunk가 새로 막힐 수 있다. handler와 구독은 이미 끝났지만 연결과 그 goroutine은 peer·OS·서버가 끊을 때까지 남을 수 있었다.
+- `TestHTTP1EventTermination`은 `Serve`와 `ServeTLS`에서 ready를 정확히 읽고 멈춘다. `net/pipe.go` 181–207행의 pipe에는 여유 buffer가 없어 다음 쓰기가 바로 막힌다. 실제 TCP에서는 끝 5 byte나 이를 담은 TLS record가 대개 송신 buffer에 들어간다. 직전 쓰기 직후 여유가 모자라고 계속 진행이 없어야 같은 지연이 생겨 pipe에서 훨씬 쉽게 보인다. 실제 발생률과 재전송 시간은 재지 않았다.
+- `543ef47`의 `events.go`만 overlay로 돌리면 3초에 hub가 닫힌 경우 절대 시각 10초에, 15초에 세션 종료를 본 경우 이미 기한이 지나 즉시 실패했다. 첫 수정에서는 두 transport의 두 경우 모두 종료 시작 11초 뒤에도 오류 없이 쓰는 중이었다(`go test -race -count=1 -run '^TestHTTP[12]EventTermination$' ./internal/controlplane` exit 1). 후속 수정 뒤에는 종료 시작 10초 뒤 `os.ErrDeadlineExceeded`다. 추가한 요청 context 취소 경우는 1초에 취소하고 설정한 4초 뒤 실패한다. 후속 수정을 뺀 변형에서는 5초 뒤에도 막혀 있다. 세 경우 모두 handler 반환·구독 해제·frame flush 성공을 따로 확인했다. 읽는 상대의 정상 EOF는 `TestIdleEventStreamTLS`가 본다.
+- `crypto/tls/conn.go` 153–157, 1422–1454, 1470–1482행. TLS도 기한을 아래 연결에 전달한다. 응답 쓰기가 끝난 뒤 TLS 자체의 `close_notify`에 별도 5초가 들 수 있다. test는 첫 쓰기 오류 시각과 그 뒤 5초 이내의 StateClosed를 구분한다.
+
+### HTTP/2
+
+아래 경로는 Go의 `net/http/internal/http2/` 기준이다.
+
+- `server.go` 2300–2332, 2944–2949, 2775–2795, 2640–2649, 1002–1034행. `runHandler`가 정상 반환 뒤 `handlerDone`에서 flush한다. 이미 본문을 비운 이 GET은 빈 DATA에 END_STREAM을 붙이고 frame 처리나 stream·연결 종료를 기다린다. `writesched.go` 108–128행은 빈 DATA와 RST_STREAM을 창 검사 전에 통과시킨다. `TestHTTP2EventTermination/zero_window`는 ready 크기만큼만 창을 열었다. 본문을 읽어 창을 돌려주기 전에 Idle이 됐고 이어 ready와 EOF를 읽었다.
+- `server.go` 714–725, 1116–1127, 1176–1190, 1200–1255, 1268–1314, 1572–1614행과 `write.go` 65–71, 108–114행. 연결마다 비동기 쓰기는 한 번에 하나다. END_STREAM이 서버 buffer에 들어가면 이 GET은 `closeStream`에서 timer를 멈추고 닫힐 수 있다. 뒤의 실제 연결 flush는 따로 막힐 수 있다. 앞의 연결 flush부터 막혔다면 END_STREAM도 그 뒤에 기다린다. 1855–1863, 1049–1059, 2740–2764행의 만료 처리도 같은 경로로 reset을 요청한다. stream timer로 막힌 연결 쓰기를 끊을 수 없다. timer를 푼 채 이미 닫힌 stream에는 반환 때 새 timer를 걸 위험도 있다.
+- `cmd/controlplane/browser_tls.go` 84–98행, Go `net/http/server.go` 2012–2029행과 `net/http/http2.go` 52–71, 194–215행, `config.go` 28–32, 50–66, 103–111행, `server.go` 260–267, 804–812, 863–865, 895–902, 1351–1363, 2098–2100행, `http2.go` 319–340행. TLS handshake 기한은 풀린다. 서버의 30초는 stream timer다. 연결의 `WriteByteTimeout`은 0이라 바로 `conn.Write`한다. idle 60초에 요청하는 GOAWAY도 쓰기 순서를 기다리고 그 쓰기가 끝나야 종료 timer를 시작할 수 있다.
+- client transport의 읽기를 한 keepalive 뒤 멈췄다. 원래 frame 기한이 지나기 전에 종료하도록 이 HTTP/2 종료 test에서는 간격을 3초로 줄였다. `final_flush`는 hub 종료 뒤 Idle, `earlier_flush`는 한 번 더 keepalive를 보내고 hub를 닫아 Active였다. 두 경우 모두 응용 handler는 돌아왔고 65초 뒤에도 연결 쓰기가 막혀 있었다. `543ef47` overlay와 후속 수정본에서 같았다. HTTP/2 종료 timer를 더한 변형도 같았다. 연결 단위 한도는 이 변경 전부터 없었다. 다른 stream에도 영향을 주는 서버 설정은 바꾸지 않았다.
+
+### 종료와 검증
+
+- ADR-019 결정 8 및 ADR-024 결정 2, `cmd/controlplane/main.go` 603–605, 654–669, 678–694행. gateway 종료와 drain 뒤 browser의 Shutdown이 hub를 닫도록 등록돼 있다. 10초가 지나면 요청을 `http.ErrServerClosed`로 취소하고 Close하며 종료 오류를 돌려준다. Go `net/http/server.go` 3226–3244, 3276–3315, 3328–3351행, `crypto/tls/conn.go` 1434–1442행. 진행 중인 Write가 있으면 TLS Close도 바로 아래 연결을 닫는다. HTTP/2의 Idle 통지는 hook에만 간다(`internal/http2/server.go` 570–575행). 바깥 연결은 ServeConn을 기다리며 Active다.
+- 두 새 test의 `endingStream.shutdown`은 Shutdown과 Close를 직접 부른다. HTTP/1은 hub가 닫혀 끝 chunk가 막히게 하고 쓰기 한도를 20초로 늘려 Close만 분리해 보았다. HTTP/2는 이미 막힌 두 경우를 보았다. 모두 유예 10초를 다 쓰고 DeadlineExceeded가 났으며 같은 시각에 Close로 쓰기가 풀리고 StateClosed가 됐다. 이 경로에서 종료가 더 지연되지 않았다. 실제 `runListeners`의 취소 원인과 순서는 기존 `TestBrowserShutdownCutsPendingRequests`·`TestListenerShutdownTiming`이 본다. 한도 둘이 동시에 만료되는 모든 순서나 process 전체 종료 시간은 검증하지 않았다.
+- test 작성 중 읽기 중지와 관찰 값의 race를 찾아 channel·atomic과 관찰 순서로 고쳤다. Idle 통지만 보고 기한 없는 Shutdown을 시도한 실험은 멈춰 중단했고 4초 test timeout으로 재현했다. 위의 바깥 연결 상태를 확인하고 실제 유예를 쓰는 test로 바꿨다.
+- 최종 `changed`는 아래와 같다. 첫 수정과 같은 오프라인 환경에서 `gofmt -l internal/controlplane`(출력 없음), `go vet $p $c`, `go vet -tags integration $p $c`, `git diff --check` 모두 0이다. `go test -race -count=50 -run "$changed" ./internal/controlplane`은 0(6.259초), `GOMAXPROCS=1`로도 0(6.541초)이다. `go test -race -count=5 -run '^Test(BrowserShutdownCutsPendingRequests|ListenerShutdownTiming|ListenerFailureLevel)$' ./cmd/controlplane`은 0(2.034초)이다. 변형 표 10개를 모두 다시 검출했다. DB·실제 socket·브라우저는 이번에 돌리지 않았다.
+
+```sh
+changed='^Test(IdleEventStreamTLS|BlockedEventStreamTLS|WriteLimitHandoff|EventWriteFailureClearsDeadline|HTTP[12]EventTermination)$'
+```
+
 ## 조정 agent에게 남은 확인
 
 - loopback이 되는 장비에서 위 세 package의 `-race -count=5`를 다시 돌리고, 일회용 DB 환경에서 `go test -race -tags integration -count=1 ./internal/controlplane/... ./cmd/controlplane/... ./internal/events/...`로 `TestEventsOverHTTP`와 재생·세션 종료 등을 확인한다.
@@ -81,10 +115,10 @@ existing='^Test(AnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn|LooksAre
 
 결정 8의 첫 문단 끝에 더한다.
 
-> **(2026-12-25에 더한 것, P1-004M)** ‘쓰기마다 10초’는 한 번에 보낼 내용을 쓰기 시작할 때부터 flush가 끝날 때까지의 한도다. HTTP/2에서는 기한이 지나면 쓰는 중이 아니어도 그 stream이 reset된다. 그래서 HTTP/1.1과 HTTP/2 모두 쓰기가 끝나면 성공·실패에 관계없이 기한을 풀고, 다음 쓰기까지 서버의 30초 기한도 다시 걸지 않는다.
+> **(2026-12-25에 더한 것, P1-004M)** ‘쓰기마다 10초’는 한 번에 보낼 내용을 쓰기 시작할 때부터 flush가 끝날 때까지의 한도다. HTTP/2에서는 기한이 지나면 쓰는 중이 아니어도 서버가 그 stream의 reset을 요청한다. 두 protocol 모두 frame 쓰기가 끝나면 성공·실패에 관계없이 기한을 풀고, 다음 쓰기까지 서버의 30초 기한도 다시 걸지 않는다. HTTP/1.1은 handler 반환 뒤 서버가 쓰는 끝 chunk와 flush에 반환 때부터 별도 10초를 준다.
 
 한계 14에는 HTTP/2의 흐름 제어가 빠져 있다. 다음을 더한다.
 
-> **(2026-12-25에 더한 것, P1-004M)** 위의 ‘socket buffer가 찼을 때만’은 HTTP/1.1에서 쓰기가 막히는 예다. HTTP/2에서는 상대가 stream의 흐름 제어 창을 늘려 주지 않아도 쓰기가 막힐 수 있다. 10초는 쓰기와 flush에 걸린 시간이고, reader가 사라진 뒤 흐른 시간이 아니다.
+> **(2026-12-25에 더한 것, P1-004M)** 위의 ‘socket buffer가 찼을 때만’은 HTTP/1.1에서 쓰기가 막히는 예다. HTTP/2에서는 상대가 stream의 흐름 제어 창을 늘려 주지 않아도 쓰기가 막힐 수 있다. 10초는 handler가 쓰기와 flush에 건 한도다. reader가 사라진 때부터 세지 않는다. HTTP/2에서 END_STREAM을 붙인 빈 DATA는 창을 쓰지 않지만 연결 쓰기가 막히면 END_STREAM과 reset도 기다릴 수 있다. 현재 서버에는 HTTP/2 연결 쓰기 자체의 한도가 없다.
 
 ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 한도를 쓴다”는 그대로 맞는다. 그 문장은 바꾸지 않는다. 승인된 ADR의 변경은 조정 agent가 맡고 merge 때 소유자의 명시 승인을 받는다.

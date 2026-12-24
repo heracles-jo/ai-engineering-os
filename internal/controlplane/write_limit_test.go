@@ -193,7 +193,8 @@ func TestEventWriteFailureClearsDeadline(t *testing.T) {
 			r.AddCookie(&http.Cookie{Name: loopbackCookieName, Value: testToken})
 			w := &failingEventWriter{ResponseWriter: httptest.NewRecorder(), fail: fail}
 			router.ServeHTTP(w, r)
-			if want := append(slices.Clone(steps[:i+1]), "clear"); !slices.Equal(w.steps, want) {
+			// Clear the frame deadline, then bound HTTP/1's final flush.
+			if want := append(slices.Clone(steps[:i+1]), "clear", "set"); !slices.Equal(w.steps, want) {
 				t.Errorf("got %v, want %v", w.steps, want)
 			}
 		})
