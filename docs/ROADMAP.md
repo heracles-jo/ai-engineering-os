@@ -66,11 +66,11 @@
 | P1 | 기존 개발과 Gate 마무리. 범위를 늘리지 않는다 | 바뀐 것이 없다 |
 | P2 | Provider Adapter Contract, Runtime Capability Detection | P2-001(넓힘), P2-002–P2-004(넓힘) |
 | P2 | Multi-Machine Provider Inventory, Authentication Profile | P2-011 |
-| P2 | Agent Session Lifecycle, Execution 및 Cancel, Streaming Event | P2-012 |
+| P2 | Agent Session Lifecycle, Execution 및 Cancel, Streaming Event | P2-012. run을 보내기 전의 두 통제(직전의 인증서 상태 재확인, key 보호가 약하거나 확인되지 않은 Worker에 높은 위험의 run을 보내지 않는 것)가 함께 온다(ADR-039 결정 3) |
 | P2 | Terminal Consent, Plugin 및 MCP 확장 기반 | P2-005(넓힘), P2-015 |
 | P2 | 최소 OpenTelemetry 연동 | P2-013. 장비 밖으로 내보내는 exporter·collector·dashboard는 별도 승인이다 |
 | P2 | 기본 Provider 및 Session 관제 화면 | P2-014 |
-| P2 | OS Abstraction Layer, Cross-Platform Worker | P2-001(경계의 분석), P2-006 |
+| P2 | OS Abstraction Layer, Cross-Platform Worker | P2-001(경계의 분석과 열다섯 기능의 interface), P2-006, P2-016(Worker 업데이트와 rollback의 OS별 부분. 서명·배포는 별도 승인) |
 | P2 | Windows Native 지원 구현 | P2-007. Windows의 key 보호 방식은 별도 승인이다 |
 | P2 | Provider별 OS 호환성 검증 | P2-008 |
 | P2 | Cross-Platform 통합 테스트, CI matrix(지시 29 §6) | P2-009, P2-010 |
@@ -85,8 +85,8 @@
 | P7 | Enterprise Management, Multi-Tenant Organization, 중앙 권한 및 정책 관리 고도화, 대규모 분산 장비 운영 | P7-001(넓힘)–P7-004 |
 | P7 | Enterprise 환경 인증 및 대규모 호환성 검증 | P7-005 |
 
-- **P2의 기간.** P2의 범위가 늘었다(task 다섯에서 열다섯). 위의 "3–4주"는 그 전의 추정이고 이 문서에서 다시 추정하지 않았다: P2의 계획을 세울 때(P2 prompt의 작업 분해 2) 다시 잡는다.
-- **플랫폼의 검증.** Phase의 gate 보고서는 [플랫폼 표](architecture/COMMAND_CENTER_GAP.md)의 상태를 갱신하고, 장비가 없어 남은 검증을 항목마다 적는다. 그것만 남았으면 Phase를 넘어가는 기존 절차를 그대로 따른다(지시 30의 9). 구현 결함, 보안 문제, 데이터 유실 위험, 필수 CI의 실패, 필수 수용 기준의 미충족은 지금처럼 gate를 막는다(ADR-040 결정 8).
+- **P2의 기간.** P2의 범위가 늘었다(task 다섯에서 열여섯). 위의 "3–4주"는 그 전의 추정이고 이 문서에서 다시 추정하지 않았다: P2의 계획을 세울 때(P2 prompt의 작업 분해 2) 다시 잡는다.
+- **플랫폼의 검증.** Phase의 gate 보고서는 [플랫폼 표](architecture/COMMAND_CENTER_GAP.md)의 상태를 갱신하고, 장비가 없어 남은 검증을 항목마다 적는다. 장비 대기는 가지지 않은 장비가 있어야 하는 검증만이다(무엇이 없는지는 플랫폼 표 아래의 표). 그것만 남았으면 Phase를 넘어가는 기존 절차를 그대로 따른다(지시 30의 9). 구현 결함, 보안 문제, 데이터 유실 위험, 필수 CI의 실패, 필수 수용 기준의 미충족은 지금처럼 gate를 막는다(ADR-040 결정 8).
 
 ## 개발 주체의 전환 (Evolutionary Bootstrap, [ADR-020](adr/ADR-020.md))
 POL-029를 풀어 적은 것이다. Phase의 범위와 Gate는 위 그대로다.

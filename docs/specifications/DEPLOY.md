@@ -4,6 +4,6 @@ P1 Compose control/web/db + optional object filesystem dev adapter; Worker nativ
 Release: CI builds Go and web reproducibly, SBOM, vuln/license scanning, sign, checksums, staged rollout. Worker drain + version handshake. Universal rollback only if schema backwards-compatible; otherwise restore drill/forward fix. Deployment topology user chooses; NAS backup and local M4 capacity measure.
 
 ## 지원 목표와 검증 상태 (2026-12-24, [ADR-040](../adr/ADR-040.md))
-- **지원 목표**(소유자 지시 29): macOS arm64, macOS amd64, Linux amd64, Linux arm64, Windows amd64 native, Windows arm64 native, Windows WSL2. Windows는 WSL2 없이도 돈다. Control Plane의 container 배포 대상으로 Docker, Podman, Synology NAS를 고려한다. iOS·iPadOS·Android는 responsive web으로 하는 원격 관제 대상이다.
+- **지원 목표**(소유자 지시 29): macOS arm64, macOS amd64, Linux amd64, Linux arm64, Windows amd64 native, Windows arm64 native, Windows WSL2. Windows는 WSL2 없이도 독립적으로 동작할 수 있어야 한다(목표다: 지금 Windows에서 실행해 본 것은 없다). Control Plane의 container 배포 대상으로 Docker, Podman, Synology NAS를 고려한다. iOS·iPadOS·Android는 responsive web으로 하는 원격 관제 대상이다.
 - **목표와 검증된 지원은 다르다.** 플랫폼마다의 검증 상태(IMPLEMENTED, BUILD_VERIFIED, CI_VERIFIED, VM_VERIFIED, PHYSICAL_DEVICE_VERIFIED, NOT_VERIFIED)는 [플랫폼 표](../architecture/COMMAND_CENTER_GAP.md) 한 곳에 있다. 그 표의 상태가 받쳐 주지 않는 플랫폼을 지원한다고 적지 않는다.
 - Worker의 service: launchd user agent, systemd user unit, Windows service를 OS Adapter의 한 기능으로 만든다(P2-006, P2-007. 할지와 범위는 BL-049의 소유자 결정).

@@ -26,13 +26,13 @@ Natural language creates proposed command, preview exact scope/action/cost, exec
 | Machines / Workers | `/workers` (있다) | 이름·상태·마지막 신호·version·OS·인증서·설정 상태·폐기가 있다. 더할 것: capability와 provider inventory, health, 세션 수, drain과 사용 중지(P2), CPU·memory·disk와 그룹·tag(P3) | P2-014, P2-012, P3-008 |
 | AI Providers | `/providers` | 장비별 설치·version·실행 가능 여부·인증 상태·model과 effort·capability마다의 지원 상태. 로그인은 화면에서 하지 않는다: 그 장비에서 하는 방법을 안내한다 | P2-014 |
 | Agents | `/agents` | template, instance의 상태 | P3-008 |
-| Active Sessions | `/sessions` (새 route) | 모든 장비의 세션 목록. 장비·사용자·project·provider·상태로 거른다. Managed와 Discovered를 구분해 보이고 Discovered에는 제어가 없다 | P2-014 |
+| Active Sessions | `/sessions` (새 route) | 모든 장비의 세션 목록. 장비·사용자·project·provider·상태로 거른다. Managed와 Discovered를 구분해 보인다. Discovered 세션의 줄에는 run도 제어도 없다: P2에서 그 세션에 대한 제어 요청은 서버가 모두 거절하고, 화면은 그 단추를 두지 않는다(조건부로 켜지는 제어도 없다) | P2-014 |
 | Projects | project switcher, `/projects/:id/tasks` | API는 있다. 화면이 없다 | P3-008 |
 | Tasks | `/projects/:id/tasks` | | P3-008 |
 | Runs | `/runs/:id` | 한 run의 timeline과 상태는 P2, 판단 후보와 checkpoint는 P3 | P2-014, P3-008 |
-| Terminal | `/runs/:id`의 attach (독립 route가 아니다) | 사람의 attach만. 계약은 별도 명세와 승인 | P2-005 |
+| Terminal | `/runs/:id`의 attach (독립 route가 아니다) | 사람의 attach만. Control Plane의 인증·권한·정책·감사를 거친다(브라우저가 Worker에 직접 붙지 않는다). 계약은 별도 명세와 승인 | P2-005 |
 | Git / Worktrees | `/projects/:id/tasks`와 `/runs/:id`의 일부 | branch, worktree, patch | P3-008 |
-| Skills, MCP Servers, Plugins | `/integrations`의 tab | 종류별 목록, 범위, version, 켜고 끄기, 호환되지 않는 설정. Prompt·Rule·Hook·Subagent template도 같은 곳의 tab이다. Hook은 목록만 보이고 배포할 수 없다 | P2-015 |
+| Skills, MCP Servers, Plugins | `/integrations`의 tab | 종류별 목록, 범위, version, 켜고 끄기, 호환되지 않는 설정. Prompt·Rule·Hook도 같은 곳의 tab이다. Hook은 목록만 보이고 배포할 수 없다. Subagent template의 tab은 그 registry가 생기는 P3다 | P2-015. Subagent template은 P3-003 |
 | Configuration Sync | `/settings/sync` (있다) | 범위, revision, diff, 충돌, 되돌리기가 있다 | — |
 | Approvals | `/security`의 승인, 세션 화면의 승인 대기 표시 | 대기의 표시는 P2, 승인 결정은 P3 | P2-014, P3-008 |
 | Resources & Usage | `/resources` | 세션별 사용량의 표시는 P2(세션 화면), 예약·budget은 P3 | P2-014, P3-008 |

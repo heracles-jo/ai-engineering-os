@@ -11,7 +11,7 @@
   - `IMPLEMENTED_AND_VERIFIED`: 장비 목록(`GET /v1/workers`의 route), OS와 architecture의 보고(Worker가 `runtime.GOOS`/`GOARCH`로 채운다), console의 세 화면(`/overview`, `/workers`, `/settings/sync`)
   - `PARTIALLY_IMPLEMENTED`: Worker capability(보내는 id가 key 보관 방식 하나다), telemetry(파일 머리말이 "The only sink in P1 is structured local logging"이라고 적는다), 반응형(Playwright의 project가 "Desktop Chrome" 하나다), navigation(항목 셋)
   - `SPECIFIED_NOT_IMPLEMENTED`: provider 목록(OpenAPI의 초안 operation이고 구현된 tag 밖이다), 배정·취소·결과(proto의 초안 message. gateway는 Worker의 `Result`를 "no attempt is assigned to this Worker"로 거절한다), Task 상태 열다섯(orchestration 명세)
-  - `MISSING`: process group·job object·PTY(`cmd`와 `internal`의 test 아닌 code에 0곳), OTLP exporter와 metric library(`go.mod`에 없다), 세션·run·provider table(migration은 00001–00012), 브라우저 terminal library(`web/package.json`에 없다)
+  - `MISSING`: process group·job object·PTY(`cmd`와 `internal`의 test 아닌 code에 0곳), OTLP exporter와 metric을 만들고 내보내는 code(`go.mod`에 exporter module과 metric SDK가 없다. `go.opentelemetry.io/otel/metric`은 간접 요구로만 있다: metric을 만드는 code도 pipeline도 없다), 세션·run·provider table(migration은 00001–00012), 브라우저 terminal library(`web/package.json`에 없다)
   - `REQUIRES_DECISION`: 양쪽의 문장(Runtime 명세 "native session ID는 해당 worker/auth에서만 참조", 연속성 명세 "Secrets and raw native session excluded", 동기화 명세 "executable hook은 기본 제외", ADR-014의 실행 파일 거절과 한계 13)
   - `NOT_APPLICABLE`: Worker 명세 "no arbitrary remote SSH root"
   - 그 밖에: 계약 검사의 정규식과 고정 값(`api/contract_test.go`, `internal/controlplane/contract_test.go`), OS별 파일(`dirlock_{unix,windows,other}.go`, `configsync`의 `lock_{unix,other}.go`·`inode_{darwin,linux,other}.go`), `keyfile`의 권한 bit 검사, `gitexec`의 PATH, 여섯 대상의 cross build와 vet(직접 돌렸다), backlog registry의 관련 항목(`origin/agent/OPS-009-1`의 `880a61b`, 229개)
@@ -32,29 +32,31 @@
 
 ## 2. 차이 표
 
-Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자는 "그 프로젝트에 그 기능이 실제로 있다"(조사에서 code나 문서로 본 것)는 뜻이고, "—"는 넷 어디에도 없다는 뜻이다. 상태가 같은 기능은 한 줄로 묶었다. "추가 승인"의 번호는 ADR-039 "별도 승인으로 남는 것"의 번호다.
+Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자는 "조사가 그 프로젝트에서 그 기능을 code나 문서로 보았다고 보고했다"는 뜻이고, "—"는 "조사가 넷 어디에서도 보지 못했다"는 뜻이다: 없다는 증명이 아니다. 조사가 읽은 revision과 출처의 위치는 이 저장소에 기록되어 있지 않다(5절). 상태가 같은 기능은 한 줄로 묶었다.
+
+**"추가 승인" 열.** 번호는 ADR-039 "별도 승인으로 남는 것"의 번호다(7은 실제 provider 호출과 실제 로그인의 허락·BL-227, 11은 사람 없는 실행의 결정·BL-164, 12는 terminal 내용의 기록, 13은 업데이트의 서명·배포, 14는 밖에서 시작된 세션의 제어). "[결정] BL-nnn"은 구현하기 전에 그 항목에 대한 소유자의 결정이 있어야 한다는 뜻이다. "아니오"는 이 줄의 일이 승인된 범위의 설계·구현 작업이고 새 결정이 필요 없다는 뜻일 뿐이다: merge 때의 명시 승인(migration, 인증·권한, gate 파일)은 그 변경의 종류로 정해지고 이 열이 면제하지 않는다. task마다의 네 구분([설계]·[결정]·[허락]·[merge])은 [task catalog](../TASK_CATALOG.md)에 있다.
 
 ### 장비 관리 (지시 28 §4)
 
 | Reference | 기능 | 기존 AEOS 구현 상태 | GAP | 반영 Phase | 관련 Task | 추가 승인 필요 여부 |
 |---|---|---|---|---|---|---|
 | A·B | 등록된 전체 장비 목록, OS 및 Architecture, 연결 상태 및 마지막 Heartbeat, Worker Version | IMPLEMENTED_AND_VERIFIED | OS는 자기 보고 문자열 하나다(OS version·kernel 없음, WSL2를 Linux와 가르지 못한다). version의 min/max 협상 없음 | P1(끝남), 보완 P2 | P1-001A·B·D, P1-004D. 보완: P2-011, P2-008, BL-051 | 아니오 |
-| — | 인증서 상태 및 폐기 | IMPLEMENTED_AND_VERIFIED | 인증서 줄과 거절을 읽는 API·화면 없음 | P1(끝남) | P1-001A·D. BL-059 | 아니오 |
+| — | 인증서 상태 및 폐기 | IMPLEMENTED_AND_VERIFIED | 인증서 줄과 거절을 읽는 API·화면 없음 | P1(끝남). 읽는 길은 결정 뒤 | P1-001A·D. BL-059 | [결정] BL-059(인증서 거절의 감사 기록, 감사 행과 인증서 행을 읽는 길) |
 | A·B | Host 상태 | PARTIALLY_IMPLEMENTED | active/revoked와 접속 여부뿐이다. stale·handshake mismatch 표시와 host의 health 신호 없음 | P2 | P2-012(health), P2-014 | 아니오 |
 | — | Worker Capability | PARTIALLY_IMPLEMENTED | id 하나(key 보관 방식)만 보낸다. runtime·provider capability 없음. console이 읽지 않는다 | P2 | P2-001, P2-011, P2-014 | 4·5 |
 | A·B | CPU, Memory, Disk | SPECIFIED_NOT_IMPLEMENTED | 명세는 등록 때의 free RAM·disk만 말한다. 보고 field도 읽는 code도 없다 | P2(등록 때의 값), P3(주기 값과 routing) | P2-006, P2-011, P3-002 | 3·4 |
 | — | 장비별 실행 중인 Agent 수, 장비별 동시 실행 제한 | SPECIFIED_NOT_IMPLEMENTED | attempt table도 Worker별 한도 설정도 없다 | P2(세션 수), P3(한도) | P2-012, P2-014, P3-002 | 4 |
 | — | 그룹 및 Tag | MISSING | `workers`에는 이름뿐이다 | P3 | P3-002(routing 조건), P3-008 | 4 |
-| A(owner·member) | 사용자 및 Team 소속 | PARTIALLY_IMPLEMENTED | owner와 tenant는 있고 RLS로 지킨다. Team entity 없음 | P7 | P7-001. BL-022 | 아니오 |
+| A(owner·member) | 사용자 및 Team 소속 | PARTIALLY_IMPLEMENTED | owner와 tenant는 있고 RLS로 지킨다. Team entity 없음 | P7 | P7-001. BL-022 | [결정] BL-022(조직 계층). 인증·권한이어서 merge 때 명시 승인 |
 | — | 장비 Drain 및 사용 중지 | PARTIALLY_IMPLEMENTED | 폐기(되돌릴 수 없다)뿐이다. drain과 되돌릴 수 있는 중지 없음 | P2 | P2-012 | 4(권한 action 포함) |
 
 ### AI provider 관리 (§4)
 
 | Reference | 기능 | 기존 AEOS 구현 상태 | GAP | 반영 Phase | 관련 Task | 추가 승인 필요 여부 |
 |---|---|---|---|---|---|---|
-| A·B·C·D | 장비별 설치된 AI CLI 자동 탐색, 실제 CLI Version 확인, 실행 가능 여부 | SPECIFIED_NOT_IMPLEMENTED | provider·runtime·adapter code가 없다. git을 찾고 version을 읽는 code(`gitexec`)가 같은 꼴의 선례다 | P2 | P2-001, P2-006, P2-002–004, P2-011 | 7(실제 호출 전) |
-| A·C | 인증 상태 | SPECIFIED_NOT_IMPLEMENTED | AuthenticationProfile은 글뿐이다 | P2 | P2-011, P2-002–004 | 4·7 |
-| A·B·C | 지원 Model 및 Capability, 지원 Reasoning Effort, Interactive 지원 여부, 공식 Automation 지원 여부, Session Resume 지원 여부, 사용량 및 비용 조회 가능 여부 | SPECIFIED_NOT_IMPLEMENTED | 초안 schema만 있다. `policyStatus`·`quotaVisibility`는 값 목록이 없는 문자열이다 | P2 | P2-001, P2-002–004 | 7. automation의 사용은 ADR-020 C2 |
+| A·B·C·D | 장비별 설치된 AI CLI 자동 탐색, 실제 CLI Version 확인, 실행 가능 여부 | SPECIFIED_NOT_IMPLEMENTED | provider·runtime·adapter code가 없다. git을 찾고 version을 읽는 code(`gitexec`)가 같은 꼴의 선례다 | P2 | P2-001, P2-006, P2-002–004, P2-011 | 7(실제 CLI로 하는 단계만. fake로 하는 구현에는 필요 없다) |
+| A·C | 인증 상태 | SPECIFIED_NOT_IMPLEMENTED | AuthenticationProfile은 글뿐이다 | P2 | P2-011, P2-002–004 | 4. 실제 CLI에 묻는 단계는 7 |
+| A·B·C | 지원 Model 및 Capability, 지원 Reasoning Effort, Interactive 지원 여부, 공식 Automation 지원 여부, Session Resume 지원 여부, 사용량 및 비용 조회 가능 여부 | SPECIFIED_NOT_IMPLEMENTED | 초안 schema만 있다. `policyStatus`·`quotaVisibility`는 값 목록이 없는 문자열이다 | P2 | P2-001, P2-002–004 | 실제 CLI 단계는 7. 사람 없는 automation을 켜는 것은 11(그 전에는 DISABLED_BY_POLICY) |
 | A·C | Provider별 상태 및 오류 | SPECIFIED_NOT_IMPLEMENTED | 초안 operation(지금은 404) | P2 | P2-011, P2-014. BL-116 | 4 |
 | —(A·B는 계정 e-mail을 중앙에 보낸다) | (규칙) Credential은 모으지 않고 인증 상태와 참조만 | PARTIALLY_IMPLEMENTED | 막는 장치는 있고 test가 본다(계약 검사, 동기화의 거절 목록, 비밀 scan). 참조 entity가 없다 | P2 | P2-011 | 4 |
 
@@ -66,9 +68,9 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | — | 사용자별, 마지막 활동 시간 | MISSING | run의 사용자와 세션의 마지막 활동을 말하는 문장이 없다 | P2 | P2-012 | 4 |
 | D | 현재 Task, 현재 Git Branch 및 Worktree | SPECIFIED_NOT_IMPLEMENTED | Task와 worktree는 P3의 것이다(POL-007·POL-010) | P3 | P3-002, P3-003 | 4 |
 | A·B·C | 승인 대기 여부 | SPECIFIED_NOT_IMPLEMENTED | 명세의 승인 대기는 queue 전의 Task 상태다. 실행 중인 CLI가 허락을 묻는 것은 모델에 없다 | P2(표시), P3(승인 결정의 화면) | P2-012, P2-014, P3-008. BL-103 | 아니오 |
-| A·B·C·D | Managed Session | SPECIFIED_NOT_IMPLEMENTED | `Start`는 글뿐이다 | P2 | P2-001–005, P2-012 | 7 |
-| —(B·C는 가져와 넘겨받기만. CLI의 기록 파일을 읽는다) | Discovered Session(조회 전용) | REQUIRES_DECISION → ADR-039 결정 4 | 어떤 명세도 다루지 않았다. 공식 목록 수단으로만, metadata만. 확인 전에는 UNVERIFIED | P2 | P2-012(모델), P2-002–004(공식 수단의 확인) | 6 |
-| — | 외부 Session 제어 | REQUIRES_DECISION → ADR-039 결정 4·5 | 기본은 조회 전용. 동의·권한·공식 지원이 모두 있을 때만 | P2(판정만) | P2-012, P2-005 | 7 |
+| A·B·C·D | Managed Session | SPECIFIED_NOT_IMPLEMENTED | `Start`는 글뿐이다. run은 Managed 세션에만 있다 | P2 | P2-001–005, P2-012 | 실제 CLI 단계는 7. 새 table은 4 |
+| —(B·C는 가져와 넘겨받기만. CLI의 기록 파일을 읽는다) | Discovered Session(조회 전용) | REQUIRES_DECISION → ADR-039 결정 4 | 어떤 명세도 다루지 않았다. 공식 목록 수단으로만, metadata만. 확인 전에는 UNVERIFIED. AEOS가 만든 run이 없다 | P2 | P2-012(모델), P2-002–004(공식 수단의 확인) | 6(그 전에는 metadata를 PC 밖으로 내보내지 않는다) |
+| — | 외부 Session 제어 | REQUIRES_DECISION → ADR-039 결정 4·5 | P2에서는 조회 전용이고 모든 제어 요청을 거절한다(DISABLED_BY_POLICY). 지시가 든 세 조건(동의·권한·공식 지원)으로 제어를 여는 것은 별도의 결정이다 | P2에 없다(거절만). 제어는 결정 뒤 | P2-012(거절) | 14 |
 | — | (규칙) 프로세스 탈취·인증정보 추출·지원되지 않는 세션 조작 금지 | SPECIFIED_NOT_IMPLEMENTED | 기존 정책과 같다. CLI를 돌리는 code가 없어 강제하는 것도 아직 없다 | P2 | P2-001, P2-005. BL-036 | 아니오 |
 
 ### Runtime adapter (§5)
@@ -81,17 +83,17 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | A·B·C | Resume, Read Usage | SPECIFIED_NOT_IMPLEMENTED | 선택 capability. Resume은 명세가 이미 optional이라 한다 | P2 | P2-001, P2-002–004. BL-020 | 아니오 |
 | B·C(List), — | List Sessions, Health Check | MISSING | 선택 capability(List Sessions), 가벼운 `Probe`(Health Check) | P2 | P2-001, P2-012 | 6 |
 | A·B·C·D | Attach | SPECIFIED_NOT_IMPLEMENTED | "WS terminal attach contract 별도 spec/approval required" | P2 | P2-005. BL-024 | 2 |
-| A·B·C | Send Input | REQUIRES_DECISION → ADR-039 결정 5 | 사람의 행위로만(동의·scope·TTL). 사람 없는 입력은 APPROVAL_REQUIRED | P2 | P2-005. BL-164 | 7 |
+| A·B·C | Send Input | REQUIRES_DECISION → ADR-039 결정 5 | 사람의 행위로만(동의·scope·TTL). 사람 없는 입력은 DISABLED_BY_POLICY다(소유자가 그 provider에 대해 ADR-020 C2에 답하기 전) | P2(사람의 입력) | P2-005 | 2(terminal의 계약). 사람 없는 입력은 11(BL-164) |
 | — | 지원 상태 다섯(SUPPORTED, UNSUPPORTED, UNVERIFIED, DISABLED_BY_POLICY, APPROVAL_REQUIRED) | SPECIFIED_NOT_IMPLEMENTED | 셋은 기존 낱말과 같은 뜻이고 둘은 값이 없었다. 넷 가운데 어느 Reference도 이 구분을 값으로 갖지 않는다 | P2 | P2-001 | 아니오 |
 | B·C | (규칙) 필수 Interface와 선택 Capability 분리, 검증되지 않은 기능은 비활성, 새 Provider 추가 시 Core 변경 없음 | SPECIFIED_NOT_IMPLEMENTED | 마지막 것은 AT-022 그대로다 | P2 | P2-001 | 아니오 |
-| A·B·C·D | (규칙) 초기 Provider: Claude Code, Codex CLI, Antigravity CLI | SPECIFIED_NOT_IMPLEMENTED | Runtime 명세와 P2 prompt의 몇 줄이 아직 "Gemini CLI"다 | P2 | P2-002–004. BL-163, BL-019 | 아니오 |
+| —(Reference마다 다루는 provider가 다르다. 넷이 이 셋을 모두 다룬다는 뜻이 아니다) | (규칙) 초기 Provider: Claude Code, Codex CLI, Antigravity CLI | SPECIFIED_NOT_IMPLEMENTED | Runtime 명세와 P2 prompt의 몇 줄이 아직 "Gemini CLI"다 | P2 | P2-002–004. BL-163, BL-019 | 아니오 |
 
 ### Registry (§6)
 
 | Reference | 기능 | 기존 AEOS 구현 상태 | GAP | 반영 Phase | 관련 Task | 추가 승인 필요 여부 |
 |---|---|---|---|---|---|---|
 | — | Scope: Personal, 권한 검증, 충돌 감지, Rollback | IMPLEMENTED_AND_VERIFIED | revision 단위다. 항목(어느 Skill, 어느 MCP) 단위가 아니다. 개인 범위의 데이터 유실 결함은 P1-003J가 고치는 중이다 | P1(끝남), 항목 단위는 P2 | P1-002, P1-003A–E. P2-015 | 4 |
-| — | Scope: Organization | PARTIALLY_IMPLEMENTED | tenant 공용 범위가 있다. tenant 아래의 Organization 층은 없다 | P7 | P7-001. BL-081, BL-022 | 아니오 |
+| — | Scope: Organization | PARTIALLY_IMPLEMENTED | tenant 공용 범위가 있다. tenant 아래의 Organization 층은 없다 | P7 | P7-001. BL-081, BL-022 | [결정] BL-022, BL-081 |
 | A | 설치 현황 조회, Version 관리, 변경 Diff, 승인된 설정 동기화 | PARTIALLY_IMPLEMENTED | Worker와 범위마다의 revision 상태는 있다. 항목별 현황·version과 배포 전 승인은 없다 | P2 | P2-015. BL-077 | 4·8 |
 | A(목록), D(MCP 읽기) | Registry: Skill, MCP Server, Plugin; 활성화 및 비활성화; Scope: Provider; Provider별 설정 변환; 호환되지 않는 설정 표시; Dry Run; (규칙) 실행 가능한 것의 출처·버전·권한·승인 | SPECIFIED_NOT_IMPLEMENTED | 파일은 뜻 없는 text로 다닌다. runtime의 실제 설정 directory에 쓰는 것이 없다. 실행 파일은 지금 모두 거절한다 | P2 | P2-015, P2-005. BL-076, BL-077 | 4·8 |
 | — | Registry: Prompt | SPECIFIED_NOT_IMPLEMENTED | evolution 명세가 version을 갖는 대상으로만 이름을 든다 | P2(목록·version), P6(승격) | P2-015, P6-002 | 4 |
@@ -114,7 +116,7 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | D(token·tool), A·B(자원) | 수집: 첫 응답 시간, 마지막 활동 시간, Input·Output·Cache Token, Tool 실행 횟수, CPU 및 Memory 사용량 | MISSING | 어느 명세에도 없다. 계약 검사가 이름에 `token`이 든 field를 거절한다 | P2(지원 범위에서) | P2-013, P2-012 | 3·5 |
 | D(화면에서만) | 값 구분: ACTUAL, ESTIMATED, UNKNOWN, UNSUPPORTED | SPECIFIED_NOT_IMPLEMENTED | 낱말은 명세에 있다(actual, estimated, unknown). 값에 붙여 저장하는 것이 없다. Reference 어느 것도 저장하는 값에 이 표시를 두지 않는다 | P2(어휘와 세션 값), P3(budget) | P2-001, P2-013, P3-002 | 아니오 |
 | — | (규칙) Token 기반 추정값을 구독 결제 금액으로 표시하지 않음, 고카디널리티 ID를 Metric Label로 쓰지 않음 | SPECIFIED_NOT_IMPLEMENTED | 기존 문장과 같다. metric이 아직 없다 | P2 | P2-013 | 아니오 |
-| — | (규칙) Credential·Secret·Prompt·Terminal 원문은 기본 수집하지 않음, 감사 기록과 Telemetry 분리 | PARTIALLY_IMPLEMENTED | 지금 있는 것에 대해서는 지켜지고 test가 본다. prompt와 terminal은 아직 없다. exporter가 생긴 뒤의 분리는 보지 못했다 | P2 | P2-013 | 아니오 |
+| — | (규칙) Credential·Secret·Prompt·Terminal 원문은 기본 수집하지 않음, 감사 기록과 Telemetry 분리 | PARTIALLY_IMPLEMENTED | 지금 있는 것에 대해서는 지켜지고 test가 본다. prompt와 terminal은 아직 없다. exporter가 생긴 뒤의 분리는 보지 못했다. 셋으로 갈라 읽는다(관측 명세): credential·secret·API key·OAuth token은 예외 없이 모으지 않고, 민감한 prompt는 지금의 redaction·전송 규칙을 따르고, terminal 내용의 기록만 별도 승인의 대상이다 | P2 | P2-013 | 아니오. terminal 내용의 기록을 켜는 것은 12. credential류의 수집은 승인 대상에도 없다 |
 | — | (규칙) 수집 시스템이 멈춰도 실행은 멈추지 않음 | MISSING | exporter도 collector도 없어 멈출 것이 없다. 들일 때의 새 요구다 | P2 | P2-013 | 1 |
 
 ### Lifecycle과 health (§8)
@@ -127,7 +129,7 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | — | 장애: AI 사용량 제한, 사용자 승인 대기, 인증 만료, 종료된 작업의 결과 미수집, 반복적인 오류 및 재시도 | SPECIFIED_NOT_IMPLEMENTED | 명세가 분류로만 말한다 | P2(탐지의 근거), P3(복구) | P2-012, P3-003, P3-005 | 아니오 |
 | D(terminal 글자의 정규식) | 장애: 장시간 Shell 대기, Subagent 응답 정체; (규칙) Process 생존과 실제 진행을 구분, 단순 Timeout·CPU만으로 강제 종료하지 않음 | MISSING | Worker 명세의 "timeout/kill escalation"이 반대쪽으로 읽힐 수 있었다(주를 달았다) | P2(근거와 표시), P3(watchdog) | P2-012, P3-005 | 아니오 |
 | — | 장애: 임시 Lock 잔존, Worker 연결 단절 | PARTIALLY_IMPLEMENTED | AEOS 자신의 lock은 process와 함께 끝난다. agent의 run이 남긴 lock은 보지 않는다. stream의 단절과 재접속은 구현되고 검증됐다 | P2, P3 | P2-012, P3-003 | 아니오 |
-| — | 장애: SSH 연결 종료 | NOT_APPLICABLE | 제품은 SSH를 쓰지 않는다(지시 §10: SSH는 개발용 접근 수단). 제품에서의 같은 일은 Worker 연결 단절이다 | — | — | 아니오 |
+| — | 장애: SSH 연결 종료 | NOT_APPLICABLE(작성 agent의 읽기다: 소유자에게 확인을 구한다) | 제품은 SSH를 쓰지 않는다(지시 §10: SSH는 개발용 접근 수단). 제품에서의 같은 일은 Worker 연결 단절이다. 다만 지시 §8은 이것을 장애 열 가지의 하나로 들었고, run 안에서 agent가 쓰는 도구가 SSH 연결을 잃는 일은 있을 수 있다: 그 경우를 따로 다룰지는 소유자의 답에 따른다 | — | —(backlog에 더할 항목 N-22) | 아니오 |
 | — | (규칙) 외부 부작용이 불명확하면 무조건 재실행하지 않음 | SPECIFIED_NOT_IMPLEMENTED | 기존 문장과 같다(PRD, 연속성 명세) | P3 | P3-003, P3-005 | 아니오 |
 
 ### 화면 (§9)
@@ -144,38 +146,38 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | A | Skills, MCP Servers | MISSING | 화면이 명세에 없다. `/integrations`의 tab으로 둔다 | P2 | P2-015 | 아니오 |
 | A | Plugins | SPECIFIED_NOT_IMPLEMENTED | 명세의 `/integrations` | P2 | P2-015, P2-005. BL-116 | 8 |
 | D | Observability | MISSING | 화면이 명세에 없다. run의 timeline에서 시작한다 | P2(최소), P6 | P2-013, P2-014, P6-004 | 1 |
-| — | Audit, Administration | PARTIALLY_IMPLEMENTED | 감사 기록과 그 검증 명령, tenant·역할의 API는 있다. 읽는 화면이 없다 | P3(감사), P7(구성원·조직) | P3-008, P7-001. BL-059, BL-112 | 아니오 |
+| — | Audit, Administration | PARTIALLY_IMPLEMENTED | 감사 기록과 그 검증 명령, tenant·역할의 API는 있다. 읽는 화면이 없다 | P3(감사), P7(구성원·조직) | P3-008, P7-001. BL-059, BL-112 | [결정] BL-059(감사 행을 읽는 길), BL-112(구성원 관리의 화면과 API), BL-022. 인증·권한이어서 merge 때 명시 승인 |
 | — | (규칙) 한 화면에서 현재 상황 파악, 한국어 기본 + 향후 다국어, Desktop·Tablet·Mobile 반응형 | PARTIALLY_IMPLEMENTED | 장비와 설정에 대해서만 답한다. 글은 한 catalogue에 한국어로 있고 둘째 언어와 전환이 없다. tablet·mobile viewport의 test가 없다 | P2 | P2-014(viewport test 포함). BL-110, BL-111 | 아니오 |
 | — | (규칙) Drill-down 장비 → Agent → Session → Task → Trace | SPECIFIED_NOT_IMPLEMENTED | 첫 단계만 있다 | P2(장비 → 세션 → run), P3(Agent·Task·Trace) | P2-014, P3-008. BL-126 | 아니오 |
-| —(넷 다 hub의 권한 검사가 약하거나 없다) | (규칙) 브라우저는 Worker에 직접 명령하지 않고 모든 제어는 Control Plane을 거침 | IMPLEMENTED_AND_VERIFIED | 지금 있는 제어 셋(폐기, 등록 code, 되돌리기)에 대해 참이다. terminal 통로가 첫 예외 후보다 | P1(끝남), 유지 | P1-004D, P1-005B. 새 제어마다 | 2(terminal) |
+| —(넷 다 hub의 권한 검사가 약하거나 없다) | (규칙) 브라우저는 Worker에 직접 명령하지 않고 모든 제어는 Control Plane을 거침 | IMPLEMENTED_AND_VERIFIED | 지금 있는 제어 셋(폐기, 등록 code, 되돌리기)에 대해 참이다. 새 제어(run의 시작·취소, terminal의 attach와 입력)도 예외 없이 Control Plane을 거친다: terminal 통로는 계약이 아직 없을 뿐이고, 브라우저가 Worker에 직접 붙는 길은 두지 않는다 | P1(끝남), 유지 | P1-004D, P1-005B. 새 제어마다 | 2(terminal의 계약) |
 | — | (규칙) 독자적인 Enterprise UI | NOT_APPLICABLE | 설계의 제약이고 UI 명세의 것이다 | — | — | 아니오 |
 
 ### OS 기능과 구조 (지시 29 §2–§4, §6)
 
 | Reference | 기능 | 기존 AEOS 구현 상태 | GAP | 반영 Phase | 관련 Task | 추가 승인 필요 여부 |
 |---|---|---|---|---|---|---|
-| A·B·C | 네트워크 및 재연결 | IMPLEMENTED_AND_VERIFIED | Linux(CI)와 macOS에서 검증. Windows에서는 돈 적이 없다 | P1(끝남), Windows는 P2 | P1-001B·C·D. P2-007 | 아니오 |
+| A·B·C | 네트워크 및 재연결 | IMPLEMENTED_AND_VERIFIED | Linux(CI)와 macOS에서 검증. Windows에서는 돈 적이 없다. OS Adapter의 interface로 갈라 놓지는 않았다(OS의 신뢰 저장소·proxy 설정, 잠듦과 깨어남) | P1(끝남). interface와 Windows는 P2 | P1-001B·C·D. P2-001(interface), P2-006, P2-007 | 아니오 |
 | A·B·C | Process 실행 및 종료, 환경변수 및 PATH 탐색, CLI 설치 및 버전 탐지 | PARTIALLY_IMPLEMENTED | git·gitleaks·DB 도구에 대해서만 있다. interface가 아니다. PATH에 Unix의 directory를 고정해 붙인다. Windows의 실행 파일 확장자와 shim을 다루지 않는다 | P2 | P2-001(경계), P2-006, P2-007 | 아니오 |
 | B(Windows job object) | Process Tree 관리 | SPECIFIED_NOT_IMPLEMENTED | 어느 OS에도 없다. 명세는 "process group/job object"를 말한다 | P2 | P2-006, P2-007 | 아니오(표준 library로 안 되면 그때) |
 | A·B·C·D | Shell 및 Terminal 관리, PTY / ConPTY | SPECIFIED_NOT_IMPLEMENTED | 없다. ConPTY는 어느 문서에도 이름이 없었다 | P2 | P2-005, P2-006, P2-007. BL-024 | 2 |
 | — | 파일 경로 및 파일 권한 | PARTIALLY_IMPLEMENTED | 경로 규칙은 Windows를 넣고 만들었다. 권한 검사는 POSIX bit뿐이다(Windows에서는 모든 key 파일을 거절할 것이다) | P2 | P2-006, P2-007. BL-035 | 10 |
 | — | 파일 변경 감지 | PARTIALLY_IMPLEMENTED | polling이다. 파일의 동일성은 macOS와 Linux에서만 읽는다 | P2 | P2-007. BL-187 | 아니오(알림 library는 새 의존성) |
-| —(넷 다 자기 비밀을 0600 파일에 둔다) | Credential Storage | PARTIALLY_IMPLEMENTED | Worker key에는 interface(`KeyStore`)가 있다: 열다섯 가운데 interface 뒤에 있는 유일한 것이다. 실제 OS 보관소에서는 어느 OS에서도 돌려 본 적이 없다 | P2 | P2-006, P2-007. BL-045 | 10 |
-| A·B | Background Service | SPECIFIED_NOT_IMPLEMENTED | launchd·systemd·Windows service 어느 것도 없다 | P2 | P2-006, P2-007. BL-049(소유자 결정 대기) | BL-049 |
-| A·B | 시스템 자원 모니터링 | SPECIFIED_NOT_IMPLEMENTED | 없다 | P2(interface와 등록 때의 값), P3 | P2-006, P3-002 | 3 |
+| —(넷 다 자기 비밀을 0600 파일에 둔다) | Credential Storage | PARTIALLY_IMPLEMENTED | Worker key에는 바꿔 끼우는 Go interface(`KeyStore`)가 있다. 이 분석이 본 범위에서 그런 interface로 갈라 놓은 기능은 이것 하나다(directory lock과 파일 동일성은 build 제약 파일 쌍으로 갈려 있으나 OS Adapter의 interface는 아니다). 실제 OS 보관소에서는 어느 OS에서도 돌려 본 적이 없다 | P2 | P2-006, P2-007. BL-045 | 10 |
+| A·B | Background Service | SPECIFIED_NOT_IMPLEMENTED | launchd·systemd·Windows service 어느 것도 없다 | P2 | P2-006, P2-007. BL-049(소유자 결정 대기) | [결정] BL-049 |
+| A·B | 시스템 자원 모니터링 | SPECIFIED_NOT_IMPLEMENTED | 없다 | P2(interface와, Worker 명세가 이미 적은 등록 때의 값), P3 | P2-006, P3-002 | 3(등록 때의 값을 넘는 것은 결정 전에 읽지 않는다) |
 | — | Logging 및 Event 수집, Graceful Shutdown | PARTIALLY_IMPLEMENTED | stderr의 JSON log와 SIGINT·SIGTERM의 처리. Worker 쪽 event spool 없음. Windows service에는 stderr도 SIGTERM도 없다 | P2 | P2-006, P2-007, P2-012 | 아니오 |
-| A·B | Worker 업데이트 및 Rollback | SPECIFIED_NOT_IMPLEMENTED | 없다 | P2(interface의 분석까지), 구현은 P3 뒤 | P2-001(분석). BL-051 | 서명·배포는 별도 |
+| A·B | Worker 업데이트 및 Rollback | SPECIFIED_NOT_IMPLEMENTED | 없다. 기존 backlog에 이 일을 가진 항목이 없다(BL-051은 protocol version의 협상이고 다른 일이다) | P2(interface 계약과 OS별 부분: 원자적 교체, 이전 binary 보관, 재시작, 되돌리기. 시험용 binary로 검증). 서명·channel·배포·rollout은 결정 뒤 | P2-001(interface), P2-016. 새 항목 N-18 | 13(서명·channel·배포·rollout). 그 전에는 제품에 업데이트를 시키는 길을 두지 않는다 |
 | B | (구조) OS Adapter와 AI Provider Adapter의 분리 | MISSING | OS Adapter라는 package가 없고 OS에 기대는 code가 네 package에 흩어져 있다 | P2 | P2-001, P2-006 | 아니오 |
 | — | (협업) 공통 설정과 OS별 설정의 구분, 줄 끝의 정책 | MISSING | 범위에 OS 차원이 없다. 줄 끝은 그대로 저장한다 | P2 | P2-015, P2-007 | 아니오 |
 | B·C(amd64만) | (CI) Ubuntu·macOS·Windows의 build와 test matrix | PARTIALLY_IMPLEMENTED | Ubuntu(모든 job)와 macOS(PR의 Go test). Windows 없음 | P2 | P2-010 | 9 |
 
 ## 3. 보고 (지시 28 §13)
 
-**기존 아키텍처 재사용 가능 범위.** 바꾸지 않고 그대로 쓴다: 장비의 등록과 신원(일회용 code, 내부 CA, 인증서 갱신과 폐기), 장비와 Control Plane 사이의 통로(mTLS gRPC stream, WSS fallback, heartbeat, 재접속 뒤의 replay, fencing, 남는 제어 update), capability 보고의 자리(`Hello`), registry의 저장·version·diff·rollback·충돌(서명된 Git revision, CAS 게시, 비밀 scan, 원자적 적용), 감사 기록(hash chain과 검증), 권한과 격리(역할과 action, session에서 정하는 tenant, RLS), console의 실시간 갱신(event 저장소와 SSE), trace id와 안전한 log, 외부 도구를 안전하게 돌리는 꼴(`gitexec`: 인자 배열, 만든 환경, 기한, 출력 한도, shell 없음), Worker key의 보관 interface, console의 틀과 e2e, Compose 배포와 검사. 넷 가운데 어느 Reference도 이 가운데 권한·격리·감사를 갖고 있지 않다: 이 부분은 AEOS가 앞서 있고 바꿀 까닭이 없다.
+**기존 아키텍처 재사용 가능 범위.** 바꾸지 않고 그대로 쓴다: 장비의 등록과 신원(일회용 code, 내부 CA, 인증서 갱신과 폐기), 장비와 Control Plane 사이의 통로(mTLS gRPC stream, WSS fallback, heartbeat, 재접속 뒤의 replay, fencing, 남는 제어 update), capability 보고의 자리(`Hello`), registry의 저장·version·diff·rollback·충돌(서명된 Git revision, CAS 게시, 비밀 scan, 원자적 적용), 감사 기록(hash chain과 검증), 권한과 격리(역할과 action, session에서 정하는 tenant, RLS), console의 실시간 갱신(event 저장소와 SSE), trace id와 안전한 log, 외부 도구를 안전하게 돌리는 꼴(`gitexec`: 인자 배열, 만든 환경, 기한, 출력 한도, shell 없음), Worker key의 보관 interface, console의 틀과 e2e, Compose 배포와 검사. 조사의 보고로는 넷 가운데 어느 Reference도 명령마다의 정책, tenant 격리, 감사 기록을 갖고 있지 않고 권한은 약하다(A에 owner와 member의 구분이 있을 뿐이다: 위 표의 "사용자 및 Team 소속" 줄). 이 부분은 바꿀 까닭이 없다.
 
-**신규 개발이 필요한 핵심 기능.** (1) Adapter 계약과 fake fixture, 그 아래의 OS Adapter(P2-001, P2-006). (2) 장비별 provider inventory와 인증 profile(P2-011). (3) 세션 모델과 단일 run의 제어 통로(P2-012). (4) 실제 provider 셋의 adapter(P2-002–004)와 사람이 하는 terminal attach(P2-005). (5) 최소 telemetry(P2-013). (6) provider·세션 화면(P2-014). (7) 설정 revision 위의 종류를 아는 registry(P2-015). (8) Windows native 구현과 provider × OS 검증, cross-platform 통합 test, CI matrix(P2-007–P2-010). P3 뒤: 여러 agent의 통합 관제와 승인·제어 화면(P3-008), backlog 처리의 자동화(P5-005), 플랫폼 인증(P7-005).
+**신규 개발이 필요한 핵심 기능.** (1) Adapter 계약과 fake fixture, 그 아래의 OS Adapter(P2-001, P2-006). (2) 장비별 provider inventory와 인증 profile(P2-011). (3) 세션 모델과 단일 run의 제어 통로(P2-012). (4) 실제 provider 셋의 adapter(P2-002–004)와 사람이 하는 terminal attach(P2-005). (5) 최소 telemetry(P2-013). (6) provider·세션 화면(P2-014). (7) 설정 revision 위의 종류를 아는 registry(P2-015). (8) Windows native 구현과 provider × OS 검증, cross-platform 통합 test, CI matrix(P2-007–P2-010). (9) Worker 업데이트와 rollback의 OS별 부분(P2-016). P3 뒤: 여러 agent의 통합 관제와 승인·제어 화면(P3-008), backlog 처리의 자동화(P5-005), 플랫폼 인증(P7-005).
 
-**P2 시작 전 확정해야 하는 계약.** [Runtime 명세](../specifications/RUNTIME.md) "P2-001이 고정할 계약"의 아홉 가지다: (1) 정의되지 않은 type 일곱과 필수·선택의 구분, (2) 지원 상태 다섯과 값 구분 넷, (3) 세션 상태 모델, (4) P2의 실행·취소가 다니는 길, (5) Worker가 runtime과 capability를 보고하는 message, (6) 계약 검사와의 관계, (7) AuthenticationProfile과 credential 참조의 저장, (8) OS 경계, (9) 이미 적힌 선행 조건(P1-003J의 데이터 유실 수정, BL-019, BL-163, BL-164, BL-017, BL-227, P1 gate).
+**P2 시작 전 확정해야 하는 계약.** [Runtime 명세](../specifications/RUNTIME.md) "P2-001이 고정할 계약"의 아홉 가지다: (1) 정의되지 않은 type 일곱과 필수·선택의 구분, (2) 지원 상태 다섯과 값 구분 넷, (3) 세션 상태 모델, (4) P2의 실행·취소가 다니는 길과 run을 보내기 전의 두 통제(직전의 인증서 상태 재확인, key 보호가 약하거나 확인되지 않은 Worker에 높은 위험의 run을 보내지 않는 것: ADR-013이 일을 내려보내는 때에 건 것), (5) Worker가 runtime과 capability를 보고하는 message, (6) 계약 검사와의 관계, (7) AuthenticationProfile과 credential 참조의 저장, (8) OS 경계(열다섯 기능 모두의 interface), (9) 선행 조건. 선행 조건은 네 가지로 갈린다(ADR-039 "선행 조건의 네 가지"): 계약을 고정하기 전에 있어야 하는 것은 P1 gate와 BL-017이다. BL-227(실제 호출과 로그인의 허락)은 실제 CLI 검증 단계에만, BL-164(사람 없는 실행)는 P2-002·P2-003의 결과 뒤에 정해져 사람 없는 surface에만, BL-077은 실행 파일의 배포에만 선행한다. BL-019·BL-163은 P2-004의, P1-003J의 데이터 유실 수정과 BL-071은 adapter가 동기화 directory에 쓰기 시작하는 task의 선행이다.
 
 **기존 Backlog와 중복되는 항목**(새 task를 만들지 않고 이었다. 항목마다 할 일은 [backlog 변경 목록](../../context/evidence/OPS-013/backlog_changes.md)):
 
@@ -191,7 +193,9 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | trace로 실행·판단·평가 잇기 | BL-126 |
 | metric, exporter·collector | BL-225 |
 | sandbox, egress allowlist, redaction | BL-036, BL-012 |
-| Worker의 OS service | BL-049 |
+| Worker의 OS service(Windows service 포함) | BL-049 |
+| 일을 보내기 직전의 인증서 확인, 약한 Worker에 높은 위험의 일을 주지 않는 것 | BL-044, BL-050(P2의 단일 run에 해당하는 부분을 P2로 옮긴다) |
+| 두 장비의 도구가 같은 파일을 번갈아 고쳐 쓰는 것 | BL-071(adapter가 동기화 directory에 쓰기 전) |
 | 실제 OS key 보관소에서의 검증 | BL-045 |
 | Windows와 Intel에서의 실행, Linux 실장비 | BL-035, BL-047 |
 | routing·budget·동시성, lease·worktree·checkpoint, 장애 주입 | P3-002, P3-003, P3-005 |
@@ -211,31 +215,69 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 
 값의 기준: main `cb37a8b`, 2026-12-24.
 
-| 플랫폼 | Worker | Control Plane | console |
-|---|---|---|---|
-| macOS arm64 | PHYSICAL_DEVICE_VERIFIED — 실제 Mac 두 대의 실행(P1 gate 보고서의 기준 16)과 CI의 `macos arm64 (go)`. 보지 않은 것: OS key 보관소(파일 보관만: BL-045), LAN의 직접 연결(tunnel이었다: BL-048, BL-184) | PHYSICAL_DEVICE_VERIFIED — 개발 Mac에서 native binary로(gate smoke의 증거). 두 Mac 실행의 Control Plane은 container였다(아래 줄) | PHYSICAL_DEVICE_VERIFIED — 개발 Mac의 브라우저 e2e. 두 Mac 실행은 브라우저가 아니라 `curl`이었다 |
-| macOS amd64 | BUILD_VERIFIED | BUILD_VERIFIED | BUILD_VERIFIED(Control Plane binary에 들어 있다) |
-| Linux amd64 | CI_VERIFIED — job `linux amd64 (integration)`(Worker 둘의 gate smoke)와 `linux amd64 (compose)`. 실장비 없음(BL-047) | CI_VERIFIED — job go, integration, e2e, compose | CI_VERIFIED — job e2e(Chromium) |
-| Linux arm64 | BUILD_VERIFIED | VM_VERIFIED — Apple Silicon Mac의 Docker Desktop이 돌리는 Linux VM 안의 Compose(두 Mac 실행). 근거와 한계는 ADR-040 한계 4 | Control Plane과 같다(`curl`로만 닿았다) |
-| Windows amd64 native | BUILD_VERIFIED — **구현 없음**: build와 vet만 지난다. key 파일 검사, 설정 lock, 파일 동일성, PATH가 Windows의 것이 아니다(ADR-040 결정 5) | BUILD_VERIFIED — 구현 없음(같은 까닭) | BUILD_VERIFIED |
-| Windows arm64 native | BUILD_VERIFIED — 구현 없음 | BUILD_VERIFIED — 구현 없음 | BUILD_VERIFIED |
-| Windows WSL2 | NOT_VERIFIED — Linux binary를 WSL2에서 돌린 적이 없고, 보고로 Linux와 가를 수 없다 | NOT_VERIFIED | NOT_VERIFIED |
-| container의 Control Plane | 해당 없음(Worker는 native다: POL-002) | Docker의 Linux amd64 host: CI_VERIFIED(job compose). macOS arm64의 Docker Desktop: PHYSICAL_DEVICE_VERIFIED(두 Mac 실행). Podman, Synology NAS, Windows의 Docker Desktop: NOT_VERIFIED | container가 내준다: CI에서는 Compose smoke, Mac에서는 `curl`로만 |
-| mobile·tablet 브라우저(responsive web) | 해당 없음 | 해당 없음 | NOT_VERIFIED — 브라우저 test는 desktop viewport 하나다 |
+**Go binary**(Worker와 Control Plane):
+
+| 플랫폼 | Worker | Control Plane |
+|---|---|---|
+| macOS arm64 | PHYSICAL_DEVICE_VERIFIED — 실제 Mac 두 대의 실행(P1 gate 보고서의 기준 16)과 CI의 `macos arm64 (go)`. 보지 않은 것: OS key 보관소(파일 보관만: BL-045), LAN의 직접 연결(tunnel이었다: BL-048, BL-184) | PHYSICAL_DEVICE_VERIFIED — 개발 Mac에서 native binary로(gate smoke의 증거). 두 Mac 실행의 Control Plane은 container였다(아래 줄) |
+| macOS amd64 | BUILD_VERIFIED | BUILD_VERIFIED |
+| Linux amd64 | CI_VERIFIED — job `linux amd64 (integration)`(Worker 둘의 gate smoke)와 `linux amd64 (compose)`. 실장비 없음(BL-047) | CI_VERIFIED — job go, integration, e2e, compose |
+| Linux arm64 | BUILD_VERIFIED | VM_VERIFIED — Apple Silicon Mac의 Docker Desktop이 돌리는 Linux VM 안의 Compose(두 Mac 실행). 근거와 한계는 ADR-040 한계 4 |
+| Windows amd64 native | BUILD_VERIFIED — **구현 없음**: build와 vet만 지난다. key 파일 검사, 설정 lock, 파일 동일성, PATH가 Windows의 것이 아니다(ADR-040 결정 5) | BUILD_VERIFIED — 구현 없음(같은 까닭) |
+| Windows arm64 native | BUILD_VERIFIED — 구현 없음 | BUILD_VERIFIED — 구현 없음 |
+| Windows WSL2 | NOT_VERIFIED — Linux binary를 WSL2에서 돌린 적이 없고, 보고로 Linux와 가를 수 없다 | NOT_VERIFIED |
+| container의 Control Plane | 해당 없음(Worker는 native다: POL-002) | Docker의 Linux amd64 host: CI_VERIFIED(job compose). macOS arm64의 Docker Desktop: PHYSICAL_DEVICE_VERIFIED(두 Mac 실행). Podman, Synology NAS, Windows의 Docker Desktop: NOT_VERIFIED |
 
 BUILD_VERIFIED의 증거(여섯 대상 모두): `GOOS=<os> GOARCH=<arch> CGO_ENABLED=0 GOFLAGS=-mod=readonly go build ./...`와 `go vet ./...`가 `cb37a8b`에서 exit 0([기록](../../context/evidence/OPS-013/cross_build.txt)).
 
-**장비가 없어서 기다리는 검증**(Phase gate를 막지 않는다. backlog 항목으로 두고 장비가 생기면 검증한다: ADR-040 결정 8): Linux 실장비의 Worker(BL-047의 장비 부분), Windows 실장비의 Worker와 실제 provider 로그인(BL-035의 장비 부분), Intel Mac, Linux arm64 실장비, Windows arm64, Synology NAS의 Control Plane, 실제 mobile·tablet 기기. **장비 대기가 아닌 것**(가진 Mac으로 할 수 있거나 장비와 무관하다): macOS의 실제 Keychain(BL-045), 실제 NAT·LAN을 거친 연결(BL-048, BL-184), 두 Mac에서의 실제 provider smoke(P2 gate).
+**console.** console은 사실 셋이 따로다: (1) web build가 돌았는가, (2) 그 결과가 그 플랫폼의 Control Plane binary에 들어 있는가(placeholder가 아니다), (3) 그 OS의 브라우저에서 화면을 실제로 써 보았는가. **Go의 cross build는 셋 가운데 어느 것도 증명하지 않는다**: `go build ./...`는 web build를 돌리지 않고, console을 만들지 않은 checkout에서는 placeholder만 넣고도 compile되며, 브라우저와 무관하다. 그래서 그 증거밖에 없는 칸은 NOT_VERIFIED다.
+
+| 플랫폼 | web build가 돌았다 | binary에 들어 있다(placeholder 아님) | 그 OS의 브라우저에서 써 보았다 |
+|---|---|---|---|
+| macOS arm64 | PHYSICAL_DEVICE_VERIFIED — 개발 Mac의 `make web-dist`(P1-004D·P1-006의 증거) | PHYSICAL_DEVICE_VERIFIED — `make test-e2e`가 web build 뒤에 만든 실제 binary의 화면을 쓴다 | PHYSICAL_DEVICE_VERIFIED — 개발 Mac의 Playwright e2e. 보지 않은 것: headless Chromium 하나와 desktop viewport 하나뿐이다(Safari·Firefox 없음: BL-110). 두 Mac 실행은 브라우저가 아니라 `curl`이었다 |
+| macOS amd64 | NOT_VERIFIED | NOT_VERIFIED | NOT_VERIFIED |
+| Linux amd64 | CI_VERIFIED — job `linux amd64 (go, web, docs)` | CI_VERIFIED — job e2e와 compose(Compose smoke가 container의 Control Plane이 화면을 내는지 본다) | CI_VERIFIED — job e2e(headless Chromium, desktop viewport) |
+| Linux arm64 | NOT_VERIFIED — Linux arm64에서 web build를 돌린 적이 없다(Compose에 넣은 화면은 macOS arm64 host에서 build했다) | VM_VERIFIED — Docker Desktop의 Linux VM 안 Compose의 Control Plane이 화면을 낸다(Compose smoke의 확인, 두 Mac 실행은 `curl`). 한계는 ADR-040 한계 4 | NOT_VERIFIED |
+| Windows amd64 native | NOT_VERIFIED | NOT_VERIFIED | NOT_VERIFIED |
+| Windows arm64 native | NOT_VERIFIED | NOT_VERIFIED | NOT_VERIFIED |
+| Windows WSL2 | NOT_VERIFIED | NOT_VERIFIED | NOT_VERIFIED |
+| mobile·tablet 브라우저(responsive web) | 해당 없음 | 해당 없음 | NOT_VERIFIED — 브라우저 test는 desktop viewport 하나다 |
+
+**남은 검증과 그 backlog 항목.** 표에서 아직 보지 않은 것마다 항목이 하나 있고, 그 항목이 열리는 조건이 있다. "장비 대기"는 **가지지 않은 장비**가 있어야 하는 것만이다(Phase gate를 막지 않는다: ADR-040 결정 8). 나머지는 장비 대기가 아니다. N-번호는 [backlog 변경 목록](../../context/evidence/OPS-013/backlog_changes.md)의 새 항목이다.
+
+| 남은 검증 | 구분 | backlog 항목 | 열리는 조건 |
+|---|---|---|---|
+| macOS의 실제 Keychain에서 Worker key의 보관과 갱신 | 가진 Mac으로 할 수 있다. 소유자의 장비의 login keychain을 쓰는 일이어서 소유자 결정 | BL-045 | 소유자의 답. P2-006의 검증 |
+| 실제 NAT·LAN을 거친 직접 연결 | 가진 Mac으로 할 수 있다. LAN에 listener를 여는 단계는 소유자 결정 | BL-048, BL-184 | BL-184는 소유자의 답 |
+| macOS arm64의 console을 Safari·Firefox에서 | 가진 Mac으로 할 수 있다. 소유자 결정 | BL-110 | 소유자의 답 |
+| Linux arm64 Worker를 VM에서 | 가진 환경으로 할 수 있다(Mac의 Docker Desktop이 돌리는 Linux VM). 장비 대기 앞의 단계다 | N-19 | P2-006이 끝난 뒤, P2-008 |
+| Linux 실장비의 Worker(desktop의 Secret Service, 세션 없는 Linux의 0600 보관) | **장비 대기**(Linux 실장비가 없다) | BL-047의 장비 부분, BL-045의 Linux 부분 | 장비가 생길 때. 늦어도 P7-005 |
+| Linux arm64 실장비의 Worker와 Control Plane, Linux arm64에서의 web build와 브라우저 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Linux arm64 실장비가 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
+| macOS amd64(Intel)에서의 실행과 console의 세 칸 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Intel Mac이 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
+| Windows amd64: Worker의 구현과 hosted runner에서의 실행 | 가진 환경으로 할 수 있다(구현과 CI). 장비 대기가 아니다 | BL-035의 구현 부분, N-02·N-03·N-06, N-13 | P2-007, P2-010 |
+| Windows amd64 실장비의 Worker와 실제 provider 로그인 | **장비 대기**(Windows 실장비가 없다) | N-15 | 장비가 생길 때. 늦어도 P7-005 |
+| Windows arm64에서의 실행 | hosted runner에 label이 있으면 CI가 먼저다. 실장비는 **장비 대기**(Windows arm64 장비가 없다) | N-10 | P2-010의 확인. 실장비는 장비가 생길 때 |
+| Windows WSL2에서의 Worker, WSL2를 Linux와 가르는 보고 | 보고의 구현은 가진 환경으로 한다. 실제 WSL2는 **장비 대기**(Windows 장비가 없다) | N-08, N-15 | P2-008. 실제 WSL2는 장비가 생길 때 |
+| Windows에서 console의 세 칸(web build, 내장, 브라우저) | web build와 내장은 hosted runner로 할 수 있다. 브라우저는 P2-010이 hosted runner에서 되는지 확인한다 | N-20 | P2-010 |
+| Podman에서의 Control Plane | **software다. 장비 대기가 아니다**: 가진 Mac이나 hosted runner에 설치하면 된다. 새 도구를 들이는 일이어서 그 task가 승인을 청한다 | N-11의 Podman 부분 | Podman을 배포 대상으로 내세우기로 할 때. 늦어도 P7-005. gate를 막는 조건은 아니다(지시 29 §1 "고려한다") |
+| Synology NAS에서의 Control Plane | **장비는 있다**(소유자 지시 26과 ADR-022가 NAS를 기록한다). 그 장비를 이 검증에 써도 되는지가 소유자의 결정이다: 사전 허락이 필요하다. 장비 대기가 아니다 | N-11의 NAS 부분 | 소유자의 답 |
+| Windows의 Docker Desktop에서의 Control Plane | **장비 대기**(Windows 장비가 없다) | N-15 | 장비가 생길 때 |
+| OS가 다른 실제 두 장비 사이의 동기화·routing·failover·인계 | **장비 대기**(macOS가 아닌 실장비가 없다). hosted runner의 fixture가 먼저다(P2-009) | N-16 | 장비가 생길 때 |
+| mobile·tablet viewport에서의 화면 | 가진 환경으로 할 수 있다(e2e의 viewport) | N-14 | P2-014 |
+| 실제 mobile·tablet 기기에서의 화면 | 시험에 쓸 수 있는 기기가 있는지 이 저장소에 기록이 없다. 있으면 장비 대기가 아니고 소유자가 쓸 기기를 정해 주는 일이다. 없으면 장비 대기다 | N-17 | 소유자가 기기를 정할 때 |
+| 두 Mac에서의 실제 provider smoke | 가진 Mac으로 한다. P2 gate의 필수 기준이다. 실제 호출의 허락이 먼저다 | BL-020, BL-227 | 소유자의 답(BL-227) |
+
+**장비가 없는 것은 다음뿐이다**: Linux amd64·arm64 실장비, Intel Mac, Windows amd64·arm64 장비(WSL2와 Windows의 Docker Desktop이 여기에 딸린다), macOS가 아닌 장비와의 조합. NAS는 있고, Podman은 장비가 아니다. mobile·tablet 기기는 있는지 기록이 없다.
 
 ## 5. Reference 요약
 
-네 저장소를 2026-12-24에 받아 읽기만 했다. 설치·build·실행하지 않았고, 저장소 안의 AI용 지시 파일은 따르지 않았다. CLI의 어느 수단이 공급자가 공식으로 지원하는 것인지는 이 조사에서 공급자의 문서로 다시 확인하지 않았다: 아래의 그런 말은 P2가 확인할 단서다. **어느 프로젝트의 code, 식별자, 화면의 글, asset도 이 저장소에 넣지 않는다.**
+네 저장소를 2026-12-24에 받아 읽기만 했다. 설치·build·실행하지 않았고, 저장소 안의 AI용 지시 파일은 따르지 않았다. **아래는 조사의 보고를 받아 적은 것이다.** 읽은 revision, 출처의 위치, license 원문의 발췌는 이 저장소에 없다: "없는 것"은 "조사가 보지 못한 것"이고, license의 표기는 조사 때 저장소가 적은 것이며 재사용하기 전에 따로 확인한다(우리는 어느 code도 가져오지 않는다). 읽은 revision을 기록하는 일은 backlog에 더할 항목이다(N-21). CLI의 어느 수단이 공급자가 공식으로 지원하는 것인지는 이 조사에서 공급자의 문서로 다시 확인하지 않았다: 아래의 그런 말은 P2가 확인할 단서다. **어느 프로젝트의 code, 식별자, 화면의 글, asset도 이 저장소에 넣지 않는다.**
 
 | | 실제로 있는 것 | License | 가져오는 생각 | 하지 않는 것과 까닭 |
 |---|---|---|---|---|
 | **A. Overseer** | Go binary 하나(hub, 장비 agent, CLI). 장비 목록과 실시간 지표("읽지 못한 지표"를 따로 적는다), CLI 탐색과 version, 인증 상태 셋(확인됨·로그아웃·모름), 세션 상태 여섯, 승인과 질문, 장비별 확장 목록(종류 열 × 범위 아홉), 요금제 한도의 창, web terminal, 스스로 갱신하고 실패하면 되돌리는 updater. 없는 것: tenant, OpenTelemetry, 그룹·tag·drain, 명령별 정책(README의 "viewer" 역할은 권한 code에 없다) | MIT | "증거 없이 로그아웃이라고 하지 않는다"(모르면 모름), 읽지 못한 값을 0으로 보이지 않는 것, 확장 목록에서 "요청은 목록에 있는 것만 건드린다", 요금제 한도를 창으로 나타내는 것, 믿지 못할 입력을 울타리로 싸는 것 | 문서화되지 않은 CLI 내부 통신에 기대는 것과 `-p`를 기본으로 쓰는 것(우리는 기본 off다). 계정 e-mail을 hub에 보내는 것(우리는 상태와 참조만). 구성원 누구나 어느 장비에서든 명령을 돌리는 약한 권한. hub에 두는 비밀. 설치 script를 내려받아 바로 돌리는 것 |
 | **B. Trizano** | Go로 쓴 hub와 node(화면은 TypeScript). node 정보(kernel, CPU, build), CLI 탐색(로그인 shell과 registry의 PATH까지), 작은 필수 interface와 선택 capability를 따로 두는 adapter, 값싼 탐색과 비싼 probe(CLI version마다 cache)의 구분, 세션 상태 셋과 "주의" 표시, 장비 사이 인계는 글로 된 문맥으로 새 세션을 시작하는 것, **Windows의 job object로 process tree를 끝내는 것**, WSL2 배포판을 별도 node로 다루는 것, 실제 Windows node를 CI에서 끝까지 돌리는 것. 없는 것: 권한(로그인한 기기는 모두 관리자), 명령별 정책과 감사, OpenTelemetry, container 배포 | **AGPL-3.0** | **생각만, 예외 없이.** 필수와 선택을 가르는 구조, 탐색을 둘로 가르는 것, OS에 기대는 것을 작은 package 뒤에 build 제약 파일 쌍으로 두는 것, process tree의 끝을 OS별로 달리하는 것, 인계는 문맥으로 다시 시작하는 것 | code·proto·schema·화면을 옮기지 않는다(copyleft: 별도 승인 없이는 어느 조각도). 지원 여부를 "interface가 있다/없다"로만 나타내는 것(우리는 다섯 값). CLI의 기록 파일과 DB를 읽어 세션을 찾는 것. 실험 표시가 붙은 수단. 사용자의 CLI 설정에 쓰는 것. hub가 서명 없는 binary를 장비에 밀어 넣는 것 |
-| **C. Paseo** | TypeScript의 장비 daemon과 app(Go 없음). provider마다의 adapter(필수 method, 선택 method, capability flag), 완전하지 않음을 표시하는 model 목록, 불투명한 재개 handle, event 종류와 timeline 항목, 종류가 있는 허락 요청, provider를 설정으로 더하는 꼴, 덧붙이는 권한 아홉, 저장소가 선언하는 worktree의 준비와 정리. 넷 가운데 가장 많이 쓰이고 가장 빨리 바뀐다. 없는 것: Control Plane(client가 장비 daemon에 직접 명령한다), tenant, OpenTelemetry | Apache-2.0(머리말이 붙어 있다) | capability를 flag로 선언하는 것, "목록이 완전하지 않다"는 표시, 재개 정보를 불투명한 handle로 다루는 것, 허락 요청에 종류를 두는 것, core를 고치지 않고 provider를 더하는 설정의 꼴, mode는 provider의 id 그대로 두고 그 위에 중립적인 종류를 얹는 것 | **CLI의 credential 보관소를 읽어 공급자의 문서화되지 않은 endpoint를 부르는 것**(우리 정책의 정반대다). provider 비밀을 daemon에 저장하는 것. 권한 확인을 건너뛰는 설정으로 CLI를 띄우는 것. Control Plane을 거치지 않는 명령. 지원 여부의 표현이 넷으로 갈린 것. 상용이 아닌 provider의 동봉 |
+| **C. Paseo** | TypeScript의 장비 daemon과 app(Go 없음). provider마다의 adapter(필수 method, 선택 method, capability flag), 완전하지 않음을 표시하는 model 목록, 불투명한 재개 handle, event 종류와 timeline 항목, 종류가 있는 허락 요청, provider를 설정으로 더하는 꼴, 덧붙이는 권한 아홉, 저장소가 선언하는 worktree의 준비와 정리. 조사의 관찰로는 넷 가운데 저장소의 활동이 가장 많았다(기준과 수치는 기록하지 않았다). 없는 것: Control Plane(client가 장비 daemon에 직접 명령한다), tenant, OpenTelemetry | Apache-2.0(머리말이 붙어 있다) | capability를 flag로 선언하는 것, "목록이 완전하지 않다"는 표시, 재개 정보를 불투명한 handle로 다루는 것, 허락 요청에 종류를 두는 것, core를 고치지 않고 provider를 더하는 설정의 꼴, mode는 provider의 id 그대로 두고 그 위에 중립적인 종류를 얹는 것 | **CLI의 credential 보관소를 읽어 공급자의 문서화되지 않은 endpoint를 부르는 것**(우리 정책의 정반대다). provider 비밀을 daemon에 저장하는 것. 권한 확인을 건너뛰는 설정으로 CLI를 띄우는 것. Control Plane을 거치지 않는 명령. 지원 여부의 표현이 넷으로 갈린 것. 상용이 아닌 provider의 동봉 |
 | **D. Agent Dashboard** | Python의 hub와 host daemon. OpenTelemetry pipeline이 아니라 **daemon마다의 작은 OTLP 수신기**이고 저장하거나 내보내지 않는다. CLI마다 telemetry가 실제로 무엇을 주는지의 기록(그들의 조사: Claude Code는 token·비용·활동 시간의 metric을 내보낸다, Codex는 설정 파일로만 켠다, Antigravity CLI는 내보내지 않는다), provider를 선언으로 적는 profile, 비용이 "CLI가 보고한 것"인지 "token에서 추정한 것"인지를 화면에서 가르는 것, terminal(PTY)로 TUI를 돌리는 것. 없는 것: 역할, 감사, 구조화된 취소·승인·결과 수집, Windows | Apache-2.0 | CLI가 스스로 내보내는 telemetry를 Worker의 loopback에서 받는 길(공급자가 문서화한 수단인지 확인한 뒤), provider마다 telemetry capability를 따로 적어야 한다는 것, 누적 값과 "지금의 context 크기"를 가르는 것, 보고된 비용과 추정 비용을 가르는 것 | 세션 id를 service 이름에 넣어 잇는 것(끝없이 늘어나는 값이 metric의 차원이 된다). terminal 글자를 정규식으로 읽어 승인 대기를 아는 것. 브라우저에서 고정 가격표로 계산한 금액을 보고된 비용과 같은 자리에 보이는 것. 사용자의 설정 파일을 고치는 것. 평문 token으로 하는 장비 인증 |
 
 **넷을 함께 보아 얻은 것.** (1) 쓸 만한 셋(A·B·C)은 CLI를 terminal 글자가 아니라 표준 입출력의 구조화된 통신으로 다룬다. (2) 그 셋 모두 어딘가에서 공식이 아닌 것에 기댄다: 우리 adapter는 수단마다 공식 여부를 확인하고 확인 전에는 UNVERIFIED로 둔다. (3) "외부에서 시작한 세션을 공식 수단으로 지켜보기만 하는" 기능은 넷 어디에도 없다. (4) 다섯 지원 상태와 "실제 값인가 추정인가"를 저장하는 표시는 넷 어디에도 없다: AEOS가 새로 만든다. (5) Windows native는 A·B·C가 WSL2 없이 돈다. arm64를 CI에서 실제로 돌리는 곳은 없고, 자기 비밀을 OS 보관소에 두는 곳도, 진짜 Windows service를 설치하는 곳도 없다.
