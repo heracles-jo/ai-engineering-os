@@ -173,7 +173,7 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`)
 | 결정 30 / L-32 | 미설치인 goose v3.30.2 CLI로 runbook의 00011 되돌리기 명령을 그대로 쳐서 결과 확인 | cmd/controlplane · db/migrations | 도구와 폐기용 DB가 준비될 때 | registry: 조정 agent가 등록 |
 | 한계 10-가 | 설정 게시와 Worker 보고를 감사·event 기록과 동시에 실행 | internal/configrepo · internal/worker | 설정 동시성 검증 때 | registry: 조정 agent가 등록 |
 | 한계 10-나 | 00011 도중 실패를 주입하고 transaction 되돌림 확인 | db/migrations | migration 검증 범위와 필요한 승인이 갖춰질 때 | registry: 조정 agent가 등록 |
-| 한계 10-라 | Compose 설치의 role로 audit verify·export 종료 상태와 checkpoint 확인. 조정 agent가 실행한다 | deploy/compose · cmd/controlplane | 일회용 Compose 설치에서 | registry: 조정 agent가 등록 |
+| 한계 10-라 | Compose 설치의 role로 audit verify·export 종료 상태와 checkpoint 확인. 조정 agent가 실행한다 | deploy/compose · cmd/controlplane | 일회용 Compose 설치에서 | **끝냈다**(2026-12-24, 아래 "Compose 설치에서의 `audit verify`·`audit export`"). registry에 올리지 않는다(2026-12-25에 고침: A-N4, B-N2) |
 | 한계 16 / N-4 | 쓰는 쪽이 많은 지속 부하에서 snapshot 일관성과 처리량 측정 | internal/audit | 장시간 동시 export 검증 때 | registry: 조정 agent가 등록 |
 | 결정 27 / L-23 | owner URL 입력 절차와 TTY echo 복구 확인 | docs/runbooks/RECOVERY.md · cmd/controlplane | 실제 TTY와 폐기용 DB가 있을 때 | registry: 조정 agent가 등록 |
 | 한계 1 / L-1·L-2 | 40,000행을 넘는 backfill 시간 측정 | db/migrations | 큰 DB의 00011 적용 시간 산정 때 | registry: 조정 agent가 등록 |
@@ -186,7 +186,7 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`)
 | 결정 35 | 옮긴 세 번째 log 줄의 검증과 세 줄에서 잃은 정보에 대한 운영자 판단 | internal/configrepo · internal/controlplane · cmd/controlplane | 운영자가 실제 기록으로 진단 가능성을 검토할 때 | registry: 조정 agent가 등록 |
 | P1-004B / A-L7 | L16-same-key-unguarded 변형의 동등성 검증 | internal/worker/enroll.go | 등록 시 새 키와 교체 대상의 관계 검증 때 | registry: 조정 agent가 등록 |
 | A-L4 (low) | backtick 밖의 DROP TABLE·controlplane migrate 누락, 무해한 코드 표기와 GOOSE_DBSTRING 반복의 오탐 | cmd/controlplane/runbook_test.go | RECOVERY.md의 00011 절차 편집 때 | registry: 조정 agent가 등록 |
-| A-L5 (low) | cancelled 행에 INFO와 ERROR의 운영상 차이를 적기 | docs/runbooks/RECOVERY.md | log 수준 변경 반영 때 | registry: 조정 agent가 등록 |
+| A-L5 (low) | cancelled 행에 INFO와 ERROR의 운영상 차이를 적기 | docs/runbooks/RECOVERY.md | log 수준 변경 반영 때 | **끝냈다**(`bdb3129`가 `cancelled` 행에 적었다). registry에 올리지 않는다(2026-12-25에 고침: A-N4, B-N2) |
 | A-L8 (low) | DARWIN_USER_TEMP_DIR 경고가 missing을 store.unreadable로 바꾸는 조건 추적 | internal/gitexec · internal/configrepo | P2 이후 Apple Git을 제한된 sandbox에서 돌릴 때 | registry: 조정 agent가 등록 |
 | B-L3 (low) | 세 _assign 정책의 실제 대상 role을 pg_policies로 확인 | internal/events | 후속 migration이 정책에 닿을 때 | registry: 조정 agent가 등록 |
 | B-L6 (low) | ADR-019의 3–6차 항목과 ADR-024 한계 10·16·25에 날짜와 해결 범위 주석 | docs/adr/ADR-019.md · ADR-024.md | 조정 agent가 이번 결과를 기록할 때 | registry: 조정 agent가 등록 |
@@ -292,6 +292,10 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 checkout 밖 임시 
 
 **`internal/worker/configsync`의 실패.** `go test`의 기본 10분 한도에 걸렸고(`panic: test timed out after 10m0s`, 600.5 s) 그 전에 test 둘이 실패했다: `TestAnApplicationThatFailsIsTriedAtTheInterval`(`run_test.go:1837`: "the looks saw 2 shared revisions while the application failed"), `TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 한 경우(`run_test.go:3956`: "the look of the last attempt did not happen within 20s"). 그때 이 장비의 load average는 80이었다(다른 task의 통합 test 둘, race 반복, 독립 reviewer의 실행이 함께 돌았다). 같은 시간대에 다른 두 branch에서 돈 `make test-integration`은 같은 package(main의 code 그대로)를 292.2 s와 342.9 s에 통과했다. 이것으로 조정 agent가 말할 수 있는 것은 여기까지다: 이 변경의 code가 닿지 않는 package가, 부하가 큰 장비에서, 시간에 기대는 test와 package의 시간 한도로 실패했다. 제품의 결함이 아니라고 보인 것은 아니다: 그 package의 시간 의존은 task P1-003J(PR #50)가 다루고 있고, 같은 부류의 실패가 오늘 다른 PR 둘의 Linux CI에서도 났다(registry에 올린다). 이 PR의 판정에는 부하가 내려간 뒤 다시 돌린 결과와 최신 commit의 CI를 쓴다: 다시 돌린 결과는 이 절에 덧붙인다.
 
+**다시 돌린 결과(2026-12-25).** `bdb3129`(code는 `a181334`와 같다: 그 사이의 commit은 문서만 바꿨다)에서 `make test-integration`을 다시 돌렸다: 종료 상태 0, package 25개 ok. `internal/worker/configsync`는 283.0 s에 통과했고, 이 task의 package는 cmd/controlplane 9.8 s, internal/controlplane 262.6 s, internal/events 7.3 s, internal/gateway 32.0 s였다. 2차 뒤의 수정 `543ef47`에서도 0이었다(아래 "독립 리뷰 2차 뒤의 수정에 대한 조정 agent의 실행 결과"). 첫 실행의 실패는 위에 적은 그대로 남긴다: 부하가 큰 장비에서 난 것이고 두 번의 재실행에서는 나지 않았다는 것까지가 본 것이다.
+
+**위 표의 "새 test만" 줄에 대하여(2026-12-25, A-N4).** 그 줄의 `-run` pattern 가운데 `TestGatewayShutdown`에 맞는 test는 없었다: 그 줄이 돌린 것은 나머지 이름에 맞는 test다. gateway의 종료는 `TestListenerFailureLevel`의 종료 경우와, 2차 뒤에 생긴 `TestListenerShutdownTiming`이 본다.
+
 **Compose 설치에서의 `audit verify`·`audit export`(A-L3, B-L4, ADR-024 한계 10).** 일회용 Compose 설치 하나(`scripts/compose.py up`이 만든 role과 접속 설정 그대로, 설치의 `operator` service로, migration 소유자 role)에서 서버가 도는 동안 돌렸다. `controlplane audit verify --tenant <tenant>`는 종료 상태 0에 한 줄(`count` 5와 `head`), `audit export`는 종료 상태 0에 여섯 줄(행 다섯과 checkpoint)이었다: checkpoint의 `count`가 행의 수와 같고 `head`가 마지막 행의 `digest`와 같으며 export 앞뒤의 `verify`가 같은 줄을 냈다. 없는 tenant는 둘 다 종료 상태 1(`audit unavailable: …`), 대문자 UUID는 1(`give a canonical --tenant UUID`)이었다. 설치는 끝나고 지웠고 image를 받지 않았다. 감사 행 다섯 개의 설치 하나에서 본 것이다: 큰 chain, 오래 돈 설치, 운영 배포의 role 구성을 본 것이 아니다. 이 실행은 조정 agent가 맡긴 새 문맥의 agent가 `a181334`의 별도 checkout에서 했다(검토가 아니라 실행이다).
 
 **"범위 밖에서 재현한 문제"의 문장을 고쳤다.** 위 "조정 agent의 실행 결과"에서 git에 대해 적은 문장에 날짜를 달아 바로잡았다(A·B 두 reviewer가 본 값과 구현자의 명령에 맞춘다).
@@ -299,3 +303,26 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 checkout 밖 임시 
 **조정 agent가 고친 문서(구현자가 "조정 agent"로 넘긴 것).** `docs/adr/ADR-024.md`: 결정 2 끝의 P1-004K 문단을 구현자의 교체안(위 "ADR-024 결정 2 끝의 P1-004K 문단 교체안")으로 바꿨다(서버가 끊은 요청은 ERROR, 요청한 쪽이 끊은 요청은 INFO). 한계 10·16·25에 날짜를 단 문장을 더했다(B-L6의 ADR-024 부분: 지금 확인한 것과 여전히 없는 것). `docs/runbooks/RECOVERY.md`: `cancelled` 행에 INFO와 ERROR가 뜻하는 것과 볼 곳을 적었다(A-L5). B-L6의 ADR-019 부분(3–6차 항목의 주석)은 이 PR에서 하지 않았다: registry에 올린다.
 
 **아직 이 PR에 없는 것(merge 전에 넣는다).** task 기록과 BL-109의 상태, 구현자의 "남은 부분과 이관" 표가 registry로 넘긴 것의 등록. `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 ADR-024의 글, `internal/controlplane/auth.go`의 log 수준 변경, 쓰기 한도와 종료 때 client가 보는 것을 적는다(A-L6).
+
+### 독립 리뷰 2차 뒤의 수정에 대한 조정 agent의 실행 결과 (2026-12-25)
+
+구현자가 2차 리뷰 뒤에 고친 것(위 "독립 리뷰 2차 뒤의 수정")을 내용을 바꾸지 않고 commit `543ef47`로 옮긴 뒤 그 commit에서 돌렸다. 장비는 위와 같다(macOS arm64, go1.27.5, loopback과 Docker). 독립 리뷰가 아니다. 같은 장비에서 다른 task의 통합 test와 독립 reviewer의 실행이 함께 돌고 있었다(끝날 때의 load average 41). `$pkgs`는 `./cmd/controlplane/... ./internal/controlplane/... ./internal/events/... ./internal/gateway/...`다.
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l cmd/controlplane internal/controlplane` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 둘 다 0 |
+| `go test -race -count=5 -timeout 120m $pkgs` | ok: cmd/controlplane 148.3 s, internal/controlplane 16.3 s, internal/events 7.6 s, internal/gateway 179.5 s |
+| `GOMAXPROCS=1 go test -race -count=5 -timeout 120m $pkgs` | ok: cmd/controlplane 504.7 s, internal/controlplane 14.8 s, internal/events 6.6 s, internal/gateway 281.4 s |
+| `go test -race -count=50 -timeout 60m -run 'TestListenerFailureLevel\|TestWriteLimit\|TestBrowserShutdown\|TestRequestFailureLevel\|TestNoKeepalive\|TestListeners' ./cmd/controlplane/ ./internal/controlplane/` | ok: cmd/controlplane 22.3 s, internal/controlplane 2.4 s |
+| `make check` | 0 |
+| `make test-integration`(pin된 PostgreSQL container, 저장소 전체) | 0, package 25개 ok |
+| `git diff --check origin/main..HEAD` | 0 |
+
+조정 agent가 처음 띄운 실행에서는 `go vet`과 race 반복의 package 인자가 한 덩어리의 문자열로 넘어가 "matched no packages"로 끝났다(종료 상태 1, 돌린 test 없음): code의 실패가 아니고 명령의 잘못이다. 위 표의 vet과 race 줄은 인자를 고쳐 다시 돌린 결과다. 구현자의 변형(A-N1, w5, w9, w7, x1과 그 밖의 것)은 조정 agent가 다시 돌리지 않았다(구현자의 결과다). `-count=50` 줄의 pattern은 구현자의 것과 다르다: `TestWriteLimit`으로 시작하는 test 셋과 `TestListenerFailureLevel`은 들어 있고, `TestListenerShutdownTiming`은 이 줄이 아니라 위의 `-count=5` 두 줄에서 돌았다.
+
+**조정 agent가 고친 문서.** `docs/adr/ADR-024.md` 결정 2 끝의 P1-004K 문단에 날짜를 단 문장을 더했다: 요청한 쪽이 끊은 stream에는 남은 쓰기 기한을 다시 걸지 않는다는 것과 서버의 종료가 취소한 요청은 그대로 넘긴다는 것(A-N1. 구현자가 넘긴 문안에 까닭과 종료의 경우를 덧붙였다. `internal/controlplane/write_limit.go`의 `finish`가 하는 대로다). 이 파일: 위 "남은 부분과 이관" 표에서 이미 끝낸 두 줄(한계 10-라, A-L5)을 고쳤고, 통합 test를 다시 돌린 결과와 `TestGatewayShutdown` pattern에 대한 문장을 더했다(A-N4, B-N2).
+
+**reviewer B의 O1을 어떻게 했는가(조정 agent의 결정, 2026-12-25).** O1은 이 변경 밖의 결함이다: 인증서를 준 browser listener(HTTP/2)에서 조용한 event stream이 마지막 쓰기 10초 뒤에 reset된다. main에도 같고, reviewer는 그것만 놓고 보면 medium이라고 적었다. 구현자는 BL-048의 구성원으로 등록하자고 넘겼으나 조정 agent는 등록만 하지 않고 고치기로 했다: 재현된 제품 결함이고, ADR-038 결정 2의 조건 7(풀리지 않은 high·medium 결함이 없다)과 결정 4("실제 제품 결함을 임의로 Backlog로 변경하여 통과시키지 않는다")에 따라 P1 gate를 막는 것으로 읽었다(둘로 읽히면 더 막는 쪽이다). 새 task P1-004M으로, 이 branch 위에 쌓아 고친다(같은 파일을 고친다). 구현은 Codex CLI, 리뷰는 새 문맥의 reviewer 둘이다. ADR-019의 글이 바뀌므로 그 PR의 merge는 소유자의 명시 승인을 받는다. 이 PR(P1-004K)은 event stream의 쓰기 기한을 건드리지 않았고 O1을 닫지 않는다.
+
+**아직 이 PR에 없는 것(merge 전에 넣는다, 위의 같은 이름의 문단에 더한다).** task 기록과 BL-109의 상태, "남은 부분과 이관" 표가 registry로 넘긴 것의 등록(끝낸 두 줄은 빼고), 2차의 것 가운데 고치지 않고 남긴 것(구현자의 표: HTTP/1.1에서 wrapper를 거치는지 직접 보는 test가 없다는 것, 확인과 기한 걸기 사이에 들어오는 reset), BL-048의 `sse-over-https-http2-unverified`를 P1-004M에 잇는 것과 task P1-004M의 기록. `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에 적을 것은 위와 같다(ADR-024의 글, `internal/controlplane/auth.go`의 log 수준, 새 파일 `write_limit.go`의 쓰기 한도 인계, 종료 때의 순서와 client가 보는 것, runbook의 `cancelled` 행).
