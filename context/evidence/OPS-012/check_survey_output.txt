@@ -1,0 +1,10 @@
+wide search: 248 lines in 77 files
+survey.md: 204 places by line, 3 directories (context/audits/, context/evidence/, prompts/roles/) covering 50 lines
+lines of the wide search that survey.md does not account for: 0
+places in survey.md that the wide search did not find (found by reading): 6
+  docs/DEVELOPMENT_TRANSITION.md:29
+  docs/DEVELOPMENT_TRANSITION.md:74
+  docs/ROADMAP.md:68
+  docs/adr/ADR-020.md:21
+  prompts/phases/P4.md:24
+  prompts/phases/P5.md:23

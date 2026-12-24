@@ -1,2 +1,3 @@
 # 로드맵 정책
 Phase gates: documented acceptance, tests recorded, threat model, updated docs/handoff, operator review; fail closed on critical tests. Build vertical slices with interfaces not placeholders labeled complete. P0–P7 roadmap in docs/ROADMAP.md. Estimates are planning assumptions not verified. Self-development only P3 gate and external CI verified; proactive autonomy P6 feature flag. Every phase can be used standalone.
+운영 기준 (소유자 지시 31, 2026-12-24): 위 "operator review"는 gate 결과를 소유자에게 보고하는 것이다. P1→P2부터 P6→P7까지의 전환은 소유자가 미리, 조건부로 승인했으므로 [ADR-038](../adr/ADR-038.md)의 조건이 모두 채워지면 그 답을 기다리지 않고 다음 Phase를 시작한다(그 전에는 Phase마다 사용자의 승인을 받았다). gate가 채워지지 않으면 가지 않는 것(fail closed), ADR-038 결정 6의 아홉 가지와 P7 뒤의 release가 사용자의 승인인 것은 그대로다.

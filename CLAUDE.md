@@ -10,6 +10,7 @@ AGENTS.md의 "운영 방식"을 따른다(자율 진행, 독립 리뷰, 조건�
 - backlog는 AGENTS.md의 "backlog"와 docs/adr/ADR-036.md를 따른다(세션을 다시 시작하거나 context를 압축한 뒤에도, subagent를 만들 때도 같다): 세션을 시작할 때와 task를 고를 때 context/BACKLOG.yaml의 열린 항목을 보고, 리뷰가 backlog로 가른 것은 그 PR에서 등록하며, 진행 상태는 context/ACTIVE_TASKS.yaml에만 적는다. 승인되었거나 결정이 필요 없는 READY 항목은 묻지 않고 task로 편입하고, 소유자의 결정이 필요한 것(NEEDS_APPROVAL)은 답이 오기 전에는 편입하지 않고 모아서 한 번에 묻는다. 구현과 검증이 끝나기 전에 끝난 것으로 적지 않는다.
 - 조건부 merge 전에 diff를 AGENTS.md의 high risk 목록에 대어 본다. 해당하면 merge하지 않고 보고한 뒤 다음 task를 그 branch 위에서 이어 간다.
 - 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
+- Phase 전환은 AGENTS.md의 "Phase 전환"과 docs/adr/ADR-038.md를 따른다(세션을 다시 시작하거나 context를 압축한 뒤에도, subagent를 만들 때도 같다. 2026-12-24 전에는 Phase마다 사용자의 승인을 기다렸다): gate의 조건이 채워졌는지를 내가 쓴 보고서로 판정하지 않고 독립 reviewer 둘의 통과를 기다린다. 통과하면 결과를 보고하고 답을 기다리지 않고 다음 Phase의 첫 task를 시작한다. 채워지지 않았으면 보고하고 멈추는 대신 원인을 고쳐 다시 판정한다. ADR-038 결정 6의 아홉 가지는 계속 사용자의 승인이고, 보고 뒤의 침묵은 그 승인이 아니다.
 
 ## 개발 주체의 전환
 AGENTS.md의 "개발 주체의 전환"을 따른다(docs/adr/ADR-020.md). Claude Code에서는:

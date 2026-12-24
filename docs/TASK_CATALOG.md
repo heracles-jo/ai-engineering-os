@@ -30,7 +30,7 @@ P1 진입 시 세분화([P1 계획](P1_PLAN.md)): P1-001은 A(enrollment·인증
 - P3-006: Multi-AI collaboration verification (ADR-020; 서로 다른 실제 provider의 협업·인계·cross-model review·병렬 worktree, TG-01–TG-06)
 - P3-007: self-development transition readiness (ADR-020; 외부 CI, 실패 복구와 rollback, 정책 준수 확인, 대체 provider 표의 초안, 등록 설정의 초안, 빠진 역할 prompt, P1-006의 SBOM·scan 산출물 확인, 전환 보고서, TG-07–TG-10)
 ## P4
-- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate·사용자 승인 뒤. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
+- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate를 포함한 [ADR-038](adr/ADR-038.md) 결정 5의 조건이 모두 채워진 뒤. 2026-12-24 전에는 "P3 gate·전환 gate·사용자 승인 뒤"였다. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
 - P4-001: source inventory and metadata/consent
 - P4-002: semantic/episodic/procedural memory and provenance
 - P4-003: commercial embeddings + Qdrant adapter

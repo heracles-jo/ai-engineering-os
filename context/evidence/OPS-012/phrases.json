@@ -1,0 +1,14 @@
+[
+ {"id": "human-gate", "regex": "사람 gate|[Hh]uman gate|gate 승인"},
+ {"id": "transition-is-human", "regex": "Phase 전환[은이]? ?사람(의)? 승인|다음 Phase 진입은 사람"},
+ {"id": "report-then-approval", "regex": "사람의 승인을 받는다|다음 단계는 승인 후"},
+ {"id": "p4-approval", "regex": "P4 진입을 승인|P4 진입은 사용자|사용자의 P4 승인|P4 진입의 승인|사용자 승인 전에는 P4"},
+ {"id": "no-auto-entry", "regex": "자동 진입 금지|자동 진입하지 않|자동으로 넘어가지 않"},
+ {"id": "not-before-approval", "regex": "승인하기 전에는 (넘어가지|다음 Phase로 가지|P4-000을 시작하지)|승인 전 P[0-9] 착수|사람 승인 전 착수|승인 전(에는)? (진입|시작)하지 않"},
+ {"id": "gate-then-human", "regex": "gate 보고와 사람 승인|gate 보고서(\\([^)]*\\))?와 사람(의)? 승인|사람(의)? 승인이 남았다|증거와 사람 승인|POL-029 \\| 사람 승인|사람 승인 대기"},
+ {"id": "after-user-approval", "regex": "gate[와·] ?사용자 승인 뒤"},
+ {"id": "p2-waits-for-answer", "regex": "P2로 가는 것은 사람의 승인|P2 진입의 사람 승인|답 전에는 P2|답이 오기 전에는 P2|답할 때까지 P2"},
+ {"id": "phase-approval", "regex": "Phase 승인"},
+ {"id": "operator-review", "regex": "operator review"},
+ {"id": "smoke-does-not-approve", "regex": "Phase 전환을 승인하지"}
+]
