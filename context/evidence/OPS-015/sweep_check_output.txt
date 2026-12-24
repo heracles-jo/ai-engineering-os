@@ -72,8 +72,8 @@ RESULT: PASS
 
 $ python3 context/evidence/OPS-015/sweep.py check b02e29b
 대상: 작업 tree
-뽑은 문장: 1381
-E에 대한 문장이 아니다(N): 960
+뽑은 문장: 1384
+E에 대한 문장이 아니다(N): 963
 E에 대한 문장: 421
   줄로 받쳐진다(S): 147
   한정하는 꼴이다(B): 146
