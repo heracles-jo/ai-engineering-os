@@ -5,15 +5,21 @@
 This file is kept as the record of that observation and of how it was made. It is NOT the procedure of any backlog
 item, and nothing rests on what it classifies. A "no" under "needs explicit approval to merge" is NOT a
 determination that a pull request may merge without the owner's approval: it says only that the path table below
-had no row for the changed paths and that the registry class found through the branch name was `no`. Whether a
-merge needs approval is decided at merge time by holding the real diff against AGENTS.md.
+had no row for the changed paths and that the registry on main gave nothing heavier for the task named by the
+branch. That second half covers two different things, and the stored output has one of each: every item that names
+the task has class `no` (#55: "every item of the task is `no`"), or NO item names the task at all (#53: "no item
+names the task"). In the second case no class was read: the absence of an item is not a `no` class, and the tool
+still prints "no": an empty list of items gives nothing heavy, the missing item adds a row only for non-test files
+under cmd/, internal/ or web/, and only a branch name from which no task can be derived makes the result "yes" by
+itself. Whether a merge needs approval is decided at merge time by holding the real diff against AGENTS.md.
 
 History: after review round 4 this tool was written into BL-156's acceptance as its reading procedure (README,
 decision 37). Review round 5 showed the limits listed below. The procedure was withdrawn (README, decision 38); the
 obligation it served is BL-270's, which waits for the owner's answer and carries what the reviewers require of any
 later reading. The tool was not extended into a classifier. After round 5 only three things changed here: this
 header, the first line of the output, and what is printed when main's owner records could not be read (it used to
-print that main "does not yet record" something it had not read).
+print that main "does not yet record" something it had not read). After round 6 one sentence of this header was
+corrected (what a "no" rests on: Codex CLI L15, round 6); the code and the stored output did not change.
 
 usage, from the repository root:
   git fetch origin
