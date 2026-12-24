@@ -1,0 +1,70 @@
+task OPS-009의 delivery(ci, merged, main_verified)의 근거를 돌리고 조회한 기록
+2026-12-24, PR #52(task OPS-013)의 작성 agent. branch agent/OPS-013-1의 worktree(끝 bcf9fd9: main 1053caa를 들인 merge commit)에서 git fetch origin 뒤에 돌렸다. 모두 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+PR #48은 자기 delivery의 merged와 main_verified를 채울 수 없다(merge 뒤의 사실이다): 그래서 다음에 main에 들어가는 변경(PR #52)이 싣는다.
+
+## 1. PR #48의 최신 commit의 CI run (ci)
+
+$ gh pr view 48 --json state,mergedAt,mergeCommit,headRefOid,baseRefName   (2026-12-24T06:20:18Z. 값만 옮겼다)
+state MERGED, mergedAt 2026-12-24T06:09:16Z, mergeCommit 1053caa2d00d98b3d27cf2adfd42b5c948437a03, headRefOid d13df5c0262524c8ddf8ce43966cb2d5a44f4397, baseRefName main
+$ gh run list --commit d13df5c0262524c8ddf8ce43966cb2d5a44f4397 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T06:20:16Z)
+[{"conclusion":"success","createdAt":"2026-12-24T05:53:50Z","databaseId":51521643507,"event":"pull_request","headBranch":"agent/OPS-009-1","status":"completed","updatedAt":"2026-12-24T06:08:29Z"}]
+$ gh run view 51521643507 --json headSha,event,conclusion,jobs   (job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha d13df5c0262524c8ddf8ce43966cb2d5a44f4397, event pull_request, conclusion success
+linux amd64 (go, web, docs)   success   05:53:53Z–05:57:25Z
+linux amd64 (integration)     success   05:53:53Z–06:08:28Z
+linux amd64 (e2e)             success   05:53:53Z–05:56:37Z
+linux amd64 (compose)         success   05:53:53Z–05:55:14Z
+macos arm64 (go)              success   05:53:53Z–06:00:57Z
+그 commit의 run은 이 하나다. 이것은 PR의 run이다: 아래 2의 main의 run과 다른 run이다.
+
+## 2. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --branch main --commit 1053caa2d00d98b3d27cf2adfd42b5c948437a03 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt
+(2026-12-24T06:20:18Z: 도는 중이었다)
+[{"conclusion":"","createdAt":"2026-12-24T06:09:19Z","databaseId":51523941521,"event":"push","headBranch":"main","status":"in_progress","updatedAt":"2026-12-24T06:09:22Z"}]
+(2026-12-24T06:25:38Z: 끝났다)
+[{"conclusion":"success","createdAt":"2026-12-24T06:09:19Z","databaseId":51523941521,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-24T06:22:07Z"}]
+$ gh run view 51523941521 --json headSha,event,status,conclusion,jobs   (2026-12-24T06:25:38Z. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha 1053caa2d00d98b3d27cf2adfd42b5c948437a03, event push, status completed, conclusion success
+linux amd64 (go, web, docs)   success   06:09:21Z–06:12:25Z
+linux amd64 (integration)     success   06:09:22Z–06:22:07Z
+linux amd64 (e2e)             success   06:09:21Z–06:11:43Z
+linux amd64 (compose)         success   06:09:22Z–06:10:44Z
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). 같은 tree의 PR run(위 1)에서는 success였다.
+
+## 3. 점검 도구의 판정 (main_verified)
+
+$ python3 scripts/pr-audit.py   (2026-12-24T06:20:24Z. origin/main은 1053caa)
+출력 74줄 가운데 아래 넷만 보관한다. 첫 줄은 저장소의 주소를 적고, 끝 쪽의 줄들은 이 장비의 worktree 경로와 올리지 않은 local branch를 적는다: 그래서 나머지는 싣지 않았다.
+origin/main 1053caa, 52 pull requests
+#48 agent/OPS-009-1 -> main head d13df5c merge 1053caa MERGED_INTO_MAIN
+commits on origin/main that call themselves a revert (read them before a phase gate):
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit 1
+"commits on origin/main that call themselves a revert"의 줄 바로 다음이 끝 줄이다: 그 목록은 비어 있다.
+exit 1은 끝 줄의 수 3 때문이고 PR #48 때문이 아니다. 그 셋은 merge된 PR #24, #26, #32의 NOT_VERIFIED다(#24와 #26은 main이 아닌 branch로 merge되었고, #32는 merge commit이 head와 같은 것만 바꾸지 않았다). 앞서부터 있던 기록이다: 같은 셋이 context/evidence/OPS-009/pr_audit_124cfa4.txt, pr_audit_cb37a8b.txt와 context/evidence/OPS-012/delivery_check.txt에 있다.
+
+## 4. 그 뒤에 되돌려지지 않았다는 확인 (merged, main_verified)
+
+$ git fetch origin ; git rev-parse origin/main   (2026-12-24T06:20:16Z)
+1053caa2d00d98b3d27cf2adfd42b5c948437a03
+$ git ls-remote origin refs/heads/main | cut -f1
+1053caa2d00d98b3d27cf2adfd42b5c948437a03
+$ git log --oneline 1053caa..origin/main | wc -l
+0
+$ git rev-parse '1053caa^{tree}' 'd13df5c0262524c8ddf8ce43966cb2d5a44f4397^{tree}'
+9d4df1105232dcb1323907466d09a8a10295590f
+9d4df1105232dcb1323907466d09a8a10295590f
+merge 뒤에 main에 들어온 commit이 없다: 그 변경을 되돌릴 수 있는 것이 없다. main의 끝의 tree가 리뷰와 CI를 지난 PR head의 tree와 같다.
+이것은 적은 때의 확인이다. PR #52를 merge하기 전에 main이 움직였으면 그때 다시 본다.
+
+## 5. task OPS-012의 약속한 재확인 (PR #48을 merge하기 바로 전)
+
+context/evidence/OPS-012/delivery_check.txt의 4는 "PR #48을 merge하기 바로 전에 총괄 agent가 다시 보고"라고 적었다. 총괄 agent가 전한 결과다(2026-12-24. 이 기록의 작성 agent가 돌린 것이 아니다: main이 그 뒤에 움직여 같은 명령을 다시 돌릴 수 없다):
+PR #48을 merge하기 바로 전에, git fetch 뒤의 git rev-parse origin/main과 git ls-remote origin refs/heads/main이 둘 다 05edcbb31975948e310533772c36a297db125845였고 git log 05edcbb..origin/main의 출력이 없었다.
+작성 agent가 지금 볼 수 있는 것: 1053caa의 부모가 05edcbb 하나다.
+$ git rev-list --parents -n 1 1053caa2d00d98b3d27cf2adfd42b5c948437a03
+1053caa2d00d98b3d27cf2adfd42b5c948437a03 05edcbb31975948e310533772c36a297db125845
+PR #48의 squash merge가 05edcbb 바로 위에 놓였다: 그 사이에 main에 들어온 commit이 없었다.

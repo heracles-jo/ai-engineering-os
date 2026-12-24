@@ -19,6 +19,7 @@ Phase 전환 ([ADR-038](adr/ADR-038.md), 소유자 지시 31, 2026-12-24): P1→
 ## P2 Multi-AI Runtime (3–4주)
 - 구현: provider registry, 공식 CLI/SDK adapters, profile/capability probes, terminal consent, plugin/MCP quarantine
 - Gate: mock adapter full conformance; 실제 계정별 approved auth/session/cancel smoke; unsupported blocked; cost switch approval
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md)): 장비별 provider inventory와 인증 profile, 세션의 lifecycle과 이름으로 지정한 Worker 위의 단일 run의 실행·취소·event, 최소 관측, provider와 세션의 화면, 종류를 아는 설정 registry, OS Adapter와 Windows native Worker, provider × OS의 검증, CI의 OS matrix. 위 Gate의 문장은 그대로다. 아래 "지시 28·29의 Phase별 목록과의 대조"
 - 다음: P3
 - 제한: only verified surfaces
 - 개발 방식 (ADR-020): Claude Code 중심. provider마다 아홉 항목(인증, 세션, 실행, 중단, 결과 수집, 오류 처리, 사용량·비용 확인 범위, 자동화 지원, 인계 범위)을 실제로 검증한다
@@ -26,6 +27,7 @@ Phase 전환 ([ADR-038](adr/ADR-038.md), 소유자 지시 31, 2026-12-24): P1→
 ## P3 Adaptive Orchestration (4–6주)
 - 구현: Temporal/NATS, DAG, model/effort/worker routing, budget ledger, git worktree, evaluation, checkpoint
 - Gate: deterministic replay, idempotency/unknown external effect, budget concurrency, independent QA, worker failover; external CI ready
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md)): OS와 OS × provider capability에 따른 routing, 이기종 OS에서의 장애 감지와 복구, watchdog, 여러 agent의 통합 관제와 승인·제어 화면. 위 Gate의 문장은 그대로다
 - 다음: P4
 - 제한: self-dev isolated PR only after gate
 - 개발 방식 (ADR-020): Claude Code 중심. 끝날 때 이 Gate와 함께 [Development Transition Gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개를 검증한다(P3-006, P3-007). 둘을 포함한 P3→P4 전환의 조건([ADR-038](adr/ADR-038.md) 결정 5)이 모두 채워지기 전에는 P4로 가지 않는다(2026-12-24 전의 문장은 "통과와 사용자 승인 전에는 P4로 가지 않는다"였다)
@@ -56,6 +58,37 @@ Phase 전환 ([ADR-038](adr/ADR-038.md), 소유자 지시 31, 2026-12-24): P1→
 - Gate: multi-tenant cross access tests, load/HA and RPO/RTO measured, edition/license review and upgrade compatibility
 - 다음: release
 - 제한: enterprise deployment requires operator acceptance
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-040](adr/ADR-040.md)): 장비가 없어 남은 플랫폼 검증의 실장비 인증과 대규모 호환성 검증(P7-005). 장비가 그 전에 생기면 그때 한다
+
+## 지시 28·29의 Phase별 목록과의 대조 (2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md))
+소유자 지시 28 §11과 지시 29 §5가 Phase마다 든 항목을 지금의 task에 대어 본 것이다. **Phase의 순서와 Gate의 문장은 바뀌지 않았다. Phase를 넘어가는 절차도 이 대조가 바꾸지 않는다**(그 기준은 AGENTS.md와 이 문서의 다른 절이다). P1의 범위는 늘지 않았다: 아래의 어느 것도 P1 gate의 조건이 아니고, P2의 구현은 P1 gate 뒤에 시작한다. task마다의 요구사항·수용 시험·의존·검증 방법·승인 조건은 [task catalog](TASK_CATALOG.md)에, 기능마다의 지금 상태는 [차이 분석](architecture/COMMAND_CENTER_GAP.md)에 있다.
+
+| Phase | 지시의 항목 | task |
+|---|---|---|
+| P1 | 기존 개발과 Gate 마무리. 범위를 늘리지 않는다 | 바뀐 것이 없다 |
+| P2 | Provider Adapter Contract, Runtime Capability Detection | P2-001(넓힘), P2-002–P2-004(넓힘) |
+| P2 | Multi-Machine Provider Inventory, Authentication Profile | P2-011 |
+| P2 | Agent Session Lifecycle, Execution 및 Cancel, Streaming Event | P2-012. run을 보내기 전의 두 통제(직전의 인증서 상태 재확인, key 보호가 약하거나 확인되지 않은 Worker에 높은 위험의 run을 보내지 않는 것)가 함께 온다(ADR-039 결정 3) |
+| P2 | Terminal Consent, Plugin 및 MCP 확장 기반 | P2-005(넓힘), P2-015 |
+| P2 | 최소 OpenTelemetry 연동 | P2-013. 장비 밖으로 내보내는 exporter·collector·dashboard는 별도 승인이다 |
+| P2 | 기본 Provider 및 Session 관제 화면 | P2-014 |
+| P2 | OS Abstraction Layer, Cross-Platform Worker | P2-001(경계의 분석과 열다섯 기능의 interface), P2-006, P2-016(Worker 업데이트와 rollback의 OS별 부분. 서명·배포는 별도 승인) |
+| P2 | Windows Native 지원 구현 | P2-007. Windows의 key 보호 방식은 별도 승인이다 |
+| P2 | Provider별 OS 호환성 검증 | P2-008 |
+| P2 | Cross-Platform 통합 테스트, CI matrix(지시 29 §6) | P2-009, P2-010 |
+| P3 | Adaptive Orchestration, Worker Routing, Agent 자동 분배, Resource 및 Budget Management, 이기종 OS 기반 작업 분배, OS Capability 기반 Routing | P3-001, P3-002(넓힘) |
+| P3 | Watchdog 및 Recovery, 장애 감지 및 작업 복구 | P3-003(넓힘), P3-005(넓힘) |
+| P3 | Worktree 기반 병렬 개발, Cross-Platform 병렬 실행 | P3-003, P3-006(넓힘) |
+| P3 | 다중 Agent 통합 관제, 자동 승인 정책 및 제어 화면 | P3-008. 승인 정책 자체는 P3-004·P3-005와 POL-011 그대로다 |
+| P4 | Collective Memory, Knowledge Management, Agent 경험 및 실행 이력 연계, 자체 개발 환경 전환 | P4-000–P4-005 그대로. 이기종 OS에서의 협업과 인계는 P4-000에 구절로 |
+| P5 | Autonomous SDLC, Git 및 PR 관리 자동화, 개발 Workflow 및 Plugin 확장 | P5-001–P5-004 그대로 |
+| P5 | 자체 Backlog 처리 자동화 | P5-005 |
+| P6 | Self-Evolving Agent, 최적화 및 학습 경험 활용, 비용 및 품질 기반 개선 | P6-001–P6-004 그대로(P6-002·P6-004에 구절) |
+| P7 | Enterprise Management, Multi-Tenant Organization, 중앙 권한 및 정책 관리 고도화, 대규모 분산 장비 운영 | P7-001(넓힘)–P7-004 |
+| P7 | Enterprise 환경 인증 및 대규모 호환성 검증 | P7-005 |
+
+- **P2의 기간.** P2의 범위가 늘었다(task 다섯에서 열여섯). 위의 "3–4주"는 그 전의 추정이고 이 문서에서 다시 추정하지 않았다: P2의 계획을 세울 때(P2 prompt의 작업 분해 2) 다시 잡는다.
+- **플랫폼의 검증.** Phase의 gate 보고서는 [플랫폼 표](architecture/COMMAND_CENTER_GAP.md)의 상태를 갱신하고, 장비가 없어 남은 검증을 항목마다 적는다. 장비 대기는 가지지 않은 장비가 있어야 하는 검증만이다(무엇이 없는지는 플랫폼 표 아래의 표). 그것만 남았으면 Phase를 넘어가는 기존 절차를 그대로 따른다(지시 30의 9). 구현 결함, 보안 문제, 데이터 유실 위험, 필수 CI의 실패, 필수 수용 기준의 미충족은 지금처럼 gate를 막는다(ADR-040 결정 8).
 
 ## 개발 주체의 전환 (Evolutionary Bootstrap, [ADR-020](adr/ADR-020.md))
 POL-029를 풀어 적은 것이다. Phase의 범위와 Gate는 위 그대로다.

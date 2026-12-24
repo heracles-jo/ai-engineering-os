@@ -26,6 +26,8 @@ Control Plane은 scheduling/정책/메타데이터를 소유하고 Worker가 사
 - memory/knowledge: ingestion/provenance/validation/retrieval, 파생 그래프/벡터.
 - evaluation/evolution: benchmark, candidate, promotion, rollback.
 - integration: plugin registry, MCP, external event; observability: redacted trace 및 audit.
+- **Worker 안의 구조 (2026-12-24, [ADR-040](../adr/ADR-040.md) 결정 2)**: Control Plane → Worker → { OS Adapter, AI Provider Adapter, Workspace Manager, Telemetry, Health Monitor }. AI Provider Adapter는 OS나 shell에 직접 기대지 않고 OS Adapter의 interface만 부른다. OS Adapter는 기능마다의 공통 interface와 OS별 구현(Go의 build 제약 파일)이다. 어느 OS × provider 조합이 무엇을 지원하는지는 capability의 probe가 정한다. 기능의 목록과 지금 있는 것은 [Worker 명세](../specifications/WORKER.md).
+- **위 경계에 더하는 것 (2026-12-24, [ADR-039](../adr/ADR-039.md))**: registry는 장비별 provider inventory와 capability snapshot, 인증 profile(상태와 참조만), 종류를 아는 설정 registry(Skill·Prompt·Rule·MCP Server·Plugin·Hook·Subagent Template)를 가진다. session은 provider 세션과 run의 기록·상태와 그 제어 요청이다: P2는 이름으로 지정한 Worker 위의 단일 run까지이고, Worker를 골라 배정하는 것은 orchestration(P3)이다. 모든 제어 요청은 Control Plane의 인증·권한·정책·감사를 거친다(위 "UI는 명령 권한을 직접 갖지 않는다" 그대로). 기능별 차이는 [차이 분석](COMMAND_CENTER_GAP.md).
 ## 단계적 서비스 분리
 P1 Go Control Plane 단일 binary + Worker 별도 binary. PostgreSQL/Git + local object abstraction, Next.js. P3 Temporal/NATS 활성. P4 Neo4j/Qdrant; Redis optional cache; P7 필요시 ClickHouse 분석 저장소/별도 evaluator 배포. 인터페이스 경계를 통해 추후 분리하며 초기 네트워크 RPC 남발 금지.
 DB 원본은 PG 상태/승인/outbox; Temporal 실행 history의 원본은 Temporal 자체 persistence. Git은 버전 설정·코드, Blob은 원문. Qdrant/Neo4j는 재생성 가능한 projection (수동 ontology 수정은 PG/Git revision 원본으로 보존). Redis를 lock의 유일 근거로 쓰지 않는다. 분산 트랜잭션 대신 outbox, inbox dedupe, reconciliation 사용.
