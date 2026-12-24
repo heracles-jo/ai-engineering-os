@@ -595,7 +595,7 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 
 ### 독립 리뷰 2차 뒤의 수정
 
-`9b1efb7`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `resorted_inputs.txt`만 바꾼다(그 출력은 `9b1efb7`의 tree에서 낸 것이다).
+`9b1efb7`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `resorted_inputs.txt`만 바꾼다(그 출력은 `9b1efb7`의 tree에서 낸 것이다). 그 다음 commit은 이 README의 이 문장과 `relations.txt`만 바꾼다.
 
 | 명령 | 결과 |
 |---|---|
@@ -607,7 +607,7 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 | `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다 |
 | `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다 |
 | `python3 context/evidence/OPS-014/predecessors.py` | exit 0. 출력이 `predecessors.txt`와 같다(읽은 항목 100, 이름 123개: 위 "앞선 것의 훑기") |
-| `python3 context/evidence/OPS-014/relations.py` | exit 0. 출력이 `relations.txt`와 같다(항목 43, 걸린 것 0) |
+| `python3 context/evidence/OPS-014/relations.py` | exit 0. 출력이 `relations.txt`와 같다(항목 43, 걸린 것 0). 이 도구는 문서가 항목을 이름한 줄 수도 내고 이 README를 센다: 이 절을 적은 뒤에 출력을 한 번 더 내어 그 다음 commit에 두었다(달라진 것은 이 README의 줄 수뿐이다) |
 | `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 돌려 `resorted_inputs.txt`에 두었다. 머리의 파일 수 1343은 `git ls-tree -r --name-only HEAD`의 줄 수와 같다 |
 | `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
 | 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 25개가 모두 `context/` 아래다(`context/gates/`는 아니다) |
