@@ -82,7 +82,7 @@ id는 registry에 넣을 때 그 규칙으로 받는다. 아래의 N-번호는 �
 |---|---|---|---|---|---|---|
 | N-01 | OS에 기대는 code의 경계가 없다: process·경로·권한·환경·service를 다루는 code가 package마다 흩어져 있고 공통 interface가 없다 | High | P2 | merge 때(`keyfile` 등 비밀 처리에 닿는다) | P2-001, P2-006 | Worker 명세의 열다섯 기능에 interface가 있고, provider adapter의 package에 OS 갈래가 없다는 검사가 CI에 있다 |
 | N-02 | Windows에서 key와 state 파일을 지키는 방식이 없다(지금의 검사는 POSIX 권한 bit다) | High | P2 | 소유자 결정(인증서·비밀 처리. ADR-039 "별도 승인으로 남는 것" 10) | P2-007 | 승인된 방식으로 "소유자만 읽고 쓴다"가 Windows에서 확인되고 어기면 거절된다. hosted runner의 test |
-| N-03 | Windows의 process tree 종료(job object)와 terminal(ConPTY)이 없다. Unix의 process group도 지금 code에 없다 | High | P2 | ConPTY library는 소유자 결정(같은 목록 2). 그 밖은 task catalog의 P2-006·P2-007·P2-005 줄의 구분대로다: process tree 자체는 [설계]이고, 그 task들의 변경은 비밀 처리나 동의·권한의 계약에 닿는 부분 때문에 merge 때 명시 승인을 받는다. registry에는 무거운 쪽인 "merge 때"로 넣는다 | P2-006, P2-007, P2-005 | 취소하면 자식 process까지 끝난다는 test가 세 OS의 CI에서 지난다 |
+| N-03 | Windows의 process tree 종료(job object)와 terminal(ConPTY)이 없다. Unix의 process group도 지금 code에 없다 | High | P2 | ConPTY library는 소유자 결정(같은 목록 2). 그 밖은 task catalog의 P2-006·P2-007·P2-005 줄의 "승인" 칸대로다: 그 칸들은 process tree에 따로 결정을 걸지 않고(표준 library로 안 되는 library만 목록 2·3이다), 그 task들의 변경은 비밀 처리나 동의·권한의 계약에 닿는 부분 때문에 merge 때 명시 승인을 받는다. registry에는 무거운 쪽인 "merge 때"로 넣는다 | P2-006, P2-007, P2-005 | 취소하면 자식 process까지 끝난다는 test가 세 OS의 CI에서 지난다 |
 | N-04 | (만들지 않는다. BL-049에 합쳤다: 1절) | — | — | — | — | — |
 | N-05 | (만들지 않는다. lock은 BL-090의 다시 연 member, 파일 동일성은 BL-187의 뗀 member가 가졌다: 1절·2절) | — | — | — | — | — |
 | N-06 | OS가 섞였을 때의 줄 끝 정책이 없다(지금은 받은 그대로 저장한다) | Medium | P2 | merge 때. 저장된 revision의 내용을 바꾸는 정책이면 소유자 결정 | P2-007, P2-009 | 줄 끝만 다른 같은 내용이 충돌이 되지 않는다(정한 정책대로)는 test |

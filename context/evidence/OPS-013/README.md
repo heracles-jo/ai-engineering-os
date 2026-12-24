@@ -25,8 +25,8 @@
 | `31c0047` | 2차의 결함을 한 번에 고친 것과 소유자 지시 32의 보완(Reference 분석, 구현 때의 재확인 규칙, 지시 32의 기록). 아래 "2차 독립 리뷰의 결함과 한 일"과 "소유자 지시 32" |
 | `dc3ac33` | `31c0047`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "2차 독립 리뷰 뒤에 돌린 검사". 조정 agent가 올렸고 3차 독립 리뷰가 이 commit을 보았다 |
 | `3b44373` | 3차 독립 리뷰 뒤, 고치기 전에 적은 원인의 기록(ADR-035 결정 7). 아래 "3차 독립 리뷰 뒤: 원인의 기록과 바꾼 방법" |
-| 그 뒤의 commit(이 줄을 담았다) | 3차의 결함을 한 번에 고친 것과 승인·선행 조건의 한 번의 대조. 아래 "3차 독립 리뷰의 결함과 한 일" |
-| 그 다음 commit | 위 commit에서 돌린 검사의 결과를 적었다. 아래 "3차 독립 리뷰 뒤에 돌린 검사" |
+| `137b595` | 3차의 결함을 한 번에 고친 것과 승인·선행 조건의 한 번의 대조. 아래 "3차 독립 리뷰의 결함과 한 일" |
+| 그 뒤의 commit(이 줄을 담았다) | `137b595`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄, backlog 변경 목록의 N-03 줄의 말 한 곳). 아래 "3차 독립 리뷰 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -319,11 +319,34 @@ ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었고, 2차 
   - Reference 분석: Agent Dashboard 피-6("BL-076의 절차 뒤에만": M12와 같은 꼴). Overseer 참-12(목록 13에 없는 checksum을 그 목록의 결정에 건 것으로 적었다: 목록의 글대로 고치고 checksum은 "대응하는 결정 없음"으로 적었다. 그 줄은 처음부터 "갈림"이다). Overseer 참-8(목록 3을 등록 때의 값의 예외 없이 적었다: 목록의 글대로 고쳤다).
   - 차이 분석 2절의 "추가 승인" 칸 열: 원본보다 좁았던 것 일곱 — Managed Session과 Stream Events의 줄에 15가 없었다, Attach와 Terminal의 줄에 실제 terminal 단계의 7이 없었다, Credential Storage의 줄에 실제 Keychain 검증의 BL-045가 없었다, 줄 끝의 정책의 줄이 "아니오"였다(catalog는 저장된 revision의 내용을 바꾸면 소유자 결정이다), 파일 변경 감지의 줄이 새 의존성의 승인을 괄호 안의 말로만 적었다. 원본보다 넓었던 것 셋 — "ID: Project, Trace, Span", "수집 시스템이 멈춰도 실행은 멈추지 않음", Observability 화면의 줄이 목록 1을 그 기능 전체에 걸었다(catalog의 P2-013은 지금 있는 것으로 하는 범위가 [설계]이고 exporter·collector만 1이다).
   - 차이 분석 3절: BL-019·BL-163의 선행에 P2-001의 부분(세 번째 provider의 snapshot)이 빠져 있었다.
-  - backlog 변경 목록: BL-019 줄(같은 것), BL-227 줄(P3-006의 실제 provider 실행이 빠져 있었다), N-03(표준 library로 하는 부분의 "merge 때"가 catalog의 [설계]와 달랐다: catalog의 구분을 가리키고 registry에는 무거운 쪽으로 넣는다고 적었다), N-09(workflow 변경의 merge 때가 빠져 있었다), 머리의 낡은 인용("실제 CLI 검증 단계에만 선행한다").
+  - backlog 변경 목록: BL-019 줄(같은 것), BL-227 줄(P3-006의 실제 provider 실행이 빠져 있었다), N-03(표준 library로 하는 부분을 "merge 때"라고만 적었다. catalog의 칸은 process tree에 따로 결정을 걸지 않고, 그 task들의 merge 때 승인은 비밀 처리와 동의·권한의 계약 때문이다: catalog의 칸을 가리키고 registry에는 무거운 쪽으로 넣는다고 적었다), N-09(workflow 변경의 merge 때가 빠져 있었다), 머리의 낡은 인용("실제 CLI 검증 단계에만 선행한다").
   - gate 파일에 더한 줄: 다른 것이 없다. 이번에 gate 파일은 바꾸지 않았다.
   - 대상 밖에서 같은 꼴 하나: `context/HANDOFF.md`의 (9)가 BL-227을 실제 CLI 단계만의 것으로 적고 있었다(같은 문서의 (10)이 뒤에 고쳐 적었으나 (9)가 남아 있었다). 고쳤다.
 - **가리키게 바꾼 것.** 차이 분석의 "추가 승인" 열과 backlog 변경 목록의 머리에 "조건의 원본은 여기가 아니다"를 적었다. Reference 분석의 실제 Runtime 설정에 관한 세 줄은 P2-015 줄을 가리킨다.
 - **이 대조가 보지 않은 것.** 뽑는 말에 걸리지 않는 문장(조건을 다른 말로 적은 것)은 Reference 분석의 8항 표 넷, 차이 분석 3–5절, backlog 변경 목록 1–4절을 처음부터 끝까지 읽은 범위에서만 보았다. 차이 분석 2절의 표는 "추가 승인" 칸과 뽑힌 칸만 보았다. 구속하는 글(ADR-039, task catalog, Runtime 명세) 사이의 일치는 이 대조의 대상이 아니다: 두 reviewer가 2차와 3차에서 본 범위다.
+
+## 3차 독립 리뷰 뒤에 돌린 검사 (`137b595`, 2026-12-24)
+
+작성자가 돌린 것이고 독립 리뷰가 아니다. CI는 push 뒤에 돈다(작성 agent는 push하지 않는다). main은 `05edcbb`, 이 branch와 main의 merge base도 `05edcbb`다. `origin/agent/OPS-013-1`은 `dc3ac33`이다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. `PASS: 30 policies / 30 trace rows / 30 acceptance cases` |
+| `mise exec -- make check` | exit 0 (web-check, go-check, docs-check, compose-check, contract-check. docs-check의 test 66개와 compose-check의 test 67개가 OK) |
+| `git diff --check origin/main..HEAD` | 출력 없음 |
+| 지운 줄의 검사: `git diff -U0 origin/main...HEAD`의 `-` 줄마다 같은 파일의 `+` 줄 가운데 그것으로 시작하는 줄이 있는가 | `-` 줄 13개, 어긋난 것 0(1차 뒤와 같은 13줄이다: 3차 뒤에 main의 글을 지운 것이 없다) |
+| gate 파일의 `git diff --numstat origin/main...HEAD` | 삭제 0: AGENTS.md 1/0, CLAUDE.md 1/0, P2.md 13/0, P3.md 7/0, P4.md 5/0, P5.md 5/0, P6.md 4/0, P7.md 5/0. 2차 뒤와 같다: 3차 뒤에 gate 파일을 바꾸지 않았다(`git diff --name-only dc3ac33..137b595`에 없다) |
+| 금지 경로의 diff(`.github`, `scripts`, `Makefile`, `db`, `internal`, `cmd`, `web`, `policies`, `evals`, 헌법, 추적표, GEMINI.md, P1 prompt, P1 gate 보고서, ADR-038, `context/BACKLOG.yaml`) | 0개. `api/` 아래는 `api/CONTRACTS.md`(문서)뿐이고 3차 뒤에 바꾸지 않았다 |
+| 더한 줄 2383개(`origin/main...HEAD`)의 개인 정보 검사(IPv4 꼴, 홈 directory 경로, 임시 작업 경로, e-mail 꼴, 계정·host 이름, 장비의 기종 이름, GitHub의 계정 경로) | 걸린 줄 14. 2차 뒤와 같은 줄이다: 열둘은 Reference 네 저장소의 공개 URL, 나머지 둘은 값이 아니다(이 README가 검사한 꼴을 적은 줄, 기존 PRD R1 문장의 인용) |
+| 바뀐 문서의 상대 link(509개)가 가리키는 파일이 있는가 | 없는 것 0 |
+| 바뀐 문서의 표 줄 757개의 칸 수가 그 표의 머리와 같은가 | 다른 것 0 |
+| `context/ACTIVE_TASKS.yaml`을 JSON으로 읽기, 바뀐 파일의 UTF-8 | 읽힌다 |
+| Reference 분석의 판정의 수를 8항의 줄에서 세기 | Overseer 20(4, 2, 8, 3, 3), Trizano 21(3, 4, 8, 4, 2), Paseo 20(3, 3, 8, 5, 1), Agent Dashboard 19(3, 1, 7, 7, 1), 합 80(13, 10, 31, 19, 7). 프로젝트별 줄, "8–9항의 수", 이 문서의 표와 같다 |
+| backlog registry의 tip | `origin/agent/OPS-009-1`은 `14c2664`다(항목 234). backlog 변경 목록의 id 54개와 상태·승인 구분 서른일곱을 그 registry와 견주었다: 다른 것 0 |
+| CI(`dc3ac33`) | `gh pr checks 52`: 다섯 job 모두 pass(위 "전달과 독립 리뷰"). `137b595`의 run은 없다(push 전) |
+| `git status --short` | 출력 없음 |
+
+`dc3ac33..137b595`의 범위: 파일 10개, 더한 줄 135, 지운 줄 70이다(지운 줄은 이 변경이 전에 더한 줄을 고친 것이고 main의 글이 아니다). 바뀐 파일: 증거 README, backlog 변경 목록, ACTIVE_TASKS, HANDOFF, PROJECT_STATUS, task catalog, ADR-039, 차이 분석, Reference 분석, Runtime 명세. 이 표를 담은 commit은 그 뒤의 것이고 backlog 변경 목록의 N-03 줄의 말 한 곳을 함께 고쳤다(catalog의 칸을 그대로 가리키게): 그 commit에서 `validate_bundle.py`, `make docs-check`, `git diff --check`, 위의 지운 줄·gate 파일·금지 경로·개인 정보·link 검사를 다시 돌린 결과는 조정 agent에게 한 보고에 있다.
 
 ## 소유자에게 확인을 구하는 읽기 (승인 요청과 함께)
 
