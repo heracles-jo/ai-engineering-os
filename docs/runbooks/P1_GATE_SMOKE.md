@@ -158,7 +158,7 @@ printf '%s\n' "$W"
 GRPC_BINARY_LOG_FILTER=engineering.worker.v1.WorkerConfig/PublishConfig "$W/worker-probe" run --state-dir "$W/state" --sync-dir "$W/sync"
 ```
 
-Mac 1에서 `/v1/workers`를 새로 읽어 두 이름과 서로 다른 ID, 각각 `connected=true`, `config` 중 `kind=user`의 `status=applied`를 확인한 **뒤에** 파일을 만든다. `kind=tenant` 항목도 함께 나온다. 개인 설정 판정에는 `kind=user`를 쓴다. 처음부터 있던 파일은 보류된다. 개인 설정은 보통 저장 약 17초 뒤에 게시한다(연이은 두 look이 같은 내용을 보고 그것이 처음 보인 지 12초가 지난 뒤. 지움과 이름 바꾸기는 2초. 훑기가 저장을 놓치면 주기 4초 ±20%의 look이 본다: [ADR-037](../adr/ADR-037.md) 결정 C). 다른 PC의 적용까지는 평소 약 19초, 모든 경우 28초 이하다. 아래에서 단계마다 최대 90초 기다리고 다음 단계 전에 보고와 파일을 모두 확인한다.
+Mac 1에서 `/v1/workers`를 새로 읽어 두 이름과 서로 다른 ID, 각각 `connected=true`, `config` 중 `kind=user`의 `status=applied`를 확인한 **뒤에** 파일을 만든다. `kind=tenant` 항목도 함께 나온다. 개인 설정 판정에는 `kind=user`를 쓴다. 처음부터 있던 파일은 보류된다. 개인 설정은 보통 저장 약 17초 뒤에 게시한다(연이은 두 look이 같은 내용을 보고 그것이 처음 보인 지 12초가 지난 뒤. 지움과 이름 바꾸기는 2초. 훑기가 저장을 놓치면 주기 4초 ±20%의 look이 본다: [ADR-037](../adr/ADR-037.md) 결정 C). 다른 PC의 적용까지는 평소 약 19초이고, ADR-037 결정 C의 표의 모든 줄이 28초 이하다. "모든 경우"가 아니다: 그 표는 두 Worker process가 그 동안 살아 있고, 받는 PC의 적용이 2초 안이며, Control Plane이 답한다는 가정 위에 선다(결정 C "표가 기대는 것"). Worker가 그 사이 다시 시작하면 한 번 약 31–39초가 될 수 있고, 파일 약 1,000개 이상을 바꾸는 revision은 받는 PC의 disk가 바쁠 때 30초를 넘을 수 있으며, 수정 시각이 계속 바뀌는 파일은 그동안 게시되지 않는다(결정 C 4). 이 smoke는 그 가정 안에서 한다(두 Mac이 online이고 파일은 몇 개다). 아래에서 단계마다 최대 90초 기다리고 다음 단계 전에 보고와 파일을 모두 확인한다.
 
 ### b. 같은 줄을 바꾼 두 PC
 
