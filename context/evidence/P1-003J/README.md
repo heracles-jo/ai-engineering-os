@@ -1,7 +1,7 @@
 # P1-003J 증거
 
 - Task: P1-003J 설정 동기화의 데이터 보호(BL-069, BL-070, ADR-034 한계 2) · 날짜 2026-12-24 · 결정: [ADR-037](../../../docs/adr/ADR-037.md)
-- 환경: macOS arm64(APFS), Go 1.27.5(`mise exec --`). Linux·Windows·FreeBSD는 `GOOS`를 바꾼 `go vet`만 했다. 실제 두 Mac의 측정은 하지 않았다(리뷰 뒤 orchestrator가 마련한다).
+- 환경: macOS arm64(APFS), Go 1.27.5(`mise exec --`). Linux·Windows·FreeBSD는 `GOOS`를 바꾼 `go vet`만 했다(Linux의 package test는 CI가 돈다). 실제 두 Mac의 측정은 리뷰 1차 앞의 `5ec6230`으로 사전 측정만 있다(아래, gate 증거 아님).
 - 구현한 agent(Claude Code)가 한 검증이다: **독립 검증이 아니다.**
 - 이 문서와 출력에는 host 이름, IP, 계정 이름, 홈 directory 경로가 없다.
 
@@ -13,6 +13,76 @@
 | B | 게시하는 사이의 되돌림(BL-070; ADR-034 한계 14) | `25f5b62` | 구현 |
 | A(이어서) | link 오류의 구분과 경고, 잡아 둔 link의 정리 | `0598578`, `dac6f1a` | 구현 |
 | C | 쓰다 쉰 내용의 게시(ADR-034 한계 2, BL-189) | 이 기록과 같은 PR의 C commit(git log) | 구현. 소유자 지시 26 §2가 12초 방식을 승인했다 |
+
+## 리뷰 1차의 수정 (PR #50, `1f49f26` 뒤의 commit)
+
+리뷰 1차(`1f49f26`): Codex CLI FAIL — high 7, medium 4, low 2. 새 문맥 Claude FAIL — medium 3, low 5. 1f49f26의 CI는 다섯 job 모두 통과했다. 아래는 결함마다 무엇이 닫는지다(판정과 심각도는 reviewer의 것 그대로이고, 닫혔는지는 다음 회차의 reviewer가 정한다).
+
+**의존성.** `golang.org/x/sys` v0.51.0을 간접에서 직접 의존성으로 옮겼다([소유자 결정 27](../../audits/2026-12-24_OWNER_DECISION_27.md) 질문 1). `go.mod`의 한 줄만 바뀌고 `go.sum`은 바뀌지 않았다(`GOFLAGS=-mod=mod go mod tidy` 뒤 `git diff --stat go.sum`이 비었다). 다른 의존성은 없다.
+
+| 결함 | 닫는 것 | test |
+|---|---|---|
+| Codex H1 (복구가 staging에 잡힌 저장을 지운다) | 치울 때 Worker가 쓴 것이나 그 적용이 아는 내용만 지우고 나머지는 `.aeos-kept`로(ADR-037 A 5), 되돌리기는 증거로(A 6) | `TestASaveTakenOutOfItsPlaceIsPutBack`(바꾸는·지우는 파일 × 오류·process 죽음) |
+| Codex H2 (마지막 놓기와 되돌려 놓기의 틈) | 원자적 맞바꾸기, 되돌릴 때는 그 자리가 아직 Worker의 파일이고 내용 그대로일 때만(A 1) | `TestTheExchangeKeepsWhatLandsAroundIt`, `TestTheExchangeIsUsedWhereTheSystemHasIt` |
+| Codex H3 (지움과 되돌리기가 사용자의 지움·파일을 바꾼다) | 이미 없는 파일은 사용자의 지움이고 되살리지 않는다, 빈 directory는 directory만 지우는 호출로(A 4) | `TestAnUndoingKeepsWhatSomebodyElseRemovedOrPut` |
+| Codex H4 (상위 directory가 symlink로 바뀜) | 경로의 directory를 `O_NOFOLLOW`로 한 단계씩 연 handle(A 7) | `TestAParentSwappedForALinkLeadsNowhere`(다른 directory에 같은 내용의 파일이 있어도) |
+| Codex H5 (staging의 파일이 바뀐 것을 사용자의 저장으로 본다) | 맞바꾼 뒤 같은 handle로 다시 확인, 다르면 되돌리고 `apply.failed`(A 2) | `TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace`(놓기 직전, 맞바꾸기 직전) |
+| Codex H6 (답을 잃은 제안 위의 다른 PC의 변경이 되돌림을 지운다) | 제안이 head이거나 그 조상일 때만 기준, head가 제안 위에서 같은 경로를 바꾸었으면 충돌(B) | `TestASaveOnAPublicationsWayMeetsAnotherPCsChangeOfIt`(위에 revision 하나·둘) |
+| Codex H7 (거절된 제안이 다른 PC의 지움을 되살린다) | 거절·낡은 parent의 제안은 그 자리에서 지우고, 조상이 아닌 제안은 기준이 아니다(B) | `TestARefusedProposalIsNoBaseline`(파일 일부 거절, 전체 거절, head가 움직임, 도착하지 않음) |
+| Codex M1 (불완전한 glance가 hard link를 이동으로 본다) | glance가 그 경로나 옛 경로를 모르면 온전히 들어온 것이 아니다(C 2) | `TestAnUnknownPathIsNoEvidenceOfAMove`(지금 모름), `TestAPathNotKnownBeforeIsNoEvidenceOfAMove`(앞에서 모름) |
+| Codex M2 (기다리던 파일이 묶음 규칙을 지나친다) | 혼자 가는 판단을 경로마다(C 6). s13이 갈린 까닭(다른 look에서 찾은 것은 "함께 찾은" 창 밖)을 ADR에 적고 창은 넓히지 않았다 | `TestAChangeFoundEarlierDoesNotTakeTheRestWithIt` |
+| Codex M3, Claude M1·M2 (30초를 넘는 조합, 다시 저장한 기다리는 파일) | 주기 8초 → 4초, 다시 저장한 기다리는 경로를 곧 보는 look(`foundAt`), 표를 다시 셈(익기 +14/+16): 모든 줄 ≤ 28초, 가장 느린 줄 27.6초. ADR-034 결정 7의 "약속이 바뀐다"는 거두었다 | `TestTheProductsPace`(Run의 시각 함수로), `TestRunLooksAtASaveOfAWaitingFileSoon` |
+| Codex M4 (시계가 적용 완료 전에 멈춘다) | 두 PC test의 시계는 받는 PC가 그 내용을 가진 revision을 적용했다고 보고하고(ledger와 보고) 파일이 그 내용일 때 멈춘다. jitter는 두 PC 다 가장 나쁜 값 | `TestTheProductsPaceAcrossTwoPCs` |
+| Claude M3, Codex L2, Claude L5 (기록) | RECOVERY 83·94행(과 66·89–91행의 주기 값), P1_GATE_SMOKE 23·161행, ADR-015 73·74행과 한계 7·8, ADR-016 10행과 결정 4·답을 잃은 제안·한계 19, `DefaultInterval` 주석, 이 README 126행, task 기록 | — |
+| Claude L1 (staging이 없으면 지움을 했다고 보고한다) | 그 자리에 파일이 있으면 오류(A 4) | `TestARemovalWithoutTheStagingDirectory`(지움만 있는 revision) |
+| Claude L2 (`whole`이 지워지지 않는다) | 게시한 경로의 `whole`을 지운다 | (mutation 없음: 아래) |
+| Claude L3 (`foundAt`이 빠져도 실패하는 test가 없다) | test를 더했다 | `TestRunLooksAtASaveOfAWaitingFileSoon` |
+| Claude L4 (A의 적지 않은 한계) | 죽은 뒤의 복구는 H1로 닫혔다. 잡아 두기와 놓기 사이의 지움은 맞바꾸기로 닫혔다(맞바꾸기가 없는 환경은 수용된 한계 2). Linux의 `protected_hardlinks`는 맞바꾸기 길이 link를 쓰지 않아 상관없다(맞바꾸기가 없는 file system에서만 전과 같다) | — |
+| Codex L1 (identity가 없는 OS에서 test가 2초를 기대한다) | backlog(reviewer의 분류 그대로). Windows native가 P2의 대상이 되었으므로(소유자 지시 29) 그 작업에서 다룬다 | — |
+
+**바꾼 기존 test**: `TestWhatWasHeldIsNotLeftBehind`(맞바꾸기 있음·없음, 두 번 저장하면 앞의 저장은 `.aeos-kept`), `TestWhereNoLinkCanBeMade`(fault의 `rename` 단계로 맞바꾸기 없음을 흉내 내고 그 경고도 본다), "it is cut off"(`own_test.go`: staging은 남을 수 있다), 기록 실패의 두 test(`apply_test.go`, `memory_test.go`: staging도 지워 되돌리기가 증거 없이 하는 길을 본다), `TestEveryFailureOfAnApplicationIsHeldByOneMemory`(다시 하는 바닥 3.2초 전까지의 look만), 두 PC test(위). 단언을 약하게 한 것은 없다.
+
+**Mutation** (`mut.py`: 하나씩 넣고 그 test를 돌리고 되돌림. 이 PC, `go test -count=1`):
+
+| mutation | 결과 |
+|---|---|
+| A1 맞바꾸기 없음(모두 잡아 두는 길) | 잡힘: `TestTheExchangeIsUsedWhereTheSystemHasIt`, `TestTheExchangeKeepsWhatLandsAroundIt` |
+| A2 맞바꾼 뒤 놓은 내용을 확인하지 않음 | 잡힘: `TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace` |
+| A3 되돌려 맞바꿀 때 그 자리가 Worker의 파일인지 보지 않음 | **잡히지 않음**: 맞바꾼 뒤 나온 것이 Worker의 파일이 아니면 한 번 더 맞바꾸는 다음 확인이 같은 결과를 낸다. 앞의 확인은 맞바꾸기 한 번을 덜 하는 것이다 |
+| A4 치울 때 모르는 내용도 지움 | 잡힘: `TestTheExchangeKeepsWhatLandsAroundIt` |
+| A5 이미 없는 파일을 Worker가 지운 것으로 셈 | 잡힘: `TestAnUndoingKeepsWhatSomebodyElseRemovedOrPut` |
+| A6 빈 directory를 파일도 지우는 호출로 | 잡힘: 같은 test의 "a file where the directory was" |
+| A7 directory를 link를 따라 엶 | 잡힘: `TestAParentSwappedForALinkLeadsNowhere` |
+| A8 staging이 없을 때 사용자의 지움으로 봄 | 잡힘: `TestARemovalWithoutTheStagingDirectory` |
+| B1 어느 제안이든 기준 | 잡힘: `TestARefusedProposalIsNoBaseline`("it never arrived") |
+| B2 거절된 제안을 남김 | **잡히지 않음**: 거절된 제안은 head의 조상이 될 수 없어 B1의 확인이 같은 결과를 낸다. 지우는 것은 ledger가 거절된 제안을 들고 있지 않게 하는 것이다 |
+| B3 보낸 내용을 merge의 바탕으로 | 잡힘: `TestASaveOnAPublicationsWayMeetsAnotherPCsChangeOfIt` |
+| C1 앞의 glance가 모르는 경로를 옮겨 온 증거로 | 잡힘: `TestAPathNotKnownBeforeIsNoEvidenceOfAMove` |
+| C1b 지금의 glance가 모르는 옛 경로를 증거로 | 잡힘: `TestAnUnknownPathIsNoEvidenceOfAMove` |
+| C2 먼저 찾은 변경이 나머지를 끌고 감 | 잡힘: `TestAChangeFoundEarlierDoesNotTakeTheRestWithIt` |
+| C3 `foundAt`의 look 없음 | 잡힘: `TestRunLooksAtASaveOfAWaitingFileSoon` |
+| C4 주기가 poll보다 길지 않아도 poll | **잡히지 않음**: 동작의 정확성이 아니라 `List` 호출 수의 문제다(주기의 look이 같은 빈도로 묻는다). 이 test들은 호출 수를 세지 않는다 |
+
+Claude L2(게시한 경로의 `whole`을 지움)는 mutation을 돌리지 않았다: `whole`이 남아도 그 경로의 다음 변경은 glance가 다시 판단하므로(결정 C 5) 그 값을 보는 test를 만들지 않았다.
+
+**1f49f26에서 실패하는가.** 새 test는 새 code의 이름(`asideDir`, fault 단계 `swap`·`rename`, `chanceOf`)을 써서 1f49f26에서는 build되지 않는다. 그래서 고친 것을 하나씩 되돌린 위 mutation이 그 증거다(A3, B2, C4는 위의 까닭으로 잡히지 않는다). B의 H6 test는 B의 다른 고침(조상 확인)을 넣은 code에서도 먼저 실패했고(충돌 없이 1 게시), 보낸 내용을 merge의 바탕으로 쓰지 않게 한 뒤 통과했다.
+
+**Linux의 맞바꾸기.** CI의 Linux job은 package test를 돌리고, `TestTheExchangeIsUsedWhereTheSystemHasIt`가 Linux에서 `renameat2(RENAME_EXCHANGE)` 길을 쓰고 경고가 없는지 본다. Linux kernel의 원본으로 보면 ext4, tmpfs(shmem), overlayfs(`ovl_rename`)가 `RENAME_EXCHANGE`와 `RENAME_NOREPLACE`를 둘 다 받는다(어느 version부터인지는 확인하지 않았다). 받지 않는 file system이면 경고와 함께 잡아 두는 길로 가고, 그때 이 test가 실패해 알린다. GitHub의 hosted runner에서 test의 임시 directory(`t.TempDir`, `/tmp`)는 runner의 root file system(ext4)이다. 이것은 읽은 것이고 이 PC에서 Linux로 돌려 보지는 않았다: CI의 결과가 증거다.
+
+**주기를 줄인 대가** (이 PC, in-process: fake Control Plane, 쉬는 Worker 하나, 120초; `zz_cost_scratch_test.go`, commit하지 않은 scratch test):
+
+| directory | 받는 길 | 주기 | CPU(120초 중) | look | 읽은 양 | `List` / 10초 |
+|---|---|---|---|---|---|---|
+| 파일 240개, 0.6 MB | 알림 기다림 | 8초 | 0.93초 (0.78%) | 15 | 75 KB/s | 1.25 |
+| 파일 240개, 0.6 MB | 알림 기다림 | 4초 | 1.60초 (1.33%) | 30 | 149 KB/s | 2.50 |
+| 파일 1140개, 2.9 MB | 알림 기다림 | 8초 | 3.04초 (2.54%) | 15 | 358 KB/s | 1.25 |
+| 파일 1140개, 2.9 MB | 알림 기다림 | 4초 | 5.29초 (4.40%) | 31 | 740 KB/s | 2.58 |
+| 파일 240개, 0.6 MB | AwaitConfig 없음 | 8초 | 1.27초 (1.06%) | 15 | 75 KB/s | 2.92 |
+| 파일 240개, 0.6 MB | AwaitConfig 없음 | 4초 | 1.67초 (1.39%) | 29 | 144 KB/s | 2.42 |
+
+CPU는 process 전체(test의 fake Control Plane과 장치 포함)의 것이고, 읽은 양은 look마다 directory 전체를 읽는다고 보고 센 것이다(look 수 × 크기). 주기를 반으로 하면 look과 읽기는 두 배, CPU는 1.4–1.7배다.
+
+**사전 측정(gate 증거 아님).** 두 Mac에서 `5ec6230`(주기 8초)으로 잰 것: 30초 초과 0(최대 21.15초), 정상 온라인 80건 3.18–19.49초, p5(5초 쉼) 반쪽 게시 0/4, 옛 Control Plane(AwaitConfig 없음) 13.6–18.2초, s13(다섯 파일 함께 저장)이 B>A 세 번 가운데 두 번 revision 둘로 갔다(파일 하나, 약 4초 뒤 넷: ADR-037 결정 C 6). P1-003E의 466건(기준)과 섞지 않는다. 4초 주기와 맞바꾸기로는 다시 재지 않았다.
 
 ## 고치기 전에 실패한 것 (재현)
 
@@ -86,9 +156,9 @@ test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오
 
 열다섯이 모두 잡혔다. 그 뒤 더한 `aloneAt`의 mutation(함께 찾은 변경을 기다리지 않는다)은 `TestARemovalGoesWithAFileSavedWithIt`과 `TestRunPublishesWhatWasChanged`가 잡았다. ("기다리는 변경이 있으면 익을 때까지 미룬다"는 그 code가 선택 1로 바뀌어 대상이 없어졌다: 위 "deferMost까지 미룬다"가 그 자리다.)
 
-**지연 한계 표**는 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C에 있다(`TestTheProductsPace`가 상수로 계산한다). 느려지는 까닭이 하나인 줄: 다른 파일 계속 저장 21초, glance가 놓침 24.6초, AwaitConfig 없음 20.8초, 알림을 잃음 25.6초(모두 일 2초 포함). 넘는 조합(glance 놓침 + 알림을 잃음 33.2초, glance 놓침 + 다른 파일 + AwaitConfig 없음 32.4초)은 ADR-037 한계 7이고, ADR-034 결정 7의 약속이 바뀐 것으로 적었다.
+**지연 한계 표**는 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C에 있다(`TestTheProductsPace`가 상수로 계산한다). (이 문단의 값은 리뷰 1차 앞의 주기 8초의 것이었다: 다른 파일 계속 저장 21초, glance가 놓침 24.6초, AwaitConfig 없음 20.8초, 알림을 잃음 25.6초, 넘는 조합 33.2초·32.4초. 리뷰 1차가 그 표가 익기를 12초로 센 것과 다시 저장한 기다리는 파일을 빠뜨린 것을 찾았고, 주기를 4초로 줄인 뒤의 표는 모든 줄이 28초 이하다(가장 느린 줄 27.6초). 위 "리뷰 1차의 수정"과 ADR-037.)
 
-**제품 상수로 두 PC** (`TestTheProductsPaceAcrossTwoPCs`, 실제 시간, 제자리 저장): 알림을 잃음 19.28초(한계 25.6), AwaitConfig 없음 14.41/15.23초(20.8), 다른 파일을 0.3초마다 저장하는 동안 15.23/14.41초(21). (두 하위 test가 함께 돌아 log 줄의 순서로는 어느 값이 어느 쪽인지 가를 수 없다.) e2e `TestRunPassesASavedFileOnWithoutTheInterval`: 바뀐 파일·새 파일 14.3초, 지움 4.3초(gRPC, WSS). 그 test는 제자리로 저장하므로 30초 단언은 그대로 두고 주석의 "약 5초"만 "약 15초, 지움 약 5초"로 고쳤다.
+**제품 상수로 두 PC** (`TestTheProductsPaceAcrossTwoPCs`, 실제 시간, 제자리 저장. 리뷰 1차 앞의 것: 시계가 파일만 보고 멈췄다. 리뷰 1차 뒤의 값은 아래 "실행한 명령"): 알림을 잃음 19.28초(한계 25.6), AwaitConfig 없음 14.41/15.23초(20.8), 다른 파일을 0.3초마다 저장하는 동안 15.23/14.41초(21). (두 하위 test가 함께 돌아 log 줄의 순서로는 어느 값이 어느 쪽인지 가를 수 없다.) e2e `TestRunPassesASavedFileOnWithoutTheInterval`: 바뀐 파일·새 파일 14.3초, 지움 4.3초(gRPC, WSS). 그 test는 제자리로 저장하므로 30초 단언은 그대로 두고 주석의 "약 5초"만 "약 15초, 지움 약 5초"로 고쳤다.
 
 ### 다시 잴 때의 예상 (harness를 읽기만 하고 정했다, 재지 않았다)
 
@@ -123,7 +193,7 @@ harness(`bench.py`, `agent.py`)가 쓰는 방식: `write`는 `open(path, "wb")`�
 | 실패 뒤의 복구 | AwaitConfig 없는 Control Plane, 알림 누락에서 주기·poll로 따라잡는다(`TestTheProductsPaceAcrossTwoPCs`). 재시작 뒤의 첫 변경은 12초(`TestAfterARestartTheFirstChangeWaitsTheUnsureTime`). 없다 |
 | 기존 기능의 회귀 | `make check`, 넓은 `-race`, e2e. 기존 test 셋을 바꾸었다: `TestRunPassesASavedFileOnWithoutTheInterval`의 주석(단언 그대로), `internal/worker`의 `waitFor` 기다림 10초 → 30초(**늦춘 것**: 단언이 아니라 기다림이고 30초 한계는 e2e가 본다), `TestRunKeepsTheUnsureTime`(이번 round에 쓴 test) |
 | 빠진 test | `make test-integration`(Docker)을 이 PC에서 돌리지 않았다. 두 Mac 재측정과 알림 누락의 실제 run이 없다(harness와 stack에 스위치가 없다). Windows·FreeBSD는 `go vet`만 했다 |
-| 기존 ADR과 계약 | ADR-034 결정 2·7과 한계 2를 바꾼 것을 ADR-034 안에 적었다(결정 7은 바뀐 약속으로). ADR-015·016 그대로. proto·REST 계약, migration, 의존성, gate 파일 변경 없다 |
+| 기존 ADR과 계약 | ADR-034 결정 2·7과 한계 2를 바꾼 것을 ADR-034 안에 적었다(결정 7의 "바뀐 약속"은 리뷰 1차 뒤 거두었다: 주기 4초로 약속이 그대로다). ADR-015(73·74행, 한계 7·8)과 ADR-016(10행, 결정 4, 답을 잃은 제안, 한계 19)에도 ADR-037을 가리키는 주를 달았다. 의존성: `golang.org/x/sys`를 간접 → 직접(소유자 결정 27, go.sum 그대로). proto·REST 계약, migration, gate 파일 변경 없다 |
 
 ## 실행한 명령과 결과: A를 이어 고친 것과 C (commit `5ec6230`·`a7a9f52`, 문서는 작업 tree)
 
