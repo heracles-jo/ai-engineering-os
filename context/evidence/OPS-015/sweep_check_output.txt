@@ -3,9 +3,9 @@ $ python3 context/evidence/OPS-015/sweep.py check b0eca3d 857d687
 뽑은 문장: 714
 E에 대한 문장이 아니다(N): 420
 E에 대한 문장: 294
-  줄로 받쳐진다(S): 60
-  한정하는 꼴이다(B): 26
-  지금의 글에 없다(R): 208
+  줄로 받쳐진다(S): 55
+  한정하는 꼴이다(B): 27
+  지금의 글에 없다(R): 212
 결과가 적히지 않은 문장: 0
 RESULT: PASS
 
@@ -14,19 +14,30 @@ $ python3 context/evidence/OPS-015/sweep.py check b0eca3d 6a24eab
 뽑은 문장: 760
 E에 대한 문장이 아니다(N): 500
 E에 대한 문장: 260
-  줄로 받쳐진다(S): 93
+  줄로 받쳐진다(S): 88
   한정하는 꼴이다(B): 46
-  지금의 글에 없다(R): 121
+  지금의 글에 없다(R): 126
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b0eca3d 720a888
+대상: 720a888
+뽑은 문장: 955
+E에 대한 문장이 아니다(N): 611
+E에 대한 문장: 344
+  줄로 받쳐진다(S): 211
+  한정하는 꼴이다(B): 108
+  지금의 글에 없다(R): 25
 결과가 적히지 않은 문장: 0
 RESULT: PASS
 
 $ python3 context/evidence/OPS-015/sweep.py check b0eca3d
 대상: 작업 tree
-뽑은 문장: 955
-E에 대한 문장이 아니다(N): 611
-E에 대한 문장: 344
-  줄로 받쳐진다(S): 231
-  한정하는 꼴이다(B): 113
+뽑은 문장: 1122
+E에 대한 문장이 아니다(N): 740
+E에 대한 문장: 382
+  줄로 받쳐진다(S): 237
+  한정하는 꼴이다(B): 145
   지금의 글에 없다(R): 0
 결과가 적히지 않은 문장: 0
 RESULT: PASS

@@ -34,8 +34,8 @@ code. It reads only files of this repository.
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
  10. With a base revision as argument: sweep.py check (beside this
-     file), on the commits review rounds 2 and 3 saw and on the working
-     tree: every listed sentence has a recorded result.
+     file), on the commits review rounds 2, 3 and 4 saw and on the
+     working tree: every listed sentence has a recorded result.
  11. The three tables kept after review round 3. load_bearing.tsv: every
      sentence of sections 5.3-5.5 of the Reference analysis as round 3
      saw it has one row, what was done is one of five kinds, a sentence
@@ -47,10 +47,19 @@ code. It reads only files of this repository.
      Reference analysis 5.4-5.5: every top-level bullet names the rows
      that rest on it or says it is not analysed further, and every row
      of the two tables with a "기대는 줄" column fills it.
+ 12. The table of conclusions kept after review round 4
+     (conclusions.tsv): nine columns, unique ids in five groups (V for
+     the 25 verdict rows of 5.8, S, G, A, K), the two columns with a
+     fixed vocabulary hold only those words, the two agree (a conclusion
+     whose effect lay in lines not read is not left as it was; a row
+     where something was done says what), and the numbers are those of
+     the README's two summary lines.
 
-9, 10 and 11 compare documents with documents and with the author's
+9, 10, 11 and 12 compare documents with documents and with the author's
 recorded results. Like the rest, they never open the clone of Reference
-E: that a row of those tables is right is the author's reading.
+E: that a row of those tables is right is the author's reading. 12 does
+not test whether the conclusions were picked rightly, whether the two
+questions were answered rightly, or whether the lines named were read.
 
 What it does not check is listed in the README beside this file ("checks.py가
 보지 않는 것"). In short: it never opens the clone of Reference E, so no
@@ -79,6 +88,7 @@ AUDITS = {
 RA = 'docs/architecture/REFERENCE_ANALYSIS.md'
 REVIEWED_ROUND_2 = '857d687'
 REVIEWED_ROUND_3 = '6a24eab'
+REVIEWED_ROUND_4 = '720a888'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -389,7 +399,7 @@ if run.returncode:
 
 if len(sys.argv) > 1:
     print('10. sentences with an absolute word and their recorded results (sweep.py)')
-    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, None):
+    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, None):
         args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
         run = subprocess.run(args, capture_output=True, text=True)
         for line in run.stdout.splitlines():
@@ -506,6 +516,39 @@ print('  Reference analysis 5.4-5.5: top-level bullets %d, naming no row and no 
       'table rows with a "기대는 줄" column %d, empty %d' % (bullets, bare, cells, empty))
 if bare or empty or not bullets or not cells:
     fail('rows named in 5.4-5.5')
+
+print('12. the table of conclusions kept after review round 4')
+READ = ['읽었다', '효과가 읽지 않은 곳에 있었다', '읽지 않았다고 적혀 있었다', '해당 없음']
+DEED = ['그대로 두었다', '읽었다', '좁혔다', '읽고 좁혔다', '한정을 되살렸다', '항을 되살렸다']
+cn = rows_of('conclusions.tsv', 9)
+ids = [r[0] for r in cn]
+groups = collections.Counter(i[0] for i in ids)
+shape = (len(set(ids)) == len(ids)
+         and all(re.match(r'^[VSGAK]\d\d$', i) for i in ids)
+         and groups['V'] == 25
+         and all(c.strip() for r in cn for c in r))
+words = all(r[5] in READ and r[7] in DEED for r in cn)
+agree = all(
+    not (r[5] == READ[1] and r[7] not in ('읽었다', '좁혔다', '읽고 좁혔다'))
+    and (r[7] == DEED[0] or r[8].strip() not in ('', '없다'))
+    for r in cn)
+rk = collections.Counter(r[5] for r in cn)
+dk = collections.Counter(r[7] for r in cn)
+unread = collections.Counter(r[7] for r in cn if r[5] == READ[1])
+have_c = [len(cn)] + [rk[k] for k in READ] + [dk[k] for k in DEED]
+have_u = [rk[READ[1]]] + [unread[k] for k in ('읽었다', '읽고 좁혔다', '좁혔다')]
+said_c = said_numbers('**결론의 표: ')
+said_u = said_numbers('**효과가 읽지 않은 곳에 있던 결론 ')
+print('  conclusions.tsv: rows %d (%s), ids and filled columns: %s' % (
+    len(cn), ', '.join('%s %d' % (g, groups[g]) for g in 'VSGAK'), 'ok' if shape else 'NO'))
+print('  were the deciding lines read: %s' % ', '.join('%s %d' % (k, rk[k]) for k in READ))
+print('  what was done: %s' % ', '.join('%s %d' % (k, dk[k]) for k in DEED))
+print('  of the %d whose effect lay in lines not read: %s' % (
+    rk[READ[1]], ', '.join('%s %d' % (k, unread[k]) for k in ('읽었다', '읽고 좁혔다', '좁혔다'))))
+print('  fixed words only: %s; the two columns agree: %s; the summary lines say %s and %s' % (
+    'yes' if words else 'NO', 'yes' if agree else 'NO', said_c, said_u))
+if not shape or not words or not agree or have_c != said_c or have_u != said_u:
+    fail('conclusions.tsv')
 
 print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
 sys.exit(1 if failed else 0)
