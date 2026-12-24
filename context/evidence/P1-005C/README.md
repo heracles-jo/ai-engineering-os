@@ -234,7 +234,7 @@ reviewer B는 L1, L2, L6, L8과 N2가 기록의 commit이 그것을 실은 것�
 | 적힌 것 | 한 것 |
 |---|---|
 | task 기록(P1-005C의 상태와 delivery) | `context/ACTIVE_TASKS.yaml`: IN_REVIEW, `acceptance_result`, `delivery`의 여덟 key. `expected_files`에 `docs/adr/ADR-012.md`를 더했다(실제로 바뀐 파일이다) |
-| BL-026의 상태 | READY 그대로다. 항목은 task가 DONE이 되는 변경(merge와 main 확인을 기록하는 변경)에서 닫는다(registry 규칙 3): 이 commit이 아니다. 활성화 조건의 첫 구절, `related_pr`, `protected_reading.task_paths`, note를 지금의 사실로 고쳤다 |
+| BL-026의 상태 | READY 그대로다. 항목은 task가 DONE이 되는 변경(merge와 main 확인을 기록하는 변경)에서 닫는다(registry 규칙 3): 이 commit이 아니다. 활성화 조건의 첫 구절, `related_pr`, `protected_reading.task_paths`, note를 지금의 사실로 고쳤다 (2026-12-25의 자체 점검: `related_pr`은 null로 되돌렸다. 아래 "자체 점검") |
 | BL-031: 구성원 가운데 이 task가 닫은 것과 남는 것 | 상태는 READY 그대로다(같은 까닭). 줄 열셋마다 한 것과 남은 일의 자리를 그 줄의 `evidence`에 적었다. 줄을 "닫았다"고 적지 않았다: 묶음을 닫는 것은 task가 DONE이 되는 변경의 일이다 |
 | `approval_reason`과 `authorization_reading.approved_value`의 글(B-L8) | 고쳤다(아래). 승인을 받았다고 적은 곳은 없다 |
 | 추적성 표와 상태 문서 | `docs/TRACEABILITY.csv`는 고치지 않았다: 그 표의 줄은 정책마다의 것이고 task를 적지 않으며, POL-001과 POL-019의 상태(PARTIAL)는 이 task로 바뀌지 않는다. 상태 문서는 `context/HANDOFF.md`("P1-005C 인계"), `context/PROJECT_STATUS.md`의 마지막 줄, 감사 보고의 "task P1-005C의 기록"이다 |
@@ -371,3 +371,26 @@ Go test는 다시 돌리지 않았다: 보충의 commit은 code와 test를 바�
 9. BL-274를 `decision`으로 적었다. PR #58이 ADR-012 한계 14에 더한 문장이 그 대기들을 "남은 것"으로 적는다: 그 PR의 merge 승인이 그것을 받아들인 한계로 만드는지, 그래서 BL-274가 그 승인으로 닫히는지는 정하지 않았다(승인의 글로 볼 일이다: ADR-036 적용 세부 5·8). merge 승인의 요청에 이 물음을 함께 넣을 수 있다.
 10. BL-031의 옮겨 온 구절("advisory lock 대기에 상한이 있고 넘으면 정해진 오류로 답하며")이 tenant 자신의 작업의 몫만으로 채워진 것인지는 정하지 않았다. 조정 agent는 1차 뒤에 그 줄을 ADR-012 한계 14(tenant의 작업)로 읽었고(위 "1차의 결정"), 그 줄이 가리킨 key lock은 다른 작업도 쓴다. BL-031을 닫는 변경이 정하고 `moved`를 적는다.
 11. 장부의 reviewer B의 지적 다섯(L1, L2, L6, L8, N2)과 reviewer A의 R2-L1, reviewer B의 N1은 낸 reviewer가 기록의 commit을 본 뒤에야 닫힌다. Claude Code가 쓴 범위에 대한 Codex CLI의 리뷰가 지적을 내면 장부에 회차를 더한다.
+
+## 자체 점검 (2026-12-25)
+
+조정 agent의 지시로, 기록을 적은 agent가 자기 기록의 commit 셋(`2098ce6`, `29b6c4e`, `c4f4d8f`)을 다른 기록 PR의 리뷰가 결함으로 낸 두 가지 꼴에 대어 보았다. 독립 리뷰가 아니다. 고친 파일: `context/BACKLOG.yaml`, 감사 보고의 한 문장, 이 README, 장부의 note(날짜를 단 문장 하나. 회차·지적·처분은 그대로다). 새 항목은 만들지 않았고 줄을 옮기지 않았으며 수는 바뀌지 않았다.
+
+**꼴 1 — 시작할 수 있다고 적힌 항목이 시작할 수 없는 줄이나 구절을 드는가**(registry 규칙 3, ADR-036 적용 세부 4와 12 (다)).
+
+| 항목 | 상태, 선행 조건 | 읽은 결과 |
+|---|---|---|
+| BL-026 | READY, 없음 | 해당 없다. 묶인 줄이 없고 수용 기준의 한 문장은 PR #58이 했다 |
+| BL-031 | READY, 없음 | 수용 기준의 두 문장과 옮겨 온 구절 둘은 PR #58이 했다(기다리는 것은 그 PR의 merge 승인이다: 승인 구분 `merge`가 적는 것이다). 줄 넷(지적 8, 한계 12, 부하·반복 측정, 브라우저의 cross-origin)은 하지 않았고 그 일은 기록의 첫 commit이 BL-271의 줄 넷으로 넘겼다. **고친 것은 BL-271 쪽이다**(아래). BL-031에 남은 그 줄은 한 것과 간 곳을 적은 기록이다. 그 줄을 BL-031에서 들어내지는 않았다: 보존 검사의 손으로 적는 표(`context/evidence/OPS-009`)를 고쳐야 하고 그 파일은 이 기록이 고치는 것이 아니다. 조정 agent가 정할 것 12 |
+| BL-271 | SCHEDULED, PR #58의 merge | **고쳤다.** 측정의 줄 셋과 수용 기준 (1)–(3)은 PR #58이 들어가도 시작할 수 없다: 재는 환경(다른 부하와 떨어진 서버와 DB, 부하 조건)과 판정 기준이 있어야 하고, task의 실행에는 없었으며(위 "BL-031 — members별 처리"의 표), 이 project의 장비에서 갖출 수 있다는 기록이 없다. 그것이 활성화 조건과 줄의 글에만 있었다: `dependencies`에 둘째 줄로 적었다. 나머지 줄 여섯은 지금의 장비에서 할 수 있는 것으로 읽었다(브라우저: `web/e2e`의 Playwright test와 CI의 e2e job이 있다. 나머지: 폐기용 PostgreSQL과 저장소의 도구). 실행으로 확인한 읽기가 아니다 |
+| BL-272 | SCHEDULED, PR #58의 merge | 해당 없다. 줄 넷과 (가)–(다)는 그 선행 조건 밖에 없는 것을 기다리지 않는 것으로 읽었다 |
+| BL-273, BL-274 | NEEDS_APPROVAL | 시작할 수 있다고 적힌 항목이 아니다 |
+
+**꼴 2 — task가 DONE이 되기 전에 `related_pr`·`related_commit`·`verification_evidence`를 채웠는가**(ADR-036 적용 세부 2). 해당했다: 기록의 첫 commit이 BL-026과 BL-031의 `related_pr`에 58을 적었고(main에서는 null이다) 새 항목 넷에도 58을 적었다. 여섯 모두 null로 되돌렸다. `related_commit`과 `verification_evidence`는 여섯 모두 처음부터 null이다. PR #58은 task P1-005C의 `delivery.pr`과 이 README, 새 항목의 `source_pr`에 있다.
+
+**돌린 검사**(자체 점검의 tree): `python3 scripts/validate_bundle.py` 0. `registry_rules_check.py` 0, 걸린 것 0, 새 예외 없음. `conservation_check.py` 0, 걸린 것 0. 두 출력을 다시 냈다: 증거에 둔 것과 글자까지 같아 그 파일은 바뀌지 않았다(두 검사는 고친 field를 찍지 않는다). `git diff --check` 0. `context/BACKLOG.yaml`과 장부는 JSON으로 읽히고 겹친 key가 없다. 앞의 head(`c4f4d8f`)와 field마다 대조: 바뀐 것은 항목 여섯의 `related_pr`과 `note`, BL-271의 `dependencies`뿐이다. 더한 줄의 개인 정보 검사: 걸린 것 없음.
+
+**조정 agent가 정할 것 (자체 점검에서 더한 것)**
+
+12. BL-031(READY)에는 task가 하지 않은 줄 넷이 기록으로 남아 있다(그 일은 BL-271에 있다). 그 줄을 BL-031에서 들어내 BL-271로 옮겨야 한다고 보면 보존 검사의 표(`context/evidence/OPS-009`의 것)를 함께 고쳐야 한다: 이 기록의 범위 밖이어서 하지 않았다.
+13. BL-031의 옮겨 온 첫 구절이 tenant 자신의 작업 밖의 대기에도 닿는다고 읽으면, READY인 항목의 구절 가운데 한 몫이 소유자의 답(BL-274)을 기다리는 것이 된다(위 10과 같은 물음이다). `moved`는 구절을 통째로 옮겨 tenant의 몫까지 BL-031에서 빼므로 적지 않았다.
