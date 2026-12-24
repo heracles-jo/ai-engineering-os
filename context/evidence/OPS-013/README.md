@@ -22,7 +22,8 @@
 | `409a1e9` | `0750c9a`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 두 줄). 아래 "1차 독립 리뷰 뒤에 돌린 검사" |
 | `d7a17c7` | backlog 변경 목록을 registry의 `2f77ec3`과 다시 견준 것, main이 움직였다는 기록 |
 | `6b17280` | **조정 agent의 merge commit**(작성 agent의 것이 아니다): main `05edcbb`(OPS-012)를 이 branch에 들였다. 충돌은 `context/PROJECT_STATUS.md` 하나였고 두 줄을 다 두었다. 2차 독립 리뷰가 이 commit을 보았다 |
-| 2차 독립 리뷰 뒤의 첫 commit(이 줄을 담았다) | 2차의 결함을 한 번에 고친 것과 소유자 지시 32의 보완(Reference 분석, 구현 때의 재확인 규칙, 지시 32의 기록). 아래 "2차 독립 리뷰의 결함과 한 일"과 "소유자 지시 32" |
+| `31c0047` | 2차의 결함을 한 번에 고친 것과 소유자 지시 32의 보완(Reference 분석, 구현 때의 재확인 규칙, 지시 32의 기록). 아래 "2차 독립 리뷰의 결함과 한 일"과 "소유자 지시 32" |
+| 그 뒤의 commit(이 줄을 담았다) | `31c0047`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "2차 독립 리뷰 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -238,6 +239,28 @@ main(`05edcbb`)에 대해 더하기만 했다(삭제 0). 이 변경이 전에 �
 **옮기면서 바꾼 것**(그 문서의 끝에도 있다): "나"를 "조사 agent"로, 머리의 "읽는 법"을 다시 적음, 6항에 번호, 그 프로젝트들의 글자 그대로의 문구 여섯(오류 문구 둘, frame의 표기, 환경 변수 값의 표기, 화면의 글 둘)을 설명으로, loopback 주소의 숫자 표기 둘을 말로. 뺀 내용은 없다. 그 저장소들 안의 AI용 지시는 조사 agent가 따르지 않았다고 보고했고 그 문장을 수행 방식에 두었다.
 
 **하지 않은 것**: 설계의 변경, 새 task, P1의 일, Reference 저장소의 재조사. `LICENSE`의 저작권 표기(사람의 이름 둘)는 그 파일이 적은 그대로 옮겼다: license의 표기다.
+
+## 2차 독립 리뷰 뒤에 돌린 검사 (`31c0047`, 2026-12-24)
+
+작성자가 돌린 것이고 독립 리뷰가 아니다. CI는 push 뒤에 돈다(작성 agent는 push하지 않는다). main은 `05edcbb`, 이 branch와 main의 merge base도 `05edcbb`다(조정 agent의 merge `6b17280` 뒤).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. `PASS: 30 policies / 30 trace rows / 30 acceptance cases` |
+| `mise exec -- make check` | exit 0 (web-check, go-check, docs-check, compose-check, contract-check. docs-check는 그 안에서 돈다) |
+| `git diff --check origin/main..HEAD` | 출력 없음 |
+| 지운 줄의 검사: `git diff -U0 origin/main...HEAD`의 `-` 줄마다 같은 파일의 `+` 줄 가운데 그것으로 시작하는 줄이 있는가 | `-` 줄 13개, 어긋난 것 0(1차 뒤와 같은 13줄이다: 2차 뒤에 main의 글을 지운 것이 없다) |
+| gate 파일의 `git diff --numstat origin/main...HEAD` | 삭제 0: AGENTS.md 1/0, CLAUDE.md 1/0, P2.md 13/0, P3.md 7/0, P4.md 5/0, P5.md 5/0, P6.md 4/0, P7.md 5/0. P2.md의 13은 그대로다(이 변경이 더한 줄 안에 구절을 더했다). P3–P7은 한 줄씩 늘었다 |
+| 금지 경로의 diff(`.github`, `scripts`, `Makefile`, `db`, `internal`, `cmd`, `web`, `policies`, `evals`, 헌법, 추적표, GEMINI.md, P1 prompt, P1 gate 보고서, ADR-038) | 0개. `api/` 아래는 `api/CONTRACTS.md`(문서)뿐이고 2차 뒤에 바꾸지 않았다 |
+| 더한 줄 2295개(`origin/main...HEAD`)의 개인 정보 검사(IPv4 꼴, 홈 directory 경로, 임시 작업 경로, e-mail 꼴, 계정·host 이름, 장비의 기종 이름, GitHub의 계정 경로) | 걸린 줄 14. 열둘은 Reference 네 저장소의 공개 URL이다(차이 분석 5절의 표 넷, Reference 분석의 표 넷과 1항 넷): 지시 32가 적으라고 한 것이고 이 프로젝트의 계정이 아니다. 나머지 둘은 1차 때와 같은 줄이고 값이 아니다(이 README가 검사한 꼴을 적은 줄, 기존 PRD R1 문장의 인용). Reference 분석에 주소의 숫자, 홈 경로, 임시 경로, e-mail은 없다 |
+| 바뀐 문서의 상대 link(504개)가 가리키는 파일이 있는가 | 없는 것 0 |
+| `context/ACTIVE_TASKS.yaml`을 JSON으로 읽기, 바뀐 파일의 UTF-8 | 읽힌다 |
+| 지시 32의 기록과 조정 agent가 준 원문의 대조(`diff`) | fence 안의 글이 같다 |
+| Reference 분석을 만드는 script의 확인 | 조사 agent의 기록에서 바꾸려던 문구가 정한 수만큼만 있었다(1인칭 표현 12곳, 글자 그대로의 문구 6곳, 주소의 숫자 2곳). 8항의 줄 수가 6항의 줄 수와 같다(20, 21, 20, 19). 판정의 수는 줄에서 세었다 |
+| backlog registry의 tip | `origin/agent/OPS-009-1`은 `2f77ec3` 그대로다(다시 견줄 것이 없다). BL-227·BL-076·BL-038·BL-112의 글은 그 commit에서 읽었다 |
+| `git status --short` | 출력 없음 |
+
+`31c0047`의 범위: `git diff --shortstat 6b17280..31c0047`은 파일 19개, 더한 줄 1002, 지운 줄 64다(지운 줄은 이 변경이 전에 더한 줄을 고친 것이고 main의 글이 아니다).
 
 ## 별도 승인 목록의 번호
 
