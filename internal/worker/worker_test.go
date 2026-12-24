@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1017,8 +1019,30 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				if tt.want == ErrIncompatible && !strings.Contains(err.Error(), "the gateway speaks "+workerproto.Version) {
 					t.Errorf("the error does not say what the gateway speaks: %v", err)
 				}
-				if logs := r.logs.String(); strings.Contains(err.Error(), said) || strings.Contains(logs, said) || !strings.Contains(logs, `"code":"`+tt.code.String()+`"`) {
-					t.Errorf("the error (%v) or the log repeats the gateway's text, or the log lacks the code:\n%s", err, logs)
+				want := tt.want.Error()
+				if tt.want == ErrIncompatible {
+					want += ": the gateway speaks " + workerproto.Version
+				}
+				if err.Error() != want {
+					t.Errorf("error %q, want %q", err, want)
+				}
+				var found bool
+				for _, line := range strings.Split(strings.TrimSpace(r.logs.String()), "\n") {
+					var fields map[string]any
+					if e := json.Unmarshal([]byte(line), &fields); e != nil {
+						t.Fatal(e)
+					}
+					for key, value := range fields {
+						if strings.Contains(key, "private-fixture") || strings.Contains(fmt.Sprint(value), "private-fixture") || strings.Contains(fmt.Sprint(value), "not supported") {
+							t.Errorf("gateway text in log field %s", key)
+						}
+					}
+					if fields["level"] == "ERROR" && fields["code"] == tt.code.String() {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("missing fatal code %s", tt.code)
 				}
 				if n := len(script.times()); n != 1 {
 					t.Errorf("%d attempts were made, want 1", n)
@@ -1121,7 +1145,8 @@ func TestRunBacksOff(t *testing.T) {
 	p, script := startScripted(t, func(_ int, _ serverStream) error { return status.Error(codes.Unavailable, "down") })
 	// gRPC only: the default auto, which alternates with WSS, is
 	// TestAutoBacksOffAcrossTransports.
-	r := start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
+	dir := p.enroll()
+	r := start(t, dir, func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
 	waitFor(t, "eight attempts", func() bool { return len(script.times()) >= 8 })
 	r.stop()
 	times := script.times()
@@ -1131,11 +1156,8 @@ func TestRunBacksOff(t *testing.T) {
 		if gap < least*8/10 {
 			t.Errorf("attempt %d came %s after the one before; want at least %s", i+2, gap, least*8/10)
 		}
-		// Without the ceiling the seventh wait would be 1.28 s.
-		if i >= 3 && gap > 6*max {
-			t.Errorf("attempt %d came %s after the one before; the ceiling is %s", i+2, gap, max)
-		}
 	}
+	checkRetryClock(t, dir, GRPC)
 
 	// Six refusals, then a stream that is accepted and breaks.
 	const failures = 6
@@ -1146,16 +1168,18 @@ func TestRunBacksOff(t *testing.T) {
 		if err := ack(stream, 1); err != nil {
 			return err
 		}
-		time.Sleep(testInterval)
+		// A heartbeat proves that the Worker accepted the Hello ack.
+		if msg, err := stream.Recv(); err != nil || msg.GetHeartbeat() == nil {
+			return status.Error(codes.Internal, "missing heartbeat")
+		}
 		return status.Error(codes.Unavailable, "restarting")
 	})
 	r = start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute })
 	waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 })
 	r.stop()
-	times = script.times()
-	// Not started over, the wait would be 64 times the minimum.
-	if gap := times[failures+1].Sub(times[failures]); gap > 32*min {
-		t.Errorf("after a stream that was accepted the next attempt came after %s; the wait starts over at %s", gap, min)
+	waits := saidWaits(t, r.logs.String())
+	if len(waits) <= failures || waits[failures] < min*8/10 || waits[failures] > min*12/10 {
+		t.Errorf("after acceptance the wait must reset to %s ±20%%: %v", min, waits)
 	}
 }
 
@@ -1327,5 +1351,13 @@ func TestState(t *testing.T) {
 				t.Errorf("%s store: Delete(%q) succeeded", store.Kind(), id)
 			}
 		}
+	}
+}
+
+func TestGatewayVersionTwoIsReported(t *testing.T) {
+	p, _ := startScripted(t, func(int, serverStream) error { return status.Error(codes.FailedPrecondition, "the gateway speaks 2") })
+	err := start(t, p.enroll(), nil).wait()
+	if !errors.Is(err, ErrIncompatible) || err.Error() != ErrIncompatible.Error()+": the gateway speaks 2" {
+		t.Fatalf("incompatible gateway version: %v", err)
 	}
 }
