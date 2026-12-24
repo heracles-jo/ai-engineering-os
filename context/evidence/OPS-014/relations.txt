@@ -110,7 +110,7 @@ BL-123  BLOCKED, no, target P1, task OPS-010
   other fields name: BL-267[activation_condition,members,note,description,authorization_reading,protected_reading,title], OPS-009[activation_condition,members,note,target_milestone], OPS-010[activation_condition,note,protected_reading], P1-004F[activation_condition,description], BL-232[acceptance_criteria,members,note], BL-055[members,note,description,authorization_reading], BL-202[members], BL-230[members,note], BL-268[members,note], OPS-014[members,note,description], P1-003E[members], P1-003J[members], P1-GATE[members], BL-084[note], BL-091[note,protected_reading], BL-120[note], BL-121[note], BL-122[note], BL-027[protected_reading], BL-058[protected_reading]
   named by items:    BL-055[description], BL-084[dependencies,note], BL-091[note], BL-120[dependencies,note], BL-121[dependencies,note], BL-122[dependencies,note], BL-189[note,start_reading], BL-202[note], BL-212[description], BL-230[dependencies,activation_condition,acceptance_criteria], BL-232[dependencies,activation_condition,acceptance_criteria], BL-267[members,note,description,deferral_reason], BL-268[dependencies,activation_condition,acceptance_criteria,note,deferral_reason]
   named by tasks:    OPS-009[note,delivery], OPS-010[backlog_ids,acceptance,note], OPS-014[note], P1-004F[note], P1-004G[note], P1-004H[note], P1-006B[note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:28, HANDOFF.md:3, PROJECT_STATUS.md:3, README.md:50
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:28, HANDOFF.md:3, PROJECT_STATUS.md:3, README.md:51
 
 BL-131  SCHEDULED, merge, target P2, task P1-006C
   dependencies name: -
@@ -138,7 +138,7 @@ BL-153  BLOCKED, no, target P1, task OPS-010
   other fields name: OPS-009[activation_condition,note,target_milestone], OPS-010[activation_condition,note,protected_reading], P1-004C[acceptance_criteria,description,protected_reading,deferral_reason,title], OPS-014[note,description], P1-GATE[description], BL-027[protected_reading], BL-058[protected_reading], BL-091[protected_reading]
   named by items:    -
   named by tasks:    OPS-010[backlog_ids,note], OPS-014[note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:6, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:12
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:6, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:13
 
 BL-156  READY, no, target P1, task OPS-010
   dependencies name: -
@@ -327,14 +327,14 @@ BL-267  BLOCKED, no, target P2, task None  [new]
   other fields name: P1-004F[activation_condition,members,note,description,deferral_reason,target_milestone], BL-121[acceptance_criteria,note], BL-123[members,note,description,deferral_reason], P1-004G[members,note], P1-004H[members,note], BL-084[note], BL-120[note], BL-122[note], OPS-010[note], OPS-014[note,description], P1-GATE[deferral_reason]
   named by items:    BL-055[acceptance_criteria,note,description], BL-084[dependencies,activation_condition,note], BL-120[dependencies,activation_condition,note], BL-121[dependencies,activation_condition,note], BL-122[dependencies,activation_condition,note], BL-123[activation_condition,members,note,description,authorization_reading,protected_reading,title]
   named by tasks:    OPS-010[acceptance,note], OPS-014[note], P1-004F[blocked_on,note], P1-004G[blocked_on,note], P1-004H[blocked_on,note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:9, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:60
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:9, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:61
 
 BL-268  BLOCKED, merge, target P2, task None  [new]
   dependencies name: BL-123(BLOCKED), OPS-010(task TODO), P1-004B(task DONE), P1-004C(task DONE)
   other fields name: BL-088[acceptance_criteria,authorization_reading], BL-091[note,description,deferral_reason], BL-230[note,deferral_reason], OPS-014[note], P1-006[note], OPS-009[description], P1-GATE[deferral_reason]
   named by items:    BL-091[acceptance_criteria,note,protected_reading,approval_reason], BL-123[members,note]
   named by tasks:    OPS-010[acceptance,note], OPS-014[note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:10, HANDOFF.md:2, PROJECT_STATUS.md:1, README.md:25, ready_members.md:4
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:10, HANDOFF.md:2, PROJECT_STATUS.md:1, README.md:26, ready_members.md:4
 
 BL-269  SCHEDULED, merge, target 관련 모듈 변경 시, task None  [new]
   dependencies name: -
@@ -345,10 +345,10 @@ BL-269  SCHEDULED, merge, target 관련 모듈 변경 시, task None  [new]
 
 BL-270  NEEDS_APPROVAL, decision, target P1, task None  [new]
   dependencies name: -
-  other fields name: OPS-014[acceptance_criteria,note,description], BL-156[members,note,description,title], OPS-004[note]
+  other fields name: OPS-014[acceptance_criteria,members,note,description], BL-156[members,note,description,title], OPS-005[members], P1-003J[members], OPS-004[note]
   named by items:    BL-156[acceptance_criteria,members,note,description,authorization_reading,protected_reading,title]
   named by tasks:    OPS-010[note], OPS-014[note,delivery]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:7, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:61, ready_members.md:5
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:8, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:75, ready_members.md:5
 
 P  pairs "A waits on B" among the items above (A's dependencies name the item B): does B's own text name A?
    BL-011 -> BL-018: no

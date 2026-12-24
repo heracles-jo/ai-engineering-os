@@ -1279,6 +1279,37 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 
 검사가 보지 못한 것(작성 agent의 읽기로 남는 것): BL-270의 고친 수용 기준이 있을 수 있는 경우를 모두 덮는지([`bl270_acceptance.md`](bl270_acceptance.md) 3절은 놓은 경우만 본다), 거둔 문장의 표의 "싣지 않았다"의 까닭이 받아들일 만한지, 처분을 ADR-029의 값에 댄 것이 그 ADR의 뜻에 맞는지, [`obligations.md`](obligations.md)의 답의 열, 장부가 두 보고서를 낸 그대로 옮겼는지(대어 보는 검사가 없다).
 
+### 독립 리뷰 7차 뒤의 기록
+
+`a8b8052`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`만 바꾼다. 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make docs-check` | exit 0. validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. `make check` 전체는 돌리지 않았다: 바뀐 것이 `context/` 아래의 기록뿐이다 |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| JSON 읽기(6차 뒤의 표와 같은 일곱) | 일곱 다 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 항목 270, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(다시 낸 것이다: 세는 줄의 `members`가 1361) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다(다시 낸 것이다: 묶인 줄 1361. 다른 줄은 바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/predecessors.py`, `ordering_scan.py --all` | exit 0. 출력이 저장된 것과 같다(둘 다 바뀌지 않았다. 순서의 훑기: 295곳, 읽기가 없는 것 0) |
+| `python3 context/evidence/OPS-014/stale_numbers.py` | exit 0. 출력이 `stale_numbers.txt`와 같다(다시 낸 것이다: README의 줄 번호가 밀렸다. 파일 28, 자리 64, 읽기가 없는 것 0). 이 절을 적은 뒤에 다시 돌려 같은 것을 보았다 |
+| `python3 context/evidence/OPS-014/open_pr_state.py`(인자 없이) | exit 0. 출력이 `open_pr_state.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/relations.py` | exit 0, 걸린 것 0. 다시 내어 이 commit에 두었다: README가 항목을 이름하는 줄의 수가 달라졌고, BL-270의 줄이 task 둘(OPS-005, P1-003J)을 이름하게 되었다(R7-L1 (e)의 줄이 그 기록을 든다) |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 돌렸다(이 표를 적기 전에 실제로 했다). `resorted_inputs.txt`는 다시 내지 않았다: 첫 줄의 닿는 commit의 수는 682였고(저장된 것은 670) 첫 줄을 뺀 나머지는 저장된 것과 같다. tree의 파일 수는 1355 그대로다(새 파일이 없다) |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 37개가 모두 `context/` 아래다(`context/gates/`는 아니다). `102cd2e..a8b8052`에 바뀐 파일은 12개이고 이 절을 적은 commit이 `relations.txt`를 더해 13개가 된다 |
+| 더한 줄의 개인 정보 검사(`origin/main..a8b8052`에서 더한 줄 모두) | 0건(더한 줄 10018) |
+| 바뀐 문서의 상대 link(이 절을 적은 뒤에 다시 보았다) | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log --format=%ae%n%ce origin/main..HEAD` | 이 branch의 commit 모두 작성자와 committer의 주소가 noreply 주소로 끝난다 |
+| base | `git fetch origin` 뒤(위와 같은 fetch) `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+| PR #53의 CI | head `102cd2e`의 run 51622868647: job 다섯 성공(`gh run view`로 읽었다. 조정 agent가 전했을 때에는 넷이 통과했고 하나가 돌고 있었다). 이 commit들의 run은 조정 agent가 올린 뒤에 돈다 |
+
+검사가 건 것은 없었다. 작성 agent의 script가 멈춘 것은 셋이고 모두 쓰기 전에 멈췄다: 장부의 관찰의 수를 두 번 틀리게 세었다(53이 맞다), `bl270_acceptance.md`에 덧붙임이 이미 있는지를 보는 말이 너무 넓었다. registry의 줄 하나(R7-L1 (e))에서 "main의 OPS-014"라고 적은 것을 commit 전에 reviewer의 글("이 head의 OPS-014")에 대어 고쳤다.
+
+검사가 보지 못한 것(작성 agent의 읽기로 남는 것): 장부의 7차의 글과 BL-270의 줄 여덟의 글이 두 보고서를 낸 그대로 옮겼는지(대어 보는 검사가 없다), 규칙 8에 댄 읽기, 원인의 덧붙임이 필요 없다는 판단.
+
 ## commit
 
 | commit | 내용 |
@@ -1310,7 +1341,9 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 | `430e1e2` | 6차 뒤의 수정의 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt` |
 | `ff8b511` | `resorted_inputs.txt`를 fetch 뒤에 한 번 더 낸 것과 이 README의 그 줄(`relations.txt`는 다시 내어도 같아서 바뀌지 않았다) |
 | `72152cd` | 이 README뿐이다: 이 표에 `ff8b511`의 줄을 적었다 |
-| (그 뒤의 commit) | 이 README뿐이다: 명령 표의 `resorted_inputs.py`의 줄에 첫 줄의 수가 움직인다는 것과 견줄 것을 적었다. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `102cd2e` | 이 README뿐이다: 명령 표의 `resorted_inputs.py`의 줄에 첫 줄의 수가 움직인다는 것과 견줄 것을 적었다. 독립 리뷰 7차가 본 head다 |
+| `a8b8052` | 7차 뒤의 기록(고친 것이 아니다): 장부의 7차, BL-270의 줄 여덟(7차의 low의 등록), 그 수와 상태에 맞춘 감사 보고서·HANDOFF·PROJECT_STATUS·task 기록, 대조의 표, 다시 낸 출력, `bl270_acceptance.md`의 덧붙임, 이 README |
+| (이 README의 "독립 리뷰 7차 뒤의 기록"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
