@@ -7,7 +7,7 @@ registry 규칙 3: 오늘 시작할 수 있다고 적힌 항목은 구절과 줄
 - **(다) 주인과 main**: 다른 항목이 이미 가진 일이거나 main에서 이미 끝난 것은 아닌가.
 - **결과**: `한다`(셋을 다 지난다), `끝남`(main에서 끝났거나 닫혔다: 다시 하지 않고 확인해 적는다), `다른 항목(…)`(그 항목의 일이다: 이 항목이 하지 않는다고 수용 기준에 적었다), `나눔(…)`(이 변경에서 그 항목으로 옮겼다), `묶음의 머리`(후보의 이름 줄: 그 아래 줄들이 일이다).
 
-읽은 방법: 줄마다 후보 파일(`context/evidence/OPS-009/candidates/*.json`)의 대조(check)가 적은 자리를 지금의 tree에서 다시 열어 보았다. 줄 번호는 2026-12-24의 것이다. 이 표는 손으로 읽은 기록이고 검사가 아니다. 독립 리뷰 3차 뒤에 줄 넷의 글을 고쳤다(`A-L10`을 낸 보고서의 이름, `A-L11`과 `A-L12`, BL-156의 지금 상태를 읽는 법): 판정은 같다. 줄만이 아니라 구절, 옮겨 실은 글, 대안, 순서의 문장까지 대어 본 것은 [obligations.md](obligations.md)다.
+읽은 방법: 줄마다 후보 파일(`context/evidence/OPS-009/candidates/*.json`)의 대조(check)가 적은 자리를 지금의 tree에서 다시 열어 보았다. 줄 번호는 2026-12-24의 것이다. 이 표는 손으로 읽은 기록이고 검사가 아니다. 독립 리뷰 3차 뒤에 줄 넷의 글을 고쳤다(`A-L10`을 낸 보고서의 이름, `A-L11`과 `A-L12`, BL-156의 지금 상태를 읽는 법): 판정은 같다. 독립 리뷰 4차 뒤에 BL-156의 그 줄의 글을 다시 고쳤다(읽는 법을 갈음했다: 그 줄의 (가)에 GitHub의 PR 기록이 든다는 것을 그대로 적었다). 줄만이 아니라 구절, 옮겨 실은 글, 대안, 순서의 문장까지 대어 본 것은 [obligations.md](obligations.md)다.
 
 ## BL-010 — READY, `no`, task OPS-010
 
@@ -157,7 +157,7 @@ P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기
 | `ops-task-records-stale-on-main / OPS-007` — 항목 없음 | tree | 예 | main에서 끝났다: 항목은 PR #37로 main에 있고 이 변경이 status를 DONE으로 적었다 | 끝남 |
 | `ops-task-records-stale-on-main / 다른 영역` — P1-002C·P1-004B·P1-004C·P1-006도 main에서 IN_REVIEW·merged NO다 | tree | 예 | main에서 끝났다: P1-002C·P1-004B·P1-004C·P1-006이 DONE, merged YES | 끝남 |
 | `instr1-sec7-doc-reconciliation-unfinished` — 첫 지시 7절의 문서 대조(TASK_CATALOG·TRACEABILITY·ROADMAP)가 끝나지 않았다 | tree: docs/TASK_CATALOG.md, docs/TRACEABILITY.csv(읽기만), docs/ROADMAP.md, 지시 1의 기록 | 예: docs/TASK_CATALOG.md와 docs/ROADMAP.md는 expected_files에 있고(뒤의 것은 2차 뒤에 더했다) 결과는 context/audits/에 적는다 | 아니다 (TASK_CATALOG 3행은 BL-027도 든다: 같은 task) | 한다 |
-| `instr7-8-parallel-dev-state-and-speed-measurement` — 지시 7·8의 한 번 하는 일 가운데 main에 기록이 없는 것: 개발 속도의 측정, 병렬 개발 상태의 인계 기록 | tree와 원격의 ref. 한 번 재는 시간: PR마다의 생성·merge 시각과 상태는 context/evidence/OPS-014/pr_records.md(읽은 때의 사본), 리뷰 회차는 task 기록의 delivery.review. 미병합·승인 대기 PR의 지금 상태: 그 사본이 아니라 origin/main과 원격의 작업 branch마다의 task 기록의 delivery에서 읽는다(3차 뒤에 수용 기준에 적은 읽는 법). delivery가 아직 없는 branch의 줄은 "기록이 아직 없다"로 적는다 | 예: context/ | 아니다 | 한다 |
+| `instr7-8-parallel-dev-state-and-speed-measurement` — 지시 7·8의 한 번 하는 일 가운데 main에 기록이 없는 것: 개발 속도의 측정, 병렬 개발 상태의 인계 기록 | tree, 원격의 ref, 그리고 GitHub의 PR 기록. 한 번 재는 시간: PR마다의 생성·merge 시각과 상태는 context/evidence/OPS-014/pr_records.md(읽은 때의 사본), 리뷰 회차는 task 기록의 delivery.review. 미병합·승인 대기 PR의 지금 상태(4차 뒤에 갈음한 읽는 법. 3차 뒤의 것은 task 기록의 delivery에서 읽었다): 2026-12-24에 읽은 것은 tree에 있다(open_pr_state_input.json, open_pr_state.txt). 바뀐 경로와 승인 구분과 소유자 기록은 원격의 ref에서 다시 낼 수 있다. 열려 있는지, base, 합칠 수 있는지, 검사 결과, 본문의 "승인" 절은 GitHub의 기록이다: 위 (가)에 드는 것이 아니고, 조정 agent의 결정 37이 이 구절의 입력으로 정했다(다시 읽을 때마다 읽은 것을 tree에 둔다. 증거 README "조정 agent가 정할 것" 37이 규칙 3에 대어 본 것을 적는다) | 예: context/ | 아니다 | 한다 |
 | `ops-task-records-stale-on-main / P1-003E (2026-12-24)` — PR #45는 2026-12-23T16:00:54Z에 main에 들어왔는데(dde676b) task 기록은 IN_REVIEW, merged NO, ci·review PENDING이다: merge 뒤 | tree | 예 | main에서 끝났다: P1-003E가 DONE, merged YES(PR #49) | 끝남 |
 
 수: 줄 10개(이 변경이 옮기기 전) — 한다 3, 끝남 6, 묶음의 머리 1.

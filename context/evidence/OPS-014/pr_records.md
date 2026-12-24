@@ -5,7 +5,7 @@ registry 규칙 3과 ADR-036 적용 세부 12 (다)는 오늘 시작할 수 있�
 - 읽은 때: 2026-12-24T11:24Z. 읽은 명령: `gh pr list --state all --limit 200 --json number,state,createdAt,mergedAt,closedAt`, `gh pr view 49 --json body`, `gh pr view 48 --json body`.
 - 옮기지 않은 것: 계정 이름, link, PR의 제목과 본문의 나머지. 아래의 따온 문장은 본문의 글 그대로다(줄을 고치지 않았다).
 - 이 파일은 읽은 때의 사본이다. 그 뒤에 생기거나 바뀐 PR은 여기에 없다: task 기록(`context/ACTIVE_TASKS.yaml`의 delivery)과 원격의 ref(main의 merge commit, `refs/pull/N/head`)에서 읽는다.
-- 2026-12-24(독립 리뷰 3차 뒤): **미병합·승인 대기 PR의 지금 상태는 이 파일에서 읽지 않는다.** 이 파일에는 승인 상태가 없고, 열림·닫힘도 읽은 때의 것이다. BL-156의 수용 기준이 읽는 법을 적는다: origin/main과 원격의 작업 branch마다 그 branch의 task 기록의 delivery(pr, review, approval, merged)를 읽고, delivery가 아직 없는 branch는 "기록이 아직 없다"로 적는다. 아래 표의 "열림"은 2026-12-24T11:24Z의 것이다.
+- 2026-12-24(독립 리뷰 3차 뒤, 4차 뒤에 고쳤다): **미병합·승인 대기 PR의 지금 상태는 이 파일에서 읽지 않는다.** 이 파일에는 승인 상태가 없고, 열림·닫힘도 읽은 때의 것이다. BL-156의 수용 기준이 읽는 법을 적는다: 열려 있는 PR의 목록과 상태는 GitHub에서 읽고, merge에 명시 승인이 필요한지는 바뀐 경로와 승인 구분에서 끌어내고, 그 승인이 있는지는 PR 본문의 "승인" 절을 main의 소유자 기록에 대어 적는다([open_pr_state.py](open_pr_state.py). 2026-12-24에 열려 있던 여섯에 돌린 것: [open_pr_state.txt](open_pr_state.txt)). 3차 뒤에 여기에 적었던 읽는 법(task 기록의 delivery를 읽고, delivery가 없는 branch는 "기록이 아직 없다"로 적는다)은 4차 뒤에 갈음했다: 그때 열려 있던 PR의 branch에는 그 값이 없었다. 아래 표의 "열림"은 2026-12-24T11:24Z의 것이다.
 
 ## 1. PR #1–#55의 상태와 시각 (BL-156: 생성부터 merge까지의 시간을 한 번 재는 데 쓴다)
 

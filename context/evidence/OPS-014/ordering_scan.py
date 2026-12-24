@@ -26,6 +26,9 @@ What it does not see: an ordering written without an id ("the three proposed tas
 answer"), an ordering whose word of waiting is more than 45 characters from the id or is another
 word, a relation that is true but written nowhere, and whether a name that IS in `dependencies`
 is there with the right scope. It does not decide direction: "B waits on this item" is printed too.
+It prints one hit per item, field and id: a later sentence of the same field that names the same id
+is not printed, and all member lines of an item are one field (members.gist), so the one hand reading
+stands for every such sentence and a new sentence under an existing key does not make it exit 1.
 It is a reading aid, not a gate; it exits 0 unless it cannot read its inputs, and exits 1 if a hit
 has no reading in the hand file.
 """
