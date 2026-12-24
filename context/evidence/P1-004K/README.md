@@ -663,7 +663,7 @@ BL-109는 READY다. registry 규칙 3은 READY인 항목의 구절과 줄이 모
 | `context/audits/2026-12-23_BACKLOG_AUDIT.md` | "개발은 시작할 수 있고 merge에 명시 승인이 필요한 것" 표의 마지막 행, "전체 표"의 마지막 행 | 2 |
 | `context/evidence/P1-004K/review_findings.json` | 옮긴 줄의 `item` 넷(reviewer A의 L3과 reviewer B의 L4의 `registered_as`의 둘째 묶음, reviewer B의 L6, reviewer B의 R3-L1). 장부를 만드는 script의 상수 하나에서 나온다 | 4 |
 | 이 문서 | 이 절의 둘(위 "옮긴 줄과 간 곳"의 하나, 이 절의 첫 문장) | 2 |
-| `context/evidence/P1-004K/registry_rules_check.txt` | 검사의 출력이다: 고치지 않고 다시 낸다 | (다시 냄) |
+| `context/evidence/P1-004K/registry_rules_check.txt`, `context/evidence/P1-004K/conservation_check.txt` | 검사의 출력이다(저마다 한 줄에 나온다): 고치지 않고 다시 낸다 | (다시 냄) |
 
 적지 않은 곳: `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `incremental_checks`, BL-109의 `note`, 새 항목 자신의 `note`, 감사 보고서의 글, commit message. 그 자리들은 "새 항목 하나"라고 적는다. PR #56의 본문은 저장소 밖이다(조정 agent).
 
@@ -727,7 +727,7 @@ Codex CLI의 넷은 그 reviewer가 고친 것을 보아야 닫힌다. 열린 me
 | registry와 task 기록의 칸별 비교(7da6040에 대어) | 바뀐 항목은 BL-109 하나와 새 항목 하나, `incremental_checks`에 기록 하나. 바뀐 task는 P1-004K 하나 |
 | ADR-024 23행의 앞머리 비교(13250f0) | 지금의 줄이 `4044a35`의 줄로 시작하고, `4044a35`의 줄이 승인된 `e0dfb15`의 줄로 시작한다. 파일의 다른 줄은 같다 |
 | 더한 줄의 개인 정보 검사(home 경로, 계정·host 이름, 전자우편, IP, 접속 문자열) | 0 |
-| 새 항목의 id가 적힌 곳(`grep -rn`, 저장소 전체. `.git` 제외) | 위 표의 다섯 파일뿐이다 |
+| 새 항목의 id가 적힌 곳(`grep -rn`, 저장소 전체. `.git` 제외) | 위 표의 여섯 파일뿐이다: 손으로 고칠 네 파일의 열 곳과 다시 내는 출력 둘(2026-12-25 고침: 앞의 commit은 "다섯 파일"로 적었고 보존 검사의 출력을 빠뜨렸다) |
 
 ### 남은 것 (작성 agent가 정하지 못한 것)
 
