@@ -30,7 +30,7 @@ print()
 added = [k for k in B if k not in A]
 print('new items: %d' % len(added))
 for k in added:
-    i = B[k]; print('  %s  %-8s %-21s %-11s %-4s %s' % (k, i['approval_required'], i['status'], i['priority'], (i['target_phase'] or '-')[:4], i['title'][:70]))
+    i = B[k]; print('  %s  %-8s %-21s %-11s %-4s %s' % (k, i['approval_required'], i['status'], i['priority'], (i['target_phase'] or '-')[:4], i['title'][:70].rstrip()))
 print()
 print('removed items: %d' % len([k for k in A if k not in B]))
 FIELDS = ('status', 'approval_required', 'approval_status', 'priority', 'target_phase', 'target_milestone', 'related_task')

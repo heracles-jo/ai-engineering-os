@@ -39,7 +39,7 @@ new items: 32
   BL-238  merge    BLOCKED               Medium      P2   OS가 섞였을 때의 줄 끝 정책이 없다(지금은 받은 그대로 저장한다)
   BL-239  merge    SCHEDULED             Medium      P2   공통 설정과 OS별 설정을 가르는 장치가 없다
   BL-240  no       SCHEDULED             Low         P2   WSL2를 Linux와 가르는 보고가 없다
-  BL-241  no       SCHEDULED             Low         P2   macOS amd64(Intel)와 Linux arm64는 Go binary의 cross build만 확인했다: hosted 
+  BL-241  no       SCHEDULED             Low         P2   macOS amd64(Intel)와 Linux arm64는 Go binary의 cross build만 확인했다: hosted
   BL-242  no       SCHEDULED             Low         P2   Windows arm64는 cross build만 확인했다
   BL-243  decision NEEDS_APPROVAL        Low         P7   Control Plane의 container 배포를 Podman과 Synology NAS에서 돌려 본 적이 없다
   BL-244  no       SCHEDULED             High        P2   provider × OS의 capability 표가 없다
@@ -51,7 +51,7 @@ new items: 32
   BL-250  merge    SCHEDULED             Medium      P2   Worker 업데이트와 rollback이 없고 그것을 가진 항목도 없었다(지시 29 §2의 열다섯 기능의 하나)
   BL-251  no       SCHEDULED             Medium      P2   Linux Worker를 가진 VM에서 돌려 본 적이 없다(Mac의 Docker Desktop이 돌리는 Linux VM, ar
   BL-252  decision NEEDS_APPROVAL        Low         P2   Windows에서 console의 세 칸(web build, binary에 든 것, 브라우저)을 본 적이 없다
-  BL-253  no       SCHEDULED             Low         P7   Reference 분석 가운데 직접 확인하지 않은 것: 열지 않은 파일과 위임 조사에만 기댄 서술, Reference가 쓰는 
+  BL-253  no       SCHEDULED             Low         P7   Reference 분석 가운데 직접 확인하지 않은 것: 열지 않은 파일과 위임 조사에만 기댄 서술, Reference가 쓰는
   BL-254  decision NEEDS_APPROVAL        Low         P2   지시 28 §8의 장애 "SSH 연결 종료"를 "해당 없음"으로 읽었다: run 안에서 agent의 도구가 SSH 연결을 잃는
   BL-255  decision NEEDS_APPROVAL        Low         P2   하위 요구사항(CC·XP·PV)과 그 수용 시험이 기계가 읽는 추적에 없다
   BL-256  decision NEEDS_APPROVAL        Medium      P2   PC 밖으로 나가는 event의 내용의 범위가 정해져 있지 않다: 종류마다 내용을 실어도 되는가
@@ -60,10 +60,10 @@ new items: 32
   BL-259  decision NEEDS_APPROVAL        Medium      P2   terminal을 다루는 library가 없고 어느 승인된 ADR에도 없다: Go의 PTY library, Windows의 C
   BL-260  decision NEEDS_APPROVAL        Low         P2   Synology NAS를 세션 없는 Linux에서의 Worker 검증에 써도 되는지와 맞는지가 열려 있다
   BL-261  merge    SCHEDULED             Medium      P2   P2의 최소 관측: run의 기록이 식별자로 이어지지 않고, 값 구분과 label의 규칙이 없으며, 수집이 멈춰도 실행이 계속
-  BL-262  merge    SCHEDULED             High        P2   P2가 단일 run을 보내기 직전에 그 Worker의 인증서 상태를 다시 확인한다 (ADR-013 한계 3: 일을 내려보내는 
+  BL-262  merge    SCHEDULED             High        P2   P2가 단일 run을 보내기 직전에 그 Worker의 인증서 상태를 다시 확인한다 (ADR-013 한계 3: 일을 내려보내는
   BL-263  merge    SCHEDULED             High        P2   P2의 단일 run: key 보호가 약하거나 확인되지 않은 Worker에 높은 위험의 run과 위험 등급이 정해지지 않은 ru
   BL-264  no       BLOCKED               Low         P7   장비 대기(Intel Mac, Linux arm64 실장비, arm64의 Windows 장비가 없다): 그 architectu
-  BL-265  no       SCHEDULED             Low         P2   task catalog와 차이 분석이 backlog 항목을 목록 안의 이름(N-번호)으로 가리킨다: registry의 id로 
+  BL-265  no       SCHEDULED             Low         P2   task catalog와 차이 분석이 backlog 항목을 목록 안의 이름(N-번호)으로 가리킨다: registry의 id로
   BL-266  decision NEEDS_APPROVAL        Low         P1   소유자 지시 11–18의 기록은 한 파일의 요지다: 번호마다의 파일과 전문이 저장소에 없다
 
 removed items: 0
