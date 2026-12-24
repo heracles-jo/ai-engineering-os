@@ -163,3 +163,40 @@ ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 �
 **아직 이 PR에 없는 것(merge 전에 이 PR 안에서 넣는다).** P1-004M의 task 기록(`context/ACTIVE_TASKS.yaml`), BL-048의 구성원 `sse-over-https-http2-unverified`와의 연결과 그 줄의 지금 상태, registry에 올릴 것 — HTTP/2 연결의 쓰기 자체에 한도가 없다는 것(위), 구현자가 허용 경로 밖에서 본 것(`cmd/controlplane/browser_tls_test.go`의 `startBrowser`가 바로 난 bind 실패를 10초 기다린 뒤에야 알린다), P1-004K의 3차 리뷰가 이 task의 기록에 적으라고 한 것(`TestWriteLimitHandoff`의 event stream 경우는 이 task에서 바뀌었다: 10·25·40초의 기한을 기대하던 단언이 쓰기마다 푸는 순서를 기대한다), 독립 리뷰가 남기는 low —, 추적표와 HANDOFF·PROJECT_STATUS. `context/BACKLOG.yaml`은 P1-004K의 기록 commit도 고치므로 그것이 이 branch에 들어온 뒤에 쓴다.
 
 **승인.** merge 전에 소유자의 명시 승인이 필요하다: 승인된 ADR-019의 글에 문장을 더한다(결정 8, 한계 14). 함께 바뀌는 것은 `internal/controlplane/events.go`의 쓰기 기한을 거는 때와 푸는 때다. 계약(`/v1/events`의 형식과 상태 code), 인증·세션, migration, 의존성은 바뀌지 않는다. 이 PR은 P1-004K(PR #56) 위에 쌓여 있어 그 PR이 먼저 main에 들어가야 한다.
+
+## 독립 리뷰 1차와 그 뒤에 바꾼 것 (2026-12-25)
+
+이 절도 조정 agent(Claude Code)가 썼다. reviewer의 판정과 등급은 reviewer가 낸 그대로 옮겼다.
+
+**누가 무엇을 읽었나.** 구현은 Codex CLI가 했다(`c473578`, `f55f7c7`). 그 범위의 첫 reviewer와 둘째 reviewer는 구현자의 문맥을 받지 않은 새 문맥의 Claude Code subagent 둘이다(reviewer A, reviewer B. model은 `claude-fable-5-2`: 조정 agent가 그 실행 기록의 model 칸에서 읽었다). 둘 다 `294843a..37636b8`을 읽었다. 조정 agent가 쓴 범위(`37636b8`의 ADR-019 문장과 이 문서의 조정 agent 절, 그리고 이 절과 그 뒤의 기록 commit)는 [ADR-027](../../../docs/adr/ADR-027.md) 적용 세부 1에 따라 다른 provider(Codex CLI)가 첫 reviewer여야 한다: **그 리뷰는 아직 하지 않았다.** 기록 commit까지 들어간 마지막 head에서 한다.
+
+| 회차 | commit | reviewer A | reviewer B |
+|---|---|---|---|
+| 1차 | `37636b8` | PASS — high·medium 없음, low 4(L1–L4) | PASS — high·medium 없음, low 4(L1–L4) |
+
+두 reviewer 모두 변형을 저장소 밖에서 직접 넣어 표의 test가 잡는 것을 보았고(A 여덟, B 열), loopback의 실제 TLS 연결에서 제품의 한도 그대로(쓰기 10초, keepalive 15초, 서버 30초) 50초를 읽었다: 이 head는 두 protocol 모두 keepalive가 15·30·45초에 오고 끊기지 않았고, `events.go`만 이 task 전의 것으로 바꾸면 HTTP/2가 10.00초(A), 10.01초(B)에 reset됐다.
+
+**지적과 처분.** 두 reviewer의 번호는 따로 매긴 것이다.
+
+| 지적 | 등급 | 처분 |
+|---|---|---|
+| A L1, B L1 — 결정 8에 더한 문장("받지 않는 reader가 10초 뒤 끊기는 것은 그대로다")이 HTTP/2에서 연결의 쓰기 자체가 막힌 경우에는 code보다 세다. 한계 14가 그 결과를 적지 않았다 | low, low | 이 절의 commit에서 고쳤다(두 reviewer의 확인을 기다린다): 결정 8의 그 문장이 한계 14를 가리키고, 한계 14가 두 reviewer가 잰 결과(끊기지 않는다, handler가 자리를 쥔다, hub를 닫아도 끝나지 않는다, 연결이 닫혀야 끝난다)와 결정 8의 어느 문장이 그 경우에 성립하지 않는지를 적는다 |
+| B L2, A의 "등록할 것" 3 — HTTP/2 연결의 쓰기에 한도가 없다(이 변경 전부터, 나빠지지 않음) | low | registry에 올린다(기록 commit). 고칠 때 `TestHTTP2EventTermination`이 지금의 동작(65초 뒤에도 쓰는 중)을 단언하고 있어 함께 바뀌어야 한다는 것도 그 줄에 적는다 |
+| A L2 — HTTP/1.1의 끝 chunk에 거는 10초가 종료 유예 10초와 같아, 끝 chunk를 쓸 수 없는 좁은 경우에 graceful shutdown이 유예를 다 쓰고 오류를 돌려준다(이 task 전에는 앞 frame의 기한이 먼저 끝났다). 가상 시계의 test 틀에서 재현, 실제 socket에서는 재현하지 않음 | low | 한계 14에 한 문장으로 적었고 registry에 올린다(기록 commit) |
+| A L3, B L4 — "HTTP/1.1에서는 드러나지 않았으나"가 세다: 마지막 쓰기 10초 뒤에 끝나는 HTTP/1.1 stream은 이 task 전에는 깨끗이 끝나지 못했다(A가 실제 TLS 연결에서 `tls: bad record MAC`과 연결이 재사용되지 않는 것을 보았다). 이 수정으로 받는 쪽이 보는 끝이 바뀐다(좋아지는 쪽) | low, low | 이 절의 commit에서 그 문장을 고쳤다(확인을 기다린다) |
+| A L4 — HTTP/2의 받지 않는 reader를 보는 test는 흐름 제어 창이 다한 경우뿐이고, `TestHTTP2EventTermination`은 손으로 만든 서버에서 한도 없는 동작을 못박는다 | low | registry에 올린다(HTTP/2 연결 쓰기 한도의 줄과 함께) |
+| B L3 — test의 `state` 칸을 서버 goroutine이 쓰고 test가 실패 문구에서 읽는다: 단언이 실패할 때만 race 보고가 덧붙는다 | low | 구현자(Codex CLI)가 고쳤다: 이 절의 앞 commit(test 파일만. 조정 agent가 내용을 바꾸지 않고 commit했다). 확인을 기다린다 |
+
+이 절의 commit에서 [ADR-019](../../../docs/adr/ADR-019.md)에 바꾼 것은 이 task가 2026-12-25에 더한 문장 안이다(`37636b8`에서 더했고 아직 승인되지 않은 글). 그 앞의 승인된 글은 지우거나 고치지 않았다: `294843a`의 두 줄은 지금 두 줄의 앞머리와 글자까지 같다.
+
+**조정 agent의 실행 (1차 리뷰 뒤).** 대상은 test 파일을 고친 commit `68e8304`의 code다(이 절의 commit은 문서만 바꾼다). 같은 장비(macOS arm64, Go 1.27.5), 다른 작업이 함께 돌아 load average 23–36이었다. 작성자 쪽의 확인이고 독립 리뷰가 아니다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/controlplane` | 출력 없음 |
+| `go vet ./internal/controlplane/... ./cmd/controlplane/...`, 같은 것에 `-tags integration` | 0, 0 |
+| 새 test와 바뀐 test(위 표와 같은 pattern) `-race -count=50` | ok (14.0초). `GOMAXPROCS=1`: ok (10.9초) |
+| `go test -race -count=5 ./internal/controlplane/... ./cmd/controlplane/... ./internal/events/...` | ok (18.3초, 173.2초, 7.2초) |
+| `make check` | 0 |
+
+`make test-integration`은 이 commit에서 다시 돌리지 않았다(바뀐 것은 test 파일의 칸 하나의 형이고 `-tags integration`의 vet이 통과한다. CI가 돈다). 구현자가 적은 것(단언 하나를 일부러 뒤집어 실패시키면 race 보고 없이 그 실패만 나온다)은 조정 agent가 다시 해 보지 않았다.
