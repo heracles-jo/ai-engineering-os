@@ -256,8 +256,12 @@ func TestH3ARemovalAfterTheExchangeIsNotUndone(t *testing.T) {
 
 // Codex H3: the same, the file removed after it was put in place, while
 // the next path is placed and fails: the undoing does not put the old
-// file back where the user removed the Worker's; the path waits for the
-// user, and the removal is not published either.
+// file back where the user removed the Worker's. The Worker had read its
+// file at the path before the user removed it, so the removal is a change
+// of this PC like any other and the path is not marked (Codex R4-M3, the
+// second observation; until then this test asked for the mark). The other
+// PC changed the file too: the looks that follow record that as an
+// ordinary conflict, and neither side's is published or put in place.
 func TestH3ARemovalBeforeTheUndoingIsNotUndone(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "b.md": "B2\n"})
@@ -273,11 +277,18 @@ func TestH3ARemovalBeforeTheUndoingIsNotUndone(t *testing.T) {
 	_ = e.once()
 	e.holds("personal/a.md", "")
 	e.holds("personal/b.md", "B\n")
-	e.waits(e.personal, "a.md")
+	if u := e.unsure(e.personal); len(u) != 0 {
+		t.Fatalf("a removal the user made after the Worker's file was in place is marked: %v", u)
+	}
 	e.syncer.fault = nil
 	e.looks(3)
 	e.holds("personal/a.md", "")
-	e.waits(e.personal, "a.md")
+	if u := e.unsure(e.personal); len(u) != 0 {
+		t.Fatalf("marked after the looks: %v", u)
+	}
+	if _, ok := e.ledger(e.personal).Conflicts["a.md"]; !ok {
+		t.Fatalf("a removal here and a change on the other PC are no conflict: %+v", e.ledger(e.personal).Conflicts)
+	}
 	e.nothingPublished()
 }
 

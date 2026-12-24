@@ -830,7 +830,11 @@ func TestR3CodexN5TheJournalIsNotWrittenAgainForEachFile(t *testing.T) {
 	if flushes == 0 || flushes > files/8 {
 		t.Errorf("the log was flushed %d times for %d files", flushes, files)
 	}
-	if logBytes == 0 || logBytes > 1024*files {
+	// What is bounded is that the log grows with the files and not with
+	// their square: a record is some 270 bytes (three objects with their
+	// digests, and the mark of the journal it is of), a file has at most
+	// four.
+	if logBytes == 0 || logBytes > 2048*files {
 		t.Errorf("the log of %d files is %d bytes", files, logBytes)
 	}
 }

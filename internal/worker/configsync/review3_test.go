@@ -36,7 +36,7 @@ var (
 		if name := m.entry(); name != "" {
 			m.replacing(tmpDir + "/" + name)
 			if os.Remove(m.abs(tmpDir+"/"+name)) == nil {
-				m.staged = true
+				m.tampered()
 			}
 		}
 		return nil
@@ -87,6 +87,9 @@ func reproduce(t *testing.T, op matrixOp, fail failMode, steps ...boundary) matr
 	if bad := res.check(run); len(bad) > 0 {
 		t.Fatalf("%s", strings.Join(bad, "; "))
 	}
+	if len(res.inert) > 0 {
+		t.Fatalf("the case does not run what it names: %s", strings.Join(res.inert, "; "))
+	}
 	return res
 }
 
@@ -100,8 +103,11 @@ func uncertainAt(res matrixResult) bool {
 // unmarked.
 func TestCodexH1InterruptedRemovalIsNoDeletion(t *testing.T) {
 	t.Parallel()
-	res := reproduce(t, matrixOps[2], failNone, boundary{at: "held d/a.md", do: stagedGone}, boundary{at: "journal", n: 0, do: stopHere})
-	_ = res
+	// Right after the move, and a stop at the record that follows it.
+	res := reproduce(t, matrixOps[2], failNone, boundary{at: "after d/a.md", do: stagedGone}, boundary{at: "journal", n: 1, do: stopHere})
+	if !uncertainAt(res) {
+		t.Fatal("not marked")
+	}
 }
 
 // Codex H1 (b): a journal an older Worker wrote (version 1) says only what
