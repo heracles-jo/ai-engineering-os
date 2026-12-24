@@ -4,7 +4,6 @@ package tenant_test
 
 import (
 	"errors"
-	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -123,95 +122,85 @@ func TestLastOwnerIsProtected(t *testing.T) {
 	}
 }
 
-// Two owners who remove each other at the same moment must not both succeed.
-func TestOwnersCannotRemoveEachOtherAtOnce(t *testing.T) {
-	alice, bob := newUser(t, "alice"), newUser(t, "bob")
-	for round := 0; round < 12; round++ {
-		org := newOrg(t, alice, "race-"+randHex(4))
-		bobOrg := join(t, org, bob, "owner")
-
-		start := make(chan struct{})
-		errs := make([]error, 2)
-		var wg sync.WaitGroup
-		for i, do := range []func() error{
-			func() error { return tenant.RemoveMember(ctx, appPool, org, roles, bob.UserID) },
-			func() error {
-				if round%2 == 0 {
-					return tenant.RemoveMember(ctx, appPool, bobOrg, roles, alice.UserID)
-				}
-				return tenant.ChangeRole(ctx, appPool, bobOrg, roles, alice.UserID, "member")
-			},
-		} {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				<-start
-				errs[i] = do()
-			}()
+// Hold the first change open in an outer transaction. The second must
+// wait for that transaction's advisory lock before it can decide.
+func competingChanges(t *testing.T, first, second func(tenant.Beginner) error) error {
+	t.Helper()
+	tx, err := appPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if err := first(tx); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := appPool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	pid := conn.Conn().PgConn().PID()
+	done := make(chan error, 1)
+	go func() { done <- second(conn) }()
+	for {
+		select {
+		case <-done:
+			t.Fatal("second change finished while the first was uncommitted")
+		default:
 		}
-		close(start)
-		wg.Wait()
-
-		if n := owners(t, org.TenantID); n != 1 {
-			t.Fatalf("round %d: the tenant has %d owners after a simultaneous removal (errors: %v, %v)", round, n, errs[0], errs[1])
-		}
-		succeeded := 0
-		for _, err := range errs {
-			switch {
-			case err == nil:
-				succeeded++
-			// The loser was either refused as the last owner, or had
-			// already lost the membership that let it act.
-			case errors.Is(err, tenant.ErrLastOwner), errors.Is(err, tenant.ErrNotFound), errors.Is(err, authz.ErrForbidden):
-			default:
-				t.Fatalf("round %d: unexpected error %v", round, err)
+		var waiting, advisory bool
+		err := tx.QueryRow(ctx, `SELECT count(*) > 0, count(*) FILTER (WHERE locktype = 'advisory') > 0
+			FROM pg_locks WHERE pid = $1 AND NOT granted
+			  AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`, int32(pid)).Scan(&waiting, &advisory)
+		if err != nil || waiting {
+			commitErr := tx.Commit(ctx)
+			result := <-done
+			if err != nil || commitErr != nil {
+				t.Fatalf("observation: %v, commit: %v", err, commitErr)
 			}
-		}
-		if succeeded != 1 {
-			t.Fatalf("round %d: %d of the two removals succeeded, want 1 (%v, %v)", round, succeeded, errs[0], errs[1])
+			if !advisory {
+				t.Fatal("the second transaction did not wait on the advisory lock")
+			}
+			return result
 		}
 	}
 }
 
-// The same race in plain SQL, where only the database trigger stands guard.
-func TestTriggerSerialisesOwnerRemoval(t *testing.T) {
-	alice, bob := newUser(t, "alice"), newUser(t, "bob")
-	const remove = `DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2`
-	for round := 0; round < 12; round++ {
-		org := newOrg(t, alice, "sql-race-"+randHex(4))
-		bobOrg := join(t, org, bob, "owner")
-
-		start := make(chan struct{})
-		removed := make([]int64, 2)
-		errs := make([]error, 2)
-		var wg sync.WaitGroup
-		for i, tt := range []struct {
-			actor  tenant.Scope
-			target tenant.ID
-		}{{org, bob.UserID}, {bobOrg, alice.UserID}} {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				<-start
-				removed[i], errs[i] = exec(tt.actor, remove, org.TenantID, tt.target)
-			}()
-		}
-		close(start)
-		wg.Wait()
-
-		if n := owners(t, org.TenantID); n != 1 {
-			t.Fatalf("round %d: the tenant has %d owners (removed %v, errors %v, %v)", round, n, removed, errs[0], errs[1])
-		}
-		for i, err := range errs {
-			if err != nil {
-				wantConstraint(t, "the losing removal", err, "memberships_last_owner")
-				removed[i] = 0
+func TestOwnersCannotRemoveEachOtherAtOnce(t *testing.T) {
+	for _, demote := range []bool{false, true} {
+		org := newOrg(t, newUser(t, randHex(8)), randHex(8))
+		other := join(t, org, newUser(t, randHex(8)), "owner")
+		err := competingChanges(t, func(db tenant.Beginner) error {
+			return tenant.RemoveMember(ctx, db, org, roles, other.UserID)
+		}, func(db tenant.Beginner) error {
+			if demote {
+				return tenant.ChangeRole(ctx, db, other, roles, org.UserID, "member")
 			}
-		}
-		if removed[0]+removed[1] != 1 {
-			t.Fatalf("round %d: %d memberships were removed, want 1", round, removed[0]+removed[1])
+			return tenant.RemoveMember(ctx, db, other, roles, org.UserID)
+		})
+		wantIs(t, "removed actor", err, tenant.ErrNotFound)
+		wantCount(t, "remaining owners", owners(t, org.TenantID), 1)
+	}
+}
+
+func TestTriggerSerialisesOwnerRemoval(t *testing.T) {
+	org := newOrg(t, newUser(t, randHex(8)), randHex(8))
+	other := join(t, org, newUser(t, randHex(8)), "owner")
+	remove := func(actor, target tenant.Scope) func(tenant.Beginner) error {
+		return func(db tenant.Beginner) error {
+			return tenant.InScope(ctx, db, actor, func(tx pgx.Tx) error {
+				tag, err := tx.Exec(ctx, `DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2`,
+					org.TenantID, target.UserID)
+				if err == nil && tag.RowsAffected() != 1 {
+					return errors.New("expected one removal")
+				}
+				return err
+			})
 		}
 	}
+	err := competingChanges(t, remove(org, other), remove(other, org))
+	wantConstraint(t, "the losing removal", err, "memberships_last_owner")
+	wantCount(t, "remaining owners", owners(t, org.TenantID), 1)
 }
 
 // A tenant starts with an owner: the first membership cannot be anything else.

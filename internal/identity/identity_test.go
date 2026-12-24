@@ -3,11 +3,15 @@ package identity
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"regexp"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestSetupCodeFormatAndHash(t *testing.T) {
@@ -136,31 +140,56 @@ func TestNormalizeDisplayName(t *testing.T) {
 // A sign-in that cannot get a hash slot gives up after a bounded wait
 // instead of queueing for as long as the client stays connected.
 func TestAcquireWaitIsBounded(t *testing.T) {
-	s := &Service{slots: make(chan struct{}, 1), wait: 20 * time.Millisecond}
-	release, err := s.acquire(context.Background())
+	synctest.Test(t, func(t *testing.T) {
+		s := &Service{slots: make(chan struct{}, 1), wait: 20 * time.Millisecond}
+		release, err := s.acquire(context.Background())
+		if err != nil {
+			t.Fatalf("first acquire: %v", err)
+		}
+
+		start := time.Now()
+		ctx, stop := context.WithTimeout(context.Background(), time.Minute)
+		defer stop()
+		if _, err := s.acquire(ctx); !errors.Is(err, ErrBusy) {
+			t.Fatalf("acquire with no free slot: err = %v, want ErrBusy", err)
+		}
+		if waited := time.Since(start); waited != s.wait {
+			t.Fatalf("waited %v, want about %v", waited, s.wait)
+		}
+
+		s.wait = time.Minute
+		canceled, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := s.acquire(canceled); !errors.Is(err, ErrBusy) {
+			t.Fatalf("acquire with a canceled request: err = %v, want ErrBusy", err)
+		}
+
+		release()
+		again, err := s.acquire(context.Background())
+		if err != nil {
+			t.Fatalf("acquire after release: %v", err)
+		}
+		again()
+	})
+}
+
+// Report the no-row outcome of a subject lookup without a database.
+type missingSubject struct{}
+
+func (missingSubject) Begin(context.Context) (pgx.Tx, error) { return nil, pgx.ErrNoRows }
+
+func TestUnknownLoginChecksDummy(t *testing.T) {
+	svc, err := NewService(missingSubject{}, HashParams{Memory: 64, Time: 1, Parallelism: 1})
 	if err != nil {
-		t.Fatalf("first acquire: %v", err)
+		t.Fatal(err)
 	}
-
-	start := time.Now()
-	if _, err := s.acquire(context.Background()); !errors.Is(err, ErrBusy) {
-		t.Fatalf("acquire with no free slot: err = %v, want ErrBusy", err)
+	name, input := strings.ToLower(rand.Text()), rand.Text()
+	if _, err := svc.Login(t.Context(), name, input); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatal("expected the ordinary sign-in refusal")
 	}
-	if waited := time.Since(start); waited < s.wait || waited > 2*time.Second {
-		t.Fatalf("waited %v, want about %v", waited, s.wait)
+	// A malformed dummy makes verification observable without timing it.
+	svc.dummy = ""
+	if _, err := svc.Login(t.Context(), name, input); !errors.Is(err, errMalformedHash) {
+		t.Fatal("unknown login skipped dummy verification")
 	}
-
-	s.wait = time.Minute
-	canceled, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := s.acquire(canceled); !errors.Is(err, ErrBusy) {
-		t.Fatalf("acquire with a canceled request: err = %v, want ErrBusy", err)
-	}
-
-	release()
-	again, err := s.acquire(context.Background())
-	if err != nil {
-		t.Fatalf("acquire after release: %v", err)
-	}
-	again()
 }

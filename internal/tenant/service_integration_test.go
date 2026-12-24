@@ -8,8 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -587,4 +589,95 @@ func TestOrganizationThroughTheService(t *testing.T) {
 	if err != nil || len(mine) != 1 || mine[0].Type != "personal" {
 		t.Fatalf("alice's tenants after the suspension: %+v, %v", mine, err)
 	}
+}
+
+// A nested transaction releases its savepoint on success, but its locks
+// live until the outer transaction ends. Probe from a different connection.
+func TestProjectMutationLocks(t *testing.T) {
+	s := newUser(t, randHex(8))
+	m := post(newKey(), "create")
+	probe := func(lock string) error {
+		return tenant.InScope(ctx, appPool, s, func(tx pgx.Tx) error {
+			var role string
+			return tx.QueryRow(ctx, `SELECT role FROM memberships
+				WHERE tenant_id = $1 AND user_id = $2 FOR `+lock+` NOWAIT`, s.TenantID, s.UserID).Scan(&role)
+		})
+	}
+	err := pgx.BeginFunc(ctx, appPool, func(tx pgx.Tx) error {
+		if _, _, err := tenant.NewService(tx, roles).CreateProject(ctx, s, m, "created", ""); err != nil {
+			return err
+		}
+		if err := probe("SHARE"); err != nil {
+			return err
+		}
+		var pgErr *pgconn.PgError
+		if !errors.As(probe("NO KEY UPDATE"), &pgErr) || pgErr.Code != "55P03" {
+			return errors.New("membership must block role changes")
+		}
+		key := strings.Join([]string{tenant.FormatID(s.TenantID), tenant.FormatID(s.UserID), m.Method, m.Path, m.Key}, "\n")
+		var acquired bool
+		if err := appPool.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(1001, hashtext($1))`, key).Scan(&acquired); err != nil {
+			return err
+		}
+		if acquired {
+			return errors.New("another transaction acquired the same idempotency key")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := probe("NO KEY UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTenantListBound(t *testing.T) {
+	s := newUser(t, randHex(8))
+	for range 500 {
+		newOrg(t, s, randHex(8))
+	}
+	list, err := tenant.NewService(appPool, roles).ListTenants(ctx, s.UserID)
+	if err != nil || len(list) != 500 || list[0].TenantID != s.TenantID {
+		t.Fatalf("expected personal tenant first and 500 results, got %d, err=%v", len(list), err)
+	}
+}
+
+func TestExpiredSweepBound(t *testing.T) {
+	s := newUser(t, randHex(8))
+	n, err := exec(s, `INSERT INTO idempotency_keys
+		(tenant_id,actor_user_id,method,path,key,request_hash,result,expires_at)
+		SELECT $1,$2,'POST','/v1/projects',lpad(i::text,16,'0'),$3,'{}',now() - interval '1 hour'
+		FROM generate_series(1,101) i`, s.TenantID, s.UserID, make([]byte, 32))
+	if err != nil || n != 101 {
+		t.Fatal("could not prepare expired records")
+	}
+	svc := tenant.NewService(appPool, roles)
+	for _, remaining := range []int{1, 0} {
+		mustCreate(t, svc, s, randHex(8))
+		wantCount(t, "remaining expired records", count(t, s,
+			`SELECT count(*) FROM idempotency_keys WHERE expires_at <= now()`), remaining)
+	}
+}
+
+// Freeze the stored JSON independently of the Go type used to decode it.
+func TestReplayStoredProject(t *testing.T) {
+	s := newUser(t, randHex(8))
+	m := post(newKey(), "original")
+	const stored = `{"ID":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"Name":"original",
+		"Classification":"PUBLIC","Version":2,"CreatedAt":"2026-01-01T00:00:00Z","UpdatedAt":"2026-01-02T00:00:00Z"}`
+	_, err := exec(s, `INSERT INTO idempotency_keys
+		(tenant_id,actor_user_id,method,path,key,request_hash,result,expires_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,now() + interval '1 hour')`,
+		s.TenantID, s.UserID, m.Method, m.Path, m.Key, m.BodyHash[:], stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, replayed, err := tenant.NewService(appPool, roles).CreateProject(ctx, s, m, "original", "PUBLIC")
+	if err != nil || !replayed || tenant.FormatID(got.ID) != "01020304-0506-0708-090a-0b0c0d0e0f10" ||
+		got.Name != "original" || got.Classification != "PUBLIC" || got.Version != 2 ||
+		got.CreatedAt.Format(time.RFC3339) != "2026-01-01T00:00:00Z" || got.UpdatedAt.Format(time.RFC3339) != "2026-01-02T00:00:00Z" {
+		t.Fatal("stored project was not replayed intact")
+	}
+	wantCount(t, "new projects", count(t, s, `SELECT count(*) FROM projects`), 0)
 }

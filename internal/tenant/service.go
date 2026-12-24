@@ -310,6 +310,18 @@ func cleanName(field, name string) (string, error) {
 	return name, nil
 }
 
+// Limit just the wait for the lock. Once acquired, the transaction owns
+// it until commit or rollback and continues under the caller's context.
+func advisoryLock(ctx context.Context, tx pgx.Tx, query string, args ...any) error {
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	_, err := tx.Exec(wait, query, args...)
+	if err != nil && wait.Err() != nil {
+		return wait.Err()
+	}
+	return err
+}
+
 // Idempotent is the idempotency store for other tenant-scoped services
 // (internal/enrollment). See idempotent.
 func Idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, authorize func(tx pgx.Tx) error, fn func(tx pgx.Tx) (T, error)) (result T, replayed bool, err error) {
@@ -342,7 +354,7 @@ func idempotent[T any](ctx context.Context, db Beginner, s Scope, m Mutation, au
 			}
 		}
 		lock := strings.Join([]string{FormatID(s.TenantID), FormatID(s.UserID), m.Method, m.Path, m.Key}, "\n")
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIdempotency, lock); err != nil {
+		if err := advisoryLock(ctx, tx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIdempotency, lock); err != nil {
 			return fmt.Errorf("tenant: lock idempotency key: %w", err)
 		}
 
