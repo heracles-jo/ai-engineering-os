@@ -306,3 +306,13 @@ M의 임시 사본으로 `go test -race -overlay=<JSON> -count=1 -timeout=65s -r
 - `715eefa`에서 `gofmt -l`(출력 없음), `go vet`(exit 0), `mise exec -- make check`(exit 0), `python3 scripts/validate_bundle.py`(PASS), `git diff --check origin/main..HEAD`(exit 0).
 - 한 번의 20회 통과는 "부하에서 다시 실패하지 않는다"의 증명이 아니다: 수정 전에도 20회 가운데 19회는 통과했다. 근거는 구현자가 원인을 재현한 것(응답을 250 ms 늦춘 실행)과 그 재현이 수정 뒤에 통과한 것이다(위 "2차").
 - 하지 않은 것: 통합 test(`make test-integration`)와 e2e는 여기서 돌리지 않았다. PR의 CI가 돌린다.
+
+### 독립 리뷰 1차 뒤의 수정을 조정 agent가 돌린 결과 (2026-12-24, `5b74c5c`)
+
+구현자의 둘째 수정(위 "독립 리뷰 1차 뒤의 수정")을 내용을 바꾸지 않고 `5b74c5c`로 commit한 뒤, 리뷰가 실패를 재현한 것과 같은 꼴로 실제 loopback에서 돌렸다. 독립 리뷰가 아니다. 같은 장비에서 다른 test 실행이 함께 돌고 있었다(load average 17–22).
+
+- **전체 package를 `GOMAXPROCS=1`로 여섯 개 동시에, 두 번**(`go test -race -c ./internal/worker/`로 만든 binary를 `internal/worker`에서 `GOMAXPROCS=1 worker.test -test.timeout=30m`으로 여섯 개 동시에): 12회 모두 PASS, `DATA RACE` 없음. 이 두 번이 도는 동안 아래의 20회 반복도 함께 돌고 있었다.
+- **그 앞에, 조정 agent의 script 잘못으로 두 번이 겹쳐 열두 개가 동시에 돈 실행이 있다**(같은 binary, 같은 명령, 20회 반복도 함께). 12회 가운데 10회 PASS, 2회 FAIL이고 `DATA RACE`는 없다. 실패한 test는 이 task가 바꾸지 않은 것 둘이다(둘 다 `alternating` helper의 10초 기다림이 끝났다): `TestANewUpdateIsProgress`(`review4_test.go:84: timed out waiting for eight streams`), `TestAnnouncementsThatComeAndGo`(`review3_test.go:222: timed out waiting for the wait to be said`). 리뷰가 실패를 본 test 넷(`TestRunPublishesWhatWasChanged`, `TestRenewedCertificateIsTakenUp`의 두 경우, `TestRenewalWithASkewedClock`)은 이 열두 번에서도 실패하지 않았다. 그 둘은 BL-056의 줄이 아니고 이 변경이 건드리지 않았다: 리뷰가 적은 부하(여섯 개)의 두 배에서 10초 한도가 걸린 것이고, 남기는 일로 registry에 올린다(조정 agent의 기록 변경).
+- `go test -race -count=20 -timeout 90m ./internal/gateway/ ./internal/worker/ ./cmd/worker/ ./internal/testdb/`: ok 712.504s / ok 2104.820s / ok 9.817s / ok 3.029s.
+- `mise exec -- make check`: exit 0. `gofmt -l`: 출력 없음. `go vet`: exit 0. `git diff --check origin/main..HEAD`: exit 0.
+- 한 번씩의 통과는 증명이 아니라는 것은 위에 적은 대로다. 설정 동기화 test의 실패를 "fixture의 시간 문제"로 가른 근거는 구현자의 재현(위 절)이고, 조정 agent가 더한 것은 실제 loopback의 같은 부하에서 다시 나오지 않았다는 것뿐이다.
