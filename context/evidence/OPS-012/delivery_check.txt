@@ -1,0 +1,56 @@
+task OPS-012의 delivery(ci, main_verified)의 근거를 다시 돌리고 조회한 기록
+2026-12-24, PR #48(task OPS-009)의 구현 agent. branch agent/OPS-009-1의 worktree(끝 14c2664)에서 git fetch origin 뒤에 돌렸다. 모두 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+PR #48이 이 task의 delivery를 처음 채운 기록(commit 700284d)에는 이 가운데 PR run의 id, 점검 도구의 판정, 되돌려지지 않았다는 확인이 없었다(PR #48의 독립 리뷰 8차).
+
+## 1. PR #51의 최신 commit의 CI run (ci)
+
+$ gh run list --commit 0658bf62c981a58b39dcd57df7b1b980f1a17dd9 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T05:37:31Z)
+[{"conclusion":"success","createdAt":"2026-12-24T04:21:35Z","databaseId":51508341921,"event":"pull_request","headBranch":"agent/OPS-012-1","status":"completed","updatedAt":"2026-12-24T04:36:32Z"}]
+$ gh run view 51508341921 --json headSha,event,conclusion,jobs   (job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha 0658bf62c981a58b39dcd57df7b1b980f1a17dd9, event pull_request, conclusion success
+linux amd64 (go, web, docs)   success   04:21:38Z–04:24:56Z
+linux amd64 (integration)     success   04:21:38Z–04:36:31Z
+linux amd64 (e2e)             success   04:21:38Z–04:24:03Z
+linux amd64 (compose)         success   04:21:38Z–04:22:48Z
+macos arm64 (go)              success   04:21:39Z–04:29:10Z
+그 commit의 run은 이 하나다. 이것은 PR의 run이다: 아래 2의 main의 run과 다른 run이다.
+
+## 2. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --branch main --commit 05edcbb31975948e310533772c36a297db125845 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T05:37:31Z)
+[{"conclusion":"success","createdAt":"2026-12-24T04:38:04Z","databaseId":51510717117,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-24T04:53:20Z"}]
+$ gh run view 51510717117 --json headSha,event,conclusion,jobs   (job마다 이름과 결과만 옮겼다)
+headSha 05edcbb31975948e310533772c36a297db125845, event push, conclusion success
+linux amd64 (go, web, docs)   success
+linux amd64 (integration)     success
+linux amd64 (e2e)             success
+linux amd64 (compose)         success
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). 같은 tree의 PR run(위 1)에서는 success였다.
+
+## 3. 점검 도구의 판정 (main_verified)
+
+$ python3 scripts/pr-audit.py   (2026-12-24T05:37:41Z. origin/main은 05edcbb)
+출력 73줄 가운데 아래 넷만 보관한다. 첫 줄은 저장소의 주소를 적고, 끝 쪽의 줄들은 이 장비의 worktree 경로와 올리지 않은 local branch를 적는다: 그래서 나머지는 싣지 않았다.
+origin/main 05edcbb, 52 pull requests
+#51 agent/OPS-012-1 -> main head 0658bf6 merge 05edcbb MERGED_INTO_MAIN
+commits on origin/main that call themselves a revert (read them before a phase gate):
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit 1
+"commits on origin/main that call themselves a revert"의 줄 바로 다음이 끝 줄이다: 그 목록은 비어 있다.
+exit 1은 끝 줄의 수 3 때문이고 PR #51 때문이 아니다. 그 셋은 merge된 PR #24, #26, #32의 NOT_VERIFIED다(#24와 #26은 main이 아닌 branch로 merge되었고, #32는 merge commit이 head와 같은 것만 바꾸지 않았다). 앞서부터 있던 기록이다: 같은 셋이 context/evidence/OPS-009/pr_audit_124cfa4.txt와 pr_audit_cb37a8b.txt에 있다.
+
+## 4. 그 뒤에 되돌려지지 않았다는 확인 (main_verified)
+
+$ git fetch origin ; git rev-parse origin/main   (2026-12-24T05:41:19Z)
+05edcbb31975948e310533772c36a297db125845
+$ git ls-remote origin refs/heads/main | cut -f1
+05edcbb31975948e310533772c36a297db125845
+$ git log --oneline 05edcbb..origin/main | wc -l
+0
+$ git rev-parse '05edcbb^{tree}' '0658bf6^{tree}'
+c8321628c9ca064382126805590f584b69f44306
+c8321628c9ca064382126805590f584b69f44306
+merge 뒤에 main에 들어온 commit이 없다: 그 변경을 되돌릴 수 있는 것이 없다. main의 끝의 tree가 리뷰와 CI를 지난 PR head의 tree와 같다.
+이것은 적은 때의 확인이다. PR #48을 merge하기 바로 전에 총괄 agent가 다시 보고 그 결과를 PR에 적는다: 그때 main이 움직였으면 이 기록을 다시 대어 본 뒤에 merge한다.

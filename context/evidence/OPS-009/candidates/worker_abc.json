@@ -1,0 +1,2318 @@
+{
+ "area": "worker_abc",
+ "sources_read": [
+  "docs/adr/ADR-011.md (전체)",
+  "docs/adr/ADR-013.md (전체)",
+  "docs/adr/ADR-033.md (전체)",
+  "docs/adr/ADR-025.md (등록 경로·보존 정책 부분)",
+  "docs/adr/ADR-029.md (결정 5·7)",
+  "docs/adr/ADR-031.md (배경, 한계 9, 제안 목록: 대조용)",
+  "docs/adr/ADR-024.md (리뷰 뒤에 정한 것 4: 대조용)",
+  "context/evidence/P1-001A/README.md",
+  "context/evidence/P1-001B/README.md",
+  "context/evidence/P1-001C/README.md",
+  "context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md",
+  "context/evidence/P1-001C/round3c-mutations (파일 목록과 r3e 출력)",
+  "context/evidence/P1-GATE/README.md와 two_mac_run_1·2 (연결 경로와 key 보관만 대조)",
+  "PR #11 body+comments+reviews",
+  "PR #12 body+comments+reviews",
+  "PR #13 body+comments+reviews",
+  "PR #42 body+comments+reviews",
+  "PR #47 body+comments+reviews",
+  "context/ACTIVE_TASKS.yaml (P1-001A, P1-001B, P1-001C, decisions; P1-001D·P1-GATE·P1-004F는 대조용)",
+  "context/HANDOFF.md (P1-001A·B·C와 WSS·Keychain·NAT의 줄)",
+  "context/PROJECT_STATUS.md (P1-001A·B·C의 줄)",
+  "docs/P1_PLAN.md (결정 표)",
+  "docs/ROADMAP.md",
+  "docs/TASK_CATALOG.md",
+  "docs/specifications/WORKER.md",
+  "docs/specifications/DEPLOY.md",
+  "docs/security/THREAT_MODEL.md (열린 위험 14–23)",
+  "docs/runbooks/P1_GATE_SMOKE.md, WORKER_RENEWAL.md, RECOVERY.md, COMPOSE.md (grep)",
+  "evals/CASES.json (AT-004, AT-028)",
+  "internal/gateway/server.go (Connect 전체), wss.go",
+  "internal/worker (client.go, enroll.go, keystore.go, state.go와 test 목록)",
+  "internal/workertransport",
+  "internal/enrollment (grep)",
+  "internal/gatesmoke (harness)",
+  "cmd/controlplane/main.go·main_test.go",
+  "deploy/compose/compose.yaml",
+  "scripts/compose.py (serve 명령과 허용 목록 부분)",
+  ".github/workflows/ci.yml (job 목록)"
+ ],
+ "not_examined": [
+  {
+   "what": "P1-001C 1·2·3차 독립 리뷰의 원문(P1-001C_claude_1.md, P1-001C_codex_1.md 등)",
+   "why": "orchestrator가 저장소 밖에 보관한다고 증거 README가 적는다. 저장소만 읽으라는 지시라 보지 않았다. 지적의 내용은 PR #42 본문과 증거 README의 요약으로 읽었다. 1차 Claude L-6의 원문은 확인하지 못했다(\"context 파일은 orchestrator의 몫\"이라는 처리만 보았다)"
+  },
+  {
+   "what": "PR #11·#12·#13의 review comment",
+   "why": "세 PR 모두 review와 comment가 0건이다(gh로 확인). 검토는 같은 세션의 reviewer agent였고 그 결과는 증거 README의 표로만 남아 있다"
+  },
+  {
+   "what": "make·test·build의 실제 실행",
+   "why": "지시대로 실행하지 않았다. \"main에 있다\"는 판정은 code·test 이름·CI 구성의 읽기와 grep에 기댄다. test가 지금 통과하는지는 확인하지 않았다"
+  },
+  {
+   "what": "P1-001D(ADR-031)의 한계와 리뷰 결함",
+   "why": "다른 reader의 영역이다. ADR-011·013의 한계를 P1-001D가 닫았는지 볼 때만 읽었다"
+  },
+  {
+   "what": "context/evidence/P1-001A·B·C의 개별 출력 파일(.txt) 대부분",
+   "why": "README가 요약한 exit code를 믿고 열지 않았다. 연 것은 r3e 출력과 파일 목록뿐이다"
+  },
+  {
+   "what": "ADR-011·ADR-013 결정 본문의 문장마다의 code 대조",
+   "why": "한계와 미룬 것 위주로 대조했다. 결정 본문 전체가 지금 code와 같은지는 보지 않았다(PR #47이 찾은 80행의 차이 하나는 확인했다)"
+  }
+ ],
+ "candidates": [
+  {
+   "key": "p1-001c-status-docs-stale",
+   "title": "P1-001C는 main에 들어갔는데 상태 문서와 ADR-033은 승인 전·IN_REVIEW로 남아 있다",
+   "description": "PR #42는 소유자 승인 뒤 main b9f7638로 merge되었고 후속 PR #47도 main 06ebcd3에 있다. 그러나 ADR-033의 상태 줄, ACTIVE_TASKS의 P1-001C, HANDOFF, PROJECT_STATUS, runbook, evals/CASES.json은 승인·merge 전의 말을 그대로 적고 있다. P1 gate 보고서는 P1-001C가 DONE인 것에 기대므로 gate 전에 맞춰야 한다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42,
+     47
+    ],
+    "adr": "ADR-033 상태 줄·독립 리뷰",
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml P1-001C; context/HANDOFF.md \"P1-001C 인계\"; docs/adr/ADR-033.md 3·5·52행"
+   },
+   "original_severity": "none",
+   "record_says": "ADR-033: \"상태 제안 (소유자 승인 필요)\", \"3차 … 리뷰는 아직이다\". ACTIVE_TASKS: status IN_REVIEW, merged NO, approval PENDING.",
+   "main_check": [
+    {
+     "command": "gh pr view 42 --json state,mergedAt,comments",
+     "result": "MERGED 2026-12-22T15:11Z. 마지막 댓글이 소유자 승인(\"42 승인. merge 진행해줘.\")을 ADR-033 승인받는 것 1–3의 명시 승인으로 기록한다"
+    },
+    {
+     "command": "git log --oneline | head -3",
+     "result": "06ebcd3 (#47), 0d20e58 (#46), b9f7638 P1-001C (#42)"
+    },
+    {
+     "command": "sed -n 3p docs/adr/ADR-033.md; grep -n \"아직이다\" docs/adr/ADR-033.md",
+     "result": "3행 \"상태 **제안 (소유자 승인 필요)**\", 52행 \"3차 … 리뷰는 아직이다\""
+    },
+    {
+     "command": "python3로 context/ACTIVE_TASKS.yaml의 P1-001C를 읽음",
+     "result": "status IN_REVIEW, acceptance_result null, delivery.merged \"NO\", delivery.approval \"PENDING … 요청 전이다\", delivery.main_verified \"NO\""
+    },
+    {
+     "command": "grep -n \"#42\\|#47\\|P1-001C\" context/PROJECT_STATUS.md",
+     "result": "마지막 줄(105행)이 \"P1에 남은 것: P1-001C(PR #42 … 명시 승인 대기)\". #42의 merge와 #47은 어디에도 없다"
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:docs/adr/ADR-033.md | sed -n 3p",
+     "result": "열린 PR #45의 branch에서도 \"제안\" 그대로다: 고치는 변경이 진행 중이지 않다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "gate 보고서와 다음 세션이 P1-001C를 미병합·미승인으로 읽고, ADR-029의 DONE 조건(merged·main_verified)이 비어 gate 검증에 걸린다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서를 쓰기 전",
+   "acceptance": "ADR-033 상태 줄이 승인(날짜·PR #42·b9f7638)을 적고, ACTIVE_TASKS P1-001C가 DONE과 delivery(merged·main_verified의 근거)를 갖고, HANDOFF·PROJECT_STATUS·runbook·CASES가 같은 사실을 말한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ADR-033 3행",
+     "gist": "상태가 \"제안 (소유자 승인 필요)\"",
+     "check": "승인 기록은 PR #42 댓글에만 있다"
+    },
+    {
+     "id": "ADR-033 52행",
+     "gist": "리뷰 표에 3차와 그 뒤 확인이 없고 \"아직이다\"",
+     "check": "PR #42 본문은 9833e11·5f52ad9에서 둘 다 PASS"
+    },
+    {
+     "id": "ADR-033 5행",
+     "gist": "근거에 \"ADR-031 제안\"",
+     "check": "ADR-031도 main의 상태 줄은 제안 그대로다(다른 reader의 영역)"
+    },
+    {
+     "id": "docs/runbooks/WORKER_RENEWAL.md 7행",
+     "gist": "\"ADR-033(제안)을 적용한 서버\"",
+     "check": "grep으로 확인"
+    },
+    {
+     "id": "ACTIVE_TASKS P1-001C",
+     "gist": "IN_REVIEW, merged NO, approval PENDING, acceptance_result null",
+     "check": "위 확인"
+    },
+    {
+     "id": "HANDOFF \"P1-001C 인계\"",
+     "gist": "\"다음: … 명시 승인 요청\", \"IN_REVIEW, DONE이 아니다\"",
+     "check": "sed -n 8,18p"
+    },
+    {
+     "id": "PROJECT_STATUS",
+     "gist": "#42 merge와 #47 줄이 없다",
+     "check": "grep 0건"
+    },
+    {
+     "id": "evals/CASES.json AT-004",
+     "gist": "remaining이 P1-001D·P1-001C를 남은 것으로 적고 evidence에 P1-001C·D·GATE가 없다",
+     "check": "python3로 읽음. status PARTIAL은 맞다(NAT)"
+    },
+    {
+     "id": "context/evidence/P1-001C/README.md 3행",
+     "gist": "\"독립 리뷰 두 건, CI, 소유자 승인, merge는 아직 없다\"",
+     "check": "기록 시점의 문장이다: 끝에 merge 사실 한 줄을 더하는 정도면 된다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-037"
+  },
+  {
+   "key": "p1-001ab-records-stale",
+   "title": "P1-001A·B 기록의 낡은 문장 (ACTIVE_TASKS의 D5 \"미정\", HANDOFF의 \"보내는 것은 Ack뿐\")",
+   "description": "ACTIVE_TASKS의 decisions는 D5(CA key 위치)를 \"미정\", C-3을 \"ADR-011에 기록 예정\"으로 적는데, ADR-011과 P1 계획은 2026-12-19 결정으로 적는다. HANDOFF 310행은 gateway가 Ack만 보낸다고 하지만 P1-001D 뒤로 pin과 update를 보낸다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     12
+    ],
+    "adr": "ADR-011 결정 1 (D5)",
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml decisions; context/HANDOFF.md 310행"
+   },
+   "original_severity": "none",
+   "record_says": "\"D5_ca_key\": \"미정 (ADR-011)\", \"C3_linux_worker_key\": \"… (ADR-011에 기록 예정)\"",
+   "main_check": [
+    {
+     "command": "python3로 context/ACTIVE_TASKS.yaml의 decisions를 읽음",
+     "result": "D5_ca_key \"미정 (ADR-011)\", C3 \"… ADR-011에 기록 예정\", recorded 2026-12-19"
+    },
+    {
+     "command": "grep -n \"| D5\\|C-3\" docs/P1_PLAN.md",
+     "result": "73행 \"결정 (2026-12-19): Control Plane host의 0600 파일\", 76행 C-3 결정"
+    },
+    {
+     "command": "sed -n 3p docs/adr/ADR-011.md",
+     "result": "\"CA private key 위치는 host의 0600 파일 … 사용자가 2026-12-19에 골랐다\""
+    },
+    {
+     "command": "sed -n 505,520p internal/gateway/server.go",
+     "result": "resume이면 GatewayPins와 ControlUpdate를 보낸다: HANDOFF 310행의 \"Ack뿐\"은 낡았다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "결정 표만 읽는 다음 세션이 D5를 다시 묻는다.",
+   "target_phase": "P1",
+   "activation_condition": "상태 문서를 고치는 다음 문서 PR",
+   "acceptance": "decisions의 D5·C-3이 결정과 ADR을 가리키고 HANDOFF 310행이 지금의 gateway를 말한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-027"
+  },
+  {
+   "key": "p1-001ab-delivery-record",
+   "title": "P1-001A·B의 전달 기록(merged·main_verified)을 gate 전에 채운다 (ADR-029 결정 7)",
+   "description": "ADR-029는 그 결정 전에 DONE이 된 task에 delivery를 소급하지 않되, Phase gate의 필수 task이면 gate 전에 merged와 main_verified를 채운다고 정했다. P1-001A·B는 P1의 필수 task인데 delivery가 없다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     12,
+     13
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "docs/adr/ADR-029.md 55행(결정 5·7); context/ACTIVE_TASKS.yaml P1-001A·P1-001B"
+   },
+   "original_severity": "none",
+   "record_says": "\"그 task가 어느 Phase gate의 필수 task이면 gate 전에 merged와 main_verified 둘을 채운다(결정 7)\"",
+   "main_check": [
+    {
+     "command": "python3: ACTIVE_TASKS의 P1-001A·P1-001B에 delivery key가 있는가",
+     "result": "둘 다 없다(null). P1-001D에는 있다"
+    },
+    {
+     "command": "sed -n 55p docs/adr/ADR-029.md",
+     "result": "위 문장 그대로"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "gate 검증에서 필수 task의 main 반영 근거가 비어 gate 보고서가 막힌다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서를 쓰기 전. 같은 일이 ADR-029 전에 DONE이 된 다른 P1 task에도 있다(다른 reader의 영역과 겹칠 수 있다)",
+   "acceptance": "P1-001A·B의 delivery에 merged(443825d, 682f4b5, a9a578e)와 main_verified가 확인한 명령과 함께 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-037"
+  },
+  {
+   "key": "p1-001ab-no-independent-review",
+   "title": "P1-001A·B(내부 CA, 인증서, mTLS gateway, key 보관)는 독립 리뷰를 받은 적이 없다",
+   "description": "두 task는 ADR-018(독립 리뷰 둘) 전에 같은 세션의 reviewer agent만 읽고 사용자가 merge했다. ADR-011 한계 20과 ADR-013 한계 21이 그것을 적고, 뒤에 소급 리뷰를 약속한 기록은 없다. 인증·인증서 경계의 code이고 뒤 task(P1-001D, P1-001C)의 reviewer는 자기 diff만 보았다.",
+   "category": "process",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     11,
+     12,
+     13
+    ],
+    "adr": "ADR-011 한계 20, ADR-013 한계 21",
+    "review_finding": null,
+    "doc": "context/evidence/P1-001A/README.md \"검토\"; context/evidence/P1-001B/README.md \"검토\""
+   },
+   "original_severity": "none",
+   "record_says": "\"독립 검토가 없다. 같은 세션의 reviewer agent가 읽고 …\" (후속 약속 없음)",
+   "main_check": [
+    {
+     "command": "gh pr view 11/12/13 --json reviews,comments",
+     "result": "세 PR 모두 reviews 0, comments 0. 본문이 \"독립 검토 없음\"을 적는다"
+    },
+    {
+     "command": "grep -n \"소급\\|P1-003C까지\" docs/adr/ADR-018.md docs/adr/ADR-027.md docs/adr/ADR-035.md",
+     "result": "ADR-018 9행이 P1-003C까지의 방식을 말할 뿐, 앞 task의 소급 리뷰 규정은 없다"
+    },
+    {
+     "command": "git log --oneline -- internal/enrollment/ca.go internal/gateway/identity.go",
+     "result": "443825d(#11), 682f4b5(#12), 8c99c90(#38) 셋: 독립 리뷰를 받은 것은 #38의 diff뿐이다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "인증서 발급·검증·key 보관의 결함이 있어도 같은 문맥의 검토만 거친 채 P2 이후의 기반이 된다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 전 또는 P2 초(leftover P1 improvements). 기록은 약속하지 않았다: 이 항목은 감사자의 판단이다",
+   "acceptance": "Codex CLI와 새 문맥 reviewer가 main의 internal/enrollment, internal/gateway(identity·server), internal/worker(enroll·keystore·state), internal/keyfile, migration 00004·00005를 prompts/roles/review.md대로 읽고 판정을 기록한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-023"
+  },
+  {
+   "key": "adr011-accepted-limits",
+   "title": "ADR-011의 받아들인 한계 (묶음)",
+   "description": "ADR-011 \"승인받는 것\" 10번으로 사용자가 2026-12-19에 승인한 한계 가운데 후속 약속이 없는 것이다. 따로 뽑은 것: 2(TLS), 3·4(gateway), 6(구성원 제거), 8(요청 수 제한), 10(갱신), 14·15(청소·보관), 19(정상 기동 test), 20(독립 검토·Linux).",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11
+    ],
+    "adr": "ADR-011 한계 1·5·7·9·11·12·13·16·17·18",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-011.md \"한계\", \"승인받는 것\" 1·10"
+   },
+   "original_severity": "none",
+   "record_says": "\"위 한계 20개. 특히 2번(TLS)과 3번(gateway 없음)은 P1-001B·P1-006이 닫아야 한다.\"",
+   "main_check": [
+    {
+     "command": "sed -n 163,198p docs/adr/ADR-011.md",
+     "result": "한계 20개와 승인받는 것 10개. 상태 줄은 승인(2026-12-19, PR #11)"
+    },
+    {
+     "command": "grep -n \"ADR-011 한계\" docs/security/THREAT_MODEL.md",
+     "result": "열린 위험 14·17·18이 한계 1·5·6·8을 그대로 싣는다"
+    },
+    {
+     "command": "grep -n \"등록 응답을 잃었다\" docs/runbooks/RECOVERY.md",
+     "result": "17행에 한계 7의 복구 절차가 있다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "설계의 경계로 남는다. CA key 탈취는 알아챌 수단이 없다(한계 1).",
+   "target_phase": "none",
+   "activation_condition": "없음. 한계 1은 조직 설치(P7)에서 KMS·HSM을 다시 볼 수 있다",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "CA key는 암호화되지 않은 0600 파일, 소유자 확인·탈취 탐지 없음",
+     "check": "사용자 결정 D5, 승인받는 것 1"
+    },
+    {
+     "id": "5",
+     "gist": "DB(RLS)는 \"자기 Worker만\"을 지키지 않는다: Go 코드의 규칙",
+     "check": "ADR-006·012와 같은 종류"
+    },
+    {
+     "id": "7",
+     "gist": "응답을 잃은 등록은 code와 key를 쓰고 인증서 없는 active Worker가 남는다",
+     "check": "RECOVERY.md 17행에 절차. PC 쪽 실패의 runbook은 제안 task P1-004F"
+    },
+    {
+     "id": "9",
+     "gist": "device id binding은 key까지: hardware 증명 없음, key 복사는 폐기로 막는다",
+     "check": "후속 없음"
+    },
+    {
+     "id": "11",
+     "gist": "CA 교체는 재시작 필요, reload·10년 만료 알림 없음",
+     "check": "승인받는 것 1"
+    },
+    {
+     "id": "12",
+     "gist": "DB 시계와 서버 시계가 5분 넘게 어긋나면 새 인증서 거부",
+     "check": "후속 없음"
+    },
+    {
+     "id": "13",
+     "gist": "Worker 이름은 유일하지 않고 고치는 API가 없다",
+     "check": "후속 없음"
+    },
+    {
+     "id": "16",
+     "gist": "code 발급·등록은 Idempotency-Key를 무시한다",
+     "check": "승인받는 것 5"
+    },
+    {
+     "id": "17",
+     "gist": "응답 시간으로 code 존재를 구분할 수 있는지 재지 않았다",
+     "check": "미측정, 후속 없음"
+    },
+    {
+     "id": "18",
+     "gist": "Windows의 CA 파일 권한 미고려, hard link 없는 file system에서 ca init 실패",
+     "check": "Control Plane은 Linux·macOS만"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-038"
+  },
+  {
+   "key": "enroll-and-fingerprint-tls",
+   "title": "등록 code와 gateway fingerprint가 TLS 없이 가던 길 (ADR-011 한계 2, ADR-013 한계 4·9)",
+   "description": "ADR-011 한계 2는 등록이 TLS 위에서만 안전하다며 P1-001B·P1-006이 닫아야 한다고 했고, ADR-013 한계 4·9는 fingerprint와 등록 경로가 평문 브라우저 listener에 남는다고 했다. P1-001B가 gateway의 TLS 1.3과 \"보내기 전 서버 확인\"을, P1-006(ADR-025)이 브라우저 listener의 TLS를 놓았고 등록 경로를 그 listener에 남기기로 정했다. --tls-cert 없이 띄운 서버의 평문은 알려진 잔여다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     12,
+     34
+    ],
+    "adr": "ADR-011 한계 2, ADR-013 한계 4·9",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 7행; docs/security/THREAT_MODEL.md 열린 위험 15·19"
+   },
+   "original_severity": "none",
+   "record_says": "\"TLS 종단(P1-006)과 Worker가 서버를 확인하는 방법(P1-001B)이 정해져야 한다\", \"P1-006이 … 그 listener에서 빼는 것을 정한다\"",
+   "main_check": [
+    {
+     "command": "grep -n \"workers/enroll\" internal/controlplane/router.go internal/gateway/server.go",
+     "result": "router.go:143(브라우저 listener에 그대로), gateway/server.go:145 EnrollPath"
+    },
+    {
+     "command": "sed -n 7p docs/adr/ADR-025.md",
+     "result": "\"ADR-013의 기존 등록 경로는 호환성을 위해 유지하며 Compose는 두 listener 모두 TLS다\""
+    },
+    {
+     "command": "ls cmd/controlplane/browser_tls.go; grep -rn \"func TestEnrollChecksTheServerFirst\" internal/worker",
+     "result": "browser_tls.go가 있고 worker_test.go:194에 서버 확인 test가 있다"
+    },
+    {
+     "command": "grep -n \"^15\\.\\|^19\\.\" docs/security/THREAT_MODEL.md",
+     "result": "15번이 \"(좁힘) … --tls-cert 없이 띄운 서버에서는 여전히 평문\"으로 잔여를 적는다"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-001B(PR #12, 682f4b5: gateway TLS 1.3, TestEnrollChecksTheServerFirst)와 P1-006(PR #34, 5d13406, ADR-025 7행: 브라우저 TLS, 등록 경로 유지 결정). 잔여는 THREAT_MODEL 열린 위험 15.",
+   "priority": "Low",
+   "risk": "ADR-011·013의 한계 문장이 지금 상태보다 나쁘게 읽힌다(문서와 code의 차이).",
+   "target_phase": "none",
+   "activation_condition": "없음(잔여는 ADR-025가 받아들였다)",
+   "acceptance": "ADR-011 한계 2, ADR-013 한계 4·9 옆에 닫은 task와 ADR을 가리키는 주석이 있으면 충분하다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ADR-011 한계 2",
+     "gist": "등록은 TLS 위에서만 안전",
+     "check": "gateway TLS 1.3 + 서버 확인(P1-001B)"
+    },
+    {
+     "id": "ADR-013 한계 4",
+     "gist": "fingerprint가 TLS 없는 API 응답으로",
+     "check": "Compose의 브라우저 listener는 TLS(P1-006)"
+    },
+    {
+     "id": "ADR-013 한계 9",
+     "gist": "등록 경로가 브라우저 listener에도 남음",
+     "check": "ADR-025가 유지로 결정"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-041"
+  },
+  {
+   "key": "adr011-l3-l4-gateway-verifies",
+   "title": "ADR-011 한계 3·4: 접속 검사를 부르는 gateway가 없고 연결된 stream은 폐기해도 끊기지 않는다",
+   "description": "P1-001A는 VerifyPeer를 함수와 test까지만 두었다. P1-001B의 gateway가 stream을 열 때와 heartbeat마다 인증서를 다시 판단한다. 한계의 문장은 낡았다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     12
+    ],
+    "adr": "ADR-011 한계 3·4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-011.md 166–167행; ADR-013 결정 3"
+   },
+   "original_severity": "none",
+   "record_says": "\"P1-001B가 폐기 때 연결을 끊거나 주기적으로 다시 확인해야 한다\"",
+   "main_check": [
+    {
+     "command": "grep -n \"s.verify(ctx, cert)\" internal/gateway/server.go",
+     "result": "362행(stream을 열 때), 552행(heartbeat마다)"
+    },
+    {
+     "command": "grep -n \"func TestConnectRequiresAClientCertificate\\|func TestStreamEndsOnAProtocolViolationOrARefusal\" -r internal/gateway",
+     "result": "둘 다 internal/gateway/server_test.go에 있다"
+    },
+    {
+     "command": "context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md 6단계",
+     "result": "실제 두 Mac에서 폐기 뒤 약 14.7초에 거부·exit 1"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #12(682f4b5): internal/gateway/server.go:362·552, TestConnectRequiresAClientCertificate, TestStreamEndsOnAProtocolViolationOrARefusal, 통합 TestWorkerConnectsThroughTheGateway. 실제 두 Mac 실행(P1-001C 증거 6단계).",
+   "priority": "Low",
+   "risk": "없음(낡은 문장).",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3",
+     "gist": "VerifyPeer를 부르는 gateway가 없다",
+     "check": "gateway가 있다. NAT 부분은 nat-lan-direct-path-unverified"
+    },
+    {
+     "id": "4",
+     "gist": "연결된 stream은 폐기해도 끊기지 않는다",
+     "check": "heartbeat마다 재판단"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-042"
+  },
+  {
+   "key": "adr011-l6-member-removal-revoke",
+   "title": "구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할지 (ADR-011 한계 6, 다시 묻기로 한 결정)",
+   "description": "지금은 구성원이 빠지면 Worker 접속이 거부될 뿐 폐기되지 않고, 다시 구성원이 되면 같은 인증서가 통한다. 사용자는 이 동작을 승인했고 \"제거하면 폐기\"는 구성원을 빼는 REST API가 생기는 task에서 다시 묻기로 했다. 그 API는 아직 없다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11
+    ],
+    "adr": "ADR-011 한계 6, 승인받는 것 8",
+    "review_finding": "같은 세션 reviewer(독립 아님): \"구성원을 빼도 Worker는 폐기되지 않고, 다시 넣으면 살아난다\"",
+    "doc": "context/ACTIVE_TASKS.yaml P1-001A note; context/HANDOFF.md 100행; docs/P1_PLAN.md D6"
+   },
+   "original_severity": "low",
+   "record_says": "\"'제거하면 폐기'는 구성원을 빼는 REST API가 생기는 task에서 다시 묻는다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"RemoveMember\" internal --include=*.go",
+     "result": "internal/tenant/members.go:33 Go 함수뿐"
+    },
+    {
+     "command": "grep -n '\"/v1/' api/openapi/openapi.yaml",
+     "result": "구성원·초대 경로가 없다"
+    },
+    {
+     "command": "grep -n \"| D6\" docs/P1_PLAN.md",
+     "result": "\"구성원 관리는 DB 보호와 Go 함수까지 하고 REST endpoint는 초대와 함께 만든다\""
+    },
+    {
+     "command": "grep -n \"초대\\|invite\" docs/TASK_CATALOG.md docs/ROADMAP.md",
+     "result": "초대·구성원 API의 task가 카탈로그에 없다(P7-001 \"SSO/users/teams\"가 가장 가깝다)"
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "구성원 API가 이 결정 없이 생기면 떠난 사람의 Worker가 active로 남고 복귀 때 재등록·감사 없이 되살아난다.",
+   "target_phase": "P7",
+   "activation_condition": "구성원 초대·제거 REST API를 만드는 task가 열릴 때(그 task의 id는 아직 없다). 그때 그 사람의 설정 scope(ADR-014 한계 11)와 함께 묻는다",
+   "acceptance": "소유자가 \"제거하면 폐기\"를 정하고, 그 결정이 구성원 API task의 수용 기준과 test에 들어간다.",
+   "needs_approval": true,
+   "approval_reason": "인증·권한 모델의 결정(소유자가 다시 묻기로 한 것)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-043"
+  },
+  {
+   "key": "gateway-enroll-rate-limit",
+   "title": "등록 endpoint와 gateway에 연결 수·요청 수 제한이 없다 (ADR-011 한계 8, ADR-013 한계 10, ADR-033 한계 2)",
+   "description": "세션 없는 등록 요청(CSR 검증 + DB transaction)과 TLS handshake를 누구나 걸 수 있고, 인증서를 가진 쪽이 stream을 계속 다시 여는 것(열 때마다 transaction 둘)도 묶지 않았다. heartbeat 빈도만 5초로 묶여 있다. ADR-013은 Worker가 수백 대가 되면 다시 본다고 했고 ADR-033은 연결 수 상한을 범위 밖에 두었다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     11,
+     12,
+     42
+    ],
+    "adr": "ADR-011 한계 8, ADR-013 한계 10, ADR-033 한계 2",
+    "review_finding": "같은 세션 reviewer(독립 아님) medium: heartbeat 빈도 제한 없음 → 고침, \"stream을 계속 다시 여는 것은 남았다\"",
+    "doc": "docs/security/THREAT_MODEL.md 열린 위험 18·21"
+   },
+   "original_severity": "medium",
+   "record_says": "\"heartbeat마다 DB transaction이 둘이다. Worker가 수백 대가 되면 다시 본다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn 'LimitListener\\|netutil\\|rate\\.\\|MaxConcurrentStreams\\|maxConns' internal/gateway internal/controlplane cmd/controlplane --include='*.go'",
+     "result": "0건: 연결·요청 수 제한이 없다"
+    },
+    {
+     "command": "grep -n \"minBeat\" internal/gateway/server.go",
+     "result": "546행: heartbeat 최소 간격만 있다"
+    },
+    {
+     "command": "grep -n \"^18\\.\\|^21\\.\" docs/security/THREAT_MODEL.md",
+     "result": "열린 위험으로 남아 있다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "gateway를 LAN·공개 주소에 열면 인증 없는 쪽이 handshake와 등록 요청으로 DB와 CPU를 소모시킬 수 있다.",
+   "target_phase": "P3",
+   "activation_condition": "Worker 수가 늘거나(P3의 다중 Worker 운용) gateway를 loopback 밖에 여는 배포를 지원할 때. 조직 배포의 rate limit은 DEPLOY 명세가 Helm(P7)에 둔다",
+   "acceptance": "등록 요청과 handshake에 주소별·전체 상한이 있고, 같은 인증서의 stream 재개방 빈도가 묶이며, 넘는 요청이 registry에 닿지 않는 것을 test가 보인다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-030"
+  },
+  {
+   "key": "cert-renewal-absent",
+   "title": "인증서 갱신이 없어 7일마다 다시 등록한다 (ADR-011 한계 10, ADR-013 한계 1)",
+   "description": "두 ADR은 갱신을 뒤 task로 넘겼다. P1-001D(ADR-031)가 연결된 동안 새 key로 갱신한다. 한계의 문장은 낡았다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     11,
+     12,
+     38
+    ],
+    "adr": "ADR-011 한계 10, ADR-013 한계 1",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-031.md 배경"
+   },
+   "original_severity": "none",
+   "record_says": "\"인증서 갱신이 없다 (P1-001D).\"",
+   "main_check": [
+    {
+     "command": "grep -n \"func TestWorkerRenewsAndFollowsTheGateway\" internal/controlplane/renewal_integration_test.go",
+     "result": "275행에 있다(두 전송으로 돈다)"
+    },
+    {
+     "command": "ls internal/enrollment/update.go; grep -n \"certificate renewed\" internal/gateway/server.go",
+     "result": "갱신 code가 main에 있다(server.go:493)"
+    },
+    {
+     "command": "python3: ACTIVE_TASKS P1-001D",
+     "result": "status DONE, PR #38, main 8c99c90"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-001D(PR #38, main 8c99c90, ADR-031): internal/enrollment/update.go, internal/gateway/server.go:484–508·569–575, TestWorkerRenewsAndFollowsTheGateway. 7일을 실제 시계로 기다린 검증은 없다(P1-001D reader의 영역).",
+   "priority": "Low",
+   "risk": "없음(낡은 문장).",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-041"
+  },
+  {
+   "key": "enrollment-code-cleanup-retention",
+   "title": "쓴·만료된 enrollment code의 주기 청소와 폐기된 Worker·인증서 기록의 보관 기간 (ADR-011 한계 14·15)",
+   "description": "code 행은 그 구성원이 다음 code를 발급할 때만 지워져, 다시 오지 않는 구성원의 hash 행이 남는다. 폐기된 Worker와 인증서 기록에는 보관 기간이 없다. ADR-011은 주기 청소를 P1-006에서 정한다고 했고, ADR-025는 일괄 삭제 주기·보존 정책과 권한을 별도 승인 전까지 보류했다.",
+   "category": "ops",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     34
+    ],
+    "adr": "ADR-011 한계 14·15",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 8행"
+   },
+   "original_severity": "none",
+   "record_says": "\"일괄 삭제 주기·보존 정책과 권한은 별도 승인 전까지 보류한다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"worker_enrollment_codes\" internal --include=*.go",
+     "result": "enrollment.go:213의 DELETE는 발급자 자신의 다음 발급 때뿐이다"
+    },
+    {
+     "command": "sed -n 8p docs/adr/ADR-025.md",
+     "result": "\"만료 code 및 idempotency 행은 기존 actor별 다음 쓰기에서 회수한다. 전체 tenant를 가로지르는 삭제 권한을 추가하지 않는다 … 보류한다\""
+    },
+    {
+     "command": "grep -n \"DELETE\" db/migrations/00004_worker_enrollment.sql",
+     "result": "118·134행: DELETE 정책과 권한은 worker_enrollment_codes에만 있다. workers·worker_certificates에는 없다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "행이 한없이 쌓인다(hash뿐이라 비밀 노출은 아니다). 보관 기간이 없어 삭제 요구에 답할 근거가 없다.",
+   "target_phase": "P7",
+   "activation_condition": "소유자가 보존 정책을 정할 때. 조직 운영(P7) 전에는 필요하다",
+   "acceptance": "보존 기간과 삭제 주체가 정해지고, 그 권한(RLS·role)과 주기 작업이 ADR·migration·test로 들어간다.",
+   "needs_approval": true,
+   "approval_reason": "보존 정책(새 제품 요구)과 tenant를 가로지르는 삭제 권한(권한 모델·DB migration)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-032"
+  },
+  {
+   "key": "adr011-l19-serve-ca-normal-start",
+   "title": "ADR-011 한계 19: serve --ca-dir의 정상 기동은 손으로 한 binary smoke로만 확인했다",
+   "description": "Go test는 \"CA를 읽지 못하면 시작하지 않는다\"까지만 보았다. 지금은 통합 test(gatesmoke)가 CI에서 실제 binary로 ca init → gateway init → serve --ca-dir → Worker 등록·접속을 돈다.",
+   "category": "test",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001A",
+    "pr": [
+     11,
+     39
+    ],
+    "adr": "ADR-011 한계 19",
+    "review_finding": "같은 세션 reviewer(독립 아님): test 공백 9건 중 1건 \"일부만\"",
+    "doc": "context/evidence/P1-001A/README.md 66행"
+   },
+   "original_severity": "low",
+   "record_says": "\"정상 기동은 binary smoke로만 확인했다.\"",
+   "main_check": [
+    {
+     "command": "grep -n '\"ca\", \"init\"\\|\"serve\"\\|ca-dir' internal/gatesmoke/harness_integration_test.go",
+     "result": "226–239행: go build한 controlplane으로 ca init, gateway init, serve --ca-dir --gateway-addr"
+    },
+    {
+     "command": "grep -n \"make test-integration\" .github/workflows/ci.yml",
+     "result": "138행: linux amd64 (integration) job이 돈다"
+    },
+    {
+     "command": "sed -n 664,694p cmd/controlplane/main_test.go",
+     "result": "TestServeGatewayPins는 gatewayIdentity만 본다: serve 전체의 Go 단위 test는 여전히 없다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-GATE 준비(PR #39, main 6da7b0a): internal/gatesmoke/harness_integration_test.go:226–239, CI의 integration job. 단위 test가 아니라 binary를 띄우는 통합 test다.",
+   "priority": "Low",
+   "risk": "없음.",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-196"
+  },
+  {
+   "key": "adr013-accepted-limits",
+   "title": "ADR-013의 받아들인 한계 (묶음)",
+   "description": "ADR-013 \"승인받는 것\" 11번으로 사용자가 2026-12-20에 승인한 한계 가운데 후속 약속이 없거나 뒤 ADR이 그대로 두기로 한 것이다. 따로 뽑은 것: 1·2·12·23(P1-001D가 닫음), 3의 P3 부분, 4·9(TLS), 10(요청 수 제한), 15·16·17·18·20·21·25.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 한계 3·5·6·7·8·11·13·14·19·22·24",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-013.md \"한계\", \"승인받는 것\" 2·4·6·11"
+   },
+   "original_severity": "none",
+   "record_says": "\"위 한계 25개.\"",
+   "main_check": [
+    {
+     "command": "sed -n 166,207p docs/adr/ADR-013.md",
+     "result": "한계 25개와 승인받는 것 11개. 상태 줄은 승인(2026-12-20, PR #12)"
+    },
+    {
+     "command": "grep -n \"^4\\. \\*\\*접속 기록\" docs/adr/ADR-024.md",
+     "result": "25행 \"접속 기록은 이번에도 감사 기록이 아니다(ADR-013 한계 6의 답)\""
+    },
+    {
+     "command": "grep -n \"loadState\" internal/worker/client.go",
+     "result": "421·446행: stream의 쓰기와 확인 때 worker.json을 다시 읽는다(P1-001D). 한계 19의 \"다시 확인하지 않는다\"는 일부 달라졌다"
+    },
+    {
+     "command": "grep -n \"ADR-013 한계 6\" docs/adr/ADR-031.md",
+     "result": "163행: \"제안(승인 전): 인증서 거절(revoked)을 감사 기록으로 남긴다\" — P1-001D reader의 후보"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "설계의 경계로 남는다. 폐기는 최대 15초(변조된 Worker는 60초, write에 묶이면 120초) 뒤에 끊긴다.",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3",
+     "gist": "폐기는 다음 heartbeat(≤15초), heartbeat 없는 Worker는 lease(60초)까지",
+     "check": "승인받는 것 4. P3의 재확인은 p3-reverify-cert-before-dispatch"
+    },
+    {
+     "id": "5",
+     "gist": "gateway.pem은 암호화 없는 0600 파일, 탈취 탐지 없음",
+     "check": "승인받는 것 2"
+    },
+    {
+     "id": "6",
+     "gist": "접속·끊김·거절은 log에만, 감사 기록 아님",
+     "check": "ADR-024가 다시 보고 그대로 둠. ADR-031의 제안(승인 전)이 일부를 다시 연다"
+    },
+    {
+     "id": "7",
+     "gist": "DB는 접속 기록 읽기를 소유자로 좁히지 않는다",
+     "check": "ADR-011 한계 5와 같다"
+    },
+    {
+     "id": "8",
+     "gist": "Hello의 내용과 key 보호 수준은 확인되지 않은 주장",
+     "check": "결정 6"
+    },
+    {
+     "id": "11",
+     "gist": "같은 key의 두 process는 서로 밀어내며 다시 붙는다",
+     "check": "log 경고뿐"
+    },
+    {
+     "id": "13",
+     "gist": "connected의 60초는 DB 시계, DB 장애 중에는 재접속을 되풀이",
+     "check": "후속 없음"
+    },
+    {
+     "id": "14",
+     "gist": "종료 때 10초 안에 안 끝난 stream은 60초 동안 연결로 남고 진행 중 등록은 응답을 잃을 수 있다",
+     "check": "후속 없음"
+    },
+    {
+     "id": "19",
+     "gist": "실행 중 state directory의 권한 변화를 다시 보지 않는다",
+     "check": "worker.json은 stream마다 다시 읽는다(P1-001D): 문장이 일부 낡았다"
+    },
+    {
+     "id": "22",
+     "gist": "권한 검사는 마지막 경로 요소만, hard link 없는 file system에서 실패",
+     "check": "ssh와 같은 기준"
+    },
+    {
+     "id": "24",
+     "gist": "돌고 있는 서버는 gateway 인증서 만료를 다시 보지 않고 10년 만료 알림도 없다",
+     "check": "한계 2의 남은 부분 포함"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-039"
+  },
+  {
+   "key": "adr013-l2-gateway-rotate-manual",
+   "title": "ADR-013 한계 2: gateway 인증서 교체에 겹치는 기간이 없어 PC마다 trust-server를 실행한다",
+   "description": "P1-001D(ADR-031)가 gateway prepare와 현재·다음 pin 전달을 넣어 돌고 있는 Worker가 다음 인증서를 스스로 채택한다. \"돌고 있는 Worker는 worker.json을 다시 읽지 않는다\"도 달라졌다. 10년 만료를 미리 알리는 것이 없다는 부분만 남는다(받아들인 묶음에 둠).",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     38
+    ],
+    "adr": "ADR-013 한계 2",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-031.md 10행"
+   },
+   "original_severity": "none",
+   "record_says": "\"바뀐 gateway fingerprint를 Worker에 자동으로 전하는 것 (P1-001D)\"",
+   "main_check": [
+    {
+     "command": "grep -n 'Use: *\"prepare\"' cmd/controlplane/main.go",
+     "result": "199행: gateway prepare 명령"
+    },
+    {
+     "command": "grep -n \"GatewayPins\" internal/gateway/server.go",
+     "result": "513–514행: resume하는 Worker에 Current·Next pin을 보낸다"
+    },
+    {
+     "command": "sed -n 664,694p cmd/controlplane/main_test.go",
+     "result": "TestServeGatewayPins가 prepare된 다음 pin을 확인한다"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-001D(PR #38, main 8c99c90, ADR-031 결정 5): cmd/controlplane/main.go:199, internal/gateway/server.go:509–517, TestServeGatewayPins, TestWorkerRenewsAndFollowsTheGateway.",
+   "priority": "Low",
+   "risk": "없음(낡은 문장).",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-041"
+  },
+  {
+   "key": "p3-reverify-cert-before-dispatch",
+   "title": "P3가 일을 내려보내기 직전에 인증서를 다시 확인한다 (ADR-013 한계 3)",
+   "description": "폐기된 Worker의 stream은 다음 heartbeat까지 열려 있다. 지금 내려가는 것은 pin과 갱신 인증서뿐이지만, Assignment를 보내는 P3는 보내기 직전에 VerifyPeer를 다시 불러야 폐기된 Worker에 일이 가지 않는다.",
+   "category": "security",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 한계 3",
+    "review_finding": null,
+    "doc": "context/HANDOFF.md 310행; docs/security/THREAT_MODEL.md 열린 위험 20"
+   },
+   "original_severity": "none",
+   "record_says": "\"일을 내려보내는 P3는 보내기 직전에 인증서를 다시 확인해야 한다.\"",
+   "main_check": [
+    {
+     "command": "sed -n 459,463p internal/gateway/server.go",
+     "result": "send()는 인증서를 다시 보지 않는다. 호출 자리는 stream을 연 직후와 heartbeat 처리 안(552행의 verify 뒤), 그리고 Ack 처리(593행)다"
+    },
+    {
+     "command": "grep -n \"Assignment\\|WorkerEnvelope_Result\" internal/gateway/server.go",
+     "result": "Result는 거절(599행), Assignment를 보내는 code는 없다: P3의 일"
+    },
+    {
+     "command": "grep -n \"^20\\.\" docs/security/THREAT_MODEL.md",
+     "result": "같은 요구가 열린 위험 20에 있다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P3가 이 확인 없이 Assignment를 보내면 폐기 뒤 최대 15–120초 동안 폐기된 Worker가 일을 받는다.",
+   "target_phase": "P3",
+   "activation_condition": "gateway가 Assignment·Cancel을 보내는 길을 만드는 P3 task(P3-003 leases 근처)",
+   "acceptance": "Assignment를 보내는 길이 보내기 직전에 인증서를 재판단하고, 폐기 직후의 Assignment가 나가지 않는 것을 test가 보인다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-044"
+  },
+  {
+   "key": "adr013-l12-sequence-replay",
+   "title": "ADR-013 한계 12: 재접속 사이에 sequence가 이어지지 않고 gateway가 Worker의 Ack를 무시한다",
+   "description": "P1-001D가 durable update, last_control_seq, Ack 기준 replay를 넣었다. Assignment·Cancel·Result는 여전히 계약에만 있고 gateway는 Result를 거절한다: 그것은 P3의 로드맵이다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     38
+    ],
+    "adr": "ADR-013 한계 12",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-031.md 배경"
+   },
+   "original_severity": "none",
+   "record_says": "\"재접속 사이에 sequence가 이어지지 않는다(P1-001D).\"",
+   "main_check": [
+    {
+     "command": "sed -n 475,508p internal/gateway/server.go",
+     "result": "resume, acked, outstanding으로 놓친 update를 다시 보낸다"
+    },
+    {
+     "command": "grep -n \"func TestUpdatesReplayOverTheStream\\|func TestCrossTransportReplayAndFencing\" -r internal",
+     "result": "renewal_integration_test.go:642, gateway/wss_test.go:52"
+    },
+    {
+     "command": "sed -n 596,600p internal/gateway/server.go",
+     "result": "Result는 InvalidArgument로 거절: P3 전까지 그대로"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-001D(PR #38, main 8c99c90): internal/gateway/server.go:475–508·579–595, TestUpdatesReplayOverTheStream. Assignment·Result는 P3(P3-001–003)의 범위다.",
+   "priority": "Low",
+   "risk": "없음(낡은 문장).",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-041"
+  },
+  {
+   "key": "real-os-keychain-unverified",
+   "title": "실제 macOS Keychain과 Linux Secret Service에서 Worker key 보관을 돌려 본 적이 없다 (ADR-013 한계 15)",
+   "description": "기본값 --key-storage auto는 OS keychain을 먼저 쓰는데, test는 go-keyring의 mock을, 모든 smoke와 실제 두 Mac 실행은 --key-storage file을 썼다. 다른 binary가 항목을 읽을 때의 동의 창, 다시 build한 binary의 접근, 갱신의 pending key 보관도 실제 keychain에서는 확인되지 않았다. 사용자의 login keychain을 건드리는 일이라 묻지 않고 하지 않았다고 기록되어 있다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     38,
+     41,
+     42
+    ],
+    "adr": "ADR-013 한계 15 (ADR-031 한계 9가 같은 것을 다시 적음)",
+    "review_finding": null,
+    "doc": "context/evidence/P1-001B/README.md \"증명하지 않은 것\"; docs/runbooks/P1_GATE_SMOKE.md 261행; docs/security/THREAT_MODEL.md 열린 위험 23"
+   },
+   "original_severity": "none",
+   "record_says": "\"실제 Keychain에 항목을 만드는 것은 사용자 PC의 login keychain을 건드리는 일이라 묻지 않고 하지 않았다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"key-storage\" context/evidence/P1-GATE/*/*.md context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md docs/runbooks/P1_GATE_SMOKE.md internal/gatesmoke/*.go",
+     "result": "모든 실행이 --key-storage file이다(gatesmoke 302행, P1_GATE_SMOKE 140행, 두 Mac 실행 1·2, WSS 실행)"
+    },
+    {
+     "command": "grep -n \"keyring\\.\" internal/worker/keystore.go",
+     "result": "104·115·130행: 제품은 go-keyring을 바로 부른다. 실제 backend를 치는 test는 없다"
+    },
+    {
+     "command": "sed -n 261p docs/runbooks/P1_GATE_SMOKE.md",
+     "result": "\"실제 절차도 … OS keychain을 다루지 않는다\""
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "기본 경로(auto → keychain)가 실제 기기에서 실패하거나 동의 창에 막혀도 모른 채 배포된다. 실패하면 조용히 파일 보관(\"약함\")으로 물러난다.",
+   "target_phase": "P2",
+   "activation_condition": "소유자가 login keychain에 시험 항목을 만들고 지우는 것에 동의한 뒤(P2의 \"existing Worker stability\")",
+   "acceptance": "실제 Mac에서 --key-storage os와 auto로 등록·실행·갱신·--replace·폐기를 돌리고, 항목이 만들어지고 지워지는 것과 다시 build한 binary의 접근을 기록한다. Linux desktop(Secret Service)은 linux-real-device-smoke와 함께 한다.",
+   "needs_approval": true,
+   "approval_reason": "비밀 접근(소유자 PC의 login keychain). AGENTS.md는 비밀 접근을 승인 없이 금지한다",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-045"
+  },
+  {
+   "key": "windows-worker",
+   "title": "Windows Worker는 고려하지 않았다 (ADR-013 한계 16)",
+   "description": "파일 권한 검사가 POSIX 권한 bit 기준이고, Windows는 build와 vet만 통과한다(실행한 적 없다). directory lock은 Windows에서 빈 파일로 대신한다. DEPLOY 명세는 Windows service·WSL2를 \"later conformance\"로, Windows smoke를 지원을 내세우기 전의 조건으로 둔다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     38,
+     42
+    ],
+    "adr": "ADR-013 한계 16",
+    "review_finding": null,
+    "doc": "docs/specifications/DEPLOY.md 3행; context/evidence/P1-001C/README.md \"검증하지 않은 것\"; context/evidence/P1-001C/windows-build.txt"
+   },
+   "original_severity": "none",
+   "record_says": "\"Windows Worker는 고려하지 않았다. 파일 권한 검사가 POSIX 권한 bit 기준이다.\"",
+   "main_check": [
+    {
+     "command": "sed -n 3p docs/specifications/DEPLOY.md",
+     "result": "\"Windows service/WSL2 as later conformance. macOS ARM64/LINUX amd64 first, Intel/ARM64/Windows smoke before advertised support\""
+    },
+    {
+     "command": "ls internal/dirlock/",
+     "result": "dirlock_windows.go가 있다(LockFileEx, 빈 파일을 잠근다)"
+    },
+    {
+     "command": "grep -n \"windows\" .github/workflows/ci.yml Makefile",
+     "result": "0건: CI는 Windows를 build도 실행도 하지 않는다. build·vet은 P1-001C 증거의 한 번뿐이다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "Windows에서 key 파일과 state directory의 권한 보호가 뜻하는 대로 동작하는지 모른다.",
+   "target_phase": "none",
+   "activation_condition": "소유자가 Windows Worker 지원을 정할 때(명세는 Phase를 정하지 않았다)",
+   "acceptance": "Windows의 key·state 보호 방식(ACL)이 ADR로 정해지고, Windows에서의 등록·실행 smoke와 CI build가 있다.",
+   "needs_approval": true,
+   "approval_reason": "새 지원 플랫폼(새 제품 요구, 파일 권한 보안 모델)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-035"
+  },
+  {
+   "key": "system-roots-public-cert-unverified",
+   "title": "운영자 인증서 방식(시스템 root)은 실제 공인 인증서로 확인한 적이 없다 (ADR-013 한계 17)",
+   "description": "시스템 root 방식의 test는 test용 CA를 package 변수(systemRoots)에 넣어서 한다. 제품에서 그 변수를 쓰는 곳은 없지만, 실제 공인 인증서와 DNS 이름, certbot의 symlink 구조에서의 동작은 본 적이 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 한계 17",
+    "review_finding": null,
+    "doc": "context/evidence/P1-001B/README.md 89행"
+   },
+   "original_severity": "none",
+   "record_says": "\"실제 공인 인증서로는 확인하지 않았다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"systemRoots\" internal --include=*.go",
+     "result": "state.go:343 변수, 354행에서 RootCAs로. 값을 넣는 곳은 worker_test.go:334뿐"
+    },
+    {
+     "command": "grep -rln \"gateway-tls-cert\" context/evidence",
+     "result": "context/evidence/P1-001D/README.md 하나(runbook의 flag 이름을 고친 줄)뿐: 운영자 인증서 방식으로 돌린 실행 증거가 없다"
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "조직·공개 주소 설치의 권장 경로가 실제 인증서에서 처음 돌 때 문제가 드러난다.",
+   "target_phase": "P7",
+   "activation_condition": "공인(또는 조직) CA의 인증서와 DNS 이름이 있는 host가 생길 때. 조직 설치(P7) 전에는 필요하다",
+   "acceptance": "실제 CA가 발급한 인증서로 serve --gateway-tls-cert를 띄우고 pin 없는 Worker가 등록·접속·갱신하는 것을 기록한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-046"
+  },
+  {
+   "key": "linux-binary-never-run",
+   "title": "ADR-013 한계 18·ADR-011 한계 20: Linux에서 binary를 실행하지 않았다, 두 PC smoke를 하지 않았다",
+   "description": "두 한계는 실제 binary smoke가 macOS뿐이고 두 PC smoke가 없다고 적는다. 지금은 CI의 Linux integration job이 controlplane과 worker binary를 build해 실행하고(gatesmoke), Compose job이 Linux container의 Control Plane을 띄우며, 실제 Mac 두 대 실행이 세 번 있다. 남은 것(NAT·LAN, Linux 실기기)은 따로 적었다.",
+   "category": "verification",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     39,
+     41,
+     44,
+     42
+    ],
+    "adr": "ADR-013 한계 18, ADR-011 한계 20",
+    "review_finding": null,
+    "doc": "evals/CASES.json AT-004·AT-028 remaining"
+   },
+   "original_severity": "none",
+   "record_says": "\"실제 binary smoke는 macOS arm64에서만 했다. NAT 뒤의 Worker와 두 PC smoke도 하지 않았다(P1 gate).\"",
+   "main_check": [
+    {
+     "command": "grep -n \"buildBinary\\|exec.CommandContext\" internal/gatesmoke/harness_integration_test.go",
+     "result": "151·174·181·183행: go build한 controlplane·worker를 실행한다"
+    },
+    {
+     "command": "grep -n \"runs-on\\|make test-integration\\|make test-compose\" .github/workflows/ci.yml",
+     "result": "ubuntu-24.04의 integration job(138행)과 compose job(236행)"
+    },
+    {
+     "command": "ls context/evidence/P1-GATE/two_mac_run_1 context/evidence/P1-GATE/two_mac_run_2 context/evidence/P1-001C/two_mac_wss",
+     "result": "실제 Mac 두 대 실행 셋의 증거가 main에 있다"
+    },
+    {
+     "command": "python3: evals/CASES.json AT-004",
+     "result": "remaining이 여전히 \"Linux에서의 Worker binary 실행(P1-006)\"을 남은 것으로 적는다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #39(6da7b0a: internal/gatesmoke, CI integration job), PR #34(5d13406: Compose job), PR #41·#44(실제 두 Mac 실행 1·2), PR #42(WSS 실행). CI VM과 container에서의 실행이다: 실기기는 linux-real-device-smoke.",
+   "priority": "Low",
+   "risk": "CASES의 remaining과 ADR의 문장이 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-042"
+  },
+  {
+   "key": "linux-real-device-smoke",
+   "title": "Linux 실제 기기에서의 Worker smoke가 없다 (desktop의 Secret Service, 세션 없는 Linux의 0600 \"약함\" 보관)",
+   "description": "P1 계획 D2는 두 번째 PC가 macOS라 Linux Worker의 실제 기기 smoke가 없다고 적는다. ADR-009 C-3의 결정(세션 없는 Linux는 0600 파일 + \"약함\" 보고)과 desktop Linux의 Secret Service 경로는 CI VM의 --key-storage file 실행 말고는 실제 기기에서 본 적이 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 한계 15·18, ADR-011 \"Linux Worker의 key 보관\"",
+    "review_finding": null,
+    "doc": "docs/P1_PLAN.md D2(70행); context/evidence/P1-001B/README.md 87–88행"
+   },
+   "original_severity": "none",
+   "record_says": "\"real worker smoke는 Mac 두 대로 한다. Linux Worker의 실제 기기 smoke는 없다\"",
+   "main_check": [
+    {
+     "command": "grep -n \"| D2\" docs/P1_PLAN.md",
+     "result": "70행 그대로"
+    },
+    {
+     "command": "grep -n \"key-storage\" internal/gatesmoke/harness_integration_test.go",
+     "result": "302행: CI의 Linux 실행도 file 보관이다. Secret Service와 auto의 물러남은 Linux에서 돈 적이 없다"
+    },
+    {
+     "command": "grep -n \"Linux host\" docs/runbooks/COMPOSE.md",
+     "result": "3행: Compose도 Linux host에서 돌려 본 적이 없다(제안 task P1-006E가 CI에서의 실행을 다룬다)"
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "DEPLOY 명세가 먼저 지원한다고 한 Linux amd64에서 기본 key 보관 경로가 검증 없이 남는다.",
+   "target_phase": "P2",
+   "activation_condition": "쓸 수 있는 Linux 기기(desktop 세션이 있는 것과 없는 것)가 생길 때. 지금 장비는 Mac 두 대다",
+   "acceptance": "Linux 기기에서 --key-storage auto가 Secret Service를 쓰고, 세션 없는 Linux에서 파일로 물러나 key_protection.weak를 보고하는 것을 등록·실행·폐기까지 기록한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-047"
+  },
+  {
+   "key": "nat-lan-direct-path-unverified",
+   "title": "NAT·LAN의 실제 경로로 Worker가 붙은 적이 없다: AT-004는 PARTIAL이다",
+   "description": "POL-004의 수용 기준은 \"NAT 뒤 연결 및 재연결\"이다. 실제 Mac 두 대 실행 셋은 모두 SSH reverse tunnel로 두 번째 Mac의 loopback에 gateway를 옮겨 놓고 했고 gateway를 LAN에 연 적이 없다. Compose 배포는 gateway를 127.0.0.1에만 publish한다. NAT의 조용한 연결 폐기, 주소 변환 뒤의 재접속, LAN의 직접 TLS는 실제로 본 적이 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     11,
+     12,
+     41,
+     44,
+     42
+    ],
+    "adr": "ADR-011 한계 3, ADR-013 한계 18, ADR-033 수용 시험 AT-004(PARTIAL)",
+    "review_finding": null,
+    "doc": "evals/CASES.json AT-004; docs/runbooks/P1_GATE_SMOKE.md 96·261행; context/evidence/P1-001C/README.md \"여전히 미검증\""
+   },
+   "original_severity": "none",
+   "record_says": "\"실제 절차도 SSH 터널을 쓰므로 직접 NAT 통과, WSS, 회선 장애와 장기 단절, OS keychain을 다루지 않는다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"ssh -N\" context/evidence/P1-GATE/two_mac_run_1/two_mac_run_1.md context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md",
+     "result": "세 실행 모두 -R 127.0.0.1:18443 reverse tunnel. 실행 1의 기록: \"gateway는 LAN에 열지 않았다\""
+    },
+    {
+     "command": "grep -n \"DEV_GATEWAY_PORT\" deploy/compose/compose.yaml",
+     "result": "76행: \"127.0.0.1:${DEV_GATEWAY_PORT:?}:8443\" — loopback에만 publish"
+    },
+    {
+     "command": "python3: evals/CASES.json AT-004",
+     "result": "status PARTIAL, remaining의 첫 항목이 \"NAT 뒤의 Worker와 두 PC 사이의 연결(P1 gate)\""
+    },
+    {
+     "command": "sed -n 261p docs/runbooks/P1_GATE_SMOKE.md",
+     "result": "위 인용 그대로"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P1 gate가 POL-004의 수용 기준을 실제 경로 없이 판정하게 되고, NAT timeout·주소 변화에서의 재접속 결함이 P2 이후에 드러난다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고 전. LAN 직접 연결은 지금의 Mac 두 대로 할 수 있다(Control Plane binary를 LAN 주소에 여는 것은 소유자 PC의 listener를 여는 일이라 알리고 한다). 진짜 NAT 뒤는 다른 망의 기기가 있어야 한다",
+   "acceptance": "터널 없이 두 번째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고, 회선을 끊었다 이은 뒤 다시 붙는 것을 기록한다. NAT 뒤의 기기에서 같은 것을 하거나, 못 하면 AT-004의 PARTIAL 사유로 gate 보고서에 적어 소유자가 판정한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "worker-os-service",
+   "title": "aeos-worker를 OS service(launchd, systemd user)로 등록하는 것이 없다 (ADR-013 한계 20)",
+   "description": "Worker는 사람이 terminal에서 띄운다. 재부팅이나 logout 뒤에는 다시 띄워야 하고 7일 안에 다시 붙지 않으면 재등록이다. DEPLOY 명세는 Worker를 native launchd(user service)·systemd user로 둔다고 적지만 그 일을 맡은 task가 없다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 한계 20",
+    "review_finding": null,
+    "doc": "docs/specifications/DEPLOY.md 3행"
+   },
+   "original_severity": "none",
+   "record_says": "\"aeos-worker를 OS service로 등록하는 것(launchd, systemd)은 없다. 사람이 띄운다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"launchd\\|systemd\\|plist\" cmd/worker internal/worker docs/runbooks/WORKER_RENEWAL.md docs/runbooks/RECOVERY.md",
+     "result": "0건: service 정의도 설치 명령도 runbook도 없다(저장소의 다른 hit는 CI runner의 runbook과 ADR-022뿐)"
+    },
+    {
+     "command": "sed -n 3p docs/specifications/DEPLOY.md",
+     "result": "\"Worker native launchd (user service), systemd user, Windows service/WSL2 as later conformance\""
+    },
+    {
+     "command": "grep -n \"P2-\\|P1-\" docs/TASK_CATALOG.md",
+     "result": "이 일을 가리키는 task가 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Worker PC가 재부팅되면 사람이 다시 띄울 때까지 설정 동기화와 (P3의) 작업 수신이 멈춘다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 \"existing Worker stability\". 무인 실행(P3) 전에는 필요하다",
+   "acceptance": "macOS의 launchd user agent와 Linux의 systemd user unit을 설치·제거하는 절차(명령 또는 runbook)가 있고, 재부팅 뒤 Worker가 다시 붙는 것을 실제 Mac에서 확인한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-049"
+  },
+  {
+   "key": "adr013-l23-concurrent-enroll",
+   "title": "ADR-013 한계 23: 한 state directory에서 enroll을 동시에 둘 실행하는 것을 막지 않는다",
+   "description": "P1-001D가 state directory의 lock(internal/dirlock, internal/worker/lock.go)을 넣어 worker.json을 쓰는 명령이 차례를 지킨다. 제안 task P1-004F의 \"enroll·trust-server가 동시에 돌 때의 lock\"과 겹친다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     38
+    ],
+    "adr": "ADR-013 한계 23",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-031.md 131·259행; docs/adr/ADR-024.md 53행"
+   },
+   "original_severity": "none",
+   "record_says": "\"둘 다 등록되고 나중에 worker.json을 쓴 쪽이 남으며 …\"",
+   "main_check": [
+    {
+     "command": "ls internal/dirlock internal/worker/lock.go",
+     "result": "dirlock_unix.go(flock), dirlock_windows.go, lock.go가 main에 있다"
+    },
+    {
+     "command": "grep -n \"func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace\\|func TestWaitingForTheLockEnds\" -r internal/worker",
+     "result": "worker_test.go:638, review3_test.go:77"
+    },
+    {
+     "command": "python3: ACTIVE_TASKS P1-004F acceptance",
+     "result": "\"한 state directory에서 enroll·trust-server가 동시에 돌 때의 lock …\" — 이 부분은 main에 이미 있다(P1-004F reader가 조항별로 볼 일)"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-001D(PR #38, main 8c99c90, ADR-031): internal/dirlock, internal/worker/lock.go, TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace, TestWaitingForTheLockEnds.",
+   "priority": "Low",
+   "risk": "없음(낡은 문장). P1-004F의 수용 기준 일부가 이미 채워져 있다.",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-041"
+  },
+  {
+   "key": "timing-dependent-tests",
+   "title": "시간에 기대는 gateway·Worker test가 남아 있다 (ADR-013 한계 25와 그 뒤의 flake들)",
+   "description": "ADR-013은 느린 CI 기계에서 우연히 실패할 여지를 한계로 적었고, 실제로 네 번 CI나 전체 실행을 실패시켰다(#13, #16, #42 3차, #47). 그때마다 그 test만 고쳤다. 부하에서 한 번 실패한 TestRunBacksOff와 상한이 느슨한 lease test, 확률에 기대는 경합 test는 그대로다.",
+   "category": "test",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     13,
+     16,
+     42,
+     47
+    ],
+    "adr": "ADR-013 한계 25",
+    "review_finding": "같은 세션 reviewer(독립 아님): 흔들릴 수 있는 test 5건. P1-001C 증거 \"그 밖의 관찰\"",
+    "doc": "context/evidence/P1-001B/README.md 81행; context/evidence/P1-001C/README.md 53·327행; context/evidence/P1-001A/README.md 48행"
+   },
+   "original_severity": "low",
+   "record_says": "\"시간에 민감한 시험의 부하 flake로 보고 고치지 않았다.\"",
+   "main_check": [
+    {
+     "command": "git log --oneline -S\"the ceiling is\" -- internal/worker/worker_test.go",
+     "result": "682f4b5(#12) 하나: TestRunBacksOff의 시간 상한 단언은 처음 그대로다"
+    },
+    {
+     "command": "sed -n 1119,1136p internal/worker/worker_test.go",
+     "result": "min 20ms·max 80ms, 간격이 상한의 배수를 넘으면 실패"
+    },
+    {
+     "command": "grep -n \"MinHeartbeatInterval: time.Nanosecond\" internal/controlplane/renewal_integration_test.go",
+     "result": "126행: #47의 수정이 main에 있다"
+    },
+    {
+     "command": "grep -rn \"func Benchmark\" internal --include=*.go",
+     "result": "0건(부하·반복을 CI에서 돌리는 장치는 없다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "CI가 무관한 PR에서 우연히 실패해 재실행과 원인 조사가 되풀이된다(문서 PR #46이 그렇게 실패했다).",
+   "target_phase": "P2",
+   "activation_condition": "다음에 internal/worker나 internal/gateway의 test를 고칠 때, 늦어도 P2의 Worker 안정화에서",
+   "acceptance": "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고, 부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "TestRunBacksOff",
+     "gist": "backoff 간격의 상한(480ms)을 실제 시간으로 단언: 부하에서 627ms로 한 번 실패",
+     "check": "고치지 않음. main에서 그대로"
+    },
+    {
+     "id": "TestLease 등",
+     "gist": "lease 상한이 느슨한 test와 하한만 보는 test 하나를 그대로 둠",
+     "check": "internal/gateway/server_test.go:440. 그대로"
+    },
+    {
+     "id": "TestAVanishedGatewayIsNoticedOnEitherTransport",
+     "gist": "FIN이 두 interval 동안 읽히지 않으면 침묵으로 끝나 test가 실패: \"남은 민감함\"",
+     "check": "증거 README 327행에 적고 둠"
+    },
+    {
+     "id": "TestOneCodeEnrollsOneWorkerUnderRace, TestInitAuthorityIsExclusive",
+     "gist": "경합을 되풀이해 잡는 확률 test",
+     "check": "P1-001A 증거 48행. 그대로"
+    },
+    {
+     "id": "TestAutoBacksOffAcrossTransports",
+     "gist": "실제 간격은 하한(0.8배)만 본다: 늦어지는 쪽으로는 실패하지 않는다",
+     "check": "설계대로, 조치 불필요"
+    },
+    {
+     "id": "keyring mock 경쟁(TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace)",
+     "gist": "go-keyring mock의 map 경쟁이 race detector에 보임",
+     "check": "닫힘: P1-001D 6차가 test의 차례를 channel로 이었다(ADR-031 한계 9). 제안된 mutex 감싸기는 하지 않았다"
+    },
+    {
+     "id": "TestStagingIsBounded",
+     "gist": "날짜에 묶인 다른 task의 test",
+     "check": "닫힘: PR #40(main dcb73fb)"
+    },
+    {
+     "id": "고친 flake 넷",
+     "gist": "TestConnectRequiresAClientCertificate(#13), TestConnectRefusesWhatTheRegistryRefuses(#16), TestWorkerConnectsThroughTheGateway(#42 bd37113), TestUpdatesReplayOverTheStream(#47)",
+     "check": "모두 main에 수정이 있다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-056"
+  },
+  {
+   "key": "weak-key-protection-routing",
+   "title": "\"약함\"으로 보고한 Worker에 높은 위험의 일을 주지 않는 것 (ADR-013 결정 6)",
+   "description": "Worker는 key 보관 수준을 capability(key_protection.os·weak)로 보고하고 서버는 보여 주기만 한다. 약한 Worker에 높은 위험의 일을 주지 않는 것은 일을 주는 기능이 생기는 P3의 몫으로 남겼다. WORKER 명세도 \"약한 격리 환경에 높은 위험 task 배치 금지\"를 요구한다.",
+   "category": "security",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 결정 6, 한계 8",
+    "review_finding": null,
+    "doc": "docs/specifications/WORKER.md 4행"
+   },
+   "original_severity": "none",
+   "record_says": "\"약한 Worker에 높은 위험의 일을 주지 않는 것은 일을 주는 기능이 생기는 P3의 몫이다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"key_protection\" internal --include=*.go",
+     "result": "internal/workerproto/workerproto.go:33–34의 상수뿐: 읽어서 판단하는 code가 없다"
+    },
+    {
+     "command": "grep -n \"weak\\|약함\\|약한\" docs/specifications/ORCHESTRATION.md docs/TASK_CATALOG.md",
+     "result": "0건: P3의 명세와 task 목록에 이 조건이 적혀 있지 않다(WORKER 명세 4행에만 있다)"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P3의 routing이 이 조건 없이 만들어지면 key가 파일에 있는 Worker가 높은 위험의 작업을 받는다. 보고는 주장일 뿐이라 정책의 근거로 쓸 때의 한계도 함께 정해야 한다.",
+   "target_phase": "P3",
+   "activation_condition": "P3-002(routing decision)의 수용 기준을 세분화할 때",
+   "acceptance": "routing이 key_protection.weak(또는 보고 없음)인 Worker를 높은 위험 등급에서 빼고 그것을 test가 보인다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-050"
+  },
+  {
+   "key": "protocol-version-range",
+   "title": "protocol version의 범위(min/max) 협상은 version이 둘이 될 때 한다 (ADR-013 결정 3)",
+   "description": "gateway와 Worker는 version \"1\" 하나만 말하고 받는다. WORKER 명세의 \"protocol/min/max version 교환\"은 version이 둘이 될 때로 미뤘다. Hello에는 명세의 free RAM/disk, runtimes, policy digest, allowed workspace ids도 없다(이것들은 어느 기록도 미뤘다고 적지 않았다: P2·P3의 범위로 보인다).",
+   "category": "feature",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12
+    ],
+    "adr": "ADR-013 결정 3",
+    "review_finding": null,
+    "doc": "docs/specifications/WORKER.md 3행; api/protobuf의 worker.proto Hello"
+   },
+   "original_severity": "none",
+   "record_says": "\"범위(min/max) 협상은 version이 둘이 될 때 한다.\"",
+   "main_check": [
+    {
+     "command": "grep -n \"Version = \\|func Supported\" internal/workerproto/workerproto.go",
+     "result": "17행 Version = \"1\", 56행 Supported(v) = v == Version"
+    },
+    {
+     "command": "grep -rn \"message Hello\" -A14 api/protobuf",
+     "result": "protocol_version, worker_version, os_arch, capability_ids, last_control_seq, resume_updates뿐"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "protocol을 바꾸는 첫 변경에서 옛 Worker가 전부 FailedPrecondition으로 끝난다(다시 시도하지 않는다).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "worker.proto의 protocol version을 처음 올릴 때(Assignment가 들어오는 P3가 유력하다)",
+   "acceptance": "Hello가 min/max를 싣고 gateway가 겹치는 version을 고르며, 옛 Worker와 새 gateway의 조합이 test로 고정된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-051"
+  },
+  {
+   "key": "p1-001ab-test-gaps",
+   "title": "P1-001A·B가 남긴 test 공백 (열린 low — internal/gateway, internal/worker, cmd/controlplane)",
+   "description": "같은 세션 reviewer가 낸 \"test가 없는 동작\" 가운데 남긴 것과 변형 검사에서 뺀 곳이다. 대부분 Go library의 동작이거나 smoke로만 본 것이다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     11,
+     12
+    ],
+    "adr": null,
+    "review_finding": "같은 세션 reviewer agent(독립 아님), P1-001B: test가 없는 동작 11건 중 남긴 4건, proxy 수정의 test 없음",
+    "doc": "context/evidence/P1-001B/README.md 64·77·80행; context/evidence/P1-001A/README.md 47행"
+   },
+   "original_severity": "low",
+   "record_says": "\"남긴 4건: 재개된 TLS handshake에서의 pin 확인과 handshake 제한 시간(Go library의 동작), serve의 종료 순서(smoke로만), 실행 중 gateway 인증서 만료(한계 24번)\"",
+   "main_check": [
+    {
+     "command": "grep -rn 'DidResume\\|ClientSessionCache\\|SessionTicket' internal/worker internal/gateway internal/workertransport --include='*.go'",
+     "result": "0건: 재개된 handshake의 pin 확인 test가 없다(state.go:359의 주석뿐)"
+    },
+    {
+     "command": "grep -rn 'HTTPS_PROXY\\|ProxyFromEnvironment' internal/worker internal/workertransport --include='*.go'",
+     "result": "enroll.go:328의 제품 code 한 줄뿐: proxy를 지나는 test가 없다"
+    },
+    {
+     "command": "grep -rn \"Drain\\|CloseWSS\" cmd/controlplane/*_test.go internal/gatesmoke/*.go",
+     "result": "0건: serve의 종료 순서(CloseWSS → Drain → API 종료)를 보는 test가 없다"
+    },
+    {
+     "command": "grep -n \"func Test\" cmd/controlplane/main_test.go",
+     "result": "TestCACommands, TestGatewayCommands, TestServeRefuses…, TestServeGatewayPins: 명령 연결의 일부는 그 뒤 test가 생겼다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "종료 순서나 proxy 경로를 고치다 생긴 회귀가 test에 걸리지 않는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "cmd/controlplane의 종료 순서, Worker의 TLS·proxy 설정을 고칠 때",
+   "acceptance": "종료 순서와 proxy 경로에 test가 있고, 재개된 handshake의 pin 확인은 test를 두거나 library 동작으로 남긴다고 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "B-gap-1",
+     "gist": "재개된 TLS handshake에서의 pin 확인",
+     "check": "test 없음. Go library가 VerifyConnection을 재개에도 부른다는 데 기댄다"
+    },
+    {
+     "id": "B-gap-2",
+     "gist": "gateway listener의 handshake 제한 시간(ReadHeaderTimeout 5초)",
+     "check": "test 없음. Worker 쪽 WSS handshake 10초는 TestTheHandshakeHasItsOwnBound가 본다"
+    },
+    {
+     "id": "B-gap-3",
+     "gist": "serve의 종료 순서",
+     "check": "Go test 없음(smoke로만). cmd/controlplane/main.go:628–633"
+    },
+    {
+     "id": "B-gap-4",
+     "gist": "실행 중 gateway 인증서 만료",
+     "check": "test 없음(ADR-013 한계 24)"
+    },
+    {
+     "id": "B-proxy",
+     "gist": "등록과 stream이 환경의 proxy를 따르는 것",
+     "check": "고쳤으나 test 없음. WSS 경로의 proxy도 본 적 없다"
+    },
+    {
+     "id": "A-mut",
+     "gist": "P1-001A 변형 검사에서 뺀 cmd/controlplane의 명령 연결",
+     "check": "뒤에 TestCACommands 등이 일부를 덮는다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-056"
+  },
+  {
+   "key": "load-longrun-unmeasured",
+   "title": "Worker 수가 많을 때의 부하, 시간 단위의 연결 유지, 실제 회선 단절은 잰 적이 없다",
+   "description": "60초 lease와 15초 heartbeat는 test에서 줄인 값으로 돌렸고 실제 값은 smoke와 두 Mac 실행에서 몇 분만 보았다. heartbeat마다 DB transaction 둘이 드는 구조에서 Worker 수백 대의 부하, 몇 시간 이상의 stream, cable·NAT timeout 같은 실제 단절은 측정이 없다.",
+   "category": "performance",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     42
+    ],
+    "adr": "ADR-013 한계 10",
+    "review_finding": null,
+    "doc": "context/evidence/P1-001B/README.md 90행; context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md \"하지 않은 것\"; docs/runbooks/P1_GATE_SMOKE.md 261행"
+   },
+   "original_severity": "none",
+   "record_says": "\"Worker 수가 많을 때의 부하, 긴 시간(시간 단위)의 연결 유지, 실제 network 단절(cable, NAT timeout)은 재지 않았다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"func Benchmark\" internal --include=*.go",
+     "result": "0건"
+    },
+    {
+     "command": "context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md \"측정\"",
+     "result": "가장 긴 실행이 수 분, heartbeat 표본 20쌍. \"장시간 실행\"은 하지 않은 것에 있다"
+    },
+    {
+     "command": "sed -n 261p docs/runbooks/P1_GATE_SMOKE.md",
+     "result": "\"두 Mac 간 성능, 장기 부하와 운영 복구 목표 달성은 별도 확인이 필요하다\""
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P3에서 Worker가 늘 때 gateway와 DB의 한계를 모르는 채 routing과 lease를 그 위에 쌓는다.",
+   "target_phase": "P3",
+   "activation_condition": "P3의 다중 Worker 운용 전(P3 gate의 \"worker failover\"). 하루 이상의 soak은 P2의 Worker 안정화에서 Mac 두 대로 먼저 할 수 있다",
+   "acceptance": "가상 Worker N대의 heartbeat 부하에서 DB transaction 수·지연·memory를 재고, 24시간 이상의 stream(갱신 포함)과 회선 단절 뒤 재접속을 기록한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-052"
+  },
+  {
+   "key": "heartbeat-min-interval-basis",
+   "title": "heartbeat 최소 간격의 기준 시점이 ADR-013과 다르다 (PR #47의 backlog)",
+   "description": "ADR-013은 최소 간격(5초)을 \"앞의 것(또는 Hello)\"에서 잰다고 적는데, gateway는 stream을 여는 일(pin 보내기, 다시 보낼 update 찾기)이 끝난 때부터 잰다(P1-001D에서 registry 조회 하나만큼 뒤로 갔다). 그 일이 10초 넘게 걸리면 제때 온 Worker의 첫 heartbeat가 flood로 끊기고 Worker는 다시 붙는다. PR #47은 이것을 P1 gate 보고서의 알려진 제한과 backlog에 적겠다고 했는데 아직 어디에도 없다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     47
+    ],
+    "adr": "ADR-013 결정 3(80·88행)",
+    "review_finding": "새 문맥의 Claude reviewer, PR #47 1·2차, low: \"제품의 기준 시점\" (backlog로 남음)",
+    "doc": "PR #47 본문 \"남긴 것 (backlog)\""
+   },
+   "original_severity": "low",
+   "record_says": "\"gateway의 Worker 세션 처리를 바꾸는 일이어서 따로 다룬다(P1 gate 보고서의 알려진 제한과 backlog에 적는다).\"",
+   "main_check": [
+    {
+     "command": "sed -n 509,524p internal/gateway/server.go",
+     "result": "524행 lastBeat := time.Now()가 pin 전송과 exchange(518행) 뒤에 있다"
+    },
+    {
+     "command": "sed -n 80p docs/adr/ADR-013.md",
+     "result": "\"heartbeat가 앞의 것(또는 Hello)에서 5초 안에 또 온다 → ResourceExhausted\""
+    },
+    {
+     "command": "grep -rn \"lastBeat\\|최소 간격\\|heartbeats arrive too often\" context/HANDOFF.md context/PROJECT_STATUS.md context/gates docs/runbooks",
+     "result": "0건. context/gates에는 P0_GATE.md뿐이다: 약속한 기록이 아직 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "DB가 느린 때에 정상 Worker의 stream이 열리자마자 끊기고 다시 붙기를 되풀이할 수 있다(15초 주기에서는 여는 일이 10초를 넘을 때만).",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서를 쓸 때 알려진 제한으로 적고, code는 gateway의 Connect를 다음에 고칠 때 맞춘다. merge 전에 high risk 목록(세션)에 대어 본다",
+   "acceptance": "gateway가 Hello의 답을 보낸 때를 기준으로 재거나 ADR-013의 문장이 실제 기준을 말하고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-226"
+  },
+  {
+   "key": "adr033-accepted-limits",
+   "title": "ADR-033의 받아들인 한계 (묶음)",
+   "description": "소유자가 PR #42와 함께 승인한 ADR-033의 한계와, 실제 두 Mac 실행에서 본 설계대로의 동작이다. 따로 뽑은 것: 3(ServeConn deprecated), dev Compose의 --gateway-wss, 서버 log의 전송, 실기 미검증.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": "ADR-033 한계 1·2·4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-033.md \"한계와 범위 밖\"; PR #42 본문 \"명시 승인 대상\"; two_mac_wss_run.md 관찰 1·4"
+   },
+   "original_severity": "none",
+   "record_says": "\"그리고 ADR-033의 한계 2·3을 알고 받아들이는 것.\"",
+   "main_check": [
+    {
+     "command": "sed -n 30,35p docs/adr/ADR-033.md",
+     "result": "한계 넷"
+    },
+    {
+     "command": "gh pr view 42 --json comments",
+     "result": "마지막 댓글이 소유자의 명시 승인을 기록한다"
+    },
+    {
+     "command": "context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md 관찰 1",
+     "result": "재시작 뒤 A가 WSS로 붙어 끝날 때까지 WSS에 머묾: \"ADR-033 결정 6과 맞는 동작\""
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "설계의 경계로 남는다. 탈취된 key는 폐기 전까지 설정 RPC를 stream epoch과 무관하게 부를 수 있다(한계 2).",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "WSS까지 막거나 TLS를 중간에서 끝내는 망은 지원하지 않는다. WSS를 끈 서버에도 auto는 한 번 더 시도",
+     "check": "설계"
+    },
+    {
+     "id": "1b",
+     "gist": "Unavailable에는 registry 장애·TLS 오류도 들어 망이 원인이라 단정 못 한다. Upgrade 단계 실패는 고정 문장",
+     "check": "서버가 보낸 글을 옮기지 않으려는 결정"
+    },
+    {
+     "id": "2",
+     "gist": "독립 설정 RPC는 stream epoch에 묶이지 않고 호출마다 인증서로 판정",
+     "check": "기존 명령의 권한 계약"
+    },
+    {
+     "id": "2b",
+     "gist": "연결 수 상한, 별도 proxy, 브라우저 terminal, P3 결과 replay는 범위 밖",
+     "check": "연결 수 상한은 gateway-enroll-rate-limit"
+    },
+    {
+     "id": "4",
+     "gist": "rollback은 --transport grpc와 --gateway-wss 제거: HTTP/2가 막힌 PC는 복구되지 않는다",
+     "check": "runbook WORKER_RENEWAL.md 12행"
+    },
+    {
+     "id": "관찰 1",
+     "gist": "일시 장애 뒤 auto의 첫 성공이 WSS면 gRPC가 되는 PC도 그 stream이 끝날 때까지 WSS에 머문다",
+     "check": "결정 6대로. gRPC로 되돌아가는 것은 새 요구(Enhancement)"
+    },
+    {
+     "id": "관찰 4",
+     "gist": "폐기 응답 뒤 약 14.7초 동안 stream이 살아 있다",
+     "check": "ADR-013 한계 3과 같다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-040"
+  },
+  {
+   "key": "adr033-l3-serveconn-deprecated",
+   "title": "WSS 터널이 deprecated인 x/net/http2.Server.ServeConn을 쓴다 (ADR-033 한계 3)",
+   "description": "Upgrade한 연결 하나에 TLS 상태를 전달할 수 있어 골랐다. 지금 고정한 x/net에서 deprecated이므로 Go·x/net을 올릴 때 peer 전달과 시간 제한(idle 2분, 쓰기 진전 lease 둘)을 다시 시험하기로 했다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": "ADR-033 한계 3",
+    "review_finding": null,
+    "doc": "PR #42 본문 \"남은 위험\""
+   },
+   "original_severity": "none",
+   "record_says": "\"Go·x/net 교체 때 peer 전달과 시간 제한을 다시 시험한다.\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"ServeConn\" internal --include=*.go",
+     "result": "internal/gateway/wss.go:62(제품), internal/worker/helpers_test.go:532(test)"
+    },
+    {
+     "command": "grep -n \"golang.org/x/net\\|coder/websocket\" go.mod",
+     "result": "x/net v0.65.0, coder/websocket v1.8.17"
+    },
+    {
+     "command": "grep -rn \"func TestWSSTimeoutsByDefault\\|func TestWSSShutdown\" internal/gateway",
+     "result": "wss_limits_test.go:226, wss_test.go:137: 시간 제한과 TLS peer를 지키는 test가 있다. 교체 때 이 test가 돈다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "x/net이 ServeConn을 없애거나 동작을 바꾸면 WSS 경로의 인증서 peer 전달이 깨질 수 있다(인증 경계).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "go.mod의 Go 또는 golang.org/x/net version을 올리는 PR",
+   "acceptance": "올린 version에서 WSS의 peer 전달·idle·쓰기 진전 test가 통과하고, ServeConn이 없어졌으면 대체 방법을 ADR에 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-053"
+  },
+  {
+   "key": "dev-compose-gateway-wss",
+   "title": "dev Compose(make dev-up)에는 --gateway-wss를 켤 길이 없다",
+   "description": "서버는 --gateway-wss를 줘야 WSS를 받는데(ADR-033 결정 2) flag뿐이고 환경 변수가 없으며, Compose 정의와 그 허용 목록(scripts/compose.py)의 serve 명령에 들어 있지 않다. 실제 두 Mac 실행은 사본의 Compose 정의와 compose.py를 고쳐서 했다. HANDOFF는 dev에서 켤 길을 둘지를 후속 제안으로 남겼다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": "ADR-033 결정 2",
+    "review_finding": null,
+    "doc": "context/HANDOFF.md 16행; context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md 관찰 3, 00_compose_wss_change.diff"
+   },
+   "original_severity": "none",
+   "record_says": "\"이번에는 사본의 Compose 정의에만 더했다: dev에서 켤 길을 둘지는 후속 제안\"",
+   "main_check": [
+    {
+     "command": "grep -rn \"gateway-wss\\|GATEWAY_WSS\" deploy scripts Makefile cmd/controlplane/main.go",
+     "result": "cmd/controlplane/main.go:354의 flag와 385행의 검사뿐. deploy/·scripts/·Makefile에는 0건, 환경 변수도 없다"
+    },
+    {
+     "command": "grep -n \"gateway-addr\" deploy/compose/compose.yaml scripts/compose.py",
+     "result": "compose.yaml:72와 compose.py:428의 serve 명령에 --gateway-wss가 없다(compose.py는 허용 목록이라 둘을 같이 바꿔야 한다)"
+    },
+    {
+     "command": "ls context/evidence/P1-001C/two_mac_wss/00_compose_wss_change.diff",
+     "result": "사본에서만 고친 diff가 증거로 있다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "WSS를 dev stack에서 시험하려면 매번 Compose 정의와 허용 목록의 사본을 고쳐야 하고, 그 사본은 구성 검사를 지나지 않는다.",
+   "target_phase": "P2",
+   "activation_condition": "소유자가 dev stack에서 WSS를 켜는 방식(선택 변수 또는 기본 켬)을 정할 때",
+   "acceptance": "make dev-up이 선택으로 WSS를 켜고(끈 것이 기본), compose-check의 허용 목록이 그 두 꼴만 받으며, P1_GATE_SMOKE·COMPOSE runbook에 켜는 법이 있다.",
+   "needs_approval": true,
+   "approval_reason": "Compose 구성 검사(scripts/compose.py의 허용 목록 = 검증 script)와 배포 정의의 변경, gateway 노출의 기본값",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-054"
+  },
+  {
+   "key": "gateway-log-transport",
+   "title": "서버 쪽에서 Worker가 어느 전송(gRPC·WSS)으로 붙었는지 알 수 없다",
+   "description": "Control Plane log의 worker connected·disconnected에는 transport 필드가 없고, 시작 줄에도 --gateway-wss 여부가 없으며, Upgrade 요청은 request log에 나오지 않는다. 실제 두 Mac 실행은 전송 확인을 Worker log에만 기댔다. worker_sessions와 /v1/workers에도 전송이 없다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md 관찰 2; context/HANDOFF.md 16행"
+   },
+   "original_severity": "none",
+   "record_says": "\"서버 로그에는 어느 전송인지가 없다(Worker 로그의 transport뿐).\" (결함으로 단정하지 않음)",
+   "main_check": [
+    {
+     "command": "grep -n \"transport\" internal/gateway/server.go",
+     "result": "0건"
+    },
+    {
+     "command": "grep -rn '\"worker connected\"\\|\"worker disconnected\"\\|control plane listening' internal cmd --include=*.go",
+     "result": "server.go:450·471은 epoch(과 reason)만, cmd/controlplane/main.go:609의 시작 줄에 WSS 여부 없음"
+    },
+    {
+     "command": "sed -n 53,62p internal/gateway/wss.go",
+     "result": "Upgrade를 받아 ServeConn으로 넘길 뿐 log를 쓰지 않는다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "운영자가 WSS 노출을 켠 뒤 누가 fallback으로 붙는지, h2가 막힌 망이 있는지 서버에서 볼 수 없어 WSS를 거둘 판단(runbook 6단계)의 근거가 없다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 Worker 안정화, 또는 gateway의 log를 다음에 고칠 때",
+   "acceptance": "worker connected·disconnected log(와 가능하면 metric)에 전송이 있고 시작 줄이 WSS 켜짐을 말하며 test가 그 필드를 고정한다. REST·DB에 전송을 싣는 것은 공개 계약·migration이라 따로 승인받는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-057"
+  },
+  {
+   "key": "wss-real-world-unverified",
+   "title": "WSS fallback의 실제 환경 미검증 (묶음)",
+   "description": "실제 Mac 두 대의 WSS 실행은 SSH tunnel과, h2를 제안한 ClientHello만 끊는 loopback relay로 만든 조건에서 했다. 실제 중간 장비와 그 실행이 \"하지 않은 것\"으로 적은 경로들이 남아 있다. NAT 자체는 nat-lan-direct-path-unverified, Windows는 windows-worker에 있다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": "ADR-033 검증",
+    "review_finding": null,
+    "doc": "context/evidence/P1-001C/README.md 321행; two_mac_wss_run.md \"4단계 방법 — 한계\", \"하지 않은 것\"; context/HANDOFF.md 18행"
+   },
+   "original_severity": "none",
+   "record_says": "\"여전히 미검증: 실제 NAT와 HTTP/2를 막는 실제 중간 장비 …, Windows, WSS 경로의 rollback·인증서 갱신 중 전송 교체·한도·장시간 실행.\"",
+   "main_check": [
+    {
+     "command": "sed -n \"/## 하지 않은 것/,/## 정리 결과/p\" context/evidence/P1-001C/two_mac_wss/two_mac_wss_run.md",
+     "result": "아래 members의 항목 그대로"
+    },
+    {
+     "command": "grep -n \"func TestBlockedHTTP2\\|func TestForcedWSS\\|func TestRollbackUnavailableIsNotRetried\" internal/worker/transport_test.go",
+     "result": "34·71·91행: loopback의 test는 있다. 실제 기기·장비에서의 실행이 없다"
+    },
+    {
+     "command": "grep -n \"transportContract\" internal/controlplane/renewal_integration_test.go | head -3",
+     "result": "갱신·pin 교체는 통합 test가 두 전송으로 돈다(실제 기기는 아님)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "h2를 막는 실제 proxy·방화벽이 relay와 다르게 동작하면(무응답, TLS 종료) fallback이 현장에서 처음 실패한다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 Worker 안정화. 지금의 Mac 두 대와 relay 방식으로 할 수 있는 것부터, 실제 장비는 그런 망이 생길 때",
+   "acceptance": "아래 경로를 실제 두 PC에서 돌린 기록이 있고, 실제 장비에서 못 한 것은 못 한 까닭과 함께 남는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "W1",
+     "gist": "HTTP/2를 막는 실제 중간 장비(proxy·방화벽)",
+     "check": "만든 relay로만 보았다. 그런 망이 있어야 한다"
+    },
+    {
+     "id": "W2",
+     "gist": "fallback의 DeadlineExceeded·\"두 heartbeat 간격 무응답\" 경로",
+     "check": "실제 실행에서는 TLS handshake 중 끊김(Unavailable)만 보았다. relay를 무응답으로 바꾸면 지금 할 수 있다"
+    },
+    {
+     "id": "W3",
+     "gist": "h2가 막힌 경로에서의 등록(HTTP/1.1 한 번)",
+     "check": "등록은 직접 터널로 했다. 지금 할 수 있다"
+    },
+    {
+     "id": "W4",
+     "gist": "WSS로의 config rollback",
+     "check": "하지 않음. 단위 test TestRollbackUnavailableIsNotRetried만"
+    },
+    {
+     "id": "W5",
+     "gist": "인증서 갱신·trust 변경 중의 전송 교체",
+     "check": "통합 test(TestWorkerRenewsAndFollowsTheGateway 두 전송)만"
+    },
+    {
+     "id": "W6",
+     "gist": "1 MiB 한도·idle 만료의 실제 동작, 장시간 실행",
+     "check": "단위 test만. 장시간은 load-longrun-unmeasured"
+    },
+    {
+     "id": "W7",
+     "gist": "--transport wss로 강제한 Worker가 WSS를 끈 서버(404)에 붙을 때의 모습",
+     "check": "하지 않음"
+    },
+    {
+     "id": "W8",
+     "gist": "WSS까지 막힌 경우",
+     "check": "하지 않음(지원하지 않는 경우다: 오류가 어떻게 보이는지만)"
+    },
+    {
+     "id": "W9",
+     "gist": "gateway metric과 NTP 동기",
+     "check": "보지 않았다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "p1-001c-open-lows-tests",
+   "title": "P1-001C 열린 low — internal/worker·internal/gateway·internal/controlplane의 test",
+   "description": "독립 리뷰와 자체 점검이 남긴 test의 빈틈이다. 제품 동작의 결함은 아니다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42,
+     47
+    ],
+    "adr": null,
+    "review_finding": "Codex CLI·새 문맥 Claude reviewer, PR #42 2·3차와 PR #47 2차의 low; 작성자의 \"남은 위험\"",
+    "doc": "context/evidence/P1-001C/README.md 200·230·252행; PR #42 본문 \"남은 위험\"; PR #47 본문 \"남긴 것\""
+   },
+   "original_severity": "low",
+   "record_says": "\"빠른 재접속 제한은 auto에서 도는 기존 시험이 지키지만 WSS 시도와 섞인 경우의 전용 시험은 없다\"",
+   "main_check": [
+    {
+     "command": "grep -n \"^func Test\" internal/worker/fallback_test.go internal/worker/transport_test.go internal/worker/review3_test.go",
+     "result": "TestAnnouncementsThatComeAndGo(review3)는 WSS로 넘어가지 않는 경로다. WSS 시도와 섞인 빠른 재접속 제한의 test는 없다"
+    },
+    {
+     "command": "grep -n \"last thing it sends\" internal/controlplane/renewal_integration_test.go",
+     "result": "118행: \"after the last thing it sends (the pins)\" — 두 reviewer가 지적한 주석이 그대로다"
+    },
+    {
+     "command": "sed -n 59p context/evidence/P1-001C/README.md",
+     "result": "TestWSSChecksServer는 callback이 불렸고 handshake가 실패했다는 것만 단언한다(HTTP 요청 수는 세지 않는다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "auto의 재접속 제한을 고치다 WSS와 섞인 경우의 회귀가 걸리지 않는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/worker의 재접속 정책이나 renewal_integration_test.go를 다음에 고칠 때",
+   "acceptance": "아래 항목마다 test가 있거나, 두지 않는 까닭이 기록에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "rapid-reconnect+WSS",
+     "gist": "빠른 재접속 제한이 WSS 시도와 섞이는 경우의 전용 test가 없다",
+     "check": "열림. 그 경로는 Unavailable을 거치지 않는다는 설명만 있다"
+    },
+    {
+     "id": "r3-goroutine",
+     "gist": "TestWSSMessageLimitFromTheGateway의 새 goroutine 단언만으로 잡히는 변형을 보이지 못했다",
+     "check": "열림(앞의 단언이 먼저 잡는다)"
+    },
+    {
+     "id": "#47-comment",
+     "gist": "renewal_integration_test.go 118행의 주석 \"마지막으로 보내는 것(pin)\"은 update를 다시 보낼 때 틀리다(Codex·Claude 2차 low)",
+     "check": "열림. \"다음에 이 파일을 고칠 때 바로잡는다\""
+    },
+    {
+     "id": "TestWSSChecksServer",
+     "gist": "서버 확인 callback과 handshake 실패만 단언하고 code를 보내지 않았음(HTTP 요청 0)을 세지 않는다",
+     "check": "설명을 단언한 것으로 좁혀 닫음(Codex L4). test 자체는 그대로"
+    },
+    {
+     "id": "r3e 출력",
+     "gist": "세 번 돌렸다는 before/after 출력이 한 번치만 저장됨(Codex·Claude, 5f52ad9)",
+     "check": "열림. round3c-mutations/r3e-…-before.txt 한 번치 확인"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-056"
+  },
+  {
+   "key": "p1-001c-open-lows-records",
+   "title": "P1-001C 열린 low — 기록과 증거의 문장 (PR #42 \"남은 low\")",
+   "description": "PR #42는 마지막 확인(5f52ad9)의 low 둘과 관찰들을 \"문장과 증거의 보존\"으로 고치지 않고 남겼다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": null,
+    "review_finding": "Codex CLI(5f52ad9 low 2), 새 문맥 Claude reviewer(b4e6832 관찰 셋, 5f52ad9 관찰 둘)",
+    "doc": "PR #42 본문 \"남은 low (고치지 않았다, 문장과 증거의 보존)\""
+   },
+   "original_severity": "low",
+   "record_says": "\"남은 low (고치지 않았다, 문장과 증거의 보존): 위 5f52ad9의 low 둘과 관찰 둘.\"",
+   "main_check": [
+    {
+     "command": "grep -n \"닫은 뒤\" context/evidence/P1-001C/README.md",
+     "result": "247·262·271행이 여전히 \"닫은 뒤의 것\"이라 적는다(Codex: \"닫는 동안 또는 직후\")"
+    },
+    {
+     "command": "sed -n 15p context/HANDOFF.md",
+     "result": "실제 두 Mac 실행의 요약에 두 번째 Mac이 ssh 터널로 붙었다는 말이 없다(\"터널 단절\"만 나온다. ACTIVE_TASKS의 tested에는 있다)"
+    },
+    {
+     "command": "python3: ACTIVE_TASKS P1-001C delivery.tested",
+     "result": "5f52ad9의 확인이 없다. 이 필드는 p1-001c-status-docs-stale에서 통째로 갱신된다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "실패 경위의 기록이 증거보다 조금 단정적으로 남는다.",
+   "target_phase": "P1",
+   "activation_condition": "p1-001c-status-docs-stale의 문서 PR에서 함께, 또는 그 기록을 다음에 고칠 때",
+   "acceptance": "아래 문장들이 증거가 받치는 만큼만 말하거나, 그대로 두는 까닭이 그 PR에 적힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Codex 5f52ad9 L1",
+     "gist": "재현에서 끊김 줄은 \"닫은 뒤\"가 아니라 \"닫는 동안 또는 직후\"다",
+     "check": "열림: README 247·262·271행"
+    },
+    {
+     "id": "Codex 5f52ad9 L2 / Claude 관찰",
+     "gist": "세 번 돌렸다는 출력이 한 번치만 저장됨",
+     "check": "열림: 파일 확인"
+    },
+    {
+     "id": "Claude 5f52ad9 관찰",
+     "gist": "작업 기록의 tested에 이 commit의 확인이 없다",
+     "check": "열림: ACTIVE_TASKS"
+    },
+    {
+     "id": "Claude b4e6832 관찰",
+     "gist": "HANDOFF 요약에 ssh 터널로 붙었다는 말이 없다",
+     "check": "열림: HANDOFF 15행"
+    },
+    {
+     "id": "Claude b4e6832 관찰",
+     "gist": "옛 한도 값(0.1 s·0.05 s)은 commit된 code로 확인할 수 없다",
+     "check": "열림: 증거 README 326행이 \"바꾸기 전의 것\"이라고 적는다"
+    },
+    {
+     "id": "저장하지 않은 실행",
+     "gist": "부하 아래 gateway -count=5, TestRunBacksOff -count=10 등은 출력 없이 \"관찰\"로만 남음",
+     "check": "Codex L4로 표현을 낮춰 닫음"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-058"
+  },
+  {
+   "key": "p1-001c-unmasked-paths-branch",
+   "title": "P1-001C branch의 앞선 commit에 home 경로(계정 이름)가 든 증거 파일이 남아 있다",
+   "description": "3차 리뷰의 두 reviewer가 공개 저장소의 증거 파일에 home 경로가 있다고 지적했다. main에는 가린 내용만 들어갔지만, 가리기 전의 파일은 원격 branch agent/P1-001C-1의 commit(예: 9833e11)에 그대로 있고 그 branch가 원격에 남아 있다. PR #42는 force push 없이는 지울 수 없다며 남겼다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42
+    ],
+    "adr": null,
+    "review_finding": "Codex CLI 3차 N1, 새 문맥 Claude reviewer 3차 L3-1 (low); b4e6832 확인의 Claude 관찰",
+    "doc": "context/evidence/P1-001C/README.md \"증거의 경로를 가렸다\"; PR #42 본문 \"남은 low\""
+   },
+   "original_severity": "low",
+   "record_says": "\"가리기 전의 경로는 이 branch의 앞선 commit에 남는다(force push 없이는 지울 수 없다 …).\"",
+   "main_check": [
+    {
+     "command": "grep -rlE \"<home 경로 꼴>\" context/evidence/P1-001C",
+     "result": "main: 0건"
+    },
+    {
+     "command": "git grep -lE \"<home 경로 꼴>\" 9833e11 -- context/evidence/P1-001C | wc -l",
+     "result": "12개 파일"
+    },
+    {
+     "command": "git branch -r --contains 9833e11",
+     "result": "origin/agent/P1-001C-1: 원격 branch가 남아 있다"
+    },
+    {
+     "command": "grep -rcE \"<home 경로 꼴>\" context/evidence/P1-001A context/evidence/P1-001B",
+     "result": "0건: 앞 task의 증거는 저장할 때 가렸다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "공개 저장소의 branch와 PR ref에서 이 PC의 계정 이름과 directory 구조를 읽을 수 있다(비밀 값은 아니다).",
+   "target_phase": "none",
+   "activation_condition": "소유자가 지울지 정할 때. branch를 지워도 GitHub의 PR ref에는 남으므로 완전히 지우려면 GitHub 쪽 요청이 필요하다",
+   "acceptance": "소유자가 그대로 둔다고 정하거나, merge된 agent/P1-001C-1 branch를 지우고 남는 범위를 기록한다.",
+   "needs_approval": true,
+   "approval_reason": "원격 branch 삭제·이력 제거(되돌리기 어려운 외부 시스템 작업, force push 금지와 닿는다)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-055"
+  },
+  {
+   "key": "p1-001c-review-mediums-closed",
+   "title": "P1-001C·#47 독립 리뷰의 medium 다섯은 main에서 닫혀 있다 (확인 기록)",
+   "description": "1차 리뷰의 medium 넷(Claude M-1, Codex M1–M3: auto의 순서·backoff, WSS 한도마다의 단언, 전송을 넘는 fencing의 남는 결과)과 PR #47 1차의 medium 하나(700 ms 대기는 순서를 만들지 않는다)를 main의 test와 대조했다. 열린 high·medium은 찾지 못했다. 1차 리뷰의 원문 파일은 저장소에 없어 지적의 문장 자체는 PR 본문과 증거 README의 요약으로 읽었다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [
+     42,
+     47
+    ],
+    "adr": "ADR-033 독립 리뷰",
+    "review_finding": "새 문맥 Claude reviewer 1차 M-1; Codex CLI 1차 M1·M2·M3; Codex CLI PR #47 1차 medium 1",
+    "doc": "context/evidence/P1-001C/README.md \"결함마다의 조치\"; PR #47 본문 \"독립 리뷰\""
+   },
+   "original_severity": "medium",
+   "record_says": "\"2차는 둘 다 0d65f51에서 PASS다.\" / \"PASS — medium 종결.\"",
+   "main_check": [
+    {
+     "command": "grep -n \"^func Test\" internal/worker/fallback_test.go",
+     "result": "TestAutoChoosesTheTransportOfEachAttempt, TestAutoEndsOnARefusalWithoutWSS, TestAutoStopsWhileWaitingForWSS, TestAutoBacksOffAcrossTransports, TestConfigRefusalIsNotAskedAgainOverWSS"
+    },
+    {
+     "command": "grep -n \"^func TestWSS\" internal/gateway/wss_limits_test.go",
+     "result": "TestWSSTimeoutsByDefault(226), TestWSSUpgradeIsExact(353)와 한도 test들이 있다"
+    },
+    {
+     "command": "grep -n \"func TestUpdatesReplayOverTheStream\\|MinHeartbeatInterval: time.Nanosecond\" internal/controlplane/renewal_integration_test.go",
+     "result": "642행과 126행"
+    },
+    {
+     "command": "ls context/evidence/P1-001C/round2-mutations | wc -l",
+     "result": "19개 파일: 빼낸 방어마다의 변형 출력이 증거로 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #42(main b9f7638): internal/worker/fallback_test.go, internal/gateway/wss_limits_test.go, internal/controlplane/renewal_integration_test.go:642. PR #47(main 06ebcd3): renewal_integration_test.go:126. 두 reviewer의 재확인 PASS는 PR 본문에 있다.",
+   "priority": "Low",
+   "risk": "없음.",
+   "target_phase": "none",
+   "activation_condition": "없음",
+   "acceptance": "해당 없음",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Claude M-1 / Codex M1",
+     "gist": "기본 auto의 전송 선택·backoff·재접속 제한을 지키는 test가 없다",
+     "check": "닫힘: fallback_test.go"
+    },
+    {
+     "id": "Codex M2",
+     "gist": "WSS 한도마다의 단언",
+     "check": "닫힘: wss_limits_test.go"
+    },
+    {
+     "id": "Codex M3",
+     "gist": "전송을 넘는 fencing의 남는 결과(PostgreSQL)",
+     "check": "닫힘: TestUpdatesReplayOverTheStream 두 순서"
+    },
+    {
+     "id": "PR #47 Codex 1차",
+     "gist": "700 ms 대기는 경쟁을 좁힐 뿐",
+     "check": "닫힘: MinHeartbeatInterval 1 ns"
+    },
+    {
+     "id": "Codex R1",
+     "gist": "WSS TLS handshake의 10초 기한이 사라짐(제품, low)",
+     "check": "닫힘: internal/workertransport/wss_test.go:15 TestTheHandshakeHasItsOwnBound"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-042"
+  }
+ ]
+}

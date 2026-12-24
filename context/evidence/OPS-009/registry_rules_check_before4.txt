@@ -1,0 +1,221 @@
+registry_rules_check: 207 items, 58 tasks
+R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
+      flagged: 0
+R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
+      flagged: 0
+R03  ok    `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application detail 3)
+      flagged: 0
+R04  ok    `no` <=> approval_status not_required; an open item that is not `no` states its approval_reason; an open `merge` reason names the approved content and the protected path
+      flagged: 0
+R05  ok    a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7)
+      flagged: 0
+R06  ok    a READY item names a task that exists; item.related_task and task.backlog_ids point at each other (registry rules 2 and 3)
+      flagged: 0
+R07  ok    nothing is closed as done before its task is DONE, and no open item is left on a DONE task (registry rule 3)
+      flagged: 0
+R08  ok    a group line (a member with `status`) carries the candidate's severity; in a closed item it carries the candidate's evidence too (registry rule 9, ADR-036 application detail 1)
+      flagged: 0
+R09  ok    no item groups a high or medium candidate with a low one (registry rule 9)
+      flagged: 0
+R10  ok    every item has related_requirements; an empty list has related_requirements_reason (registry rule 8, instruction 22 section 2)
+      flagged: 0
+R11  ok    a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase when the item waits for a PR or for an item of a later phase; no item depends on an item of a later phase
+      flagged: 0
+R12  ok    every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled, or carry merged and main_verified only: decision 7); a DONE task with a delivery has merged and main_verified YES
+      flagged: 0
+R13  ok    an open item marked `no` does not, by its own acceptance criteria or the acceptance carried from its sources (source_acceptance), change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)
+      flagged: 0
+R14  FLAG  the acceptance criteria (and the carried source_acceptance) of an item that is Critical or High, or of a line a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner's
+      flagged: 2
+      - BL-069: …있고, 그 틈에 쓰는 test가 내용을 잃지 않는다. 그대로 두기로 하면 그 결정이 ADR…
+      - BL-150: …nner와 지운 runner가 기록되고 PR #37이 닫히거나 merge된다.…
+R15  ok    the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state about the registry are the numbers recomputed from the registry
+      flagged: 0
+R16  ok    every BL id a document names exists in the registry
+      flagged: 0
+R17  ok    every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the approval it rests on: `approval_basis` entries with source (file:line), words that stand on that line, and what the words cover (registry rule 4, ADR-036 application details 3 and 5)
+      flagged: 0
+R18  ok    every audit candidate is registered in exactly one item or listed as not registered; the evidence files agree with the registry
+      flagged: 0
+R19  FLAG  an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. A statement that names something the item no longer mentions is flagged too
+      flagged: 70
+      - BL-010: no (READY): `no` without protected_reading.changes; names without a statement: make docs-check, validate_bundle
+      - BL-011: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-003
+      - BL-012: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-019
+      - BL-013: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-026
+      - BL-014: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-020: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-002, ADR-020
+      - BL-025: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-007, OpenAPI
+      - BL-026: no (READY): `no` without protected_reading.changes
+      - BL-027: no (READY): `no` without protected_reading.changes; names without a statement: ADR, ADR-001, ADR-002, ADR-009, ADR-011, ADR-012, ADR-015, CONTRACTS, api/, make docs-check
+      - BL-029: no (BLOCKED): `no` without protected_reading.changes
+      - BL-036: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-037: no (READY): `no` without protected_reading.changes; names without a statement: ADR, ADR-013, ADR-017, ADR-024, ADR-026, ADR-028, ADR-029, ADR-030, ADR-031, ADR-033
+      - BL-046: no (BLOCKED): `no` without protected_reading.changes; names without a statement: ADR-013
+      - BL-047: no (BLOCKED): `no` without protected_reading.changes; names without a statement: ADR-009, ADR-031, make check, make test-integration
+      - BL-048: no (READY): `no` without protected_reading.changes; names without a statement: ADR-025
+      - BL-050: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-013
+      - BL-052: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR, ADR-019, ADR-030, ADR-034
+      - BL-053: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR, ADR-033
+      - BL-056: no (READY): `no` without protected_reading.changes; names without a statement: ADR-013
+      - BL-057: merge (READY): names without a statement: ADR, ADR-013, CONTRACTS, migration
+      - BL-058: merge (READY): names without a statement: make docs-check
+      - BL-066: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-071: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR, ADR-016, ADR-034
+      - BL-072: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-034
+      - BL-074: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-076: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR
+      - BL-080: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR, ADR-014
+      - BL-084: no (READY): `no` without protected_reading.changes
+      - BL-085: no (READY): `no` without protected_reading.changes
+      - BL-087: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: migration
+      - BL-091: merge (READY): names without a statement: ADR-025, ADR-026, ADR-028, make docs-check
+      - BL-101: no (READY): `no` without protected_reading.changes; names without a statement: make dev-code
+      - BL-103: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: OpenAPI
+      - BL-109: no (READY): `no` without protected_reading.changes; names without a statement: ADR, ADR-024, goose, migration
+      - BL-116: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-118: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-120: merge (PARTIALLY_IMPLEMENTED): names without a statement: ADR-031
+      - BL-122: no (READY): `no` without protected_reading.changes
+      - BL-123: no (READY): `no` without protected_reading.changes
+      - BL-126: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-009, ADR-024
+      - BL-131: merge (READY): names without a statement: ADR-025, make test-compose
+      - BL-132: no (READY): `no` without protected_reading.changes
+      - BL-136: no (PARTIALLY_IMPLEMENTED): `no` without protected_reading.changes; names without a statement: ADR-025
+      - BL-137: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-025, make supply-chain
+      - BL-140: no (READY): `no` without protected_reading.changes; names without a statement: ADR-026, make test-integration, scripts/
+      - BL-142: merge (SCHEDULED): names without a statement: make restore-test
+      - BL-144: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-148: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-025
+      - BL-149: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-151: merge (PARTIALLY_IMPLEMENTED): names without a statement: ADR-004
+      - BL-153: no (READY): `no` without protected_reading.changes; names without a statement: ADR-027
+      - BL-154: no (BLOCKED): `no` without protected_reading.changes; names without a statement: ADR-022, ADR-026, ADR-032, make restore-test
+      - BL-156: no (READY): `no` without protected_reading.changes
+      - BL-157: no (BLOCKED): `no` without protected_reading.changes
+      - BL-163: merge (SCHEDULED): names without a statement: ADR-020, ADR-027
+      - BL-168: merge (SCHEDULED): names without a statement: ADR-002, ADR-005, 헌법
+      - BL-175: no (READY): `no` without protected_reading.changes
+      - BL-177: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR
+      - BL-178: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-034
+      - BL-188: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-010, ADR-012
+      - BL-190: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-019
+      - BL-191: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: POL-019
+      - BL-192: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-020
+      - BL-193: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR-020
+      - BL-198: no (READY): `no` without protected_reading.changes
+      - BL-199: merge (PARTIALLY_IMPLEMENTED): names without a statement: ADR-004, ADR-022, ADR-032
+      - BL-202: no (READY): `no` without protected_reading.changes
+      - BL-203: no (SCHEDULED): `no` without protected_reading.changes
+      - BL-204: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: scripts/
+      - BL-207: no (SCHEDULED): `no` without protected_reading.changes; names without a statement: ADR
+R20  FLAG  an ACCEPTED_LIMITATION or REJECTED item rests on at least one approval_basis entry that stands in a record of the owner's own words (context/audits/…OWNER_INSTRUCTION or OWNER_APPROVALS) or in the list an approved ADR was approved on ("승인받는 것", "승인하면 정해지는 것"); a status line alone is not a basis; no ADR it cites is still "제안"; neither the cited words nor the cited ADR's status line say that the owner gave no answer item by item or did not choose (registry rule 4)
+      flagged: 6
+      - BL-003: ACCEPTED_LIMITATION: no basis in the owner's words or in an approved ADR's approval list: a status line alone (whole-document approval)
+      - BL-004: ACCEPTED_LIMITATION: no basis in the owner's words or in an approved ADR's approval list: a status line alone (whole-document approval)
+      - BL-005: ACCEPTED_LIMITATION: no basis in the owner's words or in an approved ADR's approval list: a status line alone (whole-document approval)
+      - BL-062: REJECTED: basis 2: the cited words say the owner did not answer or choose by name
+      - BL-104: ACCEPTED_LIMITATION: basis 1: the cited words say the owner did not answer or choose by name; basis 1: the status line of docs/adr/ADR-019.md says the approval was read from a merge, with no answer item by item; basis 2: the status line of docs/adr/ADR-019.md says the approval was read from a merge, with no answer item by item
+      - BL-105: ACCEPTED_LIMITATION: basis 2: docs/adr/ADR-021.md is still "제안" on its status line
+R21  FLAG  a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies
+      flagged: 23
+      - BL-010: task OPS-010 waits for OPS-009 (IN_PROGRESS); activation_condition does not say it can start now: "P1 gate 보고서가 수용시험의 상태를 인용하기 전"
+      - BL-026: activation_condition does not say it can start now: "db/migrations 00001–00003, internal/identity, internal/tenan"
+      - BL-027: task OPS-010 waits for OPS-009 (IN_PROGRESS); activation_condition does not say it can start now: "P1 gate 보고 전의 문서 정리"
+      - BL-031: activation_condition does not say it can start now: "internal/identity나 로그인 handler를 고치는 다음 task"
+      - BL-037: task P1-GATE is BLOCKED; task P1-GATE waits for P1-003J (IN_PROGRESS); activation_condition does not say it can start now: "P1 gate의 재판정 때(task P1-GATE, P1-003J 뒤)"
+      - BL-048: names a dependency: BL-184(직접 LAN 단계만); activation_condition does not say it can start now: "지금의 Mac 두 대로 할 수 있는 것부터 한다(tunnel과 loopback 위의 검증: WSS의 남은 경"
+      - BL-058: task OPS-010 waits for OPS-009 (IN_PROGRESS)
+      - BL-084: activation_condition does not say it can start now: "P1-004H를 시작할 때 그 수용 기준에 넣는다"
+      - BL-086: activation_condition does not say it can start now: "그 module을 바꾸는 PR에서 함께. P1-003I가 남은 것을 한 번에 본다"
+      - BL-091: task OPS-010 waits for OPS-009 (IN_PROGRESS)
+      - BL-101: task P1-GATE is BLOCKED; task P1-GATE waits for P1-003J (IN_PROGRESS); activation_condition does not say it can start now: "P1 gate 보고서의 PR(PR #45는 main에 들어왔다: smoke를 다시 돌릴 때 변형도 함께)"
+      - BL-123: task OPS-010 waits for OPS-009 (IN_PROGRESS)
+      - BL-129: activation_condition does not say it can start now: "compose.yaml이나 scripts/compose.py의 network·volume 검사를 다음에 고칠"
+      - BL-130: activation_condition does not say it can start now: "P1 gate 뒤 P2의 "P1에서 남은 개선"으로, 또는 scripts/compose.py를 다음에 고치는"
+      - BL-131: activation_condition does not say it can start now: "P1 gate 뒤, 개발 Mac에서 load를 걸어 재현할 수 있을 때 시작한다(다른 측정이 돌지 않는 시간"
+      - BL-132: activation_condition does not say it can start now: "P1-006C와 같은 PR에서(새 probe를 두는 곳이 거기다)"
+      - BL-140: activation_condition does not say it can start now: "P1-004I와 함께"
+      - BL-153: task OPS-010 waits for OPS-009 (IN_PROGRESS); activation_condition does not say it can start now: "지금(P1 gate 보고서 전)."
+      - BL-156: task OPS-010 waits for OPS-009 (IN_PROGRESS); activation_condition does not say it can start now: "지금(P1 gate 보고서 전)."
+      - BL-175: task OPS-010 waits for OPS-009 (IN_PROGRESS)
+      - BL-180: task OPS-011 waits for OPS-009 (IN_PROGRESS); task OPS-011 has blocked_on; activation_condition does not say it can start now: "지금 시작할 수 있다(task OPS-011). 기다리던 조건(지시 24·25의 원문이 main에 있을 것)"
+      - BL-198: activation_condition does not say it can start now: "internal/gatesmoke의 smoke나 Worker의 rollback test를 다음에 고칠 때"
+      - BL-202: task P1-GATE is BLOCKED; task P1-GATE waits for P1-003J (IN_PROGRESS); activation_condition does not say it can start now: "P1 gate의 재판정 때(task P1-GATE, P1-003J 뒤)"
+R22  FLAG  every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a later round, fixed in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged
+      flagged: 23
+      - round 1 Codex CLI M2: medium (승인 등급이 보인 권한을 넘는다(`no`·`merge`로 적은 보호 대상의 일)): no disposition
+      - round 1 Codex CLI M5: medium (받아들인 한계에 결정의 근거가 모자란다): no disposition
+      - round 2 Claude (새 문맥) N6: low (related_requirements가 거칠다(여러 ID를 넓게 든다)): no disposition
+      - round 3 Codex CLI M17: medium (BL-192의 source_acceptance가 P4-000의 구절을 P2 항목에 다시 묶는다): no disposition
+      - round 3 Codex CLI M18: medium (gate를 막는 것의 요약이 필수 검증을 빠뜨린다, BL-102가 main의 gate 보고서와 맞지 않는다): no disposition
+      - round 3 Codex CLI M19: medium (BL-037·BL-202가 시작 조건 전에 READY다): no disposition
+      - round 3 Codex CLI M20: medium (이 PR이 미룬 지적(N6, ADR-036 한계 12)이 registry에 없다): no disposition
+      - round 3 Codex CLI L7: low (보존 대조 B가 member id를 source 없이 견준다): no disposition
+      - round 3 Codex CLI L8: low (BL-012의 설명이 셋이라 적는다, BL-191과 BL-203이 서로 의존한다): no disposition
+      - round 3 Codex CLI L9: low (main의 기록을 합친 뒤 낡은 문장 둘): no disposition
+      - round 3 Codex CLI L10: low (고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장): no disposition
+      - round 3 Codex CLI L11: low (BL-040: ADR-033의 한계가 승인 요청 밖이었다는 문장): no disposition
+      - round 3 Codex CLI L12: low (PR #48의 설명과 BL-199의 PR #37 상태): no disposition
+      - round 3 Claude (새 문맥) R3-1: low (BL-189에 지시 26 §2의 조건 하나(N26·N27 예외 범위 유지)가 없다): no disposition
+      - round 3 Claude (새 문맥) R3-2: low (ADR-036 적용 세부 7이 소유자의 P1 문장을 모든 Phase로 넓혀 그대로 읽은 것이라 적는다): no disposition
+      - round 3 Claude (새 문맥) R3-3: low (고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장): no disposition
+      - round 3 Claude (새 문맥) R3-4: low (ADR에 적는 `no` 항목 둘을 R13이 잡지 못한다(BL-109, BL-178)): no disposition
+      - round 3 Claude (새 문맥) R3-5: low (상태 줄만으로 닫아 둔 것 셋(규칙 4)): no disposition
+      - round 3 Claude (새 문맥) R3-6: low (BL-151이 지시 26 §1에 없는 merge 조건을 둔다): no disposition
+      - round 3 Claude (새 문맥) R3-7: low (수용 기준 여섯의 깨진 조건문): no disposition
+      - round 3 Claude (새 문맥) R3-8: low (낡거나 어긋난 기록의 세부): no disposition
+      - round 3 Claude (새 문맥) R3-9: low (approval_basis의 파일:줄이 곧 바뀔 파일을 가리킨다): no disposition
+      - round 3 Claude (새 문맥) R3-10: low (BL-202의 출처 보고서가 저장소에 없다): no disposition
+R19 statements (protected_reading), as the items carry them: 0
+exceptions used: 4
+      - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
+      - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
+      - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
+      - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
+counts:
+      items = 207
+      open = 158
+      PARTIALLY_IMPLEMENTED = 5
+      READY = 36
+      SCHEDULED = 44
+      BLOCKED = 5
+      NEEDS_APPROVAL = 68
+      VERIFIED_DONE = 15
+      DUPLICATE = 4
+      SUPERSEDED = 6
+      ACCEPTED_LIMITATION = 22
+      REJECTED = 2
+      open_Critical = 2
+      open_High = 29
+      open_Medium = 69
+      open_Low = 53
+      open_Enhancement = 5
+      open_decision = 68
+      open_merge = 30
+      open_no = 60
+      decision_P1 = 19
+      decision_later_phase = 47
+      decision_module = 2
+      open_target_P1 = 40
+      open_target_P2 = 68
+      open_target_P3 = 21
+      open_target_P4 = 6
+      open_target_P5 = 4
+      open_target_P6 = 0
+      open_target_P7 = 7
+      open_target_관련 모듈 변경 시 = 12
+      open_with_task = 41
+      tasks_linked = 24
+      members = 1264
+      candidates_registered = 379
+      tasks = 58
+not checked by a program (applied by reading; the reading is in the items):
+      - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
+      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
+      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether an R19 statement is true (the check sees that every name has one and prints them), and work on protected code that the item describes without any of the names R19 looks for (authentication, sessions, permissions, certificates, signatures, secrets: read item by item for the `no` and `merge` items, not for `decision`)
+      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)
+      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)
+      - whether related_requirements names the right ids (R10 checks presence)
+total flagged: 124
