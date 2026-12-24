@@ -1,0 +1,297 @@
+BL-006 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 고쳐진 줄은 한계 11이고 이 항목에 없다)… | DONE task
+BL-010 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-010 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-010 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-010 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-010 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): READY를 다시 보았다(줄마다의 결과: context/evidence/OPS-0… | date tag
+BL-011 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P4-003과 P4-004를 더… | date tag
+BL-012 SCHEDULED      note                                       P3-005   | …한 항목의 완료가 뒤 Phase의 task(P3-005, P4-005)를 기다리지 않게 한 것이다… | 기다리지 않는다고 적은 문장이다
+BL-012 SCHEDULED      note                                       P4-005   | …한 항목의 완료가 뒤 Phase의 task(P3-005, P4-005)를 기다리지 않게 한 것이다… | 기다리지 않는다고 적은 문장이다
+BL-014 SCHEDULED      note                                       BL-216   | …dge의 operation과 KnowledgeSource.state)을 BL-216(목표 P4)로 나눴다: 목표가 P3인 항목이 P3 뒤의 일을 구절로 들고 있었다(독립 리뷰 4차의 M17,… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-015 NEEDS_APPROVAL note                                       OPS-012  | …ADR-038이 적용된 뒤(그 변경이 main에서 검증되고 task OPS-012의 delivery에 적힌 뒤: ADR-038 "적용 시점")에는 gate의 통과가 소유자의 승인이 아니라 … | DONE task
+BL-017 NEEDS_APPROVAL note                                       P2-001   | …-013의 backlog 변경 목록의 반영): task catalog의 P2-001의 설계 선행이다(목록 3절)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-019 SCHEDULED      title                                      P2-004   | …gravity CLI의 공식 문서 검증이 없다 (ADR-005 미검증, P2-004 선행 조건)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-019 SCHEDULED      source_adr                                 P2-004   | …ADR-005 미검증 (P2-004 선행 조건)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-019 SCHEDULED      authorization_reading.real_execution       BL-020   | …실제 CLI의 실행은 BL-020의 일이다(소유자의 인증과 승인 뒤)… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-019 SCHEDULED      note                                       P2-004   | …task catalog의 P2-004의 선행이고, P2-001에는 세 번째 provider의 snapshot 부분에만 선행한다(BL-163과 같… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-019 SCHEDULED      note                                       P2-001   | …task catalog의 P2-004의 선행이고, P2-001에는 세 번째 provider의 snapshot 부분에만 선행한다(BL-163과 같다).… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-019 SCHEDULED      note                                       BL-163   | …001에는 세 번째 provider의 snapshot 부분에만 선행한다(BL-163과 같다).… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-020 SCHEDULED      note                                       P2-002   | …task catalog의 P2-002–P2-004와 P2-008이 푸는 항목이다(그 task들의 선행 조건이 아니다)… | 이 항목의 일을 하는 task다: 일을 하는 task는 선행이 아니다
+BL-020 SCHEDULED      note                                       P2-004   | …task catalog의 P2-002–P2-004와 P2-008이 푸는 항목이다(그 task들의 선행 조건이 아니다)… | 이 항목의 일을 하는 task다: 일을 하는 task는 선행이 아니다
+BL-020 SCHEDULED      note                                       P2-008   | …task catalog의 P2-002–P2-004와 P2-008이 푸는 항목이다(그 task들의 선행 조건이 아니다)… | 이 항목의 일을 하는 task다: 일을 하는 task는 선행이 아니다
+BL-022 NEEDS_APPROVAL note                                       P7-001   | …task catalog의 P7-001의 설계 선행이다.… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-023 NEEDS_APPROVAL members.id                                 P1-003C  | …config-no-independent-review-pr14-17 / P1-003C 리뷰 뒤 수정… | DONE task
+BL-024 NEEDS_APPROVAL note                                       BL-220   | …가 있다"를 뺐다(독립 리뷰 6차의 low R6-4): 5차가 그 일을 BL-220으로 나누면서 범위의 문장만 뒤에 더해, 첫 문장이 요구하는 것을 둘째 문장이 이 항목의 일이 아니라고 적고… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-026 READY          activation_condition                       P1-005C  | …지금 할 수 있다(task P1-005C: TODO이고 선행 task는 DONE이다)… | own task
+BL-027 READY          description                                P1-001D  | …HANDOFF 310행은 gateway가 Ack만 보낸다고 하지만 P1-001D 뒤로 pin과 update를 보낸다.… | DONE task
+BL-027 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-027 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-027 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-027 READY          note                                       BL-088   | …상태 줄의 두 줄은 BL-088로 옮겼다(ADR의 승인 상태를 적는 것은 소유자의 확인이 먼저다)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-027 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-027 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 글을 지금의 main(b0eca3d)에 대어 보았다… | date tag
+BL-031 READY          activation_condition                       P1-005C  | …지금 할 수 있다(task P1-005C: TODO이고 선행 task는 DONE이다)… | own task
+BL-035 BLOCKED        deferral_reason                            OPS-014  | …" 2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 목표와 우선순위를 고친 까닭(미룬 것이 아니라 당긴 것이다)… | date tag
+BL-035 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 활성화 조건이 "그 task는 P2-006과 P2-010 뒤다"라고 적는데 dep… | date tag
+BL-035 BLOCKED        note                                       BL-237   | …ows의 job을 두지 않는 것일 때의 갈래가 없다(같은 답을 기다리는 BL-237과 BL-250의 수용 기준에는 "그 전에는 Windows의 칸을 NOT_VERIFIED로 적는다"가 있다)… | 같은 것을 기다리는 다른 항목을 든 말이다: 서로 기다리지 않는다
+BL-035 BLOCKED        note                                       BL-250   | …을 두지 않는 것일 때의 갈래가 없다(같은 답을 기다리는 BL-237과 BL-250의 수용 기준에는 "그 전에는 Windows의 칸을 NOT_VERIFIED로 적는다"가 있다)… | 같은 것을 기다리는 다른 항목을 든 말이다: 서로 기다리지 않는다
+BL-037 BLOCKED        note                                       OPS-008  | …gate branch에 없는 것: OPS-008(그 branch가 갈라진 뒤에 merge되었다), P1-001A·B의 delivery, P1-001B의 #… | DONE task
+BL-037 BLOCKED        note                                       BL-088   | …앞의 것은 BL-088로, 뒤의 것은 BL-058로 옮겼다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-037 BLOCKED        members.gist                               P1-004B  | …P1-004B의 task 기록이 merge 뒤에도 IN_REVIEW·merged NO다… | DONE task
+BL-039 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 다시 쓰인 줄은 한계 6이고 이 항목에 없다: BL-125)… | DONE task
+BL-041 SUPERSEDED     verification_evidence                      P1-001D  | …ollowsTheGateway. 7일을 실제 시계로 기다린 검증은 없다(P1-001D reader의 영역)… | DONE task
+BL-041 SUPERSEDED     members.evidence                           P1-001D  | …ollowsTheGateway. 7일을 실제 시계로 기다린 검증은 없다(P1-001D reader의 영역).… | DONE task
+BL-045 NEEDS_APPROVAL activation_condition                       BL-247   | …구현의 방식은 BL-236의 답이 정하고 장비는 BL-247이 기다린다… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-045 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 Mac의 login keychain만 말하고 있었다(독립 리뷰 1차… | date tag
+BL-047 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): desktop Linux의 Secret Service를 실제로 쓰는 부분을 BL-… | date tag
+BL-048 READY          activation_condition                       BL-184   | …istener를 LAN에 여는 직접 연결 단계는 이 항목의 일이 아니다(BL-184: 소유자의 답이 먼저다)… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-048 READY          start_reading.use                          BL-045   | …실제 OS keychain의 길은 BL-045로 옮겼다(소유자의 동의가 먼저다)… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-048 READY          start_reading.use                          BL-184   | …직접 LAN 단계는 이 항목의 일이 아니라고 적은 문장이다(BL-184의 답 뒤): 이 항목에 남은 것은 그 답 없이 할 수 있다… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-055 NEEDS_APPROVAL description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 아직 원격에 없는 이력에도 같은 꼴의 주소가 있다(줄 `unpublished-hi… | date tag
+BL-055 NEEDS_APPROVAL acceptance_criteria                        BL-267   | …래대로 끝내고, 이 항목이 닫히는 것은 그것이 끝나기를 기다리지 않는다(BL-267이 이 항목의 답을 기다린다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-055 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 이 물음에 아직 원격에 없는 이력을 더했다(독립 리뷰 2차의 Codex CLI M… | date tag
+BL-055 NEEDS_APPROVAL note                                       BL-267   | …(2) 끝 문장이 이 항목의 완료를 BL-267의 완료에 걸고 있었다: BL-267은 이 항목의 답을 기다리므로 두 항목이 서로를 기다리는 글이 된다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-056 READY          note                                       BL-045   | …Windows)이 생긴 때 …")을 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035): READY인 항목이 오늘 채울 수 없는 구절을 들고 있었다(독립 리뷰 4차의 M19)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-056 READY          note                                       BL-035   | …이 생긴 때 …")을 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035): READY인 항목이 오늘 채울 수 없는 구절을 들고 있었다(독립 리뷰 4차의 M19)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-057 READY          description                                P1-001D  | … 일(pin 보내기, 다시 보낼 update 찾기)이 끝난 때부터 잰다(P1-001D에서 registry 조회 하나만큼 뒤로 갔다)… | DONE task
+BL-058 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-058 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-058 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-058 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-058 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): READY를 줄마다 다시 보았다(독립 리뷰 2차의 Codex CLI M9·M10과… | date tag
+BL-058 READY          members.gist                               P1-001D  | …ADR-024의 결정 23·24·한계 17 등이 P1-001D 뒤의 main과 다르다: ADR-031이 약속한 '보탬' 문장이 없다… | DONE task
+BL-059 NEEDS_APPROVAL note                                       P3-008   | … 것의 기록이 인증서 거절의 감사 기록이나 새 읽는 길을 요구할 때)와 P3-008(감사를 읽는 화면)의 그 부분의 설계 선행이다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-061 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P3-001의 설계안을 더했다(… | date tag
+BL-068 VERIFIED_DONE  description                                P1-003A  | …stConfig로 public key를 받아 head의 서명을 검증하고(P1-003A), 서버도 listRevisionFiles에서 서명을 검증한 뒤에만 파일 목록을 준다(P1-004E)… | DONE task
+BL-071 SCHEDULED      description                                P1-003E  | …P1-003E(main dde676b) 전에는 30초쯤마다였고 지금은 5초쯤마다다(ADR-034 한계 9)… | DONE task
+BL-071 SCHEDULED      note                                       P2-015   | …directory에 쓰기 시작하는 task — task catalog의 P2-015와 P2-002–P2-004의 그 부분 — 의 선행이다(활성화 조건 그대로)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-071 SCHEDULED      note                                       P2-002   | …y에 쓰기 시작하는 task — task catalog의 P2-015와 P2-002–P2-004의 그 부분 — 의 선행이다(활성화 조건 그대로)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-071 SCHEDULED      note                                       P2-004   | …작하는 task — task catalog의 P2-015와 P2-002–P2-004의 그 부분 — 의 선행이다(활성화 조건 그대로)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-072 SCHEDULED      approval_reason                            P1-003F  | …소유자가 지시 21로 이 일의 task(P1-003F)와 일정을 정했다 / 닿는 보호 경로: ADR-034 한계 12의 글을 그 결과로 고친다(task P1-0… | own task
+BL-072 SCHEDULED      note                                       BL-073   | …merge 때 명시 승인을 기다린다는 기존 규칙을 적은 것이다(N27의 BL-073에서 한 것과 같다: ADR-036 한계 6)… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-076 SCHEDULED      note                                       OPS-012  | …ADR-038이 적용된 뒤(그 변경이 main에서 검증되고 task OPS-012의 delivery에 적힌 뒤: ADR-038 "적용 시점")부터다… | DONE task
+BL-084 BLOCKED        note                                       P1-004H  | …이 항목의 절차는 그 commit에서 가져오는 것이 없지만 task P1-004H가 기다리므로 함께 기다린다… | own task
+BL-084 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): dependencies와 활성화 조건의 BL-123을 BL-267로 고쳤다… | date tag
+BL-084 BLOCKED        note                                       OPS-010  | …고친 것은 둘이다: 활성화 조건이 "task P1-004H는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고 blocked_on에 B… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-086 READY          activation_condition                       P1-003I  | …지금 할 수 있다(task P1-003I: TODO이고 선행 task는 DONE이다)… | own task
+BL-086 READY          note                                       BL-045   | …hain과 Windows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-086 READY          note                                       BL-035   | …ndows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-086 READY          note                                       P1-002B  | …2026-12-24(7차): 줄 "P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race"의 도구(변형 scr… | DONE task
+BL-086 READY          members.id                                 P1-002B  | …unverified-config-misc / P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race… | DONE task
+BL-091 READY          title                                      P1-002B  | …열린 low — 문서와 증거의 문장 (P1-002B, P1-004B, P1-004C, P1-006, OPS-006: "merge 뒤의 문서 commit에서 고… | DONE task
+BL-091 READY          title                                      P1-004B  | …열린 low — 문서와 증거의 문장 (P1-002B, P1-004B, P1-004C, P1-006, OPS-006: "merge 뒤의 문서 commit에서 고친다"고 한 것 … | DONE task
+BL-091 READY          title                                      P1-004C  | …열린 low — 문서와 증거의 문장 (P1-002B, P1-004B, P1-004C, P1-006, OPS-006: "merge 뒤의 문서 commit에서 고친다"고 한 것 포함)… | DONE task
+BL-091 READY          title                                      P1-006   | … 문서와 증거의 문장 (P1-002B, P1-004B, P1-004C, P1-006, OPS-006: "merge 뒤의 문서 commit에서 고친다"고 한 것 포함)… | DONE task
+BL-091 READY          title                                      OPS-006  | … 문장 (P1-002B, P1-004B, P1-004C, P1-006, OPS-006: "merge 뒤의 문서 commit에서 고친다"고 한 것 포함)… | DONE task
+BL-091 READY          description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤: 지금의 main과 대조): 이 글이 "가장 눈에 띄는 것"으로 든 둘 가운데 run… | date tag
+BL-091 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-091 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-091 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-091 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-091 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 상태가 바뀐 항목마다 글을 지금의 main(b0eca3d)에 대어 보았다(독립 리… | date tag
+BL-091 READY          note                                       OPS-010  | … 읽을 것이 작업 tree나 원격의 ref에 있는가, 그 일이 task OPS-010이 고쳐도 되는 것인가, 다른 항목의 일이거나 main에서 이미 끝난 것은 아닌가(줄마다의 결과: conte… | own task
+BL-091 READY          members.gist                               OPS-006  | …OPS-006 열린 low — ADR-029 한계 8·10과 감사 문서의 문장 (merge 뒤의 문서 commit에서 고… | DONE task
+BL-093 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 고쳐진 줄은 한계 3이고 이 항목에 없다)… | DONE task
+BL-094 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 고쳐진 줄은 한계 11이고 이 항목에 없다)… | DONE task
+BL-095 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 고쳐진 줄은 한계 4·15이고 이 항목에 없다)… | DONE task
+BL-096 ACCEPTED_LIMITATION approval_basis.covers                      OPS-009  | …it과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)(뒤에 고쳐진 줄은 한계 3이고 이 항목에 없다)… | DONE task
+BL-102 NEEDS_APPROVAL description                                OPS-012  | …: ADR-038이 적용된 뒤(그 변경이 main에서 검증되고 task OPS-012의 delivery에 적힌 뒤: ADR-038 "적용 시점")에는 gate의 통과에 소유자의 승인이 따로 없… | DONE task
+BL-102 NEEDS_APPROVAL target_milestone                           P1-003J  | …P1 gate의 재판정 보고 전(P1-003J가 main에서 확인된 뒤의 보고)… | gate의 재판정이나 그 보고의 순서를 적은 말이다: 이 항목은 그 보고 전에 하는 일이고 그것을 기다리지 않는다
+BL-102 NEEDS_APPROVAL note                                       OPS-012  | …ADR-038이 적용된 뒤(그 변경이 main에서 검증되고 task OPS-012의 delivery에 적힌 뒤: ADR-038 "적용 시점")에는 통과한 gate의 보고가 답을 기다리지 않… | DONE task
+BL-108 VERIFIED_DONE  description                                P1-006   | … dist가 든) binary가 나오므로 "배포 image의 build(P1-006)가 web-dist를 먼저 하도록 묶어야 한다"고 했다… | DONE task
+BL-108 VERIFIED_DONE  deferral_reason                            P1-006   | …의 Playwright test가 본다 / 배포 image의 build(P1-006)가 `web-dist`를 먼저 하도록 묶어야 한다 / P1-004D의 `scripts/test-e2e.sh… | DONE task
+BL-108 VERIFIED_DONE  deferral_reason                            P1-004D  | …ld(P1-006)가 `web-dist`를 먼저 하도록 묶어야 한다 / P1-004D의 `scripts/test-e2e.sh`도 같은 것을 고쳐야 한다… | DONE task
+BL-110 NEEDS_APPROVAL note                                       BL-246   | …viewport만 넓히는 것은 BL-246이고 이 답을 기다리지 않는다.… | 기다리지 않는다고 적은 문장이다
+BL-112 NEEDS_APPROVAL note                                       P7-001   | …목록은 이 일을 task catalog의 P7-001(Administration)의 설계 선행으로 이었고, registry는 열리는 조건을 "사용자가 범위와 P… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-114 READY          description                                P1-004E  | …P1-004E 증거의 "확인하지 못한 것" 가운데 그 뒤에도 확인되지 않은 것이다… | DONE task
+BL-115 SUPERSEDED     verification_evidence                      OPS-004  | …context 문서의 정합화는 OPS-004(PR #27)와 그 뒤의 기록이 했다… | DONE task
+BL-115 SUPERSEDED     members.evidence                           OPS-004  | …context 문서의 정합화는 OPS-004(PR #27)와 그 뒤의 기록이 했다… | DONE task
+BL-116 SCHEDULED      note                                       BL-224   | …026-12-24(5차): P2 뒤의 data가 있어야 하는 줄 열셋을 BL-224로 나눴다: 목표가 P2인 항목이 뒤 Phase의 화면을 줄로 들고 있었다(독립 리뷰 4차의 M17, 규칙 … | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-116 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): BL-224에서 P2의 줄 넷을 옮겨 왔다(독립 리뷰 1차의 Codex CLI M… | date tag
+BL-116 SCHEDULED      note                                       BL-035   | … 그 task의 선행을 이 항목의 글이 들면 그것은 이 항목의 선행이다(BL-035에 P2-006과 P2-010을 적은 것과 같다)… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-116 SCHEDULED      note                                       P2-006   | … 선행을 이 항목의 글이 들면 그것은 이 항목의 선행이다(BL-035에 P2-006과 P2-010을 적은 것과 같다)… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-116 SCHEDULED      note                                       P2-010   | …목의 글이 들면 그것은 이 항목의 선행이다(BL-035에 P2-006과 P2-010을 적은 것과 같다)… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-120 PARTIALLY_IMPLEMENTED note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): dependencies와 활성화 조건의 BL-123을 BL-267로 고쳤다… | date tag
+BL-120 PARTIALLY_IMPLEMENTED note                                       OPS-010  | …고친 것은 둘이다: 활성화 조건이 "task P1-004F는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고 blocked_on에 B… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-121 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): dependencies와 활성화 조건의 BL-123을 BL-267로 고쳤다… | date tag
+BL-121 BLOCKED        note                                       P1-004G  | …고친 것은 둘이다: 활성화 조건이 "task P1-004G는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고… | own task
+BL-121 BLOCKED        note                                       OPS-010  | …고친 것은 둘이다: 활성화 조건이 "task P1-004G는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고 blocked_on에 B… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-122 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): dependencies와 활성화 조건의 BL-123을 BL-267로 고쳤다… | date tag
+BL-122 BLOCKED        note                                       P1-004H  | …고친 것은 둘이다: 활성화 조건이 "task P1-004H는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고… | own task
+BL-122 BLOCKED        note                                       OPS-010  | …고친 것은 둘이다: 활성화 조건이 "task P1-004H는 task OPS-010을 기다린다"고 적던 것(그 task의 depends_on에서 OPS-010을 빼고 blocked_on에 B… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 이 글의 첫 부분(P1-004B의 출처 commit과 리뷰받은 head가 원격에 … | date tag
+BL-123 BLOCKED        description                                BL-055   | …31..076edb9`의 commit 21개 모두) 그대로 올리는 것이 BL-055의 답을 기다린다… | BL-267로 나눈 몫이 기다리는 것을 적은 말이다: 이 항목에 남은 일은 그 답을 기다리지 않는다
+BL-123 BLOCKED        target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-123 BLOCKED        activation_condition                       OPS-009  | …기다리던 OPS-009의 기록은 2026-12-24에 채워졌다(main b0eca3d): 남은 것은 입력이다… | DONE task
+BL-123 BLOCKED        activation_condition                       OPS-010  | …task OPS-009가 DONE으로 기록되면 시작할 수 있다(task OPS-010은 OPS-009를 기다린다: 이 항목을 등록한 registry가 main에 있어야 그 task가 그것을 가… | own task
+BL-123 BLOCKED        note                                       BL-230   | …BL-230이 그 원문의 정의를 기다린다(독립 리뷰 5차의 M19)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        note                                       BL-232   | …더링 비교가 읽는 옛 Compose 입력(commit 70713f6): BL-232가 기다린다(독립 리뷰 6차의 M19)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): BLOCKED 그대로다… | date tag
+BL-123 BLOCKED        note                                       OPS-009  | …기다리던 "OPS-009가 main에서 DONE으로 기록되는 것"은 채워졌으나(main b0eca3d) 이 항목은 오늘 시작할 수 … | DONE task
+BL-123 BLOCKED        note                                       BL-055   | …계정>@<장비 host 이름>.local` 꼴이어서 그대로 올리는 것이 BL-055의 답을 기다리고, BL-055의 목표는 P2다(이 항목의 목표 P1 안에서 채울 수 없는 구절: 적용 세부… | BL-267로 나눈 몫이 기다리는 것을 적은 말이다: 이 항목에 남은 일은 그 답을 기다리지 않는다
+BL-123 BLOCKED        note                                       BL-084   | …BL-084·BL-120·BL-121·BL-122가 기다리는 것도 그 구절이어서 그 넷의 dependencies를 BL… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        note                                       BL-120   | …BL-084·BL-120·BL-121·BL-122가 기다리는 것도 그 구절이어서 그 넷의 dependencies를 BL-267로 고… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        note                                       BL-121   | …BL-084·BL-120·BL-121·BL-122가 기다리는 것도 그 구절이어서 그 넷의 dependencies를 BL-267로 고쳤다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        note                                       BL-122   | …BL-084·BL-120·BL-121·BL-122가 기다리는 것도 그 구절이어서 그 넷의 dependencies를 BL-267로 고쳤다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        note                                       BL-268   | …-L10, A7, A8)이 그 원문 없이는 무엇을 고칠지 정할 수 없어 BL-268로 나뉘었고 그 항목이 이 보존을 기다린다(독립 리뷰 2차의 Codex CLI M9)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        note                                       BL-267   | …P1-004B의 출처 commit을 원격에 두는 일(BL-267)은 이제 BL-055의 "아직 원격에 없는 이력"의 답을 기다린다: 이 항목의 수용 기준이 든 local … | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-123 BLOCKED        members.gist                               BL-230   | …vidence/P1-006/에 넣고, 남아 있지 않으면 그렇게 적는다: BL-230이 기다린다(독립 리뷰 5차의 M19)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        members.gist                               BL-232   | …BL-232가 기다린다(독립 리뷰 6차의 M19)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        members.gist                               BL-268   | …idence/P1-004B/에 넣고, 남아 있지 않으면 그렇게 적는다: BL-268이 기다린다(OPS-014 독립 리뷰 2차의 Codex CLI M9)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-123 BLOCKED        members.gist                               OPS-014  | …B/에 넣고, 남아 있지 않으면 그렇게 적는다: BL-268이 기다린다(OPS-014 독립 리뷰 2차의 Codex CLI M9)… | date tag
+BL-124 VERIFIED_DONE  description                                P1-004B  | …P1-004B의 기록은 #30이 main에 들어간 뒤의 문서 PR에서 context/audits/CLOSED_UNMERG… | DONE task
+BL-125 NEEDS_APPROVAL description                                P1-004H  | …뽑은 것: 한계 6(P3), 10·16의 미검증, 12·18·19·23(P1-004H), 17(ADR-031 뒤 낡음), 21(P1-004F), 22(P1-004G), 24·25·26(열린 l… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-129 READY          activation_condition                       P1-006A  | …지금 할 수 있다(task P1-006A: TODO이고 선행 task는 DONE이다)… | own task
+BL-130 READY          activation_condition                       P1-006B  | …지금 할 수 있다(task P1-006B: TODO이고 선행 task는 DONE이다)… | own task
+BL-130 READY          activation_condition                       OPS-009  | …에 있다(7차에 script마다 읽었다: context/evidence/OPS-009/README.md의 "7차: 고친 결과")… | DONE task
+BL-130 READY          note                                       BL-230   | …2026-12-24(6차): 정의가 저장소에 없는 줄 둘을 BL-230으로 나눴다(독립 리뷰 5차의 M19): 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-131 SCHEDULED      note                                       P1-006C  | …task(P1-006C)는 있으나 활성화 조건이 "P1 gate 뒤"이고 gate는 아직 판정 전이다: 오늘 시작할 수 있는 일이… | own task
+BL-131 SCHEDULED      note                                       BL-265   | …그 줄에 이 항목을 적는 것은 그 문서를 고치는 BL-265의 줄로 두었다(2026-12-24(OPS-014, 독립 리뷰 1차 뒤)에 고친 문장이다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-131 SCHEDULED      note                                       OPS-014  | … 것은 그 문서를 고치는 BL-265의 줄로 두었다(2026-12-24(OPS-014, 독립 리뷰 1차 뒤)에 고친 문장이다… | date tag
+BL-132 SCHEDULED      activation_condition                       P1-006C  | …P1-006C와 같은 PR에서(새 probe를 두는 곳이 거기다)… | 이 항목의 일을 하는 task다: 일을 하는 task는 선행이 아니다
+BL-133 DUPLICATE      title                                      P1-006   | …P1-006이 main에 들어간 뒤의 기록 정리 — PR #37에 있었다(그 PR은 2026-12-24에 main에 들… | DONE task
+BL-133 DUPLICATE      verification_evidence                      OPS-007  | …열린 PR #37(OPS-007 후속)이 P1-006의 merge 뒤 기록(ACTIVE_TASKS의 P1-006, HANDOFF, PROJ… | DONE task
+BL-133 DUPLICATE      verification_evidence                      P1-006   | …열린 PR #37(OPS-007 후속)이 P1-006의 merge 뒤 기록(ACTIVE_TASKS의 P1-006, HANDOFF, PROJECT_STATUS, … | DONE task
+BL-138 NEEDS_APPROVAL description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): UI 명세의 `/workers` update 조작을 BL-224(`no`)에서 이… | date tag
+BL-138 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): UI 명세의 `/workers` update 조작의 줄을 BL-224에서 옮겨 왔… | date tag
+BL-140 READY          activation_condition                       P1-004I  | …지금 할 수 있다(task P1-004I: TODO이고 선행 task는 DONE이다)… | own task
+BL-140 READY          note                                       P1-004I  | …상태는 READY 그대로다(task P1-004I는 TODO이고 선행 P1-004C는 DONE이다): 활성화 조건이 그것을 적게 고쳤다… | own task
+BL-140 READY          note                                       P1-004C  | …상태는 READY 그대로다(task P1-004I는 TODO이고 선행 P1-004C는 DONE이다): 활성화 조건이 그것을 적게 고쳤다… | DONE task
+BL-141 READY          note                                       P1-004J  | …소유자의 결정이 먼저이고 task P1-004J의 범위가 아니다).… | own task
+BL-151 VERIFIED_DONE  note                                       BL-150   | …26-12-24(지시 26): runner 등록의 결정이 내려져(삭제, BL-150) 이 항목이 그 결정을 기다리던 의존을 지웠다… | closed item (VERIFIED_DONE)
+BL-151 VERIFIED_DONE  note                                       BL-200   | …"BL-200의 답이 오기 전에는 그 부분을 merge하지 않는다"는 문장과 그 의존을 지웠다: 총괄 agent의 결정이… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-151 VERIFIED_DONE  note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): `related_commit`을 채웠다(PR #37의 merge commit. A… | date tag
+BL-153 BLOCKED        description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤: 지금의 main과 대조): 이 글의 첫 문장은 더는 맞지 않는다… | date tag
+BL-153 BLOCKED        target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-153 BLOCKED        activation_condition                       OPS-009  | …기다리던 OPS-009의 기록은 2026-12-24에 채워졌다(main b0eca3d)… | DONE task
+BL-153 BLOCKED        activation_condition                       OPS-010  | …task OPS-009가 DONE으로 기록되면 시작할 수 있다(task OPS-010은 OPS-009를 기다린다: 이 항목을 등록한 registry가 main에 있어야 그 task가 그것을 가… | own task
+BL-153 BLOCKED        acceptance_criteria                        P1-004C  | …그 결과가 main의 기록(Codex)과 다르면 P1-004C의 task 기록이 commit 범위마다의 구현 provider를 그 결과대로 적는다.… | DONE task
+BL-153 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): BLOCKED 그대로이고 일을 좁혔다… | date tag
+BL-156 READY          description                                OPS-014  | …2026-12-25(OPS-014, 독립 리뷰 5차 뒤): HANDOFF의 그 절은 이 항목의 일이 아니다: BL-270으로 옮겼다(GitH… | date tag
+BL-156 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-156 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-156 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-156 READY          deferral_reason                            OPS-006  | …OPS-006이 main에 들어가고 그 reviewer가 B11-M1을 닫았다고 한 뒤에 DONE으로 바꾼다 / 아직 고… | DONE task
+BL-156 READY          authorization_reading.pending_decision     BL-270   | …없다: 남은 구절과 줄은 BL-270의 답을 기다리지 않는다(그 항목으로 옮긴 구절만 그 답을 기다린다)… | 기다리지 않는다고 적은 문장이다
+BL-156 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-156 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 글을 지금의 main(b0eca3d)에 대어 보았다… | date tag
+BL-163 SCHEDULED      note                                       P2-004   | …task catalog의 P2-004의 선행이고, P2-001에는 세 번째 provider의 snapshot 부분에만 선행한다.… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-163 SCHEDULED      note                                       P2-001   | …task catalog의 P2-004의 선행이고, P2-001에는 세 번째 provider의 snapshot 부분에만 선행한다.… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-164 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 활성화 조건이 "P2-002(Claude Code)와 P2-003(Codex)의 … | date tag
+BL-168 SCHEDULED      note                                       BL-194   | …2, P4의 것은 BL-193, 세 번째 provider의 리뷰 역할은 BL-194. 이 항목의 완료는 P4의 task(P4-000)를 기다리지 않는다: TG-10은 등록의 "준비"이고 P3… | 기다리지 않는다고 적은 문장이다
+BL-175 BLOCKED        target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-175 BLOCKED        activation_condition                       OPS-009  | …기다리던 OPS-009의 기록은 2026-12-24에 채워졌다(main b0eca3d)… | DONE task
+BL-175 BLOCKED        activation_condition                       OPS-010  | …task OPS-009가 DONE으로 기록되면 시작할 수 있다(task OPS-010은 OPS-009를 기다린다: 이 항목을 등록한 registry가 main에 있어야 그 task가 그것을 가… | own task
+BL-175 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): BLOCKED 그대로다… | date tag
+BL-177 SCHEDULED      description                                P1-003E  | …P1-003E의 마지막 측정(b6c1234)에서 offline 뒤 재접속 세 번 가운데 첫 번째가 길을 다시 연 때부터 … | DONE task
+BL-177 SCHEDULED      protected_reading.changes                  BL-228   | …Worker의 code와 ADR은 고치지 않는다: 값을 바꾸는 것은 BL-228의 답 뒤의 일이다… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-178 SCHEDULED      protected_reading.changes                  BL-228   | …Worker의 code와 ADR은 고치지 않는다: 값을 바꾸는 것은 BL-228의 답 뒤의 일이다… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-180 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-180 READY          activation_condition                       OPS-011  | …지금 할 수 있다(task OPS-011: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-180 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-011: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-180 READY          note                                       P1-GATE  | …te의 재판정 보고 전"으로 고쳤다: gate는 통과가 아니고(task P1-GATE는 BLOCKED) P1-003J 뒤에 다시 판정한다… | gate의 재판정이나 그 보고의 순서를 적은 말이다: 이 항목은 그 보고 전에 하는 일이고 그것을 기다리지 않는다
+BL-180 READY          note                                       P1-003J  | …다: gate는 통과가 아니고(task P1-GATE는 BLOCKED) P1-003J 뒤에 다시 판정한다… | gate의 재판정이나 그 보고의 순서를 적은 말이다: 이 항목은 그 보고 전에 하는 일이고 그것을 기다리지 않는다
+BL-180 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-180 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): READY를 다시 보았다(줄마다의 결과: context/evidence/OPS-0… | date tag
+BL-181 NEEDS_APPROVAL title                                      OPS-009  | …e_bundle.py)가 main에 없다: 검증 script의 변경이라 OPS-009에서 빼 따로 승인을 기다린다… | DONE task
+BL-181 NEEDS_APPROVAL note                                       OPS-009  | …승인하면 branch `agent/OPS-009-2`의 PR이 독립 리뷰와 CI 뒤에 들어간다… | DONE task
+BL-184 NEEDS_APPROVAL acceptance_criteria                        P1-001G  | …(가)·(나)면 task P1-001G가 그 조건 안에서 직접 LAN 단계를 돌리고 끝난 뒤 listener를 닫은 것까지 증거에 남긴다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-188 SCHEDULED      activation_condition                       P7-001   | …P7의 다중 tenant 운영(P7-001 이후)을 계획할 때… | 다중 tenant 운영이 무엇인지를 적은 말이다(P7-001 뒤의 운영): 이 항목은 그 운영을 계획할 때 하는 평가이고 그 task가 끝나기를 기다리지 않는다
+BL-189 READY          acceptance_criteria                        P1-003J  | …이 결정으로 닫히지 않는다: P1-003J가 main에서 확인되고 다시 잰 결과가 있는 변경에서 닫는다.… | own task
+BL-189 READY          note                                       P1-003J  | …닫지 않았다: P1-003J의 전달과 다시 잰 결과가 있어야 한다… | own task
+BL-191 SCHEDULED      note                                       BL-203   | …2026-12-24(4차): dependencies에서 BL-203를 뺐다: 두 항목이 서로를 선행으로 적어 모든 의존을 완료의 선행으로 읽으면 돌았다(독립 리뷰 3차의 lo… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-192 SCHEDULED      description                                P3-006   | …ROADMAP은 P3-006·P3-007·P4-000이 더하는 시간을 P2의 검증 결과가 나온 뒤에 적는다고 했다.… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      description                                P3-007   | …ROADMAP은 P3-006·P3-007·P4-000이 더하는 시간을 P2의 검증 결과가 나온 뒤에 적는다고 했다.… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      description                                P4-000   | …ROADMAP은 P3-006·P3-007·P4-000이 더하는 시간을 P2의 검증 결과가 나온 뒤에 적는다고 했다.… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      deferral_reason                            P3-006   | …P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      deferral_reason                            P3-007   | …P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      deferral_reason                            P4-000   | …P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다… | 그 task들의 기간을 적는 일이다: 기다리는 것은 P2의 검증 결과(이 항목 자신의 일: P2-001–P2-005)이고 그 task들이 아니다
+BL-192 SCHEDULED      note                                       BL-168   | …2026-12-24: BL-168에서 나눴다(한 항목의 완료가 뒤 Phase의 task를 기다리지 않게)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-193 SCHEDULED      note                                       OPS-012  | …. ADR-038이 적용된 뒤(그 변경이 main에서 검증되고 task OPS-012의 delivery에 적힌 뒤: ADR-038 "적용 시점")부터다… | DONE task
+BL-194 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P2-004를 더했다(독립 리뷰… | date tag
+BL-198 READY          activation_condition                       P1-003I  | …지금 할 수 있다(task P1-003I: TODO이고 선행 task는 DONE이다)… | own task
+BL-200 NEEDS_APPROVAL target_milestone                           P1-003J  | …P1 gate의 재판정 보고 전(P1-003J가 main에서 확인된 뒤의 보고)… | gate의 재판정이나 그 보고의 순서를 적은 말이다: 이 항목은 그 보고 전에 하는 일이고 그것을 기다리지 않는다
+BL-200 NEEDS_APPROVAL note                                       BL-151   | …2026-12-24: BL-151에서 나눴다(소유자의 결정이 먼저인 것을 개발이 진행 중인 항목에 섞지 않는다: ADR-036 적용 세부 3… | closed item (VERIFIED_DONE)
+BL-201 VERIFIED_DONE  description                                P1-004B  | …main의 감사 기록 제목과 본문, 복구 기록의 P1-004B 줄이 그 뒤 고쳐져 있다.… | DONE task
+BL-202 BLOCKED        authorization_reading.approved_value       BL-102   | …26-12-24 전의 글은 여기에 "Phase의 승인은 소유자의 것이고 BL-102가 묻는다"고 적었다: 소유자 지시 31(ADR-038) 뒤에는 gate의 통과가 gate 보고서를 본 독립… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-210 BLOCKED        authorization_reading.approved_value       BL-102   | …26-12-24 전의 글은 여기에 "Phase의 승인은 소유자의 것이고 BL-102가 묻는다"고 적었다: 소유자 지시 31(ADR-038) 뒤에는 gate의 통과가 gate 보고서를 본 독립… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-211 NEEDS_APPROVAL target_milestone                           P1-003J  | …P1 gate의 재판정 보고 전(P1-003J가 main에서 확인된 뒤의 보고)… | gate의 재판정이나 그 보고의 순서를 적은 말이다: 이 항목은 그 보고 전에 하는 일이고 그것을 기다리지 않는다
+BL-212 READY          description                                BL-202   | … 넷 가운데 문장만 고치면 되는 둘이다(나머지 둘은 재판정을 기다린다: BL-202)… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-212 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-212 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-212 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-212 READY          deferral_reason                            OPS-010  | …task OPS-010이 OPS-009를 기다린다… | own task
+BL-212 READY          deferral_reason                            OPS-009  | …task OPS-010이 OPS-009를 기다린다… | DONE task
+BL-212 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-212 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): READY를 줄마다 다시 보았다(독립 리뷰 2차의 Codex CLI M10: 줄마… | date tag
+BL-213 SCHEDULED      note                                       P5-005   | …task catalog의 P5-005의 선행이다.… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-214 READY          target_milestone                           OPS-009  | …OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전… | DONE task
+BL-214 READY          activation_condition                       OPS-010  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | own task
+BL-214 READY          activation_condition                       OPS-009  | …지금 할 수 있다(task OPS-010: TODO이고 선행 task OPS-009는 DONE이다)… | DONE task
+BL-214 READY          acceptance_criteria                        OPS-010  | …(1) task OPS-010의 변경이 registry가 인용하는 파일을 고친 뒤 `context/evidence/OPS-009/regi… | own task
+BL-214 READY          deferral_reason                            OPS-010  | …task OPS-010이 OPS-009를 기다린다… | own task
+BL-214 READY          deferral_reason                            OPS-009  | …task OPS-010이 OPS-009를 기다린다… | DONE task
+BL-214 READY          note                                       OPS-009  | …기다리던 것은 "OPS-009(PR #48)가 main에 들어와 DONE으로 기록되는 것" 하나였고 그것은 main b0eca3d에서 채… | DONE task
+BL-214 READY          note                                       OPS-010  | …이 항목의 (1)이 적은 것(task OPS-010의 변경이 인용된 파일을 고친 뒤의 확인)은 그대로 그 task의 일이다… | own task
+BL-214 READY          note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): (2)(PR #48의 본문의 옛 수)는 지금 고쳐져 있다: 수용 기준에 그 사실을… | date tag
+BL-217 NEEDS_APPROVAL members.gist                               P0-004   | …P3(ADR-012 결정 1이 P0-004 이후에서 P3로 옮겼다)… | DONE task
+BL-224 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 독립 리뷰 1차의 Codex CLI M4(medium)와 새 문맥의 Claude … | date tag
+BL-224 SCHEDULED      note                                       BL-024   | …terminal attach가 기다리는 두 답(BL-024, BL-259)도 그 줄과 함께 BL-116의 dependencies로 갔다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-224 SCHEDULED      note                                       BL-259   | …terminal attach가 기다리는 두 답(BL-024, BL-259)도 그 줄과 함께 BL-116의 dependencies로 갔다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-225 NEEDS_APPROVAL deferral_reason                            OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 목표를 고친 까닭(미룬 것이 아니라 묻는 때를 당긴 것이다)… | date tag
+BL-225 NEEDS_APPROVAL note                                       P6-004   | …권장: P6-004의 계획에서 필요한 metric을 먼저 정하고, ADR-009 표 A에 이미 있는 exporter(otlpt… | 권장한 답의 내용이다(agent의 의견): 그 답 안에서의 순서이고 이 항목의 조건이 아니다
+BL-225 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-25(OPS-014, 독립 리뷰 5차 뒤): 묻는 때를 P2로 당기면서 수용 기준은 main의 글 그대로 두었다("정한 범위의… | date tag
+BL-227 NEEDS_APPROVAL note                                       P2-011   | …인: task catalog의 P2-002–P2-005, P2-008, P2-011의 실제 CLI 검증 단계와 P3-006의 실제 provider 실행에 선행한다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-227 NEEDS_APPROVAL note                                       P3-006   | …2–P2-005, P2-008, P2-011의 실제 CLI 검증 단계와 P3-006의 실제 provider 실행에 선행한다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-227 NEEDS_APPROVAL note                                       P2-015   | …(ㄴ) 소유자의 실제 Runtime 설정에 쓰는 검증: P2-015의 그 검증 단계에 선행한다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-227 NEEDS_APPROVAL note                                       P2-001   | …fake fixture로 하는 구현, P2-001의 계약, 임시 directory에서의 변환과 그 test에는 선행하지 않는다… | 기다리지 않는다고 적은 문장이다
+BL-230 BLOCKED        title                                      P1-006B  | …P1-006B의 줄 가운데 정의가 저장소에 없는 것: 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-232 BLOCKED        note                                       BL-230   | …리뷰 보고서의 정의를 기다리는 BL-230에 더하지 않고 따로 둔 까닭: 기다리는 것이 다르고(옛 Compose 파일), 되찾는 길이 다르며, 한쪽을… | 같은 것을 기다리는 다른 항목을 든 말이다: 서로 기다리지 않는다
+BL-234 NEEDS_APPROVAL description                                BL-102   | …BL-102 항은 그 항목의 갱신을 "PR #48에서 하거나 그 뒤에 한다"고 적는데 그 갱신은 PR #48에서 했다(… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-235 SCHEDULED      description                                P2-006   | …task catalog의 P2-001(분석과 interface)과 P2-006(macOS·Linux 구현과 지금 code를 그 뒤로 옮기기)이 이 일을 한다.… | 이 항목의 일을 하는 task다: 일을 하는 task는 선행이 아니다
+BL-236 NEEDS_APPROVAL description                                P2-007   | … "별도 승인으로 남는 것" 10이 이것이고, task catalog의 P2-007 줄은 이 결정을 그 task의 선행으로 적는다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-236 NEEDS_APPROVAL activation_condition                       P2-007   | …서 쓸 수 있는 방식을 견주어 낸 때에 묻는다(task catalog의 P2-007의 선행)… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-236 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 수용 기준이 "그 job은 BL-245의 답 뒤에 생긴다"고 적는데 depende… | date tag
+BL-239 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 BL-071을 더했다(독립 리뷰 3차 뒤에 모든 칸의 순… | date tag
+BL-239 SCHEDULED      note                                       BL-116   | …은 그 task의 선행이고 이 항목의 조건이 아니다"라고 적고 있었다: BL-116과 같은 꼴이다(이 항목의 글이 든, 일을 하는 task의 선행)… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-241 SCHEDULED      description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤: 지금의 main과 대조): 위의 "확인한 기록이 없다"는 일부만 맞다… | date tag
+BL-241 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 글을 지금의 main(b0eca3d)에 대어 보았다: ADR-032가 Intel … | date tag
+BL-243 NEEDS_APPROVAL note                                       BL-047   | …(같은 NAS를 세션 없는 Linux의 Worker 검증에 쓰는 것)는 BL-047(P2)이 그 답을 기다려서 목표 Phase가 다른 BL-260으로 나눴다.… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-243 NEEDS_APPROVAL note                                       BL-260   | … 것)는 BL-047(P2)이 그 답을 기다려서 목표 Phase가 다른 BL-260으로 나눴다.… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-245 NEEDS_APPROVAL description                                P2-010   | …task catalog의 P2-010이 이 답을 선행으로 둔다.… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-245 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 앞선 것으로 든 BL-241과 BL-242를 dependencies… | date tag
+BL-245 NEEDS_APPROVAL note                                       BL-236   | …우선순위의 순서로만 일을 잡으면 Windows의 줄(BL-035, BL-236의 수용 기준, BL-238, BL-250의 Windows 부분)이 Low 둘 뒤에서 멈춘다: P2에 들어가… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-245 NEEDS_APPROVAL note                                       BL-238   | …을 잡으면 Windows의 줄(BL-035, BL-236의 수용 기준, BL-238, BL-250의 Windows 부분)이 Low 둘 뒤에서 멈춘다: P2에 들어가면 그 둘을 첫 일로 잡는다… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-245 NEEDS_APPROVAL note                                       BL-250   | …ndows의 줄(BL-035, BL-236의 수용 기준, BL-238, BL-250의 Windows 부분)이 Low 둘 뒤에서 멈춘다: P2에 들어가면 그 둘을 첫 일로 잡는다… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-246 SCHEDULED      authorization_reading.names.use            BL-249   | …것을 적은 말이다: 그 칸은 NOT_VERIFIED로 적고 실제 기기는 BL-249의 답 뒤의 일이다… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-248 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P2-009를 더했다(독립 리뷰… | date tag
+BL-249 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P2-014를 더했다(독립 리뷰… | date tag
+BL-250 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 P2-016을 P2-006·P2-007·P2-010 뒤로 적는데 d… | date tag
+BL-251 SCHEDULED      authorization_reading.real_execution       BL-227   | …서의 provider CLI 로그인과 실제 실행은 범위에서 뺐다(그것은 BL-227의 답 뒤의 일이고 다른 항목의 것이다)… | 다른 항목의 기다림이나 이 항목의 범위 밖으로 뺀 일을 적은 말이다: 이 항목의 일은 그것을 기다리지 않는다
+BL-251 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 "P2-006 뒤에 P2-008이 한다"고 적는데 dependenc… | date tag
+BL-253 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 BL-227을 그 한 경우의 몫으로 더했다(독립 리뷰 3… | date tag
+BL-256 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 활성화 조건이 "P2-001이 event 종류마다 schema와 구분을 정한 뒤에… | date tag
+BL-259 NEEDS_APPROVAL description                                P2-001   | …r의 terminal interface의 계약(task catalog의 P2-001)은 이 답을 기다리지 않는다… | 기다리지 않는다고 적은 문장이다
+BL-260 NEEDS_APPROVAL note                                       BL-047   | …BL-047(P2)이 이 답을 기다린다… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-260 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 앞선 것으로 든 BL-251을 dependencies에 적었다(독립… | date tag
+BL-261 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 "그 task는 P2-012 뒤다"고 적는데 dependencies… | date tag
+BL-264 BLOCKED        note                                       BL-241   | …확인과 기록(BL-241·BL-242: SCHEDULED)과 장비를 기다리는 검증(BLOCKED)은 상태가 달라 따로 두었다(소유자… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-264 BLOCKED        note                                       BL-242   | …확인과 기록(BL-241·BL-242: SCHEDULED)과 장비를 기다리는 검증(BLOCKED)은 상태가 달라 따로 두었다(소유자 지시 30의… | 순서를 적은 말이 아니다(다른 항목을 예나 목록으로 든 말이거나 낱말만 걸렸다)
+BL-265 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 줄 하나와 수용 기준의 문장 하나를 더했다: 플랫폼 표가 BL-131을 알려진 한… | date tag
+BL-267 BLOCKED        description                                OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 기다리는 것은 BL-055의 물음 가운데 "아직 원격에 없는 이력"의 답이다(그 … | date tag
+BL-267 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 1차 뒤): BL-123에서 나눴다… | date tag
+BL-267 BLOCKED        note                                       BL-123   | …닭: 이 구절은 BL-055(목표 P2)의 답을 기다려서 목표가 P1인 BL-123 안에서 채울 수 없다(ADR-036 적용 세부 12 (나)·(다), registry 규칙 13)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-267 BLOCKED        note                                       OPS-010  | …task P1-004F·G·H의 depends_on(OPS-010)은 이 구절이 BL-123에 있던 때에 적은 것이다(1차 뒤에는 그대로 두었고 2차 뒤에 고쳤다: 아래)… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-267 BLOCKED        note                                       P1-004F  | …120, BL-121, BL-122의 dependencies와 task P1-004F·G·H의 blocked_on. 이 항목이 끝나면 그 넷을 다시 가르고 그 task들의 blocked_on을… | 거꾸로다: 그 task나 항목이 이 항목(의 답·결과)을 기다린다. 이 항목이 선행이다
+BL-268 BLOCKED        deferral_reason                            BL-230   | …같은 꼴로 같은 것을 기다리는 BL-230과 같은 목표로 두었다.… | 같은 것을 기다리는 다른 항목을 든 말이다: 서로 기다리지 않는다
+BL-268 BLOCKED        note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): BL-091에서 줄 셋을 나눴다(독립 리뷰 2차의 Codex CLI M9)… | date tag
+BL-268 BLOCKED        note                                       BL-230   | …같은 꼴의 앞선 항목이 BL-230이다(P1-006의 줄, 같은 BL-123을 기다린다): 수용 기준의 두 갈래를 그 항목과 같게 적었다… | 같은 것을 기다리는 다른 항목을 든 말이다: 서로 기다리지 않는다
+BL-268 BLOCKED        note                                       P1-006   | …같은 꼴의 앞선 항목이 BL-230이다(P1-006의 줄, 같은 BL-123을 기다린다): 수용 기준의 두 갈래를 그 항목과 같게 적었다… | DONE task
+BL-269 SCHEDULED      description                                P1-001D  | …t", 734행의 "the runbook's second case")이 P1-001D의 7차 뒤에 없앤 rollback 뒤의 분류를 아직 가리킨다(같은 지적의 문서 쪽은 BL-058의 줄 `C… | DONE task
+BL-269 SCHEDULED      source_review_finding                      BL-058   | …BL-058에서 나눈 것은 OPS-014 독립 리뷰 2차 뒤의 줄마다의 대조다… | 나누거나 옮기거나 고친 일의 기록이다(앞의 글을 따온 것 포함): 지금의 순서가 아니다
+BL-269 SCHEDULED      source_review_finding                      OPS-014  | …BL-058에서 나눈 것은 OPS-014 독립 리뷰 2차 뒤의 줄마다의 대조다… | date tag
+BL-269 SCHEDULED      note                                       OPS-014  | …2026-12-24(OPS-014, 독립 리뷰 2차 뒤): BL-058에서 줄 하나를 나눴다… | date tag
+BL-270 NEEDS_APPROVAL note                                       OPS-014  | …2026-12-25: 등록했다(OPS-014, 독립 리뷰 5차 뒤… | date tag
+BL-270 NEEDS_APPROVAL note                                       BL-156   | …BL-156은 이 항목을 기다리지 않는다… | 기다리지 않는다고 적은 문장이다
+
+base: b0eca3d. items scanned: 270 (all items). hits: 295 in 116 items: looked up 175 (own task, DONE task, closed item, date tag), read by hand 120, without a reading 0
