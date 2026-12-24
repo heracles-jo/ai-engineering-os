@@ -45,9 +45,54 @@ func (p pendingLookup) Enroll(ctx context.Context, _, _ string) (enrollment.Enro
 	return enrollment.Enrollment{}, p.wait(ctx)
 }
 
+func TestListenerShutdownTiming(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gw, err := gateway.New(gateway.Options{Registry: struct{ gateway.Registry }{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		defer close(release)
+		server := func(ended chan<- time.Time) *http.Server {
+			return &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				entered <- struct{}{}
+				<-r.Context().Done()
+				ended <- time.Now()
+				<-release
+			})}
+		}
+		browserEnd, gatewayEnd := make(chan time.Time, 1), make(chan time.Time, 1)
+		browser, worker := server(browserEnd), server(gatewayEnd)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		var start time.Time
+		err = runListeners(ctx, browser, worker, gw, slog.New(slog.DiscardHandler), func(errs chan<- error) {
+			for _, srv := range []*http.Server{browser, worker} {
+				conn, client := net.Pipe()
+				t.Cleanup(func() { client.Close() })
+				ln := &pipeListener{conn: conn, closed: make(chan struct{})}
+				go func() { errs <- srv.Serve(ln) }()
+				if _, err := client.Write([]byte("GET / HTTP/1.0\r\n\r\n")); err != nil {
+					t.Fatal(err)
+				}
+				<-entered
+			}
+			start = time.Now()
+			stop()
+		})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("shutdown: %v", err)
+		}
+		if g, b := (<-gatewayEnd).Sub(start), (<-browserEnd).Sub(start); g != 0 || b != 10*time.Second {
+			t.Errorf("requests ended after gateway %s, browser %s, want 0s and 10s", g, b)
+		}
+	})
+}
+
 func TestListenerFailureLevel(t *testing.T) {
 	for _, listener := range []string{"browser", "gateway"} {
-		for _, end := range []string{"peer", "deadline", "shutdown", "shutdown response"} {
+		for _, end := range []string{"peer", "peer late return", "deadline", "shutdown", "shutdown response"} {
 			if end == "shutdown response" && listener != "gateway" {
 				continue
 			}
@@ -170,11 +215,12 @@ func testListenerFailure(t *testing.T, listener, end, proto string) {
 	}
 	start := time.Now()
 	want, cause := "ERROR", context.Canceled
-	switch end {
-	case "peer":
+	peer := end == "peer" || end == "peer late return"
+	switch {
+	case peer:
 		want = "INFO"
 		leave()
-	case "shutdown", "shutdown response":
+	case end == "shutdown" || end == "shutdown response":
 		cause = http.ErrServerClosed
 		stop()
 	}
@@ -184,6 +230,14 @@ func testListenerFailure(t *testing.T, listener, end, proto string) {
 	}
 	if end == "deadline" && time.Since(start) != 30*time.Second {
 		t.Errorf("write limit after %s", time.Since(start))
+	}
+	if end == "peer late return" {
+		if elapsed := time.Since(start); elapsed >= 30*time.Second {
+			t.Fatalf("peer cancellation reached the store after %s", elapsed)
+		}
+		// The store sees the cancellation now but returns after the
+		// write limit. The timer must not reclassify this peer reset.
+		time.Sleep(31 * time.Second)
 	}
 	if end == "shutdown" {
 		err := <-stopped
@@ -207,10 +261,10 @@ func testListenerFailure(t *testing.T, listener, end, proto string) {
 	if end == "shutdown" && err == nil {
 		t.Error("transport still answered after close")
 	}
-	if end == "peer" && !errors.Is(err, context.Canceled) {
+	if peer && !errors.Is(err, context.Canceled) {
 		t.Errorf("client got %v, want cancellation", err)
 	}
-	if proto == "HTTP/2.0" && (end == "peer" || end == "deadline") {
+	if proto == "HTTP/2.0" && (peer || end == "deadline") {
 		// A reset ends just this stream. Both ends of the pipe are still open.
 		if err := client.SetReadDeadline(time.Time{}); err != nil {
 			t.Errorf("HTTP/2 connection closed with stream: %v", err)

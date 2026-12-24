@@ -1,6 +1,6 @@
 # P1-004K 증거
 
-2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 구현은 `61512ae`, 조정 agent가 ADR과 검증 결과를 더한 1차 리뷰 대상은 `c596ccc`다. 조정 agent의 DB 실행 결과는 맨 아래에 있다. 독립 리뷰 A·B는 모두 FAIL이다. 이 checkout의 1차 뒤 수정은 아직 commit하지 않았다. 재리뷰·최신 CI·소유자 승인·merge·main 반영과 그 CI는 확인 전이다.
+2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 구현은 `61512ae`, 조정 agent가 ADR과 검증 결과를 더한 1차 리뷰 대상은 `c596ccc`다. 조정 agent의 DB 실행 결과는 맨 아래에 있다. 독립 리뷰 A·B는 1차 모두 FAIL, 수정 `a181334`와 조정 agent의 문서 변경을 포함한 `bdb3129`에서 2차 모두 PASS다. 아래 2차 뒤 수정의 재검토·최신 CI·소유자 승인·merge·main 반영과 그 CI는 확인 전이다.
 
 ## 수용 기준과 결정
 
@@ -190,6 +190,58 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`)
 | A-L8 (low) | DARWIN_USER_TEMP_DIR 경고가 missing을 store.unreadable로 바꾸는 조건 추적 | internal/gitexec · internal/configrepo | P2 이후 Apple Git을 제한된 sandbox에서 돌릴 때 | registry: 조정 agent가 등록 |
 | B-L3 (low) | 세 _assign 정책의 실제 대상 role을 pg_policies로 확인 | internal/events | 후속 migration이 정책에 닿을 때 | registry: 조정 agent가 등록 |
 | B-L6 (low) | ADR-019의 3–6차 항목과 ADR-024 한계 10·16·25에 날짜와 해결 범위 주석 | docs/adr/ADR-019.md · ADR-024.md | 조정 agent가 이번 결과를 기록할 때 | registry: 조정 agent가 등록 |
+
+## 독립 리뷰 2차 뒤의 수정
+
+2026-12-25 · P1-004K / BL-109 · PR #56. A(`review_a_2.md`)·B(`review_b_2.md`) 모두 `bdb3129`에서 **PASS**, 각각 1차 M1을 닫았다. 두 보고서를 모두 읽은 뒤 한 번에 고쳤다. 아래는 작성자의 자체 검증이다. 두 판정은 이 수정 전 commit에 대한 것이다.
+
+| reviewer·ID | 심각도 | 처리와 근거 |
+|---|---|---|
+| A-N1 | low | P/write_limit.go의 `finish`에서 peer가 끊은 stream에 기한을 다시 걸지 않는다. P/write_limit_test.go의 `TestWriteLimitOnReturn/peer_reset`이 수정 전과 조건을 뺀 변형에서 모두 실패했다. |
+| A-N2 | low | C/request_level_test.go의 `TestListenerShutdownTiming`이 두 요청의 종료 시각을 함께 본다. x1 검출. |
+| A-N3 | low | `TestListenerFailureLevel`에 peer가 먼저 떠나고 저장소가 늦게 답하는 경우를 더했다. P/write_limit_test.go의 `TestWriteLimitJoinsReset`이 표시 순서와 실행 중인 callback을 기다리는 것까지 본다. w5·w9·w7 검출. |
+| A-N4 | low | 머리말의 commit을 바로잡았다. 조정 agent가 지난 실행 명령의 `TestGatewayShutdown`은 일치한 test가 없었다고 밝히고 A-L5의 이관 표와 통합 재실행 결과를 정리한다. |
+| B-N1 | low | A-N3과 같은 세 가지다. 두 listener의 INFO와 두 경합을 가상 시계로 고정했다. |
+| B-N2 | low · merge 전 기록 | 머리말은 위와 같다. 조정 agent가 이미 끝낸 한계 10-라와 A-L5를 이관 표에서 정정하고 미완료로 등록하지 않는다. 통합 재실행과 남은 registry 등록·task 기록은 조정 agent가 맡는다. |
+| B-O1 | 변경 범위 밖이며 이 변경에 대한 지적이 아니다. reviewer는 그 자체로는 medium으로 본다. | 조정 agent가 BL-048의 `sse-over-https-http2-unverified`에 B가 재현한 기존 결함으로 등록한다. 아래 조건 참조. |
+
+### 기한 인계와 test가 보는 것
+
+- Go 1.27.5의 `net/http/internal/http2/server.go`를 읽었다. `processResetStream`은 요청 context를 취소하고 `closeStream`은 그때 있는 timer를 멈추고 stream을 지운다(1553–1614행). 진입 때 이미 해제한 쓰기 timer는 여기서 멈출 수 없다. 이때 `SetWriteDeadline`에 미래 시각을 주면 stream 상태를 확인하지 않고 새 timer를 만든다(2740–2764행). 이 timer가 stream을 붙들고 있다가 `onWriteTimeout`이 `INTERNAL_ERROR`를 보낸다(1855–1863행). 닫힌 stream에도 `RST_STREAM`은 허용한다(1088–1095행).
+- `finish`는 callback을 기다린 뒤 기존 만료 표시와 함께 `context.Cause(w.ctx)`를 본다. 일반 취소(`context.Canceled`)면 인계를 생략한다. 종료 신호(`http.ErrServerClosed`)가 먼저 왔을 때는 아직 응답을 쓸 수 있어 기존 기한을 유지한다. `TestWriteLimitOnReturn`은 30초 한도에서 1초 뒤 응답 없이 돌아간다. recorder에 남은 호출은 peer reset을 대신한 일반 취소 때는 진입 때의 해제 한 번, 살아 있는 요청과 종료 때는 해제와 원래 절대 시각의 복원이다. 실제 frame 수나 메모리 보유량을 재지 않았다. 확인 직후 net/http가 기한을 걸기까지의 사이에 들어오는 reset은 이 검사로 막을 수 없다.
+- `TestListenerFailureLevel`의 `peer_late_return`은 두 listener의 HTTP/1.1·HTTP/2에서 한도 전에 요청이 취소된 것을 확인하고 가상 31초 뒤 DB 대역을 풀어 `INFO cancelled` 한 줄을 본다. `TestWriteLimitJoinsReset`은 만료 시각을 받은 writer를 붙들어 표시를 읽고 `synctest.Wait`로 `finish`가 기다리는지 본다. `TestListenerShutdownTiming`은 `runListeners`에서 두 HTTP 서버에 `net.Pipe`로 요청을 하나씩 걸고 두 handler의 반환을 붙든다. gateway의 drain 대기가 없을 때 gateway는 즉시, browser는 10초에 취소된다. TLS·등록 처리는 앞의 listener test가 본다.
+- B-O1의 module은 `internal/controlplane/events.go`다. 인증서를 쓴 browser listener에서 HTTP/2로 연결한 한가한 event stream은 마지막 쓰기의 10초 기한이 남아 첫 15초 keepalive 전에 reset된다. B가 변경 전에도 재현했다. 기존 `TestWriteLimitHandoff`의 45초는 recorder에서 기한 호출을 본 값이다. 수정은 ADR-019 결정 8에 닿아 별도 승인이 필요하다. 실제 HTTPS에서 36초 넘게 연결을 유지하고 끊긴 뒤 재생되는지도 확인해야 한다. 이 수정에서 event stream의 쓰기 기한은 건드리지 않았다.
+
+### 2차 뒤의 검증
+
+macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 checkout 밖 임시 GOCACHE를 썼다. 이 절의 `$pkgs`는 `./cmd/controlplane/... ./internal/controlplane/... ./internal/events/... ./internal/gateway/...`다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l cmd/controlplane internal/controlplane` | 0, 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 각각 0 |
+| `go build ./...` | 0. 읽기 전용 module cache에 stat 정보를 쓰지 못한다는 경고가 있었다. |
+| `go test -race -count=50 -run '^Test(ListenerFailureLevel\|ListenerShutdownTiming\|WriteLimitHandoff\|WriteLimitOnReturn\|WriteLimitJoinsReset\|BrowserShutdownCutsPendingRequests\|RequestFailureLevel\|NoKeepaliveAfterHubClosedDuringLook)$' ./cmd/controlplane ./internal/controlplane` | 기본·`GOMAXPROCS=1` 모두 0 |
+| `go test -race -count=5 $pkgs` | 1. sandbox에서 loopback bind가 `operation not permitted`로 거부됐다. C의 `TestServeOpensTheBrowserListenerOverTLSOnly` 등과 `internal/gateway`의 `TestAwaitConfig` 등은 IPv4에서 실패했다. P는 `TestEventsNeedASession`에서 `httptest`가 IPv6 listener를 열지 못해 panic으로 중단됐다. E만 통과(6.230초). |
+| `git diff --check` | 0 |
+
+변형은 checkout 밖에서 `go test -race -count=1 -timeout 25s -overlay=<json> -run <test> <package>`로 한 건씩 돌렸다. C는 위의 Listener 두 test와 BrowserShutdown, P는 WriteLimit 세 test다. 첫 다섯 변형은 해당 test만 골라 `-count=50 -timeout 90s`로 기본·`GOMAXPROCS=1`에서도 반복했다. 검출은 정상본 통과 뒤 변형에서 단언으로 실패한 것(종료 1)이다.
+
+| 변형 | 결과 |
+|---|---|
+| A-N1 · 인계 때 일반 취소 검사 제거 | `TestWriteLimitOnReturn/peer_reset`에 30초 기한이 다시 남아 양쪽 50/50 검출 |
+| w5 · timer에서 요청 종료 검사 제거 | `peer_late_return`의 browser·gateway HTTP/2가 각각 ERROR로 바뀌어 양쪽 각각 50/50 검출 |
+| w9 · reset 뒤에 표시 | `TestWriteLimitJoinsReset`이 reset 진입 때 표시가 없어 양쪽 50/50 검출 |
+| w7 · 실행 중인 callback을 기다리지 않음 | 같은 test에서 writer를 풀기 전에 반환해 양쪽 50/50 검출 |
+| x1 · gateway가 browser의 context와 cut을 공유 | `TestListenerShutdownTiming`에서 둘 다 0초라 양쪽 50/50 검출 |
+| w1 · 인계 제거 / w2 · 응답 시작 뒤 갱신 무시 / w4 · 진입 때 해제 생략 | `TestWriteLimitHandoff`에서 각각 검출. w1·w4는 `TestWriteLimitOnReturn`도 검출 |
+| 만료 표시를 false로 고정 / 추적 전체 생략 / r1a · fail에서 표시 무시 / r1c·r1d · browser 또는 등록의 추적만 생략 | 각각 해당 HTTP/2 한도에서 검출. r1c의 첫 overlay는 사용하지 않는 import로 컴파일 실패해 그 import를 빼고 다시 돌린 결과다. |
+| r1b · gateway 원인 없이 취소 / r3 · Close 먼저 / R1 · r1a와 r1b 함께 / e502 · 503을 502로 변경 | 앞 셋은 두 protocol의 gateway 종료, R1은 양쪽 HTTP/2 한도도 검출. e502는 두 `shutdown_response`에서 검출 |
+| r2 · INFO를 ERROR로 고정 | 두 listener의 두 protocol에서 바로 돌아오는 경우와 늦게 돌아오는 경우 모두 검출 |
+| m9 · browser cut 생략 / m9b · BaseContext 미지정 / m5 · Close 먼저 / m8 · nil 원인 / m7 · Close 제거 / 유예 9초 | `TestBrowserShutdownCutsPendingRequests`에서 각각 두 요청 모두 검출. 앞 다섯은 listener의 종료 test에서도, 9초는 두 listener의 시각 비교에서도 검출 |
+| 인계 때 만료 표시 검사 제거 / HTTP/1.1도 추적 | 각각 0, 미검출. 전자는 reset으로 이미 일반 취소가 된 경우 새 검사도 인계를 막는다. 후자는 HTTP/1.1에서 wrapper를 거치는지 직접 보지 않는다. |
+
+조정 agent가 loopback을 허용한 환경에서 네 package의 `go test -race -count=5 $pkgs`, `make check`와 폐기용 DB의 `make test-integration`을 새 diff로 다시 돌리고 결과를 덧붙인다. 최신 commit의 CI·재검토와 소유자 승인도 남았다.
 
 ## 조정 agent의 실행 결과 (2026-12-24)
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -20,6 +21,75 @@ type recordingDeadlines struct {
 func (w *recordingDeadlines) SetWriteDeadline(d time.Time) error {
 	w.deadlines = append(w.deadlines, d)
 	return nil
+}
+
+func TestWriteLimitOnReturn(t *testing.T) {
+	for _, end := range []string{"live", "peer reset", "shutdown"} {
+		t.Run(end, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancelCause(t.Context())
+				defer cancel(nil)
+				ctx = context.WithValue(ctx, http.ServerContextKey, &http.Server{WriteTimeout: 30 * time.Second})
+				r := httptest.NewRequestWithContext(ctx, "GET", "/", nil)
+				r.ProtoMajor = 2
+				w := &recordingDeadlines{ResponseRecorder: httptest.NewRecorder()}
+				want := []time.Time{{}, time.Now().Add(30 * time.Second)}
+				TrackWriteLimit(w, r, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+					time.Sleep(time.Second)
+					switch end {
+					case "peer reset":
+						cancel(nil) // net/http cancels the stream before closing it
+						want = want[:1]
+					case "shutdown":
+						cancel(http.ErrServerClosed) // the response can still reach the peer
+					}
+				}))
+				if !slices.Equal(w.deadlines, want) {
+					t.Errorf("deadlines on return: %v, want %v", w.deadlines, want)
+				}
+			})
+		})
+	}
+}
+
+type heldReset struct {
+	*httptest.ResponseRecorder
+	entered, release chan struct{}
+}
+
+func (w heldReset) SetWriteDeadline(d time.Time) error {
+	if !d.IsZero() && d.Before(time.Now()) {
+		close(w.entered)
+		<-w.release
+	}
+	return nil
+}
+
+func TestWriteLimitJoinsReset(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := heldReset{httptest.NewRecorder(), make(chan struct{}), make(chan struct{})}
+		limit := &writeLimit{ctx: t.Context(), rc: http.NewResponseController(w)}
+		if err := limit.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		<-w.entered
+		if !limit.expired.Load() {
+			t.Error("reset began before marking the request")
+		}
+		finished := make(chan struct{})
+		go func() {
+			limit.finish()
+			close(finished)
+		}()
+		synctest.Wait()
+		select {
+		case <-finished:
+			t.Error("finish returned while the reset still held the writer")
+		default:
+		}
+		close(w.release)
+		<-finished
+	})
 }
 
 // The transport tests cover expiry. Here inspect the deadlines handed

@@ -87,7 +87,10 @@ func (w *writeLimit) finish() {
 	if !w.started {
 		w.started = true
 		w.stop()
-		if !w.until.IsZero() && !w.expired.Load() {
+		// A peer reset cancels the stream. Restoring its deadline would
+		// arm a new timer on a closed stream. Our shutdown cut has a
+		// distinct cause and can still leave a response to flush.
+		if !w.until.IsZero() && !w.expired.Load() && context.Cause(w.ctx) != context.Canceled {
 			_ = w.rc.SetWriteDeadline(w.until)
 		}
 	}
