@@ -50,9 +50,10 @@ type timing struct {
 	unsure time.Duration
 	// poll is how often the heads are asked for (List, and a look when
 	// they moved) while the Control Plane does not wait (ErrNoAwait: an
-	// older one), ±20%: what another PC published is known that soon, not
-	// at the interval (ADR-037 C). With a Control Plane that waits, and
-	// for the looks at the directories, the interval stays.
+	// older one), ±20%, where the interval is longer: what another PC
+	// published is known that soon, not at the interval (ADR-037 C). At
+	// the default interval (as long) the look at the interval asks for
+	// them as often, and there is no poll besides.
 	poll time.Duration
 	// deferMost bounds how long saves that go on in the owner's own
 	// scope put off the look that confirms its changes: a look comes at
@@ -180,7 +181,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			clear(s.ages)
 			clear(s.whole)
 			mark = s.glance()
-			s.seen = mark.view.seen
+			s.saw = mark.view
 			glanceAt = time.Now().Add(tm.glance)
 			baseline = true
 		}
@@ -240,7 +241,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			busy, unavailable = errors.Is(err, ErrBusy), errors.Is(err, ErrUnavailable)
 			last = time.Now()
 			if callOff {
-				pollAt = last.Add(jitter(tm.poll))
+				pollAt = last.Add(s.jitter(tm.poll))
 			}
 			switch {
 			case busy || unavailable:
@@ -295,7 +296,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			if unavailable {
 				wait *= 20
 			}
-			next = tm.nextLook(started, last, wait, rand.Float64())
+			next = tm.nextLook(started, last, wait, s.chance())
 			// A publication that met a head that moved on is tried again
 			// on the head as it is then. Made on another revision than the
 			// one before it that met a moved head (the head moved: another
@@ -336,7 +337,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			if forHint && (err != nil || headsKey(s.heads) == hintKey) {
 				// The word led to no new head: the next wait begins at the
 				// interval.
-				callAt = last.Add(jitter(s.o.Interval))
+				callAt = last.Add(s.jitter(s.o.Interval))
 			}
 			continue
 		}
@@ -347,7 +348,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		// A Control Plane that does not wait: the heads are asked for at
 		// the poll time, and a look follows when they moved, as for a
 		// word of the Awaiter.
-		polls := callOff && tm.poll > 0 && call == nil && !calm && !hinted && s.heads != nil
+		polls := callOff && tm.poll > 0 && tm.poll < s.o.Interval && call == nil && !calm && !hinted && s.heads != nil
 		if polls && !now.Before(pollAt) {
 			key := headsKey(s.heads)
 			if moved, err := s.headsMoved(ctx, key); err == nil && moved {
@@ -355,7 +356,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			} else if err != nil && ctx.Err() == nil {
 				s.log.Debug("the heads could not be asked for", "errorClass", telemetry.Class(err))
 			}
-			pollAt = time.Now().Add(jitter(tm.poll))
+			pollAt = time.Now().Add(s.jitter(tm.poll))
 			continue
 		}
 
@@ -410,10 +411,10 @@ func (s *Syncer) Run(ctx context.Context) {
 				// and asked to wait again rarely, as it may be upgraded.
 				if !callOff {
 					callOff = true
-					pollAt = end.Add(jitter(tm.poll))
+					pollAt = end.Add(s.jitter(tm.poll))
 					s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
 				}
-				callAt = end.Add(jitter(offFactor * s.o.Interval))
+				callAt = end.Add(s.jitter(offFactor * s.o.Interval))
 			case errors.Is(a.err, ErrAwaitRefused):
 				// Most likely the wait this one replaces is not over at the
 				// Control Plane yet. From the awaitRetries-th refusal in a
@@ -423,15 +424,15 @@ func (s *Syncer) Run(ctx context.Context) {
 				if refused < awaitRetries {
 					callAt = end.Add(tm.hint)
 				} else {
-					callAt = end.Add(jitter(s.o.Interval))
+					callAt = end.Add(s.jitter(s.o.Interval))
 				}
 			case a.err != nil:
 				s.log.Debug("the wait for a new revision failed", "errorClass", telemetry.Class(a.err))
-				callAt = end.Add(jitter(s.o.Interval))
+				callAt = end.Add(s.jitter(s.o.Interval))
 			case a.changed:
 				hinted, hintKey = true, call.key
 			case end.Sub(call.began) < tm.shortWait:
-				callAt = end.Add(jitter(s.o.Interval))
+				callAt = end.Add(s.jitter(s.o.Interval))
 			}
 			call = nil
 		case <-timer.C:
@@ -449,7 +450,16 @@ func (s *Syncer) Run(ctx context.Context) {
 }
 
 // jitter is 80% to 120% of d, so that many Workers do not ask at once.
-func jitter(d time.Duration) time.Duration { return spread(d, rand.Float64()) }
+func (s *Syncer) jitter(d time.Duration) time.Duration { return spread(d, s.chance()) }
+
+// chance is where the jitter is in its range, in [0, 1): random, but for
+// a test that sets Syncer.chanceOf.
+func (s *Syncer) chance() float64 {
+	if s.chanceOf != nil {
+		return s.chanceOf()
+	}
+	return rand.Float64()
+}
 
 // spread is d scaled by 80% plus 40% of f, f in [0, 1).
 func spread(d time.Duration, f float64) time.Duration {
@@ -800,7 +810,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir || name == markFile {
+			} else if name == tmpDir || name == asideDir || name == markFile {
 				continue
 			}
 			if n++; n > limit {

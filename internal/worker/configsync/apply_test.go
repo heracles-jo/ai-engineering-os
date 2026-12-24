@@ -213,7 +213,9 @@ func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
 }
 
 // Undoing puts back what the record says a file held, or nothing: content
-// of the repository that is not that is not written in its place.
+// of the repository that is not that is not written in its place. (What
+// the application took out of the place is put back from the staging
+// directory, whatever it held: here that is gone too.)
 func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	e, _, second := atFirst(t)
 	// The record says a.md held something the first revision does not
@@ -229,6 +231,9 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
 	e.syncer.fault = func(step, path string) error {
 		if step == "record" {
+			if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
+				t.Fatal(err)
+			}
 			return errors.New("the disk said no")
 		}
 		return nil

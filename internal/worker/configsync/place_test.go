@@ -3,6 +3,7 @@ package configsync
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -225,46 +226,87 @@ func fileIs(t *testing.T, path, want string) {
 	}
 }
 
-// What was held to be put back is not left under the staging directory
-// once it is put back, nor when the path was saved again since (ADR-037
-// limit 3: the earlier save is let go).
+// noSwap makes a tree's system one without an exchange (errNoSwap).
+func noSwap(step, _ string) error {
+	if step == "rename" {
+		return errNoSwap
+	}
+	return nil
+}
+
+// What was taken out of its place and put back is not left under the
+// staging directory; an earlier save that cannot be put back (the path
+// was saved again since) stays there, for the clean-up to keep (ADR-037
+// A 3): it is never removed. With an exchange and without one.
 func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 	t.Parallel()
 	sum := func(s string) string { return sha256Hex([]byte(s)) }
-	t.Run("a removal, put back", func(t *testing.T) {
-		t.Parallel()
-		tr, dir := heldTree(t)
-		writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
-		tr.fault = func(step, _ string) error {
-			if step == "held" {
-				writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "saved\n")
-			}
-			return nil
-		}
-		if _, err := tr.takeAway("a.md", sum("a1\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
-			t.Fatalf("takeAway: %v", err)
-		}
-		fileIs(t, filepath.Join(dir, "a.md"), "saved\n")
-		fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
-	})
-	t.Run("a replacement, saved again since", func(t *testing.T) {
-		t.Parallel()
-		tr, dir := heldTree(t)
-		writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
-		writeInPlace(t, filepath.Join(dir, tmpDir, "0"), "a2\n")
-		tr.fault = func(step, _ string) error {
-			if step == "held" {
-				writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "first save\n")
-				saveByRename(t, filepath.Join(dir, "a.md"), "second save\n")
-			}
-			return nil
-		}
-		if _, err := tr.placeOver(tmpDir+"/0", "a.md", sum("a1\n"), sum("a2\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
-			t.Fatalf("placeOver: %v", err)
-		}
-		fileIs(t, filepath.Join(dir, "a.md"), "second save\n")
-		fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
-	})
+	for _, swaps := range []bool{true, false} {
+		t.Run(fmt.Sprintf("an exchange: %v", swaps), func(t *testing.T) {
+			t.Parallel()
+			t.Run("a removal, put back", func(t *testing.T) {
+				t.Parallel()
+				tr, dir := heldTree(t)
+				writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
+				tr.fault = func(step, path string) error {
+					if step == "held" {
+						writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "saved\n")
+					}
+					if !swaps {
+						return noSwap(step, path)
+					}
+					return nil
+				}
+				if _, err := tr.takeAway("a.md", sum("a1\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
+					t.Fatalf("takeAway: %v", err)
+				}
+				fileIs(t, filepath.Join(dir, "a.md"), "saved\n")
+				fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
+			})
+			t.Run("a replacement, saved twice", func(t *testing.T) {
+				t.Parallel()
+				tr, dir := heldTree(t)
+				writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
+				writeInPlace(t, filepath.Join(dir, tmpDir, "0"), "a2\n")
+				tr.fault = func(step, path string) error {
+					switch step {
+					case "swap", "link":
+						writeInPlace(t, filepath.Join(dir, "a.md"), "first save\n")
+					case "held":
+						saveByRename(t, filepath.Join(dir, "a.md"), "second save\n")
+					}
+					if !swaps {
+						return noSwap(step, path)
+					}
+					return nil
+				}
+				if _, err := tr.placeOver(tmpDir+"/0", "a.md", sum("a1\n"), sum("a2\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
+					t.Fatalf("placeOver: %v", err)
+				}
+				fileIs(t, filepath.Join(dir, "a.md"), "second save\n")
+				// The first save stays in the staging directory.
+				kept := filepath.Join(dir, tmpDir, "0")
+				if !swaps {
+					kept = filepath.Join(dir, tmpDir, "held")
+				}
+				fileIs(t, kept, "first save\n")
+				var n int
+				tr.kept = func(k int) { n += k }
+				if err := tr.clean(knownOf([]change{{Path: "a.md", Before: sum("a1\n"), After: sum("a2\n")}})); err != nil {
+					t.Fatal(err)
+				}
+				fileIs(t, kept, "")
+				if n != 1 {
+					t.Fatalf("%d kept", n)
+				}
+				aside, err := os.ReadDir(filepath.Join(dir, asideDir))
+				if err != nil || len(aside) != 1 {
+					t.Fatalf("set aside: %v, %v", aside, err)
+				}
+				fileIs(t, filepath.Join(dir, asideDir, aside[0].Name()), "first save\n")
+			})
+		})
+	}
 }
 
 // ADR-037 A 7: where the file system makes no hard links, files are put in
@@ -293,6 +335,9 @@ func TestWhereNoLinkCanBeMade(t *testing.T) {
 			e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
 			e.syncer.fault = func(step, path string) error {
 				switch {
+				case step == "rename":
+					// A system without an exchange: the links decide.
+					return errNoSwap
 				case step != "link":
 				case path == "a.md" || path == "f/g.md":
 					return c.err
@@ -311,7 +356,7 @@ func TestWhereNoLinkCanBeMade(t *testing.T) {
 				if warned != 0 {
 					t.Fatalf("warned %d times", warned)
 				}
-				e.syncer.fault = nil
+				e.syncer.fault = noSwap
 				e.mustOnce()
 				e.wantFiles(withSecond)
 				return
@@ -331,6 +376,9 @@ func TestWhereNoLinkCanBeMade(t *testing.T) {
 			}
 			if warned := strings.Count(logs.String(), `"msg":"files are put in place with nothing held`); warned != 1 {
 				t.Fatalf("warned %d times, want once:\n%s", warned, logs.String())
+			}
+			if warned := strings.Count(logs.String(), `"msg":"files are put in place without an exchange`); warned != 1 {
+				t.Fatalf("warned %d times of no exchange, want once:\n%s", warned, logs.String())
 			}
 		})
 	}

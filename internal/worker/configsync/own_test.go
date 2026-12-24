@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -902,7 +903,7 @@ func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
 			t.Fatal("the application did not stop where the test stops it")
 		}
 		// The merged file is in place and the record does not say so.
-		e.wantFiles(after)
+		e.wantFilesButStaging(maps.Clone(after))
 		if !kept(e) {
 			t.Fatal("nothing was kept to undo the merge with")
 		}

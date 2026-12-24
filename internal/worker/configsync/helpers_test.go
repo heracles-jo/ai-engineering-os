@@ -451,6 +451,22 @@ func (e *env) wantFiles(want map[string]string) {
 	}
 }
 
+// wantFilesButStaging is wantFiles, the staging directories aside: what a
+// Worker stopped in the middle of an application took out of its place is
+// there until it starts again (ADR-037 A 3).
+func (e *env) wantFilesButStaging(want map[string]string) {
+	e.t.Helper()
+	got := e.listing()
+	for path := range got {
+		for _, dir := range kindDirs {
+			if strings.HasPrefix(path, dir+"/"+tmpDir+"/") {
+				want[path] = got[path]
+			}
+		}
+	}
+	e.wantFiles(want)
+}
+
 func quote(s string) string {
 	if len(s) > 40 {
 		s = s[:40] + "..."

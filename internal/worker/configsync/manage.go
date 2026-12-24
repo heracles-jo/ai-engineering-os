@@ -213,7 +213,7 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 			return nil, err
 		}
 		git.OutputLimit = maxPackBytes
-		return &desk{dir: dir, l: l, t: tree{root: opened}, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
+		return &desk{dir: dir, l: l, t: tree{root: opened, mine: map[string]bool{}}, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
 	}
 	return nil, ErrNoOwnScope
 }
@@ -312,7 +312,7 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 		if _, err := d.t.commit(c); err != nil {
 			return err
 		}
-		_ = d.t.root.RemoveAll(tmpDir)
+		_ = d.t.clean(knownOf(c))
 	}
 	if conflicting {
 		delete(d.l.Conflicts, p)

@@ -116,7 +116,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 				t.Fatalf("the report: %+v", got)
 			}
 			// Looks for other reasons, a second apart, before the time.
-			for range 6 {
+			for c.at.Add(time.Second).Before(began.Add(e.syncer.retryAfter)) {
 				c.pass(time.Second)
 				e.write("personal/elsewhere.md", "x\n")
 				_ = e.once()
@@ -403,6 +403,10 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 			e.write("shared/a.md", "not of the first revision\n")
 			e.syncer.fault = func(step, path string) error {
 				if step == "record" {
+					// What was taken out of a.md's place is gone too.
+					if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
+						t.Fatal(err)
+					}
 					return errors.New("the disk said no")
 				}
 				return nil

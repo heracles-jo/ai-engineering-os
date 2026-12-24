@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"sync"
@@ -340,7 +341,7 @@ func TestAfterARestartTheFirstChangeWaitsTheUnsureTime(t *testing.T) {
 	q.syncer.now = q.c.now
 	q.syncer.confirmAge, q.syncer.groupWait, q.syncer.unsureAge = defaultTiming.quiet, 2*defaultTiming.quiet, defaultTiming.unsure
 	q.was = q.syncer.glance()
-	q.syncer.seen = q.was.view.seen
+	q.syncer.saw = q.was.view
 	q.after(time.Second)
 	q.after(defaultTiming.quiet)
 	q.wantSent("notes.md")
@@ -470,6 +471,29 @@ func TestRunLooksAtASaveMadeWhileAnotherWaits(t *testing.T) {
 	}
 }
 
+// A file saved again while its change waits is looked at within deferMost
+// quiet times of that save (foundAt), not once the change it replaces is
+// ripe: the unsure time of the new content begins then.
+func TestRunLooksAtASaveOfAWaitingFileSoon(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+	tm := testTiming
+	tm.unsure = 8 * time.Second
+	r := e.run("deaf", never, func(s *served) { s.tm = &tm })
+	r.settle(t)
+	looks := r.looked()
+	writeInPlace(t, e.path("personal/notes.md"), "v2\n")
+	waitFor(t, "the look that finds the first save", func() bool { return r.looked() > looks })
+	looks = r.looked()
+	saved := time.Now()
+	writeInPlace(t, e.path("personal/notes.md"), "v3, longer\n")
+	waitFor(t, "a look after the second save", func() bool { return r.looked() > looks })
+	if took := time.Since(saved); took >= tm.unsure/2 {
+		t.Fatalf("the second save was looked at %s after it", took)
+	}
+}
+
 // While a change waits and another file of the scope keeps being saved, a
 // save at a path where nothing waits is looked at a quiet time after the
 // look before, not deferMost quiet times later (ADR-037 C, option 1).
@@ -524,25 +548,36 @@ func TestRunAsksForTheHeadsAtThePollTimeWithoutAWait(t *testing.T) {
 	})
 }
 
-// AT-008 with the product's own pace (ADR-037 C): a file saved in place on
-// one PC is applied on the other within thirty seconds of its save when
-// the other PC's wait never answers (a lost word: it looks at the
-// interval), when its Control Plane does not wait (it asks for the heads
-// at the poll time), and when another file of the scope is saved the
-// whole time on the first PC. Each takes up to about half a minute.
+// AT-008 with the product's own pace (ADR-037 C), the jitter of both PCs
+// at its worst (the latest look at the interval, the latest wait): a file
+// saved in place on one PC is applied on the other, and the other has
+// said so (its report names a revision that holds the save, and the file
+// holds it), within its row of the bound table of ADR-037 and within
+// thirty seconds of the save. The save comes right after a look of the
+// first PC; where the other looks fall is as the two PCs run (the table,
+// TestTheProductsPace, takes the worst of that from Run's own times). The rows: the other PC's wait never
+// answers (a lost word: it looks at the interval); its Control Plane does
+// not wait; another file of the scope saved the whole time, and the word
+// lost; a glance that stops before the file (its limit), and the word
+// lost; and that with another file saved from just before the save
+// ripens. Each takes up to half a minute.
 func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs at the product's pace")
 	}
 	t.Parallel()
+	most := math.Nextafter(1, 0)
 	for _, c := range []struct {
 		name, how string
-		busy      bool
-		bound     time.Duration // from the bound table of ADR-037, with the work
+		truncated bool
+		busyFrom  time.Duration // when another file is saved from, after the save; 0 for never
+		bound     time.Duration // the row of ADR-037's table, with the work
 	}{
-		{"a lost word", "deaf", false, 26 * time.Second},
-		{"a Control Plane that does not wait", "none", false, 21 * time.Second},
-		{"another file saved the whole time", "", true, 21 * time.Second},
+		{"a lost word", "deaf", false, 0, 22800 * time.Millisecond},
+		{"a Control Plane that does not wait", "none", false, 0, 22800 * time.Millisecond},
+		{"another file saved the whole time, a lost word", "deaf", false, time.Nanosecond, 24800 * time.Millisecond},
+		{"a glance that stops first, a lost word", "deaf", true, 0, 25600 * time.Millisecond},
+		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, 27600 * time.Millisecond},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -553,17 +588,36 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 			// The two PCs' Control Plane is one: what they ask of it is
 			// kept apart by one lock.
 			mu := &sync.Mutex{}
-			first := e.run("deaf", DefaultInterval, func(s *served) { s.tm, s.mu = &tm, mu })
-			second := other.run(c.how, DefaultInterval, func(s *served) { s.tm, s.mu = &tm, mu })
+			first := e.run("deaf", DefaultInterval, func(s *served) {
+				s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
+				if c.truncated {
+					// busy.md, and no further: notes.md is not known.
+					s.glanceLimit = 1
+				}
+			})
+			second := other.run(c.how, DefaultInterval, func(s *served) {
+				s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
+			})
 			first.settle(t)
 			second.settle(t)
-			if c.busy {
+			// Saved right after a look of the first PC ended: the look that
+			// finds it, where no glance does, is the latest one.
+			looks := first.looked()
+			waitFor(t, "a look of the first PC", func() bool { return first.looked() > looks })
+			writeInPlace(t, e.path("personal/notes.md"), "v2\n")
+			saved := time.Now()
+			if c.busyFrom > 0 {
 				ctx, stop := context.WithCancel(context.Background())
 				done := make(chan struct{})
 				go func() {
 					// The other file's saves: the load the test runs
 					// under, not a way to order it.
 					defer close(done)
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(c.busyFrom):
+					}
 					for i := 0; ctx.Err() == nil; i++ {
 						writeInPlace(t, e.path("personal/busy.md"), string(rune('a'+i%26)))
 						time.Sleep(300 * time.Millisecond)
@@ -571,20 +625,33 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 				}()
 				defer func() { stop(); <-done }()
 			}
-			writeInPlace(t, e.path("personal/notes.md"), "v2\n")
-			saved := time.Now()
+			want := sha256Hex([]byte("v2\n"))
 			for {
 				got, err := os.ReadFile(other.path("personal/notes.md"))
 				if err == nil && string(got) == "v2\n" {
-					break
+					l := other.ledger(other.personal)
+					said := second.count(func() int {
+						for i := len(other.plane.reports) - 1; i >= 0; i-- {
+							if r := other.plane.reports[i]; r.ScopeID == other.personal.ID {
+								if r.AppliedRevisionID == l.RevisionID && !r.Failed {
+									return 1
+								}
+								return 0
+							}
+						}
+						return 0
+					})
+					if said == 1 && l.Files["notes.md"] == want {
+						break
+					}
 				}
 				if time.Since(saved) > 30*time.Second {
-					t.Fatal("not applied on the other PC thirty seconds after the save")
+					t.Fatal("not applied and reported on the other PC thirty seconds after the save")
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
 			took := time.Since(saved)
-			t.Logf("saved to applied on the other PC in %s (bound %s)", took.Round(10*time.Millisecond), c.bound)
+			t.Logf("saved to applied and reported on the other PC in %s (bound %s)", took.Round(10*time.Millisecond), c.bound)
 			if took > c.bound {
 				t.Fatalf("%s from the save to the other PC; the bound is %s", took, c.bound)
 			}
@@ -661,5 +728,110 @@ func TestARemovalAndALateRecreationGoApart(t *testing.T) {
 			q.after(time.Second)
 			q.wantSent("notes.md", "", "made again\n")
 		})
+	}
+}
+
+// A glance that stopped at its limit does not know the path a file was
+// seen at before: that is no evidence the file moved. A hard link made to
+// a file of the scope, seen by such a glance at its new path only, waits
+// the unsure time (it may still be being written through the old one).
+func TestAnUnknownPathIsNoEvidenceOfAMove(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	writeInPlace(t, q.path("personal/z.md"), "half")
+	for range int(defaultTiming.unsure/time.Second) + 3 {
+		q.after(time.Second)
+	}
+	q.wantSent("z.md", "half")
+	if err := os.Link(q.path("personal/z.md"), q.path("personal/a.md")); err != nil {
+		t.Fatal(err)
+	}
+	// The glances see a.md and stop: notes.md and z.md are not known.
+	q.syncer.glanceLimit = 1
+	for range 4 {
+		q.after(time.Second)
+	}
+	if n := len(q.plane.published); n != 1 {
+		t.Fatalf("a.md was published %d s after it was found: %q", 4, q.plane.sentFiles(t, n-1)["a.md"])
+	}
+}
+
+// Nor is a path the glance before did not know: a file there may have been
+// there all along (here, a second name of it) and written in place.
+func TestAPathNotKnownBeforeIsNoEvidenceOfAMove(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	writeInPlace(t, q.path("personal/z.md"), "half")
+	for range int(defaultTiming.unsure/time.Second) + 3 {
+		q.after(time.Second)
+	}
+	q.wantSent("z.md", "half")
+	if err := os.Link(q.path("personal/z.md"), q.path("personal/a.md")); err != nil {
+		t.Fatal(err)
+	}
+	// The glances see a.md and stop: z.md is not known.
+	q.syncer.glanceLimit = 1
+	for range 2 {
+		q.after(time.Second)
+	}
+	// Written in place through the other name, size and time kept, and
+	// that name removed; the glances see all of the directory again.
+	info, err := os.Stat(q.path("personal/z.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeInPlace(t, q.path("personal/a.md"), "HALF")
+	if err := os.Chtimes(q.path("personal/z.md"), info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	q.remove("personal/a.md")
+	q.syncer.glanceLimit = maxScanned
+	sent := len(q.plane.published)
+	for range 5 {
+		q.after(time.Second)
+	}
+	if n := len(q.plane.published); n != sent {
+		t.Fatalf("z.md was published within 5 s of the write: %q", q.plane.sentFiles(t, n-1)["z.md"])
+	}
+}
+
+// Each ripe change goes alone by its own time: one found long before the
+// rest does not take with it a removal whose new file, found with it, is
+// not ripe yet.
+func TestAChangeFoundEarlierDoesNotTakeTheRestWithIt(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	q.plane.publish(q.personal, map[string]string{"notes.md": "v1\n", "gone.md": "g\n"})
+	q.after(time.Second)
+	q.after(time.Second)
+	q.wantSent("notes.md")
+	writeInPlace(t, q.path("personal/early.md"), "e\n")
+	q.after(time.Second) // early.md is found
+	for range 7 {
+		q.after(time.Second)
+	}
+	q.remove("personal/gone.md")
+	writeInPlace(t, q.path("personal/new.md"), "n\n")
+	q.after(time.Second) // 8 s on: the removal and new.md are found together
+	for range 6 {
+		q.after(time.Second)
+	}
+	// 14 s on: early.md has waited for the rest as long as it does.
+	if len(q.plane.published) != 1 {
+		t.Fatalf("%d publications", len(q.plane.published))
+	}
+	first := q.plane.sentFiles(t, 0)
+	if first["early.md"] != "e\n" || first["gone.md"] != "g\n" || first["new.md"] != "" {
+		t.Fatalf("the first publication holds early.md %q, gone.md %q, new.md %q; want early.md alone", first["early.md"], first["gone.md"], first["new.md"])
+	}
+	for range 7 {
+		q.after(time.Second)
+	}
+	if len(q.plane.published) != 2 {
+		t.Fatalf("%d publications once new.md is ripe", len(q.plane.published))
+	}
+	second := q.plane.sentFiles(t, 1)
+	if _, there := second["gone.md"]; there || second["new.md"] != "n\n" {
+		t.Fatalf("the second publication holds gone.md %v, new.md %q", there, second["new.md"])
 	}
 }

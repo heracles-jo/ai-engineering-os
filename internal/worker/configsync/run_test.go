@@ -68,8 +68,10 @@ type served struct {
 	// refuse is how many waits to refuse for the moment, before the rest
 	// are answered as how says.
 	refuse int
-	// tm, when set, is the timing of Run instead of testTiming.
-	tm *timing
+	// tm, when set, is the timing of Run instead of testTiming; chance,
+	// where its jitter falls (Syncer.chanceOf).
+	tm     *timing
+	chance func() float64
 	// blind makes every glance find what the first blind one found;
 	// fault is the Syncer's.
 	blind  bool
@@ -280,6 +282,7 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
+	s.chanceOf = srv.chance
 	if srv.glanceLimit > 0 {
 		s.glanceLimit = srv.glanceLimit
 	}
@@ -356,10 +359,12 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// settle waits until Run has made no look for a few quiet times.
+// settle waits until Run has made no look for a few quiet times, or, at
+// an interval shorter than those, for most of the shortest interval.
 func (r *running) settle(t *testing.T) {
 	t.Helper()
 	quiet := max(4*testTiming.quiet, 2*r.syncer.timing.quiet)
+	quiet = min(quiet, r.syncer.o.Interval*3/4)
 	for until := time.Now().Add(patience); ; {
 		before := r.looked()
 		time.Sleep(quiet)
@@ -1952,11 +1957,11 @@ func TestTheIntervalRunsFromTheStartOfALook(t *testing.T) {
 func TestTheProductsPace(t *testing.T) {
 	t.Parallel()
 	tm := defaultTiming
-	if DefaultInterval != 8*time.Second || tm.quiet != 2*time.Second || tm.deferMost != 2 {
+	if DefaultInterval != 4*time.Second || tm.quiet != 2*time.Second || tm.deferMost != 2 {
 		t.Fatalf("interval %s, quiet %s, deferMost %d", DefaultInterval, tm.quiet, tm.deferMost)
 	}
 	most := spread(DefaultInterval, math.Nextafter(1, 0))
-	if lo := spread(DefaultInterval, 0); lo != 6400*time.Millisecond || most > 9600*time.Millisecond || most < 9600*time.Millisecond-time.Microsecond {
+	if lo := spread(DefaultInterval, 0); lo != 3200*time.Millisecond || most > 4800*time.Millisecond || most < 4800*time.Millisecond-time.Microsecond {
 		t.Fatalf("the interval is %s to %s", lo, most)
 	}
 	start := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
@@ -2001,53 +2006,68 @@ func TestTheProductsPace(t *testing.T) {
 	}
 	// The bound table of ADR-037 C, from the save of a file to its
 	// application on the other PC, with 2 s for the work of the looks
-	// (four pieces of at most 0.5 s each on the two Macs). Saves are found
-	// by a look at most a quiet time after a glance (1 s) finds them, also
-	// while another file keeps being saved (a fresh path); a glance that
-	// misses the save leaves it to the look at the interval. A file that
-	// may still be being written is ripe the unsure time after; while
-	// other files keep being saved it goes alone the groupWait grace
-	// after that, or a quiet time after a look that ended just before.
-	// The other PC: the word of the Control Plane (the hint time), the
-	// look at the interval when the word is lost, the poll when the
-	// Control Plane does not wait.
-	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second {
+	// (four pieces of at most 0.5 s each on the two Macs). The look that
+	// finds a save: a quiet time after a glance (1 s) finds it at a path
+	// where nothing waits (fresh); for a path whose earlier change waits,
+	// a quiet time after the glance (3 s), or deferMost quiet times after
+	// the look before while other files keep being saved (4 s: foundAt);
+	// the look at the interval for a save no glance finds (a write the
+	// glance misses, a glance that stops at its limit, an entry it cannot
+	// tell of, a glance paced slower than the interval, ADR-034 limits 6
+	// and 8). A file that may still be being written is ripe the unsure
+	// time after, and a look that ended just before puts its look off by
+	// a quiet time; while other files are saved it goes alone the
+	// groupWait grace after that, and a quiet time after a look that ended
+	// just before. The other PC: the word of the Control Plane (the hint
+	// time), the look at the interval when the word is lost or the
+	// Control Plane does not wait (the poll is not shorter).
+	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second || tm.poll < DefaultInterval {
 		t.Fatalf("unsure %s, poll %s", tm.unsure, tm.poll)
 	}
 	const work = 2 * time.Second
-	poll := spread(tm.poll, math.Nextafter(1, 0))
-	grace := time.Duration(tm.deferMost)*tm.quiet - tm.quiet
-	findAt := max(tm.glance, tm.quiet)
-	quietScope := findAt + tm.unsure
-	busyScope := findAt + tm.unsure + grace + tm.quiet
-	missed := most + tm.unsure
-	missedBusy := most + tm.unsure + grace + tm.quiet
+	// What Run's own times give, a look having ended just before (ε).
+	const ε = time.Nanosecond
+	save := start
+	fresh := max(tm.glance, tm.quiet)
+	again := tm.foundAt(save.Add(-ε), save.Add(tm.glance)).Sub(save)
+	againBusy := tm.foundAt(save.Add(-ε), save.Add(time.Hour)).Sub(save)
+	foundLate := most
+	ripeAt := save.Add(tm.unsure)
+	quiet := tm.confirmAt(ripeAt, time.Time{}, ripeAt.Add(-ε), save).Sub(save)
+	s := &Syncer{confirmAge: tm.quiet, unsureAge: tm.unsure, groupWait: time.Duration(tm.deferMost) * tm.quiet}
+	aloneAt := save.Add(s.aloneAfter(pathAge{digest: "x", since: save}))
+	busy := tm.confirmAt(save.Add(time.Hour), aloneAt, aloneAt.Add(-ε), aloneAt.Add(-ε)).Sub(save)
+	word, lost := tm.hint, most
+	for _, d := range []*time.Duration{&again, &againBusy, &quiet, &busy} {
+		*d = d.Round(time.Millisecond)
+	}
 	for _, row := range []struct {
 		name string
 		took time.Duration
 		most time.Duration
 	}{
-		{"in place", quietScope + tm.hint + work, 17 * time.Second},
-		{"in place, other files saved", busyScope + tm.hint + work, 21 * time.Second},
-		{"in place, the glance misses it", missed + tm.hint + work, 24600 * time.Millisecond},
-		{"in place, a Control Plane that does not wait", quietScope + poll + work, 20800 * time.Millisecond},
-		{"in place, the word lost", quietScope + most + work, 25600 * time.Millisecond},
-		{"other files saved, a Control Plane that does not wait", busyScope + poll + work, 24800 * time.Millisecond},
-		{"the glance misses it, a Control Plane that does not wait", missed + poll + work, 28400 * time.Millisecond},
-		{"other files saved, the word lost", busyScope + most + work, 29600 * time.Millisecond},
-		{"the glance misses it, other files saved", missedBusy + tm.hint + work, 28600 * time.Millisecond},
-		{"the glance misses it, the word lost (ADR-037 limit)", missed + most + work, 33200 * time.Millisecond},
-		{"the glance misses it, other files saved, a Control Plane that does not wait (limit)", missedBusy + poll + work, 32400 * time.Millisecond},
+		{"in place", fresh + quiet + word + work, 19 * time.Second},
+		{"saved again while it waits", again + quiet + word + work, 20 * time.Second},
+		{"other files saved", fresh + busy + word + work, 21 * time.Second},
+		{"saved again while it waits, other files saved", againBusy + busy + word + work, 23 * time.Second},
+		{"found late", foundLate + quiet + word + work, 21800 * time.Millisecond},
+		{"a Control Plane that does not wait (or the word lost)", fresh + quiet + lost + work, 22800 * time.Millisecond},
+		{"found late, other files saved", foundLate + busy + word + work, 23800 * time.Millisecond},
+		{"other files saved, the word lost", fresh + busy + lost + work, 24800 * time.Millisecond},
+		{"found late, the word lost", foundLate + quiet + lost + work, 25600 * time.Millisecond},
+		{"saved again while it waits, other files saved, the word lost", againBusy + busy + lost + work, 26800 * time.Millisecond},
+		{"found late, other files saved, the word lost", foundLate + busy + lost + work, 27600 * time.Millisecond},
 	} {
 		if row.took.Round(time.Millisecond) != row.most {
 			t.Errorf("%s: %s, the table says %s", row.name, row.took, row.most)
 		}
-	}
-	// One way to be slower at most, and the target of about 27 s holds.
-	for _, single := range []time.Duration{busyScope + tm.hint, missed + tm.hint, quietScope + poll, quietScope + most} {
-		if single+work > 27*time.Second {
-			t.Errorf("a row with one way to be slower: %s", single+work)
+		if row.took > 28*time.Second {
+			t.Errorf("%s: %s, over 28 s", row.name, row.took)
 		}
+	}
+	// The interval that keeps the slowest row at 28 s: 4.17 s.
+	if limit := time.Duration(float64(28*time.Second-busy-work) / 2 / 1.2); limit < DefaultInterval || limit > DefaultInterval+200*time.Millisecond {
+		t.Errorf("the largest interval within 28 s is %s", limit)
 	}
 }
 

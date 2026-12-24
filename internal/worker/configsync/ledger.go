@@ -94,8 +94,10 @@ type ledger struct {
 	// without naming a file of it.
 	RefusedProposal *refusedProposal `json:"refusedProposal,omitempty"`
 	// Proposed is the commit this Worker sent last, with the changes it
-	// holds: when it is the head, what it changed is not somebody else's
-	// change, whatever became of the files since.
+	// holds, while the answer is not known: when it is the head or under
+	// it (accepted), what it changed is not somebody else's change,
+	// whatever became of the files since. A refusal or a moved head drops
+	// it.
 	Proposed *proposed `json:"proposed,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
@@ -118,6 +120,14 @@ type conflict struct {
 type proposed struct {
 	Commit  string            `json:"commit"`
 	Changes map[string]string `json:"changes"`
+}
+
+// changes is p.Changes, none for no proposal.
+func (p *proposed) changes() map[string]string {
+	if p == nil {
+		return nil
+	}
+	return p.Changes
 }
 
 type refusedFile struct {
@@ -182,6 +192,10 @@ type change struct {
 	Path   string `json:"path"`
 	Before string `json:"before"`
 	After  string `json:"after"`
+	// taken says, while the application runs, that the Worker took the
+	// file of a removal away (commitOne): only such a removal is undone
+	// where nothing of it is left in the staging directory.
+	taken bool
 }
 
 // journal is written before the directory is touched and removed when
