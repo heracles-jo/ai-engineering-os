@@ -46,7 +46,7 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 | 별도 사용자 승인이 필요한 항목 | 100 + 66 | 시작하기 전에 결정이 필요한 것 100: 모두 NEEDS_APPROVAL이고 "승인 대기"의 수는 이 하나다(아래의 일괄 요청. 목표 Phase가 P1인 것 31, 뒤 Phase의 것 65, 관련 module을 바꿀 때의 것 4). 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 66 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
-그 밖의 수: 목표 Phase가 P1인 열린 항목 50, "관련 모듈 변경 시" 18. ACCEPTED_LIMITATION 16, REJECTED 1.
+그 밖의 수: 목표 Phase가 P1인 열린 항목 49, "관련 모듈 변경 시" 16. ACCEPTED_LIMITATION 16, REJECTED 1.
 
 ## 증분 확인 (2026-12-24, `main` dde676b)
 
@@ -845,12 +845,21 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 | 개발 task를 가리키는 열린 항목 | 44 | 44 |
 | 항목 안에 묶인 줄 | 1361 | 1387 |
 
-바뀐 수는 모두 새 항목 둘의 것이다(SCHEDULED·module 변경 때의 하나는 BL-271, BLOCKED·P2의 하나는 BL-272, 묶인 줄은 23과 3). 있던 항목 가운데 글이 바뀐 것은 BL-141과 BL-182 둘이고 그 상태·우선순위·목표·승인 구분은 바뀌지 않았다. 위 "통계"의 "그 밖의 수"는 `main`에서 49와 16으로 적혀 있었다(registry가 준 수는 50과 17이었다: task OPS-014의 반영의 표가 적은 수와 같다). 이 기록에서 지금의 수(50과 18)로 고쳤다.
+바뀐 수는 모두 새 항목 둘의 것이다(SCHEDULED·module 변경 때의 하나는 BL-271, BLOCKED·P2의 하나는 BL-272, 묶인 줄은 23과 3). 있던 항목 가운데 글이 바뀐 것은 BL-141과 BL-182 둘이고 그 상태·우선순위·목표·승인 구분은 바뀌지 않았다. 위 "통계"의 "그 밖의 수"의 줄은 `main`에서 49와 16으로 적혀 있다(registry가 준 수는 `main`에서 50과 17이고 이 branch에서 50과 18이다: 위 표). 그 줄은 이 PR에서 고치지 않는다(아래 "보충").
 
 ### 검사와 검사가 보지 못하는 것 (P1-004J)
 
 - `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` e0dfb15에서도 0). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표(`conservation_map.json`)는 고치지 않았다.
 - 검사가 보지 못하는 것: 새 항목의 `approval_reason`·`approval_basis`·`authorization_reading`과 BL-141·BL-182에 더한 글은 작성자의 읽기다(ADR-036 한계 15). reviewer의 지적이 줄로 빠짐없이, 준 구분 그대로 옮겨졌는지는 검사가 보지 않는다: 독립 리뷰가 여섯 보고서에 대어 본다.
+
+### 보충 (2026-12-25, 같은 PR)
+
+조정 agent가 전한 보충 지시(다른 PR의 기록의 commit을 본 세 reviewer의 지적 가운데 모든 기록의 commit에 해당하는 것)를 따라 더했다. 전체를 다시 조사한 것이 아니다.
+
+- **지적의 장부.** `context/evidence/P1-004J/review_findings.json`(ADR-036 적용 세부 5): 세 회차, 두 자리의 reviewer, 지적의 id와 reviewer가 준 심각도, 그 reviewer가 닫았는지와 어느 회차인지, 어디서 고쳤는지(그 reviewer의 확인 전), 어느 항목의 어느 줄로 등록했는지. 심각도가 있는 지적 29개(모두 low. 부분으로 나눠 처분된 것을 부분마다 적어 34줄)와 심각도 없이 적힌 것 26개다. 처분이 없는 것은 없다.
+- **수용 기준.** "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-271과 BL-272의 처음의 글은 그 갈래를 모든 줄에 주었다: reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B5)에서 그 갈래를 뺐다. BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"를 나눴다: 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가, 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-271이 그 글 그대로(까닭의 갈래 없이) 맡는다(`source_acceptance`의 `moved`). 세 항목의 `authorization_reading`을 다시 했다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, 줄은 그대로여서 위 두 표의 줄과 수는 바뀌지 않았다.
+- **수.** 위 "통계"의 수를 registry에 대어 모두 다시 세었다(검사가 찍는 수와 손으로 센 것): 맞다. 한 줄은 예외다: "그 밖의 수"의 줄은 `main`의 글(49와 16) 그대로 두었다. registry가 주는 수는 이 branch에서 50과 18이고 `main`에서 50과 17이다. 그 줄은 다른 PR(#55)이 고치므로 충돌을 피하려고 이 PR에서는 건드리지 않는다(이 기록의 처음 commit이 50과 18로 고쳤던 것을 되돌렸다): `main`을 다시 합칠 때 registry에서 다시 센다.
+- **검사의 출력.** 이 tree에서 돌린 두 검사의 출력을 `context/evidence/P1-004J/registry_rules_check.txt`와 `conservation_check.txt`에 두었다(둘 다 걸린 것 0). 번호를 옮긴 뒤에 다시 만든다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 

@@ -479,3 +479,68 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 - Windows native에서 도는 Control Plane을 바라는지(ADR-040 한계 9)를 묻는 항목이 registry에 없다. BL-272의 `gitStopReason`의 줄을 고칠지가 그 답에 달려 있다. 이 기록의 범위 밖이어서 만들지 않았다.
 - BL-141의 `risk`의 글은 B-M5(BL-183)에 관한 것이다: 나눌 때 남은 글이고 고치지 않았다.
 - PR의 본문("merge 전에 남은 것", "승인")은 이 기록 전의 글이다: 조정 agent가 고친다.
+
+### 기록의 보충 (2026-12-25)
+
+조정 agent가 전한 보충 지시를 같은 기록 작성 agent가 따랐다. 그 지시는 다른 PR(#55)의 기록의 commit을 본 세 reviewer의 지적 가운데 모든 기록의 commit에 해당하는 일곱 가지다. 기록의 commit `96c2c09`(올라가 있다) 위에 commit 하나를 더 쌓았고 올리지 않았다. `main`을 다시 합치지 않았고 번호를 옮기지 않았다. 바꾼 것은 기록뿐이다. 이 commit도 어느 reviewer도 아직 읽지 않았다.
+
+**1. 지적의 장부.** [`review_findings.json`](review_findings.json)(ADR-036 적용 세부 5, 꼴은 `context/evidence/OPS-014/review_findings.json`). 두 자리(A, B)의 보고서 여섯(회차 1–3)을 다시 읽고 적었다: 회차, reviewer, id, reviewer가 준 심각도, 처분. 심각도가 있는 지적은 29개다(모두 low: A 7·3·2, B 11·4·2. 뒤 회차에 부분으로 나눠 처분된 넷을 부분마다 적어 34줄). 심각도 없이 적힌 것은 26개다(관찰, note, 범위 밖 등록 대상: A 5·4·2, B 4·6·5).
+
+| 처분 | 줄 | 뜻 |
+|---|---|---|
+| `closed_by_reviewer` | 18 | 그 자리의 뒤 회차 보고서가 닫았다고 적었다 |
+| `fixed` | 6 | 고친 commit이 있고 그 reviewer의 확인 전이다: A의 1차 L7과 2차 N3, B의 1차 L11과 2차 R2-4(기록의 commit), A의 3차 R3-1과 B의 3차 R3-2(`216b5a6`) |
+| `registered` | 10 | 고치지 않고 registry의 줄로 등록했다(BL-271에 8, BL-272에 2). 등록은 닫는 것이 아니다 |
+
+심각도 없이 적힌 26개 가운데 15개는 registry의 줄이 되었고(BL-271에 14, BL-272에 1), 6개는 고쳐졌고 reviewer가 뒤 회차에 끝났다고 적었으며, 2개는 `216b5a6`이 고쳤고 확인 전이며(B의 3차 N1·N3), 3개는 바꾸지 않았다(B의 1차 N1·N3, 2차 N4: reviewer가 선택이라고 적었거나 그대로 둔 것을 받아들였다). 처분이 없는 것은 없다. BL-271의 줄 23개 가운데 22개와 BL-272의 줄 3개가 장부의 한 줄에 대응한다(만든 script가 대어 보았다). 남는 한 줄("확인하지 않은 것")은 지적이 아니다.
+
+**2. 검사의 출력을 둔다.** 이 tree에서 돌린 두 검사의 출력이 [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)다(둘 다 종료 상태 0, 걸린 것 0. 예외를 더하지 않았다). 위 "기록의 commit"의 표는 결과만 적고 출력을 두지 않았다: 이제 둔다. 번호를 옮긴 뒤에 다시 만든다.
+
+**3. 옮긴 줄과 고쳐 쓴 수용 기준을 출처에 대어 본 것.**
+- 견준 것: BL-141과 BL-182의 `acceptance_criteria`와 `source_acceptance`를 `main`(`e0dfb15`)의 것과(기록의 commit은 둘을 고치지 않았다: 도구로 견주었다), BL-271과 BL-272의 `acceptance_criteria`와 줄 26개를 두 reviewer의 보고서의 그 지적의 글과(줄마다: module, 조건, reviewer가 적은 근거와 고칠 방향, 구분), BL-182의 `note`가 BL-271로 넘겼다고 적은 구절을 그 옮겨 실은 글과.
+- 찾은 것 하나: "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-271과 BL-272의 처음의 글은 그 갈래를 모든 줄에 주었다. reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B4는 BL-271, B5는 BL-272)에서 그 갈래를 뺐다: 그 줄은 고쳐야 채워지고, 고칠 수 없으면 닫지 않고 소유자의 결정을 묻는 항목으로 올린다. reviewer가 결함이 아니라고 적은 줄(관찰, note)과 "확인하지 않은 것"의 줄에는 남겼다(low보다 가볍게 적힌 것이다: 이 읽기는 작성자의 것이고 독립 리뷰가 본다).
+- 찾은 것 둘: BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"에는 까닭의 갈래가 없다. 기록의 commit은 그 구절의 남은 부분(운영자가 준 경로)이 BL-271에 있다고 `note`에만 적었고 BL-271의 그 줄들은 low의 갈래를 가졌다: 갈래가 생긴 것이다. 구절을 나눠 BL-182의 `source_acceptance`의 `moved`에 적었다. 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가 맡고(수용 기준의 끝 문장), 운영자가 명령에 준 경로를 싣는 거부 문장 둘(`… is not a directory`, `… exists already`)은 BL-271이 그 글 그대로, 까닭의 갈래 없이 맡는다. `home_words`는 BL-271의 수용 기준에 글자 그대로 있다(script가 보았고 R27이 떠난 항목 쪽을 본다). 운영 체제의 오류는 거부 문장이 아니어서 그 구절의 것이 아니다: reviewer B가 "고치거나, 까닭을 적고 등록한다"로 준 low 줄 그대로다.
+- 바꿀 것이 없던 것: BL-141의 글(옮긴 구절 둘의 `home_words`는 `main`에서 온 것이고 BL-183과 BL-182의 수용 기준에 글자 그대로 있다), 줄 26개의 글(빠진 조건이나 더해진 갈래를 찾지 못했다. 부하나 반복 실행의 출력을 요구하는 구절은 이 줄들에 없다), task의 `acceptance`(고치지 않았다). task의 `acceptance_result`와 `context/HANDOFF.md`에는 나눈 구절을 따라 문장을 더했다.
+
+**4. commit 범위마다의 리뷰 기록**(ADR-027 적용 세부 1과 7). 구현 provider는 조정 agent의 기록이다. reviewer의 도구와 model은 조정 agent가 읽은 것이다: 두 자리 모두 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2다(그 transcript의 model 칸). 판정은 기록 작성 agent가 여섯 보고서의 머리에서 읽었다.
+
+| commit 범위 | 쓴 provider | 첫 reviewer | 둘째 reviewer | 읽은 commit | 판정 |
+|---|---|---|---|---|---|
+| `7745499`(처음의 구현: `internal/backup`의 code와 test, 증거의 구현자 절) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 1차 `90b5ac3` | PASS, PASS |
+| `5fd2407`(1차 뒤의 수정) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 2차 `234c3dc` | PASS, PASS |
+| `01f4985`(2차 뒤의 수정) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 3차 `0f0b487` | PASS, PASS |
+| `90b5ac3`, `234c3dc`, `0f0b487`(조정 agent: ADR-026과 runbook의 문장, 증거의 조정 agent 절) | Claude Code | Codex CLI: **아직 하지 않았다** | Claude Code 자리 A·B가 그 회차의 diff 안에서 읽었다 | 1차 `90b5ac3`, 2차 `234c3dc`, 3차 `0f0b487` | 첫 reviewer의 판정은 없다. 두 자리는 그 회차마다 PASS |
+| `216b5a6`(조정 agent: 3차 뒤의 문서), `8dbd59f`(`main`을 합친 것), `96c2c09`와 이 보충(기록 작성 agent) | Claude Code | Codex CLI: **아직 하지 않았다** | 아직 없다 | 읽은 reviewer가 없다 | 없다 |
+
+어느 자리가 첫째인지를 가르는 기록은 없다: 둘 다 구현 provider가 아닌 provider의 새 문맥 reviewer여서 자리의 순서로 적었다. Claude가 쓴 commit들은 지금까지 Claude 쪽 reviewer만 읽었다. 그 범위의 첫 reviewer는 다른 provider여야 하고(적용 세부 1), 마지막 기록 head에서 그 commit들만 읽는 Codex CLI의 리뷰를 merge 전에 한다(조정 agent). 그 판정은 아직 없고 여기에 적지 않았다.
+
+**5. 시작 전의 다시 읽기**(registry 규칙 13, ADR-036 적용 세부 11). task의 `note`가 그것을 시작한 뒤인 2026-12-25에 한 것으로 적는다(기록의 commit). 보충에서 BL-182의 수용 기준에 더한 끝 문장과 나눈 구절까지 지시 23 §6의 목록에 다시 대어 읽었다: 명시 승인으로 남긴 것에 드는 구절이 없고 `merge` 그대로다.
+
+**6. 글이 바뀐 항목의 읽기**(적용 세부 12).
+- 다시 하고 적은 것: BL-182, BL-271, BL-272의 `authorization_reading`(보충에서 수용 기준이 바뀌었다). 세 칸을 모두 다시 읽었고 결과는 같다: 값을 바꾸는 것 없음, 실제 실행이 있어야 하는 것 없음, 미정의 결정은 BL-272가 BL-245에 묶인 것 하나.
+- 다시 읽고 그대로 참이라고 본 것: BL-141의 `authorization_reading`(기록의 commit이 `activation_condition`, `approval_reason`, `verification_evidence`, `note`를 고쳤고 수용 기준은 고치지 않았다: 2026-12-25의 읽기가 그 글에 맞는다).
+- `protected_reading`은 네 항목에 없다: `merge` 항목은 `approval_reason`이 들지 않은 이름만 그 꼴로 적고(registry 규칙 13) R19가 건 이름이 없다.
+- 감사 보고의 승인 표: 네 항목의 줄이 registry의 우선순위, 상태, 제목, `approval_reason`과 글자 그대로 같다(도구로 견주었다). 보충은 그 칸들을 바꾸지 않았다.
+
+**7. 수.** 감사 보고의 "통계"의 수를 registry에 대어 모두 다시 세었다(R15가 찍는 수, 그리고 그 검사가 보지 않는 수는 손으로): 전체 272, 묶인 줄 1387, 후보 388(등록 379, 등록하지 않은 것 9), VERIFIED_DONE 18, SUPERSEDED 6, DUPLICATE 4, 두 영역 이상이 낸 것을 합친 항목 40, 열린 것 227(27, 3, 74, 23, 100), 우선순위 2·41·89·90·5, 개발 task를 가리키는 열린 항목 44와 task 24, P2 104, P3 23, P4 뒤 32(10, 6, 1, 15), 100 + 66(31, 65, 4). 맞다. 한 줄은 예외다: "그 밖의 수"의 줄은 `main`의 글(49와 16) 그대로 두었다. registry가 주는 수는 이 branch에서 50과 18, `main`에서 50과 17이다. 그 줄은 #55가 고치므로 충돌을 피하려고 건드리지 않는다는 것이 보충 지시다: 기록의 commit이 50과 18로 고쳤던 것을 되돌렸다. `main`을 다시 합친 뒤 이 branch의 수는 다시 18이어야 한다.
+
+**번호를 옮길 때 고칠 곳에 더한다**(위 "번호는 옮겨질 수 있다"의 목록에): `review_findings.json`(항목의 id와 줄의 이름), BL-182의 `source_acceptance`의 `moved`의 `to`와 그 `note`·`authorization_reading`, task의 `acceptance_result`, 감사 보고의 "보충", 두 검사의 출력(다시 만든다).
+
+**이 보충에서 돌린 것**(기록과 registry의 검사다. 제품 test는 돌리지 않았다. macOS, 시스템의 python3 3.9).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
+| `mise exec -- make docs-check` | 종료 상태 0, `Ran 66 tests`, `OK` |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 272 items, 62 tasks`, `total flagged: 0`. 출력: `registry_rules_check.txt` |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. `96c2c09`의 출력과 다른 것은 옮긴 구절의 수(55 → 56, 다른 항목으로 32 → 33)와 그 한 줄(BL-182의 구절 → BL-271)이다. 출력: `conservation_check.txt` |
+| `git diff --check`(commit 전), `git diff --check origin/main..HEAD`(commit 뒤) | 종료 상태 0, 출력 없음 |
+| 세 JSON 파일(`context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `review_findings.json`)의 읽기(겹친 key를 오류로 보는 읽기) | 모두 읽히고 겹친 key가 없다 |
+| registry를 앞의 head(`96c2c09`)의 것과 field마다 견줌 | 아래 |
+| 이 commit이 더한 줄의 개인 정보 검사(home 경로, e-mail 주소, IP 주소, 접속 문자열, host와 계정의 이름, 임시 경로) | 더한 줄 1748개에 개인 정보가 없다. home 경로의 틀이 건 것이 하나 있다: 둔 검사의 출력에 실린 BL-076의 읽기의 글(실제 Runtime 설정 directory를 가리키는 일반적인 꼴이고 `main`의 registry에 있는 글이다). 누구의 경로도 아니다 |
+
+**registry에서 `96c2c09`와 다른 것은 아래가 전부다**(도구로 견주었다: 항목 272개의 순서, 나머지 269개의 모든 칸, 맨 위의 칸은 같다).
+- BL-182: `acceptance_criteria`(끝에 한 문장을 더함), `source_acceptance`의 첫째의 `moved`(새로: 구절 하나를 BL-271로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
+- BL-271: `acceptance_criteria`(첫 문장을 셋으로 고쳐 씀: 갈래의 범위를 좁히고 나눠 온 구절을 더함. 뒤의 문장들은 그대로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
+- BL-272: `acceptance_criteria`(앞의 두 문장을 고쳐 씀: 갈래의 범위를 좁힘. 뒤의 문장은 그대로), `authorization_reading.pending_decision`(뒤에 더함), `note`(뒤에 더함).
+- 상태, 우선순위, 목표, 승인 구분, `approval_reason`, `approval_basis`, 줄, 수는 바뀌지 않았다.
