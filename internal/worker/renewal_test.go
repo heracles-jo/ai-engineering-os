@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/big"
 	"net/url"
@@ -287,6 +288,15 @@ func renewal(seq uint64, der []byte) *workerv1.ControlEnvelope {
 		RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}})
 }
 
+// A retry gets its own script, enrollment and Worker. In particular a
+// later Hello can never complete an exchange from an interrupted run.
+func renewalScenario(t *testing.T, name string, exercise func(*testing.T, time.Duration) bool) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		withResponsiveStream(t, func(interval time.Duration) bool { return exercise(t, interval) })
+	})
+}
+
 // A renewed certificate is kept before it is acknowledged, and the next
 // stream opens with it at once, after the last update kept; the key and
 // certificate it replaced are removed then.
@@ -300,7 +310,7 @@ func renewal(seq uint64, der []byte) *workerv1.ControlEnvelope {
 // is one more stream. "cut before the request" makes that happen.
 func TestRenewedCertificateIsTakenUp(t *testing.T) {
 	for _, scenario := range []string{"issued on the first request", "cut before the request", "issued after replay check", "ack lost before recording"} {
-		t.Run(scenario, func(t *testing.T) {
+		renewalScenario(t, scenario, func(t *testing.T, interval time.Duration) bool {
 			cut := scenario == "cut before the request"
 			late := scenario == "issued after replay check"
 			lost := scenario == "ack lost before recording"
@@ -389,22 +399,32 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 					return nil
 				})
 			}
-			r := start(t, dir, nil)
+			r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
+			// Losing the stream before the CSR or between keeping the
+			// update and delivering its ack invalidates this setup.
+			wait := func(what string, ready func() bool) bool {
+				waitForLogged(t, r, what, func() bool { return streamStalled(r) || ready() })
+				if streamStalled(r) {
+					r.stop()
+					return false
+				}
+				return true
+			}
 			// What the renewal does, each seen for itself: issued, kept
 			// (another key, the seq), a stream opened with it, the
 			// replaced key gone.
-			waitForLogged(t, r, "a renewal issued", func() bool { return renewed.Load() != nil })
+			if !wait("a renewal issued", func() bool { return renewed.Load() != nil }) {
+				return false
+			}
 			der := *renewed.Load()
-			waitForLogged(t, r, "the renewal kept", func() bool {
+			if !wait("the renewal kept", func() bool {
 				st := loadedState(t, dir)
 				return st.KeyID != old.KeyID && st.ControlSeq == 1
-			})
-			if !lost {
-				select {
-				case <-acked:
-				case <-time.After(10 * time.Second):
-					t.Fatal("gateway never received the renewal ack")
-				}
+			}) {
+				return false
+			}
+			if !lost && !wait("gateway receipt of the renewal ack", func() bool { return len(acked) > 0 }) {
+				return false
 			}
 			opened := func() int {
 				_, certs, _ := script.snapshot()
@@ -415,8 +435,12 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 				}
 				return -1
 			}
-			waitForLogged(t, r, "a stream opened with the renewed certificate", func() bool { return opened() >= 0 })
-			waitForLogged(t, r, "the replaced key to go", func() bool { return loadedState(t, dir).RetiredKeyID == "" })
+			if !wait("a stream opened with the renewed certificate", func() bool { return opened() >= 0 }) {
+				return false
+			}
+			if !wait("the replaced key to go", func() bool { return loadedState(t, dir).RetiredKeyID == "" }) {
+				return false
+			}
 			r.stop()
 
 			hellos, certs, got := script.snapshot()
@@ -460,6 +484,7 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 					t.Errorf("%s stays: %v", gone, err)
 				}
 			}
+			return true
 		})
 	}
 }
@@ -1090,15 +1115,19 @@ func TestReplaceRemovesTheKeysOfARenewal(t *testing.T) {
 // second answer or a new Hello must not hide a missed first answer.
 func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 	for _, spent := range []bool{true, false} {
-		t.Run(map[bool]string{true: "spent", false: "rejected update"}[spent], func(t *testing.T) {
+		renewalScenario(t, map[bool]string{true: "spent", false: "rejected update"}[spent], func(t *testing.T, interval time.Duration) bool {
 			p, script := startUpdateScript(t, nil)
-			p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
+			// The CA backdates by an hour. Start well inside the last
+			// third, independent of rounding at the renewal boundary.
+			p.set(func(p *plane) { p.lifetime = 20 * time.Minute })
 			dir := p.enroll()
 			type result struct {
 				first, next string
+				nextSeq     uint64
 				ack         bool
 			}
-			continued := make(chan result, 1)
+			continued := make(chan struct{})
+			var exchange result
 			script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
 				if attempt != 1 {
 					return status.Error(codes.FailedPrecondition, "unexpected reconnect")
@@ -1112,14 +1141,21 @@ func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 					if err != nil {
 						return nil
 					}
+					script.record(msg)
 					if msg.GetAck().GetSeq() == 1 {
+						if got.first == "" {
+							return script.fail(errors.New("update ack before first CSR"))
+						}
 						got.ack = true
 						continue
 					}
 					csr := msg.GetHeartbeat().GetRenewalCsr()
-					if csr != "" && got.first == "" {
+					if got.first == "" && csr == "" {
+						return script.fail(fmt.Errorf("no CSR on first heartbeat (seq %d)", msg.GetSeq()))
+					}
+					if got.first == "" {
 						if msg.GetSeq() != 2 {
-							return script.fail(errors.New("first CSR not on heartbeat 2"))
+							return script.fail(fmt.Errorf("first CSR on seq %d, want 2", msg.GetSeq()))
 						}
 						got.first = csr
 						if spent {
@@ -1134,29 +1170,60 @@ func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 							return err
 						}
 					} else if csr != "" && got.next == "" {
-						got.next = csr
-						continued <- got
+						got.next, got.nextSeq = csr, msg.GetSeq()
+						exchange = got
+						close(continued)
 					}
 					if err := stream.Send(ctlAck(msg.GetSeq())); err != nil {
 						return err
 					}
 				}
 			}
-			r := start(t, dir, nil)
+			r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
+			details := func() string {
+				script.mu.Lock()
+				defer script.mu.Unlock()
+				return fmt.Sprintf("streams=%d reconnect=%t messages=%d script errors=%v; Worker log:\n%s", script.streams, script.streams > 1, len(script.got), script.errs, r.logs)
+			}
+			var runErr error
 			select {
-			case got := <-continued:
-				if csrKey(t, got.first).Equal(csrKey(t, got.next)) == spent || (!spent && !got.ack) {
-					t.Fatalf("same key=%t, update ack=%t", csrKey(t, got.first).Equal(csrKey(t, got.next)), got.ack)
-				}
-			case err := <-r.done:
-				t.Fatalf("stream ended before next CSR: %v", err)
+			case <-continued:
+				r.cancel()
+				runErr = r.wait()
+			case runErr = <-r.done:
 			case <-time.After(10 * time.Second):
-				t.Fatal("no next CSR on the same stream")
+				t.Fatalf("no next CSR on the same stream; %s", details())
 			}
-			r.stop()
-			if hellos, _, _ := script.snapshot(); len(hellos) != 1 {
-				t.Fatalf("got %d streams", len(hellos))
+
+			// Check any result even if Run ended concurrently. Never
+			// retry a wrong key or a missing acknowledgement.
+			select {
+			case <-continued:
+				same := csrKey(t, exchange.first).Equal(csrKey(t, exchange.next))
+				if same == spent || (!spent && !exchange.ack) {
+					t.Fatalf("same key=%t, update ack=%t, next CSR seq=%d; %s", same, exchange.ack, exchange.nextSeq, details())
+				}
+			default:
+				if !streamStalled(r) {
+					t.Fatalf("stream ended before next CSR: %v; %s", runErr, details())
+				}
 			}
+			hellos, _, _ := script.snapshot()
+			if len(hellos) != 1 || runErr != nil || streamStalled(r) {
+				if streamStalled(r) && (runErr == nil || errors.Is(runErr, ErrIncompatible)) {
+					t.Logf("silence timeout interrupted the exchange; %s", details())
+					return false
+				}
+				t.Fatalf("unexpected reconnect or Run error: %v; %s", runErr, details())
+			}
+			// If another tick overtook the spent answer, seq had
+			// already advanced when the Worker processed it. Require
+			// a run that actually exercises the seq == 2 branch.
+			if spent && exchange.nextSeq != 3 {
+				t.Logf("intervening heartbeat before next CSR (seq %d)", exchange.nextSeq)
+				return false
+			}
+			return true
 		})
 	}
 }

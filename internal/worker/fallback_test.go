@@ -119,7 +119,10 @@ func TestAutoBacksOffAcrossTransports(t *testing.T) {
 	p := startScriptedBy(t, func(int, Transport, serverStream) error { return status.Error(codes.Unavailable, "down") })
 	p.set(func(p *plane) { p.wssRefused = func(int) bool { return true } })
 	dir := p.enroll()
-	r := start(t, dir, func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = min, max })
+	r := start(t, dir, func(o *RunOptions) {
+		beforeHeartbeats(o)
+		o.MinBackoff, o.MaxBackoff = min, max
+	})
 	waitFor(t, "eight attempts", func() bool { return len(p.transportsSeen()) >= 8 })
 	r.stop()
 	got, times := p.transportsSeen(), p.attemptTimes()
@@ -211,7 +214,7 @@ func TestRapidReconnectsAcrossFallback(t *testing.T) {
 		_, err := stream.Recv()
 		return err
 	})
-	r := start(t, p.enroll(), nil)
+	r := start(t, p.enroll(), beforeHeartbeats)
 	if err := r.wait(); !errors.Is(err, ErrRefused) {
 		t.Fatalf("Run: %v", err)
 	}

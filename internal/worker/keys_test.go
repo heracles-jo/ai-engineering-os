@@ -465,25 +465,35 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 		dir := enrollOS(t, p)
 		spentFor := firstKeyOnly(script)
-		script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
-			if attempt == 1 {
-				if err := stream.Send(ctlAck(helloSeq)); err != nil {
-					return err
-				}
+		// A stream can end before it carries a request. Cut on
+		// the first CSR itself, then answer retries of that key.
+		var cut sync.Once
+		script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
+			if err := stream.Send(ctlAck(helloSeq)); err != nil {
+				return err
+			}
+			for {
 				msg, err := stream.Recv()
 				if err != nil {
-					return err
+					return nil
 				}
 				script.record(msg)
-				spentFor(msg.GetHeartbeat().GetRenewalCsr())
-				return nil // Cut before the spent answer.
-			}
-			return script.serveAcks(stream, ctlAck(helloSeq), func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope {
-				if !spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
-					return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
+				if msg.GetHeartbeat() == nil {
+					continue
 				}
-				return []*workerv1.ControlEnvelope{spentAck(msg.GetSeq())}
-			})
+				answer := ctlAck(msg.GetSeq())
+				if spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
+					first := false
+					cut.Do(func() { first = true })
+					if first {
+						return nil
+					}
+					answer = spentAck(msg.GetSeq())
+				}
+				if err := stream.Send(answer); err != nil {
+					return err
+				}
+			}
 		}
 		chain.set(func(k *memKeychain) { k.deleteErr = func(string) error { return errLocked } })
 		r := start(t, dir, nil)
@@ -491,7 +501,7 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		waitFor(t, "a new request and the spent key recorded as stale", func() bool {
 			_, _, got := script.snapshot()
 			all := csrs(got)
-			if len(all) < 2 {
+			if len(all) < 3 {
 				return false
 			}
 			first := keyIDOf(csrKey(t, all[0]))
@@ -499,7 +509,11 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 			return st.PendingKeyID != "" && st.PendingKeyID != first && slices.Contains(st.StaleKeyIDs, first) && st.PendingKeyID == keyIDOf(csrKey(t, all[len(all)-1]))
 		})
 		_, _, got := script.snapshot()
-		first := keyIDOf(csrKey(t, csrs(got)[0]))
+		all := csrs(got)
+		first := keyIDOf(csrKey(t, all[0]))
+		if keyIDOf(csrKey(t, all[1])) != first {
+			t.Fatal("the pending key changed before the spent reply")
+		}
 		if st := loadedState(t, dir); st.PendingKeyID == first || !slices.Contains(st.StaleKeyIDs, first) || !chain.has(first) {
 			t.Fatalf("a spent key that could not be deleted: %+v", st)
 		}

@@ -183,7 +183,10 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			}
 
 			syncDir := filepath.Join(t.TempDir(), "sync")
-			r := start(t, dir, func(o *RunOptions) { o.SyncDir, o.SyncInterval = syncDir, 20*time.Millisecond })
+			r := start(t, dir, func(o *RunOptions) {
+				beforeHeartbeats(o)
+				o.SyncDir, o.SyncInterval = syncDir, 20*time.Millisecond
+			})
 			waitFor(t, "the trust to change", func() bool {
 				got := loadedState(t, dir)
 				return got.ServerPin == ids[tt.pin].Pin() && got.NextServerPin == ""

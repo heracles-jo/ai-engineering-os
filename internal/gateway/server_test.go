@@ -447,8 +447,10 @@ func leaseEnds(t *testing.T, wss bool) {
 	h.wss = wss
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
-	wantAck(t, s, 1, 1)
+	// Queue both writes before waiting for the replies. A scheduler
+	// delay while reading the Hello ack must not consume the lease.
 	send(t, s, heartbeat(2))
+	wantAck(t, s, 1, 1)
 	wantAck(t, s, 2, 2)
 	// Check the wire status and registry cleanup here. checkLeaseClock
 	// covers extension past multiple leases and the exact expiry boundary.

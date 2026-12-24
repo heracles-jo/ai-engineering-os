@@ -1010,7 +1010,7 @@ func TestRunTellsRefusalsFromFaults(t *testing.T) {
 				// review's B-L17).
 				return status.Error(tt.code, said+"; this gateway speaks "+workerproto.Version)
 			})
-			r := start(t, p.enroll(), nil)
+			r := start(t, p.enroll(), beforeHeartbeats)
 			if tt.want != nil {
 				err := r.wait()
 				if !errors.Is(err, tt.want) {
@@ -1146,7 +1146,10 @@ func TestRunBacksOff(t *testing.T) {
 	// gRPC only: the default auto, which alternates with WSS, is
 	// TestAutoBacksOffAcrossTransports.
 	dir := p.enroll()
-	r := start(t, dir, func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max })
+	r := start(t, dir, func(o *RunOptions) {
+		beforeHeartbeats(o)
+		o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, max
+	})
 	waitFor(t, "eight attempts", func() bool { return len(script.times()) >= 8 })
 	r.stop()
 	times := script.times()
@@ -1161,26 +1164,42 @@ func TestRunBacksOff(t *testing.T) {
 
 	// Six refusals, then a stream that is accepted and breaks.
 	const failures = 6
-	p, script = startScripted(t, func(attempt int, stream serverStream) error {
-		if attempt <= failures {
-			return status.Error(codes.Unavailable, "down")
+	withResponsiveStream(t, func(interval time.Duration) bool {
+		beat := make(chan struct{}, 1)
+		p, script := startScripted(t, func(attempt int, stream serverStream) error {
+			if attempt <= failures {
+				return status.Error(codes.Unavailable, "down")
+			}
+			if err := ack(stream, 1); err != nil {
+				return err
+			}
+			// Break the accepted stream only after a heartbeat arrives.
+			if msg, err := stream.Recv(); err != nil || msg.GetHeartbeat() == nil {
+				return status.Error(codes.Internal, "missing heartbeat")
+			}
+			if attempt == failures+1 {
+				beat <- struct{}{}
+			}
+			return status.Error(codes.Unavailable, "restarting")
+		})
+		r := start(t, p.enroll(), func(o *RunOptions) {
+			o.HeartbeatInterval = interval
+			o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute
+		})
+		waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 || streamStalled(r) })
+		r.stop()
+		if streamStalled(r) {
+			return false
 		}
-		if err := ack(stream, 1); err != nil {
-			return err
+		if len(beat) != 1 || !strings.Contains(r.logs.String(), `"msg":"connected"`) {
+			t.Fatalf("missing heartbeat or Hello acceptance after %d failures: %s", failures, r.logs)
 		}
-		// A heartbeat proves that the Worker accepted the Hello ack.
-		if msg, err := stream.Recv(); err != nil || msg.GetHeartbeat() == nil {
-			return status.Error(codes.Internal, "missing heartbeat")
+		waits := saidWaits(t, r.logs.String())
+		if len(waits) <= failures || waits[failures] < min*8/10 || waits[failures] > min*12/10 {
+			t.Errorf("after acceptance the wait must reset to %s ±20%%: %v", min, waits)
 		}
-		return status.Error(codes.Unavailable, "restarting")
+		return true
 	})
-	r = start(t, p.enroll(), func(o *RunOptions) { o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute })
-	waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 })
-	r.stop()
-	waits := saidWaits(t, r.logs.String())
-	if len(waits) <= failures || waits[failures] < min*8/10 || waits[failures] > min*12/10 {
-		t.Errorf("after acceptance the wait must reset to %s ±20%%: %v", min, waits)
-	}
 }
 
 func TestRunNeedsAUsableEnrollment(t *testing.T) {
@@ -1356,8 +1375,31 @@ func TestState(t *testing.T) {
 
 func TestGatewayVersionTwoIsReported(t *testing.T) {
 	p, _ := startScripted(t, func(int, serverStream) error { return status.Error(codes.FailedPrecondition, "the gateway speaks 2") })
-	err := start(t, p.enroll(), nil).wait()
+	err := start(t, p.enroll(), beforeHeartbeats).wait()
 	if !errors.Is(err, ErrIncompatible) || err.Error() != ErrIncompatible.Error()+": the gateway speaks 2" {
 		t.Fatalf("incompatible gateway version: %v", err)
 	}
+}
+
+// The script finishes each exchange before a heartbeat is needed.
+// Keep both the first tick and silence cancellation beyond the test's
+// 10 s failure deadline.
+func beforeHeartbeats(o *RunOptions) { o.HeartbeatInterval = time.Minute }
+
+// Run starts its silence timer even before dialing. On a busy host a
+// healthy exchange may be interrupted. Repeat only an interrupted setup
+// with a fresh enrollment and script, never a failed assertion.
+func withResponsiveStream(t *testing.T, exercise func(time.Duration) bool) {
+	t.Helper()
+	for _, interval := range []time.Duration{testInterval, 3 * testInterval, 9 * testInterval} {
+		if exercise(interval) {
+			return
+		}
+		t.Logf("interrupted exchange at %s heartbeat interval", interval)
+	}
+	t.Fatal("no uninterrupted exchange in three runs")
+}
+
+func streamStalled(r *running) bool {
+	return strings.Contains(r.logs.String(), `"error":"`+describe(errStalled)+`"`)
 }

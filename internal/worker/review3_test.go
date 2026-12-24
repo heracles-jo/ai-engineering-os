@@ -144,8 +144,13 @@ func TestStoppedWhileItStartsAgainFromZero(t *testing.T) {
 		}
 		return status.Error(codes.OutOfRange, "unknown seq")
 	}
-	r := start(t, dir, nil)
-	unlock := <-held
+	r := start(t, dir, beforeHeartbeats)
+	var unlock func()
+	select {
+	case unlock = <-held:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("gateway never took the lock before OutOfRange: %s", r.logs)
+	}
 	defer unlock()
 	waitForStateLock(t)
 	r.cancel()
