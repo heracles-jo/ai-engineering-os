@@ -111,7 +111,7 @@ def _(flag):
             if b in BY and BY[b]['status'] == 'NEEDS_APPROVAL' and BY[b].get('related_task') != t['id']:
                 flag(b, 'task %s lists it, the item is NEEDS_APPROVAL and does not name that task' % t['id'])
 
-@check('R06', 'a READY item names a task that exists; item.related_task and task.backlog_ids point at each other; an open item that needs no decision and whose acceptance criteria name a task that is not DONE is linked to that task or lists it as a dependency (registry rules 2 and 3)')
+@check('R06', 'a READY item names a task that exists; item.related_task and task.backlog_ids point at each other; an open item that needs no decision, names no task of its own, and whose acceptance_criteria (the carried source_acceptance is not scanned) name a task that is not DONE lists that task as a dependency or is linked to it; an item that already names a task is not looked at from this side (registry rules 2 and 3)')
 def _(flag):
     for i in ITEMS:
         rt = i.get('related_task')
@@ -523,7 +523,7 @@ def line_numbers(mid, gist):
     m = re.match(r'^(\d+)(?: |$)', mid)
     if m: out.append(int(m.group(1)))
     return sorted(set(out))
-@check('R23', 'every line of an ACCEPTED_LIMITATION or REJECTED item (each member line; a group line stands for itself only when it has no lines under it; an item without members lists its lines in `closure_lines`) carries its own `basis`: an `approval_basis` entry of the item that stands in a record of the owner\'s own words or in the approval list of an approved ADR (never its status line), and whose cited line names that line\'s limit or decision by number, by a range or count that contains it, by "the limits" as a whole ("한계들", "위 한계"), or by words the line quotes (`names`). A line no such entry reaches is not closed: it is moved to an open item (registry rule 4)')
+@check('R23', 'every line of an ACCEPTED_LIMITATION or REJECTED item (each member line; a group line stands for itself only when it has no lines under it; an item without members lists its lines in `closure_lines`) carries its own `basis`: an `approval_basis` entry of the item that stands in a record of the owner\'s own words or in the approval list of an approved ADR (never its status line), and whose cited line names that line\'s limit or decision by number, by a range or count that contains it, by "the limits" as a whole ("한계들", "위 한계"), or by words the line quotes (`names`); a bare "N번" on the cited line counts as that number whatever it numbers there, so the check cannot tell a limit from another numbered thing on the same line. A line no such entry reaches is not closed: it is moved to an open item (registry rule 4)')
 def _(flag):
     for i in ITEMS:
         if i['status'] not in ('ACCEPTED_LIMITATION', 'REJECTED'): continue
@@ -585,7 +585,7 @@ def accounted(i, key, found, flagwhy):
     stale = sorted(named - found)
     if stale: flagwhy.append('`%s` names what the item does not mention: %s' % (key, ', '.join(stale)))
     if any(not m.get('use') for m in st): flagwhy.append('a `%s` statement without `use`' % key)
-@check('R24', 'an open item whose target is a Phase names no later Phase or later task (P3-…, "P4", "뒤 Phase", "각 Phase", "Phase마다" …) in its activation condition, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) or its member lines, unless `phase_reading` says for that name why it is not an obligation of this item (where the obligation is, by item). A clause moved to another item is moved to one whose target is not earlier than the Phase the clause names (registry rule 10)')
+@check('R24', 'an open item whose target is a Phase names no later Phase or later task (P3-…, "P4", "뒤 Phase", "각 Phase", "Phase마다" …) in its activation condition, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) or its member lines, unless `phase_reading` says for that name why it is not an obligation of this item (where the obligation is, by item); a statement is matched by the name, so one statement covers every place the item uses that name. A clause moved to another item is moved to one whose target is not earlier than the Phase the clause names (registry rule 10)')
 def _(flag):
     for i in ITEMS:
         if not is_open(i): continue
@@ -617,7 +617,7 @@ def task_ids(s):
 def starts_now(i):
     return i['status'] == 'READY' or (i['status'] == 'PARTIALLY_IMPLEMENTED' and re.match(r'^(지금 할 수 있다|시작했다)', i.get('activation_condition') or ''))
 START_READINGS = []
-@check('R25', 'for every item that can start today (READY, or PARTIALLY_IMPLEMENTED with an activation condition that says so): (i) a sentence in any open item\'s activation condition, acceptance criteria, dependencies or description that puts that item, or the task it belongs to, after something ("…전에", "먼저", "앞서") is mirrored in the waiting item\'s `dependencies` (or the item that wrote the sentence says in `ordering_reading` why it does not bind), and (ii) every word in its effective acceptance or member lines that names an environment or a consent (a real keychain, Windows, Linux, real machines, an account, the owner) has a statement in `start_reading` saying that it is present today, or the clause is moved to an item that waits for it (registry rule 3)')
+@check('R25', 'for every item that can start today (READY, or PARTIALLY_IMPLEMENTED with an activation condition that says so): (i) a sentence in any open item\'s activation_condition, acceptance_criteria or description (those three fields only: dependencies, member lines, notes and carried source_acceptance are not scanned) that names that item, or the task it belongs to, together with one of the three words "전에", "먼저", "앞서" is mirrored in the waiting item\'s `dependencies` (or the item that wrote the sentence says in `ordering_reading` why it does not bind), and (ii) every word in its effective acceptance or member lines that names an environment or a consent (a real keychain, Windows, Linux, real machines, an account, the owner) has a statement in `start_reading` saying that it is present today, or the clause is moved to an item that waits for it (registry rule 3)')
 def _(flag):
     for x in ITEMS:
         if not is_open(x): continue
@@ -653,7 +653,7 @@ REAL = re.compile(r'실제 (?:provider|호출|실행|로그인|계정|keychain|K
 PENDING = re.compile(r'(?<![A-Za-z0-9])C[1-8](?![0-9A-Za-z])|BL-\d{3}')
 AUTH_KEYS = ('approved_value', 'real_execution', 'pending_decision')
 AUTH_READINGS = []
-@check('R26', 'every open item that needs no decision (`no` or `merge`) carries `authorization_reading`: what the author read, clause by clause and line by line, about (approved_value) a value or decision an approved ADR lists as approved, (real_execution) real provider authentication, login, session or execution, a real keychain, production or the owner\'s accounts, and (pending_decision) a decision recorded as pending elsewhere. Every word of that kind in its activation condition, effective acceptance or member lines, and every `decision` item or pending question (C1–C8) it names outside its `dependencies`, has a statement (`names`). A portion bound to a decision (`bound`) names an open item that the item lists in `dependencies` with the sentence that the portion does not start before the answer (registry rule 13). This checks that the reading is recorded and consistent, not that it is right')
+@check('R26', 'every open item that needs no decision (`no` or `merge`) carries `authorization_reading`: what the author read, clause by clause and line by line, about (approved_value) a value or decision an approved ADR lists as approved, (real_execution) real provider authentication, login, session or execution, a real keychain, production or the owner\'s accounts, and (pending_decision) a decision recorded as pending elsewhere. Every word of that kind in its activation condition, effective acceptance or member lines, and every `decision` item or pending question (C1–C8) it names outside its `dependencies`, has a statement (`names`). A portion bound to a decision (`bound`) names an open item, of any status, that the item lists in `dependencies` with the sentence that the portion does not start before the answer (registry rule 13); `bound` is optional, and the check does not find a portion that should have been bound and is not. This checks that the reading is recorded and consistent, not that it is right')
 def _(flag):
     for i in ITEMS:
         if not is_open(i) or i['approval_required'] == 'decision': continue
@@ -740,6 +740,9 @@ print('      - whether a `basis` of a closed line is the right reading of the ap
 print('      - whether a `phase_reading` or `start_reading` statement is true, and a later Phase or a missing environment that the item describes in words the two patterns do not hold (R24, R25)')
 print('      - whether an `authorization_reading` is right: it is the author\'s complete reading at the commit that recorded it, not a check (R26 sees that it is there, that the listed words have a statement and that a bound portion is in `dependencies`)')
 print('      - whether a clause that left an item is restated in it in other words (R27 compares the exact clause and its home words)')
+print('      - whether a source an item says it reads first (a review report, a definition, a commit) is in the repository or on a named remote ref (R21 checks the task and the wording; read item by item for the READY items in the sixth round)')
+print('      - whether the effective acceptance (acceptance_criteria and the carried text after `moved` and `replaced`) agrees with the readings written beside it, whether every alternative a `decision` item offers can be completed under its carried text, and whether a member line attributes to the owner a choice an open item still asks: read once in the sixth round over the places the fifth round changed (README "6차: 고친 결과"), not checked')
+print('      - an ordering written only in dependencies, member lines, notes or carried source_acceptance (R25 scans three fields for three words), and an unfinished task named only in carried source_acceptance or by an item that already names another task (R06)')
 print('total flagged: %d' % total)
 if '--counts' in sys.argv:
     pathlib.Path(sys.argv[sys.argv.index('--counts') + 1]).write_text(json.dumps(C, ensure_ascii=False, indent=1) + '\n')

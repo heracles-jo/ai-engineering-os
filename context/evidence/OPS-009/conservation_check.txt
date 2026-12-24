@@ -1,9 +1,9 @@
-conservation check of context/BACKLOG.yaml (229 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5
+conservation check of context/BACKLOG.yaml (231 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b
 A  candidates of open items and their own acceptance text: 379 rows
        216  carried in source_acceptance
         82  closed: the item rests on its verification_evidence
         81  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 47 (to another item 22, done on main 22, replaced 3)
+      clauses recorded as moved inside a carried text: 53 (to another item 24, done on main 22, replaced 7)
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
@@ -43,26 +43,33 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-151 sync_gate:doc-active-tasks-no-ops-007-entry: "PR #37이 merge되어 항목·지시 6·ADR-032가 main에 있거나" -> done on main
       - BL-176 sync_gate:doc-p2-prompt-previous-gate-phrase: "바꾸지 않는다. gate 보고서의 '어긋나는 것'에서 이 항목을 뺀다." -> replaced
       - BL-116 ui_events:ui-remaining-routes: "각 Phase의 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다." -> BL-224
-      - BL-118 ui_events:revision-files-read-has-no-rate-limit: "tenant·사람별 몫을 둔다" -> BL-030
+      - BL-118 ui_events:revision-files-read-has-no-rate-limit: "tenant·사람별 몫을 둔다" -> BL-231
+      - BL-118 ui_events:revision-files-read-has-no-rate-limit: "열린 위험 58이 닫힌다" -> BL-231
       - BL-037 worker_abc:p1-001c-status-docs-stale: "ADR-033 상태 줄이 승인(날짜·PR #42·b9f7638)을 적고" -> done on main
       - BL-037 worker_abc:p1-001c-status-docs-stale: "ACTIVE_TASKS P1-001C가 DONE과 delivery(merged·main_verified의 근거)를 갖고" -> done on main
       - BL-037 worker_abc:p1-001ab-delivery-record: "P1-001A·B의 delivery에 merged(443825d, 682f4b5, a9a578e)와 main_verified가 확인한 명령과 함께 있다." -> done on main
       - BL-048 worker_abc:nat-lan-direct-path-unverified: "터널 없이 두 번째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고, 회선을 끊었다 이은 뒤 다시 붙는 것을 기록한다." -> BL-184
+      - BL-226 worker_abc:heartbeat-min-interval-basis: "gateway가 Hello의 답을 보낸 때를 기준으로 재거나 ADR-013의 문장이 실제 기준을 말하고" -> replaced
+      - BL-226 worker_abc:heartbeat-min-interval-basis: "여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
+      - BL-062 worker_d:p1001d-renewal-chain-lifetime-cap: "해당 없음(소유자가 상한 없음을 골랐다)" -> replaced
       - BL-058 worker_d:p1001d-approved-adr-sentences-not-applied: "ADR-031의 상태 줄이 승인(날짜, PR #38, main 8c99c90)이고" -> done on main
+      - BL-056 worker_d:p1001d-flaky-configsync-under-load: "원인(test인지 제품인지)을 적고 고치며" -> BL-057
       - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-045
       - BL-047 worker_d:p1001d-linux-execution-limit-stale: "한계 12가 "Linux는 CI에서 단위·통합 test가 돈다, Windows는 vet만"으로 고쳐지고" -> BL-091
+      - BL-226 worker_d:p1001d-heartbeat-floor-basis: "기준 시점을 Hello를 받은 때로 맞추거나, ADR-013·CONTRACTS의 문장을 gateway가 하는 대로 고친다" -> replaced
 B  member lines of the candidates, matched by their source: 978 rows
        276  bare id in the item of the candidate
          8  bare id, the only candidate with a member of that id
          1  hand table
        693  qualified
       - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
-E  candidates of open items whose member lines are in another item as well: 28 pairs
+E  candidates of open items whose member lines are in another item as well: 29 pairs
       - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
       - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
       - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-182: a clause of the carried text is recorded as moved to BL-182
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-183: a clause of the carried text is recorded as moved to BL-183
+      - compose:p1-006b-suite-start-and-remaining-mutations (BL-130) / BL-230: hand statement
       - config:unverified-config-misc (BL-086) / BL-035: hand statement
       - config:unverified-config-misc (BL-086) / BL-045: hand statement
       - ops:adr020-not-now-deferred-features (BL-168) / BL-192: hand statement
@@ -86,9 +93,9 @@ E  candidates of open items whose member lines are in another item as well: 28 p
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
-C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews): 419 distinct clauses of 175 items
-        29  hand table
-       376  same item
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews): 467 distinct clauses of 190 items
+        31  hand table
+       422  same item
         11  the item is closed now
          3  word for word in another open item
       - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
@@ -118,7 +125,9 @@ C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by
       - BL-151 "job의 제한 시간의 값(그 PR은 10/15/10/15/10분, main은 15/20/15/15/10분)과 ADR-032에서 agent가 정한 나머지 넷은 이 항목의 일이 아니다: BL-200의 답을 따르고, 답이 오기 전에는 그 부분을 merge하지 않는다" -> BL-151: "ADR-032에서 agent가 정한 다섯(BL-200)은 이 항목의 일이 아니다: 그 물음은 열려 있고 이 항목을 막지 않는다" / replaced
       - BL-200 "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는(또는 되돌렸다는) 기록이 있고, 그 답이 main에 들어가는 ADR-032에 적힌다" -> BL-200: "그 답이 main의 ADR-032 "승인"에 적혀 있다" / replaced
       - BL-200 "되돌린 것은 그 PR에서 되돌려져 있다" -> BL-200: "되돌린 것은 따로 된 변경으로 되돌려져 있다" / replaced
-      - BL-057 "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> BL-226: "여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" / replaced
+      - BL-057 "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> BL-226: "제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" / replaced
       - BL-057 "ADR-013·CONTRACTS의 문장을 code에 맞춰 고치는 것은 이 항목의 일이 아니다(승인된 결정의 변경이다: 그쪽이 필요하다고 나오면 `decision` 항목으로 registry에 올린 기록이 있다)" -> BL-226: "답이 ADR-013에 적히고(승인된 ADR의 글이다)" / replaced
+      - BL-226 "그리고 여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
+      - BL-227 "실제 CLI의 version·auth·cancel·approval smoke는 소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다" -> replaced
 D  items whose title changed since the first audit: 54 (old and new titles are in the table)
 flagged: 0

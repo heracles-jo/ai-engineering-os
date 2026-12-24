@@ -163,8 +163,8 @@
    "item": "BL-057",
    "clause": "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
    "to": "BL-226",
-   "home_words": "여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
-   "replaced": "기준 시점은 ADR-013의 글이 정하지 않는다: 이 항목(BL-057)이 code를 \"승인된 기준\"에 맞춘다는 것은 채울 수 없는 구절이었다. 그 물음과 그것에 딸린 test는 소유자의 결정을 묻는 항목으로 갔다(독립 리뷰 4차의 M21)"
+   "home_words": "제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
+   "replaced": "기준 시점은 ADR-013의 글이 정하지 않는다: 이 항목(BL-057)이 code를 \"승인된 기준\"에 맞춘다는 것은 채울 수 없는 구절이었다. 그 물음과 그것에 딸린 test는 소유자의 결정을 묻는 항목으로 갔다(독립 리뷰 4차의 M21). 6차: 그 test는 그 항목에서 소유자가 고르는 갈래에 딸린다((가)나 (나)를 고른 때의 기준이다)"
   },
   {
    "item": "BL-057",
@@ -198,6 +198,16 @@
    "clause": "늘리지 않기로 하면 그 까닭이 적혀 있다",
    "to": "BL-228",
    "home_words": "바꾸지 않기로 한 것은 그 까닭이 잰 값과 함께 적힌다"
+  },
+  {
+   "item": "BL-227",
+   "clause": "실제 CLI의 version·auth·cancel·approval smoke는 소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다",
+   "replaced": "\"소유자가 agent의 실행을 허락한 범위가 적혀 있다\"만으로 채워지는 갈래를 없앴다: Runtime 명세(docs/specifications/RUNTIME.md 26행)와 전환 문서의 증거 규칙(docs/DEVELOPMENT_TRANSITION.md 55행)은 실제 smoke를 사용자가 따로 실행한다고 적는다. 소유자의 실행과 그 결과가 기준이고, agent에게 준 허락의 범위는 더해 적는 것이다(독립 리뷰 5차의 M2)"
+  },
+  {
+   "item": "BL-226",
+   "clause": "그리고 여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
+   "replaced": "갈래에 딸린 문장으로 고쳐 적었다: (가)나 (나)를 고른 때에는 그대로 요구하고(여는 일이 10초를 넘는 stream으로 분명히 했다), (다)를 고른 때에는 반대의 결과를 test가 고정한다. 조건 없이 적혀 (다)에서는 채울 수 없었다(독립 리뷰 5차의 M21)"
   }
  ],
  "members": [
@@ -325,6 +335,12 @@
    "item": "BL-045",
    "home_words": "그 환경에서 돌린 결과가 증거에 있다",
    "why": "후보의 수용 기준(\"밟은 길마다 출력이 증거에 있고, 밟지 않은 길은 gate 보고서의 알려진 한계에 이름으로 적힌다\")은 BL-048에 남는다. 실제 OS keychain의 길은 소유자의 동의가 먼저여서 그것을 묻는 항목으로 왔다"
+  },
+  {
+   "candidate": "compose:p1-006b-suite-start-and-remaining-mutations",
+   "item": "BL-230",
+   "home_words": "변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고",
+   "why": "후보의 수용 기준(\"… 구성원의 조건마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED다\")은 BL-130에 글자 그대로 남고, 그 \"구성원\"은 그 항목에 남은 줄이다. 정의가 저장소에 없는 줄 둘(Y14·Y21·Y24·Y25, F2)의 기준은 이 항목이 적는다: 정의를 되찾은 뒤의 일이고 되찾지 못하면 닫을지를 소유자에게 묻는다"
   }
  ]
 }

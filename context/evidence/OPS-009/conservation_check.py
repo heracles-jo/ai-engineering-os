@@ -39,7 +39,7 @@ import collections, glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
 OPEN = ('PARTIALLY_IMPLEMENTED', 'READY', 'SCHEDULED', 'BLOCKED', 'NEEDS_APPROVAL')
-STATES = collections.OrderedDict([('8fcc080', 'the first audit'), ('0788a4f', 'read by the first pair of reviews'), ('a7925df', 'read by the second pair of reviews'), ('4bad3f6', 'read by the third pair of reviews'), ('d8727b5', 'read by the fourth pair of reviews')])
+STATES = collections.OrderedDict([('8fcc080', 'the first audit'), ('0788a4f', 'read by the first pair of reviews'), ('a7925df', 'read by the second pair of reviews'), ('4bad3f6', 'read by the third pair of reviews'), ('d8727b5', 'read by the fourth pair of reviews'), ('880a61b', 'read by the fifth pair of reviews')])
 
 
 def die(msg):
