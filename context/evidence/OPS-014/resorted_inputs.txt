@@ -1,4 +1,4 @@
-remote refs: 40, commits reachable from them: 619, files in the tree of HEAD: 1343
+remote refs: 41, commits reachable from them: 639, files in the tree of HEAD: 1351
 
 ## BL-010  READY  task OPS-010
   object 1053caa  commit on a remote ref
@@ -51,6 +51,8 @@ remote refs: 40, commits reachable from them: 619, files in the tree of HEAD: 13
   object 88bd429b144b185423a8491ae80c74f046e56f41  ON NO REMOTE REF (in the local object store of the machine this was run on, as a blob)
   object b0eca3d  commit on a remote ref
   object 60c235b  commit on a remote ref
+  object 05e7ff8  ON NO REMOTE REF (in the local object store of the machine this was run on, as a commit)
+  object a31c3e6  ON NO REMOTE REF (in the local object store of the machine this was run on, as a commit)
   object c6a5392  commit on a remote ref
   object 69f3aa2  commit on a remote ref
   object f82acae  commit on a remote ref
@@ -59,8 +61,9 @@ remote refs: 40, commits reachable from them: 619, files in the tree of HEAD: 13
   object c51b2dd  commit on a remote ref
   object 28289e1  commit on a remote ref
   object 7d3a2c9  commit on a remote ref
-  paths named: 11, in the tree of HEAD (as a path, a directory or a file name): 10
+  paths named: 12, in the tree of HEAD (as a path, a directory or a file name): 10
     not in the tree: bench.py
+    not in the tree: P1-004B_fix_codex_7a.md
   PRs named: #21, #23, #29, #48, #49
 
 ## BL-153  BLOCKED  task OPS-010
@@ -79,10 +82,10 @@ remote refs: 40, commits reachable from them: 619, files in the tree of HEAD: 13
   object a444915  commit on a remote ref
   object 0d20e58  commit on a remote ref
   object dde676b  commit on a remote ref
-  paths named: 7, in the tree of HEAD (as a path, a directory or a file name): 5
+  paths named: 8, in the tree of HEAD (as a path, a directory or a file name): 6
     not in the tree: _8.md
     not in the tree: refs/pull/N/head
-  PRs named: #1, #37, #45, #48, #49, #52
+  PRs named: #1, #37, #45, #48, #49, #52, #54, #55
 
 ## BL-175  BLOCKED  task OPS-010
   object b0eca3d  commit on a remote ref
@@ -124,8 +127,11 @@ remote refs: 40, commits reachable from them: 619, files in the tree of HEAD: 13
   PRs named: none
 
 ## BL-268  BLOCKED  task None
-  commits named: none
-  paths named: 4, in the tree of HEAD (as a path, a directory or a file name): 4
+  object 076edb9  ON NO REMOTE REF (in the local object store of the machine this was run on, as a commit)
+  object 05e7ff8  ON NO REMOTE REF (in the local object store of the machine this was run on, as a commit)
+  object a31c3e6  ON NO REMOTE REF (in the local object store of the machine this was run on, as a commit)
+  paths named: 5, in the tree of HEAD (as a path, a directory or a file name): 4
+    not in the tree: P1-004B_fix_codex_7a.md
   PRs named: #35
 
 ## BL-269  SCHEDULED  task None

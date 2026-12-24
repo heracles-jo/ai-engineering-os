@@ -451,7 +451,7 @@
    "about": "BL-268이 A-L10을 낸 리뷰의 회차를 틀리게 적는다. 새 기록들은 P1-004B의 일곱째 독립 리뷰의 지적이라고 하는데, context/evidence/P1-004B/README.md 597–608행은 그것을 여덟째 리뷰(076edb9를 본 것, 보고서 P1-004B_fix_codex_7a.md)에 둔다. 일곱째 round는 그 지적이 출처가 틀렸다고 한 대상이고 파일 이름에 7a가 있다. 회차로 찾으면 다른 보고서를 찾게 된다(reviewer의 구분: backlog, BL-123과 BL-268의 보고서 되찾기와 증거 문서에서. 회차, 리뷰한 commit, 파일 이름을 함께 적는다)",
    "disposition": {
     "kind": "fixed",
-    "where": "독립 리뷰 3차 뒤의 수정(9e269c5 뒤의 commit, branch agent/OPS-014-1): A-L10을 낸 리뷰를 이름한 곳마다 회차·commit·파일 이름을 함께 적었다(P1-004B의 여덟째 독립 리뷰, 리뷰한 commit 076edb9, Codex CLI Part A, P1-004B_fix_codex_7a.md): BL-268의 설명·활성화 조건·dependencies·source_review_finding, BL-123의 dependencies·note·줄의 이름, BL-091의 note, ready_members.md, 감사 보고의 \"이 뒤에 하는 일\", 증거 README. P1-004C의 것은 8차, 리뷰한 범위 05e7ff8..a31c3e6이고 파일 이름은 저장소에 적혀 있지 않다고 적었다",
+    "where": "독립 리뷰 3차 뒤의 수정(9e269c5 뒤의 commit, branch agent/OPS-014-1): A-L10을 낸 리뷰를 이름한 곳마다 회차·commit·파일 이름을 함께 적었다(P1-004B의 여덟째 독립 리뷰, 리뷰한 commit 076edb9, Codex CLI Part A, P1-004B_fix_codex_7a.md): BL-268의 설명·활성화 조건·dependencies·source_review_finding, BL-123의 dependencies·note·줄의 이름, ready_members.md, 감사 보고의 \"이 뒤에 하는 일\", 증거 README. P1-004C의 것은 8차, 리뷰한 범위 05e7ff8..a31c3e6이고 파일 이름은 저장소에 적혀 있지 않다고 적었다. BL-091의 note는 그 리뷰를 이름하지 않고 BL-268을 가리키게 했다(리뷰한 commit 076edb9가 원격의 ref에 없다: READY인 항목의 글에 두지 않았다)",
     "after_round": 3
    }
   },

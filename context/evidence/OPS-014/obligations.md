@@ -77,8 +77,8 @@ dependencies: 2개 — BL-055(그 항목의 물음 가운데 "아직 원격에 �
 | 수용 기준 9 | 답이 기록되기 전에는 어느 갈래도 시작하지 않는다. | 조정 agent(Machine A의 저장소에서: 작성 agent는 push하지 않는다) | 아니다: 그 commit들이 Machine A의 local branch에만 있다(BLOCKED) | 예: 어느 갈래에서도 | BL-055의 답: dependencies에 있다 | — |
 | 줄 `p1-004b-history-outside-remote / 출처 commit과 리뷰받은 head를 원격에` | 소유자가 BL-055의 "아직 원격에 없는 이력"에 답한 갈래대로 한다(수용 기준의 셋과 같다). (ㄱ) 그대로 올린다는 답이면: 076edb9와 그 조상 넷(0e1121b·cef4515·003687c·2702c8a… | 조정 agent(Machine A의 저장소에서: 작성 agent는 push하지 않는다) | 아니다: 그 commit들이 Machine A의 local branch에만 있다(BLOCKED) | 예, 3차 뒤에 고쳤다: 줄이 갈래 셋을 적는다. 앞의 글("다섯 commit을 새 이름의 branch로 원격에 둔다")은 (ㄴ)과 (ㄷ)에서 채울 수 없었다 | BL-055의 답: dependencies에 있다 | 조건이 붙음 |
 | 순서를 적은 말(`title`, BL-055) | 제안 task의 출처 commit을 원격에 두는 것: 그 commit들의 주소가 BL-055가 묻는 꼴이어서, 아직 원격에 없는 이력을 어떻게 할지에 대한 그 답을 기다린다 | — | — | — | dependencies에 있다 | — |
+| 순서를 적은 말(`description`, BL-055) | -12-24 뒤에 원격에 올라간 commit에 그 꼴의 주소가 없다"로 적었다: BL-055의 그 글이 3차 뒤에 바뀌었다) | — | — | — | dependencies에 있다 | — |
 | 순서를 적은 말(`description`, OPS-014) | 2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 기다리는 것은 BL-055의 물음 가운데 "아직 원격에 없는 이력"의 답이다(그 | — | — | — | note의 날짜 표시다 | — |
-| 순서를 적은 말(`description`, BL-055) | 2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 기다리는 것은 BL-055의 물음 가운데 "아직 원격에 없는 이력"의 답이다(그 항목의 수용 기준의 (ㄱ)·(ㄴ)·(ㄷ)) | — | — | — | dependencies에 있다 | — |
 | 순서를 적은 말(`target_milestone`, BL-055) | BL-055의 답(아직 원격에 없는 이력) 뒤, P1-004F·G·H가 시작하기 전 | — | — | — | dependencies에 있다 | — |
 | 순서를 적은 말(`activation_condition`, BL-055) | BL-055의 물음 가운데 아직 원격에 없는 이력의 답 뒤 | — | — | — | dependencies에 있다 | — |
 | 순서를 적은 말(`acceptance_criteria`, BL-055) | BL-055의 물음 가운데 아직 원격에 없는 이력의 답에 따라 셋 가운데 하나로 끝난다 | — | — | — | dependencies에 있다 | — |
