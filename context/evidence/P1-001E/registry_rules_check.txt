@@ -1,4 +1,4 @@
-registry_rules_check: 274 items, 63 tasks
+registry_rules_check: 274 items, 64 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -644,7 +644,7 @@ counts:
       tasks_linked = 24
       members = 1371
       candidates_registered = 379
-      tasks = 63
+      tasks = 64
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
