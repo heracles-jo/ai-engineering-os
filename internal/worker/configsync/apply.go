@@ -51,6 +51,19 @@ type tree struct {
 	// kept, when set, is told how many files a clean-up of the staging
 	// directory kept (clean).
 	kept func(n int)
+	// unsynced leaves out the flush to the disk of what is written into
+	// the staging directory: only for tests of the order of the steps,
+	// which do not stop the machine.
+	unsynced bool
+}
+
+// flush makes what was written to f last on the disk (fsync), unless t
+// is unsynced.
+func (t tree) flush(f *os.File) error {
+	if t.unsynced {
+		return nil
+	}
+	return f.Sync()
 }
 
 func (t tree) writes(name string) {

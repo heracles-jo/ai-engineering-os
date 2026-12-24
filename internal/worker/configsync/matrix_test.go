@@ -14,8 +14,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -342,7 +344,8 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 		}
 		return nil
 	}
-	tr := tree{root: root, fault: fault}
+	// (Not flushed to the disk: no cell stops the machine.)
+	tr := tree{root: root, fault: fault, unsynced: true}
 	var pl *placer
 	crashed := func() (out bool) {
 		defer func() {
@@ -393,7 +396,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 		if err := json.Unmarshal(saved, &j); err != nil {
 			t.Fatal(err)
 		}
-		tr2 := tree{root: root}
+		tr2 := tree{root: root, unsynced: true}
 		p2, err := tr2.resume(&j, save)
 		if err != nil {
 			res.err, res.undoFailed = err, true
@@ -537,21 +540,49 @@ func TestPlacementInterleavings(t *testing.T) {
 			}
 		}
 	}
-	var failed []string
-	for _, c := range cells {
-		done := make(chan []string, 1)
+	// The cells are independent (each has a directory of its own) and
+	// are run a few at a time: the package's tests are to end within the
+	// default timeout of go test.
+	var (
+		mu     sync.Mutex
+		failed []string
+		hung   []string
+		wg     sync.WaitGroup
+		next   = make(chan cell)
+	)
+	for range max(runtime.GOMAXPROCS(0), 2) {
+		wg.Add(1)
 		go func() {
-			res := runMatrix(t, c.run)
-			done <- res.check(c.run)
-		}()
-		select {
-		case bad := <-done:
-			if len(bad) > 0 {
-				failed = append(failed, c.name+": "+strings.Join(bad, "; "))
+			defer wg.Done()
+			for c := range next {
+				done := make(chan []string, 1)
+				go func() {
+					res := runMatrix(t, c.run)
+					done <- res.check(c.run)
+				}()
+				select {
+				case bad := <-done:
+					if len(bad) > 0 {
+						mu.Lock()
+						failed = append(failed, c.name+": "+strings.Join(bad, "; "))
+						mu.Unlock()
+					}
+				case <-time.After(60 * time.Second):
+					mu.Lock()
+					hung = append(hung, c.name)
+					mu.Unlock()
+				}
 			}
-		case <-time.After(30 * time.Second):
-			t.Fatalf("%s: the run did not end", c.name)
-		}
+		}()
+	}
+	for _, c := range cells {
+		next <- c
+	}
+	close(next)
+	wg.Wait()
+	if len(hung) > 0 {
+		sort.Strings(hung)
+		t.Fatalf("the run did not end: %s", strings.Join(hung, "; "))
 	}
 	sort.Strings(failed)
 	t.Logf("%d cells", len(cells))

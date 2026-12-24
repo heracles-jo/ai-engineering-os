@@ -372,7 +372,7 @@ func (p *placer) make(c change, i int, name string, data []byte, sum string) (ob
 	}
 	_, err = f.Write(data)
 	if err == nil {
-		err = f.Sync()
+		err = p.t.flush(f)
 	}
 	if err != nil {
 		return object{}, fmt.Errorf("configsync: stage %s: %w", c.Path, err)
@@ -683,7 +683,7 @@ func (p *placer) copyIn(o object, name string) error {
 	if _, err := io.Copy(dst, io.LimitReader(src, configspec.MaxFileBytes+1)); err != nil {
 		return err
 	}
-	return dst.Sync()
+	return p.t.flush(dst)
 }
 
 // putNew puts the staged file of c at its path, where nothing is,

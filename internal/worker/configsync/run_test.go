@@ -4095,7 +4095,11 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		fourth := at[3]
 		waitFor(t, "the look after the fourth attempt", func() bool { return r.looked() > fourth })
 		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
-		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-testTiming.quiet {
+		// The interval counts from when the fourth look began (nextLook):
+		// what it took is not asked of the wait after it (under the whole
+		// of make check a look here took more than a quiet time).
+		took := ends[fourth-1].Sub(starts[fourth-1])
+		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-took-listSlack {
 			t.Fatalf("the look after four attempts in a row began %s after the fourth, not at the interval", d)
 		}
 	})
