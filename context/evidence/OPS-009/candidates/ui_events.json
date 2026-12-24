@@ -1,0 +1,2478 @@
+{
+ "area": "ui_events",
+ "sources_read": [
+  "docs/adr/ADR-019.md (전문)",
+  "docs/adr/ADR-021.md (전문)",
+  "docs/adr/ADR-023.md (전문)",
+  "context/evidence/P1-004A/README.md",
+  "context/evidence/P1-004A/claude_review_integration.md (결함 절)",
+  "context/evidence/P1-004A/codex_review_integration.md (Open findings)",
+  "context/evidence/P1-004D/README.md",
+  "context/evidence/P1-004E/README.md",
+  "PR #21 body+comments+reviews",
+  "PR #23 body+comments+reviews",
+  "PR #24 body+comments+reviews",
+  "PR #29 body+comments+reviews",
+  "gh api pulls/{21,23,24,29}/comments (review comment 0건씩)",
+  "context/ACTIVE_TASKS.yaml (P1-004A, P1-004D, P1-004E 전체, OPS-005·P1-004F–H의 제목과 수용 기준, 전체 task 목록)",
+  "context/HANDOFF.md (P1-004A·D·E를 말하는 줄과 그 절들)",
+  "context/PROJECT_STATUS.md (같은 grep)",
+  "docs/specifications/UI.md",
+  "docs/specifications/OBSERVABILITY.md",
+  "docs/P1_PLAN.md (P1-004, D20–D26)",
+  "docs/TRACEABILITY.csv, evals/CASES.json (AT-023)",
+  "docs/ROADMAP.md, docs/TASK_CATALOG.md",
+  "docs/security/THREAT_MODEL.md (열린 위험 53·54·58)",
+  "docs/runbooks/RECOVERY.md (event·CONNECT 절)",
+  "docs/adr/ADR-024.md, ADR-025.md, ADR-031.md (관련 결정만 grep)",
+  "code: internal/controlplane/{auth,events,router,config}.go, internal/events, internal/configrepo/revision_files.go·store.go, internal/telemetry, cmd/controlplane/main.go, db/migrations, web/(app,lib,e2e,playwright.config.ts,package.json), Makefile, scripts/test-e2e.sh, .github/workflows/ci.yml, deploy/compose/compose.yaml"
+ ],
+ "not_examined": [
+  {
+   "what": "P1-004A·P1-004D의 round별 리뷰 보고서 32개(claude_review_1–9, codex_review_1–9 등)의 본문",
+   "why": "ADR의 \"독립 리뷰에서 고친 것\"과 증거 README가 round마다 처리(고침·고치지 않음)를 표로 옮겨 놓아 그것으로 읽었다. 보고서에만 있고 ADR·README에 옮겨지지 않은 low가 있으면 빠졌다"
+  },
+  {
+   "what": "P1-004E의 리뷰 보고서 원문(L-14, L-15, L-16, P-1의 전문)",
+   "why": "저장소에 없다. PR #29의 한 줄 요약으로 확인했다. L-15는 어느 문장인지 특정하지 못했다"
+  },
+  {
+   "what": "어떤 test도 돌리지 않았다(e2e, 통합 test, 재현)",
+   "why": "지시(build·test 금지). 모든 확인은 grep과 code 읽기다. \"재지 않았다\"류의 항목은 값이 여전히 없다는 것만 확인했다"
+  },
+  {
+   "what": "main의 최근 CI run에서 e2e·configrepo 통합 test가 걸린 시간",
+   "why": "허용된 gh 명령(pr view/list, PR review comment GET) 밖이다"
+  },
+  {
+   "what": "docs/adr/ADR-025.md·ADR-031.md·ADR-024.md의 한계 전체",
+   "why": "다른 영역이다. 이 영역의 후보와 닿는 결정만 grep으로 읽었다. sse-over-https-http2-unverified는 ADR-025 한계 6과 겹칠 수 있다"
+  },
+  {
+   "what": "open PR #37, #45의 내용",
+   "why": "제목만 보았다. 이 영역의 후보를 고치는 PR이 아닌 것으로 판단했다(#37은 CI runbook)"
+  }
+ ],
+ "candidates": [
+  {
+   "key": "at023-approval-stop-ui",
+   "title": "AT-023의 남은 절반: 작업·attempt·승인 event와 승인/중단 UI",
+   "description": "AT-023(\"작업 이벤트 재접속 재생 및 승인/중단 UI 검증\")은 PARTIAL이다. 재접속 재생은 서버(P1-004A)와 Chromium(P1-004D)으로 증명했고, 승인/중단 UI와 task·attempt·approval event는 task 실행이 없어서 만들지 않았다. OpenAPI에는 cancelTask·decideApproval이 적혀 있으나 router와 화면에는 없다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21,
+     23
+    ],
+    "adr": "ADR-019 범위 밖·한계 11, ADR-021 범위 밖",
+    "review_finding": null,
+    "doc": "docs/TRACEABILITY.csv:24, evals/CASES.json AT-023 remaining, docs/P1_PLAN.md:62"
+   },
+   "original_severity": "none",
+   "record_says": "AT-023의 \"승인/중단 UI\"는 task 실행이 생기는 P3에서 완성된다. P1에서는 PARTIAL로 기록한다",
+   "main_check": [
+    {
+     "command": "grep -n AT-023 docs/TRACEABILITY.csv; evals/CASES.json의 AT-023",
+     "result": "status PARTIAL. remaining: \"작업·attempt·승인 event와 승인/중단 UI(P3)\", \"Firefox와 Safari로는 보지 않았다\""
+    },
+    {
+     "command": "grep -n 'r\\.(Get|Post|Put)' internal/controlplane/router.go; grep operationId api/openapi/openapi.yaml",
+     "result": "계약에는 createTask·cancelTask·decideApproval이 있으나 router에는 /tasks, /approvals 경로가 없다. web/app에도 그 화면이 없다"
+    },
+    {
+     "command": "api/events/event.schema.json의 type enum과 allOf",
+     "result": "task.*, attempt.*, approval.decided는 enum에만 있고 data schema와 publisher가 없다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P3에서 빠뜨리면 POL-023의 수용시험이 끝내 PASSED가 되지 못한다.",
+   "target_phase": "P3",
+   "activation_condition": "P3에서 task·attempt·승인이 생길 때(P3-001–P3-003). 화면은 /projects/:id/tasks와 /security.",
+   "acceptance": "task·attempt·승인 event가 type별 schema와 함께 stream에 오고, 화면에서 승인과 중단이 실제 API로 동작하며, 끊겼다 붙은 뒤에도 그 event가 재생되는 것을 브라우저 test로 보인다. AT-023을 PASSED로 바꾼다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-103"
+  },
+  {
+   "key": "adr019-accepted-limits",
+   "title": "ADR-019 한계 가운데 받아들인 것 (event 저장과 SSE)",
+   "description": "ADR-019의 한계 1–19 가운데 결정의 귀결로 받아들였고 고치겠다는 약속이 없는 것들이다. 사용자가 PR #21의 승인으로 \"한계 1–19\"를 받았다(승인받는 것 5). 따로 뺀 것은 3, 6, 9, 11, 12, 14, 16, 19다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 한계 1·2·4·5·7·8·10·13·15·17·18",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:131-150"
+   },
+   "original_severity": "low",
+   "record_says": "받아들이고 한계로 적었다. 승인받는 것 5: 한계 1–19",
+   "main_check": [
+    {
+     "command": "git log --oneline -- internal/events internal/controlplane/events.go",
+     "result": "P1-004A(e996a77) 뒤로 이 code를 바꾼 것은 P1-004B(5e8a496, log와 trace의 꼴)뿐이다. 한계가 말하는 동작은 그대로다"
+    },
+    {
+     "command": "grep -n 'refreshEveryMs' web/lib/live.ts; grep -n 'Drain' cmd/controlplane/main.go",
+     "result": "한계 1의 짝(30초마다 Worker 목록 다시 읽기)은 web/lib/live.ts:57에 있다. gateway가 정상 종료할 때는 Drain이 끊김을 기록한다(P1-001D). 죽은 process의 경우는 그대로다"
+    },
+    {
+     "command": "grep -n 'event_epoch' docs/runbooks/RECOVERY.md",
+     "result": "한계 18의 절차(복구 뒤 epoch 새로 매기기)는 RECOVERY.md:116-120에 있고 P1-004C의 복구 순서(verify 뒤)에 맞춰 적혀 있다. 손으로 하는 단계다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "한계가 잊힌 채 전제가 바뀌면(Control Plane 여러 개, tenant가 많아짐) 그때 결함이 된다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "event 저장소나 SSE handler를 고칠 때, 또는 Control Plane을 여러 개 띄우게 될 때(P7) 다시 본다.",
+   "acceptance": "따로 할 일이 없다. 전제가 바뀌는 task가 해당 한계를 다시 판정한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 1",
+     "gist": "죽은 gateway는 worker.disconnected를 못 낸다. 화면은 connected와 30초 주기를 믿는다",
+     "check": "web/lib/live.ts:57 refreshEveryMs=30000. 정상 종료는 gw.Drain이 기록"
+    },
+    {
+     "id": "한계 2",
+     "gist": "폐기는 disconnected를 안 낸다. 겹치는 한 순서에서 Unavailable로 답한다",
+     "check": "ADR-019 결정 4 그대로. 고친 기록 없음"
+    },
+    {
+     "id": "한계 4",
+     "gist": "역할이 바뀌는 15초 사이의 관리자용 event는 어긋날 수 있다",
+     "check": "code 변화 없음"
+    },
+    {
+     "id": "한계 5",
+     "gist": "세션이 끝난 뒤 25초쯤까지 event(id와 수)가 닿을 수 있다",
+     "check": "keepalive 15초, 쓰기 10초 그대로"
+    },
+    {
+     "id": "한계 7",
+     "gist": "stream 수는 process마다 센다. Control Plane n개면 한 사람 8n개",
+     "check": "internal/controlplane/events.go:70 perUser는 process 안의 map"
+    },
+    {
+     "id": "한계 8",
+     "gist": "gateway에서 생긴 event의 traceId는 비어 있다",
+     "check": "ADR-024 결정 5가 \"비운 채로 둔다\"로 확정"
+    },
+    {
+     "id": "한계 10",
+     "gist": "migration 00010의 goose down은 세 표를 지운다. 잃는 것은 재생 창뿐",
+     "check": "RECOVERY.md:115에 절차"
+    },
+    {
+     "id": "한계 13",
+     "gist": "구성원은 자기에게 오지 않는 event의 수와 때를 안다",
+     "check": "ADR: \"하지 않는다\""
+    },
+    {
+     "id": "한계 15",
+     "gist": "서버 전체 256개는 tenant를 가리지 않는다. tenant별 몫 없음",
+     "check": "events.go:50 defaultMaxEventStreams=256, tenant별 계수 없음. 다중 tenant 운영(P7)에서 다시 볼 것"
+    },
+    {
+     "id": "한계 17",
+     "gist": "application role로 임의 SQL을 치면 tenant id의 존재를 안다",
+     "check": "ADR-010의 신뢰 경계 그대로"
+    },
+    {
+     "id": "한계 18",
+     "gist": "backup 복구 뒤 epoch를 손으로 새로 매겨야 한다",
+     "check": "RECOVERY.md:116-120. 자동화는 없다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-104"
+  },
+  {
+   "key": "event-retention-last-1000",
+   "title": "event 보존은 tenant마다 최근 1000개다 (trigger의 상수)",
+   "description": "재생 창은 tenant마다 최근 1000개이고 시간 기준이 아니다. 수는 migration 00010의 trigger 안 상수여서 바꾸려면 새 migration이 필요하다. 그보다 오래 떨어진 브라우저는 resync를 받고 상태를 API로 다시 읽으므로 잃는 것은 \"최근 활동\" 목록뿐이다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 결정 3, 한계 3",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:37-41,134"
+   },
+   "original_severity": "none",
+   "record_says": "1000은 trigger 안의 상수다. 바꾸려면 migration이다. 승인받는 것 4: 1000개",
+   "main_check": [
+    {
+     "command": "grep -n 1000 db/migrations/00010_events.sql",
+     "result": "80행 `keep CONSTANT bigint := 1000;`. 그 뒤의 migration(00011, 00012)은 이 값을 건드리지 않는다"
+    },
+    {
+     "command": "docs/adr/ADR-019.md \"승인받는 것\" 4",
+     "result": "\"결정 3·8의 수: 1000개, 15초, 8개와 256개…\"를 사용자가 PR #21의 승인으로 받았다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "event가 잦아지는 P3에서는 1000개가 수 분의 창이 되어 재접속마다 resync가 될 수 있다.",
+   "target_phase": "P3",
+   "activation_condition": "task·attempt event가 생겨 tenant의 event 빈도가 크게 늘 때(P3-001의 bus 설계와 함께) 창의 크기를 다시 정한다.",
+   "acceptance": "P3의 event 빈도에서 재생 창이 얼마 동안을 덮는지 재고, 모자라면 migration으로 수를 바꾸거나 bus의 보존으로 옮긴다.",
+   "needs_approval": true,
+   "approval_reason": "DB migration (바꿀 때)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-107"
+  },
+  {
+   "key": "notify-commit-serialization-bus",
+   "title": "NOTIFY가 commit을 한 줄로 세운다: P3-001의 bus로 옮길 때 pg_notify를 뺀다",
+   "description": "event를 내는 transaction마다 trigger가 pg_notify를 부르고, PostgreSQL은 NOTIFY를 낸 transaction의 commit을 database 전체에서 한 줄로 세운다. P1의 빈도에서는 문제가 아니지만 event를 내는 transaction이 많아지면 병목이다.",
+   "category": "performance",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 결정 5, 한계 6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:66,137"
+   },
+   "original_severity": "none",
+   "record_says": "P3-001의 bus로 옮길 때 trigger의 `pg_notify`를 뺀다",
+   "main_check": [
+    {
+     "command": "grep -n pg_notify db/migrations/*.sql",
+     "result": "00010_events.sql의 trigger에만 있다. bus(NATS)는 저장소에 없다(go.mod에 없음)"
+    },
+    {
+     "command": "docs/TASK_CATALOG.md P3",
+     "result": "P3-001: Temporal workflow and outbox/inbox. ROADMAP P3: Temporal/NATS"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P3에서 event 빈도가 늘면 모든 tenant의 commit이 NOTIFY의 줄에서 기다린다.",
+   "target_phase": "P3",
+   "activation_condition": "P3-001에서 event bus를 들일 때.",
+   "acceptance": "events 표가 outbox가 되고 SSE의 계약은 그대로이며, trigger의 pg_notify가 빠진 migration이 있다. 부하에서 commit 대기를 잰 값이 있다.",
+   "needs_approval": true,
+   "approval_reason": "DB migration, 새 의존성(bus)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-107"
+  },
+  {
+   "key": "notify-heard-by-any-db-login",
+   "title": "event 알림(NOTIFY)은 그 database에 접속한 모든 login에게 tenant id와 때를 보인다 (받아들인 medium)",
+   "description": "PostgreSQL에는 LISTEN 권한이 없어서 aeos_events를 듣는 접속은 어느 tenant에 언제 event가 생겼는지 안다(내용은 아니다). 독립 리뷰(Codex)가 medium으로 냈고, 접속할 수 있는 role이 소유자와 application role(과 backup 운영자)뿐이라는 배포의 전제 위에서 받아들였다. 그 전제는 migration이 강제하지 않고 runbook의 확인 항목일 뿐이며, 돌려 보는 test가 없다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 한계 12, 승인받는 것 5",
+    "review_finding": "Codex CLI 1차 medium (2차: 문서화한 한계로 방어 가능, 전제는 확인 못 함)",
+    "doc": "docs/adr/ADR-019.md:143, docs/runbooks/RECOVERY.md:124"
+   },
+   "original_severity": "medium",
+   "record_says": "tenant별 database role을 두게 되거나 다른 service가 이 database에 붙게 되면 payload를 가리거나 bus로 옮겨야 한다(P3-001)",
+   "main_check": [
+    {
+     "command": "sed -n 124p docs/runbooks/RECOVERY.md",
+     "result": "\"배포할 때: 접속할 수 있는 role을 확인한다 … migration은 이것을 하지 않고, 이 절차를 돌려 보는 test도 없다\""
+    },
+    {
+     "command": "grep -rn 'CONNECT\\|REVOKE' deploy scripts db/migrations",
+     "result": "REVOKE CONNECT를 하는 곳이 없다. Compose(deploy/compose/compose.yaml)의 PostgreSQL에는 다른 login이 없어 지금은 전제가 선다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P3에서 같은 PostgreSQL에 다른 service(Temporal 등)의 login이 생기면 그 login이 모든 tenant의 event 발생 시각을 듣는다.",
+   "target_phase": "P3",
+   "activation_condition": "같은 PostgreSQL instance에 Control Plane 밖의 login role이 생기기 전(P3-001의 Temporal·bus 도입 설계 때). 그 전까지는 받아들인 한계다.",
+   "acceptance": "다른 login이 있는 배포에서 그 login이 tenant의 event 발생을 알 수 없다는 것을 test로 보인다(payload를 가리거나, bus로 옮기거나, database의 CONNECT를 migration·배포 검사로 한정).",
+   "needs_approval": true,
+   "approval_reason": "보안 정책(받아들인 medium의 재판정), DB migration",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-107"
+  },
+  {
+   "key": "event-type-schemas-for-new-publishers",
+   "title": "아직 내지 않는 event type에는 data schema가 없다: publisher가 생기는 task가 정한다",
+   "description": "event.schema.json의 type별 data schema는 지금 내는 아홉 type에만 있다. enum에 든 나머지 열 type(task.created, attempt.assigned, approval.decided 등)에는 schema가 없다. CONTRACTS의 원칙은 \"publisher 도입 전에 정의\"다.",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 한계 9",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:140, api/events/event.schema.json"
+   },
+   "original_severity": "none",
+   "record_says": "아직 내지 않는 type(task, attempt …)에는 없다: 그 publisher가 생기는 task가 정한다",
+   "main_check": [
+    {
+     "command": "python3로 api/events/event.schema.json의 enum과 allOf를 읽음",
+     "result": "enum 19개, allOf의 조건은 worker.* 넷과 config.* 다섯만 덮는다. task.*·attempt.*·decision.recorded·approval.decided·artifact.created·evaluation.completed·evolution.promoted·knowledge.updated에는 없다"
+    },
+    {
+     "command": "grep -n 'Worker\\|Config' internal/events/events.go:30-38",
+     "result": "Emit이 아는 type은 아홉이고 P1-004A 뒤로 늘지 않았다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "publisher를 먼저 만들면 schema 없는 event가 계약에 굳는다.",
+   "target_phase": "P3",
+   "activation_condition": "새 event type의 publisher를 만드는 task가 시작될 때(P2의 provider event가 생기면 P2, task·attempt는 P3).",
+   "acceptance": "새 type마다 allOf에 data schema가 있고 통합 test(eventstest.Valid)가 실제로 쓰인 event를 그 schema로 검사한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-107"
+  },
+  {
+   "key": "adr019-limit11-browser-replay-done",
+   "title": "ADR-019 한계 11(\"브라우저로 확인한 것이 아니다\")은 P1-004D가 해소했다",
+   "description": "ADR-019 한계 11과 P1-004A 증거의 \"하지 않은 것: 브라우저(EventSource) 확인\"은 P1-004D의 Playwright test로 닫혔다. ADR-019의 그 문장은 그때의 기록으로 남아 있다.",
+   "category": "verification",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21,
+     23
+    ],
+    "adr": "ADR-019 한계 11",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:142, context/evidence/P1-004A/README.md:7,113"
+   },
+   "original_severity": "none",
+   "record_says": "실제 EventSource의 재접속은 P1-004D의 Playwright test가 본다",
+   "main_check": [
+    {
+     "command": "grep -n '^test(' web/e2e/console.spec.ts",
+     "result": "334행 \"what happened while the connection was cut is replayed when it is back\", 443행 거부된 stream, 487행 stream 시작 전의 읽기"
+    },
+    {
+     "command": "evals/CASES.json AT-023 evidence",
+     "result": "web/e2e/console.spec.ts와 context/evidence/P1-004D/README.md가 증거로 올라 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #23(ec57500). web/e2e/console.spec.ts:334의 재생 test(재접속 요청마다 Last-Event-ID, event 둘이 순서대로 한 번씩). context/evidence/P1-004D/test_e2e_1–3.txt 13 passed",
+   "priority": "Low",
+   "risk": "없다. ADR-019의 문장이 지금도 열린 것처럼 읽힐 수 있을 뿐이다.",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "이미 충족했다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-108"
+  },
+  {
+   "key": "replay-window-flood-by-one-worker",
+   "title": "Worker 하나가 재생 창을 채울 수 있다: gateway에 접속 빈도 제한이 없다",
+   "description": "접속과 끊김, 적용과 실패를 되풀이하는 Worker는 그때마다 event를 낸다. 1000개가 차면 그 tenant의 다른 event가 창에서 밀려나 브라우저가 resync를 받는다. ADR-019는 \"P1-001D의 재접속에서 본다\"고 했으나 P1-001D가 넣은 것은 Worker 쪽의 backoff뿐이고 gateway 쪽의 한정은 없다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 한계 16",
+    "review_finding": "1차 리뷰에서 받아들이고 한계로 적은 것(12–17)",
+    "doc": "docs/adr/ADR-019.md:147"
+   },
+   "original_severity": "low",
+   "record_says": "gateway에 접속 빈도 제한이 없다(P1-001D의 재접속에서 본다)",
+   "main_check": [
+    {
+     "command": "grep -n '빈도\\|backoff' docs/adr/ADR-031.md",
+     "result": "결정 11: 진전 없는 즉시 재접속은 셋까지, 넷째부터 backoff. Worker(client) 쪽의 규칙이다"
+    },
+    {
+     "command": "grep -rn 'rate\\|limiter\\|Backoff' internal/gateway/*.go (test 제외)",
+     "result": "gateway에는 Worker별 접속 빈도 제한이나 event 빈도 한정이 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "고장 났거나 고쳐진 Worker 하나가 자기 tenant의 재생 창을 비워 그 tenant의 화면이 재접속마다 resync가 된다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 \"기존 Worker 안정성\" 작업 때, 또는 gateway의 접속 처리를 고칠 때.",
+   "acceptance": "한 Worker가 낼 수 있는 접속·끊김 event의 빈도가 gateway에서 한정되고(또는 같은 Worker의 되풀이 event가 창에서 묶이고), 되풀이 접속하는 Worker가 있어도 다른 event가 창에 남는 것을 test가 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-195"
+  },
+  {
+   "key": "sse-unmeasured-behaviour",
+   "title": "event stream에서 재지 않은 것: 사라진 reader의 자리, DB가 느릴 때의 재접속, 종료의 5초, proxy 뒤, 부하, Control Plane 여러 개",
+   "description": "ADR-019와 P1-004A 증거가 \"재지 않았다\"·\"하지 않은 것\"으로 적은 것들이다. 어느 것도 그 뒤에 재지 않았다. 지금의 판단(받지 않는 reader는 OS의 재전송 한도까지 자리를 쥔다, DB가 5초 넘게 답하지 않으면 stream 256개가 한꺼번에 다시 붙는다)은 읽어서 낸 것이다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 한계 14·19",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-019.md:145,150, context/evidence/P1-004A/README.md:112-114, PR #21 \"위험과 검증하지 않은 것\""
+   },
+   "original_severity": "low",
+   "record_says": "재지 않았다. … 그 차이가 어디서 나는지도 재지 않았다",
+   "main_check": [
+    {
+     "command": "grep -rn '재지 않았다' docs/adr/ADR-019.md",
+     "result": "한계 14와 19에 그대로 있다"
+    },
+    {
+     "command": "ls context/evidence/P1-004A context/evidence/P1-GATE",
+     "result": "stream 수백 개·event 초당 수백 개의 부하, proxy 뒤의 buffering, Control Plane 둘 이상의 출력이 없다. P1-GATE의 latency 실측은 Worker 적용 쪽이다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "운영에서 처음 겪을 때 원인을 모른다: 한 사람의 stream 8개가 죽은 연결로 차거나, DB가 느린 순간 재접속이 부하를 더한다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 운영 안정성 작업 때. 부하와 bus가 얽힌 것은 P3-001, Control Plane 여러 개는 P7-003.",
+   "acceptance": "항목마다 잰 값과 재현 절차가 증거에 있고, 값이 한도를 넘으면 고치는 task가 따로 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 14",
+     "gist": "말없이 사라진 reader의 자리가 TCP 재전송 한도(Linux 기본 15분쯤)까지 남는지",
+     "check": "재지 않았다. 화면의 재시도(5·10·20·30초)는 web/lib/events.ts에 있다"
+    },
+    {
+     "id": "한계 19a",
+     "gist": "DB가 5초 넘게 답하지 않을 때 stream이 한꺼번에 닫히고 다시 붙는 부하",
+     "check": "재지 않았다"
+    },
+    {
+     "id": "한계 19b",
+     "gist": "SIGTERM 뒤 요청은 10초에 끊기는데 process는 10–15초에 끝난다: 5초의 출처",
+     "check": "smoke 두 번의 값만 있다(context/evidence/P1-004A/smoke_local*.txt)"
+    },
+    {
+     "id": "하지 않은 것 1",
+     "gist": "proxy 뒤의 buffering(X-Accel-Buffering만 달았다)",
+     "check": "출력 없음"
+    },
+    {
+     "id": "하지 않은 것 2",
+     "gist": "부하: stream 수백 개, event 초당 수백 개",
+     "check": "출력 없음. P3 대상"
+    },
+    {
+     "id": "하지 않은 것 3",
+     "gist": "Control Plane 여러 개(각자 LISTEN, 각자 계수)",
+     "check": "출력 없음. P7 대상"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-052"
+  },
+  {
+   "key": "sse-over-https-http2-unverified",
+   "title": "HTTPS(HTTP/2) 위의 event stream과 console을 실제 브라우저로 돌려 본 적이 없다",
+   "description": "P1-004A는 HTTP/2를 하지 않은 것으로 적었고(그때 listener는 평문 HTTP/1.1이었다), 그 뒤 P1-006이 브라우저 listener에 TLS를 넣었다. Go의 TLS listener는 HTTP/2를 협상한다. e2e는 평문 loopback에서만 돌고, 실제 Mac 두 대의 실행은 브라우저 대신 curl을 썼다. 쓰기마다 한도를 새로 거는 것, 한 사람 8개의 계수, 50초 침묵 감시가 HTTP/2에서 같은지는 본 적이 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21,
+     23
+    ],
+    "adr": "ADR-019 결정 8",
+    "review_finding": null,
+    "doc": "context/evidence/P1-004A/README.md:113, docs/adr/ADR-025.md 한계 6, context/evidence/P1-GATE/README.md:161"
+   },
+   "original_severity": "none",
+   "record_says": "하지 않은 것: … HTTP/2(이 서버의 API listener는 평문 HTTP/1.1이다)",
+   "main_check": [
+    {
+     "command": "grep -n 'http://' web/e2e/console.spec.ts scripts/test-e2e.sh",
+     "result": "e2e의 baseURL은 모두 평문 http의 loopback 주소다"
+    },
+    {
+     "command": "grep -n 'NextProtos\\|TLSNextProto' cmd/controlplane/*.go",
+     "result": "HTTP/2를 끄는 설정이 없다. deploy/compose/compose.yaml의 control은 --tls-cert/--tls-key로 뜬다"
+    },
+    {
+     "command": "grep -n '브라우저' context/evidence/P1-GATE/README.md",
+     "result": "161행: \"브라우저 대신 --cacert를 준 curl과 임시 cookie jar를 썼다\""
+    },
+    {
+     "command": "docs/adr/ADR-025.md 한계 6",
+     "result": "\"돌려 보지 않은 것: 실제 브라우저로 HTTPS console을 쓰는 것(… HTTP/2 위의 event stream: e2e는 평문 loopback에서 돈다)\""
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "실제 배포의 길(HTTPS)에서 stream이 끊기거나 재생되지 않아도 지금의 test는 모른다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate를 닫기 전, 또는 P2의 첫 작업으로. ADR-025 한계 6과 같은 빈 곳이다(배포 영역의 후보와 겹칠 수 있다).",
+   "acceptance": "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다.",
+   "needs_approval": true,
+   "approval_reason": "검증 script(scripts/test-e2e.sh)나 CI workflow를 바꾸는 경우",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "shutdown-cut-has-no-go-test",
+   "title": "서버가 멈출 때 한도 뒤에 요청을 끊는 것에는 Go test가 없다",
+   "description": "graceful shutdown의 한도(10초)가 지나면 모든 browser API 요청의 context를 취소하고 연결을 닫는다(모든 요청에 해당하는 변경). 이 동작은 smoke(10b)로만 보였고 Go test가 없다. 독립 리뷰가 두 번 결함을 찾은 자리다(DB를 기다리는 stream, body를 읽기 전인 POST).",
+   "category": "test",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 결정 8, 승인받는 것 6",
+    "review_finding": null,
+    "doc": "PR #21 \"위험과 검증하지 않은 것\", context/HANDOFF.md \"P1-004A\" 하지 않은 것"
+   },
+   "original_severity": "none",
+   "record_says": "서버 종료 때 요청을 끊는 것에는 Go test가 없다(smoke로만 보였다)",
+   "main_check": [
+    {
+     "command": "grep -n '^func Test' cmd/controlplane/*_test.go",
+     "result": "종료를 보는 test가 없다(CA, gateway, git version, TLS, backup, audit 명령의 test뿐)"
+    },
+    {
+     "command": "grep -rln 'Shutdown(' --include='*_test.go' cmd internal",
+     "result": "internal/gateway/wss_test.go 하나뿐이다(gateway의 것)"
+    },
+    {
+     "command": "sed -n 592-652p cmd/controlplane/main.go",
+     "result": "cutRequests()와 servers[0].Close()는 그대로 있다. smoke script는 저장소에 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "종료 처리를 고치다 이 길이 깨지면 DB를 기다리는 요청이 pool 닫기를 붙들어 process가 끝나지 않는다. CI는 모른다.",
+   "target_phase": "P2",
+   "activation_condition": "cmd/controlplane의 종료 처리나 http.Server 구성을 고칠 때, 늦어도 P2의 운영 안정성 작업 때.",
+   "acceptance": "DB를 기다리는 요청(body를 읽기 전인 POST 포함)이 있어도 serve가 한도 뒤 정해진 시간 안에 돌아오는 것을 Go test가 보고, cutRequests를 빼면 그 test가 실패한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-109"
+  },
+  {
+   "key": "client-abort-logged-as-error",
+   "title": "탭을 닫으면 서버 log에 `request failed`(ERROR)가 남는다: log 수준을 정하지 않았다",
+   "description": "세션 확인이나 처리 도중에 client가 연결을 끊으면 handler의 기본 가지가 `request failed`를 ERROR로 남긴다. EventSource는 탭을 닫을 때 이런 끊김을 자주 만든다. P1-004A가 P1-004D로, P1-004D가 P1-004B로 넘겼고 P1-004B(ADR-024)는 log의 꼴(errorClass)만 바꾸고 수준은 정하지 않았다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21,
+     23
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-004A/README.md:110, context/evidence/P1-004D/README.md:80, context/HANDOFF.md:153,264"
+   },
+   "original_severity": "none",
+   "record_says": "log 수준은 P1-004D에서 정하지 않았다. P1-004B(감사와 trace)에서 정한다",
+   "main_check": [
+    {
+     "command": "grep -rn 'request failed' internal cmd --include='*.go'",
+     "result": "internal/controlplane/auth.go:352 기본 가지가 h.log.Error(\"request failed\", traceId, errorClass)다. 취소를 따로 가르는 가지가 없다"
+    },
+    {
+     "command": "grep -n Canceled internal/telemetry/class.go",
+     "result": "94행: context.Canceled는 errorClass로 분류만 된다. 수준은 그대로 ERROR"
+    },
+    {
+     "command": "grep -n 'request failed\\|canceled\\|탭' docs/adr/ADR-024.md",
+     "result": "결정 11·35, 한계 13·15가 그 줄의 필드만 다룬다. client가 끊은 경우의 수준에 대한 결정이 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "ERROR가 사람이 탭을 닫을 때마다 쌓여 진짜 실패가 묻히고, P6의 진단·경보가 그 줄을 장애로 센다.",
+   "target_phase": "P2",
+   "activation_condition": "서버의 요청 log를 고칠 때, 늦어도 경보를 만드는 작업 전.",
+   "acceptance": "client가 끊어서 취소된 요청은 ERROR가 아닌 수준(또는 다른 message)으로 남고, 서버 쪽 기한 초과·종료로 끊긴 것과 구별된다. test가 두 경우의 수준을 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-109"
+  },
+  {
+   "key": "p1-004a-open-lows-event-tests",
+   "title": "P1-004A 열린 low — event stream과 migration의 test",
+   "description": "독립 리뷰 3–6차에서 \"고치지 않고 적어 둔다\"로 남긴 low들이다. 모두 test의 가르는 힘이나 여유에 관한 것이고 제품의 결함은 아니다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21
+    ],
+    "adr": "ADR-019 \"독립 리뷰에서 고친 것\"",
+    "review_finding": "Codex CLI·새 문맥 Claude reviewer 3–6차 low",
+    "doc": "docs/adr/ADR-019.md:166,173,180,185"
+   },
+   "original_severity": "low",
+   "record_says": "고치지 않고 적어 둔다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- internal/controlplane/events_test.go internal/events db/migrations/00010_events.sql",
+     "result": "P1-004A 뒤로 P1-004B(5e8a496)만 손댔고 아래 항목을 고친 commit은 없다"
+    },
+    {
+     "command": "grep -rn CURRENT_USER --include='*_test.go' internal db",
+     "result": "event 표의 owner 정책(TO CURRENT_USER)을 가르는 test가 없다(audit 쪽 test의 것만 나온다)"
+    },
+    {
+     "command": "grep -n '750' internal/controlplane/events_test.go",
+     "result": "1064행 `keepalive+750*time.Millisecond` 그대로"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "느린 CI 기계에서 옳은 code가 실패하거나, 틀린 code가 통과한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/controlplane/events.go나 그 test, migration 00010의 정책을 고칠 때 같이 한다.",
+   "acceptance": "항목마다 변형을 넣으면 실패하는 test가 있거나, 시간 여유에 기대지 않는 꼴로 바뀌어 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3차 low",
+     "gist": "owner 정책의 TO CURRENT_USER를 가르는 test가 없다",
+     "check": "00010_events.sql:112-122에 정책 셋, 가르는 test 없음"
+    },
+    {
+     "id": "4차 low",
+     "gist": "한도 test의 10초가 cmd/controlplane의 값과 묶여 있지 않다",
+     "check": "cmd/controlplane/main.go:639의 10*time.Second와 test의 상수가 따로다"
+    },
+    {
+     "id": "5차 low (1)",
+     "gist": "빠진 구성원의 둘째 stream 통합 test는 알림이 1초 안에 안 닿으면 보지 않고 통과한다",
+     "check": "고친 commit 없음"
+    },
+    {
+     "id": "5차 low (2)",
+     "gist": "세션 확인이 조금 더 잦아진 것을 가르는 test가 없다",
+     "check": "고친 commit 없음"
+    },
+    {
+     "id": "6차 low (1)",
+     "gist": "서버가 멈추는 순간 keepalive 하나가 더 나갈 수 있다",
+     "check": "동작. 고치지 않음(그 뒤 stream은 끝난다)"
+    },
+    {
+     "id": "6차 low (2)",
+     "gist": "한가한 stream의 첫 확인 test가 750ms 여유에 기댄다",
+     "check": "events_test.go:1064 그대로"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-109"
+  },
+  {
+   "key": "adr-status-lines-021-023",
+   "title": "ADR-021과 ADR-023의 상태 줄이 \"제안\"인 채 main에 있다",
+   "description": "ADR-021은 \"제안 (승인 필요)\", ADR-023은 \"제안, 독립 검토 대기\"라고 적혀 있다. 둘 다 사용자의 승인(또는 지시)에 따라 main에 merge되었고 독립 리뷰도 끝났다. ADR-023에는 \"승인받는 것\" 절이 없는데 PR #29의 설명은 \"ADR-023의 승인받는 것을 담아\"라고 적었다. PROJECT_STATUS는 ADR-021의 상태 줄을 문서 정합화에서 고친다고 했다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23,
+     24,
+     29
+    ],
+    "adr": "ADR-021 상태, ADR-023 상태",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:3, docs/adr/ADR-023.md:3, context/PROJECT_STATUS.md:78"
+   },
+   "original_severity": "none",
+   "record_says": "ADR-021의 상태 줄을 \"승인\"으로 바꾸는 것은 문서 정합화에서 한다",
+   "main_check": [
+    {
+     "command": "sed -n 3p docs/adr/ADR-021.md docs/adr/ADR-023.md",
+     "result": "\"상태: **제안 (승인 필요)**\", \"P1-004E · … · 제안, 독립 검토 대기\""
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml의 P1-004D·P1-004E delivery.approval / merged",
+     "result": "둘 다 YES(2026-12-21), main ec57500과 dfdb573. ADR-019는 같은 경우에 \"승인 (2026-12-21)\"과 근거로 고쳐져 있다"
+    },
+    {
+     "command": "grep -n '승인받는 것' docs/adr/ADR-023.md",
+     "result": "없다. 승인의 근거와 범위가 ADR에 적혀 있지 않다(ACTIVE_TASKS는 그 승인을 \"작성한 agent의 해석\"이라고 적었다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "다음 agent가 두 ADR을 승인 전으로 읽고 다시 승인을 요청하거나, 승인되지 않은 결정으로 다룬다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고 전의 문서 대조 때.",
+   "acceptance": "두 ADR의 상태 줄이 승인의 날짜·근거(merge 기록과 사용자의 말)·해석의 한계를 ADR-019와 같은 꼴로 적고, ADR-023의 승인 범위가 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ADR-021",
+     "gist": "상태 줄 \"제안 (승인 필요)\" ↔ PR #23을 사용자가 merge(ec57500)",
+     "check": "docs/adr/ADR-021.md:3"
+    },
+    {
+     "id": "ADR-023 상태",
+     "gist": "\"제안, 독립 검토 대기\" ↔ 리뷰 둘 PASS, PR #29 merge(dfdb573)",
+     "check": "docs/adr/ADR-023.md:3"
+    },
+    {
+     "id": "ADR-023 승인 범위",
+     "gist": "\"승인받는 것\" 절이 없다. #29의 승인은 agent의 해석이라고 기록",
+     "check": "ACTIVE_TASKS P1-004E delivery.approval"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-088"
+  },
+  {
+   "key": "adr021-accepted-limits",
+   "title": "ADR-021 한계 가운데 받아들인 것 (화면 기반)",
+   "description": "ADR-021의 한계 1–17 가운데 결정의 귀결로 받아들였고 고치겠다는 약속이 없는 것들이다(사용자가 PR #23의 승인으로 \"한계 1–17\"을 받았다). 따로 뺀 것은 1, 5, 6, 10, 11, 13, 15, 16이다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 한계 2·3·4·7·8·9·12·14·17",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:114-132"
+   },
+   "original_severity": "low",
+   "record_says": "승인받는 것 7: 한계 1–17",
+   "main_check": [
+    {
+     "command": "git log --oneline -- web/",
+     "result": "web/ 아래를 마지막으로 바꾼 commit은 dfdb573(#29, P1-004E)이다. 그 뒤 main에서 화면 code와 e2e는 바뀌지 않았다"
+    },
+    {
+     "command": "grep -n 'gzip\\|Content-Encoding\\|report-to' internal/webui/*.go",
+     "result": "없다: 압축도 CSP 보고도 없다(한계 3·12 그대로)"
+    },
+    {
+     "command": "grep -n 'runs-on\\|e2e' .github/workflows/ci.yml",
+     "result": "한계 14(Linux job이 길어진다)는 OPS-007 뒤 e2e가 따로 job(140행, 한도 15분)이 되어 꼴이 달라졌다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "배포의 전제(LAN, proxy 없음, 사람이 보는 화면)가 바뀌면 그때 결함으로 보인다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "화면의 stream client나 internal/webui를 고칠 때, 또는 proxy를 앞에 두는 배포를 정할 때.",
+   "acceptance": "따로 할 일이 없다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 2",
+     "gist": "거부 뒤의 재접속과 침묵으로 새로 연 연결은 자리를 못 넘긴다(\"빠졌을 수 있다\"고 적는다)",
+     "check": "승인받는 것 3. 대안(fetch로 직접 읽기, ?after=)은 \"필요해지면 그때\""
+    },
+    {
+     "id": "한계 3",
+     "gist": "압축이 없다(script 0.7MB). LAN 전제",
+     "check": "internal/webui에 gzip 없음"
+    },
+    {
+     "id": "한계 4",
+     "gist": "next dev로는 API에 붙지 못한다",
+     "check": "정적 export의 귀결"
+    },
+    {
+     "id": "한계 7",
+     "gist": "Worker 2000개까지, console을 열 때마다 목록을 두 번 묻는다",
+     "check": "web/components/workers.ts 그대로"
+    },
+    {
+     "id": "한계 8",
+     "gist": "사람이 있는지는 브라우저가 판단한다(서버 통제 아님)",
+     "check": "web/lib/presence.ts"
+    },
+    {
+     "id": "한계 9",
+     "gist": "\"사람 없는 창\"의 e2e는 시계를 돌려 만든다",
+     "check": "console.spec.ts:734"
+    },
+    {
+     "id": "한계 12",
+     "gist": "CSP 위반을 서버가 받지 않는다(report-to 없음)",
+     "check": "internal/webui에 없음"
+    },
+    {
+     "id": "한계 14",
+     "gist": "CI의 Linux job이 길어진다",
+     "check": "OPS-007로 e2e가 별도 job이 됨"
+    },
+    {
+     "id": "한계 17",
+     "gist": "등록 code를 복사하면 clipboard에 남는다",
+     "check": "THREAT_MODEL 열린 위험 53"
+    },
+    {
+     "id": "결정 6의 값",
+     "gist": "지켜보기만 하는 화면은 2분 뒤 읽기를 멈춘다(승인받는 것 4)",
+     "check": "web/lib/presence.ts:12 presentForMs"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-105"
+  },
+  {
+   "key": "browser-coverage-chromium-only",
+   "title": "브라우저 test는 Chromium 하나다: Firefox·Safari·mobile로 본 적이 없다",
+   "description": "e2e 16건은 Playwright의 Chromium project 하나에서만 돈다. EventSource의 재접속(network 오류 뒤 스스로 다시 붙는가, 실패할 때마다 error event를 내는가), 꺼지는 순간의 focus 처리, BroadcastChannel은 브라우저마다 다를 수 있고 화면의 규칙(50초 침묵 감시, 자리 보존)이 거기에 기댄다. UI 명세는 mobile/desktop에서의 한국어 글 확인을 요구한다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23,
+     29
+    ],
+    "adr": "ADR-021 한계 1·2·16, ADR-023 한계 7",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:115, context/evidence/P1-004D/README.md:7,83, evals/CASES.json AT-023"
+   },
+   "original_severity": "none",
+   "record_says": "브라우저는 Chromium만 보았다. Firefox와 Safari의 EventSource 재접속은 보지 않았다",
+   "main_check": [
+    {
+     "command": "cat web/playwright.config.ts",
+     "result": "projects: [{ name: \"chromium\", use: devices[\"Desktop Chrome\"] }] 하나뿐"
+    },
+    {
+     "command": "grep -n playwright .github/workflows/ci.yml",
+     "result": "189행 `playwright install --with-deps chromium`: CI도 Chromium만 받는다"
+    },
+    {
+     "command": "evals/CASES.json AT-023 remaining",
+     "result": "\"Firefox와 Safari로는 보지 않았다\""
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Safari나 Firefox에서 끊긴 뒤 event가 재생되지 않거나 화면이 잠긴 채 남아도 모른다. 주 사용 환경이 macOS다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 \"P1에서 남은 개선\"으로. CI에 브라우저를 더하는 것은 workflow의 변경이다.",
+   "acceptance": "재생·tenant 전환·사람 없는 창의 e2e가 WebKit과 Firefox project에서도 통과하고(또는 브라우저별 차이가 한계로 적히고), AT-023의 remaining에서 그 문장이 빠진다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(.github/workflows/ci.yml의 browser 설치와 e2e 범위)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-110"
+  },
+  {
+   "key": "accessibility-not-verified",
+   "title": "접근성을 도구와 보조 기술로 확인하지 않았다",
+   "description": "label, 표의 header, focus, aria-live, dialog를 넣었지만 자동 검사 도구와 screen reader로는 보지 않았다. 보조 기술이 누른 click이 Chromium에서 사람의 조작으로 표시되는지는 reviewer가 기억으로 적었고 확인하지 못했다. 꺼진 화면(inert) 안의 오류는 읽어 주지 않고, 좁은 화면에서 표가 옆으로 밀리며, 다크 모드가 없다. UI 명세는 \"Accessibility keyboard/focus/labels\"를 요구한다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23,
+     29
+    ],
+    "adr": "ADR-021 한계 10·16, 결정 6, ADR-023 한계 4·7",
+    "review_finding": "새 문맥 Claude reviewer 8차 low(확인하지 못했다고 적음)",
+    "doc": "docs/adr/ADR-021.md:83,124, docs/specifications/UI.md:18"
+   },
+   "original_severity": "low",
+   "record_says": "자동 검사 도구와 screen reader로는 보지 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'axe\\|testing-library' web/package.json docs/adr/ADR-009.md",
+     "result": "접근성 검사 도구가 의존성에 없다. ADR-009의 목록에도 없다(@testing-library/react는 목록에 있으나 넣지 않았다)"
+    },
+    {
+     "command": "git log --oneline -- web/",
+     "result": "web/ 아래를 마지막으로 바꾼 commit은 dfdb573(#29, P1-004E)이다. 그 뒤 main에서 화면 code와 e2e는 바뀌지 않았다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "keyboard나 screen reader로 쓰는 사람이 폐기·복원 같은 조작을 못 하거나, 조작이 \"사람 없음\"으로 세어져 화면이 멈춘다.",
+   "target_phase": "P2",
+   "activation_condition": "화면이 늘기 전(P2의 /providers 화면을 만들기 전)에 기준을 세운다.",
+   "acceptance": "자동 검사(예: axe)가 e2e의 page마다 돌아 위반 0건이고, VoiceOver로 로그인·폐기·복원을 해 본 기록이 있다. 보조 기술의 click이 조작으로 세어지는지 확인한 결과가 ADR-021 결정 6에 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "승인된 ADR에 없는 새 의존성(접근성 검사 도구)",
+   "members": [
+    {
+     "id": "ADR-021 한계 10",
+     "gist": "자동 검사·screen reader 미확인, inert 안의 오류, 좁은 화면, 다크 모드 없음",
+     "check": "web/ 변화 없음"
+    },
+    {
+     "id": "ADR-021 결정 6",
+     "gist": "보조 기술의 click이 isTrusted인지 확인 못 함",
+     "check": "web/lib/presence.ts: click은 가리지 않고 센다"
+    },
+    {
+     "id": "ADR-023 한계 4",
+     "gist": "세션 의심·head 이동으로 확인란이 닫힐 때 focus를 되돌리지 않는다",
+     "check": "web/app/(console)/settings/sync/page.tsx 변화 없음"
+    },
+    {
+     "id": "ADR-023 한계 7",
+     "gist": "screen reader가 확인란을 어떻게 읽는지 미확인",
+     "check": "기록 없음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-111"
+  },
+  {
+   "key": "console-in-deploy-build",
+   "title": "배포 build가 화면을 먼저 짓도록 묶는 것(ADR-021 한계 5의 약속)은 되어 있다",
+   "description": "ADR-021 한계 5는 `make build`만 하면 화면 없는(또는 옛 dist가 든) binary가 나오므로 \"배포 image의 build(P1-006)가 web-dist를 먼저 하도록 묶어야 한다\"고 했다. P1-006의 compose-build가 그렇게 한다. `make build`를 따로 부를 때 옛 dist가 들어가는 것은 받아들인 대로 남아 있다.",
+   "category": "tooling",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 한계 5",
+    "review_finding": "1차 low(둘 다): 옛 dist가 말없이 들어간다",
+    "doc": "docs/adr/ADR-021.md:119"
+   },
+   "original_severity": "low",
+   "record_says": "배포 image의 build(P1-006)가 `web-dist`를 먼저 하도록 묶어야 한다",
+   "main_check": [
+    {
+     "command": "grep -n 'compose-build\\|web-dist' Makefile",
+     "result": "132행 `compose-build: web-install web-dist build`, 76행 `test-e2e: web-install web-dist build`, 112행 check가 web-check를 go-check보다 먼저"
+    },
+    {
+     "command": "grep -n NOTPARALLEL Makefile",
+     "result": "있다(make -j에서도 순서가 지켜진다)"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "Makefile:132 (P1-006, PR #34의 5d13406). dev-up이 compose-build에 달려 있다",
+   "priority": "Low",
+   "risk": "`make build`만 따로 부르면 옛 dist가 든 binary가 \"console ready\"라고 한다(받아들인 부분).",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "이미 충족했다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-108"
+  },
+  {
+   "key": "missing-admin-screens",
+   "title": "없는 화면: tenant 만들기, 구성원 관리, 세션 만료 표시, 등록 명령의 gateway 주소",
+   "description": "ADR-021 한계 6이 \"없는 화면\"으로 적은 것이다. createTenant API는 있으나 화면이 없고, 구성원을 더하거나 빼는 API는 계약에도 없다(구성원은 첫 설정 code로만 생긴다). 등록 명령의 gateway 주소는 API가 주지 않아 화면이 `<gateway 주소>`라고만 적는다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 범위 밖, 한계 6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:6,120"
+   },
+   "original_severity": "none",
+   "record_says": "없는 화면: tenant 만들기, 구성원 관리, 세션이 언제 끝나는지의 표시",
+   "main_check": [
+    {
+     "command": "grep -n operationId api/openapi/openapi.yaml; grep -n 'r\\.Post' internal/controlplane/router.go",
+     "result": "createTenant는 계약과 router(156행)에 있다. membership을 다루는 operation은 없다"
+    },
+    {
+     "command": "find web/app -type f",
+     "result": "page는 /login, /setup, /overview, /workers, /settings/sync뿐이다"
+    },
+    {
+     "command": "grep -n 'gateway 주소' web/lib/messages.ts",
+     "result": "190행: \"<gateway 주소>는 … 운영자에게 확인하세요\""
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "둘째 사람을 tenant에 넣는 길이 화면에도 API에도 없어 다중 사용자 사용이 막힌다. Worker 등록은 운영자에게 주소를 물어야 한다.",
+   "target_phase": "P2",
+   "activation_condition": "사용자가 범위와 Phase를 정한 뒤. 구성원 관리는 UI 명세의 /security(\"tenant settings\")에 가깝다.",
+   "acceptance": "정한 항목마다: 화면이 실제 API로 동작하고(구성원 관리는 권한 모델과 계약의 추가가 먼저다), 등록 명령이 실제 gateway 주소를 보인다.",
+   "needs_approval": true,
+   "approval_reason": "새 제품 요구사항, 권한 모델(구성원 관리 API), 공개 계약의 추가",
+   "members": [
+    {
+     "id": "tenant 만들기",
+     "gist": "createTenant API는 있고 화면이 없다",
+     "check": "router.go:156, web/app에 없음"
+    },
+    {
+     "id": "구성원 관리",
+     "gist": "API도 화면도 없다",
+     "check": "openapi.yaml에 membership operation 없음"
+    },
+    {
+     "id": "세션 만료 표시",
+     "gist": "세션이 언제 끝나는지 화면이 말하지 않는다",
+     "check": "web/components/shell.tsx에 없음"
+    },
+    {
+     "id": "gateway 주소",
+     "gist": "등록 명령에 실제 주소가 없다(API가 주지 않는다)",
+     "check": "messages.ts:190"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-112"
+  },
+  {
+   "key": "global-error-page-unstyled",
+   "title": "Next.js의 기본 오류 화면(global-error)이 CSP 아래에서 꾸밈 없이 보인다",
+   "description": "기본 global-error는 inline style을 써서 화면의 정책(inline style 금지) 아래에서 꾸밈 없이 보인다. 404는 같은 까닭으로 app/not-found.tsx를 따로 두었으나 오류 화면은 두지 않았다.",
+   "category": "defect",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 한계 11",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:125"
+   },
+   "original_severity": "low",
+   "record_says": "Next.js의 기본 오류 화면(`global-error`)은 inline style을 써서 정책 아래에서 꾸밈 없이 보인다",
+   "main_check": [
+    {
+     "command": "ls web/app; grep -rn global-error web/app",
+     "result": "web/app/not-found.tsx는 있고 global-error.tsx(또는 error.tsx)는 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "화면의 code가 예외를 던졌을 때 사람이 깨진 화면을 본다. 무엇을 하라는 안내(새로 고침)가 한국어로 나오지 않는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "화면에 page를 더하는 다음 task에서 같이 한다.",
+   "acceptance": "web/app/global-error.tsx가 inline style 없이 한국어 안내를 보이고, TestTheBuiltConsole이 그 page에도 style 속성이 없음을 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "login-keeps-previous-session",
+   "title": "로그인이 그 브라우저가 가지고 있던 세션을 끝내지 않는다 (사용자 결정 대기)",
+   "description": "이미 세션이 있는 브라우저에서 다시 로그인하면 서버는 새 세션을 만들고 cookie만 바꾼다. 앞의 세션은 idle timeout(30분)까지 서버에 살아 있고, 그 세션으로 열린 event stream도 닫히지 않는다. 알림(BroadcastChannel)이 없는 브라우저의 다른 탭은 같은 tenant에서 사람이 바뀐 것을 stream으로 알지 못한다. PR #23이 \"사용자가 정해야 하는 것\"으로 올렸고 답이 기록되지 않았다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 한계 15",
+    "review_finding": "Codex CLI 7차 RECORD(기록의 어긋남으로 냄)",
+    "doc": "PR #23 \"사용자가 정해야 하는 것\", docs/security/THREAT_MODEL.md 열린 위험 54, context/ACTIVE_TASKS.yaml P1-004D note"
+   },
+   "original_severity": "low",
+   "record_says": "고치는 것은 인증의 변경이어서 이 task에서 하지 않았다. 고치려면 따로 task와 승인이 필요하다",
+   "main_check": [
+    {
+     "command": "sed -n 252-264p internal/controlplane/auth.go",
+     "result": "login handler는 h.identity.Login 뒤 h.setCookie만 한다. 요청에 실려 온 옛 cookie의 세션을 끝내는 code가 없다(logout은 268행에서 끝낸다)"
+    },
+    {
+     "command": "grep -n '54\\.' docs/security/THREAT_MODEL.md",
+     "result": "열린 위험 54에 \"로그인은 옛 세션을 끝내지 않는다 … 인증의 변경이어서 따로 승인받을 일이다\"로 남아 있다"
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml에서 이 일을 맡은 task 찾기",
+     "result": "없다. P1-004D의 note에 \"사용자의 결정이 필요하다\"로만 있다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "공용 PC에서 다른 사람이 로그인해도 앞 사람의 세션이 30분까지 유효하고, 앞 사람의 탭이 뒤 사람의 cookie로 조작을 보낼 틈이 남는다.",
+   "target_phase": "P2",
+   "activation_condition": "사용자가 고치기로 정한 때. P2에서 인증 profile을 다루기 전에 정하는 것이 맞다.",
+   "acceptance": "로그인 요청이 유효한 옛 세션 cookie를 싣고 오면 그 세션이 끝나고(감사 기록 포함), 옛 세션의 stream이 15초쯤 안에 닫히는 것을 통합 test가 본다. ADR-010에 덧붙인 결정과 승인이 있다.",
+   "needs_approval": true,
+   "approval_reason": "인증·세션 처리의 변경",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-033"
+  },
+  {
+   "key": "expected-identity-on-mutations",
+   "title": "\"나는 이 사람·tenant라고 알고 있다\"를 요청에 싣는 보호는 복원에만 있다",
+   "description": "여러 탭이 cookie 하나를 나눠 쓰므로, 한 탭이 tenant나 사람을 바꾼 틈에 다른 탭이 보낸 조작은 새 세션에서 일어난다(그 틈에 만든 등록 code는 새 tenant의 것이 된다). ADR-021은 없애려면 요청이 기대하는 신원을 싣고 서버가 견줘야 한다고 적고 하지 않았다. P1-004E가 rollbackConfig에만 `X-Expected-User-Id`를 넣었다. 등록 code 만들기, 폐기, tenant 전환에는 없고 tenant를 견주는 것은 어디에도 없다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23,
+     29
+    ],
+    "adr": "ADR-021 한계 15, ADR-023 결정 4",
+    "review_finding": "Codex CLI 2–7차 medium의 줄기(다른 탭), 남은 틈은 한계 15로 승인",
+    "doc": "docs/adr/ADR-021.md:130, docs/security/THREAT_MODEL.md 열린 위험 54"
+   },
+   "original_severity": "medium",
+   "record_says": "그것은 API 계약과 세션 처리의 변경이어서 이 task에서 하지 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'X-Expected-User-Id' internal/controlplane/*.go web/lib/api.ts",
+     "result": "internal/controlplane/config.go:232(rollbackConfig)와 web/lib/api.ts:313뿐이다"
+    },
+    {
+     "command": "grep -n 'tenantId' web/components/workers.ts",
+     "result": "화면은 Worker 목록의 tenantId로만 사후에 알아챈다(빈 목록은 가릴 수 없다)"
+    }
+   ],
+   "status": "PARTIALLY_IMPLEMENTED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "알림이 없는 브라우저에서 15초 남짓의 틈에 만든 등록 code로 Worker가 뜻하지 않은 tenant에 등록된다(권한 밖의 일은 아니다).",
+   "target_phase": "P2",
+   "activation_condition": "화면에 상태를 바꾸는 조작이 늘기 전(P2의 provider·credential 화면 전).",
+   "acceptance": "상태를 바꾸는 browser API 요청이 기대하는 user와 tenant를 싣고, 세션과 다르면 서버가 409로 거부한다. 계약에 선택 header로 적히고 e2e가 탭 둘로 본다.",
+   "needs_approval": true,
+   "approval_reason": "인증·세션 처리와 공개 계약의 추가",
+   "members": [
+    {
+     "id": "있는 것",
+     "gist": "rollbackConfig의 X-Expected-User-Id(사용자만 견준다)",
+     "check": "config.go:232, TestRollbackExpectsTheSessionsUser"
+    },
+    {
+     "id": "없는 것 1",
+     "gist": "createWorkerEnrollmentCode, revokeWorker, switchTenant, signOut에는 없다",
+     "check": "router.go의 handler들에 header 검사 없음"
+    },
+    {
+     "id": "없는 것 2",
+     "gist": "tenant를 견주는 header가 없다",
+     "check": "grep 결과 없음"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-113"
+  },
+  {
+   "key": "p1-004d-test-gaps-web",
+   "title": "P1-004D 열린 low — 화면(web)의 test가 보지 않는 것",
+   "description": "ADR-021 한계 16이 \"test가 없는 것\"과 \"브라우저로 본 test가 없는 것\"으로 적은 것, 그리고 리뷰가 낸 test의 약점 가운데 고치지 않고 적어 둔 것이다. 규칙은 대부분 단위 test가 보고, 배선과 브라우저에서의 동작이 code에만 있다. DOM을 그리는 단위 test는 없다(@testing-library/react를 넣지 않았다).",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 한계 9·13·16, 결정 6·7",
+    "review_finding": "Codex CLI·새 문맥 Claude reviewer 4–9차 low",
+    "doc": "docs/adr/ADR-021.md:83,123,127,131"
+   },
+   "original_severity": "low",
+   "record_says": "code에만 있다. … 하지 않았다: 9차에 두 reviewer가 같이 낸 것이다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- web/",
+     "result": "web/ 아래를 마지막으로 바꾼 commit은 dfdb573(#29, P1-004E)이다. 그 뒤 main에서 화면 code와 e2e는 바뀌지 않았다"
+    },
+    {
+     "command": "grep -n '^test(' web/e2e/console.spec.ts | wc -l",
+     "result": "16건(P1-004D의 13 + P1-004E의 3). 아래 항목을 보는 test는 더해지지 않았다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "의심·세션 규칙의 배선을 고치다 깨뜨려도 통과한다. 이 자리는 리뷰 아홉 round 가운데 일곱 round에서 medium이 나온 곳이다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "web/lib/doubt.ts, live.ts, providers.tsx, events-provider.tsx나 로그인·폐기 화면을 고칠 때 해당 항목의 test를 먼저 더한다.",
+   "acceptance": "항목마다 변형을 넣으면 실패하는 단위 test나 e2e가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "16-a",
+     "gist": "setSession이 가는 중이던 세션 읽기를 버리는 것",
+     "check": "test 없음"
+    },
+    {
+     "id": "16-b",
+     "gist": "mutation의 gcTime 0, networkMode always",
+     "check": "test 없음"
+    },
+    {
+     "id": "16-c",
+     "gist": "세션의 답을 못 받은 탭의 \"다시 시도\"",
+     "check": "단위·e2e 모두 없음"
+    },
+    {
+     "id": "16-d",
+     "gist": "로그인·첫 설정이 답을 받는 대로 passphrase·설정 code를 지우는 것",
+     "check": "test 없음"
+    },
+    {
+     "id": "16-e",
+     "gist": "의심이 올 때 열려 있던 폐기 dialog를 버리는 것, 늦은 성공이 다른 창을 닫지 않는 것",
+     "check": "e2e 없음"
+    },
+    {
+     "id": "16-f",
+     "gist": "로그아웃·tenant 전환이 추월당했을 때 묻는 것(로그인만 보았다)",
+     "check": "e2e 없음"
+    },
+    {
+     "id": "16-g",
+     "gist": "거부된 stream과 다시 시작된 stream이 세션을 새로 묻는 것(배선)",
+     "check": "단위 test는 청하는 것까지만"
+    },
+    {
+     "id": "16-h",
+     "gist": "세션 물음 8초: 본문을 읽는 중의 한도, 거부된 stream의 기다림과 맞물림",
+     "check": "값을 건네는 것까지만"
+    },
+    {
+     "id": "16-i",
+     "gist": "AbortSignal.any 없는 브라우저의 길을 실제 그런 브라우저로",
+     "check": "단위 test만"
+    },
+    {
+     "id": "16-j",
+     "gist": "TestTheBuiltConsole은 dist가 없으면 건너뛴다",
+     "check": "make check와 CI는 화면을 먼저 짓는다"
+    },
+    {
+     "id": "16-k",
+     "gist": "계약 대조 test는 손으로 적은 field 목록만 본다",
+     "check": "web/lib/contract.test.ts"
+    },
+    {
+     "id": "9차 low",
+     "gist": "로그인 test가 버려진 물음의 답이 화면에 닿았는지 가리지 못한다",
+     "check": "console.spec.ts:174의 test 그대로"
+    },
+    {
+     "id": "결정 6",
+     "gist": "스스로 click하는 code를 찾는 test는 글자 그대로의 두 꼴만 잡는다",
+     "check": "web/lib/presence.test.ts"
+    },
+    {
+     "id": "5차 low",
+     "gist": "inert 안의 것을 role로 찾는 확인을 그대로 두었다",
+     "check": "고치지 않음"
+    },
+    {
+     "id": "6차 low",
+     "gist": "가려진 탭의 확인은 화면이 event를 다루지 않아도 통과할 수 있다",
+     "check": "고치지 않음(mutant는 다른 확인이 잡는다)"
+    },
+    {
+     "id": "한계 9",
+     "gist": "실제로 2분을 기다리는 \"사람 없는 탭\"은 보지 않았다",
+     "check": "시계를 돌린다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "e2e-single-account",
+   "title": "e2e에 계정이 하나뿐이다: 사람이 바뀌는 경우와 권한 없는 구성원의 화면을 브라우저로 보지 못한다",
+   "description": "e2e는 계정 하나, tenant 둘로 돈다. 그래서 세션이 다른 사람의 것으로 바로 바뀔 때 읽어 둔 것을 버리는 것, 같은 tenant에서 사람이 바뀔 때 화면이 새로 서는 것(7차 medium의 수정), 게시 권한이 없는 구성원이 /settings/sync에서 실제로 받는 화면을 브라우저로 본 적이 없다. 뒤의 것은 서버의 응답을 가는 길에 고쳐서 만든다.",
+   "category": "test",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23,
+     29
+    ],
+    "adr": "ADR-021 한계 16, ADR-023 한계 5",
+    "review_finding": "Codex CLI 6·7차 medium의 수정이 브라우저 test 없이 남음",
+    "doc": "context/evidence/P1-004D/README.md:70,83, context/evidence/P1-004E/README.md:46,106"
+   },
+   "original_severity": "low",
+   "record_says": "e2e에는 계정이 하나뿐이어서 세션이 끝나는 쪽과 tenant가 바뀌는 쪽만 보았다",
+   "main_check": [
+    {
+     "command": "grep -n 'loginName\\|setup' web/e2e/console.spec.ts scripts/test-e2e.sh",
+     "result": "loginName \"e2e\" 하나. 169행의 \"second\"는 설정 code가 한 번뿐임을 보이려고 거부당하는 요청이다. script는 setup-code를 한 번 낸다"
+    },
+    {
+     "command": "grep -n operationId api/openapi/openapi.yaml",
+     "result": "구성원을 tenant에 넣는 API가 없다: 둘째 계정을 같은 tenant에 두려면 e2e가 DB에 직접 넣어야 한다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "앞 사람의 등록 code·tenant 이름이 다음 사람에게 보이는 결함(7차에 고친 것)이 다시 생겨도 e2e가 모른다.",
+   "target_phase": "P2",
+   "activation_condition": "구성원 관리 API가 생기기 전이라도 e2e의 준비 단계에서 둘째 계정과 membership을 만들 수 있을 때. 화면의 세션 규칙을 고치기 전에 한다.",
+   "acceptance": "e2e가 계정 둘로: 같은 tenant에서 사람이 바뀌면 화면과 stream이 새로 서고 앞 사람의 것이 보이지 않으며, member가 공용 scope에서 복원 button을 받지 않는 실제 화면을 본다.",
+   "needs_approval": true,
+   "approval_reason": "검증 script(scripts/test-e2e.sh)의 준비 단계를 바꾸는 경우",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "types-node-unmet-peer",
+   "title": "`@types/node`가 20.19.43이다: vitest의 peer(^22 || >=24)와 실행 Node(26)에 맞지 않는다",
+   "description": "pnpm이 unmet peer를 알린다. type만의 문제이고 test는 돈다. ADR-021은 올리는 일을 그 task 밖으로 두었고 맡은 task가 없다.",
+   "category": "tooling",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 결정 8",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-021.md:112"
+   },
+   "original_severity": "none",
+   "record_says": "`@types/node`를 올리는 것은 이 task가 아니다",
+   "main_check": [
+    {
+     "command": "grep -n '@types/node\\|vitest' web/package.json",
+     "result": "22행 \"@types/node\": \"20.19.43\", 30행 \"vitest\": \"5.1.2\""
+    },
+    {
+     "command": "context/evidence/P1-004D/versions.txt",
+     "result": "Node 26.15.1"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "Node 22 이후의 API를 쓰는 화면 code가 type 오류로 막히거나, 틀린 type으로 통과한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "web의 의존성을 다음에 손댈 때. 고정 version의 목록(ADR-009)에 덧붙임이 필요하다.",
+   "acceptance": "@types/node가 실행 Node의 major에 맞고 pnpm install이 unmet peer를 알리지 않으며 make check가 통과한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-206"
+  },
+  {
+   "key": "p1-004d-recorded-behaviour-lows",
+   "title": "P1-004D 열린 low — 고치지 않고 결정으로 적은 화면의 동작",
+   "description": "리뷰가 low로 냈고 고치지 않은 채 ADR-021의 결정·한계에 그대로 적은 동작들이다. 사용자가 한계 1–17과 결정 4·6을 승인으로 받았다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 결정 4·6, 한계 2·15",
+    "review_finding": "Codex CLI 3·4·5차 low, 새 문맥 Claude reviewer 4·5차 low",
+    "doc": "docs/adr/ADR-021.md \"독립 리뷰에서 고친 것\" 3–5차 표"
+   },
+   "original_severity": "low",
+   "record_says": "고치지 않았다: 한계 2에 적었다 / 고치지 않고 결정 6에 규칙 밖의 읽기로 적었다 / 그대로 두고 결정 4에 적었다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- web/",
+     "result": "web/ 아래를 마지막으로 바꾼 commit은 dfdb573(#29, P1-004E)이다. 그 뒤 main에서 화면 code와 e2e는 바뀌지 않았다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "드문 순서에서 화면이 한 번 더 읽거나, 잠긴 화면에서 등록 code를 지우지 못한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "화면의 세션·stream 규칙을 다시 설계할 때.",
+   "acceptance": "따로 할 일이 없다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3차 low (Codex)",
+     "gist": "침묵 감시가 브라우저의 긴 재시도 기다림(50초 초과)을 죽은 것으로 볼 수 있다",
+     "check": "web/lib/events.ts:102 silenceLimitMs=50000"
+    },
+    {
+     "id": "4차 low (Codex)",
+     "gist": "다른 tenant·사람이라는 답으로 화면이 새로 설 때의 첫 읽기는 탭이 가려져도 나간다",
+     "check": "결정 6 (나)"
+    },
+    {
+     "id": "4차 low (둘 다)",
+     "gist": "꺼진 화면에서는 등록 code를 지울 수 없고 로그아웃할 수 없다",
+     "check": "결정 4"
+    },
+    {
+     "id": "5차 low (둘 다)",
+     "gist": "화면이 새로 서면 적어 둔 폐기 실패의 줄이 없어진다",
+     "check": "결정 4"
+    },
+    {
+     "id": "한계 15 (알림 없는 브라우저)",
+     "gist": "BroadcastChannel이 없으면 15초 남짓 옛 tenant의 이름 아래 쓸 수 있다",
+     "check": "expected-identity-on-mutations 후보가 줄이는 틈"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-105"
+  },
+  {
+   "key": "review-reports-not-in-repo",
+   "title": "독립 리뷰 보고서 가운데 저장소에 없는 것들",
+   "description": "보고서가 PR의 설명에만 요약으로 있고 저장소에 없는 round가 있다. P1-004D의 통합·merge commit 리뷰 보고서 넷은 \"문서 정합화에서 더한다\"고 했으나 없다. P1-004E는 리뷰 보고서가 하나도 저장소에 없고, 증거 README의 마지막 절은 \"reviewer는 20a1b79를 아직 보지 않았다\"에서 멈춰 있다(마지막 판정과 열린 low L-14–L-16의 원문은 PR #29의 한 줄 요약뿐이다).",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     21,
+     23,
+     29
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml P1-004D delivery.review, PR #21·#23 \"마지막 확인\", PR #29 \"독립 리뷰\", context/evidence/P1-004E/README.md:110"
+   },
+   "original_severity": "low",
+   "record_says": "(나)(다)의 판정은 PR #23의 설명에 있고 그 보고서 넷은 아직 증거 directory에 없다(문서 정합화에서 더한다)",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-004D context/evidence/P1-004E context/evidence/P1-004A",
+     "result": "P1-004D: claude/codex_review_1–9.md만 있다(통합·merge commit의 넷 없음). P1-004E: review 파일이 없다. P1-004A: 1–7차와 integration 둘(8·9차 없음)"
+    },
+    {
+     "command": "grep -rln 'L-14\\|L-16' context docs",
+     "result": "P1-004E의 L-14·L-16을 적은 파일이 저장소에 없다(나오는 것은 P1-004B의 다른 번호다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "열린 low의 근거를 PR 설명의 한 줄로만 알 수 있어 고칠 때 무엇이 문제였는지 다시 찾아야 한다. ADR-018의 \"누가 어느 commit을 보고 무엇을 냈는지 증거에 적는다\"에 못 미친다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고 전의 문서 대조 때. 보고서 원문이 남아 있는지는 이 감사에서 확인하지 못했다(작업 세션의 scratchpad에 있었다).",
+   "acceptance": "남아 있는 보고서는 증거 directory에 들어가고, 없는 것은 없다고 README에 적힌다. P1-004E README에 마지막 round의 판정과 열린 low가 적힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "P1-004D (나)(다)",
+     "gist": "통합 commit c6a5392·69f3aa2와 merge commit f82acae의 리뷰 보고서 넷",
+     "check": "증거 directory에 없음"
+    },
+    {
+     "id": "P1-004D 마지막 확인",
+     "gist": "e4f5219·59b3280·c51b2dd의 보고서 여섯(PR #23의 표가 기록)",
+     "check": "없음. PR이 기록이라고 적음"
+    },
+    {
+     "id": "P1-004A 8·9차",
+     "gist": "28289e1·7d3a2c9의 보고서(PR #21의 표가 기록)",
+     "check": "없음. PR이 기록이라고 적음"
+    },
+    {
+     "id": "P1-004E 전부",
+     "gist": "Claude Code 1차(M-1, L-1–7), Codex 2–4차(M-2–4, L-8–16), 새 문맥 reviewer의 보고서",
+     "check": "없음. README는 3차 수정에서 멈춤"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-123"
+  },
+  {
+   "key": "integration-review-lows-runner-and-context",
+   "title": "통합·merge commit 리뷰의 열린 low (runner 문서, context 문서)",
+   "description": "PR #21·#23의 통합 commit을 본 리뷰가 낸 low들이다: self-hosted runner의 한도 45분과 e2e, runner에 남는 Playwright의 설치물, context 문서의 묵은 문장. \"#24에서 고친다\", \"문서 대조 때 고친다\"고 했다. CI가 GitHub의 hosted runner로 옮겨 가면서(OPS-007) runner에 관한 것은 대상이 없어졌고, context 문서는 옛 기록으로 표시되었다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004A",
+    "pr": [
+     21,
+     23
+    ],
+    "adr": null,
+    "review_finding": "새 문맥 Claude reviewer L1–L5, Codex CLI LOW-1–3 (통합 commit), PR #23의 low",
+    "doc": "context/evidence/P1-004A/claude_review_integration.md, codex_review_integration.md, PR #23 \"지금 상태\""
+   },
+   "original_severity": "low",
+   "record_says": "low 셋은 main의 context 문서에 남은 것이고 문서 대조 때 고친다 / 위에 쌓은 branch(#24)에서 고친다",
+   "main_check": [
+    {
+     "command": "grep -n 'runs-on\\|timeout-minutes' .github/workflows/ci.yml",
+     "result": "모든 job이 ubuntu-24.04/macos-15(hosted). e2e는 별도 job(한도 15분). self-hosted의 45분 한도와 남는 설치물(L1, L2)은 대상이 없다"
+    },
+    {
+     "command": "sed -n 3p docs/runbooks/CI_RUNNERS.md",
+     "result": "\"이 문서의 runner 구성은 지난 것이다 … 고쳐 쓰는 것은 PR #37이다\"(#37은 열려 있다)"
+    },
+    {
+     "command": "grep -n '옛 기록' context/HANDOFF.md; ACTIVE_TASKS OPS-003 merged",
+     "result": "HANDOFF:84가 아래 절을 옛 기록으로 표시. OPS-003의 merged 줄은 main의 run 50709692992를 적는다(L5 해결). \"자동 병합 결과와 작업 파일이 일치했다\"(LOW-1)는 111행의 옛 인계 절에 그대로 있다"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "OPS-007(PR #36, 5ad04ab, ADR-032)이 CI를 hosted runner로 옮겼다. context 문서의 정합화는 OPS-004(PR #27)와 그 뒤의 기록이 했다. runbook은 열린 PR #37이 다시 쓴다",
+   "priority": "Low",
+   "risk": "옛 인계 절의 한 문장(LOW-1)이 사실과 다르게 남아 있다.",
+   "target_phase": "none",
+   "activation_condition": "PR #37이 runbook을 다시 쓸 때 Playwright의 browser cache를 같이 적는다.",
+   "acceptance": "hosted runner의 e2e job이 무엇을 받고 무엇을 cache하는지 runbook에 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Claude L1",
+     "gist": "Linux job 45분 한도에 e2e가 더해져 여유가 줄었다",
+     "check": "SUPERSEDED: e2e가 별도 job"
+    },
+    {
+     "id": "Claude L2 / PR #23 low",
+     "gist": "runner에 남는 apt package·browser·cache가 runbook에 없다",
+     "check": "SUPERSEDED: hosted runner는 버려진다. runbook은 #37"
+    },
+    {
+     "id": "Claude L3, Codex LOW-2·3",
+     "gist": "HANDOFF·ACTIVE_TASKS의 묵은 상태 문장",
+     "check": "옛 기록으로 표시됨, updated 2026-12-23"
+    },
+    {
+     "id": "Claude L4",
+     "gist": "기능 변경이 merge commit 안에 들어 있다",
+     "check": "이력의 사실. 고칠 수 없다"
+    },
+    {
+     "id": "Claude L5",
+     "gist": "OPS-003 merged 줄이 PR의 run을 적었다",
+     "check": "해결: main run 50709692992로 적혀 있다"
+    },
+    {
+     "id": "Codex LOW-1",
+     "gist": "\"자동 병합 결과와 작업 파일이 일치했다\"는 정확하지 않다",
+     "check": "HANDOFF:111에 그대로(옛 인계 절)"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-115"
+  },
+  {
+   "key": "test-e2e-container-hygiene",
+   "title": "scripts/test-e2e.sh의 test container 정리(label, create→trap→start, id로 -v 삭제)는 되어 있다",
+   "description": "OPS-003의 인계가 \"P1-004D의 scripts/test-e2e.sh도 같은 것을 고쳐야 한다\"고 적었다. Codex의 통합 commit(c6a5392)이 고쳤고 통합 리뷰가 실패를 넣어 확인했다.",
+   "category": "tooling",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/HANDOFF.md:182"
+   },
+   "original_severity": "none",
+   "record_says": "P1-004D의 `scripts/test-e2e.sh`도 같은 것을 고쳐야 한다",
+   "main_check": [
+    {
+     "command": "grep -n 'aeos.owner\\|docker create\\|docker start\\|rm -f -v\\|trap' scripts/test-e2e.sh",
+     "result": "48행 docker create --label aeos.owner=…, 43행 trap cleanup EXIT, 50행 docker start, 34행 docker rm -f -v \"$CID\""
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "scripts/test-e2e.sh:34,43,48,50 (c6a5392, PR #23의 ec57500). context/evidence/P1-004A/claude_review_integration.md 질문 3 \"지적할 결함 없음\"",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "이미 충족했다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-108"
+  },
+  {
+   "key": "e2e-timing-and-one-unexplained-failure",
+   "title": "e2e가 시간에 기대는 곳과, 원인을 확인하지 못한 한 번의 실패(재생 test)",
+   "description": "e2e에는 시간에 묶인 단계가 있다(세션 물음의 8초 안에 끝나야 하는 단계 둘). P1-004E의 변형 검사 중 재생 test(6번, console.spec.ts:346)가 변형과 무관하게 한 번 실패했고 원인을 확인하지 못했다(load average 55 안팎). e2e는 retries 0이고 CI의 필수 job이다.",
+   "category": "test",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     23,
+     29
+    ],
+    "adr": "ADR-021 한계 13",
+    "review_finding": "새 문맥 Claude reviewer·Codex 5·6차 low(8초에 묶인 단계)",
+    "doc": "docs/adr/ADR-021.md:127, context/evidence/P1-004E/README.md:143,150"
+   },
+   "original_severity": "low",
+   "record_says": "6번이 왜 실패했는지는 확인하지 못했다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- web/",
+     "result": "web/ 아래를 마지막으로 바꾼 commit은 dfdb573(#29, P1-004E)이다. 그 뒤 main에서 화면 code와 e2e는 바뀌지 않았다"
+    },
+    {
+     "command": "grep -n 'retries\\|timeout' web/playwright.config.ts",
+     "result": "retries: 0, timeout 90초. 실패는 다시 돌리지 않는다"
+    },
+    {
+     "command": "grep -rn 'console.spec.ts:346' context",
+     "result": "P1-004E README의 그 한 줄뿐이다. 그 뒤 원인을 찾은 기록이 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "부하가 있는 runner에서 e2e job이 까닭 없이 실패해 merge가 막히고, 다시 돌려 넘기는 버릇이 생긴다.",
+   "target_phase": "P2",
+   "activation_condition": "e2e가 CI에서 한 번이라도 같은 꼴로 실패하면 바로. 그렇지 않으면 화면의 e2e를 다음에 고칠 때.",
+   "acceptance": "6번 test의 실패 원인이 재현과 함께 적히고, 8초에 묶인 두 단계가 시간 대신 사건(요청이 떠난 것)을 기다리는 꼴로 바뀐다. 부하를 건 상태에서 e2e를 여러 번 돌린 출력이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "ui-spec-overview-workers-gaps",
+   "title": "UI 명세의 /overview·/workers 가운데 P1이 만들지 않은 것",
+   "description": "UI 명세는 /overview에 worker·workflow·alerts·costs card와 graph drilldown을, /workers에 capability·update/drain과 stale·handshake mismatch 상태를 적는다. P1 계획이 약속한 것은 등록 code·상태·폐기와 개요뿐이고 그것은 main에 있다. 나머지는 그 data를 내는 기능이 뒤 Phase에 있다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 범위",
+    "review_finding": null,
+    "doc": "docs/specifications/UI.md:5-6,2, docs/P1_PLAN.md:54"
+   },
+   "original_severity": "none",
+   "record_says": "P1 계획 7b: `/overview`, `/workers`(등록 code, 상태, 폐기)",
+   "main_check": [
+    {
+     "command": "grep -n 'capab\\|drain\\|handshake\\|stale\\|offline' 'web/app/(console)/workers/page.tsx' web/lib/messages.ts",
+     "result": "offline 상태만 있다. capability, update/drain, stale, handshake mismatch는 없다"
+    },
+    {
+     "command": "ls 'web/app/(console)/overview'",
+     "result": "Worker 요약과 최근 활동뿐이다. workflow·alerts·costs card와 graph가 없다"
+    },
+    {
+     "command": "docs/ROADMAP.md P2·P3",
+     "result": "capability probe와 provider 비용은 P2, workflow와 worker routing은 P3"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "명세와 화면이 어긋난 채 Phase가 넘어가면 어느 Phase가 채우는지 잊힌다.",
+   "target_phase": "P2",
+   "activation_condition": "그 data를 내는 기능이 생기는 Phase의 화면 task에서.",
+   "acceptance": "항목마다 실제 API의 data로 card나 열이 보이고, 없는 값은 명세대로 \"not connected / unknown\"으로 보인다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "/workers capability",
+     "gist": "Worker의 capability 표시",
+     "check": "P2(capability probes)"
+    },
+    {
+     "id": "/workers update/drain",
+     "gist": "Worker update와 drain 조작",
+     "check": "P3(worker routing·failover)"
+    },
+    {
+     "id": "/workers stale·handshake mismatch",
+     "gist": "두 상태의 표시",
+     "check": "지금은 connected/offline/revoked뿐"
+    },
+    {
+     "id": "/overview workflow·alerts",
+     "gist": "workflow와 경보 card, graph drilldown",
+     "check": "P3"
+    },
+    {
+     "id": "/overview costs, header의 provider cost status",
+     "gist": "비용 card와 상단의 비용 상태",
+     "check": "P2–P3(budget ledger)"
+    },
+    {
+     "id": "project switcher",
+     "gist": "상단의 project 전환(API listProjects는 있다)",
+     "check": "router.go:157, 화면 없음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-224"
+  },
+  {
+   "key": "ui-remaining-routes",
+   "title": "UI 명세의 나머지 화면 열 개와 자연어 명령·terminal attach는 뒤 Phase다",
+   "description": "UI 명세의 route 열셋 가운데 main에 있는 것은 /overview, /workers, /settings/sync다. /providers, /agents, /projects/:id/tasks, /runs/:id, /knowledge, /evaluation, /evolution, /security, /resources, /integrations와 자연어 명령, PTY attach, 두 번째 언어는 없다. ADR-021이 범위 밖(\"P2 이후\")으로 적었다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004D",
+    "pr": [
+     23
+    ],
+    "adr": "ADR-021 범위 밖",
+    "review_finding": null,
+    "doc": "docs/specifications/UI.md:7-18, docs/adr/ADR-021.md:6"
+   },
+   "original_severity": "none",
+   "record_says": "범위 밖: 나머지 화면 열한 개(P2 이후) … 자연어 명령, 다국어의 두 번째 언어, 다크 모드",
+   "main_check": [
+    {
+     "command": "find web/app -name page.tsx",
+     "result": "login, setup, overview, workers, settings/sync와 /. 그 밖의 route는 없다"
+    },
+    {
+     "command": "docs/ROADMAP.md, docs/TASK_CATALOG.md",
+     "result": "provider registry는 P2, task·run·budget은 P3, knowledge는 P4, evaluation·evolution은 P6, integrations(plugin)는 P2-005"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "backlog가 아니라 roadmap이다. 화면 task를 Phase 계획에 넣지 않으면 기능만 생기고 관제 화면이 빠진다.",
+   "target_phase": "P2",
+   "activation_condition": "각 Phase의 계획을 세울 때 그 Phase의 기능에 해당하는 화면 task를 같이 넣는다.",
+   "acceptance": "각 Phase의 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "/providers, /integrations",
+     "gist": "adapter·credential reference·plugin 승인",
+     "check": "P2"
+    },
+    {
+     "id": "/agents",
+     "gist": "template, instance, skill·permission version",
+     "check": "P2–P3"
+    },
+    {
+     "id": "/projects/:id/tasks, /runs/:id, /resources",
+     "gist": "DAG·attempt·cancel, timeline stream, budget",
+     "check": "P3 (AT-023의 승인/중단 포함)"
+    },
+    {
+     "id": "/security",
+     "gist": "decisions, approvals, audits, tenant settings",
+     "check": "P3(승인), 감사 조회는 P1-004B의 CLI만 있다"
+    },
+    {
+     "id": "/knowledge",
+     "gist": "source, graph, wiki",
+     "check": "P4"
+    },
+    {
+     "id": "/evaluation, /evolution",
+     "gist": "dataset·run, version diff·canary",
+     "check": "P3-004, P6"
+    },
+    {
+     "id": "자연어 명령, PTY attach",
+     "gist": "제안 명령의 미리보기, 짧은 수명의 terminal attach",
+     "check": "P2-005 이후"
+    },
+    {
+     "id": "두 번째 언어, 다크 모드",
+     "gist": "messages.ts는 한 object다. 고르는 장치 없음",
+     "check": "정한 Phase 없음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-116"
+  },
+  {
+   "key": "settings-sync-spec-vs-decisions",
+   "title": "UI 명세의 /settings/sync(\"conflict resolver, dry-run\")와 구현이 다르다: 결정 D20과 ADR-023이 대신했다",
+   "description": "UI 명세는 /settings/sync에 conflict resolver와 dry-run, 그리고 \"unsupported field\" 상태를 적는다. 사용자 결정 D20(충돌한 내용은 그 PC에 둔다)과 ADR-023 결정 2·5에 따라 화면은 충돌의 경로와 hash만 보이고 해결은 PC의 aeos-worker 명령이 하며, 미리보기는 파일 변경 목록이지 적용 시험이 아니다. 명세의 글은 고쳐지지 않았다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     24,
+     29
+    ],
+    "adr": "ADR-023 결정 2·5",
+    "review_finding": null,
+    "doc": "docs/specifications/UI.md:7, docs/P1_PLAN.md:88 (D20), docs/adr/ADR-023.md:9,12"
+   },
+   "original_severity": "none",
+   "record_says": "미리보기는 파일 변경 목록이며 실제 적용 시험이 아니다. 원본 파일 열람, 온라인 충돌 해결 … 은 포함하지 않는다",
+   "main_check": [
+    {
+     "command": "sed -n 7p docs/specifications/UI.md",
+     "result": "\"| /settings/sync | manifest revision, diff, conflict resolver, dry-run/rollback | empty target, conflict, unsupported field |\" 그대로"
+    },
+    {
+     "command": "grep -n 'D20' docs/P1_PLAN.md",
+     "result": "88행: \"결정 (2026-12-20): 그 PC에 둔다 … diff와 선택은 그 PC에서 aeos-worker 명령으로\""
+    },
+    {
+     "command": "grep -n 'dry\\|resolver' web/lib/messages.ts",
+     "result": "없다. 화면에는 비교·충돌 표시·복원 확인만 있다"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "사용자 결정 D20(docs/P1_PLAN.md:88, ADR-016)과 ADR-023 결정 2·5(PR #29, dfdb573). 화면의 충돌 표시는 web/e2e/console.spec.ts:1056",
+   "priority": "Low",
+   "risk": "명세만 읽은 사람이 온라인 충돌 해결과 dry-run을 빠진 기능으로 다시 올린다.",
+   "target_phase": "none",
+   "activation_condition": "명세를 다음에 고칠 때 D20과 ADR-023을 가리키게 한다.",
+   "acceptance": "UI 명세의 그 줄이 결정(경로·hash 비교, PC에서 해결, 목록 미리보기)을 반영한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-115"
+  },
+  {
+   "key": "adr023-accepted-limits",
+   "title": "ADR-023 한계 가운데 받아들인 것 (/settings/sync와 파일 목록 읽기)",
+   "description": "ADR-023의 한계 1–9 가운데 결정의 귀결이고 고치겠다는 약속이 없는 것들이다. 따로 뺀 것은 한계 1의 색인·요청 수 제한, 5(계정 하나), 6(문구), 7(브라우저), 8(git stderr: 해소), 9(DB pool)다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     24,
+     29
+    ],
+    "adr": "ADR-023 한계 1(일부)·2·3·4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-023.md:31-45"
+   },
+   "original_severity": "low",
+   "record_says": "이 task가 고치지 않았다 / 이 task 밖이다 / 범위 밖이다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- internal/configrepo/revision_files.go",
+     "result": "P1-004E(dfdb573) 뒤로 P1-004B(5e8a496)가 log의 꼴만 바꿨다"
+    },
+    {
+     "command": "grep -n 'CodeCommitMissing\\|CodeStoreUnreadable' internal/telemetry/class.go",
+     "result": "한계 2: 응답은 여전히 503 unavailable이지만 log의 errorClass가 store.commit_missing·store.unreadable·git.failed로 갈린다(ADR-024 결정 2). 저장소 복구 절차는 제안 task P1-004H"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "저장소가 손상된 revision을 화면이 \"잠시 뒤 다시\"로 안내한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/configrepo의 읽기 길이나 감사 기록을 고칠 때.",
+   "acceptance": "따로 할 일이 없다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 1 (화면이 다시 묻는 때)",
+     "gist": "창이 다시 보일 때·stream 시작·config.published마다 두 목록을 다시 묻는다",
+     "check": "console.spec.ts:1042-1045가 그 동작을 본다"
+    },
+    {
+     "id": "한계 1 (한 번뿐이라 잃는 것)",
+     "gist": "누가 몇 번 거부당했는지는 감사에 없고 log에만 있다",
+     "check": "revision_files.go:67-80"
+    },
+    {
+     "id": "한계 1 (다른 site의 GET)",
+     "gist": "SameSite=Lax라 다른 site의 link가 첫 기록 하나를 그 사람 이름으로 남길 수 있다",
+     "check": "실제 브라우저로는 미확인(p1-004e-unverified)"
+    },
+    {
+     "id": "한계 1 (config.rejected)",
+     "gist": "올리기의 거부는 종전대로 거부마다 감사 기록 하나다",
+     "check": "ADR-014 그대로"
+    },
+    {
+     "id": "한계 2",
+     "gist": "저장소 손상과 일시 실패를 응답으로 가르지 못한다(둘 다 503 retryable)",
+     "check": "log의 errorClass로는 갈린다(ADR-024)"
+    },
+    {
+     "id": "한계 3",
+     "gist": "서버가 서명을 다시 검증하는 길은 이 읽기뿐이다(pack과 rollback은 DB의 행 그대로)",
+     "check": "Worker가 스스로 검증한다(ADR-015)"
+    },
+    {
+     "id": "한계 4",
+     "gist": "세션 의심·head 이동으로 확인란이 닫힐 때 focus를 되돌리지 않는다",
+     "check": "accessibility-not-verified에도 실음"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-106"
+  },
+  {
+   "key": "audit-target-index-for-unverified-lookup",
+   "title": "검증 실패의 감사 기록을 찾는 읽기가 tenant의 감사 기록을 훑는다: (tenant_id, action, target) 색인이 없다",
+   "description": "검증되지 않는 revision의 목록을 읽을 때마다 같은 target의 `config.unverified` 기록이 있는지 audit_log를 읽는다. 색인이 (tenant_id, created_at)뿐이어서 건수에 비례한다. reviewer가 잰 값은 100만 건에서 거부 하나 180–250ms, 40개 동시에서 마지막 답 1.0–2.0초다(작성자는 다시 재지 않았다). 수백만 건을 넘으면 3초 한도에 닿아 기록이 log에만 남을 수 있다.",
+   "category": "performance",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 결정 8, 한계 1",
+    "review_finding": "새 문맥 Claude reviewer 3차 관찰 1, Codex 2차 M-2의 수정이 남긴 것",
+    "doc": "docs/adr/ADR-023.md:24,33, docs/security/THREAT_MODEL.md 열린 위험 58 (가)"
+   },
+   "original_severity": "low",
+   "record_says": "줄이는 길인 `(tenant_id, action, target)` 색인은 migration이다 … 색인은 넣지 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'CREATE INDEX' db/migrations/*.sql | grep audit",
+     "result": "00001_tenant_core.sql:80 audit_log_tenant_created_idx (tenant_id, created_at) 하나뿐이다. 00011_audit_chain.sql은 색인을 더하지 않는다"
+    },
+    {
+     "command": "sed -n 67-72p internal/configrepo/revision_files.go",
+     "result": "`EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = $1 AND action = $2 AND target = $3)` 그대로"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "감사 기록이 쌓인 tenant에서 깨진 revision 하나가 읽힐 때마다 DB가 훑기를 하고, 그동안 connection을 쥔다.",
+   "target_phase": "P2",
+   "activation_condition": "감사 기록이 늘기 전(P3에서 task마다 감사가 남기 전)에. audit_log의 다음 migration과 묶는다.",
+   "acceptance": "색인이 migration으로 들어가고, 100만 건에서 거부 하나의 시간을 작성자가 다시 잰 값이 증거에 있다.",
+   "needs_approval": true,
+   "approval_reason": "DB migration (audit_log 색인)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-117"
+  },
+  {
+   "key": "revision-files-read-has-no-rate-limit",
+   "title": "게시된 revision의 파일 목록 읽기에 요청 수 제한이 없다: Worker의 pack과 자리 넷을 나눠 쓴다",
+   "description": "listRevisionFiles 하나가 git이 manifest를 읽는 동안(한도 10초) Worker pack과 나눠 쓰는 자리 넷 가운데 하나를 쥔다. 자리는 tenant를 가리지 않는다. scope를 읽을 수 있는 사람은 읽기를 몰아 **모든 tenant의** Worker가 설정을 받는 것을 늦출 수 있다. 얼마나 늦추는지는 재지 않았다. 위협 모델의 열린 위험 58로 남아 있고 맡은 task가 없다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 결정 1, 한계 1",
+    "review_finding": "Codex 2차 M-3의 수정 뒤에 남은 부분",
+    "doc": "docs/security/THREAT_MODEL.md 열린 위험 58, docs/adr/ADR-023.md:8,33"
+   },
+   "original_severity": "medium",
+   "record_says": "이 읽기에는 요청 수 제한이 없으므로(결정 1) … 되풀이시킬 수 있다 / 얼마나 늦추는지는 재지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 170-178p internal/configrepo/revision_files.go; grep -n maxPacks internal/configrepo/store.go",
+     "result": "signedManifest가 s.store.packs(1166행 maxPacks = 4, Worker의 Pack이 1177행에서 같은 channel을 쓴다)의 자리를 최대 10초 쥔다"
+    },
+    {
+     "command": "grep -rn 'ratelimit\\|rate.Limiter' internal cmd go.mod",
+     "result": "요청 수를 한정하는 code가 없다. tenant별·사람별 몫도 없다"
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml",
+     "result": "이 위험을 맡은 task가 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "High",
+   "risk": "구성원 한 사람(또는 그 사람의 탭 여럿)이 다른 tenant의 Worker 설정 적용을 늦춘다. 다중 Worker·다중 tenant 운영에 바로 닿는다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 \"설정 sync 성능\" 작업의 첫 항목으로. 먼저 재고, 그 값으로 한정의 꼴을 정한다.",
+   "acceptance": "읽기를 몰아도 다른 tenant의 Worker pack이 정해진 시간 안에 나오는 것을 통합 test가 보고(읽기와 pack의 자리를 가르거나 tenant·사람별 몫을 둔다), 한정하기 전에 잰 지연이 증거에 있다. 열린 위험 58이 닫힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-118"
+  },
+  {
+   "key": "unverified-audit-shares-db-pool",
+   "title": "거부의 감사 기록이 모든 요청이 나눠 쓰는 DB pool의 connection을 길게는 3초 쥔다",
+   "description": "audit_log가 막히거나 느린 동안 pool 크기만큼의 거부가 기록에 걸려 있으면, 다른 tenant의 Worker pack을 포함한 다른 모든 요청이 connection을 기다린다. pool은 pgxpool의 기본 크기(4와 CPU 수 가운데 큰 쪽)이고 기록의 동시 수는 한정하지 않았다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 결정 9, 한계 9",
+    "review_finding": "Codex 3차 M-4(test의 결함으로 냈고 고침. 제품 쪽은 한계 9로 기록)",
+    "doc": "docs/adr/ADR-023.md:45, docs/security/THREAT_MODEL.md 열린 위험 58 (라)"
+   },
+   "original_severity": "medium",
+   "record_says": "줄이려면 기록의 동시 수를 따로 한정하거나 기록용 connection을 따로 두어야 한다: 하지 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'pgxpool\\|pool_max_conns' cmd/controlplane/main.go",
+     "result": "493행 pgxpool.New(ctx, url): 기본 크기 그대로. 기록용 pool이나 동시 수 한정이 없다"
+    },
+    {
+     "command": "sed -n 51-60p internal/configrepo/revision_files.go",
+     "result": "기록은 요청의 취소와 떨어진 3초 한도 안에서 같은 s.db로 한다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "audit_log가 잠기거나 느려진 순간, 깨진 revision을 읽는 요청 몇 개가 Control Plane 전체를 3초씩 멈춘다.",
+   "target_phase": "P2",
+   "activation_condition": "revision-files-read-has-no-rate-limit와 같이 한다(같은 읽기의 두 자원).",
+   "acceptance": "audit_log를 잠근 채 pool 크기보다 많은 거부를 보내도 다른 tenant의 요청이 connection을 얻는 것을 통합 test가 본다. pool의 크기를 정한 근거가 runbook에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-118"
+  },
+  {
+   "key": "session-moved-message-for-user-change",
+   "title": "`session_moved`의 문구가 사용자가 바뀐 경우에도 \"다른 tenant로 옮겨졌습니다\"다",
+   "description": "복원 요청이 X-Expected-User-Id 불일치로 409를 받는 경우(사람이 바뀜)에도 화면은 tenant가 바뀌었다고 말한다. 동작은 같다(세션을 다시 묻고 따라 간다).",
+   "category": "defect",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 한계 6",
+    "review_finding": "리뷰가 결함으로 세지 않은 관찰",
+    "doc": "docs/adr/ADR-023.md:42"
+   },
+   "original_severity": "none",
+   "record_says": "문구는 고치지 않았다(리뷰가 결함으로 세지 않은 관찰)",
+   "main_check": [
+    {
+     "command": "grep -n sessionMoved web/lib/messages.ts",
+     "result": "93행: \"이 탭의 세션이 다른 tenant로 옮겨졌습니다. 세션을 다시 확인합니다.\" 하나뿐이다"
+    },
+    {
+     "command": "grep -n sessionMovedCode web/lib/api.ts",
+     "result": "294·303·343행: 사람이 바뀐 경우와 tenant가 바뀐 경우가 같은 code를 쓴다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "다른 사람이 로그인한 것을 tenant 이동으로 잘못 안내한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "/settings/sync 화면이나 messages.ts를 다음에 고칠 때.",
+   "acceptance": "문구가 두 경우를 가리지 않는 말(\"이 탭의 세션이 바뀌었습니다\")이거나 경우마다 다르고, 단위 test가 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "adr023-limit8-git-stderr-in-logs",
+   "title": "ADR-023 한계 8(git의 stderr가 log에 그대로 남는다)은 P1-004B가 해소했다",
+   "description": "ADR-023 한계 8과 PR #29의 열린 low L-11은 git이 실패하면 저장소의 경로가 든 stderr가 서버 log에 남는다고 적었다. P1-004B(ADR-024)가 log에 오류의 글을 싣지 않게 했다: log는 고정 목록의 errorClass(`git.failed` 등)만 남기고, test가 cmd와 internal의 모든 log 호출에 error 값이 없음을 본다. ADR-023의 그 한계는 지난 사실이다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 한계 8",
+    "review_finding": "Codex CLI 2차 L-11 (3·4차에 열린 채 남음)",
+    "doc": "docs/adr/ADR-023.md:44, PR #29 \"열려 있는 low\""
+   },
+   "original_severity": "low",
+   "record_says": "이 task 전부터 git을 부르는 모든 길에 있던 것이고 여기서 고치지 않았다",
+   "main_check": [
+    {
+     "command": "grep -rn TestNoLogCallCarriesAnError --include='*.go' .",
+     "result": "internal/telemetry/logcalls_test.go:153에 있다"
+    },
+    {
+     "command": "grep -n '오류 분류\\|gitexec' docs/adr/ADR-024.md",
+     "result": "결정 2: \"log는 오류의 원문 대신 분류 하나를 errorClass에 남긴다 … git.failed(telemetry.WithCode, gitexec.Error)\". 결정 35가 P1-004E의 log 줄 둘도 맞췄다"
+    },
+    {
+     "command": "grep -rn 'request failed' internal --include='*.go'",
+     "result": "auth.go:338,352가 traceId·errorClass(·code)만 싣는다. err.Error()를 싣는 log 호출이 없다"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "P1-004B, PR #30(5e8a496), ADR-024 결정 2·35. internal/telemetry/logcalls_test.go:153 TestNoLogCallCarriesAnError",
+   "priority": "Low",
+   "risk": "ADR-023 한계 8의 글이 지금의 동작과 다르다(문서의 어긋남).",
+   "target_phase": "none",
+   "activation_condition": "ADR-023을 다음에 고칠 때 한계 8에 ADR-024가 해소했다고 덧붙인다.",
+   "acceptance": "ADR-023 한계 8이 해소된 것으로 표시된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-115"
+  },
+  {
+   "key": "p1-004e-open-lows",
+   "title": "P1-004E 열린 low — configrepo의 test, e2e의 단언, ADR-023의 문장",
+   "description": "PR #29가 \"열려 있는 low: 고치지 않았다\"로 적은 것들이다(L-11은 따로: 해소). 보고서 원문이 저장소에 없어 L-15는 요약만으로 확인했다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 결정 8·9",
+    "review_finding": "Codex CLI 4차 L-14·L-15·L-16, 새 문맥 Claude reviewer P-1·G-1",
+    "doc": "PR #29 \"독립 리뷰\""
+   },
+   "original_severity": "low",
+   "record_says": "열려 있는 low: … 고치지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 1036-1046p web/e2e/console.spec.ts",
+     "result": "L-14: `asked.length >= 4`와 `new Set(asked).size == 2`만 본다. 한 revision이 세 번, 다른 하나가 한 번이어도 통과한다"
+    },
+    {
+     "command": "sed -n 440-452p internal/configrepo/revision_files_integration_test.go",
+     "result": "L-16: 걸린 시간이 unverifiedAuditWait(3초)보다 짧으면 실패, `unverifiedAuditWait + patience` 안에 오면 통과. 한도가 그 사이의 더 긴 값이어도 통과한다"
+    },
+    {
+     "command": "sed -n 29p docs/adr/ADR-023.md; sed -n 93-103p internal/configrepo/revision_files.go",
+     "result": "P-1: ADR의 실패 종류 목록은 timeout·canceled·sqlstate_·other다. code에는 isolation도 있다(95행). 문서에 빠져 있다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "한도나 다시 읽기를 고치다 틀려도 통과하고, 운영자가 log의 `isolation`을 문서에서 찾지 못한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/configrepo/revision_files.go나 /settings/sync의 e2e, ADR-023을 다음에 고칠 때.",
+   "acceptance": "L-14: revision마다 다시 물은 수를 본다. L-16: 한도의 위쪽도 좁게 본다. P-1·L-15: ADR-023 결정 9의 목록과 격리 수준·기록 실패의 문장이 code와 같다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Codex L-14",
+     "gist": "stream 단언이 revision 하나만 다시 읽혀도 통과한다",
+     "check": "console.spec.ts:1044-1045 그대로"
+    },
+    {
+     "id": "Codex L-15",
+     "gist": "격리 수준·감사 실패의 문서가 구현과 어긋나는 곳",
+     "check": "원문 없음. P-1의 한 곳은 확인(ADR-023:29). 나머지는 확인하지 못했다"
+    },
+    {
+     "id": "Codex L-16",
+     "gist": "timeout test가 훨씬 긴 한도도 통과시킨다",
+     "check": "revision_files_integration_test.go:447-450"
+    },
+    {
+     "id": "Claude P-1",
+     "gist": "ADR-023:29의 기록 실패 종류에 isolation이 없다",
+     "check": "문서에 없음, code revision_files.go:95에 있음"
+    },
+    {
+     "id": "Claude G-1",
+     "gist": "01329fa의 commit message가 순서를 반대로 적었다",
+     "check": "이력이다. squash된 main(dfdb573)에는 없다. 고칠 것이 없다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "p1-004e-unverified",
+   "title": "P1-004E에서 확인하지 못한 것: 격리 수준의 실제 설정, process 여럿, cross-site 이동, 깨진 revision의 실제 화면",
+   "description": "P1-004E 증거의 \"확인하지 못한 것\" 가운데 그 뒤에도 확인되지 않은 것이다. e2e는 검증 실패(503 revision_unverified)를 응답을 고쳐서 만들고, 서버 쪽은 통합 test가 본다: 실제로 서명이 깨진 revision을 화면이 받는 끝에서 끝까지의 길은 본 적이 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     29
+    ],
+    "adr": "ADR-023 한계 1, 결정 8",
+    "review_finding": null,
+    "doc": "context/evidence/P1-004E/README.md:146-153"
+   },
+   "original_severity": "none",
+   "record_says": "확인하지 못한 것: …",
+   "main_check": [
+    {
+     "command": "sed -n 1024-1030p web/e2e/console.spec.ts",
+     "result": "revision_unverified는 route.fulfill로 만든 응답이다"
+    },
+    {
+     "command": "grep -n 'repeatable read\\|default_transaction_isolation' internal/configrepo/*_test.go",
+     "result": "test는 transaction을 그 격리로 시작하는 것으로 대신한다. role·DB의 기본값이 REPEATABLE READ인 설정으로는 돌리지 않았다"
+    },
+    {
+     "command": "ls context/evidence/P1-004E",
+     "result": "process 둘, cross-site 이동의 출력이 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "드문 설정(격리 수준 기본값, Control Plane 둘)에서 감사 기록이 둘이 되거나 하나도 남지 않는 것을 운영에서 처음 본다.",
+   "target_phase": "P2",
+   "activation_condition": "audit-target-index-for-unverified-lookup을 할 때 같이 재고 본다. process 여럿은 P7.",
+   "acceptance": "항목마다 돌린 명령과 결과가 증거에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "격리 수준",
+     "gist": "default_transaction_isolation이 REPEATABLE READ인 실제 설정",
+     "check": "미실행"
+    },
+    {
+     "id": "process 여럿",
+     "gist": "Control Plane이 둘일 때의 \"한 번\"",
+     "check": "미실행(lock과 읽기가 DB에 있어 같으리라는 추정)"
+    },
+    {
+     "id": "cross-site",
+     "gist": "실제 브라우저에서 다른 site의 link로 이 GET에 cookie가 실리는지",
+     "check": "미실행(handler까지만 reviewer가 확인)"
+    },
+    {
+     "id": "깨진 revision의 화면",
+     "gist": "실제로 서명이 깨진 revision을 화면이 받는 경우",
+     "check": "e2e는 응답을 고쳐 만든다"
+    },
+    {
+     "id": "찾는 읽기의 비용",
+     "gist": "작성자가 다시 재지 않았다(수는 reviewer의 것)",
+     "check": "audit-target-index-for-unverified-lookup"
+    },
+    {
+     "id": "통합 test의 10분",
+     "gist": "internal/configrepo가 부하 큰 기계에서 local 기본 한도 10분을 넘긴 적이 있다",
+     "check": "scripts/test-integration.sh에 -timeout 없음. CI는 hosted runner(OPS-007)에서 통과. 검증 script라 고치지 않음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-114"
+  },
+  {
+   "key": "real-conflict-on-screen-unverified",
+   "title": "실제 충돌이 /settings/sync 화면에 보이는 것을 끝에서 끝까지 본 적이 없다",
+   "description": "P1 계획의 목표 문장은 \"두 PC가 같은 설정을 바꾸면 충돌이 화면에 보인다\"다. 화면의 충돌 표시는 e2e가 Worker 목록의 응답에 합성한 충돌 보고를 붙여 확인했고, 실제 Mac 두 대의 실행은 브라우저 대신 curl로 API를 보았다. 실제 Worker가 보고한 충돌이 실제 화면에 나타나는 것을 이은 증거가 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     24,
+     29
+    ],
+    "adr": "ADR-023 결정 2",
+    "review_finding": null,
+    "doc": "context/evidence/P1-004E/README.md:7, PR #24 본문, docs/P1_PLAN.md:12, context/evidence/P1-GATE/README.md:161"
+   },
+   "original_severity": "none",
+   "record_says": "Worker 충돌 표시는 실제 Worker 목록에 합성한 충돌 보고를 붙여 … 실제 두 PC 충돌 시험과 구분한다",
+   "main_check": [
+    {
+     "command": "sed -n 1056-1071p web/e2e/console.spec.ts",
+     "result": "page.route로 /v1/workers의 응답에 conflicts를 써넣는다(\"with a synthetic report\")"
+    },
+    {
+     "command": "grep -n '브라우저\\|화면' context/evidence/P1-GATE/README.md",
+     "result": "161행: 실제 두 Mac 실행은 \"브라우저 대신 --cacert를 준 curl\". 화면을 본 기록이 없다"
+    },
+    {
+     "command": "evals/CASES.json AT-008",
+     "result": "PARTIAL로 남아 있다(P1-004E README 3행)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P1 gate가 \"충돌이 화면에 보인다\"를 증명된 것으로 보고하면 근거가 둘로 갈라진 증거다. listWorkers의 실제 conflicts 꼴이 화면의 기대와 다르면 운영에서 처음 드러난다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고를 닫기 전. 가상 Worker 둘의 smoke(internal/gatesmoke)가 만든 실제 충돌 상태에서 화면을 여는 e2e 한 단계면 된다.",
+   "acceptance": "실제 Worker 둘이 만든 충돌이 /settings/sync에 경로와 세 hash로 보이고, PC에서 해결하면 사라지는 것을 브라우저 test(또는 실제 두 PC의 기록)가 보인다.",
+   "needs_approval": true,
+   "approval_reason": "검증 script(scripts/test-e2e.sh)를 바꾸는 경우",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "pr24-merge-record-in-audit-tool",
+   "title": "#24(P1-004E)가 감사 도구에서 NOT_VERIFIED로 남는다: #29가 대체했다는 기록",
+   "description": "PR #24는 main이 아닌 branch로 merge되어 GitHub에는 MERGED이지만 그 merge commit이 main의 이력에 없다. 내용은 #29로 main에 있다(tree가 같다). PR #29는 그 근거를 감사 기록에 적겠다고 했고, 그 기록의 꼴은 OPS-005로 옮겨졌다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004E",
+    "pr": [
+     24,
+     29
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "PR #29 \"뒤에 남는 것\", context/ACTIVE_TASKS.yaml P1-004E delivery.pr"
+   },
+   "original_severity": "none",
+   "record_says": "이 PR이 main에 들어간 뒤 그 근거를 감사 기록에 적는다 / 그 기록의 꼴은 OPS-005의 제안이다",
+   "main_check": [
+    {
+     "command": "grep -n '#24' context/audits/2026-12-21_pr_audit_output.txt",
+     "result": "27행: \"#24 … NOT_VERIFIED: merge commit is not an ancestor of origin/main\""
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml OPS-005 note",
+     "result": "\"#24를 #29가 대체했다는 기록(CLOSED_UNMERGED.json의 \\\"24\\\")도 이 task로 옮겼다\". OPS-005는 IN_PROGRESS"
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "context/ACTIVE_TASKS.yaml의 OPS-005(쌓은 PR의 재발 방지, ADR-029 결정 10). 그 task의 수용 기준에 들어 있다",
+   "priority": "Low",
+   "risk": "감사 도구의 출력에 NOT_VERIFIED 하나가 계속 남는다.",
+   "target_phase": "none",
+   "activation_condition": "OPS-005가 진행될 때.",
+   "acceptance": "OPS-005의 수용 기준대로.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-119"
+  }
+ ]
+}

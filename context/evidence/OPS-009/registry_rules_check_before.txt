@@ -1,0 +1,167 @@
+registry_rules_check: 201 items, 58 tasks
+R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
+      flagged: 0
+R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
+      flagged: 0
+R03  ok    `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application detail 3)
+      flagged: 0
+R04  ok    `no` <=> approval_status not_required; an open item that is not `no` states its approval_reason; an open `merge` reason names the approved content and the protected path
+      flagged: 0
+R05  FLAG  a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7)
+      flagged: 1
+      - BL-073: NEEDS_APPROVAL and related_task P1-003G
+R06  ok    a READY item names a task that exists; item.related_task and task.backlog_ids point at each other (registry rules 2 and 3)
+      flagged: 0
+R07  ok    nothing is closed as done before its task is DONE, and no open item is left on a DONE task (registry rule 3)
+      flagged: 0
+R08  FLAG  a group line (a member with `status`) carries the candidate's severity; in a closed item it carries the candidate's evidence too (registry rule 9, ADR-036 application detail 1)
+      flagged: 17
+      - BL-006 / adr010-limits-accepted: closed group line without evidence
+      - BL-006 / auth-missing-features: closed group line without evidence
+      - BL-089 / p1-003a-review2-two-workers-one-sync-dir: closed group line without evidence
+      - BL-089 / p1-003a-review4-pc-side-pack-failures: closed group line without evidence
+      - BL-089 / p1-003b-review4-file-dir-switch-on-pc: closed group line without evidence
+      - BL-090 / p1-002-open-lows-configrepo: closed group line without evidence
+      - BL-090 / p1-003a-open-lows-configsync: closed group line without evidence
+      - BL-090 / p1-003b-open-lows-configsync: closed group line without evidence
+      - BL-090 / p1-003c-open-lows-configrepo-gateway: closed group line without evidence
+      - BL-105 / adr021-accepted-limits: closed group line without evidence
+      - BL-105 / p1-004d-recorded-behaviour-lows: closed group line without evidence
+      - BL-134 / adr025-accepted-limits: closed group line without evidence
+      - BL-134 / adr025-render-time-and-output-unbounded: closed group line without evidence
+      - BL-143 / adr026-accepted-limits: closed group line without evidence
+      - BL-143 / adr026-limit3-exact-minor-version: closed group line without evidence
+      - BL-159 / ops006-deferred-lows-recorded-as-limits: closed group line without evidence
+      - BL-159 / adr029-limits-accepted: closed group line without evidence
+R09  ok    no item groups a high or medium candidate with a low one (registry rule 9)
+      flagged: 0
+R10  ok    every item has related_requirements; an empty list has related_requirements_reason (registry rule 8, instruction 22 section 2)
+      flagged: 0
+R11  FLAG  a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase when the item waits for a PR or for an item of a later phase; no item depends on an item of a later phase
+      flagged: 2
+      - BL-157: BLOCKED on a PR, milestone is the bare 'P1 gate 보고 전'
+      - BL-180: BLOCKED on a PR, milestone is the bare 'P1 gate 보고 전'
+R12  FLAG  every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled); a DONE task with a delivery has merged and main_verified YES
+      flagged: 4
+      - P1-003D: delivery.approval does not start with YES, NO, PENDING or N/A
+      - OPS-011: BLOCKED without delivery
+      - P1-003J: IN_PROGRESS without delivery
+      - P1-GATE: IN_PROGRESS without delivery
+R13  FLAG  an open item marked `no` does not, by its own acceptance criteria, change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)
+      flagged: 2
+      - BL-037: acceptance names 상태 줄이 승인
+      - BL-058: acceptance names ADR-013·ADR-011·ADR-024에 "승인받는 것" 3·4·12 | ADR-031(제안)"이 지워지고 묶음의 문장 low가 고쳐 | 상태 줄이 승인
+R14  FLAG  the acceptance criteria of an item that is Critical or High, or that a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner's
+      flagged: 1
+      - BL-189: …이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR…
+R15  FLAG  the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state about the registry are the numbers recomputed from the registry
+      flagged: 3
+      - context/audits/2026-12-23_BACKLOG_AUDIT.md: "열린 High는 30개다" says (30,), the registry gives {'open_High': 29}
+      - context/audits/2026-12-23_BACKLOG_AUDIT.md: "목표 Phase가 P1인 것 14, 뒤 Phase의 것 46" says (14, 46), the registry gives {'decision_P1': 14, 'decision_later_phase': 45}
+      - context/HANDOFF.md: "목표 Phase가 P1인 것 14, 뒤 Phase의 것 46" says (14, 46), the registry gives {'decision_P1': 14, 'decision_later_phase': 45}
+R16  ok    every BL id a document names exists in the registry
+      flagged: 0
+R17  FLAG  every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the approval it rests on: `approval_basis` entries with source (file:line), words that stand on that line, and what the words cover (registry rule 4, ADR-036 application details 3 and 5)
+      flagged: 56
+      - BL-003: no approval_basis
+      - BL-004: no approval_basis
+      - BL-005: no approval_basis
+      - BL-006: no approval_basis
+      - BL-007: no approval_basis
+      - BL-008: no approval_basis
+      - BL-019: no approval_basis
+      - BL-031: no approval_basis
+      - BL-038: no approval_basis
+      - BL-039: no approval_basis
+      - BL-040: no approval_basis
+      - BL-044: no approval_basis
+      - BL-051: no approval_basis
+      - BL-057: no approval_basis
+      - BL-062: no approval_basis
+      - BL-067: no approval_basis
+      - BL-069: no approval_basis
+      - BL-070: no approval_basis
+      - BL-082: no approval_basis
+      - BL-083: no approval_basis
+      - BL-089: no approval_basis
+      - BL-090: no approval_basis
+      - BL-092: no approval_basis
+      - BL-093: no approval_basis
+      - BL-094: no approval_basis
+      - BL-095: no approval_basis
+      - BL-096: no approval_basis
+      - BL-097: no approval_basis
+      - BL-099: no approval_basis
+      - BL-104: no approval_basis
+      - BL-105: no approval_basis
+      - BL-114: no approval_basis
+      - BL-120: no approval_basis
+      - BL-121: no approval_basis
+      - BL-129: no approval_basis
+      - BL-130: no approval_basis
+      - BL-131: no approval_basis
+      - BL-134: no approval_basis
+      - BL-139: no approval_basis
+      - BL-141: no approval_basis
+      - BL-142: no approval_basis
+      - BL-143: no approval_basis
+      - BL-151: no approval_basis
+      - BL-155: no approval_basis
+      - BL-159: no approval_basis
+      - BL-163: no approval_basis
+      - BL-168: no approval_basis
+      - BL-171: no approval_basis
+      - BL-172: no approval_basis
+      - BL-173: no approval_basis
+      - BL-176: no approval_basis
+      - BL-180: no approval_basis
+      - BL-182: no approval_basis
+      - BL-185: no approval_basis
+      - BL-189: no approval_basis
+      - BL-199: no approval_basis
+R18  ok    every audit candidate is registered in exactly one item or listed as not registered; the evidence files agree with the registry
+      flagged: 0
+exceptions used: 0
+counts:
+      items = 201
+      open = 147
+      PARTIALLY_IMPLEMENTED = 5
+      READY = 35
+      SCHEDULED = 41
+      BLOCKED = 6
+      NEEDS_APPROVAL = 60
+      VERIFIED_DONE = 14
+      DUPLICATE = 4
+      SUPERSEDED = 6
+      ACCEPTED_LIMITATION = 28
+      REJECTED = 2
+      open_Critical = 1
+      open_High = 29
+      open_Medium = 66
+      open_Low = 46
+      open_Enhancement = 5
+      open_decision = 60
+      open_merge = 26
+      open_no = 61
+      decision_P1 = 14
+      decision_later_phase = 45
+      decision_module = 1
+      open_target_P1 = 34
+      open_target_P2 = 65
+      open_target_P3 = 21
+      open_target_P4 = 5
+      open_target_P5 = 4
+      open_target_P6 = 0
+      open_target_P7 = 7
+      open_target_관련 모듈 변경 시 = 11
+      open_with_task = 41
+      tasks_linked = 24
+      members = 1255
+      candidates_registered = 379
+      tasks = 58
+not checked by a program (applied by reading; the reading is in the items):
+      - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
+      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
+      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether related_requirements names the right ids (R10 checks presence)
+total flagged: 86

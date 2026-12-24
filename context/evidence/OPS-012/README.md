@@ -3,7 +3,7 @@
 - Task: OPS-012 · branch `agent/OPS-012-1` · base: main `cb37a8b` · 날짜: 2026-12-24
 - 명세: 소유자 지시 31 ([원문](../../audits/2026-12-24_OWNER_INSTRUCTION_31.md)) · 결정: [ADR-038](../../../docs/adr/ADR-038.md)
 - 문서 변경뿐이다. 제품 code, migration, workflow, 검증 script, `Makefile`, 정책 registry, 헌법은 바꾸지 않았다.
-- **이 문서는 구현한 agent(Claude Code)의 기록이다. 독립 리뷰가 아니다.** PR은 #51이다. 독립 리뷰 1차(둘 다 `d7b2a9f`)는 통과가 아니다: Codex CLI FAIL, 새 문맥의 Claude reviewer FAIL(아래 "독립 리뷰"). 2차(둘 다 `7f7089f`)도 통과가 아니다: Codex CLI FAIL(새 medium 1), 새 문맥의 Claude reviewer PASS(low 3). 그 뒤에 고친 commit의 재리뷰는 아직 없다. 판정은 PR과 `context/ACTIVE_TASKS.yaml`의 OPS-012 `delivery`에도 적는다.
+- **이 문서는 구현한 agent(Claude Code)의 기록이다. 독립 리뷰가 아니다.** PR은 #51이다. 독립 리뷰 1차(둘 다 `d7b2a9f`)는 통과가 아니다: Codex CLI FAIL, 새 문맥의 Claude reviewer FAIL(아래 "독립 리뷰"). 2차(둘 다 `7f7089f`)도 통과가 아니다: Codex CLI FAIL(새 medium 1), 새 문맥의 Claude reviewer PASS(low 3). 그 뒤에 고친 commit의 재리뷰는 아직 없다. (2026-12-24, merge 뒤에 PR #48이 단 주: 앞 문장은 PR #51이 열려 있던 때의 기록이다. 그 뒤 3차(둘 다 `0658bf6`)에서 두 reviewer가 모두 PASS했고 PR #51은 main `05edcbb`로 merge되었다: 아래 "독립 리뷰"의 표, task의 `delivery`, [delivery_check.txt](delivery_check.txt).) 판정은 PR과 `context/ACTIVE_TASKS.yaml`의 OPS-012 `delivery`에도 적는다.
 - **P1 gate는 이 변경으로 통과되지 않는다.** P1-GATE는 `BLOCKED` 그대로이고 P2에 들어가지 않았다.
 
 ## 이 directory의 파일
@@ -15,6 +15,7 @@
 | `named_docs_search.sh`, [named_docs_matches_main_cb37a8b.txt](named_docs_matches_main_cb37a8b.txt) | 지시 31 §7이 이름을 든 문서의 둘째 검색과 그 출력(136줄) |
 | `check_survey.py`, [check_survey_output.txt](check_survey_output.txt) | 넓은 검색의 모든 줄이 survey.md의 표에 들어 있는지 |
 | `check_phrases.py`, `phrases.json`, `allow.json`, `canonical.json`, [check_phrases_output.txt](check_phrases_output.txt) | 낡은 표현이 이력의 주나 기록 밖에 남았는지, 조건 목록이 한 곳에만 있는지 |
+| [delivery_check.txt](delivery_check.txt) | merge 뒤의 기록(2026-12-24, PR #48이 더했다): task의 `delivery`의 `ci`와 `main_verified`가 기대는 것 — PR의 마지막 commit의 CI run, merge 뒤 main의 CI run, 감사 도구(`scripts/pr-audit.py`)의 `MERGED_INTO_MAIN`, 그 뒤에 되돌려지지 않았다는 확인 — 을 다시 돌리고 조회한 명령과 출력. 감사 도구의 출력은 네 줄만 보관했다 |
 
 네 script는 읽기만 한다. gate가 아니다: CI가 돌리지 않고 `scripts/`에 두지 않았다(검증 script를 더하는 것은 gate 자체의 변경이다).
 
@@ -138,8 +139,12 @@ PR #48이 더하는 글에는 지시 31 전의 규칙을 적은 문장이 있다
 |---|---|---|---|
 | 1 | Codex CLI | `d7b2a9f` | FAIL (high 1, medium 6, low 1) |
 | 1 | 새 문맥의 Claude reviewer | `d7b2a9f` | FAIL (medium 2, low 8) |
+| 2 | Codex CLI | `7f7089f` | FAIL (1차의 여덟은 닫힘, 새 medium 1) |
+| 2 | 새 문맥의 Claude reviewer | `7f7089f` | PASS (1차의 열은 닫힘, 새 low 3) |
+| 3 | Codex CLI | `0658bf6` | PASS (앞의 지적 아홉이 모두 닫힘, 새 지적 없음) |
+| 3 | 새 문맥의 Claude reviewer | `0658bf6` | PASS (2차의 N1–N3 닫힘, 새 low 2: R1, R2. 둘 다 backlog) |
 
-**통과가 아니다.** 두 보고서를 다 받은 뒤에 한 번에 고쳤다(ADR-035 결정 3·4). 2차(고친 commit을 그 두 reviewer가 다시 보는 것)는 아직 없다.
+**1차는 통과가 아니다.** 두 보고서를 다 받은 뒤에 한 번에 고쳤다(ADR-035 결정 3·4). 2차는 아래 "2차"에 있고, 3차(둘 다 `0658bf6`)에서 두 reviewer가 모두 통과했다. PR #51은 그 뒤에 merge되었다(main `05edcbb`: 그 tree는 `0658bf6`의 tree와 같다). 위 표의 2차·3차 줄과 이 문단은 2026-12-24에 PR #48(OPS-009)이 고쳤다: 3차의 새 문맥 Claude reviewer가 낸 low R2다(이 표가 1차만 적고 이 문단이 "2차(고친 commit을 그 두 reviewer가 다시 보는 것)는 아직 없다"고 적고 있었다). 같은 회차의 low R1(유효한 전환 뒤에 commit에 매이지 않은 까닭으로 깨진 조건이 ADR-038 적용 세부 8에서 먼저 무효인 전환의 길로 간다)은 `context/BACKLOG.yaml`의 BL-234로 등록했다. 이 파일의 다른 곳은 PR #51이 열려 있던 때의 기록 그대로다(머리의 "그 뒤에 고친 commit의 재리뷰는 아직 없다"에는 같은 PR이 날짜가 있는 주를 달았고, 파일의 표에 `delivery_check.txt`의 줄을 더했다): 뒤의 상태는 `context/ACTIVE_TASKS.yaml`의 OPS-012 `delivery`에 있다.
 
 ### 1차의 결함과 고친 곳
 

@@ -1,0 +1,3471 @@
+{
+ "area": "ops",
+ "sources_read": [
+  "scratchpad BRIEF.md (전체)",
+  "docs/adr/ADR-018.md, ADR-020.md, ADR-022.md, ADR-027.md, ADR-029.md, ADR-035.md (main)",
+  "docs/adr/ADR-032.md (main에 없다: origin/agent/OPS-007-2의 것을 읽었다)",
+  "context/ACTIVE_TASKS.yaml (main의 OPS-001–OPS-008 항목. 비교: origin/agent/OPS-007-2, origin/agent/P1-003E-1, local agent/P1-GATE-4)",
+  "context/HANDOFF.md, context/PROJECT_STATUS.md (OPS task id로 grep한 줄과 HANDOFF 1–30행)",
+  "context/audits/ (main의 모든 파일 이름. 읽은 것: 지시 1·3의 해당 절, 지시 11–18의 요지 전체, PR_AUDIT.md와 RECOVERY.md의 해당 절, CLOSED_UNMERGED.json. 지시 2·4·5·9·20은 해당 절만)",
+  "origin/agent/OPS-007-2의 context/audits/2026-12-22_OWNER_INSTRUCTION_6·7·8·10.md (절 제목과 6의 6–7절, 7의 9·12·13절, 8의 9·12절)",
+  "origin/agent/P1-003E-1의 소유자 지시 19 (9절)",
+  "local agent/P1-GATE-4의 context/gates/P1_GATE.md (OPS와 ADR-020에 닿는 줄), CLOSED_UNMERGED.json, ACTIVE_TASKS.yaml",
+  "context/evidence/OPS-002/README.md, context/evidence/OPS-003/README.md (59–78행과 절 제목), context/evidence/OPS-007/ (main의 목록, branch의 README 72–82행)",
+  "docs/DEVELOPMENT_TRANSITION.md, docs/MULTI_AI_DEVELOPMENT_POLICY.md, docs/SELF_DEVELOPMENT_RUNBOOK.md, docs/TASK_CATALOG.md, docs/ROADMAP.md (HEAD의 것)",
+  "docs/runbooks/CI_RUNNERS.md (1–5행), docs/security/THREAT_MODEL.md 78행, docs/adr/ADR-004.md 102행, docs/adr/ADR-025.md 110–116행",
+  ".github/workflows/ci.yml, scripts/validate_bundle.py 44–80행 (HEAD), scripts/pr-audit.py와 scripts/test_pr_audit.py (grep), internal/webui/webui_test.go 270행",
+  "prompts/phases/P0.md–P7.md (첫 줄들과 P2.md 전체), prompts/roles/ (목록)",
+  "PR #18, #19, #20, #22, #27, #31, #33, #36, #37, #46 body+comments+reviews, 각 PR의 review comment(gh api GET: 모두 빈 목록), PR #45 body",
+  "gh pr list --state all (47건)",
+  "local·원격 branch와 ref: agent/OPS-005-1, agent/OPS-006-1-next, agent/OPS-002-2, agent/P1-GATE-4, origin/agent/OPS-004-1, origin/agent/OPS-007-2, origin/agent/P1-003E-1, refs/backup/recovery-20261221/*"
+ ],
+ "not_examined": [
+  {
+   "what": "지금의 self-hosted runner 등록 수, 저장소의 공개 여부, fork run 승인 설정, main의 보호 규칙·ruleset",
+   "why": "brief가 허용한 명령(gh pr view/list, PR review comment의 GET)에 없는 조회다. 마지막 기록은 2026-12-22의 PR #37과 그 branch의 ADR-032다. 후보 ops007-h1-selfhosted-runner-registrations와 main-branch-protection-not-enabled의 우선순위는 이 값에 달려 있다."
+  },
+  {
+   "what": "python3 scripts/pr-audit.py의 지금 출력, workflow 검사의 변형 실행",
+   "why": "brief가 test와 실행을 금했다. #24·#25·#26에 대한 도구의 판정과 M1–M4의 통과 여부는 code를 읽고 기록을 대어 본 것이다."
+  },
+  {
+   "what": "PR #37, #31, #27, #20의 독립 리뷰 보고서 원문(지적마다의 글)",
+   "why": "저장소와 PR에 없다(PR 본문의 요약과 표만 있다). Codex N4·N6·N7, B12-L3·L5의 내용은 확인하지 못했다. context/evidence/OPS-002/의 codex_review_* 파일은 읽지 않았다."
+  },
+  {
+   "what": "PR #36을 누가 merge했는지, 리뷰 둘을 같은 commit에서 함께 돌렸는지 같은 세션 안의 사실",
+   "why": "GitHub의 기록은 계정 하나만 보이고 세션 기록은 저장소에 없다."
+  },
+  {
+   "what": "context/HANDOFF.md와 context/PROJECT_STATUS.md의 전체 본문, 소유자 지시 2·4·5·9·20의 전체 본문, context/audits/의 출력 파일 셋과 pr_audit_mutations.py",
+   "why": "OPS task id와 해당 절로 grep해 읽었다. 다른 task에 관한 줄은 그 영역의 조사에 맡겼다."
+  },
+  {
+   "what": "605fe48(P1-004C의 첫 구현)을 실제로 어느 provider가 만들었는지",
+   "why": "commit에 provider를 가리는 표지가 없다. main의 기록과 PR #37 branch의 기록이 서로 다르다는 것만 확인했다."
+  },
+  {
+   "what": "조사 worktree가 깨끗한 checkout이라는 전제",
+   "why": "조사 중에 그 worktree에 commit되지 않은 변경(AGENTS.md, scripts/validate_bundle.py 등 아홉 파일과 ADR-036)이 생겼다. 이 조사는 건드리지 않았고, 바뀐 파일은 `git show HEAD:`로 main의 것을 읽었다."
+  }
+ ],
+ "candidates": [
+  {
+   "key": "ops007-h1-selfhosted-runner-registrations",
+   "title": "public 저장소에 self-hosted runner 등록 둘이 남아 있다: 지울지 위험을 받아들일지 소유자의 결정",
+   "description": "저장소가 public이 된 뒤에도 소유자의 기계 둘에 대한 self-hosted runner 등록이 남아 있다고 PR #37과 그 branch의 ADR-032가 적는다(2026-12-22의 기록). main의 workflow는 그 runner를 부르지 않지만, workflow를 바꾼 fork PR의 run이 승인되면 소유자의 기계에서 남의 code가 돈다. Codex CLI의 H1은 이 결정과 그 기록 없이는 닫히지 않는다. 지금의 등록 상태는 이 조사에서 확인하지 못했다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 7·한계 3 (PR #37의 branch에만 있다)",
+    "review_finding": "Codex CLI 1–3차 H1 (3차에 일부 열림)",
+    "doc": "PR #37 본문 '주인의 결정이 필요한 것'"
+   },
+   "original_severity": "high",
+   "record_says": "Codex의 H1이 닫히려면 주인의 결정이 필요하다 … 등록을 지운다 … 또는 남겨 둔다(위험을 받아들인 것으로 ADR-032에 적는다)",
+   "main_check": [
+    {
+     "command": "gh pr view 37 --json body",
+     "result": "'통과가 아니다. Codex의 H1이 닫히려면 주인의 결정이 필요하다'와 두 선택(등록 삭제 / 위험 수용)이 적혀 있다. 결정의 기록은 없다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:docs/adr/ADR-032.md | grep -n 'self-hosted runner 둘이 아직'",
+     "result": "125행: '2026-12-22: … 둘 다 online', '주인이 떼기를 권한다'."
+    },
+    {
+     "command": "ls docs/adr | grep -c ADR-032",
+     "result": "0 — 결정을 적을 ADR-032가 main에 없다."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/gates/P1_GATE.md | grep -n 'self-hosted runner 등록'",
+     "result": "294행: 'P2 전(보안 경계, 사람 결정)'으로 분류한 초안(push되지 않은 local branch)."
+    },
+    {
+     "command": "(실행하지 않음) 저장소의 runner 목록·공개 여부·fork run 승인 설정 조회",
+     "result": "brief의 허용 명령 밖이어서 지금의 상태를 재지 않았다. 마지막 기록은 2026-12-22다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "등록이 남은 동안에는 승인 한 번의 실수로 public 저장소의 남의 code가 소유자의 기계에서 돈다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. P2 진입 전에 닫는다(P1 gate 보고서 초안의 분류).",
+   "acceptance": "소유자가 등록 삭제 또는 위험 수용을 정하고 그 결정이 ADR-032에 적힌다. 삭제를 고르면 runner 목록 조회가 0을 보이고, Codex CLI가 그 commit에서 H1을 닫는다.",
+   "needs_approval": true,
+   "approval_reason": "보안 경계의 결정이고 소유자의 기계와 저장소 설정에 대한 작업이다(권한 범위를 넘는 외부 시스템 작업).",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-150"
+  },
+  {
+   "key": "ops007-pr37-open-conflicting-adr032-absent",
+   "title": "OPS-007의 나머지(PR #37)가 열려 있고 충돌 상태다: ADR-032가 main에 없는데 main이 그것을 가리킨다",
+   "description": "PR #36(workflow와 검사)은 독립 리뷰가 끝나기 전에 main에 들어갔고, ADR-032·runbook·위협 모델·증거·리뷰 수정은 PR #37에 남았다. PR #37은 통과가 아니고(Codex CLI 3차 FAIL, 마지막 범위 16611df..4bc268f는 두 reviewer 모두 보지 않았다) 지금의 main과 충돌한다. main의 workflow, 검증 script, script 주석, ADR-025, ACTIVE_TASKS가 없는 문서 ADR-032를 근거로 든다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 (main에 없다)",
+    "review_finding": "Codex CLI 3차 FAIL(H1 일부 열림), 새 문맥 Claude 3차 PASS",
+    "doc": "PR #37 본문 '독립 리뷰' 표"
+   },
+   "original_severity": "high",
+   "record_says": "통과가 아니다 … 결정을 기록한 commit까지 두 reviewer가 다시 본 뒤에 merge를 판단한다",
+   "main_check": [
+    {
+     "command": "gh pr view 37 --json state,mergeable,mergeStateStatus,headRefOid,updatedAt,isDraft",
+     "result": "OPEN, CONFLICTING, DIRTY, head 4bc268f, 마지막 갱신 2026-12-22T07:45:53Z, draft 아님."
+    },
+    {
+     "command": "git merge-base origin/main origin/agent/OPS-007-2; git rev-list --count 37df047..HEAD; git rev-list --count origin/main..origin/agent/OPS-007-2",
+     "result": "merge-base 37df047, main이 9 commit 앞서 있고 branch에 main에 없는 commit 13개."
+    },
+    {
+     "command": "ls docs/adr | grep -c ADR-032",
+     "result": "0."
+    },
+    {
+     "command": "grep -rn 'ADR-032' .github scripts docs context",
+     "result": "main에서 ADR-032를 가리키는 곳: .github/workflows/ci.yml 28·41행, scripts/validate_bundle.py 46·57행, scripts/test-integration.sh 13행, docs/adr/ADR-025.md 110–116행('ADR-032의 글은 아직 main에 없다'), context/ACTIVE_TASKS.yaml, context/evidence/OPS-007/workflow_check_mutations.py."
+    },
+    {
+     "command": "gh pr view 37 --json comments,reviews",
+     "result": "comment 0, review 0. 리뷰의 판정은 본문의 표에만 있다."
+    }
+   ],
+   "status": "PARTIALLY_IMPLEMENTED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "CI를 정하는 결정의 근거 문서와 리뷰가 찾은 결함의 수정이 main 밖에 머물고, 시간이 갈수록 충돌이 커진다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. 충돌 해소와 남은 범위의 재리뷰는 소유자의 결정을 기다리지 않고 할 수 있다. 통과 판정은 H1의 결정 뒤다.",
+   "acceptance": "PR #37(또는 그것을 지금의 main 위로 옮긴 PR)이 충돌 없이 main에 들어가고, 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며, main에 docs/adr/ADR-032.md가 있다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(.github/workflows/ci.yml, scripts/validate_bundle.py)과 승인된 ADR-022의 대체다. PR #37은 지시 6의 7절이 승인했다고 적는다(원문은 branch에만 있다). H1을 닫는 데에는 소유자의 결정이 따로 필요하다.",
+   "members": [
+    {
+     "id": "문서",
+     "gist": "ADR-032(173행), CI_RUNNERS.md 다시 쓰기, 위협 모델 T-44·55–57, ADR-004·022·025의 수정",
+     "check": "git diff --stat 37df047 origin/agent/OPS-007-2: 23 파일 +1928/−116"
+    },
+    {
+     "id": "gate 파일",
+     "gist": ".github/workflows/ci.yml(+56), scripts/validate_bundle.py(+71)",
+     "check": "같은 diff"
+    },
+    {
+     "id": "제한 시간",
+     "gist": "job마다 잰 값에 맞춘 10/15/10/15/10분. main은 15/20/15/15/10분이다",
+     "check": "grep -n timeout-minutes .github/workflows/ci.yml → 15, 20, 15, 15, 10"
+    },
+    {
+     "id": "기록",
+     "gist": "ACTIVE_TASKS의 OPS-007 항목과 여러 task의 DONE·delivery, CLOSED_UNMERGED.json의 #25, 지시 6·7·8·10의 원문, 증거 README와 변형 출력",
+     "check": "git ls-tree origin/agent/OPS-007-2 context/evidence/OPS-007/ → 파일 다섯, main에는 하나"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-claude-h1-pr36-merged-before-review",
+   "title": "PR #36이 독립 리뷰와 문서 없이 main에 들어간 것 (새 문맥 reviewer 1차 high)",
+   "description": "PR #36은 독립 리뷰 둘이 도는 중에, ADR-032 등 문서 commit이 올라오기 전에 main에 들어갔다. PR #36의 본문은 지금도 '작성 중이다'이고 리뷰 결과가 적혀 있지 않다. 들어간 순서의 기록과 그 내용의 리뷰는 PR #37에 있다.",
+   "category": "process",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": null,
+    "review_finding": "새 문맥 Claude reviewer 1차 high 1",
+    "doc": "PR #37의 branch의 ADR-032 '들어간 순서와 리뷰 뒤의 보완'"
+   },
+   "original_severity": "high",
+   "record_says": "PR #36은 독립 리뷰가 끝나기 전에 main에 들어갔다 … 그 사이 main의 workflow는 이 ADR 없이 이 ADR을 가리켰다",
+   "main_check": [
+    {
+     "command": "gh pr view 36 --json body",
+     "result": "본문은 '작성 중이다 … 독립 리뷰 둘을 받는다. 그 결과를 여기에 적는다'에서 멈춰 있다."
+    },
+    {
+     "command": "git log --oneline -1 5ad04ab",
+     "result": "5ad04ab OPS-007: CI on GitHub's standard hosted runners (ADR-032) (#36) — main에 있다."
+    },
+    {
+     "command": "gh pr view 37 --json body",
+     "result": "새 문맥 reviewer는 2차(3d3f456)와 3차에서 PASS를 냈다: 이 high는 그 reviewer가 branch에서 닫았다. main에는 그 기록이 없다."
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "ops007-pr37-open-conflicting-adr032-absent와 같은 조치로 닫힌다(PR #37의 ADR-032 166–173행의 기록, #36의 commit에 대한 리뷰와 수정).",
+   "priority": "High",
+   "risk": "리뷰를 거치지 않은 gate 변경이 main에 있고 그 경위가 main의 기록에 없다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께.",
+   "acceptance": "PR #37이 main에 들어가 경위의 기록이 main에 있고, PR #36의 본문이 #37을 가리키도록 고쳐진다.",
+   "needs_approval": true,
+   "approval_reason": "PR #37과 같다(gate 파일을 담은 PR).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-152"
+  },
+  {
+   "key": "ops007-m1-permissions-continued-after-blank-line",
+   "title": "workflow 검사가 빈 줄 뒤에 이어 쓴 token 권한을 잡지 못한다 (Codex M1, Claude L1)",
+   "description": "main의 검사는 workflow에 `permissions:`와 `contents: read`, 빈 줄이 이어지는 글자열이 있는지만 본다. 빈 줄 뒤에 들여 쓴 권한을 더하면 YAML은 같은 block으로 읽지만 검사는 통과한다. 수정은 PR #37에만 있다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 6 (branch)",
+    "review_finding": "Codex CLI 1차 M1, 새 문맥 Claude 1차 L1",
+    "doc": "scripts/validate_bundle.py 77행 (HEAD)"
+   },
+   "original_severity": "medium",
+   "record_says": "빈 줄 뒤에 이어 쓴 권한(Codex M1, Claude L1) … PR #37이 위의 규칙으로 닫았고",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,79p' (worktree에는 OPS-009의 commit되지 않은 변경이 있어 HEAD의 것을 읽었다)",
+     "result": "77행: `len(re.findall(r'permissions',text))==1 and '\\npermissions:\\n  contents: read\\n\\n' in text` — 그 글자열이 있는지만 본다. 빈 줄 뒤의 줄은 보지 않는다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/evidence/OPS-007/README.md | sed -n '72,74p'",
+     "result": "main의 검사(10e912e)는 변형 32가지, PR #37의 검사는 67가지를 본다. 변형 script는 이 조사에서 돌리지 않았다(실행 금지)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "token에 쓰기 권한을 더한 workflow 변경이 기록 검사를 지나간다(그 변경 자체는 gate 변경이어서 사람 승인을 거친다).",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께, 또는 검사 수정만 따로 올린다.",
+   "acceptance": "권한 block 뒤의 빈 줄 다음에는 workflow의 다음 key만 오도록 검사가 보고, 그 변형들이 거부된다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-m2-uses-key-spelling-and-local-action",
+   "title": "workflow 검사가 다르게 쓴 `uses` key와 저장소 안의 action을 잡지 못한다 (Codex M2)",
+   "description": "main의 검사는 글자열 `uses:`가 든 줄만 센다. key를 따옴표로 싸는 등 다른 철자로 쓰면 그 줄은 세어지지 않아 commit id로 고정하지 않은 action이 지나간다. 수정은 PR #37에만 있다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 6 (branch)",
+    "review_finding": "Codex CLI 1차 M2",
+    "doc": "scripts/validate_bundle.py 73–76행 (HEAD)"
+   },
+   "original_severity": "medium",
+   "record_says": "다르게 쓴 `uses`의 key와 이 저장소 안의 action(M2)",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,79p' (worktree에는 OPS-009의 commit되지 않은 변경이 있어 HEAD의 것을 읽었다)",
+     "result": "73–74행: `uses=re.findall(r'^[ \\t]*(?:- )?uses:(.*)$',…)`와 `len(uses)==len(re.findall(r'uses:',text))` — 두 식 모두 글자열 `uses:`만 본다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/evidence/OPS-007/README.md | sed -n '72,74p'",
+     "result": "main의 검사(10e912e)는 변형 32가지, PR #37의 검사는 67가지를 본다. 변형 script는 이 조사에서 돌리지 않았다(실행 금지)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "고정하지 않은 action을 쓰는 workflow 변경이 기록 검사를 지나간다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께, 또는 검사 수정만 따로 올린다.",
+   "acceptance": "`uses`가 한 가지 꼴로만 받아들여지고 다른 철자와 저장소 안의 action이 거부된다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-m3-job-runner-binding",
+   "title": "workflow 검사가 job과 runner의 짝을 보지 않는다: macOS job을 Linux로 옮겨도 통과한다 (Codex M3)",
+   "description": "main의 검사는 `runs-on` 줄마다 값이 두 runner 가운데 하나인지만 본다. macOS job의 runner를 Linux로 바꾸거나, job 없이 그 꼴의 줄만 둔 글도 통과한다. 수정은 PR #37에만 있다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 6 (branch)",
+    "review_finding": "Codex CLI 1차 M3",
+    "doc": "scripts/validate_bundle.py 68–72행 (HEAD)"
+   },
+   "original_severity": "medium",
+   "record_says": "macOS job을 Linux로 옮긴 것·다음 줄로 이은 runner·job 없이 그 꼴만 든 글(M3)",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,79p' (worktree에는 OPS-009의 commit되지 않은 변경이 있어 HEAD의 것을 읽었다)",
+     "result": "68–72행: `runs`의 값이 RUNNERS('ubuntu-24.04','macos-15') 안에 있는지만 본다. 어느 job의 줄인지는 보지 않는다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/evidence/OPS-007/README.md | sed -n '72,74p'",
+     "result": "main의 검사(10e912e)는 변형 32가지, PR #37의 검사는 67가지를 본다. 변형 script는 이 조사에서 돌리지 않았다(실행 금지)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "macOS arm64 검증이 사라지는 workflow 변경이 기록 검사를 지나간다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께, 또는 검사 수정만 따로 올린다.",
+   "acceptance": "job이 id·name·runs-on 세 줄로 시작하는 한 가지 꼴만 받아들여지고, job마다 정해진 runner가 아니면 거부된다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-m4-refused-words-case-sensitive",
+   "title": "workflow 검사의 금지 낱말이 대소문자를 가린다 (Codex M4)",
+   "description": "main의 검사는 금지 낱말 다섯을 적힌 철자 그대로만 찾는다. GitHub의 expression은 context 이름의 대소문자를 가리지 않으므로 대문자로 쓴 낱말은 검사를 지나간다. 수정은 PR #37에만 있다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 6 (branch)",
+    "review_finding": "Codex CLI 1차 M4",
+    "doc": "scripts/validate_bundle.py 78–79행 (HEAD)"
+   },
+   "original_severity": "medium",
+   "record_says": "대문자로 쓴 금지 낱말(M4)",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,79p' (worktree에는 OPS-009의 commit되지 않은 변경이 있어 HEAD의 것을 읽었다)",
+     "result": "78–79행: `for word,why in REFUSED: assert word not in text` — 소문자로 바꾸지 않고 견준다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/evidence/OPS-007/README.md | sed -n '72,74p'",
+     "result": "main의 검사(10e912e)는 변형 32가지, PR #37의 검사는 67가지를 본다. 변형 script는 이 조사에서 돌리지 않았다(실행 금지)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "secret을 읽는 표현 따위가 철자만 바꿔 기록 검사를 지나간다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께, 또는 검사 수정만 따로 올린다.",
+   "acceptance": "금지 낱말을 대소문자 없이 견주고 그 변형들이 거부된다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-m5-integration-job-skips-built-console",
+   "title": "통합 test job이 console을 짓지 않아 `TestTheBuiltConsole`이 건너뛰어진다 (Codex M5)",
+   "description": "job을 셋으로 나누면서 통합 test job은 console을 짓지 않게 되었다. `internal/webui`의 `TestTheBuiltConsole`은 지어 넣은 console이 없으면 `t.Skip`한다. 같은 test는 `make check`의 job에서는 돈다. 잃은 것은 integration tag 실행에서의 그 확인이다. 수정은 PR #37에만 있다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 결정 2 (branch)",
+    "review_finding": "Codex CLI 1차 M5",
+    "doc": ".github/workflows/ci.yml 108–138행"
+   },
+   "original_severity": "medium",
+   "record_says": "10e912e는 job을 나누면서 그것을 잃었다 … PR #37이 통합 test 앞에 `make web-install web-dist`를 넣었다",
+   "main_check": [
+    {
+     "command": "grep -n 'web-dist\\|web-install\\|make test-integration\\|make check' .github/workflows/ci.yml",
+     "result": "86행 `make check`, 138행 `make test-integration`, 185행 `make web-install`(e2e job). 통합 test job(111–138행)에는 console을 짓는 단계가 없다."
+    },
+    {
+     "command": "grep -n 'this checkout has no console' internal/webui/webui_test.go",
+     "result": "270행: `t.Skip(\"this checkout has no console: run make web-dist\")`."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "integration tag로 도는 실행에서 지어 넣은 console의 확인이 말없이 빠진다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께, 또는 workflow 수정만 따로 올린다.",
+   "acceptance": "통합 test job이 test 앞에 console을 짓고, 그 job의 log에서 `TestTheBuiltConsole`이 SKIP이 아니다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(.github/workflows/ci.yml): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'GitHub Actions Workflow 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-open-lows-gate-files",
+   "title": "OPS-007 열린 low — workflow 검사와 workflow의 주석",
+   "description": "PR #37의 리뷰가 남긴 low 가운데 gate 파일에 닿는 것이다. 고친 commit(16611df..4bc268f)은 branch에 있고 두 reviewer 모두 아직 보지 않았다.",
+   "category": "tooling",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     37
+    ],
+    "adr": "ADR-032 결정 6 (branch)",
+    "review_finding": "새 문맥 Claude 2차 L1 나머지·3차 R3-1, Codex CLI 3차 L6",
+    "doc": "PR #37 본문 '독립 리뷰' 표"
+   },
+   "original_severity": "low",
+   "record_says": "그 뒤 16611df..4bc268f (R3-1의 검사 변경과 변형 세 가지, N6·N7·N4의 문장) | 아직 보지 않았다",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,79p' (worktree에는 OPS-009의 commit되지 않은 변경이 있어 HEAD의 것을 읽었다)",
+     "result": "main의 검사에는 PR #37의 수정이 하나도 없다(마지막 변경은 5ad04ab)."
+    },
+    {
+     "command": "sed -n '37p' .github/workflows/ci.yml",
+     "result": "'# The three Linux jobs do not depend on each other …' — Linux job은 넷이다(go/web/docs, integration, e2e, compose)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "기록 검사를 지나가는 길이 남고, 주석이 job의 수를 틀리게 말한다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께.",
+   "acceptance": "PR #37의 마지막 범위를 두 reviewer가 보고 이 low들을 닫는다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다. PR #37은 지시 6의 7절이 'Runner 검증 코드 변경'과 검증 통과 뒤의 merge를 승인했다고 적는다(그 원문은 PR #37의 branch에만 있다).",
+   "members": [
+    {
+     "id": "Claude 2차 L1 나머지",
+     "gist": "권한 뒤의 빈 줄, 맨 왼쪽의 주석, 들여 쓴 권한으로 지나가는 길",
+     "check": "main의 77행은 글자열만 본다: 열려 있다. PR #37 3차에서 닫혔다고 적혀 있다."
+    },
+    {
+     "id": "Claude 3차 R3-1",
+     "gist": "여러 줄 따옴표 값으로 token 규칙을 지나가는 길",
+     "check": "main에 수정 없음. PR #37의 4bc268f가 고쳤다고 적고 리뷰는 아직이다."
+    },
+    {
+     "id": "Codex 3차 L6",
+     "gist": "도구의 중복 설치: 그대로 두고 ADR-032에 근거를 적었다",
+     "check": "ADR-032가 main에 없어 근거도 main에 없다."
+    },
+    {
+     "id": "주석의 job 수",
+     "gist": "ci.yml 37행 'three Linux jobs' (PR #34·#35 리뷰의 low로 PR #37에 모았다)",
+     "check": "main 37행 그대로다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-199"
+  },
+  {
+   "key": "ops007-open-lows-docs",
+   "title": "OPS-007 열린 low — 문서의 문장 (Codex N4 나머지, N6, N7, R3-2)",
+   "description": "PR #37의 3차 리뷰가 남긴 문장 low다. 고쳤다고 적힌 commit은 branch에 있고 재리뷰를 받지 않았다. 개별 지적의 원문은 PR에 없고 리뷰 보고서는 저장소에 없다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     37
+    ],
+    "adr": null,
+    "review_finding": "Codex CLI 3차 N6·N7·N4 나머지, 새 문맥 Claude 3차 R3-2",
+    "doc": "PR #37 본문 '독립 리뷰' 표"
+   },
+   "original_severity": "low",
+   "record_says": "low: N6, N7, N4의 나머지 … R3-2: 마지막 commit의 CI 미확인 → run 50997472976 성공",
+   "main_check": [
+    {
+     "command": "gh pr view 37 --json body",
+     "result": "N6·N7·N4는 '문장'이라고만 적혀 있다. R3-2는 run 50997472976 성공으로 답했다고 적혀 있다."
+    },
+    {
+     "command": "ls context/evidence/OPS-007/",
+     "result": "main에는 workflow_check_mutations.py 하나뿐이다. 리뷰 보고서는 없다."
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "닫히지 않은 low가 기록 없이 잊힌다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37의 재리뷰 때.",
+   "acceptance": "두 reviewer가 4bc268f(또는 그 뒤 commit)에서 이 low들을 닫았다고 PR에 적힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "N4 나머지",
+     "gist": "문장(원문은 PR에 없다)",
+     "check": "확인하지 못했다: 리뷰 보고서가 저장소에 없다."
+    },
+    {
+     "id": "N6",
+     "gist": "문장(원문은 PR에 없다)",
+     "check": "확인하지 못했다."
+    },
+    {
+     "id": "N7",
+     "gist": "문장(원문은 PR에 없다)",
+     "check": "확인하지 못했다."
+    },
+    {
+     "id": "R3-2",
+     "gist": "마지막 commit의 CI 미확인",
+     "check": "PR #37 본문: run 50997472976 성공, 최신 4bc268f의 run 51000578765 성공."
+    }
+   ],
+   "confidence": "low",
+   "registered_as": "BL-199"
+  },
+  {
+   "key": "ops007-no-task-record-on-main",
+   "title": "OPS-007의 task 기록이 main에 없다 (새 문맥 reviewer 1차 medium: 기록이 merge 뒤의 사실과 다르다)",
+   "description": "PR #36이 main에 들어갔는데 `context/ACTIVE_TASKS.yaml`에 OPS-007 항목이 없고, 증거 directory에는 변형 script 하나뿐이며, HANDOFF는 CI가 self-hosted runner에서 돈다고 적는다. 항목과 `delivery`, 증거 README는 PR #37의 branch에만 있다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-029 결정 5",
+    "review_finding": "새 문맥 Claude reviewer 1차 medium 1",
+    "doc": "context/ACTIVE_TASKS.yaml"
+   },
+   "original_severity": "medium",
+   "record_says": "medium 1(기록이 merge 뒤의 사실과 다르다)",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;d=json.load(open('context/ACTIVE_TASKS.yaml'));print([t['id'] for t in d['tasks'] if t['id'].startswith('OPS')])\"",
+     "result": "OPS-001, 002, 003, 004, 005, 006, 008 — OPS-007이 없다."
+    },
+    {
+     "command": "ls context/evidence/OPS-007/",
+     "result": "workflow_check_mutations.py 하나."
+    },
+    {
+     "command": "git show HEAD:context/HANDOFF.md | sed -n '75p'",
+     "result": "'CI는 주인의 self-hosted runner 둘에서 돈다 … GitHub-hosted runner는 쓰지 않고' — 낡은 문장이다."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/ACTIVE_TASKS.yaml (OPS-007 항목)",
+     "result": "status IN_REVIEW, delivery 여덟 칸이 채워져 있다. branch에만 있다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "gate 변경을 담은 task가 task 목록에 없어 gate 전 검증(ADR-029 결정 3)과 backlog의 연결에서 빠진다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. PR #37이 늦어지면 기록만 따로 올릴 수 있다(context 문서는 gate 파일이 아니다).",
+   "acceptance": "main의 ACTIVE_TASKS에 OPS-007 항목과 실제와 맞는 `delivery`가 있고, 증거 README가 main에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "ops007-n2-p1004c-implementing-provider-record",
+   "title": "P1-004C의 구현 provider가 main의 기록에 Claude Code로 적혀 있다 (Codex 2차 N2 medium)",
+   "description": "main의 ACTIVE_TASKS는 P1-004C의 첫 구현 605fe48을 'Claude Code의 구현'으로 적는다. PR #37의 2차 리뷰에서 Codex CLI가 이것을 medium으로 냈고 branch는 'Codex의 구현'으로 고쳤다. ADR-027은 구현한 provider의 기록으로 첫 reviewer를 정하므로 기록이 틀리면 지정의 근거가 틀린다. push되지 않은 branch agent/P1-GATE-4도 이것을 고치지 않았다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004C",
+    "pr": [
+     35,
+     37
+    ],
+    "adr": "ADR-027 적용 세부 7·한계 3",
+    "review_finding": "Codex CLI 2차 N2 (PR #37)",
+    "doc": "context/ACTIVE_TASKS.yaml P1-004C delivery.implemented"
+   },
+   "original_severity": "medium",
+   "record_says": "medium 2(N1: ADR-032의 job 수, N2: P1-004C의 구현 provider 표기)",
+   "main_check": [
+    {
+     "command": "git show HEAD:context/ACTIVE_TASKS.yaml | python3 (P1-004C의 delivery.implemented)",
+     "result": "'… (Claude Code의 구현 605fe48과 여덟 round의 수정 …' — status IN_REVIEW, merged NO."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/ACTIVE_TASKS.yaml | python3 (같은 칸)",
+     "result": "'… (Codex의 구현 605fe48과 Claude Code의 여덟 round의 수정 … 구현한 provider는 commit 범위로 본다: ADR-027 …'."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/ACTIVE_TASKS.yaml | python3 (같은 칸)",
+     "result": "'Claude Code의 구현 605fe48' 그대로다."
+    },
+    {
+     "command": "grep -n '605fe48' context/evidence/P1-004C/README.md | head -2",
+     "result": "11행: 첫 commit은 새 문맥 reviewer가 먼저 보았다고 적는다(Codex 구현이라는 쪽과 맞는다). commit 자체에는 provider를 가리는 표지가 없다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "구현 provider의 기록이 틀린 채로 남으면 ADR-027의 reviewer 지정을 뒤에서 확인할 수 없다.",
+   "target_phase": "P1",
+   "activation_condition": "지금(P1 gate 보고서 전).",
+   "acceptance": "main의 P1-004C 항목이 commit 범위마다의 구현 provider를 실제대로 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-153"
+  },
+  {
+   "key": "ops007-docs-stale-selfhosted",
+   "title": "CI runner runbook, 위협 모델, ADR-004·ADR-022가 아직 self-hosted CI를 지금의 것으로 적는다",
+   "description": "main의 CI는 hosted runner에서 도는데 `docs/runbooks/CI_RUNNERS.md`의 본문, 위협 모델 T-44와 열린 위험 55–57, ADR-004 102행, ADR-022의 상태 줄, ACTIVE_TASKS의 OPS-003 제목은 self-hosted를 지금의 구성으로 적는다. runbook에는 '지난 것'이라는 머리말만 있고 고쳐 쓰는 일은 PR #37로 미뤄져 있다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-022 (대체 표시 없음)",
+    "review_finding": null,
+    "doc": "docs/runbooks/CI_RUNNERS.md 1–5행, docs/security/THREAT_MODEL.md 78행, docs/adr/ADR-004.md 102행"
+   },
+   "original_severity": "low",
+   "record_says": "이 문서를 그 구성으로 고쳐 쓰는 것은 PR #37이다",
+   "main_check": [
+    {
+     "command": "sed -n '1,5p' docs/runbooks/CI_RUNNERS.md",
+     "result": "제목 '# CI runner (self-hosted)', 2026-12-22의 머리말 뒤 본문은 'self-hosted runner 둘에서만 돈다'."
+    },
+    {
+     "command": "grep -n 'self-hosted' docs/security/THREAT_MODEL.md docs/adr/ADR-004.md",
+     "result": "THREAT_MODEL 78행 T-44 'CI가 주인의 기계에서 돈다', ADR-004 102행 '2026-12-21부터 주인의 self-hosted runner 둘이다'."
+    },
+    {
+     "command": "sed -n '3p' docs/adr/ADR-022.md",
+     "result": "'상태: 승인 (2026-12-21)' — 대체되었다는 말이 없다."
+    },
+    {
+     "command": "grep -n 'runs-on' .github/workflows/ci.yml",
+     "result": "다섯 job 모두 ubuntu-24.04 또는 macos-15다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "위협 모델과 runbook이 실제 CI와 달라 운영자와 reviewer가 틀린 신뢰 경계를 읽는다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 함께. 늦어지면 문서만 따로 올릴 수 있다(ADR-032의 글이 먼저 main에 있어야 가리킬 수 있다).",
+   "acceptance": "runbook·위협 모델·ADR-004·ADR-022의 상태 줄이 hosted runner의 구성을 적고 ADR-032를 가리킨다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-199"
+  },
+  {
+   "key": "adr032-agent-decided-five",
+   "title": "ADR-032에서 agent가 정한 것 다섯: 소유자가 되돌릴 수 있다고 적었으나 ADR이 main에 없다",
+   "description": "지시가 글자로 정하지 않아 agent가 정한 것 다섯(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)이 ADR-032 '승인'에 적혀 있다. 그 가운데 넷은 PR #36으로 이미 main에서 동작하고 하나는 저장소 설정이다. 목록을 적은 문서는 PR #37에만 있다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     36,
+     37
+    ],
+    "adr": "ADR-032 '승인' (branch)",
+    "review_finding": null,
+    "doc": "PR #37의 branch의 docs/adr/ADR-032.md 156–164행"
+   },
+   "original_severity": "none",
+   "record_says": "지시가 글자로 정하지 않아 agent가 정한 것(merge 전에 PR에 적고, 사용자가 되돌릴 수 있다)",
+   "main_check": [
+    {
+     "command": "awk '/^## 승인/{f=1;next} /^## /{f=0} f' (PR #37 branch의 ADR-032 사본)",
+     "result": "항목 1–5가 있다."
+    },
+    {
+     "command": "grep -n 'name:\\|timeout-minutes' .github/workflows/ci.yml",
+     "result": "main에 job 다섯과 제한 시간이 이미 있다(#36)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "소유자가 보지 못한 결정이 그대로 굳는다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37의 승인·merge 때 함께 확인한다.",
+   "acceptance": "ADR-032가 main에 있고 다섯 항목을 소유자가 확인했다는(또는 되돌렸다는) 기록이 있다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate(workflow, 검증 script)와 저장소 설정에 대한 결정이다.",
+   "members": [
+    {
+     "id": "1",
+     "gist": "Linux의 일을 job 셋으로 나눈 것과 새 check 이름 둘",
+     "check": "main의 ci.yml에 있다(지금은 compose job까지 Linux 넷)."
+    },
+    {
+     "id": "2",
+     "gist": "cache는 main의 push만 저장, macOS job은 cache 없음",
+     "check": "ci.yml 41–45행의 주석."
+    },
+    {
+     "id": "3",
+     "gist": "더한 검사(action 고정, permissions, 금지 낱말)",
+     "check": "scripts/validate_bundle.py 58–79행(HEAD)."
+    },
+    {
+     "id": "4",
+     "gist": "fork run의 승인 설정을 모든 외부 기여자로 올린 것",
+     "check": "저장소 설정: 이 조사에서 조회하지 않았다."
+    },
+    {
+     "id": "5",
+     "gist": "제한 시간의 값",
+     "check": "main 15/20/15/15/10분, PR #37은 10/15/10/15/10분."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-200"
+  },
+  {
+   "key": "adr032-limits-accepted",
+   "title": "ADR-032의 한계 (받아들인 것: 문서는 PR #37의 branch에만 있다)",
+   "description": "ADR-032 '한계' 여덟 가운데 후속을 약속하지 않은 것이다. 문서가 main에 없으므로 main에는 이 한계의 기록도 없다. 3번(보호 규칙), 7번(restore-test job), 8번(ADR-022의 한계)은 다른 후보로 뺐다.",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     37
+    ],
+    "adr": "ADR-032 한계 1·2·4·5·6 (branch)",
+    "review_finding": null,
+    "doc": "PR #37의 branch의 docs/adr/ADR-032.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "그때 사용자에게 알린다",
+   "main_check": [
+    {
+     "command": "ls docs/adr | grep -c ADR-032",
+     "result": "0 — main에 없다."
+    },
+    {
+     "command": "awk '/^## .*한계/{f=1;next} /^## /{f=0} f' (PR #37 branch의 ADR-032 사본)",
+     "result": "한계 1–8을 읽었다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "한계의 기록이 main에 없는 동안에는 받아들인 것인지 알 수 없다.",
+   "target_phase": "none",
+   "activation_condition": "PR #37이 main에 들어가면 기록이 main에 생긴다.",
+   "acceptance": "ADR-032가 main에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "runner image는 저장소 밖: GitHub가 주마다 바꾼다",
+     "check": "preflight와 job log로만 본다."
+    },
+    {
+     "id": "2",
+     "gist": "검사는 글자를 보고 Python assert다(-O면 꺼진다)",
+     "check": "Makefile은 -O 없이 돌린다고 적는다. ADR-022 한계 7과 같다."
+    },
+    {
+     "id": "3",
+     "gist": "fork 승인 설정과 runner 등록은 GitHub 설정, main 보호 규칙 없음",
+     "check": "main-branch-protection-not-enabled, ops007-h1-selfhosted-runner-registrations로 뺐다."
+    },
+    {
+     "id": "4",
+     "gist": "GitHub의 무료 정책이 바뀌면 사용자에게 알린다",
+     "check": "조건부 약속: 지금은 할 일이 없다."
+    },
+    {
+     "id": "5",
+     "gist": "cache는 속도일 뿐, 깨지면 key를 바꾼다",
+     "check": "runbook(branch)."
+    },
+    {
+     "id": "6",
+     "gist": "hosted runner 동시 실행 한도(Free plan)",
+     "check": "지금의 수로는 닿지 않는다고 적는다."
+    },
+    {
+     "id": "7",
+     "gist": "Linux의 make restore-test는 workflow에 없다(ADR-026의 승인받지 않은 제안)",
+     "check": "P1-004C 영역의 제안이다: 그 영역의 후보와 겹친다."
+    },
+    {
+     "id": "8",
+     "gist": "ADR-022 한계 가운데 남는 것 2·7, 없어지는 것 3·4·5·6·9·10",
+     "check": "adr022-limits-superseded-by-hosted-runners 참조."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-154"
+  },
+  {
+   "key": "ops005-stacked-pr-recurrence-tool-decision10",
+   "title": "OPS-005: 쌓은 PR이 main이 아닌 branch로 merge되는 일의 재발 방지 — 도구의 판정과 기록 꼴 (결정 10)",
+   "description": "셋째 지시 8절의 재발 방지 가운데 절차(ADR-029 결정 4·8, AGENTS.md)는 main에 있다. 감사 도구가 그런 PR을 가려 말하고 `MERGED_ELSEWHERE_REPLACED` 기록으로 닫는 부분(결정 10)은 OPS-004에서 빠져 OPS-005로 옮겨졌고 PR이 없다. 그래서 main의 도구는 #24·#26을 계속 `NOT_VERIFIED`로 낸다. branch의 code는 그 뒤 OPS-006이 크게 바꾼 도구 위에 다시 옮겨야 한다.",
+   "category": "tooling",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-005",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-029 한계 12 끝 항목, 빠진 결정 10",
+    "review_finding": "9차 리뷰: Codex CLI L21·L22, 새 문맥 reviewer Z2·Z3·Z5",
+    "doc": "context/ACTIVE_TASKS.yaml OPS-005, context/audits/2026-12-21_OWNER_INSTRUCTION_3.md 8절"
+   },
+   "original_severity": "low",
+   "record_says": "그것을 닫는 기록의 꼴은 OPS-005가 제안한다. 그때까지 gate 전 검증에서는 결정 7 (나)의 '다른 길'로 확인한다",
+   "main_check": [
+    {
+     "command": "python3 (ACTIVE_TASKS의 OPS-005)",
+     "result": "status IN_PROGRESS, pull_request 없음, delivery.merged NO, note: '검증 script와 ADR의 변경이므로 사용자의 명시 승인 대상'."
+    },
+    {
+     "command": "grep -c 'MERGED_ELSEWHERE\\|mergeable_state' scripts/pr-audit.py",
+     "result": "0 — 결정 10의 code는 main에 없다."
+    },
+    {
+     "command": "git rev-parse --short agent/OPS-005-1; git branch -r --contains agent/OPS-005-1",
+     "result": "00921a1. origin/agent/OPS-004-1이 담고 있어 commit은 원격에 있다. 전용 원격 branch와 PR은 없다."
+    },
+    {
+     "command": "git diff 31072fe 00921a1 --stat -- scripts context/audits/pr_audit_mutations.py",
+     "result": "pr_audit_mutations.py 32, scripts/pr-audit.py 84, scripts/test_pr_audit.py 134줄."
+    },
+    {
+     "command": "git show HEAD:docs/adr/ADR-029.md | grep -n '^[0-9]*\\. \\*\\*'",
+     "result": "결정은 1–9다. 104행이 OPS-005를 가리킨다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "쌓은 PR이 다시 main을 비켜 가도 도구가 그 까닭을 말하지 못하고, 이미 복구한 PR 둘이 감사를 계속 exit 1로 만든다.",
+   "target_phase": "P2",
+   "activation_condition": "지금 시작할 수 있다(구현·test·PR·리뷰·CI). merge는 승인 뒤다. 쌓은 PR은 지금도 쓰인다(#42는 #38 위에 쌓였었다).",
+   "acceptance": "도구가 main이 아닌 base로 merge된 PR을 그렇게 말하고, 대체 기록으로 닫히며, 9차의 low 다섯이 닫히고, 두 reviewer가 통과시키고, 소유자가 승인해 main에 들어간다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/pr-audit.py와 그 test는 검증 script)과 승인된 ADR-029에 결정을 더하는 것이다. task의 note가 명시 승인 대상이라고 적는다.",
+   "members": [
+    {
+     "id": "판정",
+     "gist": "'merged into <base>, not into main'으로 내는 것",
+     "check": "main: grep 0건."
+    },
+    {
+     "id": "기록 꼴",
+     "gist": "CLOSED_UNMERGED.json의 '24'(replaced_by 29) → MERGED_ELSEWHERE_REPLACED",
+     "check": "main의 key는 ['19']뿐이다. branch 00921a1에 '24' 기록이 있다."
+    },
+    {
+     "id": "열린 PR 표시",
+     "gist": "mergeable_state와 main이 아닌 base를 보이는 것, 지우면 PR이 닫히는 base branch 목록",
+     "check": "main: grep 0건."
+    },
+    {
+     "id": "절차",
+     "gist": "결정 10의 절차 (가)–(바)와 그 한계",
+     "check": "main의 ADR-029에는 결정 4·8(쌓은 PR의 절차)까지만 있다."
+    },
+    {
+     "id": "L21·L22·Z2·Z3·Z5",
+     "gist": "9차 리뷰가 결정 10에 낸 low 다섯",
+     "check": "branch 00921a1 그대로다: 고친 commit이 없다."
+    },
+    {
+     "id": "#26",
+     "gist": "#24와 같은 경우(base branch로 merge, #34가 대체)의 기록",
+     "check": "main에 없다."
+    },
+    {
+     "id": "전달",
+     "gist": "PR, CI, 독립 리뷰 둘, 승인",
+     "check": "모두 없다(delivery)."
+    },
+    {
+     "id": "옮기기",
+     "gist": "OPS-006(#31)이 도구를 크게 바꿔 branch의 diff는 그대로 붙지 않는다",
+     "check": "git merge-base origin/main agent/OPS-005-1 → c6d7813, 그 뒤 main에 #31·#33."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-155"
+  },
+  {
+   "key": "closed-unmerged-25-record-missing-on-main",
+   "title": "닫힌 PR #25의 대체 기록(replaced_by 30)이 main의 CLOSED_UNMERGED.json에 없다",
+   "description": "복구 기록은 #30이 main에 들어간 뒤의 문서 PR에서 #25의 기록을 더한다고 적었다. #30은 들어갔고 기록은 아직 main에 없다. 같은 기록이 PR #37의 branch와 push되지 않은 agent/P1-GATE-4에 각각 있다.",
+   "category": "docs",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     25,
+     30,
+     37
+    ],
+    "adr": "ADR-029 결정 6·한계 3",
+    "review_finding": null,
+    "doc": "context/audits/2026-12-21_RECOVERY.md"
+   },
+   "original_severity": "low",
+   "record_says": "#30이 main에 들어간 뒤의 문서 PR에서 CLOSED_UNMERGED.json에 #25의 기록(replaced_by 30)을 더한다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print(list(json.load(open('context/audits/CLOSED_UNMERGED.json')).keys()))\"",
+     "result": "['19']."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/audits/CLOSED_UNMERGED.json | python3 (keys); git show agent/P1-GATE-4:… (keys)",
+     "result": "둘 다 ['19', '25']."
+    },
+    {
+     "command": "gh pr list --state all --json number,state,baseRefName,mergedAt",
+     "result": "#25 CLOSED(merge 없음), #30 MERGED into main 2026-12-22T01:55."
+    },
+    {
+     "command": "(실행하지 않음) python3 scripts/pr-audit.py",
+     "result": "돌리지 않았다. 도구의 규칙으로는 기록 없는 닫힌 PR은 CLOSED_UNRESOLVED(exit 1)다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "감사 도구가 이미 대체된 PR을 풀리지 않은 것으로 세어 task 경계의 점검이 깨끗해지지 않는다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. 두 branch 가운데 먼저 main에 들어가는 쪽이 닫는다.",
+   "acceptance": "main의 CLOSED_UNMERGED.json에 #25의 기록이 있고 그 변경이 독립 리뷰를 받았다(ADR-029 결정 6).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-124"
+  },
+  {
+   "key": "ops-task-records-stale-on-main",
+   "title": "main의 task 기록이 실제와 다르다: OPS-004·OPS-006·OPS-008이 IN_REVIEW, OPS-006·OPS-008은 merged NO",
+   "description": "세 task의 PR은 main에 들어갔는데 ACTIVE_TASKS의 `status`와 `delivery`가 그 전 상태다. push되지 않은 agent/P1-GATE-4가 OPS-004·OPS-006을 DONE으로 고쳤고, OPS-008은 어느 branch도 고치지 않았다. OPS-003의 제목도 지난 구성(self-hosted)을 말한다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27,
+     31,
+     33,
+     46
+    ],
+    "adr": "ADR-029 결정 1·5",
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml"
+   },
+   "original_severity": "low",
+   "record_says": "OPS-006이 main에 들어가고 그 reviewer가 B11-M1을 닫았다고 한 뒤에 DONE으로 바꾼다",
+   "main_check": [
+    {
+     "command": "git show HEAD:context/ACTIVE_TASKS.yaml | python3 (OPS 항목의 status와 delivery.merged)",
+     "result": "OPS-004 IN_REVIEW(merged YES 7f1d88d), OPS-005 IN_PROGRESS, OPS-006 IN_REVIEW(merged NO), OPS-008 IN_REVIEW(merged NO)."
+    },
+    {
+     "command": "git log --oneline -1 a444915; git log --oneline -1 0d20e58",
+     "result": "a444915 OPS-006 (#31), 0d20e58 OPS-008 (#46) — 둘 다 main에 있다."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/ACTIVE_TASKS.yaml | python3 (같은 칸)",
+     "result": "OPS-004 DONE, OPS-006 DONE(merged YES a444915). OPS-008 항목은 없다(branch가 #46보다 앞에서 갈라졌다)."
+    },
+    {
+     "command": "git branch -r --contains agent/P1-GATE-4 | wc -l",
+     "result": "0 — push되지 않았다."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml | python3 (같은 칸)",
+     "result": "OPS-006·OPS-008 IN_REVIEW, merged NO 그대로다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "ADR-029가 막으려던 것(기록과 실제의 차이)이 운영 task 자신에게 남아 gate 전 검증과 backlog 연결이 틀린 상태를 읽는다.",
+   "target_phase": "P1",
+   "activation_condition": "지금(P1 gate 보고서 전).",
+   "acceptance": "OPS-004·006·008이 DONE이고 `delivery`의 merged·main_verified가 merge commit과 main의 CI run을 적는다. OPS-003의 제목이나 note가 대체를 말한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "OPS-004",
+     "gist": "IN_REVIEW → DONE (B11-M1은 #31에서 닫혔다)",
+     "check": "agent/P1-GATE-4가 고쳤다(미push). gate 보고서 초안 315행은 이 읽기를 소유자에게 확인해 달라고 적는다."
+    },
+    {
+     "id": "OPS-006",
+     "gist": "IN_REVIEW, merged NO → DONE a444915",
+     "check": "agent/P1-GATE-4와 PR #37의 branch가 각각 고쳤다. main은 그대로다."
+    },
+    {
+     "id": "OPS-008",
+     "gist": "IN_REVIEW, merged NO → DONE 0d20e58, 3차 둘 다 PASS",
+     "check": "어느 branch에도 없다. HANDOFF 3–6행도 'IN_REVIEW, DONE이 아니다'다."
+    },
+    {
+     "id": "OPS-003",
+     "gist": "제목 'CI를 self-hosted runner로 전환': OPS-007이 대체했다는 말이 없다",
+     "check": "main 그대로다."
+    },
+    {
+     "id": "OPS-007",
+     "gist": "항목 없음",
+     "check": "ops007-no-task-record-on-main으로 뺐다."
+    },
+    {
+     "id": "다른 영역",
+     "gist": "P1-002C·P1-004B·P1-004C·P1-006도 main에서 IN_REVIEW·merged NO다",
+     "check": "agent/P1-GATE-4와 PR #37의 branch가 고쳤다: 그 영역의 후보와 겹친다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-156"
+  },
+  {
+   "key": "instr1-sec7-doc-reconciliation-unfinished",
+   "title": "첫 지시 7절의 문서 대조(TASK_CATALOG·TRACEABILITY·ROADMAP)가 끝나지 않았다",
+   "description": "첫 지시 7절은 상태 문서들을 실제와 대조하라고 했다. 감사 기록은 TASK_CATALOG·TRACEABILITY·ROADMAP과의 대조를 '쌓은 branch 끝에서 하고 여기에 적는다'고 남겼고 그 뒤의 기록이 없다. TASK_CATALOG는 지금도 '상태는 모두 NOT_STARTED'라고 적고 OPS task가 하나도 없다.",
+   "category": "docs",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-029 '한 번 하는 일'",
+    "review_finding": null,
+    "doc": "context/audits/2026-12-21_PR_AUDIT.md 52–54행, context/audits/2026-12-21_OWNER_INSTRUCTION.md 7절"
+   },
+   "original_severity": "none",
+   "record_says": "아직 고치지 않은 것 … TASK_CATALOG·TRACEABILITY·ROADMAP과의 대조. 쌓은 branch 끝에서 하고 여기에 적는다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | sed -n '3p'",
+     "result": "'상태는 모두 NOT_STARTED. …'."
+    },
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | grep -c 'OPS-'; git show HEAD:docs/ROADMAP.md | grep -c 'OPS-'",
+     "result": "0, 0."
+    },
+    {
+     "command": "git log --oneline -5 -- docs/TASK_CATALOG.md",
+     "result": "마지막 변경은 ffd1b29(#20, 2026-12-20): 감사 뒤에 고친 적이 없다."
+    },
+    {
+     "command": "gh pr view 27 --json body",
+     "result": "'지시 4절(정상화)과 7절(문서 대조)은 끝나지 않았다'."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/gates/P1_GATE.md | sed -n '332p'",
+     "result": "gate 보고서 초안은 TRACEABILITY의 P1 행이 main과 맞다고 적는다(초안, 미push)."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "task 목록 문서가 실제 진행을 말하지 않아 다음 Phase 계획이 낡은 문서에서 시작한다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서와 함께, 또는 이번 backlog 조사의 문서 반영 때.",
+   "acceptance": "세 문서를 실제와 대조한 결과가 감사 기록에 적히고, TASK_CATALOG의 상태 문장과 운영 task의 자리가 정해진다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-156"
+  },
+  {
+   "key": "owner-instruction-records-off-main",
+   "title": "소유자 지시 원문 가운데 main에 없는 것: 6·7·8·10은 PR #37, 19·21·22는 PR #45의 branch에만 있다",
+   "description": "main의 `context/audits/`에는 지시 1–5, 9, 11(11–18의 요지), 20이 있다. 6·7·8·10과 19·21·22는 열린 PR의 branch에만 있고, 승인 30–38의 기록은 push되지 않은 branch에만 있다. main의 ADR-035는 main에 없는 지시 19를 근거로 들고, main에서 동작하는 hosted runner 전환의 승인 근거(지시 6의 7절)도 main에 없다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": null,
+    "pr": [
+     37,
+     45
+    ],
+    "adr": "ADR-035 38행, ADR-032 '승인' (branch)",
+    "review_finding": null,
+    "doc": "context/audits/"
+   },
+   "original_severity": "none",
+   "record_says": "소유자 지시 19이고 PR #45가 기록한다",
+   "main_check": [
+    {
+     "command": "ls context/audits/",
+     "result": "OWNER_INSTRUCTION(1), _2, _3, _4, _5, _9, _11, _20과 감사·복구 기록, CLOSED_UNMERGED.json. 그리고 commit되지 않은 _23(이번 조사의 지시)."
+    },
+    {
+     "command": "git ls-tree --name-only origin/agent/OPS-007-2 context/audits/ | grep INSTRUCTION",
+     "result": "_6, _7, _8, _10이 더 있다."
+    },
+    {
+     "command": "git ls-tree --name-only origin/agent/P1-003E-1 context/audits/ | grep INSTRUCTION",
+     "result": "_19, _21, _22가 더 있다."
+    },
+    {
+     "command": "git ls-tree --name-only agent/P1-GATE-4 context/audits/ | grep APPROVALS",
+     "result": "2026-12-23_OWNER_APPROVALS_30_38.md(미push)."
+    },
+    {
+     "command": "grep -n '지시 19' docs/adr/ADR-035.md",
+     "result": "38행: '소유자 지시 19이고 PR #45가 기록한다'."
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "main에서 이미 동작하는 변경의 승인 근거를 main만 읽어서는 찾을 수 없다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37과 PR #45가 main에 들어갈 때 풀린다. 어느 쪽이 오래 걸리면 원문 파일만 따로 올릴 수 있다.",
+   "acceptance": "main의 `context/audits/`에 지시 6·7·8·10·19·21·22의 원문과 승인 30–38의 기록이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1–5",
+     "gist": "2026-12-21의 지시 다섯",
+     "check": "main에 있다."
+    },
+    {
+     "id": "6",
+     "gist": "hosted runner 전환과 그 승인(7절)",
+     "check": "PR #37의 branch에만 있다. main의 workflow가 이 승인으로 들어갔다."
+    },
+    {
+     "id": "7·8·10",
+     "gist": "병렬 개발, 자동 merge 관리, Development First",
+     "check": "PR #37의 branch에만 있다."
+    },
+    {
+     "id": "9",
+     "gist": "2026-12-22의 지시",
+     "check": "main에 있다."
+    },
+    {
+     "id": "11–18",
+     "gist": "두 번째 Mac과 병렬 개발: 요지 한 파일(접속 정보는 지시대로 뺐다)",
+     "check": "main에 있다. 지시마다의 파일은 없다."
+    },
+    {
+     "id": "19·21·22",
+     "gist": "P1 완료 조건과 P2 조건부 승인, Antigravity CLI(19), 그 뒤 지시",
+     "check": "PR #45의 branch에만 있다."
+    },
+    {
+     "id": "20",
+     "gist": "리뷰의 진행",
+     "check": "main에 있다."
+    },
+    {
+     "id": "23",
+     "gist": "backlog 소급 조사(이번 작업)",
+     "check": "조사 worktree의 commit되지 않은 파일이다."
+    },
+    {
+     "id": "승인 30–38",
+     "gist": "2026-12-23의 일괄 승인 기록",
+     "check": "agent/P1-GATE-4에만 있다(미push)."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-157"
+  },
+  {
+   "key": "recovery-backup-refs-cleanup",
+   "title": "복구 때 만든 backup ref 22개가 남아 있다: 소유자 확인 뒤에 지운다고 적었다",
+   "description": "2026-12-21의 복구는 `refs/backup/recovery-20261221/` 아래에 ref를 만들었고, 복구가 main에 들어가고 소유자가 확인한 뒤에 지운다고 적었다. 복구는 main에 들어갔고 ref는 그대로다. OPS-005의 branch처럼 아직 main에 없는 작업을 가리키는 ref가 섞여 있다.",
+   "category": "ops",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27,
+     29,
+     30,
+     34
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/audits/2026-12-21_RECOVERY.md"
+   },
+   "original_severity": "none",
+   "record_says": "복구가 main에 들어가고 사용자가 확인한 뒤에 지운다",
+   "main_check": [
+    {
+     "command": "git for-each-ref refs/backup | wc -l",
+     "result": "22."
+    },
+    {
+     "command": "gh pr list --state all --json number,state,baseRefName",
+     "result": "복구 PR #29, #30, #34는 모두 main으로 MERGED다."
+    },
+    {
+     "command": "git for-each-ref refs/backup | grep ops004-with-decision10",
+     "result": "refs/backup/recovery-20261221/ops004-with-decision10-00921a1이 있다(OPS-005의 내용)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "지워도 되는 ref와 아직 필요한 ref가 섞인 채로 쌓인다.",
+   "target_phase": "P1",
+   "activation_condition": "소유자가 복구 결과를 확인한 뒤. OPS-005가 닫히기 전에는 그 ref를 지우지 않는다.",
+   "acceptance": "소유자의 확인이 기록되고, main에 다 들어간 것을 가리키는 ref만 지워졌으며 남긴 ref와 까닭이 적혀 있다.",
+   "needs_approval": true,
+   "approval_reason": "기록이 소유자의 확인을 조건으로 적었고 ref 삭제는 되돌리기 어렵다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-065"
+  },
+  {
+   "key": "instr7-8-parallel-dev-state-and-speed-measurement",
+   "title": "지시 7·8의 한 번 하는 일 가운데 main에 기록이 없는 것: 개발 속도의 측정, 병렬 개발 상태의 인계 기록",
+   "description": "지시 7의 12절은 기존 기록으로 task별 구현·리뷰·CI 대기·승인 대기 시간을 재어 병목을 고치라고 했고, 13절과 지시 8의 12절은 병렬 개발 상태와 미병합·승인 대기 PR을 인계 문서에 유지하라고 했다. main에는 그 측정도, HANDOFF의 그런 절도 없다. 지시의 원문도 PR #37의 branch에만 있다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": null,
+    "pr": [
+     37
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "PR #37의 branch의 context/audits/2026-12-22_OWNER_INSTRUCTION_7.md 12–13절, _8.md 9·12절"
+   },
+   "original_severity": "none",
+   "record_says": "측정 결과를 기반으로 병목을 개선한다. 측정을 위해 별도의 대규모 시스템을 개발하지 않는다",
+   "main_check": [
+    {
+     "command": "grep -rln '개발 속도\\|리뷰 반복 횟수\\|PR 생성부터 Merge' context docs",
+     "result": "main에 없다(0건)."
+    },
+    {
+     "command": "git show HEAD:context/HANDOFF.md | grep -n '병렬 개발\\|Agent별\\|담당'",
+     "result": "0건."
+    },
+    {
+     "command": "git grep -l '개발 속도 측정' origin/agent/OPS-007-2 -- context docs",
+     "result": "지시 7의 원문 파일뿐이다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "지시가 요구한 측정 없이 병목 판단이 인상에 기댄다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. 지시가 별도의 큰 작업으로 키우지 말라고 했으므로 기존 기록(PR·CI의 시각)으로 한 번 잰다.",
+   "acceptance": "task별 PR 생성부터 merge까지의 시간과 리뷰 회차 수를 기존 기록으로 잰 표가 한 번 적히고, HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "low",
+   "registered_as": "BL-156"
+  },
+  {
+   "key": "adr029-limit1-validator-does-not-check-delivery",
+   "title": "validator가 task의 `delivery`를 검사하지 않는다: '따로 제안한다'고 적고 제안이 없다",
+   "description": "ADR-029 한계 1은 `delivery` 검사를 검증 script의 변경으로 따로 제안한다고 적었다. 그 제안은 어느 task에도 없고 main의 validator에는 `delivery`라는 낱말이 없다. 그 사이 merge된 task 일곱의 `delivery`가 낡은 채로 남았다(ops-task-records-stale-on-main).",
+   "category": "tooling",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-029 한계 1",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-029.md '한계' 1"
+   },
+   "original_severity": "none",
+   "record_says": "validator는 `delivery`를 검사하지 않는다. 검사를 넣는 것은 검증 script의 변경이고 따로 제안한다",
+   "main_check": [
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | grep -c delivery",
+     "result": "0."
+    },
+    {
+     "command": "git show HEAD:context/ACTIVE_TASKS.yaml | python3 (title·note에서 'delivery 검사' task 찾기)",
+     "result": "그런 task가 없다."
+    },
+    {
+     "command": "git diff -- scripts/validate_bundle.py (조사 worktree의 commit되지 않은 변경)",
+     "result": "OPS-009가 backlog와 task의 status를 맞춰 보는 검사를 더하는 중이다. `delivery`의 칸은 보지 않는다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "DONE인데 merged가 NO인 것 같은 어긋난 기록을 기계가 잡지 못해 사람이 볼 때까지 남는다.",
+   "target_phase": "P2",
+   "activation_condition": "지금 제안할 수 있다. OPS-009의 backlog 검사와 같은 자리에 넣는 것이 자연스럽다.",
+   "acceptance": "status가 DONE인 task는 delivery.merged와 main_verified가 YES로 시작하고, IN_REVIEW인데 merged가 YES인 것 같은 모순을 validator가 거부한다. 그 변형이 test에 있다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): merge에 소유자의 명시 승인이 필요하다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-158"
+  },
+  {
+   "key": "ops006-open-lows-adr029-text",
+   "title": "OPS-006 열린 low — ADR-029 한계 8·10과 감사 문서의 문장 (merge 뒤의 문서 commit에서 고친다고 한 여섯)",
+   "description": "PR #31의 3차 리뷰는 둘 다 PASS였고 남은 low 여섯을 'merge 뒤의 문서 commit에서 고친다'고 적었다. 그 commit은 main에 없다. B14-L1은 문장만이 아니다: ZWJ·ZWNJ가 든 branch 이름의 PR이 하나라도 있으면 감사가 exit 2로 멈춘다는 대가를 한계에 적는 것이다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-006",
+    "pr": [
+     31
+    ],
+    "adr": "ADR-029 한계 8·10",
+    "review_finding": "Codex CLI 3차 A14-L1–L5, 새 문맥 reviewer 3차 L1(= Codex B14-L1)",
+    "doc": "PR #31 본문 '3차에서 열린 low'"
+   },
+   "original_severity": "low",
+   "record_says": "3차에서 열린 low (merge 뒤의 문서 commit에서 고친다. 모두 문장이다)",
+   "main_check": [
+    {
+     "command": "grep -c 'ZWJ\\|ZWNJ' docs/adr/ADR-029.md",
+     "result": "0 — B14-L1의 대가가 적혀 있지 않다."
+    },
+    {
+     "command": "grep -n 'strip' docs/adr/ADR-029.md",
+     "result": "0건 — A14-L3이 그대로다."
+    },
+    {
+     "command": "git log --oneline a444915..HEAD -- docs/adr/ADR-029.md",
+     "result": "#31 뒤에 ADR-029를 고친 commit이 없다."
+    },
+    {
+     "command": "python3 (ACTIVE_TASKS의 OPS-006 delivery)",
+     "result": "열린 low로 B12-L1·L4·L5·L6, B12-L3 나머지, B12-L7의 가정을 적고 있고 status는 IN_REVIEW다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "약속한 문서 commit이 잊히고, 감사가 멈추는 조건 하나가 한계에 없어 그때 원인을 찾기 어렵다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. 승인된 ADR의 한계 문장을 사실에 맞추는 것이고 결정을 바꾸지 않는다.",
+   "acceptance": "여섯 문장이 고쳐지고 같은 reviewer가 닫았다고 PR에 적힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "A14-L1",
+     "gist": "한계 8의 'zero-width 문자는 거부': Python이 출력되는 글자로 보는 보이지 않는 문자가 있다",
+     "check": "한계 8에 'zero-width 문자 … 든 이름은 꼴이 틀린 기록이다' 그대로다."
+    },
+    {
+     "id": "A14-L2",
+     "gist": "'U+0080–U+009F를 통과시켰다'에서 U+0085는 빠진다",
+     "check": "문장 그대로다."
+    },
+    {
+     "id": "A14-L3",
+     "gist": "한계 10이 실행기가 stderr를 strip한 뒤 마지막 줄을 본다는 것을 적지 않는다",
+     "check": "grep strip 0건."
+    },
+    {
+     "id": "A14-L4",
+     "gist": "옛 감사 문서의 '그 전 commit'이 어느 commit인지 모호하다(16f1391)",
+     "check": "고친 commit이 없다."
+    },
+    {
+     "id": "A14-L5",
+     "gist": "증거 파일 첫 줄의 '열다섯과 셋'이 정의가 바뀐 변형의 수와 다르다",
+     "check": "고친 commit이 없다."
+    },
+    {
+     "id": "B14-L1",
+     "gist": "ZWJ·ZWNJ나 새 Unicode 문자의 branch 이름이 있으면 감사 전체가 exit 2로 멈춘다",
+     "check": "grep ZWJ 0건. 이 저장소의 branch는 agent/… 꼴이어서 지금은 닿지 않는다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-091"
+  },
+  {
+   "key": "ops006-deferred-lows-recorded-as-limits",
+   "title": "OPS-006에서 Codex가 '미뤄도 된다'고 한 low — 감사 도구(scripts/pr-audit.py)와 그 test",
+   "description": "PR #31은 Codex CLI가 미뤄도 된다고 하고 기록된 한계로 센 low 열한 가지를 적었다. 후속 task를 약속하지 않았고 모두 멈추거나 덜 세는 쪽이 아니라 안전한 쪽으로 틀리는 것으로 적혀 있다.",
+   "category": "tooling",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-006",
+    "pr": [
+     31
+    ],
+    "adr": "ADR-029 한계 8·10·12",
+    "review_finding": "Codex CLI 1–3차 B12-L1·L3·L4·L5·L6·L7, B13-L2, B14-L2–L5",
+    "doc": "PR #31 본문"
+   },
+   "original_severity": "low",
+   "record_says": "Codex가 '미뤄도 된다'고 하고 기록된 한계로 센 것",
+   "main_check": [
+    {
+     "command": "gh pr view 31 --json body",
+     "result": "열한 가지가 한 문단에 적혀 있다. 고친다는 약속은 없다."
+    },
+    {
+     "command": "git log --oneline a444915..HEAD -- scripts/pr-audit.py scripts/test_pr_audit.py",
+     "result": "#31 뒤에 도구를 고친 commit이 없다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "도구를 다시 고칠 때(OPS-005) 같은 자리의 가정이 그대로 남는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "OPS-005가 scripts/pr-audit.py와 그 test를 고칠 때 함께 본다.",
+   "acceptance": "OPS-005의 PR이 이 목록을 다시 보고 닫거나 남긴 까닭을 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "B12-L1",
+     "gist": "check run 이름의 구분",
+     "check": "한계로 적힘."
+    },
+    {
+     "id": "B12-L3 나머지",
+     "gist": "원문은 PR에 gist가 없다",
+     "check": "확인하지 못했다."
+    },
+    {
+     "id": "B12-L4",
+     "gist": "test의 gh stub이 인자의 경계를 남기지 않는다",
+     "check": "test 변경 없음."
+    },
+    {
+     "id": "B12-L5",
+     "gist": "원문은 PR에 gist가 없다",
+     "check": "확인하지 못했다."
+    },
+    {
+     "id": "B12-L6",
+     "gist": "변형 실행기 test가 보지 않는 조건 여섯",
+     "check": "변경 없음."
+    },
+    {
+     "id": "B12-L7",
+     "gist": "남은 가정",
+     "check": "ACTIVE_TASKS의 OPS-006 delivery에도 적혀 있다."
+    },
+    {
+     "id": "B13-L2 나머지",
+     "gist": "보이지 않는 결합 문자만 든 note",
+     "check": "변경 없음."
+    },
+    {
+     "id": "B14-L2",
+     "gist": "출력되지만 git이 받지 않는 이름(fix:bad)",
+     "check": "변경 없음."
+    },
+    {
+     "id": "B14-L3",
+     "gist": "stdout의 encoding",
+     "check": "변경 없음."
+    },
+    {
+     "id": "B14-L4·L5",
+     "gist": "test가 따로 지키지 않는 조건",
+     "check": "변경 없음."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-159"
+  },
+  {
+   "key": "adr029-limits-accepted",
+   "title": "ADR-029의 한계 (받아들인 것: 감사 도구가 보지 않거나 안전한 쪽으로 틀리는 것)",
+   "description": "ADR-029 '한계' 열둘 가운데 후속을 약속하지 않은 것이다. 1번(delivery 검사), 4번(보호 규칙), 12번의 끝 항목(OPS-005)은 따로 뺐다.",
+   "category": "tooling",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27,
+     31
+    ],
+    "adr": "ADR-029 한계 2·3·5–12",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-029.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "안전한 쪽으로 틀린다",
+   "main_check": [
+    {
+     "command": "awk '/^## .*한계/{f=1;next} /^## /{f=0} f' docs/adr/ADR-029.md",
+     "result": "한계 1–12와 그 아래 항목을 읽었다."
+    },
+    {
+     "command": "git log --oneline a444915..HEAD -- scripts/pr-audit.py",
+     "result": "#31 뒤 변경 없음: 한계의 문장과 code가 같은 때의 것이다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "한계를 모르고 도구의 exit 0을 '모두 main에 있다'로 읽는다.",
+   "target_phase": "none",
+   "activation_condition": "도구를 고칠 때 다시 본다.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "2",
+     "gist": "MERGED_INTO_MAIN은 지금 main에 남아 있다는 뜻이 아니다, 이름 없는 revert는 못 본다",
+     "check": "결정 7의 (다)·(라)가 본다."
+    },
+    {
+     "id": "3",
+     "gist": "대체·폐기의 판단은 CLOSED_UNMERGED.json의 기록에 기댄다",
+     "check": "기록 변경은 독립 리뷰를 받는다."
+    },
+    {
+     "id": "5",
+     "gist": "변경이 main에 있는데 NOT_VERIFIED로 내는 경우 다섯",
+     "check": "gate 보고서에서 손으로 확인한다(#32가 그랬다)."
+    },
+    {
+     "id": "6",
+     "gist": "리뷰와 승인의 상태를 모른다",
+     "check": "결정 6의 첫 항목이 본다."
+    },
+    {
+     "id": "7",
+     "gist": "도구의 test가 docs-check에 들어가 CI 시간을 늘린다",
+     "check": "hosted runner로 옮긴 뒤 여유가 커졌다."
+    },
+    {
+     "id": "8",
+     "gist": "branch 이름의 꼴 규칙: 출력되는 글자만",
+     "check": "문장 수정은 ops006-open-lows-adr029-text."
+    },
+    {
+     "id": "9",
+     "gist": "git이 스스로 시작하는 것 가운데 넷만 막는다",
+     "check": "그대로."
+    },
+    {
+     "id": "10",
+     "gist": "변형 실행기는 단언 실패의 원인까지 가리지 않는다, 목록에 없는 변형 하나",
+     "check": "그대로."
+    },
+    {
+     "id": "11",
+     "gist": "GIT_ 환경을 물려받지 않는다: 환경으로 준 설정은 안 보인다, PATH의 다른 git·gh, shallow clone",
+     "check": "그대로."
+    },
+    {
+     "id": "12",
+     "gist": "origin은 github.com의 세 가지 url 꼴만, 실패한 명령의 말은 싣지 않는다, main은 한 번만 견준다",
+     "check": "끝 항목(main이 아닌 branch로의 merge)은 OPS-005로 뺐다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-159"
+  },
+  {
+   "key": "adr029-limit12-nonmain-merge-verdict",
+   "title": "ADR-029 한계 12 끝 항목: main이 아닌 branch로 merge된 PR의 판정은 OPS-005가 제안한다",
+   "description": "도구는 그런 PR을 `NOT_VERIFIED`로 내고, 변경이 다른 PR로 main에 들어간 뒤에도 그 줄이 남는다. 닫는 기록의 꼴은 OPS-005에 있다.",
+   "category": "tooling",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-005",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-029 한계 12 끝 항목",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-029.md 104행"
+   },
+   "original_severity": "low",
+   "record_says": "그것을 닫는 기록의 꼴은 OPS-005가 제안한다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-029.md | sed -n '104p'",
+     "result": "OPS-005를 가리킨다."
+    },
+    {
+     "command": "grep -c 'MERGED_ELSEWHERE' scripts/pr-audit.py",
+     "result": "0."
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "ops005-stacked-pr-recurrence-tool-decision10과 같다(ACTIVE_TASKS의 OPS-005).",
+   "priority": "Medium",
+   "risk": "ops005 후보와 같다.",
+   "target_phase": "P2",
+   "activation_condition": "OPS-005와 함께.",
+   "acceptance": "OPS-005의 수용 기준과 같다.",
+   "needs_approval": true,
+   "approval_reason": "OPS-005와 같다(검증 script와 승인된 ADR의 변경).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-155"
+  },
+  {
+   "key": "ops004-b11-m1-failed-command-output",
+   "title": "OPS-004 11차의 medium(B11-M1: 실패한 명령의 말을 url만 가리고 싣는다)은 OPS-006으로 닫혔다",
+   "description": "PR #27은 Codex CLI의 medium 하나가 열린 채로 main에 들어갔다. PR #31이 도구가 실패한 명령의 말과 인자를 싣지 않게 고쳤고 3차에서 두 reviewer가 PASS를 냈다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27,
+     31
+    ],
+    "adr": "ADR-029 한계 12",
+    "review_finding": "Codex CLI 11차 B11-M1",
+    "doc": "PR #27 comment, PR #31 본문"
+   },
+   "original_severity": "medium",
+   "record_says": "그 수정은 OPS-006(PR #31)이다",
+   "main_check": [
+    {
+     "command": "grep -n 'what it said is not shown here' scripts/pr-audit.py scripts/test_pr_audit.py",
+     "result": "pr-audit.py 127행, test_pr_audit.py 999·1006행."
+    },
+    {
+     "command": "gh pr view 31 --json body",
+     "result": "3차 bf0eb0d: Codex CLI 기록 PASS·code PASS(B13-M1 닫힘), 새 문맥 reviewer PASS."
+    },
+    {
+     "command": "git log --oneline -1 a444915",
+     "result": "main에 있다(#31)."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #31(main a444915), scripts/pr-audit.py:127, scripts/test_pr_audit.py:999·1006.",
+   "priority": "Low",
+   "risk": "남은 것은 기록뿐이다(OPS-004가 아직 IN_REVIEW로 적혀 있다).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "instr3-sec4-stacked-pr-normalization",
+   "title": "셋째 지시 4절의 정상화: main을 비켜 간 PR 셋(#24·#25·#26)의 변경은 main에 들어갔다",
+   "description": "PR #27은 4절(정상화)이 끝나지 않았다고 적었다. 그 뒤 세 변경은 #29, #30, #34로 main에 들어갔다. 남은 것은 도구의 기록 꼴(OPS-005)과 #25의 대체 기록이다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     24,
+     25,
+     26,
+     29,
+     30,
+     34
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/audits/2026-12-21_RECOVERY.md, PR #27 본문"
+   },
+   "original_severity": "none",
+   "record_says": "지시 4절(정상화)과 7절(문서 대조)은 끝나지 않았다",
+   "main_check": [
+    {
+     "command": "gh pr list --state all --json number,state,baseRefName,mergedAt",
+     "result": "#29 MERGED main 2026-12-21T12:54, #30 MERGED main 2026-12-22T01:55, #34 MERGED main 2026-12-22T06:10. #24·#26은 자기 base branch로 MERGED, #25는 CLOSED."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #29(P1-004E), #30(P1-004B), #34(P1-006)가 main에 있다.",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "pr33-lows-l7-l8-l9",
+   "title": "PR #33의 열린 low L7·L8·L9(감사·복구 기록의 문장)는 main에서 고쳐졌다",
+   "description": "PR #33은 L7·L8을 OPS-006의 문서 commit에서 고친다고 적었다. main의 감사 기록 제목과 본문, 복구 기록의 P1-004B 줄이 그 뒤 고쳐져 있다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     33,
+     31
+    ],
+    "adr": null,
+    "review_finding": "PR #33의 리뷰 L7·L8·L9",
+    "doc": "context/audits/2026-12-21_PR_AUDIT.md, context/audits/2026-12-21_RECOVERY.md"
+   },
+   "original_severity": "low",
+   "record_says": "OPS-006(PR #31)의 문서 commit에서 고친다",
+   "main_check": [
+    {
+     "command": "grep -n '처음 쓰고 그 뒤 고쳐 적었다\\|결정 10·OPS-005' context/audits/2026-12-21_PR_AUDIT.md",
+     "result": "113행의 절 제목이 '… 처음 쓰고 그 뒤 고쳐 적었다: 2026-12-22 01시경, 06:30경'이고 117행에 '결정 10·OPS-005'가 있다."
+    },
+    {
+     "command": "grep -n '2026-12-22 고침' context/audits/2026-12-21_RECOVERY.md",
+     "result": "75행(P1-004B 줄)에 고친 덧말이 있다."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "context/audits/2026-12-21_PR_AUDIT.md의 절 제목과 본문, 2026-12-21_RECOVERY.md의 '2026-12-22 고침'(PR #31로 main에 있다).",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-201"
+  },
+  {
+   "key": "main-branch-protection-not-enabled",
+   "title": "main에 GitHub의 보호 규칙이 없다: 켜는 것은 소유자의 결정 (ADR-018 한계 1, ADR-020 C5, ADR-029 한계 4)",
+   "description": "조건부 merge의 조건 아홉은 지침을 따르는 agent의 절차로만 지켜진다. SDLC 명세는 보호를 원격 저장소가 강제한다고 적고, 전환 gate의 TG-09는 이 항목의 답 없이는 BLOCKED다. 저장소가 public이 된 뒤에도 그대로라고 PR #37이 적는다. PR #36이 리뷰 전에 main에 들어간 일은 이 통제가 없어 가능했다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-001",
+    "pr": [
+     18,
+     20,
+     37
+    ],
+    "adr": "ADR-018 한계 1·승인받는 것 4, ADR-020 C5, ADR-029 한계 4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-018.md 한계 1, docs/DEVELOPMENT_TRANSITION.md 49행"
+   },
+   "original_severity": "none",
+   "record_says": "보호 규칙을 켜는 것은 사용자의 결정이다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-018.md | awk '/한계/,0' | sed -n '2p'",
+     "result": "'main에 GitHub의 보호 규칙이 없다(2026-12-20에 확인: branch protection 없음, ruleset 없음)'."
+    },
+    {
+     "command": "git show HEAD:docs/DEVELOPMENT_TRANSITION.md | sed -n '49p'",
+     "result": "'이 저장소의 main에 필수 CI와 독립 승인이 GitHub에서 강제된다 … 켜는 것은 사용자다. GitHub 계정이 하나인 동안에는 필수 리뷰 …'."
+    },
+    {
+     "command": "grep -n 'branch protection' docs/specifications/SDLC.md",
+     "result": "3행: 'branch protection enforced by remote repository not prompt'."
+    },
+    {
+     "command": "(실행하지 않음) 보호 규칙·ruleset 조회",
+     "result": "brief의 허용 명령 밖이다. 마지막 기록은 2026-12-22의 '없다'다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "리뷰나 CI를 거치지 않은 변경이 main에 들어가는 것을 막는 것이 절차뿐이고, P4 전환 gate의 한 항목이 닫히지 않는다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 계획 전에 답을 받는다(gate 보고서 초안의 분류). 늦어도 P3의 TG-09 전이다. 필수 CI check만 먼저 켜는 것은 계정이 하나여도 된다.",
+   "acceptance": "소유자가 켤 규칙(필수 CI check, 필수 리뷰의 방식)을 정하고, 켰다면 조회 결과가 기록되며, ADR-018 한계 1과 ADR-020 C5가 그 답으로 고쳐진다.",
+   "needs_approval": true,
+   "approval_reason": "보안·권한 모델과 대상 branch의 보호 규칙에 대한 결정이다. 저장소 설정은 소유자의 것이다(권한 범위를 넘는 외부 시스템 작업).",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-161"
+  },
+  {
+   "key": "adr020-c5-main-protection-rules",
+   "title": "ADR-020 C5: main의 보호 규칙",
+   "description": "ADR-018 한계 1과 같은 결정을 전환 gate 쪽에서 적은 것이다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C5",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 51행"
+   },
+   "original_severity": "none",
+   "record_says": "사용자가 답하기 전까지 아래에 적은 보수적 해석으로 두고",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '51p'",
+     "result": "C5의 글이 있고 답은 적혀 있지 않다."
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "main-branch-protection-not-enabled와 같다.",
+   "priority": "High",
+   "risk": "main-branch-protection-not-enabled와 같다.",
+   "target_phase": "P2",
+   "activation_condition": "같다.",
+   "acceptance": "같다.",
+   "needs_approval": true,
+   "approval_reason": "같다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-161"
+  },
+  {
+   "key": "adr018-decisions-4-6-approval-not-recorded",
+   "title": "ADR-018의 상태 줄이 아직 결정 4–6과 한계를 '제안 (승인 필요)'로 적는다",
+   "description": "PR #18은 소유자가 merge했지만 결정 4–6(정책과 충돌 없음, low risk의 경계, merge 절차)과 한계 1(보호 규칙 없이 조건부 merge를 시작하는 것)의 승인을 따로 적은 기록이 없다. 그 결정들은 그 뒤 모든 조건부 merge의 근거로 쓰이고 있다.",
+   "category": "docs",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-001",
+    "pr": [
+     18
+    ],
+    "adr": "ADR-018 상태 줄, '승인받는 것' 1–4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-018.md 3행, context/ACTIVE_TASKS.yaml OPS-001 note"
+   },
+   "original_severity": "none",
+   "record_says": "ADR-018의 상태 줄은 고치지 않았다: 결정 4~6의 승인을 따로 적은 기록은 없다",
+   "main_check": [
+    {
+     "command": "sed -n '3p' docs/adr/ADR-018.md",
+     "result": "'결정 1~3은 사용자 지시 (2026-12-20). 결정 4~6 … 과 한계는 제안 (승인 필요) 이다.'"
+    },
+    {
+     "command": "git show HEAD:docs/adr/ADR-018.md | sed -n '107,111p'",
+     "result": "'승인받는 것' 1–4가 그대로 있다."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/gates/P1_GATE.md | grep -n 'ADR 상태 줄'",
+     "result": "220행: 'P2 전' 항목으로 'ADR 상태 줄'을 든다(초안)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "운영 규칙의 근거가 문서로는 승인 전 상태여서 뒤에 범위 다툼이 생길 수 있다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate의 승인 요청에 함께 묶는다.",
+   "acceptance": "소유자가 '승인받는 것' 1–4를 승인했다는(또는 고친다는) 말이 상태 줄에 원문과 함께 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "승인된 것으로 적는 일 자체가 소유자의 결정을 요구한다(gate인 운영 지침의 근거 ADR).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-088"
+  },
+  {
+   "key": "adr018-limits-accepted",
+   "title": "ADR-018의 한계 (받아들인 것 2–6)",
+   "description": "한계 여섯 가운데 후속을 약속하지 않은 다섯이다. 1번(보호 규칙)은 따로 뺐다.",
+   "category": "process",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-001",
+    "pr": [
+     18
+    ],
+    "adr": "ADR-018 한계 2–6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-018.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "PR의 기록으로만 구분된다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-018.md | awk '/^## .*한계/{f=1;next} /^## /{f=0} f'",
+     "result": "한계 1–6을 읽었다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(설계의 경계).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "2",
+     "gist": "GitHub 계정이 하나: 승인 주체가 GitHub에서 구분되지 않는다",
+     "check": "PR #36의 merge를 누가 눌렀는지 가릴 수 없었던 일(ADR-032 168행, branch)이 이 한계의 실제 사례다."
+    },
+    {
+     "id": "3",
+     "gist": "reviewer 둘 다 AI다",
+     "check": "ADR-027 한계 1, ADR-035 한계 5가 되풀이한다."
+    },
+    {
+     "id": "4",
+     "gist": "Codex 리뷰는 code를 다른 공급자에게 보낸다, 못 쓰면 merge하지 않는다",
+     "check": "ADR-027 한계 2·4."
+    },
+    {
+     "id": "5",
+     "gist": "low risk의 경계는 agent가 판단한다",
+     "check": "애매하면 high risk로 본다는 규칙이 통제다."
+    },
+    {
+     "id": "6",
+     "gist": "지침은 AGENTS.md를 읽는 agent에게만 닿는다",
+     "check": "보호 규칙이 막는다고 적는다: main-branch-protection-not-enabled."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-162"
+  },
+  {
+   "key": "ops001-pr18-no-independent-review",
+   "title": "PR #18(운영 지침의 도입)은 독립 리뷰 없이 소유자가 merge했다",
+   "description": "PR #18은 문서뿐이고 agent가 merge하지 않는다는 까닭으로 독립 리뷰를 돌리지 않았다고 적었다. 같은 문서(AGENTS.md '운영 방식', ADR-018)는 그 뒤 #20, #27, #46의 리뷰 범위에 들어 여러 번 읽혔다.",
+   "category": "process",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-001",
+    "pr": [
+     18
+    ],
+    "adr": "ADR-018",
+    "review_finding": null,
+    "doc": "PR #18 본문 '위험과 미검증'"
+   },
+   "original_severity": "none",
+   "record_says": "이 PR에는 독립 리뷰를 돌리지 않았다: 문서뿐이고, 아래대로 agent가 merge하지 않는다",
+   "main_check": [
+    {
+     "command": "gh pr view 18 --json body,reviews,comments",
+     "result": "본문에 그 문장이 있고 review 0이다."
+    },
+    {
+     "command": "git log --oneline -- AGENTS.md | head -5",
+     "result": "그 뒤 #20, #27, #46이 같은 절을 고쳤고 각각 독립 리뷰를 받았다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(소유자가 직접 merge했고 그 뒤 변경은 리뷰를 받았다).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-162"
+  },
+  {
+   "key": "adr020-c1-third-provider-answer-not-on-main",
+   "title": "ADR-020 C1(세 번째 provider)의 답이 main에 없다: 지시 19가 Antigravity CLI로 정했고 그 원문은 PR #45에 있다",
+   "description": "지시 19의 9절은 '기존 ADR-005에 따라 세 번째 Provider는 Antigravity CLI를 기준으로 진행한다'고 적는다. main의 ADR-020은 C1을 답을 기다리는 것으로 두고, P2 prompt 20행은 P2-004를 'Gemini CLI'로 적는다. gate 보고서 초안은 이것을 답으로 읽어도 되는지 소유자의 확인이 필요하다고 적었다.",
+   "category": "docs",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20,
+     45
+    ],
+    "adr": "ADR-020 C1, ADR-027 적용 세부 5",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 47·84행, prompts/phases/P2.md 20·27행"
+   },
+   "original_severity": "none",
+   "record_says": "여덟 항목은 사용자의 답을 기다린다 … (2026-12-21: C7은 답을 받았다, ADR-027. 남은 것은 일곱이다.)",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '47p;84p'",
+     "result": "C1은 그대로이고 84행은 '남은 것은 일곱'이라고 적는다."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md | grep -n 'Antigravity'",
+     "result": "9절에 그 문장이 있다(파일 이름의 날짜는 branch의 것이다)."
+    },
+    {
+     "command": "grep -n 'P2-004' prompts/phases/P2.md; git show HEAD:docs/TASK_CATALOG.md | grep -n 'P2-004'",
+     "result": "prompt 20행 'Gemini CLI integration …', 27행이 ADR-005로 Antigravity라고 덧붙인다. TASK_CATALOG 20행은 'Antigravity CLI … (ADR-005로 Gemini CLI 대체)'."
+    },
+    {
+     "command": "git show agent/P1-GATE-4:context/gates/P1_GATE.md | sed -n '295p'",
+     "result": "'C1은 지시 19 §9가 답한 것으로 읽을 수 있다: 소…'(초안)."
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P2 계획이 세 번째 provider를 정해지지 않은 것으로 읽거나, 근거 없이 정해진 것으로 읽는다.",
+   "target_phase": "P2",
+   "activation_condition": "PR #45가 main에 들어가 지시 19의 원문이 main에 있은 뒤. P2 계획(P2-004)의 앞이다.",
+   "acceptance": "ADR-020 C1이 답을 받은 것으로 적히고(원문을 가리킨다) 84행의 수가 맞으며, P2 prompt 20행이 Antigravity CLI를 적는다.",
+   "needs_approval": true,
+   "approval_reason": "prompts/phases/P2.md를 고치는 부분은 gate 파일의 변경이어서 merge에 명시 승인이 필요하다. ADR-020의 C1을 답으로 적는 것은 소유자의 말(지시 19)의 기록이다.",
+   "members": [
+    {
+     "id": "ADR-020",
+     "gist": "47행 C1, 84행 '남은 것은 일곱'",
+     "check": "main 그대로."
+    },
+    {
+     "id": "prompts/phases/P2.md",
+     "gist": "20행 'Gemini CLI', 27–28행 '사용자가 정할 것(C1, C2)'",
+     "check": "main 그대로. gate 파일이다."
+    },
+    {
+     "id": "ADR-027 적용 세부 5",
+     "gist": "'세 번째 provider는 ADR-020 C1의 답과 P2의 검증 뒤다'",
+     "check": "리뷰 역할에 넣는 것은 P2-004의 검증 뒤로 남는다."
+    },
+    {
+     "id": "DEVELOPMENT_TRANSITION.md 36행",
+     "gist": "세 번째 provider의 아홉 항목 검증",
+     "check": "P2에서 한다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-163"
+  },
+  {
+   "key": "adr020-c2-how-orchestrator-launches-providers",
+   "title": "ADR-020 C2: Orchestrator가 provider를 사람 없이 실행하는 길 (대화형만 / 공식 허용이 확인된 무인 surface / API key profile과 예산)",
+   "description": "P4부터의 방식은 Orchestrator가 provider를 시작할 수 있어야 성립한다. 소유자가 P2-002·P2-003의 검증 결과를 보고 정하기로 되어 있고, 답이 없으면 전환 gate의 TG-01–TG-04가 BLOCKED다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C2, 한계 1",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 48행, docs/DEVELOPMENT_TRANSITION.md 29행, prompts/phases/P2.md 28행"
+   },
+   "original_severity": "none",
+   "record_says": "필수 provider(Claude Code, Codex)의 C2가 정해지지 않으면 그 provider의 조건(1 또는 2)은 BLOCKED",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '48p'",
+     "result": "C2의 글과 '지금의 해석'이 있고 답은 없다."
+    },
+    {
+     "command": "git show HEAD:docs/DEVELOPMENT_TRANSITION.md | sed -n '29p'",
+     "result": "'그것이 Orchestrator가 task를 시작·중단을 채우는지는 ADR-020 C2의 답에 달려 있다'."
+    },
+    {
+     "command": "grep -n 'C2' prompts/phases/P2.md",
+     "result": "28행: 사용자가 정할 것으로 C1·C2를 든다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "답 없이 P3 끝에 닿으면 전환 gate의 조건 넷이 BLOCKED이고 P4로 갈 수 없다.",
+   "target_phase": "P2",
+   "activation_condition": "P2-002(Claude Code)와 P2-003(Codex)의 실제 검증 결과가 나온 때.",
+   "acceptance": "provider마다 허용된 실행 surface가 소유자의 말로 ADR-020에 적히고, 전환 gate 문서가 그 답으로 고쳐진다.",
+   "needs_approval": true,
+   "approval_reason": "인증·과금 경로와 `-p` 기본 비활성 정책에 닿는 결정이다(보안·인증 정책, 새 비용 가능성).",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-164"
+  },
+  {
+   "key": "instr17-claude-p-on-second-mac-interpretation",
+   "title": "두 번째 Mac에서 Claude Code를 `-p`로 실행한 것: orchestrator의 해석이고 소유자의 확인이 없다",
+   "description": "지시 11–18의 기록은 그 Mac의 Claude Code 비대화형 실행이 `-p`이며, 지시 17을 그 사용에 대한 명시 지시로 읽었다고 적는다. CLAUDE.md는 `-p`를 기본 비활성으로 둔다. 기록 스스로 '해석이다: 소유자가 달리 정하면 그에 따른다'고 적었고 그 뒤 확인의 기록이 없다. ADR-020 C2의 일부를 먼저 답한 셈이 된다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": null,
+    "pr": [],
+    "adr": "ADR-020 C2, ADR-027",
+    "review_finding": null,
+    "doc": "context/audits/2026-12-22_OWNER_INSTRUCTION_11.md 45행"
+   },
+   "original_severity": "none",
+   "record_says": "orchestrator의 해석이다: 소유자가 달리 정하면 그에 따른다",
+   "main_check": [
+    {
+     "command": "grep -n '\\-p' context/audits/2026-12-22_OWNER_INSTRUCTION_11.md",
+     "result": "45행: 'Claude Code의 비대화형 실행은 `-p`다 … 소유자의 명시 지시로 읽었다(orchestrator의 해석이다 …)'."
+    },
+    {
+     "command": "git show HEAD:CLAUDE.md | grep -n '\\-p'",
+     "result": "3·11행 '-p 기본 비활성', 16행 'Orchestrator가 Claude Code를 실행하는 길은 P2에서 검증하고 사용자가 승인한 surface뿐이다(ADR-020 C2)'."
+    },
+    {
+     "command": "grep -c '\\-p\\b' context/audits/2026-12-23_OWNER_INSTRUCTION_20.md",
+     "result": "0 — main에 있는 그 뒤의 지시(20)에는 이 해석을 확인하거나 고치는 말이 없다. PR #45의 branch에 있는 지시 19·21·22에도 `-p`나 비대화형 실행을 말하는 줄이 없다(grep 0건)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "기본 비활성인 실행 방식이 확인 없는 해석으로 계속 쓰이고, 그 범위(그 Mac만인지, 어떤 일까지인지)가 적혀 있지 않다.",
+   "target_phase": "P1",
+   "activation_condition": "지금. 병렬 개발이 이 실행에 기대고 있다.",
+   "acceptance": "소유자가 그 Mac에서의 `-p` 사용을 허용하는 범위를 말로 정하고 그 원문이 기록되며, CLAUDE.md의 문장과 어긋나지 않게 적힌다(문장을 고쳐야 하면 gate 변경이다).",
+   "needs_approval": true,
+   "approval_reason": "`-p` 기본 비활성은 CLAUDE.md의 규칙이다(인증·보안 정책). CLAUDE.md를 고치면 gate 파일의 변경이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-165"
+  },
+  {
+   "key": "adr020-c3-pol027-first-introduction-phase",
+   "title": "ADR-020 C3: POL-027(자체 repo 등록·격리·서명·rollback)의 최초 도입이 P5인데 자체 project 등록은 P4-000이다",
+   "description": "지금의 해석은 P4-000을 POL-029가 허용한 제한된 self-development로 보는 것이다. artifact 서명은 P5-003에 있다. runbook은 C3·C7·C8의 답 없이는 P4-000을 시작하지 않는다고 적는다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C3",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 49행, docs/SELF_DEVELOPMENT_RUNBOOK.md 9행"
+   },
+   "original_severity": "none",
+   "record_says": "ADR-020의 C3, C7, C8에 사용자의 답이 있고 … 아니면 P4-000을 시작하지 않는다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '49p'",
+     "result": "C3의 글과 '지금의 해석'이 있고 답은 없다."
+    },
+    {
+     "command": "git show HEAD:docs/SELF_DEVELOPMENT_RUNBOOK.md | sed -n '9p'",
+     "result": "C3·C7·C8의 답이 P4-000의 조건이다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "답이 없으면 P4-000을 시작할 수 없다.",
+   "target_phase": "P3",
+   "activation_condition": "P3의 전환 보고서(P3-007) 전.",
+   "acceptance": "소유자의 답이 ADR-020에 적히고, 정책 registry를 고쳐야 하는 답이면 그 변경이 따로 승인된다.",
+   "needs_approval": true,
+   "approval_reason": "확정 정책(POL-027의 도입 Phase)의 해석 또는 변경이다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-166"
+  },
+  {
+   "key": "adr020-c4-substitute-provider-table",
+   "title": "ADR-020 C4: 승인된 대체 provider 표가 없다 — 초안은 P3-007, 승인은 소유자",
+   "description": "필수 provider를 쓸 수 없을 때의 대체는 미리 승인된 표로만 한다. 표가 없는 동안에는 대체하지 않고 BLOCKED다. 초안은 P3-007의 산출물이다.",
+   "category": "process",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C4",
+    "review_finding": null,
+    "doc": "docs/MULTI_AI_DEVELOPMENT_POLICY.md 60행, docs/TASK_CATALOG.md 29행"
+   },
+   "original_severity": "none",
+   "record_says": "대체 표(무엇을 무엇으로, 어떤 조건에서)는 P3-007에서 초안을 내고 사용자가 승인한다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/MULTI_AI_DEVELOPMENT_POLICY.md | sed -n '60p'",
+     "result": "그 문장이 있다."
+    },
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | grep -n 'P3-007'",
+     "result": "29행: '대체 provider 표의 초안'이 P3-007의 범위에 있다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "표가 없으면 provider 하나가 멈출 때 자체 개발이 BLOCKED로 선다.",
+   "target_phase": "P3",
+   "activation_condition": "P3-007.",
+   "acceptance": "표의 초안이 전환 보고서에 있고 소유자가 승인한 표가 정책 문서에 있다.",
+   "needs_approval": true,
+   "approval_reason": "인증·과금 경로와 provider 승인 범위에 대한 결정이다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-167"
+  },
+  {
+   "key": "adr020-c6-scope-of-self-development",
+   "title": "ADR-020 C6: '원칙적으로 내부 Orchestrator'와 POL-029의 '제한된 self-development'의 해석",
+   "description": "지금의 해석은 넓어지는 것이 대상(모든 개발 task)이고 제한(격리, 승인, rollback)은 그대로라는 것이다. 소유자의 확인이 없다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 52행"
+   },
+   "original_severity": "none",
+   "record_says": "사용자가 답하기 전까지 아래에 적은 보수적 해석으로 두고",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '52p'",
+     "result": "C6의 글과 '지금의 해석'이 있고 답은 없다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "보수적 해석으로 가므로 당장의 위험은 없다. 답이 다르면 P4의 계획이 바뀐다.",
+   "target_phase": "P3",
+   "activation_condition": "P3의 전환 보고서 전.",
+   "acceptance": "소유자의 답이 ADR-020 C6에 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "확정 정책(POL-029)의 해석이다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-166"
+  },
+  {
+   "key": "adr020-c8-review-of-minor-work",
+   "title": "ADR-020 C8: 경미한 작업을 한 provider로 해도 된다는 지시와 독립 리뷰 둘의 관계",
+   "description": "지금의 해석은 merge 조건을 줄이지 않는 것이다. 지시대로 줄이려면 ADR-018과 AGENTS.md를 고쳐야 한다. runbook은 이 답을 P4-000의 조건으로 둔다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 C8, 한계 4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 57행, docs/SELF_DEVELOPMENT_RUNBOOK.md 9행"
+   },
+   "original_severity": "none",
+   "record_says": "지금의 해석: merge 조건을 줄이지 않는다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '57p'",
+     "result": "C8의 글과 '지금의 해석'이 있고 답은 없다."
+    },
+    {
+     "command": "git show HEAD:docs/SELF_DEVELOPMENT_RUNBOOK.md | sed -n '9p'",
+     "result": "C8의 답이 P4-000의 조건이다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "답이 없으면 P4-000을 시작할 수 없다. 그동안 경미한 문서 변경에도 리뷰 둘의 비용이 든다.",
+   "target_phase": "P3",
+   "activation_condition": "P3의 전환 보고서 전. 리뷰 비용이 문제가 되면 더 일찍 물을 수 있다.",
+   "acceptance": "소유자의 답이 적히고, 조건을 줄이는 답이면 ADR-018·AGENTS.md의 변경이 따로 승인된다.",
+   "needs_approval": true,
+   "approval_reason": "독립 리뷰와 merge 조건(gate)의 변경 여부다. AGENTS.md는 gate 파일이다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-166"
+  },
+  {
+   "key": "adr020-c7-first-reviewer-of-codex-work",
+   "title": "ADR-020 C7(Codex가 구현한 변경의 첫 reviewer)은 ADR-027로 답을 받았다",
+   "description": "첫 reviewer는 구현한 provider와 다른 provider다. ADR-027이 승인되었고 AGENTS.md와 CLAUDE.md에 반영되어 있다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     20,
+     27
+    ],
+    "adr": "ADR-020 C7, ADR-027",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md 56·84행"
+   },
+   "original_severity": "none",
+   "record_says": "2026-12-21: C7은 답을 받았다, ADR-027",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | sed -n '84p'",
+     "result": "'C7은 답을 받았다, ADR-027. 남은 것은 일곱이다.'"
+    },
+    {
+     "command": "sed -n '3p' docs/adr/ADR-027.md",
+     "result": "상태: 승인."
+    },
+    {
+     "command": "git log --oneline -1 7f1d88d",
+     "result": "PR #27이 main에 있다."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "ADR-027(PR #27, main 7f1d88d), docs/adr/ADR-020.md:84.",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "adr020-not-now-deferred-features",
+   "title": "ADR-020 '지금 하지 않는 것': provider adapter, orchestrator, 역할 prompt, 대체 표, 자체 project 등록",
+   "description": "ADR-020은 P2·P3·P4의 기능과 설정을 앞당겨 만들지 않는다고 적었다. 각 항목은 이미 그 Phase의 task에 자리가 있다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 '지금 하지 않는 것'",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md, docs/TASK_CATALOG.md 17–31행"
+   },
+   "original_severity": "none",
+   "record_says": "P2·P3·P4의 기능을 앞당겨 만들지 않는다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | sed -n '17,31p'",
+     "result": "P2-001–005, P3-001–007, P4-000이 있다."
+    },
+    {
+     "command": "ls internal | grep -i 'adapter\\|orchestr'",
+     "result": "그런 package가 없다: 앞당겨 만든 것이 없다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "없다(계획대로다). 빠뜨리면 전환 gate가 채워지지 않는다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 진입 승인 뒤 차례로.",
+   "acceptance": "항목마다 해당 task의 수용 기준이 채워진다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "provider adapter",
+     "gist": "P2-001–P2-005",
+     "check": "TASK_CATALOG 17–21행. main에 code 없음."
+    },
+    {
+     "id": "orchestrator",
+     "gist": "P3-001–P3-005",
+     "check": "TASK_CATALOG 23–27행."
+    },
+    {
+     "id": "역할 prompt",
+     "gist": "Orchestrator·Planning·QA: P3-007",
+     "check": "transition-missing-role-prompts로 뺐다(gate 파일)."
+    },
+    {
+     "id": "대체 표",
+     "gist": "P3-007 초안, 소유자 승인",
+     "check": "adr020-c4-substitute-provider-table."
+    },
+    {
+     "id": "자체 project 등록",
+     "gist": "P4-000",
+     "check": "TASK_CATALOG 31행."
+    },
+    {
+     "id": "정책 registry·헌법·ADR-002·ADR-005·validator의 변경",
+     "gist": "하지 않는다고 적은 것",
+     "check": "C3의 답에 따라 필요해질 수 있다."
+    },
+    {
+     "id": "실제 provider 호출",
+     "gist": "P2에서",
+     "check": "P2-002·003·004."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-168"
+  },
+  {
+   "key": "adr020-limits-accepted",
+   "title": "ADR-020의 한계 (받아들인 것 2–4)",
+   "description": "한계 넷 가운데 후속을 약속하지 않은 것이다. 1번은 C2의 결정에 달려 있어 그 후보로 뺐다.",
+   "category": "process",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 한계 2–4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-020.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "애매하면 실질적인 것으로 본다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/adr/ADR-020.md | awk '/^## .*한계/{f=1;next} /^## /{f=0} f'",
+     "result": "한계 1–4를 읽었다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(설계의 경계).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "조건이 채워질 수 있는지는 P2의 검증이 정한다, C2가 없으면 BLOCKED",
+     "check": "adr020-c2-how-orchestrator-launches-providers로 뺐다."
+    },
+    {
+     "id": "2",
+     "gist": "실질적인 task와 경미한 작업의 경계는 agent가 판단한다",
+     "check": "애매하면 실질적인 것으로 본다."
+    },
+    {
+     "id": "3",
+     "gist": "다른 provider의 리뷰도 AI의 리뷰다",
+     "check": "ADR-018 한계 3."
+    },
+    {
+     "id": "4",
+     "gist": "전환 뒤에도 독립 리뷰 둘은 그대로다",
+     "check": "C7은 답을 받았고 C8은 열려 있다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-169"
+  },
+  {
+   "key": "transition-gate-tg01-tg10-not-run",
+   "title": "Development Transition Gate의 조건 열 개(TG-01–TG-10)가 모두 NOT_RUN이다",
+   "description": "전환 gate는 P3가 끝날 때 실제 provider로 검증한다. 지금은 계획과 기준만 있다. 조건마다 P2·P3의 task가 증거를 낸다.",
+   "category": "verification",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020 결정, 한계 1",
+    "review_finding": null,
+    "doc": "docs/DEVELOPMENT_TRANSITION.md 3·14–23행"
+   },
+   "original_severity": "none",
+   "record_says": "조건 열 개 모두 NOT_RUN. P3가 끝날 때 검증한다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/DEVELOPMENT_TRANSITION.md | sed -n '3p'",
+     "result": "'상태: 조건 열 개 모두 NOT_RUN. P3가 끝날 때 검증한다.'"
+    },
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | grep -n 'P3-006\\|P3-007\\|P4-000'",
+     "result": "28·29·31행에 세 task가 있다."
+    },
+    {
+     "command": "ls context/gates/",
+     "result": "P0_GATE.md뿐이다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "조건이 하나라도 PASSED가 아니면 P4로 가지 않는다.",
+   "target_phase": "P3",
+   "activation_condition": "P3의 끝(P3-006, P3-007). TG-01·TG-02의 바탕인 아홉 항목 검증은 P2다.",
+   "acceptance": "조건 열 개가 실제 provider의 증거와 함께 PASSED이고 전환 보고서가 P3 gate와 함께 나온다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "TG-01",
+     "gist": "Claude Code 실제 연동",
+     "check": "NOT_RUN. P2-002, P3-006. C2의 답이 필요하다."
+    },
+    {
+     "id": "TG-02",
+     "gist": "Codex 실제 연동",
+     "check": "NOT_RUN. P2-003, P3-006. C2의 답이 필요하다."
+    },
+    {
+     "id": "TG-03",
+     "gist": "여러 provider의 협업 실행",
+     "check": "NOT_RUN. P3-006."
+    },
+    {
+     "id": "TG-04",
+     "gist": "provider 사이의 작업 인계",
+     "check": "NOT_RUN. P3-003, P3-006."
+    },
+    {
+     "id": "TG-05",
+     "gist": "cross-model code review",
+     "check": "NOT_RUN. P3-004, P3-006."
+    },
+    {
+     "id": "TG-06",
+     "gist": "독립 worktree의 병렬 작업",
+     "check": "NOT_RUN. P3-003, P3-006."
+    },
+    {
+     "id": "TG-07",
+     "gist": "외부 CI 연동(시험용 저장소)",
+     "check": "NOT_RUN. P3-007."
+    },
+    {
+     "id": "TG-08",
+     "gist": "실패 복구와 rollback, 대체 없을 때 BLOCKED",
+     "check": "NOT_RUN. P3-005, P3-007."
+    },
+    {
+     "id": "TG-09",
+     "gist": "보안·비용 정책 준수",
+     "check": "NOT_RUN. 보호 규칙(C5)과 통제 셋의 task가 없으면 BLOCKED."
+    },
+    {
+     "id": "TG-10",
+     "gist": "자체 개발 project 등록 준비",
+     "check": "NOT_RUN. P3-007: 등록 설정 초안, 대체 표 초안, 빠진 역할 prompt."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-168"
+  },
+  {
+   "key": "tg09-sandbox-egress-redaction-controls-unassigned",
+   "title": "TG-09가 요구하는 통제(sandbox, egress allowlist, redaction)를 만드는 task가 task 목록에 없다",
+   "description": "전환 gate 문서는 이 통제를 어느 task가 만드는지 이름이 없고 P2·P3의 계획을 세울 때 정한다고 적는다. 통제가 없으면 TG-09의 두 항목은 BLOCKED다.",
+   "category": "security",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020",
+    "review_finding": null,
+    "doc": "docs/DEVELOPMENT_TRANSITION.md 46행"
+   },
+   "original_severity": "none",
+   "record_says": "어느 task가 만드는지는 지금의 task 목록에 이름이 없다. P2·P3의 계획을 세울 때 정한다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/DEVELOPMENT_TRANSITION.md | sed -n '46p'",
+     "result": "그 문장이 있다."
+    },
+    {
+     "command": "git show HEAD:docs/TASK_CATALOG.md | grep -n 'sandbox\\|egress\\|redaction'",
+     "result": "0건."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "계획 때 빠지면 P3 끝에서 TG-09가 BLOCKED로 드러나 전환이 한 Phase 늦어진다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 계획을 세울 때(P2-001의 앞).",
+   "acceptance": "세 통제마다 그것을 만드는 task가 TASK_CATALOG와 ACTIVE_TASKS에 이름과 수용 기준으로 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-036"
+  },
+  {
+   "key": "transition-missing-role-prompts",
+   "title": "Orchestrator·Planning·QA 역할 prompt가 없다 (P3에서 만든다)",
+   "description": "Multi-AI 개발 정책의 역할 표는 세 역할의 prompt를 '없음 (P3)'로 적는다. TG-10의 증거 가운데 하나이고 P3-007의 범위다.",
+   "category": "process",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020",
+    "review_finding": null,
+    "doc": "docs/MULTI_AI_DEVELOPMENT_POLICY.md 19·21·24행"
+   },
+   "original_severity": "none",
+   "record_says": "없음 (P3에서 만든다)",
+   "main_check": [
+    {
+     "command": "ls prompts/roles/",
+     "result": "architecture, coding, evaluation, evolution, handoff, review, security — 세 역할의 파일이 없다."
+    },
+    {
+     "command": "git show HEAD:docs/MULTI_AI_DEVELOPMENT_POLICY.md | sed -n '19p;21p;24p'",
+     "result": "세 줄 모두 '없음 (P3…)'."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "없으면 TG-10이 채워지지 않는다.",
+   "target_phase": "P3",
+   "activation_condition": "P3-007.",
+   "acceptance": "세 역할의 prompt가 `prompts/roles/`에 있고 역할 표가 그것을 가리킨다.",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(prompts/는 gate 파일이다): merge에 소유자의 명시 승인이 필요하다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-168"
+  },
+  {
+   "key": "transition-docs-deferred-items",
+   "title": "전환 문서들이 뒤로 미룬 것: P3-006·007·P4-000의 기간 추정, 비활성인 자체 개발 runbook",
+   "description": "ROADMAP은 세 task가 더하는 시간을 P2의 검증 결과가 나온 뒤에 적는다고 했다. 자체 개발 runbook은 P4-000이 끝나야 쓰는 비활성 문서다.",
+   "category": "docs",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": "ADR-020",
+    "review_finding": null,
+    "doc": "docs/ROADMAP.md 70행, docs/SELF_DEVELOPMENT_RUNBOOK.md 3행"
+   },
+   "original_severity": "none",
+   "record_says": "P3-006·P3-007·P4-000이 더하는 시간은 P2의 검증 결과가 나온 뒤에 적는다",
+   "main_check": [
+    {
+     "command": "git show HEAD:docs/ROADMAP.md | sed -n '70p'",
+     "result": "그 문장이 있다."
+    },
+    {
+     "command": "git show HEAD:docs/SELF_DEVELOPMENT_RUNBOOK.md | sed -n '3p'",
+     "result": "'상태: 비활성. P4-000이 끝나야 쓴다.'"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "기간 추정 없이 P3 계획이 시작된다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 gate 보고서 때 기간을 적는다. runbook은 P4-000에서 켠다.",
+   "acceptance": "ROADMAP에 세 task의 기간이 적히고, runbook의 상태가 P4-000에서 바뀐다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ROADMAP 70행",
+     "gist": "세 task의 기간 추정",
+     "check": "P2의 끝."
+    },
+    {
+     "id": "SELF_DEVELOPMENT_RUNBOOK",
+     "gist": "비활성: 절차를 실행하는 기능이 없다",
+     "check": "P4-000."
+    },
+    {
+     "id": "시험용 저장소",
+     "gist": "TG-01–TG-08의 실행 대상은 이 저장소가 아니다: 아직 없다",
+     "check": "DEVELOPMENT_TRANSITION.md 27행. P3-006 전에 마련한다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-192"
+  },
+  {
+   "key": "adr022-limits-superseded-by-hosted-runners",
+   "title": "ADR-022의 한계 3·4·5·6·9·10과 PR #22의 '확인하지 못한 것'은 hosted runner 전환으로 없어졌다",
+   "description": "남는 기계, 소유자 계정으로 뜬 macOS runner, 직렬 queue와 27분의 job, kernel 4.4, 익명 volume, LAN에 보이는 test database port는 CI가 hosted runner로 옮겨 가면서 CI의 한계가 아니게 되었다. ADR-022의 글과 상태 줄은 main에서 그대로다(ops007-docs-stale-selfhosted).",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-003",
+    "pr": [
+     22,
+     36
+    ],
+    "adr": "ADR-022 한계 3·4·5·6·9·10",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-022.md '한계', context/evidence/OPS-003/README.md 59–70행"
+   },
+   "original_severity": "none",
+   "record_says": "없어지는 것: 3·4·5·6·9·10(남는 기계, 주인 계정, 직렬 queue, kernel 4.4, NAS의 volume과 port)",
+   "main_check": [
+    {
+     "command": "grep -n 'runs-on' .github/workflows/ci.yml",
+     "result": "49·112·143·200행 ubuntu-24.04, 242행 macos-15."
+    },
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '58,60p'",
+     "result": "RUNNERS는 hosted runner 둘이고 'self-hosted'는 금지 낱말이다."
+    },
+    {
+     "command": "git log --oneline -1 5ad04ab",
+     "result": "OPS-007 (#36)이 main에 있다."
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "PR #36(main 5ad04ab): .github/workflows/ci.yml:49·112·143·200·242, scripts/validate_bundle.py:58–60. 대체를 적은 ADR-032는 PR #37에 있다.",
+   "priority": "Low",
+   "risk": "없다. 등록이 남은 runner의 위험은 ops007-h1-selfhosted-runner-registrations다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3",
+     "gist": "남는 기계(Go cache, 도구 자리, container, workspace)",
+     "check": "hosted runner는 job마다 새 기계다."
+    },
+    {
+     "id": "4",
+     "gist": "macOS runner가 소유자 계정으로 terminal에서 뜬다(미확인)",
+     "check": "CI는 그 runner를 쓰지 않는다."
+    },
+    {
+     "id": "5",
+     "gist": "job을 하나씩, Linux job 23–28분",
+     "check": "hosted에서 run 전체 6분쯤(PR #37 branch의 기록)."
+    },
+    {
+     "id": "6",
+     "gist": "kernel 4.4에서 Chromium",
+     "check": "e2e job이 ubuntu-24.04에서 돈다."
+    },
+    {
+     "id": "9",
+     "gist": "익명 volume 추정 셋",
+     "check": "CI의 한계는 아니다. 남은 것의 정리는 ops003-owner-machine-leftovers."
+    },
+    {
+     "id": "10",
+     "gist": "Docker 28 전 host에서 test database port가 LAN에 보일 수 있다(재지 않음)",
+     "check": "CI는 그 host를 쓰지 않는다."
+    },
+    {
+     "id": "PR #22 미확인",
+     "gist": "runner가 꺼져 있을 때의 24시간, 등록 방식, runner 수명, 정리 명령, NAS의 느려짐",
+     "check": "self-hosted 구성에 대한 것이다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-170"
+  },
+  {
+   "key": "adr022-limit2-product-git-version-check",
+   "title": "ADR-022 한계 2(제품이 git의 version을 확인하지 않는다)는 P1-002B로 닫혔다",
+   "description": "OPS-003에서 찾은 제품의 틈이다. Control Plane이 git의 최소 version(2.38.0)을 확인하고 낮으면 거부한다. ADR-028과 PR #28이다.",
+   "category": "defect",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-003",
+    "pr": [
+     22,
+     28
+    ],
+    "adr": "ADR-022 한계 2, ADR-028",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-022.md 한계 2"
+   },
+   "original_severity": "none",
+   "record_says": "뒤의 task로 적었다 … 그 task가 P1-002B이고 결정은 ADR-028에 있다",
+   "main_check": [
+    {
+     "command": "grep -rn '2\\.38' --include='*.go' internal cmd | grep -v _test | head -2",
+     "result": "internal/gitexec/version.go:51, internal/configrepo/git.go:54."
+    },
+    {
+     "command": "git show HEAD:context/PROJECT_STATUS.md | grep -n 'P1-002B DONE'",
+     "result": "86행: 'P1-002B DONE — merge 뒤 main의 CI(run 50824057765) 성공'."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #28(P1-002B, ADR-028), internal/gitexec/version.go.",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "adr022-limits-accepted",
+   "title": "ADR-022의 한계 가운데 남는 것 (1·7·8)",
+   "description": "runner의 구성이 저장소 밖에 있다는 것, 기록 검사가 글자를 보고 `assert`라는 것, 요금 정책이 바뀔 수 있다는 것은 hosted runner에서도 같은 꼴로 남는다(ADR-032 한계 1·2·4).",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-003",
+    "pr": [
+     22
+    ],
+    "adr": "ADR-022 한계 1·7·8",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-022.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "그때 사용자에게 알린다",
+   "main_check": [
+    {
+     "command": "awk '/^## .*한계/{f=1;next} /^## /{f=0} f' docs/adr/ADR-022.md",
+     "result": "한계 1–10을 읽었다."
+    },
+    {
+     "command": "git show HEAD:scripts/validate_bundle.py | sed -n '46,57p'",
+     "result": "주석이 '글자로 읽고 실수를 잡는다, 모든 길을 막지는 않는다'고 적는다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(설계의 경계).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "runner의 구성은 저장소 밖에 있다",
+     "check": "hosted에서는 GitHub의 image다."
+    },
+    {
+     "id": "7",
+     "gist": "검사는 글자를 본다, python3 -O면 아무것도 검사하지 않는다",
+     "check": "Makefile은 -O 없이 돌린다. 지나가는 길은 ops007-m1–m4."
+    },
+    {
+     "id": "8",
+     "gist": "GitHub의 요금 정책은 바뀔 수 있다",
+     "check": "조건부 약속: 생기면 사용자에게 알린다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-171"
+  },
+  {
+   "key": "ops003-owner-machine-leftovers",
+   "title": "OPS-003이 소유자의 기계와 GitHub에 남긴 것: 익명 volume, 도구 directory, 옛 Actions cache, runner가 읽을 수 있는 자격",
+   "description": "OPS-003의 증거는 소유자가 정할 것으로 NAS와 개발 기계의 익명 volume, 두 번째 Mac의 mise directory, self-hosted 전의 Actions cache 27개(6.7 GB), runner를 등록한 방식과 그 계정에 로그인해 둔 `gh`·SSH key를 적었다. CI가 옮겨 간 뒤에는 정리만 남았다. 지시 6은 그 기계들의 구성과 data를 지우지 말라고 했다.",
+   "category": "ops",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-003",
+    "pr": [
+     22
+    ],
+    "adr": "ADR-022 한계 9",
+    "review_finding": null,
+    "doc": "context/evidence/OPS-003/README.md 72–78행"
+   },
+   "original_severity": "none",
+   "record_says": "지울지는 주인이 정한다",
+   "main_check": [
+    {
+     "command": "sed -n '72,78p' context/evidence/OPS-003/README.md",
+     "result": "'주인의 기계에 남은 것과 주인이 정할 것' 다섯 항목."
+    },
+    {
+     "command": "git show origin/agent/OPS-007-2:context/audits/2026-12-22_OWNER_INSTRUCTION_6.md | grep -n '삭제하지 않는다'",
+     "result": "6절: '기존 NAS 및 Mac mini 구성과 데이터는 삭제하지 않는다.'"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "쓰이지 않는 volume과 cache가 자리를 차지하고, runner가 살아 있는 동안에는 그 계정의 자격이 job에 보인다.",
+   "target_phase": "none",
+   "activation_condition": "소유자가 정할 때. runner 등록의 결정(ops007-h1)과 함께 보는 것이 낫다.",
+   "acceptance": "소유자가 항목마다 지움·둠을 정했다는 기록이 있다.",
+   "needs_approval": true,
+   "approval_reason": "소유자의 기계와 계정에 대한 작업이다(권한 범위를 넘는 외부 시스템 작업). 지시 6이 삭제하지 말라고 했다.",
+   "members": [
+    {
+     "id": "익명 volume",
+     "gist": "NAS에 셋으로 추정, 개발 기계에도 있다",
+     "check": "세어 보지 않았다고 적혀 있다."
+    },
+    {
+     "id": "mise directory",
+     "gist": "두 번째 Mac의 사용자 directory 아래 도구 여덟",
+     "check": "첫 run이 받았다."
+    },
+    {
+     "id": "Actions cache 27개",
+     "gist": "6.7 GB, self-hosted 전의 것",
+     "check": "쓰이지 않으면 GitHub가 지운다고 적는다."
+    },
+    {
+     "id": "runner의 자격",
+     "gist": "Linux runner의 등록 token, 그 Mac 계정의 gh와 SSH key",
+     "check": "보지 않았다고 적혀 있다. 등록이 남은 동안의 위험이다."
+    },
+    {
+     "id": "runner의 격리",
+     "gist": "전용 계정, rootless daemon, 자원 한도",
+     "check": "self-hosted를 다시 쓸 때만 뜻이 있다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-065"
+  },
+  {
+   "key": "adr027-limits-accepted",
+   "title": "ADR-027의 한계 (받아들인 것 1–4)",
+   "description": "reviewer 둘 다 AI라는 것, 한 provider의 사용량이 소진되면 리뷰가 멈춘다는 것, 구현 provider의 판단이 기록에 기댄다는 것, 리뷰 때 code가 그 공급자에게 간다는 것이다.",
+   "category": "process",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-027 한계 1–4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-027.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "기록이 틀리면 reviewer의 지정도 틀린다",
+   "main_check": [
+    {
+     "command": "awk '/^## .*한계/{f=1;next} /^## /{f=0} f' docs/adr/ADR-027.md",
+     "result": "한계 1–4를 읽었다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(설계의 경계).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "reviewer 둘 다 AI다",
+     "check": "ADR-018 한계 3."
+    },
+    {
+     "id": "2",
+     "gist": "한 provider의 사용량이 소진되면 다른 쪽 구현의 리뷰가 멈춘다",
+     "check": "대체 표(C4)가 생기기 전까지 그대로다."
+    },
+    {
+     "id": "3",
+     "gist": "누가 구현했는지는 기록에 기댄다",
+     "check": "틀린 기록의 실제 사례: ops007-n2-p1004c-implementing-provider-record."
+    },
+    {
+     "id": "4",
+     "gist": "리뷰 때 code가 그 공급자에게 간다",
+     "check": "ADR-018 한계 4."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-172"
+  },
+  {
+   "key": "adr027-third-provider-review-role",
+   "title": "세 번째 provider를 독립 리뷰의 역할에 넣는 것은 C1의 답과 P2의 검증 뒤다",
+   "description": "ADR-027은 지금 승인된 provider를 Claude Code와 Codex로 적는다. 지시 14는 Antigravity의 추가 검토가 필수 리뷰를 대체하지 않는다고 했다. 리뷰 역할에 넣으려면 P2-004의 아홉 항목 검증이 먼저다.",
+   "category": "process",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004",
+    "pr": [
+     27
+    ],
+    "adr": "ADR-027 적용 세부 5",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-027.md, context/audits/2026-12-22_OWNER_INSTRUCTION_11.md 14절"
+   },
+   "original_severity": "none",
+   "record_says": "세 번째 provider는 ADR-020 C1의 답과 P2의 검증 뒤다",
+   "main_check": [
+    {
+     "command": "grep -n '세 번째 provider' docs/adr/ADR-027.md",
+     "result": "그 문장이 있다."
+    },
+    {
+     "command": "grep -n '필수 리뷰를 대체하지 않는다' context/audits/2026-12-22_OWNER_INSTRUCTION_11.md",
+     "result": "지시 14의 문장이 있다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "없다(지금은 두 provider로 리뷰가 선다). 넣지 않으면 한 provider가 멈출 때의 대체가 없다.",
+   "target_phase": "P2",
+   "activation_condition": "P2-004의 검증 뒤.",
+   "acceptance": "세 번째 provider의 리뷰 역할 여부가 ADR-027에 적힌다(넣는다면 소유자의 승인과 함께).",
+   "needs_approval": true,
+   "approval_reason": "독립 리뷰의 reviewer 지정(gate)과 provider 승인 범위의 변경이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-194"
+  },
+  {
+   "key": "adr035-limits-accepted",
+   "title": "ADR-035의 한계 (받아들인 것 1–5)",
+   "description": "자체 점검은 기록으로만 확인된다는 것, 요구 범위 밖인지의 판단, 좁힌 재리뷰가 놓칠 수 있는 것, 두 reviewer를 기다리는 시간, reviewer 둘 다 AI라는 것이다.",
+   "category": "process",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-008",
+    "pr": [
+     46
+    ],
+    "adr": "ADR-035 한계 1–5",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-035.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "기록으로 확인할 뿐 강제하지 못한다",
+   "main_check": [
+    {
+     "command": "awk '/^## .*한계/{f=1;next} /^## /{f=0} f' docs/adr/ADR-035.md",
+     "result": "한계 1–5를 읽었다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(설계의 경계).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "자체 점검과 첫 리뷰의 온전함은 강제하지 못한다",
+     "check": "PR의 기록으로 본다."
+    },
+    {
+     "id": "2",
+     "gist": "요구 범위를 넘는 예외인지는 판단이다, 갈리면 사용자에게 간다",
+     "check": "그대로."
+    },
+    {
+     "id": "3",
+     "gist": "재리뷰 범위를 좁히면 바뀌지 않은 범위의 결함을 놓칠 수 있다",
+     "check": "결정 5가 일부를 막는다."
+    },
+    {
+     "id": "4",
+     "gist": "두 reviewer를 기다리면 느린 쪽만큼 길어진다",
+     "check": "그대로."
+    },
+    {
+     "id": "5",
+     "gist": "reviewer 둘 다 AI다",
+     "check": "ADR-018 한계 3."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-173"
+  },
+  {
+   "key": "adr035-first-application-to-pr45-not-recorded",
+   "title": "ADR-035를 PR #45에 처음 적용한 기록이 아직 없다 (지시 20의 8절)",
+   "description": "지시 20은 진행 중이던 PR #45에 리뷰의 진행 방식을 바로 적용하라고 했다. ADR-035와 HANDOFF는 적용한 기록을 그 PR에 적는다고 했고 '아직 거기에 없다'고 적었다. PR #45의 본문에는 ADR-035나 자체 점검의 말이 없다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-008",
+    "pr": [
+     45,
+     46
+    ],
+    "adr": "ADR-035 '처음 적용하는 변경'",
+    "review_finding": null,
+    "doc": "context/HANDOFF.md 6행, docs/adr/ADR-035.md"
+   },
+   "original_severity": "none",
+   "record_says": "적용한 기록은 그 PR에 적는다: 이 글을 쓴 때에는 아직 거기에 없다",
+   "main_check": [
+    {
+     "command": "gh pr view 45 --json body,headRefOid,mergeable,updatedAt",
+     "result": "OPEN, MERGEABLE, head b6c1234, 2026-12-23T12:45Z 갱신. 본문(1975자)에 'ADR-035', '자체 점검', '3차부터'가 없다."
+    },
+    {
+     "command": "git show HEAD:context/HANDOFF.md | sed -n '6p'",
+     "result": "'이 글을 쓴 때에는 아직 거기에 없다.'"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "새 리뷰 절차가 처음 쓰인 PR에서 지켜졌는지 뒤에서 볼 수 없다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45의 다음 리뷰 회차나 merge 전.",
+   "acceptance": "PR #45에 자체 점검, 같은 commit의 리뷰 둘, 묶어 고친 것, 재리뷰 범위가 적혀 있다(3차가 있었다면 그 원인도).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-174"
+  },
+  {
+   "key": "ops002-open-lows-evidence-doc",
+   "title": "OPS-002 열린 low — 증거 문서의 누락 (고치지 않고 적어 둔 것)",
+   "description": "PR #20은 여덟 round 뒤 두 reviewer 모두 high·medium 없이 끝났고, 증거 문서의 누락 둘을 고치지 않고 적어 두었다. reviewer는 판정을 바꾸지 않는 누락이라고 했다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     20
+    ],
+    "adr": null,
+    "review_finding": "새 문맥 Claude reviewer 마지막 round low",
+    "doc": "PR #20 본문 '남긴 low'"
+   },
+   "original_severity": "low",
+   "record_says": "남긴 low(고치지 않고 적어 둔 것) … reviewer가 판정을 바꾸지 않는 누락이라고 했다",
+   "main_check": [
+    {
+     "command": "gh pr view 20 --json body",
+     "result": "그 문단이 있다."
+    },
+    {
+     "command": "git log --oneline ffd1b29..HEAD -- context/evidence/OPS-002/README.md",
+     "result": "#20 뒤에 고친 commit이 없다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없다(증거 문서의 서술 누락이고 PR에 적혀 있다).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "2차 줄",
+     "gist": "증거 문서의 2차 줄에 Claude reviewer의 context low 둘이 빠져 있다",
+     "check": "고친 commit 없음."
+    },
+    {
+     "id": "거의 해결",
+     "gist": "1차의 한 항목을 2차에서 '거의 해결'로 본 것이 적혀 있지 않다",
+     "check": "고친 commit 없음."
+    },
+    {
+     "id": "git으로 확인할 수 없는 것",
+     "gist": "PR의 timeline과 CI, Codex 보고서가 원문 그대로라는 것, 인용한 지시의 문장",
+     "check": "reviewer가 확인할 수 없다고 한 것이다: 결함이 아니다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-175"
+  },
+  {
+   "key": "pr19-closed-unmerged-replaced-by-pr20",
+   "title": "닫힌 PR #19(OPS-002)의 변경은 PR #20으로 빠짐없이 main에 있다",
+   "description": "#19는 base branch가 지워져 merge 없이 닫혔고 같은 변경을 main 위에 다시 올린 것이 #20이다. 처음 올린 commit의 patch가 같고, main의 tree가 #20의 branch 끝과 같다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [
+     19,
+     20
+    ],
+    "adr": "ADR-029 결정 6",
+    "review_finding": null,
+    "doc": "context/audits/CLOSED_UNMERGED.json '19', context/evidence/OPS-002/README.md"
+   },
+   "original_severity": "none",
+   "record_says": "#19는 #20이 대체했다",
+   "main_check": [
+    {
+     "command": "git diff 4b91749 ac5f9d1 | git patch-id --stable; git diff da0e3fc e63b112 | git patch-id --stable",
+     "result": "두 patch-id가 같다(ef50f9075530…)."
+    },
+    {
+     "command": "git rev-parse --short 'ffd1b29^{tree}'; git rev-parse --short 'agent/OPS-002-2^{tree}'",
+     "result": "둘 다 edf81a6: main의 merge commit과 그 branch 끝의 tree가 같다."
+    },
+    {
+     "command": "python3 (CLOSED_UNMERGED.json의 keys)",
+     "result": "'19'의 기록이 있다."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #20(main ffd1b29), context/audits/CLOSED_UNMERGED.json의 '19'.",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "ops006-next-local-branch-nothing-missing",
+   "title": "local branch agent/OPS-006-1-next에는 main에 없는 것이 없다",
+   "description": "그 branch의 끝은 PR #31의 head와 같은 commit이다. main의 merge commit과의 차이는 사이에 들어간 PR #36의 파일뿐이다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-006",
+    "pr": [
+     31
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "local branch agent/OPS-006-1-next"
+   },
+   "original_severity": "none",
+   "record_says": "(기록 없음: launching agent가 확인을 요청했다)",
+   "main_check": [
+    {
+     "command": "git rev-parse --short agent/OPS-006-1-next; git rev-parse --short origin/agent/OPS-006-1",
+     "result": "둘 다 20062c5."
+    },
+    {
+     "command": "git diff 5ad04ab a444915 | git patch-id --stable; git diff 5e8a496 agent/OPS-006-1-next | git patch-id --stable",
+     "result": "두 patch-id가 같다(f391a2dc4551…): squash가 branch의 변경 그대로다."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #31(main a444915)이 그 branch의 변경 전부다.",
+   "priority": "Low",
+   "risk": "없다. 쓰이지 않는 local branch가 남아 있을 뿐이다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "pr46-flaky-replay-test-followup",
+   "title": "PR #46의 CI에서 실패한 `TestUpdatesReplayOverTheStream/wss`는 PR #47로 고쳐졌다",
+   "description": "OPS-008의 첫 run은 main에 있던 통합 test의 timing으로 실패했고 '따로 고친다(P1-001C 후속)'고 적었다. PR #47이 그 test를 고쳐 main에 있다.",
+   "category": "test",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-008",
+    "pr": [
+     46,
+     47
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "PR #46 본문 'CI'"
+   },
+   "original_severity": "none",
+   "record_says": "따로 고친다(P1-001C 후속)",
+   "main_check": [
+    {
+     "command": "git log --oneline -1",
+     "result": "06ebcd3 P1-001C: replay test가 둘째 stream의 갱신 요청 앞에서 기다린다 (flaky test) (#47)."
+    },
+    {
+     "command": "gh pr list --state all --json number,state,mergedAt",
+     "result": "#47 MERGED 2026-12-23T05:18."
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "PR #47(main 06ebcd3).",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음.",
+   "acceptance": "닫혔다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-160"
+  },
+  {
+   "key": "phase-prompts-line2-previous-gate-text",
+   "title": "Phase prompt 여덟의 둘째 줄이 모두 '이전 phase gate 기록 확인(없음: P0)'이다",
+   "description": "P0부터 P7까지 같은 글이다. P1 이후의 prompt에서는 앞 Phase의 gate 기록이 있어야 하는데 '(없음: P0)'이 그대로 붙어 있어 어느 기록을 보라는 것인지 말하지 않는다. `context/gates/`에는 P0_GATE.md만 있다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P0",
+    "task": null,
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "prompts/phases/P0.md–P7.md 2행"
+   },
+   "original_severity": "none",
+   "record_says": "이전 phase gate 기록 확인(없음: P0)",
+   "main_check": [
+    {
+     "command": "for f in prompts/phases/P*.md; do sed -n '2p' $f; done | sort | uniq -c",
+     "result": "여덟 파일의 2행이 같은 글이다."
+    },
+    {
+     "command": "ls context/gates/",
+     "result": "P0_GATE.md."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "P2를 시작하는 agent가 P1 gate 기록을 확인하라는 지시를 글에서 읽지 못할 수 있다(AGENTS.md와 MASTER_PROMPT가 같은 것을 요구하므로 실제 위험은 작다).",
+   "target_phase": "P2",
+   "activation_condition": "P2 진입 전에 P2 prompt를 고칠 때(C1의 반영과 함께 한 번에).",
+   "acceptance": "Phase마다 둘째 줄이 확인할 gate 기록의 경로를 말한다(P2는 context/gates/P1_GATE.md).",
+   "needs_approval": true,
+   "approval_reason": "quality gate 변경(prompts/는 gate 파일이다): merge에 소유자의 명시 승인이 필요하다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-176"
+  }
+ ]
+}

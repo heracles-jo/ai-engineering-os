@@ -1,0 +1,516 @@
+registry_rules_check: 214 items, 59 tasks
+R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
+      flagged: 0
+R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
+      flagged: 0
+R03  ok    `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application detail 3)
+      flagged: 0
+R04  ok    `no` <=> approval_status not_required; an open item that is not `no` states its approval_reason; an open `merge` reason names the approved content and the protected path
+      flagged: 0
+R05  ok    a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7)
+      flagged: 0
+R06  FLAG  a READY item names a task that exists; item.related_task and task.backlog_ids point at each other; an open item that needs no decision and whose acceptance criteria name a task that is not DONE is linked to that task or lists it as a dependency (registry rules 2 and 3)
+      flagged: 1
+      - BL-151: its acceptance criteria name task OPS-007 (IN_REVIEW); the item names no task and does not list that task as a dependency
+R07  ok    nothing is closed as done before its task is DONE, and no open item is left on a DONE task (registry rule 3)
+      flagged: 0
+R08  ok    a group line (a member with `status`) carries the candidate's severity; in a closed item it carries the candidate's evidence too (registry rule 9, ADR-036 application detail 1)
+      flagged: 0
+R09  ok    no item groups a high or medium candidate with a low one (registry rule 9)
+      flagged: 0
+R10  ok    every item has related_requirements; an empty list has related_requirements_reason (registry rule 8, instruction 22 section 2)
+      flagged: 0
+R11  ok    a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase when the item waits for a PR or for an item of a later phase; no item depends on an item of a later phase
+      flagged: 0
+R12  ok    every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight keys, each value starting with YES, NO, PENDING or N/A (tasks DONE before that decision are not back-filled, or carry merged and main_verified only: decision 7); a DONE task with a delivery has merged and main_verified YES
+      flagged: 0
+R13  ok    an open item marked `no` does not, by its own acceptance criteria or the acceptance carried from its sources (source_acceptance), change a path that needs explicit approval to merge: approved ADR text and status lines, AGENTS.md/CLAUDE.md/GEMINI.md, prompts/, .github/workflows/, scripts/, Makefile, policies/, the constitution, db/migrations (ADR-036 application detail 3)
+      flagged: 0
+R14  ok    the acceptance criteria (and the carried source_acceptance) of an item that is Critical or High, or of a line a reviewer rated high or medium, offer no alternative that is met by writing a reason down; where the owner is to choose (a `decision` item) the alternative is the owner's
+      flagged: 0
+R15  ok    the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state about the registry are the numbers recomputed from the registry
+      flagged: 0
+R16  ok    every BL id a document names exists in the registry
+      flagged: 0
+R17  ok    every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the approval it rests on: `approval_basis` entries with source (file:line), words that stand on that line, and what the words cover (registry rule 4, ADR-036 application details 3 and 5)
+      flagged: 0
+R18  ok    every audit candidate is registered in exactly one item or listed as not registered; the evidence files agree with the registry
+      flagged: 0
+R19  FLAG  an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, touch, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. Every statement says how far the work touches the name (touch: read, edit-unprotected or edit); a `no` item has no statement with touch edit. When the task of a `no` item lists a protected path in its expected_files (ADR text, a gate file, a verification script, a migration, the contract), the item says which item of that task carries that path (protected_reading.task_paths). A statement that names something the item no longer mentions is flagged too
+      flagged: 1
+      - BL-199: merge (PARTIALLY_IMPLEMENTED): names without a statement: make test-e2e; a statement names what the item does not mention: make test-e
+R20  ok    an ACCEPTED_LIMITATION or REJECTED item rests on at least one approval_basis entry that stands in a record of the owner's own words (context/audits/…OWNER_INSTRUCTION or OWNER_APPROVALS) or in the list an approved ADR was approved on ("승인받는 것", "승인하면 정해지는 것"); a status line alone is not a basis; no ADR it cites is still "제안"; neither the cited words nor the cited ADR's status line say that the owner gave no answer item by item or did not choose (registry rule 4)
+      flagged: 0
+R21  FLAG  a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". A BLOCKED item names what blocks it in `dependencies`. An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies
+      flagged: 2
+      - BL-029: BLOCKED and `dependencies` is empty: "소유자가 제거를 확인해 줄 때"
+      - BL-046: BLOCKED and `dependencies` is empty: "공인(또는 조직) CA의 인증서와 DNS 이름이 있는 host가 생길 때. 조직 설치(P7) 전에는 필요하다"
+R22  FLAG  every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a round later than the last one that reported it open, fixed after that last round in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged
+      flagged: 21
+      - round 4 Claude (새 문맥) O1 (observation): an observation without what was done about it
+      - round 4 Claude (새 문맥) O2 (observation): an observation without what was done about it
+      - round 4 Claude (새 문맥) O3 (observation): an observation without what was done about it
+      - round 1 Codex CLI M2: fixed after round 3, and the reviewer last reported it open in round 4: the fix that answers that round is not recorded
+      - round 1 Codex CLI M5: fixed after round 3, and the reviewer last reported it open in round 4: the fix that answers that round is not recorded
+      - round 3 Codex CLI M17: fixed after round 3, and the reviewer last reported it open in round 4: the fix that answers that round is not recorded
+      - round 3 Codex CLI M19: fixed after round 3, and the reviewer last reported it open in round 4: the fix that answers that round is not recorded
+      - round 4 Codex CLI M21: medium (BL-057이 heartbeat 최소 간격의 기준 시점 둘(Hello를 받은 때, Hello의 답을 보낸 때)을 함께 싣는다): no disposition
+      - round 4 Codex CLI M22: medium (BL-056의 제품 code 수정(pin 불일치의 분류)이 task P1-001E의 범위(test만)와 어긋나고 옮긴 기록이 ): no disposition
+      - round 4 Codex CLI M23: medium (PR #37 merge 뒤 BL-151이 있는 task(OPS-007)와 이어져 있지 않다: R06은 있는 link만 본다): no disposition
+      - round 4 Codex CLI L13: low (R19의 make target 꼴이 숫자 앞에서 끊기고(make test-e), task_paths는 비어 있지만 않으면 통과): no disposition
+      - round 4 Codex CLI L14: low (R21은 READY만 본다(BL-029·BL-046은 BLOCKED인데 dependencies가 비어 있다). R22는 빈 장): no disposition
+      - round 4 Codex CLI L15: low (장부의 M2 처분이 `no` 항목을 45개로 적는다(44개다). 감사 보고의 PR #37 행이 BL-151의 done 구절을 ): no disposition
+      - round 4 Codex CLI L16: low (OPS-009의 implemented가 commit을 이름하지 않는다. P1-006E의 tested가 증거 파일의 자리를 적지): no disposition
+      - round 4 Claude (새 문맥) R4-1: low (BL-037(`no`)의 protected_reading이 자기 묶음의 줄(ADR-033 52행)과 어긋나고 그 줄을 고칠 항): no disposition
+      - round 4 Claude (새 문맥) R4-2: low (R20은 항목 단위다: 닫아 둔 묶음 넷(BL-090, BL-092, BL-006, BL-096) 안의 몇 줄은 상태 줄이나 ): no disposition
+      - round 4 Claude (새 문맥) R4-3: low (BL-123이 적은 순서(P1-004F·G·H가 code를 가져오기 전)가 BL-120·121·122에 없다): no disposition
+      - round 4 Claude (새 문맥) R4-4: low (`no` 항목 둘(BL-085, BL-036)의 protected_reading이 민감한 자리를 가르지 않고 지나간다): no disposition
+      - round 4 Claude (새 문맥) R4-5: low (P1-006E: main이 적은 기록(TODO, 닫음)이 그대로 남지 않았다): no disposition
+      - round 4 Claude (새 문맥) R4-6: low (ADR-036 적용 세부 11의 느슨한 구절 하나, 그리고 이미 편입된 task에는 다시 읽은 기록이 없다): no disposition
+      - round 4 Claude (새 문맥) R4-7: low (낡은 세부(BL-039의 source_adr, OPS-009의 pull_request, delivery.tested의 comm): no disposition
+R23  FLAG  every line of an ACCEPTED_LIMITATION or REJECTED item (each member line; a group line stands for itself only when it has no lines under it; an item without members lists its lines in `closure_lines`) carries its own `basis`: an `approval_basis` entry of the item that stands in a record of the owner's own words or in the approval list of an approved ADR (never its status line), and whose cited line names that line's limit or decision by number, by a range or count that contains it, by "the limits" as a whole ("한계들", "위 한계"), or by words the line quotes (`names`). A line no such entry reaches is not closed: it is moved to an open item (registry rule 4)
+      flagged: 127
+      - BL-006 line "adr010-limits-accepted / 한계 5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-006 line "adr010-limits-accepted / 한계 8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-006 line "adr010-limits-accepted / 한계 9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-006 line "adr010-limits-accepted / 한계 10": no basis of its own (some entry of the item names a number the line carries)
+      - BL-006 line "adr010-limits-accepted / 명세와 다른 점": no basis of its own (the line carries no limit number)
+      - BL-006 line "auth-missing-features / passphrase 변경 API": no basis of its own (the line carries no limit number)
+      - BL-006 line "auth-missing-features / 세션 목록, 전체 로그아웃": no basis of its own (the line carries no limit number)
+      - BL-006 line "auth-missing-features / parameter를 올렸을 때의 재hash": no basis of its own (the line carries no limit number)
+      - BL-006 line "auth-missing-features / 유출된 passphrase 목록 검사": no basis of its own (the line carries no limit number)
+      - BL-007 line "한계 2": no basis of its own (some entry of the item names a number the line carries)
+      - BL-007 line "한계 7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-007 line "한계 8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-007 line "한계 11": no basis of its own (some entry of the item names a number the line carries)
+      - BL-007 line "결정 3의 귀결": no basis of its own (the line carries no limit number)
+      - BL-008: no member line and no `closure_lines`: nothing says what the closure covers
+      - BL-038 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "11": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "12": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "16": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "17": no basis of its own (some entry of the item names a number the line carries)
+      - BL-038 line "18": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "3": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "11": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "14": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "19": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "22": no basis of its own (some entry of the item names a number the line carries)
+      - BL-039 line "24": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 2": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 3": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 4": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 6": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 12": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 16": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 17": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "한계 19": no basis of its own (some entry of the item names a number the line carries)
+      - BL-067 line "승인받는 것 3·12": no basis of its own (the line carries no limit number)
+      - BL-067 line "runbook의 손 절차": no basis of its own (the line carries no limit number)
+      - BL-067 line "승인받는 것 9": no basis of its own (the line carries no limit number)
+      - BL-083: no member line and no `closure_lines`: nothing says what the closure covers
+      - BL-089 line "p1-003a-review2-two-workers-one-sync-dir": no basis of its own (the line carries no limit number)
+      - BL-089 line "p1-003a-review4-pc-side-pack-failures": no basis of its own (the line carries no limit number)
+      - BL-089 line "p1-003b-review4-file-dir-switch-on-pc": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-002-open-lows-configrepo / #9 나머지": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-002-open-lows-configrepo / 의심: gitleaks 규칙 우회": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-002-open-lows-configrepo / 의심: 아주 많은 작은 객체": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-002-open-lows-configrepo / 의심: gc 없음, transaction 안의 git": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-002-open-lows-configrepo / Linux container: internal/tenant 통합 test의 -test.count=2 실패": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-002-open-lows-configrepo / 아주 큰 저장소(revision 수천 개)에서의 속도": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003a-open-lows-configsync / #7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003a-open-lows-configsync / #9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003a-open-lows-configsync / #11": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003a-open-lows-configsync / #13 나머지": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003a-open-lows-configsync / 검출하지 못하는 변형 하나": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003a-open-lows-configsync / reviewer가 보지 못한 것": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003b-open-lows-configsync / 1차 #9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003b-open-lows-configsync / 2차 #13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003b-open-lows-configsync / 2차 #14": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003b-open-lows-configsync / 2차 #15": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003b-open-lows-configsync / 3차 #16": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003b-open-lows-configsync / 3차 #18": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003b-open-lows-configsync / 검출되지 않는 변형 둘": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003c-open-lows-configrepo-gateway / #6 / 한계 9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003c-open-lows-configrepo-gateway / #9 / 한계 12": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003c-open-lows-configrepo-gateway / #10": no basis of its own (the line carries no limit number)
+      - BL-090 line "p1-003c-open-lows-configrepo-gateway / #11 나머지 / 한계 11": no basis of its own (some entry of the item names a number the line carries)
+      - BL-090 line "p1-003c-open-lows-configrepo-gateway / 검출되지 않는 변형 하나": no basis of its own (the line carries no limit number)
+      - BL-092 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-092 line "3 나머지": no basis of its own (no entry of the item names it)
+      - BL-092 line "5 나머지": no basis of its own (no entry of the item names it)
+      - BL-092 line "9": no basis of its own (no entry of the item names it)
+      - BL-092 line "10": no basis of its own (no entry of the item names it)
+      - BL-092 line "11": no basis of its own (no entry of the item names it)
+      - BL-092 line "12 앞 절": no basis of its own (no entry of the item names it)
+      - BL-093 line "4": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "9": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "10": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "12": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "14": no basis of its own (some entry of the item names a number the line carries)
+      - BL-093 line "15": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "2 앞 절": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "3": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "4": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "6": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "10": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "12": no basis of its own (some entry of the item names a number the line carries)
+      - BL-094 line "15 본문": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "3": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "6": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "10": no basis of its own (some entry of the item names a number the line carries)
+      - BL-095 line "13": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "2": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "4": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "7": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "8": no basis of its own (some entry of the item names a number the line carries)
+      - BL-096 line "대안: mode를 Go가 직접 읽는다": no basis of its own (the line carries no limit number)
+      - BL-097 line "1": no basis of its own (some entry of the item names a number the line carries)
+      - BL-097 line "2": no basis of its own (some entry of the item names a number the line carries)
+      - BL-097 line "3": no basis of its own (some entry of the item names a number the line carries)
+      - BL-097 line "4": no basis of its own (some entry of the item names a number the line carries)
+      - BL-097 line "5": no basis of its own (some entry of the item names a number the line carries)
+      - BL-097 line "6": no basis of its own (some entry of the item names a number the line carries)
+      - BL-099 line "4": no basis of its own (no entry of the item names it)
+      - BL-099 line "5": no basis of its own (no entry of the item names it)
+      - BL-185: no member line and no `closure_lines`: nothing says what the closure covers
+R24  FLAG  an open item whose target is a Phase names no later Phase or later task (P3-…, "P4", "뒤 Phase", "각 Phase", "Phase마다" …) in its activation condition, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) or its member lines, unless `phase_reading` says for that name why it is not an obligation of this item (where the obligation is, by item). A clause moved to another item is moved to one whose target is not earlier than the Phase the clause names (registry rule 10)
+      flagged: 20
+      - BL-009: NEEDS_APPROVAL target P3: names without a statement in `phase_reading`: P4
+      - BL-010: BLOCKED target P1: names without a statement in `phase_reading`: P2
+      - BL-012: SCHEDULED target P2: names without a statement in `phase_reading`: 뒤 Phase
+      - BL-014: SCHEDULED target P3: names without a statement in `phase_reading`: P4-001
+      - BL-017: NEEDS_APPROVAL target P2: names without a statement in `phase_reading`: P3, P4, P7, 각 Phase, 이후 Phase
+      - BL-020: SCHEDULED target P2: names without a statement in `phase_reading`: P7
+      - BL-024: NEEDS_APPROVAL target P2: names without a statement in `phase_reading`: P3, P4, P6
+      - BL-027: BLOCKED target P1: names without a statement in `phase_reading`: P2
+      - BL-036: SCHEDULED target P2: names without a statement in `phase_reading`: P3, P3-002, P3-003, P3-005, P4, P5-004
+      - BL-040: NEEDS_APPROVAL target P1: names without a statement in `phase_reading`: P3
+      - BL-049: NEEDS_APPROVAL target P2: names without a statement in `phase_reading`: P3, 뒤 Phase
+      - BL-116: SCHEDULED target P2: names without a statement in `phase_reading`: 각 Phase, 뒤 Phase
+      - BL-117: NEEDS_APPROVAL target P2: names without a statement in `phase_reading`: P3
+      - BL-126: SCHEDULED target P3: names without a statement in `phase_reading`: P6-004, P7
+      - BL-149: SCHEDULED target P3: names without a statement in `phase_reading`: P4-003, P4-004
+      - BL-161: NEEDS_APPROVAL target P2: names without a statement in `phase_reading`: P3
+      - BL-166: NEEDS_APPROVAL target P3: names without a statement in `phase_reading`: P4, P4-000, P5
+      - BL-169: NEEDS_APPROVAL target P1: names without a statement in `phase_reading`: P2
+      - BL-176: SCHEDULED target P2: names without a statement in `phase_reading`: P7, Phase마다
+      - BL-192: SCHEDULED target P2: names without a statement in `phase_reading`: P3-006, P3-007, P4-000
+R25  FLAG  for every item that can start today (READY, or PARTIALLY_IMPLEMENTED with an activation condition that says so): (i) a sentence in any open item's activation condition, acceptance criteria, dependencies or description that puts that item, or the task it belongs to, after something ("…전에", "먼저", "앞서") is mirrored in the waiting item's `dependencies` (or the item that wrote the sentence says in `ordering_reading` why it does not bind), and (ii) every word in its effective acceptance or member lines that names an environment or a consent (a real keychain, Windows, Linux, real machines, an account, the owner) has a statement in `start_reading` saying that it is present today, or the clause is moved to an item that waits for it (registry rule 3)
+      flagged: 11
+      - BL-084: BL-123 says in its activation_condition "P1-004F·G·H가 그 commit에서 code를 가져오기 전에 한다" and BL-084 (READY) does not list BL-123 as a dependency
+      - BL-120: BL-123 says in its activation_condition "P1-004F·G·H가 그 commit에서 code를 가져오기 전에 한다" and BL-120 (PARTIALLY_IMPLEMENTED) does not list BL-123 as a dependency
+      - BL-121: BL-123 says in its activation_condition "P1-004F·G·H가 그 commit에서 code를 가져오기 전에 한다" and BL-121 (READY) does not list BL-123 as a dependency
+      - BL-122: BL-123 says in its activation_condition "P1-004F·G·H가 그 commit에서 code를 가져오기 전에 한다" and BL-122 (READY) does not list BL-123 as a dependency
+      - BL-048: READY: names without a statement in `start_reading`: Keychain, keychain, 두 Mac, 두 PC, 소유자가, 소유자의, 실제 장비
+      - BL-056: READY: names without a statement in `start_reading`: Windows, keychain, 실제 keychain
+      - BL-086: READY: names without a statement in `start_reading`: Keychain, Linux, Windows, 두 Mac, 실제 Keychain
+      - BL-109: READY: names without a statement in `start_reading`: Windows, 실제 keychain
+      - BL-114: READY: names without a statement in `start_reading`: 계정
+      - BL-120: PARTIALLY_IMPLEMENTED: names without a statement in `start_reading`: Secret Service, keychain
+      - BL-189: READY: names without a statement in `start_reading`: 두 대, 소유자가, 소유자의, 실제 Mac
+R26  FLAG  every open item that needs no decision (`no` or `merge`) carries `authorization_reading`: what the author read, clause by clause and line by line, about (approved_value) a value or decision an approved ADR lists as approved, (real_execution) real provider authentication, login, session or execution, a real keychain, production or the owner's accounts, and (pending_decision) a decision recorded as pending elsewhere. Every word of that kind in its activation condition, effective acceptance or member lines, and every `decision` item or pending question (C1–C8) it names outside its `dependencies`, has a statement (`names`). A portion bound to a decision (`bound`) names an open item that the item lists in `dependencies` with the sentence that the portion does not start before the answer (registry rule 13). This checks that the reading is recorded and consistent, not that it is right
+      flagged: 92
+      - BL-010: no (BLOCKED): no authorization_reading
+      - BL-011: no (SCHEDULED): no authorization_reading
+      - BL-012: no (SCHEDULED): no authorization_reading
+      - BL-013: no (SCHEDULED): no authorization_reading
+      - BL-014: no (SCHEDULED): no authorization_reading
+      - BL-019: merge (SCHEDULED): no authorization_reading
+      - BL-020: no (SCHEDULED): no authorization_reading
+      - BL-025: no (SCHEDULED): no authorization_reading
+      - BL-026: no (READY): no authorization_reading
+      - BL-027: merge (BLOCKED): no authorization_reading
+      - BL-029: no (BLOCKED): no authorization_reading
+      - BL-031: merge (READY): no authorization_reading
+      - BL-036: no (SCHEDULED): no authorization_reading
+      - BL-037: no (BLOCKED): no authorization_reading
+      - BL-044: merge (SCHEDULED): no authorization_reading
+      - BL-046: no (BLOCKED): no authorization_reading
+      - BL-047: no (BLOCKED): no authorization_reading
+      - BL-048: no (READY): no authorization_reading
+      - BL-050: no (SCHEDULED): no authorization_reading
+      - BL-051: merge (SCHEDULED): no authorization_reading
+      - BL-052: no (SCHEDULED): no authorization_reading
+      - BL-053: merge (SCHEDULED): no authorization_reading
+      - BL-056: merge (READY): no authorization_reading
+      - BL-057: merge (READY): no authorization_reading
+      - BL-058: merge (BLOCKED): no authorization_reading
+      - BL-066: merge (SCHEDULED): no authorization_reading
+      - BL-069: merge (READY): no authorization_reading
+      - BL-070: merge (READY): no authorization_reading
+      - BL-071: merge (SCHEDULED): no authorization_reading
+      - BL-072: merge (SCHEDULED): no authorization_reading
+      - BL-074: no (SCHEDULED): no authorization_reading
+      - BL-076: merge (SCHEDULED): no authorization_reading
+      - BL-080: merge (SCHEDULED): no authorization_reading
+      - BL-082: merge (SCHEDULED): no authorization_reading
+      - BL-084: no (READY): no authorization_reading
+      - BL-085: no (READY): no authorization_reading
+      - BL-086: merge (READY): no authorization_reading
+      - BL-087: no (SCHEDULED): no authorization_reading
+      - BL-091: merge (BLOCKED): no authorization_reading
+      - BL-101: no (BLOCKED): no authorization_reading
+      - BL-103: no (SCHEDULED): no authorization_reading
+      - BL-109: merge (READY): no authorization_reading
+      - BL-114: merge (READY): no authorization_reading
+      - BL-116: no (SCHEDULED): no authorization_reading
+      - BL-118: no (SCHEDULED): no authorization_reading
+      - BL-120: merge (PARTIALLY_IMPLEMENTED): no authorization_reading
+      - BL-121: merge (READY): no authorization_reading
+      - BL-122: merge (READY): no authorization_reading
+      - BL-123: no (BLOCKED): no authorization_reading
+      - BL-126: merge (SCHEDULED): no authorization_reading
+      - BL-129: merge (READY): no authorization_reading
+      - BL-130: merge (READY): no authorization_reading
+      - BL-131: merge (SCHEDULED): no authorization_reading
+      - BL-132: no (SCHEDULED): no authorization_reading
+      - BL-136: no (PARTIALLY_IMPLEMENTED): no authorization_reading
+      - BL-137: no (SCHEDULED): no authorization_reading
+      - BL-139: merge (READY): no authorization_reading
+      - BL-140: merge (READY): no authorization_reading
+      - BL-141: merge (READY): no authorization_reading
+      - BL-142: merge (SCHEDULED): no authorization_reading
+      - BL-144: merge (SCHEDULED): no authorization_reading
+      - BL-148: no (SCHEDULED): no authorization_reading
+      - BL-149: no (SCHEDULED): no authorization_reading
+      - BL-151: merge (PARTIALLY_IMPLEMENTED): no authorization_reading
+      - BL-153: no (BLOCKED): no authorization_reading
+      - BL-156: no (BLOCKED): no authorization_reading
+      - BL-163: merge (SCHEDULED): no authorization_reading
+      - BL-168: merge (SCHEDULED): no authorization_reading
+      - BL-175: no (BLOCKED): no authorization_reading
+      - BL-176: merge (SCHEDULED): no authorization_reading
+      - BL-177: merge (SCHEDULED): no authorization_reading
+      - BL-178: merge (SCHEDULED): no authorization_reading
+      - BL-179: merge (SCHEDULED): no authorization_reading
+      - BL-180: merge (BLOCKED): no authorization_reading
+      - BL-182: merge (READY): no authorization_reading
+      - BL-188: no (SCHEDULED): no authorization_reading
+      - BL-189: merge (READY): no authorization_reading
+      - BL-190: no (SCHEDULED): no authorization_reading
+      - BL-191: no (SCHEDULED): no authorization_reading
+      - BL-192: no (SCHEDULED): no authorization_reading
+      - BL-193: merge (SCHEDULED): no authorization_reading
+      - BL-198: no (READY): no authorization_reading
+      - BL-199: merge (PARTIALLY_IMPLEMENTED): no authorization_reading
+      - BL-202: no (BLOCKED): no authorization_reading
+      - BL-203: no (SCHEDULED): no authorization_reading
+      - BL-204: no (SCHEDULED): no authorization_reading
+      - BL-207: merge (SCHEDULED): no authorization_reading
+      - BL-208: merge (SCHEDULED): no authorization_reading
+      - BL-210: no (BLOCKED): no authorization_reading
+      - BL-212: no (BLOCKED): no authorization_reading
+      - BL-213: merge (SCHEDULED): no authorization_reading
+      - BL-214: no (BLOCKED): no authorization_reading
+R27  ok    a clause recorded as moved to another item (`moved` with `to`) does not stand in the acceptance criteria of the item it left, and neither do the words it has in its new home (`home_words`); the item it went to is open
+      flagged: 0
+R19 statements (protected_reading), as the items carry them: 59
+      - BL-010 (no) changes: evals/CASES.json의 remaining과 evidence의 글(판정 값은 그대로)
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+          validate_bundle [read]: 묶음의 줄이 "CASES.json은 validate_bundle이 읽는 자료다. 검사 script는 바꾸지 않는다"고 적은 것이다
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-011 (no) changes: 저장소 adapter의 계약 test와 파생 index 재구축 test(P4의 code와 test), evals의 AT-003 증거
+          POL-003 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-012 (no) changes: provider adapter 경로의 거부·redaction test(P2의 test), AT-019의 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-013 (no) changes: tenant 단위 내보내기·복원의 구현과 test(P7)
+          POL-026 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-014 (no) changes: 초안으로 적힌 operation의 handler와 Worker protocol의 구현, 계약 일치 test, api/의 계약 파일(x-implemented-tags에 더하고 초안 필드 셋의 값 집합을 enum으로 적는다). 이미 구현된 operation의 계약은 바꾸지 않는다: 바꿔야 하면 breaking change이므로 `decision`으로 올린다
+      - BL-020 (no) changes: CLI matrix와 SOURCE_VALIDATION의 기록(실제 실행의 결과)
+          ADR-020 [read]: 확인할 아홉 항목의 출처다: ADR-020을 고치지 않는다
+          ADR-002 [read]: "공급자 계정별 conformance"가 pending이라는 것을 적은 출처다: 그 글을 고치지 않는다
+      - BL-025 (no) changes: api/의 OpenAPI 문서에 예시를 더하고 계약 test가 그것을 검증한다
+          OpenAPI [edit-unprotected]: 예시를 더한다: operation과 schema는 바꾸지 않는다(breaking change가 아니다). lint 규칙을 켜는 것은 이 항목에 없다(BL-205)
+          ADR-007 [read]: 예시를 언제 채우기로 했는지의 출처다: 그 글을 고치지 않는다
+      - BL-026 (no) changes: 증거 directory(context/evidence/P1-005C/)의 변형 목록과 실행 script
+          task paths: task P1-005C의 expected_files가 api/contract_test.go를 든다: 변형 검사가 돌리는 대상이고 이 항목이 commit하는 것은 증거 directory의 script와 목록뿐이다. 그 파일이나 internal/identity·authz의 code를 고치는 부분은 같은 task의 BL-031(`merge`)가 맡는다
+      - BL-027 (merge) changes: -
+          ADR-011, ADR-012, ADR-015 [read]: 묶음의 줄이 낡은 문장 안의 낱말로 옮긴 것이다(ACTIVE_TASKS의 "ADR-011에 기록 예정", P1_PLAN의 "ADR-015 (제안)", 증거 README의 "ADR-012 (제안)"): 고치는 것은 그 문서들의 문장이고 ADR이 아니다
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-029 (no) changes: 소유자의 확인을 적는 기록과 docs/security/THREAT_MODEL.md의 열린 위험 1·T-20(소유자의 PC에서의 작업은 소유자가 한다)
+      - BL-036 (no) changes: P2·P3의 task 목록(context/ACTIVE_TASKS.yaml, docs/TASK_CATALOG.md)과 전환 gate 문서의 TG-09가 가리키는 task 이름. 통제 자체를 만드는 것은 그 task들의 일이다
+      - BL-037 (no) changes: context/ACTIVE_TASKS.yaml의 task 기록 셋(P1-001B의 pull_request, P1-GATE의 delivery, P1-003D의 delivery.approval)과 gate의 증거
+          ADR-029 [read]: delivery 객체의 꼴(결정 5)과 P1 필수 task의 기록(결정 7)을 정한 출처다: 그 글을 고치지 않는다
+          ADR, ADR-033, ADR-031, ADR-024, ADR-030, ADR-028, ADR-017, ADR-026, ADR-013 [read]: 묶음의 줄과 설명이 낡았다고 적은 상태 줄·머리말이다. PR #49가 main에서 이미 고쳤거나(옮긴 구절의 done), 남은 것은 BL-058(ADR-033 5행)과 BL-088(ADR-024 머리말)의 일이다: 이 항목은 ADR을 고치지 않는다(수용 기준이 그렇게 적는다)
+      - BL-046 (no) changes: 실제 공인 인증서로 돌린 기록(증거)
+          ADR-013 [read]: 확인하지 못했다고 적은 한계 17의 출처다: 그 글을 고치지 않는다
+      - BL-047 (no) changes: Linux 실제 기기에서 돌린 기록(증거)
+          ADR-009 [read]: key 보관 결정(C-3)의 출처다: 그 글을 고치지 않는다
+          ADR-031 [read]: ADR-031 한계 12의 문장을 고치는 것은 이 항목의 일이 아니다: 그 구절을 BL-091로 옮겼다(source_acceptance의 moved)
+          make check, make test-integration [read]: CI의 Linux job이 돌리는 target을 사실로 적은 것이다: 돌리지도 고치지도 않는다
+      - BL-048 (no) changes: 실제 두 PC에서 돌린 기록(context/evidence/P1-001G/), 절차서 docs/runbooks/P1_GATE_SMOKE.md, evals/CASES.json의 remaining
+          ADR-025 [read]: 돌려 보지 않았다고 적은 한계 6의 출처다: 그 글을 고치지 않는다. listener를 LAN에 여는 단계는 이 항목에 없다(BL-184)
+      - BL-050 (no) changes: P3의 routing code와 그 test: 승인된 ADR-013 결정 6이 정한 것을 구현한다. 인증서를 확인하는 code와 key 보관 방식은 바꾸지 않는다
+          ADR-013 [read]: 구현할 결정(결정 6)의 출처다: 그 글을 고치지 않는다
+      - BL-052 (no) changes: 부하·장시간 측정의 도구와 기록(증거)
+          ADR-030, ADR-034, ADR-019, ADR [read]: 재지 않았다고 적은 한계와 어림의 출처다: 그 글을 고치지 않는다. 잰 결과로 한계의 문장을 고쳐야 하면 그 PR은 명시 승인 대상이므로 그때 다시 가른다
+      - BL-056 (merge) changes: -
+          ADR-013 [read]: 시간에 기대는 test를 적은 한계 25의 출처다: 그 글을 고치지 않는다
+      - BL-057 (merge) changes: -
+          CONTRACTS [read]: 고치지 않는다: code를 승인된 ADR-013의 기준에 맞춘다. 문장을 고치는 갈래는 옮긴 구절(moved)로 뺐다
+          migration [read]: 실은 글이 "REST·DB에 전송을 싣는 것은 공개 계약·migration이라 따로 승인받는다"고 적은 것이다: 이 항목은 log에만 전송을 적고 REST·DB는 건드리지 않는다
+      - BL-058 (merge) changes: -
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-074 (no) changes: internal/worker/configsync의 code와 test(task P1-003H)
+      - BL-084 (no) changes: docs/runbooks/RECOVERY.md의 절차와 그 순서를 치는 test나 훈련 기록
+          task paths: task P1-004H의 expected_files가 docs/adr/를 든다: 승인된 ADR의 한계 문장을 고치게 되는 부분은 같은 task의 BL-122(`merge`)가 맡고 이 항목은 runbook과 test다
+      - BL-085 (no) changes: internal/gitexec, cmd/worker, internal/worker/configsync의 code와 test
+          task paths: task P1-003I의 expected_files가 docs/adr/를 든다: 고치지 않는 low를 한계로 적는 것은 같은 task의 BL-086(`merge`)이고 이 항목은 ADR을 고치지 않는다
+      - BL-087 (no) changes: 한 단계 내린 schema에 binary를 띄운 기록(증거)과 runbook의 문장
+          migration [read]: 있는 migration을 버릴 수 있는 DB에서 내렸다 올려 보는 것이다: db/migrations의 파일을 고치거나 더하지 않는다
+      - BL-091 (merge) changes: -
+          ADR-025, ADR-026, ADR-028 [read]: 묶음의 줄이 출처로 이름하거나, PR #49가 main에서 이미 고친 상태 줄이다(옮긴 구절의 done): 이 항목이 고치는 ADR의 글은 approval_reason이 든 것뿐이다
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-101 (no) changes: docs/runbooks/P1_GATE_SMOKE.md, context/evidence/P1-GATE/의 문장과 변형 출력, gate 보고서의 "알려진 제한사항"
+          make dev-code [read]: 절차서에 그 target을 대화형 terminal 없이 받는 방법을 적는다: target은 고치지 않는다
+      - BL-103 (no) changes: 승인·중단의 handler와 화면, event의 schema와 브라우저 test(P3)
+          OpenAPI [edit-unprotected]: 이미 적혀 있는 operation(cancelTask, decideApproval)을 구현하고 event의 schema를 더한다: 구현된 operation의 계약은 깨지 않는다. 깨야 하면 `decision`으로 올린다
+      - BL-109 (merge) changes: -
+          goose, migration [read]: 있는 migration을 되돌리는 test와 runbook의 절차를 버릴 수 있는 DB에서 치는 것이다: db/migrations의 파일을 고치거나 더하지 않는다
+      - BL-116 (no) changes: web/의 화면과 그 test(뒤 Phase의 data가 생긴 뒤)
+      - BL-118 (no) changes: internal/의 읽기·pack 자리와 pool을 가르는 code, 통합 test, 위협 모델의 열린 위험 58의 문장
+      - BL-120 (merge) changes: -
+          ADR-031 [read]: 이미 main에 있는 부분(lock과 `--replace`의 보고)의 근거로 이름한 것이다: 그 글을 고치지 않는다
+      - BL-123 (no) changes: 원격의 새 이름 branch(출처 commit의 보존: force push는 하지 않는다)와 증거 directory의 리뷰 보고서, README
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-131 (merge) changes: -
+          make test-compose [read]: 거짓 실패가 나는 target의 이름이다: target은 고치지 않는다(고치게 되는 것은 scripts/compose.py이고 approval_reason이 든다)
+      - BL-132 (no) changes: context/evidence/P1-006/의 재는 도구와 그것을 돌린 출력
+      - BL-136 (no) changes: docs/runbooks/COMPOSE.md의 절차와 한 번 돌린 출력(증거)
+          ADR-025 [read]: 이 일을 미뤘다고 적은 한계 5의 출처다: 그 글을 고치지 않는다
+      - BL-137 (no) changes: TG-10의 증거 문서(무엇을 채우고 무엇을 채우지 못하는지)
+          ADR-025 [read]: 산출물을 artifact로 올리지 않는다는 결정의 출처다: 그 결정과 CI 구성을 바꾸는 일은 이 항목에서 하지 않는다(수용 기준의 마지막 문장)
+          make supply-chain [read]: 지금 무엇을 만드는지 적은 것이다: target은 고치지 않는다
+      - BL-140 (merge) changes: -
+          make test-integration [read]: 기본 제한으로 통과하는지 돌려 본다. target이나 script를 고치게 되는 경우는 approval_reason이 든다
+      - BL-142 (merge) changes: -
+          make restore-test [edit]: 고친다: approval_reason이 든 Makefile의 검증 target이 이것이다
+          scripts/ [read]: `scripts/test-integration.sh`의 비밀번호 인자는 이 항목의 일이 아니다: BL-208로 나눴다(title과 묶음의 후보 줄이 그것을 적는다)
+      - BL-148 (no) changes: 파생 index를 다시 만드는 훈련(P4의 test)과 evals의 AT-025 remaining
+          POL-025 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-149 (no) changes: 저장소를 더하는 뒤 Phase task의 수용 기준(task 목록의 글)
+      - BL-151 (merge) changes: -
+          ADR-004 [read]: 묶음의 줄이 PR #37이 고친 문서로 든 것이다: 그 PR이 main에 넣었고(cb37a8b) 이 항목에 남은 일은 task OPS-007의 기록뿐이다
+      - BL-153 (no) changes: context/ACTIVE_TASKS.yaml의 P1-004C 기록(구현 provider)
+          ADR-027 [read]: 구현 provider의 기록이 왜 중요한지의 출처다: 그 글을 고치지 않는다
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-156 (no) changes: 감사 기록(context/audits/), docs/TASK_CATALOG.md의 상태 문장, context/HANDOFF.md
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-163 (merge) changes: -
+          ADR-027 [read]: 일의 출처나 근거로 이름한 것이다: 그 글을 고치지 않는다
+      - BL-168 (merge) changes: -
+          ADR-002, ADR-005, 헌법 [read]: 묶음의 줄이 "하지 않는다고 적은 것"으로 이름한 것이다(정책 registry·헌법·ADR-002·ADR-005·validator의 변경): 이 항목은 그것을 하지 않는다
+      - BL-175 (no) changes: context/evidence/OPS-002의 증거 문서
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-188 (no) changes: docs/security/THREAT_MODEL.md의 T-23 평가와 gate 보고서의 기록. 줄이는 설계는 이 항목에 없다(`decision`으로 올린다)
+          ADR-010, ADR-012 [read]: 소유자가 알고 승인한 한계의 출처다: 그 글을 고치지 않는다
+      - BL-190 (no) changes: 승인 흐름과 task 경로의 거부 test(P3), AT-019의 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-191 (no) changes: 검색 경로의 tenant 필터 test(P4), AT-019의 판정 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-192 (no) changes: P2의 roadmap task(P2-001–P2-005)가 만드는 provider adapter의 code와 검증 기록, docs/ROADMAP.md의 기간
+          ADR-020 [read]: P2의 기능을 앞당겨 만들지 않는다는 결정의 출처다: 그 글을 고치지 않는다. 자체 개발 runbook의 상태를 고치는 구절은 BL-193로 옮겼다
+      - BL-198 (no) changes: internal/gatesmoke의 test 한 단계
+          task paths: task P1-003I의 expected_files가 docs/adr/를 든다: 고치지 않는 low를 한계로 적는 것은 같은 task의 BL-086(`merge`)이고 이 항목은 ADR을 고치지 않는다
+      - BL-199 (merge) changes: -
+          ADR-004, ADR-022 [read]: 묶음의 줄이 self-hosted를 지금의 구성으로 적는다고 든 문서다: PR #37이 main에서 고쳤다(옮긴 구절의 done). 이 항목은 그 둘을 고치지 않는다
+          make web-install, make test-e [read]: workflow가 부르는 target이다(`make test-e2e`): 중복 호출을 빼는 것은 .github/workflows/ci.yml의 일이고(approval_reason이 든다) target은 고치지 않는다
+      - BL-202 (no) changes: context/gates/P1_GATE.md의 문장 둘(gate 보고서는 gate 파일의 목록에 없다: 판정을 바꾸지 않는 기록의 문장이다)
+      - BL-203 (no) changes: 경로의 목록과 경로마다의 redaction test
+      - BL-204 (no) changes: Compose fixture에서 돌린 훈련의 기록, docs/runbooks/COMPOSE.md
+          scripts/ [read]: "scripts/의 검증 script를 바꿔야 하는 단계는 이 항목에서 하지 않는다"고 적은 것이다
+      - BL-208 (merge) changes: -
+          make test-integration [read]: 고친 뒤에도 그대로 통과하는지 돌려 본다: 고치는 것은 approval_reason이 든 script다
+      - BL-210 (no) changes: 다시 잰 결과(context/evidence/P1-GATE/)와 gate 보고서의 Exit Criterion 17·gate 항목 8의 판정 문장. 제품의 Compose 정의와 code는 바꾸지 않는다
+      - BL-212 (no) changes: context/evidence/P1-GATE/README.md의 줄 번호 셋과 인용 하나
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-214 (no) changes: context/BACKLOG.yaml의 approval_basis가 인용하는 줄 번호(검사 R17의 출력에 맞춘다)와 그 출력의 증거
+          ADR-036 [read]: 검사를 돌리는 절차(적용 세부 9)의 출처다: 그 글을 고치지 않는다
+          ADR-013, ADR [read]: task OPS-010이 문장을 넣어 줄 번호가 어긋나게 되는 파일의 예다: 이 항목은 그 ADR을 고치지 않는다(넣는 것은 BL-058이다)
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+R23 lines of closed limitations and rejections: 124
+          8  without its own basis: no entry of the item names it
+         92  without its own basis: some entry of the item names a number the line carries
+         24  without its own basis: the line carries no limit number
+R24 statements (phase_reading), as the items carry them: 0
+R25 statements (start_reading), as the items carry them: 0
+R26 readings (authorization_reading), as the items carry them: 0
+exceptions used: 4
+      - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
+      - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
+      - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
+      - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
+counts:
+      items = 214
+      open = 170
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 22
+      SCHEDULED = 48
+      BLOCKED = 18
+      NEEDS_APPROVAL = 78
+      VERIFIED_DONE = 17
+      DUPLICATE = 4
+      SUPERSEDED = 6
+      ACCEPTED_LIMITATION = 16
+      REJECTED = 1
+      open_Critical = 2
+      open_High = 30
+      open_Medium = 70
+      open_Low = 63
+      open_Enhancement = 5
+      open_decision = 78
+      open_merge = 48
+      open_no = 44
+      decision_P1 = 28
+      decision_later_phase = 47
+      decision_module = 3
+      open_target_P1 = 48
+      open_target_P2 = 68
+      open_target_P3 = 21
+      open_target_P4 = 6
+      open_target_P5 = 5
+      open_target_P6 = 0
+      open_target_P7 = 7
+      open_target_관련 모듈 변경 시 = 15
+      open_with_task = 44
+      tasks_linked = 24
+      members = 1282
+      candidates_registered = 379
+      tasks = 59
+not checked by a program (applied by reading; the reading is in the items):
+      - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
+      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
+      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether an R19 statement is true (the check sees that every name has one and prints them), and work on protected code that the item describes without any of the names R19 looks for (authentication, sessions, permissions, certificates, signatures, secrets: read item by item for the `no` and `merge` items, not for `decision`)
+      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)
+      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)
+      - whether related_requirements names the right ids (R10 checks presence)
+      - whether a `basis` of a closed line is the right reading of the approval (R23 checks that the cited line stands in an approval list or the owner's record and names the number or the quoted words; "the limits" as a whole is taken to reach every numbered limit of that ADR, a status line is not)
+      - whether a `phase_reading` or `start_reading` statement is true, and a later Phase or a missing environment that the item describes in words the two patterns do not hold (R24, R25)
+      - whether an `authorization_reading` is right: it is the author's complete reading at the commit that recorded it, not a check (R26 sees that it is there, that the listed words have a statement and that a bound portion is in `dependencies`)
+      - whether a clause that left an item is restated in it in other words (R27 compares the exact clause and its home words)
+total flagged: 275

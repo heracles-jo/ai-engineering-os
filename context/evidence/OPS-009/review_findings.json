@@ -1,0 +1,1384 @@
+{
+ "note": "OPS-009(PR #48)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로다. 보고서의 원문은 저장소에 없다(PR의 기록과 작업 기록에 있다). disposition: closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), fixed(고친 commit 범위: 그 reviewer의 확인을 기다린다, where), item(registry 항목으로 등록: items, trigger. 같은 지적의 일부를 고쳤으면 also_fixed). context/evidence/OPS-009/registry_rules_check.py의 R22가 읽는다. open_in은 그 reviewer가 뒤 회차에 다시 열려 있다고(일부라도) 보고한 회차다: fixed의 after_round는 그 마지막 회차여야 한다. observations는 reviewer가 지적이 아니라 관찰로 낸 것이다(심각도가 없다). fixed의 earlier는 앞 회차 뒤에 고친 기록이다: 그 reviewer가 뒤 회차에 다시 열려 있다고 해서 다시 고쳤다.",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "0788a4f",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "FAIL"
+   }
+  },
+  {
+   "round": 2,
+   "head": "a7925df",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 3,
+   "head": "4bad3f6",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 4,
+   "head": "d8727b5",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 5,
+   "head": "880a61b",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 6,
+   "head": "e6614b6",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 7,
+   "head": "2f77ec3",
+   "verdicts": {
+    "Codex CLI": "PASS",
+    "Claude (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 8,
+   "head": "14c2664",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M1",
+   "severity": "medium",
+   "about": "소유자의 결정을 기다리는 항목이 개발에 편입될 수 있다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M2",
+   "severity": "medium",
+   "about": "승인 등급이 보인 권한을 넘는다(`no`·`merge`로 적은 보호 대상의 일)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   },
+   "open_in": [
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M3",
+   "severity": "medium",
+   "about": "P1-004J가 호환되지 않을 수 있는 backup 형식 변경을 담는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M4",
+   "severity": "medium",
+   "about": "LAN에 여는 것을 알리기만 하면 되는 일로 적었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M5",
+   "severity": "medium",
+   "about": "받아들인 한계에 결정의 근거가 모자란다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   },
+   "open_in": [
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M6",
+   "severity": "medium",
+   "about": "확인된 data 유실이 Critical 아래로 분류되었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M7",
+   "severity": "medium",
+   "about": "승인된 roadmap에서 채울 수 없는 완료 일정",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M8",
+   "severity": "medium",
+   "about": "요구사항 추적(related_requirements)이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M9",
+   "severity": "medium",
+   "about": "reviewer의 심각도를 registry의 규칙과 달리 한 항목에 묶었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M10",
+   "severity": "medium",
+   "about": "P1-006E의 DONE 기록이 틀린 CI와 모자란 리뷰 근거를 든다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L1",
+   "severity": "low",
+   "about": "P1-004F·G·H의 시작 조건 문장이 제안 승인 전의 말이다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L2",
+   "severity": "low",
+   "about": "자체 개발 runbook의 backlog 등록 단계가 merge 뒤다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L3",
+   "severity": "low",
+   "about": "ADR-036이 지시 22의 인계 때 점검과 위험·차단의 보고를 빠뜨렸다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F1",
+   "severity": "medium",
+   "about": "받아들인 한계로 닫은 것의 근거(승인의 기록)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F2",
+   "severity": "low",
+   "about": "`decision`이어야 할 항목",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F3",
+   "severity": "low",
+   "about": "지시 24·25의 기록이 없는데 그것에 기대는 문장",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F4",
+   "severity": "low",
+   "about": "`decision`과 NEEDS_APPROVAL의 수",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F5",
+   "severity": "low",
+   "about": "BL-069의 우선순위",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F6",
+   "severity": "low",
+   "about": "T-23의 재평가 항목",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F7",
+   "severity": "low",
+   "about": "등록하지 않은 후보의 지금 상태",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F8",
+   "severity": "low",
+   "about": "OPS-010의 expected_files",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F9",
+   "severity": "low",
+   "about": "관련 요구사항",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F10",
+   "severity": "low",
+   "about": "P1-001G의 직접 LAN 단계",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M11",
+   "severity": "medium",
+   "about": "닫힌 묶음의 후보 줄 열일곱에 근거가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M12",
+   "severity": "medium",
+   "about": "BL-189가 data 보호 대신 문서화를 갈래로 둔다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M13",
+   "severity": "medium",
+   "about": "AT-019를 나누며 전 경로 redaction 검증이 빠졌다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M14",
+   "severity": "medium",
+   "about": "BL-136을 좁히며 복구의 끝까지 가는 훈련이 빠졌다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M15",
+   "severity": "medium",
+   "about": "BL-180의 시작 조건과 완료 일정이 어긋난다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M16",
+   "severity": "medium",
+   "about": "P1-003J의 기록에 delivery가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L4",
+   "severity": "low",
+   "about": "열린 High의 수",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L5",
+   "severity": "low",
+   "about": "ADR 한계 대조 script가 git 실패를 지나치고 앞 25자만 견준다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L6",
+   "severity": "low",
+   "about": "BL-198의 test가 P1-003I의 수용 기준에 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "열린 High 30과 29, PR #45의 날짜",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "닫힌 묶음의 후보 줄에 evidence가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "승인된 ADR의 글을 고치는 `no` 항목(BL-058, BL-037)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "lint 규칙의 약속이 note에만 있다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N5",
+   "severity": "low",
+   "about": "지시 19 §4를 고치라는 지시로 옮겼다, P1-003J에 delivery가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N6",
+   "severity": "low",
+   "about": "related_requirements가 거칠다(여러 ID를 넓게 든다)",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-213"
+    ],
+    "trigger": "P5의 계획에서 backlog를 요구사항으로 고르는 기능을 설계할 때(ADR-036 한계 12)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M17",
+   "severity": "medium",
+   "about": "BL-192의 source_acceptance가 P4-000의 구절을 P2 항목에 다시 묶는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   },
+   "open_in": [
+    4
+   ]
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M18",
+   "severity": "medium",
+   "about": "gate를 막는 것의 요약이 필수 검증을 빠뜨린다, BL-102가 main의 gate 보고서와 맞지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M19",
+   "severity": "medium",
+   "about": "BL-037·BL-202가 시작 조건 전에 READY다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7
+   },
+   "open_in": [
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M20",
+   "severity": "medium",
+   "about": "이 PR이 미룬 지적(N6, ADR-036 한계 12)이 registry에 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L7",
+   "severity": "low",
+   "about": "보존 대조 B가 member id를 source 없이 견준다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L8",
+   "severity": "low",
+   "about": "BL-012의 설명이 셋이라 적는다, BL-191과 BL-203이 서로 의존한다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L9",
+   "severity": "low",
+   "about": "main의 기록을 합친 뒤 낡은 문장 둘",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L10",
+   "severity": "low",
+   "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L11",
+   "severity": "low",
+   "about": "BL-040: ADR-033의 한계가 승인 요청 밖이었다는 문장",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L12",
+   "severity": "low",
+   "about": "PR #48의 설명과 BL-199의 PR #37 상태",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "note": "reviewer가 PR #48의 지금 본문을 보고 닫았다(본문은 총괄 agent가 고쳤다). 본문은 push마다 다시 낡을 수 있다: BL-214의 줄 \"L12 (PR 본문)\"은 그 항목의 수용 기준대로 OPS-010이 확인할 때까지 남는다(reviewer도 그 뒤처리가 남는다고 적었다)"
+   },
+   "open_in": [
+    4,
+    5
+   ]
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-1",
+   "severity": "low",
+   "about": "BL-189에 지시 26 §2의 조건 하나(N26·N27 예외 범위 유지)가 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-2",
+   "severity": "low",
+   "about": "ADR-036 적용 세부 7이 소유자의 P1 문장을 모든 Phase로 넓혀 그대로 읽은 것이라 적는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-3",
+   "severity": "low",
+   "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-4",
+   "severity": "low",
+   "about": "ADR에 적는 `no` 항목 둘을 R13이 잡지 못한다(BL-109, BL-178)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-5",
+   "severity": "low",
+   "about": "상태 줄만으로 닫아 둔 것 셋(규칙 4)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-6",
+   "severity": "low",
+   "about": "BL-151이 지시 26 §1에 없는 merge 조건을 둔다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-7",
+   "severity": "low",
+   "about": "수용 기준 여섯의 깨진 조건문",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-8",
+   "severity": "low",
+   "about": "낡거나 어긋난 기록의 세부",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-9",
+   "severity": "low",
+   "about": "approval_basis의 파일:줄이 곧 바뀔 파일을 가리킨다",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-214"
+    ],
+    "trigger": "task OPS-010이 registry가 인용하는 파일(ADR-013·011·024, context/ACTIVE_TASKS.yaml)을 고치는 변경에서 R17을 돌린다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R3-10",
+   "severity": "low",
+   "about": "BL-202의 출처 보고서가 저장소에 없다",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-123"
+    ],
+    "trigger": "P1 gate의 재판정 때(task P1-GATE)와 task OPS-010이 리뷰 보고서를 증거 directory에 모을 때"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "M21",
+   "severity": "medium",
+   "about": "BL-057이 heartbeat 최소 간격의 기준 시점 둘(Hello를 받은 때, Hello의 답을 보낸 때)을 함께 싣는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   },
+   "open_in": [
+    5
+   ]
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "M22",
+   "severity": "medium",
+   "about": "BL-056의 제품 code 수정(pin 불일치의 분류)이 task P1-001E의 범위(test만)와 어긋나고 옮긴 기록이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "M23",
+   "severity": "medium",
+   "about": "PR #37 merge 뒤 BL-151이 있는 task(OPS-007)와 이어져 있지 않다: R06은 있는 link만 본다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L13",
+   "severity": "low",
+   "about": "R19의 make target 꼴이 숫자 앞에서 끊기고(make test-e), task_paths는 비어 있지만 않으면 통과한다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L14",
+   "severity": "low",
+   "about": "R21은 READY만 본다(BL-029·BL-046은 BLOCKED인데 dependencies가 비어 있다). R22는 빈 장부를 받고 닫은 회차가 뒤인지 보지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L15",
+   "severity": "low",
+   "about": "장부의 M2 처분이 `no` 항목을 45개로 적는다(44개다). 감사 보고의 PR #37 행이 BL-151의 done 구절을 일곱으로 적는다(done 여덟, replaced 하나)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L16",
+   "severity": "low",
+   "about": "OPS-009의 implemented가 commit을 이름하지 않는다. P1-006E의 tested가 증거 파일의 자리를 적지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-1",
+   "severity": "low",
+   "about": "BL-037(`no`)의 protected_reading이 자기 묶음의 줄(ADR-033 52행)과 어긋나고 그 줄을 고칠 항목이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-2",
+   "severity": "low",
+   "about": "R20은 항목 단위다: 닫아 둔 묶음 넷(BL-090, BL-092, BL-006, BL-096) 안의 몇 줄은 상태 줄이나 넓게 적은 covers에만 닿는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-3",
+   "severity": "low",
+   "about": "BL-123이 적은 순서(P1-004F·G·H가 code를 가져오기 전)가 BL-120·121·122에 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-4",
+   "severity": "low",
+   "about": "`no` 항목 둘(BL-085, BL-036)의 protected_reading이 민감한 자리를 가르지 않고 지나간다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-5",
+   "severity": "low",
+   "about": "P1-006E: main이 적은 기록(TODO, 닫음)이 그대로 남지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-6",
+   "severity": "low",
+   "about": "ADR-036 적용 세부 11의 느슨한 구절 하나, 그리고 이미 편입된 task에는 다시 읽은 기록이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R4-7",
+   "severity": "low",
+   "about": "낡은 세부(BL-039의 source_adr, OPS-009의 pull_request, delivery.tested의 commit)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "M24",
+   "severity": "medium",
+   "about": "BL-118과 BL-030이 revision 파일 목록 읽기의 요청 수 제한을 서로에게 미룬다. 위협 모델의 열린 위험 58은 BL-118의 자리 가르기만으로 닫히지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L17",
+   "severity": "low",
+   "about": "BL-076의 pending_decision이 자기 묶음(bound)과 dependencies와 어긋난다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L18",
+   "severity": "low",
+   "about": "BL-149의 줄에 object 저장소가 있는데 그 선택(BL-018)이 읽기와 dependencies에 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L19",
+   "severity": "low",
+   "about": "BL-228의 결정(P3)이 기다리는 BL-178의 측정에 그 전에 온다는 보장이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L20",
+   "severity": "low",
+   "about": "BL-056은 test만 고치는데 실은 글 하나는 원인이 제품이어도 고치라고 적는다. task P1-001F는 그 조건부의 수정을 싣지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L21",
+   "severity": "low",
+   "about": "BL-067의 셋째 근거의 범위가 \"승인받는 것\" 3을 ADR-024 한계 23에 문장을 더하는 것으로 적는다(ADR-013의 것이다. ADR-024 한계 17은 12번이다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L22",
+   "severity": "low",
+   "about": "BL-109의 권한 읽기가 ADR-024를 승인된 것으로 적는다(그 승인 기록은 BL-088이 묻는다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L23",
+   "severity": "low",
+   "about": "증거 README의 원인 분석이 묶음을 지시 22가 요구한 관리 단위라고 적는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L24",
+   "severity": "low",
+   "about": "gate 보고서를 고치는 `no` 항목을 둘로 적었는데 BL-101도 보고서의 \"알려진 제한사항\"에 적는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L25",
+   "severity": "low",
+   "about": "규칙 검사 몇의 설명이 code가 보는 것보다 넓다(R06, R21, R23, R24, R25, R26)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-1",
+   "severity": "low",
+   "about": "BL-056(`no`)의 실은 글이 hook과 주입한 시계를 요구한다: internal/worker·internal/gateway의 test 아닌 파일을 고치게 될 수 있다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-2",
+   "severity": "low",
+   "about": "ADR-036 한계 17(gate 보고서를 고치는 항목을 `no`로 둔다는 총괄 agent의 결정): AGENTS.md의 글자에는 맞으나 \"애매하면 넣는다\"가 있고 정한 쪽이 agent다. BL-202·BL-210의 읽기와 장부의 O2 처분이 그 결정을 적지 않는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-3",
+   "severity": "low",
+   "about": "닫힌 묶음의 머리 줄에 낡은 근거가 남았다(BL-090: 한계 1·7·8과 상태 줄, BL-006: \"명세와 다른 점\"). BL-116의 protected_reading.changes도 낡았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-4",
+   "severity": "low",
+   "about": "R25 (i)의 설명이 code보다 넓다(세 field와 세 낱말만 본다). R23의 names_number가 맨 \"N번\"을 받는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-5",
+   "severity": "low",
+   "about": "task OPS-009의 delivery.tested가 ca6a8b9를 적는데 branch의 끝은 그 뒤다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R5-6",
+   "severity": "low",
+   "about": "ADR-036 한계 16: Phase에 들어갈 때의 결정(BL-217·BL-218·BL-219·BL-227)은 그 저장소나 호출을 이름으로 드는 항목에만 묶여 있다",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-227",
+     "BL-217",
+     "BL-218",
+     "BL-219"
+    ],
+    "trigger": "그 Phase에 들어갈 때의 조회(ADR-036 적용 세부 6)와 그 Phase의 계획을 세울 때: 이름으로 들지 않은 항목이 그 결정 전에 시작되지 않게 한다(P2는 BL-227). reviewer는 지금 고칠 것이 없다고 적었다(P2의 계획에 가져갈 한계)",
+    "also_fixed": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 그 한계(ADR-036 한계 16)를 네 항목의 note에 적었다(R6-2). 처분은 그대로다: reviewer는 6차에도 low로 열어 두었고 지금 고칠 것이 없다고 적었다"
+   },
+   "open_in": [
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L26",
+   "severity": "low",
+   "about": "BL-230이 N5의 정의가 저장소에 있다고 적는다(2차 리뷰의 compose_errors_2.txt를 든다). 그 N5가 8차의 F2가 든 조건 N5와 같은 것임을 보이는 기록이 없다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L27",
+   "severity": "low",
+   "about": "d8727b5 뒤에 통째로 옮긴 후보는 둘이 아니라 셋이다: ui_events:ui-spec-overview-workers-gaps(BL-116 → BL-224)를 세지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-1",
+   "severity": "low",
+   "about": "6차의 원인 기록이 ADR-035 결정 7의 일곱 원인 가운데 무엇인지를 적지 않았고(3–5차는 적었다), 같은 원인이 되풀이될 때의 단순화를 살피지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "note": "reviewer가 닫았다: 원인의 분류가 적혔고 단순화의 물음은 BL-233으로 등록되었다. BL-233은 그 항목의 수용 기준대로 남는다. reviewer는 BL-233이 묻는 것(수용 기준이 세 곳에서 모이는 구조)이 7차가 놓친 것과 다르다는 점을 새 low R7-1로 냈다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-2",
+   "severity": "low",
+   "about": "task OPS-009의 delivery.review가 R5-6을 \"BL-227·BL-217·BL-218·BL-219에 적었다\"고 적는데 그 네 항목에는 없다(장부와 ADR-036 한계 16에만 있다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-3",
+   "severity": "low",
+   "about": "순서를 dependencies에 적는 규칙과 task를 잇는 규칙이 일부만 기계로 검사된다(R25, R06의 설명을 code에 맞춘 뒤 드러났다). 나머지는 읽기에 기댄다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "note": "reviewer가 \"등록된 것으로 닫는다\"고 적었다(closed as registered): BL-181의 줄 \"R6-3\"과 수용 기준의 문장은 그 항목의 일로 남는다. 검사는 넓히지 않았다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-4",
+   "severity": "low",
+   "about": "BL-024의 수용 기준이 첫 문장에서 요구하는 것(새 event type의 data schema와 검사)을 둘째 문장이 이 항목의 일이 아니라고 적는다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "L28",
+   "severity": "low",
+   "about": "BL-140의 \"앞 round의 변형 119개\"의 입력으로 7차가 context/evidence/P1-004C/mutation_check.txt만 적었다. 그 파일은 104개만 적는다: 나머지 15개는 mutation_check_r4.txt에 있다(reviewer의 처분: backlog, 이 변경을 막지 않는다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R7-1",
+   "severity": "low",
+   "about": "6차와 7차가 READY에 대해 배운 것(항목이 드는 출처와 도구의 입력이 저장소나 원격 ref에서 닿아야 한다)이 계속되는 규칙에 없다: registry 규칙 3과 ADR-036 적용 세부 12 (다)가 그것을 적지 않고, 증거 README의 한 번의 읽기 둘에만 있다. BL-233은 다른 물음이다(reviewer의 처분: backlog. 규칙 3이나 세부 12 (다)의 문장 하나, 또는 BL-233의 줄 하나)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R7-2",
+   "severity": "low",
+   "about": "task P1-003J가 재측정에 쓰는 두 Mac 동기화 측정의 도구가 남아 있는지 알려지지 않았고 BL-189의 start_reading이 그것을 적지 않는다(reviewer의 처분: 이 PR에 필요하지 않다. P1-003J가 재기 전에 두 Mac에 닿는 쪽이 확인해 BL-189나 task에 적는다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "note": "reviewer가 \"적힌 대로 닫는다\"고 적었다(closed as recorded): 그 도구가 개발 장비에 남아 있다는 사실은 reviewer가 확인할 수 없다고 적었다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R7-3",
+   "severity": "low",
+   "about": "BL-123의 수용 기준에 옛 Compose 입력이 남아 있지 않은 경우의 갈래가 없다. BL-232는 그 갈래(\"남아 있지 않다고 적힌 뒤\")를 기다린다. 옆의 측정 도구의 문장에는 그 갈래가 있다(reviewer의 처분: 다음에 손댈 때 구절 하나)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "M25",
+   "severity": "medium",
+   "about": "task OPS-012가 ADR-029 결정 5가 요구하는 전달의 근거 없이 DONE으로 적혔다: delivery.ci에 PR 최신 commit의 run id가 없고(0658bf6의 job 다섯과 걸린 시간만 있다), main_verified에 점검 도구의 MERGED_INTO_MAIN과 그 뒤에 되돌려지지 않았다는 확인이 없다(main의 run 51510717117만 있다. 그 run은 main의 push run이고 PR의 run이 아니다). 이 기록은 ADR-038 \"적용 시점\"이 기대는 기록이다(reviewer의 처분: 이 변경에 필수이고 merge를 막는다. 근거를 보일 수 없으면 그 field를 PENDING으로 둔다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): task OPS-012의 delivery.ci에 PR의 마지막 commit 0658bf6의 CI run 51508341921(pull_request, completed, success)을 적고 main의 push run과 다른 run임을 적었다. main_verified에 근거 셋을 적었다: 점검 도구(scripts/pr-audit.py, origin/main 05edcbb)의 \"#51 … MERGED_INTO_MAIN\", main의 run 51510717117, 그리고 git log 05edcbb..origin/main이 비어 있다는 것(도구의 revert 목록도 비어 있다). 구현 agent가 2026-12-24에 다시 돌리고 조회했고 명령·날짜·출력을 context/evidence/OPS-012/delivery_check.txt에 두었다(도구의 출력은 네 줄만: 나머지는 저장소의 주소와 장비의 경로를 적는다. 도구의 exit status 1은 앞서부터 있던 #24·#26·#32의 NOT_VERIFIED 때문이라고 적었다). 되돌려지지 않았다는 것은 적은 때의 확인이고 PR #48을 merge하기 바로 전에 총괄 agent가 다시 본다고 적었다. 그 근거를 다시 적는 곳(증거 README의 표, context/HANDOFF.md, context/PROJECT_STATUS.md, 감사 보고, 그리고 이 수정의 검사를 적는 commit의 checks.txt)도 맞췄다. 근거를 모두 보일 수 있었으므로 status는 DONE 그대로다",
+    "after_round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R8-1",
+   "severity": "low",
+   "about": "task OPS-009의 delivery.approval이 지시 23 §12만 든다. 이 회차의 gate 파일 변경(GEMINI.md 4행의 \"Phase 전환\")의 근거는 지시 31 §7이고 그것은 note, 증거 README, HANDOFF, PROJECT_STATUS에만 있다(reviewer의 처분: 이 기록을 다음에 고칠 때 구절 하나. merge 전에 필수는 아니다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): task OPS-009의 delivery.approval에 그 줄의 근거(소유자 지시 31 §7: 원문의 149행과 165–166행)를 적었다",
+    "after_round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R8-2",
+   "severity": "low",
+   "about": "task OPS-012의 delivery.main_verified가 ADR-029 결정 5가 드는 근거 셋 가운데 하나(CI run)만 적는다: 점검 도구의 결과와 그 뒤에 되돌려지지 않았다는 확인이 없다(reviewer의 처분: R8-1과 같은 때에 구절 하나, merge 때 다시 본다. 막지 않는다). Codex CLI의 M25와 같은 빈 곳이다: 두 reviewer가 심각도를 다르게 매겼고 둘 다 낸 그대로 적는다",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): M25의 수정과 같은 변경이다: main_verified에 점검 도구의 MERGED_INTO_MAIN과 되돌려지지 않았다는 확인을 더했고(context/evidence/OPS-012/delivery_check.txt), merge하기 바로 전에 다시 본다고 적었다",
+    "after_round": 8
+   }
+  }
+ ],
+ "observations": [
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O1",
+   "about": "ADR-036 적용 세부 7의 새 문장(registry는 소유자의 글보다 엄한 조건을 스스로 만들어 승인된 merge를 막지 않는다)은 한 경우에서 agent가 일반화한 규칙이다",
+   "disposition": {
+    "what": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): 총괄 agent의 결정으로 ADR-036 적용 세부 7에서 그 일반 문장을 지웠다. 그 경우(BL-151에서 \"BL-200의 답이 오기 전에는 merge하지 않는다\"를 지운 것)는 BL-151과 BL-200의 note에 그 경우에 대한 총괄 agent의 결정으로 남아 있다. registry가 merge를 어떻게 막거나 막지 않는가의 일반 규칙을 agent가 적지 않는다"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O2",
+   "about": "BL-210·BL-202(`no`)가 context/gates/P1_GATE.md의 판정 문장을 고쳐 쓴다. gate 보고서는 AGENTS.md의 목록에 없고 R19의 이름 목록에도 없다",
+   "disposition": {
+    "what": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): BL-202와 BL-210의 authorization_reading에 그 읽기를 적었다(gate 보고서의 문장을 다시 잰 값과 그때의 사실로 고쳐 적는다. Phase의 승인은 소유자의 것이고 BL-102가 묻는다). 등급(`no`)은 바꾸지 않았다: gate 보고서를 gate 자체의 글로 볼지는 구현 agent가 정할 일이 아니어서 이 변경의 보고에서 총괄 agent에게 알렸다. 6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 총괄 agent가 `no`로 두기로 정했다(2026-12-24, ADR-036 한계 17: gate 보고서는 판정을 적은 기록이고 조건을 정한 글이 아니다. 등록할 때의 판단이며 승인이 아니다). 그 결정을 두 항목의 읽기에 적었고, 같은 보고서에 적는 `no` 항목의 목록을 고쳤다(BL-101, BL-048, BL-188: Codex CLI의 L24)"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O3",
+   "about": "main의 OPS-007 기록이 낡았다(IN_REVIEW, \"#37 열려 있다\"): main의 기록이고 BL-151이 맡는다",
+   "disposition": {
+    "what": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): BL-151을 task OPS-007과 이었다(Codex CLI의 M23). main의 그 task의 status와 delivery는 고치지 않았다: 총괄 agent가 P1 gate의 재판정 때 채운다(BL-151의 남은 수용 기준)"
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O4",
+   "about": "BL-120은 PARTIALLY_IMPLEMENTED이고 같은 것(BL-123)을 기다리는 셋은 BLOCKED다. 그 글은 시작할 수 있다고 적지 않는다(reviewer는 번호를 붙이지 않았다: 번호는 이 장부가 붙였다)",
+   "disposition": {
+    "what": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. PARTIALLY_IMPLEMENTED는 일부가 main에 있다는 분류이고(ADR-031, PR #38), 남은 부분이 BL-123을 기다린다는 것은 그 항목의 활성화 조건과 dependencies에 있다"
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O5",
+   "about": "BL-132(Low)의 줄 하나가 \"(Codex 6차, medium)\"이라는 표시를 가진다. 앞 회차부터 그대로이고 이 회차의 diff 밖이다(reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 표시는 출처의 리뷰가 그 줄에 매긴 심각도의 기록이다(줄의 severity). 항목의 우선순위는 일정의 순서이고 따로 적는다(registry 규칙 6). 그 줄을 다른 항목으로 가를지는 이 회차의 범위 밖이어서 여기에 적어 둔다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O6",
+   "about": "BL-118의 첫 줄이 \"요청 수 제한이 없다\"로 시작하는데 그 항목의 수용 기준은 요청 수 제한을 BL-231의 일로 적는다(reviewer는 번호를 붙이지 않았다: 번호는 이 장부가 붙였다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 그 줄의 글을 항목의 범위에 맞췄다: 파일 목록 읽기가 Worker의 pack과 자리 넷을 나눠 쓴다는 것을 적고, 요청 수 제한이 없다는 부분은 BL-231이 묻는다고 적는다. 줄의 id는 그대로다",
+    "seen_by_reviewer": {
+     "round": 7,
+     "said": "Fixed"
+    }
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O7",
+   "about": "BL-048·BL-101·BL-188의 authorization_reading.approved_value에 문장 둘이 마침표 없이 붙어 있다(reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 세 항목의 그 글에서 두 문장을 갈랐다. 내용은 바꾸지 않았다",
+    "seen_by_reviewer": {
+     "round": 7,
+     "said": "Fixed"
+    }
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O8",
+   "about": "task P1-006B의 수용 기준이 F2(N5·N29·N24·N24b) 전체를 \"정의가 저장소에 없다\"고 적는다(reviewer는 N5의 정의가 있다고 읽었다. reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): task P1-006B의 문장을 확인된 것까지만으로 고쳤다: Y14·Y21·Y24·Y25와 N29·N24·N24b는 정의가 없고, N5는 2차 리뷰의 같은 번호의 사례가 있으나 F2의 N5인지가 확인되지 않았다. Codex CLI의 L26과 함께 고친 것이고, N5를 두 reviewer가 다르게 읽은 것은 그 처분에 적었다",
+    "seen_by_reviewer": {
+     "round": 7,
+     "said": "Fixed, and my reading corrected"
+    }
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O9",
+   "about": "ready_inputs_7.txt는 원격 branch 36개와 닿는 commit 558개를 적는다. reviewer가 센 것은 37과 561이다: 차이는 이 회차의 commit 셋이고 그 출력은 그때의 것이라고 스스로 적는다(reviewer는 번호를 붙이지 않았다: 번호는 이 장부가 붙였다)",
+   "disposition": {
+    "what": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 출력은 7차의 commit을 올리기 전에 한 번 읽은 기록이다(파일 머리의 명령과 함께 있다)"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O10",
+   "about": "suite_in_linux_container.sh는 공개 container image 둘이 그 장비에 있어야 돈다. 증거 README가 7차의 읽기가 보지 않은 것으로 적는다(reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 증거 README의 \"7차: 고친 결과\"가 보지 않은 것으로 적고 있다. registry 규칙 3에 더한 문장(R7-1)은 도구가 읽는 입력을 말하고, 도구가 실행 중에 받는 외부의 것은 그 문장의 대상이 아니다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O11",
+   "about": "BL-233의 approval_basis가 registry의 형식을 바꾸는 일에 \"테스트 및 검증 보완\"을 든다. `merge`이므로 소유자가 어차피 명시적으로 승인한다(reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 항목은 `merge` 그대로이고 그 PR의 merge 때 소유자가 형식의 변경을 직접 본다. 근거의 낱말이 그 일에 꼭 맞지 않는다는 것은 여기에 적어 둔다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O12",
+   "about": "(reviewer의 번호는 O1이다: 이 장부의 O1은 4차의 것이라 이어서 번호를 붙였다) BL-102의 note가 앞의 문장 \"답이 없으면 gate의 판정과 P2 진입이 정해지지 않는다\"를 지시 31 전의 글이라고 적는다. 따로 읽으면 남은 결정 셋이 gate에 닿지 않게 되었다는 뜻으로 읽힐 수 있다. 같은 note와 approval_reason이 닿는다고 적고 있어 실제 읽기는 안전하다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): BL-102의 note에 한 구절을 더했다: 그 두 문장이 낡았다는 것은 통과한 gate의 보고가 답을 기다리지 않게 되었다는 뜻이고, 남은 셋은 그대로 gate의 판정에 닿는 결정이며 어느 것이 전환에 앞서야 하는지는 ADR-038 결정 2의 조건 13으로 gate 보고서가 적고 독립 reviewer 둘이 판정한다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O13",
+   "about": "(reviewer의 번호는 O2다) ADR-036 한계 17(gate 보고서를 고치는 일의 등급 `no`)은 gate 보고서가 소유자의 승인 없이 전환의 근거가 된 지금 더 무겁다. 작성자가 한계에 그렇게 적고 등급을 바꾸지 않았다. 소유자가 승인 요청과 함께 그 주를 보아야 한다(reviewer는 PR 설명을 볼 수 없었다)",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 총괄 agent가 그 주를 PR 설명과 승인 요청에 싣는다(총괄 agent가 그렇게 알렸다: 구현 agent는 PR 설명을 쓰지 않는다)"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O14",
+   "about": "(reviewer의 번호는 O3이다) BL-234가 결정이 필요 없는 ADR-038의 낡은 문장 넷을 `decision` 항목 안에 둔다. 항목이 그렇게 적고 언제 고치는지를 적는다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 줄은 R1의 답을 기다리지 않는다고 항목에 적혀 있다: ADR-038을 다음에 고치는 변경에서 함께 본다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O15",
+   "about": "(reviewer의 번호는 O4다) context/evidence/OPS-012/README.md의 머리가 아직 재리뷰가 없다고 적는다. 고친 문단은 delivery 기록을 가리킨다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 그 README의 머리에 날짜가 있는 주를 달았다(앞 문장은 PR이 열려 있던 때의 기록으로 그대로 두었다): 3차에서 두 reviewer가 PASS했고 PR #51이 merge되었다는 것과 context/evidence/OPS-012/delivery_check.txt를 가리킨다"
+   }
+  }
+ ]
+}

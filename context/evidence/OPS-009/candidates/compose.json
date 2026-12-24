@@ -1,0 +1,1474 @@
+{
+ "area": "compose",
+ "sources_read": [
+  "docs/adr/ADR-025.md (전체)",
+  "context/evidence/P1-006/README.md (전체 444행)",
+  "context/evidence/P1-006/ 의 재는 도구: mutation_compose_smoke.py, suite_in_linux_container.sh (전체), mutation_compose_check.py, mutation_compose_checker.py, probe_compose_errors.py, rendering_before_after.py (머리말과 Docker를 쓰는 줄)",
+  "docs/runbooks/COMPOSE.md (전체)",
+  "docs/specifications/DEPLOY.md (전체)",
+  "deploy/compose/compose.yaml (전체)",
+  "scripts/compose.py (33–205, 252–312, 397–694, 743–980, 1058–1160행)",
+  "scripts/compose_test.py (1–75, 902–914, 1113–1250행과 class·test 이름 전체)",
+  "scripts/supply-chain.sh, Makefile, .github/workflows/ci.yml (전체, 읽기만)",
+  "context/ACTIVE_TASKS.yaml 의 P1-006, P1-006A–E",
+  "context/HANDOFF.md, context/PROJECT_STATUS.md 의 P1-006 줄",
+  "PR #26 body+comments+reviews+review comments (댓글·리뷰 0건)",
+  "PR #34 body+comments+reviews+review comments (댓글·리뷰 0건: 리뷰 판정은 본문에 있다)",
+  "PR #37 (열림)의 파일 목록과 origin/agent/OPS-007-2의 diff 가운데 ADR-025, COMPOSE.md, ci.yml, ACTIVE_TASKS의 P1-006 항목",
+  "gh run list --branch main, gh run view 51254959052 / 50987714299 (job 결과)",
+  "evals/CASES.json AT-002·AT-028, docs/TRACEABILITY.csv 3·29행",
+  "docs/TASK_CATALOG.md, docs/DEVELOPMENT_TRANSITION.md TG-10, docs/specifications/EVOLUTION.md 의 SBOM 줄",
+  "docs/security/THREAT_MODEL.md 의 P1-006 절과 T-17",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_9.md 의 P1-006 줄, context/audits/2026-12-23_OWNER_INSTRUCTION_23.md 60–160행",
+  "internal/gateway/server.go 174–322행, internal/gateway/server_test.go 575–605행, cmd/controlplane/browser_tls.go 의 panic 분류",
+  "internal/tenant/service.go 360–382행, internal/enrollment/enrollment.go 205–220행",
+  "context/evidence/P1-GATE/README.md, context/evidence/P1-004C/README.md, docs/adr/ADR-026.md, docs/runbooks/RECOVERY.md 의 Compose·backup 줄 (grep)"
+ ],
+ "not_examined": [
+  {
+   "what": "리뷰 보고서 원문(P1-006의 1–8차와 옮긴 diff, main을 합친 뒤의 리뷰: P1-006_fix_codex_7, P1-006_claude_8 등)",
+   "why": "저장소에 없다(증거 README와 PR 본문이 요약만 싣는다). 그래서 Y14·Y21·Y24·Y25, N5·N29·N24·N24b, Z-번호, PR #34 2차의 Codex L1·L3가 무엇인지 확인하지 못했다"
+  },
+  {
+   "what": "변형의 생존 여부(L39·L40·L43, F2·F3, Y3·Y5가 정말 살아남는지)",
+   "why": "변형 script와 suite를 돌려야 하는데 이 감사에서는 test·build 실행이 금지되어 있다. grep과 code 읽기로 본 것만 적었다"
+  },
+  {
+   "what": "`compose.py check --file-only`에 네 꼴을 실제로 넣어 보는 것(P1-006A)",
+   "why": "script 실행 금지. allowlist_problems의 675–691행과 reader를 읽어 판단했다"
+  },
+  {
+   "what": "context/evidence/P1-006/ 의 출력 파일 약 80개의 내용",
+   "why": "이름과 크기, README가 가리키는 수만 보았다. 출력의 글을 README의 숫자와 다시 대조하지 않았다"
+  },
+  {
+   "what": "CI run의 log 원문(Engine·Compose version, smoke의 PASS 줄)",
+   "why": "job과 단계의 결론만 gh로 보았다. version과 PASS 줄은 PR #34 본문의 기록이다"
+  },
+  {
+   "what": "scripts/compose.py 의 1–32, 206–251, 313–396, 695–742, 980–1057행과 scripts/compose_test.py 의 나머지",
+   "why": "수용 기준의 절을 가르는 데 필요한 곳만 읽었다"
+  },
+  {
+   "what": "cmd/controlplane/browser_tls.go·browser_tls_test.go 의 TLS 검사 전체",
+   "why": "1–2차 리뷰의 M1·M7은 닫힌 것으로 기록되어 있고 열린 항목이 없어 panic 분류만 보았다"
+  },
+  {
+   "what": "PR #37의 위협 모델 diff 가운데 172행의 뒷부분",
+   "why": "긴 한 줄이라 출력이 잘렸다: \"CI는 container를 띄우지 않는다\"를 고쳤는지 끝까지 보지 못했다"
+  },
+  {
+   "what": "gateway에서 `http2: panic serving`이 실제로 debug로 나오는지의 실행 확인",
+   "why": "실행 금지. errorLog.Write의 분기와 test의 입력을 읽어 판단했다"
+  }
+ ],
+ "candidates": [
+  {
+   "key": "p1-006e-linux-compose-smoke-in-ci",
+   "title": "P1-006E: Compose 배포의 smoke를 Linux CI에서 돌린다 — main에서 이미 돈다",
+   "description": "제안 P1-006E가 하려던 일(hosted ubuntu-24.04 runner에서 make test-compose)은 PR #34가 job `linux amd64 (compose)`로 넣었고 main의 최신 commit에서 통과했다. 제안의 note가 정한 닫는 조건(\"그 job이 통과해 main에 들어가면 할 일이 없다\")이 채워졌다. main의 ACTIVE_TASKS에는 아직 TODO로 남아 있다(닫는 기록은 열린 PR #37에 있다).",
+   "category": "verification",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006E",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 3, \"CI가 GitHub-hosted runner로 바뀐 뒤\"",
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml P1-006E (919행부터)"
+   },
+   "original_severity": "none",
+   "record_says": "그 job이 통과해 main에 들어가면 이 제안은 할 일이 없다(닫는다)",
+   "main_check": [
+    {
+     "command": "grep -n 'linux amd64 (compose)\\|make test-compose\\|^  compose:' .github/workflows/ci.yml",
+     "result": "198행 `compose:`, 199행 `name: linux amd64 (compose)`, 236행 `- run: make test-compose`. runs-on ubuntu-24.04, timeout 15분"
+    },
+    {
+     "command": "gh run list --branch main --limit 8 --json databaseId,conclusion,headSha,name",
+     "result": "최신 run 51254959052(headSha 06ebcd3 = main HEAD, push) conclusion success. 앞의 일곱 run도 모두 success"
+    },
+    {
+     "command": "gh run view 51254959052 --json jobs",
+     "result": "job `linux amd64 (compose)` success(05:18:53Z–05:20:02Z), 단계 `Run make test-compose` success. 나머지 Linux job 셋 success, macOS job은 push에서 skipped"
+    },
+    {
+     "command": "gh run view 50987714299 --json jobs,headSha,event",
+     "result": "PR #34의 merge commit 5d13406의 push run에서도 `linux amd64 (compose)` success"
+    },
+    {
+     "command": "수용 기준의 절마다: (1) \"돈다는 것을 잰다(Engine 28 이상, bind mount의 host 경로, 0600 파일의 소유권)\"",
+     "result": "PR #34 본문: run 50986037828에서 Engine 28.0.4, Compose v2.38.2, `PASS Linux control, embedded console, DB and two native mTLS Workers`. smoke는 뜬 container의 mount source를 허용 목록과 글자로 견주고(scripts/compose.py 962–970행) 0600 파일은 private()가 본다(33–37행): 통과가 곧 그 셋의 측정이다. run의 log 자체는 읽지 않았다"
+    },
+    {
+     "command": "(2) \"돌면 CI 단계로 둔다(workflow 변경: 명시 승인)\"",
+     "result": "main에 있다. 승인은 context/audits/2026-12-22_OWNER_INSTRUCTION_9.md 3절(PR #34)"
+    },
+    {
+     "command": "(3) \"돌지 않으면 까닭을 ADR-025 한계 3에 적는다\"",
+     "result": "해당 없음(돈다)"
+    },
+    {
+     "command": "(4) \"넓은 해석 (나)를 채운다\"",
+     "result": "채워졌다: Linux host(hosted VM의 rootful Docker)에서 배포가 뜨고 내려간다. rootless·userns·SELinux는 재지 않았다(별도 후보 adr025-accepted-limits의 구성원)"
+    },
+    {
+     "command": "python3로 context/ACTIVE_TASKS.yaml의 P1-006E 읽기",
+     "result": "status TODO, 닫는 기록 없음. origin/agent/OPS-007-2(PR #37, 열림)의 같은 항목 note는 \"닫음(2026-12-22, 구현 없음)\""
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": ".github/workflows/ci.yml:198–236 (job compose), PR #34(merge 5d13406), main HEAD 06ebcd3의 run 51254959052와 5d13406의 run 50987714299에서 job `linux amd64 (compose)` success",
+   "priority": "Low",
+   "risk": "그대로 두면 닫힌 제안이 TODO로 남아 P1의 남은 일로 다시 세어진다.",
+   "target_phase": "none",
+   "activation_condition": "없다. 기록만 닫는다(PR #37이 들어가면 닫힌다. 후보 p1-006-records-after-merge).",
+   "acceptance": "ACTIVE_TASKS의 P1-006E에 닫은 까닭과 run 번호가 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-128"
+  },
+  {
+   "key": "p1-006a-file-only-reader-precision",
+   "title": "P1-006A: 적힌 꼴 reader가 렌더링 없이도 Compose가 거부하는 꼴 넷을 거부한다",
+   "description": "`compose.py check --file-only`는 `loopback: false`, `postgres: []`, 값 없는 network `name`, `driver_opts: false`를 받는다. Compose의 렌더링은 넷 다 거부하고 CI와 dev-up·dev-code는 렌더링도 보므로, 뚫리는 길은 Docker 없는 기계에서 손으로 고른 --file-only 하나다(CI에서는 거부된다). main의 code는 PR #34 뒤로 바뀌지 않았다.",
+   "category": "test",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006A",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 2 (6차 리뷰의 low 첫째)",
+    "review_finding": "Codex 6차 L27의 남은 부분 (Claude D6와 같은 자리)",
+    "doc": "context/evidence/P1-006/README.md \"새 task 제안\" 2, \"제안 목록의 정리\" 2; context/ACTIVE_TASKS.yaml P1-006A"
+   },
+   "original_severity": "low",
+   "record_says": "Codex L27의 넷은 남는다: `--file-only`만 받고, 렌더링은 거부한다",
+   "main_check": [
+    {
+     "command": "git log --oneline -- scripts/compose.py scripts/compose_test.py",
+     "result": "5d13406(PR #34) 하나뿐이다: merge 뒤 바뀐 적이 없다"
+    },
+    {
+     "command": "sed -n 675,691p scripts/compose.py (절 1: `loopback: false`)",
+     "result": "677행 `networks.get(name) or {}`: False가 {}가 되어 key 검사를 지나고, 679행 `name not in networks`는 거짓, 681–683행의 조건이 모두 기본값으로 통과한다. 거부하지 않는다"
+    },
+    {
+     "command": "같은 줄 (절 2: `postgres: []`)",
+     "result": "688행 `volumes.get(name) or {}`: []가 {}가 되고 689행의 name 비교가 None == None으로 통과한다. 거부하지 않는다"
+    },
+    {
+     "command": "같은 줄 (절 3: 값 없는 network `name`)",
+     "result": "683행 `network.get(\"name\", None)`이 None이고 기대값도 None이다(적힌 꼴). service의 key에는 있는 \"값 없는 key\" 검사(660–664행)가 network·volume에는 없다. 거부하지 않는다"
+    },
+    {
+     "command": "같은 줄 (절 4: `driver_opts: false`)",
+     "result": "681행 `network.get(\"driver_opts\")`가 False라 조건이 걸리지 않는다. 거부하지 않는다"
+    },
+    {
+     "command": "sed -n 255,312p scripts/compose.py",
+     "result": "reader는 `false`를 bool로, `[]`를 빈 list로 읽는다(275–276행, 309행): reader에서 먼저 거부되지도 않는다"
+    },
+    {
+     "command": "grep -n 'loopback: false\\|postgres: \\[\\]\\|driver_opts: false' scripts/compose_test.py",
+     "result": "없다: 이 넷에 대한 변형이 MUTATIONS에 없다"
+    },
+    {
+     "command": "sed -n 906,911p scripts/compose.py",
+     "result": "`--file-only`는 CI·GITHUB_ACTIONS가 있으면 거부된다: CI에서는 이 길이 없다"
+    },
+    {
+     "command": "실제로 돌려 보지 않았다",
+     "result": "이 감사에서는 script 실행이 금지되어 code를 읽어 판단했다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "Docker 없는 기계에서 --file-only만 보고 통과로 읽으면 Compose가 거부할 파일을 받은 것으로 안다(닫힌 쪽: 그 파일은 CI와 dev-up에서 거부된다).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "compose.yaml이나 scripts/compose.py의 network·volume 검사를 다음에 고칠 때, 또는 --file-only를 CI 밖의 gate로 쓰기로 할 때 시작한다.",
+   "acceptance": "네 꼴마다 `check --file-only`가 exit 1로 끝나고 MUTATIONS에 그 변형이 있으며, 조건을 뺀 변형이 suite를 실패시킨다. 커밋된 파일은 그대로 통과한다.",
+   "needs_approval": true,
+   "approval_reason": "품질 gate의 변경(scripts/의 검증 script). 개발은 묻지 않고 할 수 있다(시험 강화이고 새 요구사항·의존성·구조 변경이 없다). merge에는 사용자의 명시 승인이 필요하다(AGENTS.md \"명시 승인이 필요한 변경\": 검증 target과 script. ADR-025 \"승인받는 것\"도 scripts/compose.py와 compose_test.py를 그 대상으로 적는다). 기록상 task 자체는 \"제안(승인 전)\"이다",
+   "members": [
+    {
+     "id": "절 1",
+     "gist": "`loopback: false`를 --file-only가 받는다",
+     "check": "compose.py:677–685 읽기: 통과"
+    },
+    {
+     "id": "절 2",
+     "gist": "`postgres: []`를 --file-only가 받는다",
+     "check": "compose.py:688–691 읽기: 통과"
+    },
+    {
+     "id": "절 3",
+     "gist": "값 없는 network name을 받는다",
+     "check": "compose.py:683 읽기: 통과"
+    },
+    {
+     "id": "절 4",
+     "gist": "`driver_opts: false`를 받는다",
+     "check": "compose.py:681 읽기: 통과"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-129"
+  },
+  {
+   "key": "p1-006b-suite-start-and-remaining-mutations",
+   "title": "P1-006B: Compose 검사 suite의 시작과 남은 변형, f418d8e 리뷰의 열린 low",
+   "description": "compose.yaml이 없으면 suite가 import에서 멈추고, teardown의 CalledProcessError·OSError 처리와 up()의 stop 호출에 test가 없으며, 빼도 suite가 통과하는 조건이 남아 있다. 마지막 두 리뷰(둘 다 PASS)의 열린 low 아홉(L39–L43, L45, F1–F3)도 이 제안이 함께 본다. 동작의 결함이 아니라 test의 정밀도다.",
+   "category": "test",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006B",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 2 (6차 리뷰의 low 둘째·셋째)",
+    "review_finding": "Codex 6차 L28·L29, Claude 6차 D7 (Y3·Y5·Y14·Y21·Y24·Y25); Codex 7차 L39–L43·L45, Claude 8차 F1–F3",
+    "doc": "context/evidence/P1-006/README.md \"새 task 제안\" 3, \"제안 목록의 정리\" 3, \"열린 low\"; context/ACTIVE_TASKS.yaml P1-006B"
+   },
+   "original_severity": "low",
+   "record_says": "남은 것은 L28, teardown 처리기, Y3·Y5·Y14·Y21·Y24·Y25다",
+   "main_check": [
+    {
+     "command": "sed -n 44,48p scripts/compose_test.py (절 1: 파일이 없을 때)",
+     "result": "47행 `TEXT = compose.file_bytes().decode(...)`가 module 수준이다. file_bytes()는 open()의 OSError를 잡지 않는다(compose.py 835–839행): 파일이 없거나 읽을 수 없으면 import에서 멈춘다. UTF-8이 아닌 파일과 빠진 block만 test마다의 실패가 되었다. 채워지지 않았다"
+    },
+    {
+     "command": "grep -n 'CalledProcessError\\|OSError' scripts/compose_test.py (절 2: Y5)",
+     "result": "427, 814, 816, 931, 1495행뿐이고 take_down()을 지나는 것이 없다. Deploy의 teardown test 셋(1175–1213행)은 거부된 파일(SystemExit)만 흉내 낸다. compose.py 1090행의 `except (SystemExit, sp.CalledProcessError, OSError)` 가운데 뒤의 둘에는 test가 없다"
+    },
+    {
+     "command": "grep -n \"'stop'\" scripts/compose_test.py scripts/compose.py (절 3: Y3)",
+     "result": "compose.py:182 `self.compose('stop', 'control')` 하나뿐이다. suite에는 stop을 보는 단정이 없다"
+    },
+    {
+     "command": "grep -rn \"Y14\\|Y21\\|Y24\\|Y25\" scripts/ context/evidence/P1-006/*.py docs/adr/ADR-025.md (절 4)",
+     "result": "ADR-025 140행에만 이름이 있다. 그 번호가 가리키는 변형의 정의는 리뷰 보고서(P1-006의 6차 Claude 보고서)에 있고 저장소에 없다: 무엇을 정리할지 저장소만으로는 알 수 없다"
+    },
+    {
+     "command": "절 5: 열린 low 아홉",
+     "result": "구성원마다 적었다. 변형의 생존은 변형 script를 돌려야 확인된다(이 감사에서는 실행 금지): grep으로 본 것만 적었다"
+    },
+    {
+     "command": "git log --oneline -- scripts/compose_test.py",
+     "result": "5d13406 하나: merge 뒤 바뀌지 않았다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "검사의 조건 몇이 빠져도 make check가 통과하므로, compose.py를 다음에 고칠 때 그 조건의 회귀를 suite가 잡지 못한다.",
+   "target_phase": "P2",
+   "activation_condition": "P1 gate 뒤 P2의 \"P1에서 남은 개선\"으로, 또는 scripts/compose.py를 다음에 고치는 task에 묶어 시작한다. Y14·Y21·Y24·Y25는 먼저 그 정의(리뷰 보고서)를 저장소의 증거로 옮겨야 한다.",
+   "acceptance": "compose.yaml이 없는 사본에서 suite가 import 오류가 아니라 test마다의 실패로 끝난다. take_down의 세 예외와 up()의 stop에 test가 있고, 구성원의 조건마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED다.",
+   "needs_approval": true,
+   "approval_reason": "품질 gate의 변경(scripts/의 검증 script). 개발은 묻지 않고 할 수 있다(시험 강화이고 새 요구사항·의존성·구조 변경이 없다). merge에는 사용자의 명시 승인이 필요하다(AGENTS.md \"명시 승인이 필요한 변경\": 검증 target과 script. ADR-025 \"승인받는 것\"도 scripts/compose.py와 compose_test.py를 그 대상으로 적는다). 기록상 task 자체는 \"제안(승인 전)\"이다",
+   "members": [
+    {
+     "id": "L28 (Codex 6차)",
+     "gist": "파일이 없으면 suite가 import에서 멈춘다(닫힌 쪽)",
+     "check": "compose_test.py:47, compose.py:835–839: 그대로다"
+    },
+    {
+     "id": "Y5 (Claude D7)",
+     "gist": "teardown의 CalledProcessError·OSError 처리에 test 없음",
+     "check": "grep: take_down을 지나는 그 예외의 test 없음"
+    },
+    {
+     "id": "Y3 (Claude D7)",
+     "gist": "up()이 stop을 compose() 밖에서 부르는 변형이 산다",
+     "check": "grep 'stop': suite에 없음"
+    },
+    {
+     "id": "Y14·Y21·Y24·Y25 (Claude D7)",
+     "gist": "결과가 같은 변형 넷의 정리",
+     "check": "정의가 저장소에 없다: 확인하지 못했다"
+    },
+    {
+     "id": "L39 (Codex 7차)",
+     "gist": "검사한 bytes를 Compose에 주는 길 전체를 test가 지키지 않는다",
+     "check": "변형 실행 없이는 확인 불가. test_compose_reads_the_bytes…(1057행), test_psql_reads…(1093행)는 있다"
+    },
+    {
+     "id": "L40 (Codex 7차)",
+     "gist": "smoke 점검과 렌더링 앞 검사를 빼도 suite 통과",
+     "check": "변형 실행 없이는 확인 불가"
+    },
+    {
+     "id": "L41 (Codex 7차)",
+     "gist": "개발 directory 조건 일부를 test가 가르지 못한다(mode 0o040 등)",
+     "check": "grep '0o040' compose_test.py: 없음(0o640·0o644만 쓴다)"
+    },
+    {
+     "id": "L42 (Codex 7차)",
+     "gist": "local socket test가 DOCKER_CONTEXT의 우선을 보지 않는다",
+     "check": "grep 'DOCKER_CONTEXT' compose_test.py: 1142행의 pop 하나뿐"
+    },
+    {
+     "id": "L43 (Codex 7차)",
+     "gist": "MUTATIONS 여섯이 값 비교가 아니라 \"key가 두 번\"으로 죽는다",
+     "check": "변형 실행 없이는 확인 불가"
+    },
+    {
+     "id": "L45 (Codex 7차)",
+     "gist": "새 M18 probe가 원래의 실패(merge 안의 anchor 재정의)를 재현하지 않는다",
+     "check": "probe_compose_errors.py:166–167: 최상위 x- key 둘에 같은 anchor를 주는 꼴이다. merge 안의 재정의가 아니다"
+    },
+    {
+     "id": "F1 (Claude 8차)",
+     "gist": "Z13(적힌 꼴이 거부한 파일의 check 끝줄 문구)이 닫히지 않았다",
+     "check": "compose_test.py:902–912: check_problems를 흉내 내 \"rendered by y\"만 본다. \"written only: a file refused…\" 문구의 단정 없음"
+    },
+    {
+     "id": "F2 (Claude 8차)",
+     "gist": "새 길에서 빼도 통과하는 조건 넷(N5·N29·N24·N24b). L39와 겹친다",
+     "check": "번호의 정의가 저장소에 없다: 확인하지 못했다"
+    },
+    {
+     "id": "F3 (Claude 8차)",
+     "gist": "배포 명령의 --env-file, 깨끗한 환경, mode의 others bit에 test 없음",
+     "check": "grep 'env-file' compose_test.py: 851행(렌더링 명령)뿐. Stack.cmd의 것은 없다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-130"
+  },
+  {
+   "key": "p1-006c-host-mnt-false-failure",
+   "title": "P1-006C: Docker Desktop에서 make test-compose가 /host_mnt 경로로 거짓 실패하는 원인",
+   "description": "macOS의 Docker Desktop에서 load가 높을 때 DB의 db-pass bind mount source가 `/host_mnt/private/…`로 적혀 smoke가 거짓으로 실패한다(6차 리뷰에서 12회 가운데 3회). 원인은 모르고 비교는 엄격한 그대로다. 2026-12-22부터 Linux CI가 같은 smoke를 돌리므로 영향은 개발 Mac의 로컬 검증에 한정된다.",
+   "category": "verification",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006C",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 3 (뒤쪽 절반)",
+    "review_finding": "Codex 5차·6차 L33, Claude 5차 N3·6차 D2",
+    "doc": "context/evidence/P1-006/README.md \"/host_mnt\", \"/host_mnt 기록의 정정\", \"새 task 제안\" 4; docs/runbooks/COMPOSE.md 15행"
+   },
+   "original_severity": "low",
+   "record_says": "load가 낮을 때의 비율과 원인은 모른다. 비교를 느슨하게 하지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 929,971p scripts/compose.py (절 2: 비교를 느슨하게 하지 않는다)",
+     "result": "mounts()가 docker inspect의 Source를 그대로 쓰고 970행이 `mounts(db) == wanted('db')`로 견준다. /host_mnt를 받아 주는 code가 없다: 지켜지고 있다"
+    },
+    {
+     "command": "grep -rn 'host_mnt' --include='*.py' --include='*.md' --include='*.sh' . (절 1: 원인을 찾는다)",
+     "result": "ADR-025, 증거 README, COMPOSE.md 15행, ACTIVE_TASKS뿐이다. 원인을 적은 기록도, 그것을 재는 도구도 없다(probe_host_mnt.py는 6차에 지웠다): 하지 않았다"
+    },
+    {
+     "command": "git log --oneline --all -S'host_mnt' -- scripts docs/runbooks",
+     "result": "5d13406, 68f7463, f5e1c01: PR #34 뒤의 commit이 없다"
+    },
+    {
+     "command": "gh run list --branch main (Linux에서는 어떤가)",
+     "result": "main의 최근 여덟 run에서 job `linux amd64 (compose)`가 속한 run이 모두 success다. Linux의 native Docker에는 /host_mnt가 없다(추정: Docker Desktop의 file sharing 경로다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "개발 Mac에서 증거를 만들 때 smoke가 거짓으로 실패해 다시 돌리게 되고, \"그 줄이면 다시 돌린다\"는 관행이 다른 실패를 넘기는 길이 될 수 있다.",
+   "target_phase": "P2",
+   "activation_condition": "P1 gate 뒤, 개발 Mac에서 load를 걸어 재현할 수 있을 때 시작한다(다른 측정이 돌지 않는 시간). 측정 도구를 다시 두면 P1-006D의 세 조건을 지킨다.",
+   "acceptance": "어느 조건에서 Docker가 그 source를 /host_mnt로 적는지 재현 절차와 출력으로 적고(또는 Docker Desktop의 알려진 동작임을 공식 문서·issue로 보이고), 비교를 바꿀지 말지를 ADR-025에 근거와 함께 적는다. 비교는 접두어를 받아 주는 쪽으로 바꾸지 않는다.",
+   "needs_approval": true,
+   "approval_reason": "조사와 재는 도구(context/evidence/ 아래: gate 파일 아님)는 묻지 않고 할 수 있다. 결과로 scripts/compose.py의 mount 비교를 바꾸게 되면(예: HostConfig.Binds와 함께 보기) 검증 script의 변경이라 merge에 명시 승인이 필요하다. 기록상 task 자체는 \"제안(승인 전)\"이다",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-131"
+  },
+  {
+   "key": "p1-006d-measuring-tools-docker-cleanup",
+   "title": "P1-006D: 재는 도구의 Docker 정리 — 결함이 있던 도구는 지워졌고 독립된 일이 없다",
+   "description": "Codex M17(medium: probe_host_mnt.py가 다른 실행의 container를 지울 수 있다)과 L30(docker ps의 실패를 0개로 센다)은 6차에 그 도구와 fifth() 절을 지워서 닫혔다. 제안은 \"다시 둔다면\"의 조건이다. main에 남은 재는 도구는 세 조건을 지킨다(읽어서 본 것이다). 새 probe가 필요한 곳은 P1-006C뿐이라 그 수용 기준으로 옮기면 된다.",
+   "category": "tooling",
+   "kind": "proposed_task",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006D",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 6차 절 \"(나) 재는 script를 줄였다\"",
+    "review_finding": "Codex 6차 M17 (medium), Codex 5차·6차 L30 (low)",
+    "doc": "context/evidence/P1-006/README.md \"새 task 제안\" 5, \"제안 목록의 정리\" 5; context/ACTIVE_TASKS.yaml P1-006D"
+   },
+   "original_severity": "medium",
+   "record_says": "다시 둔다면 실행마다 고유한 이름을 쓰고 자기가 만든 것만 지우고, Docker의 실패를 실패로 센다",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-006/probe_host_mnt.py; grep -n \"def fifth\\|fifth(\" context/evidence/P1-006/probe_compose_errors.py",
+     "result": "파일 없음, fifth 없음: M17과 L30이 있던 code는 main에 없다(지운 commit은 4f91a00. 7차 리뷰 둘이 6차 수정을 닫혔다고 보았다)"
+    },
+    {
+     "command": "grep -n 'docker rm\\|prune\\|label=' context/evidence/P1-006/*.py context/evidence/P1-006/*.sh (절 2: 자기가 만든 것만 지운다)",
+     "result": "지우는 것은 suite_in_linux_container.sh:44 `docker rm \"$made\"` 하나다(자기가 만든 container의 ID). label이나 이름으로 지우는 곳이 없다. 나머지 container는 `--rm`이다"
+    },
+    {
+     "command": "sed -n 40,56p context/evidence/P1-006/suite_in_linux_container.sh (절 1: 실행마다 고유한 이름)",
+     "result": "container에 이름을 주지 않는다(Docker가 짓는다). label `aeos.owner=p1-006-fix`는 고정이지만 표식일 뿐 지우는 데 쓰지 않는다. mutation_compose_smoke.py는 compose.py smoke가 만드는 project `aeos-<24 hex>`(실행마다 새로)를 쓴다"
+    },
+    {
+     "command": "sed -n 232,238p context/evidence/P1-006/probe_compose_errors.py (절 3: Docker의 실패를 실패로)",
+     "result": "236행 `left = … if not listed.returncode else ['docker ps failed']`: docker ps가 실패하면 기대와 다른 것으로 센다. suite_in_linux_container.sh는 docker create·rm의 실패에 exit 2다"
+    },
+    {
+     "command": "경로 확인 (gate 파일인가)",
+     "result": "모두 context/evidence/P1-006/ 아래다. policies/, prompts/, .github/workflows/, scripts/, Makefile이 아니다. ADR-025 \"승인받는 것\"은 \"gate target은 아니지만 애매하면 넣으라는 규칙에 따라 적는다\"고 했다"
+    },
+    {
+     "command": "실행하지 않았다",
+     "result": "세 조건은 code를 읽어 본 것이다. 도구를 돌려 확인하지는 않았다(실행 금지)"
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "P1-006C에 흡수한다: 결함이 있던 probe_host_mnt.py와 fifth()는 4f91a00에서 지워졌고(main에 없음), 남은 도구는 suite_in_linux_container.sh:44, probe_compose_errors.py:236에서 조건을 지킨다. 새 probe를 둘 곳은 P1-006C다",
+   "priority": "Low",
+   "risk": "그대로 두면 일이 없는 제안이 TODO로 남는다. P1-006C가 probe를 다시 둘 때 이 조건을 잊으면 M17이 되살아난다.",
+   "target_phase": "none",
+   "activation_condition": "따로 시작하지 않는다. P1-006C가 Docker 자원을 만드는 도구를 둘 때 그 수용 기준으로 적용한다.",
+   "acceptance": "P1-006C의 수용 기준에 세 조건이 적혀 있고 P1-006D는 그 까닭과 함께 닫혀 있다.",
+   "needs_approval": false,
+   "approval_reason": "gate 파일이 아니다(context/evidence/ 아래). ACTIVE_TASKS의 제안을 닫는 것은 기록의 변경이다",
+   "members": [
+    {
+     "id": "M17 (Codex 6차, medium)",
+     "gist": "probe_host_mnt.py가 다른 실행의 container를 지울 수 있다",
+     "check": "파일이 main에 없다: 지워서 닫혔다"
+    },
+    {
+     "id": "L30 (Codex 5차·6차, low)",
+     "gist": "probe가 docker ps의 실패를 0개로 센다(두 자리)",
+     "check": "fifth()는 없고 남은 자리(236행)는 실패로 센다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-132"
+  },
+  {
+   "key": "p1-006-records-after-merge",
+   "title": "P1-006이 main에 들어간 뒤의 기록 정리 — 열린 PR #37에 있다",
+   "description": "main의 기록은 P1-006이 merge되기 전의 것이다. ACTIVE_TASKS는 IN_REVIEW·merged NO이고, ADR-025 한계 3과 runbook, 위협 모델은 \"Linux host에서 돌려 본 적이 없다, CI는 smoke를 돌리지 않는다\"고 적으며, workflow 주석은 Linux job을 셋이라 한다. PR #34의 마지막 리뷰가 남긴 문서·주석 low도 여기에 든다. 고친 글은 열린 PR #37(OPS-007 후속)에 있고 main에 없다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34,
+     37
+    ],
+    "adr": "ADR-025 한계 3, \"승인받는 것\"의 (나), \"CI가 GitHub-hosted runner로 바뀐 뒤\"",
+    "review_finding": "PR #34의 main 합친 뒤 리뷰 2차: Codex L1·L3의 나머지, L4, L5; Claude N1, N2, N3. 그 앞 리뷰의 Codex L49, L50",
+    "doc": "PR #34 본문 \"열린 low는 모두 문서와 주석이다\"; context/PROJECT_STATUS.md 93행"
+   },
+   "original_severity": "low",
+   "record_says": "merge 뒤의 문서 commit(PR #37이 runner 문서를 고쳐 쓰면서 같이)에서 닫는다",
+   "main_check": [
+    {
+     "command": "python3로 context/ACTIVE_TASKS.yaml의 P1-006 읽기",
+     "result": "status IN_REVIEW, delivery.merged \"NO\", main_verified \"NO\", pull_request는 #26의 주소. 실제로는 PR #34가 2026-12-22에 merge되었다(5d13406)"
+    },
+    {
+     "command": "gh pr view 34 --json state,mergedAt,mergeCommit",
+     "result": "MERGED, 2026-12-22T06:10:37Z, 5d13406"
+    },
+    {
+     "command": "sed -n 142p docs/adr/ADR-025.md",
+     "result": "\"Linux host에서 Compose를 돌려 본 적이 없다 … CI는 smoke를 돌리지 않는다\"가 그대로다. 117행은 \"그 job의 결과는 PR #34에 적는다\"에서 멈춰 있다"
+    },
+    {
+     "command": "grep -n 'CI에서는 돌지 않는다\\|한 번도 돌려 보지 않았다\\|NAS, Engine' docs/runbooks/COMPOSE.md",
+     "result": "3행과 15행에 그대로 있다"
+    },
+    {
+     "command": "grep -n 'CI는 container를 띄우지 않는다' docs/security/THREAT_MODEL.md",
+     "result": "172행에 그대로 있다"
+    },
+    {
+     "command": "grep -n 'three Linux jobs' .github/workflows/ci.yml",
+     "result": "37행. Linux job은 넷이다(linux, integration, e2e, compose)"
+    },
+    {
+     "command": "sed -n 45,50p context/HANDOFF.md; sed -n 93p context/PROJECT_STATUS.md",
+     "result": "HANDOFF \"P1-006 인계\"는 \"DONE이 아니다 … 남은 것: … merge, main의 CI\". PROJECT_STATUS 93행은 \"DONE은 main의 CI와 기록 갱신 뒤다\""
+    },
+    {
+     "command": "gh pr view 37 --json files,state; git diff $(git merge-base origin/agent/OPS-007-2 HEAD) origin/agent/OPS-007-2 -- docs/adr/ADR-025.md docs/runbooks/COMPOSE.md .github/workflows/ci.yml",
+     "result": "PR #37은 OPEN(head 4bc268f). 그 diff가 위 문장들을 고친다: ADR-025 한계 3과 (나)에 날짜 표시와 run 번호, COMPOSE.md의 두 문장, 주석의 \"The Linux jobs\", ACTIVE_TASKS의 P1-006 DONE과 P1-006E 닫음. 위협 모델 172행은 diff의 +/- 줄에서 잘려 끝까지 확인하지 못했다"
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "OPS-007 후속 PR #37(열림, head 4bc268f, base는 main의 37df047 쪽)이 같은 문장들을 고친다. main에는 없다",
+   "priority": "Medium",
+   "risk": "P1 gate를 닫을 때 main의 기록으로는 P1-006이 끝나지 않은 task로 보이고, runbook을 읽는 사람은 Linux에서 검증된 적이 없다고 안다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37이 승인·merge되면 닫힌다. #37은 .github/workflows/ci.yml과 scripts/validate_bundle.py를 바꾸는 gate 변경이라 명시 승인을 기다린다: 늦어지면 P1-006의 기록 부분만 따로 떼어 낸다.",
+   "acceptance": "main의 ACTIVE_TASKS에서 P1-006이 DONE(merge commit과 main의 run 번호), P1-006E가 닫힘이고, ADR-025·COMPOSE.md·THREAT_MODEL·workflow 주석이 Linux CI의 smoke를 사실대로 적는다.",
+   "needs_approval": true,
+   "approval_reason": "이 정리를 담은 PR #37이 품질 gate(.github/workflows/ci.yml, scripts/validate_bundle.py)를 바꾼다: merge에 명시 승인이 필요하다. 문서 부분만 떼어 내면 승인 대상이 아니다",
+   "members": [
+    {
+     "id": "ACTIVE_TASKS P1-006",
+     "gist": "IN_REVIEW·merged NO로 남아 있다",
+     "check": "main: 그대로. PR #37: DONE"
+    },
+    {
+     "id": "ACTIVE_TASKS P1-006E",
+     "gist": "닫힌 제안이 TODO다",
+     "check": "main: 닫는 기록 없음. PR #37: note에 닫음"
+    },
+    {
+     "id": "ADR-025 한계 3·(나)",
+     "gist": "\"Linux host에서 돌려 본 적이 없다\"가 낡았다",
+     "check": "main 142·132행 그대로. PR #37이 표시를 단다"
+    },
+    {
+     "id": "Codex L5 (PR #34 2차)",
+     "gist": "Compose runbook과 위협 모델이 \"CI에서는 돌지 않는다\"고 적는다",
+     "check": "COMPOSE.md 3·15행, THREAT_MODEL 172행 그대로"
+    },
+    {
+     "id": "Codex L4 = Claude N1 (PR #34 2차)",
+     "gist": "workflow 주석의 \"three Linux jobs\"",
+     "check": "ci.yml 37행 그대로"
+    },
+    {
+     "id": "Claude N2 (PR #34 2차)",
+     "gist": "PROJECT_STATUS·HANDOFF의 낡은 구절",
+     "check": "HANDOFF 46–49행, PROJECT_STATUS 93행 그대로"
+    },
+    {
+     "id": "Claude N3 (PR #34 2차)",
+     "gist": "ADR의 \"같은 지시가 승인했다\"는 표현",
+     "check": "ADR-025 117행 그대로. PR #37이 고쳐 적는다"
+    },
+    {
+     "id": "Codex L1·L3의 나머지 (PR #34 2차)",
+     "gist": "내용이 PR 본문에 적혀 있지 않다",
+     "check": "리뷰 보고서가 저장소에 없다: 확인하지 못했다"
+    },
+    {
+     "id": "Codex L49·L50",
+     "gist": "ACTIVE_TASKS·HANDOFF의 \"push 전\" 문구, P1-004C branch 표기",
+     "check": "ACTIVE_TASKS delivery.pr은 #34를 적는다(L49는 닫힘). pull_request 칸은 아직 #26이다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-133"
+  },
+  {
+   "key": "p1-006-records-not-covered-by-pr37",
+   "title": "PR #37이 다루지 않는 P1-006의 낡은 기록: ADR-025의 \"제안이다\", AT-002·AT-028의 remaining",
+   "description": "ADR-025의 머리줄은 아직 \"제안이다 … 사용자 승인 후 병합한다\"이고 2026-12-22의 명시 승인과 merge를 적지 않는다. evals/CASES.json의 AT-002는 \"Linux amd64 self-hosted CI와 실제 2대 검증 대기\", AT-028은 \"이 branch의 최신 commit에서 CI의 Linux amd64 실행 확인\"을 남은 것으로 적는데 둘 다 그 뒤에 이루어졌다. PR #37의 파일 목록에 이 둘은 없다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 머리줄",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 3행; evals/CASES.json AT-002·AT-028; docs/TRACEABILITY.csv 3·29행"
+   },
+   "original_severity": "none",
+   "record_says": "AT-002 remaining: Linux amd64 self-hosted CI와 실제 2대 검증 대기",
+   "main_check": [
+    {
+     "command": "sed -n 3p docs/adr/ADR-025.md",
+     "result": "\"P1-006 … 제안이다. … TLS, 비밀 처리, 검증 도구 및 workflow는 사용자 승인 후 병합한다.\" 승인 기록이 없다(ADR-022는 \"상태: 승인 (2026-12-21)\"로 적는다)"
+    },
+    {
+     "command": "python3로 evals/CASES.json의 AT-002·AT-028 읽기",
+     "result": "둘 다 PARTIAL, verified_at 2026-12-21, verified_by self. remaining은 위와 같다"
+    },
+    {
+     "command": "gh run view 51254959052 --json jobs",
+     "result": "hosted runner의 Linux amd64에서 make check, binary 실행, make test-compose, test-e2e, test-integration이 main HEAD에서 success"
+    },
+    {
+     "command": "grep -n -i 'compose\\|curl' context/evidence/P1-GATE/README.md",
+     "result": "실제 Mac 두 대 실행이 두 번 기록되어 있다(two_mac_run_1, two_mac_run_2. PR #41, #44). Compose 환경을 썼다"
+    },
+    {
+     "command": "gh pr view 37 --json files",
+     "result": "evals/CASES.json, docs/TRACEABILITY.csv는 PR #37의 파일이 아니다. ADR-025의 diff는 111행 뒤만 바꾼다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "P1 gate에서 AT-002·AT-028을 판정할 때 남은 것의 목록이 사실과 달라 이미 한 검증을 다시 요구하거나, 정말 남은 것(계약의 나머지 구현)이 묻힌다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate의 증거를 정리할 때 함께 한다. AT의 status를 PASS로 바꾸는 것은 gate의 판정이고 이 후보가 아니다: remaining의 글만 사실대로 고친다.",
+   "acceptance": "ADR-025 머리줄에 승인 일자와 근거(지시 9의 3절, PR #34)가 있고, AT-002·AT-028의 remaining이 hosted CI의 run과 P1-GATE의 실기 실행을 가리키며 정말 남은 것만 적는다. make docs-check가 통과한다.",
+   "needs_approval": false,
+   "approval_reason": "문서와 evals의 설명 문구다. AT의 status를 바꾸는 것은 P1 gate(사람 승인)다",
+   "members": [
+    {
+     "id": "ADR-025 3행",
+     "gist": "\"제안이다\"가 승인·merge 뒤에도 그대로다",
+     "check": "sed -n 3p: 그대로. ADR-024·026도 같은 꼴이다(다른 영역)"
+    },
+    {
+     "id": "AT-002 remaining",
+     "gist": "self-hosted CI와 2대 검증 \"대기\"",
+     "check": "hosted CI의 compose job success, P1-GATE 실기 실행 둘 기록됨"
+    },
+    {
+     "id": "AT-028 remaining",
+     "gist": "\"이 branch의 최신 commit에서 CI의 Linux amd64 실행 확인\"",
+     "check": "main의 run에서 binary 둘의 version 실행과 smoke가 success. \"나머지 핵심 모듈의 계약 구현\"은 남는다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-091"
+  },
+  {
+   "key": "gateway-http2-panic-logged-at-debug",
+   "title": "Worker gateway의 HTTP/2 위 handler panic이 debug로 갈린다(브라우저 listener에서만 고쳤다)",
+   "description": "P1-006의 2차 리뷰(L11·N1)가 찾은 결함을 브라우저 listener에서는 고쳤고 gateway에서는 \"이 diff 밖\"이라 두었다. internal/gateway/server.go의 errorLog는 `http2: `로 시작하는 줄을 모두 debug로 보내는데, gateway의 요청은 gRPC라 모두 HTTP/2이고 net/http가 그 handler의 panic을 `http2: panic serving …`으로 적는다. 서버 log는 info부터라 gateway handler의 panic이 log에 남지 않는다.",
+   "category": "defect",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 \"2차 리뷰 뒤의 보완\"의 \"그 밖에\"",
+    "review_finding": "Codex 2차 L11, Claude 2차 N1 (원래 1차 L9)",
+    "doc": "context/evidence/P1-006/README.md 88행 \"internal/gateway/server.go의 같은 순서는 이 diff 밖이라 그대로다\""
+   },
+   "original_severity": "low",
+   "record_says": "`internal/gateway/server.go`의 같은 순서는 이 diff 밖이라 그대로다",
+   "main_check": [
+    {
+     "command": "sed -n 298,318p internal/gateway/server.go",
+     "result": "306행 `strings.HasPrefix(line, \"http: TLS handshake error\") || strings.HasPrefix(line, \"http2: \")`가 먼저이고 그 가지는 Debug(\"gateway connection\")다. panic 검사(313행)는 `http: panic serving`만 본다: `http2: panic serving`은 debug로 간다. 주석(298–301행)은 \"a panic in a handler above all … is logged as an error\"라고 적는다"
+    },
+    {
+     "command": "sed -n 136,144p cmd/controlplane/browser_tls.go",
+     "result": "브라우저 listener는 두 접두어(`http: panic serving`, `http2: panic serving`)를 먼저 보고 Error로 적는다: 고친 쪽"
+    },
+    {
+     "command": "sed -n 583,597p internal/gateway/server_test.go",
+     "result": "test는 `http: panic serving`(HTTP/1의 꼴)만 ERROR인지 본다. `http2: panic serving`의 경우가 없다"
+    },
+    {
+     "command": "sed -n 244,258p internal/gateway/server.go",
+     "result": "gRPC 요청은 `r.ProtoMajor == 2`일 때만 grpcServer.ServeHTTP로 간다: gateway의 handler는 HTTP/2 위에서 돈다"
+    },
+    {
+     "command": "grep -n 'slog.New' cmd/controlplane/main.go",
+     "result": "476행 `slog.NewJSONHandler(os.Stderr, nil)`: 기본 수준 info. debug 줄은 나오지 않는다"
+    },
+    {
+     "command": "grep -rn 'http2: panic' docs/adr context/ACTIVE_TASKS.yaml docs/security/THREAT_MODEL.md",
+     "result": "ADR-025 19·36행뿐이다: gateway 쪽을 맡은 task가 없다"
+    },
+    {
+     "command": "범위의 단서",
+     "result": "gRPC method 자신의 panic은 grpc가 따로 띄운 goroutine에서 나서 process를 끝낸다(net/http가 잡지 않는다). debug로 숨는 것은 ServeHTTP goroutine에서 난 panic(handler의 감싼 code, 응답 쓰기)이다. 실행해서 재지는 않았다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "gateway가 요청을 처리하다 panic해도 운영 log에 error가 남지 않아, Worker의 stream이 끊기는 원인을 서버 쪽에서 찾지 못한다.",
+   "target_phase": "P2",
+   "activation_condition": "지금 할 수 있다(의존이 없다). P2의 \"기존 Worker 안정성\"에 넣거나 internal/gateway/server.go를 다음에 고치는 task에 묶는다.",
+   "acceptance": "errorLog가 `http2: panic serving`을 Error(\"gateway listener: panic serving\")로 적고 다른 `http2: ` 줄은 debug로 두며, server_test.go에 그 경우가 있고 원문은 어느 수준에도 실리지 않는다.",
+   "needs_approval": false,
+   "approval_reason": "log의 분류만 바꾼다(인증·인증서의 처리나 공개 계약이 아니다). 파일이 mTLS gateway라 reviewer가 high risk로 보면 승인 대상으로 올린다",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-057"
+  },
+  {
+   "key": "adr025-render-time-and-output-unbounded",
+   "title": "Compose 렌더링의 시간과 출력에 한도가 없다 (5차의 bounded()를 뺀 뒤의 한계)",
+   "description": "5차에 둔 렌더링 한도(60초, 1 MiB, process group 종료)는 그 자신의 결함(Codex M15 medium: timer가 자식보다 먼저 풀린다. Claude D5: interrupt에 한도가 풀린다)과 함께 6차에 뺐다. 지금은 적힌 꼴이 받은 16 KiB 이하의 bytes만 Compose에 가고 anchor·alias·merge가 없어 alias 폭탄은 없다. 그래도 `docker compose config`가 멈추면 check는 기다린다(CI에서는 job의 15분 한도가 묶는다).",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 2 (\"렌더링하는 출력의 크기와 렌더링에 걸리는 시간에는 한도가 없다\")",
+    "review_finding": "Codex 6차 M15 (medium), Claude 6차 D5 (low), Codex 7차 L44 (low, 문장은 고침)",
+    "doc": "context/evidence/P1-006/README.md \"새 task 제안\" 1, \"제안 목록의 정리\" 1"
+   },
+   "original_severity": "medium",
+   "record_says": "뿌리를 없애 필요 없어졌다. 다른 `-f` 파일이나 다른 Compose version을 볼 때 다시 따진다",
+   "main_check": [
+    {
+     "command": "grep -n 'bounded\\|RENDER_SECONDS\\|RENDER_LARGEST' scripts/compose.py",
+     "result": "함수도 상수도 없다(주석의 낱말 \"bounded\"뿐)"
+    },
+    {
+     "command": "sed -n 780,805p scripts/compose.py",
+     "result": "render()는 `sp.run([... \"config\", \"--format\", \"json\"], input=data, stdout=sp.PIPE, stderr=sp.DEVNULL)`이고 timeout 인자가 없다. 출력의 크기도 재지 않는다"
+    },
+    {
+     "command": "sed -n 861,870p; sed -n 219,233p scripts/compose.py",
+     "result": "accepted_problems가 적힌 꼴이 받은 bytes만 render에 주고, reader는 16 KiB를 넘는 글과 anchor·alias·merge를 거부한다"
+    },
+    {
+     "command": "grep -n 'timeout-minutes' .github/workflows/ci.yml",
+     "result": "Linux job은 15분(integration 20분): CI에서는 job의 한도가 멈춘 렌더링을 끝낸다"
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml에서 제안 1을 찾기",
+     "result": "task로 등록되지 않았다(P1-006A–E에 없다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "Compose plugin이 멈추면 로컬의 make compose-check와 dev-up이 사람이 끊을 때까지 기다린다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "허용 목록이 다른 -f 파일을 보게 되거나, 받는 파일의 꼴을 넓히거나(anchor 등), 렌더링이 멈춘 일이 실제로 생기면 다시 따진다.",
+   "acceptance": "다시 둔다면: 렌더링이 정한 시간과 크기를 넘을 때 자식 process까지 끝나고 문제 한 줄로 실패하며, M15·D5의 경우(자식이 끝나기 전의 timer 해제, interrupt)에 test가 있다.",
+   "needs_approval": false,
+   "approval_reason": "지금은 할 일이 없다(받아들인 한계). 다시 두게 되면 scripts/compose.py의 변경이라 merge에 명시 승인이 필요하다",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-134"
+  },
+  {
+   "key": "adr025-accepted-limits",
+   "title": "ADR-025의 받아들인 한계 (후속 약속이 없는 것)",
+   "description": "ADR-025 \"한계\"와 본문에서 결정의 귀결로 적고 고치겠다고 약속하지 않은 것들이다. 개발용 1인 로컬 배포라는 범위에서 나온다. 후속이 있는 것, 이미 풀린 것, 결함으로 보이는 것은 따로 뺐다.",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 1·2·3·6·7과 본문 둘째 항목",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 134–152행, 6행"
+   },
+   "original_severity": "none",
+   "record_says": "검사는 파일이 목록의 값과 같은지를 볼 뿐, 그 값이 옳은지를 보지 않는다",
+   "main_check": [
+    {
+     "command": "sed -n 134,152p docs/adr/ADR-025.md",
+     "result": "아래 구성원의 문장이 그대로 있다"
+    },
+    {
+     "command": "git log --oneline -- scripts/compose.py deploy/compose docs/adr/ADR-025.md",
+     "result": "5d13406 하나: merge 뒤 설계가 바뀌지 않았다"
+    },
+    {
+     "command": "sed -n 405,435p scripts/compose.py; cat deploy/compose/compose.yaml",
+     "result": "db service에는 user·read_only·cap_drop·security_opt가 없다(허용 목록도 같다): 한계 2의 \"DB container는 hardening 조건 밖\"과 맞다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "개발용 배포를 운영처럼 쓰면 이 한계들이 그대로 위험이 된다(ADR은 운영 배포가 아니라고 적는다).",
+   "target_phase": "none",
+   "activation_condition": "이 배포를 1인 개발 host 밖(공유 host, 운영)에 쓰기로 할 때 하나씩 다시 본다(P7의 배포 설계).",
+   "acceptance": "해당 없음(받아들인 한계). 범위를 넓힐 때는 구성원마다 ADR로 다시 정한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 1 (일부)",
+     "gist": "Compose 2.26 이상 필요. runner image의 Compose version은 저장소가 고정하지 않는다",
+     "check": "ci-preflight는 plugin의 유무만 본다. 낮은 version이면 compose-check가 닫힌 쪽으로 실패한다"
+    },
+    {
+     "id": "한계 2-a",
+     "gist": "다른 -f 파일, 손으로 띄운 container, daemon 설정은 보지 않는다",
+     "check": "ADR 137행"
+    },
+    {
+     "id": "한계 2-b",
+     "gist": "값이 목록과 같은지만 본다. 파일과 목록을 같이 바꾸면 막지 못한다(리뷰와 승인이 본다)",
+     "check": "ADR 137행"
+    },
+    {
+     "id": "한계 2-c",
+     "gist": "진단의 치환은 환경의 값만, 8자 미만은 찾지 않는다",
+     "check": "ADR 137행, COMPOSE.md 14행"
+    },
+    {
+     "id": "한계 2-d (L25)",
+     "gist": "test의 표가 커밋된 글자에 묶여 뜻이 같은 다른 표기에서 실패한다(닫힌 쪽)",
+     "check": "compose_test.py 14–16행의 설명과 같다"
+    },
+    {
+     "id": "한계 2-e",
+     "gist": "mount되는 파일은 검사 뒤 바뀔 수 있다(같은 사용자의 로컬 파일)",
+     "check": "ADR 137행"
+    },
+    {
+     "id": "한계 2-f",
+     "gist": "16 KiB를 넘는 파일은 뜻이 맞아도 거부된다",
+     "check": "compose.py 219–233행 LARGEST"
+    },
+    {
+     "id": "한계 2-g",
+     "gist": "routed gateway mode 같은 network 선택 사항의 실제 노출은 재지 않았다(설정은 거부한다)",
+     "check": "ADR 141행"
+    },
+    {
+     "id": "한계 2-h",
+     "gist": "DB container는 hardening 밖: root로 시작해 내려가고 capability를 가진다",
+     "check": "compose.yaml의 db에 그 key 없음"
+    },
+    {
+     "id": "한계 2-i (Claude 5차 N2 둘째)",
+     "gist": "DEL 검사는 결과가 같은 변형이다",
+     "check": "ADR 137행"
+    },
+    {
+     "id": "한계 3 (남은 부분)",
+     "gist": "rootless Docker, userns, SELinux, 다른 file system의 0600 bind mount는 확인하지 않았다",
+     "check": "CI의 smoke는 hosted VM의 rootful Docker 하나다"
+    },
+    {
+     "id": "한계 7",
+     "gist": "control이 죽은 것이 unhealthy로 보이기까지 30초의 몇 배. handshake 오류는 debug라 서버 log에 없다",
+     "check": "compose.yaml healthcheck interval 30s, retries 3"
+    },
+    {
+     "id": "본문 6행",
+     "gist": "DB 연결은 internal network의 평문, control의 밖으로 나가는 통신은 막지 않는다",
+     "check": "ADR 6행, THREAT_MODEL 172행"
+    },
+    {
+     "id": "본문 7행",
+     "gist": "인증서의 자동 신뢰 등록을 하지 않는다. 사람이 손으로 신뢰하고 90일 뒤 손으로 바꾼다",
+     "check": "ADR 7행, THREAT_MODEL 170행"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-134"
+  },
+  {
+   "key": "adr025-limit1-nas-runner-compose-plugin",
+   "title": "ADR-025 한계 1 \"NAS runner에 Compose plugin이 있는지 확인하지 못했다\" — CI가 hosted runner로 바뀌어 없어진 물음",
+   "description": "한계 1과 \"승인받는 것\"의 (1)은 저장소 주인의 NAS runner에 대한 것이다. CI는 OPS-007(PR #36, ADR-032)로 GitHub-hosted runner로 옮겼고 그 image의 Compose로 구성 검사와 smoke가 돈다. ADR-025의 한계 1 문장은 main에 옛 글 그대로 있다(같은 ADR의 \"CI가 GitHub-hosted runner로 바뀐 뒤\" 절이 \"정할 것이 없어졌다\"고 적는다).",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34,
+     36
+    ],
+    "adr": "ADR-025 한계 1, \"승인받는 것\"의 (1)",
+    "review_finding": "Codex 2차 M6의 남은 부분, Claude 4차 A5",
+    "doc": "docs/adr/ADR-025.md 136행, 116행"
+   },
+   "original_severity": "medium",
+   "record_says": "\"승인받는 것\"의 (1)은 정할 것이 없어졌다",
+   "main_check": [
+    {
+     "command": "grep -n 'runs-on' .github/workflows/ci.yml",
+     "result": "ubuntu-24.04 넷과 macos-15 하나: self-hosted runner가 없다"
+    },
+    {
+     "command": "grep -n 'ci-preflight.sh docker' .github/workflows/ci.yml",
+     "result": "Linux job 넷이 모두 preflight에서 Docker와 Compose plugin을 본다"
+    },
+    {
+     "command": "gh run view 51254959052 --json jobs",
+     "result": "`linux amd64 (go, web, docs)`의 make check(compose-check의 렌더링 포함) success"
+    },
+    {
+     "command": "PR #34 본문",
+     "result": "hosted image: Engine 28.0.4, Compose v2.38.2, \"as rendered by docker compose 2.38.2 config for 2 profile combinations\". 옛 NAS runner에도 plugin이 있었다(run 50949574324, v5.8.1)"
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "OPS-007 / ADR-032(PR #36, main 5ad04ab): 모든 job이 hosted runner. ADR-025 116행이 그 사실을 적는다. main의 run 51254959052에서 make check success",
+   "priority": "Low",
+   "risk": "없다. 한계 1의 옛 문장이 남아 읽는 사람을 헷갈리게 할 뿐이다.",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-170"
+  },
+  {
+   "key": "p1-006-unrun-checks-later-run",
+   "title": "증거의 \"돌리지 않은 것\" 가운데 그 뒤에 돌린 것 (한계 8, Python 3.12, 다른 Compose version, CI)",
+   "description": "round마다의 \"돌리지 않은 것\"과 ADR-025 한계 8이 적은 것 가운데 여럿은 그 뒤에 돌렸다: make test-integration과 contract-breaking(main 쪽으로 옮긴 뒤), Python 3.12(Linux container의 suite), Compose 5.3.1 밖의 version(container의 5.8.1, CI의 2.38.2), 수정 commit의 실제 CI. 한계 8의 문장은 옛 글 그대로다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 8",
+    "review_finding": "Claude 1차 L8",
+    "doc": "context/evidence/P1-006/README.md 각 round의 \"돌리지 않은 것\", \"main 쪽으로 옮기기\"의 검증 표"
+   },
+   "original_severity": "low",
+   "record_says": "`make test-integration`과 `make contract-breaking`은 다시 돌리지 않았다",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-006/move_*.txt",
+     "result": "move_test_integration.txt, move_contract_breaking.txt, move_test_e2e.txt, move_supply_chain.txt, move_compose_suite_linux.txt 등 열둘이 있다"
+    },
+    {
+     "command": "sed -n 427,440p context/evidence/P1-006/README.md",
+     "result": "95d2618에서 test-integration exit 0(1102초, package 21개), contract-breaking exit 0, Linux container의 suite는 root와 uid 1000에서 67 OK(python:3.12-alpine, Compose 5.8.1)"
+    },
+    {
+     "command": "gh run view 51254959052 --json jobs",
+     "result": "main HEAD에서 Linux job 넷 success: 수정 commit들이 CI를 거쳤다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "context/evidence/P1-006/move_test_integration.txt, move_contract_breaking.txt, move_compose_suite_linux.txt; main의 run 51254959052",
+   "priority": "Low",
+   "risk": "없다.",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "한계 8",
+     "gist": "test-integration·contract-breaking을 다시 돌리지 않았다",
+     "check": "move_*.txt에 출력이 있다"
+    },
+    {
+     "id": "2–5차 \"돌리지 않은 것\"",
+     "gist": "Python 3.12",
+     "check": "suite_in_linux_container.sh의 image가 python:3.12-alpine, 67 OK"
+    },
+    {
+     "id": "4–7차 \"돌리지 않은 것\"",
+     "gist": "Compose 5.3.1 밖의 version",
+     "check": "5.8.1(container), 2.38.2(hosted CI)에서 통과"
+    },
+    {
+     "id": "1–7차 \"CI에서 돌리지 않았다\"",
+     "gist": "수정 commit의 실제 CI",
+     "check": "PR #34의 run 50986037828, main의 run들"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-135"
+  },
+  {
+   "key": "adr025-limit6-things-never-run",
+   "title": "ADR-025 한계 6: 돌려 보지 않은 것 넷 (실제 브라우저의 HTTPS console, 인증서 교체 절차, initdb 중단 뒤 재시도, 신호로 죽은 smoke)",
+   "description": "Compose 배포의 console은 HTTPS(HTTP/2)로 뜨는데 e2e는 평문 loopback에서 돌고, P1-GATE의 실기 실행도 브라우저 대신 curl을 썼다: 실제 브라우저에서 인증서를 신뢰하는 절차와 HTTP/2 위의 event stream은 본 적이 없다. runbook의 90일 인증서 교체 절차, initdb 도중 끊긴 volume의 재시도, smoke가 신호로 죽었을 때 남는 것도 돌려 보지 않았다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 150행; docs/security/THREAT_MODEL.md 37행(\"실제 브라우저로 HTTPS를 쓰는 것은 확인하지 않았다\"), 170행"
+   },
+   "original_severity": "none",
+   "record_says": "돌려 보지 않은 것: 실제 브라우저로 HTTPS console을 쓰는 것 … 90일 인증서를 바꾸는 runbook의 절차",
+   "main_check": [
+    {
+     "command": "grep -n -i '브라우저\\|curl' context/evidence/P1-GATE/README.md",
+     "result": "161행 \"브라우저 대신 `--cacert`를 준 curl과 임시 cookie jar를 썼다\": gate의 실기 실행도 브라우저를 쓰지 않았다"
+    },
+    {
+     "command": "grep -n 'def api\\|def smoke_test\\|urllib' scripts/compose.py",
+     "result": "smoke_test(986행) 안의 api()(1013행)가 HTTPS API를 부른다. 브라우저를 띄우는 code가 없다"
+    },
+    {
+     "command": "grep -n 'compose' scripts/test-e2e.sh",
+     "result": "한 줄도 없다: test-e2e는 Compose 배포를 쓰지 않는다. 평문 loopback의 binary다(증거 README 375행도 같다)"
+    },
+    {
+     "command": "sed -n 13p docs/runbooks/COMPOSE.md; ls context/evidence/P1-006/",
+     "result": "인증서 교체 절차가 글로만 있다. 그것을 돌린 증거 파일이 context/evidence/P1-006/에 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "사용자가 실제로 쓰는 길(브라우저, HTTPS, HTTP/2의 SSE)에서만 나는 문제와, 90일 뒤 처음 돌리는 교체 절차의 오류를 미리 알지 못한다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate의 수동 확인에 넣을 수 있다(개발 Mac, 별도 브라우저 profile). 자동화(Compose 배포를 대상으로 한 e2e)는 P2의 남은 개선으로 따로 정한다.",
+   "acceptance": "Compose 배포에서 실제 브라우저로 로그인하고 /workers의 실시간 갱신(SSE)이 HTTP/2 위에서 이어지는 것, runbook대로 인증서를 바꾼 뒤 새 fingerprint로 접속되는 것을 출력·화면 기록과 함께 증거에 둔다.",
+   "needs_approval": false,
+   "approval_reason": "검증과 기록이다. e2e를 Compose 대상으로 넓히면 Makefile의 검증 target과 workflow가 바뀌어 merge에 명시 승인이 필요하다",
+   "members": [
+    {
+     "id": "한계 6-1",
+     "gist": "실제 브라우저의 HTTPS console(인증서 신뢰, HTTP/2 event stream)",
+     "check": "P1-GATE는 curl, e2e는 평문: 안 됨"
+    },
+    {
+     "id": "한계 6-2",
+     "gist": "90일 인증서를 바꾸는 runbook 절차",
+     "check": "증거 없음"
+    },
+    {
+     "id": "한계 6-3",
+     "gist": "initdb 도중 끊긴 volume의 재시도",
+     "check": "증거 없음(migration 직전 중단 뒤 재시도는 첫 기록에 있다)"
+    },
+    {
+     "id": "한계 6-4",
+     "gist": "smoke가 신호로 죽었을 때 남는 것",
+     "check": "compose.py 1133–1137행: BaseException에서 take_down을 부른다. SIGKILL은 재지 않았다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "compose-dev-postgres-volume-backup",
+   "title": "Compose 개발 배포의 PostgreSQL volume을 backup·복원하는 절차 (ADR-025 한계 5)",
+   "description": "ADR-025는 이것을 P1-004C로 미뤘다. P1-004C는 `controlplane backup create/verify`와 복구 훈련을 넣었지만(PR #35) Compose로 띄운 설치에서의 절차는 하지 않았다고 적었다. Compose의 DB는 internal network에만 있고 port를 내놓지 않으며 backup용 role도 compose.py가 만들지 않는다. runbook은 아직 \"명령이 이 저장소에 없다\"고 적는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34,
+     35
+    ],
+    "adr": "ADR-025 한계 5",
+    "review_finding": null,
+    "doc": "docs/runbooks/COMPOSE.md 8·12행; context/evidence/P1-004C/README.md 431행"
+   },
+   "original_severity": "none",
+   "record_says": "PostgreSQL volume의 backup과 복원 절차가 없다(P1-004C). 개발 배포에는 잃어도 되는 데이터만 둔다",
+   "main_check": [
+    {
+     "command": "grep -n 'backup' docs/runbooks/COMPOSE.md",
+     "result": "8행 \"PostgreSQL volume을 backup하고 복원하는 명령은 아직 이 저장소에 없다(… P1-004C)\", 12행 \"그 volume을 되살릴 절차는 아직 없다\""
+    },
+    {
+     "command": "grep -n -i 'compose' docs/adr/ADR-026.md docs/runbooks/RECOVERY.md context/evidence/P1-004C/README.md",
+     "result": "ADR-026과 RECOVERY에는 Compose가 없다. P1-004C 증거 431행의 미검증 목록에 \"Compose로 띄운 설치(P1-006)에서의 절차\"가 있다"
+    },
+    {
+     "command": "ls internal/backup; sed -n 181,190p docs/runbooks/RECOVERY.md",
+     "result": "backup 명령은 있다(`bin/controlplane backup create NEW_DIR CONFIG_DIR --role approved_backup_role`, libpq 환경 변수로 접속)"
+    },
+    {
+     "command": "cat deploy/compose/compose.yaml",
+     "result": "db는 port를 내놓지 않고 network default(internal)에만 있다: host의 backup 명령이 그대로는 닿지 않는다"
+    },
+    {
+     "command": "gh pr view 37 --json files와 그 diff",
+     "result": "PR #37은 COMPOSE.md에서 두 문장(Linux CI)만 바꾼다: 이 문장은 남는다"
+    }
+   ],
+   "status": "PARTIALLY_IMPLEMENTED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "개발 배포에 쌓인 설정·감사 기록을 volume 사고에서 되살릴 길이 없고, runbook은 이미 있는 backup 명령을 없다고 적는다.",
+   "target_phase": "P2",
+   "activation_condition": "P1 gate 뒤 P2의 \"P1에서 남은 개선\"으로 시작한다. P1-004C의 영역에서 같은 후보가 나오면 하나로 합친다.",
+   "acceptance": "COMPOSE.md에 Compose 배포의 DB와 설정 저장소를 backup create로 뜨고 새 개발 directory에 복원하는 절차가 있고, 그 절차를 한 번 돌린 출력이 증거에 있다. runbook의 \"아직 없다\"는 문장이 사실과 맞는다.",
+   "needs_approval": true,
+   "approval_reason": "runbook만 쓰는 것은 승인 대상이 아니다. compose.py가 backup용 DB role을 만들거나 DB에 닿는 길을 열면 권한(DB role)과 검증 script·배포 구성의 변경이라 명시 승인이 필요하다: 어느 쪽으로 할지는 설계에서 정한다",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-136"
+  },
+  {
+   "key": "supply-chain-artifacts-for-tg10",
+   "title": "P1-006의 SBOM·scan 산출물이 EVOLUTION 명세의 요구를 채우는지의 확인 (P3-007, TG-10)",
+   "description": "TASK_CATALOG의 P3-007과 전환 gate TG-10이 이 확인을 요구한다. 지금의 make supply-chain은 SBOM과 scan 결과를 runner의 임시 directory에 만들고 log에 수량과 SHA-256만 남긴다: 산출물은 job과 함께 지워지고 GitHub artifact로 올리지 않는다(ADR-025의 결정). 라이선스는 목록만 만들고 판정하지 않는다. TG-10은 채우지 못하는 것이 있으면 PASSED가 아니라고 적는다.",
+   "category": "process",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 본문 다섯째 항목(\"결과는 GitHub artifact로 전송하지 않는다\"), 한계 4",
+    "review_finding": null,
+    "doc": "docs/TASK_CATALOG.md 29행 (P3-007); docs/DEVELOPMENT_TRANSITION.md 23행 (TG-10); docs/specifications/EVOLUTION.md 4행"
+   },
+   "original_severity": "none",
+   "record_says": "P1-006의 SBOM·scan 산출물이 EVOLUTION 명세의 요구(SBOM, dependency/license scanning)를 채운다는 확인의 기록",
+   "main_check": [
+    {
+     "command": "cat scripts/supply-chain.sh",
+     "result": "결과를 `bin/scan.XXXXXXXX`에 쓴다: sbom.json(CycloneDX), govulncheck.txt, licenses.csv, web-licenses.json, osv.json. 끝에 수량, 라이선스 이름의 집합, 파일마다 SHA-256을 찍는다. 취약점과 도구의 실패는 exit 1"
+    },
+    {
+     "command": "grep -n 'upload-artifact\\|artifact' .github/workflows/ci.yml",
+     "result": "없다: CI는 산출물을 남기지 않는다"
+    },
+    {
+     "command": "grep -n 'make supply-chain' .github/workflows/ci.yml; gh run view 51254959052 --json jobs",
+     "result": "job `linux amd64 (go, web, docs)`의 단계 \"Linux binaries and supply chain checks\"에서 돈다. main HEAD에서 success"
+    },
+    {
+     "command": "grep -n 'SBOM' docs/specifications/EVOLUTION.md",
+     "result": "4행: \"external CI checks, artifact signatures, SBOM, dependency/license scanning\""
+    },
+    {
+     "command": "context/ACTIVE_TASKS.yaml에서 P3-007 찾기",
+     "result": "P3의 task는 아직 등록 전이다(TASK_CATALOG에만 있다)"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P3가 끝날 때 TG-10의 이 항목이 비면 개발 방식 전환 gate가 PASSED가 되지 못한다(P4 진입에 바로 닿는다).",
+   "target_phase": "P3",
+   "activation_condition": "P3-007을 시작할 때 한다. 산출물을 남겨야 한다는 결론이면 workflow 변경(artifact upload)이 따른다.",
+   "acceptance": "TG-10의 증거에 SBOM과 scan이 EVOLUTION 명세의 어느 요구를 채우고 어느 것을 채우지 못하는지(artifact 보존, 서명, 라이선스 판정)가 run 번호와 함께 적혀 있다.",
+   "needs_approval": true,
+   "approval_reason": "확인의 기록 자체는 승인 대상이 아니다. 산출물을 GitHub artifact로 남기기로 하면 ADR-025의 결정(\"전송하지 않는다\")과 .github/workflows/를 바꾸는 것이라 명시 승인이 필요하다",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-137"
+  },
+  {
+   "key": "license-policy-not-decided",
+   "title": "라이선스를 판정하지 않는다: 허용 정책이 정해진 적이 없다 (ADR-025 한계 4)",
+   "description": "공급망 검사는 Go와 web의 라이선스 목록을 만들 뿐 무엇도 거르지 않는다(Unknown 포함). web 목록에 LGPL-3.0-or-later(sharp의 libvips), MPL-2.0, CC-BY-4.0이 있고 \"출시 전 검토 대상\"이라고만 적혀 있다. go-licenses는 그 host의 OS에서 build되는 것만 보고 assembly를 분석하지 못한다. CI에는 이름의 집합만 남는다.",
+   "category": "security",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 한계 4",
+    "review_finding": "Claude 1차 L4 (한계로 기록)",
+    "doc": "docs/security/THREAT_MODEL.md 51행(T-17: \"라이선스 판정은 없다. P5-003\"), 106행; docs/runbooks/COMPOSE.md 15행; context/evidence/P1-006/README.md 6행"
+   },
+   "original_severity": "low",
+   "record_says": "무엇을 허용할지는 정한 적이 없는 정책이라 여기서 실패 조건을 만들지 않았다 … 출시 전 검토 대상이다",
+   "main_check": [
+    {
+     "command": "sed -n 16,34p scripts/supply-chain.sh",
+     "result": "16–17행이 go-licenses report와 pnpm licenses list를 돌리고 30–34행은 결과가 비어 있지 않은지만 보고 이름의 집합을 찍는다. 라이선스 이름으로 실패하는 조건이 없다"
+    },
+    {
+     "command": "grep -n -i 'license\\|라이선스' policies/POLICY_REGISTRY.yaml docs/PROJECT_CONSTITUTION.md",
+     "result": "한 줄도 없다: 허용 라이선스를 정한 정책이 없다(ADR-025의 \"정한 적이 없는 정책\"과 맞다)"
+    },
+    {
+     "command": "grep -n 'P5-003' docs/TASK_CATALOG.md",
+     "result": "42행 \"P5-003: external CI and release signature\". 위협 모델 T-17이 라이선스 판정을 P5-003으로 가리킨다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "출시 직전에야 LGPL·MPL 의존성의 처리(동적 link 고지, 대체)를 정하게 되어 일정이 밀리거나 고지 없이 배포한다.",
+   "target_phase": "P5",
+   "activation_condition": "P5-003(external CI and release signature)에서, 또는 binary를 밖에 배포하기로 하는 때보다 앞서 사용자가 허용 라이선스 정책을 정할 때 시작한다. TG-10의 확인(P3-007)에서 먼저 드러날 수 있다.",
+   "acceptance": "허용·검토·금지 라이선스의 목록이 정책 문서에 있고, make supply-chain이 목록 밖의 라이선스와 Unknown에서 실패하며, macOS와 Linux의 Go 목록을 둘 다 본다.",
+   "needs_approval": true,
+   "approval_reason": "새 정책(허용 라이선스)의 결정이고 검증 script(scripts/supply-chain.sh)의 실패 조건을 바꾼다: 착수 전에 사용자의 결정이 필요하다",
+   "members": [
+    {
+     "id": "한계 4-a",
+     "gist": "Unknown을 거르지 않고 목록만 만든다",
+     "check": "supply-chain.sh: 빈 목록만 실패"
+    },
+    {
+     "id": "한계 4-b",
+     "gist": "web 목록의 LGPL-3.0-or-later, MPL-2.0, CC-BY-4.0은 출시 전 검토 대상",
+     "check": "검토 기록 없음"
+    },
+    {
+     "id": "한계 4-c",
+     "gist": "go-licenses·govulncheck는 그 host의 OS에서 build되는 것만 본다(CI는 Linux만)",
+     "check": "supply-chain은 Linux job에서만 돈다. OSV는 go.mod 전체를 본다"
+    },
+    {
+     "id": "한계 4-d",
+     "gist": "CI에는 라이선스 이름의 집합만 남고 package별 목록은 지워진다",
+     "check": "supply-chain.sh 33–34행, workflow에 artifact 없음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-009"
+  },
+  {
+   "key": "supply-chain-scope-outside",
+   "title": "공급망 검증의 범위 밖: container image의 OS package, Go toolchain·Node, 출시 서명, 도구 binary의 hash 고정",
+   "description": "ADR-025는 lockfile 기준의 SBOM과 취약점 대조까지를 범위로 정하고 container OS package 전체와 출시 서명을 밖에 두었다. control의 실행 base인 gitleaks image(Alpine)와 PostgreSQL image의 OS package는 검사되지 않는다. syft·osv-scanner·govulncheck·go-licenses는 version만 고정이고 받은 binary의 hash는 저장소에 없다.",
+   "category": "security",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 본문 다섯째 항목(\"컨테이너 OS 패키지 전체나 출시 서명은 이 검증 범위 밖이다\")",
+    "review_finding": null,
+    "doc": "docs/security/THREAT_MODEL.md 51행(T-17, \"P5-003\"), 106행, 171·173행; docs/specifications/DEPLOY.md 4행(Release)"
+   },
+   "original_severity": "none",
+   "record_says": "container image의 OS package, 출시 서명, 라이선스 판정은 없다. P5-003",
+   "main_check": [
+    {
+     "command": "cat scripts/supply-chain.sh",
+     "result": "syft는 go.mod·go.sum·package.json·pnpm-lock.yaml의 사본 directory만 본다. image를 scan하는 명령이 없다. 서명 단계가 없다"
+    },
+    {
+     "command": "grep -n 'image:' deploy/compose/compose.yaml",
+     "result": "postgres:18.7과 gitleaks:v8.30.1이 tag와 digest로 고정되어 있다(고정은 있고 scan은 없다)"
+    },
+    {
+     "command": "grep -n 'syft\\|osv-scanner' mise.toml; grep -n 'go run' scripts/supply-chain.sh",
+     "result": "syft 1.58.0, osv-scanner 2.8.0, govulncheck@v1.11.0, go-licenses@v2.0.1: version 고정. hash를 적은 곳이 없다"
+    },
+    {
+     "command": "grep -n 'P5-003\\|P5-004' docs/TASK_CATALOG.md",
+     "result": "P5-003 external CI and release signature, P5-004 canary/rollback: 출시 서명의 자리"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "base image의 OS package 취약점과 오염된 scan 도구를 CI가 알지 못한 채 배포 구성이 운영 쪽으로 자란다.",
+   "target_phase": "P5",
+   "activation_condition": "P5-003을 시작할 때 한다. 그 전에 Compose 구성을 개발 host 밖에 쓰기로 하면 image scan을 앞당긴다.",
+   "acceptance": "CI가 배포에 쓰는 image 둘의 OS package를 scan하고, 출시 binary에 서명과 checksum이 있으며, scan 도구의 binary hash가 고정되어 있거나 그러지 않는 까닭이 ADR에 있다.",
+   "needs_approval": true,
+   "approval_reason": "새 도구·의존성과 .github/workflows/·scripts/의 변경, 출시 서명(서명 key의 처리)이다: 명시 승인 대상이다",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-138"
+  },
+  {
+   "key": "expired-code-and-idempotency-purge-policy",
+   "title": "만료된 enrollment code와 idempotency 행의 일괄 삭제 주기·보존 정책 (ADR-025가 보류)",
+   "description": "P1-005 때 \"주기 청소 없음(P1-006)\"으로 넘어온 일이다. ADR-025는 tenant를 가로지르는 삭제 권한을 더하지 않기로 하고 주기와 보존 정책을 \"별도 승인 전까지 보류\"했다. 지금은 같은 actor의 다음 쓰기 때만 만료 행을 지운다: 돌아오지 않는 사용자의 행은 남는다.",
+   "category": "ops",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 본문 넷째 항목",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-025.md 8행; context/HANDOFF.md 396행(\"idempotency 기록의 주기 청소 없음(P1-006)\")"
+   },
+   "original_severity": "none",
+   "record_says": "일괄 삭제 주기·보존 정책과 권한은 별도 승인 전까지 보류한다",
+   "main_check": [
+    {
+     "command": "sed -n 365,382p internal/tenant/service.go",
+     "result": "같은 tenant·actor의 만료된 idempotency 행만, 쓰기 때 한 번에 정해진 수(expiredSweep)까지 지운다"
+    },
+    {
+     "command": "sed -n 211,216p internal/enrollment/enrollment.go",
+     "result": "같은 tenant·user의 쓰인 code와 만료 code를 code 발급 때 지운다"
+    },
+    {
+     "command": "grep -rn 'time.NewTicker\\|time.Tick(' internal/tenant internal/enrollment internal/identity cmd/controlplane --include='*.go' | grep -v _test",
+     "result": "없다: 주기적으로 도는 청소가 없다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "돌아오지 않는 사용자의 만료 행(code의 hash, 요청 기록)이 끝없이 남아 table이 자라고 보존 기간이 정해지지 않은 개인 관련 기록이 쌓인다.",
+   "target_phase": "P2",
+   "activation_condition": "사용자가 보존 기간과 삭제를 맡을 권한(tenant를 가로지르는 운영 role인지, tenant마다인지)을 정한 뒤 시작한다.",
+   "acceptance": "보존 기간과 삭제 주체가 ADR에 있고, 만료 행을 주기적으로 지우는 길이 그 권한 안에서 돌며 RLS를 넘지 않는 것을 통합 test가 본다.",
+   "needs_approval": true,
+   "approval_reason": "권한 모델의 변경(tenant를 가로지르는 삭제 권한)과 되돌릴 수 없는 데이터 삭제의 정책이다: ADR-025가 스스로 별도 승인을 요구한다. 착수 전에 결정이 필요하다",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-032"
+  },
+  {
+   "key": "deploy-spec-p1-line-vs-main",
+   "title": "DEPLOY 명세의 P1 문장과 main의 차이: Worker의 OS service 등록(launchd·systemd), backup volumes, object filesystem dev adapter",
+   "description": "docs/specifications/DEPLOY.md의 P1 문장은 \"Compose control/web/db + optional object filesystem dev adapter; Worker native launchd (user service), systemd user … backup volumes\"를 적는다. main에는 Compose 배포와 TLS, health/readiness가 있고, Worker를 OS service로 등록하는 것은 없으며(ADR-013 한계 20: 사람이 띄운다) object adapter도 없다. P1 계획에는 그 task가 없었다.",
+   "category": "feature",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "docs/specifications/DEPLOY.md 3행; docs/adr/ADR-013.md 186행(한계 20); evals/CASES.json AT-002(\"로컬 설치와 별도 Worker 연결\")"
+   },
+   "original_severity": "none",
+   "record_says": "`aeos-worker`를 OS service로 등록하는 것(launchd, systemd)은 없다. 사람이 띄운다",
+   "main_check": [
+    {
+     "command": "grep -rln -i 'launchd\\|systemd\\|\\.plist' --include='*.go' --include='*.sh' --include='*.plist' --include='*.service' .",
+     "result": "code와 script에는 없다(문서와 증거에만 낱말이 있다)"
+    },
+    {
+     "command": "grep -n -i 'launchd\\|systemd\\|service 등록' docs/P1_PLAN.md docs/TASK_CATALOG.md context/ACTIVE_TASKS.yaml",
+     "result": "없다: 이것을 맡은 task가 어느 Phase에도 없다"
+    },
+    {
+     "command": "ls internal; grep -rln -i 'objectstore\\|object storage' internal cmd",
+     "result": "object adapter package가 없다(ADR-004 72행: P0–P1은 local filesystem adapter, dev 전용. \"optional\")"
+    },
+    {
+     "command": "grep -n 'readyz' cmd/controlplane/browser_tls.go internal/controlplane/router.go",
+     "result": "health/readiness는 있다: probe가 /readyz를 HTTPS로 부른다"
+    },
+    {
+     "command": "web service",
+     "result": "D26(2026-12-20)으로 Control Plane이 화면을 같이 낸다: 별도 web container가 없는 것은 결정이다(ADR-025 5행)"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "Worker가 login 뒤 스스로 뜨지 않아 PC를 다시 켜면 사람이 띄울 때까지 설정 동기화가 멈춘다. 명세는 있는 것처럼 읽힌다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 \"기존 Worker 안정성\"에서 Worker의 실행 환경을 다룰 때 task로 등록한다. Worker 영역(ADR-013 한계 20)의 후보와 같은 것이면 하나로 합친다.",
+   "acceptance": "macOS의 launchd user agent와 Linux의 systemd user unit으로 Worker를 등록·해제하는 명령이나 절차가 있고 재시작 뒤 스스로 접속하는 것을 실기에서 확인한다. 하지 않기로 하면 DEPLOY 명세의 문장을 그 Phase로 옮긴다.",
+   "needs_approval": true,
+   "approval_reason": "착수 전에 결정이 필요하다: 명세에는 있으나 P1 계획에 없던 기능을 어느 Phase의 task로 둘지(새 task의 등록), 그리고 사용자 계정에 service를 등록하는 동작의 설계다",
+   "members": [
+    {
+     "id": "Worker service",
+     "gist": "launchd user service, systemd user 등록이 없다",
+     "check": "grep: code 없음, task 없음"
+    },
+    {
+     "id": "backup volumes",
+     "gist": "Compose volume의 backup 절차 없음",
+     "check": "후보 compose-dev-postgres-volume-backup"
+    },
+    {
+     "id": "object filesystem dev adapter",
+     "gist": "optional. main에 없다",
+     "check": "internal/에 package 없음. P1에서 쓰는 곳도 없다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-049"
+  },
+  {
+   "key": "p1-006-evidence-and-measuring-tool-lows",
+   "title": "P1-006 열린 low — 증거와 재는 도구 (context/evidence/P1-006/)",
+   "description": "증거 쪽에 고치지 않고 둔 것들이다. 4차 출력의 label 끝 글자가 잘린 채 남았고, mutation_compose_smoke.py는 7차에 고치기만 하고 그 꼴로는 돌린 적이 없으며 checkout의 파일을 제자리에서 고쳤다가 되돌린다. main 쪽으로 옮긴 뒤 재는 script 넷은 다시 돌리지 않았다.",
+   "category": "tooling",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [
+     34
+    ],
+    "adr": "ADR-025 \"승인받는 것\"의 재는 script 항목",
+    "review_finding": "Codex 5차 L31; 7차 절과 \"main 쪽으로 옮기기\"의 \"돌리지 않은 것\"",
+    "doc": "context/evidence/P1-006/README.md 221행, 378행, 442행"
+   },
+   "original_severity": "low",
+   "record_says": "4차 출력은 손으로 되살리지 않는다 … `mutation_compose_smoke.py`(고치기만 했다)",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-006/mutation_compose_smoke*.txt",
+     "result": "마지막 출력은 mutation_compose_smoke_5.txt다: 6차·7차·옮긴 뒤의 출력이 없다"
+    },
+    {
+     "command": "sed -n 1,30p context/evidence/P1-006/mutation_compose_smoke.py",
+     "result": "scripts/compose.py와 deploy/compose/compose.yaml을 제자리에서 고쳐 smoke를 돌리고 finally에서 되돌린다. 도중에 죽으면 검사를 끈 compose.py가 checkout에 남는다"
+    },
+    {
+     "command": "sed -n 442p context/evidence/P1-006/README.md",
+     "result": "옮긴 뒤 돌리지 않은 것: mutation_browser_tls.py, mutation_compose_smoke.py, probe_compose_errors.py, rendering_before_after.py(ast.dump가 같음을 확인했다고 적는다)"
+    },
+    {
+     "command": "git log --oneline -- context/evidence/P1-006/",
+     "result": "5d13406 하나: merge 뒤 바뀌지 않았다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "scripts/compose.py를 다음에 고칠 때 낡은 재는 도구가 맞지 않아 변형 검사를 처음부터 손봐야 하고, smoke 변형 도구가 죽으면 검사가 꺼진 checkout이 남는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "scripts/compose.py나 compose.yaml을 고치는 다음 task(P1-006A·B·C)에서 재는 도구를 다시 돌릴 때 함께 한다.",
+   "acceptance": "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고, mutation_compose_smoke.py는 checkout이 아니라 사본에서 고친다.",
+   "needs_approval": false,
+   "approval_reason": "context/evidence/ 아래의 도구와 출력이다(gate 파일 아님)",
+   "members": [
+    {
+     "id": "L31 (Codex 5차)",
+     "gist": "4차 출력의 label 30개에서 끝 글자 t가 빠졌다. 되살리지 않는다",
+     "check": "기록대로 둔다(수는 맞다). 손으로 고치지 않는 것이 결정이다"
+    },
+    {
+     "id": "7차 \"돌리지 않은 것\"",
+     "gist": "mutation_compose_smoke.py를 7차의 꼴로 돌린 적이 없다",
+     "check": "출력 파일이 _5.txt에서 끝난다"
+    },
+    {
+     "id": "옮긴 뒤 \"돌리지 않은 것\"",
+     "gist": "mutation_browser_tls.py, probe_compose_errors.py, rendering_before_after.py",
+     "check": "move_*.txt에 그 셋의 출력 없음"
+    },
+    {
+     "id": "관찰 (이 감사)",
+     "gist": "mutation_compose_smoke.py가 checkout의 파일을 제자리에서 고친다",
+     "check": "script 11–27행"
+    },
+    {
+     "id": "2–7차 \"돌리지 않은 것\"",
+     "gist": "Python 3.11의 출력을 두지 않았다",
+     "check": "증거에 3.11 출력 없음. 3.9.6과 3.12는 있다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-130"
+  }
+ ]
+}

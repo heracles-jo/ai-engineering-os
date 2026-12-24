@@ -1,0 +1,2719 @@
+{
+ "area": "sync_gate",
+ "sources_read": [
+  "BRIEF.md(공통 지침)",
+  "context/evidence/P1-003D/README.md(전부)",
+  "context/evidence/P1-GATE/README.md, two_mac_run_1/two_mac_run_1.md, two_mac_run_2/two_mac_run_2.md(전부), 같은 directory의 파일 목록",
+  "docs/runbooks/P1_GATE_SMOKE.md(전부)",
+  "context/ACTIVE_TASKS.yaml(P1-003D, P1-GATE와 대조에 쓴 task들의 status·delivery)",
+  "context/HANDOFF.md, context/PROJECT_STATUS.md(P1-003D·P1-GATE·PR #45를 말하는 줄)",
+  "PR #39, #41, #43, #44, #45 body+comments+reviews+review comments(다섯 모두 댓글·리뷰가 없다)",
+  "origin/agent/P1-003E-1:docs/adr/ADR-034.md(전부, 한계 1–15)",
+  "origin/agent/P1-003E-1:context/evidence/P1-003E/README.md(3줄, '작성 중')",
+  "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md, _21.md, _22.md(전부)",
+  "origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml(P1-003E, P1-003F, P1-003G, P1-003H)",
+  "origin/agent/P1-003E-1의 commit message 87개(merge 제외)",
+  "git diff origin/main...origin/agent/P1-003E-1 -- docs/PRD.md docs/runbooks/P1_GATE_SMOKE.md docs/security/THREAT_MODEL.md docs/adr/ADR-015.md docs/adr/ADR-016.md",
+  "gate 보고서 초안의 사본 P1_GATE_draft.md(전부)",
+  "main의 코드: internal/gitexec/gitexec.go, internal/worker/configsync/{sync,repo,manage,status,apply}.go, internal/configrepo/store.go, internal/dirlock/dirlock.go, internal/enrollment/enrollment.go, internal/testdb, cmd/worker/spelling_test.go, cmd/controlplane/spelling_test.go",
+  "main의 문서: docs/adr/ADR-016.md(한계), ADR-009·018·021·023·024·025·026·030·031·033·035의 상태 줄, docs/PRD.md 18–30행, docs/ROADMAP.md(HEAD), docs/TRACEABILITY.csv, evals/CASES.json, prompts/phases/*.md 2행, context/audits/의 파일 목록과 2026-12-22_OWNER_INSTRUCTION_11.md"
+ ],
+ "not_examined": [
+  {
+   "what": "P1-003E의 1–13차 독립 리뷰 보고(reviewer가 낸 지적 하나하나와 backlog·열린 low로 가른 것)",
+   "why": "branch의 증거 README는 3줄짜리 '작성 중'이고 PR #45에는 댓글·리뷰·review comment가 없다. 지적은 ADR-034의 결정 본문, commit message, 지시 21에 옮겨 적힌 것만 읽었다. N26·N27·N46 밖에 열린 low가 더 있는지는 저장소로 확인할 수 없다."
+  },
+  {
+   "what": "PR #41·#44의 열린 low 가운데 문장 단위의 대조(Codex-2, Claude-1·5, PR #44 Claude-1)",
+   "why": "리뷰 원문이 PR에 없고 본문의 요약만 있다. 뒤의 PR들이 행을 밀어 어느 문장인지 특정하지 못했다."
+  },
+  {
+   "what": "실행으로만 볼 수 있는 것(상대 경로의 실제 답, 한계 14의 재현, 변형 test, smoke)",
+   "why": "지침이 build·test·make를 금지한다(같은 장비에서 시간 측정이 돌고 있다). 코드와 기록을 읽어 판단했다."
+  },
+  {
+   "what": "gate 초안이 가리키는 push되지 않은 것(`context/evidence/P1-GATE/decision7/`, 2026-12-23의 승인 기록 30–38, task·ADR 상태 줄의 수정)",
+   "why": "local branch에만 있고 다른 worktree를 건드리지 말라는 지침이 있다. 초안의 사본으로만 읽었다."
+  },
+  {
+   "what": "두 Mac의 장비 상태(임시 directory를 지웠다는 것, `<home>` 아래 빈 작업 directory, port가 비어 있었다는 것)",
+   "why": "장비의 상태는 저장소에서 확인할 수 없다."
+  },
+  {
+   "what": "다른 영역이 주인인 항목의 자세한 확인(P1-004F–J, P1-006A–E, P1-001C의 low, OPS-004·005·006·007, ADR-020 C1–C8, 증거의 home 경로)",
+   "why": "한 줄 후보(`follow_up`)로만 적었다. task의 상태와 PR의 상태만 보았다."
+  },
+  {
+   "what": "작업 tree의 commit되지 않은 변경(AGENTS.md, CLAUDE.md, docs/ROADMAP.md, docs/TASK_CATALOG.md, prompts/, scripts/validate_bundle.py, 지시 23 기록, ADR-036)",
+   "why": "감사 도중 worktree에 생긴 것으로 main(06ebcd3)이 아니다. 지시 23과 ADR-036은 PR #45 의존을 확인하는 데만 읽었고, main의 판단에는 HEAD의 내용과 고쳐지지 않은 파일만 썼다."
+  }
+ ],
+ "candidates": [
+  {
+   "key": "p1-003d-gitexec-ok-exit-128",
+   "title": "gitexec.OK가 git의 exit 128(오류)을 '없다'로 돌려준다",
+   "description": "`Git.OK`는 git이 0이 아닌 값으로 끝나면 무엇이든 `(false, nil)`을 준다. Worker의 `repo.has`(`cat-file -e`)가 이것을 쓰므로 저장소를 읽지 못한 것(128)과 object가 없는 것(1)이 같게 보인다. P1-003D는 `repo.has`만 바꾸거나 '1만 없다'인 변형을 더하는 것을 제안으로만 남겼다.",
+   "category": "robustness",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-003D/README.md '열린 후속'"
+   },
+   "original_severity": "low",
+   "record_says": "남는 후속 제안: `gitexec.OK`가 git의 128을 '없다'로 돌려주는 것",
+   "main_check": [
+    {
+     "command": "grep -n 'func (g Git) OK' -A 12 internal/gitexec/gitexec.go",
+     "result": "161–173행: `*exec.ExitError`이면 exit code를 보지 않고 `return false, nil`이다. main에 그대로 있다."
+    },
+    {
+     "command": "grep -rn '\\.has(' internal/worker/configsync/*.go | grep -v _test",
+     "result": "`repo.go:69-71`의 `has`가 `r.git.OK(ctx, r.view(), \"cat-file\", \"-e\", id)`이고, 제품의 호출은 `manage.go:328`(`desk.theirs`)과 `sync.go:1049`(`ensureApplied`) 둘이다."
+    },
+    {
+     "command": "grep -n 'gitexec\\|128' context/ACTIVE_TASKS.yaml | grep -c 'P1-003D\\|128'",
+     "result": "P1-003D와 P1-GATE의 note에 '후속 제안으로만 남긴다'로 적혀 있고 task는 없다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Worker의 저장소가 깨졌거나 읽히지 않을 때 '그 revision이 이 PC에 없다'로 읽혀 다시 받기를 되풀이하거나 `resolve --theirs`가 틀린 안내를 한다.",
+   "target_phase": "P2",
+   "activation_condition": "P2에 들어가 설정 동기화 module을 다시 만질 때(P1-003F와 같이 해도 된다). main에서 지금 시작할 수 있다.",
+   "acceptance": "`repo.has`가 exit 1만 '없다'로 답하고 128은 오류로 돌려준다. 공용 `OK`를 바꾸면 증거의 호출자 표(제품 2, test 4곳)를 모두 고치고 backup·restore 통합 test가 통과한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-085"
+  },
+  {
+   "key": "p1-003d-running-worker-follower-skips-path-guard",
+   "title": "도는 Worker의 설정 follower(configsync.New)는 상대 경로 확인을 거치지 않는다",
+   "description": "P1-003D의 확인(`absStateDir`: 적힌 대로·`filepath.Abs`·`Clean` 세 읽기를 `os.SameFile`로 비교)은 명령에만 걸렸다. `aeos-worker run`의 follower는 `filepath.Abs`로만 경로를 정한다. 작업 directory가 link를 거치고 `--state-dir ../state` 꼴이면 Worker는 접힌 위치에 장부를 쓰고, 명령은 그 경로를 거부하거나 다른 곳을 읽는다.",
+   "category": "robustness",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-003D/README.md '알려진 한계'"
+   },
+   "original_severity": "low",
+   "record_says": "후속 제안(승인 전, task로 만들지 않았다): … 도는 Worker의 설정 follower에도 상대 경로 확인을 거는 것",
+   "main_check": [
+    {
+     "command": "grep -n 'filepath.Abs\\|func New\\|absStateDir' internal/worker/configsync/sync.go",
+     "result": "`New`(205행)가 `filepath.Abs(o.SyncDir)`(220), `filepath.Abs(o.StateDir)`(224)만 부른다. `absStateDir` 호출은 없다."
+    },
+    {
+     "command": "grep -rn 'absStateDir(' internal/worker/configsync/*.go | grep -v _test",
+     "result": "`manage.go:125`(openDesk)와 `status.go:51`(ReadStatus)뿐이다: 명령의 길에만 있다."
+    },
+    {
+     "command": "grep -rn 'dirlock\\.Dir' --include='*.go' cmd internal/dirlock",
+     "result": "`dirlock.Dir`은 `filepath.Clean`이다(`dirlock.go:30`). 앞머리의 `..`는 접지 못하므로 `New`(Abs)와 명령(Clean)의 갈림은 남는다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "link를 거친 작업 directory에서 상대 경로로 띄운 Worker의 장부를 같은 철자의 명령이 읽지 못해 상태 확인과 충돌 해소가 막힌다(자료를 잃지는 않는다).",
+   "target_phase": "P2",
+   "activation_condition": "P2의 남은 P1 개선으로. main에서 지금 시작할 수 있다.",
+   "acceptance": "`run`도 같은 확인을 거쳐 세 읽기가 다른 directory이면 뜨지 않고 이유를 말한다. link를 거친 작업 directory의 상대 경로 test가 `run`과 명령에 같은 답을 확인한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-085"
+  },
+  {
+   "key": "p1-003d-open-lows-l6-l8",
+   "title": "P1-003D의 열린 low 둘: L6(문서의 두 문장), L8(errRootAppeared의 진단)",
+   "description": "5차 리뷰 뒤 고치지 않고 후속으로 둔 low다. L6은 증거 README의 두 문장이 실제 동작과 다르다. L8은 Control Plane 설정 저장소의 `absRoot`가 첫 확인의 실패 까닭을 가리지 않고 'directory가 생겼다'고 말한다(거부는 옳고 진단만 부정확하다).",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": "L6, L8",
+    "doc": "context/evidence/P1-003D/README.md 29행; PR #43 본문"
+   },
+   "original_severity": "low",
+   "record_says": "후속으로 둔다",
+   "main_check": [
+    {
+     "command": "sed -n 163,219p internal/configrepo/store.go",
+     "result": "`absRoot`: 첫 `statRoot` 실패 뒤 `keyfile.CheckDir(root)`가 통과하면 실패의 종류와 무관하게 `errRootAppeared`를 준다. L8은 main에 그대로다."
+    },
+    {
+     "command": "sed -n 114p context/evidence/P1-003D/README.md; sed -n 138p context/evidence/P1-003D/README.md",
+     "result": "첫 표는 여전히 `errOtherReading`으로 거부라고 적고 138행의 주가 실제 답을 따로 적는다. L6의 두 문장도 그대로다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "드문 일시 오류에서 운영자가 틀린 원인을 읽는다. 문서의 두 문장은 뒤에 읽는 사람을 잘못 이끈다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "`internal/configrepo/store.go`의 열기 경로나 P1-003D 증거를 다시 만질 때.",
+   "acceptance": "L8: 첫 확인이 '없음'이 아닌 오류였으면 그 오류를 말한다(test 포함). L6: 두 문장을 실제 오류 문구와 실제로 열린 경우에 맞게 고친다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "L6",
+     "gist": "접힌 directory가 없을 때의 오류 문구와 'main은 상대 저장소를 못 연다'가 실제와 다르다",
+     "check": "README 29·114·138행을 읽었다: 그대로다."
+    },
+    {
+     "id": "L8",
+     "gist": "일시 오류 뒤 재확인이 통과하면 'directory가 생겼다'로 진단한다",
+     "check": "`store.go:187-197`을 읽었다: 그대로다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "p1-003d-accepted-limits",
+   "title": "P1-003D의 받아들인 한계(절대 경로의 link/.., 말없는 '기록 없음', TOCTOU, Windows)",
+   "description": "증거 README '알려진 한계' 가운데 고치기로 한 것이 아닌 넷이다. 확인은 보안 경계가 아니라 잘못 쓴 경로를 알려 주는 장치라고 적혀 있다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-003D/README.md 250–255행"
+   },
+   "original_severity": "none",
+   "record_says": "요약: 확인은 보안 경계가 아니다(확인과 사용 사이에 경로가 바뀔 수 있다). Windows는 지원 대상이 아니다",
+   "main_check": [
+    {
+     "command": "sed -n 250,255p context/evidence/P1-003D/README.md",
+     "result": "네 한계가 그대로 적혀 있다."
+    },
+    {
+     "command": "grep -n '17\\. ' docs/adr/ADR-016.md",
+     "result": "ADR-016 한계 17: 'Windows는 아직 지원 대상이 아니다'. Windows 항목의 근거다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "절대 경로에 `link/..`를 쓰면 접힌 위치가 조용히 쓰이고, 접힌 쪽에만 있는 기록은 까닭 없이 '기록 없음'으로 보인다.",
+   "target_phase": "none",
+   "activation_condition": "Windows를 지원 대상으로 넣거나 경로 확인을 보안 경계로 쓰려 할 때 다시 본다.",
+   "acceptance": "한계로 기록되어 있다. 바꾸려면 새 task와 결정이 필요하다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "abs-link-dotdot",
+     "gist": "절대 경로의 `link/..`는 `filepath.Join`이 접는다",
+     "check": "README 252행 근처에 적혀 있다. 코드로 돌려 보지 않았다(test 금지)."
+    },
+    {
+     "id": "silent-no-record",
+     "gist": "접힌 쪽에만 있는 경로는 까닭을 말하지 않고 '기록 없음'이다",
+     "check": "README에 적혀 있다."
+    },
+    {
+     "id": "toctou",
+     "gist": "확인과 사용 사이의 경로 변경은 막지 않는다(보안 경계 아님)",
+     "check": "README에 적혀 있다."
+    },
+    {
+     "id": "windows-stat",
+     "gist": "Windows의 `os.Stat(\"missing\\\\..\\\\state\")`는 다를 수 있다",
+     "check": "ADR-016 한계 17로 범위 밖이다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-098"
+  },
+  {
+   "key": "p1-003d-not-verified",
+   "title": "P1-003D에서 하지 않은 검증(시간에 따른 재현, 둘째 철자 표, Linux 실행, 명령 단위 상대 경로 test)",
+   "description": "증거 README '하지 않은 것'에 남은 항목이다. Docker 통합 test와 실제 두 Mac 재실행은 그 뒤에 했다(실행 2). 명령을 거치는 철자 test는 P1-001D가 main에 넣은 것이 있어 일부만 남는다.",
+   "category": "test",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-003D/README.md 331–343행"
+   },
+   "original_severity": "none",
+   "record_says": "요약: `cmd/worker`·`cmd/controlplane`을 거치는 test와 `config history`·`rollback`의 상대 경로 test는 없다",
+   "main_check": [
+    {
+     "command": "grep -n 'func Test' cmd/worker/spelling_test.go cmd/controlplane/spelling_test.go",
+     "result": "`TestEveryCommandTakesTheStateDirectoryAsSpelled`(config resolve·diff·history·rollback 행 포함), `TestEveryCommandTakesTheCADirectoryAsSpelled`, `TestServeWaitsForTheCertificateCommands`가 main에 있다. link를 거친 철자는 다루지만 상대 경로(`../state`)의 행은 아니다."
+    },
+    {
+     "command": "grep -n 'func Test' internal/worker/configsync/relative_test.go internal/configrepo/relative_test.go",
+     "result": "package 단위 상대 경로 test 9개가 있다(Worker 3, 저장소 6). `history`·`rollback` 전용은 없다."
+    },
+    {
+     "command": "ls context/evidence/P1-003D | grep -c r5_integration; grep -c '' context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md",
+     "result": "Docker 통합 실행 기록과 실제 두 Mac 실행 2 기록이 있다: 그 둘은 뒤에 채워졌다."
+    }
+   ],
+   "status": "PARTIALLY_IMPLEMENTED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "명령 입구에서 경로를 다루는 코드를 고칠 때 상대 경로의 회귀를 package test만으로는 놓칠 수 있다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "`cmd/worker`, `cmd/controlplane`의 directory 인자 처리나 `configsync`의 경로 확인을 바꿀 때.",
+   "acceptance": "명령을 거치는 상대 경로 test(`config status·diff·history·rollback`, `controlplane serve --config-dir`)가 있고 Linux CI에서 돈다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "cmd-level-relative-tests",
+     "gist": "명령을 거치는 상대 경로 test가 없다",
+     "check": "철자 test는 있고 상대 경로 행은 없다(위 명령)."
+    },
+    {
+     "id": "history-rollback-relative",
+     "gist": "`config history`·`rollback`의 상대 경로 test가 없다",
+     "check": "`relative_test.go`의 함수 이름에 없다."
+    },
+    {
+     "id": "m6-time-and-process-repro",
+     "gist": "M6의 시간 기반 재현과 `controlplane serve` process 단위 재현을 하지 않았다",
+     "check": "기록뿐이다. 돌리지 않았다(test 금지)."
+    },
+    {
+     "id": "open-second-table-linux",
+     "gist": "`Open`의 둘째 철자 표와 Linux 실행(ENAMETOOLONG 길이)을 하지 않았다",
+     "check": "기록뿐이다."
+    },
+    {
+     "id": "tool-versions",
+     "gist": "git·gitleaks 판을 증거에 적지 않았다",
+     "check": "README에 그렇게 적혀 있다."
+    },
+    {
+     "id": "docker-integration",
+     "gist": "Docker 통합 test: 뒤에 했다",
+     "check": "`r5_integration_second_mac.txt`(exit 0, 23 package)가 있다."
+    },
+    {
+     "id": "two-mac-rerun",
+     "gist": "실제 두 Mac 재실행: 뒤에 했다",
+     "check": "`two_mac_run_2.md`가 있다(a–e PASS)."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "author-email-in-pushed-commits",
+   "title": "push한 commit의 작성자 e-mail에 local 이름이 들어 있다(받아들임)",
+   "description": "P1-003D branch의 처음 다섯 commit의 작성자 e-mail이 noreply 주소가 아니다. force push가 금지라 고치지 않았고 squash merge라 main에는 없다. gate 초안은 main의 첫 commit 하나에도 noreply가 아닌 주소가 있다고 적고 받아들임을 권고한다.",
+   "category": "security",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003D",
+    "pr": [
+     43
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-003D/README.md 6행; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표"
+   },
+   "original_severity": "low",
+   "record_says": "요약: force push 금지라 고치지 않는다. squash라 main에는 없다",
+   "main_check": [
+    {
+     "command": "git log origin/main --format=%ae | grep -vc noreply; git log origin/main --format=%ae | wc -l",
+     "result": "main의 commit 42개 가운데 noreply가 아닌 작성자 주소는 1개다(초안의 말과 같다). 주소는 여기에 옮기지 않는다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "이미 push된 branch의 기록은 force push 없이 지울 수 없고, 개인 식별 정보가 저장소 기록에 남는다.",
+   "target_phase": "none",
+   "activation_condition": "저장소를 공개하거나 기록을 다시 쓰는 것을 소유자가 정할 때.",
+   "acceptance": "새 commit은 noreply 주소로만 만든다. 옛 기록은 받아들인 것으로 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-055"
+  },
+  {
+   "key": "p1-003e-not-on-main",
+   "title": "P1-003E(저장부터 적용까지 30초)가 main에 없다: PR #45가 열려 있다",
+   "description": "소유자 지시 19가 30초를 '원본 PC에서 저장을 마친 때부터 다른 PC에 적용을 마친 때까지'로 정했고, main의 측정은 35.6–53.9초다. 구현(1초 훑기, 파일별 2초 안정, `AwaitConfig`, 주기 8초)은 branch에만 있다. PR 본문과 증거 README는 '작성 중'이고 PR에 리뷰 기록이 없다.",
+   "category": "performance",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch)",
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md §2·§6·§7"
+   },
+   "original_severity": "high",
+   "record_says": "요약(지시 19 §7): P1-003E의 merge와 실제 두 Mac 측정이 P1 종료 조건이다",
+   "main_check": [
+    {
+     "command": "grep -n 'DefaultInterval' internal/worker/configsync/sync.go",
+     "result": "133행 `DefaultInterval = 15 * time.Second`: main은 옛 주기다."
+    },
+    {
+     "command": "grep -rn 'AwaitConfig' --include='*.go' --include='*.proto' .",
+     "result": "main에 없다."
+    },
+    {
+     "command": "sed -n 22p docs/PRD.md",
+     "result": "'설정 변경 이벤트 30초 이내 온라인 Worker 수렴(충돌 제외)': 재는 구간의 정의는 branch의 PRD에만 있다."
+    },
+    {
+     "command": "gh pr list --state all --json number,state",
+     "result": "#45 OPEN. 댓글 0, 리뷰 0, review comment 0."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/evidence/P1-003E/README.md",
+     "result": "3줄짜리 '작성 중'이다. branch의 ACTIVE_TASKS에서 P1-003E의 delivery는 모두 NO다."
+    },
+    {
+     "command": "grep -n '37\\.2\\|53\\.9' context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md | head -3",
+     "result": "실행 2의 '편집 → 다른 PC 파일'은 37.27초(46행), 53.9초(125행)다. 실행 1의 35.6초는 `two_mac_run_1.md` 31행의 대조 문단에 있다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "main은 소유자가 정한 30초 기준을 채우지 못하고, 이것이 P1 gate와 P2 진입을 막는다.",
+   "target_phase": "P1",
+   "activation_condition": "진행 중이다(branch `agent/P1-003E-1`, PR #45). 이 항목이 끝나야 아래 'PR #45 merge 뒤' 항목들이 시작된다.",
+   "acceptance": "PR #45가 독립 리뷰 둘과 CI를 통과해 main에 들어가고, main binary로 잰 저장→적용이 30초 안이다. 증거 README와 PR 본문이 실제 결과로 채워진다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "impl",
+     "gist": "구현은 branch에만 있다(44개 파일, +9938/−267)",
+     "check": "`git diff --stat origin/main...origin/agent/P1-003E-1`"
+    },
+    {
+     "id": "evidence-stub",
+     "gist": "증거 README와 PR 본문이 '작성 중'이다",
+     "check": "위 `git show`, `gh pr view 45`"
+    },
+    {
+     "id": "review-record",
+     "gist": "1–13차 리뷰의 보고 자체는 저장소에 없다(ADR 본문과 commit message에만 있다)",
+     "check": "PR #45에 댓글·리뷰가 없다."
+    },
+    {
+     "id": "task-record",
+     "gist": "branch의 task 항목이 `pull_request: \"\"`이고 delivery가 모두 NO다",
+     "check": "branch의 `context/ACTIVE_TASKS.yaml`을 읽었다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "p1-003e-two-mac-eleven-scenarios",
+   "title": "실제 두 Mac에서 11개 시나리오를 양방향으로 재는 검증이 남았다(지시 19 §5)",
+   "description": "지시 19 §5는 두 Mac에서 11개 시나리오를 양방향으로 돌려 횟수·최소·평균·P95·최대·30초 초과 횟수·성공률·일관성·CPU와 Memory, 시계 차이를 기록하라고 한다. 지금 있는 측정은 옛 binary의 표본 몇 개뿐이고 CPU는 재지 않았다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch)",
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md §5"
+   },
+   "original_severity": "high",
+   "record_says": "요약(지시 19 §5): 11개 시나리오, 양방향, P95·최대·30초 초과 횟수·CPU·Memory를 기록한다",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-GATE",
+     "result": "실행 1·2의 기록만 있다. 11개 시나리오의 통계 기록은 main에 없다."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/evidence/P1-003E/README.md",
+     "result": "'작성 중': branch에도 아직 없다."
+    },
+    {
+     "command": "grep -n 'NTP\\|CPU' context/evidence/P1-GATE/README.md context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md | head -4",
+     "result": "NTP 동기는 확인하지 않았고 CPU는 재지 않았다고 적혀 있다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "표본 몇 개로는 30초 보장과 권장 목표(5–10초)를 판단할 수 없고 gate 보고서의 성능 절이 빈다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45의 필수 결함이 풀린 뒤(merge 전후 어느 쪽이든 그 binary로). PR #45에 달려 있다.",
+   "acceptance": "시나리오마다 표본 수와 최소·평균·P95·최대·30초 초과 횟수가 증거에 있고, 두 PC의 파일이 같으며 CPU·Memory와 시계 차이가 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "p1-003e-n26-partial-publish-size",
+   "title": "N26(ADR-034 한계 12): 크기 한도 근처의 부분 게시가 30초 밖으로 밀린다 — task P1-003F가 이미 있다",
+   "description": "변경 묶음이 revision 한도에 걸리면 독립된 변경까지 같이 막히고, 경로 없는 `tree.too_large` 거부는 1시간 기억된다. 원본 PC에 있던 적이 없는 조합이 다른 PC에 잠깐 적용될 수 있다. 소유자 지시 21이 30초 보장 밖으로 두었고 branch의 ACTIVE_TASKS에 P1-003F(Medium, P2 종료 전)로 등록되어 있다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계 12",
+    "review_finding": "N26",
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_21.md, _22.md"
+   },
+   "original_severity": "medium",
+   "record_says": "요약(지시 22): N26은 우선순위 Medium, P2 종료 전, 독립 task(P1-003F)",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([t['id'] for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'].startswith('P1-003')])\"",
+     "result": "main에는 P1-003A–D뿐이다. P1-003F는 branch의 ACTIVE_TASKS에만 있다(TODO)."
+    },
+    {
+     "command": "grep -rln 'tree.too_large' --include='*.go' internal | grep -v _test",
+     "result": "`configsync/repo.go`, `configsync/scan.go`, `configrepo/store.go`: 거부 규칙은 main에도 있다. 파일별 부분 게시(part)는 main에 없다(`grep leftOut`: 없음)."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml | grep -c 'P1-003F'",
+     "result": "branch에 항목이 있다: 수용 기준 넷과 재현 셋(N26, N26-A 빈 새 파일, N26-B 두 단계 개수·크기)이 적혀 있다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "한도 근처의 큰 변경에서 독립된 파일의 게시가 최대 1시간 늦고, 잠깐 원본에 없던 조합이 다른 PC에 놓인다.",
+   "target_phase": "P2",
+   "activation_condition": "PR #45(P1-003E)가 main에 들어온 뒤, P2에 진입할 때 시작한다(기한: P2 종료 전). PR #45에 달려 있다.",
+   "acceptance": "manifest를 넣은 part 크기를 정확히 재고, 크기에 막히지 않는 독립 변경은 보내고, 경로 없는 `tree.too_large` 뒤의 1시간 지연을 줄인다. 무결성은 그대로이고 세 재현이 test로 고정된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "task",
+     "gist": "이미 task가 있다: P1-003F(branch)",
+     "check": "branch의 ACTIVE_TASKS에서 읽었다."
+    },
+    {
+     "id": "clause-1",
+     "gist": "part 크기를 manifest까지 넣어 정확히 잰다",
+     "check": "main에 part 자체가 없다: 미구현."
+    },
+    {
+     "id": "clause-2",
+     "gist": "크기에 막히지 않는 독립 변경은 보낸다",
+     "check": "미구현."
+    },
+    {
+     "id": "clause-3",
+     "gist": "경로 없는 `tree.too_large` 뒤의 1시간 지연을 줄인다",
+     "check": "미구현."
+    },
+    {
+     "id": "clause-4",
+     "gist": "무결성을 지키고 재현 N26·N26-A·N26-B를 고정한다",
+     "check": "미구현."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-072"
+  },
+  {
+   "key": "p1-003e-n27-alternating-publish-no-bound",
+   "title": "N27(ADR-034 한계 15): 여러 PC가 번갈아 게시하면 한 PC의 게시가 끝없이 밀릴 수 있다 — task P1-003G가 이미 있다",
+   "description": "게시가 `ParentMismatch`로 거절되면 다음 look에 다시 시도할 뿐 순서나 상한이 없다. branch에서 30.85초가 재현되었다. 소유자 지시 21이 30초 보장 밖으로 두었고 P1-003G(High, P3 종료 전, 여러 Agent가 공유 workspace를 쓰기 전)로 등록되어 있다. 서버 계약을 바꾸면 설계 승인을 따로 받는다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계 15",
+    "review_finding": "N27",
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_21.md, _22.md"
+   },
+   "original_severity": "medium",
+   "record_says": "요약(지시 22): N27은 High, P3 종료 전, 서버 계약을 바꿔야 하면 설계 승인을 따로 요청한다",
+   "main_check": [
+    {
+     "command": "sed -n 663,665p internal/worker/configsync/sync.go",
+     "result": "`case answer.ParentMismatch: // The scope moved on. The next look follows it and tries again.` 상한과 공정성 장치가 main에도 없다(주기 15초라 더 느릴 뿐이다)."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml | grep -c 'P1-003G'",
+     "result": "branch에 항목이 있다(TODO, High, P3)."
+    },
+    {
+     "command": "grep -n '16\\. ' docs/adr/ADR-016.md",
+     "result": "main의 ADR-016 한계 16 '번갈아 게시하는 것을 막는 장치는 없다'와 같은 뿌리다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "Worker가 셋 이상이거나 Agent들이 같은 scope에 자주 쓰면 한 PC의 변경이 무기한 게시되지 못한다.",
+   "target_phase": "P3",
+   "activation_condition": "PR #45(P1-003E)가 main에 들어온 뒤, P3의 multi-Worker orchestration 설계 때 시작한다(기한: P3 종료 전). PR #45에 달려 있다.",
+   "acceptance": "서버가 겹치지 않는 변경을 합치고, 게시에 공정성이 있어 무기한 대기가 없다. 세 PC 일정까지 동시성을 검증하고 ADR-014·016의 무결성을 지킨다.",
+   "needs_approval": false,
+   "approval_reason": "공개 계약(protobuf)을 바꾸게 되면 그때 승인이 필요하다고 task에 적혀 있다.",
+   "members": [
+    {
+     "id": "task",
+     "gist": "이미 task가 있다: P1-003G(branch)",
+     "check": "branch의 ACTIVE_TASKS에서 읽었다."
+    },
+    {
+     "id": "clause-1",
+     "gist": "서버가 겹치지 않는 변경을 합친다",
+     "check": "main의 게시는 compare-and-swap뿐이다: 미구현."
+    },
+    {
+     "id": "clause-2",
+     "gist": "공정성과 무기한 대기 없음",
+     "check": "`sync.go:663`: 미구현."
+    },
+    {
+     "id": "clause-3",
+     "gist": "세 PC 일정을 넣은 동시성 검증",
+     "check": "미구현(검증은 Worker 둘까지다)."
+    },
+    {
+     "id": "clause-4",
+     "gist": "ADR-014·016의 무결성 유지",
+     "check": "설계 전이다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-073"
+  },
+  {
+   "key": "p1-003e-n46-old-journal-not-undone-report",
+   "title": "N46: 옛 journal(toRevision 없음)의 되돌리기 실패가 head 이름으로 보고되지 않는다 — task P1-003H가 이미 있다",
+   "description": "13차 리뷰의 low다. `toRevision`이 없는 옛 journal이고 적용된 revision이 없고 head 없는 look에서 되돌리기가 실패하면, 뒤의 보고가 `apply.not_undone`을 그 head의 실패로 적지 못한다. P1-003H(Low, 관련 module 변경 때 검토, P3 종료 전 재평가)로 등록되어 있다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch)",
+    "review_finding": "N46",
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_21.md, _22.md"
+   },
+   "original_severity": "low",
+   "record_says": "요약(지시 22): N46은 Low, 관련 module을 바꿀 때 검토, P3 종료 전까지 재평가",
+   "main_check": [
+    {
+     "command": "grep -rn 'toRevision' --include='*.go' internal/worker",
+     "result": "main에 없다: journal의 그 항목은 PR #45가 더한다. main에서는 이 경우 자체가 생기지 않는다."
+    },
+    {
+     "command": "grep -n 'apply.not_undone' internal/worker/configsync/sync.go",
+     "result": "966행에 보고 규칙이 있다."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml | grep -c 'P1-003H'",
+     "result": "branch에 항목이 있다(TODO, Low)."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "옛 판에서 올라온 PC의 드문 실패가 어느 revision의 실패인지 화면에 보이지 않는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "PR #45(P1-003E)가 main에 들어온 뒤, `configsync`의 journal·보고 경로를 바꿀 때. P3 종료 전에 다시 평가한다. PR #45에 달려 있다.",
+   "acceptance": "그 네 조건이 겹친 경우에 뒤의 보고가 head를 이름해 `apply.not_undone`을 적고, 그 test가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "task",
+     "gist": "이미 task가 있다: P1-003H(branch)",
+     "check": "branch의 ACTIVE_TASKS에서 읽었다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-074"
+  },
+  {
+   "key": "adr-034-limit-14-revert-overwritten-during-publish",
+   "title": "ADR-034 한계 14: 게시를 보내는 동안 이전 내용으로 되돌린 저장이 덮어쓰인다(task 없음)",
+   "description": "게시한 내용의 답을 기다리는 1–2초(답을 잃으면 그 head가 적용될 때까지) 사이에 사용자가 파일을 이전 revision의 내용으로 되돌리면, Worker는 그 파일을 '적용된 그대로'로 보고 새 head의 내용으로 바꾼다. ADR-016의 적용 규칙에서 오는 것으로 main에도 있다(창은 주기만큼 더 길다). ADR은 'backlog에 둔다'고만 적었고 task가 없다.",
+   "category": "defect",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계 14; ADR-016 결정 6",
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:docs/adr/ADR-034.md"
+   },
+   "original_severity": "low",
+   "record_says": "backlog에 둔다",
+   "main_check": [
+    {
+     "command": "sed -n 274,283p internal/worker/configsync/apply.go; sed -n 336,341p internal/worker/configsync/apply.go",
+     "result": "`case own && now == was: out.changes = append(...)`: directory의 파일이 적용된 revision과 같으면 target의 내용으로 바꾼다. 되돌린 저장은 이 경우에 든다. main에 그대로다."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/ACTIVE_TASKS.yaml | grep -c 'P1-003[FGH]'",
+     "result": "task는 F·G·H 셋뿐이다. 한계 14를 맡은 task는 없다."
+    },
+    {
+     "command": "for n in 21 22; do git show origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_$n.md | grep -c '한계 14\\|14번'; done",
+     "result": "0, 0: 지시 21·22는 N26·N27·N46만 이름한다. 한계 14의 일정은 어디에도 없다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "사용자가 방금 한 되돌리기가 말없이 사라진다(되돌린 내용은 이전 revision에 남아 있어 `config rollback`으로 되찾을 수 있다).",
+   "target_phase": "P2",
+   "activation_condition": "P1-003F와 같이 P2에서 본다. main에서도 재현할 수 있는 동작이라 지금 시작할 수 있으나 ADR-034의 기록은 PR #45가 넣는다.",
+   "acceptance": "보내는 중인 게시가 있는 파일을 사용자가 고치면(이전 내용으로의 되돌림 포함) 덮어쓰지 않고 변경으로 본다. 재현 test가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-070"
+  },
+  {
+   "key": "adr-034-limit-10-await-cost-unmeasured",
+   "title": "ADR-034 한계 10: 기다리는 AwaitConfig 호출의 서버 비용을 재지 않았다",
+   "description": "호출마다 자기 scope를 두 번 읽고(`ListScopes`의 작은 쓰기 transaction), 공용 scope에 게시가 나면 기다리던 Worker가 한꺼번에 다시 읽는다. ADR의 어림은 Worker 1,000대에서 초당 100 transaction쯤이다. '규모를 키우기 전에 재야 한다'고 적혀 있고 task는 없다.",
+   "category": "performance",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계 10",
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:docs/adr/ADR-034.md; branch의 docs/security/THREAT_MODEL.md 'P1-003E'"
+   },
+   "original_severity": "none",
+   "record_says": "규모를 키우기 전에 재야 한다",
+   "main_check": [
+    {
+     "command": "grep -rn 'AwaitConfig' --include='*.go' --include='*.proto' .",
+     "result": "main에 없다: 재려면 PR #45가 먼저다."
+    },
+    {
+     "command": "git diff origin/main...origin/agent/P1-003E-1 -- docs/security/THREAT_MODEL.md | grep -c '측정하지 않았다'",
+     "result": "branch의 위협 모델도 'Worker가 많을 때의 부하는 측정하지 않았다'고 적는다."
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Worker 수가 늘면 공용 scope 게시 한 번이 DB에 조회를 몰아 응답이 느려질 수 있다.",
+   "target_phase": "P3",
+   "activation_condition": "PR #45(P1-003E)가 main에 들어온 뒤, Worker 수를 둘보다 늘리기 전(P3의 multi-Worker 설계 때). PR #45에 달려 있다.",
+   "acceptance": "Worker 수를 늘려 가며 기다리는 호출과 공용 게시 때의 transaction 수·지연을 잰 기록이 있고, 필요하면 한도나 분산을 넣는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-052"
+  },
+  {
+   "key": "adr-034-limit-9-two-tools-alternate-rewrite",
+   "title": "ADR-034 한계 9(ADR-016 한계 16): 두 PC의 도구가 같은 파일을 번갈아 고쳐 쓰면 끝없이 게시된다 — P2에서 정하기로 했다",
+   "description": "적용 직후마다 PC마다 다른 내용으로 같은 파일을 고쳐 쓰는 도구가 있으면 두 Worker가 번갈아 게시한다. main은 30초쯤, PR #45 뒤에는 5초쯤의 주기다. 지금은 그런 도구가 없고 adapter가 들어오는 P2에서 정해야 한다고 두 ADR이 적는다. task는 없다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계 9; ADR-016 한계 16",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-016.md 148행"
+   },
+   "original_severity": "none",
+   "record_says": "지금 이 directory를 읽고 쓰는 도구는 없다(adapter는 P2): P2에서 정해야 한다.",
+   "main_check": [
+    {
+     "command": "sed -n 148p docs/adr/ADR-016.md",
+     "result": "main의 ADR-016 한계 16에 그대로 있다."
+    },
+    {
+     "command": "grep -n 'adapter' docs/TASK_CATALOG.md docs/ROADMAP.md | head -5",
+     "result": "P2가 provider adapter를 들인다. 이 결정을 맡은 task는 없다(작업 tree의 두 파일은 감사 중 고쳐지고 있어 `git show HEAD:`로 보아야 한다)."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P2의 adapter가 sync directory에 쓰기 시작하면 두 PC가 서로의 내용을 몇 초마다 덮어쓰며 revision을 끝없이 쌓을 수 있다.",
+   "target_phase": "P2",
+   "activation_condition": "P2에서 adapter가 sync directory를 읽거나 쓰는 설계를 할 때. ADR-016 한계 16을 맡은 영역(P1-003B)의 후보와 겹칠 수 있다: 하나로 합친다.",
+   "acceptance": "adapter가 쓰는 파일을 Worker의 게시와 어떻게 가를지(제외, 주인 PC, 횟수 제한 가운데)가 ADR에 정해지고 번갈아 게시의 재현 test가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-071"
+  },
+  {
+   "key": "adr-034-accepted-limits",
+   "title": "ADR-034의 받아들인 한계(1–8, 11, 13과 결정 7의 느린 look)",
+   "description": "ADR-034 '한계' 가운데 고치기로 한 것도, 리뷰가 미룬 결함도 아닌 것이다. 12·15(N26·N27), 14, 10, 9는 따로 적었다. ADR-034는 PR #45가 main에 넣기 전이므로 받아들임은 그 PR의 merge와 함께 확정된다.",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": "ADR-034(branch) 한계",
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:docs/adr/ADR-034.md"
+   },
+   "original_severity": "none",
+   "record_says": "요약: 이 30초는 온라인 Worker의 충돌 없는 변경의 것이다. offline과 충돌은 범위 밖이다",
+   "main_check": [
+    {
+     "command": "ls docs/adr/ADR-034.md",
+     "result": "main에 없다(branch에만 있다). `git show origin/agent/P1-003E-1:docs/adr/ADR-034.md`로 15개 한계를 모두 읽었다."
+    },
+    {
+     "command": "sed -n 3p <branch의 ADR-034>",
+     "result": "상태는 '승인된 범위 안의 결정'(소유자 지시 19 §2·§3·§6)이다."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "한계 밖의 상황(다중 instance Control Plane, 매우 큰 directory, 2초 넘게 멈추는 저장)에서 30초가 지켜지지 않거나 쓰다 만 파일이 게시될 수 있다.",
+   "target_phase": "none",
+   "activation_condition": "PR #45(P1-003E)가 main에 들어온 뒤 확정된다. Control Plane을 여러 instance로 띄우거나(한계 3) Windows를 지원할 때(한계 1) 다시 본다.",
+   "acceptance": "한계가 ADR-034에 적혀 main에 있다. 바꾸려면 새 task와 결정이 필요하다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "macOS·Linux가 아니면 훑기가 크기·mtime이 같은 변경을 놓친다(주기가 덮는다)",
+     "check": "branch의 ADR에서 읽었다."
+    },
+    {
+     "id": "2",
+     "gist": "저장이 2초 넘게 멈추면 쓰다 만 내용이, 보이는 이름의 임시 파일이 2초 넘으면 그것이 게시된다",
+     "check": "전부터 있던 것(그때는 15초)이라고 ADR이 적는다."
+    },
+    {
+     "id": "3",
+     "gist": "알림은 process 안에서만 간다: Control Plane이 여러 instance면 주기 확인으로 돌아간다",
+     "check": "P7(운영 규모) 때 다시 볼 것이다."
+    },
+    {
+     "id": "4",
+     "gist": "offline 동안의 변경은 30초 범위 밖이다",
+     "check": "소유자 정의(지시 19 §2)다."
+    },
+    {
+     "id": "5",
+     "gist": "충돌은 30초 범위 밖이다",
+     "check": "PRD 22행 '충돌 제외'."
+    },
+    {
+     "id": "6",
+     "gist": "주기 look만 보는 것이 있다(revision 밖 경로, 장부만 바꾸는 명령, look이 쓴 경로의 저장)",
+     "check": "branch의 ADR에서 읽었다."
+    },
+    {
+     "id": "7",
+     "gist": "적용한 look 2초 뒤에 look이 한 번 더 있고 안정 시간이 다시 센다(2–4초 늦음)",
+     "check": "branch의 ADR에서 읽었다."
+    },
+    {
+     "id": "8",
+     "gist": "다른 process가 state directory를 잡고 있거나 설정 저장소가 없으면 훑기·기다리기를 하지 않는다",
+     "check": "branch의 ADR에서 읽었다."
+    },
+    {
+     "id": "11",
+     "gist": "기다리는 중에 더해진 scope는 깨우지 않는다(최대 20초). 주인이 tenant를 떠나면 PermissionDenied",
+     "check": "branch의 위협 모델에도 적혀 있다."
+    },
+    {
+     "id": "13",
+     "gist": "sync·scope directory의 link: 위쪽 경로의 변경은 막지 않는다",
+     "check": "branch의 ADR에서 읽었다."
+    },
+    {
+     "id": "결정 7",
+     "gist": "전체 look이 느린 곳(매우 큰 directory, 느린 저장 장치)에서는 최악의 겹침이 30초를 넘을 수 있다",
+     "check": "branch의 ADR 결정 7에서 읽었다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-099"
+  },
+  {
+   "key": "p1-003e-records-only-on-branch",
+   "title": "소유자 지시 19·21·22의 기록과 P1-003E·F·G·H의 task 항목이 main에 없다",
+   "description": "30초의 정의, P1 종료 조건 19개, N26·N27·N46의 결정과 backlog 일정을 적은 지시 기록 셋과 task 항목 넷은 PR #45의 branch에만 있다. 작업 tree의 지시 23 기록과 ADR-036(둘 다 아직 commit되지 않았다)이 지시 21·22를 가리킨다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'; context/audits/"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): `context/ACTIVE_TASKS.yaml`에 P1-003E 항목이 없다(branch가 더한다). 지시 19는 아직 main에 없다",
+   "main_check": [
+    {
+     "command": "git ls-tree --name-only HEAD context/audits/ | grep -c 'INSTRUCTION_19\\|INSTRUCTION_21\\|INSTRUCTION_22'",
+     "result": "0: main에 없다."
+    },
+    {
+     "command": "git ls-tree --name-only origin/agent/P1-003E-1 context/audits/ | grep -c 'INSTRUCTION_19\\|INSTRUCTION_21\\|INSTRUCTION_22'",
+     "result": "3: branch에 있다."
+    },
+    {
+     "command": "python3 -c \"import json;print([t['id'] for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'] in ('P1-003E','P1-003F','P1-003G','P1-003H')])\"",
+     "result": "[]: main의 task 목록에 넷 다 없다."
+    },
+    {
+     "command": "git status --short | grep 'INSTRUCTION_23\\|ADR-036'",
+     "result": "둘 다 `??`(commit되지 않은 새 파일)다: 지시 23과 ADR-036도 main(06ebcd3)에는 아직 없다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "PR #45가 늦어지면 main의 문서만 읽는 agent는 30초의 정의와 backlog 결정의 근거를 찾지 못한다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45의 merge로 풀린다. OPS-009의 registry는 merge 뒤 세 항목의 `related_task`를 채워야 한다(ADR-036 초안이 그렇게 적는다).",
+   "acceptance": "main에 지시 19·21·22 기록과 P1-003E·F·G·H 항목이 있고, 그것을 가리키는 link가 모두 열린다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "p1-gate-prd22-event-time-check-superseded",
+   "title": "PRD 22행을 '이벤트 시각 → 적용 시각'으로 직접 재는 검증: 정의가 바뀌었다",
+   "description": "P1-GATE 증거의 '남은 검증'은 PRD 22행을 이벤트 시각(`clock_timestamp()`)과 실제 적용 시각으로 직접 재야 한다고 적었다. 그 뒤 소유자가 재는 구간을 '저장을 마친 때 → 다른 PC에 적용을 마친 때'로 정했다(지시 19 §2). 서버에 게시된 때를 시작으로 삼지 않는다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     41,
+     44,
+     45
+    ],
+    "adr": "ADR-034(branch)",
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/README.md '남은 검증'"
+   },
+   "original_severity": "none",
+   "record_says": "요약: PRD의 직접 확인에는 이벤트 시각과 실제 적용 시각이 필요하다",
+   "main_check": [
+    {
+     "command": "grep -n 'clock_timestamp' db/migrations/00010_events.sql | head -2",
+     "result": "이벤트 시각의 근거(88행)는 main에 있다."
+    },
+    {
+     "command": "git diff origin/main...origin/agent/P1-003E-1 -- docs/PRD.md | grep -c '서버에 게시된 때를 시작으로 삼지 않는다'",
+     "result": "1: branch의 PRD 22행이 새 정의를 적는다. main의 22행은 옛 문장이다."
+    }
+   ],
+   "status": "SUPERSEDED",
+   "evidence": "소유자 지시 19 §2(origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md), ADR-034 '요구사항', branch의 docs/PRD.md 22행. 아직 main에는 없다(PR #45).",
+   "priority": "Low",
+   "risk": "옛 정의로 재면 게시 뒤의 1.8–16초만 보여 기준을 채운 것처럼 읽힌다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45의 merge와 함께 닫힌다. 새 정의의 측정은 'p1-003e-two-mac-eleven-scenarios'가 맡는다.",
+   "acceptance": "증거 README의 '남은 검증'이 새 정의와 그 측정 기록을 가리킨다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-100"
+  },
+  {
+   "key": "p1-gate-report-and-approval",
+   "title": "P1 gate 보고서가 main에 없다: 초안은 push하지 않은 local branch에 있고 사람 승인이 남았다",
+   "description": "task P1-GATE는 IN_PROGRESS다. `context/gates/P1_GATE.md`와 결정 7의 증거(`decision7/`), 2026-12-23의 승인 기록·task 상태 수정은 push하지 않은 branch에만 있다. 초안은 gate 전에 남은 일로 P1-003E 반영, main 끝에서의 (라) 재실행, 사람의 답 반영, 보고서의 독립 리뷰 둘을 적는다.",
+   "category": "process",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     39,
+     41,
+     44
+    ],
+    "adr": "ADR-029 결정 7",
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml P1-GATE; context/HANDOFF.md 35행; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) 'gate 전에 남은 일'"
+   },
+   "original_severity": "high",
+   "record_says": "요약(HANDOFF): 남은 것은 gate 보고서(`context/gates/P1_GATE.md`)와 사람의 승인이다",
+   "main_check": [
+    {
+     "command": "ls context/gates",
+     "result": "`P0_GATE.md`뿐이다."
+    },
+    {
+     "command": "ls context/evidence/P1-GATE/decision7",
+     "result": "없다: 초안이 가리키는 증거가 main에 없다."
+    },
+    {
+     "command": "python3 -c \"import json;m=json.load(open('context/ACTIVE_TASKS.yaml'));print(m['gate']['phase'],[t['status'] for t in m['tasks'] if t['id']=='P1-GATE'])\"",
+     "result": "gate는 P0(APPROVED), P1-GATE는 IN_PROGRESS다."
+    },
+    {
+     "command": "git branch -r | grep P1-GATE",
+     "result": "원격에는 `agent/P1-GATE-1`, `-2`뿐이다(merge된 것). 보고서 branch는 push되지 않았다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "gate 보고서와 승인 없이는 P2에 들어갈 수 없고(POL-029), 초안과 그 증거가 한 PC의 local branch에만 있어 잃을 수 있다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45가 merge된 뒤 보고서를 갱신해 PR로 올린다. 초안 branch의 push는 지금 할 수 있다.",
+   "acceptance": "`context/gates/P1_GATE.md`가 지시 19 §8의 열 절로 main에 있고, 독립 리뷰 둘을 통과했고, 소유자의 승인(또는 조건부 승인)이 `gate` 항목에 기록된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "after-p1-003e",
+     "gist": "P1-003E merge 뒤 보고서의 동기화 시간·한계 절을 갱신한다",
+     "check": "PR #45 OPEN."
+    },
+    {
+     "id": "decision7-ra",
+     "gist": "ADR-029 결정 7의 (라)를 main 끝에서 다시 돈다",
+     "check": "main이 b9f7638 뒤로 나아갔다(06ebcd3)."
+    },
+    {
+     "id": "answers",
+     "gist": "사람의 답(2·4·5)을 반영하고 TRACEABILITY·CASES.json은 사람이 고른 것만 고친다",
+     "check": "답은 아직 기록에 없다."
+    },
+    {
+     "id": "two-reviews",
+     "gist": "보고서의 독립 리뷰 둘",
+     "check": "PR이 없다."
+    },
+    {
+     "id": "limits-12-15",
+     "gist": "지시 21: N26·N27을 알려진 한계로 보고서에 적는다",
+     "check": "초안은 P1-003E 전에 쓰였다."
+    },
+    {
+     "id": "high-backlog",
+     "gist": "지시 22: High 미해결 backlog(P1-003G 등)를 보고서에 명시한다",
+     "check": "초안에 아직 없다."
+    },
+    {
+     "id": "push-evidence",
+     "gist": "`decision7/`와 승인 기록(30–38)이 local에만 있다",
+     "check": "`ls`로 main에 없음을 보았다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "p1-gate-active-tasks-stale-delivery",
+   "title": "main의 ACTIVE_TASKS가 merge된 task들을 IN_REVIEW·merged NO로 적고 있다",
+   "description": "PR이 merge된 task 여럿이 main의 기록에서는 IN_REVIEW, `merged: NO`, `main_verified: NO`다. gate 초안은 2026-12-23에 이것을 고쳤다고 적지만 그 수정은 push하지 않은 branch에 있다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/ACTIVE_TASKS.yaml; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '기록끼리 어긋나는 것'"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 2026-12-23의 task 상태 수정은 이 branch에 있다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;[print(t['id'],t['status'],t.get('delivery',{}).get('merged','')[:3]) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'] in ('P1-002C','P1-004B','P1-006','P1-004C','P1-001C','OPS-004','OPS-006','OPS-008')]\"",
+     "result": "P1-002C·P1-004B·P1-006·P1-004C·P1-001C·OPS-006·OPS-008: IN_REVIEW, merged NO. OPS-004: IN_REVIEW(merged YES)."
+    },
+    {
+     "command": "gh pr list --state all --json number,state",
+     "result": "#26, #27, #30, #31, #32, #42, #46은 모두 MERGED다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "task 기록을 먼저 읽는 agent가 끝난 일을 진행 중으로 읽고, gate 보고서의 완료 표와 main의 기록이 어긋난다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서(초안 branch에 수정이 있다). main에서 지금 시작할 수 있다.",
+   "acceptance": "merge된 task마다 status와 delivery가 실제 PR·main commit·CI run과 맞는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "P1-002C",
+     "gist": "#32 MERGED인데 IN_REVIEW",
+     "check": "위 두 명령."
+    },
+    {
+     "id": "P1-004B",
+     "gist": "#30 MERGED인데 IN_REVIEW(초안 5-1의 승인 해석과 묶여 있다)",
+     "check": "위 두 명령."
+    },
+    {
+     "id": "P1-006",
+     "gist": "#26 MERGED인데 IN_REVIEW",
+     "check": "위 두 명령."
+    },
+    {
+     "id": "P1-004C",
+     "gist": "IN_REVIEW, pull_request 없음",
+     "check": "위 명령. PR 번호는 다른 영역이 확인한다."
+    },
+    {
+     "id": "P1-001C",
+     "gist": "#42 MERGED(main b9f7638)인데 IN_REVIEW",
+     "check": "`git log --oneline -3 -- context/ACTIVE_TASKS.yaml`"
+    },
+    {
+     "id": "OPS-004",
+     "gist": "#27 MERGED, 기록은 IN_REVIEW(초안 5-6)",
+     "check": "위 두 명령."
+    },
+    {
+     "id": "OPS-006",
+     "gist": "#31 MERGED인데 IN_REVIEW(초안 5-6)",
+     "check": "위 두 명령."
+    },
+    {
+     "id": "OPS-008",
+     "gist": "#46 MERGED인데 IN_REVIEW, pull_request 없음",
+     "check": "위 두 명령."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-037"
+  },
+  {
+   "key": "p1-gate-mutations-not-run",
+   "title": "gate smoke의 변형 일곱 가운데 다섯을 돌리지 않았고, 고친 뒤의 긴 실행은 한 번뿐이다",
+   "description": "smoke가 결함을 잡는지 보는 변형은 셋만 돌렸다(secret_name, heartbeat_verify, conflict_diff). 고친 뒤의 긴 실행(`AEOS_GATE_SMOKE_LONG=1`)은 둘째 Mac에서 한 번이다. smoke 실행 1의 test는 어느 commit에도 없어 다시 돌릴 수 없다.",
+   "category": "test",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     39,
+     41
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/README.md 129행"
+   },
+   "original_severity": "low",
+   "record_says": "나머지 다섯은 돌리지 않았다.",
+   "main_check": [
+    {
+     "command": "sed -n 129p context/evidence/P1-GATE/README.md",
+     "result": "그 문장이 main에 그대로다."
+    },
+    {
+     "command": "ls context/evidence/P1-GATE | grep -c '^mutation_'",
+     "result": "변형의 출력 파일은 셋이다(secret_name, heartbeat_verify, conflict_diff)."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "smoke가 통과해도 나머지 다섯 종류의 결함을 잡는다는 증거가 없다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45 merge 뒤 gate 보고서를 위해 smoke를 다시 돌릴 때 같이 한다.",
+   "acceptance": "일곱 변형마다 smoke 또는 단위 test가 실패하는 출력이 증거에 있고, 긴 실행이 main 끝에서 한 번 더 통과한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-101"
+  },
+  {
+   "key": "p1-gate-testdb-ignores-shared-deadline",
+   "title": "testdb.New가 context.Background()를 써서 smoke의 공유 기한이 DB 준비에 걸리지 않는다",
+   "description": "PR #39 Codex L4의 나머지다. gate smoke는 단계들이 한 기한을 나눠 쓰지만 `testdb.New`는 자기 context를 만든다. 절차서가 이것을 한계로 적는다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     39,
+     41
+    ],
+    "adr": null,
+    "review_finding": "Codex L4(나머지)",
+    "doc": "docs/runbooks/P1_GATE_SMOKE.md 28–30행"
+   },
+   "original_severity": "low",
+   "record_says": "요약: `testdb.New`는 공유 기한을 받지 않는다(절차서에 한계로 적었다)",
+   "main_check": [
+    {
+     "command": "grep -n 'context.Background\\|func New' internal/testdb/*.go",
+     "result": "`func New(t testing.TB) *DB`(35행)가 37행에서 `ctx := context.Background()`를 쓴다. main에 그대로다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "PostgreSQL container가 뜨지 않으면 smoke가 정한 기한이 아니라 `go test`의 전체 timeout까지 멈춘다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "`internal/testdb`나 gatesmoke의 기한 처리를 바꿀 때.",
+   "acceptance": "`testdb`가 호출자의 context(또는 `t.Deadline()`)를 받아 DB 준비가 그 기한 안에서 실패한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-056"
+  },
+  {
+   "key": "p1-gate-pr41-open-lows",
+   "title": "PR #41의 열린 low 열하나(문서와 기록): gate 보고서 작업에서 고치기로 했다",
+   "description": "실제 두 Mac 실행 1의 기록에 대한 새 문맥 Claude의 low 여섯과 Codex의 low 다섯이다. 모두 문장·기록의 정확성에 관한 것이고 PR #41은 gate 보고서 작업으로 넘겼다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     41
+    ],
+    "adr": null,
+    "review_finding": "Claude low 6, Codex low 5",
+    "doc": "PR #41 본문"
+   },
+   "original_severity": "low",
+   "record_says": "README의 그 줄과 위 low들은 P1 gate 보고서 작업에서 고친다(backlog)",
+   "main_check": [
+    {
+     "command": "sed -n 209p context/evidence/P1-GATE/README.md | grep -o '약 [0-9]*초'",
+     "result": "'약 25초'가 그대로다(Codex는 약 9초라고 보았다)."
+    },
+    {
+     "command": "grep -rn '~/' context/evidence/P1-GATE --include='*.md' --include='*.txt' | wc -l",
+     "result": "10줄: `<home>` 아래 작업 directory 이름이 `~/` 꼴로 남아 있다."
+    },
+    {
+     "command": "grep -rc '<home directory>/' context/evidence/P1-GATE | grep -vc ':0$'",
+     "result": "0: 절대 home 경로는 P1-GATE 증거에 없다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "gate 보고서가 가리키는 증거의 문장이 실제 측정과 달라 승인하는 사람이 틀린 값을 읽는다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서. main에서 지금 시작할 수 있다.",
+   "acceptance": "열한 지적마다 고쳤거나 고치지 않는 까닭이 gate 보고서 PR에 적히고, 그 reviewer가 닫는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Codex-1",
+     "gist": "충돌 재현의 시간이 '약 25초'가 아니라 약 9초다",
+     "check": "209행: 그대로다."
+    },
+    {
+     "id": "Codex-2",
+     "gist": "두 측정의 설명이 섞여 있다",
+     "check": "문장 단위로 대조하지 못했다(리뷰 원문이 PR에 없다)."
+    },
+    {
+     "id": "Codex-3",
+     "gist": "증거에 `~/` 경로가 있다",
+     "check": "10줄 남아 있다."
+    },
+    {
+     "id": "Codex-4",
+     "gist": "지시 기록의 인용과 해석의 경계가 흐리다",
+     "check": "`context/audits/2026-12-22_OWNER_INSTRUCTION_11.md` 45행에 '(orchestrator의 해석이다…)'가 있다: 일부 반영되었다."
+    },
+    {
+     "id": "Codex-5",
+     "gist": "ACK 동기화는 폐기 경합을 줄일 뿐 없애지 않는다",
+     "check": "절차서 26행이 순서를 적는다. 경합이 남는다는 문장은 확인하지 못했다."
+    },
+    {
+     "id": "Claude-1",
+     "gist": "Codex의 overlay test 출력을 보관하지 않았다",
+     "check": "확인할 수 없다(없는 것의 확인)."
+    },
+    {
+     "id": "Claude-2",
+     "gist": "지시 기록의 '글 그대로'와 요약의 경계",
+     "check": "Codex-4와 같다."
+    },
+    {
+     "id": "Claude-3",
+     "gist": "'명시 지시로 읽었다'는 말과 지시 본문이 `-p`를 이름하지 않는 것이 어긋난다",
+     "check": "'p1-gate-remote-mac-noninteractive-flag'로 따로 적었다."
+    },
+    {
+     "id": "Claude-4",
+     "gist": "증거의 `~/` 경로와 시간대 표기",
+     "check": "Codex-3과 같다."
+    },
+    {
+     "id": "Claude-5",
+     "gist": "절차서에 확인 명령 누락, 옛 label, 오타",
+     "check": "PR #41·#44 뒤의 절차서를 읽었다: 어느 줄인지 원문이 없어 대조하지 못했다."
+    },
+    {
+     "id": "Claude-6",
+     "gist": "폐기 응답 전에 ACK가 허용된다",
+     "check": "Codex-5와 같다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-101"
+  },
+  {
+   "key": "p1-gate-pr44-open-lows",
+   "title": "PR #44의 열린 low 넷(문장): gate 보고서 PR에서 고치기로 했다",
+   "description": "실제 두 Mac 실행 2의 기록에 대한 Codex L6과 새 문맥 Claude의 low 셋이다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     44
+    ],
+    "adr": null,
+    "review_finding": "Codex L6, Claude low 3",
+    "doc": "PR #44 본문"
+   },
+   "original_severity": "low",
+   "record_says": "남은 low 넷(문장)은 gate 보고서를 쓰는 PR에서 고친다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;[print(t['delivery']['review'][:60]) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id']=='P1-001D']\"",
+     "result": "P1-001D의 review 칸 첫 문장이 'YES 7차(f536bf2)까지 통과가 아니다…'로 시작한다: 옛 문장이 그대로다(Claude low)."
+    },
+    {
+     "command": "grep -n 'P1-001D' context/HANDOFF.md | head -3",
+     "result": "HANDOFF는 그 뒤 고쳐져 21행이 'DONE … main에 들어갔다'다. '남은 일로 적힌 P1-001D'는 지금 행 번호로 찾지 못했다."
+    },
+    {
+     "command": "sed -n 126p context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md | cut -c1-60",
+     "result": "지금의 126행은 다른 문단이다(행이 밀렸다): 'revision 1의 UUID' 지적의 문장은 대조하지 못했다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "기록의 문장이 실제와 달라 gate 보고서가 틀린 근거를 가리킨다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서. main에서 지금 시작할 수 있다.",
+   "acceptance": "네 지적마다 고친 줄이 gate 보고서 PR에 있고 그 reviewer가 닫는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Codex-L6",
+     "gist": "main_verified 칸이 PR #38의 감사 판정과 main 끝, 또는 보관한 출력을 가리켜야 한다",
+     "check": "main의 P1-001D main_verified는 CI run만 적는다: 그대로다."
+    },
+    {
+     "id": "Claude-1",
+     "gist": "실행 기록의 한 줄이 넣은 값을 잘못 이름한다(넣은 것은 revision 1의 UUID)",
+     "check": "행이 밀려 대조하지 못했다."
+    },
+    {
+     "id": "Claude-2",
+     "gist": "P1-001D review 칸의 첫 문장이 옛것이다",
+     "check": "그대로다(위 명령)."
+    },
+    {
+     "id": "Claude-3",
+     "gist": "HANDOFF가 끝난 P1-001D를 남은 일로 적는다",
+     "check": "지금의 HANDOFF에서는 찾지 못했다: 고쳐진 것으로 보인다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-101"
+  },
+  {
+   "key": "p1-gate-runbook-run2-gaps",
+   "title": "절차서에 실행 2의 두 가지가 없다: 상대 경로를 써도 된다는 말, pty 없는 곳에서 dev-code를 받는 방법",
+   "description": "실행 2의 '절차서에서 틀렸거나 어려웠던 곳' 셋 가운데 181행은 PR #44가 고쳤다. 나머지 둘(62행의 `mktemp` 절대 경로 옆에 상대 경로도 된다는 주, `make dev-code`를 대화형 terminal 없이 받는 우회)은 절차서에 없다.",
+   "category": "docs",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     44
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md '절차서에서 틀렸거나 어려웠던 곳'"
+   },
+   "original_severity": "low",
+   "record_says": "요약: 62행은 절대 경로만 적는다. `make dev-code`는 pty 없이 받지 못했다",
+   "main_check": [
+    {
+     "command": "grep -n 'script -q\\|상대 경로\\|pty' docs/runbooks/P1_GATE_SMOKE.md",
+     "result": "셋 다 없다(181행에 실행 1을 가리키는 다른 문장만 있다)."
+    },
+    {
+     "command": "sed -n 72p docs/runbooks/P1_GATE_SMOKE.md | cut -c1-80",
+     "result": "대화형 terminal이 필요하다는 말만 있다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "절차서만 보고 원격 session에서 따라 하는 사람이 같은 곳에서 다시 막힌다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45 merge 뒤 절차서로 두 Mac 측정을 다시 할 때 같이 고친다.",
+   "acceptance": "절차서가 상대 경로의 `--state-dir`도 된다는 것과 pty 없는 session에서 code를 받는 방법을 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-101"
+  },
+  {
+   "key": "p1-gate-readme-rss-range",
+   "title": "P1-GATE 증거 README 42행의 RSS 범위가 실행 4–6을 빼고 있다",
+   "description": "42행은 Control Plane의 RSS를 23.2–31.8 MiB(실행 1–3)로 적는다. 실행 5·6(둘째 Mac)은 157.0, 88.6 MiB였다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     39,
+     41
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/README.md 42행; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "Control Plane 23.2–31.8 MiB, Worker A 16.3–22.4 MiB(실행 1–3)",
+   "main_check": [
+    {
+     "command": "sed -n 42p context/evidence/P1-GATE/README.md",
+     "result": "그 문장이 그대로다. 실행 4–6의 값은 같은 README의 다른 표에만 있다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "요약만 읽으면 Control Plane의 메모리가 실제 관측의 5분의 1로 보인다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서. main에서 지금 시작할 수 있다.",
+   "acceptance": "42행이 여섯 실행의 범위(23.2–157.0 MiB)와 둘째 Mac의 값이 큰 것을 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-101"
+  },
+  {
+   "key": "p1-gate-revoked-worker-stream-until-heartbeat",
+   "title": "폐기된 Worker의 stream이 다음 heartbeat까지 살아 있고, 화면은 그 전에 connected=false다",
+   "description": "실행 2의 관찰 3·4다. 폐기 응답 직후 `/v1/workers`는 B를 `connected=false`로 보였고 B의 stream은 8.8–14.7초 더 살았다. 첫 거부는 설정 조회(WARN, process 계속)였고 process는 다음 heartbeat의 거부로 끝났다. 기록은 원인을 보지 않았다고 적었는데, 코드로는 의도한 동작이다.",
+   "category": "robustness",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     41,
+     44
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md 관찰 3·4"
+   },
+   "original_severity": "none",
+   "record_says": "서버 화면의 `connected`는 폐기와 함께 바뀌는 것으로 보인다(원인은 보지 않았다).",
+   "main_check": [
+    {
+     "command": "sed -n 359,364p internal/enrollment/enrollment.go",
+     "result": "주석 'A revoked Worker is never connected, whatever its session says'와 `w.status = 'active' AND s.disconnected_at IS NULL AND …`: 화면의 값은 폐기 즉시 false가 되게 만든 것이다."
+    },
+    {
+     "command": "sed -n 26p docs/runbooks/P1_GATE_SMOKE.md | cut -c1-120",
+     "result": "절차서도 폐기 뒤 마지막 heartbeat만 ACK 없이 끝난다고 적는다: 끊는 시점은 다음 heartbeat다(15초 주기)."
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": "internal/enrollment/enrollment.go:359-364(연결 여부의 SQL), docs/runbooks/P1_GATE_SMOKE.md 26행",
+   "priority": "Low",
+   "risk": "폐기한 뒤 최대 heartbeat 한 주기(15초쯤) 동안 그 Worker의 열린 stream이 남는다(새 호출은 인증서 확인에서 거부된다).",
+   "target_phase": "none",
+   "activation_condition": "P3에서 Worker에 작업을 실제로 내려보내기 시작할 때, 폐기 즉시 stream을 끊을지 다시 본다(P1-001B 영역).",
+   "acceptance": "관찰 3의 '원인은 보지 않았다'가 코드의 근거로 바뀌어 적힌다. 동작은 그대로다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-185"
+  },
+  {
+   "key": "p1-gate-two-mac-paths-not-exercised",
+   "title": "실제 두 Mac에서 밟지 않은 길(link를 거친 상대 경로, resolve --theirs, Control Plane의 상대 --config-dir, REST 409, config.rejected, 화면, Keychain)",
+   "description": "실행 2가 '하지 않은 것'으로 적은 목록이다. 대부분은 한 host의 자동 test가 다루지만 실제 두 대에서는 보지 않았다. 화면은 curl로만 보았고 key 보관은 `--key-storage file`이었다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     44
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '알려진 제한사항'"
+   },
+   "original_severity": "none",
+   "record_says": "요약: `config.rejected` 감사 기록, `/settings/sync` 화면, 브라우저 경로는 보지 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'config.rejected' context/evidence/P1-GATE/two_mac_run_2/two_mac_run_2.md",
+     "result": "122행(관찰 5)이 그 문장이다."
+    },
+    {
+     "command": "grep -n 'config resolve\\|theirs' cmd/worker/spelling_test.go | head -2; grep -rln 'theirs' internal/worker/configsync/*_test.go | wc -l",
+     "result": "`resolve`는 자동 test에 있다(한 host). 실제 두 대의 기록에는 `--mine`만 있다."
+    },
+    {
+     "command": "grep -n '남는 한계' -A 6 docs/runbooks/P1_GATE_SMOKE.md | head -8",
+     "result": "절차서 '남는 한계'가 SSH tunnel, OS keychain, process 정지로 만든 offline을 적는다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "자동 test가 통과해도 실제 장비의 key 보관소나 브라우저에서만 나는 문제를 gate 전에 보지 못한다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #45 merge 뒤 두 Mac 측정을 다시 할 때 할 수 있는 것을 같이 밟는다. 나머지는 gate 보고서의 알려진 한계로 간다.",
+   "acceptance": "밟은 길마다 출력이 증거에 있고, 밟지 않은 길은 gate 보고서의 알려진 한계에 이름으로 적힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "symlinked-cwd-relative",
+     "gist": "link를 거친 작업 directory의 상대 경로",
+     "check": "단위 test는 있다(`relative_test.go`)."
+    },
+    {
+     "id": "resolve-theirs",
+     "gist": "`config resolve --theirs`",
+     "check": "한 host의 test만 있다."
+    },
+    {
+     "id": "diff-on-A",
+     "gist": "충돌 때 A 쪽의 `config diff`",
+     "check": "실행 2는 B만 보았다."
+    },
+    {
+     "id": "cp-relative-config-dir",
+     "gist": "Control Plane의 상대 `--config-dir`",
+     "check": "`configrepo/relative_test.go`가 package 단위로 본다."
+    },
+    {
+     "id": "rest-409",
+     "gist": "REST의 409",
+     "check": "두 대 기록에 없다."
+    },
+    {
+     "id": "config-rejected-audit",
+     "gist": "`config.rejected` 감사 기록",
+     "check": "두 대 기록에 없다."
+    },
+    {
+     "id": "settings-sync-browser",
+     "gist": "`/settings/sync` 화면과 브라우저(curl로만 보았다)",
+     "check": "관찰 5."
+    },
+    {
+     "id": "keychain",
+     "gist": "실제 OS keychain(`--key-storage file`로 했다)",
+     "check": "절차서 '남는 한계'."
+    },
+    {
+     "id": "rtt-ntp",
+     "gist": "B의 heartbeat RTT 1–2쌍, NTP 동기 미확인",
+     "check": "관찰 6·7."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "p1-gate-prd-targets-not-measured",
+   "title": "PRD 20행의 목표(제어 API p95 500ms, 이벤트 반영 p95 2초)와 CPU를 재지 않았다",
+   "description": "gate 초안 '알려진 제한사항'의 목표값 항목이다. ROADMAP의 P1 gate는 'latency/memory 측정'을 요구한다. 지금 있는 것은 heartbeat RTT 표본 몇 쌍과 한 시점의 RSS뿐이다. 합산 idle 메모리는 따로 적었다(p1-gate-prd27-combined-idle-memory).",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     39,
+     41,
+     44
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '알려진 제한사항'; docs/PRD.md 20행"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 제어 API p95와 이벤트 반영 p95는 재지 않았다. CPU도 재지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 20p docs/PRD.md",
+     "result": "'제어 API p95 500ms(… 동시 사용자 5·Worker 3 기준); 이벤트 반영 p95 2초(연결 유지)'."
+    },
+    {
+     "command": "git show HEAD:docs/ROADMAP.md | grep -n 'latency/memory'",
+     "result": "P1 Gate 줄에 'latency/memory 측정'이 있다."
+    },
+    {
+     "command": "grep -n 'p95' context/evidence/P1-GATE/README.md",
+     "result": "8줄 모두 heartbeat 왕복의 p95다(loopback 20쌍, 또는 표본 1–2쌍). 제어 API와 이벤트 반영의 p95 기록은 없다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P1 gate가 요구하는 latency 측정 없이 승인되면 P2의 부하가 얹힌 뒤에야 목표 미달을 안다.",
+   "target_phase": "P1",
+   "activation_condition": "gate에서 소유자가 정한다: P1에서 잴지(지시 19 §5의 측정에 얹는다), 알려진 한계로 두고 P2로 넘길지.",
+   "acceptance": "동시 사용자 5·Worker 3 조건(또는 소유자가 정한 줄인 조건)의 p95 둘과 CPU가 증거에 있거나, 한계로 받아들인 결정이 gate 기록에 있다.",
+   "needs_approval": true,
+   "approval_reason": "P1 gate의 통과 기준(ROADMAP의 'latency/memory 측정')을 한계로 대신할지는 Phase gate의 사람 결정이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-known-limits-pending-acceptance",
+   "title": "gate 초안의 알려진 제한사항(망, 장비·OS, 시간, 규모, 복구, 화면): gate 승인 때 받아들일지 정한다",
+   "description": "초안이 P1의 한계로 적은 것 가운데 이 영역에서 따로 적지 않은 것이다. 대부분 다른 영역의 task가 주인이다. 받아들임은 P1 gate의 사람 결정이고 아직 승인 전이다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '알려진 제한사항'"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 실제 NAT·방화벽, Windows, 장시간 실행, 큰 revision, Worker 셋 이상은 보지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 18p context/HANDOFF.md | cut -c1-120",
+     "result": "HANDOFF도 '미검증: 실제 NAT·HTTP/2를 막는 실제 중간 장비 …, Windows 실행 …'을 적는다."
+    },
+    {
+     "command": "grep -n '13\\. ' docs/adr/ADR-016.md",
+     "result": "ADR-016 한계 13 '실제 두 PC에서 돌려 보지 않았다'는 실행 1·2로 macOS에서는 채워졌다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "한계를 이름으로 받아들이지 않고 gate를 넘으면 뒤 Phase에서 미검증 영역을 검증된 것으로 읽는다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서의 승인 때. 항목마다 주인 task가 뒤 Phase의 검증 시점을 정한다.",
+   "acceptance": "gate 승인 기록이 한계마다 '받아들임' 또는 'backlog 항목'을 적는다.",
+   "needs_approval": true,
+   "approval_reason": "Phase gate에서 미검증 항목을 한계로 받아들이는 것은 사람의 gate 승인이다(POL-029).",
+   "members": [
+    {
+     "id": "network",
+     "gist": "실제 NAT·LAN·방화벽, HTTP/2를 막는 실제 중간 장비",
+     "check": "주인: P1-001C. AT-004는 따로 적었다."
+    },
+    {
+     "id": "os-devices",
+     "gist": "Linux 실제 장비, Windows, 실제 Keychain·Secret Service, 실제 home directory",
+     "check": "Linux는 따로 적었다. Windows는 지원 대상이 아니다."
+    },
+    {
+     "id": "time",
+     "gist": "장시간 실행, 실제 시계의 7일 인증서 갱신, 부하 아래의 장기 안정성",
+     "check": "주인: P1-001D."
+    },
+    {
+     "id": "size",
+     "gist": "큰 revision·많은 파일, Worker 셋 이상",
+     "check": "P1-003F·G와 닿는다."
+    },
+    {
+     "id": "recovery",
+     "gist": "RPO 비교 불가, tenant export, offsite, AT-025·026",
+     "check": "주인: P1-004C(P1-004I·J)."
+    },
+    {
+     "id": "screen",
+     "gist": "화면은 curl로만, AT-023은 Chromium만",
+     "check": "주인: P1-004D·E."
+    },
+    {
+     "id": "reproducibility",
+     "gist": "smoke 실행 1의 test가 어느 commit에도 없다",
+     "check": "증거 README에 적혀 있다. 고칠 수 없다."
+    },
+    {
+     "id": "independence",
+     "gist": "P1-000–P1-003C는 독립 리뷰가 없었고 수용 시험은 `verified_by: self`다",
+     "check": "`evals/CASES.json`: verified_by가 self 12건, 없음 18건이다."
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-linux-real-device-smoke",
+   "title": "Linux 실제 장비의 Worker smoke(D2)를 P1에서 할지 — 초안 권고: 한계로 받아들이고 장비가 생기면 backlog로",
+   "description": "P1 계획의 D2는 macOS와 Linux를 지원 대상으로 둔다. 실제 두 대 검증은 Mac 둘이었고 Linux는 CI의 amd64 job과 Compose 안의 Control Plane뿐이다. 초안의 권고는 (가) P1의 한계로 받아들이고 Linux 실제 장비 smoke를 장비가 있을 때의 backlog로 두는 것이다.",
+   "category": "verification",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 2"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 '사람이 정할 것' 2): 권고 (가) 한계로 받아들이고 Linux 실제 장비 검증을 backlog로 둔다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;c=json.load(open('evals/CASES.json'));c=c if isinstance(c,list) else c['cases'];print([x['remaining'][-40:] for x in c if x['id']=='AT-004'])\"",
+     "result": "AT-004의 remaining이 'Linux에서의 Worker binary 실행(P1-006)'을 남은 것으로 적는다."
+    },
+    {
+     "command": "ls context/evidence/P1-GATE",
+     "result": "실제 장비 기록은 Mac 둘의 실행 1·2뿐이다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Linux Worker의 keychain 대체(Secret Service)와 file system 차이에서 나는 결함을 실제 사용 전에 보지 못한다.",
+   "target_phase": "P2",
+   "activation_condition": "P1 gate에서 소유자가 정한다. 권고대로면 Linux 장비가 생길 때 backlog 항목이 활성화된다.",
+   "acceptance": "소유자의 결정이 gate 기록에 있다. backlog로 두면 Linux 실제 장비에서 등록·heartbeat·설정 동기화·폐기의 smoke가 통과한 증거가 완료 조건이다.",
+   "needs_approval": true,
+   "approval_reason": "지원 OS의 검증 범위를 gate에서 줄이는 것은 소유자 결정(D2)에 닿는다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-047"
+  },
+  {
+   "key": "p1-gate-prd27-combined-idle-memory",
+   "title": "PRD의 메모리 목표(초안의 '27행', main에서는 26행: Control Plane·DB·Web 합산 idle 4GB 이하)를 재지 않았다 — 초안 권고: 지시 19 §5의 측정 때 Compose 합산 idle을 잰다",
+   "description": "지금 있는 값은 Control Plane과 Worker process의 한 시점 RSS다. PostgreSQL과 Web은 들어 있지 않고 최대값도 아니다. 초안의 권고는 두 Mac 측정에서 CPU·Memory를 잴 때 Compose stack의 합산 idle을 같이 재는 것이다.",
+   "category": "verification",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 5-2; docs/PRD.md 26행"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-2): 합산 idle 메모리는 재지 않았다. 권고: §5의 측정 때 같이 잰다",
+   "main_check": [
+    {
+     "command": "grep -n 'Mac mini M4' docs/PRD.md",
+     "result": "main에서는 26행이다(초안과 지시문은 27행이라고 부른다): 'Mac mini M4 16GB: P1 Control Plane/DB/Web 합산 idle 메모리 4GB 이하를 초기 실험 목표로 …'."
+    },
+    {
+     "command": "sed -n 42p context/evidence/P1-GATE/README.md",
+     "result": "'최대값이 아니고 PostgreSQL과 Web은 들어 있지 않다'."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "초기 실험 목표를 재지 않은 채 P2의 provider process들이 같은 장비에 얹힌다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 전(권고대로면 PR #45 뒤의 두 Mac 측정과 같이). 소유자가 P1에서 잴지 정한다.",
+   "acceptance": "Compose stack(Control Plane, PostgreSQL, 화면)의 합산 idle 메모리가 장비 사양과 함께 증거에 있고 4GB와 비교되어 있다.",
+   "needs_approval": true,
+   "approval_reason": "P1 gate의 측정 범위(ROADMAP 'latency/memory 측정')를 정하는 것은 gate의 사람 결정이다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-control-plane-rss-second-mac",
+   "title": "둘째 Mac에서 Control Plane RSS가 157.0·88.6 MiB였다(첫 Mac의 3–6배): 원인을 보지 않았다 — 초안 권고: backlog",
+   "description": "여섯 실행의 Control Plane RSS는 24.3, 31.8, 23.2, 29.7, 157.0, 88.6 MiB다. 뒤의 둘이 둘째 Mac이다. 한 시점의 값이고 원인은 조사하지 않았다. 초안은 backlog로 둘 것을 권고한다.",
+   "category": "performance",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 5-3"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-3): 둘째 Mac의 157.0·88.6 MiB는 조사하지 않았다. 권고: backlog",
+   "main_check": [
+    {
+     "command": "grep -n '157.0\\|88.6' context/evidence/P1-GATE/README.md | head -3",
+     "result": "두 값이 README의 실행 표에 있다. 42행의 요약에는 없다(p1-gate-readme-rss-range)."
+    },
+    {
+     "command": "grep -rn 'pprof\\|MemStats' --include='*.go' cmd/controlplane internal/controlplane | wc -l",
+     "result": "0: process의 메모리를 내보내는 계측이 없다. 원인을 보려면 따로 재야 한다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "누수나 장비에 따른 차이인지 모르는 채로 두면 장시간 실행에서 메모리가 자랄 수 있다.",
+   "target_phase": "P2",
+   "activation_condition": "소유자가 backlog로 둘지 정한 뒤, 합산 idle 메모리를 잴 때 같이 본다.",
+   "acceptance": "두 Mac에서 같은 binary·같은 단계로 시간에 따른 RSS를 재어 차이의 원인(Go runtime, 긴 실행, 장비)을 적는다.",
+   "needs_approval": true,
+   "approval_reason": "gate 초안이 사람이 정할 것으로 올린 항목이다(backlog로 둘지).",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-at004-nat-path",
+   "title": "'실제 두 PC'의 연결이 SSH 역방향 tunnel이었다: AT-004의 'NAT 뒤 연결'을 대신하는가 — 초안 권고: 아니다(AT-004는 PARTIAL로 둔다)",
+   "description": "실행 1·2에서 둘째 Mac의 Worker는 SSH `-R` tunnel로 Control Plane에 닿았다. 실제 NAT·방화벽을 거친 직접 연결과 WSS 경로는 두 대에서 보지 않았다. 초안은 이것이 AT-004를 채우지 않는다고 권고한다.",
+   "category": "verification",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 5-4"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-4): SSH tunnel은 NAT 뒤 연결을 대신하지 않는다. AT-004는 PARTIAL로 둔다",
+   "main_check": [
+    {
+     "command": "grep -n 'POL-004' docs/TRACEABILITY.csv | cut -c1-80",
+     "result": "5행: AT-004 'NAT 뒤 연결 및 재연결 …', PARTIAL."
+    },
+    {
+     "command": "grep -n '남는 한계' -A 4 docs/runbooks/P1_GATE_SMOKE.md | head -6",
+     "result": "절차서가 'SSH tunnel이라 직접 NAT, WSS, 회선 장애를 보지 않는다'를 한계로 적는다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "NAT 뒤의 Worker가 실제로 붙는지는 P3에서 다른 망의 Worker를 쓸 때 처음 드러난다.",
+   "target_phase": "P3",
+   "activation_condition": "P1 gate에서 소유자가 정한다. 권고대로면 다른 망(NAT 뒤)의 장비를 쓸 수 있을 때 검증 항목이 활성화된다.",
+   "acceptance": "AT-004의 상태에 대한 결정이 gate 기록에 있다. PASS로 올리려면 NAT 뒤 장비에서 gRPC와 WSS fallback으로 붙고 다시 붙는 증거가 있어야 한다.",
+   "needs_approval": true,
+   "approval_reason": "수용 시험의 판정(TRACEABILITY·CASES.json의 상태)은 사람이 고른 것만 고친다고 초안이 적는다.",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-adr-status-lines-without-approval-record",
+   "title": "승인 기록 없이 '제안'으로 남은 ADR 상태 줄 — 초안 권고: (가) 소유자가 하나씩 확인하고 상태 줄을 고친다",
+   "description": "구현이 main에 들어간 ADR 가운데 상태 줄이 '제안'이거나 승인 대기인 것이 있다. 초안은 ADR-009, ADR-018 결정 4–6, ADR-021, ADR-023, ADR-024를 들고 ADR-032는 main에 없다고 적는다. main에서 보면 ADR-025·026·030·031·033도 '제안'으로 적혀 있다(초안 branch의 2026-12-23 수정이 일부를 고쳤다고 한다).",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 5-5"
+   },
+   "original_severity": "none",
+   "record_says": "상태: **제안 (사용자 승인 대기)**.",
+   "main_check": [
+    {
+     "command": "for n in 009 018 021 030 031 033; do sed -n 3p docs/adr/ADR-$n.md | cut -c1-60; done",
+     "result": "ADR-009 '제안 (사용자 승인 대기)', ADR-018 '결정 4~6 … 제안 (승인 필요)', ADR-021 '제안 (승인 필요)', ADR-030 '제안 (명시 승인 대상)', ADR-031 '제안 (승인 필요)', ADR-033 '제안 (소유자 승인 필요)'."
+    },
+    {
+     "command": "sed -n 3p docs/adr/ADR-023.md docs/adr/ADR-024.md docs/adr/ADR-025.md docs/adr/ADR-026.md | cut -c1-70",
+     "result": "ADR-023 '제안, 독립 검토 대기', ADR-024·025·026 '제안이다'."
+    },
+    {
+     "command": "ls docs/adr/ADR-032.md",
+     "result": "없다: PR #37(OPEN)의 branch에만 있다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "승인된 결정과 제안을 ADR만으로 가를 수 없어, 뒤의 agent가 승인되지 않은 것을 근거로 삼거나 승인된 것을 다시 묻는다.",
+   "target_phase": "P1",
+   "activation_condition": "P2 진입 전. 소유자가 ADR마다 승인 여부를 답한 뒤 상태 줄을 고친다.",
+   "acceptance": "나열한 ADR마다 상태 줄이 승인 기록(지시 기록의 날짜와 문장)을 가리키거나 '제안'으로 남기는 까닭을 적는다.",
+   "needs_approval": true,
+   "approval_reason": "ADR의 승인 여부는 소유자만 확인할 수 있다. agent가 자기 변경의 승인을 적을 수 없다(AGENTS.md).",
+   "members": [
+    {
+     "id": "ADR-009",
+     "gist": "'제안 (사용자 승인 대기)'",
+     "check": "3행: 그대로다."
+    },
+    {
+     "id": "ADR-018 결정 4–6",
+     "gist": "'제안 (승인 필요)'",
+     "check": "3행: 그대로다."
+    },
+    {
+     "id": "ADR-021",
+     "gist": "'제안 (승인 필요)'",
+     "check": "3행: 그대로다."
+    },
+    {
+     "id": "ADR-023",
+     "gist": "'제안, 독립 검토 대기'",
+     "check": "3행: 그대로다."
+    },
+    {
+     "id": "ADR-024",
+     "gist": "'제안이다'",
+     "check": "3행: 그대로다."
+    },
+    {
+     "id": "ADR-025·026·030·031·033",
+     "gist": "main에서는 '제안'이다(초안 branch가 고쳤는지는 main에서 볼 수 없다)",
+     "check": "위 명령. 다른 영역의 ADR이다."
+    },
+    {
+     "id": "ADR-032",
+     "gist": "main에 없다(PR #37)",
+     "check": "`ls`: 없다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-088"
+  },
+  {
+   "key": "p1-gate-conditional-approval-in-policy",
+   "title": "지시 19 §8의 조건부 승인을 정책이 인정하는가 — 소유자가 정한다",
+   "description": "지시 19 §8은 gate 보고서 뒤 조건부 승인으로 P2에 들어가는 길을 적는다. POL-029와 PRD의 '실패 시 다음 Phase 진입 금지'는 조건부 승인을 따로 정의하지 않는다. 초안은 이것을 소유자의 결정으로 올렸다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 5-7"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-7): 조건부 승인을 gate의 통과로 볼지는 소유자가 정한다",
+   "main_check": [
+    {
+     "command": "sed -n 30p docs/PRD.md",
+     "result": "'… 실패 시 다음 Phase 진입 금지.'"
+    },
+    {
+     "command": "grep -n 'POL-029' docs/TRACEABILITY.csv | cut -c1-90",
+     "result": "30행: 'Phase gate 미충족 시 다음 단계 착수 금지', PARTIAL."
+    },
+    {
+     "command": "git show HEAD:AGENTS.md | grep -c '조건부 승인'; grep -c '조건부 승인' policies/POLICY_REGISTRY.yaml",
+     "result": "0, 0: 두 파일에 '조건부 승인'이라는 말은 없다(AGENTS.md에는 '조건부 merge'만 있다)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "조건부 승인의 뜻이 정해지지 않으면 P2에서 남은 조건이 채워졌는지 누가 언제 확인하는지 없다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 승인 때.",
+   "acceptance": "소유자의 결정이 gate 기록에 있고, 조건부라면 조건과 확인 시점이 ACTIVE_TASKS의 `gate`에 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "Phase 전환과 정책의 해석은 사람 승인이다(AGENTS.md '금지 그대로').",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "p1-gate-remote-mac-noninteractive-flag",
+   "title": "원격 Mac에서 Claude Code의 `-p`를 쓴 것은 orchestrator의 해석이다: 소유자 확인이 기록에 없다",
+   "description": "CLAUDE.md는 `-p`를 기본 비활성으로 둔다. 지시 17의 '각 원격 CLI의 실제 비대화형 작업 실행'을 그 Mac에서의 `-p` 사용에 대한 명시 지시로 읽은 것은 orchestrator다. PR #41은 이것을 사람에게 남겼고 지시 기록도 '소유자가 달리 정하면 그에 따른다'고만 적는다.",
+   "category": "process",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [
+     41
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "PR #41 본문 '사람에게 남긴 것'; context/audits/2026-12-22_OWNER_INSTRUCTION_11.md 45행"
+   },
+   "original_severity": "none",
+   "record_says": "orchestrator의 해석이다: 소유자가 달리 정하면 그에 따른다",
+   "main_check": [
+    {
+     "command": "sed -n 45p context/audits/2026-12-22_OWNER_INSTRUCTION_11.md | cut -c1-200",
+     "result": "그 문장이 있다. 소유자의 답은 이 기록에 없다."
+    },
+    {
+     "command": "grep -rn '`-p`' context/audits/2026-12-23_OWNER_INSTRUCTION_20.md | head -2",
+     "result": "뒤의 지시 기록(20)에 이 해석을 확인하는 문장은 없다. 지시 23은 작업 tree에 commit 전이다."
+    },
+    {
+     "command": "git show HEAD:CLAUDE.md | grep -n '\\-p'",
+     "result": "3·11·16행: '-p 기본 비활성'이 그대로다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "확인 없이 굳으면 gate 문서(CLAUDE.md)의 기본값이 해석으로 넓어진다.",
+   "target_phase": "P1",
+   "activation_condition": "소유자가 답할 때(gate 보고서의 '사람이 정할 것'에 넣는다). 병렬 개발(Codex·원격 Mac)을 다시 쓰기 전.",
+   "acceptance": "소유자의 답이 지시 기록에 글 그대로 있고, 필요하면 CLAUDE.md가 승인된 예외를 적는다.",
+   "needs_approval": true,
+   "approval_reason": "CLAUDE.md의 실행 규칙(gate 자체)에 대한 해석이다. 바꾸거나 예외를 두는 것은 명시 승인 대상이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-165"
+  },
+  {
+   "key": "gate-row-p1-004b-approval-reading",
+   "title": "P1-004B(#30)의 승인을 어떻게 읽었는지 gate에서 소유자가 확인한다(초안 5-1)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-004B다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004B",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-1): #30의 승인 해석을 gate에서 소유자가 확인한다",
+   "main_check": [
+    {
+     "command": "gh pr list --state all --json number,state",
+     "result": "#30 MERGED. main의 ACTIVE_TASKS는 P1-004B를 IN_REVIEW, merged NO로 적는다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "migration과 감사 변경이 들어간 PR의 승인 근거가 해석으로만 남는다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 승인 때.",
+   "acceptance": "소유자의 확인이 gate 기록에 있고 P1-004B의 delivery가 그것을 가리킨다.",
+   "needs_approval": true,
+   "approval_reason": "db/migrations와 감사 경로의 변경에 대한 명시 승인의 확인이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "gate-row-evidence-home-paths",
+   "title": "증거 파일에 home directory의 절대 경로가 남아 있다(초안: 22개 파일, main에서 세면 30개)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-001D, P1-004C, P1-002C, P1-004E, P1-002, P1-002B, P1-004A, OPS-003다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "security",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001D, P1-004C, P1-002C, P1-004E, P1-002, P1-002B, P1-004A, OPS-003",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 증거 22개 파일에 home 절대 경로가 있다(P1-001D 7, P1-004C 7, P1-002C 3, P1-004E 2, …)",
+   "main_check": [
+    {
+     "command": "grep -rl '<home directory>/' context/evidence | sed 's|context/evidence/||; s|/.*||' | sort | uniq -c",
+     "result": "30개 파일이다: OPS-003 7, P1-001D 7, P1-004C 7, P1-002C 3, P1-004A 2, P1-004E 2, P1-002 1, P1-002B 1. 초안의 22와 다르다: OPS-003의 7개가 초안에 없고 P1-004A는 1이 아니라 2다."
+    },
+    {
+     "command": "grep -rc '<home directory>/' context/evidence/P1-GATE context/evidence/P1-003D | grep -vc ':0$'",
+     "result": "0: 이 영역의 증거에는 없다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "계정 이름이 든 경로가 저장소 기록에 남고, 초안이 센 수보다 실제가 많다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 진입 전(초안의 권고). main에서 지금 시작할 수 있다.",
+   "acceptance": "증거의 절대 home 경로가 `<home>` 꼴로 바뀌고 `grep -rl '<home directory>/' context/evidence`가 비어 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-055"
+  },
+  {
+   "key": "gate-row-ops-007-runner-registrations",
+   "title": "self-hosted runner 등록의 정리(OPS-007, PR #37이 열려 있다)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 OPS-007다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "security",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): OPS-007의 runner 등록 정리는 P2 전, 보안 사항이라 소유자가 한다",
+   "main_check": [
+    {
+     "command": "gh pr list --state all --json number,state",
+     "result": "#37 OPEN."
+    },
+    {
+     "command": "python3 -c \"import json;print([t['id'] for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id']=='OPS-007'])\"",
+     "result": "[]: main의 task 목록에 OPS-007이 없다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "쓰지 않는 runner 등록이 남아 있으면 저장소의 CI 권한 표면이 넓다.",
+   "target_phase": "P1",
+   "activation_condition": "P2 진입 전. 소유자가 직접 하거나 승인한다.",
+   "acceptance": "남길 runner와 지운 runner가 기록되고 PR #37이 닫히거나 merge된다.",
+   "needs_approval": true,
+   "approval_reason": "CI runner 등록은 외부 시스템의 보안 설정이고 `.github/workflows`와 닿는다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-150"
+  },
+  {
+   "key": "gate-row-adr-020-c1-c2-c5",
+   "title": "ADR-020의 C1·C2·C5에 대한 소유자의 답(P2 전)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 OPS-002다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): C1은 지시 19 §9(셋째 provider)로 답해졌을 수 있다. 소유자가 확인한다",
+   "main_check": [
+    {
+     "command": "grep -n 'C1\\.' docs/adr/ADR-020.md | head -2",
+     "result": "47행 'C1. 세 번째 provider: Gemini CLI인가 Antigravity CLI인가'가 '확인이 필요한 것'으로 남아 있다(C2·C5의 대조는 OPS-002 영역)."
+    },
+    {
+     "command": "git show origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md | grep -c 'Antigravity'",
+     "result": "지시 19 §9가 셋째 provider를 이름한다: branch에만 있다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "High",
+   "risk": "답 없이 P2에 들어가면 provider adapter의 범위와 실행 surface가 정해지지 않는다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 진입 전. C1의 확인은 PR #45가 지시 19를 main에 넣은 뒤가 쉽다.",
+   "acceptance": "C1·C2·C5의 답이 ADR-020에 소유자의 글로 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "provider 선택과 실행 surface는 소유자 결정이다(ADR-020).",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-164"
+  },
+  {
+   "key": "gate-row-adr-020-c3-c4-c6-c8",
+   "title": "ADR-020의 C3·C4·C6·C8에 대한 소유자의 답(P3·P4 전)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 OPS-002다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "process",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-002",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): C3·C4·C6·C8은 backlog, P3 또는 P4 전에 답한다",
+   "main_check": [
+    {
+     "command": "grep -n 'C3\\|C4\\|C6\\|C8' docs/adr/ADR-020.md | head -3",
+     "result": "ADR-020에 확인할 것으로 적혀 있다(자세한 대조는 OPS-002 영역)."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "전환 gate 직전에야 물으면 P3의 설계가 답을 가정한 채 굳는다.",
+   "target_phase": "P3",
+   "activation_condition": "P3 계획을 세울 때.",
+   "acceptance": "네 항목의 답이 ADR-020에 적힌다.",
+   "needs_approval": true,
+   "approval_reason": "개발 주체 전환의 조건은 소유자 결정이다(ADR-020).",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-166"
+  },
+  {
+   "key": "gate-row-p1-001c-compose-wss-and-lows",
+   "title": "개발 Compose에 `--gateway-wss`가 없고 P1-001C의 low 둘·관찰 둘이 남았다",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-001C다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001C",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 개발 Compose에 `--gateway-wss`가 없다. P1-001C의 남은 low 2, 관찰 2는 backlog",
+   "main_check": [
+    {
+     "command": "grep -rln 'gateway-wss' --include='*.yml' --include='*.yaml' --include='Makefile' .",
+     "result": "`context/ACTIVE_TASKS.yaml`(기록)뿐이다: Compose와 Makefile에는 그 flag가 없다."
+    },
+    {
+     "command": "sed -n 18p context/HANDOFF.md | cut -c1-100",
+     "result": "HANDOFF가 P1-001C의 미검증을 적는다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "개발 환경에서 WSS fallback을 손으로 켜야 해서 회귀를 일찍 보지 못한다.",
+   "target_phase": "P2",
+   "activation_condition": "P2에서 gateway나 Compose를 만질 때.",
+   "acceptance": "개발 Compose가 WSS listener를 띄우고 남은 low가 닫힌다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-054"
+  },
+  {
+   "key": "gate-row-p1-004i-j",
+   "title": "P1-004I·P1-004J(복구의 남은 것): 실제 운영 data 전에",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-004C다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004C",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): P1-004I·J는 backlog, 실제 운영 data가 생기기 전",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([(t['id'],t['status']) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'] in ('P1-004I','P1-004J')])\"",
+     "result": "둘 다 TODO다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "복구 훈련의 남은 범위(tenant export, offsite 등)가 운영 data가 생긴 뒤로 밀리면 RPO를 지킬 수 없다.",
+   "target_phase": "P5",
+   "activation_condition": "실제 운영 data를 넣기 전.",
+   "acceptance": "두 task의 수용 기준을 따른다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "gate-row-p1-006a-e",
+   "title": "P1-006A–E(Compose와 공급망의 남은 것). P1-006E는 CI의 `linux amd64 (compose)` job과 겹치는지 본다",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-006다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-006",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): P1-006A–D와 P1-006E는 backlog. 006E가 `linux amd64 (compose)` job과 겹치는지 확인한다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([(t['id'],t['status']) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'].startswith('P1-006') and len(t['id'])>6])\"",
+     "result": "P1-006A–E 다섯 모두 TODO다."
+    },
+    {
+     "command": "grep -n 'compose' .github/workflows/*.yml | head -3",
+     "result": "CI에 job `linux amd64 (compose)`가 있고 `make test-compose`를 돈다(198–236행). 006E의 수용 기준과 겹치는지는 그 영역이 대조한다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "이미 CI가 하는 일을 task로 다시 하거나, 겹친다고 보고 빠뜨린다.",
+   "target_phase": "P2",
+   "activation_condition": "P2에서 배포·Compose를 만질 때.",
+   "acceptance": "다섯 task의 수용 기준을 따르고, 006E의 겹침 여부가 기록된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "gate-row-p1-004f-h",
+   "title": "P1-004F–H(감사·관측의 남은 것)",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 P1-004B다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-004B",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): P1-004F–H는 backlog",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([(t['id'],t['status']) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'] in ('P1-004F','P1-004G','P1-004H')])\"",
+     "result": "셋 다 TODO다."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "감사와 관측의 남은 범위가 일정 없이 남는다.",
+   "target_phase": "P2",
+   "activation_condition": "그 영역의 후보가 정한다.",
+   "acceptance": "세 task의 수용 기준을 따른다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "gate-row-ops-005",
+   "title": "OPS-005가 IN_PROGRESS로 남아 있다",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 OPS-005다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "ops",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-005",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): OPS-005는 backlog",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([(t['id'],t['status'],t.get('pull_request')) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id']=='OPS-005'])\"",
+     "result": "IN_PROGRESS, pull_request 없음."
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "끝나지 않은 운영 task가 gate 뒤로 일정 없이 넘어간다.",
+   "target_phase": "P2",
+   "activation_condition": "그 영역의 후보가 정한다.",
+   "acceptance": "OPS-005의 수용 기준을 따른다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "등록하지 않음"
+  },
+  {
+   "key": "gate-row-ops-004-006-done-reading",
+   "title": "OPS-004·OPS-006을 DONE으로 읽을지(초안 5-6)와 pr-audit의 NOT_VERIFIED를 기록으로 닫는 길",
+   "description": "gate 초안 '사람이 정할 것'의 항목이다. 주인은 OPS-004, OPS-006다: 자세한 확인은 그 영역의 후보가 맡는다.",
+   "category": "tooling",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-004, OPS-006",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '사람이 정할 것' 4의 표·5"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안 5-6): OPS-004·OPS-006을 DONE으로 읽는다. pr-audit에는 NOT_VERIFIED를 기록으로 닫는 길이 없다(exit 1이 남는다)",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([(t['id'],t['status']) for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id'] in ('OPS-004','OPS-006')])\"",
+     "result": "둘 다 IN_REVIEW다."
+    },
+    {
+     "command": "ls scripts | grep -i audit",
+     "result": "`pr-audit.py`, `test_pr_audit.py`가 있다. 도구를 바꾸는 것은 검증 script의 변경이다."
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "감사 도구가 계속 exit 1이면 gate 결정 7의 점검이 '실패'로 남아 사람이 매번 해석해야 한다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 승인 때(읽는 법). 도구의 변경은 그 뒤 따로 승인받는다.",
+   "acceptance": "소유자의 확인이 기록되고, 도구를 고치면 NOT_VERIFIED를 닫는 근거가 출력에 남는다.",
+   "needs_approval": true,
+   "approval_reason": "검증 script(`scripts/`)의 변경과 gate 판정의 해석은 명시 승인 대상이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-102"
+  },
+  {
+   "key": "doc-active-tasks-no-ops-007-entry",
+   "title": "ACTIVE_TASKS에 OPS-007 항목이 없다",
+   "description": "PR #37(OPS-007 후속)이 열려 있는데 main의 task 목록에 OPS-007이 없다. OPS-007이 인용하는 소유자 지시 6의 기록과 ADR-032도 main에 없고 그 PR의 branch에만 있다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "OPS-007",
+    "pr": [
+     37
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): `context/ACTIVE_TASKS.yaml`에 OPS-007 항목이 없다. 지시 6의 기록이 main에 없다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print('OPS-007' in [t['id'] for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks']])\"",
+     "result": "False."
+    },
+    {
+     "command": "ls context/audits | grep -c 'INSTRUCTION_6'; ls docs/adr/ADR-032.md",
+     "result": "0, 없음: main에 둘 다 없다."
+    },
+    {
+     "command": "git ls-tree --name-only origin/agent/OPS-007-2 context/audits/ docs/adr/ | grep 'INSTRUCTION_6\\|ADR-032'",
+     "result": "둘 다 PR #37의 branch에 있다."
+    }
+   ],
+   "status": "BLOCKED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "main만 보면 OPS-007이라는 task와 그 근거(지시 6, ADR-032)를 찾을 수 없다.",
+   "target_phase": "P1",
+   "activation_condition": "PR #37의 처리(merge 또는 닫기)에 달려 있다. 주인은 OPS-007이다.",
+   "acceptance": "PR #37이 merge되어 항목·지시 6·ADR-032가 main에 있거나, 닫히고 그 까닭이 기록된다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-151"
+  },
+  {
+   "key": "doc-p1-001b-pull-request-missing-13",
+   "title": "P1-001B의 pull_request가 #12만 적는다(#13도 그 task의 PR이다)",
+   "description": "PR #13 'P1-001B: main CI를 실패시킨 test 수정, ADR-013 승인 기록'이 merge되었는데 task 항목은 #12만 가리킨다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-001B",
+    "pr": [
+     12,
+     13
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): P1-001B의 `pull_request`는 #12만 적는다",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;print([t['pull_request'][-8:] for t in json.load(open('context/ACTIVE_TASKS.yaml'))['tasks'] if t['id']=='P1-001B'])\"",
+     "result": "['/pull/12']."
+    },
+    {
+     "command": "gh pr view 13 --json state,title",
+     "result": "MERGED, 제목이 'P1-001B: …'로 시작한다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "ADR-013의 승인 기록이 든 PR을 task에서 따라갈 수 없다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서. main에서 지금 시작할 수 있다.",
+   "acceptance": "P1-001B 항목이 #12와 #13을 모두 가리킨다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-037"
+  },
+  {
+   "key": "doc-cases-json-stale-remaining",
+   "title": "evals/CASES.json의 AT-002·AT-004·AT-008·AT-028의 remaining이 끝난 일을 남은 것으로 적는다",
+   "description": "네 수용 시험의 `remaining`이 self-hosted CI 대기, P1-001D·P1-001C, 실제 두 PC 실행을 남은 것으로 적는다. 모두 main에 들어갔거나 실행 1·2로 했다. TRACEABILITY.csv의 P1 행은 맞는다고 초안이 적는다. 상태(PARTIAL)를 올리는 것은 사람이 고르는 것이다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "evals/CASES.json; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "Linux amd64 self-hosted CI와 실제 2대 검증 대기.",
+   "main_check": [
+    {
+     "command": "python3 -c \"import json;c=json.load(open('evals/CASES.json'));c=c if isinstance(c,list) else c['cases'];[print(x['id'],x['status'],x['remaining'][:70]) for x in c if x['id'] in ('AT-002','AT-004','AT-008','AT-028')]\"",
+     "result": "넷 다 PARTIAL이다. AT-002 '… self-hosted CI와 실제 2대 검증 대기', AT-004 '… 재접속 replay와 인증서 갱신(P1-001D), WSS fallback(P1-001C) …', AT-008 '… 실제 두 PC에서의 실행 …', AT-028 '… CI의 Linux amd64 실행 확인 …'."
+    },
+    {
+     "command": "git log --oneline -1 origin/main -- .github/workflows; gh pr list --state all --json number,state",
+     "result": "self-hosted CI(#22), P1-001D(#38), P1-001C(#42)는 main에 있고 실제 두 Mac 실행 1·2의 기록이 있다."
+    },
+    {
+     "command": "grep -n 'POL-002\\|POL-004\\|POL-008\\|POL-028' docs/TRACEABILITY.csv | cut -c1-60",
+     "result": "네 행 모두 PARTIAL로 CASES.json의 상태와 같다."
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "gate에서 수용 시험의 남은 범위를 읽는 사람이 이미 끝난 일을 남은 것으로 센다.",
+   "target_phase": "P1",
+   "activation_condition": "gate 보고서 PR에서 `remaining`의 문장을 고친다. 상태를 바꾸는 것은 소유자의 gate 결정 뒤다.",
+   "acceptance": "네 `remaining`이 실제로 남은 것(NAT 뒤 연결, Linux 실제 장비, P2 adapter, 독립 검증)만 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "AT-002",
+     "gist": "'self-hosted CI … 대기'가 남아 있다",
+     "check": "CI는 #22로 main에 있다."
+    },
+    {
+     "id": "AT-028",
+     "gist": "'CI의 Linux amd64 실행 확인'이 남아 있다",
+     "check": "main의 CI가 Linux job을 돈다(P1-001D의 main_verified가 그 run을 적는다)."
+    },
+    {
+     "id": "AT-004",
+     "gist": "P1-001D·P1-001C를 남은 것으로 적는다",
+     "check": "#38, #42 MERGED."
+    },
+    {
+     "id": "AT-008",
+     "gist": "'실제 두 PC에서의 실행'을 남은 것으로 적는다",
+     "check": "실행 1·2가 있다. 30초의 정의는 지시 19(branch)다."
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-010"
+  },
+  {
+   "key": "doc-p2-prompt-previous-gate-phrase",
+   "title": "prompts/phases/P2.md 2행의 '이전 phase gate 기록 확인(없음: P0)': 초안은 어긋남으로 적었으나 모든 Phase 파일의 공통 문구다",
+   "description": "초안은 P2의 이전 gate가 P1인데 'P0'로 적혔다고 보았다. main에서 보면 같은 문장이 P0–P7 여덟 파일에 모두 있다: '이전 gate 기록을 확인한다(P0에는 없다)'로 읽히는 공통 문구다. 고칠 것이 아니다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-GATE",
+    "pr": [],
+    "adr": null,
+    "review_finding": null,
+    "doc": "prompts/phases/P2.md 2행; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "이전 phase gate 기록 확인(없음: P0)",
+   "main_check": [
+    {
+     "command": "grep -c '이전 phase gate 기록 확인(없음: P0)' prompts/phases/*.md",
+     "result": "P0.md–P7.md 여덟 파일 모두 1이다."
+    }
+   ],
+   "status": "REJECTED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "고치려 들면 `prompts/`(gate 자체)를 근거 없이 바꾸게 된다.",
+   "target_phase": "none",
+   "activation_condition": "없다. 문구를 Phase마다 다르게 쓰기로 소유자가 정하면 그때 다시 본다.",
+   "acceptance": "바꾸지 않는다. gate 보고서의 '어긋나는 것'에서 이 항목을 뺀다.",
+   "needs_approval": false,
+   "approval_reason": "바꾼다면 `prompts/`의 변경이라 명시 승인 대상이다.",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-176"
+  },
+  {
+   "key": "doc-owner-instruction-19-quoted-range",
+   "title": "지시 19 §3이 인용한 '게시 이후 적용 5.4~16초'는 실행 2만의 범위다(전체는 1.8–17.4초)",
+   "description": "소유자 지시의 글 그대로의 기록이므로 고치지 않는다. gate 보고서가 전체 범위를 적는다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003E",
+    "pr": [
+     45
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md §3; gate 보고서 초안(push하지 않은 local branch의 사본 P1_GATE_draft.md) '고치지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "요약(초안): 지시 19 §3의 '5.4~16초'는 실행 2만의 값이다. 원문이라 고치지 않는다",
+   "main_check": [
+    {
+     "command": "git show origin/agent/P1-003E-1:context/audits/2026-12-23_OWNER_INSTRUCTION_19.md | grep -c '5.4'",
+     "result": "branch의 기록에 그 숫자가 있다. main에는 파일이 없다."
+    },
+    {
+     "command": "grep -n '게시 → B 적용 보고' context/evidence/P1-GATE/two_mac_run_*/two_mac_run_*.md",
+     "result": "실행 1: 8.021·1.808·7.991초, 실행 2: 14.704·15.988·5.369초. 지시가 인용한 범위는 실행 2의 것이다."
+    }
+   ],
+   "status": "REJECTED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "원문을 고치면 소유자 지시의 기록이 글 그대로가 아니게 된다.",
+   "target_phase": "none",
+   "activation_condition": "없다.",
+   "acceptance": "원문은 그대로 두고 gate 보고서의 측정 절이 전체 범위를 적는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "등록하지 않음"
+  }
+ ]
+}

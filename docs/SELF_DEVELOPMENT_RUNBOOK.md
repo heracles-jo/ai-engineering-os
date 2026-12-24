@@ -37,6 +37,7 @@
 - 단계 6의 agent는 단계 7을 요청하기 전에 자체 점검을 하고, 단계 7의 reviewer 둘은 할 수 있으면 같은 commit에서 범위 전체를 보며, 수정은 두 결과를 모은 뒤에 하고, 재리뷰는 바뀐 범위를 본다([ADR-035](adr/ADR-035.md)). Orchestrator는 reviewer의 high·medium을 낮추지 않는다.
 - 단계 7은 ADR-018 결정 3의 독립 리뷰 둘을 줄이지 않는다: 다른 공급자의 model, 그리고 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer(Codex가 구현한 변경의 경우는 [ADR-020](adr/ADR-020.md) C7). 한 provider로 해도 되는 경미한 task에도 merge의 조건은 같다([정책](MULTI_AI_DEVELOPMENT_POLICY.md) "두 provider 규칙").
 - 단계 13의 규칙은 AGENTS.md의 "운영 방식" 그대로다: 조건을 다 채운 low risk만 사람 확인 없이 merge하고, AGENTS.md가 명시 승인이 필요하다고 적은 것 전부(migration과 되돌리기 어려운 data 변경, 인증·세션·권한·RLS·인증서·서명·비밀 처리, 운영 배포, 승인된 ADR에 없는 새 의존성·기술 stack과 공개 계약의 breaking change, gate 자체)는 사람의 명시 승인이다. **변경을 만든 agent는 그 변경을 승인하지 않는다.** merge를 누가 실행하든 그것을 허락하는 것은 독립 리뷰와 CI, 사람의 승인이고, 변경을 만든 agent의 판단이 아니다. 조건부 merge를 실행하는 주체는 P4-000에서 정해 적는다.
+- backlog는 [ADR-036](adr/ADR-036.md)을 따른다: 단계 1에서 task를 고를 때와 단계 15에서 다음 task로 갈 때 [`context/BACKLOG.yaml`](../context/BACKLOG.yaml)의 관련 항목을 확인하고, 단계 7의 리뷰가 backlog로 가른 것은 그 task의 PR에 넣어 단계 13의 merge 전에 그 파일에 등록하고(ADR-036 적용 세부 5), 단계 13에서 끝난 항목은 단계 14에서 끝난 것으로 고친다. 승인되었거나 결정이 필요 없는 항목만 묻지 않고 task로 편입한다: 소유자의 결정이 필요한 항목(`NEEDS_APPROVAL`)은 답을 받기 전에는 편입하지 않는다. Orchestrator는 구현과 검증이 끝나기 전에 항목을 끝난 것으로 적지 않고, 사용자의 결정 없이 항목을 지우거나 하지 않기로 닫지 않는다.
 - 실패하면 실패로 적는다. test나 리뷰가 통과하지 못한 task는 끝난 것으로 표시하지 않는다.
 - 멈춘 task는 상태(`BLOCKED`, `FAILED`)와 이유, 푸는 방법을 적고 사용자에게 보고한다.
 - 되돌리기: merge한 변경이 main의 CI를 깨거나 문제를 일으키면 되돌리는 PR을 만든다. force push는 하지 않는다. 배포의 canary와 rollback은 P5의 일이다.
@@ -45,5 +46,5 @@
 ## Phase별로 더해지는 것
 
 - P4 Memory & Knowledge: 단계 14의 기록이 기억과 지식으로 쌓인다 — 개발 경험, 실패 사례와 해결 방법, project 지식, 검증된 절차의 재사용, 승인된 범위의 agent 간 지식 공유.
-- P5 Autonomous SDLC: 단계 1·8·11·12가 자동화된다 — 요구사항 기반 개발, test 자동화, PR/MR 자동 생성, CI/CD, canary와 rollback 검증. 그 전(P4)의 단계 11·12는 저장소에 이미 있는 CI와 그때 있는 수단으로 한다: P5의 연동(P5-002, P5-003)을 앞당겨 만들지 않는다.
+- P5 Autonomous SDLC: 단계 1·8·11·12가 자동화된다 — 요구사항 기반 개발, test 자동화, PR/MR 자동 생성, CI/CD, canary와 rollback 검증. backlog의 자동 선정과 실행도 여기의 자동화 요구사항이다([ADR-036](adr/ADR-036.md) 결정 7·8·10, 적용 세부 10: Phase 진입 때의 조회, `READY` 항목의 선정과 실행, gate 보고서의 수). 그 전에는 사람이 읽는 registry와 절차로 한다. 그 전(P4)의 단계 11·12는 저장소에 이미 있는 CI와 그때 있는 수단으로 한다: P5의 연동(P5-002, P5-003)을 앞당겨 만들지 않는다.
 - P6 Collective Evolution: 기록을 평가해 고친다 — provider·agent별 성공률, prompt와 Skill 개선, routing과 비용 최적화, 실패 pattern 분석, 검증된 개선안의 version 관리와 승격.
