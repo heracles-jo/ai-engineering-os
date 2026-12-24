@@ -106,3 +106,35 @@ done
 2. 시험용 DB가 준비된 환경에서 `go test -race -tags integration -count=1 $pkgs`를 실행한다. 특히 TestEventsOverHTTP, TestConcurrentWorkerEventsDuringAuditExport, TestAuditExportOutputFailures(Unix), 기존 TestAuditCommandOnARealDatabase를 확인하고 위 표의 integration 변형도 각각 확인한다. 이 작업에서는 접속값을 쓰거나 Docker를 실행하지 않았다.
 3. 실제 Compose 설치의 role에서 audit verify·export 종료 상태와 checkpoint를 확인한다. 소유자 URL을 기록하지 않는다. goose 절차는 승인과 폐기 가능한 DB가 있을 때만 별도로 검증한다. 운영 DB에는 적용하지 않는다.
 4. 위 ADR 문장 반영, 미검증 항목의 분리와 전달 상태 기록은 조정자에게 남긴다. 변경을 되돌릴 때는 이 task의 diff만 되돌리면 된다. 데이터나 공개 계약을 바꾸지 않았다.
+
+## 조정 agent의 실행 결과 (2026-12-24)
+
+이 절은 구현자(Codex CLI)의 글이 아니다. 조정 agent(Claude Code)가 구현자의 변경을 저장소의 작성자 identity로 commit한 뒤(`61512ae`: 위의 "미커밋 변경"이 그 commit이다) loopback과 Docker를 쓸 수 있는 장비(macOS arm64, go1.27.5)에서 돌린 것이다. 독립 리뷰가 아니다. 같은 장비에서 다른 test의 반복이 함께 돌고 있었다.
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l cmd/controlplane internal/controlplane internal/events` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 둘 다 0 |
+| `GOMAXPROCS=1 go test -race -count=20 -timeout 40m $pkgs` | ok: cmd/controlplane 1399.9 s, internal/controlplane 50.8 s, internal/events 21.8 s |
+| `go test -race -count=20 -timeout 40m $pkgs` | ok: 531.4 s, 53.6 s, 21.6 s |
+| `make check` | 0 |
+| `make test-integration`(pin된 PostgreSQL container, 저장소 전체) | 0. 이 task의 package: cmd/controlplane, internal/controlplane 241.7 s, internal/events 7.9 s 모두 ok |
+| `git diff --check origin/main..HEAD` | 0 |
+
+**"컴파일만"이던 변형 다섯.** 위 표에서 DB가 없어 컴파일만 확인했던 다섯을 일회용 PostgreSQL container 하나에서 overlay로 하나씩 돌렸다(`go test -race -tags integration -count=1 -overlay=… -run … <package>`). 변형 없이는 모두 통과했고, 변형마다 한 번의 시도에서 지목한 test가 자기 단언으로 실패했다(컴파일 오류나 시간 초과가 아니다).
+
+| 변형 | test | 실패한 줄 |
+|---|---|---|
+| `internal/controlplane/events.go`: head가 cursor보다 작을 때도 gap으로 본다 | `TestEventsOverHTTP` | `events_integration_test.go:571`: 숨겨진 stream을 읽은 뒤 `resync`(reason gap)가 왔다 |
+| `internal/audit/export.go`: 쓰기 전에 성공으로 돌아온다 | `TestAuditExportOutputFailures/closed_pipe` | `audit_output_integration_test.go:69`: `closed pipe: <nil>, want SIGPIPE` |
+| `internal/events/events.go`: `WorkerRevoked`를 저장하지 않는다 | `TestConcurrentWorkerEventsDuringAuditExport` | `events_integration_test.go:732`: 쓴 뒤의 event가 5개 |
+| `internal/audit/export.go`: 출력 오류 둘을 삼키고 성공으로 돌아온다 | `TestAuditExportOutputFailures/full_disk` | `audit_output_integration_test.go:49`: 종료 상태 0 |
+| `internal/audit/export.go`: `REPEATABLE READ`를 `READ COMMITTED`로 | `TestConcurrentWorkerEventsDuringAuditExport` | `events_integration_test.go:724`: 쓰는 동안의 snapshot이 chain 검증에 실패 |
+
+둘째와 넷째 변형은 구현자의 글이 어느 파일인지 적지 않아 `internal/audit/export.go`에 썼다(`cmd/controlplane/audit.go` 쪽의 꼴은 해 보지 않았다). 새 통합 test 둘(`TestConcurrentWorkerEventsDuringAuditExport`, `TestAuditExportOutputFailures`)은 변형 없이 `-race -count=5`에서 5/5 통과했다. `TestEventsOverHTTP`는 그 반복에 넣지 않았다(변형 없이 한 번, 그리고 `make test-integration`에서 한 번 통과).
+
+**"범위 밖에서 재현한 문제"에 대하여.** sandbox 밖의 이 장비에서는 재현되지 않았다: `/usr/bin/git`(Apple Git 2.50.1)으로 빈 bare 저장소에 없는 객체를 물었을 때 종료 상태 1, 표준 오류 0 byte였고, 그 두 configrepo test는 기본 PATH(git 2.56.1)에서 통과했다. 구현자가 본 경고(`DARWIN_USER_TEMP_DIR`)는 sandbox가 사용자 임시 directory를 주지 않아서 난 것으로 보이고, sandbox 밖의 Apple Git 2.54.0에서는 확인하지 못했다. git이 표준 오류에 무엇이든 쓰면 `store.unreadable`로 보는 것은 ADR-024 결정 7이 정한 동작이다("썼는지 여부만 본다"). backlog에 올리지 않았다.
+
+**ADR-024의 문장.** 구현자가 제안한 문장을 ADR-024 "리뷰 뒤에 정한 것 (2026-12-21)" 2번 끝에 날짜와 함께 더했다(이 PR의 둘째 commit). 승인된 ADR의 글에 더하는 것이므로 이 PR의 merge는 소유자의 명시 승인을 받는다(BL-109의 `approval_required: merge`).
+
+**남은 것.** "조정자에게 남은 확인"의 1과 2는 위 표로 했다. 3(실제 Compose 설치의 role에서의 audit 명령, goose 절차)은 하지 않았다: 소유자의 접속과 승인이 필요한 일이고 운영 DB에는 아무것도 하지 않았다. 독립 리뷰, CI, 승인, merge, main 확인은 이 글을 쓰는 때에 아직이다.
