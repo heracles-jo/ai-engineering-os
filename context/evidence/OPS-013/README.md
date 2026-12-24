@@ -26,7 +26,7 @@
 | `mise exec -- make docs-check` | exit 0 (`Ran 66 tests … OK`) |
 | `mise exec -- make check` | exit 0. `check: web-check go-check docs-check compose-check contract-check`(Makefile). web: test 파일 9개, test 77개 통과. go: `go test`의 package 줄이 모두 `ok`(FAIL 없음), native build와 `GOOS=linux GOARCH=amd64` build. docs: `Ran 66 tests … OK`. compose: `Ran 67 tests … OK`와 `compose.py check` PASS. 출력에 보이는 `pr-audit: … failed` 줄들은 `scripts/test_pr_audit.py`가 일부러 넣는 실패 입력의 출력이다 |
 | `git diff --check cb37a8b de3dfd6` | 출력 없음, exit 0 |
-| 더한 줄의 개인 정보 검사: `git diff cb37a8b de3dfd6`의 `+` 줄 986개에서 IPv4 꼴, 홈 directory 경로(`/Users/`, `/home/<이름>`), 임시 작업 경로, e-mail 꼴, 계정·host 이름, 장비의 제품 이름을 정규식으로 찾았다 | 걸린 것 0 |
+| 더한 줄의 개인 정보 검사: `git diff cb37a8b de3dfd6`의 `+` 줄 986개에서 IPv4 꼴, 홈 directory 경로(`/Users/`, `/home/<이름>`), 임시 작업 경로, e-mail 꼴, 계정·host 이름, 장비의 기종 이름을 정규식으로 찾았다 | 걸린 것 0. 기종을 뺀 제품 이름만으로 넓혀 찾으면 한 줄이 걸린다: ADR-040의 대조 표가 PRD의 기존 문장(R1)을 그대로 인용한 줄이다. 새로 적은 장비 정보는 없다 |
 | 금지 경로의 diff: `git diff --name-only cb37a8b de3dfd6`에서 `.github/`, `scripts/`, `Makefile`, `db/`, `internal/`, `cmd/`, `web/`, `policies/`, `evals/`, `docs/TRACEABILITY.csv`, `docs/PROJECT_CONSTITUTION.md`, `GEMINI.md`, `prompts/phases/P1.md`, `context/gates/` | 없음. `api/` 아래는 문서 `api/CONTRACTS.md` 하나(더한 줄 1) |
 | 기존 줄의 보존: `git diff -U0 cb37a8b de3dfd6`에서 지워진 줄 11개마다 새 줄이 옛 줄로 시작하는가 | 11개 모두 그렇다(줄 끝에 날짜가 있는 주를 붙인 것이다). 그 밖의 지워진 줄은 없다 |
 | 상대 link: 바꾼 Markdown 파일의 link가 가리키는 파일이 있는가(임시 script, 저장소에 넣지 않았다) | `de3dfd6`에서 없는 것: 소유자 지시 28·29·30의 기록(OPS-012가 더한다)과 이 README(다음 commit에 있다). 그 밖에는 없다 |
