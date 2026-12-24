@@ -15,9 +15,14 @@ source와 맞는지는 이 script가 보지 못한다.
 
 결과의 종류(sweep_results.tsv의 둘째 칸):
   S  E에 대한 문장이고, 낱말이 덮는 범위가 읽은 줄로 받쳐진다(셋째 칸이 그 줄)
-  B  E에 대한 문장이고, 한정하는 꼴이다(셋째 칸이 한정하는 말이나 고친 뒤의 꼴)
-  R  E에 대한 문장이고, 뺐다(857d687의 목록에만 있다)
+  B  E에 대한 문장이고, 한정하는 꼴이다(셋째 칸이 한정하는 말)
+  R  E에 대한 문장이고, 지금의 글에 없다: 뺐거나 고쳐 적었다(셋째 칸이 어떻게
+     되었는가다. 앞선 commit의 목록에만 있다)
   N  E에 대한 문장이 아니다(AEOS, 이 문서, 이 작업, 소유자의 지시, 리뷰에 대한 말)
+
+S는 작성 agent의 읽기이고 검증이 아니다(독립 리뷰 3차 뒤에 적었다): 작성
+agent가 그 문장을 그 줄과 나란히 읽고 맞다고 보았다는 데까지다. 3차 리뷰는
+S로 적힌 문장 둘이 틀렸음을 보였다. 이 script는 결과가 적혀 있는지를 볼 뿐이다.
 """
 import hashlib
 import os
@@ -194,7 +199,7 @@ def main():
         print("E에 대한 문장: %d" % about_e)
         print("  줄로 받쳐진다(S): %d" % counts["S"])
         print("  한정하는 꼴이다(B): %d" % counts["B"])
-        print("  뺐다(R): %d" % counts["R"])
+        print("  지금의 글에 없다(R): %d" % counts["R"])
         print("결과가 적히지 않은 문장: %d" % len(missing))
         for sid, loc in missing[:40]:
             print("  %s %s" % (sid, loc))

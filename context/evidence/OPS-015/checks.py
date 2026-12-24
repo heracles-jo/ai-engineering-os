@@ -24,9 +24,9 @@ code. It reads only files of this repository.
      the task catalogue are the tasks of the table of 5.9.
   7. context/evidence/OPS-015/review_findings.json: it parses, reviewer
      and id together are unique, severities and dispositions are of the
-     known kinds; every finding of round 1 carries the status its
-     reviewer gave it in round 2, and a finding is recorded as closed
-     only where that status is "closed"; the statement re-check table of
+     known kinds; every finding of an earlier round carries the status
+     its reviewer gave it in the last round, and a finding is recorded
+     as closed only where that status is "closed"; the statement re-check table of
      the README has the numbers its summary line says.
   8. With a base revision as argument: the paths changed since it, and
      whether any of them is a path this task must not touch.
@@ -34,11 +34,23 @@ code. It reads only files of this repository.
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
  10. With a base revision as argument: sweep.py check (beside this
-     file), on the commit review round 2 saw and on the working tree:
-     every listed sentence has a recorded result.
+     file), on the commits review rounds 2 and 3 saw and on the working
+     tree: every listed sentence has a recorded result.
+ 11. The three tables kept after review round 3. load_bearing.tsv: every
+     sentence of sections 5.3-5.5 of the Reference analysis as round 3
+     saw it has one row, what was done is one of five kinds, a sentence
+     that was removed or reduced names no row resting on it and a
+     sentence that stays names one; the numbers are those of the
+     README's summary line. branches.tsv and flows.tsv: numbered rows of
+     the header's width, and the numbers of the README's summary lines
+     (for branches.tsv also how many rows the re-check changed again).
+     Reference analysis 5.4-5.5: every top-level bullet names the rows
+     that rest on it or says it is not analysed further, and every row
+     of the two tables with a "기대는 줄" column fills it.
 
-9 and 10 compare documents with documents and with the author's recorded
-results. Like the rest, they never open the clone of Reference E.
+9, 10 and 11 compare documents with documents and with the author's
+recorded results. Like the rest, they never open the clone of Reference
+E: that a row of those tables is right is the author's reading.
 
 What it does not check is listed in the README beside this file ("checks.py가
 보지 않는 것"). In short: it never opens the clone of Reference E, so no
@@ -66,6 +78,7 @@ AUDITS = {
 }
 RA = 'docs/architecture/REFERENCE_ANALYSIS.md'
 REVIEWED_ROUND_2 = '857d687'
+REVIEWED_ROUND_3 = '6a24eab'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -376,13 +389,123 @@ if run.returncode:
 
 if len(sys.argv) > 1:
     print('10. sentences with an absolute word and their recorded results (sweep.py)')
-    for rev in (REVIEWED_ROUND_2, None):
+    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, None):
         args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
         run = subprocess.run(args, capture_output=True, text=True)
         for line in run.stdout.splitlines():
             print('  ' + line)
         if run.returncode:
             fail('sweep.py %s' % (rev or 'working tree'))
+
+print('11. the tables kept after review round 3')
+sys.path.insert(0, str(HERE))
+import sweep  # noqa: E402  (the same sentence splitting and ids as the sweep)
+
+DONE = ['그대로 두었다', '고쳐 적어 남겼다', '한 곳으로 모았다', '뺐다', '"더 분석하지 않았다"로 줄였다']
+GONE = DONE[3:]
+
+
+def rows_of(name, width):
+    lines = read('context/evidence/OPS-015/' + name).rstrip('\n').split('\n')
+    head = lines[0].split('\t')
+    rows = [l.split('\t') for l in lines[1:]]
+    if len(head) != width or any(len(r) > width or not r[0].strip() for r in rows):
+        fail(name + ': column count')
+    return [r + [''] * (width - len(r)) for r in rows]
+
+
+def said_numbers(label):
+    m = re.search(re.escape(label) + r'([^\n]*)', readme)
+    return [int(x) for x in re.findall(r'\d+', m.group(1))] if m else None
+
+
+lb = rows_of('load_bearing.tsv', 6)
+old = subprocess.check_output(
+    ['git', 'show', '%s:%s' % (REVIEWED_ROUND_3, RA)], cwd=str(ROOT)).decode('utf-8').split('\n')
+want = []
+sub = None
+seen = set()
+for l in old[old.index(next(x for x in old if x.startswith('## 5. '))):]:
+    if l.startswith('## ') and not l.startswith('## 5. '):
+        break
+    m = re.match(r'^### (5\.\d)', l)
+    if m:
+        sub = m.group(1)
+    for sent in sweep.sentences(l):
+        if re.match(r'^[-|: ]+$', sent):
+            continue
+        sid = 'RA-' + hashlib.sha1(sent.encode('utf-8')).hexdigest()[:8]
+        if sid in seen:  # a sentence counts once, where section 5 has it first
+            continue
+        seen.add(sid)
+        if sub in ('5.3', '5.4', '5.5'):
+            want.append(sid)
+have_ids = [r[0] for r in lb]
+kinds = collections.Counter(r[2] for r in lb)
+# removed or reduced: no row rests on it. kept: a row is named, or (a table's
+# header cell) the note says why none is.
+bad = [r[0] for r in lb if r[2] not in DONE or not r[3].strip()
+       or (r[2] in GONE and r[3].strip() != '없다')
+       or (r[2] not in GONE and r[3].strip() == '없다' and not r[4].strip())]
+print('  load_bearing.tsv: sentences of 5.3-5.5 at %s %d, rows %d, the same ids: %s' % (
+    REVIEWED_ROUND_3, len(want), len(lb), 'yes' if want == have_ids else 'NO'))
+print('  what was done: %s; rows with a wrong kind or basis %d' % (
+    ', '.join('%s %d' % (k, kinds[k]) for k in DONE), len(bad)))
+said = said_numbers('**기대는 줄의 목록: ')
+have = [len(lb)] + [kinds[k] for k in DONE]
+print('  the summary line says %s' % said)
+if want != have_ids or bad or said != have:
+    fail('load_bearing.tsv')
+br = rows_of('branches.tsv', 8)
+fl = rows_of('flows.tsv', 6)
+if [r[0] for r in br] != ['B%02d' % i for i in range(1, len(br) + 1)]:
+    fail('branches.tsv: numbering')
+if [r[0] for r in fl] != ['F%02d' % i for i in range(1, len(fl) + 1)]:
+    fail('flows.tsv: numbering')
+bk = collections.Counter(r[6] for r in br)
+fk = collections.Counter(r[4] for r in fl)
+BK = ['빠져 있었다', '없었다', '새 문장이다']
+FK = ['옮겼다', '더했다', '그대로다', '뺐다']
+said_b = said_numbers('**갈래의 표: ')
+said_f = said_numbers('**흐름과 단언의 표: ')
+have_b = [len(br)] + [bk[k] for k in BK]
+have_f = [len(fl)] + [fk[k] for k in FK]
+rechecked = sum(1 for r in br if r[7].strip() != '없다')
+have_b.append(rechecked)
+print('  branches.tsv: rows %s (%s; changed again in the re-check %d), the summary line says %s' % (
+    len(br), ', '.join('%s %d' % (k, bk[k]) for k in BK), rechecked, said_b))
+print('  flows.tsv: rows %s (%s), the summary line says %s' % (len(fl), ', '.join('%s %d' % (k, fk[k]) for k in FK), said_f))
+if said_b != have_b or sum(have_b[1:4]) != len(br) or any(not r[7].strip() for r in br):
+    fail('branches.tsv: numbers')
+if said_f != have_f or sum(have_f[1:]) != len(fl):
+    fail('flows.tsv: numbers')
+lines = text.split('\n')
+a = next(i for i, l in enumerate(lines) if l.startswith('### 5.4'))
+b = next(i for i, l in enumerate(lines) if l.startswith('### 5.6'))
+bullets = bare = cells = empty = 0
+cols = None
+for l in lines[a:b]:
+    if l.startswith('- '):
+        bullets += 1
+        if '[기대는 줄:' not in l and '더 분석하지 않' not in l:
+            bare += 1
+            print('  NO ROW NAMED: %s' % l[:60])
+    if l.startswith('|'):
+        row = [c.strip() for c in l.strip('|').split(' | ')]
+        if set(l) <= set('|-: '):
+            continue
+        if row[-1] == '기대는 줄':
+            cols = len(row)
+        elif cols and len(row) == cols:
+            cells += 1
+            if not row[-1]:
+                empty += 1
+    elif l.strip():
+        cols = None
+print('  Reference analysis 5.4-5.5: top-level bullets %d, naming no row and no pointer %d; '
+      'table rows with a "기대는 줄" column %d, empty %d' % (bullets, bare, cells, empty))
+if bare or empty or not bullets or not cells:
+    fail('rows named in 5.4-5.5')
 
 print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
 sys.exit(1 if failed else 0)

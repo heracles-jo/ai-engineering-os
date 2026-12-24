@@ -19,6 +19,7 @@ E의 clone을 열지 않는다: 문서끼리의 대조다. 인용한 줄에 그 
 저장소의 문서(.md)를 가리키는 인용은 세지 않는다. 경로와 범위를 따로 적은 것
 (`경로` a–b: 증거 README의 문장 재확인 표가 읽은 줄을 적는 꼴)도 세지 않는다.
 훑기의 결과 파일(sweep_results.tsv)이 근거로 적은 인용도 함께 본다.
+3차 뒤의 표 둘(branches.tsv, flows.tsv)이 적은 인용도 함께 본다.
 """
 import os
 import re
@@ -31,6 +32,8 @@ GAP = "docs/architecture/COMMAND_CENTER_GAP.md"
 ADR = "docs/adr/ADR-039.md"
 EV = "context/evidence/OPS-015/README.md"
 SW = "context/evidence/OPS-015/sweep_results.tsv"
+BR = "context/evidence/OPS-015/branches.tsv"
+FL = "context/evidence/OPS-015/flows.tsv"
 
 ALIAS = {
     "hooks.js": "server/routes/hooks.js",
@@ -155,10 +158,11 @@ def main():
     ev = read(EV)
     blocks.append((EV, 1, len(ev)))
     texts = {RA: ra, GAP: gap, ADR: adr, EV: ev}
-    if os.path.exists(os.path.join(ROOT, SW)):
-        sw = read(SW)
-        blocks.append((SW, 1, len(sw)))
-        texts[SW] = sw
+    for extra in (SW, BR, FL):
+        if os.path.exists(os.path.join(ROOT, extra)):
+            body = read(extra)
+            blocks.append((extra, 1, len(body)))
+            texts[extra] = body
 
     total = 0
     bad = []
@@ -183,7 +187,7 @@ def main():
             spans.append("전체" if hi == INF else ("%d" % lo if lo == hi else "%d-%d" % (lo, hi)))
         print("  %s: %s" % (p, ", ".join(spans)))
     print("본 인용(`파일:줄`의 범위 하나하나): %d" % total)
-    for doc in (RA, GAP, ADR, EV, SW):
+    for doc in (RA, GAP, ADR, EV, SW, BR, FL):
         print("  %s: %d" % (doc, per_doc.get(doc, 0)))
     print("5.2의 범위 밖의 인용: %d" % len(bad))
     for doc, num, path, a, b, why in bad:

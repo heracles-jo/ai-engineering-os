@@ -1,5 +1,5 @@
 {
- "note": "OPS-015(PR #54)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로이고, 두 reviewer는 번호를 따로 매긴다(둘 다 M1, L1이 있다): reviewer와 id를 함께 읽는다. about은 reviewer의 글을 줄인 것이고 보고서의 원문은 저장소에 없다(PR의 기록에 있다). reviewer_status는 뒤 회차에 그 reviewer가 그 지적에 낸 상태다(closed, open): 작성 agent가 정한 것이 아니다. disposition은 작성 agent가 적은 것이다: fixed(고친 곳: 그 reviewer의 확인을 기다린다, where. 남은 것이 있으면 remaining. 앞 회차에 고친 것은 earlier), closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), not_in_this_batch(조정 agent의 결정으로 뒤의 commit에서 한다, remaining). fixed는 닫힌 것이 아니다. 닫는 것은 reviewer다.",
+ "note": "OPS-015(PR #54)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로이고, 두 reviewer는 번호를 따로 매긴다(둘 다 M1, L1이 있다): reviewer와 id를 함께 읽는다. about은 reviewer의 글을 줄인 것이고 보고서의 원문은 저장소에 없다(PR의 기록에 있다). reviewer_status는 뒤 회차에 그 reviewer가 그 지적에 낸 상태다(closed, open): 작성 agent가 정한 것이 아니다. disposition은 작성 agent가 적은 것이다: fixed(고친 곳: 그 reviewer의 확인을 기다린다, where. 남은 것이 있으면 remaining. 앞 회차에 고친 것은 earlier), closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), not_in_this_batch(조정 agent의 결정으로 뒤의 commit에서 한다, remaining). fixed는 닫힌 것이 아니다. 닫는 것은 reviewer다. same_point는 두 reviewer가 같은 점을 따로 낸 것을 잇는 표시다: 심각도는 저마다 낸 그대로 두고 합치지 않는다. 3차부터 fixed의 how는 한 일의 종류다: rewritten(읽은 줄에 맞게 고쳐 적었다), removed_not_load_bearing(어느 판정의 줄도 기대지 않는 서술이어서 고쳐 적지 않고 빼거나 \"더 분석하지 않았다\"로 줄였다: reviewer가 적은 '필요한 수정'의 글자 그대로가 아니므로 그 reviewer가 받아들이는지를 본다). 3차 수정에서 작성 쪽이 고쳐 적은 글을 한 번 더 source에 대어 고친 것은 지적이 아니어서 이 장부에 없고 증거의 표(갈래, 흐름)에 있다: 그것은 작성 쪽의 검증이고 독립 리뷰가 아니다.",
  "rounds": [
   {
    "round": 1,
@@ -16,6 +16,14 @@
     "Codex CLI": "FAIL",
     "Claude (새 문맥)": "PASS"
    }
+  },
+  {
+   "round": 3,
+   "head": "6a24eab",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
   }
  ],
  "findings": [
@@ -26,8 +34,8 @@
    "severity": "medium",
    "about": "Codex의 hook만으로 하는 수집을 빼놓았다. 분석은 E가 Codex hook을 깨우는 신호로만 쓰고 내용은 rollout·상태 DB·process에서 얻는다고 적었으나, rollout이 없으면 E는 hook의 payload로 event를 만들고 test가 그 길을 본다. P2-003이 볼 비교가 빠지고 그 길 전체를 (b)로 잘못 가른다(reviewer의 처분: 이 task에 필수)",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): Codex의 hook 처리를 값이 오는 곳 넷으로 갈랐다(event의 내용, session의 파일 찾기, 제목, 수명). (b)가 아니라고 적는 것을 payload에서 event를 만드는 부분으로 좁혔다. 제목의 출처를 색인 파일로 고쳤다. `Stop` 뒤의 규칙을 그것이 든 함수 안의 것으로 적고 process 목록으로 끝내는 길을 적었다. \"hook만으로 하는 길\"이라는 이름을 뺐다: Reference 분석 5.3, 5.4 (자), 5.6·5.8의 피-4, 5.9의 P2-003, 차이 분석 6절의 E의 표와 5절에 대는 2, ADR-039 \"Reference E의 추가\" 4의 표와 그 아래 문단, 증거의 S-66",
     "earlier": [
      {
@@ -41,6 +49,11 @@
      "round": 2,
      "status": "open",
      "note": "rollout 없이 event를 만드는 것은 적혔다. 그 길 전체가 hook의 payload만 쓴다는 말은 실제로 있는 다른 파일 접근을 빼놓는다(session 파일 찾기, 색인 파일의 제목, process로 끝내는 길). 제목의 출처가 틀렸다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "값이 오는 곳 넷이 갈라져 있다. (b)가 아닌 것이 payload에서 event를 만드는 부분에 한정되어 있고, 제목의 출처와 따로 있는 수명의 길이 고쳐졌다. test의 근거에 대한 문제는 따로 냈다(R3-M2)"
     }
    ]
   },
@@ -60,6 +73,11 @@
      "round": 2,
      "status": "closed",
      "note": "SQL의 순서, event에서 계산한 마지막 활동, fallback, `updated_at`과의 구분이 E와 맞는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -79,6 +97,11 @@
      "round": 2,
      "status": "closed",
      "note": "문자열로 알아보는 것, 첫 항목을 통째로 바꾸는 것, 다른 명령을 잃을 수 있는 것, container의 override가 적혀 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -90,9 +113,14 @@
    "about": "원격 수집과 인증을 한데 섞었다. E에는 선택인 HTTPS 목적지, dashboard·hook·원격 push의 서로 다른 인증, 그 guard들, SSH에 맡기는 인증이 있다. \"인증이 없는 단일 기계\"와 \"공유 token 하나의 원격 수집\"이라는 서술은 서로 다른 신뢰 경계를 합친다. AEOS의 신원과 권한의 구조를 지키는 결정은 맞다(reviewer의 처분: 이 task에 필수)",
    "disposition": {
     "kind": "fixed",
-    "after_round": 2,
-    "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 다른 기계의 자료가 들어오는 경우를 넷으로 갈랐다(local hook의 POST, 원격 주소로 가는 hook의 POST, 전용 경로로 밀어 넣기, SSH로 끌어오기). 경우마다 받은 것이 저장되는 곳을 적었다. ADR-039의 payload 줄을 \"hook을 받은 dashboard의 DB\"로 고쳤다. AEOS의 제한은 그대로다: Reference 분석 5.4 (가), 5.5, 5.8의 피-6, 차이 분석 6절의 E의 표, ADR-039 \"Reference E의 추가\" 1과 4의 표, 증거의 S-14·S-67·S-77",
+    "after_round": 3,
+    "how": "rewritten",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): 전용 경로를 둘로 갈라 적었다. 묶음은 transaction 하나로 DB에 쓴다. transcript의 조각은 받는 기계의 파일에 덧붙이고, 그 route에 조각을 DB의 행으로 넣는 문장이 없다. DB의 파생 자료는 요청이 `sync`를 주었을 때 응답 뒤의 동기화가 맞춘다. hook token이 정해져 있으면 두 경로 모두 그 guard도 지나야 한다. 그 줄들을 읽고 5.2에 넣었다(`server/routes/hooks.js` 2540–2865, `server/index.js` 95–120은 앞서 있었다). 덧붙이는 함수의 module은 읽지 않았다고 적었다. 묶음의 경로에서 이미 있는 session이 이 길의 소유가 아닐 때의 갈래가 읽지 않은 범위에서 이어진다는 것과, 원격 주소로 가는 hook의 경로에 Host 검사가 token의 guard 앞에 걸려 있다는 것도 적었다: Reference 분석 5.2, 5.5 \"권한과 범위\", 5.7, 5.8의 피-6, 차이 분석 6절의 E의 표, ADR-039 \"Reference E의 추가\" 1, 증거의 \"3차 뒤에 고친 것\"과 갈래의 표 B46–B48, 흐름의 표 F21·F22. 받은 transcript가 놓이는 곳은 피-6의 줄이 기대는 서술이어서 빼지 않고 고쳐 적었다",
     "earlier": [
+     {
+      "after_round": 2,
+      "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 다른 기계의 자료가 들어오는 경우를 넷으로 갈랐다(local hook의 POST, 원격 주소로 가는 hook의 POST, 전용 경로로 밀어 넣기, SSH로 끌어오기). 경우마다 받은 것이 저장되는 곳을 적었다. ADR-039의 payload 줄을 \"hook을 받은 dashboard의 DB\"로 고쳤다. AEOS의 제한은 그대로다: Reference 분석 5.4 (가), 5.5, 5.8의 피-6, 차이 분석 6절의 E의 표, ADR-039 \"Reference E의 추가\" 1과 4의 표, 증거의 S-14·S-67·S-77"
+     },
      {
       "after_round": 1,
       "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (가)의 목적지, 5.5 \"구조\"(수집의 길 넷)와 \"권한과 범위\"(network 노출의 기본값, 공유 token 셋, 원격 수집의 길 둘, 읽은 범위에 없는 것), 5.6·5.8의 피-6의 이름과 근거. ADR-039 \"Reference E의 추가\" 1의 문장과 4의 표의 그 줄. 차이 분석 6절의 E의 표. `server/lib/remote-sync.js`는 머리말만 읽었다고 적었다. 문장 재확인 표의 S-14, S-67, S-77"
@@ -104,6 +132,11 @@
      "round": 2,
      "status": "open",
      "note": "인증의 장치는 고쳐졌다. ADR이 hook의 저장을 같은 기계의 것으로 적고, 차이 분석이 HTTPS로 받는 두 계약을 하나로 적는다"
+    },
+    {
+     "round": 3,
+     "status": "open",
+     "note": "local hook과 원격 주소로 가는 보통의 hook은 맞게 갈라졌다. 전용 경로의 transcript가 놓이는 곳이 여전히 틀렸다: 묶음은 transaction으로 DB에 쓰고(`server/routes/hooks.js` 2542–2552, 2676–2695), transcript의 조각은 받는 server의 projects directory의 파일로 놓이며(2704–2709, 2792, 2820–2838), DB의 파생 자료는 그 뒤의 동기화가 맞춘다(2715–2732, 2840–2855). 분석과 차이 분석은 묶음과 transcript를 함께 묶어 받는 dashboard의 DB에 저장된다고 적는다. 적어 둔 읽은 범위가 2696에서 끝나 그 구현이 빠져 있다. 인증의 서술에도 한정이 필요하다: 전용 guard 옆에 보통의 hook guard가 `/api/hooks`에 걸린다(`server/index.js` 104–113). 필요한 수정: 묶음의 DB 저장, transcript의 파일 저장, 그 뒤의 동기화를 가르고, 그 주장을 남기면 구현의 범위를 5.2에 넣는다"
     }
    ]
   },
@@ -114,8 +147,8 @@
    "severity": "medium",
    "about": "동시성과 event 정합성의 보장이 부정확하다. 내보내기는 transaction 처리 중에 일어나고, \"쓴 뒤에 내보낸다\"는 주석은 한 전이에 대한 것이며, `TurnDuration` event는 지우고 다시 만들 수 있고, worker thread가 있다(reviewer의 처분: 이 task에 필수)",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): \"commit 전에 내보낸다\"를 `processEvent` 안의 내보내기에 한정했다. 그 밖에서 내보내는 길 일곱과 알림의 평가를 길마다 순서와 함께 적었다(읽은 범위에서 본 것이라고 적었다): Reference 분석 5.4 (가), 5.5의 \"동시성\", \"옮기면서 바꾼 것\", 증거의 S-17·S-74",
     "earlier": [
      {
@@ -129,6 +162,11 @@
      "round": 2,
      "status": "open",
      "note": "worker thread와 event를 고쳐 쓰는 자리는 고쳐졌다. 내보내기가 모두 commit 전이라는 말은 인용한 transaction 밖의 길까지 덮는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "commit 전이라는 말이 `processEvent` 안의 내보내기에 한정되어 있고, 그 밖에서 내보내는 길 일곱이 따로 적혀 있다"
     }
    ]
   },
@@ -148,6 +186,11 @@
      "round": 2,
      "status": "closed",
      "note": "다시 붙는 것, message로 다시 읽는 것, Kanban의 두 조건, 놓친 event의 한계가 갈라져 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -167,6 +210,11 @@
      "round": 2,
      "status": "closed",
      "note": "예전의 더하는 식, 지금의 high-water mark, 여러 writer, 원격의 누적 입력, repair writer가 갈라져 있다. 창에 대한 다른 문제는 R2-M1로 냈다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -186,6 +234,11 @@
      "round": 2,
      "status": "closed",
      "note": "참-11이 오류 기록의 중복 제거, 되풀이의 근거, 수집기의 재시도를 가른다. 재시도의 수에 low의 오류가 있다(R2-L1)"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -197,21 +250,39 @@
    "about": "source와 회귀 test를 읽은 범위가 적어 둔 범위를 채우지 못한다: agent별 진행(task-progress), workflow 처리, tool의 실행 시간(tool event의 시각과 turn 길이는 다르다), 프로젝트 filter, 반응형 UI(인용한 test 파일은 server의 응답성이다), 회귀 test의 단언(reviewer의 처분: 이 task에 필수. 그 구현들과 대표 단언을 한정해서 더 읽을 것. E의 test를 돌릴 필요는 없다)",
    "disposition": {
     "kind": "fixed",
-    "after_round": 2,
-    "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 회귀 test 둘의 꼴을 따로 적었다. task 진행의 수가 상한으로 자른 목록의 것이라는 것과 출처의 표시를 적고 \"대부분\"을 뺐다. workflow의 도는 중의 label과 대기 중의 label을 갈랐다. 기계의 filter를 source의 id마다 고르는 것으로 적었다. 5.2의 범위와 인용을 맞추고 script로 대조한다(`cite_ranges.py`): Reference 분석 5.2, 5.4 (다)와 (아), 5.5의 \"test\", 5.7, 증거의 S-63·S-76과 \"더 읽은 것\"",
+    "after_round": 3,
+    "how": "removed_not_load_bearing",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): task 진행의 수, 상한, 출처의 표시(`mixed`)에 대한 문장을 뺐다. 어느 판정의 줄도 그것에 기대지 않는다. 남긴 것은 `extractSessionTaskProgress`의 갈래(값이 transcript와 저장된 event에서 온다)와 \"수를 세는 방식, 상한, 출처의 표시는 여기서 더 분석하지 않았다\"는 말이다. 관찰을 만드는 자리(59–934)는 읽지 않은 범위로 그대로 두었다: Reference 분석 5.3의 그 줄, 5.4 (다), 5.7, 증거의 기대는 줄의 목록과 갈래의 표 B24. workflow의 label과 Sessions 화면의 filter와 test의 꼴에 대한 문장(2차에 고쳐 reviewer가 맞다고 본 것)도 기대는 줄이 없어 같은 꼴로 줄였다",
+    "remaining": "reviewer가 적은 수정은 세는 일 셋을 가르고 `mixed`의 조건을 적는 것이었다. 그렇게 하지 않고 뺐다: 그 reviewer가 받아들이는지를 본다. 읽지 않은 범위는 Reference 분석 5.7이 줄 번호로 적는다. E의 test는 실행하지 않았다",
     "earlier": [
+     {
+      "after_round": 2,
+      "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 회귀 test 둘의 꼴을 따로 적었다. task 진행의 수가 상한으로 자른 목록의 것이라는 것과 출처의 표시를 적고 \"대부분\"을 뺐다. workflow의 도는 중의 label과 대기 중의 label을 갈랐다. 기계의 filter를 source의 id마다 고르는 것으로 적었다. 5.2의 범위와 인용을 맞추고 script로 대조한다(`cite_ranges.py`): Reference 분석 5.2, 5.4 (다)와 (아), 5.5의 \"test\", 5.7, 증거의 S-63·S-76과 \"더 읽은 것\""
+     },
      {
       "after_round": 1,
       "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): 리뷰가 든 파일을 한정해서 더 읽었다(읽기만 했다): `server/lib/task-progress.js` 1–60·935–1187, `server/lib/workflow-ingest.js` 1–55·228–378·408–470·560–745, `server/routes/workflows.js`와 `server/lib/transcript-cache.js`의 해당 부분, `client/src/pages/Sessions.tsx`·`SessionDetail.tsx`의 해당 줄, `awaiting-subagent-guard.test.js` 전체와 `usage-dedup.test.js`의 단언. Reference 분석 5.2의 표를 지금의 범위로 고쳤고, 5.4 (다)에 task 진행과 workflow, (바)에 tool의 시간, (아)에 filter와 반응형을 적었다. 증거의 \"읽은 깊이\"와 \"확인하지 못한 것\"을 맞췄다"
      }
-    ],
-    "remaining": "읽지 않은 범위가 남아 있고 Reference 분석 5.7이 줄 번호로 적는다(task-progress의 59–934, workflow-ingest와 workflows.js의 일부, 그 밖의 test의 단언). E의 test는 실행하지 않았다"
+    ]
    },
    "reviewer_status": [
     {
      "round": 2,
      "status": "open",
      "note": "더 읽는 일은 대체로 했다. test의 꼴을 잘못 적었고 task 진행과 filter에 받쳐지지 않는 말이 있으며, 읽은 범위의 기록이 인용과 어긋난다"
+    },
+    {
+     "round": 3,
+     "status": "open",
+     "note": "test 둘의 꼴, workflow의 fallback, 기계의 filter는 고쳐졌다. task 진행의 수와 출처의 표시가 여전히 구현을 넘는다. `server/lib/task-progress.js` 1070–1085는 셋을 따로 한다: owner마다의 수는 그 owner의 목록에서 세고, owner의 내역은 200까지로 자르고, 합의 수는 200으로 자른 항목 목록에서 센다. `mixed`의 조건(1095–1099)은 줄 번호가 없고 종류가 replace나 upsert인 관찰이다: event에서 온 관찰에는 reset_all, finalize_all, finalize_owner의 종류도 있다(764–803). 필요한 수정: 셋을 가르고 `mixed`의 실제 조건을 적는다. 어느 event가 해당하는지를 설명하려면 관찰을 만드는 자리까지 읽은 범위를 넓힌다"
+    }
+   ],
+   "same_point": [
+    {
+     "reviewer": "Claude (새 문맥)",
+     "id": "N4",
+     "part": "(a) `mixed`의 조건",
+     "severity": "low"
     }
    ]
   },
@@ -222,8 +293,8 @@
    "severity": "medium",
    "about": "확인되지 않은 provider의 동작을 확정된 사실로 적었다. `quota_auto_resume_*`의 출처와 뜻을 provider의 동작으로 단정했고, P2-002–P2-004에 대해 확인이 끝난 것처럼 읽히는 말을 썼다(reviewer의 처분: 이 task에 필수)",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): `quota_auto_resume_stale`에 대해 code의 분류, E의 주석이 적은 뜻, 공식 문서의 요약이 적은 뜻을 따로 적고 뒤의 둘이 다르다는 것을 적었다. 어느 쪽으로도 정하지 않았다. 세 값을 \"한도가 풀린 뒤\"로 묶은 말을 뺐다: Reference 분석 5.4 (나), (마), (자), 5.8의 참-3, 차이 분석 6절의 Lifecycle 줄, 증거의 S-28·S-50과 \"보고 일곱 항목\" 1",
     "earlier": [
      {
@@ -237,6 +308,11 @@
      "round": 2,
      "status": "open",
      "note": "provider의 확인을 뒤로 미룬 것은 일관된다. stale의 값에 대한 설명이 인용한 E의 주석과 어긋난다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "막는 분류, E의 주석, 그것과 다른 확인되지 않은 공급자 문서의 요약이 따로 적혀 있다"
     }
    ]
   },
@@ -256,6 +332,11 @@
      "round": 2,
      "status": "closed",
      "note": "P3-003이 맞춰 보는 것과 늦게 온 event를 든다. 인계의 한계와 P2-004의 확인이 남아 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -282,6 +363,11 @@
      "round": 2,
      "status": "open",
      "note": "후보 셋과 BL-077·BL-227의 역할은 고쳐졌다. 새로 적은 승인의 대응이 목록 6을 내용에까지 넓혔다. registry에 적는 일도 남아 있다"
+    },
+    {
+     "round": 3,
+     "status": "open",
+     "note": "글의 부분은 닫혔다: 목록 6은 Discovered 세션의 metadata에, 목록 15는 Managed run의 event 내용에 한정되어 있고, BL-077과 BL-227이 hook을 받는 길의 승인과 갈라져 있다. registry에 적는 일이 남았다: 네 기록 파일의 어느 것도 diff에 없다. 뒤의 변경이 담을 것을 reviewer가 적었다(후보 셋을 따로 항목으로: `feature`, `Enhancement`, `NEEDS_APPROVAL`, `approval_required: decision`과 저마다의 경계, ADR-036 결정 4의 field. OPS-015의 task 기록, 본 commit과 실제 판정과 열린 지적, HANDOFF와 PROJECT_STATUS)"
     }
    ]
   },
@@ -301,6 +387,11 @@
      "round": 2,
      "status": "closed",
      "note": "기본값 10,000과 머리말의 10이 바로 적혀 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -320,6 +411,11 @@
      "round": 2,
      "status": "closed",
      "note": "뜰 때의 두 번과 동기·비동기 판의 구분이 적혀 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -339,6 +435,11 @@
      "round": 2,
      "status": "closed",
      "note": "`*.test.js` 122개와 helper 하나를 따로 세어 보았다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫은 것이 그대로다. 바뀐 범위에서 다시 열 까닭을 찾지 못했다"
     }
    ]
   },
@@ -358,6 +459,11 @@
      "round": 2,
      "status": "closed",
      "note": "식이 high-water mark로, 약 11배가 예전 식의 것으로, writer가 여럿으로 적혀 있다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -377,6 +483,11 @@
      "round": 2,
      "status": "closed",
      "note": "Codex 문단이 둘로 갈라졌고 hook의 길에 (b)가 붙지 않는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -396,6 +507,11 @@
      "round": 2,
      "status": "closed",
      "note": "responsive가 든 test 파일이 server의 응답성에 대한 것이라고 적고 폭에 따른 class 둘을 든다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -415,6 +531,11 @@
      "round": 2,
      "status": "closed",
      "note": "Sessions board만 기다림 표시에서 waiting 열을 만든다고 적는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -434,6 +555,11 @@
      "round": 2,
      "status": "closed",
      "note": "인용한 줄들이 그 문장이 말하는 것을 보인다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -453,6 +579,11 @@
      "round": 2,
      "status": "closed",
      "note": "참-12를 옮겼고 수를 다시 셌다(0 / 1 / 7 / 6 / 11)"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -472,6 +603,11 @@
      "round": 2,
      "status": "closed",
      "note": "가운데 열이 근거와 그 종류이고 유추는 결정이 아니라고 적는다. 한 줄은 관찰 A"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -491,6 +627,11 @@
      "round": 2,
      "status": "closed",
      "note": "P3-003이 E의 표에 있고 P2-004에 대한 말이 정책보다 세지 않다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -510,6 +651,11 @@
      "round": 2,
      "status": "closed",
      "note": "읽기 (가)를 거두었고 소유자의 문장이 기준이라고 적는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -530,6 +676,11 @@
      "round": 2,
      "status": "open",
      "note": "글은 닫혔고 반영이 남았다. 그 commit에서 OPS-015가 `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/BACKLOG.yaml`에 0번 나온다. 닫히는 조건은 reviewer가 다섯으로 적었다(registry의 새 항목 셋, task 기록 셋의 OPS-015, 증거의 문장과 `checks.py`의 금지 경로 목록을 그 변경에 맞추는 것, `validate_bundle.py`의 통과, 그 diff의 리뷰)"
+    },
+    {
+     "round": 3,
+     "status": "open",
+     "note": "글은 맞고 반영이 diff에 없다: OPS-015가 네 기록 파일에 0번 나온다. 뒤의 commit이 담을 것을 reviewer가 다섯으로 적었다(registry의 새 항목 셋과 그 값, `context/ACTIVE_TASKS.yaml`의 OPS-015, HANDOFF와 PROJECT_STATUS, 증거와 `checks.py`와 장부와 3차의 script 결과를 그 변경에 맞추는 것, `validate_bundle.py`의 통과와 그 diff의 리뷰)"
     }
    ]
   },
@@ -549,6 +700,11 @@
      "round": 2,
      "status": "closed",
      "note": "(b)가 확인을 기다리는 표시가 아니라고 적는다"
+    },
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "2차에 닫았고 그대로다. 3차가 건드린 곳에서 그 지적이 기댄 문장을 다시 읽었고 다시 넓어진 것이 없다"
     }
    ]
   },
@@ -559,10 +715,17 @@
    "severity": "medium",
    "about": "중복 제거의 창에 한도가 있다는 것을 쌓이는 집계 오차의 한도로 적었다. 창에서 밀려난 몫은 되돌리지 못하므로, message id가 다른 경우가 되풀이되면 더 세는 것이 쌓일 수 있다. E가 적은 측정은 관찰된 인접성에 대한 것이고 일반적인 한도를 세우지 않는다(reviewer: required)",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): \"한없이 어긋나지는 않는다\"를 뺐다. E의 주석이 든 측정, test가 단언하는 경계의 한 경우와 창 안의 경우, 밀려난 몫은 되돌리지 못한다는 한계를 따로 적고, 총량에 쌓이는 크기는 읽은 근거로 말하지 못한다고 적었다: Reference 분석 5.4 (바), 차이 분석 6절의 사용량 줄, 증거의 S-54"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "기억하는 창의 한도와 쌓이는 오차를 가르고, 측정과 test의 경우를 그 한계 안에서 적는다"
+    }
+   ]
   },
   {
    "round": 2,
@@ -571,10 +734,17 @@
    "severity": "low",
    "about": "수집기의 재시도 한도는 첫 시도를 넣은 다섯 번이고 바꿀 수 있는 기본값이다. 인용한 test의 줄은 한도 셋을 쓰고, 기본값 다섯의 단언은 읽었다고 적은 범위 밖에 있다(reviewer: backlog)",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 첫 시도를 넣은 다섯 번, 환경 변수로 바꾸는 기본값, test가 쓰는 한도 셋과 기본값의 단언을 그 줄과 함께 적었다. 그 test 파일을 끝까지 읽고 5.2에 적었다: Reference 분석 5.2, 5.3, 5.4 (라), 증거의 S-49"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "첫 시도를 넣은 다섯 번, 설정, 한도 셋의 test, 따로 있는 기본값 다섯의 단언이 맞게 적혀 있다"
+    }
+   ]
   },
   {
    "round": 2,
@@ -585,7 +755,14 @@
    "disposition": {
     "kind": "not_in_this_batch",
     "remaining": "이 회차의 수정에 넣지 않았다(조정 agent의 결정). 기록을 반영하는 따로 하는 commit에서 `checks.py`의 금지 경로 목록과 증거의 해당 문장을 함께 고친다. 이 회차에는 그 목록을 바꾸지 않았다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "open",
+     "note": "미룬 것이다. 네 기록 파일이 여전히 금지 경로 목록에 있고, 미룬 것과 뒤에 할 수정이 적혀 있다. 뒤의 commit은 승인된 기록의 반영을 앞선 문서만의 범위와 갈라 적고, 합친 tree에서 검증의 증거를 다시 만든다"
+    }
+   ]
   },
   {
    "round": 2,
@@ -594,10 +771,17 @@
    "severity": "low",
    "about": "수정이 만들었거나 남긴 틀린 줄 번호. `broadcast`의 선언은 62째 줄(61은 빈 줄), `bucketKey`의 선언은 40째 줄(39는 주석)이다. 줄 수 셋(170, 36, 530)은 169, 35, 529다. 재확인 표가 그 하나를 고친 것으로 적는다",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 줄 번호 둘과 줄 수 셋을 고쳤다. 5.3의 식별자 59개와 5.2의 줄 수 21개를 저장소 밖의 script로 clone에 대었다(어긋난 것 0): Reference 분석 5.2, 5.3, 5.4 (바), 증거의 S-06·S-10"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "`broadcast`는 62째 줄, `bucketKey`는 40째 줄로 선언의 줄이고, 줄 수 셋이 169, 35, 529다. reviewer의 script로 5.2의 줄 수 열둘을 clone에 대었다: 어긋난 것 0"
+    }
+   ]
   },
   {
    "round": 2,
@@ -606,10 +790,17 @@
    "severity": "low",
    "about": "인용 셋이 5.2가 읽었다고 적은 범위 밖에 있다(`workflow-ingest.js` 533–541, `server/index.js` 649–661, `server/db.js` 919–925). 문장 자체는 그 줄과 맞는다. 뒤의 task가 다시 쓸 수 있는 범위의 경계가 조금 어긋난다",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 2,
+    "kind": "closed_by_reviewer",
+    "round": 3,
     "where": "독립 리뷰 2차 뒤의 수정(857d687 뒤의 commit들: 51a9a91, eb4b161, 4f1a10d와 증거의 commit): 인용이 5.2의 범위 안인지를 대는 script(`cite_ranges.py`)를 두고 출력을 증거에 두었다(범위 밖 0). 든 셋과 그 밖에 걸린 줄은 읽은 것이어서 5.2에 범위를 적었고, 읽지 않은 함수의 이름 하나는 뺐다: Reference 분석 5.2, 5.3, 증거의 \"훑기와 대조의 결과\""
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "closed",
+     "note": "든 범위 셋이 5.2에 있고 5.7이 그 범위를 읽지 않은 것으로 적지 않는다. reviewer의 script: 5.3–5.9의 인용 426개 가운데 5.2 밖 0"
+    }
+   ]
   },
   {
    "round": 2,
@@ -620,6 +811,90 @@
    "disposition": {
     "kind": "not_in_this_batch",
     "remaining": "이 회차의 수정에 넣지 않았다(조정 agent의 결정). Claude reviewer의 L9와 같은 commit에서 한다"
+   },
+   "reviewer_status": [
+    {
+     "round": 3,
+     "status": "open",
+     "note": "정해 둔 대로 열려 있다. `checks.py`가 네 기록 파일을 여전히 금지 경로로 두고, 그 파일이 바뀌면 실패한다"
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "R3-M1",
+   "severity": "medium",
+   "about": "다른 기계의 hook이 만든 session이 watchdog의 대상인가는 저장된 소유에 달려 있다. 원격에서 왔다는 증명이 인정된 forwarded hook은 session을 remote-push의 source로 만든다(`server/routes/hooks.js` 1510–1522, 557, 274–301). watchdog의 두 질의는 local이거나 null인 source만 고른다(1724–1736, 1954–1964). 작업 directory의 검사는 그 뒤다(2043–2064). \"`source`로 걸러지지 않는다\"는 local의 소유를 지닌 forwarded hook에만 맞는다. 훑기가 그 문장을 \"줄로 받쳐진다\"로 적었다(RA-76807711, EV-4e99ff3b). 필요한 수정: 대상을 저장된 소유로 적고, local의 소유를 지닌 forwarded hook과 원격이 증명된 session과 SSH로 들여온 session을 가르며, POSIX directory의 예외를 그 갈래에 이르는 대상에 한정하고, 증거와 훑기의 분류를 고친다",
+   "same_point": [
+    {
+     "reviewer": "Claude (새 문맥)",
+     "id": "N4",
+     "part": "(b)",
+     "severity": "low"
+    }
+   ],
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "how": "removed_not_load_bearing",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): 그 문장을 뺐다. 어느 판정의 줄도 watchdog의 대상이 session의 소유에 따라 갈리는 방식에 기대지 않는다. 남긴 것은 \"대상은 저장된 소유 표시와 provider로 거르는 질의가 정하고, 그 표시는 session을 만든 길이 정한다. 저마다 어떻게 걸리는가를 이 문서는 적지 않는다\"는 말과 P2-012가 읽을 자리 넷이다. reap의 표의 줄은 \"대상인 session마다\"로 시작하고 대상을 고르는 질의는 적지 않는다고 밝혔다. 새로 만드는 session의 소유 표시를 정하는 줄(274–301)을 읽고 5.2에 넣었고 5.4 (가)에 적었다: Reference 분석 5.2, 5.4 (가)와 (라), 5.7, 5.9의 P2-012 줄. 증거의 \"이웃의 확인\"의 그 줄에 틀렸다는 말을 붙였고, 훑기의 두 줄(RA-76807711, EV-4e99ff3b)을 고쳤다",
+    "remaining": "reviewer가 적은 수정은 소유의 세 경우를 갈라 적는 것이었다. 그렇게 하지 않고 뺐다: 그 reviewer가 받아들이는지를 본다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "R3-M2",
+   "severity": "medium",
+   "about": "Codex에서 hook으로 만든 행을 rollout이 생긴 뒤에 지우고 다시 만든다는 문장과 \"test가 이 처리를 단언한다\"는 문장이 인용한 줄로 받쳐지지 않는다. 인용한 test의 줄(820–840, 908–912, 971, 1006)은 session을 만드는 것, hook만의 metadata, 다른 case의 이름이다. 그 회귀는 926에서 시작하고 단언은 959–964다: 5.2에 없다. `server/lib/codex-ingest.js` 1570–1584는 지우는 helper의 정의이고, transcript를 잇는 데 성공했을 때 그것을 부르는 자리는 1291–1297로 읽지 않았다고 적은 범위 안이다. reviewer가 그 줄들을 따로 읽었고 뜻한 대조는 받쳐진다고 적었다. 필요한 수정: 그 회귀와 잇는 갈래를 읽고 적어 정확히 인용하거나, 문장을 helper의 주석이 적은 목적과 실제로 본 단언으로 한정한다. M1이 세운 네 갈래의 구분은 지킨다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "how": "removed_not_load_bearing",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): 두 문장을 뺐다. 어느 판정의 줄도 hook으로 만든 행이 뒤에 어떻게 되는가에 기대지 않는다(피-4가 기대는 것은 값이 오는 곳 넷의 구분이다). 남긴 것은 \"hook으로 만든 행이 rollout이 생긴 뒤에 어떻게 되는가는 여기서 더 분석하지 않았다\"는 말과, 그 행을 지우는 helper의 정의가 읽은 범위에 있다는 것과, 그것을 부르는 자리와 그 회귀의 test는 읽지 않았고 P2-003이 읽는다는 말이다. 부르는 자리(1291–1297)와 그 회귀(926–964)는 작성 agent가 읽지 않았고 5.2에 넣지 않았다. 네 갈래의 구분은 그대로다: Reference 분석 5.4 (자)의 1, 5.7, 5.9의 P2-003 줄, 증거의 흐름의 표 F20과 문장 재확인 표의 S-66에 붙인 말",
+    "remaining": "reviewer가 적은 두 길(읽고 인용하거나, helper의 목적과 본 단언으로 한정하거나) 가운데 어느 것도 아니고 뺐다: 그 reviewer가 받아들이는지를 본다. reviewer가 읽어 맞다고 본 내용을 이 문서는 적지 않는다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "R3-M3",
+   "severity": "medium",
+   "about": "오류가 끝에 있는가의 규칙이 turn이 없는 경우를 빠뜨렸다. `server/routes/hooks.js` 1693–1702는 시각이 있는 오류가 없으면 거짓, 그런 오류가 있고 마지막 turn의 시각이 없으면 참, 그 밖에는 시각의 비교를 돌려준다. 부르는 자리(1174–1195, 1892–1904)는 그때 새로 적은 오류가 있을 것을 더 요구한다. 문서의 문장은 \"늦거나 같을 때만\"이라고 적어 첫 turn 전의 실패를 빼고, 훑기가 그 문장을 \"줄로 받쳐진다\"로 적었다(RA-997db9ff). 필요한 수정: turn이 없는 갈래를 적고, 끝의 판정과 저장된 상태를 바꾸는 조건의 구분을 지키며, 훑기의 그 줄을 고친다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "how": "rewritten",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): 그 함수가 돌려주는 값을 세 갈래로 적었다(시각이 있는 오류가 없으면 거짓, 있고 마지막 turn의 시각이 없으면 참, 둘 다 있으면 비교). 판정과 저장된 상태를 바꾸는 조건을 갈라 적었다: 그 이름을 server와 scripts의 source에서 검색해 부르는 자리 다섯을 읽었고, 자리마다의 조건(새로 적은 오류 기록이 있을 것, status의 조건, 되살리는 자리 둘, `SessionEnd`)을 적었다: Reference 분석 5.4 (라)의 표의 둘째 줄과 셋째 줄, (나)의 `SessionEnd` 줄, 증거의 갈래의 표 B26과 흐름의 표 F08. 훑기의 그 줄(RA-997db9ff)을 고쳤다. 이 문장은 참-11의 줄이 기대는 서술이어서 빼지 않았다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "훑기가 \"줄로 받쳐진다\"로 적은 두 문장이 인용한 줄보다 넓다(막는 지적이 아니다). (a) task 진행의 출처 표시가 \"event에서 온 관찰이 들어 있으면\" `mixed`라고 적고 `server/lib/task-progress.js` 1095–1111을 인용한다: 1095–1099는 줄 번호가 없고 종류가 replace나 upsert인 관찰이 있을 때만이고, 저장된 event가 어느 종류를 만드는지는 읽지 않았다고 적은 범위(764–800)가 정한다. 어느 판정도 기대지 않는다. (b) 다른 기계의 hook이 보낸 session이 \"`source`로 걸러지지 않는다\"고 적고 `server/routes/hooks.js` 2047–2064를 인용한다: E의 hook script(hook token만 보낸다)에는 맞으나, 원격 수집용 token을 증명한 forwarded hook은 session을 remote_push의 source로 만들고(290–300, 1516–1522) watchdog의 두 질의는 local이 아닌 source를 뺀다(1734, 1959). 276–330은 5.2의 범위 밖이다. 참-13과 피-6은 기대지 않는다. 고치는 길: (a) 인용한 줄이 말하는 대로 적거나 764–800을 읽어 5.2에 넣는다. (b) E의 hook script가 보낸 hook에 한정하거나, 276–300을 읽어 5.2에 넣고 예외를 적는다",
+   "same_point": [
+    {
+     "reviewer": "Codex CLI",
+     "id": "M9",
+     "part": "(a)",
+     "severity": "medium"
+    },
+    {
+     "reviewer": "Codex CLI",
+     "id": "R3-M1",
+     "part": "(b)",
+     "severity": "medium"
+    }
+   ],
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "how": "removed_not_load_bearing",
+    "where": "독립 리뷰 3차 뒤의 수정(6a24eab 뒤의 commit들, branch agent/OPS-015-1): (a) `mixed`의 문장을 task 진행의 수와 상한의 문장과 함께 뺐다(Codex CLI의 M9에 적은 것과 같은 일이다): Reference 분석 5.4 (다). (b) 그 문장을 뺐다(Codex CLI의 R3-M1에 적은 것과 같은 일이다). 274–301을 읽어 5.2에 넣었고, 그 줄이 새로 만드는 session의 소유 표시를 정한다는 것을 5.4 (가)에 적었다: Reference 분석 5.2, 5.4 (가)와 (라), 5.7. 훑기의 그 줄들을 고쳤다",
+    "remaining": "reviewer가 든 두 길(한정하거나, 읽고 예외를 적거나) 대신 뺐다: 두 문장 다 reviewer가 어느 판정도 기대지 않는다고 적은 서술이다"
    }
   }
  ],
@@ -703,6 +978,33 @@
    "about": "참-12의 \"code에 적힌 2분\"은 환경 변수가 바꾸는 기본값이다",
    "disposition": {
     "what": "2차 수정에서 2분과 60초가 기본값이고 환경 변수로 바꾼다는 것을 적었다(Reference 분석 5.4 (라), 5.8의 참-12)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "E",
+   "about": "\"다른 기계의 자료가 들어오는 경우는 넷이다\"가 local의 POST를 넷에 넣어 센다. 그 경우에는 기계 밖으로 나가는 것이 없다고 같은 글이 적는다. 낱말의 문제이고 네 경우와 저장되는 곳은 맞다(Reference 분석 5.5와 5.8의 피-6, ADR-039, 차이 분석)",
+   "disposition": {
+    "what": "3차 수정에서 \"자료가 들어오는 경우는 넷이고 뒤의 셋이 다른 기계의 자료가 들어오는 경우다\"로 고쳐 적었다(Reference 분석 5.5 \"권한과 범위\", 5.8의 피-6, ADR-039 \"Reference E의 추가\" 1, 차이 분석 6절의 E의 표)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "F",
+   "about": "Codex session의 제목이 오는 곳을 session을 만들 때의 색인 파일로 적는다. hook으로 만든 session에서는 이름이 비었거나 기본 이름일 때 prompt로도 이름을 둔다(`server/lib/codex-ingest.js` 1499–1502, 읽은 범위 안). payload에서 오는 것이고 첫째 갈래에 든다. 적혀 있지 않을 뿐 틀린 말은 없다",
+   "disposition": {
+    "what": "3차 수정에서 Reference 분석 5.4 (자)의 1과 3에 적었다: prompt의 갈래는 session의 이름이 비었거나 기본 이름이면 그 이름도 prompt로 바꾸고, 그것은 payload에서 온 것이다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude (새 문맥)",
+   "id": "G",
+   "about": "`6a24eab`의 CI: job 넷이 통과했고 \"linux amd64 (integration)\"은 reviewer가 볼 때 진행 중이었다",
+   "disposition": {
+    "what": "작성 agent가 할 일이 없다. CI의 상태는 조정 agent가 올린 뒤에 본다"
    }
   }
  ]

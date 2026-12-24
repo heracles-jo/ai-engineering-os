@@ -1,8 +1,9 @@
 $ python3 context/evidence/OPS-015/cite_ranges.py
-5.2가 범위를 적은 파일: 48
+5.2가 범위를 적은 파일: 49
   .github/workflows/ci.yml: 94-108, 168-176, 288-296
   client/src/hooks/useWebSocket.ts: 173-328
   client/src/lib/api.ts: 838-856
+  client/src/lib/types.ts: 1354-1373
   client/src/pages/KanbanBoard.tsx: 1-30, 262-292, 278-290, 330-490, 400-445
   client/src/pages/SessionDetail.tsx: 866-876
   client/src/pages/Sessions.tsx: 330-356, 404-440, 466-476, 655-680
@@ -11,7 +12,7 @@ $ python3 context/evidence/OPS-015/cite_ranges.py
   scripts/hook-handler.js: 전체
   scripts/hook-transport.js: 전체
   scripts/install-codex-hooks.js: 10-62, 13-60
-  scripts/install-hooks.js: 1-226, 1-232
+  scripts/install-hooks.js: 1-226, 1-262
   server/__tests__/api.test.js: 1304
   server/__tests__/awaiting-subagent-guard.test.js: 전체
   server/__tests__/codex-ingest-retry-budget.test.js: 전체
@@ -20,39 +21,41 @@ $ python3 context/evidence/OPS-015/cite_ranges.py
   server/__tests__/session-liveness.test.js: 460-472
   server/__tests__/stats-responsive.test.js: 1-12
   server/__tests__/subagent-attribution.test.js: 1-14
-  server/__tests__/usage-dedup.test.js: 1-40, 122-136, 210-258, 288-350
+  server/__tests__/usage-dedup.test.js: 1-40, 122-136, 191-208, 210-258, 288-350
   server/db.js: 8-33, 125-137, 135-137, 158-250, 160-244, 484-492, 915-927, 1228-1266, 1725-1745, 1950-2035, 2005-2026, 2095-2175, 2128-2166
-  server/index.js: 95-120, 500-548, 645-662, 938-990, 1055-1095, 1130-1145, 1232-1250
+  server/index.js: 95-120, 500-548, 645-662, 938-990, 1055-1095, 1130-1182, 1232-1266
   server/lib/alerts.js: 1-60, 전체, 105-146, 262-311
   server/lib/codex-app-server.js: 1-26, 1-28
   server/lib/codex-home.js: 25-104
-  server/lib/codex-ingest.js: 1-24, 280-302, 664-700, 725-792, 1455-1836
+  server/lib/codex-ingest.js: 1-24, 280-302, 664-700, 725-792, 820-916, 1455-1836
   server/lib/codex-process-overlay.js: 1-12
   server/lib/cursor-state-db.js: 1-14
   server/lib/cursor-store-compactor.js: 8-12, 44-48
   server/lib/dashboard-runs.js: 110-144
   server/lib/readonly-query.js: 1-32
   server/lib/remote-sync.js: 1-28
-  server/lib/run-spawner.js: 1-34, 1-36, 58-84, 108-140, 294-304, 400-420
+  server/lib/run-spawner.js: 1-34, 1-36, 58-84, 108-140, 294-318, 400-420
   server/lib/security.js: 1-40, 1-60, 125-260
   server/lib/session-liveness.js: 1-75, 전체
   server/lib/source-filter.js: 1-50
   server/lib/task-progress.js: 1-58, 1-60, 935-1187
   server/lib/token-usage.js: 1-160, 전체
-  server/lib/transcript-cache.js: 1-40, 19-76, 390-410, 510-615, 528-566
+  server/lib/transcript-cache.js: 1-40, 19-76, 203-208, 390-410, 474-494, 510-615, 528-566, 684-689
   server/lib/workflow-ingest.js: 1-50, 1-55, 228-378, 400-745
   server/routes/agents.js: 10-70
-  server/routes/hooks.js: 84-275, 86-274, 520-1700, 536-1110, 684-748, 839-895, 1110-1440, 1436-1500, 1502-1700, 1572-1625, 1658-2165, 1700-2170, 2141-2170, 2265-2292, 2436-2462, 2540-2556, 2668-2696
-  server/routes/pricing.js: 194-204
-  server/routes/run.js: 1-30, 100-106, 376-392
+  server/routes/hooks.js: 54-302, 86-274, 520-1700, 536-1110, 684-748, 839-895, 1110-1440, 1436-1500, 1502-1700, 1572-1625, 1658-2165, 1700-2170, 2141-2170, 2265-2345, 2436-2462, 2540-2865
+  server/routes/pricing.js: 190-206
+  server/routes/run.js: 1-30, 100-106, 376-392, 412-426
   server/routes/sessions.js: 130-175, 525-540
   server/routes/workflows.js: 95-130, 360-472, 544-560, 544-600, 584-600, 675-726, 675-727, 771-863
   server/websocket.js: 전체
-본 인용(`파일:줄`의 범위 하나하나): 828
-  docs/architecture/REFERENCE_ANALYSIS.md: 427
+본 인용(`파일:줄`의 범위 하나하나): 1039
+  docs/architecture/REFERENCE_ANALYSIS.md: 366
   docs/architecture/COMMAND_CENTER_GAP.md: 0
   docs/adr/ADR-039.md: 0
-  context/evidence/OPS-015/README.md: 0
-  context/evidence/OPS-015/sweep_results.tsv: 401
+  context/evidence/OPS-015/README.md: 2
+  context/evidence/OPS-015/sweep_results.tsv: 506
+  context/evidence/OPS-015/branches.tsv: 108
+  context/evidence/OPS-015/flows.tsv: 57
 5.2의 범위 밖의 인용: 0
 RESULT: PASS
