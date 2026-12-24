@@ -815,7 +815,7 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 
 ### 무엇을 했는가
 
-- **BL-141과 BL-182는 READY 그대로다.** 구현되어 독립 리뷰 세 회차를 지났고(둘 다 PASS) PR #57은 merge 전이다. registry의 상태는 진행을 따라 적지 않는다(ADR-036 적용 세부 2, registry 규칙 3): task P1-004J가 DONE이 되는 변경(그 PR이 `main`에 들어가고 `main`의 CI가 확인된 것을 적는 변경)에서 VERIFIED_DONE으로 고친다. 고친 칸: `activation_condition`("시작했다"), `related_pr`(57), `verification_evidence`(닫는 근거가 아니라는 말과 그 PR의 증거의 자리), `approval_reason`(그 PR의 실제 diff에 대어 더한 것: 승인된 ADR-026의 글에 문장을 더한다, BL-182에는 복구 runbook 3단계도), `authorization_reading.approved_value`(다시 읽은 날짜와 결과), `note`(줄마다 무엇을 했는지), `updated_at`. BL-141의 `approval_basis`의 `covers` 하나가 B-M4를 "default ACL의 inventory"로 잘못 풀어 적고 있던 것을 고쳤다(그것은 B-M5이고 BL-183의 것이다). 상태, 우선순위, 목표, 승인 구분, 수용 기준, 줄은 그대로다.
+- **BL-141과 BL-182는 READY 그대로다.** 구현되어 독립 리뷰 세 회차를 지났고(둘 다 PASS) PR #57은 merge 전이다. registry의 상태는 진행을 따라 적지 않는다(ADR-036 적용 세부 2, registry 규칙 3): task P1-004J가 DONE이 되는 변경(그 PR이 `main`에 들어가고 `main`의 CI가 확인된 것을 적는 변경)에서 VERIFIED_DONE으로 고친다. 고친 칸: `activation_condition`("시작했다"), `approval_reason`(그 PR의 실제 diff에 대어 더한 것: 승인된 ADR-026의 글에 문장을 더한다, BL-182에는 복구 runbook 3단계도), `authorization_reading.approved_value`(다시 읽은 날짜와 결과), `note`(줄마다 무엇을 했는지), `updated_at`(2026-12-25의 자기 점검: 처음의 commit은 `related_pr`(57)과 `verification_evidence`도 채웠다. task가 DONE이 되는 변경에서 채우는 칸이어서 `main`에 있는 대로 다시 비웠다: 아래 "자기 점검"). BL-141의 `approval_basis`의 `covers` 하나가 B-M4를 "default ACL의 inventory"로 잘못 풀어 적고 있던 것을 고쳤다(그것은 B-M5이고 BL-183의 것이다). 상태, 우선순위, 목표, 승인 구분, 수용 기준, 줄은 그대로다.
 - **그 PR의 merge에는 소유자의 명시 승인이 필요하고 아직 없다.** 두 항목의 `approval_status`는 `pending` 그대로다. 승인으로 적은 것은 없다.
 - **새 항목 둘.** 두 reviewer(새 문맥의 Claude reviewer A와 B)가 그 task의 범위 밖으로 가르거나 고치지 않고 남긴 low·관찰·note, 구현자가 작업 중에 찾은 범위 밖의 결함, 확인하지 않은 것이다. reviewer의 id와 구분(low, 관찰, note, 심각도를 매기지 않은 등록 대상)은 준 그대로 줄의 이름에 적었다. 있던 항목에 줄로 더하지 않은 까닭은 두 항목의 `note`에 있다(그 task 자신의 항목에 두면 닫히는 항목에 열린 줄이 남고, 다른 task의 항목에 두면 그 task의 범위가 넓어진다).
 
@@ -860,6 +860,14 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 - **수용 기준.** "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-271과 BL-272의 처음의 글은 그 갈래를 모든 줄에 주었다: reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B5)에서 그 갈래를 뺐다. BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"를 나눴다: 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가, 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-271이 그 글 그대로(까닭의 갈래 없이) 맡는다(`source_acceptance`의 `moved`). 세 항목의 `authorization_reading`을 다시 했다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, 줄은 그대로여서 위 두 표의 줄과 수는 바뀌지 않았다.
 - **수.** 위 "통계"의 수를 registry에 대어 모두 다시 세었다(검사가 찍는 수와 손으로 센 것): 맞다. 한 줄은 예외다: "그 밖의 수"의 줄은 `main`의 글(49와 16) 그대로 두었다. registry가 주는 수는 이 branch에서 50과 18이고 `main`에서 50과 17이다. 그 줄은 다른 PR(#55)이 고치므로 충돌을 피하려고 이 PR에서는 건드리지 않는다(이 기록의 처음 commit이 50과 18로 고쳤던 것을 되돌렸다): `main`을 다시 합칠 때 registry에서 다시 센다.
 - **검사의 출력.** 이 tree에서 돌린 두 검사의 출력을 `context/evidence/P1-004J/registry_rules_check.txt`와 `conservation_check.txt`에 두었다(둘 다 걸린 것 0). 번호를 옮긴 뒤에 다시 만든다.
+
+### 자기 점검 (2026-12-25, 같은 PR)
+
+조정 agent가 전한 지시를 따라, 다른 PR의 기록에서 다른 공급자의 reviewer가 결함으로 낸 두 꼴이 이 기록의 두 commit(`96c2c09`와 그 보충 `14d4b8a`)에 있는지 보았다. 전체를 다시 조사한 것이 아니다. 이 절도 기록을 쓴 agent의 일이고 독립 리뷰는 따로 받는다.
+
+- **DONE 전에 채운 칸: 있었고 고쳤다.** BL-141과 BL-182의 `related_pr`(57)과 `verification_evidence`를 `main`에 있는 대로 비웠다. ADR-036 적용 세부 2는 그 두 칸과 `related_commit`을 task가 DONE이 되는 변경에서 채운다. PR은 task P1-004J의 `delivery.pr`과 증거에 있다. 같은 까닭으로 두 항목의 `activation_condition`에서 진행을 적은 뒷부분(리뷰의 회차와 PR이 열려 있다는 말)을 빼고 시작한 것만 남겼다. 두 reviewer는 그 두 칸을 merge 전에 있어야 하는 기록으로 들었다(reviewer A의 1차 L7과 2차 N3, reviewer B의 1차 L11과 2차 R2-4의 그 부분): 그 부분에는 고친 것이 아니라 이 까닭으로 답하고, 닫는 것은 그 reviewer다(장부의 `note`).
+- **시작할 수 있다고 적힌 항목 안의 기다리는 구절과 줄: 찾지 못했다. 틀린 읽기 하나를 고쳤다.** 네 항목의 구절과 줄을 하나씩 다시 읽었다(ADR-036 적용 세부 4와 12 (다), registry 규칙 3). BL-141과 BL-182(READY)의 줄은 모두 그 PR에서 고쳤거나 까닭을 적은 것이고, 지금 없는 환경이나 다른 PR·task를 기다리는 것이 없다. BL-272(BLOCKED)는 막는 것(BL-245)을 `dependencies`가 든다. BL-271(선행 조건 없는 SCHEDULED)에서도 기다리는 줄을 찾지 못했다. 다만 그 항목의 `authorization_reading.real_execution`이 "확인하지 않은 것"의 줄을 모두 개발 장비에서 본다고 적은 것은 틀렸다(그 줄이 스스로, 올바르지 않은 UTF-8 이름의 파일은 개발 장비의 파일 system이 거절한다고 적는다): 부분마다 볼 곳으로 고쳐 적었다. terminal의 Ctrl-C는 pty로 본다(개발 장비에서 pty를 열 수 있다는 것은 재었다. pty가 그 부분이 묻는 길을 낸다는 것은 작성자의 읽기다). 올바르지 않은 UTF-8 이름은 CI의 Linux job에서 본다(그 job의 파일 system이 그런 이름을 받는지는 재지 않았다). 줄의 글, 수용 기준, 상태는 고치지 않았고 새 항목은 만들지 않았다.
+- 위 두 표의 줄과 수, 승인 표의 네 줄은 바뀌지 않았다(상태, 우선순위, 제목, `approval_reason`, 줄의 수가 그대로다). 두 검사의 출력을 다시 만들었다(둘 다 걸린 것 0). 잰 것과 명령은 증거(`context/evidence/P1-004J/README.md`의 "기록의 자기 점검")에 있다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
