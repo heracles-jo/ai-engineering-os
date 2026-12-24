@@ -84,6 +84,28 @@ CPU는 process 전체(test의 fake Control Plane과 장치 포함)의 것이고,
 
 **사전 측정(gate 증거 아님).** 두 Mac에서 `5ec6230`(주기 8초)으로 잰 것: 30초 초과 0(최대 21.15초), 정상 온라인 80건 3.18–19.49초, p5(5초 쉼) 반쪽 게시 0/4, 옛 Control Plane(AwaitConfig 없음) 13.6–18.2초, s13(다섯 파일 함께 저장)이 B>A 세 번 가운데 두 번 revision 둘로 갔다(파일 하나, 약 4초 뒤 넷: ADR-037 결정 C 6). P1-003E의 466건(기준)과 섞지 않는다. 4초 주기와 맞바꾸기로는 다시 재지 않았다.
 
+## 실행한 명령과 결과: 리뷰 1차의 수정 (code는 commit `b534fda`, 문서는 그 뒤 commit)
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal cmd` | 출력 없음 |
+| `mise exec -- make check` | exit 0 |
+| `GOOS={darwin,linux,windows,freebsd} mise exec -- go vet ./internal/worker/... ./cmd/worker/...` | 넷 모두 ok |
+| `mise exec -- go test -race -count=20 -timeout 120m -run '<새 test와 바꾼 test 스물하나>' ./internal/worker/configsync/` | ok (792.0 s) |
+| `mise exec -- go test -race -count=3 -p 1 -timeout 120m ./internal/worker/configsync/` (첫 번째) | **FAIL** 한 번: `TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 "at the product's pace" 하위 test가 "the look of the last attempt did not happen within 20s"(1305.9 s). 이번 회차에 바꾸지 않은 test다. 그 하위 test만 `-race -count=6`으로 돌리면 여섯 번 모두 통과했다(시도 아홉 번에 3.27–3.39 s, 한 번 약 8 s) |
+| 같은 명령 (두 번째, 같은 code) | ok (1287.6 s) |
+| `mise exec -- go test -race -count=1 -p 1 -timeout 90m ./internal/worker/... ./cmd/worker/... ./api/...` | 모두 ok (worker 170.1 s, configsync 424.3 s) |
+| `mise exec -- go test -count=1 -v -run TestRunPassesASavedFileOnWithoutTheInterval ./internal/worker/` (e2e, 실제 gateway) | ok: 바뀐 파일 14.35/14.39 s, 새 파일 14.31/14.36 s, 지움 4.44/4.38 s (gRPC/WSS) |
+| `mise exec -- go test -count=1 -race -run TestTheProductsPaceAcrossTwoPCs -v ./internal/worker/configsync/` | ok: 알림을 잃음 14.99 s(한도 22.8), AwaitConfig 없음 15.00 s(22.8), 다른 파일을 내내 저장 + 알림을 잃음 19.69 s(24.8), glance가 한도에서 멈춤 + 알림을 잃음 19.71 s(25.6), 그것에 익기 직전부터 다른 파일 저장 24.55 s(27.6) |
+| `python3 mut.py` (위 mutation 표) | 열여섯 가운데 열셋 잡힘, 셋(A3, B2, C4)은 위의 까닭 |
+| `mise exec -- go mod verify` | all modules verified |
+| `git diff --stat 1f49f26 -- go.mod go.sum` | go.mod 한 줄 옮김(`golang.org/x/sys v0.51.0`이 직접 require로), go.sum 변경 없음 |
+| `python3 scripts/validate_bundle.py` | PASS |
+| `mise exec -- make docs-check` | OK (66 tests) |
+| `git diff --check` | 출력 없음 |
+
+돌리지 않은 것: `make test-integration`(Docker), Linux에서의 package test(CI가 돈다), Windows·FreeBSD에서의 실행(vet만), 두 Mac에서 4초 주기와 맞바꾸기로 다시 재기.
+
 ## 고치기 전에 실패한 것 (재현)
 
 - A: `TestASaveWhileAFileIsPutInPlaceIsKept`를 먼저 쓰고, `apply.go`에 test가 그 순간에 쓸 수 있는 단계(`fault`의 `place`)만 더한 code(동작은 main과 같다)에서 돌렸다: **14경우 모두 실패**(두 scope × 일곱 순간: 다시 본 뒤 제자리 쓰기 → `a2`로 덮어쓰임, rename 저장 → 덮어쓰임, 새 파일 자리에 만든 것 → 덮어쓰임, 지울 파일에 쓴 것 → 지워짐, 놓은 뒤의 제자리 쓰기·rename 저장 → 되돌릴 때 `a1`로 치워짐, 되돌리는 사이의 쓰기 → `a1`로 덮어쓰임). 고친 뒤 14경우 통과.
