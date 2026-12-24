@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,6 +86,17 @@ func syncPath(path string) error {
 	return syncFile(f)
 }
 
+// A repository name comes from the directory entries of the set. Keep
+// the path recognizable without letting it add lines to a refusal.
+func displayPath(rel string) string {
+	for _, r := range rel {
+		if !strconv.IsPrint(r) {
+			return strconv.Quote(rel)
+		}
+	}
+	return rel
+}
+
 // foreign says why an entry below repos/ would leave a repository of the
 // set depending on storage outside it. git follows each of these to another
 // directory, so fsck and cat-file succeed there while the set holds none of
@@ -100,22 +112,22 @@ func foreign(rel string, dir bool) error {
 		// repos/<tenant>/<scope>.git is a directory. A file of that name
 		// ("gitdir: elsewhere") sends git to the directory it names.
 		if !dir {
-			return invalid("%s is a file where a repository directory belongs: git would read another directory", rel)
+			return invalid("%s is a file where a repository directory belongs: git would read another directory", displayPath(rel))
 		}
 		return nil
 	}
 	// Upper, then lower: the long s and the Kelvin sign fold to s and k.
 	switch inside := strings.ToLower(strings.ToUpper(strings.Join(parts[3:], "/"))); {
 	case inside == "commondir":
-		return invalid("%s takes the objects and refs of the repository from another directory", rel)
+		return invalid("%s takes the objects and refs of the repository from another directory", displayPath(rel))
 	case inside == "objects/info/alternates" || inside == "objects/info/http-alternates":
-		return invalid("%s borrows objects from another repository", rel)
+		return invalid("%s borrows objects from another repository", displayPath(rel))
 	case inside == "shallow":
-		return invalid("%s cuts the history: the repository is not whole", rel)
+		return invalid("%s cuts the history: the repository is not whole", displayPath(rel))
 	case inside == "info/grafts":
-		return invalid("%s gives commits other parents than they name: the history is not the stored one", rel)
+		return invalid("%s gives commits other parents than they name: the history is not the stored one", displayPath(rel))
 	case strings.HasPrefix(inside, "objects/pack/") && strings.HasSuffix(inside, ".promisor"):
-		return invalid("%s leaves objects to a remote: the repository is not whole", rel)
+		return invalid("%s leaves objects to a remote: the repository is not whole", displayPath(rel))
 	}
 	return nil
 }
@@ -220,7 +232,7 @@ func Create(ctx context.Context, root, config, keyRef string, capture Capture, r
 	}
 	git, err := g.Run(ctx, gitexec.View{}, nil, "version")
 	if err != nil {
-		return "", err
+		return "", errors.New("backup: git version failed")
 	}
 	var pgDump bytes.Buffer
 	if err = run(ctx, nil, &pgDump, "pg_dump", "--version"); err != nil {
@@ -285,7 +297,7 @@ func Create(ctx context.Context, root, config, keyRef string, capture Capture, r
 				return err
 			}
 			if d.Type()&os.ModeSymlink != 0 {
-				return invalid("%s is a symbolic link", rel)
+				return invalid("%s is a symbolic link", displayPath(rel))
 			}
 			if err = foreign(rel, d.IsDir()); err != nil {
 				return err
@@ -490,7 +502,7 @@ func verify(ctx context.Context, root, digest string, restored *Inventory) (Inve
 		}
 		rel = filepath.ToSlash(rel)
 		if d.Type()&os.ModeSymlink != 0 {
-			return invalid("%s is a symbolic link", rel)
+			return invalid("%s is a symbolic link", displayPath(rel))
 		}
 		if err = foreign(rel, d.IsDir()); err != nil {
 			return err
@@ -500,14 +512,14 @@ func verify(ctx context.Context, root, digest string, restored *Inventory) (Inve
 		}
 		want, listed := m.Files[rel]
 		if !listed {
-			return invalid("%s is not in the manifest", rel)
+			return invalid("%s is not in the manifest", displayPath(rel))
 		}
 		got, err := fileDigest(path, io.Discard)
 		if err != nil {
 			return err
 		}
 		if got != want {
-			return invalid("%s is not the file that was sealed", rel)
+			return invalid("%s is not the file that was sealed", displayPath(rel))
 		}
 		delete(m.Files, rel)
 		return nil
@@ -516,7 +528,7 @@ func verify(ctx context.Context, root, digest string, restored *Inventory) (Inve
 		return Inventory{}, err
 	}
 	for rel := range m.Files {
-		return Inventory{}, invalid("%d sealed files are missing, among them %s", len(m.Files), rel)
+		return Inventory{}, invalid("%d sealed files are missing, among them %s", len(m.Files), displayPath(rel))
 	}
 	if restored != nil {
 		if err = restored.valid(); err != nil {
@@ -560,17 +572,19 @@ func check(ctx context.Context, root string, inv Inventory) error {
 		if err = ownConfig(ctx, g, root, rel); err != nil {
 			return err
 		}
+		// Even a permitted key can have a value that git repeats on
+		// stderr. Name the failed check without quoting git.
 		// A replacement makes git read another object where one is
 		// named: here, and in the store that is opened after a restore.
 		replaced, err := g.Run(ctx, v, nil, "for-each-ref", "--count=1", "refs/replace/")
 		if err != nil {
-			return invalid("%s is not a repository git can read: %v", rel, err)
+			return invalid("%s is not a repository git can read: check its configuration (git for-each-ref failed)", displayPath(rel))
 		}
 		if len(replaced) != 0 {
-			return invalid("%s replaces objects by others (refs/replace): git would not read what the revisions name", rel)
+			return invalid("%s replaces objects by others (refs/replace): git would not read what the revisions name", displayPath(rel))
 		}
 		if _, err = g.Run(ctx, v, nil, "fsck", "--strict", "--no-progress"); err != nil {
-			return invalid("%s: %v", rel, err)
+			return invalid("%s: git fsck --strict failed", displayPath(rel))
 		}
 	}
 	// By repository: the commits the signed revisions name, one a line.
@@ -612,7 +626,7 @@ func check(ctx context.Context, root string, inv Inventory) error {
 	for rel, commits := range signed {
 		v := gitexec.View{GitDir: filepath.Join(root, rel)}
 		if _, err = g.Run(ctx, v, strings.NewReader(commits), "rev-list", "--quiet", "--objects", "--stdin"); err != nil {
-			return invalid("%s does not hold every object of the signed revisions: %v", rel, err)
+			return invalid("%s does not hold every object of the signed revisions: git rev-list failed", rel)
 		}
 	}
 	return nil
@@ -656,17 +670,16 @@ var sealedConfig = map[string]bool{
 // section: git gives a key cut at a NUL in a quoted subsection, with a
 // password of a URL where the name would be, and no check of the form of
 // a key tells such a key from one of the form section.name (6th review
-// B-M2, 7th review B-M2, 8th review A1, B-M2, R5). It names the repository;
-// git config --file config --no-includes --list there shows the key as the
-// check read it (and its value: 8th review B-L16).
+// B-M2, 7th review B-M2, 8th review A1, B-M2, R5). Read only the names,
+// outside any repository: git may follow includes at startup (B-L19).
 func ownConfig(ctx context.Context, g gitexec.Git, root, rel string) error {
 	out, err := g.Run(ctx, gitexec.View{}, nil, "config", "--file", filepath.Join(root, rel, "config"), "--no-includes", "--name-only", "--list")
 	if err != nil {
-		return invalid("%s has no configuration git can read: %v", rel, err)
+		return invalid("%s has no configuration git can read", displayPath(rel))
 	}
 	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if key != "" && !sealedConfig[strings.ToLower(key)] {
-			return invalid("%s has a git setting that no repository of a set may have (only what git init writes): see it with git config --file config --no-includes --list in that repository", rel)
+			return invalid("%s has a git setting that no repository of a set may have (only what git init writes): from outside any repository, use git config --file /absolute/path/to/config --no-includes --name-only --list (RECOVERY.md step 3, do not share the output)", displayPath(rel))
 		}
 	}
 	return nil
@@ -686,7 +699,7 @@ func repositories(root string) ([]string, error) {
 	for _, t := range tenants {
 		rel := filepath.Join("repos", t.Name())
 		if !t.IsDir() {
-			return nil, invalid("%s is not a directory", rel)
+			return nil, invalid("%s is not a directory", displayPath(rel))
 		}
 		scopes, err := os.ReadDir(filepath.Join(root, rel))
 		if err != nil {
@@ -694,7 +707,7 @@ func repositories(root string) ([]string, error) {
 		}
 		for _, s := range scopes {
 			if !s.IsDir() {
-				return nil, invalid("%s is a file where a repository directory belongs: git would read another directory", filepath.Join(rel, s.Name()))
+				return nil, invalid("%s is a file where a repository directory belongs: git would read another directory", displayPath(filepath.Join(rel, s.Name())))
 			}
 			rels = append(rels, filepath.Join(rel, s.Name()))
 		}
