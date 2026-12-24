@@ -2,6 +2,8 @@
 
 기준은 작업 시작 때의 `origin/main`과 같은 `b0eca3d89fff94c292edbf00a19f972158bde53e`다. branch는 `agent/P1-004J-1`이다. POL-025·026, ADR-026 결정과 한계 24·25, [P1-004C의 여섯째·여덟째 리뷰와 옮긴 diff의 처분](../P1-004C/README.md)을 대조했다. **단위 검증까지 했다. PostgreSQL 대조와 그 변형은 컴파일만 했다.** 독립 리뷰, CI, 명시 승인, merge와 main 확인은 남았다. commit과 ADR-029 결정 5의 전달 기록은 총괄이 맡는다.
 
+**(조정 agent가 덧붙임, 2026-12-24)** 위 문단은 구현자(Codex CLI)가 sandbox 안에서 쓴 그대로다. 그 뒤에 조정 agent가 이 변경을 commit `7745499`로 옮기고 일회용 PostgreSQL과 실제 도구로 돌린 결과는 맨 아래 "조정 agent의 실행 결과"에 있다: PostgreSQL 대조와 그 변형 둘은 이제 실행한 결과가 있다.
+
 ## 항목별 조치와 회귀 검사
 
 파일은 모두 `internal/backup/` 아래다. 표의 J 번호는 `p1-004j-inventory-and-checks`의 하위 항목이다. 테스트는 통합 하나를 빼면 모두 `backup_test.go`에 있다. 변형은 매번 제품 파일 하나에만 적용했다. “검출”은 지목한 test가 변형에서 실패(exit 1)하고 원본에서 통과했다는 뜻이다.
@@ -105,3 +107,40 @@ done
 - `docs/runbooks/RECOVERY.md` 3단계에도 옛 위치 안내와 값이 출력된다는 설명이 남는다. 명령의 `--list` 앞에 `--name-only`를 넣고 위 문장에 맞추는 것은 총괄에게 넘긴다.
 - 범위 밖의 별도 재현. `cmd/controlplane/backup.go`의 `createFailed`에 `Dir`이 줄바꿈을 포함하는 `backup.Incomplete`를 주면 두 분기 모두 `left.Dir`을 그대로 출력해 마지막 정리 안내가 여러 줄이 된다. 예를 들어 새 세트 경로를 두 줄로 하고 directory 생성 뒤 dump가 실패하면 지울 경로를 마지막 줄만으로 알 수 없다. 코드 대조로 확인했고 CLI 실행은 하지 않았다. 주어진 범위에서 이 문장과 실제 경로 값은 바꾸지 않았다.
 - 한계 24(B-M5)는 BL-183에서 소유자의 형식 결정을 기다린다. 빈 default ACL의 존재를 나타내는 줄을 추가하지 않았다. 이전 세트가 거부될 수 있기 때문이다. BL-141·182는 ADR-036 결정 6과 적용 세부 3에 따라 개발에 편입됐고 DB 권한 inventory와 거부 문장을 다루므로 merge 전에 명시 승인이 필요하다. 이 기록은 P1-004C reviewer의 판정이나 독립 승인을 대신하지 않는다.
+
+## 조정 agent의 실행 결과 (2026-12-24)
+
+구현자의 변경(제품 code와 test, 이 문서의 위쪽)은 고치지 않고 commit `7745499`로 옮겼다. 아래는 조정 agent가 그 commit에서 돌린 것이다. macOS arm64, Go 1.27.5, git 2.56.1, Docker 29.6.2의 일회용 PostgreSQL container(`scripts/test-integration.sh`가 띄우고 지운다). 같은 장비에서 다른 test가 함께 돌고 있었다: 시간은 조용한 장비의 것이 아니다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/backup` | 출력 없음, 종료 상태 0 |
+| `go vet ./internal/backup/...`, `go vet -tags integration ./internal/backup/...` | 둘 다 종료 상태 0 |
+| `go test -race -count=20 -timeout 40m ./internal/backup/...` | `ok`, 609.3초 |
+| `scripts/test-integration.sh -v -run '^TestInventoryQuoteAllIdentifiers$'` | `--- PASS: TestInventoryQuoteAllIdentifiers (0.64s)`, 종료 상태 0 |
+| `make restore-test` | `--- PASS: TestBackupRestore (31.25s)`, 종료 상태 0 |
+| `make check` | 종료 상태 0 |
+| `make test-integration` | 종료 상태 0, package 25개가 모두 `ok`(`internal/backup` 13.5초) |
+| `git diff --check origin/main..HEAD` | 종료 상태 0 |
+
+**변경 전 code와의 대조("총괄이 실행할 검사"의 두 block을 그대로 실행).** 기준 commit `b0eca3d`의 `backup.go`·`inventory.go`·`catalog.sql`을 overlay로 `internal/backup/baseline` package에 두고, 옛 code가 봉인한 세트를 새 code가 검증하게 했다. `go tool nm`에 `backup/baseline.Create`와 `backup/baseline.Database`가 있다.
+
+| overlay | 기대 | 결과 |
+|---|---|---|
+| `compare` (옛 code로 봉인, 새 code로 대조) | 통과 | `--- PASS: TestInventoryQuoteAllIdentifiers (0.50s)` |
+| `without` (새 code에서 `SET LOCAL quote_all_identifiers = off` 한 줄을 뺀 것) | 실패 | `inventory_integration_test.go:80: cannot seal with quoting on`, `--- FAIL` |
+| `reorder` (새 쪽의 정렬만 뒤집은 것) | 실패 | `inventory_integration_test.go:90: the previous set no longer verifies`, `--- FAIL` |
+
+두 실패는 문서가 말한 그 원인의 줄에서 났다. overlay가 쓰는 빈 directory `internal/backup/baseline`은 실행이 끝나며 지워졌고 작업 tree에 남은 것이 없다.
+
+**조정 agent가 고친 문서(이 commit).** 구현자가 넘긴 문장을 받아 ADR-026과 runbook을 고쳤다.
+- `docs/adr/ADR-026.md` "세트의 Git 저장소는 세트 안에서 완결된다": 날짜를 단 문단을 더했다(지금의 거부 문장, 바뀐 것 셋, 그 전 문장이 그때의 것이라는 표시). 앞의 글은 지우지 않았다.
+- `docs/adr/ADR-026.md` 한계 25: 닫혔다는 날짜 단 문장을 더했다.
+- `docs/runbooks/RECOVERY.md` 3단계: 명령에 `--name-only`를 넣고, 값이 나온다는 설명과 "in that repository" 설명을 지금의 문장에 맞췄다. 거부 문장이 git이 한 말을 싣지 않는다는 것과 경로를 이스케이프한다는 것을 더했다.
+
+**하지 않은 것과 남은 것.**
+- 단위 변형 17개는 조정 agent가 다시 돌리지 않았다(구현자의 결과다). 통합 변형 둘은 위 표대로 돌렸다.
+- Linux에서의 결과는 이 PR의 CI가 본다. 실제 `pg_dump`·`pg_restore`와 CLI는 `make restore-test`가 쓴 것이 전부다.
+- 범위 밖의 발견(`cmd/controlplane/backup.go`의 `createFailed`가 줄바꿈이 든 `Dir`을 그대로 출력한다)은 이 변경에서 고치지 않았다. registry에 올린다(`context/BACKLOG.yaml`은 열려 있는 PR #53이 크게 고치고 있어, #53이 main에 들어간 뒤 이 PR 안에서 merge 전에 올린다. task 기록과 BL-141·BL-182의 상태도 그때 함께 고친다).
+- 한계 24(BL-183)는 소유자의 형식 결정을 기다린다. 이 변경이 건드리지 않았다.
+- 이 변경은 승인된 ADR-026의 본문과 DB 권한 inventory를 읽는 code를 고친다: 독립 리뷰와 CI 뒤에 소유자의 명시 승인을 받아야 merge한다.
