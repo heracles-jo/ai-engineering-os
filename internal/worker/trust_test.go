@@ -188,9 +188,11 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 				got := loadedState(t, dir)
 				return got.ServerPin == ids[tt.pin].Pin() && got.NextServerPin == ""
 			})
-			// Long enough for the first connection to age out twice and
-			// for configuration to be asked for many times.
-			time.Sleep(1500 * time.Millisecond)
+			// Observe two completed rejections after the change. Counting
+			// ClientHellos alone would include handshakes still in flight.
+			waitFor(t, "two refusals of the formerly trusted certificate", func() bool {
+				return strings.Count(r.logs.String(), "fingerprint mismatch") >= 2
+			})
 			r.stillRunning()
 			calls := g.seen()
 			for i, over := range calls {
@@ -221,6 +223,9 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			})
 			r.stillRunning()
 			r.stop()
+			if calls := g.seen(); slices.Contains(calls, tt.later) {
+				t.Fatalf("call over withdrawn trust during recovery: %v", calls)
+			}
 		})
 	}
 }

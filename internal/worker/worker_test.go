@@ -682,12 +682,13 @@ func TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace(t *testing.T) {
 						defer close(done)
 						other, otherErr = Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: storage, Replace: replace})
 					}()
+					waitForStateLock(t)
 					select {
 					case <-otherRead:
 						t.Errorf("%s: the other enrollment read worker.json while this one held what it read", name)
 					case <-done:
 						t.Errorf("%s: the other enrollment ran while this one held what it read", name)
-					case <-time.After(200 * time.Millisecond):
+					default:
 					}
 				}
 				return raw, err
