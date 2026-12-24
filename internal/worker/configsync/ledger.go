@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"time"
 
@@ -96,9 +97,22 @@ type ledger struct {
 	// Proposed is the commit this Worker sent last, with the changes it
 	// holds, while the answer is not known: when it is the head or under
 	// it (accepted), what it changed is not somebody else's change,
-	// whatever became of the files since. A refusal or a moved head drops
-	// it.
+	// whatever became of the files since. A refusal of it, or a revision
+	// applied, drops it; an answer that the head moved does not (it may
+	// have become the head on an earlier sending).
 	Proposed *proposed `json:"proposed,omitempty"`
+	// Unanswered are the commits this Worker sent before Proposed, on the
+	// same revision, whose answer did not come either (the connection
+	// broke, the time ran out): any of them may still be published, and
+	// the Control Plane takes at most one, the first to come while the
+	// head is that revision. Each is kept until it is known to be in the
+	// line of the head (then what it sent is what came before), or until
+	// it can no longer be published: a revision is applied (the head
+	// moved, and the Control Plane takes no commit whose parent is not
+	// the head), or the Control Plane answered it. A ledger without it
+	// (written before P1-003J's second round) has none. At most
+	// maxUnanswered: past that nothing new is sent (publish).
+	Unanswered []proposed `json:"unanswered,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
 	// rule each file not sent breaks, by path.
@@ -120,6 +134,24 @@ type conflict struct {
 type proposed struct {
 	Commit  string            `json:"commit"`
 	Changes map[string]string `json:"changes"`
+	// At is the time the commit says it was made (Unix seconds): the same
+	// changes sent again on the same revision are the same commit (none
+	// in a ledger written before P1-003J's second round).
+	At int64 `json:"at,omitempty"`
+}
+
+// maxUnanswered is how many sent proposals whose answer did not come the
+// ledger of a scope keeps besides the last (ledger.Unanswered).
+const maxUnanswered = 8
+
+// proposals are the proposals of l whose answer is not known, the last
+// sent last.
+func (l ledger) proposals() []proposed {
+	out := slices.Clone(l.Unanswered)
+	if l.Proposed != nil {
+		out = append(out, *l.Proposed)
+	}
+	return out
 }
 
 // changes is p.Changes, none for no proposal.
@@ -153,7 +185,7 @@ func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
 		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, RefusedFiles: l.RefusedFiles,
-		Proposed: l.Proposed,
+		Proposed: l.Proposed, Unanswered: l.Unanswered,
 	}
 }
 
@@ -167,6 +199,7 @@ func (l *ledger) rebind(id string) {
 		l.Unplaced = keys(l.Files)
 	}
 	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal, l.Proposed = false, nil, nil, nil, nil, nil
+	l.Unanswered = nil
 	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
 }
 

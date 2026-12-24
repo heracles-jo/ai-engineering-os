@@ -30,6 +30,7 @@ const committer = "aeos-worker <worker@aeos.invalid>"
 type proposal struct {
 	commit string
 	bundle []byte
+	at     int64 // the time the commit says it was made
 }
 
 // tree returns the files of a commit by path with the blob each is, the
@@ -157,8 +158,10 @@ func (n *node) levels() [][]*node {
 // changes of lc made to it, on that revision's commit, and returns it as a
 // bundle (ADR-016, decision 5). The objects are made in a directory of
 // their own that is removed again: the Worker's repository holds what it
-// was sent and nothing it made.
-func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc local) (proposal, error) {
+// was sent and nothing it made. at is the time the commit says it was
+// made, 0 for now: the same changes on the same revision at the same time
+// are the same commit.
+func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc local, at int64) (proposal, error) {
 	out := filepath.Join(dir, outgoingDir)
 	if err := os.RemoveAll(out); err != nil {
 		return proposal{}, fmt.Errorf("configsync: prepare a proposal: %w", err)
@@ -268,7 +271,9 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	if l.GitCommit != "" {
 		fmt.Fprintf(&commit, "parent %s\n", l.GitCommit)
 	}
-	at := s.now().UTC().Unix()
+	if at == 0 {
+		at = s.now().UTC().Unix()
+	}
 	fmt.Fprintf(&commit, "author %s %d +0000\ncommitter %s %d +0000\n\nconfiguration changed on a PC\n", committer, at, committer, at)
 	made, err := r.git.Run(ctx, view, &commit, "hash-object", "-t", "commit", "-w", "--stdin")
 	if err != nil {
@@ -313,7 +318,7 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	if bundle.Len() > s.maxBundle {
 		return proposal{}, refuse("publish.too_large")
 	}
-	return proposal{commit: id, bundle: bundle.Bytes()}, nil
+	return proposal{commit: id, bundle: bundle.Bytes(), at: at}, nil
 }
 
 func contentsOf(lc local, paths []string) [][]byte {

@@ -51,6 +51,11 @@ type plane struct {
 	answer   *Published
 	// loseAnswer makes a publication happen and its answer not arrive.
 	loseAnswer bool
+	// delay, when set and true for a bundle, keeps the bundle in delayed
+	// and answers with an error: the sending is cut off before the
+	// Control Plane took it, and it may still arrive (land).
+	delay   func(bundle []byte) bool
+	delayed []sent
 	// origin is the plane this one is another seat at: see peer.
 	origin *plane
 	// onPublish, when set, runs when a publication arrives, before it is
@@ -76,6 +81,10 @@ func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []by
 	p.attempts++
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
+	}
+	if p.delay != nil && p.delay(bundle) {
+		p.delayed = append(p.delayed, sent{scopeID: scopeID, parentID: parentID, bundle: bundle})
+		return Published{}, errors.New("the time ran out before the answer")
 	}
 	if p.onPublish != nil {
 		p.onPublish()

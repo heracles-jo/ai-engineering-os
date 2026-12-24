@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -305,6 +306,9 @@ type Syncer struct {
 	// unswapped is, by scope, whether files were put in place there
 	// without an exchange (tree.unswapped): it is said once.
 	unswapped map[string]bool
+	// crowded are the scopes whose changes are not sent for the
+	// proposals not answered (publish): said once in the log.
+	crowded map[string]bool
 	// stalled is, by scope, the memory of a failure to write into its
 	// directory: of applying a head (not a refusal by rule: that has its
 	// own memory, l.Refused), of placing files of the revision, or of
@@ -381,7 +385,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]bool{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, unswapped: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, unswapped: map[string]bool{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -1439,13 +1443,37 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		}
 		l.RefusedProposal = nil
 	}
+	// What was sent before and not answered stays (ledger.Unanswered):
+	// until a revision is applied, any of it may still be published.
+	// The same changes sent again are the same commit, made at the same
+	// time, and stay one proposal.
+	if l.Proposed != nil {
+		l.Unanswered, l.Proposed = append(l.Unanswered, *l.Proposed), nil
+	}
+	var at int64
+	for _, p := range l.Unanswered {
+		if p.At != 0 && maps.Equal(p.Changes, lc.changes) {
+			at = p.At
+		}
+	}
+	if at == 0 && len(l.Unanswered) > maxUnanswered {
+		// None is let go to make room: nothing new is sent until one
+		// of them is known to be in the line of the head or no longer
+		// able to be published (a revision applied, an answer).
+		if !s.crowded[l.ScopeID] {
+			s.crowded[l.ScopeID] = true
+			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
+		}
+		return Revision{}, nil
+	}
+	delete(s.crowded, l.ScopeID)
 	refuseAll := func(rule string) error {
 		// A refused proposal is no part of what came before (sentFrom).
 		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
 	}
-	made, err := s.propose(ctx, dir, r, *l, lc)
+	made, err := s.propose(ctx, dir, r, *l, lc, at)
 	if errors.Is(err, gitexec.ErrOutputLimit) {
 		// The pack alone is more than git is let to write here.
 		err = refuse("publish.too_large")
@@ -1458,7 +1486,8 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	}
 	// Written down before it is sent: the answer may not arrive, and the
 	// commit may be the head all the same.
-	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes}
+	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
+	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes, At: made.at}
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
@@ -1472,9 +1501,13 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	case answer.ParentMismatch:
 		// The scope moved on. The next look follows it and tries again:
 		// soon (Run), not at the interval.
-		// It was not taken: no part of what came before (sentFrom).
+		// The head is not the revision it was made on. That may be
+		// because this very commit, or one sent before and not answered
+		// (Unanswered), became the head on an earlier sending: the
+		// revision applied next tells (accepted), and then none of them
+		// is kept. One that is not in its line is no part of what came
+		// before (sentFrom).
 		s.mismatched, s.mismatchedOn = true, l.RevisionID
-		l.Proposed = nil
 		return Revision{}, l.save(dir)
 	}
 	// Refused. A file that is named and is one of the changes is left
@@ -1608,8 +1641,10 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	// A commit that was sent is of no use once the scope has moved.
-	next.Proposed = nil
+	// A commit that was sent is of no use once the scope has moved: it is
+	// in the line of head (took), or it can no longer be published (the
+	// Control Plane takes a commit only on the head it was made on).
+	next.Proposed, next.Unanswered = nil, nil
 	if own {
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
@@ -1652,7 +1687,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		for _, b := range found.both {
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
-			if _, sent := l.Proposed.changes()[b.path]; took && sent {
+			if _, sent := took.changes()[b.path]; sent {
 				// What both started from is what this PC sent, which
 				// the Worker does not hold as a revision's file: the
 				// lines are not joined, both sides are kept as a
@@ -1698,9 +1733,10 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 
 // sentFrom is what the directory is judged against when it is to follow
 // a revision (ADR-037 B): the files of the revision l follows, but, when
-// the proposal this Worker sent last (l.Proposed: written down before it
-// was sent) was taken (accepted: the revision to follow is it or was made
-// on it), what it sent of each path it changed. That is what the
+// a proposal this Worker sent and saw no answer to (l.Proposed or
+// l.Unanswered: written down before it was sent) was taken (accepted: the
+// revision to follow is it or was made on it), what it sent of each path
+// it changed. That is what the
 // directory held there when it was read, and what the revisions after it
 // were made on: what is there now, if it is something else, was saved
 // here since (the content of the revision before included, or a file made
@@ -1709,13 +1745,13 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 // (ADR-016 decision 7). A proposal that was not taken, or of which the
 // Worker cannot tell, is no part of what came before: the revision l
 // follows is.
-func sentFrom(l ledger, taken bool) map[string]string {
-	if l.Proposed == nil || !taken {
+func sentFrom(l ledger, taken *proposed) map[string]string {
+	if taken == nil {
 		return l.Files
 	}
 	base := make(map[string]string, len(l.Files))
 	maps.Copy(base, l.Files)
-	for p, sum := range l.Proposed.Changes {
+	for p, sum := range taken.Changes {
 		if sum == absent {
 			delete(base, p)
 		} else {
@@ -1725,22 +1761,32 @@ func sentFrom(l ledger, taken bool) map[string]string {
 	return base
 }
 
-// accepted says whether the proposal of l (l.Proposed) is in the line of
-// revisions head ends: its commit is head's, or one of the commits head
-// was made on, after the revision l follows. That is told from the
-// commits themselves (each names the one it was made on, and its id is
-// the hash of what it says), not from what the files hold: a proposal the
-// Control Plane refused, or that met a head that had moved on, never is;
-// one whose answer was lost may be. The commits between are fetched when
+// accepted returns the proposal of l (l.proposals) that is in the line of
+// revisions head ends, nil for none: its commit is head's, or one of the
+// commits head was made on, after the revision l follows. At most one can
+// be: all were made on that revision, and the Control Plane takes one
+// commit on a revision. That is told from the commits themselves (each
+// names the one it was made on, and its id is the hash of what it says),
+// not from what the files hold: a proposal the Control Plane refused
+// never is; one whose answer was lost, or that met a head that had moved
+// on after an earlier sending of it or another had landed, may be. The commits between are fetched when
 // the repository does not have them: head.Seq - l.Seq - 1 of them at the
 // most, and only while a proposal's answer is not known.
-func (s *Syncer) accepted(ctx context.Context, r repo, l ledger, head Revision) (bool, error) {
-	if l.Proposed == nil {
-		return false, nil
+func (s *Syncer) accepted(ctx context.Context, r repo, l ledger, head Revision) (*proposed, error) {
+	sent := l.proposals()
+	if len(sent) == 0 {
+		return nil, nil
 	}
-	sent := l.Proposed.Commit
-	if head.GitCommit == sent {
-		return true, nil
+	which := func(commit string) *proposed {
+		for i := range sent {
+			if sent[i].Commit == commit {
+				return &sent[i]
+			}
+		}
+		return nil
+	}
+	if p := which(head.GitCommit); p != nil {
+		return p, nil
 	}
 	at := head.GitCommit
 	for seq := head.Seq; seq > l.Seq+1; seq-- {
@@ -1749,17 +1795,17 @@ func (s *Syncer) accepted(ctx context.Context, r repo, l ledger, head Revision) 
 			// Not known now: the application is tried again, and the
 			// answer with it. A refusal of a commit under the head is no
 			// refusal of the head.
-			return false, fmt.Errorf("configsync: read the revisions under the head: %v", err)
+			return nil, fmt.Errorf("configsync: read the revisions under the head: %v", err)
 		}
-		switch parent {
-		case sent:
-			return true, nil
-		case "", l.GitCommit:
-			return false, nil
+		if p := which(parent); p != nil {
+			return p, nil
+		}
+		if parent == "" || parent == l.GitCommit {
+			return nil, nil
 		}
 		at = parent
 	}
-	return false, nil
+	return nil, nil
 }
 
 // parentOf returns the commit commit was made on ("" for none), fetching

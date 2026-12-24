@@ -818,6 +818,12 @@ func (b *lockedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func (b *lockedBuffer) count(line string) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -3980,7 +3986,7 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			t.Fatalf("published %v", got)
 		}
 	})
-	// At the product's pace (a quiet time of 2 s, an interval of 8 s): the
+	// At the product's pace (a quiet time of 2 s, the interval of 4 s): the
 	// other PC publishes another file eight times in a row, each between
 	// this PC's listing and its publication. Each attempt is made on the
 	// revision the one before met: the next look begins as soon as the
@@ -4009,14 +4015,36 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			return 0
 		})
 		e.write("personal/a.md", "a1\n")
+		wrote := time.Now()
+		// How long a look takes is the machine's, not the schedule's: under
+		// the whole package with -race one took up to 2.6 s here, against
+		// about 0.4 s alone, and nine of them in a row did not fit in one
+		// patience. The schedule is what is asserted below (each attempt by
+		// the next look, begun within a quarter of the quiet time of the
+		// one before ending); the wait only needs Run to go on looking, so
+		// it allows patience from the last look that ended.
 		var at []int
 		var starts, ends []time.Time
-		waitFor(t, "the look of the last attempt", func() bool {
-			return r.count(func() int {
-				at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
-				return btoi(len(at) > others && len(ends) >= at[others])
-			}) == 1
-		})
+		for until, seen := time.Now().Add(patience), 0; r.count(func() int {
+			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+			return btoi(len(at) > others && len(ends) >= at[others])
+		}) == 0; {
+			if len(ends) > seen {
+				until, seen = time.Now().Add(patience), len(ends)
+			}
+			if time.Now().After(until) {
+				since := func(ts []time.Time) []string {
+					var out []string
+					for _, x := range ts {
+						out = append(out, x.Sub(wrote).Round(time.Millisecond).String())
+					}
+					return out
+				}
+				t.Fatalf("no look ended within %s, before the last attempt: attempts by looks %v, looks began %v, ended %v (after a.md was written); log:\n%s",
+					patience, at, since(starts), since(ends), r.logs.String())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 		for i := 1; i <= others; i++ {
 			if at[i] != at[i-1]+1 {
 				t.Fatalf("attempts by looks %v", at)
