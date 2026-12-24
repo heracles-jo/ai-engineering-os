@@ -29,7 +29,8 @@
 | `137b595` | 3차의 결함을 한 번에 고친 것과 승인·선행 조건의 한 번의 대조. 아래 "3차 독립 리뷰의 결함과 한 일" |
 | 그 뒤의 commit(이 줄을 담았다) | `137b595`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄, backlog 변경 목록의 N-03 줄의 말 한 곳). 아래 "3차 독립 리뷰 뒤에 돌린 검사". (그 commit은 `a1cb044`다) |
 | `bcf9fd9` | **조정 agent의 merge commit**(작성 agent의 것이 아니다): main `1053caa`(OPS-009, PR #48: ADR-036, AGENTS.md "backlog", `context/BACKLOG.yaml`, OPS-012의 delivery 기록)를 이 branch에 들였다. 조정 agent가 전한 것: 충돌은 `context/PROJECT_STATUS.md`의 끝 하나였고 두 쪽의 줄을 다 두었다 |
-| 그 뒤의 commit 둘 | 소유자 지시 33의 반영(ADR-039 "Reference 기반 구현 정책", gate 파일의 줄, 지시 33의 기록)과 task OPS-009의 delivery 기록, 그리고 그 검사 결과. 아래 "소유자 지시 33"과 "소유자 지시 33 뒤에 돌린 검사" |
+| `d24f563` | 소유자 지시 33의 반영(ADR-039 "Reference 기반 구현 정책", gate 파일의 줄, 지시 33의 기록)과 task OPS-009의 delivery 기록. 아래 "소유자 지시 33" |
+| 그 뒤의 commit(이 줄을 담았다) | `d24f563`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "소유자 지시 33 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -408,6 +409,30 @@ ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었고, 2차 
 ### task OPS-009의 delivery 기록 (조정 agent가 시킨 것)
 
 PR #48(OPS-009)이 2026-12-24에 main에 들어왔다(`1053caa`). 그 PR은 자기의 `merged`와 `main_verified`를 적을 수 없어서 이 변경이 적었다: `context/ACTIVE_TASKS.yaml`의 OPS-009(status DONE, `pr`·`ci`·`review`·`merged`·`main_verified`)와 OPS-012의 `main_verified`(약속한 재확인). 작성 agent가 돌리고 조회한 것과 조정 agent가 전한 것을 갈라 적었다: [기록](../OPS-009/delivery_check.txt). 9차 리뷰의 판정과 merge 직전의 재확인은 조정 agent가 전한 값이다. registry(`context/BACKLOG.yaml`)는 고치지 않았다.
+
+## 소유자 지시 33 뒤에 돌린 검사 (`d24f563`, 2026-12-24)
+
+작성 agent가 개발 장비에서 돌렸다. `origin/main`은 `1053caa`다(`git fetch` 뒤).
+
+| 검사 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0 (PASS: 30 policies / 30 trace rows / 30 acceptance cases) |
+| `mise exec -- make check` | exit 0 (web 77 tests, Go `ok` 24 package, docs 66 tests OK, compose 67 tests OK). commit 전의 작업 tree에서도 한 번 돌렸고 exit 0이었다 |
+| `git diff --check origin/main..HEAD` | 출력 없음 |
+| `python3 context/evidence/OPS-012/check_phrases.py` (main의 수동 전환 문장 검사) | exit 0 (`PASS: REMAINS 0, lists not in one place 0`). 처음 돌렸을 때는 `REMAINS 1`이었다: `docs/adr/ADR-040.md`의 한 줄(결정 8의 항)이 지시 30 9항의 "기존 Phase 승인 절차에 따라"를 인용하고 ADR-038을 이름으로 적지 않았다. 지시 33으로 더한 줄이 아니라 이 변경이 처음부터 가진 줄이고, 그 검사가 이 branch에 들어온 뒤(merge `6b17280`)로 한 번도 돌리지 않아 몰랐다. 그 줄에 날짜가 있는 주를 달았다(그 절차는 지시 31로 바뀌었고 지금의 규칙은 ADR-038이다). 지시 33으로 더한 줄에 걸린 것은 없다 |
+| gate 파일의 `git diff --numstat origin/main..HEAD` | 삭제는 모두 0. AGENTS.md 2, CLAUDE.md 2, `prompts/MASTER_PROMPT.md` 1, `prompts/roles/coding.md` 1, P2.md 13, P3.md 7, P4.md 5, P5.md 5, P6.md 4, P7.md 5. `GEMINI.md`, `policies/`, 헌법, `.github/`, `scripts/`, `Makefile`에는 diff가 없다 |
+| 금지 경로 | 제품 code, `.github/`, `scripts/`, `Makefile`, `db/`, `policies/`, 헌법, 추적표, `evals/`, `GEMINI.md`, P1 prompt, P1 gate 보고서, ADR-036, ADR-038, `context/BACKLOG.yaml`에 diff가 없다. `api/`는 `api/CONTRACTS.md`뿐이다(이번에 바꾸지 않았다). 앞 회차까지 건드리지 않던 `prompts/MASTER_PROMPT.md`와 `prompts/roles/coding.md`에 한 줄씩 있다: 지시 33이 든 자리다 |
+| 기존 글의 보존(`origin/main..HEAD`의 지운 줄) | 21줄. 13줄은 앞 회차와 같다(모두 그 줄로 시작하는 새 줄을 갖는다). 새 8줄은 모두 `context/ACTIVE_TASKS.yaml`의 delivery 값이다: OPS-012의 `main_verified`와 OPS-009의 `implemented`·`pr`은 끝에 글을 더한 것이고(닫는 따옴표 앞까지가 새 줄의 앞머리다), OPS-009의 `status`·`ci`·`review`·`merged`·`main_verified`는 값이 바뀐 것이다(IN_PROGRESS → DONE, PENDING·NO → YES. `ci`와 `review`는 앞의 글을 새 머리 뒤에 그대로 두었다). 검사 script는 8줄 가운데 6줄을 앞머리가 아닌 것으로 세고, `merged`·`main_verified`의 "NO" 두 줄은 다른 task의 같은 꼴의 줄 때문에 세지 않는다: 그래서 손으로 갈라 적었다 |
+| 더한 줄의 개인 정보 검사 | `+` 줄 2,630개. 걸린 것 14줄은 앞 회차와 같은 줄이다(Reference 저장소의 공개 URL 12, 값이 아닌 줄 2). 새 파일 둘(지시 33의 기록, OPS-009의 조회 기록)에는 걸린 것이 없다: 조회 기록은 점검 도구의 출력 가운데 저장소의 주소와 장비의 경로를 적는 줄을 싣지 않았다 |
+| 바뀐 문서의 상대 link | 593개, 죽은 것 0 |
+| 표의 열 수(이번에 바꾼 문서) | 584줄, 어긋난 것 0 |
+| `context/ACTIVE_TASKS.yaml` | JSON으로 읽힌다 |
+| 지시 33의 기록과 받은 원문 | code block 안의 글이 `diff`로 같다 |
+| registry와 backlog 변경 목록 | main의 `context/BACKLOG.yaml`(항목 234)과 `14c2664`의 것을 항목마다 견주었다: 다른 항목은 BL-102 하나(note)이고 목록이 든 54개에 없다 |
+| CI | 이 commit의 run은 없다(올라가지 않았다). PR #52의 head는 `dc3ac33` 그대로다 |
+| `git status --short` | 출력 없음 |
+
+돌리지 않은 것: `make test-integration`, `make test-compose`, e2e(제품 code를 바꾸지 않았다: PR의 CI가 돌린다).
 
 ## 소유자에게 확인을 구하는 읽기 (승인 요청과 함께)
 
