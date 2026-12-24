@@ -384,3 +384,21 @@ macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN
 **조정 agent가 고친 문서(구현자가 "조정자"로 넘긴 것).** `docs/adr/ADR-026.md` (3): 날짜와 리뷰의 id를 단 문장을 더했다(네 번째 멈춤 문장 `was stopped by a signal`, `cat-file`도 멈춤 문장을 낸다는 것, 멈춘 것을 가르는 확인은 저장소를 보는 다섯과 version이라는 것, `ErrInvalid`인지는 그대로라는 것, 시작하지 못한 git은 그대로 실패 문장이라는 것). 앞의 문장은 지우지 않았다. `docs/runbooks/RECOVERY.md` 3단계: `backup: git version failed`(A-O4), 새 멈춤 문장과 그것이 되풀이될 때 볼 것(B-R2-1·R2-2), `cat-file`(A-N1, B-R2-3), 출력 한도는 다시 돌려도 같다는 것과 10분으로 모자란 저장소(A-N2 (b), B-N2), 허용 목록의 key 아홉 개(A-N2 (c), B-N2), 손으로 돌리는 명령의 환경에서 다른 것(B-N1), 표준 입력이 비면 `rev-list`가 0으로 끝난다는 것과 commit을 읽을 때 `row_security = off`로 읽으라는 것(A-N2 (a))을 적었다. `SET row_security = off`에서 정책에 걸러지는 질의가 오류가 된다는 것은 PostgreSQL의 문서에 적힌 동작이고 검사의 code가 쓰는 방식이다(`internal/backup/inventory.go`): 이 runbook의 문장대로 손으로 해 보지는 않았다.
 
 **아직 이 PR에 없는 것(merge 전에 넣는다, A-N3·B-R2-4).** task 기록(P1-004J의 상태와 delivery, `expected_files`에 `docs/runbooks/RECOVERY.md`와 증거 directory), BL-141·BL-182의 상태와 `related_pr`·`verification_evidence`, 추적성 표와 상태 문서(HANDOFF, PROJECT_STATUS), 위 두 표가 registry로 넘긴 것의 등록(2차의 것: 시작하지 못한 git — B-R2-2의 나머지, A-O2, A-O3·B-N3, B-N6. ADR-026의 "(backlog에 적는다)" 두 곳). `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 세 까닭(승인된 ADR-026의 글, DB 권한 inventory를 읽는 code, 비밀이 있을 수 있는 경로의 거부 문장)과 runbook 3단계가 바뀐다는 것을 적는다.
+
+### 바뀐 범위 재리뷰와 그 뒤에 고친 문서 (2026-12-25)
+
+2차를 본 같은 두 reviewer가 `234c3dc..0f0b487`을 보았다. 둘 다 **PASS**다(high·medium 없음). 아래는 조정 agent가 두 보고서를 옮겨 적은 것이고, 심각도는 reviewer가 준 그대로다.
+
+| reviewer·ID | 심각도 | 내용 | 처리 |
+|---|---|---|---|
+| A: N1, N2 (a)(b)(c), O1, O4 / B: R2-1, R2-2(신호로 끝난 git), R2-3, N1, N2, N5 | — | 2차의 지적 | reviewer가 닫았다. B-R2-1은 측정으로 닫았다: process group 전체에 신호를 보낸 실행에서 확인이 실패했다거나 commit이 없다는 문장으로 읽힌 것은 B의 125회 가운데 0, A의 60회 가운데 0이다(A가 같은 방법으로 잰 `234c3dc`의 code는 60회 가운데 13). |
+| A-N3, B-R2-4 | low | task 기록과 registry가 아직 PR에 없다 | 열려 있다. 아래 "아직 이 PR에 없는 것" 그대로 merge 전에 넣는다. |
+| A-R3-1, B-R3-2 | low | git이 제 잘못으로 죽은 경우(SIGSEGV·SIGBUS·SIGABRT)도 `was stopped by a signal`로 읽히는데 runbook은 신호를 보낸 쪽만 찾으라고 한다. 세트는 그때에도 거부된다 | 이 commit에서 runbook 3단계와 ADR-026 (3)에 그 경우를 적었다. 실제 git을 상한 data로 죽여 보지는 않았다(두 reviewer도 대역 git으로 보았다). |
+| A-R3-2, B-R3-1 | low | Windows에서는 `ExitCode()`가 −1이 되지 않아 이 분기를 타지 않는데 문서가 그것을 말하지 않는다 | 이 commit에서 ADR-026 (3)과 runbook에 "POSIX의 것"임을 적었다. Windows에서 신호로 끝난 git을 가르는 일은 registry로 넘긴다(module `internal/backup`의 `gitStopReason`, 조건: 이 검사를 Windows native에서 돌릴 때. Windows의 항목들과 함께). |
+| B-N1 | note | ADR의 문장이 Ctrl-C가 늘 `was stopped by a signal`인 것처럼 읽힌다 | 이 commit에서 ADR-026 (3)에 대개 `was interrupted`라는 것을 적었다. |
+| B-N3 | note | `backup: git version produced more output than the limit`에는 "그 저장소"가 없다 | 이 commit에서 runbook에 한 구절을 더했다. |
+| B-N2 | note | `PATH`의 git이 `exec`하지 않는 wrapper이면 신호가 종료 상태 128+n으로 바뀌어 실패 문장으로 읽힌다 | 고치지 않았다: 환경에 따른 것이고 본 적이 없다. registry의 "시작하지 못한 git" 항목에 조건으로 함께 적는다. |
+| B-N4 | note | `cat-file` 멈춤 문장의 `displayPath`를 잡는 test가 없다(그 경로는 UUID 둘이다) | 고치지 않았다(동등한 변형). |
+| A의 관찰 둘 | 관찰 | `config_scopes`에 `SELECT`가 없는 role은 "행 없음"이 아니라 권한 오류를 받는다. `cat-file` 멈춤 문장은 어느 revision에서 멈췄는지 말하지 않는다 | 고치지 않았다. 둘째는 registry의 A-O3·B-N3 항목(운영자가 읽는 문장)에 함께 적는다. |
+
+이 commit이 바꾼 것은 문서뿐이다(`docs/adr/ADR-026.md`, `docs/runbooks/RECOVERY.md`, 이 파일). code와 test는 `0f0b487` 그대로다. 위 "아직 이 PR에 없는 것"에 더한다: R3의 Windows 항목과 B-N2의 조건의 등록.
