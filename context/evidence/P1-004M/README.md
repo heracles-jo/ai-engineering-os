@@ -122,3 +122,44 @@ changed='^Test(IdleEventStreamTLS|BlockedEventStreamTLS|WriteLimitHandoff|EventW
 > **(2026-12-25에 더한 것, P1-004M)** 위의 ‘socket buffer가 찼을 때만’은 HTTP/1.1에서 쓰기가 막히는 예다. HTTP/2에서는 상대가 stream의 흐름 제어 창을 늘려 주지 않아도 쓰기가 막힐 수 있다. 10초는 handler가 쓰기와 flush에 건 한도다. reader가 사라진 때부터 세지 않는다. HTTP/2에서 END_STREAM을 붙인 빈 DATA는 창을 쓰지 않지만 연결 쓰기가 막히면 END_STREAM과 reset도 기다릴 수 있다. 현재 서버에는 HTTP/2 연결 쓰기 자체의 한도가 없다.
 
 ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 한도를 쓴다”는 그대로 맞는다. 그 문장은 바꾸지 않는다. 승인된 ADR의 변경은 조정 agent가 맡고 merge 때 소유자의 명시 승인을 받는다.
+
+## 조정 agent의 실행 결과와 결정 (2026-12-25)
+
+이 절은 조정 agent(Claude Code)가 썼다. 위의 절들은 구현자(Codex CLI)의 글이고 내용을 바꾸지 않았다. 여기의 실행은 작성자 쪽의 확인이고 독립 리뷰가 아니다.
+
+**이 task가 생긴 까닭.** P1-004K(PR #56)의 독립 리뷰 2차에서 reviewer B가 그 변경 밖에서 이 결함을 찾아 실제 listener로 재현했고, 결함 자체는 medium으로 본다고 적었다(그 변경에 대한 지적은 아니다. main에도 같다). reviewer가 medium으로 본 실제 제품 결함을 backlog로 옮겨 P1 gate를 지나가지 않는다([ADR-038](../../../docs/adr/ADR-038.md) 결정 2의 조건 7, 결정 4). 그래서 등록만 하지 않고 지금 고친다. 같은 파일을 바꾸므로 P1-004K의 branch 위에 쌓았다. task 기록과 registry(BL-048의 그 줄, 아래 "아직 이 PR에 없는 것")는 P1-004K의 기록 commit이 들어온 뒤 이 PR 안에서 올린다.
+
+**commit.** `c473578`(구현자의 첫 수정), `f55f7c7`(구현자의 후속 수정: HTTP/1.1의 끝맺음 기한) — 둘 다 구현자의 작업 파일을 내용 그대로 commit했다. `432f295`는 P1-004K의 head(`294843a`: 문서만 바뀐 commit)를 합친 것이다. 그 뒤의 commit이 ADR-019의 문장 둘과 이 절이다.
+
+**리뷰 전에 조정 agent가 물은 것.** 첫 수정(`c473578`)을 commit한 뒤, 리뷰에 올리기 전에 구현자에게 물었다: frame마다 기한을 풀면, handler가 돌아간 뒤 응답을 끝내는 쓰기는 무엇이 끊는가. 구현자가 test로 HTTP/1.1에서 끝맺음 쓰기의 한도가 없어진 것을 재현했고(읽지 않는 상대에게 11초 뒤에도 쓰는 중) 고쳤다(위 "후속 확인" 절). HTTP/2에서 연결의 쓰기 자체가 막히면 stream의 끝(END_STREAM)과 reset도 그 뒤에서 기다린다는 것은 이 변경 전의 code에서도 같다고 구현자가 재현했다: 이 PR이 만든 것이 아니고 이 PR이 고치지도 않는다. ADR-019 한계 14에 적었고 registry에 올린다.
+
+**조정 agent의 실행**(loopback과 Docker가 되는 장비, macOS arm64, Go 1.27.5. 다른 검사와 리뷰가 함께 돌아 load average 24쯤이었다). 대상은 `432f295`의 code다(그 뒤의 commit은 문서만 바꾼다).
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/controlplane` | 출력 없음 |
+| `go vet ./internal/controlplane/... ./cmd/controlplane/...`, 같은 것에 `-tags integration` | 0, 0 |
+| 새 test와 바뀐 test(`TestIdleEventStreamTLS`, `TestBlockedEventStreamTLS`, `TestEventWriteFailureClearsDeadline`, `TestWriteLimit…`, `TestHTTP1EventTermination`, `TestHTTP2EventTermination`) `-race -count=50` | ok (22.2초). `GOMAXPROCS=1`: ok (13.7초) |
+| `go test -race -count=5 ./internal/controlplane/... ./cmd/controlplane/... ./internal/events/...` | ok (16.4초, 125.7초, 6.4초). `GOMAXPROCS=1`: ok (14.9초, 358.0초, 6.5초) |
+| `make check` | 0 |
+| `make test-integration`(일회용 PostgreSQL) | 0, package 25개 ok (`cmd/controlplane` 22.8초, `internal/controlplane` 249.4초, `internal/events` 7.4초, `internal/gateway` 31.6초, `internal/worker/configsync` 280.4초) |
+| `git diff --check origin/main..HEAD` | 0 |
+
+후속 수정 전의 `c473578`에서도 새 test 50회(두 설정)와 세 package의 race 5회(두 설정)는 통과했다. 그 실행은 후속 수정이 와서 `make check` 전에 멈췄고, 위 표는 그 뒤 처음부터 다시 돌린 것이다.
+
+**실제 연결에서 본 것(조정 agent, 저장소 밖의 임시 test를 overlay로 끼워 한 번 돌렸다. 저장소에는 없다).** 실제 router의 stream handler를 실제 loopback TCP 위의 TLS로 띄우고(`httptest`의 TLS 서버, 쓰기 한도 1초, keepalive 2.5초, 서버 `WriteTimeout` 4초, 실제 시계) 조용한 stream을 11초 읽었다.
+
+| | HTTP/1.1 | HTTP/2 |
+|---|---|---|
+| 이 head | 11초 동안 keepalive 4번, 끊기지 않음 | 11초 동안 keepalive 4번, 끊기지 않음 |
+| `events.go`만 이 task 전(`294843a`)의 것으로 바꿈 | 11초 동안 keepalive 4번 | **1.00초에 reset**(`stream error: … INTERNAL_ERROR`), keepalive 0번 |
+
+즉 결함은 실제 연결에서 쓰기 한도 시각에 나타나고, 이 수정 뒤에는 쓰기 한도(1초)와 서버의 쓰기 한도(4초)를 모두 넘겨도 stream이 산다. 한 번씩 돌린 것이고 실제 시계에 기댄다. 읽지 않는 상대를 끊는 쪽은 실제 socket에서 보지 않았다(socket buffer가 차야 쓰기가 막힌다): 그 약속은 구현자의 pipe 위 test가 붙든다.
+
+**ADR-019에 더한 문장.** 구현자가 제안한 문장을 바탕으로 조정 agent가 썼다. 결정 8의 첫 문단 끝과 한계 14의 끝에 날짜를 달아 더했고 앞의 글은 지우거나 고치지 않았다. 구현자의 제안과 다른 점: 결함이 어떻게 드러났는지(HTTP/1.1에서는 왜 드러나지 않았는지, 누가 어떻게 재현했는지, 실제 브라우저로 본 것은 아니라는 것)와 받지 않는 reader가 10초 뒤 끊기는 것이 protocol마다 어떤 꼴인지를 더 적었다. [ADR-024](../../../docs/adr/ADR-024.md) 결정 2의 문장("event stream은 응답을 시작하면 쓰기마다 제 한도를 쓴다")은 그대로 맞아 고치지 않았다.
+
+**하지 않은 것.** 실제 브라우저(EventSource), Linux에서의 실행(CI가 돈다), 앞에 reverse proxy를 둔 경로, 실제 socket의 buffer와 재전송 한도, 부하에서의 분포. BL-048의 e2e(실제 TLS listener에서 HTTP/2로 36초 넘게 이어지고 끊었다 붙였을 때 `Last-Event-ID` 뒤부터 받는다)는 남는다.
+
+**아직 이 PR에 없는 것(merge 전에 이 PR 안에서 넣는다).** P1-004M의 task 기록(`context/ACTIVE_TASKS.yaml`), BL-048의 구성원 `sse-over-https-http2-unverified`와의 연결과 그 줄의 지금 상태, registry에 올릴 것 — HTTP/2 연결의 쓰기 자체에 한도가 없다는 것(위), 구현자가 허용 경로 밖에서 본 것(`cmd/controlplane/browser_tls_test.go`의 `startBrowser`가 바로 난 bind 실패를 10초 기다린 뒤에야 알린다), P1-004K의 3차 리뷰가 이 task의 기록에 적으라고 한 것(`TestWriteLimitHandoff`의 event stream 경우는 이 task에서 바뀌었다: 10·25·40초의 기한을 기대하던 단언이 쓰기마다 푸는 순서를 기대한다), 독립 리뷰가 남기는 low —, 추적표와 HANDOFF·PROJECT_STATUS. `context/BACKLOG.yaml`은 P1-004K의 기록 commit도 고치므로 그것이 이 branch에 들어온 뒤에 쓴다.
+
+**승인.** merge 전에 소유자의 명시 승인이 필요하다: 승인된 ADR-019의 글에 문장을 더한다(결정 8, 한계 14). 함께 바뀌는 것은 `internal/controlplane/events.go`의 쓰기 기한을 거는 때와 푸는 때다. 계약(`/v1/events`의 형식과 상태 code), 인증·세션, migration, 의존성은 바뀌지 않는다. 이 PR은 P1-004K(PR #56) 위에 쌓여 있어 그 PR이 먼저 main에 들어가야 한다.
