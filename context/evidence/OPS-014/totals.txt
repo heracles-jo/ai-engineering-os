@@ -1,9 +1,9 @@
 base: origin/main (b0eca3d)
                                             before   after  change
-items                                          234     269     +35
-open                                           190     224     +34
+items                                          234     270     +36
+open                                           190     225     +35
 closed                                          44      45      +1
-status NEEDS_APPROVAL                           89      99     +10
+status NEEDS_APPROVAL                           89     100     +11
 status SCHEDULED                                55      73     +18
 status BLOCKED                                  23      22      -1
 status READY                                    19      27      +8
@@ -13,15 +13,15 @@ status DUPLICATE                                 4       4      +0
 status SUPERSEDED                                6       6      +0
 status ACCEPTED_LIMITATION                      16      16      +0
 status REJECTED                                  1       1      +0
-open approval_required decision                 89      99     +10
+open approval_required decision                 89     100     +11
 open approval_required merge                    52      64     +12
 open approval_required no                       49      61     +12
 open priority Critical                           2       2      +0
 open priority High                              34      41      +7
 open priority Medium                            77      89     +12
-open priority Low                               71      87     +16
+open priority Low                               71      88     +17
 open priority Enhancement                        6       5      -1
-open target P1                                  49      49      +0
+open target P1                                  49      50      +1
 open target P2                                  74     103     +29
 open target P3                                  23      23      +0
 open target P4                                  10      10      +0
@@ -30,9 +30,9 @@ open target P6                                   2       1      -1
 open target P7                                  10      15      +5
 open target 관련 모듈 변경 시                          16      17      +1
 open with related_task                          45      44      -1
-member lines                                  1303    1351     +48
+member lines                                  1303    1353     +50
 
-new items: 35
+new items: 36
   BL-235  merge    SCHEDULED             High        P2   OS에 기대는 code의 경계가 없다: process·경로·권한·환경·service를 다루는 code가 package마다 흩어
   BL-236  decision NEEDS_APPROVAL        High        P2   Windows에서 Worker의 key와 state 파일을 지키는 방식이 정해져 있지 않다(지금의 검사는 POSIX 권한 bi
   BL-237  merge    SCHEDULED             High        P2   process tree의 종료가 없다: Windows의 job object도 Unix의 process group도 지금 cod
@@ -68,6 +68,7 @@ new items: 35
   BL-267  no       BLOCKED               Medium      P2   P1-004B의 리뷰받은 head와 제안 task의 출처 commit을 원격에 두는 것: 그 commit들의 주소가 BL-05
   BL-268  merge    BLOCKED               Low         P2   P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round
   BL-269  merge    SCHEDULED             Low         관련 모 internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의
+  BL-270  decision NEEDS_APPROVAL        Low         P1   HANDOFF의 미병합·승인 대기 PR의 지금 상태(BL-156에서 옮겼다)는 GitHub의 PR 기록을 소유자의 로그인으로
 
 removed items: 0
 items whose status, approval class, priority, target or task link changed: 12

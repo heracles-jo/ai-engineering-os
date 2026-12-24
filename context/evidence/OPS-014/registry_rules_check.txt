@@ -1,4 +1,4 @@
-registry_rules_check: 269 items, 62 tasks
+registry_rules_check: 270 items, 62 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -141,7 +141,8 @@ R19 statements (protected_reading), as the items carry them: 87
       - BL-153 (no) changes: context/ACTIVE_TASKS.yaml의 P1-004C 기록(구현 provider)
           ADR-027 [read]: 구현 provider의 기록이 왜 중요한지의 출처다: 그 글을 고치지 않는다
           task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
-      - BL-156 (no) changes: 감사 기록(context/audits/), docs/TASK_CATALOG.md의 상태 문장, context/HANDOFF.md, 그 절을 읽은 파일과 표(context/evidence/의 그 task의 directory)
+      - BL-156 (no) changes: 감사 기록(context/audits/), docs/TASK_CATALOG.md의 상태 문장, 한 번 잰 표(그 task의 감사 기록이나 증거). context/HANDOFF.md의 미병합·승인 대기 PR의 절은 이 항목이 적지 않는다(BL-270으로 옮겼다)
+          ADR-029 [read]: 가리키기만 한다: 미병합 PR의 점검이 그 ADR의 결정대로 이 registry 밖에서 계속된다는 것을 설명이 적는다. 이 항목은 그 ADR의 글을 고치지 않고 그 점검을 자기 일로 지지 않는다
           task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
       - BL-163 (merge) changes: -
           ADR-027 [read]: 일의 출처나 근거로 이름한 것이다: 그 글을 고치지 않는다
@@ -363,7 +364,7 @@ R25 statements (start_reading), as the items carry them: 10
       - BL-091 (READY) Linux, Windows: ADR-031 한계 12의 문장과 evals/CASES.json의 remaining에 적힌 글의 낱말이다: 문장을 지금의 사실에 맞추는 일이고 그 OS에서 무엇을 돌리는 일이 아니다. Windows에서 실제로 돌리는 것은 BL-035의 일이다
       - BL-109 (READY) Windows, 실제 keychain: 한 줄("root로 도는 서버, 다른 git version, 실제 keychain, 실제 두 process, Windows의 openable")이 다섯을 함께 든다: 지금의 장비에서 볼 수 있는 셋(root로 도는 서버, 다른 git version, 실제 두 process)이 이 항목의 일이고, 실제 keychain의 몫은 BL-045에, Windows의 몫은 BL-035에 줄로 더했다
       - BL-114 (READY) 계정: e2e가 쓰는 시험 DB의 사용자 계정이다(test가 만든다): 외부 서비스나 소유자의 계정이 아니다
-      - BL-156 (READY) 소유자의: HANDOFF의 그 절의 줄이 적는 것의 이름이다(merge에 소유자의 명시 승인이 필요한지, 그 승인이 있는지). 이 항목은 그 승인을 기다리지도 받지도 않는다: 필요한지는 바뀐 경로와 승인 구분에서 끌어내고, 있는지는 PR의 본문과 main의 기록에서 읽어 있는 그대로 적는다(아직 요청하지 않았다는 것도 그 줄의 값이다). 오늘 할 수 있다: 2026-12-24에 열려 있던 여섯에 그렇게 했다
+      - BL-156 (READY) 소유자의: 옮겨 간 구절이 왜 이 항목의 것이 아닌지를 적은 말이다(소유자의 로그인으로 읽어야 하는 절). 조건이 아니다: 이 항목에 남은 구절과 줄은 소유자의 계정도 답도 기다리지 않고 오늘 할 수 있다
       - BL-189 (READY) 두 대, 실제 Mac: 소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다. 재는 도구(bench.py와 함께 쓰는 script들)는 2026-12-24에 개발 장비에, 저장소 밖에 남아 있는 것이 확인되었다(총괄 agent가 확인해 알렸다). 저장소와 원격 ref에는 없고 그 보존은 BL-123의 줄이다
       - BL-189 (READY) 소유자가: 소유자가 이미 한 승인과 정한 것을 인용한 문장이다(지시 26 §2의 12초 방식): 기다리는 답이 아니다
       - BL-189 (READY) 소유자의: 지시 26 §2가 받아들인 것 밖의 경우가 나오면 `decision` 항목으로 올린다는 문장이다: 지금 기다리는 답이 아니다
@@ -488,8 +489,9 @@ R26 readings (authorization_reading), as the items carry them: 125
           bound to BL-218: Qdrant·Neo4j·Redis를 세트에 더하는 일
           bound to BL-018: object 저장소를 세트에 더하는 일
       - BL-153 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-156 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 있다, 읽기 하나: 열려 있는 PR의 목록과 상태, 바뀐 경로, 본문을 GitHub에서 읽는다(수용 기준의 (a)–(c)). 사용자가 직접 해 둔 gh의 로그인을 그대로 쓴다: 인증 정보를 만들거나 읽거나 옮기지 않고 GitHub의 어떤 것도 바꾸지 않는다(작업 branch를 올리고 PR을 열고 CI를 읽는 것과 같은 접근이다). 2026-12-24에 그렇게 읽었다(context/evidence/OPS-014/open_pr_state.txt): 지금 있는 접근이다. 실제 provider의 인증·세션·실행, 실제 keychain, 운영 환경이 있어야 채워지는 구절이나 줄은 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-          로그인: gh가 GitHub에서 읽을 때 쓰는, 사용자가 직접 해 둔 로그인을 가리킨다. 이 항목은 로그인을 하지 않고 인증 정보를 만들거나 읽거나 옮기지 않는다: 읽기만 한다
+      - BL-156 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 이 항목에 남은 구절과 줄(문서 대조, TASK_CATALOG의 상태 문장, 한 번 잰 표)은 작업 tree와 원격의 ref에서 읽어 문서와 기록을 고치는 일이다. GitHub의 PR 기록을 소유자의 로그인으로 읽어야 하는 부분(HANDOFF의 미병합·승인 대기 PR의 절)은 그것을 맡은 `decision` 항목 BL-270으로 옮겼다(moved: source_acceptance의 그 구절과 줄의 그 몫). 실제 provider의 인증·세션·실행, 실제 keychain, 운영 환경이 있어야 채워지는 구절이나 줄은 없다 | pending decision: 없다: 남은 구절과 줄은 BL-270의 답을 기다리지 않는다(그 항목으로 옮긴 구절만 그 답을 기다린다). 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 다른 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
+          로그인: 옮겨 간 구절이 왜 이 항목의 것이 아닌지를 적은 말이다(그 절은 GitHub의 PR 기록을 사용자가 직접 해 둔 gh의 로그인으로 읽어야 적을 수 있다). 이 항목은 로그인을 쓰는 일을 하지 않는다
+          BL-270: 옮겨 간 곳의 이름이다(수용 기준의 5차 뒤의 문장, 줄 `instr7-8-parallel-dev-state-and-speed-measurement`의 괄호). 이 항목은 그 답을 기다리지 않는다: 남은 일은 어느 답에서도 같다
       - BL-163 (merge) approved value: 없다: 소유자 지시 19 §9가 이미 정한 답(Antigravity CLI)을 ADR-020과 P2 prompt에 적는다. ADR과 prompts/(gate 자체)의 글을 고치므로 `merge`다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: C1은 답을 받았다(지시 19 §9). 줄이 인용한 P2 prompt의 "사용자가 정할 것(C1, C2)" 가운데 C2는 미정이고(BL-164) 이 항목은 C1의 부분만 고친다
           C1: 소유자 지시 19 §9가 답한 물음이다: 그 답을 적는 것이 이 항목의 일이다
           C2: 줄이 고칠 문장을 인용한 것이다: C2는 BL-164가 묻고 이 항목은 건드리지 않는다
@@ -604,13 +606,13 @@ exceptions used: 4
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 269
-      open = 224
+      items = 270
+      open = 225
       PARTIALLY_IMPLEMENTED = 3
       READY = 27
       SCHEDULED = 73
       BLOCKED = 22
-      NEEDS_APPROVAL = 99
+      NEEDS_APPROVAL = 100
       VERIFIED_DONE = 18
       DUPLICATE = 4
       SUPERSEDED = 6
@@ -619,15 +621,15 @@ counts:
       open_Critical = 2
       open_High = 41
       open_Medium = 89
-      open_Low = 87
+      open_Low = 88
       open_Enhancement = 5
-      open_decision = 99
+      open_decision = 100
       open_merge = 64
       open_no = 61
-      decision_P1 = 30
+      decision_P1 = 31
       decision_later_phase = 65
       decision_module = 4
-      open_target_P1 = 49
+      open_target_P1 = 50
       open_target_P2 = 103
       open_target_P3 = 23
       open_target_P4 = 10
@@ -637,7 +639,7 @@ counts:
       open_target_관련 모듈 변경 시 = 17
       open_with_task = 44
       tasks_linked = 24
-      members = 1351
+      members = 1353
       candidates_registered = 379
       tasks = 62
 not checked by a program (applied by reading; the reading is in the items):

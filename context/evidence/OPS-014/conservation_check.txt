@@ -1,9 +1,9 @@
-conservation check of context/BACKLOG.yaml (269 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (270 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
         79  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 54 (to another item 31, done on main 14, replaced 9)
+      clauses recorded as moved inside a carried text: 55 (to another item 32, done on main 14, replaced 9)
       - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
@@ -25,6 +25,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-200 ops:adr032-agent-decided-five: "ADR-032가 main에 있고" -> done on main
       - BL-154 ops:adr032-limits-accepted: "ADR-032가 main에 있다." -> done on main
       - BL-156 ops:ops-task-records-stale-on-main: "OPS-004·006·008이 DONE이고 `delivery`의 merged·main_verified가 merge commit과 main의 CI run을 적는다." -> done on main
+      - BL-156 ops:instr7-8-parallel-dev-state-and-speed-measurement: "HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" -> BL-270
       - BL-192 ops:transition-docs-deferred-items: "runbook의 상태가 P4-000에서 바뀐다" -> BL-193
       - BL-010 p0:cases-records-stale: "AT-001은 PASSED로 올릴지 판정 근거와 함께 정한다." -> BL-211
       - BL-012 p0:at019-remaining: "요청자와 승인자의 분리 test" -> BL-190
@@ -103,8 +104,8 @@ E  candidates of open items whose member lines are in another item as well: 35 p
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
       - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: a clause of the carried text is recorded as moved to BL-269
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
-        30  hand table
-       451  same item
+        31  hand table
+       450  same item
         19  the item is closed now
          3  word for word in another open item
       - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
@@ -116,6 +117,7 @@ C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by
       - BL-123 "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" -> BL-267: "새 이름의 branch로 올린다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" / replaced
       - BL-154 "ADR-032가 main에 있고 그 한계마다 받아들인 한계인지 후속이 필요한지가 이 registry에 갈라져 있다" -> BL-154: "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다" / replaced
       - BL-156 "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)" -> done on main
+      - BL-156 "task별 PR 생성부터 merge까지의 시간과 리뷰 회차를 기존 기록으로 한 번 잰 표가 있고, HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" -> BL-270: "HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" / replaced
       - BL-177 "길이 다시 열린 때부터 재접속과 수렴까지의 시간을 여러 번 재서 분포를 적고, 줄일지(backoff의 상한, 재시도의 계기)와 목표값을 ADR에 정한다" -> BL-228: "재접속 대기의 상한(60초)이나 재시도의 계기를 바꿔 offline 뒤의 재접속을 줄일지와 그 목표값" / replaced
       - BL-177 "줄이기로 하면 그 test가 있다" -> BL-228: "그것을 고정하는 test가 있다"
       - BL-178 "큰 directory와 부하가 있는 장비에서 가벼운 확인의 CPU 비용을 잰 값이 있고, 간격을 늘리기로 하면 그 규칙과 그때의 30초 산수가 ADR-034에 있으며 test가 그것을 고정한다" -> BL-228: "부하가 큰 장비에서 가벼운 확인의 간격을 늘릴지와 그 규칙" / replaced
