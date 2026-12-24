@@ -435,8 +435,9 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// heartbeat 끊김 감지: a stream without heartbeats ends when the lease
-// does, and heartbeats keep it open past the lease.
+// TestLease checks the exact expiry after Hello and after heartbeats,
+// including write deadline refreshes, on a virtual clock. Both transports
+// must carry the acks and expiry status and close the registry session.
 func TestLease(t *testing.T) {
 	t.Run("clock", checkLeaseClock)
 	bothTransports(t, leaseEnds)
@@ -445,11 +446,14 @@ func TestLease(t *testing.T) {
 func leaseEnds(t *testing.T, wss bool) {
 	h := start(t, nil)
 	h.wss = wss
-	s := h.worker()
-	send(t, s, hello(workerproto.Version))
-	// Queue both writes before waiting for the replies. A scheduler
-	// delay while reading the Hello ack must not consume the lease.
-	send(t, s, heartbeat(2))
+	var s stream
+	// Hold VerifyPeer until both messages are queued. Waiting to
+	// schedule the second Send cannot consume either server timer.
+	h.reg.set(func(*fakeRegistry) {
+		s = h.worker()
+		send(t, s, hello(workerproto.Version))
+		send(t, s, heartbeat(2))
+	})
 	wantAck(t, s, 1, 1)
 	wantAck(t, s, 2, 2)
 	// Check the wire status and registry cleanup here. checkLeaseClock

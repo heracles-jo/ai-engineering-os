@@ -192,7 +192,7 @@ func TestWSSRejectsText(t *testing.T) {
 	}
 }
 
-// Exercise the credentials on a real TLS socket without trusting the
+// Exercise the credentials over TLS on bufconn without trusting the
 // server. A pin failure must end the handshake before the HTTP request.
 func TestWSSChecksServer(t *testing.T) {
 	id, err := InitIdentity(caDir(t), testNow)

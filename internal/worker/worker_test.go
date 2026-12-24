@@ -1186,9 +1186,14 @@ func TestRunBacksOff(t *testing.T) {
 			o.HeartbeatInterval = interval
 			o.Transport, o.MinBackoff, o.MaxBackoff = GRPC, min, time.Minute
 		})
-		waitFor(t, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 || streamStalled(r) })
+		defer func() {
+			t.Logf("attempts=%d heartbeat received=%t; Worker log:\n%s", len(script.times()), len(beat) != 0, r.logs)
+		}()
+		waitForLogged(t, r, "the attempt after a stream that was accepted", func() bool { return len(script.times()) >= failures+2 || streamInterrupted(r) })
+		// Ignore cancellation caused by stopping the next attempt.
+		interrupted := streamInterrupted(r)
 		r.stop()
-		if streamStalled(r) {
+		if interrupted {
 			return false
 		}
 		if len(beat) != 1 || !strings.Contains(r.logs.String(), `"msg":"connected"`) {
@@ -1400,6 +1405,21 @@ func withResponsiveStream(t *testing.T, exercise func(time.Duration) bool) {
 	t.Fatal("no uninterrupted exchange in three runs")
 }
 
-func streamStalled(r *running) bool {
-	return strings.Contains(r.logs.String(), `"error":"`+describe(errStalled)+`"`)
+// A silence cut during a state change can return stateError directly,
+// bypassing why(err). Count only cancellation of the stream's work,
+// never an arbitrary Unavailable or a storage failure.
+func streamInterrupted(r *running) bool {
+	logs := r.logs.String()
+	if strings.Contains(logs, `"error":"`+describe(errStalled)+`"`) {
+		return true
+	}
+	for line := range strings.SplitSeq(logs, "\n") {
+		if strings.Contains(line, `"errorClass":"cancelled"`) &&
+			(strings.Contains(line, `"msg":"could not record the state"`) ||
+				strings.Contains(line, `"msg":"could not keep an update"`) ||
+				strings.Contains(line, `"msg":"could not drop a spent key"`)) {
+			return true
+		}
+	}
+	return false
 }

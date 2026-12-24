@@ -89,7 +89,11 @@ func (s *updateScript) snapshot() (hellos []*workerv1.Hello, certs [][]byte, got
 
 func startUpdateScript(t *testing.T, serve func(attempt int, stream serverStream, hello *workerv1.Hello) error) (*plane, *updateScript) {
 	t.Helper()
-	s := &updateScript{serve: serve}
+	return startUpdateScriptAt(t, time.Now(), &updateScript{serve: serve})
+}
+
+func startUpdateScriptAt(t *testing.T, at time.Time, s *updateScript) (*plane, *updateScript) {
+	t.Helper()
 	t.Cleanup(func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -101,7 +105,7 @@ func startUpdateScript(t *testing.T, serve func(attempt int, stream serverStream
 	if err := keyfile.MakeDir(p.dir); err != nil {
 		t.Fatal(err)
 	}
-	id, err := gateway.InitIdentity(p.dir, time.Now())
+	id, err := gateway.InitIdentity(p.dir, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,6 +292,24 @@ func renewal(seq uint64, der []byte) *workerv1.ControlEnvelope {
 		RenewedCertificate: &workerv1.RenewedCertificate{Certificate: der}}})
 }
 
+// Log each attempt, including a discarded one or a Fatal in a wait.
+// Keep CSR contents and certificate bytes out of the failure report.
+func (s *updateScript) logExchange(t *testing.T, r *running) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var seqs, acks []uint64
+	for _, hello := range s.hellos {
+		seqs = append(seqs, hello.GetLastControlSeq())
+	}
+	for _, msg := range s.got {
+		if a := msg.GetAck(); a != nil {
+			acks = append(acks, a.GetSeq())
+		}
+	}
+	t.Logf("streams=%d reconnect=%t Hellos=%v LastControlSeq=%v messages=%d ack seqs=%v script errors=%v; Worker log:\n%s",
+		s.streams, s.streams > 1, s.hellos, seqs, len(s.got), acks, s.errs, r.logs)
+}
+
 // A retry gets its own script, enrollment and Worker. In particular a
 // later Hello can never complete an exchange from an interrupted run.
 func renewalScenario(t *testing.T, name string, exercise func(*testing.T, time.Duration) bool) {
@@ -319,7 +341,7 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 				renewed     atomic.Pointer[[]byte]
 				issuedOn    atomic.Int64
 				deferredCSR = make(chan string, 1)
-				acked       = make(chan struct{}, 1)
+				cutOn       atomic.Int64
 			)
 			p, script := startUpdateScript(t, nil)
 			p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
@@ -368,13 +390,6 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 				}
 				sent := len(replay) > 0 || hello.GetLastControlSeq() >= 1
 				return script.answerAfter(stream, replay, func(msg *workerv1.WorkerEnvelope) error {
-					if msg.GetAck().GetSeq() == 1 {
-						select {
-						case acked <- struct{}{}:
-						default:
-						}
-						return nil
-					}
 					csr := msg.GetHeartbeat().GetRenewalCsr()
 					if csr == "" || sent {
 						return nil
@@ -394,17 +409,25 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 					if lost {
 						// End before the next Recv. Only the next Hello can
 						// tell this gateway that the update was kept.
+						cutOn.Store(int64(attempt))
 						return status.Error(codes.Unavailable, "cut before ack")
 					}
 					return nil
 				})
 			}
 			r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
-			// Losing the stream before the CSR or between keeping the
-			// update and delivering its ack invalidates this setup.
+			defer script.logExchange(t, r)
 			wait := func(what string, ready func() bool) bool {
-				waitForLogged(t, r, what, func() bool { return streamStalled(r) || ready() })
-				if streamStalled(r) {
+				waitForLogged(t, r, what, func() bool {
+					// After issuance in the lost-ack case, let the Worker
+					// reconnect and replay. Judge the cut by the next Hello
+					// even if stateError or a stall was logged first.
+					if lost && renewed.Load() != nil {
+						return ready()
+					}
+					return ready() || streamInterrupted(r)
+				})
+				if !ready() {
 					r.stop()
 					return false
 				}
@@ -421,9 +444,6 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 				st := loadedState(t, dir)
 				return st.KeyID != old.KeyID && st.ControlSeq == 1
 			}) {
-				return false
-			}
-			if !lost && !wait("gateway receipt of the renewal ack", func() bool { return len(acked) > 0 }) {
 				return false
 			}
 			opened := func() int {
@@ -444,7 +464,22 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 			r.stop()
 
 			hellos, certs, got := script.snapshot()
+			// A wrong ack is a failure even on an interrupted stream.
+			var ackSeen bool
+			for _, m := range got {
+				if a := m.GetAck(); a != nil {
+					if a.GetSeq() != 1 {
+						t.Fatalf("ack seq %d, want 1", a.GetSeq())
+					}
+					ackSeen = true
+				}
+			}
+			// first is zero-based, n is one-based. The Hello immediately
+			// after issuance is hellos[n].
 			first, n := opened(), int(issuedOn.Load())
+			if late && n != 1 && streamInterrupted(r) {
+				return false
+			}
 			if late && n != 1 {
 				t.Fatalf("late issuance did not use the first stream: %d", n)
 			}
@@ -462,14 +497,34 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 			if first < n || hellos[first].GetLastControlSeq() != 1 {
 				t.Fatalf("the stream with the renewed certificate is %d (issued on %d): %v", first+1, n, hellos[first])
 			}
-			var ackSeen bool
-			for _, m := range got {
-				if m.GetAck().GetSeq() == 1 {
-					ackSeen = true
+			// The first Hello with the new certificate must immediately
+			// follow the cut. An old certificate and seq 0 instead mean
+			// the update wasn't kept there. An ack of its replay proves
+			// nothing about recovery from a lost ack.
+			if lost && first > n {
+				logs := r.logs.String()
+				// A failed Send or the scripted Unavailable can also
+				// beat delivery. Do not excuse an actual storage error.
+				if streamInterrupted(r) || (strings.Contains(logs, `"error":"Unavailable"`) &&
+					!strings.Contains(logs, `"msg":"could not keep an update"`)) {
+					t.Log("cut before keep; next Hello still on old certificate at seq 0")
+					return false
 				}
+				t.Fatalf("unexpected replay after stream %d, switched on %d", n, first+1)
 			}
-			if ackSeen == lost {
-				t.Fatalf("gateway read ack=%v, stream cut before ack=%v", ackSeen, lost)
+			if lost && cutOn.Load() != int64(n) {
+				t.Fatalf("issued on %d, cut on %d", n, cutOn.Load())
+			}
+			if lost && ackSeen {
+				t.Fatal("gateway read ack despite cut before Recv")
+			}
+			// ended waits just one interval after CloseSend. A new Hello
+			// at seq 1 without a recorded ack ends this observation even
+			// when the silence timer never fired. Require actual receipt
+			// in a fresh run, or fail after the bounded attempts.
+			if !lost && !ackSeen {
+				t.Log("renewed Hello at seq 1 before gateway observed ack")
+				return false
 			}
 			st := loadedState(t, dir)
 			sum := sha256.Sum256(der)
@@ -630,17 +685,10 @@ func newKeyOrPanic() *ecdsa.PrivateKey {
 // once: it never renewed.)
 func TestRenewalWithASkewedClock(t *testing.T) {
 	var issued atomic.Int32
-	script := &updateScript{}
-	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), script: script}
-	if err := keyfile.MakeDir(p.dir); err != nil {
-		t.Fatal(err)
-	}
+	var renewed atomic.Pointer[[]byte]
+	var issuance sync.Mutex
 	// The gateway's own certificate is valid by the Worker's clock too.
-	id, err := gateway.InitIdentity(p.dir, time.Now().Add(-time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.serve(id)
+	p, script := startUpdateScriptAt(t, time.Now().Add(-time.Hour), &updateScript{})
 	p.set(func(p *plane) { p.lifetime = 3 * time.Minute })
 	dir := p.enroll()
 	old := loadedState(t, dir)
@@ -648,13 +696,24 @@ func TestRenewalWithASkewedClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
-		return script.answer(stream, func(msg *workerv1.WorkerEnvelope) error {
+	script.serve = func(_ int, stream serverStream, hello *workerv1.Hello) error {
+		var replay []*workerv1.ControlEnvelope
+		if der := renewed.Load(); der != nil && hello.GetLastControlSeq() == 0 {
+			replay = append(replay, renewal(1, *der))
+		}
+		sent := len(replay) != 0 || hello.GetLastControlSeq() != 0
+		return script.answerAfter(stream, replay, func(msg *workerv1.WorkerEnvelope) error {
 			csr := msg.GetHeartbeat().GetRenewalCsr()
-			if csr == "" || issued.Load() > 0 {
+			if csr == "" || sent {
 				return nil
 			}
-			issued.Add(1)
+			sent = true
+			issuance.Lock()
+			defer issuance.Unlock()
+			// Another stream may have issued after our replay check.
+			if der := renewed.Load(); der != nil {
+				return stream.Send(renewal(1, *der))
+			}
 			// Valid from five minutes ago by the gateway's clock, as the
 			// registry signs: in the future by the Worker's.
 			key, err := parseCSR(csr)
@@ -671,14 +730,29 @@ func TestRenewalWithASkewedClock(t *testing.T) {
 			if err != nil {
 				return script.fail(err)
 			}
-			return stream.Send(renewal(1, der))
+			issued.Add(1)
+			renewed.Store(&der)
+			// Force the interruption that used to strand this renewal.
+			return status.Error(codes.Unavailable, "cut after issuance")
 		})
 	}
 	// Ten minutes behind; three-minute certificates are in their window
 	// at once.
 	r := start(t, dir, func(o *RunOptions) { o.Now = func() time.Time { return time.Now().Add(-10 * time.Minute) } })
-	waitFor(t, "the renewed certificate in use", func() bool { return loadedState(t, dir).KeyID != old.KeyID })
-	waitFor(t, "the second stream", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 2 })
+	defer script.logExchange(t, r)
+	waitForLogged(t, r, "the renewed certificate in use", func() bool {
+		der := renewed.Load()
+		if der == nil || loadedState(t, dir).KeyID == old.KeyID {
+			return false
+		}
+		hellos, certs, _ := script.snapshot()
+		for i, cert := range certs {
+			if string(cert) == string(*der) && hellos[i].GetLastControlSeq() == 1 {
+				return true
+			}
+		}
+		return false
+	})
 	r.stop()
 	if issued.Load() != 1 {
 		t.Fatalf("%d certificates issued", issued.Load())
@@ -1180,11 +1254,7 @@ func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 				}
 			}
 			r := start(t, dir, func(o *RunOptions) { o.HeartbeatInterval = interval })
-			details := func() string {
-				script.mu.Lock()
-				defer script.mu.Unlock()
-				return fmt.Sprintf("streams=%d reconnect=%t messages=%d script errors=%v; Worker log:\n%s", script.streams, script.streams > 1, len(script.got), script.errs, r.logs)
-			}
+			defer script.logExchange(t, r)
 			var runErr error
 			select {
 			case <-continued:
@@ -1192,7 +1262,7 @@ func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 				runErr = r.wait()
 			case runErr = <-r.done:
 			case <-time.After(10 * time.Second):
-				t.Fatalf("no next CSR on the same stream; %s", details())
+				t.Fatal("no next CSR on the same stream")
 			}
 
 			// Check any result even if Run ended concurrently. Never
@@ -1201,20 +1271,20 @@ func TestRenewalContinuesOnTheSameStream(t *testing.T) {
 			case <-continued:
 				same := csrKey(t, exchange.first).Equal(csrKey(t, exchange.next))
 				if same == spent || (!spent && !exchange.ack) {
-					t.Fatalf("same key=%t, update ack=%t, next CSR seq=%d; %s", same, exchange.ack, exchange.nextSeq, details())
+					t.Fatalf("same key=%t, update ack=%t, next CSR seq=%d", same, exchange.ack, exchange.nextSeq)
 				}
 			default:
-				if !streamStalled(r) {
-					t.Fatalf("stream ended before next CSR: %v; %s", runErr, details())
+				if !streamInterrupted(r) {
+					t.Fatalf("stream ended before next CSR: %v", runErr)
 				}
 			}
 			hellos, _, _ := script.snapshot()
-			if len(hellos) != 1 || runErr != nil || streamStalled(r) {
-				if streamStalled(r) && (runErr == nil || errors.Is(runErr, ErrIncompatible)) {
-					t.Logf("silence timeout interrupted the exchange; %s", details())
+			if len(hellos) != 1 || runErr != nil || streamInterrupted(r) {
+				if streamInterrupted(r) && (runErr == nil || errors.Is(runErr, ErrIncompatible)) {
+					t.Log("stream cancellation interrupted the exchange")
 					return false
 				}
-				t.Fatalf("unexpected reconnect or Run error: %v; %s", runErr, details())
+				t.Fatalf("unexpected reconnect or Run error: %v", runErr)
 			}
 			// If another tick overtook the spent answer, seq had
 			// already advanced when the Worker processed it. Require

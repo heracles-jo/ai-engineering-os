@@ -92,6 +92,8 @@ func (g *twoCertGateway) Connect(stream serverStream) error {
 	}
 }
 
+const connectionAge = 300 * time.Millisecond
+
 // start serves on a new listener and returns its address.
 func (g *twoCertGateway) start(clientCAs *x509.CertPool) string {
 	g.t.Helper()
@@ -108,7 +110,7 @@ func (g *twoCertGateway) start(clientCAs *x509.CertPool) string {
 		},
 	})
 	srv := grpc.NewServer(grpc.Creds(creds),
-		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionAge: 300 * time.Millisecond, MaxConnectionAgeGrace: time.Minute}),
+		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionAge: connectionAge, MaxConnectionAgeGrace: time.Minute}),
 		// Every configuration call: kept, and refused as a fault that
 		// passes, so that the Worker asks again at its interval.
 		grpc.UnknownServiceHandler(func(_ any, stream grpc.ServerStream) error {
@@ -195,6 +197,14 @@ func TestTrustChangeEndsTheChannel(t *testing.T) {
 			// ClientHellos alone would include handshakes still in flight.
 			waitFor(t, "two refusals of the formerly trusted certificate", func() bool {
 				return strings.Count(r.logs.String(), "fingerprint mismatch") >= 2
+			})
+			// Give even a surviving first connection time to age out
+			// (gRPC jitters MaxConnectionAge). Require another completed
+			// refusal after that point before restoring trust.
+			<-time.After(2 * connectionAge)
+			refusals := strings.Count(r.logs.String(), "fingerprint mismatch")
+			waitForLogged(t, r, "a refusal past the first connection age", func() bool {
+				return strings.Count(r.logs.String(), "fingerprint mismatch") > refusals
 			})
 			r.stillRunning()
 			calls := g.seen()

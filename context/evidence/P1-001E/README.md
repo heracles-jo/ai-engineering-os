@@ -1,8 +1,8 @@
 # P1-001E 검증 · 2026-12-24
 
-BL-056 · POL-004 / AT-004 · base `b0eca3d` · push 예정 branch `agent/P1-001E-2` · macOS arm64, Go 1.27.5. 구현자 sandbox에서는 loopback을 열 수 없어 전체 package 반복을 실행하지 못했다. coordinator의 첫 전체 실행에서 Worker가 실패했다. 수정 후 전체 재실행 결과는 coordinator가 별도 절에 추가한다. 전체 통과는 아직 확인 전이다. 독립 리뷰, CI, merge는 하지 않았다.
+BL-056 · POL-004 / AT-004 · base `b0eca3d` · PR #55 `agent/P1-001E-2` · macOS arm64, Go 1.27.5. 조정 agent가 `715eefa`에서 실제 loopback 전체 20회 통과를 기록했다. 그 코드의 `b1f6ae6` 독립 리뷰 1차는 A·B 모두 FAIL이다. 아래 구현자 수정본은 미커밋 상태다. 수정본의 실제 TCP 반복, 최신 CI, 재리뷰와 merge는 남아 있다.
 
-ADR-013 한계 25의 짧은 heartbeat·lease가 부하에 민감한 점을 다뤘다. ADR-036 결정 6과 적용 세부 3의 test 보완 범위다. ADR-039의 Reference 기반 구현 정책은 P2부터 적용한다. 변경은 test와 internal/testdb, 이 문서뿐이다. 실제 keychain을 사용하지 않았다. 설정 동기화는 조사만 했다. 작업 기록과 registry 갱신은 coordinator가 맡는다.
+ADR-013 한계 25의 짧은 heartbeat·lease가 부하에 민감한 점을 다뤘다. ADR-036 결정 6과 적용 세부 3의 test 보완 범위다. ADR-039의 Reference 기반 구현 정책은 P2부터 적용한다. 변경은 test와 internal/testdb, 이 문서뿐이다. 실제 keychain을 사용하지 않았다. 설정 동기화는 1차 리뷰 뒤 두 test와 fixture를 수정했다. 작업 기록과 registry 갱신은 coordinator가 맡는다.
 
 ## BL-056의 52행
 
@@ -12,31 +12,31 @@ ADR-013 한계 25의 짧은 heartbeat·lease가 부하에 민감한 점을 다�
 |---|---|---|
 | `timing-dependent-tests` | ADR-013 한계 25. 아래 여덟 줄과 잠금 표에 남은 실제 시간 의존을 구분했다. | 묶음 |
 | `timing-dependent-tests / TestRunBacksOff` | W/worker_test.go TestRunBacksOff와 W/backoff_test.go checkRetryClock. 실제 요청 간격 하한을 유지한다. 상한은 가상 시계에서 ±20%와 타이머가 끝나는 순간을 확인한다. 거절만 볼 때는 첫 tick을 실패 기한 뒤로 뒀다. 여섯 실패 뒤 connected 로그와 heartbeat 수신을 확인하고 다음 대기값의 초기화를 본다. 침묵이면 새로 시작한다. | M 대기를 두 배로 바꾸자 late retry. 수락 뒤 초기화를 빼자 20 ms 대신 최초 1.156837603 s, 수정 후 1.313642739 s를 검출했다. |
-| `timing-dependent-tests / TestLease 등` | G/server_test.go TestLease와 G/lease_test.go checkLeaseClock. 두 전송에서 Hello와 heartbeat를 연달아 보내고 Ack 둘의 순서·번호, 종료 코드와 세션 정리를 본다. 400 ms lease 안에 Ack 왕복을 요구하지 않는다. 실제 Connect에 채널을 주고 60초 기한을 세 번 연장한다. 매번 1 ns 전까지 열려 있고 마지막 경계에서 끝난다. | N heartbeat의 timer.Reset을 두 lease로 늘리자 still open at lease expiry. |
-| `timing-dependent-tests / TestAVanishedGatewayIsNoticedOnEitherTransport` | W/vanish_test.go의 기존 test가 FIN 전송, 다음 dial, 끊긴 이유와 재접속을 확인한다. FIN을 2 interval 안에 읽지 못하면 제품은 침묵으로 분류한다. 실제 FIN과 CloseNow의 1초 제한을 유지했다. | 미변경. 실제 TCP가 필요하다. FIN 처리와 silence timer를 독립 제어하려면 제품의 수신·시계 주입이 필요해 P1-001F(BL-057)로 이관한다. |
-| `timing-dependent-tests / TestOneCodeEnrollsOneWorkerUnderRace, TestInitAuthorityIsExclusive` | internal/enrollment의 enrollment_integration_test.go와 ca_test.go. 둘 다 허용 경로 밖이다. | 기존 경합 test 유지. DB와 CA의 경합 지점 제어는 해당 모듈 후속 작업이다. |
+| `timing-dependent-tests / TestLease 등` | G/server_test.go TestLease와 G/lease_test.go checkLeaseClock. 두 전송에 Hello·heartbeat를 먼저 대기시키고 Ack 1·2, 종료 코드와 정리를 본다. 가상 시계의 Connect에서 Hello만 보낸 경우와 heartbeat 세 번인 경우에 각각 마지막 메시지 뒤 60초 경계, 매번 1 ns 전 생존과 쓰기 기한 설정 횟수를 검사한다. | M Hello 또는 heartbeat 뒤 두 배 lease, heartbeat 때 timer 재설정 또는 쓰기 기한 갱신 누락을 각각 검출했다. 실제 전송에서 여러 lease 동안 기다린 결과는 아니다. |
+| `timing-dependent-tests / TestAVanishedGatewayIsNoticedOnEitherTransport` | W/vanish_test.go의 기존 test가 FIN 전송, 다음 dial, 끊긴 이유와 재접속을 확인한다. FIN을 2 interval 안에 읽지 못하면 제품은 침묵으로 분류한다. 실제 FIN과 CloseNow의 1초 제한을 유지했다. | 미변경. 실제 TCP가 필요하다. FIN 처리와 silence timer를 독립 제어하려면 W/vanish_test.go TestAVanishedGatewayIsNoticedOnEitherTransport에 쓸 수신·시계 주입이 남는다. P1-001F(BL-057) 등록은 조정 agent가 확인한다. |
+| `timing-dependent-tests / TestOneCodeEnrollsOneWorkerUnderRace, TestInitAuthorityIsExclusive` | internal/enrollment/enrollment_integration_test.go TestOneCodeEnrollsOneWorkerUnderRace와 internal/enrollment/ca_test.go TestInitAuthorityIsExclusive. 둘 다 허용 경로 밖이다. | 기존 경합 test 유지. DB와 CA의 경합 지점 제어는 해당 모듈 후속 작업이다. |
 | `timing-dependent-tests / TestAutoBacksOffAcrossTransports` | W/fallback_test.go TestAutoBacksOffAcrossTransports. 침묵 타이머가 끼어들지 않게 첫 tick을 실패 기한 뒤로 뒀다. 실제 gRPC·WSS 시도 순서, 하한과 기록값을 유지하고 가상 시계로 실제 재시도 타이머의 상한까지 본다. | M 대기를 두 배로 바꾸자 late retry. |
 | `timing-dependent-tests / keyring mock 경쟁(TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace)` | W/worker_test.go TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace. 두 mock 접근을 잇는 thisReturned를 유지하고 200 ms 대신 두 번째 등록의 잠금 대기를 확인했다. | M Enroll의 lockForCommand를 빼자 대기 없음과 조기 읽기를 검출했다. |
 | `timing-dependent-tests / TestStagingIsBounded` | internal/configrepo/hardening_test.go. OPS-009 worker_abc의 확인 기록에 따르면 PR #40에서 처리했다. | 허용 경로 밖. 재수정하지 않았다. |
 | `timing-dependent-tests / 고친 flake 넷` | G/server_test.go TestConnectRequiresAClientCertificate와 TestConnectRefusesWhatTheRegistryRefuses, internal/controlplane의 TestWorkerConnectsThroughTheGateway와 TestUpdatesReplayOverTheStream. | #13·#16·#42·#47에서 이미 수정한 사례다. 뒤 둘은 범위 밖이며 실제 TCP·DB 회귀는 이 환경에서 확인하지 못했다. |
 | `p1-001ab-test-gaps` | 등록과 접속, 종료 경로를 나눴다. | 묶음 |
-| `p1-001ab-test-gaps / B-gap-1` | W/handshake_test.go TestResumedGatewayVerification. TLS 1.3 첫 연결에서 ticket을 받아 실제 DidResume과 그대로인 pin의 성공, 달라진 pin의 거절을 본다. | N 재개 시 VerifyConnection을 즉시 성공시키자 잘못된 pin이 통과해 실패했다. |
+| `p1-001ab-test-gaps / B-gap-1` | W/handshake_test.go TestResumedGatewayVerification. 제품 W/state.go serverTLS와 W/client.go Transport.client는 ClientSessionCache를 설정하지 않아 현재 Worker는 세션을 재개하지 않는다. test가 직접 cache를 설치한다. TLS 1.3 첫 연결에서 ticket을 받아 실제 DidResume과 그대로인 pin의 성공, 달라진 pin의 거절을 본다. | N 재개 시 VerifyConnection을 즉시 성공시키자 잘못된 pin이 통과해 실패했다. |
 | `p1-001ab-test-gaps / B-gap-2` | G/live_test.go TestGatewayHandshakeBudget. HTTPServer의 ReadHeaderTimeout 5초와 전역 read/write timeout 0을 단언한다. | N 7초로 바꾸자 실패했다. Go net/http가 소켓을 끊는 실제 경과 시간은 재지 않았다. |
-| `p1-001ab-test-gaps / B-gap-3` | serve의 gateway 종료 → stream 정리 → API 종료 → DB 종료 순서는 cmd/controlplane의 책임이다. | 허용 경로 밖. gateway.Drain만 호출해서는 순서를 입증할 수 없다. |
+| `p1-001ab-test-gaps / B-gap-3` | cmd/controlplane/main.go serve의 gateway 종료 → stream 정리 → API 종료 → DB 종료 순서를 검증할 cmd/controlplane/main_test.go의 test가 없다. | 허용 경로 밖. gateway.Drain만 호출해서는 순서를 입증할 수 없다. |
 | `p1-001ab-test-gaps / B-gap-4` | W/handshake_test.go TestResumedGatewayVerification/expired. 같은 서버를 유지하고 Worker의 시계만 NotAfter로 옮긴 다음 handshake를 거절한다. | N 재개 시 검증 생략으로 만료된 인증서를 허용해 실패했다. 기존 연결을 중간에 끊는다는 주장은 하지 않는다. |
 | `p1-001ab-test-gaps / B-proxy` | W/handshake_test.go TestGatewayProxyFromEnvironment. 별도 test process에서 HTTPS_PROXY를 로컬 거절 서버로 두고 등록·gRPC·WSS의 CONNECT를 각각 확인했다. 외부 대상에 연결하지 않는다. | M 등록의 Proxy 제거, gRPC의 WithNoProxy 추가를 각각 검출했다. 터널 안의 실제 전달은 범위에 넣지 않았다. |
-| `p1-001ab-test-gaps / A-mut` | cmd/controlplane의 등록 명령 연결. | 허용 경로 밖. Worker 명령 test로 대신할 수 없다. |
+| `p1-001ab-test-gaps / A-mut` | P1-001A에서 제외한 cmd/controlplane/main.go의 명령 연결 변형 검사. cmd/controlplane/main_test.go의 TestCACommands와 TestServeRefusesAnUnusableCA가 관련 test다. | 허용 경로 밖. Worker 명령 test로 대신할 수 없다. |
 | `p1-001c-open-lows-tests` | WSS·재접속과 과거 증거를 구분했다. | 묶음 |
 | `p1-001c-open-lows-tests / rapid-reconnect+WSS` | W/fallback_test.go TestRapidReconnectsAcrossFallback. 첫 tick 전에 gRPC 실패와 WSS의 pin 발표·철회를 교대로 보낸다. 즉시 재접속 세 번 뒤 네 번째 WSS에서만 대기를 더한다. | M gRPC 때 quick을 초기화하면 대기가 gRPC 네 번뿐이라 실패했다. |
 | `p1-001c-open-lows-tests / r3-goroutine` | G/wss_limits_test.go TestWSSMessageLimitFromTheGateway의 기존 goroutine 단언을 단독으로 확인했다. | M workertransport.binaryConn.Close에 끝나지 않는 goroutine 하나를 추가했다. 크기·종료 코드 실패 없이 213행의 종료 대기만 5.04초 후 실패했다. |
-| `p1-001c-open-lows-tests / #47-comment` | internal/controlplane/renewal_integration_test.go:118에서 replay update가 pin 뒤에 올 수 있다. | 주석 수정도 허용 경로 밖이다. |
+| `p1-001c-open-lows-tests / #47-comment` | internal/controlplane/renewal_integration_test.go renewalPlane.serve 117–118행의 마지막 전송이 pin이라는 주석 수정. TestUpdatesReplayOverTheStream에서 replay update가 뒤에 올 수 있다. | 주석 수정도 허용 경로 밖이다. |
 | `p1-001c-open-lows-tests / TestWSSChecksServer` | G/wss_test.go TestWSSChecksServer. bufconn에서 실제 TLS와 HTTP 요청 읽기를 끝내고 요청 0건, 검증 호출과 handshake 실패를 모두 확인한다. | N WSS의 VerifyConnection을 빼자 HTTP 요청 1건을 검출했다. |
 | `p1-001c-open-lows-tests / r3e 출력` | 5f52ad9 전후의 과거 3회 출력 가운데 빠진 두 회는 복원할 수 없다. | 기존 증거를 고치지 않았다. TCPConn.CloseWrite를 쓰는 FIN 재실행은 이 환경에서 불가능하다. |
 | `p1001d-open-lows-worker-tests` | 갱신 fixture가 발급한 값과 Worker가 기록한 값, gateway가 읽은 메시지를 나눠 확인한다. | 묶음 |
 | `p1001d-open-lows-worker-tests / B-L21` | W/renewal_test.go TestRenewedCertificateIsTakenUp. 발급을 직렬화하고 첫 CSR의 발급을 다음 stream의 replay 확인 직후로 미룬 순서를 강제한다. 뒤의 CSR에도 남은 갱신을 보낸다. 침묵으로 첫 요청 기회를 잃으면 새 등록부터 다시 한다. | M 새 Hello의 LastControlSeq를 0으로 고정하자 issued_after_replay_check도 실패했다. |
 | `p1001d-open-lows-worker-tests / B-L22` | W/renewal_test.go TestRenewalContinuesOnTheSameStream/spent와 W/keys_test.go TestASpentKeyIsDropped, TestUndeletableKeysAreKept. 한 stream에서 seq 2와 3의 다른 key를 요구한다. 침묵과 중간 heartbeat를 구분해 아래와 같이 제한적으로 다시 한다. 삭제 실패 사례는 첫 CSR에서 끊고 같은 key의 재요청, 새 key와 stale 기록을 확인한다. | M spent && seq != 2는 같은 key로 검출했다. spent 무시는 pending 대기 실패, discard 제거는 stale 대기 실패로 검출했다. |
 | `p1001d-open-lows-worker-tests / B-L23` | W/renewal_test.go TestRenewalContinuesOnTheSameStream/rejected_update. 기존 TestRenewedCertificateThatDoesNotFitIsNotUsed를 유지하고 별도로 거절한 update의 Ack 뒤 같은 stream에서 같은 key로 보낸 CSR을 요구한다. 침묵 없는 재접속은 즉시 실패한다. | M Ack 뒤 불필요한 errStateChanged 반환으로 재접속하면 다음 CSR 전에 실패했다. |
-| `p1001d-open-lows-worker-tests / B-L24` | W/renewal_test.go TestRenewedCertificateIsTakenUp. 400 ms 조정을 없애고 gateway의 Ack 수신 신호를 기다린다. 전달 중 침묵으로 끊기면 새 시나리오에서 수신을 다시 입증한다. 별도 경우에 Ack를 읽기 전에 stream을 닫고 다음 Hello의 seq 1로 복구를 확인한다. | M Ack seq +1은 수신 대기 실패, Hello seq 0은 끊김 뒤 복구 실패로 검출했다. |
+| `p1001d-open-lows-worker-tests / B-L24` | W/renewal_test.go TestRenewedCertificateIsTakenUp. 실제 수신이 필요한 세 경우는 Ack 1을 반드시 읽어야 한다. 새 인증서의 Hello가 seq 1인데 Ack를 읽지 못했다면 관찰을 새로 시작한다. 유실 사례는 발급한 stream을 Recv 전에 끊고 바로 다음 Hello의 인증서·seq로 판정한다. | M 150·300 ms 늦게 읽기 통과. Ack seq +1, Ack 누락, Hello seq 0 검출. 재시도 상한과 중단 구별은 아래 1차 리뷰 수정에 적었다. |
 | `p1001d-open-lows-worker-tests / 민감한 곳` | 인증서·key 제품 파일을 수정하지 않았다. | 변형은 임시 overlay에만 뒀다. |
 | `p1001d-open-low-gateway-deadline-test` | 실제 handler와 method 사이의 기한 전달을 본다. | 묶음 |
 | `p1001d-open-low-gateway-deadline-test / B-L25` | G/live_test.go TestDeadlinesWhileTheHandlerRuns와 TestNoDeadlineAfterTheHandlerReturned. 실제 gRPC method context에서 holdWrites와 restartCallLimit을 부른다. Connect의 읽기·쓰기 횟수는 0/0→0/1, Fetch는 1/1→2/2이며 반환 뒤 둘 다 그대로다. | N Connect controller 전달 제거, 설정 최초 적용 제거, 재설정 제거, live.end 무효화를 각각 검출했다. |
@@ -45,17 +45,17 @@ ADR-013 한계 25의 짧은 heartbeat·lease가 부하에 민감한 점을 다�
 | `p1001d-time-dependent-tests-false-pass / TestRotationRemovesOnlyWhatItRead` | G/identity_test.go TestRotationRemovesOnlyWhatItRead. 읽은 직후와 지우기 전 각각 다음 회전의 identitiesLocking 진입과 synctest.Wait 정지를 확인하고 해제 뒤 두 번째 준비 결과를 본다. | N lockIdentities 호출 제거 시 두 지점에서 조기 완료를 검출했다. 5회 반복했다. |
 | `p1001d-time-dependent-tests-false-pass / TestAServerReadsTheCertificatesOfOneMoment` | G/identity_test.go TestAServerReadsTheCertificatesOfOneMoment. 두 인증서 사이에서 같은 방식으로 대기를 확인하고 해제 뒤 실제 회전 결과를 읽는다. | N 잠금 제거 시 조기 완료와 준비 인증서 누락을 검출했다. 5회 반복했다. |
 | `p1001d-time-dependent-tests-false-pass / TestServeWaitsForTheCertificateCommands` | cmd/controlplane/spelling_test.go TestServeWaitsForTheCertificateCommands의 300 ms 창. | 허용 경로 밖. gateway 함수만 호출해도 serve가 잠금을 우회하는 경우는 남는다. |
-| `p1001d-time-dependent-tests-false-pass / TestTrustChangeEndsTheChannel` | W/trust_test.go TestTrustChangeEndsTheChannel. 첫 연결에서 신뢰 변경 전에 침묵으로 끊기지 않도록 첫 tick을 실패 기한 뒤로 뒀다. 1.5초 대신 신뢰 변경 뒤 fingerprint 거절 두 건을 기다린다. 회복 뒤까지 폐기한 인증서 위의 호출이 없는지도 확인한다. | M errTrustChanged 대신 계속 실행하면 철회 후 거절 두 건이 없어 실패했다. |
+| `p1001d-time-dependent-tests-false-pass / TestTrustChangeEndsTheChannel` | W/trust_test.go TestTrustChangeEndsTheChannel. 첫 연결에서 신뢰 변경 전에 침묵으로 끊기지 않도록 첫 tick을 실패 기한 뒤로 뒀다. 신뢰 변경 뒤 fingerprint 거절 두 건과 첫 연결 수명 이후의 추가 거절을 기다린다. 회복 뒤까지 폐기한 인증서 위의 호출이 없는지도 확인한다. | M errTrustChanged 대신 계속 실행하면 철회 후 거절 두 건이 없어 실패했다. |
 | `p1001d-time-dependent-tests-false-pass / TestWaitingForTheLockEnds` | W/review3_test.go TestWaitingForTheLockEnds. 실행 중인 Worker가 실제 잠금 재시도에 들어가면 취소한다. 명령 둘은 synctest로 1분 전체를 기다린 뒤 ErrStateBusy와 기한을 확인한다. | M 잠금 오류 매핑 제거 시 두 명령 모두 실패했다. 같은 파일의 TestStoppedWhileItStartsAgainFromZero는 첫 tick 전에 gateway의 잠금 신호를 기다린다. 그 밖의 잠금 변형은 아래에 적었다. |
 | `p1001d-missing-tests` | 명령 철자·상태 파일·이전 버전을 구분했다. | 묶음 |
-| `p1001d-missing-tests / ca rotate 철자` | ca rotate는 cmd/controlplane/spelling_test.go의 표에 들어갈 명령이다. | 허용 경로 밖이다. |
+| `p1001d-missing-tests / ca rotate 철자` | cmd/controlplane/spelling_test.go TestEveryCommandTakesTheCADirectoryAsSpelled의 표에 ca rotate 추가가 남았다. | 허용 경로 밖이다. |
 | `p1001d-missing-tests / config status의 입구` | C/spelling_test.go TestConfigStatusCleansTheFlag. alias/.. 인자 실행 뒤 실제 bound flag와 출력을 모두 읽어 ReadStatus의 내부 정리와 구분한다. | N requireDir의 정리 결과 대입을 제거하자 flag에 alias/..가 남아 실패했다. |
 | `p1001d-missing-tests / lock 없이 사람이 worker.json을 고침` | W/lock_test.go TestManualStateEditSurvivesChange. 잠금에 참여하지 않은 변경 뒤 changedOutside, change의 거절, callback 미실행과 편집 보존을 본다. | N 다시 읽은 값의 동등성 검사를 제거하자 callback 실행과 덮어쓰기를 검출했다. 비교 이후의 비협조적 동시 쓰기까지 보장하지 않는다. |
-| `p1001d-missing-tests / 앞 판 binary로의 폐기` | 00012를 되돌린 DB와 앞 판의 폐기 binary가 필요하다. | migration·DB와 controlplane 실행은 범위 밖이다. 기존 rollback 시험은 앞 판 binary의 증거가 아니다. |
-| `p1001d-flaky-configsync-under-load` | fb4dde5 이후 base에서 여섯 process로 재시도했다. 원래 부하와 다른 점은 아래에 적었다. | 조사만 했다. 다른 branch 반영 뒤 재검증한다. |
-| `p1001d-flaky-configsync-under-load / pkg-stress-3` | W/config_test.go TestRunFollowsAgainAfterReconnecting. 두 revision에 fetch 3회인 사례. | M 6×20회 미재현. N은 listener 생성에서 실패했다. |
-| `p1001d-flaky-configsync-under-load / pkg-stress-4` | W/config_test.go TestRunPublishesWhatWasChanged. desktop 변경 대기 시간 초과 사례. | M 6×20회 미재현. N은 listener 생성에서 실패했다. |
-| `p1001d-flaky-configsync-under-load / pkg-stress-1·2·6` | 같은 두 test에서 gateway.holdWrites의 DATA RACE를 찾았다. | M 6×20회 보고 없음. coordinator의 첫 전체 반복에서도 이 두 test의 실패는 없었다. |
+| `p1001d-missing-tests / 앞 판 binary로의 폐기` | internal/enrollment/update_integration_test.go TestRollbackAfterTheWorkerMoved의 00012 rollback 뒤 앞 판 controlplane binary로 폐기를 확인하는 시험이 남았다. | migration·DB와 controlplane 실행은 범위 밖이다. 기존 rollback 시험은 앞 판 binary의 증거가 아니다. |
+| `p1001d-flaky-configsync-under-load` | W/config_test.go와 W/helpers_test.go. 리뷰 A가 실제 loopback에서 게시 실패를 재현했다. 두 증상을 M의 강제 침묵으로 재현하고 test의 100/200 ms 설정으로 분류했다. | 두 test만 첫 tick 1분, 침묵·lease 2분으로 분리했다. 아래에 취소 위치별 결과와 실제 TCP 미확인 범위를 적었다. |
+| `p1001d-flaky-configsync-under-load / pkg-stress-3` | W/config_test.go TestRunFollowsAgainAfterReconnecting. 최초 applied 보고 뒤 명시적으로 연결을 끊는다. 두 revision의 fetch 두 번을 유지한다. | 리뷰 A의 실제 실행에서는 미재현. M 첫 fetch 도중 응답 350 ms 지연 시 기존 3/3회 fetch 세 번, 수정 후 3/3회 두 번. |
+| `p1001d-flaky-configsync-under-load / pkg-stress-4` | W/config_test.go TestRunPublishesWhatWasChanged. 변경 세 건의 한 번 게시, 양쪽 전달과 충돌 해결을 유지했다. | A의 실제 12회 중 2회 desktop 대기 실패. M에서 반복 침묵 시 같은 증상, 중단을 풀면 게시·적용 성공. 수정 후 반복 통과. |
+| `p1001d-flaky-configsync-under-load / pkg-stress-1·2·6` | 과거 두 test에서 찾은 gateway.holdWrites 경쟁은 fb4dde5에서 수정됐다. | 리뷰 A 12회와 B 6회 실제 실행에서 DATA RACE 보고 없음. M의 수정본 반복도 보고 없음. 이 사실만으로 실제 전송의 모든 경쟁을 배제할 수 없다. |
 | `p1-004b-open-lows-worker` | 명령 환경과 status 가림을 보완했다. | 묶음 |
 | `p1-004b-open-lows-worker / A-L9` | C/runbook_test.go TestTheRunbooksReenrollmentIsACommandThatRuns. state와 기본 경로를 t.TempDir 아래로 한정하고 state·sync·등록 code 환경을 격리했다. | N --replace를 무시하면 서버까지 진행하지 못해 실패했다. |
 | `p1-004b-open-lows-worker / B-L17` | W/worker_test.go TestRunTellsRefusalsFromFaults. 첫 tick 전에 거절을 받고 시도 수, 반환 오류 전체와 JSON의 필드별 비공개 표식, ERROR의 code를 확인한다. | M detail 필드에 private-fixture만 넣어도 실패했다. |
@@ -161,17 +161,134 @@ base의 `go test -race -c -o $D/w.test ./internal/worker` 후 internal/worker에
 GOMAXPROCS=1 "$D/load.test" -test.run='^TestRun(PublishesWhatWasChanged|FollowsAgainAfterReconnecting)$' -test.count=20 -test.timeout=10m
 ```
 
-여섯 process 모두 PASS, exit 0. 각 test 120회다. 두 실행 모두 shell이 background nice(5) 조정을 거부했지만 process 여섯 개씩은 실행됐다. 과거의 load 약 44, package 전체 동시 TCP 실행과 일치하지 않는다. 원인 분류는 보류한다. 이후 coordinator의 실제 loopback 1차 결과는 위에 적었다. 재현되면 test와 제품 원인을 구분하고 제품 결함이면 P1-001F(BL-057)로 넘긴다. configsync, await_test.go와 helpers_test.go는 수정하지 않았다.
+여섯 process 모두 PASS, exit 0. 각 test 120회다. 두 실행 모두 shell이 background nice(5) 조정을 거부했지만 process 여섯 개씩은 실행됐다. 과거의 load 약 44, package 전체 동시 TCP 실행과 일치하지 않는다. 이 최초 실행만으로는 원인 분류를 보류했다. 리뷰 1차 뒤 재현과 분류, helpers_test.go 변경은 아래에 적었다.
 
 ### 변형과 인계
 
 `go test -overlay=<임시 JSON> -race -count=1 -timeout=60s -run '^Test이름$' ./해당/package`로 제품 파일 하나의 사본을 바꿨다. gateway 잠금 변형은 count=5다. N은 변형 대상 파일만, M은 메모리 전송도 포함했다. 실제 DB가 필요 없는 TestSetupBudget은 제품 변경 범위에 해당하는 helper를 변형했다. 컴파일 실패는 검출에 넣지 않았다. spent 변형에서 사용하지 않는 변수가 생긴 시도와, 이미 지운 csrSeq와 비교해 동작이 같아 통과한 시도가 있었다. `spent && false`로 바꿔 무시하는 동작을 확인했다. discard 제거 시 실패 정리 중 mock을 되돌리는 경쟁도 한 번 나와 그 test가 실패해도 Worker 종료를 기다리게 고쳤다. 다시 돌리자 stale 미기록 단언만 실패했다.
 
-새 제품 결함을 확인하지 못했다. 구현자 sandbox에서는 실물 keychain, 앞 판 binary와 DB rollback, Docker 통합, 실제 loopback 반복을 검증하지 않았다. gate smoke의 별도 기한은 t.Deadline보다 1분 이르다. 기존 호출은 t.Deadline을 받는다. 더 이른 공유 context를 그대로 쓰려면 허용 경로 밖의 internal/gatesmoke/harness_integration_test.go에서 NewContext(t, ctx)를 호출해야 한다.
+새 제품 결함을 확인하지 못했다. 구현자 sandbox에서는 실물 keychain, 앞 판 binary와 DB rollback, Docker 통합, 실제 loopback 반복을 검증하지 않았다. gate smoke의 별도 기한은 t.Deadline보다 1분 이르다. 기존 호출은 t.Deadline을 받는다. 더 이른 공유 context를 그대로 쓰려면 허용 경로 밖의 internal/gatesmoke/harness_integration_test.go newLab의 testdb.New(t)를 NewContext(t, ctx)로 연결해야 한다(TestP1GateSmoke).
 
 최초 작업 checkout의 linked Git index.lock 쓰기가 거부됐고 권한 요청도 거절됐다. 변경 파일은 checkout에 두고 같은 base와 branch 이름의 임시 로컬 clone에 commit했다. 원래 branch ref는 이동하지 않았다. push하지 않았다.
 
-후속 수정은 coordinator가 준비한 `0d8cac7` 위의 작업 파일로 남겼다. commit과 전체 package 재실행은 coordinator가 맡는다.
+이 구현 worktree에서는 `git rev-parse HEAD FETCH_HEAD`가 각각 `0d8cac7`, `b1f6ae6`으로 시작한다. 이번 비교 기준은 시작 시 작업 파일과 차이가 없던 FETCH_HEAD다. 다른 checkout의 로컬 객체 보유 여부는 검증하지 않았다.
+
+## 독립 리뷰 1차 뒤의 수정 · 2026-12-24
+
+PR #55 `b1f6ae6a5a0a5aa42aefbf327688233f4c2a47ef`에 대한 독립 리뷰 A와 B는 **각각 FAIL**이다. A의 medium 4건, low 5건과 B의 medium 2건, low 4건을 아래에 모두 적었다. high는 양쪽 모두 없었다. 두 보고서와 A의 실패 출력 세 종류를 읽은 뒤 한 번에 수정했다. 아래 판정과 재현은 구현자의 자체 검사다. 원 reviewer가 다시 보고 닫기 전까지 medium은 열려 있다.
+
+| reviewer와 심각도 | 원래 지적 | 이번 조치와 남은 확인 |
+|---|---|---|
+| A-M1 medium 필수 · B-M2 medium 필수 | heartbeat 후 쓰기 기한 갱신 삭제가 gateway 전체를 통과했다. main의 두 전송은 검출했다. | G/lease_test.go의 가상 시계에 실제 liveController와 deadlineWriter를 연결했다. Hello와 각 heartbeat의 Ack 뒤 누적 설정 횟수를 단언한다. G/server_test.go의 주석과 두 전송의 준비 순서도 수정했다. B가 별도로 찾은 Hello 직후 두 배 lease도 별도 경계로 검사한다. |
+| A-M2 medium 필수 | 유실 사례가 재전송의 정상 Ack까지 거부했다. 실제 1/12회 실패, 당시 원인을 가릴 log가 없다. | W/renewal_test.go에서 발급·절단 stream, Hello의 인증서와 seq, Worker log를 함께 본다. 아래의 취소 실험으로 같은 경로를 만들었다. A의 단일 출력만으로 그때의 중단 지점은 모른다. |
+| A-M3 medium 필수 · B-M1 medium 필수 | B-L24의 수신 관찰이 400 ms에서 100 ms로 짧아졌다. 침묵 없이 늦게 읽으면 10초 뒤 실패한다. | W/renewal_test.go에서 Ack를 읽지 못한 채 갱신 Hello가 오면 새 시도에서 수신을 입증한다. 세 번 모두 놓치면 실패한다. |
+| A-M4 medium 필수 · B-L2 low 기록 필수 | 실제 동시 실행 증거와 설정 동기화 원인 분류가 없다. | 아래에 두 리뷰 실행, 코드 경로, 주입 실험과 test 수정 근거를 기록했다. 조정 agent의 수정 후 TCP 부하 실행은 남았다. |
+| A-L1 low 종료 전 필수 · B-L1 low 기록 필수 | 넘긴 작업이 registry에 연결되어 있지 않다. | 52행의 해당 파일·test와 gate smoke 호출 위치만 명확히 했다. 목록과 registry는 바꾸지 않았다. 조정 agent가 등록한다. |
+| A-L2 low backlog | 목록 밖의 TestRenewalWithASkewedClock이 4/12회 실패했다. 한 번 발급하고 재전송하지 않는다. | **52행 밖 추가 수정**. W/renewal_test.go에서 발급을 직렬화하고 발급 직후 송신 전에 강제로 끊는다. seq 0에 같은 DER을 다시 보내고 replay 확인 뒤 발급된 경우 다음 CSR에도 그 DER을 보낸다. 단 한 번 발급, 실제 교체와 그 인증서·seq 1의 Hello를 요구한다. |
+| A-L3 low backlog · B-L3 low backlog | 재시도·최종 실패에서 관찰값과 Worker log가 빠졌다. | W/renewal_test.go logExchange와 W/worker_test.go TestRunBacksOff에서 시도가 끝날 때마다 관찰 결과를 기록한다. 실패 출력과 `-v`에 각 시도의 Hello 목록·seq, Ack 번호, 메시지 수와 script 오류 또는 시도 수·heartbeat 수신 여부, Worker log가 남는다. |
+| A-L4 low 표현 · B-L4 low backlog | 첫 단락의 통과 상태와 lease·Ack·설정 동기화 행의 주장, B-gap-1의 cache 전제, 로컬 commit과 WSS 주석이 부정확했다. | 위 본문에 시점과 검증 범위를 구분하고 G/wss_test.go에 bufconn을 명시했다. 제품은 재개 cache를 설정하지 않는다. 아래 조정 agent 원문은 그대로 보존했다. |
+| A-L5 low backlog, 약화 미입증 | 신뢰 변경 뒤 거절 두 건이 300 ms 연결 수명보다 먼저 올 수 있다. | W/trust_test.go에서 두 거절 뒤 수명의 두 배를 지난 시점의 거절 수를 읽고 추가 거절 뒤에만 복구한다. 옛 1.5초는 GOAWAY가 일어날 기회를 줬다. 실제 GOAWAY 수신이나 follower 종료를 관찰하지는 않았다. 두 reviewer의 follower 잔류 변형은 main과 리뷰본 모두 놓쳤다. 이번에도 별도 follower의 종료를 증명한다고 주장하지 않는다. |
+
+### 갱신의 판정과 중단 실험
+
+- W/client.go:488–530, 558–589, 611–699, 705–727에서 침묵은 context를 취소한다. 연결·Hello·settle·CSR 생성 전후에 끊기면 발급까지 가지 못하거나 송신된 CSR만 남을 수 있다. 발급 뒤에도 gateway Send 실패, 수신 goroutine과 취소의 경합, 다음 heartbeat 송신 실패로 `ended`가 수신함을 비우는 경로, stream 종료로 update가 처리되지 않을 수 있다. 정상적으로 같은 stream에 먼저 실린 update와 그 뒤의 종료는 수신 순서대로 온다. gateway handler 반환만으로 Worker의 로컬 context가 즉시 취소되는 것은 아니다.
+- keep은 W/client.go:415–442, 737–745, 787–805, 869–918에서 잠금, 재읽기·비교, 키 로드, 인증서 쓰기, 상태 저장을 거친다. 잠금 취득 때 취소되면 W/lock.go:30–44에서 context 취소가 돌아온다. 이때 `could not keep an update`의 `errorClass=cancelled`와 `Unavailable`이 남을 수 있다. why를 지난 송수신 오류의 침묵 문구와 다르다. 잠금을 이미 얻었다면 취소돼도 저장까지 갈 수 있다. 상태 변경·실제 저장 오류는 별도 오류이며, 맞지 않는 인증서를 무시하고 seq만 올린 경우도 새 인증서 검사에서 통과할 수 없다. 이 fixture에는 외부 writer가 없다.
+- 절단 후 첫 Hello가 이전 인증서·seq 0이면 아직 적용 전이다. 재전송분의 Ack는 허용하되 그 실행으로 유실 복구를 입증하지 않는다. 침묵·상태 작업 취소나 절단에 따른 Unavailable 기록을 확인해 새 등록으로 다시 한다. 새 인증서·seq 1이어야 적용 후 절단이다. 발급한 stream에서 Recv 전에 끊었다는 기록과 읽힌 Ack가 없음을 이 경우에 요구한다. seq 0의 새 인증서, seq 1의 이전 인증서, 잘못된 Ack는 실패다.
+- 수신이 목표인 세 경우에는 갱신 후 CloseSend와 `ended(nil)`의 한 interval을 넘겨 Worker가 떠나도 재전송이 없다. 새 인증서·seq 1을 본 뒤 gateway의 실제 수신 목록을 확인한다. 수신이 없으면 100 → 300 → 900 ms 간격으로 최대 세 번의 독립 실행만 허용한다. 이후 stream에서 seq 1을 봤다는 사실만으로 수신을 인정하지 않는다.
+- 임시 M overlay에서 `GOMAXPROCS=1 go test -race -v -count=4 -timeout=3m -run '^TestRenewedCertificateIsTakenUp$' -overlay=<JSON> ./internal/worker/`로 update Send 직후 다음 Recv를 150 ms와 300 ms 늦췄다. 각각 4/4회 통과했다(13.622초와 15.532초). 두 실험 모두 실제 수신이 필요한 12개 하위 실행에서 첫 관찰 중단을 12번 기록했다. 매번 읽기 전에 끊는 대조군은 세 수신 시나리오 모두 세 시도 뒤 실패했다.
+- 같은 명령의 count=1에서 유실 사례의 첫 시도만 ① 발급 후 전달 전 Unavailable ② Send 전 stream 취소까지 대기 ③ Send 직전부터 세 interval 동안 상태 잠금 보유로 바꿨다. 셋 모두 재시도 후 통과했다. ③은 실제 cancelled → Unavailable, Hello seq [0, 0, 1], 재전송 Ack [1]이었다. 다음 시도는 [0, 1], Ack []였다. ①을 매번 강제하면 세 번 뒤 실패했다.
+- TestRenewalContinuesOnTheSameStream은 첫 CSR 응답 250 ms 지연과 첫 시도 105 ms 지연에서 각각 통과했다. 매번 응답을 취소까지 보류하면 두 경우 모두 실패했다. TestRunBacksOff도 앞선 거절 여섯 번 뒤 일곱째 시도마다 Hello 응답을 보류하자 세 번 뒤 실패했다. 각 회차의 log가 출력됐다.
+- **점검 중 추가 재현**. TestRunBacksOff의 첫 시도에서 일곱째 Hello 응답 직전 상태 잠금을 300 ms 잡았다. W/client.go:636–642, 756–776에서 settle 취소가 stateError로 나간다. 리뷰본은 cancelled와 Unavailable을 기록하고 heartbeat 누락으로 실패했다. W/worker_test.go의 streamInterrupted가 갱신과 이 경로를 함께 구분하도록 하고, 시험 종료 자체의 취소가 섞이지 않도록 stop 전에 판정했다. 같은 주입으로 재시도 후 통과했다(3.93초).
+
+### 설정 동기화 원인 분류
+
+**두 증상 모두 이 fixture의 짧은 침묵 기한에 의한 test 문제로 분류한다.** 관찰한 변경이 정상 연결을 되찾고도 사라지거나 영구 대기하는 경로를 찾지 못했다. 계속 끊기는 동안에는 게시가 무기한 미뤄질 수 있다.
+
+- 리뷰본의 실제 loopback에서 A는 `go test -race -c -o <tmp>/worker.test ./internal/worker/` 뒤 W에서 `GOMAXPROCS=1 <tmp>/worker.test -test.timeout=20m` 여섯 process 동시 실행을 두 번 했다. 둘째는 A-M2 실패 출력만 늘렸다. 게시 2/12회 실패, 재접속 0/12회 실패였다. laptop에는 각각 네 번과 세 번의 침묵, seq 1·Pending 3·Drift 2, desktop에는 v1이 남았다. B의 같은 형태 한 차례는 6/6 통과했다. DATA RACE 보고는 없었다. 보고된 부하는 약 15–16이며 과거 약 44와 동일하지 않다.
+- W/client.go:488–530, 635–650에서 침묵이 stream과 follower를 함께 취소한다. 이전 follower 종료를 기다린 다음 재접속한다. Hello 승인과 settle 뒤 W/config.go:217–232의 followConfig가 새 Syncer를 만든다. W/configsync/sync.go:357–361, 647–705, 839–860과 run.go:71, 107–109, 157–191에서 경로별 관찰 시작 시각은 메모리에만 있다. 매번 첫 조사부터 동일 digest를 적어도 2초 간격으로 다시 봐야 한다. Pending은 관찰한 변경 수다. 새 stream은 디스크와 ledger를 다시 대조한다. 200 ms 침묵으로 거듭 끊기면 10초 안에 조사·재확인·Git 작업·게시·수신이 끝나지 않을 수 있다.
+- 제안 작성 중 취소는 오류로 돌아간다. 전송 전에는 sync.go:1248–1291에서 Proposed를 저장한다. 전송·응답 중 취소는 W/config.go:164–211에서 일반 오류이며 권한 거절로 기록되지 않는다. head가 그대로면 다시 조사해 게시한다. 이미 저장됐으면 다음 List가 새 head를 주고 sync.go:614–644, 1351–1387, 1416–1426, 1464–1473에서 전송한 내용과 대조해 적용한다. parent가 먼저 이동하면 mismatch를 받고 다시 조회한다. 적용 중단은 같은 파일 538–562, 1561–1618, 1733–1757에서 journal과 ledger로 복구한다.
+- desktop도 승인된 stream에서 List 또는 Await 뒤 List, fetch·검증·적용을 끝내야 한다. 알림이 끊겨도 새 follower가 처음부터 조회한다. pack을 받아 ingest하고 Fetched를 저장하기 **전**에 끊기면 같은 revision의 fetch가 한 번 더 필요하다. 그래서 파일 출현 뒤에 첫 applied 보고까지 본 후 명시적으로 끊도록 했다.
+- M에서 리뷰본 W/config_test.go·helpers_test.go를 임시 overlay로 주고 위 단독 명령의 count=1, TestRunPublishesWhatWasChanged로 실행했다. 첫 Pending 3 보고부터 11초 동안 fakeRegistry.Heartbeat가 취소까지 응답을 보류하자 10.80초에 같은 desktop 대기 실패와 양쪽 상태를 재현했다. 관찰 기한만 30초로 둔 대조 실험은 보류 해제 뒤 33.29초에 전체 통과했다. 30초는 제품이나 제출 test에 넣지 않았다.
+- 별도 실험에서 첫 WorkerPublish의 저장 전과 head 반영 직후 응답 전에 각각 heartbeat를 막고 RPC 취소를 확인한 뒤 풀었다. 각각 16.51초, 14.31초에 통과했다. 최초 변경 한 번 게시, 충돌 중 게시 금지, 해결 뒤 반영도 유지됐다. TestRunFollowsAgainAfterReconnecting은 첫 WorkerPack을 350 ms 잡고 그동안 heartbeat를 막자 리뷰본은 3/3회 fetch 세 번으로 실패했다. 수정본에 같은 지연을 두자 3/3회 통과했다. 실험용 overlay의 파일 매핑 오기를 바로잡고 다시 실행한 결과다.
+- 두 test만 W/helpers_test.go의 별도 lease와 W/config_test.go의 followWithoutHeartbeats를 쓴다. 설정 동기화는 Hello 뒤 시작되며 heartbeat를 기다리지 않는다. 첫 tick 1분, 침묵과 gateway lease 2분이므로 단계별 10초 기한 안에 200 ms 절단이 개입하지 않는다. 다른 test의 기본 lease는 5초 그대로다. 실제 실패 당시의 정확한 syscall·취소 시점, 모든 디스크 오류와 crash, 수정본의 TCP 부하 결과는 미확인이다. BL-057로 넘길 제품 결함을 입증하지 못했다.
+
+### 이번 task가 바꾼 G 7개·W 22개와 fixture의 시간 점검
+
+각 행은 해당 test가 쓰는 공통 fixture 행도 포함한다. '기한만'은 정상 판정이 사건이나 값에 달려 있고, 극단적 정지로 실패 기한을 넘으면 거짓 실패할 수 있다는 뜻이다. package 전체의 실행 제한은 별도다.
+
+| test 또는 공통 fixture | 남은 실제 시간 | 느린 장비의 영향 | 침묵 절단 처리와 거짓 실패 가능성 |
+|---|---|---|---|
+| G/start·harness·fakeRegistry·bothTransports | TLS header 5초, stream 10초, 정리 대기 5초, 5 ms 관찰 | 기한만 | Worker Run 없음. 전송 지연은 아래 lease에 영향 |
+| G TestLease / leaseEnds·leaseStream·deadlineWriter | wire Hello·lease 400 ms, 쓰기 800 ms. clock은 가상 60초 | VerifyPeer를 두 Send까지 막았다. 큐 이후 전송 자체가 지연되면 가능 | Worker 침묵 없음. 전송이 끊기면 실패. 연장과 경계는 스케줄링과 무관 |
+| G TestRotationRemovesOnlyWhatItRead · TestAServerReadsTheCertificatesOfOneMoment / observeIdentityWait·checkIdentityWait | 경합 중 1분 잠금 기한과 retry는 synctest, 준비 파일은 실제 I/O | 경합 창 없음 | stream 없음. 잠금 진입·정지·해제 후 결과를 검사 |
+| G TestNoDeadlineAfterTheHandlerReturned · TestDeadlinesWhileTheHandlerRuns / handler·deadlineWriter | 1분은 기록하는 설정값 | 경과 시간 조건 없음 | Worker 없음. 반환 전후 호출 횟수 검사 |
+| G TestGatewayHandshakeBudget / HTTPServer | 5초 설정값 | 기다리지 않음 | 연결 없음 |
+| G TestWSSChecksServer / bufconn·TLS·HTTP reader | 3초 | 기한만 | Run 없음. 요청 수·검증 호출·실패 확인, 기한 만료로 성공 불가 |
+| W/startPlane·startConfigPlane·plane.serve·enroll·testCA | 재bind 최대 100×10 ms, TLS header·Hello와 기본 lease 각 5초, 등록 30초, 명령 잠금 1분 | 기한만. 인증서 시각은 실제 시계, 유효 기간을 넘는 정지는 제외 | 등록에는 침묵 없음. 실제 gateway의 lease 절단은 Run이 재접속. scripted Connect는 기본 lease를 쓰지 않음 |
+| W/start·running.wait/stop·waitFor[Logged]·syncBuffer | 기본 tick 100 ms, 침묵 200 ms, 재시도 10–40 ms에 jitter, 사건·종료별 10초, 관찰 5 ms | 짧은 침묵은 가능 | 각 행의 복구 방법을 적용. 반복 중단으로 사건이 없으면 실패 |
+| W/startScripted[By]·startUpdateScript[At]·updateScript.answerAfter/record/snapshot | 별도 응답 기한 없음. beforeHeartbeats 사용 시 tick 1분, 침묵 2분 | 후자는 사건별 기한을 먼저 넘김 | 응답을 기다리는 동안 절단되면 Run이 재접속. script 오류는 정리 때도 실패 |
+| W/renewalScenario·withResponsiveStream·streamInterrupted·logExchange | 시도별 tick 100/300/900 ms, 침묵 두 배, 최대 세 번 | 가능 | 매번 새 등록·script. 중단이 세 번이면 거짓 실패 가능. 관찰값과 log 보존 |
+| W TestRenewedCertificateIsTakenUp / issue·replay | 위 세 간격과 Ack 후 한 interval, wait별 10초 | 가능 | 발급 전 중단은 재시도, 발급 후 절단은 재전송 또는 위 Ack·Hello 판정. 세 번 중단 시 실패 |
+| W TestRenewalWithASkewedClock / startUpdateScriptAt | 기본 간격, Worker 시계 −10분, 첫 인증서 수명 3분 | 10초 기한만 | 발급 전 재요청, 발급 후 seq 0에 재전송, 보관 뒤 새 Hello를 기다린다. 중단이 계속되면 실패 |
+| W TestRenewalContinuesOnTheSameStream / spentAck·ctlAck | 세 간격, 같은 stream의 다음 CSR까지 10초 | 가능 | 침묵·취소 또는 spent 처리 전 추가 tick은 재시도. 세 번이면 실패 가능. 잘못된 key·빠진 Ack·근거 없는 재접속은 실패 |
+| W TestASpentKeyIsDropped / firstKeyOnly·serveAcks | 기본 간격, 10초 | 기한만 | 첫 key 재요청마다 답한다. 중단을 허용하고 다음 key·상태를 대조. 계속 끊기면 실패 |
+| W TestUndeletableKeysAreKept / memKeychain·firstKeyOnly | 기본 간격, 10초 | 기한만 | 첫 CSR 절단 뒤 같은 key에 계속 답한다. 중간 절단은 재접속·settle로 회복. stale 기록·새 key 검사. 계속 끊기면 실패 |
+| W TestRunBacksOff / scripted.times·saidWaits·checkRetryClock | 초기 20/40/80 ms 하한, 거절 구간 beforeHeartbeats. 수락 구간 세 간격 | 느리면 하한에는 유리. 침묵 가능 | 수락 전후 침묵·settle 취소이면 새로 시작. 세 번이면 실패 가능. reset은 기록값, 실제 retry 경계는 가상 시계 |
+| W TestAutoBacksOffAcrossTransports / startScriptedBy·downResolver·checkRetryClock | beforeHeartbeats, 20/40/80 ms 하한, 10초 | 기한만 | 정상 구간에 침묵 없음. 조기 절단으로 순서·간격이 바뀌면 실패 |
+| W TestRapidReconnectsAcrossFallback / scriptedWSS·transportsSeen | beforeHeartbeats, 10초 | 기한만 | 첫 tick 전 완료. 의도한 gRPC 거절과 pin 변경 이외의 절단은 순서 검사에서 실패 |
+| W TestRunTellsRefusalsFromFaults · TestGatewayVersionTwoIsReported / scripted.Connect | beforeHeartbeats, 10초 | 기한만 | 의도한 거절·일시 오류를 판별. 침묵 전 완료, 잘못된 상태·시도 수는 실패 |
+| W TestTrustChangeEndsTheChannel / twoCertGateway | beforeHeartbeats, 300 ms age, grace 1분, 600 ms 하한, SyncInterval 20 ms, 사건별 10초 | 하한은 안전, 기한 초과 가능 | 침묵 전 신뢰 변경·재접속. 거절·복구 신호가 없거나 폐기 인증서의 호출이 보이면 실패 |
+| W/meanwhile·waitForStateLock·stateLockWaiting·readStateFile | profile 관찰 1 ms 간격·5초, 실제 dirlock 재시도 20 ms | 정지·프레임명 변경으로 실패 가능 | hook 자체에 stream 없음. 대기를 놓치면 실패 |
+| W TestAnEnrollmentRemovesOnlyTheKeyItWasAskedToReplace / thisReturned·keyring mock | 잠금 관찰·등록 기한 | 기한만 | stream 없음. 읽기 순서와 결과 대조 |
+| W TestStateWritersTakeTurns · TestAStateDirectorySpelledAnotherWay / meanwhile·session.change | 잠금 관찰·명령 기한 | 기한만 | Run 없음. 해제 후 두 결과를 확인 |
+| W TestManualStateEditSurvivesChange / session.change | 실제 파일 I/O | 경과 시간 조건 없음 | stream 없음 |
+| W TestWaitingForTheLockEnds / dirlock | 기본 간격, 10초·5초·종료 3초. 명령 1분은 가상 | 기한만 | 요청 중 절단되면 다음 요청 또는 다음 enrollment 읽기가 같은 잠금에서 대기. 계속 끊겨 pending이 없으면 실패 |
+| W TestStoppedWhileItStartsAgainFromZero / updateScript·held | beforeHeartbeats, 10초·관찰 5초·종료 5초 | 기한만 | 침묵 전에 OutOfRange와 잠금 대기를 관찰. 취소가 오류면 실패 |
+| W TestReplacedWhileTheWorkerReads / readStateFile·openedWith | 기본 간격, 관찰 5초·교체 30초·세션 10초 | 기한만 | 읽기 경합은 stream 전. 절단돼도 교체 인증서로 열린 세션을 기다린다. 반복 절단 시 기한 실패 가능 |
+| W TestResumedGatewayVerification / gatewayHandshake·bufconn | 각 연결 I/O 5초 | 기한만 | Run 없음. ticket과 DidResume 확인 |
+| W TestGatewayProxyFromEnvironment / child·httptest | 자식의 등록·두 전송에 공유 10초 | 기한만 | Run 없음. CONNECT 수·거절과 context 확인 |
+| W/configStore·startConfigPlaneWithLease·followWithoutHeartbeats | tick 1분·침묵/lease 2분, Await 2초, quiet 2초, gateway 호출 제한 10초당 40회 | Git·I/O가 단계 기한을 넘으면 가능 | 위 두 test에서는 200 ms 침묵 절단이 없다. 무한 재접속은 성공 조건이 아님 |
+| W TestRunPublishesWhatWasChanged / WorkerPublish·holds·gone | SyncInterval 400 ms, 단계별 10초 | 기한만 | 임의 절단 뒤 재조사·적용 가능. 반복 절단으로 게시나 전달이 지연되면 실패 |
+| W TestRunFollowsAgainAfterReconnecting / WorkerPack·said·serveSame | SyncInterval 30 ms, 단계별 10초 | 기한만 | 첫 보고 뒤 서버 중단은 필수. 임의 fetch 중단이면 횟수 검사에서 실패 가능. 제출 설정에서 200 ms 절단을 없앴다 |
+
+### 구현자 검증
+
+M은 앞에서 설명한 임시 메모리 전송이다. 제품과 표준 라이브러리 원본을 수정하지 않았다. `go test -race -count=50 -timeout=40m -overlay=<mem.json> -run '^Test(…)$' <package>`를 기본값과 GOMAXPROCS=1에서 실행했다. 아래는 같은 행의 test 이름을 묶은 package 시간(초)이다. shell의 background nice 조정 거부가 있었고 각 실행의 종료 상태를 따로 확인했다.
+
+| 범위 | 기본 | GOMAXPROCS=1 |
+|---|---:|---:|
+| G 표 7개 | 51.070 | 50.810 |
+| G TestLease, 두 Send 전에 registry를 잡도록 순서 확정 뒤 재실행 | 43.577 | 43.347 |
+| W 잠금 7개, TLS 재개·proxy, 버전·거절, AutoBacksOff·RapidReconnects 13개 | 185.454 | 184.192 |
+| W TestASpentKeyIsDropped·TestUndeletableKeysAreKept·TestTrustChangeEndsTheChannel | 145.437 | 144.426 |
+| W TestRunBacksOff | 105.313 | 105.616 |
+| W TestRenewalContinuesOnTheSameStream·TestRenewalWithASkewedClock·TestRenewedCertificateIsTakenUp | 81.907 | 81.124 |
+| W TestRenewedCertificateIsTakenUp, 잘못된 Ack 즉시 실패 반영 뒤 단독 실행(공통 취소 판정 정리 전) | 44.983 | 43.300 |
+| W 설정 동기화 2개 | 703.011 | 715.744 |
+| C 명령 2개 / internal/testdb TestSetupBudget | 2.222 / 1.298 | 2.025 / 1.096 |
+
+설정 동기화 두 test만 별도로 같은 M 명령에서 count=10으로 바꿔 각 모드 다섯 process씩 병행했다. 열 실행 모두 통과했다(기본 142.214–143.808초, 한 코어 144.083–147.933초). 이 실행은 실제 TCP package 여섯 개의 부하와 다르다.
+
+추가로 `go test -race -overlay=<mem.json> -c -o <tmp>/subset.test ./internal/worker/` 뒤 W에서 `GOMAXPROCS=1 <tmp>/subset.test -test.run=<정규식> -test.timeout=20m`을 여섯 process 동시에 두 차례 실행했다. 정규식은 이번에 수정한 W test 일곱 개(설정 두 개, 갱신 세 개, RunBacksOff와 TrustChangeEndsTheChannel)만 골랐다. 12/12회 PASS, DATA RACE 보고 없음. 전체 package나 TCP 검증은 아니다.
+
+### 변형 재실행
+
+M의 임시 사본으로 `go test -race -overlay=<JSON> -count=1 -timeout=65s -run '^Test(…)$' <package>` 54건을 실행했다. 같은 변형을 다른 test에 따로 실행하면 두 건으로 센다. 54건 모두 의도한 test에서 실패했다. 빌드 실패·race 보고를 검출로 세지 않았다. 변형 생성 때 callLimitKey 철자 오류는 실행 전에 수정했다.
+
+| 범위 | 건수 | 검출한 변형 |
+|---|---:|---|
+| G lease | 5 | Hello와 heartbeat의 쓰기 제한 각각 삭제(Ack 1에 0회, Ack 2에 1회), Hello 또는 heartbeat 뒤 lease 두 배(정확한 경계에 열려 있음), heartbeat timer 재설정 삭제(Ack 2 뒤 조기 만료) |
+| G 나머지 | 10 | identity 잠금 제거 두 test, header 7초, live.end 무력화, Connect controller·config 최초 설정·재설정·context 각각 제거, WSS 검증 제거, binaryConn.Close goroutine 누수. 마지막은 기존 TestWSSMessageLimitFromTheGateway 213행, 정상 M count=5 통과 |
+| W 갱신·키 | 10 | spent를 Worker seq 2 또는 Ack seq 2일 때 무시, 전부 무시(세 test), 거절 Ack 뒤 재접속, 첫 CSR 생략, discard 생략, Hello seq 0(네 경우), Ack seq +1 및 갱신 Ack 생략(각 수신 세 경우), Worker 시계로 NotBefore 거절 |
+| W 잠금 | 8 | TrustServer 잠금 제거 두 test, Enroll 잠금 제거, enrolled 잠금 제거, change 비교 제거, busy 매핑 제거, 명령 timeout 제거, OutOfRange 대기 취소를 오류로 반환 |
+| W backoff·fallback | 8 | 실제 대기 두 배 두 test, 반감·상한 제거·증가 제거 각각 두 test 묶음, 수락 후 초기화 제거, gRPC마다 quick 초기화, quick 한도 확대 |
+| W 전송·신뢰·오류 | 7 | TLS 재개 검증 생략, 등록·gRPC·WSS proxy 각각 제거, 신뢰 변경 뒤 계속 실행, 버전 패턴 축소, 거절 log 필드에 외부 문구 노출 |
+| W 설정 | 2 | Publish 호출 전 취소 반환 시 desktop 대기 실패, 첫 연결에서만 follower를 시작하면 재접속 뒤 새 revision 대기 실패 |
+| C 및 testdb | 4 | --replace 무시, 정리한 경로 미저장, 부모 context 무시, test 기한 무시 |
+
+- `gofmt -l $(git diff --name-only origin/main -- '*.go')` 21개 출력 없음. `go vet ./internal/gateway/... ./internal/worker/ ./cmd/worker/... ./internal/testdb/...`, `go vet -tags=integration ./internal/testdb/...`, `go build ./...` 모두 exit 0. build에서 module stat cache 임시 파일 쓰기 거부 경고가 있었다.
+- N `go test -race -count=50 ./internal/gateway/ -run '^TestLease$/^clock$'` 1.430초 통과. `go test -race -count=20 -tags=integration ./internal/testdb/ -run '^TestSetupBudget$'` 1.277초 통과. DB 준비는 하지 않았다.
+- `git diff --check`, `git diff --check FETCH_HEAD`, `git diff --check origin/main` 모두 출력 없음. 실제 TCP loopback, DB 통합, 수정본의 전체 package 20회, CI와 독립 재리뷰는 이 실행에 포함되지 않는다. 조정 agent가 미등록 항목 연결, commit, TCP 재검증과 두 reviewer 재확인을 맡는다.
 
 ## 조정 agent의 실행 결과 (구현자가 아닌 쪽이 덧붙인 절)
 
