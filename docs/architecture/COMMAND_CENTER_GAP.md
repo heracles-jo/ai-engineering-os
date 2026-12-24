@@ -93,14 +93,14 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | Reference | 기능 | 기존 AEOS 구현 상태 | GAP | 반영 Phase | 관련 Task | 추가 승인 필요 여부 |
 |---|---|---|---|---|---|---|
 | — | Scope: Personal, 권한 검증, 충돌 감지, Rollback | IMPLEMENTED_AND_VERIFIED | revision 단위다. 항목(어느 Skill, 어느 MCP) 단위가 아니다. 개인 범위의 데이터 유실 결함은 P1-003J가 고치는 중이다 | P1(끝남), 항목 단위는 P2 | P1-002, P1-003A–E. P2-015 | 4 |
-| — | Scope: Organization | PARTIALLY_IMPLEMENTED | tenant 공용 범위가 있다. tenant 아래의 Organization 층은 없다 | P7 | P7-001. BL-081, BL-022 | [결정] BL-022, BL-081 |
+| — | Scope: Organization | PARTIALLY_IMPLEMENTED | tenant 공용 범위가 있다. tenant 아래의 Organization 층은 없다 | P7(tenant 아래의 Organization 층). 지금 있는 공용 범위에 게시하는 client 도구는 BL-081의 target대로 P2다 | Organization 층: P7-001, BL-022. 공용 범위에 게시하는 도구: BL-081(P7-001의 일이 아니다) | Organization 층: [결정] BL-022(결정 전에는 만들지 않는다: task catalog의 P7-001 줄). 공용 범위에 게시하는 도구: [결정] BL-081 |
 | A | 설치 현황 조회, Version 관리, 변경 Diff, 승인된 설정 동기화 | PARTIALLY_IMPLEMENTED | Worker와 범위마다의 revision 상태는 있다. 항목별 현황·version과 배포 전 승인은 없다 | P2 | P2-015. BL-077 | 4·8 |
 | A(목록), D(MCP 읽기) | Registry: Skill, MCP Server, Plugin; 활성화 및 비활성화; Scope: Provider; Provider별 설정 변환; 호환되지 않는 설정 표시; Dry Run; (규칙) 실행 가능한 것의 출처·버전·권한·승인 | SPECIFIED_NOT_IMPLEMENTED | 파일은 뜻 없는 text로 다닌다. runtime의 실제 설정 directory에 쓰는 것이 없다. 실행 파일은 지금 모두 거절한다 | P2 | P2-015, P2-005. BL-076, BL-077 | 4·8. Provider별 설정 변환(BL-076): 소유자의 실제 Runtime 설정에 쓰는 검증은 7(써도 되는 directory의 범위와 되돌리는 방법이 정해진 뒤)이고, 변환의 변경은 merge 때 명시 승인이다. 임시 directory에서의 변환과 그 test에는 7이 필요 없다(task catalog의 P2-015 줄) |
 | — | Registry: Prompt | SPECIFIED_NOT_IMPLEMENTED | evolution 명세가 version을 갖는 대상으로만 이름을 든다 | P2(목록·version), P6(승격) | P2-015, P6-002 | 4 |
 | — | Registry: Subagent Template | SPECIFIED_NOT_IMPLEMENTED | AgentTemplate은 POL-009(P3)의 것이다 | P3 | P3-003 | 4 |
-| A(scope 아홉) | Scope: Team, Project | SPECIFIED_NOT_IMPLEMENTED | 범위의 종류는 user와 tenant 둘이다 | P3(Project), P7(Team) | P3-003, P7-001 | 4 |
+| A(scope 아홉) | Scope: Team, Project | SPECIFIED_NOT_IMPLEMENTED | 범위의 종류는 user와 tenant 둘이다 | P3(Project), P7(Team) | Project: P3-003. Team: P7-001, BL-022 | Project: 4. Team: [결정] BL-022(조직 계층의 결정 전에는 만들지 않는다: task catalog의 P7-001 줄)와 4 |
 | — | Registry: Rule, Scope: Machine, 배포 대상 선택 | MISSING | 장비별 내용은 지금 범위가 아니라 제외다. 대상을 고르는 장치가 없다 | P2(Rule, Machine과 OS 조건), P3(대상 선택) | P2-015, P3-002 | 4 |
-| A(목록·켜고 끄기) | Registry: Hook | REQUIRES_DECISION → ADR-039 결정 5 | 목록과 표시는 한다. 배포는 DISABLED_BY_POLICY | P2 | P2-015. BL-077 | 8 |
+| A(목록·켜고 끄기) | Registry: Hook | REQUIRES_DECISION → ADR-039 결정 5 | 목록과 표시는 한다. 배포는 DISABLED_BY_POLICY | P2 | P2-015. BL-077 | 8은 배포에만 걸린다(P2-015의 범위 밖). 목록과 표시는 아니오 |
 
 ### 관측 (§7)
 
@@ -129,7 +129,7 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | — | 장애: AI 사용량 제한, 사용자 승인 대기, 인증 만료, 종료된 작업의 결과 미수집, 반복적인 오류 및 재시도 | SPECIFIED_NOT_IMPLEMENTED | 명세가 분류로만 말한다 | P2(탐지의 근거), P3(복구) | P2-012, P3-003, P3-005 | 아니오 |
 | D(terminal 글자의 정규식) | 장애: 장시간 Shell 대기, Subagent 응답 정체; (규칙) Process 생존과 실제 진행을 구분, 단순 Timeout·CPU만으로 강제 종료하지 않음 | MISSING | Worker 명세의 "timeout/kill escalation"이 반대쪽으로 읽힐 수 있었다(주를 달았다) | P2(근거와 표시), P3(watchdog) | P2-012, P3-005 | 아니오 |
 | — | 장애: 임시 Lock 잔존, Worker 연결 단절 | PARTIALLY_IMPLEMENTED | AEOS 자신의 lock은 process와 함께 끝난다. agent의 run이 남긴 lock은 보지 않는다. stream의 단절과 재접속은 구현되고 검증됐다 | P2, P3 | P2-012, P3-003 | 아니오 |
-| — | 장애: SSH 연결 종료 | NOT_APPLICABLE(작성 agent의 읽기다: 소유자에게 확인을 구한다) | 제품은 SSH를 쓰지 않는다(지시 §10: SSH는 개발용 접근 수단). 제품에서의 같은 일은 Worker 연결 단절이다. 다만 지시 §8은 이것을 장애 열 가지의 하나로 들었고, run 안에서 agent가 쓰는 도구가 SSH 연결을 잃는 일은 있을 수 있다: 그 경우를 따로 다룰지는 소유자의 답에 따른다 | — | —(backlog에 더할 항목 N-22) | 아니오 |
+| — | 장애: SSH 연결 종료 | NOT_APPLICABLE(작성 agent의 읽기다: 소유자에게 확인을 구한다) | 제품은 SSH를 쓰지 않는다(지시 §10: SSH는 개발용 접근 수단). 제품에서의 같은 일은 Worker 연결 단절이다. 다만 지시 §8은 이것을 장애 열 가지의 하나로 들었고, run 안에서 agent가 쓰는 도구가 SSH 연결을 잃는 일은 있을 수 있다: 그 경우를 따로 다룰지는 소유자의 답에 따른다 | — | —(backlog에 더할 항목 N-22) | [결정] 열려 있는 읽기다: 이 줄을 "해당 없음"으로 읽은 것이 맞는지와, run 안에서 agent의 도구가 SSH 연결을 잃는 경우를 따로 다룰지를 소유자가 확인한다(N-22: 소유자 결정) |
 | — | (규칙) 외부 부작용이 불명확하면 무조건 재실행하지 않음 | SPECIFIED_NOT_IMPLEMENTED | 기존 문장과 같다(PRD, 연속성 명세) | P3 | P3-003, P3-005 | 아니오 |
 
 ### 화면 (§9)
@@ -144,7 +144,7 @@ Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자
 | A·B·C·D | Terminal | SPECIFIED_NOT_IMPLEMENTED | 브라우저용 WebSocket endpoint도 terminal library도 없다. `/runs/:id`의 일부다 | P2 | P2-005. BL-024 | 2. 실제 terminal로 하는 단계는 7 |
 | C·D | Git / Worktrees | MISSING | 화면이 명세에 없다. Task 화면과 run 화면의 일부로 둔다 | P3 | P3-008(data는 P3-003) | 아니오 |
 | A | Skills, MCP Servers | MISSING | 화면이 명세에 없다. `/integrations`의 tab으로 둔다 | P2 | P2-015 | 아니오 |
-| A | Plugins | SPECIFIED_NOT_IMPLEMENTED | 명세의 `/integrations` | P2 | P2-015, P2-005. BL-116 | 8 |
+| A | Plugins | SPECIFIED_NOT_IMPLEMENTED | 명세의 `/integrations` | P2 | P2-015, P2-005. BL-116 | 화면은 아니오. 8은 실행 파일의 배포에만 걸린다(P2-015와 P2-005의 범위 밖) |
 | D | Observability | MISSING | 화면이 명세에 없다. run의 timeline에서 시작한다 | P2(최소), P6 | P2-013, P2-014, P6-004 | P2의 최소(run의 timeline)는 아니오. exporter·collector와 dashboard stack은 1 |
 | — | Audit, Administration | PARTIALLY_IMPLEMENTED | 감사 기록과 그 검증 명령, tenant·역할의 API는 있다. 읽는 화면이 없다 | P3(감사), P7(구성원·조직) | P3-008, P7-001. BL-059, BL-112 | [결정] BL-059(감사 행을 읽는 길), BL-112(구성원 관리의 화면과 API), BL-022. 인증·권한이어서 merge 때 명시 승인 |
 | — | (규칙) 한 화면에서 현재 상황 파악, 한국어 기본 + 향후 다국어, Desktop·Tablet·Mobile 반응형 | PARTIALLY_IMPLEMENTED | 장비와 설정에 대해서만 답한다. 글은 한 catalogue에 한국어로 있고 둘째 언어와 전환이 없다. tablet·mobile viewport의 test가 없다 | P2 | P2-014(viewport test 포함). BL-110, BL-111 | 아니오 |
