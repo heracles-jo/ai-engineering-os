@@ -13,11 +13,12 @@
 | `named_checks.txt` | 지시 23 §2가 이름한 항목마다 `main`에서 돌린 명령과 출력, GitHub의 지금 상태(runner 등록, 공개 여부, `main`의 보호 규칙, ruleset, fork run의 승인 설정), `main` 끝의 CI run. 끝의 "증분 확인" 절은 2026-12-24에 `main` dde676b에서 돌린 것이고, 그 뒤의 절들은 소유자 지시 26 때의 조회와 PR #37이 들어온 뒤(`main` cb37a8b)의 조회다(runner 등록의 수, `main`의 `context/audits/`와 `context/evidence/OPS-007/`의 목록, `main`의 CI run) |
 | `instruction22_reach.py`, `instruction22_reach.txt` | 소유자 지시 22 §2가 backlog마다 적으라고 한 것이 registry의 모든 항목에 있는지(관련 요구사항의 ID는 `docs/TRACEABILITY.csv`에 있는 것인지, 없으면 까닭이 있는지), task와 항목이 서로를 가리키는지 보는 작은 확인과 그 출력. 값이 옳은지는 보지 않는다. 처음에는 P1-003F·G·H만 보았다(그 출력은 `named_checks.txt`의 끝) |
 | `adr_limits_check.py`, `adr_limits_check.txt` | ADR마다 승인이 가리키는 commit과 지금의 `main`에서 한계·위험·미검증의 줄을 **줄의 글 전체로** 견준 것과 그 출력: 같다, 고쳐졌다(같은 번호, 다른 글), 더해졌다, 없어졌다. ref나 파일을 읽지 못하면 종료 code 2로 멈춘다. 보이는 것은 줄의 글이 승인 commit과 같은지까지다: 승인이 그 한계를 덮는지, 고쳐진 글이 뜻을 바꿨는지는 보지 않는다(앞의 판은 줄의 첫 25자만 견주고 git의 실패를 넘겼다: 독립 리뷰 2차의 L5) |
-| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check_before5.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물일곱(R01–R27: 3차에 열여덟, 4차에 R19–R22, 5차에 R23–R27을 더했다. 6차에는 규칙을 더하지 않고 설명을 code가 보는 것에 맞췄다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력, `_before5.txt`는 5차에서 고치기 전(commit d8727b5의 기록)에 줄과 구절의 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
-| `conservation_check.py`, `conservation_map.json`, `conservation_check_before4.txt`, `conservation_check.txt`, `conservation_table.json` | 보존 대조. A: 후보의 수용 기준이 항목의 `acceptance_criteria`에 글자 그대로 있거나 `source_acceptance`에 실려 있는가. B: 후보의 줄(`members`)이 어느 항목에 있는가(후보의 key로 맞춘다). E: 줄이 여러 항목에 있는 후보마다 구절의 주인이 적혀 있는가(`moved`나 손으로 적은 글). C: 앞의 여섯 상태(최초 감사 8fcc080, 1차 리뷰가 읽은 0788a4f, 2차의 a7925df, 3차의 4bad3f6, 4차의 d8727b5, 5차의 880a61b)의 수용 기준의 구절이 지금 어디에 있는가. D: 제목이 바뀐 항목. `_before4.txt`는 4차에서 고치기 전의 출력이다. `conservation_map.json`은 글이 달라져 손으로 적은 자리이고, `conservation_table.json`이 전체 표다 |
+| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check_before5.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물일곱(R01–R27: 3차에 열여덟, 4차에 R19–R22, 5차에 R23–R27을 더했다. 6차에는 규칙을 더하지 않고 설명을 code가 보는 것에 맞췄다. 7차에는 바꾸지 않았다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력, `_before5.txt`는 5차에서 고치기 전(commit d8727b5의 기록)에 줄과 구절의 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
+| `conservation_check.py`, `conservation_map.json`, `conservation_check_before4.txt`, `conservation_check.txt`, `conservation_table.json` | 보존 대조. A: 후보의 수용 기준이 항목의 `acceptance_criteria`에 글자 그대로 있거나 `source_acceptance`에 실려 있는가. B: 후보의 줄(`members`)이 어느 항목에 있는가(후보의 key로 맞춘다). E: 줄이 여러 항목에 있는 후보마다 구절의 주인이 적혀 있는가(`moved`나 손으로 적은 글). C: 앞의 일곱 상태(최초 감사 8fcc080, 1차 리뷰가 읽은 0788a4f, 2차의 a7925df, 3차의 4bad3f6, 4차의 d8727b5, 5차의 880a61b, 6차의 e6614b6)의 수용 기준의 구절이 지금 어디에 있는가. D: 제목이 바뀐 항목. `_before4.txt`는 4차에서 고치기 전의 출력이다. `conservation_map.json`은 글이 달라져 손으로 적은 자리이고, `conservation_table.json`이 전체 표다 |
 | `pr_audit_124cfa4.txt` | `scripts/pr-audit.py`(ADR-029 결정 6의 감사 도구)를 `main` 124cfa4에서 읽기 전용으로 돌린 출력. P1-006E의 `main_verified`가 가리킨다(PR #34 `MERGED_INTO_MAIN`). 저장소의 주소는 `<repository>`로 가렸다 |
 | `pr_audit_cb37a8b.txt` | 같은 도구를 PR #37이 들어온 뒤의 `main` cb37a8b에서 읽기 전용으로 돌린 출력(이 branch의 commit 6d17a72에서). PR #37이 `MERGED_INTO_MAIN`(head 53eb69b, merge cb37a8b)임을 보인다: BL-150을 닫은 근거 가운데 하나다. 저장소의 주소와 이 PC의 경로는 가렸다 |
 | `review_findings.json` | 이 변경(PR #48)의 독립 리뷰가 회차마다 낸 지적의 장부: 회차, reviewer, 번호, reviewer가 낸 심각도, 처분(그 reviewer가 닫았다 / 고쳤고 그 reviewer의 확인을 기다린다 / registry 항목으로 등록했다). 판정과 심각도는 reviewer가 낸 그대로다. 규칙 검사의 R22가 읽는다. 보고서의 원문은 저장소에 없다(BL-123) |
+| `ready_inputs_7.txt` | 7차에 READY 항목이 드는 도구와 그 도구가 읽는 입력을 한 번 읽은 출력: 항목·task·도구가 드는 commit이 원격 ref에서 닿는지(`git rev-list --remotes`), 도구와 그 도구가 읽는 파일이 6차 리뷰가 읽은 commit(e6614b6)의 tree에 있는지, P1-006의 렌더링 비교가 읽는 옛 Compose 파일의 blob이 원격에서 닿는지. 검사 script가 아니다: 한 번 돌린 명령의 출력이고 무엇을 볼지는 사람이 읽어 골랐다. 그 명령은 파일 머리에 있다 |
 | `checks.txt` | 끝내기 전에 돌린 검사의 명령과 종료 code. registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(검증 script의 변경이라 따로 제안했다: ADR-036 적용 세부 9, registry의 BL-181, branch `agent/OPS-009-2`). 그 검사를 이 변경의 두 파일에 한 번 돌린 결과가 이 파일에 있다. 그 검사가 무엇을 거부하는지 보이는 변형 실행(`backlog_check_mutations.py`와 그 출력)은 그 제안의 증거로 옮겼다 |
 
 영역 조사의 분류와 registry의 분류가 다른 곳이 있다. 조사의 분류는 `candidates/`의 `status`에 그대로 남겼고, 달리 정한 까닭은 감사 보고의 "판단이 갈린 것"과 항목의 `note`에 있다.
@@ -209,9 +210,9 @@ reviewer는 이 다섯에 걸리지 않는 어긋남은 backlog로 남겨도 된
 | 자리 | 읽은 것 | 걸린 것 | reviewer가 이미 든 것 | 더 찾은 것 |
 |---|---|---|---|---|
 | (a) 선택을 소유자에게 돌리는 닫힌 줄 | 닫힌 한계·제외 17개의 줄 118개(`members`와 `closure_lines`)와 그 항목의 title·description·verification_evidence·note, 열린 항목의 실은 글 216개 | 4 | 4: BL-067의 한계 4와 BL-062의 실은 글(M5), 묶음 머리 줄의 낡은 근거 둘(BL-006, BL-090: R5-3. 나간 줄을 아직 닫힌 것으로 적었다) | 0 |
-| (b) d8727b5 뒤에 만들거나 바꾼 옮김 | 구절의 쌍 23(실은 글 안의 `moved … to` 5, 손으로 적은 표의 `to` 7, 줄이 나뉜 후보 11)과 통째로 옮긴 후보 2 | 2 | 2: BL-118 → BL-030(M24), BL-057 → BL-226(M21로 받는 쪽의 글이 바뀌어 `home_words`를 맞췄다) | 0. BL-178 → BL-228(재는 일과 값의 결정)에는 기한을 적었다(L19). BL-024와 BL-017이 "이 항목의 일이 아니다"라고 적은 범위의 문장은 실제 수용 기준의 일부이고 받는 항목이 그 일을 맡고 있어 그대로 두었다 |
+| (b) d8727b5 뒤에 만들거나 바꾼 옮김 | 구절의 쌍 23(실은 글 안의 `moved … to` 5, 손으로 적은 표의 `to` 7, 줄이 나뉜 후보 11)과 통째로 옮긴 후보 2(7차의 정정: 셋이다. `ui_events:ui-spec-overview-workers-gaps`(BL-116 → BL-224)를 세지 않았다: 독립 리뷰 6차의 L27) | 2 | 2: BL-118 → BL-030(M24), BL-057 → BL-226(M21로 받는 쪽의 글이 바뀌어 `home_words`를 맞췄다) | 0. BL-178 → BL-228(재는 일과 값의 결정)에는 기한을 적었다(L19). BL-024와 BL-017이 "이 항목의 일이 아니다"라고 적은 범위의 문장은 실제 수용 기준의 일부이고 받는 항목이 그 일을 맡고 있어 그대로 두었다 |
 | (c) 갈래를 내놓는 `decision` 항목 | `decision` 87개 모두(갈래를 늘어놓은 것 17, 그 밖 70) | 4 | 1: BL-226(M21) | 3: BL-049, BL-183, BL-055. 한 갈래만 일을 하는데 실은 글은 그 일을 조건 없이 적었다. `acceptance_criteria`에 실은 글이 어느 갈래의 기준인지를 적었다(실은 글은 그대로 걸린다: 일을 하기로 정한 때의 기준으로) |
-| (d) READY 항목이 먼저 읽어야 하는 출처 | READY 19개의 글이 드는 보고서·정의·commit | 2 | 1: BL-130의 Y14·Y21·Y24·Y25(M19) | 1: 같은 항목의 F2(Claude 8차)가 드는 조건 가운데 N29·N24·N24b. N5는 있다(`context/evidence/P1-006/compose_errors_2.txt`). F2는 지적 하나여서 통째로 BL-230으로 옮겼다 |
+| (d) READY 항목이 먼저 읽어야 하는 출처 | READY 19개의 글이 드는 보고서·정의·commit | 2 | 1: BL-130의 Y14·Y21·Y24·Y25(M19) | 1: 같은 항목의 F2(Claude 8차)가 드는 조건 가운데 N29·N24·N24b. N5는 있다(`context/evidence/P1-006/compose_errors_2.txt`)(7차의 정정: 확인된 것은 2차 리뷰의 같은 번호의 사례가 그 파일에 있다는 것까지다. 그것이 F2의 N5인지는 확인되지 않았다: 독립 리뷰 6차의 L26). F2는 지적 하나여서 통째로 BL-230으로 옮겼다 |
 | (e) gate 전체나 목록의 모두를 요구하는 항목 | `no`·`merge`인 열린 항목 가운데 그런 낱말이 있는 14개를 읽어 실제로 그런 구절인 8개(BL-036, BL-103, BL-126, BL-137, BL-168, BL-191, BL-203, BL-210) | 3 | 1: BL-168의 TG-09 → BL-161(M2) | 2: BL-168의 TG-10의 라이선스 scanning → BL-009, BL-103의 "AT-023을 PASSED로 바꾼다" → BL-110(`evals/CASES.json`의 AT-023 remaining이 "Firefox와 Safari로는 보지 않았다"를 적는다) |
 
 걸린 것은 열다섯이고 그 가운데 reviewer가 들지 않은 것은 여섯이다. 한 부류에 몰려 있지 않고((c) 셋, (d) 하나, (e) 둘) 다섯 물음 가운데 셋째와 넷째, 다섯째에 든다. 단위를 다시 바꿀 까닭으로 보지 않았다.
@@ -224,7 +225,7 @@ reviewer는 이 다섯에 걸리지 않는 어긋남은 backlog로 남겨도 된
 
 **검사에서 바꾼 것.** 규칙은 더하지도 고치지도 않았다. 880a61b의 기록에 돌려도 0건이었다: 이번의 결함은 이 검사가 보는 꼴이 아니다. 설명을 code가 보는 것에 맞췄다(R06, R23, R24, R25, R26: reviewer 둘이 설명이 code보다 넓다고 적었다. 검사를 넓히는 쪽을 고르지 않은 까닭: 넓힌 검사는 다시 "있다"를 볼 뿐이고 이번의 원인이 바로 그것이었다). 보존 대조가 견주는 상태에 880a61b를 더했다.
 
-**총괄 agent의 지시와 달리 한 것.** (1) gate 보고서에 적는 `no` 항목의 목록(ADR-036 한계 17)을 셋이 아니라 넷과 하나로 적었다: reviewer가 든 BL-101에 더해 같은 낱말로 찾은 BL-048(P1 gate 보고서의 알려진 한계)과 BL-188(뒤 Phase의 gate 보고서). 결정은 그대로다. (2) 요청 수 제한의 자리를 BL-030에 더하지 않고 새 항목(BL-231)으로 두었다: BL-030은 다른 경로 셋을 묻는 Medium·P3 항목이고, 이 물음은 P2에서 닫으려던 위험(위협 모델의 열린 위험 58)의 남은 부분이며 BL-118의 측정을 기다린다. (3) F2를 통째로 옮겼다(N5의 정의는 있다). (4) 후보 파일의 글은 고치지 않았다: 최초 감사의 기록이고 보존 대조가 그 글과 registry의 실은 글을 글자로 맞춘다. 틀린 구절은 registry에서 `replaced`로 적는다.
+**총괄 agent의 지시와 달리 한 것.** (1) gate 보고서에 적는 `no` 항목의 목록(ADR-036 한계 17)을 셋이 아니라 넷과 하나로 적었다: reviewer가 든 BL-101에 더해 같은 낱말로 찾은 BL-048(P1 gate 보고서의 알려진 한계)과 BL-188(뒤 Phase의 gate 보고서). 결정은 그대로다. (2) 요청 수 제한의 자리를 BL-030에 더하지 않고 새 항목(BL-231)으로 두었다: BL-030은 다른 경로 셋을 묻는 Medium·P3 항목이고, 이 물음은 P2에서 닫으려던 위험(위협 모델의 열린 위험 58)의 남은 부분이며 BL-118의 측정을 기다린다. (3) F2를 통째로 옮겼다(N5의 정의는 있다 — 7차의 정정: 그렇게 적을 근거가 없었다. 위 (d) 줄). (4) 후보 파일의 글은 고치지 않았다: 최초 감사의 기록이고 보존 대조가 그 글과 registry의 실은 글을 글자로 맞춘다. 틀린 구절은 registry에서 `replaced`로 적는다.
 
 ## 7차: 원인과 바꾼 방법
 
@@ -244,9 +245,78 @@ reviewer는 이 다섯에 걸리지 않는 어긋남은 backlog로 남겨도 된
 
 읽은 것과 고친 것, 그 수는 "7차: 고친 결과"에 적는다.
 
+## 7차: 고친 결과
+
+위 절은 고치기 전에 쓴 것이다(commit d7ac1bd). 이 절은 고친 뒤의 기록이다. 항목마다 바뀐 것은 감사 보고의 "7차 수정"에 있다.
+
+**M19.** BL-130(READY, task P1-006B)에서 렌더링 비교 하나를 BL-232(BLOCKED)로 나눴다.
+
+| 무엇 | 어떻게 |
+|---|---|
+| 나눈 것 | `rendering_before_after.py`가 commit 70713f6의 `deploy/compose/compose.yaml`과 지금의 파일을 견주는 일. 원래의 요구(그 입력으로 견준다), 줄의 id, 출처의 심각도와 처분은 그대로다 |
+| 없는 것 | 그 입력: 2,874 bytes, blob `88bd429b144b185423a8491ae80c74f046e56f41`. 그 commit은 어느 원격 ref에도 없고 그 blob은 원격에서 닿는 object에 없다. 원격에서 닿는 그 경로의 blob은 둘(`ae11b1d8`: 2,418 bytes, `ae77ce53`: 지금의 3,268 bytes)이고 어느 것도 그 입력이 아니다 |
+| 있다고 알려진 곳 | 개발 장비의 올리지 않은 local branch `agent/P1-006-1`. 위의 blob id와 크기는 거기서 읽은 것이다(총괄 agent와 구현 agent가 2026-12-24에 따로 확인했다) |
+| 되찾는 길 | 둘: 그 branch를 이력의 사적인 정보를 확인한 뒤 새 이름으로 올린다, 또는 그 파일 하나를 blob id와 함께 `context/evidence/P1-006/`에 증거 파일로 둔다. BL-123(task OPS-010)의 줄과 수용 기준에 적었다. 이 변경에서 그 branch를 올리지 않는다 |
+| 하지 않는 것 | 다른 revision의 파일로 바꿔 돌리고 같은 비교라고 적는 것. 2,418 bytes의 파일은 `x-process` 말고도 healthcheck의 간격·횟수와 label의 값이 다르다(두 blob을 견주었다) |
+| BL-130에 남은 것 | 실은 글의 구절 "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고"에 `moved`(`to` BL-232와 `replaced`)를 적고, 나머지 script 여섯을 `acceptance_criteria`가 이름으로 든다. 줄 「옮긴 뒤 "돌리지 않은 것"」은 둘로 갈랐다(손으로 적은 표의 `members`). READY 그대로다 |
+| BL-230에 더하지 않은 까닭 | BL-230은 리뷰 보고서의 정의를 기다린다. 기다리는 것과 되찾는 길이 다르고 한쪽을 되찾아도 다른 쪽은 닫히지 않는다. BL-232는 `no`다: 증거 directory의 script 하나와 그 출력만 닿는다 |
+
+**READY 항목이 드는 도구의 입력(한 번 읽은 것).** READY 19개(task 열둘)마다 수용 기준·실은 글·줄이 드는 script·도구·증거 파일을 적고, script마다 열어 읽는 입력을 읽었다. 원격에 있는지는 `git rev-list --remotes`로 보았다(원격 branch 36개에서 닿는 commit 558개. 이 장비의 local object에는 올리지 않은 commit이 있어 `git cat-file -e`만으로는 근거가 되지 않는다). 출력은 `ready_inputs_7.txt`다. 읽기이고 검사가 아니다.
+
+| 항목 (task) | 드는 도구·증거 | 그 도구가 읽는 것 | 있는가 |
+|---|---|---|---|
+| BL-026 (P1-005C) | 변형 검사의 출력 넷(`context/evidence/P0-003`·`P0-004`·`P1-005A`·`P1-005B`의 `mutation_check.txt`), `api/contract_test.go` | 출력의 목록(변형마다 무엇을 빼는지) | tree에 있다. 변형 script가 저장소에 없다는 것은 이 항목의 일 자체다 |
+| BL-031 (P1-005C) | test 둘(`TestOwnersCannotRemoveEachOtherAtOnce`, `TestTriggerSerialisesOwnerRemoval`) | 작업 tree | 있다 |
+| BL-048 (P1-001G) | `internal/gatesmoke`, 실제 두 PC와 실제 브라우저 | 작업 tree와 장비 | tree의 것은 있다. 장비는 저장소의 입력이 아니다(항목이 그렇게 적는다) |
+| BL-056 (P1-001E) | 이름으로 드는 test, `context/evidence/P1-001D/`의 `mutations2.py`–`mutations7.py`와 `stress-7.txt`, reviewer의 변형(같은 README 616–620행), commit `5f52ad9`·`bd37113`·`fb4dde5` | 작업 tree | 있다. commit 셋은 원격 ref에 있다 |
+| BL-057 (P1-001F) | `docs/runbooks/WORKER_RENEWAL.md`, `internal/worker/config_test.go`, `server_test.go` | 작업 tree | 있다 |
+| BL-069, BL-070, BL-189 (P1-003J) | commit `dde676b`. task의 수용 기준이 요구하는 두 Mac의 재측정: `context/evidence/P1-GATE/nfr_b6c1234/tools/`의 넷, 그리고 동기화 측정의 도구(`bench.py`) | 측정 commit `8445030`·`b6c1234`, 두 Mac | commit 셋과 `tools/`의 넷은 있다. **`bench.py`는 저장소와 원격 어디에도 없다**(`context/evidence/P1-GATE/README.md` 217행: 저장소 밖의 측정 directory) |
+| BL-085 (P1-003I) | 호출자 표(`context/evidence/P1-003D/README.md`) | 작업 tree | 있다 |
+| BL-086 (P1-003I) | commit `01329fa`, "변형 41건·실제 옛 git binary·-race" | `context/evidence/P1-002B/mutation_check.txt`의 목록 | commit과 목록은 있다. **변형 script는 저장소에 없다**(그 출력의 머리말). 옛 git binary는 reviewer가 release의 tarball로 build한 것이다 |
+| BL-109 (P1-004K) | 변형 `L16-same-key-unguarded` | `context/evidence/P1-004B/mutation7-output.txt`의 정의, 글로 남긴 도구(`mutation7-tool.txt`, `mutation8-tool.txt`) | 있다 |
+| BL-114 (P1-004L) | `web/e2e/console.spec.ts`, `scripts/test-e2e.sh`, `TestTheBuiltConsole` | 작업 tree | 있다(`web/app/global-error.tsx`는 이 항목이 만드는 파일이다) |
+| BL-129 (P1-006A) | `scripts/compose.py`, Compose 파일 | 작업 tree | 있다 |
+| BL-130 (P1-006B) | `context/evidence/P1-006/`의 재는 script 일곱 | 여섯은 작업 tree의 파일(`scripts/compose.py`, `scripts/compose_test.py`, `deploy/compose/compose.yaml`, `cmd/controlplane/browser_tls.go`·`main.go`). `rendering_before_after.py`는 commit `70713f6`의 Compose 파일 | 여섯의 입력은 있다. **`70713f6`은 어느 원격 ref에도 없다**(M19). 제목의 `f418d8e`도 원격에 없으나 읽는 것이 없다(6차에 적었다) |
+| BL-139 (P1-004I) | 복구 훈련(`make restore-test`)과 runbook | 작업 tree | 있다 |
+| BL-140 (P1-004I) | `make test-integration`, `TestBackupRestore`, "앞 round의 변형 119개" | `context/evidence/P1-004C/mutation_check.txt`의 목록 | target과 test, 목록은 있다. **변형 script는 저장소에 없다**(그 출력의 머리말) |
+| BL-141 (P1-004J) | test | 작업 tree | 있다 |
+| BL-182 (P1-004J) | 변형 r8l12c | `context/evidence/P1-004C/move_mutation_check.txt` 13행의 정의 | 있다(한 줄짜리 변형이고 정의가 글로 있다) |
+| BL-198 (P1-003I) | `internal/gatesmoke` | 작업 tree | 있다 |
+
+| 본 것 | 수 | 원격에서 닿지 않는 것 |
+|---|---|---|
+| 항목·task·도구가 드는 commit | 9 | 2: `70713f6`(읽는다: M19), `f418d8e`(이름만 든다) |
+| 도구와 그 도구가 읽는 파일의 경로 | 43 | 0 |
+| 저장소와 원격 어디에도 없는 도구 | 3 | 두 Mac 동기화 측정의 도구, 변형 script 둘 |
+
+M19 말고 더 찾은 것은 셋이다(셋을 넘으면 고치기 전에 총괄 agent에게 알리기로 했고, 넘지 않았다). 셋은 M19와 꼴이 다르다: 무엇을 하는 도구인지가 저장소에 글로 있어, 도구가 없어도 그 일이 무엇인지는 정해져 있다. 그래서 항목을 나누지 않고 사실을 적었다.
+
+- 두 Mac 동기화 측정의 도구: 재는 일은 그 도구가 있는 두 Mac에서 한다. BL-069·BL-070·BL-189가 고치는 일과 test는 그 도구 없이 한다. 도구의 보존을 BL-123의 줄로 등록하고(장비의 주소·이름·경로를 가린 사본을 증거에 넣거나 남아 있지 않다고 적는다) BL-189의 note에 적었다. **그 도구가 지금 남아 있는지는 확인하지 않았다.**
+- 변형 script 둘: BL-140과 BL-086의 note에 적었다. 다시 돌린다는 것은 남은 목록으로 변형을 다시 만들어 돌리는 것이고, 원래의 script를 돌린 것이라고 적지 않는다.
+
+이 읽기가 보지 않은 것: READY가 아닌 항목이 드는 도구, 도구가 실행 중에 받는 외부의 것(`suite_in_linux_container.sh`의 공개 container image 둘, release의 tarball), 저장소 밖 장비의 상태. 도구를 실제로 돌려 보지는 않았다(읽었다).
+
+**낮은 지적.**
+
+| 지적 | 고친 것 |
+|---|---|
+| L26 (Codex CLI) | BL-230의 description·note·수용 기준과 task P1-006B의 문장: 저장소에 있는 것은 2차 리뷰의 같은 번호의 사례이고, 그것이 F2의 N5인지는 되찾은 보고서에 대어 확인한다. 위 "6차: 고친 결과"의 두 자리에 정정을 적었다. 두 reviewer가 다르게 읽었고 더 조심스러운 쪽으로 적었다 |
+| L27 (Codex CLI) | 통째로 옮긴 후보는 셋이다. 위 "6차: 고친 결과"의 (b) 줄과 감사 보고의 표에 적었다 |
+| R6-1 (새 문맥의 Claude) | "6차: 원인과 바꾼 방법"에 일곱 원인 가운데 무엇인지를 적었다(d7ac1bd). 단순하게 할지는 BL-233(SCHEDULED, Low, 목표 P2, `merge`)으로 등록했다: 이 변경에서 하지 않는다 |
+| R6-2 | BL-227·BL-217·BL-218·BL-219의 note에 ADR-036 한계 16을 적었다: task OPS-009의 `delivery.review`가 그렇게 적고 있었다 |
+| R6-3 | BL-181(검증 script의 검사를 묻는 항목)에 줄과 수용 기준의 문장으로 등록했다. 검사를 넓히지 않았다 |
+| R6-4 | BL-024의 수용 기준 첫 문장에서 BL-220의 일을 뺐다. 후보의 글은 실은 글에 있고 그 구절에 `moved`를 적었다(손으로 적은 표의 같은 쌍은 그것으로 바꿨다) |
+| 관찰 셋 | BL-118의 첫 줄의 글, BL-048·BL-101·BL-188의 읽기의 문장 경계, task P1-006B의 F2 문장(L26과 함께) |
+
+**수(고친 뒤).** 항목 233개(BL-232, BL-233이 새것), 열린 것 189개. 있던 항목 가운데 글이 바뀐 것 16개, 상태·우선순위·목표·승인 필요 여부가 바뀐 것 0개. 묶인 줄 1301개. `authorization_reading` 101개(묶인 부분을 적은 것 13개). 규칙 검사 0건(예외 넷 그대로), 보존 대조 0건: 후보 379개 가운데 217개는 실어서, 80개는 글자 그대로 있어서 보존되고 82개는 닫힌 항목의 것이다. 옮겼다고 적은 구절 55(다른 항목으로 26, `main`에서 끝난 것 22, 바뀐 것 7). 줄이 여러 항목에 있는 후보 30쌍. 앞의 일곱 상태의 수용 기준 구절 489개 가운데 443개는 같은 항목에, 3개는 다른 열린 항목에 글자 그대로 있고, 11개는 닫힌 항목의 것이며, 32개는 글이 달라져 손으로 적었다. ADR 한계 줄의 대조와 지시 22의 범위는 그대로다(`main`이 바뀌지 않았다).
+
+**검사에서 바꾼 것.** 규칙 검사의 code와 설명은 바꾸지 않았다. e6614b6의 기록에 돌려도 0건이었다. 보존 대조가 견주는 상태에 e6614b6을 더했다(그 한 줄이 이 회차에 검사 script에서 바뀐 전부다).
+
+**총괄 agent의 지시와 달리 한 것.** (1) 렌더링 비교를 BL-230에 더하지 않고 따로 된 항목(BL-232)으로 두었다(지시는 둘 가운데 더 참되게 읽히는 쪽을 고르라고 했다). (2) 더 찾은 셋은 항목을 나누지 않고 사실을 적었다: 정의가 저장소에 글로 있다. task P1-003J의 재측정은 소유자 지시 26이 정한 Critical task의 수용 기준이어서 그 줄을 옮기지 않았다. (3) R6-3은 새 항목이 아니라 BL-181의 줄로 두었다(reviewer가 그 항목의 일과 함께 두라고 적었다). (4) 6차 절의 틀린 두 문장은 지우지 않고 그 자리에 정정을 적었다: 그 절은 6차 리뷰가 읽은 기록이다.
+
 ## 이 증거가 보이지 않는 것
 
-- 규칙 검사와 보존 대조는 꼴과 글의 일치를 본다. `approval_basis`의 글이 그 줄에 있는지는 보지만 그 글이 정말 이 항목의 내용을 덮는지는 보지 못한다. "까닭을 적는 갈래"(R14)와 보호 경로의 동사(R13)는 낱말의 pattern으로 찾는다: 다르게 쓴 문장은 놓친다. R19는 이름이 나오면 걸지만 이름마다 문장이 있다는 것까지만 본다: 문장이 참인지, 이름 없이 적힌 보호 대상의 일(인증, 세션, 권한, 인증서, 서명, 비밀을 다루는 code)이 있는지는 보지 못한다. R21은 "지금 할 수 있다"가 참인지, 그 항목이 먼저 읽어야 하는 출처가 저장소에 있는지를 보지 못한다(6차에 READY 19개를 하나씩 읽었다: 한 번의 읽기다). R25의 순서 검사는 `activation_condition`·`acceptance_criteria`·`description`의 세 낱말("전에", "먼저", "앞서")만 보고, R06의 수용 기준 쪽은 task를 가리키지 않는 항목의 `acceptance_criteria`만 본다: `dependencies`·줄·note·실은 글에만 적힌 순서와 task는 놓친다. R23은 인용한 줄의 맨 "N번"을 그 번호로 받는다. R26은 묶어야 할 부분이 묶이지 않은 것을 찾지 못한다. gate의 길의 표(감사 보고)는 검사가 없다. 다시 쓰인 한계 줄이 받아들인 한계의 묶음에 없는지는 읽어서 맞췄다. `decision` 항목의 실은 글은 6차에 갈래마다 끝낼 수 있는지만 읽었다(그때 87개): 그 밖의 내용은 다시 읽지 않았다(더 엄한 쪽이다). 실제 수용 기준이 옆에 적은 읽기와 맞는지는 검사가 보지 못한다: 6차에 5차가 고치거나 만든 자리만 읽었다. `basis`·`phase_reading`·`start_reading`·`authorization_reading`의 문장이 참인지는 검사가 보지 못한다: 작성자의 읽기다(ADR-036 한계 15). 보존 대조에서 글이 달라진 구절은 손으로 적은 표에 기댄다. 무엇을 기계로 보지 않았는지는 규칙 검사의 출력 끝("not checked by a program")에도 있다.
+- 규칙 검사와 보존 대조는 꼴과 글의 일치를 본다. `approval_basis`의 글이 그 줄에 있는지는 보지만 그 글이 정말 이 항목의 내용을 덮는지는 보지 못한다. "까닭을 적는 갈래"(R14)와 보호 경로의 동사(R13)는 낱말의 pattern으로 찾는다: 다르게 쓴 문장은 놓친다. R19는 이름이 나오면 걸지만 이름마다 문장이 있다는 것까지만 본다: 문장이 참인지, 이름 없이 적힌 보호 대상의 일(인증, 세션, 권한, 인증서, 서명, 비밀을 다루는 code)이 있는지는 보지 못한다. R21은 "지금 할 수 있다"가 참인지, 그 항목이 먼저 읽어야 하는 출처가 저장소에 있는지를 보지 못한다(6차에 READY 19개를 하나씩 읽었다: 한 번의 읽기다. 그 읽기는 항목의 글이 드는 commit과 보고서까지였다. 7차에 그 항목들이 드는 도구의 입력까지 읽었다: 그것도 한 번의 읽기이고, 도구를 돌려 본 것이 아니다). R25의 순서 검사는 `activation_condition`·`acceptance_criteria`·`description`의 세 낱말("전에", "먼저", "앞서")만 보고, R06의 수용 기준 쪽은 task를 가리키지 않는 항목의 `acceptance_criteria`만 본다: `dependencies`·줄·note·실은 글에만 적힌 순서와 task는 놓친다. R23은 인용한 줄의 맨 "N번"을 그 번호로 받는다. R26은 묶어야 할 부분이 묶이지 않은 것을 찾지 못한다. gate의 길의 표(감사 보고)는 검사가 없다. 다시 쓰인 한계 줄이 받아들인 한계의 묶음에 없는지는 읽어서 맞췄다. `decision` 항목의 실은 글은 6차에 갈래마다 끝낼 수 있는지만 읽었다(그때 87개): 그 밖의 내용은 다시 읽지 않았다(더 엄한 쪽이다). 실제 수용 기준이 옆에 적은 읽기와 맞는지는 검사가 보지 못한다: 6차에 5차가 고치거나 만든 자리만 읽었다. `basis`·`phase_reading`·`start_reading`·`authorization_reading`의 문장이 참인지는 검사가 보지 못한다: 작성자의 읽기다(ADR-036 한계 15). 보존 대조에서 글이 달라진 구절은 손으로 적은 표에 기댄다. 무엇을 기계로 보지 않았는지는 규칙 검사의 출력 끝("not checked by a program")에도 있다.
 - `related_requirements`의 ID는 유효하지만 거칠다(물려받은 ID여서 넓게 잡힌 항목이 있다: ADR-036 한계 12, registry의 BL-213).
 - reviewer가 낱낱이 읽지 않은 항목의 분류는 위의 검사와 작성자의 읽기에 기댄다(ADR-036 한계 14·15). 그래서 `approval_required`는 허락이 아니다: 시작 전에 수용 기준 전체를 다시 대어 보고(ADR-036 적용 세부 11) merge 때 실제 diff를 본다.
 - BL-101의 PR #41·#44의 low 열다섯이 `main`에서 아직 열려 있는지는 줄마다 대어 보지 않았다(그 항목에 그렇게 적었다: gate의 재판정 때 본다).

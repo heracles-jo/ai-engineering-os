@@ -1,0 +1,74 @@
+# READY items: the tools they name, and what those tools read (seventh round, 2026-12-24)
+# Not a check kept in the repository: the output of one reading. Commands:
+#   git rev-list --remotes                (membership of a commit: reachable from a remote ref, not merely present in the local object store)
+#   git rev-list --remotes --objects      (membership of a blob or a path)
+#   git cat-file -e e6614b6:<path>        (a path in the tree of the commit the sixth pair of reviews read, which is on the remote)
+#   git branch -r --contains <commit>
+remote refs: 36 branches, 558 commits reachable
+
+## commits that the READY items, their tasks or the tools they name refer to
+f418d8e  ON NO REMOTE REF (local object only)   BL-130 title: the reviewed head of P1-006 (a name, nothing is read from it)
+70713f6  ON NO REMOTE REF (local object only)   BL-130: default argument of context/evidence/P1-006/rendering_before_after.py (lines 16, 38: git show 70713f6:deploy/compose/compose.yaml)
+5f52ad9  on a remote ref (1: origin/agent/P1-001C-1)   BL-056 member lines
+bd37113  on a remote ref (1: origin/agent/P1-001C-1)   BL-056 member lines
+fb4dde5  on a remote ref (2: origin/agent/P1-001C-1, origin/agent/P1-001D-2)   BL-056 member lines
+dde676b  on a remote ref (7: origin/agent/OPS-007-2, origin/agent/OPS-009-1, ...)   BL-069, BL-070, BL-189
+01329fa  on a remote ref (1: origin/agent/P1-004E-2)   BL-086 member line
+8445030  on a remote ref (1: origin/agent/P1-003E-1)   task P1-003J: the commit the two-Mac measurement was taken at
+b6c1234  on a remote ref (1: origin/agent/P1-003E-1)   task P1-003J: the commit the gate measurement was taken at
+
+## the input of the rendering comparison
+70713f6:deploy/compose/compose.yaml -> blob 88bd429b144b185423a8491ae80c74f046e56f41, 2874 bytes (read from the local object store)
+that blob among the objects reachable from remote refs: NO
+reachable blob at deploy/compose/compose.yaml: ae11b1d8e4cc9c7fcb6ce326e473af09a331263a, 2418 bytes
+reachable blob at deploy/compose/compose.yaml: ae77ce53e4f06b4f300252b3e12933787c5a1bb5, 3268 bytes
+
+## paths: tools the READY items name, and the files those tools read
+in tree  context/evidence/P1-006/mutation_browser_tls.py  BL-130  (tool)
+in tree  cmd/controlplane/browser_tls.go  BL-130  (read by mutation_browser_tls.py)
+in tree  cmd/controlplane/main.go  BL-130  (read by mutation_browser_tls.py)
+in tree  context/evidence/P1-006/mutation_compose_check.py  BL-130  (tool)
+in tree  context/evidence/P1-006/mutation_compose_checker.py  BL-130  (tool)
+in tree  context/evidence/P1-006/mutation_compose_smoke.py  BL-130  (tool)
+in tree  context/evidence/P1-006/probe_compose_errors.py  BL-130  (tool)
+in tree  context/evidence/P1-006/suite_in_linux_container.sh  BL-130  (tool (git archive HEAD of the three files below; two public container images, not pulled here))
+in tree  scripts/compose.py  BL-130  (read by the five compose tools)
+in tree  scripts/compose_test.py  BL-130  (read by the five compose tools)
+in tree  deploy/compose/compose.yaml  BL-130  (read by the five compose tools)
+in tree  context/evidence/P1-006/rendering_before_after.py  BL-130  (tool: reads the current file above and the old one from commit 70713f6)
+in tree  scripts/compose.py  BL-129  (named)
+in tree  context/evidence/P0-003/mutation_check.txt  BL-026  (the list a script is rebuilt from (the item is about the missing scripts))
+in tree  context/evidence/P0-004/mutation_check.txt  BL-026  (same)
+in tree  context/evidence/P1-005A/mutation_check.txt  BL-026  (same)
+in tree  context/evidence/P1-005B/mutation_check.txt  BL-026  (same)
+in tree  api/contract_test.go  BL-026  (named)
+in tree  context/evidence/P1-001D/mutations2.py  BL-056  (tool)
+in tree  context/evidence/P1-001D/mutations7.py  BL-056  (tool)
+in tree  context/evidence/P1-001D/stress-7.txt  BL-056  (the recorded recipe)
+in tree  context/evidence/P1-001D/README.md  BL-056  (the definitions of the reviewer variants)
+in tree  internal/worker/config_test.go  BL-056  (named)
+in tree  internal/controlplane/renewal_integration_test.go  BL-056  (named)
+in tree  docs/runbooks/WORKER_RENEWAL.md  BL-057  (named)
+in tree  internal/worker/config_test.go  BL-057  (named)
+in tree  context/evidence/P1-003D/README.md  BL-085  (the caller table)
+in tree  context/evidence/P1-002B/mutation_check.txt  BL-086  (the list of the 41 mutations (the script is not in the repository))
+in tree  context/evidence/P1-004B/mutation7-output.txt  BL-109  (the definition of the named mutation)
+in tree  context/evidence/P1-004B/mutation7-tool.txt  BL-109  (tool, kept as text)
+in tree  context/evidence/P1-004B/mutation8-tool.txt  BL-109  (tool, kept as text)
+in tree  web/e2e/console.spec.ts  BL-114  (named)
+in tree  scripts/test-e2e.sh  BL-114  (tool)
+in tree  internal/webui/webui_test.go  BL-114  (TestTheBuiltConsole)
+in tree  context/evidence/P1-004C/mutation_check.txt  BL-140  (the list of the mutations (the script is not in the repository))
+in tree  internal/configrepo/restore_integration_test.go  BL-140  (TestBackupRestore)
+in tree  Makefile  BL-140  (make test-integration, make restore-test)
+in tree  context/evidence/P1-004C/move_mutation_check.txt  BL-182  (the definition of the named mutation)
+in tree  internal/gatesmoke/smoke_integration_test.go  BL-048, BL-198  (named package)
+in tree  context/evidence/P1-GATE/nfr_b6c1234/tools/analyze_nfr.py  BL-069, BL-070, BL-189  (tool)
+in tree  context/evidence/P1-GATE/nfr_b6c1234/tools/nfr_client.py  BL-069, BL-070, BL-189  (tool)
+in tree  context/evidence/P1-GATE/nfr_b6c1234/tools/mem_sampler.sh  BL-069, BL-070, BL-189  (tool)
+in tree  context/evidence/P1-GATE/nfr_b6c1234/tools/workers.sh  BL-069, BL-070, BL-189  (tool)
+paths looked up: 43, missing: 0
+
+## names that are in no tree a remote ref reaches
+bench.py   paths reachable from remote refs whose file name contains it: 0 []  -- the two-Mac sync measuring tool that task P1-003J has to measure with again (BL-069, BL-070, BL-189)
+mutate     paths reachable from remote refs whose file name contains it: 0 []  -- the mutation scripts of earlier rounds (BL-140: 119 mutations; BL-182: the tool of the named mutation)

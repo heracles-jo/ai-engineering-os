@@ -56,6 +56,12 @@
    "main": "cb37a8b",
    "why": "독립 리뷰 5차의 결과에 따른 6차 수정(ADR-035 결정 7). 5차가 기록 옆에 적은 읽기가 아니라 실제로 걸리는 수용 기준(acceptance_criteria, 옮기거나 대체한 구절을 뺀 source_acceptance, 줄의 글) 자체를 고쳤다: 실제 CLI의 smoke는 소유자의 별도 실행이 기준이다(BL-227), 전환 gate의 조건 가운데 열린 결정에 달린 것을 묶었다(BL-168), 갱신 사슬의 상한은 소유자가 고르지 않았다(BL-062, BL-067), heartbeat 기준의 갈래마다 기대하는 결과가 다르다(BL-226). 정의가 저장소에 없는 줄(BL-130에서)과 파일 목록 읽기의 요청 수 제한(BL-118에서)을 새 항목 둘로 나눴다. 새 검사와 새 field는 없다",
    "record": "context/evidence/OPS-009/README.md의 \"6차: 원인과 바꾼 방법\"·\"6차: 고친 결과\"와 context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"6차 수정\""
+  },
+  {
+   "date": "2026-12-24",
+   "main": "cb37a8b",
+   "why": "독립 리뷰 6차의 결과에 따른 7차 수정(ADR-035 결정 7). READY인 항목이 드는 도구가 읽는 입력까지 읽었다: BL-130이 들던 렌더링 비교는 어느 원격 ref에도 없는 commit의 파일을 읽어, 그 입력을 기다리는 항목(BL-232)으로 나누고 그 보존을 BL-123에 적었다. F2의 N5에 관한 말을 확인된 것까지만으로 고쳤다(BL-230). 실제 수용 기준이 세 곳에서 모이는 구조를 단순하게 할지를 항목으로 등록했다(BL-233). 새 검사와 새 field는 없다",
+   "record": "context/evidence/OPS-009/README.md의 \"7차: 원인과 바꾼 방법\"·\"7차: 고친 결과\"와 context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"7차 수정\""
   }
  ],
  "rules": [
@@ -1131,7 +1137,7 @@
    "target_phase": "P2",
    "target_milestone": "P2 종료 전",
    "activation_condition": "P2의 terminal consent task 전",
-   "acceptance_criteria": "WS terminal 계약이 명세와 승인을 거쳐 api/에 있고, 새로 내는 event type마다 data schema와 그 검사가 있다. 이 항목의 범위는 WS terminal 계약이다: 새로 내는 event type의 data schema는 BL-220의 일이다.",
+   "acceptance_criteria": "WS terminal 계약이 명세와 승인을 거쳐 api/에 있다. 이 항목의 범위는 WS terminal 계약이다: 새로 내는 event type의 data schema는 BL-220의 일이다.",
    "approval_required": "decision",
    "approval_status": "pending",
    "approval_reason": "WS terminal attach 계약은 CONTRACTS 명세가 별도 명세와 승인을 요구한다(기존 정책이 명시적으로 승인을 요구하는 경우). 섞인 항목이라 무거운 쪽을 전체에 적용했다",
@@ -1144,7 +1150,8 @@
    "updated_at": "2026-12-24",
    "deferral_reason": "event의 type별 data schema, WSS fallback, WS terminal 계약은 아직 없다(publisher 도입 전, 해당 task에서 정의)",
    "related_requirements": ["POL-019", "REQ-019", "AT-019", "POL-030", "REQ-030", "AT-030"],
-   "note": "권장: 지금은 정하지 않는다. terminal을 쓰는 task(P2의 PTY)를 계획할 때 계약 명세를 내고 승인을 요청한다. event type의 data schema처럼 승인이 필요 없는 부분은 그것을 내는 task가 자기 수용 기준으로 가져가고, 그때 이 항목을 나눈다. 2026-12-24: 승인 필요 여부를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다. 일의 내용에 지시 23 §6이 명시 승인으로 남긴 것이 들어 있으면 목표 Phase와 상관없이 그렇게 적는다(ADR-036 적용 세부 3). 2026-12-24(5차): event type의 data schema의 줄을 BL-220로 나눴다(그 publisher는 P3·P4·P6의 task에서 생긴다): 목표가 P2인 항목이 뒤 Phase의 일을 들고 있었다(독립 리뷰 4차의 M17, 규칙 검사 R24).",
+   "source_acceptance": [{"candidate": "p0:adr007-limits-open", "text": "WS terminal 계약이 명세와 승인을 거쳐 api/에 있고, 새로 내는 event type마다 data schema와 그 검사가 있다.", "moved": [{"clause": "새로 내는 event type마다 data schema와 그 검사가 있다", "to": "BL-220", "home_words": "새로 내는 event type마다 data schema와 그 검사가 있다"}]}],
+   "note": "권장: 지금은 정하지 않는다. terminal을 쓰는 task(P2의 PTY)를 계획할 때 계약 명세를 내고 승인을 요청한다. event type의 data schema처럼 승인이 필요 없는 부분은 그것을 내는 task가 자기 수용 기준으로 가져가고, 그때 이 항목을 나눈다. 2026-12-24: 승인 필요 여부를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다. 일의 내용에 지시 23 §6이 명시 승인으로 남긴 것이 들어 있으면 목표 Phase와 상관없이 그렇게 적는다(ADR-036 적용 세부 3). 2026-12-24(5차): event type의 data schema의 줄을 BL-220로 나눴다(그 publisher는 P3·P4·P6의 task에서 생긴다): 목표가 P2인 항목이 뒤 Phase의 일을 들고 있었다(독립 리뷰 4차의 M17, 규칙 검사 R24). 2026-12-24(7차): 수용 기준의 첫 문장에서 \"새로 내는 event type마다 data schema와 그 검사가 있다\"를 뺐다(독립 리뷰 6차의 low R6-4): 5차가 그 일을 BL-220으로 나누면서 범위의 문장만 뒤에 더해, 첫 문장이 요구하는 것을 둘째 문장이 이 항목의 일이 아니라고 적고 있었다. 후보의 글은 실은 글(source_acceptance)에 그대로 있고 그 구절에 옮긴 곳을 적었다. 일의 내용은 바뀌지 않았다.",
    "members": [
     {"id": "WS terminal attach 계약", "gist": "P2"},
     {"id": "라이선스는 SPDX 표기만", "gist": "전이 의존성 판정은 license-judgment-missing 후보"}
@@ -2189,7 +2196,7 @@
    "related_requirements": ["POL-004", "REQ-004", "AT-004"],
    "source_acceptance": [{"candidate": "worker_abc:nat-lan-direct-path-unverified", "text": "터널 없이 두 번째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고, 회선을 끊었다 이은 뒤 다시 붙는 것을 기록한다. NAT 뒤의 기기에서 같은 것을 하거나, 못 하면 AT-004의 PARTIAL 사유로 gate 보고서에 적어 소유자가 판정한다.", "moved": [{"clause": "터널 없이 두 번째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고, 회선을 끊었다 이은 뒤 다시 붙는 것을 기록한다.", "to": "BL-184", "home_words": "task P1-001G가 그 조건 안에서 직접 LAN 단계를 돌리고"}]}, {"candidate": "worker_abc:wss-real-world-unverified", "text": "아래 경로를 실제 두 PC에서 돌린 기록이 있고, 실제 장비에서 못 한 것은 못 한 까닭과 함께 남는다."}, {"candidate": "worker_d:p1001d-real-binary-renewal-soak", "text": "실제 binary의 Worker가 7일을 넘겨 같은 Worker id로 붙어 있고, 서버 log의 `certificate renewed`와 `aeos-worker status`의 바뀐 fingerprint·만료가 증거에 있다. AT-004의 remaining에서 그 줄이 빠진다."}, {"candidate": "config:unverified-two-pc-rollback-shared", "text": "실제 두 PC에서 REST와 `aeos-worker config rollback` 양쪽의 rollback, 공용 scope의 게시와 두 PC의 적용, resolve --theirs의 출력이 증거에 있다. 또는 gatesmoke에 그 단계가 있다."}, {"candidate": "sync_gate:p1-gate-two-mac-paths-not-exercised", "text": "밟은 길마다 출력이 증거에 있고, 밟지 않은 길은 gate 보고서의 알려진 한계에 이름으로 적힌다."}, {"candidate": "ui_events:real-conflict-on-screen-unverified", "text": "실제 Worker 둘이 만든 충돌이 /settings/sync에 경로와 세 hash로 보이고, PC에서 해결하면 사라지는 것을 브라우저 test(또는 실제 두 PC의 기록)가 보인다."}, {"candidate": "ui_events:sse-over-https-http2-unverified", "text": "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다."}, {"candidate": "compose:adr025-limit6-things-never-run", "text": "Compose 배포에서 실제 브라우저로 로그인하고 /workers의 실시간 갱신(SSE)이 HTTP/2 위에서 이어지는 것, runbook대로 인증서를 바꾼 뒤 새 fingerprint로 접속되는 것을 출력·화면 기록과 함께 증거에 둔다."}],
    "protected_reading": {"changes": "실제 두 PC에서 돌린 기록(context/evidence/P1-001G/), 절차서 docs/runbooks/P1_GATE_SMOKE.md, evals/CASES.json의 remaining", "mentions": [{"names": ["ADR-025"], "touch": "read", "use": "돌려 보지 않았다고 적은 한계 6의 출처다: 그 글을 고치지 않는다. listener를 LAN에 여는 단계는 이 항목에 없다(BL-184)"}]},
-   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 밟지 않은 길을 P1 gate 보고서의 알려진 한계에 적는다: 6차에 같은 낱말로 찾았다)", "real_execution": "있다: 소유자의 Mac 두 대에서 한다. 그 장비는 지금 있고 P1 gate의 두 PC 검증이 이미 그 위에서 돌았다(tunnel과 loopback). key는 파일로 보관해 login keychain에 닿지 않는다. 화면의 로그인은 Compose 배포의 시험 사용자로 한다. 실제 OS keychain의 길은 BL-045로, gateway의 listener를 LAN에 여는 단계는 BL-184로 빼 두었다", "pending_decision": "없다: 직접 LAN 단계(BL-184)는 이 항목의 일이 아니라고 수용 기준이 적는다. 남은 것은 그 답 없이 한다", "names": [{"names": ["BL-184"], "use": "이 항목의 일이 아니라고 적은 단계의 주인이다"}, {"names": ["두 Mac", "두 PC", "두 대", "실제 장비"], "use": "지금 있는 소유자의 Mac 두 대다(start_reading)"}, {"names": ["Keychain", "keychain"], "use": "밟지 않은 길의 나열과, 파일 보관이면 login keychain을 건드리지 않는다는 줄이다: 실제 keychain의 길은 BL-045로 옮겼다"}, {"names": ["로그인"], "use": "Compose 배포에 실제 브라우저로 로그인한다: 제품의 로그인이고 시험 사용자다"}, {"names": ["smoke"], "use": "gatesmoke와 그 단계의 이름이다"}]},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 밟지 않은 길을 P1 gate 보고서의 알려진 한계에 적는다: 6차에 같은 낱말로 찾았다)", "real_execution": "있다: 소유자의 Mac 두 대에서 한다. 그 장비는 지금 있고 P1 gate의 두 PC 검증이 이미 그 위에서 돌았다(tunnel과 loopback). key는 파일로 보관해 login keychain에 닿지 않는다. 화면의 로그인은 Compose 배포의 시험 사용자로 한다. 실제 OS keychain의 길은 BL-045로, gateway의 listener를 LAN에 여는 단계는 BL-184로 빼 두었다", "pending_decision": "없다: 직접 LAN 단계(BL-184)는 이 항목의 일이 아니라고 수용 기준이 적는다. 남은 것은 그 답 없이 한다", "names": [{"names": ["BL-184"], "use": "이 항목의 일이 아니라고 적은 단계의 주인이다"}, {"names": ["두 Mac", "두 PC", "두 대", "실제 장비"], "use": "지금 있는 소유자의 Mac 두 대다(start_reading)"}, {"names": ["Keychain", "keychain"], "use": "밟지 않은 길의 나열과, 파일 보관이면 login keychain을 건드리지 않는다는 줄이다: 실제 keychain의 길은 BL-045로 옮겼다"}, {"names": ["로그인"], "use": "Compose 배포에 실제 브라우저로 로그인한다: 제품의 로그인이고 시험 사용자다"}, {"names": ["smoke"], "use": "gatesmoke와 그 단계의 이름이다"}]},
    "note": "SSH tunnel로 AT-004의 \"NAT 뒤 연결\"을 갈음하는지는 gate 보고서가 소유자에게 묻는다(BL-211: gate 보고서 \"사람이 정할 것\" 5-4. gate의 조건에는 닿지 않는다고 그 보고서가 적는다). 이 항목은 그 결정을 대신하지 않는다. 손으로 하는 검증과 기록까지다: e2e를 Compose 배포 대상으로 넓히는 자동화는 검증 target의 변경이라 따로 제안한다. 2026-12-24: 직접 LAN 단계의 조건을 고쳤다. 승인된 ADR-025는 listener를 loopback에만 열고 docs/runbooks/P1_GATE_SMOKE.md도 LAN에 여는 실행을 하지 않는다고 적는다: 소유자의 장비에서 listener를 LAN에 여는 것은 알림이 아니라 사전 허락이 필요하다. 2026-12-24(4차): 직접 LAN 단계를 이 항목에서 뺐다(그 구절을 BL-184로 옮겼다): 소유자의 답이 있어야 하는 단계가 READY인 항목의 dependencies에 있어 \"지금 시작할 수 있다\"와 맞지 않았다(규칙 검사 R21). 나머지는 지금 할 수 있다.",
    "start_reading": [{"names": ["두 Mac", "두 PC", "실제 장비"], "use": "소유자의 Mac 두 대(개발 PC와 둘째 PC)가 지금 있고 P1 gate의 두 PC 검증이 그 위에서 돌았다: 활성화 조건이 \"지금의 Mac 두 대로 tunnel과 loopback 위에서 하는 검증\"이라고 적는다. gate의 측정에 쓰이는 시간은 피한다"}, {"names": ["Keychain", "keychain"], "use": "묶음의 첫 줄이 밟지 않은 길을 나열한 낱말과, key를 파일로 보관하면(`--key-storage file`) login keychain을 건드리지 않는다고 적은 줄이다: 이 항목의 검증은 파일 보관으로 한다. 실제 OS keychain의 길은 BL-045로 옮겼다(소유자의 동의가 먼저다)"}, {"names": ["소유자가"], "use": "못 한 것을 gate 보고서에 적어 소유자가 판정한다는 문장이다: 시작의 조건이 아니라 결과를 넘기는 곳이다"}, {"names": ["소유자의"], "use": "직접 LAN 단계는 이 항목의 일이 아니라고 적은 문장이다(BL-184의 답 뒤): 이 항목에 남은 것은 그 답 없이 할 수 있다"}],
    "members": [
@@ -3826,7 +3833,7 @@
    "source_acceptance": [{"candidate": "sync_gate:p1-003d-open-lows-l6-l8", "text": "L8: 첫 확인이 '없음'이 아닌 오류였으면 그 오류를 말한다(test 포함). L6: 두 문장을 실제 오류 문구와 실제로 열린 경우에 맞게 고친다."}, {"candidate": "sync_gate:p1-003d-not-verified", "text": "명령을 거치는 상대 경로 test(`config status·diff·history·rollback`, `controlplane serve --config-dir`)가 있고 Linux CI에서 돈다."}, {"candidate": "config:adr015-l17-moved-code-tests-still-in-configrepo", "text": "pack 검사·manifest·기기 경로·git 환경의 test가 그 code가 있는 package에서 돈다."}, {"candidate": "config:pr40-staging-sweep-clock-backlog", "text": "시계가 뒤로 가도 sweep과 만료가 미뤄지지 않거나 그 동작이 문서에 있고, test가 주어진 시계로 store를 여는 helper를 쓴다."}, {"candidate": "config:p1-002c-open-lows-configrepo", "text": "아래 항목이 고쳐지거나 한계로 남는다는 것이 ADR-030에 있다."}, {"candidate": "config:unverified-config-misc", "text": "항목마다 돌린 출력이 증거에 있거나, 지원하지 않는 환경으로 문서에 있다."}, {"candidate": "audit_trace:p1-004b-open-lows-configrepo", "text": "다섯 항목마다 고치고 test를 더하거나, 그대로 두는 까닭을 ADR에 적어 닫는다."}, {"candidate": "ui_events:p1-004e-open-lows", "text": "L-14: revision마다 다시 물은 수를 본다. L-16: 한도의 위쪽도 좁게 본다. P-1·L-15: ADR-023 결정 9의 목록과 격리 수준·기록 실패의 문장이 code와 같다."}],
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "줄이 적은 test의 범위다(binary smoke)"}, {"names": ["두 Mac"], "use": "줄이 \"실제 두 Mac 재실행: 뒤에 했다\"고 적는다: 이미 한 일의 기록이다"}]},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "internal/configrepo·configspec·gitexec·worker/configsync의 열린 low를 고치고 빠진 test를 더하는 것이다. 한계로 남기는 줄은 그 ADR에 적는다: 결정의 뜻은 바꾸지 않는다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "internal/configrepo·configspec·gitexec·worker/configsync의 열린 low를 고치고 빠진 test를 더하는 것이다. 한계로 남기는 줄은 그 ADR에 적는다: 결정의 뜻은 바꾸지 않는다"}],
-   "note": "2026-12-24(main dde676b): PR #45가 internal/worker/configsync를 크게 바꿨다(run.go가 새로 생겼고 sync.go·scan.go·apply.go가 바뀌었다). members의 항목을 하나씩 다시 대어 보지 않았다: task P1-003I가 시작할 때 지금의 code에 대어 다시 확인한다. 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(3차): `no`에서 `merge`로 고쳤다. 이 항목을 이룬 후보의 수용 기준(source_acceptance)이 승인된 ADR의 글을 고치거나 거기에 적는 것을 든다: 규칙 검사 R13이 찾았다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(5차): BL-090에서 줄 일곱이 왔다(조사하지 않은 gitleaks 규칙 우회, 검출되지 않는 변형 넷, reviewer가 보지 못한 것, 오류 경로를 일으키는 test가 없는 것, 대소문자를 구분하는 file system에서 새 파일 둘이 빠지는 것). 한계의 번호가 없는 줄이고 받아들인다는 승인의 글이 없다: 이 항목의 수용 기준(\"묶음의 항목마다: 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다\")이 그대로 걸린다. 실제 Keychain과 Windows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035).",
+   "note": "2026-12-24(main dde676b): PR #45가 internal/worker/configsync를 크게 바꿨다(run.go가 새로 생겼고 sync.go·scan.go·apply.go가 바뀌었다). members의 항목을 하나씩 다시 대어 보지 않았다: task P1-003I가 시작할 때 지금의 code에 대어 다시 확인한다. 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(3차): `no`에서 `merge`로 고쳤다. 이 항목을 이룬 후보의 수용 기준(source_acceptance)이 승인된 ADR의 글을 고치거나 거기에 적는 것을 든다: 규칙 검사 R13이 찾았다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(5차): BL-090에서 줄 일곱이 왔다(조사하지 않은 gitleaks 규칙 우회, 검출되지 않는 변형 넷, reviewer가 보지 못한 것, 오류 경로를 일으키는 test가 없는 것, 대소문자를 구분하는 file system에서 새 파일 둘이 빠지는 것). 한계의 번호가 없는 줄이고 받아들인다는 승인의 글이 없다: 이 항목의 수용 기준(\"묶음의 항목마다: 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다\")이 그대로 걸린다. 실제 Keychain과 Windows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035). 2026-12-24(7차): 줄 \"P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race\"의 도구(변형 script)는 저장소에 없다: context/evidence/P1-002B/mutation_check.txt의 머리말이 그렇게 적고, 변형마다의 이름과 걸린 test는 그 출력에 있다. 옛 git binary는 그때 reviewer가 release의 tarball로 build한 것이다(같은 README). 다시 돌린다는 것은 그 목록으로 변형을 다시 만들어 돌리는 것이다(7차에 READY 항목이 드는 도구의 입력을 읽었다).",
    "start_reading": [{"names": ["Linux"], "use": "상대 경로 test가 Linux CI에서 돈다는 구절과 줄이다: CI의 runner가 지금 있다"}, {"names": ["두 Mac"], "use": "줄이 \"실제 두 Mac 재실행: 뒤에 했다\"고 적는다: 이미 한 일의 기록이다"}],
    "members": [
     {"id": "p1-003d-open-lows-l6-l8", "gist": "P1-003D의 열린 low 둘: L6(문서의 두 문장), L8(errRootAppeared의 진단)", "status": "READY", "severity": "low"},
@@ -4562,7 +4569,7 @@
    "related_requirements": ["POL-029", "REQ-029", "AT-029"],
    "source_acceptance": [{"candidate": "sync_gate:p1-gate-mutations-not-run", "text": "일곱 변형마다 smoke 또는 단위 test가 실패하는 출력이 증거에 있고, 긴 실행이 main 끝에서 한 번 더 통과한다."}, {"candidate": "sync_gate:p1-gate-pr41-open-lows", "text": "열한 지적마다 고쳤거나 고치지 않는 까닭이 gate 보고서 PR에 적히고, 그 reviewer가 닫는다."}, {"candidate": "sync_gate:p1-gate-pr44-open-lows", "text": "네 지적마다 고친 줄이 gate 보고서 PR에 있고 그 reviewer가 닫는다."}, {"candidate": "sync_gate:p1-gate-runbook-run2-gaps", "text": "절차서가 상대 경로의 `--state-dir`도 된다는 것과 pty 없는 session에서 code를 받는 방법을 적는다."}, {"candidate": "sync_gate:p1-gate-readme-rss-range", "text": "42행이 여섯 실행의 범위(23.2–157.0 MiB)와 둘째 Mac의 값이 큰 것을 적는다."}],
    "protected_reading": {"changes": "docs/runbooks/P1_GATE_SMOKE.md, context/evidence/P1-GATE/의 문장과 변형 출력, gate 보고서의 \"알려진 제한사항\"", "mentions": [{"names": ["make dev-code"], "touch": "read", "use": "절차서에 그 target을 대화형 terminal 없이 받는 방법을 적는다: target은 고치지 않는다"}]},
-   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 하지 않은 것을 P1 gate 보고서의 \"알려진 제한사항\"에 적는다: 독립 리뷰 5차의 L24)", "real_execution": "없다: smoke의 변형은 개발 장비에서 돌린다(P1 gate의 smoke와 같은 fixture)", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "P1 gate의 smoke와 그 변형이다: 개발 장비의 fixture에서 돈다"}]},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 하지 않은 것을 P1 gate 보고서의 \"알려진 제한사항\"에 적는다: 독립 리뷰 5차의 L24)", "real_execution": "없다: smoke의 변형은 개발 장비에서 돌린다(P1 gate의 smoke와 같은 fixture)", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "P1 gate의 smoke와 그 변형이다: 개발 장비의 fixture에서 돈다"}]},
    "note": "2026-12-24(4차): READY에서 BLOCKED로 고쳤다: 이 항목의 task(P1-GATE)는 BLOCKED이고 P1-003J를 기다린다. \"지금 시작할 수 있다\"가 아니었다(규칙 검사 R21). 설명을 main의 gate 보고서가 들어온 뒤의 사실로 다시 적었다(독립 리뷰 3차: 이 항목과 BL-102를 merge된 보고서에 줄마다 대어 보지 않았다). 확인한 것: 변형의 출력 셋, 절차서의 두 줄, 증거 README 42행. 확인하지 않은 것: PR #41·#44의 low 열다섯(설명에 그렇게 적었다). gate의 조건이 아니다: 보고서의 Exit Criteria에 이 묶음의 줄은 없다.",
    "members": [
     {"id": "p1-gate-mutations-not-run", "gist": "gate smoke의 변형 일곱 가운데 다섯을 돌리지 않았고, 고친 뒤의 긴 실행은 한 번뿐이다", "status": "READY", "severity": "low"},
@@ -5359,7 +5366,7 @@
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 요청 수 제한을 둘지는 이 항목의 일이 아니다(BL-231이 묻는다). 이 항목은 그 답 없이 읽기와 pack의 자리, 감사 기록이 쓰는 pool을 가르고, 위협 모델의 문장을 그 결과까지만 고친다", "names": [{"names": ["BL-231"], "use": "위험 58의 남은 부분(요청 수 제한)을 묻는 항목을 가리키는 말이다: 이 항목은 그 답을 기다리지 않는다"}]},
    "note": "한 tenant의 읽기가 다른 tenant의 Worker를 늦출 수 있다(다중 Worker 운영에 영향). 한도를 넘은 요청의 답(429)은 계약의 추가다. 2026-12-24(5차): 수용 기준의 \"tenant·사람별 몫을 둔다\"는 갈래를 뺐다: 요청 수 제한의 도입은 소유자의 결정이다(5차의 권한 읽기. 그때는 BL-030을 그 자리로 적었으나 그 항목의 글은 이 경로를 들지 않았다: 6차에서 BL-231로 고쳤다). 자리를 가르는 길은 그 결정 없이 할 수 있다. 2026-12-24(6차): 이 항목이 닫는 범위를 자리와 pool을 가르는 것이 실제로 닫는 부분으로 좁혔다(독립 리뷰 5차의 M24). 실은 글의 \"열린 위험 58이 닫힌다\"는 요청 수 제한까지 있어야 채워진다: 그 나머지와 \"tenant·사람별 몫을 둔다\"는 갈래는 BL-231(`decision`)로 갔다. 위협 모델의 문장은 이 항목의 결과까지만 고치고 남은 것은 그 항목을 가리키게 한다.",
    "members": [
-    {"id": "revision-files-read-has-no-rate-limit", "gist": "게시된 revision의 파일 목록 읽기에 요청 수 제한이 없다: Worker의 pack과 자리 넷을 나눠 쓴다", "status": "READY", "severity": "medium"},
+    {"id": "revision-files-read-has-no-rate-limit", "gist": "게시된 revision의 파일 목록 읽기가 Worker의 pack과 자리 넷을 나눠 쓴다(요청 수 제한이 없다는 부분은 BL-231이 묻는다)", "status": "READY", "severity": "medium"},
     {"id": "unverified-audit-shares-db-pool", "gist": "거부의 감사 기록이 모든 요청이 나눠 쓰는 DB pool의 connection을 길게는 3초 쥔다", "status": "READY", "severity": "medium"}
    ],
    "audit_candidates": ["ui_events:revision-files-read-has-no-rate-limit", "ui_events:unverified-audit-shares-db-pool"]
@@ -5561,7 +5568,7 @@
    "target_phase": "P1",
    "target_milestone": "OPS-009(PR #48)가 main에 들어온 뒤, P1 gate의 재판정 보고 전",
    "activation_condition": "OPS-009(PR #48)가 main에 들어와 task OPS-009가 DONE으로 기록되면 시작할 수 있다(task OPS-010은 OPS-009를 기다린다: 이 항목을 등록한 registry가 main에 있어야 그 task가 그것을 가리킬 수 있다). 그 기록을 하는 변경에서 READY로 다시 가른다. P1-004F·G·H가 그 commit에서 code를 가져오기 전에 한다",
-   "acceptance_criteria": "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다). 남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다.",
+   "acceptance_criteria": "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다). 남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다. P1-006의 렌더링 비교가 읽는 옛 입력(commit 70713f6의 deploy/compose/compose.yaml, 2,874 bytes, blob 88bd429b144b185423a8491ae80c74f046e56f41)이 원격의 ref에서 닿거나 blob id를 적은 증거 파일로 저장소에 있다: 그 commit이 있는 올리지 않은 local branch(agent/P1-006-1)는 이력에 사적인 정보가 없는지 확인한 뒤에만 새 이름으로 올리고, 다른 revision의 파일을 그 자리에 두지 않는다. 두 Mac 동기화 측정의 도구(bench.py)는 장비의 주소·이름·경로를 가린 사본이 증거 directory에 들어가거나, 남아 있지 않으면 그렇게 README에 적힌다.",
    "approval_required": "no",
    "approval_status": "not_required",
    "approval_reason": null,
@@ -5575,9 +5582,9 @@
    "deferral_reason": "출처 code와 옮겨 간 결함: context/evidence/P1-004B/README.md의 \"제안 task와 옮겨 간 결함\" / (나)(다)의 판정은 PR #23의 설명에 있고 그 보고서 넷은 아직 증거 directory에 없다(문서 정합화에서 더한다)",
    "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-030", "REQ-030", "AT-030"],
    "source_acceptance": [{"candidate": "audit_trace:p1-004b-history-outside-remote", "text": "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며, reviewer 보고서의 보관 여부가 기록에 있다."}, {"candidate": "ui_events:review-reports-not-in-repo", "text": "남아 있는 보고서는 증거 directory에 들어가고, 없는 것은 없다고 README에 적힌다. P1-004E README에 마지막 round의 판정과 열린 low가 적힌다."}],
-   "protected_reading": {"changes": "원격의 새 이름 branch(출처 commit의 보존: force push는 하지 않는다)와 증거 directory의 리뷰 보고서, README", "task_paths": "task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다", "mentions": []},
-   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 출처 commit을 새 이름의 작업 branch로 원격에 올린다. 작업 branch의 push는 묻지 않고 하는 Git 작업이다(AGENTS.md). 같은 이름으로 덮는 force push는 하지 않는다고 적혀 있다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["계정"], "use": "리뷰 보고서 원문을 그대로 싣지 못하는 까닭이다(계정 이름이 든 link): 이 항목은 그런 글을 저장소에 넣지 않는다"}]},
-   "note": "2026-12-24(4차): READY에서 BLOCKED로 고쳤다. 이 항목의 task OPS-010은 OPS-009에 의존하고 OPS-009는 아직 DONE이 아니다: \"지금 시작할 수 있다\"가 아니었다(규칙 검사 R21: READY는 task가 있다는 것이 아니라 오늘 시작할 수 있다는 것이다. ADR-036 결정 3의 BLOCKED: 선행 작업이 필요하다). 일의 내용과 우선순위는 그대로다. OPS-009가 main에서 DONE으로 기록되는 변경에서 READY로 고친다(ADR-036 적용 세부 6). 2026-12-24(4차): 묶음에 줄 둘을 더했다: PR #49 독립 리뷰 4차의 보고서(독립 리뷰 3차의 low R3-10)와 PR #48(이 변경)의 리뷰 보고서 여섯. 수용 기준의 \"남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다\"가 이 둘에도 걸린다. 공개 저장소에 싣기 전에 계정 이름과 link를 가린다. 2026-12-24(6차): 줄 하나를 더했다: P1-006의 6차·8차 Claude 리뷰 보고서. BL-230이 그 원문의 정의를 기다린다(독립 리뷰 5차의 M19). 이 항목의 수용 기준(\"남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다\")이 그 줄에도 걸린다.",
+   "protected_reading": {"changes": "원격의 새 이름 branch(출처 commit의 보존: force push는 하지 않는다)와 증거 directory의 리뷰 보고서, 옛 Compose 입력의 증거 파일, 측정 도구의 가린 사본, README", "task_paths": "task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다", "mentions": []},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 출처 commit을 새 이름의 작업 branch로 원격에 올린다. 작업 branch의 push는 묻지 않고 하는 Git 작업이다(AGENTS.md). 같은 이름으로 덮는 force push는 하지 않는다고 적혀 있다. P1-006의 올리지 않은 branch를 올리면 그 이력 전체가 공개 저장소에 실린다: 사적인 정보의 확인이 먼저이고(수용 기준), 확인하지 못하면 올리지 않고 그 입력 파일 하나를 증거로 둔다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["계정"], "use": "리뷰 보고서 원문을 그대로 싣지 못하는 까닭이다(계정 이름이 든 link): 이 항목은 그런 글을 저장소에 넣지 않는다"}, {"names": ["두 Mac"], "use": "측정 도구가 무엇을 잰 것인지를 가리키는 말이다. 이 항목은 두 Mac에서 무엇을 돌리지 않는다: 그 도구의 가린 사본을 증거에 넣거나 남아 있지 않다고 적는다"}]},
+   "note": "2026-12-24(4차): READY에서 BLOCKED로 고쳤다. 이 항목의 task OPS-010은 OPS-009에 의존하고 OPS-009는 아직 DONE이 아니다: \"지금 시작할 수 있다\"가 아니었다(규칙 검사 R21: READY는 task가 있다는 것이 아니라 오늘 시작할 수 있다는 것이다. ADR-036 결정 3의 BLOCKED: 선행 작업이 필요하다). 일의 내용과 우선순위는 그대로다. OPS-009가 main에서 DONE으로 기록되는 변경에서 READY로 고친다(ADR-036 적용 세부 6). 2026-12-24(4차): 묶음에 줄 둘을 더했다: PR #49 독립 리뷰 4차의 보고서(독립 리뷰 3차의 low R3-10)와 PR #48(이 변경)의 리뷰 보고서 여섯. 수용 기준의 \"남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다\"가 이 둘에도 걸린다. 공개 저장소에 싣기 전에 계정 이름과 link를 가린다. 2026-12-24(6차): 줄 하나를 더했다: P1-006의 6차·8차 Claude 리뷰 보고서. BL-230이 그 원문의 정의를 기다린다(독립 리뷰 5차의 M19). 이 항목의 수용 기준(\"남아 있는 리뷰 보고서는 증거 directory에 들어가고 없는 것은 없다고 README에 적힌다\")이 그 줄에도 걸린다. 2026-12-24(7차): 줄 둘을 더했다. (1) P1-006의 렌더링 비교가 읽는 옛 Compose 입력(commit 70713f6): BL-232가 기다린다(독립 리뷰 6차의 M19). (2) 두 Mac 동기화 측정의 도구(bench.py): 7차에 READY 항목이 드는 도구의 입력을 하나씩 읽다가 찾았다. 수용 기준에 그 둘의 문장을 더했다: 앞의 문장은 리뷰 보고서와 P1-004B의 출처 commit만 들어 이 줄들에 닿지 않았다.",
    "members": [
     {"id": "p1-004b-history-outside-remote", "gist": "P1-004B의 리뷰받은 head와 제안 task의 출처 code가 원격에 없고, reviewer 보고서는 저장소에 없다", "status": "READY", "severity": "none"},
     {"id": "review-reports-not-in-repo", "gist": "독립 리뷰 보고서 가운데 저장소에 없는 것들", "status": "READY", "severity": "low"},
@@ -5587,7 +5594,9 @@
     {"id": "review-reports-not-in-repo / P1-004E 전부", "gist": "Claude Code 1차(M-1, L-1–7), Codex 2–4차(M-2–4, L-8–16), 새 문맥 reviewer의 보고서"},
     {"id": "PR #49 독립 리뷰 4차의 보고서", "gist": "BL-202와 그것에서 나눈 항목의 출처다. 총괄 agent가 전한 요약만 있고 원문은 저장소에 없다(PR #48 독립 리뷰 3차의 low R3-10)", "severity": "low"},
     {"id": "PR #48 독립 리뷰 1–3차의 보고서", "gist": "OPS-009의 리뷰 보고서 여섯. 지적의 id·심각도·처분은 context/evidence/OPS-009/review_findings.json에 있고 원문은 저장소에 없다(계정 이름이 든 link가 있어 그대로 싣지 못한다)", "severity": "low"},
-    {"id": "P1-006 독립 리뷰 6차·8차의 Claude 보고서", "gist": "Y14·Y21·Y24·Y25(6차 D7)와 N29·N24·N24b(8차 F2)의 정의가 있던 원문이다. 저장소에는 번호만 있다(context/evidence/P1-006/README.md 258·302·357·399행). 되찾으면 context/evidence/P1-006/에 넣고, 남아 있지 않으면 그렇게 적는다: BL-230이 기다린다(독립 리뷰 5차의 M19)", "severity": "low"}
+    {"id": "P1-006 독립 리뷰 6차·8차의 Claude 보고서", "gist": "Y14·Y21·Y24·Y25(6차 D7)와 N29·N24·N24b(8차 F2)의 정의가 있던 원문이다. 저장소에는 번호만 있다(context/evidence/P1-006/README.md 258·302·357·399행). 되찾으면 context/evidence/P1-006/에 넣고, 남아 있지 않으면 그렇게 적는다: BL-230이 기다린다(독립 리뷰 5차의 M19)", "severity": "low"},
+    {"id": "P1-006의 렌더링 비교가 읽는 옛 Compose 입력(commit 70713f6)", "gist": "context/evidence/P1-006/rendering_before_after.py가 `git show`로 읽는 deploy/compose/compose.yaml이다(2,874 bytes, blob 88bd429b144b185423a8491ae80c74f046e56f41). 그 commit은 어느 원격 ref에도 없고 개발 장비의 올리지 않은 local branch agent/P1-006-1에 있다(2026-12-24에 확인). 되찾는 길은 둘이다: 그 branch를 이력의 사적인 정보를 확인한 뒤 새 이름으로 올리거나, 그 파일을 blob id와 함께 context/evidence/P1-006/에 증거 파일로 둔다. BL-232가 기다린다(독립 리뷰 6차의 M19)", "severity": "low"},
+    {"id": "두 Mac 동기화 측정의 도구(bench.py)", "gist": "P1-003E와 P1 gate의 두 Mac 동기화 측정을 돌린 도구다(s11·s12의 변형을 포함한 시나리오). 저장소와 원격 ref에 없다: context/evidence/P1-GATE/README.md 217행이 그 directory를 저장소 밖의 측정 directory라고 적는다. task P1-003J의 수용 기준이 그 시나리오를 다시 재라고 한다. 그 도구가 남아 있는지는 이 변경에서 확인하지 않았다(7차에 READY 항목이 드는 도구의 입력을 읽다가 찾았다)", "severity": "low"}
    ],
    "audit_candidates": ["audit_trace:p1-004b-history-outside-remote", "ui_events:review-reports-not-in-repo"]
   },
@@ -5856,8 +5865,8 @@
    "dependencies": [],
    "target_phase": "P2",
    "target_milestone": "P2 종료 전",
-   "activation_condition": "지금 할 수 있다(task P1-006B: TODO이고 선행 task는 DONE이다). 일정의 기준은 그대로다: scripts/compose.py를 다음에 고치는 task에 묶어도 된다. 이 항목의 줄은 모두 저장소에 있는 기록(ADR-025 한계 2, context/evidence/P1-006/README.md)만으로 무엇인지 알 수 있는 것이다",
-   "acceptance_criteria": "compose.yaml이 없는 사본에서 suite가 import 오류가 아니라 test마다의 실패로 끝난다. take_down의 세 예외와 up()의 stop에 test가 있고, 구성원의 조건마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED다.",
+   "activation_condition": "지금 할 수 있다(task P1-006B: TODO이고 선행 task는 DONE이다). 일정의 기준은 그대로다: scripts/compose.py를 다음에 고치는 task에 묶어도 된다. 이 항목의 줄은 모두 저장소에 있는 기록(ADR-025 한계 2, context/evidence/P1-006/README.md)만으로 무엇인지 알 수 있는 것이고, 이 항목이 드는 재는 script가 읽는 입력은 모두 작업 tree에 있다(7차에 script마다 읽었다: context/evidence/OPS-009/README.md의 \"7차: 고친 결과\")",
+   "acceptance_criteria": "compose.yaml이 없는 사본에서 suite가 import 오류가 아니라 test마다의 실패로 끝난다. take_down의 세 예외와 up()의 stop에 test가 있고, 구성원의 조건마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED다. context/evidence/P1-006/의 재는 script 가운데 읽는 입력이 모두 작업 tree에 있는 여섯(mutation_browser_tls.py, mutation_compose_check.py, mutation_compose_checker.py, mutation_compose_smoke.py, probe_compose_errors.py, suite_in_linux_container.sh)은 지금의 code에서 돌아 그 출력이 증거에 있다.",
    "approval_required": "merge",
    "approval_status": "pending",
    "approval_reason": "이미 승인된 내용: test와 검증의 보완이다(지시 23 §6): 검사 suite의 시작과 변형 / 닿는 보호 경로: scripts/의 검증 script. context/evidence/ 아래의 도구와 출력은 gate 파일이 아니다",
@@ -5870,10 +5879,10 @@
    "updated_at": "2026-12-24",
    "deferral_reason": "남은 것은 L28, teardown 처리기, Y3·Y5·Y14·Y21·Y24·Y25다 / 4차 출력은 손으로 되살리지 않는다 … `mutation_compose_smoke.py`(고치기만 했다)",
    "related_requirements": ["POL-002", "REQ-002", "AT-002"],
-   "source_acceptance": [{"candidate": "compose:p1-006-evidence-and-measuring-tool-lows", "text": "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고, mutation_compose_smoke.py는 checkout이 아니라 사본에서 고친다."}],
+   "source_acceptance": [{"candidate": "compose:p1-006-evidence-and-measuring-tool-lows", "text": "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고, mutation_compose_smoke.py는 checkout이 아니라 사본에서 고친다.", "moved": [{"clause": "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고", "to": "BL-232", "home_words": "rendering_before_after.py가 그 입력(2,874 bytes, blob 88bd429b144b185423a8491ae80c74f046e56f41)과 지금의 deploy/compose/compose.yaml로 돌아 그 출력이 context/evidence/P1-006/에 있다", "replaced": "그 항목으로 간 것은 옛 commit의 입력을 읽는 rendering_before_after.py의 비교 하나다. 그 밖의 재는 script가 모두 지금의 code에서 돌아 그 출력이 증거에 있다는 것은 이 항목에 남는다(수용 기준의 끝 문장이 script를 이름으로 든다)"}]}],
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "script의 이름(mutation_compose_smoke.py)과 리뷰가 적은 점검의 이름이다"}]},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "검사 suite의 시작과 변형 test를 더한다: 검증의 보완이다"}],
-   "note": "\"제안(승인 전)\"에서 개발 task로 바꿨다(소유자 지시 23 §6: 테스트 및 검증 보완). `scripts/compose_test.py`는 검증 script의 test라 그 PR은 명시 승인 대상으로 다룬다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(6차): 정의가 저장소에 없는 줄 둘을 BL-230으로 나눴다(독립 리뷰 5차의 M19): 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D7)와 F2(Claude 8차: N5·N29·N24·N24b). 앞의 활성화 조건은 \"Y14·Y21·Y24·Y25는 먼저 그 정의(리뷰 보고서)를 저장소의 증거로 옮긴다(이 task의 첫 단계다)\"라고 적었는데, 그 보고서는 저장소에 없고 남아 있는지도 확인된 적이 없다. 이 항목에 남은 줄(L28, Y3, Y5, L39–L43, L45, F1, F3과 증거·재는 도구의 줄)은 ADR-025 140행과 context/evidence/P1-006/README.md 391–400행에 무엇인지 적혀 있다. task P1-006B의 수용 기준도 그렇게 고쳤다.",
+   "note": "\"제안(승인 전)\"에서 개발 task로 바꿨다(소유자 지시 23 §6: 테스트 및 검증 보완). `scripts/compose_test.py`는 검증 script의 test라 그 PR은 명시 승인 대상으로 다룬다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(6차): 정의가 저장소에 없는 줄 둘을 BL-230으로 나눴다(독립 리뷰 5차의 M19): 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D7)와 F2(Claude 8차: N5·N29·N24·N24b). 앞의 활성화 조건은 \"Y14·Y21·Y24·Y25는 먼저 그 정의(리뷰 보고서)를 저장소의 증거로 옮긴다(이 task의 첫 단계다)\"라고 적었는데, 그 보고서는 저장소에 없고 남아 있는지도 확인된 적이 없다. 이 항목에 남은 줄(L28, Y3, Y5, L39–L43, L45, F1, F3과 증거·재는 도구의 줄)은 ADR-025 140행과 context/evidence/P1-006/README.md 391–400행에 무엇인지 적혀 있다. task P1-006B의 수용 기준도 그렇게 고쳤다. 2026-12-24(7차): 옛 commit의 입력을 읽는 렌더링 비교를 BL-232로 나눴다(독립 리뷰 6차의 M19). 실은 글 \"재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고\"와 줄 하나가 rendering_before_after.py를 들었는데, 그 script는 commit 70713f6의 deploy/compose/compose.yaml을 읽고 그 commit은 어느 원격 ref에도 없다. 그 줄을 둘로 갈랐고(id에 어느 script인지를 덧붙였다) 실은 글의 그 구절에 옮긴 것과 남은 것을 적었으며, 남은 script 여섯은 수용 기준의 끝 문장이 이름으로 든다: 여섯 모두 읽는 입력이 작업 tree에 있다(script마다 읽었다). task P1-006B의 수용 기준도 그렇게 고쳤다.",
    "members": [
     {"id": "p1-006b-suite-start-and-remaining-mutations", "gist": "P1-006B: Compose 검사 suite의 시작과 남은 변형, f418d8e 리뷰의 열린 low", "status": "READY", "severity": "low"},
     {"id": "p1-006b-suite-start-and-remaining-mutations / L28 (Codex 6차)", "gist": "파일이 없으면 suite가 import에서 멈춘다(닫힌 쪽)"},
@@ -5890,7 +5899,7 @@
     {"id": "p1-006-evidence-and-measuring-tool-lows", "gist": "P1-006 열린 low — 증거와 재는 도구 (context/evidence/P1-006/)", "status": "READY", "severity": "low"},
     {"id": "p1-006-evidence-and-measuring-tool-lows / L31 (Codex 5차)", "gist": "4차 출력의 label 30개에서 끝 글자 t가 빠졌다. 되살리지 않는다"},
     {"id": "p1-006-evidence-and-measuring-tool-lows / 7차 \"돌리지 않은 것\"", "gist": "mutation_compose_smoke.py를 7차의 꼴로 돌린 적이 없다"},
-    {"id": "p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 \"돌리지 않은 것\"", "gist": "mutation_browser_tls.py, probe_compose_errors.py, rendering_before_after.py"},
+    {"id": "p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 \"돌리지 않은 것\" (mutation_browser_tls.py, probe_compose_errors.py)", "gist": "mutation_browser_tls.py, probe_compose_errors.py (이 줄이 들던 셋째 script rendering_before_after.py는 BL-232에 있다: 옛 입력이 저장소에 없다)"},
     {"id": "p1-006-evidence-and-measuring-tool-lows / 관찰 (이 감사)", "gist": "mutation_compose_smoke.py가 checkout의 파일을 제자리에서 고친다"},
     {"id": "p1-006-evidence-and-measuring-tool-lows / 2–7차 \"돌리지 않은 것\"", "gist": "Python 3.11의 출력을 두지 않았다"}
    ],
@@ -6306,7 +6315,7 @@
    "protected_reading": {"mentions": [{"names": ["make test-integration"], "touch": "read", "use": "기본 제한으로 통과하는지 돌려 본다. target이나 script를 고치게 되는 경우는 approval_reason이 든다"}]},
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 훈련은 격리된 fixture의 DB에서 한다. 활성화 조건의 \"실제 운영 database\"는 그 전에 끝내라는 기한이고 운영 DB에 닿는 일이 아니다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다"},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "복구 훈련의 열린 low를 고치고 격리된 fixture로 확인할 수 있는 미검증에 test를 더한다. 훈련의 판정은 바꾸지 않는다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "복구 훈련의 열린 low를 고치고 격리된 fixture로 확인할 수 있는 미검증에 test를 더한다. 훈련의 판정은 바꾸지 않는다"}],
-   "note": "훈련을 자기 package로 옮기는 것은 gate를 바꾸지 않는다. script나 workflow의 제한 시간을 바꾸는 길은 쓰지 않는다(명시 승인 대상). 2026-12-24(4차): `no`에서 `merge`로 고쳤다. 수용 기준이 훈련의 package를 옮기고 `restore-test` target이 계속 그 test를 찾는 것을 든다: target이나 script를 고쳐야 할 수 있다. 규칙 검사 R19(이름이 나오기만 하면 건다)가 찾았고 글 전체를 읽어 정했다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 상태는 READY 그대로다(task P1-004I는 TODO이고 선행 P1-004C는 DONE이다): 활성화 조건이 그것을 적게 고쳤다.",
+   "note": "훈련을 자기 package로 옮기는 것은 gate를 바꾸지 않는다. script나 workflow의 제한 시간을 바꾸는 길은 쓰지 않는다(명시 승인 대상). 2026-12-24(4차): `no`에서 `merge`로 고쳤다. 수용 기준이 훈련의 package를 옮기고 `restore-test` target이 계속 그 test를 찾는 것을 든다: target이나 script를 고쳐야 할 수 있다. 규칙 검사 R19(이름이 나오기만 하면 건다)가 찾았고 글 전체를 읽어 정했다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 상태는 READY 그대로다(task P1-004I는 TODO이고 선행 P1-004C는 DONE이다): 활성화 조건이 그것을 적게 고쳤다. 2026-12-24(7차): 줄 \"앞 round의 변형 119개\"의 도구(변형 script)는 저장소에 없다: context/evidence/P1-004C/mutation_check.txt의 머리말이 그렇게 적고, 변형마다 무엇을 빼는지는 그 출력들에 글로 있다. 다시 돌린다는 것은 그 목록으로 변형을 다시 만들어 돌리는 것이다: 원래의 script를 돌린 것이라고 적지 않는다(7차에 READY 항목이 드는 도구의 입력을 읽었다).",
    "members": [
     {"id": "p1-004c-open-lows-drill", "gist": "P1-004C 열린 low — 훈련(internal/configrepo의 TestBackupRestore)", "status": "READY", "severity": "low"},
     {"id": "p1-004c-open-lows-drill / A9 = B-L17", "gist": "6단계 표시 파일의 경로가 escape 없이 shell source에 들어간다"},
@@ -8029,7 +8038,7 @@
    "target_phase": "P1",
    "target_milestone": "P1 gate 보고 전",
    "activation_condition": "소유자가 승인하면 곧: 구현과 변형 실행은 되어 있다",
-   "acceptance_criteria": "`make docs-check`가 ADR-036 적용 세부 9의 규칙을 본다. 변형 실행(바꾸지 않은 사본은 통과하고 변형마다 그 검사가 거부한다)의 출력이 증거에 있다. main에 들어온 뒤 main의 두 파일이 그 검사를 통과한다.",
+   "acceptance_criteria": "`make docs-check`가 ADR-036 적용 세부 9의 규칙을 본다. 변형 실행(바꾸지 않은 사본은 통과하고 변형마다 그 검사가 거부한다)의 출력이 증거에 있다. main에 들어온 뒤 main의 두 파일이 그 검사를 통과한다. 그 검사를 들이는 변경이, 순서를 `dependencies`에 적는 규칙과 task를 잇는 규칙 가운데 증거의 규칙 검사(R25, R06)가 보지 않는 자리(`dependencies`·줄·note·실은 글에만 적힌 순서와 task)를 기계로 볼지를 정해 그 까닭과 함께 적는다.",
    "approval_required": "decision",
    "approval_status": "pending",
    "approval_reason": "quality gate 변경(scripts/validate_bundle.py는 검증 script다): 소유자의 명시 승인이 필요하다. 지시 23 §12의 승인(정책의 문서 반영과 관련 지침 변경)이 검증 script의 변경까지 덮는지가 분명하지 않아 승인이 필요한 쪽으로 두었다(AGENTS.md: 애매하면 명시 승인)",
@@ -8042,8 +8051,10 @@
    "updated_at": "2026-12-24",
    "deferral_reason": "소유자의 명시 승인을 기다린다(지시 23 §6: 기존 품질 gate의 변경은 명시 승인 그대로)",
    "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-021", "REQ-021", "AT-021", "POL-029", "REQ-029", "AT-029", "POL-030", "REQ-030", "AT-030"],
-   "note": "권장: 승인한다. 두 파일을 사람이 적는 ID로 잇기 때문에 검사가 없으면 어긋남이 쌓인다(main의 task 기록 여럿이 낡은 채 남아 있던 것과 같은 꼴이다). 검사는 기록의 꼴과 두 파일의 맞물림만 보고 제품 동작과 다른 gate를 바꾸지 않는다. 승인하면 branch `agent/OPS-009-2`의 PR이 독립 리뷰와 CI 뒤에 들어간다. `related_task`를 비워 둔다: task OPS-009B는 그 branch의 task 목록에 있고 이 branch에는 없다. 소유자가 이 물음에 답해 승인하면 그때 이 항목이 READY가 되어 그 task와 이어진다(답이 오기 전에는 NEEDS_APPROVAL이다: ADR-036 적용 세부 3. 그 branch의 registry 사본은 2026-12-24의 재분류 전의 것이어서, 승인되면 이 변경의 끝 위에 다시 만든다). 이 변경(OPS-009)의 두 파일은 그 검사를 한 번 돌려 통과했다(context/evidence/OPS-009/checks.txt). 같은 자리의 다른 제안: BL-158(\"validator가 delivery를 검사하지 않는다\" 항목).",
-   "members": [],
+   "note": "권장: 승인한다. 두 파일을 사람이 적는 ID로 잇기 때문에 검사가 없으면 어긋남이 쌓인다(main의 task 기록 여럿이 낡은 채 남아 있던 것과 같은 꼴이다). 검사는 기록의 꼴과 두 파일의 맞물림만 보고 제품 동작과 다른 gate를 바꾸지 않는다. 승인하면 branch `agent/OPS-009-2`의 PR이 독립 리뷰와 CI 뒤에 들어간다. `related_task`를 비워 둔다: task OPS-009B는 그 branch의 task 목록에 있고 이 branch에는 없다. 소유자가 이 물음에 답해 승인하면 그때 이 항목이 READY가 되어 그 task와 이어진다(답이 오기 전에는 NEEDS_APPROVAL이다: ADR-036 적용 세부 3. 그 branch의 registry 사본은 2026-12-24의 재분류 전의 것이어서, 승인되면 이 변경의 끝 위에 다시 만든다). 이 변경(OPS-009)의 두 파일은 그 검사를 한 번 돌려 통과했다(context/evidence/OPS-009/checks.txt). 같은 자리의 다른 제안: BL-158(\"validator가 delivery를 검사하지 않는다\" 항목). 2026-12-24(7차): 줄 하나와 수용 기준의 문장 하나를 더했다(독립 리뷰 6차의 low R6-3). 6차 수정이 규칙 검사의 설명을 code가 보는 것에 맞추면서, 순서와 task 연결의 규칙이 일부만 기계로 검사된다는 것이 드러났다. 그 검사를 넓히는 일은 검증 script의 일이어서 이 항목의 물음과 함께 정한다.",
+   "members": [
+    {"id": "R6-3", "gist": "순서와 task 연결의 규칙은 일부만 기계로 검사된다: R25는 세 field의 세 낱말만, R06은 task를 가리키지 않는 항목의 acceptance_criteria만 본다. 나머지는 읽기에 기댄다(PR #48 독립 리뷰 6차, 새 문맥 Claude)", "severity": "low"}
+   ],
    "audit_candidates": []
   },
   {
@@ -8322,7 +8333,7 @@
    "deferral_reason": "개인 설치에서는 소유자가 승인한 한계다. 영향 범위가 달라지는 P7 전에 다시 본다",
    "related_requirements": ["POL-001", "REQ-001", "AT-001", "POL-013", "REQ-013", "AT-013"],
    "protected_reading": {"changes": "docs/security/THREAT_MODEL.md의 T-23 평가와 gate 보고서의 기록. 줄이는 설계는 이 항목에 없다(`decision`으로 올린다)", "mentions": [{"names": ["ADR-010", "ADR-012"], "touch": "read", "use": "소유자가 알고 승인한 한계의 출처다: 그 글을 고치지 않는다"}]},
-   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 다시 평가한 결과를 그 Phase의 gate 보고서에 적는다: 6차에 같은 낱말로 찾았다)", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 이 항목은 T-23의 재평가와 그 기록까지다. 줄이기로 하면 그 설계(보안·권한 모델의 변경)는 `decision`으로 따로 올린다고 적혀 있다"},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 다시 평가한 결과를 그 Phase의 gate 보고서에 적는다: 6차에 같은 낱말로 찾았다)", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 이 항목은 T-23의 재평가와 그 기록까지다. 줄이기로 하면 그 설계(보안·권한 모델의 변경)는 `decision`으로 따로 올린다고 적혀 있다"},
    "note": "2026-12-24: BL-008의 note에 있던 약속(\"다중 tenant 운영(P7) 전에 다시 본다\")을 일정이 있는 항목으로 옮겼다. 최초 감사의 후보 p0:t23-app-role-sql의 목표 Phase(P7)와 우선순위(Medium) 그대로다.",
    "members": [],
    "audit_candidates": []
@@ -8360,7 +8371,7 @@
    "related_requirements": ["POL-008", "REQ-008", "AT-008"],
    "authorization_reading": {"approved_value": "없다: 방식은 소유자가 지시 26 §2로 승인한 12초의 안정화 대기이고 그 값을 쓴다(바꾸지 않는다). 30초 요구사항과 N26·N27의 예외 범위는 그대로다. 받아들인 것 밖의 경우가 나오면 `decision`으로 올린다고 적혀 있다", "real_execution": "있다: 성능과 안정성을 소유자의 Mac 두 대에서 다시 잰다. 그 장비는 지금 있다(변경 전의 466건도 그 위에서 쟀다)", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["두 대", "실제 Mac"], "use": "지금 있는 소유자의 Mac 두 대다(start_reading)"}]},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_19.md:110", "words": "성능 개선 과정에서 다음 기능을 반드시 보존한다.", "covers": "지시 19 §4의 문장이다. 성능 개선(P1-003E)이 보존해야 하는 기능의 목록을 연다: 결함을 고치라는 문장은 아니다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_19.md:113", "words": "- 부분 저장 파일의 잘못된 게시 방지", "covers": "쓰다 만 내용이 게시되는 것은 이 줄이 드는 기능에 어긋난다. 2초의 익힘은 ADR-034(그 성능 개선)가 들인 값이다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "이 항목은 main에 있는 동작의 결함을 고치는 것이다: 새 요구사항이 아니다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:229", "words": "- 데이터 유실 또는 손상", "covers": "Critical의 첫 줄이다: 이 항목은 data의 유실(BL-069) 또는 손상(BL-189)이다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:236", "words": "최우선으로 해결한다.", "covers": "\"즉시 영향 범위를 분석하고 기존 승인 정책에 따라 최우선으로 해결한다\"의 끝 줄이다. 기존 승인 정책에 따른다는 것이므로 승인된 ADR의 글을 고치는 PR은 merge 때 명시 승인을 기다린다"}, {"source": "context/audits/2026-12-24_OWNER_INSTRUCTION_26.md:43", "words": "현재 제안한 12초 안정화 대기 방식의 적용을 승인한다.", "covers": "소유자가 C(쓰다 쉰 내용의 게시를 막는 12초의 안정화 대기)를 P1-003J에 적용하는 것을 승인한 글이다. 방식의 승인이고, 그 PR이 승인된 ADR의 글을 고치는 것의 merge 승인까지 말하지는 않는다"}, {"source": "context/audits/2026-12-24_OWNER_INSTRUCTION_26.md:65", "words": "12초 안정화 방식의 잔여 한계는 명확히 기록한다.", "covers": "12초로 막지 못하는 경우를 한계로 적으라는 글이다. 이어지는 두 줄(\"12초 대기만으로 모든 미완성 게시가 방지된다고 / 판정하지 않는다.\")이 그 한계가 있어도 방식을 적용한다는 것과, 적용이 모든 미완성 게시를 막았다는 판정이 아니라는 것을 정한다"}],
-   "note": "우선순위 High: 유실은 아니지만 쓰다 만 내용이 다른 PC에 퍼지고(잠깐의 손상), 소유자 지시 19 §4의 \"부분 저장 파일의 잘못된 게시 방지\"에 어긋난다(P1 gate 보고서의 독립 리뷰). 2026-12-24: 받아들인 한계의 묶음(BL-099)에서 꺼내 열린 항목으로 적고 task P1-003J에 이었다. 최초 감사의 후보 sync_gate:adr-034-accepted-limits의 2번 줄이다. 2026-12-24(3차): 수용 기준에서 \"막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다\"는 갈래를 지웠다. 그 한계는 이미 ADR-034에 적혀 있고, 다시 적는 것은 지켜야 하는 보호를 채우지 않는다(독립 리뷰 2차). task P1-003J의 수용 기준은 막는 것이다. 우선순위를 High에서 Critical로 고쳤다: 사용자가 저장을 마치지 않은 내용이 revision이 되어 다른 PC의 파일에 적용된다. 그 PC들에서는 파일의 내용이 쓰다 만 것으로 바뀌는 것이고 지시 23 §5의 Critical \"데이터 유실 또는 손상\"의 글에 든다. 다음 revision이 바로잡을 때까지라는 것은 agent가 붙인 한정이고 소유자의 글에는 기간의 예외가 없다. 앞의 note가 \"잠깐의 손상\"이라고 적으면서 High로 둔 것이 그 글과 맞지 않았다. 2026-12-24(지시 26): 소유자가 C(12초의 안정화 대기)의 적용을 승인했고 일반적인 동기화 시간이 약 5초에서 약 14–15초로 느는 것을 P1에서 받아들였다(context/audits/2026-12-24_OWNER_INSTRUCTION_26.md §2). 수용 기준을 그 글에 맞췄다: 막는 것이 기준이고, 12초로 막지 못해 남는 한계는 소유자가 \"명확히 기록한다\"고 정한 것이다(3차에서 적은 \"막지 못하는 경우마다 소유자의 결정을 묻는다\"의 답이 이 글이다). 닫지 않았다: P1-003J의 전달과 다시 잰 결과가 있어야 한다. 남는 한계를 줄이는 길(Atomic Save 감지, 파일 저장 완료 판단 방식 개선)과 속도의 개선은 BL-207(지시 26 §3, P2)다. gate 보고서 \"사람이 정할 것\" 3(둘째·셋째 결함을 언제 고칠지)에는 기본값(셋 모두 P1-003J)이 있었고 지시 26은 그것을 바꾸지 않았다: 셋 모두 P1-003J에서 고친다. 2026-12-24(4차): 수용 기준에 지시 26 §2의 조건 하나를 더했다: \"기존에 승인된 N26, N27 예외 범위 유지\". 앞에서는 여섯 조건 가운데 이것만 실리지 않았다(독립 리뷰 3차의 low). 묶음의 줄 \"2\"의 이름에 후보를 적었다(ADR-034의 한계 2: 후보 sync_gate:adr-034-accepted-limits의 줄이다).",
+   "note": "우선순위 High: 유실은 아니지만 쓰다 만 내용이 다른 PC에 퍼지고(잠깐의 손상), 소유자 지시 19 §4의 \"부분 저장 파일의 잘못된 게시 방지\"에 어긋난다(P1 gate 보고서의 독립 리뷰). 2026-12-24: 받아들인 한계의 묶음(BL-099)에서 꺼내 열린 항목으로 적고 task P1-003J에 이었다. 최초 감사의 후보 sync_gate:adr-034-accepted-limits의 2번 줄이다. 2026-12-24(3차): 수용 기준에서 \"막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다\"는 갈래를 지웠다. 그 한계는 이미 ADR-034에 적혀 있고, 다시 적는 것은 지켜야 하는 보호를 채우지 않는다(독립 리뷰 2차). task P1-003J의 수용 기준은 막는 것이다. 우선순위를 High에서 Critical로 고쳤다: 사용자가 저장을 마치지 않은 내용이 revision이 되어 다른 PC의 파일에 적용된다. 그 PC들에서는 파일의 내용이 쓰다 만 것으로 바뀌는 것이고 지시 23 §5의 Critical \"데이터 유실 또는 손상\"의 글에 든다. 다음 revision이 바로잡을 때까지라는 것은 agent가 붙인 한정이고 소유자의 글에는 기간의 예외가 없다. 앞의 note가 \"잠깐의 손상\"이라고 적으면서 High로 둔 것이 그 글과 맞지 않았다. 2026-12-24(지시 26): 소유자가 C(12초의 안정화 대기)의 적용을 승인했고 일반적인 동기화 시간이 약 5초에서 약 14–15초로 느는 것을 P1에서 받아들였다(context/audits/2026-12-24_OWNER_INSTRUCTION_26.md §2). 수용 기준을 그 글에 맞췄다: 막는 것이 기준이고, 12초로 막지 못해 남는 한계는 소유자가 \"명확히 기록한다\"고 정한 것이다(3차에서 적은 \"막지 못하는 경우마다 소유자의 결정을 묻는다\"의 답이 이 글이다). 닫지 않았다: P1-003J의 전달과 다시 잰 결과가 있어야 한다. 남는 한계를 줄이는 길(Atomic Save 감지, 파일 저장 완료 판단 방식 개선)과 속도의 개선은 BL-207(지시 26 §3, P2)다. gate 보고서 \"사람이 정할 것\" 3(둘째·셋째 결함을 언제 고칠지)에는 기본값(셋 모두 P1-003J)이 있었고 지시 26은 그것을 바꾸지 않았다: 셋 모두 P1-003J에서 고친다. 2026-12-24(4차): 수용 기준에 지시 26 §2의 조건 하나를 더했다: \"기존에 승인된 N26, N27 예외 범위 유지\". 앞에서는 여섯 조건 가운데 이것만 실리지 않았다(독립 리뷰 3차의 low). 묶음의 줄 \"2\"의 이름에 후보를 적었다(ADR-034의 한계 2: 후보 sync_gate:adr-034-accepted-limits의 줄이다). 2026-12-24(7차): 이 항목의 수용 기준이 요구하는 두 Mac의 재측정은 측정 도구(bench.py)로 한다. 그 도구는 저장소와 원격 ref에 없다(context/evidence/P1-GATE/README.md 217행: 저장소 밖의 측정 directory). 재는 일은 그 도구가 있는 두 Mac에서 하므로 이 항목을 나누지 않았다: 고치는 일과 test는 그 도구 없이 한다. 그 도구의 보존은 BL-123의 줄로 등록했다(7차에 READY 항목이 드는 도구의 입력을 읽다가 찾았다).",
    "start_reading": [{"names": ["두 대", "실제 Mac"], "use": "소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다"}, {"names": ["소유자가"], "use": "소유자가 이미 한 승인과 정한 것을 인용한 문장이다(지시 26 §2의 12초 방식): 기다리는 답이 아니다"}, {"names": ["소유자의"], "use": "지시 26 §2가 받아들인 것 밖의 경우가 나오면 `decision` 항목으로 올린다는 문장이다: 지금 기다리는 답이 아니다"}],
    "members": [
     {"id": "adr-034-accepted-limits / 2", "gist": "저장이 2초 넘게 멈추면 쓰다 만 내용이, 보이는 이름의 임시 파일이 2초 넘으면 그것이 게시된다"}
@@ -9457,7 +9468,7 @@
    "updated_at": "2026-12-24",
    "deferral_reason": null,
    "related_requirements": ["POL-002", "REQ-002", "AT-002", "POL-005", "REQ-005", "AT-005", "POL-022", "REQ-022", "AT-022", "POL-028", "REQ-028", "AT-028"],
-   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24).",
+   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다).",
    "members": [
     {"id": "adr004-section-c-later-deps / Temporal Server / Go SDK", "gist": "P3. 지원 PostgreSQL 버전을 공식 문서에서 확인하지 못했다"},
     {"id": "adr004-section-c-later-deps / NATS Server / nats.go", "gist": "P3. exactly-once 조건 미확인"},
@@ -9497,7 +9508,7 @@
    "updated_at": "2026-12-24",
    "deferral_reason": null,
    "related_requirements": ["POL-002", "REQ-002", "AT-002", "POL-005", "REQ-005", "AT-005", "POL-022", "REQ-022", "AT-022", "POL-028", "REQ-028", "AT-028"],
-   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 허용·거부할 라이선스의 집합은 BL-009가 묻는다: Neo4j의 GPL-3.0은 그 답 안에서 정한다. 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24).",
+   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 허용·거부할 라이선스의 집합은 BL-009가 묻는다: Neo4j의 GPL-3.0은 그 답 안에서 정한다. 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다).",
    "members": [
     {"id": "adr004-section-c-later-deps / Qdrant", "gist": "P4. snapshot은 같은 또는 다음 minor로만 복원"},
     {"id": "adr004-section-c-later-deps / Neo4j Community", "gist": "P4. GPL-3.0, online backup은 Enterprise 전용: 배포 형태에 따른 검토 필요"},
@@ -9536,7 +9547,7 @@
    "updated_at": "2026-12-24",
    "deferral_reason": null,
    "related_requirements": ["POL-002", "REQ-002", "AT-002", "POL-005", "REQ-005", "AT-005", "POL-022", "REQ-022", "AT-022", "POL-028", "REQ-028", "AT-028"],
-   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24).",
+   "note": "권장: 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다).",
    "members": [
     {"id": "adr004-section-c-later-deps / ClickHouse", "gist": "P7(필요 시)"},
     {"id": "phase-entry-reverification / S30 Kubernetes Deployments", "gist": "P7 진입 시"}
@@ -9866,7 +9877,7 @@
    "updated_at": "2026-12-24",
    "deferral_reason": null,
    "related_requirements": ["POL-005", "REQ-005", "AT-005", "POL-022", "REQ-022", "AT-022", "POL-028", "REQ-028", "AT-028"],
-   "note": "권장: P2의 계획에서 provider마다 실제 호출의 목록과 사용량의 상한을 먼저 내고 그것으로 승인을 받는다. 사람 없이 실행하는 길(ADR-020 C2)은 BL-164가, 둘째 Mac에서의 `-p` 실행은 BL-165가 따로 묻는다: 이 항목은 사람이 지켜보는 실제 호출의 승인이다. 2026-12-24(5차): 등록했다. 총괄 agent의 결정대로 BL-020·BL-192·BL-076·BL-168의 그 부분을 이 항목에 dependencies로 묶었다: 실제 호출 없이 하는 구현은 막지 않는다. 2026-12-24(6차): 수용 기준을 고쳤다(독립 리뷰 5차의 M2). 앞의 글은 실제 CLI의 smoke를 \"소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다\"로 적어, 허락의 범위만 적으면 채워졌다: 명세가 요구하는 사용자의 별도 실행도, 그 smoke가 실제로 돌았다는 증거도 없이. 실제 호출의 승인은 그대로 이 항목의 물음이고, 소유자가 따로 실행한 smoke와 그 결과가 기준이다. agent에게 주는 허락은 그 위에 더해진다.",
+   "note": "권장: P2의 계획에서 provider마다 실제 호출의 목록과 사용량의 상한을 먼저 내고 그것으로 승인을 받는다. 사람 없이 실행하는 길(ADR-020 C2)은 BL-164가, 둘째 Mac에서의 `-p` 실행은 BL-165가 따로 묻는다: 이 항목은 사람이 지켜보는 실제 호출의 승인이다. 2026-12-24(5차): 등록했다. 총괄 agent의 결정대로 BL-020·BL-192·BL-076·BL-168의 그 부분을 이 항목에 dependencies로 묶었다: 실제 호출 없이 하는 구현은 막지 않는다. 2026-12-24(6차): 수용 기준을 고쳤다(독립 리뷰 5차의 M2). 앞의 글은 실제 CLI의 smoke를 \"소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다\"로 적어, 허락의 범위만 적으면 채워졌다: 명세가 요구하는 사용자의 별도 실행도, 그 smoke가 실제로 돌았다는 증거도 없이. 실제 호출의 승인은 그대로 이 항목의 물음이고, 소유자가 따로 실행한 smoke와 그 결과가 기준이다. agent에게 주는 허락은 그 위에 더해진다. 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다).",
    "members": [
     {"id": "실제 CLI smoke", "gist": "BL-020: provider마다 아홉 항목(ADR-020)의 실제 실행. BL-192: P2-002–P2-004의 실제 호출로 검증한 기록"},
     {"id": "실제 Runtime 설정에 쓰기", "gist": "BL-076: adapter가 sync directory의 내용을 실제 Runtime 설정으로 옮기고 되옮기는 것을 소유자의 실제 설정 directory에서 확인하는 부분"}
@@ -9949,7 +9960,7 @@
   {
    "id": "BL-230",
    "title": "P1-006B의 줄 가운데 정의가 저장소에 없는 것: 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D7)와 F2의 조건 N29·N24·N24b(Claude 8차) — 리뷰 보고서 원문을 되찾은 뒤에 한다",
-   "description": "P1-006의 리뷰가 번호로 남긴 변형과 조건 가운데 일곱은 그 번호가 무엇을 가리키는지가 저장소에 없다. Y14·Y21·Y24·Y25는 ADR-025 한계 2(140행)와 context/evidence/P1-006/README.md(258·302·357행)에 이름만 있다(\"빼도 test가 실패하지 않는 조건 가운데 결과가 같은 것\"). F2가 든 조건 넷 가운데 N29·N24·N24b는 같은 README 399행에 이름만 있다(N5는 있다: context/evidence/P1-006/compose_errors_2.txt의 꼴이 틀린 입력). 정의는 P1-006의 6차·8차 Claude 리뷰 보고서에 있었고 그 원문은 저장소에 없다(최초 감사가 찾지 못했다: context/evidence/OPS-009/candidates/compose.json의 \"조사하지 못한 것\"). BL-130(task P1-006B, READY)이 이 줄들을 싣고 그 정의를 저장소의 증거로 옮기는 일을 그 task의 첫 단계로 적었는데, 옮길 원문이 남아 있는지는 확인된 적이 없다: 오늘 시작할 수 없는 줄이다.",
+   "description": "P1-006의 리뷰가 번호로 남긴 변형과 조건 가운데 일곱은 그 번호가 무엇을 가리키는지가 저장소에 없다. Y14·Y21·Y24·Y25는 ADR-025 한계 2(140행)와 context/evidence/P1-006/README.md(258·302·357행)에 이름만 있다(\"빼도 test가 실패하지 않는 조건 가운데 결과가 같은 것\"). F2가 든 조건 넷 가운데 N29·N24·N24b는 같은 README 399행에 이름만 있다(N5라는 번호는 2차 리뷰의 지적에도 있고 그 사례가 context/evidence/P1-006/compose_errors_2.txt에 있다: 꼴이 틀린 입력과 그 진단. 그것이 8차의 F2가 든 조건 N5와 같은 것인지는 저장소의 기록으로 확인되지 않는다). 정의는 P1-006의 6차·8차 Claude 리뷰 보고서에 있었고 그 원문은 저장소에 없다(최초 감사가 찾지 못했다: context/evidence/OPS-009/candidates/compose.json의 \"조사하지 못한 것\"). BL-130(task P1-006B, READY)이 이 줄들을 싣고 그 정의를 저장소의 증거로 옮기는 일을 그 task의 첫 단계로 적었는데, 옮길 원문이 남아 있는지는 확인된 적이 없다: 오늘 시작할 수 없는 줄이다.",
    "category": "test",
    "source_phase": "P1",
    "source_task": "P1-006B, P1-006",
@@ -9964,7 +9975,7 @@
    "target_phase": "P2",
    "target_milestone": "P2 종료 전",
    "activation_condition": "BL-123이 P1-006의 6차·8차 Claude 리뷰 보고서를 증거 directory에 넣거나, 남아 있지 않다고 README에 적은 뒤",
-   "acceptance_criteria": "BL-123이 그 보고서를 되찾으면: 변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고, 변형마다 정리한 결과(결과가 같다는 것을 보인 까닭이나 그것을 가르는 test)와 F2의 조건 넷마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED라는 출력이 증거에 있다. BL-123이 그 보고서가 남아 있지 않다고 적으면: 정의를 새로 지어내지 않는다. 되찾을 수 없다는 것을 context/evidence/P1-006/README.md의 그 줄에 적고, 이 줄들을 닫을지는 소유자에게 묻는다(registry 규칙 4: 소유자의 글 없이 닫지 않는다).",
+   "acceptance_criteria": "BL-123이 그 보고서를 되찾으면: 변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고, F2의 N5가 2차 리뷰의 같은 번호(context/evidence/P1-006/compose_errors_2.txt의 사례)와 같은 것인지가 그 보고서에 대어 확인되어 적히며, 변형마다 정리한 결과(결과가 같다는 것을 보인 까닭이나 그것을 가르는 test)와 F2의 조건 넷마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED라는 출력이 증거에 있다. BL-123이 그 보고서가 남아 있지 않다고 적으면: 정의를 새로 지어내지 않는다. 되찾을 수 없다는 것을 context/evidence/P1-006/README.md의 그 줄에 적고, 이 줄들을 닫을지는 소유자에게 묻는다(registry 규칙 4: 소유자의 글 없이 닫지 않는다).",
    "approval_required": "merge",
    "approval_status": "pending",
    "approval_reason": "이미 승인된 내용: test와 검증의 보완이다(지시 23 §6): 정의를 되찾은 변형과 조건의 test / 닿는 보호 경로: scripts/의 검증 script(scripts/compose_test.py). context/evidence/ 아래의 도구와 출력은 gate 파일이 아니다",
@@ -9979,7 +9990,7 @@
    "related_requirements": ["POL-002", "REQ-002", "AT-002"],
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 지금 다른 곳에 미정으로 적힌 결정에 기대지 않는다. 보고서가 남아 있지 않다고 밝혀지면 이 항목은 스스로 닫지 않고, 닫을지를 묻는 `decision` 항목으로 다시 가른다(수용 기준의 둘째 갈래)"},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "정의를 되찾은 변형과 조건에 test를 더한다: 검증의 보완이다"}],
-   "note": "2026-12-24(6차): BL-130에서 줄 둘을 나눴다(독립 리뷰 5차의 M19, 6차의 훑기). 그 항목은 READY인데 이 줄들의 일은 저장소에 없는 정의를 먼저 읽어야 한다: \"첫 단계로 옮긴다\"고 적는 것은 옮길 원문이 있다는 것을 보이지 않는다. Y14·Y21·Y24·Y25는 reviewer가 든 것이고, F2의 N29·N24·N24b는 같은 눈으로 READY 항목의 출처를 하나씩 찾아보다가 나온 것이다. 정의를 지어내지 않았다: 이 항목이 아는 것은 번호와 그것이 적힌 자리뿐이다. F2는 reviewer의 지적 하나여서 통째로 옮겼다(N5의 정의는 저장소에 있다. F2가 겹친다고 적은 L39는 BL-130에 남는다). 보고서를 되찾으면 task P1-006B가 열려 있는 동안에는 그 task에서, 끝났으면 새 task에서 한다.",
+   "note": "2026-12-24(6차): BL-130에서 줄 둘을 나눴다(독립 리뷰 5차의 M19, 6차의 훑기). 그 항목은 READY인데 이 줄들의 일은 저장소에 없는 정의를 먼저 읽어야 한다: \"첫 단계로 옮긴다\"고 적는 것은 옮길 원문이 있다는 것을 보이지 않는다. Y14·Y21·Y24·Y25는 reviewer가 든 것이고, F2의 N29·N24·N24b는 같은 눈으로 READY 항목의 출처를 하나씩 찾아보다가 나온 것이다. 정의를 지어내지 않았다: 이 항목이 아는 것은 번호와 그것이 적힌 자리뿐이다. F2는 reviewer의 지적 하나여서 통째로 옮겼다(F2가 겹친다고 적은 L39는 BL-130에 남는다). 보고서를 되찾으면 task P1-006B가 열려 있는 동안에는 그 task에서, 끝났으면 새 task에서 한다. 2026-12-24(7차): N5에 관한 말을 고쳤다(독립 리뷰 6차의 Codex CLI L26). 6차는 \"N5의 정의는 저장소에 있다\"고 적었다. 저장소에 있는 것은 2차 리뷰의 지적 N5의 사례(compose_errors_2.txt)다: 8차의 F2가 든 조건 N5가 그것과 같은 것임을 보이는 기록은 없고, 최초 감사도 N5를 확인하지 못한 번호로 적었다(context/evidence/OPS-009/candidates/compose.json의 \"조사하지 못한 것\"). 두 reviewer가 다르게 읽었다: 새 문맥의 Claude는 6차 보고에서 N5의 정의가 그 파일에 있다고 적었고, Codex CLI는 번호가 같다는 것만으로는 모자란다고 적었다. 더 조심스러운 쪽으로 적는다: 보고서를 되찾으면 거기에 대어 확인한다(수용 기준에 더했다). 이 항목이 기다리는 것과 F2의 조건 넷 모두에 결과를 요구하는 것은 그대로다.",
    "members": [
     {"id": "p1-006b-suite-start-and-remaining-mutations / Y14·Y21·Y24·Y25 (Claude D7)", "gist": "결과가 같은 변형 넷의 정리"},
     {"id": "p1-006b-suite-start-and-remaining-mutations / F2 (Claude 8차)", "gist": "새 길에서 빼도 통과하는 조건 넷(N5·N29·N24·N24b). L39와 겹친다"}
@@ -10021,6 +10032,84 @@
    "members": [
     {"id": "읽기의 요청 수", "gist": "scope를 읽을 수 있는 사람의 읽기에 사람·tenant별 한도가 없다: 자리를 가른 뒤에는 읽기에 준 자리와 git·DB의 일을 차지한다"},
     {"id": "위험 58이 남는 것으로 적은 셋", "gist": "(가) 거부마다 감사 기록에서 같은 기록을 찾는 읽기 하나(색인이 없다: migration이다), (나) 다른 site의 link를 연 사람의 이름으로 남을 수 있는 첫 기록 하나, (다) 화면이 스스로 다시 묻는 것. 요청 수 제한이 줄이는 것은 (가)다"}
+   ],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-232",
+   "title": "P1-006B의 줄 가운데 옛 입력이 저장소에 없는 것: rendering_before_after.py의 렌더링 비교(commit 70713f6의 deploy/compose/compose.yaml) — 그 입력을 되찾은 뒤에 한다",
+   "description": "context/evidence/P1-006/rendering_before_after.py는 P1-006의 7차 round가 Compose 파일을 풀어 적기 전의 파일(anchor와 merge가 있다)과 지금의 파일을 profile 조합마다 렌더링해 견준다: 지금의 파일을 세 길(경로, stdin, 0600 사본)로 렌더링한 것이 같고 옛 파일의 렌더링이 맨 위 key x-process 하나만 다르면 PASS다. 옛 파일은 `git show`로 읽는다: 기본 인자가 commit 70713f6이고(그 script의 16·38행), 남아 있는 한 번의 출력(rendering_before_after_7.txt)이 그 입력을 2,874 bytes, anchor 1, alias 2, merge 2로 적는다. 그 commit은 어느 원격 ref에도 없다(`git rev-list --remotes`에 들지 않는다. P1-006의 리뷰받은 branch는 올리지 않았고 그 변경은 다른 branch 위로 옮겨졌다: 증거 README의 \"main 쪽으로 옮기기\"). 원격에서 닿는 그 경로의 파일은 둘뿐이고 어느 것도 그 입력이 아니다: 2,418 bytes의 것(blob ae11b1d8)은 x-process 말고도 healthcheck의 간격·횟수와 label의 값이 다르고, 지금의 3,268 bytes의 것(blob ae77ce53)에는 x-process가 없다. 그 입력이 없어진 것은 아니다: 개발 장비의 올리지 않은 local branch agent/P1-006-1에 그 commit이 있고 거기서 읽은 그 파일의 blob id는 88bd429b144b185423a8491ae80c74f046e56f41(2,874 bytes)이다(2026-12-24에 확인). BL-130(task P1-006B, READY)이 \"재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고\"를 싣고 이 script를 줄로 들고 있었다: 저장소를 새로 받은 사람은 오늘 이 비교를 돌릴 수 없다.",
+   "category": "test",
+   "source_phase": "P1",
+   "source_task": "P1-006B, P1-006",
+   "source_pr": [34],
+   "source_adr": null,
+   "source_review_finding": "P1-006의 증거가 main 쪽으로 옮긴 뒤 \"돌리지 않은 것\"으로 적은 script 넷 가운데 하나다(context/evidence/P1-006/README.md \"main 쪽으로 옮기기\"). 최초 감사가 low로 적었고 그 심각도와 처분은 그대로다. BL-130에서 나눈 것은 PR #48 독립 리뷰 6차(e6614b6)의 Codex CLI M19다",
+   "original_severity": "low",
+   "priority": "Low",
+   "risk": "입력 없이 하면 다른 revision의 파일로 바꿔 돌리고 같은 비교를 했다고 적게 된다: Compose 파일을 풀어 적으면서 배포가 달라지지 않았다는 확인은 그 입력으로만 되풀이할 수 있다. 하지 않고 두면 그 확인은 한 번의 출력(rendering_before_after_7.txt)으로만 남는다.",
+   "status": "BLOCKED",
+   "dependencies": ["BL-123(P1-006의 렌더링 비교가 읽는 옛 Compose 입력의 보존: 원격의 ref나 blob id를 적은 증거 파일로 되찾거나, 남아 있지 않다고 적힌 뒤. task OPS-010)"],
+   "target_phase": "P2",
+   "target_milestone": "P2 종료 전",
+   "activation_condition": "BL-123이 그 입력을 원격의 ref나 blob id를 적은 증거 파일로 되찾거나, 남아 있지 않다고 README에 적은 뒤",
+   "acceptance_criteria": "BL-123이 그 입력을 되찾으면: rendering_before_after.py가 그 입력(2,874 bytes, blob 88bd429b144b185423a8491ae80c74f046e56f41)과 지금의 deploy/compose/compose.yaml로 돌아 그 출력이 context/evidence/P1-006/에 있다. 입력을 commit이 아니라 증거 파일로 되찾았으면 script가 그 파일을 읽게 고치고 출력이 그 파일의 blob id를 적는다. 다른 revision의 파일로 바꿔 돌린 것은 이 비교가 아니다: 그 출력으로 이 줄을 닫지 않는다. BL-123이 그 입력이 남아 있지 않다고 적으면: 되찾을 수 없다는 것을 context/evidence/P1-006/README.md의 그 줄에 적고, 이 줄을 닫을지는 소유자에게 묻는다(registry 규칙 4: 소유자의 글 없이 닫지 않는다).",
+   "approval_required": "no",
+   "approval_status": "not_required",
+   "approval_reason": null,
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-24",
+   "updated_at": "2026-12-24",
+   "deferral_reason": null,
+   "related_requirements": ["POL-002", "REQ-002", "AT-002"],
+   "protected_reading": {"changes": "context/evidence/P1-006/의 재는 script 하나(rendering_before_after.py: 입력을 증거 파일로 되찾은 때 그 파일을 읽게 한다)와 그 출력, 같은 directory의 README의 그 줄", "mentions": []},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 지금 다른 곳에 미정으로 적힌 결정에 기대지 않는다. 입력이 남아 있지 않다고 밝혀지면 이 항목은 스스로 닫지 않고, 닫을지를 묻는 `decision` 항목으로 다시 가른다(수용 기준의 둘째 갈래)"},
+   "note": "2026-12-24(7차): BL-130에서 나눴다(독립 리뷰 6차의 M19). 그 항목은 READY인데 이 비교는 저장소와 원격에 없는 입력을 읽어야 한다. 6차의 읽기는 항목의 글이 드는 commit과 보고서를 보았고 script가 읽는 입력은 보지 않았다(증거 README의 \"7차: 원인과 바꾼 방법\"). 리뷰 보고서의 정의를 기다리는 BL-230에 더하지 않고 따로 둔 까닭: 기다리는 것이 다르고(옛 Compose 파일), 되찾는 길이 다르며, 한쪽을 되찾아도 다른 쪽은 닫히지 않는다. 줄의 id는 출처의 것 그대로이고 어느 script인지만 덧붙였다. `no`인 까닭: 증거 directory의 script 하나와 그 출력만 닿는다(BL-230은 검증 script의 test를 고쳐 `merge`다). 입력을 되찾으면 task P1-006B가 열려 있는 동안에는 그 task에서, 끝났으면 새 task에서 한다.",
+   "members": [
+    {"id": "p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 \"돌리지 않은 것\" (rendering_before_after.py)", "gist": "rendering_before_after.py: main 쪽으로 옮긴 뒤 돌리지 않았다. 그 script가 읽는 옛 입력(commit 70713f6의 deploy/compose/compose.yaml)이 저장소와 원격에 없다"}
+   ],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-233",
+   "title": "registry의 실제 수용 기준이 세 곳에서 모인다(acceptance_criteria, 옮긴 구절을 뺀 source_acceptance, 줄의 글): 한 곳에서 읽히게 단순하게 할지 (PR #48 독립 리뷰 6차의 low R6-1)",
+   "description": "registry의 항목이 실제로 걸리는 수용 기준은 세 곳에서 모인다: `acceptance_criteria`, `source_acceptance`의 글에서 `moved`(다른 항목으로, main에서 끝남, 대체)로 적은 구절을 뺀 나머지, 그리고 묶음의 줄이 스스로 적은 말이다. PR #48의 4차부터 7차까지의 수정은 같은 원인을 적었다: 검증이 본 것이 실제로 걸리는 글보다 한 단계 얕았다(context/evidence/OPS-009/README.md의 회차마다의 \"원인과 바꾼 방법\"). ADR-035 결정 7은 같은 원인이 되풀이되면 구조를 다시 보고 필요하면 단순하게 하라고 한다. 6차는 검사와 field를 더 더하지 않는 쪽을 골랐고 단순하게 하는 쪽은 살피지 않았다: 6차와 7차는 `replaced`와 조건 문장을 더했다. 한 항목의 기준을 알려면 읽는 사람도 검사도 세 곳을 합쳐야 한다.",
+   "category": "process",
+   "source_phase": "P1",
+   "source_task": "OPS-009",
+   "source_pr": [48],
+   "source_adr": "ADR-035 결정 7; ADR-036 적용 세부 12",
+   "source_review_finding": "PR #48 독립 리뷰 6차(e6614b6), 새 문맥의 Claude reviewer의 low R6-1: 6차의 원인 기록이 일곱 원인 가운데 무엇인지를 적지 않았고 단순하게 하는 쪽을 살피지 않았다. 앞의 것은 7차에 증거 README에 적었고, 뒤의 것이 이 항목이다. 지적의 id와 심각도는 context/evidence/OPS-009/review_findings.json에 있다",
+   "original_severity": "low",
+   "priority": "Low",
+   "risk": "세 곳을 합쳐 읽지 않으면 항목이 실제로 무엇에 걸리는지를 잘못 안다: 독립 리뷰 5차와 6차의 medium이 그 꼴이었다. 지금은 시작 전의 재확인(ADR-036 적용 세부 11)과 독립 리뷰가 그것을 잡는다.",
+   "status": "SCHEDULED",
+   "dependencies": [],
+   "target_phase": "P2",
+   "target_milestone": "P2 종료 전",
+   "activation_condition": "P2에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)에서 일정을 잡는다. registry의 구절을 옮기거나 나누는 변경이 독립 리뷰에서 같은 원인의 지적을 다시 받으면 그 변경에서 한다",
+   "acceptance_criteria": "실제로 걸리는 수용 기준을 한 곳에서 읽히게 할지가 정해져 ADR-036의 적용 세부에 있다. (가) 바꾼다: 그 형식(예: 항목마다 걸리는 기준을 한 field에 적고 후보의 글은 출처로만 둔다)이 거기에 적혀 있고, registry와 증거의 보존 대조가 그 형식을 따르며, 바꾸기 전과 뒤에 항목마다 걸리는 기준이 같다는 대조의 출력이 증거에 있다. (나) 그대로 둔다: 세 곳을 합쳐 읽는 절차와 그것을 누가 언제 하는지가 거기에 적혀 있다. 어느 쪽이든 항목의 일의 내용, 우선순위, 승인 필요 여부는 이 일로 바뀌지 않는다.",
+   "approval_required": "merge",
+   "approval_status": "pending",
+   "approval_reason": "이미 승인된 내용: test와 검증의 보완이다(지시 23 §6): registry의 수용 기준을 한 곳에서 읽히게 해 검증이 실제로 걸리는 글을 보게 한다. 소유자가 이 정책의 문서 반영을 승인했다(지시 23 §12) / 닿는 보호 경로: 그 결과를 ADR-036의 적용 세부에 적는다(승인된 ADR의 글). 증거 directory의 검사 script는 gate 파일이 아니다",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-24",
+   "updated_at": "2026-12-24",
+   "deferral_reason": null,
+   "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-021", "REQ-021", "AT-021", "POL-029", "REQ-029", "AT-029", "POL-030", "REQ-030", "AT-030"],
+   "authorization_reading": {"approved_value": "없다: registry의 형식과 그것을 적은 ADR-036의 적용 세부를 고친다. 승인된 ADR의 글을 고치므로 `merge`다. 항목의 일의 내용과 등급은 바꾸지 않는다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다"},
+   "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "registry의 수용 기준을 읽는 방법을 정해 검증이 실제로 걸리는 글을 보게 한다: 검증의 보완이다. 정책이나 요구사항의 글은 바꾸지 않는다"}],
+   "note": "2026-12-24(7차): 등록했다(독립 리뷰 6차의 low R6-1). 이 변경(OPS-009)에서 하지 않는 까닭: 구조를 바꾸는 일은 항목 233개의 글을 다시 적는 일이고, 그 자체가 독립 리뷰가 처음부터 읽어야 하는 변경이다. 목표를 P2로 둔 까닭: P2의 계획이 이 registry에서 일을 고른다. 우선순위와 승인 필요 여부를 이 일만으로 판단했다: Low(지금의 통제가 있다), `merge`(승인된 ADR의 글을 고친다).",
+   "members": [
+    {"id": "R6-1 (단순하게 할지)", "gist": "실제 수용 기준이 세 곳에서 모이는 구조를 단순하게 할지를 6차의 원인 기록이 살피지 않았다(PR #48 독립 리뷰 6차, 새 문맥 Claude)", "severity": "low"}
    ],
    "audit_candidates": []
   }

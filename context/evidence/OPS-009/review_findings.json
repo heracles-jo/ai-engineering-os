@@ -40,6 +40,14 @@
     "Codex CLI": "FAIL",
     "Claude (새 문맥)": "PASS"
    }
+  },
+  {
+   "round": 6,
+   "head": "e6614b6",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
   }
  ],
  "findings": [
@@ -61,19 +69,8 @@
    "severity": "medium",
    "about": "승인 등급이 보인 권한을 넘는다(`no`·`merge`로 적은 보호 대상의 일)",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 5차는 권한의 읽기를 항목 옆에 적었고, 실제로 걸리는 수용 기준이 그 읽기와 다른 말을 하고 있었다. BL-227: 수용 기준이 실제 CLI의 smoke를 \"소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다\"로 적어 허락의 범위만으로 채워졌다. 이제 provider마다 소유자가 따로 실행한 smoke와 그 결과가 기준이다(docs/specifications/RUNTIME.md 26행). agent에게 주는 허락의 범위는 더해 적는 것이고 그 실행을 대신하지 않는다. BL-168: 전환 조건 열 개 가운데 TG-09의 \"원격 저장소의 보호 규칙\"을 BL-161(ADR-020 C5의 답과 실제 강제)에 dependencies로 묶고, 답이 없거나 강제되어 있지 않으면 BLOCKED로 적는다는 것을 수용 기준에 적었다. 같은 눈으로 gate 전체나 목록의 모두를 요구하는 항목 여덟을 읽어 둘을 더 묶었다: BL-168의 TG-10의 라이선스 scanning → BL-009, BL-103의 \"AT-023을 PASSED로 바꾼다\" → BL-110",
-    "after_round": 5,
-    "earlier": [
-     {
-      "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): `no`인 열린 항목 마흔넷마다 protected_reading을 두고 이름마다 닿는 정도를 적었다(규칙 검사 R19: 이름이 나오면 건다). 3차가 든 넷: BL-047의 구절을 BL-091로 옮겼고(moved) BL-178은 `merge`로 올렸으며 BL-057과 BL-142는 승인의 범위에 맞게 좁혔다(BL-142의 비밀번호 구절은 BL-208로 나눴다). 그 밖에 `no`에서 `merge`로 올린 것은 감사 보고의 \"4차 수정\"에 있다",
-      "after_round": 3
-     },
-     {
-      "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): 4차의 읽기는 항목마다 보호되는 이름을 보았고 권한의 세 물음은 보지 않았다. `no`·`merge`인 열린 항목 98개마다 구절과 줄을 세 물음(승인된 값을 바꾸는가, 실제 provider·keychain·운영 환경·소유자의 계정이 있어야 하는가, 미정인 결정에 기대는가)으로 읽어 authorization_reading에 적었다(규칙 검사 R26, registry 규칙 13: 작성자가 이 변경에서 한 번 끝까지 한 읽기이고 검사가 아니다). 4차가 든 것: BL-177은 재는 일만 남기고 승인된 재접속 대기(ADR-013 \"승인받는 것\" 4)를 바꿀지는 BL-228(`decision`)이 묻는다. BL-020과 BL-192의 실제 provider 호출은 BL-227(실제 호출 전의 소유자의 인증과 승인, `decision`)과 BL-164에 묶었다. BL-168은 BL-164·BL-166·BL-167·BL-227과 시험용 저장소를 dependencies에 적었다. 같은 읽기가 더 찾은 것: BL-178(ADR-034 결정 1의 1초), BL-076(실제 Runtime 설정에 쓰기), BL-144(오프사이트 사본을 둘 곳: BL-229), BL-193, BL-036의 T-11, BL-011·BL-148·BL-149, BL-118, BL-223, BL-224",
-      "after_round": 4
-     }
-    ]
+    "kind": "closed_by_reviewer",
+    "round": 6
    },
    "open_in": [
     3,
@@ -110,19 +107,8 @@
    "severity": "medium",
    "about": "받아들인 한계에 결정의 근거가 모자란다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-067의 한계 4의 줄에서 \"상한 없음은 소유자 결정\"을 지웠다: 줄은 지금의 동작이라는 사실만 적고(갱신 사슬의 총수명 상한이 없다. 막는 것은 폐기와 소유자의 권한 상실이다), 상한을 둘지의 선택은 소유자가 따로 고르지 않았으며 BL-062가 묻는다고 적는다. BL-062의 실은 글 \"해당 없음(소유자가 상한 없음을 골랐다)\"는 대체했다고 적었다(replaced: 소유자의 승인 기록 context/audits/2026-12-23_OWNER_APPROVALS_30_38.md 13행). 닫힌 한계·제외 17개의 줄 118개와 열린 항목의 실은 글 216개를 같은 눈으로 읽었다: 열린 항목이 묻는 선택을 소유자의 것으로 적은 글은 그 둘과, 묶음 머리 줄의 낡은 근거 둘(R5-3)이었다",
-    "after_round": 5,
-    "earlier": [
-     {
-      "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): 문서 전체의 승인, 항목별 답이 없는 요청 목록, \"제안\"인 ADR에 기대어 닫아 두었던 일곱(BL-003, BL-004, BL-005, BL-062, BL-104, BL-105, BL-171)을 NEEDS_APPROVAL로 다시 열어 BL-088의 물음에 모았다(규칙 검사 R20). 규칙 4의 글자는 그대로 두었다",
-      "after_round": 3
-     },
-     {
-      "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): 닫는 근거를 항목이 아니라 줄마다 본다(규칙 검사 R23, registry 규칙 4): 닫힌 항목(ACCEPTED_LIMITATION, REJECTED) 17개의 줄마다 approval_basis의 어느 글이 그 줄의 한계나 결정을 이름하는지 적었다(basis, closure_lines). \"세부와 한계\"를 뭉뚱그려 승인하는 상태 줄은 줄의 근거로 받지 않는다. 근거가 닿지 않은 줄은 열린 항목으로 옮겼다: BL-090의 한계 7·8, BL-092의 한계 5의 나머지와 한계 12의 앞 절, BL-006의 \"명세와 다른 점\", BL-096의 대안, BL-067의 runbook 손 절차는 BL-215(`decision`)로, internal/tenant의 `-test.count=2` 실패는 BL-031(task P1-005C)로, test 공백과 조사하지 않은 것의 줄 일곱은 BL-086으로, 규모의 줄 둘은 BL-052로. BL-006과 BL-096의 covers를 그 글이 실제로 드는 범위로 고쳤다",
-      "after_round": 4
-     }
-    ]
+    "kind": "closed_by_reviewer",
+    "round": 6
    },
    "open_in": [
     3,
@@ -529,8 +515,8 @@
    "about": "BL-037·BL-202가 시작 조건 전에 READY다",
    "disposition": {
     "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-130(READY)에서 정의가 저장소에 없는 줄 둘을 BL-230(BLOCKED, `merge`)으로 나눴다: 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D7)와, READY 항목 19개가 드는 출처를 하나씩 찾아보다가 나온 F2(Claude 8차: N29·N24·N24b의 정의가 없다). BL-230은 리뷰 보고서 원문의 보존(BL-123)을 기다린다: 되찾으면 정의를 증거에 옮겨 적고 일을 하며, 남아 있지 않으면 정의를 지어내지 않고 닫을지를 소유자에게 묻는다. 줄의 id와 reviewer의 심각도·처분은 그대로다. BL-123에 그 보고서의 줄을 더했고 task P1-006B의 수용 기준에서 그 둘을 뺐다",
-    "after_round": 5,
+    "where": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 6차는 READY 항목의 글이 드는 commit과 보고서를 보았고 항목이 드는 도구가 읽는 입력은 보지 않았다. BL-130(READY)이 실은 글 \"재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고\"와 줄 하나로 context/evidence/P1-006/rendering_before_after.py를 들었는데, 그 script는 commit 70713f6의 deploy/compose/compose.yaml(2,874 bytes)을 읽고 그 commit은 어느 원격 ref에도 없다. 그 비교를 BL-232(BLOCKED, `no`)로 나눴다: 원래의 요구와 줄의 id, 출처의 심각도·처분은 그대로다. BL-232는 무엇이 없는지(그 입력), 어디에 있다고 알려져 있는지(개발 장비의 올리지 않은 local branch, blob id), 되찾는 길 둘(그 branch를 이력의 사적인 정보를 확인한 뒤 새 이름으로 올리거나, 그 파일을 blob id와 함께 증거 파일로 둔다)을 적고, 다른 revision의 파일로 바꿔 돌린 것은 그 비교가 아니라고 적는다. BL-130의 그 구절에 moved(to와 replaced)를 적고 줄을 둘로 갈랐다. 입력의 보존은 BL-123에 줄과 수용 기준의 문장으로 적었고 task P1-006B의 기록도 고쳤다. READY 항목 19개가 드는 도구를 하나씩 열어 읽는 입력이 원격 ref에서 닿는지를 보았다(`git rev-list --remotes`: context/evidence/OPS-009/ready_inputs_7.txt, 증거 README의 \"7차: 고친 결과\"). 더 찾은 것은 저장소와 원격에 없는 도구 셋이고(두 Mac 측정의 도구, 변형 script 둘) 무엇을 하는 도구인지는 저장소에 글로 있어 항목을 나누지 않고 사실을 적었다(BL-123의 줄, BL-189·BL-140·BL-086의 note)",
+    "after_round": 6,
     "earlier": [
      {
       "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-037과 BL-202를 BLOCKED로 고쳤다(BL-202에서 재판정 없이 할 수 있는 둘은 BL-212로 나눴다). READY는 오늘 시작할 수 있다는 것이다(규칙 검사 R21, registry 규칙 3): 같은 검사가 찾은 나머지도 고쳤다",
@@ -539,12 +525,17 @@
      {
       "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): 오늘 시작할 수 있다는 것을 구절과 줄마다 본다(규칙 검사 R25, registry 규칙 3). BL-056에서 실제 keychain과 Windows를 기다리는 구절과 줄 셋을 그 환경을 기다리는 항목으로 옮겼다(BL-045: 소유자의 동의, BL-035: Windows를 지원 대상으로 둘지). BL-086·BL-048·BL-109의 같은 부류도 옮기거나 줄로 더했다. BL-123이 적은 순서를 BL-120·BL-121·BL-122·BL-084의 dependencies에 적고 BL-121·BL-122·BL-084를 BLOCKED로 고쳤으며(BL-120은 PARTIALLY_IMPLEMENTED 그대로, 활성화 조건을 고쳤다) task P1-004F·G·H의 depends_on에 OPS-010을 더했다. 남은 환경의 낱말은 start_reading에 적었다(항목 6개)",
       "after_round": 4
+     },
+     {
+      "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-130(READY)에서 정의가 저장소에 없는 줄 둘을 BL-230(BLOCKED, `merge`)으로 나눴다: 결과가 같은 변형 Y14·Y21·Y24·Y25(Claude 6차 D7)와, READY 항목 19개가 드는 출처를 하나씩 찾아보다가 나온 F2(Claude 8차: N29·N24·N24b의 정의가 없다). BL-230은 리뷰 보고서 원문의 보존(BL-123)을 기다린다: 되찾으면 정의를 증거에 옮겨 적고 일을 하며, 남아 있지 않으면 정의를 지어내지 않고 닫을지를 소유자에게 묻는다. 줄의 id와 reviewer의 심각도·처분은 그대로다. BL-123에 그 보고서의 줄을 더했고 task P1-006B의 수용 기준에서 그 둘을 뺐다",
+      "after_round": 5
      }
     ]
    },
    "open_in": [
     4,
-    5
+    5,
+    6
    ]
   },
   {
@@ -620,12 +611,9 @@
    "severity": "low",
    "about": "PR #48의 설명과 BL-199의 PR #37 상태",
    "disposition": {
-    "kind": "item",
-    "items": [
-     "BL-214"
-    ],
-    "trigger": "총괄 agent가 PR #48을 다음에 push할 때(merge 전): PR의 본문은 이 commit들로 고칠 수 없다",
-    "also_fixed": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-199를 PR #37이 main에 들어온 상태로 다시 적었다"
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "note": "reviewer가 PR #48의 지금 본문을 보고 닫았다(본문은 총괄 agent가 고쳤다). 본문은 push마다 다시 낡을 수 있다: BL-214의 줄 \"L12 (PR 본문)\"은 그 항목의 수용 기준대로 OPS-010이 확인할 때까지 남는다(reviewer도 그 뒤처리가 남는다고 적었다)"
    },
    "open_in": [
     4,
@@ -755,15 +743,8 @@
    "severity": "medium",
    "about": "BL-057이 heartbeat 최소 간격의 기준 시점 둘(Hello를 받은 때, Hello의 답을 보낸 때)을 함께 싣는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-226의 수용 기준을 갈래마다 따로 적었다. (가)나 (나): 두 순간을 가르는 test와, 여는 일이 10초를 넘는 stream에서도 제때 온 첫 heartbeat가 끊기지 않는 것. (다): 반대의 결과(그 heartbeat가 끊기고 Worker가 다시 붙는다)를 test가 고정하고 ADR-013·CONTRACTS의 문장이 \"여는 일이 모두 끝난 때부터 잰다\"를 말한다. 실은 글의 구절 셋에 갈래에 딸린다는 것을 replaced로 적었다. 갈래를 내놓는 결정 항목 87개를 같은 눈으로 읽어 한 갈래만 일을 하는 셋(BL-049, BL-183, BL-055)의 수용 기준에 실은 글이 어느 갈래의 기준인지를 적었다",
-    "after_round": 5,
-    "earlier": [
-     {
-      "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): ADR-013 80행·88행과 승인 때의 code(682f4b5), 지금의 internal/gateway/server.go를 읽었다: 글은 \"Hello\"라고만 적어 Hello를 받은 때와 그 답을 보낸 때를 가르지 않는다(승인 때의 code는 답을 보낸 바로 뒤였고 지금은 여는 일이 모두 끝난 때다). 총괄 agent의 결정대로 그 구절을 `decision` 항목 BL-226으로 나눴다: 두 후보와 그 줄이 그리로 갔고, 수용 기준이 두 순간을 가르는 test를 요구한다. BL-057과 task P1-001F에서 heartbeat의 기준을 뺐다",
-      "after_round": 4
-     }
-    ]
+    "kind": "closed_by_reviewer",
+    "round": 6
    },
    "open_in": [
     5
@@ -919,9 +900,8 @@
    "severity": "medium",
    "about": "BL-118과 BL-030이 revision 파일 목록 읽기의 요청 수 제한을 서로에게 미룬다. 위협 모델의 열린 위험 58은 BL-118의 자리 가르기만으로 닫히지 않는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 그 물음의 자리를 하나 만들었다: BL-231(`decision`, Medium, 목표 P2. 우선순위와 승인 필요 여부를 그 물음만으로 판단했다). BL-118의 \"tenant·사람별 몫을 둔다\"와 \"열린 위험 58이 닫힌다\" 가운데 요청 수 제한의 몫을 그리로 옮기고(moved), BL-118이 닫는 것을 자리와 pool을 가르는 것이 닫는 부분으로 좁혔다(위협 모델의 문장은 그 결과까지만 고친다). BL-030과 BL-118의 note는 BL-231을 이름으로 가리킨다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -931,9 +911,8 @@
    "severity": "low",
    "about": "BL-076의 pending_decision이 자기 묶음(bound)과 dependencies와 어긋난다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-076의 \"미정인 결정에 기대는가\"의 답을 \"있다: BL-227\"로 고쳤다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -943,9 +922,8 @@
    "severity": "low",
    "about": "BL-149의 줄에 object 저장소가 있는데 그 선택(BL-018)이 읽기와 dependencies에 없다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-149의 dependencies에 BL-018을 적고(그 전에는 object 저장소를 세트에 더하는 일을 시작하지 않는다) 읽기에 묶었다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -955,9 +933,8 @@
    "severity": "low",
    "about": "BL-228의 결정(P3)이 기다리는 BL-178의 측정에 그 전에 온다는 보장이 없다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-178의 활성화 조건에 마지막 기한을 적었다: 계기(module의 변경, 비용이 문제로 나옴)가 없어도 P3의 계획을 세울 때 잰다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -967,9 +944,8 @@
    "severity": "low",
    "about": "BL-056은 test만 고치는데 실은 글 하나는 원인이 제품이어도 고치라고 적는다. task P1-001F는 그 조건부의 수정을 싣지 않는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 그 구절(\"원인(test인지 제품인지)을 적고 고치며\")에 moved를 적었다: 원인이 test에 있으면 BL-056이 고치고, 제품 code에 있으면 BL-057(task P1-001F)이 고친다. 두 항목과 두 task의 수용 기준에 조건으로 적었다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -979,9 +955,8 @@
    "severity": "low",
    "about": "BL-067의 셋째 근거의 범위가 \"승인받는 것\" 3을 ADR-024 한계 23에 문장을 더하는 것으로 적는다(ADR-013의 것이다. ADR-024 한계 17은 12번이다)",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 그 범위의 글을 고쳤다: \"승인받는 것\" 3은 ADR-013 한계 23에 더하는 문장이고 ADR-024 한계 17의 문장은 12번(259행)이다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -991,9 +966,8 @@
    "severity": "low",
    "about": "BL-109의 권한 읽기가 ADR-024를 승인된 것으로 적는다(그 승인 기록은 BL-088이 묻는다)",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-109의 읽기에서 그 낱말을 뺐다: ADR-024에 문장을 더하자는 제안이고, 그 ADR의 승인 기록이 무엇인지는 BL-088이 묻는다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1003,9 +977,8 @@
    "severity": "low",
    "about": "증거 README의 원인 분석이 묶음을 지시 22가 요구한 관리 단위라고 적는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 그 문장을 고쳤다: 묶는 것은 이 감사가 고른 구현이고 지시 22의 요구가 아니다(지시 22 §2는 항목마다의 공통 field와 기존 구조의 재사용을 요구한다)",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1015,9 +988,8 @@
    "severity": "low",
    "about": "gate 보고서를 고치는 `no` 항목을 둘로 적었는데 BL-101도 보고서의 \"알려진 제한사항\"에 적는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): ADR-036 한계 17과 감사 보고의 문장에서 목록을 고쳤다. reviewer가 든 BL-101에 더해, 같은 낱말로 registry를 찾아 BL-048(P1 gate 보고서의 알려진 한계)과 BL-188(뒤 Phase의 gate 보고서)을 적었다. 그 항목들의 읽기에도 적었다. 결정 자체는 총괄 agent가 내린 그대로다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1027,9 +999,8 @@
    "severity": "low",
    "about": "규칙 검사 몇의 설명이 code가 보는 것보다 넓다(R06, R21, R23, R24, R25, R26)",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 검사를 넓히지 않고 설명을 code가 보는 것에 맞췄다: R06·R23·R24·R25·R26의 설명, 출력 끝의 \"not checked by a program\", ADR-036 적용 세부 12의 끝 문장, 증거 README의 \"이 증거가 보이지 않는 것\". R21이 선행 조건이 실제로 있는지를 보지 않는다는 것은 이번에 READY 항목을 하나씩 읽은 것과 함께 그 목록에 적었다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1039,9 +1010,8 @@
    "severity": "low",
    "about": "BL-056(`no`)의 실은 글이 hook과 주입한 시계를 요구한다: internal/worker·internal/gateway의 test 아닌 파일을 고치게 될 수 있다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-056의 수용 기준과 protected_reading, task P1-001E의 수용 기준에 적었다: seam은 test 파일(_test.go)과 test helper(internal/testdb)에만 둔다. 그 package들의 test 아닌 파일을 고쳐야 하면 그 PR은 명시 승인 대상이거나 그 구절을 P1-001F로 옮긴다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1051,9 +1021,8 @@
    "severity": "low",
    "about": "ADR-036 한계 17(gate 보고서를 고치는 항목을 `no`로 둔다는 총괄 agent의 결정): AGENTS.md의 글자에는 맞으나 \"애매하면 넣는다\"가 있고 정한 쪽이 agent다. BL-202·BL-210의 읽기와 장부의 O2 처분이 그 결정을 적지 않는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): BL-202·BL-210의 authorization_reading과 장부의 O2 처분을 그 결정(ADR-036 한계 17)까지 적게 고쳤다. reviewer의 권고(PR #48의 승인 요청에서 한계 17을 \"승인할 구체적인 결정\"으로 이름한다)는 승인 요청을 쓰는 총괄 agent의 일이어서 이 변경의 보고에서 알렸다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1063,9 +1032,8 @@
    "severity": "low",
    "about": "닫힌 묶음의 머리 줄에 낡은 근거가 남았다(BL-090: 한계 1·7·8과 상태 줄, BL-006: \"명세와 다른 점\"). BL-116의 protected_reading.changes도 낡았다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 세 글을 지금의 줄에 맞췄다: BL-090의 머리 줄은 한계 1과 \"승인받는 것\" 6을, BL-006의 머리 줄은 한계 5·8·9·10을 적고, 나간 줄은 BL-215가 묻는다고 적는다. BL-116의 changes는 P2의 화면만 적는다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1075,9 +1043,8 @@
    "severity": "low",
    "about": "R25 (i)의 설명이 code보다 넓다(세 field와 세 낱말만 본다). R23의 names_number가 맨 \"N번\"을 받는다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 검사를 넓히지 않고 설명을 고쳤다(Codex CLI의 L25와 같은 수정): R25의 설명이 세 field와 세 낱말을 적고, R23의 설명이 맨 \"N번\"을 그 번호로 받는다는 것을 적는다",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1087,9 +1054,8 @@
    "severity": "low",
    "about": "task OPS-009의 delivery.tested가 ca6a8b9를 적는데 branch의 끝은 그 뒤다",
    "disposition": {
-    "kind": "fixed",
-    "where": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): delivery.tested가 검사를 돌린 commit을 이름으로 적고, 끝의 확인은 branch의 끝에서 해 PR에 적는다고 적는다(6차의 검사 기록을 더하는 commit에서)",
-    "after_round": 5
+    "kind": "closed_by_reviewer",
+    "round": 6
    }
   },
   {
@@ -1106,7 +1072,88 @@
      "BL-218",
      "BL-219"
     ],
-    "trigger": "그 Phase에 들어갈 때의 조회(ADR-036 적용 세부 6)와 그 Phase의 계획을 세울 때: 이름으로 들지 않은 항목이 그 결정 전에 시작되지 않게 한다(P2는 BL-227). reviewer는 지금 고칠 것이 없다고 적었다(P2의 계획에 가져갈 한계)"
+    "trigger": "그 Phase에 들어갈 때의 조회(ADR-036 적용 세부 6)와 그 Phase의 계획을 세울 때: 이름으로 들지 않은 항목이 그 결정 전에 시작되지 않게 한다(P2는 BL-227). reviewer는 지금 고칠 것이 없다고 적었다(P2의 계획에 가져갈 한계)",
+    "also_fixed": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 그 한계(ADR-036 한계 16)를 네 항목의 note에 적었다(R6-2). 처분은 그대로다: reviewer는 6차에도 low로 열어 두었고 지금 고칠 것이 없다고 적었다"
+   },
+   "open_in": [
+    6
+   ]
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L26",
+   "severity": "low",
+   "about": "BL-230이 N5의 정의가 저장소에 있다고 적는다(2차 리뷰의 compose_errors_2.txt를 든다). 그 N5가 8차의 F2가 든 조건 N5와 같은 것임을 보이는 기록이 없다",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): BL-230의 description과 note에서 \"N5의 정의는 저장소에 있다\"를 확인된 것까지만으로 고쳤다: 2차 리뷰의 같은 번호의 사례가 context/evidence/P1-006/compose_errors_2.txt에 있다. 그것이 F2의 N5인지는 되찾은 보고서에 대어 확인해 적는다(수용 기준에 구절을 더했다). task P1-006B의 문장도 그렇게 고쳤다. 감사 보고와 증거 README의 6차 절의 그 말에 7차의 정정을 적었다. 두 reviewer가 다르게 읽었다(새 문맥의 Claude는 6차 보고에서 N5의 정의가 그 파일에 있다고 적었다): 더 조심스러운 쪽으로 적었다",
+    "after_round": 6
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L27",
+   "severity": "low",
+   "about": "d8727b5 뒤에 통째로 옮긴 후보는 둘이 아니라 셋이다: ui_events:ui-spec-overview-workers-gaps(BL-116 → BL-224)를 세지 않았다",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 감사 보고의 \"6차 수정\"의 표와 증거 README의 \"6차: 고친 결과\"의 (b) 줄에 셋이 맞다고 적었다(worker_abc:heartbeat-min-interval-basis와 worker_d:p1001d-heartbeat-floor-basis: BL-057 → BL-226, ui_events:ui-spec-overview-workers-gaps: BL-116 → BL-224). 세 후보를 registry의 d8727b5 상태와 지금 상태에서 다시 뽑아 확인했다. 그 후보의 실은 글과 줄은 받는 항목에 그대로 있다(보존 대조 A·B)",
+    "after_round": 6
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-1",
+   "severity": "low",
+   "about": "6차의 원인 기록이 ADR-035 결정 7의 일곱 원인 가운데 무엇인지를 적지 않았고(3–5차는 적었다), 같은 원인이 되풀이될 때의 단순화를 살피지 않았다",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-233"
+    ],
+    "trigger": "P2에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6). registry의 구절을 옮기거나 나누는 변경이 독립 리뷰에서 같은 원인의 지적을 다시 받으면 그 변경에서 한다",
+    "also_fixed": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 증거 README의 \"6차: 원인과 바꾼 방법\"에 일곱 가운데 무엇인지를 적었다(잘못된 설계, 수정이 만든 새 결함, 첫 리뷰의 누락, reviewer 사이의 기준 불일치). 7차의 원인 기록도 그렇게 적었다. 단순하게 할지(실제 수용 기준이 세 곳에서 모이는 구조)는 이 변경에서 하지 않고 BL-233으로 등록했다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-2",
+   "severity": "low",
+   "about": "task OPS-009의 delivery.review가 R5-6을 \"BL-227·BL-217·BL-218·BL-219에 적었다\"고 적는데 그 네 항목에는 없다(장부와 ADR-036 한계 16에만 있다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 네 항목(BL-227, BL-217, BL-218, BL-219)의 note에 그 한계와 Phase에 들어갈 때 먼저 본다는 것을 적어 그 문장을 참으로 만들었다. delivery.review의 7차 문단에 e6614b6에서는 그 문장이 참이 아니었다는 것을 적었다",
+    "after_round": 6
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-3",
+   "severity": "low",
+   "about": "순서를 dependencies에 적는 규칙과 task를 잇는 규칙이 일부만 기계로 검사된다(R25, R06의 설명을 code에 맞춘 뒤 드러났다). 나머지는 읽기에 기댄다",
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-181"
+    ],
+    "trigger": "소유자가 BL-181(registry와 task 목록의 어긋남을 거부하는 검사)을 승인해 그 검사를 들이는 변경을 만들 때: 그 변경이 R25·R06이 보지 않는 자리를 기계로 볼지를 정해 적는다(BL-181의 수용 기준에 더했다). reviewer가 그 항목의 일과 함께 두라고 적었다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R6-4",
+   "severity": "low",
+   "about": "BL-024의 수용 기준이 첫 문장에서 요구하는 것(새 event type의 data schema와 검사)을 둘째 문장이 이 항목의 일이 아니라고 적는다",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): BL-024의 수용 기준 첫 문장에서 그 구절을 뺐다. 후보의 글은 실은 글에 그대로 있고 그 구절에 옮긴 곳(BL-220)을 moved로 적었다(손으로 적은 표의 같은 쌍은 그 기록으로 바꿨다). BL-220의 수용 기준은 그 문장으로 시작한다",
+    "after_round": 6
    }
   }
  ],
@@ -1154,6 +1201,33 @@
    "about": "BL-132(Low)의 줄 하나가 \"(Codex 6차, medium)\"이라는 표시를 가진다. 앞 회차부터 그대로이고 이 회차의 diff 밖이다(reviewer는 번호를 붙이지 않았다)",
    "disposition": {
     "what": "6차 수정(880a61b 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 표시는 출처의 리뷰가 그 줄에 매긴 심각도의 기록이다(줄의 severity). 항목의 우선순위는 일정의 순서이고 따로 적는다(registry 규칙 6). 그 줄을 다른 항목으로 가를지는 이 회차의 범위 밖이어서 여기에 적어 둔다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O6",
+   "about": "BL-118의 첫 줄이 \"요청 수 제한이 없다\"로 시작하는데 그 항목의 수용 기준은 요청 수 제한을 BL-231의 일로 적는다(reviewer는 번호를 붙이지 않았다: 번호는 이 장부가 붙였다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 그 줄의 글을 항목의 범위에 맞췄다: 파일 목록 읽기가 Worker의 pack과 자리 넷을 나눠 쓴다는 것을 적고, 요청 수 제한이 없다는 부분은 BL-231이 묻는다고 적는다. 줄의 id는 그대로다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O7",
+   "about": "BL-048·BL-101·BL-188의 authorization_reading.approved_value에 문장 둘이 마침표 없이 붙어 있다(reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): 세 항목의 그 글에서 두 문장을 갈랐다. 내용은 바꾸지 않았다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O8",
+   "about": "task P1-006B의 수용 기준이 F2(N5·N29·N24·N24b) 전체를 \"정의가 저장소에 없다\"고 적는다(reviewer는 N5의 정의가 있다고 읽었다. reviewer는 번호를 붙이지 않았다)",
+   "disposition": {
+    "what": "7차 수정(e6614b6 뒤의 commit들, branch agent/OPS-009-1): task P1-006B의 문장을 확인된 것까지만으로 고쳤다: Y14·Y21·Y24·Y25와 N29·N24·N24b는 정의가 없고, N5는 2차 리뷰의 같은 번호의 사례가 있으나 F2의 N5인지가 확인되지 않았다. Codex CLI의 L26과 함께 고친 것이고, N5를 두 reviewer가 다르게 읽은 것은 그 처분에 적었다"
    }
   }
  ]
