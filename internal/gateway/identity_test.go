@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
@@ -347,47 +348,45 @@ func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
 		"before the removal": &rotationRemoving,
 	} {
 		t.Run(name, func(t *testing.T) {
-			dir := caDir(t)
-			if _, err := InitIdentity(dir, testNow); err != nil {
-				t.Fatal(err)
-			}
-			first, err := PrepareIdentity(dir, at(testNow))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var second *Identity
-			others := make(chan error, 1)
-			*hook = func() {
-				*hook = func() {}
-				// Meanwhile: another rotation, and another preparation.
-				go func() {
-					if _, _, err := RotateIdentity(dir, at(testNow)); err != nil {
-						others <- err
-						return
-					}
-					var err error
-					second, err = PrepareIdentity(dir, at(testNow))
-					others <- err
-				}()
-				select {
-				case err := <-others:
-					t.Errorf("the others did not wait for the rotation: %v", err)
-					others <- err
-				case <-time.After(300 * time.Millisecond):
+			synctest.Test(t, func(t *testing.T) {
+				dir := caDir(t)
+				if _, err := InitIdentity(dir, testNow); err != nil {
+					t.Fatal(err)
 				}
-			}
-			t.Cleanup(func() { *hook = func() {} })
-			rotated, prepared, err := RotateIdentity(dir, at(testNow))
-			if err != nil || !prepared || rotated.Pin() != first.Pin() {
-				t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
-			}
-			if err := <-others; err != nil {
-				t.Fatalf("the others: %v", err)
-			}
-			next, err := LoadNextIdentity(dir, testNow)
-			if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
-				t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
-			}
+				first, err := PrepareIdentity(dir, at(testNow))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var second *Identity
+				others := make(chan error, 1)
+				*hook = func() {
+					*hook = func() {}
+					reached := observeIdentityWait(t)
+					// Meanwhile: another rotation, and another preparation.
+					go func() {
+						if _, _, err := RotateIdentity(dir, at(testNow)); err != nil {
+							others <- err
+							return
+						}
+						var err error
+						second, err = PrepareIdentity(dir, at(testNow))
+						others <- err
+					}()
+					checkIdentityWait(t, reached, others)
+				}
+				t.Cleanup(func() { *hook = func() {} })
+				rotated, prepared, err := RotateIdentity(dir, at(testNow))
+				if err != nil || !prepared || rotated.Pin() != first.Pin() {
+					t.Fatalf("rotate: prepared=%v, the first=%v, %v", prepared, rotated != nil && rotated.Pin() == first.Pin(), err)
+				}
+				if err := <-others; err != nil {
+					t.Fatalf("the others: %v", err)
+				}
+				next, err := LoadNextIdentity(dir, testNow)
+				if err != nil || next == nil || second == nil || next.Pin() != second.Pin() {
+					t.Fatalf("the certificate prepared meanwhile: %v, %v", next, err)
+				}
+			})
 		})
 	}
 }
@@ -397,40 +396,62 @@ func TestRotationRemovesOnlyWhatItRead(t *testing.T) {
 // reads waits for it: the server does not present the old certificate
 // while telling Workers that none is prepared.
 func TestAServerReadsTheCertificatesOfOneMoment(t *testing.T) {
-	dir := caDir(t)
-	old, err := InitIdentity(dir, testNow)
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := PrepareIdentity(dir, at(testNow))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rotated := make(chan error, 1)
-	identitiesRead = func() {
-		identitiesRead = func() {}
-		go func() { _, _, err := RotateIdentity(dir, at(testNow)); rotated <- err }()
-		// A rotation that does not wait ends well within this.
-		select {
-		case err := <-rotated:
-			t.Errorf("the rotation did not wait for the server's reading: %v", err)
-			rotated <- err
-		case <-time.After(300 * time.Millisecond):
+	synctest.Test(t, func(t *testing.T) {
+		dir := caDir(t)
+		old, err := InitIdentity(dir, testNow)
+		if err != nil {
+			t.Fatal(err)
 		}
+		prepared, err := PrepareIdentity(dir, at(testNow))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rotated := make(chan error, 1)
+		identitiesRead = func() {
+			identitiesRead = func() {}
+			reached := observeIdentityWait(t)
+			go func() { _, _, err := RotateIdentity(dir, at(testNow)); rotated <- err }()
+
+			checkIdentityWait(t, reached, rotated)
+		}
+		t.Cleanup(func() { identitiesRead = func() {} })
+		current, next, err := LoadIdentities(dir, at(testNow))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
+			t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
+		}
+		if err := <-rotated; err != nil {
+			t.Fatal(err)
+		}
+		if current, next, err := LoadIdentities(dir, at(testNow)); err != nil || current.Pin() != prepared.Pin() || next != nil {
+			t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
+		}
+	})
+}
+
+// Only the competing rotation runs in the background. Once it has
+// entered lockIdentitiesAt, its only durable block before returning
+// is the retry timer in dirlock.Lock. Wait does not advance that timer.
+func observeIdentityWait(t *testing.T) *atomic.Bool {
+	var reached atomic.Bool
+	identitiesLocking = func() { reached.Store(true) }
+	t.Cleanup(func() { identitiesLocking = func() {} })
+	return &reached
+}
+
+func checkIdentityWait(t *testing.T, reached *atomic.Bool, result chan error) {
+	t.Helper()
+	synctest.Wait()
+	if !reached.Load() {
+		t.Error("rotation did not try the directory lock")
 	}
-	t.Cleanup(func() { identitiesRead = func() {} })
-	current, next, err := LoadIdentities(dir, at(testNow))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if current.Pin() != old.Pin() || next == nil || next.Pin() != prepared.Pin() {
-		t.Fatalf("read: the old one %v, the prepared one %v", current.Pin() == old.Pin(), next != nil && next.Pin() == prepared.Pin())
-	}
-	if err := <-rotated; err != nil {
-		t.Fatal(err)
-	}
-	if current, next, err := LoadIdentities(dir, at(testNow)); err != nil || current.Pin() != prepared.Pin() || next != nil {
-		t.Fatalf("after the rotation: %v, %v, %v", current, next, err)
+	select {
+	case err := <-result:
+		t.Errorf("rotation returned while the lock was held: %v", err)
+		result <- err
+	default:
 	}
 }
 
