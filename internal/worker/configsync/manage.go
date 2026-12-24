@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
@@ -213,7 +214,17 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 			return nil, err
 		}
 		git.OutputLimit = maxPackBytes
-		return &desk{dir: dir, l: l, t: tree{root: opened, mine: map[string]bool{}}, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
+		// What is lost on a file system without an exchange or links is
+		// said here as the Worker says it (ADR-037 A 8).
+		warn := slog.Default()
+		t := tree{root: opened, unheld: func() {
+			warn.Warn("files are put in place with nothing held: the file system makes no hard links, and a save made at that moment may be lost", "scope", l.ScopeID)
+		}, unswapped: func() {
+			warn.Warn("files are put in place without an exchange: the system or the file system has none, and a save made at that moment may be lost", "scope", l.ScopeID)
+		}, kept: func(n int) {
+			warn.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", l.ScopeID, "files", n)
+		}}
+		return &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
 	}
 	return nil, ErrNoOwnScope
 }
@@ -306,13 +317,34 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 			}
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
-		if err := d.t.stage(c, content); err != nil {
+		if j, err := loadJournal(d.dir); err != nil {
+			return err
+		} else if j != nil {
+			return errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
+		}
+		j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
+		save := func(j *journal) error { return j.save(d.dir) }
+		if err := save(j); err != nil {
 			return err
 		}
-		if _, err := d.t.commit(c); err != nil {
+		pl, err := d.t.begin(j, save)
+		if err != nil {
+			return errors.Join(err, removeJournal(d.dir))
+		}
+		defer pl.close()
+		err = pl.stage(c, content)
+		if err == nil {
+			err = pl.commit(c)
+		}
+		if _, cerr := pl.clean(); cerr != nil {
+			return errors.Join(err, cerr)
+		}
+		if rerr := removeJournal(d.dir); rerr != nil {
+			return errors.Join(err, rerr)
+		}
+		if err != nil {
 			return err
 		}
-		_ = d.t.clean(knownOf(c))
 	}
 	if conflicting {
 		delete(d.l.Conflicts, p)

@@ -7,7 +7,7 @@ import (
 )
 
 // renameAt is renameat2: RENAME_EXCHANGE exchanges the two names in one
-// step, RENAME_NOREPLACE replaces nothing (ADR-037 A 1). A file system
+// step, RENAME_NOREPLACE replaces nothing (ADR-037 A 1, 3). A file system
 // that does either not (EINVAL, ENOTSUP, ENOSYS), or a move across
 // devices, is errNoSwap: the Worker places as it did before, with a
 // warning.

@@ -14,7 +14,7 @@ import (
 )
 
 // handles: the directory of a scope is changed through directory handles
-// opened one name at a time without following a link (ADR-037 A 2). A
+// opened one name at a time without following a link (ADR-037 A 7). A
 // directory on the way that was replaced by a link or a file since it was
 // looked at stops the operation (errUnsafePath): it does not lead it to
 // another directory, inside the scope or out of it.
@@ -113,7 +113,7 @@ func (t tree) removeFile(name string) error {
 }
 
 // removeDir removes the directory name of the scope when it is empty:
-// never a file, or a link (ADR-037 A 2).
+// never a file, or a link (ADR-037 A 7).
 func (t tree) removeDir(name string) error {
 	dir, err := t.dirAt(path.Dir(name))
 	if err != nil {
@@ -193,4 +193,198 @@ func identityOf(f *os.File) (string, error) {
 		return "", err
 	}
 	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10), nil
+}
+
+// staging is the staging directory of one application, held by a handle
+// opened without following a link (ADR-037 A 7): every file the Worker
+// writes, measures, exchanges, keeps or removes there is named relative
+// to that handle. A link or another directory put in its place since is
+// not followed: the handle stays on the directory the Worker made.
+type staging struct {
+	fd int
+	// id is the identity of the directory.
+	id string
+}
+
+// makeStaging makes the staging directory, replacing nothing: one that is
+// there is the Worker's only if its identity is ours (openStaging).
+func (t tree) makeStaging() (*staging, error) {
+	top, err := t.dirAt(".")
+	if err != nil {
+		return nil, err
+	}
+	defer unix.Close(top)
+	if err := unix.Mkdirat(top, tmpDir, 0o700); err != nil {
+		return nil, &os.PathError{Op: "mkdir", Path: tmpDir, Err: err}
+	}
+	return stagingAt(top)
+}
+
+// openStaging opens the staging directory that is there: nil where none
+// is; errUnsafePath where a link or a file is in its place.
+func (t tree) openStaging() (*staging, error) {
+	top, err := t.dirAt(".")
+	if err != nil {
+		return nil, err
+	}
+	defer unix.Close(top)
+	d, err := stagingAt(top)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return d, err
+}
+
+func stagingAt(top int) (*staging, error) {
+	fd, err := unix.Openat(top, tmpDir, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return nil, fs.ErrNotExist
+		}
+		return nil, pathErr(err)
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		unix.Close(fd)
+		return nil, err
+	}
+	return &staging{fd: fd, id: idOf(&st)}, nil
+}
+
+func idOf(st *unix.Stat_t) string {
+	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10)
+}
+
+func (d *staging) close() { unix.Close(d.fd) }
+
+// create makes the file name, replacing nothing and following no link,
+// to read and write.
+func (d *staging) create(name string) (*os.File, error) {
+	fd, err := unix.Openat(d.fd, name, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
+	if err != nil {
+		return nil, &os.PathError{Op: "create", Path: name, Err: err}
+	}
+	return os.NewFile(uintptr(fd), name), nil
+}
+
+// open opens the file name to read, following no link.
+func (d *staging) open(name string) (*os.File, error) {
+	fd, err := unix.Openat(d.fd, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "open", Path: name, Err: err}
+	}
+	return os.NewFile(uintptr(fd), name), nil
+}
+
+// identity is which object is at name (a file, a link, a directory: not
+// followed), and whether it is a plain file; fs.ErrNotExist where none
+// is.
+func (d *staging) identity(name string) (string, bool, error) {
+	var st unix.Stat_t
+	if err := unix.Fstatat(d.fd, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return "", false, fs.ErrNotExist
+		}
+		return "", false, err
+	}
+	return idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG, nil
+}
+
+// unlink removes the entry name: a file or a link, never a directory.
+func (d *staging) unlink(name string) error {
+	if err := unix.Unlinkat(d.fd, name, 0); err != nil {
+		return &os.PathError{Op: "remove", Path: name, Err: err}
+	}
+	return nil
+}
+
+// link makes to another name of the object at from, replacing nothing.
+func (d *staging) link(from, to string) error {
+	err := unix.Linkat(d.fd, from, d.fd, to, 0)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
+		return &os.LinkError{Op: "link", Old: from, New: to, Err: errors.ErrUnsupported}
+	}
+	return &os.LinkError{Op: "link", Old: from, New: to, Err: err}
+}
+
+// names lists the entries of the directory.
+func (d *staging) names() ([]string, error) {
+	fd, err := unix.Openat(d.fd, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), tmpDir)
+	defer f.Close()
+	return f.Readdirnames(-1)
+}
+
+// move moves name of the staging directory to p of the scope (out
+// false: in), or p to name (out true), as how says.
+func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
+	if how != plain && t.fault != nil && errors.Is(t.fault("rename", p), errNoSwap) {
+		return errNoSwap
+	}
+	dir, err := t.dirAt(path.Dir(p))
+	if err != nil {
+		return err
+	}
+	defer unix.Close(dir)
+	if out {
+		return renameAt(dir, path.Base(p), d.fd, name, how)
+	}
+	return renameAt(d.fd, name, dir, path.Base(p), how)
+}
+
+// linkIn makes p of the scope a link to the file name of the staging
+// directory, replacing nothing.
+func (t tree) linkIn(d *staging, name, p string) error {
+	if err := t.check("link", p); err != nil {
+		return err
+	}
+	dir, err := t.dirAt(path.Dir(p))
+	if err != nil {
+		return err
+	}
+	defer unix.Close(dir)
+	err = unix.Linkat(d.fd, name, dir, path.Base(p), 0)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
+		return &os.LinkError{Op: "link", Old: name, New: p, Err: errors.ErrUnsupported}
+	}
+	return &os.LinkError{Op: "link", Old: name, New: p, Err: pathErr(err)}
+}
+
+// linkOut makes name of the staging directory a link to the file p of
+// the scope, replacing nothing.
+func (t tree) linkOut(d *staging, p, name string) error {
+	if err := t.check("link", p); err != nil {
+		return err
+	}
+	dir, err := t.dirAt(path.Dir(p))
+	if err != nil {
+		return err
+	}
+	defer unix.Close(dir)
+	err = unix.Linkat(dir, path.Base(p), d.fd, name, 0)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
+		return &os.LinkError{Op: "link", Old: p, New: name, Err: errors.ErrUnsupported}
+	}
+	return &os.LinkError{Op: "link", Old: p, New: name, Err: pathErr(err)}
+}
+
+// removeStaging removes the staging directory when it is empty.
+func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
+
+// moveToKept moves name of the staging directory to p of the scope,
+// replacing nothing (the kept directory: setAside).
+func (t tree) moveToKept(d *staging, name, p string) error {
+	return t.move(d, name, p, noReplace, false)
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // renameAt is renameatx_np: RENAME_SWAP exchanges the two names in one
-// step, RENAME_EXCL replaces nothing (ADR-037 A 1). A file system that
+// step, RENAME_EXCL replaces nothing (ADR-037 A 1, 3). A file system that
 // does either not (ENOTSUP, EINVAL, ENOSYS), or a move across devices, is
 // errNoSwap: the Worker places as it did before, with a warning.
 func renameAt(fromDir int, from string, toDir int, to string, how renameHow) error {

@@ -27,6 +27,10 @@ const (
 	// outgoingDir is where a commit to publish is built. Nothing of it
 	// stays.
 	outgoingDir = "outgoing"
+	// sentFile is the bundle of the proposal sent last (ledger.Proposed),
+	// kept to be sent again as the same commit while its answer is not
+	// known (publish).
+	sentFile = "sent.bundle"
 	// whereFile, in the directory of all scopes, names the directory
 	// configuration is applied to, for the commands a person runs.
 	whereFile = "where.json"
@@ -35,8 +39,10 @@ const (
 	// does not read this one, and so does not follow with a record it
 	// would misread.
 	ledgerVersion = 2
-	// journalVersion is the form of the journal.
-	journalVersion = 1
+	// journalVersion is the form of the journal: 2 says what was done at
+	// each path (Steps). One of version 1, which an older Worker wrote,
+	// is undone from its staging directory alone.
+	journalVersion = 2
 )
 
 // ledger is what the Worker knows of one scope between runs: the revision
@@ -109,9 +115,12 @@ type ledger struct {
 	// line of the head (then what it sent is what came before), or until
 	// it can no longer be published: a revision is applied (the head
 	// moved, and the Control Plane takes no commit whose parent is not
-	// the head), or the Control Plane answered it. A ledger without it
-	// (written before P1-003J's second round) has none. At most
-	// maxUnanswered: past that nothing new is sent (publish).
+	// the head), or the Control Plane answered it in a way only a
+	// commit that cannot land is answered (publish). Making the directory
+	// the record's again (rebind) does not drop it. A ledger without it
+	// (written before P1-003J's second round) has none. With Proposed,
+	// at most maxUnanswered in all: while any is not answered, the last
+	// is sent again and nothing new is made (publish).
 	Unanswered []proposed `json:"unanswered,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
@@ -141,7 +150,7 @@ type proposed struct {
 }
 
 // maxUnanswered is how many sent proposals whose answer did not come the
-// ledger of a scope keeps besides the last (ledger.Unanswered).
+// ledger of a scope keeps, the last (Proposed) included.
 const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last
@@ -198,8 +207,9 @@ func (l *ledger) rebind(id string) {
 	if len(l.Files) > 0 {
 		l.Unplaced = keys(l.Files)
 	}
-	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal, l.Proposed = false, nil, nil, nil, nil, nil
-	l.Unanswered = nil
+	// What was sent and not answered stays: it may still land, and when
+	// it does, what it changed is no change of somebody else's (H6).
+	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal = false, nil, nil, nil, nil
 	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
 }
 
@@ -225,10 +235,6 @@ type change struct {
 	Path   string `json:"path"`
 	Before string `json:"before"`
 	After  string `json:"after"`
-	// taken says, while the application runs, that the Worker took the
-	// file of a removal away (commitOne): only such a removal is undone
-	// where nothing of it is left in the staging directory.
-	taken bool
 }
 
 // journal is written before the directory is touched and removed when
@@ -243,6 +249,15 @@ type journal struct {
 	// journal an older Worker wrote): what a failure to undo it names.
 	ToRevision string   `json:"toRevision,omitempty"`
 	Changes    []change `json:"changes"`
+	// Kind is "put" for files written where none was, from the revision
+	// followed (nothing of it is undone), "" for an application.
+	Kind string `json:"kind,omitempty"`
+	// Stage is the identity of the staging directory the Worker made.
+	Stage string `json:"stage,omitempty"`
+	// Steps say, by path, what the Worker did there (ADR-037 A 6): what
+	// it made, took out and put in place, each written before anybody
+	// else could replace it.
+	Steps map[string]*step `json:"steps,omitempty"`
 }
 
 func readJSON(path string, into any) (bool, error) {
@@ -294,7 +309,7 @@ func loadJournal(dir string) (*journal, error) {
 	if err != nil || !found {
 		return nil, err
 	}
-	if j.Version != journalVersion {
+	if j.Version != journalVersion && j.Version != 1 {
 		return nil, errors.New("configsync: the journal is of another version")
 	}
 	return &j, nil

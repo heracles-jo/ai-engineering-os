@@ -14,6 +14,7 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -230,11 +231,12 @@ type Syncer struct {
 	// unsure time of Run; tests that call Once themselves set it to zero
 	// with confirmAge (ADR-037 C).
 	unsureAge time.Duration
-	// whole is, by path of the owner's own scope, whether the last glance
-	// that saw it changed saw its file arrive whole (wholeAt), until a
-	// look publishes its change; saw is what the last glance knew of that
-	// scope. Run keeps both.
-	whole map[string]bool
+	// whole is, by path of the owner's own scope, the file the last glance
+	// that saw it changed saw arrive whole (wholeAt), until a look
+	// publishes its change; saw is what the last glance knew of that
+	// scope. Run keeps both. What a look finds there is taken as arrived
+	// whole only while the file is still that one, unchanged (arrived).
+	whole map[string]observation
 	saw   view
 	// found is the paths the last look found changed in the owner's own
 	// scope (Run.freshIn).
@@ -384,7 +386,7 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
-		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]bool{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
+		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]observation{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
 		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, unswapped: map[string]bool{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
@@ -556,7 +558,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault, wrote: wrote, mine: map[string]bool{}, unheld: func() {
+	t := tree{root: root, fault: s.fault, wrote: wrote, unheld: func() {
 		// Once a scope, for as long as the Worker runs.
 		if !s.unheld[sc.ID] {
 			s.unheld[sc.ID] = true
@@ -564,7 +566,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}, unswapped: func() {
 		// Once a scope, for as long as the Worker runs: the limit owner
-		// decision 27 accepted (ADR-037 A 5).
+		// decision 27 accepted (ADR-037 A 8).
 		if !s.unswapped[sc.ID] {
 			s.unswapped[sc.ID] = true
 			s.log.Warn("files are put in place without an exchange: the system or the file system has none, and a save made at that moment may be lost", "scope", sc.ID)
@@ -589,7 +591,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if j, err := loadJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
-	} else if err := s.recover(ctx, dir, t, r, l); err != nil {
+	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
 		if ctx.Err() == nil {
 			if wasRemembered {
 				// The same failure, tried again: remembered as it was.
@@ -700,7 +702,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			current = false
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
-			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
+			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
 				failed = true
 				if ctx.Err() != nil {
 					return err
@@ -726,7 +728,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
 			delete(s.failed, sc.ID)
 		}
-		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
+		// Proposals sent before and not answered are sent again at every
+		// look, whether or not anything changed here (publish).
+		if _, waits := s.failed[sc.ID]; current && (len(sub.changes) > 0 || len(l.proposals()) > 0) && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
@@ -797,7 +801,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					}
 				}
 			}
-		} else if drift, err := s.settle(ctx, t, r, l); err == nil {
+		} else if drift, err := s.settle(ctx, dir, t, r, l); err == nil {
 			report.Drift = drift
 			if l.Drift != drift {
 				l.Drift = drift
@@ -931,7 +935,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	for p, digest := range lc.changes {
 		a, known := was[p]
 		if !known || a.digest != digest {
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), whole: s.whole[p]}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), whole: s.arrived(p, int64(len(lc.content[p])))}
 			continue
 		}
 		ages[p] = a
@@ -969,6 +973,21 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		if !now.Before(s.aloneAt(p, ages)) {
 			alone[p] = true
 		}
+	}
+	// What a change that goes alone waited for (aloneAt) goes with it
+	// when it is ripe, though its own time to go alone is later: the
+	// changes found with it are not split by one found later (M2).
+	with := map[string]bool{}
+	for p := range alone {
+		upTo := ages[p].since.Add(s.groupWait - s.confirmAge)
+		for q := range ripe {
+			if !ages[q].since.After(upTo) {
+				with[q] = true
+			}
+		}
+	}
+	for q := range with {
+		alone[q] = true
 	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
@@ -1057,7 +1076,7 @@ func earlier2(a, b time.Time) time.Time {
 // time; a change it keeps the age of becomes ripe so too, or no longer.
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	if s.whole == nil {
-		s.whole = map[string]bool{}
+		s.whole = map[string]observation{}
 	}
 	was := s.saw
 	var byID map[string]string
@@ -1071,7 +1090,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 			byID = idsOf(was.seen)
 		}
 		if wholeAt(p, o, was, g.view, byID) {
-			s.whole[p] = true
+			s.whole[p] = o
 		} else {
 			delete(s.whole, p)
 		}
@@ -1090,7 +1109,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 					delete(ages, p)
 					continue
 				}
-				a.whole = s.whole[p]
+				_, a.whole = s.whole[p]
 				ages[p] = a
 			}
 		}
@@ -1156,6 +1175,30 @@ func wholeAt(p string, o observation, was, now view, byID map[string]string) boo
 		return false
 	}
 	return true
+}
+
+// arrived says whether what a look found at p, size bytes, is the file a
+// glance saw arrive whole there (whole): the same file, of that size and
+// time of change, still. A file written at p since (in place: the same
+// file, another size or time) arrived otherwise, and waits the quiet time
+// of a file being written (M1).
+func (s *Syncer) arrived(p string, size int64) bool {
+	o, ok := s.whole[p]
+	if !ok || o.size != size {
+		return false
+	}
+	top, err := openReal(nil, s.o.SyncDir)
+	if err != nil {
+		return false
+	}
+	defer top.Close()
+	root, err := openReal(top, kindDirs["user"])
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	info, err := root.Lstat(p)
+	return err == nil && info.Mode().IsRegular() && info.Size() == o.size && info.ModTime().UnixNano() == o.mtime && fileID(info) == o.id
 }
 
 // holds says whether the file at p of the owner's directory holds what a
@@ -1437,6 +1480,21 @@ func (l ledger) conflicts() []Conflict {
 // the statement of the changes. An error that is a refusal names the
 // revision the changes became, in failed.
 func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *ledger, lc local, said string, keys map[string]ed25519.PublicKey) (failed Revision, err error) {
+	// What was sent before and not answered is settled first: while the
+	// head is the revision it was made on, the last of it is sent again,
+	// as the same commit, whatever the directory holds now; nothing new
+	// is made until an answer says what became of it (ADR-037 B).
+	if pending := l.proposals(); len(pending) > 0 {
+		last := pending[len(pending)-1]
+		if !maps.Equal(last.Changes, lc.changes) {
+			if bundle, ok := sentBundle(dir, last.Commit); ok {
+				return s.resend(ctx, dir, t, r, l, last, bundle, keys)
+			}
+		}
+	}
+	if len(lc.changes) == 0 {
+		return Revision{}, nil
+	}
 	if rp := l.RefusedProposal; rp != nil {
 		if age := s.now().Sub(rp.At); rp.Statement == said && age >= 0 && age < refusalRetry {
 			return Revision{}, nil
@@ -1456,10 +1514,12 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			at = p.At
 		}
 	}
-	if at == 0 && len(l.Unanswered) > maxUnanswered {
-		// None is let go to make room: nothing new is sent until one
-		// of them is known to be in the line of the head or no longer
-		// able to be published (a revision applied, an answer).
+	if at == 0 && len(l.Unanswered) >= maxUnanswered {
+		// (Only a ledger of an older Worker, whose last proposal has no
+		// bundle to send again, comes here.) None is let go to make
+		// room: nothing new is sent until one of them is known to be in
+		// the line of the head or no longer able to be published (a
+		// revision applied, an answer).
 		if !s.crowded[l.ScopeID] {
 			s.crowded[l.ScopeID] = true
 			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
@@ -1467,7 +1527,15 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return Revision{}, nil
 	}
 	delete(s.crowded, l.ScopeID)
+	// earlier says that the commit made was sent before, unanswered.
+	earlier := false
 	refuseAll := func(rule string) error {
+		if earlier && rule == forbidden && l.Proposed != nil {
+			// The Control Plane asks who sends before it looks at the
+			// head: a sending refused so says nothing of an earlier one,
+			// which may have landed (H6). It stays.
+			l.Unanswered = append(l.Unanswered, *l.Proposed)
+		}
 		// A refused proposal is no part of what came before (sentFrom).
 		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
@@ -1485,9 +1553,14 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return Revision{}, err
 	}
 	// Written down before it is sent: the answer may not arrive, and the
-	// commit may be the head all the same.
+	// commit may be the head all the same. Its bundle is kept, to be
+	// sent again while the answer is not known.
+	earlier = slices.ContainsFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes, At: made.at}
+	if err := keyfile.Replace(filepath.Join(dir, sentFile), made.bundle); err != nil {
+		return Revision{}, fmt.Errorf("configsync: keep the proposal: %w", err)
+	}
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
@@ -1534,6 +1607,74 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	}
 	s.log.Warn("files were refused and are left out", "scope", l.ScopeID, "files", named)
 	l.Proposed = nil
+	return Revision{}, l.save(dir)
+}
+
+// forbidden is the rule of a refusal the Control Plane gives before it
+// looks at the head or at the commit: the owner may not publish to the
+// scope, or it is gone (internal/worker/config.go).
+const forbidden = "publish.forbidden"
+
+// sentBundle is the bundle kept of the proposal commit, when it is the one
+// kept (sentFile).
+func sentBundle(dir, commit string) ([]byte, bool) {
+	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
+	if err != nil {
+		return nil, false
+	}
+	header, _, found := bytes.Cut(raw, []byte("\n\n"))
+	if !found {
+		return nil, false
+	}
+	for _, line := range strings.Split(string(header), "\n") {
+		if id, _, _ := strings.Cut(line, " "); id == commit {
+			return raw, true
+		}
+	}
+	return nil, false
+}
+
+// resend sends last, the proposal sent last and not answered, again as
+// the same commit, while the head is the revision it was made on. An
+// answer settles it: published (the head is that commit now), the head
+// moved (the next look follows it, and tells by its line which proposal
+// landed), or refused by what it holds. A refusal of who sends says
+// nothing of an earlier sending, and nothing is dropped then; it is not
+// sent again for a while (refusalRetry). With no answer, nothing new is
+// sent: the next look sends it again.
+func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, keys map[string]ed25519.PublicKey) (Revision, error) {
+	mark := "resend " + last.Commit
+	if rp := l.RefusedProposal; rp != nil && rp.Statement == mark {
+		if age := s.now().Sub(rp.At); age >= 0 && age < refusalRetry {
+			return Revision{}, nil
+		}
+	}
+	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, bundle)
+	switch {
+	case err != nil:
+		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
+	case answer.Revision != nil:
+		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(last.Changes))
+		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case answer.ParentMismatch:
+		s.mismatched, s.mismatchedOn = true, l.RevisionID
+		return Revision{}, l.save(dir)
+	}
+	for _, v := range answer.Violations {
+		if v.Rule == forbidden {
+			l.RefusedProposal = &refusedProposal{Statement: mark, Rule: forbidden, At: s.now().UTC()}
+			s.log.Warn("changes were refused", "scope", l.ScopeID)
+			return Revision{}, l.save(dir)
+		}
+	}
+	// Refused for what it holds: the Control Plane judges that only
+	// after it found the head to be the commit's parent, and it judges
+	// the same bytes by the same rules. No sending of this commit lands.
+	if l.Proposed != nil && l.Proposed.Commit == last.Commit {
+		l.Proposed = nil
+	}
+	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == last.Commit })
+	s.log.Warn("changes sent before were refused", "scope", l.ScopeID)
 	return Revision{}, l.save(dir)
 }
 
@@ -1722,6 +1863,11 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		}
 	}
 	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf, merged); err != nil {
+		// A path the Worker's file was not in as it put it is a
+		// conflict now, and stays one (owner decision 28).
+		if herr := hold(err, l, dir); herr != nil {
+			return ledger{}, errors.Join(err, herr)
+		}
 		return ledger{}, err
 	}
 	// The packs of other revisions are no longer needed.
@@ -1884,11 +2030,15 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 }
 
 // change makes the changes and records next as applied: all of it, or
-// none. The journal is on disk before the directory is touched and gone
-// only after the ledger is.
+// none. The journal is on disk before the directory is touched, says what
+// was done at each path before anybody else can undo it (ADR-037 A 6),
+// and is gone only after the ledger is.
 //
 // The new content of a change is a file of the new revision, by blobOf,
-// or what a merge made, in merged.
+// or what a merge made, in merged. A path that ended as owner decision 28
+// says (the Worker's file was not there as it put it) makes the
+// application fail as changed meanwhile, the rest undone: a *conflicted
+// says which.
 func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
 	var want []string
 	for _, c := range changes {
@@ -1907,40 +2057,58 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		data, ok := contents[blobOf[sum]]
 		return data, ok
 	}
-	j := journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
-	if err := j.save(dir); err != nil {
+	j := &journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
+	save := func(j *journal) error { return j.save(dir) }
+	if err := save(j); err != nil {
 		return err
 	}
-	fail := func(cause error, done []change) error {
-		if undoErr := s.undo(ctx, dir, t, r, from, done, knownOf(changes)); undoErr != nil {
-			// The journal stays: the first look after the retry time
-			// (stalled) tries to undo again before it does anything
-			// else, and the looks before it leave the scope alone.
+	p, err := t.begin(j, save)
+	if err != nil {
+		if rerr := removeJournal(dir); rerr != nil {
+			return rerr
+		}
+		return err
+	}
+	defer p.close()
+	fail := func(cause error) error {
+		if undoErr := s.undo(ctx, dir, p, r, from); undoErr != nil {
+			// The journal and the staging directory stay: the first look
+			// after the retry time (stalled) undoes again before it does
+			// anything else, and the looks before it leave the scope
+			// alone.
 			s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))
 			return refuse("apply.not_undone")
 		}
+		held := p.conflicts()
 		if err := removeJournal(dir); err != nil {
 			return err
 		}
 		// What a merge replaced was kept for this undoing, and for the
 		// one after a stop: with the journal gone it has no use.
 		dropKept(dir)
+		if len(held) > 0 {
+			return &conflicted{cause: cause, paths: held}
+		}
 		return cause
 	}
-	if err := t.stage(changes, content); err != nil {
-		return fail(err, nil)
+	if err := p.stage(changes, content); err != nil {
+		return fail(err)
 	}
-	done, err := t.commit(changes)
-	if err != nil {
-		return fail(err, changes[:done])
+	if err := p.commit(changes); err != nil {
+		return fail(err)
 	}
 	if err := t.check("record", ""); err != nil {
-		return fail(err, changes)
+		return fail(err)
 	}
 	if err := next.save(dir); err != nil {
-		return fail(err, changes)
+		return fail(err)
 	}
-	_ = t.clean(knownOf(changes))
+	if _, err := p.clean(); err != nil {
+		// Applied. The journal stays, and the next look empties the
+		// staging directory by it (recover).
+		s.log.Warn("the staging directory could not be emptied", "scope", from.ScopeID, "errorClass", telemetry.Class(err))
+		return nil
+	}
 	if err := removeJournal(dir); err != nil {
 		return err
 	}
@@ -1948,20 +2116,55 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 	return nil
 }
 
-// undo puts back what changes replaced, from the revision of from. known
-// is what the staging directory may hold that the Worker can tell (the
-// content of every change of the application: clean).
-func (s *Syncer) undo(ctx context.Context, dir string, t tree, r repo, from ledger, changes []change, known map[string]bool) error {
+// conflicted is an application that failed as changed meanwhile with
+// paths that ended as owner decision 28 says: what each holds stays, and
+// is a conflict (in the owner's own scope).
+type conflicted struct {
+	cause error
+	paths map[string]conflict
+}
+
+func (c *conflicted) Error() string { return c.cause.Error() }
+func (c *conflicted) Unwrap() error { return c.cause }
+
+// hold records the conflicts of err in l (the owner's own scope), at once:
+// no look publishes such a path before the user resolves it.
+func hold(err error, l *ledger, dir string) error {
+	var c *conflicted
+	if !errors.As(err, &c) || l.Kind != "user" {
+		return nil
+	}
+	if l.Conflicts == nil {
+		l.Conflicts = map[string]conflict{}
+	}
+	for p, cf := range c.paths {
+		if before, already := l.Conflicts[p]; already {
+			cf.Base = before.Base
+		}
+		l.Conflicts[p] = cf
+	}
+	return l.save(dir)
+}
+
+// undo undoes what the journal of p says the Worker did, from the
+// revision of from where nothing of it is left to put back.
+func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from ledger) error {
 	// Undoing must not be cut short by the caller giving up: what the
 	// Worker reads of its own repository is read to the end. Asking the
 	// Control Plane again, when the repository lost the revision, is
 	// not: that waits for another, and the journal keeps the undoing
-	// for the next look.
-	old, err := s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, changes)
-	if err != nil {
-		return err
+	// for the next look. The content is read only where it is needed.
+	var old func(string) ([]byte, bool)
+	p.old = func(sum string) ([]byte, bool) {
+		if old == nil {
+			var err error
+			if old, err = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes); err != nil {
+				old = func(string) ([]byte, bool) { return nil, false }
+			}
+		}
+		return old(sum)
 	}
-	return t.undo(changes, known, old)
+	return p.undo()
 }
 
 // contentOf returns the content of what the changes replaced, by
@@ -2062,30 +2265,51 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 	return out, nil
 }
 
-// recover undoes an application that did not end.
-func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledger) error {
+// recover undoes an application that did not end, judging each path
+// again from what is there (ADR-037 A 6): the journal says what the
+// Worker did, not what it planned. A path that ends as owner decision 28
+// says is a conflict of l (hold). Of an application that ended (the
+// ledger was written), or of files written where none was (put), only the
+// staging directory is emptied.
+func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l *ledger) error {
 	j, err := loadJournal(dir)
 	if err != nil {
 		return err
 	}
 	if j == nil {
 		// What a merge wrote down is of an application, and there is
-		// none.
+		// none; a staging directory left is of none either.
 		dropKept(dir)
-		return nil
+		return t.sweep()
 	}
-	if j.ToCommit == l.GitCommit {
-		// The ledger was written: the application ended and only the
-		// journal was left behind. What was taken out of its place and
-		// is still in the staging directory is kept unless it is content
-		// the Worker can tell (clean).
-		_ = t.clean(knownOf(j.Changes))
+	save := func(j *journal) error { return j.save(dir) }
+	p, err := t.resume(j, save)
+	if err != nil {
+		return err
+	}
+	defer p.close()
+	if j.ToCommit == l.GitCommit || j.Kind == "put" {
+		for _, c := range j.Changes {
+			if st := j.Steps[c.Path]; st != nil {
+				if err := p.settle(c.Path, st); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := p.clean(); err != nil {
+			return err
+		}
 		dropKept(dir)
 		return removeJournal(dir)
 	}
 	s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
-	if err := s.undo(ctx, dir, t, r, l, j.Changes, knownOf(j.Changes)); err != nil {
+	if err := s.undo(ctx, dir, p, r, *l); err != nil {
 		return fmt.Errorf("configsync: undo the unfinished application: %w", err)
+	}
+	if held := p.conflicts(); len(held) > 0 {
+		if err := hold(&conflicted{cause: refuse("apply.changed_meanwhile"), paths: held}, l, dir); err != nil {
+			return err
+		}
 	}
 	dropKept(dir)
 	return removeJournal(dir)
@@ -2093,8 +2317,9 @@ func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledg
 
 // settle brings the directory to the revision of l without changing which
 // revision that is: files that went missing are written again. It returns
-// how many files differ because they were changed here.
-func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, error) {
+// how many files differ because they were changed here. (The shared
+// scope: a path that ends as owner decision 28 says is drift.)
+func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l ledger) (int, error) {
 	found, err := t.plan(l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
@@ -2102,12 +2327,14 @@ func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, err
 	if len(found.changes) == 0 {
 		return found.drift, nil
 	}
-	return found.drift, s.put(ctx, t, r, l, found.changes)
+	held, err := s.put(ctx, dir, t, r, l, found.changes)
+	return found.drift + len(held), err
 }
 
 // place writes the files of the revision of l at paths, where nothing is:
-// files of the owner's own scope that were never put in the directory.
-func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []string) error {
+// files of the owner's own scope that were never put in the directory. A
+// path that ends as owner decision 28 says is a conflict of l (hold).
+func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledger, paths []string) error {
 	changes := make([]change, 0, len(paths))
 	for _, p := range paths {
 		if want := l.Files[p]; want != absent {
@@ -2117,35 +2344,58 @@ func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []st
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.put(ctx, t, r, l, changes)
+	held, err := s.put(ctx, dir, t, r, *l, changes)
+	if len(held) > 0 {
+		if herr := hold(&conflicted{cause: refuse("apply.changed_meanwhile"), paths: held}, l, dir); herr != nil {
+			return errors.Join(err, herr)
+		}
+	}
+	return err
 }
 
 // put makes changes that each write a file of the revision of l where
-// none is.
-func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []change) error {
+// none is, through a journal of its own: a stop leaves each file written
+// whole and the revision's, and the staging directory is emptied after
+// it (recover). A path that ends as owner decision 28 says is returned.
+func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l ledger, changes []change) (map[string]conflict, error) {
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true
 	}
 	contents, err := s.contents(ctx, ctx, r, l, need)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	content := func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
 		return data, ok
 	}
-	// Every change here writes a file that is not there. If it stops
-	// half way, what was written stays: each file is whole and is the
-	// revision's.
-	if err := t.stage(changes, content); err != nil {
-		_ = t.clean(knownOf(changes))
-		return err
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: l.GitCommit, ToCommit: l.GitCommit, ToRevision: l.RevisionID, Changes: changes}
+	save := func(j *journal) error { return j.save(dir) }
+	if err := save(j); err != nil {
+		return nil, err
 	}
-	defer func() { _ = t.clean(knownOf(changes)) }()
+	p, err := t.begin(j, save)
+	if err != nil {
+		if rerr := removeJournal(dir); rerr != nil {
+			return nil, rerr
+		}
+		return nil, err
+	}
+	defer p.close()
+	end := func() error {
+		if _, err := p.clean(); err != nil {
+			return err
+		}
+		return removeJournal(dir)
+	}
+	if err := p.stage(changes, content); err != nil {
+		return nil, errors.Join(err, end())
+	}
 	written := 0
-	for i := range changes {
-		_, err := t.commitOne(i, &changes[i])
+	var failed error
+	for i, c := range changes {
+		err := p.commitOne(i, c)
 		switch {
 		case err == nil:
 			written++
@@ -2154,14 +2404,14 @@ func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []ch
 			// left as it is (the next survey finds it, as any change
 			// made here). The other files are written all the same.
 		default:
-			if written > 0 {
-				s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
-			}
-			return err
+			failed = err
+		}
+		if failed != nil {
+			break
 		}
 	}
 	if written > 0 {
 		s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
 	}
-	return nil
+	return p.conflicts(), errors.Join(failed, end())
 }

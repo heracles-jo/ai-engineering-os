@@ -13,7 +13,7 @@ import (
 // scope is changed through its os.Root, as before: a directory on the way
 // that becomes a link inside the scope between the look and the change is
 // followed, and nothing is exchanged (errNoSwap): the limit owner
-// decision 27 accepted for the systems without an exchange (ADR-037 A 5).
+// decision 27 accepted for the systems without an exchange (ADR-037 A 8).
 
 func (t tree) renameOS(from, to string, how renameHow) error {
 	if how != plain {
@@ -77,4 +77,111 @@ func identityOf(f *os.File) (string, error) {
 		return "", err
 	}
 	return info.Name() + ":" + info.ModTime().String() + ":" + info.Mode().String(), nil
+}
+
+// staging, where the system gives no directory handles, is the staging
+// directory opened as an os.Root: a link put in its place inside the
+// scope is followed (the limit accepted for these systems).
+type staging struct {
+	r  *os.Root
+	id string
+}
+
+func (t tree) makeStaging() (*staging, error) {
+	if err := t.root.Mkdir(tmpDir, 0o700); err != nil {
+		return nil, err
+	}
+	return t.openStaging()
+}
+
+func (t tree) openStaging() (*staging, error) {
+	info, err := t.root.Lstat(tmpDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, errUnsafePath
+	}
+	r, err := t.root.OpenRoot(tmpDir)
+	if err != nil {
+		return nil, err
+	}
+	return &staging{r: r, id: tmpDir + ":" + info.ModTime().String()}, nil
+}
+
+func (d *staging) close() { d.r.Close() }
+
+func (d *staging) create(name string) (*os.File, error) {
+	return d.r.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+}
+
+func (d *staging) open(name string) (*os.File, error) { return d.r.Open(name) }
+
+func (d *staging) identity(name string) (string, bool, error) {
+	info, err := d.r.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, fs.ErrNotExist
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return name + ":" + info.ModTime().String() + ":" + info.Mode().String(), info.Mode().IsRegular(), nil
+}
+
+func (d *staging) unlink(name string) error {
+	info, err := d.r.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return &os.PathError{Op: "remove", Path: name, Err: errUnsafePath}
+	}
+	return d.r.Remove(name)
+}
+
+func (d *staging) link(from, to string) error { return d.r.Link(from, to) }
+
+func (d *staging) names() ([]string, error) {
+	entries, err := fs.ReadDir(d.r.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out, nil
+}
+
+func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
+	if how != plain {
+		return errNoSwap
+	}
+	if out {
+		return t.root.Rename(p, tmpDir+"/"+name)
+	}
+	return t.root.Rename(tmpDir+"/"+name, p)
+}
+
+func (t tree) linkIn(d *staging, name, p string) error {
+	if err := t.check("link", p); err != nil {
+		return err
+	}
+	return t.root.Link(tmpDir+"/"+name, p)
+}
+
+func (t tree) linkOut(d *staging, p, name string) error {
+	if err := t.check("link", p); err != nil {
+		return err
+	}
+	return t.root.Link(p, tmpDir+"/"+name)
+}
+
+func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
+
+func (t tree) moveToKept(d *staging, name, p string) error {
+	return t.move(d, name, p, noReplace, false)
 }
