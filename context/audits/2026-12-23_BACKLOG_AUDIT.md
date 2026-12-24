@@ -860,13 +860,15 @@ task P1-001E(BL-056: Worker·gateway의 test 공백과 시간에 기대는 test,
 
 ## task OPS-015의 반영 (2026-12-25, `main` b02e29b)
 
-PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 합친 뒤, 소유자 지시 35([원문](2026-12-24_OWNER_INSTRUCTION_35.md))에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015(PR #54)가 낸 backlog 후보 셋을 ADR-036(결정 6, 적용 세부 3·5)과 registry의 규칙대로 항목으로 적었다. 지시 35 §6: "기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다." 이 절은 작성한 agent의 일이고 독립 리뷰는 따로 받는다. 앞 절("task OPS-014의 반영")의 표에서 "지금"은 그 반영 때의 수다.
+PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 합친 뒤, 그리고 PR #55(task P1-001E)가 들어온 `main`(b02e29b)을 합친 뒤에 다시, 소유자 지시 35([원문](2026-12-24_OWNER_INSTRUCTION_35.md))에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015(PR #54)가 낸 backlog 후보 셋을 ADR-036(결정 6, 적용 세부 3·5)과 registry의 규칙대로 항목으로 적었다. 지시 35 §5: "기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다."(독립 리뷰 7차 뒤에 절 번호를 고쳤다. 앞의 글은 §6이었다: 그 문장은 원문 기록의 340–341행, §5에 있다. Codex CLI의 R7-L1.) 이 절은 작성한 agent의 일이고 독립 리뷰는 따로 받는다. 앞의 두 절("task OPS-014의 반영", "task P1-001E의 기록")의 표에서 "지금"은 그 반영과 기록 때의 수다.
+
+**번호를 옮겼다(2026-12-25, 독립 리뷰 7차 뒤).** 이 절은 처음에 `main` e0dfb15에 대어 적혔고 그때의 번호는 BL-271, BL-272, BL-273이었다(두 reviewer가 7차에 본 commit 743d07a). PR #55가 먼저 `main`에 들어와 BL-271이 task P1-001E의 항목의 번호가 되어, 이 task의 셋을 하나씩 뒤로 옮겼다: BL-271 → BL-272(분석 화면 일곱), BL-272 → BL-273(사용자가 만드는 알림 규칙과 webhook 전달), BL-273 → BL-274(Kanban 꼴의 화면). 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다. 이 절의 제목의 `main`과 아래 "수의 변화"의 표는 b02e29b에 대어 다시 적었다.
 
 ### 무엇을 했는가 (OPS-015)
 
 - **새 항목 셋**(BL-272, BL-273, BL-274). 셋 다 Reference E의 분석에서 나온 것 가운데 하위 요구사항에 없는 기능이다(ADR-039 "Reference E의 추가" 5). 새 제품 요구사항이어서 `decision`이고 상태는 NEEDS_APPROVAL이다: 개발 task를 가리키지 않고, 소유자의 답 전에는 구현을 시작하지 않는다. BL-273에는 webhook으로 밖에 보내는 것(외부 전송)의 물음이 따로 들어 있다.
-- **목표 Phase는 묻는 때의 목표다.** 후보의 기록(`context/evidence/OPS-015/README.md`의 "backlog 후보")은 목표가 소유자의 답에 달렸다고 적고 가장 가까운 자리를 들었다. registry는 열린 항목마다 목표 Phase를 적게 하므로, 그 가까운 자리 가운데 물음을 낼 task가 있는 Phase로 적었다: BL-272은 P6(독립된 Observability 화면을 계획할 때), BL-273는 P3(watchdog의 조치의 정책을 계획할 때), BL-274은 P2(세션의 목록 화면을 계획할 때). 소유자가 다르게 정하면 그때 고친다.
-- **기존 항목은 하나도 고치지 않았다**(merge한 `main`의 registry와 항목마다, 칸마다 견주었다: 달라진 것은 새 항목 셋과 `incremental_checks`의 한 줄뿐이다).
+- **목표 Phase는 묻는 때의 목표다.** 후보의 기록(`context/evidence/OPS-015/README.md`의 "backlog 후보")은 목표가 소유자의 답에 달렸다고 적고 가장 가까운 자리를 들었다. registry는 열린 항목마다 목표 Phase를 적게 하므로, 그 가까운 자리 가운데 물음을 낼 task가 있는 Phase로 적었다: BL-272는 P6(독립된 Observability 화면을 계획할 때), BL-273은 P3(watchdog의 조치의 정책을 계획할 때), BL-274는 P2(세션의 목록 화면을 계획할 때). 소유자가 다르게 정하면 그때 고친다.
+- **기존 항목은 하나도 고치지 않았다**(merge한 `main` b02e29b의 registry와 항목마다, 칸마다 견주었다: 달라진 것은 새 항목 셋과 `incremental_checks`의 한 줄뿐이다). 7차 뒤에 새 항목 셋의 `source_adr`의 절 번호와, BL-272와 BL-273의 description의 첫머리를 고쳤다(Codex CLI의 R7-L1, R7-L2: 후보의 이름과 물음은 그대로다).
 - **Worker가 provider의 hook을 받는 길은 항목으로 만들지 않았다.** 정해진 것도 승인된 것도 없는 설계의 질문이고, 답이 나는 자리와 그 길에 걸리는 별도 승인은 ADR-039 "Reference E의 추가" 4의 표 아래 문단이 적는다. 새 항목 셋도, BL-077과 BL-227도 그 길을 승인하지 않는다.
 - task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에 더했다(IN_REVIEW. `delivery`의 여덟 값). 그 task의 `backlog_ids`는 없다: 새 항목 셋은 소유자의 결정을 기다리는 항목이어서 개발 task를 가리키지 않는다(registry 규칙 7).
 
@@ -904,7 +906,7 @@ PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 
 
 ### 검사와 검사가 보지 못하는 것 (OPS-015)
 
-- `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` e0dfb15에서도 0). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표(`conservation_map.json`)는 고치지 않았다. 새 flag도 새 예외도 없다. 돌린 명령과 결과: `context/evidence/OPS-015/README.md`의 "돌린 검사와 결과".
+- `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` b02e29b에서도 0: 그 commit의 따로 낸 checkout에서 돌렸다. 처음 적은 때의 `main` e0dfb15에서도 0이었다). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표(`conservation_map.json`)는 고치지 않았다. 새 flag도 새 예외도 없다. 돌린 명령과 결과: `context/evidence/OPS-015/README.md`의 "돌린 검사와 결과". 두 검사의 출력은 그 directory의 `registry_rules_check.txt`와 `conservation_check.txt`에 두었다(7차 뒤).
 - 검사가 보지 못하는 것: 새 항목의 분류(`decision`), 목표 Phase, `approval_reason`, 관련 요구사항의 ID는 작성자의 읽기다(ADR-036 한계 12, 15). 검사는 칸이 있는지와 값의 꼴, 그리고 이 문서와 HANDOFF와 PROJECT_STATUS의 수가 registry에서 다시 센 수와 같은지를 본다. 그 읽기가 맞는지는 독립 리뷰가 본다.
 
 ## 이름으로 확인한 것 (지시 23 §2)

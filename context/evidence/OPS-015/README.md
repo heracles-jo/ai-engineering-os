@@ -1,8 +1,8 @@
 # OPS-015 증거 — Reference E(Claude Code Agent Monitor)의 추가와 소유자 지시 34의 기록
 
-모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR에 적는다. 이 작업은 문서다: 제품 code, test, migration, 계약, workflow, 검증 script, 정책의 글, gate 파일을 바꾸지 않았다. **이 변경의 어느 문장도 Reference E나 E에서 본 것이 AEOS에 구현되어 있거나 지원된다는 뜻이 아니다.** 독립 리뷰 1차의 판정과 그 뒤에 고친 것은 아래 "독립 리뷰 1차와 그 뒤의 수정"에 있다: 그 절보다 앞서 쓴 글 가운데 그 수정으로 달라진 곳은 고쳐 적었다. 그 수정(`857d687`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: "독립 리뷰 2차와 3차에 들어가는 까닭"에 있다. 2차 뒤에 고친 것은 그 절의 "2차 뒤에 고친 것"에 있다: 닫는 것은 그 reviewer다. 그 수정(`6a24eab`)이 독립 리뷰 3차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 까닭과 바꾼 방법은 "독립 리뷰 3차 뒤: 네 번째 수정에 들어가는 까닭"에, 고친 것은 그 절의 "3차 뒤에 고친 것"에 있다. 그 수정(`720a888`)이 독립 리뷰 4차를 받았고 판정이 다시 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 까닭과 바꾸는 방법은 "독립 리뷰 4차 뒤: 다섯 번째 수정에 들어가는 까닭"에, 고친 것은 그 절의 "4차 뒤에 고친 것"에 있다: 닫는 것은 그 reviewer다. 그 수정(`c035415`)이 독립 리뷰 5차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS): 까닭과 바꾼 방법과 고친 것은 "독립 리뷰 5차 뒤: 여섯 번째 수정에 들어가는 까닭"에 있다. 그 수정(`07d32a6`)이 독립 리뷰 6차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 두 reviewer 모두 분석을 또 한 번 통째로 고치는 회차를 요구하지 않았다: 든 자리의 수정과 기록의 반영은 "독립 리뷰 6차 뒤: 든 자리의 수정과 기록의 반영"에 있다.
+모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR에 적는다. 이 작업은 문서다: 제품 code, test, migration, 계약, workflow, 검증 script, 정책의 글, gate 파일을 바꾸지 않았다. **이 변경의 어느 문장도 Reference E나 E에서 본 것이 AEOS에 구현되어 있거나 지원된다는 뜻이 아니다.** 독립 리뷰 1차의 판정과 그 뒤에 고친 것은 아래 "독립 리뷰 1차와 그 뒤의 수정"에 있다: 그 절보다 앞서 쓴 글 가운데 그 수정으로 달라진 곳은 고쳐 적었다. 그 수정(`857d687`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: "독립 리뷰 2차와 3차에 들어가는 까닭"에 있다. 2차 뒤에 고친 것은 그 절의 "2차 뒤에 고친 것"에 있다: 닫는 것은 그 reviewer다. 그 수정(`6a24eab`)이 독립 리뷰 3차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 까닭과 바꾼 방법은 "독립 리뷰 3차 뒤: 네 번째 수정에 들어가는 까닭"에, 고친 것은 그 절의 "3차 뒤에 고친 것"에 있다. 그 수정(`720a888`)이 독립 리뷰 4차를 받았고 판정이 다시 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 까닭과 바꾸는 방법은 "독립 리뷰 4차 뒤: 다섯 번째 수정에 들어가는 까닭"에, 고친 것은 그 절의 "4차 뒤에 고친 것"에 있다: 닫는 것은 그 reviewer다. 그 수정(`c035415`)이 독립 리뷰 5차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS): 까닭과 바꾼 방법과 고친 것은 "독립 리뷰 5차 뒤: 여섯 번째 수정에 들어가는 까닭"에 있다. 그 수정(`07d32a6`)이 독립 리뷰 6차를 받았고 판정이 갈렸다(Codex CLI는 FAIL, Claude reviewer는 PASS). 두 reviewer 모두 분석을 또 한 번 통째로 고치는 회차를 요구하지 않았다: 든 자리의 수정과 기록의 반영은 "독립 리뷰 6차 뒤: 든 자리의 수정과 기록의 반영"에 있다. 그 수정과 기록의 반영(`743d07a`)이 독립 리뷰 7차를 받았고 두 reviewer가 PASS를 냈다. 그 뒤에 main `b02e29b`를 합치고 registry의 항목의 번호를 하나씩 옮겼으며 7차의 low와 관찰이 든 자리를 고쳤다: "독립 리뷰 7차 뒤: main의 병합, 번호를 옮긴 것, 든 자리의 수정"에 있다. 그 commit들은 어느 reviewer도 읽지 않았다.
 
-**어느 글이 기준인가.** E가 무엇을 하는지의 기준은 Reference 분석 5.3–5.5의 번호가 붙은 항(동-n)이다. 이 README의 회차마다의 표("문장 재확인 표", "2차 뒤에 고친 것"부터 "6차 뒤에 고친 것"까지)와 `conclusions.tsv`의 앞의 아홉 칸은 그때 한 일의 기록이다: **기록의 문장이 항보다 짧거나 항과 다르면 항이 맞다.** 그 기록을 항에 어디까지 대어 보았는지는 "5차 뒤에 고친 것"의 "앞선 회차의 기록"에 있다.
+**어느 글이 기준인가.** E가 무엇을 하는지의 기준은 Reference 분석 5.3–5.5의 번호가 붙은 항(동-n)이다. 이 README의 회차마다의 표("문장 재확인 표", "2차 뒤에 고친 것"부터 "7차 뒤에 고친 것"까지)와 `conclusions.tsv`의 앞의 아홉 칸은 그때 한 일의 기록이다: **기록의 문장이 항보다 짧거나 항과 다르면 항이 맞다.** 그 기록을 항에 어디까지 대어 보았는지는 "5차 뒤에 고친 것"의 "앞선 회차의 기록"에 있다.
 
 ## 지시와 승인의 근거
 
@@ -48,7 +48,9 @@
 | `07d32a6` | 5차 리뷰 뒤: 이 README, `review_findings.json`, 항의 표([`e_statements.tsv`](e_statements.tsv))와 (b)의 쓰임의 표([`b_uses.tsv`](b_uses.tsv)), 결론의 표의 두 칸, 훑기의 script와 결과와 목록 다섯과 출력, 인용의 대조의 출력, `checks.py`, `checks_output.txt`. **독립 리뷰 6차가 본 commit이다** |
 | `dc0b2ba` | 6차 리뷰 뒤: `review_findings.json`에 6차, 두 reviewer가 든 자리의 수정(Reference 분석 5절, 차이 분석 6절의 두 줄, ADR-039 "Reference E의 추가"의 두 줄, task catalog의 "Reference E" 문단의 세 문장), 이 README, 항의 표의 세 줄과 (b)의 쓰임의 표의 네 줄과 결론의 표의 머리 줄, 훑기의 결과와 목록과 출력, 인용의 대조의 출력, `checks.py`, `checks_output.txt` |
 | `cd4df0d` | main `e0dfb15`(PR #53, OPS-014)를 들인 merge commit이다(`git merge --no-edit origin/main`). 충돌은 없었다: 그 main이 `b0eca3d`에서 바꾼 것은 `context/` 아래의 파일 서른일곱이고 이 branch는 그때까지 그 파일들을 고치지 않았다 |
-| 그 뒤의 commit(이 줄을 담았다) | 6차 리뷰 뒤의 기록의 반영: registry의 항목 셋(BL-271, BL-272, BL-273)과 `incremental_checks`의 한 줄, `context/ACTIVE_TASKS.yaml`의 OPS-015, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고의 절과 수, ADR-039 "Reference E의 추가" 5와 차이 분석 6절의 화면 줄(그 번호를 가리킨다), `checks.py`(금지 경로 목록과 14), 장부의 처분 넷, 이 README, 훑기의 결과와 목록과 다시 만든 출력 |
+| `743d07a` | 6차 리뷰 뒤의 기록의 반영: registry의 항목 셋(그 commit에서의 번호는 BL-271, BL-272, BL-273이다)과 `incremental_checks`의 한 줄, `context/ACTIVE_TASKS.yaml`의 OPS-015, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고의 절과 수, ADR-039 "Reference E의 추가" 5와 차이 분석 6절의 화면 줄(그 번호를 가리킨다), `checks.py`(금지 경로 목록과 14), 장부의 처분 넷, 이 README, 훑기의 결과와 목록과 다시 만든 출력. **독립 리뷰 7차가 본 commit이다** |
+| `3a83c29` | main `b02e29b`(PR #55, task P1-001E)를 들인 merge commit이다(`git merge --no-edit origin/main`). `context/` 아래의 파일 넷에서 충돌이 났다: 푼 방법은 "main의 병합과 충돌 (7차 뒤)"에 있다. 그 main이 BL-271을 써서 이 task의 항목의 번호를 그 파일들에서 옮겼다 |
+| 그 뒤의 commit(이 줄을 담았다) | 7차 리뷰 뒤: `review_findings.json`에 7차, 충돌이 난 파일 밖의 자리의 번호(task 기록, ADR-039 "Reference E의 추가" 5, 차이 분석 6절의 화면 줄, 이 README, 장부, `checks.py`), 7차의 low 셋과 관찰 둘이 든 자리의 수정(registry의 항목 셋의 `source_adr`과 둘의 `description`, 감사 보고의 절, Reference 분석 5.4 (자)의 한 구절, task 기록의 `approval`, `checks.py`의 14절), task 기록과 HANDOFF와 PROJECT_STATUS의 7차의 기록, 훑기의 결과와 목록(`743d07a`의 것을 더했다)과 다시 만든 출력, registry의 검사 둘의 출력 |
 
 ## 독립 리뷰 1차와 그 뒤의 수정
 
@@ -831,7 +833,7 @@ ADR-039의 고친 두 줄과 차이 분석의 고친 두 줄은 이 task가 더�
 
 ### 기록의 반영 (6차 뒤)
 
-Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Claude reviewer의 L9와 N3(low)이 기다리던 일이다. 든 자리의 수정(`dc0b2ba`)과 따로 된 commit에 담았다. **이 절은 그 지적들을 닫지 않는다**: 닫는 것은 그 지적을 낸 reviewer이고, 이 commit은 두 reviewer가 아직 보지 않았다. 아래는 작성 agent가 한 일의 기록이고 독립 리뷰가 아니다.
+Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Claude reviewer의 L9와 N3(low)이 기다리던 일이다. 든 자리의 수정(`dc0b2ba`)과 따로 된 commit에 담았다. **이 절은 그 지적들을 닫지 않는다**: 닫는 것은 그 지적을 낸 reviewer이고, 이 commit은 두 reviewer가 아직 보지 않았다. (**7차 뒤:** 두 reviewer가 그 commit `743d07a`를 보았고, 그 넷을 그 지적을 낸 reviewer가 닫았다. 이 절의 항목의 번호는 7차 뒤에 옮긴 지금의 번호로 고쳐 적었다: 그 commit에서의 번호는 아래 "번호를 옮긴 기록 (7차 뒤)"에 있다.) 아래는 작성 agent가 한 일의 기록이고 독립 리뷰가 아니다.
 
 **합친 main.** `git fetch origin` 뒤의 `origin/main`은 `e0dfb15`(PR #53, OPS-014)였다. `git merge --no-edit origin/main`으로 합쳤다(merge commit `cd4df0d`). 충돌은 없었다. rebase도 force push도 하지 않았다. 그 main이 `b0eca3d`에서 바꾼 것은 `context/` 아래의 기록뿐이다: 이 task의 문서 넷(Reference 분석, ADR-039, 차이 분석, task catalog)은 두 commit에서 같은 글이다(`git diff b0eca3d e0dfb15 -- docs/`의 출력이 없다).
 
@@ -839,11 +841,11 @@ Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Clau
 
 | 번호 | 후보 | 값 | 목표 Phase와 묻는 때 |
 |---|---|---|---|
-| **BL-271** | 분석 화면 일곱 | `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`, `approval_status: pending`, `related_task` 없음 | P6: task catalog의 P6-004를 계획할 때. 소유자가 그보다 일찍 답하면 그때 |
-| **BL-272** | 사용자가 만드는 알림 규칙과 webhook 전달 | 같다 | P3: task catalog의 P3-005를 계획할 때 |
-| **BL-273** | Kanban 꼴의 화면 | 같다 | P2: task catalog의 P2-014를 계획할 때 |
+| **BL-272** | 분석 화면 일곱 | `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`, `approval_status: pending`, `related_task` 없음 | P6: task catalog의 P6-004를 계획할 때. 소유자가 그보다 일찍 답하면 그때 |
+| **BL-273** | 사용자가 만드는 알림 규칙과 webhook 전달 | 같다 | P3: task catalog의 P3-005를 계획할 때 |
+| **BL-274** | Kanban 꼴의 화면 | 같다 | P2: task catalog의 P2-014를 계획할 때 |
 
-- **번호는 합친 main의 registry(BL-001–BL-270)의 다음 번호다.** registry의 규칙은 번호가 자리의 차례대로 이어질 것을 요구한다. 다른 열린 PR도 항목을 더한다: 그 PR이 먼저 main에 들어와 같은 번호를 쓰면 조정 agent가 이 셋의 번호를 옮긴다. 그때 함께 고칠 곳: registry(항목 셋과 `incremental_checks`의 줄), task 기록의 note와 `delivery`, HANDOFF의 "OPS-015 인계"와 수의 문장, PROJECT_STATUS의 2026-12-25의 줄, 감사 보고의 "task OPS-015의 반영"과 표 둘의 줄 여섯, ADR-039 "Reference E의 추가" 5, 차이 분석 6절의 화면 줄, 이 README, 장부의 처분 넷, `checks.py`의 `REGISTRY_ITEMS`.
+- **번호는 합친 main의 registry의 다음 번호다.** 처음 적은 때(main `e0dfb15`, BL-001–BL-270)에는 BL-271, BL-272, BL-273이었고, 7차 뒤에 main `b02e29b`(BL-001–BL-271)를 합쳐 지금의 번호가 되었다. registry의 규칙은 번호가 자리의 차례대로 이어질 것을 요구한다. 다른 열린 PR도 항목을 더한다: 그 PR이 먼저 main에 들어와 같은 번호를 쓰면 조정 agent가 이 셋의 번호를 옮긴다. 그때 함께 고칠 곳: registry(항목 셋과 `incremental_checks`의 줄), task 기록의 note와 `delivery`, HANDOFF의 "OPS-015 인계"와 수의 문장, PROJECT_STATUS의 2026-12-25의 줄, 감사 보고의 "task OPS-015의 반영"과 표 둘의 줄 여섯, ADR-039 "Reference E의 추가" 5, 차이 분석 6절의 화면 줄, 이 README, 장부의 처분 넷, `checks.py`의 `REGISTRY_ITEMS`. (**7차 뒤:** 이 목록은 `checks.py`의 14절에 따로 적혀 있던 쌍을 빠뜨렸다: Codex CLI의 R7-L3. 그 쌍을 `REGISTRY_ITEMS`에서 얻게 고쳐, 그 script에서 고칠 곳은 그 하나다.)
 - **목표 Phase는 작성 agent가 정했다.** 후보의 표는 "target은 소유자의 답에 달렸다"고 적고 가장 가까운 자리를 들었다. registry는 열린 항목마다 목표 Phase와 활성화 조건을 적게 한다. 그래서 가까운 자리 가운데 물음을 낼 task가 있는 Phase를 "묻는 때의 목표"로 적었고, 항목의 note가 그렇게 적는다. 분석 화면은 Reference 분석 5.8의 참-18이 드는 쪽(P6), 알림 규칙은 하나뿐인 가까운 자리(P3), Kanban은 세션의 목록 화면이 먼저 생기는 쪽(P2)이다. 작성자의 읽기다: 소유자가 다르게 정하면 그때 고친다.
 - **관련 요구사항의 칸에는 정책·요구사항·수용 시험의 id만 적었다**(registry의 다른 항목이 그렇게 한다). 후보의 표가 든 CC-08과 CC-07은 항목의 description에 "가장 가까운 요구사항이고 그 요구사항에 이 기능은 없다"는 말과 함께 있다.
 - **항목이 승인하지 않는 것.** 셋 다 물음이다: 들일지 말지를 소유자가 정한다. 항목의 글은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다고 적지 않고, Worker가 provider의 hook을 받는 길도 ADR-039 "별도 승인으로 남는 것"의 어느 항목도 승인하지 않는다고 적는다. hook을 받는 길은 항목으로 만들지 않았다("backlog 후보"의 둘째 표 그대로다).
@@ -853,9 +855,9 @@ Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Clau
 
 **`checks.py`.** 금지 경로 목록에서 기록 파일 넷(`context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`)을 빼고 `RECORDS`로 적었다(감사 보고를 더해 다섯). 8은 바뀐 경로 가운데 그 다섯을 기록 파일로 표시한다. 그 다섯을 `CHANGED`에 넣지 않은 까닭: 3–5는 이 task의 문서를 읽는 검사이고(표의 열 수, link, 인용한 지시의 문장), 그 다섯에는 다른 task의 글이 있다. 새 14가 기록의 꼴을 본다: 두 파일이 겹친 key 없이 읽히는가, 항목 셋이 있고 `source_task`가 OPS-015인 항목이 그 셋뿐이며 소유자의 결정을 기다리는 값인가, task 기록이 하나이고 `delivery`의 여덟 값이 있으며 `review`가 장부의 회차마다의 head를 드는가, 기록 파일 다섯이 task를 이름하는가, ADR-039와 이 README가 번호 셋을, 차이 분석이 그 줄이 말하는 둘을 드는가. **14는 분류가 맞는지와 registry의 규칙을 보지 않는다**: 규칙은 `context/evidence/OPS-009/registry_rules_check.py`가 읽고(걸린 것 0), 분류와 목표 Phase와 글은 작성자의 읽기다.
 
-**base를 바꿨다.** `checks.py`와 `sweep.py`에 주는 base가 이제 합친 main `e0dfb15`다. 까닭: main을 합친 뒤에는 `b0eca3d`에 대어 바뀐 경로에 다른 task(OPS-014)의 파일이 섞인다. `e0dfb15`에 대면 8이 이 PR의 경로만 보인다. 문서 넷은 두 commit에서 같은 글이어서 훑기가 뽑는 문장과 더한 줄의 수는 어느 base로도 같다: 리뷰가 본 commit 다섯의 목록을 두 base로 만들어 견주었고 byte까지 같았다. ADR-039와 차이 분석의 지운 줄 0은 이 task의 시작 base `b0eca3d`에 대어 본다(아래 표).
+**base를 바꿨다.** `checks.py`와 `sweep.py`에 주는 base가 이제 합친 main `e0dfb15`다(**7차 뒤:** main `b02e29b`를 합쳐 base도 `b02e29b`다. 까닭은 같다). 까닭: main을 합친 뒤에는 `b0eca3d`에 대어 바뀐 경로에 다른 task(OPS-014)의 파일이 섞인다. `e0dfb15`에 대면 8이 이 PR의 경로만 보인다. 문서 넷은 두 commit에서 같은 글이어서 훑기가 뽑는 문장과 더한 줄의 수는 어느 base로도 같다: 리뷰가 본 commit 다섯의 목록을 두 base로 만들어 견주었고 byte까지 같았다. ADR-039와 차이 분석의 지운 줄 0은 이 task의 시작 base `b0eca3d`에 대어 본다(아래 표).
 
-**ADR-039와 차이 분석이 번호를 가리킨다.** ADR-039 "Reference E의 추가" 5는 후보 셋을 merge 전에 registry에 적는다고 적었다. 그 문장을 적은 일의 기록으로 고쳐 번호 셋을 들었다(이 task가 더한 줄이다: `b0eca3d`에 대어 지운 줄 0). 차이 분석 6절의 화면 줄은 BL-273과 BL-271을 든다. Reference 분석의 5.8은 고치지 않았다: 그 줄들은 ADR-039의 그 항을 가리킨다.
+**ADR-039와 차이 분석이 번호를 가리킨다.** ADR-039 "Reference E의 추가" 5는 후보 셋을 merge 전에 registry에 적는다고 적었다. 그 문장을 적은 일의 기록으로 고쳐 번호 셋을 들었다(이 task가 더한 줄이다: `b0eca3d`에 대어 지운 줄 0). 차이 분석 6절의 화면 줄은 BL-274와 BL-272를 든다. Reference 분석의 5.8은 고치지 않았다: 그 줄들은 ADR-039의 그 항을 가리킨다.
 
 **장부.** M12, L9의 처분에 이 commit을 적고 앞의 `where`와 `remaining`을 `earlier`로 옮겼다. R2-L2와 N3의 처분을 "이 회차에 넣지 않았다"에서 "고쳤다"로 고쳤다. 넷 모두 reviewer의 상태는 6차에 낸 그대로(열려 있다)이고 `remaining`은 닫는 것이 그 reviewer라는 것이다.
 
@@ -878,9 +880,80 @@ Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Clau
 
 **인용과 읽은 범위.** `파일:줄`의 꼴로 적은 인용 1100개 가운데 Reference 분석 5.2가 읽었다고 적은 범위 밖의 것은 **0**이다(Reference 분석 458, 이 README 2, 훑기의 결과 파일 354, 갈래의 표 113, 흐름과 단언의 표 57, 결론의 표 116). 조사 agent의 열에만 있는 범위에 기대는 인용 0. 5.2의 범위는 `07d32a6`과 같다(더 읽은 줄이 없다). Reference 분석의 인용이 5차 뒤의 455개에서 458개가 되었다: 동-61에 셋을 더했고(길이 0인 조각의 갈래, route의 검사, sync를 거는 줄), 5.4 (자)의 표의 `Stop`의 줄은 범위 하나를 넓혀 적었다. 넷 모두 5.2가 읽었다고 적은 범위 안이다.
 
+## 독립 리뷰 7차 뒤: main의 병합, 번호를 옮긴 것, 든 자리의 수정
+
+7차는 바뀐 범위(`07d32a6..743d07a`)의 재확인이었고 두 reviewer가 `743d07a`를 PASS로 냈다(Codex CLI와 새 문맥의 Claude reviewer. 조정 agent가 두 보고서를 전했다). Codex CLI는 앞선 리뷰에서 열려 있던 자기의 지적 여덟을 닫았고(M12, R2-L2, R5-L3, R6-L1–R6-L5) 새 low 셋을 냈다(R7-L1, R7-L2, R7-L3). Claude reviewer는 열려 있던 자기의 지적 다섯을 닫았고(L9, N3, N10, N11, N12) 새 관찰 둘을 냈다(O-l, O-m). 장부([`review_findings.json`](review_findings.json))에 7차를 낸 그대로 적었다: 지적 62, 관찰 29. **이 절이 적는 commit들은 어느 reviewer도 읽지 않았다.** 새 low 셋은 "고쳤다"이고 닫힌 것이 아니다: 닫는 것은 그 지적을 낸 reviewer다. 그 확인은 조정 agent가 PR에 적는다. 아래는 작성 agent가 한 일의 기록이고 독립 리뷰가 아니다.
+
+### main의 병합과 충돌 (7차 뒤)
+
+`git fetch origin` 뒤의 `origin/main`은 `b02e29b`(PR #55, task P1-001E)였다. `git merge --no-edit origin/main`이 `context/` 아래의 파일 넷에서 충돌을 냈다: `context/BACKLOG.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/audits/2026-12-23_BACKLOG_AUDIT.md`. 두 쪽이 같은 자리에 항목과 절과 수의 문장을 더했기 때문이다. `context/ACTIVE_TASKS.yaml`은 충돌 없이 합쳐졌다. rebase도 force push도 하지 않았다. merge commit은 `3a83c29`다.
+
+**푼 방법.** 네 파일 모두 main의 글을 그대로 두고 그 위에 이 task가 `743d07a`에서 더한 것을 다시 놓았다. main의 글은 한 글자도 고쳐 적지 않았다. 예외는 registry의 수를 적는 문장이다: 그 문장들은 합친 registry에서 다시 센 수여야 해서(규칙 검사의 R15) 수를 고쳤고, HANDOFF의 감사 이력의 문장에는 이 task의 반영을 이어 붙였다.
+
+| 파일 | main의 것 | 이 task의 것을 놓은 자리 |
+|---|---|---|
+| `context/BACKLOG.yaml` | BL-271(task P1-001E의 항목)과 `incremental_checks`의 줄 | 그 항목 뒤에 항목 셋(번호를 옮겼다), 그 줄 뒤에 이 task의 줄 |
+| `context/HANDOFF.md` | "P1-001E 인계"와 그 수의 문장 | "OPS-015 인계"를 그 절 앞에. 수의 문장은 다시 센 수 |
+| `context/PROJECT_STATUS.md` | 2026-12-25의 줄 셋 | 그 뒤에 이 task의 줄 |
+| 감사 보고 | "task P1-001E의 기록", 머리의 수, 표 둘의 줄 | 그 절 뒤에 "task OPS-015의 반영", 표 둘에 줄 여섯, 머리의 수는 다시 센 수 |
+
+견준 것: 합친 registry의 앞의 항목 271개가 main `b02e29b`의 것과 칸마다 같다. 이 task의 항목 셋은 `743d07a`의 것과 id 밖의 칸이 모두 같았다(merge commit에서. 그 뒤의 commit이 고친 칸은 아래에 있다). task 목록의 main의 task 62개가 그대로다. merge commit은 충돌이 난 파일의 번호만 옮겼고, 다른 자리의 번호와 글은 그 뒤의 commit이 고쳤다.
+
+task P1-001E의 기록과 BL-056은 main의 것 그대로 두었다: 그 task의 merge의 기록은 이 task의 일이 아니다.
+
+### 번호를 옮긴 기록 (7차 뒤)
+
+PR #55가 먼저 main에 들어와 BL-271이 task P1-001E의 항목의 번호가 되었다. 조정 agent의 지시로 이 task의 항목 셋을 하나씩 뒤로 옮겼다. **내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다.**
+
+| 앞의 번호(`743d07a`와 7차의 두 보고서) | 지금의 번호 | 항목 |
+|---|---|---|
+| BL-271 | **BL-272** | 분석 화면 일곱 |
+| BL-272 | **BL-273** | 사용자가 만드는 알림 규칙과 webhook 전달 |
+| BL-273 | **BL-274** | Kanban 꼴의 화면 |
+
+- **읽을 때.** `743d07a`와 그 제목, 7차의 두 보고서, 장부의 reviewer의 글은 앞의 번호로 적혀 있다. 지금의 BL-271은 task P1-001E의 항목이다. 이 README에서 6차 뒤에 쓴 글(위 "기록의 반영 (6차 뒤)", "backlog 후보")의 번호는 지금의 번호로 고쳐 적었다.
+- **고친 자리.** registry의 항목 셋의 `id`와 `note`(옮긴 것을 적었다), `incremental_checks`의 줄, task 기록(`note`, `delivery`), HANDOFF의 "OPS-015 인계"와 감사 이력의 문장, PROJECT_STATUS의 2026-12-25의 줄, 감사 보고의 "task OPS-015의 반영"과 표 둘의 줄 여섯, ADR-039 "Reference E의 추가" 5(이 task가 더한 줄이다: `b0eca3d`에 대어 지운 줄 0), 차이 분석 6절의 화면 줄, 이 README, 장부(작성 agent의 처분 둘과 `record_application`, 새 `id_moves`), `checks.py`의 `REGISTRY_ITEMS`.
+- **빠뜨렸던 자리.** 위 "기록의 반영 (6차 뒤)"의 고칠 곳의 목록은 `checks.py`의 14절에 따로 적힌 쌍(차이 분석이 드는 둘)을 빠뜨렸다(Codex CLI의 R7-L3). 목록에 더하지 않고 그 쌍을 `REGISTRY_ITEMS`에서 얻게 고쳤다: 그 script에서 id를 적는 곳이 하나다.
+- **번호가 다시 옮겨질 수 있다.** 이 PR이 merge되기 전에 다른 PR이 또 먼저 들어와 같은 번호를 쓰면 같은 자리들을 다시 고친다.
+- **남은 앞의 번호.** 이 task의 글에 BL-271, BL-272, BL-273이 앞의 번호의 뜻으로 남은 곳은 옮긴 것을 적는 문장들뿐이다(이 절, registry의 `note`와 `incremental_checks`, task 기록, HANDOFF, PROJECT_STATUS, 감사 보고, ADR-039의 그 줄, 장부, `checks.py`의 주석). main의 글의 BL-271은 task P1-001E의 항목이다.
+
+### 7차 뒤에 고친 것
+
+| 지적 | 고친 것 | 고친 곳 |
+|---|---|---|
+| Codex CLI R7-L1(low): 기존 요구사항을 넘는 기능의 분류에 대한 문장을 지시 35 §6의 것으로 적었다. 그 문장은 §5에 있다(원문 기록의 340–341행) | 절 번호를 §5로 고쳤다. 옮긴 글과 분류는 그대로다 | registry의 항목 셋의 `source_adr`, 감사 보고의 "task OPS-015의 반영"의 첫 문단, 이 README의 "바꾼 파일과 까닭"의 `context/BACKLOG.yaml` 줄 |
+| Codex CLI R7-L2(low): 항목 둘의 description의 첫머리가 E에 그 화면과 기능이 "있다"고 적어, 읽은 줄이 세우는 것보다 셌다 | 첫머리를 읽은 것의 세기로 고쳐 적었다. 분석 화면의 항목(BL-272): 읽은 것은 저장된 event와 사용량의 table을 집계해 돌려주는 함수들(동-44)과, 그 집계의 이름을 단 component의 이름과 import(동-46)다. 화면이 무엇을 어떻게 보이는지는 읽지 않았다. 알림 규칙의 항목(BL-273): 읽은 것은 규칙을 평가하는 module이고(동-32), 그 머리말이 규칙을 사용자가 정하는 것이라고 적으며 알림을 낼 때 webhook으로 보내는 함수를 부른다. 규칙을 만드는 route와 화면, 보내는 module은 읽지 않았다. 후보의 이름(title)과 물음(수용 기준), 활성화 조건, 분류는 그대로다 | registry의 그 두 항목의 `description`. Kanban 꼴의 화면의 항목과 `conclusions.tsv`의 앞 칸은 reviewer가 필요한 수정으로 들지 않아 그대로다 |
+| Codex CLI R7-L3(low): 번호를 옮기는 목록이 `checks.py`의 둘째로 적힌 id의 쌍을 빠뜨렸다 | 그 쌍을 `REGISTRY_ITEMS`에서 얻게 했다(`REGISTRY_ITEMS_IN_GAP`). 번호를 옮긴 뒤 증거의 출력을 다시 냈다 | `checks.py`의 14절과 머리의 글 |
+| Claude reviewer O-l(관찰): Reference 분석 5.4 (자)의 표 아래의 요약이 model의 줄의 조건 "session의 행을 만들 때"를 뺐다 | 그 구절에 조건을 넣었다: "model은 session의 행을 만들 때 payload에 있으면 그 값을 적고(위 표의 그 줄)" | Reference 분석 5.4 (자). 그 구절은 훑기가 뽑은 문장과 (b)의 쓰임의 표가 옮긴 글의 밖이어서 증거의 표는 바뀌지 않았다 |
+| Claude reviewer O-m(관찰): task 기록의 `approval`에 날짜가 말로 없다(ADR-029 결정 5는 "`YES`와 날짜") | 값의 머리를 "YES 2026-12-24(소유자 지시 35의 날짜다: 그 기록의 제목과 파일 이름)"로 적었다 | `context/ACTIVE_TASKS.yaml`의 OPS-015의 `delivery.approval` |
+
+**"고쳤다"는 작성자의 기록이다.** 7차의 관찰 가운데 Claude reviewer가 할 일이 없다고 적은 것(O-f, O-i, O-k)과 지나간 것(O-j)은 장부에 그 reviewer의 말로 적고 글을 바꾸지 않았다.
+
+**task 기록과 인계.** task 기록의 `review`는 PENDING이다: 7차의 두 판정(PASS)을 낸 그대로 적고, 7차 뒤의 commit을 어느 reviewer도 읽지 않았다는 것을 그 까닭으로 적었다(main의 task P1-001E의 기록이 같은 경우에 한 방식이다). `ci`는 PENDING이다: `743d07a`의 run 51644192917은 성공이고(job 다섯) 지금의 head의 run은 올린 뒤에 돈다. HANDOFF와 PROJECT_STATUS에 7차와 그 뒤의 일을 적었다.
+
+### 훑기와 대조의 결과 (7차 뒤)
+
+목록은 일곱이다: 앞의 다섯, `743d07a`([`sweep_list_743d07a.tsv`](sweep_list_743d07a.tsv)), 이 README를 담은 commit 직전의 tree([`sweep_list_final.tsv`](sweep_list_final.tsv)). 훑기를 다시 하지 않았다: 글자가 바뀐 문장과 새 문장에 결과를 적었다. base는 `b02e29b`다(문서 넷은 그 commit에서도 `b0eca3d`와 같은 글이어서 목록은 base에 달라지지 않는다: 일곱 목록을 두 base로 만들어 견주었고 byte까지 같았다).
+
+| 목록 | 뽑은 문장 | E에 대한 문장 | 줄로 받쳐진다 | 한정하는 꼴이다 | 항을 가리킨다 | 지금의 글에 없다 | E에 대한 문장이 아닌 것 |
+|---|---|---|---|---|---|---|---|
+| `857d687` | 714 | 294 | 6 | 22 | 30 | 236 | 420 |
+| `6a24eab` | 760 | 260 | 9 | 35 | 46 | 170 | 500 |
+| `720a888` | 955 | 344 | 105 | 90 | 54 | 95 | 611 |
+| `c035415` | 1122 | 382 | 116 | 104 | 55 | 107 | 740 |
+| `07d32a6` | 1263 | 413 | 146 | 139 | 117 | 11 | 850 |
+| `743d07a` | 1349 | 421 | 147 | 146 | 128 | 0 | 928 |
+| 이 commit 직전의 tree | 1378 | 421 | 147 | 146 | 128 | 0 | 957 |
+
+- **번호가 든 문장.** 항목의 번호를 고친 문장(ADR-039의 그 줄, 차이 분석의 화면 줄, 이 README의 줄들)은 훑기의 낱말이 든 문장이 아니어서 `743d07a`의 목록에도 지금의 목록에도 뽑히지 않았다: 번호를 옮긴 것으로 결과가 달라진 문장은 0이다.
+- **새 문장.** 새로 뽑힌 문장은 30개이고 모두 이 README의 문장이다: registry와 이 작업에 대한 말이어서 "E에 대한 문장이 아니다"로 적었다. `743d07a`의 목록의 문장 가운데 글자가 달라져 지금의 목록에서 빠진 것은 1개다(이 README의 문장이고 E에 대한 문장으로 적은 것이 아니었다). 7차 뒤에 "줄로 받쳐진다", "한정하는 꼴이다", "항을 가리킨다"의 수는 `743d07a`의 목록과 tree의 목록에서 같다.
+- **이 수가 말하지 않는 것**은 "이 방법이 보장하지 못하는 것 (6차 뒤)"의 32 그대로다.
+
+**인용과 읽은 범위.** `파일:줄`의 꼴로 적은 인용 1100개 가운데 Reference 분석 5.2가 읽었다고 적은 범위 밖의 것은 **0**이다. 5.2의 범위와 인용은 `743d07a`와 같다: 7차 뒤에 E의 줄을 더 읽지 않았고 인용을 더하지 않았다.
+
 ## 바꾼 파일과 까닭
 
-이 task의 시작 base(`b0eca3d`)와의 차이다. 문서에서 지운 줄은 Reference 분석의 여섯과 task catalog의 하나뿐이다: 수와 이름을 맞췄거나 E에 대한 문장을 이어 붙인 줄이다. 아래의 기록 파일 다섯은 6차 리뷰 뒤에 합친 main(`e0dfb15`)과의 차이다.
+이 task의 시작 base(`b0eca3d`)와의 차이다. 문서에서 지운 줄은 Reference 분석의 여섯과 task catalog의 하나뿐이다: 수와 이름을 맞췄거나 E에 대한 문장을 이어 붙인 줄이다. 아래의 기록 파일 다섯은 마지막에 합친 main(`b02e29b`: 7차 뒤)과의 차이다. 6차 뒤에 합친 main `e0dfb15`와의 차이는 "6차 리뷰 뒤에 다시 돌린 것"의 표에 있다.
 
 | 파일 | 더한 줄 / 지운 줄 | 한 일 | 까닭 |
 |---|---|---|---|
@@ -891,11 +964,11 @@ Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Clau
 | `docs/architecture/COMMAND_CENTER_GAP.md` | 48 / 0 | 6절(E의 commit과 license, 2절의 줄 여덟에 E가 보태는 것과 빈 곳, 5절의 "넷을 함께 보아 얻은 것"에 E를 댄 것, 확인된 것이 아닌 것)과 머리의 한 줄 | 지시 35 §7. 1–3절과 5절은 시점 기록이어서 고치지 않았다. **어느 줄의 상태도 바꾸지 않았다** |
 | `docs/TASK_CATALOG.md` | 3 / 1 | "Reference 기반 구현" 문단의 Reference 이름 목록에 E를 더했다(지운 한 줄이 이것이다). 그 아래에 "Reference E" 문단 하나 | 지시 35 §5 "다음 Task에 Reference E의 관련 분석을 연결한다". task를 더하지 않았고 표의 칸을 바꾸지 않았다 |
 | `context/evidence/OPS-015/` | 새 directory | 이 README, 검사 script와 그 출력, 독립 리뷰의 지적과 처리의 장부(`review_findings.json`), 2차 리뷰 뒤의 훑기와 인용 대조의 script·결과·출력, 3차 리뷰 뒤의 표 셋(기대는 줄의 목록, 갈래의 표, 흐름과 단언의 표), 4차 리뷰 뒤의 결론의 표, 5차 리뷰 뒤의 항의 표와 (b)의 쓰임의 표 | 증거 |
-| `context/BACKLOG.yaml` | 117 / 0 | 6차 리뷰 뒤: 항목 셋(BL-271, BL-272, BL-273)과 `incremental_checks`의 한 줄 | ADR-039 "Reference E의 추가" 5, 지시 35 §6과 §7("관련 Backlog") |
-| `context/ACTIVE_TASKS.yaml` | 60 / 0 | 6차 리뷰 뒤: task OPS-015의 기록 | ADR-029 결정 5(`delivery`의 여덟 값) |
-| `context/HANDOFF.md` | 8 / 2 | 6차 리뷰 뒤: "OPS-015 인계"와 registry의 수의 문장 | AGENTS.md(context의 갱신). 수의 문장은 registry에서 다시 센 수와 같아야 한다(규칙 검사의 R15) |
-| `context/PROJECT_STATUS.md` | 1 / 0 | 6차 리뷰 뒤: 2026-12-25의 줄 | 같다 |
-| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | 64 / 9 | 6차 리뷰 뒤: "task OPS-015의 반영", 수의 문장, 표 둘의 줄 여섯 | 앞선 반영(OPS-014)이 한 방식 그대로다. 규칙 검사의 R15 |
+| `context/BACKLOG.yaml` | 117 / 0 | 6차 리뷰 뒤: 항목 셋(BL-272, BL-273, BL-274)과 `incremental_checks`의 한 줄. 7차 뒤: 번호를 옮겼고, 셋의 `source_adr`의 절 번호와 둘의 `description`의 첫머리를 고쳤다 | ADR-039 "Reference E의 추가" 5, 지시 35 §5와 §7("관련 Backlog"). 7차 뒤에 절 번호를 고쳤다: 앞의 글은 §6이었다(Codex CLI의 R7-L1) |
+| `context/ACTIVE_TASKS.yaml` | 60 / 0 | 6차 리뷰 뒤: task OPS-015의 기록. 7차 뒤: 7차의 기록, 항목의 번호, `approval`의 날짜 | ADR-029 결정 5(`delivery`의 여덟 값) |
+| `context/HANDOFF.md` | 8 / 2 | 6차 리뷰 뒤: "OPS-015 인계"와 registry의 수의 문장. 7차 뒤: main의 글 위에 다시 놓았고 7차의 기록과 번호를 적었다 | AGENTS.md(context의 갱신). 수의 문장은 registry에서 다시 센 수와 같아야 한다(규칙 검사의 R15) |
+| `context/PROJECT_STATUS.md` | 1 / 0 | 6차 리뷰 뒤: 2026-12-25의 줄. 7차 뒤: main의 줄 뒤에 다시 놓았고 7차의 기록과 번호를 적었다 | 같다 |
+| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | 66 / 9 | 6차 리뷰 뒤: "task OPS-015의 반영", 수의 문장, 표 둘의 줄 여섯. 7차 뒤: main의 글 위에 다시 놓았고 수를 다시 셌으며, 절에 번호를 옮긴 것과 절 번호의 고침을 적었다 | 앞선 반영(OPS-014)이 한 방식 그대로다. 규칙 검사의 R15 |
 
 ## 지시 35의 절과 바꾼 곳
 
@@ -923,7 +996,7 @@ Codex CLI의 M12(medium) 가운데 registry에 적는 부분과 R2-L2(low), Clau
 | 관련 Architecture 및 Specification | 이미 포함한다. 바꾸지 않았다 | `docs/specifications/`와 `docs/architecture/ARCHITECTURE.md`, PRD, 로드맵에 Reference를 수나 이름으로 드는 문장이 없다(검색: 아래 "돌린 검사"). UI 명세의 한 줄은 "Reference 프로젝트의 화면을 본뜨지 않는다"이고 E에도 그대로다 |
 | TASK_CATALOG.md | **바꿨다** | "Reference 기반 구현" 문단의 이름 하나와 "Reference E" 문단 |
 | 관련 Phase Prompt | 이미 포함한다. 바꾸지 않았다 | `prompts/phases/P2.md`–`P7.md`는 "그 기능에 관련된 Reference가 있으면"이라고만 적는다(아래 "gate 파일에서 바꾼 줄") |
-| 관련 Backlog | registry에 항목 셋을 적었다(6차 리뷰 뒤: BL-271, BL-272, BL-273) | 아래 "backlog 후보"와 "기록의 반영 (6차 뒤)". 적는 자리는 registry(`context/BACKLOG.yaml`) 하나다. 6차 리뷰까지는 열려 있는 다른 변경이 그 파일을 고치고 있어서 적지 않았다(ADR-039 "Reference E의 추가" 5) |
+| 관련 Backlog | registry에 항목 셋을 적었다(6차 리뷰 뒤. 지금의 번호는 BL-272, BL-273, BL-274이고 7차 뒤에 옮긴 것이다) | 아래 "backlog 후보"와 "기록의 반영 (6차 뒤)". 적는 자리는 registry(`context/BACKLOG.yaml`) 하나다. 6차 리뷰까지는 열려 있는 다른 변경이 그 파일을 고치고 있어서 적지 않았다(ADR-039 "Reference E의 추가" 5) |
 | 구현 및 검증 절차 | 이미 포함한다. 바꾸지 않았다 | `prompts/roles/coding.md`와 [자체 개발 runbook](../../../docs/SELF_DEVELOPMENT_RUNBOOK.md)의 줄은 "관련 Reference"라고만 적고 절차는 ADR-039의 그 절을 가리킨다 |
 | 필요한 Agent 공통 지침 | 이미 포함한다. 바꾸지 않았다 | AGENTS.md "Reference 기반 구현", CLAUDE.md의 그 줄, `prompts/MASTER_PROMPT.md`의 10. 세션 재시작, context 압축, agent와 provider의 교체, 장비 사이의 인계, P4부터의 내부 Orchestrator에도 유지된다는 것은 그 줄들과 ADR-039의 그 절이 이미 적는다 |
 
@@ -1018,9 +1091,9 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 
 기준 문서인 ADR-039 "Reference 기반 구현 정책" 1항이 Reference를 "지시 28이 든 넷(Overseer, Trizano, Paseo, Agent Dashboard)과 소유자가 뒤에 더하는 것"이라고 이미 적는다. GEMINI.md에는 Reference에 관한 줄이 없다(base에서도 없었다).
 
-## backlog 후보 (registry에 적었다: BL-271, BL-272, BL-273)
+## backlog 후보 (registry에 적었다: BL-272, BL-273, BL-274. 번호는 7차 뒤에 옮긴 것이다)
 
-**후보는 셋이고 registry(`context/BACKLOG.yaml`)에 항목으로 적었다(6차 리뷰 뒤, 2026-12-25): 분석 화면 일곱은 BL-271, 사용자가 만드는 알림 규칙과 webhook 전달은 BL-272, Kanban 꼴의 화면은 BL-273이다.** 적은 뒤에는 그 항목이 기준이다: 아래 표는 분류의 근거를 적어 둔 기록이고, 표의 글은 적기 전의 것 그대로 두었다. 표와 항목이 다른 곳은 둘이다. 표는 "target은 소유자의 답에 달렸다"고 적고 항목은 묻는 때의 목표로 Phase 하나를 적는다. 표는 관련 요구사항으로 CC-08과 CC-07을 들고 항목은 그것을 description에 적는다. 까닭은 위 "기록의 반영 (6차 뒤)"에 있다. 분류는 ADR-036 결정 6과 적용 세부 3에 대어 본 작성 agent의 읽기이고(조사 agent의 읽기와 같다), 적을 때 다시 보았다: 셋 다 그대로 `decision`이다. 6차 리뷰까지 이 문단은 "아직 적지 않았다"였다: 그 파일을 고치는 다른 변경이 열려 있었다.
+**후보는 셋이고 registry(`context/BACKLOG.yaml`)에 항목으로 적었다(6차 리뷰 뒤, 2026-12-25): 분석 화면 일곱은 BL-272, 사용자가 만드는 알림 규칙과 webhook 전달은 BL-273, Kanban 꼴의 화면은 BL-274다.** 적은 뒤에는 그 항목이 기준이다: 아래 표는 분류의 근거를 적어 둔 기록이고, 표의 글은 적기 전의 것 그대로 두었다. 표와 항목이 다른 곳은 둘이다(7차 뒤: 셋째가 생겼다. 분석 화면의 항목과 알림 규칙의 항목의 description의 첫머리는 E에서 읽은 것의 세기로 고쳐 적었다: Codex CLI의 R7-L2. 표의 글은 그대로다). 표는 "target은 소유자의 답에 달렸다"고 적고 항목은 묻는 때의 목표로 Phase 하나를 적는다. 표는 관련 요구사항으로 CC-08과 CC-07을 들고 항목은 그것을 description에 적는다. 까닭은 위 "기록의 반영 (6차 뒤)"에 있다. 분류는 ADR-036 결정 6과 적용 세부 3에 대어 본 작성 agent의 읽기이고(조사 agent의 읽기와 같다), 적을 때 다시 보았다: 셋 다 그대로 `decision`이다. 6차 리뷰까지 이 문단은 "아직 적지 않았다"였다: 그 파일을 고치는 다른 변경이 열려 있었다.
 
 | 후보 | 제안하는 값 | 까닭 |
 |---|---|---|
@@ -1038,7 +1111,7 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 
 ## 돌린 검사와 결과
 
-모두 이 branch의 작업 tree에서 작성 agent가 돌렸다. **아래 첫 표는 `04806ee`까지의 것이다**(1차 리뷰가 본 상태. 그때의 수 그대로 둔다). 1차 리뷰 뒤에 다시 돌린 것은 둘째 표이고, 2차 리뷰 뒤에 다시 돌린 것은 셋째 표, 3차 리뷰 뒤에 다시 돌린 것은 넷째 표, 4차 리뷰 뒤에 다시 돌린 것은 다섯째 표, 5차 리뷰 뒤에 다시 돌린 것은 여섯째 표, 6차 리뷰 뒤에 다시 돌린 것은 일곱째 표다. 앞의 여섯 표는 그때의 수 그대로 둔다: 지금의 수는 일곱째 표다(6차 뒤에 고쳐 적었다: 앞의 글은 다섯째 표까지만 들었다).
+모두 이 branch의 작업 tree에서 작성 agent가 돌렸다. **아래 첫 표는 `04806ee`까지의 것이다**(1차 리뷰가 본 상태. 그때의 수 그대로 둔다). 1차 리뷰 뒤에 다시 돌린 것은 둘째 표이고, 2차 리뷰 뒤에 다시 돌린 것은 셋째 표, 3차 리뷰 뒤에 다시 돌린 것은 넷째 표, 4차 리뷰 뒤에 다시 돌린 것은 다섯째 표, 5차 리뷰 뒤에 다시 돌린 것은 여섯째 표, 6차 리뷰 뒤에 다시 돌린 것은 일곱째 표, 7차 리뷰 뒤에 다시 돌린 것은 여덟째 표다. 앞의 일곱 표는 그때의 수 그대로 둔다: 지금의 수는 여덟째 표다(6차 뒤에 고쳐 적었다: 앞의 글은 다섯째 표까지만 들었다).
 
 | 검사 | 결과 |
 |---|---|
@@ -1178,7 +1251,7 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 | `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, `total flagged: 0`(규칙 스물일곱. 쓰인 예외 4는 main의 것 그대로다). script와 예외의 목록을 고치지 않았다. 항목을 더한 직후에는 R15만 일곱 곳에서 걸렸다(감사 보고와 HANDOFF의 수의 문장이 앞의 수였다): 그 문장들을 고친 뒤 0이다. 합친 main의 tree에서도 0이었다 |
 | `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, `flagged: 0`. script와 손으로 적는 표를 고치지 않았다 |
 | 두 기록 파일의 JSON 읽기(겹친 key를 거부하는 읽기) | `context/BACKLOG.yaml`: 항목 273, 겹친 key 0. `context/ACTIVE_TASKS.yaml`: task 63, 겹친 key 0 |
-| registry의 대조(합친 main `e0dfb15`의 registry에 항목마다, 칸마다) | 기존 항목 270개가 모두 같다(달라진 칸 0). 더한 항목 셋(BL-271, BL-272, BL-273). 머리의 칸 가운데 달라진 것은 `incremental_checks`뿐이고 앞의 열한 줄은 같으며 한 줄이 늘었다. task 목록: 기존 task 62개가 모두 같고 OPS-015 하나가 늘었다 |
+| registry의 대조(합친 main `e0dfb15`의 registry에 항목마다, 칸마다) | 기존 항목 270개가 모두 같다(달라진 칸 0). 더한 항목 셋(그때의 번호로 BL-271, BL-272, BL-273). 머리의 칸 가운데 달라진 것은 `incremental_checks`뿐이고 앞의 열한 줄은 같으며 한 줄이 늘었다. task 목록: 기존 task 62개가 모두 같고 OPS-015 하나가 늘었다 |
 | `python3 context/evidence/OPS-012/check_phrases.py` | `PASS: REMAINS 0, lists not in one place 0` |
 | `git diff --check e0dfb15`, `git diff --check b0eca3d` | 둘 다 출력 없음 |
 | 시작 base와의 차이(`git diff --numstat b0eca3d -- docs/`) | Reference 분석 433 / 6, ADR-039 62 / 0, 차이 분석 48 / 0, task catalog 3 / 1. **ADR-039와 차이 분석에서 지운 줄은 0이다**: ADR-039의 앞선 글은 그대로다. 6차 뒤의 두 commit은 `07d32a6`과의 차이로 Reference 분석에서 19줄 / 10줄, 차이 분석에서 3줄 / 3줄, ADR-039에서 3줄 / 3줄, task catalog에서 1줄 / 1줄을 고쳤다(더한 줄 / 지운 줄. ADR-039와 차이 분석의 줄은 모두 이 task가 더한 줄이다) |
@@ -1189,6 +1262,31 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 | 마지막 `git status --short` | PR에 적는다 |
 
 돌리지 않은 것(6차 뒤): `mise exec -- make check`(web의 lint·test·build, Go의 vet·test·build, compose, buf). CI가 올린 뒤에 그것들을 돈다: 그 결과는 조정 agent가 본다.
+
+**7차 리뷰 뒤에 다시 돌린 것**(2026-12-25. commit을 적지 않은 줄은 이 README를 담은 commit 직전의 tree다: main `b02e29b`를 합치고 번호를 옮기고 7차의 low와 관찰이 든 자리를 고친 뒤다. `make check`와 Go의 test는 이 회차에도 돌리지 않았다: 이 task의 변경은 문서와 `context/` 아래의 기록뿐이다. main에서 들어온 test의 변경은 그 PR의 것이고 CI가 올린 뒤에 돈다).
+
+| 검사 | 결과 |
+|---|---|
+| E의 clone의 상태(읽기만) | `git rev-parse HEAD` = `d0af34a68472921bd7e1689a67d2e2a1702800aa`, `git status --porcelain` 출력 없음. 7차 뒤에 clone을 읽지 않았다(아래의 자리의 대조만 했다) |
+| `python3 scripts/validate_bundle.py` | `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; …`의 한 줄, exit 0 |
+| `mise exec -- make docs-check` | exit 0(`validate_bundle.py` PASS, `scripts/test_pr_audit.py` 66개 OK) |
+| `python3 context/evidence/OPS-015/checks.py b02e29b` | `RESULT: PASS`. 출력은 [`checks_output.txt`](checks_output.txt). base는 마지막에 합친 main이다. 판정의 수는 그대로다(E: 25 = 0 + 1 + 7 + 6 + 11, 합 105 = 13 + 11 + 38 + 25 + 18. 5.9의 task 열여섯). 리뷰 장부: 1차–7차, 지적 62(1차 26, 2차 6, 3차 4, 4차 8, 5차 7, 6차 8, 7차 3: Codex CLI medium 20·low 19, Claude reviewer medium 1·low 22), 관찰 29. 7차에서 reviewer가 앞선 지적에 낸 상태: Codex CLI는 닫힘 36, Claude reviewer는 닫힘 23, 열림 0. 작성 agent의 처분: reviewer가 닫은 것 59, 고쳤다 3(7차의 새 지적 셋: 닫힌 것이 아니다). 14: 항목 셋(BL-272, BL-273, BL-274)과 task 기록과 가리키는 번호가 적은 대로다 |
+| `python3 context/evidence/OPS-015/cite_ranges.py` | `RESULT: PASS`. 출력은 [`cite_ranges_output.txt`](cite_ranges_output.txt). 인용 1100개 가운데 5.2의 범위 밖 0 |
+| `python3 context/evidence/OPS-015/sweep.py check b02e29b 857d687`, `… 6a24eab`, `… 720a888`, `… c035415`, `… 07d32a6`, `… 743d07a`, `… check b02e29b` | 일곱 다 `RESULT: PASS`(결과가 적히지 않은 문장 0). 출력은 [`sweep_check_output.txt`](sweep_check_output.txt), 수는 위 "훑기와 대조의 결과 (7차 뒤)"에 있다 |
+| 인용한 `파일:줄`이 그 commit에 있는 파일이고 줄이 파일의 길이 안인가(저장소 밖의 script) | 인용 1100개(파일 34개)에 어긋난 것 0, 5.2의 범위 161개(파일 61개)에 어긋난 것 0. 자리가 있다는 것뿐이다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, `total flagged: 0`(항목 274, task 63, 규칙 스물일곱. 쓰인 예외 4는 main의 것 그대로다). script와 예외의 목록을 고치지 않았다. 출력은 [`registry_rules_check.txt`](registry_rules_check.txt)에 두었다. main `b02e29b`의 따로 낸 checkout에서도 0이었다(항목 271, task 62) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, `flagged: 0`. script와 손으로 적는 표를 고치지 않았다. 출력은 [`conservation_check.txt`](conservation_check.txt)에 두었다 |
+| 두 기록 파일의 JSON 읽기(겹친 key를 거부하는 읽기) | `context/BACKLOG.yaml`: 항목 274, 겹친 key 0. `context/ACTIVE_TASKS.yaml`: task 63, 겹친 key 0 |
+| registry의 대조(합친 main `b02e29b`의 registry에 항목마다, 칸마다) | 기존 항목 271개가 모두 같다(달라진 칸 0). 더한 항목 셋(BL-272, BL-273, BL-274). 머리의 칸 가운데 달라진 것은 `incremental_checks`뿐이고 앞의 열두 줄은 같으며 한 줄이 늘었다. task 목록: 기존 task 62개가 모두 같고 OPS-015 하나가 늘었다 |
+| 옮긴 항목의 대조(`743d07a`의 registry의 그 셋에 칸마다) | 달라진 칸은 `id`(셋), `note`(셋: 옮긴 것과 고친 것을 이어 붙였다), `source_adr`(셋: R7-L1), `description`(둘: R7-L2)뿐이다. title, 분류, 우선순위, 상태, 목표 Phase, 수용 기준, 활성화 조건, 승인의 칸, 관련 요구사항, 묶인 줄은 같다 |
+| `python3 context/evidence/OPS-012/check_phrases.py` | `PASS: REMAINS 0, lists not in one place 0` |
+| `git diff --check b02e29b`, `git diff --check b0eca3d` | 둘 다 출력 없음 |
+| 시작 base와의 차이(`git diff --numstat b0eca3d -- docs/`) | Reference 분석 433 / 6, ADR-039 62 / 0, 차이 분석 48 / 0, task catalog 3 / 1. **ADR-039와 차이 분석에서 지운 줄은 0이다.** 7차 뒤의 commit은 `743d07a`와의 차이로 Reference 분석, 차이 분석, ADR-039에서 한 줄씩을 고쳤다(모두 이 task가 더한 줄이다). task catalog는 고치지 않았다 |
+| 합친 main과의 차이 가운데 기록 파일(`git diff --numstat b02e29b`) | `context/BACKLOG.yaml` 117 / 0, `context/ACTIVE_TASKS.yaml` 60 / 0, `context/HANDOFF.md` 8 / 2, `context/PROJECT_STATUS.md` 1 / 0, 감사 보고 66 / 9(더한 줄 / 지운 줄). 지운 줄은 수의 문장을 지금의 수로 고친 줄과, 그 뒤에 새 줄을 이어 붙인 줄이다 |
+| 판정 열과 대응이 그대로인가(저장소 밖의 script. `743d07a`의 5.8과 5.9에 칸마다 대었다) | 5.8의 스물다섯 줄과 5.9의 줄이 모두 글자 그대로다. 판정의 수는 채택 0, 바꿔서 채택 1, 채택하지 않음 7, 대응하는 결정 없음 6, 갈림 11이다. 5.9: task 16, 생각과 task의 대응 54. 번호가 붙은 항 예순넷 |
+| 금지된 경로(`checks.py`의 8) | 걸린 것 0. `b02e29b`에 대어 바뀐 경로는 이 task의 것뿐이다: 문서 넷, 지시의 원문 기록 둘, 이 증거 directory, 기록 파일 다섯. main에서 들어온 code와 test의 파일은 이 task가 고친 것이 아니다 |
+| 더한 줄 18389개의 개인 정보 검사(첫 표와 같은 꼴들. 저장소 밖의 script. 합친 main `b02e29b`에 대어 더한 줄이다) | 걸린 것 22, 개인 정보는 없다. 첫 표와 같은 스물에 둘이 늘었다. 스물: Reference 저장소의 공개 URL 열다섯, 소유자의 원문에 있는 장비의 기종 이름 다섯. 늘어난 둘: 이번에 둔 `registry_rules_check.txt`의 한 줄이 registry의 BL-076(main의 항목이다)의 글을 옮기고, 그 글에 CLI의 설정 directory의 일반적인 이름 둘이 물결표로 시작하는 꼴로 있다. 계정 이름이 든 경로가 아니다. IPv4 꼴, 계정 이름이 든 홈 directory와 임시 작업 경로, e-mail 꼴, 계정·host 이름은 0이다 |
+| 마지막 `git status --short` | PR에 적는다 |
 
 ## 남은 "넷"과 A–D
 
@@ -1238,6 +1336,6 @@ Reference를 넷으로 세거나 A–D로 드는 글을 저장소 전체에서 �
 - 3차 리뷰 뒤에 "더 분석하지 않았다"로 줄인 주제(Reference 분석 5.7의 목록)에 대해 이 저장소의 문서는 E가 어떻게 하는지를 말하지 않는다. 그 주제에서 시작하는 task가 E의 파일을 읽어야 한다.
 - 4차 리뷰 뒤의 수정이 맞다는 보장도 없다: 위 "이 방법이 보장하지 못하는 것 (4차 뒤)"의 9–19가 그 한계다. 결론을 뽑은 것도, 두 물음에 답한 것도, 가르는 줄을 읽은 것도 작성 쪽이다. 이번에 읽은 함수가 다시 부르는 함수는 읽지 않았다.
 - 5차 리뷰 뒤의 수정이 맞다는 보장도 없다: 위 "이 방법이 보장하지 못하는 것 (5차 뒤)"의 20–31이 그 한계다. 항에 번호를 붙인 것도, 다섯 물음에 답한 것도, 가리키는 글이 그 항보다 세지 않다고 본 것도 작성 쪽이다. 5.6의 이름은 참-4만 고쳤다: 나머지 이름은 이름으로 두고 한정은 항에 있다고 적었다.
-- backlog 후보 셋은 registry의 항목이 되었고(BL-271, BL-272, BL-273) `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`에 OPS-015의 기록이 있다(6차 리뷰 뒤의 기록의 commit: 위 "기록의 반영 (6차 뒤)"). **Claude reviewer의 L9와 N3, Codex CLI의 M12의 그 부분과 R2-L2는 그것으로 닫힌 것이 아니다**: 그 commit을 그 reviewer가 보고 닫아야 한다. 항목의 번호는 다른 열린 PR이 먼저 들어오면 옮겨질 수 있다. 항목의 목표 Phase와 관련 요구사항의 id는 작성자의 읽기다.
+- backlog 후보 셋은 registry의 항목이 되었고(BL-272, BL-273, BL-274) `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`에 OPS-015의 기록이 있다(6차 리뷰 뒤의 기록의 commit: 위 "기록의 반영 (6차 뒤)"). 7차에 그 지적을 낸 reviewer들이 그 넷을 닫았다(Claude reviewer의 L9와 N3, Codex CLI의 M12와 R2-L2). 항목의 번호는 7차 뒤에 한 번 옮겼고, 이 PR이 merge되기 전에 다른 PR이 또 먼저 들어오면 다시 옮겨질 수 있다. **7차 뒤의 commit(main의 병합, 번호를 옮긴 것, 7차의 low 셋과 관찰 둘의 수정)은 어느 reviewer도 읽지 않았다**: Codex CLI의 R7-L1, R7-L2, R7-L3은 고쳤다고 적었을 뿐이고 닫힌 것이 아니다. 항목의 목표 Phase와 관련 요구사항의 id는 작성자의 읽기다.
 - 받은 원문 파일과 조사 기록은 저장소에 없다. 원문은 기록의 `text` 블록이 그 글이고, 조사 기록에서 저장소에 필요한 것은 Reference 분석 5절과 이 README에 있다.
 - 이 README는 자체 검증의 기록이다. 독립 리뷰가 아니다.

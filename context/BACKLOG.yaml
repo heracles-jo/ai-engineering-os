@@ -84,7 +84,7 @@
   {
    "date": "2026-12-25",
    "main": "b02e29b",
-   "why": "PR #55(task P1-001E)가 들어온 main을 합친 뒤, 소유자 지시 35에 따른 Reference E의 분석(task OPS-015, PR #54)이 낸 backlog 후보 셋을 항목으로 적었다(BL-272 분석 화면 일곱, BL-273 사용자가 만드는 알림 규칙과 webhook 전달, BL-274 Kanban 꼴의 화면). 셋 다 새 제품 요구사항이어서 `decision`이고 NEEDS_APPROVAL이다(ADR-036 결정 6, 적용 세부 3): 개발 task를 가리키지 않는다. 기존 항목은 고치지 않았다. 새 검사와 새 field는 없다. 번호를 옮긴 기록: 이 셋은 PR #53이 들어온 main(e0dfb15)의 다음 번호 BL-271, BL-272, BL-273으로 적혀 독립 리뷰를 받았다. PR #55가 먼저 main에 들어와 BL-271이 task P1-001E의 항목의 번호가 되어, 조정 agent의 지시로 하나씩 뒤로 옮겼다(BL-271 → BL-272, BL-272 → BL-273, BL-273 → BL-274). 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다",
+   "why": "PR #55(task P1-001E)가 들어온 main을 합친 뒤, 소유자 지시 35에 따른 Reference E의 분석(task OPS-015, PR #54)이 낸 backlog 후보 셋을 항목으로 적었다(BL-272 분석 화면 일곱, BL-273 사용자가 만드는 알림 규칙과 webhook 전달, BL-274 Kanban 꼴의 화면). 셋 다 새 제품 요구사항이어서 `decision`이고 NEEDS_APPROVAL이다(ADR-036 결정 6, 적용 세부 3): 개발 task를 가리키지 않는다. 기존 항목은 고치지 않았다. 새 검사와 새 field는 없다. 번호를 옮긴 기록: 이 셋은 PR #53이 들어온 main(e0dfb15)의 다음 번호 BL-271, BL-272, BL-273으로 적혀 독립 리뷰를 받았다. PR #55가 먼저 main에 들어와 BL-271이 task P1-001E의 항목의 번호가 되어, 조정 agent의 지시로 하나씩 뒤로 옮겼다(BL-271 → BL-272, BL-272 → BL-273, BL-273 → BL-274). 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다. 같은 때(독립 리뷰 7차 뒤)에 그 셋의 source_adr의 지시 35의 절 번호를 §5로 고치고(R7-L1), BL-272와 BL-273의 description의 첫머리를 E에서 읽은 것의 세기로 고쳐 적었다(R7-L2)",
    "record": "context/evidence/OPS-015/README.md의 \"기록의 반영 (6차 뒤)\"과 \"번호를 옮긴 기록 (7차 뒤)\", context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task OPS-015의 반영\""
   }
  ],
@@ -11639,12 +11639,12 @@
   {
    "id": "BL-272",
    "title": "Reference E의 분석에서 나온 분석 화면 일곱(tool event 사이의 전이, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, 동시 실행의 평균 구간, 협업 network)은 하위 요구사항과 UI 명세에 없다: 제품 요구사항으로 들일지",
-   "description": "소유자 지시 35에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015가 낸 후보다. E에는 세션의 event와 사용량을 집계해 보이는 분석 화면이 있다(docs/architecture/REFERENCE_ANALYSIS.md 5.8의 참-18). AEOS의 하위 요구사항과 UI 명세의 화면 열아홉에 이 화면들은 없다: 가장 가까운 요구사항은 CC-08이고 그 요구사항에 이 화면들은 없다. 새 제품 요구사항이어서 요구사항도 task도 아니다(ADR-039 \"Reference E의 추가\" 5). 가장 가까운 자리는 task catalog의 P6-004(독립된 Observability 화면)와 P3-008(command center의 화면)이다. E의 그 집계가 무엇을 읽고 그 값이 어느 길로 들어오는지는 Reference 분석의 동-44(집계), 동-39(사용량이 들어오는 길), 동-25(workflow의 수집)가 적는다. 그 가운데 CLI의 파일을 읽어 얻는다고 그 항이 적은 것은 AEOS가 쓰지 않는 출처다(ADR-039 \"Reference E의 추가\" 4의 표의 첫 줄). E의 화면과 code를 본뜨거나 옮기지 않는다(UI 명세 \"UI original design\", ADR-039 \"Reference 기반 구현 정책\"). 이 항목은 물음이다: 들일지 말지를 묻는 것이고 어느 화면도, 어느 수집의 길도 정하지 않는다.",
+   "description": "소유자 지시 35에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015가 낸 후보다. E의 한 commit에서 읽은 것은 이만큼이다(docs/architecture/REFERENCE_ANALYSIS.md 5.8의 참-18): server 쪽에 저장된 event와 사용량의 table을 집계해 돌려주는 함수들이 있고(그 문서의 동-44가 읽은 집계 함수와 그것이 돌려주는 것을 적는다. 나머지 집계가 무엇을 세는지는 분석하지 않았다), 화면 쪽은 그 집계의 이름을 단 component의 이름과 import만 확인했다(동-46). 그 화면들이 무엇을 어떻게 보이는지는 읽지 않았다: 이 항목이 \"분석 화면 일곱\"이라고 부르는 것은 그 집계 함수와 component의 이름이 가리키는 기능의 이름이고, E에서 그 화면의 동작을 확인했다는 뜻이 아니다. AEOS의 하위 요구사항과 UI 명세의 화면 열아홉에 이 화면들은 없다: 가장 가까운 요구사항은 CC-08이고 그 요구사항에 이 화면들은 없다. 새 제품 요구사항이어서 요구사항도 task도 아니다(ADR-039 \"Reference E의 추가\" 5). 가장 가까운 자리는 task catalog의 P6-004(독립된 Observability 화면)와 P3-008(command center의 화면)이다. E의 그 집계가 무엇을 읽고 그 값이 어느 길로 들어오는지는 Reference 분석의 동-44(집계), 동-39(사용량이 들어오는 길), 동-25(workflow의 수집)가 적는다. 그 가운데 CLI의 파일을 읽어 얻는다고 그 항이 적은 것은 AEOS가 쓰지 않는 출처다(ADR-039 \"Reference E의 추가\" 4의 표의 첫 줄). E의 화면과 code를 본뜨거나 옮기지 않는다(UI 명세 \"UI original design\", ADR-039 \"Reference 기반 구현 정책\"). 이 항목은 물음이다: 들일지 말지를 묻는 것이고 어느 화면도, 어느 수집의 길도 정하지 않는다.",
    "category": "feature",
    "source_phase": "P1",
    "source_task": "OPS-015",
    "source_pr": [54],
-   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §6 \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
+   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §5 (340–341행) \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
    "source_review_finding": null,
    "original_severity": "none",
    "priority": "Enhancement",
@@ -11667,7 +11667,7 @@
    "updated_at": "2026-12-25",
    "deferral_reason": null,
    "related_requirements": ["POL-023", "REQ-023", "AT-023", "POL-024", "REQ-024", "AT-024"],
-   "note": "권장: 지금은 들이지 않는다. 독립된 Observability 화면(P6-004)을 계획할 때, 화면마다 그 값이 공식 event만으로 나오는지를 먼저 보고 나오는 것만 물음에 올린다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P6-004, P3-008)이고 Reference 분석 5.8의 참-18이 드는 쪽(P6)으로 적었다. 소유자가 일찍 답하거나 다른 Phase로 정하면 그때 고친다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다.",
+   "note": "권장: 지금은 들이지 않는다. 독립된 Observability 화면(P6-004)을 계획할 때, 화면마다 그 값이 공식 event만으로 나오는지를 먼저 보고 나오는 것만 물음에 올린다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P6-004, P3-008)이고 Reference 분석 5.8의 참-18이 드는 쪽(P6)으로 적었다. 소유자가 일찍 답하거나 다른 Phase로 정하면 그때 고친다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다. 2026-12-25(독립 리뷰 7차 뒤): 번호를 옮겼다. 두 reviewer가 7차에 본 commit 743d07a에서 이 항목의 번호는 BL-271이었다. PR #55(task P1-001E)가 먼저 main에 들어와 BL-271이 그 task의 항목의 번호가 되어, 조정 agent의 지시로 이 task의 항목 셋을 하나씩 뒤로 옮겼다. 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다. 같은 때에 source_adr의 지시 35의 절 번호를 고쳤다(앞의 글은 §6이었다. 그 문장은 §5에 있다: Codex CLI의 R7-L1). description의 첫머리도 E에서 읽은 것의 세기로 고쳐 적었다(Codex CLI의 R7-L2. 후보의 이름과 물음은 그대로다). 이 고침들은 그 reviewer가 아직 보지 않았다.",
    "members": [
     {"id": "OPS-015 backlog 후보 1", "gist": "분석 화면 일곱(Reference 분석 5.8의 참-18)"}
    ],
@@ -11676,12 +11676,12 @@
   {
    "id": "BL-273",
    "title": "Reference E의 분석에서 나온 \"사용자가 만드는 알림 규칙과 webhook 전달\"은 하위 요구사항에 없다: 제품 요구사항으로 들일지, webhook으로 밖에 보내는 것을 둘지",
-   "description": "소유자 지시 35에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015가 낸 후보다. E에는 사용자가 알림의 규칙을 만드는 화면과 webhook으로 내보내는 기능이 있다(docs/architecture/REFERENCE_ANALYSIS.md 5.8의 참-15. E에서 읽은 것과 읽지 않은 것은 동-32가 적는다: 규칙을 만드는 route와 화면, webhook으로 보내는 module은 읽지 않았다). AEOS의 하위 요구사항에 이 기능은 없다: 가장 가까운 요구사항은 CC-07이고 그 요구사항에 이 기능은 없다. 알림이 watchdog의 기본 조치라는 것과 알림의 중복을 줄이는 것은 이미 명세에 있고 이 항목의 범위가 아니다. webhook으로 밖에 보내는 것은 외부 전송이다(AGENTS.md: 외부 전송은 권한·승인 없이 금지). 가장 가까운 자리는 task catalog의 P3-005(watchdog의 조치의 정책)다. 이 항목은 E에 그 기능이 어떻게 구현되어 있는지에 기대지 않는다: 들일지 말지를 묻는 것이다.",
+   "description": "소유자 지시 35에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015가 낸 후보다. E의 한 commit에서 읽은 것은 알림의 규칙을 평가하는 module이다(docs/architecture/REFERENCE_ANALYSIS.md 5.8의 참-15, 그 문서의 동-32): 그 module의 머리말이 규칙을 사용자가 정하는 것이라고 적고, 알림을 낼 때 행으로 남기고 WebSocket으로 내보낸 다음 webhook으로 보내는 함수를 부른다. 규칙을 만들고 고치는 route와 화면, webhook으로 보내는 module은 읽지 않았다: 사용자가 규칙을 만드는 화면과 webhook 전달이 E에서 어떻게 되어 있는지는 이 분석이 확인한 것이 아니다. 이 항목의 이름은 그 머리말과 그 호출이 가리키는 기능의 이름이다. AEOS의 하위 요구사항에 이 기능은 없다: 가장 가까운 요구사항은 CC-07이고 그 요구사항에 이 기능은 없다. 알림이 watchdog의 기본 조치라는 것과 알림의 중복을 줄이는 것은 이미 명세에 있고 이 항목의 범위가 아니다. webhook으로 밖에 보내는 것은 외부 전송이다(AGENTS.md: 외부 전송은 권한·승인 없이 금지). 가장 가까운 자리는 task catalog의 P3-005(watchdog의 조치의 정책)다. 이 항목은 E에 그 기능이 어떻게 구현되어 있는지에 기대지 않는다: 들일지 말지를 묻는 것이다.",
    "category": "feature",
    "source_phase": "P1",
    "source_task": "OPS-015",
    "source_pr": [54],
-   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §6 \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
+   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §5 (340–341행) \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
    "source_review_finding": null,
    "original_severity": "none",
    "priority": "Enhancement",
@@ -11704,7 +11704,7 @@
    "updated_at": "2026-12-25",
    "deferral_reason": null,
    "related_requirements": ["POL-018", "REQ-018", "AT-018", "POL-024", "REQ-024", "AT-024"],
-   "note": "권장: (1)은 watchdog의 조치의 정책(P3-005)을 계획할 때 필요가 드러나면 묻고, (2)는 따로 물어 답이 있기 전에는 두지 않는다. 알림의 기본 동작(watchdog의 기본 조치, 중복 줄이기)은 이 물음을 기다리지 않는다: 이미 명세에 있다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다.",
+   "note": "권장: (1)은 watchdog의 조치의 정책(P3-005)을 계획할 때 필요가 드러나면 묻고, (2)는 따로 물어 답이 있기 전에는 두지 않는다. 알림의 기본 동작(watchdog의 기본 조치, 중복 줄이기)은 이 물음을 기다리지 않는다: 이미 명세에 있다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다. 2026-12-25(독립 리뷰 7차 뒤): 번호를 옮겼다. 두 reviewer가 7차에 본 commit 743d07a에서 이 항목의 번호는 BL-272이었다. PR #55(task P1-001E)가 먼저 main에 들어와 BL-271이 그 task의 항목의 번호가 되어, 조정 agent의 지시로 이 task의 항목 셋을 하나씩 뒤로 옮겼다. 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다. 같은 때에 source_adr의 지시 35의 절 번호를 고쳤다(앞의 글은 §6이었다. 그 문장은 §5에 있다: Codex CLI의 R7-L1). description의 첫머리도 E에서 읽은 것의 세기로 고쳐 적었다(Codex CLI의 R7-L2. 후보의 이름과 물음은 그대로다). 이 고침들은 그 reviewer가 아직 보지 않았다.",
    "members": [
     {"id": "OPS-015 backlog 후보 2", "gist": "사용자가 만드는 알림 규칙과 webhook 전달(Reference 분석 5.8의 참-15)"}
    ],
@@ -11718,7 +11718,7 @@
    "source_phase": "P1",
    "source_task": "OPS-015",
    "source_pr": [54],
-   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §6 \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
+   "source_adr": "ADR-039 \"Reference E의 추가\" 5; ADR-036 결정 6과 적용 세부 3; 소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md) §5 (340–341행) \"기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다\"",
    "source_review_finding": null,
    "original_severity": "none",
    "priority": "Enhancement",
@@ -11741,7 +11741,7 @@
    "updated_at": "2026-12-25",
    "deferral_reason": null,
    "related_requirements": ["POL-023", "REQ-023", "AT-023"],
-   "note": "권장: (가). 세션의 목록 화면을 계획할 때 보기 방식의 하나로 물어, 새 화면을 늘리지 않는다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P2-014, P3-008)이고 세션의 목록 화면이 먼저 생기는 쪽(P2)으로 적었다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다.",
+   "note": "권장: (가). 세션의 목록 화면을 계획할 때 보기 방식의 하나로 물어, 새 화면을 늘리지 않는다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P2-014, P3-008)이고 세션의 목록 화면이 먼저 생기는 쪽(P2)으로 적었다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). 소유자 지시 35에 따른 Reference E의 분석이 낸 후보이고, 분류의 근거를 적어 둔 기록은 context/evidence/OPS-015/README.md의 \"backlog 후보\"다: 등록한 뒤에는 이 항목이 기준이다. 이 항목은 E의 어떤 것도 AEOS에 구현되어 있거나 지원된다는 뜻이 아니고, Worker가 provider의 hook을 받는 길이나 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단). 후보를 registry에 적는 일은 PR #54의 독립 리뷰가 남긴 일이기도 하다(Codex CLI의 M12 가운데 registry의 부분, 새 문맥의 Claude reviewer의 L9: 장부는 context/evidence/OPS-015/review_findings.json). 그 지적을 닫는 것은 그 reviewer다. 2026-12-25(독립 리뷰 7차 뒤): 번호를 옮겼다. 두 reviewer가 7차에 본 commit 743d07a에서 이 항목의 번호는 BL-273이었다. PR #55(task P1-001E)가 먼저 main에 들어와 BL-271이 그 task의 항목의 번호가 되어, 조정 agent의 지시로 이 task의 항목 셋을 하나씩 뒤로 옮겼다. 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다. 같은 때에 source_adr의 지시 35의 절 번호를 고쳤다(앞의 글은 §6이었다. 그 문장은 §5에 있다: Codex CLI의 R7-L1). 이 고침들은 그 reviewer가 아직 보지 않았다.",
    "members": [
     {"id": "OPS-015 backlog 후보 3", "gist": "Kanban 꼴의 화면(Reference 분석 5.8의 참-17)"}
    ],

@@ -1,5 +1,5 @@
 {
- "note": "OPS-015(PR #54)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로이고, 두 reviewer는 번호를 따로 매긴다(둘 다 M1, L1이 있다): reviewer와 id를 함께 읽는다. about은 reviewer의 글을 줄인 것이고 보고서의 원문은 저장소에 없다(PR의 기록에 있다). reviewer_status는 뒤 회차에 그 reviewer가 그 지적에 낸 상태다(closed, open): 작성 agent가 정한 것이 아니다. disposition은 작성 agent가 적은 것이다: fixed(고친 곳: 그 reviewer의 확인을 기다린다, where. 남은 것이 있으면 remaining. 앞 회차에 고친 것은 earlier), closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), not_in_this_batch(조정 agent의 결정으로 뒤의 commit에서 한다, remaining). fixed는 닫힌 것이 아니다. 닫는 것은 reviewer다. same_point는 두 reviewer가 같은 점을 따로 낸 것을 잇는 표시다: 심각도는 저마다 낸 그대로 두고 합치지 않는다. 3차부터 fixed의 how는 한 일의 종류다: rewritten(읽은 줄에 맞게 고쳐 적었다), removed_not_load_bearing(어느 판정의 줄도 기대지 않는 서술이어서 고쳐 적지 않고 빼거나 \"더 분석하지 않았다\"로 줄였다: reviewer가 적은 '필요한 수정'의 글자 그대로가 아니므로 그 reviewer가 받아들이는지를 본다). 3차 수정에서 작성 쪽이 고쳐 적은 글을 한 번 더 source에 대어 고친 것은 지적이 아니어서 이 장부에 없고 증거의 표(갈래, 흐름)에 있다: 그것은 작성 쪽의 검증이고 독립 리뷰가 아니다. 4차부터 fixed의 how에 둘이 더 있다: read_then_rewritten(결론이 말한 효과가 나는 줄을 읽고 5.2에 넣은 뒤 그 줄이 보이는 만큼으로 고쳐 적었다), narrowed(그 줄을 읽지 않고 결론을 인용한 줄이 보이는 만큼으로 좁혔다). 4차의 Claude reviewer의 관찰 O1–O4는 1차의 O1–O5와 번호가 겹친다: round와 함께 읽는다. 5차부터 fixed의 how에 하나가 더 있다: pointed(E의 기전을 다시 적던 아래 자리의 글을 Reference 분석 5.4·5.5의 번호가 붙은 항을 가리키는 글로 바꿨다). other_reviewer_reading은 그 지적을 내지 않은 reviewer가 5차 보고서에 적은 읽기다: 닫는 것은 그 지적을 낸 reviewer이므로 상태가 아니다. 5차의 Claude reviewer의 관찰은 O-a–O-e다. 4차의 관찰 O1–O3에 두 reviewer가 5차에 적은 평가는 그 관찰의 later에 있다. 6차의 other_reviewer_reading은 그 지적을 내지 않은 reviewer가 6차 보고서에 적은 읽기다(round로 가른다). 6차의 Claude reviewer의 관찰은 O-f–O-k다. 5차의 관찰 O-a–O-e에 두 reviewer가 6차에 적은 평가는 그 관찰의 later에 있다. questions는 작성 agent가 6차 리뷰에 낸 물음 다섯과 두 reviewer의 답이다: reviewer가 preference(선호)나 할 일 없음으로 적은 것은 그렇게 적고 글을 바꾸지 않았다. method_notes는 두 reviewer가 6차 보고서에 검사와 방법의 한계로 적은 것이다(지적이 아니다).",
+ "note": "OPS-015(PR #54)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로이고, 두 reviewer는 번호를 따로 매긴다(둘 다 M1, L1이 있다): reviewer와 id를 함께 읽는다. about은 reviewer의 글을 줄인 것이고 보고서의 원문은 저장소에 없다(PR의 기록에 있다). reviewer_status는 뒤 회차에 그 reviewer가 그 지적에 낸 상태다(closed, open): 작성 agent가 정한 것이 아니다. disposition은 작성 agent가 적은 것이다: fixed(고친 곳: 그 reviewer의 확인을 기다린다, where. 남은 것이 있으면 remaining. 앞 회차에 고친 것은 earlier), closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), not_in_this_batch(조정 agent의 결정으로 뒤의 commit에서 한다, remaining). fixed는 닫힌 것이 아니다. 닫는 것은 reviewer다. same_point는 두 reviewer가 같은 점을 따로 낸 것을 잇는 표시다: 심각도는 저마다 낸 그대로 두고 합치지 않는다. 3차부터 fixed의 how는 한 일의 종류다: rewritten(읽은 줄에 맞게 고쳐 적었다), removed_not_load_bearing(어느 판정의 줄도 기대지 않는 서술이어서 고쳐 적지 않고 빼거나 \"더 분석하지 않았다\"로 줄였다: reviewer가 적은 '필요한 수정'의 글자 그대로가 아니므로 그 reviewer가 받아들이는지를 본다). 3차 수정에서 작성 쪽이 고쳐 적은 글을 한 번 더 source에 대어 고친 것은 지적이 아니어서 이 장부에 없고 증거의 표(갈래, 흐름)에 있다: 그것은 작성 쪽의 검증이고 독립 리뷰가 아니다. 4차부터 fixed의 how에 둘이 더 있다: read_then_rewritten(결론이 말한 효과가 나는 줄을 읽고 5.2에 넣은 뒤 그 줄이 보이는 만큼으로 고쳐 적었다), narrowed(그 줄을 읽지 않고 결론을 인용한 줄이 보이는 만큼으로 좁혔다). 4차의 Claude reviewer의 관찰 O1–O4는 1차의 O1–O5와 번호가 겹친다: round와 함께 읽는다. 5차부터 fixed의 how에 하나가 더 있다: pointed(E의 기전을 다시 적던 아래 자리의 글을 Reference 분석 5.4·5.5의 번호가 붙은 항을 가리키는 글로 바꿨다). other_reviewer_reading은 그 지적을 내지 않은 reviewer가 5차 보고서에 적은 읽기다: 닫는 것은 그 지적을 낸 reviewer이므로 상태가 아니다. 5차의 Claude reviewer의 관찰은 O-a–O-e다. 4차의 관찰 O1–O3에 두 reviewer가 5차에 적은 평가는 그 관찰의 later에 있다. 6차의 other_reviewer_reading은 그 지적을 내지 않은 reviewer가 6차 보고서에 적은 읽기다(round로 가른다). 6차의 Claude reviewer의 관찰은 O-f–O-k다. 5차의 관찰 O-a–O-e에 두 reviewer가 6차에 적은 평가는 그 관찰의 later에 있다. questions는 작성 agent가 6차 리뷰에 낸 물음 다섯과 두 reviewer의 답이다: reviewer가 preference(선호)나 할 일 없음으로 적은 것은 그렇게 적고 글을 바꾸지 않았다. method_notes는 두 reviewer가 6차 보고서에 검사와 방법의 한계로 적은 것이다(지적이 아니다). 7차는 바뀐 범위의 재확인이다. 7차의 새 지적은 Codex CLI의 R7-L1–R7-L3이고 Claude reviewer의 새 관찰은 O-l, O-m이다. 6차의 관찰 O-f–O-k에 Claude reviewer가 7차에 적은 평가는 그 관찰의 later에 있다. id_moves는 7차 뒤에 registry의 항목의 번호를 옮긴 대응이다: 7차까지의 reviewer의 글(about, note)은 그때의 번호 그대로 두었고, 작성 agent의 처분(where)은 지금의 번호로 고쳐 적었다.",
  "rounds": [
   {
    "round": 1,
@@ -50,6 +50,15 @@
     "Claude (새 문맥)": "PASS"
    },
    "note": "Codex CLI의 보고서: 5차의 source 분석의 medium 넷(R4-M1, R4-M2, R5-M1, R5-M2)은 닫혔고 새 high나 medium은 없다. M12가 registry의 적용이 이 수정의 밖이어서 정해 둔 대로 열려 있고, 판정의 규칙에 따라 그 열린 medium 하나가 전체 판정을 FAIL로 둔다(분석의 수정 자체는 high·medium의 기준을 지난다). 앞선 low 하나(R5-L3)가 일부 열려 있고 새 low가 다섯이다(R6-L1–R6-L5). 어느 것도 또 한 번의 전체 수정 회차의 까닭이 아니고, 남은 것은 자리가 정해져 있어 뒤의 기록 commit이 작은 수정을 싣기에 알맞다(남겨 두면 ADR-036의 backlog 절차를 따른다). 합친 기록의 수정은 merge 전에 독립 리뷰가 필요하다. Claude reviewer의 보고서: 열린 high와 medium이 없다. 새 low 셋(N10, N11, N12)은 일곱 번째 수정 회차를 부르지 않는다. registry와 기록의 항목(M12, R2-L2, L9, N3)은 여전히 일부러 없고 그 부분은 main의 병합과 함께 올 때 리뷰한다. 두 reviewer가 같은 점을 낸 것(R6-L3과 N10, 둘 다 low)은 둘 다 그대로 둔다."
+  },
+  {
+   "round": 7,
+   "head": "743d07a",
+   "verdicts": {
+    "Codex CLI": "PASS",
+    "Claude (새 문맥)": "PASS"
+   },
+   "note": "바뀐 범위(07d32a6..743d07a: 든 자리의 수정 dc0b2ba, main e0dfb15를 들인 merge cd4df0d, 기록의 반영 743d07a)의 재확인이다. Codex CLI의 보고서: 앞선 리뷰에서 열려 있던 지적 여덟(M12, R2-L2, R5-L3, R6-L1–R6-L5)을 모두 닫았다. 새 high와 medium은 없고 새 low가 셋이다(R7-L1, R7-L2, R7-L3). 기록의 반영은 독립 리뷰의 기준을 지난다. 남은 low는 합칠 때 다루거나 ADR-036의 절차로 남길 수 있고, 조정 agent가 마지막 번호를 정할 때 둘째로 적힌 id의 쌍(R7-L3)을 특히 본다. 다른 reviewer의 지적에 대해서는 닫는 판단을 하지 않는다고 적었다. 분석을 또 한 번 통째로 보는 회차는 이 리뷰가 요구하지 않는다. Claude reviewer의 보고서: 자기의 읽기에 열린 high, medium, low가 없다. 열려 있던 자기의 지적을 모두 닫았다(L9, N3, N10, N11, N12). 물은 관찰 둘(O-g, O-h)은 다뤄졌다. 새 관찰이 둘이고(O-l, O-m) 둘 다 결함이 아니다. 자기가 닫을 것이 아닌 것으로 둘을 적었다: 이 head의 CI가 볼 때 돌고 있었다(job 셋 통과, 둘 대기), registry의 번호는 임시여서 번호를 옮기는 commit은 이 리뷰 뒤의 변경이다. 두 보고서는 그때의 번호(BL-271 분석 화면 일곱, BL-272 사용자가 만드는 알림 규칙과 webhook 전달, BL-273 Kanban 꼴의 화면)로 적혀 있다: 지금의 번호는 id_moves에 있다."
   }
  ],
  "findings": [
@@ -95,6 +104,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -134,6 +148,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -173,6 +192,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -223,6 +247,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -268,6 +297,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -307,6 +341,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -346,6 +385,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -385,6 +429,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -435,6 +484,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "same_point": [
@@ -488,6 +542,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -527,6 +586,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -537,9 +601,10 @@
    "severity": "medium",
    "about": "backlog와 승인의 대응이 결정을 빠뜨리거나 섞었다. 차이 분석은 Kanban과 분석 화면을 backlog 후보로 적는데 증거에는 Kanban 후보가 없다. 증거는 BL-077과 BL-227이 hook을 받는 결정을 이미 가지고 있다고 적으나, 그 둘은 실행 파일의 동기화와 실제 provider·환경 검증의 허락이고 hook 수신을 승인하지 않는다(reviewer의 처분: 이 task에 필수. registry의 갱신은 조정 agent가 정해진 절차로 할 수 있다)",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
-    "where": "독립 리뷰 6차 뒤의 기록의 commit(dc0b2ba와 main e0dfb15를 들인 merge commit cd4df0d의 뒤): 후보 셋을 `context/BACKLOG.yaml`에 항목으로 적었다. BL-271(분석 화면 일곱), BL-272(사용자가 만드는 알림 규칙과 webhook 전달), BL-273(Kanban 꼴의 화면). 셋 다 `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`이고 개발 task를 가리키지 않는다. 항목의 글은 hook을 받는 길도 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다고 적는다. ADR-039 \"Reference E의 추가\" 5와 차이 분석 6절의 화면 줄이 그 id를 가리킨다. 승인과 분류의 글(2차 뒤에 고친 것)은 그대로다",
+    "where": "독립 리뷰 6차 뒤의 기록의 commit(dc0b2ba와 main e0dfb15를 들인 merge commit cd4df0d의 뒤): 후보 셋을 `context/BACKLOG.yaml`에 항목으로 적었다. BL-272(분석 화면 일곱), BL-273(사용자가 만드는 알림 규칙과 webhook 전달), BL-274(Kanban 꼴의 화면. 번호는 7차 뒤에 옮긴 지금의 것이다: 그 commit에서는 BL-271, BL-272, BL-273이었다). 셋 다 `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`이고 개발 task를 가리키지 않는다. 항목의 글은 hook을 받는 길도 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다고 적는다. ADR-039 \"Reference E의 추가\" 5와 차이 분석 6절의 화면 줄이 그 id를 가리킨다. 승인과 분류의 글(2차 뒤에 고친 것)은 그대로다",
     "earlier": [
      {
       "after_round": 2,
@@ -578,6 +643,11 @@
      "round": 6,
      "status": "open",
      "note": "정해 둔 대로 열려 있다. 글은 그 밖에 맞다. 제안한 후보 셋과 그 승인의 분류는 알맞다. registry의 적용이 이 수정의 밖이다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. `context/BACKLOG.yaml` 11589–11698, `context/ACTIVE_TASKS.yaml` 950–1006, ADR-039 173–175. 서로 다른 결정 대기 셋이 등록되어 있고 승인의 경계와 task 기록이 있다. 셋 모두 기대한 분류를 지닌다(`feature`, `Enhancement`, NEEDS_APPROVAL, `decision`, pending, `related_task` 없음). 목표 Phase는 물을 때를 가리키고 구현을 허락하지 않는다. Worker가 hook을 받는 길, hook의 설치나 실행 파일의 배포, 실제 provider의 호출이나 소유자의 CLI 설정의 변경, webhook으로 하는 외부 전송, 사적인 session 파일의 수집, ADR-039의 별도 승인 목록의 다른 어느 것에 대한 허락도 찾지 못했다. BL-077과 BL-227의 다룸은 여전히 맞다. R7-L1과 R7-L2는 받치는 기록의 정밀함에 관한 것이고 이 지적을 다시 열지 않는다"
     }
    ],
    "other_reviewer_reading": [
@@ -629,6 +699,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -668,6 +743,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -707,6 +787,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -746,6 +831,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -785,6 +875,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -824,6 +919,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -863,6 +963,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -902,6 +1007,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -941,6 +1051,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -980,6 +1095,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1019,6 +1139,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1058,6 +1183,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1068,8 +1198,9 @@
    "severity": "low",
    "about": "backlog 후보와 task의 기록이 registry 밖에 있다. 이 PR이 merge되고 뒤의 변경이 들어오지 않으면 main의 ADR이 증거 파일을 backlog 후보의 자리로 가리키고, merge된 task의 기록이 registry에 없다(reviewer의 처분: 글의 결함이 아니다. merge 때 닫을 것)",
    "disposition": {
-    "kind": "fixed",
-    "where": "독립 리뷰 6차 뒤의 기록의 commit(dc0b2ba와 main e0dfb15를 들인 merge commit cd4df0d의 뒤): 후보 셋을 `context/BACKLOG.yaml`에 항목으로 적었다. BL-271(분석 화면 일곱), BL-272(사용자가 만드는 알림 규칙과 webhook 전달), BL-273(Kanban 꼴의 화면). 셋 다 `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`이고 개발 task를 가리키지 않는다. 항목의 글은 hook을 받는 길도 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다고 적는다. ADR-039 \"Reference E의 추가\" 5와 차이 분석 6절의 화면 줄이 그 id를 가리킨다. 같은 commit: task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에(IN_REVIEW, `delivery`의 여덟 값, 회차마다의 commit과 판정), `context/HANDOFF.md`에 \"OPS-015 인계\", `context/PROJECT_STATUS.md`에 2026-12-25의 줄, 감사 보고(`context/audits/2026-12-23_BACKLOG_AUDIT.md`)에 \"task OPS-015의 반영\"과 고친 수, registry의 `incremental_checks`에 한 줄. 같은 commit: `checks.py`의 금지 경로 목록에서 기록 파일 넷을 빼고 `RECORDS`로 적었다(감사 보고를 더해 다섯). 8은 그 파일을 기록 파일로 표시하고, 새 14가 기록의 꼴을 본다(registry의 항목 셋, task 기록, 가리키는 id). 출력을 다시 만들었고 README의 해당 문장을 고쳤다. `checks.py`에 주는 base는 이제 합친 main(e0dfb15)이다",
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "where": "독립 리뷰 6차 뒤의 기록의 commit(dc0b2ba와 main e0dfb15를 들인 merge commit cd4df0d의 뒤): 후보 셋을 `context/BACKLOG.yaml`에 항목으로 적었다. BL-272(분석 화면 일곱), BL-273(사용자가 만드는 알림 규칙과 webhook 전달), BL-274(Kanban 꼴의 화면. 번호는 7차 뒤에 옮긴 지금의 것이다: 그 commit에서는 BL-271, BL-272, BL-273이었다). 셋 다 `feature`, `Enhancement`, NEEDS_APPROVAL, `approval_required: decision`이고 개발 task를 가리키지 않는다. 항목의 글은 hook을 받는 길도 ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도 승인하지 않는다고 적는다. ADR-039 \"Reference E의 추가\" 5와 차이 분석 6절의 화면 줄이 그 id를 가리킨다. 같은 commit: task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에(IN_REVIEW, `delivery`의 여덟 값, 회차마다의 commit과 판정), `context/HANDOFF.md`에 \"OPS-015 인계\", `context/PROJECT_STATUS.md`에 2026-12-25의 줄, 감사 보고(`context/audits/2026-12-23_BACKLOG_AUDIT.md`)에 \"task OPS-015의 반영\"과 고친 수, registry의 `incremental_checks`에 한 줄. 같은 commit: `checks.py`의 금지 경로 목록에서 기록 파일 넷을 빼고 `RECORDS`로 적었다(감사 보고를 더해 다섯). 8은 그 파일을 기록 파일로 표시하고, 새 14가 기록의 꼴을 본다(registry의 항목 셋, task 기록, 가리키는 id). 출력을 다시 만들었고 README의 해당 문장을 고쳤다. `checks.py`에 주는 base는 이제 합친 main(e0dfb15)이다",
     "after_round": 6,
     "remaining": "닫는 것은 이 지적을 낸 reviewer다: 6차 뒤의 commit은 두 reviewer가 아직 보지 않았다. 마지막 commit의 CI는 조정 agent가 올린 뒤에 돈다. 항목의 번호는 이 branch가 합친 main(e0dfb15)의 다음 번호다: 다른 열린 PR이 먼저 들어와 같은 번호를 쓰면 조정 agent가 옮긴다",
     "earlier": [
@@ -1105,6 +1236,11 @@
      "round": 6,
      "status": "open",
      "note": "정해 둔 대로 열려 있다. `OPS-015`가 `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`에 0번 나온다. 글은 그 밖에 맞다: ADR-039 175와 README 908이 여전히 후보 셋을 merge 전에 registry에 적는다고 적고 증거 파일이 main에서 후보의 자리가 아니라고 적는다. 뒤의 commit이 담을 것(보고서 7절): registry의 항목 셋(`feature`, `Enhancement`, `NEEDS_APPROVAL`, `approval_required: decision`, ADR-036의 field, hook을 받는 길의 승인 없음), `context/ACTIVE_TASKS.yaml`의 항목, `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`에 회차와 판정, `checks.py`의 `FORBIDDEN`/`CHANGED`와 다시 만든 출력과 README의 문장과 장부의 `remaining`, ADR-039의 5항과 차이 분석의 화면 줄이 registry의 id를 가리키는 것, `validate_bundle.py`의 통과, main(`e0dfb15`)의 병합. 이 회차가 더한 것: 6차를 두 보고서대로 장부에, N10·N11·N12의 글, 한계의 목록에 둘, 마지막 commit의 CI"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. `context/BACKLOG.yaml` 11589, 11626, 11663(항목 셋), `context/ACTIVE_TASKS.yaml` 950(task 기록), `context/HANDOFF.md` 3(\"OPS-015 인계\"), `context/PROJECT_STATUS.md` 144. ADR-039 175와 차이 분석 327이 이제 registry의 항목을 약속하지 않고 기준으로 든다"
     }
    ],
    "other_reviewer_reading": [
@@ -1156,6 +1292,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1190,6 +1331,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -1224,6 +1370,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -1234,7 +1385,8 @@
    "severity": "low",
    "about": "증거의 검사(`checks.py`)가 약속한 기록의 반영을 거절한다. 네 경로가 금지 경로 목록에 있어, 조정 agent가 그 파일들을 이 PR에서 고치면 지금의 PASS가 그대로 다시 나오지 않는다(reviewer: 증거 도구의 backlog)",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "where": "같은 commit: `checks.py`의 금지 경로 목록에서 기록 파일 넷을 빼고 `RECORDS`로 적었다(감사 보고를 더해 다섯). 8은 그 파일을 기록 파일로 표시하고, 새 14가 기록의 꼴을 본다(registry의 항목 셋, task 기록, 가리키는 id). 출력을 다시 만들었고 README의 해당 문장을 고쳤다. `checks.py`에 주는 base는 이제 합친 main(e0dfb15)이다",
     "remaining": "닫는 것은 이 지적을 낸 reviewer다: 6차 뒤의 commit은 두 reviewer가 아직 보지 않았다",
@@ -1265,6 +1417,11 @@
      "round": 6,
      "status": "open",
      "note": "정해 둔 대로 열려 있다. 글은 그 밖에 맞다. 증거가 계획한 기록의 일과 지금의 checker의 범위를 맞게 적는다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. `checks.py` 149–159, 432–437, 742–795, README 854, 1174. 합친 기록의 반영이 고친 checker를 지난다. 따로 적힌 차이 분석의 id의 쌍은 R7-L3으로 냈다"
     }
    ],
    "other_reviewer_reading": [
@@ -1311,6 +1468,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1345,6 +1507,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1355,7 +1522,8 @@
    "severity": "low",
    "about": "이 task의 검사가 문서가 약속한 변경을 금지한다. `checks.py`의 금지 경로 목록에 네 기록 파일이 있어, 약속을 지키는 commit에서 그 목록을 함께 바꾸고 출력을 다시 내지 않으면 exit 1이 된다(reviewer: L9의 반영의 일부로 필요)",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "where": "같은 commit: `checks.py`의 금지 경로 목록에서 기록 파일 넷을 빼고 `RECORDS`로 적었다(감사 보고를 더해 다섯). 8은 그 파일을 기록 파일로 표시하고, 새 14가 기록의 꼴을 본다(registry의 항목 셋, task 기록, 가리키는 id). 출력을 다시 만들었고 README의 해당 문장을 고쳤다. `checks.py`에 주는 base는 이제 합친 main(e0dfb15)이다",
     "remaining": "닫는 것은 이 지적을 낸 reviewer다: 6차 뒤의 commit은 두 reviewer가 아직 보지 않았다",
@@ -1386,6 +1554,11 @@
      "round": 6,
      "status": "open",
      "note": "정해 둔 대로 열려 있다. `checks.py` 123의 `FORBIDDEN`이 여전히 네 기록 파일을 든다. 글은 그 밖에 맞다(README 769)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. `checks.py` 156–162: `FORBIDDEN`이 기록 파일 넷을 더는 들지 않는다. 그 넷은 149–152의 `RECORDS`이고 새 14절이 읽는다. 그 파일들이 바뀐 채로 `checks.py e0dfb15`가 exit 0이다"
     }
    ],
    "other_reviewer_reading": [
@@ -1436,6 +1609,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -1466,6 +1644,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -1496,6 +1679,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ]
   },
@@ -1540,6 +1728,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ]
   },
@@ -1580,6 +1773,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. 동-41이 넘겨받은 목록이 비었을 때 저장된 model로 걸러지는 것이 하나이거나 하나도 없다는 것을 맞게 세운다. 부르는 자리 둘 모두 예외에서 그때의 배열을 그대로 둔다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1625,6 +1823,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. 동-25가 journal을 읽는 것, 파일 이름을 늘어놓는 것, parser에 넘기는 것을 가른다. 참-18과 분석 화면의 후보가 가리키는 글로 그 구분을 지닌다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1669,6 +1872,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1701,6 +1909,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1733,6 +1946,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차 뒤에 열려 있던 지적과 5차의 새 지적의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1766,6 +1984,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ],
    "other_reviewer_reading": [
@@ -1805,6 +2028,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ],
    "other_reviewer_reading": [
@@ -1837,6 +2065,11 @@
      "round": 6,
      "status": "closed",
      "note": "앞서 닫은 것이다. 6차 보고서는 5차의 지적과 관찰, 열려 있던 L9와 N3의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ],
    "other_reviewer_reading": [
@@ -1864,6 +2097,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. 동-61이 올린 것이 놓이는 곳과 main transcript를 가르고, main 파일이 없을 때 돌아가는 것을 적는다. 길이가 0인 조각의 갈래는 R6-L5로 따로 냈고 이 지적을 다시 열지 않는다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1891,6 +2129,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. 동-12와 동-15가 compaction의 갈래의 예외, 그 앞의 되살림, 그 뒤의 정리를 가른다. 생각의 이름과 V04가 고쳐졌다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1918,6 +2161,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. V17이 tree를 만드는 것과 session 상세의 구현을 든다. S01이 process 하나라는 추론을 거두고 client에 대한 말을 좁혔다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1945,6 +2193,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. 동-24가 metadata의 실패, 압축된 길이를 얻지 못하는 것, cache의 재사용을 가르고, 뒤의 읽기 실패의 처리는 보지 않았다고 밝힌다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 앞선 리뷰에서 열려 있던 지적 여덟의 상태를 적었고 이 지적을 다시 열지 않았다(이 지적에 따로 적은 말은 없다. 보고서는 장부가 앞선 지적의 id와 심각도와 상태의 기록을 그대로 지닌다고 적었다)"
     }
    ],
    "other_reviewer_reading": [
@@ -1962,7 +2215,8 @@
    "severity": "low",
    "about": "README가 B22의 귀속의 조건을 잃었다(reviewer의 처분: 증거의 글의 backlog). `Agent`가 아닌 tool event가 main이 working일 때 오거나 맞는 working subagent가 없을 때다. `server/routes/hooks.js` 733–740, 774–779는 다시 붙이는 데에 기다리는 main과 맞는 working subagent를 요구한다. 고친 B22는 그 조건을 적는다. README 539의 요약은 그 밖의 tool event가 가장 깊은 working subagent에 붙는다고 적고 그 조건을 지니지 않는다. 훑기의 EV-ae9b4c63이 그 문장이다. 아래로 옮겨 적은 글의 low 결함이고 B22의 수정을 다시 열지 않는다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "rewritten",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): README의 \"4차 뒤에 고친 것\"의 R4-L1 줄에 tool이 `Agent`가 아닐 때라는 조건을 넣고, 그 줄과 \"5차 뒤에 고친 것\"의 R5-L3 줄이 갈래의 표 B22와 Reference 분석의 동-22를 기준으로 가리키게 했다. 훑기의 EV-c6c10138은 지금의 글에 없는 문장으로 두고 앞의 결과가 그 조건이 빠진 글을 B22와 같다고 적었다는 것을 근거 칸에 적었다",
@@ -1980,6 +2234,11 @@
      "round": 6,
      "status": "open",
      "note": "일부가 열려 있다. main이 waiting이라는 조건과 working subagent의 조건은 되살렸다. README가 `PostToolUse`에 대한 `Agent`의 제외를 여전히 빼고 있다: `server/routes/hooks.js` 774–779는 tool의 이름이 `Agent`가 아닐 것도 요구해서, tool이 `Agent`인 `PostToolUse`는 main이 waiting이고 working subagent가 있어도 main의 귀속으로 남는다. 갈래의 표 B22와 동-22는 그 제외를 지닌다. 훑기의 새 P 줄(EV-c6c10138)은 README가 B22와 같은 조건을 지닌다고 적는다. 자리: README 543, 720, `sweep_results.tsv` 1567. reviewer의 처분: tool 이름의 조건을 되살리거나 B22와 동-22를 바로 가리킨다. 증거의 요약에 대한 것이고 바탕의 귀속 분석은 됐다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. README 548, 725, `sweep_results.tsv` 1567. `Agent`의 제외가 main이 waiting이라는 조건, working subagent의 조건과 함께 되살아났다"
     }
    ],
    "other_reviewer_reading": [
@@ -2014,6 +2273,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. Reference 분석 1035(참-18)가 workflow의 수집이 무엇을 읽는지를 더는 적지 않고 동-44, 동-39, 동-25를 가리킨다. 동-25(848)가 본 줄 셋과 \"inner agent의 파일의 내용을 읽는 줄은 이 셋에 없다\"를 적고, 읽지 않은 함수에 넘기는 줄(`server/lib/workflow-ingest.js` 465–472)을 적는다: reviewer가 clone의 426–474를 다시 읽었고 참이다. backlog 후보(README 912)가 같은 세 항을 가리킨다. EV-3550deb8은 지금의 글에 없는 것으로 적혀 있고 앞의 S가 틀렸다는 말이 있다"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ],
    "other_reviewer_reading": [
@@ -2041,6 +2305,11 @@
      "round": 6,
      "status": "closed",
      "note": "닫혔다. Reference 분석 912가 \"E가 hook의 payload에서 얻지 않는 것 가운데 …\"로 읽히고 그 다섯이 모두 (b)인 것은 아니라고 적는다(귀속은 추론, compaction은 알림의 정규식). 표의 세 줄(902, 903, 908)이 (b)를 읽는 일에 붙이고 동-29, 동-26, 동-39의 (1)을 가리킨다. `b_uses.tsv`의 서른세 줄을 모두 5절에 대어 읽었고 값이나 결과에 붙은 것을 찾지 못했다. (같은 문장에 대해 Codex CLI가 6차에 R6-L1을 냈다: 그 지적은 그 reviewer의 것이다)"
+    },
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "앞서 닫은 것이다. 7차 보고서는 열려 있던 L9, N3, N10, N11, N12의 상태를 적었고 이 지적을 다시 열지 않았다. 보고서는 앞서 닫은 자기의 지적이 다시 열리지 않았다는 6차의 적음이 자기가 뜻한 상태라고 적었다"
     }
    ],
    "other_reviewer_reading": [
@@ -2058,11 +2327,19 @@
    "severity": "low",
    "about": "N9를 고친 글이 받쳐지지 않는 출처의 일반화를 거꾸로 세웠다(reviewer의 처분: 문서의 backlog). 대조의 요약을 읽어 E가 hook의 payload에서 무엇을 얻는지를 정하는 독자의 경우다. Reference 분석 912가 취소, API 오류, subagent의 귀속, model, compaction을 E가 hook의 payload에서 얻지 않는 것으로 묶는다. 바로 위의 표와 읽은 source는 그 일부에 대해 달리 세운다: `hooks.js` 280–288은 session을 만들 때 준 `data.model`을 쓰고, 1008–1024는 알림의 message에서 compaction의 분류를 얻으며, 844–878은 subagent를 맞출 때 payload의 설명, agent의 종류, prompt를 쓴다. 그 기전이 provider의 뜻을 세우는 것은 아니어도 payload가 준 정보를 쓴다: 바꿔 적은 부정의 일반화가 맞지 않다. 같은 표의 909는 error로 끝난 stop의 규칙을 main agent를 error로 둔다로 줄였다: `hooks.js` 809–819는 그 쓰기를 고칠 수 있는 main agent가 있을 때로 조건 짓는다. 효과: P2-002가 payload에서 온 정보와 추론하거나 다른 곳에서 얻은 정보의 구분을 맞지 않게 받을 수 있다. 자리: Reference 분석 905–912, README 702, `sweep_results.tsv` 1474(RA-90e7ebc3). 필요한 수정: 따로 한정한 표의 줄은 두고 묶은 부정의 말을 거둔다. 공식 문서의 요약은 이미 확인되지 않은 것이고 채택의 근거에서 빠져 있어 채택의 결정은 바뀌지 않는다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "rewritten",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): Reference 분석 5.4 (자)의 표 아래의 요약 문장에서 묶은 말(\"E가 hook의 payload에서 얻지 않는 것 가운데\")을 거두고, 그 다섯을 E가 어디서 얻는지는 표의 줄과 항이 저마다 적는다고 적었다(취소와 API 오류는 transcript를 읽어서, 귀속은 추론인데 `SubagentStop`을 맞추는 데에 payload의 값을 먼저 쓴다는 것은 동-22, model은 payload에 있으면 그 값, compaction은 알림이 실어 온 문장의 정규식이라는 것은 동-14). 표의 `Stop`의 줄은 main agent를 error로 두는 것이 그 행이 있고 completed도 error도 아닐 때라는 조건을 넣고 동-10을 가리키게 했다(`hooks.js` 809–819). README의 (b)의 쓰임의 글과 `b_uses.tsv`의 세 줄을 지금의 글에 맞췄고, 훑기의 RA-90e7ebc3은 지금의 글에 없는 문장으로 두었다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 909, 912, README 707. 묶어 적은 payload의 제외를 거뒀고, error로 끝난 stop의 서술에 고칠 수 있는 main agent라는 조건이 있다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2071,11 +2348,19 @@
    "severity": "low",
    "about": "가리키는 글 셋이 전달의 보증에 대해 틀린 항으로 보낸다(reviewer의 처분: 문서와 증거의 backlog). hook을 전달하는 두 파일에 없는 것에 대한 가리킴을 따라가는 독자의 경우다. 세 자리 모두 그 물음을 동-6으로 보낸다. 동-3(Reference 분석 815)이 전달하는 파일에 재시도, 로컬 보관, 순번을 매기는 것이 없다는 것을 적고, 동-6(818)은 event의 schema, 받은 hook을 넣는 것, 중복을 거르는 것에 대한 항이다. source의 구분은 `scripts/hook-handler.js` 46–69, `scripts/hook-transport.js` 54–96, `server/routes/hooks.js` 1411–1422에서 보인다. 수정이 뜻하지 않게 AEOS가 전달을 바꿔 채택한 근거의 자리를 옮겼다. 효과: 그 가리킴을 따라간 독자가 전달을 바꿔 채택한 것을 받치는 비교를 찾지 못한다. 자리: Reference 분석 935, 1023, 차이 분석 322, `sweep_results.tsv` 1485, 1515, 1549. 필요한 수정: 전달하는 파일에 없다는 말은 동-3을 가리키고, 받는 쪽의 순서와 중복 제거에는 동-6을 둔다. 두 항은 이미 있고 AEOS의 바꿔 채택한 근거는 따로 받쳐진다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "pointed",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): 세 자리(Reference 분석 5.5의 \"장애의 감지와 복구\", 5.8의 참-6의 줄, 차이 분석 6절의 \"수집 시스템이 멈춰도\" 줄)에서 전달하는 두 파일에 없던 것은 동-3을, 받는 쪽의 순서와 중복은 동-6을 가리키게 했다. 훑기의 RA-26a53cfe, RA-8432d31f, GAP-e331a538은 지금의 글에 없는 문장으로 두고 앞의 결과가 틀린 항을 가리켰다는 것을 적었다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 935, 1023, 차이 분석 322. 전달하는 파일의 한계는 동-3을, 받는 쪽의 순서와 중복은 동-6을 가리킨다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2091,11 +2376,19 @@
     }
    ],
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "narrowed",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): 쓰는 범위(122–139)는 읽지 않았다: 읽은 줄이 보이는 만큼으로 적었다. Reference 분석 5.9의 P2-003 줄이 동-63을 들고 \"hook 종류의 이름 여섯을 든 상수와 그것으로 설치된 상태를 확인하는 줄\"을 단서로 적는다(그 목록을 hooks 파일에 적는 code는 읽지 않았다고 그 칸에 적었다). 차이 분석 6절의 Hook 줄과 ADR-039 \"Reference E의 추가\" 4의 표 아래 문단도 같은 말로 고쳤다(ADR의 그 줄은 이 task가 더한 줄이다). 동-63의 글(914)은 reviewer가 맞게 한정한다고 적은 그대로 두었다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 914, 1058, 차이 분석 326, ADR-039 173. 가리키는 글이 이름 여섯과 설치된 상태의 확인을 든다. 설치 도구의 쓰는 줄은 밝힌 읽은 범위의 밖에 그대로 있다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2104,11 +2397,19 @@
    "severity": "low",
    "about": "읽은 범위에 대한 말이 적어 둔 범위와 어긋난다(reviewer의 처분: 증거의 backlog). 뒤의 task가 읽었다는 선언으로 어느 source의 범위를 아직 읽어야 하는지를 정하는 경우다. (1) 동-5는 `processEvent` 함수의 줄을 다 읽은 것이 아니라고 적는데, 5.2는 `hooks.js` 520–1700을 전문으로 읽었다고 적고 그 함수는 그 범위 안에 있다. (2) 동-43은 다른 화면은 읽지 않았다고 맺는데, 5.2는 `Sessions.tsx`와 `SessionDetail.tsx`의 일부를 읽었다고 적는다: 뜻한 한정은 다시 읽는 기전에 대한 것으로 보인다. (3) Reference 분석 809는 session 행을 고치는 문장의 SQL을 넓게 빼는데, 읽은 것에는 transcript 경로를 바꾸는 `db.js` 1898과 기다림을 두는 1991–1996이 들어 있다: status를 고치는 문장과 되살리는 문장의 SQL만 적은 범위의 밖이다. 효과: 읽은 기록이 무엇을 다시 쓸 수 있고 무엇을 처음 읽어야 하는지에 대해 어긋난 안내를 준다. 자리: Reference 분석 761, 768, 773, 809, 817, 883, `sweep_results.tsv` 1441. 필요한 수정: 그 말들을 그 기전이나 그 SQL 정의로 한정한다. source 전체를 더 읽을 필요는 없다. 지금의 어긋남은 대체로 적어 둔 범위를 낮춰 말하는 쪽이고 AEOS의 검증 상태를 올리지 않는다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "rewritten",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): 5.2의 범위는 넓히지 않았다. 세 문장을 한정했다. 동-5: 함수의 줄을 다 읽지 않았다는 말을 거두고, 그 함수(5.2가 전문으로 읽었다고 적은 범위 안이다)에서 행을 넣지 않고 돌아가는 갈래를 빠짐없이 세는 일을 하지 않았다고 적었다. 동-43: 다른 화면이 frame을 받아 다시 읽는 자리는 읽지 않았다고 적고, 5.2가 `Sessions.tsx`와 `SessionDetail.tsx`에서 읽었다고 적은 줄이 있다는 것을 적었다. 5.4의 머리: 읽은 범위에 없는 것은 session의 status를 고치는 문장(`updateSession`)과 되살리는 문장(`reactivateSession`)의 SQL 정의이고, session 행을 고치는 다른 문장 가운데 transcript 경로를 바꾸는 것과 기다림을 두고 지우는 것은 읽은 범위에 있다고 적었다. 항의 표(`e_statements.tsv`)의 동-5와 동-43의 칸을 그 글에 맞췄고, 훑기의 RA-16e8f010은 지금의 글에 없는 문장으로 두었다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 809, 817, 883을 761, 764, 768, 773에 대었다. SQL, `processEvent`, 다른 화면에 대한 읽은 범위의 말이 알맞게 좁혀졌다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2117,12 +2418,20 @@
    "severity": "low",
    "about": "덧붙이는 것의 서술에 빈 조각이 성공하는 갈래가 빠져 있다(reviewer의 처분: 원격 수집의 증거의 backlog). 그 밖에는 받아들여지는 transcript의 요청이 빈 base64 값과 지금의 파일 크기와 같은 offset을 주는 경우다. `server/lib/remote-transcript.js` 32–35는 빈 base64 문자열을 받아들이고, 그 길이 0의 buffer는 route의 있는지의 검사(`hooks.js` 2820–2821)를 지난다. 읽었다고 적은 범위 안의 `remote-transcript.js` 164–166은 길이 0의 buffer에 바로 성공을 돌려주고 덧붙일 곳을 열지 않는다. route는 그래도 동기화를 걸 수 있다(`hooks.js` 2838–2845). 효과: 서술을 읽은 사람이 성공한 요청마다 byte를 덧붙이거나 그 파일을 만든다고 여길 수 있다. 올린 경로와 main의 경로를 가른 수정은 그대로 유효하다. 자리: Reference 분석 944의 동-61 (ㄴ)–(ㄷ), `e_statements.tsv` 62. 필요한 수정: 덧붙인다는 서술을 비어 있지 않은 조각으로 한정하거나, 그 수집의 기전을 다음에 쓸 때 길이 0의 아무것도 하지 않는 갈래를 적는다. 비공개 transcript를 얻는 것을 가져오지 않는다는 주된 판정에는 영향이 없다. R5-M1을 다시 열지 않는다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "rewritten",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): 동-61의 (ㄴ)에 적었다: 덧붙이는 함수는 offset의 검사를 지난 뒤에 조각의 길이가 0이면 파일을 열지 않고 성공을 돌려준다(`server/lib/remote-transcript.js` 164–166, 읽은 범위 안이다), 길이 0의 조각이 route의 검사를 지나 거기까지 오는가를 가르는 함수(32–35)는 읽은 범위의 밖이어서 reviewer가 본 것으로 적었다, route는 그 성공 뒤에도 `sync`가 참이면 동기화를 건다(`hooks.js` 2838–2845). (ㄷ)의 \"조각을 앞의 경로에 덧붙이고\"에 길이가 0이 아닐 때라는 말을 붙였다. 항의 표의 동-61의 칸을 그 글에 맞췄다",
     "remaining": "`server/lib/remote-transcript.js` 32–35(base64를 푸는 함수)는 읽지 않았다: 빈 값이 그 함수를 지난다는 것은 reviewer가 본 것이고 이 문서는 그렇게 적는다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 944, `e_statements.tsv` 62. 길이 0의 성공하는 no-op, 그 앞의 offset의 조건, 뒤따를 수 있는 동기화가 적혀 있다. 읽지 않은 base64를 푸는 함수는 reviewer가 본 것으로 그대로 있다: 작성자가 읽은 범위를 넓혀 그것을 주장하지 않았다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2138,11 +2447,19 @@
     }
    ],
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "narrowed",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): Codex CLI의 R6-L3에 적은 것과 같은 일이다: 5.9의 P2-003 줄이 동-63을 들고 \"hook 종류의 이름 여섯을 든 상수\"와 설치된 상태의 확인을 적으며, ADR-039 173의 그 구절을 같은 말로 고쳤다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 1058이 동-63을 들고 \"hook 종류의 이름 여섯을 든 상수와 그것으로 설치된 상태를 확인하는 줄 … 그 목록을 hooks 파일에 적는 code는 읽지 않았다\"고 적는다. ADR-039 173과 차이 분석 326이 같은 말이다. clone의 `scripts/install-codex-hooks.js` 13–20(이름 여섯), 48–53(상태의 확인)"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2151,11 +2468,19 @@
    "severity": "low",
    "about": "task catalog가 ADR-039 89가 바꾼 문장을 그대로 지닌다(reviewer의 처분: 이 PR의 기록 commit에서, 그 전에는 지금대로 받아들일 수 있다). `docs/TASK_CATALOG.md` 85: \"**P3-003**에 닿는 E의 부분은 dashboard가 다시 뜰 때 저장된 상태를 실제에 맞춰 보는 것과 늦게 온 event의 처리다\". 동-18(837)은 이제 뜰 때 하는 둘과 Codex의 sweep마다 하는 하나를 가른다(\"뜰 때만 하는 것이 아니다\": `server/index.js` 1244, 1256–1265). ADR-039 89가 같은 문장을 지녔고 이 회차에 동-18과 동-15를 가리키는 글로 바뀌었다. catalog는 그 회차의 밖이었다(README 769가 그렇게 적으나 \"문장 둘\"로 센다: 이 셋째 문장은 훑기가 고르지 않는다). 판정에는 효과가 없다: 그 문장은 틀린 것이 아니라 항보다 좁고 가리킴이 없으며, task가 출발하는 문서에 있다. 필요한 수정: 그 문장(과 훑기가 고른 두 문장)이 항을 가리키게 한다",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "pointed",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): task catalog의 \"Reference E\" 문단에서 P3-003의 문장이 E의 그 부분을 다시 적지 않고 Reference 분석의 동-18과 동-15를 가리키게 했다(인계에 해당하는 것을 읽은 범위에서 보지 못했다는 말은 그대로다). 훑기가 고른 두 문장에도 가리키는 자리를 붙였다: Google 계열 CLI의 문장은 Reference 분석 5.9를, 공식 hook 대조의 문장은 5.4 (자)를 가리킨다. 그 문단의 task의 목록과 수는 바꾸지 않았다"
-   }
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. `docs/TASK_CATALOG.md` 85: P3-003의 문장이 다시 적지 않고 동-18과 동-15를 가리킨다. E에 대한 다른 두 문장은 5.9와 5.4 (자)를 가리킨다. task의 id 열여섯은 그대로다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2164,11 +2489,61 @@
    "severity": "low",
    "about": "가리킴을 유효하게 지키는 규칙이 증거의 README에만 적혀 있다(reviewer의 처분: 기록 commit에서 5.4의 머리에 한 문장이면 된다. 여기서 밝히고 지니고 갈 한계이고 또 한 회차의 까닭이 아니다). Reference 분석 809가 번호를 정하고(\"번호는 글의 차례이고…\"), 그 번호를 가리키는 자리를 함께 본다는 규칙은 README 764(한계 30)에 있다. 뒤의 task(ADR-039의 정책이 P2-001 … P6-004를 이 문서로 보낸다)가 5.4–5.5의 항을 고치거나 끼워 넣거나 번호를 다시 매기는 경우다. ADR-039의 그 절, 차이 분석 6절, 5.6, 5.8, 5.9, 그리고 고칠 catalog가 번호로 가리킨다: 번호를 다시 매기면 승인된 정책 문서가 말없이 다른 항을 가리키고, 고친 항은 그 항보다 더 말할 수 있는 가리키는 칸을 남긴다. `checks.py`는 든 번호가 있는지만 보고, 이 task의 증거 script여서 뒤의 task가 돌리는 gate가 아니다. 필요한 수정: 5.4의 머리에 한 문장(\"번호는 다시 매기지 않는다; 항을 고치면 그 번호를 가리키는 자리를 함께 본다\")",
    "disposition": {
-    "kind": "fixed",
+    "kind": "closed_by_reviewer",
+    "round": 7,
     "after_round": 6,
     "how": "rewritten",
     "where": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): Reference 분석 5.4의 머리의 \"항의 번호\" 문단에 적었다: 번호는 다시 매기지 않고(항을 더하면 끝 번호 다음을 쓰고 뺀 항의 번호는 다시 쓰지 않는다), 항을 고치는 task는 그 번호를 가리키는 자리(5.6, 5.8, 5.9, 차이 분석 6절, ADR-039 \"Reference E의 추가\", task catalog의 \"Reference E\" 문단, 증거의 표)를 함께 본다",
     "remaining": "그 규칙을 지키게 하는 gate는 없다: 문서의 한 문장이고, 번호가 있는지만 보는 `checks.py`는 이 task의 증거 script다(README의 한계에 적었다)"
+   },
+   "reviewer_status": [
+    {
+     "round": 7,
+     "status": "closed",
+     "note": "닫혔다. Reference 분석 809: \"번호는 다시 매기지 않는다 … 항을 고치는 task는 그 번호를 가리키는 자리(…)를 함께 본다\". `context/HANDOFF.md`의 (다)와 README의 한계 33(824)이 같은 말을 하고, 한계 33은 그것을 지키게 하는 gate가 없다고 솔직하게 적는다"
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-L1",
+   "severity": "low",
+   "about": "backlog의 지시의 절 번호가 틀렸다(reviewer의 처분: 문서와 registry의 출처. backlog). 적힌 소유자 지시의 자리를 따라가 새 기능이 왜 backlog의 분류를 받는지를 세우려는 reviewer나 뒤의 조정 agent의 경우다. `source_adr` 셋(`context/BACKLOG.yaml` 11596, 11633, 11670)과 감사 보고의 절(`context/audits/2026-12-23_BACKLOG_AUDIT.md` 814)이 기존 요구사항을 넘는 기능의 분류에 대한 문장을 지시 35 §6의 것으로 적는다. README 894도 같다. 그 문장은 `context/audits/2026-12-24_OWNER_INSTRUCTION_35.md` 340–341, §5 안에 있다. §6은 344에서 시작하고 구현 때의 Reference의 쓰임에 관한 것이다. 효과: 출처가 권위 있는 지시의 틀린 절을 가리킨다. 옮긴 글의 내용과 실제의 승인 분류는 맞다. 규칙: 지시 35 §5와 ADR-036 결정 4의 출처의 요구. 필요한 수정: 그 기록들의 절 번호를 고친다. M12를 다시 열지 않고 소유자의 결정을 바꾸지 않는다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 7,
+    "how": "rewritten",
+    "where": "독립 리뷰 7차 뒤의 수정(743d07a 뒤의 commit, branch agent/OPS-015-1: main b02e29b를 들인 merge commit 3a83c29의 다음 commit): 항목 셋(지금의 번호 BL-272, BL-273, BL-274)의 `source_adr`의 \"§6\"을 \"§5 (340–341행)\"으로 고쳤다. 감사 보고의 \"task OPS-015의 반영\"의 그 문장을 \"지시 35 §5\"로 고치고 앞의 글이 §6이었다고 적었다. README의 \"바꾼 파일과 까닭\"의 `context/BACKLOG.yaml` 줄을 \"지시 35 §5와 §7\"로 고쳤다. 그 문장을 옮겨 적은 다른 자리(ADR-039 \"Reference E의 추가\" 5, `checks.py`의 인용 목록)는 절 번호를 붙이지 않고 있어 그대로다",
+    "remaining": "그 reviewer가 아직 보지 않았다: 7차 뒤의 commit의 확인은 조정 agent가 PR에 적는다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-L2",
+   "severity": "low",
+   "about": "registry의 description이 적힌 source의 증거를 넘는다(reviewer의 처분: Reference의 증거와 backlog의 서술. backlog). 뒤의 task가 registry의 description을 E가 그 화면이나 전달 기능을 적힌 대로 구현한다는 증거로 쓰는 경우다. 그때의 BL-272(알림 규칙. 지금의 BL-273)가 사용자가 알림 규칙을 만드는 화면과 webhook 전달 기능을 있다고 적는다. 인용한 읽기가 세우는 것: `server/lib/alerts.js` 1–6이 사용자가 정하는 규칙을 적는다, 111–141이 알림을 남기고 내보내고 `dispatchAlert`를 부른다, 규칙을 만드는 route와 화면과 webhook의 구현은 읽지 않았다고 밝혀져 있다. registry는 그 한계를 바로 뒤에 인정하나 첫머리의 사실의 단언은 인용한 읽기를 넘는다. 그때의 BL-271(분석 화면. 지금의 BL-272)도 비슷하게 session의 event와 사용량을 집계해 보이는 분석 화면을 적는다: 적힌 읽기가 세우는 것은 집계 함수와 component의 이름과 import이고, Reference 분석 891과 차이 분석 327이 component의 읽기를 밝혀 한정한다. 자리: `context/BACKLOG.yaml` 11591, 11628, Reference 분석 863, 884, 891, 971, 1032, `conclusions.tsv` 16, 70. 효과: registry를 다시 쓰는 독자가 제안된 기능과 그것을 받치는 구현의 단서를 E에서 확인된 끝에서 끝까지의 동작으로 잘못 받아들일 수 있다. 규칙: 지시 35 §3(259–260), ADR-039의 증거를 다시 쓰는 조항, README 660의 문서 사이의 한정의 규칙. 필요한 수정: 후보의 이름과 소유자에게 묻는 물음은 둔다. 본 집계 함수, 규칙을 평가하는 것, 보내는 호출을 그 source가 세우는 세기로 적는다. description은 이미 읽기의 한계를 밝히고 어느 후보의 분류도 읽지 않은 구현의 확인에 기대지 않는다: 증거의 정밀함의 low다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 7,
+    "how": "narrowed",
+    "where": "독립 리뷰 7차 뒤의 수정(743d07a 뒤의 commit, branch agent/OPS-015-1: main b02e29b를 들인 merge commit 3a83c29의 다음 commit): 두 항목의 description의 첫머리를 고쳐 적었다. 분석 화면의 항목(지금의 BL-272): \"E에는 … 분석 화면이 있다\"를 거두고, 읽은 것이 저장된 event와 사용량의 table을 집계해 돌려주는 함수들(동-44)과 그 집계의 이름을 단 component의 이름과 import(동-46)이며 화면이 무엇을 어떻게 보이는지는 읽지 않았다고 적었다. 알림 규칙의 항목(지금의 BL-273): \"E에는 … 화면과 … 기능이 있다\"를 거두고, 읽은 것이 규칙을 평가하는 module(동-32)이며 그 머리말이 규칙을 사용자가 정하는 것이라고 적고 알림을 낼 때 webhook으로 보내는 함수를 부른다는 것, 규칙을 만드는 route와 화면과 보내는 module은 읽지 않았다는 것을 적었다. 두 항목 모두 이름이 가리키는 것이 그 함수와 이름과 머리말과 호출이 가리키는 기능의 이름이라고 적었다. title, 수용 기준(물음), 활성화 조건, 분류는 그대로다",
+    "remaining": "그 reviewer가 아직 보지 않았다: 7차 뒤의 commit의 확인은 조정 agent가 PR에 적는다. Kanban 꼴의 화면의 항목(지금의 BL-274)의 description과 `conclusions.tsv`의 K02 줄의 앞 칸(4차의 기록이라고 머리 줄이 적는다)은 reviewer가 필요한 수정으로 들지 않아 바꾸지 않았다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-L3",
+   "severity": "low",
+   "about": "번호를 옮기는 지침이 둘째로 적힌 id의 목록을 빠뜨린다(reviewer의 처분: 증거의 checker의 유지. backlog). 합치기 전에 다른 PR이 임시의 registry id를 차지하고 조정 agent가 README의 번호를 옮기는 목록을 따르는 경우다. README 846은 고칠 곳으로 `checks.py`의 `REGISTRY_ITEMS`를 든다. 14절에는 차이 분석을 위한 따로 적힌 쌍 `('BL-271', 'BL-273')`이 또 있다(`checks.py` 153, 790–795). id 셋이 옮겨지고 차이 분석을 그에 맞게 고치면, `REGISTRY_ITEMS`만 바꿔서는 차이 분석의 검사가 옛 id를 찾는다(reviewer가 차이 분석의 글을 memory 안에서 바꿔 확인했다). 효과: 맞게 번호를 옮긴 기록이 증거의 checker에서 실패할 수 있고, 무관한 글에 옛 id가 남아 있으면 그 검사가 뜻한 이음을 잃을 수 있다. 필요한 수정: 차이 분석의 쌍을 같은 기준의 대응에서 끌어내거나 둘째 자리를 목록에 넣는다. 번호를 옮긴 뒤에는 증거를 다시 낸다. 지금의 id와 지금의 checker의 결과에는 영향이 없다: 합칠 때의 조건부의 문제다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 7,
+    "how": "rewritten",
+    "where": "독립 리뷰 7차 뒤의 수정(743d07a 뒤의 commit, branch agent/OPS-015-1: main b02e29b를 들인 merge commit 3a83c29의 다음 commit): 끌어내는 쪽으로 고쳤다. `checks.py`의 14절이 차이 분석에 대는 쌍을 `REGISTRY_ITEMS`에서 얻는다(`REGISTRY_ITEMS_IN_GAP`: 그 목록의 첫째와 셋째). 그 script에서 id를 적는 곳은 `REGISTRY_ITEMS` 하나다. 번호를 옮겼고(id_moves) 증거의 출력을 다시 냈다. README의 번호를 옮기는 목록의 문장에 그 script에서 고칠 곳이 그 하나라고 적었다",
+    "remaining": "그 reviewer가 아직 보지 않았다: 7차 뒤의 commit의 확인은 조정 agent가 PR에 적는다"
    }
   }
  ],
@@ -2465,7 +2840,14 @@
    "about": "`dropHookOnlyHistory`는 `server/lib/codex-ingest.js` 1296에서 불린다(읽지 않은 범위). 동-48의 \"부르는 자리가 있는지는 읽은 범위로 말할 수 없다\"는 맞게 좁힌 것이다. P2-003이 그 호출을 거기서 찾을 것이다",
    "disposition": {
     "what": "글을 바꾸지 않았다. 그 줄은 reviewer가 본 것이고 작성 agent는 읽지 않았다. P2-003이 볼 것으로 이 장부에 남긴다"
-   }
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "할 일이 없다. 장부에 reviewer의 말로 적혀 있고, reviewer의 것으로 돌려 5.2에 더하지 않았다: 맞다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2474,7 +2856,14 @@
    "about": "`conclusions.tsv`의 셋째 칸(\"E에 대해 말하는 것\")이 reviewer가 들지 않은 줄에서는 여전히 4차의 글이다(V09 \"한 자리에서는 E가 같은 bucket에 겹쳐 쓰지 않게 한다\", V18과 K01 \"(b)에서 온다\", V22 \"읽는다\"). V04와 S01은 고쳐졌다. README 704가 앞의 아홉 칸이 4차의 기록이라고 밝히고, 표의 머리는 밝히지 않는다. 표만 읽는 사람이 지나간 말을 지금의 것으로 받아들일 수 있다. 읽을 칸은 새 칸 \"기대는 항\"이다",
    "disposition": {
     "what": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): `conclusions.tsv`의 머리 줄의 칸 이름에 적었다: 둘째부터 아홉째까지는 4차 뒤의 기록이고 지금의 기준은 \"기대는 항\"의 항이다. 줄의 글은 바꾸지 않았다(4차의 기록이다). README의 머리와 \"결론의 표에 더한 칸\"에도 같은 말이 있다"
-   }
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "다뤄졌다. `conclusions.tsv` 1: 셋째 칸의 머리가 3–9째 칸이 4차의 기록이고 기준은 \"기대는 항\"의 칸이라고 적는다. README 5가 머리에 우선의 문장을 지닌다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2483,7 +2872,14 @@
    "about": "ADR-039 171과 Reference 분석 1042가 두 값이 동-45를 가리키는 글로 바뀐 뒤에도 \"(두 값의 CLI에서의 뜻은 확인하지 않았다)\"를 지닌다: \"두 값\"이 그 칸에서 가리키는 것이 없다. 글의 문제일 뿐이다",
    "disposition": {
     "what": "독립 리뷰 6차 뒤의 수정(07d32a6 뒤의 commit, branch agent/OPS-015-1): 두 자리의 괄호를 \"(동-45가 적는 기본 mode의 값과 허용 목록의 값이 CLI에서 무엇을 뜻하는지는 확인하지 않았다)\"로 고쳤다. ADR의 그 줄은 이 task가 더한 줄이다"
-   }
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "다뤄졌다. ADR-039 171과 Reference 분석 1042: \"두 값\"이 \"동-45가 적는 기본 mode의 값과 허용 목록의 값\"으로 바뀌었다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2492,7 +2888,14 @@
    "about": "5.6의 이름 끝의 항의 목록과 5.8의 칸의 가리킴이 같은 집합이 아니다(보기: 참-18은 5.6에서 동-44, 5.8에서 동-44, 동-39, 동-25). reviewer가 보기에 일부러 그런 것이다(이름의 항과 칸의 문맥). 모순은 찾지 못했다",
    "disposition": {
     "what": "글을 바꾸지 않았다. reviewer가 모순이 없다고 적었다: 5.6은 그 이름이 가리키는 항이고 5.8은 그 판정의 칸이 기대는 항이다"
-   }
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "할 일이 없다. 장부에 reviewer의 말로 적혀 있다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2501,7 +2904,14 @@
    "about": "이 head(`07d32a6`)의 PR #54: 열려 있고 `MERGEABLE`이며, \"linux amd64 (integration)\"이 볼 때 대기 중이어서 merge 상태는 `UNSTABLE`이었다. 다른 job 넷은 통과했다. base는 `e0dfb15`로 움직였다",
    "disposition": {
     "what": "작성 agent가 할 일은 main의 병합이다(기록을 반영하는 commit의 앞에 했다). 그 뒤의 commit의 CI는 조정 agent가 올린 뒤에 본다"
-   }
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "지나간 것이다. 이 head(743d07a)의 CI는 7차 보고서의 4절에 있다: PR #54는 열려 있고 `MERGEABLE`이며 run 51644192917이 볼 때 돌고 있었다(job 셋 통과, \"linux amd64 (integration)\"과 \"macos arm64 (go)\"는 대기). 마지막 commit의 CI가 통과했다는 조건은 아직 보이지 않았고 조정 agent가 확인할 것이다"
+    }
+   ]
   },
   {
    "round": 6,
@@ -2510,6 +2920,31 @@
    "about": "물음 (c)의 답에 붙인 것: reviewer가 작성 agent의 읽은 범위의 밖인 `server/db.js` 1851–1859를 읽었다. `updateSession`은 `status = COALESCE(?, status)`이고 `updated_at`을 올리며, `reactivateSession`은 `status = 'active', ended_at = NULL`로 둔다. 좁힌 문장들은 source에서도 참이고 좁힌 것이 가리는 것이 없다",
    "disposition": {
     "what": "글을 바꾸지 않았다. 그 줄은 reviewer가 본 것이고 작성 agent는 읽지 않았다: 5.2에 넣지 않았다"
+   },
+   "later": [
+    {
+     "round": 7,
+     "reviewer": "Claude (새 문맥)",
+     "note": "할 일이 없다. 장부에 reviewer의 말로 적혀 있고, reviewer의 것으로 돌려 5.2에 더하지 않았다: 맞다"
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O-l",
+   "about": "Reference 분석 912가 \"model은 payload에 있으면 그 값을 적고(위 표의 그 줄)\"라고 적는다. 그것이 가리키는 줄(907)은 \"session의 행을 만들 때\"라는 조건을 지니고 source도 그렇다(`hooks.js` 280–288, session이 없을 때의 갈래 안이다). 요약은 그 조건을 빼지만 세 줄 위의 그 줄을 이름하고 줄과 항이 그것을 적는다고 말한다. 한 자리 안이고 어느 판정도 거기에 기대지 않는다: 글의 문제일 뿐이다",
+   "disposition": {
+    "what": "독립 리뷰 7차 뒤의 수정(743d07a 뒤의 commit, branch agent/OPS-015-1: main b02e29b를 들인 merge commit 3a83c29의 다음 commit): Reference 분석 5.4 (자)의 표 아래의 그 구절을 \"model은 session의 행을 만들 때 payload에 있으면 그 값을 적고(위 표의 그 줄)\"로 고쳤다. 그 구절은 훑기가 뽑은 문장과 (b)의 쓰임의 표가 옮긴 글의 밖이어서 증거의 표는 바뀌지 않았다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O-m",
+   "about": "ADR-029 결정 5는 `approval`에 \"`YES`와 날짜\"를 요구한다. 그 값은 날짜를 지시의 기록의 파일 이름으로만 준다(2026-12-24). 날짜를 말로 더하면 그 값이 그것만으로 읽힌다",
+   "disposition": {
+    "what": "독립 리뷰 7차 뒤의 수정(743d07a 뒤의 commit, branch agent/OPS-015-1: main b02e29b를 들인 merge commit 3a83c29의 다음 commit): task 기록의 `delivery.approval`의 머리를 \"YES 2026-12-24(소유자 지시 35의 날짜다: 그 기록의 제목과 파일 이름)\"로 고쳤다. 같은 값에서 항목의 번호를 지금의 것으로 고치고, 검증 조건이 채워졌는지는 `review`와 `ci`의 지금 값이 말한다고 적었다"
    }
   }
  ],
@@ -2577,7 +3012,40 @@
    "reviewer": "Claude (새 문맥)",
    "note": "13절은 항의 번호를 지닌 채 기전을 다시 적는 문장으로도 채워지고, 그 밖의 길도 있다. (1) P는 작성자의 결과 파일의 근거 칸이 있는 번호를 드는 것만 요구한다: 문장을 항에 대지 않는다. (2) 한 자리 밖에서 다시 적는 문장도 B나 N으로 분류되면 지난다. (3) 고르는 낱말이 없는 문장은 목록에 아예 없다: Reference 분석 1058, `TASK_CATALOG.md` 85의 P3-003 문장, ADR-039 164의 첫 열이 그렇다. (4) \"한 자리 안\"은 소절로 정해서 5.1, 5.2, 5.7의 S도 안으로 친다. 그래서 \"한 자리 밖에서 줄로 받쳐진다 0\"은 S라는 표시를 거기서 쓰지 않는다는 뜻이고 E에 대한 것을 거기서 다시 적지 않는다는 뜻이 아니다. 그 밖에 script와 표가 보지 않는 것: 항이 참인가, 다섯 답이 맞는가, 방법의 낱말이 글에 일어난 일과 맞는가, \"항이 적지 않는다\"의 수, (b)의 쓰임이 맞게 갈렸는가와 5절 밖의 (b), 항의 일부(\"동-39의 (1)\"), 결론이 든 항이 그것을 지니는가. README의 한계 20–31은 솔직하다. 둘을 더하면 다 찬다: (i) 위의 네 길, 특히 뽑히지 않은 문장과 B·N으로 분류된 문장은 한 자리 밖에서 꼴의 검사의 밖이라는 것(25와 30이 그것을 품으나 685와 744의 요약은 그보다 세게 읽힌다), (ii) N12: 번호는 자리의 것이고 가리킴을 유효하게 지키는 규칙이 분석에 없다",
    "done": "README의 한계의 목록에 더했다(32, 33). 685와 744의 요약에 그 수가 S라는 표시의 수라는 말을 붙였다. (ii)는 N12로 분석의 5.4의 머리에 적었다"
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "note": "`checks.py`의 14절은 꼴을 본다(겹친 key, source_task가 이 task인 항목 셋과 그 분류, task 기록 하나, delivery의 여덟 값, DONE과 merge와 main 확인의 관계, 이른 backlog의 이음이 없는가, 장부의 head가 review 값에 있는가, 정한 파일들의 task와 id의 가리킴). 승인의 뜻, 지난 리뷰의 판정이 참인가, 목표 Phase가 맞는가, registry의 description과 source 분석이 뜻에서 같은가는 세우지 않는다: README가 그 판단을 리뷰와 registry의 checker에 알맞게 남긴다. 하지 않은 것: 바뀌지 않은 전체 분석의 다시 보기, E의 실행·설치·build, AEOS의 제품 test와 `make check` 전체, 실제 provider의 동작의 확인이나 공급자 문서의 조회, 소유자의 원문과 새 문맥 reviewer의 원래 보고서의 독립된 확보(자기의 여섯 보고서는 적힌 head와 판정에 대었다), GitHub의 실제 CI·보호 규칙·merge 가능 여부, 뒤의 번호 옮김과 PR의 설명의 대응의 확인. 다른 독립 리뷰, 마지막 head의 CI, 남은 merge 조건은 저마다의 증거가 있어야 한다"
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude (새 문맥)",
+   "note": "보지 않은 것: 다른 reviewer의 6차의 적음을 그 reviewer의 보고서에 대는 것(받지 않았다: 꼴과 수, 자기의 것이 바뀌지 않았는지를 보았다), main에서 합쳐 들어온 내용(cd4df0d)은 깨끗한 merge라는 것까지, 바뀌지 않은 분석, 이 범위에서 더한 훑기의 결과의 줄은 README의 요약까지, 아직 하지 않은 번호의 옮김(할 때 고칠 곳은 README 846에 있고 `checks.py`의 14절과 registry의 검사 둘이 한결같이 되었는지를 보인다), Go의 test와 `make check`. `REGISTRY_ITEMS`(153)는 적어 둔 값이고 번호가 옮겨질 때 고칠 곳의 목록에 있다고 적었다",
+   "done": "번호를 옮겼다(id_moves). Codex CLI의 R7-L3으로 그 script의 id가 한 곳이 되었다"
   }
  ],
- "record_application": "6차 뒤의 기록의 commit: main e0dfb15를 합친 뒤(merge commit cd4df0d, 충돌 없음) registry의 항목 셋(BL-271, BL-272, BL-273)과 task 기록, HANDOFF, PROJECT_STATUS, 감사 보고의 절과 수를 적었다. M12, R2-L2, L9, N3의 처분을 그 commit으로 고쳐 적었다: 닫힌 것으로 적지 않았다"
+ "record_application": "6차 뒤의 기록의 commit: main e0dfb15를 합친 뒤(merge commit cd4df0d, 충돌 없음) registry의 항목 셋(그때의 번호는 BL-271, BL-272, BL-273이고 지금의 번호는 BL-272, BL-273, BL-274다: id_moves)과 task 기록, HANDOFF, PROJECT_STATUS, 감사 보고의 절과 수를 적었다. M12, R2-L2, L9, N3의 처분을 그 commit으로 고쳐 적었다: 닫힌 것으로 적지 않았다. 7차에 그 지적을 낸 reviewer들이 넷을 모두 닫았다",
+ "id_moves": {
+  "when": "2026-12-25, 독립 리뷰 7차 뒤(main b02e29b를 들인 merge commit 3a83c29와 그 뒤의 commit)",
+  "why": "PR #55(task P1-001E)가 먼저 main에 들어와 BL-271이 그 task의 항목의 번호가 되었다. 조정 agent의 지시로 이 task의 항목 셋을 하나씩 뒤로 옮겼다. 내용, 분류, 우선순위, 수용 기준, 활성화 조건은 그대로다",
+  "moves": [
+   {
+    "from": "BL-271",
+    "to": "BL-272",
+    "item": "분석 화면 일곱"
+   },
+   {
+    "from": "BL-272",
+    "to": "BL-273",
+    "item": "사용자가 만드는 알림 규칙과 webhook 전달"
+   },
+   {
+    "from": "BL-273",
+    "to": "BL-274",
+    "item": "Kanban 꼴의 화면"
+   }
+  ],
+  "reading": "7차까지의 두 reviewer의 보고서와 이 장부의 reviewer의 글(rounds의 note, findings의 about과 reviewer_status, observations의 about)은 그때의 번호로 적혀 있다. commit 743d07a와 그 제목도 그렇다. 지금의 BL-271은 task P1-001E의 항목이다"
+ }
 }

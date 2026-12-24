@@ -16,23 +16,23 @@
 3. tables of the other documents changed
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
-  context/evidence/OPS-015/README.md: tables 40, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 45, rows with a wrong column count 0
   docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
   docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
   docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
 4. relative links of the documents changed
-  relative links 201, dead 0
+  relative links 209, dead 0
 5. sentences quoted from owner instructions 34 and 35
   quotes 36, not in the recorded text 0, not used in a document 0
 6. tasks named for Reference E
   5.9 table 16, ADR-039 note 16, task catalogue 16: the same
 7. review findings and the statement re-check table
-  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (5, 'c035415', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (6, '07d32a6', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
-  findings 59 [(('Claude (새 문맥)', 'low'), 22), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 16), (('Codex CLI', 'medium'), 20)], observations 27: well formed
-  status the reviewers gave in round 6 to earlier findings: [(('Claude (새 문맥)', 'closed'), 18), (('Claude (새 문맥)', 'open'), 2), (('Codex CLI', 'closed'), 28), (('Codex CLI', 'open'), 3)]
-  author dispositions: [('closed_by_reviewer', 46), ('fixed', 13)]
+  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (5, 'c035415', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (6, '07d32a6', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (7, '743d07a', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'PASS')])]
+  findings 62 [(('Claude (새 문맥)', 'low'), 22), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 19), (('Codex CLI', 'medium'), 20)], observations 29: well formed
+  status the reviewers gave in round 7 to earlier findings: [(('Claude (새 문맥)', 'closed'), 23), (('Codex CLI', 'closed'), 36)]
+  author dispositions: [('closed_by_reviewer', 59), ('fixed', 3)]
   statement rows [78, 36, 36, 4, 2], the summary line says [78, 36, 36, 4, 2]
-8. paths changed since e0dfb15
+8. paths changed since b02e29b
   context/ACTIVE_TASKS.yaml   (record file)
   context/BACKLOG.yaml   (record file)
   context/HANDOFF.md   (record file)
@@ -48,15 +48,18 @@
   context/evidence/OPS-015/cite_ranges.py
   context/evidence/OPS-015/cite_ranges_output.txt
   context/evidence/OPS-015/conclusions.tsv
+  context/evidence/OPS-015/conservation_check.txt
   context/evidence/OPS-015/e_statements.tsv
   context/evidence/OPS-015/flows.tsv
   context/evidence/OPS-015/load_bearing.tsv
+  context/evidence/OPS-015/registry_rules_check.txt
   context/evidence/OPS-015/review_findings.json
   context/evidence/OPS-015/sweep.py
   context/evidence/OPS-015/sweep_check_output.txt
   context/evidence/OPS-015/sweep_list_07d32a6.tsv
   context/evidence/OPS-015/sweep_list_6a24eab.tsv
   context/evidence/OPS-015/sweep_list_720a888.tsv
+  context/evidence/OPS-015/sweep_list_743d07a.tsv
   context/evidence/OPS-015/sweep_list_857d687.tsv
   context/evidence/OPS-015/sweep_list_c035415.tsv
   context/evidence/OPS-015/sweep_list_final.tsv
@@ -69,7 +72,7 @@
   context/BACKLOG.yaml: +117 -0
   context/HANDOFF.md: +8 -2
   context/PROJECT_STATUS.md: +1 -0
-  context/audits/2026-12-23_BACKLOG_AUDIT.md: +64 -9
+  context/audits/2026-12-23_BACKLOG_AUDIT.md: +66 -9
   docs/TASK_CATALOG.md: +3 -1
   docs/adr/ADR-039.md: +62 -0
   docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
@@ -129,9 +132,19 @@
     지금의 글에 없다(R): 11
   결과가 적히지 않은 문장: 0
   RESULT: PASS
-  대상: 작업 tree
+  대상: 743d07a
   뽑은 문장: 1349
   E에 대한 문장이 아니다(N): 928
+  E에 대한 문장: 421
+    줄로 받쳐진다(S): 147
+    한정하는 꼴이다(B): 146
+    항을 가리킨다(P): 128
+    지금의 글에 없다(R): 0
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 작업 tree
+  뽑은 문장: 1378
+  E에 대한 문장이 아니다(N): 957
   E에 대한 문장: 421
     줄로 받쳐진다(S): 147
     한정하는 꼴이다(B): 146
@@ -159,10 +172,10 @@
   working tree list: "backed by lines" outside 5.1-5.5 and 5.7: 0; "points to an item" 128, naming no item or an unknown one 0
   uses of (b) in section 5: 33; b_uses.tsv rows 33 (읽는 일에 붙였다 22, 표시의 뜻을 적거나 붙이지 않는다고 적은 자리 11; fixed this round 9), numbering, words and quoted text: ok; the summary line says [33, 22, 11, 9]
 14. the record application (after review round 6)
-  BL-271: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P6
-  BL-272: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P3
-  BL-273: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P2
-  items whose source_task is OPS-015: BL-271, BL-272, BL-273
-  task OPS-015: status IN_REVIEW; delivery implemented YES, tested YES, pr YES, ci PENDING, review PENDING, approval YES, merged NO, main_verified NO; the review value names the heads of rounds 1, 2, 3, 4, 5, 6: yes
+  BL-272: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P6
+  BL-273: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P3
+  BL-274: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P2
+  items whose source_task is OPS-015: BL-272, BL-273, BL-274
+  task OPS-015: status IN_REVIEW; delivery implemented YES, tested YES, pr YES, ci PENDING, review PENDING, approval YES, merged NO, main_verified NO; the review value names the heads of rounds 1, 2, 3, 4, 5, 6, 7: yes
   record files that do not name the task: 0; item ids missing from ADR-039, the README or the gap analysis: 0
 RESULT: PASS

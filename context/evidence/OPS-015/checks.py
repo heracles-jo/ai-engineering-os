@@ -38,7 +38,7 @@ code. It reads only files of this repository.
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
  10. With a base revision as argument: sweep.py check (beside this
-     file), on the commits review rounds 2, 3, 4, 5 and 6 saw and on the
+     file), on the commits review rounds 2, 3, 4, 5, 6 and 7 saw and on the
      working tree: every listed sentence has a recorded result.
  11. The three tables kept after review round 3. load_bearing.tsv: every
      sentence of sections 5.3-5.5 of the Reference analysis as round 3
@@ -83,7 +83,10 @@ code. It reads only files of this repository.
      eight delivery values, names no backlog ids, and its review value
      names the head of every round of the ledger; every record file
      names the task; ADR-039 and the README name the three items and
-     the gap analysis the two it speaks of. Whether the items are
+     the gap analysis the two it speaks of (the ids are read from
+     REGISTRY_ITEMS in every one of these comparisons: after review
+     round 7 the pair for the gap analysis is no longer written out a
+     second time). Whether the items are
      classified rightly, and whether the registry's own rules hold, is
      not tested here: the second is what
      context/evidence/OPS-009/registry_rules_check.py reads.
@@ -133,6 +136,7 @@ REVIEWED_ROUND_3 = '6a24eab'
 REVIEWED_ROUND_4 = '720a888'
 REVIEWED_ROUND_5 = 'c035415'
 REVIEWED_ROUND_6 = '07d32a6'
+REVIEWED_ROUND_7 = '743d07a'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -150,7 +154,15 @@ RECORDS = [
     'context/BACKLOG.yaml', 'context/ACTIVE_TASKS.yaml', 'context/HANDOFF.md',
     'context/PROJECT_STATUS.md', 'context/audits/2026-12-23_BACKLOG_AUDIT.md',
 ]
-REGISTRY_ITEMS = ['BL-271', 'BL-272', 'BL-273']
+# The registry items of this task, in this order: the seven analysis views,
+# user-made alert rules and webhook delivery, the Kanban-style board. This is
+# the one place in this script that holds the ids. They were BL-271, BL-272
+# and BL-273 at the commit review round 7 saw (743d07a); another change
+# reached main first and took BL-271, so each moved by one.
+REGISTRY_ITEMS = ['BL-272', 'BL-273', 'BL-274']
+# The two of them the gap analysis names (its Screen row): the analysis views
+# and the board.
+REGISTRY_ITEMS_IN_GAP = [REGISTRY_ITEMS[0], REGISTRY_ITEMS[2]]
 # Paths this task must not change (the task's instructions). The first four
 # of RECORDS were here until the record application.
 FORBIDDEN = [
@@ -452,7 +464,7 @@ if run.returncode:
 if len(sys.argv) > 1:
     print('10. sentences with an absolute word and their recorded results (sweep.py)')
     for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, REVIEWED_ROUND_5,
-                REVIEWED_ROUND_6, None):
+                REVIEWED_ROUND_6, REVIEWED_ROUND_7, None):
         args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
         run = subprocess.run(args, capture_output=True, text=True)
         for line in run.stdout.splitlines():
@@ -788,7 +800,7 @@ unnamed = [p for p in RECORDS if 'OPS-015' not in read(p)]
 adr_text = read('docs/adr/ADR-039.md')
 gap_text = read('docs/architecture/COMMAND_CENTER_GAP.md')
 not_named = ([b for b in REGISTRY_ITEMS if b not in adr_text] + [b for b in REGISTRY_ITEMS if b not in readme]
-             + [b for b in ('BL-271', 'BL-273') if b not in gap_text])
+             + [b for b in REGISTRY_ITEMS_IN_GAP if b not in gap_text])
 print('  record files that do not name the task: %d; item ids missing from ADR-039, the README or the gap analysis: %d' % (
     len(unnamed), len(not_named)))
 if unnamed or not_named:
