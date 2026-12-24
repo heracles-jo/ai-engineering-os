@@ -1,14 +1,22 @@
 # -*- coding: utf-8 -*-
 # Reads the registry and git; writes nothing. Not a gate and not run by make or CI: the tool of one reading (OPS-014, after review round 1).
 # For each given item: the commits and paths its text names, and whether each is reachable from a remote ref / is in the tree of HEAD.
+# What it does not show (it only lists; each line is read by hand): whether a report or a session record that the text
+# does not name by path exists; whether a pull request's description or metadata is available (that is not a git ref:
+# what an item needs from it is kept in pr_records.md); whether a file found by its base name is the file meant;
+# whether every field that matters was read (it reads the fields in text_of below); whether an acceptance text's
+# fallback for a missing input is sound.
 # usage (from the repository root, after `git fetch origin`): python3 context/evidence/OPS-014/resorted_inputs.py BL-010 BL-027 ...
 import json, re, subprocess, sys
-def git(*a):
-    return subprocess.run(['git'] + list(a), capture_output=True, text=True).stdout
+def git(*a, **kw):
+    r = subprocess.run(['git'] + list(a), capture_output=True, text=True)
+    if r.returncode != 0 and not kw.get('may_fail'):
+        sys.stderr.write('resorted_inputs: git %s: %s\n' % (' '.join(a), r.stderr.strip())); sys.exit(2)
+    return r.stdout
 reg = json.load(open('context/BACKLOG.yaml', encoding='utf-8'))
 BY = dict((i['id'], i) for i in reg['items'])
 remote = set(git('rev-list', '--remotes=origin').split())
-tree = set(git('ls-tree', '-r', '--name-only', 'HEAD').split('\n'))
+tree = set(p for p in git('ls-tree', '-r', '--name-only', 'HEAD').split('\n') if p)
 dirs = set()
 for p in tree:
     parts = p.split('/')
@@ -31,7 +39,7 @@ for k in sys.argv[1:]:
         full = [c for c in remote if c.startswith(h)]
         if full: print('  object %s  commit on a remote ref' % h)
         else:
-            local = git('cat-file', '-t', h).strip()
+            local = git('cat-file', '-t', h, may_fail=True).strip()
             print('  object %s  ON NO REMOTE REF%s' % (h, ' (in the local object store of the machine this was run on, as a %s)' % local if local else ' (not in this object store either)'))
     if not seen: print('  commits named: none')
     ps = []

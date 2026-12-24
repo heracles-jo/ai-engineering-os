@@ -1,4 +1,4 @@
-conservation check of context/BACKLOG.yaml (267 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (269 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
@@ -62,10 +62,12 @@ B  member lines of the candidates, matched by their source: 978 rows
       - compose:p1-006-evidence-and-measuring-tool-lows "옮긴 뒤 "돌리지 않은 것"" -> BL-130 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (mutation_browser_tls.py, probe_compose_errors.py); BL-232 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (rendering_before_after.py)
       - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
       - ui_events:ui-spec-overview-workers-gaps "/workers update/drain" -> BL-116 / ui-spec-overview-workers-gaps / /workers update/drain (drain의 몫); BL-138 / ui-spec-overview-workers-gaps / /workers update/drain (update의 몫)
-E  candidates of open items whose member lines are in another item as well: 32 pairs
+E  candidates of open items whose member lines are in another item as well: 35 pairs
       - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
       - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
+      - audit_trace:p1-004b-open-lows-docs (BL-091) / BL-268: hand statement
       - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
+      - backup:p1-004c-open-lows-docs (BL-091) / BL-268: hand statement
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-182: a clause of the carried text is recorded as moved to BL-182
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-183: a clause of the carried text is recorded as moved to BL-183
       - compose:p1-006-evidence-and-measuring-tool-lows (BL-130) / BL-232: a clause of the carried text is recorded as moved to BL-232
@@ -95,6 +97,7 @@ E  candidates of open items whose member lines are in another item as well: 32 p
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
+      - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: hand statement
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
         30  hand table
        451  same item
