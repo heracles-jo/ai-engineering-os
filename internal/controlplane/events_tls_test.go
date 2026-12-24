@@ -79,7 +79,11 @@ type eventTransport struct {
 	server *http.Server
 	pipe   *eventPipe
 	reader *eventReader
-	state  http.ConnState
+	state  atomic.Int32
+}
+
+func (trp *eventTransport) connState() http.ConnState {
+	return http.ConnState(trp.state.Load())
 }
 
 func openEventTLS(t *testing.T, proto string, handler http.Handler) *http.Response {
@@ -114,7 +118,7 @@ func (trp *eventTransport) open(t *testing.T, proto string, handler http.Handler
 		TLSConfig:   &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}},
 		Handler:     handler,
 		IdleTimeout: 60 * time.Second,
-		ConnState:   func(_ net.Conn, state http.ConnState) { trp.state = state },
+		ConnState:   func(_ net.Conn, state http.ConnState) { trp.state.Store(int32(state)) },
 	}
 	trp.server = srv
 	scheme := "https"
@@ -352,8 +356,8 @@ func (s *endingStream) shutdown(t *testing.T, calls int) {
 		t.Fatal(err)
 	}
 	synctest.Wait()
-	if s.state != http.StateClosed || s.pipe.writing.Load() || time.Since(start) != 10*time.Second {
-		t.Fatalf("after %v: state=%v writing=%v", time.Since(start), s.state, s.pipe.writing.Load())
+	if s.connState() != http.StateClosed || s.pipe.writing.Load() || time.Since(start) != 10*time.Second {
+		t.Fatalf("after %v: state=%v writing=%v", time.Since(start), s.connState(), s.pipe.writing.Load())
 	}
 }
 
@@ -395,12 +399,12 @@ func TestHTTP1EventTermination(t *testing.T) {
 					time.Sleep(limit + time.Second)
 					synctest.Wait()
 					if !errors.Is(s.pipe.firstErr, os.ErrDeadlineExceeded) || s.pipe.failedAt.Sub(start) != limit {
-						t.Fatalf("after %s: state=%v writing=%v first write error=%v at %v", time.Since(start), s.state, s.pipe.writing.Load(), s.pipe.firstErr, s.pipe.failedAt)
+						t.Fatalf("after %s: state=%v writing=%v first write error=%v at %v", time.Since(start), s.connState(), s.pipe.writing.Load(), s.pipe.firstErr, s.pipe.failedAt)
 					}
 					time.Sleep(4 * time.Second) // allow 5s total for TLS close_notify
 					synctest.Wait()
-					if s.state != http.StateClosed {
-						t.Fatalf("connection still %v", s.state)
+					if s.connState() != http.StateClosed {
+						t.Fatalf("connection still %v", s.connState())
 					}
 				})
 			})
@@ -417,8 +421,8 @@ func TestHTTP2EventTermination(t *testing.T) {
 			// (return credit) until after the server closes the stream.
 			s.ev.Close()
 			synctest.Wait()
-			if !s.returned || s.state != http.StateIdle || s.flush.calls != 1 || s.flush.err != nil {
-				t.Fatalf("at zero credit: returned=%v state=%v", s.returned, s.state)
+			if !s.returned || s.connState() != http.StateIdle || s.flush.calls != 1 || s.flush.err != nil {
+				t.Fatalf("at zero credit: returned=%v state=%v", s.returned, s.connState())
 			}
 			if b, err := io.ReadAll(resp.Body); err != nil || string(b) != s.ready {
 				t.Fatalf("body %q, error %v", b, err)
@@ -452,8 +456,8 @@ func TestHTTP2EventTermination(t *testing.T) {
 				// Even IdleTimeout's GOAWAY needs the connection writer.
 				time.Sleep(65 * time.Second)
 				synctest.Wait()
-				if s.state != want || !s.pipe.writing.Load() || s.pipe.firstErr != nil {
-					t.Fatalf("state=%v writing=%v err=%v", s.state, s.pipe.writing.Load(), s.pipe.firstErr)
+				if s.connState() != want || !s.pipe.writing.Load() || s.pipe.firstErr != nil {
+					t.Fatalf("state=%v writing=%v err=%v", s.connState(), s.pipe.writing.Load(), s.pipe.firstErr)
 				}
 				// HTTP/2 reports Idle to the hook, but the outer
 				// net/http connection still waits for ServeConn.
