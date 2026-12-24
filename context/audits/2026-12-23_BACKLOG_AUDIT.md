@@ -898,7 +898,7 @@ PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 
 - **목표 Phase는 묻는 때의 목표다.** 후보의 기록(`context/evidence/OPS-015/README.md`의 "backlog 후보")은 목표가 소유자의 답에 달렸다고 적고 가장 가까운 자리를 들었다. registry는 열린 항목마다 목표 Phase를 적게 하므로, 그 가까운 자리 가운데 물음을 낼 task가 있는 Phase로 적었다: BL-272는 P6(독립된 Observability 화면을 계획할 때), BL-273은 P3(watchdog의 조치의 정책을 계획할 때), BL-274는 P2(세션의 목록 화면을 계획할 때). 소유자가 다르게 정하면 그때 고친다.
 - **기존 항목은 하나도 고치지 않았다**(merge한 `main` b02e29b의 registry와 항목마다, 칸마다 견주었다: 달라진 것은 새 항목 셋과 `incremental_checks`의 한 줄뿐이다. commit 8a73436에서 견준 것이다: 그 뒤의 commit 5248481이 BL-056과 `incremental_checks`의 또 한 줄을 고쳤고, 그것은 task P1-001E의 merge 기록이며 이 task의 일이 아니다). 7차 뒤에 새 항목 셋의 `source_adr`의 절 번호와, BL-272와 BL-273의 description의 첫머리를 고쳤다(Codex CLI의 R7-L1, R7-L2: 후보의 이름과 물음은 그대로다).
 - **Worker가 provider의 hook을 받는 길은 항목으로 만들지 않았다.** 정해진 것도 승인된 것도 없는 설계의 질문이고, 답이 나는 자리와 그 길에 걸리는 별도 승인은 ADR-039 "Reference E의 추가" 4의 표 아래 문단이 적는다. 새 항목 셋도, BL-077과 BL-227도 그 길을 승인하지 않는다.
-- task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에 더했다(IN_REVIEW. `delivery`의 여덟 값). 그 task의 `backlog_ids`는 없다: 새 항목 셋은 소유자의 결정을 기다리는 항목이어서 개발 task를 가리키지 않는다(registry 규칙 7).
+- task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에 더했다(IN_REVIEW. `delivery`의 여덟 값. 그때의 상태다: 아래 "merge 뒤의 기록 (OPS-015: 2026-12-25, `main` 61699d7)"에서 DONE이 되었다). 그 task의 `backlog_ids`는 없다: 새 항목 셋은 소유자의 결정을 기다리는 항목이어서 개발 task를 가리키지 않는다(registry 규칙 7).
 
 ### 새 항목 (3)
 
@@ -938,6 +938,22 @@ PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 
 
 - `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` b02e29b에서도 0: 그 commit의 따로 낸 checkout에서 돌렸다. 처음 적은 때의 `main` e0dfb15에서도 0이었다). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표(`conservation_map.json`)는 고치지 않았다. 새 flag도 새 예외도 없다. 돌린 명령과 결과: `context/evidence/OPS-015/README.md`의 "돌린 검사와 결과". 두 검사의 출력은 그 directory의 `registry_rules_check.txt`와 `conservation_check.txt`에 두었다(7차 뒤).
 - 검사가 보지 못하는 것: 새 항목의 분류(`decision`), 목표 Phase, `approval_reason`, 관련 요구사항의 ID는 작성자의 읽기다(ADR-036 한계 12, 15). 검사는 칸이 있는지와 값의 꼴, 그리고 이 문서와 HANDOFF와 PROJECT_STATUS의 수가 registry에서 다시 센 수와 같은지를 본다. 그 읽기가 맞는지는 독립 리뷰가 본다.
+
+### merge 뒤의 기록 (OPS-015: 2026-12-25, `main` 61699d7)
+
+PR #54(task OPS-015)가 2026-12-25 05:42 +09:00에 `main`에 들어왔다(61699d7. UTC로는 2026-12-24T20:42:35Z). ADR-036 적용 세부 6의 "PR merge 완료"대로 그 merge가 사실을 바꾼 항목만 보았다. 이 절은 task OPS-015의 작성 agent가 그 뒤에 merge되는 PR #56의 branch(`agent/P1-004K-1`)의 commit으로 적었다: PR은 자기의 `merged`와 `main_verified`를 채울 수 없다. 아래 "task P1-004K의 기록"은 그 task의 것이고 이 절이 건드리지 않았다. 독립 리뷰는 따로 받는다.
+
+- **task OPS-015는 DONE이다.** `delivery`의 `ci`, `review`, `merged`, `main_verified`를 근거와 함께 적었다(명령과 출력: [`delivery_check.txt`](../evidence/OPS-015/delivery_check.txt)). 마지막 commit `cbfa420`의 확인은 PR #54에 있고 장부([`review_findings.json`](../evidence/OPS-015/review_findings.json))의 9차와 `last_confirmation`에 옮겼다: Codex CLI PASS(R8-M1과 R8-L1을 닫았다. 새 low R9-L1), 새 문맥의 Claude reviewer PASS(N13을 닫았다. 새 관찰 O-o). 낸 reviewer가 닫지 않은 것은 R9-L1 하나다(low).
+- **그 PR이 끝낸 항목은 없다.** task OPS-015는 `backlog_ids`가 없고 어느 항목의 `related_task`도 아니다. ADR-036 적용 세부 2가 task가 DONE이 되는 변경에서 채우라는 `related_pr`, `related_commit`, `verification_evidence`는 그 task가 맡았던 항목의 것이다: 채울 항목이 없다.
+- **BL-272, BL-273, BL-274는 고치지 않았다.** 그 task가 등록한 항목이고(`source_task`, `source_pr`) 그 task가 맡은 항목이 아니다. 셋 다 소유자의 결정을 기다리는 NEEDS_APPROVAL 그대로다(`decision`, `approval_status`는 pending): 이 merge는 그 셋을 승인하지도 끝내지도 않는다. 셋의 번호는 `main`의 번호가 되었다(이 PR이 merge되기 전에 같은 번호가 쓰이면 다시 옮긴다고 적어 둔 일은 남지 않았다). 그 항목들의 note의 끝의 "이 고침들은 그 reviewer가 아직 보지 않았다"는 7차 뒤의 글이다: 그 지적(R7-L1, R7-L2)은 그 reviewer가 8차에 닫았고 그 기록은 장부에 있다.
+- **그 merge로 시작 조건이 채워진 항목도 없다.** `dependencies`, 활성화 조건, 목표 시점이 PR #54나 task OPS-015를 기다리는 항목을 찾았다: 0개다. task OPS-015를 `depends_on`에 든 task도 없다.
+- **R9-L1을 고쳤다**(Codex CLI, low). task P1-001H의 `delivery.review`의 문장이 두 reviewer를 모두 구현한 provider가 아닌 쪽으로 적고 있었다: ADR-027은 첫 reviewer에게만 그것을 구한다. 조정 agent의 지시로 그 reviewer가 든 예문으로 고쳐 적고 날짜와 앞의 글을 붙였다. registry는 바뀌지 않았다. 그 reviewer의 확인을 기다린다: 닫힌 것이 아니다.
+- **O-o에는 지금 고친 것이 없다**(Claude reviewer의 관찰: TODO인 task P1-001H가 `delivery`를 가졌고 그 `approval`이 `NO`로 시작한다). ADR-029 결정 5와 검사 R12에서 지금 고치라는 규칙을 찾지 못했다. reviewer가 든 때는 그 task에 diff가 생길 때다.
+- **task P1-001E의 merge 기록에 났던 두 지적이 닫혔다.** 위 "merge 기록의 독립 리뷰 뒤"가 "낸 reviewer가 닫는다"고 적은 R8-M1과 N13을 그 reviewer들이 9차에 닫았다([장부](../evidence/P1-001E/review_findings.json)의 `merge_record_review`의 `confirmation`).
+
+수의 변화(이 변경의 앞 commit `0476706` → 지금): registry의 수는 모두 그대로다(바뀐 항목 0, 새 항목 0. `incremental_checks`에 한 줄을 더했다). `context/ACTIVE_TASKS.yaml`의 task는 66 그대로이고 상태마다의 수가 움직였다: DONE 39 → 40, IN_REVIEW 3 → 2(TODO 21, IN_PROGRESS 2, BLOCKED 1은 그대로다). 문서 앞쪽의 통계 표, 승인 표, 전체 표의 행은 바뀌지 않았다(BL-272, BL-273, BL-274의 행도 그대로다).
+
+검사: `context/evidence/OPS-009/registry_rules_check.py` 걸린 것 0, `context/evidence/OPS-009/conservation_check.py` 걸린 것 0. task OPS-015의 증거 directory의 둔 출력은 `cbfa420`의 것이고 merge 뒤에 다시 내지 않았다([증거 README](../evidence/OPS-015/README.md)의 "merge 뒤의 기록"). 적용 세부 2가 그 세 항목에 구하는 것이 없다는 것은 작성자의 읽기이고 검사가 보지 않는다: 독립 리뷰가 본다.
 
 ## task P1-004K의 기록 (2026-12-25, `main` e0dfb15)
 

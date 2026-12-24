@@ -122,6 +122,12 @@
    "main": "61699d7",
    "why": "task P1-004K(PR #56)의 merge의 차례. PR #54(task OPS-015)가 들어온 main(61699d7)을 합쳤다(merge commit 8321b9c). main이 BL-272·BL-273·BL-274(task OPS-015의 항목 셋)를 실어, 이 task의 기록이 같은 번호로 적어 두었던 항목 셋의 번호를 조정 agent가 준 대로 옮겼다: BL-272 → BL-275(기다리는 항목), BL-273 → BL-276(reviewer B의 O1의 항목, task P1-004M), BL-274 → BL-277(BL-056에서 온 줄 다섯의 항목, task P1-004N). 바뀐 것은 번호와 그것을 적은 자리다(그 항목들의 `id`, BL-048·BL-056·BL-109의 `moved`의 `to`, 두 task의 `backlog_ids`, 감사 보고서의 표의 행 여섯, 장부, 증거 README). main의 항목은 main 그대로다. BL-056은 main의 칸(PARTIALLY_IMPLEMENTED, task P1-001H)에 이 기록의 `to` 다섯과 note의 덧붙임을 더했다. 그 밖에: BL-109의 줄 하나(Codex CLI의 M2의 남은 몫)에 `severity` low를 적었다(그 reviewer가 c8303a0의 리뷰에서 매겼다). 소유자 지시 37의 원문 기록을 더하고 그 지시를 든 글이 그 자리를 가리키게 했다(reviewer B의 R5-L1). 새 검사와 새 field는 없다. 합친 뒤의 수: 항목 277(main 274에 셋), 열린 것 232, READY 26, PARTIALLY_IMPLEMENTED 4, SCHEDULED 74, BLOCKED 25, NEEDS_APPROVAL 103, 열린 `merge` 68, 묶인 줄 1396(main 1371에 25), task 66. 이 변경 자체가 움직인 수는 없다: main의 수와 이 기록의 수가 합쳐진 것이다",
    "record": "context/evidence/P1-004K/README.md의 \"main 61699d7을 합친 뒤의 기록\"과 장부 context/evidence/P1-004K/review_findings.json의 `id_moves`"
+  },
+  {
+   "date": "2026-12-25",
+   "main": "61699d7",
+   "why": "PR #54(task OPS-015)가 main에 들어왔다(squash merge 61699d7, 2026-12-24T20:42:35Z. merge 뒤 main의 CI run 51663670329 성공). 그 merge가 사실을 바꾼 항목만 보았다(ADR-036 적용 세부 6의 \"PR merge 완료\"): 그 PR이 끝낸 항목은 없고, 그 merge로 시작 조건이 채워진 항목도 없다. task OPS-015를 DONE으로 적는 변경이다. 그 task는 `backlog_ids`가 없고 어느 항목의 `related_task`도 아니다: 적용 세부 2가 task가 DONE이 되는 변경에서 채우라는 `related_pr`, `related_commit`, `verification_evidence`는 그 task가 맡았던 항목의 것이어서 채울 항목이 없다. 그 task가 등록한 BL-272, BL-273, BL-274는 고치지 않았다: 소유자의 결정을 기다리는 NEEDS_APPROVAL 그대로이고(`decision`, pending), 이 merge는 그 셋을 승인하지도 끝내지도 않는다. 셋의 번호는 main의 번호가 되었다. `dependencies`, 활성화 조건, 목표 시점이 PR #54나 task OPS-015를 기다리는 항목은 없다(찾았다: 0). 바뀐 항목 없음, 새 항목 없음, 새 검사와 새 field 없음. registry의 수는 모두 그대로다. `context/ACTIVE_TASKS.yaml`의 task는 66 그대로이고 DONE이 39 → 40, IN_REVIEW가 3 → 2다. 이 줄은 그 뒤에 merge되는 PR #56의 branch에서 task OPS-015의 작성 agent가 적었다(task P1-004K의 기록과 그 task의 항목은 건드리지 않았다)",
+   "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task OPS-015의 반영\"의 \"merge 뒤의 기록 (OPS-015: 2026-12-25, `main` 61699d7)\", context/evidence/OPS-015/README.md의 \"merge 뒤의 기록\"과 context/evidence/OPS-015/delivery_check.txt"
   }
  ],
  "rules": [

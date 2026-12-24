@@ -1023,6 +1023,51 @@ PR #55가 먼저 main에 들어와 BL-271이 task P1-001E의 항목의 번호가
 | 금지된 경로(`checks.py`의 8) | 걸린 것 0. `b02e29b`에 대어 바뀐 경로는 이 task의 것과 `context/evidence/P1-001E/` 아래의 파일 다섯(`5248481`, `b5cc64e`)이다 |
 | 더한 줄 19153개의 개인 정보 검사(합친 main `b02e29b`에 대어 더한 줄이다. 다른 task의 두 commit의 줄이 함께 들어 있다) | 걸린 것 22. "7차 리뷰 뒤에 다시 돌린 것"의 표와 같은 것들이다: 개인 정보는 0개다 |
 
+## merge 뒤의 기록 (2026-12-25, `main` 61699d7)
+
+PR #54가 2026-12-25 05:42 +09:00에 `main`에 들어왔다(squash merge `61699d7`. UTC로는 2026-12-24T20:42:35Z). 이 절은 그 뒤에 merge되는 PR #56의 branch(`agent/P1-004K-1`)에서 이 task의 작성 agent가 적었다: PR은 자기의 `merged`와 `main_verified`를 채울 수 없다. 작성자의 기록이고 독립 리뷰가 아니다. **이 절을 담은 commit은 어느 reviewer도 읽지 않았다.**
+
+- **merge의 사실.** `61699d7`의 tree가 리뷰와 CI를 지난 `cbfa420`의 tree와 같고 부모는 `b02e29b` 하나다. `cbfa420`의 CI run 51661541015는 job 다섯이 성공이다. merge 뒤 `main`의 CI run 51663670329는 성공이고 linux amd64의 job 넷이 돌았다: macos arm64 (go)는 그 run에서 skipped다(돌지 않은 것이다. workflow가 그 job을 pull_request에서만 돌린다). 감사 도구는 `MERGED_INTO_MAIN`을 낸다. 명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다.
+- **마지막 commit의 확인(독립 리뷰 9차).** 두 reviewer가 `cbfa420`을 읽었고(범위 `b1daf78..cbfa420`) 판정은 낸 그대로다: Codex CLI PASS, 새 문맥의 Claude reviewer PASS. 조정 agent가 두 보고서를 전했고 PR의 댓글에 적었다. 장부([`review_findings.json`](review_findings.json))에 9차와 `last_confirmation`을 적었다: 지적 66, 관찰 31. 낸 reviewer가 닫은 것이 65이고 닫히지 않은 것은 R9-L1 하나다.
+
+| 지적 | 낸 reviewer와 심각도 | 9차 뒤의 상태 |
+|---|---|---|
+| R8-M1 | Codex CLI, medium | 그 reviewer가 닫았다(`b5cc64e`에서). 이 task의 작성 agent가 고친 것이 아니다 |
+| R8-L1 | Codex CLI, low | 그 reviewer가 닫았다(`cbfa420`에서) |
+| N13 | Claude reviewer, low | 그 reviewer가 닫았다 |
+| O-n | Claude reviewer, 관찰 | 뜻한 대로 답해졌다고 그 reviewer가 적었다 |
+| R9-L1 | Codex CLI, low(9차의 새 지적) | task P1-001H의 `delivery.review`의 문장에 낸 것이다. 이 절을 담은 commit이 고쳤다. 그 reviewer가 아직 보지 않았다: 닫힌 것이 아니다 |
+| O-o | Claude reviewer, 관찰(9차의 새 관찰) | 결함이 아니라고 적었다. 지금 고친 것이 없다 |
+
+- **R9-L1.** task P1-001H의 `delivery.review`는 "구현한 provider가 아닌 reviewer 둘이 한다(ADR-027)"고 적고 있었다. ADR-027은 첫 reviewer에게만 다른 provider를 구하고, 둘째 reviewer는 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer다. 그 문장은 task P1-001E의 기록 작성 agent의 글이다(`b5cc64e`): 조정 agent의 지시로 그 reviewer가 든 예문으로 고쳐 적고, 고친 날짜와 앞의 글을 그 값의 뒤에 적었다. 그 task의 다른 값은 고치지 않았다.
+- **O-o.** task P1-001H는 TODO인데 `delivery`를 가졌고 그 `approval`이 `NO`로 시작한다. ADR-029 결정 5는 여덟 값의 첫 낱말로 `NO`를 받고 `approval`을 `N/A`, `PENDING`, `YES`로 푼다. diff가 없는 지금은 그 셋 가운데 참인 것이 없고, 검사 R12는 TODO인 task를 보지 않는다: 지금 고치라는 규칙을 찾지 못해 고치지 않았다. reviewer가 든 때는 그 task에 diff가 생길 때다(HANDOFF의 "OPS-015 인계"에 적어 두었다). PR의 댓글은 O-o도 merge 기록에서 고친다고 적는다: 그 문장과 다르다는 것을 이 기록의 보고에서 조정 agent에게 알린다.
+- **task 기록.** status는 DONE이다. `delivery`의 `implemented`, `tested`, `pr`, `ci`, `review`, `merged`, `main_verified`에 새 값을 적고 앞의 글을 그 뒤에 두었다. `approval`은 그대로다. 위 "기록의 반영 (6차 뒤)"의 "status는 IN_REVIEW다"는 그때의 글이다.
+- **registry의 항목 셋(BL-272, BL-273, BL-274)은 고치지 않았다.** 이 merge는 그 셋을 승인하지도 끝내지도 않는다: 소유자의 결정을 기다리는 그대로다. ADR-036 적용 세부 2가 task가 DONE이 되는 변경에서 채우라는 칸(`related_pr`, `related_commit`, `verification_evidence`)은 그 task가 맡았던 항목의 것이고, 이 task는 맡은 항목이 없다(`backlog_ids` 없음). `incremental_checks`에 이 merge의 한 줄을 더했다. 감사 보고의 "task OPS-015의 반영"에 "merge 뒤의 기록 (OPS-015: 2026-12-25, `main` 61699d7)"을 더했다.
+- **task P1-001E의 장부.** R8-M1과 N13은 그 task의 merge 기록에 낸 것이어서 그 task의 장부(`context/evidence/P1-001E/review_findings.json`)에도 있다. 조정 agent의 지시로 그 둘을 낸 reviewer가 닫은 것으로 고쳐 적고 9차의 두 보고서를 출처로 적었다. 그 장부의 다른 지적은 건드리지 않았다.
+
+**이 directory의 둔 출력은 `cbfa420`의 것이다. merge 뒤에 다시 내지 않았다.** `checks_output.txt`, `cite_ranges_output.txt`, `sweep_check_output.txt`, `sweep_results.tsv`, `sweep_list_final.tsv`, `registry_rules_check.txt`, `conservation_check.txt`가 그렇다.
+
+- `checks.py b02e29b`는 `b02e29b`에 대어 바뀐 경로를 모두 읽는다. `main`에 들어간 뒤의 tree에는 다른 task의 변경이 함께 있다: 이 절을 담은 commit의 tree(PR #56의 branch다)에서 돌리면 8이 task P1-004K가 바꾼 제품 code와 test의 파일 열여섯을 금지된 경로로 낸다. 이 task의 변경 때문이 아니다. 그 script는 고치지 않았다(검증 script를 고치는 일은 조정 agent에게 먼저 알릴 일이다).
+- 그 tree에서 `checks.py b02e29b`를 한 번 돌려 본 결과는 아래 표에 있다. 그 출력은 두지 않았다.
+- 두 registry 검사의 둔 출력도 `cbfa420`의 것이다(항목 274, task 64). 이 절을 담은 commit의 tree의 수(항목 277, task 66)에는 task P1-004K의 기록의 것이 함께 들어 있다.
+- 이 절의 문장은 훑기의 결과(`sweep_results.tsv`)에 없다: 훑기의 목록과 결과를 다시 내지 않았다.
+
+**merge 기록의 commit 직전의 tree에서 돌린 것**(2026-12-25. `make check`와 Go의 test는 돌리지 않았다).
+
+| 검사 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | `PASS: …`의 한 줄, exit 0 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, `total flagged: 0`(항목 277, task 66) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, `flagged: 0` |
+| `mise exec -- make docs-check` | exit 0 |
+| `git diff --check` | 출력 없음 |
+| 두 context 파일(`context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`)과 두 장부의 JSON 읽기 | 겹친 key 없음 |
+| registry의 대조(이 변경의 앞 commit `0476706`의 registry에 항목마다, 칸마다) | 항목 277개가 모두 같다. `incremental_checks`는 앞의 열아홉 줄이 같고 한 줄이 늘었다 |
+| task 목록의 대조(`0476706`에 대어) | task 66개 가운데 다른 것은 둘이다: OPS-015(`status`, `acceptance_result`, `note`, `delivery`의 일곱 값)와 P1-001H(`delivery.review`) |
+| `python3 context/evidence/OPS-015/checks.py b02e29b` | exit 1, `RESULT: FAIL (17)`. 열여섯은 8의 금지된 경로다(task P1-004K가 바꾼 `cmd/controlplane/`의 여덟, `internal/controlplane/`의 일곱, `internal/events/`의 하나: 이 task의 변경이 아니다). 하나는 10의 작업 tree의 훑기다: 이 절의 문장 17개에 결과가 적혀 있지 않다(훑기의 결과를 다시 내지 않았다). 리뷰가 본 commit 여섯의 훑기와 9의 인용의 검사는 `RESULT: PASS`다. 7: 1차–9차, 지적 66, 관찰 31, `well formed`. 9차에서 reviewer가 앞선 지적에 낸 상태는 Codex CLI 닫힘 41, Claude reviewer 닫힘 24다. 작성 agent의 처분: reviewer가 닫은 것 65, 고쳤다 1(R9-L1). 14: status DONE, `delivery`의 여덟 값이 모두 YES로 시작하고 `review`가 회차 아홉의 head를 든다 |
+| 더한 줄의 개인 정보 검사(`0476706`에 대어 더한 줄) | 더한 줄 637개에서 걸린 것 0 |
+| ADR-039 | 건드리지 않았다(`git diff --stat 0476706 -- docs/`의 출력이 없다) |
+
 ## 바꾼 파일과 까닭
 
 이 task의 시작 base(`b0eca3d`)와의 차이다. 문서에서 지운 줄은 Reference 분석의 여섯과 task catalog의 하나뿐이다: 수와 이름을 맞췄거나 E에 대한 문장을 이어 붙인 줄이다. 아래의 기록 파일 다섯의 줄은 마지막에 합친 main `b02e29b`에서 commit `8a73436`까지의 차이다(`git diff --numstat b02e29b 8a73436`): 이 task가 그 commit까지 그 파일들에 한 일의 수다. 그 뒤의 commit들(task P1-001E의 기록인 `5248481`과 `b5cc64e`, 이 task의 그 뒤의 commit)을 넣어 HEAD를 `b02e29b`에 댄 수는 가장 뒤의 "다시 돌린 것"의 표에 있다. 8차 뒤에 고쳐 적었다: 앞의 글은 그 끝을 밝히지 않았다(Codex CLI의 R8-L1). 6차 뒤에 합친 main `e0dfb15`와의 차이는 "6차 리뷰 뒤에 다시 돌린 것"의 표에 있다.
