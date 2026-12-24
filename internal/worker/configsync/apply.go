@@ -40,6 +40,9 @@ type tree struct {
 	// fault, when set, is asked before each step that changes the
 	// directory. Tests make an application fail with it.
 	fault func(step, path string) error
+	// flushed, when set, is told each time the log of a journal is put on
+	// the disk. Tests count by it.
+	flushed func()
 	// wrote, when set, is given each path of the directory before it is
 	// changed (the staging directory aside): Run tells by it what a look
 	// did itself.
@@ -322,7 +325,10 @@ type outcome struct {
 // it (ledger.Unplaced). A file is not written under a directory of
 // another spelling either: it would be found under that name, and be
 // missing under its own.
-func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
+//
+// A path that is uncertain (ledger.Uncertain) is not changed whatever it
+// holds: it waits for the user (ADR-037 A 2).
+func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, uncertain map[string]conflict) (outcome, error) {
 	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
@@ -340,6 +346,13 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		now, err := t.look(p)
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
+		}
+		if _, waits := uncertain[p]; waits {
+			if now != want {
+				out.drift++
+			}
+			out.kept[p] = true
+			continue
 		}
 		respelled := false
 		if now != absent || want != absent {
@@ -479,4 +492,22 @@ func (t tree) removeEmpty(name string) {
 // fault of the revision or the directory.
 func contextErr(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// syncEach syncs each of files (fsync), up to n at a time.
+func syncEach(files []*os.File, n int) error {
+	errs := make(chan error, len(files))
+	slots := make(chan struct{}, max(n, 1))
+	for _, f := range files {
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots }()
+			errs <- f.Sync()
+		}()
+	}
+	var first error
+	for range files {
+		first = errors.Join(first, <-errs)
+	}
+	return first
 }

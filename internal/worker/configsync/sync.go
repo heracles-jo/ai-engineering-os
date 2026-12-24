@@ -211,6 +211,8 @@ type Syncer struct {
 	maxBundle int
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
+	// flushed is told each flush of a journal's log. Tests set it.
+	flushed func()
 	// now is the clock. Tests set it.
 	now func() time.Time
 	// chanceOf, when set, is where Run's jitter falls in its range, in
@@ -558,7 +560,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault, wrote: wrote, unheld: func() {
+	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, unheld: func() {
 		// Once a scope, for as long as the Worker runs.
 		if !s.unheld[sc.ID] {
 			s.unheld[sc.ID] = true
@@ -792,7 +794,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if _, waits := s.stalled[sc.ID]; waits {
 			// Counted, not written; the record holds the count, which a
 			// look that leaves before its report reports (stateOf).
-			if found, err := t.plan(l.Files, l.Files, false, nil); err == nil {
+			if found, err := t.plan(l.Files, l.Files, false, nil, l.Uncertain); err == nil {
 				report.Drift = found.drift
 				if l.Drift != found.drift {
 					l.Drift = found.drift
@@ -801,7 +803,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					}
 				}
 			}
-		} else if drift, err := s.settle(ctx, dir, t, r, l); err == nil {
+		} else if drift, err := s.settle(ctx, dir, t, r, &l); err == nil {
 			report.Drift = drift
 			if l.Drift != drift {
 				l.Drift = drift
@@ -1461,14 +1463,31 @@ func (r *Report) failed(id, reason string) bool {
 	return true
 }
 
-// conflicts lists the conflicts of l by path.
+// uncertain lists the paths of l that are uncertain where what they held
+// differs from what the revision has, as conflicts (what a report and the
+// status can say of them).
+func (l ledger) uncertain() []Conflict {
+	var out []Conflict
+	for p, c := range l.Uncertain {
+		if _, also := l.Conflicts[p]; !also && c.Mine != l.Files[p] && c.Mine != unsafe {
+			out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: l.Files[p]})
+		}
+	}
+	return out
+}
+
+// conflicts lists the conflicts of l by path, and, of the owner's own
+// scope, the paths that are uncertain (uncertain).
 func (l ledger) conflicts() []Conflict {
-	if len(l.Conflicts) == 0 {
+	if len(l.Conflicts) == 0 && len(l.Uncertain) == 0 {
 		return nil
 	}
-	out := make([]Conflict, 0, len(l.Conflicts))
+	out := make([]Conflict, 0, len(l.Conflicts)+len(l.Uncertain))
 	for p, c := range l.Conflicts {
 		out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
+	}
+	if l.Kind == "user" {
+		out = append(out, l.uncertain()...)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
@@ -1777,7 +1796,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if err != nil {
 		return ledger{}, err
 	}
-	found, err := t.plan(sentFrom(*l, took), next.Files, own, l.Unplaced)
+	found, err := t.plan(sentFrom(*l, took), next.Files, own, l.Unplaced, l.Uncertain)
 	if err != nil {
 		return ledger{}, err
 	}
@@ -1862,12 +1881,8 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			}
 		}
 	}
-	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf, merged); err != nil {
-		// A path the Worker's file was not in as it put it is a
-		// conflict now, and stays one (owner decision 28).
-		if herr := hold(err, l, dir); herr != nil {
-			return ledger{}, errors.Join(err, herr)
-		}
+	if err := s.change(ctx, dir, t, r, l, next, changes, blobOf, merged); err != nil {
+		// A path that ended uncertain is marked in l already (change).
 		return ledger{}, err
 	}
 	// The packs of other revisions are no longer needed.
@@ -2039,7 +2054,8 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 // says (the Worker's file was not there as it put it) makes the
 // application fail as changed meanwhile, the rest undone: a *conflicted
 // says which.
-func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
+func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledger, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
+	from := *l
 	var want []string
 	for _, c := range changes {
 		if _, made := merged[c.After]; c.After != "" && !made {
@@ -2058,40 +2074,82 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		return data, ok
 	}
 	j := &journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
-	save := func(j *journal) error { return j.save(dir) }
-	if err := save(j); err != nil {
-		return err
+	a := application{
+		dir: dir, l: l, content: content,
+		undo:   func(p *placer) error { return s.undo(ctx, dir, p, r, from) },
+		record: func() error { return next.save(dir) },
+		warn: func(msg string, err error) {
+			s.log.Warn(msg, "scope", from.ScopeID, "errorClass", telemetry.Class(err))
+		},
 	}
-	p, err := t.begin(j, save)
+	err = t.apply(a, j)
+	var notUndone *errNotUndone
+	if errors.As(err, &notUndone) {
+		// The journal and the staging directory stay: the first look
+		// after the retry time (stalled) undoes again before it does
+		// anything else, and the looks before it leave the scope alone.
+		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err))
+		return refuse("apply.not_undone")
+	}
+	return err
+}
+
+// application is what placing one application needs of its caller.
+type application struct {
+	// dir is the directory of the scope's records; l, its record as it is
+	// (what ends uncertain is marked in it).
+	dir string
+	l   *ledger
+	// content is the new content of the changes, by SHA-256.
+	content func(sha256 string) ([]byte, bool)
+	// undo undoes what p did (it gives p what the changes replaced).
+	undo func(p *placer) error
+	// record writes the record of the revision applied.
+	record func() error
+	warn   func(msg string, err error)
+}
+
+// errNotUndone: an application failed, and undoing it failed too. The
+// journal and the staging directory stay for the next undoing.
+type errNotUndone struct{ err, cause error }
+
+func (e *errNotUndone) Error() string { return "configsync: not undone: " + e.err.Error() }
+func (e *errNotUndone) Unwrap() error { return e.cause }
+
+// apply places the changes of the journal j (ADR-037 A): their content is
+// staged, each change is made, the moves made are durable, and then the
+// record of the revision is written (a.record). Where anything fails
+// before the record is written, what was done is undone. What ends
+// uncertain is marked in the record before anything of the journal goes
+// (ADR-037 A 2): no look publishes it, and no restart forgets it.
+func (t tree) apply(a application, j *journal) error {
+	p, log, err := t.started(a.dir, j)
 	if err != nil {
-		if rerr := removeJournal(dir); rerr != nil {
-			return rerr
-		}
 		return err
 	}
+	defer log.close()
 	defer p.close()
 	fail := func(cause error) error {
-		if undoErr := s.undo(ctx, dir, p, r, from); undoErr != nil {
-			// The journal and the staging directory stay: the first look
-			// after the retry time (stalled) undoes again before it does
-			// anything else, and the looks before it leave the scope
-			// alone.
-			s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))
-			return refuse("apply.not_undone")
+		undoErr := a.undo(p)
+		if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
+			return errors.Join(cause, err)
 		}
-		held := p.conflicts()
-		if err := removeJournal(dir); err != nil {
+		if err := t.check("marked", ""); err != nil {
+			return err
+		}
+		if undoErr != nil {
+			return &errNotUndone{err: undoErr, cause: cause}
+		}
+		if err := removeJournal(a.dir); err != nil {
 			return err
 		}
 		// What a merge replaced was kept for this undoing, and for the
 		// one after a stop: with the journal gone it has no use.
-		dropKept(dir)
-		if len(held) > 0 {
-			return &conflicted{cause: cause, paths: held}
-		}
+		dropKept(a.dir)
 		return cause
 	}
-	if err := p.stage(changes, content); err != nil {
+	changes := j.Changes
+	if err := p.stage(changes, a.content); err != nil {
 		return fail(err)
 	}
 	if err := p.commit(changes); err != nil {
@@ -2100,48 +2158,82 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 	if err := t.check("record", ""); err != nil {
 		return fail(err)
 	}
-	if err := next.save(dir); err != nil {
+	// What was moved stays moved, and the journal says so, before the
+	// record says the revision is applied.
+	if err := p.durable(changes); err != nil {
 		return fail(err)
+	}
+	if err := a.record(); err != nil {
+		return fail(err)
+	}
+	if err := t.check("recorded", ""); err != nil {
+		return err
 	}
 	if _, err := p.clean(); err != nil {
 		// Applied. The journal stays, and the next look empties the
 		// staging directory by it (recover).
-		s.log.Warn("the staging directory could not be emptied", "scope", from.ScopeID, "errorClass", telemetry.Class(err))
+		a.warn("the staging directory could not be emptied", err)
 		return nil
 	}
-	if err := removeJournal(dir); err != nil {
+	if err := removeJournal(a.dir); err != nil {
 		return err
 	}
-	dropKept(dir)
+	dropKept(a.dir)
 	return nil
 }
 
-// conflicted is an application that failed as changed meanwhile with
-// paths that ended as owner decision 28 says: what each holds stays, and
-// is a conflict (in the owner's own scope).
-type conflicted struct {
-	cause error
-	paths map[string]conflict
+// started writes the head of the journal j under dir, starts its log, and
+// begins placing (tree.begin). Where it cannot begin, nothing of the
+// journal stays.
+func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
+	if err := j.save(dir); err != nil {
+		return nil, nil, err
+	}
+	log, err := createLog(dir)
+	if err != nil {
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	log.nosync = log.nosync || t.unsynced
+	p, err := t.begin(j, log)
+	if err != nil {
+		log.close()
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	return p, log, nil
 }
 
-func (c *conflicted) Error() string { return c.cause.Error() }
-func (c *conflicted) Unwrap() error { return c.cause }
-
-// hold records the conflicts of err in l (the owner's own scope), at once:
-// no look publishes such a path before the user resolves it.
-func hold(err error, l *ledger, dir string) error {
-	var c *conflicted
-	if !errors.As(err, &c) || l.Kind != "user" {
+// durable makes what the placer moved, and what its journal says of it,
+// durable.
+func (p *placer) durable(changes []change) error {
+	if err := p.sync(); err != nil {
+		return err
+	}
+	if p.t.unsynced {
 		return nil
 	}
-	if l.Conflicts == nil {
-		l.Conflicts = map[string]conflict{}
+	paths := make([]string, 0, len(changes))
+	for _, c := range changes {
+		paths = append(paths, c.Path)
 	}
-	for p, cf := range c.paths {
-		if before, already := l.Conflicts[p]; already {
-			cf.Base = before.Base
+	return p.t.flushDirs(paths)
+}
+
+// mark records in l the paths that ended uncertain (ADR-037 A 2), at once
+// and durably: in either kind of scope, no look publishes such a path,
+// puts anything there or takes anything from it before the user resolves
+// it.
+func mark(u map[string]conflict, l *ledger, dir string) error {
+	if len(u) == 0 {
+		return nil
+	}
+	if l.Uncertain == nil {
+		l.Uncertain = map[string]conflict{}
+	}
+	for p, c := range u {
+		if before, already := l.Uncertain[p]; already {
+			c.Base = before.Base
 		}
-		l.Conflicts[p] = cf
+		l.Uncertain[p] = c
 	}
 	return l.save(dir)
 }
@@ -2267,10 +2359,11 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 
 // recover undoes an application that did not end, judging each path
 // again from what is there (ADR-037 A 6): the journal says what the
-// Worker did, not what it planned. A path that ends as owner decision 28
-// says is a conflict of l (hold). Of an application that ended (the
-// ledger was written), or of files written where none was (put), only the
-// staging directory is emptied.
+// Worker did, not what it planned. A path that ends uncertain is marked
+// in l before anything of the journal goes (mark). Of an application that
+// ended (the ledger was written), or of files written where none was
+// (put), the moves a stop cut short are settled and the staging directory
+// is emptied.
 func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l *ledger) error {
 	j, err := loadJournal(dir)
 	if err != nil {
@@ -2282,45 +2375,89 @@ func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l *led
 		dropKept(dir)
 		return t.sweep()
 	}
-	save := func(j *journal) error { return j.save(dir) }
-	p, err := t.resume(j, save)
+	a := application{
+		dir: dir, l: l,
+		undo: func(p *placer) error { return s.undo(ctx, dir, p, r, *l) },
+	}
+	ended := j.ToCommit == l.GitCommit || j.Kind == "put"
+	if !ended {
+		s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
+	}
+	return t.recover(a, j, ended)
+}
+
+// recover takes up the journal j after a stop (ADR-037 A 6): the moves a
+// stop cut short are settled from what is at their two ends; an
+// application that ended (its record was written) is left as it is, one
+// that did not is undone. What ends uncertain is marked in the record
+// before anything of the journal goes. Then the staging directory is
+// emptied, and the journal goes.
+func (t tree) recover(a application, j *journal, ended bool) error {
+	log, err := openLog(a.dir)
+	if err != nil {
+		return err
+	}
+	log.nosync = log.nosync || t.unsynced
+	defer log.close()
+	p, err := t.resume(j, log)
 	if err != nil {
 		return err
 	}
 	defer p.close()
-	if j.ToCommit == l.GitCommit || j.Kind == "put" {
+	if err := p.settleAll(); err != nil {
+		return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+	}
+	if ended {
+		// A save that came out when a file was put (put), and was to go
+		// back in place when the stop came, goes back now: it is the
+		// user's latest (ADR-037 A 1).
 		for _, c := range j.Changes {
-			if st := j.Steps[c.Path]; st != nil {
-				if err := p.settle(c.Path, st); err != nil {
-					return err
-				}
+			st := j.Steps[c.Path]
+			if st == nil || st.Save == nil || st.Uncertain {
+				continue
 			}
+			if err := p.resumeGive(c.Path, st); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
+				return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+			}
+		}
+		if err := p.sync(); err != nil {
+			return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+		}
+		if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
+			return err
+		}
+		if err := t.check("marked", ""); err != nil {
+			return err
 		}
 		if _, err := p.clean(); err != nil {
 			return err
 		}
-		dropKept(dir)
-		return removeJournal(dir)
+		dropKept(a.dir)
+		return removeJournal(a.dir)
 	}
-	s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
-	if err := s.undo(ctx, dir, p, r, *l); err != nil {
-		return fmt.Errorf("configsync: undo the unfinished application: %w", err)
+	if j.Version == 1 {
+		p.fromVersion1()
 	}
-	if held := p.conflicts(); len(held) > 0 {
-		if err := hold(&conflicted{cause: refuse("apply.changed_meanwhile"), paths: held}, l, dir); err != nil {
-			return err
-		}
+	undoErr := a.undo(p)
+	if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
+		return errors.Join(undoErr, err)
 	}
-	dropKept(dir)
-	return removeJournal(dir)
+	if err := t.check("marked", ""); err != nil {
+		return err
+	}
+	if undoErr != nil {
+		return fmt.Errorf("configsync: undo the unfinished application: %w", undoErr)
+	}
+	dropKept(a.dir)
+	return removeJournal(a.dir)
 }
 
 // settle brings the directory to the revision of l without changing which
 // revision that is: files that went missing are written again. It returns
-// how many files differ because they were changed here. (The shared
-// scope: a path that ends as owner decision 28 says is drift.)
-func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l ledger) (int, error) {
-	found, err := t.plan(l.Files, l.Files, false, nil)
+// how many files differ because they were changed here. (A path that ends
+// uncertain is marked in l.)
+func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledger) (int, error) {
+	found, err := t.plan(l.Files, l.Files, false, nil, l.Uncertain)
 	if err != nil {
 		return 0, err
 	}
@@ -2328,15 +2465,18 @@ func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l ledge
 		return found.drift, nil
 	}
 	held, err := s.put(ctx, dir, t, r, l, found.changes)
-	return found.drift + len(held), err
+	return found.drift + held, err
 }
 
 // place writes the files of the revision of l at paths, where nothing is:
 // files of the owner's own scope that were never put in the directory. A
-// path that ends as owner decision 28 says is a conflict of l (hold).
+// path that ends uncertain is marked in l.
 func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledger, paths []string) error {
 	changes := make([]change, 0, len(paths))
 	for _, p := range paths {
+		if _, u := l.Uncertain[p]; u {
+			continue
+		}
 		if want := l.Files[p]; want != absent {
 			changes = append(changes, change{Path: p, After: want})
 		}
@@ -2344,74 +2484,67 @@ func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if len(changes) == 0 {
 		return nil
 	}
-	held, err := s.put(ctx, dir, t, r, *l, changes)
-	if len(held) > 0 {
-		if herr := hold(&conflicted{cause: refuse("apply.changed_meanwhile"), paths: held}, l, dir); herr != nil {
-			return errors.Join(err, herr)
-		}
-	}
+	_, err := s.put(ctx, dir, t, r, l, changes)
 	return err
 }
 
 // put makes changes that each write a file of the revision of l where
 // none is, through a journal of its own: a stop leaves each file written
-// whole and the revision's, and the staging directory is emptied after
-// it (recover). A path that ends as owner decision 28 says is returned.
-func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l ledger, changes []change) (map[string]conflict, error) {
+// whole and the revision's, and the staging directory is emptied after it
+// (recover). A path somebody put a file at meanwhile is left (it is
+// theirs); one that ends uncertain is marked in l before the journal goes.
+// It returns how many ended uncertain.
+func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger, changes []change) (int, error) {
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true
 	}
-	contents, err := s.contents(ctx, ctx, r, l, need)
+	contents, err := s.contents(ctx, ctx, r, *l, need)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	content := func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
 		return data, ok
 	}
 	j := &journal{Version: journalVersion, Kind: "put", FromCommit: l.GitCommit, ToCommit: l.GitCommit, ToRevision: l.RevisionID, Changes: changes}
-	save := func(j *journal) error { return j.save(dir) }
-	if err := save(j); err != nil {
-		return nil, err
-	}
-	p, err := t.begin(j, save)
+	p, log, err := t.started(dir, j)
 	if err != nil {
-		if rerr := removeJournal(dir); rerr != nil {
-			return nil, rerr
-		}
-		return nil, err
+		return 0, err
 	}
+	defer log.close()
 	defer p.close()
-	end := func() error {
-		if _, err := p.clean(); err != nil {
-			return err
+	end := func(err error) (int, error) {
+		held := len(p.uncertainties())
+		if merr := mark(p.uncertainties(), l, dir); merr != nil {
+			return held, errors.Join(err, merr)
 		}
-		return removeJournal(dir)
+		if _, cerr := p.clean(); cerr != nil {
+			return held, errors.Join(err, cerr)
+		}
+		return held, errors.Join(err, removeJournal(dir))
 	}
 	if err := p.stage(changes, content); err != nil {
-		return nil, errors.Join(err, end())
+		return end(err)
+	}
+	err = p.commitAll(changes, true)
+	if ruleOf(err) == "apply.changed_meanwhile" {
+		// Somebody put a file there meanwhile: it is theirs and is left
+		// as it is (the next survey finds it, as any change made here).
+		// The other files are written all the same.
+		err = nil
+	}
+	if err == nil {
+		err = p.durable(changes)
 	}
 	written := 0
-	var failed error
-	for i, c := range changes {
-		err := p.commitOne(i, c)
-		switch {
-		case err == nil:
+	for _, c := range changes {
+		if st := j.Steps[c.Path]; st != nil && st.Placed != nil && !st.Uncertain {
 			written++
-		case ruleOf(err) == "apply.changed_meanwhile":
-			// Somebody put a file there meanwhile: it is theirs and is
-			// left as it is (the next survey finds it, as any change
-			// made here). The other files are written all the same.
-		default:
-			failed = err
-		}
-		if failed != nil {
-			break
 		}
 	}
 	if written > 0 {
 		s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
 	}
-	return p.conflicts(), errors.Join(failed, end())
+	return end(err)
 }

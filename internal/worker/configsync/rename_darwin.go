@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"errors"
+	"os"
 
 	"golang.org/x/sys/unix"
 )
@@ -30,4 +31,20 @@ func renameErr(err error, how renameHow) error {
 		return errNoSwap
 	}
 	return pathErr(err)
+}
+
+// flushAll makes what was written to files durable: each is pushed to the
+// drive (fsync), and then the drive's cache is flushed once for all of
+// them (F_FULLFSYNC), which is what fsync alone does not do on macOS.
+func (t tree) flushAll(files []*os.File) error {
+	if len(files) == 0 {
+		return nil
+	}
+	for _, f := range files {
+		if err := unix.Fsync(int(f.Fd())); err != nil {
+			return err
+		}
+	}
+	_, err := unix.FcntlInt(files[0].Fd(), unix.F_FULLFSYNC, 0)
+	return err
 }

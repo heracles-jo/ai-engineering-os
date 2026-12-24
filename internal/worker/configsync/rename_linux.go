@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"errors"
+	"os"
 
 	"golang.org/x/sys/unix"
 )
@@ -32,3 +33,8 @@ func renameErr(err error, how renameHow) error {
 	}
 	return pathErr(err)
 }
+
+// flushAll makes what was written to files durable: each is synced
+// (fsync), several at a time, so that the file system can commit them
+// together.
+func (t tree) flushAll(files []*os.File) error { return syncEach(files, 16) }

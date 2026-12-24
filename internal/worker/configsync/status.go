@@ -28,7 +28,9 @@ type ScopeStatus struct {
 
 	// Pending is how many changes of this PC wait to be published.
 	Pending int
-	// Conflicts are the files changed here and in the scope, by path.
+	// Conflicts are the files changed here and in the scope, by path, and
+	// the files whose state the Worker could not establish (ADR-037 A 2),
+	// which wait for resolve: in the shared scope, those only.
 	Conflicts []Conflict
 	// Unsynced are the files that are not sent, by path, with the rule
 	// each breaks; "held" is a file that was here before the Worker
@@ -79,6 +81,10 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		st := ScopeStatus{ScopeID: l.ScopeID, Name: kindDirs[l.Kind], Seq: l.Seq, Files: len(l.Files), Drift: l.Drift}
 		if l.Refused != nil {
 			st.RefusedReason = l.Refused.Reason
+		}
+		if l.Kind != "user" {
+			st.Conflicts = l.uncertain()
+			sort.Slice(st.Conflicts, func(i, j int) bool { return st.Conflicts[i].Path < st.Conflicts[j].Path })
 		}
 		if l.Kind == "user" {
 			st.Pending, st.Conflicts, st.Unsynced = l.Pending, l.conflicts(), l.Why

@@ -388,3 +388,58 @@ func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 func (t tree) moveToKept(d *staging, name, p string) error {
 	return t.move(d, name, p, noReplace, false)
 }
+
+// moveIn renames from to to, both names of the staging directory,
+// replacing nothing. Where no rename says so, by a hard link and the
+// removal of from.
+func (t tree) moveIn(d *staging, from, to string) error {
+	err := renameAt(d.fd, from, d.fd, to, noReplace)
+	if errors.Is(err, errNoSwap) {
+		if err := d.link(from, to); err != nil {
+			return err
+		}
+		return d.unlink(from)
+	}
+	return err
+}
+
+// createFile makes the file p of the scope, replacing nothing and
+// following no link, to write and to read back.
+func (t tree) createFile(p string) (*os.File, error) {
+	dir, err := t.dirAt(path.Dir(p))
+	if err != nil {
+		return nil, err
+	}
+	defer unix.Close(dir)
+	fd, err := unix.Openat(dir, path.Base(p), unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
+	if err != nil {
+		return nil, pathErr(&os.PathError{Op: "create", Path: p, Err: err})
+	}
+	return os.NewFile(uintptr(fd), p), nil
+}
+
+// flushDirs makes the names in the directories of paths, and in the
+// staging directory, durable: what was moved there stays moved after the
+// machine stops.
+func (t tree) flushDirs(paths []string) error {
+	seen := map[string]bool{}
+	var dirs []*os.File
+	defer func() {
+		for _, f := range dirs {
+			f.Close()
+		}
+	}()
+	for _, p := range append([]string{tmpDir + "/x"}, paths...) {
+		dir := path.Dir(p)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		fd, err := t.dirAt(dir)
+		if err != nil {
+			continue // gone, or no directory now: nothing of the Worker's is there
+		}
+		dirs = append(dirs, os.NewFile(uintptr(fd), dir))
+	}
+	return t.flushAll(dirs)
+}

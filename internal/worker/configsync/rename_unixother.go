@@ -2,7 +2,11 @@
 
 package configsync
 
-import "golang.org/x/sys/unix"
+import (
+	"os"
+
+	"golang.org/x/sys/unix"
+)
 
 // renameAt: this system has no exchange and no rename that replaces
 // nothing (errNoSwap): the Worker places as it did before, with a warning
@@ -16,3 +20,6 @@ func renameAt(fromDir int, from string, toDir int, to string, how renameHow) err
 	}
 	return nil
 }
+
+// flushAll makes what was written to files durable, one by one.
+func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }

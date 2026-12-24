@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-
+	"sync"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
@@ -17,7 +18,10 @@ import (
 const (
 	ledgerFile  = "state.json"
 	journalFile = "journal.json"
-	repoDir     = "repo.git"
+	// logFile is the journal's record of what the Worker did at each
+	// path, one line at a time (journalLog).
+	logFile = "journal.log"
+	repoDir = "repo.git"
 	// lockFile, in the directory of all scopes, is what one process at
 	// a time holds while it follows.
 	lockFile = "lock"
@@ -39,10 +43,11 @@ const (
 	// does not read this one, and so does not follow with a record it
 	// would misread.
 	ledgerVersion = 2
-	// journalVersion is the form of the journal: 2 says what was done at
-	// each path (Steps). One of version 1, which an older Worker wrote,
-	// is undone from its staging directory alone.
-	journalVersion = 2
+	// journalVersion is the form of the journal: 3 is a head written once
+	// (journalFile) and what was done at each path appended to it
+	// (logFile). One of version 1, which an older Worker wrote, says only
+	// what was planned (recover). Version 2 was never released.
+	journalVersion = 3
 )
 
 // ledger is what the Worker knows of one scope between runs: the revision
@@ -93,6 +98,14 @@ type ledger struct {
 	// Conflicts are the files changed here and in the scope in ways that
 	// do not merge, by path. They stay as they are and are not published.
 	Conflicts map[string]conflict `json:"conflicts,omitempty"`
+	// Uncertain are the paths whose state the Worker could not establish
+	// (ADR-037 A 2): after it put something there, the path did not hold
+	// it (owner decision 28), or after a stop it could not tell what was
+	// done there. Of either kind of scope. What such a path holds stays:
+	// nothing is published from it, and nothing is put there or taken
+	// from it, until the user resolves it (resolve). Unlike a conflict, no
+	// look ends one by what the file holds, and neither does a restart.
+	Uncertain map[string]conflict `json:"uncertain,omitempty"`
 	// RefusedFiles are the files the Control Plane would not take, by
 	// path, with the content it refused: they are left out while they
 	// hold it.
@@ -193,7 +206,7 @@ type refusedProposal struct {
 func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, RefusedFiles: l.RefusedFiles,
+		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed, Unanswered: l.Unanswered,
 	}
 }
@@ -208,7 +221,8 @@ func (l *ledger) rebind(id string) {
 		l.Unplaced = keys(l.Files)
 	}
 	// What was sent and not answered stays: it may still land, and when
-	// it does, what it changed is no change of somebody else's (H6).
+	// it does, what it changed is no change of somebody else's (H6). So
+	// does what is uncertain: only the user ends it.
 	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal = false, nil, nil, nil, nil
 	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
 }
@@ -252,12 +266,131 @@ type journal struct {
 	// Kind is "put" for files written where none was, from the revision
 	// followed (nothing of it is undone), "" for an application.
 	Kind string `json:"kind,omitempty"`
-	// Stage is the identity of the staging directory the Worker made.
+	// Stage is the identity of the staging directory the Worker made,
+	// and Steps say, by path, what the Worker did there (ADR-037 A 6):
+	// both are read from the log (logFile), not from the head.
+	Stage string           `json:"-"`
+	Steps map[string]*step `json:"-"`
+}
+
+// record is one line of the journal's log: the staging directory the
+// Worker made (Stage), or what is now known of one path (Path, Step),
+// whole. The last line of a path is what is known of it.
+type record struct {
 	Stage string `json:"stage,omitempty"`
-	// Steps say, by path, what the Worker did there (ADR-037 A 6): what
-	// it made, took out and put in place, each written before anybody
-	// else could replace it.
-	Steps map[string]*step `json:"steps,omitempty"`
+	Path  string `json:"path,omitempty"`
+	Step  *step  `json:"step,omitempty"`
+}
+
+// journalLog is where the placement writes its records: add writes one
+// (the system may still hold it), sync makes every one written so far
+// durable.
+type journalLog interface {
+	add(r record) error
+	sync() error
+}
+
+// fileLog is the journal's log in the directory of a scope's records.
+type fileLog struct {
+	f *os.File
+	// nosync leaves out the flush to the disk (the tests that stop no
+	// machine: tree.unsynced).
+	nosync bool
+}
+
+// createLog starts the log of a journal, empty, and makes its name
+// durable in dir.
+func createLog(dir string) (*fileLog, error) {
+	f, err := os.OpenFile(filepath.Join(dir, logFile), os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syncDir(dir); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return &fileLog{f: f, nosync: !synced(dir)}, nil
+}
+
+// openLog takes up the log of a journal after a stop, to add to it.
+func openLog(dir string) (*fileLog, error) {
+	f, err := os.OpenFile(filepath.Join(dir, logFile), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	return &fileLog{f: f, nosync: !synced(dir)}, nil
+}
+
+func (l *fileLog) add(r record) error {
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = l.f.Write(append(raw, '\n'))
+	return err
+}
+
+func (l *fileLog) sync() error {
+	if l.nosync {
+		return nil
+	}
+	return l.f.Sync()
+}
+
+func (l *fileLog) close() {
+	if l != nil {
+		l.f.Close()
+	}
+}
+
+// unsyncedDirs are directories of records whose writes are not flushed to
+// the disk: the tests that stop no machine register theirs (the matrix of
+// interleavings), as tree.unsynced does for the scope. In the Worker it is
+// empty: every write of a record is flushed.
+var unsyncedDirs sync.Map
+
+// synced says whether the writes of records in dir are flushed.
+func synced(dir string) bool {
+	_, no := unsyncedDirs.Load(dir)
+	return !no
+}
+
+func syncDir(dir string) error {
+	if !synced(dir) {
+		return nil
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
+}
+
+// replay reads the records of a log into j. A last line that is cut short
+// was not written whole before a stop, and is not a record: what it would
+// have said was not yet done (every move is recorded before it is made).
+func (j *journal) replay(raw []byte) {
+	if j.Steps == nil {
+		j.Steps = map[string]*step{}
+	}
+	for len(raw) > 0 {
+		line, rest, whole := bytes.Cut(raw, []byte{'\n'})
+		raw = rest
+		if !whole {
+			break
+		}
+		var r record
+		if json.Unmarshal(line, &r) != nil {
+			break
+		}
+		switch {
+		case r.Stage != "":
+			j.Stage = r.Stage
+		case r.Path != "" && r.Step != nil:
+			j.Steps[r.Path] = r.Step
+		}
+	}
 }
 
 func readJSON(path string, into any) (bool, error) {
@@ -278,6 +411,13 @@ func writeJSON(path string, v any) error {
 	raw, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
+	}
+	if !synced(filepath.Dir(path)) {
+		tmp := path + ".unsynced"
+		if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+			return err
+		}
+		return os.Rename(tmp, path)
 	}
 	return keyfile.Replace(path, append(raw, '\n'))
 }
@@ -312,15 +452,30 @@ func loadJournal(dir string) (*journal, error) {
 	if j.Version != journalVersion && j.Version != 1 {
 		return nil, errors.New("configsync: the journal is of another version")
 	}
+	j.Steps = map[string]*step{}
+	if j.Version == journalVersion {
+		raw, err := os.ReadFile(filepath.Join(dir, logFile))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		j.replay(raw)
+	}
 	return &j, nil
 }
 
+// save writes the head of the journal (what is planned), durably. What is
+// done is written to the log (createLog).
 func (j journal) save(dir string) error { return writeJSON(filepath.Join(dir, journalFile), j) }
 
+// removeJournal removes the head, then the log: without its head a log is
+// no journal, and the next one starts it anew.
 func removeJournal(dir string) error {
 	err := os.Remove(filepath.Join(dir, journalFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
-	return err
+	if err := os.Remove(filepath.Join(dir, logFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }

@@ -223,7 +223,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// way.
 	sp := t.spelling()
 	respelled := map[string]bool{} // held files that have another spelling now
-	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.RefusedFiles)} {
+	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.Uncertain), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
 				continue
@@ -282,6 +282,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// its place it is still to be written; with the revision's content
 	// it is in place; with another, the two were made apart.
 	for p := range l.Unplaced {
+		if _, waits := l.Uncertain[p]; waits {
+			continue
+		}
 		want, has := l.Files[p]
 		switch now := found[p]; {
 		case !has || now == want:
@@ -372,6 +375,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.drift++
 		}
 		if _, conflicting := l.Conflicts[p]; conflicting {
+			continue
+		}
+		if _, waits := l.Uncertain[p]; waits {
+			// Not published before the user resolves it (ADR-037 A 2).
 			continue
 		}
 		switch {

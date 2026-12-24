@@ -123,6 +123,12 @@ func unreadable(how string, err error) error {
 // is running holds the lock while it looks, which is short: the command
 // waits for it.
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
+	return openDeskOf(ctx, stateDir, "user")
+}
+
+// openDeskOf is openDesk for the scope of kind: "user" (the owner's own)
+// or "tenant" (the shared one, for what is uncertain there).
+func openDeskOf(ctx context.Context, stateDir, kind string) (*desk, error) {
 	stateDir, err := absStateDir(stateDir)
 	if errors.Is(err, errNoStateDir) {
 		return nil, ErrNoOwnScope
@@ -149,7 +155,7 @@ func openDesk(ctx context.Context, stateDir string) (*desk, error) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	d, err := openLocked(ctx, root)
+	d, err := openLocked(ctx, root, kind)
 	if err != nil {
 		unlock()
 		return nil, err
@@ -159,7 +165,7 @@ func openDesk(ctx context.Context, stateDir string) (*desk, error) {
 	return d, nil
 }
 
-func openLocked(ctx context.Context, root string) (*desk, error) {
+func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	var w where
 	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil {
 		return nil, err
@@ -178,10 +184,10 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 		var l ledger
 		if found, err := readJSON(filepath.Join(dir, ledgerFile), &l); err != nil {
 			return nil, err
-		} else if !found || l.ScopeID != e.Name() || l.Kind != "user" {
+		} else if !found || l.ScopeID != e.Name() || l.Kind != kind {
 			continue
 		}
-		if l.Version != ledgerVersion || !l.Surveyed {
+		if l.Version != ledgerVersion || (kind == "user" && !l.Surveyed) {
 			// Written by a Worker of before: the one of now brings it
 			// forward at its first look.
 			return nil, ErrNoOwnScope
@@ -202,7 +208,7 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 		if mark, err := (tree{root: opened}).mark(); err != nil {
 			opened.Close()
 			return nil, err
-		} else if mark != l.Dir {
+		} else if kind == "user" && mark != l.Dir {
 			// Not the directory the record is of. The Worker finds out
 			// what is in it at its next look.
 			opened.Close()
@@ -274,26 +280,48 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	return added, d.l.save(d.dir)
 }
 
-// Resolve ends the conflict at name. With mine, the file stays as it is
-// here and is published over what the scope has. Without, the file is
-// made what the scope has for it, removed if the scope has none: that also
-// takes back a change of this PC that conflicts with nothing.
+// Resolve ends the conflict at name, or what is uncertain there (ADR-037
+// A 2). With mine, the file stays as it is here: in the owner's own scope
+// it is published over what the scope has. Without, the file is made what
+// the scope has for it, removed if the scope has none: that also takes
+// back a change of this PC that conflicts with nothing. A path that is
+// neither in conflict nor uncertain in the owner's own scope, and is
+// uncertain in the shared one, is resolved there.
 func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
-	d, err := openDesk(ctx, stateDir)
-	if err != nil {
-		return err
-	}
-	defer d.close()
 	p, err := ownPath(name)
 	if err != nil {
 		return err
 	}
+	d, err := openDesk(ctx, stateDir)
+	if err != nil {
+		return err
+	}
 	_, conflicting := d.l.Conflicts[p]
+	_, waits := d.l.Uncertain[p]
+	if !conflicting && !waits {
+		if shared, err := openDeskOf(ctx, stateDir, "tenant"); err == nil {
+			if _, there := shared.l.Uncertain[p]; there {
+				d.close()
+				d = shared
+				conflicting, waits = false, true
+			} else {
+				shared.close()
+			}
+		}
+	}
+	defer d.close()
+	return d.resolve(ctx, p, mine, conflicting, waits)
+}
+
+// resolve is Resolve at the desk d, of the path p, which is in conflict
+// (conflicting) or uncertain (waits) there, or neither.
+func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
 	if mine {
-		if !conflicting {
+		if !conflicting && !waits {
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
 		}
 		delete(d.l.Conflicts, p)
+		delete(d.l.Uncertain, p)
 		return d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
@@ -302,7 +330,7 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 		return err
 	}
 	switch {
-	case !known && !conflicting:
+	case !known && !conflicting && !waits:
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
 		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
@@ -323,18 +351,28 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 			return errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
 		}
 		j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
-		save := func(j *journal) error { return j.save(d.dir) }
-		if err := save(j); err != nil {
+		pl, log, err := d.t.started(d.dir, j)
+		if err != nil {
 			return err
 		}
-		pl, err := d.t.begin(j, save)
-		if err != nil {
-			return errors.Join(err, removeJournal(d.dir))
-		}
+		defer log.close()
 		defer pl.close()
 		err = pl.stage(c, content)
 		if err == nil {
 			err = pl.commit(c)
+		}
+		if err == nil {
+			err = pl.durable(c)
+		}
+		// What ended uncertain is marked before the journal goes (H5b):
+		// the path is not resolved then.
+		u := pl.uncertainties()
+		if len(u) > 0 {
+			delete(d.l.Conflicts, p)
+			delete(d.l.Uncertain, p)
+			if merr := mark(u, &d.l, d.dir); merr != nil {
+				return errors.Join(err, merr)
+			}
 		}
 		if _, cerr := pl.clean(); cerr != nil {
 			return errors.Join(err, cerr)
@@ -346,8 +384,9 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 			return err
 		}
 	}
-	if conflicting {
+	if conflicting || waits {
 		delete(d.l.Conflicts, p)
+		delete(d.l.Uncertain, p)
 		return d.l.save(d.dir)
 	}
 	return nil

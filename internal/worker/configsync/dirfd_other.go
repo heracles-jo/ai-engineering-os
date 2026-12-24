@@ -15,6 +15,10 @@ import (
 // followed, and nothing is exchanged (errNoSwap): the limit owner
 // decision 27 accepted for the systems without an exchange (ADR-037 A 8).
 
+// pathErr leaves the error as it is: the os.Root follows a link inside
+// the scope, so no error here says that a directory on the way is one.
+func pathErr(err error) error { return err }
+
 func (t tree) renameOS(from, to string, how renameHow) error {
 	if how != plain {
 		return errNoSwap
@@ -185,3 +189,20 @@ func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 func (t tree) moveToKept(d *staging, name, p string) error {
 	return t.move(d, name, p, noReplace, false)
 }
+
+func (t tree) moveIn(d *staging, from, to string) error {
+	if err := d.r.Link(from, to); err != nil {
+		return err
+	}
+	return d.r.Remove(from)
+}
+
+func (t tree) createFile(p string) (*os.File, error) {
+	return t.root.OpenFile(p, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+}
+
+// flushDirs: the names of a directory are not synced by themselves here.
+func (t tree) flushDirs([]string) error { return nil }
+
+// flushAll makes what was written to files durable, one by one.
+func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
