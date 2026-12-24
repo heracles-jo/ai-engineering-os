@@ -46,7 +46,7 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 | 별도 사용자 승인이 필요한 항목 | 101 + 65 | 시작하기 전에 결정이 필요한 것 101: 모두 NEEDS_APPROVAL이고 "승인 대기"의 수는 이 하나다(아래의 일괄 요청. 목표 Phase가 P1인 것 31, 뒤 Phase의 것 65, 관련 module을 바꿀 때의 것 5). 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 65 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
-그 밖의 수: 목표 Phase가 P1인 열린 항목 50, "관련 모듈 변경 시" 20. ACCEPTED_LIMITATION 16, REJECTED 1. (2026-12-25, task P1-005C의 기록 때 다시 세었다. 그 전의 글은 49와 16이었고 그때 `main` e0dfb15의 registry로 세면 50과 17이었다: task OPS-014의 반영 뒤에 이 문장이 따라 고쳐지지 않았다. 20은 거기에 새 항목 셋을 더한 수다.)
+그 밖의 수: 목표 Phase가 P1인 열린 항목 49, "관련 모듈 변경 시" 16. ACCEPTED_LIMITATION 16, REJECTED 1.
 
 ## 증분 확인 (2026-12-24, `main` dde676b)
 
@@ -692,7 +692,7 @@ R1: ADR-038 적용 세부 8은 유효한 전환 뒤의 실패 가운데 "판정�
 | 개발 task를 가리키는 열린 항목 | 45 | 45 |
 | 항목 안에 묶인 줄 | 1301 | 1303 |
 
-전체가 233개에서 234개가 된 것은 새 항목 하나(BL-234)다. 있던 항목 가운데 글이 바뀐 것은 10개(BL-015, BL-028, BL-076, BL-102, BL-123, BL-140, BL-189, BL-193, BL-202, BL-210)이고 상태·우선순위·목표·승인 필요 여부가 바뀐 것은 없다(BL-102도 그대로다: 바뀐 것은 그 안의 줄 하나의 상태다). 묶인 줄이 1301개에서 1303개로 는 것은 새 항목의 줄 둘이다. 지금 ACCEPTED_LIMITATION 16, REJECTED 1, 열린 `merge` 65개마다 `approval_basis`가 기대는 글을 자리와 함께 옮겨 적고 있고(R17), 닫힌 항목의 줄마다 `basis`가 그 가운데 어느 글인지 적는다(R23). (이 문장의 수는 task P1-005C의 기록 뒤의 것이다: 이 절을 쓴 때에는 열린 `merge`가 52개였고 task OPS-014의 반영 뒤에는 64개였다.) `authorization_reading`은 이 절을 쓴 때 101개에 있었고 그 가운데 13개가 `decision` 항목에 묶인 부분을 적었다(지금은 열린 `no`·`merge` 127개 모두와 닫힌 BL-151에 있고 24개가 묶인 부분을 적는다: 묶인 부분은 42개다. 127은 task P1-005C의 기록이 새 항목 둘(BL-301, BL-302)을 더한 뒤의 수이고 그 둘에는 묶인 부분이 없다. 이 문장은 task OPS-014의 독립 리뷰 4차 뒤까지 "23개"로 적고 있었다: 3차 뒤에 BL-253의 한 부분을 BL-227에 묶어 24개가 된 것을 따라 고치지 않았다).
+전체가 233개에서 234개가 된 것은 새 항목 하나(BL-234)다. 있던 항목 가운데 글이 바뀐 것은 10개(BL-015, BL-028, BL-076, BL-102, BL-123, BL-140, BL-189, BL-193, BL-202, BL-210)이고 상태·우선순위·목표·승인 필요 여부가 바뀐 것은 없다(BL-102도 그대로다: 바뀐 것은 그 안의 줄 하나의 상태다). 묶인 줄이 1301개에서 1303개로 는 것은 새 항목의 줄 둘이다. 지금 ACCEPTED_LIMITATION 16, REJECTED 1, 열린 `merge` 65개마다 `approval_basis`가 기대는 글을 자리와 함께 옮겨 적고 있고(R17), 닫힌 항목의 줄마다 `basis`가 그 가운데 어느 글인지 적는다(R23). (이 문장의 수는 task P1-005C의 기록 뒤의 것이다: 이 절을 쓴 때에는 열린 `merge`가 52개였고 task OPS-014의 반영 뒤에는 64개였다.) `authorization_reading`은 이 절을 쓴 때 101개에 있었고 그 가운데 13개가 `decision` 항목에 묶인 부분을 적었다(지금은 열린 `no`·`merge` 127개 모두와 닫힌 BL-151에 있고 24개가 묶인 부분을 적는다: 묶인 부분은 42개다. 127은 task P1-005C의 기록이 새 항목 둘(BL-271, BL-272)을 더한 뒤의 수이고 그 둘에는 묶인 부분이 없다. 이 문장은 task OPS-014의 독립 리뷰 4차 뒤까지 "23개"로 적고 있었다: 3차 뒤에 BL-253의 한 부분을 BL-227에 묶어 24개가 된 것을 따라 고치지 않았다).
 
 ### 검사와 검사가 보지 못하는 것 (병합 뒤)
 
@@ -818,33 +818,33 @@ PR #58(task P1-005C: identity·tenant의 열린 지적과 test 공백, 다시 �
 - **BL-026과 BL-031은 READY 그대로다.** 항목은 그 task가 DONE이 되는 변경(merge와 `main` 확인을 기록하는 변경)에서 닫는다(registry 규칙 3). 두 항목의 활성화 조건의 첫 구절("지금 할 수 있다 … TODO")을 지금의 사실("시작했다 … IN_REVIEW, PR #58")로 고쳤고 `related_pr`을 적었다. 수용 기준의 글, 승인 구분, 우선순위, 목표는 고치지 않았다.
 - **BL-031의 줄 열셋마다 그 task가 한 것을 줄의 `evidence`에 적었다**(판정이 아니라 기록이다). test가 생겼거나 고친 줄이 여덟, 있던 test와 변형으로 확인한 줄이 하나(지적 2), 하지 않고 까닭을 적은 줄이 넷이다(지적 8, 한계 12, 브라우저의 cross-origin, 부하·반복 측정). 줄은 옮기지 않았다: 남은 일은 아래 새 항목의 새 줄이 든다. 옮기면 열린 항목의 후보의 줄이 다른 항목에 있게 되어 보존 검사가 읽는 손으로 적는 표(`context/evidence/OPS-009/conservation_map.json`)에 말을 더해야 한다: 그 파일은 이 기록이 고치는 범위 밖이다.
 - **BL-031의 승인의 글을 실제 변경에 맞췄다**(PR #58 독립 리뷰의 reviewer B L8). `approval_reason`의 닿는 보호 경로는 "internal/identity·authz의 code"가 아니라 internal/tenant의 lock 대기 code와 승인된 ADR-012의 글이다. `authorization_reading.approved_value`는 "없다"가 아니다: PR #58이 ADR-012 한계 14("승인받는 것" 8이 든 글)에 문장을 더하고, 3초라는 값은 구현이 고른 것이며 승인된 ADR에 없다. `approval_basis`의 covers 둘에서 "internal/identity·authz"를 고쳤다. 승인을 받았다고 적은 곳은 없다: `approval_status`는 pending 그대로다. BL-026의 `protected_reading.task_paths`도 같은 까닭으로 고쳤다.
-- **새 항목 셋**(아래 표). ADR-036 적용 세부 5대로 그 PR의 독립 리뷰가 backlog로 가른 low와 그 task가 하지 않은 것을 merge 전에 등록했다. reviewer가 매긴 심각도를 그대로 적었고 high·medium과 묶은 것은 없다(1차의 medium 하나는 두 reviewer가 2차에 닫았다). 번호가 BL-270에서 이어지지 않는다(그 사이의 번호 서른은 비어 있다): 같은 때에 다른 task의 기록이 항목을 더하고 있어 조정 agent가 이 기록에 301부터의 번호를 미리 주었다.
-- **고치지 않은 것**: 다른 항목. 같은 사실을 받아들인 한계로 적은 BL-006의 줄 둘(ADR-010 한계 5·8)과 열린 줄로 적은 BL-031의 줄 둘(지적 8, 부하·반복 측정)이 함께 있는 것은 최초 감사 때부터이고 이 기록은 그것을 정하지 않았다(BL-301의 note).
+- **새 항목 셋**(아래 표). ADR-036 적용 세부 5대로 그 PR의 독립 리뷰가 backlog로 가른 low와 그 task가 하지 않은 것을 merge 전에 등록했다. reviewer가 매긴 심각도를 그대로 적었고 high·medium과 묶은 것은 없다(1차의 medium 하나는 두 reviewer가 2차에 닫았다). 번호는 이 branch의 tree에서 BL-270에 이어지는 번호다: 같은 때에 다른 PR(#55)도 같은 번호의 항목을 만든다고 조정 agent가 알렸고, 그 PR이 `main`에 들어온 뒤 `main`을 다시 합칠 때 조정 agent가 이 셋의 번호를 옮긴다.
+- **고치지 않은 것**: 다른 항목. 같은 사실을 받아들인 한계로 적은 BL-006의 줄 둘(ADR-010 한계 5·8)과 열린 줄로 적은 BL-031의 줄 둘(지적 8, 부하·반복 측정)이 함께 있는 것은 최초 감사 때부터이고 이 기록은 그것을 정하지 않았다(BL-271의 note).
 
 ### 새 항목 (3)
 
 | ID | 내용 | 승인 | 상태 | 우선순위 | 목표 Phase |
 |---|---|---|---|---|---|
-| BL-301 | P1-005C가 하지 않은 측정과 남긴 test 공백, 변형 runner의 뒷정리 — internal/identity, internal/tenant, 증거 directory의 runner (BL-031의 줄 넷과 … | `no` | SCHEDULED | Low | 관련 모듈 변경 시 |
-| BL-302 | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | `merge` | SCHEDULED | Low | 관련 모듈 변경 시 |
-| BL-303 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | `decision` | NEEDS_APPROVAL | Low | 관련 모듈 변경 시 |
+| BL-271 | P1-005C가 하지 않은 측정과 남긴 test 공백, 변형 runner의 뒷정리 — internal/identity, internal/tenant, 증거 directory의 runner (BL-031의 줄 넷과 … | `no` | SCHEDULED | Low | 관련 모듈 변경 시 |
+| BL-272 | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | `merge` | SCHEDULED | Low | 관련 모듈 변경 시 |
+| BL-273 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | `decision` | NEEDS_APPROVAL | Low | 관련 모듈 변경 시 |
 
 리뷰의 지적과 남은 일이 간 자리:
 
 | 무엇 | reviewer와 심각도 | 자리 |
 |---|---|---|
-| 한도가 지난 것이 구별되는 오류가 아니다 | reviewer A 1차 L2 (low, backlog) | BL-302의 줄 `PR #58 독립 리뷰 1차 / reviewer A L2` |
-| timeout이 package가 정한 오류가 아니다 | reviewer B 1차 L1 (low, backlog) | BL-302의 줄 `PR #58 독립 리뷰 1차 / reviewer B L1` |
-| 기한이 지난 대기마다 연결 하나가 든다, `lock_timeout`이라는 대안 | reviewer B 1차 L2 (low, backlog) | BL-302의 줄 `PR #58 독립 리뷰 1차 / reviewer B L2` |
-| 한도가 없는 대기 | reviewer의 번호를 단 지적이 아니다(1차의 medium을 고치며 좁힌 범위의 밖. low는 BL-031의 그 줄의 묶음의 심각도다) | BL-302의 줄 `한도가 없는 대기 (PR #58이 1차 뒤에 좁힌 범위의 밖)` |
-| replay의 저장 형식이 바뀔 때 | BL-031의 줄 한계 6 (low) | BL-302의 줄 `BL-031의 줄 / 한계 6 (저장 형식이 바뀔 때)` |
-| 통합 test가 제품의 3초 한도에 기댄다 | reviewer A 1차 L5 (low, backlog) | BL-301의 줄 `PR #58 독립 리뷰 1차 / reviewer A L5` |
-| 새 DB test의 고정된 시간 여유 | reviewer A 2차 R2-L2 (low, backlog: L5를 넓힌다) | BL-301의 줄 `PR #58 독립 리뷰 2차 / reviewer A R2-L2` |
-| 준비 실패를 가르는 문자열 목록의 나머지 | reviewer A 1차 L7 (low, backlog: 2차에 일부 닫힘) | BL-301의 줄 `PR #58 독립 리뷰 1차 / reviewer A L7 (나머지)` |
-| runner를 강제로 끝낼 때 남는 것 | reviewer B 1차 L6 (low, backlog) | BL-301의 줄 `PR #58 독립 리뷰 1차 / reviewer B L6` |
-| 구성원 변경의 lock에서 "기다림에만"과 실제 timeout을 잡는 test가 없다 | reviewer B 2차 N2 (low, backlog) | BL-301의 줄 `PR #58 독립 리뷰 2차 / reviewer B N2` |
-| 이름 유무의 시간 차이, 403·404의 시간 차이, 브라우저의 cross-origin, 부하·반복 측정 | BL-031의 줄 넷 (low: 그 묶음의 심각도) | BL-301의 줄 넷(`BL-031의 줄 / …`) |
-| tenant 목록의 page | BL-031의 줄 한계 10 (low) | BL-303(소유자의 결정) |
+| 한도가 지난 것이 구별되는 오류가 아니다 | reviewer A 1차 L2 (low, backlog) | BL-272의 줄 `PR #58 독립 리뷰 1차 / reviewer A L2` |
+| timeout이 package가 정한 오류가 아니다 | reviewer B 1차 L1 (low, backlog) | BL-272의 줄 `PR #58 독립 리뷰 1차 / reviewer B L1` |
+| 기한이 지난 대기마다 연결 하나가 든다, `lock_timeout`이라는 대안 | reviewer B 1차 L2 (low, backlog) | BL-272의 줄 `PR #58 독립 리뷰 1차 / reviewer B L2` |
+| 한도가 없는 대기 | reviewer의 번호를 단 지적이 아니다(1차의 medium을 고치며 좁힌 범위의 밖. low는 BL-031의 그 줄의 묶음의 심각도다) | BL-272의 줄 `한도가 없는 대기 (PR #58이 1차 뒤에 좁힌 범위의 밖)` |
+| replay의 저장 형식이 바뀔 때 | BL-031의 줄 한계 6 (low) | BL-272의 줄 `BL-031의 줄 / 한계 6 (저장 형식이 바뀔 때)` |
+| 통합 test가 제품의 3초 한도에 기댄다 | reviewer A 1차 L5 (low, backlog) | BL-271의 줄 `PR #58 독립 리뷰 1차 / reviewer A L5` |
+| 새 DB test의 고정된 시간 여유 | reviewer A 2차 R2-L2 (low, backlog: L5를 넓힌다) | BL-271의 줄 `PR #58 독립 리뷰 2차 / reviewer A R2-L2` |
+| 준비 실패를 가르는 문자열 목록의 나머지 | reviewer A 1차 L7 (low, backlog: 2차에 일부 닫힘) | BL-271의 줄 `PR #58 독립 리뷰 1차 / reviewer A L7 (나머지)` |
+| runner를 강제로 끝낼 때 남는 것 | reviewer B 1차 L6 (low, backlog) | BL-271의 줄 `PR #58 독립 리뷰 1차 / reviewer B L6` |
+| 구성원 변경의 lock에서 "기다림에만"과 실제 timeout을 잡는 test가 없다 | reviewer B 2차 N2 (low, backlog) | BL-271의 줄 `PR #58 독립 리뷰 2차 / reviewer B N2` |
+| 이름 유무의 시간 차이, 403·404의 시간 차이, 브라우저의 cross-origin, 부하·반복 측정 | BL-031의 줄 넷 (low: 그 묶음의 심각도) | BL-271의 줄 넷(`BL-031의 줄 / …`) |
+| tenant 목록의 page | BL-031의 줄 한계 10 (low) | BL-273(소유자의 결정) |
 | 다시 오지 않는 actor의 만료 기록의 주기 청소 | BL-031의 줄 한계 5 (medium의 나머지) | 이미 있던 BL-032의 줄 `expired-rows-cleanup` (새로 적은 것 없음) |
 | 임의 SQL까지 막는 것 | BL-031의 줄 지적 2 | 이미 있던 BL-008(받아들인 한계)과 BL-188(P7의 재평가) (새로 적은 것 없음) |
 | BL-031의 승인의 글, task 기록의 다시 읽기 | reviewer B 1차 L8 (low, 기록의 변경에서) | BL-031의 `approval_reason`·`authorization_reading`·`approval_basis`, task P1-005C의 `note` |
@@ -875,12 +875,12 @@ PR #58(task P1-005C: identity·tenant의 열린 지적과 test 공백, 다시 �
 | 개발 task를 가리키는 열린 항목 | 44 | 44 |
 | 항목 안에 묶인 줄 | 1361 | 1376 |
 
-는 것은 모두 새 항목 셋의 몫이다: SCHEDULED 둘(BL-301, BL-302), NEEDS_APPROVAL 하나(BL-303), Low 셋, 목표가 "관련 모듈 변경 시"인 것 셋, 묶인 줄 열다섯(BL-301 아홉, BL-302 다섯, BL-303 하나). 있던 항목 가운데 글이 바뀐 것은 BL-026과 BL-031 둘이고 상태·우선순위·목표·승인 구분이 바뀐 것은 없다. 앞 절 "수의 변화 (b0eca3d → 지금)"의 "지금"은 그 절을 쓴 때의 수다.
+는 것은 모두 새 항목 셋의 몫이다: SCHEDULED 둘(BL-271, BL-272), NEEDS_APPROVAL 하나(BL-273), Low 셋, 목표가 "관련 모듈 변경 시"인 것 셋, 묶인 줄 열다섯(BL-271 아홉, BL-272 다섯, BL-273 하나). 있던 항목 가운데 글이 바뀐 것은 BL-026과 BL-031 둘이고 상태·우선순위·목표·승인 구분이 바뀐 것은 없다. 앞 절 "수의 변화 (b0eca3d → 지금)"의 "지금"은 그 절을 쓴 때의 수다.
 
 ### 검사 (P1-005C의 기록)
 
-- `context/evidence/OPS-009/registry_rules_check.py`: 걸린 것 3, 모두 R01이다(BL-301, BL-302, BL-303의 번호가 BL-270에 이어지는 번호가 아니라는 것이다). `main` e0dfb15에서는 0이다. 번호는 조정 agent가 미리 준 것이고, 이 기록은 예외를 더하지 않았다(작성 agent가 정할 일이 아니다): 조정 agent에게 알렸다. 그 밖의 규칙 스물여섯은 0이다. `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표는 고치지 않았다.
-- 검사가 보지 못하는 것: 새 항목과 고친 항목의 `approval_reason`·`approval_basis`·`protected_reading`·`authorization_reading`, 줄마다의 `evidence`는 기록을 적은 agent의 읽기다(ADR-036 한계 15). BL-302를 `merge`로, BL-303을 `decision`으로 적은 것, BL-031을 값이 승인되지 않은 채 `merge`로 둔 것은 경계에 있는 판단이다: 독립 리뷰가 본다.
+- `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` e0dfb15와 같다). 이 기록의 첫 commit(2098ce6)은 새 항목을 301부터의 번호로 적어 R01에 셋이 걸렸다: 이어지는 번호로 고쳤다. `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표는 고치지 않았다.
+- 검사가 보지 못하는 것: 새 항목과 고친 항목의 `approval_reason`·`approval_basis`·`protected_reading`·`authorization_reading`, 줄마다의 `evidence`는 기록을 적은 agent의 읽기다(ADR-036 한계 15). BL-272를 `merge`로, BL-273을 `decision`으로 적은 것, BL-031을 값이 승인되지 않은 채 `merge`로 둔 것은 경계에 있는 판단이다: 독립 리뷰가 본다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
@@ -1018,7 +1018,7 @@ PR #58(task P1-005C: identity·tenant의 열린 지적과 test 공백, 다시 �
 | BL-206 | Low | 관련 모듈 변경 시 | `@types/node`가 20.19.43이다: vitest의 peer(^22 \|\| >=24)와 실행 Node(26)에 맞지 않는다 | 고정 version의 목록(ADR-009)에 있는 의존성의 major를 바꾼다. ADR-009는 상태 줄이 "제안"이고(BL-088) 의존성의 변경이 지시 23 §6의 "새 외부 기술·의존성"에 드는지는 소유자가 정한다: 애매해서 무거운 쪽으로 적었다 | 실행 Node의 major에 맞춰 올린다(type만의 변경이고 test는 지금도 돈다). 2026-12-24(3차): BL-114에서 나눴다. task P1-004L은 이 변경을 하지 않는다고 적어 두었는데 그 후보의 수용 기준이 BL-114의 묶음에 남아 있었다. |
 | BL-209 | Low | 관련 모듈 변경 시 | workflow 검사(`scripts/validate_bundle.py`)가 잡지 못하는 꼴: `jobs:` 위에서 따옴표의 수를 짝수로 맞춘 채 여러 줄에 걸친 따옴표 값 안의 가짜 … | `scripts/validate_bundle.py`는 검증 script이고 그 검사를 좁히는 것은 gate 자체의 변경이다(AGENTS.md "조건을 채워도 명시 승인이 필요한 변경", 지시 23 §6의 "기존 품질 Gate 변경"). 좁히면 지금 통과하는 옳은 workflow의 꼴 가운데 거부되는 것이 생길 수 있다: 무엇을 받아 줄지는 소유자가 정한다 | (가). 검사는 이미 "쓰는 꼴이 하나"인 쪽으로 좁혀 왔고(ADR-032 결정 6) 이 꼴만 남았다. 급하지 않다: 일부러 써야 나오고 다른 통제가 있다. 2026-12-24(4차): PR #37이 main에 들어온 뒤의 증분 확인에서 등록했다(총괄 agent가 전한 것). 심각도 low는 PR #37 본문의 표가 적은 그대로다. |
 | BL-234 | Low | 관련 모듈 변경 시 | ADR-038을 다음에 고칠 때 볼 것: 유효한 전환 뒤에 commit이 들이지 않은 까닭으로 깨진 조건이 먼저 무효인 전환의 길로 간다(PR #51 독립 리뷰 3차의 low R1), 그리고 … | 전환한 뒤에 조건의 문제가 드러났을 때 다음 Phase의 개발을 어디까지 멈추는가는 소유자에게 알린 열린 결정이다(ADR-038 한계 11, context/HANDOFF.md "OPS-012 인계"의 열린 결정 (2)). R1을 reviewer가 권한 대로 고치면 멈추는 범위가 좁아진다: 그 범위는 소유자의 답 없이 agent가 정하지 않는다. ADR-038은 gate의 절차를 적은 승인된 ADR이고, 그 글을 고치는 PR은 낡은 문장만 고치더라도 merge 때 명시 승인을 받는다(AGENTS.md "명시 승인이 필요한 변경") | R1은 reviewer가 권한 대로(판정한 commit 뒤의 날짜가 있는 외부 사건을 (나)의 근거로 센다) 고치는 쪽이다. 전환 gate 문서의 규칙과 같아지고, 그 근거를 기록하고 수정의 PR에서 독립 reviewer가 본다는 통제는 그대로 남는다. 다만 멈추는 범위는 소유자에게 알린 열린 결정이어서(ADR-038 한계 11) 그 답과 함께 정한다. 2026-12-24(main 병합과 ADR-038 맞춤): 등록했다. ADR-038은 OPS-012의 독립 리뷰를 지난 글이라 이 변경(OPS-009)에서 고치지 않았다. 우선순위와 승인 필요 여부를 이 일만으로 판단했다: Low(reviewer의 low이고, 지나치게 막는 쪽의 흠이다), `decision`(멈추는 범위가 소유자의 열린 결정이다). 낡은 문장을 따로 된 `merge` 항목으로 두지 않은 까닭: 같은 문서의 같은 변경에서 고칠 것이고, 그 변경은 어느 쪽이든 merge 때 명시 승인을 받는다. 낡은 문장은 R1의 답을 기다리지 않는다는 것을 활성화 조건과 수용 기준에 적었다. |
-| BL-303 | Low | 관련 모듈 변경 시 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | tenant 목록의 계약(공개 REST 계약)에 요청 인자와 응답 field를 더하는 일이고, 승인된 ADR-012의 "승인받는 것" 8이 든 한계 10을 바꾸는 일이다: 새 기능의 범위와 계약의 꼴은 소유자가 정한다(지시 23 §6의 "새 제품 요구사항"과 "기존 사용자 결정의 변경"에 드는지 애매해서 무거운 쪽으로 적었다). 그대로 두는 것을 받아들인 한계로 닫는 것도 소유자의 결정이나 승인의 글이 있어야 한다(registry 규칙 4) | (나)에 가깝게 지금은 그대로 두고, 초대와 구성원 API(BL-022)를 설계할 때 목록의 page를 함께 정한다. 까닭: 지금 제품에서 한 사용자가 500개가 넘는 tenant를 갖는 길은 스스로 조직을 그만큼 만드는 것뿐이고(조직 생성의 개수 제한은 BL-030이 묻는다), 경계의 동작은 PR #58의 test가 고정했으며, page의 꼴은 구성원 목록 같은 다른 목록과 함께 정하는 편이 계약이 고르다. 권장은 agent의 의견이다. |
+| BL-273 | Low | 관련 모듈 변경 시 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | tenant 목록의 계약(공개 REST 계약)에 요청 인자와 응답 field를 더하는 일이고, 승인된 ADR-012의 "승인받는 것" 8이 든 한계 10을 바꾸는 일이다: 새 기능의 범위와 계약의 꼴은 소유자가 정한다(지시 23 §6의 "새 제품 요구사항"과 "기존 사용자 결정의 변경"에 드는지 애매해서 무거운 쪽으로 적었다). 그대로 두는 것을 받아들인 한계로 닫는 것도 소유자의 결정이나 승인의 글이 있어야 한다(registry 규칙 4) | (나)에 가깝게 지금은 그대로 두고, 초대와 구성원 API(BL-022)를 설계할 때 목록의 page를 함께 정한다. 까닭: 지금 제품에서 한 사용자가 500개가 넘는 tenant를 갖는 길은 스스로 조직을 그만큼 만드는 것뿐이고(조직 생성의 개수 제한은 BL-030이 묻는다), 경계의 동작은 PR #58의 test가 고정했으며, page의 꼴은 구성원 목록 같은 다른 목록과 함께 정하는 편이 계약이 고르다. 권장은 agent의 의견이다. |
 
 ### 개발은 시작할 수 있고 merge에 명시 승인이 필요한 것 (65)
 
@@ -1090,7 +1090,7 @@ PR #58(task P1-005C: identity·tenant의 열린 지적과 test 공백, 다시 �
 | BL-233 | Low | SCHEDULED | registry의 실제 수용 기준이 세 곳에서 모인다(acceptance_criteria, 옮긴 구절을 뺀 source_acceptance, 줄의 글): 한 곳에서 읽히게 단순하게 할지 (PR … | 이미 승인된 내용: test와 검증의 보완이다(지시 23 §6): registry의 수용 기준을 한 곳에서 읽히게 해 검증이 실제로 걸리는 글을 보게 한다. 소유자가 이 정책의 문서 반영을 승인했다(지시 23 §12) / 닿는 보호 경로: 그 결과를 ADR-036의 적용 세부에 적는다(승인된 ADR의 글). 증거 directory의 검사 script는 gate 파일이 아니다 |
 | BL-268 | Low | BLOCKED | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture … | 이미 승인된 내용: 문서와 실제 구현의 불일치 해소다(지시 23 §6): 정밀하지 않은 문장을 리뷰 보고서가 적은 사실에 맞춘다 / 닿는 보호 경로: 승인된 ADR-026 한계 26의 글(승인된 ADR의 글: PR #28·#32의 선례). 증거 README와 runbook만 고치는 부분은 해당 없다 |
 | BL-269 | Low | SCHEDULED | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | 이미 승인된 내용: 문서와 실제 구현의 불일치 해소다(지시 23 §6): 주석을 지금의 설계와 runbook에 맞춘다. code와 test의 동작은 바꾸지 않는다 / 닿는 보호 경로: internal/enrollment의 통합 test 파일(인증서 갱신을 다루는 package다. 주석만 고치지만 애매해서 무거운 쪽으로 적었다) |
-| BL-302 | Low | SCHEDULED | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | 이미 승인된 내용: 기존 구현의 결함 수정, 성능 및 안정성 개선, test 보완이다(지시 23 §6): 한도가 지난 것을 이름 있는 오류로 가르고, 대기의 비용을 재고, 한도가 없는 대기를 경로마다 검토하고, 저장 형식이 바뀔 때의 replay를 지킨다. 승인된 값이나 다른 작업의 동작, schema를 바꾸는 부분은 들어 있지 않다(그런 것이 나오면 `decision` 항목으로 따로 올린다) / 닿는 보호 경로: internal/tenant의 lock 대기와 idempotency의 code(구성원 변경은 권한 처리다), internal/controlplane의 오류 처리(인증된 요청의 실패를 답으로 바꾸는 자리다: 애매해서 무거운 쪽으로 적었다), 그 결과를 적는 승인된 ADR-012 한계 14의 글. 검토의 기록만 남기는 부분은 해당 없다. db/migrations의 구성원 trigger는 읽기만 한다 |
+| BL-272 | Low | SCHEDULED | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | 이미 승인된 내용: 기존 구현의 결함 수정, 성능 및 안정성 개선, test 보완이다(지시 23 §6): 한도가 지난 것을 이름 있는 오류로 가르고, 대기의 비용을 재고, 한도가 없는 대기를 경로마다 검토하고, 저장 형식이 바뀔 때의 replay를 지킨다. 승인된 값이나 다른 작업의 동작, schema를 바꾸는 부분은 들어 있지 않다(그런 것이 나오면 `decision` 항목으로 따로 올린다) / 닿는 보호 경로: internal/tenant의 lock 대기와 idempotency의 code(구성원 변경은 권한 처리다), internal/controlplane의 오류 처리(인증된 요청의 실패를 답으로 바꾸는 자리다: 애매해서 무거운 쪽으로 적었다), 그 결과를 적는 승인된 ADR-012 한계 14의 글. 검토의 기록만 남기는 부분은 해당 없다. db/migrations의 구성원 trigger는 읽기만 한다 |
 
 ## 자동 개발에 편입한 것
 
@@ -1130,7 +1130,7 @@ P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"�
 
 새 task는 모두 TODO다(이 절을 쓴 때의 말이다. 2026-12-25에 P1-005C가 IN_REVIEW가 되었다: PR #58, 위 "task P1-005C의 기록". OPS-011은 P1 gate의 PR #49를 기다려 BLOCKED였고, 그 PR이 2026-12-24에 `main`에 들어와 풀렸다). 순서는 우선순위와 의존성으로 정한다(ADR-036 결정 5·8): Critical·High를 다루는 P1-003J(진행 중)와 P1-001G, PR #45가 들어와 시작할 수 있게 된 P1-003I, P1 gate의 재판정 보고 전에 하는 OPS-010이 먼저다. OPS-011은 2026-12-24의 증분 확인에서 더했다. OPS-010과 OPS-011은 OPS-009가 `main`에 들어와 DONE으로 기록된 뒤에 시작한다(task의 `depends_on`): 그때까지 그 task의 항목은 BLOCKED다(4차 수정). 시작하기 전에 항목의 수용 기준 전체를 지시 23 §6의 목록에 다시 대어 그 결과를 task 기록에 적는다(registry 규칙 13). 목표는 핵심 기능 80, backlog 20이다(고정 비율이 아니다).
 
-SCHEDULED 75개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-005C의 기록이 더한 둘(BL-301, BL-302)은 PR #58이 `main`에 들어간 뒤 그 module을 바꾸는 변경을 기다린다): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
+SCHEDULED 75개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-005C의 기록이 더한 둘(BL-271, BL-272)은 PR #58이 `main`에 들어간 뒤 그 module을 바꾸는 변경을 기다린다): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
 
 ## 판단이 갈린 것
 
@@ -1440,9 +1440,9 @@ SCHEDULED 75개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-268 | P1 | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture 비밀번호(A7), 복구 … | Low | BLOCKED | P2 | merge 때 |
 | BL-269 | P1 | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
 | BL-270 | P1 | HANDOFF의 미병합·승인 대기 PR의 지금 상태(BL-156에서 옮겼다)는 GitHub의 PR 기록을 소유자의 로그인으로 읽어야 적을 수 있다: 오늘 시작할 수 있는 항목이 읽는 것을 정한 글(registry … | Low | NEEDS_APPROVAL | P1 | 결정 필요 |
-| BL-301 | P1 | P1-005C가 하지 않은 측정과 남긴 test 공백, 변형 runner의 뒷정리 — internal/identity, internal/tenant, 증거 directory의 runner (BL-031의 줄 넷과 … | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
-| BL-302 | P1 | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
-| BL-303 | P1 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | Low | NEEDS_APPROVAL | 관련 모듈 변경 시 | 결정 필요 |
+| BL-271 | P1 | P1-005C가 하지 않은 측정과 남긴 test 공백, 변형 runner의 뒷정리 — internal/identity, internal/tenant, 증거 directory의 runner (BL-031의 줄 넷과 … | Low | SCHEDULED | 관련 모듈 변경 시 | 아니오 |
+| BL-272 | P1 | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, 한도가 없는 대기, replay의 저장 형식 | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
+| BL-273 | P1 | tenant 목록에 page가 없고 500개에서 잘린다: page를 더하는 것은 목록 계약의 변경이다 (ADR-012 한계 10, BL-031의 줄) | Low | NEEDS_APPROVAL | 관련 모듈 변경 시 | 결정 필요 |
 
 ## 감사를 어떻게 했는가
 
