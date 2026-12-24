@@ -1,11 +1,12 @@
 # OPS-013 증거 — Command Center, Runtime 계약, Cross-Platform (ADR-039, ADR-040)
 
-모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR(#52)에 있고, 1차의 결함마다 한 일은 아래 "1차 독립 리뷰의 결함과 한 일"에, 2차의 것은 "2차 독립 리뷰의 결함과 한 일"에 적었다. 소유자 지시 32(Reference 분석의 보완)로 한 일은 "소유자 지시 32"에 있다. 이 작업은 문서와 계획이다: 제품 code와 test를 쓰지 않았다.
+모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR(#52)에 있고, 1차의 결함마다 한 일은 아래 "1차 독립 리뷰의 결함과 한 일"에, 2차의 것은 "2차 독립 리뷰의 결함과 한 일"에 적었다. 소유자 지시 32(Reference 분석의 보완)로 한 일은 "소유자 지시 32"에, 소유자 지시 33(Reference 기반 구현 정책의 영구 적용)으로 한 일은 "소유자 지시 33"에 있다. 이 작업은 문서와 계획이다: 제품 code와 test를 쓰지 않았다.
 
 ## 지시와 승인의 근거
 
 - 소유자 지시 28, 29, 30(2026-12-24). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_28.md`, `…_29.md`, `…_30.md`이고 다른 task(OPS-012)가 더했다. 처음에는 이 branch에 없었고, main을 들인 merge(`6b17280`) 뒤로 있다.
 - 소유자 지시 32(2026-12-24, 2차 독립 리뷰 중에 받았다). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_32.md`이고 이 branch가 더했다(조정 agent가 준 원문을 28–31의 기록과 같은 꼴로 옮겼다. 원문에 제목 줄이 없어서 제목은 기록하면서 붙였다).
+- 소유자 지시 33(2026-12-24, 3차 독립 리뷰의 수정 뒤, 4차 리뷰 전에 받았다). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_33.md`이고 이 branch가 더했다(조정 agent가 준 원문을 같은 꼴로 옮겼다: 옮긴 글이 준 글과 글자까지 같은 것을 `diff`로 보았다). 이 지시가 gate 파일 넷(AGENTS.md, CLAUDE.md, `prompts/MASTER_PROMPT.md`, Phase prompt)과 "개발 Task 수행 절차"를 이름으로 든다: 아래 "소유자 지시 33".
 - 읽은 승인: 지시 28 §12("기존 승인 정책과 충돌하지 않는 범위의 설계 구체화, 문서 변경, Task 편입, Commit, Push, PR 및 검증 후 Merge를 승인한다. 기존 Q1~Q30의 변경, 신규 외부 의존성 도입, 새로운 과금, 보안 경계 변경 또는 Breaking Change는 별도 승인 대상으로 유지한다."), 지시 29 §5(BL-035의 Windows 작업을 P7에서 P2로, "해당 지시 범위의 아키텍처 및 요구사항 변경을 승인한다")와 §8(PRD, Architecture, ADR, Roadmap, Task Catalog, Backlog, AGENTS.md, CLAUDE.md, Phase Prompt, Traceability에 "필요한 범위만" 반영), 지시 30의 10("관련 문서, ADR, Roadmap, Backlog 및 Phase별 검증 기준에 반영").
 - 이 승인들이 gate 파일의 변경을 merge 때의 명시 승인에서 빼 주는지는 작성자가 정하지 않았다: 아래 "gate 파일에서 바꾼 줄"을 그대로 내고 조정 agent와 소유자가 본다.
 - 2차 독립 리뷰에서 조정 agent가 이것을 Codex CLI에게 물었고 답을 받았다: 이 변경이 AGENTS.md, CLAUDE.md, `prompts/phases/P2.md`–`P7.md`에 더한 줄은 소유자가 글로 준 승인(지시 28 §12, 지시 29 §5·§8, 지시 30)의 범위 안이고 따로 승인이 필요한 줄은 찾지 못했다는 것이다. **이것은 reviewer의 판단이고 소유자를 대신한 승인이 아니다**(그 reviewer가 그렇게 적었다). merge를 누가 언제 하는지는 이 기록이 정하지 않는다. 2차 리뷰 뒤에 gate 파일에 더한 줄(아래)은 그 reviewer가 본 것이 아니다: 재리뷰가 본다.
@@ -26,7 +27,9 @@
 | `dc3ac33` | `31c0047`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "2차 독립 리뷰 뒤에 돌린 검사". 조정 agent가 올렸고 3차 독립 리뷰가 이 commit을 보았다 |
 | `3b44373` | 3차 독립 리뷰 뒤, 고치기 전에 적은 원인의 기록(ADR-035 결정 7). 아래 "3차 독립 리뷰 뒤: 원인의 기록과 바꾼 방법" |
 | `137b595` | 3차의 결함을 한 번에 고친 것과 승인·선행 조건의 한 번의 대조. 아래 "3차 독립 리뷰의 결함과 한 일" |
-| 그 뒤의 commit(이 줄을 담았다) | `137b595`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄, backlog 변경 목록의 N-03 줄의 말 한 곳). 아래 "3차 독립 리뷰 뒤에 돌린 검사" |
+| 그 뒤의 commit(이 줄을 담았다) | `137b595`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄, backlog 변경 목록의 N-03 줄의 말 한 곳). 아래 "3차 독립 리뷰 뒤에 돌린 검사". (그 commit은 `a1cb044`다) |
+| `bcf9fd9` | **조정 agent의 merge commit**(작성 agent의 것이 아니다): main `1053caa`(OPS-009, PR #48: ADR-036, AGENTS.md "backlog", `context/BACKLOG.yaml`, OPS-012의 delivery 기록)를 이 branch에 들였다. 조정 agent가 전한 것: 충돌은 `context/PROJECT_STATUS.md`의 끝 하나였고 두 쪽의 줄을 다 두었다 |
+| 그 뒤의 commit 둘 | 소유자 지시 33의 반영(ADR-039 "Reference 기반 구현 정책", gate 파일의 줄, 지시 33의 기록)과 task OPS-009의 delivery 기록, 그리고 그 검사 결과. 아래 "소유자 지시 33"과 "소유자 지시 33 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -63,7 +66,7 @@
 | `prompts/phases/P6.md` | 26–28 (빈 줄, 제목, 항목 하나) | 검증 상태 | 지시 30의 10 |
 | `prompts/phases/P7.md` | 21–24 (빈 줄, 제목, 항목 둘) | P7-005 플랫폼 인증과 P7-001의 구절(1차 리뷰 뒤: BL-022·BL-112의 결정 뒤에만 만든다는 것을 같은 줄에 적었다), 검증 상태 | 지시 29 §5[P7], 지시 28 §11[P7], 지시 30의 10 |
 
-건드리지 않은 gate 파일: `GEMINI.md`, `prompts/phases/P0.md`·`P1.md`, `prompts/MASTER_PROMPT.md`, `prompts/roles/`, `policies/`, 헌법, `.github/workflows/`, `scripts/`, `Makefile`. `GEMINI.md`에 같은 가리키는 줄이 필요한지는 정하지 않았다: 지시 29 §8의 목록에 없다.
+건드리지 않은 gate 파일: `GEMINI.md`, `prompts/phases/P0.md`·`P1.md`, `prompts/MASTER_PROMPT.md`, `prompts/roles/`, `policies/`, 헌법, `.github/workflows/`, `scripts/`, `Makefile`. (소유자 지시 33 뒤로는 `prompts/MASTER_PROMPT.md`와 `prompts/roles/coding.md`에 한 줄씩 더했다: 아래 "소유자 지시 33"의 표. 그 밖은 그대로다.) `GEMINI.md`에 같은 가리키는 줄이 필요한지는 정하지 않았다: 지시 29 §8의 목록에 없다.
 
 ## 리뷰 전 자체 점검 (ADR-035 결정 2)
 
@@ -112,6 +115,8 @@
 - CI(`dc3ac33`, run 51517988651, pull_request): 다섯 job 모두 통과 — `linux amd64 (go, web, docs)` 3분 48초, `linux amd64 (integration)` 14분 35초, `linux amd64 (e2e)` 2분 11초, `linux amd64 (compose)` 1분 16초, `macos arm64 (go)` 7분 38초. 작성 agent가 `gh pr checks 52`와 `gh run view`로 직접 본 값이다(그 run의 head가 `dc3ac33`이고 결론이 success라는 것까지).
 - **독립 리뷰 3차(`dc3ac33`)**: Codex CLI — **FAIL**(2차의 M10, M11, L5, L6은 닫혔다고 판정했다. 새 결함 medium 1: M12. low 3: L7, L8, L9). 새 문맥의 Claude reviewer — **PASS**(2차의 N1–N6은 닫혔다고 판정했다. 새 결함 low 8: R1–R8). 둘 다 `dc3ac33`을 보았다. **이 task는 독립 리뷰를 지나지 않았다**: 한 reviewer의 판정이 FAIL이다. 다음이 4차이므로 원인을 먼저 적었고(아래 "3차 독립 리뷰 뒤: 원인의 기록과 바꾼 방법") 3차의 결함을 한 번에 고쳤다. 고친 commit을 같은 reviewer들이 다시 본다. 판정과 등급은 reviewer의 것 그대로 적었고 작성자가 바꾸거나 뺀 것이 없다.
 - 3차 리뷰 뒤의 commit은 올라가지 않았다(작성 agent는 push하지 않는다). 그 commit의 CI와 재리뷰는 아직 없다.
+- 조정 agent가 3차 리뷰 뒤의 commit 셋(`3b44373`, `137b595`, `a1cb044`)을 확인했고, 올리지 않은 채 main `1053caa`(OPS-009)를 들인 merge commit `bcf9fd9`를 이 branch에 만들었다고 전했다(충돌은 `context/PROJECT_STATUS.md`의 끝 하나, 두 쪽의 줄을 다 두었다. 두 쪽이 함께 고친 파일 다섯에서 어느 쪽이 더한 줄도 빠지지 않았음을 script로 보았다고 한다: 조정 agent의 확인이고 작성 agent가 다시 돌린 것이 아니다). 작성 agent가 본 것: `git log --oneline -3`의 끝이 `bcf9fd9`이고 그 부모가 `a1cb044`와 `1053caa`다. `origin/agent/OPS-013-1`은 `dc3ac33` 그대로다.
+- 그 위에 소유자 지시 33의 반영과 task OPS-009의 delivery 기록을 commit했다(아래 "소유자 지시 33"). **올라가지 않았다.** 4차 독립 리뷰와 그 commit의 CI는 아직 없다: 4차가 볼 것은 3차의 수정(`dc3ac33..a1cb044`), main을 들인 merge, 지시 33의 반영(gate 파일의 새 줄과 그 근거 포함), OPS-009의 delivery 기록이다.
 
 ## 1차 독립 리뷰의 결함과 한 일
 
@@ -280,7 +285,7 @@ main(`05edcbb`)에 대해 더하기만 했다(삭제 0). 이 변경이 전에 �
 - **되풀이된 꼴.** 조정 agent는 2차와 3차의 medium 셋(M10, M11, M12)이 한 꼴이라고 보았다: 이미 다른 자리에서 구속하는 승인·선행 조건을 새로 쓴 요약이 자기 말로 다시 적었고, 다시 적은 글이 그 규칙보다 좁거나 넓었다. 작성 agent는 M10과 M12에 대해 그대로 동의한다. M10은 1차 뒤에 고쳐 적은 허락의 모델이 registry의 BL-227이 처음부터 갖고 있던 둘째 꼴(소유자의 실제 Runtime 설정에 쓰는 검증)을 뺐다(좁았다). M12는 2차 뒤에 새로 쓴 Reference 분석의 한 줄이 BL-076의 merge 승인을 그 검증의 선행 조건으로 적었다(넓었고, 그 승인은 사전 검증 뒤에 오므로 순환이었다). M11은 같은 뿌리의 반대쪽이다: 조건(event의 내용을 PC 밖으로 싣는 것은 소유자가 범위를 정한 뒤)이 구속하지 않는 자리(backlog 변경 목록의 N-24)에만 있었고 구속하는 목록에 없었다. 셋의 공통점은 **같은 조건이 여러 문서에 작성 agent의 말로 따로 적혀 있고, 어느 것이 원본인지와 나머지를 원본에 대어 보는 절차가 없었다**는 것이다.
 - **분류**(결정 7의 일곱 가운데). **수정이 만든 새 결함**이다: 셋 다 앞 회차의 수정이나 그 회차에 새로 쓴 글에서 나왔다(M10은 1차의 수정, M11은 1차 뒤에 더한 N-24, M12는 2차 뒤에 쓴 Reference 분석의 8항). 그 밑의 구조의 원인은 **지나치게 복잡한 구성**이다: 승인·선행 조건 하나가 ADR, task catalog, 명세, phase prompt, 차이 분석, backlog 변경 목록, Reference 분석, 이 문서에 되풀이되어 한 곳을 고치면 다른 곳이 어긋난다. 같은 원인이 두 회차에 나왔으므로 결정 7대로 증상 하나를 고치는 데서 멈추지 않고 구성을 다시 본다. 첫 리뷰의 누락이나 reviewer 사이의 기준 불일치로 보지 않는다: 이 셋에 대해 두 reviewer의 판정이 서로 어긋난 것이 없다.
 - **바꾸는 방법.**
-  1. 조건의 원본을 정해 적는다. 별도 승인과 선행 조건의 원본은 ADR-039 "별도 승인으로 남는 것"(1–15)과 "선행 조건의 네 가지"이고, task마다의 조건의 원본은 task catalog의 그 task 줄의 "의존"·"승인" 칸이다. backlog 항목 자체의 조건의 원본은 registry다(`origin/agent/OPS-009-1`의 `context/BACKLOG.yaml`. 아직 main에 없다).
+  1. 조건의 원본을 정해 적는다. 별도 승인과 선행 조건의 원본은 ADR-039 "별도 승인으로 남는 것"(1–15)과 "선행 조건의 네 가지"이고, task마다의 조건의 원본은 task catalog의 그 task 줄의 "의존"·"승인" 칸이다. backlog 항목 자체의 조건의 원본은 registry다(`origin/agent/OPS-009-1`의 `context/BACKLOG.yaml`. 아직 main에 없다). (2026-12-24의 주: 이 글을 쓴 뒤에 registry가 main에 들어왔다 — PR #48, `1053caa`. 원본은 이제 main의 `context/BACKLOG.yaml`이다.)
   2. 구속하지 않는 글과 대응표(Reference 분석의 8·9항, 차이 분석, backlog 변경 목록, 이 문서)는 승인·선행 조건이 필요한 곳에서 **원본의 칸을 가리킨다.** 조건을 자기 말로 다시 적지 않는다. 문장의 뜻 때문에 다시 적어야 하면 원본에 대어 본다.
   3. 이 변경이 더한 글 전체에 그 대조를 한 번 한다: Reference 분석의 8·9항, 차이 분석, backlog 변경 목록, phase prompt에 더한 줄에서 "언제 해도 되는가, 무엇이 먼저인가, 누가 승인하는가"를 말하는 문장을 뽑아 원본에 대어 보고 다른 것을 고친다. 방법과 수는 아래 "3차 독립 리뷰의 결함과 한 일"의 "한 번의 대조"에 있다.
 - **지킬 불변조건**: 구속하지 않는 글이 적은 승인·선행 조건은 원본의 칸보다 좁지도 넓지도 않다. 이것을 기계가 보는 test는 두지 못했다: 문장의 뜻을 대어 보는 일이고, 검증 script를 더하는 것은 gate 파일의 변경이어서 이 task가 하지 않는다. 위의 대조는 작성 agent가 읽어서 한 대조이고 독립 reviewer의 확인이 아니다.
@@ -348,6 +353,62 @@ ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었고, 2차 
 
 `dc3ac33..137b595`의 범위: 파일 10개, 더한 줄 135, 지운 줄 70이다(지운 줄은 이 변경이 전에 더한 줄을 고친 것이고 main의 글이 아니다). 바뀐 파일: 증거 README, backlog 변경 목록, ACTIVE_TASKS, HANDOFF, PROJECT_STATUS, task catalog, ADR-039, 차이 분석, Reference 분석, Runtime 명세. 이 표를 담은 commit은 그 뒤의 것이고 backlog 변경 목록의 N-03 줄의 말 한 곳을 함께 고쳤다(catalog의 칸을 그대로 가리키게): 그 commit에서 `validate_bundle.py`, `make docs-check`, `git diff --check`, 위의 지운 줄·gate 파일·금지 경로·개인 정보·link 검사를 다시 돌린 결과는 조정 agent에게 한 보고에 있다.
 
+## 소유자 지시 33 — Reference 기반 구현 정책의 영구 적용
+
+2026-12-24, 3차 독립 리뷰의 수정(`a1cb044`) 뒤에 받았다. 원문: `context/audits/2026-12-24_OWNER_INSTRUCTION_33.md`. 지시 32로 적은 규칙(ADR-039 적용 세부 8)을 이 작업에 한정하지 않고 P2–P7의 공통 개발 정책으로 영구 적용하게 한 지시다. **작성자의 기록이고 독립 리뷰가 아니다.**
+
+**정책의 자리.** [ADR-039](../../../docs/adr/ADR-039.md)에 절 "Reference 기반 구현 정책"을 두었다. 새 ADR을 만들지 않았다. 적용 세부 8에 그대로 두지 않은 까닭: "적용 세부"의 머리는 "작성 agent가 정한 것"이고 ADR의 상태 줄이 그것을 "소유자가 고치라고 하면 고친다"의 범위에 둔다. 영구 정책은 소유자가 정한 것이어서, 뒤의 task의 작성 agent가 자기 판단으로 고칠 수 있는 자리에 두면 맞지 않는다. "결정"의 머리도 "조정 agent가 정한 것"이다. 그래서 소유자의 문장을 인용으로 싣는 절을 따로 두고, 적용 세부 8은 그 절을 가리키는 한 문장으로 줄였다(앞의 기록이 "적용 세부 8"로 적은 것은 그 절을 뜻한다고 적었다). 그 절 안에서 따옴표 안은 소유자의 문장이고 그 밖은 작성 agent가 적은 적용이다.
+
+**지시 32와 33을 하나로 적은 방법.**
+
+| 지시 | 적은 곳(그 절의 항) |
+|---|---|
+| 33: OPS-013에 한정하지 않고 P2–P7에 영구 적용 | 머리, 1항 |
+| 33: 절차 일곱 단계(소유자의 순서와 말) | 2항의 표(왼쪽 열은 인용) |
+| 32: 일곱 관점(내부 아키텍처, 자료구조, 동시성, 성능, 장애 복구, 플랫폼 호환성, 확장성) | 2항: 2–4단계를 읽는 관점 |
+| 33: 비교 기준 넷(성능, 안정성, 확장성, 유지보수성) | 2항: 4단계의 기준. 일곱 관점으로 읽은 것을 넷으로 견준다(두 번의 분석이 아니다) |
+| 32: "다시 확인" / 33: 같은 버전·같은 기능의 재사용 | 3항: 기존 분석이 덮는 범위는 인용으로, 덮지 않는 범위는 추가 분석으로. 적용 세부 8의 "다시 읽는다"는 이것으로 바뀌었다 |
+| 32: "추정하여 작성하지 않는다" | 3항: 확인되지 않았다고 표시된 서술은 확인 전에는 채택의 근거가 아니다 |
+| 33: task의 기록 다섯 | 4항: task의 증거 README. 관련 Reference가 없으면 한 줄 |
+| 32·33: license와 보안 | 6항(적용 세부 8의 문장 그대로 옮겼다) |
+| 33: 독립 리뷰, 자동 개발 정책의 유지 | 6항: ADR-018·035·036·038을 가리키고 조건을 다시 적지 않았다 |
+| 32: P1을 늦추지 않는다, 대규모 분석 프로젝트를 만들지 않는다 / 33: 분석이 개발을 늦추지 않게 | 1항, 5항 |
+| 33: 유지되는 자리 | 7항 |
+
+적용 세부 8에서 옮기며 바뀐 것은 둘이다: "다시 읽는다"가 재사용과 추가 분석으로 바뀌었고(지시 33), task의 증거에 적는 것이 다섯으로 정해졌다(지시 33). 어느 task가 대상인지를 찾는 방법(색인과 두 경우: 3차 리뷰의 R1)과 license·보안의 문장은 그대로 옮겼다.
+
+**gate 파일에 더한 줄과 그 근거.** 근거는 지시 33의 문장이다: "이 정책을 AGENTS.md, CLAUDE.md, MASTER_PROMPT, Phase별 Prompt 및 개발 Task 수행 절차에 반영하여 세션 변경, Context 압축, Agent 교체 이후에도 유지한다." 소유자가 그 자리들을 이름으로 들었다. **이것은 그 줄들을 더한 근거다: merge는 독립 리뷰와 CI를 지난 뒤이고, 이 근거가 merge 때의 명시 승인을 대신하는지는 작성자가 정하지 않았다**(조정 agent가 reviewer에게 묻는다). 모두 main(`1053caa`)에 대해 더한 줄이다(삭제 0).
+
+| 파일 | 더한 것 | 내용 |
+|---|---|---|
+| `AGENTS.md` | "운영 방식"의 끝("Phase 전환" 항 다음)에 한 줄: "Reference 기반 구현" | 기준 문서(ADR-039의 그 절), 일곱 단계의 이름, 재사용, 기록 다섯, 그대로인 것. 세부는 그 절을 가리킨다. "backlog"와 "Phase 전환" 항의 글은 건드리지 않았다 |
+| `CLAUDE.md` | "운영 방식"의 끝에 한 줄 | AGENTS.md의 그 항과 ADR-039의 그 절을 가리킨다. 구현을 다른 agent에게 맡길 때 지시에 넣는다는 것 |
+| `prompts/MASTER_PROMPT.md` | 10항(9항 다음, "첫 작업" 줄 앞) | 같은 것을 한 줄로 |
+| `prompts/phases/P2.md` | 이 변경이 전에 더한 머리 줄 안의 Reference 구절을 바꿨다(줄 수는 그대로) | 정책의 이름, 일곱 단계, 재사용, 기록 다섯 |
+| `prompts/phases/P3.md`–`P7.md` | 이 변경이 전에 더한 "Reference의 재확인" 줄을 "Reference 기반 구현" 줄로 바꿨다(줄 수는 그대로) | 같은 것 |
+| `prompts/roles/coding.md` | 끝에 한 줄 | 개발 task를 시작할 때 하는 일로 적었다(아래 "개발 Task 수행 절차") |
+
+`git diff --numstat origin/main`(삭제는 모두 0): AGENTS.md 2, CLAUDE.md 2, `prompts/MASTER_PROMPT.md` 1, `prompts/roles/coding.md` 1, P2.md 13, P3.md 7, P4.md 5, P5.md 5, P6.md 4, P7.md 5. 지시 33 전에는 AGENTS.md 1, CLAUDE.md 1이었고 MASTER_PROMPT와 coding.md에는 diff가 없었다. `GEMINI.md`는 지시 33이 이름으로 들지 않아 건드리지 않았다: 그 파일의 2행이 AGENTS.md 전체를 들이고 4행이 AGENTS.md "운영 방식"을 가리키며, 새 항은 그 "운영 방식" 안에 있다(4행의 괄호 안 목록에는 그 이름이 없다).
+
+**"개발 Task 수행 절차"로 본 것.** 저장소에 그 이름의 문서는 없다. 구현하는 agent가 task를 시작할 때 따르는 글은 셋이고 셋 모두에 적었다.
+- `prompts/roles/coding.md`: Coding 역할의 지침이다(Multi-AI 개발 정책의 역할 표가 Coding Agent의 role prompt로 든다). 어느 provider가 구현하든, 전환 전에도 뒤에도 읽힌다. 그래서 이것을 주된 자리로 골랐다. gate 파일이다(`prompts/`): 근거는 위와 같다.
+- [task catalog](../../../docs/TASK_CATALOG.md)의 P2부터의 task 머리: task의 범위를 읽는 자리다. 이 변경이 전에 더한 "구현 때의 Reference 재확인" 문단을 정책에 맞게 바꿨다.
+- [자체 개발 runbook](../../../docs/SELF_DEVELOPMENT_RUNBOOK.md) "지키는 것": P4부터의 절차(단계 1·6·7)에 대어 한 줄을 더했다. gate 파일이 아니다.
+- `prompts/roles/architecture.md`와 `docs/MULTI_AI_DEVELOPMENT_POLICY.md`에는 더하지 않았다: 앞의 것은 구현을 시작하는 절차가 아니고, 뒤의 것은 누가 무슨 역할을 맡는지의 정책이다.
+
+**원인 기록의 방법을 새 글에 적용한 것**(위 "3차 독립 리뷰 뒤: 원인의 기록과 바꾼 방법"). 새로 더한 AGENTS.md·CLAUDE.md·MASTER_PROMPT·Phase prompt·coding.md·runbook·task catalog의 줄은 승인이나 선행 조건을 자기 말로 다시 적지 않는다: license와 보안은 "ADR-039 결정 2"나 "그대로다"로, 독립 리뷰·merge 조건·gate 조건은 "그대로다"·"더하거나 줄이지 않는다"로만 적고 원본을 가리킨다. 그 줄들이 되풀이하는 것은 소유자의 문장에 있는 것(일곱 단계의 이름, 재사용, 기록 다섯)뿐이다. 더한 뒤에 한 대조: 새 줄 열하나(AGENTS 1, CLAUDE 1, MASTER 1, coding 1, P2–P7 여섯, runbook 1)와 task catalog의 문단을 ADR-039의 그 절과 문장마다 견주었다. 일곱 단계의 이름은 한 문자열에서 만들어 넣었다: script로 지시 33의 일곱 줄과 견주어 여섯은 글자까지 같고, 넷째만 쉼표를 가운뎃점으로 적었다(한 줄에 일곱을 쉼표로 늘어놓아서다). ADR-039의 표는 일곱 모두 원문 그대로 인용한다. 기록 다섯도 한 문자열이다. 견주어 고친 것은 하나다: runbook의 줄이 "단계 14에서 기록이 있는지를 본다"고 적어 그 절에 없는 확인 단계를 더했다. 구현하는 agent가 적고 빠진 것은 단계 7의 리뷰가 제기한다로 고쳤다(그 절 6항).
+
+**main이 지금 가진 것과의 대조**(조정 agent가 시킨 것).
+- AGENTS.md "backlog"(ADR-036): 이 정책은 backlog의 규칙을 건드리지 않는다. 분석에서 남은 일은 그 규칙대로 registry에 간다.
+- AGENTS.md "Phase 전환"(ADR-038): 이 정책은 전환의 조건을 더하지 않는다. task의 기록이 빠진 것은 그 task의 증거의 결함이고 그 task의 독립 리뷰가 제기한다(ADR-039의 그 절 6항). ADR-036과 ADR-038은 고치지 않았다.
+- `context/evidence/OPS-012/check_phrases.py`(수동 전환의 문장 검사): 새 줄이 그 문장을 다시 들이지 않았다(아래 검사).
+
+**작성 agent의 읽기(소유자의 확인을 구한다: 아래 읽기 13).** 대상을 "제품의 기능을 설계하고 구현하는 task"로 읽은 것, 새 commit을 읽을지를 그 task가 정한다고 읽은 것, 관련 Reference가 없는 task가 그것을 한 줄로 적게 한 것, Reference를 실행하지 않으므로 4단계의 비교를 "구조상의 판단"이라고 적게 한 것.
+
+### task OPS-009의 delivery 기록 (조정 agent가 시킨 것)
+
+PR #48(OPS-009)이 2026-12-24에 main에 들어왔다(`1053caa`). 그 PR은 자기의 `merged`와 `main_verified`를 적을 수 없어서 이 변경이 적었다: `context/ACTIVE_TASKS.yaml`의 OPS-009(status DONE, `pr`·`ci`·`review`·`merged`·`main_verified`)와 OPS-012의 `main_verified`(약속한 재확인). 작성 agent가 돌리고 조회한 것과 조정 agent가 전한 것을 갈라 적었다: [기록](../OPS-009/delivery_check.txt). 9차 리뷰의 판정과 merge 직전의 재확인은 조정 agent가 전한 값이다. registry(`context/BACKLOG.yaml`)는 고치지 않았다.
+
 ## 소유자에게 확인을 구하는 읽기 (승인 요청과 함께)
 
 작성 agent나 조정 agent가 지시와 기존 글을 읽은 방식이다. 소유자가 다르게 정하면 그 문장을 고친다.
@@ -364,6 +425,7 @@ ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었고, 2차 
 10. **run의 event의 내용을 PC 밖으로 싣는 범위**(ADR-039 목록 15, N-24). 읽기가 아니라 결정이다: 소유자가 정하기 전에는 어느 종류도 metadata만 싣는다.
 11. **BL-112의 Phase**(backlog 변경 목록). registry는 P2로 적고 이 목록은 P7-001에 이었다. 소유자가 범위와 Phase를 정하면 그 답대로 한다.
 12. **metadata의 뜻**(Runtime 명세 `EventSink`, ADR-039 목록 15. 3차 리뷰 뒤에 적었다). 소유자가 범위를 정하기 전에도 장비 밖으로 나가는 metadata에 세션 상태의 값, 사용량의 수와 그 값 구분, 오류의 분류가 든다고 적었다: 상태 수집과 AT-CC-06이 그것을 필요로 한다. tool의 인자와 출력은 내용이다. P2-001이 metadata로 정하지 않은 field는 내용으로 다룬다(이 문장은 작성 agent가 더했다: 정해지지 않은 것이 나가지 않게 하는 쪽이다). 소유자가 metadata를 더 좁게 정하면 그 문장을 고친다.
+13. **Reference 기반 구현 정책의 적용**(ADR-039의 그 절과 한계 15. 소유자 지시 33 뒤에 적었다). 넷이다. (ㄱ) 대상을 "제품의 기능을 설계하고 구현하는 task"로 읽었다: 문서와 기록만 바꾸는 task에는 절차를 걸지 않았다. (ㄴ) 기존 분석의 commit보다 새 commit을 읽을지는 그 task가 정한다고 읽었다: Reference가 그 뒤에 바뀌었는지를 task마다 확인하게 하지는 않았다(지시의 "개발 속도 저하를 방지"). (ㄷ) 관련 Reference가 없는 task도 없다는 것을 한 줄로 적게 했다(조정 agent의 결정: 빠뜨린 것과 없는 것을 가르려고). (ㄹ) Reference를 실행하지 않으므로 성능과 안정성의 비교는 code를 읽어 얻은 구조상의 판단이라고 적었다: 실행해 재기를 바라면 license와 보안의 규칙("검증되지 않은 외부 설치 스크립트를 실행하지 않는다")에 닿는 결정이다.
 
 ## 문장마다 다시 읽은 결과 (조정 agent의 결정 14)
 
@@ -378,9 +440,10 @@ ADR-039 전부, Runtime 명세의 "Command Center 계약" 절, 관측 명세의 
 
 - 계약은 글이다. P2-001이 code로 고정하면서 바뀔 수 있다(ADR-039 한계 1).
 - 소유자 지시의 기록 link는 OPS-012가 main에 들어올 때까지 죽어 있다. (그 뒤: main을 들인 merge `6b17280`부터 살아 있다.)
-- backlog registry는 고치지 않았다: [backlog_changes.md](backlog_changes.md).
+- backlog registry는 고치지 않았다: [backlog_changes.md](backlog_changes.md). (2026-12-24: registry는 main에 들어왔고 merge `bcf9fd9`부터 이 branch에도 있다. 여전히 고치지 않았다: 목록의 적용은 따로 하는 변경이다.)
 - P2의 기간(3–4주)은 다시 추정하지 않았다. 1차 리뷰 뒤에 task가 하나 더 늘었다(P2-016).
-- backlog 변경 목록은 OPS-009 branch의 registry와 견준 것이다: 견준 commit은 그 파일의 머리에 있다. registry가 main에 들어오기 전에 더 바뀌면 다시 견준다.
+- backlog 변경 목록은 OPS-009 branch의 registry와 견준 것이다: 견준 commit은 그 파일의 머리에 있다. registry가 main에 들어오기 전에 더 바뀌면 다시 견준다. (2026-12-24: main의 registry와 다시 견주었다. 그 파일의 머리.)
 - 1차 리뷰 뒤의 수정은 문서의 문장이다. 수용 시험 AT-CC-10·AT-CC-11을 포함해 어느 것도 실행되는 test가 아니다.
 - 승인·선행 조건을 구속하지 않는 글이 원본과 같게 적었는지를 기계가 보는 검사는 없다. 3차 리뷰 뒤의 대조는 작성 agent가 읽어서 한 것이고, 뽑는 말에 걸리지 않은 문장은 처음부터 끝까지 읽은 절에서만 보았다("한 번의 대조").
 - Reference 분석의 **[앞선 보고]**와 **[확인되지 않음]**은 3차 리뷰의 두 reviewer가 짚은 문장 다섯과 그것을 가리키는 두 줄에만 붙였다. 같은 깊이에 기대는 5항과 6항의 문장에는 붙이지 않았고 "읽는 법"이 그것을 말한다. 어느 문장이 사실과 다른지는 작성 agent가 알 수 없다: Reference 저장소를 읽지 않았다.
+- Reference 기반 구현 정책(소유자 지시 33)은 글이다. task가 기록 다섯을 적었는지를 기계가 보는 검사는 없고(검증 script는 gate 파일이다), 이 변경에는 그 절차를 실제로 해 본 task가 없다: 처음 하는 것은 P2-001이다. 일곱 단계의 "이 저장소에서 하는 일"과 재사용의 경계는 작성 agent가 적은 것이고 그 task가 해 보면서 고칠 수 있다(고치는 것은 그 절의 따옴표 밖의 글뿐이다).

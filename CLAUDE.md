@@ -12,6 +12,7 @@ AGENTS.md의 "운영 방식"을 따른다(자율 진행, 독립 리뷰, 조건�
 - 조건부 merge 전에 diff를 AGENTS.md의 high risk 목록에 대어 본다. 해당하면 merge하지 않고 보고한 뒤 다음 task를 그 branch 위에서 이어 간다.
 - 권한 승인 우회 옵션 금지, `-p` 기본 비활성은 그대로다. session memory는 이 문서를 대신하지 않는다: 운영 규칙의 원본은 AGENTS.md다.
 - Phase 전환은 AGENTS.md의 "Phase 전환"과 docs/adr/ADR-038.md를 따른다(세션을 다시 시작하거나 context를 압축한 뒤에도, subagent를 만들 때도 같다. 2026-12-24 전에는 Phase마다 사용자의 승인을 기다렸다): gate의 조건이 채워졌는지를 내가 쓴 보고서로 판정하지 않고 독립 reviewer 둘의 통과를 기다린다. 통과하면 결과를 보고하고 답을 기다리지 않고 다음 Phase의 첫 task를 시작한다. 채워지지 않았으면 보고하고 멈추는 대신 원인을 고쳐 다시 판정한다. ADR-038 결정 6의 아홉 가지는 계속 사용자의 승인이고, 보고 뒤의 침묵은 그 승인이 아니다.
+- Reference 기반 구현은 AGENTS.md의 "Reference 기반 구현"과 docs/adr/ADR-039.md "Reference 기반 구현 정책"을 따른다(세션을 다시 시작하거나 context를 압축한 뒤에도, subagent를 만들거나 다른 agent에게 구현을 맡길 때도 같다): P2부터의 개발 task를 시작할 때 관련 Reference가 있으면 그 절의 일곱 단계를 하고, 같은 commit의 같은 기능은 기존 분석을 다시 쓰며, 다섯 항목(관련 Reference, 분석한 commit SHA, 주요 파일, 채택 여부, 기술적 판단 근거)을 task의 증거에 적는다(관련 Reference가 없으면 없다고 적는다). 구현을 맡기는 지시에는 이 절차를 넣는다. Reference와의 비교는 작성자의 증거이고 독립 리뷰가 아니다.
 
 ## 개발 주체의 전환
 AGENTS.md의 "개발 주체의 전환"을 따른다(docs/adr/ADR-020.md). Claude Code에서는:
