@@ -1196,7 +1196,7 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 
 ### 독립 리뷰 6차 뒤의 수정
 
-`0b08f14`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `0b08f14`의 tree에서 낸 것 그대로다). 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
+`0b08f14`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `0b08f14`의 tree에서 낸 것 그대로다). 그 뒤의 commit 하나가 `resorted_inputs.txt`를 한 번 더 내고 이 절의 그 줄과 commit의 표를 고쳤다. 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
 
 | 명령 | 결과 |
 |---|---|
@@ -1212,7 +1212,7 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 | `python3 context/evidence/OPS-014/stale_numbers.py` | exit 0. 출력이 `stale_numbers.txt`와 같다(다시 낸 것이다. 파일 28, 읽기가 없는 것 0). 이 절을 적은 뒤에 다시 돌려 같은 것을 보았다 |
 | `python3 context/evidence/OPS-014/open_pr_state.py`(인자 없이: 저장된 입력에서 표를 낸다) | exit 0. 출력이 `open_pr_state.txt`와 같다(`71f9e39`가 머리의 한 문장을 고친 뒤에도 같다). `--read`는 이 회차에도 돌리지 않았다: GitHub의 PR 기록을 다시 읽지 않았다 |
 | `python3 context/evidence/OPS-014/relations.py` | exit 0, 걸린 것 0. 출력이 `relations.txt`와 같다. 이 도구는 이 README의 줄 수를 세므로 이 절을 적은 뒤에 다시 내어 같은 commit에 두었다 |
-| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 `0b08f14`에서 돌린 출력이 `resorted_inputs.txt`와 같다. 달라진 것은 머리의 한 줄이다: 닿는 commit의 수(665)와 tree의 파일 수(1355: 새 파일 `bl270_acceptance.md`) |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 돌린 출력이 `resorted_inputs.txt`와 같다. `6e1ff53`의 것과 달라진 것은 머리의 한 줄이다: 닿는 commit의 수(670)와 tree의 파일 수(1355: 새 파일 `bl270_acceptance.md`). 닿는 commit의 수는 원격의 다른 branch가 움직이면 달라지는 수다: `0b08f14`에서 처음 냈을 때에는 665였고(그때는 fetch를 하지 않고 돌렸다: 이 줄의 앞의 판은 fetch 뒤라고 틀리게 적었다), `430e1e2` 뒤에 fetch하고 다시 돌리니 670이어서 다시 내어 따로 commit했다. 항목 열넷의 줄은 세 번 모두 같다 |
 | `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
 | 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 37개가 모두 `context/` 아래다(`context/gates/`는 아니다). 이 회차(`6e1ff53..HEAD`)에 바뀐 파일은 14개다 |
 | 더한 줄의 개인 정보 검사(`origin/main..0b08f14`에서 더한 줄 모두에 첫 판과 같은 꼴) | 0건(더한 줄 9702). `.local`로 끝나는 글은 주소의 꼴을 적은 자리뿐이다. BL-055에 적은 다시 센 수는 수와 commit의 이름뿐이고 주소가 없다 |
@@ -1254,7 +1254,8 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 | `ee6963f` | 6차 뒤: 7차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
 | `71f9e39` | `open_pr_state.py`의 머리의 한 문장("no"가 무엇에 서 있는지) |
 | `0b08f14` | 6차 뒤의 수정: registry(BL-270, BL-055), 새 증거 파일 `bl270_acceptance.md`, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, 대조의 표, 다시 낸 출력, 이 README |
-| (이 README의 "독립 리뷰 6차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `430e1e2` | 6차 뒤의 수정의 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt` |
+| (그 뒤의 commit) | `resorted_inputs.txt`를 fetch 뒤에 한 번 더 낸 것과 이 README의 그 줄, `relations.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
