@@ -9,21 +9,35 @@ code. It reads only files of this repository.
      text as it was received (the received files are not in the
      repository: the values below are what the author measured on them).
   2. Reference analysis: every table row has the column count of its
-     header; the verdicts of sections 1-5 are counted and compared with
-     the table under "8-9항의 수"; in section 5 the ideas of 5.6 are the
-     rows of 5.8, the task table of 5.9 agrees with the task column of
-     5.8, and the requirement ids of 5.8 are the ids listed in 5.9.
+     header; the verdicts of sections 1-5 are counted and compared, each
+     section with its own row and the sum with the last row, of the table
+     under "8-9항의 수"; in section 5 the ideas of 5.6 are the rows of
+     5.8, the lists in the sentence under the table of 5.8 are the rows
+     with those verdicts, the task table of 5.9 agrees with the task
+     column of 5.8, and the requirement ids of 5.8 are the ids listed in
+     5.9.
   3. Table rows of the other documents changed: column counts.
   4. Relative links of the documents changed: the target exists.
   5. Sentences quoted from owner instruction 35: each one is in the
      recorded text (whitespace-normalised) and is used in a document.
-  6. With a base revision as argument: the paths changed since it, and
+  6. The tasks named for Reference E in ADR-039 (the dated note) and in
+     the task catalogue are the tasks of the table of 5.9.
+  7. context/evidence/OPS-015/review_findings.json: it parses, reviewer
+     and id together are unique, severities and dispositions are of the
+     known kinds; the statement re-check table of the README has the
+     numbers its summary line says.
+  8. With a base revision as argument: the paths changed since it, and
      whether any of them is a path this task must not touch.
+
+What it does not check is listed in the README beside this file ("checks.py가
+보지 않는 것"). In short: it never opens the clone of Reference E, so no
+statement about E and no citation is tested here.
 
 Usage: python3 context/evidence/OPS-015/checks.py [<base revision>]
 """
 import collections
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -85,6 +99,8 @@ Reference를 검토했다는 사실만으로 작업을 완료하지 않으며 �
 Reference E의 구현 언어나 Database, Framework를 그대로 도입하지 않는다
 CLI 내부 비공개 데이터 및 세션 파일 직접 분석 금지
 Terminal 출력 문자열만으로 실행 상태 확정 금지
+Provider의 공식 CLI, SDK, Hook, API 우선
+기존 인증, 권한, 감사 및 Tenant 격리
 전체 대화 및 민감한 Prompt의 기본 수집 금지
 기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다.
 기존 Q1~Q30 변경, 새로운 외부 의존성 도입, 보안 경계 변경, 신규 과금 및 Breaking Change는 기존 별도 승인 정책을 유지한다.
@@ -149,6 +165,8 @@ parts = re.split(r'\n## (\d)\. ', text)
 total = collections.Counter()
 rows_all = 0
 section5 = None
+ROW_NAMES = {'1': 'Overseer', '2': 'Trizano', '3': 'Paseo', '4': 'Agent Dashboard',
+             '5': 'Claude Code Agent Monitor'}
 for k in range(1, len(parts), 2):
     num, body = parts[k], parts[k + 1]
     count = collections.Counter()
@@ -162,7 +180,13 @@ for k in range(1, len(parts), 2):
             fail('verdict %r in section %s' % (verdict, num))
         count[verdict] += 1
         ideas[re.match(r'\*\*((?:참|피)-\d+)\*\*', cells[0]).group(1)] = cells
-    print('  section %s: %d ideas %s' % (num, len(ideas), [count[v] for v in VERDICTS]))
+    mine = [len(ideas)] + [count[v] for v in VERDICTS]
+    printed = re.search(r'^\| %s \|(.*)\|$' % re.escape(ROW_NAMES[num]), text, flags=re.M)
+    theirs = [int(x) for x in printed.group(1).split('|')] if printed else None
+    print('  section %s: %d ideas %s, its row says %s' % (
+        num, len(ideas), [count[v] for v in VERDICTS], theirs))
+    if mine != theirs:
+        fail('row of section ' + num)
     total.update(count)
     rows_all += len(ideas)
     if num == '5':
@@ -178,6 +202,17 @@ six = re.findall(r'^- \*\*((?:참|피)-\d+)\*\*', body5, flags=re.M)
 print('  5.6 ideas %d, the same as the rows of 5.8: %s' % (len(six), six == list(ideas5)))
 if six != list(ideas5):
     fail('5.6 and 5.8')
+sentence = re.search(r'^수: 생각 25개 가운데.*$', body5, flags=re.M).group(0)
+none_listed = re.findall(r'(?:참|피)-\d+', re.search(r'대응하는 결정 없음: ([^.]*)\.', sentence).group(1))
+split_listed = []
+for m in re.finditer(r'갈림\([^)]*\)[^:]*: ([^.]*)\.', sentence):
+    split_listed += re.findall(r'(?:참|피)-\d+', m.group(1))
+none_rows = [k for k, c in ideas5.items() if c[2] == '대응하는 결정 없음']
+split_rows = [k for k, c in ideas5.items() if c[2] == '갈림']
+print('  5.8 sentence: 대응하는 결정 없음 %d listed / %d rows, 갈림 %d listed / %d rows' % (
+    len(none_listed), len(none_rows), len(split_listed), len(split_rows)))
+if none_listed != none_rows or sorted(split_listed) != sorted(split_rows) or len(set(split_listed)) != len(split_listed):
+    fail('lists in the sentence under 5.8')
 block = re.search(r'\| task \| 다시 볼 생각\(위 표의 줄\) \|\n\|---\|---\|\n((?:\|.*\n)+)', body5).group(1)
 table = {}
 for line in block.splitlines():
@@ -243,9 +278,46 @@ for q in missing:
 for q in unused:
     fail('quote not used: ' + q)
 
+print('6. tasks named for Reference E')
+adr = read('docs/adr/ADR-039.md')
+note = re.search(r'\*\*E에 대해서는\*\*.*?를 든다', adr, flags=re.S).group(0)
+adr_tasks = set(re.findall(r'P\d-\d{3}', note))
+cat = read('docs/TASK_CATALOG.md')
+cat_tasks = set(re.findall(r'P\d-\d{3}', re.search(r'그 표가 드는 task는 (.*?)다\.', cat).group(1)))
+print('  5.9 table %d, ADR-039 note %d, task catalogue %d: %s' % (
+    len(table), len(adr_tasks), len(cat_tasks),
+    'the same' if set(table) == adr_tasks == cat_tasks else 'DIFFERENT'))
+if not (set(table) == adr_tasks == cat_tasks):
+    fail('task lists')
+
+print('7. review findings and the statement re-check table')
+ledger = json.loads(read('context/evidence/OPS-015/review_findings.json'))
+keys = [(f['reviewer'], f['id']) for f in ledger['findings']]
+by = collections.Counter((f['reviewer'], f['severity']) for f in ledger['findings'])
+ok = (len(set(keys)) == len(keys)
+      and all(f['severity'] in ('high', 'medium', 'low') for f in ledger['findings'])
+      and all(f['disposition'].get('kind') in ('fixed', 'closed_by_reviewer') for f in ledger['findings'])
+      and all(f['round'] in [r['round'] for r in ledger['rounds']] for f in ledger['findings']))
+print('  rounds %s' % [(r['round'], r['head'], sorted(r['verdicts'].items())) for r in ledger['rounds']])
+print('  findings %d %s, observations %d: %s' % (
+    len(keys), sorted(by.items()), len(ledger['observations']), 'well formed' if ok else 'MALFORMED'))
+if not ok:
+    fail('review_findings.json')
+readme = read('context/evidence/OPS-015/README.md')
+results = collections.Counter()
+for line in readme.splitlines():
+    m = re.match(r'^\| S-\d+ \|.*\| (그대로다|고쳤다|주장을 낮췄다|다시 읽지 않았다)[^|]*\|$', line)
+    if m:
+        results[m.group(1)] += 1
+said = re.search(r'문장 (\d+)개: 그대로다 (\d+), 고쳤다 (\d+), 주장을 낮췄다 (\d+), 다시 읽지 않았다 (\d+)', readme)
+have = [sum(results.values())] + [results[k] for k in ('그대로다', '고쳤다', '주장을 낮췄다', '다시 읽지 않았다')]
+print('  statement rows %s, the summary line says %s' % (have, [int(x) for x in said.groups()] if said else None))
+if not said or have != [int(x) for x in said.groups()]:
+    fail('statement re-check table')
+
 if len(sys.argv) > 1:
     base = sys.argv[1]
-    print('6. paths changed since %s' % base)
+    print('8. paths changed since %s' % base)
     names = subprocess.check_output(
         ['git', 'diff', '--name-only', base], cwd=str(ROOT)).decode().split()
     names += subprocess.check_output(

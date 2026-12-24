@@ -1,0 +1,377 @@
+{
+ "note": "OPS-015(PR #54)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로이고, 두 reviewer는 번호를 따로 매긴다(둘 다 M1, L1이 있다): reviewer와 id를 함께 읽는다. about은 reviewer의 글을 줄인 것이고 보고서의 원문은 저장소에 없다(PR의 기록에 있다). disposition: fixed(고친 곳: 그 reviewer의 확인을 기다린다, where. 남은 것이 있으면 remaining), closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round). 작성 agent가 적은 것이고 닫는 것은 reviewer다.",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "04806ee",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "FAIL"
+   }
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M1",
+   "severity": "medium",
+   "about": "Codex의 hook만으로 하는 수집을 빼놓았다. 분석은 E가 Codex hook을 깨우는 신호로만 쓰고 내용은 rollout·상태 DB·process에서 얻는다고 적었으나, rollout이 없으면 E는 hook의 payload로 event를 만들고 test가 그 길을 본다. P2-003이 볼 비교가 빠지고 그 길 전체를 (b)로 잘못 가른다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (자)의 Codex 문단을 길 둘로 갈랐다(hook만으로 하는 길은 (b)가 아니다. 파일과 process를 읽는 길은 (b)다). 5.3에 Codex hook 처리의 줄, 5.6·5.8의 피-4에 \"이 줄이 아니다\"와 참-7·P2-003으로의 연결, 5.9의 P2-003 줄. 차이 분석 6절의 E의 표와 5절에 대는 2, ADR-039 \"Reference E의 추가\" 4의 표 아래 문단. Codex의 hook이 공식 surface인지는 P2-003이 확인할 것으로 두었다",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M2",
+   "severity": "medium",
+   "about": "subagent 귀속과 마지막 활동의 뜻이 틀렸다. `SubagentStop`에서 맞는 것이 없을 때 고르는 것은 목록의 첫째이고 그 목록은 마지막 활동의 내림차순이다(주석과 다르다). 마지막 활동은 event에서 계산하고 `updated_at`과 다르다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (나)의 `SubagentStop` 줄에 code의 순서와 주석을 둘 다 적었다. 5.4 (다)에 마지막 활동과 관리용 시각의 구분을 적었다. 5.3에 `listAgentsBySession`의 줄. 문장 재확인 표의 S-23, S-31, S-33",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M3",
+   "severity": "medium",
+   "about": "hook 설치의 안전을 과장했다. 자기 항목은 파일 이름의 부분 문자열로 알아보고 맞는 항목을 통째로 바꾼다. container의 거절에는 명시된 예외가 있다. handler가 없을 때의 검사는 source가 받친다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.3의 설치 도구 줄, 5.4 (가)의 \"설치 도구가 설정 파일을 고치는 방식\", 5.6·5.8의 참-7의 이름과 근거(\"그대로 안전 규칙으로 읽지 않는다\"). 차이 분석 6절의 Hook 줄. 문장 재확인 표의 S-01, S-13",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M4",
+   "severity": "medium",
+   "about": "원격 수집과 인증을 한데 섞었다. E에는 선택인 HTTPS 목적지, dashboard·hook·원격 push의 서로 다른 인증, 그 guard들, SSH에 맡기는 인증이 있다. \"인증이 없는 단일 기계\"와 \"공유 token 하나의 원격 수집\"이라는 서술은 서로 다른 신뢰 경계를 합친다. AEOS의 신원과 권한의 구조를 지키는 결정은 맞다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (가)의 목적지, 5.5 \"구조\"(수집의 길 넷)와 \"권한과 범위\"(network 노출의 기본값, 공유 token 셋, 원격 수집의 길 둘, 읽은 범위에 없는 것), 5.6·5.8의 피-6의 이름과 근거. ADR-039 \"Reference E의 추가\" 1의 문장과 4의 표의 그 줄. 차이 분석 6절의 E의 표. `server/lib/remote-sync.js`는 머리말만 읽었다고 적었다. 문장 재확인 표의 S-14, S-67, S-77",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M5",
+   "severity": "medium",
+   "about": "동시성과 event 정합성의 보장이 부정확하다. 내보내기는 transaction 처리 중에 일어나고, \"쓴 뒤에 내보낸다\"는 주석은 한 전이에 대한 것이며, `TurnDuration` event는 지우고 다시 만들 수 있고, worker thread가 있다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (가)의 \"순서\"(갈래별 규칙, transaction 안의 내보내기), 5.5 \"자료와 상태\"(붙이기 전용이 아니다), \"동시성\"(단일 thread가 아니다), \"정합성\". 문장 재확인 표의 S-17, S-68, S-69, S-74",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M6",
+   "severity": "medium",
+   "about": "다시 붙기와 Kanban의 회복을 과장했다. socket이 다시 열리는 것 자체는 board를 다시 읽게 하지 않고 연결 상태는 표시에만 쓰인다. Agents board의 묶음은 저장된 `waiting`과 기다림 표시를 함께 쓰고 Sessions board는 다른 규칙이다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (바)의 실시간 전달, 5.4 (아)의 Kanban, 5.6·5.8의 참-16과 참-17. 차이 분석 6절의 화면 줄. 문장 재확인 표의 S-57, S-62",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M7",
+   "severity": "medium",
+   "about": "사용량 baseline의 설명이 원인과 처방을 뒤집었다. 약 11배의 부풂은 예전의 더하는 식의 것이고 지금의 식은 그것을 막으려는 high-water mark다. 원격 수집도 누적 bucket을 받는다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.3의 `replaceTokenUsage` 줄, 5.4 (바)의 \"줄어드는 총량의 처리: high-water mark\"(예전 식, 지금의 식, writer들, 범위가 겹치는 것을 막는 좁은 장치 둘, 수리용 writer), 5.6·5.8의 참-9의 이름과 근거. 차이 분석 6절의 사용량 줄. 문장 재확인 표의 S-07, S-53, S-55",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M8",
+   "severity": "medium",
+   "about": "되풀이를 세는 것과 오류의 중복 제거를 같은 것으로 다뤘다. E는 되풀이된 요약을 누르고, AEOS의 Runtime 명세는 같은 분류의 오류가 되풀이된 횟수를 근거로 쓴다. E에는 수집의 재시도 한도가 따로 있다. 참-11은 뒤의 것을 앞의 것의 바꿔서 채택으로 적었다(reviewer의 처분: 이 task에 필수. 판정을 그 구분에 대어 다시 볼 것)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (라)의 표의 \"같은 오류의 되풀이\" 줄과 \"서로 다른 셋을 섞지 않는다\", 5.3의 재시도 한도 줄, 5.6·5.8의 참-11(이름을 고치고 판정을 다시 냈다: 지나간 오류의 규칙은 대응하는 결정 없음, 되풀이를 세지 않는 것은 채택하지 않음, 알림의 중복은 참-15의 줄, 수집기의 한도는 장애 표의 그 줄에 대응하지 않는다. 낱말은 갈림 그대로다), 참-15의 근거. 차이 분석 6절의 장애 줄. 문장 재확인 표의 S-40, S-49",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M9",
+   "severity": "medium",
+   "about": "source와 회귀 test를 읽은 범위가 적어 둔 범위를 채우지 못한다: agent별 진행(task-progress), workflow 처리, tool의 실행 시간(tool event의 시각과 turn 길이는 다르다), 프로젝트 filter, 반응형 UI(인용한 test 파일은 server의 응답성이다), 회귀 test의 단언(reviewer의 처분: 이 task에 필수. 그 구현들과 대표 단언을 한정해서 더 읽을 것. E의 test를 돌릴 필요는 없다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): 리뷰가 든 파일을 한정해서 더 읽었다(읽기만 했다): `server/lib/task-progress.js` 1–60·935–1187, `server/lib/workflow-ingest.js` 1–55·228–378·408–470·560–745, `server/routes/workflows.js`와 `server/lib/transcript-cache.js`의 해당 부분, `client/src/pages/Sessions.tsx`·`SessionDetail.tsx`의 해당 줄, `awaiting-subagent-guard.test.js` 전체와 `usage-dedup.test.js`의 단언. Reference 분석 5.2의 표를 지금의 범위로 고쳤고, 5.4 (다)에 task 진행과 workflow, (바)에 tool의 시간, (아)에 filter와 반응형을 적었다. 증거의 \"읽은 깊이\"와 \"확인하지 못한 것\"을 맞췄다",
+    "after_round": 1,
+    "remaining": "읽지 않은 범위가 남아 있고 Reference 분석 5.7이 줄 번호로 적는다(task-progress의 59–934, workflow-ingest와 workflows.js의 일부, 그 밖의 test의 단언). E의 test는 실행하지 않았다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M10",
+   "severity": "medium",
+   "about": "확인되지 않은 provider의 동작을 확정된 사실로 적었다. `quota_auto_resume_*`의 출처와 뜻을 provider의 동작으로 단정했고, P2-002–P2-004에 대해 확인이 끝난 것처럼 읽히는 말을 썼다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 \"읽는 법\"의 (a)의 뜻과 5절의 provider 서술에 대한 문장, 5.4의 머리와 (마), (자), 5.7의 둘째 항목, 5.8의 참-3·참-4·피-3·피-7. ADR-039 \"Reference E의 추가\" 4의 표의 `-p` 줄(\"확인할 것이고, 확인 전에는 UNVERIFIED다\")과 한계 16. task catalog의 문단. 문장 재확인 표의 S-50, S-53",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M11",
+   "severity": "medium",
+   "about": "P3-003을 뺐으나 E에는 닿는 reconciliation이 있다. catalog의 P3-003은 RECOVERING과 reconciliation을 포함하고, E는 다시 뜰 때 고아 run과 session의 생존을 맞춰 본다. checkpoint의 인계가 없다는 것이 닿는 것이 없다는 뜻은 아니다. P2-004는 근거를 적은 부정의 비교로 둘 수 있다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (나)의 \"dashboard가 다시 뜰 때 맞춰 보는 것\", 5.8의 참-5와 참-14의 task 열, 5.9의 P3-003 줄과 그 아래 문단(P2-004는 \"지금의 분석이 찾지 못했다\"는 기록이고 그 task가 시작할 때 확인한다). ADR-039 \"Reference 기반 구현 정책\" 1항의 주, task catalog의 \"Reference E\" 문단, 차이 분석 6절의 Lifecycle 줄 둘, 증거의 해당 줄. 문장 재확인 표의 S-30",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M12",
+   "severity": "medium",
+   "about": "backlog와 승인의 대응이 결정을 빠뜨리거나 섞었다. 차이 분석은 Kanban과 분석 화면을 backlog 후보로 적는데 증거에는 Kanban 후보가 없다. 증거는 BL-077과 BL-227이 hook을 받는 결정을 이미 가지고 있다고 적으나, 그 둘은 실행 파일의 동기화와 실제 provider·환경 검증의 허락이고 hook 수신을 승인하지 않는다(reviewer의 처분: 이 task에 필수. registry의 갱신은 조정 agent가 정해진 절차로 할 수 있다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): 증거의 backlog 후보에 Kanban 꼴의 화면을 더했다(후보 셋). hook을 받는 길을 정해진 것도 승인된 것도 없는 설계의 질문으로 적고 답이 나는 자리를 적었다(P2-002·P2-003의 확인, P2-001의 adapter 계약, ADR-039 목록 6·7·8·15): Reference 분석 5.8의 참-7과 \"8–9항의 수\"의 문단, 차이 분석 6절의 Hook 줄과 5절에 대는 3, ADR-039 \"Reference E의 추가\" 4의 표 아래 문단과 5, 증거의 backlog 절",
+    "after_round": 1,
+    "remaining": "registry(`context/BACKLOG.yaml`)에는 아직 적지 않았다. 그 파일을 고치는 다른 변경이 열려 있어, 이 PR이 merge되기 전에 조정 agent가 정한 때에 이 PR에서 적는다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L1",
+   "severity": "low",
+   "about": "동시 실행의 한도 10은 낡은 머리말의 것이다. code의 기본값은 10,000이고 바꿀 수 있다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (사): 기본 10,000과 머리말의 10을 둘 다 적었다. 문장 재확인 표의 S-60",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L2",
+   "severity": "low",
+   "about": "60초의 idle 규칙에는 뜬 직후의 예외가 있다. 동기와 비동기 probe는 Linux에서 process directory를 읽지 못했을 때의 처리가 다르다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (라)의 `SessionEnd`의 유실 줄과 \"모르면 아무것도 하지 않는다\", (나)의 다시 뜰 때의 것. 문장 재확인 표의 S-43, S-47",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L3",
+   "severity": "low",
+   "about": "`server/__tests__`에는 추적되는 `*.test.js`가 122개이고 helper가 하나다. 123은 helper를 test 파일로 센 것이다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.5 \"test\". 문장 재확인 표의 S-76",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "M1",
+   "severity": "medium",
+   "about": "분석이 사용량 baseline에 대해 source가 말하는 것을 뒤집었고, \"한 값에 writer 하나\"를 source가 보이지 않는 E의 기술로 적었다(reviewer의 처분: 이 task에 필수)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Codex CLI의 M7과 같은 자리다. Reference 분석 5.4 (바)의 그 항목(인용은 `db.js:2118–2124`, `2126–2137`, `2141–2165`), 참-9의 이름에서 \"한 값에 writer 하나\"를 빼고 근거에 \"E는 한 값에 writer를 하나만 두지 않는다\"를 적었다. 차이 분석 6절의 사용량 줄, 증거의 번호 대응 표와 보고 일곱 항목. 문장 재확인 표의 S-07, S-55",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L1",
+   "severity": "low",
+   "about": "Codex: \"hook은 깨우는 신호로만\"은 인용한 범위 안에서 반박된다(reviewer의 처분: M1과 함께 고칠 것)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Codex CLI의 M1과 같은 자리다. Reference 분석 5.4 (자)의 Codex 문단. 문장 재확인 표의 S-66",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L2",
+   "severity": "low",
+   "about": "이름에 responsive가 든 test 파일을 반응형 UI의 흔적으로 내놓았다. 그 파일들은 server의 응답성에 대한 것이다(reviewer의 처분: M1과 함께 고칠 것)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (아)의 \"반응형\". 문장 재확인 표의 S-64",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L3",
+   "severity": "low",
+   "about": "\"waiting 열은 저장된 status가 아니다\"는 Sessions board에만 참이다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.4 (아)의 Kanban, 참-17의 이름과 근거. 차이 분석 6절의 화면 줄. 문장 재확인 표의 S-62",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L4",
+   "severity": "low",
+   "about": "인용 둘이 문장이 말하는 것을 보이지 않는다: `awaiting-subagent-guard.test.js:1–18`에 issue 번호가 없고, \"`Stop`이 와도 subagent를 끝내지 않는다\"의 주석은 `hooks.js:798–801`에 있다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.5 \"test\"(issue 번호가 있는 자리를 `hooks.js:1106–1110`과 `scripts/install-hooks.js:184`로 고쳤다)와 5.4 (다)의 끝에서 넷째 항목. 문장 재확인 표의 S-37, S-76",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L5",
+   "severity": "low",
+   "about": "참-12를 정해지지 않은 부분이 없는 줄로 셌으나 그 줄과 차이 분석은 그런 부분이 있다고 적는다(reviewer의 처분: low)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석 5.8의 참-12(\"얼마를 오래로 볼지는 대응하는 결정 없음\")와 수의 문단: 참-12를 \"일부에 대응하는 결정이 없다\"의 묶음으로 옮겼다(그 묶음 열, 다른 묶음 하나)",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L6",
+   "severity": "low",
+   "about": "ADR의 \"E에서 가져오지 않는 기술\"은 이미 있는 결정이 줄마다 배제한다고 적으나 세 줄은 다른 것에 기댄다(유추나 열려 있는 승인)(reviewer의 처분: 막지 않는다. 구속하는 것에 닿는 말이다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): ADR-039 \"Reference E의 추가\" 4: 표의 가운데 열을 \"근거와 그 종류\"로 바꾸고 줄마다 소유자의 문장, 명세의 문장, 이미 있는 결정, 승인되지 않은 별도 승인, 작성자의 읽기(유추)를 가려 적었다. \"유추는 결정이 아니다\"를 적었다. Reference 분석 5.8의 피-1과 피-2에도 같은 구분을 적었다",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L7",
+   "severity": "low",
+   "about": "소유자가 든 task 둘(P2-004, P3-003)을 작성자의 읽기로 끊었고 그 말이 정책보다 세다(reviewer의 처분: 막지 않는다. 소유자에게 닿아야 한다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): 조정 agent의 결정대로 고쳤다. P3-003은 E의 관련 task에 넣었다. P2-004는 \"할 일이 없고\"와 \"관련 Reference가 아니고\"를 빼고, 지금의 분석이 대응하는 구현을 찾지 못했다는 기록과 그 task가 시작할 때 확인한다는 것으로 적었다(정책 1항의 (ㄴ), 4항): ADR-039의 주, task catalog의 문단, Reference 분석 5.9, 증거",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L8",
+   "severity": "low",
+   "about": "읽기 (가)가 소유자의 단계 하나를 좁히고 소유자가 반대하지 않으면 효력이 생긴다(reviewer의 처분: 막지 않는다. 소유자에게 닿아야 한다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): 조정 agent의 결정대로 읽기 (가)를 거두었다: 소유자의 문장 \"단위, 통합, 회귀 및 장애 상황 테스트\"가 적힌 그대로 걸린다. (나)와 (다)는 작성자의 읽기이고 확인을 기다리며 \"확인 전에는 소유자의 문장이 기준이다\"를 적었다: ADR-039 \"Reference E의 추가\" 3, 증거의 \"작성자의 읽기\"",
+    "after_round": 1
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L9",
+   "severity": "low",
+   "about": "backlog 후보와 task의 기록이 registry 밖에 있다. 이 PR이 merge되고 뒤의 변경이 들어오지 않으면 main의 ADR이 증거 파일을 backlog 후보의 자리로 가리키고, merge된 task의 기록이 registry에 없다(reviewer의 처분: 글의 결함이 아니다. merge 때 닫을 것)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): ADR-039 \"Reference E의 추가\" 5와 증거에 적었다: 후보를 적는 자리는 `context/BACKLOG.yaml` 하나이고, 후보 셋은 이 PR이 merge되기 전에 그 파일에 적는다",
+    "after_round": 1,
+    "remaining": "아직 적지 않았다. `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`는 이 작성 agent가 고치지 않는 파일이다: 조정 agent가 정한 때에 이 PR에서 한다. 그 전에는 이 지적이 닫힌 것이 아니다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "L10",
+   "severity": "low",
+   "about": "Reference 분석의 머리(8행)가 (b)를 확인만 하면 되는 것들과 한데 묶는다. 그 줄만 읽으면 확인 뒤에는 (b)를 쓸 수 있는 것처럼 읽힌다(reviewer의 처분: low, nit)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 1차 뒤의 수정(04806ee 뒤의 commit들, branch agent/OPS-015-1): Reference 분석의 머리의 그 항목: \"(b)는 확인을 기다리는 것이 아니다: AEOS가 쓰지 않는 출처이고, 그 서술이 맞다고 확인되어도 쓰지 않는다\"를 적고 확인이 필요한 것을 따로 들었다",
+    "after_round": 1
+   }
+  }
+ ],
+ "observations": [
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O1",
+   "about": "소유자가 우선으로 든 파일들을 읽은 깊이가 고르지 않다(task-progress와 workflow-ingest는 머리와 함수 목록, 화면 파일은 grep, workflows.js의 대부분은 읽지 않음). 문서가 그것을 정직하게 적고 어느 판정도 읽지 않은 부분에 기대지 않는다. 그 기능의 task는 그 깊이를 넘어 다시 쓸 수 없다",
+   "disposition": {
+    "what": "1차 수정에서 Codex CLI의 M9가 든 파일을 한정해서 더 읽고 Reference 분석 5.2의 표를 지금의 범위로 고쳤다. 남은 범위는 5.7에 줄 번호로 있다. 5.9에 \"다시 쓸 수 있는 것은 5.2가 읽었다고 적은 범위의 서술뿐이다\"를 적었다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O2",
+   "about": "E의 주석(`server/routes/hooks.js:844–846`)은 `SubagentStop`의 payload가 `agent_id`를 준다고 적는데 code는 쓰지 않는다. P2-002에 쓸모 있는 사실이다",
+   "disposition": {
+    "what": "1차 수정에서 Reference 분석 5.4 (다)의 \"한계\", (자)의 표, 5.8의 참-2, 5.9의 P2-002 줄에 적었다. provider가 그 field를 실제로 주는지는 확인되지 않은 것으로 두었다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O3",
+   "about": "지시 34의 기록에 소유자의 장비 기종 이름이 있다(원문에 있어서다). 주소, host 이름, 계정 이름, 홈 경로는 없다",
+   "disposition": {
+    "what": "바꾼 것이 없다. 원문을 글자 그대로 둔 것이다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O4",
+   "about": "gate 파일들은 \"관련 Reference\"라고만 적고 ADR-039의 그 절을 가리킨다. \"이미 포함하고 바꾸지 않았다\"는 주장은 참이다. 지시 35 §6의 \"Test Code\"와 \"장애 상황 테스트\"의 말은 ADR의 새 절에만 있다",
+   "disposition": {
+    "what": "바꾼 것이 없다. gate 파일은 이 task가 고치지 않는다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O5",
+   "about": "증거의 \"AEOS에 이미 구현된 부분\"(보고 일곱 항목의 3)은 작성자가 다시 검증하지 않았다고 적혀 있다. reviewer는 한 곳만 확인했다. 세 문서는 그런 주장을 하지 않는다",
+   "disposition": {
+    "what": "바꾼 것이 없다. 그 항목은 조사 agent가 읽은 것이고 작성 agent가 다시 검증하지 않았다는 표시를 그대로 두었다"
+   }
+  }
+ ]
+}
