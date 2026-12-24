@@ -9,13 +9,13 @@
   {
    "candidate": "audit_trace:p1-004g-worker-cli-server-text",
    "item": "BL-121",
-   "status": "READY",
+   "status": "BLOCKED",
    "where": "word for word in acceptance_criteria"
   },
   {
    "candidate": "audit_trace:p1-004h-config-store-recovery-runbook",
    "item": "BL-122",
-   "status": "READY",
+   "status": "BLOCKED",
    "where": "word for word in acceptance_criteria"
   },
   {
@@ -90,7 +90,14 @@
    "candidate": "audit_trace:p1-004b-open-lows-worker",
    "item": "BL-056",
    "status": "READY",
-   "where": "carried in source_acceptance"
+   "where": "carried in source_acceptance",
+   "moved": [
+    {
+     "clause": "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)",
+     "to": "BL-057",
+     "home_words": "Worker의 describe가 pin 불일치를 글이 아니라 오류의 종류로 가르고 그 test가 있다"
+    }
+   ]
   },
   {
    "candidate": "audit_trace:p1-004b-open-lows-controlplane",
@@ -582,7 +589,7 @@
   {
    "candidate": "config:blocked-scope-recovery-procedure",
    "item": "BL-084",
-   "status": "READY",
+   "status": "BLOCKED",
    "where": "word for word in acceptance_criteria"
   },
   {
@@ -1484,7 +1491,14 @@
    "candidate": "p0:threat-model-planned-controls",
    "item": "BL-036",
    "status": "SCHEDULED",
-   "where": "carried in source_acceptance"
+   "where": "carried in source_acceptance",
+   "moved": [
+    {
+     "clause": "각 위협의 상태가 '구현'이 되고 그 줄에 통과한 test가 적힌다.",
+     "to": "BL-221",
+     "home_words": "위협 모델에서 그 위협의 상태가 '구현'이 되고 그 줄에 통과한 test가 적힌다"
+    }
+   ]
   },
   {
    "candidate": "p0:adr004-adr009-accepted",
@@ -1996,7 +2010,7 @@
   },
   {
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
-   "item": "BL-116",
+   "item": "BL-224",
    "status": "SCHEDULED",
    "where": "word for word in acceptance_criteria"
   },
@@ -2004,7 +2018,14 @@
    "candidate": "ui_events:ui-remaining-routes",
    "item": "BL-116",
    "status": "SCHEDULED",
-   "where": "carried in source_acceptance"
+   "where": "carried in source_acceptance",
+   "moved": [
+    {
+     "clause": "각 Phase의 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다.",
+     "to": "BL-224",
+     "home_words": "Phase마다 그 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다"
+    }
+   ]
   },
   {
    "candidate": "ui_events:settings-sync-spec-vs-decisions",
@@ -2028,7 +2049,14 @@
    "candidate": "ui_events:revision-files-read-has-no-rate-limit",
    "item": "BL-118",
    "status": "SCHEDULED",
-   "where": "word for word in acceptance_criteria"
+   "where": "carried in source_acceptance",
+   "moved": [
+    {
+     "clause": "tenant·사람별 몫을 둔다",
+     "to": "BL-030",
+     "home_words": "경로마다의 한도와 넘었을 때의 답이 ADR에 정해지고"
+    }
+   ]
   },
   {
    "candidate": "ui_events:unverified-audit-shares-db-pool",
@@ -2271,15 +2299,9 @@
   },
   {
    "candidate": "worker_abc:heartbeat-min-interval-basis",
-   "item": "BL-057",
-   "status": "READY",
-   "where": "carried in source_acceptance",
-   "moved": [
-    {
-     "clause": "ADR-013의 문장이 실제 기준을 말하고",
-     "replaced": "승인된 결정(ADR-013의 최소 간격의 기준)을 code에 맞춰 고치는 갈래는 이 항목의 일이 아니다: 이 항목은 code를 승인된 기준에 맞춘다. 문장을 고쳐야 한다고 나오면 `decision` 항목으로 올린다"
-    }
-   ]
+   "item": "BL-226",
+   "status": "NEEDS_APPROVAL",
+   "where": "carried in source_acceptance"
   },
   {
    "candidate": "worker_abc:adr033-accepted-limits",
@@ -2447,7 +2469,14 @@
    "candidate": "worker_d:p1001d-missing-tests",
    "item": "BL-056",
    "status": "READY",
-   "where": "carried in source_acceptance"
+   "where": "carried in source_acceptance",
+   "moved": [
+    {
+     "clause": "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다",
+     "to": "BL-045",
+     "home_words": "그 환경에서 돌린 결과가 증거에 있다"
+    }
+   ]
   },
   {
    "candidate": "worker_d:p1001d-real-keychain-renewal-unverified",
@@ -2482,15 +2511,9 @@
   },
   {
    "candidate": "worker_d:p1001d-heartbeat-floor-basis",
-   "item": "BL-057",
-   "status": "READY",
-   "where": "carried in source_acceptance",
-   "moved": [
-    {
-     "clause": "ADR-013·CONTRACTS의 문장을 gateway가 하는 대로 고친다.",
-     "replaced": "승인된 결정(ADR-013의 최소 간격의 기준)을 code에 맞춰 고치는 갈래는 이 항목의 일이 아니다: 이 항목은 code를 승인된 기준에 맞춘다. 문장을 고쳐야 한다고 나오면 `decision` 항목으로 올린다"
-    }
-   ]
+   "item": "BL-226",
+   "status": "NEEDS_APPROVAL",
+   "where": "carried in source_acceptance"
   },
   {
    "candidate": "worker_d:p1001d-p3-assign-on-durable-updates",
@@ -2928,17 +2951,17 @@
    "candidate": "audit_trace:adr-024-limit-6-trace-to-execution",
    "member": "관측 명세: metric",
    "items": [
-    "BL-126"
+    "BL-225"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "audit_trace:adr-024-limit-6-trace-to-execution",
    "member": "관측 명세: exporter·collector",
    "items": [
-    "BL-126"
+    "BL-225"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "audit_trace:adr-024-limit-6-trace-to-execution",
@@ -3160,7 +3183,7 @@
    "candidate": "audit_trace:p1-004b-open-lows-worker",
    "member": "한계 24 / B-L13",
    "items": [
-    "BL-056"
+    "BL-057"
    ],
    "how": "qualified"
   },
@@ -4584,7 +4607,7 @@
    "candidate": "config:p1-002-open-lows-configrepo",
    "member": "의심: gitleaks 규칙 우회",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4592,7 +4615,7 @@
    "candidate": "config:p1-002-open-lows-configrepo",
    "member": "의심: 아주 많은 작은 객체",
    "items": [
-    "BL-090"
+    "BL-052"
    ],
    "how": "qualified"
   },
@@ -4600,7 +4623,7 @@
    "candidate": "config:p1-002-open-lows-configrepo",
    "member": "의심: gc 없음, transaction 안의 git",
    "items": [
-    "BL-090"
+    "BL-215"
    ],
    "how": "qualified"
   },
@@ -4608,7 +4631,7 @@
    "candidate": "config:p1-002-open-lows-configrepo",
    "member": "Linux container: internal/tenant 통합 test의 -test.count=2 실패",
    "items": [
-    "BL-090"
+    "BL-031"
    ],
    "how": "qualified"
   },
@@ -4616,7 +4639,7 @@
    "candidate": "config:p1-002-open-lows-configrepo",
    "member": "아주 큰 저장소(revision 수천 개)에서의 속도",
    "items": [
-    "BL-090"
+    "BL-052"
    ],
    "how": "qualified"
   },
@@ -4656,7 +4679,7 @@
    "candidate": "config:p1-003a-open-lows-configsync",
    "member": "검출하지 못하는 변형 하나",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4664,7 +4687,7 @@
    "candidate": "config:p1-003a-open-lows-configsync",
    "member": "reviewer가 보지 못한 것",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4688,7 +4711,7 @@
    "candidate": "config:p1-003b-open-lows-configsync",
    "member": "2차 #14",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4696,7 +4719,7 @@
    "candidate": "config:p1-003b-open-lows-configsync",
    "member": "2차 #15",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4720,7 +4743,7 @@
    "candidate": "config:p1-003b-open-lows-configsync",
    "member": "검출되지 않는 변형 둘",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4760,7 +4783,7 @@
    "candidate": "config:p1-003c-open-lows-configrepo-gateway",
    "member": "검출되지 않는 변형 하나",
    "items": [
-    "BL-090"
+    "BL-086"
    ],
    "how": "qualified"
   },
@@ -4912,9 +4935,9 @@
    "candidate": "config:adr014-accepted-limits",
    "member": "5 나머지",
    "items": [
-    "BL-092"
+    "BL-215"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "config:adr014-accepted-limits",
@@ -4944,9 +4967,9 @@
    "candidate": "config:adr014-accepted-limits",
    "member": "12 앞 절",
    "items": [
-    "BL-092"
+    "BL-215"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "config:adr015-accepted-limits",
@@ -5208,9 +5231,9 @@
    "candidate": "config:adr028-accepted-limits",
    "member": "대안: mode를 Go가 직접 읽는다",
    "items": [
-    "BL-096"
+    "BL-215"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "config:adr030-accepted-limits",
@@ -5304,7 +5327,7 @@
    "candidate": "config:unverified-config-misc",
    "member": "실제 Keychain·실제 홈 directory",
    "items": [
-    "BL-086"
+    "BL-045"
    ],
    "how": "qualified"
   },
@@ -5376,7 +5399,7 @@
    "candidate": "config:unverified-config-misc",
    "member": "Windows",
    "items": [
-    "BL-086"
+    "BL-035"
    ],
    "how": "qualified"
   },
@@ -6594,7 +6617,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "Temporal Server / Go SDK",
    "items": [
-    "BL-017"
+    "BL-217"
    ],
    "how": "qualified"
   },
@@ -6602,7 +6625,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "NATS Server / nats.go",
    "items": [
-    "BL-017"
+    "BL-217"
    ],
    "how": "qualified"
   },
@@ -6610,7 +6633,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "OPA",
    "items": [
-    "BL-017"
+    "BL-217"
    ],
    "how": "qualified"
   },
@@ -6626,7 +6649,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "Qdrant",
    "items": [
-    "BL-017"
+    "BL-218"
    ],
    "how": "qualified"
   },
@@ -6634,7 +6657,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "Neo4j Community",
    "items": [
-    "BL-017"
+    "BL-218"
    ],
    "how": "qualified"
   },
@@ -6642,7 +6665,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "Redis Open Source",
    "items": [
-    "BL-017"
+    "BL-218"
    ],
    "how": "qualified"
   },
@@ -6650,7 +6673,7 @@
    "candidate": "p0:adr004-section-c-later-deps",
    "member": "ClickHouse",
    "items": [
-    "BL-017"
+    "BL-219"
    ],
    "how": "qualified"
   },
@@ -6674,7 +6697,7 @@
    "candidate": "p0:phase-entry-reverification",
    "member": "S13 Temporal versioning",
    "items": [
-    "BL-017"
+    "BL-217"
    ],
    "how": "qualified"
   },
@@ -6682,7 +6705,7 @@
    "candidate": "p0:phase-entry-reverification",
    "member": "S30 Kubernetes Deployments",
    "items": [
-    "BL-017"
+    "BL-219"
    ],
    "how": "qualified"
   },
@@ -6898,9 +6921,9 @@
    "candidate": "p0:adr007-limits-open",
    "member": "task·attempt·approval 등 event의 data schema",
    "items": [
-    "BL-024"
+    "BL-220"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "p0:adr007-limits-open",
@@ -7170,7 +7193,7 @@
    "candidate": "p0:adr010-limits-accepted",
    "member": "명세와 다른 점",
    "items": [
-    "BL-006"
+    "BL-215"
    ],
    "how": "qualified"
   },
@@ -7386,7 +7409,7 @@
    "candidate": "p0:threat-model-planned-controls",
    "member": "T-05",
    "items": [
-    "BL-036"
+    "BL-221"
    ],
    "how": "qualified"
   },
@@ -7426,7 +7449,7 @@
    "candidate": "p0:threat-model-planned-controls",
    "member": "T-13",
    "items": [
-    "BL-036"
+    "BL-221"
    ],
    "how": "qualified"
   },
@@ -7434,7 +7457,7 @@
    "candidate": "p0:threat-model-planned-controls",
    "member": "T-18",
    "items": [
-    "BL-036"
+    "BL-221"
    ],
    "how": "qualified"
   },
@@ -7442,7 +7465,7 @@
    "candidate": "p0:threat-model-planned-controls",
    "member": "T-19",
    "items": [
-    "BL-036"
+    "BL-221"
    ],
    "how": "qualified"
   },
@@ -8058,7 +8081,7 @@
    "candidate": "sync_gate:p1-gate-two-mac-paths-not-exercised",
    "member": "keychain",
    "items": [
-    "BL-048"
+    "BL-045"
    ],
    "how": "qualified"
   },
@@ -8850,7 +8873,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "/workers capability",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8858,7 +8881,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "/workers update/drain",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8866,7 +8889,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "/workers stale·handshake mismatch",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8874,7 +8897,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "/overview workflow·alerts",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8882,7 +8905,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "/overview costs, header의 provider cost status",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8890,7 +8913,7 @@
    "candidate": "ui_events:ui-spec-overview-workers-gaps",
    "member": "project switcher",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8906,7 +8929,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "/agents",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8914,7 +8937,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "/projects/:id/tasks, /runs/:id, /resources",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8922,7 +8945,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "/security",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8930,7 +8953,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "/knowledge",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8938,7 +8961,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "/evaluation, /evolution",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8946,7 +8969,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "자연어 명령, PTY attach",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -8954,7 +8977,7 @@
    "candidate": "ui_events:ui-remaining-routes",
    "member": "두 번째 언어, 다크 모드",
    "items": [
-    "BL-116"
+    "BL-224"
    ],
    "how": "qualified"
   },
@@ -9114,7 +9137,7 @@
    "candidate": "worker_abc:p1-001c-status-docs-stale",
    "member": "ADR-033 52행",
    "items": [
-    "BL-037"
+    "BL-058"
    ],
    "how": "qualified"
   },
@@ -9130,7 +9153,7 @@
    "candidate": "worker_abc:p1-001c-status-docs-stale",
    "member": "docs/runbooks/WORKER_RENEWAL.md 7행",
    "items": [
-    "BL-037"
+    "BL-058"
    ],
    "how": "qualified"
   },
@@ -10074,7 +10097,7 @@
    "candidate": "worker_d:p1001d-missing-tests",
    "member": "실제 keychain의 해독 오류",
    "items": [
-    "BL-056"
+    "BL-045"
    ],
    "how": "qualified"
   },
@@ -10082,7 +10105,7 @@
    "candidate": "worker_d:p1001d-missing-tests",
    "member": "Windows LockFileEx와 경로 철자",
    "items": [
-    "BL-056"
+    "BL-035"
    ],
    "how": "qualified"
   },
@@ -10098,7 +10121,7 @@
    "candidate": "worker_d:p1001d-missing-tests",
    "member": "멈춘 key store 호출",
    "items": [
-    "BL-056"
+    "BL-045"
    ],
    "how": "qualified"
   },
@@ -10162,7 +10185,7 @@
    "candidate": "worker_d:p1001d-heartbeat-floor-basis",
    "member": "겹침",
    "items": [
-    "BL-057"
+    "BL-226"
    ],
    "how": "qualified"
   },
@@ -10170,7 +10193,7 @@
    "candidate": "worker_d:p1001d-heartbeat-floor-basis",
    "member": "민감한 곳",
    "items": [
-    "BL-057"
+    "BL-226"
    ],
    "how": "qualified"
   },
@@ -10362,9 +10385,9 @@
    "candidate": "worker_d:p1001d-adr031-accepted-limits",
    "member": "runbook의 손 절차",
    "items": [
-    "BL-067"
+    "BL-215"
    ],
-   "how": "bare id in the item of the candidate"
+   "how": "qualified"
   },
   {
    "candidate": "worker_d:p1001d-adr031-accepted-limits",
@@ -10377,12 +10400,26 @@
  ],
  "E": [
   {
+   "candidate": "audit_trace:adr-024-limit-6-trace-to-execution",
+   "item": "BL-126",
+   "other": "BL-225",
+   "how": "hand statement",
+   "home_words": "정한 범위의 metric과 exporter가 구현되어 test가 그것을 보고",
+   "why": "후보의 수용 기준(\"AT-024가 PASS다: 한 task의 실행·판단·평가가 한 trace로 이어지고 …\")은 BL-126에 글자 그대로 남는다. metric과 exporter·collector의 줄에는 후보의 글에 구절이 없었다: 이 항목이 그 줄의 기준을 새로 적는다"
+  },
+  {
    "candidate": "audit_trace:p1-004b-context-records-stale",
    "item": "BL-037",
    "other": "BL-088",
    "how": "hand statement",
    "home_words": "소유자가 ADR마다 승인을 확인하면 상태 줄을 날짜와 근거로 고친다",
    "why": "묶음의 줄 \"ADR-024 머리말\"(상태가 \"제안이다\")이다. 후보의 수용 기준(task P1-004B의 기록, HANDOFF, PROJECT_STATUS)에는 그 줄의 구절이 없다. ADR-024의 승인을 적는 것은 소유자의 확인이 먼저다"
+  },
+  {
+   "candidate": "audit_trace:p1-004b-open-lows-worker",
+   "item": "BL-056",
+   "other": "BL-057",
+   "how": "a clause of the carried text is recorded as moved to BL-057"
   },
   {
    "candidate": "backup:p1-004j-inventory-and-checks",
@@ -10395,6 +10432,22 @@
    "item": "BL-141",
    "other": "BL-183",
    "how": "a clause of the carried text is recorded as moved to BL-183"
+  },
+  {
+   "candidate": "config:unverified-config-misc",
+   "item": "BL-086",
+   "other": "BL-035",
+   "how": "hand statement",
+   "home_words": "Windows에서 돌린 결과가 증거에 있다",
+   "why": "후보의 수용 기준(\"항목마다 돌린 출력이 증거에 있거나, 지원하지 않는 환경으로 문서에 있다\")은 BL-086에 남는다. 이 줄은 그 환경(Windows)이 있어야 돌릴 수 있어 그것을 기다리는 항목으로 왔다"
+  },
+  {
+   "candidate": "config:unverified-config-misc",
+   "item": "BL-086",
+   "other": "BL-045",
+   "how": "hand statement",
+   "home_words": "그 환경에서 돌린 결과가 증거에 있다",
+   "why": "후보의 수용 기준(\"항목마다 돌린 출력이 증거에 있거나, 지원하지 않는 환경으로 문서에 있다\")은 BL-086에 남는다. 이 줄은 그 환경(소유자의 동의 뒤의 실제 keychain)이 있어야 돌릴 수 있어 그것을 기다리는 항목으로 왔다"
   },
   {
    "candidate": "ops:adr020-not-now-deferred-features",
@@ -10443,6 +10496,38 @@
    "why": "후보의 줄 가운데 ADR-009(상태 줄이 \"제안\")의 것과 P1-000 증거의 것은 3차에서 BL-186로 나눴고 ADR-004의 것이 BL-003에 남았다. 이 변경에서 둘 다 소유자에게 묻는 항목이 되었다: 후보의 수용 기준(\"해당 없음(받아들인 한계)\")에는 나눌 구절이 없고 두 항목이 같은 물음의 기준을 따로 가진다"
   },
   {
+   "candidate": "p0:adr004-section-c-later-deps",
+   "item": "BL-017",
+   "other": "BL-217",
+   "how": "hand statement",
+   "home_words": "P3의 의존성 ADR이 그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정하고",
+   "why": "후보의 수용 기준은 한 문장이고 Phase마다의 구절이 없다. 그 Phase에 들이는 줄만 이 항목으로 왔다: 같은 기준(그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정한다)을 그 Phase의 의존성 ADR에 건다"
+  },
+  {
+   "candidate": "p0:adr004-section-c-later-deps",
+   "item": "BL-017",
+   "other": "BL-218",
+   "how": "hand statement",
+   "home_words": "P4의 의존성 ADR이 그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정하고",
+   "why": "후보의 수용 기준은 한 문장이고 Phase마다의 구절이 없다. 그 Phase에 들이는 줄만 이 항목으로 왔다: 같은 기준(그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정한다)을 그 Phase의 의존성 ADR에 건다"
+  },
+  {
+   "candidate": "p0:adr004-section-c-later-deps",
+   "item": "BL-017",
+   "other": "BL-219",
+   "how": "hand statement",
+   "home_words": "P7의 의존성 ADR이 그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정하고",
+   "why": "후보의 수용 기준은 한 문장이고 Phase마다의 구절이 없다. 그 Phase에 들이는 줄만 이 항목으로 왔다: 같은 기준(그 시점의 버전·라이선스·지원 범위를 다시 확인해 고정한다)을 그 Phase의 의존성 ADR에 건다"
+  },
+  {
+   "candidate": "p0:adr007-limits-open",
+   "item": "BL-024",
+   "other": "BL-220",
+   "how": "hand statement",
+   "home_words": "새로 내는 event type마다 data schema와 그 검사가 있다",
+   "why": "후보의 수용 기준은 한 문장(\"WS terminal 계약이 … api/에 있고, 새로 내는 event type마다 data schema와 그 검사가 있다\")이고 BL-024의 acceptance_criteria에 글자 그대로 있다. 뒤 절이 이 항목의 일이다: BL-024의 수용 기준이 그렇게 적는다"
+  },
+  {
    "candidate": "p0:at019-remaining",
    "item": "BL-012",
    "other": "BL-190",
@@ -10463,12 +10548,62 @@
    "why": "후보의 수용 기준은 한 문장(\"아래 문장들이 지금의 결정과 main을 가리키고 make docs-check가 통과한다\")이고 줄마다의 구절이 없다. 묶음의 줄 가운데 ADR-009와 ADR-001·ADR-002의 상태 줄 둘만 이 항목으로 왔다: ADR의 상태 줄을 고치는 것은 소유자의 확인 뒤의 일이다"
   },
   {
+   "candidate": "p0:phase-entry-reverification",
+   "item": "BL-017",
+   "other": "BL-217",
+   "how": "hand statement",
+   "home_words": "묶음의 줄마다 확인한 출처가 그 ADR에 있다",
+   "why": "후보의 수용 기준은 P2 진입분을 적는다(\"P2에서 쓰는 출처가 원문 대조로 확인이 되고 …\"): 그 문장은 BL-017에 남는다. 이 항목으로 온 줄은 그 Phase 진입 때 다시 볼 출처 하나다"
+  },
+  {
+   "candidate": "p0:phase-entry-reverification",
+   "item": "BL-017",
+   "other": "BL-219",
+   "how": "hand statement",
+   "home_words": "묶음의 줄마다 확인한 출처가 그 ADR에 있다",
+   "why": "후보의 수용 기준은 P2 진입분을 적는다(\"P2에서 쓰는 출처가 원문 대조로 확인이 되고 …\"): 그 문장은 BL-017에 남는다. 이 항목으로 온 줄은 그 Phase 진입 때 다시 볼 출처 하나다"
+  },
+  {
+   "candidate": "p0:threat-model-planned-controls",
+   "item": "BL-036",
+   "other": "BL-221",
+   "how": "a clause of the carried text is recorded as moved to BL-221"
+  },
+  {
+   "candidate": "sync_gate:p1-gate-two-mac-paths-not-exercised",
+   "item": "BL-048",
+   "other": "BL-045",
+   "how": "hand statement",
+   "home_words": "그 환경에서 돌린 결과가 증거에 있다",
+   "why": "후보의 수용 기준(\"밟은 길마다 출력이 증거에 있고, 밟지 않은 길은 gate 보고서의 알려진 한계에 이름으로 적힌다\")은 BL-048에 남는다. 실제 OS keychain의 길은 소유자의 동의가 먼저여서 그것을 묻는 항목으로 왔다"
+  },
+  {
+   "candidate": "ui_events:ui-remaining-routes",
+   "item": "BL-116",
+   "other": "BL-224",
+   "how": "a clause of the carried text is recorded as moved to BL-224"
+  },
+  {
    "candidate": "worker_abc:p1-001c-status-docs-stale",
    "item": "BL-037",
    "other": "BL-058",
    "how": "hand statement",
    "home_words": "다른 문서의 \"ADR-031(제안)\"이 지워지고",
    "why": "묶음의 줄 \"ADR-033 5행\"(근거 목록이 ADR-031을 \"제안\"으로 적는다)이다. 후보의 수용 기준에는 그 줄의 구절이 없다. 승인된 ADR의 글을 고치는 일이어서 같은 낱말을 지우는 `merge` 항목으로 옮겼다"
+  },
+  {
+   "candidate": "worker_d:p1001d-missing-tests",
+   "item": "BL-056",
+   "other": "BL-035",
+   "how": "hand statement",
+   "home_words": "옮겨 온 Windows의 줄(LockFileEx와 경로 철자, Windows build와 lock, openable)마다 Windows에서 돌린 결과가 증거에 있다",
+   "why": "후보의 구절 \"나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다\"는 환경 둘을 함께 든다. 옮긴 구절(moved)은 한 곳만 가리킬 수 있어 keychain의 항목(BL-045)을 적었고, Windows의 줄은 이 항목이 같은 기준으로 맡는다"
+  },
+  {
+   "candidate": "worker_d:p1001d-missing-tests",
+   "item": "BL-056",
+   "other": "BL-045",
+   "how": "a clause of the carried text is recorded as moved to BL-045"
   }
  ],
  "C": [
@@ -10479,7 +10614,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10490,7 +10626,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10501,7 +10638,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10512,7 +10650,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10523,7 +10662,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10543,7 +10683,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10554,7 +10695,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10565,7 +10707,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10576,7 +10719,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10587,7 +10731,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10598,7 +10743,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10609,7 +10755,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10620,7 +10767,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10631,7 +10779,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10642,7 +10791,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10653,7 +10803,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10664,7 +10815,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10675,7 +10827,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10686,7 +10839,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10697,7 +10851,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10708,7 +10863,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10719,7 +10875,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10739,7 +10896,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10761,7 +10919,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10772,7 +10931,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10783,7 +10943,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10794,7 +10955,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10805,7 +10967,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10816,7 +10979,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10827,7 +10991,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10838,7 +11003,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10849,7 +11015,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10860,7 +11027,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10901,7 +11069,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10912,7 +11081,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10923,7 +11093,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10934,7 +11105,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10945,7 +11117,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10956,7 +11129,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -10976,7 +11150,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11001,7 +11176,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11012,7 +11188,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11023,7 +11200,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11034,7 +11212,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11045,7 +11224,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11056,7 +11236,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11067,7 +11248,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11078,7 +11260,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11089,7 +11272,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11100,7 +11284,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11111,7 +11296,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11122,7 +11308,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11137,9 +11324,9 @@
    ],
    "home": "hand table",
    "hand": {
-    "to": "BL-057",
-    "home_words": "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고",
-    "replaced": "\"어느 쪽을 고쳤는지 ADR에 적는다\"는 갈래는 승인된 ADR-013의 결정을 code에 맞춰 고칠 수 있게 읽혔다: 승인의 범위(log와 진단, 결함 수정)를 넘는다. code를 승인된 기준에 맞추는 것만 남기고, 문장을 고치는 쪽은 `decision`으로 올리게 했다(독립 리뷰 3차)"
+    "to": "BL-226",
+    "home_words": "소유자가 기준 시점을 정한다",
+    "replaced": "기준 시점은 ADR-013의 글이 정하지 않는다: 이 항목(BL-057)이 code를 \"승인된 기준\"에 맞춘다는 것은 채울 수 없는 구절이었다. 그 물음과 그것에 딸린 test는 소유자의 결정을 묻는 항목으로 갔다(독립 리뷰 4차의 M21)"
    }
   },
   {
@@ -11149,7 +11336,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11160,7 +11348,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11186,7 +11375,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11197,7 +11387,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11208,7 +11399,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11219,7 +11411,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11230,7 +11423,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11241,7 +11435,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11252,7 +11447,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11263,7 +11459,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11274,7 +11471,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11285,7 +11483,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11296,7 +11495,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11307,7 +11507,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11354,7 +11555,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11405,7 +11607,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11416,7 +11619,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11427,7 +11631,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11438,7 +11643,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11449,7 +11655,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11460,7 +11667,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11471,7 +11679,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11482,7 +11691,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11493,7 +11703,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11504,7 +11715,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11515,7 +11727,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11526,7 +11739,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11537,7 +11751,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11548,7 +11763,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11559,7 +11775,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11604,7 +11821,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11615,7 +11833,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11626,7 +11845,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11637,7 +11857,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11648,7 +11869,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11659,7 +11881,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11670,7 +11893,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11681,7 +11905,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11692,7 +11917,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11703,7 +11929,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11714,7 +11941,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11725,7 +11953,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11736,7 +11965,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11747,7 +11977,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11758,7 +11989,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11769,7 +12001,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11780,7 +12013,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11791,7 +12025,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11802,7 +12037,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11813,7 +12049,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11824,7 +12061,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11835,7 +12073,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11846,7 +12085,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11857,7 +12097,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11868,7 +12109,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11879,7 +12121,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11890,7 +12133,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11901,7 +12145,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11912,7 +12157,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11923,7 +12169,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11944,7 +12191,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11966,7 +12214,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11977,7 +12226,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11988,7 +12238,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -11999,7 +12250,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12010,7 +12262,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12021,7 +12274,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12032,7 +12286,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12043,7 +12298,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12054,7 +12310,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12065,7 +12322,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12076,7 +12334,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12087,7 +12346,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12098,7 +12358,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12109,7 +12370,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12120,7 +12382,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12131,7 +12394,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12142,7 +12406,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12171,7 +12436,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12182,7 +12448,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12193,7 +12460,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12204,7 +12472,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12215,7 +12484,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12226,7 +12496,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12286,7 +12557,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12336,7 +12608,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12347,7 +12620,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12366,7 +12640,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12377,7 +12652,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12388,7 +12664,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12399,7 +12676,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12410,7 +12688,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12421,7 +12700,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12432,7 +12712,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12443,7 +12724,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12454,7 +12736,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12482,7 +12765,8 @@
     "8fcc080",
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12492,7 +12776,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12502,7 +12787,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12512,7 +12798,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12522,7 +12809,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12532,7 +12820,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12542,7 +12831,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12552,7 +12842,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12562,7 +12853,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12572,7 +12864,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12591,9 +12884,15 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
-   "home": "same item"
+   "home": "hand table",
+   "hand": {
+    "to": "BL-228",
+    "home_words": "재접속 대기의 상한(60초)이나 재시도의 계기를 바꿔 offline 뒤의 재접속을 줄일지와 그 목표값",
+    "replaced": "재는 일만 이 항목에 남겼다. 승인된 값을 바꿀지와 그 값은 소유자의 결정이다(독립 리뷰 4차의 M2)"
+   }
   },
   {
    "item": "BL-177",
@@ -12601,9 +12900,14 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
-   "home": "same item"
+   "home": "hand table",
+   "hand": {
+    "to": "BL-228",
+    "home_words": "그것을 고정하는 test가 있다"
+   }
   },
   {
    "item": "BL-177",
@@ -12611,7 +12915,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12621,9 +12926,15 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
-   "home": "same item"
+   "home": "hand table",
+   "hand": {
+    "to": "BL-228",
+    "home_words": "부하가 큰 장비에서 가벼운 확인의 간격을 늘릴지와 그 규칙",
+    "replaced": "재는 일만 이 항목에 남겼다. 승인된 값을 바꿀지와 그 값은 소유자의 결정이다(독립 리뷰 4차의 M2)"
+   }
   },
   {
    "item": "BL-178",
@@ -12631,9 +12942,14 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
-   "home": "same item"
+   "home": "hand table",
+   "hand": {
+    "to": "BL-228",
+    "home_words": "바꾸지 않기로 한 것은 그 까닭이 잰 값과 함께 적힌다"
+   }
   },
   {
    "item": "BL-179",
@@ -12641,7 +12957,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12651,7 +12968,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12661,7 +12979,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12671,7 +12990,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12681,7 +13001,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12691,7 +13012,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12701,7 +13023,8 @@
    "states": [
     "0788a4f",
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12710,7 +13033,8 @@
    "clause": "실제 adapter 경로에서 등급이 높은 데이터와 secret의 전송이 거부되는 test와 그 경로의 redaction test가 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12719,7 +13043,8 @@
    "clause": "AT-019의 기록에 P2의 몫이 끝났다고 적힌다(판정은 PARTIAL 그대로: 남은 것은 뒤 Phase의 항목이다)",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12728,7 +13053,8 @@
    "clause": "lint 규칙 oas3-missing-example을 켜는 것은 이 항목의 일이 아니다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12751,7 +13077,8 @@
    "clause": "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12760,7 +13087,8 @@
    "clause": "task P1-003J의 `acceptance`가 원본이다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12769,7 +13097,8 @@
    "clause": "요지: 적용의 rename이 그 사이에 같은 파일에 쓴 저장을 덮어쓰거나 치우지 않고, 그 틈에 쓰는 test(부하를 준 것 포함)가 내용을 잃지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12778,7 +13107,8 @@
    "clause": "ADR-016 한계 19와 ADR-015 한계 8의 문장이 그 결과로 고쳐진다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12787,7 +13117,8 @@
    "clause": "task P1-003J의 `acceptance`가 원본이다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12796,7 +13127,8 @@
    "clause": "요지: 보내는 중인 게시가 있는 파일을 사용자가 고치면(이전 revision의 내용으로 되돌린 것 포함) 덮어쓰지 않고 변경으로 본다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12805,7 +13137,8 @@
    "clause": "재현 test가 있고 ADR-034 한계 14의 문장이 그 결과로 고쳐진다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12814,7 +13147,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12823,7 +13157,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12832,7 +13167,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12841,7 +13177,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12850,7 +13187,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12859,7 +13197,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12868,7 +13207,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12877,7 +13217,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12886,7 +13227,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12895,7 +13237,8 @@
    "clause": "inventory를 읽는 session이 quote_all_identifiers를 끄고, 그 설정이 켜진 role로도 backup create와 verify --role이 선다는 test가 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12904,7 +13247,8 @@
    "clause": "inventory의 줄이 바뀌지 않아 그 전에 봉인한 세트가 그대로 통과한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12913,7 +13257,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12922,7 +13267,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12931,7 +13277,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12940,7 +13287,8 @@
    "clause": "P3의 roadmap task(P3-001–P3-007)의 수용 기준이 채워지고, TG-01–TG-10의 판정이 실제 provider로 검증한 증거와 함께 전환 보고서에 있으며, Orchestrator·Planning·QA 역할 prompt가 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12949,7 +13297,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12958,7 +13307,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12967,7 +13317,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12976,7 +13327,8 @@
    "clause": "context/evidence/OPS-002의 증거 문서에 2차 줄에서 빠진 Claude reviewer의 context low 둘과, 1차의 한 항목을 2차에서 \"거의 해결\"로 본 것이 적혀 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12985,7 +13337,8 @@
    "clause": "git으로 확인할 수 없는 것(PR의 timeline과 CI, Codex 보고서가 원문 그대로라는 것, 인용한 지시의 문장)은 확인할 수 없다고 그대로 적는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -12994,7 +13347,8 @@
    "clause": "허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고, 허용된 key의 이상한 값이 거부 문장에 나오지 않으며, 거부 문장의 \"in that repository\"가 고쳐져 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13003,7 +13357,8 @@
    "clause": "internal/backup의 열린 low(members)마다 고쳐졌거나 하지 않는 까닭이 적혀 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13012,7 +13367,8 @@
    "clause": "타입이 틀린 JSON manifest가 거부되는 test가 있고 변형 r8l12c가 죽는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13021,7 +13377,8 @@
    "clause": "소유자가 형식을 어떻게 바꿀지 고르면(형식 version을 올리고 옛 세트는 옛 규칙으로 읽는다 / 옛 세트를 거부한다 / 그대로 둔다) 그 결정이 ADR-026에 적히고, 고치기로 한 경우 pg_default_acl 항목마다 있음과 범위의 줄이 나오며 빈 항목을 지운 사본을 훈련이 거부하고, 옛 세트의 처리가 test로 고정된다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13030,7 +13387,8 @@
    "clause": "소유자가 (가) 정해진 시간과 주소 범위에서 여는 것을 허락하거나 (나) 격리된 환경(따로 된 망이나 VM)을 지정하거나 (다) 하지 않기로 정한 기록이 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13039,7 +13397,8 @@
    "clause": "(가)·(나)면 task P1-001G가 그 조건 안에서 직접 LAN 단계를 돌리고 끝난 뒤 listener를 닫은 것까지 증거에 남긴다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13048,7 +13407,8 @@
    "clause": "(다)면 AT-004의 PARTIAL 사유에 적는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13057,7 +13417,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13066,7 +13427,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13075,7 +13437,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13084,7 +13447,8 @@
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13093,7 +13457,8 @@
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13102,7 +13467,8 @@
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13111,7 +13477,8 @@
    "clause": "위협 모델의 T-23이 다중 tenant 운영을 전제로 다시 평가되어 있고, 그대로 받아들일지 줄일지(예: DB role의 분리, 서명된 session 값)가 gate 보고서에 적혀 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13120,7 +13487,8 @@
    "clause": "줄이기로 하면 그 설계는 보안·권한 모델의 변경이므로 `decision` 항목으로 따로 올려 승인을 받는다: 이 항목은 평가와 그 기록까지다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13129,7 +13497,8 @@
    "clause": "task P1-003J의 `acceptance`가 원본이다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13167,7 +13536,8 @@
    "clause": "요청자와 승인자의 분리 test, 오래된 승인을 다시 쓰지 못한다는 test, task 경로의 교차 tenant 거부 test가 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13176,7 +13546,8 @@
    "clause": "AT-019의 기록에 P3의 몫이 끝났다고 적힌다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13198,7 +13569,8 @@
    "clause": "P2의 roadmap task(P2-001–P2-005)의 수용 기준이 채워지고(provider마다 실제 호출로 검증한 기록), ROADMAP에 P3-006·P3-007·P4-000의 기간이 적혀 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13207,7 +13579,8 @@
    "clause": "P4-000의 수용 기준이 채워지고(이 저장소가 관리 대상 project로 등록되어 Multi-AI 개발 절차가 켜진다) 자체 개발 runbook의 상태가 바뀌어 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13216,7 +13589,8 @@
    "clause": "세 번째 provider의 리뷰 역할 여부가 ADR-027에 적힌다(넣는다면 소유자의 승인과 함께)",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13225,7 +13599,8 @@
    "clause": "한 Worker가 낼 수 있는 접속·끊김 event의 빈도가 gateway에서 한정되고(또는 같은 Worker의 되풀이 event가 창에서 묶이고), 되풀이 접속하는 Worker가 있어도 다른 event가 창에 남는 것을 test가 본다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13234,7 +13609,8 @@
    "clause": "실제 Store.Restore가 만든 commit을 실제 Worker가 받아 적용하는 자동 test(gatesmoke의 한 단계)가 있다",
    "states": [
     "a7925df",
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13286,7 +13662,8 @@
    "item": "BL-037",
    "clause": "P1-001B의 pull_request가 #13도 적는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13294,7 +13671,8 @@
    "item": "BL-037",
    "clause": "task P1-GATE에 ADR-029 결정 5의 delivery 객체(key 여덟)가 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13302,7 +13680,8 @@
    "item": "BL-037",
    "clause": "P1-003D의 delivery.approval이 `N/A`로 시작한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13318,7 +13697,8 @@
    "item": "BL-040",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13326,7 +13706,8 @@
    "item": "BL-040",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13334,7 +13715,8 @@
    "item": "BL-040",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13355,7 +13737,8 @@
    "item": "BL-058",
    "clause": "ADR-013·ADR-011·ADR-024에 ADR-031 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13363,7 +13746,8 @@
    "item": "BL-058",
    "clause": "글자를 바꿔야 하는 문장은 넣지 않고 승인을 다시 받는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13371,7 +13755,8 @@
    "item": "BL-091",
    "clause": "묶음의 문장마다 고쳐져 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13379,7 +13764,8 @@
    "item": "BL-091",
    "clause": "승인된 ADR의 글에서는 낡은 문장을 사실에 맞추는 것까지다: 결정과 한계의 뜻을 바꿔야 하는 문장은 이 항목에서 고치지 않고 BL-088의 물음에 더한 기록이 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13413,7 +13799,8 @@
    "item": "BL-134",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13421,7 +13808,8 @@
    "item": "BL-134",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13429,7 +13817,8 @@
    "item": "BL-134",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13463,7 +13852,8 @@
    "item": "BL-143",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13471,7 +13861,8 @@
    "item": "BL-143",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13479,7 +13870,8 @@
    "item": "BL-143",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13516,7 +13908,8 @@
    "item": "BL-155",
    "clause": "소유자의 답이 기록되어 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13524,7 +13917,8 @@
    "item": "BL-155",
    "clause": "승인하면: 도구가 main이 아닌 base로 merge된 PR을 그렇게 말하고 대체 기록으로 닫히며(#24·#26이 NOT_VERIFIED로 남지 않는다), 9차의 low 다섯이 닫히고, 두 reviewer가 통과시킨다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13548,7 +13942,8 @@
    "item": "BL-159",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13556,7 +13951,8 @@
    "item": "BL-159",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13564,7 +13960,8 @@
    "item": "BL-159",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13572,7 +13969,8 @@
    "item": "BL-172",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13580,7 +13978,8 @@
    "item": "BL-172",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13588,7 +13987,8 @@
    "item": "BL-172",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13596,7 +13996,8 @@
    "item": "BL-173",
    "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13604,7 +14005,8 @@
    "item": "BL-173",
    "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13612,7 +14014,8 @@
    "item": "BL-173",
    "clause": "답이 오기 전에는 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13620,7 +14023,8 @@
    "item": "BL-189",
    "clause": "요지: 쓰는 중인 파일(쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않는다: 방식은 소유자가 승인한 12초의 안정화 대기이고(지시 26 §2) 그것으로 막지 못하는 경우는 아래처럼 한계로 적는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13628,7 +14032,8 @@
    "item": "BL-189",
    "clause": "고치기 전에는 이른 게시를 재현하고 고친 뒤에는 통과하는 test가 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13636,7 +14041,8 @@
    "item": "BL-189",
    "clause": "30초 요구사항(저장을 마친 때부터)은 그대로 지킨다: 개별 파일의 저장을 마친 때부터 다른 온라인 PC의 실제 적용까지 30초이고, 알림이 빠진 경우와 polling fallback에서도 채워지는 것을 검증한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13644,7 +14050,8 @@
    "item": "BL-189",
    "clause": "다른 파일이 계속 바뀌어도 늦어지지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13652,7 +14059,8 @@
    "item": "BL-189",
    "clause": "실제 Mac 두 대에서 성능과 안정성을 다시 잰 결과가 있고, 변경 전의 466건과 구분되어 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13660,7 +14068,8 @@
    "item": "BL-189",
    "clause": "12초 방식으로 막지 못하는 경우는 한계로 명확히 적혀 있다: 그것은 소유자가 정한 것이고(\"12초 안정화 방식의 잔여 한계는 명확히 기록한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13668,7 +14077,8 @@
    "item": "BL-189",
    "clause": "12초 대기만으로 모든 미완성 게시가 방지된다고 판정하지 않는다\") 이 항목이 닫힌다는 것은 모든 미완성 게시가 막혔다는 판정이 아니다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13676,7 +14086,8 @@
    "item": "BL-189",
    "clause": "지시 26 §2가 받아들인 것 밖의 경우를 더 받아들여야 하면 소유자의 결정을 묻는 `decision` 항목으로 registry에 올린다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13684,7 +14095,8 @@
    "item": "BL-189",
    "clause": "이 결정으로 닫히지 않는다: P1-003J가 main에서 확인되고 다시 잰 결과가 있는 변경에서 닫는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13692,7 +14104,8 @@
    "item": "BL-191",
    "clause": "검색 경로의 tenant 필터 test가 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13700,7 +14113,8 @@
    "item": "BL-191",
    "clause": "P2·P3의 몫(BL-012, BL-190)과 전 경로 redaction 검증(BL-203)이 모두 끝나 있을 때에만 AT-019가 PASSED가 된다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13742,7 +14156,8 @@
    "item": "BL-202",
    "clause": "context/gates/P1_GATE.md가 PR #48의 리뷰 상태를 그때의 회차까지 적는다(지금은 1차만 적는다: 313행)",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13758,7 +14173,8 @@
    "item": "BL-202",
    "clause": "다시 잴 목록에 `p5_partial_5s`가 있고, 다시 잰 행마다 어느 Compose 정의로 돌았는지 적혀 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13766,7 +14182,8 @@
    "item": "BL-203",
    "clause": "data가 저장소 밖으로 나가는 경로의 목록(provider로 가는 전송, task 경로, 검색 경로, 그리고 그때의 code에서 뽑은 그 밖의 경로)과 그것을 뽑은 방법이 적혀 있고, 경로마다 redaction test가 통과한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13774,7 +14191,8 @@
    "item": "BL-203",
    "clause": "이 항목이 끝나기 전에는 AT-019를 PASSED로 고치지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13782,7 +14200,8 @@
    "item": "BL-204",
    "clause": "Compose fixture에서 backup create → 새 volume에 복원 → 대조 → 키를 되살려 Control Plane이 뜨고 Worker가 다시 붙는 것까지의 기록이 있고, COMPOSE.md가 RECOVERY.md의 P1-004C 절을 가리킨다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13790,7 +14209,8 @@
    "item": "BL-204",
    "clause": "runbook 6단계 뒤(audit verify 명령, epoch 갱신, CA·서명·gateway key의 복구, 서비스 재개)를 돌린 출력이 그 기록에 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13798,7 +14218,8 @@
    "item": "BL-204",
    "clause": "지금 있는 명령과 role로 가지 못하는 단계가 나오면(backup용 DB role의 신설, 배포 구성이나 scripts/의 검증 script를 바꾸는 것) 그 단계는 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올린 기록이 있고, 그 답과 그 단계의 훈련이 있기 전에는 이 항목을 닫지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13806,7 +14227,8 @@
    "item": "BL-205",
    "clause": "소유자가 규칙을 켤지 정한 기록이 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13814,7 +14236,8 @@
    "item": "BL-205",
    "clause": "켜기로 하면 vacuum-ruleset.yaml에서 규칙이 켜진 채 `make check`가 통과한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13822,7 +14245,8 @@
    "item": "BL-205",
    "clause": "켜지 않기로 하면 그 결정이 ADR-004나 계약 문서에 적힌다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13830,7 +14254,8 @@
    "item": "BL-206",
    "clause": "@types/node가 실행 Node의 major에 맞고 pnpm install이 unmet peer를 알리지 않으며 make check가 통과한다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13838,7 +14263,8 @@
    "item": "BL-207",
    "clause": "검토 대상 다섯(Adaptive Debounce, Atomic Save 감지, File Watcher 활용, 변경 패턴별 안정화 시간 최적화, 파일 저장 완료 판단 방식 개선)마다 검토한 결과(채택하거나 하지 않는 근거, 잰 값)가 ADR이나 증거에 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13846,7 +14272,8 @@
    "item": "BL-207",
    "clause": "채택한 것이 구현되어 있고, 일반 환경에서 저장을 마친 때부터 다른 온라인 PC의 실제 적용까지를 실제 Mac 두 대에서 잰 결과가 권장 목표 5–10초에 대어 적혀 있다(못 미치면 잰 값과 까닭)",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13854,7 +14281,8 @@
    "item": "BL-207",
    "clause": "data 안정성은 그대로다: P1-003J가 들인 보호 셋(변경 유실 방지, 미완성 파일의 게시 방지, 사용자 로컬 변경의 보존)의 test가 그대로 통과하고, 30초 요구사항과 N26·N27의 예외 범위가 바뀌지 않는다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
    ],
    "home": "same item"
   },
@@ -13862,7 +14290,682 @@
    "item": "BL-207",
    "clause": "새 외부 library(file watcher의 library 등)나 서버 계약의 변경이 필요한 대상은 이 항목에서 하지 않는다: 그 부분은 `decision` 항목으로 registry에 올린 기록이 있다",
    "states": [
-    "4bad3f6"
+    "4bad3f6",
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-003",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-003",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-003",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-004",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-004",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-004",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-005",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-005",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-005",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-019",
+   "clause": "검증의 결과로 ADR-005의 결정이나 인증 정책을 바꿔야 한다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-027",
+   "clause": "아래 문장들이 지금의 결정과 main을 가리키고 make docs-check가 통과한다.ADR의 상태 줄은 이 항목에서 고치지 않는다(BL-088)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-037",
+   "clause": "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함).승인된 ADR의 글에 남은 낡은 낱말은 이 항목에서 고치지 않는다: ADR-033 5행의 \"ADR-031 제안\"은 BL-058, ADR-024의 머리말은 BL-088의 일이다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-048",
+   "clause": "직접 LAN 단계(tunnel 없이 둘째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고 회선을 끊었다 이은 뒤 다시 붙는다)는 이 항목의 일이 아니다: 소유자의 답이 있은 뒤 BL-184의 조건 안에서 한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-051",
+   "clause": "옛 Worker와 호환되지 않는 변경(breaking change)이 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-057",
+   "clause": "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "hand table",
+   "hand": {
+    "to": "BL-226",
+    "home_words": "여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다",
+    "replaced": "기준 시점은 ADR-013의 글이 정하지 않는다: 이 항목(BL-057)이 code를 \"승인된 기준\"에 맞춘다는 것은 채울 수 없는 구절이었다. 그 물음과 그것에 딸린 test는 소유자의 결정을 묻는 항목으로 갔다(독립 리뷰 4차의 M21)"
+   }
+  },
+  {
+   "item": "BL-057",
+   "clause": "ADR-013·CONTRACTS의 문장을 code에 맞춰 고치는 것은 이 항목의 일이 아니다(승인된 결정의 변경이다: 그쪽이 필요하다고 나오면 `decision` 항목으로 registry에 올린 기록이 있다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "hand table",
+   "hand": {
+    "to": "BL-226",
+    "home_words": "답이 ADR-013에 적히고(승인된 ADR의 글이다)",
+    "replaced": "그 `decision` 항목이 이것이다: 문장을 고치는 갈래((다))도 소유자가 고르는 것 가운데 하나로 적었다"
+   }
+  },
+  {
+   "item": "BL-058",
+   "clause": "그 가운데 하나가 승인된 ADR-033의 근거 줄(5행)이 ADR-031을 \"제안\"으로 적은 낱말이다(BL-037에서 옮겨 온 줄)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-062",
+   "clause": "소유자가 (가) 상한 없음(구현된 그대로)과 (나) 사슬 총수명 상한 가운데 고른 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-062",
+   "clause": "(가)면 그 답을 verification_evidence에 적어 REJECTED(대안을 고르지 않았다)로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-062",
+   "clause": "(나)면 상한의 길이와 함께 개발 항목으로 나눈다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-062",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-071",
+   "clause": "고른 방법이 Worker와 Control Plane 사이의 계약을 깨거나(breaking change) scope의 주인 규칙(권한)을 바꾸는 것이면 그 부분은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올린 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-091",
+   "clause": "`make docs-check` 통과.ADR-031 한계 12가 \"Linux는 CI에서 단위·통합 test가 돈다, Windows는 vet만\"으로 고쳐져 있다(BL-047에서 옮겨 온 구절: 낡은 문장을 사실에 맞추는 것이고 한계의 뜻은 바꾸지 않는다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-101",
+   "clause": "PR #41·#44의 low 열다섯은 줄마다 main에 대어 확인한 결과(고쳐졌다, 열려 있다)가 gate의 증거에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-102",
+   "clause": "조건부 승인(7)이 조건부라면 조건과 확인 시점이 ACTIVE_TASKS의 `gate`에 적힌다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-102",
+   "clause": "P1-004B 승인의 읽기(5-1)에 대한 소유자의 확인이 gate 기록에 있고 P1-004B의 delivery가 그것을 가리킨다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-102",
+   "clause": "PRD의 목표값(5-2)을 gate의 측정에 세지 않거나 조건을 줄여 재기로 하면 그 결정이 gate 기록에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-104",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-104",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-104",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-105",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-105",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-105",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-114",
+   "clause": "새 의존성을 넣어야 하는 test는 이 항목에서 하지 않는다: 그런 test가 필요하다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-126",
+   "clause": "ADR-009의 표가 실제 의존과 맞는다.ADR-009의 표에 없는 새 의존성이 필요하면 이 항목에서 들이지 않는다: `decision` 항목으로 registry에 올린 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-131",
+   "clause": "mount 비교를 느슨하게 하는 쪽(접두어를 받아 주는 것)으로는 바꾸지 않는다: 그렇게 바꿔야 한다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-136",
+   "clause": "backup용 DB role을 만들거나 DB에 닿는 길을 여는 설계가 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-137",
+   "clause": "산출물을 GitHub artifact로 남기는 것이 필요하다고 나오면(ADR-025의 결정과 CI 구성을 바꾸는 일이다) 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-144",
+   "clause": "옛 세트를 읽지 못하게 되는 형식 변경(breaking change)이나, 오프사이트 보관에 새 외부 서비스나 과금이 필요한 부분은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올린 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-151",
+   "clause": "PR #37이 main에 들어가 있고(cb37a8b) 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며 main에 docs/adr/ADR-032.md가 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-151",
+   "clause": "main cb37a8b의 CI run이 성공이다(run 51471885521)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-151",
+   "clause": "여기까지는 채워졌다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-151",
+   "clause": "남은 것: main의 task OPS-007의 기록이 실제와 맞는다(status와 delivery의 pr·ci·review·merged·main_verified: 지금은 PR #37을 열린 것으로, 후속의 merge를 NO로 적는다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-151",
+   "clause": "ADR-032에서 agent가 정한 다섯(BL-200)은 이 항목의 일이 아니다: 그 물음은 열려 있고 이 항목을 막지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-154",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-154",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-154",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-171",
+   "clause": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-171",
+   "clause": "받아들이지 않는 것은 항목으로 나눠 우선순위와 목표 Phase를 정한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-171",
+   "clause": "답이 오기 전에는 닫지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-189",
+   "clause": "기존에 승인된 N26·N27의 예외 범위는 그대로다: 12초의 대기가 그 범위를 넓히지 않는다(지시 26 §2 \"기존에 승인된 N26, N27 예외 범위 유지\")",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-199",
+   "clause": "e2e job이 `make web-install`을 한 번만 부르거나, 두 번 부르는 채로 두는 까닭(ADR-032 결정 2: 둘째는 할 일이 없어 20 ms였고 `make test-e2e`를 개발 기계와 같은 한 줄로 둔다)을 그 reviewer가 받아들여 L6을 닫는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-199",
+   "clause": "ADR-032 결정 5의 `(e2e)` 범위(2분 23초–2분 28초)가 잰 때를 말하거나 뒤의 run의 값(2분 18초–2분 44초)을 함께 적는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-199",
+   "clause": "한도(10분)는 바꾸지 않는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-200",
+   "clause": "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는(또는 되돌렸다는) 기록이 있고, 그 답이 main의 ADR-032 \"승인\"에 적혀 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-200",
+   "clause": "되돌린 것은 따로 된 변경으로 되돌려져 있다(workflow나 저장소 설정의 변경이다: 그 PR은 명시 승인 대상이다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-208",
+   "clause": "통합 test의 임시 PostgreSQL에 비밀번호가 `-e POSTGRES_PASSWORD`(값 없이 환경에서)나 env 파일로 넘어가고 process 목록에 없다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-208",
+   "clause": "`make test-integration`이 그대로 통과한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-209",
+   "clause": "소유자가 (가) `jobs:` 위의 줄에서 따옴표 값을 한 가지 꼴만 받게 좁히는 것을 승인하거나 (나) 지금대로 두기로 정한 기록이 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-209",
+   "clause": "(가)면 그 변경과 변형(그 꼴이 거부되는 것, 지금의 workflow가 통과하는 것)이 증거에 있고 ADR-032 \"잡지 못하는 것\"의 그 문장이 고쳐진다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-209",
+   "clause": "(나)면 ADR-032의 문장이 그대로 근거다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "P1-003J가 main에서 확인된 뒤의 main에서 한 실행으로 다시 잰 결과가 gate의 증거에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "PRD 20행의 p95 둘(동시 사용자 5·Worker 3 조건)과 CPU, PRD 26행의 Compose stack(Control Plane, PostgreSQL, 화면)의 합산 idle 메모리가 장비 사양과 함께 있고 4GB와 비교되어 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "그 측정은 제품 Compose 정의를 바꾸지 않고 돌린다(`--gateway-wss`를 더하지 않는다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "같은 실행에 P1-003J가 바꾸는 것이 닿는 동기화 시나리오가 든다(`s12_keepsaving`과 `s12_keepsaving_Bwss`는 반드시)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "WSS가 드는 다섯 변형만 `--gateway-wss`를 더해 돌려 그렇게 표시하고, 잰 행마다 어느 Compose 정의와 어느 전송으로 돌았는지 적혀 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "gate 보고서의 Exit Criterion 17과 gate 항목 8의 판정이 그 결과로 다시 적힌다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-210",
+   "clause": "조건을 줄여 재는 것은 소유자가 그렇게 정한 때뿐이다(BL-102)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "아래마다 소유자의 결정이 gate 기록에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "(2) Linux·Windows Worker의 실제 기기 smoke가 없는 것을 받아들이는지",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "(5-3) 둘째 Mac의 Control Plane RSS를 조사할지: 조사하기로 하면 두 Mac에서 같은 binary·같은 단계로 시간에 따른 RSS를 재어 차이의 원인을 적는 항목으로 나눈다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "(5-4) AT-004의 상태: PASS로 올리려면 NAT 뒤 장비에서 gRPC와 WSS fallback으로 붙고 다시 붙는 증거가 있어야 한다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "(5-6) OPS-004·OPS-006을 DONE으로 읽은 것의 확인: 감사 도구를 고치기로 하면 NOT_VERIFIED를 닫는 근거가 출력에 남는 항목으로 나눈다(검증 script의 변경이다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "그리고 AT-001을 PASSED로 올릴지(판정 근거와 함께)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-211",
+   "clause": "한계로 받아들인 것은 이 registry에 ACCEPTED_LIMITATION으로, 뒤로 넘긴 것은 목표 Phase와 함께 적힌다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-212",
+   "clause": "context/evidence/P1-GATE/README.md의 일관성 표에서 틀린 줄 번호 셋이 맞는 줄을 가리킨다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-212",
+   "clause": "원인 분석의 \"2차 N1·N2\"가 어느 reviewer의 것인지 적는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-213",
+   "clause": "열린 항목마다 related_requirements를 다시 보아, 물려받은 넓은 ID는 그 항목의 일이 실제로 닿는 것으로 좁히거나 넓은 까닭을 적는다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-213",
+   "clause": "비슷한 항목(같은 module, 같은 종류의 low 묶음)은 같은 방법으로 적혀 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-213",
+   "clause": "정한 방법이 ADR-036 적용 세부나 그 뒤의 문서에 있고, ADR-036 한계 12가 그 결과로 고쳐진다(승인된 ADR의 글을 고치는 것이어서 그 PR은 merge 때 명시 승인을 기다린다)",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-214",
+   "clause": "(1) task OPS-010의 변경이 registry가 인용하는 파일을 고친 뒤 `context/evidence/OPS-009/registry_rules_check.py`의 R17이 0건이고 그 출력이 그 변경의 증거에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-214",
+   "clause": "그 뒤로 registry가 인용하는 파일을 고치는 변경이 R17을 돌린다는 것이 ADR-036 적용 세부 9의 절차대로 그 변경의 기록에 있다",
+   "states": [
+    "d8727b5"
+   ],
+   "home": "same item"
+  },
+  {
+   "item": "BL-214",
+   "clause": "(2) PR #48의 본문이 그때의 registry의 수를 적는다: merge 전에 고쳐졌으면 이 줄은 채워진 것이고 OPS-010이 그것을 확인해 적는다",
+   "states": [
+    "d8727b5"
    ],
    "home": "same item"
   }
@@ -13898,6 +15001,20 @@
    ]
   },
   {
+   "item": "BL-017",
+   "titles": [
+    "이후 Phase에 도입할 의존성(ADR-004 표 C)과 Phase 진입 때의 의존성·공식 문서 재검증",
+    "P2에 들어갈 때의 의존성·공식 문서 재검증(ADR-004 표 C 가운데 P2까지의 것, S15, CLI 재probe, pin, 원문과 대조하지 않은 출처)"
+   ]
+  },
+  {
+   "item": "BL-024",
+   "titles": [
+    "ADR-007 한계 가운데 남은 것: WS terminal 계약, 내지 않는 event type의 schema, SPDX 표기만 본 라이선스",
+    "ADR-007 한계 가운데 남은 것: WS terminal 계약, SPDX 표기만 본 라이선스"
+   ]
+  },
+  {
    "item": "BL-025",
    "titles": [
     "OpenAPI에 예시가 하나도 없고 lint 규칙 oas3-missing-example이 꺼진 채다",
@@ -13923,6 +15040,13 @@
    "titles": [
     "ADR-033의 받아들인 한계 (묶음)",
     "ADR-033의 한계 1·2·4: 소유자가 받아들이는지 묻는다"
+   ]
+  },
+  {
+   "item": "BL-057",
+   "titles": [
+    "Worker·gateway의 작은 결함과 진단: heartbeat 최소 간격의 기준 시점, 전송(gRPC·WSS)의 log, `status`의 다음 pin, 갱신이 나지 않은 까닭의 log 수준, gateway handler panic의 log 수준",
+    "Worker·gateway의 작은 결함과 진단: 전송(gRPC·WSS)의 log, `status`의 다음 pin, 갱신이 나지 않은 까닭의 log 수준, gateway handler panic의 log 수준, pin 불일치를 오류의 종류로 가르는 것"
    ]
   },
   {
@@ -13972,6 +15096,13 @@
    "titles": [
     "N46: 옛 journal(toRevision 없음)의 되돌리기 실패가 head 이름으로 보고되지 않는다 — task P1-003H가 이미 있다",
     "N46과 같은 함수의 빠진 test 둘: 옛 journal의 되돌리지 못한 적용이 head가 생긴 뒤에도 revision을 이름해 보고되지 않는다"
+   ]
+  },
+  {
+   "item": "BL-096",
+   "titles": [
+    "ADR-028 받아들인 한계와 하지 않은 대안",
+    "ADR-028 받아들인 한계"
    ]
   },
   {
@@ -14028,6 +15159,13 @@
    "titles": [
     "화면(web)의 열린 low와 test 공백: test가 보지 않는 것, 시간에 기대는 e2e와 원인을 모르는 한 번의 실패, 계정이 하나뿐인 e2e, 꾸밈 없는 기본 오류 화면, `session_moved`의 문구, `@types/node`의 version",
     "화면(web)의 열린 low와 test 공백: test가 보지 않는 것, 시간에 기대는 e2e와 원인을 모르는 한 번의 실패, 계정이 하나뿐인 e2e, 꾸밈 없는 기본 오류 화면, `session_moved`의 문구"
+   ]
+  },
+  {
+   "item": "BL-116",
+   "titles": [
+    "UI 명세 가운데 P1이 만들지 않은 것: /overview·/workers의 빈 곳, 나머지 화면 열 개, 자연어 명령과 terminal attach",
+    "UI 명세 가운데 P2의 화면: /providers, /integrations (나머지 화면은 그 data가 생기는 Phase의 항목으로 나눴다)"
    ]
   },
   {
@@ -14186,6 +15324,13 @@
    "titles": [
     "OPS-002 열린 low — 증거 문서의 누락 (고치지 않고 적어 둔 것)",
     "OPS-002 열린 low — 증거 문서의 누락 둘(2차 줄의 context low, \"거의 해결\"로 본 것)"
+   ]
+  },
+  {
+   "item": "BL-178",
+   "titles": [
+    "부하가 큰 장비에서 가벼운 확인(1초 간격)의 간격을 늘리는 것 — 리뷰의 제안이고 지금 규모의 측정에서는 문제가 없었다",
+    "부하가 큰 장비에서 가벼운 확인(1초 간격)의 비용을 잰다 — 간격을 늘리자는 것은 리뷰의 제안이고 지금 규모의 측정에서는 문제가 없었다"
    ]
   },
   {
