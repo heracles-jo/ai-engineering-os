@@ -1,0 +1,41 @@
+OPS-007: 저장소에 등록된 self-hosted runner 둘의 등록 삭제 (2026-12-24 08:11 KST = 2026-12-23T23:11Z)
+
+근거: 소유자 지시 26 1절 (context/audits/2026-12-24_OWNER_INSTRUCTION_26.md)
+  "현재 저장소에 등록된 Self-hosted Runner 두 개 ID 21, 22의 GitHub 등록 삭제를 승인한다."
+  "삭제 직전 해당 Runner의 ID와 이름을 다시 확인하고 현재 저장소에 등록된 대상 두 개만 삭제한다."
+  "GitHub Runner 등록만 삭제한다."
+실행: orchestrator(Claude Code)가 소유자의 gh 로그인 그대로. GitHub에 보낸 것은 아래 gh 명령뿐이다
+(1과 3의 출력 첫 줄의 시각은 같은 shell에서 앞에 돌린 `date -u '+%Y-%m-%dT%H:%M:%SZ before'`와 `… after'`의 출력이다). <owner>/<repo>는 이 저장소다.
+한 것은 GitHub의 등록 삭제 둘뿐이다. NAS와 Mac mini에는 접속하지 않았고 그 기계의 process, container,
+data, 설정, 개발 환경, worktree를 건드리지 않았다. workflow와 GitHub-hosted runner 구성은 그대로다.
+
+1. 삭제 직전의 확인
+   $ gh api repos/<owner>/<repo>/actions/runners -q '.total_count, (.runners[] | "\(.id) | \(.name) | \(.os) | \(.status) | busy=\(.busy) | labels=\([.labels[].name]|join(","))")'
+   2026-12-23T23:11:51Z before
+   2
+   21 | aeos-synology-linux-01 | Linux | online | busy=false | labels=self-hosted,Linux,X64,aeos-linux
+   22 | heracless-Mac-mini | macOS | online | busy=false | labels=self-hosted,macOS,ARM64
+   → 등록은 둘뿐이고 id 21(NAS의 Linux runner), id 22(Mac mini의 runner)다. 둘 다 job을 돌리고 있지 않았다(busy=false).
+
+2. 삭제
+   $ gh api -X DELETE repos/<owner>/<repo>/actions/runners/21 -i | head -1
+   HTTP/2.0 204 No Content
+   $ gh api -X DELETE repos/<owner>/<repo>/actions/runners/22 -i | head -1
+   HTTP/2.0 204 No Content
+
+3. 삭제 뒤의 확인
+   $ gh api repos/<owner>/<repo>/actions/runners -q '"total_count=\(.total_count)", (.runners[] | "\(.id) | \(.name)")'
+   2026-12-23T23:11:56Z after
+   total_count=0
+   $ gh api repos/<owner>/<repo>/actions/runners/21 -i | head -1
+   HTTP/2.0 404 Not Found
+   $ gh api repos/<owner>/<repo>/actions/runners/22 -i | head -1
+   HTTP/2.0 404 Not Found
+   → 이 저장소에 등록된 self-hosted runner는 0개다.
+
+남은 것 (하지 않았다, 소유자의 기계의 일):
+- NAS의 runner container와 Mac mini의 runner process는 그 기계에서 그대로 돌고 있을 수 있다. 등록이 없어
+  GitHub에 붙지 못하고 job을 받지 못한다. 멈추거나 치우는 것은 그 기계에서 소유자가 정한다
+  (소유자 지시 26 1절이 유지하라고 한 것: NAS의 data와 설정, Mac mini의 개발 환경, SSH 기반 원격 개발 환경,
+  AI CLI, 기존 project와 worktree, GitHub-hosted runner 구성).
+- runner를 다시 등록하지 않는다(public 저장소. ADR-032 결정 7).

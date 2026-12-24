@@ -1,0 +1,13 @@
+gitleaks 8.30.1 (mise.toml), `gitleaks git --redact=100` over the whole history of the repository, 2026-12-22.
+The values are not kept here: rule, file, line and commit only.
+
+generic-api-key | internal/controlplane/auth_test.go:21 | d26149f
+generic-api-key | internal/controlplane/auth_test.go:21 | f64c08c
+generic-api-key | internal/controlplane/auth_test.go:23 | dd748be
+generic-api-key | internal/controlplane/auth_test.go:23 | fdd9383
+generic-api-key | internal/controlplane/tenants_test.go:19 | dd748be
+generic-api-key | internal/controlplane/tenants_test.go:19 | fdd9383
+generic-api-key | internal/tenant/service_integration_test.go:157 | dd748be
+generic-api-key | internal/tenant/service_integration_test.go:157 | fdd9383
+
+8 findings, all in Go test files.
