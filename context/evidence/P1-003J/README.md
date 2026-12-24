@@ -11,7 +11,8 @@
 |---|---|---|---|
 | A | Worker가 놓는 순간의 저장(BL-069; ADR-015 한계 8, ADR-016 한계 19) | `832e1d4` | 구현 |
 | B | 게시하는 사이의 되돌림(BL-070; ADR-034 한계 14) | `25f5b62` | 구현 |
-| C | 쓰다 쉰 내용의 게시(ADR-034 한계 2) | — | 소유자의 결정을 기다린다(ADR-037 "C: 고를 것", 권고 C1) |
+| A(이어서) | link 오류의 구분과 경고, 잡아 둔 link의 정리 | `0598578`, `dac6f1a` | 구현 |
+| C | 쓰다 쉰 내용의 게시(ADR-034 한계 2, BL-189) | 이 기록과 같은 PR의 C commit(git log) | 구현. 소유자 지시 26 §2가 12초 방식을 승인했다 |
 
 ## 고치기 전에 실패한 것 (재현)
 
@@ -53,6 +54,76 @@ test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오
 | 되돌려 놓은 link를 남긴다 | 지우는 파일의 되돌림 |
 | 두 번 저장에서 앞의 저장을 남긴다 | 다시 저장된 바꾸는 파일 |
 
+## C: 12초 안정화 (ADR-037 결정 C)
+
+**이 규칙이 실제로 주는 것.** 대부분의 편집기는 숨김 이름의 임시 파일을 쓰고 몇 ms 안에 rename한다: glance는 그 임시 파일을 보지 못하므로 그 저장도 12초 쪽이다. 그래서 제자리 쓰기만이 아니라 **거의 모든 저장이** AwaitConfig가 있는 길에서 약 5초에서 약 14–15초가 된다. 2초가 남는 것은 지움, 따르던 파일의 이름 바꾸기·이동, glance가 다른 경로에서 먼저 본 파일뿐이다. 12초 대기만으로 모든 미완성 게시가 막히는 것은 아니다(ADR-037 한계 6–11).
+
+**고치기 전에 실패한 것.** 새 test를 C 전의 code(`ca189ca`의 `run.go`·`sync.go`·`inode_*.go`·`helpers_test.go`, 그 code에 없는 필드를 쓰는 경우만 뺀 test)에 대어 돌렸다: `TestAFileWrittenInPlaceWithAPauseIsNotPublishedHalfWritten`의 5초·11초 쉼(쓰다 만 절반이 게시되었다), `TestANewFileWaitsTheUnsureTime`, `TestAChangeWaitsForTheRestAsLongAfterItIsRipeAsBefore`, `TestWhatArrivesWholeWaitsTheQuietTime`의 12초 쪽 여섯 경우(제자리, 지우고 다시 만듦, hard link, 복사, 보지 못한 임시 파일, 본 뒤 더 쓴 임시 파일)가 실패했다. 그 뒤 고친 code에서 모두 통과한다.
+
+**기존 test가 잡은 것.** 선택 1(새 경로를 곧 본다)의 첫 구현은 기다리는 경로의 나이를 glance가 버린 뒤 그 경로를 "새 경로"로 보아, 한 파일을 계속 저장할 때 quiet마다 look했다: `TestSavesThatGoOnPutOffTheLook`(ADR-034의 경제)이 실패했다. 지난 look이 찾은 경로(`Syncer.found`)로 가르게 고쳤다.
+
+**C를 고치며 기존 test가 잡은 둘째.** `make check`에서 `internal/worker`의 `TestRunPublishesWhatWasChanged`가 실패했다: 바꾸기·새 파일·지움을 함께 했는데 지움만 2초 뒤에 따로 revision이 되었고(나머지는 12초), 그 test의 기다림(10초)도 넘었다. 함께 찾은 변경이 익기 전에는 혼자 가지 않게 고쳤고(`aloneAt`, 새 test `TestARemovalGoesWithAFileSavedWithIt`; 그 부분을 되돌리면 두 test가 실패한다), `internal/worker` test의 `waitFor` 기다림을 10초에서 30초로 늘렸다(시간을 재는 단언이 아니라 기다림이다: 시간의 한계는 `TestRunPassesASavedFileOnWithoutTheInterval`이 30초로 본다. 늦춘 것을 여기 적는다). Run test `TestRunKeepsTheUnsureTime`은 "rename 저장이 먼저 따로 간다"에서 "함께 저장한 둘이 12초 뒤 한 revision으로 간다"로 바꾸었다(같은 까닭).
+
+**Mutation** (고친 code를 일부러 되돌려 새 test와 관련 기존 test를 돌렸다; 스크립트는 scratchpad, 출력 보관):
+
+| mutation | 잡은 test |
+|---|---|
+| 모든 변경이 quiet 뒤에 익는다(C 전의 code) | 쉼 5·11초, 새 파일, 재시작, groupWait, Worker가 놓은 파일, Run의 unsure |
+| 지움도 12초 | 지움, 이동 |
+| 다른 파일이 그 경로에 오면 모두 온전한 것 | 새 파일, 지우고 다시 만듦, 복사, inode 재사용, 본 뒤 더 쓴 임시 파일, Worker가 놓은 파일, groupWait |
+| 다른 경로의 크기·시각을 대어 보지 않는다 | inode 재사용, 본 뒤 더 쓴 임시 파일 |
+| 다른 경로에 그대로 있는 파일(hard link)도 온전하다 | hard link |
+| 두 경로에서 본 파일을 가려내지 않는다 | `TestAFileSeenAtTwoPathsIsAtNone` |
+| 제자리 쓰기를 본 glance가 "온전함"을 지우지 않는다 | 온전히 들어온 뒤의 제자리 쓰기 |
+| 나이를 둔 변경이 glance가 본 것을 받지 않는다 | look이 먼저 찾은 rename |
+| 익은 변경이 처음 찾은 때부터 groupWait만 기다린다(grace 없음) | groupWait |
+| 12초에 groupWait를 더한다 | groupWait |
+| Run이 제 unsure를 쓰지 않는다 | `TestRunKeepsTheUnsureTime` |
+| 다른 파일이 계속 저장될 때 새 경로도 deferMost까지 미룬다 | `TestRunLooksAtANewSaveSoonWhileAnotherFileKeepsBeingSaved` |
+| AwaitConfig 없을 때 heads를 묻지 않는다 | `TestRunAsksForTheHeadsAtThePollTimeWithoutAWait` |
+| glance가 나이를 버린 기다리는 경로를 새 경로로 본다 | `TestSavesThatGoOnPutOffTheLook` |
+| glance가 어느 파일인지 말하지 않는다 | 보고 rename한 저장, 온전한 뒤의 제자리 쓰기, look이 먼저 찾은 rename, Worker가 놓은 파일 |
+
+열다섯이 모두 잡혔다. 그 뒤 더한 `aloneAt`의 mutation(함께 찾은 변경을 기다리지 않는다)은 `TestARemovalGoesWithAFileSavedWithIt`과 `TestRunPublishesWhatWasChanged`가 잡았다. ("기다리는 변경이 있으면 익을 때까지 미룬다"는 그 code가 선택 1로 바뀌어 대상이 없어졌다: 위 "deferMost까지 미룬다"가 그 자리다.)
+
+**지연 한계 표**는 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C에 있다(`TestTheProductsPace`가 상수로 계산한다). 느려지는 까닭이 하나인 줄: 다른 파일 계속 저장 21초, glance가 놓침 24.6초, AwaitConfig 없음 20.8초, 알림을 잃음 25.6초(모두 일 2초 포함). 넘는 조합(glance 놓침 + 알림을 잃음 33.2초, glance 놓침 + 다른 파일 + AwaitConfig 없음 32.4초)은 ADR-037 한계 7이고, ADR-034 결정 7의 약속이 바뀐 것으로 적었다.
+
+**제품 상수로 두 PC** (`TestTheProductsPaceAcrossTwoPCs`, 실제 시간, 제자리 저장): 알림을 잃음 19.28초(한계 25.6), AwaitConfig 없음 14.41/15.23초(20.8), 다른 파일을 0.3초마다 저장하는 동안 15.23/14.41초(21). (두 하위 test가 함께 돌아 log 줄의 순서로는 어느 값이 어느 쪽인지 가를 수 없다.) e2e `TestRunPassesASavedFileOnWithoutTheInterval`: 바뀐 파일·새 파일 14.3초, 지움 4.3초(gRPC, WSS). 그 test는 제자리로 저장하므로 30초 단언은 그대로 두고 주석의 "약 5초"만 "약 15초, 지움 약 5초"로 고쳤다.
+
+### 다시 잴 때의 예상 (harness를 읽기만 하고 정했다, 재지 않았다)
+
+harness(`bench.py`, `agent.py`)가 쓰는 방식: `write`는 `open(path, "wb")`로 제자리에 쓴다(새 파일이면 처음 보는 경로). `atomic`(s7)은 숨김 이름의 임시 파일을 쓰고 rename한다(glance가 보지 않는다). `rename`(s4, s14)은 따르던 파일의 이름을 바꾼다. `delete`(s3)는 지운다. `partial`(p1, p5)은 절반을 쓰고 쉬었다 나머지를 쓴다(같은 descriptor, 제자리).
+
+| 시나리오 | 쓰는 방식 | 12초/2초 | 예상(AwaitConfig, gRPC·WSS) | 예상(옛 Control Plane) |
+|---|---|---|---|---|
+| s1_create, s11_create_*wss | 새 파일 | 12초 | 13–17초 | 13–21초 |
+| s2_modify, s11_modify_*wss | 제자리 | 12초 | 13–17초 | 13–21초 |
+| s3_delete | 지움 | 2초 | 3–7초(지금과 같다) | 3–11초 |
+| s4_rename | 이름 바꾸기 | 2초 | 3–7초(지금과 같다) | 3–11초 |
+| s5_multi10 | 새 4·제자리 4·지움 2 | 12초 | 13–17초(한 revision) | 13–21초 |
+| s6_burst5 | 0.3초 간격 제자리 5번 | 12초 | 마지막 저장부터 13–17초, 중간 내용 게시 없음 | 13–21초 |
+| s7_atomic | 숨김 임시 파일 rename | 12초 | 13–17초 | 13–21초 |
+| s12_keepsaving, s12_keepsaving_Bwss | 다른 파일을 1초마다 저장하는 동안 한 번 제자리 저장 | 12초 | 그 파일 14–21초, X의 마지막 저장부터 13–17초 | 14–25초 |
+| s13_together5 | 0.1초 간격 새 파일 5 | 12초 | 13–17초, 한 revision | 13–21초 |
+| s14_case_rename | 다른 파일 저장 뒤 이름의 대소문자 바꾸기 | 다른 파일이 12초 | 13–17초 | 13–21초 |
+| p1_partial_1s | 절반, 1초 쉼, 나머지 | 12초 | 끝부터 13–17초, 절반 게시 없음 | 13–21초 |
+| p5_partial_5s | 절반, 5초 쉼, 나머지 | 12초 | **합격 조건: 절반이 게시되지 않는다**(전에는 10/10 게시). 지연은 끝부터 13–17초 | 13–21초 |
+
+알림을 잃은 run: 받는 Worker가 AwaitConfig의 답을 받지 못하면 주기(8초 ±20%)로 본다: 12초 쪽 13–26초. 지금 harness와 제품 stack에는 그 상태를 만드는 스위치가 없다(Worker의 fault 스위치나 답하지 않는 gateway 설정이 필요하다). 그 전에는 `TestTheProductsPaceAcrossTwoPCs`의 "a lost word"가 대신한다. 변경 전의 466건(P1-003E)은 기준으로 그대로 두고 바뀐 구현의 결과와 섞지 않는다.
+
+## 실행한 명령과 결과: A를 이어 고친 것과 C (commit `5ec6230`·`a7a9f52`, 문서는 작업 tree)
+
+| 명령 | 결과 |
+|---|---|
+| `mise exec -- make check` (`5ec6230`) | exit 0 (348 s). 그 앞의 `e3362bd`에서는 `internal/worker`의 `TestRunPublishesWhatWasChanged`가 실패했다: 위 "둘째" |
+| `mise exec -- go test -race -count=20 -run '<A를 이어 고친 것과 C의 새 test 열일곱>' ./internal/worker/configsync/` (`a7a9f52`) | ok (631.7 s) |
+| `mise exec -- go test -race -count=3 -p 1 -timeout 90m ./internal/worker/configsync/` (`a7a9f52`) | ok (1139.3 s) |
+| `mise exec -- go test -race -count=1 -p 1 -timeout 60m ./internal/worker/... ./cmd/worker/... ./api/...` (`a7a9f52`) | 모두 ok (configsync 373.3 s, worker 169.9 s) |
+| `GOOS=linux\|windows\|freebsd mise exec -- go vet ./internal/worker/... ./cmd/worker/...` | 셋 다 exit 0 |
+| `mise exec -- go test -race -count=1 -v -run TestRunPassesASavedFileOnWithoutTheInterval ./internal/worker/` | PASS (67.3 s): 바뀐 파일 14.51/14.43 s, 새 파일 14.41/14.39 s, 지움 4.36/4.38 s (gRPC/WSS) |
+
+`5ec6230`에서 돌린 첫 race 묶음은 실패했다: 새 test `TestTheProductsPaceAcrossTwoPCs`의 두 PC가 test의 가짜 Control Plane을 서로 다른 lock으로 물어 race detector가 data race를 알렸다(제품 code가 아니라 test의 가짜다. 같은 package의 동시에 돈 test들도 그 때문에 실패로 표시되었다). 두 PC가 한 lock을 쓰게 고친 `a7a9f52`에서 세 race 단계를 다시 돌린 것이 위 결과다. 그 첫 묶음에서도 잰 시간은 모두 표의 한계 안이었다(알림을 잃음 최대 21.97 s/한계 25.6, 그 밖 최대 16.16 s/한계 21).
+
 ## 실행한 명령과 결과 (commit `25f5b62`, 문서는 작업 tree)
 
 | 명령 | 결과 |
@@ -71,4 +142,4 @@ test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오
 
 - A·B는 저장부터 게시까지의 시간을 바꾸지 않는다. 적용할 때 바꾸는 파일마다 hard link 하나와 다시 읽기 하나가 더해진다(파일 크기만큼의 읽기). 놓은 파일의 link 수가 바뀌어 가벼운 확인이 그 파일을 바뀐 것으로 볼 수 있다: 적용 뒤의 전체 확인 한 번(ADR-034 한계 7에 이미 있다).
 - B는 시나리오 8(충돌)의 결과를 바꾸지 않는다: 보낸 내용과 다른 revision의 경로는 지금과 같이 판단한다.
-- C가 C1로 정해지면 제자리 쓰기와 새 파일의 저장→다른 PC 적용이 약 13–16초가 된다(ADR-037).
+- C: 위 "다시 잴 때의 예상".
