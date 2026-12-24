@@ -1194,6 +1194,38 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 
 검사가 보지 못한 것(작성 agent의 읽기로 남는 것): BL-270의 물음과 대안의 글, 수용 기준 (1)–(5)가 두 reviewer의 요구를 빠짐없이 옮겼는지, [`obligations.md`](obligations.md)의 답의 열(이 회차에 다시 읽지 않은 첫째 부분의 나머지 줄을 포함해서), [`ordering_scan_read.json`](ordering_scan_read.json)과 [`stale_numbers_read.json`](stale_numbers_read.json)의 읽기, `stale_numbers.py`가 알지 못하는 4차 뒤의 수를 손으로 찾은 것, `open_pr_state.py`의 머리에 적은 한계(두 보고서의 글을 옮긴 것이다), 그 도구를 절차나 판정으로 든 글이 남아 있지 않다는 읽기, R25가 건 말을 바꿔 적은 것이 받아들일 만한지.
 
+### 독립 리뷰 6차 뒤의 수정
+
+`0b08f14`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `0b08f14`의 tree에서 낸 것 그대로다). 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make docs-check` | exit 0. validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. `make check` 전체는 이 회차에도 돌리지 않았다: 바뀐 것이 `context/` 아래의 기록과 증거뿐이다(전체를 마지막으로 돌린 것은 `635eb6d`에서다) |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| JSON 읽기: `context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `review_findings.json`, `context/evidence/OPS-009/conservation_map.json`, `ordering_scan_read.json`, `stale_numbers_read.json`, `open_pr_state_input.json` | 일곱 다 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 항목 270, task 62, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다(바뀌지 않았다: 수가 그대로다) |
+| `python3 context/evidence/OPS-014/predecessors.py` | exit 0. 출력이 `predecessors.txt`와 같다(다시 낸 것이다. 읽은 항목 103) |
+| `python3 context/evidence/OPS-014/ordering_scan.py --all` | exit 0. 출력이 `ordering_scan.txt`와 같다(바뀌지 않았다. 항목 270, 295곳, 읽기가 없는 것 0) |
+| `python3 context/evidence/OPS-014/stale_numbers.py` | exit 0. 출력이 `stale_numbers.txt`와 같다(다시 낸 것이다. 파일 28, 읽기가 없는 것 0). 이 절을 적은 뒤에 다시 돌려 같은 것을 보았다 |
+| `python3 context/evidence/OPS-014/open_pr_state.py`(인자 없이: 저장된 입력에서 표를 낸다) | exit 0. 출력이 `open_pr_state.txt`와 같다(`71f9e39`가 머리의 한 문장을 고친 뒤에도 같다). `--read`는 이 회차에도 돌리지 않았다: GitHub의 PR 기록을 다시 읽지 않았다 |
+| `python3 context/evidence/OPS-014/relations.py` | exit 0, 걸린 것 0. 출력이 `relations.txt`와 같다. 이 도구는 이 README의 줄 수를 세므로 이 절을 적은 뒤에 다시 내어 같은 commit에 두었다 |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 `0b08f14`에서 돌린 출력이 `resorted_inputs.txt`와 같다. 달라진 것은 머리의 한 줄이다: 닿는 commit의 수(665)와 tree의 파일 수(1355: 새 파일 `bl270_acceptance.md`) |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 37개가 모두 `context/` 아래다(`context/gates/`는 아니다). 이 회차(`6e1ff53..HEAD`)에 바뀐 파일은 14개다 |
+| 더한 줄의 개인 정보 검사(`origin/main..0b08f14`에서 더한 줄 모두에 첫 판과 같은 꼴) | 0건(더한 줄 9702). `.local`로 끝나는 글은 주소의 꼴을 적은 자리뿐이다. BL-055에 적은 다시 센 수는 수와 commit의 이름뿐이고 주소가 없다 |
+| 바뀐 문서의 상대 link(이 절을 적은 뒤에 다시 보았다) | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log --format=%ae%n%ce origin/main..HEAD` | 이 branch의 commit 모두 작성자와 committer의 주소가 noreply 주소로 끝난다. `-c user.email`을 쓰지 않았다 |
+| base | `git fetch origin` 뒤 `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+| PR #53의 CI | head `6e1ff53`의 run 51616068188: job 다섯 성공(`gh run view`로 읽었다. Claude reviewer가 6차에 읽었을 때에는 돌고 있었다). 이 commit들의 run은 조정 agent가 올린 뒤에 돈다 |
+
+고치는 도중에 검사가 건 것은 없었다. 작성 agent의 script가 멈춘 것은 둘이고 둘 다 commit 전에 고쳤다: 원인의 덧붙임을 넣을 자리를 찾는 글이 README에 두 번 있었다(넣지 않고 멈췄다), 장부의 관찰의 수를 하나 적게 세었다(쓰지 않고 멈췄다). 표의 한 줄(거둔 문장을 따온 글)에서 줄인 곳에 줄임표가 빠져 있던 것을 따온 글을 `db386a6`의 글에 대어 보다가 찾아 고쳤다.
+
+검사가 보지 못한 것(작성 agent의 읽기로 남는 것): BL-270의 고친 수용 기준이 있을 수 있는 경우를 모두 덮는지([`bl270_acceptance.md`](bl270_acceptance.md) 3절은 놓은 경우만 본다), 거둔 문장의 표의 "싣지 않았다"의 까닭이 받아들일 만한지, 처분을 ADR-029의 값에 댄 것이 그 ADR의 뜻에 맞는지, [`obligations.md`](obligations.md)의 답의 열, 장부가 두 보고서를 낸 그대로 옮겼는지(대어 보는 검사가 없다).
+
 ## commit
 
 | commit | 내용 |
@@ -1218,7 +1250,11 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 | `2e5358a` | 5차 뒤: 6차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
 | `14adb19` | `open_pr_state.py`의 머리와 출력의 첫 줄, 읽지 못한 때의 줄: 2026-12-24의 관찰의 기록이라는 것 |
 | `7e2f2fa` | 5차 뒤의 수정: registry(BL-156, 새 항목 BL-270, BL-055, BL-035, BL-225), 손으로 적는 표, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, 대조의 표, 줄마다의 표, PR 기록의 사본의 머리, 읽기 둘, 다시 낸 출력, 이 README |
-| (이 README의 "독립 리뷰 5차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `6e1ff53` | 5차 뒤의 수정의 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt`. 독립 리뷰 6차가 본 head다 |
+| `ee6963f` | 6차 뒤: 7차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
+| `71f9e39` | `open_pr_state.py`의 머리의 한 문장("no"가 무엇에 서 있는지) |
+| `0b08f14` | 6차 뒤의 수정: registry(BL-270, BL-055), 새 증거 파일 `bl270_acceptance.md`, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, 대조의 표, 다시 낸 출력, 이 README |
+| (이 README의 "독립 리뷰 6차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
