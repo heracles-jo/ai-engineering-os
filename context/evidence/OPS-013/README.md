@@ -16,7 +16,8 @@
 | `e754973` | 이 README, `context/ACTIVE_TASKS.yaml`의 OPS-013 기록, `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 항목 |
 | `5d76796` | 작성자가 리뷰 전에 스스로 고친 것 둘. (1) 로드맵의 P2·P3 절에 더한 줄의 자리를 Gate 줄 바로 뒤로 옮겼다: 다른 열린 branch(OPS-012)가 고치는 "개발 방식" 줄과 붙어 있어 merge가 부딪쳤다(`git merge-tree`로 확인). (2) 이 작업이 새로 쓴 문장 가운데 Phase를 넘어가는 절차를 말하던 셋(로드맵의 대조 절 둘, 인계 하나)을 그 절차를 말하지 않게 고쳤다: 그 절차는 이 task의 범위가 아니고 OPS-012(ADR-038)가 다룬다. `e754973`에서 다시 돌린 것: `make check` exit 0, `validate_bundle.py` PASS, `git diff --check` 출력 없음 |
 | `31946b1` | 이 README의 개인 정보 검사 줄을 고쳤다(넓힌 정규식에 걸리는 한 줄이 기존 PRD 문장의 인용이라는 것). 조정 agent가 이 commit을 그대로 올려 PR #52가 되었고 1차 독립 리뷰가 이 commit을 보았다 |
-| 1차 독립 리뷰 뒤의 commit 둘(뒤의 것이 이 줄을 담았다) | 1차의 결함을 한 번에 고친 것(문서)과, 그 commit에서 돌린 검사의 결과를 적은 것(이 README와 ACTIVE_TASKS). 아래 "전달과 독립 리뷰"와 "1차 독립 리뷰의 결함과 한 일" |
+| `0750c9a` | 1차 독립 리뷰의 결함을 한 번에 고친 것(문서 23개: 계약의 문장, 기록, 증거). 아래 "전달과 독립 리뷰"와 "1차 독립 리뷰의 결함과 한 일" |
+| 그 뒤의 commit(이 줄을 담았다) | `0750c9a`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 두 줄). 아래 "1차 독립 리뷰 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -124,6 +125,28 @@
 | Claude L14 — 하위 요구사항이 기계가 읽는 추적에 없고 그것을 가진 항목도 없다 | 새 항목 N-23 | backlog 변경 목록 N-23, ADR-039 한계 8 |
 | Claude L15 — PC 밖으로 나가는 event의 내용이 분류되어 있지 않다 | P2-001이 정하고, 정하기 전에는 metadata만 싣는다고 계약에 적었다. 새 항목 N-24 | Runtime 명세 `EventSink`, task catalog P2-001, backlog 변경 목록 N-24 |
 | Claude L16 — task 표의 작은 어긋남 | Subagent Template은 P3(P3-003)이고 P2-015는 종류 여섯이다. task가 스스로 푸는 항목은 "의존"이 아니라 "푸는 항목"으로 적었다 | task catalog P2-015·P2-002–004, 동기화 명세, UI 명세, PRD CC-05 |
+
+## 1차 독립 리뷰 뒤에 돌린 검사 (`0750c9a`, 2026-12-24)
+
+작성자가 돌린 것이고 독립 리뷰가 아니다. CI는 push 뒤에 돈다(작성 agent는 push하지 않는다).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. `PASS: 30 policies / 30 trace rows / 30 acceptance cases` |
+| `mise exec -- make docs-check` | exit 0 (66 tests OK) |
+| `mise exec -- make check` | exit 0 (web-check, go-check, docs-check, compose-check, contract-check) |
+| `git diff --check origin/main..HEAD` | 출력 없음 |
+| 지운 줄의 검사: `git diff -U0 origin/main..HEAD`의 `-` 줄마다 같은 파일의 `+` 줄 가운데 그것으로 시작하는 줄이 있는가 | `-` 줄 13개, 어긋난 것 0. 기존 문장은 그대로 있고 그 끝에 주가 붙었다(1차 리뷰 뒤에 더해진 것: ADR-013의 두 줄) |
+| gate 파일의 `git diff --numstat origin/main..HEAD` | 삭제 0: AGENTS.md 1/0, CLAUDE.md 1/0, P2.md 13/0, P3.md 6/0, P4.md 4/0, P5.md 4/0, P6.md 3/0, P7.md 4/0 |
+| 금지 경로의 diff(`.github`, `scripts`, `Makefile`, `db`, `internal`, `cmd`, `web`, `policies`, `evals`, 헌법, 추적표, GEMINI.md, P1 prompt) | 0개. `api/` 아래는 `api/CONTRACTS.md`(문서)뿐 |
+| 더한 줄 1332개의 개인 정보 검사(IPv4 꼴, 홈 directory 경로, 임시 작업 경로, e-mail 꼴, 계정·host 이름, 장비의 기종 이름) | 걸린 줄 둘, 둘 다 값이 아니다: 이 README가 검사한 꼴을 적은 줄, 기존 PRD R1 문장의 인용 |
+| `git merge-tree --write-tree --name-only HEAD origin/agent/OPS-012-1` (그때의 tip `0658bf6`) | 충돌 하나: `context/PROJECT_STATUS.md`(두 branch가 파일 끝에 줄을 더한다). 그 밖은 자동으로 합쳐진다 |
+| `git merge-tree --write-tree --name-only HEAD origin/agent/OPS-009-1` (tip `e6614b6`) | 충돌 하나: `context/PROJECT_STATUS.md`(같은 이유) |
+| `git merge-tree --write-tree --name-only HEAD origin/main` (`cb37a8b`) | 충돌 없음 |
+| backlog 변경 목록과 registry의 대조 | `origin/agent/OPS-009-1`의 `e6614b6`(231개)과 견주었다. 목록이 가리키는 항목 51개가 모두 그 registry에 있다. 그 가운데 이 작업을 시작할 때의 registry(229개)에도 있던 49개는 제목·상태·우선순위·Phase·승인 구분이 그때와 같다. 나머지 둘은 그 뒤에 생긴 BL-230·BL-231이고 이 목록의 새 항목(N-01–N-24)과 겹치지 않는다 |
+| `git status --short` | 출력 없음 |
+
+1차 리뷰 뒤의 commit은 OPS-012 branch가 새로 건드린 줄(개발 방식 전환의 문서들, ADR-020, ADR-029, P1 계획, P5 prompt)이 있는 파일을 하나도 바꾸지 않았다(`git diff 31946b1..0750c9a`에 그 파일들이 없다).
 
 ## 별도 승인 목록의 번호
 
