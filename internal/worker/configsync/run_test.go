@@ -1158,6 +1158,55 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 	})
 }
 
+// saved is what a test's writer wrote to one file, version after version
+// (each another content), and how long each may have been there at the
+// most: from before it was written to after the next was. The empty file
+// every save passes through (os.WriteFile truncates, then writes) was
+// there at the most as long as the longest of the saves took.
+type saved struct {
+	mu           sync.Mutex
+	began, ended map[string]time.Time
+	prev         string
+	empty        time.Duration
+}
+
+// write saves content at p, as os.WriteFile does.
+func (s *saved) write(p, content string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.began == nil {
+		s.began, s.ended = map[string]time.Time{}, map[string]time.Time{}
+	}
+	before := time.Now()
+	s.began[content] = before
+	err := os.WriteFile(p, []byte(content), 0o644)
+	after := time.Now()
+	s.empty = max(s.empty, after.Sub(before))
+	if s.prev != "" {
+		s.ended[s.prev] = after
+	}
+	s.prev = content
+	return err
+}
+
+// stayed is how long the version content was there at the most.
+func (s *saved) stayed(content string) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if content == "" {
+		return s.empty
+	}
+	began, known := s.began[content]
+	if !known {
+		return 0
+	}
+	ended, over := s.ended[content]
+	if !over {
+		ended = time.Now()
+	}
+	return ended.Sub(began)
+}
+
 // activity runs step every 20 ms until the returned function is called,
 // which returns how many steps were taken. A step that fails fails the
 // test.
@@ -1470,16 +1519,33 @@ func TestSavesThatGoOnDoNotPutOffLooksForGood(t *testing.T) {
 		r.settle(t)
 		looks := r.looked()
 		i := 0
+		var saves saved
 		stop := activity(t, func() error {
 			i++
-			return os.WriteFile(e.path("personal/notes.md"), []byte(strings.Repeat("x", i)+"\n"), 0o644)
+			return saves.write(e.path("personal/notes.md"), strings.Repeat("x", i)+"\n")
 		})
 		// Without the bound, the first look and then none while it goes on.
 		waitFor(t, "looks while the file keeps changing", func() bool { return r.looked() >= looks+4 })
 		stop()
-		if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
-			t.Fatalf("a file that kept changing was published %d times", n)
-		}
+		// Nothing of it is published, unless the machine held the writer
+		// up for the quiet time: what was there that long did stay (the
+		// test's writer is at the mercy of the scheduler; the Worker is
+		// judged by how long each version was there, not by the writer's
+		// pace).
+		r.count(func() int {
+			for i := range e.plane.published {
+				got, ok := e.plane.sentFiles(t, i)["notes.md"]
+				if !ok {
+					continue
+				}
+				if stayed := saves.stayed(got); stayed < testTiming.quiet {
+					t.Errorf("a file that kept changing was published: publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
+				} else {
+					t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)
+				}
+			}
+			return 0
+		})
 	})
 	t.Run("a save beside a file that is not sent", func(t *testing.T) {
 		t.Parallel()
@@ -1779,7 +1845,7 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		s.fault = func(step, path string) error {
 			// The merged poem is put in place; reading it back fails, and
 			// the application is undone.
-			if step == "readback" && path == "poem.md" {
+			if step == "held" && path == "poem.md" {
 				mu.Lock()
 				tries = append(tries, time.Now())
 				mu.Unlock()
@@ -1820,6 +1886,13 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		return nil
 	})
 	time.Sleep(5 * interval)
+	// The activity goes on until the looks have seen three revisions of the
+	// shared scope: how many looks end in five intervals is the machine's
+	// affair, and what is asked below is that they followed that scope
+	// while the application failed, not how fast.
+	waitFor(t, "three shared revisions seen by the looks while the application fails", func() bool {
+		return r.count(func() int { return len(shared) }) >= 3
+	})
 	if n := stop(); n < 5 {
 		t.Fatalf("only %d steps of activity", n)
 	}
@@ -1870,7 +1943,7 @@ func TestAFailedApplicationIsRemembered(t *testing.T) {
 	e.syncer.retryAfter = time.Minute
 	tries := 0
 	e.syncer.fault = func(step, path string) error {
-		if step == "readback" && path == "poem.md" {
+		if step == "held" && path == "poem.md" {
 			tries++
 			return os.ErrPermission
 		}
@@ -2218,7 +2291,7 @@ func TestAnUndoneApplicationCallsForNoLook(t *testing.T) {
 	var tries atomic.Int32
 	r := e.start("absent", interval, func(s *served) {
 		s.fault = func(step, path string) error {
-			if step == "readback" && path == "poem.md" {
+			if step == "held" && path == "poem.md" {
 				tries.Add(1)
 				return os.ErrPermission
 			}
@@ -2879,11 +2952,14 @@ func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
 	}
 }
 
-// M3-C(a): a change a glance saw touched keeps its age when its file
-// still holds what the look found: only its times or its mode changed
-// (the mode is no part of a revision). It begins again when the file
+// M3-C(a): a glance that sees a change touched does not forget it when
+// its file still holds what the look found: only its times or its mode
+// changed (the mode is no part of a revision). It forgets it when the file
 // holds something else, cannot be read, was there when it was gone, or
-// when what could not be looked at may be it.
+// when what could not be looked at may be it. Whether the age of what it
+// did not forget goes on is the next look's to say, by the file's stamp
+// (ADR-037 C 4, TestTheAgeOfAFileThatWasOnlyTouched): it does when the
+// mode alone changed, and begins again when the times were set.
 func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	t.Parallel()
 	e, c := d2(t)
@@ -2947,8 +3023,12 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	}
 }
 
-// Under Run: a process that only sets the times of a file, or its mode,
-// again and again does not put its publication off.
+// Under Run: a process that only sets the mode of a file again and again
+// does not put its publication off. One that sets its times does, for as
+// long as it goes on: the Worker cannot tell that from a file written
+// again and again with the same content, which is not content that stayed
+// (ADR-037 C 4; the rule itself, on a clock of the test:
+// TestTheAgeOfAFileThatWasOnlyTouched). When it stops, the file goes.
 func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"times", "mode"} {
@@ -2959,9 +3039,9 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 			r := e.run("", never, nil)
 			r.settle(t)
 			e.write("personal/notes.md", "v2\n")
-			i := 0
+			var steps atomic.Int64
 			stop := activity(t, func() error {
-				i++
+				i := int(steps.Add(1))
 				p := e.path("personal/notes.md")
 				if how == "times" {
 					at := time.Now().Add(time.Duration(i) * time.Hour)
@@ -2970,6 +3050,11 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 				return os.Chmod(p, os.FileMode(0o600+(i%2)*0o044))
 			})
 			defer stop()
+			if how == "times" {
+				// The times are set a few times, and then no more.
+				waitFor(t, "the times set a few times", func() bool { return steps.Load() >= 5 })
+				stop()
+			}
 			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 			if n := stop(); n < 3 {
 				t.Fatalf("only %d steps of activity", n)
@@ -4372,7 +4457,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		}},
 		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
 			srv.fault = func(step, path string) error {
-				if step == "readback" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
+				if step == "held" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
 					return os.ErrPermission
 				}
 				return nil
@@ -4500,11 +4585,12 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 			r := e.run(how.how, how.interval, nil)
 			p := e.path("personal/notes.md")
 			// How long each version may have been there at the most: from
-			// before it was written to after the next was. On a loaded
-			// machine a sleep may last longer than asked: a version that
-			// did stay the quiet time may go.
-			began, ended := map[string]time.Time{}, map[string]time.Time{}
-			var prev string
+			// before it was written to after the next was (saved). On a
+			// loaded machine a sleep may last longer than asked: a version
+			// that did stay the quiet time may go. So may the empty file
+			// each save passes through, when the machine holds the writer
+			// up between its truncation and its write.
+			var saves saved
 			for i := range 40 {
 				if how.how == "" {
 					// A word of the Control Plane, and a look, soon.
@@ -4517,20 +4603,14 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 				if i%3 == 0 {
 					content = fmt.Sprintf("version %d\n", i)
 				}
-				began[content] = time.Now()
-				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+				if err := saves.write(p, content); err != nil {
 					t.Fatal(err)
 				}
-				if prev != "" {
-					ended[prev] = time.Now()
-				}
-				prev = content
 				time.Sleep(testTiming.quiet / time.Duration(2+i%3))
 			}
-			if err := os.WriteFile(p, []byte("last\n"), 0o644); err != nil {
+			if err := saves.write(p, "last\n"); err != nil {
 				t.Fatal(err)
 			}
-			ended[prev] = time.Now()
 			waitFor(t, "the publication", func() bool {
 				return r.count(func() int {
 					for i := range e.plane.published {
@@ -4547,7 +4627,7 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 					if !ok || got == "last\n" {
 						continue
 					}
-					if stayed := ended[got].Sub(began[got]); stayed < testTiming.quiet {
+					if stayed := saves.stayed(got); stayed < testTiming.quiet {
 						t.Errorf("publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
 					} else {
 						t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)

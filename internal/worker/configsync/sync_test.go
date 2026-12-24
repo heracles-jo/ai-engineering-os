@@ -598,6 +598,7 @@ func TestOneProcessAtATime(t *testing.T) {
 // A Worker checks what a revision holds itself: it does not count on the
 // Control Plane having done so.
 func TestRefusesContentThatBreaksTheRules(t *testing.T) {
+	t.Parallel()
 	manifestOf := func(files map[string]string) spectest.Entry {
 		contents := map[string][]byte{}
 		for p, c := range files {

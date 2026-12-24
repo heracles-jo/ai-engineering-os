@@ -65,6 +65,55 @@ func (e *env) conflicting(sc *Scope, p string) {
 	}
 }
 
+// waits says that p is uncertain in the record of sc (owner decision 28,
+// ADR-037 A 2): it waits for the user, and is no ordinary conflict.
+func (e *env) waits(sc *Scope, p string) {
+	e.t.Helper()
+	l := e.ledger(sc)
+	if _, ok := l.Uncertain[p]; !ok {
+		e.t.Fatalf("%s is not marked uncertain: %+v (conflicts %+v)", p, l.Uncertain, l.Conflicts)
+	}
+}
+
+// justMoved is the step right after the Worker moved a file to or from a
+// path, before it read what is at the two ends of the move.
+const justMoved = "after"
+
+// unsure returns the paths that are uncertain in the record of sc, sorted.
+func (e *env) unsure(sc *Scope) []string {
+	e.t.Helper()
+	var out []string
+	for p := range e.ledger(sc).Uncertain {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// stampsTellHere says whether a look's stamp tells a file written again
+// on this system.
+func stampsTellHere() bool { return stampsTell() }
+
+// keptLink says that the kept directory of the scope dir holds one entry,
+// the link to target that stood where the staging directory goes: it was
+// not followed and not deleted (ADR-037 A 5).
+func (e *env) keptLink(dir, target string) {
+	e.t.Helper()
+	n := 0
+	for p, content := range e.listing() {
+		if !strings.HasPrefix(p, dir+"/"+asideDir+"/") {
+			continue
+		}
+		n++
+		if !strings.HasSuffix(p, "/"+tmpDir) || content != "-> "+target {
+			e.t.Fatalf("kept %s: %q; want the link to %s", p, content, target)
+		}
+	}
+	if n != 1 {
+		e.t.Fatalf("%d entries are kept; want the link alone", n)
+	}
+}
+
 // Codex H1: an undoing of a removal that failed is undone at the start
 // that follows, from what the journal says the Worker took out; it never
 // becomes a removal that is published.
@@ -73,7 +122,10 @@ func TestH1AFailedUndoingOfARemovalIsNeverPublished(t *testing.T) {
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "c.md": "C\n"})
 	e.syncer.fault = func(step, p string) error {
 		switch {
-		case step == "commit" && p == "c.md", step == "undo" && p == "b.md":
+		// Right after the last file was put: the two before it are
+		// changed already (the changes of a batch are judged first, then
+		// made).
+		case step == "after" && p == "c.md", step == "undo" && p == "b.md":
 			return errors.New("the disk said no")
 		}
 		return nil
@@ -94,10 +146,10 @@ func TestH1AFailedUndoingOfARemovalIsNeverPublished(t *testing.T) {
 	e.nothingPublished()
 }
 
-// Codex H2: a write at the path after the Worker put its file there is
-// what the path holds, and a conflict (owner decision 28), whatever it
-// holds: another path's content too. It is never published, nor kept
-// aside, nor undone.
+// Codex H2: a write at the path right after the Worker put its file
+// there, before the Worker read it there, is what the path holds, and
+// waits for the user (owner decision 28), whatever it holds: another
+// path's content too. It is never published, nor kept aside, nor undone.
 func TestH2AWriteAfterTheExchangeStaysAsAConflict(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, path, content string }{
@@ -110,7 +162,7 @@ func TestH2AWriteAfterTheExchangeStaysAsAConflict(t *testing.T) {
 			e, one, two := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "c.md": "C\n"})
 			hit := false
 			e.syncer.fault = func(step, p string) error {
-				if step == "held" && p == c.path && !hit {
+				if step == "after" && p == c.path && !hit {
 					hit = true
 					writeInPlace(t, e.path("personal/"+c.path), c.content)
 				}
@@ -124,57 +176,50 @@ func TestH2AWriteAfterTheExchangeStaysAsAConflict(t *testing.T) {
 				t.Fatalf("reported %+v", r)
 			}
 			e.holds("personal/"+c.path, c.content)
-			e.conflicting(e.personal, c.path)
+			e.waits(e.personal, c.path)
 			if got := keptFiles(t, e.path("personal")); len(got) != 0 {
 				t.Fatalf("kept %+v", got)
 			}
 			e.syncer.fault = nil
 			e.looks(3)
 			e.holds("personal/"+c.path, c.content)
-			e.conflicting(e.personal, c.path)
+			e.waits(e.personal, c.path)
 			e.nothingPublished()
 		})
 	}
 }
 
 // Codex H2: of three saves by rename around the exchange, the latest is
-// in place and each earlier one is kept, by the path's name: one saved
-// right before the exchange (it comes out of it), one while it is given
-// its place back, one while the second is.
+// in place, and a save that came out of an exchange and is not the latest
+// is kept, by the path's name: one saved right before the exchange (it
+// comes out of it), one right before it is given its place back (it comes
+// out of that exchange, and the first is in place), one right before the
+// second is given its place (it replaces the first where the user saved
+// it, as any save replaces the one before; it comes out, and goes in place
+// last). The boundary is the last before each exchange (the seam "rename":
+// after the Worker read what the path holds and recorded the move).
 func TestH2ThreeSavesAroundTheExchange(t *testing.T) {
 	t.Parallel()
 	e, first, second := atFirst(t)
 	exchanges := 0
-	swapped := false
 	e.syncer.fault = func(step, p string) error {
-		if p != "a.md" {
+		if p != "a.md" || step != "rename" {
 			return nil
 		}
-		switch step {
-		case "swap":
-			if !swapped {
-				swapped = true
-				saveByRename(t, e.path("shared/a.md"), "save1\n")
-			}
-		case "exchange":
-			exchanges++
-			switch exchanges {
-			case 2:
-				saveByRename(t, e.path("shared/a.md"), "save2\n")
-			case 3:
-				saveByRename(t, e.path("shared/a.md"), "save3\n")
-			}
+		exchanges++
+		if exchanges <= 3 {
+			saveByRename(t, e.path("shared/a.md"), fmt.Sprintf("save%d\n", exchanges))
 		}
 		return nil
 	}
 	_ = e.once()
-	if exchanges < 3 {
+	if exchanges != 4 {
 		t.Fatalf("%d exchanges", exchanges)
 	}
 	e.holds("shared/a.md", "save3\n")
 	got := keptFiles(t, e.path("shared"))
 	sort.Slice(got, func(i, j int) bool { return got[i].content < got[j].content })
-	if want := []kept{{"a.md", "save1\n"}, {"a.md", "save2\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
+	if want := []kept{{"a.md", "save2\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("kept %+v; want %+v", got, want)
 	}
 	if r := e.last(e.shared); !r.Failed || r.Reason != "apply.changed_meanwhile" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
@@ -183,14 +228,15 @@ func TestH2ThreeSavesAroundTheExchange(t *testing.T) {
 }
 
 // Codex H3: a file the Worker put in place and the user removed right
-// after is not made again by the undoing: the removal is a conflict, and
-// a later revision is not put there either.
+// after, before the Worker read it there, is not made again by the
+// undoing: the removal waits for the user (owner decision 28), and a later
+// revision is not put there either.
 func TestH3ARemovalAfterTheExchangeIsNotUndone(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "b.md": "B2\n"})
 	hit := false
 	e.syncer.fault = func(step, p string) error {
-		if step == "held" && p == "a.md" && !hit {
+		if step == "after" && p == "a.md" && !hit {
 			hit = true
 			e.remove("personal/a.md")
 		}
@@ -198,25 +244,27 @@ func TestH3ARemovalAfterTheExchangeIsNotUndone(t *testing.T) {
 	}
 	_ = e.once()
 	e.holds("personal/a.md", "")
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.syncer.fault = nil
 	e.plane.publish(e.personal, map[string]string{"a.md": "Y\n", "b.md": "B2\n"})
 	e.looks(3)
 	e.holds("personal/a.md", "")
 	e.holds("personal/b.md", "B2\n")
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.nothingPublished()
 }
 
 // Codex H3: the same, the file removed after it was put in place, while
 // the next path is placed and fails: the undoing does not put the old
-// file back where the user removed the Worker's; the path is a conflict,
-// and the removal is not published either.
+// file back where the user removed the Worker's; the path waits for the
+// user, and the removal is not published either.
 func TestH3ARemovalBeforeTheUndoingIsNotUndone(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "b.md": "B2\n"})
+	failed := false
 	e.syncer.fault = func(step, p string) error {
-		if step == "commit" && p == "b.md" {
+		if step == "after" && p == "b.md" && !failed {
+			failed = true
 			e.remove("personal/a.md")
 			return errors.New("the disk said no")
 		}
@@ -225,11 +273,11 @@ func TestH3ARemovalBeforeTheUndoingIsNotUndone(t *testing.T) {
 	_ = e.once()
 	e.holds("personal/a.md", "")
 	e.holds("personal/b.md", "B\n")
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.syncer.fault = nil
 	e.looks(3)
 	e.holds("personal/a.md", "")
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.nothingPublished()
 }
 
@@ -320,10 +368,13 @@ func TestH4AStagingDirectoryReplacedByALinkIsNotWrittenThrough(t *testing.T) {
 	if r := e.last(e.shared); !r.Failed || r.AppliedRevisionID != first.ID {
 		t.Fatalf("reported %+v", r)
 	}
-	e.wantFiles(withFirst)
+	// The link is kept as a link, not deleted (ADR-037 A 5).
+	e.keptLink("shared", "other")
+	e.wantFilesButKept(withFirst)
 	e.syncer.fault = nil
 	e.mustOnce()
-	e.wantFiles(withSecond)
+	e.keptLink("shared", "other")
+	e.wantFilesButKept(withSecond)
 }
 
 // Codex H5: a staged file replaced right before the exchange, by a rename
@@ -383,8 +434,8 @@ func TestH5AStagedFileReplacedBeforeTheExchangeIsNotPlaced(t *testing.T) {
 // Codex H5, with owner decision 28: the staged file changed in place
 // after it was verified and before the exchange, the Worker stopped right
 // after the exchange. After the start that follows, what the path holds
-// is not what the Worker verified: it stays, as a conflict, and is never
-// published (the owner accepted that such damage stays in place so).
+// is not what the Worker verified: it stays, waits for the user, and is
+// never published (the owner accepted that such damage stays in place so).
 func TestH5AStagedFileChangedAfterItWasVerifiedIsAConflict(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"a.md": "A2\n", "b.md": "B2\n"})
@@ -394,7 +445,7 @@ func TestH5AStagedFileChangedAfterItWasVerifiedIsAConflict(t *testing.T) {
 		case step == "exchange" && p == "a.md" && !changed:
 			changed = true
 			writeInPlace(t, e.path("personal/"+tmpDir+"/0"), "not what was verified\n")
-		case step == "held" && p == "a.md":
+		case step == "after" && p == "a.md":
 			panic(crash{})
 		}
 		return nil
@@ -406,7 +457,7 @@ func TestH5AStagedFileChangedAfterItWasVerifiedIsAConflict(t *testing.T) {
 	e.looks(3)
 	e.holds("personal/a.md", "not what was verified\n")
 	e.holds("personal/b.md", "B2\n")
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.nothingPublished()
 }
 
@@ -448,7 +499,8 @@ func TestH8SavesBeforeAnyExchangeAreNotUndoneAfterAStop(t *testing.T) {
 
 // Codex H9: a file that is at a name of the staging directory before the
 // Worker makes its own there is not the Worker's: it is kept, not
-// removed.
+// removed, under its own name (the name says nothing of which path's it
+// is: Codex H9 of the third review).
 func TestH9AStagedNameTakenBeforeIsNotTheWorkers(t *testing.T) {
 	t.Parallel()
 	e, first, second := atFirst(t)
@@ -467,24 +519,24 @@ func TestH9AStagedNameTakenBeforeIsNotTheWorkers(t *testing.T) {
 	if r := e.last(e.shared); !r.Failed || r.Reason != "apply.failed" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
 		t.Fatalf("reported %+v", r)
 	}
-	if got := keptFiles(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint([]kept{{"a.md", "unknown\n"}}) {
+	if got := keptFiles(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint([]kept{{"0", "unknown\n"}}) {
 		t.Fatalf("kept %+v", got)
 	}
 	e.wantFilesButKept(withFirst)
 }
 
 // Owner decision 28: where the path does not hold the Worker's file with
-// its content after the exchange, what is there stays and is a conflict;
-// the other paths of the revision are undone (all or nothing), and the
-// revision fails as changed meanwhile. The try that follows applies the
-// rest, the path still a conflict; nothing publishes it, after a restart
+// its content after the exchange, what is there stays and waits for the
+// user; the other paths of the revision are undone (all or nothing), and
+// the revision fails as changed meanwhile. The try that follows applies
+// the rest, the path still waiting; nothing publishes it, after a restart
 // and a later revision either, until the user resolves it.
 func TestDecision28ARevisionWithAPathNotAsPlaced(t *testing.T) {
 	t.Parallel()
 	e, one, two := atFirstOwn(t, map[string]string{"a.md": "a1\n", "b.md": "b1\n"}, map[string]string{"a.md": "a2\n", "b.md": "b2\n"})
 	hit := false
 	e.syncer.fault = func(step, p string) error {
-		if step == "readback" && p == "a.md" && !hit {
+		if step == "after" && p == "a.md" && !hit {
 			hit = true
 			writeInPlace(t, e.path("personal/a.md"), "mine\n")
 		}
@@ -501,7 +553,7 @@ func TestDecision28ARevisionWithAPathNotAsPlaced(t *testing.T) {
 		t.Fatalf("the record names %s", l.RevisionID)
 	}
 	e.wantFiles(map[string]string{"personal/a.md": "mine\n", "personal/b.md": "b1\n"})
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 
 	e.syncer.fault = nil
 	e.looks(2)
@@ -509,28 +561,35 @@ func TestDecision28ARevisionWithAPathNotAsPlaced(t *testing.T) {
 	if l := e.ledger(e.personal); l.RevisionID != two.ID {
 		t.Fatalf("the record names %s after the try that follows", l.RevisionID)
 	}
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 
 	e.restart()
 	e.looks(2)
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.plane.publish(e.personal, map[string]string{"a.md": "a3\n", "b.md": "b3\n"})
 	e.looks(3)
 	e.wantFiles(map[string]string{"personal/a.md": "mine\n", "personal/b.md": "b3\n"})
-	e.conflicting(e.personal, "a.md")
+	e.waits(e.personal, "a.md")
 	e.nothingPublished()
 }
 
-// Codex M5: a file left in the staging directory with a long name is kept
-// under that name (the kept directory gives it a directory of its own,
-// not a longer name), where nothing is renamed without replacing either:
-// the look ends.
+// Codex M5: a file put in the Worker's staging directory with a long name
+// is kept under that name (the kept directory gives it a directory of its
+// own, not a longer name), where nothing is renamed without replacing
+// either: the look ends. (A staging directory left with no journal is kept
+// whole, as it is: TestAStagingDirectoryNoJournalTellsOfIsKeptWhole.)
 func TestM5ALongNameLeftInStagingIsKept(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirst(t)
 	long := strings.Repeat("x", 250)
-	e.write("shared/"+tmpDir+"/"+long, "unknown\n")
-	e.syncer.fault = noSwap
+	put := false
+	e.syncer.fault = func(step, p string) error {
+		if step == "stage" && !put {
+			put = true
+			e.write("shared/"+tmpDir+"/"+long, "unknown\n")
+		}
+		return noSwap(step, p)
+	}
 	_ = e.once()
 	if got := keptFiles(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint([]kept{{long, "unknown\n"}}) {
 		t.Fatalf("kept %+v", got)
@@ -539,11 +598,16 @@ func TestM5ALongNameLeftInStagingIsKept(t *testing.T) {
 }
 
 // Codex M6: a removal whose file held a save is put back where the file
-// system has neither an exchange nor links, by a rename after a look:
-// the Worker says so.
+// system has neither an exchange nor links: the Worker says so. The
+// revision changes nothing but that removal (the third review: another
+// change of the revision could give the warning by itself).
 func TestM6APutBackWithNothingHeldIsWarned(t *testing.T) {
 	t.Parallel()
-	e, _, _ := atFirst(t)
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.shared}
+	e.plane.publish(e.shared, map[string]string{"keep.md": "k\n", "b.md": "b1\n"})
+	e.looks(2)
+	e.plane.publish(e.shared, map[string]string{"keep.md": "k\n"})
 	var logs bytes.Buffer
 	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
 	saved := false

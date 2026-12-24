@@ -55,8 +55,8 @@ func TestASaveWhileAFileIsPutInPlaceIsKept(t *testing.T) {
 		for _, w := range []struct {
 			name, step, path string
 			save             func(t *testing.T, path, content string)
-			// failAt, when set, fails the application at this commit, so
-			// that the save lands while it is undone.
+			// failAt, when set, fails the application right after this
+			// path was changed, so that the save lands while it is undone.
 			failAt string
 			reason string
 		}{
@@ -64,8 +64,8 @@ func TestASaveWhileAFileIsPutInPlaceIsKept(t *testing.T) {
 			{"saved by rename after the look", "place", "a.md", saveByRename, "", "apply.changed_meanwhile"},
 			{"made where the revision makes a file", "place", "f/g.md", writeInPlace, "", "apply.changed_meanwhile"},
 			{"written in place before it is removed", "place", "b.md", writeInPlace, "", "apply.changed_meanwhile"},
-			{"written in place after it was put in place", "readback", "a.md", writeInPlace, "", "apply.changed_meanwhile"},
-			{"saved by rename after it was put in place", "readback", "a.md", saveByRename, "", "apply.changed_meanwhile"},
+			{"written in place after it was put in place", "after", "a.md", writeInPlace, "", "apply.changed_meanwhile"},
+			{"saved by rename after it was put in place", "after", "a.md", saveByRename, "", "apply.changed_meanwhile"},
 			{"written in place while it is put back", "place", "a.md", writeInPlace, "f/g.md", "apply.failed"},
 		} {
 			t.Run(kind+", "+w.name, func(t *testing.T) {
@@ -81,9 +81,10 @@ func TestASaveWhileAFileIsPutInPlaceIsKept(t *testing.T) {
 				second := e.plane.publish(sc, secondFiles)
 				target := e.path(kind + "/" + w.path)
 				const mine = "saved just now\n"
-				hits, saved := 0, false
+				hits, saved, failed := 0, false, false
 				e.syncer.fault = func(step, path string) error {
-					if w.failAt != "" && step == "commit" && path == w.failAt {
+					if w.failAt != "" && step == "after" && path == w.failAt && !failed {
+						failed = true
 						return errors.New("the disk said no")
 					}
 					if step == w.step && path == w.path {
@@ -119,9 +120,12 @@ func TestASaveWhileAFileIsPutInPlaceIsKept(t *testing.T) {
 				}
 				if kind == "personal" {
 					// The save is this PC's change: what was published
-					// holds it, or it conflicts with the revision.
+					// holds it, or it conflicts with the revision, or it
+					// waits for the user (owner decision 28).
 					l := e.ledger(sc)
-					if _, conflicting := l.Conflicts[w.path]; !conflicting && l.Files[w.path] != sha256Hex([]byte(mine)) {
+					_, conflicting := l.Conflicts[w.path]
+					_, waits := l.Uncertain[w.path]
+					if !conflicting && !waits && l.Files[w.path] != sha256Hex([]byte(mine)) {
 						t.Fatalf("the save is neither published nor a conflict: %+v", l)
 					}
 				}
@@ -263,9 +267,12 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 				c := change{Path: "a.md", Before: sum("a1\n")}
 				p, dir := heldPlacer(t, []change{c})
 				writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
-				save := once(func() { writeInPlace(t, filepath.Join(dir, tmpDir, "held-0"), "saved\n") })
+				// Written through what a program opened before the file
+				// was taken out, right after it was: into the file, where
+				// it is now.
+				save := once(func() { writeInPlace(t, filepath.Join(dir, tmpDir, "held-0-1"), "saved\n") })
 				p.t.fault = func(step, path string) error {
-					if step == "held" {
+					if step == "after" {
 						save()
 					}
 					if !swaps {
@@ -273,11 +280,11 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 					}
 					return nil
 				}
-				if err := p.commitOne(0, c); ruleOf(err) != "apply.changed_meanwhile" {
+				if err := p.commit([]change{c}); ruleOf(err) != "apply.changed_meanwhile" {
 					t.Fatalf("commitOne: %v", err)
 				}
 				fileIs(t, filepath.Join(dir, "a.md"), "saved\n")
-				fileIs(t, filepath.Join(dir, tmpDir, "held-0"), "")
+				fileIs(t, filepath.Join(dir, tmpDir, "held-0-1"), "")
 			})
 			t.Run("a replacement, saved twice", func(t *testing.T) {
 				t.Parallel()
@@ -301,7 +308,7 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 					}
 					return nil
 				}
-				if err := p.commitOne(0, c); ruleOf(err) != "apply.changed_meanwhile" {
+				if err := p.commit([]change{c}); ruleOf(err) != "apply.changed_meanwhile" {
 					t.Fatalf("commitOne: %v", err)
 				}
 				fileIs(t, filepath.Join(dir, "a.md"), "second save\n")

@@ -76,6 +76,7 @@ func atFirst(t *testing.T) (e *env, first, second *Revision) {
 // AT-008: an application that fails leaves the directory as the previous
 // revision had it, wherever it fails.
 func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
+	t.Parallel()
 	broken := errors.New("the disk said no")
 	for name, at := range map[string]struct{ step, path string }{
 		"staging the first file":           {"stage", "a.md"},
@@ -84,15 +85,16 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 		"after one file was replaced":      {"commit", "b.md"},
 		"after a file was removed":         {"commit", "d/e.md"},
 		"before the last change":           {"commit", "f/g.md"},
-		"a replaced file reads back wrong": {"readback", "a.md"},
-		"a new file reads back wrong":      {"readback", "f/g.md"},
+		"right after a file was replaced":  {"after", "a.md"},
+		"right after a new file was put":   {"after", "f/g.md"},
 		"every change made, none recorded": {"record", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, first, second := atFirst(t)
 			hit := false
 			e.syncer.fault = func(step, path string) error {
-				if step == at.step && path == at.path {
+				// Once: the undoing passes some of these steps too.
+				if step == at.step && path == at.path && !hit {
 					hit = true
 					return broken
 				}
@@ -166,7 +168,7 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 				if step == tt.step && path == "a.md" && !hit {
 					hit = true
 					tt.spoil(e)
-				} else if step == "readback" && path == "a.md" {
+				} else if step == "held" && path == "a.md" {
 					placed = true
 				}
 				return nil
@@ -375,6 +377,7 @@ func (e *env) crashAt(step, path string) (crashed bool) {
 // A Worker that was stopped in the middle of an application undoes it
 // when it starts again, before anything else.
 func TestAnApplicationThatWasCutOffIsUndone(t *testing.T) {
+	t.Parallel()
 	for name, at := range map[string]struct{ step, path string }{
 		"while staging":                    {"stage", "d/e.md"},
 		"after one file was replaced":      {"commit", "b.md"},

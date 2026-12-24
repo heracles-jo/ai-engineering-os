@@ -7,8 +7,6 @@
 package configsync
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,27 +21,48 @@ import (
 	"time"
 )
 
-// The interleavings of ADR-037 A, over the placement itself: every step
-// boundary the placement passes (each call of its fault seam: staging,
-// verification, before and after each exchange, the hold, each step of
-// the undoing, the clean-up, each journal write), every outside action at
-// it, alone and two at consecutive boundaries, for a replacement, a new
-// file and a removal, in an application that is made and in one that
-// fails after it and is undone, in either kind of scope. Each cell checks
-// the invariants:
+// The interleavings of ADR-037 A, over the placement and its recovery as
+// the Worker runs them (tree.apply, tree.recover), with the journal and the
+// record on disk: every boundary the placement passes (each call of its
+// fault seam: staging, the look before a move, right after each move,
+// after its verification, each record of the journal, the record of the
+// revision, the mark of what is uncertain, the clean-up), every outside
+// action at it, alone and two at consecutive boundaries; for a replacement,
+// a new file and a removal; in an application that is made, one that
+// fails in the middle (a second change refused) and one that fails after
+// every change was made (the record of the revision is not written); after
+// a save made right before a move (which the Worker gives its place back
+// by further exchanges), the user's actions and a stop at every boundary
+// that follows, to the end of the run; and, after a stop at any boundary,
+// every outside action at each boundary of the recovery that follows. A
+// stop is followed by the restart: the journal and the record read again
+// from the disk.
 //
-//   - no content that existed, and is not that path's content before or
-//     to be, is gone from the scope, unless an outside action replaced it
-//     where it stood;
-//   - nothing outside the planned paths and the Worker's own directories
-//     is made or changed (a directory a link points to stays empty);
-//   - nothing the Worker did not verify is recorded as applied;
-//   - a failed or interrupted application leaves nothing at the path that
-//     would be published as a change the user did not make: the path holds
-//     what it held, or what an outside action put there, or is a conflict
-//     (owner decision 28);
-//   - the record and the journal agree after the recovery;
-//   - every run ends.
+// The oracle is ADR-037's contract (I1–I5), on what the scope holds after
+// the last recovery and what the record says:
+//
+//   - I1: where the user acted at the path, the path holds the user's
+//     latest action (content, or nothing after a deletion);
+//   - I2/I3: a path that holds anything but the user's latest action or
+//     what the record says it holds (the revision's content) is marked
+//     uncertain: else the next look would publish it as a change of the
+//     user's. Where nothing could have made the path uncertain, it is not
+//     marked (Codex N1): in an application that is made, with no stop,
+//     nothing put in the staging directory and nothing done at the path
+//     right after a move; and in one that fails and is undone, with no
+//     stop, nothing put in the staging directory and nothing done at the
+//     path from the Worker's first move there on;
+//   - I4: no content an outside action made, or that the path held, is
+//     gone from the scope, unless an outside action replaced or deleted it
+//     where it stood; nothing outside the planned paths and the Worker's
+//     own directories is made or changed; no link is followed;
+//   - every run ends, the staging directory is gone, and so is the journal.
+//
+// What it does not prove: an action in the instant between a move and the
+// Worker's open of what the move put in the staging directory (ADR-037 A
+// 1, the residual instant, a question to the owner) is not run, only a
+// stop or a crash there; and the file system is the one the test runs on
+// (APFS on macOS, ext4 or what the runner has on Linux).
 
 // matrixPath is the path the cells change; other.md is outside them.
 const (
@@ -63,44 +82,94 @@ var matrixOps = []matrixOp{
 	{"remove", matrixPrev, ""},
 }
 
-// action is an outside action at a boundary. It returns the contents it
-// replaced where they stood (a user's own write over their own save),
-// and the contents it made.
+// How an application of a cell fails.
+type failMode int
+
+const (
+	failNone  failMode = iota
+	failMid            // a second change (z.md) refused at its commit
+	failAfter          // every change made, the record not written
+)
+
+func (f failMode) String() string { return [...]string{"none", "mid", "after"}[f] }
+
+// action is an outside action at a boundary.
 type action struct {
 	name string
+	// path says the action is the user's at the path.
+	path bool
 	do   func(m *matrixCell) error
 }
 
 // errStop is the stop signal: what the look's context returns.
-var errStop = context.Canceled
+var errStop = errors.New("stop")
 
 var matrixActions = []action{
-	{"write in place", func(m *matrixCell) error { return m.writeInPlace() }},
-	{"save by rename", func(m *matrixCell) error { return m.saveByRename() }},
-	{"delete", func(m *matrixCell) error { return m.delete() }},
-	{"create", func(m *matrixCell) error { return m.create() }},
-	{"staged replaced by rename", func(m *matrixCell) error { return m.replaceStaged(false) }},
-	{"staged replaced by a link", func(m *matrixCell) error { return m.replaceStaged(true) }},
-	{"staging replaced by a link", func(m *matrixCell) error { return m.replaceStaging() }},
-	{"a staged name made first", func(m *matrixCell) error { return m.preCreate() }},
-	{"stop", func(*matrixCell) error { return errStop }},
-	{"crash", func(*matrixCell) error { panic(crash{}) }},
+	{"write in place", true, func(m *matrixCell) error { return m.writeInPlace() }},
+	{"save by rename", true, func(m *matrixCell) error { return m.saveByRename() }},
+	{"delete", true, func(m *matrixCell) error { return m.delete() }},
+	{"create", true, func(m *matrixCell) error { return m.create() }},
+	{"staged replaced by rename", false, func(m *matrixCell) error { return m.replaceEntry(false) }},
+	{"staged replaced by a link", false, func(m *matrixCell) error { return m.replaceEntry(true) }},
+	{"staged written in place", false, func(m *matrixCell) error { return m.writeEntry() }},
+	{"staging replaced by a link", false, func(m *matrixCell) error { return m.replaceStaging() }},
+	{"a staged name made first", false, func(m *matrixCell) error { return m.preCreate() }},
+	{"stop", false, func(*matrixCell) error { return errStop }},
+	{"crash", false, func(*matrixCell) error { panic(crash{}) }},
+}
+
+// recoveryActions are the actions run at the boundaries of a recovery.
+var recoveryActions = []string{"write in place", "save by rename", "delete", "staged replaced by rename", "staged written in place", "stop"}
+
+// laterActions are the actions run at every boundary that follows a save
+// made right before a move: while the Worker gives the save its place
+// back.
+// After a second save right before one of those moves, a stop is put at
+// every boundary that follows (three events in a cell).
+var laterActions = []string{"write in place", "save by rename", "delete", "stop"}
+
+// beforeAMove says whether the boundary is one between the Worker's look
+// at the path of the cell and its move there.
+func beforeAMove(boundary string) bool {
+	step, p, _ := strings.Cut(boundary, " ")
+	return p == matrixPath && (step == "place" || step == "swap" || step == "exchange" || step == "rename")
+}
+
+func actionNamed(name string) action {
+	for _, a := range matrixActions {
+		if a.name == name {
+			return a
+		}
+	}
+	panic(name)
 }
 
 type matrixCell struct {
-	t    *testing.T
-	dir  string
-	n    int
-	made map[string]bool // contents outside actions made
-	gone map[string]bool // contents an outside action replaced where they stood
-	// after says an outside action ran after the read-back of the path.
-	after bool
-	// removed says an outside action removed the file at the path.
-	removed bool
-	// outReplaced says an outside action replaced, in the staging
-	// directory, something that was not the Worker's new content: what
-	// came out of the path.
-	outReplaced bool
+	t   *testing.T
+	dir string
+	n   int
+	// made are the contents outside actions made; gone, the contents an
+	// outside action replaced or deleted where they stood.
+	made map[string]bool
+	gone map[string]bool
+	// acted says the user acted at the path; latest is what the path held
+	// right after the last action ("" for nothing).
+	acted  bool
+	latest string
+	// before is what the path held right before the user's action that
+	// is running; base, before the first.
+	before, base string
+	// staged says an outside action changed the staging directory.
+	staged bool
+	// looked says the Worker looked at the path to change it (the
+	// boundary "place" passed); late, that the user acted after that.
+	looked, late bool
+	// moved says the Worker moved something at the path (the boundary
+	// "after" was reached); afterMove, that the user acted from then on.
+	moved, afterMove bool
+	// parent says an outside action moved the path's directory away and
+	// put a link in its place.
+	parent bool
 }
 
 func (m *matrixCell) abs(rel string) string { return filepath.Join(m.dir, filepath.FromSlash(rel)) }
@@ -119,19 +188,38 @@ func (m *matrixCell) replacing(rel string) {
 	}
 }
 
+// acts notes what the path holds after a user's action there.
+func (m *matrixCell) acts() {
+	if !m.acted {
+		m.base = m.before
+	}
+	m.acted = true
+	if m.looked {
+		m.late = true
+	}
+	if m.moved {
+		m.afterMove = true
+	}
+	data, err := os.ReadFile(m.abs(matrixPath))
+	if err != nil {
+		m.latest = ""
+		return
+	}
+	m.latest = string(data)
+}
+
 func (m *matrixCell) writeInPlace() error {
 	if err := os.MkdirAll(filepath.Dir(m.abs(matrixPath)), 0o755); err != nil {
 		return nil
 	}
 	m.replacing(matrixPath)
-	// (Through a new handle; not through a link: what an outside action
-	// does through a link is not the Worker's.)
 	f, err := os.OpenFile(m.abs(matrixPath), os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o644)
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
 	_, _ = f.WriteString(m.content("mine"))
+	f.Close()
+	m.acts()
 	return nil
 }
 
@@ -144,14 +232,16 @@ func (m *matrixCell) saveByRename() error {
 		return nil
 	}
 	m.replacing(matrixPath)
-	_ = os.Rename(tmp, m.abs(matrixPath))
+	if os.Rename(tmp, m.abs(matrixPath)) == nil {
+		m.acts()
+	}
 	return nil
 }
 
 func (m *matrixCell) delete() error {
 	m.replacing(matrixPath)
 	if os.Remove(m.abs(matrixPath)) == nil {
-		m.removed = true
+		m.acts()
 	}
 	return nil
 }
@@ -164,31 +254,44 @@ func (m *matrixCell) create() error {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
 	_, _ = f.WriteString(m.content("made"))
+	f.Close()
+	m.acts()
 	return nil
 }
 
-// staged is the first entry of the staging directory, "" for none.
-func (m *matrixCell) staged() string {
+// entry is the entry of the staging directory for the path the Worker
+// gave last ("0", held-0-n, undo-0-n), "" for none.
+func (m *matrixCell) entry() string {
 	entries, err := os.ReadDir(m.abs(tmpDir))
-	if err != nil || len(entries) == 0 {
+	if err != nil {
 		return ""
 	}
-	return entries[0].Name()
+	best, bestN := "", -1
+	for _, e := range entries {
+		name := e.Name()
+		n := -1
+		switch {
+		case name == "0":
+			n = 0
+		case strings.HasPrefix(name, "held-0-"), strings.HasPrefix(name, "undo-0-"):
+			fmt.Sscan(name[len("held-0-"):], &n)
+		}
+		if n > bestN {
+			best, bestN = name, n
+		}
+	}
+	return best
 }
 
-func (m *matrixCell) replaceStaged(link bool) error {
-	name := m.staged()
+func (m *matrixCell) replaceEntry(link bool) error {
+	name := m.entry()
 	if name == "" {
 		return nil
 	}
 	at := m.abs(tmpDir + "/" + name)
 	m.replacing(tmpDir + "/" + name)
-	if data, err := os.ReadFile(at); err == nil && string(data) != matrixNext {
-		// What came out of the path, replaced in the staging directory.
-		m.outReplaced = true
-	}
+	m.staged = true
 	if link {
 		_ = os.Remove(at)
 		_ = os.Symlink("../other.md", at)
@@ -202,6 +305,29 @@ func (m *matrixCell) replaceStaged(link bool) error {
 	return nil
 }
 
+func (m *matrixCell) writeEntry() error {
+	name := m.entry()
+	if name == "" {
+		return nil
+	}
+	// Into an object that holds what a user had: what came out of the
+	// path, or a copy of it. Not into a file the Worker is writing, or
+	// one that holds the revision's content: what is written into the
+	// Worker's own files is not anybody's.
+	if data, err := os.ReadFile(m.abs(tmpDir + "/" + name)); err != nil || len(data) == 0 || string(data) == matrixNext || string(data) == "z\n" {
+		return nil
+	}
+	m.replacing(tmpDir + "/" + name)
+	f, err := os.OpenFile(m.abs(tmpDir+"/"+name), os.O_WRONLY|os.O_TRUNC|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil
+	}
+	m.staged = true
+	_, _ = f.WriteString(m.content("evil"))
+	f.Close()
+	return nil
+}
+
 func (m *matrixCell) replaceStaging() error {
 	if _, err := os.Lstat(m.abs(tmpDir)); err != nil {
 		return nil
@@ -209,6 +335,7 @@ func (m *matrixCell) replaceStaging() error {
 	if err := os.Rename(m.abs(tmpDir), m.abs("moved-tmp")); err != nil {
 		return nil
 	}
+	m.staged = true
 	_ = os.MkdirAll(m.abs("victim"), 0o755)
 	_ = os.Symlink("victim", m.abs(tmpDir))
 	return nil
@@ -218,11 +345,12 @@ func (m *matrixCell) preCreate() error {
 	if info, err := os.Lstat(m.abs(tmpDir)); err != nil || !info.IsDir() {
 		return nil
 	}
-	for _, name := range []string{"0", "1", "held-0", "undo-0-1"} {
+	for _, name := range []string{"0", "1", "held-0-1", "held-0-2", "undo-0-1", "undo-0-2", "gone"} {
 		f, err := os.OpenFile(m.abs(tmpDir+"/"+name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
 			continue
 		}
+		m.staged = true
 		_, _ = f.WriteString(m.content("pre"))
 		f.Close()
 	}
@@ -245,8 +373,7 @@ func (m *matrixCell) files() (map[string]string, map[string]bool) {
 		if d.IsDir() {
 			return nil
 		}
-		data, err := os.ReadFile(p)
-		if err == nil {
+		if data, err := os.ReadFile(p); err == nil {
 			out[rel] = string(data)
 		}
 		return nil
@@ -254,31 +381,40 @@ func (m *matrixCell) files() (map[string]string, map[string]bool) {
 	return out, links
 }
 
-// matrixRun is one run of a cell: the operation, whether the application
-// fails after it (a second change refused at its commit), and the outside
-// actions at boundaries by the index of the boundary.
+// matrixRun is one run of a cell: the operation, how it fails, the outside
+// actions at the boundaries of the application by index, and at the
+// boundaries of the recoveries that follow a stop, by index.
 type matrixRun struct {
-	op    matrixOp
-	fails bool
-	user  bool
-	at    map[int]action
+	op   matrixOp
+	fail failMode
+	at   map[int]action
+	rec  map[int]action
 }
 
 type matrixResult struct {
-	undoFailed bool
-	trace      []string
-	applied    bool
-	conflicts  map[string]conflict
-	journal    *journal
-	err        error
-	files      map[string]string
-	links      map[string]bool
-	cell       *matrixCell
+	trace     []string // the boundaries of the application
+	recTrace  []string // the boundaries of the recoveries
+	stopped   bool
+	after     bool // a user's action at a boundary right after a move
+	ledger    ledger
+	journal   bool // a journal is left
+	recovered bool
+	files     map[string]string
+	links     map[string]bool
+	cell      *matrixCell
 }
+
+const (
+	matrixFrom = "from"
+	matrixTo   = "to"
+)
 
 func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	t.Helper()
-	dir := t.TempDir()
+	dir, state := t.TempDir(), t.TempDir()
+	// No cell stops the machine: what is written is not flushed.
+	unsyncedDirs.Store(state, true)
+	defer unsyncedDirs.Delete(state)
 	m := &matrixCell{t: t, dir: dir, made: map[string]bool{}, gone: map[string]bool{}}
 	res.cell = m
 	if err := os.WriteFile(m.abs("other.md"), []byte("o\n"), 0o644); err != nil {
@@ -299,130 +435,139 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 		return sha256Hex([]byte(s))
 	}
 	changes := []change{{Path: matrixPath, Before: sum(run.op.before), After: sum(run.op.then)}}
-	if run.fails {
+	if run.fail == failMid {
 		changes = append(changes, change{Path: "z.md", After: sum("z\n")})
 	}
 	contents := map[string][]byte{sum(matrixNext): []byte(matrixNext), sum("z\n"): []byte("z\n"), sum(matrixPrev): []byte(matrixPrev)}
 	content := func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", GitCommit: matrixFrom}
+	if err := l.save(state); err != nil {
+		t.Fatal(err)
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	var saved []byte
-	save := func(j *journal) error {
-		raw, err := json.Marshal(j)
-		if err != nil {
+
+	// at runs the action of a boundary: of the application (trace, at)
+	// or of a recovery (recTrace, rec).
+	at := func(trace *[]string, acts map[int]action, step, p string) error {
+		i := len(*trace)
+		*trace = append(*trace, step+" "+p)
+		if step == "place" && p == matrixPath {
+			m.looked = true
+		}
+		if step == "after" && p == matrixPath {
+			m.moved = true
+		}
+		a, ok := acts[i]
+		if !ok {
+			return nil
+		}
+		if a.path && step == "after" {
+			res.after = true
+		}
+		if a.path {
+			m.before = ""
+			if data, err := os.ReadFile(m.abs(matrixPath)); err == nil {
+				m.before = string(data)
+			}
+		}
+		if a.name == "stop" || a.name == "crash" {
+			res.stopped = true
+		}
+		return a.do(m)
+	}
+	fault := func(step, p string) error {
+		if err := at(&res.trace, run.at, step, p); err != nil {
 			return err
 		}
-		saved = raw
-		return nil
-	}
-	readBack := -1
-	fault := func(step, p string) error {
-		i := len(res.trace)
-		res.trace = append(res.trace, step+" "+p)
-		if step == "readback" && p == matrixPath {
-			readBack = i
-		}
-		if run.fails && step == "commit" && p == "z.md" {
-			if a, ok := run.at[i]; ok {
-				if readBack >= 0 {
-					m.after = true
-				}
-				if err := a.do(m); err != nil {
-					return err
-				}
-			}
+		if run.fail == failMid && step == "commit" && p == "z.md" {
 			return errors.New("the disk said no")
 		}
-		if a, ok := run.at[i]; ok {
-			if readBack >= 0 && i > readBack {
-				m.after = true
-			}
-			return a.do(m)
+		if run.fail == failAfter && step == "record" {
+			return errors.New("the record could not be written")
 		}
 		return nil
 	}
-	// (Not flushed to the disk: no cell stops the machine.)
-	tr := tree{root: root, fault: fault, unsynced: true}
-	var pl *placer
-	crashed := func() (out bool) {
+	app := func(l *ledger) application {
+		return application{
+			dir: state, l: l, content: content,
+			undo: func(p *placer) error { p.old = content; return p.undo() },
+			record: func() error {
+				next := l.carry()
+				next.GitCommit = matrixTo
+				return next.save(state)
+			},
+			warn: func(string, error) {},
+		}
+	}
+	// One run, which a crash (a panic of the seam) ends as a stop does.
+	guarded := func(f func() error) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
 				if _, ours := r.(crash); !ours {
 					panic(r)
 				}
-				out = true
+				err = errStop
 			}
 		}()
-		j := &journal{Version: journalVersion, Changes: changes}
-		if err := save(j); err != nil {
-			t.Fatal(err)
-		}
-		pl, err = tr.begin(j, save)
-		if err != nil {
-			res.err = err
-			return false
-		}
-		pl.old = content
-		err = pl.stage(changes, content)
-		if err == nil {
-			err = pl.commit(changes)
-		}
-		if err == nil {
-			res.applied = true
-			_, err = pl.clean()
-			res.err = err
-			return false
-		}
-		res.err = err
-		if uerr := pl.undo(); uerr != nil {
-			res.err, res.undoFailed = errors.Join(err, uerr), true
-		}
-		res.conflicts = pl.conflicts()
-		res.journal = pl.j
-		return false
-	}()
-	if pl != nil {
-		pl.close()
+		return f()
 	}
-	// The start, or the look, that follows an undoing that did not end:
-	// the journal on disk, a tree without outside actions, the undoing
-	// again (the record was not written). Twice at most.
-	for try := 0; try < 2 && (crashed || res.undoFailed); try++ {
-		crashed = false
-		var j journal
-		if err := json.Unmarshal(saved, &j); err != nil {
+	tr := tree{root: root, fault: fault, unsynced: true}
+	_ = guarded(func() error {
+		j := &journal{Version: journalVersion, FromCommit: matrixFrom, ToCommit: matrixTo, Changes: changes}
+		a := app(&l)
+		return tr.apply(a, j)
+	})
+	// The restarts that follow: the record and the journal read again
+	// from the disk, a tree whose seam runs the recovery's actions. Three
+	// at most: a stop in a recovery is followed by another.
+	rfault := func(step, p string) error { return at(&res.recTrace, run.rec, step, p) }
+	for try := 0; try < 3; try++ {
+		j, err := loadJournal(state)
+		if err != nil {
+			t.Fatalf("the journal: %v", err)
+		}
+		if j == nil {
+			break
+		}
+		var l ledger
+		if _, err := readJSON(filepath.Join(state, ledgerFile), &l); err != nil {
 			t.Fatal(err)
 		}
-		tr2 := tree{root: root, unsynced: true}
-		p2, err := tr2.resume(&j, save)
-		if err != nil {
-			res.err, res.undoFailed = err, true
-			continue
-		}
-		p2.old = content
-		uerr := p2.undo()
-		res.err, res.undoFailed = uerr, uerr != nil
-		res.conflicts = p2.conflicts()
-		res.journal = p2.j
-		res.applied = false
-		p2.close()
+		tr2 := tree{root: root, fault: rfault, unsynced: true}
+		_ = guarded(func() error {
+			a := app(&l)
+			return tr2.recover(a, j, j.ToCommit == l.GitCommit)
+		})
+	}
+	if j, _ := loadJournal(state); j != nil {
+		res.journal = true
+	}
+	if _, err := readJSON(filepath.Join(state, ledgerFile), &res.ledger); err != nil {
+		t.Fatal(err)
 	}
 	res.files, res.links = m.files()
 	return res
 }
 
-// check returns what the run breaks of the invariants.
+// check returns what the run breaks of the contract.
 func (res matrixResult) check(run matrixRun) []string {
 	var bad []string
 	m := res.cell
+	if res.journal {
+		bad = append(bad, "the journal is left after the restarts")
+	}
+	if _, err := os.Lstat(m.abs(tmpDir)); err == nil {
+		bad = append(bad, "the staging directory is left")
+	}
 	present := map[string]bool{}
 	for _, c := range res.files {
 		present[c] = true
 	}
-	// Nothing is lost.
+	// I4: nothing is lost.
 	for c := range m.made {
 		if !present[c] && !m.gone[c] {
 			bad = append(bad, fmt.Sprintf("lost %q", c))
@@ -431,124 +576,168 @@ func (res matrixResult) check(run matrixRun) []string {
 	if res.files["other.md"] != "o\n" {
 		bad = append(bad, "other.md changed")
 	}
-	// Nothing outside is made or changed.
 	for p := range res.files {
 		switch {
 		case p == matrixPath || p == "other.md" || p == "z.md" || p == "d/.~save":
-		case strings.HasPrefix(p, tmpDir+"/"), strings.HasPrefix(p, asideDir+"/"), strings.HasPrefix(p, "moved-tmp/"):
+		case strings.HasPrefix(p, asideDir+"/"), strings.HasPrefix(p, "moved-tmp/"), m.parent && strings.HasPrefix(p, "moved-d/"):
 		default:
 			bad = append(bad, "made "+p)
 		}
 	}
+	_, uncertain := res.ledger.Uncertain[matrixPath]
 	for p := range res.links {
 		switch {
-		case p == matrixPath:
-		case p == tmpDir, strings.HasPrefix(p, tmpDir+"/"), strings.HasPrefix(p, asideDir+"/"), strings.HasPrefix(p, "moved-tmp/"):
+		case p == "d" && m.parent:
+		case p == matrixPath && uncertain:
+			// Left in place, marked (owner decision 28).
+		case p == tmpDir, strings.HasPrefix(p, asideDir+"/"), strings.HasPrefix(p, "moved-tmp/"):
 		default:
 			bad = append(bad, "a link at "+p)
 		}
 	}
 	at, there := res.files[matrixPath]
-	_, conflicting := res.conflicts[matrixPath]
-	// No link stands at the path, but one an outside action made of
-	// what came out of it, or one put there right after it was verified
-	// (owner decision 28: a conflict).
-	if res.links[matrixPath] && !conflicting && !m.outReplaced {
-		bad = append(bad, "a link at the path")
+	if res.links[matrixPath] {
+		there, at = true, "a link"
 	}
-	if res.undoFailed {
-		bad = append(bad, "not undone after the looks that follow")
+	recorded := run.op.before
+	if res.ledger.GitCommit == matrixTo {
+		recorded = run.op.then
 	}
-	// A user's content: written, saved or made at the path by an outside
-	// action (not one put into the staging directory).
-	users := func(c string) bool {
-		return m.made[c] && (strings.HasPrefix(c, "mine ") || strings.HasPrefix(c, "save ") || strings.HasPrefix(c, "made "))
+	// What the user did left the path as it was before they began (a
+	// file made and deleted again): where the Worker did not see it, it
+	// cannot be told from no action, and where it did, it is theirs. The
+	// path holds either what the record says or the user's last (the
+	// oracle does not decide between them: ADR-037 A, what it does not
+	// prove).
+	nothing := m.acted && m.latest == m.base
+	asBefore := nothing && (there == (m.latest != "")) && (!there || at == m.latest)
+	if nothing {
+		m.acted = false
 	}
+	// Owner decision 28: where nothing can tell which of two is the
+	// latest (what the Worker found at the path right after a move, and a
+	// save that came out of it), the path stays as it is, marked, and the
+	// save is kept. Only where something could have made it so.
+	decided28 := uncertain && (m.staged || res.after || res.stopped)
 	switch {
-	case res.applied && there && at != run.op.then && !users(at):
-		// Nothing unverified is recorded as applied.
-		bad = append(bad, fmt.Sprintf("applied, and the path holds %q", at))
-	case res.applied && !there && run.op.then != "" && !m.removed && !userRemoved(m):
-		bad = append(bad, "applied, and the path is gone")
-	case res.applied, conflicting:
-		// (A conflict: owner decision 28.)
-	case !there && (run.op.before == "" || m.removed || userRemoved(m) || m.gone[run.op.before]):
-	case !there:
-		bad = append(bad, "failed, and the path is gone")
-	case at == run.op.before, users(at):
-	case at == run.op.then:
-		bad = append(bad, "failed, and the path holds the new content without a conflict")
-	default:
-		bad = append(bad, fmt.Sprintf("failed, and the path holds %q without a conflict", at))
+	case asBefore:
+		// The path's content is not judged; the mark and the record are.
+	case m.acted && decided28:
+	case m.acted && (there != (m.latest != "") || (there && at != m.latest)):
+		// I1.
+		bad = append(bad, fmt.Sprintf("the user's latest %q is not at the path, which holds %q (there %v)", m.latest, at, there))
+	case m.acted && there == (m.latest != "") && (!there || at == m.latest):
+		// The user's: published as theirs, or marked.
+	case uncertain:
+	case !there && recorded != "":
+		bad = append(bad, fmt.Sprintf("the path is gone (the record says %q) and not marked: a deletion would be published", recorded))
+	case there && at != recorded:
+		bad = append(bad, fmt.Sprintf("the path holds %q (the record says %q) and is not marked", at, recorded))
 	}
-	// The record and the journal agree.
-	if res.journal != nil {
-		l := ledger{Kind: "tenant"}
-		if run.user {
-			l.Kind = "user"
-		}
-		var held map[string]conflict
-		for _, c := range res.journal.Changes {
-			if st := res.journal.Steps[c.Path]; st != nil && st.Conflict {
-				if held == nil {
-					held = map[string]conflict{}
-				}
-				held[c.Path] = conflict{}
-			}
-		}
-		if len(held) != len(res.conflicts) {
-			bad = append(bad, "the conflicts are not the journal's")
-		}
+	if run.fail == failNone && !res.stopped && !m.staged && !res.after && uncertain {
+		bad = append(bad, "marked where nothing could make it uncertain")
+	}
+	if run.fail != failNone && !res.stopped && !m.staged && !m.afterMove && uncertain {
+		// A save made before the Worker's move was given its place back,
+		// and is an ordinary change (Codex N1).
+		bad = append(bad, "marked, and nobody acted after the Worker moved anything there")
+	}
+	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
+		bad = append(bad, "recorded as applied")
 	}
 	return bad
 }
 
-// userRemoved says whether an outside action took the staging directory
-// away, with what was in it.
-func userRemoved(m *matrixCell) bool {
-	_, err := os.Lstat(m.abs("moved-tmp"))
-	return err == nil
+type matrixCellSpec struct {
+	run  matrixRun
+	name string
 }
 
-func TestPlacementInterleavings(t *testing.T) {
-	t.Parallel()
-	type cell struct {
-		run  matrixRun
-		name string
-	}
-	var cells []cell
+func matrixCells(t *testing.T) []matrixCellSpec {
+	var cells []matrixCellSpec
 	for _, op := range matrixOps {
-		for _, fails := range []bool{false, true} {
-			for _, user := range []bool{false, true} {
-				base := matrixRun{op: op, fails: fails, user: user}
-				trace := runMatrix(t, base).trace
-				for i := range trace {
-					for _, a := range matrixActions {
-						r := base
-						r.at = map[int]action{i: a}
-						cells = append(cells, cell{r, fmt.Sprintf("%s/fails=%v/user=%v/%d %s/%s", op.name, fails, user, i, trace[i], a.name)})
-						if i+1 >= len(trace) || a.name == "crash" || a.name == "stop" {
+		for _, fail := range []failMode{failNone, failMid, failAfter} {
+			base := matrixRun{op: op, fail: fail}
+			trace := runMatrix(t, base).trace
+			for i := range trace {
+				for _, a := range matrixActions {
+					if !a.path && a.name != "stop" && a.name != "crash" && strings.HasPrefix(trace[i], "after ") {
+						// The residual instant (ADR-037 A 1): not run.
+						continue
+					}
+					r := base
+					r.at = map[int]action{i: a}
+					name := fmt.Sprintf("%s/fails=%v/%d %s/%s", op.name, fail, i, trace[i], a.name)
+					cells = append(cells, matrixCellSpec{r, name})
+					if a.name == "stop" {
+						// The recovery that follows, with every action at
+						// each of its boundaries.
+						rt := runMatrix(t, r).recTrace
+						for k := range rt {
+							for _, rn := range recoveryActions {
+								if rn != "stop" && !actionNamed(rn).path && strings.HasPrefix(rt[k], "after ") {
+									continue
+								}
+								rr := r
+								rr.rec = map[int]action{k: actionNamed(rn)}
+								cells = append(cells, matrixCellSpec{rr, fmt.Sprintf("%s, recovery %d %s/%s", name, k, rt[k], rn)})
+							}
+						}
+					}
+					if (a.name == "save by rename" || a.name == "write in place") && beforeAMove(trace[i]) {
+						// What follows a save made right before a move: the
+						// boundaries of this run, not of the one nobody
+						// disturbed.
+						lt := runMatrix(t, r).trace
+						for k := i + 2; k < len(lt); k++ {
+							for _, ln := range laterActions {
+								b := actionNamed(ln)
+								rr := base
+								rr.at = map[int]action{i: a, k: b}
+								later := fmt.Sprintf("%s, later %d %s/%s", name, k, lt[k], ln)
+								cells = append(cells, matrixCellSpec{rr, later})
+								if (ln != "save by rename" && ln != "write in place") || !beforeAMove(lt[k]) {
+									continue
+								}
+								// A second save right before the move that
+								// gives the first its place back, and a stop
+								// at every boundary after it.
+								lt2 := runMatrix(t, rr).trace
+								for n := k + 1; n < len(lt2); n++ {
+									r3 := base
+									r3.at = map[int]action{i: a, k: b, n: actionNamed("stop")}
+									cells = append(cells, matrixCellSpec{r3, fmt.Sprintf("%s, and %d %s/stop", later, n, lt2[n])})
+								}
+							}
+						}
+					}
+					if i+1 >= len(trace) || a.name == "crash" || a.name == "stop" {
+						continue
+					}
+					for _, b := range matrixActions {
+						if !b.path && b.name != "stop" && b.name != "crash" && strings.HasPrefix(trace[i+1], "after ") {
 							continue
 						}
-						for _, b := range matrixActions {
-							r := base
-							r.at = map[int]action{i: a, i + 1: b}
-							cells = append(cells, cell{r, fmt.Sprintf("%s/fails=%v/user=%v/%d %s/%s, then %s", op.name, fails, user, i, trace[i], a.name, b.name)})
-						}
+						r := base
+						r.at = map[int]action{i: a, i + 1: b}
+						cells = append(cells, matrixCellSpec{r, fmt.Sprintf("%s, then %s", name, b.name)})
 					}
 				}
 			}
 		}
 	}
-	// The cells are independent (each has a directory of its own) and
-	// are run a few at a time: the package's tests are to end within the
-	// default timeout of go test.
+	return cells
+}
+
+func TestPlacementInterleavings(t *testing.T) {
+	t.Parallel()
+	cells := matrixCells(t)
 	var (
 		mu     sync.Mutex
 		failed []string
 		hung   []string
 		wg     sync.WaitGroup
-		next   = make(chan cell)
+		next   = make(chan matrixCellSpec)
 	)
 	for range max(runtime.GOMAXPROCS(0), 2) {
 		wg.Add(1)

@@ -33,7 +33,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 		{name: "an error of the disk", setup: func(t *testing.T, e *env) func() int {
 			n := 0
 			e.syncer.fault = func(step, path string) error {
-				if step == "readback" && path == "a.md" {
+				if step == "held" && path == "a.md" {
 					n++
 					return os.ErrPermission
 				}
@@ -377,7 +377,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 	kinds := []kind{
 		{"an application undone", shared, func(t *testing.T, e *env) {
 			e.syncer.fault = func(step, path string) error {
-				if step == "readback" && path == "a.md" {
+				if step == "held" && path == "a.md" {
 					return os.ErrPermission
 				}
 				return nil
