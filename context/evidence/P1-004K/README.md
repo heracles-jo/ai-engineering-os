@@ -217,8 +217,33 @@ macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`)
 
 둘째와 넷째 변형은 구현자의 글이 어느 파일인지 적지 않아 `internal/audit/export.go`에 썼다(`cmd/controlplane/audit.go` 쪽의 꼴은 해 보지 않았다). 새 통합 test 둘(`TestConcurrentWorkerEventsDuringAuditExport`, `TestAuditExportOutputFailures`)은 변형 없이 `-race -count=5`에서 5/5 통과했다. `TestEventsOverHTTP`는 그 반복에 넣지 않았다(변형 없이 한 번, 그리고 `make test-integration`에서 한 번 통과).
 
-**"범위 밖에서 재현한 문제"에 대하여.** sandbox 밖의 이 장비에서는 재현되지 않았다: `/usr/bin/git`(Apple Git 2.50.1)으로 빈 bare 저장소에 없는 객체를 물었을 때 종료 상태 1, 표준 오류 0 byte였고, 그 두 configrepo test는 기본 PATH(git 2.56.1)에서 통과했다. 구현자가 본 경고(`DARWIN_USER_TEMP_DIR`)는 sandbox가 사용자 임시 directory를 주지 않아서 난 것으로 보이고, sandbox 밖의 Apple Git 2.54.0에서는 확인하지 못했다. git이 표준 오류에 무엇이든 쓰면 `store.unreadable`로 보는 것은 ADR-024 결정 7이 정한 동작이다("썼는지 여부만 본다"). backlog에 올리지 않았다.
+**"범위 밖에서 재현한 문제"에 대하여.** sandbox 밖의 이 장비에서는 재현되지 않았다: `/usr/bin/git`(Apple Git 2.50.1)으로 빈 bare 저장소에 없는 객체를 물었을 때 표준 오류는 0 byte였다(**2026-12-24에 고침**: 처음에 여기 적은 "종료 상태 1"은 `cat-file -e`로 본 값이고 구현자의 명령이 아니었다. 구현자의 명령 `cat-file --batch-check`로는 종료 상태 0, 표준 출력 `… missing`, 표준 오류 0 byte다. 두 reviewer가 본 값과 같다), 그 두 configrepo test는 기본 PATH(git 2.56.1)에서 통과했다. 구현자가 본 경고(`DARWIN_USER_TEMP_DIR`)는 sandbox가 사용자 임시 directory를 주지 않아서 난 것으로 보이고, sandbox 밖의 Apple Git 2.54.0에서는 확인하지 못했다. git이 표준 오류에 무엇이든 쓰면 `store.unreadable`로 보는 것은 ADR-024 결정 7이 정한 동작이다("썼는지 여부만 본다"). backlog에 올리지 않았다.
 
 **ADR-024의 문장.** 구현자가 제안한 문장을 ADR-024 "리뷰 뒤에 정한 것 (2026-12-21)" 2번 끝에 날짜와 함께 더했다(이 PR의 둘째 commit). 승인된 ADR의 글에 더하는 것이므로 이 PR의 merge는 소유자의 명시 승인을 받는다(BL-109의 `approval_required: merge`).
 
 **남은 것.** "조정자에게 남은 확인"의 1과 2는 위 표로 했다. 3(실제 Compose 설치의 role에서의 audit 명령, goose 절차)은 하지 않았다: 소유자의 접속과 승인이 필요한 일이고 운영 DB에는 아무것도 하지 않았다. 독립 리뷰, CI, 승인, merge, main 확인은 이 글을 쓰는 때에 아직이다.
+
+### 독립 리뷰 1차 뒤의 수정에 대한 조정 agent의 실행 결과 (2026-12-24)
+
+구현자가 1차 리뷰 뒤에 고친 것(위 "독립 리뷰 1차 뒤의 수정")을 내용을 바꾸지 않고 commit `a181334`로 옮긴 뒤 그 commit에서 돌렸다. 장비는 위와 같다(macOS arm64, go1.27.5, loopback과 Docker). 독립 리뷰가 아니다. 검사가 도는 동안 Claude Code의 세션이 한 번 끝났다: `GOMAXPROCS=1` 반복의 gateway부터는 다시 띄운 세션이 이어서 돌렸다(앞의 세 package의 결과는 끝나기 전에 난 것이다). `$pkgs`는 `./cmd/controlplane/... ./internal/controlplane/... ./internal/events/... ./internal/gateway/...`다.
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l cmd/controlplane internal/controlplane` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 둘 다 0 |
+| 새 test만 `go test -race -count=50 -timeout 60m -run 'TestListenerFailureLevel\|TestWriteLimit\|TestBrowserShutdown\|TestRequestFailureLevel\|TestNoKeepalive\|TestGatewayShutdown' ./cmd/controlplane/ ./internal/controlplane/` | 기본과 `GOMAXPROCS=1` 모두 0 |
+| `go test -race -count=20 -timeout 120m $pkgs` | ok: cmd/controlplane 477.8 s, internal/controlplane 53.2 s, internal/events 22.7 s, internal/gateway 778.6 s |
+| `GOMAXPROCS=1 go test -race -count=20 -timeout 120m $pkgs` | ok: cmd/controlplane 1492.5 s, internal/controlplane 50.7 s, internal/events 21.8 s, internal/gateway 1101.5 s |
+| `make check` | 0 |
+| `make test-integration`(pin된 PostgreSQL container, 저장소 전체) | **종료 상태 2.** package 24개가 ok이고 하나가 실패했다: `internal/worker/configsync`(이 변경이 건드리지 않는 package다. `git diff --name-only origin/main..HEAD -- internal/worker`는 비어 있다). 이 task의 package는 모두 ok: cmd/controlplane 12.5 s, internal/controlplane 266.1 s, internal/events 7.7 s, internal/gateway 31.3 s |
+| `git diff --check origin/main..HEAD` | 0 |
+
+**`internal/worker/configsync`의 실패.** `go test`의 기본 10분 한도에 걸렸고(`panic: test timed out after 10m0s`, 600.5 s) 그 전에 test 둘이 실패했다: `TestAnApplicationThatFailsIsTriedAtTheInterval`(`run_test.go:1837`: "the looks saw 2 shared revisions while the application failed"), `TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 한 경우(`run_test.go:3956`: "the look of the last attempt did not happen within 20s"). 그때 이 장비의 load average는 80이었다(다른 task의 통합 test 둘, race 반복, 독립 reviewer의 실행이 함께 돌았다). 같은 시간대에 다른 두 branch에서 돈 `make test-integration`은 같은 package(main의 code 그대로)를 292.2 s와 342.9 s에 통과했다. 이것으로 조정 agent가 말할 수 있는 것은 여기까지다: 이 변경의 code가 닿지 않는 package가, 부하가 큰 장비에서, 시간에 기대는 test와 package의 시간 한도로 실패했다. 제품의 결함이 아니라고 보인 것은 아니다: 그 package의 시간 의존은 task P1-003J(PR #50)가 다루고 있고, 같은 부류의 실패가 오늘 다른 PR 둘의 Linux CI에서도 났다(registry에 올린다). 이 PR의 판정에는 부하가 내려간 뒤 다시 돌린 결과와 최신 commit의 CI를 쓴다: 다시 돌린 결과는 이 절에 덧붙인다.
+
+**Compose 설치에서의 `audit verify`·`audit export`(A-L3, B-L4, ADR-024 한계 10).** 일회용 Compose 설치 하나(`scripts/compose.py up`이 만든 role과 접속 설정 그대로, 설치의 `operator` service로, migration 소유자 role)에서 서버가 도는 동안 돌렸다. `controlplane audit verify --tenant <tenant>`는 종료 상태 0에 한 줄(`count` 5와 `head`), `audit export`는 종료 상태 0에 여섯 줄(행 다섯과 checkpoint)이었다: checkpoint의 `count`가 행의 수와 같고 `head`가 마지막 행의 `digest`와 같으며 export 앞뒤의 `verify`가 같은 줄을 냈다. 없는 tenant는 둘 다 종료 상태 1(`audit unavailable: …`), 대문자 UUID는 1(`give a canonical --tenant UUID`)이었다. 설치는 끝나고 지웠고 image를 받지 않았다. 감사 행 다섯 개의 설치 하나에서 본 것이다: 큰 chain, 오래 돈 설치, 운영 배포의 role 구성을 본 것이 아니다. 이 실행은 조정 agent가 맡긴 새 문맥의 agent가 `a181334`의 별도 checkout에서 했다(검토가 아니라 실행이다).
+
+**"범위 밖에서 재현한 문제"의 문장을 고쳤다.** 위 "조정 agent의 실행 결과"에서 git에 대해 적은 문장에 날짜를 달아 바로잡았다(A·B 두 reviewer가 본 값과 구현자의 명령에 맞춘다).
+
+**조정 agent가 고친 문서(구현자가 "조정 agent"로 넘긴 것).** `docs/adr/ADR-024.md`: 결정 2 끝의 P1-004K 문단을 구현자의 교체안(위 "ADR-024 결정 2 끝의 P1-004K 문단 교체안")으로 바꿨다(서버가 끊은 요청은 ERROR, 요청한 쪽이 끊은 요청은 INFO). 한계 10·16·25에 날짜를 단 문장을 더했다(B-L6의 ADR-024 부분: 지금 확인한 것과 여전히 없는 것). `docs/runbooks/RECOVERY.md`: `cancelled` 행에 INFO와 ERROR가 뜻하는 것과 볼 곳을 적었다(A-L5). B-L6의 ADR-019 부분(3–6차 항목의 주석)은 이 PR에서 하지 않았다: registry에 올린다.
+
+**아직 이 PR에 없는 것(merge 전에 넣는다).** task 기록과 BL-109의 상태, 구현자의 "남은 부분과 이관" 표가 registry로 넘긴 것의 등록. `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 ADR-024의 글, `internal/controlplane/auth.go`의 log 수준 변경, 쓰기 한도와 종료 때 client가 보는 것을 적는다(A-L6).
