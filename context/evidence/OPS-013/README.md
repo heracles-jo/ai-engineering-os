@@ -35,7 +35,9 @@
 | `1b10cab` | 4차 독립 리뷰 뒤, 고치기 전에 적은 원인의 기록에 더한 것(ADR-035 결정 7). 아래 "4차 독립 리뷰 뒤: 원인의 기록에 더한 것". (위 줄의 "그 뒤의 commit"은 `c3977c5`다: 조정 agent가 올렸고 4차 독립 리뷰가 그 commit을 보았다) |
 | `3c16d8b` | backlog 변경 목록의 제안 모두를 ADR-036 결정 6과 적용 세부 3에 대어 본 표([`backlog_class_table.md`](backlog_class_table.md))와 그에 따른 목록의 수정(N-03을 나눠 N-27, N-07의 범위, 섞였거나 조건부인 다른 줄). 차이 분석의 한 칸에 N-27을 적었다 |
 | `04f604c` | 4차의 low를 고친 것: 일곱 단계가 시작하는 때(`prompts/roles/coding.md`, runbook), 차이 분석의 다섯 칸, ADR-039 "Reference 기반 구현 정책"의 1항·3항·5단계·6항과 머리의 한 문장, Reference 분석의 머리, 이 README의 읽기 13 |
-| 그 뒤의 commit(이 줄을 담았다) | 4차의 결과와 한 일의 기록(이 README, ACTIVE_TASKS의 OPS-013, HANDOFF, PROJECT_STATUS), gate 파일의 줄에 대한 두 reviewer의 답과 조정 agent의 결정의 기록, runbook의 그 줄이 가리키는 표의 이름 |
+| 그 뒤의 commit(이 줄을 담았다) | 4차의 결과와 한 일의 기록(이 README, ACTIVE_TASKS의 OPS-013, HANDOFF, PROJECT_STATUS), gate 파일의 줄에 대한 두 reviewer의 답과 조정 agent의 결정의 기록, runbook의 그 줄이 가리키는 표의 이름. (그 commit은 `ae71d78`이다) |
+| `de8a184` | backlog 변경 목록의 BL-050 줄: 고치기 전의 글이 두 부분을 가르지 않고 제안한 `merge 때`를 두 부분 모두에 그대로 두었다(`3c16d8b`가 한 부분을 registry의 `없음`으로 적었던 것을 되돌렸다: 가볍게 하지 않는다). 표의 그 줄과 결과의 한 문장 |
+| 그 뒤의 commit(이 줄을 담았다) | `ae71d78`과 `de8a184`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "4차 독립 리뷰 뒤에 돌린 검사" |
 
 ## 돌린 명령과 결과
 
@@ -482,6 +484,33 @@ Codex CLI가 4차에서 함께 적은 판단(조정 agent가 전했고 보고서
 - **새 문맥의 Claude reviewer**: 소유자가 그 파일들을 이름으로 든 것은 줄을 더한 근거이지만 그것만으로 AGENTS.md가 gate 파일에 요구하는 merge 때의 명시 승인을 대신하지 않는다. 지시 33에는 지시 31 §7에 있던 것과 같은 merge 승인의 문장이 없다. 읽기와 함께 명시 승인을 요청하라고 적었다.
 - **조정 agent의 결정**(ADR-035 적용 세부 4, AGENTS.md "애매하면 여기에 넣는다"): 이 PR은 두 reviewer가 통과하고 CI가 통과한 뒤에, 아래의 읽기와 함께 소유자에게 명시적인 merge 승인을 요청한다. reviewer의 판단으로 merge하지 않는다.
 - **요청하는 것**(OPS-013의 `delivery.approval`은 PENDING이다): gate 파일(AGENTS.md, CLAUDE.md, `prompts/MASTER_PROMPT.md`, `prompts/roles/coding.md`, `prompts/phases/P2.md`–`P7.md`)에 줄을 더한 이 PR의 merge에 대한 소유자의 명시 승인, 그리고 아래 읽기 열셋의 확인. ADR-039 "별도 승인으로 남는 것" 열다섯은 이 승인과 다른 것이고 어느 것도 승인되지 않았다.
+
+## 4차 독립 리뷰 뒤에 돌린 검사 (`ae71d78`과 `de8a184`, 2026-12-24)
+
+작성 agent가 개발 장비에서 돌렸다. `origin/main`은 `1053caa`다(`git fetch` 뒤). `de8a184`는 `ae71d78`에서 증거의 두 파일(backlog 변경 목록, 그 표)의 세 줄만 바꾼 commit이다.
+
+| 검사 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0 (PASS: 30 policies / 30 trace rows / 30 acceptance cases). `ae71d78`과 `de8a184` 둘 다 |
+| `mise exec -- make check` | `ae71d78`에서 exit 0 (web 77 tests, Go `ok` 24 package, docs 66 tests OK, compose 67 tests OK). `de8a184`에서는 `mise exec -- make docs-check`만 다시 돌렸다: exit 0 (66 tests OK) |
+| `git diff --check origin/main..HEAD` | 출력 없음 |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0 (`PASS: REMAINS 0, lists not in one place 0`) |
+| gate 파일의 `git diff --numstat origin/main..HEAD` | 삭제는 모두 0이고 더한 줄의 수가 앞 회차와 같다: AGENTS.md 2, CLAUDE.md 2, `prompts/MASTER_PROMPT.md` 1, `prompts/roles/coding.md` 1, P2.md 13, P3.md 7, P4.md 5, P5.md 5, P6.md 4, P7.md 5. 이번에 gate 파일에서 바꾼 것은 `prompts/roles/coding.md`의 그 한 줄의 글뿐이다(이 변경이 더한 줄 안에서 고쳤다). `GEMINI.md`에는 diff가 없다 |
+| 금지 경로 | 제품 code, `.github/`, `scripts/`, `Makefile`, `db/`, `policies/`, 헌법, 추적표, `evals/`, `GEMINI.md`, P0·P1 prompt, `prompts/roles/review.md`, P1 gate 보고서, ADR-036, ADR-038, `context/BACKLOG.yaml`에 diff가 없다(이름을 세는 명령의 출력 0줄). `api/`는 `api/CONTRACTS.md`뿐이다(이번에 바꾸지 않았다) |
+| 기존 글의 보존(`origin/main..HEAD`의 지운 줄) | 21줄. 앞 회차와 같은 줄이다(13줄은 그 줄로 시작하는 새 줄을 갖고, 8줄은 OPS-009와 OPS-012의 delivery 값이다: "소유자 지시 33 뒤에 돌린 검사"). 이번에 main의 줄을 지우거나 바꾼 것이 없다. `c3977c5..HEAD`의 지운 57줄은 모두 이 변경이 전에 더한 줄을 고친 것이다 |
+| 더한 줄의 개인 정보 검사 | `origin/main..HEAD`의 `+` 줄 2,840개. 걸린 것 14줄은 앞 회차와 같은 줄이다(Reference 저장소의 공개 URL 12, 값이 아닌 줄 2). `c3977c5..HEAD`의 `+` 줄 241개에는 걸린 것이 없다(IPv4 꼴, 홈·임시 작업 경로, e-mail 꼴, 계정·host 이름, 저장소의 계정 경로) |
+| 바뀐 문서의 상대 link | 606개, 죽은 것 0 |
+| 표의 열 수(바뀐 문서) | 1,267줄, 어긋난 것 0(세는 방법이 앞 회차와 다르다: 바뀐 `.md` 모두의 표 줄을 셌다) |
+| `context/ACTIVE_TASKS.yaml` | JSON으로 읽힌다. OPS-013의 `ci`·`review`·`approval`은 PENDING, 상태는 IN_REVIEW 그대로다 |
+| 표가 인용한 ADR-036의 문장 일곱 | script로 보았다: 일곱 모두 `docs/adr/ADR-036.md`에 글자 그대로 한 번씩 있다 |
+| 표와 목록의 줄 수, registry의 값 | 목록의 1·2·3·4절이 15·6·27·27줄(4절은 비워 둔 N-04와 N-05를 포함), 표가 15·6·27·25줄이다. 표의 1절과 3절이 적은 registry의 구분을 main의 `context/BACKLOG.yaml`의 `approval_required`와 script로 견주었다: 다른 것이 없다 |
+| ADR-039에 옮긴 지시 28 §2의 문장 | 공백을 고른 뒤 `context/audits/2026-12-24_OWNER_INSTRUCTION_28.md`에 글자 그대로 있다 |
+| CI | `c3977c5`: run 51529156916(pull_request), job 다섯 모두 성공(`gh pr checks 52`, `gh run view`로 본 값. 위 "전달과 독립 리뷰"). 4차 뒤의 commit의 run은 없다(올라가지 않았다) |
+| `git status --short` | 출력 없음 |
+
+돌리지 않은 것: `make test-integration`, `make test-compose`, e2e(제품 code를 바꾸지 않았다: PR의 CI가 돌린다).
+
+`c3977c5..de8a184`의 범위: 파일 11개, 더한 줄 241, 지운 줄 57이다. 바뀐 파일: 증거 README, backlog 변경 목록, 그 표(새 파일), ACTIVE_TASKS, HANDOFF, PROJECT_STATUS, ADR-039, 차이 분석, Reference 분석, 자체 개발 runbook, `prompts/roles/coding.md`.
 
 ## 소유자에게 확인을 구하는 읽기 (승인 요청과 함께)
 
