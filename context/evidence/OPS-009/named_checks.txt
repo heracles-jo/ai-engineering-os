@@ -1,0 +1,367 @@
+지시 23 §2가 이름한 항목을 main에서 확인한 명령과 출력 (2026-12-23, 작업 tree는 origin/main 06ebcd3 위의 agent/OPS-009-1이고
+아래에서 읽은 파일은 이 branch가 바꾸지 않은 것이다. `gh`가 덧붙인 안내 줄은 뺐다.)
+
+명령 (절의 순서대로):
+  P1-004F   ls internal/dirlock | head -3; grep -c KeysLeftError internal/worker/*.go (0이 아닌 것); sed -n 80,86p internal/worker/keystore.go;
+            grep -c "PC에서 실패\|끝난 등록" docs/runbooks/RECOVERY.md
+  P1-004G   sed -n 55,63p internal/worker/enroll.go; sed -n 104,112p internal/worker/state.go
+  P1-004H   grep -n "절차는 아직 이 문서에 없다" docs/runbooks/RECOVERY.md | cut -c1-160
+  P1-004I   grep -n '"create"\|"verify"\|"roles"' internal/configrepo/restore_integration_test.go | head -8;
+            git log --oneline 37df047..HEAD -- internal/backup internal/configrepo/restore_integration_test.go cmd/controlplane/backup.go | wc -l
+  P1-004J   grep -rn quote_all_identifiers internal cmd scripts db | wc -l; sed -n 58,67p internal/backup/inventory.go;
+            grep -n -i 'worktreeconfig\|sshcommand\|attributesfile' internal/backup/backup_test.go | wc -l
+  P1-006A/B git log --oneline -- scripts/compose.py scripts/compose_test.py; sed -n 675,691p scripts/compose.py;
+            grep -c 'loopback: false\|postgres: \[\]\|driver_opts: false' scripts/compose_test.py
+  P1-006C   grep -rn host_mnt --include='*.py' --include='*.sh' . | wc -l; grep -rln host_mnt . --include='*.md' --include='*.yaml'
+  P1-006D   ls context/evidence/P1-006/probe_host_mnt.py; grep -c "def fifth\|fifth(" context/evidence/P1-006/probe_compose_errors.py;
+            grep -n "docker rm\|prune" context/evidence/P1-006/*.py context/evidence/P1-006/*.sh
+  N26/N27/N46  gh pr view 45 --json state,mergeable,reviewDecision,headRefOid; grep -rc AwaitConfig internal api (0이 아닌 파일의 수); ls docs/adr/ADR-034.md
+  OPS-005   grep -c 'MERGED_ELSEWHERE\|mergeable_state' scripts/pr-audit.py; git branch -r | grep -c OPS-005; git log -1 agent/OPS-005-1
+  OPS-007   gh pr view 37 --json state,mergeable,headRefOid; ls docs/adr/ADR-032.md;
+            grep -c ADR-032 .github/workflows/ci.yml scripts/validate_bundle.py docs/adr/ADR-025.md context/ACTIVE_TASKS.yaml
+  P1-003D의 후속  grep -n "OK\b" internal/gitexec/gitexec.go; grep -rn "func New(" internal/worker/configsync/;
+            grep -n "filepath.Abs\|EvalSymlinks\|relative" internal/worker/configsync/sync.go; sed -n 156,178p internal/gitexec/gitexec.go;
+            sed -n 216,228p internal/worker/configsync/sync.go
+  P1-006E   gh run view 51254959052 --json jobs,headSha,conclusion (출력은 맨 아래)
+  GitHub의 지금 상태  gh api repos/{owner}/{repo}/actions/runners; gh api repos/{owner}/{repo}; gh api repos/{owner}/{repo}/branches/main/protection;
+            gh api repos/{owner}/{repo}/rulesets; gh api repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval (출력은 맨 아래)
+
+출력:
+## HEAD 06ebcd3 origin/main 06ebcd3
+## P1-004F
+dirlock_other.go
+dirlock_test.go
+dirlock_unix.go
+internal/worker/enroll.go:4
+internal/worker/enroll.go:4
+internal/worker/keys_test.go:1
+				return keychain, nil
+			}
+			// A keychain that takes a key and does not give it back must
+			// not keep a copy of the key this Worker goes on to use.
+			_ = keychain.Delete(id)
+		}
+		file := fileKeyStore{dir: dir}
+0
+## P1-004G
+}
+
+func (e *ServerError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("worker: the server answered %d", e.Status)
+	}
+	return fmt.Sprintf("worker: the server refused: %s (%s)", e.Message, e.Code)
+}
+
+
+func checkServer(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || host == "" || port == "" {
+		return errors.New("worker: the server must be host:port")
+	}
+	return nil
+}
+
+## P1-004H
+49:- **DB는 복원했는데 저장소가 더 옛것이다**: DB에 있는 revision의 commit이 저장소에 없다. 그 scope는 목록은 나오지만 내용을 줄 수 없고(Worker의 받기가 `NotFound`로 실패하고 Worker는 `apply.failed`를 보고하며 주기마다 다시
+51:- **올리기·rollback·Worker의 받기가 503(Worker에게는 `Unavailable`)이고 `errorClass`가 `store.unreadable`이다**: 서버가 그 scope의 저장소를 읽지 못해서 commit이 있는지 없는지 알 수 없었다. commit을 잃
+## P1-004I
+367:			"create", left, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+377:	_, err = cli(source, "postgres://"+operator+":"+inURI+"@127.0.0.1/"+original, "verify", dir, zeros, "--role", backupRole)
+379:	_, err = cliWith(source, original, []string{"PGPASSWORD=" + rand.Text()}, "verify", dir, zeros, "--role", backupRole)
+427:	digest, err := cli(source, original, "create", root, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+437:	_, err = cli(source, original, "create", root, f.root, "--role", backupRole, "--key-ref", "drill fixture: no keys kept")
+443:	_, err = cli(source, original, "verify", root, digest, "--role", backupRole)
+446:	_, err = cli(source, original, "verify", root, racedDigest)
+453:	if _, err = cli(source, original, "verify", root, digest); err != nil {
+       0
+## P1-004J
+       0
+var session = []string{
+	"SET LOCAL row_security = off",
+	"SET LOCAL jit = off",
+	"SET LOCAL search_path = pg_catalog",
+	"SET LOCAL timezone = 'UTC'",
+	"SET LOCAL bytea_output = 'hex'",
+	"SET LOCAL datestyle = 'ISO, YMD'",
+	"SET LOCAL intervalstyle = 'postgres'",
+	"SET LOCAL extra_float_digits = 1",
+}
+       0
+## P1-006A/B
+5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34)
+    networks = keys('networks', top.get('networks') or {}, NETWORKS)
+    for name, internal in NETWORKS.items():
+        network = keys(f'network {name}', networks.get(name) or {},
+                       ('name', 'internal', 'ipam', 'driver', 'driver_opts', 'external'))
+        if name not in networks:
+            problems.append(f'network {name}: it is not there')
+        elif (network.get('internal', False) is not internal or network.get('ipam') or network.get('driver_opts')
+              or network.get('driver', 'bridge') != 'bridge' or network.get('external')
+              or network.get('name', None if not rendered else '') != (f'{rendered["project"]}_{name}' if rendered else None)):
+            problems.append(f'network {name}: must be {"internal" if internal else "not internal"}, a bridge of '
+                            f'this project, with no driver option, address plan or outside network')
+    volumes = keys('volumes', top.get('volumes') or {}, VOLUMES)
+    for name in VOLUMES:
+        volume = keys(f'volume {name}', volumes.get(name) or {}, ('name',))
+        if name not in volumes or volume.get('name', None if not rendered else '') != (
+                f'{rendered["project"]}_{name}' if rendered else None):
+            problems.append(f'volume {name}: must be a named volume of this project with no option')
+0
+## P1-006C
+       0
+context/ACTIVE_TASKS.yaml
+context/BACKLOG.yaml
+context/evidence/P1-006/README.md
+docs/adr/ADR-025.md
+docs/runbooks/COMPOSE.md
+## P1-006D
+ls: context/evidence/P1-006/probe_host_mnt.py: No such file or directory
+0
+context/evidence/P1-006/suite_in_linux_container.sh:44:  docker rm "$made" > /dev/null || exit 2
+## P1-003D follow-ups
+## N26/N27/N46
+OPEN	MERGEABLE		b6c1234
+       0
+ls: docs/adr/ADR-034.md: No such file or directory
+## OPS-005
+0
+0
+00921a1 2026-12-21 OPS-004: 9차 리뷰에 낼 증거 — docs-check, 감사 도구의 출력, 변형 86건
+## OPS-007 / PR 37
+OPEN	CONFLICTING	4bc268f
+ls: docs/adr/ADR-032.md: No such file or directory
+.github/workflows/ci.yml:2
+scripts/validate_bundle.py:2
+docs/adr/ADR-025.md:4
+context/ACTIVE_TASKS.yaml:1
+## P1-003D follow-ups (2)
+159:// OK reports whether a git command succeeded: true, false when git ran and
+161:func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
+internal/worker/configsync/sync.go:205:func New(o Options) (*Syncer, error) {
+220:	sync, err := filepath.Abs(o.SyncDir)
+224:	state, err := filepath.Abs(o.StateDir)
+4:internal/worker/config.go:183:	syncer, err := configsync.New(configsync.Options{
+	return stdout.buf.Bytes(), stderr.buf.Len() > 0, nil
+}
+
+// OK reports whether a git command succeeded: true, false when git ran and
+// said no, and an error when it could not be asked.
+func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
+	_, err := g.Run(ctx, v, nil, args...)
+	var failed *Error
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &failed) && errors.As(failed.Err, &exit):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+// capped keeps what is written to it up to a limit. Past the limit a quiet
+// one drops the rest; the other fails the write, which stops the command.
+type capped struct {
+	buf   bytes.Buffer
+	if err != nil {
+		return nil, err
+	}
+	git.OutputLimit = maxPackBytes
+	sync, err := filepath.Abs(o.SyncDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the directory to apply to: %w", err)
+	}
+	state, err := filepath.Abs(o.StateDir)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: the state directory: %w", err)
+	}
+	// The state directory holds the Worker's key and its record of what
+## P1-006E
+{"conclusion":"success","event":"push","headSha":"06ebcd3","jobs":[{"conclusion":"success","name":"linux amd64 (compose)"},{"conclusion":"success","name":"linux amd64 (e2e)"},{"conclusion":"success","name":"linux amd64 (integration)"},{"conclusion":"success","name":"linux amd64 (go, web, docs)"},{"conclusion":"skipped","name":"macos arm64 (go)"}]}
+## GitHub의 지금 상태 (2026-12-23)
+{"registered":2,"runners":[{"busy":false,"os":"Linux","status":"online"},{"busy":false,"os":"macOS","status":"online"}]}
+{"default_branch":"main","visibility":"public"}
+branch protection of main: Branch not protected
+rulesets: 0
+{"approval_policy":"all_external_contributors"}
+## 덧붙인 확인
+# grep -n host_mnt docs/runbooks/COMPOSE.md docs/adr/ADR-025.md | cut -c1-260
+docs/runbooks/COMPOSE.md:15:- 독립 임시 환경 확인은 `mise exec -- make test-compose`다(CI에서는 돌지 않는다. 뜬 container에서도 위 조건을 `docker inspect`로 본다). 실패하면 그 임시 배포를 내리되 허용 목록이 받은 파일로만 내린다: 내리지 못했으면 그 project의 이름과, 그 container를 찾는 명령을 한 줄로 알려 준다: 그 project의 container, network,
+docs/adr/ADR-025.md:98:- **(나) 재는 script를 줄였다** (Codex M17, L30). `probe_host_mnt.py`는 뺐다. 그것이 낸 `probe_host_mnt_5.txt`는 5차의 기록으로 남는다. `probe_compose_errors.py`의 5차 절(`fifth()`)도 뺐다. 그 경우들은 suite의 test가 본다.
+docs/adr/ADR-025.md:127:- 재는 script(`context/evidence/P1-006/mutation_compose_checker.py`, `probe_compose_errors.py`, `mutation_compose_check.py`, `mutation_browser_tls.py`, `mutation_compose_smoke.py`): gate target은 아니지만, 애매하면 넣으라는 규칙에 따라 적는다. 6차에서 `probe_hos
+docs/adr/ADR-025.md:142:3. **Linux host에서 Compose를 돌려 본 적이 없다.** 돌려 본 것은 macOS arm64의 Docker Desktop(Engine 29.6.2, Compose 5.3.1)뿐이고 CI는 smoke를 돌리지 않는다. NAS runner의 Engine은 24.0.2다(CI log). 이 구성은 Engine 28 이상을 요구하고(`127.0.0.1` publish) `start_interval`은 Engin
+docs/adr/ADR-025.md:145:   - 5차에 내가 작은 container를 `docker run`과 `docker compose up`으로 20번씩 띄운 probe(`probe_host_mnt_5.txt`. 그 script는 6차에서 뺐다)에서는 나오지 않았다. 그 probe는 이 현상을 내지 못한다.
+docs/adr/ADR-025.md:147:   - 닫힌 쪽으로만 틀린다. `/host_mnt`를 받아 주면 그 접두어가 붙은 다른 경로도 받게 되므로 비교를 느슨하게 하지 않았다. 그 줄로 실패하면 다시 돌리되, 다른 줄로 실패한 것을 다시 돌려 넘기지 않는다([runbook](../runbooks/COMPOSE.md)).
+# grep -n 'backup' scripts/validate_bundle.py scripts/*.py | grep -i 'runbook\|command' | head
+# P1-004I task acceptance (git show origin/main:context/ACTIVE_TASKS.yaml)
+P1-004G | 등록 거절의 문장, 응답의 이름, 답이 없는 등록의 오류, server 주소의 꼴, config 명령의 gRPC 오류와 rollback 거절, 등록 transport의 연결 재사용(net/http 기본 logger의 줄: B-M6)에서 server가 쓴 글을 Worker CLI가 그대로 출력하지 않는다
+
+P1-004H | DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령과 그 명령을 실제로 치는 test
+
+P1-004I | 원본 운영자를 3단계 끝에 끄고 창 안에서는 대조만 하는 것의 검사, runbook 검사에 backup 명령 넷·4→5단계의 순서·6단계의 대조와 끄는 문장·보이지 않는 글, 따옴표가 든 비밀번호와 값, 목록 값의 설정, 따옴표가 필요한 parameter 이름의 옮기기
+
+## 증분 확인 (2026-12-24, origin/main dde676b: PR #45가 들어온 뒤. 작업 tree는 그것을 합친 agent/OPS-009-1)
+# gh pr view 45 --json state,mergedAt,mergeCommit
+MERGED	2026-12-23T16:00:54Z	dde676b
+# gh run list --branch main --limit 2
+51375970409	dde676b	in_progress		push
+51254959052	06ebcd3	completed	success	push
+# ls docs/adr/ADR-034.md context/audits/2026-12-23_OWNER_INSTRUCTION_{19,21,22}.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_19.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_21.md
+context/audits/2026-12-23_OWNER_INSTRUCTION_22.md
+docs/adr/ADR-034.md
+# ls context/audits | grep -c 'INSTRUCTION_\(6\|7\|8\|10\|24\|25\)\.md\|APPROVALS_30_38'
+0
+# grep -rl AwaitConfig internal api --include='*.go' --include='*.proto' | wc -l
+       9
+# git show origin/main:context/ACTIVE_TASKS.yaml | (P1-003E·F·G·H의 status와 delivery.merged)
+P1-003E IN_REVIEW NO []
+P1-003F TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+P1-003G TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+P1-003H TODO - ['approval_needed', 'cause', 'due', 'impact', 'origin', 'priority', 'related', 'start_condition', 'target_phase']
+# grep -n 'filepath.Abs\|EvalSymlinks' internal/worker/configsync/sync.go
+334:	sync, err := filepath.Abs(o.SyncDir)
+338:	state, err := filepath.Abs(o.StateDir)
+# git diff --stat 06ebcd3 origin/main -- internal/gitexec | tail -1 (빈 출력이면 바뀌지 않았다)
+# grep -n '절차는 아직 이 문서에 없다' docs/runbooks/RECOVERY.md | cut -c1-60
+49:- **DB는 복원했는데 저장소가 더 옛것이다**: DB에 있는 revision의 commit이 저장소
+51:- **올리기·rollback·Worker의 받기가 503(Worker에게는 `Unavailable`)
+# grep -n 'C1' docs/adr/ADR-020.md | cut -c1-200 | head -4; grep -n 'Gemini CLI' prompts/phases/P2.md | cut -c1-120
+3:- 상태: **사용자 지시 (2026-12-20)를 기록한 것.** 이 문서를 담은 PR의 merge로 확정하는 것은 결정 1–8의 기록과 그 문서 반영이다. "확인이 필요한 것"(지시와 맞닿는 C1–C6, 독립 리뷰에서 나온 C7–C8)은 merge로 답한 것이 되지 않는다: 사용자가 답하기 전까지 아래에 적은 보수적 해석으로 두고, 답을 받으면 그
+15:   - P2: 상용 AI provider들의 **실제 실행 기반**을 확보한다 — Claude Code, OpenAI Codex, Google 계열 CLI(아래 C1), 나중에 추가할 상용 provider. 특정 provider에 묶이지 않는 adapter 구조를 지킨다. provider마다 인증, 세션 관리, 작업 실행, 작업 중단, 결과 수집,
+47:- **C1. 세 번째 provider: Gemini CLI인가 Antigravity CLI인가.** 지시는 "Gemini CLI"다. 그런데 ADR-005(사용자 승인, 2026-12-19)가 세 번째 runtime을 Gemini CLI에서 Google Antigravity CLI로 바꿨다: 2026-06-18부터 무료·Google AI Pro/Ul
+84:2. C1–C8을 답을 받을 때까지 "지금의 해석"으로 두는 것. 해석을 확정하는 것이 아니다: 여덟 항목은 사용자의 답을 기다린다. 다르게 정하면 그 항목만 고친다. (2026-12-21: C7은 답을 받았다, ADR-027. 남은 것은 일곱이다.)
+20:- P2-004: Gemini CLI integration and authentication policy
+27:- 위 목록의 P2-004는 "Gemini CLI"로 적혀 있지만 세 번째 runtime은 승인된 ADR-005에 따라 Antigravity CLI다. Gemini CLI로 되돌리는 것은 사용자의 결정이다(AD
+# grep -c 'ADR-035\|자체 점검' context/evidence/P1-003E/README.md; gh pr view 45 --json body --jq .body | grep -c 'ADR-035\|자체 점검'
+8
+2
+# grep -n '^## ' context/evidence/P1-003E/README.md
+5:## 요구사항과 그 범위 (소유자 결정)
+13:## 누가 무엇을 했나
+24:## 실제 Mac 두 대의 측정
+108:## 명령과 결과 (자체 검증)
+119:## 독립 리뷰
+152:## 자체 점검의 기록 (독립 리뷰가 아니다)
+160:## 알려진 한계와 backlog
+175:## 검증하지 않은 것
+# grep -n 'ADR-035\|자체 점검\|왜 열네 번\|같은 commit\|재리뷰' context/evidence/P1-003E/README.md | cut -c1-260
+11:- 이 결정이 나온 경위: 독립 reviewer 둘의 판정이 이 두 건에서 10차부터 13차까지 갈렸다(Codex CLI: 이 task의 필수, 새 문맥의 Claude reviewer: backlog). 작성자는 reviewer의 판정을 낮추지 않고 ADR-035 결정 6의 절차대로 소유자에게 한 번 물었다. 아래 측정의 시나리오는 이 두 경우를 만들지 않는다.
+105:- `8445030`에서의 한 실행은 같은 장비에 부하를 준 탓에 중단했고 증거로 쓰지 않는다(아래 "자체 점검의 기록").
+142:### 왜 열네 번이 되었나 (ADR-035 결정 7: 3차 이상이면 원인을 적는다)
+146:- **과도하게 복잡한 구현**: 일부만 보내는 규칙에 예외를 쌓은 것(5–8차), 실패 기억이 여럿이던 것, 11차에 넣은 이 PC의 크기 측정(자체 점검에서 셋, 리뷰에서 셋이 나왔다. 그 가운데 N41은 main에서의 회귀였고, 자체 점검에서 "변경 전과 결과가 같다"고 본 작성자의 판단이 틀렸다).
+149:- **진행 방식의 잘못(작성자)**: 8·9차를 한 reviewer의 보고만 받고 고치기 시작했고, 재리뷰 지시문에 고친 목록을 넣었다. 소유자 지시 20과 ADR-035가 이것을 고쳤다: 두 보고를 모은 뒤 한꺼번에 고치고, 재리뷰에는 diff 범위와 명세와 그 reviewer 자신의 앞 보고만 준다.
+152:## 자체 점검의 기록 (독립 리뷰가 아니다)
+154:- push 전마다: 구현 agent가 바꾼 함수마다 호출자와 달라지는 점, 실패 경로마다의 사유·revision·기억·그것을 확인하는 test, test마다의 변형(그 성질을 깨면 실패하는가)을 적어 냈다. orchestrator가 diff를 읽었고, 11차에는 새 문맥의 agent에게 결함 찾기를 따로 맡겼다(그 결과가 위의 "자체 점검에서 셋"이다).
+170:| 재시작 뒤의 되돌리기 실패는 원인이 무엇이든 `apply.not_undone`으로 이름한다 | 11차 자체 점검 L3 | log에 원인이 있다 | 같은 모듈을 바꿀 때 |
+# gh pr view 45 --json body | grep -n 'ADR-035\|자체 점검' | cut -c1-260
+19:독립 reviewer 둘의 판정이 이 두 건에서 10–13차 내내 갈렸고(필수와 backlog), 작성자는 판정을 낮추지 않고 ADR-035 결정 6대로 소유자에게 한 번 물었다. low 하나(N46)는 P1-003H.
+38:구현은 열네 차(code의 마지막 판정은 13·14차), 그 뒤 문서와 증거만 더한 commit 둘에 대한 확인이 두 차였다. 왜 그랬는지와 무엇을 바꿨는지는 증거 문서의 "왜 열네 번이 되었나"(ADR-035 결정 7).
+# grep -n 'fetched %d times\|timed out waiting for the desktop\|func TestRunFollowsAgainAfterReconnecting\|func TestRunPublishesWhatWasChanged' internal/worker/config_test.go
+395:func TestRunPublishesWhatWasChanged(t *testing.T) {
+528:func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
+542:		t.Errorf("fetched %d times for two revisions", fetches)
+# 같은 것, main 06ebcd3
+342:func TestRunPublishesWhatWasChanged(t *testing.T) {
+475:func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
+489:		t.Errorf("fetched %d times for two revisions", fetches)
+# python3 context/evidence/OPS-009/instruction22_reach.py   (지시 22 §2의 열네 가지가 task에서 registry의 항목을 거쳐 닿는가)
+P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003G TODO -> BL-073 SCHEDULED High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval merge | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008 | missing: none | task backlog object keys: origin,cause,impact,registry,related
+
+## 소유자 지시 26 뒤의 확인 (2026-12-24, 읽기 전용. 구현 agent가 branch agent/OPS-009-1의 worktree에서 돌렸다)
+
+$ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'
+0
+(등록된 self-hosted runner가 없다. 지시 26 §1의 삭제는 총괄 agent가 했다: 이 조회는 그 결과를 읽은 것뿐이다. BL-150)
+
+$ gh pr view 37 --json state,mergeable,headRefOid,updatedAt --jq '[.state,.mergeable,.headRefOid[0:7],.updatedAt]|@tsv'
+OPEN	MERGEABLE	12a2e2e	2026-12-23T17:49:47Z
+(PR #37은 열려 있고 main과 충돌하지 않는다. BL-151)
+
+## PR #37이 main에 들어온 뒤의 확인 (2026-12-24, 읽기 전용. 구현 agent가 branch agent/OPS-009-1의 worktree에서 돌렸다)
+
+$ git rev-parse origin/main
+cb37a8bef6aba36c176ff4964ebe9ab21936b29e
+
+$ gh pr view 37 --json state,mergedAt,mergeCommit,headRefOid --jq '[.state,.mergedAt,.mergeCommit.oid,.headRefOid[0:7]]|@tsv'
+MERGED	2026-12-24T00:19:35Z	cb37a8bef6aba36c176ff4964ebe9ab21936b29e	53eb69b
+(PR #37은 main에 들어왔다. BL-151)
+
+$ git rev-parse 'origin/main^{tree}' '53eb69b^{tree}'
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+(merge commit의 tree와 리뷰받은 head 53eb69b의 tree)
+
+$ gh run view 51471885521 --json status,conclusion,headSha,event,updatedAt,jobs --jq '([.status,.conclusion,.headSha[0:7],.event,.updatedAt]|@tsv), (.jobs[]|[.name,.conclusion]|@tsv)'
+completed	success	cb37a8b	push	2026-12-24T00:34:27Z
+linux amd64 (compose)	success
+linux amd64 (integration)	success
+linux amd64 (e2e)	success
+linux amd64 (go, web, docs)	success
+macos arm64 (go)	skipped
+(main cb37a8b의 CI run: 성공. macOS job은 push에서 건너뛴다)
+
+$ gh run view 51469372667 --json status,conclusion,headSha,event,jobs --jq '([.status,.conclusion,.headSha[0:7],.event]|@tsv), (.jobs[]|[.name,.conclusion]|@tsv)'
+completed	success	53eb69b	pull_request
+linux amd64 (e2e)	success
+linux amd64 (go, web, docs)	success
+linux amd64 (compose)	success
+macos arm64 (go)	success
+linux amd64 (integration)	success
+(PR #37의 마지막 commit 53eb69b의 run: macOS job까지 성공)
+
+$ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'
+0
+(등록된 self-hosted runner가 없다. BL-150)
+
+$ git ls-tree --name-only origin/main context/evidence/OPS-007/
+context/evidence/OPS-007/README.md
+context/evidence/OPS-007/gitleaks_history.txt
+context/evidence/OPS-007/runner_unregistration.txt
+context/evidence/OPS-007/workflow_check_mutations.py
+context/evidence/OPS-007/workflow_check_mutations.txt
+context/evidence/OPS-007/workflow_check_mutations_before_r3.txt
+
+$ git ls-tree --name-only origin/main context/audits/ | grep -E 'OWNER_(INSTRUCTION_(6|7|8|10|24|25|26)|APPROVALS)'
+context/audits/2026-12-22_OWNER_INSTRUCTION_10.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_6.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_7.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_8.md
+context/audits/2026-12-23_OWNER_APPROVALS_30_38.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_24.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_25.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+(지시 6·7·8·10의 원문이 main에 있다. BL-157)
+
+$ git cat-file -t origin/main:docs/adr/ADR-032.md; git show origin/main:docs/adr/ADR-032.md | grep -c '^7\. '
+blob
+1
+(ADR-032가 main에 있고 결정 7의 줄이 있다)
+
+$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md 4bad3f6:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+(main과 이 변경이 둘 다 더한 지시 26의 기록은 같은 blob이다)
+
+$ git show origin/main:.github/workflows/ci.yml | grep -n 'timeout-minutes'
+56:    timeout-minutes: 10
+124:    timeout-minutes: 30
+168:    timeout-minutes: 10
+228:    timeout-minutes: 15
+270:    timeout-minutes: 20
+(job의 제한 시간의 값. BL-200)
+
+## PR #42의 승인 요청과 승인의 글 (2026-12-24, 읽기 전용: BL-040의 approval_reason과 note가 기대는 것)
+
+$ gh pr view 42 --json body --jq .body | grep -n "한계 [0-9]"
+22:그리고 ADR-033의 한계 2·3을 알고 받아들이는 것.
+
+$ gh pr view 42 --json comments --jq '.comments[].body' | grep -n "소유자 승인" | cut -c1-200
+7:**소유자 승인 (2026-12-23, 대화에서):** "42 승인. merge 진행해줘." — ADR-033 "승인받는 것" 1–3(새 직접 의존성 `github.com/coder/websocket v1.8.17`, 공개 Worker 전송 계약의 추가, 인증서·인증·session 경계의 결정)의 명시 승인으로 기록한다. 승인받은 head는 `8ff00
+(요청의 글은 한계 2·3을 들고, 승인을 적은 comment는 소유자의 말과 "승인받는 것" 1–3을 적는다. 요청의 목록에 항목마다 답한 글은 아니다)

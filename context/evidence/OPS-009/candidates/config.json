@@ -1,0 +1,2852 @@
+{
+ "area": "config",
+ "sources_read": [
+  "docs/adr/ADR-014.md (전체)",
+  "docs/adr/ADR-015.md (전체)",
+  "docs/adr/ADR-016.md (전체)",
+  "docs/adr/ADR-017.md (전체)",
+  "docs/adr/ADR-028.md (전체)",
+  "docs/adr/ADR-030.md (전체)",
+  "docs/adr/ADR-033.md (설정 RPC에 대한 줄만)",
+  "context/evidence/P1-002/README.md",
+  "context/evidence/P1-002B/README.md",
+  "context/evidence/P1-002C/README.md",
+  "context/evidence/P1-003A/README.md",
+  "context/evidence/P1-003B/README.md",
+  "context/evidence/P1-003C/README.md",
+  "context/evidence/P1-GATE/README.md (이 영역에 대한 줄만), context/evidence/P1-GATE/two_mac_run_2/ (파일 목록과 enroll 출력)",
+  "PR #14 body+comments+reviews",
+  "PR #15 body+comments+reviews",
+  "PR #16 body+comments+reviews",
+  "PR #17 body+comments+reviews",
+  "PR #28 body+comments+reviews",
+  "PR #32 body+comments+reviews",
+  "PR #40 body+comments+reviews",
+  "gh api repos/…/pulls/{14,15,16,17,28,32,40}/comments (review comment는 일곱 PR 모두 0건, 댓글과 review도 0건: 기록은 PR 본문에만 있다)",
+  "context/ACTIVE_TASKS.yaml: P1-002, P1-002B, P1-002C, P1-003A, P1-003B, P1-003C (note, acceptance_result, delivery), P1-GATE note, P1-004F–J·P1-006A–E의 제목과 수용 기준",
+  "context/HANDOFF.md (task id로 grep한 줄과 '지금 상태', P1-003C 절)",
+  "context/PROJECT_STATUS.md (task id로 grep한 줄)",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_9.md (PR #32 부분)",
+  "docs/security/THREAT_MODEL.md 열린 위험 8·12·20–49",
+  "docs/runbooks/RECOVERY.md (설정 저장소 부분)",
+  "docs/ROADMAP.md",
+  "docs/TASK_CATALOG.md",
+  "evals/CASES.json AT-008",
+  "docs/TRACEABILITY.csv AT-008",
+  "code: internal/configrepo/store.go(부분)·service.go(부분)·git.go·revision_files.go, internal/configspec/record.go, internal/worker/configsync/lock_other.go·sync.go(상수), internal/gateway/config.go(상수와 RPC 목록), scripts/ci-preflight.sh, .github/workflows/ci.yml(job 목록), deploy/compose/compose.yaml(grep)",
+  "git log / git diff --numstat 835fc6d HEAD (이 영역의 제품 파일 전부)"
+ ],
+ "not_examined": [
+  {
+   "what": "P1-003D와 P1-003E(ADR-034, PR #45)",
+   "why": "다른 reader의 영역이다. 겹치는 곳(상대 경로 guard, 15초 주기)은 가리키기만 했다"
+  },
+  {
+   "what": "PR #8–#13(P1-000, P1-005A/B, P1-001A/B)의 독립 리뷰 공백",
+   "why": "같은 조건이지만 다른 영역이다. 이 파일의 후보는 #14–#17만 센다"
+  },
+  {
+   "what": "internal/configrepo·configspec·configsync의 code 전체 읽기",
+   "why": "후보의 확인에 필요한 줄과 '#17 뒤로 바뀌었는가'만 보았다. 새 결함을 찾는 code review는 하지 않았다(그것이 첫 후보가 말하는 일이다)"
+  },
+  {
+   "what": "test·build·make의 실행",
+   "why": "금지되어 있다(같은 기계에서 시간 측정 중). 'tenant test의 -count=2 실패', '같은 초의 rollback 503' 같은 동작은 다시 일으켜 보지 못하고 code와 기록으로만 확인했다"
+  },
+  {
+   "what": "context/evidence/<task>/ 아래의 출력 파일(*.txt) 원문",
+   "why": "README만 읽었다. 예외: P1-002B/serve_warning_count50.txt의 몇 줄, P1-GATE의 enroll 출력과 mutation_secret_name.txt의 머리"
+  },
+  {
+   "what": "P1-004B(#30)가 store.go·sync.go·scan.go에 더한 오류 분류가 ADR-015 결정 4의 '거부를 기억하는 규칙'을 바꿨는지",
+   "why": "diff의 크기만 보았다(다른 reader의 영역). p1-003a-review4-pc-side-pack-failures의 confidence를 medium으로 두었다"
+  },
+  {
+   "what": "제안 task P1-004G(Worker CLI가 출력하는 server의 글: config 명령의 gRPC 오류와 rollback 거절 포함)와 P1-004H(설정 저장소 복구 runbook)의 수용 기준별 확인",
+   "why": "이 영역의 code에 닿지만 P1-004B에서 나온 제안이라 그 reader의 몫이다. blocked-scope-recovery-procedure에서 P1-004H를 가리켰다"
+  },
+  {
+   "what": "ADR-033·ADR-031이 '제안'인 채 main에 있는 것, ACTIVE_TASKS의 P1-004B·P1-001C가 IN_REVIEW·merged NO인 것(#30·#42는 merge되었다)",
+   "why": "보였지만 다른 reader의 영역이다. P1-002C의 같은 어긋남만 후보로 적었다"
+  }
+ ],
+ "candidates": [
+  {
+   "key": "config-no-independent-review-pr14-17",
+   "title": "설정 동기화 code(PR #14–#17)는 독립 리뷰를 받은 적이 없다",
+   "description": "P1-002·P1-003A·P1-003B·P1-003C(PR #14–#17)는 같은 세션이 띄운 reviewer agent만 읽었고 ADR-018/027의 독립 리뷰(다른 공급자 + 새 문맥)가 아니다. 뒤의 task들이 독립 리뷰를 받았지만 reviewer는 그 task의 diff만 받았으므로, #17 뒤로 한 줄도 바뀌지 않은 파일(규칙·manifest·pack 검사·서명, Worker의 적용·장부·제안·병합·scan, migration 00006–00009, config.proto)은 독립 reviewer가 변경으로 읽은 적이 없다. P1-003B는 같은 세션 리뷰 두 번이 연달아 high(지우지 않은 것을 삭제로 게시)를 냈고 증거가 스스로 '남은 결함이 없다는 근거로는 약하다'고 적었다. 같은 조건은 PR #8–#13(다른 영역)에도 해당한다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003A, P1-003B, P1-003C",
+    "pr": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "adr": "ADR-014 한계 14, ADR-015 검증, ADR-016 검증, ADR-017 검증",
+    "review_finding": null,
+    "doc": "context/evidence/P1-002|P1-003A|P1-003B|P1-003C/README.md '하지 않은 것: 독립 리뷰'; docs/security/THREAT_MODEL.md 열린 위험 8; evals/CASES.json AT-008 remaining '독립 검증'"
+   },
+   "original_severity": "none",
+   "record_says": "독립 리뷰가 아니다 … 이 영역에 남은 결함이 없다는 근거로는 약하다",
+   "main_check": [
+    {
+     "command": "for f in (area의 제품 파일): git diff --numstat 835fc6d HEAD -- $f",
+     "result": "#17 뒤로 변경 없음: internal/configspec/{content,manifest,pack,record,spec}.go(644줄), internal/configrepo/{manifest,pack,policy,signing}.go(459줄), internal/worker/configsync/{apply,ledger,propose,repo,scan,text,lock_unix,lock_other}.go(2,129줄), db/migrations/00006–00009, api/protobuf/engineering/worker/v1/config.proto. 조금만 바뀜: configsync/sync.go(1,194줄 중 +34/-12), configrepo/service.go(+42/-6), worker.go(+45/-3), gateway/config.go(+18/-8), cmd/worker/config.go(+5/-2)"
+    },
+    {
+     "command": "git log --oneline 835fc6d..HEAD -- internal/configrepo internal/configspec internal/worker/configsync internal/gitexec internal/gateway/config.go cmd/worker internal/worker",
+     "result": "뒤에 이 영역을 건드린 PR: #21(P1-004A: service.go·worker.go의 event), #29(P1-004E: revision_files.go 신규), #28(P1-002B: gitexec/version.go 신규, git.go, store.go의 Open), #30(P1-004B: scan.go·store.go +128·gitexec.go·sync.go의 오류 분류), #32(P1-002C: store.go의 Restore·checkLikeTheDoor), #43(P1-003D: store.go +79, configsync/manage.go +80, status.go), #38·#42(worker/client.go·config.go의 전송), #39·#40(test만). 모두 독립 리뷰 둘을 받았고 범위는 그 diff다"
+    },
+    {
+     "command": "grep -n '^8\\. ' docs/security/THREAT_MODEL.md; grep -n '소급\\|retroactive\\|지난 PR\\|이전 PR' docs/adr/ADR-018.md docs/adr/ADR-027.md docs/adr/ADR-035.md",
+     "result": "THREAT_MODEL 108행(열린 위험 8)이 '이것도 독립 검토가 아니다'로 적고 있다. ADR-018/027/035에 지난 PR을 소급해 리뷰한다는 규칙이나 task는 없다. context/ACTIVE_TASKS.yaml에도 그런 task가 없다"
+    },
+    {
+     "command": "ls context/evidence/P1-GATE; head context/evidence/P1-GATE/mutation_secret_name.txt",
+     "result": "실제 두 Mac 실행이 이 영역의 제품 결함 하나(상대 경로 --state-dir: P1-003D)를 찾았다. 독립 리뷰가 읽지 않은 code에 결함이 남아 있을 수 있다는 실례다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "High",
+   "risk": "삭제 게시·서명 검증·검사 우회처럼 되돌리기 어려운 결함이 읽히지 않은 code에 남은 채 P2 adapter가 그 위에 올라간다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고 전, 늦어도 P2 adapter가 sync directory를 쓰기 전",
+   "acceptance": "변경이 없던 파일 묶음(configspec 전부, configrepo의 manifest·pack·policy·signing과 Receive·check·Promote·publish, configsync의 apply·ledger·propose·repo·scan·sync, gateway/config.go, migration 00006–00009)을 Codex CLI와 새 문맥 reviewer가 명세(ADR-014–017)와 함께 읽고, high·medium이 없거나 고친 diff를 닫은 기록이 PR과 증거에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "P1-002B(#28)",
+     "gist": "gitexec version, configrepo.Open. reviewer가 Restore·check·Promote를 읽어 D24의 빈 곳을 찾음",
+     "check": "delivery.review: 1·2차 FAIL, 3차 둘 다 PASS"
+    },
+    {
+     "id": "P1-002C(#32)",
+     "gist": "Store.Restore, checkLikeTheDoor, 올리기의 index-pack --strict와의 일치",
+     "check": "PR #32 표: 둘 다 PASS, 새 문맥 reviewer가 thin bundle 갈래를 재현"
+    },
+    {
+     "id": "P1-003D(#43)",
+     "gist": "store.go의 상대 경로 guard, configsync/manage.go·status.go, gitexec.Locate",
+     "check": "delivery.review: 5차에 둘 다 PASS (다른 reader의 영역)"
+    },
+    {
+     "id": "P1-004B(#30)·P1-004A(#21)·P1-004E(#29)",
+     "gist": "오류 분류, event, revision_files.go",
+     "check": "각 task의 delivery.review (다른 reader의 영역)"
+    },
+    {
+     "id": "읽히지 않은 것",
+     "gist": "Receive의 검사 전체, manifest·경로·내용 규칙, pack 검사, 서명, compare-and-swap 게시, Worker의 검증·적용·undo·3-way·충돌·보류·표식, PublishConfig·FetchConfig의 자원 한도, RLS 정책(00006–00009)",
+     "check": "위 numstat"
+    },
+    {
+     "id": "P1-003C 리뷰 뒤 수정",
+     "gist": "Promote --local, key 먼저 보기, replay 정리, 저장소 고장 구분은 같은 세션 reviewer도 다시 읽지 않았다",
+     "check": "P1-002C의 reviewer가 Restore·Promote 주변을 읽었다(부분)"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-023"
+  },
+  {
+   "key": "adr014-l2-two-pcs-converge",
+   "title": "ADR-014 한계 2 '두 PC는 아직 수렴하지 않는다'는 뒤 task가 메웠다",
+   "description": "ADR-014가 P1-003으로 미룬 받기·적용·충돌·tombstone·rollback은 P1-003A/B/C가 구현했고 실제 Mac 두 대로 돌렸다. ADR-014의 한계 2는 승인 때의 문장 그대로다.",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 2",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:163"
+   },
+   "original_severity": "none",
+   "record_says": "revision을 내려받는 operation도, Worker가 적용하는 코드도, 충돌 객체도 없다(P1-003)",
+   "main_check": [
+    {
+     "command": "ls internal/worker/configsync; grep -n 'func (c \\*configServer)' internal/gateway/config.go",
+     "result": "apply.go·propose.go·sync.go가 있고 gateway에 ListConfig·FetchConfig·ReportConfig·PublishConfig·ListConfigRevisions·RollbackConfig가 있다"
+    },
+    {
+     "command": "ls context/evidence/P1-GATE/two_mac_run_2",
+     "result": "실제 Mac 두 대의 a–e 단계(게시·충돌·offline·폐기) 출력이 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-003A #15 61091c6, P1-003B #16 464bedd, P1-003C #17 835fc6d, 실제 두 대 실행 #41 2223657·#44 30e43af; internal/worker/configsync/, TestRunFollowsConfiguration, TestRunPublishesWhatWasChanged, TestARollbackReachesEveryPC",
+   "priority": "Low",
+   "risk": "ADR의 한계 목록이 지금의 code와 달라 읽는 사람이 없는 기능으로 안다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때(승인된 ADR의 덧붙임: adr-stale-limits-annotation)",
+   "acceptance": "ADR-014 한계 2에 메운 task를 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr014-l3-signature-verifier",
+   "title": "ADR-014 한계 3 '서명을 검증하는 쪽이 없다'는 P1-003A·P1-004E가 메웠다",
+   "description": "Worker가 gateway의 ListConfig로 public key를 받아 head의 서명을 검증하고(P1-003A), 서버도 listRevisionFiles에서 서명을 검증한 뒤에만 파일 목록을 준다(P1-004E). 남은 부분(암호화되지 않은 0600 서명 key, 탈취를 알아챌 수단 없음)은 승인받는 것 5로 받아들인 한계다.",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 3",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:164"
+   },
+   "original_severity": "none",
+   "record_says": "서버는 서명해 저장할 뿐 읽을 때 검증하지 않고, public key를 전하는 operation이 없다(P1-003)",
+   "main_check": [
+    {
+     "command": "grep -n 'func Verify' internal/configspec/record.go; grep -n 's.Verify' internal/configrepo/revision_files.go",
+     "result": "record.go:73 Verify, revision_files.go:151 `!s.Verify(kind, rev)`이면 거부"
+    },
+    {
+     "command": "grep -n '^25\\. ' docs/security/THREAT_MODEL.md",
+     "result": "열린 위험 25가 '서명은 Worker가 검증하고 public key는 gateway의 ListConfig로 받는다(P1-003A)'로 고쳐 적혀 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-003A #15 61091c6 (TestRefusesWhatIsNotSigned), P1-004E #29 dfdb573 (TestRevisionFilesNeedTheSignature)",
+   "priority": "Low",
+   "risk": "ADR-014의 문장만 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때",
+   "acceptance": "ADR-014 한계 3에 검증하는 쪽을 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr014-l5-git-min-version",
+   "title": "ADR-014 한계 5 'git의 version은 고정하지 않았다'의 받아들이는 쪽 실패는 P1-002B가 막았다",
+   "description": "문법은 알지만 표준이 아닌 file mode를 보지 못하는 git(2.37.2까지)에서 저장소가 그 tree를 받아들이던 것은 git 2.38.0 미만에서 저장소를 열지 않는 확인으로 막혔다. ADR-014 한계 5에는 이미 '뒤에 알게 된 것' 구절이 있다. 남은 것(git·gitleaks parser 결함, sandbox 없음)은 받아들인 한계다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14,
+     28
+    ],
+    "adr": "ADR-014 한계 5",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:166"
+   },
+   "original_severity": "none",
+   "record_says": "저장소는 git 2.38.0 이상에서만 열린다(ADR-028)",
+   "main_check": [
+    {
+     "command": "grep -n 'MinGitVersion' internal/configrepo/git.go",
+     "result": "git.go:56 `MinGitVersion = gitexec.Version{Major: 2, Minor: 38}`, git.go:80 Require"
+    },
+    {
+     "command": "grep -rn 'func TestOpenRefusesAGitThatIsTooOld\\|func TestServeRefusesAnOldGit' internal cmd",
+     "result": "두 test가 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-002B #28 c6d7813, internal/gitexec/version.go, internal/configrepo/git.go:46-80, TestOpenRefusesAGitThatIsTooOld, TestServeRefusesAnOldGit",
+   "priority": "Low",
+   "risk": "없음(문서도 맞춰져 있다).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음",
+   "acceptance": "이미 충족.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr014-l15-linux-host-smoke",
+   "title": "ADR-014 한계 15 '실제 Linux host에서 서버 binary smoke를 돌린 적이 없다(P1-006)'는 CI와 Compose가 덮는다",
+   "description": "지금 CI의 Linux amd64 job이 make check·test-integration(실제 git·gitleaks)·test-e2e(설정 저장소를 켠 실제 Linux binary)·test-compose를 돌리고, Compose 배포가 --config-dir로 설정 저장소를 켠다. 실제 두 Mac 실행도 Compose의 Linux container Control Plane을 썼다. container가 아닌 Linux host에서 손으로 돌린 smoke 기록은 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 15",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:176; context/evidence/P1-002/README.md '하지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "실제 Linux host에서 서버 binary로 smoke를 돌린 적은 없다(P1-006)",
+   "main_check": [
+    {
+     "command": "grep -n 'runs-on\\|make ' .github/workflows/ci.yml",
+     "result": "ubuntu-24.04 job 넷: make check, make test-integration, make test-e2e, make test-compose"
+    },
+    {
+     "command": "grep -n 'config-dir' deploy/compose/compose.yaml scripts/test-e2e.sh",
+     "result": "compose.yaml:72와 test-e2e.sh:70,75가 --config-dir로 설정 저장소를 켠다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": ".github/workflows/ci.yml (linux amd64 job 넷), deploy/compose/compose.yaml:72, scripts/test-e2e.sh:70-75, P1-006 #34 5d13406",
+   "priority": "Low",
+   "risk": "ADR 문장만 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때",
+   "acceptance": "ADR-014 한계 15에 CI·Compose를 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr015-l1-pc-to-control-plane",
+   "title": "ADR-015 한계 1 'PC에서 Control Plane으로는 흐르지 않는다'는 P1-003B가 메웠다",
+   "description": "개인 scope의 고침·새 파일·삭제를 Worker가 올린다. ADR-015의 한계 1과 결정 5의 '다름을 없애려면 지운다'는 개인 scope에서 더는 맞지 않는다(ADR-016 결정 1이 바꿨다).",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 한계 1",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-015.md:102"
+   },
+   "original_severity": "none",
+   "record_says": "PC에서 고친 파일은 '다름'으로 세어질 뿐이고 … (P1-003B)",
+   "main_check": [
+    {
+     "command": "grep -n 'func (c \\*configServer) PublishConfig' internal/gateway/config.go; ls internal/worker/configsync/propose.go",
+     "result": "config.go:392 PublishConfig, propose.go가 있다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-003B #16 464bedd, internal/worker/configsync/propose.go, TestPublishesWhatWasChangedHere, 실제 두 대 실행 2(context/evidence/P1-GATE/two_mac_run_2/)",
+   "priority": "Low",
+   "risk": "ADR-015의 문장만 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때",
+   "acceptance": "ADR-015 한계 1에 ADR-016을 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr015-l6-scope-kind-in-signature",
+   "title": "ADR-015 한계 6 'scope의 종류가 서명에 없다'는 서명 text v2가 닫았다",
+   "description": "ADR-015가 P1-003B로 미룬 것이고 ADR-016 결정 10이 구현했다. 위협 모델 29번은 닫음으로 표시되어 있다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15,
+     16
+    ],
+    "adr": "ADR-015 한계 6",
+    "review_finding": "P1-003A 같은 세션 reviewer #10 (low)",
+    "doc": "docs/adr/ADR-015.md:107"
+   },
+   "original_severity": "low",
+   "record_says": "서명 text에 종류를 넣는 것은 … P1-003B에서 다룬다",
+   "main_check": [
+    {
+     "command": "grep -n 'recordHeader' internal/configspec/record.go",
+     "result": "record.go:16 `const recordHeader = \"aeos-config-revision-v2\"`"
+    },
+    {
+     "command": "grep -n '^29\\. ' docs/security/THREAT_MODEL.md",
+     "result": "'닫음 (P1-003B, ADR-016 결정 10, T-38)'"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-003B #16 464bedd, internal/configspec/record.go:16, TestRecordBytes, TestAScopeShownAsAnotherKind",
+   "priority": "Low",
+   "risk": "없음.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음",
+   "acceptance": "이미 충족(ADR-015 한계 6에 닫혔다는 구절만 없다).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-197"
+  },
+  {
+   "key": "adr015-l16-wss-carries-config-rpcs",
+   "title": "ADR-015 한계 16 'WSS fallback이 설정 RPC도 옮겨야 한다'는 P1-001C가 구현했다",
+   "description": "WSS 경로가 같은 gRPC 서버를 받으므로 Connect와 설정 RPC 여섯이 그대로 지나간다. ADR-033은 아직 '제안'이다(다른 reader의 영역).",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15,
+     42
+    ],
+    "adr": "ADR-015 한계 16",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-015.md:117"
+   },
+   "original_severity": "none",
+   "record_says": "WSS fallback(P1-001C)은 이 세 RPC도 같이 옮겨야 한다",
+   "main_check": [
+    {
+     "command": "grep -n 'ListConfig' docs/adr/ADR-033.md",
+     "result": "결정 5: Connect와 ListConfig·FetchConfig·ReportConfig·PublishConfig·ListConfigRevisions·RollbackConfig의 생성 code·status·deadline이 같다"
+    },
+    {
+     "command": "grep -rn 'func TestWorkerConfigTransport' internal/",
+     "result": "internal/controlplane/gateway_integration_test.go:99"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-001C #42 b9f7638, internal/workertransport/wss.go, TestWorkerConfigTransport",
+   "priority": "Low",
+   "risk": "ADR-015의 문장만 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때",
+   "acceptance": "ADR-015 한계 16에 P1-001C를 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr016-l2-rollback-command-exists",
+   "title": "ADR-016 한계 2 '되돌리는 명령(rollback)은 P1-003C다'는 구현되었다",
+   "description": "줄 단위 병합이 문법을 모른다는 한계는 사용자가 알고 고른 것으로 남는다(승인받는 것 4). '그때까지는 고쳐 다시 올린다'는 부분은 rollback이 생겨 낡았다.",
+   "category": "docs",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16,
+     17
+    ],
+    "adr": "ADR-016 한계 2",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-016.md:132"
+   },
+   "original_severity": "none",
+   "record_says": "되돌리는 명령(rollback)은 P1-003C다. 그때까지는 파일을 고쳐 다시 올리는 것이 방법이다",
+   "main_check": [
+    {
+     "command": "grep -n 'rollbackConfig' api/openapi/openapi.yaml; grep -n 'RollbackConfig' internal/gateway/config.go",
+     "result": "openapi.yaml:1078 rollbackConfig, gateway/config.go:476 RollbackConfig"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-003C #17 835fc6d, TestRollbackMakesTheNextRevision, TestARollbackReachesEveryPC",
+   "priority": "Low",
+   "risk": "ADR-016의 문장만 낡았다.",
+   "target_phase": "none",
+   "activation_condition": "ADR 문장을 고칠 때",
+   "acceptance": "ADR-016 한계 2에 ADR-017을 가리키는 구절이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr016-l13-real-two-pcs",
+   "title": "ADR-016 한계 13 '실제 두 PC에서 돌려 보지 않았다'는 P1-GATE의 실제 Mac 두 대 실행이 채웠다",
+   "description": "개인 scope의 게시·충돌·status·diff·resolve --mine·offline·폐기를 실제 Mac 두 대로 두 번 돌렸다. rollback, 공용 scope, resolve --theirs는 그 실행에 없다(unverified-two-pc-rollback-shared).",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16,
+     41,
+     44
+    ],
+    "adr": "ADR-016 한계 13; ADR-015 '하지 않은 것'",
+    "review_finding": null,
+    "doc": "context/evidence/P1-003A|P1-003B/README.md '하지 않은 것: 실제 두 PC'"
+   },
+   "original_severity": "none",
+   "record_says": "두 번째 macOS PC에서의 실행은 사용자가 해야 한다",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-GATE/two_mac_run_1 context/evidence/P1-GATE/two_mac_run_2",
+     "result": "a–e 단계의 출력 파일(b3_B_config_status.txt, b3_B_config_resolve_mine.txt, d_B_offline.txt, e_revoke.txt 등)이 있다"
+    },
+    {
+     "command": "grep -n '하지 않은 것' context/evidence/P1-GATE/README.md",
+     "result": "179행: `config resolve --theirs`, A 쪽의 충돌 중 diff 등은 하지 않았다"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "context/evidence/P1-GATE/two_mac_run_1·two_mac_run_2, PR #41 2223657, PR #44 30e43af",
+   "priority": "Low",
+   "risk": "evals/CASES.json의 AT-008 remaining과 ADR 문장이 낡았다(at008-remaining-stale).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음",
+   "acceptance": "이미 충족.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr017-l4-preview-before-rollback",
+   "title": "ADR-017 한계 4 '무엇으로 돌아가는지 미리 볼 수 없다'는 P1-004E가 파일 단위에서 풀었다",
+   "description": "REST listRevisionFiles와 화면 /settings/sync가 두 revision의 파일 목록(경로·SHA-256)을 견줘 보인 뒤 되돌린다. ADR-017 한계 4에 그 구절이 이미 있다. 남는 것(파일 내용과 줄 단위 차이, `aeos-worker config history`는 그대로)은 받아들인 한계다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C",
+    "pr": [
+     17,
+     29
+    ],
+    "adr": "ADR-017 한계 4",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-017.md:82"
+   },
+   "original_severity": "none",
+   "record_says": "P1-004E가 파일 단위에서 풀었다(ADR-023) … 남는 것: 파일의 내용과 줄 단위의 차이",
+   "main_check": [
+    {
+     "command": "grep -n 'listRevisionFiles' api/openapi/openapi.yaml; grep -n '^func Test' internal/configrepo/revision_files_integration_test.go",
+     "result": "openapi.yaml:1777, TestRevisionFiles·TestRevisionFilesNeedTheSignature·TestRevisionFilesNeedTheSignedManifest"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-004E #29 dfdb573, internal/configrepo/revision_files.go, TestRevisionFiles",
+   "priority": "Low",
+   "risk": "없음.",
+   "target_phase": "none",
+   "activation_condition": "해당 없음",
+   "acceptance": "이미 충족.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr028-l3-rollback-raw-mode",
+   "title": "ADR-028 한계 3·ADR-017 한계 15의 빈 곳(rollback이 raw file mode를 다시 보지 않음)은 P1-002C가 메웠다",
+   "description": "P1-002B 독립 리뷰가 찾은 D24 미달(옛 git이 남긴 100664 tree로의 rollback이 받아들여짐)을 Store.Restore가 대상 tree를 올리기와 같은 index-pack --strict에 넘겨 막는다. 소유자가 2026-12-22에 PR #32와 ADR-030을 명시 승인하고 직접 merge했다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002B → P1-002C",
+    "pr": [
+     28,
+     32
+    ],
+    "adr": "ADR-028 한계 3, ADR-017 한계 15, ADR-030",
+    "review_finding": "P1-002B 독립 리뷰 1차 Codex L2, 2차 Codex M2 (medium)",
+    "doc": "docs/adr/ADR-028.md:107-114"
+   },
+   "original_severity": "medium",
+   "record_says": "기존 rollback 검증 미비점은 P1-002C에서 보완하는 조건으로 승인",
+   "main_check": [
+    {
+     "command": "grep -n 'checkLikeTheDoor' internal/configrepo/store.go",
+     "result": "store.go:537 Restore가 부르고 573에 정의, 588에서 `index-pack --stdin strictObjects`"
+    },
+    {
+     "command": "grep -rn 'func TestRestoreChecksTheRawTreeAsTheDoorDoes\\|func TestRollbackChecksTheRawTreeAsTheDoorDoes\\|func TestRestoreChecksTheRawTreeFirstAndInTurn' internal/configrepo",
+     "result": "restore_test.go:564·636, rollback_integration_test.go:443"
+    },
+    {
+     "command": "gh pr view 32 --json mergedAt,mergedBy,mergeCommit; gh run list --commit 7534096e",
+     "result": "2026-12-22T05:36:20Z에 소유자가 merge(7534096), main의 CI run 50982471511 success"
+    },
+    {
+     "command": "sed -n 30,38p context/audits/2026-12-22_OWNER_INSTRUCTION_9.md",
+     "result": "'PR #32 — P1-002C 승인 … ADR-030 승인'"
+    }
+   ],
+   "status": "VERIFIED_DONE",
+   "evidence": "P1-002C #32 7534096, internal/configrepo/store.go:533-590, TestRestoreChecksTheRawTreeAsTheDoorDoes, TestRollbackChecksTheRawTreeAsTheDoorDoes, 승인: context/audits/2026-12-22_OWNER_INSTRUCTION_9.md",
+   "priority": "Low",
+   "risk": "code는 끝났고 상태 문서만 낡았다(p1-002c-state-docs-stale).",
+   "target_phase": "none",
+   "activation_condition": "해당 없음",
+   "acceptance": "이미 충족.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-068"
+  },
+  {
+   "key": "adr016-l19-placement-window-exchange-rename",
+   "title": "Worker가 revision을 놓는 순간에 같은 파일에 쓴 내용을 잃는다: P2 adapter 전에 정하기로 한 것",
+   "description": "파일마다 '다시 본다 → rename → 다시 읽는다' 사이에 쓴 저장은 덮어쓰이거나 되돌릴 때 같이 치워진다(게시되지는 않는다). 사람 손에는 드물지만 파일을 자동으로 쓰는 도구에는 드물지 않을 수 있고, 부하를 준 test에서 36회 중 5회 그 틈에 들어갔다. 틈을 없애려면 OS의 맞바꾸기 rename이 필요하고 ADR-016은 P2에서 adapter가 이 directory를 쓰기 전에 정한다고 적었다.",
+   "category": "robustness",
+   "kind": "follow_up",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A, P1-003B",
+    "pr": [
+     15,
+     16
+    ],
+    "adr": "ADR-015 한계 8, ADR-016 한계 19 (승인받는 것 9)",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-016.md:151-153; context/evidence/P1-003B/README.md '최종 검증에서 찾은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "틈을 없애려면 OS의 맞바꾸기 rename … 이 필요하다: P2에서 adapter가 이 directory를 쓰기 전에 정한다",
+   "main_check": [
+    {
+     "command": "grep -rn -i 'renamex\\|RENAME_EXCHANGE\\|RENAME_NOREPLACE\\|Renameat2' internal cmd",
+     "result": "결과 없음: 맞바꾸기 rename은 쓰지 않는다"
+    },
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/apply.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "adapter나 편집 도구가 적용 순간에 쓴 저장을 그 PC에서 잃는다.",
+   "target_phase": "P2",
+   "activation_condition": "P2에서 Runtime adapter(P2-001 이후)가 sync directory를 읽고 쓰기 전",
+   "acceptance": "적용의 rename이 그 사이의 쓰기를 덮어쓰지 않는다는 것(맞바꾸기 rename 또는 다른 방법)이 정해져 ADR에 있고, 그 틈에 쓰는 test가 내용을 잃지 않는다. 그대로 두기로 하면 그 결정이 ADR에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-069"
+  },
+  {
+   "key": "adr016-l16-alternating-publish-guard",
+   "title": "번갈아 게시하는 것을 막는 장치가 없다: P2에서 정하기로 한 것",
+   "description": "두 PC에서 어떤 도구가 적용 직후마다 같은 파일을 PC마다 다른 내용으로 고쳐 쓰면 두 Worker가 30초쯤마다 번갈아 게시해 revision이 쌓인다. 지금 이 directory를 쓰는 도구는 없다. 저장소 크기 한도가 없는 것과 겹친다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16
+    ],
+    "adr": "ADR-016 한계 16 (승인받는 것 9)",
+    "review_finding": "P1-003B 같은 세션 reviewer 1차 #8(a) (low)",
+    "doc": "docs/adr/ADR-016.md:148; docs/security/THREAT_MODEL.md 열린 위험 38"
+   },
+   "original_severity": "low",
+   "record_says": "지금 이 directory를 읽고 쓰는 도구는 없다(adapter는 P2): P2에서 정해야 한다",
+   "main_check": [
+    {
+     "command": "grep -n -i 'alternat\\|flap' internal/worker/configsync/*.go internal/configrepo/*.go internal/gateway/*.go (test 제외)",
+     "result": "결과 없음: 그런 장치가 없다"
+    },
+    {
+     "command": "grep -n '^38\\. ' docs/security/THREAT_MODEL.md",
+     "result": "'P2 adapter가 이 directory를 읽고 쓰기 시작할 때 정해야 한다'"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "adapter가 PC마다 다른 값을 쓰면 revision과 감사 기록이 끝없이 쌓이고 모든 PC가 30초마다 파일을 바꾼다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 adapter가 sync directory에 쓰기 시작하기 전",
+   "acceptance": "같은 경로가 두 Worker 사이에서 되풀이해 바뀌는 것을 알아채 멈추거나 알리는 방법이 ADR에 정해지고 test가 그 되풀이를 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-071"
+  },
+  {
+   "key": "runtime-adapter-real-config",
+   "title": "실제 Runtime 설정(~/.claude, ~/.codex 등)으로의 변환은 P2 adapter다",
+   "description": "P1이 끝나도 같아지는 것은 --sync-dir 아래의 파일뿐이다. 숨김 이름은 revision에 들어갈 수 없어 `.claude/` 아래를 그대로 둘 수 없고, 개인·공용 scope 중 어느 쪽이 이기는지도 adapter가 정한다. AT-008이 PARTIAL로 남는 까닭 가운데 하나다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003A, P1-003B",
+    "pr": [
+     14,
+     15,
+     16
+    ],
+    "adr": "ADR-014 범위 밖, ADR-015 결정 1·한계 2, ADR-016 결정 3·한계 5",
+    "review_finding": null,
+    "doc": "evals/CASES.json AT-008 remaining"
+   },
+   "original_severity": "none",
+   "record_says": "실제 Runtime 설정 파일은 읽지도 쓰지도 않는다. … (P2)",
+   "main_check": [
+    {
+     "command": "grep -n 'adapter' docs/ROADMAP.md docs/TASK_CATALOG.md",
+     "result": "P2: 'provider registry, 공식 CLI/SDK adapters', P2-001 'adapter contract and fake fixture'"
+    },
+    {
+     "command": "ls internal; grep -n '\\.claude\\|\\.codex' internal/worker/configsync/*.go (test 제외)",
+     "result": "internal/에 adapter나 provider package가 없다(audit … worker workerproto workertransport). configsync는 ~/.claude·~/.codex를 가리키지 않는다(결과 없음)"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "High",
+   "risk": "P1의 동기화가 실제 AI CLI의 설정에 닿지 않아 제품의 목적(개발 환경 동기화)이 반만 선다.",
+   "target_phase": "P2",
+   "activation_condition": "P2 진입 승인 뒤 P2-001(adapter contract)",
+   "acceptance": "adapter가 sync directory의 내용을 실제 Runtime 설정으로 옮기고 되옮기며, 두 scope의 우선순위와 숨김 이름의 대응이 ADR에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-076"
+  },
+  {
+   "key": "executable-sync-skill-mcp",
+   "title": "승인된 실행 파일(Skill·MCP·hook)의 동기화는 승인 절차가 생긴 뒤다",
+   "description": "tree의 100755와 symlink를 거부하므로 hook script와 Skill의 실행 파일은 올릴 수 없다. SYNC 명세의 '사용자 승인된 Skill/MCP executable'은 승인 절차가 생긴 뒤의 일로 미뤘다.",
+   "category": "feature",
+   "kind": "phase_carryover",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 범위 밖, 결정 4, 한계 13",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:7,86,174"
+   },
+   "original_severity": "none",
+   "record_says": "승인된 실행 파일의 동기화는 승인 절차가 생긴 뒤의 일이다",
+   "main_check": [
+    {
+     "command": "grep -n 'plugin\\|MCP' docs/ROADMAP.md docs/TASK_CATALOG.md",
+     "result": "P2: 'plugin/MCP quarantine', P2-005 'approved automation API path, plugin quarantine and PTY'"
+    },
+    {
+     "command": "grep -n '100644' internal/worker/configsync/repo.go",
+     "result": "repo.go:246 `fields[0] != \"100644\" || fields[1] != \"blob\"`이면 거부한다: 실행 bit와 symlink는 지금도 들어갈 수 없다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Enhancement",
+   "risk": "Skill·MCP의 실행 파일은 PC마다 손으로 맞춰야 한다.",
+   "target_phase": "P2",
+   "activation_condition": "P2-005(plugin quarantine)에서 실행 파일의 승인 절차가 정해질 때",
+   "acceptance": "승인 절차를 거친 실행 파일만 revision에 들어가고 Worker가 그 승인을 검증한 뒤 실행 bit와 함께 놓는다.",
+   "needs_approval": true,
+   "approval_reason": "새 제품 요구와 보안 정책(실행 파일 승인 절차)",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-077"
+  },
+  {
+   "key": "adr017-l2-policy-version-bump-excludes-history",
+   "title": "PolicyVersion을 올리면 그 전의 revision 전부가 rollback 대상에서 빠진다: 올리는 task가 정하기로 한 것",
+   "description": "manifest가 자기가 쓰인 version을 적고 검사는 지금 version을 요구하므로, version을 올리는 순간 그 전의 모든 revision으로의 rollback이 config_rejected가 된다. Worker도 다른 version의 revision을 받지 않는다. 옛 revision을 어떻게 할지(rollback 때 manifest를 다시 쓸지)는 정하지 않았다.",
+   "category": "feature",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C",
+    "pr": [
+     17
+    ],
+    "adr": "ADR-017 결정 3·한계 2 (승인받는 것 3)",
+    "review_finding": "P1-003C 같은 세션 reviewer #2 (medium, 계약)",
+    "doc": "docs/adr/ADR-017.md:80; context/evidence/P1-003C/README.md 리뷰 표 #2"
+   },
+   "original_severity": "medium",
+   "record_says": "그 task가 옛 revision을 어떻게 할지 … 정해야 한다. 지금은 정하지 않았다",
+   "main_check": [
+    {
+     "command": "grep -rn 'PolicyVersion' internal/configspec/*.go (test 제외); git diff --numstat 835fc6d HEAD -- internal/configspec",
+     "result": "manifest.go:17·120과 record.go:33·51이 version을 manifest와 서명 기록에 넣는다. configspec은 #17 뒤로 바뀌지 않았다(출력 없음): version은 하나뿐이었다"
+    },
+    {
+     "command": "grep -c -i 'policyversion' context/ACTIVE_TASKS.yaml",
+     "result": "1: P1-003C의 acceptance_result가 'PolicyVersion 변경 뒤 … 미검증'이라고 적은 한 줄뿐이다. version을 올리는 task는 없다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "검사 규칙을 고치려고 version을 올리는 날 모든 scope의 rollback 이력이 한꺼번에 쓸 수 없게 된다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "검사 규칙(policyVersion)을 바꾸는 task가 생길 때. P2 adapter가 규칙을 바꾸게 되면 그때",
+   "acceptance": "version을 올리는 ADR이 옛 revision의 rollback(다시 쓰기, 거부 유지 가운데 하나)과 Worker의 이행 절차를 정하고 test가 두 version에 걸친 rollback을 본다.",
+   "needs_approval": true,
+   "approval_reason": "소유자 결정 D24의 귀결을 바꾸거나 유지하는 결정, 서명되는 내용의 변경",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-078"
+  },
+  {
+   "key": "config-repo-growth-gc-size-limit",
+   "title": "설정 저장소는 자라기만 한다: gc도 scope별 크기 한도도 disk 감시도 없고, 위협 모델은 없는 task P1-007을 가리킨다",
+   "description": "서버는 git gc를 돌리지 않고 게시마다 pack이 하나 생긴다. 인증서나 게시 권한을 가진 쪽은 호출 제한 안에서 revision을 계속 쌓을 수 있고 revision은 지울 수 없다. 위협 모델 34번은 'P1-007의 운영 지표에서 다룬다'고 적었지만 P1-007은 저장소 어디에도 없는 task다. 지금의 대응은 서버를 멈추고 손으로 git gc를 돌리는 runbook뿐이다.",
+   "category": "ops",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003B, P1-003C",
+    "pr": [
+     14,
+     16,
+     17
+    ],
+    "adr": "ADR-014 결정 7·한계 7, ADR-016 한계 9, ADR-017 한계 14",
+    "review_finding": null,
+    "doc": "docs/security/THREAT_MODEL.md:135 (열린 위험 34); docs/runbooks/RECOVERY.md:61"
+   },
+   "original_severity": "none",
+   "record_says": "host의 disk 감시와 scope별 한도는 아직 없다(P1-007의 운영 지표에서 다룬다)",
+   "main_check": [
+    {
+     "command": "grep -rn 'P1-007' --include=*.md --include=*.yaml --include=*.csv .",
+     "result": "docs/security/THREAT_MODEL.md:135 한 곳뿐: ACTIVE_TASKS·P1_PLAN·TASK_CATALOG에 P1-007이 없다"
+    },
+    {
+     "command": "grep -rn -i '\"gc\"\\|repoSizeLimit\\|maxRepo' internal/configrepo/*.go; ls internal/telemetry",
+     "result": "결과 없음. telemetry에는 class.go·trace.go뿐이고 disk·저장소 크기 지표가 없다"
+    },
+    {
+     "command": "grep -n 'git gc' docs/runbooks/RECOVERY.md",
+     "result": "61행: 서버를 멈추고 scope마다 손으로 gc"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "오래 쓴 설치나 번갈아 게시·되풀이 rollback이 disk를 채우고 git 명령이 30초 제한에 걸린다.",
+   "target_phase": "P2",
+   "activation_condition": "P2의 'P1에서 남은 개선'으로. adapter가 자동 게시를 늘리기 전",
+   "acceptance": "위협 모델 34번이 실제 task를 가리키고, 저장소 크기를 보는 지표나 경고가 있으며, scope별 한도와 정리(주기 gc)의 방침이 ADR에 있다.",
+   "needs_approval": true,
+   "approval_reason": "scope별 한도는 게시를 거부하는 새 제품 동작이고 revision 보존 정책에 닿는다(지표와 task 등록만이면 승인 대상이 아니다)",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-079"
+  },
+  {
+   "key": "config-rest-rate-limit",
+   "title": "REST의 설정 올리기와 rollback에 요청 수 제한이 없다",
+   "description": "구성원은 16 MiB bundle을 계속 올려 검사 자리 넷을 차지할 수 있고, rollback은 작은 요청 하나로 gitleaks를 두 번 돌리고 revision을 쌓는다. Worker의 길에는 인증서마다 10초에 40번·한 번에 하나의 제한이 있지만 REST에는 없다. ADR-017은 승인받는 것 9로 이 한계를 받아들였고 후속을 약속한 기록은 없다.",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003C",
+    "pr": [
+     14,
+     17
+    ],
+    "adr": "ADR-014 한계 6, ADR-017 한계 7 (승인받는 것 9)",
+    "review_finding": null,
+    "doc": "docs/security/THREAT_MODEL.md 열린 위험 26·42 (12번과 같은 종류)"
+   },
+   "original_severity": "none",
+   "record_says": "REST의 rollback에는 요청 수 제한이 없다(올리기와 같다: ADR-014 한계 6번)",
+   "main_check": [
+    {
+     "command": "grep -rn -i 'rate.\\?limit\\|ratelimit\\|요청 수 제한' internal/controlplane/*.go internal/configrepo/*.go (test 제외)",
+     "result": "결과 없음"
+    },
+    {
+     "command": "grep -n 'maxChecks\\|checks:' internal/configrepo/store.go",
+     "result": "store.go:247 `checks: make(chan struct{}, maxChecks)`: 동시 검사 수 제한만 있다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "게시 권한이 있는 한 사람이 다른 사람의 올리기를 늦추고 revision·감사 기록을 쌓는다(인증된 구성원에 한한다).",
+   "target_phase": "P2",
+   "activation_condition": "여러 구성원이 한 Control Plane을 쓰기 시작할 때, 또는 REST 전체의 요청 수 제한(위협 모델 12번)을 정할 때 같이",
+   "acceptance": "구성원별 올리기·rollback 횟수 제한이 있고 넘으면 정해진 오류로 답하며 test가 그것을 본다(정하면).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ADR-014 한계 6",
+     "gist": "올리기: 16 MiB bundle을 계속, 검사 자리 4개",
+     "check": "grep 결과 없음"
+    },
+    {
+     "id": "ADR-017 한계 7",
+     "gist": "rollback: 두 revision 사이를 번갈아",
+     "check": "grep 결과 없음"
+    },
+    {
+     "id": "ADR-016 한계 9(앞 절)",
+     "gist": "Worker의 게시 제한은 gateway의 것뿐",
+     "check": "internal/gateway/config.go의 호출 제한은 그대로다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-030"
+  },
+  {
+   "key": "publish-holds-db-tx-while-git-runs",
+   "title": "게시는 DB transaction(scope 잠금, membership 잠금)을 잡은 채 git을 실행한다",
+   "description": "같은 scope에 몰린 게시는 DB 연결을 하나씩 잡고 git 명령(시한 30초)을 기다린다. ADR-014는 한계로만 적었고 후속을 약속하지 않았다. Worker가 많아지고 자동 게시가 늘면 연결 pool과 scope 잠금의 대기가 병목이 된다.",
+   "category": "performance",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 8",
+    "review_finding": "P1-002 같은 세션 reviewer의 확인하지 못한 의심",
+    "doc": "docs/adr/ADR-014.md:169"
+   },
+   "original_severity": "none",
+   "record_says": "같은 scope에 몰린 게시는 DB 연결을 하나씩 잡고 기다린다",
+   "main_check": [
+    {
+     "command": "grep -n 'pg_advisory_xact_lock\\|store.Promote' internal/configrepo/service.go",
+     "result": "service.go:381에서 transaction 범위의 잠금을 잡고 416에서 같은 transaction 안에서 store.Promote(git pack-objects·index-pack)를 부른다"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "여러 Worker가 한꺼번에 게시하면 DB 연결이 git을 기다리며 묶인다.",
+   "target_phase": "P3",
+   "activation_condition": "P3에서 동시성·여러 Worker의 게시 경합을 다룰 때(재서 병목이면)",
+   "acceptance": "게시 경합을 부하로 잰 수치가 있고, 병목이면 git 실행을 transaction 밖으로 옮기는 설계가 ADR에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "low",
+   "registered_as": "BL-080"
+  },
+  {
+   "key": "shared-scope-publish-client-tool",
+   "title": "공용 scope에 게시할 client 도구가 없다",
+   "description": "공용 scope는 '로그인으로만' 게시한다(사용자 결정 D16). 그런데 브라우저는 bundle을 만들 수 없고 manifest를 만들어 주는 도구도 없다: owner·admin은 `.aeos/manifest.json`이 든 commit을 손으로 만들어 git bundle로 올리고 REST를 직접 불러야 한다. Worker가 첫 client가 된 것은 개인 scope뿐이다. runbook은 '로그인해서 게시한다'고만 적는다.",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 결정 1·한계 12, ADR-015 결정 2",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:173; docs/runbooks/RECOVERY.md:72,92"
+   },
+   "original_severity": "none",
+   "record_says": "manifest를 만들어 주는 client 도구도 없다(테스트와 smoke는 script로 만든다)",
+   "main_check": [
+    {
+     "command": "grep -rl 'manifest.json' cmd scripts internal/gatesmoke docs/runbooks web/src web/app",
+     "result": "docs/runbooks/RECOVERY.md뿐: manifest·bundle을 만드는 명령이나 화면이 없다"
+    },
+    {
+     "command": "grep -rn -i 'bundle create\\|git bundle' docs/runbooks scripts internal/gatesmoke",
+     "result": "RECOVERY.md:49의 복구 문맥 한 곳뿐: 공용 scope에 게시하는 절차가 없다"
+    },
+    {
+     "command": "grep -rln 'uploadConfigBundle\\|publishConfig\\|/bundles' web (node_modules 제외)",
+     "result": "web/e2e/console.spec.ts뿐: 화면에는 올리기가 없다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "tenant 공용 설정을 실제로 쓰려면 운영자가 Git 객체와 manifest를 손으로 만들어야 해서 공용 scope가 사실상 쓰이지 않는다.",
+   "target_phase": "P2",
+   "activation_condition": "공용 scope를 실제로 쓰려 할 때. P2 adapter가 두 scope의 우선순위를 정할 때 같이",
+   "acceptance": "로그인한 owner·admin이 directory 하나를 공용 scope의 다음 revision으로 게시하는 길(CLI 명령이나 화면)이 있고 runbook에 있다.",
+   "needs_approval": true,
+   "approval_reason": "새 제품 기능(새 CLI 인증 경로 또는 새 API)이다",
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-081"
+  },
+  {
+   "key": "ci-preflight-git-boundary-wording",
+   "title": "scripts/ci-preflight.sh의 주석과 진단 문구가 잰 경계(2.37.3)와 다르고, 제품과 읽는 규칙이 다르다",
+   "description": "preflight는 2.38 미만의 git에 '표준이 아닌 file mode를 거부하지 않는다'고 말하지만 2.37.3–2.37.7은 거부한다(잰 것). 거부 판단은 제품과 같고 틀린 것은 까닭의 설명이다. version을 읽는 규칙도 아홉 꼴에서 제품(internal/gitexec)과 답이 갈린다. 검증 script가 gate라 P1-002B가 고치지 않았다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002B",
+    "pr": [
+     28
+    ],
+    "adr": "ADR-028 한계 6, 승인받는 것 2·6",
+    "review_finding": "P1-002B 독립 리뷰 1차 Claude M1의 남은 부분, 2차 Codex L2·Claude N2, 3차 열린 low 3",
+    "doc": "docs/adr/ADR-028.md:117-128"
+   },
+   "original_severity": "low",
+   "record_says": "이 PR은 그 script를 고치지 않았다: 고치려면 gate의 변경으로 승인이 필요하다",
+   "main_check": [
+    {
+     "command": "grep -n -i '2\\.38\\|does not refuse\\|tidied' scripts/ci-preflight.sh",
+     "result": "22–23행의 주석 'git before 2.38 does not see such a mode at all'과 58행의 'it does not refuse a non-canonical file mode'가 그대로다"
+    },
+    {
+     "command": "git log --oneline -- scripts/ci-preflight.sh",
+     "result": "5d13406(#34), 5ad04ab(#36), a6b2c85(#22)뿐이고 22–23행과 58행의 문구는 그대로다"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "2.37.3–2.37.7의 runner를 쓰는 사람이 틀린 까닭을 읽는다. 두 parser가 갈라진 채 남는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "scripts/ci-preflight.sh를 다음에 고칠 때",
+   "acceptance": "preflight의 주석과 진단 문구가 잰 경계를 말하고(또는 까닭을 말하지 않고), 제품과 preflight가 같은 입력에 같은 답을 내는지 보는 검사가 있거나 차이가 문서에 남는다.",
+   "needs_approval": true,
+   "approval_reason": "품질 gate의 변경(scripts/의 검증 script)",
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-082"
+  },
+  {
+   "key": "git-min-version-2-37-3-alternative",
+   "title": "git 최소 version을 잰 경계인 2.37.3으로 내리는 대안",
+   "description": "ADR-028 '승인받는 것' 2의 선택지였다. 소유자는 2.38.0을 승인했고 이 대안은 고르지 않았다.",
+   "category": "ops",
+   "kind": "owner_decision_pending",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002B",
+    "pr": [
+     28
+    ],
+    "adr": "ADR-028 결정 2, 승인받는 것 2",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-028.md:3,137"
+   },
+   "original_severity": "none",
+   "record_says": "가장 낮은 version은 2.38.0이고 2번의 대안(2.37.3)은 고르지 않았다",
+   "main_check": [
+    {
+     "command": "sed -n 3p docs/adr/ADR-028.md; grep -n 'MinGitVersion =' internal/configrepo/git.go",
+     "result": "상태 줄이 '2번의 대안(2.37.3)은 고르지 않았다'고 적고, code는 2.38이다"
+    }
+   ],
+   "status": "REJECTED",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "없음.",
+   "target_phase": "none",
+   "activation_condition": "소유자가 다시 꺼낼 때만",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-083"
+  },
+  {
+   "key": "adr015-l3-poll-interval-duplicate-p1-003e",
+   "title": "head가 바뀐 뒤 Worker가 알기까지 한 주기(15초)가 걸리고 주기를 바꾸는 flag가 없다",
+   "description": "ADR-015 한계 3과 ADR-016 결정 4·한계 11(변경이 멈춘 뒤 15–35초 뒤에 올린다)이다. P1-GATE가 '편집 기준이면 30초를 보장할 수 없다'고 재었고, P1-003E(ADR-034, PR #45: 빠른 변경 감지와 AwaitConfig)가 이것을 다룬다. 그 PR은 아직 main에 없다.",
+   "category": "performance",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A, P1-003B",
+    "pr": [
+     15,
+     16
+    ],
+    "adr": "ADR-015 결정 3·한계 3, ADR-016 결정 4·한계 11",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-015.md:104; context/ACTIVE_TASKS.yaml P1-GATE note"
+   },
+   "original_severity": "none",
+   "record_says": "밀어 주는 알림은 없다: head가 바뀐 뒤 Worker가 알기까지 최대 한 주기가 걸린다",
+   "main_check": [
+    {
+     "command": "grep -n 'DefaultInterval' internal/worker/configsync/sync.go; grep -n -i 'interval' cmd/worker/main.go",
+     "result": "sync.go:133 `DefaultInterval = 15 * time.Second`, cmd/worker/main.go에 주기 flag 없음"
+    },
+    {
+     "command": "gh pr list --state open",
+     "result": "#45 'P1-003E: 저장부터 다른 PC 적용까지 30초 — 빠른 변경 감지와 AwaitConfig (ADR-034)'가 열려 있다"
+    }
+   ],
+   "status": "DUPLICATE",
+   "evidence": "P1-003E (PR #45, branch agent/P1-003E-1, 미병합): 다른 reader의 영역",
+   "priority": "High",
+   "risk": "PRD의 30초 수렴 목표를 편집 기준으로는 지키지 못한다.",
+   "target_phase": "P1",
+   "activation_condition": "P1-003E의 리뷰·승인",
+   "acceptance": "P1-003E의 수용 기준을 따른다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-075"
+  },
+  {
+   "key": "blocked-scope-recovery-procedure",
+   "title": "SQL로 넣은 revision 행 때문에 막힌 scope를 푸는 절차가 없다",
+   "description": "애플리케이션 DB role로 임의 SQL을 실행하는 구성원이 넣은 행은 서명이 맞지 않고 저장소에 commit이 없어 그 scope의 올리기가 계속 503이 된다. 행은 애플리케이션 role로 지울 수 없고 '복구는 소유자 role로 손으로 해야 하고 절차가 없다'. 이 한계 자체는 승인받는 것 6으로 받아들였다. 제안 task P1-004H(설정 저장소 복구 runbook)는 DB보다 옛 저장소·없는 저장소·짝이 깨진 pack을 다루고 이 경우는 수용 기준에 없다.",
+   "category": "ops",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 4 (승인받는 것 6)",
+    "review_finding": "P1-002 같은 세션 reviewer #6 (medium): 고치지 않음",
+    "doc": "docs/adr/ADR-014.md:165; docs/security/THREAT_MODEL.md 열린 위험 27; docs/runbooks/RECOVERY.md:49"
+   },
+   "original_severity": "medium",
+   "record_says": "복구는 소유자 role로 손으로 해야 하고 절차가 없다",
+   "main_check": [
+    {
+     "command": "sed -n 49p docs/runbooks/RECOVERY.md",
+     "result": "'revision 행은 지울 수 없으므로(권한이 없다) 소유자 role로 처리해야 하고, 그 절차는 아직 없다'"
+    },
+    {
+     "command": "ACTIVE_TASKS.yaml의 P1-004H acceptance",
+     "result": "'DB보다 옛 저장소에 commit을 되돌리는 절차, 저장소가 없는 scope, 짝이 깨진 pack·index를 고치는 명령과 그 명령을 실제로 치는 test': SQL로 넣은 행의 제거는 없다"
+    },
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- db/migrations/00006_config_revisions.sql",
+     "result": "출력 없음: DB의 보호는 그대로다(순서만 지킨다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "그 일이 생기면 운영자가 절차 없이 소유자 role로 revision 행을 손으로 고쳐야 하고 그 scope는 그동안 막혀 있다.",
+   "target_phase": "P2",
+   "activation_condition": "P1-004H를 시작할 때 그 수용 기준에 넣는다",
+   "acceptance": "runbook에 그 scope를 알아보는 법과 소유자 role로 푸는 순서(되돌릴 수 없는 것 포함)가 있고, 그 순서를 실제로 치는 test나 훈련 기록이 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-084"
+  },
+  {
+   "key": "adr015-l17-moved-code-tests-still-in-configrepo",
+   "title": "configspec·gitexec으로 옮긴 code의 test 일부가 아직 internal/configrepo에 있다",
+   "description": "pack 검사, manifest 읽기, 기기 경로, git 실행 환경의 test가 옮긴 package가 아니라 configrepo에 있다. Worker binary만 고치는 사람이 그 test를 찾지 못하고, configspec만 돌리면 그 보호가 돌지 않는다.",
+   "category": "test",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 한계 17",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-015.md:118"
+   },
+   "original_severity": "none",
+   "record_says": "옮긴 code의 test 일부는 아직 internal/configrepo에 있다",
+   "main_check": [
+    {
+     "command": "grep -rn '^func TestInspectPack\\|^func TestManifestReadsOneWay\\|^func TestDevicePaths\\|^func TestGitIgnoresTheEnvironment' internal/",
+     "result": "넷 모두 internal/configrepo(hardening_test.go:115·902·948, store_test.go:586)에 있다"
+    },
+    {
+     "command": "grep -n '^func Test' internal/configspec/*_test.go internal/gitexec/*_test.go",
+     "result": "configspec에는 TestCheckContent·TestBuildManifestOfSums·TestRecord*·TestVerifyAndKeyID뿐, gitexec에는 version test와 TestAFailureHasACauseForTheLog뿐"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "옮긴 package의 보호가 다른 package의 test에 기대고 있다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/configspec이나 internal/gitexec을 다음에 고칠 때",
+   "acceptance": "pack 검사·manifest·기기 경로·git 환경의 test가 그 code가 있는 package에서 돈다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "pr40-staging-sweep-clock-backlog",
+   "title": "PR #40이 backlog로 남긴 것: staging 정리가 벽시계에 기댄다",
+   "description": "TestStagingIsBounded를 고친 PR #40의 두 reviewer가 낸 low 넷과 작성자가 적은 제품 쪽 하나다. PR은 'backlog로 적는다'고 했지만 main의 어느 문서에도 적혀 있지 않다(PR 본문에만 있다).",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     40
+    ],
+    "adr": null,
+    "review_finding": "PR #40 a94508c: Codex CLI low 2, 새 문맥 Claude low 2",
+    "doc": "PR #40 본문 '남는 것', '열린 low 넷'"
+   },
+   "original_severity": "low",
+   "record_says": "열린 low 넷은 고치지 않았다 … backlog로 적는다",
+   "main_check": [
+    {
+     "command": "grep -rn 'sweepDue\\|시계가 뒤로' context/*.md context/ACTIVE_TASKS.yaml docs/",
+     "result": "sweepDue에 대한 기록 없음(ADR-015의 Worker 쪽 문장 하나만 걸린다): backlog에 적히지 않았다"
+    },
+    {
+     "command": "grep -n 'sweepDue\\|due := ' internal/configrepo/store.go",
+     "result": "store.go:1316 `due := s.now().Sub(s.lastSweep) >= sweepEvery`: 시계가 뒤로 가면 음수라 그만큼 sweep이 미뤄진다(319·500행의 올리기·rollback 때만 부른다)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "시계가 뒤로 간 host에서 기한 지난 staging의 정리가 늦어진다(게시되지는 않는다).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/configrepo/store.go의 staging을 다음에 고칠 때",
+   "acceptance": "시계가 뒤로 가도 sweep과 만료가 미뤄지지 않거나 그 동작이 문서에 있고, test가 주어진 시계로 store를 여는 helper를 쓴다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "작성자: sweepDue",
+     "gist": "now - lastSweep이 음수면 sweep을 미룬다",
+     "check": "store.go:1316 그대로"
+    },
+    {
+     "id": "Codex low 2",
+     "gist": "저장된 staging 시각(StagedAt)이 벽시계라 시계가 뒤로 가면 만료가 늦다",
+     "check": "store.go:433 `staged.StagedAt = s.now()`, 1205·1306 `now.Before(st.ExpiresAt())` 그대로"
+    },
+    {
+     "id": "Claude low 1",
+     "gist": "test가 store의 private field(lastSweep)를 직접 고친다: 주어진 시계로 여는 helper가 낫다",
+     "check": "hardening_test.go:781-783 `s.mu.Lock(); s.lastSweep = at`"
+    },
+    {
+     "id": "Claude low 2",
+     "gist": "sweep이 받는 중인 upload와 만들다 만 저장소를 파일의 수정 시각과 견준다",
+     "check": "store.go:1299·1343 `now.Sub(info.ModTime()) > 15*time.Minute`"
+    },
+    {
+     "id": "Codex low 1",
+     "gist": "test 주석의 경계는 '08:50 뒤'가 정확하다",
+     "check": "hardening_test.go:778-780의 주석은 'came within sweepEvery of … (2026-12-22 08:50 UTC)'"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "p1-002c-state-docs-stale",
+   "title": "P1-002C는 main에 있고 승인되었는데 상태 문서와 ADR-030의 상태 줄은 '리뷰 중·제안'이다",
+   "description": "PR #32는 2026-12-22에 소유자가 직접 merge했고(7534096) 같은 날 ADR-030을 글로 승인했다. 그런데 ACTIVE_TASKS의 P1-002C는 IN_REVIEW·merged NO이고, HANDOFF '지금 상태'의 첫 항목은 'PR #32가 열려 있고 리뷰 중이다', PROJECT_STATUS에는 merge 줄이 없고, ADR-030은 '제안(명시 승인 대상)'이다. AGENTS.md는 이 문서들을 먼저 읽으라고 한다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002C",
+    "pr": [
+     32
+    ],
+    "adr": "ADR-030 상태 줄",
+    "review_finding": "PR #32 2차 Codex R4 (low): merge 뒤의 문서 PR에서 고친다",
+    "doc": "context/ACTIVE_TASKS.yaml P1-002C; context/HANDOFF.md:66; context/PROJECT_STATUS.md:89; docs/adr/ADR-030.md:3"
+   },
+   "original_severity": "low",
+   "record_says": "main을 합친 뒤에도 기록의 몇 문장이 합치기 전의 base를 말한다. merge 뒤의 문서 PR에서 고친다",
+   "main_check": [
+    {
+     "command": "python3로 context/ACTIVE_TASKS.yaml의 P1-002C를 읽음",
+     "result": "status IN_REVIEW, delivery.ci PENDING, review PENDING, approval PENDING, merged NO, main_verified NO"
+    },
+    {
+     "command": "gh pr view 32 --json mergedAt,mergedBy,mergeCommit",
+     "result": "MERGED 2026-12-22T05:36:20Z, 소유자, 7534096"
+    },
+    {
+     "command": "grep -n 'P1-002C' context/PROJECT_STATUS.md context/HANDOFF.md",
+     "result": "PROJECT_STATUS 89행 'P1-002C IN_REVIEW'가 마지막이고 merge 줄이 없다. HANDOFF 66행 'PR #32가 열려 있고 리뷰 중이다'"
+    },
+    {
+     "command": "sed -n 3p docs/adr/ADR-030.md; sed -n 30,38p context/audits/2026-12-22_OWNER_INSTRUCTION_9.md",
+     "result": "ADR-030 '상태: 제안 (명시 승인 대상)'. 소유자의 글은 'ADR-030 승인'"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "다음 agent가 끝난 task를 리뷰 중으로 읽고 PR #32를 기다리거나 다시 한다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서 전의 문서 정합화",
+   "acceptance": "ACTIVE_TASKS의 P1-002C가 DONE이고 delivery의 여덟 단계가 실제와 같으며, HANDOFF·PROJECT_STATUS에 merge와 main CI(run 50982471511)가 있고, ADR-030의 상태 줄이 승인과 그 근거를 말한다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "ACTIVE_TASKS P1-002C",
+     "gist": "IN_REVIEW, merged NO",
+     "check": "위"
+    },
+    {
+     "id": "HANDOFF:66, PROJECT_STATUS:89",
+     "gist": "열려 있고 리뷰 중",
+     "check": "위"
+    },
+    {
+     "id": "ADR-030:3",
+     "gist": "상태 '제안'",
+     "check": "위"
+    },
+    {
+     "id": "evidence/P1-002C/README.md:3-5",
+     "gist": "'ADR-030 (제안…)', '독립 리뷰, push·PR, CI, 사용자 승인은 아직이다'",
+     "check": "sed -n 3,5p로 확인"
+    },
+    {
+     "id": "evidence/P1-002B/README.md:3",
+     "gist": "'ADR-028 (제안, 사용자 승인 전)': ADR-028은 2026-12-21에 승인되었다",
+     "check": "sed -n 3p로 확인"
+    },
+    {
+     "id": "ACTIVE_TASKS P1-003C acceptance_result 끝",
+     "gist": "'ADR-017은 제안 상태이고 사용자 승인을 기다린다': 같은 항목의 merged는 '같은 날 ADR-017 승인'",
+     "check": "python3로 읽어 확인"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-037"
+  },
+  {
+   "key": "at008-remaining-stale",
+   "title": "evals/CASES.json의 AT-008 'remaining'이 실제 두 PC 실행 전의 문장이다",
+   "description": "AT-008은 PARTIAL이고 remaining은 '실제 두 PC에서의 실행(검증은 한 host…)'을 남은 것으로 적는다. 실제 Mac 두 대 실행은 두 번 했다. 남은 것은 P2 adapter와 독립 검증이다. verified_by는 self, verified_at은 2026-12-21이다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A–C, P1-GATE",
+    "pr": [
+     15,
+     16,
+     17,
+     41,
+     44
+    ],
+    "adr": null,
+    "review_finding": null,
+    "doc": "evals/CASES.json AT-008; docs/TRACEABILITY.csv:9"
+   },
+   "original_severity": "none",
+   "record_says": "남은 것: 실제 Runtime 설정으로의 변환(P2 adapter …), 실제 두 PC에서의 실행 …, 독립 검증",
+   "main_check": [
+    {
+     "command": "sed -n 84,100p evals/CASES.json",
+     "result": "status PARTIAL, remaining에 '실제 두 PC에서의 실행(검증은 한 host에서 state·sync directory를 나눈 Worker들이다)', verified_at 2026-12-21"
+    },
+    {
+     "command": "ls context/evidence/P1-GATE/two_mac_run_2",
+     "result": "실제 두 대 실행 2의 증거가 main에 있다(#44)"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "gate 보고서가 이미 한 검증을 남은 것으로 센다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서를 쓸 때",
+   "acceptance": "AT-008의 remaining과 evidence가 실제 두 대 실행을 가리키고 남은 것이 P2 adapter와 독립 검증으로 적혀 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-010"
+  },
+  {
+   "key": "adr-stale-limits-annotation",
+   "title": "승인된 ADR-014–017의 한계 가운데 뒤 task가 메운 것에 그 구절이 없다",
+   "description": "ADR-014 한계 5, ADR-017 한계 4·15, ADR-028 한계 3에는 '뒤에 알게 된 것'이나 메운 task가 덧붙어 있지만 아래 항목들은 승인 때의 문장 그대로다. 승인된 ADR의 문장을 고치는 것은 PR #28과 #32에서 명시 승인 대상으로 다뤘다.",
+   "category": "docs",
+   "kind": "doc_mismatch",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003A, P1-003B, P1-003C",
+    "pr": [
+     14,
+     15,
+     16,
+     17
+    ],
+    "adr": "ADR-014 한계 2·3·15, ADR-015 한계 1·6·16, ADR-016 한계 2·13, ADR-017 한계 16",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md, ADR-015.md, ADR-016.md, ADR-017.md '한계'"
+   },
+   "original_severity": "none",
+   "record_says": "(PR #28) 관련 기존 ADR 수정 승인",
+   "main_check": [
+    {
+     "command": "grep -n 'P1-GATE\\|two_mac\\|P1-001C\\|ADR-033' docs/adr/ADR-014.md docs/adr/ADR-015.md docs/adr/ADR-016.md docs/adr/ADR-017.md",
+     "result": "ADR-015:7·117과 ADR-016:6만 걸린다(승인 때의 '범위 밖: WSS fallback(P1-001C)' 문장이다): 실제 두 대 실행이나 메운 task를 가리키는 덧붙임은 없다"
+    },
+    {
+     "command": "sed -n 163,164p docs/adr/ADR-014.md",
+     "result": "'두 PC는 아직 수렴하지 않는다', '서명을 검증하는 쪽이 없다' 그대로"
+    }
+   ],
+   "status": "NEEDS_APPROVAL",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "ADR을 읽는 사람이 이미 있는 기능을 없는 것으로 안다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서 전의 문서 정합화(한 PR로)",
+   "acceptance": "각 한계 끝에 메운 task·ADR·증거를 가리키는 구절이 있고 승인 때의 문장은 남아 있다.",
+   "needs_approval": true,
+   "approval_reason": "승인된 ADR 본문의 수정(PR #28·#32의 선례: 사용자 승인 항목)",
+   "members": [
+    {
+     "id": "ADR-014 한계 2",
+     "gist": "두 PC 수렴",
+     "check": "adr014-l2-two-pcs-converge"
+    },
+    {
+     "id": "ADR-014 한계 3",
+     "gist": "서명 검증하는 쪽",
+     "check": "adr014-l3-signature-verifier"
+    },
+    {
+     "id": "ADR-014 한계 15",
+     "gist": "Linux 실행",
+     "check": "adr014-l15-linux-host-smoke"
+    },
+    {
+     "id": "ADR-015 한계 1",
+     "gist": "PC→Control Plane",
+     "check": "adr015-l1-pc-to-control-plane"
+    },
+    {
+     "id": "ADR-015 한계 6",
+     "gist": "scope 종류와 서명(ADR-016 결정 10이 닫음)",
+     "check": "adr015-l6-scope-kind-in-signature"
+    },
+    {
+     "id": "ADR-015 한계 16",
+     "gist": "WSS의 설정 RPC",
+     "check": "adr015-l16-wss-carries-config-rpcs"
+    },
+    {
+     "id": "ADR-016 한계 2·13",
+     "gist": "rollback 명령, 실제 두 PC",
+     "check": "adr016-l2-rollback-command-exists, adr016-l13-real-two-pcs"
+    },
+    {
+     "id": "ADR-017 한계 16",
+     "gist": "실제 두 PC(rollback은 아직)",
+     "check": "unverified-two-pc-rollback-shared"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-088"
+  },
+  {
+   "key": "p1-003a-review2-two-workers-one-sync-dir",
+   "title": "한 sync directory를 두 Worker(서로 다른 state directory)가 쓰는 것은 막지 않는다",
+   "description": "lock은 state directory에 있어 같은 state directory의 두 process만 막는다. 다른 state directory의 두 Worker가 같은 sync directory를 가리키면 서로의 파일을 '다름'으로 보거나 임시 파일을 지운다(틀린 내용이 자리에 남지는 않게 했다). 승인받는 것 5로 받아들였다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 한계 7 (승인받는 것 5)",
+    "review_finding": "P1-003A 같은 세션 reviewer #2 (medium): 일부만 고침",
+    "doc": "docs/adr/ADR-015.md:108"
+   },
+   "original_severity": "medium",
+   "record_says": "한 sync directory를 두 Worker가 쓰는 것은 지원하지 않는다",
+   "main_check": [
+    {
+     "command": "cat internal/worker/configsync/lock_unix.go (요지); git diff --numstat 835fc6d HEAD -- internal/worker/configsync/lock_unix.go internal/worker/configsync/lock_other.go",
+     "result": "출력 없음: lock은 #17 뒤로 바뀌지 않았다. sync directory 쪽 lock은 없다"
+    },
+    {
+     "command": "grep -n 'aeos-dir' docs/adr/ADR-016.md",
+     "result": "개인 scope에는 P1-003B의 표식 `.aeos-dir`가 있어 장부와 directory가 다르면 삭제를 게시하지 않는다(다른 문제를 막는 장치다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "잘못 설정한 PC에서 두 Worker가 서로의 파일을 다름·충돌로 본다(내용은 잃지 않는다).",
+   "target_phase": "none",
+   "activation_condition": "한 PC에서 Worker를 여럿 띄우는 구성(P3의 worker 다중화)을 지원하게 될 때",
+   "acceptance": "지원하기로 하면 sync directory 쪽에도 lock이나 표식 확인이 있고 test가 두 Worker를 띄워 본다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-089"
+  },
+  {
+   "key": "p1-003a-review4-pc-side-pack-failures",
+   "title": "Worker가 git의 pack 거부가 pack 탓인지 PC 탓인지 가리는 것은 '저장소에 쓸 수 있는가'와 '끝까지 돌았는가'까지다",
+   "description": "그 밖의 PC 쪽 원인은 pack.invalid로 보고되어 거부로 기억되고 1시간 뒤에야 다시 시도된다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 결정 4·한계 11",
+    "review_finding": "P1-003A 같은 세션 reviewer #4 (medium): 고쳤고 나머지는 한계",
+    "doc": "docs/adr/ADR-015.md:112"
+   },
+   "original_severity": "medium",
+   "record_says": "그 밖의 PC 쪽 원인은 pack.invalid로 보고되고 1시간 뒤 다시 시도된다",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/repo.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    },
+    {
+     "command": "git show --stat 5e8a496 -- internal/worker/configsync/sync.go",
+     "result": "P1-004B가 sync.go의 오류 분류(log의 errorClass)를 고쳤다(+46). 거부를 기억하는 규칙을 바꿨는지는 읽지 않았다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "PC 쪽 일시 고장이 한 시간 동안 설정을 받지 못하게 한다.",
+   "target_phase": "none",
+   "activation_condition": "현장에서 pack.invalid가 PC 탓으로 나오는 사례가 생길 때",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-089"
+  },
+  {
+   "key": "p1-003b-review4-file-dir-switch-on-pc",
+   "title": "PC에서 파일을 같은 이름의 directory로(또는 반대로) 한 번에 바꾸면 올라가지 않는다",
+   "description": "새 쪽은 path.case_conflict, 옛 쪽은 file.unsafe로 남는다. 먼저 지우고 그것이 게시된 뒤에 만들어야 한다. 받는 쪽은 된다. 승인받는 것 9로 받아들였다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16
+    ],
+    "adr": "ADR-016 결정 3·한계 14 (승인받는 것 9)",
+    "review_finding": "P1-003B 같은 세션 reviewer 1차 #4 (medium): 고쳤고 이 경우는 한계",
+    "doc": "docs/adr/ADR-016.md:144"
+   },
+   "original_severity": "medium",
+   "record_says": "먼저 지우고, 그것이 게시된 뒤에 만든다",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/scan.go internal/worker/configsync/propose.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "사용자가 두 단계로 나눠 해야 하고 이유는 config status에 보인다.",
+   "target_phase": "none",
+   "activation_condition": "adapter가 그런 전환을 자동으로 하게 되면(P2)",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "high",
+   "registered_as": "BL-089"
+  },
+  {
+   "key": "p1-003c-review4-fake-repo-rollback-commit",
+   "title": "Worker test의 가짜 저장소가 만드는 rollback commit은 실제 Store.Restore의 것과 author·message가 다르다",
+   "description": "실제 서버가 만든 commit을 실제 Worker가 받는 것은 smoke만 본다. 가짜 저장소의 commit은 그대로 두었다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C",
+    "pr": [
+     17
+    ],
+    "adr": null,
+    "review_finding": "P1-003C 같은 세션 reviewer #4 (low–medium, test)",
+    "doc": "context/evidence/P1-003C/README.md 리뷰 표 #4"
+   },
+   "original_severity": "medium",
+   "record_says": "가짜 저장소의 commit은 그대로 두었다",
+   "main_check": [
+    {
+     "command": "git log --oneline 835fc6d..HEAD -- internal/worker/rollback_test.go",
+     "result": "결과 없음: Worker의 rollback test는 #17 뒤로 바뀌지 않았다"
+    },
+    {
+     "command": "grep -c -i 'rollback' internal/gatesmoke/*.go",
+     "result": "두 파일 모두 0: 실제 binary 둘을 쓰는 자동 smoke에 rollback이 없다"
+    },
+    {
+     "command": "grep -rl -i 'rollback\\|restores' context/evidence/P1-GATE/",
+     "result": "결과 없음: 실제 두 대 실행에도 rollback이 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "서버가 만드는 commit의 꼴이 바뀌어도 Worker 쪽 test가 알아채지 못한다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "internal/gatesmoke의 smoke나 Worker의 rollback test를 다음에 고칠 때",
+   "acceptance": "실제 Store.Restore가 만든 commit을 실제 Worker가 받아 적용하는 자동 test(gatesmoke의 한 단계)가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-198"
+  },
+  {
+   "key": "p1-002-open-lows-configrepo",
+   "title": "P1-002 열린 low와 조사하지 않은 것 — internal/configrepo",
+   "description": "같은 세션 reviewer가 낸 10건 중 9건은 고쳤고(재현 test가 있다) 아래가 남았다.",
+   "category": "security",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 1·7·8",
+    "review_finding": "P1-002 같은 세션 reviewer (독립 리뷰 아님)",
+    "doc": "context/evidence/P1-002/README.md 'reviewer agent가 재현한 결함', '하지 않은 것'"
+   },
+   "original_severity": "low",
+   "record_says": "gitleaks 규칙 우회와 아주 많은 작은 객체는 조사하지 않았다",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/configspec/content.go internal/configspec/pack.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "규칙이 모르는 비밀과 기기 경로 형식은 들어가고 지울 수 없다(승인받는 것 6).",
+   "target_phase": "none",
+   "activation_condition": "gitleaks 규칙이나 기기 경로 규칙을 바꿀 때",
+   "acceptance": "해당 없음(받아들인 한계와 조사하지 않은 것의 기록).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "#9 나머지",
+     "gist": "소문자 /users/<이름>, /var/home, /root, 상대 경로 안의 기기 경로는 잡지 않는다(ADR-014 한계 1)",
+     "check": "configspec/content.go 변경 없음"
+    },
+    {
+     "id": "의심: gitleaks 규칙 우회",
+     "gist": "조사하지 않았다",
+     "check": "기록 그대로. 조사한 흔적 없음"
+    },
+    {
+     "id": "의심: 아주 많은 작은 객체",
+     "gist": "객체 수 50,000 제한만 두고 조사하지 않았다",
+     "check": "configspec/pack.go 변경 없음"
+    },
+    {
+     "id": "의심: gc 없음, transaction 안의 git",
+     "gist": "한계 7·8",
+     "check": "config-repo-growth-gc-size-limit, publish-holds-db-tx-while-git-runs"
+    },
+    {
+     "id": "Linux container: internal/tenant 통합 test의 -test.count=2 실패",
+     "gist": "process마다 DB 하나를 같이 써서 두 번째 반복에서 이름이 겹친다. 고치지 않았다(tenant 영역)",
+     "check": "internal/tenant/tenant_integration_test.go:33-56이 지금도 TestMain에서 DB 하나를 만든다. 다시 돌려 보지는 않았다"
+    },
+    {
+     "id": "아주 큰 저장소(revision 수천 개)에서의 속도",
+     "gist": "시험하지 않았다",
+     "check": "unverified-scale-and-load"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-090"
+  },
+  {
+   "key": "p1-003a-open-lows-configsync",
+   "title": "P1-003A 열린 low — internal/worker/configsync, gateway",
+   "description": "같은 세션 reviewer가 낸 13건 중 고치지 않고 ADR-015 한계로 적은 low들이다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 한계 9·10·13·14",
+    "review_finding": "P1-003A 같은 세션 reviewer #7·#9·#11·#13 (low)",
+    "doc": "context/evidence/P1-003A/README.md 'reviewer agent가 낸 결함과 처리'"
+   },
+   "original_severity": "low",
+   "record_says": "고치지 않았다. 한계 10번 / 한계 9번 / 나머지는 한계 13·14번",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/apply.go internal/worker/configsync/ledger.go db/migrations/00007_worker_config_states.sql",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "state directory를 쓸 수 있는 process와 SQL을 실행하는 구성원에 대한 것이고 Worker의 key와 같은 신뢰 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 code를 고칠 때",
+   "acceptance": "해당 없음(받아들인 한계).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "#7",
+     "gist": "revision 전부터 있던 파일도 내용이 같으면 플랫폼의 파일이 된다(설계: 한계 9)",
+     "check": "개인 scope는 P1-003B의 보류(held)가 처음 본 파일을 올리지 않게 한다. 공용 scope는 그대로"
+    },
+    {
+     "id": "#9",
+     "gist": "journal·장부를 고쳐 쓰면 scope 안의 파일을 지우게 할 수 있다(한계 10)",
+     "check": "ledger.go 변경 없음"
+    },
+    {
+     "id": "#11",
+     "gist": "사용자가 만든 빈 directory가 지워진다(한계 9)",
+     "check": "apply.go 변경 없음"
+    },
+    {
+     "id": "#13 나머지",
+     "gist": "SQL로 자기 Worker의 상태를 쓸 수 있다, 번갈아 보고하면 감사가 쌓인다, 사유 code가 자유 text, owner가 구성원 개인 scope의 적용 기록을 본다(한계 13·14)",
+     "check": "migration 00007 변경 없음"
+    },
+    {
+     "id": "검출하지 못하는 변형 하나",
+     "gist": "준비한 파일을 쓰고 다시 읽는 확인만을 고정하는 test가 없다(다른 확인이 잡는다)",
+     "check": "apply.go 변경 없음"
+    },
+    {
+     "id": "reviewer가 보지 못한 것",
+     "gist": "적대적인 revision이 서버의 pack-objects로 Worker의 pack 검사 한도(64 MiB)를 넘기게 할 수 있는지",
+     "check": "조사 기록 없음: unverified-scale-and-load"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-090"
+  },
+  {
+   "key": "p1-003b-open-lows-configsync",
+   "title": "P1-003B 열린 low — internal/worker/configsync",
+   "description": "같은 세션 reviewer에게 세 번 읽혀 나온 18건 중 고치지 않은 low와 test 공백이다. 모두 '덜 올리는 쪽'이거나 잃는 것이 없다고 적혀 있다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16
+    ],
+    "adr": "ADR-016 한계 15·17·18",
+    "review_finding": "P1-003B 같은 세션 reviewer 1차 #9, 2차 #13·#14·#15, 3차 #16·#18 (low)",
+    "doc": "context/evidence/P1-003B/README.md 리뷰 표 셋"
+   },
+   "original_severity": "low",
+   "record_says": "고치지 않았다(잃는 것이 없다) / 덜 올리는 쪽이고 config status에 이유가 보인다",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/apply.go internal/worker/configsync/scan.go internal/worker/configsync/propose.go internal/worker/configsync/ledger.go",
+     "result": "출력 없음(넷 다 #17 뒤로 바뀌지 않았다)"
+    },
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/sync.go",
+     "result": "+34/-12: P1-004B의 오류 분류(log)다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "대소문자를 구분하지 않는 file system의 드문 순서에서 삭제가 잊히거나 가짜 충돌이 보인다(게시되는 것은 없다).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "configsync의 철자·표식 처리를 다음에 고칠 때. 독립 리뷰(config-no-independent-review-pr14-17)가 이 영역을 읽을 때 같이",
+   "acceptance": "각 항목이 고쳐지고 test가 있거나, 받아들인 한계로 ADR-016에 남는다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1차 #9",
+     "gist": "unix가 아닌 OS에서는 명령과 Worker 사이의 lock이 없다(한계 17). Windows는 지원 대상이 아니다",
+     "check": "lock_other.go가 no-op 그대로"
+    },
+    {
+     "id": "2차 #13",
+     "gist": "끝나지 않은 적용의 되돌리기가 표식 확인보다 먼저다(한계 18)",
+     "check": "sync.go:411-412 'An application that did not end is undone before anything else' 그대로"
+    },
+    {
+     "id": "2차 #14",
+     "gist": "표식을 읽다 난 오류의 구분은 고쳤지만 그 오류 경로를 일으키는 test가 없다",
+     "check": "configsync test에 그 경로의 test가 더해졌다는 기록 없음(#17 뒤 더해진 test는 relative_test.go·secret_name_test.go·link_test.go)"
+    },
+    {
+     "id": "2차 #15",
+     "gist": "대소문자를 구분하는 file system에서 서로와 revision의 directory와 철자만 다른 새 파일 둘이 둘 다 빠진다",
+     "check": "scan.go 변경 없음"
+    },
+    {
+     "id": "3차 #16",
+     "gist": "directory 철자를 바꾸고 그 안의 파일을 지웠는데 게시 전에 새 head가 오면 삭제가 잊힌다(한계 15)",
+     "check": "apply.go·scan.go 변경 없음"
+    },
+    {
+     "id": "3차 #18",
+     "gist": "directory 철자를 바꾼 사이 새 head가 그 안의 파일을 고치면 되돌렸을 때 충돌로 보인다(한계 15)",
+     "check": "같음"
+    },
+    {
+     "id": "검출되지 않는 변형 둘",
+     "gist": "병합 직전의 다시 읽기(중복 확인), 여기서만 고친 파일의 지름길(결과가 같다)",
+     "check": "기록 그대로"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-090"
+  },
+  {
+   "key": "p1-003c-open-lows-configrepo-gateway",
+   "title": "P1-003C 열린 low — internal/configrepo, internal/gateway",
+   "description": "같은 세션 reviewer가 낸 11건 중 고치지 않고 ADR-017 한계로 적은 low들이다.",
+   "category": "robustness",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C",
+    "pr": [
+     17
+    ],
+    "adr": "ADR-017 결정 1·한계 9·11·12 (승인받는 것 9)",
+    "review_finding": "P1-003C 같은 세션 reviewer #6·#9·#10·#11 (low)",
+    "doc": "context/evidence/P1-003C/README.md 리뷰 표"
+   },
+   "original_severity": "low",
+   "record_says": "(리뷰에서 나온 것. 고치지 않았다.)",
+   "main_check": [
+    {
+     "command": "grep -n 'configCallTimeout' internal/gateway/config.go; grep -n 'CheckTimeout' internal/configrepo/store.go",
+     "result": "gateway/config.go:56 `configCallTimeout = 2 * time.Minute`, store.go:47 `CheckTimeout = 2 * time.Minute`, 247 `turnWait: CheckTimeout`: 기다리기 2분 + 검사 2분이 gateway의 2분보다 길다"
+    },
+    {
+     "command": "sed -n 540p internal/configrepo/store.go",
+     "result": "`at := s.now().Unix()`: rollback commit의 시각이 초 단위라 같은 초의 같은 rollback은 같은 commit이다"
+    },
+    {
+     "command": "sed -n 336,341p internal/configrepo/service.go",
+     "result": "거부의 감사 target은 `config_scope:<id> rules:<…>`뿐: rollback인지, 어느 revision·Worker인지 없다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "검사가 밀릴 때 rollback·게시 명령이 실패라고 말하는데 실제로는 되었을 수 있다(다시 실행하면 안다).",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "gateway의 호출 한도나 rollback의 staging을 다음에 고칠 때",
+   "acceptance": "한도가 '기다리기 + 검사'보다 길거나 명령이 끊긴 뒤 결과를 확인하고, 같은 초의 rollback 둘이 자리를 같이 쓰지 않으며, 거부의 감사가 rollback과 대상을 말한다(고치기로 하면).",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "#6 / 한계 9",
+     "gist": "같은 초의 같은 rollback 둘이 staging의 한 자리를 같이 쓰고 한쪽이 치우면 다른 쪽이 503",
+     "check": "store.go:540 그대로. 재현하지 않았다고 증거가 적는다"
+    },
+    {
+     "id": "#9 / 한계 12",
+     "gist": "gateway의 call 한도 2분이 '자리 기다리기 2분 + 검사 2분'보다 짧다. PublishConfig도 같다",
+     "check": "위 상수 그대로"
+    },
+    {
+     "id": "#10",
+     "gist": "client가 서버와 같은 author·message의 commit을 올릴 수 있다(author는 신원이 아니다)",
+     "check": "ADR-017 결정 1에 적힌 설계"
+    },
+    {
+     "id": "#11 나머지 / 한계 11",
+     "gist": "config.rejected 감사가 rollback인지, 어느 revision·Worker인지 말하지 않는다",
+     "check": "service.go:336 그대로"
+    },
+    {
+     "id": "검출되지 않는 변형 하나",
+     "gist": "대상이 head 자신일 때의 지름길(결과가 같다)",
+     "check": "기록 그대로"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-090"
+  },
+  {
+   "key": "p1-002b-open-lows-docs",
+   "title": "P1-002B 열린 low — 문서와 증거 (PR #28)",
+   "description": "독립 리뷰 3차와 merge·기록 commit의 리뷰에서 통과를 막지 않는다고 남긴 low다. PR은 'P1-002C나 문서 대조 때 고친다'고 적었다.",
+   "category": "docs",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002B",
+    "pr": [
+     28
+    ],
+    "adr": "ADR-028",
+    "review_finding": "PR #28: 3차 열린 low 넷, merge commit·기록 commit의 low (Codex CLI, 새 문맥 Claude)",
+    "doc": "PR #28 본문 '열려 있는 low 넷', 'merge commit과 기록 commit의 리뷰에서 열려 있는 low'"
+   },
+   "original_severity": "low",
+   "record_says": "고치지 않았다 … P1-002C나 문서 대조 때 고친다",
+   "main_check": [
+    {
+     "command": "sed -n 96p docs/adr/ADR-028.md",
+     "result": "'설정 저장소 없는 server는 git에 일을 시키지 않는다' 그대로(다른 자리는 'version을 묻는 것 말고는')"
+    },
+    {
+     "command": "sed -n 12,17p context/evidence/P1-002B/serve_warning_count50.txt",
+     "result": "돌지 않는 grep 줄에 주석이 달렸고 그 아래의 `exit 0`은 그대로다"
+    },
+    {
+     "command": "grep -n 'merge_90ec39f' context/evidence/P1-002B/README.md",
+     "result": "결과 없음: 증거 README의 색인이 그 출력 파일을 가리키지 않는다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "문서의 작은 어긋남이 남는다.",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 전의 문서 정합화 PR(ADR-028 본문은 승인된 ADR의 수정이다)",
+   "acceptance": "아래 열린 항목이 고쳐져 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "3차 low 1",
+     "gist": "serve_warning_count50.txt의 세는 명령이 그대로는 돌지 않는다",
+     "check": "열림: 주석만 달렸고 exit 0 줄이 남았다"
+    },
+    {
+     "id": "3차 low 2",
+     "gist": "증거 README가 test가 'listen에 성공한 것'을 본다고 적는다",
+     "check": "닫힘: README:20이 '그 record는 bind보다 먼저 남는다: test는 bind의 성공을 보지 않는다'로 고쳐져 있다"
+    },
+    {
+     "id": "3차 low 3",
+     "gist": "ci-preflight.sh의 주석과 진단 문구",
+     "check": "열림: ci-preflight-git-boundary-wording"
+    },
+    {
+     "id": "3차 low 4",
+     "gist": "ADR-028:96의 표현",
+     "check": "열림(승인된 ADR의 수정)"
+    },
+    {
+     "id": "merge low",
+     "gist": "ACTIVE_TASKS의 P1-004A·D·E가 IN_REVIEW, P1-002B base_sha가 e996a77",
+     "check": "닫힘: P1-004A·P1-004E는 DONE, P1-002B base_sha는 dfdb573"
+    },
+    {
+     "id": "merge low",
+     "gist": "HANDOFF '이 PR은 P1-002B의 절만 고쳤다', 절을 '아래'라고 가리킴",
+     "check": "열림: HANDOFF:120에 그대로(그 절의 제목이 '아래는 PR이 열려 있던 때의 기록'이라고 밝힌다)"
+    },
+    {
+     "id": "기록 low",
+     "gist": "증거 README의 색인에 merge_90ec39f.txt가 없다",
+     "check": "열림"
+    },
+    {
+     "id": "기록 low",
+     "gist": "ADR-028 상태 줄이 승인 원문이 PR #27로 들어온다고 적는다",
+     "check": "닫힘: context/audits/2026-12-21_OWNER_INSTRUCTION_5.md가 main에 있다"
+    },
+    {
+     "id": "새로 본 것",
+     "gist": "증거 README:3이 'ADR-028 (제안, 사용자 승인 전)'",
+     "check": "열림: p1-002c-state-docs-stale의 member"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-091"
+  },
+  {
+   "key": "p1-002c-open-lows-configrepo",
+   "title": "P1-002C 열린 low — internal/configrepo (PR #32)",
+   "description": "독립 리뷰 둘이 PASS하며 남긴 low다. 둘은 ADR-030 한계 7·8로 적었고 test의 빈틈 셋과 base의 low 하나가 PR 본문에만 있다.",
+   "category": "test",
+   "kind": "review_finding",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002C",
+    "pr": [
+     32
+    ],
+    "adr": "ADR-030 한계 7·8",
+    "review_finding": "PR #32: 1차 Codex L1, Claude L3(일부), 2차 Codex R1–R3, 확인 리뷰의 base low 1",
+    "doc": "PR #32 본문 '열어 둔 low'; context/evidence/P1-002C/README.md"
+   },
+   "original_severity": "low",
+   "record_says": "열어 두었다 … ADR-030 한계 7에 적었다",
+   "main_check": [
+    {
+     "command": "sed -n 582,586p internal/configrepo/store.go",
+     "result": "`scratch := filepath.Join(work, \"door\")` … `defer os.RemoveAll(scratch)`: 오류를 보지 않는다"
+    },
+    {
+     "command": "git log --oneline 7534096..HEAD -- internal/configrepo/restore_test.go internal/configrepo/rollback_integration_test.go",
+     "result": "결과 없음: 두 test 파일은 #32 뒤로 바뀌지 않았다(R1–R3 그대로)"
+    },
+    {
+     "command": "grep -n '^23\\. ' docs/security/THREAT_MODEL.md",
+     "result": "123행과 124행이 둘 다 23번이다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "검사용 pack이 지워지지 않는 드문 경우가 1시간 남고, rollback 검사의 순서·동시성 일부를 test가 고정하지 않는다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "Store.Restore나 그 test를 다음에 고칠 때. 위협 모델의 번호는 문서 정합화 때",
+   "acceptance": "아래 항목이 고쳐지거나 한계로 남는다는 것이 ADR-030에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "Codex L1 / 한계 7",
+     "gist": "door를 지우지 못하면 검사용 pack이 기다리는 directory에 남는다(올리기의 scan-neutral·scan-paths도 같다)",
+     "check": "store.go:586, 999-1000 그대로"
+    },
+    {
+     "id": "Claude L3 일부 / 한계 8",
+     "gist": "자리를 얻은 뒤 CheckTimeout을 걸기 전으로 검사를 옮기는 변형을 test가 잡지 못한다",
+     "check": "store.go:47의 상수 2분 그대로"
+    },
+    {
+     "id": "Codex R1",
+     "gist": "순서·동시성 test가 결정 2의 일부만 고정한다",
+     "check": "restore_test.go 변경 없음"
+    },
+    {
+     "id": "Codex R2",
+     "gist": "이미 기다리는 commit의 보존을 보는 test가 없다",
+     "check": "같음"
+    },
+    {
+     "id": "Codex R3",
+     "gist": "감사 기록 셋이 같다는 것만으로는 작업마다 하나라는 것이 서지 않는다",
+     "check": "rollback_integration_test.go 변경 없음"
+    },
+    {
+     "id": "Codex R4",
+     "gist": "merge 뒤에도 기록이 합치기 전의 base를 말한다",
+     "check": "p1-002c-state-docs-stale"
+    },
+    {
+     "id": "base low",
+     "gist": "위협 모델의 열린 위험 번호 23이 둘이다",
+     "check": "THREAT_MODEL.md:123-124 그대로"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-086"
+  },
+  {
+   "key": "adr014-accepted-limits",
+   "title": "ADR-014 받아들인 한계",
+   "description": "승인(2026-12-20, 승인받는 것 1–7)과 함께 받아들였고 후속을 약속하지 않은 한계다. 따로 뺀 것: 2·3·15(메워짐), 4(복구 절차), 6(요청 수 제한), 7(저장소 성장), 8(transaction 안의 git), 12(공용 scope client), 13(실행 파일), 14(독립 리뷰).",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002",
+    "pr": [
+     14
+    ],
+    "adr": "ADR-014 한계 1·3(나머지)·5(나머지)·9·10·11·12(브라우저)",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-014.md:161-176, 185-192"
+   },
+   "original_severity": "none",
+   "record_says": "한계 1번과 4번을 안고 가는 것: 규칙이 모르는 비밀은 들어가고 지울 수 없다",
+   "main_check": [
+    {
+     "command": "grep -n 'binaryUploads' api/contract_test.go",
+     "result": "121행: uploadConfigBundle이 Idempotency-Key 규칙의 예외로 남아 있다"
+    },
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/configrepo/signing.go internal/configrepo/policy.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 정책을 바꾸기로 할 때",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "비밀 검사는 아는 것만 잡고 들어간 revision은 지울 수 없다(승인 6)",
+     "check": "위협 모델 23번에 그대로"
+    },
+    {
+     "id": "3 나머지",
+     "gist": "서명 key는 암호화되지 않은 0600 파일이고 탈취를 알아챌 수단이 없다(승인 5)",
+     "check": "signing.go 변경 없음. 위협 모델 25번"
+    },
+    {
+     "id": "5 나머지",
+     "gist": "git·gitleaks의 parser 결함은 막지 못하고 sandbox 없이 서버와 같은 사용자로 돈다",
+     "check": "위협 모델 24번. Compose에서는 container 안에서 돈다(deploy/compose/compose.yaml)"
+    },
+    {
+     "id": "9",
+     "gist": "게시 응답을 202로 뒀다(승인 2)",
+     "check": "계약 그대로"
+    },
+    {
+     "id": "10",
+     "gist": "올리기에는 Idempotency-Key가 없다(승인 3)",
+     "check": "api/contract_test.go:121"
+    },
+    {
+     "id": "11",
+     "gist": "owner·admin도 구성원의 개인 scope를 읽지 못하고, 빠진 구성원의 scope를 지우는 길이 없다(승인 4)",
+     "check": "조직의 감사·삭제 요구가 생기면 정책 결정이 필요하다(P7-002와 닿는다)"
+    },
+    {
+     "id": "12 앞 절",
+     "gist": "브라우저에서는 올릴 수 없다(bundle은 git이 만든다)",
+     "check": "web에 올리기 화면 없음"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-092"
+  },
+  {
+   "key": "adr015-accepted-limits",
+   "title": "ADR-015 받아들인 한계",
+   "description": "승인(2026-12-20, 승인받는 것 1–5)과 함께 받아들였고 후속을 약속하지 않은 한계다. 따로 뺀 것: 1·6·16(메워짐), 2(P2 adapter), 3(P1-003E), 7·11(medium 리뷰 결함), 8(놓는 순간의 틈), 17(test 위치).",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A",
+    "pr": [
+     15
+    ],
+    "adr": "ADR-015 한계 4·5·9·10·12·13·14·15",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-015.md:101-118"
+   },
+   "original_severity": "none",
+   "record_says": "위 한계, 특히 6번 …·7번 …·13번을 지금은 받아들이는 것",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/apply.go internal/worker/configsync/repo.go internal/worker/configsync/ledger.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    },
+    {
+     "command": "grep -n 'configCallTimeout' internal/gateway/config.go",
+     "result": "56행 2분 그대로"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 설계를 바꾸기로 할 때",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "4",
+     "gist": "revision마다 내용 전부를 받는다(차이만 받지 않는다). 16 MiB 이하",
+     "check": "repo.go 변경 없음. 동기화 성능을 손보면 P2"
+    },
+    {
+     "id": "5",
+     "gist": "서명 key는 인증된 gateway가 준다: Control Plane host를 장악한 공격자는 막지 못한다",
+     "check": "위협 모델 28번"
+    },
+    {
+     "id": "9",
+     "gist": "내용이 같은 기존 파일은 플랫폼의 파일이 되고, 비게 된 사용자의 빈 directory도 지워진다",
+     "check": "apply.go 변경 없음"
+    },
+    {
+     "id": "10",
+     "gist": "state directory에 쓸 수 있는 사람은 scope 안의 파일을 지우게 할 수 있다",
+     "check": "ledger.go 변경 없음. 위협 모델 32번"
+    },
+    {
+     "id": "12",
+     "gist": "scope directory 자체를 읽거나 쓸 수 없으면 log에만 남고 보고할 상태가 없다",
+     "check": "고쳤다는 기록 없음"
+    },
+    {
+     "id": "13",
+     "gist": "worker_config_states의 보호는 서버 code의 길에 대한 것이다(승인 5)",
+     "check": "migration 00007 변경 없음"
+    },
+    {
+     "id": "14",
+     "gist": "상태가 바뀔 때마다 감사가 쌓이고 owner가 구성원 개인 scope의 적용 기록(내용·경로 없음)을 본다",
+     "check": "위협 모델 31번"
+    },
+    {
+     "id": "15",
+     "gist": "자리를 2분 넘게 기다린 FetchConfig는 끊기고 다음 주기에 다시 요청한다",
+     "check": "gateway/config.go:56"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-093"
+  },
+  {
+   "key": "adr016-accepted-limits",
+   "title": "ADR-016 받아들인 한계",
+   "description": "승인(2026-12-20, 승인받는 것 1–9)과 함께 받아들였고 후속을 약속하지 않은 한계다. 따로 뺀 것: 2·13(메워짐), 9(저장소 성장), 11(P1-003E), 14(medium 리뷰 결함), 15의 두 하위 항목·17·18(열린 low), 16·19(P2에서 정하기로 한 것).",
+   "category": "robustness",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003B",
+    "pr": [
+     16
+    ],
+    "adr": "ADR-016 한계 1·3·4·5·6·7·8·10·12·15",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-016.md:130-153, 158-167"
+   },
+   "original_severity": "none",
+   "record_says": "한계들(특히 2번 줄 단위 병합, 14번 …, 16번 …, 19번 …)",
+   "main_check": [
+    {
+     "command": "git diff --numstat 835fc6d HEAD -- internal/worker/configsync/scan.go internal/worker/configsync/propose.go",
+     "result": "출력 없음(#17 뒤로 바뀌지 않았다)"
+    },
+    {
+     "command": "grep -n '^36\\. \\|^35\\. \\|^37\\. ' docs/security/THREAT_MODEL.md",
+     "result": "35(줄 단위 병합은 문법을 모른다), 36(resolve --theirs는 내 것을 보관하지 않고 버린다), 37(Worker 이름 없는 행)이 열린 위험으로 그대로 있다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 설계를 바꾸기로 할 때",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "P1-003A에서 올라온 PC는 directory를 새로 본다(운영 중인 PC 없음)",
+     "check": "해당 설치 없음"
+    },
+    {
+     "id": "2 앞 절",
+     "gist": "줄 단위 병합은 문법을 모른다: 깨진 JSON이 게시될 수 있다(사용자가 알고 고름, 승인 4)",
+     "check": "위협 모델 35번. adapter가 형식을 알게 되면 P2에서 다시 볼 수 있다"
+    },
+    {
+     "id": "3",
+     "gist": "resolve --theirs는 내 것을 보관하지 않고 버린다(승인 6)",
+     "check": "위협 모델 36번"
+    },
+    {
+     "id": "4",
+     "gist": "diff는 2-way다(base는 hash만)",
+     "check": "manage.go에 P1-003D의 경로 guard만 더해졌다"
+    },
+    {
+     "id": "5",
+     "gist": "숨김 이름은 올라가지 않는다(.claude/를 그대로 둘 수 없다)",
+     "check": "runtime-adapter-real-config"
+    },
+    {
+     "id": "6",
+     "gist": "매 look마다 개인 scope의 모든 파일을 읽어 hash한다(16,000 항목 한도)",
+     "check": "scan.go 변경 없음. 성능을 손보면 P2. P1-003E(#45)가 변경 감지를 다룬다"
+    },
+    {
+     "id": "7",
+     "gist": "답을 못 받은 게시 뒤 3-way의 base는 보내기 전 내용이다",
+     "check": "sync.go의 그 길은 변경 없음"
+    },
+    {
+     "id": "8",
+     "gist": "DB는 Worker 이름 없이 주인의 이름으로 게시하는 app을 막지 못한다",
+     "check": "migration 00008 변경 없음. 위협 모델 37번"
+    },
+    {
+     "id": "10",
+     "gist": "시계를 쓰지 않는다: 같은 줄을 둘이 고치면 언제 고쳤든 충돌",
+     "check": "설계"
+    },
+    {
+     "id": "12",
+     "gist": "v2 전에 게시된 revision은 검증되지 않는다(운영 중인 설치 없음)",
+     "check": "record.go:16 v2만"
+    },
+    {
+     "id": "15 본문",
+     "gist": "대소문자를 구분하지 않는 file system에서 철자만 다른 directory 아래의 파일은 놓이지 않는다",
+     "check": "apply.go 변경 없음"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-094"
+  },
+  {
+   "key": "adr017-accepted-limits",
+   "title": "ADR-017 받아들인 한계",
+   "description": "승인(2026-12-20, 승인받는 것 1–9)과 함께 받아들였고 후속을 약속하지 않은 한계다. 따로 뺀 것: 2(PolicyVersion), 4(P1-004E가 풂), 7(요청 수 제한), 9·11·12(열린 low), 14(저장소 성장), 15(P1-002C가 일부 메움), 16·17(미검증).",
+   "category": "feature",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C",
+    "pr": [
+     17
+    ],
+    "adr": "ADR-017 한계 1·3·5·6·8·10·13",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-017.md:78-95, 100-109"
+   },
+   "original_severity": "none",
+   "record_says": "scope 전체만 되돌리는 것(한계 1) … 올리지 않은 변경이 있는 PC에서 rollback이 그 변경을 지우지 않는 것",
+   "main_check": [
+    {
+     "command": "grep -n 'historyPageMost' internal/gateway/config.go; grep -n 'limit' cmd/worker/config.go",
+     "result": "gateway/config.go:60 `historyPageMost = 100`, cmd/worker/config.go:125 '1 to 100'"
+    },
+    {
+     "command": "grep -n '파일 하나만 옛 내용으로' docs/runbooks/RECOVERY.md",
+     "result": "72행: 손으로 하는 순서가 runbook에 있다"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 설계를 바꾸기로 할 때",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "scope 전체만 되돌린다: 파일 하나만 되돌리는 명령은 없다(승인 2)",
+     "check": "RECOVERY.md:72의 손 절차"
+    },
+    {
+     "id": "3",
+     "gist": "rollback은 내용을 없애지 않는다: 잘못 올린 비밀은 폐기해야 한다(승인 9)",
+     "check": "위협 모델 41번"
+    },
+    {
+     "id": "5",
+     "gist": "올리지 않은 변경이나 충돌이 있는 PC는 그 revision과 같아지지 않는다(승인 6)",
+     "check": "설계"
+    },
+    {
+     "id": "6",
+     "gist": "Worker의 인증서로 순번 하나만 알면 옛 내용을 되살릴 수 있다(승인 4)",
+     "check": "위협 모델 40번"
+    },
+    {
+     "id": "8",
+     "gist": "준비와 게시는 다른 transaction이다(게시가 권한과 head를 다시 본다)",
+     "check": "설계"
+    },
+    {
+     "id": "10",
+     "gist": "한 주인의 두 Worker가 같은 초에 같은 rollback을 요청하면 먼저 닿은 Worker로 기록된다",
+     "check": "설계"
+    },
+    {
+     "id": "13",
+     "gist": "history는 100개까지다",
+     "check": "위 상수"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-095"
+  },
+  {
+   "key": "adr028-accepted-limits",
+   "title": "ADR-028 받아들인 한계와 하지 않은 대안",
+   "description": "승인(2026-12-21, 승인받는 것 1–7)과 함께 받아들였다. 따로 뺀 것: 3(P1-002C가 메움), 6(preflight), 승인받는 것 2(2.37.3 대안: 고르지 않음).",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002B",
+    "pr": [
+     28
+    ],
+    "adr": "ADR-028 한계 1·2·4·5·7·8, '고려한 다른 방법'",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-028.md:94-130"
+   },
+   "original_severity": "none",
+   "record_says": "Worker에 확인을 넣지 않는 것(결정 4)과, Worker가 100664·100600을 보지 못하는 것을 그대로 두는 것",
+   "main_check": [
+    {
+     "command": "grep -n 'fsck-objects\\|strict' internal/worker/configsync/repo.go; git diff --numstat 835fc6d HEAD -- internal/worker/configsync/repo.go",
+     "result": "repo.go는 #17 뒤로 바뀌지 않았다: Worker의 index-pack은 --fsck-objects이고 badFilemode를 오류로 올리지 않는다"
+    },
+    {
+     "command": "grep -n 'gitVersionTimeout' internal/configrepo/git.go",
+     "result": "git.go:60 `var gitVersionTimeout = 10 * time.Second`(한계 8 그대로)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "Worker가 표준이 아닌 mode를 스스로 거부하게 하기로 하면 그때 Worker에도 version 확인이 필요하다",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "version의 수는 기능의 대리 지표다. 대안 '기능을 시험한다'는 '뒤에 더할 수 있다'고만 적었다",
+     "check": "기능 시험 code 없음(Open은 version만 본다: git.go:80)"
+    },
+    {
+     "id": "2",
+     "gist": "뜰 때 한 번 본다",
+     "check": "설계"
+    },
+    {
+     "id": "4",
+     "gist": "Worker는 100664·100600을 100644로 읽는다(승인 5). 그런 revision을 Worker로 끝까지 적용해 보지는 않았다",
+     "check": "repo.go 변경 없음"
+    },
+    {
+     "id": "5",
+     "gist": "위쪽 version은 확인하지 않는다(CI의 test가 알린다)",
+     "check": "TestReceiveRefusesAFileModeGitWouldTidy가 있다"
+    },
+    {
+     "id": "7",
+     "gist": "Windows에서는 돌려 보지 않았다",
+     "check": "Windows build 없음(Makefile에 GOOS=linux뿐)"
+    },
+    {
+     "id": "8",
+     "gist": "답하지 않는 git이 PATH에 있으면 뜨는 것이 10초 늦어진다",
+     "check": "설계"
+    },
+    {
+     "id": "대안: mode를 Go가 직접 읽는다",
+     "gist": "하지 않았다(parser가 하나 더 생긴다)",
+     "check": "ADR-030도 같은 까닭으로 하지 않았다"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-096"
+  },
+  {
+   "key": "adr030-accepted-limits",
+   "title": "ADR-030 받아들인 한계",
+   "description": "소유자의 승인(2026-12-22)과 함께 받아들인 한계다. 따로 뺀 것: 7·8(열린 low).",
+   "category": "security",
+   "kind": "adr_limit",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002C",
+    "pr": [
+     32
+    ],
+    "adr": "ADR-030 한계 1–6",
+    "review_finding": null,
+    "doc": "docs/adr/ADR-030.md:41-49"
+   },
+   "original_severity": "none",
+   "record_says": "한계들: 특히 1번 …, 2번(올리기보다 넓게 봄), 3번(rollback마다 pack 하나의 비용), 5번(옛 git을 흉내 낸 검증)",
+   "main_check": [
+    {
+     "command": "sed -n 568,592p internal/configrepo/store.go",
+     "result": "checkLikeTheDoor가 rev-list·pack-objects의 실패는 오류로, index-pack의 실패는 거부로 답한다(한계 1 그대로)"
+    }
+   ],
+   "status": "ACCEPTED_LIMITATION",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "받아들인 설계 경계다.",
+   "target_phase": "none",
+   "activation_condition": "해당 설계를 바꾸기로 할 때",
+   "acceptance": "해당 없음.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "1",
+     "gist": "index-pack이 실패한 까닭(내용인지 host 문제인지)을 가리지 않고 거부로 답한다",
+     "check": "store.go:588 근처"
+    },
+    {
+     "id": "2",
+     "gist": "rollback은 올리기보다 넓게 본다: thin bundle로 지난 revision으로의 rollback이 거부될 수 있다(reviewer가 재현)",
+     "check": "설계(D24에 맞는 쪽)"
+    },
+    {
+     "id": "3",
+     "gist": "rollback 하나가 대상 revision 전체를 pack으로 한 번 더 만든다. 시간은 재지 않았다",
+     "check": "unverified-scale-and-load"
+    },
+    {
+     "id": "4",
+     "gist": "이미 저장소에 있는 그런 revision(head, Worker가 받은 것)은 그대로다",
+     "check": "RECOVERY.md:59의 fsck 절차"
+    },
+    {
+     "id": "5",
+     "gist": "옛 git은 흉내 냈다(--strict를 빼는 wrapper). mode는 100664 하나만",
+     "check": "unverified-config-misc"
+    },
+    {
+     "id": "6",
+     "gist": "HTTP handler와 gateway를 거친 끝에서 끝까지의 요청, binary smoke는 하지 않았다",
+     "check": "unverified-config-misc"
+    }
+   ],
+   "confidence": "high",
+   "registered_as": "BL-097"
+  },
+  {
+   "key": "unverified-two-pc-rollback-shared",
+   "title": "실제 두 PC에서 rollback, 공용 scope, resolve --theirs는 돌려 보지 않았다",
+   "description": "실제 Mac 두 대 실행(1·2)은 개인 scope의 게시·충돌·resolve --mine·offline·폐기를 보았다. ADR-017 한계 16(rollback을 실제 두 PC에서)과 공용 scope의 적용, `config resolve --theirs`는 한 host의 Worker 둘로만 검증되어 있다. 자동 smoke(internal/gatesmoke)에도 rollback과 공용 scope가 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003C, P1-GATE",
+    "pr": [
+     17,
+     41,
+     44
+    ],
+    "adr": "ADR-017 한계 16",
+    "review_finding": null,
+    "doc": "context/evidence/P1-003C/README.md '하지 않은 것'; context/evidence/P1-GATE/README.md:179"
+   },
+   "original_severity": "none",
+   "record_says": "실제 두 PC에서 돌려 보지 않았다. 검증은 한 host의 Worker 둘(끝에 셋)이다",
+   "main_check": [
+    {
+     "command": "grep -rl -i 'rollback\\|restores' context/evidence/P1-GATE/",
+     "result": "결과 없음"
+    },
+    {
+     "command": "grep -n -i 'rollback\\|shared' internal/gatesmoke/*.go",
+     "result": "결과 없음"
+    },
+    {
+     "command": "sed -n 179p context/evidence/P1-GATE/README.md",
+     "result": "'하지 않은 것: … `config resolve --theirs`, A 쪽의 충돌 중 diff, Control Plane의 상대 `--config-dir` …'"
+    }
+   ],
+   "status": "PARTIALLY_IMPLEMENTED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "P1 gate가 rollback과 공용 scope를 실제 두 PC의 증거 없이 지난다(roadmap의 gate 문장은 conflicting revisions·secret exclusions·offline·revoke·backup restore를 요구하고 rollback은 구현 목록에 있다).",
+   "target_phase": "P1",
+   "activation_condition": "P1 gate 보고서 전(두 번째 PC는 이미 쓸 수 있다)",
+   "acceptance": "실제 두 PC에서 REST와 `aeos-worker config rollback` 양쪽의 rollback, 공용 scope의 게시와 두 PC의 적용, resolve --theirs의 출력이 증거에 있다. 또는 gatesmoke에 그 단계가 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-048"
+  },
+  {
+   "key": "unverified-scale-and-load",
+   "title": "설정 동기화의 규모·부하는 재지 않았다",
+   "description": "여섯 증거 모두 큰 revision, 많은 Worker, 긴 이력, 큰 저장소를 '하지 않은 것'으로 적는다. P1 gate의 latency/memory 측정은 Worker 둘의 작은 revision이다.",
+   "category": "performance",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-003A, P1-003B, P1-003C, P1-002C",
+    "pr": [
+     14,
+     15,
+     16,
+     17,
+     32
+    ],
+    "adr": "ADR-014 한계 7, ADR-016 한계 6, ADR-030 한계 3",
+    "review_finding": null,
+    "doc": "context/evidence/P1-002|P1-003A|P1-003B|P1-003C|P1-002C/README.md '하지 않은 것'"
+   },
+   "original_severity": "none",
+   "record_says": "큰 revision(16 MiB 가까이)을 느린 link로 받는 것, Worker 수십 대가 한꺼번에 받는 것",
+   "main_check": [
+    {
+     "command": "ls context/evidence/P1-003A context/evidence/P1-003B context/evidence/P1-003C | grep -i 'load\\|bench\\|perf'",
+     "result": "결과 없음: 이 영역의 증거에 부하·성능 측정 출력이 없다(P1-GATE의 latency 측정은 다른 reader의 영역이라 읽지 않았다)"
+    }
+   ],
+   "status": "SCHEDULED",
+   "evidence": null,
+   "priority": "Medium",
+   "risk": "Worker와 revision이 늘었을 때 gateway의 pack 자리 넷, 검사 자리 넷, 30초 git 제한이 어디서 막히는지 모른다.",
+   "target_phase": "P3",
+   "activation_condition": "P3에서 Worker 다중화·동시성·부하를 다룰 때(roadmap의 P7 gate 'load/HA' 전에 한 번)",
+   "acceptance": "아래 항목마다 잰 수치와 한도가 증거에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "큰 revision",
+     "gist": "16 MiB 가까운 revision을 느린 link로 받기·올리기·rollback(ADR-030 한계 3의 추가 pack 포함)",
+     "check": "잰 기록 없음"
+    },
+    {
+     "id": "많은 Worker",
+     "gist": "Worker 수십 대가 한꺼번에 받기·올리기(gateway의 pack 자리 4개, 인증서당 1개)",
+     "check": "잰 기록 없음"
+    },
+    {
+     "id": "긴 이력",
+     "gist": "revision 수천 개의 저장소에서 git 명령 속도(gc 없음), history",
+     "check": "잰 기록 없음"
+    },
+    {
+     "id": "적대적 pack",
+     "gist": "서버의 pack-objects가 Worker의 pack 검사 한도(64 MiB)를 넘는 delta를 만들게 할 수 있는지",
+     "check": "조사 기록 없음"
+    },
+    {
+     "id": "매 look의 전체 hash",
+     "gist": "파일 2,000개·16 MiB directory에서 look 한 번의 비용",
+     "check": "잰 기록 없음"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-052"
+  },
+  {
+   "key": "unverified-migration-down-with-binary",
+   "title": "migration 00007·00008·00009를 되돌린 schema에 binary를 띄워 보지 않았다",
+   "description": "runbook에는 '읽은 것'으로 적혀 있다. 통합 test는 migration을 끝까지 내렸다 다시 올리는 SQL만 본다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-003A, P1-003B, P1-003C",
+    "pr": [
+     15,
+     16,
+     17
+    ],
+    "adr": "ADR-017 한계 17",
+    "review_finding": null,
+    "doc": "context/evidence/P1-003A|P1-003B|P1-003C/README.md '하지 않은 것'; docs/runbooks/RECOVERY.md:126,131,132"
+   },
+   "original_severity": "none",
+   "record_says": "migration 00009를 되돌리면 서버 binary도 되돌려야 한다(RECOVERY). 그렇게 띄워 보지는 않았다",
+   "main_check": [
+    {
+     "command": "grep -n 'DownTo\\|func Test' db/migrations/migrations_integration_test.go",
+     "result": "TestUpDownUp이 DownTo(0)을 부른다: SQL의 왕복만 본다"
+    },
+    {
+     "command": "grep -n '00007\\|00008\\|00009' docs/runbooks/RECOVERY.md",
+     "result": "126·131·132행: 셋 다 '서버 binary도 이전 것으로 되돌린다 … code를 읽은 것이고, 그렇게 띄워 보지는 않았다'. 114행: controlplane migrate는 올리기만 한다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "배포를 되돌려야 하는 날 처음 해 보는 절차가 된다.",
+   "target_phase": "P2",
+   "activation_condition": "첫 실사용 배포 전, 또는 P5의 canary·rollback drill(P5-004) 때",
+   "acceptance": "한 단계 내린 schema에 그 전 binary를 띄워 설정 API가 도는 것과, 새 binary가 거부하거나 실패하는 꼴이 증거와 runbook에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [],
+   "confidence": "medium",
+   "registered_as": "BL-087"
+  },
+  {
+   "key": "unverified-config-misc",
+   "title": "설정 영역의 그 밖의 미검증 기록",
+   "description": "증거들이 '하지 않은 것·검증하지 못한 것'으로 적은 것 가운데 위에 넣지 않은 것이다. 후속을 약속한 기록은 없다.",
+   "category": "verification",
+   "kind": "unverified",
+   "source": {
+    "phase": "P1",
+    "task": "P1-002, P1-002B, P1-002C, P1-003A, P1-003B, P1-003C",
+    "pr": [
+     14,
+     15,
+     16,
+     17,
+     28,
+     32
+    ],
+    "adr": "ADR-017 한계 15, ADR-028 결정 4·한계 7, ADR-030 한계 5·6",
+    "review_finding": null,
+    "doc": "각 context/evidence/<task>/README.md의 '하지 않은 것', '검증하지 못한 것', '확인하지 못한 것'"
+   },
+   "original_severity": "none",
+   "record_says": "실제 Keychain(물어보기 전에는 건드리지 않는다) … Windows",
+   "main_check": [
+    {
+     "command": "grep -rn 'key-storage' context/evidence/P1-GATE/two_mac_run_2/a_A_enroll.txt context/evidence/P1-GATE/two_mac_run_2/a_B_enroll.txt",
+     "result": "실제 두 대 실행도 `--key-storage file`이다: 실제 Keychain은 여전히 쓰지 않았다"
+    },
+    {
+     "command": "grep -n 'func TestOneProcessAtATime' internal/worker/configsync/sync_test.go",
+     "result": "574행: 한 process 안의 두 handle로 lock을 본다(실제 두 process는 아니다)"
+    },
+    {
+     "command": "grep -n 'windows\\|GOOS' Makefile",
+     "result": "GOOS=linux build뿐: Windows build가 없다"
+    }
+   ],
+   "status": "READY",
+   "evidence": null,
+   "priority": "Low",
+   "risk": "드문 환경에서의 동작을 읽은 것으로만 안다.",
+   "target_phase": "관련 모듈 변경 시",
+   "activation_condition": "항목마다 그 환경을 지원하거나 그 code를 고칠 때",
+   "acceptance": "항목마다 돌린 출력이 증거에 있거나, 지원하지 않는 환경으로 문서에 있다.",
+   "needs_approval": false,
+   "approval_reason": null,
+   "members": [
+    {
+     "id": "실제 Keychain·실제 홈 directory",
+     "gist": "Worker key를 Keychain에 둔 채의 설정 동기화(등록 영역과 겹친다)",
+     "check": "P1-GATE도 file 보관"
+    },
+    {
+     "id": "같은 state directory의 실제 두 process",
+     "gist": "flock을 두 process로",
+     "check": "TestOneProcessAtATime은 한 process"
+    },
+    {
+     "id": "실제로 mount되지 않은 volume",
+     "gist": "directory를 치우고 되돌리는 것으로 흉내 냄",
+     "check": "기록 그대로"
+    },
+    {
+     "id": "D24를 실제 gitleaks로",
+     "gist": "옛 revision이 실제 규칙에 걸리는 것(가짜 scanner로만)",
+     "check": "기록 그대로. raw mode 쪽은 P1-002C가 흉내 낸 옛 git으로 보았다"
+    },
+    {
+     "id": "실제 2.37.2 이하의 git이 받아들인 저장소",
+     "gist": "rollback 거부를 흉내 낸 wrapper로만 시험. 100664 외 mode는 rollback에서 시험 안 함",
+     "check": "ADR-030 한계 5"
+    },
+    {
+     "id": "표준이 아닌 mode의 revision을 Worker가 끝까지 적용",
+     "gist": "Worker의 git 명령 둘만 재었다. 다른 git 명령은 version마다 재지 않았다",
+     "check": "ADR-028 결정 4"
+    },
+    {
+     "id": "git 2.37.4–2.37.6, 2.38.1 이후, amd64의 git",
+     "gist": "재지 않았다",
+     "check": "기록 그대로(CI의 ubuntu-24.04 git은 2.38 이상이고 test가 돈다)"
+    },
+    {
+     "id": "HTTP handler·gateway를 거친 거부되는 rollback, binary smoke",
+     "gist": "Service 계층까지만",
+     "check": "ADR-030 한계 6"
+    },
+    {
+     "id": "검사 자리가 2분 넘게 밀릴 때 gateway가 RollbackConfig를 끊는 것",
+     "gist": "code를 읽은 것",
+     "check": "p1-003c-open-lows-configrepo-gateway"
+    },
+    {
+     "id": "Windows",
+     "gist": "Worker의 Windows build 없음, lock 없음",
+     "check": "lock_other.go no-op"
+    },
+    {
+     "id": "P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race",
+     "gist": "merge 뒤의 head에서 다시 돌리지 않았다",
+     "check": "기록 그대로. main의 CI는 그 test들을 돌린다"
+    }
+   ],
+   "confidence": "medium",
+   "registered_as": "BL-086"
+  }
+ ]
+}

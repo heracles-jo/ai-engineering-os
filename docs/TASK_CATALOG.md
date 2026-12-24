@@ -1,6 +1,8 @@
 # 전체 예정 작업 카탈로그
 
 상태는 모두 NOT_STARTED. 각 작업 세부 acceptance는 해당 Phase gate 및 정책 추적표를 사용하고 시작 시 세분화한다.
+
+이 목록은 Phase마다 예정한 기능 task다. 앞 Phase가 끝내지 않고 남긴 일(backlog)은 [`context/BACKLOG.yaml`](../context/BACKLOG.yaml)에 있고 규칙은 [ADR-036](adr/ADR-036.md)이다: Phase에 들어가 task를 세분화할 때 목표 Phase가 그 Phase인 backlog 항목 가운데 승인되었거나 결정이 필요 없는 것(`approval_required`가 `no`나 `merge`)을 `context/ACTIVE_TASKS.yaml`의 task 목록에 함께 넣는다. 소유자의 결정이 필요한 항목(`NEEDS_APPROVAL`)은 답을 받기 전에는 넣지 않고 모아서 묻는다.
 ## P0
 - P0-001: dependency lock / official auth policy evidence
 - P0-002: Go module, Web scaffold, CI checks
@@ -28,7 +30,7 @@ P1 진입 시 세분화([P1 계획](P1_PLAN.md)): P1-001은 A(enrollment·인증
 - P3-006: Multi-AI collaboration verification (ADR-020; 서로 다른 실제 provider의 협업·인계·cross-model review·병렬 worktree, TG-01–TG-06)
 - P3-007: self-development transition readiness (ADR-020; 외부 CI, 실패 복구와 rollback, 정책 준수 확인, 대체 provider 표의 초안, 등록 설정의 초안, 빠진 역할 prompt, P1-006의 SBOM·scan 산출물 확인, 전환 보고서, TG-07–TG-10)
 ## P4
-- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate·사용자 승인 뒤. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
+- P4-000: activate AI Engineering OS self-development (ADR-020; P3 gate·전환 gate를 포함한 [ADR-038](adr/ADR-038.md) 결정 5의 조건이 모두 채워진 뒤. 2026-12-24 전에는 "P3 gate·전환 gate·사용자 승인 뒤"였다. 이 저장소를 관리 대상 project로 등록하고 Multi-AI 개발 절차를 켠다)
 - P4-001: source inventory and metadata/consent
 - P4-002: semantic/episodic/procedural memory and provenance
 - P4-003: commercial embeddings + Qdrant adapter

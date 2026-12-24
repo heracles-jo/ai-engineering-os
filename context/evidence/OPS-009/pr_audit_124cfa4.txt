@@ -1,0 +1,76 @@
+# $ git fetch origin; mise exec -- python3 scripts/pr-audit.py   (2026-12-24, worktree of branch agent/OPS-009-1 after merging main 124cfa4; read-only)
+# Local paths are masked as <repo> and <worktree:NAME>; the repository address on the first line is masked as <repository>. The exit status is the last line.
+# exit 1 is the tool's count of merged pull requests it reports NOT_VERIFIED (#24, #26, #32): the same three as in context/evidence/P1-GATE/pr_audit_dde676b.txt.
+pull requests of <repository>, the repository that origin is
+origin/main 124cfa4, 49 pull requests
+#1 agent/P0-001-1 -> main head 19dbafc merge f552893 MERGED_INTO_MAIN
+#2 agent/P0-002-1 -> main head 2041b86 merge ef0ca1d MERGED_INTO_MAIN
+#3 agent/P0-003-1 -> main head bef9c17 merge 084e98f MERGED_INTO_MAIN
+#4 agent/P0-004-1 -> main head ac85a41 merge 19b6285 MERGED_INTO_MAIN
+#5 agent/P0-GATE-1 -> main head 0b8b13f merge 2c9fd4c MERGED_INTO_MAIN
+#6 agent/P0-005-1 -> main head 0514bb5 merge 92932c0 MERGED_INTO_MAIN
+#7 agent/P1-PLAN-1 -> main head 02f1003 merge 5fdc250 MERGED_INTO_MAIN
+#8 agent/P1-000-1 -> main head 88053ca merge dc3b34a MERGED_INTO_MAIN
+#9 agent/P1-005-1 -> main head 300a297 merge f64c08c MERGED_INTO_MAIN
+#10 agent/P1-005B-1 -> main head af7c02e merge fdd9383 MERGED_INTO_MAIN
+#11 agent/P1-001A-1 -> main head f7a7b17 merge 443825d MERGED_INTO_MAIN
+#12 agent/P1-001B-1 -> main head cea482b merge 682f4b5 MERGED_INTO_MAIN
+#13 agent/P1-001B-2 -> main head 2632fcc merge a9a578e MERGED_INTO_MAIN
+#14 agent/P1-002-1 -> main head 996a4f9 merge 879f753 MERGED_INTO_MAIN
+#15 agent/P1-003-1 -> main head 29c2548 merge 61091c6 MERGED_INTO_MAIN
+#16 agent/P1-003B-1 -> main head 827d937 merge 464bedd MERGED_INTO_MAIN
+#17 agent/P1-003C-1 -> main head 263f0dd merge 835fc6d MERGED_INTO_MAIN
+#18 agent/OPS-001-1 -> main head 4b91749 merge da0e3fc MERGED_INTO_MAIN
+#19 agent/OPS-002-1 -> agent/OPS-001-1 head ac5f9d1 CLOSED_REPLACED by #20 (15 of its 18 changed files differ from origin/main)
+#20 agent/OPS-002-2 -> main head edf6d5b merge ffd1b29 MERGED_INTO_MAIN
+#21 agent/P1-004A-1 -> main head bc0c72f merge e996a77 MERGED_INTO_MAIN
+#22 agent/OPS-003-1 -> main head 7e5f34f merge a6b2c85 MERGED_INTO_MAIN
+#23 agent/P1-004D-1 -> main head f82acae merge ec57500 MERGED_INTO_MAIN
+#24 agent/P1-004E-1 -> agent/P1-004D-1 head 64a2137 merge b84bb93 NOT_VERIFIED: merge commit is not an ancestor of origin/main
+#25 agent/P1-004B-1 -> agent/P1-004E-1 head d566531 CLOSED_REPLACED by #30 (37 of its 48 changed files differ from origin/main)
+#26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 merge d566531 NOT_VERIFIED: merge commit is not an ancestor of origin/main
+#27 agent/OPS-004-1 -> main head 26c253f merge 7f1d88d MERGED_INTO_MAIN
+#28 agent/P1-002B-1 -> main head f785b16 merge c6d7813 MERGED_INTO_MAIN
+#29 agent/P1-004E-2 -> main head 4fb73c6 merge dfdb573 MERGED_INTO_MAIN
+#30 agent/P1-004B-2 -> main head a50a524 merge 5e8a496 MERGED_INTO_MAIN
+#31 agent/OPS-006-1 -> main head 20062c5 merge a444915 MERGED_INTO_MAIN
+#32 agent/P1-002C-1 -> main head 26385c8 merge 7534096 NOT_VERIFIED: the merge commit does not replace exactly what the head commit replaces
+#33 agent/OPS-004-2 -> main head 4293f48 merge d4c4699 MERGED_INTO_MAIN
+#34 agent/P1-006-2 -> main head 2f0cb5b merge 5d13406 MERGED_INTO_MAIN
+#35 agent/P1-004C-2 -> main head 0d001d1 merge 37df047 MERGED_INTO_MAIN
+#36 agent/OPS-007-1 -> main head 10e912e merge 5ad04ab MERGED_INTO_MAIN
+#37 agent/OPS-007-2 -> main head 12a2e2e OPEN checks: linux amd64 (compose)=success, linux amd64 (e2e)=success, linux amd64 (go, web, docs)=success, linux amd64 (integration)=in_progress, macos arm64 (go)=in_progress
+#38 agent/P1-001D-2 -> main head f63e8c1 merge 8c99c90 MERGED_INTO_MAIN
+#39 agent/P1-GATE-1 -> main head 625a465 merge 6da7b0a MERGED_INTO_MAIN
+#40 agent/P1-002-clock-1 -> main head a94508c merge dcb73fb MERGED_INTO_MAIN
+#41 agent/P1-GATE-2 -> main head 4738e38 merge 2223657 MERGED_INTO_MAIN
+#42 agent/P1-001C-1 -> main head 8ff007e merge b9f7638 MERGED_INTO_MAIN
+#43 agent/P1-003D-1 -> main head 33dc83f merge 9bac5d1 MERGED_INTO_MAIN
+#44 agent/P1-GATE-3 -> main head 0dacf17 merge 30e43af MERGED_INTO_MAIN
+#45 agent/P1-003E-1 -> main head 3147e8e merge dde676b MERGED_INTO_MAIN
+#46 agent/OPS-008-1 -> main head a4ad0ae merge 0d20e58 MERGED_INTO_MAIN
+#47 agent/P1-001C-2 -> main head 2757089 merge 06ebcd3 MERGED_INTO_MAIN
+#48 agent/OPS-009-1 -> main head a7925df OPEN checks: linux amd64 (compose)=success, linux amd64 (e2e)=success, linux amd64 (go, web, docs)=success, linux amd64 (integration)=success, macos arm64 (go)=success
+#49 agent/P1-GATE-4 -> main head f98066e merge 124cfa4 MERGED_INTO_MAIN
+remote branches without a pull request, or whose tip is not the head of their pull request:
+  agent/OPS-007-1 890a30b is not the head of its pull request
+  agent/P0-003-1 69f9d27 is not the head of its pull request
+  agent/P1-004D-1 b84bb93 is not the head of its pull request
+local branches and detached work trees with commits that are on no origin branch and in no pull request:
+  agent/OPS-004-1 0d36e3e 2 commits
+  agent/OPS-009-1 d7a9e6f 2 commits
+  agent/OPS-009-2 e1f8cf8 3 commits
+  agent/P1-001D-1 605fe48 1 commits
+  agent/P1-003J-1 f6d2fa4 6 commits
+  agent/P1-004B-1 076edb9 21 commits
+  agent/P1-004C-1 a31c3e6 19 commits
+  agent/P1-006-1 f418d8e 34 commits
+  backup/P1-004A-1-before-rebase 3afd598 6 commits
+work trees with uncommitted changes:
+  <repo> (2 paths)
+  <worktree:OPS-009-1> (1 paths)
+  <worktree:P1-001D-1> (5 paths)
+  <worktree:P1-003J-1> (7 paths)
+commits on origin/main that call themselves a revert (read them before a phase gate):
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit 1

@@ -1,0 +1,12 @@
+[
+ {"marker": "필수 PR이 실제로 merge되었다", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "backlog를 검토하고 분류했다", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "따로 승인이 필요한 선행 결정이 끝났다", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "provider 사이의 작업 인계의 검증", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "병렬 worktree의 검증", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "ADR-020에서 따로 결정이 필요한 사항의 해결", "only_in": "docs/adr/ADR-038.md"},
+ {"marker": "필수 PR의 실제 Merge 완료", "only_in": "context/audits/2026-12-24_OWNER_INSTRUCTION_31.md"},
+ {"marker": "Backlog 검토 및 분류 완료", "only_in": "context/audits/2026-12-24_OWNER_INSTRUCTION_31.md"},
+ {"marker": "병렬 Worktree 검증", "only_in": "context/audits/2026-12-24_OWNER_INSTRUCTION_31.md"},
+ {"marker": "Provider 간 작업 인계 검증", "only_in": "context/audits/2026-12-24_OWNER_INSTRUCTION_31.md"}
+]
