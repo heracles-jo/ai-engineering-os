@@ -35,7 +35,7 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 
 | 항목 | 수 | 무엇을 센 것인가 |
 |---|---|---|
-| 전체 발견 항목 | 271 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task P1-001E의 기록이 하나를 더했다), 항목 안에 묶인 개별 지적·한계는 1390개다(task P1-004K의 기록이 줄 22개를 더했다: 2026-12-25). 후보 9개는 등록하지 않았다(아래) |
+| 전체 발견 항목 | 271 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task P1-001E의 기록이 하나를 더했다), 항목 안에 묶인 개별 지적·한계는 1391개다(task P1-004K의 기록이 줄 23개를 더했다: 2026-12-25). 후보 9개는 등록하지 않았다(아래) |
 | 이미 해결된 항목 | 18 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
 | 실제 미해결 항목 | 226 | READY 27, PARTIALLY_IMPLEMENTED 3, SCHEDULED 74, BLOCKED 22, NEEDS_APPROVAL 100. 우선순위: Critical 2, High 41, Medium 89, Low 89, Enhancement 5 |
@@ -882,6 +882,14 @@ task P1-004K(BL-109: Control Plane의 종료·log 수준·event stream의 열린
 
 - `context/evidence/OPS-009/registry_rules_check.py`: 걸린 것 0. `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 보존 검사의 손으로 적는 표는 고치지 않았다.
 - 검사가 보지 못하는 것: 더한 줄이 reviewer가 낸 지적을 그대로 싣는지, 줄의 자리가 맞는지, 고친 `approval_reason`·`protected_reading`·`authorization_reading`이 그 일을 정말 덮는지는 작성자의 읽기다(ADR-036 한계 15). 그것은 독립 리뷰가 본다.
+
+### main b02e29b를 합친 뒤 (2026-12-25, 같은 PR의 다음 기록 commit)
+
+- PR #55(task P1-001E)가 들어온 `main`(b02e29b)을 합쳤다(merge commit b6df7e8). 이 파일에서는 두 곳이 충돌했다: 묶인 줄의 수를 적은 문장(`main`의 문장에 이 기록의 몫을 더했다)과 이 절의 자리("task P1-001E의 기록" 절 뒤에 두었다). 위의 "움직인 수"(1361 → 1383)는 `main` e0dfb15 위에서 센 것이고 그대로 둔다.
+- 합친 registry에서 다시 센 수: 항목 271(그 PR이 BL-271을 더했다), 묶인 줄 1391. `main`의 1368에 이 기록의 23을 더한 것이다: BL-109에 21, BL-086에 1, 이 걸음에서 BL-048에 1. BL-109의 줄은 56(있던 30, PR #55가 옮겨 온 5, 이 기록의 21), BL-086의 줄은 57, BL-048의 줄은 33이다. 상태마다의 수, 우선순위, 목표 Phase, 승인 구분의 수는 `main`의 것 그대로다: 이 기록은 항목을 만들거나 상태를 바꾸지 않았다. `context/ACTIVE_TASKS.yaml`의 task는 63개다(P1-004M의 기록을 더했다): 그 task는 항목을 가리키지 않아 위 표의 "자동 개발 편입 항목"의 task 24개는 그대로다.
+- **reviewer B의 O1을 등록했다**(위의 "등록은 빚이다"는 이 등록 전의 글이다): BL-048의 묶음 줄 `sse-over-https-http2-unverified` 아래의 줄 하나(reviewer가 결함만 떼어 적은 등급 medium). 고치는 task P1-004M(PR #59, PR #56 위에 쌓였다)의 기록을 `context/ACTIVE_TASKS.yaml`에 만들었다. BL-048의 `related_task`는 P1-001G 그대로다: 연결은 그 줄의 글과 그 task의 note에 있다. 등록은 그 지적을 닫지 않는다.
+- **BL-109의 읽기를 합친 글에 다시 댔다**(ADR-036 적용 세부 12). PR #55가 그 항목의 수용 기준에 문장 넷을, 줄에 다섯을 더했다. PR #56은 그 넷을 채우지 않는다(그 항목의 note와 task P1-004K의 `acceptance_result`가 문장마다 적는다). 실은 글(source_acceptance)에서 채워지지 않은 구절이 둘이라는 앞의 읽기는 그대로다.
+- 검사: 두 registry 검사는 걸린 것 0이고 예외는 넷 그대로다(출력은 `context/evidence/P1-004K/`).
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
