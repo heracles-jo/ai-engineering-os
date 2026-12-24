@@ -1196,7 +1196,7 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 
 ### 독립 리뷰 6차 뒤의 수정
 
-`0b08f14`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `0b08f14`의 tree에서 낸 것 그대로다). 그 뒤의 commit 하나가 `resorted_inputs.txt`를 한 번 더 내고 이 절의 그 줄과 commit의 표를 고쳤다. 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
+`0b08f14`에서 돌렸다(2026-12-25, 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `0b08f14`의 tree에서 낸 것 그대로다). 그 뒤의 commit 하나(`ff8b511`)가 `resorted_inputs.txt`를 한 번 더 내고 이 절의 그 줄과 commit의 표를 고쳤고, 그 다음 commit이 commit의 표에 그 이름을 적었다(이 README만 바꾼다). 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
 
 | 명령 | 결과 |
 |---|---|
@@ -1255,7 +1255,8 @@ Claude reviewer가 도구 표에 적은 관찰 하나(지적이 아니다): `res
 | `71f9e39` | `open_pr_state.py`의 머리의 한 문장("no"가 무엇에 서 있는지) |
 | `0b08f14` | 6차 뒤의 수정: registry(BL-270, BL-055), 새 증거 파일 `bl270_acceptance.md`, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, 대조의 표, 다시 낸 출력, 이 README |
 | `430e1e2` | 6차 뒤의 수정의 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt` |
-| (그 뒤의 commit) | `resorted_inputs.txt`를 fetch 뒤에 한 번 더 낸 것과 이 README의 그 줄, `relations.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `ff8b511` | `resorted_inputs.txt`를 fetch 뒤에 한 번 더 낸 것과 이 README의 그 줄(`relations.txt`는 다시 내어도 같아서 바뀌지 않았다) |
+| (이 표의 위 줄을 적은 commit) | 이 README뿐이다: 이 표의 끝의 두 줄과 명령 표의 앞 문단의 한 문장. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
