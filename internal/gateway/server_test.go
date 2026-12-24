@@ -448,6 +448,8 @@ func leaseEnds(t *testing.T, wss bool) {
 	s := h.worker()
 	send(t, s, hello(workerproto.Version))
 	wantAck(t, s, 1, 1)
+	send(t, s, heartbeat(2))
+	wantAck(t, s, 2, 2)
 	// Check the wire status and registry cleanup here. checkLeaseClock
 	// covers extension past multiple leases and the exact expiry boundary.
 	if msg := wantEnd(t, s, codes.DeadlineExceeded); !strings.Contains(msg, "lease") {

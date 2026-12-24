@@ -359,9 +359,6 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 				sent := len(replay) > 0 || hello.GetLastControlSeq() >= 1
 				return script.answerAfter(stream, replay, func(msg *workerv1.WorkerEnvelope) error {
 					if msg.GetAck().GetSeq() == 1 {
-						if lost {
-							return status.Error(codes.Unavailable, "lost before recording ack")
-						}
 						select {
 						case acked <- struct{}{}:
 						default:
@@ -381,7 +378,15 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 						return err
 					}
 					sent = true
-					return stream.Send(renewal(1, der))
+					if err := stream.Send(renewal(1, der)); err != nil {
+						return err
+					}
+					if lost {
+						// End before the next Recv. Only the next Hello can
+						// tell this gateway that the update was kept.
+						return status.Error(codes.Unavailable, "cut before ack")
+					}
+					return nil
 				})
 			}
 			r := start(t, dir, nil)
@@ -439,8 +444,8 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 					ackSeen = true
 				}
 			}
-			if !lost && !ackSeen {
-				t.Fatal("the renewed certificate was not acknowledged")
+			if ackSeen == lost {
+				t.Fatalf("gateway read ack=%v, stream cut before ack=%v", ackSeen, lost)
 			}
 			st := loadedState(t, dir)
 			sum := sha256.Sum256(der)
