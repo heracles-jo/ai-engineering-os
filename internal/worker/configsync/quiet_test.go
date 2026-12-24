@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -549,8 +550,11 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "busy.md": "b\n"})
 			other := e.peer()
 			tm := defaultTiming
-			first := e.run("deaf", DefaultInterval, func(s *served) { s.tm = &tm })
-			second := other.run(c.how, DefaultInterval, func(s *served) { s.tm = &tm })
+			// The two PCs' Control Plane is one: what they ask of it is
+			// kept apart by one lock.
+			mu := &sync.Mutex{}
+			first := e.run("deaf", DefaultInterval, func(s *served) { s.tm, s.mu = &tm, mu })
+			second := other.run(c.how, DefaultInterval, func(s *served) { s.tm, s.mu = &tm, mu })
 			first.settle(t)
 			second.settle(t)
 			if c.busy {
