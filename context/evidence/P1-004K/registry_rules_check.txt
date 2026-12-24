@@ -1,4 +1,4 @@
-registry_rules_check: 274 items, 64 tasks
+registry_rules_check: 277 items, 66 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -603,22 +603,22 @@ R26 readings (authorization_reading), as the items carry them: 129
       - BL-269 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-271 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다. 앞 판 binary의 실행은 버릴 수 있는 시험 DB와 저장소의 옛 commit에서 지은 binary로 한다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           smoke: package의 이름(internal/gatesmoke)과 그 smoke가 단계들에 나눠 주는 공유 기한이다: 시험 도구의 이름이고 실제 장비에서의 smoke가 아니다
-      - BL-272 (merge) approved value: 줄 하나가 닿는다: reviewer B의 L6 가운데 ADR-019의 몫은 승인된 ADR-019의 글에 날짜와 해결 범위를 단 주석을 더하는 일이다. 값이나 결정을 바꾸지 않고 적힌 것이 언제 무엇으로 닫혔는지를 덧붙인다: ADR의 글을 고치는 일이어서 `merge`로 적었다. 나머지 줄과 구절은 승인된 값이나 결정을 바꾸지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 나뉜 줄과 온 구절(재생 e2e의 출력)은 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치의 접속 정보가 있어야 채워지는 구절이나 줄은 없다. 기다리는 것은 도구와 환경이다(dependencies): goose CLI, 사람이 앉은 TTY, 특정 git 실행 파일, 운영의 기록. 운영의 기록을 기다리는 줄은 운영이 시작된 뒤 그 기록을 읽는 일이고 운영 환경을 고치지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 온 구절(재생 e2e)은 개발 장비나 CI에서 TLS로 띄운 Control Plane에 대해 도는 e2e다: provider나 운영 중인 설치가 있어야 하지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것 가운데 둘은 결정이 아니라 진행 중인 변경이다(PR #56의 merge, task P1-004M) 2026-12-25(bdaeef6의 재확인 뒤): 온 구절이 기다리는 것도 결정이 아니라 진행 중인 변경이다(task P1-004M)
-      - BL-273 (merge) approved value: 하나가 닿는다: 고치는 PR이 승인된 ADR-019의 글(결정 8, 한계 14)에 문장을 더한다. 그래서 `merge`로 적었다. browser 종료의 10초, keepalive의 15초 같은 적힌 값을 바꾸는지는 그 PR의 기록이 적는다: 이 기록의 작성자는 그 diff를 읽지 않았다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. test는 개발 장비와 CI에서 TLS로 띄운 listener에 대해 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
-      - BL-274 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. test를 더하고 고치고 주석 하나를 고친다. `merge`로 적은 것은 값이 아니라 경로 때문이다: 인증서 명령의 lock을 기다리는 자리에 test의 hook을 넣게 되면 인증서를 다루는 code에 닿는다(approval_reason) | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. 부하 아래 반복 실행(-race -count=N)은 개발 장비와 CI에서 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
+      - BL-275 (merge) approved value: 줄 하나가 닿는다: reviewer B의 L6 가운데 ADR-019의 몫은 승인된 ADR-019의 글에 날짜와 해결 범위를 단 주석을 더하는 일이다. 값이나 결정을 바꾸지 않고 적힌 것이 언제 무엇으로 닫혔는지를 덧붙인다: ADR의 글을 고치는 일이어서 `merge`로 적었다. 나머지 줄과 구절은 승인된 값이나 결정을 바꾸지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 나뉜 줄과 온 구절(재생 e2e의 출력)은 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치의 접속 정보가 있어야 채워지는 구절이나 줄은 없다. 기다리는 것은 도구와 환경이다(dependencies): goose CLI, 사람이 앉은 TTY, 특정 git 실행 파일, 운영의 기록. 운영의 기록을 기다리는 줄은 운영이 시작된 뒤 그 기록을 읽는 일이고 운영 환경을 고치지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 온 구절(재생 e2e)은 개발 장비나 CI에서 TLS로 띄운 Control Plane에 대해 도는 e2e다: provider나 운영 중인 설치가 있어야 하지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것 가운데 둘은 결정이 아니라 진행 중인 변경이다(PR #56의 merge, task P1-004M) 2026-12-25(bdaeef6의 재확인 뒤): 온 구절이 기다리는 것도 결정이 아니라 진행 중인 변경이다(task P1-004M)
+      - BL-276 (merge) approved value: 하나가 닿는다: 고치는 PR이 승인된 ADR-019의 글(결정 8, 한계 14)에 문장을 더한다. 그래서 `merge`로 적었다. browser 종료의 10초, keepalive의 15초 같은 적힌 값을 바꾸는지는 그 PR의 기록이 적는다: 이 기록의 작성자는 그 diff를 읽지 않았다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. test는 개발 장비와 CI에서 TLS로 띄운 listener에 대해 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
+      - BL-277 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. test를 더하고 고치고 주석 하나를 고친다. `merge`로 적은 것은 값이 아니라 경로 때문이다: 인증서 명령의 lock을 기다리는 자리에 test의 hook을 넣게 되면 인증서를 다루는 code에 닿는다(approval_reason) | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. 부하 아래 반복 실행(-race -count=N)은 개발 장비와 CI에서 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
 exceptions used: 4
       - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
       - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 274
-      open = 229
-      PARTIALLY_IMPLEMENTED = 3
-      READY = 27
+      items = 277
+      open = 232
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 26
       SCHEDULED = 74
       BLOCKED = 25
-      NEEDS_APPROVAL = 100
+      NEEDS_APPROVAL = 103
       VERIFIED_DONE = 18
       DUPLICATE = 4
       SUPERSEDED = 6
@@ -628,26 +628,26 @@ counts:
       open_High = 42
       open_Medium = 90
       open_Low = 90
-      open_Enhancement = 5
-      open_decision = 100
+      open_Enhancement = 8
+      open_decision = 103
       open_merge = 68
       open_no = 61
       decision_P1 = 31
-      decision_later_phase = 65
+      decision_later_phase = 68
       decision_module = 4
       open_target_P1 = 51
-      open_target_P2 = 106
-      open_target_P3 = 23
+      open_target_P2 = 107
+      open_target_P3 = 24
       open_target_P4 = 10
       open_target_P5 = 6
-      open_target_P6 = 1
+      open_target_P6 = 2
       open_target_P7 = 15
       open_target_관련 모듈 변경 시 = 17
       open_with_task = 46
       tasks_linked = 26
-      members = 1393
+      members = 1396
       candidates_registered = 379
-      tasks = 64
+      tasks = 66
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)

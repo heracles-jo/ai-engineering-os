@@ -1,4 +1,4 @@
-conservation check of context/BACKLOG.yaml (274 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (277 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
@@ -6,7 +6,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       clauses recorded as moved inside a carried text: 67 (to another item 44, done on main 14, replaced 9)
       - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
-      - BL-109 audit_trace:p1-004b-unverified: "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다" -> BL-272
+      - BL-109 audit_trace:p1-004b-unverified: "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다" -> BL-275
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-091 audit_trace:p1-004b-open-lows-docs: "증거 README의 출처" -> BL-268
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
@@ -43,7 +43,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-102 sync_gate:p1-gate-at004-nat-path: "AT-004의 상태에 대한 결정이 gate 기록에 있다. PASS로 올리려면 NAT 뒤 장비에서 gRPC와 WSS fallback으로 붙고 다시 붙는 증거가 있어야 한다." -> BL-211
       - BL-102 sync_gate:gate-row-ops-004-006-done-reading: "소유자의 확인이 기록되고, 도구를 고치면 NOT_VERIFIED를 닫는 근거가 출력에 남는다." -> BL-211
       - BL-176 sync_gate:doc-p2-prompt-previous-gate-phrase: "바꾸지 않는다. gate 보고서의 '어긋나는 것'에서 이 항목을 뺀다." -> replaced
-      - BL-048 ui_events:sse-over-https-http2-unverified: "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다" -> BL-272
+      - BL-048 ui_events:sse-over-https-http2-unverified: "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다" -> BL-275
       - BL-116 ui_events:ui-remaining-routes: "각 Phase의 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다." -> BL-224
       - BL-118 ui_events:revision-files-read-has-no-rate-limit: "tenant·사람별 몫을 둔다" -> BL-231
       - BL-118 ui_events:revision-files-read-has-no-rate-limit: "열린 위험 58이 닫힌다" -> BL-231
@@ -56,18 +56,18 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-056 worker_abc:timing-dependent-tests: "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고" -> BL-271
       - BL-056 worker_abc:timing-dependent-tests: "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" -> BL-057
       - BL-056 worker_abc:timing-dependent-tests: "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" -> BL-271
-      - BL-056 worker_abc:p1-001ab-test-gaps: "종료 순서" -> BL-274
+      - BL-056 worker_abc:p1-001ab-test-gaps: "종료 순서" -> BL-277
       - BL-226 worker_abc:heartbeat-min-interval-basis: "gateway가 Hello의 답을 보낸 때를 기준으로 재거나 ADR-013의 문장이 실제 기준을 말하고" -> replaced
       - BL-226 worker_abc:heartbeat-min-interval-basis: "여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
-      - BL-056 worker_abc:p1-001c-open-lows-tests: "아래 항목마다 test가 있거나, 두지 않는 까닭이 기록에 있다" -> BL-274
+      - BL-056 worker_abc:p1-001c-open-lows-tests: "아래 항목마다 test가 있거나, 두지 않는 까닭이 기록에 있다" -> BL-277
       - BL-062 worker_d:p1001d-renewal-chain-lifetime-cap: "해당 없음(소유자가 상한 없음을 골랐다)" -> replaced
       - BL-058 worker_d:p1001d-approved-adr-sentences-not-applied: "ADR-031의 상태 줄이 승인(날짜, PR #38, main 8c99c90)이고" -> done on main
       - BL-058 worker_d:p1001d-open-lows-docs: "아래 줄들이 지금의 설계(분류하지 않고 폐기·재등록)와 기록에 맞게 고쳐지고" -> BL-269
       - BL-056 worker_d:p1001d-flaky-configsync-under-load: "원인(test인지 제품인지)을 적고 고치며" -> BL-057
-      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "기다리는 쪽이 lock을 기다리기 시작했다는 사건(hook)으로 동기화하고 고정 창을 없앤다" -> BL-274
-      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "lock을 지우는 변형이 부하에서도 검출된다" -> BL-274
+      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "기다리는 쪽이 lock을 기다리기 시작했다는 사건(hook)으로 동기화하고 고정 창을 없앤다" -> BL-277
+      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "lock을 지우는 변형이 부하에서도 검출된다" -> BL-277
       - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-045
-      - BL-056 worker_d:p1001d-missing-tests: "`ca rotate`가 철자 표에 들어가고" -> BL-274
+      - BL-056 worker_d:p1001d-missing-tests: "`ca rotate`가 철자 표에 들어가고" -> BL-277
       - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-271
       - BL-047 worker_d:p1001d-linux-execution-limit-stale: "한계 12가 "Linux는 CI에서 단위·통합 test가 돈다, Windows는 vet만"으로 고쳐지고" -> BL-091
       - BL-226 worker_d:p1001d-heartbeat-floor-basis: "기준 시점을 Hello를 받은 때로 맞추거나, ADR-013·CONTRACTS의 문장을 gateway가 하는 대로 고친다" -> replaced
@@ -111,17 +111,17 @@ E  candidates of open items whose member lines are in another item as well: 42 p
       - ui_events:ui-remaining-routes (BL-116) / BL-224: a clause of the carried text is recorded as moved to BL-224
       - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-116: hand statement
       - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-138: hand statement
-      - worker_abc:p1-001ab-test-gaps (BL-056) / BL-274: a clause of the carried text is recorded as moved to BL-274
-      - worker_abc:p1-001c-open-lows-tests (BL-056) / BL-274: a clause of the carried text is recorded as moved to BL-274
+      - worker_abc:p1-001ab-test-gaps (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
+      - worker_abc:p1-001c-open-lows-tests (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_abc:timing-dependent-tests (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
       - worker_abc:timing-dependent-tests (BL-056) / BL-271: a clause of the carried text is recorded as moved to BL-271
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
       - worker_d:p1001d-missing-tests (BL-056) / BL-271: a clause of the carried text is recorded as moved to BL-271
-      - worker_d:p1001d-missing-tests (BL-056) / BL-274: a clause of the carried text is recorded as moved to BL-274
+      - worker_d:p1001d-missing-tests (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
       - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: a clause of the carried text is recorded as moved to BL-269
-      - worker_d:p1001d-time-dependent-tests-false-pass (BL-056) / BL-274: a clause of the carried text is recorded as moved to BL-274
+      - worker_d:p1001d-time-dependent-tests-false-pass (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
         31  hand table
        450  same item
