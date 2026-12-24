@@ -50,6 +50,114 @@
 
 **그래서 정한 것** (총괄 agent의 결정, ADR-015의 전부 아니면 전무와 되돌리기는 그대로다). 추론을 없애고 증거만 쓴다. 놓기 하나와 경로마다의 판단 하나를 적용·되돌리기·복구가 함께 쓴다. 복구는 계획을 다시 돌리지 않고 그 자리에 있는 것으로 경로마다 다시 판단한다. 내용의 판단은 그 경로의 앞 revision 내용과 받을 내용만 본다. Worker가 지우는 것은 둘뿐이다. 하나는 배타적으로 만든 뒤 file identity로 아는 객체이고 내용이 Worker가 쓴 그대로인 것이다. 다른 하나는 내용이 그 경로의 앞이나 받을 내용과 같은 것이다. Worker가 그 경로에서 꺼낸 것과 놓은 것은 다시 바뀔 수 있게 되기 전에 identity와 함께 journal에 쓴다. 이것을 한 번에 검증하려고, 단계의 경계 × 밖의 행동 × 작업의 종류 × scope를 훑고 결과가 아니라 불변식을 보는 test를 리뷰 전에 돌린다(결정 A, 검증).
 
+## 리뷰 2차의 수정 (`ee89b8f` 뒤의 commit, 3회차 리뷰 전)
+
+리뷰 2차(`0cc14e8`)의 판정은 둘 다 FAIL이었다. Codex CLI: high 8(H1–H6, H8, H9), medium 5(M1, M2, M3, M5, M6), low 3(L1–L3). 새 문맥 Claude: medium 1(N1), low 7(N2–N8). 아래 표의 판정과 심각도는 reviewer의 것 그대로다. "0cc14e8에서"는 그 test를 `0cc14e8`의 code에 얹어 돌린 결과다(test가 부르는 helper만 `0cc14e8`의 이름에 맞춘 사본, scratch에서. 그 code에 없는 fault 단계는 가장 가까운 단계로 옮겼다).
+
+| 결함(판정·심각도 그대로) | 고친 것 (code) | test | 0cc14e8에서 |
+|---|---|---|---|
+| Codex H1 High·Required: 실패한 되돌리기가 지움의 복구 증거를 없앤다 | 지움은 경로의 identity를 journal에 적은 뒤 비켜 둔다(`takeOut`의 `Taken`). 되돌리기는 경로 하나가 실패해도 나머지를 하고, 모두 끝났을 때만 staging을 치운다(`placer.undo`). 실패하면 journal과 staging을 남기고 다음 시작이 journal로 다시 한다 | `TestH1AFailedUndoingOfARemovalIsNeverPublished` | 실패 |
+| Codex H2 High·Required: 맞바꾼 뒤의 저장이 지워지거나 밀려난다 | 맞바꾼 뒤 그 자리를 읽어 Worker가 검증한 객체·내용이 아니면 그대로 두고 충돌(결정 28, `exchange`·`uncertain`). 저장이 여럿이면 다시 맞바꾸기를 한도 없이 하고, 저장마다 다시 드러나기 전에 staging의 둘째 이름으로 잡아 journal에 적는다(`giveWay`·`keep`). 치우기는 그 경로의 앞·뒤 내용만 본다(`clean`) | `TestH2AWriteAfterTheExchangeStaysAsAConflict`(셋), `TestH2ThreeSavesAroundTheExchange` | 셋 모두 실패. 세 저장의 test는 0cc14e8에 그 자리의 fault 단계가 없어 그대로 옮길 수 없었다(`swap`·`rename`의 횟수로 시도했으나 한 번만 걸린다): 재현으로 세지 않는다 |
+| Codex H3 High·Required, Claude N5 Low: 맞바꾼 뒤의 지움을 되돌리기가 되살린다 | 되돌리기는 그 자리가 Worker가 놓은 그 객체와 내용일 때만 옛 파일을 되돌려 놓는다. 비었으면 충돌(`unplace`) | `TestH3ARemovalAfterTheExchangeIsNotUndone` | 실패 |
+| Codex H4 High·Required: staging 쓰기가 바뀐 directory link를 따른다 | staging은 `mkdirat`로 배타적으로 만든 directory를 handle로 쥐고 identity를 지닌다. 그 안의 파일은 그 handle로만 만들고 연다(`staging`, `dirfd_unix.go`). journal이 말하지 않는 staging이나 다른 객체로 바뀐 staging은 통째로 `.aeos-kept`로(`resume`·`recheck`·`sweep`) | `TestH4AStagingDirectoryReplacedByALinkIsNotWrittenThrough` | 실패 |
+| Codex H5 High·Required, Claude N3 Low: 확인한 handle이 놓인 객체가 아닐 수 있다 | 맞바꾸기 바로 전에 그 이름의 객체가 Worker가 만든 identity와 내용인지 다시 본다(`verify`). 아니면 놓지 않고 `apply.failed`. 그 뒤(확인과 system call 사이)의 바뀜은 결정 28의 충돌 | `TestH5AStagedFileReplacedBeforeTheExchangeIsNotPlaced`(rename, link), `TestH5AStagedFileChangedAfterItWasVerifiedIsAConflict` | 앞의 것 실패. 뒤의 것은 0cc14e8에서도 통과한다: 0cc14e8도 그 bytes를 제자리에 두었고, 결정 28이 그 결과를 규칙으로 정했다(이 test는 회귀를 막는 것이다) |
+| Codex H6 High·Required: 제안의 증거가 판단 전에 사라질 수 있다 | `rebind`가 제안을 지우지 않는다(`ledger.go`). `publish.forbidden`은 앞서 보낸 요청에 대해 아무것도 말하지 않으므로 제안을 남긴다(`publish`의 `refuseAll`, `resend`) | `TestH6AProposalOutlivesARebinding`, `TestH6ARefusalOfWhoSendsKeepsTheProposal` | 둘 다 실패 |
+| Codex H8 High·Required: 하지 않은 작업을 복구가 덮어쓴다 | 복구는 계획을 다시 돌리지 않고 journal의 경로마다 사실과 지금 그 자리를 대어 본다(`settle`·`undo`). 내용이 `After`와 같아도 Worker의 객체가 아니면 사용자의 저장이다 | `TestH8SavesBeforeAnyExchangeAreNotUndoneAfterAStop` | 실패 |
+| Codex H9 High·Required: Worker가 만들지 않은 staging 파일을 치우기가 지운다 | 배타적 만들기가 성공한 뒤에만, identity와 함께 journal에 적는다(`make`). 이름이 이미 있으면 Worker의 것이 아니다 | `TestH9AStagedNameTakenBeforeIsNotTheWorkers` | 실패 |
+| 소유자 결정 28 (총괄 agent의 STEP 2) | 맞바꾼 뒤 그 자리가 검증한 것이 아니면 그대로 두고 충돌. 그 revision은 전부 아니면 전무로 실패하고 다른 경로는 되돌린다. `personal/`의 충돌은 장부(`Conflicts`)에 남아 다시 시작·look·glance·다시 시도에도 게시되지 않는다(`hold`). 맞바꾸기 전의 staging 손상은 `apply.failed`이고 아무것도 놓이지 않는다 | `TestDecision28ARevisionWithAPathNotAsPlaced`, 위 H5 둘 | 실패 |
+| Codex M3 Medium·Required, Claude N1 Medium: 답 없는 제안 아홉이 새 저장을 막는다 | 답을 받지 못한 제안이 있으면 새 제안을 만들지 않고 look마다 마지막 제안을 같은 commit·같은 bundle(`sent.bundle`)로 다시 보낸다(`resend`). 내용 거절만 그 commit을 끝낸다(서버는 parent를 본 뒤에 내용을 본다: `internal/configrepo/worker.go` `WorkerPublish`). 한도(`maxUnanswered`, 마지막 포함 8)는 bundle이 없는 전의 장부에만 쓰인다 | `TestUnansweredProposalsAreSentAgainUntilAnswered`, `TestUnansweredProposalsOfAnOlderLedgerAreBounded`, `TestTheProductsPace`(상수 `maxUnanswered`·`refusalRetry`) | 첫째 실패 |
+| Codex M1 Medium·Required: 알아본 rename이 뒤의 제자리 쓰기에 2초를 준다 | look이 찾은 파일이 glance가 본 그 파일(identity·크기·시각)인지 다시 재고서야 2초 쪽이다(`arrived`). 게시한 뒤 `whole`을 지운다 | `TestAWriteInPlaceAfterAWholeArrivalIsNotTakenAsWhole`, `TestWhatArrivedWholeIsForgottenOncePublished` | 앞의 것 실패 |
+| Codex M2 Medium·Required: 뒤의 변경이 함께 찾은 파일을 가른다 | 혼자 가는 변경은 그것이 기다린 변경(그 groupWait 안에 찾은 것)을 데리고 간다(`ripe`의 `with`) | `TestALaterChangeDoesNotSplitWhatWasFoundTogether` | 실패 |
+| Codex M5 Medium·Required: 맞바꾸기 없는 길이 치우는 동안 멈출 수 있다 | `.aeos-kept`의 이름은 경로마다 directory(`<시각>-<번호>/<경로>`)라 길어지지 않는다. 이름이 있으면 다음 번호(64까지), 그 밖의 오류는 오류다(`setAside`) | `TestM5ALongNameLeftInStagingIsKept` | 끝나지 않음(시간 초과) |
+| Codex M6 Medium·Required: 손실이 있는 대체 작업 일부가 경고하지 않는다 | 잡아 둘 것 없이 되돌려 놓는 길도 경고하고, 명령(`resolve`)의 tree도 Worker와 같은 경고를 쓴다(`manage.go` `openDesk`) | `TestM6APutBackWithNothingHeldIsWarned`, `TestM6TheCommandsTreeWarns` | 뒤의 것 실패. 앞의 것은 0cc14e8에서 통과한다: Codex의 설정을 그대로 재현하지 못했다 |
+| Claude N2 Low: 남긴 파일 이름이 어느 파일인지 말하지 않는다 | 이름을 `.aeos-kept/<시각>-<번호>/<그 경로>`로(`keptPath`), runbook을 맞췄다 | `taken_test.go`의 `keptFiles`를 쓰는 test들(경로로 본다) | — |
+| Claude N3 Low: 맞바꾼 직후의 제자리 쓰기를 손상으로 본다 | 결정 28로 충돌이 되었다. 사용자가 보는 것은 ADR-037 한계 11 | `TestH2AWriteAfterTheExchangeStaysAsAConflict` | 위 |
+| Claude N4 Low, Codex L2 Low·Backlog: 기록 | ADR-037 B 머리말과 ADR-016 결정 5의 기록(parent mismatch는 끝이 아니다), ADR-016 한계 7(보낸 내용은 base가 아니다: 충돌), ADR-037 64행 쪽(지움이 12초 쪽 변경과 함께 가는 경우), 옛 번호를 쓰던 code 주석, 아래 C 절의 주기 8초·"한계 12"·"한계 6", "모든 유실 경로를 닫았다"는 문장들, task 기록의 그때 상태 표시 | — | — |
+| Claude N6 Low: test 공백 | 아래 mutation의 N6a–N6c와 T1 | `TestWhatArrivedWholeIsForgottenOncePublished`, `TestAProposalRefusedInPartIsNotKept`, `TestThePollIsOffWhenItIsNotShorterThanTheInterval`, `TestUnansweredProposalsAreSentAgainUntilAnswered`(한도 뒤) | — |
+| Codex §7: moved-head test의 기다림이 진전 없이도 이어진다 | 기다림을 마지막 **시도**부터 재고, 시도한 look 뒤의 look이 시도 없이 끝나면 곧 실패한다 | `TestAPublicationOnAMovedHeadIsTriedAgainSoon` | — |
+
+### 단계 경계 × 밖의 행동 (`TestPlacementInterleavings`, `matrix_test.go`)
+
+작업 셋(바꾸기, 새 파일, 지우기) × 뒤의 변경이 실패하는지(z.md가 commit에서 거절된다) × scope 둘 × 그 적용이 지나는 단계 경계(fault 단계마다, 그 경로의 몇 번째인지까지) × 밖의 행동 열(제자리 쓰기, rename 저장, 지움, 만들기, staged 파일을 rename으로 바꿈, link로 바꿈, staging directory를 link로 바꿈, staged 이름을 먼저 만듦, 그 자리에서 멈춤, process가 죽음). 행동 하나와, 이어진 두 경계의 행동 둘. 멈추거나 죽은 칸은 다시 시작해 look을 둘까지 더 한다. 결과가 아니라 불변식을 본다(ADR-037 "검증").
+
+| 돌린 때 | 칸 | 실패 | 실패한 칸의 종류 |
+|---|---|---|---|
+| 첫 실행(엔진의 첫 꼴) | 15240 | 1126 | 실패한 revision인데 그 자리에 새 내용이 충돌 없이 있다 486, 남의 내용이 충돌 없이 있다 164, 그 자리에 link 284(그 가운데 138은 경로도 없어짐), 경로가 없어짐 20, 그리고 test 쪽의 결함 172(밖의 행동이 staging link를 따라 victim directory에 썼다, other.md를 link로 바꿨다) |
+| 고친 뒤(되돌리기의 불일치를 충돌로, 되돌리기의 새 이름, harness: 밖의 행동을 `O_NOFOLLOW`로) | 15240 | 180 | 남의 내용이 충돌 없이 84, 이어지는 look 뒤에도 되돌리지 못함 60, 새 내용이 충돌 없이 36 |
+| 고친 뒤(끊긴 옮기기를 staging의 이름으로 정하기, 지움의 identity를 옮기기 전에 적기, 되돌린 뒤 읽어 보기) | 15240 | 20 | 남의 내용이 충돌 없이 20: 놓기 맞바꾸기 직후 staging에 나온 옛 파일을 rename으로 바꾼 뒤 멈춤·죽음, 되돌리기의 맞바꾸기에서 저장과 staging 바꿈이 겹침 |
+| 고친 뒤(맞바꾼 뒤 나온 것이 그 자리에 있던 객체인지 identity로 보기) | 15240 | 4 | 같은 종류, 맞바꾼 직후 죽은 칸: 그 자리의 identity가 journal에 없었다 |
+| 고친 뒤(맞바꾸기 바로 전 그 자리의 identity를 journal에 적기: `From`) | 15780 | 0 | (journal에 적는 일이 하나 늘어 경계가 540 늘었다) |
+
+이 test는 다시 지은 엔진의 단계를 지난다: `0cc14e8`의 code에는 같은 단계가 없어 그대로 돌릴 수 없다. `0cc14e8`에서 실패한 것은 위 표의 재현 test들이다.
+
+### Mutation (고친 code를 하나씩 되돌리거나 깨고, 이름한 test가 잡는지)
+
+script는 scratch의 `mut4.py`(한 번에 하나를 바꾸고 이름한 test를 `-count=1`로 돌린 뒤 되돌린다). 첫 실행에서 잡히지 않은 다섯(E3, E6, E7, E9, E11)과 바꿀 글이 셋이던 E1, 대상이 맞지 않던 E10·E15는 test를 더하거나 mutation을 바로잡아 다시 돌렸다. 아래는 마지막 결과다.
+
+| | 바꾼 것 | 잡은 test | 결과 |
+|---|---|---|---|
+| E1 | 맞바꾸기 바로 전의 확인(`verify`)을 건너뜀 | `TestH5AStagedFileReplacedBeforeTheExchangeIsNotPlaced` | 잡힘 |
+| E2 | 맞바꿔 나온 것이 그 자리에 있던 객체인지 보지 않음(`From`) | `TestPlacementInterleavings/replace` | 잡힘 |
+| E3 | 맞바꾼 뒤 그 자리를 읽어 보지 않음 | `TestPlacementInterleavings/replace`(재현 test들은 `readback`이 따로 잡아 첫 실행에서는 못 잡음) | 잡힘 |
+| E4 | 그 자리가 놓은 것이 아니어도 충돌로 적지 않음 | `TestH2AWriteAfterTheExchangeStaysAsAConflict`, `TestDecision28…`, `TestH3…` | 잡힘 |
+| E5 | staging의 모든 파일을 Worker의 것으로 봄 | `TestH9…`, `TestH2ThreeSavesAroundTheExchange` | 잡힘 |
+| E6 | 실패한 되돌리기 뒤에도 staging을 치움 | `TestH1…`(더한 단언: 꺼낸 파일이 staging에 남는다) | 잡힘 |
+| E7 | 사용자가 비운 자리에 옛 파일을 되돌려 놓으려 함 | `TestH3ARemovalBeforeTheUndoingIsNotUndone`(새 test) | 잡힘 |
+| E8 | 바로잡는 맞바꾸기를 한 번만 | `TestH2ThreeSavesAroundTheExchange` | 잡힘 |
+| E9 | journal이 말하지 않는 staging directory를 이어받음 | `TestH4AStagingDirectoryReplacedWhileStoppedIsKept`(새 test) | 잡힘 |
+| E10 | 남길 이름을 2회차의 꼴(`<시각>-<번호>-<staging 이름>`)로 | `TestM5ALongNameLeftInStagingIsKept` | 잡힘 |
+| E11 | 명령의 tree가 경고하지 않음 | `TestM6TheCommandsTreeWarns`(경고 셋을 실제로 부르게 고침) | 잡힘 |
+| E12 | `rebind`가 제안을 지움 | `TestH6AProposalOutlivesARebinding` | 잡힘 |
+| E13 | 권한 거절이 앞서 보낸 제안을 지움 | `TestH6ARefusalOfWhoSendsKeepsTheProposal` | 잡힘 |
+| E14 | 마지막 제안을 다시 보내지 않음 | `TestUnansweredProposalsAreSentAgainUntilAnswered` | 잡힘 |
+| E15 | 다시 보낸 제안이 내용으로 거절되어도 남김 | `TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver`(새 test) | 잡힘 |
+| N6a | 게시한 뒤에도 `whole`을 남김 | `TestWhatArrivedWholeIsForgottenOncePublished` | 잡힘 |
+| N6b | 일부 거절된 제안을 남김 | `TestAProposalRefusedInPartIsNotKept` | 잡힘 |
+| N6c | 기본 주기에서도 poll | `TestThePollIsOffWhenItIsNotShorterThanTheInterval` | 잡힘 |
+| M1 | glance가 본 뒤의 제자리 쓰기도 온전한 것으로 | `TestAWriteInPlaceAfterAWholeArrivalIsNotTakenAsWhole` | 잡힘 |
+| M2 | 혼자 가는 변경이 기다린 변경을 데려가지 않음 | `TestALaterChangeDoesNotSplitWhatWasFoundTogether` | 잡힘 |
+| T1 | 움직인 head 위의 게시를 다음 look이 아니라 정해진 때에 | `TestAPublicationOnAMovedHeadIsTriedAgainSoon` | 잡힘(패키지 시간 초과가 아니라 그 test 안에서 32초에 끝남) |
+
+스물한 개 모두 잡혔다. 첫 실행에서 못 잡은 다섯 가운데 E3은 같은 것을 다른 곳(`readback`)이 지키는 겹친 보호였고, 나머지 넷은 test가 그 경우를 지나지 않았다(E6: 실패한 되돌리기 뒤 staging을 보지 않았다, E7: 그 자리를 비운 때가 맞바꾸기 안이어서 되돌리기에 닿지 않았다, E9: 다른 directory로 바뀐 staging의 경우가 없었다, E11: 경고 함수가 있는지만 봤다).
+
+### 실행한 명령과 결과 (code `2e77e77`, test `af2f789`, `5275c7e`(아래 "make check가 찾은 것"), macOS arm64, 구현한 agent의 실행: 독립 검증이 아니다)
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l ./internal ./cmd` | 출력 없음 |
+| `GOOS={darwin,linux,windows,freebsd} go vet ./internal/worker/... ./cmd/worker/...` | 넷 모두 ok(windows는 `matrix_test.go`에 build 조건 `darwin \|\| linux`를 둔 뒤) |
+| `go test -count=1 -run TestPlacementInterleavings -v ./internal/worker/configsync/` | 15780칸, 실패 0 (190.8초; fsync를 뺀 뒤 33.6초) |
+| `go test -count=1 ./internal/worker/configsync/` | ok (630.7초, test commit 전의 tree. 그 뒤 더한 test는 아래 -race 실행에 든다) |
+| `go test -race -count=20 -run '<바뀌고 새로 든 test 마흔여섯 남짓>' ./internal/worker/configsync/` (목록: scratch의 `race20_tests.txt`) | ok (424.7초) |
+| `go test -race -count=20 -run 'TestUndoingDoesNotWaitForAFetchNobodyWaitsFor\|TestAFileThatIsNotWhatWasSentIsTakenBack\|TestUndoingPutsBackOnlyWhatTheRecordSays\|TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace'` | ok (92.3초) |
+| `go test -race -count=3 ./internal/worker/configsync/` (matrix 포함, `af2f789`) | ok (2872.3초) |
+| `go test -race -count=1 ./internal/worker/configsync/` (마지막 commit) | ok (1058.9초) |
+| `go test -race -count=20 -run TestAPublicationOnAMovedHeadIsTriedAgainSoon` (마지막 commit) | ok (277.3초) |
+| `make check` | 첫 두 번 실패, 고친 뒤 통과(608초, configsync 488.0초): 아래 |
+| `go mod verify` | all modules verified |
+| `make docs-check`(`validate_bundle.py`, `test_pr_audit.py`) | ok(66 tests, `make check` 안에서도) |
+| `git diff --check` | 출력 없음 |
+| mutation `mut4.py` | 스물한 개 모두 잡힘(위 표) |
+
+**make check가 찾은 것.** (1) `make test`는 go test의 기본 시간 한도(10분)로 돈다. matrix가 더해진 configsync가 그 안에 끝나지 않았다(`TestPlacementInterleavings`가 6분 40초째에 시간 초과). 칸마다의 fsync(macOS에서 `F_FULLFSYNC`)가 시간의 대부분이었다: 칸을 여럿씩 함께 돌려도 빨라지지 않았다(243.6초). 그래서 tree에 test만 쓰는 `unsynced`(staging에 쓴 것을 disk로 flush하지 않는다)를 두고 matrix에서만 켰다: matrix는 단계의 순서를 보고 machine을 멈추지 않는다. 제품의 길은 그대로 flush한다. (2) `TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 "always says the head moved"(dde676b의 test)가 make check의 부하에서 한 번 실패했다: 넷째 시도 뒤의 look이 7.696초 뒤에 시작했고 한도는 8 − 0.3초였다. 제품은 다음 look을 그 look이 **시작한** 때부터 잰다(`nextLook`). test가 look 하나의 시간을 quiet(0.3초)로 잡았던 것을 그 look이 실제로 걸린 시간으로 바꿨다. 단언의 뜻(주기만큼 기다린다)은 그대로다. configsync는 make check 안에서 488초였다: 기본 한도까지 약 110초가 남는다(CI의 Linux에서 잰 값은 아니다).
+
+두 Mac에서는 이 commit으로 재지 않았다. 사전 측정(`5ec6230`)은 위 "리뷰 1차의 수정"의 것 그대로이고 gate 증거가 아니다.
+
+### 정한 것 가운데 총괄 agent의 지시와 다르게 한 것
+
+- (STEP 1 (c)) "그 밖의 것은 `.aeos-kept`로": 경로를 알 수 없는 staging 항목은 staging의 이름으로 남긴다(경로가 없다). journal이 말하지 않는 staging directory는 항목마다가 아니라 통째로 옮긴다: 그 안의 무엇도 Worker의 것이라고 할 증거가 없고, 하나씩 열면 그 directory를 따라가게 된다.
+- (STEP 1 (f)) 한도 없는 다시 맞바꾸기는 그대로 했다. 다만 Worker가 놓은 것이 그 자리에서 사라지면(지움) 거기서 멈추고 그 지움이 남는다(되살리지 않는다: (g)).
+- (STEP 3) "look마다 다시 보낸다": 지금의 변경이 마지막 제안과 같으면 다시 보내기 대신 전의 길로 같은 commit을 만든다(같은 commit이므로 결과는 같다). 권한 거절 뒤에는 그 commit을 `refusalRetry`(1시간) 동안 다시 보내지 않는다: 권한이 없는 동안 look마다 거절을 받는 것을 피한다. 그 사이 제안은 남는다.
+- (STEP 6) backlog 항목은 registry에 등록하지 않고 아래에 적었다: OPS-013이 같은 registry를 고치는 중이라 이 PR에서 고치면 merge가 부딪힌다. ADR-036 결정 5는 merge 전 등록을 요구하므로 총괄 agent가 한다.
+
+### backlog로 가는 것 (ADR-036 결정 5: 이 PR의 merge 전에 registry에 등록)
+
+| 출처(판정·심각도 그대로) | 무엇 | 제안하는 분류 |
+|---|---|---|
+| Codex L1 Low·Backlog, Claude N7 Low(뒷부분) | identity가 없는 OS(`inode_other.go`, `dirfd_other.go`)를 흉내 낸 test가 없다. `TestWhatArrivesWholeWaitsTheQuietTime`은 그 길에서 실패하고 하위 closure가 바깥 test에 `Fatal`을 부른다. 그 OS에서 staging 파일의 identity가 맞지 않아 새 파일이 놓이지 않는다 | P2(Windows native, BL-035와 함께), `approval_required: no` |
+| Codex L3 Low·Backlog, Claude N7 Low(앞부분) | `dirfd_unix.go`가 `unix.Linkat`이 없는 unix(solaris, illumos, aix)에도 build된다. `lock_unix.go`도 그 target에서 이미 build되지 않는다 | P2 OS adapter, `no` |
+| Claude N8 Low | 조상을 찾는 fetch(`parentOf`)가 적용된 revision과 head 사이 revision마다 pack 하나를 받는다(답을 받지 못한 제안이 있을 때만). 오래 떨어져 있던 뒤에는 인증서마다 10초 40번 한도에 닿을 수 있다 | P2 성능, `no` |
+
 ## 리뷰 1차의 수정 (PR #50, `1f49f26` 뒤의 commit)
 
 리뷰 1차(`1f49f26`): Codex CLI FAIL — high 7, medium 4, low 2. 새 문맥 Claude FAIL — medium 3, low 5. 1f49f26의 CI는 다섯 job 모두 통과했다. 아래는 결함마다 무엇이 닫는지다(판정과 심각도는 reviewer의 것 그대로이고, 닫혔는지는 다음 회차의 reviewer가 정한다).
@@ -62,9 +170,9 @@
 | Codex H2 (마지막 놓기와 되돌려 놓기의 틈) | 원자적 맞바꾸기, 되돌릴 때는 그 자리가 아직 Worker의 파일이고 내용 그대로일 때만(A 1) | `TestTheExchangeKeepsWhatLandsAroundIt`, `TestTheExchangeIsUsedWhereTheSystemHasIt` |
 | Codex H3 (지움과 되돌리기가 사용자의 지움·파일을 바꾼다) | 이미 없는 파일은 사용자의 지움이고 되살리지 않는다, 빈 directory는 directory만 지우는 호출로(A 4) | `TestAnUndoingKeepsWhatSomebodyElseRemovedOrPut` |
 | Codex H4 (상위 directory가 symlink로 바뀜) | 경로의 directory를 `O_NOFOLLOW`로 한 단계씩 연 handle(A 7) | `TestAParentSwappedForALinkLeadsNowhere`(다른 directory에 같은 내용의 파일이 있어도) |
-| Codex H5 (staging의 파일이 바뀐 것을 사용자의 저장으로 본다) | 맞바꾼 뒤 같은 handle로 다시 확인, 다르면 되돌리고 `apply.failed`(A 2) | `TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace`(놓기 직전, 맞바꾸기 직전) |
+| Codex H5 (staging의 파일이 바뀐 것을 사용자의 저장으로 본다) | 맞바꾼 뒤 같은 handle로 다시 확인, 다르면 되돌리고 `apply.failed`(A 2). (그 뒤 바뀜: 맞바꾸기 바로 전에 identity와 내용을 확인하고, 맞바꾼 뒤의 불일치는 소유자 결정 28의 충돌이다) | `TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace`(놓기 직전, 맞바꾸기 직전) |
 | Codex H6 (답을 잃은 제안 위의 다른 PC의 변경이 되돌림을 지운다) | 제안이 head이거나 그 조상일 때만 기준, head가 제안 위에서 같은 경로를 바꾸었으면 충돌(B) | `TestASaveOnAPublicationsWayMeetsAnotherPCsChangeOfIt`(위에 revision 하나·둘) |
-| Codex H7 (거절된 제안이 다른 PC의 지움을 되살린다) | 거절·낡은 parent의 제안은 그 자리에서 지우고, 조상이 아닌 제안은 기준이 아니다(B) | `TestARefusedProposalIsNoBaseline`(파일 일부 거절, 전체 거절, head가 움직임, 도착하지 않음) |
+| Codex H7 (거절된 제안이 다른 PC의 지움을 되살린다) | 거절·낡은 parent의 제안은 그 자리에서 지우고, 조상이 아닌 제안은 기준이 아니다(B). (그 뒤 바뀜: 낡은 parent와 권한 거절은 제안을 끝내지 않는다, ADR-037 결정 B 3) | `TestARefusedProposalIsNoBaseline`(파일 일부 거절, 전체 거절, head가 움직임, 도착하지 않음) |
 | Codex M1 (불완전한 glance가 hard link를 이동으로 본다) | glance가 그 경로나 옛 경로를 모르면 온전히 들어온 것이 아니다(C 2) | `TestAnUnknownPathIsNoEvidenceOfAMove`(지금 모름), `TestAPathNotKnownBeforeIsNoEvidenceOfAMove`(앞에서 모름) |
 | Codex M2 (기다리던 파일이 묶음 규칙을 지나친다) | 혼자 가는 판단을 경로마다(C 6). s13이 갈린 까닭(다른 look에서 찾은 것은 "함께 찾은" 창 밖)을 ADR에 적고 창은 넓히지 않았다 | `TestAChangeFoundEarlierDoesNotTakeTheRestWithIt` |
 | Codex M3, Claude M1·M2 (30초를 넘는 조합, 다시 저장한 기다리는 파일) | 주기 8초 → 4초, 다시 저장한 기다리는 경로를 곧 보는 look(`foundAt`), 표를 다시 셈(익기 +14/+16): 모든 줄 ≤ 28초, 가장 느린 줄 27.6초. ADR-034 결정 7의 "약속이 바뀐다"는 거두었다 | `TestTheProductsPace`(Run의 시각 함수로), `TestRunLooksAtASaveOfAWaitingFileSoon` |
@@ -287,7 +395,7 @@ harness(`bench.py`, `agent.py`)가 쓰는 방식: `write`는 `open(path, "wb")`�
 | p1_partial_1s | 절반, 1초 쉼, 나머지 | 12초 | 끝부터 13–17초, 절반 게시 없음 | 13–21초 |
 | p5_partial_5s | 절반, 5초 쉼, 나머지 | 12초 | **합격 조건: 절반이 게시되지 않는다**(전에는 10/10 게시). 지연은 끝부터 13–17초 | 13–21초 |
 
-알림을 잃은 run: 받는 Worker가 AwaitConfig의 답을 받지 못하면 주기(8초 ±20%)로 본다: 12초 쪽 13–26초. 지금 harness와 제품 stack에는 그 상태를 만드는 스위치가 없다(Worker의 fault 스위치나 답하지 않는 gateway 설정이 필요하다). 그 전에는 `TestTheProductsPaceAcrossTwoPCs`의 "a lost word"가 대신한다. 변경 전의 466건(P1-003E)은 기준으로 그대로 두고 바뀐 구현의 결과와 섞지 않는다.
+알림을 잃은 run: 받는 Worker가 AwaitConfig의 답을 받지 못하면 주기(이 문단을 쓴 때 8초 ±20%, 지금 4초 ±20%)로 본다: 그때의 셈으로 12초 쪽 13–26초(지금의 값은 ADR-037의 표). 지금 harness와 제품 stack에는 그 상태를 만드는 스위치가 없다(Worker의 fault 스위치나 답하지 않는 gateway 설정이 필요하다). 그 전에는 `TestTheProductsPaceAcrossTwoPCs`의 "a lost word"가 대신한다. 변경 전의 466건(P1-003E)은 기준으로 그대로 두고 바뀐 구현의 결과와 섞지 않는다.
 
 ## 자기 점검 (ADR-035 결정 2, 구현 agent의 것: 독립 리뷰가 아니다)
 
@@ -295,9 +403,9 @@ harness(`bench.py`, `agent.py`)가 쓰는 방식: `write`는 `open(path, "wb")`�
 |---|---|
 | 수용 기준 | task 기록의 acceptance를 줄마다 대었다: 셋 다 고치기 전에 실패하는 test가 있고, C는 "12초보다 짧은 쉼을 막는다"로 적었다(완전한 방지라고 하지 않는다). 두 Mac 재측정이 남았다 |
 | 정상과 예외 처리 | 제자리·새 파일·rename·이동·지움·hard link·복사·재시작·파일을 가를 수 없는 OS(`TestWhatArrivesWholeWaitsTheQuietTime` 외). link 오류의 갈래(`TestWhereNoLinkCanBeMade`). 없다 |
-| 경계값 | 11초 쉼은 막고 12초 쉼은 게시된다(한계 6), 정확히 12초째에 익는 것, groupWait grace의 끝(14초), poll의 ±20% 끝(4.8초), 표의 값(`TestTheProductsPace`). 없다 |
+| 경계값 | 11초 쉼은 막고 12초 쉼은 게시된다(ADR-037 한계 3), 정확히 12초째에 익는 것, groupWait grace의 끝(14초), poll의 ±20% 끝(4.8초), 표의 값(`TestTheProductsPace`). 없다 |
 | 동시성과 경쟁 상태 | `-race -count=20`(새 test), `-race -count=3`(package). 새 test의 가짜 Control Plane에 있던 data race를 race detector가 잡아 고쳤다(`a7a9f52`, test만). 제품 code의 race는 없었다 |
-| 데이터 유실과 중복 처리 | C는 게시를 늦출 뿐 내용을 버리지 않는다. 지움 뒤 늦게 다시 만드는 저장은 중간 상태(파일 없음)가 게시된다: 한계 12, `TestARemovalAndALateRecreationGoApart`. 중복 게시는 없다(같은 변경은 한 revision) |
+| 데이터 유실과 중복 처리 | C는 게시를 늦출 뿐 내용을 버리지 않는다. 지움 뒤 늦게 다시 만드는 저장은 중간 상태(파일 없음)가 게시된다: ADR-037 한계 9, `TestARemovalAndALateRecreationGoApart`. 중복 게시는 없다(같은 변경은 한 revision) |
 | 실패 뒤의 복구 | AwaitConfig 없는 Control Plane, 알림 누락에서 주기·poll로 따라잡는다(`TestTheProductsPaceAcrossTwoPCs`). 재시작 뒤의 첫 변경은 12초(`TestAfterARestartTheFirstChangeWaitsTheUnsureTime`). 없다 |
 | 기존 기능의 회귀 | `make check`, 넓은 `-race`, e2e. 기존 test 셋을 바꾸었다: `TestRunPassesASavedFileOnWithoutTheInterval`의 주석(단언 그대로), `internal/worker`의 `waitFor` 기다림 10초 → 30초(**늦춘 것**: 단언이 아니라 기다림이고 30초 한계는 e2e가 본다), `TestRunKeepsTheUnsureTime`(이번 round에 쓴 test) |
 | 빠진 test | `make test-integration`(Docker)을 이 PC에서 돌리지 않았다. 두 Mac 재측정과 알림 누락의 실제 run이 없다(harness와 stack에 스위치가 없다). Windows·FreeBSD는 `go vet`만 했다 |
