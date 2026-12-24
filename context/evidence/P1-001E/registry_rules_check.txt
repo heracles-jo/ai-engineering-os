@@ -1,4 +1,4 @@
-registry_rules_check: 271 items, 62 tasks
+registry_rules_check: 274 items, 64 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -609,13 +609,13 @@ exceptions used: 4
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 271
-      open = 226
-      PARTIALLY_IMPLEMENTED = 3
-      READY = 27
+      items = 274
+      open = 229
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 26
       SCHEDULED = 74
       BLOCKED = 22
-      NEEDS_APPROVAL = 100
+      NEEDS_APPROVAL = 103
       VERIFIED_DONE = 18
       DUPLICATE = 4
       SUPERSEDED = 6
@@ -625,26 +625,26 @@ counts:
       open_High = 41
       open_Medium = 89
       open_Low = 89
-      open_Enhancement = 5
-      open_decision = 100
+      open_Enhancement = 8
+      open_decision = 103
       open_merge = 65
       open_no = 61
       decision_P1 = 31
-      decision_later_phase = 65
+      decision_later_phase = 68
       decision_module = 4
       open_target_P1 = 50
-      open_target_P2 = 104
-      open_target_P3 = 23
+      open_target_P2 = 105
+      open_target_P3 = 24
       open_target_P4 = 10
       open_target_P5 = 6
-      open_target_P6 = 1
+      open_target_P6 = 2
       open_target_P7 = 15
       open_target_관련 모듈 변경 시 = 17
       open_with_task = 44
       tasks_linked = 24
-      members = 1368
+      members = 1371
       candidates_registered = 379
-      tasks = 62
+      tasks = 64
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)

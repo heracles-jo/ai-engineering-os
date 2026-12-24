@@ -1,4 +1,4 @@
-conservation check of context/BACKLOG.yaml (271 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (274 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence

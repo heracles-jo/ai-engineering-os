@@ -444,3 +444,22 @@ BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, �
 ### 이 수정에서 돌린 것
 
 기록 작성 agent가 2026-12-25에 이 수정의 tree에서 돌렸다: `python3 scripts/validate_bundle.py`, `mise exec -- make docs-check`, `python3 context/evidence/OPS-009/registry_rules_check.py`(출력: [`registry_rules_check.txt`](registry_rules_check.txt)), `python3 context/evidence/OPS-009/conservation_check.py`(출력: [`conservation_check.txt`](conservation_check.txt)), `git diff --check`, registry와 task 목록과 장부의 JSON 읽기와 겹친 key 검사. 결과는 task의 `delivery.tested`에 적었다. 두 검사는 읽기만 하고 gate가 아니다(ADR-036 한계 11): 옮긴 구절의 글이 뜻까지 같은지는 보지 못한다(3차의 M1이 그 예다).
+
+## merge 뒤의 기록 (2026-12-25, 기록 작성 agent가 덧붙인 절)
+
+이 절도 기록 작성 agent(Claude Code)가 썼다. 독립 리뷰가 아니다. PR #55는 자기의 merge를 적을 수 없어 그 뒤의 기록 변경(branch `agent/OPS-015-1`)의 commit이 적는다. 위의 글은 고치지 않았다.
+
+- **merge**: PR #55는 2026-12-24T18:49:07Z(KST로는 2026-12-25 03:49)에 main에 들어왔다(squash merge `b02e29b`). main의 tree가 리뷰와 CI를 지난 `62ce49b`의 tree와 같다. PR의 마지막 commit의 CI run 51644860631 성공(job 다섯), merge 뒤 main의 CI run 51647080645 성공(linux amd64의 job 넷. `macos arm64 (go)`는 그 run에서 skipped다: 돌지 않은 것이다). 명령과 출력: [`delivery_check.txt`](delivery_check.txt).
+- **마지막 commit `62ce49b`의 확인**(PR #55의 댓글, 2026-12-24T18:39:06Z. 범위 `8cfb99a..62ce49b`. 회차로 세지 않은 좁힌 확인이다): Codex CLI PASS(4차의 L4, L5를 닫았다. 3차의 L1은 "Open in part"로 두었다: PR의 설명의 몫이고 그 reviewer는 GitHub을 보지 않는다), Claude reviewer 자리 B PASS(4차의 N6을 닫았다. 자기의 열린 것 없음). 자리 A는 그 commit을 다시 보지 않았다: 4차의 N5는 그 reviewer가 닫지 않았다(같은 자리를 자리 B의 N6이 닫았다). 낸 reviewer가 닫지 않은 것은 low 둘이고 둘 다 PR의 설명에 관한 것이다. 열린 high와 medium은 없다. 지적마다의 처분: 장부 [`review_findings.json`](review_findings.json)의 `last_confirmation`.
+- **BL-056은 닫지 않았다(PARTIALLY_IMPLEMENTED).** 위 "넘긴 줄과 리뷰의 low를 등록한 자리"의 끝 단락의 "task P1-001E가 DONE이 되는 변경에서 닫는다"는 merge 전의 글이다. 닫기 전에 옮긴 구절 셋의 `replaced`를 읽었다(4차의 자리 A의 관찰: 옮기지 않은 글을 기계로만 읽으면 남는 줄에 걸리는 그 구절들이 없다).
+
+| 남는 줄에 걸리는 구절 | 이 문서에 있는 것 | 읽기 |
+|---|---|---|
+| "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고" (남는 줄은 수용 기준의 첫 문장이 건다) | "BL-056의 52행"의 표: 줄마다 바꾼 것이나 하지 않는 까닭 | 채워졌다 |
+| "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" (남는 줄의 몫은 BL-056이 채운다) | "조정 agent의 실행 결과": `5b74c5c`에서 네 package의 `-race -count=20`, 다른 무거운 test 실행이 함께 도는 장비 | 채워졌다 |
+| "lock을 지우는 변형이 부하에서도 검출된다" (남는 줄 넷: `TestRotationRemovesOnlyWhatItRead`, `TestAServerReadsTheCertificatesOfOneMoment`, `TestTrustChangeEndsTheChannel`, `TestWaitingForTheLockEnds`) | 표의 그 네 행: gateway의 두 test는 잠금을 뺀 변형을 일반 Go 실행(N)에서 검출했고 5회 반복했다. `TestWaitingForTheLockEnds`는 잠금 오류의 매핑을 뺀 변형을, `TestTrustChangeEndsTheChannel`은 신뢰가 바뀐 뒤에도 계속 도는 변형을 임시 메모리 전송의 실행(M)에서 검출했다. "변형 재실행"의 54건은 `-count=1`이다. 그 실행들은 부하를 적지 않는다. 변형하지 않은 test의 부하 반복은 위 행의 출력에 있다 | 변형을 부하 아래에서 돌린 실행이 없다: 채워졌다고 적지 않았다 |
+
+  gateway의 두 test가 synctest의 가상 시간으로 기다림을 보고 Worker의 두 test가 사건을 기다리게 바뀌어 부하가 검출을 바꾸지 않으리라는 것은 미루어 읽을 수 있으나 실행의 기록이 아니다. 그 구절에는 까닭을 적고 마치는 갈래가 없다. 그래서 registry 규칙 10과 ADR-036 한계 5대로 PARTIALLY_IMPLEMENTED로 적었다(그 항목의 `note`와 `verification_evidence`). 남은 몫을 맡은 task는 없다. 그 네 줄의 변형을 부하 아래에서 돌린 출력을 이 문서에 더해 닫을지, 그 몫을 task가 있는 항목이나 새 항목으로 옮길지는 기록 작성 agent가 정하지 않았다: 조정 agent에게 보고했다. 이 읽기는 작성한 쪽의 것이고 독립 리뷰가 본다.
+- **보관한 출력**: [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)를 이 변경의 tree에서 다시 냈다(둘 다 걸린 것 0. registry는 274개다). 위 "이 수정에서 돌린 것"이 적은 출력은 3차 뒤의 수정의 tree의 것이었고(271개) main `b02e29b`의 그 두 파일이 그것이다.
+
+**2026-12-25, merge 기록의 독립 리뷰 뒤**(기록 작성 agent가 덧붙였다. 위의 글은 고치지 않았다). 이 절을 실은 commit(`5248481`)을 PR #54(task OPS-015)의 독립 리뷰 8차가 `b1daf78`에서 읽었다. Codex CLI는 medium R8-M1을 냈다("BL-056's remaining acceptance work has no successor task or separate item": ADR-036 적용 세부 2는 task가 끝났는데 항목의 일부가 남으면 남은 것을 새 task에 잇거나 새 항목으로 나누라고 적고, 한계 5는 상태를 설명할 뿐 그 일을 대신하지 않는다). 새 문맥의 Claude reviewer는 같은 것을 low N13으로 냈다("the remaining share of BL-056 has no owning task"). 그 commit에 대한 다른 지적은 없었다. 답(조정 agent의 결정): 남은 몫을 새 항목으로 나누지 않고, 지금 변형을 돌리지도 않고, 뒤를 잇는 task P1-001H(TODO, `depends_on` P1-001E)에 이었다. BL-056의 `related_task`가 P1-001H를 가리키고 task P1-001E의 `backlog_ids`에서 BL-056이 빠졌다. 위의 "남은 몫을 맡은 task는 없다"는 이 단락이 고쳤다. P1-001H의 수용 기준은 위 표의 셋째 행의 줄 넷마다 그 줄에 맞는 변형을 까닭과 함께 정하고(Worker의 두 줄은 이 문서가 든 변형이 글자 그대로 lock을 지우는 것이 아니다) 그 변형이 부하 아래에서 검출된 출력을 `context/evidence/P1-001H/`에 두는 것이다. 이 문서의 변형은 임시 overlay로 돌렸고 그 파일은 저장소에 없다: 그 task가 표의 글에서 다시 만든다. 두 지적은 고친 것이고 낸 reviewer가 닫는다: 장부 [`review_findings.json`](review_findings.json)의 `merge_record_review`. 보관한 출력 둘([`registry_rules_check.txt`](registry_rules_check.txt), [`conservation_check.txt`](conservation_check.txt))은 이 변경의 tree에서 다시 냈다(둘 다 걸린 것 0. task는 64개다).
