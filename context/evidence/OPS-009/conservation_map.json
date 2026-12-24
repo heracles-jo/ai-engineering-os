@@ -1,27 +1,224 @@
 {
  "note": "Hand table for conservation_check.py part C: a clause of an earlier acceptance text that is no longer found word for word in any open item. Each entry says where the clause lives now (to + home_words, checked by the script), or that it is done on main (done), or what replaced it (replaced). Clauses that moved inside a carried candidate text are recorded in the registry itself (source_acceptance[].moved).",
  "clauses": [
-  {"item": "BL-037", "clause": "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다",
+  {
+   "item": "BL-037",
+   "clause": "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다",
    "done": "PR #49가 main에서 했다(124cfa4): P1-001C, P1-002C, P1-004B, P1-004C, P1-006, OPS-004, OPS-006, OPS-008이 DONE이고 merged·main_verified가 YES, P1-000·P1-005A·B·P1-001A·B에 merged·main_verified, ADR-025·026·030·031·033의 상태 줄이 승인. 확인한 것은 BL-037의 note와 source_acceptance의 moved에 있다",
-   "to": "BL-037", "home_words": "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)"},
-  {"item": "BL-037", "clause": "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다",
-   "done": "OPS-008의 기록과 P1-001A·B의 delivery는 PR #49가 main에서 했다(124cfa4)", "to": "BL-037", "home_words": "P1-001B의 pull_request가 #13도 적는다"},
-  {"item": "BL-048", "clause": "못 한 것은 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다", "to": "BL-048", "home_words": "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다",
-   "replaced": "독립 리뷰 1차 뒤에 직접 LAN 단계의 조건을 따로 적으면서 문장을 고쳤다. 못 한 것은 AT를 PARTIAL로 남긴다는 뜻은 그대로다"},
-  {"item": "BL-058", "clause": "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다",
-   "done": "ADR-031의 상태 줄은 PR #49가 main에서 고쳤다(124cfa4)", "to": "BL-058", "home_words": "ADR-013·ADR-011·ADR-024에 ADR-031 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다"},
-  {"item": "BL-091", "clause": "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다", "to": "BL-091", "home_words": "묶음의 문장마다 고쳐져 있다",
-   "replaced": "3차에서 고쳤다: 이 항목을 이룬 후보의 수용 기준은 승인된 ADR의 문장도 고치는 것이다(source_acceptance). 고치지 않고 넘기는 갈래를 지우고 항목을 `merge`로 고쳤다. 뜻을 바꿔야 하는 문장만 BL-088에 더한다"},
-  {"item": "BL-151", "clause": "ADR-032에서 agent가 정한 다섯을 소유자가 확인한 기록이 있다", "to": "BL-200", "home_words": "소유자가 확인했다는(또는 되돌렸다는) 기록이 있고"},
-  {"item": "BL-156", "clause": "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)", "done": "PR #49가 main에서 했다(124cfa4): OPS-004·OPS-006·OPS-008이 DONE이고 merged·main_verified가 YES다(context/ACTIVE_TASKS.yaml)"},
-  {"item": "BL-157", "clause": "main의 `context/audits/`에 지시 6·7·8·10·24·25의 원문과 승인 30–38의 기록이 있다", "to": "BL-157", "home_words": "main의 `context/audits/`에 지시 6·7·8·10의 원문이 있다",
-   "done": "지시 24·25의 원문과 PR #30·#38의 승인 기록은 PR #49로 main에 들어왔다(124cfa4)"},
-  {"item": "BL-189", "clause": "요지: 쓰는 중인 파일(2초 넘게 쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다", "to": "BL-189", "home_words": "쓰다 만 내용이 게시되지 않는다",
-   "replaced": "총괄 agent의 결정(독립 리뷰 2차 뒤): 수용 기준은 막는 것이다. 까닭을 다시 적는 갈래를 지웠고, 막지 못하는 경우는 소유자의 결정을 묻는 항목으로 올린다"},
-  {"item": "BL-191", "clause": "검색 경로의 tenant 필터 test가 있고, P2·P3의 몫(BL-012, BL-190)이 끝나 있으면 AT-019가 PASSED가 된다", "to": "BL-191", "home_words": "검색 경로의 tenant 필터 test가 있다",
-   "replaced": "AT-019를 PASSED로 고치는 조건에 전 경로 redaction 검증(BL-203)을 더했다"}
+   "to": "BL-037",
+   "home_words": "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)"
+  },
+  {
+   "item": "BL-037",
+   "clause": "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다",
+   "done": "OPS-008의 기록과 P1-001A·B의 delivery는 PR #49가 main에서 했다(124cfa4)",
+   "to": "BL-037",
+   "home_words": "P1-001B의 pull_request가 #13도 적는다"
+  },
+  {
+   "item": "BL-048",
+   "clause": "못 한 것은 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다",
+   "to": "BL-048",
+   "home_words": "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다",
+   "replaced": "독립 리뷰 1차 뒤에 직접 LAN 단계의 조건을 따로 적으면서 문장을 고쳤다. 못 한 것은 AT를 PARTIAL로 남긴다는 뜻은 그대로다"
+  },
+  {
+   "item": "BL-058",
+   "clause": "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다",
+   "done": "ADR-031의 상태 줄은 PR #49가 main에서 고쳤다(124cfa4)",
+   "to": "BL-058",
+   "home_words": "ADR-013·ADR-011·ADR-024에 ADR-031 \"승인받는 것\" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다"
+  },
+  {
+   "item": "BL-091",
+   "clause": "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다",
+   "to": "BL-091",
+   "home_words": "묶음의 문장마다 고쳐져 있다",
+   "replaced": "3차에서 고쳤다: 이 항목을 이룬 후보의 수용 기준은 승인된 ADR의 문장도 고치는 것이다(source_acceptance). 고치지 않고 넘기는 갈래를 지우고 항목을 `merge`로 고쳤다. 뜻을 바꿔야 하는 문장만 BL-088에 더한다"
+  },
+  {
+   "item": "BL-151",
+   "clause": "ADR-032에서 agent가 정한 다섯을 소유자가 확인한 기록이 있다",
+   "to": "BL-200",
+   "home_words": "소유자가 확인했다는(또는 되돌렸다는) 기록이 있고"
+  },
+  {
+   "item": "BL-156",
+   "clause": "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)",
+   "done": "PR #49가 main에서 했다(124cfa4): OPS-004·OPS-006·OPS-008이 DONE이고 merged·main_verified가 YES다(context/ACTIVE_TASKS.yaml)"
+  },
+  {
+   "item": "BL-189",
+   "clause": "요지: 쓰는 중인 파일(2초 넘게 쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다",
+   "to": "BL-189",
+   "home_words": "쓰다 만 내용이 게시되지 않는다",
+   "replaced": "총괄 agent의 결정(독립 리뷰 2차 뒤): 수용 기준은 막는 것이다. 까닭을 다시 적는 갈래를 지웠고, 막지 못하는 경우는 소유자의 결정을 묻는 항목으로 올린다"
+  },
+  {
+   "item": "BL-191",
+   "clause": "검색 경로의 tenant 필터 test가 있고, P2·P3의 몫(BL-012, BL-190)이 끝나 있으면 AT-019가 PASSED가 된다",
+   "to": "BL-191",
+   "home_words": "검색 경로의 tenant 필터 test가 있다",
+   "replaced": "AT-019를 PASSED로 고치는 조건에 전 경로 redaction 검증(BL-203)을 더했다"
+  },
+  {
+   "item": "BL-019",
+   "clause": "검증의 결과로 ADR-005의 결정이나 인증 정책을 바꿔야 하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-019",
+   "home_words": "검증의 결과로 ADR-005의 결정이나 인증 정책을 바꿔야 한다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-051",
+   "clause": "옛 Worker와 호환되지 않는 변경(breaking change)이 필요하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-051",
+   "home_words": "옛 Worker와 호환되지 않는 변경(breaking change)이 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-114",
+   "clause": "새 의존성을 넣어야 하는 test는 이 항목에서 하지 않는다: 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-114",
+   "home_words": "새 의존성을 넣어야 하는 test는 이 항목에서 하지 않는다: 그런 test가 필요하다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-131",
+   "clause": "mount 비교를 느슨하게 하는 쪽(접두어를 받아 주는 것)으로는 바꾸지 않는다: 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-131",
+   "home_words": "mount 비교를 느슨하게 하는 쪽(접두어를 받아 주는 것)으로는 바꾸지 않는다: 그렇게 바꿔야 한다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-136",
+   "clause": "backup용 DB role을 만들거나 DB에 닿는 길을 여는 설계가 필요하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-136",
+   "home_words": "backup용 DB role을 만들거나 DB에 닿는 길을 여는 설계가 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-137",
+   "clause": "산출물을 GitHub artifact로 남기기로 하면(ADR-025의 결정과 CI 구성을 바꾸는 일이다) 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다",
+   "to": "BL-137",
+   "home_words": "산출물을 GitHub artifact로 남기는 것이 필요하다고 나오면(ADR-025의 결정과 CI 구성을 바꾸는 일이다) 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다",
+   "replaced": "조건을 두 번 적은 문장을 한 번으로 고쳤다(독립 리뷰 3차의 low). 뜻은 같다: 그 일이 필요하면 이 항목에서 하지 않고 `decision` 항목으로 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다"
+  },
+  {
+   "item": "BL-048",
+   "clause": "직접 LAN 단계(tunnel 없이 둘째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고 회선을 끊었다 이은 뒤 다시 붙는다)는 소유자의 사전 허락이나 승인된 격리 환경이 있을 때만 하고, 없으면 하지 않은 것으로 까닭과 함께 AT-004의 PARTIAL 사유에 남긴다",
+   "to": "BL-184",
+   "home_words": "task P1-001G가 그 조건 안에서 직접 LAN 단계를 돌리고",
+   "replaced": "직접 LAN 단계를 이 항목에서 뺐다: 소유자의 답이 먼저인 단계가 READY인 항목에 있었다. 하지 않기로 한 경우의 PARTIAL 사유도 BL-184의 (다)가 적는다"
+  },
+  {
+   "item": "BL-057",
+   "clause": "heartbeat 최소 간격의 기준이 ADR-013과 code에서 같다(어느 쪽을 고쳤는지 ADR에 적는다)",
+   "to": "BL-057",
+   "home_words": "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고",
+   "replaced": "\"어느 쪽을 고쳤는지 ADR에 적는다\"는 갈래는 승인된 ADR-013의 결정을 code에 맞춰 고칠 수 있게 읽혔다: 승인의 범위(log와 진단, 결함 수정)를 넘는다. code를 승인된 기준에 맞추는 것만 남기고, 문장을 고치는 쪽은 `decision`으로 올리게 했다(독립 리뷰 3차)"
+  },
+  {
+   "item": "BL-151",
+   "clause": "PR #37(또는 그것을 지금의 main 위로 옮긴 PR)이 충돌 없이 main에 들어가고, 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며, main에 docs/adr/ADR-032.md와 OPS-007의 task 항목이 있다",
+   "to": "BL-151",
+   "home_words": "PR #37이 main에 들어가 있고(cb37a8b) 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며 main에 docs/adr/ADR-032.md가 있다",
+   "done": "PR #37이 main에 들어왔다(cb37a8b, 2026-12-24). main에 docs/adr/ADR-032.md와 task OPS-007의 항목이 있다. 그 항목의 기록을 실제에 맞추는 것이 이 항목에 남았다"
+  },
+  {
+   "item": "BL-151",
+   "clause": "job의 제한 시간의 값(그 PR은 10/15/10/15/10분, main은 15/20/15/15/10분)과 ADR-032에서 agent가 정한 나머지 넷은 이 항목의 일이 아니다: BL-200의 답을 따르고, 답이 오기 전에는 그 부분을 merge하지 않는다",
+   "to": "BL-151",
+   "home_words": "ADR-032에서 agent가 정한 다섯(BL-200)은 이 항목의 일이 아니다: 그 물음은 열려 있고 이 항목을 막지 않는다",
+   "replaced": "\"답이 오기 전에는 그 부분을 merge하지 않는다\"를 지웠다: 총괄 agent의 결정이다(2026-12-24). 소유자 지시 26 §1이 그 PR의 merge를 조건과 함께 승인했고 다섯 가운데 넷은 이미 main에서 돌고 있었다: registry가 소유자의 글보다 엄해서 승인된 merge를 막지 않는다. PR #37은 그 답을 기다리지 않고 main에 들어왔다"
+  },
+  {
+   "item": "BL-154",
+   "clause": "ADR-032가 main에 있고 그 한계마다 받아들인 한계인지 후속이 필요한지가 이 registry에 갈라져 있다",
+   "to": "BL-154",
+   "home_words": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "replaced": "ADR-032는 main에 있다(cb37a8b). 한계를 받아들인 것으로 가르는 것은 소유자의 글이 있어야 한다(registry 규칙 4): 가르는 대신 소유자에게 묻는 기준으로 바꿨다"
+  },
+  {
+   "item": "BL-199",
+   "clause": "PR #37의 마지막 범위를 두 reviewer가 보고 이 low들을 닫았다고 PR에 적힌다",
+   "to": "BL-199",
+   "home_words": "e2e job이 `make web-install`을 한 번만 부르거나",
+   "done": "PR #37 본문의 \"독립 리뷰\" 표: 5차와 6차에서 두 reviewer가 low를 닫았다. 열린 채 남은 것은 Codex L6 하나이고 수용 기준이 그것을 잡는다"
+  },
+  {
+   "item": "BL-200",
+   "clause": "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는(또는 되돌렸다는) 기록이 있고, 그 답이 main에 들어가는 ADR-032에 적힌다",
+   "to": "BL-200",
+   "home_words": "그 답이 main의 ADR-032 \"승인\"에 적혀 있다",
+   "replaced": "ADR-032가 main에 들어왔다: \"main에 들어가는 ADR-032\"를 \"main의 ADR-032\"로 고쳤다. 기준은 같다"
+  },
+  {
+   "item": "BL-200",
+   "clause": "되돌린 것은 그 PR에서 되돌려져 있다",
+   "to": "BL-200",
+   "home_words": "되돌린 것은 따로 된 변경으로 되돌려져 있다",
+   "replaced": "\"그 PR\"(PR #37)은 merge되었다: 되돌리는 것은 따로 된 변경이 한다"
+  }
  ],
  "members": [
-  {"candidate": "p0:at019-remaining", "member": "task·검색 경로의 교차 tenant", "now": ["BL-190 / task 경로의 교차 tenant", "BL-191 / 검색 경로의 교차 tenant"], "why": "Phase마다 나눌 때 한 줄을 경로 둘로 갈랐다"}
+  {
+   "candidate": "p0:at019-remaining",
+   "member": "task·검색 경로의 교차 tenant",
+   "now": [
+    "BL-190 / task 경로의 교차 tenant",
+    "BL-191 / 검색 경로의 교차 tenant"
+   ],
+   "why": "Phase마다 나눌 때 한 줄을 경로 둘로 갈랐다"
+  }
+ ],
+ "splits": [
+  {
+   "candidate": "p0:p0-doc-mismatches",
+   "item": "BL-088",
+   "home_words": "소유자가 ADR마다 승인을 확인하면 상태 줄을 날짜와 근거로 고친다",
+   "why": "후보의 수용 기준은 한 문장(\"아래 문장들이 지금의 결정과 main을 가리키고 make docs-check가 통과한다\")이고 줄마다의 구절이 없다. 묶음의 줄 가운데 ADR-009와 ADR-001·ADR-002의 상태 줄 둘만 이 항목으로 왔다: ADR의 상태 줄을 고치는 것은 소유자의 확인 뒤의 일이다"
+  },
+  {
+   "candidate": "ops:adr020-not-now-deferred-features",
+   "item": "BL-192",
+   "home_words": "P2의 roadmap task(P2-001–P2-005)의 수용 기준이 채워지고",
+   "why": "후보의 수용 기준은 한 문장(\"항목마다 해당 task의 수용 기준이 채워진다\")이고 줄마다의 구절이 없다. 묶음의 줄 가운데 P2의 것(provider adapter, 실제 provider 호출)이 이 항목으로 왔다: 그 task가 P2-001–P2-005다"
+  },
+  {
+   "candidate": "ops:adr020-not-now-deferred-features",
+   "item": "BL-193",
+   "home_words": "P4-000의 수용 기준이 채워지고",
+   "why": "같은 문장의 P4의 몫이다: 묶음의 줄 \"자체 project 등록\"의 task가 P4-000이다"
+  },
+  {
+   "candidate": "ops:transition-docs-deferred-items",
+   "item": "BL-168",
+   "home_words": "TG-01–TG-10의 판정이 실제 provider로 검증한 증거와 함께 전환 보고서에 있으며",
+   "why": "묶음의 줄 \"시험용 저장소\"는 TG-01–TG-08을 실제로 돌릴 대상이 아직 없다는 것이다. 후보의 수용 기준(기간 추정, runbook의 상태)에는 그 줄의 구절이 따로 없다: 그 줄이 채워지는 것은 전환 gate의 조건을 실제로 검증한 증거이고 그것이 이 항목의 수용 기준이다"
+  },
+  {
+   "candidate": "ops:ops007-pr37-open-conflicting-adr032-absent",
+   "item": "BL-200",
+   "home_words": "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는",
+   "why": "묶음의 줄 \"제한 시간\"은 agent가 고른 값이다. 후보의 수용 기준(PR이 main에 들어가고 두 reviewer가 닫으며 ADR-032가 main에 있다)에는 그 값의 구절이 없다: 값의 확인은 소유자만 할 수 있어 이 항목으로 왔다"
+  },
+  {
+   "candidate": "audit_trace:p1-004b-context-records-stale",
+   "item": "BL-088",
+   "home_words": "소유자가 ADR마다 승인을 확인하면 상태 줄을 날짜와 근거로 고친다",
+   "why": "묶음의 줄 \"ADR-024 머리말\"(상태가 \"제안이다\")이다. 후보의 수용 기준(task P1-004B의 기록, HANDOFF, PROJECT_STATUS)에는 그 줄의 구절이 없다. ADR-024의 승인을 적는 것은 소유자의 확인이 먼저다"
+  },
+  {
+   "candidate": "worker_abc:p1-001c-status-docs-stale",
+   "item": "BL-058",
+   "home_words": "다른 문서의 \"ADR-031(제안)\"이 지워지고",
+   "why": "묶음의 줄 \"ADR-033 5행\"(근거 목록이 ADR-031을 \"제안\"으로 적는다)이다. 후보의 수용 기준에는 그 줄의 구절이 없다. 승인된 ADR의 글을 고치는 일이어서 같은 낱말을 지우는 `merge` 항목으로 옮겼다"
+  },
+  {
+   "candidate": "p0:adr004-adr009-accepted",
+   "item": "BL-186",
+   "home_words": "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다",
+   "why": "후보의 줄 가운데 ADR-009(상태 줄이 \"제안\")의 것과 P1-000 증거의 것은 3차에서 BL-186로 나눴고 ADR-004의 것이 BL-003에 남았다. 이 변경에서 둘 다 소유자에게 묻는 항목이 되었다: 후보의 수용 기준(\"해당 없음(받아들인 한계)\")에는 나눌 구절이 없고 두 항목이 같은 물음의 기준을 따로 가진다"
+  }
  ]
 }

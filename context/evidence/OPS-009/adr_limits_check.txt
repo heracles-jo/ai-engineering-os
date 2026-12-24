@@ -1,4 +1,4 @@
-ADR-004  approval commit f552893  commits on origin/main that touched the file since: a6b2c85 ef0ca1d
+ADR-004  approval commit f552893  commits on origin/main that touched the file since: cb37a8b a6b2c85 ef0ca1d
     numbered: same 0, edited 0, added 0, removed 0 | bulleted: same 4, added 0, removed 0
 ADR-006  approval commit 084e98f  commits on origin/main that touched the file since: 19b6285
     numbered: same 0, edited 0, added 0, removed 0 | bulleted: same 6, added 0, removed 0
@@ -7,6 +7,7 @@ ADR-008  approval commit 92932c0  commits on origin/main that touched the file s
 ADR-010  approval commit f64c08c  commits on origin/main that touched the file since: 5e8a496 fdd9383
     numbered: same 10, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계와 남은 위험 11
+    edited 한계와 남은 위험 11: appended (the approved sentence stands whole in the line)
 ADR-011  approval commit 443825d  commits on origin/main that touched the file since: 682f4b5
     numbered: same 20, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
 ADR-012  approval commit fdd9383  commits on origin/main that touched the file since: 443825d
@@ -14,28 +15,38 @@ ADR-012  approval commit fdd9383  commits on origin/main that touched the file s
 ADR-013  approval commit 682f4b5  commits on origin/main that touched the file since: 5e8a496 a9a578e
     numbered: same 24, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 6
+    edited 한계 6: rewritten (the approved sentence does not stand whole in the line)
 ADR-014  approval commit 879f753  commits on origin/main that touched the file since: c6d7813 464bedd 61091c6
     numbered: same 14, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 5
+    edited 한계 5: appended (the approved sentence stands whole in the line)
 ADR-015  approval commit 61091c6  commits on origin/main that touched the file since: dde676b 464bedd
     numbered: same 16, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 3
+    edited 한계 3: appended (the approved sentence stands whole in the line)
 ADR-016  approval commit 464bedd  commits on origin/main that touched the file since: dde676b 835fc6d
     numbered: same 18, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 11
+    edited 한계 11: appended (the approved sentence stands whole in the line)
 ADR-017  approval commit 835fc6d  commits on origin/main that touched the file since: 7534096 dfdb573 da0e3fc
     numbered: same 15, edited 2, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 4, 한계 15
+    edited 한계 4: rewritten (the approved sentence does not stand whole in the line)
+    edited 한계 15: appended (the approved sentence stands whole in the line)
 ADR-019  approval commit e996a77  commits on origin/main that touched the file since: 5e8a496 7f1d88d
     numbered: same 18, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 8
+    edited 한계 8: rewritten (the approved sentence does not stand whole in the line)
 ADR-021  approval commit ec57500  commits on origin/main that touched the file since: dfdb573
     numbered: same 17, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
-ADR-022  approval commit a6b2c85  commits on origin/main that touched the file since: c6d7813 e996a77
+ADR-022  approval commit a6b2c85  commits on origin/main that touched the file since: cb37a8b c6d7813 e996a77
     numbered: same 13, edited 1, added 0, removed 0 | bulleted: same 6, added 0, removed 0
     edited: 한계 2
-ADR-025  approval commit 5d13406  commits on origin/main that touched the file since: 124cfa4
-    numbered: same 8, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
+    edited 한계 2: appended (the approved sentence stands whole in the line)
+ADR-025  approval commit 5d13406  commits on origin/main that touched the file since: cb37a8b 124cfa4
+    numbered: same 7, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
+    edited: 한계 3
+    edited 한계 3: rewritten (the approved sentence does not stand whole in the line)
 ADR-026  approval commit 37df047  commits on origin/main that touched the file since: 124cfa4
     numbered: same 28, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
 ADR-027  approval commit 7f1d88d  commits on origin/main that touched the file since: 0d20e58
@@ -43,9 +54,12 @@ ADR-027  approval commit 7f1d88d  commits on origin/main that touched the file s
 ADR-028  approval commit c6d7813  commits on origin/main that touched the file since: 7534096 5e8a496
     numbered: same 7, edited 1, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 3
+    edited 한계 3: rewritten (the approved sentence does not stand whole in the line)
 ADR-029  approval commit 7f1d88d  commits on origin/main that touched the file since: a444915
     numbered: same 10, edited 2, added 0, removed 0 | bulleted: same 0, added 0, removed 0
     edited: 한계 8, 한계 10
+    edited 한계 8: rewritten (the approved sentence does not stand whole in the line)
+    edited 한계 10: appended (the approved sentence stands whole in the line)
 ADR-030  approval commit 7534096  commits on origin/main that touched the file since: 124cfa4
     numbered: same 8, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
 ADR-031  approval commit 8c99c90  commits on origin/main that touched the file since: 124cfa4
@@ -56,4 +70,5 @@ ADR-034  approval commit dde676b  commits on origin/main that touched the file s
     numbered: same 15, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
 ADR-035  approval commit 0d20e58  commits on origin/main that touched the file since: none
     numbered: same 5, edited 0, added 0, removed 0 | bulleted: same 0, added 0, removed 0
-total: same 307, edited 12, added 0, removed 0
+total: same 306, edited 13, added 0, removed 0
+edited lines: appended 7, rewritten 6

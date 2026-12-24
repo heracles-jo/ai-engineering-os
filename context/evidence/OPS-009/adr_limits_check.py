@@ -68,7 +68,13 @@ for n, ap in sorted(APPROVED.items()):
     for label, ks in (('edited', edited), ('added', added), ('removed', removed)):
         if ks:
             print('    %s: %s' % (label, ', '.join('%s %d' % (s, i) for s, i in ks)))
+    for k in edited:
+        # whether the approved sentence still stands whole in the line (words were added around it) or was rewritten
+        kind = 'appended' if tn[k].rstrip() in nn[k] else 'rewritten'
+        total[kind] = total.get(kind, 0) + 1
+        print('    edited %s %d: %s (the approved sentence %s)' % (k[0], k[1], kind, 'stands whole in the line' if kind == 'appended' else 'does not stand whole in the line'))
     for label, bs in (('bullet added', badded), ('bullet removed', bremoved)):
         for s, b in bs:
             print('    %s: [%s] %s' % (label, s, b[:70]))
 print('total: same %(same)d, edited %(edited)d, added %(added)d, removed %(removed)d' % total)
+print('edited lines: appended %d, rewritten %d' % (total.get('appended', 0), total.get('rewritten', 0)))

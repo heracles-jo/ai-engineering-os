@@ -329,8 +329,10 @@ def _(flag):
 MENTION = re.compile(r'ADR-\d{3}|ADR(?!-\d)|POL-\d{3}|policies/|POLICY_REGISTRY|PROJECT_CONSTITUTION|헌법|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|validate_bundle|make [a-z][a-z-]+|db/migrations|migration|goose|api/|OpenAPI|\.proto|CONTRACTS')
 def members_text(i):
     return ' '.join('%s %s' % (m['id'], m.get('gist') or '') for m in i.get('members') or [])
+TASK_PATH = re.compile(r'^(db/migrations|policies/|docs/PROJECT_CONSTITUTION|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|docs/adr/|api/)')
+TOUCH = ('read', 'edit-unprotected', 'edit')
 READINGS = []
-@check('R19', 'an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. A statement that names something the item no longer mentions is flagged too')
+@check('R19', 'an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, touch, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. Every statement says how far the work touches the name (touch: read, edit-unprotected or edit); a `no` item has no statement with touch edit. When the task of a `no` item lists a protected path in its expected_files (ADR text, a gate file, a verification script, a migration, the contract), the item says which item of that task carries that path (protected_reading.task_paths). A statement that names something the item no longer mentions is flagged too')
 def _(flag):
     for i in ITEMS:
         if not is_open(i) or i['approval_required'] == 'decision': continue
@@ -348,6 +350,12 @@ def _(flag):
         stale = sorted(named - found)
         if stale: why.append('a statement names what the item does not mention: ' + ', '.join(stale))
         if any(not m.get('use') for m in ment): why.append('a statement without `use`')
+        bad = sorted(set(str(m.get('touch')) for m in ment if m.get('touch') not in TOUCH))
+        if bad: why.append('a statement whose `touch` is not one of read, edit-unprotected, edit: ' + ', '.join(bad))
+        if no and any(m.get('touch') == 'edit' for m in ment): why.append('`no` with a statement whose touch is edit')
+        tp = sorted(f for f in (T.get(i.get('related_task')) or {}).get('expected_files') or [] if TASK_PATH.match(f)) if no else []
+        if tp and not pr.get('task_paths'): why.append('its task %s lists protected paths and the item does not say which item carries them: %s' % (i['related_task'], ', '.join(tp)))
+        if pr.get('task_paths') and not tp: why.append('task_paths is stated and the task lists no protected path')
         if why: flag(i['id'], '%s (%s): %s' % (i['approval_required'], i['status'], '; '.join(why)))
         if pr: READINGS.append((i['id'], i['approval_required'], pr))
 
@@ -441,7 +449,8 @@ print('R19 statements (protected_reading), as the items carry them: %d' % len(RE
 for bid, cls, pr in READINGS:
     print('      - %s (%s) changes: %s' % (bid, cls, pr.get('changes') or '-'))
     for m in pr.get('mentions') or []:
-        print('          %s: %s' % (', '.join(m.get('names') or []), m.get('use')))
+        print('          %s [%s]: %s' % (', '.join(m.get('names') or []), m.get('touch'), m.get('use')))
+    if pr.get('task_paths'): print('          task paths: %s' % pr['task_paths'])
 print('exceptions used: %d' % len(USED_EXC))
 for cid, rec, e in USED_EXC:
     print('      - %s %s: %s%s' % (cid, rec, e['reason'], (' [tracked by %s]' % e['tracked_by']) if e.get('tracked_by') else ''))

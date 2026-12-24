@@ -1,5 +1,5 @@
 {
- "note": "OPS-009(PR #48)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로다. 보고서의 원문은 저장소에 없다(PR의 기록과 작업 기록에 있다). disposition: closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), fixed(고친 commit 범위: 그 reviewer의 확인을 기다린다, where), item(registry 항목으로 등록: items, trigger). context/evidence/OPS-009/registry_rules_check.py의 R22가 읽는다.",
+ "note": "OPS-009(PR #48)의 독립 리뷰가 낸 지적의 장부다. 심각도와 판정은 reviewer가 낸 그대로다. 보고서의 원문은 저장소에 없다(PR의 기록과 작업 기록에 있다). disposition: closed_by_reviewer(그 reviewer가 뒤 회차에 닫았다, round), fixed(고친 commit 범위: 그 reviewer의 확인을 기다린다, where), item(registry 항목으로 등록: items, trigger. 같은 지적의 일부를 고쳤으면 also_fixed). context/evidence/OPS-009/registry_rules_check.py의 R22가 읽는다.",
  "rounds": [
   {
    "round": 1,
@@ -44,7 +44,10 @@
    "id": "M2",
    "severity": "medium",
    "about": "승인 등급이 보인 권한을 넘는다(`no`·`merge`로 적은 보호 대상의 일)",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): `no`인 열린 항목 마흔다섯마다 protected_reading을 두고 이름마다 닿는 정도를 적었다(규칙 검사 R19: 이름이 나오면 건다). 3차가 든 넷: BL-047의 구절을 BL-091로 옮겼고(moved) BL-178은 `merge`로 올렸으며 BL-057과 BL-142는 승인의 범위에 맞게 좁혔다(BL-142의 비밀번호 구절은 BL-208로 나눴다). 그 밖에 `no`에서 `merge`로 올린 것은 감사 보고의 \"4차 수정\"에 있다"
+   }
   },
   {
    "round": 1,
@@ -74,7 +77,10 @@
    "id": "M5",
    "severity": "medium",
    "about": "받아들인 한계에 결정의 근거가 모자란다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): 문서 전체의 승인, 항목별 답이 없는 요청 목록, \"제안\"인 ADR에 기대어 닫아 두었던 일곱(BL-003, BL-004, BL-005, BL-062, BL-104, BL-105, BL-171)을 NEEDS_APPROVAL로 다시 열어 BL-088의 물음에 모았다(규칙 검사 R20). 규칙 4의 글자는 그대로 두었다"
+   }
   },
   {
    "round": 1,
@@ -434,7 +440,13 @@
    "id": "N6",
    "severity": "low",
    "about": "related_requirements가 거칠다(여러 ID를 넓게 든다)",
-   "disposition": null
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-213"
+    ],
+    "trigger": "P5의 계획에서 backlog를 요구사항으로 고르는 기능을 설계할 때(ADR-036 한계 12)"
+   }
   },
   {
    "round": 3,
@@ -442,7 +454,10 @@
    "id": "M17",
    "severity": "medium",
    "about": "BL-192의 source_acceptance가 P4-000의 구절을 P2 항목에 다시 묶는다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-192의 runbook 구절을 BL-193으로 옮겼다(moved). 나뉜 후보의 구절은 한 항목이 맡는다는 것을 보존 대조 E가 모든 후보에 대해 본다(registry 규칙 10)"
+   }
   },
   {
    "round": 3,
@@ -450,7 +465,10 @@
    "id": "M18",
    "severity": "medium",
    "about": "gate를 막는 것의 요약이 필수 검증을 빠뜨린다, BL-102가 main의 gate 보고서와 맞지 않는다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): \"gate에 닿는 항목은 다섯뿐\"이라는 문장을 registry의 머리, HANDOFF, 감사 보고, ADR-036에서 지웠다. gate의 길에 있는 항목은 main의 gate 보고서의 줄에서 뽑아 감사 보고의 표로 둔다. BL-102를 보고서에 줄마다 대어 다시 적고 gate에 닿지 않는 결정은 BL-211로, 다시 재는 일(Exit Criterion 17)은 BL-210으로 나눴다. BL-101을 main에 대어 다시 적었다"
+   }
   },
   {
    "round": 3,
@@ -458,7 +476,10 @@
    "id": "M19",
    "severity": "medium",
    "about": "BL-037·BL-202가 시작 조건 전에 READY다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-037과 BL-202를 BLOCKED로 고쳤다(BL-202에서 재판정 없이 할 수 있는 둘은 BL-212로 나눴다). READY는 오늘 시작할 수 있다는 것이다(규칙 검사 R21, registry 규칙 3): 같은 검사가 찾은 나머지도 고쳤다"
+   }
   },
   {
    "round": 3,
@@ -466,7 +487,10 @@
    "id": "M20",
    "severity": "medium",
    "about": "이 PR이 미룬 지적(N6, ADR-036 한계 12)이 registry에 없다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): N6을 BL-213으로 등록했다. 이 변경의 리뷰가 낸 지적은 이 장부에 회차마다 적고 처분이 없으면 규칙 검사 R22가 건다"
+   }
   },
   {
    "round": 3,
@@ -474,7 +498,10 @@
    "id": "L7",
    "severity": "low",
    "about": "보존 대조 B가 member id를 source 없이 견준다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): 보존 대조 B가 후보의 key로 줄을 맞춘다(conservation_check.py). 다른 항목으로 간 줄은 후보의 이름을 붙였다(BL-187·BL-189의 ADR-034 한계 줄, BL-074의 task 줄)"
+   }
   },
   {
    "round": 3,
@@ -482,7 +509,10 @@
    "id": "L8",
    "severity": "low",
    "about": "BL-012의 설명이 셋이라 적는다, BL-191과 BL-203이 서로 의존한다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-012의 설명을 넷으로 고쳤다. BL-191의 dependencies에서 BL-203을 뺐다(판정의 조건은 수용 기준에 그대로 있다)"
+   }
   },
   {
    "round": 3,
@@ -490,7 +520,10 @@
    "id": "L9",
    "severity": "low",
    "about": "main의 기록을 합친 뒤 낡은 문장 둘",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): task P1-006E의 delivery.review의 문장에 날짜를 적었고 감사 보고의 P1-003J 문장을 지금의 사실로 고쳤다"
+   }
   },
   {
    "round": 3,
@@ -498,7 +531,10 @@
    "id": "L10",
    "severity": "low",
    "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): adr_limits_check.py가 고쳐진 줄마다 덧붙었는지 다시 쓰였는지를 낸다. 감사 보고와 checks.txt의 문장을 그 출력대로 고쳤다. BL-039에서 한계 6의 줄을 빼 BL-125로 옮겼고 BL-104는 다시 열었다"
+   }
   },
   {
    "round": 3,
@@ -506,7 +542,10 @@
    "id": "L11",
    "severity": "low",
    "about": "BL-040: ADR-033의 한계가 승인 요청 밖이었다는 문장",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-040의 approval_reason에 PR #42의 요청이 한계 2·3을 든 것과 승인의 글이 결정 1–3을 적는 것을 그대로 적었다"
+   }
   },
   {
    "round": 3,
@@ -514,7 +553,14 @@
    "id": "L12",
    "severity": "low",
    "about": "PR #48의 설명과 BL-199의 PR #37 상태",
-   "disposition": null
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-214"
+    ],
+    "trigger": "총괄 agent가 PR #48을 다음에 push할 때(merge 전): PR의 본문은 이 commit들로 고칠 수 없다",
+    "also_fixed": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-199를 PR #37이 main에 들어온 상태로 다시 적었다"
+   }
   },
   {
    "round": 3,
@@ -522,7 +568,10 @@
    "id": "R3-1",
    "severity": "low",
    "about": "BL-189에 지시 26 §2의 조건 하나(N26·N27 예외 범위 유지)가 없다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-189의 수용 기준에 \"기존에 승인된 N26, N27 예외 범위 유지\"를 더했다"
+   }
   },
   {
    "round": 3,
@@ -530,7 +579,10 @@
    "id": "R3-2",
    "severity": "low",
    "about": "ADR-036 적용 세부 7이 소유자의 P1 문장을 모든 Phase로 넓혀 그대로 읽은 것이라 적는다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): ADR-036 적용 세부 7: 소유자가 정한 것은 P1에 대해서이고 다른 Phase에 같은 읽기를 쓰는 것은 agent의 적용이라고 적었다"
+   }
   },
   {
    "round": 3,
@@ -538,7 +590,10 @@
    "id": "R3-3",
    "severity": "low",
    "about": "고친 한계 줄 열둘이 모두 덧붙인 것이라는 문장",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): L10과 같다: 다시 쓰인 줄을 다시 쓰인 것으로 적었고 BL-039의 한계 6은 BL-125로 갔다"
+   }
   },
   {
    "round": 3,
@@ -546,7 +601,10 @@
    "id": "R3-4",
    "severity": "low",
    "about": "ADR에 적는 `no` 항목 둘을 R13이 잡지 못한다(BL-109, BL-178)",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-109와 BL-178을 `merge`로 올렸다. 검사는 동사의 꼴이 아니라 이름을 본다(R19)"
+   }
   },
   {
    "round": 3,
@@ -554,7 +612,10 @@
    "id": "R3-5",
    "severity": "low",
    "about": "상태 줄만으로 닫아 둔 것 셋(규칙 4)",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): M5와 같다: 상태 줄만으로 닫은 셋과 약한 근거의 셋, BL-104를 다시 열어 BL-088의 물음에 넣었다"
+   }
   },
   {
    "round": 3,
@@ -562,7 +623,10 @@
    "id": "R3-6",
    "severity": "low",
    "about": "BL-151이 지시 26 §1에 없는 merge 조건을 둔다",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): BL-151에서 \"답이 오기 전에는 그 부분을 merge하지 않는다\"와 BL-200에 대한 의존을 지웠다(총괄 agent의 결정). BL-200은 `decision`으로 열려 있다. PR #37은 그 뒤 main에 들어왔다(cb37a8b)"
+   }
   },
   {
    "round": 3,
@@ -570,7 +634,10 @@
    "id": "R3-7",
    "severity": "low",
    "about": "수용 기준 여섯의 깨진 조건문",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): 수용 기준 여섯(BL-019, BL-051, BL-114, BL-131, BL-136, BL-137)의 문장을 조건이 한 번만 나오게 고쳤다"
+   }
   },
   {
    "round": 3,
@@ -578,7 +645,10 @@
    "id": "R3-8",
    "severity": "low",
    "about": "낡거나 어긋난 기록의 세부",
-   "disposition": null
+   "disposition": {
+    "kind": "fixed",
+    "where": "4차 수정(4bad3f6 뒤의 commit들, branch agent/OPS-009-1): task OPS-011의 blocked_on을 비웠다. BL-150의 설명과 note를 날짜로 갈랐다(그 뒤 닫았다). 감사 보고의 \"등록하지 않은 후보\" 머리가 지금의 main을 적는다. 지시 26 기록의 ADR-032 link는 main을 합쳐 풀렸다(cb37a8b에 그 파일이 있다). PROJECT_STATUS의 마침표를 고쳤다"
+   }
   },
   {
    "round": 3,
@@ -586,7 +656,13 @@
    "id": "R3-9",
    "severity": "low",
    "about": "approval_basis의 파일:줄이 곧 바뀔 파일을 가리킨다",
-   "disposition": null
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-214"
+    ],
+    "trigger": "task OPS-010이 registry가 인용하는 파일(ADR-013·011·024, context/ACTIVE_TASKS.yaml)을 고치는 변경에서 R17을 돌린다"
+   }
   },
   {
    "round": 3,
@@ -594,7 +670,13 @@
    "id": "R3-10",
    "severity": "low",
    "about": "BL-202의 출처 보고서가 저장소에 없다",
-   "disposition": null
+   "disposition": {
+    "kind": "item",
+    "items": [
+     "BL-123"
+    ],
+    "trigger": "P1 gate의 재판정 때(task P1-GATE)와 task OPS-010이 리뷰 보고서를 증거 directory에 모을 때"
+   }
   }
  ]
 }

@@ -282,3 +282,86 @@ $ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'
 $ gh pr view 37 --json state,mergeable,headRefOid,updatedAt --jq '[.state,.mergeable,.headRefOid[0:7],.updatedAt]|@tsv'
 OPEN	MERGEABLE	12a2e2e	2026-12-23T17:49:47Z
 (PR #37은 열려 있고 main과 충돌하지 않는다. BL-151)
+
+## PR #37이 main에 들어온 뒤의 확인 (2026-12-24, 읽기 전용. 구현 agent가 branch agent/OPS-009-1의 worktree에서 돌렸다)
+
+$ git rev-parse origin/main
+cb37a8bef6aba36c176ff4964ebe9ab21936b29e
+
+$ gh pr view 37 --json state,mergedAt,mergeCommit,headRefOid --jq '[.state,.mergedAt,.mergeCommit.oid,.headRefOid[0:7]]|@tsv'
+MERGED	2026-12-24T00:19:35Z	cb37a8bef6aba36c176ff4964ebe9ab21936b29e	53eb69b
+(PR #37은 main에 들어왔다. BL-151)
+
+$ git rev-parse 'origin/main^{tree}' '53eb69b^{tree}'
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+(merge commit의 tree와 리뷰받은 head 53eb69b의 tree)
+
+$ gh run view 51471885521 --json status,conclusion,headSha,event,updatedAt,jobs --jq '([.status,.conclusion,.headSha[0:7],.event,.updatedAt]|@tsv), (.jobs[]|[.name,.conclusion]|@tsv)'
+completed	success	cb37a8b	push	2026-12-24T00:34:27Z
+linux amd64 (compose)	success
+linux amd64 (integration)	success
+linux amd64 (e2e)	success
+linux amd64 (go, web, docs)	success
+macos arm64 (go)	skipped
+(main cb37a8b의 CI run: 성공. macOS job은 push에서 건너뛴다)
+
+$ gh run view 51469372667 --json status,conclusion,headSha,event,jobs --jq '([.status,.conclusion,.headSha[0:7],.event]|@tsv), (.jobs[]|[.name,.conclusion]|@tsv)'
+completed	success	53eb69b	pull_request
+linux amd64 (e2e)	success
+linux amd64 (go, web, docs)	success
+linux amd64 (compose)	success
+macos arm64 (go)	success
+linux amd64 (integration)	success
+(PR #37의 마지막 commit 53eb69b의 run: macOS job까지 성공)
+
+$ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'
+0
+(등록된 self-hosted runner가 없다. BL-150)
+
+$ git ls-tree --name-only origin/main context/evidence/OPS-007/
+context/evidence/OPS-007/README.md
+context/evidence/OPS-007/gitleaks_history.txt
+context/evidence/OPS-007/runner_unregistration.txt
+context/evidence/OPS-007/workflow_check_mutations.py
+context/evidence/OPS-007/workflow_check_mutations.txt
+context/evidence/OPS-007/workflow_check_mutations_before_r3.txt
+
+$ git ls-tree --name-only origin/main context/audits/ | grep -E 'OWNER_(INSTRUCTION_(6|7|8|10|24|25|26)|APPROVALS)'
+context/audits/2026-12-22_OWNER_INSTRUCTION_10.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_6.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_7.md
+context/audits/2026-12-22_OWNER_INSTRUCTION_8.md
+context/audits/2026-12-23_OWNER_APPROVALS_30_38.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_24.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_25.md
+context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+(지시 6·7·8·10의 원문이 main에 있다. BL-157)
+
+$ git cat-file -t origin/main:docs/adr/ADR-032.md; git show origin/main:docs/adr/ADR-032.md | grep -c '^7\. '
+blob
+1
+(ADR-032가 main에 있고 결정 7의 줄이 있다)
+
+$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md 4bad3f6:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+4efdafc72d0ed398bb4f3a0deaafd488786d9920
+(main과 이 변경이 둘 다 더한 지시 26의 기록은 같은 blob이다)
+
+$ git show origin/main:.github/workflows/ci.yml | grep -n 'timeout-minutes'
+56:    timeout-minutes: 10
+124:    timeout-minutes: 30
+168:    timeout-minutes: 10
+228:    timeout-minutes: 15
+270:    timeout-minutes: 20
+(job의 제한 시간의 값. BL-200)
+
+## PR #42의 승인 요청과 승인의 글 (2026-12-24, 읽기 전용: BL-040의 approval_reason과 note가 기대는 것)
+
+$ gh pr view 42 --json body --jq .body | grep -n "한계 [0-9]"
+22:그리고 ADR-033의 한계 2·3을 알고 받아들이는 것.
+
+$ gh pr view 42 --json comments --jq '.comments[].body' | grep -n "소유자 승인" | cut -c1-200
+7:**소유자 승인 (2026-12-23, 대화에서):** "42 승인. merge 진행해줘." — ADR-033 "승인받는 것" 1–3(새 직접 의존성 `github.com/coder/websocket v1.8.17`, 공개 Worker 전송 계약의 추가, 인증서·인증·session 경계의 결정)의 명시 승인으로 기록한다. 승인받은 head는 `8ff00
+(요청의 글은 한계 2·3을 들고, 승인을 적은 comment는 소유자의 말과 "승인받는 것" 1–3을 적는다. 요청의 목록에 항목마다 답한 글은 아니다)

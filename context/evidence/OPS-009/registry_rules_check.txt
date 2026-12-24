@@ -1,4 +1,4 @@
-registry_rules_check: 207 items, 58 tasks
+registry_rules_check: 214 items, 59 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -35,51 +35,186 @@ R17  ok    every open `merge` item and every ACCEPTED_LIMITATION or REJECTED ite
       flagged: 0
 R18  ok    every audit candidate is registered in exactly one item or listed as not registered; the evidence files agree with the registry
       flagged: 0
+R19  ok    an open item that is not `decision` accounts for every ADR, policy, gate file, verification target or script, migration and public-contract name in its title, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) and its member lines (for `no` also the description): a `no` item states what the work changes (protected_reading.changes) and, for each name, how the work uses it (protected_reading.mentions: names, touch, use); a `merge` item names it in its approval_reason or in protected_reading.mentions. Every statement says how far the work touches the name (touch: read, edit-unprotected or edit); a `no` item has no statement with touch edit. When the task of a `no` item lists a protected path in its expected_files (ADR text, a gate file, a verification script, a migration, the contract), the item says which item of that task carries that path (protected_reading.task_paths). A statement that names something the item no longer mentions is flagged too
+      flagged: 0
+R20  ok    an ACCEPTED_LIMITATION or REJECTED item rests on at least one approval_basis entry that stands in a record of the owner's own words (context/audits/…OWNER_INSTRUCTION or OWNER_APPROVALS) or in the list an approved ADR was approved on ("승인받는 것", "승인하면 정해지는 것"); a status line alone is not a basis; no ADR it cites is still "제안"; neither the cited words nor the cited ADR's status line say that the owner gave no answer item by item or did not choose (registry rule 4)
+      flagged: 0
+R21  ok    a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies
+      flagged: 0
+R22  ok    every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a later round, fixed in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged
+      flagged: 0
+R19 statements (protected_reading), as the items carry them: 59
+      - BL-010 (no) changes: evals/CASES.json의 remaining과 evidence의 글(판정 값은 그대로)
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+          validate_bundle [read]: 묶음의 줄이 "CASES.json은 validate_bundle이 읽는 자료다. 검사 script는 바꾸지 않는다"고 적은 것이다
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-011 (no) changes: 저장소 adapter의 계약 test와 파생 index 재구축 test(P4의 code와 test), evals의 AT-003 증거
+          POL-003 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-012 (no) changes: provider adapter 경로의 거부·redaction test(P2의 test), AT-019의 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-013 (no) changes: tenant 단위 내보내기·복원의 구현과 test(P7)
+          POL-026 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-014 (no) changes: 초안으로 적힌 operation의 handler와 Worker protocol의 구현, 계약 일치 test, api/의 계약 파일(x-implemented-tags에 더하고 초안 필드 셋의 값 집합을 enum으로 적는다). 이미 구현된 operation의 계약은 바꾸지 않는다: 바꿔야 하면 breaking change이므로 `decision`으로 올린다
+      - BL-020 (no) changes: CLI matrix와 SOURCE_VALIDATION의 기록(실제 실행의 결과)
+          ADR-020 [read]: 확인할 아홉 항목의 출처다: ADR-020을 고치지 않는다
+          ADR-002 [read]: "공급자 계정별 conformance"가 pending이라는 것을 적은 출처다: 그 글을 고치지 않는다
+      - BL-025 (no) changes: api/의 OpenAPI 문서에 예시를 더하고 계약 test가 그것을 검증한다
+          OpenAPI [edit-unprotected]: 예시를 더한다: operation과 schema는 바꾸지 않는다(breaking change가 아니다). lint 규칙을 켜는 것은 이 항목에 없다(BL-205)
+          ADR-007 [read]: 예시를 언제 채우기로 했는지의 출처다: 그 글을 고치지 않는다
+      - BL-026 (no) changes: 증거 directory(context/evidence/P1-005C/)의 변형 목록과 실행 script
+          task paths: task P1-005C의 expected_files가 api/contract_test.go를 든다: 변형 검사가 돌리는 대상이고 이 항목이 commit하는 것은 증거 directory의 script와 목록뿐이다. 그 파일이나 internal/identity·authz의 code를 고치는 부분은 같은 task의 BL-031(`merge`)가 맡는다
+      - BL-027 (merge) changes: -
+          ADR-011, ADR-012, ADR-015 [read]: 묶음의 줄이 낡은 문장 안의 낱말로 옮긴 것이다(ACTIVE_TASKS의 "ADR-011에 기록 예정", P1_PLAN의 "ADR-015 (제안)", 증거 README의 "ADR-012 (제안)"): 고치는 것은 그 문서들의 문장이고 ADR이 아니다
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-029 (no) changes: 소유자의 확인을 적는 기록과 docs/security/THREAT_MODEL.md의 열린 위험 1·T-20(소유자의 PC에서의 작업은 소유자가 한다)
+      - BL-036 (no) changes: P2·P3의 task 목록(context/ACTIVE_TASKS.yaml, docs/TASK_CATALOG.md)과 전환 gate 문서의 TG-09가 가리키는 task 이름. 통제 자체를 만드는 것은 그 task들의 일이다
+      - BL-037 (no) changes: context/ACTIVE_TASKS.yaml의 task 기록 셋(P1-001B의 pull_request, P1-GATE의 delivery, P1-003D의 delivery.approval)과 gate의 증거
+          ADR-029 [read]: delivery 객체의 꼴(결정 5)과 P1 필수 task의 기록(결정 7)을 정한 출처다: 그 글을 고치지 않는다
+          ADR, ADR-033, ADR-031, ADR-024, ADR-030, ADR-028, ADR-017, ADR-026, ADR-013 [read]: 묶음의 줄과 설명이 낡았다고 적은 상태 줄·머리말이다. PR #49가 main에서 이미 고쳤거나(옮긴 구절의 done), 남은 것은 BL-058(ADR-033 5행)과 BL-088(ADR-024 머리말)의 일이다: 이 항목은 ADR을 고치지 않는다(수용 기준이 그렇게 적는다)
+      - BL-046 (no) changes: 실제 공인 인증서로 돌린 기록(증거)
+          ADR-013 [read]: 확인하지 못했다고 적은 한계 17의 출처다: 그 글을 고치지 않는다
+      - BL-047 (no) changes: Linux 실제 기기에서 돌린 기록(증거)
+          ADR-009 [read]: key 보관 결정(C-3)의 출처다: 그 글을 고치지 않는다
+          ADR-031 [read]: ADR-031 한계 12의 문장을 고치는 것은 이 항목의 일이 아니다: 그 구절을 BL-091로 옮겼다(source_acceptance의 moved)
+          make check, make test-integration [read]: CI의 Linux job이 돌리는 target을 사실로 적은 것이다: 돌리지도 고치지도 않는다
+      - BL-048 (no) changes: 실제 두 PC에서 돌린 기록(context/evidence/P1-001G/), 절차서 docs/runbooks/P1_GATE_SMOKE.md, evals/CASES.json의 remaining
+          ADR-025 [read]: 돌려 보지 않았다고 적은 한계 6의 출처다: 그 글을 고치지 않는다. listener를 LAN에 여는 단계는 이 항목에 없다(BL-184)
+      - BL-050 (no) changes: P3의 routing code와 그 test: 승인된 ADR-013 결정 6이 정한 것을 구현한다. 인증서를 확인하는 code와 key 보관 방식은 바꾸지 않는다
+          ADR-013 [read]: 구현할 결정(결정 6)의 출처다: 그 글을 고치지 않는다
+      - BL-052 (no) changes: 부하·장시간 측정의 도구와 기록(증거)
+          ADR-030, ADR-034, ADR-019, ADR [read]: 재지 않았다고 적은 한계와 어림의 출처다: 그 글을 고치지 않는다. 잰 결과로 한계의 문장을 고쳐야 하면 그 PR은 명시 승인 대상이므로 그때 다시 가른다
+      - BL-056 (merge) changes: -
+          ADR-013 [read]: 시간에 기대는 test를 적은 한계 25의 출처다: 그 글을 고치지 않는다
+      - BL-057 (merge) changes: -
+          CONTRACTS [read]: 고치지 않는다: code를 승인된 ADR-013의 기준에 맞춘다. 문장을 고치는 갈래는 옮긴 구절(moved)로 뺐다
+          migration [read]: 실은 글이 "REST·DB에 전송을 싣는 것은 공개 계약·migration이라 따로 승인받는다"고 적은 것이다: 이 항목은 log에만 전송을 적고 REST·DB는 건드리지 않는다
+      - BL-058 (merge) changes: -
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-074 (no) changes: internal/worker/configsync의 code와 test(task P1-003H)
+      - BL-084 (no) changes: docs/runbooks/RECOVERY.md의 절차와 그 순서를 치는 test나 훈련 기록
+          task paths: task P1-004H의 expected_files가 docs/adr/를 든다: 승인된 ADR의 한계 문장을 고치게 되는 부분은 같은 task의 BL-122(`merge`)가 맡고 이 항목은 runbook과 test다
+      - BL-085 (no) changes: internal/gitexec, cmd/worker, internal/worker/configsync의 code와 test
+          task paths: task P1-003I의 expected_files가 docs/adr/를 든다: 고치지 않는 low를 한계로 적는 것은 같은 task의 BL-086(`merge`)이고 이 항목은 ADR을 고치지 않는다
+      - BL-087 (no) changes: 한 단계 내린 schema에 binary를 띄운 기록(증거)과 runbook의 문장
+          migration [read]: 있는 migration을 버릴 수 있는 DB에서 내렸다 올려 보는 것이다: db/migrations의 파일을 고치거나 더하지 않는다
+      - BL-091 (merge) changes: -
+          ADR-025, ADR-026, ADR-028 [read]: 묶음의 줄이 출처로 이름하거나, PR #49가 main에서 이미 고친 상태 줄이다(옮긴 구절의 done): 이 항목이 고치는 ADR의 글은 approval_reason이 든 것뿐이다
+          make docs-check [read]: 돌려서 통과를 확인할 뿐이다: target과 script를 고치지 않는다
+      - BL-101 (no) changes: docs/runbooks/P1_GATE_SMOKE.md, context/evidence/P1-GATE/의 문장과 변형 출력, gate 보고서의 "알려진 제한사항"
+          make dev-code [read]: 절차서에 그 target을 대화형 terminal 없이 받는 방법을 적는다: target은 고치지 않는다
+      - BL-103 (no) changes: 승인·중단의 handler와 화면, event의 schema와 브라우저 test(P3)
+          OpenAPI [edit-unprotected]: 이미 적혀 있는 operation(cancelTask, decideApproval)을 구현하고 event의 schema를 더한다: 구현된 operation의 계약은 깨지 않는다. 깨야 하면 `decision`으로 올린다
+      - BL-109 (merge) changes: -
+          goose, migration [read]: 있는 migration을 되돌리는 test와 runbook의 절차를 버릴 수 있는 DB에서 치는 것이다: db/migrations의 파일을 고치거나 더하지 않는다
+      - BL-116 (no) changes: web/의 화면과 그 test(뒤 Phase의 data가 생긴 뒤)
+      - BL-118 (no) changes: internal/의 읽기·pack 자리와 pool을 가르는 code, 통합 test, 위협 모델의 열린 위험 58의 문장
+      - BL-120 (merge) changes: -
+          ADR-031 [read]: 이미 main에 있는 부분(lock과 `--replace`의 보고)의 근거로 이름한 것이다: 그 글을 고치지 않는다
+      - BL-123 (no) changes: 원격의 새 이름 branch(출처 commit의 보존: force push는 하지 않는다)와 증거 directory의 리뷰 보고서, README
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-131 (merge) changes: -
+          make test-compose [read]: 거짓 실패가 나는 target의 이름이다: target은 고치지 않는다(고치게 되는 것은 scripts/compose.py이고 approval_reason이 든다)
+      - BL-132 (no) changes: context/evidence/P1-006/의 재는 도구와 그것을 돌린 출력
+      - BL-136 (no) changes: docs/runbooks/COMPOSE.md의 절차와 한 번 돌린 출력(증거)
+          ADR-025 [read]: 이 일을 미뤘다고 적은 한계 5의 출처다: 그 글을 고치지 않는다
+      - BL-137 (no) changes: TG-10의 증거 문서(무엇을 채우고 무엇을 채우지 못하는지)
+          ADR-025 [read]: 산출물을 artifact로 올리지 않는다는 결정의 출처다: 그 결정과 CI 구성을 바꾸는 일은 이 항목에서 하지 않는다(수용 기준의 마지막 문장)
+          make supply-chain [read]: 지금 무엇을 만드는지 적은 것이다: target은 고치지 않는다
+      - BL-140 (merge) changes: -
+          make test-integration [read]: 기본 제한으로 통과하는지 돌려 본다. target이나 script를 고치게 되는 경우는 approval_reason이 든다
+      - BL-142 (merge) changes: -
+          make restore-test [edit]: 고친다: approval_reason이 든 Makefile의 검증 target이 이것이다
+          scripts/ [read]: `scripts/test-integration.sh`의 비밀번호 인자는 이 항목의 일이 아니다: BL-208로 나눴다(title과 묶음의 후보 줄이 그것을 적는다)
+      - BL-148 (no) changes: 파생 index를 다시 만드는 훈련(P4의 test)과 evals의 AT-025 remaining
+          POL-025 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-149 (no) changes: 저장소를 더하는 뒤 Phase task의 수용 기준(task 목록의 글)
+      - BL-151 (merge) changes: -
+          ADR-004 [read]: 묶음의 줄이 PR #37이 고친 문서로 든 것이다: 그 PR이 main에 넣었고(cb37a8b) 이 항목에 남은 일은 task OPS-007의 기록뿐이다
+      - BL-153 (no) changes: context/ACTIVE_TASKS.yaml의 P1-004C 기록(구현 provider)
+          ADR-027 [read]: 구현 provider의 기록이 왜 중요한지의 출처다: 그 글을 고치지 않는다
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-156 (no) changes: 감사 기록(context/audits/), docs/TASK_CATALOG.md의 상태 문장, context/HANDOFF.md
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-163 (merge) changes: -
+          ADR-027 [read]: 일의 출처나 근거로 이름한 것이다: 그 글을 고치지 않는다
+      - BL-168 (merge) changes: -
+          ADR-002, ADR-005, 헌법 [read]: 묶음의 줄이 "하지 않는다고 적은 것"으로 이름한 것이다(정책 registry·헌법·ADR-002·ADR-005·validator의 변경): 이 항목은 그것을 하지 않는다
+      - BL-175 (no) changes: context/evidence/OPS-002의 증거 문서
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-188 (no) changes: docs/security/THREAT_MODEL.md의 T-23 평가와 gate 보고서의 기록. 줄이는 설계는 이 항목에 없다(`decision`으로 올린다)
+          ADR-010, ADR-012 [read]: 소유자가 알고 승인한 한계의 출처다: 그 글을 고치지 않는다
+      - BL-190 (no) changes: 승인 흐름과 task 경로의 거부 test(P3), AT-019의 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-191 (no) changes: 검색 경로의 tenant 필터 test(P4), AT-019의 판정 기록
+          POL-019 [read]: 그 정책·수용 시험이 요구하는 것을 test로 보이는 일의 출처다: 정책의 글과 policies/는 고치지 않는다
+      - BL-192 (no) changes: P2의 roadmap task(P2-001–P2-005)가 만드는 provider adapter의 code와 검증 기록, docs/ROADMAP.md의 기간
+          ADR-020 [read]: P2의 기능을 앞당겨 만들지 않는다는 결정의 출처다: 그 글을 고치지 않는다. 자체 개발 runbook의 상태를 고치는 구절은 BL-193로 옮겼다
+      - BL-198 (no) changes: internal/gatesmoke의 test 한 단계
+          task paths: task P1-003I의 expected_files가 docs/adr/를 든다: 고치지 않는 low를 한계로 적는 것은 같은 task의 BL-086(`merge`)이고 이 항목은 ADR을 고치지 않는다
+      - BL-199 (merge) changes: -
+          ADR-004, ADR-022 [read]: 묶음의 줄이 self-hosted를 지금의 구성으로 적는다고 든 문서다: PR #37이 main에서 고쳤다(옮긴 구절의 done). 이 항목은 그 둘을 고치지 않는다
+          make web-install, make test-e [read]: workflow가 부르는 target이다(`make test-e2e`): 중복 호출을 빼는 것은 .github/workflows/ci.yml의 일이고(approval_reason이 든다) target은 고치지 않는다
+      - BL-202 (no) changes: context/gates/P1_GATE.md의 문장 둘(gate 보고서는 gate 파일의 목록에 없다: 판정을 바꾸지 않는 기록의 문장이다)
+      - BL-203 (no) changes: 경로의 목록과 경로마다의 redaction test
+      - BL-204 (no) changes: Compose fixture에서 돌린 훈련의 기록, docs/runbooks/COMPOSE.md
+          scripts/ [read]: "scripts/의 검증 script를 바꿔야 하는 단계는 이 항목에서 하지 않는다"고 적은 것이다
+      - BL-208 (merge) changes: -
+          make test-integration [read]: 고친 뒤에도 그대로 통과하는지 돌려 본다: 고치는 것은 approval_reason이 든 script다
+      - BL-210 (no) changes: 다시 잰 결과(context/evidence/P1-GATE/)와 gate 보고서의 Exit Criterion 17·gate 항목 8의 판정 문장. 제품의 Compose 정의와 code는 바꾸지 않는다
+      - BL-212 (no) changes: context/evidence/P1-GATE/README.md의 줄 번호 셋과 인용 하나
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
+      - BL-214 (no) changes: context/BACKLOG.yaml의 approval_basis가 인용하는 줄 번호(검사 R17의 출력에 맞춘다)와 그 출력의 증거
+          ADR-036 [read]: 검사를 돌리는 절차(적용 세부 9)의 출처다: 그 글을 고치지 않는다
+          ADR-013, ADR [read]: task OPS-010이 문장을 넣어 줄 번호가 어긋나게 되는 파일의 예다: 이 항목은 그 ADR을 고치지 않는다(넣는 것은 BL-058이다)
+          task paths: task OPS-010의 expected_files가 docs/adr/와 api/CONTRACTS.md를 든다: ADR의 글을 고치는 것은 같은 task의 BL-058·BL-091(`merge`)이고 api/CONTRACTS.md의 문장 하나는 BL-027(`merge`)이다. 이 항목은 그 경로를 고치지 않는다
 exceptions used: 4
       - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
       - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 207
-      open = 158
-      PARTIALLY_IMPLEMENTED = 5
-      READY = 36
-      SCHEDULED = 44
-      BLOCKED = 5
-      NEEDS_APPROVAL = 68
-      VERIFIED_DONE = 15
+      items = 214
+      open = 170
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 22
+      SCHEDULED = 48
+      BLOCKED = 18
+      NEEDS_APPROVAL = 78
+      VERIFIED_DONE = 17
       DUPLICATE = 4
       SUPERSEDED = 6
-      ACCEPTED_LIMITATION = 22
-      REJECTED = 2
+      ACCEPTED_LIMITATION = 16
+      REJECTED = 1
       open_Critical = 2
-      open_High = 29
-      open_Medium = 69
-      open_Low = 53
+      open_High = 30
+      open_Medium = 70
+      open_Low = 63
       open_Enhancement = 5
-      open_decision = 68
-      open_merge = 30
-      open_no = 60
-      decision_P1 = 19
+      open_decision = 78
+      open_merge = 48
+      open_no = 44
+      decision_P1 = 28
       decision_later_phase = 47
-      decision_module = 2
-      open_target_P1 = 40
+      decision_module = 3
+      open_target_P1 = 48
       open_target_P2 = 68
       open_target_P3 = 21
       open_target_P4 = 6
-      open_target_P5 = 4
+      open_target_P5 = 5
       open_target_P6 = 0
       open_target_P7 = 7
-      open_target_관련 모듈 변경 시 = 12
-      open_with_task = 41
+      open_target_관련 모듈 변경 시 = 15
+      open_with_task = 44
       tasks_linked = 24
-      members = 1264
+      members = 1282
       candidates_registered = 379
-      tasks = 58
+      tasks = 59
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
       - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether an R19 statement is true (the check sees that every name has one and prints them), and work on protected code that the item describes without any of the names R19 looks for (authentication, sessions, permissions, certificates, signatures, secrets: read item by item for the `no` and `merge` items, not for `decision`)
+      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)
+      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)
       - whether related_requirements names the right ids (R10 checks presence)
 total flagged: 0
