@@ -56,6 +56,14 @@
     "Codex CLI": "PASS",
     "Claude (새 문맥)": "PASS"
    }
+  },
+  {
+   "round": 8,
+   "head": "14c2664",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude (새 문맥)": "PASS"
+   }
   }
  ],
  "findings": [
@@ -1070,7 +1078,8 @@
    },
    "open_in": [
     6,
-    7
+    7,
+    8
    ]
   },
   {
@@ -1148,9 +1157,8 @@
    "severity": "low",
    "about": "BL-140의 \"앞 round의 변형 119개\"의 입력으로 7차가 context/evidence/P1-004C/mutation_check.txt만 적었다. 그 파일은 104개만 적는다: 나머지 15개는 mutation_check_r4.txt에 있다(reviewer의 처분: backlog, 이 변경을 막지 않는다)",
    "disposition": {
-    "kind": "fixed",
-    "where": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): BL-140의 note에 목록이 둘이라는 것(mutation_check.txt 104개, mutation_check_r4.txt 15개, 겹치지 않는다)을 적고 증거 README의 \"7차: 고친 결과\"의 그 줄을 고쳤다. 두 파일을 센 명령과 출력을 context/evidence/OPS-009/mutation_lists_8.txt에 두었다(104, 15, 겹치는 것 0, 합 119). 7차의 출력 ready_inputs_7.txt는 그때 읽은 기록이라 고치지 않았다: 그 파일의 61·70·74행은 첫 목록만 적는다",
-    "after_round": 7
+    "kind": "closed_by_reviewer",
+    "round": 8
    }
   },
   {
@@ -1160,9 +1168,8 @@
    "severity": "low",
    "about": "6차와 7차가 READY에 대해 배운 것(항목이 드는 출처와 도구의 입력이 저장소나 원격 ref에서 닿아야 한다)이 계속되는 규칙에 없다: registry 규칙 3과 ADR-036 적용 세부 12 (다)가 그것을 적지 않고, 증거 README의 한 번의 읽기 둘에만 있다. BL-233은 다른 물음이다(reviewer의 처분: backlog. 규칙 3이나 세부 12 (다)의 문장 하나, 또는 BL-233의 줄 하나)",
    "disposition": {
-    "kind": "fixed",
-    "where": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): registry 규칙 3에 문장을 더했다: 오늘 시작할 수 있다고 적힌 항목이 드는 출처와 그 항목이 드는 도구가 읽는 입력은 작업 tree나 원격의 ref에서 닿아야 하고(장비의 local object에서 열린다는 것은 근거가 아니다), 닿지 않는 것을 읽어야 하는 구절과 줄은 그것을 기다리는 항목으로 옮기며, 저장소에 없는 도구를 드는 줄은 그 사실과 그 도구 없이 무엇을 하는지를 note에 적는다. 읽기이고 규칙 검사가 보지 않는다는 것도 그 문장에 있다. ADR-036은 이 회차에 ADR-038에 맞추느라 고치고 있어 적용 세부 12 (다)에도 같은 주를 달았다(reviewer는 이것만으로 ADR-036을 다시 열지는 않겠다고 적었다). BL-233에는 더하지 않았다: 그 항목은 다른 물음이다",
-    "after_round": 7
+    "kind": "closed_by_reviewer",
+    "round": 8
    }
   },
   {
@@ -1172,9 +1179,9 @@
    "severity": "low",
    "about": "task P1-003J가 재측정에 쓰는 두 Mac 동기화 측정의 도구가 남아 있는지 알려지지 않았고 BL-189의 start_reading이 그것을 적지 않는다(reviewer의 처분: 이 PR에 필요하지 않다. P1-003J가 재기 전에 두 Mac에 닿는 쪽이 확인해 BL-189나 task에 적는다)",
    "disposition": {
-    "kind": "fixed",
-    "where": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): 총괄 agent가 확인해 알렸다(2026-12-24): 그 도구(bench.py와 함께 쓰는 script들)는 개발 장비에, 저장소 밖에 남아 있다. 구현 agent가 본 것이 아니다. BL-189의 start_reading(\"두 대\", \"실제 Mac\"의 문장)과 note, BL-123의 그 줄에 적었다. 장비와 경로는 적지 않았다. 저장소와 원격에 없다는 것은 그대로이고 보존은 BL-123의 줄이다",
-    "after_round": 7
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "note": "reviewer가 \"적힌 대로 닫는다\"고 적었다(closed as recorded): 그 도구가 개발 장비에 남아 있다는 사실은 reviewer가 확인할 수 없다고 적었다"
    }
   },
   {
@@ -1184,9 +1191,44 @@
    "severity": "low",
    "about": "BL-123의 수용 기준에 옛 Compose 입력이 남아 있지 않은 경우의 갈래가 없다. BL-232는 그 갈래(\"남아 있지 않다고 적힌 뒤\")를 기다린다. 옆의 측정 도구의 문장에는 그 갈래가 있다(reviewer의 처분: 다음에 손댈 때 구절 하나)",
    "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "M25",
+   "severity": "medium",
+   "about": "task OPS-012가 ADR-029 결정 5가 요구하는 전달의 근거 없이 DONE으로 적혔다: delivery.ci에 PR 최신 commit의 run id가 없고(0658bf6의 job 다섯과 걸린 시간만 있다), main_verified에 점검 도구의 MERGED_INTO_MAIN과 그 뒤에 되돌려지지 않았다는 확인이 없다(main의 run 51510717117만 있다. 그 run은 main의 push run이고 PR의 run이 아니다). 이 기록은 ADR-038 \"적용 시점\"이 기대는 기록이다(reviewer의 처분: 이 변경에 필수이고 merge를 막는다. 근거를 보일 수 없으면 그 field를 PENDING으로 둔다)",
+   "disposition": {
     "kind": "fixed",
-    "where": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): BL-123의 수용 기준에 문장을 더했다: 그 옛 입력이 남아 있지 않으면 그렇게 context/evidence/P1-006/README.md에 적히고, 그 비교를 닫을지는 소유자에게 묻는다(BL-232의 수용 기준의 둘째 갈래). 있던 문장은 고치지 않았다",
-    "after_round": 7
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): task OPS-012의 delivery.ci에 PR의 마지막 commit 0658bf6의 CI run 51508341921(pull_request, completed, success)을 적고 main의 push run과 다른 run임을 적었다. main_verified에 근거 셋을 적었다: 점검 도구(scripts/pr-audit.py, origin/main 05edcbb)의 \"#51 … MERGED_INTO_MAIN\", main의 run 51510717117, 그리고 git log 05edcbb..origin/main이 비어 있다는 것(도구의 revert 목록도 비어 있다). 구현 agent가 2026-12-24에 다시 돌리고 조회했고 명령·날짜·출력을 context/evidence/OPS-012/delivery_check.txt에 두었다(도구의 출력은 네 줄만: 나머지는 저장소의 주소와 장비의 경로를 적는다. 도구의 exit status 1은 앞서부터 있던 #24·#26·#32의 NOT_VERIFIED 때문이라고 적었다). 되돌려지지 않았다는 것은 적은 때의 확인이고 PR #48을 merge하기 바로 전에 총괄 agent가 다시 본다고 적었다. 그 근거를 다시 적는 곳(증거 README의 표, context/HANDOFF.md, context/PROJECT_STATUS.md, 감사 보고, 그리고 이 수정의 검사를 적는 commit의 checks.txt)도 맞췄다. 근거를 모두 보일 수 있었으므로 status는 DONE 그대로다",
+    "after_round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R8-1",
+   "severity": "low",
+   "about": "task OPS-009의 delivery.approval이 지시 23 §12만 든다. 이 회차의 gate 파일 변경(GEMINI.md 4행의 \"Phase 전환\")의 근거는 지시 31 §7이고 그것은 note, 증거 README, HANDOFF, PROJECT_STATUS에만 있다(reviewer의 처분: 이 기록을 다음에 고칠 때 구절 하나. merge 전에 필수는 아니다)",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): task OPS-009의 delivery.approval에 그 줄의 근거(소유자 지시 31 §7: 원문의 149행과 165–166행)를 적었다",
+    "after_round": 8
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "R8-2",
+   "severity": "low",
+   "about": "task OPS-012의 delivery.main_verified가 ADR-029 결정 5가 드는 근거 셋 가운데 하나(CI run)만 적는다: 점검 도구의 결과와 그 뒤에 되돌려지지 않았다는 확인이 없다(reviewer의 처분: R8-1과 같은 때에 구절 하나, merge 때 다시 본다. 막지 않는다). Codex CLI의 M25와 같은 빈 곳이다: 두 reviewer가 심각도를 다르게 매겼고 둘 다 낸 그대로 적는다",
+   "disposition": {
+    "kind": "fixed",
+    "where": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): M25의 수정과 같은 변경이다: main_verified에 점검 도구의 MERGED_INTO_MAIN과 되돌려지지 않았다는 확인을 더했고(context/evidence/OPS-012/delivery_check.txt), merge하기 바로 전에 다시 본다고 적었다",
+    "after_round": 8
    }
   }
  ],
@@ -1300,6 +1342,42 @@
    "about": "BL-233의 approval_basis가 registry의 형식을 바꾸는 일에 \"테스트 및 검증 보완\"을 든다. `merge`이므로 소유자가 어차피 명시적으로 승인한다(reviewer는 번호를 붙이지 않았다)",
    "disposition": {
     "what": "main 병합과 ADR-038 맞춤(2f77ec3 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 항목은 `merge` 그대로이고 그 PR의 merge 때 소유자가 형식의 변경을 직접 본다. 근거의 낱말이 그 일에 꼭 맞지 않는다는 것은 여기에 적어 둔다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O12",
+   "about": "(reviewer의 번호는 O1이다: 이 장부의 O1은 4차의 것이라 이어서 번호를 붙였다) BL-102의 note가 앞의 문장 \"답이 없으면 gate의 판정과 P2 진입이 정해지지 않는다\"를 지시 31 전의 글이라고 적는다. 따로 읽으면 남은 결정 셋이 gate에 닿지 않게 되었다는 뜻으로 읽힐 수 있다. 같은 note와 approval_reason이 닿는다고 적고 있어 실제 읽기는 안전하다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): BL-102의 note에 한 구절을 더했다: 그 두 문장이 낡았다는 것은 통과한 gate의 보고가 답을 기다리지 않게 되었다는 뜻이고, 남은 셋은 그대로 gate의 판정에 닿는 결정이며 어느 것이 전환에 앞서야 하는지는 ADR-038 결정 2의 조건 13으로 gate 보고서가 적고 독립 reviewer 둘이 판정한다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O13",
+   "about": "(reviewer의 번호는 O2다) ADR-036 한계 17(gate 보고서를 고치는 일의 등급 `no`)은 gate 보고서가 소유자의 승인 없이 전환의 근거가 된 지금 더 무겁다. 작성자가 한계에 그렇게 적고 등급을 바꾸지 않았다. 소유자가 승인 요청과 함께 그 주를 보아야 한다(reviewer는 PR 설명을 볼 수 없었다)",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 총괄 agent가 그 주를 PR 설명과 승인 요청에 싣는다(총괄 agent가 그렇게 알렸다: 구현 agent는 PR 설명을 쓰지 않는다)"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O14",
+   "about": "(reviewer의 번호는 O3이다) BL-234가 결정이 필요 없는 ADR-038의 낡은 문장 넷을 `decision` 항목 안에 둔다. 항목이 그렇게 적고 언제 고치는지를 적는다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 바꾸지 않았다. 그 줄은 R1의 답을 기다리지 않는다고 항목에 적혀 있다: ADR-038을 다음에 고치는 변경에서 함께 본다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude (새 문맥)",
+   "id": "O15",
+   "about": "(reviewer의 번호는 O4다) context/evidence/OPS-012/README.md의 머리가 아직 재리뷰가 없다고 적는다. 고친 문단은 delivery 기록을 가리킨다",
+   "disposition": {
+    "what": "독립 리뷰 8차 뒤의 수정(14c2664 뒤의 commit들, branch agent/OPS-009-1): 그 README의 머리에 날짜가 있는 주를 달았다(앞 문장은 PR이 열려 있던 때의 기록으로 그대로 두었다): 3차에서 두 reviewer가 PASS했고 PR #51이 merge되었다는 것과 context/evidence/OPS-012/delivery_check.txt를 가리킨다"
    }
   }
  ]

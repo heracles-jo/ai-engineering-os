@@ -377,16 +377,16 @@ PR #51의 독립 리뷰 3차(0658bf6)에서 새 문맥의 Claude reviewer가 낸
 
 ### task OPS-012의 기록
 
-`main`의 task OPS-012는 IN_REVIEW였다. 채운 값(총괄 agent가 준 것이고, `main`의 run과 두 tree는 구현 agent가 적을 때 다시 조회했다):
+`main`의 task OPS-012는 IN_REVIEW였다. 채운 값(총괄 agent가 준 것이고, `main`의 run과 두 tree는 구현 agent가 적을 때 다시 조회했다. `ci`의 run id와 `main_verified`의 (1)·(3)은 8차 리뷰 뒤에 구현 agent가 돌리고 조회해 더했다: 아래 "8차 리뷰 뒤의 수정"):
 
 | field | 값 |
 |---|---|
 | `status` | DONE |
 | `pr` | PR #51, merge되었다 |
-| `ci` | 0658bf6: job 다섯 모두 성공(linux amd64 go/web/docs 3m18s, integration 14m53s, e2e 2m25s, compose 1m10s, macos arm64 go 7m31s) |
+| `ci` | PR의 마지막 commit 0658bf6의 run 51508341921(pull_request): completed, success. `main`의 push run과 다른 run이다. job 다섯 모두 성공(linux amd64 go/web/docs 3m18s, integration 14m53s, e2e 2m25s, compose 1m10s, macos arm64 go 7m31s) |
 | `review` | 3차(둘 다 0658bf6): Codex CLI PASS(앞의 지적 아홉이 모두 닫힘, 새 지적 없음), 새 문맥의 Claude reviewer PASS(N1–N3 닫힘, 새 low R1·R2: 둘 다 backlog) |
 | `merged` | YES, squash merge commit 05edcbb31975948e310533772c36a297db125845. `main`의 tree가 0658bf6의 tree(c8321628c9ca064382126805590f584b69f44306)와 같다 |
-| `main_verified` | YES, run 51510717117: completed, success(2026-12-24T04:53:20Z). linux amd64의 job 넷은 success이고 macos arm64 (go)는 그 run에서 skipped로 적혀 있다 |
+| `main_verified` | YES. (1) 감사 도구(`scripts/pr-audit.py`, origin/main 05edcbb)의 "#51 agent/OPS-012-1 -> main head 0658bf6 merge 05edcbb MERGED_INTO_MAIN". 도구의 exit status는 1이다: 앞서부터 있던 #24·#26·#32의 NOT_VERIFIED 때문이다. (2) `main` 05edcbb의 run 51510717117(push): completed, success(2026-12-24T04:53:20Z). linux amd64의 job 넷은 success이고 macos arm64 (go)는 그 run에서 skipped로 적혀 있다(같은 tree의 PR run에서는 success). (3) 그 뒤에 되돌려지지 않았다: `git log --oneline 05edcbb..origin/main`이 비어 있고 도구의 revert 목록도 비어 있다. 적은 때의 확인이고 PR #48을 merge하기 바로 전에 다시 본다 |
 
 앞 회차의 기록(1차·2차의 판정, d7b2a9f와 7f7089f의 CI)은 그 field 안에 그대로 두었다. `implemented`·`tested`·`approval`은 바꾸지 않았다.
 
@@ -408,6 +408,41 @@ PR #51의 독립 리뷰 3차(0658bf6)에서 새 문맥의 Claude reviewer가 낸
 **검사에서 바꾼 것.** 규칙 검사의 code와 설명은 바꾸지 않았다. 보존 대조가 견주는 상태에 2f77ec3을 더했다(그 한 줄이 이 회차에 검사 script에서 바뀐 전부다). 손으로 적은 표(`conservation_map.json`)는 바꾸지 않았다: 이 회차에 고친 수용 기준은 문장을 더한 것 하나(BL-123)이고 있던 구절은 글자 그대로다. `scripts/`, `.github/`, `policies/`, 헌법, `Makefile`은 건드리지 않았다.
 
 **총괄 agent의 지시와 달리 되었거나 내가 고른 것.** (1) 지시는 충돌이 `context/PROJECT_STATUS.md` 하나라고 보았으나 AGENTS.md도 충돌했다(task OPS-012의 증거 README도 둘이라고 적고 있었다): 두 쪽의 글을 글자 그대로 두었다. (2) BL-102는 닫지 않고 줄였다(지시가 둘 가운데 registry의 규칙에 맞는 쪽을 고르라고 했다). (3) R1은 `decision`으로 등록했다(지시는 backlog 항목으로 등록하라고만 했다). (4) R7-1은 규칙 3과 ADR-036 세부 12 (다) 두 곳에 적었다. (5) `ready_inputs_7.txt`는 고치지 않고 새 출력(`mutation_lists_8.txt`)을 두었다. (6) OPS-012의 증거 README에서 머리의 "재리뷰는 아직 없다"는 고치지 않았다(지시는 표와 그 아래 문장이었다): 고친 문단이 그 사실을 적는다.
+
+### 8차 리뷰 뒤의 수정
+
+독립 리뷰 8차(둘 다 14c2664, 범위는 2f77ec3 뒤의 것)는 Codex CLI FAIL(L28을 닫았다. 새 medium 하나: M25), 새 문맥의 Claude PASS다(R7-1–R7-3을 닫았다. R5-6은 low로 열려 있다. 새 low 둘: R8-1, R8-2. 관찰 넷). 판정과 심각도는 reviewer가 낸 그대로 `review_findings.json`에 있다. R8-2는 M25와 같은 빈 곳을 low로 본 것이다: 어느 쪽의 심각도도 바꾸지 않았다(medium으로 매긴 reviewer가 닫을 때까지 merge를 막는다: ADR-035 적용 세부 4).
+
+**원인 (ADR-035 적용 세부 5).** 이 PR의 여덟째 회차이지만 M25는 registry의 분류나 수용 기준에서 되풀이된 원인이 아니다: 이 회차에 다른 task(OPS-012)의 전달 기록을 처음 쓰면서 받은 값을 field에 옮겨 적고 ADR-029 결정 5의 표의 "YES의 근거" 칸에 key마다 대지 않은 것이다(결정 7의 원인으로는 수정이 만든 새 결함). 다만 같은 빈 곳(`main_verified`에 감사 도구의 판정과 되돌려지지 않았다는 확인이 없다)이 1차·2차에 P1-006E의 기록에서 지적되었고 위 "3차"의 (라)가 적은 방법을 이번에 따르지 않았다: 이번에는 두 task의 여덟 key를 그 칸에 하나씩 대었다(아래).
+
+| 지적 | 고친 것 |
+|---|---|
+| M25 (Codex CLI, medium), R8-2 (새 문맥의 Claude, low) | task OPS-012의 `delivery.ci`에 PR의 마지막 commit 0658bf6의 run 51508341921을, `main_verified`에 감사 도구의 `MERGED_INTO_MAIN`과 되돌려지지 않았다는 확인을 더했다(위 "task OPS-012의 기록"의 표). 명령·날짜·출력은 `context/evidence/OPS-012/delivery_check.txt`에 있다. `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고의 그 줄도 맞췄다(`checks.txt`의 조회 기록은 이 수정의 검사를 적는 다음 commit이 맞춘다) |
+| R8-1 (새 문맥의 Claude, low) | task OPS-009의 `delivery.approval`에 GEMINI.md 4행의 근거를 적었다: 지시 23 §12가 아니라 소유자 지시 31 §7이다(원문 149행, 165–166행) |
+| 관찰 O1 | BL-102의 note에 한 구절을 더했다: 앞의 두 문장이 낡았다는 것은 통과한 gate의 보고가 답을 기다리지 않게 되었다는 뜻이고, 남은 셋은 그대로 gate의 판정에 닿는 결정이며 어느 것이 전환에 앞서야 하는지는 ADR-038 결정 2의 조건 13으로 독립 reviewer 둘이 판정한다 |
+| 관찰 O4 | `context/evidence/OPS-012/README.md`의 머리에 날짜가 있는 주를 달았다(앞 문장은 그대로 두었다). 그 파일의 표에 `delivery_check.txt`의 줄을 더하고, 회차 표 아래 문단의 괄호를 그에 맞췄다 |
+| 관찰 O2, O3 | 고친 것은 없다. O2(한계 17: gate 보고서를 고치는 일의 등급)는 총괄 agent가 PR 설명과 승인 요청에 싣는다 |
+| L28, R7-1–R7-3 | 그 reviewer가 닫았다(장부) |
+| R5-6 | low로 열려 있다(reviewer가 낸 그대로). 처분은 그대로다 |
+
+**구현 agent가 다시 돌린 것과 받은 것.** 총괄 agent가 M25의 사실 넷(PR run의 id, 감사 도구의 줄, 그 exit status와 까닭, `main`이 움직이지 않았다는 것)을 알려 주었고, 넷 모두 구현 agent가 2026-12-24에 다시 돌리고 조회했다: 받은 것과 같았다. 감사 도구가 NOT_VERIFIED로 낸 셋은 #24, #26, #32다(앞서 보관한 `pr_audit_124cfa4.txt`, `pr_audit_cb37a8b.txt`의 셋과 같다). PR #51의 리뷰 판정은 구현 agent가 본 것이 아니다(총괄 agent가 준 것 그대로다).
+
+**여덟 key를 결정 5의 표에 댄 것.**
+
+| key | 결정 5의 "YES의 근거" | task OPS-012의 기록 |
+|---|---|---|
+| `implemented` | commit | acd3655, d7b2a9f, b85af0e, 7f7089f, 그리고 "그 다음 commit": 그 이름(0658bf6)을 더했다 |
+| `tested` | 실행한 명령과 결과가 있는 증거 파일 | `context/evidence/OPS-012/README.md`(`main`의 글 그대로) |
+| `pr` | PR 번호 | #51 |
+| `ci` | PR의 최신 commit의 run id | 없었다 → run 51508341921 |
+| `review` | reviewer 둘의 판정과 읽은 commit | 3차, 둘 다 0658bf6(총괄 agent가 준 것) |
+| `approval` | 날짜 | 소유자 지시 31 §7, 2026-12-24(`main`의 글 그대로) |
+| `merged` | merge commit | 05edcbb |
+| `main_verified` | 점검 도구의 `MERGED_INTO_MAIN`, merge 뒤 `main`의 CI run, 되돌려지지 않았다는 확인 | run만 있었다 → 셋 |
+
+task OPS-009의 기록: `ci`와 `review`는 PENDING, `merged`와 `main_verified`는 NO다(14c2664의 run 51517597187은 성공했으나 그 뒤의 commit의 run이 최신이다).
+
+**바뀐 범위.** registry에서 바뀐 것은 BL-102의 note 한 구절이다: 항목의 수, 상태, 수용 기준은 14c2664와 같다. 그래서 보존 대조가 견주는 상태에 14c2664를 더하지 않았다(지금의 수용 기준이 14c2664의 것과 글자 그대로 같아 더해도 견줄 차이가 없다). 규칙 검사와 보존 대조의 code는 바꾸지 않았다. gate 파일, `scripts/`, `.github/`, `policies/`, ADR은 건드리지 않았다. task OPS-012의 증거 directory에서 바뀐 것은 README의 세 곳(머리의 주, 파일 표의 한 줄, 회차 표 아래 문단의 괄호)과 새 파일 `delivery_check.txt`다.
 
 ## 이 증거가 보이지 않는 것
 
