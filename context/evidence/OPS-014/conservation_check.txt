@@ -1,9 +1,10 @@
-conservation check of context/BACKLOG.yaml (266 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (267 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
         79  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 49 (to another item 27, done on main 14, replaced 8)
+      clauses recorded as moved inside a carried text: 50 (to another item 28, done on main 14, replaced 8)
+      - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
@@ -56,11 +57,12 @@ A  candidates of open items and their own acceptance text: 379 rows
 B  member lines of the candidates, matched by their source: 978 rows
        274  bare id in the item of the candidate
          8  bare id, the only candidate with a member of that id
-         2  hand table
-       694  qualified
+         3  hand table
+       693  qualified
       - compose:p1-006-evidence-and-measuring-tool-lows "옮긴 뒤 "돌리지 않은 것"" -> BL-130 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (mutation_browser_tls.py, probe_compose_errors.py); BL-232 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (rendering_before_after.py)
       - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
-E  candidates of open items whose member lines are in another item as well: 30 pairs
+      - ui_events:ui-spec-overview-workers-gaps "/workers update/drain" -> BL-116 / ui-spec-overview-workers-gaps / /workers update/drain (drain의 몫); BL-138 / ui-spec-overview-workers-gaps / /workers update/drain (update의 몫)
+E  candidates of open items whose member lines are in another item as well: 32 pairs
       - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
       - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
       - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
@@ -88,12 +90,14 @@ E  candidates of open items whose member lines are in another item as well: 30 p
       - sync_gate:p1-003d-accepted-limits (BL-098) / BL-035: hand statement
       - sync_gate:p1-gate-two-mac-paths-not-exercised (BL-048) / BL-045: hand statement
       - ui_events:ui-remaining-routes (BL-116) / BL-224: a clause of the carried text is recorded as moved to BL-224
+      - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-116: hand statement
+      - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-138: hand statement
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
-        29  hand table
-       452  same item
+        30  hand table
+       451  same item
         19  the item is closed now
          3  word for word in another open item
       - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
@@ -102,6 +106,7 @@ C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by
       - BL-057 "heartbeat 최소 간격의 기준이 ADR-013과 code에서 같다(어느 쪽을 고쳤는지 ADR에 적는다)" -> BL-226: "소유자가 기준 시점을 정한다" / replaced
       - BL-058 "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" -> BL-058: "ADR-013·ADR-011·ADR-024에 ADR-031 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" / done on main
       - BL-091 "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다" -> BL-091: "묶음의 문장마다 고쳐져 있다" / replaced
+      - BL-123 "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" -> BL-267: "새 이름의 branch로 올린다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" / replaced
       - BL-154 "ADR-032가 main에 있고 그 한계마다 받아들인 한계인지 후속이 필요한지가 이 registry에 갈라져 있다" -> BL-154: "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다" / replaced
       - BL-156 "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)" -> done on main
       - BL-177 "길이 다시 열린 때부터 재접속과 수렴까지의 시간을 여러 번 재서 분포를 적고, 줄일지(backoff의 상한, 재시도의 계기)와 목표값을 ADR에 정한다" -> BL-228: "재접속 대기의 상한(60초)이나 재시도의 계기를 바꿔 offline 뒤의 재접속을 줄일지와 그 목표값" / replaced
@@ -125,5 +130,5 @@ C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by
       - BL-226 "그리고 여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
       - BL-227 "실제 CLI의 version·auth·cancel·approval smoke는 소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다" -> replaced
       - BL-230 "BL-123이 그 보고서를 되찾으면: 변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고, 변형마다 정리한 결과(결과가 같다는 것을 보인 까닭이나 그것을 가르는 test)와 F2의 조건 넷마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED라는 출력이 증거에 있다" -> replaced
-D  items whose title changed since the first audit: 57 (old and new titles are in the table)
+D  items whose title changed since the first audit: 59 (old and new titles are in the table)
 flagged: 0

@@ -193,6 +193,13 @@
    "item": "BL-230",
    "clause": "BL-123이 그 보고서를 되찾으면: 변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고, 변형마다 정리한 결과(결과가 같다는 것을 보인 까닭이나 그것을 가르는 test)와 F2의 조건 넷마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED라는 출력이 증거에 있다",
    "replaced": "같은 문장에 구절 하나를 더했다: F2의 N5가 2차 리뷰의 같은 번호의 사례와 같은 것인지를 되찾은 보고서에 대어 확인해 적는다. 6차는 N5의 정의가 저장소에 있다고 적었는데 그것을 보이는 기록이 없다(독립 리뷰 6차의 L26). 나머지 구절은 그대로다"
+  },
+  {
+   "item": "BL-123",
+   "clause": "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)",
+   "to": "BL-267",
+   "home_words": "새 이름의 branch로 올린다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)",
+   "replaced": "OPS-014 독립 리뷰 1차 뒤에 BL-267로 나눴다: 그 commit들의 주소가 BL-055가 묻는 꼴이어서 그대로 올리는 것이 그 답(목표 P2)을 기다린다. 뜻은 그대로다"
   }
  ],
  "members": [
@@ -213,6 +220,15 @@
     "BL-232 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 \"돌리지 않은 것\" (rendering_before_after.py)"
    ],
    "why": "줄 하나가 script 셋을 들었다. 원격에 없는 옛 commit의 입력을 읽는 하나를, 그 입력을 기다리는 항목으로 갈랐다(독립 리뷰 6차의 M19)"
+  },
+  {
+   "candidate": "ui_events:ui-spec-overview-workers-gaps",
+   "member": "/workers update/drain",
+   "now": [
+    "BL-116 / ui-spec-overview-workers-gaps / /workers update/drain (drain의 몫)",
+    "BL-138 / ui-spec-overview-workers-gaps / /workers update/drain (update의 몫)"
+   ],
+   "why": "줄 하나가 조작 둘을 들었다. drain은 P2의 화면이고 update는 소유자의 결정을 기다린다(OPS-014 독립 리뷰 1차의 Codex CLI M4)"
   }
  ],
  "splits": [
@@ -329,6 +345,18 @@
    "item": "BL-035",
    "home_words": "2026-12-24에 옮겨 온 줄(파일 동일성, 경로 확인의 `os.Stat`, state directory의 lock, \"Windows는 vet만\", \"돌려 보지 않았다\")마다 같은 기준이다",
    "why": "묶음의 줄 `windows-stat`이다. 후보의 수용 기준(\"한계로 기록되어 있다. 바꾸려면 새 task와 결정이 필요하다.\")은 BL-098에 남는다. 받아들임의 전제(Windows는 지원 대상이 아니다)가 소유자 지시 29로 바뀌어 이 줄은 Windows native Worker의 구현(BL-035)에서 맞게 한다: 2026-12-24, task OPS-014"
+  },
+  {
+   "candidate": "ui_events:ui-spec-overview-workers-gaps",
+   "item": "BL-116",
+   "home_words": "BL-224에서 옮겨 온 P2의 줄(Worker의 capability 표시, Worker drain 조작, 비용 값의 구분 표시, 짧은 수명의 terminal attach)도 같은 기준이다",
+   "why": "후보의 수용 기준은 BL-224에 남는다. 묶음의 줄 가운데 task catalog가 P2의 task(P2-014)에 배정한 몫(capability 표시, drain 조작, 비용 값의 구분 표시)을 목표가 P2인 화면 항목으로 옮겼다: 목표가 P7인 항목이 P2의 줄을 들고 있었다(OPS-014 독립 리뷰 1차의 Codex CLI M4, Claude reviewer L5)"
+  },
+  {
+   "candidate": "ui_events:ui-spec-overview-workers-gaps",
+   "item": "BL-138",
+   "home_words": "그 결정이 허락한 범위에서만 `/workers`의 update 조작이 실제 API로 동작한다",
+   "why": "묶음의 줄 `/workers update/drain`의 update 조작이다. 제품에 업데이트를 시키는 길은 소유자의 결정 전에는 두지 않는다(ADR-039 \"별도 승인으로 남는 것\" 13, ADR-040 한계 11): 결정이 필요 없는 항목(BL-224)에서 결정을 묻는 항목으로 옮겼다(OPS-014 독립 리뷰 1차의 Codex CLI M4)"
   }
  ]
 }
