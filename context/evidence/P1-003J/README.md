@@ -50,6 +50,27 @@
 
 **그래서 정한 것** (총괄 agent의 결정, ADR-015의 전부 아니면 전무와 되돌리기는 그대로다). 추론을 없애고 증거만 쓴다. 놓기 하나와 경로마다의 판단 하나를 적용·되돌리기·복구가 함께 쓴다. 복구는 계획을 다시 돌리지 않고 그 자리에 있는 것으로 경로마다 다시 판단한다. 내용의 판단은 그 경로의 앞 revision 내용과 받을 내용만 본다. Worker가 지우는 것은 둘뿐이다. 하나는 배타적으로 만든 뒤 file identity로 아는 객체이고 내용이 Worker가 쓴 그대로인 것이다. 다른 하나는 내용이 그 경로의 앞이나 받을 내용과 같은 것이다. Worker가 그 경로에서 꺼낸 것과 놓은 것은 다시 바뀔 수 있게 되기 전에 identity와 함께 journal에 쓴다. 이것을 한 번에 검증하려고, 단계의 경계 × 밖의 행동 × 작업의 종류 × scope를 훑고 결과가 아니라 불변식을 보는 test를 리뷰 전에 돌린다(결정 A, 검증).
 
+### 리뷰 3차(`b5593be`)와 CI 뒤에 더한 원인 (2026-12-24, 고치기 전)
+
+리뷰 3차는 둘 다 FAIL이었고, `b5593be`의 CI는 "linux amd64 (integration)"에서 `TestPlacementInterleavings`가 15780칸 가운데 3칸 실패했다(나머지 job 넷은 통과). 총괄 agent가 짚은 후보 여섯을 이 branch에서 실제로 한 것에 대어 보았다. 여섯 모두 맞다.
+
+| 후보 | 맞는가 | 근거 (`b5593be`) |
+|---|---|---|
+| (가) matrix의 판정이 명세보다 약하다 | 맞다 | `matrix_test.go` 473행 `case res.applied, conflicting:` — 그 경로가 충돌이면 그 자리에 무엇이 있든 통과한다. 421–430행의 "잃지 않았다"는 scope 안 **어디든**(`.aeos-kept` 포함) 그 내용이 있으면 통과다: 사용자의 저장이 `.aeos-kept`에만 있어도 통과한다(Claude R3-M1, Codex H2a). matrix는 `placer`만 부르고 `Syncer`·장부·게시를 지나지 않는다. `user` 차원은 486–488행에서 쓰이지 않는 `ledger` 값 하나를 바꿀 뿐이라 15780칸은 다른 7890칸을 두 번 돈 것이다. "기록과 journal이 맞다"(490–501행)는 `pl.conflicts()`와 그것을 만든 바로 그 journal의 수를 비교한다: 늘 같다 |
+| (나) 결정 28을 소유자의 결정보다 넓혔다 | 맞다 | ADR-037 A 2가 "맞바꿔 staging에 나온 것이 그 자리에 있던 그 객체가 아니면(`From`과 다르다)"를 결정 28에 넣었고, code도 그렇다(`placement.go` 520–536행 `exchange`, 846–851행 `takeOut`, 1061–1073행 `settle`, 되돌리기의 `unplace`). 그 경우 그 자리에는 Worker가 검증한 그 객체가 있고, 나온 것이 사용자의 새 저장이다. A 1·A 4는 그 저장을 되돌려 놓는다고 적었으면서 code는 그것을 `.aeos-kept`에만 남겼다: 소유자가 결정 28에서 고르지 **않은** 답 B의 결과("그 순간의 사용자 저장은 제자리가 아니라 보관 폴더에 남습니다") 그대로다 |
+| (다) 복구가 없음에서 실행을 추론하고, 오래 가는 표시가 journal을 지운 뒤에 쓰인다 | 맞다 | `settle`(1046–1048행)은 지움(`moveTake`)의 staging 이름에 아무것도 없으면 "옮기지 않았다"로 본다. 그 경로도 비었으면 그 추론은 틀릴 수 있다(Codex H1). `change`의 `fail`은 `removeJournal`(2083행)을 먼저 하고, 충돌을 장부에 쓰는 `hold`는 그 뒤 `apply`에서 한다(1868행): 그 사이에 멈추면 표시가 없다(Claude R3-L1). `recover`의 "끝난 적용"·`put` 갈래(2290–2303행)와 `manage.go`의 `Resolve`는 `p.conflicts()`를 장부에 옮기지 않는다(Codex H5b). 충돌은 보통 충돌(`Conflicts`)로 적혀, 보통 충돌을 푸는 같음의 규칙(앞 장부나 받을 revision과 같다)으로 사라진다(Codex H3) |
+| (라) journal을 파일마다 여러 번 통째로 fsync해 다시 쓴다 | 맞다 | `placer.note`가 부를 때마다 `journal.save` → `keyfile.Replace`(파일 전체를 새로 쓰고 fsync, directory fsync). 바꾸는 파일 하나에 `make`(Staged), `moving`, `From`, 옮긴 뒤, `Placed`로 네다섯 번이고, 매번 모든 경로의 `Changes`와 `Steps`를 담는다: 파일 수의 제곱으로 는다(Codex N5: 1,500개에 받는 쪽만 32초, Claude R3-L2: 2,000개 69.2초/141.1초, `0cc14e8`에서 16.1초/17.9초) |
+| (마) 시간 분석이 process마다 `Syncer` 하나를 가정했다 | 맞다 | 관찰의 나이(`observed`, `arrived`)가 `Syncer`의 메모리에 있다. 연결이 바뀌면 `internal/worker`가 `Syncer`를 새로 만든다(Codex N4: 30.349초, Claude R3-L8). ADR-037 C의 표는 이것을 말하지 않는다 |
+| (바) macOS에서 검증을 멈췄다 | 맞다 | matrix는 push 전에 macOS(APFS)에서만 돌렸다(위 표의 다섯 실행 모두). Linux의 package test는 CI에 맡겼다 |
+
+**CI의 Linux 실패의 원인: inode 번호의 재사용.** 실패한 세 칸은 모두 지우기다: `remove/fails=false/user=false/5 held d/a.md/staged replaced by a link, then staged replaced by rename`("evil 1"), `…/user=true/4 rename d/a.md/save by rename, then staged replaced by rename`("evil 2"), `…/user=true/5 held …`(첫째와 같은 칸, 둘째 번). 엔진의 판단은 "staging 이름에 있는 것의 identity(device·inode)가 journal에 적은 것과 같으면 그것이 Worker가 꺼낸 그 파일이다"였다(`takeOut` 846행 `out.ID != moved.ID`, `untake`, `unplace`, `clean`의 `mine`). 그런데 그 파일을 쥐고 있지 않으면, 그 파일이 지워진 뒤 file system이 그 번호를 다음 새 객체에 줄 수 있다. 첫째 칸에서: `held-0`(꺼낸 `prev`)을 지우고 그 자리에 symlink를 만들면 Linux(ext4)는 방금 풀린 inode 번호를 그 symlink에 준다. 그래서 `out.ID == moved.ID`가 되어 symlink를 "꺼낸 파일"로 보고, 내용이 `Before`가 아니므로 "그 사이의 저장"으로 되돌려 놓으려(`putBack`) 한다. 그 journal 쓰기의 경계에서 `held-0`이 "evil 1"로 바뀌고, `into`는 옮기기 전에 그 이름의 객체를 다시 확인하지 않으므로 "evil 1"이 그 자리에 놓이고 충돌도 없다. 둘째 칸에서는 rename 저장이 `prev`의 번호를 풀고, 뒤의 "evil" 파일이 그 번호를 받는다. APFS는 객체 번호를 다시 쓰지 않으므로 macOS에서는 이 칸들이 통과했다.
+
+- 증거 1 (원인을 그대로 만들어 봄): `b5593be`의 사본에서, 밖의 행동이 객체를 풀면 그 번호를 쌓아 두고 다음에 만드는 객체에 주는 seam(`idOf`·`identityOf`가 보는 표, 제품 code가 아니다)을 넣고 그 세 칸만 돌렸다. CI의 세 줄과 같은 실패가 같은 문장으로 나왔다(scratch의 `p003j/r4/reuse/evidence_with_reuse.out`). seam 없이 macOS에서는 세 칸 모두 통과한다(리뷰 2차 수정의 matrix 실행).
+- 증거 2 (이 Mac의 file system): 파일을 만들고 지운 뒤 곧 symlink를 만들기를 1000번 했을 때 풀린 번호를 받은 것은 0번(scratch의 `p003j/r4/probe/apfs.out`). Linux에서 같은 것을 재지는 못했다: 이 저장소의 script가 쓰는 Go image가 이 Mac에 없고, image를 받지 않는다는 제약이 있다. Linux의 matrix는 CI가 돈다.
+- 그래서 결함은 test의 것이 아니라 제품의 것이다. identity를 비교하는 모든 곳(staging의 꺼낸 것, 되돌릴 것, 치울 것, 복구)이 같은 가정에 기댄다. 그 객체를 열어 쥔 동안의 identity 비교만 재사용으로 속지 않는다. 쥐지 않은 동안(멈춘 뒤)은 identity와 내용을 함께 보아야 하고, 그래도 같은 내용의 다른 객체일 수 있으므로 그때 하는 일은 그 경우에도 잃는 것이 없어야 한다.
+
+**그 밖에 이 회차에 드러난 것.** "리뷰가 찾은 그 밖의 유실 경로는 … code로 닫았다"(ADR-037 머리말)는 보이지 않은 주장이었다: matrix의 판정이 (가)처럼 약해서 그 문장을 뒷받침하지 못했다. 그리고 2차에서 "추론을 없애고 증거만 쓴다"고 정했으면서 identity를 쥐지 않은 채 비교한 것, 없음을 "하지 않았다"로 읽은 것, 나온 것이 다르면 결정 28로 보낸 것은 모두 같은 종류의 추론이 남은 것이다.
+
 ## 리뷰 2차의 수정 (`ee89b8f` 뒤의 commit, 3회차 리뷰 전)
 
 리뷰 2차(`0cc14e8`)의 판정은 둘 다 FAIL이었다. Codex CLI: high 8(H1–H6, H8, H9), medium 5(M1, M2, M3, M5, M6), low 3(L1–L3). 새 문맥 Claude: medium 1(N1), low 7(N2–N8). 아래 표의 판정과 심각도는 reviewer의 것 그대로다. "0cc14e8에서"는 그 test를 `0cc14e8`의 code에 얹어 돌린 결과다(test가 부르는 helper만 `0cc14e8`의 이름에 맞춘 사본, scratch에서. 그 code에 없는 fault 단계는 가장 가까운 단계로 옮겼다).
