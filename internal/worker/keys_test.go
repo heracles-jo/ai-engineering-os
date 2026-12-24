@@ -211,7 +211,15 @@ func TestASpentKeyIsDropped(t *testing.T) {
 				})
 			}
 			r := start(t, dir, nil)
-			waitFor(t, "three requests", func() bool { _, _, got := script.snapshot(); return len(csrs(got)) >= 3 })
+			waitFor(t, "three requests and the pending key recorded", func() bool {
+				_, _, got := script.snapshot()
+				all := csrs(got)
+				if len(all) < 3 {
+					return false
+				}
+				first, last := keyIDOf(csrKey(t, all[0])), keyIDOf(csrKey(t, all[len(all)-1]))
+				return (first != last) == dropped && loadedState(t, dir).PendingKeyID == last
+			})
 			r.stillRunning()
 			r.stop()
 			_, _, got := script.snapshot()
@@ -457,7 +465,19 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 		dir := enrollOS(t, p)
 		spentFor := firstKeyOnly(script)
-		script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
+		script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
+			if attempt == 1 {
+				if err := stream.Send(ctlAck(helloSeq)); err != nil {
+					return err
+				}
+				msg, err := stream.Recv()
+				if err != nil {
+					return err
+				}
+				script.record(msg)
+				spentFor(msg.GetHeartbeat().GetRenewalCsr())
+				return nil // Cut before the spent answer.
+			}
 			return script.serveAcks(stream, ctlAck(helloSeq), func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope {
 				if !spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
 					return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
@@ -467,8 +487,17 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		}
 		chain.set(func(k *memKeychain) { k.deleteErr = func(string) error { return errLocked } })
 		r := start(t, dir, nil)
-		waitFor(t, "two requests", func() bool { _, _, got := script.snapshot(); return len(csrs(got)) >= 2 })
-		r.stop()
+		defer r.stop()
+		waitFor(t, "a new request and the spent key recorded as stale", func() bool {
+			_, _, got := script.snapshot()
+			all := csrs(got)
+			if len(all) < 2 {
+				return false
+			}
+			first := keyIDOf(csrKey(t, all[0]))
+			st := loadedState(t, dir)
+			return st.PendingKeyID != "" && st.PendingKeyID != first && slices.Contains(st.StaleKeyIDs, first) && st.PendingKeyID == keyIDOf(csrKey(t, all[len(all)-1]))
+		})
 		_, _, got := script.snapshot()
 		first := keyIDOf(csrKey(t, csrs(got)[0]))
 		if st := loadedState(t, dir); st.PendingKeyID == first || !slices.Contains(st.StaleKeyIDs, first) || !chain.has(first) {
