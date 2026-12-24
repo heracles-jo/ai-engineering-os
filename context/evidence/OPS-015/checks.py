@@ -34,7 +34,7 @@ code. It reads only files of this repository.
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
  10. With a base revision as argument: sweep.py check (beside this
-     file), on the commits review rounds 2, 3, 4 and 5 saw and on the
+     file), on the commits review rounds 2, 3, 4, 5 and 6 saw and on the
      working tree: every listed sentence has a recorded result.
  11. The three tables kept after review round 3. load_bearing.tsv: every
      sentence of sections 5.3-5.5 of the Reference analysis as round 3
@@ -79,7 +79,12 @@ whether the two questions were answered rightly, or whether the lines
 named were read. 13 does not test whether an item's text is right,
 whether the answers to the five questions are right, whether a sentence
 that points to an item says no more than the item, or whether the item
-a conclusion names is the one that carries it.
+a conclusion names is the one that carries it. Review round 6 showed what
+that leaves open: for "points to an item" 13 reads the basis column of
+the results file, not the sentence, so a sentence that restates more than
+its item, or names the wrong item, passes; a sentence recorded as
+"qualified" or "not about E", and a sentence the sweep does not select,
+are outside this check altogether (README, limits 32 and 33).
 
 What it does not check is listed in the README beside this file ("checks.py가
 보지 않는 것"). In short: it never opens the clone of Reference E, so no
@@ -110,6 +115,7 @@ REVIEWED_ROUND_2 = '857d687'
 REVIEWED_ROUND_3 = '6a24eab'
 REVIEWED_ROUND_4 = '720a888'
 REVIEWED_ROUND_5 = 'c035415'
+REVIEWED_ROUND_6 = '07d32a6'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -420,7 +426,8 @@ if run.returncode:
 
 if len(sys.argv) > 1:
     print('10. sentences with an absolute word and their recorded results (sweep.py)')
-    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, REVIEWED_ROUND_5, None):
+    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, REVIEWED_ROUND_5,
+                REVIEWED_ROUND_6, None):
         args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
         run = subprocess.run(args, capture_output=True, text=True)
         for line in run.stdout.splitlines():

@@ -434,9 +434,9 @@ CAT-7ea5738a	N
 CAT-a539c128	N
 CAT-f71be137	N
 CAT-1ba5e4de	N
-CAT-5388c21c	B	"지금의 분석은 … 찾지 못했다"(검색한 범위의 기록)
+CAT-5388c21c	R	6차 뒤에 가리키는 자리(Reference 분석 5.9)를 붙여 고쳐 적었다(Claude reviewer의 N11). 지금의 줄은 CAT-3b3999b8
 CAT-fe96acfb	N
-CAT-72dbb40f	B	"주석"
+CAT-72dbb40f	R	6차 뒤에 가리키는 자리(Reference 분석 5.4 (자))를 붙여 고쳐 적었다(Claude reviewer의 N11). 지금의 줄은 CAT-5054d4da
 CAT-95338eb1	N
 CAT-2833aad2	N
 EV-f58f63d8	N
@@ -1435,10 +1435,10 @@ RA-5e95cda7	N	이 문서가 고친 것과 읽는 법에 대한 말이다
 RA-d14a11e5	N	이 문서가 고친 것과 읽는 법에 대한 말이다
 RA-9ca09d25	N	이 문서가 고친 것과 읽는 법에 대한 말이다
 RA-99e60833	N	이 문서가 고친 것과 읽는 법에 대한 말이다
-RA-99d51ce6	B	"E의 주석"로 한정한다. 인용: `hooks.js:623–629`
+RA-99d51ce6	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L4): 문장이 실제로 뺀 것보다 넓었다. 읽은 범위에 없는 것을 `updateSession`과 `reactivateSession`의 SQL 정의로 한정했다. 지금의 줄은 RA-36718a10과 그 뒤의 문장이다
 RA-98f50067	S	`hooks.js:547,558,567–577,593–603,1394–1409`(이어지는 문장이 든 줄)
 RA-49a5c672	B	"읽은 범위에서"로 한정한다. 인용: `hooks.js:547`, `hooks.js:558`, `hooks.js:567–577,593–603`, `hooks.js:1394–1409`
-RA-16e8f010	B	"적지 않는다"로 한정한다
+RA-16e8f010	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L4): 그 함수의 줄을 다 읽지 않았다는 말이 5.2와 어긋났다. 지금의 줄은 RA-17cf45f2
 RA-2f5425ca	S	`hooks.js:630–650`
 RA-c0d9df5c	S	`hooks.js:935–955`
 RA-a5daecc3	S	`server/db.js:163–242`(status의 값)
@@ -1471,8 +1471,8 @@ RA-69e5e628	B	"읽지 않았다"로 한정한다. 인용: `scripts/import-histor
 RA-77abb949	B	"적지 않는다"로 한정한다
 RA-8855b0ac	B	"읽은 범위에서"로 한정한다. 인용: `client/src/pages/KanbanBoard.tsx:404–429`
 RA-575449d9	P	동-30
-RA-90e7ebc3	B	"조사의"로 한정한다
-RA-fa1959d8	B	"모두 (b)로 얻는 것은 아니다"로 한정하고 위 표가 적는 것을 가리킨다
+RA-90e7ebc3	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L1): 앞의 결과가 문장의 일부만 받쳤다. "조사의"라는 한정은 공식 문서의 요약에 대한 것이고, 그 문장이 E에 대해 묶어 적은 말("hook의 payload에서 얻지 않는 것 가운데")은 읽은 줄과 맞지 않았다. 지금의 줄은 RA-21b192c7
+RA-fa1959d8	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L1). 지금의 줄은 RA-08ffa6d8, RA-3fa1ef44와 그 뒤의 문장이다
 RA-379037c7	B	"읽지 않은"로 한정한다. 인용: `scripts/install-codex-hooks.js:48–53`
 RA-1e3d1e22	S	갈래의 표 B41 [B41: `applyCodexHookLifecycle` `server/lib/codex-ingest.js:1604–1655`, 기다림과 working으로 두는 함수 `server/lib/codex-ingest.js:866–915`, `persistCodexHookEvents` `server/lib/codex-ingest.js:1468–1568`]
 RA-4dc5ab41	B	"분석하지 않았다"로 한정한다. 인용: `server/lib/codex-ingest.js:1570–1584`
@@ -1482,7 +1482,7 @@ RA-e6da92a5	B	"읽은 줄로 말하지 않는다"로 한정한다
 RA-9b29aa07	N	이 문서의 분석의 깊이에 대한 말이다
 RA-4e3a55e1	S	`hooks.js:1532–1534`, `hooks.js:1536–1543`, `hooks.js:1572–1624`
 RA-d9551a90	P	동-3
-RA-26a53cfe	B	"읽은 범위"로 한정한다
+RA-26a53cfe	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L2): 앞의 글이 틀린 항을 가리켰다(전달하는 두 파일에 없던 것은 동-3이다). 지금의 줄은 RA-1785949f
 RA-2665e85e	B	"적지 않는다"로 한정한다
 RA-9e30e9a5	B	"읽은 범위"로 한정한다
 RA-35c45afa	S	`server/index.js:97–100`
@@ -1512,7 +1512,7 @@ RA-ac890d89	B	"조사의"로 한정한다
 RA-02feefd6	B	"요약"
 RA-715f27d5	P	동-12
 RA-41afebae	P	동-3
-RA-8432d31f	P	동-6
+RA-8432d31f	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L2): 앞의 결과가 틀렸다. 근거 칸의 동-6은 있는 항이어서 검사를 지났으나 그 문장이 말하는 것은 동-3의 것이다. 지금의 줄은 RA-89c98607
 RA-a4183cb8	P	동-2
 RA-dba3bebf	P	동-41
 RA-ed8c34d2	B	"적지 않는다"로 한정한다
@@ -1527,7 +1527,7 @@ RA-490e7760	N
 RA-7acc573f	N
 RA-e96346e5	N
 RA-6efab964	P	동-58, 동-59–동-62
-RA-ec51dda1	P	동-45
+RA-ec51dda1	R	6차 뒤에 고쳐 적었다(Claude reviewer의 O-h: "두 값"이 그 칸에서 가리키는 것이 없었다). 지금의 줄은 RA-d3bccfde
 RA-7cdd6615	P	동-34, 동-55
 RA-4a19219c	N	5차의 지적에 대한 말이다
 RA-abd385ce	N
@@ -1546,7 +1546,7 @@ GAP-e35c4435	P	동-41
 GAP-d9c1fe4e	B	"읽은 범위에서"로 한정한다
 GAP-8b0331df	P	동-39
 GAP-1c07c4e4	P	동-3
-GAP-e331a538	P	동-6
+GAP-e331a538	R	6차 뒤에 고쳐 적었다(Codex CLI의 R6-L2): 앞의 결과가 틀렸다. 근거 칸의 동-6은 있는 항이어서 검사를 지났으나 그 문장이 말하는 것은 동-3의 것이다. 지금의 줄은 GAP-5faf97ba
 GAP-09d345ec	P	동-37
 GAP-f32408ea	P	동-28
 GAP-85e6345f	P	동-45
@@ -1564,7 +1564,7 @@ EV-38926d1c	P	동-48, 동-63
 EV-cb71935c	P	동-48–동-51
 EV-58e47015	P	동-61
 EV-cc21bd22	P	동-41
-EV-c6c10138	P	동-22, 동-9(갈래의 표 B22가 적는 조건과 같다)
+EV-c6c10138	R	6차 뒤에 고쳐 적었다(Codex CLI의 R5-L3의 남은 부분): 앞의 결과가 틀렸다. 그 문장에는 tool이 `Agent`가 아닐 때라는 조건이 없었는데 근거 칸은 갈래의 표 B22와 같은 조건이라고 적었다. 지금의 줄은 "4차 뒤에 고친 것"의 R4-L1 줄이다
 EV-8e093137	P	동-34(출력을 쓰는 갈래의 조건은 그 항에 있다: 같은 칸에 5차 뒤의 말을 붙였다)
 EV-33553551	B	5차 리뷰가 읽은 줄보다 세거나 틀렸다고 든 문장을 그대로 옮겨 적은 것이다(Codex CLI R4-M1의 열린 부분). 받쳐지는 문장으로 적은 것이 아니다
 EV-c3ceaeb0	N
@@ -1684,3 +1684,69 @@ EV-0df95ab7	N	돌리지 않은 검사에 대한 말이다
 EV-b740bdeb	N	방법의 한계에 대한 말이다
 EV-258b9089	N	방법의 한계에 대한 말이다
 EV-26de06b8	N	이 문서가 한 일에 대한 말이다
+RA-37e702e5	N	이 문서의 번호의 규칙에 대한 말이다
+RA-fb09a169	N	이 문서의 번호를 가리키는 자리를 함께 본다는 규칙에 대한 말이다
+RA-36718a10	B	"읽은 범위에 없다"로 한정한다(읽지 않은 것을 적는 문장이다). 그 두 문장을 부르는 줄에 대한 말은 그 뒤의 문장에 있다
+RA-17cf45f2	B	"이 다섯이 전부라고 적지 않는다"로 한정한다
+RA-21b192c7	B	"조사의 요약"으로 한정한다(공식 문서의 요약에 대한 말이고 확인된 것이 아니다: (자)의 머리). E에 대해 묶어 적은 말은 이 문장에 없다
+RA-08ffa6d8	B	"하나로 묶어 적지 않는다"로 한정한다(앞의 두 글의 묶은 말을 거둔 기록이다)
+RA-3fa1ef44	B	"모두 …인 것도 아니고"로 한정하고 위 표의 줄과 그 줄이 가리키는 항을 가리킨다
+RA-1785949f	P	동-3, 동-6
+RA-669e0ed8	S	`server/lib/remote-transcript.js:164–166`
+RA-89c98607	P	동-3, 동-6
+RA-d3bccfde	P	동-45
+RA-d9c2db45	N	이 작업의 6차 뒤의 수정의 범위에 대한 말이다
+RA-1681d2b8	P	동-3, 동-6
+RA-b005bfcb	N	이 문서를 고친 기록이다(묶은 말을 거뒀다는 것이고 E가 무엇을 하는지를 적지 않는다)
+RA-946025f9	P	동-5, 동-43(5.4의 머리의 말은 그 머리 문단에 있다)
+RA-7497a1d1	P	동-61
+RA-309f682d	N	이 문서의 번호의 규칙을 적었다는 기록이다
+RA-03fda276	N	이 문서를 고친 기록이다
+GAP-5faf97ba	P	동-3
+CAT-3b3999b8	B	"지금의 분석은 … 찾지 못했다"(검색한 범위의 기록)로 한정하고 Reference 분석 5.9를 가리킨다
+CAT-5054d4da	B	"요약으로만 본 것"과 "E의 code와 주석의 것"으로 한정하고 Reference 분석 5.4 (자)를 가리킨다
+EV-12e6a4f6	N	이 작업의 6차 리뷰와 이 README의 자리에 대한 말이다
+EV-0551de3e	P	동-22, 동-9(갈래의 표 B22가 적는 조건과 같다: main이 waiting이다, working subagent가 있다, tool이 `Agent`가 아니다)
+EV-a9d68d6e	N	훑기의 수가 무엇의 수인지에 대한 말이다
+EV-a0182cd8	N	훑기의 수에 대한 말이다
+EV-6d360811	N	(b)의 쓰임의 표를 고친 범위에 대한 말이다
+EV-b65be0c5	N	결론의 표의 머리 줄에 대한 말이다
+EV-d4e650b6	N	검사의 꼴이 막는 것에 대한 말이다
+EV-f410c98f	N	검사의 꼴이 보지 않는 것에 대한 말이다
+EV-a728521a	N	훑기가 뽑지 않은 문장에 대한 말이다
+EV-f72d89d7	N	이 작업이 고친 것에 대한 말이다
+EV-771c6a2c	N	장부에 대한 말이다
+EV-507e6a2f	N	reviewer의 보고서에 대한 말이다
+EV-6fe76aa0	N	reviewer의 보고서에 대한 말이다
+EV-c9b623b4	N	reviewer의 보고서에 대한 말이다
+EV-090f0b36	N	reviewer의 보고서가 이 문서들에 대해 적은 말이다
+EV-ee935d82	N	이 README의 자리에 대한 말이다
+EV-70bab7a2	N	이 작업의 범위에 대한 말이다
+EV-d36c5abf	N	이 작업의 범위에 대한 말이다
+EV-e9568176	N	훑기의 결과를 고친 기록이다
+EV-dd4ddbea	N	(b)의 쓰임의 표를 고친 범위에 대한 말이다
+EV-786c0b9a	P	동-3, 동-6
+EV-23bd2bb9	N	이 문서를 고친 기록이다(읽은 범위에 없는 것은 Reference 분석 5.4의 머리가 적는다)
+EV-bef5b9fc	P	동-18, 동-15
+EV-34756c62	N	이 문서의 번호의 규칙을 적었다는 기록이다
+EV-407fc609	P	동-45
+EV-97bb6f45	N	이 README의 자리에 대한 말이다
+EV-4638de08	N	작성 agent의 물음이다
+EV-8d7bb39e	N	reviewer의 보고서가 이 문서들에 대해 적은 말이다
+EV-6881e622	N	작성 agent의 물음이다
+EV-ace347fb	N	reviewer의 관찰과 이 작업이 하지 않은 것에 대한 말이다
+EV-cba79263	N	절의 제목이다
+EV-5ea11149	N	검사가 보는 것에 대한 말이다
+EV-adbc5147	N	검사가 보지 않는 것에 대한 말이다
+EV-a3083e3e	N	훑기가 뽑지 않는 문장에 대한 말이다
+EV-3e77fba7	N	검사의 꼴에 대한 말이다
+EV-7728ce95	N	훑기의 수가 무엇의 수인지와 6차의 지적이 어느 길로 지나갔는지에 대한 말이다
+EV-cdde82c7	N	검사의 꼴에 대한 말이다
+EV-9b9a341a	N	reviewer가 센 수에 대한 말이다
+EV-71dbee51	N	이 문서의 번호에 대한 말이다
+EV-760f6739	N	이 문서의 번호의 규칙에 대한 말이다
+EV-bacc2c9f	N	이 문서의 번호의 규칙을 적은 자리에 대한 말이다
+EV-315341e0	N	검사에 대한 말이다
+EV-10f136f8	N	절의 제목이다
+EV-152da5d7	N	훑기의 결과를 적은 방법에 대한 말이다
+EV-a32928c5	N	항의 표를 고친 범위에 대한 말이다
