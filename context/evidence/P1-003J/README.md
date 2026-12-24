@@ -106,6 +106,56 @@ CPU는 process 전체(test의 fake Control Plane과 장치 포함)의 것이고,
 
 돌리지 않은 것: `make test-integration`(Docker), Linux에서의 package test(CI가 돈다), Windows·FreeBSD에서의 실행(vet만), 두 Mac에서 4초 주기와 맞바꾸기로 다시 재기.
 
+## 답을 받지 못한 제안과 한 test의 시간 초과 (`de2816a` 뒤의 commit)
+
+**닫은 유실 경로 (B).** `de2816a`까지는 `Proposed`가 마지막 제안 하나였다. 이런 순서에서 사용자의 저장이 덮어쓰였다. (1) 제안 P1을 보냈으나 답이 오기 전에 요청이 끊긴다. (2) 다음 look에서 head는 아직 앞의 revision이다. (3) Worker가 다시 보내고(P2), `Proposed`가 P2로 바뀐다. (4) Control Plane이 P1을 늦게 받아 head가 된다. (5) P2는 parent mismatch다. 그 사이 사용자가 파일을 되돌린다. (6) Worker가 head(P1)를 적용할 때 P1은 기준이 아니어서, 되돌린 파일을 "바뀌지 않은 파일"로 보고 P1의 내용으로 덮어썼다. 이제 답을 받지 못한 제안은 모두 장부에 남고, 증거로만 끝난다(ADR-037 결정 B "답을 받지 못한 제안은 모두 남긴다"). 끝나는 경우는 셋이다. head이거나 head의 조상이면 그 제안이 기준이다. revision을 하나 적용하면 나머지는 더는 게시될 수 없다. Control Plane이 규칙으로 거절하면 그 제안이 끝난다. 시간 초과와 parent mismatch는 끝이 아니다.
+
+**기댄 Control Plane의 성질** (code를 읽은 것). parent가 head가 아닌 commit은 게시되지 않는다. `internal/configrepo/service.go` 382행(scope의 advisory lock), 400–402행(`in.ExpectedParent != rev.ParentID`), 412–414행(commit의 parent가 head의 commit이 아님), 461행(같은 seq의 두 번째 행이 unique 위반이 되어 parent mismatch). `internal/configrepo/worker.go` 213행과 `store.go` 901행이 같은 확인을 하고, gateway `internal/gateway/config.go` 470–472행이 그것을 `ParentMismatch`로 답한다. rollback도 head 위의 새 revision이다(`service.go` 528행 이하, 588행). 그래서 한 revision 위의 제안은 많아야 하나가 게시되고, head가 움직인 뒤에는 그 revision 위의 어느 제안도 게시되지 않는다. 이미 head가 된 commit을 다시 보내도 parent mismatch이므로, "같은 commit을 다시 보낸다"(설계 (b))만으로는 그 답과 다른 PC의 게시를 가를 수 없다. 그래서 목록(설계 (a))으로 하고, 같은 변경은 같은 commit으로 만들어(제안의 시각을 다시 씀) 목록이 불어나지 않게 했다. 한도는 마지막 것 밖에 8개다. 차면 버리지 않고 새 변경을 보내지 않으며 log에 한 번 적는다. 장부는 보내기 전에 쓴다. 보낸 뒤 장부를 쓰기 전에 죽는 일은 없다(쓰기가 먼저다). 장부를 쓴 뒤 보내기 전에 죽으면, 보내지 않은 제안이 남았다가 다음에 revision을 적용할 때 끝난다. 이 기록 전의 `state.json`(main과 `1f49f26`이 쓴 것)은 `unanswered` 없이 읽히고, `proposed`가 있으면 그 하나가 남은 제안이다(`TestALedgerOfOneProposalLoads`).
+
+**test** (`internal/worker/configsync/unanswered_test.go`. 가짜 Control Plane의 `delay`가 보낸 것을 게시하지 않고 오류로 답하며, test가 그것을 나중에 게시한다):
+
+| test | 보는 것 |
+|---|---|
+| `TestASendingThatLandsLateIsWhatCameBefore` | 위 (1)–(6) 그대로, 되돌림은 P1이 게시되는 순간에 한다. 되돌린 내용이 남고 이 PC의 변경으로 게시된다. 경우는 셋이다: 같은 변경을 다시 보냄(같은 commit), 더한 변경을 다시 보냄, 둘 사이에 Worker를 다시 시작 |
+| `TestTheSecondSendingLandsAndTheFirstNever` | 거울: P1은 끝내 오지 않고 P2가 게시되고 답을 잃는다. 다시 시작한 뒤 되돌림이 남고 P2의 다른 변경도 그대로다 |
+| `TestTheSameChangesSentAgainAreOneProposal` | Control Plane에 닿지 못하는 동안 같은 변경을 열 번 넘게 보내도 같은 bundle이고 제안은 하나다 |
+| `TestUnansweredProposalsAreBounded` | 서로 다른 변경이 아홉 번 답을 받지 못하면 열 번째부터는 보내지 않고, 아홉이 모두 남으며, log에 한 번 적는다. revision을 적용하면 풀린다 |
+| `TestALedgerOfOneProposalLoads` | 전의 형식(`proposed`만, `at` 없음)과 제안이 없는 장부가 읽히고, 다시 쓸 때 `unanswered`를 더하지 않는다 |
+
+**Mutation** (`mut.py`, 이 PC, `go test -count=1`):
+
+| mutation | 결과 |
+|---|---|
+| U1 앞의 답을 받지 못한 제안을 남기지 않음(전의 동작) | 잡힘: `TestASendingThatLandsLateIsWhatCameBefore`, `TestTheSecondSendingLandsAndTheFirstNever`, `TestUnansweredProposalsAreBounded` |
+| U2 parent mismatch가 보낸 제안을 지움(전의 동작) | 잡힘: `TestASendingThatLandsLateIsWhatCameBefore` |
+| U3 head의 줄에서 마지막 제안만 찾음 | 잡힘: `TestASendingThatLandsLateIsWhatCameBefore` |
+| U4 같은 변경을 다시 보내면 새 commit | 잡힘: `TestTheSameChangesSentAgainAreOneProposal`(이 test를 더하기 전에는 잡히지 않았다) |
+| U5 한도에서 가장 오래된 것을 버리고 보냄 | 잡힘: `TestUnansweredProposalsAreBounded` |
+| T1 moved head 뒤에 곧 다시 하지 않음(아래 test의 단언이 그대로인지) | 잡힘: `TestAPublicationOnAMovedHeadIsTriedAgainSoon` |
+
+U1과 U2를 함께 넣은 것이 `de2816a`의 동작이다. 새 test는 새 이름(`delay`, `proposals`)을 써서 `de2816a`에서는 build되지 않으므로, 이 mutation이 고치기 전에 실패한다는 증거다.
+
+**`TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 시간 초과 ("at the product's pace").** 그 test가 시간이 다 되었을 때 본 것(look마다 시작·끝, 몇째 look이 게시했는지, log)을 출력하게 했다. 그 뒤 package 전체 `-race`를 `-count=3`으로 다섯 번, 모두 열다섯 번 돌렸을 때는 재현되지 않았다. 이 다섯 번의 출력은 실패 줄만 남겼고 "ok" 줄은 남기지 않았다. 다섯 번 모두 package 한 번에 약 7분이 걸렸다(build 실패라면 몇 초다). 그다음 package 전체 `-race -count=5`에서 한 번 재현되었다. a.md를 쓴 때부터: look 3–10이 시도 여덟 번을 했다. 각 look은 앞의 look이 끝난 뒤 17–41 ms 안에 시작했다(순서와 "곧"은 맞다). 그러나 look 하나가 1.0–2.6초 걸려(혼자 돌 때는 약 0.37초) 아홉째 시도 전에 20초가 지났다. **원인은 test의 시간 예산이다. 제품의 순서 문제가 아니다.** look이 걸리는 시간은 그 PC의 부하이고, 일정이 아니다. 그래서 test의 기다림이 시작에서 20초가 아니라 **마지막으로 look이 끝난 때부터** 20초가 되게 했다. 단언(시도마다 다음 look, 앞의 look이 끝나고 quiet/4 안에 시작, 마지막 게시의 내용)은 그대로다. T1(곧 다시 하지 않음)은 여전히 잡힌다.
+
+### 실행한 명령과 결과 (이 절의 code)
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal cmd` | 출력 없음 |
+| `mise exec -- make check` | exit 0 |
+| `GOOS={darwin,linux,windows,freebsd} mise exec -- go vet ./internal/worker/... ./cmd/worker/...` | 넷 모두 ok |
+| `mise exec -- go test -race -count=20 -timeout 120m -run '<새 test 다섯, B의 test 셋, TestAPublicationOnAMovedHeadIsTriedAgainSoon>' ./internal/worker/configsync/` | ok (278.6 s). 기다림을 고치기 전이다 |
+| `mise exec -- go test -race -count=1 -p 1 -timeout 90m ./internal/worker/... ./cmd/worker/... ./api/...` | 모두 ok (worker 177.3 s, configsync 400.3 s). 기다림을 고치기 전이다 |
+| `mise exec -- go test -race -count=5 -p 1 -timeout 180m ./internal/worker/configsync/` (기다림을 고치기 전) | **FAIL** 한 번: 위 시간 초과(2140.5 s) |
+| `mise exec -- go test -race -count=3 -run TestAPublicationOnAMovedHeadIsTriedAgainSoon -v ./internal/worker/configsync/` (고친 뒤) | ok: 시도 아홉 번에 3.31–3.35 s |
+| `mise exec -- go test -race -count=5 -p 1 -timeout 180m ./internal/worker/configsync/` (고친 뒤) | ok (2119.3 s) |
+| `mise exec -- go test -count=1 -v -run TestRunPassesASavedFileOnWithoutTheInterval ./internal/worker/` (e2e) | ok: 바뀐 파일 14.4/14.4 s, 새 파일 14.35/14.35 s, 지움 4.36/4.37 s (gRPC/WSS) |
+| `python3 mut.py` (모든 mutation) | 스물둘 가운데 열아홉 잡힘. 셋(A3, B2, C4)은 앞 회차의 까닭 그대로다. B1과 B3은 바뀐 code에 맞게 다시 적었다: B1은 head의 줄에 없는 마지막 제안을 기준으로 삼고, B3은 그 제안을 merge의 바탕으로 쓴다. 둘 다 잡힘 |
+| `mise exec -- go mod verify` | all modules verified. `git diff --stat de2816a -- go.mod go.sum`: 변경 없음 |
+| `python3 scripts/validate_bundle.py` | PASS |
+| `mise exec -- make docs-check` | OK (66 tests) |
+| `git diff --check` | 출력 없음 |
+
 ## 고치기 전에 실패한 것 (재현)
 
 - A: `TestASaveWhileAFileIsPutInPlaceIsKept`를 먼저 쓰고, `apply.go`에 test가 그 순간에 쓸 수 있는 단계(`fault`의 `place`)만 더한 code(동작은 main과 같다)에서 돌렸다: **14경우 모두 실패**(두 scope × 일곱 순간: 다시 본 뒤 제자리 쓰기 → `a2`로 덮어쓰임, rename 저장 → 덮어쓰임, 새 파일 자리에 만든 것 → 덮어쓰임, 지울 파일에 쓴 것 → 지워짐, 놓은 뒤의 제자리 쓰기·rename 저장 → 되돌릴 때 `a1`로 치워짐, 되돌리는 사이의 쓰기 → `a1`로 덮어쓰임). 고친 뒤 14경우 통과.
@@ -134,7 +184,7 @@ CPU는 process 전체(test의 fake Control Plane과 장치 포함)의 것이고,
 orchestrator가 `832e1d4`를 읽고 낸 두 점이다.
 
 1. 전에는 not-exist·exist가 아닌 모든 link 오류를 "link를 만들 수 없는 file system"으로 보아 아무것도 잡지 않고 조용히 놓았다. 이제 그렇게 보는 것은 지원하지 않음(`errors.ErrUnsupported`), device를 건넘(`EXDEV`), Worker 자기 파일로 다시 해 보아도 거절인 거절뿐이다. 그 밖(그 파일에만 거절, link 수 한도, disk 오류)은 그 적용을 `apply.failed`로 멈춘다. 보호 없이 놓을 때는 scope마다 한 번 경고한다(ADR-037 결정 A 7).
-2. 되돌려 놓은 뒤와, 두 번 저장되어 앞의 저장을 놓아 줄 때, 잡아 둔 link를 바로 지운다(ADR-037 결정 A 8, 한계 3). code로 확인한 것: 전에도 그 적용이 멈추면 되돌리기가 `.aeos-tmp`를 통째로 지웠으므로 둘째 이름이 남는 것은 그 적용이 끝날 때까지였다(다음 staging까지는 아니다).
+2. 되돌려 놓은 뒤와, 두 번 저장되어 앞의 저장을 놓아 줄 때, 잡아 둔 link를 바로 지운다(그때의 ADR-037 결정 A 8, 한계 3: 리뷰 1차 뒤 맞바꾸기와 `.aeos-kept`로 바뀌었다). code로 확인한 것: 전에도 그 적용이 멈추면 되돌리기가 `.aeos-tmp`를 통째로 지웠으므로 둘째 이름이 남는 것은 그 적용이 끝날 때까지였다(다음 staging까지는 아니다).
 
 test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오류를 넣는다), `TestWhatWasHeldIsNotLeftBehind`(두 경우). mutation 다섯이 모두 잡혔다:
 
@@ -148,7 +198,7 @@ test: `TestWhereNoLinkCanBeMade`(네 경우, `fault`의 새 단계 `link`로 오
 
 ## C: 12초 안정화 (ADR-037 결정 C)
 
-**이 규칙이 실제로 주는 것.** 대부분의 편집기는 숨김 이름의 임시 파일을 쓰고 몇 ms 안에 rename한다: glance는 그 임시 파일을 보지 못하므로 그 저장도 12초 쪽이다. 그래서 제자리 쓰기만이 아니라 **거의 모든 저장이** AwaitConfig가 있는 길에서 약 5초에서 약 14–15초가 된다. 2초가 남는 것은 지움, 따르던 파일의 이름 바꾸기·이동, glance가 다른 경로에서 먼저 본 파일뿐이다. 12초 대기만으로 모든 미완성 게시가 막히는 것은 아니다(ADR-037 한계 6–11).
+**이 규칙이 실제로 주는 것.** 대부분의 편집기는 숨김 이름의 임시 파일을 쓰고 몇 ms 안에 rename한다: glance는 그 임시 파일을 보지 못하므로 그 저장도 12초 쪽이다. 그래서 제자리 쓰기만이 아니라 **거의 모든 저장이** AwaitConfig가 있는 길에서 약 5초에서 약 14–15초가 된다. 2초가 남는 것은 지움, 따르던 파일의 이름 바꾸기·이동, glance가 다른 경로에서 먼저 본 파일뿐이다. 12초 대기만으로 모든 미완성 게시가 막히는 것은 아니다(그때의 ADR-037 한계 6–11, 지금의 한계 3–9).
 
 **고치기 전에 실패한 것.** 새 test를 C 전의 code(`ca189ca`의 `run.go`·`sync.go`·`inode_*.go`·`helpers_test.go`, 그 code에 없는 필드를 쓰는 경우만 뺀 test)에 대어 돌렸다: `TestAFileWrittenInPlaceWithAPauseIsNotPublishedHalfWritten`의 5초·11초 쉼(쓰다 만 절반이 게시되었다), `TestANewFileWaitsTheUnsureTime`, `TestAChangeWaitsForTheRestAsLongAfterItIsRipeAsBefore`, `TestWhatArrivesWholeWaitsTheQuietTime`의 12초 쪽 여섯 경우(제자리, 지우고 다시 만듦, hard link, 복사, 보지 못한 임시 파일, 본 뒤 더 쓴 임시 파일)가 실패했다. 그 뒤 고친 code에서 모두 통과한다.
 
