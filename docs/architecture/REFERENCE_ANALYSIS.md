@@ -1,10 +1,11 @@
-# Reference 분석: 기술적 근거 (Overseer, Trizano, Paseo, Agent Dashboard)
+# Reference 분석: 기술적 근거 (Overseer, Trizano, Paseo, Agent Dashboard, Claude Code Agent Monitor)
 
 - 날짜: 2026-12-24 · Task: OPS-013 · 근거: 소유자 지시 32([원문](../../context/audits/2026-12-24_OWNER_INSTRUCTION_32.md)). 이 문서를 뒤의 task가 어떻게 다시 쓰는지는 소유자 지시 33([원문](../../context/audits/2026-12-24_OWNER_INSTRUCTION_33.md))이 정했다
 - 자리: [차이 분석](COMMAND_CENTER_GAP.md) 5절 "Reference 요약"의 보완이다. 새 조사가 아니고 그 요약을 대신하지도 않는다. Reference를 어떻게 쓰는지의 규칙은 [ADR-039](../adr/ADR-039.md) 결정 2와 "Reference 기반 구현 정책"(소유자 지시 32·33)에 있다.
 - **이 문서의 재사용**(ADR-039 "Reference 기반 구현 정책" 3항이 원본이다). P2부터의 개발 task가 이 문서가 다룬 기능을 이 문서가 적은 commit(프로젝트마다 1항)에서 볼 때는 이 문서를 인용해 다시 쓰고 그 범위를 다시 읽지 않는다. 더 분석할 것을 가리는 데 쓰는 것은 이 문서가 이미 적어 둔 것이다: 파일마다의 읽은 범위(2항), ◇·[앞선 보고]·[확인되지 않음]·[문서 주장]의 표시, 프로젝트마다 7항 "확인하지 못한 것". **이 문서가 code에서 그 서술에 필요한 깊이로 읽었다고 기록하지 않은 서술은 확인하기 전에는 채택의 근거가 아니다**: 그 표시들이 붙은 서술, 그리고 읽은 범위가 `목록`이나 `grep`인 파일의 함수 동작을 적은 표시 없는 서술이 그렇다(아래 "읽는 법": 표시가 없다는 것이 그 함수의 본문을 읽어 확인했다는 뜻은 아니다).
 - **누가 무엇을 적었는가.** 프로젝트마다 1–7항은 Reference를 조사한 agent가 적은 기록을 옮긴 것이다(옮기며 바꾼 것은 끝의 "옮기면서 바꾼 것"). 8항과 9항은 이 문서를 저장소에 넣은 작성 agent가 AEOS의 결정 문서에 대어 적었다. 6항은 조사의 관찰이고 AEOS의 설계를 정하지 않는다.
 - **이 문서는 결정을 바꾸지 않는다**(지시 32 "기존 분석과 설계를 유지"). 8항의 "대응하는 결정 없음"은 결정이 없다는 기록이고 새 결정의 제안이 아니다.
+- **Reference E의 추가(2026-12-24, OPS-015).** 소유자 지시 35([원문](../../context/audits/2026-12-24_OWNER_INSTRUCTION_35.md))가 Claude Code Agent Monitor를 다섯째 공식 Reference(E)로 더하고 A–D와 같은 정책을 적용하게 했다. 5절이 그것이다. 1–4절(A–D)의 글은 고치지 않았다: 바꾼 것은 이 머리, "읽는 법"의 한 항, "확인하지 못한 것"과 "한눈에"와 "8–9항의 수"의 수와 줄, "옮기면서 바꾼 것"의 E 부분이다. 5절에서 1–7항은 Reference E를 조사한 agent의 기록을 옮긴 것이고, 8항의 "조사의 판정" 열도 그 기록이다. 8항의 "판정" 열과 9항은 작성 agent(OPS-015)가 AEOS의 결정 문서에 대어 적었다. **5절의 어느 문장도 E의 기술이 AEOS에 구현되어 있거나 지원된다는 뜻이 아니다.** 위의 "이 문서의 재사용"과 "이 문서는 결정을 바꾸지 않는다"는 5절에도 같다: 5절의 (b)와 [요약]의 표시, 읽은 깊이가 `머리`·`목록`·`grep`·`이름만`인 파일의 동작을 적은 서술은 확인하기 전에는 채택의 근거가 아니다.
 
 ## 읽는 법
 
@@ -14,11 +15,12 @@
 - **◇** = 앞선 조사에서 위임한 조사 agent가 보고했고 조사 agent 자신은 그 파일을 열지 않은 것. 2항의 파일 목록에는 넣지 않았다. **◇가 붙은 서술은 직접 확인된 것이 아니다.** Trizano와 Paseo의 앞선 조사는 대부분 위임한 조사가 읽었다.
 - "앞선 조사"와 그 절의 이름(A3, A5, A6, B3, B5–B7, C5, C6, D3, D5, D6)은 조사 agent의 작업 기록을 가리킨다. 그 기록은 이 저장소에 없고, 저장소에 있는 것은 그 요약(차이 분석 5절)과 이 문서다.
 - 수행 방식: 네 저장소의 clone을 읽기만 했다(`git`, `grep`, `sed`, `wc`, `ls`). 설치·build·실행·fetch는 하지 않았다. 네 clone 모두 HEAD가 앞선 조사의 commit과 같고 작업 tree에 바뀐 것이 없음을 이번 보완에서 확인했다. 그 저장소들 안에는 AI agent에게 하는 지시로 읽히는 글이 있었다(각 저장소의 agent용 지침 파일, test fixture 하나, skill directory): 자료로만 읽었고 따르지 않았다.
+- **5절(Reference E).** 위의 항들 가운데 "앞선 조사"와 "이번 보완", ◇, [앞선 보고], [확인되지 않음], "네 저장소"는 A–D(1–4절)의 것이다. E의 조사는 한 번이고 조사 agent가 모든 파일을 직접 열었다. 수행 방식은 같다: clone을 읽기만 했고(`git`, `grep`, `sed`, `wc`, `ls`) 설치·build·실행·hook의 실행은 하지 않았다. E의 저장소 root에 있는 agent용 지침 파일(`AGENTS.md`, `CLAUDE.md`, `llms.txt`)은 열지 않았다. E의 README와 문서는 읽지 않았으므로 5절에는 [문서 주장]이 없다: 5절의 서술은 source와 test에서 본 것이다. 5절에만 쓰는 표시가 셋이다. **(a)** = 공식 hook이 표준 입력으로 주는 payload에서 온 것. **(b)** = CLI의 transcript·session·rollout 파일, 상태 DB, process 목록을 직접 읽어 얻은 것: **AEOS는 (b)를 쓰지 않는다**(지시 35 §4, ADR-039 결정 4). hook payload가 주는 transcript의 경로 값은 (a)이지만 그 파일의 내용을 읽는 것은 (b)다. **[요약]** = Claude Code의 공식 hook 문서를 요약하는 도구를 거쳐 읽은 것이고 원문의 문장과 대조하지 않은 것(5.4 (자)): **확인된 것으로 다루지 않는다. P2-002가 원문과 실제 CLI로 다시 확인한다.** 5.2의 깊이 가운데 `머리`는 파일 앞부분의 주석과 선언, `이름만`은 파일이나 test의 이름만 본 것이다. test는 머리말과 case의 이름을 읽었고 실행하지 않았다.
 
-## 확인하지 못한 것 (넷에 공통)
+## 확인하지 못한 것 (다섯에 공통)
 
-- **실제 동작.** 네 프로젝트 어느 것도 실행하지 않았다. 아래의 "동작"은 code와 문서를 읽은 것이다.
-- **공급자가 공식으로 지원하는가.** 그 프로젝트들이 쓰는 provider surface가 공급자의 공개 계약인지는 공급자의 문서로 확인하지 않았다. "비공개", "문서화되지 않음"은 조사의 읽기다. **Reference가 어떤 surface를 쓴다는 것은 그 surface가 공식으로 지원된다는 근거가 아니다**: AEOS가 그런 surface를 쓰기 전에 P2-002–P2-004가 공식 문서로 확인하고, 확인 전에는 UNVERIFIED다(지시 28 §5, ADR-039 결정 6).
+- **실제 동작.** 다섯 프로젝트 어느 것도 실행하지 않았다. 아래의 "동작"은 code와 문서를 읽은 것이다(E는 source와 test만 읽었다: test도 실행하지 않았다).
+- **공급자가 공식으로 지원하는가.** 그 프로젝트들이 쓰는 provider surface가 공급자의 공개 계약인지는 공급자의 문서로 확인하지 않았다. "비공개", "문서화되지 않음"은 조사의 읽기다. **Reference가 어떤 surface를 쓴다는 것은 그 surface가 공식으로 지원된다는 근거가 아니다**: AEOS가 그런 surface를 쓰기 전에 P2-002–P2-004가 공식 문서로 확인하고, 확인 전에는 UNVERIFIED다(지시 28 §5, ADR-039 결정 6). E에 대해서만 Claude Code의 공식 hook 문서를 보았으나 요약하는 도구를 거친 것이고 끝부분을 읽지 않았다(5.4 (자)의 [요약]): 원문과의 대조가 아니어서 확인으로 치지 않는다.
 - 프로젝트마다의 것은 각 7항에 있다.
 
 ## 한눈에
@@ -29,8 +31,9 @@
 | B | Trizano — https://github.com/1molchuan/Trizano | `1fc7704136b035a72a1bf803bf98284cc00fb589` | AGPL-3.0("only"인지 "or later"인지는 찾지 못했다 ◇) | 8 / 24 | 2 |
 | C | Paseo — https://github.com/getpaseo/paseo | `6de7255c6edc0fae0cf61a1e425be701e70c9995` | Apache-2.0(네 줄의 머리말 뒤) | 12 / 14 | 3 |
 | D | Agent Dashboard — https://github.com/dustinblack/agent-dashboard | `03580f33aaa40baca50af746ec0b31afe30c8943` | Apache-2.0 | 20 / 3 | 4 |
+| E | Claude Code Agent Monitor — https://github.com/hoangsonww/Claude-Code-Agent-Monitor | `d0af34a68472921bd7e1689a67d2e2a1702800aa` | MIT | 앞선 조사 없음 / 수를 센 기록이 없다(영역별 표: 5.2) | 5 |
 
-글자 A–D는 차이 분석의 "Reference" 열과 같다. 파일 수는 조사 agent가 직접 연 파일만 센 것이다.
+글자 A–D는 차이 분석의 "Reference" 열과 같다. E는 소유자 지시 35로 더한 것이어서 그 열(시점 기록)에 없고, 차이 분석에서는 6절에 있다. 파일 수는 조사 agent가 직접 연 파일만 센 것이다.
 
 ## 판정의 뜻 (8항)
 
@@ -737,7 +740,303 @@ Trizano에서 온 것은 예외 없이 생각만이다(AGPL-3.0: ADR-039 결정 
 
 ---
 
+## 5. Claude Code Agent Monitor
+
+**이 절은 2026-12-24에 소유자 지시 35([원문](../../context/audits/2026-12-24_OWNER_INSTRUCTION_35.md))로 더했다(OPS-015).** Reference E다. 항은 1–4절과 같은 아홉이다. 다른 점은 문서 머리 "읽는 법"의 "5절(Reference E)"에 있다: 조사가 한 번이고(앞선 조사와 보완의 구분이 없다), 그 프로젝트의 README와 문서는 읽지 않았으며(source와 test만), **(a)**·**(b)**·**[요약]**의 표시를 쓴다. 대규모 분석이 아니다: 지시 35 §3이 든 파일과 그 파일이 이끄는 곳까지만 읽었다.
+
+### 5.1 원본 repository URL과 분석한 commit SHA
+
+- URL: https://github.com/hoangsonww/Claude-Code-Agent-Monitor
+- commit: `d0af34a68472921bd7e1689a67d2e2a1702800aa` (commit 날짜 2026-12-07T08:31:26-08:00, release v2.5.1을 합친 merge commit). 조사 agent의 기록: clone의 HEAD가 이 commit이고 작업 tree에 바뀐 것이 없으며 추적 파일은 1249개다.
+- 라이선스: `LICENSE`(저장소 root)는 MIT 본문이고 저작권 표기는 "2026 - Now, Son Nguyen"이다. root에 `CLA.md`가 있다(열지 않았다).
+- 구성(`package.json`): Node 22.22 이상, express 4, ws 8, better-sqlite3(없으면 `node:sqlite`: `server/db.js:10–32`). 지시 35 §3이 든 경로는 모두 그 자리에 있다: 옮겨진 것이 없다.
+
+### 5.2 실제 분석한 주요 source 파일 경로
+
+조사 agent의 기록은 파일을 영역별로 적었고 파일 수를 세지 않았다. 그 표를 그대로 옮긴다. 범위는 그 commit의 줄 번호이고, "깊이"가 `머리`·`목록`·`grep`·`이름만`인 것은 그만큼만 본 것이다(문서 머리 "읽는 법").
+
+| 영역 | 읽은 것 | 깊이 |
+|---|---|---|
+| hook 설치·전달 | `scripts/install-hooks.js` 1–226, `scripts/hook-handler.js` 전체, `scripts/hook-transport.js` 전체 | source + test(`hook-handler.test.js`·`hook-transport.test.js`의 case 이름. `install-hooks.test.js`는 describe 이름만) |
+| hook 처리와 상태 규칙 | `server/routes/hooks.js` 86–274, 536–1110 전문, 1110–1440 주석·호출, 1502–1700 | source + test(`awaiting-subagent-guard.test.js` 머리와 case 넷, `api.test.js` grep 1건) |
+| watchdog·liveness | `server/routes/hooks.js` 1658–2165의 상수·주석·분기, `server/lib/session-liveness.js` 1–75와 함수 목록 | source 일부 + test(`session-liveness.test.js` 머리와 case 이름). census·async test는 읽지 않았다 |
+| 사용량 중복 제거 | `server/lib/token-usage.js` 1–160, `server/lib/transcript-cache.js` 1–40·528–566·grep, `server/db.js` 2128–2166 | source + test(`usage-dedup.test.js` 머리와 case 열하나). `usage-dedup-import`·`token-baseline`의 test는 이름만 |
+| subagent 귀속 | `server/routes/hooks.js` 684–748·839–895·1572–1625, `server/db.js` 2005–2026 | source + test(`subagent-attribution.test.js` 머리와 describe) |
+| 알림 규칙 | `server/lib/alerts.js` 1–60, 105–146, 262–311 | source 일부. test는 describe 이름만 |
+| task 진행 | `server/lib/task-progress.js` 1–58과 함수 목록 | 머리와 목록만. test는 읽지 않았다 |
+| workflow 수집·분석 | `server/lib/workflow-ingest.js` 1–50과 함수 목록, `server/routes/workflows.js` 함수 목록과 544–560·584–600·675–726 | 머리·목록·함수 셋. test는 읽지 않았다 |
+| 저장소 | `server/db.js` 135–137, 160–244, index 목록(grep) | table 넷의 정의. migration은 읽지 않았다 |
+| 실시간 전달 | `server/websocket.js` 전체, `client/src/hooks/useWebSocket.ts` grep | source |
+| 접근 통제 | `server/lib/security.js` 1–40과 함수 목록 | 머리와 목록만 |
+| Codex·Cursor | `scripts/install-codex-hooks.js` 13–60, `scripts/codex-hook-handler.js` 전체, `server/routes/hooks.js` 1436–1500, `server/lib/codex-ingest.js`·`codex-process-overlay.js`·`cursor-state-db.js`의 머리, `scripts/install-cursor-hooks.js` grep | 머리만 |
+| CLI를 띄우는 기능 | `server/routes/run.js` 1–30과 route 목록, `server/lib/run-spawner.js` 1–34와 grep, `server/lib/codex-app-server.js` 1–26 | 머리와 grep만 |
+| client 화면 | `client/src/pages/KanbanBoard.tsx` 1–30·278–290·400–445, `SessionDetail.tsx`·`Workflows.tsx` grep, `client/src/components/workflows/`의 파일 이름 | 일부. component 본문은 읽지 않았다 |
+| README·docs·wiki | 없다 | 읽지 않았다 |
+
+위 표에 없고 본문이 줄 번호나 이름으로 가리키는 파일: `package.json`(3, 128–149), `LICENSE`, `.github/workflows/ci.yml`(98–105, 172, 292), `server/routes/pricing.js`(200), `server/lib/source-filter.js`·`provider-filter.js`(이름만). 이 파일들은 읽은 깊이의 기록이 없다: 적힌 줄만 본 것으로 다룬다.
+
+### 5.3 핵심 module, interface, function
+
+| 이름 | 위치 | 하는 일 |
+|---|---|---|
+| `HOOKS_WITH_MATCHER`, `HOOKS_WITHOUT_MATCHER`, `makeHookEntry`, `isOurEntry`, `installHooks`, `isInsideContainer` | `scripts/install-hooks.js:88,95,111,131,181,39` | Claude Code의 설정 파일에 hook 여덟을 적는다. 자기 항목만 찾아 바꾼다. |
+| `sendHook`, `buildTargets`, `readHookToken` | `scripts/hook-transport.js:54,39,14` | hook의 JSON을 dashboard로 POST한다. 응답을 기다리지 않는다. |
+| `processEvent` | `server/routes/hooks.js:536` | hook 하나를 한 transaction으로 처리하는 상태 규칙의 본체. |
+| `clearAwaitingInputRespectingActor`, `subagentIsActorNow` | `server/routes/hooks.js:210,230` | main이 사용자를 기다릴 때 subagent의 tool event가 그 표시를 지우지 못하게 하는 guard. |
+| `isBlockingNotification`, `BLOCKING_NOTIFICATION_TYPES`, `NON_BLOCKING_NOTIFICATION_TYPES` | `server/routes/hooks.js:136,117,126` | Notification의 `notification_type`으로 "사용자가 해야 하는가"를 가른다. |
+| `recoverInterruptedSession`, `isErrorAtTail`, `watchdogTick`, `livenessReap` | `server/routes/hooks.js:241,1693,1713,2011` | hook이 오지 않는 경우(취소, API 오류, 종료의 유실)의 보정. |
+| `probeLiveCwds`, `probeLiveCodexRollouts`, `isAgentCommand` | `server/lib/session-liveness.js:64,127,30` | process 목록과 process별 작업 directory 조회로 살아 있는 CLI의 작업 directory를 모은다. |
+| `extractUsageFields`, `bucketKey`, `USAGE_RECONCILE_WINDOW`, `subtractBucket`, `rememberUsageContribution` | `server/lib/token-usage.js`(뒤의 셋은 132, 141, 160) | transcript의 `usage` 기록을 가격 bucket으로 모으고 같은 message의 앞선 몫을 뺀다. |
+| `replaceTokenUsage` | `server/db.js:2141` | bucket의 총량을 바꿔 쓰면서 줄어든 만큼을 baseline에 남긴다. |
+| `findDeepestWorkingAgent` | `server/db.js:2009` | 재귀 질의로 "가장 깊은 working subagent"를 고른다. |
+| `evaluateEvent`, `sweepTimeRules`, `fireAlert` | `server/lib/alerts.js:205,262,111` | event마다, 그리고 60초마다 알림 규칙을 평가한다. |
+| `broadcast` | `server/websocket.js:62` | 연결된 모든 browser에 같은 frame을 보낸다. |
+| `getOrchestrationData`, `getToolFlowData`, `getSubagentEffectiveness`, `getModelDelegation`, `getErrorPropagation`, `getConcurrencyData`, `getCompactionImpact`, `buildAgentTree` | `server/routes/workflows.js:305–831` | 분석 화면의 집계 질의. |
+
+자료구조(`server/db.js:164–243`): `sessions`(status `active|completed|error|abandoned`), `agents`(type `main|subagent`, status `working|waiting|completed|error`, `parent_agent_id`, `current_tool`), `events`(자동 증가 id, `event_type`, `tool_name`, `summary`, `data`), `token_usage`(기본 key는 session·model·speed·inference_geo·service_tier·context_size이고 baseline column이 여덟이다). 뒤에 더한 column이 `awaiting_input_since`와 `awaiting_reason`이다(`server/db.js:1232–1264`).
+
+### 5.4 내부 동작 방식과 주요 처리 흐름
+
+아래에서 `hooks.js`는 `server/routes/hooks.js`, `db.js`는 `server/db.js`다. "부근"이라고 적은 줄 번호는 그 범위 안이라는 뜻이다(5.7).
+
+**(가) hook의 설치와 전달.**
+
+- 등록하는 hook은 여덟이다: `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStop`, `Notification`(matcher는 모든 것), `SessionStart`, `SessionEnd`, `UserPromptSubmit`(`scripts/install-hooks.js:88,95`). handler는 `command` 꼴이고, 등록된 명령은 handler 파일이 있을 때만 그것을 부른다(`:121`): 설정이 다른 기계로 옮겨져 파일이 없으면 조용히 아무 일도 하지 않는다. 다시 설치하면 자기 항목을 찾아 바꾼다(`:212`). container 안에서는 설치를 거절한다(`:39–58`, 까닭은 주석 29–35).
+- 전달은 보내고 잊는 것이다. handler는 표준 입력의 JSON을 hook 종류와 함께 싸서 loopback의 dashboard로 보내고 응답을 기다리지 않고 끝난다(`scripts/hook-handler.js:54–63`, 안전장치 2.5초 `:69`). 오류와 timeout(2초)은 그대로 끝낸다(`scripts/hook-transport.js:83–92`): **재시도, 로컬 보관, 순번이 없다.** dashboard가 내려가 있던 동안의 event는 사라진다(E의 주석도 그렇게 적는다: `hooks.js`의 liveness reap 머리말).
+- payload를 통째로 저장한다. `events.data`에 hook의 봉투 전체가 들어간다(`hooks.js:537–540`의 주석). `UserPromptSubmit`의 prompt와 tool의 입력이 거기에 든다. subagent의 prompt 앞 500자를 `agents.task`에(`:711–721`), 최근 사용자 prompt 둘을 `sessions.card_prompt_preview`에 둔다(`db.js:176`, `server/lib/transcript-cache.js:75`).
+- 중복 제거: Claude Code의 hook에는 없다(온 대로 넣는다, `hooks.js:1414` 부근). Cursor의 hook에만 수신 기록이 있다(`claimCursorHookReceipt`, `:567`). transcript에서 온 것은 자연 key로 거른다: compaction은 항목의 uuid(`:1085–1090` 부근), turn은 그 id, API 오류는 같은 요약 문장(종류와 message)의 event가 이미 있는가(`:1146–1153`).
+- 순서: 도착한 순서와 SQLite의 자동 증가 id뿐이다. hook 하나는 한 transaction이고(`hooks.js:536`), "DB를 다 쓴 뒤 한 번만 내보낸다"를 규칙으로 둔다(`hooks.js:800–808`의 주석이 두 번 내보내 화면의 card가 깜빡인 일을 적는다).
+- E가 등록하지 않는 hook(지시 35 §2의 목록 가운데): `PostToolUseFailure`, `SubagentStart`, `StopFailure`, `PermissionRequest`. 그 자리를 (b)로 메운다((다), (라)).
+
+**(나) 세션의 상태 전이.** 상태는 두 층이다: 저장된 status(session 넷, agent 넷)와 그 위의 "기다림" 표시(`awaiting_input_since`와 `awaiting_reason`). 이유는 `stop`, `session_start`, `notification`, `interrupted` 넷이다(column은 `db.js:1250–1264`, 값은 `hooks.js`의 각 갈래와 `:241`).
+
+| 들어온 것 | 규칙 | 근거 | 쪽 |
+|---|---|---|---|
+| `UserPromptSubmit` | 기다림을 지우고 main을 working으로 둔다. tool을 쓰지 않는 답변에는 `PreToolUse`가 없으므로 이것만이 "사용자가 다시 시작했다"는 신호다 | `hooks.js:991–1006`, `scripts/install-hooks.js:89–94` | (a) |
+| `PreToolUse` / `PostToolUse` | 기다림을 지운다. **단 actor가 subagent이고 이유가 `notification`이면 지우지 않는다** | `hooks.js:666–681`, `:752–765`, `:210–228` | (a) + 추론 |
+| `PreToolUse`에서 `tool_name`이 `Agent` | subagent의 행을 만든다. 부모는 main이 working이면 main, 아니면 가장 깊은 working subagent다 | `hooks.js:684–724`, `db.js:2009` | (a) + 추론 |
+| `Stop` | main을 waiting으로, 이유는 `stop`. session은 active 그대로다. 돌고 있는 subagent는 건드리지 않는다. `data.stop_reason`이 `error`면 error로 둔다(`:794,812`) | `hooks.js:790–837` | (a) |
+| `SubagentStop` | working subagent 하나를 completed로 둔다. 어느 것인지는 이름의 앞부분, `agent_type`, prompt, **가장 오래된 것**의 순서로 짐작한다 | `hooks.js:839–895` | (a) + 추론 |
+| `SessionStart` | `source`가 `compact`가 아니면 이유 `session_start`로 기다림을 둔다. `compact`는 실행 중에 올 수 있으므로 상태를 바꾸지 않는다. 오래 조용한 다른 active session을 abandoned로 둔다(기본 180분) | `hooks.js:897–957`, `:94–97` | (a) |
+| `SessionEnd` | 모든 agent와 session을 끝낸다. error는 transcript의 끝에 아직 오류가 있을 때만 남긴다 | `hooks.js:959–989` | (a) + (b) |
+| `Notification` | `notification_type`이 막는 종류면 이유 `notification`, main은 waiting. 아는 비차단 종류면 무시한다. **모르는 종류이거나 그 field가 없으면 message의 문장에 정규식을 댄다** | `hooks.js:117–141`, `:1008–1041`, 정규식 `:103` | (a). 문장의 정규식은 피-1 |
+| 끝난 session에 늦게 온 event | `UserPromptSubmit`과 `PreToolUse`는 언제나, 다른 것은 조건부로 다시 active로 둔다 | `hooks.js:622–646` | (a) |
+
+- 사용자 입력 대기와 권한 승인 대기는 이유로 갈린다(`stop`·`session_start` 대 `notification`). 그러나 허락 요청과 질문(`permission_prompt`, `elicitation_dialog`, `agent_needs_input`)은 한 이유로 묶인다.
+- model의 응답 대기와 tool의 실행 대기를 따로 나타내는 상태는 없다. agent의 `current_tool`이 차 있으면 tool이 도는 중이라는 것뿐이다(`hooks.js:744–747`).
+- resume: `SessionStart`의 `source`가 `resume`이면 요약 문장만 달라진다(`hooks.js:898`). 상태의 복원은 "다음 event가 오면 되살린다"는 규칙이 전부다.
+- 연결의 단절과 재연결: hook 쪽에는 그 개념이 없다((가)). browser 쪽은 (바).
+
+**(다) agent의 관측.**
+
+- 있는 것: main과 subagent의 행, `parent_agent_id`로 만든 tree(`buildAgentTree`, `server/routes/workflows.js:831`), agent별 status·`current_tool`·시작과 끝의 시각, 마지막 활동(`agents.updated_at`: `server/lib/alerts.js:284–287`의 주석), session의 model.
+- awaiting-subagent guard. 문제: main이 사용자를 기다리는 동안 background subagent가 tool을 쓰면 그 hook이 "사용자가 돌아왔다"로 읽혀 기다림 표시가 몇 초마다 켜졌다 꺼졌다(`hooks.js:190–209`의 주석). 규칙: `subagentIsActorNow`는 main이 waiting이고 working subagent가 있다는 것이다. 그때는 수동적인 기다림(`stop`, `session_start`, `interrupted`)만 지우고 `notification`은 남긴다. main이 actor면 전처럼 지운다(허락 요청, 승인, `PostToolUse`로 이어지는 길이 기다림을 지우도록). 회귀 test 넷이 이 경우들을 이름으로 든다(`server/__tests__/awaiting-subagent-guard.test.js:112,125,136,153`. case의 이름까지 읽었다: 5.7).
+- 한계: 귀속이 추론이다. E는 "hook event에 agent의 id가 없다"는 전제로 actor를 짐작한다(`hooks.js:695–701`의 주석, `db.js:2006–2008`). 동시에 도는 subagent가 둘 이상이면 tool event는 "가장 깊고 가장 최근의" 하나에 붙고, `SubagentStop`은 "가장 오래된 것"에 붙을 수 있다. 공식 문서와의 대조는 (자).
+- subagent의 tool 기록은 (b)다. E의 test 머리말은 subagent의 tool 호출이 부모 session에 hook을 내지 않는다고 적고(`server/__tests__/subagent-attribution.test.js:4–8`), `SubagentStop` 뒤에 subagent의 JSONL을 읽어 tool event를 만들어 넣는다(`hooks.js:1572–1625`, `scanAndImportSubagents`). 이 전제는 (나)의 "subagent가 actor"라는 추론과 맞지 않는다: E 안에 두 설명이 함께 있다.
+- 실제로 병렬로 도는지는 직접 재지 않는다. `getConcurrencyData`는 끝난 session의 agent 시작과 끝을 session 길이의 비율로 바꿔 subagent 종류별 평균을 내는 것이다(`server/routes/workflows.js:675–726`). 어느 순간 몇이 돌았는지의 값은 없다.
+- agent별 model: subagent의 model을 session의 model로 대신한다(가까운 근사라고 주석이 적는다, `server/routes/workflows.js:557`). token은 subagent의 JSONL에서 model별로 따로 모은다: (b).
+- background agent를 따로 표시하는 field가 없다. "`Stop`이 와도 subagent를 끝내지 않는다"는 규칙으로만 다룬다(`hooks.js:796–799`).
+
+**(라) watchdog과 장애의 감지.** E의 watchdog은 hook이 주지 않는 것을 transcript와 process 목록으로 메우는 장치다. 하는 일은 상태를 고쳐 적는 것뿐이고 process를 끝내거나 다시 시작하지 않는다.
+
+| 감지 | 방법 | 근거 | 쪽 |
+|---|---|---|---|
+| API 오류(E가 hook이 없다고 적은 경우) | 15초마다, 10초 넘게 조용한 active·error session의 transcript를 다시 읽어 오류 기록을 찾는다 | `hooks.js:1653–1657`, `watchdogTick` `:1713`, `server/lib/transcript-cache.js:541–563` | (b) |
+| 오류가 지금도 오류인가 | 오류가 transcript의 끝에 있고 그 뒤에 정상 turn이 없을 때만 error다. 지나간 오류는 기록만 남기고 상태를 되돌린다 | `isErrorAtTail` `:1693`, `hooks.js:1180,1198,1777` | (b) |
+| 같은 오류의 반복 | 원문의 횟수가 아니라 서로 다른 요약 문장으로 센다. 바뀐 것이 없으면 쓰지도 알리지도 않는다 | `hooks.js:1852–1880` 부근(`knownSummaries` `:1865`) | (b) |
+| 사용자의 취소 | transcript의 취소 표지와 마지막 turn의 순서를 견준다(둘 다 CLI의 시계다) | `server/lib/transcript-cache.js:21–39`, `hooks.js:1808` | (b) |
+| 출력 전의 취소(표지가 없다) | main이 working이고 도는 tool이 없고 hook도 transcript도 2분(`WORKING_IDLE_MS`) 동안 움직이지 않으면 기다림으로 옮긴다. tool이 도는 중이거나 transcript가 자라면 뺀다 | `hooks.js:1661–1672`, `:1842` | (b) + 지난 시간 |
+| `SessionEnd`의 유실 | process 목록에서 그 CLI의 process를 찾고 process별 작업 directory를 모아, session의 작업 directory가 그 안에 없고 60초 넘게 조용하면 completed로 둔다. 만들어 낸 `SessionEnd` event를 남긴다 | `server/lib/session-liveness.js:64–120`, `hooks.js:2011–2135` | (b) |
+| 오래 버려진 session | `SessionStart` 때 180분 조용한 active를 abandoned로 둔다 | `hooks.js:938–955` | (a) + 지난 시간 |
+| 정체의 알림 | 사용자가 만든 규칙: session에 N분 동안 event가 없다(`inactivity`), agent가 한 상태로 N분이다(`status_duration`) | `server/lib/alerts.js:262–304` | (a)에서 온 시각 |
+
+- 생존과 진행의 구분: E에는 근거가 따로 있다. 생존은 process의 probe, 진행은 hook event의 시각과 transcript의 수정 시각이다. 그러나 저장된 상태에는 둘을 따로 싣지 않는다: 둘을 합쳐 status 하나를 고친다.
+- 모르면 아무것도 하지 않는다. probe는 Windows, container, process 조회의 실패, 환경 변수로 끈 경우에 "쓸 수 없음"을 돌려주고 부르는 쪽은 아무것도 바꾸지 않는다(`server/lib/session-liveness.js:6–13,64–67`, `hooks.js:2004,2038`). "빈 목록"과 "알 수 없음"이 다른 값이다. 잘못 끝낸 session은 다음 hook이 되살린다고 test의 이름이 적는다(`server/__tests__/session-liveness.test.js:467`).
+- 감지와 자동 복구의 분리: 복구가 없으므로 가를 것이 없다. 알림은 감지와 다른 module이고(`server/lib/alerts.js`), 수집의 transaction이 끝난 뒤에 돌며 실패해도 수집을 실패시키지 않는다(`hooks.js:1536–1543`).
+- 없는 것: 특정 tool의 오랜 실행을 따로 감지하지 않는다(tool이 돌고 있으면 idle 판정에서 뺄 뿐이다). subagent별 정체는 사용자가 `status_duration` 규칙을 만들었을 때만 본다. 재시도 횟수의 집계가 없다.
+
+**(마) 사용량 한도와 자동 재개.**
+
+- `quota_auto_resume_*`는 E가 만든 것이 아니다. Claude Code의 `Notification` hook의 payload에 실리는 `notification_type`의 값이고(E의 주석이 공식 hook 문서를 출처로 든다, `hooks.js:113–116,122–124`), E는 그것을 **막는 종류인가로만** 가른다: `quota_auto_resume_stale`은 막는 종류(사용자가 Enter를 눌러야 한다), `quota_auto_resume_fired`와 `quota_auto_resume_disabled`는 막지 않는 종류다(`hooks.js:117–134`). test는 stale 하나를 본다(`server/__tests__/api.test.js:1304`). (a).
+- 그 밖에는 사용량 한도의 모델이 없다. "한도에 걸려 기다리는 중"이라는 상태, 초기화 시각, 재개의 성공과 실패를 적는 field나 event가 없다(조사 agent가 server와 scripts를 `quota`·`rate_limit`·`reset`으로 검색해 위 세 값 말고는 걸리지 않았다). 한도는 transcript의 API 오류 기록으로만 잡힌다((라)의 첫 줄, (b)): 오류 종류의 문자열이 그대로 event의 요약이 된다.
+- 사용량 한도와 실제 장애를 가르는 규칙이 없다: 둘 다 같은 종류의 오류 event이고 끝에 남아 있으면 session이 error다.
+
+**(바) 사용량·비용, 실시간 전달, 분석 집계.**
+
+- token 사용량은 모두 transcript에서 온다: (b). E의 주석은 hook이 표준 입력에 usage와 model을 주지 않아 transcript가 유일하게 믿을 출처라고 적는다(`hooks.js:1047–1049`). hook이 올 때마다 `transcript_path`의 파일을 증분으로 읽는다(`server/lib/transcript-cache.js`).
+- 중복 집계를 막는 규칙의 key는 `message.id`다. E의 test 머리말에 따르면 CLI는 응답 하나(message id 하나)를 content block마다 한 줄씩 적고 줄마다 그 message의 `usage`를 싣는다: 다 더하면 2–4배가 되고, 앞줄은 stream 중의 부분 값일 수 있어 마지막 줄이 맞다(`server/__tests__/usage-dedup.test.js:2–10`). 구현: message id마다 "지금 세어 둔 몫"을 기억해 두고, 같은 id의 새 줄이 오면 앞선 몫을 빼고(`subtractBucket`) 새 몫을 더한다. 기억은 끝쪽 1000개만 든다(`USAGE_RECONCILE_WINDOW`, `server/lib/token-usage.js:120–132`: transcript 295개에서 중복 줄이 늘 바로 이웃이었다는 측정을 주석이 적는다). 창 밖으로 나간 message는 한 줄만큼 더 세어질 수 있다: 한없이 어긋나지는 않는다. id가 없는 줄은 그대로 센다. test의 case 이름이 증분 읽기의 경계에 걸친 경우까지 든다(`server/__tests__/usage-dedup.test.js:122,138,210,292`).
+- 줄어드는 총량의 처리. compaction이 transcript를 다시 쓰면 총량이 줄 수 있다. `replaceTokenUsage`는 "앞선 값 + 앞선 baseline − 새 값"이 양수면 그것을 baseline으로 남긴다(`db.js:2141–2166`): 유효한 총량은 줄지 않는다. 주석은 이 식이 출처가 다른 두 writer의 값이 번갈아 쓰일 때 baseline을 11배로 부풀린 사고를 적는다(`db.js:2128–2137`): 한 값에 writer가 둘이면 안 된다는 교훈이고, `SubagentStop` 뒤의 scan이 main writer의 model bucket을 건너뛰는 까닭이다(`hooks.js:1573–1580`).
+- 비용은 모두 계산한 값이다. bucket(model·speed·geo·tier)에 가격표를 곱한다(`server/routes/pricing.js`). 저장된 값에 실제인지 추정인지의 표시가 없다. code 실행 시간의 값 하나만 이름에 추정이라는 말이 붙어 있다(`server/routes/pricing.js:200`).
+- 실시간 전달: WebSocket 하나이고 모든 client에 같은 frame을 보낸다(`broadcast`). **순번, 재전송, 구독의 범위, client별 backpressure가 없다.** 30초 ping으로 죽은 연결을 끊는다. client는 0.5초에서 3초까지의 backoff로 다시 붙고(`client/src/hooks/useWebSocket.ts:253–263`), 화면은 frame을 자료가 아니라 "다시 읽어라"는 신호로 쓴다: 300 ms로 묶어 REST를 다시 부른다(`client/src/pages/KanbanBoard.tsx:404–428`). 그래서 frame이 빠져도 다음 frame이나 재접속 때 맞춰진다. SSE는 없다.
+- 분석 집계(`server/routes/workflows.js`): tool의 흐름, subagent의 효과, model의 위임, 깊이별 오류 수(재귀 질의, `:584–600`), 종류별 평균 실행 구간, compaction의 영향, agent의 동시 출현. 모두 `agents`·`events`·`token_usage`의 SQL 집계다. tool의 실행 시간은 transcript의 turn 길이에서 온다: (b).
+- 없는 것: event 순서의 보장과 유실의 탐지, 실제 비용과 추정 비용의 구분, OpenTelemetry(조사 agent가 server와 scripts에서 보지 못했다. `monitoring/` directory는 열지 않았다).
+
+**(사) CLI를 띄우는 기능**(지시 35 §2의 목록 밖이다. 머리말과 grep으로만 보았다). E는 관측만 하지 않는다. CLI를 직접 띄우는 기능이 있다(`server/routes/run.js:1–20`, `server/lib/run-spawner.js:1–31`): 한 번의 실행은 `-p`, 여러 turn은 stream-json 입력, 출력은 언제나 stream-json, 이어 가기는 `--resume`이고, grep에 걸린 줄에서 권한 mode의 기본값은 `acceptEdits`다(`server/lib/run-spawner.js:114–137`. 그 값이 실제로 어떻게 정해지는지는 확인하지 않았다: 5.7). 끝내기는 SIGTERM 뒤 SIGKILL(`:409,417`), 동시 실행의 한도는 10, 늦게 붙은 client를 위한 handle별 기록이 500건이다(머리말). Codex는 app server를 표준 입출력의 JSON-RPC로 몬다(`server/lib/codex-app-server.js:1–26`). 띄운 CLI도 hook을 내므로 같은 수집의 길로 들어온다(머리말 `:27–30`). A–C가 더 깊이 보인 것과 같은 방식이다.
+
+**(아) 화면.**
+
+- 화면(`client/src/pages/`): Dashboard, Sessions, SessionDetail, KanbanBoard, ActivityFeed, Analytics, Workflows, Run, CcConfig, Settings. Workflows의 component는 열셋이다(`client/src/components/workflows/`): `OrchestrationDAG`, `ToolExecutionFlow`, `AgentCollaborationNetwork`, `SubagentEffectiveness`, `WorkflowPatterns`, `ModelDelegationFlow`, `ErrorPropagationMap`, `ConcurrencyTimeline`, `SessionComplexityScatter`, `CompactionImpact`, `SessionDrillIn`, `WorkflowRunsPanel`, `WorkflowStats`. **이름과 import만 확인했다.**
+- Kanban: agent의 상태 넷(working, waiting, completed, error)이나 session의 열로 본다. **waiting 열은 저장된 status가 아니라 client가 `awaiting_input_since`로 만든다**(`client/src/pages/KanbanBoard.tsx:281–283,439`).
+- 장비별·사용자별 filter: 사용자의 개념이 없다. 장비는 "source"(local, remote)와 provider(claude, codex, cursor)의 filter로만 있다(`server/lib/source-filter.js`, `provider-filter.js`: 이름만 확인했다).
+- 반응형: 이름에 responsive가 든 test 파일이 있다(읽지 않았다).
+
+**(자) 공식 hook 문서와의 대조 — [요약]이고 확인된 것이 아니다.** 조사 agent는 Claude Code의 공식 hook 문서(https://code.claude.com/docs/en/hooks)를 2026-12-24에 받았다. page는 308,565자이고 앞의 300,000자를 세 번에 나눠 **요약하는 도구를 거쳐** 읽었다(끝의 8,565자는 읽지 않았다). 아래 오른쪽 열은 그 요약에 나온 것이고 원문의 문장을 대조한 것이 아니다. **이 표의 오른쪽 열은 어느 줄도 AEOS의 설계나 채택의 근거가 아니다: P2-002가 원문과 실제 CLI로 다시 확인한다.** field의 이름과 version의 조건이 특히 그렇다.
+
+| 항목 | E가 하는 것 | 공식 문서 [요약] |
+|---|---|---|
+| hook event | 여덟을 등록한다 | 표에 서른다섯이 있다. 지시 35가 든 열둘이 모두 있다: `PostToolUseFailure`, `SubagentStart`, `StopFailure`, `PermissionRequest` 포함 |
+| tool event의 actor | "agent의 id가 없다"고 보고 추론한다 | subagent가 tool을 부르면 같은 hook이 돌고 입력에 `agent_id`, `agent_type`이 실린다 |
+| subagent의 시작과 끝 | `PreToolUse`(Agent)로 만들고 `SubagentStop`은 이름으로 짐작한다 | `SubagentStart`(`agent_id`, `agent_type`), `SubagentStop`(`agent_id`, `agent_type`, `agent_transcript_path`, `last_assistant_message`, `background_tasks`) |
+| 사용자의 취소 | transcript의 표지 (b) | `Interrupt` event(v2.1.335부터. `source`, `reason`) |
+| API 오류로 끝난 turn | transcript를 다시 읽는다 (b) | `StopFailure`(`Stop` 대신 온다. `error`의 종류에 `rate_limit`, `authentication_failed`, `billing_error`, `server_error` 등) |
+| 허락 요청 | `Notification`의 `permission_prompt` | `PermissionRequest`(`tool_name`, `tool_input`). `Notification`의 `permission_prompt`는 약 6초 기다린 뒤에야 온다 |
+| compaction | `Notification` 문장의 정규식과 transcript (b) | `PreCompact`, `PostCompact`(`trigger`) |
+| `quota_auto_resume_*` | `notification_type` 셋을 막는 종류인가로 가른다 | `Notification`의 종류로 있다(v2.1.234부터). fired는 한도가 풀려 작업을 이어 감, stale은 30분 넘게 잠든 사이에 풀려 Enter를 기다림, disabled는 이어 가지 않고 기다림을 끝냄. 한도를 기다리는 동안 `idle_prompt`는 오지 않는다 |
+| model | transcript (b) | 공통 입력 field `model`(v2.1.345부터. subagent 안에서는 그 subagent의 model) |
+| token과 비용 | transcript (b) | 일반 field로는 없다. `SessionStart`(resume·fork)의 `context_tokens`와, `Agent` 호출의 `PostToolUse` 응답 안의 `usage`("마지막 요청만")뿐이다 |
+| `Stop`의 `stop_reason` | `error`면 error로 둔다(`hooks.js:794`) | 요약에 나온 `Stop`의 입력에 그 field가 없다: **미확인** |
+| handler의 종류 | `command` | `command`, `http`, `mcp_tool`, `prompt`, `agent`. `async: true`인 command hook은 CLI를 막지 않는다 |
+
+조사의 요약(같은 조건이다): E가 (b)로 메운 것 가운데 취소, API 오류, subagent의 귀속, model, compaction은 그 문서에 hook의 자리가 있고, token 사용량은 hook에 없다. token 사용량의 다른 출처로 조사가 든 것은 Agent Dashboard가 보인 CLI의 telemetry 내보내기다(4절 참-1: 그 수단도 확인 전이고 receiver는 별도 승인 뒤다).
+
+Codex와 Google 계열 CLI의 공식 hook·event 지원은 조사하지 않았다. E가 하는 것: Codex의 hooks 파일에 여섯(`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SessionEnd`)을 등록하고(`scripts/install-codex-hooks.js:13–20`), hook은 "깨우는 신호"로만 쓰며 내용은 rollout의 JSONL과 상태 DB, process 목록에서 읽는다(`hooks.js:1444–1500`, `server/lib/codex-ingest.js:1–22`, `server/lib/codex-process-overlay.js:1–7`): (b). Google 계열 CLI의 수집은 없다(server와 scripts에서 걸리는 것은 가격표의 model 이름뿐이다, `db.js:919–922`). 이 저장소의 [CLI capability matrix](../CLI_CAPABILITY_MATRIX.md)(2026-12-19 조사)에는 Claude Code와 Codex의 hook event 목록이 없고 Antigravity CLI의 capability 줄이 없다: 세 provider의 hook·event 지원의 확인은 P2-002, P2-003, P2-004의 일이다.
+
+### 5.5 기술적 장점과 한계
+
+지시 35 §3의 열 관점으로 적는다.
+
+- **구조.** Node process 하나(express, ws, SQLite)와 React client다. 수집의 길은 셋이다: hook의 POST, 파일 읽기(transcript·rollout), 원격에서 밀어 넣기. 큰 파일 둘이 대부분을 가진다: `server/routes/hooks.js` 2865줄, `server/db.js` 2863줄.
+- **자료와 상태.** table 넷이 중심이다. 상태는 status와 기다림 표시(시각, 이유)의 두 층이다. event는 붙이기 전용이다(`db.js:164–243,1232–1254`).
+- **동시성.** 단일 thread다. hook 하나가 동기 transaction 하나이고, 그동안 server 전체가 멈춘다고 주석이 적는다. 무거운 일은 응답 뒤로 미룬다(`hooks.js:536,1488,1550`, `db.js:488`).
+- **성능.** hook은 응답을 기다리지 않아 곧 끝난다(`scripts/hook-handler.js:12–17`). transcript는 변경 확인에 기댄 증분 읽기이고 상한이 있다(32 MiB의 scan, cache 200·4000개: `server/lib/task-progress.js:26–37`, `server/lib/transcript-cache.js:21`). watchdog은 15초 주기다. 모두 code에 적힌 값이고 잰 값이 아니다.
+- **장애의 감지와 복구.** (라). 수집은 "실패해도 CLI를 막지 않는다"가 일관된 원칙이다(`scripts/hook-transport.js:54–96`). 잃은 event는 되찾지 못하고 (b)로 메운다. 복구(다시 시작, 재할당)는 없다.
+- **플랫폼.** CI에서 세 OS의 matrix로 도는 것은 test 한 벌(snapshot 저장소의 test)뿐이고 나머지 test는 ubuntu다. macOS와 Windows의 job은 desktop 쪽이다(이름만 확인했다). process probe는 Windows와 container에서 꺼진다. hook의 명령은 경로의 구분자를 바꿔 적는다(`.github/workflows/ci.yml:98–105,172,292`, `server/lib/session-liveness.js:66`, `scripts/install-hooks.js:16`).
+- **확장과 유지보수.** provider마다 수집의 code가 따로다(Claude는 hook과 transcript, Codex는 rollout, Cursor는 상태 DB). 공통 adapter의 계약이 없고 capability의 표시가 없다.
+- **정합성.** "DB를 다 쓰고 한 번 내보낸다", 자연 key의 중복 제거, baseline이 장치다. 약점은 귀속이 추론이라는 것과 writer 둘의 충돌 이력이다(`hooks.js:800–808`, `db.js:2128–2137`).
+- **event와 중복.** (가), (바). Claude hook에는 중복 제거와 순번이 없다(`hooks.js:567,1414`).
+- **test.** `node:test`이고 server의 test 파일이 123개다. 임시 DB로 server를 띄워 hook을 POST하는 회귀 test가 많고 사고마다 test를 남긴다(주석에 issue 번호가 있다: `server/__tests__/awaiting-subagent-guard.test.js:1–18`). **조사는 test를 실행하지 않았다.**
+- **권한과 범위.** 단일 node, SQLite 하나, 기계 하나의 범위다. **인증·권한·tenant의 모델이 없다**: 기본은 loopback에만 여는 것과 Host 검사이고, 넓게 열 때 선택으로 공유 bearer token 하나를 둔다(`server/lib/security.js:1–18`). 사용자, 역할, 감사가 없다.
+- **A–D와 다른 점.** A–C는 CLI를 직접 띄워 구조화된 stream으로 몰고, D는 terminal과 telemetry 수신이다. E의 중심은 **사용자가 따로 돌리는 CLI를 hook으로 관측하는 것**이다(직접 띄우는 기능도 있으나 A–C와 같은 방식이다: (사)). 상태 규칙의 사고 이력이 주석과 회귀 test에 남아 있다. 반면 hook이 주지 않는 것(사용량, 취소, 오류, subagent의 tool)은 transcript와 process 목록으로 메운다.
+
+### 5.6 AEOS가 참고할 만한 것과 피할 것
+
+조사 agent의 기록은 기술 스물다섯을 한 표로 적었다. 아래는 그것을 1–4절과 같은 꼴(참-n, 피-n)로 다시 번호 붙인 것이다: 조사가 "채택하지 않음"으로 적은 일곱이 피-n이다. 조사의 판정은 5.8에 줄마다 있다.
+
+참고할 만한 것
+
+- **참-1** 기다림에 이유를 붙이고, 어느 event가 어느 기다림을 풀 수 있는가를 규칙으로 두는 것 — `server/db.js:1250–1264`의 `awaiting_reason`, `server/routes/hooks.js`의 각 갈래.
+- **참-2** main이 사용자를 기다리는 동안 subagent의 활동이 그 표시를 지우지 못하게 하는 guard — `clearAwaitingInputRespectingActor`, `subagentIsActorNow`; `server/__tests__/awaiting-subagent-guard.test.js`.
+- **참-3** `Notification`의 `notification_type`으로 사용자가 해야 하는 일인가를 가르는 것(`quota_auto_resume_*` 셋 포함) — `isBlockingNotification`, `BLOCKING_NOTIFICATION_TYPES`, `NON_BLOCKING_NOTIFICATION_TYPES`.
+- **참-4** `SessionStart`의 `source`가 `compact`면 상태를 바꾸지 않는 것 — `server/routes/hooks.js:897–957`.
+- **참-5** 끝난 session에 늦게 온 event가 그 session을 되살리는 것 — `server/routes/hooks.js:622–646`.
+- **참-6** hook의 전달이 CLI를 막지 않는 것(보내고 잊기) — `scripts/hook-handler.js`, `scripts/hook-transport.js`의 `sendHook`.
+- **참-7** hook 설치의 안전 규칙 셋(자기 항목만 바꾼다, handler 파일이 없으면 아무 일도 하지 않는다, container 안에서는 거절한다) — `scripts/install-hooks.js`의 `isOurEntry`, `makeHookEntry`, `isInsideContainer`.
+- **참-8** 사용량 중복 제거: provider의 message id가 key이고, 마지막 기록이 맞으며, 기억하는 창이 한정되어 있는 것 — `server/lib/token-usage.js`의 `rememberUsageContribution`, `subtractBucket`, `USAGE_RECONCILE_WINDOW`; `server/__tests__/usage-dedup.test.js`.
+- **참-9** 줄어든 총량을 baseline으로 보존하는 것과 "한 값에 writer 하나" — `replaceTokenUsage`(`server/db.js:2128–2166`).
+- **참-10** 가격 bucket(model·speed·geo·tier)과 계산한 비용 — `bucketKey`, `server/routes/pricing.js`.
+- **참-11** 오류는 끝에 남아 있을 때만 오류로 두고, 같은 오류는 내용으로 한 번만 세는 것 — `isErrorAtTail`, `server/routes/hooks.js:1852–1880` 부근.
+- **참-12** working인데 오래 조용할 때의 판정에서 빼는 조건(도는 tool이 있으면 뺀다, 진행의 근거가 있으면 뺀다) — `WORKING_IDLE_MS`, `server/routes/hooks.js:1661–1672,1842`.
+- **참-13** probe의 세 값("알 수 없으면 아무것도 바꾸지 않는다")과, process 목록으로 생존을 판정하는 방법 — `server/lib/session-liveness.js`의 `probeLiveCwds`, `livenessReap`.
+- **참-14** 종료의 유실을 watchdog이 닫고 "만들어 낸 종료"로 남기는 것, 잘못 닫으면 다음 event가 되살리는 것 — `livenessReap`(`server/routes/hooks.js:2011–2135`).
+- **참-15** 알림 규칙과 범위별 cooldown, 수집의 길 밖에서 하는 평가 — `server/lib/alerts.js`의 `evaluateEvent`, `sweepTimeRules`, `fireAlert`; `server/routes/hooks.js:1536–1543`.
+- **참-16** frame은 신호이고 자료는 다시 읽는 것, 화면이 짧은 창으로 묶어 다시 읽는 것 — `broadcast`, `client/src/pages/KanbanBoard.tsx:404–428`.
+- **참-17** agent의 tree, session의 drill-down, agent별 Kanban(waiting 열은 기다림 표시에서 만든다) — `buildAgentTree`, `client/src/pages/KanbanBoard.tsx:281–283,439`.
+- **참-18** 분석 화면(tool의 흐름, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, 동시 실행, 협업 network) — `server/routes/workflows.js`의 집계 함수, `client/src/components/workflows/`(이름만).
+
+피할 것
+
+- **피-1** 모르는 `Notification`을 message 문장의 정규식으로 판정하는 것 — `server/routes/hooks.js:103,1008–1041`.
+- **피-2** transcript에서 token 사용량을 읽는 것 — `server/lib/transcript-cache.js`, `server/lib/token-usage.js`.
+- **피-3** transcript를 다시 읽어 오류와 취소를 아는 watchdog — `watchdogTick`, `server/lib/transcript-cache.js:21–39,541–563`.
+- **피-4** subagent의 JSONL, workflow journal, Codex의 rollout과 상태 DB, Cursor의 상태 DB를 읽는 것 — `scanAndImportSubagents`, `server/lib/workflow-ingest.js`, `server/lib/codex-ingest.js`, `server/lib/cursor-state-db.js`(뒤의 셋은 머리만 읽었다).
+- **피-5** hook payload 전체와 prompt의 앞부분을 저장하는 것 — `events.data`, `agents.task`, `sessions.card_prompt_preview`.
+- **피-6** 인증이 없는 기본값, 공유 token 하나로 하는 원격 수집(SSH로 끌어오는 길이 있다고 조사가 적었다: `server/lib/remote-sync.js`의 본문은 읽지 않았다) — `server/lib/security.js`(머리와 목록만 읽었다), `scripts/hook-transport.js`의 `readHookToken`.
+- **피-7** CLI를 `-p`와 stream-json으로 띄우는 기능과 느슨한 기본 권한 mode — `server/lib/run-spawner.js`(머리와 grep만 읽었다).
+
+### 5.7 확인하지 못한 것
+
+- **공식 hook 문서는 요약하는 도구를 거쳐 읽었고 끝의 8,565자를 읽지 않았다.** field의 이름과 version의 조건은 원문과 실제 CLI로 다시 확인해야 한다(P2-002). `Stop`의 `stop_reason`은 요약에서 찾지 못했다.
+- **E의 test는 머리말과 case의 이름을 읽었고 본문의 단언은 읽지 않았다. test를 실행하지 않았다**: 이 절의 어느 문장도 test가 지난다는 뜻이 아니다.
+- CLI를 띄우는 기능(5.4 (사))은 머리말과 grep으로만 보았다: `server/lib/run-spawner.js`·`codex-run-spawner.js`·`server/routes/run.js`의 본문, 권한 mode가 실제로 어떻게 정해지는지, 취소의 동작을 확인하지 않았다.
+- 읽지 않은 source: `server/lib/task-progress.js`·`workflow-ingest.js`의 본문, `server/routes/workflows.js`의 대부분, `server/lib/codex-ingest.js`(1836줄)·`cursor-ingest.js`·`remote-sync.js`의 본문, `server/index.js`, `server/routes/sessions.js`, `cc-discovery.js`·`cc-mutate.js`(설정 화면의 server 쪽), client component의 본문, `mcp/`, `plugins/`, `statusline/`, `vscode-extension/`, `desktop/`, `monitoring/`.
+- `server/routes/hooks.js`의 1110–1440과 1700–2165는 주석과 분기만 읽었다. 줄 번호에 "부근"이라고 적은 곳은 그 범위 안이라는 뜻이다.
+- E의 README와 문서가 주장하는 기능의 목록을 읽지 않았다. "주장하지만 없는 기능"을 가려내지 않았다.
+- Codex와 Google 계열 CLI의 공식 hook·event 지원은 조사하지 않았다(P2-003, P2-004).
+- AEOS 쪽: Worker의 heartbeat와 재접속은 파일이 있는 것만 보았다. 차이 분석의 `IMPLEMENTED_AND_VERIFIED` 표시를 조사 agent가 다시 검증한 것이 아니다.
+- 실행하지 않았으므로 실제 동작은 모른다. 주기, 상한, 창의 크기는 code에 적힌 값이다.
+- agent에게 하는 지시로 읽히는 글: root의 `AGENTS.md`, `CLAUDE.md`, `llms.txt`는 열지 않았다. 읽은 파일의 주석 가운데 지시로 읽히는 것은 없었다고 조사 agent가 적었다.
+
+### 5.8 AEOS에 채택한 설계와 채택하지 않은 설계
+
+**이 항의 "판정" 열과 다음 항은 조사 agent가 아니라 작성 agent(OPS-015)가 적었다.** 6항의 생각 하나하나를 AEOS의 결정 문서(ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog)에 대어 본 것이다. 지금 있는 결정의 대응이고 새 결정이 아니다. 판정의 뜻은 문서 머리의 "판정의 뜻"에 있다.
+
+**"조사의 판정" 열은 조사 agent의 기록 그대로다.** 그 기술이 AEOS에 쓸 만한가에 대한 조사의 의견이고("채택", "바꿔서 채택"은 "쓸 만하다", "꼴을 바꾸면 쓸 만하다"는 뜻이다), 문서 머리의 "판정의 뜻"과 같은 말을 쓰지만 뜻이 다르다. **둘이 다르면 "판정" 열이 기준이다.** 조사가 "채택"이라고 적은 것이 AEOS에 그 결정이 있다는 뜻이 아니고, 어느 열의 어느 말도 AEOS에 구현되어 있다는 뜻이 아니다: 세션·run·hook·사용량의 code는 아직 없다(P2). 아래의 수는 "판정" 열로 센다.
+
+[요약]이라고 적은 것은 공식 문서를 요약으로만 본 것이고(5.4 (자)), P2-002가 확인하기 전에는 근거가 아니다.
+
+| 생각(6항) | 조사의 판정 | 판정 | AEOS의 근거와 다른 점 | 요구사항 | task |
+|---|---|---|---|---|---|
+| **참-1** 기다림에 이유를 붙이고, 어느 event가 어느 기다림을 풀 수 있는가를 규칙으로 두는 것 | 바꿔서 채택 | 갈림 | 기다림을 종류로 가르는 것은 **바꿔서 채택**: 세션 상태가 WAITING_FOR_INPUT·WAITING_FOR_APPROVAL·WAITING_FOR_MODEL·WAITING_FOR_TOOL로 가르고 `RunStatus`가 "무엇을 기다리는가"를 싣는다(ADR-039 결정 7, Runtime 명세). 바꾼 점: 표시 하나에 이유를 붙이는 꼴이 아니라 상태로 가르고, 허락 요청과 입력 요청이 서로 다른 event 종류다(`EventSink`). **어느 event가 어느 기다림을 풀 수 있는가의 규칙은 대응하는 결정 없음**: 세션 상태 모델은 P2-001이 고정한다(Runtime 명세 "P2-001이 고정할 계약" 3) | CC-07 | P2-001, P2-012 |
+| **참-2** main이 사용자를 기다리는 동안 subagent의 활동이 그 표시를 지우지 못하게 하는 guard | 바꿔서 채택 | 갈림 | **guard의 규칙은 대응하는 결정 없음.** 가까운 것: 장애 표의 "Subagent 응답 정체"가 "provider가 내는 subagent event의 마지막 시각(그 surface가 줄 때만)"을 근거로 하고 주지 않으면 UNSUPPORTED로 둔다(Runtime 명세). actor를 추론으로 정하는 부분은 **채택하지 않는다**: 주지 않는 것은 UNSUPPORTED로 적고 꾸며 내지 않는다(관측 명세. Agent Dashboard 피-2와 같은 근거). payload가 actor의 id를 주는지는 [요약]으로만 보았다 | CC-07, CC-06 | P2-001, P2-002, P2-012, P3-006 |
+| **참-3** `notification_type`으로 사용자가 해야 하는 일인가를 가르는 것(`quota_auto_resume_*` 포함) | 채택(규칙) | 갈림 | provider가 준 구조화된 값을 상태의 근거로 삼는 것은 **채택**이고 같은 쪽의 기존 결정이다(가져온 것이 아니다): 장애 표의 "AI 사용량 제한"은 "provider의 구조화된 오류나 event"로 RATE_LIMITED, "사용자 승인 대기"는 허락 요청 event로 WAITING_FOR_APPROVAL이다(Runtime 명세, 결정 7). **어느 값이 어느 상태에 대응하는지와, CLI가 스스로 하는 재개를 어떻게 나타내는지는 대응하는 결정 없음.** `quota_auto_resume_*`의 뜻은 [요약]으로만 보았다. 근거가 없는 값은 UNKNOWN이다 | CC-07 | P2-002, P2-012, P3-005 |
+| **참-4** `SessionStart`의 `source`가 `compact`면 상태를 바꾸지 않는 것 | 채택(규칙) | 대응하는 결정 없음 | **대응하는 결정 없음.** `EventSink`의 event 종류에 compaction이 없고, 실행 중의 compaction을 입력 대기로 보지 않는다는 규칙도 없다. event 종류와 세션 상태 모델은 P2-001이 고정한다. `source`의 값은 [요약]으로만 대조했다 | CC-07 | P2-001, P2-002, P2-012 |
+| **참-5** 끝난 session에 늦게 온 event가 그 session을 되살리는 것 | 바꿔서 채택 | 대응하는 결정 없음 | **대응하는 결정 없음**(끝난 것으로 적힌 세션이 진행의 근거를 다시 보일 때의 규칙에 대해). 가까운 것: event마다 순번이 있다(`EventSink`), 끊김 뒤에는 RECOVERING에서 실제 상태를 맞춰 본다(결정 7), 결과를 모으지 못한 종료는 UNKNOWN이다(장애 표), "서버는 늦은 epoch 이벤트를 효과 없는 기록으로 분리"(Worker 명세: lease가 있는 P3의 것이다). stream이 끊긴 동안과 다시 붙은 뒤의 동작은 P2-001이 정한다("P2-001이 고정할 계약" 4) | CC-07 | P2-001, P2-012 |
+| **참-6** hook의 전달이 CLI를 막지 않는 것(보내고 잊기) | 바꿔서 채택 | 바꿔서 채택 | 관측 명세 "수집하는 쪽이 멈춰도 실행은 멈추지 않는다"(내보내기는 실행의 길 밖에서 하고, 한정된 buffer가 넘치면 버리고 그 수를 센다: telemetry에 대한 문장이다), ADR-039 결정 8. 바꾼 점: E는 잃은 것을 알 길이 없다(재시도, 보관, 순번이 없다). AEOS의 event에는 순번이 있고(`EventSink`), Worker 명세가 "sequence gap replay"와 "오프라인 queue는 서명된 bounded local spool, ACK 후 삭제"를 적는다. hook을 받는 길을 두는가는 참-7의 줄이다 | CC-06, CC-07 | P2-001, P2-013 |
+| **참-7** hook 설치의 안전 규칙 셋(자기 항목만 바꾼다, handler가 없으면 무동작, container 안에서는 거절) | 대응하는 결정 없음 → 결정 대기 | 대응하는 결정 없음 | **대응하는 결정 없음.** Worker가 provider의 hook을 받는 길을 두는 결정이 없다. 지금 닫혀 있는 것: Hook은 목록과 표시까지이고 배포는 BL-077의 답까지 DISABLED_BY_POLICY다(ADR-039 결정 5, 목록 8). 소유자의 실제 Runtime 설정에 쓰는 것은 목록 7(BL-227)의 허락 뒤다(Agent Dashboard 피-6과 같은 자리). 그 결정이 난 뒤에야 이 셋을 볼 차례가 온다 | CC-05 | P2-005, P2-015 |
+| **참-8** 사용량 중복 제거(key는 provider의 message id, 마지막 기록이 맞다, 한정된 창) | 바꿔서 채택 | 대응하는 결정 없음 | **대응하는 결정 없음**(집계의 방법에 대해. Agent Dashboard 피-3과 같은 자리다). 관측 명세의 수집 항목과 값 구분은 무엇을 모으고 어떻게 표시하는지를 정하고, 같은 응답이 여러 번 실릴 때 어떻게 세는지는 정하지 않는다. E의 값의 출처(transcript)는 가져오지 않는다(피-2): 출처가 달라도 같은 문제가 나는지는 P2-013이 그 출처에서 본다 | CC-06 | P2-001, P2-013 |
+| **참-9** 줄어든 총량을 baseline으로 보존하는 것, "한 값에 writer 하나" | 바꿔서 채택 | 대응하는 결정 없음 | **대응하는 결정 없음**(누적값이 줄거나 처음으로 돌아갈 때의 처리에 대해). Agent Dashboard의 5항이 한계로 적은 것(세션을 이어 가면 값이 되돌아간다)과 같은 자리다 | CC-06 | P2-013 |
+| **참-10** 가격 bucket(model·speed·geo·tier)과 계산한 비용 | 바꿔서 채택 | 갈림 | **bucket의 차원은 대응하는 결정 없음**: 사용량은 "종류를 값으로 적는 목록"이고(ADR-039 적용 세부 6) 어느 종류와 차원을 두는지는 P2-001이 정한다. 계산한 금액을 표시 없이 저장하고 보이는 부분은 **채택하지 않는다**: 계산한 값은 ESTIMATED이고 "token에서 계산한 금액을 구독의 결제 금액으로 보이지 않는다"(결정 6, 관측 명세, UI 명세). Trizano 피-4, Agent Dashboard 피-5와 같은 종류다 | CC-06, CC-08 | P2-001, P2-013, P3-002 |
+| **참-11** 오류는 끝에 남아 있을 때만 오류로 두고, 같은 오류는 내용으로 한 번만 세는 것 | 채택(규칙) | 갈림 | 되풀이되는 오류를 한 번으로 세는 것은 **바꿔서 채택**: 장애 표의 "반복적인 오류 및 재시도"는 "같은 분류의 오류가 되풀이된 횟수"를 근거로 한다(Runtime 명세). 바꾼 점: 요약 문장이 아니라 분류로 센다("오류의 분류(문구가 아니라 분류)"). **지나간 오류가 상태를 붙잡지 않는다는 규칙은 대응하는 결정 없음**(FAILED는 "오류로 끝났다"이고, 끝나지 않은 run의 지나간 오류를 어떻게 두는지는 적혀 있지 않다). 그것을 transcript의 끝으로 아는 방법은 피-3이다 | CC-07 | P2-012, P3-005 |
+| **참-12** working인데 오래 조용할 때의 판정에서 빼는 조건 | 바꿔서 채택 | 갈림 | 빼는 조건은 **바꿔서 채택**: SUSPECTED_STALL은 "process는 살아 있는데 진행의 근거가 오래 없고, 기다리는 상태로도 설명되지 않는다"이고, tool이 도는 동안은 WAITING_FOR_TOOL이 먼저다(Runtime 명세의 상태 표와 장애 표). 바꾼 점: 진행의 근거는 구조화된 event, tool의 시작과 끝, 출력이 있었던 마지막 시각이고 transcript 파일의 변화가 아니다. 조용한 시간으로 상태를 입력 대기로 바꿔 적는 부분은 **채택하지 않는다**: 정체의 추정은 SUSPECTED_STALL로 표시하고 알릴 뿐이다(결정 7). 얼마를 "오래"로 볼지는 정해져 있지 않다 | CC-07 | P2-012, P3-005 |
+| **참-13** probe의 세 값("알 수 없으면 아무것도 바꾸지 않는다")과, process 목록으로 생존을 판정하는 방법 | 채택(원칙) / 채택하지 않음(방법) | 갈림 | 세 값은 **채택**이고 같은 쪽의 기존 결정이다(가져온 것이 아니다): `RunStatus`의 생존은 예·아니오·모름이고, UNKNOWN은 "끝난 것으로도 도는 것으로도 치지 않는다"(Runtime 명세). process 목록을 뒤져 CLI를 찾는 방법은 **채택하지 않는다**: Discovered 세션은 "provider가 공식으로 지원하는 목록 조회 수단으로만" 찾고(결정 4), Managed 세션의 process는 Worker가 띄운 것이어서 OS Adapter의 process tree로 안다(Worker 명세). 사용자의 PC에서 process 목록을 읽는가는 별도 승인이다(목록 3) | CC-07, CC-03, XP-02 | P2-006, P2-008, P2-012 |
+| **참-14** 종료의 유실을 watchdog이 닫고 "만들어 낸 종료"로 남기는 것, 잘못 닫으면 다음 event가 되살리는 것 | 바꿔서 채택 | 갈림 | 추정으로 세션의 기록을 끝난 것으로 닫는 부분은 **채택하지 않는다**: 모르는 동안은 DISCONNECTED나 UNKNOWN이고 UNKNOWN은 끝난 것으로 치지 않는다. Managed 세션의 종료는 Worker가 그 process에서 직접 안다(Runtime 명세, 결정 7). **만들어 낸 기록과 받은 event를 구별해 남기는 것은 대응하는 결정 없음.** 되살리는 것은 참-5의 줄이다 | CC-07 | P2-012, P3-005 |
+| **참-15** 알림 규칙과 범위별 cooldown, 수집의 길 밖에서 하는 평가 | 바꿔서 채택 | 갈림 | 알림이 기본 조치라는 것, 알림의 중복을 줄이는 것, 수집을 늦추지 않는 것은 **채택**이고 같은 쪽의 기존 결정이다(가져온 것이 아니다): watchdog의 "조치의 기본은 알림"(Runtime 명세 "P2와 P3의 경계"), "Alerts dedup"과 "수집하는 쪽이 멈춰도 실행은 멈추지 않는다"(관측 명세). **사용자가 알림 규칙을 만드는 화면과 webhook으로 내보내는 것은 대응하는 결정 없음**: 요구사항에 없고, 밖으로 보내는 것은 외부 전송이다(AGENTS.md: 승인 없이 하지 않는다) | CC-07, CC-06 | P3-005 |
+| **참-16** frame은 신호이고 자료는 다시 읽는 것, 화면이 짧은 창으로 묶어 다시 읽는 것 | 이미 있음 + 채택(묶음) | 갈림 | 앞의 것은 **채택**이고 같은 쪽의 기존 구현과 결정이다(가져온 것이 아니다): "event는 알림이다. 놓쳐도 상태는 API에 있다"(`api/CONTRACTS.md`). AEOS의 event에는 E에 없는 순번과 이어 받기가 있다. **화면이 몰려온 event를 묶어 다시 읽는 간격은 대응하는 결정 없음**(Overseer 참-4의 debounce, Paseo 참-6과 같은 자리다) | CC-08 | P2-014 |
+| **참-17** agent의 tree, session의 drill-down, agent별 Kanban | 바꿔서 채택 | 갈림 | tree와 drill-down은 **바꿔서 채택**: 탐색은 장비 → Agent → 세션 → Task → Trace이고 `/agents`, `/sessions`, `/runs/:id`가 그 자리다(UI 명세). 바꾼 점: Agent는 P3의 entity이고 P2는 장비 → 세션 → run까지다. 귀속은 provider가 준 id로만 한다(참-2). 그 프로젝트의 화면을 본뜨지 않는다(UI 명세 "UI original design"). **Kanban 꼴의 화면과 "waiting 열을 기다림 표시에서 만든다"는 구성은 대응하는 결정 없음** | CC-08, CC-03 | P2-014, P3-008, P3-006 |
+| **참-18** 분석 화면(tool의 흐름, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, 동시 실행, 협업 network) | 대응하는 결정 없음 | 대응하는 결정 없음 | **대응하는 결정 없음.** 하위 요구사항과 UI 명세의 화면 열아홉에 없다. 가장 가까운 자리는 Observability의 독립 화면(P6)이다. E의 값 가운데 여럿이 (b)에서 온다(tool의 시간, subagent의 token). "동시 실행"은 평균 구간이고 잰 값이 아니다. 새 제품 요구사항이어서 소유자의 결정이 먼저다(ADR-036): 이 문서는 그것을 요구사항이나 task로 만들지 않는다 | — | P6-004 |
+| **피-1** 모르는 `Notification`을 message 문장의 정규식으로 판정하는 것 | 채택하지 않음 | 채택하지 않음 | 글자를 읽어 상태를 짐작하지 않는다(Runtime 명세 "terminal의 글자를 읽어 상태를 짐작하지 않는다", 오류는 "문구가 아니라 분류"). 근거가 없으면 UNKNOWN이다. 지시 35 §4 "Terminal 출력 문자열만으로 실행 상태 확정 금지". Agent Dashboard 피-4와 같은 종류다 | CC-07 | P2-012 |
+| **피-2** transcript에서 token 사용량을 읽는 것 | 채택하지 않음 | 채택하지 않음 | ADR-039 결정 4("CLI가 자기 용도로 두는 세션 파일이나 credential 파일을 읽어서 찾지 않는다": 세션을 찾는 것에 대한 문장이고, 그 근거가 문서화되지 않은 형식에 기대는 길은 가져오지 않는다는 것이다), Runtime 명세 "terminal의 글자나 CLI의 파일에서 상태를 짐작하지 않는다", 연속성 명세 "Secrets and raw native session excluded". 사용량은 provider와 surface가 주는 범위에서 모으고 주지 않으면 UNSUPPORTED다(관측 명세). 지시 35 §4 "CLI 내부 비공개 데이터 및 세션 파일 직접 분석 금지" | CC-06, CC-03 | P2-013 |
+| **피-3** transcript를 다시 읽어 오류와 취소를 아는 watchdog | 채택하지 않음 | 채택하지 않음 | 피-2와 같은 규칙이다. 진행과 오류의 근거는 구조화된 event다(Runtime 명세 "생존과 진행, 정체"). 같은 사실을 주는 공식 hook이 있는지는 [요약]으로만 보았다: P2-002가 확인한다 | CC-07 | P2-002, P2-012 |
+| **피-4** subagent의 JSONL, workflow journal, Codex의 rollout과 상태 DB, Cursor의 상태 DB를 읽는 것 | 채택하지 않음 | 채택하지 않음 | 피-2와 같은 규칙이다(결정 4). Trizano 피-3, Paseo 피-7의 기록 파일 읽기와 같은 종류다 | CC-03 | P2-002, P2-003 |
+| **피-5** hook payload 전체와 prompt의 앞부분을 저장하는 것 | 채택하지 않음 | 채택하지 않음 | 민감한 prompt의 원문을 telemetry로 모으지 않는다. 장비 밖으로 싣는 것은 기본으로 metadata뿐이고 tool의 인자와 출력, 입력 요청의 본문은 내용이다(ADR-039 결정 8과 목록 15, 관측 명세 "모으지 않는 것", Runtime 명세 `EventSink`). 지시 35 §4 "전체 대화 및 민감한 Prompt의 기본 수집 금지" | CC-06 | P2-001, P2-013 |
+| **피-6** 인증이 없는 기본값, 공유 token 하나로 하는 원격 수집(SSH로 끌어오는 길 포함) | 채택하지 않음 | 채택하지 않음 | Worker의 신원은 mTLS 인증서다(ADR-011, ADR-013). 제어 요청은 Control Plane의 권한 검사와 감사 기록을 거친다(ADR-039 결정 3). 제품은 SSH를 쓰지 않는다(Runtime 명세의 장애 표). Agent Dashboard 피-7과 같은 근거다 | CC-01, CC-08 | P2-012 |
+| **피-7** CLI를 `-p`와 stream-json으로 띄우는 기능과 느슨한 기본 권한 mode | 채택하지 않음(새것 없음) | 채택하지 않음 | `-p`는 기본으로 꺼져 있다(AGENTS.md, [CLI capability matrix](../CLI_CAPABILITY_MATRIX.md)). 사람 없는 실행은 소유자가 그 provider에 대해 ADR-020 C2에 답하기 전에는 DISABLED_BY_POLICY다(결정 5). `RunSpec`의 권한 mode는 보안 명세의 approval policy 안의 값뿐이다(Runtime 명세). 실행에 쓰는 surface는 P2-002–P2-004가 공식 문서로 확인한 것이다 | CC-04, CC-02 | P2-002 |
+
+수: 생각 25개 가운데 채택 0, 바꿔서 채택 1, 채택하지 않음 7, 대응하는 결정 없음 6, 갈림 11. 대응하는 결정 없음: 참-4, 참-5, 참-7, 참-8, 참-9, 참-18. 갈림(일부에 대응하는 결정이 없다): 참-1, 참-2, 참-3, 참-10, 참-11, 참-14, 참-15, 참-16, 참-17. 갈림(대응하는 결정이 없는 부분은 없고 채택하지 않는 부분이 있다): 참-12, 참-13. 조사의 판정으로 세면 채택 4(참-3, 참-4, 참-11, 참-13의 원칙), 바꿔서 채택 11, 채택하지 않음 7, 대응하는 결정 없음 2(참-7, 참-18)이고 참-16은 "이미 있음 + 채택(묶음)"이다: 참-13은 한 줄에 둘이 적혀 있어 채택 쪽에 한 번 셌다.
+
+조사의 판정에 없던 "Node·SQLite·express의 stack을 가져오지 않는다"는 생각의 줄이 아니어서 표에 없다. 근거는 ADR-039 결정 2(runtime 의존성으로 들이지 않는다)와 지시 35 §4 "Reference E의 구현 언어나 Database, Framework를 그대로 도입하지 않는다"다.
+
+### 5.9 관련 AEOS ADR, Requirement ID, Task ID
+
+- ADR: ADR-039(결정 2–8, "별도 승인으로 남는 것" 3·7·8·15, "Reference 기반 구현 정책", "Reference E의 추가"), 그리고 위 표가 든 기존 ADR(ADR-011, ADR-013, ADR-020, ADR-036).
+- Requirement ID(PRD "하위 요구사항"): CC-01, CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02. 새 id는 만들지 않았다.
+- **관련 task** — 그 task가 시작할 때 [ADR-039](../adr/ADR-039.md) "Reference 기반 구현 정책"의 절차를 한다: 이 문서가 같은 commit에서 다룬 범위는 인용해 다시 쓰고, 바뀌었거나 부족한 부분만 더 분석한다. 오른쪽 열은 위 표의 줄이다. 이 표는 6항의 생각에서 뽑은 출발점의 색인이고 전부가 아니다: 여기에 없는 task도 그 절 1항의 두 경우에 들면 같은 일을 한다.
+
+| task | 다시 볼 생각(위 표의 줄) |
+|---|---|
+| P2-001 | 참-1, 참-2, 참-4, 참-5, 참-6, 참-8, 참-10, 피-5 |
+| P2-002 | 5.4 (자)의 표 전체(원문과 실제 CLI로 확인한다), 참-2, 참-3, 참-4, 피-3, 피-4, 피-7 |
+| P2-003 | 피-4, 5.4 (자)의 Codex 문단(E가 등록하는 hook 여섯은 단서다) |
+| P2-005 | 참-7 |
+| P2-006 | 참-13 |
+| P2-008 | 참-13(E의 probe는 Windows와 container에서 꺼진다: 5.5) |
+| P2-012 | 참-1, 참-2, 참-3, 참-4, 참-5, 참-11, 참-12, 참-13, 참-14, 피-1, 피-3, 피-6 |
+| P2-013 | 참-6, 참-8, 참-9, 참-10, 피-2, 피-5 |
+| P2-014 | 참-16, 참-17 |
+| P2-015 | 참-7(hook 목록의 표시까지: 결정 5). E의 설정 화면과 그 server 쪽은 읽지 않았다(5.7) |
+| P3-002 | 참-10 |
+| P3-005 | 참-3, 참-11, 참-12, 참-14, 참-15. E에는 복구가 없다 |
+| P3-006 | 참-2, 참-17. E에 있는 것은 한 CLI 안의 subagent 관측뿐이다: 서로 다른 provider의 협업은 E에 없다 |
+| P3-008 | 참-17 |
+| P6-004 | 참-18(요구사항 밖이다. 가장 가까운 자리로만 적는다) |
+
+**지시 35 §5가 든 task 가운데 E에 대응하는 구현이 없는 것**: P2-004(E에 Google 계열 CLI의 수집이 없다: 5.4 (자))와 P3-003(E에 checkpoint와 인계가 없다. resume은 "다음 event가 오면 되살린다"뿐이다: 5.4 (나)). 이 둘에게 E는 관련 Reference가 아니다. 지시 35 §5의 열두 id는 모두 [task catalog](../TASK_CATALOG.md)에 있다: 번호는 같고 이름은 catalog의 것이 기준이다. 지시가 "P4 이후"로 든 일곱 항목에는 그 이름의 task가 catalog에 없다: 가장 가까운 것은 P4-000·P5-001의 넓힌 구절과 P6-004이고, 이 문서는 그것들을 task로 만들지 않는다.
+
+---
+
 ## 부록: 이번 재확인에서 앞선 조사와 달랐던 곳
+
+A–D의 것이다(소유자 지시 32의 보완). E의 조사는 한 번이어서 여기에 줄이 없다.
 
 1. **Agent Dashboard의 agent 상태 값.** 앞선 조사 D3의 "`agents(… status active|closed …)`"는 `backend/app/models.py`의 주석을 옮긴 것인데, `backend/app/main.py`의 `stop_agent`는 `stopped`도 쓴다(그리고 `closed`와 `stopped`를 함께 "이미 멈춤"으로 본다). 값은 셋이다.
 2. **Overseer의 근거 위치 일부.** 앞선 조사가 근거로 적은 `internal/hub/conns.go`는 그때 열었다는 기록이 없어 이번에 열었고 서술과 일치했다. `agent_catalog.go`, `agent_updates.go`, `ext_skills.go`, `terminal_unix.go`, `ports_*.go`, `internal/top`, `hub/chat*.go`는 지금도 연 기록이 없다(1.7).
@@ -753,9 +1052,12 @@ Trizano에서 온 것은 예외 없이 생각만이다(AGPL-3.0: ADR-039 결정 
 | Trizano | 21 | 3 | 4 | 8 | 4 | 2 |
 | Paseo | 20 | 3 | 3 | 8 | 5 | 1 |
 | Agent Dashboard | 19 | 3 | 1 | 7 | 7 | 1 |
-| 합 | 80 | 13 | 10 | 31 | 19 | 7 |
+| Claude Code Agent Monitor | 25 | 0 | 1 | 7 | 6 | 11 |
+| 합 | 105 | 13 | 11 | 38 | 25 | 18 |
 
 "대응하는 결정 없음"과 "갈림"의 줄은 그 기능을 구현하는 task가 시작할 때 ADR-039 "Reference 기반 구현 정책"의 절차(3–5단계)에서 다시 본다. **그 task의 설계로 정하는 것은 그 결정이 그 task의 몫인 줄뿐이다**(AGENTS.md "운영 방식"의 자율 진행이 든 범위). 줄의 대상이 소유자의 결정이나 별도 승인에 걸린 것이면 그 결정이나 승인 뒤에 정한다: 그 줄이 든 ADR-039 목록의 번호나 규칙이 그것을 말한다(지금의 표에서는 Overseer 참-12의 서명·channel·배포·rollout과 피-3, Trizano 참-9의 배포와 rollout, 피-7의 실제 설정에 쓰는 부분, Paseo 참-8과 참-11, Agent Dashboard 참-4와 참-7). 다른 Phase의 일로 적힌 것(Overseer 참-7의 임계에 따른 조치: P3)은 그 Phase의 task가 정한다. task가 적히지 않은 줄(Overseer 참-10, Paseo 참-11, Paseo 피-8)은 어느 task의 일로도 잡혀 있지 않고, 이 문서는 그것을 task로 만들지 않는다. 이 문서가 그 답을 미리 정하지 않는다.
+
+Claude Code Agent Monitor의 줄(2026-12-24, 지시 35로 더했다)에도 같은 규칙이다. 그 줄의 수는 5.8의 "판정" 열로 센 것이고 "조사의 판정" 열은 세지 않았다. 갈림이 많은 것은 조사의 한 줄이 규칙과 그 방법을 함께 담고 있어서다. 대상이 소유자의 결정이나 별도 승인에 걸린 줄: 참-7(hook을 받는 길과 설치: ADR-039 목록 7·8, BL-077·BL-227), 참-13의 process 목록 읽기(목록 3), 참-15의 사용자가 만드는 알림 규칙과 webhook, 참-18의 분석 화면(둘 다 새 제품 요구사항이어서 ADR-036대로 소유자의 결정이 먼저다). 참-2·참-3·참-4와 피-3이 기대는 공식 hook의 field는 [요약]으로만 보았다: P2-002가 확인한 뒤에야 그 줄들을 설계의 근거로 쓴다.
 
 ## 옮기면서 바꾼 것
 
@@ -768,3 +1070,15 @@ Trizano에서 온 것은 예외 없이 생각만이다(AGPL-3.0: ADR-039 결정 
 - loopback 주소의 숫자 표기 둘을 "loopback 주소"로 바꿨다(이 저장소는 주소의 숫자를 적지 않는다).
 - 8항, 9항, "한눈에", "판정의 뜻", "8–9항의 수", 이 절은 조사 agent의 기록에 없던 것이고 작성 agent가 더했다.
 - 3차 독립 리뷰 뒤(2026-12-24)에 "읽는 법"의 표시 없는 문장의 뜻을 읽은 깊이에 맞게 고쳐 적었다(기록의 글은 "표시가 없는 문장은 code에서 본 것이다"였다). 본문을 읽지 않은 함수의 동작을 적은 문장 다섯(1.4 (다), 2.4 (다)·(라)·(사), 4.4 (나))과 그것을 가리키는 2.6·2.8의 피-4 줄에 표시를 붙였다. Reference 저장소를 다시 열지 않았다: 조사 agent의 기록이 적은 깊이(2항)와 7항에만 대었다. 서술 자체는 고치지 않았다.
+
+**Reference E(5절)를 옮기면서 바꾼 것**(2026-12-24, OPS-015). 조사 agent의 기록(이 task의 증거가 그 읽은 깊이의 표와 확인하지 못한 것의 목록을 함께 싣는다)을 5절로 넣으면서 다음을 바꿨다. 그 밖의 내용, 읽은 범위, (a)·(b)의 표시, "확인하지 못한 것"은 그대로다.
+
+- 기록의 "나"를 "조사 agent"로 바꿨다.
+- 기록의 항 열을 이 문서의 아홉 항에 맞췄다: 기록의 "영역별: E가 실제로 하는 것"과 "공식 지원 대조"가 5.4, "열 관점"의 표가 5.5(줄글로 풀었다), "AEOS와의 비교"의 표가 5.6과 5.8, "Task ID의 대응"이 5.9다. 기록의 "보고 일곱 항목"(지시 35 §8의 보고)은 옮기지 않았다: 이 task의 증거에 있다.
+- 기록의 기술 스물다섯에 번호(참-1–참-18, 피-1–피-7)를 붙였다: 조사가 "채택하지 않음"으로 적은 일곱이 피-n이고, 한 줄에 원칙과 방법의 판정을 함께 적은 줄(참-13)은 한 줄 그대로 두었다. 기록의 번호와의 대응은 이 task의 증거에 있다.
+- 기록의 "판정"은 5.8의 "조사의 판정" 열에 그대로 두고, 이 문서의 "판정의 뜻"에 따른 판정을 작성 agent가 따로 적었다. 기록의 "A–D가 이미 준 것" 열은 "AEOS의 근거와 다른 점" 열 안에서 1–4절의 줄을 가리키는 말로 옮겼다.
+- 공식 hook 문서와의 대조에 [요약]의 표시를 붙이고, 그것이 확인된 것이 아니라는 문장을 5.4 (자), 5.7, 5.8에 적었다. 기록도 같은 한계를 적었다: 표시와 자리는 작성 agent가 더했다.
+- 그 프로젝트의 글자 그대로의 문구를 설명으로 바꿨다: 주석의 짧은 인용 둘, CI job의 이름 하나, 값의 이름에 붙은 말 하나. 식별자는 남겼다. source code, test의 본문, 화면의 글과 asset은 옮기지 않았다.
+- process를 찾는 데 쓰는 OS 명령과 경로의 표기를 "process 목록"과 "process별 작업 directory 조회"로 바꿨다.
+- 5.3의 `broadcast`의 줄 번호와 `token-usage.js`의 세 식별자의 줄 번호는 기록에 없거나 묶여 있던 것을 작성 agent가 그 commit의 clone에서 확인해 적었다(읽기만 했다). 그 밖에 작성 agent가 clone에서 한 것은 인용한 `파일:줄`이 그 commit에 있는 파일이고 줄이 파일의 길이 안인지의 대조와, 5.3의 식별자가 적힌 줄에 있는지의 대조뿐이다: 기록의 서술을 다시 읽어 확인한 것이 아니다.
+- 5.5의 "A–D와 다른 점", 5.8의 "판정" 열과 수, 5.9는 조사 agent의 기록에 없던 것이고 작성 agent가 더했다(5.5의 그 항은 기록의 보고에서 옮겼다).
