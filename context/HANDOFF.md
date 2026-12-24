@@ -13,6 +13,12 @@
 - 다음 세션과 다른 provider가 알아야 할 것: 리뷰를 요청하기 전에 자체 점검을 적는다. reviewer 둘을 할 수 있으면 같은 commit에서 함께 돌린다. 두 결과를 다 받은 뒤에(예외 없이) 공통 원인을 묶어 고친다. 재리뷰에는 바뀐 commit 범위를 더해 주고 그 reviewer는 자기 앞 보고서를 본다(작성자의 설명은 주지 않는다). reviewer의 high·medium을 작성자가 낮추거나 backlog로 옮기지 않는다. 3차가 필요하면 원인을 PR에 적고, 같은 원인이 되풀이되면 구조를 다시 본다. 횟수를 이유로 merge하지 않는다.
 - 이 지시는 진행 중이던 개발(PR #45, P1-003E)을 멈추지 않는다. 그 PR에 바로 적용하라는 지시이고(§8), 적용한 기록은 그 PR에 적는다: 이 글을 쓴 때에는 아직 거기에 없다.
 
+## OPS-013 인계 (Command Center, Runtime 계약, Cross-Platform: ADR-039·ADR-040)
+- **2026-12-24: IN_REVIEW, DONE이 아니다.** 소유자 지시 28·29·30을 결정·요구사항·명세 수준의 계약·task로 옮긴 **문서 작업**이다(branch `agent/OPS-013-1`, base `cb37a8b`). 제품 code, 검증 script, workflow, 정책의 글은 바꾸지 않았다. 독립 리뷰와 PR은 이 글을 쓴 때에 아직 없다. P1의 범위와 P1 gate는 그대로이고 P2의 구현은 P1 gate의 통과와 승인 뒤에 시작한다.
+- 기준이 있는 곳: 결정은 [ADR-039](../docs/adr/ADR-039.md)(Command Center와 Runtime 계약. **별도 승인으로 남는 것**의 목록이 여기 한 번 있다)와 [ADR-040](../docs/adr/ADR-040.md)(지원 목표, OS Adapter, 검증 상태). 계약은 [Runtime 명세](../docs/specifications/RUNTIME.md) "Command Center 계약", 기능별 차이와 **플랫폼 표**는 [차이 분석](../docs/architecture/COMMAND_CENTER_GAP.md), 요구사항(CC·XP·PV)은 [PRD](../docs/PRD.md), task는 [task catalog](../docs/TASK_CATALOG.md) "지시 28·29·30으로 더하거나 넓힌 task".
+- 다음 세션과 다른 provider가 알아야 할 것: (1) P2의 첫 개발 task는 P2-001 그대로이고 OS 경계의 분석이 runtime adapter보다 먼저다(P2-001 → P2-006 → P2-002–P2-004). (2) P2는 상태 수집과 이름으로 지정한 Worker 위의 단일 run까지다: 배정·lease·fencing·checkpoint·복구는 P3다. (3) 확인하지 않은 capability는 UNVERIFIED이고 꺼 둔다. CLI의 내부 세션·credential 파일을 읽지 않는다. (4) 실행 시간이나 CPU만으로 run을 끝내지 않는다. (5) 플랫폼에 닿는 task는 도달할 검증 상태와 증거를 적고 플랫폼 표를 갱신한다. 표가 받치지 않는 플랫폼을 지원한다고 적지 않는다. 장비가 없어 남은 검증은 backlog이고 gate를 막지 않는다. (6) Windows는 지금 build와 vet만 지난다(BUILD_VERIFIED): 구현은 P2-007이다.
+- 남은 것: backlog registry에 할 변경은 [목록](evidence/OPS-013/backlog_changes.md)으로만 있다(registry가 main에 없다: OPS-009). registry가 들어온 뒤 반영한다. 소유자 지시 28–30의 원문 기록(`audits/2026-12-24_OWNER_INSTRUCTION_28.md`–`30.md`)은 OPS-012가 더한다: 그것이 main에 들어오기 전에는 두 ADR의 그 link가 죽어 있다. 검증과 자체 점검은 [증거](evidence/OPS-013/README.md).
+
 ## P1-001C 인계
 - **2026-12-23: DONE** — [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42)는 소유자의 "42 승인. merge 진행해줘." 뒤에 agent가 `--match-head-commit 8ff007e`로 squash merge했다(2026-12-22T15:11:42Z, main `b9f7638`, main의 tree가 `8ff007e`의 tree와 같다: `65a70a9d068a`). main CI run 51092177890 성공. 아래 줄들은 merge 전의 기록이다.
 - **지금 (2026-12-22 밤)**: [PR #42](https://github.com/heracles-jo/ai-engineering-os/pull/42). **PR #38(`agent/P1-001D-2`) 위에 쌓은 PR이다**: 그 branch를 지우면 이 PR이 merge 없이 닫힌다. #38이 main에 들어가면 base를 main으로 바꾼다. IN_REVIEW, DONE이 아니다.
