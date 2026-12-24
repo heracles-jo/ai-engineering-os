@@ -131,7 +131,7 @@ ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 �
 
 **commit.** `c473578`(구현자의 첫 수정), `f55f7c7`(구현자의 후속 수정: HTTP/1.1의 끝맺음 기한) — 둘 다 구현자의 작업 파일을 내용 그대로 commit했다. `432f295`는 P1-004K의 head(`294843a`: 문서만 바뀐 commit)를 합친 것이다. 그 뒤의 commit이 ADR-019의 문장 둘과 이 절이다.
 
-**리뷰 전에 조정 agent가 물은 것.** 첫 수정(`c473578`)을 commit한 뒤, 리뷰에 올리기 전에 구현자에게 물었다: frame마다 기한을 풀면, handler가 돌아간 뒤 응답을 끝내는 쓰기는 무엇이 끊는가. 구현자가 test로 HTTP/1.1에서 끝맺음 쓰기의 한도가 없어진 것을 재현했고(읽지 않는 상대에게 11초 뒤에도 쓰는 중) 고쳤다(위 "후속 확인" 절). HTTP/2에서 연결의 쓰기 자체가 막히면 stream의 끝(END_STREAM)과 reset도 그 뒤에서 기다린다는 것은 이 변경 전의 code에서도 같다고 구현자가 재현했다: 이 PR이 만든 것이 아니고 이 PR이 고치지도 않는다. ADR-019 한계 14에 적었고 registry에 올린다.
+**리뷰 전에 조정 agent가 물은 것.** 첫 수정(`c473578`)을 commit한 뒤, 리뷰에 올리기 전에 구현자에게 물었다: frame마다 기한을 풀면, handler가 돌아간 뒤 응답을 끝내는 쓰기는 무엇이 끊는가. 구현자가 test로 HTTP/1.1에서 끝맺음 쓰기의 한도가 없어진 것을 재현했고(읽지 않는 상대에게 11초 뒤에도 쓰는 중) 고쳤다(위 "후속 확인" 절). HTTP/2에서 연결의 쓰기 자체가 막히면 stream의 끝(END_STREAM)과 reset도 그 뒤에서 기다린다는 것은 이 변경 전의 code에서도 같다고 구현자가 재현했다: 이 PR이 만든 것이 아니고 이 PR이 고치지도 않는다. (2026-12-25 고침, Codex CLI의 L2: 구현자가 test로 본 것은 handler가 돌아간 뒤에도 연결의 쓰기가 막혀 있어 끝맺음이 나가지 못하는 것이고, reset이 그 뒤에서 기다린다는 것은 표준 library의 source로 읽은 설명이다. reset되지 않는 것을 실제 연결에서 잰 것은 그 뒤의 두 reviewer다.) ADR-019 한계 14에 적었고 registry에 올린다.
 
 **조정 agent의 실행**(loopback과 Docker가 되는 장비, macOS arm64, Go 1.27.5. 다른 검사와 리뷰가 함께 돌아 load average 24쯤이었다). 대상은 `432f295`의 code다(그 뒤의 commit은 문서만 바꾼다).
 
@@ -154,7 +154,7 @@ ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 �
 | 이 head | 11초 동안 keepalive 4번, 끊기지 않음 | 11초 동안 keepalive 4번, 끊기지 않음 |
 | `events.go`만 이 task 전(`294843a`)의 것으로 바꿈 | 11초 동안 keepalive 4번 | **1.00초에 reset**(`stream error: … INTERNAL_ERROR`), keepalive 0번 |
 
-즉 결함은 실제 연결에서 쓰기 한도 시각에 나타나고, 이 수정 뒤에는 쓰기 한도(1초)와 서버의 쓰기 한도(4초)를 모두 넘겨도 stream이 산다. 한 번씩 돌린 것이고 실제 시계에 기댄다. 읽지 않는 상대를 끊는 쪽은 실제 socket에서 보지 않았다(socket buffer가 차야 쓰기가 막힌다): 그 약속은 구현자의 pipe 위 test가 붙든다.
+즉 결함은 실제 연결에서 쓰기 한도 시각에 나타나고, 이 수정 뒤에는 쓰기 한도(1초)와 서버의 쓰기 한도(4초)를 모두 넘겨도 stream이 산다. 한 번씩 돌린 것이고 실제 시계에 기댄다. 읽지 않는 상대를 끊는 쪽은 실제 socket에서 보지 않았다(socket buffer가 차야 쓰기가 막힌다): 그 약속은 구현자의 pipe 위 test가 붙든다. (2026-12-25 고침, Codex CLI의 L1: 괄호의 말은 HTTP/1.1의 것이다. HTTP/2에서는 stream의 흐름 제어 창이 다해도 쓰기가 막히고, 구현자의 `TestBlockedEventStreamTLS`가 그 경우를 본다.)
 
 **ADR-019에 더한 문장.** 구현자가 제안한 문장을 바탕으로 조정 agent가 썼다. 결정 8의 첫 문단 끝과 한계 14의 끝에 날짜를 달아 더했고 앞의 글은 지우거나 고치지 않았다. 구현자의 제안과 다른 점: 결함이 어떻게 드러났는지(HTTP/1.1에서는 왜 드러나지 않았는지, 누가 어떻게 재현했는지, 실제 브라우저로 본 것은 아니라는 것)와 받지 않는 reader가 10초 뒤 끊기는 것이 protocol마다 어떤 꼴인지를 더 적었다. [ADR-024](../../../docs/adr/ADR-024.md) 결정 2의 문장("event stream은 응답을 시작하면 쓰기마다 제 한도를 쓴다")은 그대로 맞아 고치지 않았다.
 
@@ -173,6 +173,7 @@ ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 �
 | 회차 | commit | reviewer A | reviewer B |
 |---|---|---|---|
 | 1차 | `37636b8` | PASS — high·medium 없음, low 4(L1–L4) | PASS — high·medium 없음, low 4(L1–L4) |
+| 2차 (바뀐 범위) | `e4a7fe8` | PASS — L1·L3 닫힘, L2·L4는 registry 등록이 남아 열림(low), 새 low 1(N1) | PASS — L1·L3·L4 닫힘, L2는 registry 등록이 남아 열림(low), 새 low 2(N1, N2) |
 
 두 reviewer 모두 변형을 저장소 밖에서 직접 넣어 표의 test가 잡는 것을 보았고(A 여덟, B 열), loopback의 실제 TLS 연결에서 제품의 한도 그대로(쓰기 10초, keepalive 15초, 서버 30초) 50초를 읽었다: 이 head는 두 protocol 모두 keepalive가 15·30·45초에 오고 끊기지 않았고, `events.go`만 이 task 전의 것으로 바꾸면 HTTP/2가 10.00초(A), 10.01초(B)에 reset됐다.
 
@@ -200,3 +201,16 @@ ADR-024 결정 2의 “event stream은 응답을 시작하면 쓰기마다 제 �
 | `make check` | 0 |
 
 `make test-integration`은 이 commit에서 다시 돌리지 않았다(바뀐 것은 test 파일의 칸 하나의 형이고 `-tags integration`의 vet이 통과한다. CI가 돈다). 구현자가 적은 것(단언 하나를 일부러 뒤집어 실패시키면 race 보고 없이 그 실패만 나온다)은 조정 agent가 다시 해 보지 않았다.
+
+**Claude Code가 쓴 범위의 첫 reviewer (Codex CLI, `e4a7fe8`).** 위에서 "아직 하지 않았다"고 적은 리뷰다. Codex CLI v0.179.0(model `gpt-6.3-astra`, reasoning effort high: 실행 log의 머리에서 조정 agent가 읽었다)이 `37636b8`과 `e4a7fe8`의 ADR-019 문장과 이 문서의 조정 agent 절을 읽었다. 판정은 **FAIL**: medium 2, low 2. 덧붙이기만 했는지(`294843a`의 두 줄이 지금 두 줄의 앞머리와 같은지)는 통과로 적었고, 소유자의 명시 승인이 필요하다는 것에 동의했다.
+
+| 지적 | 등급 | 처분 (이 절의 commit. 그 reviewer의 확인을 기다린다) |
+|---|---|---|
+| Codex M1 — 한계 14의 HTTP/2 예외는 결정 8의 두 문장만이 아니라 결정 7("시작된 쓰기는 10초 안에 끝나거나 끊긴다")과 한계 5("25초쯤")에도 닿는데 적지 않았다 | medium | 한계 14에 적었다: 그 둘도 그 경우에는 성립하지 않는다는 것, 걸려 있는 것은 허락받고 시작한 한 묶음이지 끝난 세션으로 시작한 새 묶음이 아니라는 것, 늦어지는 상한은 정해져 있지 않고 재지 않았다는 것 |
+| Codex M2 — "event를 잃지는 않고 늦는다", "잃는 event는 없다"가 보존 범위의 조건 없이 적혀 있다 | medium | 두 곳 모두 고쳤다: 들고 온 자리가 최근 1000개 안이면 그 뒤부터 받고, 벗어나면 `resync`로 상태를 다시 읽는다(결정 3·6, 한계 3·16). 저장된 상태를 잃지 않는다는 것과 event가 모두 전달된다는 것을 갈라 적었다 |
+| Codex L1 — 이 문서의 "socket buffer가 차야 쓰기가 막힌다"는 HTTP/1.1의 말이다 | low | 그 문장에 날짜를 달아 덧붙였다 |
+| Codex L2 — 구현자가 "reset도 기다린다"를 재현했다고 적은 것은 실험이 보인 것보다 넓다 | low | 그 문장에 날짜를 달아 덧붙였다 |
+| reviewer A의 N1, reviewer B의 N2 — "(브라우저는 읽는다)"는 이 task에서 잰 것이 아니다 | low, low | 한계 14의 그 괄호를 고쳤다 |
+| reviewer B의 N1 — TLS에서는 닫는 알림에 5초까지 더 걸려, 끝 chunk의 기한이 유예보다 짧아도 유예를 다 쓴다(가상 시계의 test 틀) | low | 한계 14에 한 문장으로 적었고 registry의 그 줄에 싣는다(기록 commit) |
+
+reviewer A는 2차에서 한계 14의 두 구절을 실제 loopback TLS 연결에서 더 쟀다고 적었다(걸려 있는 9초 동안 세션 확인이 더 일어나지 않았다, 서버의 `Close`가 바로 끝냈다). reviewer B는 고치기 전의 test 파일에서는 실패하는 단언에 race 보고가 붙고 고친 파일에서는 붙지 않는 것을 다시 보았다고 적었다(L3을 닫았다). 이 절의 commit은 문서만 바꾼다: 돌린 것은 `validate_bundle.py`, `make docs-check`, `git diff --check`다.
