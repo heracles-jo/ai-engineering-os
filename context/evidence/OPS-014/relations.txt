@@ -1,4 +1,4 @@
-base: 60c235b. items new or changed since then: 49 (new 3).
+base: 60c235b. items new or changed since then: 50 (new 4).
 
 BL-010  READY, no, target P1, task OPS-010
   dependencies name: -
@@ -19,14 +19,14 @@ BL-027  READY, merge, target P1, task OPS-010
   other fields name: OPS-009[activation_condition,note,target_milestone], OPS-010[activation_condition,note], BL-088[acceptance_criteria,note,authorization_reading,approval_reason], P0-002[members], P1-001A[members], P1-004D[members], P1-005B[members], P1-007[members,title], BL-156[note], OPS-014[note], P1-001D[description]
   named by items:    BL-010[protected_reading], BL-123[protected_reading], BL-153[protected_reading], BL-156[protected_reading], BL-175[protected_reading], BL-212[protected_reading], BL-214[protected_reading]
   named by tasks:    OPS-010[backlog_ids,note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:7, HANDOFF.md:1, README.md:14, ready_members.md:2
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:7, HANDOFF.md:1, README.md:15, ready_members.md:2
 
 BL-035  BLOCKED, merge, target P2, task None
   dependencies name: BL-236(NEEDS_APPROVAL), BL-245(NEEDS_APPROVAL), P2-001(not a registry item or active task), P2-006(not a registry item or active task), P2-007(not a registry item or active task), P2-010(not a registry item or active task)
-  other fields name: BL-067[members,note], BL-090[members,note], BL-096[members,note], BL-098[members,note,authorization_reading], BL-109[members,note], BL-187[members,note,authorization_reading], BL-045[note], BL-047[note,description], BL-056[note], BL-086[note], BL-241[note,description], BL-247[note,description,authorization_reading,approval_reason], BL-264[note,description], OPS-013[note,deferral_reason], OPS-014[note,deferral_reason], BL-049[authorization_reading,approval_reason], BL-259[authorization_reading,approval_reason]
+  other fields name: BL-067[members,note], BL-090[members,note], BL-096[members,note], BL-098[members,note,authorization_reading], BL-109[members,note], BL-187[members,note,authorization_reading], BL-045[note], BL-047[note,description], BL-056[note], BL-086[note], BL-237[note], BL-241[note,description], BL-247[note,description,authorization_reading,approval_reason], BL-250[note], BL-264[note,description], OPS-013[note,deferral_reason], OPS-014[note,deferral_reason], BL-049[authorization_reading,approval_reason], BL-259[authorization_reading,approval_reason]
   named by items:    BL-045[dependencies,note], BL-056[note,authorization_reading], BL-067[note], BL-086[note], BL-090[note], BL-091[start_reading], BL-096[note], BL-098[note], BL-109[authorization_reading,start_reading], BL-116[note], BL-187[note], BL-192[note], BL-211[members], BL-236[note,description,approval_reason], BL-245[note], BL-247[description], BL-264[description]
-  named by tasks:    P1-001E[note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:19, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:23, backlog_changes.md:9
+  named by tasks:    OPS-014[note], P1-001E[note]
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:20, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:29, backlog_changes.md:9
 
 BL-045  NEEDS_APPROVAL, decision, target P2, task None
   dependencies name: BL-035(BLOCKED), BL-236(NEEDS_APPROVAL)
@@ -47,14 +47,14 @@ BL-055  NEEDS_APPROVAL, decision, target P2, task None
   other fields name: BL-267[acceptance_criteria,note,description], P1-004B[acceptance_criteria,members,description], P1-006[acceptance_criteria,members,note,description], P1-001C[members,description], OPS-013[note], OPS-014[note,description], P1-001E[note], P1-003D[note,description], BL-123[description], OPS-003[description], P1-001D[description,deferral_reason], P1-002[description], P1-002B[description], P1-002C[description,deferral_reason], P1-003J[description], P1-004A[description], P1-004C[description,deferral_reason], P1-004E[description,deferral_reason], P1-004F[description]
   named by items:    BL-084[dependencies,activation_condition,note], BL-120[dependencies,activation_condition,note], BL-121[dependencies,activation_condition,note], BL-122[dependencies,activation_condition,note], BL-123[members,note,description,authorization_reading], BL-267[dependencies,activation_condition,acceptance_criteria,members,note,description,authorization_reading,deferral_reason,target_milestone,title]
   named by tasks:    OPS-014[acceptance,note], P1-004F[blocked_on,note], P1-004G[blocked_on,note], P1-004H[blocked_on,note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:11, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:43
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:12, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:48
 
 BL-058  READY, merge, target P1, task OPS-010
   dependencies name: -
   other fields name: OPS-009[activation_condition,note,target_milestone], OPS-010[activation_condition,note], BL-037[acceptance_criteria,note], BL-056[acceptance_criteria,note], BL-269[acceptance_criteria,note], P1-001D[acceptance_criteria,members,note], P1-001C[members,title], P1-003D[members], BL-088[note], OPS-014[note]
   named by items:    BL-010[protected_reading], BL-037[acceptance_criteria,note,authorization_reading,protected_reading], BL-123[protected_reading], BL-153[protected_reading], BL-156[protected_reading], BL-175[protected_reading], BL-212[protected_reading], BL-214[protected_reading], BL-269[note,description,deferral_reason]
   named by tasks:    OPS-010[backlog_ids,acceptance,note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:11, HANDOFF.md:1, PROJECT_STATUS.md:1, README.md:31, ready_members.md:1
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:11, HANDOFF.md:1, PROJECT_STATUS.md:1, README.md:32, ready_members.md:1
 
 BL-061  NEEDS_APPROVAL, decision, target P3, task None
   dependencies name: P3-001(not a registry item or active task)
@@ -142,10 +142,10 @@ BL-153  BLOCKED, no, target P1, task OPS-010
 
 BL-156  READY, no, target P1, task OPS-010
   dependencies name: -
-  other fields name: OPS-009[activation_condition,note,target_milestone], OPS-010[activation_condition,note,protected_reading], OPS-014[acceptance_criteria,note,authorization_reading], OPS-003[members,note,description], OPS-004[members,note,description], OPS-006[members,note,description,deferral_reason], OPS-007[members,note], OPS-008[members,note,description], P1-002C[members,note], P1-003E[members,note], P1-004B[members,note], P1-004C[members,note], P1-006[members,note], P1-001E[note], P1-GATE[description], BL-027[protected_reading], BL-058[protected_reading], BL-091[protected_reading]
-  named by items:    BL-027[note]
+  other fields name: OPS-009[activation_condition,note,target_milestone], OPS-010[activation_condition,note,protected_reading], BL-270[acceptance_criteria,members,note,description,authorization_reading,protected_reading,title], OPS-014[acceptance_criteria,note,description], OPS-003[members,note,description], OPS-004[members,note,description], OPS-006[members,note,description,deferral_reason], OPS-007[members,note], OPS-008[members,note,description], P1-002C[members,note], P1-003E[members,note], P1-004B[members,note], P1-004C[members,note], P1-006[members,note], P1-001E[note], P1-GATE[description], BL-027[protected_reading], BL-058[protected_reading], BL-091[protected_reading]
+  named by items:    BL-027[note], BL-270[members,note,description,title]
   named by tasks:    OPS-010[backlog_ids,note], OPS-014[note,delivery]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:13, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:45, ready_members.md:3
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:18, HANDOFF.md:3, PROJECT_STATUS.md:1, README.md:80, ready_members.md:4
 
 BL-164  NEEDS_APPROVAL, decision, target P2, task None
   dependencies name: P2-002(not a registry item or active task), P2-003(not a registry item or active task)
@@ -187,7 +187,7 @@ BL-214  READY, no, target P1, task OPS-010
   other fields name: OPS-009[activation_condition,acceptance_criteria,note,description,deferral_reason,target_milestone,title], OPS-010[activation_condition,acceptance_criteria,note,description,protected_reading,deferral_reason], OPS-014[acceptance_criteria,note], BL-039[members], BL-105[members,authorization_reading], BL-199[members], BL-168[note], BL-181[note], BL-027[protected_reading], BL-058[protected_reading], BL-091[protected_reading]
   named by items:    -
   named by tasks:    OPS-009[delivery], OPS-010[backlog_ids,note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:11, README.md:13, ready_members.md:1
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:11, README.md:14, ready_members.md:1
 
 BL-224  SCHEDULED, no, target P7, task None
   dependencies name: BL-059(NEEDS_APPROVAL), BL-116(SCHEDULED)
@@ -200,8 +200,8 @@ BL-225  NEEDS_APPROVAL, decision, target P2, task None
   dependencies name: -
   other fields name: P2-013[activation_condition], P6-004[activation_condition,note,description], BL-126[note,description], BL-261[note], OPS-013[note,deferral_reason], OPS-014[note,deferral_reason]
   named by items:    BL-126[note,authorization_reading], BL-261[members,note,description,authorization_reading,approval_reason]
-  named by tasks:    -
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:7, HANDOFF.md:1, README.md:8, backlog_changes.md:4
+  named by tasks:    OPS-014[note]
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:8, HANDOFF.md:1, PROJECT_STATUS.md:1, README.md:13, backlog_changes.md:4
 
 BL-236  NEEDS_APPROVAL, decision, target P2, task None
   dependencies name: BL-245(NEEDS_APPROVAL), P2-001(not a registry item or active task)
@@ -215,7 +215,7 @@ BL-239  SCHEDULED, merge, target P2, task None
   other fields name: BL-116[note], OPS-014[note]
   named by items:    -
   named by tasks:    OPS-014[note]
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:6, PROJECT_STATUS.md:1, README.md:13, backlog_changes.md:1
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:6, PROJECT_STATUS.md:1, README.md:14, backlog_changes.md:1
 
 BL-241  SCHEDULED, no, target P2, task None
   dependencies name: -
@@ -229,7 +229,7 @@ BL-245  NEEDS_APPROVAL, decision, target P2, task None
   other fields name: BL-035[note], BL-200[note], BL-236[note], BL-238[note], BL-250[note], OPS-014[note], P2-010[note,description], BL-252[description]
   named by items:    BL-035[dependencies,activation_condition,note,authorization_reading,protected_reading,approval_reason], BL-200[note], BL-236[dependencies,acceptance_criteria,note], BL-237[dependencies,acceptance_criteria,authorization_reading,approval_reason], BL-238[dependencies,activation_condition,authorization_reading,approval_reason], BL-241[activation_condition,description,authorization_reading], BL-242[activation_condition,description,authorization_reading], BL-250[dependencies,acceptance_criteria,note,authorization_reading,approval_reason], BL-252[activation_condition,note,description]
   named by tasks:    -
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:15, HANDOFF.md:2, PROJECT_STATUS.md:1, README.md:15, backlog_changes.md:5
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:15, HANDOFF.md:2, PROJECT_STATUS.md:1, README.md:16, backlog_changes.md:5
 
 BL-248  BLOCKED, no, target P7, task None
   dependencies name: BL-227(NEEDS_APPROVAL), P2-009(not a registry item or active task)
@@ -248,9 +248,9 @@ BL-249  NEEDS_APPROVAL, decision, target P7, task None
 BL-250  SCHEDULED, merge, target P2, task None
   dependencies name: BL-049(NEEDS_APPROVAL), BL-236(NEEDS_APPROVAL), BL-245(NEEDS_APPROVAL), P2-006(not a registry item or active task), P2-007(not a registry item or active task), P2-010(not a registry item or active task), P2-016(not a registry item or active task)
   other fields name: P2-001[activation_condition,description], OPS-014[note], BL-247[authorization_reading]
-  named by items:    BL-051[note], BL-236[note], BL-245[note]
+  named by items:    BL-035[note], BL-051[note], BL-236[note], BL-245[note]
   named by tasks:    -
-  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:8, README.md:12, backlog_changes.md:2
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:8, README.md:13, backlog_changes.md:2
 
 BL-251  SCHEDULED, no, target P2, task None
   dependencies name: P2-006(not a registry item or active task), P2-008(not a registry item or active task)
@@ -342,6 +342,13 @@ BL-269  SCHEDULED, merge, target 관련 모듈 변경 시, task None  [new]
   named by items:    BL-058[acceptance_criteria,note]
   named by tasks:    OPS-010[acceptance,note], OPS-014[note]
   named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:9, HANDOFF.md:1, PROJECT_STATUS.md:1, README.md:15, ready_members.md:1
+
+BL-270  NEEDS_APPROVAL, decision, target P1, task None  [new]
+  dependencies name: -
+  other fields name: OPS-014[acceptance_criteria,note,description], BL-156[members,note,description,title]
+  named by items:    BL-156[acceptance_criteria,members,note,description,authorization_reading,protected_reading,title]
+  named by tasks:    OPS-010[note], OPS-014[note]
+  named in documents (lines): 2026-12-23_BACKLOG_AUDIT.md:6, HANDOFF.md:2, PROJECT_STATUS.md:1, README.md:39, ready_members.md:5
 
 P  pairs "A waits on B" among the items above (A's dependencies name the item B): does B's own text name A?
    BL-011 -> BL-018: no

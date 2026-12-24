@@ -1,4 +1,4 @@
-remote refs: 42, commits reachable from them: 645, files in the tree of HEAD: 1354
+remote refs: 43, commits reachable from them: 659, files in the tree of HEAD: 1354
 
 ## BL-010  READY  task OPS-010
   object 1053caa  commit on a remote ref
@@ -82,7 +82,7 @@ remote refs: 42, commits reachable from them: 645, files in the tree of HEAD: 13
   object a444915  commit on a remote ref
   object 0d20e58  commit on a remote ref
   object dde676b  commit on a remote ref
-  paths named: 11, in the tree of HEAD (as a path, a directory or a file name): 9
+  paths named: 9, in the tree of HEAD (as a path, a directory or a file name): 7
     not in the tree: _8.md
     not in the tree: refs/pull/N/head
   PRs named: #1, #37, #45, #48, #49, #50, #52, #53, #54, #55, #56
