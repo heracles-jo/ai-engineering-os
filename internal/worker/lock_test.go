@@ -3,17 +3,62 @@ package worker
 import (
 	"errors"
 	"log/slog"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
-// meanwhile has, at the n-th reading of worker.json, run start on a
-// goroutine and given it a moment to finish before the reading returns.
-// It returns what says whether it is over.
+// A running Worker has its own cancellation context and real sockets,
+// so it cannot run in a synctest bubble. Observe the retry select in
+// dirlock.Lock, not just entry to the command. These tests run serially
+// and start one competing writer. Do not dump stacks or their arguments.
+func waitForStateLock(t *testing.T) {
+	t.Helper()
+	// This helper also runs in a file-read hook on the Worker goroutine.
+	// Report a missing waiter without calling FailNow there.
+	deadline := time.Now().Add(5 * time.Second)
+	for !stateLockWaiting() {
+		if time.Now().After(deadline) {
+			t.Error("no Worker blocked in the directory lock retry select")
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+func stateLockWaiting() bool {
+	records := make([]runtime.StackRecord, runtime.NumGoroutine()+16)
+	n, ok := runtime.GoroutineProfile(records)
+	if !ok {
+		return false
+	}
+	for _, record := range records[:n] {
+		frames := runtime.CallersFrames(record.Stack())
+		var waiting, locked bool
+		for {
+			frame, more := frames.Next()
+			switch {
+			case frame.Function == "runtime.selectgo":
+				waiting = true
+			case strings.HasSuffix(frame.Function, "/dirlock.Lock"):
+				locked = waiting
+			case strings.HasSuffix(frame.Function, "/worker.lockState") && locked:
+				return true
+			}
+			if !more {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// meanwhile starts a competing writer at the n-th read and returns
+// from that read only once the writer is waiting for the lock.
 func meanwhile(t *testing.T, n int32, start func()) (done chan struct{}) {
 	t.Helper()
 	done = make(chan struct{})
@@ -25,10 +70,7 @@ func meanwhile(t *testing.T, n int32, start func()) (done chan struct{}) {
 				defer close(done)
 				start()
 			}()
-			select {
-			case <-done:
-			case <-time.After(200 * time.Millisecond):
-			}
+			waitForStateLock(t)
 		}
 		return raw, err
 	}
@@ -114,4 +156,27 @@ func TestStateWritersTakeTurns(t *testing.T) {
 			t.Fatalf("the enrollment that replaced the one in use: %v", err)
 		}
 	})
+}
+
+// A manual edit does not participate in the advisory lock. A session
+// that read the previous version must notice the edit before it writes.
+func TestManualStateEditSurvivesChange(t *testing.T) {
+	dir := t.TempDir()
+	original := State{Version: stateVersion, Server: "gateway.test:443", TenantID: tenant.FormatID(testTenant), WorkerID: tenant.FormatID(testWorker), Name: "before", KeyStorage: StorageFile, KeyID: strings.Repeat("a", 32)}
+	if err := saveState(dir, original); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{stateDir: dir, state: loadedState(t, dir)}
+	edited := original
+	edited.Name = "edited"
+	if err := saveState(dir, edited); err != nil {
+		t.Fatal(err)
+	}
+	if !s.changedOutside() {
+		t.Fatal("manual edit was not noticed")
+	}
+	err := s.change(func(next *State) error { t.Error("ran a change against stale state"); next.ControlSeq++; return nil })
+	if !errors.Is(err, errStateChanged) || !loadedState(t, dir).equal(edited) {
+		t.Fatalf("change after manual edit: %v, edit preserved=%t", err, loadedState(t, dir).equal(edited))
+	}
 }

@@ -1,0 +1,186 @@
+1. recorded owner instructions
+  2026-12-24_OWNER_INSTRUCTION_34.md: block 6018 bytes, sha256 ab550664da37be5e: same as received
+  2026-12-24_OWNER_INSTRUCTION_35.md: block 14747 bytes, sha256 728cebb98d9b1f9f: same as received
+2. reference analysis
+  tables 22, rows with a wrong column count 0
+  section 1: 20 ideas [4, 2, 8, 3, 3], its row says [20, 4, 2, 8, 3, 3]
+  section 2: 21 ideas [3, 4, 8, 4, 2], its row says [21, 3, 4, 8, 4, 2]
+  section 3: 20 ideas [3, 3, 8, 5, 1], its row says [20, 3, 3, 8, 5, 1]
+  section 4: 19 ideas [3, 1, 7, 7, 1], its row says [19, 3, 1, 7, 7, 1]
+  section 5: 25 ideas [0, 1, 7, 6, 11], its row says [25, 0, 1, 7, 6, 11]
+  sum [105, 13, 11, 38, 25, 18], the table says [105, 13, 11, 38, 25, 18]
+  5.6 ideas 25, the same as the rows of 5.8: True
+  5.8 sentence: 대응하는 결정 없음 6 listed / 6 rows, 갈림 11 listed / 11 rows
+  5.9 tasks 16 (P2-001, P2-002, P2-003, P2-005, P2-006, P2-008, P2-012, P2-013, P2-014, P2-015, P3-002, P3-003, P3-005, P3-006, P3-008, P6-004), tasks that differ from the task column of 5.8: none
+  requirement ids of 5.8: CC-01, CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02, the same as the list in 5.9: True
+3. tables of the other documents changed
+  context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
+  context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 48, rows with a wrong column count 0
+  docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
+  docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
+  docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
+4. relative links of the documents changed
+  relative links 216, dead 0
+5. sentences quoted from owner instructions 34 and 35
+  quotes 36, not in the recorded text 0, not used in a document 0
+6. tasks named for Reference E
+  5.9 table 16, ADR-039 note 16, task catalogue 16: the same
+7. review findings and the statement re-check table
+  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (5, 'c035415', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (6, '07d32a6', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (7, '743d07a', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'PASS')]), (8, 'b1daf78', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
+  findings 65 [(('Claude (새 문맥)', 'low'), 23), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 20), (('Codex CLI', 'medium'), 21)], observations 30: well formed
+  status the reviewers gave in round 8 to earlier findings: [(('Claude (새 문맥)', 'closed'), 23), (('Codex CLI', 'closed'), 39)]
+  author dispositions: [('closed_by_reviewer', 62), ('fixed', 1), ('not_in_this_batch', 2)]
+  statement rows [78, 36, 36, 4, 2], the summary line says [78, 36, 36, 4, 2]
+8. paths changed since b02e29b
+  context/ACTIVE_TASKS.yaml   (record file)
+  context/BACKLOG.yaml   (record file)
+  context/HANDOFF.md   (record file)
+  context/PROJECT_STATUS.md   (record file)
+  context/audits/2026-12-23_BACKLOG_AUDIT.md   (record file)
+  context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
+  context/audits/2026-12-24_OWNER_INSTRUCTION_35.md
+  context/evidence/OPS-015/README.md
+  context/evidence/OPS-015/b_uses.tsv
+  context/evidence/OPS-015/branches.tsv
+  context/evidence/OPS-015/checks.py
+  context/evidence/OPS-015/checks_output.txt
+  context/evidence/OPS-015/cite_ranges.py
+  context/evidence/OPS-015/cite_ranges_output.txt
+  context/evidence/OPS-015/conclusions.tsv
+  context/evidence/OPS-015/conservation_check.txt
+  context/evidence/OPS-015/e_statements.tsv
+  context/evidence/OPS-015/flows.tsv
+  context/evidence/OPS-015/load_bearing.tsv
+  context/evidence/OPS-015/registry_rules_check.txt
+  context/evidence/OPS-015/review_findings.json
+  context/evidence/OPS-015/sweep.py
+  context/evidence/OPS-015/sweep_check_output.txt
+  context/evidence/OPS-015/sweep_list_07d32a6.tsv
+  context/evidence/OPS-015/sweep_list_6a24eab.tsv
+  context/evidence/OPS-015/sweep_list_720a888.tsv
+  context/evidence/OPS-015/sweep_list_743d07a.tsv
+  context/evidence/OPS-015/sweep_list_857d687.tsv
+  context/evidence/OPS-015/sweep_list_c035415.tsv
+  context/evidence/OPS-015/sweep_list_final.tsv
+  context/evidence/OPS-015/sweep_results.tsv
+  context/evidence/P1-001E/README.md
+  context/evidence/P1-001E/conservation_check.txt
+  context/evidence/P1-001E/delivery_check.txt
+  context/evidence/P1-001E/registry_rules_check.txt
+  context/evidence/P1-001E/review_findings.json
+  docs/TASK_CATALOG.md
+  docs/adr/ADR-039.md
+  docs/architecture/COMMAND_CENTER_GAP.md
+  docs/architecture/REFERENCE_ANALYSIS.md
+  context/ACTIVE_TASKS.yaml: +91 -9
+  context/BACKLOG.yaml: +129 -6
+  context/HANDOFF.md: +12 -4
+  context/PROJECT_STATUS.md: +3 -0
+  context/audits/2026-12-23_BACKLOG_AUDIT.md: +102 -14
+  docs/TASK_CATALOG.md: +3 -1
+  docs/adr/ADR-039.md: +62 -0
+  docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
+  docs/architecture/REFERENCE_ANALYSIS.md: +433 -6
+9. citations and the ranges recorded as read (cite_ranges.py)
+  본 인용(`파일:줄`의 범위 하나하나): 1100
+  5.2의 범위 밖의 인용: 0
+  RESULT: PASS
+10. sentences with an absolute word and their recorded results (sweep.py)
+  대상: 857d687
+  뽑은 문장: 714
+  E에 대한 문장이 아니다(N): 420
+  E에 대한 문장: 294
+    줄로 받쳐진다(S): 6
+    한정하는 꼴이다(B): 22
+    항을 가리킨다(P): 30
+    지금의 글에 없다(R): 236
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 6a24eab
+  뽑은 문장: 760
+  E에 대한 문장이 아니다(N): 500
+  E에 대한 문장: 260
+    줄로 받쳐진다(S): 9
+    한정하는 꼴이다(B): 35
+    항을 가리킨다(P): 46
+    지금의 글에 없다(R): 170
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 720a888
+  뽑은 문장: 955
+  E에 대한 문장이 아니다(N): 611
+  E에 대한 문장: 344
+    줄로 받쳐진다(S): 105
+    한정하는 꼴이다(B): 90
+    항을 가리킨다(P): 54
+    지금의 글에 없다(R): 95
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: c035415
+  뽑은 문장: 1122
+  E에 대한 문장이 아니다(N): 740
+  E에 대한 문장: 382
+    줄로 받쳐진다(S): 116
+    한정하는 꼴이다(B): 104
+    항을 가리킨다(P): 55
+    지금의 글에 없다(R): 107
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 07d32a6
+  뽑은 문장: 1263
+  E에 대한 문장이 아니다(N): 850
+  E에 대한 문장: 413
+    줄로 받쳐진다(S): 146
+    한정하는 꼴이다(B): 139
+    항을 가리킨다(P): 117
+    지금의 글에 없다(R): 11
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 743d07a
+  뽑은 문장: 1349
+  E에 대한 문장이 아니다(N): 928
+  E에 대한 문장: 421
+    줄로 받쳐진다(S): 147
+    한정하는 꼴이다(B): 146
+    항을 가리킨다(P): 128
+    지금의 글에 없다(R): 0
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 작업 tree
+  뽑은 문장: 1384
+  E에 대한 문장이 아니다(N): 963
+  E에 대한 문장: 421
+    줄로 받쳐진다(S): 147
+    한정하는 꼴이다(B): 146
+    항을 가리킨다(P): 128
+    지금의 글에 없다(R): 0
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+11. the tables kept after review round 3
+  load_bearing.tsv: sentences of 5.3-5.5 at 6a24eab 550, rows 550, the same ids: yes
+  what was done: 그대로 두었다 202, 고쳐 적어 남겼다 229, 한 곳으로 모았다 20, 뺐다 33, "더 분석하지 않았다"로 줄였다 66; rows with a wrong kind or basis 0
+  the summary line says [550, 202, 229, 20, 33, 66]
+  branches.tsv: rows 51 (빠져 있었다 39, 없었다 10, 새 문장이다 2; changed again in the re-check 26), the summary line says [51, 39, 10, 2, 26]
+  flows.tsv: rows 31 (옮겼다 5, 더했다 10, 그대로다 9, 뺐다 7), the summary line says [31, 5, 10, 9, 7]
+  Reference analysis 5.4-5.5: top-level bullets 49, naming no row and no pointer 0; table rows with a "기대는 줄" column 16, empty 0
+12. the table of conclusions kept after review round 4
+  conclusions.tsv: rows 70 (V 25, S 16, G 12, A 14, K 3), ids and filled columns: ok
+  were the deciding lines read: 읽었다 41, 효과가 읽지 않은 곳에 있었다 23, 읽지 않았다고 적혀 있었다 2, 해당 없음 4
+  what was done: 그대로 두었다 39, 읽었다 9, 좁혔다 8, 읽고 좁혔다 7, 한정을 되살렸다 6, 항을 되살렸다 1
+  of the 23 whose effect lay in lines not read: 읽었다 8, 읽고 좁혔다 7, 좁혔다 8
+  fixed words only: yes; the two columns agree: yes; the summary lines say [70, 41, 23, 2, 4, 39, 9, 8, 7, 6, 1] and [23, 8, 7, 8]
+13. the numbered items of 5.4-5.5 and what points to them (after review round 5)
+  items marked in 5.4-5.5: 64, each number once: yes; e_statements.tsv rows 64 (읽은 줄로 답했다 32, 좁혔다 32, 더 읽었다 0), the same numbers and filled columns: yes; the summary line says [64, 32, 32, 0]
+  pointers to an item that does not exist: 0; items the gap analysis names 64, ADR-039 names 20
+  conclusions.tsv: rows naming items 67, naming none 3; what was done after round 5: 가리키는 글로 바꿨다 16, 가리키는 글로 바꾸고 항을 좁혔다 36, 항을 좁혔다 11, 그대로 두었다 7; rows with a wrong word 0; items no conclusion rests on 0; conclusion ids the item table names that do not exist 0; the summary line says [70, 67, 3, 16, 36, 11, 7]
+  working tree list: "backed by lines" outside 5.1-5.5 and 5.7: 0; "points to an item" 128, naming no item or an unknown one 0
+  uses of (b) in section 5: 33; b_uses.tsv rows 33 (읽는 일에 붙였다 22, 표시의 뜻을 적거나 붙이지 않는다고 적은 자리 11; fixed this round 9), numbering, words and quoted text: ok; the summary line says [33, 22, 11, 9]
+14. the record application (after review round 6)
+  BL-272: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P6
+  BL-273: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P3
+  BL-274: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P2
+  items whose source_task is OPS-015: BL-272, BL-273, BL-274
+  task OPS-015: status IN_REVIEW; delivery implemented YES, tested YES, pr YES, ci PENDING, review PENDING, approval YES, merged NO, main_verified NO; the review value names the heads of rounds 1, 2, 3, 4, 5, 6, 7, 8: yes
+  record files that do not name the task: 0; item ids missing from ADR-039, the README or the gap analysis: 0
+RESULT: PASS

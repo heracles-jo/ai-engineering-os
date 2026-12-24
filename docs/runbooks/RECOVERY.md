@@ -152,7 +152,7 @@ Control Plane과 Worker는 실패를 log에 남길 때 오류의 원문을 쓰�
 | `fs.not_found` | 있어야 할 파일·directory가 없다 | 복원에서 빠졌는지, volume이 mount되었는지 |
 | `fs.other` | 그 밖의 파일 오류(I/O 등) | OS log, disk |
 | `timeout` | 제한 시간을 넘겼다 | 상대(DB, gateway)가 느린지 |
-| `cancelled` | 요청이 끝나기 전에 취소되었다(요청한 쪽이 연결을 끊음, 서버 종료 중) | `request failed` 줄의 수준을 본다. INFO면 요청한 쪽이 끊은 것이라 대개 할 일이 없다. ERROR면 서버가 끊었거나(종료, HTTP/2 쓰기 한도) 요청은 살아 있는데 하위 작업만 취소된 것이다: 같은 시각의 종료 기록과 DB·gateway가 느렸는지를 본다 |
+| `cancelled` | 요청이 끝나기 전에 취소되었다(요청한 쪽이 연결을 끊음, 서버 종료 중) | `request failed` 줄의 수준을 본다. INFO면 요청한 쪽이 끊은 것으로 추정한 것이다(확인은 아니다: ADR-024 결정 2). 대개 할 일이 없다. 다만 같은 시각에 여럿이거나 그때 database가 느렸으면 서버 쪽 읽기 기한이 연결을 끊은 것일 수 있으니 그 시각의 database와 설정 올리기 요청을 본다. ERROR면 서버가 끊었거나(종료, HTTP/2 쓰기 한도) 요청은 살아 있는데 하위 작업만 취소된 것이다: 같은 시각의 종료 기록과 DB·gateway가 느렸는지를 본다 |
 | `eof` | stream이 끝났다 | 상대 process가 죽었는지 |
 | `internal` | 위의 어느 것도 아니다. log만으로는 더 가를 수 없다(ADR-024 한계 9) | 같은 `traceId`·`workerId`의 앞뒤 줄과 그 요청이 무엇이었는지 |
 

@@ -227,6 +227,7 @@ type plane struct {
 	script workerv1.WorkerGatewayServer
 	// config, when set, is the gateway's configuration store.
 	config gateway.Config
+	lease  time.Duration
 
 	mu                        sync.Mutex
 	srv                       *http.Server
@@ -344,7 +345,12 @@ func startPlane(t *testing.T) *plane {
 // startConfigPlane runs a Control Plane with a configuration store.
 func startConfigPlane(t *testing.T, config gateway.Config) *plane {
 	t.Helper()
-	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), config: config}
+	return startConfigPlaneWithLease(t, config, 0)
+}
+
+func startConfigPlaneWithLease(t *testing.T, config gateway.Config, lease time.Duration) *plane {
+	t.Helper()
+	p := &plane{t: t, ca: newTestCA(t), reg: &fakeRegistry{}, dir: filepath.Join(t.TempDir(), "ca"), config: config, lease: lease}
 	if err := keyfile.MakeDir(p.dir); err != nil {
 		t.Fatal(err)
 	}
@@ -411,9 +417,13 @@ func (p *plane) serve(id *gateway.Identity) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	lease := p.lease
+	if lease == 0 {
+		lease = 5 * time.Second
+	}
 	gw, err := gateway.New(gateway.Options{
 		EnableWSS: true,
-		Registry:  p.reg, Lease: 5 * time.Second, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
+		Registry:  p.reg, Lease: lease, HelloTimeout: 5 * time.Second, MinHeartbeatInterval: time.Nanosecond, Config: p.config,
 	})
 	if err != nil {
 		p.t.Fatal(err)
