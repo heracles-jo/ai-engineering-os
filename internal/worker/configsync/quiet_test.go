@@ -193,7 +193,7 @@ func TestWhatArrivesWholeWaitsTheQuietTime(t *testing.T) {
 				t.Fatal(err)
 			}
 			q.glance()
-			if !q.syncer.whole["notes.md"] {
+			if _, whole := q.syncer.whole["notes.md"]; !whole {
 				t.Fatal("the file that was moved is not taken as one that arrived whole")
 			}
 			writeInPlace(t, at(q, "notes.md"), "v3\n")
@@ -217,7 +217,7 @@ func TestWhatArrivesWholeWaitsTheQuietTime(t *testing.T) {
 				t.Fatal(err)
 			}
 			q.glance()
-			if q.syncer.whole["notes.md"] {
+			if _, whole := q.syncer.whole["notes.md"]; whole {
 				t.Fatal("a hard link to a file that stays is taken as one that arrived whole")
 			}
 		}, "", false},
@@ -307,7 +307,7 @@ func TestAFilePutInPlaceByTheWorkerIsNoSaveThatArrivedWhole(t *testing.T) {
 	q.after(time.Second)
 	q.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
 	q.glance()
-	if q.syncer.whole["notes.md"] {
+	if _, whole := q.syncer.whole["notes.md"]; whole {
 		t.Fatal("the file the Worker put in place is taken as one that arrived whole")
 	}
 	writeInPlace(t, q.path("personal/notes.md"), "v3\n")
@@ -833,5 +833,95 @@ func TestAChangeFoundEarlierDoesNotTakeTheRestWithIt(t *testing.T) {
 	second := q.plane.sentFiles(t, 1)
 	if _, there := second["gone.md"]; there || second["new.md"] != "n\n" {
 		t.Fatalf("the second publication holds gone.md %v, new.md %q", there, second["new.md"])
+	}
+}
+
+// Codex M1: a file a glance saw arrive whole, then written in place before
+// the next look, did not arrive whole: what the look finds waits the quiet
+// time of a file being written, though the glances after it stop before
+// the path.
+func TestAWriteInPlaceAfterAWholeArrivalIsNotTakenAsWhole(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	writeInPlace(t, q.path("personal/temp.md"), "v2\n")
+	q.glance()
+	if err := os.Rename(q.path("personal/temp.md"), q.path("personal/notes.md")); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if _, whole := q.syncer.whole["notes.md"]; !whole {
+		t.Fatal("the file that was moved is not taken as one that arrived whole")
+	}
+	// Before the next look: entries that sort first, and a write in place.
+	if err := os.MkdirAll(q.path("personal/a/b/c"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeInPlace(t, q.path("personal/notes.md"), "half written")
+	q.c.pass(time.Second)
+	q.mustOnce()
+	q.syncer.glanceLimit = 2
+	for range 4 {
+		q.after(time.Second)
+	}
+	for i := range q.plane.published {
+		if got := q.plane.sentFiles(t, i)["notes.md"]; got == "half written" {
+			t.Fatalf("published %q within 5 s of the write", got)
+		}
+	}
+}
+
+// Codex M2: a removal and a new file found in the same look go together,
+// though a change found later keeps the rest from going all at once: the
+// later one does not split them.
+func TestALaterChangeDoesNotSplitWhatWasFoundTogether(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	q.remove("personal/notes.md")
+	writeInPlace(t, q.path("personal/new.md"), "n\n")
+	q.after(time.Second) // 0 s: found together
+	for range 7 {
+		q.after(time.Second)
+	}
+	writeInPlace(t, q.path("personal/busy.md"), "b\n")
+	q.after(time.Second) // 8 s: an unrelated change is found
+	for range 12 {
+		q.after(time.Second)
+		for i := range q.plane.published {
+			sent := q.plane.sentFiles(t, i)
+			_, notes := sent["notes.md"]
+			if !notes && sent["new.md"] == "" {
+				t.Fatalf("publication %d removes notes.md without new.md", i)
+			}
+		}
+	}
+	if len(q.plane.published) == 0 {
+		t.Fatal("nothing was published")
+	}
+	first := q.plane.sentFiles(t, 0)
+	if _, notes := first["notes.md"]; notes || first["new.md"] != "n\n" {
+		t.Fatalf("the first publication holds notes.md %v, new.md %q", notes, first["new.md"])
+	}
+}
+
+// Claude N6: what a glance saw arrive whole is of that arrival: once the
+// change is published, it is not carried to the next save at the path.
+func TestWhatArrivedWholeIsForgottenOncePublished(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	writeInPlace(t, q.path("personal/draft.md"), "v2\n")
+	q.glance()
+	if err := os.Rename(q.path("personal/draft.md"), q.path("personal/notes.md")); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if _, whole := q.syncer.whole["notes.md"]; !whole {
+		t.Fatal("the file that was moved is not taken as one that arrived whole")
+	}
+	for range 4 {
+		q.after(time.Second)
+	}
+	q.wantSent("notes.md", "v2\n")
+	if _, whole := q.syncer.whole["notes.md"]; whole {
+		t.Fatal("what arrived whole is kept after it was published")
 	}
 }

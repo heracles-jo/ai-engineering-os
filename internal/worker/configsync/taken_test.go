@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,24 +26,52 @@ func fileHolds(t *testing.T, path string) string {
 	return string(got)
 }
 
-// keptAside returns what the kept directory of a scope holds.
+// keptAside returns what the kept directory of a scope holds, file by
+// file.
 func keptAside(t *testing.T, dir string) []string {
 	t.Helper()
-	entries, err := os.ReadDir(filepath.Join(dir, asideDir))
+	var out []string
+	for _, k := range keptFiles(t, dir) {
+		out = append(out, k.content)
+	}
+	return out
+}
+
+// kept is a file of the kept directory: the path of the scope it is
+// kept as (ADR-037 A 5), and what it holds.
+type kept struct{ path, content string }
+
+// keptFiles returns the files of the kept directory of a scope:
+// .aeos-kept/<time>-<n>/<path>.
+func keptFiles(t *testing.T, dir string) []kept {
+	t.Helper()
+	top := filepath.Join(dir, asideDir)
+	var out []kept
+	err := filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(top, p)
+		if err != nil {
+			return err
+		}
+		_, at, _ := strings.Cut(filepath.ToSlash(rel), "/")
+		out = append(out, kept{path: at, content: fileHolds(t, p)})
+		return nil
+	})
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []string
-	for _, e := range entries {
-		out = append(out, fileHolds(t, filepath.Join(dir, asideDir, e.Name())))
-	}
 	return out
 }
 
-// ADR-037 A 3: a save the Worker took out of its place (it landed before
+// ADR-037 A 6: a save the Worker took out of its place (it landed before
 // the exchange, or before the removal) is put back when the application
 // stops before the Worker examined it: by an error, and by a Worker that
 // is stopped there and started again. It is never removed with the
@@ -158,7 +187,7 @@ func TestTheExchangeKeepsWhatLandsAroundIt(t *testing.T) {
 	}
 }
 
-// ADR-037 A 3: a removal somebody else made first is not the Worker's, and
+// ADR-037 A 4, 6: a removal somebody else made first is not the Worker's, and
 // an undoing does not make the file again; a file that took the place of a
 // directory the Worker left empty is not removed with it.
 func TestAnUndoingKeepsWhatSomebodyElseRemovedOrPut(t *testing.T) {
@@ -209,7 +238,7 @@ func TestAnUndoingKeepsWhatSomebodyElseRemovedOrPut(t *testing.T) {
 	})
 }
 
-// ADR-037 A 2: a directory on the way that becomes a link (to another
+// ADR-037 A 7: a directory on the way that becomes a link (to another
 // directory of the scope) between the look and the placement does not
 // lead the Worker to a file of that directory.
 func TestAParentSwappedForALinkLeadsNowhere(t *testing.T) {
@@ -238,11 +267,13 @@ func TestAParentSwappedForALinkLeadsNowhere(t *testing.T) {
 	}
 }
 
-// ADR-037 A 4: what was staged and changed before it was placed is not
-// the revision's: it is not left in place, the file is what it was, and
+// ADR-037 A 1: what was staged and changed before it was placed is not
+// the revision's: it is not put in place, the file is what it was, and
 // the application fails as an error of the Worker's own (apply.failed),
-// not as a save made meanwhile. Changed before the last reading of it,
-// and between that reading and the exchange.
+// not as a save made meanwhile. Changed before the last look at the path,
+// and after it, before the staged file is verified right before the
+// exchange (owner decision 28 keeps that check). The staged file no longer
+// holds what the Worker wrote: it is kept, not removed (ADR-037 A 5).
 func TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace(t *testing.T) {
 	t.Parallel()
 	for _, step := range []string{"place", "swap"} {
@@ -267,14 +298,8 @@ func TestAStagedFileChangedBeforeItIsPlacedIsNotLeftInPlace(t *testing.T) {
 			if r := e.last(e.shared); !r.Failed || r.Reason != "apply.failed" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
 				t.Fatalf("reported %+v", r)
 			}
-			// What the Worker took back after the exchange may hold a
-			// write made at a.md right after it (the bytes cannot tell):
-			// it is kept, not removed.
-			var want []string
-			if step == "swap" {
-				want = []string{"not what was signed\n"}
-			}
-			if got := keptAside(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint(want) {
+			want := []kept{{"a.md", "not what was signed\n"}}
+			if got := keptFiles(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Fatalf("kept %q; want %q", got, want)
 			}
 			if err := os.RemoveAll(e.path("shared/" + asideDir)); err != nil {

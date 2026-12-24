@@ -462,7 +462,7 @@ func (e *env) wantFiles(want map[string]string) {
 
 // wantFilesButStaging is wantFiles, the staging directories aside: what a
 // Worker stopped in the middle of an application took out of its place is
-// there until it starts again (ADR-037 A 3).
+// there until it starts again (ADR-037 A 6).
 func (e *env) wantFilesButStaging(want map[string]string) {
 	e.t.Helper()
 	got := e.listing()
@@ -474,6 +474,24 @@ func (e *env) wantFilesButStaging(want map[string]string) {
 		}
 	}
 	e.wantFiles(want)
+}
+
+// wantFilesButKept is wantFiles, the kept directories aside (keptFiles
+// says what they hold).
+func (e *env) wantFilesButKept(want map[string]string) {
+	e.t.Helper()
+	all := map[string]string{}
+	for k, v := range want {
+		all[k] = v
+	}
+	for path, content := range e.listing() {
+		for _, dir := range kindDirs {
+			if strings.HasPrefix(path, dir+"/"+asideDir+"/") {
+				all[path] = content
+			}
+		}
+	}
+	e.wantFiles(all)
 }
 
 func quote(s string) string {

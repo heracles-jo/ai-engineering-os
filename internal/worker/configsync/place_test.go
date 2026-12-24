@@ -197,8 +197,9 @@ func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
 	}
 }
 
-// A tree over a directory of its own, with the staging directory made.
-func heldTree(t *testing.T) (tree, string) {
+// heldPlacer is a placer over a directory of its own, for the changes,
+// its staging directory made; its journal is in memory.
+func heldPlacer(t *testing.T, changes []change) (*placer, string) {
 	t.Helper()
 	dir := t.TempDir()
 	root, err := os.OpenRoot(dir)
@@ -206,10 +207,23 @@ func heldTree(t *testing.T) (tree, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { root.Close() })
-	if err := root.Mkdir(tmpDir, 0o700); err != nil {
+	p, err := tree{root: root}.begin(&journal{Version: journalVersion, Changes: changes}, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return tree{root: root}, dir
+	t.Cleanup(p.close)
+	return p, dir
+}
+
+// once makes f run the first time only.
+func once(f func()) func() {
+	done := false
+	return func() {
+		if !done {
+			done = true
+			f()
+		}
+	}
 }
 
 func fileIs(t *testing.T, path, want string) {
@@ -236,8 +250,8 @@ func noSwap(step, _ string) error {
 
 // What was taken out of its place and put back is not left under the
 // staging directory; an earlier save that cannot be put back (the path
-// was saved again since) stays there, for the clean-up to keep (ADR-037
-// A 3): it is never removed. With an exchange and without one.
+// was saved again since) is kept, under the path's own name (ADR-037 A 1,
+// A 5): it is never removed. With an exchange and without one.
 func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 	t.Parallel()
 	sum := func(s string) string { return sha256Hex([]byte(s)) }
@@ -246,70 +260,68 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 			t.Parallel()
 			t.Run("a removal, put back", func(t *testing.T) {
 				t.Parallel()
-				tr, dir := heldTree(t)
+				c := change{Path: "a.md", Before: sum("a1\n")}
+				p, dir := heldPlacer(t, []change{c})
 				writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
-				tr.fault = func(step, path string) error {
+				save := once(func() { writeInPlace(t, filepath.Join(dir, tmpDir, "held-0"), "saved\n") })
+				p.t.fault = func(step, path string) error {
 					if step == "held" {
-						writeInPlace(t, filepath.Join(dir, tmpDir, "held"), "saved\n")
+						save()
 					}
 					if !swaps {
 						return noSwap(step, path)
 					}
 					return nil
 				}
-				if _, err := tr.takeAway("a.md", sum("a1\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
-					t.Fatalf("takeAway: %v", err)
+				if err := p.commitOne(0, c); ruleOf(err) != "apply.changed_meanwhile" {
+					t.Fatalf("commitOne: %v", err)
 				}
 				fileIs(t, filepath.Join(dir, "a.md"), "saved\n")
-				fileIs(t, filepath.Join(dir, tmpDir, "held"), "")
+				fileIs(t, filepath.Join(dir, tmpDir, "held-0"), "")
 			})
 			t.Run("a replacement, saved twice", func(t *testing.T) {
 				t.Parallel()
-				tr, dir := heldTree(t)
+				c := change{Path: "a.md", Before: sum("a1\n"), After: sum("a2\n")}
+				p, dir := heldPlacer(t, []change{c})
 				writeInPlace(t, filepath.Join(dir, "a.md"), "a1\n")
-				writeInPlace(t, filepath.Join(dir, tmpDir, "0"), "a2\n")
-				tr.fault = func(step, path string) error {
+				if err := p.stage([]change{c}, func(string) ([]byte, bool) { return []byte("a2\n"), true }); err != nil {
+					t.Fatal(err)
+				}
+				first := once(func() { writeInPlace(t, filepath.Join(dir, "a.md"), "first save\n") })
+				second := once(func() { saveByRename(t, filepath.Join(dir, "a.md"), "second save\n") })
+				p.t.fault = func(step, path string) error {
 					switch step {
 					case "swap", "link":
-						writeInPlace(t, filepath.Join(dir, "a.md"), "first save\n")
+						first()
 					case "held":
-						saveByRename(t, filepath.Join(dir, "a.md"), "second save\n")
+						second()
 					}
 					if !swaps {
 						return noSwap(step, path)
 					}
 					return nil
 				}
-				if _, err := tr.placeOver(tmpDir+"/0", "a.md", sum("a1\n"), sum("a2\n"), tmpDir+"/held"); ruleOf(err) != "apply.changed_meanwhile" {
-					t.Fatalf("placeOver: %v", err)
+				if err := p.commitOne(0, c); ruleOf(err) != "apply.changed_meanwhile" {
+					t.Fatalf("commitOne: %v", err)
 				}
 				fileIs(t, filepath.Join(dir, "a.md"), "second save\n")
-				// The first save stays in the staging directory.
-				kept := filepath.Join(dir, tmpDir, "0")
-				if !swaps {
-					kept = filepath.Join(dir, tmpDir, "held")
-				}
-				fileIs(t, kept, "first save\n")
 				var n int
-				tr.kept = func(k int) { n += k }
-				if err := tr.clean(knownOf([]change{{Path: "a.md", Before: sum("a1\n"), After: sum("a2\n")}})); err != nil {
+				p.t.kept = func(k int) { n += k }
+				if _, err := p.clean(); err != nil {
 					t.Fatal(err)
 				}
-				fileIs(t, kept, "")
-				if n != 1 {
-					t.Fatalf("%d kept", n)
+				if _, err := os.Stat(filepath.Join(dir, tmpDir)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("the staging directory is left: %v", err)
 				}
-				aside, err := os.ReadDir(filepath.Join(dir, asideDir))
-				if err != nil || len(aside) != 1 {
-					t.Fatalf("set aside: %v, %v", aside, err)
+				if got := keptFiles(t, dir); n != 1 || len(got) != 1 || got[0] != (kept{"a.md", "first save\n"}) {
+					t.Fatalf("kept %d: %+v", n, got)
 				}
-				fileIs(t, filepath.Join(dir, asideDir, aside[0].Name()), "first save\n")
 			})
 		})
 	}
 }
 
-// ADR-037 A 7: where the file system makes no hard links, files are put in
+// ADR-037 A 8: where the file system makes no hard links, files are put in
 // place as before, with nothing held, and the Worker says so once a
 // scope. A link refused for one file only, or any other error making it,
 // refuses the application instead: it is tried again at its time, and

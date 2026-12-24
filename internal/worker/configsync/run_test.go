@@ -2030,6 +2030,11 @@ func TestTheProductsPace(t *testing.T) {
 	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second || tm.poll < DefaultInterval {
 		t.Fatalf("unsure %s, poll %s", tm.unsure, tm.poll)
 	}
+	// The bound of ADR-037 B 4: eight proposals in all, the last
+	// included; a forbidden sending of the last is sent again an hour on.
+	if maxUnanswered != 8 || refusalRetry != time.Hour {
+		t.Fatalf("maxUnanswered %d, refusalRetry %s", maxUnanswered, refusalRetry)
+	}
 	const work = 2 * time.Second
 	// What Run's own times give, a look having ended just before (ε).
 	const ε = time.Nanosecond
@@ -4021,16 +4026,20 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		// about 0.4 s alone, and nine of them in a row did not fit in one
 		// patience. The schedule is what is asserted below (each attempt by
 		// the next look, begun within a quarter of the quiet time of the
-		// one before ending); the wait only needs Run to go on looking, so
-		// it allows patience from the last look that ended.
+		// one before ending); the wait allows patience from the last
+		// attempt, and no more than one look after it: attempts that stop
+		// while the looks go on fail at once (Codex, round 2, section 7).
 		var at []int
 		var starts, ends []time.Time
 		for until, seen := time.Now().Add(patience), 0; r.count(func() int {
 			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
 			return btoi(len(at) > others && len(ends) >= at[others])
 		}) == 0; {
-			if len(ends) > seen {
-				until, seen = time.Now().Add(patience), len(ends)
+			if len(at) > seen {
+				until, seen = time.Now().Add(patience), len(at)
+			}
+			if len(at) > 0 && len(at) <= others && len(ends) > at[len(at)-1] {
+				t.Fatalf("a look after the one of attempt %d made none: attempts by looks %v, %d looks ended", len(at), at, len(ends))
 			}
 			if time.Now().After(until) {
 				since := func(ts []time.Time) []string {
@@ -5006,6 +5015,40 @@ func TestAnAncestorOfASecretNameThroughRun(t *testing.T) {
 				}
 				return 0
 			})
+		})
+	}
+}
+
+// Claude N6: where the Control Plane does not wait, the heads are polled
+// besides the looks only when the poll is shorter than the interval; at
+// the default interval (as long as the poll) the looks ask as often, and
+// nothing else asks.
+func TestThePollIsOffWhenItIsNotShorterThanTheInterval(t *testing.T) {
+	t.Parallel()
+	const interval = 400 * time.Millisecond
+	for _, c := range []struct {
+		name  string
+		poll  time.Duration
+		polls bool
+	}{
+		{"as long as the interval", interval, false},
+		{"shorter", interval / 4, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			tm := testTiming
+			tm.poll = c.poll
+			// A Control Plane that does not wait ("none"): the poll is
+			// for it alone.
+			r := e.run("none", interval, func(s *served) { s.tm = &tm })
+			waitFor(t, "five looks", func() bool { return r.count(func() int { return len(r.lookTimes) }) >= 5 })
+			var lists, looks int
+			r.count(func() int { lists, looks = len(r.listTimes), len(r.lookTimes); return 0 })
+			if extra := lists - looks; (extra > 1) != c.polls {
+				t.Fatalf("%d asked for the heads besides %d looks", extra, looks)
+			}
 		})
 	}
 }
