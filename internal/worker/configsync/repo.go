@@ -46,6 +46,24 @@ func ruleOf(err error) string {
 
 func (r repo) view() gitexec.View { return gitexec.View{GitDir: r.dir} }
 
+// saidNo reports whether err is git's own answer to what it was asked: git
+// ran to its end and ended with a status that says no (an object it does
+// not have, a pack it does not take). Only that may become a verdict on a
+// revision or a pack, and a refusal that is remembered (refusalRetry).
+//
+// Any other failure says nothing of what git was asked about: git could
+// not be started, was killed, the caller gave up, or git ended well and
+// what it wrote could not be read to its end within the time gitexec gives
+// it (exec.ErrWaitDelay, on a machine that is busy). It is an error of the
+// look, which the ordinary retry takes up (Codex R4-M9). Every place of
+// this package that reads a judgement out of a failed git command asks
+// here (has, ingest, whole, files).
+func saidNo(ctx context.Context, err error) bool {
+	var failed *gitexec.Error
+	var exit *exec.ExitError
+	return ctx.Err() == nil && errors.As(err, &failed) && errors.As(failed.Err, &exit) && exit.ExitCode() > 0
+}
+
 // ensure creates the repository when it is not there.
 func (r repo) ensure(ctx context.Context) error {
 	if _, err := os.Stat(filepath.Join(r.dir, "HEAD")); err == nil {
@@ -65,9 +83,17 @@ func (r repo) ensure(ctx context.Context) error {
 	return nil
 }
 
-// has reports whether the repository holds the object id.
+// has reports whether the repository holds the object id: false when git
+// said it does not (saidNo), an error when git could not be heard.
 func (r repo) has(ctx context.Context, id string) (bool, error) {
-	return r.git.OK(ctx, r.view(), "cat-file", "-e", id)
+	_, err := r.git.Run(ctx, r.view(), nil, "cat-file", "-e", id)
+	switch {
+	case err == nil:
+		return true, nil
+	case saidNo(ctx, err):
+		return false, nil
+	}
+	return false, err
 }
 
 // ingest puts a pack into the repository and returns the name git gave
@@ -78,16 +104,11 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 		return "", refuse("pack." + strings.TrimPrefix(rule, "bundle."))
 	}
 	out, err := r.git.Run(ctx, r.view(), bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
-	var failed *gitexec.Error
-	var exit *exec.ExitError
-	if errors.As(err, &failed) && ctx.Err() == nil {
-		// git said no. That is its judgement of the pack only if git
-		// ran to its end and the repository can be written: a full or
-		// read-only disk, or a git that was killed, fails the same way
-		// and says nothing about the pack.
-		if !errors.As(failed.Err, &exit) || exit.ExitCode() <= 0 {
-			return "", err
-		}
+	if saidNo(ctx, err) {
+		// git said no. That is its judgement of the pack only if the
+		// repository can be written: a full or read-only disk fails the
+		// same way and says nothing about the pack. (A git that was
+		// killed, or could not be heard, is no answer: saidNo.)
 		if probeErr := r.writable(); probeErr != nil {
 			return "", fmt.Errorf("configsync: the Worker's repository cannot be written: %w", probeErr)
 		}
@@ -154,8 +175,7 @@ func (r repo) whole(ctx context.Context, commit, name string) (bool, error) {
 		return false, nil
 	}
 	objects, err := r.git.Run(ctx, r.view(), nil, "rev-list", "--objects", "--no-walk", commit)
-	var failed *gitexec.Error
-	if errors.As(err, &failed) && ctx.Err() == nil {
+	if saidNo(ctx, err) {
 		return false, nil // a tree of it is in no pack at all
 	}
 	if err != nil {
@@ -206,9 +226,8 @@ type file struct {
 // hash the Control Plane signed, describes them exactly.
 func (r repo) files(ctx context.Context, commit string, manifestHash [32]byte, policyVersion string) (map[string]file, error) {
 	kind, err := r.git.Run(ctx, r.view(), nil, "cat-file", "-t", commit)
-	var failed *gitexec.Error
 	switch {
-	case errors.As(err, &failed):
+	case saidNo(ctx, err):
 		return nil, refuse("revision.missing")
 	case err != nil:
 		return nil, err
@@ -222,7 +241,7 @@ func (r repo) files(ctx context.Context, commit string, manifestHash [32]byte, p
 	if errors.Is(err, gitexec.ErrOutputLimit) {
 		return nil, refuse("tree.too_many_files")
 	}
-	if errors.As(err, &failed) {
+	if saidNo(ctx, err) {
 		return nil, refuse("revision.missing")
 	}
 	if err != nil {

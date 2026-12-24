@@ -24,14 +24,22 @@ type ScopeStatus struct {
 	// "" when it was not.
 	RefusedReason string
 
+	// Conflicts are what waits for a person's decision in the scope, by
+	// path, as of the Worker's last look: the files changed here and in
+	// the scope (the owner's own scope only), and every path whose state
+	// the Worker could not establish (ADR-037 A 2), in either scope.
+	Conflicts []Conflict
+	// Uncertain names the paths of Conflicts that are of the second kind,
+	// by path. Such a path is no conflict of two changes: whatever it
+	// holds (what the scope has for it included), nothing is published
+	// from it and nothing is put there until 'config resolve' names its
+	// scope and a side. Name says which scope each is of.
+	Uncertain []UncertainPath
+
 	// Of the owner's own scope, as of the Worker's last look.
 
 	// Pending is how many changes of this PC wait to be published.
 	Pending int
-	// Conflicts are the files changed here and in the scope, by path, and
-	// the files whose state the Worker could not establish (ADR-037 A 2),
-	// which wait for resolve: in the shared scope, those only.
-	Conflicts []Conflict
 	// Unsynced are the files that are not sent, by path, with the rule
 	// each breaks; "held" is a file that was here before the Worker
 	// kept a record and was not added.
@@ -82,12 +90,9 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		if l.Refused != nil {
 			st.RefusedReason = l.Refused.Reason
 		}
-		if l.Kind != "user" {
-			st.Conflicts = l.uncertain()
-			sort.Slice(st.Conflicts, func(i, j int) bool { return st.Conflicts[i].Path < st.Conflicts[j].Path })
-		}
+		st.Conflicts, st.Uncertain = l.shown()
 		if l.Kind == "user" {
-			st.Pending, st.Conflicts, st.Unsynced = l.Pending, l.conflicts(), l.Why
+			st.Pending, st.Unsynced = l.Pending, l.Why
 			if l.RefusedProposal != nil {
 				st.ProposalRefused = l.RefusedProposal.Rule
 			}

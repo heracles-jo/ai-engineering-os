@@ -742,6 +742,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 
+	if !own {
+		// No survey reads this directory: what each path that waits for
+		// the user holds now is looked at here, for the status to say.
+		if seen, err := t.seesWaiting(&l); err != nil {
+			return err
+		} else if seen {
+			if err := l.save(dir); err != nil {
+				return err
+			}
+		}
+	}
 	if own {
 		// What was changed here. It is published when the directory
 		// follows the head and the changes are what the look before
@@ -832,6 +843,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				return err
 			}
 		}
+		// The bundle kept of a proposal is what is sent again while its
+		// answer is not known. Once no proposal waits for one it has no
+		// use, and does not stay (Codex §7 of the fourth review).
+		if len(l.proposals()) == 0 {
+			dropSent(dir)
+		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()
 	} else if l.RevisionID != "" {
@@ -846,7 +863,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if _, waits := s.stalled[sc.ID]; waits {
 			// Counted, not written; the record holds the count, which a
 			// look that leaves before its report reports (stateOf).
-			if found, err := t.plan(l.Files, l.Files, false, nil, l.Uncertain); err == nil {
+			if found, err := t.planFor(l, l.Files, l.Files, false, nil); err == nil {
 				report.Drift = found.drift
 				if l.Drift != found.drift {
 					l.Drift = found.drift
@@ -1534,32 +1551,23 @@ func (r *Report) failed(id, reason string) bool {
 	return true
 }
 
-// uncertain lists the paths of l that are uncertain where what they held
-// differs from what the revision has, as conflicts (what a report and the
-// status can say of them).
-func (l ledger) uncertain() []Conflict {
-	var out []Conflict
-	for p, c := range l.Uncertain {
-		if _, also := l.Conflicts[p]; !also && c.Mine != l.Files[p] && c.Mine != unsafe {
-			out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: l.Files[p]})
-		}
-	}
-	return out
-}
-
-// conflicts lists the conflicts of l by path, and, of the owner's own
-// scope, the paths that are uncertain (uncertain).
+// conflicts lists, for the report to the Control Plane, the conflicts of l
+// by path, and, of the owner's own scope, the paths that wait for the user
+// as that report can name them (reportable). What a person is shown is
+// more: every path that waits (shown).
 func (l ledger) conflicts() []Conflict {
-	if len(l.Conflicts) == 0 && len(l.Uncertain) == 0 {
+	var waiting []Conflict
+	if l.Kind == "user" {
+		waiting = l.reportable()
+	}
+	if len(l.Conflicts) == 0 && len(waiting) == 0 {
 		return nil
 	}
-	out := make([]Conflict, 0, len(l.Conflicts)+len(l.Uncertain))
+	out := make([]Conflict, 0, len(l.Conflicts)+len(waiting))
 	for p, c := range l.Conflicts {
 		out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
 	}
-	if l.Kind == "user" {
-		out = append(out, l.uncertain()...)
-	}
+	out = append(out, waiting...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
 }
@@ -1570,27 +1578,38 @@ func (l ledger) conflicts() []Conflict {
 // the statement of the changes. An error that is a refusal names the
 // revision the changes became, in failed.
 func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *ledger, lc local, said string, keys map[string]ed25519.PublicKey) (failed Revision, err error) {
+	// A refusal of who sends (forbidden) is of this PC sending to the
+	// scope at all, whatever the commit: while the directory holds the
+	// same changes on the same revision (said, which no time is part of),
+	// nothing is sent on either way below, and nothing is built to be
+	// sent (ADR-016 decision 3, ADR-037 B 3). Other changes there try
+	// again at once, and find out whether the owner may publish again (N3).
+	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden && s.heldBack(*rp, said) {
+		return Revision{}, nil
+	}
 	// What was sent before and not answered is settled first: while the
 	// head is the revision it was made on, the last of it is sent again,
 	// as the same commit, whatever the directory holds now; nothing new
 	// is made until an answer says what became of it (ADR-037 B).
+	//
+	// Not when a path it changes waits for the user since (Codex R4-H6):
+	// the proposal stays written down (an earlier sending may have landed,
+	// and the revision applied next tells: accepted), and it is not sent
+	// again. What else was changed here goes as a proposal of its own,
+	// which holds for that path what the revision has.
 	if pending := l.proposals(); len(pending) > 0 {
 		last := pending[len(pending)-1]
-		if !maps.Equal(last.Changes, lc.changes) {
+		if !maps.Equal(last.Changes, lc.changes) && len(l.waitingAmong(last.Changes)) == 0 {
 			if bundle, ok := sentBundle(dir, last.Commit); ok {
-				return s.resend(ctx, dir, t, r, l, last, bundle, lc.changes, keys)
+				return s.resend(ctx, dir, t, r, l, last, bundle, said, keys)
 			}
 		}
-	} else {
-		// The bundle kept of a proposal is of no use once none waits for
-		// an answer (R3-L9).
-		dropSent(dir)
 	}
 	if len(lc.changes) == 0 {
 		return Revision{}, nil
 	}
-	if rp := l.RefusedProposal; rp != nil && rp.Rule != forbidden {
-		if age := s.now().Sub(rp.At); rp.Statement == said && age >= 0 && age < refusalRetry {
+	if rp := l.RefusedProposal; rp != nil {
+		if s.heldBack(*rp, said) {
 			return Revision{}, nil
 		}
 		l.RefusedProposal = nil
@@ -1626,7 +1645,6 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	delete(s.crowded, l.ScopeID)
 	// earlier says that the commit made was sent before, unanswered.
 	earlier := false
-	var made proposal
 	refuseAll := func(rule string) error {
 		if earlier && rule == forbidden && l.Proposed != nil {
 			// The Control Plane asks who sends before it looks at the
@@ -1635,17 +1653,15 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			l.Unanswered = append(l.Unanswered, *l.Proposed)
 		}
 		// A refused proposal is no part of what came before (sentFrom).
-		// Who sends is refused for the commit sent, whatever it holds
-		// (holdKey), on either way of sending it (N3).
-		key := said
-		if rule == forbidden && made.commit != "" {
-			key = holdKey(made.commit, lc.changes)
-		}
-		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: key, Rule: rule, At: s.now().UTC()}, nil
+		// What is held back is the statement of the changes on their
+		// revision, whichever rule refused them and on either way of
+		// sending (heldBack): not the commit, which is another at every
+		// second it is built again (Codex R4-M7, Claude R4-L1).
+		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
 	}
-	made, err = s.propose(ctx, dir, r, *l, lc, at)
+	made, err := s.propose(ctx, dir, r, *l, lc, at)
 	if errors.Is(err, gitexec.ErrOutputLimit) {
 		// The pack alone is more than git is let to write here.
 		err = refuse("publish.too_large")
@@ -1656,13 +1672,6 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	if err != nil {
 		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
 		return Revision{}, err
-	}
-	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden {
-		if age := s.now().Sub(rp.At); rp.Statement == holdKey(made.commit, lc.changes) && age >= 0 && age < refusalRetry {
-			l.Unanswered, l.Proposed = wasUnanswered, wasProposed
-			return Revision{}, nil
-		}
-		l.RefusedProposal = nil
 	}
 	// Written down before it is sent: the answer may not arrive, and the
 	// commit may be the head all the same. Its bundle is kept first, to be
@@ -1679,7 +1688,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
-	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, made.bundle)
+	answer, err := s.offer(ctx, l, lc.changes, made.bundle)
 	switch {
 	case err != nil:
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
@@ -1730,16 +1739,16 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 // scope, or it is gone (internal/worker/config.go).
 const forbidden = "publish.forbidden"
 
-// holdKey is what a refusal of who sends holds back: the commit sent,
-// while the directory holds the changes now (N3). The same on both ways of
-// sending (publish, resend).
-func holdKey(commit string, now map[string]string) string {
-	paths := slices.Sorted(maps.Keys(now))
-	h := sha256.New()
-	for _, p := range paths {
-		fmt.Fprintf(h, "%s\x00%s\n", p, now[p])
-	}
-	return "forbidden " + commit + " " + hex.EncodeToString(h.Sum(nil))
+// heldBack says whether the refusal rp holds back the changes of the
+// statement said (statementOf: the changes of the directory and the commit
+// they are made on) now: it is of that statement, and within its retry
+// time. It is the one identity of "the same refused changes", for every
+// rule and on both ways of sending (publish, resend). Nothing that changes
+// when the same changes are built again is part of it: a commit says when
+// it was made, and one built a second later is another commit.
+func (s *Syncer) heldBack(rp refusedProposal, said string) bool {
+	age := s.now().Sub(rp.At)
+	return rp.Statement == said && age >= 0 && age < refusalRetry
 }
 
 // keepSent keeps the bundle of a proposal (sentFile), durably. What stands
@@ -1789,19 +1798,12 @@ func sentBundle(dir, commit string) ([]byte, bool) {
 // moved (the next look follows it, and tells by its line which proposal
 // landed), or refused by what it holds. A refusal of who sends says
 // nothing of an earlier sending, and nothing is dropped then; it is not
-// sent again for a while (refusalRetry). With no answer, nothing new is
-// sent: the next look sends it again.
-func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, now map[string]string, keys map[string]ed25519.PublicKey) (Revision, error) {
-	// The hold of a refusal of who sends is of this commit sent while the
-	// directory holds these changes: other changes there try again at
-	// once, and find out whether the owner may publish again (N3).
-	mark := holdKey(last.Commit, now)
-	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden && rp.Statement == mark {
-		if age := s.now().Sub(rp.At); age >= 0 && age < refusalRetry {
-			return Revision{}, nil
-		}
-	}
-	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, bundle)
+// sent again for a while (refusalRetry) while the directory holds the
+// changes of the statement said (publish holds it back before it comes
+// here: heldBack). With no answer, nothing new is sent: the next look
+// sends it again.
+func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, said string, keys map[string]ed25519.PublicKey) (Revision, error) {
+	answer, err := s.offer(ctx, l, last.Changes, bundle)
 	switch {
 	case err != nil:
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
@@ -1814,7 +1816,7 @@ func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledg
 	}
 	for _, v := range answer.Violations {
 		if v.Rule == forbidden {
-			l.RefusedProposal = &refusedProposal{Statement: mark, Rule: forbidden, At: s.now().UTC()}
+			l.RefusedProposal = &refusedProposal{Statement: said, Rule: forbidden, At: s.now().UTC()}
 			s.log.Warn("changes were refused", "scope", l.ScopeID)
 			return Revision{}, l.save(dir)
 		}
@@ -1929,7 +1931,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	if err != nil {
 		return ledger{}, err
 	}
-	found, err := t.plan(sentFrom(*l, took), next.Files, own, l.Unplaced, l.Uncertain)
+	found, err := t.planFor(*l, sentFrom(*l, took), next.Files, own, l.Unplaced)
 	if err != nil {
 		return ledger{}, err
 	}
@@ -2020,8 +2022,11 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	}
 	// The packs of other revisions are no longer needed.
 	r.keepOnly(next.Pack)
+	// The revision is the one followed from now on. A path that waits for
+	// the user was left as it is, whatever the revision has for it: the
+	// line says how many, and the status which (shown).
 	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes),
-		"conflicts", len(next.Conflicts))
+		"conflicts", len(next.Conflicts), "uncertain", len(next.waiting()))
 	return next, nil
 }
 
@@ -2188,6 +2193,9 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 // application fail as changed meanwhile, the rest undone: a *conflicted
 // says which.
 func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledger, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
+	if err := l.noneWaits("apply a revision", pathsOf(changes)...); err != nil {
+		return err
+	}
 	from := *l
 	var want []string
 	for _, c := range changes {
@@ -2590,7 +2598,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 // how many files differ because they were changed here. (A path that ends
 // uncertain is marked in l.)
 func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledger) (int, error) {
-	found, err := t.plan(l.Files, l.Files, false, nil, l.Uncertain)
+	found, err := t.planFor(*l, l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -2607,7 +2615,7 @@ func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledg
 func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledger, paths []string) error {
 	changes := make([]change, 0, len(paths))
 	for _, p := range paths {
-		if _, u := l.Uncertain[p]; u {
+		if l.waits(p) {
 			continue
 		}
 		if want := l.Files[p]; want != absent {
@@ -2628,6 +2636,9 @@ func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledge
 // theirs); one that ends uncertain is marked in l before the journal goes.
 // It returns how many ended uncertain.
 func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger, changes []change) (int, error) {
+	if err := l.noneWaits("write files of the revision", pathsOf(changes)...); err != nil {
+		return 0, err
+	}
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true

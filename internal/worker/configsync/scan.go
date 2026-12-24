@@ -267,7 +267,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// way.
 	sp := t.spelling()
 	respelled := map[string]bool{} // held files that have another spelling now
-	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.Uncertain), keys(l.RefusedFiles)} {
+	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
 				continue
@@ -326,7 +326,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// its place it is still to be written; with the revision's content
 	// it is in place; with another, the two were made apart.
 	for p := range l.Unplaced {
-		if _, waits := l.Uncertain[p]; waits {
+		if l.waits(p) {
 			continue
 		}
 		want, has := l.Files[p]
@@ -382,6 +382,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			changed = true
 		}
 	}
+	// A path that waits for the user stays marked whatever it holds; what
+	// it holds now is what the status and the report say of it.
+	if l.sees(found) {
+		changed = true
+	}
 
 	paths := make([]string, 0, len(found)+len(l.Files))
 	for p := range found {
@@ -421,7 +426,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if _, conflicting := l.Conflicts[p]; conflicting {
 			continue
 		}
-		if _, waits := l.Uncertain[p]; waits {
+		if l.waits(p) {
 			// Not published before the user resolves it (ADR-037 A 2).
 			continue
 		}
