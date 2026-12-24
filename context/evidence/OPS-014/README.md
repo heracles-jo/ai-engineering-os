@@ -367,6 +367,8 @@ ADR-036 적용 세부 2는 닫는 항목에 `related_pr`, `related_commit`, `ver
 
 ## 돌린 명령과 결과
 
+### 첫 판
+
 `32b0ae8`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README만 바꾼다: 그 뒤에 다시 돌린 것은 아래 표의 마지막 줄이다.
 
 | 명령 | 결과 |
@@ -390,13 +392,41 @@ ADR-036 적용 세부 2는 닫는 항목에 `related_pr`, `related_commit`, `ver
 
 `git diff --check`가 처음에는 `totals.txt`의 줄 넷에서 줄 끝의 공백을 냈다(제목을 정한 폭에서 자른 자리). `totals.py`가 자른 뒤의 공백을 떼게 고쳤다(`32b0ae8`): 수는 같다.
 
+### 독립 리뷰 1차 뒤의 수정
+
+`0936b20`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README만 바꾼다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make check` | exit 0. web: test 파일 9, test 77 통과. Go: `ok` 줄 24, 실패 0. docs-check: validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. compose-check 67 OK와 PASS. contract-check 통과. 끝난 뒤 작업 tree에 바뀐 것 없음 |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| JSON 읽기: `context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `review_findings.json`, `context/evidence/OPS-009/conservation_map.json` | 넷 다 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 규칙 스물일곱, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(`diff`) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다 |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다 |
+| `python3 context/evidence/OPS-014/predecessors.py` | exit 0. 출력이 `predecessors.txt`와 같다(이름 21개) |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열둘) | exit 0. 항목마다의 줄이 `resorted_inputs.txt`와 같다. 머리의 수만 다르다(commit 뒤에 다시 받아 온 ref와 더한 파일 다섯) |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD`에서 첫 판과 같은 목록 | 없다. 바뀐 파일 21개가 모두 `context/` 아래다(`context/gates/`는 아니다) |
+| 더한 줄의 개인 정보 검사(더한 줄 3868개에서 첫 판과 같은 꼴) | 0건. `.local`로 끝나는 글은 주소의 꼴을 적은 자리(`<local 계정>@<장비 host 이름>.local`)뿐이다 |
+| 바뀐 문서의 상대 link 345개 | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log -1 --format=%ae` | noreply 주소로 끝난다. `-c user.email`을 쓰지 않았다 |
+| base | `git fetch origin` 뒤 `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+| PR #53의 CI(`gh pr checks 53`) | 앞선 head `60c235b`의 run 51560027726: job 다섯 성공. 이 commit들의 run은 조정 agent가 올린 뒤에 돈다 |
+
+고치는 도중에 규칙 검사가 건 것과 고친 것: R06(수용 기준에 끝나지 않은 task의 id가 든 셋: 그 글에서 task의 이름을 뺐다), R19(BL-241이 이름한 ADR-032의 읽기), R26(BL-116·BL-224가 이름한 BL-138의 쓰임, BL-267의 필요 없는 말), R15(수를 적은 문장 넷), 보존 검사의 C와 필요 없다고 건 줄 둘. 마지막 실행은 둘 다 걸린 것 0이다.
+
 ## commit
 
 | commit | 내용 |
 |---|---|
 | `1c69130` | registry의 반영, task OPS-013·OPS-007의 delivery와 그 증거, 소유자 승인의 기록, 목록의 머리, HANDOFF·PROJECT_STATUS·감사 보고의 수, 이 directory |
 | `32b0ae8` | `totals.py`와 `totals.txt`: 줄 끝의 공백 |
-| (이 README의 이 두 절을 적은 commit) | 돌린 명령과 결과, commit의 표. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `60c235b` | 첫 판의 돌린 명령과 결과, commit의 표. 독립 리뷰 1차가 본 head다 |
+| `0936b20` | 독립 리뷰 1차 뒤의 수정: registry, 감사 보고서, task 기록, HANDOFF·PROJECT_STATUS, 목록의 머리, 장부, 대조의 도구 둘과 출력, 이 README |
+| (이 README의 "독립 리뷰 1차 뒤의 수정"의 표를 적은 commit) | 돌린 명령과 결과, commit의 표. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
