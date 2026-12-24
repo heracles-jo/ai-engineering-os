@@ -894,6 +894,51 @@ R4-L2에서 그 reviewer는 HANDOFF 14행의 한 문장도 두 길을 되풀이�
 
 검사가 보지 못한 것(작성 agent의 읽기로 남는 것): [`obligations.md`](obligations.md)의 답의 열, [`ordering_scan_read.json`](ordering_scan_read.json)의 읽기 116개, [`stale_numbers_read.json`](stale_numbers_read.json)의 읽기 열둘과 판이나 때의 낱말이 가까이 있는 46곳을 읽은 것, BL-156의 읽는 법이 HANDOFF의 그 절을 채우기에 충분한지, 훑기가 낸 자리 가운데 선행이 아니라고 읽은 것.
 
+### 독립 리뷰 4차 뒤의 수정
+
+`94c9a91`에서 돌렸다(2026-12-24, 이어받은 작성 agent의 세션, 개발 장비 Machine A). 이 절을 적은 commit은 이 README와 `relations.txt`, `resorted_inputs.txt`만 바꾼다(다른 출력은 `94c9a91`의 tree에서 낸 것 그대로다).
+
+**이어받은 것.** 이 회차의 수정은 작성 agent의 세션이 도중에 끊겼다. 원인의 덧붙임(`176663b`)까지가 commit되어 있었고 그 뒤의 수정은 작업 tree에 commit 없이 남아 있었다(고친 파일 여덟, 새 파일 셋). 이어받은 세션은 그것을 버리지 않았고 새로 시작하지 않았다: 남은 것을 조정 agent의 지시문과 두 reviewer의 보고서에 하나씩 대어 다 된 것, 하다 만 것, 시작하지 않은 것으로 갈랐다. 이어받은 쪽도 작성한 쪽이다: 아래의 확인은 자체 점검이고 독립 리뷰가 아니다.
+
+| 남아 있던 것 | 이어받아 본 것과 한 일 |
+|---|---|
+| registry의 네 항목(BL-055, BL-123, BL-156, BL-239) | 읽힌다(JSON). 네 항목 밖에 바뀐 것이 없고 수, 상태, 승인 구분, 우선순위, 목표, 줄의 수가 `a238754`와 같다. 지적에 대어 다 되어 있었다. 더한 것 하나: BL-156의 note에 수용 기준의 "운영 지침"이 AGENTS.md라는 것과 읽기만 한다는 것(위 "이 회차에 손댄 항목마다의 물음") |
+| `open_pr_state.py`와 그 입력·출력 | 다 되어 있었다. 저장된 입력에서 표를 다시 내어 저장된 출력과 같은 것을 보았다. 저장된 것은 PR #57이 열린 뒤에 읽은 것이다(여섯이 들어 있다): 다시 읽어 갈음하지 않았다. 다시 읽어 견준 것은 아래 표에 있다 |
+| `obligations.md`, `ready_members.md`, `pr_records.md`, `ordering_scan.py`의 머리 | 다 되어 있었다. `obligations.md`의 한 줄(BL-156의 (b))은 registry의 글에서 다시 따왔다 |
+| 장부의 4차 | 두 보고서에 대어 읽었다: 판정, 심각도, 닫는 조건, 관찰이 낸 그대로다. 처분의 글 셋을 고쳤다(R4-L2의 "HANDOFF의 그 문장", L11의 감사 보고서, M10의 BL-156의 읽기) |
+| 이 README의 4차의 절과 37 | 적혀 있었으나 tree보다 앞서 있었다: 감사 보고서, HANDOFF, PROJECT_STATUS, task 기록을 맞췄다고, 출력을 다시 냈다고 적었는데 넷은 고쳐져 있지 않았고(감사 보고서는 BL-055의 줄 하나만) 출력은 다시 내지 않은 채였다. 그 일을 해서 글이 맞게 했다 |
+| R4-L2의 "HANDOFF의 그 문장" | 잘못 짚여 있었다(위 "4차의 지적마다 한 일"의 표 아래): reviewer가 적은 14행의 문장을 고쳤다 |
+| 시작하지 않은 것 | 감사 보고서의 세 곳과 새 줄, HANDOFF의 네 곳, PROJECT_STATUS의 task의 줄, task 기록(수용 결과, note, delivery의 넷), `stale_numbers_read.json`의 읽기 넷, 다시 내는 출력, 이 절과 commit의 표 |
+
+| 명령 | 결과 |
+|---|---|
+| `mise exec -- python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make docs-check` | exit 0. validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. `make check` 전체는 이 회차에 돌리지 않았다: 바뀐 것이 `context/` 아래의 기록과 증거뿐이다(전체를 마지막으로 돌린 것은 `635eb6d`에서다) |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| JSON 읽기: `context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `review_findings.json`, `context/evidence/OPS-009/conservation_map.json`, `ordering_scan_read.json`, `stale_numbers_read.json`, `open_pr_state_input.json` | 일곱 다 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 항목 269, task 62, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(다시 낸 것이다) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/predecessors.py` | exit 0. 출력이 `predecessors.txt`와 같다(바뀌지 않았다) |
+| `python3 context/evidence/OPS-014/ordering_scan.py --all` | exit 0. 출력이 `ordering_scan.txt`와 같다(바뀌지 않았다. 읽기가 없는 것 0) |
+| `python3 context/evidence/OPS-014/stale_numbers.py` | exit 0. 출력이 `stale_numbers.txt`와 같다(다시 낸 것이다. 읽기가 없는 것 0). 이 절을 적은 뒤에 다시 돌려 같은 것을 보았다 |
+| `python3 context/evidence/OPS-014/open_pr_state.py`(인자 없이: 저장된 입력에서 표를 낸다) | exit 0. 출력이 `open_pr_state.txt`와 같다 |
+| `python3 context/evidence/OPS-014/open_pr_state.py --read <저장소 밖의 파일>`(GitHub을 다시 읽어 저장된 것과 견주었다. 저장소에 두지 않았다) | exit 0. 열려 있는 PR은 같은 여섯이고 head도 같다. 끌어낸 값(명시 승인이 필요한지와 그 까닭)과 승인의 상태는 여섯 모두 저장된 것과 같다. 달라진 것: PR #54와 #57의 검사가 끝났다(성공 5, 합칠 수 있는지 CLEAN). PR #57의 본문의 "승인" 절의 글이 길어졌다(고치는 것 둘을 더 적는다. "리뷰 둘과 CI가 끝나면 승인을 요청한다"는 그대로다). 저장된 것은 읽은 때를 머리에 적은 그때의 것이다 |
+| `python3 context/evidence/OPS-014/relations.py` | exit 0, 걸린 것 0. 출력이 `relations.txt`와 같다. 이 도구는 이 README의 줄 수를 세므로 이 절을 적은 뒤에 다시 내어 같은 commit에 두었다 |
+| `python3 context/evidence/OPS-014/resorted_inputs.py`(항목 열넷) | exit 0. `git fetch origin` 뒤에 `94c9a91`에서 돌린 출력이 `resorted_inputs.txt`와 같다(새 파일 셋이 tree에 든 뒤의 것이다. 이 절을 적은 commit은 파일을 더하지 않는다) |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD` | 바뀐 파일 36개가 모두 `context/` 아래다(`context/gates/`는 아니다). 이 회차(`a238754..94c9a91`)에 바뀐 파일은 17개다 |
+| 더한 줄의 개인 정보 검사(`origin/main..94c9a91`에서 더한 줄 모두에 첫 판과 같은 꼴) | 0건. `.local`로 끝나는 글은 주소의 꼴을 적은 자리뿐이다 |
+| 바뀐 문서의 상대 link(이 절을 적은 뒤에 다시 보았다) | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log -1 --format=%ae` | 이 회차의 commit 모두 noreply 주소로 끝난다. `-c user.email`을 쓰지 않았다 |
+| base | `git fetch origin` 뒤 `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+| PR #53의 CI | head `a238754`의 run 51591218747: job 다섯 성공(조정 agent가 전했고 `gh run view`로 읽어 같은 것을 보았다). 이 commit들의 run은 조정 agent가 올린 뒤에 돈다 |
+
+고치는 도중에 검사가 낸 것과 고친 것: R13(BL-156의 수용 기준에 AGENTS.md를 이름으로 적어 보았더니 걸렸다: 앞의 말로 되돌리고 이름과 쓰는 법을 note에 적었다. 위 "이 회차에 손댄 항목마다의 물음"), `stale_numbers.py`의 읽기 없는 자리 넷(위 "다시 낸 것"). 마지막 실행은 모두 걸린 것 0이다.
+
+검사가 보지 못한 것(작성 agent의 읽기로 남는 것): [`obligations.md`](obligations.md)의 답의 열(둘째 부분의 열일곱 줄을 포함해서), [`stale_numbers_read.json`](stale_numbers_read.json)의 읽기, `open_pr_state.py`가 경로를 목록에 대는 표와 그 도구가 보지 못한다고 적은 것, BL-156의 새 읽는 법이 registry 규칙 3과 ADR-036 적용 세부 12의 (다)·(마)에 대어 받아들일 만한지(37: 작성 agent가 정하지 않는다), 수용 기준이 AGENTS.md를 이름 없이 적은 것, 감사 보고서에 지난 회차의 기록으로 남은 두 길의 줄.
+
 ## commit
 
 | commit | 내용 |
@@ -910,7 +955,11 @@ R4-L2에서 그 reviewer는 HANDOFF 14행의 한 문장도 두 길을 되풀이�
 | `46da003` | 3차 뒤: 4차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
 | `648171f` | 3차 뒤의 수정: registry, 손으로 적는 표, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, PR 기록의 사본, 줄마다의 표, 새 표와 도구 둘과 출력, 이 README |
 | `635eb6d` | 3차 뒤의 수정에 이은 것: registry의 BL-091의 note와 BL-267의 설명, 장부, 다시 낸 출력, 이 README |
-| (이 README의 "독립 리뷰 3차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+| `a238754` | 3차 뒤의 수정의 돌린 명령과 결과, commit의 표, `relations.txt`. 독립 리뷰 4차가 본 head다 |
+| `176663b` | 4차 뒤: 5차에 들어가는 까닭과 바꾸는 방법(이 README만). 수정보다 먼저 commit했다(ADR-035 결정 7) |
+| `151090d` | 열려 있는 PR의 상태를 읽는 도구(`open_pr_state.py`)와 2026-12-24에 읽은 입력·출력 |
+| `94c9a91` | 4차 뒤의 수정: registry의 네 항목, task 기록, HANDOFF·PROJECT_STATUS, 감사 보고서, 장부, 대조의 표, 줄마다의 표, PR 기록의 사본의 머리, 훑는 도구의 머리, 다시 낸 출력, 이 README |
+| (이 README의 "독립 리뷰 4차 뒤의 수정"의 명령 표를 적은 commit) | 돌린 명령과 결과, commit의 표, `relations.txt`, `resorted_inputs.txt`. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
 
 작성 agent는 push하지 않았다.
 
