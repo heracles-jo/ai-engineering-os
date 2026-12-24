@@ -20,6 +20,7 @@
 - 다음: P3
 - 제한: only verified surfaces
 - 개발 방식 (ADR-020): Claude Code 중심. provider마다 아홉 항목(인증, 세션, 실행, 중단, 결과 수집, 오류 처리, 사용량·비용 확인 범위, 자동화 지원, 인계 범위)을 실제로 검증한다
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md)): 장비별 provider inventory와 인증 profile, 세션의 lifecycle과 이름으로 지정한 Worker 위의 단일 run의 실행·취소·event, 최소 관측, provider와 세션의 화면, 종류를 아는 설정 registry, OS Adapter와 Windows native Worker, provider × OS의 검증, CI의 OS matrix. Gate의 문장은 위 그대로다. 아래 "지시 28·29의 Phase별 목록과의 대조"
 
 ## P3 Adaptive Orchestration (4–6주)
 - 구현: Temporal/NATS, DAG, model/effort/worker routing, budget ledger, git worktree, evaluation, checkpoint
@@ -27,6 +28,7 @@
 - 다음: P4
 - 제한: self-dev isolated PR only after gate
 - 개발 방식 (ADR-020): Claude Code 중심. 끝날 때 이 Gate와 함께 [Development Transition Gate](DEVELOPMENT_TRANSITION.md)의 조건 열 개를 검증한다(P3-006, P3-007). 통과와 사용자 승인 전에는 P4로 가지 않는다
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md)): OS와 OS × provider capability에 따른 routing, 이기종 OS에서의 장애 감지와 복구, watchdog, 여러 agent의 통합 관제와 승인·제어 화면. Gate의 문장은 위 그대로다
 
 ## P4 Memory & Knowledge (4–6주)
 - 구현: source ingest/diff/learning, provenance, PG+lexical, authorized commercial embeddings/Qdrant, Neo4j projection/wiki
@@ -54,6 +56,37 @@
 - Gate: multi-tenant cross access tests, load/HA and RPO/RTO measured, edition/license review and upgrade compatibility
 - 다음: release
 - 제한: enterprise deployment requires operator acceptance
+- 더한 범위 (소유자 지시 2026-12-24, [ADR-040](adr/ADR-040.md)): 장비가 없어 남은 플랫폼 검증의 실장비 인증과 대규모 호환성 검증(P7-005). 장비가 그 전에 생기면 그때 한다
+
+## 지시 28·29의 Phase별 목록과의 대조 (2026-12-24, [ADR-039](adr/ADR-039.md)·[ADR-040](adr/ADR-040.md))
+소유자 지시 28 §11과 지시 29 §5가 Phase마다 든 항목을 지금의 task에 대어 본 것이다. **Phase의 순서, Gate의 문장, "다음 Phase 진입은 사람 승인"은 바뀌지 않았다.** P1의 범위는 늘지 않았다: 아래의 어느 것도 P1 gate의 조건이 아니고, P2의 구현은 P1 gate의 통과와 승인 뒤에 시작한다. task마다의 요구사항·수용 시험·의존·검증 방법·승인 조건은 [task catalog](TASK_CATALOG.md)에, 기능마다의 지금 상태는 [차이 분석](architecture/COMMAND_CENTER_GAP.md)에 있다.
+
+| Phase | 지시의 항목 | task |
+|---|---|---|
+| P1 | 기존 개발과 Gate 마무리. 범위를 늘리지 않는다 | 바뀐 것이 없다 |
+| P2 | Provider Adapter Contract, Runtime Capability Detection | P2-001(넓힘), P2-002–P2-004(넓힘) |
+| P2 | Multi-Machine Provider Inventory, Authentication Profile | P2-011 |
+| P2 | Agent Session Lifecycle, Execution 및 Cancel, Streaming Event | P2-012 |
+| P2 | Terminal Consent, Plugin 및 MCP 확장 기반 | P2-005(넓힘), P2-015 |
+| P2 | 최소 OpenTelemetry 연동 | P2-013. 장비 밖으로 내보내는 exporter·collector·dashboard는 별도 승인이다 |
+| P2 | 기본 Provider 및 Session 관제 화면 | P2-014 |
+| P2 | OS Abstraction Layer, Cross-Platform Worker | P2-001(경계의 분석), P2-006 |
+| P2 | Windows Native 지원 구현 | P2-007. Windows의 key 보호 방식은 별도 승인이다 |
+| P2 | Provider별 OS 호환성 검증 | P2-008 |
+| P2 | Cross-Platform 통합 테스트, CI matrix(지시 29 §6) | P2-009, P2-010 |
+| P3 | Adaptive Orchestration, Worker Routing, Agent 자동 분배, Resource 및 Budget Management, 이기종 OS 기반 작업 분배, OS Capability 기반 Routing | P3-001, P3-002(넓힘) |
+| P3 | Watchdog 및 Recovery, 장애 감지 및 작업 복구 | P3-003(넓힘), P3-005(넓힘) |
+| P3 | Worktree 기반 병렬 개발, Cross-Platform 병렬 실행 | P3-003, P3-006(넓힘) |
+| P3 | 다중 Agent 통합 관제, 자동 승인 정책 및 제어 화면 | P3-008. 승인 정책 자체는 P3-004·P3-005와 POL-011 그대로다 |
+| P4 | Collective Memory, Knowledge Management, Agent 경험 및 실행 이력 연계, 자체 개발 환경 전환 | P4-000–P4-005 그대로. 이기종 OS에서의 협업과 인계는 P4-000에 구절로 |
+| P5 | Autonomous SDLC, Git 및 PR 관리 자동화, 개발 Workflow 및 Plugin 확장 | P5-001–P5-004 그대로 |
+| P5 | 자체 Backlog 처리 자동화 | P5-005 |
+| P6 | Self-Evolving Agent, 최적화 및 학습 경험 활용, 비용 및 품질 기반 개선 | P6-001–P6-004 그대로(P6-002·P6-004에 구절) |
+| P7 | Enterprise Management, Multi-Tenant Organization, 중앙 권한 및 정책 관리 고도화, 대규모 분산 장비 운영 | P7-001(넓힘)–P7-004 |
+| P7 | Enterprise 환경 인증 및 대규모 호환성 검증 | P7-005 |
+
+- **P2의 기간.** P2의 범위가 늘었다(task 다섯에서 열다섯). 위의 "3–4주"는 그 전의 추정이고 이 문서에서 다시 추정하지 않았다: P2의 계획을 세울 때(P2 prompt의 작업 분해 2) 다시 잡는다.
+- **플랫폼의 검증.** Phase의 gate 보고서는 [플랫폼 표](architecture/COMMAND_CENTER_GAP.md)의 상태를 갱신하고, 장비가 없어 남은 검증을 항목마다 적는다. 그것만 남았으면 기존 승인 절차대로 다음 Phase로 간다. 구현 결함, 보안 문제, 데이터 유실 위험, 필수 CI의 실패, 필수 수용 기준의 미충족은 지금처럼 gate를 막는다(ADR-040 결정 8).
 
 ## 개발 주체의 전환 (Evolutionary Bootstrap, [ADR-020](adr/ADR-020.md))
 POL-029를 풀어 적은 것이다. Phase의 범위와 Gate는 위 그대로다.

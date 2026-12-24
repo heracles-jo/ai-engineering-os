@@ -1,6 +1,7 @@
 # AI 공통 개발 지침
 - 정책: docs/PROJECT_CONSTITUTION.md 및 policies/POLICY_REGISTRY.yaml이 사용자 결정 원본. PRD와 상세 명세 참조. 변경은 ADR+승인. 충돌하거나 정보 부족하면 진행 중단 및 질문.
 - Go-first, Next.js/TypeScript, modular monolith 중심 수직 slice. Phase 외 기능 완성으로 표시 금지. 기존 코드/테스트 확인 후 최소 diff; 파일 경로와 실제 명령은 repository에 맞추어 확인.
+- 플랫폼(소유자 지시 2026-12-24, docs/adr/ADR-040.md, docs/adr/ADR-039.md): 지원 목표는 macOS·Linux·Windows native(arm64, amd64)와 WSL2다. AI Provider Adapter는 OS와 shell에 직접 기대지 않고 OS Adapter의 interface만 쓴다. 플랫폼의 검증 상태는 IMPLEMENTED, BUILD_VERIFIED, CI_VERIFIED, VM_VERIFIED, PHYSICAL_DEVICE_VERIFIED, NOT_VERIFIED로 적고(표: docs/architecture/COMMAND_CENTER_GAP.md) 표가 받치지 않는 플랫폼을 지원한다고 적지 않는다. 장비가 없어 남은 검증은 backlog 항목이고 Phase gate를 막지 않는다: 구현 결함, 보안 문제, 데이터 유실 위험, 필수 CI 실패, 필수 수용 기준 미충족은 그대로 막는다.
 - 먼저 context/PROJECT_STATUS.md, ACTIVE_TASKS.yaml, HANDOFF.md, docs/TRACEABILITY.csv를 읽고 task ID, 요구사항, 수용 기준 확인. 하나의 제한된 task 실행, 테스트 결과/실패/다음 작업 기록.
 - 코드 변경은 별도 worktree, 사용자 변경 보존; Git force push, production write, 보안 정책 변경, 외부 전송/결제/비밀 접근은 권한·승인 없이 금지. 자체 검증을 독립 reviewer 승인으로 가장하지 않는다.
 - 상용 AI만. Ollama/Hermes 금지. 공식 OAuth는 CLI에서 사용자 직접 로그인, raw token 금지. Claude -p 기본 off. API 자동 전환 금지. 모델/effort unsupported면 block 또는 승인된 대안. 공식 문서 최신 확인.
