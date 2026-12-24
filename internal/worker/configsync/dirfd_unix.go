@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -69,7 +70,26 @@ func (t tree) renameOS(from, to string, how renameHow) error {
 		return err
 	}
 	defer unix.Close(toDir)
+	if how != plain {
+		if err := t.check("rename", to); err != nil {
+			return err
+		}
+	}
 	return renameAt(fromDir, path.Base(from), toDir, path.Base(to), how)
+}
+
+// makeDirAlone makes the directory name of the scope, whose directory is
+// there: fs.ErrExist where anything has the name.
+func (t tree) makeDirAlone(name string) error {
+	dir, err := t.dirAt(path.Dir(name))
+	if err != nil {
+		return err
+	}
+	defer unix.Close(dir)
+	if err := unix.Mkdirat(dir, path.Base(name), 0o755); err != nil {
+		return &os.PathError{Op: "mkdir", Path: name, Err: err}
+	}
+	return nil
 }
 
 // link makes to a hard link to the file from, both paths of the scope; it
@@ -324,8 +344,13 @@ func (d *staging) names() ([]string, error) {
 // move moves name of the staging directory to p of the scope (out
 // false: in), or p to name (out true), as how says.
 func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
-	if how != plain && t.fault != nil && errors.Is(t.fault("rename", p), errNoSwap) {
-		return errNoSwap
+	if how != plain {
+		// The seam, right before a move that exchanges or must replace
+		// nothing: errNoSwap for a system that has none, or any failure
+		// of the move.
+		if err := t.check("rename", p); err != nil {
+			return err
+		}
 	}
 	dir, err := t.dirAt(path.Dir(p))
 	if err != nil {
@@ -393,8 +418,14 @@ func (t tree) moveToKept(d *staging, name, p string) error {
 // replacing nothing. Where no rename says so, by a hard link and the
 // removal of from.
 func (t tree) moveIn(d *staging, from, to string) error {
-	err := renameAt(d.fd, from, d.fd, to, noReplace)
+	err := t.check("rename", tmpDir+"/"+from)
+	if err == nil {
+		err = renameAt(d.fd, from, d.fd, to, noReplace)
+	}
 	if errors.Is(err, errNoSwap) {
+		if err := t.check("link", tmpDir+"/"+from); err != nil {
+			return err
+		}
 		if err := d.link(from, to); err != nil {
 			return err
 		}
@@ -418,9 +449,12 @@ func (t tree) createFile(p string) (*os.File, error) {
 	return os.NewFile(uintptr(fd), p), nil
 }
 
-// flushDirs makes the names in the directories of paths, and in the
-// staging directory, durable: what was moved there stays moved after the
-// machine stops.
+// flushDirs makes the names in the directories of paths, in every
+// directory on the way to them (a directory the Worker made for a file is
+// a name in the one above), and in the staging directory, durable: what
+// was moved there stays moved after the machine stops. A directory that
+// is gone, or is none now, has nothing of the Worker's in it; one that
+// cannot be opened for any other reason is an error.
 func (t tree) flushDirs(paths []string) error {
 	seen := map[string]bool{}
 	var dirs []*os.File
@@ -430,16 +464,23 @@ func (t tree) flushDirs(paths []string) error {
 		}
 	}()
 	for _, p := range append([]string{tmpDir + "/x"}, paths...) {
-		dir := path.Dir(p)
-		if seen[dir] {
-			continue
+		for dir := path.Dir(p); ; dir = path.Dir(dir) {
+			if seen[dir] {
+				break
+			}
+			seen[dir] = true
+			fd, err := t.dirAt(dir)
+			switch {
+			case err == nil:
+				dirs = append(dirs, os.NewFile(uintptr(fd), dir))
+			case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+			default:
+				return fmt.Errorf("configsync: open %s to make its names durable: %w", dir, err)
+			}
+			if dir == "." {
+				break
+			}
 		}
-		seen[dir] = true
-		fd, err := t.dirAt(dir)
-		if err != nil {
-			continue // gone, or no directory now: nothing of the Worker's is there
-		}
-		dirs = append(dirs, os.NewFile(uintptr(fd), dir))
 	}
 	return t.flushAll(dirs)
 }

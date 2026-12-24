@@ -55,6 +55,8 @@ func (t tree) removeDir(name string) error {
 	return t.root.Remove(name)
 }
 
+func (t tree) makeDirAlone(name string) error { return t.root.Mkdir(name, 0o755) }
+
 func (t tree) makeDirs(dir string) error {
 	if dir == "." || dir == "" {
 		return nil

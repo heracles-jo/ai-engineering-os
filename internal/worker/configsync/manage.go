@@ -366,19 +366,15 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		}
 		// What ended uncertain is marked before the journal goes (H5b):
 		// the path is not resolved then.
-		u := pl.uncertainties()
-		if len(u) > 0 {
+		if u := pl.uncertainties(); len(u) > 0 {
 			delete(d.l.Conflicts, p)
 			delete(d.l.Uncertain, p)
-			if merr := mark(u, &d.l, d.dir); merr != nil {
-				return errors.Join(err, merr)
-			}
 		}
-		if _, cerr := pl.clean(); cerr != nil {
+		// The journal goes only where nothing it tells of is left to do:
+		// a save that has not gone back, or a move that is not judged,
+		// keeps it for the Worker that runs next (conclude).
+		if cerr := d.t.conclude(pl, d.dir, &d.l, nil, false); cerr != nil {
 			return errors.Join(err, cerr)
-		}
-		if rerr := removeJournal(d.dir); rerr != nil {
-			return errors.Join(err, rerr)
 		}
 		if err != nil {
 			return err

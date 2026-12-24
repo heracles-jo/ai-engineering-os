@@ -1,3 +1,9 @@
+// The reproductions of the fourth review that go through the Syncer are
+// run where the Worker places by an exchange (ADR-037 A 1), as those of
+// review3_test.go are, whose helpers they use.
+
+//go:build darwin || linux
+
 package configsync
 
 import (

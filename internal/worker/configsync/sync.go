@@ -2263,18 +2263,13 @@ func (t tree) apply(a application, j *journal) error {
 	defer log.close()
 	defer p.close()
 	fail := func(cause error) error {
-		undoErr := a.undo(p)
-		if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
+		err := t.conclude(p, a.dir, a.l, a.undo(p), true)
+		var stays *errJournalStays
+		switch {
+		case errors.As(err, &stays):
+			return &errNotUndone{err: stays.err, cause: cause}
+		case err != nil:
 			return errors.Join(cause, err)
-		}
-		if err := t.check("marked", ""); err != nil {
-			return err
-		}
-		if undoErr != nil {
-			return &errNotUndone{err: undoErr, cause: cause}
-		}
-		if err := removeJournal(a.dir); err != nil {
-			return err
 		}
 		// What a merge replaced was kept for this undoing, and for the
 		// one after a stop: with the journal gone it has no use.
@@ -2302,13 +2297,15 @@ func (t tree) apply(a application, j *journal) error {
 	if err := t.check("recorded", ""); err != nil {
 		return err
 	}
-	if _, err := p.clean(); err != nil {
+	err = t.conclude(p, a.dir, a.l, nil, false)
+	var stays *errJournalStays
+	switch {
+	case errors.As(err, &stays):
 		// Applied. The journal stays, and the next look empties the
 		// staging directory by it (recover).
-		a.warn("the staging directory could not be emptied", err)
+		a.warn("the staging directory could not be emptied", stays.err)
 		return nil
-	}
-	if err := removeJournal(a.dir); err != nil {
+	case err != nil:
 		return err
 	}
 	dropKept(a.dir)
@@ -2319,10 +2316,15 @@ func (t tree) apply(a application, j *journal) error {
 // begins placing (tree.begin). Where it cannot begin, nothing of the
 // journal stays.
 func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
+	gen, err := newGen()
+	if err != nil {
+		return nil, nil, err
+	}
+	j.Gen = gen
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
 	}
-	log, err := createLog(dir)
+	log, err := createLog(dir, gen)
 	if err != nil {
 		return nil, nil, errors.Join(err, removeJournal(dir))
 	}
@@ -2540,49 +2542,40 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	if err := p.settleAll(); err != nil {
 		return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
 	}
-	if ended {
-		// A save that came out when a file was put (put), and was to go
-		// back in place when the stop came, goes back now: it is the
-		// user's latest (ADR-037 A 1).
+	var left error
+	switch {
+	case ended:
+		// A save that came out when a file was put, and was to go back
+		// in place when the stop came, goes back now, as it does while
+		// the Worker runs (correct): it is the user's latest (ADR-037 A
+		// 1).
 		for _, c := range j.Changes {
 			st := j.Steps[c.Path]
 			if st == nil || st.Save == nil || st.Uncertain {
 				continue
 			}
-			if err := p.resumeGive(c.Path, st); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
-				return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+			if err := p.correct(c.Path, st, nil, nil); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
+				left = errors.Join(left, err)
 			}
 		}
-		if err := p.sync(); err != nil {
-			return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+	case j.Version == 1:
+		if left = p.fromVersion1(); left != nil {
+			break
 		}
-		if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
-			return err
-		}
-		if err := t.check("marked", ""); err != nil {
-			return err
-		}
-		if _, err := p.clean(); err != nil {
-			return err
-		}
-		dropKept(a.dir)
-		return removeJournal(a.dir)
+		fallthrough
+	default:
+		left = a.undo(p)
 	}
-	if j.Version == 1 {
-		p.fromVersion1()
-	}
-	undoErr := a.undo(p)
-	if err := mark(p.uncertainties(), a.l, a.dir); err != nil {
-		return errors.Join(undoErr, err)
-	}
-	if err := t.check("marked", ""); err != nil {
+	err = t.conclude(p, a.dir, a.l, left, true)
+	var stays *errJournalStays
+	switch {
+	case errors.As(err, &stays) && !ended:
+		return fmt.Errorf("configsync: undo the unfinished application: %w", stays.err)
+	case err != nil:
 		return err
 	}
-	if undoErr != nil {
-		return fmt.Errorf("configsync: undo the unfinished application: %w", undoErr)
-	}
 	dropKept(a.dir)
-	return removeJournal(a.dir)
+	return nil
 }
 
 // settle brings the directory to the revision of l without changing which
@@ -2648,14 +2641,14 @@ func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger,
 	defer log.close()
 	defer p.close()
 	end := func(err error) (int, error) {
+		// The journal goes only where nothing it tells of is left to do
+		// (conclude): else it stays, and the next look takes it up.
 		held := len(p.uncertainties())
-		if merr := mark(p.uncertainties(), l, dir); merr != nil {
-			return held, errors.Join(err, merr)
+		cerr := t.conclude(p, dir, l, nil, false)
+		if err != nil && errors.Is(cerr, errLeftToDo) {
+			return held, err
 		}
-		if _, cerr := p.clean(); cerr != nil {
-			return held, errors.Join(err, cerr)
-		}
-		return held, errors.Join(err, removeJournal(dir))
+		return held, errors.Join(err, cerr)
 	}
 	if err := p.stage(changes, content); err != nil {
 		return end(err)
