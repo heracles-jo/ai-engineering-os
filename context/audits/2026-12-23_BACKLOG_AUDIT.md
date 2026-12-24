@@ -38,8 +38,8 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 | 전체 발견 항목 | 274 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task P1-001E의 기록이 하나를, task OPS-015의 반영이 3개를 더했다), 항목 안에 묶인 개별 지적·한계는 1371개다. 후보 9개는 등록하지 않았다(아래) |
 | 이미 해결된 항목 | 18 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
-| 실제 미해결 항목 | 229 | READY 27, PARTIALLY_IMPLEMENTED 3, SCHEDULED 74, BLOCKED 22, NEEDS_APPROVAL 103. 우선순위: Critical 2, High 41, Medium 89, Low 89, Enhancement 8 |
-| 자동 개발 편입 항목 | 44 | 개발 task를 가리키는 열린 항목. task는 24개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 9, 이미 있던 것 6(OPS-005, P1-003F, P1-003G, P1-003H, P1-003J, P1-GATE: P1-003J는 총괄 agent가 2026-12-24에 시작했다. OPS-007은 이 수에서 빠졌다: 그 task를 가리키던 BL-151이 task OPS-014의 변경에서 닫혔다). task OPS-014의 반영이 더한 항목은 이 수에 없다: 그 항목들의 task는 task catalog의 P2–P7의 줄이고 아직 `context/ACTIVE_TASKS.yaml`의 개발 task가 아니다(registry 규칙 2). 그 가운데 BL-073은 NEEDS_APPROVAL이다: task P1-003G가 있으나 구현은 설계 승인 뒤다 |
+| 실제 미해결 항목 | 229 | READY 26, PARTIALLY_IMPLEMENTED 4, SCHEDULED 74, BLOCKED 22, NEEDS_APPROVAL 103. 우선순위: Critical 2, High 41, Medium 89, Low 89, Enhancement 8 |
+| 자동 개발 편입 항목 | 44 | 개발 task를 가리키는 열린 항목. task는 24개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 9, 이미 있던 것 6(OPS-005, P1-003F, P1-003G, P1-003H, P1-003J, P1-GATE: P1-003J는 총괄 agent가 2026-12-24에 시작했다. OPS-007은 이 수에서 빠졌다: 그 task를 가리키던 BL-151이 task OPS-014의 변경에서 닫혔다. 새로 만든 것 가운데 P1-001E는 2026-12-25에 DONE이 되었으나 이 수에 남는다: 그 task를 가리키는 BL-056이 PARTIALLY_IMPLEMENTED로 열려 있다). task OPS-014의 반영이 더한 항목은 이 수에 없다: 그 항목들의 task는 task catalog의 P2–P7의 줄이고 아직 `context/ACTIVE_TASKS.yaml`의 개발 task가 아니다(registry 규칙 2). 그 가운데 BL-073은 NEEDS_APPROVAL이다: task P1-003G가 있으나 구현은 설계 승인 뒤다 |
 | P2 개발 예정 항목 | 105 | 열린 항목 가운데 목표 Phase가 P2 |
 | P3 개발 예정 항목 | 24 | 목표 Phase가 P3 |
 | P4 이후 개발 예정 항목 | 33 | P4 10, P5 6, P6 2, P7 15 |
@@ -858,6 +858,19 @@ task P1-001E(BL-056: Worker·gateway의 test 공백과 시간에 기대는 test,
 - `context/evidence/OPS-009/registry_rules_check.py`: 걸린 것 0(기록 전, `main`을 합친 commit cefbac8에서도 0: 그 commit의 registry와 task 기록은 `main` e0dfb15의 것과 같다). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표는 고치지 않았다.
 - 검사가 보지 못하는 것: 옮긴 줄의 자리가 맞는지, 새 항목과 고친 항목의 `approval_reason`·`approval_basis`·`protected_reading`·`authorization_reading`이 그 일을 정말 덮는지는 작성자의 읽기다(ADR-036 한계 15). 그것은 독립 리뷰가 본다.
 
+### merge 뒤의 기록 (2026-12-25, `main` b02e29b)
+
+PR #55(task P1-001E)가 2026-12-25 03:49 +09:00에 `main`에 들어왔다(b02e29b. UTC로는 2026-12-24T18:49:07Z). ADR-036 적용 세부 6의 "PR merge 완료"대로 그 merge가 사실을 바꾼 항목만 보았다. 이 절은 기록 작성 agent가 그 merge 뒤의 기록 변경(branch `agent/OPS-015-1`)의 commit으로 적었다: 아래 "task OPS-015의 반영"보다 뒤에 적은 것이고, 그 절의 표의 "지금"은 그 반영 때의 수다. 독립 리뷰는 따로 받는다.
+
+- **task P1-001E는 DONE이다.** `delivery`의 `merged`와 `main_verified`를 근거와 함께 적었다(명령과 출력: [`delivery_check.txt`](../evidence/P1-001E/delivery_check.txt)). 마지막 commit `62ce49b`의 확인은 PR #55에 있고 장부의 `last_confirmation`에 옮겼다: Codex CLI PASS, Claude reviewer 자리 B PASS. 낸 reviewer가 닫지 않은 것은 low 둘이다(Codex CLI의 L1의 PR 설명의 몫, 자리 A의 N5).
+- **BL-056은 READY에서 PARTIALLY_IMPLEMENTED가 되었다. VERIFIED_DONE이 아니다.** 위 "무엇을 했는가"는 이 변경에서 VERIFIED_DONE으로 고친다고 적었다: merge 전의 글이다. 닫기 전에 옮긴 구절 셋의 `replaced`를 읽었다(4차의 Claude reviewer 자리 A의 관찰). 시간 단언의 구절과 부하 반복의 구절은 남는 줄에서 채워졌다(증거의 표, 조정 agent의 `-race -count=20`의 출력). "lock을 지우는 변형이 부하에서도 검출된다"는 남는 줄 넷(`TestRotationRemovesOnlyWhatItRead`, `TestAServerReadsTheCertificatesOfOneMoment`, `TestTrustChangeEndsTheChannel`, `TestWaitingForTheLockEnds`)에 걸리는데, 증거에는 그 변형들이 부하를 적지 않은 실행에서 검출되었다는 것과 변형하지 않은 test의 부하 반복만 있다: 변형을 부하 아래에서 돌린 실행이 없다. 그 구절에는 까닭을 적고 마치는 갈래가 없다. registry 규칙 10(수용 기준과 실은 글이 모두 채워진 때 끝난다)과 ADR-036 한계 5(일부만 끝난 묶음은 나누지 않으면 PARTIALLY_IMPLEMENTED로 남는다)대로 적었다. 구절마다의 표는 [증거 README](../evidence/P1-001E/README.md)의 "merge 뒤의 기록"에 있다.
+- **남은 몫을 맡은 task는 없다.** 그 네 줄의 변형을 부하 아래에서 돌린 출력을 증거에 더해 닫을지, 그 몫을 task가 있는 항목이나 새 항목으로 옮길지는 기록 작성 agent가 정하지 않았다(새 항목의 번호는 조정 agent가 준다): 조정 agent에게 보고했다. BL-056의 목표는 P2다(위 "P1 gate의 길에 있는 항목"의 표에 없다).
+- BL-056에 `related_commit`(b02e29b)과 `verification_evidence`를 채우고(ADR-036 적용 세부 2) 활성화 조건을 지금의 상태로 고쳤다. 수용 기준의 글, 실은 글, 줄, 승인 구분, 우선순위, 목표는 그대로다. 다른 항목은 고치지 않았다. 새 항목은 없다.
+
+수의 변화(이 변경의 앞 commit의 registry → 지금. 둘 다 274개): READY 27 → 26, PARTIALLY_IMPLEMENTED 3 → 4. 다른 수는 그대로다(열린 것 229, VERIFIED_DONE 18, SCHEDULED 74, BLOCKED 22, NEEDS_APPROVAL 103, 열린 `no` 61, 개발 task를 가리키는 열린 항목 44와 그 task 24, 묶인 줄 1371). 문서 앞쪽의 통계 표의 "실제 미해결 항목"의 두 수, "자동 개발 편입 항목"의 풀이, "새로 만든 개발 task"의 표의 P1-001E의 칸, 전체 표의 BL-056의 상태를 고쳤다.
+
+검사: `context/evidence/OPS-009/registry_rules_check.py` 걸린 것 0, `context/evidence/OPS-009/conservation_check.py` 걸린 것 0. 이 변경의 tree의 출력을 [`registry_rules_check.txt`](../evidence/P1-001E/registry_rules_check.txt)와 [`conservation_check.txt`](../evidence/P1-001E/conservation_check.txt)에 다시 두었다. BL-056의 증거가 그 구절을 채우는지는 작성자의 읽기이고 검사가 보지 않는다: 독립 리뷰가 본다.
+
 ## task OPS-015의 반영 (2026-12-25, `main` b02e29b)
 
 PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 합친 뒤, 그리고 PR #55(task P1-001E)가 들어온 `main`(b02e29b)을 합친 뒤에 다시, 소유자 지시 35([원문](2026-12-24_OWNER_INSTRUCTION_35.md))에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015(PR #54)가 낸 backlog 후보 셋을 ADR-036(결정 6, 적용 세부 3·5)과 registry의 규칙대로 항목으로 적었다. 지시 35 §5: "기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다."(독립 리뷰 7차 뒤에 절 번호를 고쳤다. 앞의 글은 §6이었다: 그 문장은 원문 기록의 340–341행, §5에 있다. Codex CLI의 R7-L1.) 이 절은 작성한 agent의 일이고 독립 리뷰는 따로 받는다. 앞의 두 절("task OPS-014의 반영", "task P1-001E의 기록")의 표에서 "지금"은 그 반영과 기록 때의 수다.
@@ -1147,7 +1160,7 @@ P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"�
 |---|---|---|---|---|
 | OPS-010 (TODO) | 기록과 문서의 정합: backlog 감사에서 나온, main의 사실과 다른 기록과 문장 (backlog에서 편입) | BL-010, BL-027, BL-058, BL-091, BL-123, BL-153, BL-156, BL-175, BL-212, BL-214 | Medium | merge 때 |
 | P1-005C (TODO) | identity·tenant의 열린 지적과 test 공백, 다시 돌릴 수 있는 변형 검사 (backlog에서 편입) | BL-026, BL-031 | Low | merge 때 |
-| P1-001E (이 표를 쓴 때 TODO. 2026-12-25에 IN_REVIEW: PR #55) | Worker·gateway의 test 공백과 시간에 기대는 test (backlog에서 편입) | BL-056 | Medium | 아니오 |
+| P1-001E (이 표를 쓴 때 TODO. 2026-12-25에 IN_REVIEW: PR #55. 같은 날 DONE: main b02e29b) | Worker·gateway의 test 공백과 시간에 기대는 test (backlog에서 편입) | BL-056 | Medium | 아니오 |
 | P1-001F (TODO) | Worker·gateway의 작은 결함과 진단: 전송의 log, status의 다음 pin, 갱신·panic의 log 수준, pin 불일치를 오류의 종류로 가르는 것 (backlog에서 편입) | BL-057 | Medium | merge 때 |
 | P1-001G (TODO) | 실제 두 PC와 실제 브라우저로 밟지 않은 길의 검증: LAN·NAT 직접 연결, WSS, 실제 인증서 갱신, rollback·공용 scope, 화면의 충돌, HTTPS console (backlog에서 편입) | BL-048 | High | 아니오 |
 | P1-003I (TODO) | 설정 저장소와 동기화의 작은 결함과 열린 low: gitexec의 exit 128, 도는 Worker의 경로 확인, test 공백 (backlog에서 편입) | BL-085, BL-086, BL-198 | Medium | merge 때 |
@@ -1254,7 +1267,7 @@ SCHEDULED 74개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-053 | P1 | WSS 터널이 deprecated인 x/net/http2.Server.ServeConn을 쓴다 (ADR-033 한계 3) | Medium | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
 | BL-054 | P1 | 개발 Compose(make dev-up)에는 `--gateway-wss`를 켤 길이 없다 | Low | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-055 | P1 | 공개 저장소에 남은 개인 경로: main의 증거 파일 30개에 home directory의 절대 경로가 있고, 원격 branch의 앞선 commit에는 가리기 전의 파일이 있다. commit의 작성자·commit한 … | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
-| BL-056 | P1 | Worker·gateway의 test 공백과 시간에 기대는 test — internal/gateway, internal/worker, cmd/worker (P1-001A–D와 P1-004B의 열린 low) | Medium | READY | P2 | 아니오 |
+| BL-056 | P1 | Worker·gateway의 test 공백과 시간에 기대는 test — internal/gateway, internal/worker, cmd/worker (P1-001A–D와 P1-004B의 열린 low) | Medium | PARTIALLY_IMPLEMENTED | P2 | 아니오 |
 | BL-057 | P1 | Worker·gateway의 작은 결함과 진단: 전송(gRPC·WSS)의 log, `status`의 다음 pin, 갱신이 나지 않은 까닭의 log 수준, gateway handler panic의 log 수준, … | Medium | READY | P2 | merge 때 |
 | BL-058 | P1 | P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기로 한 문장이 ADR-013·011·024에 없다 | Medium | READY | P1 | merge 때 |
 | BL-059 | P1 | ADR-031의 제안(승인 전) 가운데 새 기록·새 계약·RLS가 필요한 것 다섯: 접속 주소의 기록과 알림, 인증서 거절의 감사 기록, 다음 pin을 받은 Worker의 화면, 감사 행과 인증서 행을 읽는 길, … | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
