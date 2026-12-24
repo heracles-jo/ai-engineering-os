@@ -364,3 +364,23 @@ macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN
 **조정 agent가 고친 문서(구현자가 "조정자"로 넘긴 것).** `docs/adr/ADR-026.md`: (3)에 날짜와 리뷰의 id를 단 문장을 더했다(멈춘 git의 세 문장, `ErrInvalid`인지는 전과 같다는 것, 올바르지 않은 UTF-8과 `is not a regular file`의 이스케이프, 이스케이프하지 않는 두 부류). 앞의 날짜 단 문장은 지우지 않았다(B-N3). 한계 25의 "(test)"를 "한 번의 대조로 보였고 저장소의 test가 지키는 성질이 아니다"로 고쳤다(B-L6). `docs/runbooks/RECOVERY.md` 3단계: 만날 수 있는 고정 문장, 멈춘 git의 문장과 그때 할 일, 손으로 확인하는 명령(`GIT_DIR`, 검사가 쓰는 환경, `rev-list`에 줄 commit을 어디서 얻는가), 그 명령들의 출력에 값이 되풀이될 수 있다는 경고(A-L4, B-L7). 구현자가 넘긴 문안을 그대로 쓰지 않고 code에 대어 다시 썼다: 시간 한도(version 30초, 저장소의 확인 10분)와 출력 한도(32 MiB)는 `internal/gitexec/gitexec.go`와 `internal/backup/backup.go`에서 읽은 값이다.
 
 **아직 이 PR에 없는 것(merge 전에 넣는다).** task 기록과 BL-141·BL-182의 상태, 두 reviewer와 구현자가 registry로 넘긴 것의 등록(A-L5 (c), A-L6, A-B1–A-B5, B-L2의 뒷부분, B-L4, B-L6의 남는 test, B-L8, B-L10, B-N4), `context/HANDOFF.md`의 옛 문장(B-L11). `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 까닭 셋을 적는다(A-L7): 승인된 ADR의 글, DB 권한 inventory를 읽는 code, 비밀이 출력에 닿는 길에 있는 거부 문장(BL-182의 `approval_reason`), 그리고 복구 runbook 3단계가 바뀐다는 것.
+
+### 독립 리뷰 2차 뒤의 수정에 대한 조정 agent의 실행 결과 (2026-12-25)
+
+구현자가 2차 리뷰 뒤에 고친 것(위 "독립 리뷰 2차 뒤의 수정")을 내용을 바꾸지 않고 commit `01f4985`로 옮긴 뒤 그 commit에서 돌렸다. 장비는 위와 같다. 독립 리뷰가 아니다. 다른 task의 검사와 리뷰가 같은 장비에서 함께 돌았다(끝날 때 load average 52).
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l internal/backup` | 출력 없음 |
+| `go vet ./internal/backup/...`, `go vet -tags integration ./internal/backup/...` | 둘 다 0 |
+| `GOOS=windows go vet ./internal/backup/...`, `GOOS=linux go vet -tags integration ./internal/backup/...` | 둘 다 0(build되는지를 본 것이다. 그 OS에서 돌린 것이 아니다) |
+| `go test -race -count=5 -timeout 60m ./internal/backup/...` | ok, 111.3 s |
+| `make check` | 0 |
+| `make restore-test` | 0 |
+| `make test-integration`(pin된 PostgreSQL container, 저장소 전체) | 0, package 25개 ok |
+
+구현자의 변형 39건은 조정 agent가 다시 돌리지 않았다(구현자의 결과다). 터미널에서 실제로 Ctrl-C를 누르는 것, 실제 10분 시간 초과와 32 MiB 출력, Linux·Windows에서의 실행은 이 장비에서 하지 않았다: Linux는 이 PR의 CI가 돈다. 신호로 끝난 git을 가르는 test는 Windows에서 건너뛴다(구현자가 적은 대로다): Windows에서 그 문장이 나오는지는 확인하지 않았다.
+
+**조정 agent가 고친 문서(구현자가 "조정자"로 넘긴 것).** `docs/adr/ADR-026.md` (3): 날짜와 리뷰의 id를 단 문장을 더했다(네 번째 멈춤 문장 `was stopped by a signal`, `cat-file`도 멈춤 문장을 낸다는 것, 멈춘 것을 가르는 확인은 저장소를 보는 다섯과 version이라는 것, `ErrInvalid`인지는 그대로라는 것, 시작하지 못한 git은 그대로 실패 문장이라는 것). 앞의 문장은 지우지 않았다. `docs/runbooks/RECOVERY.md` 3단계: `backup: git version failed`(A-O4), 새 멈춤 문장과 그것이 되풀이될 때 볼 것(B-R2-1·R2-2), `cat-file`(A-N1, B-R2-3), 출력 한도는 다시 돌려도 같다는 것과 10분으로 모자란 저장소(A-N2 (b), B-N2), 허용 목록의 key 아홉 개(A-N2 (c), B-N2), 손으로 돌리는 명령의 환경에서 다른 것(B-N1), 표준 입력이 비면 `rev-list`가 0으로 끝난다는 것과 commit을 읽을 때 `row_security = off`로 읽으라는 것(A-N2 (a))을 적었다. `SET row_security = off`에서 정책에 걸러지는 질의가 오류가 된다는 것은 PostgreSQL의 문서에 적힌 동작이고 검사의 code가 쓰는 방식이다(`internal/backup/inventory.go`): 이 runbook의 문장대로 손으로 해 보지는 않았다.
+
+**아직 이 PR에 없는 것(merge 전에 넣는다, A-N3·B-R2-4).** task 기록(P1-004J의 상태와 delivery, `expected_files`에 `docs/runbooks/RECOVERY.md`와 증거 directory), BL-141·BL-182의 상태와 `related_pr`·`verification_evidence`, 추적성 표와 상태 문서(HANDOFF, PROJECT_STATUS), 위 두 표가 registry로 넘긴 것의 등록(2차의 것: 시작하지 못한 git — B-R2-2의 나머지, A-O2, A-O3·B-N3, B-N6. ADR-026의 "(backlog에 적는다)" 두 곳). `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 세 까닭(승인된 ADR-026의 글, DB 권한 inventory를 읽는 code, 비밀이 있을 수 있는 경로의 거부 문장)과 runbook 3단계가 바뀐다는 것을 적는다.
