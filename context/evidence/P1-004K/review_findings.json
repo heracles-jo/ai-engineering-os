@@ -1,0 +1,580 @@
+{
+ "note": "task P1-004K(PR #56, BL-109)의 독립 리뷰가 낸 지적의 장부다(ADR-036 적용 세부 5: registry를 고치는 변경은 그 리뷰의 지적을 회차마다 장부에 적는다). 꼴은 context/evidence/OPS-014/review_findings.json과 같다. 2026-12-25에 기록 작성 agent(새 문맥의 Claude: 독립 reviewer가 아니다)가 두 reviewer의 회차마다의 보고서 여섯(reviewer A의 1·2·3차, reviewer B의 1·2·3차)을 직접 읽고 만들었다: 요약에서 옮긴 것이 아니다. 보고서의 원문은 저장소에 없다(조정 agent의 작업 directory에 있다). 심각도와 판정은 reviewer가 낸 그대로다. reviewer는 둘 다 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2다(조정 agent가 그 reviewer들의 transcript의 model 칸에서 읽은 것이다: 이 장부를 만든 agent가 확인한 것이 아니다). disposition의 kind는 셋을 섞지 않는다 — closed_by_reviewer: 그 reviewer가 그 회차의 보고서에서 닫았다고 적은 것. fixed: 고친 곳을 적은 것이고 그 reviewer의 확인을 기다린다(닫힌 것이 아니다). registered: 고치지 않고 registry의 항목의 줄로 등록한 것이고 그 reviewer의 확인을 기다린다(등록은 닫는 것이 아니다). 그 밖의 하나(reviewer B의 O1)는 이 PR이 아직 등록하지 않았다: kind가 not_registered_yet이고 사실을 그대로 적었다. round_2·round_3은 그 reviewer가 그 회차에 그 지적에 대해 적은 것이다. 이 장부가 적는 마지막 회차는 바뀐 범위 재리뷰(3차, 읽은 commit 294843a)다: 그 뒤의 commit(main을 합친 e2e4f21, 기록의 commit 694679f, 이 장부를 더한 보완 commit)은 어느 reviewer도 아직 읽지 않았다. Claude가 쓴 commit(조정 agent의 c596ccc·bdb3129·294843a와 기록의 commit들)의 첫 reviewer는 ADR-027 적용 세부 1에 따라 다른 공급자여야 하고, 그 Codex CLI 리뷰는 아직 하지 않았다(조정 agent: 마지막 기록의 head에서 merge 전에 한다): 그 회차가 오면 이 장부에 더한다. 이 장부는 registry의 항목 id와 줄의 id를 든다: id가 움직이면 함께 고친다(증거 README의 \"id가 움직일 때 함께 고칠 곳\").",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "c596ccc",
+   "range": "b0eca3d..c596ccc (변경 전체)",
+   "verdicts": {
+    "Claude reviewer A (새 문맥)": "FAIL",
+    "Claude reviewer B (새 문맥)": "FAIL"
+   }
+  },
+  {
+   "round": 2,
+   "head": "bdb3129",
+   "range": "c596ccc..bdb3129 (바뀐 범위)와 b0eca3d..bdb3129 (변경 전체)",
+   "verdicts": {
+    "Claude reviewer A (새 문맥)": "PASS",
+    "Claude reviewer B (새 문맥)": "PASS"
+   }
+  },
+  {
+   "round": 3,
+   "head": "294843a",
+   "range": "bdb3129..294843a (바뀐 범위 재리뷰, ADR-035 결정 5)",
+   "verdicts": {
+    "Claude reviewer A (새 문맥)": "PASS",
+    "Claude reviewer B (새 문맥)": "PASS"
+   }
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "M1",
+   "severity": "medium",
+   "about": "서버가 스스로 포기한 요청이 닿을 수 있는 세 경우에 INFO로 남는다: ADR의 문단과 수용 기준은 ERROR라고 한다. (1) HTTP/2에서 서버 자신의 쓰기 한도(browser listener의 WriteTimeout 30초, ResponseController.SetWriteDeadline)가 지나면 net/http가 stream을 reset하고 그 context를 원인 없이 취소한다. (2) gateway listener의 등록 기한(30초, HTTP/2). (3) 종료 때 gateway listener를 원인 없이 닫는다. 가르는 조건이 분류 `cancelled`와 원인 context.Canceled뿐이어서 이 셋이 요청한 쪽이 끊은 것으로 읽힌다. origin/main에서는 모두 ERROR였다: 운영자가 ERROR에서 보는 것의 회귀다. BL-109의 source_acceptance(\"서버 쪽 기한 초과·종료로 끊긴 것과 구별된다. test가 두 경우의 수준을 본다\")와 task의 수용 기준(\"ADR-024에 있고 그대로 구현된다\")에 어긋난다. test(`TestRequestFailureLevel`)는 context를 손으로 만들어 실제 서버를 지나지 않는다. 같은 뿌리의 작은 것: 이른 반환의 `defer cutRequests(nil)`(따로 세지 않았다)",
+   "required": "이 task에 필수(명세 위반이자 회귀: backlog가 아니다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "세 경우가 모두 실제 loopback의 TLS 서버와 실제 시계에서 ERROR다. 떠난 peer는 INFO 그대로다. `TestListenerFailureLevel`이 두 실제 서버를 TLS로 돌리고 되돌리면 실패한다. ADR의 문단이 이제 code가 하는 것을 적는다. 작은 것(`defer cutRequests(nil)`)은 없어졌다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L1",
+   "severity": "low",
+   "about": "`serve`의 연결(wiring)을 덮는 Go test가 없다. `TestBrowserShutdownCutsPendingRequests`가 자기 context와 `browserServer`를 만들어 `shutdownBrowser`를 바로 부른다: `serve`를 지나지 않는다. 변형 둘이 package 전체를 지나간다(`serve`가 아무것도 하지 않는 cut을 넘기는 것, `serve`가 server에 Background를 주는 것). source_acceptance의 글은 \"serve가 한도 뒤 정해진 시간 안에 돌아오는 것을 Go test가 보고\"다. module: cmd/controlplane의 serve. 계기: serve의 종료 길을 고칠 때",
+   "required": "backlog, 또는 증거에 적는다",
+   "left": "reviewer가 닫으면서 덮이지 않았다고 적은 것(serve 자신의 준비 부분, process가 pool.Close를 끝낼 때까지의 시간)은 열린 지적이 아니고 기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)가 BL-109의 줄 `P1-004K 뒤에 남은 것 / shutdown-cut-has-no-go-test (serve의 준비와 pool.Close까지의 시간)`으로 적었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "두 test가 이제 `runListeners`를 지난다(context를 묶는 것과 cut을 그 함수가 가진다). 두 변형이 두 test에서 검출된다. serve에 남은 것은 호출 하나다. 새로 생긴 더 좁은 공백은 2차의 N2다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L2",
+   "severity": "low",
+   "about": "`TestNoKeepaliveAfterHubClosedDuringLook`이 되돌린 수정을 기본 GOMAXPROCS에서 절반쯤만 잡는다(변형: 50번 가운데 26번 실패. GOMAXPROCS=1에서는 50/50). P가 여럿이면 stream의 취소 goroutine이 keepalive 전에 끝을 표시해 옛 code도 지나간다. 증거의 변형 실행은 모두 GOMAXPROCS=1이어서 \"검출\"은 참이지만 CI를 말하지 않는다. module: internal/controlplane의 event stream test",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "그 변형이 이제 기본 GOMAXPROCS에서 50/50, GOMAXPROCS=1에서 50/50으로 두 subtest에서 실패한다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L3",
+   "severity": "low",
+   "about": "줄마다의 표: \"하지 않은\" 까닭 하나가 사실이 아니고 둘이 정확하지 않으며 간 곳이 적혀 있지 않다. 한계 10-라의 \"소유자의 접속과 승인이 필요한 일\"은 사실이 아니다(저장소의 Compose 도구가 스스로 설치를 만든다: 돌리지 않은 것이다). 결정 27 / L-23의 걸림은 소유자의 접속값이 아니라 TTY다. 한계 1의 까닭은 측정이 db/migrations의 일이라는 것이다. 간 곳은 BL-045와 BL-035만 이름한다: ADR-036 한계 5(일부만 한 묶음은 나누거나 PARTIALLY_IMPLEMENTED로 둔다)에 따라 등록해야 할 것 열둘을 들었다 — (1) L-32의 goose CLI 절차 (2) 한계 10-라 (3) 한계 10-가의 남은 부분 (4) 한계 10-나 (5) 한계 16 / N-4의 남은 부분 (6) 결정 27 / L-23 (7) 한계 1 (8) 한계 18 (9) 증거 1–7차: root로 도는 서버, 두 process, 그리고 \"다른 git version\"(sandbox에서 실패했으므로 한 것이 아니라 판정 보류다) (10) 결정 35 (11) A-L7 (12) 이 리뷰의 L1, L2, L4, L5, L8",
+   "required": "증거의 글은 이 task에 필수, 일 자체는 registry",
+   "round_2": "글은 닫혔다. 등록은 조정 agent의 뒤의 기록 commit으로 넘겨졌고 아직 빚이다(ADR-036 적용 세부 5가 두는 자리다. bdb3129에는 없다: merge가 그것을 기다린다). PR 본문이 사실이 아니라고 본 문장을 아직 싣고 있다",
+   "round_3": "아직 빚이다(증거의 목록에 있다). PR 본문이 1차에 사실이 아니라고 본 문장을 아직 싣고 있다: R2",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "where": "기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1): 등록해야 할 것 가운데 남은 것을 BL-109의 줄로 등록했다(아래 registered_as). (2) 한계 10-라는 조정 agent가 맡긴 agent가 a181334의 일회용 Compose 설치에서 돌려 끝냈고 증거의 표가 끝난 것으로 적는다: 등록하지 않았다. (12) 가운데 L1·L2·L5는 고쳐서 reviewer가 2차에 닫았고, L4·L8은 이 장부의 그 지적에 적은 줄로 등록했다. PR 본문의 맞지 않던 문장은 조정 agent가 PR 본문에서 날짜를 달아 고쳤다(reviewer A의 3차 R2 (가): 저장소의 파일이 아니다). reviewer A가 이 등록을 아직 보지 않았다: 닫힌 것이 아니다",
+    "registered_as": {
+     "item": "BL-109",
+     "members": [
+      "P1-004K 뒤에 남은 것 / 결정 30 / L-32",
+      "P1-004K 뒤에 남은 것 / 한계 10-가",
+      "P1-004K 뒤에 남은 것 / 한계 10-나",
+      "P1-004K 뒤에 남은 것 / 한계 16 / N-4",
+      "P1-004K 뒤에 남은 것 / 결정 27 / L-23",
+      "P1-004K 뒤에 남은 것 / 한계 1 / L-1·L-2",
+      "P1-004K 뒤에 남은 것 / 한계 18",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (root로 도는 서버)",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (다른 git version)",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (두 process)",
+      "P1-004K 뒤에 남은 것 / 결정 35",
+      "P1-004K 뒤에 남은 것 / A-L7 (P1-004B)"
+     ]
+    },
+    "closed_part": {
+     "round": 2,
+     "what": "글(까닭 셋의 정정, 줄마다 module·조건·갈 곳을 적은 표)은 reviewer가 2차에 닫았다(\"text closed\")"
+    }
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L4",
+   "severity": "low",
+   "about": "00011 되돌리기 runbook의 test(`TestTheRunbookSaysWhatUndoing00011Takes`): backtick 없이 적은 파괴적 명령은 지나가고 해가 없는 편집은 실패한다. 지나간 것: \"그 뒤 psql로 DROP TABLE audit_log CASCADE를 친다\", \"그 뒤 controlplane migrate를 다시 친다\"를 backtick 없이 적은 것. 실패한 것: code 표기 하나를 더한 것, `GOOSE_DBSTRING`을 한 번 더 적은 것. code 표기의 허용 목록 때문에 그 긴 줄에 backtick을 친 낱말이 늘면 test가 실패한다: runbook을 고치는 사람이 test도 고쳐야 한다. module: cmd/controlplane의 runbook test",
+   "required": "backlog",
+   "round_2": "registry로 넘겨졌다(맞는 자리다. 아직 등록되지 않았다)",
+   "round_3": "아직 빚이다",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 독립 리뷰 1차 / reviewer A L4",
+    "trigger": "docs/runbooks/RECOVERY.md의 00011 절차를 고칠 때",
+    "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L5",
+   "severity": "low",
+   "about": "runbook이 수준이 이제 뜻을 가진다는 것을 적지 않는다(docs/runbooks/RECOVERY.md의 `cancelled` 행: task의 expected_files 밖의 파일이다). 이 변경 뒤에 `cancelled` 줄은 peer가 떠난 때에는 INFO, 서버가 끊었거나 작업만 취소된 때에는 ERROR다: ERROR만 찾는 운영자는 앞의 것을 보지 못하고, ERROR인 `cancelled` 줄을 찾은 운영자는 \"대개 할 일이 없다\"를 읽는다. 수준에 대한 문장 하나를 그 행이나 표 위에 적는다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "bdb3129(조정 agent): docs/runbooks/RECOVERY.md의 `cancelled` 행",
+    "reviewer_said": "이 PR에서 닫혔다. 그 행이 모든 경우에 참이다. 파일이 expected_files 밖이라는 것과 누가 왜 고쳤는지가 증거에 있다. 이관 표가 A-L5를 아직 \"등록할 것\"으로 적는다: 열린 것으로 등록하면 안 된다(3차: 그 행이 고쳐졌다)"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L6",
+   "severity": "low",
+   "about": "승인은 ADR의 글만의 것이 아니다. ADR-024의 상태 줄이 \"로그 처리 변경은 사용자 승인 뒤 병합한다\"고 적는데 이 diff가 세션과 인증의 handler가 있는 파일(internal/controlplane/auth.go)에서 log의 수준을 바꾼다. BL-109의 approval_reason은 \"code와 test만 고치는 부분은 해당 없다\"고 적고 증거는 ADR의 문단만 명시 승인의 까닭으로 든다. merge가 이미 소유자를 기다리므로 우회되는 것은 없다: 소유자에게 내는 요청이 ADR의 문단 옆에 auth.go의 log 수준 변경을 이름해야 한다",
+   "required": "승인 요청을 위한 기록",
+   "round_2": "승인 요청으로 넘겨졌다(맞는 자리다)",
+   "round_3": "승인 요청으로 넘겨졌다. 증거의 목록이 ADR의 글, auth.go의 log 수준, write_limit.go, 종료의 순서와 요청한 쪽이 보는 것, runbook의 행을 이름한다: 내 보고서에 대어 빠진 것이 없다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "where": "기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1): BL-109의 approval_reason의 끝 문장을 PR #56의 실제 diff에 맞춰 고쳤고(log 수준의 변경, 쓰기 한도의 새 code, 종료의 순서, runbook의 행을 이름한다) task의 delivery.approval이 승인을 구하는 것 다섯을 적는다. 감사 보고서의 승인 표의 행도 같은 글이다. 승인 요청 자체는 아직 내지 않았다(조정 agent가 낸다): 받은 승인이 없다. reviewer A의 확인 전이다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L7",
+   "severity": "low",
+   "about": "증거의 작은 부정확: 조정 agent가 빈 bare 저장소에서 없는 객체를 물은 /usr/bin/git의 결과를 \"종료 상태 1, 표준 오류 0 byte\"로 적었으나 증거가 든 명령은 종료 상태 0이다. \"실제 events route에서\"라는 말(route는 실제이나 요청의 context는 손으로 만들었다). 머리말이 아직 \"미커밋 변경\"이라고 적는다",
+   "required": "증거의 글",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "bdb3129(조정 agent): 증거의 문장",
+    "reviewer_said": "닫혔다. 남은 하나: 머리말이 다시 낡았다(N4). 3차: 그 남은 것도 없어졌다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "L8",
+   "severity": "low",
+   "about": "구현자의 sandbox에서 본 git의 경고: 아무것도 등록하지 않으면 재현되는 test 실패가 기록 없이 남는다. 다룬 방식은 정직하고 이 변경의 결함이 아니며 표준 오류에 무엇이든 나오면 `store.unreadable`로 보는 것은 ADR-024 결정 7이 적은 동작이다. 그러나 이것은 이 task를 구현한 provider의 sandbox에서 매번 재현된다: internal/configrepo의 test 둘이 거기서 실패하고, 그런 sandbox 안에서 띄운 Control Plane이나 Worker는 없는 commit마다 `store.unreadable`로 답할 것이다. low 항목으로 등록한다: module internal/gitexec·internal/configrepo, 조건은 `DARWIN_USER_TEMP_DIR`을 풀 수 없는 곳(seatbelt sandbox)에서 Apple Git을 돌리는 것, provider가 돌리는 개발(P2부터)에 걸린다",
+   "required": "backlog",
+   "round_2": "registry로 넘겨졌다(맞는 자리다. 아직 등록되지 않았다)",
+   "round_3": "아직 빚이다",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 독립 리뷰 1차 / reviewer A L8",
+    "trigger": "provider가 돌리는 개발(P2부터)에서 Apple Git을 제한된 sandbox 안에서 돌릴 때",
+    "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "M1",
+   "severity": "medium",
+   "about": "서버 자신이 끊은 것이 peer가 떠난 것처럼 INFO로 남는다(reviewer A의 M1과 같은 결함을 따로 찾았다). 원인이 context.Canceled인 것은 peer가 떠난 때만이 아니다: (1) HTTPS(HTTP/2)의 browser listener에서 서버의 30초 쓰기 한도 (2) 종료 때의 gateway listener(원인 없이 Close한다. HTTP/1.1과 HTTP/2) (3) HTTP/2의 gateway listener 자신의 등록 기한 30초. 이 변경 전에는 모두 ERROR였다: 운영자의 신호의 회귀다. (1)에서 client는 503이 아니라 stream 오류를 받아 traceId가 없으므로 그 `request failed` 줄이 그 실패의 유일한 자취다. BL-109의 source_acceptance(`client-abort-logged-as-error`)와 task의 수용 기준(\"ADR-024에 있고 그대로 구현된다\")에 어긋난다: 문단이 code가 하는 것보다 많이 말한다. 닫으려면 세 경우마다 ERROR이거나 ADR의 문단에 정한 것으로 이름되어 소유자가 알고 승인해야 하고, 적어도 HTTPS browser listener에 대해 실제 서버를 지나는 test가 있어야 한다",
+   "required": "이 task에 필수(명세 위반이자 회귀)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "세 경우가 모두 이제 ERROR이고 ADR의 문단이 code가 하는 것을 적으며 test가 두 listener에서 실제 TLS 서버를 지나 그것을 고정한다. 되돌리는 변형마다 검출된다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L1",
+   "severity": "low",
+   "about": "keepalive 수정의 timer 길에 test가 없다(internal/controlplane/events.go의 `due.C` 갈래). timer 갈래에만 옛 확인 없는 보내기를 되돌린 변형이 unit suite 전체를 지나간다. `TestNoKeepaliveAfterHubClosedDuringLook`은 느린 읽기 뒤의 길만 돌린다. module: internal/controlplane의 event stream test. 계기: timer 갈래를 고칠 때",
+   "required": "backlog로 두어도 된다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "고쳐서 닫혔다(넘긴 것이 아니다). `TestNoKeepaliveAfterHubClosedDuringLook/timer`가 더해졌고 1차에 살아남은 변형이 기본 GOMAXPROCS와 1에서 20/20으로 검출된다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L2",
+   "severity": "low",
+   "about": "종료 test가 `shutdownBrowser`를 고정하고 `serve`를 고정하지 않으며, cut과 close의 순서도 고정하지 않는다. test가 자기 context를 만들어 `shutdownBrowser`를 부른다: `serve`가 틀린 cancel 함수를 넘기거나 호출을 빼는 것을 볼 수 없다. `srv.Close()`를 `cutRequests(http.ErrServerClosed)`보다 먼저 부르는 변형이 살아남는다: 그 순서에서는 연결이 닫힌 것을 먼저 알아챈 요청이 원인 context.Canceled를 가지고 INFO로 남는다. module: cmd/controlplane. 계기: serve의 종료 순서를 고칠 때",
+   "required": "backlog",
+   "left": "reviewer가 덮이지 않았다고 적은 둘은 열린 지적이 아니고 기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)가 BL-109의 줄 `P1-004K 뒤에 남은 것 / shutdown-cut-has-no-go-test (serve의 준비와 pool.Close까지의 시간)`으로 적었다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "독립 리뷰 1차 뒤의 수정: a181334(구현자 Codex CLI의 code와 test)와 bdb3129(조정 agent Claude Code의 ADR-024·RECOVERY.md의 글과 증거)",
+    "reviewer_said": "고쳐서 닫혔다. 종료 test가 이제 `runListeners`를 지나고(cancel 함수가 그 안에서 만들어진다) 연결이 닫히는 순간의 원인을 읽는다. 1차에 살아남은 변형이 두 test에서 검출된다. 덮이지 않았고 증거가 그렇게 적는 것: serve 자신의 준비 부분과 process가 pool.Close를 끝낼 때까지의 시간"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L3",
+   "severity": "low",
+   "about": "owner 정책의 test(internal/events/events_test.go)가 migration의 글을 읽고 DB를 보지 않는다. `00010_events.sql`에 `CREATE POLICY … FOR ALL TO CURRENT_USER USING (` 문자열 셋이 있는지를 본다. 글의 변형 넷은 모두 잡았다. catalog를 볼 수 없고 그 정책을 고치는 뒤의 migration도 볼 수 없다. 증거가 \"실제 DB catalog 검사는 아니다\"라고 적어 주장은 정직하다: 묶음의 줄(3차 low)이 이름한 공백은 좁혀졌을 뿐이다. module: internal/events(pg_policies에 대는 통합 test)",
+   "required": "backlog",
+   "round_2": "registry로 넘겨졌다(허용된다: ADR-036 적용 세부 5). 아직 등록되지 않았다",
+   "round_3": "넘겨진 그대로이고 아직 등록되지 않았다. 이 PR에 merge 전에 들어와야 한다",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 독립 리뷰 1차 / reviewer B L3",
+    "trigger": "뒤의 migration이 그 `_assign` 정책에 닿을 때",
+    "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L4",
+   "severity": "low",
+   "about": "하지 않은 줄에 갈 곳이 없고 까닭 넷이 정확하지 않다. 서른 줄 모두에 까닭이 적혀 있고 diff가 하지 않은 것을 했다고 적은 줄은 없다. 빠진 것 둘: (가) 하지 않은 줄이 어디로 가는가(keychain과 Windows만 항목을 이름한다. ADR-036 적용 세부 5는 이 PR에서 merge 전에 등록하게 한다) (나) 까닭 넷이 사실보다 많이 말한다 — 결정 30 / L-32(버릴 수 있는 DB에는 소유자의 접속과 승인이 필요하지 않다: 실제 걸림은 goose CLI가 없다는 것), 한계 10-라(local Compose가 스스로 owner URL을 만든다: 아무도 띄워 돌리지 않았다), 증거 1–7차의 root(host의 sudo 금지는 맞으나 root로 도는 container를 살피지 않았다), 한계 1(그냥 재지 않았다: 버릴 수 있는 DB로 된다). 등록해야 할 것의 표: 결정 30 / L-32, 한계 10-가, 한계 10-나, 한계 10-라, 한계 16 / N-4, 결정 27 / L-23, 한계 1 / L-1·L-2, 한계 18, 증거 1–7차(root로 도는 서버, 두 process), 결정 35, A-L7. 이 리뷰의 backlog 지적(L1, L2, L3, L6)도 항목이 있어야 한다",
+   "required": "merge 전에 필수(기록의 변경으로)",
+   "round_2": "일부 닫혔다. 나머지(registry에 아무것도 없다)는 이 PR의 조정 agent의 기록 변경으로 넘겨졌다: merge 전에 들어와야만 허용된다",
+   "round_3": "merge의 선행 조건으로 아직 열려 있다(context/BACKLOG.yaml에 아직 아무것도 없다). 기록의 commit이 merge 전에 들어와야만 허용되고, 그 commit은 올 때 리뷰한다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "where": "기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1): 표의 것 가운데 남은 것을 BL-109의 줄로 등록했다(아래 registered_as). 한계 10-라는 a181334의 일회용 Compose 설치에서 돌려 끝냈고 증거의 표가 끝난 것으로 적는다(reviewer B의 2차 N2가 끝난 것으로 적으라고 했다): 등록하지 않았다. 이 리뷰의 backlog 지적 가운데 L1·L2는 고쳐서 reviewer가 2차에 닫았고 L3과 L6의 ADR-019의 몫은 이 장부의 그 지적에 적은 줄로 등록했다. reviewer B가 이 등록을 아직 보지 않았다: 닫힌 것이 아니다(reviewer는 3차에 이것을 merge의 선행 조건으로 열어 두었다)",
+    "registered_as": {
+     "item": "BL-109",
+     "members": [
+      "P1-004K 뒤에 남은 것 / 결정 30 / L-32",
+      "P1-004K 뒤에 남은 것 / 한계 10-가",
+      "P1-004K 뒤에 남은 것 / 한계 10-나",
+      "P1-004K 뒤에 남은 것 / 한계 16 / N-4",
+      "P1-004K 뒤에 남은 것 / 결정 27 / L-23",
+      "P1-004K 뒤에 남은 것 / 한계 1 / L-1·L-2",
+      "P1-004K 뒤에 남은 것 / 한계 18",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (root로 도는 서버)",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (다른 git version)",
+      "P1-004K 뒤에 남은 것 / 증거 1–7차 (두 process)",
+      "P1-004K 뒤에 남은 것 / 결정 35",
+      "P1-004K 뒤에 남은 것 / A-L7 (P1-004B)"
+     ]
+    },
+    "closed_part": {
+     "round": 2,
+     "what": "정확하지 않던 까닭 넷은 고쳐졌고 하지 않은 줄마다 module과 조건을 적은 행이 생겼다(reviewer: \"Partly closed\")"
+    }
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L5",
+   "severity": "low",
+   "about": "조정 agent의 git 문단의 사실 하나가 명령과 맞지 않는다: /usr/bin/git이 \"종료 상태 1, 표준 오류 0 byte\"로 끝났다고 적고 명령을 들지 않는다. 구현자의 명령으로는 종료 상태 0이다. 중요한 사실(sandbox 밖에서는 표준 오류에 아무것도 없다)은 맞다. 문장을 고친다(명령을 이름하거나 종료 상태를)",
+   "required": "기록",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "bdb3129(조정 agent): 증거의 문장",
+    "reviewer_said": "닫혔다. 문장이 날짜와 함께 고쳐졌고 두 명령을 다시 돌린 결과가 고친 글과 맞는다"
+   }
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "L6",
+   "severity": "low",
+   "about": "승인된 ADR의 글이 이 변경이 닫는 것을 열린 것으로 적는다. docs/adr/ADR-019.md(reviewer가 본 때의 166·173·185행)가 아직 `TO CURRENT_USER`의 test가 없다고, 10초가 cmd/controlplane과 묶여 있지 않다고, 멈춘 뒤 keepalive가 따를 수 있다고, test가 750ms에 기댄다고 적는다. docs/adr/ADR-024.md의 한계 10·16·25가 아직 동시 길, disk가 찬 때의 종료 상태, 닫힌 pipe에 test가 없다고 적는다. code와 어긋나지는 않으나 다음에 읽는 사람이 잘못 안다. ADR-019는 expected_files 밖이다. 날짜를 단 주석이나 BL-109의 registry 기록이면 된다",
+   "required": "backlog",
+   "round_2": "ADR-024의 몫은 닫혔다. ADR-019의 몫은 registry로 넘겨졌다(허용된다). 아직 등록되지 않았다",
+   "round_3": "그대로다(ADR-019의 몫은 registry로: 허용된 자리다)",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 독립 리뷰 1차 / reviewer B L6 (ADR-019의 몫)",
+    "trigger": "PR #56이 main에 들어간 뒤 ADR-019를 다음에 고칠 때(승인된 ADR의 글이어서 그 변경은 merge 때 명시 승인을 받는다)",
+    "where": "ADR-019의 몫은 고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)",
+    "closed_part": {
+     "round": 2,
+     "what": "ADR-024의 몫(한계 10·16·25에 날짜를 달아 더한 문장: bdb3129)은 reviewer가 2차에 닫았다"
+    }
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "이 변경이 들여온 것: HTTP/2의 peer가 자기 stream을 reset한 뒤에 서버가 그 닫힌 stream에 나중에 `RST_STREAM(INTERNAL_ERROR)`를 보내고 그때까지 stream의 상태를 잡고 있다(internal/controlplane/write_limit.go의 `finish`: 한도가 만료된 때에만 인계를 건너뛰고 요청이 이미 끝난 때에는 건너뛰지 않는다). log 줄, 수준, 응답은 바뀌지 않는다. Go의 client는 그 frame을 견딘다: browser와 reverse proxy는 시험하지 않았다. 이 PR에서 고치기를 권한다(회귀는 backlog로 보내지 않는다). 고치지 않으면 등록한다",
+   "required": "이 PR에서 고치기를 권한다. 아니면 등록",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "독립 리뷰 2차 뒤의 수정: 543ef47(구현자 Codex CLI의 code와 test)과 294843a(조정 agent Claude Code의 ADR-024의 문장과 증거)",
+    "reviewer_said": "`finish`가 이제 요청의 context가 원인 없이 취소되었으면 인계를 건너뛴다. 실제 loopback TLS에서 raw frame으로 다시 쟀다: head에서는 남는 frame이 0, 그 조건만 빼면 1. `TestWriteLimitOnReturn/peer_reset`이 그 조건 없이 20/20으로 실패한다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "두 listener의 context를 따로 붙드는 test가 없다. gateway 서버에 browser의 context를 주는 변형이 package 전체를 지나간다: 그러면 종료 때 gateway를 닫는 것이 모든 browser 요청을 10초 뒤가 아니라 바로 끝낸다(ADR-019 결정 8). code는 맞다. module: cmd/controlplane의 runListeners",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "독립 리뷰 2차 뒤의 수정: 543ef47(구현자 Codex CLI의 code와 test)과 294843a(조정 agent Claude Code의 ADR-024의 문장과 증거)",
+    "reviewer_said": "이 PR에서 고쳐서 닫혔다(미룬 것이 아니다). `TestListenerShutdownTiming`. 그 변형이 두 설정에서 20/20으로 실패한다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "internal/controlplane/write_limit.go의 세 부분에 test가 없다: timer가 이미 끝난 요청에는 표시하지 않는 것, reset보다 먼저 표시하는 것, 도는 callback을 기다리는 것. 변형 셋이 `TestListenerFailureLevel`과 `TestWriteLimitHandoff`를 지나간다. 첫째의 동작은 head에서 맞다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "독립 리뷰 2차 뒤의 수정: 543ef47(구현자 Codex CLI의 code와 test)과 294843a(조정 agent Claude Code의 ADR-024의 문장과 증거)",
+    "reviewer_said": "이 PR에서 고쳐서 닫혔다. 첫 변형은 `TestListenerFailureLevel/…/peer_late_return/HTTP/2.0`에서, 뒤의 둘은 `TestWriteLimitJoinsReset`에서 두 설정 모두 20/20으로 실패한다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "증거의 글(기록의 commit과 함께 고친다): 머리말이 1차 뒤의 수정을 아직 commit하지 않았다고 적는다(a181334다). `-run` pattern이 tree에 없는 `TestGatewayShutdown`을 든다. A-L5가 \"등록할 것\"이면서 끝난 것으로도 적혀 있다. `make test-integration`을 다시 돌린 결과를 덧붙이겠다는 약속이 아직 채워지지 않았다",
+   "required": "증거의 글",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "294843a(조정 agent): 증거의 문장",
+    "reviewer_said": "닫혔다. 머리말이 bdb3129와 2차의 두 판정을 적는다. 그 이름이 어느 test에도 맞지 않았다는 것이 적혀 있다. 두 행이 더는 \"등록할 것\"이 아니다. 통합 test를 다시 돌린 결과가 덧붙었다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "새 쓰기 한도 code의 guard 셋에 test가 없다(internal/controlplane/write_limit.go): 요청이 살아 있을 때에만 표시하는 것, reset 전에 표시하는 것, 도는 callback을 기다리는 것. 첫째는 동등하지 않다: 그 변형에서는 \"peer가 reset하고 store가 31초 뒤에 답한다\"가 두 listener에서 ERROR로 남는다(head에서는 INFO). 지금의 영향은 없다(code는 맞다): 뒤의 편집이 peer의 떠남을 ERROR 줄로 바꾸거나 반환 뒤의 사용을 다시 들여와도 test가 실패하지 않는다. module: internal/controlplane(write_limit.go)",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "독립 리뷰 2차 뒤의 수정: 543ef47(구현자 Codex CLI의 code와 test)과 294843a(조정 agent Claude Code의 ADR-024의 문장과 증거)",
+    "reviewer_said": "이 PR에서 닫혔다. guard 셋 모두에 test가 생겼고 살아남는다고 낸 변형마다 이제 검출된다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "증거가 commit보다 네 곳에서 뒤져 있다: 머리말이 1차 뒤의 수정을 commit하지 않았다고 적는다. `make test-integration`을 다시 돌린 결과를 덧붙이겠다는 약속이 없다(기록된 마지막 저장소 전체의 local 통합 실행은 종료 상태 2다). 이관 표의 10-라와 A-L5의 행이 조정 agent가 이미 한 일을 \"registry: 조정 agent가 등록\"으로 적는다(열린 것으로 등록하면 틀리다). merge 전에 빚진 것의 목록은 1차 보고서에 대어 빠진 것이 없으나 이 회차가 더하는 것(N1, O1, 다시 돌린 결과)도 실어야 한다",
+   "required": "merge 전에 기록",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "294843a(조정 agent): 증거의 문장과 표",
+    "reviewer_said": "닫혔다. 네 부분 모두: 머리말, 덧붙인 통합 실행(종료 상태 0, package 25개. 앞의 종료 상태 2는 적힌 그대로 두었다), 끝난 것으로 적힌 두 행(둘 다 이 PR에서 정말 끝났다), O1과 2차가 고치지 않고 남긴 둘을 실은 목록"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "O1",
+   "severity": "medium",
+   "about": "diff 밖에서, 재다가 찾은 것: HTTPS(HTTP/2)에서 조용한 event stream이 마지막 쓰기 10초 뒤에 reset된다(internal/controlplane/events.go: 쓰기마다 지금 + 10초의 기한을 걸고 아무것도 그것을 지우지 않는다. keepalive는 15초다). HTTP/2에서 쓰기 기한은 쓰는 중이 아니어도 지나면 stream을 reset하는 timer다. HTTP/1.1에서는 지난 기한이 뒤의 쓰기만 실패시키고 쓰기마다 새로 건다: ADR-019 결정 8과 그 한계 14가 전제하는 것이다. 실제 browser listener의 TLS, 기본 한도, HTTP/2 client: `ready`가 0.0초, stream 오류가 10.0초. origin/main(b0eca3d)의 사본에서도 같다: 이 변경보다 먼저 있었다. HTTPS 설치에서 조용한 stream마다 10초마다 reset되고 browser가 3초 뒤에 다시 붙으며 그때마다 세션 확인과 store 읽기가 든다. 사이의 event는 Last-Event-ID로 다시 받으므로 잃는 것이 아니라 늦어진다. 실제 browser는 돌리지 않았다. 간 곳: registry. BL-048의 줄 `sse-over-https-http2-unverified`(\"severity none, 돌린 적 없음\")에 내용을 준다: 이제 확인하지 못한 길이 아니라 재현된 기능 결함이고 그렇게 등록해야 한다. 고치는 것은 events.go와 ADR-019 결정 8의 글(승인된 ADR: 명시 승인)에 닿으므로 이 PR의 일이 아니다. module: internal/controlplane(event stream). 계기: browser listener에 인증서를 주는 모든 설치",
+   "required": "이 변경에 대한 지적이 아니고 판정에 들지 않는다. merge 전에 등록해야 한다",
+   "severity_as_given": "reviewer의 글: 그것만 놓고 보면 medium이라고 부르겠다. registry의 original_severity를 위해 적는 것이고 이 리뷰의 medium 지적이 아니며 PR #56을 이것으로 붙들지 않는다. 이 diff에서 닿는 것 하나(`TestWriteLimitHandoff`의 `/v1/events` 경우)는 low로 매겼다: 3차의 R3-L1",
+   "round_3": "이 PR이 닫지 않았고 나쁘게 하지도 않았다: 사실대로 적혀 있다(head에서 다시 쟀다: wrapper가 있든 없든 HTTP/2는 같은 때에 reset된다). 조정 agent가 등록만 하지 않고 따로 된 task(P1-004M)에서 고치기로 했다: 내가 청한 것보다 굳은 것이고 그 결정은 판단하지 않는다",
+   "disposition": {
+    "kind": "not_registered_yet",
+    "after_round": 3,
+    "where": "이 PR은 아직 registry에 등록하지 않았다. 조정 agent가 backlog로만 넘기지 않고 고치기로 정했다: 이 branch 위에 쌓은 task P1-004M(branch agent/P1-004M-1)이 고치고, 그 task의 기록과 BL-048의 줄 `sse-over-https-http2-unverified`와의 연결은 그 task의 PR이 쓴다. 그 PR은 merge되지 않았고 main의 registry에는 재현된 결함을 적은 줄이 없다(BL-048의 \"돌린 적 없음\"의 줄뿐이다). 조정 agent는 2026-12-25에 이 PR의 등록을 PR #55가 main에 들어간 뒤 main을 합치는 때에 한다고 전했다: 그때까지 이 지적의 등록은 빚이다(reviewer B는 2차와 3차에 merge 전에 등록해야 하는 것으로 적었다). PR #56이 고친 것은 없다: event stream의 쓰기 기한을 건드리지 않았다. 이 PR에 적은 곳: task P1-004K의 note, BL-109의 note, 인계, 상태, 증거, 감사 보고서의 절",
+    "task": "P1-004M"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "R1",
+   "severity": "low",
+   "about": "`finish`의 표시 확인(`!w.expired.Load()`, internal/controlplane/write_limit.go 93행)에 test가 없고 등록할 것의 목록에 없다. 조건: wrapper의 timer가 요청에 표시하고 net/http에 stream의 reset을 청한 바로 뒤, net/http의 serve loop가 stream의 context를 취소하기 전에 handler가 돌아오는 순간. 그때 원인은 아직 nil이고 표시만이 `finish`가 이미 지난 기한을 넘겨주는 것을 막는다. 확인이 없으면 아주 좁은 경합에서 그 stream에 `RST_STREAM`이 한 번 더 나간다. 확인은 있고 맞다: 없는 것은 test다. 그 확인을 뺀 변형이 `TestWriteLimit(OnReturn|JoinsReset|Handoff)`와 `TestListenerFailureLevel|TestListenerShutdownTiming|TestBrowserShutdownCutsPendingRequests`를 5/5로 지나간다(증거도 같은 것을 적는다). 목록에 더하거나 test를 더한다",
+   "required": "이 task에 필수가 아니다. backlog나 test 하나, 기록",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 바뀐 범위 재리뷰 / reviewer A R1",
+    "trigger": "`finish`를 다시 고칠 때",
+    "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 증거의 \"아직 이 PR에 없는 것\"의 목록에도 날짜를 달아 더했다. 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "R2",
+   "severity": "low",
+   "about": "PR 본문이 증거보다 낡았다(diff의 파일이 아니다). (가) \"하지 않은 것: 실제 Compose 설치의 role에서의 audit 명령, goose 되돌리기 절차의 실행(소유자의 접속과 승인이 필요하다)\"가 아직 있다: 같은 본문과 증거가 Compose의 audit 명령을 돌렸다고 적고 증거가 소유자의 접속이 필요하지 않다고 적는다(1차의 L3부터 열려 있었다). (나) O1의 문단이 \"registry에 재현된 결함으로 올린다\"고 적는다: 증거는 쌓은 task P1-004M에서 고친다는 뒤의 결정을 적는다. (다) 조정 agent의 실행을 \"새 test 50회 ok\"로 적은 것: 그 `-count=50`의 pattern은 `TestListenerShutdownTiming`에 맞지 않는다(`TestListeners`라는 갈래는 어느 test에도 맞지 않는다). 소유자의 승인 요청이 이 글에서 읽힌다. 승인 요청 전에 고친다",
+   "required": "이 task의 code에 필수가 아니다. 승인 요청 전에 고친다",
+   "disposition": {
+    "kind": "fixed",
+    "after_round": 3,
+    "where": "조정 agent가 PR #56의 본문의 세 곳을 날짜를 달아 고쳤다(저장소의 파일이 아니어서 commit이 없다). 기록 작성 agent가 2026-12-25에 `gh pr view 56`으로 다시 읽은 본문에 세 곳이 모두 날짜와 함께 고쳐져 있다. reviewer A의 확인 전이다: 닫힌 것이 아니다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "R3-L1",
+   "severity": "low",
+   "about": "증거가 O1 가운데 이 diff 안의 면을 심각도와 함께 싣지 않는다. 2차의 보고서가 low로 매긴 것: `TestWriteLimitHandoff//v1/events`(internal/controlplane/write_limit_test.go)가 요청을 HTTP/2로 표시하고 쓰기 기한이 10·25·40초에 걸리는 45초의 stream을 단언하는데 실제 HTTP/2 stream에서는 10초에 끝난다. 증거가 그것을 설명하기는 하나 표가 심각도와 함께 싣지 않고, 빚진 것의 목록이 그 단언을 P1-004M과 함께 고쳐야 한다고 적지 않는다. 제품에는 영향이 없다. 뒤따르는 task가 events.go를 고치고도 옛 기한을 HTTP/2에서 뜻한 동작처럼 단언하는 test를 남길 수 있다. 기록의 commit을 쓸 때 P1-004M의 task 기록에 한 줄",
+   "required": "이 task에 필수가 아니다. 기록, 기록의 commit과 함께. 막지 않는다",
+   "disposition": {
+    "kind": "registered",
+    "after_round": 3,
+    "item": "BL-109",
+    "member": "P1-004K 바뀐 범위 재리뷰 / reviewer B R3-L1",
+    "trigger": "task P1-004M이 event stream의 쓰기 기한을 고칠 때 그 단언을 함께 고친다",
+    "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 증거의 3차의 표와 목록에도 심각도와 함께 실었다. reviewer가 청한 것은 P1-004M의 task 기록의 한 줄이다: 그 기록은 이 branch에 없고 그 task의 PR이 쓴다. 그 한 줄은 아직 없다(조정 agent에게 넘겼다). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
+   }
+  }
+ ],
+ "observations": [
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "판정의 범위",
+   "about": "이 PASS는 bdb3129의 것이다. 증거가 merge 전에 기록만 하는 commit 하나가 더 빚이라고 적는다(registry의 등록, task 기록): 그 commit은 여기서 덮이지 않는다",
+   "disposition": {
+    "what": "그 commit이 694679f이고 그 위에 이 장부를 더한 보완 commit이 있다. 두 reviewer가 아직 읽지 않았다: 조정 agent가 리뷰에 붙인다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "지적이 아닌 관찰(번호 없음)",
+   "about": "reviewer가 2차에 지적이 아니라고 적고 3차에 상태를 다시 적은 것: deadline을 지원하지 않는 ResponseWriter(그대로다), 한도를 handler에 들어온 때부터 세는 것(그대로다. ADR이 그렇게 적는다), HTTP/1.1에는 서버 쪽에서 끊는 것이 없다(그대로다. 이 변경 밖이다), 한도가 지나는 바로 그 순간에 떠난 peer는 ERROR로 남을 수 있다(그대로다), Compose 실행의 raw 출력이 남아 있지 않고 다시 돌려 보지 않았다(그대로다: 끝난 것으로 적힌 행은 증거의 글에 기댄다), RECOVERY.md가 expected_files 밖이다(기록되었다), PR 본문의 낡은 문장(3차의 R2)",
+   "disposition": {
+    "what": "registry에 올리지 않았다: reviewer가 지적으로 내지 않았다. RECOVERY.md가 expected_files 밖이라는 것은 task의 note와 승인을 구하는 것의 목록에 있다. Compose 실행의 raw 출력은 지금도 저장소에 없다: 증거의 글이 그 실행을 누가 어느 commit에서 했는지와 본 것, 보지 않은 것을 적는다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "범위의 메모: RECOVERY.md",
+   "about": "결함이 아니다: docs/runbooks/RECOVERY.md는 task의 expected_files 밖이다. 그 변경은 reviewer A가 청한 수준 결정의 한 행짜리 후속이다: 승인 요청이 그것을 이름해야 한다",
+   "disposition": {
+    "what": "reviewer가 3차에 받아들여졌다고 적었다(증거의 목록이 runbook의 `cancelled` 행을 승인 요청이 이름하는 것에 든다). task의 delivery.approval의 (5)와 BL-109의 approval_reason이 그 행을 이름한다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "지금은 해가 없는 부작용: chi의 writer",
+   "about": "HTTP/2에서 chi가 이제 HTTP/2용이 아니라 plain writer를 고른다(wrapper가 http.Flusher나 http.Pusher를 바로 드러내지 않는다). ResponseController.Flush는 Unwrap을 지나 그대로 된다. 저장소의 어느 code도 writer에 http.Flusher를 단언하지 않는다",
+   "disposition": {
+    "what": "registry에 올리지 않았다: reviewer가 지금은 해가 없다고 적었고 지적으로 내지 않았다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "남는 것으로 읽은 것(지적이 아니다)",
+   "about": "INFO로 남는 서버 쪽 끊김: 닿을 수 있는 것은 찾지 못했다. 읽어서 남는 것 하나(본문이 이미 EOF인 뒤 읽기 기한을 걸고 그것을 넘겨 기다리는 HTTP/1.1 handler). ERROR로 남는 peer의 떠남: 둘, 어느 것도 여기서 들여온 것이 아니다(한도의 바로 그 순간에 timer의 확인과 표시 사이에 들어오는 reset, context.Canceled를 감싸지 않는 store의 오류: DB가 있어야 해서 1차에도 확인하지 않았다)",
+   "disposition": {
+    "what": "registry에 올리지 않았다: reviewer가 지적으로 내지 않았고 여기서 들여온 것이 아니라고 적었다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "main이 움직였다",
+   "about": "리뷰하는 동안 origin/main이 b0eca3d에서 e0dfb15(PR #53)로 움직였다. 이 PR의 파일은 건드리지 않으나 PR의 base가 더는 지금의 main이 아니다: merge 조건 \"base가 지금의 main\"과 그 base의 CI를 다시 세워야 한다",
+   "disposition": {
+    "what": "2026-12-25에 main e0dfb15를 합쳤다(merge commit e2e4f21, 충돌 없음). 그것을 담은 head 694679f의 CI는 job 다섯 성공이다(run 51636438652: 2026-12-25에 gh로 읽었다). 이 장부를 더한 commit의 run은 올린 뒤에 생긴다. PR #55가 main에 들어가면 main을 다시 합친다(조정 agent)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "ADR-024의 문장이 놓인 자리",
+   "about": "지적이 아니다: 2026-12-25의 삽입이 2026-12-24의 문단 가운데에 놓여, 그 뒤의 옛 문장들이 2026-12-25의 표시 뒤에 오고 그날 더한 것으로 읽힐 수 있다. 묶는 것은 바뀌지 않는다(reviewer B도 같은 것을 지적이 아닌 메모로 적었다)",
+   "disposition": {
+    "what": "고치지 않았다: docs/adr은 기록의 commit이 건드리는 파일이 아니다. 조정 agent에게 그대로 전한다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "좁은 틈 (b)",
+   "about": "지적이 아니다: 종료가 취소한 뒤, handler가 돌아오기 전에 reset하는 peer. 원인이 http.ErrServerClosed로 남아 기한이 넘겨지나 바로 뒤에 연결이 닫히고 process가 끝난다(reviewer B: 매기지 않는다)",
+   "disposition": {
+    "what": "registry에 올리지 않았다: 두 reviewer 모두 지적으로 내지 않았다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "2.1: 확인 뒤, net/http가 기한을 처리하기 전에 들어오는 reset",
+   "about": "reviewer B가 3차의 본문에서 적었다(번호 없는 것): 그 사이에 들어온 reset에는 닫힌 stream에 timer가 걸릴 수 있다. 결과는 한도 시각의 `RST_STREAM` 하나와 그때까지 잡혀 있는 stream 객체다(고치기 전과 같은 일이 그 사이에서만). \"Low, registry: an allowed place.\" reviewer A는 source에서 읽은 것이고 재현하지 않았다고 적었다. 구현자가 2차 뒤에 남긴 것으로 증거가 적는 둘 가운데 하나다",
+   "disposition": {
+    "what": "BL-109의 줄 `P1-004K 독립 리뷰 2차 뒤에 구현자가 남긴 것 / 확인과 기한 걸기 사이에 들어오는 reset`으로 등록했다(severity low: reviewer B가 적은 그대로. 694679f). 필요한 때: `finish`나 쓰기 기한의 인계를 다시 고칠 때"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "살아남는 변형: HTTP/1.1도 추적하는 것",
+   "about": "2차의 변형 표: HTTP/1.1도 추적하게 한 변형이 살아남는다(HTTP/1.1을 그대로 지나가게 하는 것이 고정되어 있지 않다. 단언하는 동작에는 영향이 없다). 3차에 두 reviewer가 살아남는 것으로 다시 적었다(reviewer A: 등록할 것으로 목록에 있다). 심각도를 매긴 지적이 아니다",
+   "disposition": {
+    "what": "BL-109의 줄 `P1-004K 독립 리뷰 2차 뒤에 구현자가 남긴 것 / HTTP/1.1이 쓰기 한도의 wrapper를 거치지 않는 것을 직접 보는 test가 없다`로 등록했다(severity 없음: 694679f). 필요한 때: `TrackWriteLimit`이나 그것을 거는 자리를 고칠 때"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "`TestListeners`라는 갈래",
+   "about": "지적이 아닌 메모: 조정 agent의 `-count=50` 줄의 pattern의 마지막 갈래 `TestListeners`가 어느 test에도 맞지 않는다. 증거가 그 결과(그 줄이 `TestListenerShutdownTiming`을 돌리지 않았다)는 맞게 적으나 그 이름이 아무것에도 맞지 않았다는 것은 적지 않는다(reviewer A는 같은 것을 R2 (다)로 PR 본문에 대해 냈다)",
+   "disposition": {
+    "what": "증거의 \"기록의 보완\" 절에 그 이름이 어느 test에도 맞지 않았다는 것을 날짜를 달아 적었다(조정 agent의 실행 결과의 절은 고치지 않았다)"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer A (새 문맥)",
+   "id": "기록의 commit",
+   "about": "두 reviewer 모두: 증거가 기록의 commit으로 넘긴 것은 merge 전에 아직 빚이고 그 commit이 올 때 리뷰해야 한다(registry, task 기록, BL-109의 상태, P1-004M의 기록은 이 head에 없다)",
+   "disposition": {
+    "what": "694679f와 이 장부를 더한 보완 commit이 그것이다(P1-004M의 기록은 그 task의 PR의 것이다). 아직 어느 reviewer도 읽지 않았다"
+   }
+  }
+ ]
+}
