@@ -1,0 +1,40 @@
+1. recorded owner instructions
+  2026-12-24_OWNER_INSTRUCTION_34.md: block 6018 bytes, sha256 ab550664da37be5e: same as received
+  2026-12-24_OWNER_INSTRUCTION_35.md: block 14747 bytes, sha256 728cebb98d9b1f9f: same as received
+2. reference analysis
+  tables 22, rows with a wrong column count 0
+  section 1: 20 ideas [4, 2, 8, 3, 3]
+  section 2: 21 ideas [3, 4, 8, 4, 2]
+  section 3: 20 ideas [3, 3, 8, 5, 1]
+  section 4: 19 ideas [3, 1, 7, 7, 1]
+  section 5: 25 ideas [0, 1, 7, 6, 11]
+  sum [105, 13, 11, 38, 25, 18], the table says [105, 13, 11, 38, 25, 18]
+  5.6 ideas 25, the same as the rows of 5.8: True
+  5.9 tasks 15 (P2-001, P2-002, P2-003, P2-005, P2-006, P2-008, P2-012, P2-013, P2-014, P2-015, P3-002, P3-005, P3-006, P3-008, P6-004), tasks that differ from the task column of 5.8: none
+  requirement ids of 5.8: CC-01, CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02, the same as the list in 5.9: True
+3. tables of the other documents changed
+  context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
+  context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 11, rows with a wrong column count 0
+  docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
+  docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
+  docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
+4. relative links of the documents changed
+  relative links 112, dead 0
+5. sentences quoted from owner instructions 34 and 35
+  quotes 34, not in the recorded text 0, not used in a document 0
+6. paths changed since b0eca3d
+  context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
+  context/audits/2026-12-24_OWNER_INSTRUCTION_35.md
+  context/evidence/OPS-015/README.md
+  context/evidence/OPS-015/checks.py
+  context/evidence/OPS-015/checks_output.txt
+  docs/TASK_CATALOG.md
+  docs/adr/ADR-039.md
+  docs/architecture/COMMAND_CENTER_GAP.md
+  docs/architecture/REFERENCE_ANALYSIS.md
+  docs/TASK_CATALOG.md: +3 -1
+  docs/adr/ADR-039.md: +62 -0
+  docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
+  docs/architecture/REFERENCE_ANALYSIS.md: +320 -6
+RESULT: PASS

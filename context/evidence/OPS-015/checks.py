@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""OPS-015 evidence: checks of the documents this task changed.
+
+Read-only. Not a gate: CI does not run it and nothing depends on its exit
+code. It reads only files of this repository.
+
+  1. The recorded owner instructions 34 and 35: size and SHA-256 of the
+     text inside the ```text block, against the values measured on the
+     text as it was received (the received files are not in the
+     repository: the values below are what the author measured on them).
+  2. Reference analysis: every table row has the column count of its
+     header; the verdicts of sections 1-5 are counted and compared with
+     the table under "8-9항의 수"; in section 5 the ideas of 5.6 are the
+     rows of 5.8, the task table of 5.9 agrees with the task column of
+     5.8, and the requirement ids of 5.8 are the ids listed in 5.9.
+  3. Table rows of the other documents changed: column counts.
+  4. Relative links of the documents changed: the target exists.
+  5. Sentences quoted from owner instruction 35: each one is in the
+     recorded text (whitespace-normalised) and is used in a document.
+  6. With a base revision as argument: the paths changed since it, and
+     whether any of them is a path this task must not touch.
+
+Usage: python3 context/evidence/OPS-015/checks.py [<base revision>]
+"""
+import collections
+import hashlib
+import pathlib
+import re
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = pathlib.Path(subprocess.check_output(
+    ['git', 'rev-parse', '--show-toplevel'], cwd=str(HERE)).decode().strip())
+
+AUDITS = {
+    'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md':
+        (6018, 'ab550664da37be5e6e4b2a53f5f7b2694277cdb1c21b7438526e429ffa8190d7'),
+    'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md':
+        (14747, '728cebb98d9b1f9f092247b45ba711d994d547274c7659226a3fae0aa63fb4b1'),
+}
+RA = 'docs/architecture/REFERENCE_ANALYSIS.md'
+CHANGED = [
+    'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
+    'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
+    'context/evidence/OPS-015/README.md',
+    'docs/TASK_CATALOG.md',
+    'docs/adr/ADR-039.md',
+    'docs/architecture/COMMAND_CENTER_GAP.md',
+    RA,
+]
+# Paths this task must not change (the task's instructions).
+FORBIDDEN = [
+    'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'Makefile', 'prompts/', 'policies/',
+    '.github/', 'scripts/', 'context/gates/', 'context/BACKLOG.yaml',
+    'context/ACTIVE_TASKS.yaml', 'context/HANDOFF.md',
+    'context/PROJECT_STATUS.md', 'docs/TRACEABILITY.csv',
+    'docs/PROJECT_CONSTITUTION.md', 'docs/adr/ADR-036.md',
+    'docs/adr/ADR-038.md', 'docs/specifications/', 'api/', 'db/', 'cmd/',
+    'internal/', 'web/',
+]
+QUOTES = """
+다음 프로젝트를 다섯 번째 Reference로 추가하는 것을 승인한다.
+기존 공식 Reference 목록을 다음과 같이 유지 및 확장한다.
+Reference E에도 기존 A~D와 동일한 Reference 기반 분석 및 구현 정책을 적용한다.
+기존 Reference를 삭제하거나 대체하지 않는다.
+Reference E는 이번 분석 이후에도 P2부터 P7까지 기존 A~D와 동일한 공식 Reference로 유지한다.
+기존 ADR-039의 Reference 기반 구현 정책을 동일하게 적용한다.
+기존 문서의 공통 정책이 Reference E를 이미 포괄한다면 정책을 중복 작성하지 않고 해당 정책을 참조한다
+동일한 Reference 활용 정책을 계승한다
+관련 개발 Task 착수 시
+해당 기능에 관련된 Reference A~E 식별
+기존 기술 분석 결과와 분석 Commit 확인
+실제 관련 Source Code 및 Test Code 확인
+기존 AEOS 설계 및 구현과 비교
+기술적으로 적합한 방식 선정
+AEOS에 맞는 독립적인 설계 및 구현
+단위, 통합, 회귀 및 장애 상황 테스트
+채택 여부와 기술적 판단 근거 기록
+동일 Commit과 동일 기능에 대해 이미 충분히 분석한 기록이 있다면 기존 분석을 재사용한다.
+변경된 부분과 근거가 부족한 부분만 추가 분석한다.
+모든 Task마다 다섯 프로젝트 전체를 반복적으로 분석하지 않는다.
+Reference를 검토했다는 사실만으로 작업을 완료하지 않으며 실제 AEOS 구현 및 테스트 결과로 판단한다.
+검증되지 않은 외부 설치 Script 실행 금지
+Reference E의 구현 언어나 Database, Framework를 그대로 도입하지 않는다
+CLI 내부 비공개 데이터 및 세션 파일 직접 분석 금지
+Terminal 출력 문자열만으로 실행 상태 확정 금지
+전체 대화 및 민감한 Prompt의 기본 수집 금지
+기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다.
+기존 Q1~Q30 변경, 새로운 외부 의존성 도입, 보안 경계 변경, 신규 과금 및 Breaking Change는 기존 별도 승인 정책을 유지한다.
+Reference E 추가, 기술 분석, 기존 설계 구체화, 관련 문서 및 Task 반영, Commit, Push, PR 생성과 기존 검증 조건 충족 후 Merge
+이번 요청은 기존 개발 목표나 우선순위를 변경하는 지시가 아니다.
+기존 PR #52 및 이후 변경사항의 실제 main 반영 여부를 확인한 후 기존 정책과 문서를 재사용한다.
+이번 작업을 독립적인 대규모 분석 프로젝트로 확대하지 않는다.
+실제로 확인하지 않은 구현이나 동작을 확인한 것으로 기록하지 않는다.
+다음 관점에서 기술적으로 분석한다
+""".strip().splitlines()
+VERDICTS = ['채택', '바꿔서 채택', '채택하지 않음', '대응하는 결정 없음', '갈림']
+failed = []
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def fail(what):
+    failed.append(what)
+    print('  FAIL:', what)
+
+
+def tables(path):
+    """(tables, rows whose column count differs from the header's)."""
+    lines = read(path).splitlines()
+    n_tables = bad = i = 0
+    while i < len(lines):
+        head = lines[i].lstrip().startswith('|')
+        if head and i + 1 < len(lines) and re.match(r'^\s*\|[-| :]+\|\s*$', lines[i + 1]):
+            want = lines[i].count('|') - lines[i].count('\\|')
+            n_tables += 1
+            while i < len(lines) and lines[i].lstrip().startswith('|'):
+                if lines[i].count('|') - lines[i].count('\\|') != want:
+                    bad += 1
+                    print('  COLS %s:%d' % (path, i + 1))
+                i += 1
+        else:
+            i += 1
+    return n_tables, bad
+
+
+print('1. recorded owner instructions')
+for path, (size, digest) in AUDITS.items():
+    raw = (ROOT / path).read_bytes()
+    start = raw.index(b'\n```text\n') + len(b'\n```text\n')
+    body = raw[start:-len(b'```\n')]
+    same = raw.endswith(b'```\n') and len(body) == size and hashlib.sha256(body).hexdigest() == digest
+    print('  %s: block %d bytes, sha256 %s: %s' % (
+        path.rsplit('/', 1)[1], len(body), hashlib.sha256(body).hexdigest()[:16],
+        'same as received' if same else 'DIFFERENT'))
+    if not same:
+        fail('verbatim ' + path)
+
+print('2. reference analysis')
+text = read(RA)
+n, bad = tables(RA)
+print('  tables %d, rows with a wrong column count %d' % (n, bad))
+if bad:
+    fail('columns ' + RA)
+parts = re.split(r'\n## (\d)\. ', text)
+total = collections.Counter()
+rows_all = 0
+section5 = None
+for k in range(1, len(parts), 2):
+    num, body = parts[k], parts[k + 1]
+    count = collections.Counter()
+    ideas = collections.OrderedDict()
+    for line in body.splitlines():
+        if not re.match(r'^\| \*\*(참|피)-\d+\*\* ', line):
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split(' | ')]
+        verdict = cells[2] if num == '5' else cells[1]
+        if verdict not in VERDICTS:
+            fail('verdict %r in section %s' % (verdict, num))
+        count[verdict] += 1
+        ideas[re.match(r'\*\*((?:참|피)-\d+)\*\*', cells[0]).group(1)] = cells
+    print('  section %s: %d ideas %s' % (num, len(ideas), [count[v] for v in VERDICTS]))
+    total.update(count)
+    rows_all += len(ideas)
+    if num == '5':
+        section5 = (ideas, body)
+got = [rows_all] + [total[v] for v in VERDICTS]
+row = re.search(r'^\| 합 \|(.*)\|$', text, flags=re.M).group(1)
+want = [int(x) for x in row.split('|')]
+print('  sum %s, the table says %s' % (got, want))
+if got != want:
+    fail('totals')
+ideas5, body5 = section5
+six = re.findall(r'^- \*\*((?:참|피)-\d+)\*\*', body5, flags=re.M)
+print('  5.6 ideas %d, the same as the rows of 5.8: %s' % (len(six), six == list(ideas5)))
+if six != list(ideas5):
+    fail('5.6 and 5.8')
+block = re.search(r'\| task \| 다시 볼 생각\(위 표의 줄\) \|\n\|---\|---\|\n((?:\|.*\n)+)', body5).group(1)
+table = {}
+for line in block.splitlines():
+    task, rest = [c.strip() for c in line.strip().strip('|').split(' | ', 1)]
+    table[task] = set(re.findall(r'(?:참|피)-\d+', rest))
+column = collections.defaultdict(set)
+for name, cells in ideas5.items():
+    for task in re.findall(r'P\d-\d{3}', cells[-1]):
+        column[task].add(name)
+mismatch = [t for t in sorted(set(table) | set(column)) if table.get(t, set()) != column.get(t, set())]
+print('  5.9 tasks %d (%s), tasks that differ from the task column of 5.8: %s' % (
+    len(table), ', '.join(sorted(table)), mismatch or 'none'))
+if mismatch:
+    fail('5.9 task table')
+reqs = set()
+for cells in ideas5.values():
+    reqs |= set(re.findall(r'(?:CC|XP|PV)-\d\d', cells[-2]))
+listed = set(re.findall(r'(?:CC|XP|PV)-\d\d', re.search(
+    r'- Requirement ID\(PRD "하위 요구사항"\): (.*)', body5).group(1)))
+print('  requirement ids of 5.8: %s, the same as the list in 5.9: %s' % (
+    ', '.join(sorted(reqs)), reqs == listed))
+if reqs != listed:
+    fail('requirement ids')
+
+print('3. tables of the other documents changed')
+for path in CHANGED:
+    if path == RA or not (ROOT / path).exists():
+        continue
+    n, bad = tables(path)
+    print('  %s: tables %d, rows with a wrong column count %d' % (path, n, bad))
+    if bad:
+        fail('columns ' + path)
+
+print('4. relative links of the documents changed')
+links = dead = 0
+for path in CHANGED:
+    if not (ROOT / path).exists():
+        print('  (not there: %s)' % path)
+        continue
+    body = re.sub(r'```.*?```', '', read(path), flags=re.S)
+    for m in re.finditer(r'\[[^\]]*\]\(([^)\s]+)\)', body):
+        target = m.group(1).split('#')[0]
+        if re.match(r'^[a-z]+:', m.group(1)) or not target:
+            continue
+        links += 1
+        if not ((ROOT / path).parent / target).exists():
+            dead += 1
+            print('  DEAD %s -> %s' % (path, m.group(1)))
+print('  relative links %d, dead %d' % (links, dead))
+if dead:
+    fail('dead links')
+
+print('5. sentences quoted from owner instructions 34 and 35')
+norm = lambda s: re.sub(r'\s+', ' ', s).strip()
+source = norm(''.join(read(p) for p in AUDITS))
+docs = [read(p) for p in CHANGED if (ROOT / p).exists() and 'audits/' not in p]
+missing = [q for q in QUOTES if norm(q) not in source]
+unused = [q for q in QUOTES if not any(q in d for d in docs)]
+print('  quotes %d, not in the recorded text %d, not used in a document %d' % (
+    len(QUOTES), len(missing), len(unused)))
+for q in missing:
+    fail('quote not in the instruction: ' + q)
+for q in unused:
+    fail('quote not used: ' + q)
+
+if len(sys.argv) > 1:
+    base = sys.argv[1]
+    print('6. paths changed since %s' % base)
+    names = subprocess.check_output(
+        ['git', 'diff', '--name-only', base], cwd=str(ROOT)).decode().split()
+    names += subprocess.check_output(
+        ['git', 'ls-files', '-o', '--exclude-standard'], cwd=str(ROOT)).decode().split()
+    for name in sorted(set(names)):
+        hit = [f for f in FORBIDDEN if name == f or (f.endswith('/') and name.startswith(f))]
+        print('  %s%s' % (name, '   <- MUST NOT CHANGE' if hit else ''))
+        if hit:
+            fail('changed ' + name)
+    stat = subprocess.check_output(
+        ['git', 'diff', '--numstat', base, '--'] + [p for p in CHANGED if 'evidence' not in p and 'audits' not in p],
+        cwd=str(ROOT)).decode().split('\n')
+    for line in stat:
+        if line:
+            added, removed, name = line.split('\t')
+            print('  %s: +%s -%s' % (name, added, removed))
+
+print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
+sys.exit(1 if failed else 0)
