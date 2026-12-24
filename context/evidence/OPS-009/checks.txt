@@ -1,20 +1,20 @@
-끝내기 전에 돌린 검사 (2026-12-24 08:21 KST, 구현 agent). commit 7102ea5(agent/OPS-009-1: 독립 리뷰 2차 뒤의 3차 수정과 소유자 지시 26의 반영. main 124cfa4를 합친 뒤다)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일과 OPS-009의 delivery만 바꾼다.
-앞선 실행의 기록은 이 파일의 앞 판에 있다: commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
-저장해 둔 출력(registry_rules_check.txt, conservation_check.txt, conservation_table.json, adr_limits_check.txt, instruction22_reach.txt)은 그 commit에 들어 있고, 아래의 실행은 commit 뒤에 다시 돌려 그 파일들과 글자까지 같음을 확인한 것이다(diff -q).
+끝내기 전에 돌린 검사 (2026-12-24 10:05 KST, 구현 agent). commit 6d17a72(agent/OPS-009-1: 독립 리뷰 3차 뒤의 4차 수정. main cb37a8b를 합친 뒤다)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일, pr_audit_cb37a8b.txt, 증거 README의 표 한 줄과 OPS-009의 delivery만 바꾼다.
+앞선 실행의 기록은 이 파일의 앞 판에 있다: commit 4bad3f6(7102ea5의 내용: 항목 207개, 열린 것 158개), commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
+저장해 둔 출력(registry_rules_check.txt, conservation_check.txt, conservation_table.json, adr_limits_check.txt, instruction22_reach.txt)은 그 commit에 들어 있고, 아래의 실행은 commit 뒤에 다시 돌려 그 파일들과 글자까지 같음을 확인한 것이다(diff -q: 다섯 모두 차이 없음).
 
 $ python3 scripts/validate_bundle.py   (main의 검사 그대로다: 이 변경은 scripts/를 바꾸지 않는다. registry는 JSON으로 읽히고 겹친 key가 없다는 것까지 본다)
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
 exit 0
 
-$ mise exec -- make docs-check   (끝의 줄들. commit 직전의 같은 내용에서 돌렸다)
+$ mise exec -- make docs-check   (끝의 줄들)
 ----------------------------------------------------------------------
-Ran 66 tests in 57.766s
+Ran 66 tests in 57.365s
 
 OK
 exit 0
 
-$ python3 -c "json.load(...)"  # registry, task 목록, 증거의 JSON(not_registered.json, conservation_map.json, conservation_table.json, candidates/*.json)
-json ok (모두)
+$ python3 -c "json.load(...)"  # registry, task 목록, 증거의 JSON(not_registered.json, conservation_map.json, conservation_table.json, review_findings.json, candidates/*.json)
+json ok (모두 16개)
 exit 0
 
 $ git diff --check origin/main..HEAD
@@ -23,28 +23,36 @@ exit 0 (출력 없음)
 $ git diff --stat origin/main..HEAD -- scripts .github policies Makefile docs/PROJECT_CONSTITUTION.md | wc -l
 0   (이 변경은 그 경로를 바꾸지 않는다)
 
-$ cmp context/audits/2026-12-24_OWNER_INSTRUCTION_26.md <총괄 agent가 준 원문>
-exit 0 (글자까지 같다. sha256의 앞 16자리: 3de00095bd9d83c2)
+$ git diff --stat 4bad3f6..HEAD -- AGENTS.md CLAUDE.md GEMINI.md prompts | wc -l
+0   (4차 수정은 gate 파일을 더 고치지 않았다. 이 변경 전체가 그 다섯 파일에 더한 줄은 앞 round의 것 그대로다)
+
+$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md 4bad3f6:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+세 값이 같다(blob 4efdafc7…): main에 들어온 것과 이 branch가 싣고 있던 것이 글자까지 같아 한 벌만 남았다. sha256의 앞 16자리: 3de00095bd9d83c2(앞 판이 총괄 agent가 준 원문과 cmp로 맞춘 값과 같다)
 
 $ python3 context/evidence/OPS-009/registry_rules_check.py   (규칙마다의 결과. 전체 출력은 registry_rules_check.txt와 같다)
-R01  ok  ids are BL-001… in order, unique, never reused; status, priority, approval and phase
-R02  ok  an open item has priority, target phase, milestone, activation condition and accepta
-R03  ok  `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application d
-R04  ok  `no` <=> approval_status not_required; an open item that is not `no` states its appr
-R05  ok  a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7
-R06  ok  a READY item names a task that exists; item.related_task and task.backlog_ids point
-R07  ok  nothing is closed as done before its task is DONE, and no open item is left on a DON
-R08  ok  a group line (a member with `status`) carries the candidate's severity; in a closed
+R01  ok  ids are BL-001… in order, unique, never reused; status, priority, approval and phase ta
+R02  ok  an open item has priority, target phase, milestone, activation condition and acceptance
+R03  ok  `decision` <=> NEEDS_APPROVAL for open items (registry rule 7, ADR-036 application deta
+R04  ok  `no` <=> approval_status not_required; an open item that is not `no` states its approva
+R05  ok  a NEEDS_APPROVAL item is not enrolled: it names no development task (registry rule 7)
+R06  ok  a READY item names a task that exists; item.related_task and task.backlog_ids point at
+R07  ok  nothing is closed as done before its task is DONE, and no open item is left on a DONE t
+R08  ok  a group line (a member with `status`) carries the candidate's severity; in a closed ite
 R09  ok  no item groups a high or medium candidate with a low one (registry rule 9)
-R10  ok  every item has related_requirements; an empty list has related_requirements_reason (
-R11  ok  a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase
-R12  ok  every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight
-R13  ok  an open item marked `no` does not, by its own acceptance criteria or the acceptance
-R14  ok  the acceptance criteria (and the carried source_acceptance) of an item that is Criti
-R15  ok  the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state
+R10  ok  every item has related_requirements; an empty list has related_requirements_reason (reg
+R11  ok  a BLOCKED item's milestone follows what blocks it: it is not the bare end of a phase wh
+R12  ok  every task that is not TODO has a `delivery` object with ADR-029 decision 5's eight key
+R13  ok  an open item marked `no` does not, by its own acceptance criteria or the acceptance car
+R14  ok  the acceptance criteria (and the carried source_acceptance) of an item that is Critical
+R15  ok  the numbers that the audit report, HANDOFF and the latest PROJECT_STATUS entry state ab
 R16  ok  every BL id a document names exists in the registry
-R17  ok  every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the ap
-R18  ok  every audit candidate is registered in exactly one item or listed as not registered;
+R17  ok  every open `merge` item and every ACCEPTED_LIMITATION or REJECTED item quotes the appro
+R18  ok  every audit candidate is registered in exactly one item or listed as not registered; th
+R19  ok  an open item that is not `decision` accounts for every ADR, policy, gate file, verifica
+R20  ok  an ACCEPTED_LIMITATION or REJECTED item rests on at least one approval_basis entry that
+R21  ok  a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that
+R22  ok  every finding of every independent review round of this change (context/evidence/OPS-00
+R19 statements (protected_reading), as the items carry them: 59   (`no` 44, `merge` 15)
 exceptions used: 4
       - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
       - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
@@ -52,70 +60,85 @@ exceptions used: 4
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 total flagged: 0
 exit 0
-고치기 전(commit a7925df의 내용, 그때의 script)의 출력은 registry_rules_check_before.txt다: total flagged 86, exit 1
-(R05 1, R08 17, R11 2, R12 4, R13 2, R14 1, R15 3, R17 56).
+고치기 전(commit 4bad3f6의 내용에 지금의 검사 R01–R22를 돌린 것)의 출력은 registry_rules_check_before4.txt다: total flagged 124, exit 1
+(R14 2, R19 70, R20 6, R21 23, R22 23). 그 뒤 고치는 동안 R19를 넓혔다(묶음의 줄과 task의 expected_files도 읽고, 이름마다 읽는지 고치는지를 적게 했다): 넓힌 검사를 4bad3f6의 내용에 돌려도 R19는 같은 70개 항목을 든다(증거 README "4차: 고친 결과").
+3차 전(commit a7925df의 내용, 그때의 script)의 출력은 registry_rules_check_before.txt다: total flagged 86.
 
 counts:
-      items = 207
-      open = 158
-      PARTIALLY_IMPLEMENTED = 5
-      READY = 36
-      SCHEDULED = 44
-      BLOCKED = 5
-      NEEDS_APPROVAL = 68
-      VERIFIED_DONE = 15
+      items = 214
+      open = 170
+      PARTIALLY_IMPLEMENTED = 4
+      READY = 22
+      SCHEDULED = 48
+      BLOCKED = 18
+      NEEDS_APPROVAL = 78
+      VERIFIED_DONE = 17
       DUPLICATE = 4
       SUPERSEDED = 6
-      ACCEPTED_LIMITATION = 22
-      REJECTED = 2
+      ACCEPTED_LIMITATION = 16
+      REJECTED = 1
       open_Critical = 2
-      open_High = 29
-      open_Medium = 69
-      open_Low = 53
+      open_High = 30
+      open_Medium = 70
+      open_Low = 63
       open_Enhancement = 5
-      open_decision = 68
-      open_merge = 30
-      open_no = 60
-      decision_P1 = 19
+      open_decision = 78
+      open_merge = 48
+      open_no = 44
+      decision_P1 = 28
       decision_later_phase = 47
-      decision_module = 2
-      open_target_P1 = 40
+      decision_module = 3
+      open_target_P1 = 48
       open_target_P2 = 68
       open_target_P3 = 21
       open_target_P4 = 6
-      open_target_P5 = 4
+      open_target_P5 = 5
       open_target_P6 = 0
       open_target_P7 = 7
-      open_target_관련 모듈 변경 시 = 12
-      open_with_task = 41
+      open_target_관련 모듈 변경 시 = 15
+      open_with_task = 44
       tasks_linked = 24
-      members = 1264
+      members = 1282
       candidates_registered = 379
-      tasks = 58
+      tasks = 59
+not checked by a program (applied by reading; the reading is in the items):
+      - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
+      - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)
+      - whether R13 and R14 miss a path or an alternative written in other words: both look for the words listed in this file
+      - whether an R19 statement is true (the check sees that every name has one and prints them), and work on protected code that the item describes without any of the names R19 looks for (authentication, sessions, permissions, certificates, signatures, secrets: read item by item for the `no` and `merge` items, not for `decision`)
+      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)
+      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)
+      - whether related_requirements names the right ids (R10 checks presence)
 
 $ python3 context/evidence/OPS-009/conservation_check.py --table <file>   (요약 줄. 전체 출력은 conservation_check.txt, 표는 conservation_table.json과 같다)
-conservation check of context/BACKLOG.yaml (207 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df
+conservation check of context/BACKLOG.yaml (214 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6
 A  candidates of open items and their own acceptance text: 379 rows
-       210  carried in source_acceptance
-        87  closed: the item rests on its verification_evidence
+       215  carried in source_acceptance
+        82  closed: the item rests on its verification_evidence
         82  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 18 (to another item 6, done on main 9, replaced 3)
-B  member lines of the candidates: 978 rows, in the item of the candidate or another item; split by hand: 1
-C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews): 267 distinct clauses of 149 items
-        10  hand table
-       253  same item
-         3  the item is closed now
-         1  word for word in another open item
-D  items whose title changed since the first audit: 33 (old and new titles are in the table)
+      clauses recorded as moved inside a carried text: 44 (to another item 17, done on main 22, replaced 5)
+B  member lines of the candidates, matched by their source: 978 rows
+       283  bare id in the item of the candidate
+         8  bare id, the only candidate with a member of that id
+         1  hand table
+       686  qualified
+E  candidates of open items whose member lines are in another item as well: 13 pairs
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews): 336 distinct clauses of 161 items
+        23  hand table
+       299  same item
+        11  the item is closed now
+         3  word for word in another open item
+D  items whose title changed since the first audit: 48 (old and new titles are in the table)
 flagged: 0
 exit 0
+고치기 전(commit 4bad3f6의 내용에 지금의 검사를 돌린 것)의 출력은 conservation_check_before4.txt다: flagged 14, exit 1 (B 9, E 5).
 
 $ python3 context/evidence/OPS-009/instruction22_reach.py   (출력은 instruction22_reach.txt와 같다)
-items 207 | open 158 | closed 49
-related_requirements: with ids 200 | empty with a reason 7
-ids per item: {0: 7, 3: 83, 6: 71, 9: 14, 12: 21, 15: 4, 18: 3, 21: 3, 27: 1}
-tasks that name items: 25 | items that name a task: 43
-P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval no | requirements REQ-008,POL-008,AT-008
+items 214 | open 170 | closed 44
+related_requirements: with ids 209 | empty with a reason 5
+ids per item: {0: 5, 3: 87, 6: 72, 9: 14, 12: 23, 15: 4, 18: 5, 21: 3, 27: 1}
+tasks that name items: 25 | items that name a task: 46
+P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval merge | requirements REQ-008,POL-008,AT-008
 P1-003G TODO -> BL-073 NEEDS_APPROVAL High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval decision | requirements REQ-008,POL-008,AT-008
 P1-003H TODO -> BL-074 SCHEDULED Low 관련 모듈 변경 시 | P3 종료 전까지 재평가 | approval no | requirements REQ-008,POL-008,AT-008
 P1-003J IN_PROGRESS -> BL-069 READY Critical P1 | P1-003J(지금 진행 중). P2 진입 전 | approval merge | requirements POL-008,REQ-008,AT-008
@@ -124,37 +147,42 @@ P1-003J IN_PROGRESS -> BL-189 READY Critical P1 | P1-003J(지금 진행 중). P2
 missing or unreachable: 0
 exit 0
 
-$ python3 context/evidence/OPS-009/adr_limits_check.py origin/main   (끝의 줄. 전체 출력은 adr_limits_check.txt와 같다. origin/main은 124cfa4다)
-total: same 307, edited 12, added 0, removed 0
+$ python3 context/evidence/OPS-009/adr_limits_check.py origin/main   (끝의 줄들. 전체 출력은 adr_limits_check.txt와 같다. origin/main은 cb37a8b다)
+total: same 306, edited 13, added 0, removed 0
+edited lines: appended 7, rewritten 6
 exit 0
 $ python3 context/evidence/OPS-009/adr_limits_check.py nosuchref   (없는 ref는 실패한다)
 git rev-parse --verify --quiet nosuchref^{commit} failed (exit 1)
 exit 2
-승인 뒤에 글이 고쳐진 한계 줄 열둘은 모두 구절이 덧붙은 것이다. 닫아 둔 항목에 드는 셋(ADR-013 한계 6, ADR-014 한계 5, ADR-019 한계 8)은 그 항목의 approval_basis에 적었다. 이 script는 고쳐진 글이 뜻을 바꿨는지를 보지 않는다.
+승인 뒤에 글이 고쳐진 한계 줄은 열셋이다: 구절이 덧붙은 것이 일곱(ADR-010 한계 11, ADR-014 한계 5, ADR-015 한계 3, ADR-016 한계 11, ADR-017 한계 15, ADR-022 한계 2, ADR-029 한계 10), 앞의 글이 바뀐 것이 여섯(ADR-013 한계 6, ADR-017 한계 4, ADR-019 한계 8, ADR-025 한계 3, ADR-028 한계 3, ADR-029 한계 8)이다. 이 파일의 앞 판은 main 124cfa4의 열둘을 "모두 구절이 덧붙은 것"이라고 적었다: 틀린 문장이었고(그때의 열둘은 덧붙은 것 일곱, 바뀐 것 다섯이었다) script가 이제 둘을 갈라 센다. 열셋째는 PR #37(main cb37a8b)이 고친 ADR-025 한계 3이다(같은 script를 124cfa4에 돌린 출력과 견줘 확인했다: same 307, edited 12, appended 7, rewritten 5). 바뀐 여섯이 어느 항목에 있는지는 감사 보고서의 "4차 수정"이 적는다. 이 script는 고쳐진 글이 뜻을 바꿨는지를 보지 않는다.
 
-$ mise exec -- python3 scripts/pr-audit.py   (읽기 전용, origin/main 124cfa4. 출력은 pr_audit_124cfa4.txt)
-#34 MERGED_INTO_MAIN, #49 MERGED_INTO_MAIN, #25 CLOSED_REPLACED(#30). NOT_VERIFIED 셋(#24, #26, #32: context/evidence/P1-GATE/pr_audit_dde676b.txt와 같은 셋)
+$ mise exec -- python3 scripts/pr-audit.py   (읽기 전용, origin/main cb37a8b. 출력은 pr_audit_cb37a8b.txt)
+#37 MERGED_INTO_MAIN(head 53eb69b, merge cb37a8b), #34·#49 MERGED_INTO_MAIN, #48 OPEN(head 4bad3f6: 이 변경의 4차 commit은 아직 원격에 없다). NOT_VERIFIED 셋(#24, #26, #32: pr_audit_124cfa4.txt와 같은 셋)
 exit 1 (그 도구가 NOT_VERIFIED를 세는 종료 code다)
 
 ## 제안한 registry 검사를 이 변경의 두 파일에 한 번 돌린 것 (one-off)
 
 registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(ADR-036 적용 세부 9: 검증 script의 변경이라 따로 소유자의 승인을 기다린다, BL-181).
-commit 7102ea5의 파일을 임시 directory에 풀고(git archive HEAD), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다.
+commit 6d17a72의 파일을 임시 directory에 풀고(git archive HEAD), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다.
 
 $ (임시 directory에서) python3 -I scripts/validate_bundle.py   # agent/OPS-009-2(e1f8cf8)의 scripts/validate_bundle.py
-PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 207 items, 158 open. This validator checks records and runs no product tests.
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 214 items, 170 open. This validator checks records and runs no product tests.
 exit 0
 
-그 검사는 이 변경이 뒤에 적은 규칙(`decision`이면 NEEDS_APPROVAL, related_requirements, 심각도가 섞인 묶음, approval_basis, source_acceptance)을 보지 않는다: 그것은 위의 읽기 전용 규칙 검사가 본다. 그 branch를 이 변경의 끝 위에 다시 만들 때 어느 규칙을 gate로 올릴지 정한다.
+그 검사는 이 변경이 뒤에 적은 규칙(`decision`이면 NEEDS_APPROVAL, related_requirements, 심각도가 섞인 묶음, approval_basis, source_acceptance, protected_reading, READY의 조건)을 보지 않는다: 그것은 위의 읽기 전용 규칙 검사가 본다. 그 branch를 이 변경의 끝 위에 다시 만들 때 어느 규칙을 gate로 올릴지 정한다.
 
-## 읽기 전용 조회 (GitHub의 지금 상태. 출력은 named_checks.txt의 끝)
+## 읽기 전용 조회 (GitHub의 지금 상태. 출력은 named_checks.txt의 끝 두 절)
 
 $ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'   → 0
-$ gh pr view 37 --json state,mergeable,headRefOid   → OPEN, MERGEABLE, 12a2e2e
+$ gh pr view 37 --json state,mergedAt,mergeCommit   → MERGED, 2026-12-24T00:19:35Z, cb37a8bef6aba36c176ff4964ebe9ab21936b29e
+$ git rev-parse origin/main^{tree} 53eb69b^{tree}   → 같은 tree(리뷰받은 head의 내용이 그대로 main이다)
+$ gh run view 51471885521   → main cb37a8b의 CI: success(Linux job 넷 success, macOS job은 push에서 건너뛴다). 같은 tree의 PR run 51469372667: success(job 다섯)
+$ gh pr view 42 --json body / comments   → 승인 요청의 글은 ADR-033 한계 2·3을 들고, 승인을 적은 comment는 "승인받는 것" 1–3을 적는다(BL-040)
 
 ## 개인 정보와 비밀의 검색
 
 $ git diff origin/main..HEAD 의 더해진 줄에서 home directory 경로, 임시 directory 경로, 계정 이름, e-mail 주소, 장비 이름, ssh 명령의 대상, 저장소 주소의 계정, 비밀 key의 꼴을 찾았다
-개인 장비의 경로·계정·e-mail·host 이름·token: 0건. IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 후보 기록이 든 공개 library 하나뿐이다(1번).
+개인 장비의 경로·계정·e-mail·host 이름·token: 0건(걸린 다섯 줄은 "소문자 /users/<이름>"과 "SSO/users/teams"라는 낱말이다). IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 공개 library 둘뿐이다(후보 기록의 하나, PR #42의 승인 기록이 인용한 의존성 하나).
+pr_audit_cb37a8b.txt는 저장소 주소와 이 PC의 경로를 가리고 넣었다(가린 뒤 계정 이름·home 경로 0건).
 
 돌리지 않은 것: 제품 test(make check, make test-integration, e2e). 이 변경은 제품 code를 바꾸지 않는다. CI는 PR의 최신 commit에서 본다.
