@@ -30,7 +30,10 @@ func TestTheRunbooksReenrollmentIsACommandThatRuns(t *testing.T) {
 	if command == nil {
 		t.Fatalf("the runbook gives no command for a worker.json it cannot load:\n%s", line)
 	}
-	dir := filepath.Join(t.TempDir(), "state")
+	base := t.TempDir()
+	t.Setenv(envStateDir, filepath.Join(base, "unused default"))
+	t.Setenv(envSyncDir, "")
+	dir := filepath.Join(base, "worker state")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -38,11 +41,15 @@ func TestTheRunbooksReenrollmentIsACommandThatRuns(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "worker.json"), []byte(record), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	args := strings.Fields(strings.NewReplacer(
+	args := strings.Fields(command[1])
+	replace := strings.NewReplacer(
 		"<host:port>", "127.0.0.1:1",
 		"<fingerprint>", "sha256:"+strings.Repeat("ab", 32),
 		"<dir>", dir,
-	).Replace(command[1]))
+	)
+	for i, arg := range args {
+		args[i] = replace.Replace(arg)
+	}
 	t.Setenv(envEnrollmentCode, testCode)
 	out, err := run(t, "", args...)
 	if err == nil || !strings.Contains(out, "could not be reached") {
