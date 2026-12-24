@@ -615,3 +615,51 @@ func TestARemovalGoesWithAFileSavedWithIt(t *testing.T) {
 		t.Fatal("the removal did not go with it")
 	}
 }
+
+// ADR-037 limit 12, as it is: a save that removes a file and makes it
+// again only after the removal was found and is ripe (a gap of a few
+// seconds) publishes the removal by itself, after the quiet time, and the
+// new file the unsure time after it appears: the other PC is without the
+// file meanwhile. The same holds for a file renamed away and made again
+// at its old path later.
+func TestARemovalAndALateRecreationGoApart(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		away func(q *quietEnv)
+		sent string // a path the first publication holds, "" for none
+	}{
+		{"removed", func(q *quietEnv) { q.remove("personal/notes.md") }, ""},
+		{"renamed away", func(q *quietEnv) {
+			if err := os.Rename(q.path("personal/notes.md"), q.path("personal/moved.md")); err != nil {
+				t.Fatal(err)
+			}
+		}, "moved.md"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			q := newQuietEnv(t)
+			c.away(q)
+			q.after(time.Second)
+			q.after(defaultTiming.quiet)
+			if len(q.plane.published) != 1 {
+				t.Fatalf("%d publications after the quiet time", len(q.plane.published))
+			}
+			first := q.plane.sentFiles(t, 0)
+			if _, there := first["notes.md"]; there {
+				t.Fatal("notes.md is still in the first publication")
+			}
+			if _, there := first[c.sent]; c.sent != "" && !there {
+				t.Fatalf("%s is not in the first publication", c.sent)
+			}
+			writeInPlace(t, q.path("personal/notes.md"), "made again\n")
+			q.after(time.Second)
+			q.after(defaultTiming.unsure - time.Second)
+			if len(q.plane.published) != 1 {
+				t.Fatalf("%d publications before the new file is ripe", len(q.plane.published))
+			}
+			q.after(time.Second)
+			q.wantSent("notes.md", "", "made again\n")
+		})
+	}
+}
