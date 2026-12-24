@@ -255,7 +255,7 @@ BUILD_VERIFIED의 증거(여섯 대상 모두): `GOOS=<os> GOARCH=<arch> CGO_ENA
 | 세션 없는 Linux amd64에서의 Worker(0600 보관, 등록, 접속, 설정 적용)를 실제 장비에서 | **장비는 기록되어 있다**: ADR-022가 NAS를 Linux x64 장비로 적는다(appliance OS, kernel 4.4, runner는 그 위의 container에서 돌았다). 그 장비가 이 검증에 맞는지와 써도 되는지는 열려 있고 소유자의 결정이다. 장비 대기로 적지 않는다: 맞지 않거나 쓰지 않기로 하면 그때 장비 대기가 된다. hosted runner에서의 실행(CI_VERIFIED)이 그 앞의 단계다 | BL-047의 세션 없는 Linux 부분, N-11의 (다) | 소유자의 답 |
 | Linux arm64 실장비의 Worker와 Control Plane, Linux arm64에서의 web build와 브라우저 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Linux arm64 실장비가 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
 | macOS amd64(Intel)에서의 실행과 console의 세 칸 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Intel Mac이 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
-| Windows amd64: Worker의 구현과 hosted runner에서의 실행 | 가진 환경으로 할 수 있다(구현과 CI). 장비 대기가 아니다 | BL-035의 구현 부분, N-02·N-03·N-06, N-13 | P2-007, P2-010 |
+| Windows amd64: Worker의 구현과 hosted runner에서의 실행 | 가진 환경으로 할 수 있다(구현과 CI). 장비 대기가 아니다 | BL-035의 구현 부분, N-02·N-03·N-06, N-13, N-27(terminal의 library: 소유자 결정) | P2-007, P2-010 |
 | Windows amd64 실장비의 Worker와 실제 provider 로그인 | **장비 대기**(Windows 실장비가 없다) | N-15 | 장비가 생길 때. 늦어도 P7-005 |
 | Windows arm64에서의 실행 | hosted runner에 label이 있으면 CI가 먼저다. 실장비는 **장비 대기**(Windows arm64 장비가 없다) | N-10 | P2-010의 확인. 실장비는 장비가 생길 때 |
 | Windows WSL2에서의 Worker, WSL2를 Linux와 가르는 보고 | 보고의 구현은 가진 환경으로 한다. 실제 WSL2는 **장비 대기**(Windows 장비가 없다) | N-08, N-15 | P2-008. 실제 WSL2는 장비가 생길 때 |
