@@ -172,3 +172,20 @@ GOMAXPROCS=1 "$D/load.test" -test.run='^TestRun(PublishesWhatWasChanged|FollowsA
 최초 작업 checkout의 linked Git index.lock 쓰기가 거부됐고 권한 요청도 거절됐다. 변경 파일은 checkout에 두고 같은 base와 branch 이름의 임시 로컬 clone에 commit했다. 원래 branch ref는 이동하지 않았다. push하지 않았다.
 
 후속 수정은 coordinator가 준비한 `0d8cac7` 위의 작업 파일로 남겼다. commit과 전체 package 재실행은 coordinator가 맡는다.
+
+## 조정 agent의 실행 결과 (구현자가 아닌 쪽이 덧붙인 절)
+
+이 절은 구현자(Codex CLI)가 쓴 것이 아니다. 작업을 조정한 agent(Claude Code)가 loopback이 열리는 장비(macOS arm64, Go 1.27.5)에서 직접 돌린 결과를 적는다. 독립 리뷰가 아니다.
+
+- 구현자의 실행 환경은 이 worktree의 git index에 쓸 수 없었다. 구현자가 만든 commit과 작업 파일은 내용을 바꾸지 않고 저장소의 작성자 정보로 다시 commit했다. 위의 `0d8cac7`은 둘째 장비에만 있는 commit이고 이 저장소에는 없다: 그 tree는 이 branch의 일곱째 commit(`c1685db`)의 tree와 같다.
+- 실행한 명령은 두 번 모두 같다: `go test -race -count=20 -timeout 55m ./internal/gateway/ ./internal/worker/ ./cmd/worker/ ./internal/testdb/` (첫 번은 `-timeout 50m`). 두 번 모두 같은 장비에서 다른 무거운 test 실행이 함께 돌고 있었다.
+
+| commit | internal/gateway | internal/worker | cmd/worker | internal/testdb |
+|---|---|---|---|---|
+| `c1685db` (수정 전) | ok 613.081s | **FAIL** 2044.946s: `TestRenewalContinuesOnTheSameStream`의 두 하위 test가 20회 가운데 한 번 실패 | ok 6.436s | ok 2.513s |
+| `715eefa` (수정 후) | ok 631.307s | ok 2047.321s | ok 9.013s | ok 2.474s |
+
+- 수정 전의 실패 test만 따로 돌린 것: `go test -race -count=150 -failfast -run TestRenewalContinuesOnTheSameStream ./internal/worker/`가 150회 모두 통과했다(82.470s). 실패는 전체 package를 부하 속에서 돌릴 때에만 나왔다.
+- `715eefa`에서 `gofmt -l`(출력 없음), `go vet`(exit 0), `mise exec -- make check`(exit 0), `python3 scripts/validate_bundle.py`(PASS), `git diff --check origin/main..HEAD`(exit 0).
+- 한 번의 20회 통과는 "부하에서 다시 실패하지 않는다"의 증명이 아니다: 수정 전에도 20회 가운데 19회는 통과했다. 근거는 구현자가 원인을 재현한 것(응답을 250 ms 늦춘 실행)과 그 재현이 수정 뒤에 통과한 것이다(위 "2차").
+- 하지 않은 것: 통합 test(`make test-integration`)와 e2e는 여기서 돌리지 않았다. PR의 CI가 돌린다.
