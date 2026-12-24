@@ -1,29 +1,16 @@
-끝내기 전에 돌린 검사 (2026-12-24 14:23 KST, 구현 agent). commit 700284d(agent/OPS-009-1: main 05edcbb를 합친 merge commit 6832df8 위의, ADR-038 맞춤과 독립 리뷰 7차의 낮은 지적의 수정)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일과 OPS-009의 delivery(implemented·tested·review)만 바꾼다: 그 commit의 내용에서 규칙 검사·보존 대조·validator·OPS-012의 조사 점검을 다시 돌려 저장해 둔 출력과 같음을 확인했다. 끝의 확인은 branch의 끝(push된 commit)에서 다시 해 PR에 적는다: 이 파일은 그 commit의 이름을 스스로 적을 수 없다.
-앞선 실행의 기록은 이 파일의 앞 판에 있다: commit 2f77ec3(f1729f7의 내용: 항목 233개, 열린 것 189개), commit e6614b6(be6debb의 내용: 항목 231개, 열린 것 187개), commit 880a61b(ca6a8b9의 내용: 항목 229개, 열린 것 185개), commit d8727b5(6d17a72의 내용: 항목 214개, 열린 것 170개), commit 4bad3f6(7102ea5의 내용: 항목 207개, 열린 것 158개), commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
-저장해 둔 출력(registry_rules_check.txt, conservation_check.txt, conservation_table.json, adr_limits_check.txt, instruction22_reach.txt)은 그 commit에 들어 있고, 아래의 실행은 commit 뒤에 깨끗한 worktree에서 다시 돌려 그 파일들과 글자까지 같음을 확인한 것이다(diff -q: 다섯 모두 차이 없음).
+끝내기 전에 돌린 검사 (2026-12-24 14:48 KST, 구현 agent). commit fbb0247(agent/OPS-009-1: 독립 리뷰 8차 뒤의 수정 — task OPS-012의 delivery의 근거, 그 조회 기록, task OPS-009의 approval, BL-102의 note의 한 구절)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일과 OPS-009의 delivery(implemented·tested)만 바꾼다: 그 commit의 내용에서 규칙 검사·보존 대조·validator·OPS-012의 조사 점검을 다시 돌려 저장해 둔 출력과 같음을 확인했다. 끝의 확인은 branch의 끝(push된 commit)에서 다시 해 PR에 적는다: 이 파일은 그 commit의 이름을 스스로 적을 수 없다.
+앞선 실행의 기록은 이 파일의 앞 판에 있다: commit 14c2664(700284d의 내용: 항목 234개, 열린 것 190개. make check와 병합의 확인이 거기에 있다), commit 2f77ec3(f1729f7의 내용: 항목 233개, 열린 것 189개), commit e6614b6(be6debb의 내용: 항목 231개, 열린 것 187개), commit 880a61b(ca6a8b9의 내용: 항목 229개, 열린 것 185개), commit d8727b5(6d17a72의 내용: 항목 214개, 열린 것 170개), commit 4bad3f6(7102ea5의 내용: 항목 207개, 열린 것 158개), commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
+저장해 둔 출력(registry_rules_check.txt, conservation_check.txt, conservation_table.json, adr_limits_check.txt, instruction22_reach.txt)은 이 회차에 바뀌지 않았다(14c2664의 것과 같다). 아래의 실행은 commit 뒤에 깨끗한 worktree에서 다시 돌려 그 파일들과 글자까지 같음을 확인한 것이다(diff -q: 다섯 모두 차이 없음).
 
-$ python3 scripts/validate_bundle.py   (main의 검사 그대로다: 이 변경은 scripts/를 바꾸지 않는다. registry는 JSON으로 읽히고 겹친 key가 없다는 것까지 본다)
+$ python3 scripts/validate_bundle.py   (main의 검사 그대로다: 이 변경은 scripts/를 바꾸지 않는다)
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. This validator checks records and runs no product tests.
 exit 0
 
 $ mise exec -- make docs-check   (끝의 줄들)
 ----------------------------------------------------------------------
-Ran 66 tests in 101.727s
+Ran 66 tests in 61.640s
 
 OK
-exit 0
-
-$ mise exec -- make check   (main의 문서와 이 변경의 문서가 합쳐진 tree에서. 끝의 줄들)
-Test Files  9 passed (9)
-Tests  77 passed (77)
-Ran 66 tests in 94.672s
-OK
-Ran 67 tests in 6.100s
-OK
-Go: "ok" 24 package lines, FAIL 0 (module path left out of this record)
-go test ./api/...
-ok  	<module>/api	(cached)
-?   	<module>/api/gen/worker/v1	[no test files]
 exit 0
 
 $ python3 -c "json.load(...)"  # registry, task 목록, 증거의 JSON(not_registered.json, conservation_map.json, conservation_table.json, review_findings.json, candidates/*.json)
@@ -32,32 +19,31 @@ exit 0
 
 $ git diff --check origin/main..HEAD
 exit 0 (출력 없음)
+$ git diff --check 14c2664..HEAD
+exit 0 (출력 없음)
 
-$ git diff --stat origin/main..HEAD -- scripts .github policies Makefile docs/PROJECT_CONSTITUTION.md | wc -l
+$ git diff --stat origin/main..HEAD -- scripts .github policies Makefile docs/PROJECT_CONSTITUTION.md docs/adr/ADR-038.md | wc -l
 0   (이 변경은 그 경로를 바꾸지 않는다)
+$ git diff --stat 14c2664..HEAD -- AGENTS.md CLAUDE.md GEMINI.md prompts docs/adr | wc -l
+0   (8차 뒤의 수정은 gate 파일과 ADR을 건드리지 않는다)
+$ git diff --stat 14c2664..HEAD   (8차 뒤의 수정이 바꾼 파일 아홉)
+ context/ACTIVE_TASKS.yaml, context/BACKLOG.yaml(BL-102의 note 한 줄), context/HANDOFF.md, context/PROJECT_STATUS.md, context/audits/2026-12-23_BACKLOG_AUDIT.md, context/evidence/OPS-009/README.md, context/evidence/OPS-009/review_findings.json, context/evidence/OPS-012/README.md, context/evidence/OPS-012/delivery_check.txt(새 파일)
 
-$ git diff --stat 6832df8..HEAD -- AGENTS.md CLAUDE.md GEMINI.md prompts
- GEMINI.md | 2 +-   (병합 뒤의 수정이 gate 파일에서 고친 것은 이 한 줄이다: 4행에 "Phase 전환"과 docs/adr/ADR-038.md를 더했다. 근거는 소유자 지시 31 §7이고 task OPS-012가 뒤에 들어가는 PR에 남긴 일이다: README "main 병합과 ADR-038 맞춤")
-$ git diff --stat 2f77ec3 6832df8 -- AGENTS.md CLAUDE.md GEMINI.md prompts   (병합이 들여온 것)
- AGENTS.md, CLAUDE.md, prompts/MASTER_PROMPT.md, prompts/phases/P1.md–P6.md (9 files): main의 OPS-012가 고친 줄이다. prompts/phases/는 main 05edcbb의 것과 같다(git diff 05edcbb 6832df8 -- prompts/phases 는 비어 있다)
-$ git diff --stat 05edcbb 6832df8 -- AGENTS.md CLAUDE.md GEMINI.md prompts   (병합 뒤에 main과 다른 것: 이 변경이 앞 round에 더한 backlog의 줄이다)
- AGENTS.md 1줄, CLAUDE.md 1줄, GEMINI.md 1줄, prompts/MASTER_PROMPT.md 1줄, prompts/roles/review.md 1줄(고친 줄)
-
-$ git diff --quiet 05edcbb HEAD -- docs/adr/ADR-038.md context/evidence/OPS-012/allow.json context/evidence/OPS-012/phrases.json context/evidence/OPS-012/canonical.json context/evidence/OPS-012/survey.md
-exit 0   (ADR-038과 OPS-012의 점검 입력은 main의 것 그대로다. 그 directory에서 고친 것은 README.md의 회차 표와 그 아래 문단뿐이다)
+$ git diff --quiet 05edcbb HEAD -- context/evidence/OPS-012/allow.json context/evidence/OPS-012/phrases.json context/evidence/OPS-012/canonical.json context/evidence/OPS-012/survey.md context/evidence/OPS-012/check_phrases.py context/evidence/OPS-012/check_survey.py
+exit 0   (OPS-012의 점검과 그 입력은 main의 것 그대로다. 그 directory에서 이 변경이 고친 것은 README.md(회차 표와 그 아래 문단, 머리의 주, 파일 표의 한 줄)와 새 파일 delivery_check.txt다)
 
 $ python3 context/evidence/OPS-012/check_phrases.py   (main이 들여온 읽기만 하는 조사 점검: 수동 전환을 말하는 낱말의 꼴 열둘)
-phrasings: 12, files read: 1313
+phrasings: 12, files read: 1314
 lines that match: 152
   same line names ADR-038 (history or dated note): 72
   covered by allow.json: 80
   REMAINS: 0
 PASS: REMAINS 0, lists not in one place 0
 exit 0
-병합한 commit(6832df8)에서는 REMAINS 11, exit 1이었다: 열한 줄 모두 이 변경이 더한 줄이었다(context/BACKLOG.yaml 아홉, docs/adr/ADR-036.md 둘).
+700284d에서는 걸리는 줄이 149였다(70, 79): 이 회차에 더한 글에서 셋이 늘었고 남은 문장은 0 그대로다.
 
-$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md 2f77ec3:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
-세 값이 같다(blob 4efdafc7…). sha256의 앞 16자리: 3de00095bd9d83c2(앞 판의 값과 같다)
+$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+두 값이 같다(blob 4efdafc7…). sha256의 앞 16자리: 3de00095bd9d83c2(앞 판의 값과 같다)
 
 $ python3 context/evidence/OPS-009/registry_rules_check.py   (규칙마다의 결과. 전체 출력은 registry_rules_check.txt와 같다)
 R01  ok  ids are BL-001… in order, unique, never reused; status, priority, approval and phase ta
@@ -98,15 +84,8 @@ exceptions used: 4
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 total flagged: 0
 exit 0
-main을 합친 뒤에도 이 검사의 code와 설명을 바꾸지 않았다. 병합한 commit(6832df8)에서 total flagged 0이었다(R17이 보는 인용의 자리는 main의 변경 뒤에도 맞는다).
-7차에도 이 검사의 code와 설명을 바꾸지 않았다. 고치기 전(commit e6614b6의 registry, d7ac1bd에서 돌렸다)에도 total flagged 0이었다: 7차가 고친 결함도 이 검사가 보는 꼴이 아니다(READY인 항목이 드는 도구가 원격에 없는 입력을 읽는 것: README "7차").
-6차에는 규칙을 더하지도 고치지도 않았다: 설명(R06, R23, R24, R25, R26)과 출력 끝의 "not checked by a program"을 code가 보는 것에 맞췄다. 그때에도 고치기 전(commit 880a61b의 registry)에 total flagged 0이었다.
-5차에서 고치기 전(commit d8727b5의 내용에 commit e1b821d의 검사 R01–R27을 돌린 것)의 출력은 registry_rules_check_before5.txt다: total flagged 275, exit 1
-(R23 127, R26 92, R22 21, R24 20, R25 11, R21 2, R06 1, R19 1). 5차에서 더한 것은 R23–R27이고 R06·R19·R21·R22를 고쳤다.
-4차 전(commit 4bad3f6의 내용, 그때의 검사 R01–R22)의 출력은 registry_rules_check_before4.txt다: total flagged 124. 3차 전(commit a7925df의 내용, 그때의 script)의 출력은 registry_rules_check_before.txt다: total flagged 86.
-R26의 읽기(authorization_reading)는 검사가 아니다: 작성자가 5차(commit ca6a8b9)에 열린 `no`와 `merge` 항목을 구절과 줄마다 한 번 끝까지 읽은 기록이고(지금 `no` 49개, `merge` 52개), 6차와 7차, main 병합 뒤에 글이 바뀐 항목의 읽기를 다시 했고 7차의 새 항목 둘의 읽기를 적었다(병합 뒤의 새 항목 BL-234는 `decision`이라 그 읽기가 없다). R26은 그것이 적혀 있는지와 꼴만 본다(ADR-036 한계 15).
-6차에 한 번 훑은 것(닫힌 줄의 말, 옮긴 쌍, 결정 항목의 갈래, READY 항목의 출처, gate 전체를 요구하는 항목)도 읽기이고 검사가 아니다: 읽은 것과 수는 README의 "6차: 고친 결과"에 있다.
-7차에 READY 항목이 드는 도구의 입력을 읽은 것도 읽기이고 검사가 아니다: 그 출력은 ready_inputs_7.txt, 항목마다의 표는 README의 "7차: 고친 결과"에 있다(아래 "READY 항목이 드는 도구의 입력").
+8차 뒤의 수정에서도 이 검사의 code와 설명을 바꾸지 않았다. 8차가 낸 결함(task OPS-012의 delivery에 ADR-029 결정 5의 근거 둘이 없다)은 이 검사가 보는 꼴이 아니다: R12는 task의 delivery의 key와 값의 첫 낱말만 본다. 근거가 그 field에 있는지는 읽어서 댄다(README "8차 리뷰 뒤의 수정"의 표).
+앞 회차에 이 검사에서 바꾼 것과 고치기 전의 출력(registry_rules_check_before.txt, _before4.txt, _before5.txt)의 기록은 이 파일의 앞 판에 있다.
 
 counts:
       items = 234
@@ -167,7 +146,7 @@ C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by
 D  items whose title changed since the first audit: 54 (old and new titles are in the table)
 flagged: 0
 exit 0
-견주는 상태에 2f77ec3(7차 리뷰가 읽은 commit)을 더했다(conservation_check.py의 STATES: 700284d에서. e6614b6은 7차에, 880a61b는 6차에, d8727b5는 5차에 더했다). 4차 전(commit 4bad3f6의 내용)의 출력은 conservation_check_before4.txt다: flagged 14, exit 1 (B 9, E 5).
+견주는 상태는 앞 판과 같다(끝은 2f77ec3). 14c2664를 더하지 않았다: 8차 뒤의 수정은 registry에서 BL-102의 note 한 구절만 바꾸고, 지금의 수용 기준은 14c2664의 것과 글자 그대로 같다.
 
 $ python3 context/evidence/OPS-009/instruction22_reach.py   (출력은 instruction22_reach.txt와 같다)
 items 234 | open 190 | closed 44
@@ -183,7 +162,7 @@ P1-003J IN_PROGRESS -> BL-189 READY Critical P1 | P1-003J(지금 진행 중). P2
 missing or unreachable: 0
 exit 0
 
-$ python3 context/evidence/OPS-009/adr_limits_check.py origin/main   (끝의 줄들. 전체 출력은 adr_limits_check.txt와 같다. origin/main은 05edcbb다: 앞 판은 cb37a8b였다. ADR-029와 ADR-035를 건드린 commit에 05edcbb가 더해졌고 한계 줄의 수는 그대로다)
+$ python3 context/evidence/OPS-009/adr_limits_check.py origin/main   (끝의 줄들. 전체 출력은 adr_limits_check.txt와 같다. origin/main은 05edcbb다)
 total: same 306, edited 13, added 0, removed 0
 edited lines: appended 7, rewritten 6
 exit 0
@@ -218,28 +197,33 @@ ready_inputs_7.txt의 61·70·74행은 첫 목록만 적는다: 7차에 읽은 �
 ## 제안한 registry 검사를 이 변경의 두 파일에 한 번 돌린 것 (one-off)
 
 registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(ADR-036 적용 세부 9: 검증 script의 변경이라 따로 소유자의 승인을 기다린다, BL-181).
-commit 700284d의 파일을 임시 directory에 풀고(git archive 700284d), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다(끝은 e1f8cf8 그대로다).
+commit fbb0247의 파일을 임시 directory에 풀고(git archive fbb0247), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다(끝은 e1f8cf8 그대로다).
 
 $ (임시 directory에서) python3 -I scripts/validate_bundle.py   # agent/OPS-009-2(e1f8cf8)의 scripts/validate_bundle.py
 PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 234 items, 190 open. This validator checks records and runs no product tests.
 exit 0
 
-그 검사는 이 변경이 뒤에 적은 규칙(`decision`이면 NEEDS_APPROVAL, related_requirements, 심각도가 섞인 묶음, approval_basis, source_acceptance, protected_reading, READY의 조건, 줄마다의 basis, phase_reading, start_reading, authorization_reading)을 보지 않는다: 그것은 위의 읽기 전용 규칙 검사가 본다. 그 branch를 이 변경의 끝 위에 다시 만들 때 어느 규칙을 gate로 올릴지 정한다.
+그 검사가 보지 않는 규칙은 앞 판에 적은 그대로다(위의 읽기 전용 규칙 검사가 본다).
 
-## 읽기 전용 조회 (GitHub의 지금 상태)
+## 읽기 전용 조회 (GitHub와 main의 지금 상태, 2026-12-24)
 
-$ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'   → 0
-$ gh pr view 48 --json state,headRefOid,mergeable   → OPEN, head 2f77ec3, CONFLICTING (원격의 head는 병합 전의 것이다. 병합한 commit과 그 뒤의 commit들은 아직 원격에 없다: 총괄 agent가 push한다)
-$ git fetch origin ; git rev-parse origin/main   → 05edcbb (PR #51의 squash merge)
-$ gh pr view 51 --json state,mergedAt,mergeCommit,headRefOid   → MERGED, 2026-12-24T04:38:01Z, merge commit 05edcbb31975948e310533772c36a297db125845, head 0658bf62c981a58b39dcd57df7b1b980f1a17dd9
+task OPS-012의 delivery(ci, main_verified)의 근거: 명령, 날짜, 출력은 context/evidence/OPS-012/delivery_check.txt에 있다. 요약:
+$ gh run list --commit 0658bf62c981a58b39dcd57df7b1b980f1a17dd9 --json databaseId,event,status,conclusion,headBranch   → run 51508341921, pull_request, agent/OPS-012-1, completed, success (PR #51의 마지막 commit의 run. job 다섯 모두 success)
+$ gh run list --branch main --commit 05edcbb31975948e310533772c36a297db125845 --json databaseId,event,status,conclusion   → run 51510717117, push, completed, success (merge 뒤 main의 run. 위의 run과 다른 run이다. linux amd64의 job 넷 success, macos arm64 (go) skipped)
+$ python3 scripts/pr-audit.py   → "origin/main 05edcbb, 52 pull requests", "#51 agent/OPS-012-1 -> main head 0658bf6 merge 05edcbb MERGED_INTO_MAIN", revert를 자칭하는 commit의 목록은 비어 있다. exit 1: 끝 줄의 수 3(merge된 PR #24, #26, #32의 NOT_VERIFIED: 앞서부터 있던 기록이고 PR #51의 것이 아니다)
+$ git fetch origin ; git rev-parse origin/main ; git log --oneline 05edcbb..origin/main | wc -l   → 05edcbb31975948e310533772c36a297db125845, 0 (merge 뒤에 main에 들어온 commit이 없다. commit하기 바로 전에도 다시 보았다: 같다)
 $ git rev-parse '05edcbb^{tree}' '0658bf6^{tree}'   → 두 값이 같다(c8321628c9ca064382126805590f584b69f44306)
-$ gh run list --branch main --commit 05edcbb31975948e310533772c36a297db125845 --json databaseId,status,conclusion,event   → run 51510717117, push, completed, success
-$ gh run view 51510717117 --json status,conclusion,jobs   → completed success(2026-12-24T04:53:20Z). linux amd64 (go, web, docs)·(integration)·(e2e)·(compose): success. macos arm64 (go): skipped
-   (이 run을 처음 조회했을 때는 integration이 도는 중이었다: 끝난 것을 본 뒤에 task OPS-012의 main_verified를 YES로 적었다)
+되돌려지지 않았다는 것은 적은 때의 확인이다: PR #48을 merge하기 바로 전에 총괄 agent가 다시 보고 PR에 적는다.
+
+이 PR(#48):
+$ gh pr view 48 --json state,headRefOid,mergeable   → OPEN, head 14c2664, MERGEABLE (8차 뒤의 commit들은 아직 원격에 없다: 총괄 agent가 push한다)
+$ gh pr checks 48 ; gh run view 51517597187 --json status,conclusion,jobs   → 14c2664의 run 51517597187(pull_request): 05:39Z에는 linux amd64 (integration)이 pending이고 나머지 넷은 pass였다. 05:41Z와 05:50Z에는 completed, success(job 다섯 모두 success)
+   (그 run은 14c2664의 것이다. 이 회차의 commit들의 run은 push 뒤에 돈다: task OPS-009의 ci는 PENDING이다)
 
 ## 개인 정보와 비밀의 검색
 
-$ git diff origin/main..HEAD 의 더해진 줄(700284d에서 58385줄. 그 가운데 병합 뒤의 수정이 더한 것은 git diff 6832df8..700284d 의 1446줄이다)에서 home directory 경로, 임시 directory 경로, 계정 이름, e-mail 주소, 장비 이름, ssh 명령의 대상, 저장소 주소의 계정, 비밀 key의 꼴을 찾았다
-개인 장비의 경로·계정·e-mail·host 이름·token: 0건(계정 이름과 장비 이름은 대소문자 없이 찾아도 0건이다. 경로의 꼴을 대소문자 없이 찾으면 걸리는 줄은 "소문자 /users/<이름>"과 "SSO/users/teams"라는 낱말이다). IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 공개 library 둘뿐이다(후보 기록의 하나, PR #42의 승인 기록이 인용한 의존성 하나). "~/.claude", "~/.codex"는 도구의 설정 directory의 일반 이름이고 개인 경로가 아니다(BL-227과 BL-076의 글).
+$ git diff origin/main..HEAD 의 더해진 줄(fbb0247에서 58610줄. 그 가운데 8차 뒤의 수정이 더한 것은 git diff 14c2664..fbb0247 의 212줄이다)에서 home directory 경로, 임시 directory 경로, 계정 이름, e-mail 주소, 장비 이름, 저장소 주소의 계정, 비밀 key의 꼴을 찾았다
+8차 뒤의 수정이 더한 212줄(새 파일 delivery_check.txt 포함): 0건. 그 파일에는 감사 도구의 출력 가운데 네 줄만 실었다(첫 줄의 저장소 주소와 끝 쪽의 장비 경로·local branch의 줄은 싣지 않았다).
+전체 58610줄: 개인 장비의 경로·계정·e-mail·host 이름·token 0건(경로의 꼴을 대소문자 없이 찾으면 걸리는 줄은 앞 판과 같다: "소문자 /users/<이름>"과 "SSO/users/teams"라는 낱말). IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 공개 library 둘뿐이다.
 
-돌리지 않은 것: make test-integration, test-compose, e2e. 이 변경은 제품 code를 바꾸지 않는다. CI는 PR의 최신 commit에서 본다. make check는 이 회차에 돌렸다(위): main을 합쳐 두 쪽의 문서가 한 tree에 놓였기 때문이다.
+돌리지 않은 것: make check, make test-integration, test-compose, e2e. 8차 뒤의 수정은 문서와 기록만 바꾼다(make check는 700284d에서 돌렸다: 앞 판). CI는 PR의 최신 commit에서 본다.
