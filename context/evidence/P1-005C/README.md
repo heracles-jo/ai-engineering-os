@@ -80,3 +80,28 @@ python3 context/evidence/P1-005C/run.py
 2. 브라우저 검증은 `web/e2e/console.spec.ts`에서 서로 다른 두 origin을 띄우고 실제 브라우저가 보낸 설정·로그인·로그아웃 POST를 관찰한다. 다른 origin의 form POST는 403과 세션 불변, 같은 origin의 정상 요청은 성공, cookie의 HttpOnly·SameSite와 HTTPS에서 Secure를 확인한다. `internal/controlplane/auth_integration_test.go`의 `TestSignInOverHTTP`는 브라우저 동작을 대신하지 않는다.
 3. 지연과 부하는 계측 가능한 격리 환경에서 로그인 실패 유형별, 권한 거부와 다른 tenant 조회별 분포와 동시 요청 수별 RSS·응답 지연을 별도로 기록한다. 이번 작업에서 이 수치나 시간차의 유무를 판정하지 않았다.
 4. ADR-036 결정 6·적용 세부 3과 ADR-029 결정 5에 따라 조정자가 검증·승인·전달 상태를 별도로 기록한다. 이 작업에서는 commit·PR·CI·독립 리뷰·merge를 수행하지 않았다.
+
+## 조정 agent의 실행 결과 (2026-12-24)
+
+이 절은 구현자(Codex CLI)의 글이 아니다. 조정 agent(Claude Code)가 구현자의 변경을 내용을 바꾸지 않고 저장소의 작성자 identity로 commit한 뒤(`d4bac93`) loopback과 Docker를 쓸 수 있는 장비(macOS arm64, go1.27.5)에서 돌린 것이다. 독립 리뷰가 아니다. 같은 장비에서 다른 task의 test 반복이 함께 돌고 있었다. `$pkgs`는 `./internal/identity/... ./internal/tenant/... ./internal/authz/... ./api/...`다.
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l internal/identity internal/tenant internal/authz api` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 둘 다 0 |
+| `go test -race -count=20 -timeout 60m $pkgs` | ok: identity 21.1 s, tenant 1.5 s, authz 2.2 s, api 6.9 s |
+| `GOMAXPROCS=1 go test -race -count=20 -timeout 60m $pkgs` | ok: identity 62.8 s, tenant 1.3 s, authz 1.2 s, api 5.2 s |
+| `python3 context/evidence/P1-005C/run.py` (DB 없이, 두 번) | 둘 다 0, 출력이 byte까지 같다: `historical detected=34 total detected=36` |
+| 일회용 PostgreSQL(저장소가 pin한 image, 127.0.0.1의 임의 port, 끝나고 volume과 함께 지움)에서 `go test -tags integration -count=2 -p 1 ./internal/tenant/...` | ok (7.1 s). 구현자가 남긴 "두 번째 tenant 반복"이다 |
+| 같은 DB에서 `go test -tags integration -count=1 -p 1 ./internal/identity/...` | ok (5.6 s) |
+| 같은 DB에서 `go test -race -tags integration -count=5 -p 1 -timeout 60m $pkgs` | ok: identity 99.9 s, tenant 83.8 s, authz 1.4 s, api 2.4 s |
+| 같은 DB에서 `python3 context/evidence/P1-005C/run.py` (`AEOS_TEST_DATABASE_URL`을 준 실행, 2분 11초) | 0. `P0-003 detected=7/7`, `P0-004 detected=15/15`, `P1-005A detected=20/20`, `P1-005B detected=44/44`, `P1-005C detected=9/9`, `historical detected=86 total detected=95` |
+| `make check` | 0 |
+| `make test-integration` (저장소 전체, 자기 container) | 0. package 25개가 ok이고 FAIL이 없다: identity 6.1 s, tenant 5.4 s, authz 0.4 s |
+| `git diff --check origin/main..HEAD` | 0 |
+
+**"컴파일만"이던 59건.** 위의 DB를 준 실행에서 95건이 모두 검출로 집계되었다: 구현자가 컴파일만 확인한 59건(구현자가 따로 꼽은 N3·N4·N8·B30 포함)이 그 안에 있다. 조정 agent는 runner의 집계를 읽었고 변형 하나하나의 실패 줄을 따로 읽지는 않았다. runner가 "살아남은 변형"과 "적용되지 않는 변형"을 실패로 끝내는지는 구현자의 음성 대조에 기대고 있고 조정 agent가 다시 해 보지 않았다.
+
+**하지 않은 것.** 구현자가 남긴 2(실제 브라우저의 cross-origin 확인)와 3(지연·부하의 분포 측정)은 하지 않았다: 이 task가 닫지 않는 구성원이고 registry에 남긴다. Linux에서는 이 PR의 CI가 돈다.
+
+**승인.** 제품 code가 바뀌는 곳은 `internal/tenant`의 두 자리다: idempotency key의 advisory lock과 구성원 변경의 advisory lock을 기다리는 시간에 3초 한도를 둔다(전에는 요청의 기한까지 기다렸다. lock을 얻은 뒤의 transaction은 전과 같이 요청의 context를 따른다). 구성원 변경 경로의 동작이 바뀌고 BL-031이 `approval_required: merge`이므로 이 PR의 merge는 소유자의 명시 승인을 받는다. 3초라는 값은 구현자의 선택이고(ADR-010의 자원 대기 한도를 따랐다고 적었다) 승인된 ADR에 적힌 값이 아니다: 승인을 요청할 때 그 값을 함께 묻는다.
