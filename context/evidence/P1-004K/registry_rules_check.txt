@@ -1,4 +1,4 @@
-registry_rules_check: 272 items, 63 tasks
+registry_rules_check: 274 items, 64 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -369,7 +369,7 @@ R25 statements (start_reading), as the items carry them: 10
       - BL-189 (READY) 두 대, 실제 Mac: 소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다. 재는 도구(bench.py와 함께 쓰는 script들)는 2026-12-24에 개발 장비에, 저장소 밖에 남아 있는 것이 확인되었다(총괄 agent가 확인해 알렸다). 저장소와 원격 ref에는 없고 그 보존은 BL-123의 줄이다
       - BL-189 (READY) 소유자가: 소유자가 이미 한 승인과 정한 것을 인용한 문장이다(지시 26 §2의 12초 방식): 기다리는 답이 아니다
       - BL-189 (READY) 소유자의: 지시 26 §2가 받아들인 것 밖의 경우가 나오면 `decision` 항목으로 올린다는 문장이다: 지금 기다리는 답이 아니다
-R26 readings (authorization_reading), as the items carry them: 127
+R26 readings (authorization_reading), as the items carry them: 129
       - BL-010 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 기록과 문서의 문장을 고치는 일이다(evals/CASES.json의 remaining). 실제 장비의 실행을 하지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           두 PC, 두 대, 실제 keychain, 실제 장비: remaining에 "남은 것"이나 "한 것"으로 적을 낱말이다: 이 항목은 그 문장을 main의 증거에 맞출 뿐 그 실행을 하지 않는다
       - BL-011 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 있다: 활성화 조건이 "object store 결정 뒤"라고 적는다. 그 결정은 BL-018이 묻고, Qdrant·Neo4j를 들이는 것은 BL-218가 묻는다. 둘을 dependencies에 적었다
@@ -412,7 +412,7 @@ R26 readings (authorization_reading), as the items carry them: 127
           두 대: 지금의 장비를 적은 것이다(Mac 두 대)
           bound to BL-260: 세션 없는 Linux의 부분(0600 보관, 등록, 접속, 설정 적용)을 기록된 NAS에서 하는 것
           bound to BL-045: desktop Linux의 Secret Service를 실제로 쓰는 검증
-      - BL-048 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 밟지 않은 길을 P1 gate 보고서의 알려진 한계에 적는다: 6차에 같은 낱말로 찾았다) 2026-12-25(task P1-004K의 기록, PR #56): 줄 하나를 더하고 다시 읽었다(`sse-over-https-http2-unverified` 아래의 reviewer B O1). 그 줄은 재현된 결함의 기록이고 이 항목의 일을 늘리지 않는다: 결함을 고치는 일(event stream의 쓰기 기한, 그리고 그 PR이 승인된 결정의 글에 문장을 더하는 것)은 task P1-004M의 것이고 승인 구분은 그 task의 기록에 있다. 이 항목이 승인된 값이나 결정을 바꾸는 것은 여전히 없다 | real execution: 있다: 소유자의 Mac 두 대에서 한다. 그 장비는 지금 있고 P1 gate의 두 PC 검증이 이미 그 위에서 돌았다(tunnel과 loopback). key는 파일로 보관해 login keychain에 닿지 않는다. 화면의 로그인은 Compose 배포의 시험 사용자로 한다. 실제 OS keychain의 길은 BL-045로, gateway의 listener를 LAN에 여는 단계는 BL-184로 빼 두었다 | pending decision: 없다: 직접 LAN 단계(BL-184)는 이 항목의 일이 아니라고 수용 기준이 적는다. 남은 것은 그 답 없이 한다
+      - BL-048 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 밟지 않은 길을 P1 gate 보고서의 알려진 한계에 적는다: 6차에 같은 낱말로 찾았다) 2026-12-25(task P1-004K의 기록, PR #56): 줄 하나를 더하고 다시 읽었다(`sse-over-https-http2-unverified` 아래의 reviewer B O1). 그 줄은 재현된 결함의 기록이고 이 항목의 일을 늘리지 않는다: 결함을 고치는 일(event stream의 쓰기 기한, 그리고 그 PR이 승인된 결정의 글에 문장을 더하는 것)은 task P1-004M의 것이고 승인 구분은 그 task의 기록에 있다. 이 항목이 승인된 값이나 결정을 바꾸는 것은 여전히 없다 2026-12-25(bdaeef6의 재확인 뒤): 위의 O1의 줄은 이 항목에서 제 항목으로 갔고(Codex CLI의 N1) 재생 e2e의 구절 하나는 기다리는 항목으로 갔다. 남은 글을 다시 읽었다: 이 항목이 승인된 값이나 결정을 바꾸는 것은 여전히 없다 | real execution: 있다: 소유자의 Mac 두 대에서 한다. 그 장비는 지금 있고 P1 gate의 두 PC 검증이 이미 그 위에서 돌았다(tunnel과 loopback). key는 파일로 보관해 login keychain에 닿지 않는다. 화면의 로그인은 Compose 배포의 시험 사용자로 한다. 실제 OS keychain의 길은 BL-045로, gateway의 listener를 LAN에 여는 단계는 BL-184로 빼 두었다 | pending decision: 없다: 직접 LAN 단계(BL-184)는 이 항목의 일이 아니라고 수용 기준이 적는다. 남은 것은 그 답 없이 한다
           BL-184: 이 항목의 일이 아니라고 적은 단계의 주인이다
           두 Mac, 두 PC, 두 대, 실제 장비: 지금 있는 소유자의 Mac 두 대다(start_reading)
           Keychain, keychain: 밟지 않은 길의 나열과, 파일 보관이면 login keychain을 건드리지 않는다는 줄이다: 실제 keychain의 길은 BL-045로 옮겼다
@@ -439,7 +439,7 @@ R26 readings (authorization_reading), as the items carry them: 127
       - BL-082 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-084 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 수용 기준의 "소유자 role"은 DB의 role 이름이다. 절차는 시험 DB에서 친다: 운영 DB에 닿지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-085 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: Worker가 state directory의 자리를 판단하는 code를 고친다. 그 directory에 key와 등록 기록이 있어 `merge`로 적었다(key를 읽고 쓰는 방법은 바꾸지 않는다). test는 임시 directory에서 한다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-086 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
+      - BL-086 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 2026-12-25(bdaeef6의 재확인 뒤): 줄 하나와 수용 기준의 문장 하나가 왔다(internal/configrepo의 log 줄 하나를 test로 고정하는 것). test를 더하는 일이고 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           smoke: 줄이 적은 test의 범위다(binary smoke)
           두 Mac: 줄이 "실제 두 Mac 재실행: 뒤에 했다"고 적는다: 이미 한 일의 기록이다
       - BL-087 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 한 단계 내린 schema는 시험 DB에서 만든다. 운영 DB에 닿지 않고 migration 파일을 고치지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
@@ -450,7 +450,7 @@ R26 readings (authorization_reading), as the items carry them: 127
           smoke: P1 gate의 smoke와 그 변형이다: 개발 장비의 fixture에서 돈다
       - BL-103 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 있다: 수용 기준의 끝("AT-023을 PASSED로 바꾼다")은 AT-023의 remaining이 모두 풀려야 한다. 그 가운데 "Firefox와 Safari로는 보지 않았다"는 지원할 브라우저의 범위(BL-110)가 정한다: dependencies에 적었다. event와 화면의 구현은 그 답 없이 한다
           bound to BL-110: AT-023을 PASSED로 바꾸는 부분
-      - BL-109 (merge) approved value: 없다: 이미 적힌 결정의 값은 바꾸지 않는다. 2026-12-25에 PR #56의 diff에 대어 다시 읽었다(앞의 글은 "ADR-024에 문장을 더하자는 것"이라고만 적었다): ADR-024에 더한 것은 "리뷰 뒤에 정한 것 (2026-12-21)" 2번 끝의 문단(끊긴 요청의 log 수준의 규칙과 버린 대안, 2026-12-24)과 그 끝의 문장(요청한 쪽이 끊은 stream에는 남은 쓰기 기한을 다시 걸지 않는다, 2026-12-25), 한계 10·16·25에 날짜를 달아 더한 문장이다. browser 종료의 10초, 쓰기 한도의 값, 오류 분류의 목록, 응답의 꼴은 그대로다. 그 문단이 새로 적는 것(요청한 쪽이 끊은 요청은 INFO, browser listener의 HTTP/2에서 응답 전의 쓰기 한도를 handler에 들어온 때부터 센다, 종료 때 연결을 닫기 전에 요청을 취소한다)은 승인을 구하는 것에 든다. ADR의 글을 고치는 일이어서 `merge`다. ADR-024의 승인 기록이 무엇인지는 이 항목이 정하지 않는다: BL-088이 묻는다. 남은 줄 하나(reviewer B의 L6 가운데 ADR-019의 몫)는 승인된 ADR-019의 글에 날짜를 단 주석을 더하는 일이고 값을 바꾸지 않는다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 이 항목에 더한 수용 기준의 문장 넷과 줄 다섯에 대어 다시 읽었다(ADR-036 적용 세부 12). 다섯 모두 cmd/controlplane과 internal/controlplane의 test 파일과 test의 주석의 일이다: 승인된 결정의 값을 바꾸는 것이 없다. 2026-12-25(Codex CLI의 M1 뒤): 위의 "남은 줄 하나(reviewer B의 L6 가운데 ADR-019의 몫)"는 기다리는 항목으로 옮겼다(PR #56이 main에 들어간 뒤의 일이다): 이 항목에 남은 줄 가운데 승인된 ADR의 글을 고치는 것은 없다 | real execution: 없다: 지금의 장비에서 볼 수 있는 것만 이 항목의 일이다. 한 줄이 든 실제 keychain과 Windows의 몫은 BL-045와 BL-035에 줄로 더했다. 2026-12-25에 더한 줄을 읽었다: provider의 인증이나 실행, keychain, 운영 중인 설치의 계정이 있어야 하는 줄은 없다. 다만 지금의 장비에 없는 것을 기다리는 줄이 있다: goose CLI(결정 30 / L-32), TTY(결정 27 / L-23), 격리된 root 실행 환경(증거 1–7차의 root), 운영의 기록과 운영자의 판단(결정 35). 그 줄들은 이 항목의 task(P1-004K)가 하지 않고 남긴 것이고 줄마다 필요한 때를 적었다: note의 2026-12-25. 2026-12-25(보완)에 더한 줄 스물하나를 다시 읽었다: 하나를 더 적는다. "다른 git version"의 줄은 그 version의 실행 파일(Apple Git 2.54.0)이 있는 장비에서 sandbox 밖으로 돌려야 한다: provider의 인증이나 계정이 있어야 하는 것은 아니다. 나머지는 위에 적은 그대로다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 더한 문장과 줄을 읽었다. 부하 아래 반복 실행(-race -count=N)은 개발 장비와 CI에서 돈다: provider의 인증이나 실행, 운영 중인 설치가 있어야 하는 것이 없다. 2026-12-25(Codex CLI의 M1 뒤): 위에 "지금의 장비에 없는 것을 기다리는 줄"로 적은 것을 이 항목에서 뺐다. goose CLI, TTY, 운영의 기록과 운영자의 판단, 구현자의 sandbox의 git 실행 파일을 기다리는 줄 넷과 goose 절차의 구절은 기다리는 항목으로 옮겼다(note). 격리된 root 실행 환경은 지금 있다(start_reading). 남은 줄과 구절 가운데 지금 없는 환경을 기다리는 것은 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 2026-12-25(보완)에 더한 줄 스물하나를 다시 읽었다: 미정으로 적힌 결정에 기대는 줄은 없다. 무엇을 기다린다고 적는 줄은 있고 그것은 결정이 아니다: 한계 10-나의 줄은 migration을 검증하는 범위와 그에 필요한 승인을(db/migrations의 파일을 고치는 길로 하게 되면 따로 명시 승인을 받는다는 뜻이다: protected_reading), reviewer B의 L6의 줄은 PR #56이 main에 들어가는 것과 ADR-019를 고치는 변경의 merge 때의 명시 승인을, reviewer B의 R3-L1의 줄은 task P1-004M을, 결정 35의 줄은 운영의 기록과 운영자의 판단을 기다린다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 더한 문장과 줄 가운데 미정으로 적힌 결정에 기대는 것은 없다. 2026-12-25(Codex CLI의 M1 뒤): 위에 무엇을 기다린다고 적은 줄 가운데 reviewer B의 L6의 줄(PR #56의 merge), R3-L1의 줄(task P1-004M), 결정 35의 줄(운영의 기록)은 기다리는 항목으로 옮겼다. 한계 10-나의 줄은 남았다: 있는 migration을 버릴 수 있는 DB에서 도중에 실패하게 만들어 보는 일은 오늘 할 수 있고, 그 줄이 적은 "필요한 승인"은 db/migrations의 파일을 고치거나 더하는 길로 하게 될 때의 것이고 그 길은 이 항목의 일이 아니다(protected_reading): 그 승인을 기다리는 일이 이 항목에 없다
+      - BL-109 (merge) approved value: 없다: 이미 적힌 결정의 값은 바꾸지 않는다. 2026-12-25에 PR #56의 diff에 대어 다시 읽었다(앞의 글은 "ADR-024에 문장을 더하자는 것"이라고만 적었다): ADR-024에 더한 것은 "리뷰 뒤에 정한 것 (2026-12-21)" 2번 끝의 문단(끊긴 요청의 log 수준의 규칙과 버린 대안, 2026-12-24)과 그 끝의 문장(요청한 쪽이 끊은 stream에는 남은 쓰기 기한을 다시 걸지 않는다, 2026-12-25), 한계 10·16·25에 날짜를 달아 더한 문장이다. browser 종료의 10초, 쓰기 한도의 값, 오류 분류의 목록, 응답의 꼴은 그대로다. 그 문단이 새로 적는 것(요청한 쪽이 끊은 요청은 INFO, browser listener의 HTTP/2에서 응답 전의 쓰기 한도를 handler에 들어온 때부터 센다, 종료 때 연결을 닫기 전에 요청을 취소한다)은 승인을 구하는 것에 든다. ADR의 글을 고치는 일이어서 `merge`다. ADR-024의 승인 기록이 무엇인지는 이 항목이 정하지 않는다: BL-088이 묻는다. 남은 줄 하나(reviewer B의 L6 가운데 ADR-019의 몫)는 승인된 ADR-019의 글에 날짜를 단 주석을 더하는 일이고 값을 바꾸지 않는다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 이 항목에 더한 수용 기준의 문장 넷과 줄 다섯에 대어 다시 읽었다(ADR-036 적용 세부 12). 다섯 모두 cmd/controlplane과 internal/controlplane의 test 파일과 test의 주석의 일이다: 승인된 결정의 값을 바꾸는 것이 없다. 2026-12-25(Codex CLI의 M1 뒤): 위의 "남은 줄 하나(reviewer B의 L6 가운데 ADR-019의 몫)"는 기다리는 항목으로 옮겼다(PR #56이 main에 들어간 뒤의 일이다): 이 항목에 남은 줄 가운데 승인된 ADR의 글을 고치는 것은 없다 2026-12-25(bdaeef6의 재확인 뒤): BL-056에서 온 줄 다섯과 문장 넷이 나가고 줄 하나가 들어왔다(Codex CLI의 M2의 남은 몫: HTTP/1.1의 읽기 기한의 경우를 실험이나 test로 보고 결과에 따라 가른다). 그 줄이 수준을 가르는 식을 고치게 되면 ADR-024 결정 2의 글에 문장이 더해진다: 이 항목은 이미 `merge`다. 승인된 값이나 결정을 바꾸는 것은 없다 | real execution: 없다: 지금의 장비에서 볼 수 있는 것만 이 항목의 일이다. 한 줄이 든 실제 keychain과 Windows의 몫은 BL-045와 BL-035에 줄로 더했다. 2026-12-25에 더한 줄을 읽었다: provider의 인증이나 실행, keychain, 운영 중인 설치의 계정이 있어야 하는 줄은 없다. 다만 지금의 장비에 없는 것을 기다리는 줄이 있다: goose CLI(결정 30 / L-32), TTY(결정 27 / L-23), 격리된 root 실행 환경(증거 1–7차의 root), 운영의 기록과 운영자의 판단(결정 35). 그 줄들은 이 항목의 task(P1-004K)가 하지 않고 남긴 것이고 줄마다 필요한 때를 적었다: note의 2026-12-25. 2026-12-25(보완)에 더한 줄 스물하나를 다시 읽었다: 하나를 더 적는다. "다른 git version"의 줄은 그 version의 실행 파일(Apple Git 2.54.0)이 있는 장비에서 sandbox 밖으로 돌려야 한다: provider의 인증이나 계정이 있어야 하는 것은 아니다. 나머지는 위에 적은 그대로다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 더한 문장과 줄을 읽었다. 부하 아래 반복 실행(-race -count=N)은 개발 장비와 CI에서 돈다: provider의 인증이나 실행, 운영 중인 설치가 있어야 하는 것이 없다. 2026-12-25(Codex CLI의 M1 뒤): 위에 "지금의 장비에 없는 것을 기다리는 줄"로 적은 것을 이 항목에서 뺐다. goose CLI, TTY, 운영의 기록과 운영자의 판단, 구현자의 sandbox의 git 실행 파일을 기다리는 줄 넷과 goose 절차의 구절은 기다리는 항목으로 옮겼다(note). 격리된 root 실행 환경은 지금 있다(start_reading). 남은 줄과 구절 가운데 지금 없는 환경을 기다리는 것은 없다 2026-12-25(bdaeef6의 재확인 뒤): 들어온 줄은 개발 장비와 CI에서 도는 실험이나 test다: provider의 인증이나 실행, 운영 중인 설치가 있어야 하는 것이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 2026-12-25(보완)에 더한 줄 스물하나를 다시 읽었다: 미정으로 적힌 결정에 기대는 줄은 없다. 무엇을 기다린다고 적는 줄은 있고 그것은 결정이 아니다: 한계 10-나의 줄은 migration을 검증하는 범위와 그에 필요한 승인을(db/migrations의 파일을 고치는 길로 하게 되면 따로 명시 승인을 받는다는 뜻이다: protected_reading), reviewer B의 L6의 줄은 PR #56이 main에 들어가는 것과 ADR-019를 고치는 변경의 merge 때의 명시 승인을, reviewer B의 R3-L1의 줄은 task P1-004M을, 결정 35의 줄은 운영의 기록과 운영자의 판단을 기다린다 2026-12-25(main b02e29b를 합친 뒤): PR #55가 더한 문장과 줄 가운데 미정으로 적힌 결정에 기대는 것은 없다. 2026-12-25(Codex CLI의 M1 뒤): 위에 무엇을 기다린다고 적은 줄 가운데 reviewer B의 L6의 줄(PR #56의 merge), R3-L1의 줄(task P1-004M), 결정 35의 줄(운영의 기록)은 기다리는 항목으로 옮겼다. 한계 10-나의 줄은 남았다: 있는 migration을 버릴 수 있는 DB에서 도중에 실패하게 만들어 보는 일은 오늘 할 수 있고, 그 줄이 적은 "필요한 승인"은 db/migrations의 파일을 고치거나 더하는 길로 하게 될 때의 것이고 그 길은 이 항목의 일이 아니다(protected_reading): 그 승인을 기다리는 일이 이 항목에 없다 2026-12-25(bdaeef6의 재확인 뒤): 들어온 줄은 미정으로 적힌 결정에 기대지 않는다. 그 줄의 심각도에 대한 reviewer의 확인을 기다리는 것은 기록의 일이고 시작의 조건이 아니다
           Windows, 실제 keychain: 한 줄이 다섯을 함께 든 것 가운데 둘이다: 그 몫은 BL-045(실제 keychain)와 BL-035(Windows)가 맡는다(start_reading)
       - BL-114 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           계정: e2e가 쓰는 시험 DB의 사용자 계정이다
@@ -603,19 +603,21 @@ R26 readings (authorization_reading), as the items carry them: 127
       - BL-269 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-271 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다. 앞 판 binary의 실행은 버릴 수 있는 시험 DB와 저장소의 옛 commit에서 지은 binary로 한다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           smoke: package의 이름(internal/gatesmoke)과 그 smoke가 단계들에 나눠 주는 공유 기한이다: 시험 도구의 이름이고 실제 장비에서의 smoke가 아니다
-      - BL-272 (merge) approved value: 줄 하나가 닿는다: reviewer B의 L6 가운데 ADR-019의 몫은 승인된 ADR-019의 글에 날짜와 해결 범위를 단 주석을 더하는 일이다. 값이나 결정을 바꾸지 않고 적힌 것이 언제 무엇으로 닫혔는지를 덧붙인다: ADR의 글을 고치는 일이어서 `merge`로 적었다. 나머지 줄과 구절은 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치의 접속 정보가 있어야 채워지는 구절이나 줄은 없다. 기다리는 것은 도구와 환경이다(dependencies): goose CLI, 사람이 앉은 TTY, 특정 git 실행 파일, 운영의 기록. 운영의 기록을 기다리는 줄은 운영이 시작된 뒤 그 기록을 읽는 일이고 운영 환경을 고치지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것 가운데 둘은 결정이 아니라 진행 중인 변경이다(PR #56의 merge, task P1-004M)
+      - BL-272 (merge) approved value: 줄 하나가 닿는다: reviewer B의 L6 가운데 ADR-019의 몫은 승인된 ADR-019의 글에 날짜와 해결 범위를 단 주석을 더하는 일이다. 값이나 결정을 바꾸지 않고 적힌 것이 언제 무엇으로 닫혔는지를 덧붙인다: ADR의 글을 고치는 일이어서 `merge`로 적었다. 나머지 줄과 구절은 승인된 값이나 결정을 바꾸지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 나뉜 줄과 온 구절(재생 e2e의 출력)은 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치의 접속 정보가 있어야 채워지는 구절이나 줄은 없다. 기다리는 것은 도구와 환경이다(dependencies): goose CLI, 사람이 앉은 TTY, 특정 git 실행 파일, 운영의 기록. 운영의 기록을 기다리는 줄은 운영이 시작된 뒤 그 기록을 읽는 일이고 운영 환경을 고치지 않는다 2026-12-25(bdaeef6의 재확인 뒤): 온 구절(재생 e2e)은 개발 장비나 CI에서 TLS로 띄운 Control Plane에 대해 도는 e2e다: provider나 운영 중인 설치가 있어야 하지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것 가운데 둘은 결정이 아니라 진행 중인 변경이다(PR #56의 merge, task P1-004M) 2026-12-25(bdaeef6의 재확인 뒤): 온 구절이 기다리는 것도 결정이 아니라 진행 중인 변경이다(task P1-004M)
+      - BL-273 (merge) approved value: 하나가 닿는다: 고치는 PR이 승인된 ADR-019의 글(결정 8, 한계 14)에 문장을 더한다. 그래서 `merge`로 적었다. browser 종료의 10초, keepalive의 15초 같은 적힌 값을 바꾸는지는 그 PR의 기록이 적는다: 이 기록의 작성자는 그 diff를 읽지 않았다 | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. test는 개발 장비와 CI에서 TLS로 띄운 listener에 대해 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
+      - BL-274 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. test를 더하고 고치고 주석 하나를 고친다. `merge`로 적은 것은 값이 아니라 경로 때문이다: 인증서 명령의 lock을 기다리는 자리에 test의 hook을 넣게 되면 인증서를 다루는 code에 닿는다(approval_reason) | real execution: 없다: provider의 인증이나 실행, 운영 중인 설치가 있어야 채워지는 구절이나 줄이 없다. 부하 아래 반복 실행(-race -count=N)은 개발 장비와 CI에서 돈다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다. 기다리는 것은 결정이 아니라 진행 중인 변경이다(PR #56의 merge)
 exceptions used: 4
       - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
       - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 272
-      open = 227
+      items = 274
+      open = 229
       PARTIALLY_IMPLEMENTED = 3
       READY = 27
       SCHEDULED = 74
-      BLOCKED = 23
+      BLOCKED = 25
       NEEDS_APPROVAL = 100
       VERIFIED_DONE = 18
       DUPLICATE = 4
@@ -623,29 +625,29 @@ counts:
       ACCEPTED_LIMITATION = 16
       REJECTED = 1
       open_Critical = 2
-      open_High = 41
-      open_Medium = 89
+      open_High = 42
+      open_Medium = 90
       open_Low = 90
       open_Enhancement = 5
       open_decision = 100
-      open_merge = 66
+      open_merge = 68
       open_no = 61
       decision_P1 = 31
       decision_later_phase = 65
       decision_module = 4
-      open_target_P1 = 50
-      open_target_P2 = 105
+      open_target_P1 = 51
+      open_target_P2 = 106
       open_target_P3 = 23
       open_target_P4 = 10
       open_target_P5 = 6
       open_target_P6 = 1
       open_target_P7 = 15
       open_target_관련 모듈 변경 시 = 17
-      open_with_task = 44
-      tasks_linked = 24
-      members = 1391
+      open_with_task = 46
+      tasks_linked = 26
+      members = 1393
       candidates_registered = 379
-      tasks = 63
+      tasks = 64
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)

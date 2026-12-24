@@ -437,12 +437,12 @@ reviewer에 대한 것은 조정 agent의 읽기다: 자리 A와 자리 B는 둘
 - **줄을 옮기지 않았다.** `694679f`가 BL-109에 더한 스물한 줄과 BL-086에 더한 한 줄은 모두 새 줄이다: 다른 항목에서 온 줄이 없고, `source_acceptance`에 `moved`나 `home_words`를 더하지 않았다. 있던 줄 서른(BL-109)과 쉰다섯(BL-086)은 글자 그대로다(`origin/main`의 것과 견줌).
 - **registry의 수용 기준을 고쳐 쓰지 않았다.** BL-109와 BL-086의 `acceptance_criteria`와 `source_acceptance`는 `origin/main`의 것과 같다. task P1-004K의 `acceptance`도 같다.
 - **더한 줄이 출처의 조건을 그대로 싣는지**: reviewer의 지적을 실은 여덟 줄을 그 reviewer의 보고서의 그 지적과 구절마다 견주었다(A-L4, A-L8, B-L3, B-L6, A-R1, B-R3-L1, 그리고 구현자가 남긴 둘에 대해 두 reviewer가 3차에 적은 것). module과 계기, reviewer가 단 한정(이 변경의 결함이 아니다, code는 맞다, 제품에 영향이 없다)이 그대로 있다. 고칠 것을 찾지 못했다. "남은 부분과 이관" 표에서 온 열두 줄은 그 표의 행과 견주었다: 세 줄에서 한정 "실제"가 빠져 있어 되살렸다(결정 27 / L-23의 "실제 TTY", 두 process의 "실제 두 process", 결정 35의 "실제 기록"과 "실제 운영의 기록"). 나머지는 필요한 때와 module이 같다.
-- **고친 것 하나: task의 `acceptance_result`.** (3)이 task의 수용 기준의 셋째 문장을 줄여 인용하고 있었다(따옴표와 가운데가 빠졌다): 글자 그대로로 고쳤다. 그리고 채워지지 않은 구절을 하나로만 적고 있었다. BL-109가 실은 글(`source_acceptance`)의 여섯 구절을 글자 그대로 놓고 다시 대어 보니 **둘**이다.
+- **고친 것 하나: task의 `acceptance_result`.** (3)이 task의 수용 기준의 셋째 문장을 줄여 인용하고 있었다(따옴표와 가운데가 빠졌다): 글자 그대로로 고쳤다. 그리고 채워지지 않은 구절을 하나로만 적고 있었다. BL-109가 실은 글(`source_acceptance`)의 여섯 구절을 글자 그대로 놓고 다시 대어 보니 **둘**이다. (2026-12-25 고침: 이 수는 `client-abort-logged-as-error`의 구절을 채운 것으로 센 것이다. 그 구절은 일부만 채워졌다: 아래 "bdaeef6의 재확인과 그 뒤의 수정".)
 
 | 구절(후보) | 글자 그대로의 요구 가운데 걸리는 말 | 결과(작성자의 읽기) |
 |---|---|---|
 | `shutdown-cut-has-no-go-test` | "serve가 한도 뒤 정해진 시간 안에 돌아오는 것을 Go test가 보고" | **일부.** test는 `serve`가 부르는 `runListeners`까지 본다. 본문을 읽기 전의 POST와 끊는 호출을 뺀 변형은 본다. `serve` 자신의 준비 부분과 pool.Close를 끝내고 돌아오는 것은 재지 않았다: BL-109의 줄 |
-| `client-abort-logged-as-error` | "서버 쪽 기한 초과·종료로 끊긴 것과 구별된다. test가 두 경우의 수준을 본다" | 채웠다고 본다 |
+| `client-abort-logged-as-error` | "서버 쪽 기한 초과·종료로 끊긴 것과 구별된다. test가 두 경우의 수준을 본다" | 채웠다고 본다 (2026-12-25 고침, Codex CLI의 M2의 재확인: **일부만 채워졌다.** 수준은 정해져 구현되어 있으나 HTTP/1.1의 읽기 기한의 길에서는 글자 그대로의 구별이 서지 않고 test가 그 경우를 보지 않는다. 아래 "bdaeef6의 재확인과 그 뒤의 수정") |
 | `handoff-request-failed-level-on-cancel` | "결정이 ADR에 있다" | test는 있다. 결정의 글은 ADR-024에 더했고 그 글의 승인은 받기 전이다 |
 | `p1-004a-open-lows-event-tests` | "항목마다 변형을 넣으면 실패하는 test가 있거나, 시간 여유에 기대지 않는 꼴로 바뀌어 있다" | 여섯 줄마다 test와 검출된 변형이 있다. 까닭만 적고 넘긴 줄은 없다. 3차 low의 test는 catalog를 보지 않는다(B-L3: BL-109의 줄) |
 | `p1-004b-open-lows-controlplane` | "process test가 보고", "`goose down`의 횟수와 자리를 본다" | 채웠다고 본다. runbook의 test가 backtick 없는 글을 보지 못하는 것은 A-L4(BL-109의 줄) |
@@ -520,7 +520,7 @@ PR #55(task P1-001E)가 `main`에 들어왔다(`b02e29b`). `git merge origin/mai
 
 ### PR #55가 더한 글과 맞춘 것 (ADR-036 적용 세부 12)
 
-PR #55는 BL-109의 `acceptance_criteria`에 문장 넷을, 줄에 다섯을(BL-056에서 옮겼다), task P1-004K의 `acceptance`에 같은 넷을 더했다. 위 "옮긴 줄과 고쳐 쓴 수용 기준의 글"의 여섯 구절의 표는 `source_acceptance`를 읽은 것이고 그 글은 바뀌지 않았다: 채워지지 않은 구절은 둘 그대로다. 합친 `acceptance_criteria`의 일곱 문장은 이렇다(작성자의 읽기다).
+PR #55는 BL-109의 `acceptance_criteria`에 문장 넷을, 줄에 다섯을(BL-056에서 옮겼다), task P1-004K의 `acceptance`에 같은 넷을 더했다. 위 "옮긴 줄과 고쳐 쓴 수용 기준의 글"의 여섯 구절의 표는 `source_acceptance`를 읽은 것이고 그 글은 바뀌지 않았다: 채워지지 않은 구절은 둘 그대로다. (2026-12-25 고침: 일부만 채워진 구절 하나를 세지 않은 수다. 아래 "bdaeef6의 재확인과 그 뒤의 수정".) 합친 `acceptance_criteria`의 일곱 문장은 이렇다(작성자의 읽기다).
 
 | 문장 | PR #56 |
 |---|---|
@@ -685,7 +685,7 @@ registry에서 다시 세었다(규칙 검사의 `counts`).
 | 개발 task를 가리키는 열린 항목, 그 task | 44, 24 | 44, 24 |
 | task | 63 | 63 |
 
-고친 수의 문장: 감사 보고서의 통계 표(전체, 미해결, P2, 승인)와 "열린 `merge` 66개마다"의 문장, 승인 표의 제목, `authorization_reading`이 있는 항목의 수(126 → 127: 검사가 보지 않는 문장이다), 인계의 두 줄, 상태의 새 항목. 감사 보고서의 지난 절의 표(그때의 수)는 그대로 두었다.
+고친 수의 문장: 감사 보고서의 통계 표(전체, 미해결, P2, 승인)와 "열린 `merge` 66개마다"의 문장, 승인 표의 제목, `authorization_reading`이 있는 항목의 수(126 → 127: 검사가 보지 않는 문장이다. 2026-12-25 덧붙임, reviewer B의 4차의 메모: 열린 `no`·`merge` 항목의 수다. 닫힌 BL-151까지 치면 128이다), 인계의 두 줄, 상태의 새 항목. 감사 보고서의 지난 절의 표(그때의 수)는 그대로 두었다.
 
 ### 장부
 
@@ -738,3 +738,181 @@ Codex CLI의 넷은 그 reviewer가 고친 것을 보아야 닫힌다. 열린 me
 - BL-048(READY)의 O1의 줄은 task P1-004M이 고치는 중이다(IN_REVIEW). 그 줄은 조정 agent의 지시로 그 자리에 두었고 이 수정에서 옮기지 않았다: 기다리는 것이 아니라 시작된 일이지만, BL-048의 `related_task`는 P1-001G이고 P1-004M이 아니다. M1과 같은 눈으로 보면 물을 수 있는 자리다.
 - PR #55가 BL-109와 task P1-004K의 수용 기준에 더한 문장 넷을 어디서 하는지는 그대로 정해지지 않았다(위 절).
 - Codex CLI의 넷과 두 Claude reviewer가 아직 읽지 않은 범위의 리뷰.
+
+## bdaeef6의 재확인과 그 뒤의 수정 (2026-12-25)
+
+기록 작성 agent(새 문맥의 Claude: 독립 reviewer가 아니다)가 썼다. 아래에서 "조정 agent의 결정"이라고 적은 것은 조정 agent가 정한 것이고 ADR-024의 두 문장도 조정 agent의 것이다. 이 절의 commit은 둘이다: `02b6e10`(ADR-024의 두 문장)과 그 뒤의 기록 commit.
+
+### 리뷰
+
+세 reviewer가 같은 head `bdaeef6`을 읽었다. 보고서의 원문은 저장소에 없다(조정 agent의 작업 directory에 있다). 작성 agent가 셋의 전문을 읽고 장부에 옮겼다(5차).
+
+| reviewer | 읽은 범위 | 판정 | 낸 것 |
+|---|---|---|---|
+| Codex CLI v0.179.0, model gpt-6.3-astra, reasoning effort high(조정 agent가 알린 값이다) | 4044a35..bdaeef6(PR #55의 구현은 뺐다): 제 지적 넷의 재확인과 바뀐 범위 | **FAIL** | M1과 M2가 일부 열려 있다(같은 지적이고 medium 그대로다). 새 N1(medium, merge 전에 필수), N2(low). L1과 L2는 닫았다 |
+| Claude reviewer A (좁은 확인) | 제 지적과 그것이 가리키는 registry의 줄, PR 본문. 기록의 commit들, ADR-024와 runbook의 새 문장, main의 merge는 리뷰하지 않았다고 적었다 | **PASS** | 3차의 R2, 1차의 L3과 L6을 닫았다(L6: 기록으로서 닫았고 승인 요청은 아직 나가지 않았으며 같은 목록을 실어야 한다). 3차의 R1, 1차의 L4와 L8은 등록을 받아들였다(닫은 것이 아니다) |
+| Claude reviewer B (그 reviewer의 4차) | 294843a..4044a35의 context와 docs(694679f, 4044a35), b6df7e8부터 bdaeef6까지(7da6040, 13250f0, e0571b1, bdaeef6). merge commit b6df7e8은 이 task의 것이 잃지 않았는지만 | **PASS** | 1차의 L4를 닫았다. 1차의 L3, L6의 ADR-019의 몫, R3-L1은 등록을 받아들였다(닫은 것이 아니다). O1은 등록이 충실하고 medium 그대로이며 닫지 않는다. 새 low 둘: R4-L1(merge의 차례에 필수), R4-L2 |
+
+Codex CLI가 FAIL이고 열린 medium이 있는 동안 이 PR의 독립 리뷰는 통과가 아니다.
+
+### 지적과 처분
+
+모두 "고쳤다고 적고 그 reviewer의 확인을 기다린다"이다. 이 절이 닫은 것은 없다.
+
+| 지적 | 심각도 | 한 것 (조정 agent의 결정) | commit |
+|---|---|---|---|
+| Codex CLI M1의 남은 부분: `결정 35`의 셋째 log 줄의 test는 오늘 쓸 수 있는데 BLOCKED인 항목 안에 있다 | medium | 그 줄을 구절로 나눴다. 오늘 할 수 있는 몫은 BL-086의 줄(task P1-003I), 기다리는 몫은 기다리는 항목(아래 "옮긴 것과 간 곳") | 기록 commit |
+| Codex CLI M2의 남은 부분: (가) ADR-024 23행이 읽기 기한의 예를 정해진 순서처럼 적는다 (나) 기록이 실은 구절의 구별을 채워졌다고 적는다 | medium | (가) 그 두 문장을 조정 agent의 문장으로 바꿨다 (나) 구절을 "일부만 채워졌다"로 고쳐 적고 남은 몫을 BL-109의 줄로 등록했다(아래 "M2") | (가) 02b6e10 (나) 기록 commit |
+| Codex CLI N1: O1의 등록이 고치는 task와 그 선행 조건을 구조로 나타내지 않는다 | medium | O1의 줄을 BL-048에서 제 항목으로 옮겼다. BL-048의 재생 e2e의 구절 하나는 그 수정을 기다리는 자리로 옮겼다(아래) | 기록 commit |
+| Codex CLI N2: task P1-004M의 `delivery.ci`가 끝난 run을 두고 PENDING이다 | low | YES와 그 head(3c7a872)의 run 51645427875로 고쳤다. 작성 agent가 2026-12-25에 `gh run view 51645427875 --json conclusion,headSha,jobs`로 다시 읽었다: success, 그 head, job 다섯 성공 | 기록 commit |
+| reviewer B R4-L1: PR #55가 더한 수용 기준의 문장 넷을 어디서 하는지가 열려 있다 | low | 조정 agent가 정했다: PR #56에서 하지 않고 후속 task P1-004N과 새 항목 하나로 옮긴다(아래) | 기록 commit |
+| reviewer B R4-L2: task P1-004K의 `delivery.pr`과 `delivery.ci`의 근거가 push 하나만큼 늦다 | low | 기록 commit마다 낡지 않는 꼴로 고쳤다: PR을 이름하고, 최신 head의 run과 마지막 확인이 PR에 있다고 적고, 읽은 것은 날짜와 함께 읽은 것으로만 적었다(bdaeef6의 run 51652724235: job 다섯 성공). task P1-004M의 `ci`도 같은 꼴이다 | 기록 commit |
+
+R4-L1의 결정의 까닭(조정 agent): 그 네 문장은 2026-12-25에 다른 task(P1-001E)의 기록으로 이 task에 왔고 그때 이 PR의 code는 독립 리뷰 세 회차를 지난 뒤였다. 다섯 줄 모두 reviewer가 low로 낸 test의 공백이다. 여기서 하면 P1 gate가 기다리는 PR의 test code의 리뷰를 다시 연다(소유자의 2026-12-25의 우선순위 지시 §4–§6: gate를 낮은 우선순위의 개선으로 늦추지 않고, 버리지도 않는다).
+
+### M2: ADR-024의 두 문장과 실은 구절
+
+**두 문장**(02b6e10). ADR-024 23행의 2026-12-25 덧붙임(13250f0이 넣은 것이고 승인된 글이 아니다) 가운데 읽기 기한의 경우를 적은 두 문장을 조정 agent가 쓴 문장으로 바꿨다. 새 문장이 적는 것: source에서 보이는 자리라는 것, 뒤에서 도는 읽기가 기한까지 남아 있을 때의 일이라는 것(다음 byte가 먼저 오면 이 길이 아니다), INFO로 남는지는 돌아온 오류가 `cancelled`로 분류되는지에 달렸다는 것, 그 조건도 분류도 실험으로 재현하지 않았다는 것. 23행은 4044a35의 행과 승인된 e0dfb15의 행으로 시작하고 파일의 다른 행은 4044a35와 같다. runbook의 칸은 그대로다(reviewer가 남긴 지적이 없다).
+
+넣기 전에 작성 agent가 reviewer가 든 code를 읽었다(읽은 것이고 실행이 아니다). 새 문장이 그 code보다 단정적인 데는 찾지 못했다.
+
+| 읽은 곳 | 본 것 |
+|---|---|
+| internal/controlplane/config.go (35, 163–170행) | 올리기 handler가 `h.config.Upload`를 부르기 전에 읽기 기한을 지금부터 `bundleTimeout`(3분) 뒤로 건다 |
+| internal/configrepo/service.go (292–308행) | `Upload`는 저장소가 본문을 받기 전에 database로 권한과 head를 본다 |
+| Go 1.27.5의 net/http server.go (`startBackgroundRead`, `backgroundRead`, `handleReadErrorLocked`, `registerOnHitEOF`) | 남은 본문이 없는 요청이면 handler가 돌기 전에 뒤의 읽기가 시작된다. handler가 건 기한은 그 읽기에 걸린다. 그 읽기가 오류로 끝나면(끊으려고 중단시킨 것이 아니면) 연결의 context를 일반 취소한다: 원인은 `context.Canceled`다. 먼저 온 byte 하나는 그 읽기를 취소 없이 끝낸다. 본문이 있으면 본문이 EOF에 닿을 때 뒤의 읽기가 시작되며 기한을 지운다 |
+| internal/controlplane/auth.go (354–359행) | INFO는 분류가 `cancelled`이고 요청 context의 원인이 `context.Canceled`이며 쓰기 한도가 지난 것이 아닐 때다 |
+
+reviewer B가 제품의 handler 밖에서 한 실험이 있다(그 reviewer의 4차 보고: net/http만으로 선 HTTP/1.1 서버 하나, handler가 읽기 기한을 400ms 뒤로 옮긴다). 본문이 없으면 client가 붙어 있는 채로 400ms에 요청 context가 `context canceled`로 취소되었고, 기한을 건 뒤 본문을 EOF까지 읽은 경우와 본문을 읽지 않고 둔 경우에는 2.5초 동안 취소되지 않았다. **reviewer B의 실험이고 제품을 거친 재현이 아니다**: 돌아온 오류가 제품에서 어떻게 분류되는지는 그 실험이 보이지 않는다. ADR의 새 문장은 그대로다.
+
+**실은 구절**. BL-109가 실은 후보 `ui_events:client-abort-logged-as-error`의 수용 기준은 "client가 끊어서 취소된 요청은 ERROR가 아닌 수준(또는 다른 message)으로 남고, 서버 쪽 기한 초과·종료로 끊긴 것과 구별된다. test가 두 경우의 수준을 본다."이다. **일부만 채워졌다.**
+
+- 채워진 것: 수준이 정해져 ADR-024에 있고 그대로 구현되어 있다. 종료, HTTP/2의 쓰기 한도, gateway 등록의 기한, 기한 초과, 하위 작업만의 취소는 ERROR로 가려낸다.
+- 채워지지 않은 것: 위의 읽기 기한의 길에서는 서버 쪽 기한이 요청의 일반 취소로 보일 수 있어 글자 그대로의 구별이 서지 않는다. cmd/controlplane/request_level_test.go 93–103행은 HTTP/1.1의 기한 경우를 건너뛰고 internal/controlplane/unverified_log_test.go 43–53행은 만들어 넣은 원인으로 분류의 식을 본다(reviewer가 든 자리).
+- task의 수용 기준 (2)("탭을 닫아 끊긴 요청의 log 수준이 정해져 ADR-024에 있고 그대로 구현된다")는 채웠다고 본 그대로다: 그 문장이 구하는 것은 수준의 결정을 적고 그대로 구현하는 것이고 그것은 되어 있다(reviewer도 그 좁은 요구는 채워질 수 있다고 적었다).
+
+고쳐 적은 곳: task P1-004K의 `acceptance_result`의 (나), BL-109의 `note`, 이 문서의 위 세 곳(날짜를 단 정정), 감사 보고서, 인계, 상태. 남은 몫은 BL-109의 줄 `P1-004K 기록의 리뷰 / Codex CLI M2 (2026-12-25, 재확인)`이다(오늘 시작할 수 있다: HTTP/1.1의 읽기 기한의 경우를 실험이나 test로 보고, 결과에 따라 그 경우를 가른다). BL-109에 남은 채워지지 않은 구절은 이제 둘이다: `serve`의 종료를 끝까지 재는 것, 그리고 이 구절의 남은 몫.
+
+**그 줄의 심각도**. 줄에 `severity`를 적지 않았다. reviewer는 M2(기록의 주장)를 medium으로 냈고 "This remains a documentation and acceptance-record finding"이라고 적었다: 제품의 동작에는 등급을 매기지 않았다. 조정 agent는 low로 적고 그 읽기가 reviewer의 확인을 기다린다고 표시하게 했다. registry의 그 칸(`values.original_severity`)의 값은 high, medium, low, none이고 확인을 기다리는 값이 없으며, 줄의 `severity`는 출처의 기록이 매긴 것만 적는다(registry 규칙 9). 그래서 칸은 비우고 줄의 글에 "작성자의 읽기는 low이고 그 reviewer의 확인을 기다린다"고 적었다. reviewer가 medium이라고 답하면 그 줄은 제 항목으로 간다(같은 규칙: reviewer의 medium을 low와 묶지 않는다). M2 자신은 medium 그대로이고 그 줄의 등록으로 닫히지 않는다.
+
+### 옮긴 것과 간 곳
+
+줄의 글은 한 글자도 바꾸지 않았다(script가 줄을 떼어 그대로 붙였다. 나뉜 `결정 35`의 두 줄만 새로 썼다). bdaeef6의 registry와 견주어 확인했다: O1의 줄 하나와 BL-056에서 온 줄 다섯이 byte까지 같다.
+
+| 옮긴 것 | 있던 곳 | 간 곳 | 규칙과 기록 |
+|---|---|---|---|
+| 줄 `P1-004K 뒤에 남은 것 / 결정 35` 가운데 셋째 log 줄의 test (internal/configrepo) | 기다리는 항목(BLOCKED) | BL-086(READY, task P1-003I)의 줄 `P1-004K 뒤에 남은 것 / 결정 35 (셋째 log 줄의 test)` | ADR-036 적용 세부 4·12(c), registry 규칙 3. 수용 기준의 "셋째 줄이 test로 고정되고"를 BL-086과 task P1-003I의 수용 기준에 실었다. 줄에 따로 적힌 심각도는 없다(묶음의 low) |
+| 같은 줄 가운데 운영의 기록으로 보는 판단 | 기다리는 항목 | 그대로: 줄 `P1-004K 뒤에 남은 것 / 결정 35 (운영의 기록으로 보는 판단)` | 그 항목의 dependencies의 넷째와 수용 기준 (4)를 그 몫으로 좁혔다. 그 항목에는 `source_acceptance`가 없어 `moved`의 기록은 없다: 두 항목의 수용 기준과 note가 적는다 |
+| 줄 `P1-004K 독립 리뷰 2차 / reviewer B O1` (medium) | BL-048(READY, task P1-001G) | 새 항목 하나(O1의 항목): BLOCKED(PR #56의 merge), `merge`, High, 목표 P1, task P1-004M과 서로 가리킨다 | ADR-036 적용 세부 2·4·5·12, registry 규칙 2·3·9. 수용 기준은 reviewer의 관찰과 task P1-004M의 `acceptance`에서 옮겼다 |
+| 구절 "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다" (BL-048이 실은 후보 `ui_events:sse-over-https-http2-unverified`의 글) | BL-048 | 기다리는 항목의 수용 기준 (7). dependencies의 일곱째가 task P1-004M의 수정을 든다 | registry 규칙 3·10: BL-048의 `source_acceptance`의 `moved`. 보존 검사 0. 풀리면 BL-048로 돌아간다 |
+| 줄 다섯(`p1-001ab-test-gaps / B-gap-3`, `p1-001ab-test-gaps / A-mut`, `p1-001c-open-lows-tests / #47-comment`, `p1001d-time-dependent-tests-false-pass / TestServeWaitsForTheCertificateCommands`, `p1001d-missing-tests / ca rotate 철자`)과 PR #55가 더한 수용 기준의 문장 넷 | BL-109 | 새 항목 하나(다섯 줄의 항목): BLOCKED(PR #56의 merge), `merge`, Medium, 목표 P2, 새 task P1-004N과 서로 가리킨다 | 그 줄들의 후보의 주인은 BL-056이다: BL-056의 `moved`의 `to` 다섯을 그 항목으로 고쳤고 `home_words`는 그대로다(보존 검사 0). 문장 넷은 글자 그대로다 |
+| task P1-004K의 `acceptance`의 넷째부터 일곱째 문장 | task P1-004K | task P1-004N의 `acceptance` | task P1-004K의 `acceptance`는 PR #55 전의 세 문장(e0dfb15의 글)으로 돌아갔고 간 곳을 적은 문장 하나가 붙었다. BL-109의 `acceptance_criteria`도 같다 |
+| 새 줄 `P1-004K 기록의 리뷰 / Codex CLI M2 (2026-12-25, 재확인)` | — | BL-109 | 옮긴 것이 아니라 새 등록이다(위 "M2") |
+
+그대로 둔 것: 줄 `P1-004K 바뀐 범위 재리뷰 / reviewer B R3-L1`(low)은 기다리는 항목에 있다. task P1-004M의 항목(O1의 항목)은 reviewer의 medium의 항목이어서 low의 줄을 거기에 묶지 않는다(registry 규칙 9). 줄이 그 task가 가리키는 항목에 있어야 한다는 규칙은 찾지 못했다: 기다리는 항목의 dependencies가 그 task를 이름한다. 그 줄의 끝 "그 기록은 그 task의 PR이 쓴다"는 옮긴 그대로다(reviewer B가 받아들였다).
+
+새 task P1-004N: TODO, `depends_on`은 P1-004K, `expected_files`는 cmd/controlplane과 internal/controlplane, `acceptance`는 그 네 문장 글자 그대로, `delivery`의 여덟은 시작하지 않은 task의 값(모두 NO)이다.
+
+### 이 branch에서 매긴 id 셋을 적은 자리
+
+`BL-272`(기다리는 항목: e0571b1이 만들었다), `BL-273`(O1의 항목), `BL-274`(다섯 줄의 항목)는 **이 branch에서 매긴 번호**다(merge한 main b02e29b의 마지막 번호 다음부터). 번호는 조정 agent가 merge 순서로 주므로 PR #56의 merge 차례에 다시 매겨질 수 있다. 위 "새 항목의 id를 적은 자리"의 표는 e0571b1 때의 것이고 아래가 지금의 것이다(2026-12-25에 `grep -rn`으로 저장소 전체에서 세었다. `.git` 제외. 수는 나온 횟수다).
+
+| 파일 | 기다리는 항목의 id | O1의 항목의 id | 다섯 줄의 항목의 id |
+|---|---|---|---|
+| `context/BACKLOG.yaml` | 3: 그 항목의 `id`, BL-109의 `source_acceptance`의 `moved`의 `to`(goose 절차의 구절), BL-048의 `source_acceptance`의 `moved`의 `to`(재생 e2e의 구절) | 1: 그 항목의 `id` | 6: 그 항목의 `id`, BL-056의 `source_acceptance`의 `moved`의 `to` 다섯(한 행에 있다) |
+| `context/ACTIVE_TASKS.yaml` | 0 | 1: task P1-004M의 `backlog_ids` | 1: task P1-004N의 `backlog_ids` |
+| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | 2: 승인 표("개발은 시작할 수 있고 merge에 명시 승인이 필요한 것")의 행, 전체 표의 행 | 2: 같은 두 표의 행 | 2: 같은 두 표의 마지막 행 |
+| `context/evidence/P1-004K/review_findings.json` | 4: 옮긴 줄의 `item`(reviewer A의 L3과 reviewer B의 L4의 `registered_as`의 둘째 묶음, reviewer B의 L6, reviewer B의 R3-L1). 장부를 만드는 script의 상수 하나에서 나온다 | 1: reviewer B의 O1의 `item`. 같은 script의 상수 하나 | 0 |
+| 이 문서 | 3: 위 "M1: 옮긴 줄과 간 곳"의 하나, 위 "새 항목의 id를 적은 자리"의 첫 문장, 이 절의 첫 문장 | 1: 이 절의 첫 문장 | 1: 이 절의 첫 문장 |
+| `context/evidence/P1-004K/registry_rules_check.txt`, `context/evidence/P1-004K/conservation_check.txt` | 검사의 출력이다: 고치지 않고 다시 낸다 | 같다 | 같다 |
+
+적지 않은 곳: `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `incremental_checks`, 항목들의 `note`와 `dependencies`의 글, 감사 보고서의 글(표의 행 말고), commit message. 그 자리들은 "기다리는 항목", "새 항목 하나"처럼 적는다. PR #56의 본문은 저장소 밖이다(조정 agent).
+
+번호를 옮길 때 지킬 것: 세 항목은 registry의 끝에 이 순서로 있다(규칙 검사 R01이 id가 순서대로 이어지는지를 본다). task와 항목이 서로 가리키는 값은 함께 옮긴다(R06). 번호만 옮기면 함께 바뀌는 수는 없다.
+
+### 수
+
+registry에서 다시 세었다(규칙 검사의 `counts`).
+
+| | Codex CLI의 리뷰 뒤(bdaeef6) | 지금 |
+|---|---|---|
+| 항목 | 272 | 274 |
+| 열린 것 | 227 | 229 |
+| READY / PARTIALLY_IMPLEMENTED / SCHEDULED / BLOCKED / NEEDS_APPROVAL | 27 / 3 / 74 / 23 / 100 | 27 / 3 / 74 / 25 / 100 |
+| 열린 Critical / High / Medium / Low / Enhancement | 2 / 41 / 89 / 90 / 5 | 2 / 42 / 90 / 90 / 5 |
+| 열린 `decision` / `merge` / `no` | 100 / 66 / 61 | 100 / 68 / 61 |
+| 목표 P1인 열린 항목, 목표 P2인 열린 항목 | 50, 105 | 51, 106 |
+| 묶인 줄 | 1391 | 1393 (BL-048 33 → 32, BL-086 57 → 58, BL-109 50 → 46, 기다리는 항목 6 → 6, 새 항목 둘 1과 5) |
+| 개발 task를 가리키는 열린 항목, 그 task | 44, 24 | 46, 26 |
+| task | 63 | 64 |
+| `authorization_reading`이 있는 열린 `no`·`merge` 항목 (닫힌 BL-151까지) | 127 (128) | 129 (130) |
+
+묶인 줄이 둘 는 것은 나뉜 줄 하나(`결정 35`가 둘이 되었다)와 새 줄 하나(M2의 남은 몫)다. 고친 수의 문장: 감사 보고서의 "먼저 볼 것"의 High와 목표 P1의 수, 통계 표(전체, 미해결, 자동 개발 편입, P2, 승인), "그 밖의 수", "열린 `merge` 68개마다"의 문장과 그 뒤의 수, 승인 표의 제목. 인계의 세 곳, 상태의 새 항목. 감사 보고서의 지난 절의 표(그때의 수)는 그대로 두었다.
+
+### 장부
+
+[`review_findings.json`](review_findings.json)에 5차를 더했다. 지적 34(30에 넷: Codex CLI의 N1과 N2, reviewer B의 R4-L1과 R4-L2), 번호 없는 관찰 24(15에 아홉). 심각도: medium 6, low 28.
+
+| 처분 | 앞 | 지금 |
+|---|---|---|
+| 낸 reviewer가 닫은 것 | 15 | 21 (Codex CLI의 L1, L2. reviewer A의 R2, L3, L6. reviewer B의 L4) |
+| 고쳤다고 적고 그 reviewer의 확인을 기다리는 것 | 8 | 6 (Codex CLI의 M1, M2, N1, N2. reviewer B의 R4-L1, R4-L2) |
+| 줄로 등록해 그 reviewer의 확인을 기다리는 것 | 7 | 7 (reviewer A의 L4, L8, R1. reviewer B의 L3, L6, O1, R3-L1) |
+
+M1과 M2는 새 지적으로 세지 않았다: 같은 지적이고 둘째 수정을 `where`에, 앞의 수정을 `earlier`에, reviewer가 이 회차에 적은 것을 `round_5`에 두었다. 등록한 일곱은 reviewer가 "등록을 받아들였다"고 적은 것까지 `registered` 그대로다: 받아들인 것은 닫은 것이 아니다(일이 되지 않았다). O1은 medium 그대로이고 `item`이 옮겨 간 항목을 가리킨다: reviewer B가 "충실하다"고 한 것은 BL-048에 있던 줄을 보고 한 말이고 옮긴 뒤의 자리는 아직 보지 않았다. 장부의 자체 확인: 든 (항목, 줄)이 모두 registry에 있고 그 항목이 열려 있다.
+
+### commit 범위마다의 리뷰 기록에 덧붙임
+
+| 범위 | 쓴 것 | 읽은 reviewer, head, 판정 |
+|---|---|---|
+| 694679f, 4044a35 (기록) | 기록 작성 agent(Claude) | Codex CLI: `4044a35`에서 FAIL(위 절). **reviewer B의 4차: `bdaeef6`에서 PASS**(294843a..4044a35의 context와 docs) |
+| b6df7e8 (main b02e29b를 합친 것), 7da6040, 13250f0 (M2의 첫 수정: 문장은 조정 agent), e0571b1, bdaeef6 | 기록 작성 agent(Claude) | **Codex CLI의 재확인: `bdaeef6`에서 FAIL**(4044a35..bdaeef6). **reviewer B의 4차: `bdaeef6`에서 PASS**(b6df7e8은 이 task의 것이 잃지 않았는지만) |
+| 제 지적, 그것이 가리키는 registry의 줄, PR 본문 | — | **reviewer A의 좁은 확인: `bdaeef6`에서 PASS**. 위 범위의 commit들의 리뷰가 아니라고 그 reviewer가 적었다 |
+| 02b6e10 (ADR-024의 두 문장) | 문장은 조정 agent, 넣은 것은 기록 작성 agent | 읽은 reviewer가 없다 |
+| 그 뒤의 기록 commit (이 절) | 기록 작성 agent | 읽은 reviewer가 없다 |
+
+### 승인
+
+소유자의 명시 승인이 필요하고 아직 요청하지 않았다. **받은 승인은 없다.** 구하는 것은 다섯 그대로다(task의 `delivery.approval`): (1) 승인된 ADR-024의 글에 더한 것 (2) internal/controlplane/auth.go의 log 수준 (3) 응답의 쓰기 한도를 다루는 새 code (4) 종료 때 진행 중인 요청을 끊는 순서와 그때 요청한 쪽이 보는 것 (5) runbook의 `cancelled` 행. 이 절이 바꾼 것은 (1) 안의 두 문장의 글뿐이다(02b6e10). 새 항목 둘의 승인 구분 `merge`는 그 항목들의 뒤의 PR의 것이고 이 PR이 구하는 승인이 아니다.
+
+### 돌린 검사
+
+이 절의 기록 commit의 tree에서의 결과다.
+
+| 한 것 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | 0, PASS |
+| `mise exec -- make docs-check` | 0, test 66개 OK |
+| `mise exec -- go test ./internal/telemetry/... ./cmd/controlplane/... ./cmd/worker/... -run 'Runbook|Class|Recovery' -count=1` | 세 package ok |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 0, `total flagged: 0`, 항목 274, task 64. 쓰인 예외는 넷 그대로다(새 예외 없음). 출력: [`registry_rules_check.txt`](registry_rules_check.txt) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 0, `flagged: 0`. 출력: [`conservation_check.txt`](conservation_check.txt) |
+| 같은 규칙 검사를 다섯 줄의 항목을 READY로 적은 registry에 돌렸다(둔 것이 아니다: 해 보고 되돌렸다) | 1, R21이 건다: 그 항목의 task P1-004N이 끝나지 않은 P1-004K(IN_REVIEW)를 기다린다 |
+| `git diff --check`, `git diff --cached --check` | 0, 0 |
+| `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `review_findings.json`의 JSON 읽기와 겹친 key | 셋 다 읽히고 겹친 key가 없다 |
+| registry와 task 기록의 칸별 비교(bdaeef6에 대어) | 바뀐 항목은 BL-048, BL-056, BL-086, BL-109, 기다리는 항목 다섯과 새 항목 둘, `incremental_checks`에 기록 하나. 바뀐 task는 P1-003I, P1-004K, P1-004M 셋과 새 task P1-004N |
+| 옮긴 줄의 byte 비교(bdaeef6의 registry에 대어) | O1의 줄 하나와 BL-056에서 온 줄 다섯이 같다 |
+| ADR-024 23행의 앞머리 비교 | 지금의 행이 `4044a35`의 행으로 시작하고 승인된 `e0dfb15`의 행으로 시작한다. 파일의 다른 행은 `4044a35`와 같다 |
+| `gh run view 51645427875 --json conclusion,headSha,jobs`, `gh run view 51652724235 --json conclusion,headSha,jobs` (읽기만) | 둘 다 success이고 job 다섯 성공. head는 3c7a872(PR #59)와 bdaeef6(PR #56) |
+| 더한 줄의 개인 정보 검사(home 경로, 계정·host 이름, 전자우편, IP, 접속 문자열) | 0 |
+| 세 id가 적힌 곳(`grep -rn`, 저장소 전체. `.git` 제외) | 위 표의 파일뿐이다 |
+
+### 조정 agent의 결정과 달리 적은 것, 작성 agent의 읽기, 하지 않은 것
+
+**규칙이 막아 달리 적은 것**
+
+- **다섯 줄의 항목은 READY가 아니라 BLOCKED다.** 조정 agent는 READY로 적게 했다. 그 항목이 가리키는 task P1-004N은 끝나지 않은 task P1-004K를 기다리고, READY인 항목은 끝나지 않은 task를 기다릴 수 없다(registry 규칙 3, ADR-036 적용 세부 4, 규칙 검사 R21: 위 표). 검사에 예외를 더하지 않았다. PR #56의 merge를 기록하는 변경이 그 항목을 READY로 가른다(그 항목의 활성화 조건).
+- **M2의 남은 몫의 줄에 `severity: low`를 적지 않았다**(위 "M2"). registry가 주는 꼴은 둘이다: 칸을 비우고 읽기를 글에 적는 것(고른 것), 또는 reviewer가 낸 medium을 적는 것(그러면 규칙 9대로 제 항목이 된다).
+
+**작성 agent의 읽기(규칙이 정한 것이 아니다)**
+
+- BL-048의 재생 e2e의 구절을 기다리는 항목에 둔 것. READY인 항목은 `dependencies`를 적지 못해서(R21) 구절을 나누는 꼴만 남는다. 간 곳은 고른 것이다: 그 항목이 이미 task P1-004M을 기다리는 줄을 싣고 있고, 구절에는 reviewer의 심각도가 없어 medium의 항목(O1의 항목)에 넣지 않았다. BL-048의 나머지 구절(Compose와 실제 브라우저로 SSE를 보는 것)은 오늘 볼 수 있다고 읽어 남겼다.
+- O1의 항목의 우선순위 High(reviewer의 medium이고 P1의 제품 결함이다). 목표 P1과 BLOCKED는 조정 agent의 결정이다.
+- 다섯 줄의 항목의 승인 구분 `merge`: 그 항목의 글만 놓고 읽었다. 인증서 명령의 lock을 기다리는 자리에 test의 hook을 넣게 되면 인증서를 다루는 code에 닿는다(애매하면 넣는다). 우선순위 Medium과 목표 P2는 그 줄들이 BL-109에서 지니던 것이다.
+- `한계 10-나`를 BL-109에 둔 것(위 절)은 그대로다: 두 reviewer가 받아들였다고 적었다.
+
+**하지 않은 것**
+
+- `docs/TRACEABILITY.csv`에 task P1-004M과 P1-004N의 행을 더하지 않았다: 그 파일에는 이 task의 행도 그 두 task의 행도 없었고 조정 agent가 청한 것이 아니다.
+- task의 `acceptance`를 main에 있는 글에서 바꾸는 것을 막는 규칙은 찾지 못했다(ADR-029, ADR-036, registry 규칙): 바꾼 자리마다 날짜와 간 곳을 적었다.
+- PR #56의 본문, 승인 요청, push: 조정 agent의 일이다.
+- 제품 code와 test 파일은 건드리지 않았다. `docs/adr/`에서는 조정 agent가 글자까지 준 두 문장만 바꿨다.
