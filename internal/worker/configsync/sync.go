@@ -28,10 +28,12 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -194,7 +196,57 @@ type Options struct {
 	Logger   *slog.Logger
 	// Interval is the time between two looks. Zero means DefaultInterval.
 	Interval time.Duration
+	// Memory, when set, keeps what the looks found of the changes of the
+	// directory, and since when, for the next Syncer of this process on the
+	// same directories (NewMemory).
+	Memory *Memory
 }
+
+// Memory is what the looks of a Syncer found of the changes of its
+// directory, and since when (Syncer.ages), kept for the next Syncer of the
+// same process: one made for another connection does not begin the quiet
+// time of every change again (N4). It is not written to the disk: a
+// process that starts begins it again (ADR-037 C). Where a look's stamp
+// cannot tell a file written again (stampsTell), it is not kept.
+type Memory struct {
+	mu   sync.Mutex
+	dirs string
+	ages map[string]map[string]pathAge
+}
+
+// NewMemory returns an empty Memory.
+func NewMemory() *Memory { return &Memory{} }
+
+// take hands what m keeps of the directories of o to a Syncer that runs,
+// and keeps nothing meanwhile.
+func (m *Memory) take(o Options) map[string]map[string]pathAge {
+	if m == nil || !stampsTell() {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ages := m.ages
+	m.ages = nil
+	if m.dirs != o.StateDir+"\x00"+o.SyncDir {
+		return nil
+	}
+	return ages
+}
+
+// give keeps ages, of the directories of o, when a Syncer stops running.
+func (m *Memory) give(o Options, ages map[string]map[string]pathAge) {
+	if m == nil || !stampsTell() {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dirs, m.ages = o.StateDir+"\x00"+o.SyncDir, ages
+}
+
+// stampsTell says whether a look's stamp (stampOf) tells a file written
+// again, whatever it holds: where the file system gives its inode change
+// time.
+func stampsTell() bool { return runtime.GOOS == "darwin" || runtime.GOOS == "linux" }
 
 // Syncer follows the configuration for one Worker.
 type Syncer struct {
@@ -830,6 +882,19 @@ type pathAge struct {
 	digest string
 	since  time.Time
 	size   int64 // of the content the look read
+	// stamp is the stamp of the file the look read (stampOf). A look that
+	// finds the same content in a file written again since (another
+	// stamp.written: its size or its modification time) found content
+	// that did not stay as it was, and its age begins again, whatever a
+	// glance read in the file in between: a writer passes through the same
+	// content at every save (the empty file after its truncation, the
+	// first part of what it writes), and a glance that reads it there
+	// knows nothing of the time before. A file whose times alone were set
+	// cannot be told from one written again with the same content, and
+	// begins again too. One that finds only stamp.all changed (the file's
+	// mode, owner or links) found the file's content as it was: the age
+	// goes on.
+	stamp fileStamp
 	// whole says the file was seen to arrive whole (Syncer.whole): it is
 	// ripe after confirmAge, not unsureAge.
 	whole bool
@@ -844,6 +909,10 @@ func (s *Syncer) need(a pathAge) time.Duration {
 	return max(s.confirmAge, s.unsureAge)
 }
 
+// ripeAt is when the change a is ripe: when it has been what it is for the
+// time it needs.
+func (s *Syncer) ripeAt(a pathAge) time.Time { return a.since.Add(s.need(a)) }
+
 // aloneAt is when the change at p may go without the rest of its scope:
 // aloneAfter it was found, and not before the changes found with it (no
 // later than the part of groupWait after the quiet time) are ripe: a
@@ -856,7 +925,7 @@ func (s *Syncer) aloneAt(p string, ages map[string]pathAge) time.Time {
 	with := a.since.Add(s.groupWait - s.confirmAge)
 	for q, b := range ages {
 		if q != p && !b.since.After(with) {
-			at = later(at, b.since.Add(s.need(b)))
+			at = later(at, s.ripeAt(b))
 		}
 	}
 	return at
@@ -936,12 +1005,27 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	ripe := map[string]bool{}
 	for p, digest := range lc.changes {
 		a, known := was[p]
-		if !known || a.digest != digest {
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), whole: s.arrived(p, int64(len(lc.content[p])))}
+		stamp := lc.stamps[p]
+		switch {
+		case !known || a.digest != digest:
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all)}
 			continue
+		case a.stamp.all == stamp.all:
+			// The very file the look before read, which nobody wrote
+			// since.
+		case a.stamp.written == stamp.written:
+			// Its mode, its owner or its links changed (what a write
+			// changes of a file is as it was): the content stayed. It is
+			// no longer the file a glance saw arrive whole (M1).
+			a.stamp, a.whole = stamp, s.arrived(p, stamp.all)
+		default:
+			// Written again since the look before, or its times set: the
+			// same content found again is not content that stayed. Its
+			// age begins again.
+			a.since, a.stamp, a.whole = now, stamp, s.arrived(p, stamp.all)
 		}
 		ages[p] = a
-		if now.Sub(a.since) >= s.need(a) {
+		if !now.Before(s.ripeAt(a)) {
 			ripe[p] = true
 		}
 	}
@@ -1033,7 +1117,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		if out[p] {
 			continue
 		}
-		all = later(all, a.since.Add(s.need(a)))
+		all = later(all, s.ripeAt(a))
 		if !waiting[p] {
 			alone := s.aloneAt(p, ages)
 			if next.IsZero() || alone.Before(next) {
@@ -1111,7 +1195,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 					delete(ages, p)
 					continue
 				}
-				_, a.whole = s.whole[p]
+				a.whole = s.arrived(p, a.stamp.all)
 				ages[p] = a
 			}
 		}
@@ -1179,28 +1263,15 @@ func wholeAt(p string, o observation, was, now view, byID map[string]string) boo
 	return true
 }
 
-// arrived says whether what a look found at p, size bytes, is the file a
-// glance saw arrive whole there (whole): the same file, of that size and
-// time of change, still. A file written at p since (in place: the same
-// file, another size or time) arrived otherwise, and waits the quiet time
-// of a file being written (M1).
-func (s *Syncer) arrived(p string, size int64) bool {
+// arrived says whether the file a look read at p, under stamp (stampOf),
+// is the file a glance saw arrive whole there (whole): the same file, with
+// the same stamp, which no write leaves as it was. A file written at p
+// since (in place, even to the same size with its modification time set
+// back) arrived otherwise, and waits the quiet time of a file being
+// written (M1).
+func (s *Syncer) arrived(p, stamp string) bool {
 	o, ok := s.whole[p]
-	if !ok || o.size != size {
-		return false
-	}
-	top, err := openReal(nil, s.o.SyncDir)
-	if err != nil {
-		return false
-	}
-	defer top.Close()
-	root, err := openReal(top, kindDirs["user"])
-	if err != nil {
-		return false
-	}
-	defer root.Close()
-	info, err := root.Lstat(p)
-	return err == nil && info.Mode().IsRegular() && info.Size() == o.size && info.ModTime().UnixNano() == o.mtime && fileID(info) == o.id
+	return ok && stamp != "" && o.stamp == stamp
 }
 
 // holds says whether the file at p of the owner's directory holds what a
@@ -1507,19 +1578,26 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		last := pending[len(pending)-1]
 		if !maps.Equal(last.Changes, lc.changes) {
 			if bundle, ok := sentBundle(dir, last.Commit); ok {
-				return s.resend(ctx, dir, t, r, l, last, bundle, keys)
+				return s.resend(ctx, dir, t, r, l, last, bundle, lc.changes, keys)
 			}
 		}
+	} else {
+		// The bundle kept of a proposal is of no use once none waits for
+		// an answer (R3-L9).
+		dropSent(dir)
 	}
 	if len(lc.changes) == 0 {
 		return Revision{}, nil
 	}
-	if rp := l.RefusedProposal; rp != nil {
+	if rp := l.RefusedProposal; rp != nil && rp.Rule != forbidden {
 		if age := s.now().Sub(rp.At); rp.Statement == said && age >= 0 && age < refusalRetry {
 			return Revision{}, nil
 		}
 		l.RefusedProposal = nil
 	}
+	// What a failure below leaves of l is what it was (M3): the
+	// proposal is written down only once its bundle is kept.
+	wasUnanswered, wasProposed := slices.Clone(l.Unanswered), l.Proposed
 	// What was sent before and not answered stays (ledger.Unanswered):
 	// until a revision is applied, any of it may still be published.
 	// The same changes sent again are the same commit, made at the same
@@ -1548,6 +1626,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	delete(s.crowded, l.ScopeID)
 	// earlier says that the commit made was sent before, unanswered.
 	earlier := false
+	var made proposal
 	refuseAll := func(rule string) error {
 		if earlier && rule == forbidden && l.Proposed != nil {
 			// The Control Plane asks who sends before it looks at the
@@ -1556,11 +1635,17 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			l.Unanswered = append(l.Unanswered, *l.Proposed)
 		}
 		// A refused proposal is no part of what came before (sentFrom).
-		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
+		// Who sends is refused for the commit sent, whatever it holds
+		// (holdKey), on either way of sending it (N3).
+		key := said
+		if rule == forbidden && made.commit != "" {
+			key = holdKey(made.commit, lc.changes)
+		}
+		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: key, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
 	}
-	made, err := s.propose(ctx, dir, r, *l, lc, at)
+	made, err = s.propose(ctx, dir, r, *l, lc, at)
 	if errors.Is(err, gitexec.ErrOutputLimit) {
 		// The pack alone is more than git is let to write here.
 		err = refuse("publish.too_large")
@@ -1569,17 +1654,28 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return Revision{}, refuseAll(rule)
 	}
 	if err != nil {
+		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
 		return Revision{}, err
 	}
+	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden {
+		if age := s.now().Sub(rp.At); rp.Statement == holdKey(made.commit, lc.changes) && age >= 0 && age < refusalRetry {
+			l.Unanswered, l.Proposed = wasUnanswered, wasProposed
+			return Revision{}, nil
+		}
+		l.RefusedProposal = nil
+	}
 	// Written down before it is sent: the answer may not arrive, and the
-	// commit may be the head all the same. Its bundle is kept, to be
-	// sent again while the answer is not known.
+	// commit may be the head all the same. Its bundle is kept first, to be
+	// sent again while the answer is not known: where it cannot be, the
+	// proposal is not written down, nothing is sent, and l is as it was
+	// (M3).
+	if err := keepSent(dir, made.bundle); err != nil {
+		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
+		return Revision{}, fmt.Errorf("configsync: keep the proposal: %w", err)
+	}
 	earlier = slices.ContainsFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes, At: made.at}
-	if err := keyfile.Replace(filepath.Join(dir, sentFile), made.bundle); err != nil {
-		return Revision{}, fmt.Errorf("configsync: keep the proposal: %w", err)
-	}
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
@@ -1634,6 +1730,40 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 // scope, or it is gone (internal/worker/config.go).
 const forbidden = "publish.forbidden"
 
+// holdKey is what a refusal of who sends holds back: the commit sent,
+// while the directory holds the changes now (N3). The same on both ways of
+// sending (publish, resend).
+func holdKey(commit string, now map[string]string) string {
+	paths := slices.Sorted(maps.Keys(now))
+	h := sha256.New()
+	for _, p := range paths {
+		fmt.Fprintf(h, "%s\x00%s\n", p, now[p])
+	}
+	return "forbidden " + commit + " " + hex.EncodeToString(h.Sum(nil))
+}
+
+// keepSent keeps the bundle of a proposal (sentFile), durably. What stands
+// at that name and is no file the Worker can replace (a directory) is
+// moved aside first, not deleted (M3).
+func keepSent(dir string, bundle []byte) error {
+	at := filepath.Join(dir, sentFile)
+	if info, err := os.Lstat(at); err == nil && !info.Mode().IsRegular() {
+		if err := os.Rename(at, at+".aside-"+strconv.FormatInt(time.Now().UnixNano(), 10)); err != nil {
+			return err
+		}
+	}
+	return keyfile.Replace(at, bundle)
+}
+
+// dropSent removes the bundle kept of a proposal (sentFile), when it is a
+// file.
+func dropSent(dir string) {
+	at := filepath.Join(dir, sentFile)
+	if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() {
+		_ = os.Remove(at)
+	}
+}
+
 // sentBundle is the bundle kept of the proposal commit, when it is the one
 // kept (sentFile).
 func sentBundle(dir, commit string) ([]byte, bool) {
@@ -1661,9 +1791,12 @@ func sentBundle(dir, commit string) ([]byte, bool) {
 // nothing of an earlier sending, and nothing is dropped then; it is not
 // sent again for a while (refusalRetry). With no answer, nothing new is
 // sent: the next look sends it again.
-func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, keys map[string]ed25519.PublicKey) (Revision, error) {
-	mark := "resend " + last.Commit
-	if rp := l.RefusedProposal; rp != nil && rp.Statement == mark {
+func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, now map[string]string, keys map[string]ed25519.PublicKey) (Revision, error) {
+	// The hold of a refusal of who sends is of this commit sent while the
+	// directory holds these changes: other changes there try again at
+	// once, and find out whether the owner may publish again (N3).
+	mark := holdKey(last.Commit, now)
+	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden && rp.Statement == mark {
 		if age := s.now().Sub(rp.At); age >= 0 && age < refusalRetry {
 			return Revision{}, nil
 		}

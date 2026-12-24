@@ -46,7 +46,7 @@ type timing struct {
 	// a glance saw arrive whole, moved there from another path it saw
 	// (wholeAt), is published after the quiet time. A writer that pauses
 	// longer than this in the middle of a file still gets it published
-	// half written (ADR-037 limit 6).
+	// half written (ADR-037, limit 3 of what remains).
 	unsure time.Duration
 	// poll is how often the heads are asked for (List, and a look when
 	// they moved) while the Control Plane does not wait (ErrNoAwait: an
@@ -123,6 +123,11 @@ var defaultTiming = timing{quiet: 2 * time.Second, unsure: 12 * time.Second, pol
 func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
 	s.confirmAge, s.unsureAge, s.groupWait = tm.quiet, tm.unsure, time.Duration(tm.deferMost)*tm.quiet
+	// What the Syncer before this one, in this process, found (N4).
+	if kept := s.o.Memory.take(s.o); kept != nil {
+		s.ages = kept
+	}
+	defer func() { s.o.Memory.give(s.o, s.ages) }()
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool
@@ -178,7 +183,12 @@ func (s *Syncer) Run(ctx context.Context) {
 	baseline := false
 	s.following = func() {
 		if !baseline {
-			clear(s.ages)
+			// Where a look's stamp tells a file written again (stampsTell),
+			// the age of a change found before stays: a look that finds it
+			// under the same stamp found a file nobody wrote since.
+			if !stampsTell() {
+				clear(s.ages)
+			}
 			clear(s.whole)
 			mark = s.glance()
 			s.saw = mark.view
@@ -248,7 +258,9 @@ func (s *Syncer) Run(ctx context.Context) {
 				// No glances while only the interval makes the Worker look,
 				// and what was found is not watched: it is not old.
 				baseline = false
-				clear(s.ages)
+				if !stampsTell() {
+					clear(s.ages)
+				}
 			case !baseline:
 				// The look did not come to the directories: the next takes
 				// what is there then.
@@ -687,6 +699,8 @@ type observation struct {
 	size    int64
 	id      string
 	mtime   int64
+	// stamp is the file's stamp (stampOf, all of it), as a look takes it.
+	stamp string
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
@@ -851,7 +865,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 				continue
 			}
 			if v != nil {
-				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), id: fileID(info), mtime: info.ModTime().UnixNano()}
+				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), id: fileID(info), mtime: info.ModTime().UnixNano(), stamp: stampOf(info).all}
 			}
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}

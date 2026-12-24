@@ -137,17 +137,59 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 // caller looked at it first: a file is never larger than one of a revision
 // may be when it is read here.
 func (t tree) read(name string) ([]byte, string, error) {
+	data, sum, _, err := t.readStamped(name)
+	return data, sum, err
+}
+
+// errChanging: the file changed while it was read.
+var errChanging = errors.New("configsync: the file changed while it was read")
+
+// readStamped is read, with the stamp of the file read (stampOf): taken
+// from the file opened, before and after it was read, and the same both
+// times (else errChanging).
+func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
 	f, err := t.root.Open(name)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fileStamp{}, err
 	}
 	defer f.Close()
+	before, err := f.Stat()
+	if err != nil {
+		return nil, "", fileStamp{}, err
+	}
 	data, err := io.ReadAll(io.LimitReader(f, configspec.MaxFileBytes+1))
 	if err != nil {
-		return nil, "", err
+		return nil, "", fileStamp{}, err
+	}
+	after, err := f.Stat()
+	if err != nil {
+		return nil, "", fileStamp{}, err
+	}
+	stamp := stampOf(after)
+	if stampOf(before) != stamp || after.Size() != int64(len(data)) {
+		return nil, "", fileStamp{}, errChanging
 	}
 	sum := sha256.Sum256(data)
-	return data, hex.EncodeToString(sum[:]), nil
+	return data, hex.EncodeToString(sum[:]), stamp, nil
+}
+
+// fileStamp is what a look knows of a file besides its content (stampOf).
+type fileStamp struct {
+	// all is which file it is, its inode change time (which no write
+	// leaves as it was, and no program can set), its size and its
+	// modification time. Two looks that find the same content under the
+	// same all found a file nobody wrote in between.
+	all string
+	// written is which file it is, its size and its modification time:
+	// what a write changes, unless a program sets the time back after it.
+	// A change of the file's mode, owner or links leaves it as it was.
+	written string
+}
+
+// stampOf is the stamp of the file info tells of.
+func stampOf(info fs.FileInfo) fileStamp {
+	written := fmt.Sprintf("%s %d %d", fileID(info), info.Size(), info.ModTime().UnixNano())
+	return fileStamp{all: written + inode(info), written: written}
 }
 
 // Why a file of the directory is not sent, where no rule of a revision
@@ -171,8 +213,10 @@ type local struct {
 	// the file has now, "" for a file that is gone.
 	changes map[string]string
 	// content is the content of the changed files that are there, by
-	// path, as it was read once.
+	// path, as it was read once; stamps, the stamps of those files as
+	// they were read (stampOf).
 	content map[string][]byte
+	stamps  map[string]fileStamp
 	// unsynced are the files that are not sent, by path, with why.
 	unsynced map[string]string
 	// drift is how many files of the revision differ in the directory.
@@ -209,7 +253,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	if err != nil {
 		return local{}, false, err
 	}
-	lc = local{changes: map[string]string{}, content: map[string][]byte{}, unsynced: map[string]string{}}
+	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
 	// A path the walk did not come by is looked at by itself: "not
 	// listed" is not "gone". Under a directory that cannot be read, or
 	// that is a link now, a file is unsafe and not a file that was
@@ -414,7 +458,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if err := t.check("read", p); err != nil {
 			return local{}, false, err
 		}
-		data, sum, err := t.read(p)
+		data, sum, stamp, err := t.readStamped(p)
 		if err != nil || sum != now {
 			lc.unsynced[p] = whyMoving
 			lc.moving = true
@@ -434,7 +478,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		}
 		total += size
-		lc.changes[p], lc.content[p] = now, data
+		lc.changes[p], lc.content[p], lc.stamps[p] = now, data, stamp
 		holds[p] = true
 	}
 
