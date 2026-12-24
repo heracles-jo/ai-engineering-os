@@ -851,7 +851,7 @@ task P1-001E(BL-056: Worker·gateway의 test 공백과 시간에 기대는 test,
 - **BL-057의 `authorization_reading`을 지금의 글로 다시 읽어 적었다**(Codex CLI L3, 자리 B N2). 세 물음의 답은 그대로 "없다"이고 풀이가 더한 seam과 low 다섯을 적는다. 아래 승인 표의 BL-057의 행을 지금의 `approval_reason`으로 맞췄다. **BL-109와 BL-086의 읽기도 다시 읽었다**: 더한 줄과 고친 문장에 세 물음을 대어 보아 답과 풀이의 글이 그대로 맞았고 고치지 않았다. BL-271의 읽기도 고친 수용 기준에 대어 그대로다.
 - **문서 앞쪽 통계 표 아래의 "그 밖의 수" 줄의 두 수를 고쳤다**(자리 A N4, 자리 B N3): 49와 16이 아니라 50과 17이다.
 - 항목의 수, 열린 수, 상태·우선순위·목표·승인 구분의 수, 묶인 줄의 수(1368)는 이 수정으로 바뀌지 않았다. 보존 검사가 세는 옮긴 구절은 62에서 65가 되었다(다른 항목으로 간 것 39에서 42).
-- 두 검사의 출력을 증거에 두었다(ADR-036 적용 세부 9. Codex CLI M2, 자리 B N5): [`registry_rules_check.txt`](../evidence/P1-001E/registry_rules_check.txt)(걸린 것 0), [`conservation_check.txt`](../evidence/P1-001E/conservation_check.txt)(걸린 것 0). 위 "검사"의 첫 줄이 적은 "걸린 것 0"은 2차 뒤의 기록 commit의 것이고 그 출력은 두지 않았었다.
+- 두 검사의 출력을 증거에 두었다(ADR-036 적용 세부 9. 자리 B N5. 장부가 없다는 것은 Codex CLI M2와 자리 B N5가 냈다): [`registry_rules_check.txt`](../evidence/P1-001E/registry_rules_check.txt)(걸린 것 0), [`conservation_check.txt`](../evidence/P1-001E/conservation_check.txt)(걸린 것 0). 아래 "검사"의 첫 줄이 적은 "걸린 것 0"은 2차 뒤의 기록 commit의 것이고 그 출력은 두지 않았었다.
 
 ### 검사 (P1-001E의 기록)
 

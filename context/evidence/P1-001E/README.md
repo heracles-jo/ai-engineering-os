@@ -394,12 +394,12 @@ BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, �
 |---|---|---|---|---|
 | 구현: `2ba92fa`, `2532acb`, `9624528`, `242a177`, `38b42a2`, `6b5d95d`, `c1685db`, `715eefa`, 1차 뒤의 수정 `5b74c5c` | Codex CLI | Claude Code의 새 문맥 subagent, 자리 A (model claude-fable-5-2) | Claude Code의 새 문맥 subagent, 자리 B (model claude-fable-5-2) | 1차 `b1f6ae6`: A FAIL, B FAIL. 2차 `16339a8`: A PASS, B PASS |
 | 증거에 덧붙인 `b1f6ae6`, `16339a8`(조정 agent), 기록의 `debce1d`, `11a33c9`(기록 작성 agent) | Claude Code | Codex CLI v0.179.0 (model gpt-6.3-astra, reasoning effort high) | Claude의 자리 A와 자리 B | 3차 `11a33c9`: Codex CLI FAIL, 자리 A PASS, 자리 B PASS |
-| 3차 뒤의 수정: `93b4fcf`와 이 절을 더한 commit(기록 작성 agent) | Claude Code | Codex CLI | Claude의 자리 A와 자리 B | 아직 아무도 보지 않았다 |
+| 3차 뒤의 수정: `93b4fcf`와 이 절을 더한 commit(`8cfb99a`. 기록 작성 agent) | Claude Code | Codex CLI | Claude의 자리 A와 자리 B | 아직 아무도 보지 않았다(3차 뒤에 쓴 때의 상태다). 2026-12-25, 4차 `8cfb99a`(범위 `11a33c9..8cfb99a`): Codex CLI PASS, 자리 A PASS, 자리 B PASS. 4차 뒤의 마지막 기록 commit(4차의 결과와 Codex CLI의 L4·L5)은 어느 reviewer도 읽지 않았다: 그 확인은 PR에 적고 저장소에는 적지 않는다 |
 
 - **놓친 것**: 2026-12-25까지 이 PR의 Claude Code가 쓴 범위(`b1f6ae6`, `16339a8`, `debce1d`, `11a33c9`)는 Claude reviewer만 읽었다. ADR-027 적용 세부 1("한 PR에 두 provider의 commit이 섞여 있으면, 범위마다 그 범위를 쓰지 않은 provider가 첫 reviewer다")을 놓친 것이다. `11a33c9`에서의 Codex CLI의 리뷰가 그것을 바로잡은 것이다. 위 "리뷰 회차"의 "구현이 Codex CLI여서 reviewer는 둘 다 새 문맥의 Claude reviewer다"는 표의 첫 행의 범위에만 맞는다.
 - `b1f6ae6`과 `16339a8`은 1차와 2차에 자리 A와 B가 diff의 일부로 읽었다(증거 문서의 절이다). 그것은 같은 provider의 읽기다.
 - main을 합친 commit `cefbac8`은 리뷰의 대상이 아니었다: Codex CLI는 그 commit을 뺐다고 적었고, 자리 A는 그 commit의 기록 파일들이 origin/main의 것과 같다는 것만 확인했다고 적었다.
-- 3차의 자리 A와 자리 B는 그 자리의 앞 회차 보고서를 받은 새 문맥의 reviewer다(두 보고서가 그렇게 적는다).
+- 3차의 자리 A와 자리 B는 그 자리의 앞 회차 보고서를 받은 새 문맥의 reviewer다(두 보고서가 그렇게 적는다). 2026-12-25에 덧붙인다(4차의 Codex CLI L4): 1차와 2차의 reviewer와 같은 reviewer가 아니다(그 reviewer들은 다시 부를 수 없었다). 아래 표가 3차의 자리가 2차의 L1, N1, R2-L2를 "닫았다"고 적은 것은 지적을 낸 reviewer의 닫음이 아니라 자리를 이은 reviewer의 확인이다: 장부는 그것을 `verified_by_seat_successor`로, 낸 reviewer의 닫음을 `closed_by_reviewer`로 가른다. 2차의 닫음은 1차의 그 reviewer가, 4차의 닫음은 3차의 그 reviewer가 했다.
 
 ### 3차의 판정 (셋 다 `11a33c9`)
 
@@ -409,7 +409,7 @@ BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, �
 | Claude reviewer, 자리 A | `cefbac8..11a33c9` | PASS | 2차의 L1, N1을 닫았다. N2는 등록된 것으로 닫았다 | low 2(N3, N4), 관찰 |
 | Claude reviewer, 자리 B | `cefbac8..11a33c9` | PASS | 2차의 L1, R2-L2를 닫았다. R2-L1, R2-L3, R2-L4는 등록된 것으로 적었다(일은 registry에 열려 있다) | low 5(N1–N5), 관찰 |
 
-통과가 아니다: Codex CLI의 medium 둘이 열려 있다. head `11a33c9`의 CI run 51635741656은 성공이다(job 다섯). 같은 것을 다르게 매긴 곳은 낸 그대로 둘 다 적는다(무거운 쪽이 정한다).
+통과가 아니다: Codex CLI의 medium 둘이 열려 있다. head `11a33c9`의 CI run 51635741656은 성공이다(job 다섯). 같은 것을 다르게 매긴 곳은 낸 그대로 둘 다 적는다(무거운 쪽이 정한다). 2026-12-25에 덧붙인다: 4차(셋 다 `8cfb99a`)는 Codex CLI PASS(M1, M2, L2, L3을 닫았다. L1은 PR의 설명의 몫이 일부 열려 있다고 적었다. 새 low L4, L5), 자리 A PASS(N3, N4를 닫았다. 새 low N5), 자리 B PASS(N1–N5를 닫았다. 새 low N6)다. 열린 high와 medium이 없다. N5, N6과 L1의 남은 몫은 PR의 설명이고 조정 agent가 고쳤다. L4와 L5는 마지막 기록 commit이 고쳤고 Codex CLI가 확인하지 않았다(장부). head `8cfb99a`의 CI run 51641077521은 성공이다(job 다섯).
 
 ### 3차의 지적과 이 수정이 한 일
 
@@ -418,7 +418,7 @@ BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, �
 | Codex CLI M1 (medium) = 자리 B N1 (b) (low) = 자리 A N3 (c) (low): `TestServeWaitsForTheCertificateCommands`의 "부하에서도"가 옮기며 빠졌다 | BL-109의 문장을 "lock을 지우는 변형이 부하에서도 검출된다: 그 test의 부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다"로 고치고 BL-056의 실은 글에 그 문장의 `moved` 기록을 더했다. task P1-004K의 수용 기준을 맞췄다 |
 | 자리 B N1 (a) = 자리 A N3 (a) (low): BL-271 (1)의 까닭을 적고 마치는 갈래 | 뺐다("그렇게 하지 않는 test가 있으면 그 까닭이 적혀 있다"). 원래의 구절에는 그 갈래가 없다 |
 | 자리 B N1 (c) = 자리 A N3 (b) (low): 부하 반복의 구절이 옮긴 test를 따라가지 않았다 | "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다"를 BL-057(사라진 gateway의 test)과 BL-271(enrollment의 경합 test 둘)의 수용 기준에 문장으로 더하고 BL-056에 `moved` 기록 둘을 더했다. task P1-001F의 수용 기준을 맞췄다. BL-056에 남는 줄에는 그 구절이 그대로 걸린다(`replaced`) |
-| Codex CLI M2 (medium) = 자리 B N5 (low): 장부가 없고 두 검사의 출력을 두지 않았다 | [`review_findings.json`](review_findings.json)을 만들었다. 이 수정의 tree에서 낸 [`registry_rules_check.txt`](registry_rules_check.txt)(걸린 것 0)와 [`conservation_check.txt`](conservation_check.txt)(걸린 것 0)를 두었다. "그 출력은 저장소에 두지 않았다"는 문장을 고쳤다 |
+| Codex CLI M2 (medium) = 자리 B N5 (low): 장부가 없다. 자리 B N5 (low)만: 두 검사의 출력을 두지 않았다(ADR-036 적용 세부 9. 2026-12-25에 이 칸을 고쳤다: 출력의 몫까지 M2의 것으로 적혀 있었다. 4차의 Codex CLI L5) | [`review_findings.json`](review_findings.json)을 만들었다. 이 수정의 tree에서 낸 [`registry_rules_check.txt`](registry_rules_check.txt)(걸린 것 0)와 [`conservation_check.txt`](conservation_check.txt)(걸린 것 0)를 두었다. "그 출력은 저장소에 두지 않았다"는 문장을 고쳤다 |
 | Codex CLI L1 (low): 첫 reviewer의 model이 기록에 없다 | 위 "리뷰 기록: commit 범위마다"와 task의 `delivery.review` |
 | Codex CLI L2 (low) = 자리 B N4 (low): 시작할 때의 다시 읽기가 note에 없다 | 그 읽기를 2026-12-25에 하고 task P1-001E의 note에 적었다. 시작할 때가 아니라 뒤에 한 것이라고 적었다 |
 | Codex CLI L3 (low) = 자리 B N2 (low): BL-057의 권한 읽기와 감사 보고의 승인 표가 앞의 범위를 적는다 | BL-057의 `authorization_reading`을 지금의 글로 다시 읽어 적었다(답은 그대로 "없다"). 감사 보고의 승인 표의 그 행을 지금의 `approval_reason`으로 맞췄다. BL-109와 BL-086의 읽기는 다시 읽었고 그대로 맞아 고치지 않았다. 구분과 승인의 근거는 그대로다 |
