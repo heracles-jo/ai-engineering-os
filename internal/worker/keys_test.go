@@ -211,7 +211,15 @@ func TestASpentKeyIsDropped(t *testing.T) {
 				})
 			}
 			r := start(t, dir, nil)
-			waitFor(t, "three requests", func() bool { _, _, got := script.snapshot(); return len(csrs(got)) >= 3 })
+			waitFor(t, "three requests and the pending key recorded", func() bool {
+				_, _, got := script.snapshot()
+				all := csrs(got)
+				if len(all) < 3 {
+					return false
+				}
+				first, last := keyIDOf(csrKey(t, all[0])), keyIDOf(csrKey(t, all[len(all)-1]))
+				return (first != last) == dropped && loadedState(t, dir).PendingKeyID == last
+			})
 			r.stillRunning()
 			r.stop()
 			_, _, got := script.snapshot()
@@ -457,20 +465,55 @@ func TestUndeletableKeysAreKept(t *testing.T) {
 		p.set(func(p *plane) { p.lifetime = 30 * time.Minute })
 		dir := enrollOS(t, p)
 		spentFor := firstKeyOnly(script)
+		// A stream can end before it carries a request. Cut on
+		// the first CSR itself, then answer retries of that key.
+		var cut sync.Once
 		script.serve = func(_ int, stream serverStream, _ *workerv1.Hello) error {
-			return script.serveAcks(stream, ctlAck(helloSeq), func(msg *workerv1.WorkerEnvelope) []*workerv1.ControlEnvelope {
-				if !spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
-					return []*workerv1.ControlEnvelope{ctlAck(msg.GetSeq())}
+			if err := stream.Send(ctlAck(helloSeq)); err != nil {
+				return err
+			}
+			for {
+				msg, err := stream.Recv()
+				if err != nil {
+					return nil
 				}
-				return []*workerv1.ControlEnvelope{spentAck(msg.GetSeq())}
-			})
+				script.record(msg)
+				if msg.GetHeartbeat() == nil {
+					continue
+				}
+				answer := ctlAck(msg.GetSeq())
+				if spentFor(msg.GetHeartbeat().GetRenewalCsr()) {
+					first := false
+					cut.Do(func() { first = true })
+					if first {
+						return nil
+					}
+					answer = spentAck(msg.GetSeq())
+				}
+				if err := stream.Send(answer); err != nil {
+					return err
+				}
+			}
 		}
 		chain.set(func(k *memKeychain) { k.deleteErr = func(string) error { return errLocked } })
 		r := start(t, dir, nil)
-		waitFor(t, "two requests", func() bool { _, _, got := script.snapshot(); return len(csrs(got)) >= 2 })
-		r.stop()
+		defer r.stop()
+		waitFor(t, "a new request and the spent key recorded as stale", func() bool {
+			_, _, got := script.snapshot()
+			all := csrs(got)
+			if len(all) < 3 {
+				return false
+			}
+			first := keyIDOf(csrKey(t, all[0]))
+			st := loadedState(t, dir)
+			return st.PendingKeyID != "" && st.PendingKeyID != first && slices.Contains(st.StaleKeyIDs, first) && st.PendingKeyID == keyIDOf(csrKey(t, all[len(all)-1]))
+		})
 		_, _, got := script.snapshot()
-		first := keyIDOf(csrKey(t, csrs(got)[0]))
+		all := csrs(got)
+		first := keyIDOf(csrKey(t, all[0]))
+		if keyIDOf(csrKey(t, all[1])) != first {
+			t.Fatal("the pending key changed before the spent reply")
+		}
 		if st := loadedState(t, dir); st.PendingKeyID == first || !slices.Contains(st.StaleKeyIDs, first) || !chain.has(first) {
 			t.Fatalf("a spent key that could not be deleted: %+v", st)
 		}
