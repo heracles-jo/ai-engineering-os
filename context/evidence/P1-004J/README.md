@@ -251,3 +251,25 @@ ref가 닿지 않는 서명된 commit은 `fsck`가 통과해도 객체가 빠질
 - 범위 밖의 발견(`cmd/controlplane/backup.go`의 `createFailed`가 줄바꿈이 든 `Dir`을 그대로 출력한다)은 이 변경에서 고치지 않았다. registry에 올린다(`context/BACKLOG.yaml`은 열려 있는 PR #53이 크게 고치고 있어, #53이 main에 들어간 뒤 이 PR 안에서 merge 전에 올린다. task 기록과 BL-141·BL-182의 상태도 그때 함께 고친다).
 - 한계 24(BL-183)는 소유자의 형식 결정을 기다린다. 이 변경이 건드리지 않았다.
 - 이 변경은 승인된 ADR-026의 본문과 DB 권한 inventory를 읽는 code를 고친다: 독립 리뷰와 CI 뒤에 소유자의 명시 승인을 받아야 merge한다.
+
+### 독립 리뷰 1차 뒤의 수정에 대한 조정 agent의 실행 결과 (2026-12-24)
+
+구현자가 1차 리뷰 뒤에 고친 것(위 "독립 리뷰 1차 뒤의 수정")을 내용을 바꾸지 않고 commit `5fd2407`로 옮긴 뒤 그 commit에서 돌렸다. 장비와 조건은 위와 같다(다른 task의 반복 test와 통합 test가 함께 돌고 있었다).
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/backup` | 출력 없음, 종료 상태 0 |
+| `go vet ./internal/backup/...`, `go vet -tags integration ./internal/backup/...` | 둘 다 종료 상태 0 |
+| `go test -race -count=20 -timeout 40m ./internal/backup/...` | `ok`, 443.7초 |
+| `scripts/test-integration.sh -v -run '^(TestInventoryQuoteAllIdentifiers\|TestInventoryErrorFilter)$'` | `--- PASS: TestInventoryErrorFilter`, `--- PASS: TestInventoryQuoteAllIdentifiers (0.55s)`, 종료 상태 0 |
+| `make restore-test` | `--- PASS: TestBackupRestore (30.41s)`, 종료 상태 0 |
+| `make check` | 종료 상태 0 |
+| `make test-integration` | 종료 상태 0, package 25개가 모두 `ok`(`internal/backup` 16.6초) |
+| `git diff --check origin/main..HEAD` | 종료 상태 0 |
+| 변경 전 code와의 대조(위와 같은 script) | `compare` 통과(`--- PASS: TestInventoryQuoteAllIdentifiers (0.50s)`), `without` 실패(`inventory_integration_test.go:120: cannot seal with quoting on the name of this role needs quotes in SQL`), `reorder` 실패(`inventory_integration_test.go:130: the previous set no longer verifies the database is not the one that was sealed`). 실패 문장이 이제 걸러 낸 원인을 싣는다(B-L9) |
+
+구현자의 변형 53건은 조정 agent가 다시 돌리지 않았다(구현자의 결과다). 올바르지 않은 UTF-8 이름의 실제 파일, 실제 10분 시간 초과, Linux에서의 실행은 이 장비에서 하지 않았다: Linux는 이 PR의 CI가 돈다.
+
+**조정 agent가 고친 문서(구현자가 "조정자"로 넘긴 것).** `docs/adr/ADR-026.md`: (3)에 날짜와 리뷰의 id를 단 문장을 더했다(멈춘 git의 세 문장, `ErrInvalid`인지는 전과 같다는 것, 올바르지 않은 UTF-8과 `is not a regular file`의 이스케이프, 이스케이프하지 않는 두 부류). 앞의 날짜 단 문장은 지우지 않았다(B-N3). 한계 25의 "(test)"를 "한 번의 대조로 보였고 저장소의 test가 지키는 성질이 아니다"로 고쳤다(B-L6). `docs/runbooks/RECOVERY.md` 3단계: 만날 수 있는 고정 문장, 멈춘 git의 문장과 그때 할 일, 손으로 확인하는 명령(`GIT_DIR`, 검사가 쓰는 환경, `rev-list`에 줄 commit을 어디서 얻는가), 그 명령들의 출력에 값이 되풀이될 수 있다는 경고(A-L4, B-L7). 구현자가 넘긴 문안을 그대로 쓰지 않고 code에 대어 다시 썼다: 시간 한도(version 30초, 저장소의 확인 10분)와 출력 한도(32 MiB)는 `internal/gitexec/gitexec.go`와 `internal/backup/backup.go`에서 읽은 값이다.
+
+**아직 이 PR에 없는 것(merge 전에 넣는다).** task 기록과 BL-141·BL-182의 상태, 두 reviewer와 구현자가 registry로 넘긴 것의 등록(A-L5 (c), A-L6, A-B1–A-B5, B-L2의 뒷부분, B-L4, B-L6의 남는 test, B-L8, B-L10, B-N4), `context/HANDOFF.md`의 옛 문장(B-L11). `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다. 승인 요청에는 까닭 셋을 적는다(A-L7): 승인된 ADR의 글, DB 권한 inventory를 읽는 code, 비밀이 출력에 닿는 길에 있는 거부 문장(BL-182의 `approval_reason`), 그리고 복구 runbook 3단계가 바뀐다는 것.
