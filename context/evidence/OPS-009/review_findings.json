@@ -895,7 +895,7 @@
    "about": "낡은 세부(BL-039의 source_adr, OPS-009의 pull_request, delivery.tested의 commit)",
    "disposition": {
     "kind": "fixed",
-    "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): BL-039의 source_adr에서 한계 6을 뺐다. task OPS-009의 pull_request와 delivery.tested(검사를 돌린 commit)는 5차의 검사 기록을 더하는 commit에서 고친다",
+    "where": "5차 수정(d8727b5 뒤의 commit들, branch agent/OPS-009-1): BL-039의 source_adr에서 한계 6을 뺐다. task OPS-009의 pull_request를 적었다. delivery.tested는 5차의 검사 기록을 더하는 commit이 검사를 돌린 commit을 적는다",
     "after_round": 4
    }
   }

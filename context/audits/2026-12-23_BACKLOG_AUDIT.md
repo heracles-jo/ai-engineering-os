@@ -418,7 +418,7 @@ OPS-005, OPS-010, OPS-011, P1-001E, P1-001F, P1-001G, P1-003F, P1-003G, P1-003H,
 - L15: 장부의 M2 처분의 수(마흔넷)와 위 4차 수정의 PR #37 행을 고쳤다.
 - L16, R4-5: task P1-006E는 DONE과 PR #34의 delivery로 둔다(총괄 agent의 결정). `main`의 앞 문장("TODO로 남는다")을 이 기록이 대체한다는 것과 까닭을 날짜와 함께 note에 적고, `tested`에 증거 파일의 자리를 적었다. task OPS-009의 `implemented`가 commit을 이름으로 적는 것은 5차의 검사 기록을 더하는 commit에서 한다.
 - R4-6: ADR-036 적용 세부 11의 구절을 고쳤다(`merge`로 올린 부분은 개발하고 merge 때 기다린다, `decision`으로 올린 부분은 시작하지 않는다).
-- R4-7: BL-039의 `source_adr`에서 한계 6을 뺐다. task OPS-009의 `pull_request`와 `delivery.tested`는 같은 commit에서 고친다.
+- R4-7: BL-039의 `source_adr`에서 한계 6을 뺐다. task OPS-009의 `pull_request`를 적었다. `delivery.tested`는 5차의 검사 기록을 더하는 commit이 검사를 돌린 commit을 적는다.
 - L12: PR #48의 본문은 commit으로 고칠 수 없다. 총괄 agent가 고친다(BL-214에 남아 있다).
 - O1: ADR-036 적용 세부 7에서 "registry는 소유자의 글보다 엄한 조건을 스스로 만들어 … 조건으로 적지 않는다"는 일반 문장을 지웠다(총괄 agent의 결정). 그 경우는 BL-151과 BL-200에 그 경우에 대한 총괄 agent의 결정으로 남아 있다. registry가 merge를 어떻게 막는가의 일반 규칙을 agent가 적지 않는다.
 - O2: 위 "권한을 구절마다 읽은 결과"의 마지막 문단. O3: `main`의 task OPS-007의 기록은 고치지 않았다(BL-151).
