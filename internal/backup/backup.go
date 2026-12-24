@@ -18,6 +18,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -109,6 +110,12 @@ func gitStopReason(err error) string {
 	var failed *gitexec.Error
 	switch {
 	case errors.As(err, &failed):
+		// Git may receive a terminal signal before the caller cancels
+		// its context. Run has already waited for the child.
+		var exit *exec.ExitError
+		if errors.As(failed.Err, &exit) && exit.ExitCode() == -1 {
+			return "was stopped by a signal"
+		}
 		return ""
 	case errors.Is(err, gitexec.ErrOutputLimit):
 		return "produced more output than the limit"
@@ -642,8 +649,11 @@ func check(ctx context.Context, root string, inv Inventory) error {
 		if !slices.Contains(repos, rel) {
 			return invalid("revision %s: the set has no repository %s", r.RevisionID, rel)
 		}
-		data, err := g.Run(ctx, v, nil, "cat-file", "blob", r.GitCommit+":"+configspec.ManifestPath)
+		data, err := runGit(g, ctx, v, nil, "cat-file", "blob", r.GitCommit+":"+configspec.ManifestPath)
 		if err != nil {
+			if reason := gitStopReason(err); reason != "" {
+				return invalid("%s: git cat-file %s", displayPath(rel), reason)
+			}
 			return invalid("revision %s: commit %s is not in %s", r.RevisionID, r.GitCommit, rel)
 		}
 		if sha256.Sum256(data) != r.ManifestHash {

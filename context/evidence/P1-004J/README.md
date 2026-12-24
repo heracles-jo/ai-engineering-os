@@ -144,7 +144,9 @@ PR #57의 `90b5ac3`을 본 reviewer A는 **PASS**(low 7, 범위 밖 5), reviewer
 
 ### 어느 오류를 남겼는가
 
-`internal/gitexec/gitexec.go:121–156`에서 `Run`은 `RunHeeding`의 오류를 그대로 준다. 먼저 표준 출력 한도를 넘으면 `gitexec.ErrOutputLimit`이고 `produced more output than the limit`라고 한다. 그다음 context가 끝났으면 명령명이 붙은 `context.DeadlineExceeded`는 `timed out`, `context.Canceled`는 `was interrupted`다. 그 밖의 `cmd.Run` 오류는 모두 `*gitexec.Error`다. 시작 실패, 비정상 종료, context가 끝나지 않은 신호 종료와 입출력 오류도 여기 든다. 이때는 기존 고정 실패 문장을 쓴다. 성공은 `nil`이다. 표준 오류가 길면 잘릴 뿐 출력 한도 오류가 되지 않는다. `ErrNotInstalled`와 경로를 찾는 오류는 `Find`의 것이다. 지금 `Run`에 다른 오류는 없다. 나중에 생길 분류 밖의 오류도 원문을 쓰지 않고 `was interrupted`로 둔다.
+**(2026-12-25 정정, 2차 B-N5)** 아래 `Run`·`RunHeeding`의 범위를 `121–156`에서 `122–157`로 바로잡았다. 신호 종료와 `cat-file`의 설명은 1차 수정 당시의 것이며 2차 뒤의 처리는 아래에 따로 적었다.
+
+`internal/gitexec/gitexec.go:122–157`에서 `Run`은 `RunHeeding`의 오류를 그대로 준다. 먼저 표준 출력 한도를 넘으면 `gitexec.ErrOutputLimit`이고 `produced more output than the limit`라고 한다. 그다음 context가 끝났으면 명령명이 붙은 `context.DeadlineExceeded`는 `timed out`, `context.Canceled`는 `was interrupted`다. 그 밖의 `cmd.Run` 오류는 모두 `*gitexec.Error`다. 시작 실패, 비정상 종료, context가 끝나지 않은 신호 종료와 입출력 오류도 여기 든다. 이때는 기존 고정 실패 문장을 쓴다. 성공은 `nil`이다. 표준 오류가 길면 잘릴 뿐 출력 한도 오류가 되지 않는다. `ErrNotInstalled`와 경로를 찾는 오류는 `Find`의 것이다. 지금 `Run`에 다른 오류는 없다. 나중에 생길 분류 밖의 오류도 원문을 쓰지 않고 `was interrupted`로 둔다.
 
 `git show origin/main:internal/backup/backup.go`로 `b0eca3d`의 반환식을 확인했다. 표의 세 열은 각각 `errors.Is(err, ErrInvalid)`의 변경 전 → 수정 뒤다. `version`은 세트나 저장소를 보기 전이라 경로가 없다. 나머지는 `invalid`가 검사명과 경로를 담고 `Create`의 `Incomplete`가 그 오류를 감싼다. 중단 자체로 저장소가 손상되었다고 판단할 수 없다.
 
@@ -214,6 +216,95 @@ git이 쓴 말은 싣지 않는다. 봉인 전에는 `backup: git version failed
 ref가 닿지 않는 서명된 commit은 `fsck`가 통과해도 객체가 빠질 수 있다. `rev-list`에는 봉인 때 쓰기를 멈춘 DB의 `public.config_revisions`에서 해당 `tenant_id`와 `scope_id`의 서명된 `git_commit` 모두를, 세트 검증 때는 신뢰한 digest와 대조한 manifest의 `Inventory.Revisions`에서 같은 `TenantID`와 `ScopeID`의 서명된 `GitCommit` 모두를 쓴다. 소문자 16진 40자리인 commit 하나씩만 표준 입력에 한 줄씩 주고 입력을 끝낸다. 어느 이력에서 실패하는지 보려면 한 번에 commit 하나씩 검사한다.
 
 **실행을 넘긴 것** — 수정 뒤 `scripts/test-integration.sh -v -run '^TestInventoryQuoteAllIdentifiers$'`, 위 “총괄이 실행할 검사”의 `compare`·`without`·`reorder`를 일회용 DB에서 다시 확인한다. `compare`는 통과하고 `without`은 `the name of this role needs quotes in SQL`, `reorder`는 `the database is not the one that was sealed`가 보여야 한다. `make restore-test`, `make check`, `make test-integration`, 최신 commit의 CI와 두 reviewer의 재검토도 조정자가 확인한다. 아래의 실행 기록은 이번 수정 전의 것이다.
+
+## 독립 리뷰 2차 뒤의 수정 (2026-12-25)
+
+PR #57의 `234c3dc`를 본 reviewer A는 **PASS**(low 3, 관찰 4), reviewer B는 **PASS**(low 4, note 6)였다. 두 보고서를 다 읽고 한 번에 고쳤다. 두 판정 모두 이 수정 전의 것이다. 1차 뒤에는 context가 끝났을 때만 신호에 의한 중단을 알아보았다. 터미널에서 같은 신호를 받은 git이 먼저 끝날 수 있고 외부에서 git만 끝낼 수도 있다. 또 서명된 revision을 읽는 `cat-file`은 중단을 가르는 곳을 거치지 않았다. 이번에는 실행기가 돌려준 종료 상태도 보고 여섯 명령을 같은 표로 검사한다.
+
+| id | 심각도 또는 원래 구분 | 조치와 근거, 남긴 일 |
+|---|---|---|
+| A-N1 | low | `internal/backup.check`의 `cat-file`도 `runGit`과 `gitStopReason`을 쓴다. `TestGitFailures/cat-file`과 `TestCreateRefuses`에서 아래 새 변형 5·6 검출. ADR·runbook은 조정자에게 넘긴다 |
+| A-N2 | low | left: coordinator — 복구 3단계에서 RLS 때문에 서명된 commit을 못 읽은 경우와 빈 입력으로도 성공하는 `rev-list`, 출력 한도 초과의 원인과 조치, 허용하는 `core` key 일곱을 다룬다 |
+| A-N3 | low | left: coordinator — merge 전에 P1-004J의 상태·delivery·`expected_files`(runbook과 증거 directory 포함), BL-141·182, registry, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `docs/TRACEABILITY.csv`를 갱신한다 |
+| A-O1 | observation | `TestRefusalPaths`에서 ref 응답을 대신 주는 까닭을 고쳤다. 그 directory에는 config만 있다 |
+| A-O2 | observation | left: registry — `internal/backup` test에서 실제 `gitexec.Git.Run`이 취소·기한·출력 한도·신호를 돌려주는 모양이 바뀌면 주입한 오류로는 문장의 회귀를 놓친다. 실제 실행기의 반환과 거부 문장을 함께 검사하는 일이 남았다 |
+| A-O3, B-N3 | observation, note | left: registry — `internal/backup`과 `cmd/controlplane`에서 줄바꿈·제어 문자가 든 경로가 그대로 나오는 부류로 등록한다. 운영자가 준 경로를 직접 싣는 진단·정리 안내와, 운영자가 준 경로나 디렉터리 항목을 싣는 OS 오류(경로 해석·생성·순회·읽기·쓰기 등이 실패할 때)다. 1차의 위치 목록은 예다 |
+| A-O4 | observation | left: coordinator — 3단계에 `backup: git version failed`도 적는다 |
+| B-R2-1 | low | 이 PR에서 `gitStopReason`이 신호 종료를 가른다. `TestGitFailures` 여섯 명령의 `signal`·`exit1`에서 새 변형 1–4 검출. ADR·runbook 문안은 아래에 있다 |
+| B-R2-2 | low | 외부에서 신호로 끝낸 경우는 R2-1과 같은 수정과 test다. 시작 실패는 left: registry — `internal/gitexec.Error`와 `internal/backup.gitStopReason`에서 실행 파일을 찾은 뒤 파일이 없어지거나 interpreter가 없거나 프로세스를 만들지 못해도 일반 실패 문장이 나온다. 실행조차 못 한 경우를 구별하는 일이 남았다 |
+| B-R2-3 | low | A-N1과 함께 고쳤다. 중단 네 가지와 실제 commit 누락을 구별한다. 새 변형 5·6 검출 |
+| B-R2-4 | low | left: coordinator — A-N3의 기록에 BL-141·182의 상태·`related_pr`·`verification_evidence`, ADR이 약속한 경로 표시와 옛 inventory 상시 대조, 1·2차에서 넘긴 항목과 이번 수정을 빠짐없이 반영한다 |
+| B-N1 | note | left: coordinator — 손으로 돌릴 때와 도구의 `PATH`와 작업 directory 차이를 3단계에 반영한다 |
+| B-N2 | note | left: coordinator — A-N2와 함께 10분을 실제로 넘기는 저장소의 조치도 다룬다 |
+| B-N4 | note | 아래와 같이 context 오류를 다시 감싸지 않는다 |
+| B-N5 | note | 1차 뒤의 “어느 오류를 남겼는가”에 날짜를 달아 줄 번호를 바로잡았다. left: coordinator — 기록을 합칠 때 정정도 함께 반영한다 |
+| B-N6 | note | left: registry — `internal/backup.fileDigest`가 `is not a regular file`에 절대 경로 전체를 인용하면 운영자가 준 앞부분도 함께 이스케이프된다. 경로 표시 범위를 정리할 때 A-O3·B-N3와 함께 본다 |
+
+### 어느 오류를 남겼는가
+
+Go 1.27.5의 `GOROOT/src/os/exec_posix.go:155–157`에서 `os.ProcessState.ExitCode`의 설명을 확인했다. 아직 끝나지 않았거나 신호로 끝났으면 −1이다. `cmd.Run`이 자식을 기다린 뒤라서 `*gitexec.Error` 안의 `*exec.ExitError`에서 `ExitCode() == -1`이면 신호 종료다. OS별 타입은 쓰지 않았다.
+
+`RunHeeding`이 먼저 가르는 표준 출력 한도(`gitexec.ErrOutputLimit`)는 `produced more output than the limit`, 기한(`context.DeadlineExceeded`)은 `timed out`, 취소(`context.Canceled`)는 `was interrupted`다. 이 셋은 `*gitexec.Error`로 오지 않는다. 신호 종료가 그 오류로 오면 `was stopped by a signal`이다. 종료 코드 1 등 0이 아닌 값으로 스스로 끝난 경우, 시작 실패와 입출력 오류는 아래 일반 실패다. `Find` 자체의 오류는 별개다. git의 출력이나 오류 원문을 문장에 넣지 않는다.
+
+아래 `<까닭>`은 위 네 가지이고 저장소 다섯 줄의 두 문장 앞에는 모두 `backup: invalid or inconsistent snapshot: `이 붙는다. `<저장소>`는 세트 안의 상대 경로다. 마지막 열은 모든 경우에 `errors.Is(err, ErrInvalid)`가 `234c3dc`에서 이번 수정으로 어떻게 되었는지다.
+
+| 확인 | 중단 | 일반 실패 | 전 → 뒤 |
+|---|---|---|---|
+| `version` | `backup: git version <까닭>` | `backup: git version failed` | 아니오 → 아니오 |
+| `config` | `<저장소>: git config <까닭>` | `<저장소> has no configuration git can read` | 예 → 예 |
+| `for-each-ref` | `<저장소>: git for-each-ref <까닭>` | `<저장소> is not a repository git can read: check its configuration (git for-each-ref failed)` | 예 → 예 |
+| `fsck` | `<저장소>: git fsck --strict <까닭>` | `<저장소>: git fsck --strict failed` | 예 → 예 |
+| `cat-file` | `<저장소>: git cat-file <까닭>` | `revision <id>: commit <sha> is not in <저장소>` | 예 → 예 |
+| `rev-list` | `<저장소>: git rev-list <까닭>` | `<저장소> does not hold every object of the signed revisions: git rev-list failed` | 예 → 예 |
+
+A의 두 생존 변형과 B-N4에 대해서는 `cmd/controlplane` 등 호출부가 `version`을 비롯한 중단 오류에서 context 오류를 찾지 않아 다시 감싸지 않았고, `Run`이 주는 오류에서는 `errors.As`와 두 `errors.Is`의 순서를 바꿔도 결과가 같아 순서도 그대로 두었다.
+
+### 이번 실행과 변형
+
+macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN=local GOSUMDB=off`를 썼다. 제품 수정 전에 새 test부터 돌렸다. `TestGitFailures`에서 기존 다섯 명령의 `signal`과 `runGit`을 거치지 않던 `cat-file`의 여섯 경우가 실패했다. 수정 뒤에는 다음과 같다.
+
+`TestGitFailures`는 여섯 명령 모두 `Create`에서 닿는다. `Verify`에서만 닿는 곳은 없다. `signal`은 `/bin/sh -c 'kill -KILL $$'`로 자기 자신만 끝낸 자식의 실제 `*exec.ExitError`, `exit1`은 빈 설정에서 없는 key를 찾은 실제 git의 종료 코드 1을 쓴다. Windows에서는 POSIX 신호로 끝난 자식의 상태를 이 방법으로 만들 수 없어 `signal`만 건너뛴다. 선택한 명령의 반환만 바꿔 문장 전체와 `ErrInvalid`, `*gitexec.Error`가 남지 않았음을 대조한다. `TestCreateRefuses`에서는 실제로 없는 commit을 서명해 기존 문장 전체를 확인한다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/backup` | exit 0, 출력 없음 |
+| `go vet ./internal/backup/...`, `go vet -tags integration ./internal/backup/...` | 각각 exit 0. `GOOS=darwin`·`windows`·`linux` 각각에서 기본 arm64와 `GOARCH=amd64` 두 가지로 두 명령 모두 통과 |
+| `go build ./...` | exit 0, module stat cache 쓰기 권한 경고 |
+| `go test -race -count=20 ./internal/backup/...` | exit 0, `ok` 236.536초 |
+| `go test -overlay "$d/probe.json" -count=1 -v -run '^TestStopProbe$' ./internal/backup` | exit 0, 일회성 대조 24개 subtest 통과 |
+| `go test -c -tags integration -o "$d/it.test" ./internal/backup` | exit 0, DB test는 컴파일만 했다 |
+| `go test -tags integration -run '^TestInventoryErrorFilter$' ./internal/backup` | exit 0, DB에 접속하지 않는 test |
+| `git diff --check` | exit 0 |
+
+일회성 대조(A-O2)는 선택한 명령에서 실제 `gitexec.Git.Run`에 표준 출력과 표준 오류에 표시값을 쓰고 신호로 자신을 끝내는 대역을 주었다. 그대로, 표준 출력 한도를 1 byte로 낮춰서, 기한이 지난 context로, 취소한 context로 각각 돌렸다. `Create` 24건과 `Verify` 20건(`version` 제외)에서 문장 전체와 오류 분류가 맞았다. 이 test는 저장소에 남기지 않았다.
+
+작업 tree 밖에서 `backup.go` 사본을 하나씩 바꿔 `go test -count=1 -overlay "$d/$o.json" -run "$pattern" ./internal/backup`으로 검사했다. 새 변형 6개와 1차 뒤의 53개 가운데 `gitStopReason`·`gitRefusal`이나 그 호출에 걸리는 33개를 다시 대조했다. **39개 모두** 컴파일되고 해당 test에서 실패했다(exit 1).
+
+| 변형 | 검출한 test | 결과 |
+|---|---|---|
+| 새 1. 신호 분기 삭제 | `TestGitFailures` 여섯 명령의 `signal` | 1/1 |
+| 새 2. 신호를 `failed`로 | 같은 여섯 `signal` | 1/1 |
+| 새 3. 신호를 `was interrupted`로 | 같은 여섯 `signal` | 1/1 |
+| 새 4. 종료 코드 1도 신호로 | 여섯 명령의 `exit1` | 1/1 |
+| 새 5. `cat-file`만 중단 사유 무시 | `TestGitFailures/cat-file`의 `limit`·`deadline`·`cancel`·`signal` | 1/1 |
+| 새 6. commit 누락을 `was interrupted`로 | `TestGitFailures/cat-file`의 `failed`·`exit1`, `TestCreateRefuses`의 서명된 commit 누락 | 1/1 |
+| 재실행. 시간·취소·한도 문구를 각각 `failed`로, 일반 실패를 `was interrupted`로 | `TestGitFailures` 여섯 명령의 `deadline`·`cancel`·`limit`·`failed` | 4/4 |
+| 기존 다섯 명령에서 각각 시간·취소·한도를 하나씩 일반 실패로, 일반 실패에 git 오류 출력 | `TestGitFailures` 해당 명령의 해당 경우 | 20/20 |
+| `config`·`for-each-ref`·`fsck` 일반 실패에 각각 인용하지 않은 경로 | `TestGitFailures` 각 `failed` | 3/3 |
+| `fsck`·`rev-list` 각각 경로 앞과 경로 뒤 검사명 앞에 git 오류 삽입 | `TestCreateRefuses`·`TestVerifyRefusesWhatReadsOutsideTheSet` | 4/4 |
+| `gitRefusal`에서만 경로 인용 삭제, 설정 안내 외 전부 삭제 | `TestRefusalPaths`·`TestGitFailures` | 2/2 |
+
+### 조정자에게 넘기는 문안과 확인
+
+**ADR-026의 날짜 단 추가문 (3)에 덧붙일 문장**
+
+**(2026-12-25, 독립 리뷰 2차 뒤에 더한 것)** 저장소를 보는 다섯 확인(`config`, `for-each-ref`, `fsck --strict`, `cat-file`, `rev-list`)과 봉인 전의 `version`에서 신호로 끝난 git은 `<저장소>: git <확인> was stopped by a signal` 또는 `backup: git version was stopped by a signal`로 알린다. 실행기가 표준 출력 한도·시간 한도·취소를 돌려주면 각각 앞의 문장을 쓴다. `cat-file`에도 네 중단 문장을 모두 쓴다. 중단 때에도 git이 쓴 글은 싣지 않으며 저장소의 다섯 확인은 `ErrInvalid`이고 `version`은 아니다.
+
+**RECOVERY.md 전체 설치 복구 세트 3단계에 넣을 문장**
+
+`cat-file`도 중단되면 다른 저장소 확인과 같은 문장이 나온다. `<저장소>: git <확인> was stopped by a signal` 또는 `backup: git version was stopped by a signal`이면 신호가 git을 끝냈다. 세트가 상했는지 판단하기 전에 다시 검사한다. 되풀이되면 어떤 프로세스가 신호를 보냈는지, 메모리가 모자라 운영 체제가 git을 끝냈는지 확인한다.
+
+**실행을 넘긴 것** — 실제 터미널의 프로세스 그룹에 신호를 보내거나 실제 10분·32 MiB 한도를 넘기지는 않았다. Linux·Windows·WSL2에서 실행하지 않았다. DB 접속과 복원 훈련, CI는 이 환경에서 하지 않았다. 조정자가 일회용 DB에서 `scripts/test-integration.sh -v -run '^(TestInventoryQuoteAllIdentifiers|TestInventoryErrorFilter)$'`와 위의 `compare`·`without`·`reorder` 대조, `make restore-test`, `make check`, `make test-integration`을 다시 확인한다. 아래 실행 기록은 2차 수정 전의 것이다. 이번 변경의 commit, 최신 commit의 CI와 두 reviewer의 재검토, 명시 승인, merge와 main 반영 확인은 남았다.
 
 ## 조정 agent의 실행 결과 (2026-12-24)
 

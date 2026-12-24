@@ -15,7 +15,9 @@ import (
 	"io"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,8 +34,9 @@ import (
 func init() { version.Commit = "fixture" }
 
 const (
-	tenantID = "018f0000-0000-7000-8000-000000000001"
-	scopeID  = "018f0000-0000-7000-8000-000000000002"
+	tenantID          = "018f0000-0000-7000-8000-000000000001"
+	scopeID           = "018f0000-0000-7000-8000-000000000002"
+	fixtureRevisionID = "018f0000-0000-7000-8000-000000000003"
 )
 
 // fixture is a configuration directory with one repository, one signed
@@ -126,7 +129,7 @@ func newFixture(t *testing.T) *fixture {
 	f.inv = Inventory{Postgres: 180007, Schema: 11, Watermark: time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC),
 		Tables:  map[string]string{`"public"."users"`: strings.Repeat("0", 64)},
 		Catalog: map[string][]string{"roles": {"aeos_app superuser=f"}, "row security": {"public.users enabled=t forced=t"}}}
-	f.sign(configspec.Record{TenantID: tenantID, ScopeID: scopeID, Kind: "user", RevisionID: "018f0000-0000-7000-8000-000000000003", Seq: 1,
+	f.sign(configspec.Record{TenantID: tenantID, ScopeID: scopeID, Kind: "user", RevisionID: fixtureRevisionID, Seq: 1,
 		GitCommit: f.commit, ManifestHash: sha256.Sum256([]byte(manifest)), PolicyVersion: configspec.PolicyVersion})
 	return f
 }
@@ -521,6 +524,8 @@ func (f *fixture) common(name string) {
 // Each case removes one thing a set needs. Create must say which.
 func TestCreateRefuses(t *testing.T) {
 	record := func(f *fixture) configspec.Record { return f.inv.Revisions[0].Record }
+	missing := strings.Repeat("0", 40)
+	missingCommit := ErrInvalid.Error() + ": revision " + fixtureRevisionID + ": commit " + missing + " is not in " + fixturePath
 	cases := map[string]refusal{
 		"signature": {"the signature is not of key", func(f *fixture) {
 			f.inv.Revisions[0].Signature[0] ^= 1
@@ -582,9 +587,9 @@ func TestCreateRefuses(t *testing.T) {
 			f.git("", "config", "remote.origin.url", f.dir)
 			f.git("", "config", "remote.origin.promisor", "true")
 		}},
-		"a signed revision whose commit the repository lacks": {"is not in repos", func(f *fixture) {
+		"a signed revision whose commit the repository lacks": {missingCommit, func(f *fixture) {
 			r := record(f)
-			r.GitCommit = strings.Repeat("0", 40)
+			r.GitCommit = missing
 			f.sign(r)
 		}},
 		"a signed revision with another manifest hash": {"is not the signed one", func(f *fixture) {
@@ -1149,20 +1154,31 @@ func TestGitSettingValueNotRepeated(t *testing.T) {
 }
 
 // Fail just the selected Run in Create. The preceding checks still run.
-// Only rev-list needs a signed record, whose path must consist of UUIDs.
+// cat-file and rev-list need a signed record, whose path must consist of UUIDs.
 func TestGitFailures(t *testing.T) {
 	real := runGit
+	// Asking for an absent key gives a real exit status of 1.
+	g, err := gitexec.Find()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = g.Run(t.Context(), gitexec.View{}, nil, "config", "--file", os.DevNull, "--get", "fixture.absent")
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Fatal("expected git config to exit with status 1")
+	}
 	for _, check := range []struct{ command, label, failure string }{
 		{"version", "git version", "backup: git version failed"},
 		{"config", "git config", " has no configuration git can read"},
 		{"for-each-ref", "git for-each-ref", " is not a repository git can read: check its configuration (git for-each-ref failed)"},
 		{"fsck", "git fsck --strict", ": git fsck --strict failed"},
+		{"cat-file", "git cat-file", ""},
 		{"rev-list", "git rev-list", " does not hold every object of the signed revisions: git rev-list failed"},
 	} {
 		t.Run(check.command, func(t *testing.T) {
 			f := newFixture(t)
 			path := fixturePath
-			if check.command != "rev-list" && check.command != "version" {
+			if check.command != "cat-file" && check.command != "rev-list" && check.command != "version" {
 				rel := filepath.Join("repos", tenantID, "first\nsecond.git")
 				if err := os.Rename(f.repo, filepath.Join(f.config, rel)); err != nil {
 					t.Fatal(err)
@@ -1175,17 +1191,34 @@ func TestGitFailures(t *testing.T) {
 				failure = ErrInvalid.Error() + ": " + path + failure
 				prefix = ErrInvalid.Error() + ": " + path + ": "
 			}
+			if check.command == "cat-file" {
+				r := f.inv.Revisions[0]
+				failure = ErrInvalid.Error() + ": revision " + r.RevisionID + ": commit " + r.GitCommit + " is not in " + path
+			}
 			for _, tc := range []struct {
 				name string
 				err  error
 				want string
 			}{
 				{"failed", &gitexec.Error{Command: check.command, Stderr: "marker", Err: errors.New("exit")}, failure},
+				{"exit1", &gitexec.Error{Command: check.command, Stderr: "marker", Err: exit}, failure},
+				{"signal", nil, prefix + check.label + " was stopped by a signal"},
 				{"deadline", fmt.Errorf("git %s: %w", check.command, context.DeadlineExceeded), prefix + check.label + " timed out"},
 				{"cancel", fmt.Errorf("git %s: %w", check.command, context.Canceled), prefix + check.label + " was interrupted"},
 				{"limit", gitexec.ErrOutputLimit, prefix + check.label + " produced more output than the limit"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
+					if tc.name == "signal" {
+						if runtime.GOOS == "windows" {
+							t.Skip("Windows has no POSIX shell signal termination status")
+						}
+						err := exec.Command("/bin/sh", "-c", "kill -KILL $$").Run()
+						var killed *exec.ExitError
+						if !errors.As(err, &killed) || killed.ExitCode() != -1 {
+							t.Fatal("expected the child to die by signal")
+						}
+						tc.err = &gitexec.Error{Command: check.command, Stderr: "marker", Err: killed}
+					}
 					t.Cleanup(func() { runGit = real })
 					runGit = func(g gitexec.Git, ctx context.Context, v gitexec.View, in io.Reader, args ...string) ([]byte, error) {
 						if args[0] == check.command {
@@ -1295,7 +1328,7 @@ func TestRefusalPaths(t *testing.T) {
 	root := t.TempDir()
 	f.write(filepath.Join(root, "database.dump"), "PGDMP")
 	f.write(filepath.Join(root, repo, "config"), "")
-	// Some git versions reject a line break in GIT_DIR before listing refs.
+	// The directory has only a config, so git cannot list its refs.
 	real := runGit
 	t.Cleanup(func() { runGit = real })
 	runGit = func(g gitexec.Git, ctx context.Context, v gitexec.View, in io.Reader, args ...string) ([]byte, error) {
