@@ -305,6 +305,10 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		writing.Unlock()
 		defer func() {
 			writing.Lock()
+			// HTTP/2 resets even an idle stream when the deadline
+			// fires. Clear it after Write and Flush, including on
+			// failure, under the same lock as the shutdown cut.
+			_ = rc.SetWriteDeadline(time.Time{})
 			inWrite = false
 			writing.Unlock()
 		}()
