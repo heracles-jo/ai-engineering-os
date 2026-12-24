@@ -24,10 +24,21 @@ code. It reads only files of this repository.
      the task catalogue are the tasks of the table of 5.9.
   7. context/evidence/OPS-015/review_findings.json: it parses, reviewer
      and id together are unique, severities and dispositions are of the
-     known kinds; the statement re-check table of the README has the
-     numbers its summary line says.
+     known kinds; every finding of round 1 carries the status its
+     reviewer gave it in round 2, and a finding is recorded as closed
+     only where that status is "closed"; the statement re-check table of
+     the README has the numbers its summary line says.
   8. With a base revision as argument: the paths changed since it, and
      whether any of them is a path this task must not touch.
+  9. cite_ranges.py (beside this file): no citation of the form
+     `file:lines` lies outside the ranges section 5.2 of the Reference
+     analysis records as read.
+ 10. With a base revision as argument: sweep.py check (beside this
+     file), on the commit review round 2 saw and on the working tree:
+     every listed sentence has a recorded result.
+
+9 and 10 compare documents with documents and with the author's recorded
+results. Like the rest, they never open the clone of Reference E.
 
 What it does not check is listed in the README beside this file ("checks.py가
 보지 않는 것"). In short: it never opens the clone of Reference E, so no
@@ -54,6 +65,7 @@ AUDITS = {
         (14747, '728cebb98d9b1f9f092247b45ba711d994d547274c7659226a3fae0aa63fb4b1'),
 }
 RA = 'docs/architecture/REFERENCE_ANALYSIS.md'
+REVIEWED_ROUND_2 = '857d687'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -296,11 +308,30 @@ keys = [(f['reviewer'], f['id']) for f in ledger['findings']]
 by = collections.Counter((f['reviewer'], f['severity']) for f in ledger['findings'])
 ok = (len(set(keys)) == len(keys)
       and all(f['severity'] in ('high', 'medium', 'low') for f in ledger['findings'])
-      and all(f['disposition'].get('kind') in ('fixed', 'closed_by_reviewer') for f in ledger['findings'])
+      and all(f['disposition'].get('kind') in ('fixed', 'closed_by_reviewer', 'not_in_this_batch')
+              for f in ledger['findings'])
       and all(f['round'] in [r['round'] for r in ledger['rounds']] for f in ledger['findings']))
+last = max(r['round'] for r in ledger['rounds'])
+status = collections.Counter()
+for f in ledger['findings']:
+    given = [s for s in f.get('reviewer_status', []) if s['round'] == last]
+    if f['round'] < last:
+        # an earlier finding: the reviewer's own status of the last round decides
+        if len(given) != 1 or given[0]['status'] not in ('closed', 'open'):
+            ok = False
+            continue
+        closed = f['disposition']['kind'] == 'closed_by_reviewer'
+        if closed != (given[0]['status'] == 'closed'):
+            ok = False
+        status[(f['reviewer'], given[0]['status'])] += 1
+    elif f['disposition']['kind'] == 'closed_by_reviewer':
+        ok = False  # a finding of the last round cannot have been closed yet
 print('  rounds %s' % [(r['round'], r['head'], sorted(r['verdicts'].items())) for r in ledger['rounds']])
 print('  findings %d %s, observations %d: %s' % (
     len(keys), sorted(by.items()), len(ledger['observations']), 'well formed' if ok else 'MALFORMED'))
+print('  status the reviewers gave in round %d to earlier findings: %s' % (last, sorted(status.items())))
+print('  author dispositions: %s' % sorted(collections.Counter(
+    f['disposition']['kind'] for f in ledger['findings']).items()))
 if not ok:
     fail('review_findings.json')
 readme = read('context/evidence/OPS-015/README.md')
@@ -334,6 +365,24 @@ if len(sys.argv) > 1:
         if line:
             added, removed, name = line.split('\t')
             print('  %s: +%s -%s' % (name, added, removed))
+
+print('9. citations and the ranges recorded as read (cite_ranges.py)')
+run = subprocess.run([sys.executable, str(HERE / 'cite_ranges.py')], capture_output=True, text=True)
+for line in run.stdout.splitlines():
+    if line.startswith(('본 인용', '5.2의 범위 밖', 'RESULT')) or (run.returncode and line.startswith('  ')):
+        print('  ' + line)
+if run.returncode:
+    fail('cite_ranges.py')
+
+if len(sys.argv) > 1:
+    print('10. sentences with an absolute word and their recorded results (sweep.py)')
+    for rev in (REVIEWED_ROUND_2, None):
+        args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
+        run = subprocess.run(args, capture_output=True, text=True)
+        for line in run.stdout.splitlines():
+            print('  ' + line)
+        if run.returncode:
+            fail('sweep.py %s' % (rev or 'working tree'))
 
 print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
 sys.exit(1 if failed else 0)

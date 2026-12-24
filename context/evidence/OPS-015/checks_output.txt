@@ -16,19 +16,21 @@
 3. tables of the other documents changed
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
-  context/evidence/OPS-015/README.md: tables 13, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 19, rows with a wrong column count 0
   docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
   docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
   docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
 4. relative links of the documents changed
-  relative links 120, dead 0
+  relative links 137, dead 0
 5. sentences quoted from owner instructions 34 and 35
   quotes 36, not in the recorded text 0, not used in a document 0
 6. tasks named for Reference E
   5.9 table 16, ADR-039 note 16, task catalogue 16: the same
 7. review findings and the statement re-check table
-  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')])]
-  findings 26 [(('Claude (새 문맥)', 'low'), 10), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 3), (('Codex CLI', 'medium'), 12)], observations 5: well formed
+  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
+  findings 32 [(('Claude (새 문맥)', 'low'), 13), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 5), (('Codex CLI', 'medium'), 13)], observations 9: well formed
+  status the reviewers gave in round 2 to earlier findings: [(('Claude (새 문맥)', 'closed'), 10), (('Claude (새 문맥)', 'open'), 1), (('Codex CLI', 'closed'), 9), (('Codex CLI', 'open'), 6)]
+  author dispositions: [('closed_by_reviewer', 19), ('fixed', 11), ('not_in_this_batch', 2)]
   statement rows [78, 36, 36, 4, 2], the summary line says [78, 36, 36, 4, 2]
 8. paths changed since b0eca3d
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
@@ -36,7 +38,14 @@
   context/evidence/OPS-015/README.md
   context/evidence/OPS-015/checks.py
   context/evidence/OPS-015/checks_output.txt
+  context/evidence/OPS-015/cite_ranges.py
+  context/evidence/OPS-015/cite_ranges_output.txt
   context/evidence/OPS-015/review_findings.json
+  context/evidence/OPS-015/sweep.py
+  context/evidence/OPS-015/sweep_check_output.txt
+  context/evidence/OPS-015/sweep_list_857d687.tsv
+  context/evidence/OPS-015/sweep_list_final.tsv
+  context/evidence/OPS-015/sweep_results.tsv
   docs/TASK_CATALOG.md
   docs/adr/ADR-039.md
   docs/architecture/COMMAND_CENTER_GAP.md
@@ -44,5 +53,28 @@
   docs/TASK_CATALOG.md: +3 -1
   docs/adr/ADR-039.md: +62 -0
   docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
-  docs/architecture/REFERENCE_ANALYSIS.md: +355 -6
+  docs/architecture/REFERENCE_ANALYSIS.md: +383 -6
+9. citations and the ranges recorded as read (cite_ranges.py)
+  본 인용(`파일:줄`의 범위 하나하나): 828
+  5.2의 범위 밖의 인용: 0
+  RESULT: PASS
+10. sentences with an absolute word and their recorded results (sweep.py)
+  대상: 857d687
+  뽑은 문장: 714
+  E에 대한 문장이 아니다(N): 420
+  E에 대한 문장: 294
+    줄로 받쳐진다(S): 136
+    한정하는 꼴이다(B): 156
+    뺐다(R): 2
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 작업 tree
+  뽑은 문장: 760
+  E에 대한 문장이 아니다(N): 500
+  E에 대한 문장: 260
+    줄로 받쳐진다(S): 213
+    한정하는 꼴이다(B): 47
+    뺐다(R): 0
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
 RESULT: PASS

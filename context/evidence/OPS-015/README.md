@@ -1,6 +1,6 @@
 # OPS-015 증거 — Reference E(Claude Code Agent Monitor)의 추가와 소유자 지시 34의 기록
 
-모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR에 적는다. 이 작업은 문서다: 제품 code, test, migration, 계약, workflow, 검증 script, 정책의 글, gate 파일을 바꾸지 않았다. **이 변경의 어느 문장도 Reference E나 E에서 본 것이 AEOS에 구현되어 있거나 지원된다는 뜻이 아니다.** 독립 리뷰 1차의 판정과 그 뒤에 고친 것은 아래 "독립 리뷰 1차와 그 뒤의 수정"에 있다: 그 절보다 앞서 쓴 글 가운데 그 수정으로 달라진 곳은 고쳐 적었다. 그 수정(`857d687`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: "독립 리뷰 2차와 3차에 들어가는 까닭"에 있다.
+모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR에 적는다. 이 작업은 문서다: 제품 code, test, migration, 계약, workflow, 검증 script, 정책의 글, gate 파일을 바꾸지 않았다. **이 변경의 어느 문장도 Reference E나 E에서 본 것이 AEOS에 구현되어 있거나 지원된다는 뜻이 아니다.** 독립 리뷰 1차의 판정과 그 뒤에 고친 것은 아래 "독립 리뷰 1차와 그 뒤의 수정"에 있다: 그 절보다 앞서 쓴 글 가운데 그 수정으로 달라진 곳은 고쳐 적었다. 그 수정(`857d687`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: "독립 리뷰 2차와 3차에 들어가는 까닭"에 있다. 2차 뒤에 고친 것은 그 절의 "2차 뒤에 고친 것"에 있다: 닫는 것은 그 reviewer다.
 
 ## 지시와 승인의 근거
 
@@ -24,7 +24,13 @@
 | `7ffbef0` | 1차 리뷰 뒤: Reference 분석 5절을 다시 읽은 source에 맞게 고침(머리, "읽는 법", 5.2–5.9, "8–9항의 수"의 문단, "옮기면서 바꾼 것") |
 | `c0f4447` | 1차 리뷰 뒤: 차이 분석 6절 |
 | `515c97b` | 1차 리뷰 뒤: ADR-039 "Reference E의 추가"와 주, task catalog의 "Reference E" 문단 |
-| 그 뒤의 commit(이 줄을 담았다) | 1차 리뷰 뒤: [`review_findings.json`](review_findings.json), 이 README, `checks.py`, `checks_output.txt` |
+| `857d687` | 1차 리뷰 뒤: [`review_findings.json`](review_findings.json), 이 README, `checks.py`, `checks_output.txt`. **독립 리뷰 2차가 본 commit이다** |
+| `7ad94eb` | 2차 리뷰 뒤: 이 README에 되풀이된 원인과 바꾸는 방법(ADR-035 결정 7). 수정의 commit보다 앞선다 |
+| `51a9a91` | 2차 리뷰 뒤: Reference 분석 5절(5.2의 범위, 5.3–5.9, "8–9항의 수"의 문단, "옮기면서 바꾼 것") |
+| `eb4b161` | 2차 리뷰 뒤: 차이 분석 6절 |
+| `4f1a10d` | 2차 리뷰 뒤: ADR-039 "Reference E의 추가"와 주, task catalog의 "Reference E" 문단 |
+| `959e32d` | 2차 리뷰 뒤: Reference 분석 "읽는 법"의 한 문장(훑기에서 고쳤다) |
+| 그 뒤의 commit(이 줄을 담았다) | 2차 리뷰 뒤: 이 README, `review_findings.json`, 훑기의 script와 결과([`sweep.py`](sweep.py), [`sweep_results.tsv`](sweep_results.tsv), 목록 둘, 출력), 인용의 대조([`cite_ranges.py`](cite_ranges.py)와 출력), `checks.py`, `checks_output.txt` |
 
 ## 독립 리뷰 1차와 그 뒤의 수정
 
@@ -38,6 +44,8 @@ Reference 분석 5.3–5.5의 서술 가운데 판정이나 다른 문서의 줄
 
 **문장 78개: 그대로다 36, 고쳤다 36, 주장을 낮췄다 4, 다시 읽지 않았다 2.**
 
+이 표는 1차 뒤의 기록이다. 2차 리뷰가 이 표의 줄 여럿을 지적했다: 그 줄의 "결과" 칸 끝에 **2차 뒤:**로 시작하는 말을 더했다(열일곱 줄). 앞의 말은 1차 뒤에 적은 그대로 두었고 위의 수는 그 말로 센 것이다.
+
 | 문장 | 04806ee의 줄 | 서술 | 다시 읽은 줄 | 결과 |
 |---|---|---|---|---|
 | S-01 | 782 | 설치 도구가 "자기 항목만 찾아 바꾼다" | `scripts/install-hooks.js` 1–232 | 고쳤다: 자기 항목은 명령 문자열에 handler 파일의 이름이 든 항목이다(소유의 표시가 아니다). 종류마다 그 첫째를 통째로 바꾼다 |
@@ -45,18 +53,18 @@ Reference 분석 5.3–5.5의 서술 가운데 판정이나 다른 문서의 줄
 | S-03 | 784–786 | `processEvent`가 한 transaction이고 guard와 종류 값의 분류가 그 자리에 있다 | `server/routes/hooks.js` 84–275, 536 | 그대로다 |
 | S-04 | 787 | hook이 오지 않는 경우를 보정하는 함수들 | `server/routes/hooks.js` 241–263, 1686–2139 | 그대로다: 비동기 판을 표에 더했다 |
 | S-05 | 788 | process 목록과 작업 directory 조회로 살아 있는 CLI를 모은다 | `server/lib/session-liveness.js` 전체 | 그대로다: 비동기 판을 표에 더했다 |
-| S-06 | 789 | `token-usage.js`의 식별자와 줄 | `server/lib/token-usage.js` 전체 | 고쳤다: 줄 번호를 선언의 줄로 맞췄다 |
+| S-06 | 789 | `token-usage.js`의 식별자와 줄 | `server/lib/token-usage.js` 전체 | 고쳤다: 줄 번호를 선언의 줄로 맞췄다. **2차 뒤:** `bucketKey`의 선언은 40째 줄이다. 39는 그 주석의 줄이었다(Claude reviewer의 N1) |
 | S-07 | 790 | `replaceTokenUsage`가 줄어든 만큼을 baseline에 남긴다 | `server/db.js` 2095–2175 | 고쳤다: "지금 값 + baseline"이 그때까지의 최댓값 아래로 내려가지 않게 한다(high-water mark) |
 | S-08 | 791 | `findDeepestWorkingAgent`가 가장 깊은 working subagent를 고른다 | `server/db.js` 1950–2035 | 그대로다: "가장 깊고 가장 늦게 시작한"으로 정확히 적었다 |
 | S-09 | 792 | 알림 규칙을 event마다, 60초마다 평가한다 | `server/lib/alerts.js` 전체 | 그대로다 |
-| S-10 | 793 | `broadcast`의 자리 | `server/websocket.js` 전체 | 고쳤다: 줄 번호(61) |
-| S-11 | 794 | 분석 화면의 집계 함수들 | `server/routes/workflows.js` 95–130, 360–472, 544–600, 675–727, 771–863 | 그대로다: 함수의 범위를 305–831로 적었다 |
-| S-12 | 796 | table 넷의 정의 | `server/db.js` 158–250, 1228–1266 | 고쳤다: 줄 범위(163–242). `events`에 순번·멱등 key·장비 id의 column이 없다는 것을 더했다 |
+| S-10 | 793 | `broadcast`의 자리 | `server/websocket.js` 전체 | 고쳤다: 줄 번호(61). **2차 뒤:** 선언은 62째 줄이다. 61은 빈 줄이었다(Claude reviewer의 N1) |
+| S-11 | 794 | 분석 화면의 집계 함수들 | `server/routes/workflows.js` 95–130, 360–472, 544–600, 675–727, 771–863 | 그대로다: 함수의 범위를 305–831로 적었다. **2차 뒤:** 범위 하나로 적지 않고 읽은 함수 여덟의 선언 줄로 적었다. 읽지 않은 함수의 이름 하나를 뺐다 |
+| S-12 | 796 | table 넷의 정의 | `server/db.js` 158–250, 1228–1266 | 고쳤다: 줄 범위(163–242). `events`에 순번·멱등 key·장비 id의 column이 없다는 것을 더했다. **2차 뒤:** `events`의 column에 대한 문장을 그 table의 정의(`server/db.js` 196–207)에 한정했다 |
 | S-13 | 804 | hook 여덟, handler가 없으면 무동작, 자기 항목만 바꾼다, container 안에서는 거절 | `scripts/install-hooks.js` 1–232 | 고쳤다: 항목을 알아보는 방식과 통째로 바꾸는 것, 읽지 못하면 쓰지 않는 것, 덮어쓰기, container 거절을 뒤집는 환경 변수를 적었다. handler가 없으면 무동작이라는 것은 그대로다 |
-| S-14 | 805 | 보내고 잊는다. loopback의 dashboard로 보낸다. 재시도·보관·순번이 없다 | `scripts/hook-handler.js` 전체, `scripts/hook-transport.js` 전체 | 고쳤다: 목적지는 기본이 같은 기계이고 환경 변수로 원격을 줄 수 있다(HTTPS와 hook token). 재시도·보관·순번이 없다는 것은 "그 두 파일에"로 범위를 적었다 |
+| S-14 | 805 | 보내고 잊는다. loopback의 dashboard로 보낸다. 재시도·보관·순번이 없다 | `scripts/hook-handler.js` 전체, `scripts/hook-transport.js` 전체 | 고쳤다: 목적지는 기본이 같은 기계이고 환경 변수로 원격을 줄 수 있다(HTTPS와 hook token). 재시도·보관·순번이 없다는 것은 "그 두 파일에"로 범위를 적었다. **2차 뒤:** 원격 주소로 가는 hook은 같은 경로로 가고, 그 payload는 받는 쪽 dashboard의 DB에 저장된다는 것을 적었다(Codex CLI의 M4) |
 | S-15 | 806 | payload를 통째로 저장한다. prompt 앞 500자와 최근 prompt 둘 | `server/routes/hooks.js` 528–539, 710–720, 1414–1420; `server/db.js` 173–176; `server/lib/transcript-cache.js` 74–75 | 그대로다: 쓰는 줄을 인용에 더했다 |
 | S-16 | 807 | Claude hook에는 중복 제거가 없다. transcript에서 온 것은 자연 key로 거른다 | `server/routes/hooks.js` 567–577, 1086–1092, 1146–1153, 1290–1305, 1411–1422 | 고쳤다: API 오류의 key는 요약 문장뿐이다: 주석은 시각도 든다고 적는다(주석과 code가 다르다) |
-| S-17 | 808 | "DB를 다 쓴 뒤 한 번만 내보낸다"가 규칙이다 | `server/routes/hooks.js` 536–1440(갈래 전부) | 고쳤다: 그 규칙은 갈래 셋의 주석이 적은 것이다. 다른 갈래는 처리 도중에 내보내고, 내보내기는 모두 transaction 안이다 |
+| S-17 | 808 | "DB를 다 쓴 뒤 한 번만 내보낸다"가 규칙이다 | `server/routes/hooks.js` 536–1440(갈래 전부) | 고쳤다: 그 규칙은 갈래 셋의 주석이 적은 것이다. 다른 갈래는 처리 도중에 내보내고, 내보내기는 모두 transaction 안이다. **2차 뒤:** "내보내기는 모두 transaction 안이다"는 틀린 말이었다. commit 전에 내보내는 것은 `processEvent` 안의 내보내기다. 그 밖에서 내보내는 길 일곱을 따로 적었고 순서가 다르다(Codex CLI의 M5) |
 | S-18 | 809 | E가 등록하지 않는 hook 넷 | `scripts/install-hooks.js` 88–96 | 그대로다 |
 | S-19 | 815 | `UserPromptSubmit`이 기다림을 지운다 | `server/routes/hooks.js` 991–1006; `scripts/install-hooks.js` 89–94 | 그대로다: 까닭은 E의 주석의 것으로 적었다 |
 | S-20 | 816 | tool event가 기다림을 지운다. subagent가 actor이고 이유가 `notification`이면 지우지 않는다 | `server/routes/hooks.js` 190–233, 666–681, 752–767 | 그대로다 |
@@ -67,7 +75,7 @@ Reference 분석 5.3–5.5의 서술 가운데 판정이나 다른 문서의 줄
 | S-25 | 821 | `SessionEnd`의 규칙 | `server/routes/hooks.js` 959–989 | 그대로다 |
 | S-26 | 822 | `Notification`: 종류 값과 문장의 정규식 | `server/routes/hooks.js` 103–141, 1008–1039 | 그대로다: "막는 종류"는 E가 그렇게 적어 둔 값이라고 적었다 |
 | S-27 | 823 | 끝난 session에 늦게 온 event가 되살린다(조건부) | `server/routes/hooks.js` 623–650 | 고쳤다: 조건을 code대로 적고 줄 범위를 고쳤다 |
-| S-28 | 825 | 입력 대기와 승인 대기는 이유로 갈리고 허락 요청과 질문은 한 이유다 | `server/routes/hooks.js` 117–125, 1029–1035 | 그대로다: 묶인 값이 다섯임을 적었다 |
+| S-28 | 825 | 입력 대기와 승인 대기는 이유로 갈리고 허락 요청과 질문은 한 이유다 | `server/routes/hooks.js` 117–125, 1029–1035 | 그대로다: 묶인 값이 다섯임을 적었다. **2차 뒤:** 다섯 가운데 `quota_auto_resume_stale`의 뜻은 E의 주석과 공식 문서의 요약이 다르게 적는다(S-50) |
 | S-29 | 826 | model 대기와 tool 대기의 상태가 따로 없다 | `server/routes/hooks.js` 741–748, 781–786 | 그대로다 |
 | S-30 | 827 | 상태의 복원은 "다음 event가 오면 되살린다"뿐이다 | `server/index.js` 500–548, 649–661, 1232–1250; `server/lib/dashboard-runs.js` 110–144; `server/lib/codex-ingest.js` 1657–1755 | 고쳤다: dashboard가 다시 뜰 때 맞춰 보는 것이 셋 있다. checkpoint의 인계는 읽은 범위에 없다 |
 | S-31 | 832 | agent의 관측에 있는 것(마지막 활동을 `updated_at`으로 적었다) | `server/db.js` 1725–1745, 1973–1975; `server/routes/agents.js` 10–70; `server/lib/alerts.js` 194–199, 284–298 | 고쳤다: 마지막 활동(가장 늦은 event)과 관리용 시각(`updated_at`)은 다른 값이다 |
@@ -81,19 +89,19 @@ Reference 분석 5.3–5.5의 서술 가운데 판정이나 다른 문서의 줄
 | S-39 | 845 | 오류는 끝에 남아 있을 때만 error다 | `server/routes/hooks.js` 1686–1702, 1174–1224, 1777–1792 | 그대로다: 조건을 code대로 적었다(시각의 비교) |
 | S-40 | 846 | 같은 오류의 반복을 서로 다른 요약 문장으로 "센다" | `server/routes/hooks.js` 1146–1153, 1849–1909 | 고쳤다: 세는 것이 아니다: 기록을 하나만 남긴다 |
 | S-41 | 847 | 취소를 transcript의 표지로 안다 | `server/lib/transcript-cache.js` 19–76; `server/routes/hooks.js` 1794–1817 | 그대로다 |
-| S-42 | 848 | 2분 조용하면 기다림으로 옮긴다(도는 tool이 있으면 뺀다) | `server/routes/hooks.js` 1661–1672, 1819–1847 | 그대로다 |
+| S-42 | 848 | 2분 조용하면 기다림으로 옮긴다(도는 tool이 있으면 뺀다) | `server/routes/hooks.js` 1661–1672, 1819–1847 | 그대로다. **2차 뒤:** 2분은 기본값이고 환경 변수로 바꿀 수 있다(S-43의 60초도 그렇다. Claude reviewer의 관찰 D) |
 | S-43 | 849 | `SessionEnd`의 유실: process가 없고 60초 조용하면 닫는다 | `server/routes/hooks.js` 1674–1684, 1912–2139; `server/index.js` 500–548 | 고쳤다: "조용함"은 transcript 파일의 수정 시각으로 잰다(주석은 둘 다라고 적는다). 뜬 직후의 두 번은 그 조건을 건너뛴다 |
 | S-44 | 850 | 180분 조용한 session을 abandoned로 둔다 | `server/routes/hooks.js` 935–955 | 고쳤다: 인용한 줄 |
 | S-45 | 851 | 알림 규칙의 종류 | `server/lib/alerts.js` 전체 | 고쳤다: 규칙은 넷이다(event의 횟수 창과 token의 수를 더 적었다) |
 | S-46 | 853 | 생존과 진행의 근거는 따로이나 상태는 하나다 | `server/routes/hooks.js` 1713–1936 | 그대로다 |
 | S-47 | 854 | 모르면 아무것도 하지 않는다 | `server/lib/session-liveness.js` 전체; `server/routes/hooks.js` 1987–2040 | 고쳤다: probe가 둘이고 엄격함이 다르다는 것을 더했다. test의 이름만 읽은 것은 그렇게 적었다 |
 | S-48 | 855 | 알림은 수집의 transaction 뒤에 돌고 실패해도 수집을 실패시키지 않는다 | `server/routes/hooks.js` 1536–1543 | 그대로다 |
-| S-49 | 856 | 없는 것(재시도를 세는 것이 없다) | `server/index.js` 940–990, 1055–1095, 1130–1145; `server/__tests__/codex-ingest-retry-budget.test.js` 1–40 | 고쳤다: 셋을 갈랐다: 기록을 줄이는 것, 되풀이를 세는 것(없다), 수집기의 재시도 한도(있다) |
-| S-50 | 860 | `quota_auto_resume_*`는 Claude Code의 값이다 | `server/routes/hooks.js` 103–141 | 주장을 낮췄다: E의 code가 읽는 값의 이름이고 E의 주석이 hook 문서를 출처로 든다고 적었다. provider가 내는지는 확인되지 않았다 |
+| S-49 | 856 | 없는 것(재시도를 세는 것이 없다) | `server/index.js` 940–990, 1055–1095, 1130–1145; `server/__tests__/codex-ingest-retry-budget.test.js` 1–40 | 고쳤다: 셋을 갈랐다: 기록을 줄이는 것, 되풀이를 세는 것(없다), 수집기의 재시도 한도(있다). **2차 뒤:** 한도는 첫 시도를 넣은 다섯 번이고 환경 변수로 바꿀 수 있는 기본값이다. test의 앞부분이 쓰는 한도는 셋이고, 기본값 다섯의 단언은 72–77이다(Codex CLI의 R2-L1) |
+| S-50 | 860 | `quota_auto_resume_*`는 Claude Code의 값이다 | `server/routes/hooks.js` 103–141 | 주장을 낮췄다: E의 code가 읽는 값의 이름이고 E의 주석이 hook 문서를 출처로 든다고 적었다. provider가 내는지는 확인되지 않았다. **2차 뒤:** 세 값을 "한도가 풀린 뒤"의 값으로 묶어 적었던 것을 고쳤다. `quota_auto_resume_stale`은 E의 code에서 막는 값이고 E의 주석은 한도가 아직 걸려 있다고 적는다. 공식 문서의 요약은 다르게 적는다. 둘 다 적었고 어느 쪽으로도 정하지 않았다(Codex CLI의 M10) |
 | S-51 | 861 | 그 밖에 사용량 한도의 모델이 없다 | server와 scripts의 source 검색(다시 했다) | 그대로다: 검색의 범위를 적었다 |
 | S-52 | 862 | 한도와 장애를 가르는 규칙이 없다 | `server/routes/hooks.js` 1141–1196 | 그대로다 |
 | S-53 | 866 | token 사용량은 "모두" transcript에서 온다. hook은 usage를 주지 않는다 | `server/routes/hooks.js` 1046–1057, 2436–2462 | 주장을 낮췄다: "모두"를 뺐다. hook이 주지 않는다는 것은 E의 주장으로 적었다 |
-| S-54 | 867 | 중복 제거의 key와 창 | `server/lib/token-usage.js` 전체; `server/lib/transcript-cache.js` 390–410, 510–615; `server/__tests__/usage-dedup.test.js`(단언 122–136, 210–258, 292–349) | 고쳤다: 창의 크기(기본 1000, 실시간 쪽은 바꿀 수 있는 값). 전제는 E의 주석과 test 머리말의 것으로 적었다 |
+| S-54 | 867 | 중복 제거의 key와 창 | `server/lib/token-usage.js` 전체; `server/lib/transcript-cache.js` 390–410, 510–615; `server/__tests__/usage-dedup.test.js`(단언 122–136, 210–258, 292–349) | 고쳤다: 창의 크기(기본 1000, 실시간 쪽은 바꿀 수 있는 값). 전제는 E의 주석과 test 머리말의 것으로 적었다. **2차 뒤:** 창에 한도가 있다는 것을 쌓이는 오차의 한도처럼 적은 문장을 뺐다. 적은 것은 셋이다: E의 주석이 든 측정, test가 단언하는 경계의 한 경우, 창에서 밀려난 몫은 되돌리지 못한다는 한계(Codex CLI의 R2-M1) |
 | S-55 | 868 | 줄어드는 총량의 처리와 약 11배의 사고, "한 값에 writer 하나" | `server/db.js` 2095–2175; `server/routes/hooks.js` 1355–1382, 1568–1624, 2436–2462; `server/lib/workflow-ingest.js` 722–727 | 고쳤다: 지금의 식은 high-water mark다. 약 11배는 예전 식의 사고다. writer는 지금도 여럿이다 |
 | S-56 | 869 | 비용은 모두 계산한 값이다 | `server/routes/pricing.js` 194–204; `server/lib/token-usage.js` 전체 | 주장을 낮췄다: 가격을 곱하는 것은 조사가 적은 것으로 두고 작성 agent가 다시 본 범위를 적었다 |
 | S-57 | 870 | 실시간 전달: 순번·재전송이 없다. 다시 붙으면 다시 읽는다 | `server/websocket.js` 전체; `client/src/hooks/useWebSocket.ts` 173–328; `client/src/pages/KanbanBoard.tsx` 330–490 | 고쳤다: 다시 붙는 것 자체는 그 화면을 다시 읽게 하지 않는다. 순번·재전송이 없다는 것은 그대로다 |
@@ -102,21 +110,21 @@ Reference 분석 5.3–5.5의 서술 가운데 판정이나 다른 문서의 줄
 | S-60 | 874 | CLI를 띄우는 기능: 동시 실행의 한도 10, 기본 권한 mode | `server/lib/run-spawner.js` 1–36, 58–84, 108–140, 294–304, 400–420; `server/routes/run.js` 1–30, 100–106, 376–392 | 고쳤다: 기본 한도는 10,000이다(머리말은 10이라고 적는다). 허용 목록에 권한 확인을 끄는 값이 있다 |
 | S-61 | 878 | 화면과 Workflows component의 목록 | 다시 읽지 않았다 | 다시 읽지 않았다: "이름과 import만 확인했다(조사)"는 표시를 두었다 |
 | S-62 | 879 | Kanban의 waiting 열은 저장된 status가 아니다 | `client/src/pages/KanbanBoard.tsx` 262–292, 330–490 | 고쳤다: Sessions board만 그렇다. Agents board는 저장된 status도 쓴다 |
-| S-63 | 880 | 장비별·사용자별 filter: source와 provider뿐이다 | `client/src/pages/Sessions.tsx` 330–350, 430–440, 466–476, 655–680 | 고쳤다: 작업 directory(프로젝트) filter가 있다 |
+| S-63 | 880 | 장비별·사용자별 filter: source와 provider뿐이다 | `client/src/pages/Sessions.tsx` 330–350, 430–440, 466–476, 655–680 | 고쳤다: 작업 directory(프로젝트) filter가 있다. **2차 뒤:** 기계의 구분은 source의 id를 하나씩 고르는 것이다(local과 remote의 둘로 적었던 것을 고쳤다). filter의 구현 파일을 읽었다(Codex CLI의 M9) |
 | S-64 | 881 | 반응형: 이름에 responsive가 든 test 파일이 있다 | `server/__tests__/stats-responsive.test.js` 1–12, `events-responsive.test.js` 1–12; `client/src/pages/Sessions.tsx` 655–680; `client/src/pages/SessionDetail.tsx` 866–876 | 고쳤다: 그 test는 server의 응답성에 대한 것이다. 화면 폭에 따른 class를 두 곳에서 본 것만 적었다 |
 | S-65 | 883–900 | 공식 hook 문서와의 대조표 | 가운데 열은 위의 줄들. 오른쪽 열은 다시 받지 않았다 | 다시 읽지 않았다: [요약]의 표시를 두었다. subagent의 줄에 E의 주석을 더했다 |
-| S-66 | 902 | Codex: hook은 깨우는 신호로만 쓴다 | `server/routes/hooks.js` 1444–1500; `server/lib/codex-ingest.js` 1–24, 1455–1836; `server/__tests__/codex-ingest.test.js` 815–842, 900–912, 965–975, 1000–1010 | 고쳤다: 길이 둘이다. hook만으로 하는 길은 (b)가 아니다 |
-| S-67 | 908 | 수집의 길은 셋이다 | `server/routes/hooks.js` 2141–2170, 2265–2292; `server/lib/remote-sync.js` 1–28 | 고쳤다: 넷이다(원격에서 밀어 넣는 길을 더했다) |
+| S-66 | 902 | Codex: hook은 깨우는 신호로만 쓴다 | `server/routes/hooks.js` 1444–1500; `server/lib/codex-ingest.js` 1–24, 1455–1836; `server/__tests__/codex-ingest.test.js` 815–842, 900–912, 965–975, 1000–1010 | 고쳤다: 길이 둘이다. hook만으로 하는 길은 (b)가 아니다. **2차 뒤:** "길이 둘"을 값이 오는 곳 넷으로 고쳤다: event의 내용, session의 파일을 찾는 것, 제목, 수명을 맞추는 것. (b)가 아닌 것은 payload에서 event를 만드는 부분이다. 제목은 Codex home의 색인 파일에서 온다(상태 DB라고 적은 것은 틀렸다). `Stop` 뒤의 규칙은 그것이 든 함수 안의 것이고 process 목록으로 끝내는 길이 따로 있다(Codex CLI의 M1) |
+| S-67 | 908 | 수집의 길은 셋이다 | `server/routes/hooks.js` 2141–2170, 2265–2292; `server/lib/remote-sync.js` 1–28 | 고쳤다: 넷이다(원격에서 밀어 넣는 길을 더했다). **2차 뒤:** 읽은 범위에서 다섯으로 적었다: 원격 주소로 가는 hook의 POST를 따로 셌다(Codex CLI의 M4) |
 | S-68 | 909 | event는 붙이기 전용이다 | `server/routes/hooks.js` 1226–1320; `server/lib/codex-ingest.js` 1570–1584 | 고쳤다: 지우고 다시 만드는 자리가 둘 있다 |
 | S-69 | 910 | 단일 thread다 | `server/db.js` 484–492; `server/lib/readonly-query.js` 1–32; `server/lib/cursor-store-compactor.js`(검색에 걸린 줄) | 고쳤다: worker thread가 있다. hook의 처리가 main thread의 동기 transaction이라는 것은 그대로다 |
 | S-70 | 911 | 성능: 증분 읽기와 상한 | `server/lib/task-progress.js` 1–60; `server/lib/transcript-cache.js` 19–76 | 그대로다: 상한의 값과 자리를 적었다 |
 | S-71 | 912 | 복구가 없다 | `server/routes/hooks.js` 1713–2139 | 그대로다: 다시 뜰 때 맞춰 보는 것을 가리켰다 |
 | S-72 | 913 | CI의 세 OS matrix는 test 한 벌뿐이다 | `.github/workflows/ci.yml` 94–108, 168–176, 288–296과 `runs-on`의 줄 목록 | 그대로다 |
 | S-73 | 914 | 공통 adapter의 계약과 capability의 표시가 없다. Codex는 rollout으로 모은다 | `server/lib/codex-ingest.js` 1–24, 1455–1836 | 주장을 낮췄다: "읽은 범위에서 보지 못했다"로 적었다. Codex는 hook과 rollout이다 |
-| S-74 | 915 | 정합성의 장치("DB를 다 쓰고 한 번 내보낸다", baseline, writer) | S-17, S-55의 줄 | 고쳤다: 갈래별 규칙으로 적고, 주석과 code가 다른 자리 다섯을 적었다 |
+| S-74 | 915 | 정합성의 장치("DB를 다 쓰고 한 번 내보낸다", baseline, writer) | S-17, S-55의 줄 | 고쳤다: 갈래별 규칙으로 적고, 주석과 code가 다른 자리 다섯을 적었다. **2차 뒤:** "쓴 뒤에 내보낸다"는 갈래별 규칙으로 적은 것은 그대로이고, 내보내는 순서는 S-17의 말대로 길마다 적었다 |
 | S-75 | 916 | Claude hook에는 중복 제거와 순번이 없다 | `server/routes/hooks.js` 567–577, 1411–1422 | 그대로다 |
-| S-76 | 917 | test 파일 123개, 회귀 test가 많고 주석에 issue 번호가 있다 | `server/__tests__`의 파일 목록; `awaiting-subagent-guard.test.js` 전체; `server/routes/hooks.js` 1106–1110; `scripts/install-hooks.js` 184 | 고쳤다: `*.test.js` 122개와 helper directory 하나. 읽은 회귀 test는 둘이라고 적었다. issue 번호가 있는 자리를 고쳤다 |
-| S-77 | 918 | 인증·권한·tenant의 모델이 없다 | `server/lib/security.js` 1–60, 125–260; `server/index.js` 95–120; `server/websocket.js` 전체; `scripts/hook-transport.js` 전체; `server/lib/remote-sync.js` 1–28 | 고쳤다: network 노출을 막는 기본값과 선택인 공유 token 셋이 있다. 사용자·역할·tenant·장비별 신원·감사는 읽은 범위에 없다 |
+| S-76 | 917 | test 파일 123개, 회귀 test가 많고 주석에 issue 번호가 있다 | `server/__tests__`의 파일 목록; `awaiting-subagent-guard.test.js` 전체; `server/routes/hooks.js` 1106–1110; `scripts/install-hooks.js` 184 | 고쳤다: `*.test.js` 122개와 helper directory 하나. 읽은 회귀 test는 둘이라고 적었다. issue 번호가 있는 자리를 고쳤다. **2차 뒤:** 읽은 회귀 test 둘은 꼴이 다르다. 임시 DB로 server를 띄워 hook을 POST하는 것은 guard의 test이고, 사용량 중복 제거의 test는 transcript 파일을 적고 cache를 직접 부른다(Codex CLI의 M9) |
+| S-77 | 918 | 인증·권한·tenant의 모델이 없다 | `server/lib/security.js` 1–60, 125–260; `server/index.js` 95–120; `server/websocket.js` 전체; `scripts/hook-transport.js` 전체; `server/lib/remote-sync.js` 1–28 | 고쳤다: network 노출을 막는 기본값과 선택인 공유 token 셋이 있다. 사용자·역할·tenant·장비별 신원·감사는 읽은 범위에 없다. **2차 뒤:** 다른 기계의 자료가 들어오는 경우를 넷으로 가르고 경우마다 저장되는 곳을 적었다(Codex CLI의 M4) |
 | S-78 | 919 | A–D와 다른 점 | 위의 줄들 | 그대로다: "hook이 주지 않는다고 E가 본 것"으로 적었다 |
 
 주석과 code가 다른 자리는 다섯이고 둘 다 적었다(code를 실제 동작으로 따랐다): API 오류 기록의 key(S-16), `SubagentStop`에서 고르는 것(S-23), liveness의 "조용함"(S-43), 실시간 writer가 쓰는 범위(S-55), 동시 실행의 기본 한도(S-60).
@@ -134,18 +142,22 @@ Codex CLI의 M9와 다른 지적이 든 것이다. 줄 범위는 Reference 분�
 | tool의 시간과 turn의 길이 | `server/routes/workflows.js`의 tool 흐름 집계, `server/lib/transcript-cache.js`의 turn 길이 기록 | 5.4 (바) |
 | 프로젝트 filter와 반응형 | `client/src/pages/Sessions.tsx`, `SessionDetail.tsx`의 해당 줄. `*-responsive.test.js` 둘의 머리말 | 5.4 (아) |
 | 회귀 test의 단언 | `awaiting-subagent-guard.test.js` 전체, `usage-dedup.test.js`의 단언 세 범위 | 5.4 (다), (바) |
-| Codex의 hook만으로 하는 길 | `server/lib/codex-ingest.js` 1455–1836과 그 test의 해당 줄 | 5.4 (자) |
+| Codex의 hook 처리(1차 뒤에는 이 줄을 "hook만으로 하는 길"이라고 불렀다: 그 이름이 읽은 것보다 넓었다) | `server/lib/codex-ingest.js` 1455–1836과 그 test의 해당 줄. 2차 뒤: 같은 파일의 280–302·664–700·725–792, `server/lib/codex-home.js` 25–104, `server/routes/hooks.js`의 liveness reap | 5.4 (자) |
 | 접근 통제와 원격 수집 | `server/lib/security.js`, `server/index.js`의 guard, `scripts/hook-transport.js`. `server/lib/remote-sync.js`는 머리말만 | 5.5 |
 | 내보내기의 시점, event를 고쳐 쓰는 자리, worker thread | `server/routes/hooks.js` 520–1700 전문, `server/lib/readonly-query.js`의 머리 | 5.4 (가), 5.5 |
 | 수집기의 재시도 한도 | `server/index.js`의 해당 줄과 그 test의 머리 | 5.3, 5.4 (라) |
 | 다시 뜰 때 맞춰 보는 것 | `server/index.js`, `server/lib/dashboard-runs.js`, `server/lib/codex-ingest.js`의 해당 줄 | 5.4 (나) |
+| 2차 뒤: 내보내는 자리 | `server/routes/hooks.js`의 `processEvent` 밖에서 내보내는 길 일곱과 알림의 평가(1487–1650, 1784–1906, 2098–2134, 2540–2556, 2668–2696) | 5.4 (가), 5.5 |
+| 2차 뒤: 기계의 filter | `client/src/pages/Sessions.tsx` 330–356·404–440, `client/src/lib/api.ts` 838–856, `server/lib/source-filter.js` 1–50 | 5.4 (아) |
+| 2차 뒤: task 진행의 상한과 표시, workflow의 label | `server/lib/task-progress.js` 26–30·1056–1113, `server/lib/workflow-ingest.js` 400–745 | 5.4 (다) |
+| 2차 뒤: 사용량 중복 제거의 창과 수집기의 시도 한도 | `server/lib/token-usage.js` 전체, `server/__tests__/usage-dedup.test.js` 288–350, `server/__tests__/codex-ingest-retry-budget.test.js` 전체(78줄) | 5.4 (라), (바) |
 
 ### 달라진 판정과 수
 
 - **판정 열의 낱말과 수는 달라지지 않았다**: E의 생각 25개 가운데 채택 0, 바꿔서 채택 1, 채택하지 않음 7, 대응하는 결정 없음 6, 갈림 11. 합 105 = 13 + 11 + 38 + 25 + 18. 줄마다 다시 셌고 `checks.py`가 절마다의 수를 그 절의 줄과 견준다.
 - **참-11**: 갈림 그대로이고 안의 내용이 달라졌다. 전에는 "되풀이되는 오류를 한 번으로 세는 것은 바꿔서 채택"이라고 적었다. Runtime 명세의 장애 표는 "같은 분류의 오류가 되풀이된 횟수"를 근거로 쓴다: AEOS는 되풀이를 세고, E는 기록을 하나로 줄여 세지 않는다. 그래서 그 부분은 **채택하지 않음**이다. 지나간 오류가 상태를 붙잡지 않는다는 규칙은 대응하는 결정 없음 그대로다. 알림의 중복을 줄이는 것은 참-15의 줄이고, E의 수집기의 재시도 한도는 그 장애의 줄에 대응하지 않는다고 적었다.
 - **참-12**: 갈림 그대로다. "얼마를 오래로 볼지"가 정해져 있지 않다는 것이 그 줄에 있었으므로 "일부에 대응하는 결정이 없다"의 묶음으로 옮겼다(그 묶음 열, 다른 묶음은 참-13 하나).
-- **이름을 고친 줄 여섯**: 참-7, 참-9, 참-11, 참-17, 피-4, 피-6(위 "조사 기록의 번호와 참-n·피-n").
+- **이름을 고친 줄 여섯**: 참-7, 참-9, 참-11, 참-17, 피-4, 피-6(아래 "조사 기록의 번호와 참-n·피-n"). 피-4와 피-6의 이름은 2차 뒤에 다시 고쳤다.
 - **근거를 고친 줄**: 참-2(E의 주석이 적은 `agent_id`), 참-3·참-4·피-3·피-7(provider의 동작과 확인의 시제), 참-5·참-14(다시 뜰 때의 것, task에 P3-003), 참-7(hook을 받는 길은 정해진 것도 승인된 것도 없다. task에 P2-001·P2-002·P2-003), 참-9, 참-13(probe 둘), 참-15, 참-16(다시 붙을 때), 참-17(Kanban의 두 board, backlog 후보), 참-18(tool의 흐름은 전이 횟수다), 피-1·피-2(유추인 부분), 피-4(Codex의 hook만으로 하는 길은 이 줄이 아니다), 피-6(E의 접근 통제를 있는 그대로).
 - **task의 표**: P3-003을 더해 열여섯이다. ADR-039의 주, task catalog의 문단, Reference 분석 5.9가 같은 열여섯을 든다(`checks.py`의 6).
 
@@ -160,6 +172,8 @@ Codex CLI의 M9와 다른 지적이 든 것이다. 줄 범위는 Reference 분�
 - 개인 정보와 저장소 밖의 경로, 남은 "넷"·A–D의 글, 차이 분석 6절이 인용한 2절의 줄, ADR-039의 기존 글이 그대로인지는 보지 않는다(작성 agent가 따로 보았다: 아래 "돌린 검사").
 - task와 요구사항의 id가 catalog와 PRD에 있는지는 보지 않는다(5.8과 5.9가 서로 맞는지만 본다).
 - 읽은 깊이, 승인의 경계, backlog의 분류, 지시의 절을 다 다뤘는지는 기계로 볼 수 없다.
+
+2차 리뷰 뒤에 더한 script 둘도 E의 clone을 열지 않는다. [`sweep.py`](sweep.py)는 단정하는 낱말이 든 문장을 뽑고 문장마다 결과가 적혀 있는지를 본다: 적힌 결과가 옳은지는 보지 않는다(결과는 작성 agent가 적었다). [`cite_ranges.py`](cite_ranges.py)는 `파일:줄`의 꼴로 적은 인용이 Reference 분석 5.2가 읽었다고 적은 범위 안인지를 본다: 5.2가 적은 범위를 실제로 읽었는지, 그 줄에 그 내용이 있는지는 보지 않는다. 이 저장소의 문서(`.md`)를 가리키는 인용과, 위 문장 재확인 표처럼 경로와 범위를 따로 적은 것은 그 script가 세지 않는다.
 
 1차 리뷰 뒤에 더한 검사(값이 싸고 속이지 않는 것만): 절마다의 판정 수를 그 절의 줄과 견주는 것(전에는 합만 견줬다), 5.8 아래 문장의 목록이 그 판정의 줄과 같은지, E의 task 목록이 ADR-039의 주·task catalog·5.9에서 같은지, 리뷰 장부의 꼴, 위 문장 재확인 표의 수.
 
@@ -187,7 +201,7 @@ Codex CLI의 M9와 다른 지적이 든 것이다. 줄 범위는 Reference 분�
 | M9 | "장비는 source(local, remote)의 범위로만 있다" | 첫 판에 있던 문장. 1차 뒤의 재확인(S-63)은 같은 줄의 다른 부분(프로젝트 filter)만 고쳤다 |
 | M10 | "한도가 풀린 뒤의 대기"(Reference 분석 5.4 (나)) | 1차 뒤의 수정이 쓴 문장 |
 | M10 | "한도가 풀린 뒤의 자동 재개에 대한 값 셋"(차이 분석 6절, 이 README) | 첫 판에 있던 구절. 재확인(S-50)은 값의 출처만 낮추고 셋을 묶는 말은 그대로 두었다 |
-| M12 | "받은 event의 내용을 장비 밖으로 싣는 것은 목록 15(밖에서 시작된 세션이면 목록 6)" | 1차 뒤의 수정이 쓴 문장 |
+| M12 | "받은 event의 내용을 장비 밖으로 싣는 것은 목록 15(밖에서 시작된 세션이면 목록 6)" | 1차 뒤의 수정이 쓴 문장. 틀린 대응이다: 목록 6은 Discovered 세션의 metadata에 대한 항목이고 그 세션의 내용에는 승인의 길이 없다(이 말은 고친 뒤에 더했다) |
 | R2-M1 | "창 밖으로 나간 message는 한 줄만큼 더 세어질 수 있다: 한없이 어긋나지는 않는다" | 첫 판에 있던 문장. 재확인(S-54)은 같은 줄의 창의 크기만 고쳤다 |
 | R2-L1(low) | "다섯 번까지만 다시 해 보고" | 1차 뒤의 수정이 쓴 문장 |
 
@@ -221,6 +235,61 @@ Codex CLI의 M9와 다른 지적이 든 것이다. 줄 범위는 Reference 분�
 
 지킬 것을 검사로 고정한다(결정 7 "지켜야 할 동작과 불변조건을 test로 고정한다"): (ii)와 (iv)의 script가 이 directory에 있고 `checks.py`가 그 결과를 본다. 뽑힌 문장 가운데 결과가 적히지 않은 것이 0이고, 읽은 범위 밖의 인용이 0이어야 한다. **이 검사가 보지 못하는 것**: 문장이 그 줄과 맞는지 자체다(script는 E의 clone을 열지 않는다). 그것은 작성자의 읽기와 독립 reviewer의 대조에 달려 있다.
 
+### 2차 뒤에 고친 것
+
+고친 commit은 `51a9a91`과 `959e32d`(Reference 분석), `eb4b161`(차이 분석), `4f1a10d`(ADR-039와 task catalog), 그리고 이 README를 담은 commit이다. 아래는 지적마다 한 일이다. **"고쳤다"는 작성자의 기록이고 닫는 것은 그 reviewer다.** "RA"는 Reference 분석, "GAP"은 차이 분석 6절, "ADR"은 ADR-039 "Reference E의 추가"다.
+
+| reviewer와 id | 한 일 | 자리 |
+|---|---|---|
+| Codex CLI M1 | Codex의 hook 처리를 "길 둘"로 적던 것을 값이 오는 곳 넷으로 갈랐다. (1) event의 내용: rollout 파일을 찾지 못한 session에서는 payload에서 만든다. (b)가 아니라고 적는 것은 이 부분이다. (2) session의 파일을 찾는 것: 파일 system과 상태 DB. (3) 제목: Codex home의 색인 파일(상태 DB라고 적은 것을 고쳤다). (4) 수명을 맞추는 것: `Stop` 뒤의 규칙은 그것이 든 함수 안의 것으로 적고, process 목록으로 끝내는 길을 따로 적었다. "hook만으로 하는 길"이라는 이름을 뺐다 | RA 5.3의 Codex 줄, 5.4 (자), 5.6·5.8의 피-4, 5.9의 P2-003. GAP의 E의 표와 "넷을 함께 보아 얻은 것"에 대는 2. ADR 4의 표 첫 줄과 표 아래 문단. 이 README의 S-66, "더 읽은 것", "확인하지 못한 것", "보고 일곱 항목" 2 |
+| Codex CLI M4 | 다른 기계의 자료가 들어오는 경우를 넷으로 갈랐다: local hook의 POST, 원격 주소로 가는 hook의 POST(같은 경로), 전용 경로로 밀어 넣기(따로 둔 token), SSH로 끌어오기. 경우마다 받은 것이 저장되는 곳을 적었다. ADR의 "같은 기계의 DB에 저장한다"를 "hook을 받은 dashboard의 DB"로 고쳤다. AEOS의 제한(결정 3, 결정 8)은 그대로다 | RA 5.4 (가), 5.5의 "구조"와 "권한과 범위", 5.8의 피-6. GAP의 E의 표. ADR 1과 4의 표의 payload 줄. 이 README의 S-14, S-67, S-77 |
+| Codex CLI M5 | "commit 전에 내보낸다"를 `processEvent` 안의 내보내기에 한정했다. 그 밖에서 내보내는 길 일곱과 알림의 평가를 길마다 순서와 함께 적었다. 그 일곱은 읽은 범위에서 본 것이라고 적었다 | RA 5.4 (가), 5.5의 "동시성", "옮기면서 바꾼 것". 이 README의 S-17, S-74 |
+| Codex CLI M9 | 넷을 고쳤다. 회귀 test 둘의 꼴이 다르다는 것(server를 띄우는 것은 guard의 test다). task 진행의 수가 상한으로 자른 목록을 센 것이라는 것과 출처의 표시가 정해지는 방식("값의 대부분이 transcript에서 온다"를 뺐다). workflow에서 도는 중의 label은 task의 글에서 만들고 대기 중의 것은 비어 있다는 것. 기계의 filter가 source의 id를 하나씩 고르는 것이라는 것. 인용과 5.2의 범위를 맞췄다(Claude reviewer의 N2와 같은 일이다) | RA 5.2, 5.4 (다)와 (아), 5.5의 "test", 5.7. GAP의 "확인된 것이 아닌 것". 이 README의 S-63, S-76, "더 읽은 것", "확인하지 못한 것" |
+| Codex CLI M10 | `quota_auto_resume_stale`에 대해 셋을 따로 적었다: code의 분류(막는 값의 묶음에 든다), E의 주석이 적은 뜻(한도가 아직 걸려 있다), 공식 문서의 요약이 적은 뜻. 뒤의 둘이 다르다는 것을 적고 어느 쪽으로도 정하지 않았다. 세 값을 "한도가 풀린 뒤"로 묶은 말을 뺐다 | RA 5.4 (나), (마), (자)의 표, 5.8의 참-3. GAP의 Lifecycle 줄. 이 README의 S-28, S-50, "보고 일곱 항목" 1 |
+| Codex CLI M12(글의 부분) | 밖에서 시작된 세션의 내용을 목록 6에 대던 문장을 모두 뺐다. 적은 것: 목록 6은 Discovered 세션의 metadata에 대한 항목이다. 그 세션의 내용에는 승인의 길이 없다(결정 4). 목록 15는 Managed run의 event 내용에 대한 항목이다. registry에 적는 부분은 이 회차의 것이 아니다(아래) | RA 5.8의 참-7, "8–9항의 수"의 문단. GAP의 Hook 줄. ADR 4의 표 아래 문단. 이 README의 "backlog 후보"의 둘째 표 |
+| Codex CLI R2-M1 | 중복 제거의 창에 한도가 있다는 것에서 쌓이는 오차에 한도가 있다고 적은 문장을 뺐다. 적은 것은 셋이다: E의 주석이 든 측정(transcript 295개의 중복 13,115개), test가 단언하는 경계의 한 경우와 창 안의 경우, 창에서 밀려난 몫은 되돌리지 못한다는 한계. 그 한계가 총량에 얼마나 쌓이는지는 읽은 근거로 말하지 못한다고 적었다 | RA 5.4 (바). GAP의 사용량 줄. 이 README의 S-54 |
+| Codex CLI R2-L1 | 수집기의 한도를 첫 시도를 넣은 다섯 번으로, 환경 변수로 바꾸는 기본값으로 적었다. test의 앞부분은 한도 셋을 쓰고 기본값 다섯의 단언은 따로 있다는 것을 그 줄과 함께 적었다. 그 test 파일을 끝까지 읽었다 | RA 5.2, 5.3, 5.4 (라). 이 README의 S-49 |
+| Codex CLI R2-L2 | 이 회차에 하지 않는다(아래) | — |
+| Claude reviewer N1 | `broadcast`의 줄을 62로, `bucketKey`의 줄을 40으로, 파일의 줄 수 셋을 169·35·529로 고쳤다. 5.3의 식별자 59개와 5.2의 줄 수 21개를 저장소 밖의 script로 clone에 대었다(어긋난 것 0) | RA 5.2, 5.3, 5.4 (바). 이 README의 S-06, S-10 |
+| Claude reviewer N2 | 인용이 5.2의 범위 안인지를 대는 script를 두고 그 출력을 이 directory에 두었다. 든 셋(`workflow-ingest.js` 533–541, `server/index.js` 649–661, `server/db.js` 919–925)은 그 줄을 읽은 것이어서 5.2에 넣었다. 그 밖에 걸린 것도 고쳤다(아래) | RA 5.2, [`cite_ranges.py`](cite_ranges.py) |
+| Claude reviewer N3, L9 | 이 회차에 하지 않는다(아래) | — |
+| Claude reviewer 관찰 A | ADR 4의 표에서 추론에 의한 귀속의 줄이 든 근거를 작성자의 읽기(유추)로 표시했다 | ADR 4의 표 |
+| Claude reviewer 관찰 B | 피-6의 줄이 "제어 요청은 Control Plane의 권한 검사와 감사를 거친다"의 자리로 ADR-039의 요구사항 9를 들게 했다. main의 Agent Dashboard 피-7의 줄은 이 변경의 것이 아니어서 두었다 | RA 5.8의 피-6 |
+| Claude reviewer 관찰 C | (라)의 머리 문장을 "hook이 주지 않는다고 E가 본 것"으로 고쳤다 | RA 5.4 (라) |
+| Claude reviewer 관찰 D | 2분과 60초가 기본값이고 환경 변수로 바꾼다는 것을 적었다 | RA 5.4 (라), 5.8의 참-12. 이 README의 S-42 |
+
+**판정 열의 낱말과 수는 달라지지 않았다.** 다시 셌다: E의 생각 25개 가운데 채택 0, 바꿔서 채택 1, 채택하지 않음 7, 대응하는 결정 없음 6, 갈림 11. 합 105 = 13 + 11 + 38 + 25 + 18. task의 표는 열여섯 그대로다. 피-4의 판정은 채택하지 않음 그대로이고 그 줄이 가르는 것이 달라졌다: 전에는 "Codex의 hook만으로 하는 길은 이 줄이 아니다"였고, 지금은 "payload에서 event를 만드는 부분은 이 줄이 아니고, 그 session의 파일을 찾는 것·제목·수명을 맞추는 것은 이 줄이다"다.
+
+### 훑기와 대조의 결과
+
+**낱말의 훑기((ii)).** [`sweep.py`](sweep.py)가 뽑은 문장의 목록은 둘이다: 2차가 본 `857d687`의 것([`sweep_list_857d687.tsv`](sweep_list_857d687.tsv))과 이 README를 담은 commit 직전의 tree의 것([`sweep_list_final.tsv`](sweep_list_final.tsv)). 문장마다의 결과는 [`sweep_results.tsv`](sweep_results.tsv)에 있고 두 목록의 넷째와 다섯째 칸에 함께 적혀 있다. 검사의 출력은 [`sweep_check_output.txt`](sweep_check_output.txt)다.
+
+| 목록 | 뽑은 문장 | E에 대한 문장 | 줄로 받쳐진다 | 한정하는 꼴이다 | 뺐다 | E에 대한 문장이 아닌 것 |
+|---|---|---|---|---|---|---|
+| `857d687` | 714 | 294 | 136 | 156 | 2 | 420 |
+| 이 commit 직전의 tree | 760 | 260 | 213 | 47 | 0 | 500 |
+
+결과를 적은 방법은 이렇다. 저장소 밖의 script가 문장 안의 인용과 한정하는 말, 문장이 놓인 절을 보고 초안을 냈고, 작성 agent가 줄을 하나씩 보고 고쳤다. "줄로 받쳐진다"의 근거 칸은 그 문장이나 그 문장이 든 표의 줄이 인용한 E의 줄이다. 인용을 문장 안에 두지 않은 곳(Reference 분석 5.6·5.8, 차이 분석 6절, ADR-039)은 그 문장이 다시 적는 5.4·5.5의 서술이 인용한 줄을 적었다. "한정하는 꼴이다"의 근거 칸은 그 문장을 한정하는 말이다("읽은 범위에서", "그 함수에서", "[요약]", "주석이 적는다"). `857d687`의 목록에만 있는 문장(지금은 글자가 달라진 문장)의 결과는 그 문장이 어떻게 되었는가다: 고쳐 적었으면 "한정하는 꼴이다"에 고친 뒤의 꼴을 적었고, 뺐으면 "뺐다"다. 그래서 `857d687`의 줄의 "한정하는 꼴이다"에는 틀려서 고친 문장도 들어 있다. **이 분류는 작성 agent의 판단이다**: script는 결과가 적혀 있는지를 볼 뿐이고 E의 clone을 열지 않는다.
+
+reviewer가 지적하지 않았으나 이 훑기에서 고친 문장도 있다. Reference 분석 5.4 (다)의 동시 실행 문장을 그 함수가 내는 값에 대한 말로 고쳤다. "읽는 법"의 "조사 agent가 모든 파일을 직접 열었다"를 5.2에 적은 파일에 대한 말로 고쳤다. ADR-039의 주, task catalog의 문단, 이 README의 "보고 일곱 항목" 5에서 "인계에 해당하는 것은 E에 없다"를 "E의 읽은 범위에서 보지 못했다"로 고쳤다. Reference 분석 5.3–5.5와 5.8, 차이 분석 6절에서 "없다", "뿐이다", "모두"로 닫던 문장을 읽은 범위의 말로 고쳤다("옮기면서 바꾼 것"의 "독립 리뷰 2차 뒤에 5절을 고친 것"이 절마다 적는다).
+
+**이웃의 확인((iii)).** 고친 문장이 다루는 것의 옆에 같은 일을 하는 다른 길이 있는지를 본 것이다. 보지 못한 곳은 문장을 그 한 길에 한정했다.
+
+| 고친 것 | 옆에서 찾아본 것 | 적은 것 |
+|---|---|---|
+| hook의 payload가 저장되는 곳 | 전달하는 쪽의 목적지 설정, 받는 쪽의 경로와 guard, 전용 경로, SSH로 끌어오는 쪽의 머리말 | 경우 넷과 저장되는 곳. SSH 쪽은 머리말에서 읽은 것이라고 적었다 |
+| 내보내는 순서 | `server/routes/hooks.js`의 읽은 범위에서 `broadcast`를 부르는 자리 | `processEvent` 안과 그 밖의 길 일곱. 그 파일의 읽지 않은 범위와 다른 파일의 내보내기는 세지 않았다고 적었다 |
+| Codex의 rollout이 없는 session을 끝내는 규칙 | 같은 파일의 다른 끝내는 길, watchdog의 liveness reap | 그 규칙은 그것이 든 함수 안의 것이고, process 목록으로 끝내는 길이 따로 있다 |
+| Codex session의 제목 | 제목을 읽는 함수와 그것이 부르는 Codex home의 함수, 상태 DB를 읽는 함수 | 제목은 색인 파일, 상태 DB는 session의 자리를 만드는 길 |
+| 사용량 중복 제거의 한계 | 창의 크기와 밀어내는 code, 그 test의 경계 case | 측정, test의 경우, 한계. 총량에 쌓이는 크기는 적지 않았다 |
+| 수집기의 시도 한도 | 한도의 정의, 세는 자리, 환경 변수, test의 단언 둘 | 첫 시도를 넣은 다섯, 기본값, test가 쓰는 값. Codex의 rollout 수집기에 한정했다: 다른 수집기의 재시도는 보지 않았다 |
+| 기계의 filter | 화면의 선택, API의 인자, server의 filter 구현 | source의 id마다 고른다. 사용자별 filter는 읽은 범위에서 보지 못했다 |
+| watchdog이 보는 대상 | tick의 질의, liveness reap의 질의와 건너뛰는 조건 | 끌어온 session은 빠지고, hook이 보낸 다른 기계의 session은 source로 걸러지지 않는다 |
+
+**인용과 읽은 범위((iv)).** [`cite_ranges.py`](cite_ranges.py)의 출력은 [`cite_ranges_output.txt`](cite_ranges_output.txt)다. `파일:줄`의 꼴로 적은 인용 828개(Reference 분석 427, 훑기의 결과 파일 401) 가운데 Reference 분석 5.2가 읽었다고 적은 범위 밖의 것은 **0**이다. 그 꼴의 인용은 Reference 분석과 훑기의 결과 파일에 있다: 차이 분석 6절과 ADR-039의 그 절은 E의 줄을 직접 인용하지 않고 Reference 분석의 절을 가리킨다. 처음 돌렸을 때는 42가 걸렸다. 5.2가 test 파일을 짧은 이름으로 적었거나 범위를 괄호 안에 적어 script가 읽지 못한 것이 있었고, 실제로 범위 밖이던 인용이 있었다(Claude reviewer가 든 셋과 `server/routes/workflows.js`, test 파일, CI의 workflow 파일, worker thread의 두 파일의 줄). 그 줄들은 읽은 것이어서 5.2에 범위를 적었고, 읽지 않은 함수의 이름 하나는 문서에서 뺐다. 식별자에 붙인 줄 번호가 선언의 줄인지는 저장소 밖의 script로 clone에 대었다(위 표의 N1).
+
+**세부를 줄인 것((v)).** 뺀 것: "hook만으로 하는 길"이라는 이름, "값의 대부분이 transcript에서 온다", "한없이 어긋나지는 않는다", 세 값을 "한도가 풀린 뒤"로 묶은 말, 분석 집계의 읽지 않은 함수의 이름, 밖에서 시작된 세션의 내용을 목록 6에 댄 문장.
+
 ### 이 회차에 하지 않는 것
 
 Codex CLI의 R2-L2, Claude reviewer의 N3와 L9, Codex CLI의 M12 가운데 registry에 적는 부분은 이 회차의 수정에 넣지 않는다(조정 agent의 결정). 후보 셋을 `context/BACKLOG.yaml`에 적고 task 기록 셋에 OPS-015를 더하는 일은 같은 파일을 고치는 다른 변경이 끝난 뒤에 따로 하는 commit의 것이고, `checks.py`의 금지 경로 목록과 이 README의 해당 문장도 그 commit에서 함께 고친다. 장부에서 그 지적들의 남은 일은 그대로 둔다.
@@ -233,11 +302,11 @@ base(`b0eca3d`)와의 차이다. 지운 줄은 Reference 분석의 여섯과 tas
 |---|---|---|---|
 | `context/audits/2026-12-24_OWNER_INSTRUCTION_34.md` | 175 / 0 | 원문의 기록(새 파일) | 소유자 지시의 원문은 그 directory에 글자 그대로 둔다(지시 33의 기록과 같은 꼴) |
 | `context/audits/2026-12-24_OWNER_INSTRUCTION_35.md` | 435 / 0 | 원문의 기록(새 파일) | 같다 |
-| `docs/architecture/REFERENCE_ANALYSIS.md` | 355 / 6 | 5절(5.1–5.9)을 더했다(1차 리뷰 뒤에 5.2–5.9를 고쳐 더한 줄이 320에서 355가 되었다). 머리의 "Reference E의 추가"와 "읽는 법"의 "5절(Reference E)", "한눈에"의 E 줄, "8–9항의 수"의 E 줄과 합, "옮기면서 바꾼 것"의 E 목록, 부록의 한 줄. 고친 줄 여섯: 제목(이름 하나), "확인하지 못한 것 (넷에 공통)" → "(다섯에 공통)"과 그 아래 두 항목("네 프로젝트" → "다섯 프로젝트", 그리고 E에 대한 문장을 이어 붙였다), "한눈에" 아래의 문장(E가 차이 분석의 열에 없다는 것), 합의 줄(80 → 105) | 지시 35 §3 "분석 결과에는 다음 근거를 기록한다", §7의 문서 목록 |
+| `docs/architecture/REFERENCE_ANALYSIS.md` | 383 / 6 | 5절(5.1–5.9)을 더했다(더한 줄은 처음에 320, 1차 리뷰 뒤에 355, 2차 리뷰 뒤에 383이다). 머리의 "Reference E의 추가"와 "읽는 법"의 "5절(Reference E)", "한눈에"의 E 줄, "8–9항의 수"의 E 줄과 합, "옮기면서 바꾼 것"의 E 목록, 부록의 한 줄. 고친 줄 여섯: 제목(이름 하나), "확인하지 못한 것 (넷에 공통)" → "(다섯에 공통)"과 그 아래 두 항목("네 프로젝트" → "다섯 프로젝트", 그리고 E에 대한 문장을 이어 붙였다), "한눈에" 아래의 문장(E가 차이 분석의 열에 없다는 것), 합의 줄(80 → 105) | 지시 35 §3 "분석 결과에는 다음 근거를 기록한다", §7의 문서 목록 |
 | `docs/adr/ADR-039.md` | 62 / 0 | 절 "Reference E의 추가"(Reference 다섯의 표, 같은 정책, 지시 35 §6과 그 절의 대응, 가져오지 않는 기술과 걸리는 결정, 요구사항을 넘는 것, 바뀌지 않는 것). 날짜가 있는 주 셋("Reference 기반 구현 정책" 1항, 한계 16, "바꾼 문서")과 머리의 보완 한 줄 | 지시 35 §1·§4·§6·§7. 앞의 글을 고치지 않고 날짜와 함께 더했다 |
 | `docs/architecture/COMMAND_CENTER_GAP.md` | 48 / 0 | 6절(E의 commit과 license, 2절의 줄 여덟에 E가 보태는 것과 빈 곳, 5절의 "넷을 함께 보아 얻은 것"에 E를 댄 것, 확인된 것이 아닌 것)과 머리의 한 줄 | 지시 35 §7. 1–3절과 5절은 시점 기록이어서 고치지 않았다. **어느 줄의 상태도 바꾸지 않았다** |
 | `docs/TASK_CATALOG.md` | 3 / 1 | "Reference 기반 구현" 문단의 Reference 이름 목록에 E를 더했다(지운 한 줄이 이것이다). 그 아래에 "Reference E" 문단 하나 | 지시 35 §5 "다음 Task에 Reference E의 관련 분석을 연결한다". task를 더하지 않았고 표의 칸을 바꾸지 않았다 |
-| `context/evidence/OPS-015/` | 새 directory | 이 README, 검사 script와 그 출력, 독립 리뷰의 지적과 처리의 장부(`review_findings.json`) | 증거 |
+| `context/evidence/OPS-015/` | 새 directory | 이 README, 검사 script와 그 출력, 독립 리뷰의 지적과 처리의 장부(`review_findings.json`), 2차 리뷰 뒤의 훑기와 인용 대조의 script·결과·출력 | 증거 |
 
 ## 지시 35의 절과 바꾼 곳
 
@@ -248,7 +317,7 @@ base(`b0eca3d`)와의 차이다. 지운 줄은 Reference 분석의 여섯과 tas
 | §2 주요 분석 대상 | Reference 분석 5.4(영역별로 E가 실제로 하는 것과 하지 않는 것). 그 목록은 볼 것의 목록이고 요구사항이 아니다(ADR-039 "Reference E의 추가" 5). 요구사항 id를 더하지 않았다 |
 | §3 실제 Source Code 분석 의무 | Reference 분석 5.1(URL, commit), 5.2(확인한 파일과 깊이), 5.3(module, interface, function), 5.4(내부 동작), 5.5(장점과 한계: 관점 열), 5.6·5.8(AEOS와의 차이, 채택·바꿔서 채택·채택하지 않음과 근거), 5.9(ADR, Requirement ID, Task ID), 5.7(확인하지 못한 것: "실제로 확인하지 않은 구현이나 동작을 확인한 것으로 기록하지 않는다.") |
 | §4 통합 원칙 | ADR-039 "Reference E의 추가" 4(가져오지 않는 기술 여덟과 그 근거의 종류). 새 원칙을 적지 않았다: 지시가 든 원칙은 결정 2–8과 명세에 이미 있다(아래 "작성자의 읽기" 8) |
-| §5 Phase별 task 연계 | Reference 분석 5.9의 "관련 task" 표, task catalog의 "Reference E" 문단, ADR-039 "Reference 기반 구현 정책" 1항의 주. 지시가 든 열두 id는 모두 catalog에 있다(번호는 같고 이름이 다르다). P3-003은 1차 리뷰 뒤에 E의 관련 task에 넣었다(dashboard가 다시 뜰 때 맞춰 보는 것과 늦게 온 event의 처리. 인계에 해당하는 것은 E에 없다). P2-004는 지금의 분석이 대응하는 구현을 찾지 못했다는 기록으로 두었고, 그 task가 시작할 때 확인한다. "P4 이후"의 일곱 항목은 Reference 분석 5.9의 끝 문단에 가장 가까운 자리만 적었다 |
+| §5 Phase별 task 연계 | Reference 분석 5.9의 "관련 task" 표, task catalog의 "Reference E" 문단, ADR-039 "Reference 기반 구현 정책" 1항의 주. 지시가 든 열두 id는 모두 catalog에 있다(번호는 같고 이름이 다르다). P3-003은 1차 리뷰 뒤에 E의 관련 task에 넣었다(dashboard가 다시 뜰 때 맞춰 보는 것과 늦게 온 event의 처리. 인계에 해당하는 것은 E의 읽은 범위에서 보지 못했다). P2-004는 지금의 분석이 대응하는 구현을 찾지 못했다는 기록으로 두었고, 그 task가 시작할 때 확인한다. "P4 이후"의 일곱 항목은 Reference 분석 5.9의 끝 문단에 가장 가까운 자리만 적었다 |
 | §6 구현 단계에서의 Reference 활용 | ADR-039 "Reference E의 추가" 2·3(순서 여덟과 "Reference 기반 구현 정책"의 항의 대응). 새 절차를 적지 않았다 |
 | §7 프로젝트 영구 반영 | 아래 표 |
 | §8 개발 생산성과 보고 | 보고 일곱 항목은 아래 "보고 일곱 항목"에 있다. 일정에 더하는 것이 없다 |
@@ -295,9 +364,9 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 이 가운데 저장소의 글에 표시를 붙여 둔 것:
 
 - **공식 hook 문서와의 대조.** 조사 agent는 그 문서를 요약하는 도구를 거쳐 읽었다(page의 글자 308,565 가운데 앞 300,000이 그 도구에 들어갔고 끝 8,565는 읽지 않았다). Reference 분석은 그 대조에서 온 문장마다 **[요약]**을 붙였고(5.4 (자), 5.7, 5.8), ADR-039 한계 16과 차이 분석 6절의 "확인된 것이 아닌 것"이 같은 것을 적는다. **P2-002가 공식 문서의 원문과 실제 CLI로 다시 확인한다.** 그 전에는 그 대조의 어느 줄도 설계의 근거가 아니다.
-- **E의 test.** 실행하지 않았다. 단언까지 읽은 test 파일은 넷이다(`awaiting-subagent-guard.test.js` 전체, `usage-dedup.test.js`·`codex-ingest.test.js`·`codex-ingest-retry-budget.test.js`의 일부: Reference 분석 5.2). 나머지는 머리말과 case의 이름까지만 읽었다. 저장소의 어느 문장도 E의 test가 지난다고 적지 않는다.
+- **E의 test.** 실행하지 않았다. 단언까지 읽은 test 파일은 넷이다(`awaiting-subagent-guard.test.js`와 `codex-ingest-retry-budget.test.js`는 전체, `usage-dedup.test.js`와 `codex-ingest.test.js`는 일부: Reference 분석 5.2). 나머지는 머리말과 case의 이름까지만 읽었다. 저장소의 어느 문장도 E의 test가 지난다고 적지 않는다.
 - **provider의 동작.** "hook이 usage를 주지 않는다", `notification_type`의 값과 뜻, `SubagentStop`의 payload에 `agent_id`가 있다는 것처럼 provider가 무엇을 내는지에 대한 문장은 E의 code와 주석이 그렇게 다룬다는 뜻으로만 적었다. 공식 문서와 실제 CLI로 확인하는 것은 P2-002, P2-003, P2-004가 앞으로 할 일이다.
-- **(b)의 표시.** CLI의 transcript·session·rollout 파일, 상태 DB, process 목록에서 온 값은 Reference 분석 5절에서 (b)로 표시했다. AEOS는 그 출처를 쓰지 않는다(지시 35 §4). (b)는 확인을 기다리는 표시가 아니다. Codex의 hook만으로 하는 길은 (b)가 아니다.
+- **(b)의 표시.** CLI의 transcript·session·rollout 파일, Codex home의 색인 파일, 상태 DB, process 목록에서 온 값은 Reference 분석 5절에서 (b)로 표시했다. AEOS는 그 출처를 쓰지 않는다(지시 35 §4). (b)는 확인을 기다리는 표시가 아니다. Codex에서 (b)가 아닌 것은 rollout 파일을 찾지 못한 session의 prompt·tool 호출·끝의 event를 hook의 payload에서 만드는 부분이다: 그 session의 파일을 찾는 것, 제목, 수명을 맞추는 것은 (b)다(Reference 분석 5.4 (자)).
 
 ### 조사 기록의 번호와 참-n·피-n
 
@@ -315,7 +384,7 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 | 8 | 참-7 | hook 설치 도구의 동작 셋(명령 문자열로 자기 항목을 알아보고 그 항목을 통째로 바꾼다, handler 파일이 없으면 아무 일도 하지 않는다, container 안에서는 거절한다) | 대응하는 결정 없음 → 결정 대기 | 대응하는 결정 없음 |
 | 9 | 피-2 | transcript에서 token 사용량을 읽는 것 | 채택하지 않음 | 채택하지 않음 |
 | 10 | 참-8 | 사용량 중복 제거(key는 provider의 message id, 마지막 기록이 맞다, 한정된 창) | 바꿔서 채택 | 대응하는 결정 없음 |
-| 11 | 참-9 | 누적 총량을 high-water mark로 두는 것과, 범위가 다른 writer가 한 bucket에 쓸 때 예전 식이 부푼 사고의 기록 | 바꿔서 채택 | 대응하는 결정 없음 |
+| 11 | 참-9 | 누적 총량을 high-water mark로 두는 것(새 값이 작으면 모자란 만큼을 baseline에 둔다)과, 범위가 다른 writer가 한 bucket에 쓸 때 예전 식이 부푼 사고의 기록 | 바꿔서 채택 | 대응하는 결정 없음 |
 | 12 | 참-10 | 가격 bucket(model·speed·geo·tier)과 계산한 비용 | 바꿔서 채택 | 갈림 |
 | 13 | 피-3 | transcript를 다시 읽어 오류와 취소를 아는 watchdog | 채택하지 않음 | 채택하지 않음 |
 | 14 | 참-11 | 오류는 끝에 남아 있을 때만 오류로 두는 것과, 같은 오류의 기록을 요약 문장마다 하나만 남기는 것(되풀이를 세지 않는다) | 채택(규칙) | 갈림 |
@@ -326,21 +395,21 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 | 19 | 참-16 | frame은 신호이고 자료는 다시 읽는 것, 화면이 짧은 창으로 묶어 다시 읽는 것 | 이미 있음 + 채택(묶음) | 갈림 |
 | 20 | 참-17 | agent의 tree, session의 drill-down, Kanban(Sessions board의 waiting 열은 기다림 표시에서 만든다) | 바꿔서 채택 | 갈림 |
 | 21 | 참-18 | 분석 화면(tool의 흐름, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, 동시 실행, 협업 network) | 대응하는 결정 없음 | 대응하는 결정 없음 |
-| 22 | 피-4 | subagent의 JSONL, workflow journal, Codex의 rollout·상태 DB·process 목록, Cursor의 상태 DB를 읽는 것(Codex의 hook만으로 하는 길은 이 줄이 아니다) | 채택하지 않음 | 채택하지 않음 |
+| 22 | 피-4 | subagent의 JSONL, workflow journal, Codex의 rollout·session 색인 파일·상태 DB·process 목록, Cursor의 상태 DB를 읽는 것 | 채택하지 않음 | 채택하지 않음 |
 | 23 | 피-5 | hook payload 전체와 prompt의 앞부분을 저장하는 것 | 채택하지 않음 | 채택하지 않음 |
-| 24 | 피-6 | 사용자·역할·장비의 신원 없이 공유 token으로만 막는 접근 통제(기본은 token 없이 loopback), 그 token이나 SSH로 하는 원격 수집 | 채택하지 않음 | 채택하지 않음 |
+| 24 | 피-6 | 사용자·역할·장비의 신원 없이 공유 token으로 막는 접근 통제(기본은 token 없이 loopback), 그 token이나 SSH로 하는 원격 수집 | 채택하지 않음 | 채택하지 않음 |
 | 25 | 피-7 | CLI를 `-p`와 stream-json으로 띄우는 기능과 느슨한 기본 권한 mode | 채택하지 않음(새것 없음) | 채택하지 않음 |
 
 ### 보고 일곱 항목 (지시 35 §8)
 
 조사 agent의 기록을 옮긴 것이다(1차 리뷰 뒤에 1, 2, 5, 6, 7을 고친 source의 서술에 맞췄다). 번호는 지시 35 §8의 순서다. 작성 agent가 더한 것: 1과 4의 끝 문장, 5의 P3-002(조사 기록의 표에는 있고 그 항에서 빠져 있었다), 6의 끝 항목(조사 기록의 표가 "채택하지 않음"으로 적은 것이다)과 가리키는 자리. 3의 "AEOS에 이미 구현된 부분"은 조사 agent가 base의 tree에서 읽은 것이고 작성 agent가 다시 검증하지 않았다.
 
-1. **추가로 발견한 유용한 기술.** 기다림의 이유를 싣고 "어느 event가 어느 기다림을 풀 수 있는가"를 actor로 가르는 guard, hook이 준 종류 값(한도가 풀린 뒤의 자동 재개에 대한 값 셋 포함)에 의한 분류, 실행 중 compaction의 예외, provider의 message id를 key로 한 사용량 중복 제거와 그때까지의 최댓값을 지키는 총량, "알 수 없으면 바꾸지 않는다"는 probe의 세 값, 지나간 오류가 상태를 붙잡지 않는 규칙. 어느 것도 AEOS에 구현된 것이 아니다: 판정은 Reference 분석 5.8에 있다.
-2. **A–D와의 차별점.** A–C는 CLI를 직접 띄워 구조화된 stream으로 몰고, D는 terminal과 telemetry 수신이다. E의 중심은 사용자가 따로 돌리는 CLI를 hook으로 관측하는 것이다(직접 띄우는 기능도 있으나 A–C와 같은 방식이고 일부만 읽었다). 상태 규칙의 사고 이력이 주석과 회귀 test에 남아 있다. 반면 hook이 주지 않는다고 E가 본 것(사용량, 취소, 오류, subagent의 tool)은 transcript와 process 목록으로 메운다. Codex에는 rollout 파일 없이 hook의 payload만으로 하는 길이 따로 있다.
+1. **추가로 발견한 유용한 기술.** 기다림의 이유를 싣고 "어느 event가 어느 기다림을 풀 수 있는가"를 actor로 가르는 guard, hook이 준 종류 값(`quota_auto_resume_*`의 값 셋 포함: 그 가운데 하나의 뜻은 E의 주석과 공식 문서의 요약이 다르게 적는다)에 의한 분류, 실행 중 compaction의 예외, provider의 message id를 key로 한 사용량 중복 제거와 그때까지의 최댓값을 지키는 총량, "알 수 없으면 바꾸지 않는다"는 probe의 세 값, 지나간 오류가 상태를 붙잡지 않는 규칙. 어느 것도 AEOS에 구현된 것이 아니다: 판정은 Reference 분석 5.8에 있다.
+2. **A–D와의 차별점.** A–C는 CLI를 직접 띄워 구조화된 stream으로 몰고, D는 terminal과 telemetry 수신이다. E의 중심은 사용자가 따로 돌리는 CLI를 hook으로 관측하는 것이다(직접 띄우는 기능도 있으나 A–C와 같은 방식이고 일부만 읽었다). 상태 규칙의 사고 이력이 주석과 회귀 test에 남아 있다. 반면 hook이 주지 않는다고 E가 본 것(사용량, 취소, 오류, subagent의 tool)은 transcript와 process 목록으로 메운다. Codex에서는 rollout 파일을 찾지 못한 session의 event를 hook의 payload에서 만든다: 그 session의 파일을 찾는 것, 제목, 수명을 맞추는 것은 파일과 process 목록에서 온다(Reference 분석 5.4 (자)).
 3. **AEOS에 이미 구현된 부분.** event의 순번, 변경과 같은 transaction에서의 기록, 이어 받기, resync, 느린 reader 끊기(조사는 이 부분이 E보다 강하다고 적었다). 계약의 글로는 세션 상태 열일곱, 생존과 진행의 분리, SUSPECTED_STALL, 값 구분 넷이 이미 있다. **세션·run·hook·사용량의 code는 아직 없다(P2).**
 4. **추가로 반영할 설계·개발 사항.** 새 요구사항이 아니라 기존 task가 계약을 정할 때 볼 것이다: event 종류와 actor id의 자리(P2-001), 기다림을 푸는 규칙과 되살리는 규칙(P2-012), 사용량 중복 제거의 key와 baseline(P2-013), 정체 표시에서 빼는 조건과 알림의 cooldown(P3-005). Reference 분석 5.8이 "대응하는 결정 없음"으로 적은 자리들이고, 이 변경은 그것을 요구사항이나 수용 기준으로 만들지 않았다.
-5. **관련 task와 Phase.** 지시의 열두 id가 모두 catalog에 있다. 더 닿는 것은 P2-005, P2-006, P2-008, P3-002, P6-004다. P3-003에 닿는 것은 dashboard가 다시 뜰 때 상태를 맞춰 보는 것과 늦게 온 event의 처리다(인계에 해당하는 것은 E에 없다). P2-004에 대응하는 구현은 지금의 분석이 찾지 못했다: 그 task가 시작할 때 확인한다. 표는 Reference 분석 5.9다.
-6. **채택하지 않는 기술과 사유.** transcript·rollout·상태 DB·process 목록 읽기(공개 계약이 아닌 자료), 문장 정규식에 의한 상태 판정, hook payload 전체와 prompt의 저장, 추론에 의한 subagent 귀속, 공유 token과 SSH에 기대는 접근 통제와 원격 수집(E에 인증이 없어서가 아니라 AEOS의 신원과 권한의 구조가 다르다), Node·SQLite·express의 stack, CLI를 `-p`로 띄우는 기능. 근거와 그 종류는 ADR-039 "Reference E의 추가" 4의 표다.
+5. **관련 task와 Phase.** 지시의 열두 id가 모두 catalog에 있다. 더 닿는 것은 P2-005, P2-006, P2-008, P3-002, P6-004다. P3-003에 닿는 것은 dashboard가 다시 뜰 때 상태를 맞춰 보는 것과 늦게 온 event의 처리다(인계에 해당하는 것은 E의 읽은 범위에서 보지 못했다). P2-004에 대응하는 구현은 지금의 분석이 찾지 못했다: 그 task가 시작할 때 확인한다. 표는 Reference 분석 5.9다.
+6. **채택하지 않는 기술과 사유.** transcript·rollout·색인 파일·상태 DB·process 목록 읽기(공개 계약이 아닌 자료), 문장 정규식에 의한 상태 판정, hook payload 전체와 prompt의 저장, 추론에 의한 subagent 귀속, 공유 token과 SSH에 기대는 접근 통제와 원격 수집(E에 인증이 없어서가 아니라 AEOS의 신원과 권한의 구조가 다르다), Node·SQLite·express의 stack, CLI를 `-p`로 띄우는 기능. 근거와 그 종류는 ADR-039 "Reference E의 추가" 4의 표다.
 7. **일정에 미치는 영향.** 없다. P1의 범위에 더하는 것이 없고 새 task도 없다. P2-002가 시작할 때 볼 공식 hook의 확인 목록(Reference 분석 5.4 (자))이 생겼을 뿐이다. 소유자의 결정이 필요한 것은 아래 backlog 후보 셋이고 모두 뒤 Phase의 것이다. Worker가 hook을 받는 길은 정해진 것도 승인된 것도 없는 설계의 질문이다(아래 "backlog 후보"의 둘째 표): `04806ee`의 이 README가 "이미 BL-077·BL-227의 답을 기다리고 있다"고 적은 것은 틀린 말이었다.
 
 ## gate 파일에서 바꾼 줄
@@ -374,13 +443,13 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 
 | 것 | 까닭 |
 |---|---|
-| Worker가 provider의 hook을 받는 길(사용자의 CLI 설정에 hook을 적어 넣는 설치 포함) | **정해진 것도 승인된 것도 없는 설계의 질문이다.** `04806ee`의 이 README는 "BL-077과 BL-227이 그 결정을 이미 가지고 있다"고 적었다. 틀린 말이어서 거둔다: BL-077은 승인된 실행 파일(Skill·MCP·hook)의 동기화가 승인 절차가 생긴 뒤라는 항목이고, BL-227은 실제 provider를 부르기 전의 소유자의 인증과 승인(실제 CLI의 smoke와 소유자의 실제 Runtime 설정에 쓰는 검증)이다. **어느 쪽도 hook을 받는 길을 승인하지 않는다.** 답이 나는 자리: hook이 그 provider의 공식 surface인지와 무엇을 싣는지는 P2-002(Claude Code)와 P2-003(Codex)이 확인할 것이고, event가 어느 출처에서 들어오는가는 P2-001이 고정하는 adapter 계약의 것이다. 그 길에 걸리는 별도 승인은 ADR-039 목록 7의 (ㄴ)(검증을 위해 소유자의 실제 설정에 쓰는 것), 목록 8(실행되는 hook의 배포), 목록 15와 6(내용과 metadata를 장비 밖으로 싣는 것)이다. 새 backlog 항목으로 제안하지 않는 까닭: 그 질문은 P2-001–P2-003의 범위 안에서 먼저 답이 나고(공식 surface가 아니면 질문이 없어진다), 받는 길을 두기로 하면 그때의 별도 승인은 위의 목록이 이미 가진다. 조정 agent가 따로 항목으로 두는 것이 낫다고 보면 `decision`이다 |
+| Worker가 provider의 hook을 받는 길(사용자의 CLI 설정에 hook을 적어 넣는 설치 포함) | **정해진 것도 승인된 것도 없는 설계의 질문이다.** `04806ee`의 이 README는 "BL-077과 BL-227이 그 결정을 이미 가지고 있다"고 적었다. 틀린 말이어서 거둔다: BL-077은 승인된 실행 파일(Skill·MCP·hook)의 동기화가 승인 절차가 생긴 뒤라는 항목이고, BL-227은 실제 provider를 부르기 전의 소유자의 인증과 승인(실제 CLI의 smoke와 소유자의 실제 Runtime 설정에 쓰는 검증)이다. **어느 쪽도 hook을 받는 길을 승인하지 않는다.** 답이 나는 자리: hook이 그 provider의 공식 surface인지와 무엇을 싣는지는 P2-002(Claude Code)와 P2-003(Codex)이 확인할 것이고, event가 어느 출처에서 들어오는가는 P2-001이 고정하는 adapter 계약의 것이다. 그 길에 걸리는 별도 승인은 ADR-039 목록 7의 (ㄴ)(검증을 위해 소유자의 실제 설정에 쓰는 것), 목록 8(실행되는 hook의 배포), 목록 15(Managed run의 event 내용을 장비 밖으로 싣는 것)다. **AEOS 밖에서 시작된 세션(Discovered)의 내용에는 승인의 길이 없다**: 결정 4가 그 세션을 metadata로 한정하고, 목록 6은 그 metadata 가운데 장비 밖으로 나가도 되는 것에 대한 항목이다(1차 뒤의 글은 목록 6을 내용에도 걸었다: 틀렸다. Codex CLI의 M12). 새 backlog 항목으로 제안하지 않는 까닭: 그 질문은 P2-001–P2-003의 범위 안에서 먼저 답이 나고(공식 surface가 아니면 질문이 없어진다), 받는 길을 두기로 하면 그때의 별도 승인은 위의 목록이 이미 가진다. 조정 agent가 따로 항목으로 두는 것이 낫다고 보면 `decision`이다 |
 | 공식 hook event의 종류를 capability snapshot에 싣는 것 | P2-001과 P2-002의 범위 안이다(`no`). 새 항목이 필요 없다. 어느 종류가 있는지는 P2-002가 공식 문서의 원문으로 확인할 것이다 |
 | Reference 분석 5.8이 "대응하는 결정 없음"으로 적은 규칙들(기다림을 푸는 규칙, 사용량 중복 제거의 key, 끝난 세션을 되살리는 규칙 등) | 기존 요구사항(CC-06, CC-07) 안에서 그 task가 계약을 정할 때 보는 것이다. 새 기능이 아니어서 항목으로 만들지 않았다. Reference 분석 5.9의 표가 그 task를 든다 |
 
 ## 돌린 검사와 결과
 
-모두 이 branch의 작업 tree에서 작성 agent가 돌렸다. **아래 첫 표는 `04806ee`까지의 것이다**(1차 리뷰가 본 상태. 그때의 수 그대로 둔다). 1차 리뷰 뒤에 다시 돌린 것은 둘째 표다.
+모두 이 branch의 작업 tree에서 작성 agent가 돌렸다. **아래 첫 표는 `04806ee`까지의 것이다**(1차 리뷰가 본 상태. 그때의 수 그대로 둔다). 1차 리뷰 뒤에 다시 돌린 것은 둘째 표이고, 2차 리뷰 뒤에 다시 돌린 것은 셋째 표다.
 
 | 검사 | 결과 |
 |---|---|
@@ -420,6 +489,27 @@ Reference 분석 5.7이 기준이다. 1차 리뷰 뒤에 고쳤다: 다시 읽�
 | 금지된 경로(`checks.py`의 8) | 바뀐 경로는 "바꾼 파일과 까닭"의 것과 `review_findings.json`뿐이다. `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `docs/TRACEABILITY.csv`, `docs/specifications/`, ADR-036, ADR-038, code와 계약, gate 파일에 닿지 않았다 |
 | 더한 줄 2226개의 개인 정보 검사(첫 표와 같은 꼴들) | 걸린 것 20, 개인 정보는 없다. 첫 표와 같은 스물이다: Reference 저장소의 공개 URL 열다섯, 소유자의 원문에 있는 장비의 기종 이름 다섯. IPv4 꼴, 홈 directory와 임시 작업 경로, e-mail 꼴, 계정·host 이름은 0이다. E의 source의 저자 표기 줄은 옮기지 않았다 |
 | Reference의 수와 열거가 남은 곳 | 1차 리뷰 뒤에 더한 글에서 A–D를 드는 곳은 A–D의 표나 A–D와의 관계를 가리키는 문장뿐이다("A–D의 표가 그대로다", "A–D와의 관계는 전과 같다"). 아래 표에 더할 자리가 없다 |
+| 마지막 `git status --short` | PR에 적는다 |
+
+**2차 리뷰 뒤에 다시 돌린 것**(2026-12-24. commit을 적지 않은 줄은 이 README를 담은 commit 직전의 tree다).
+
+| 검사 | 결과 |
+|---|---|
+| E의 clone의 상태(읽기만) | `git rev-parse HEAD` = `d0af34a68472921bd7e1689a67d2e2a1702800aa`, `git status --porcelain` 출력 없음, 추적 파일 1249. clone에서 아무것도 실행하지 않았다 |
+| `python3 context/evidence/OPS-015/cite_ranges.py` | `RESULT: PASS`. 출력은 [`cite_ranges_output.txt`](cite_ranges_output.txt). 인용 828개(Reference 분석 427, 훑기의 결과 파일 401) 가운데 5.2의 범위 밖 0. 처음 돌렸을 때는 42가 걸렸다: 고친 것은 아래 "훑기와 대조의 결과"에 있다 |
+| `python3 context/evidence/OPS-015/sweep.py check b0eca3d 857d687`과 `… check b0eca3d` | 둘 다 `RESULT: PASS`(결과가 적히지 않은 문장 0). 출력은 [`sweep_check_output.txt`](sweep_check_output.txt), 수는 아래 "훑기와 대조의 결과"에 있다 |
+| 인용한 `파일:줄`이 그 commit에 있는 파일이고 줄이 파일의 길이 안인가(저장소 밖의 script. `cite_ranges.py`가 읽는 인용과 5.2의 범위를 clone에 대었다) | Reference 분석의 인용 427개(파일 45개)에 어긋난 것 0, 5.2의 범위 143개에 어긋난 것 0. 자리가 있다는 것뿐이다 |
+| Reference 분석 5.3의 식별자에 붙인 줄이 선언의 줄인가, 5.2에 적은 파일의 줄 수가 맞는가(저장소 밖의 script) | 식별자 59개에 어긋난 것 0, 줄 수 21개에 어긋난 것 0. 고치기 전에는 식별자 둘과 줄 수 셋이 어긋나 있었다(Claude reviewer의 N1) |
+| 지시 35 §3이 든 경로 13개가 clone에 있는가 | 13개 다 있다 |
+| `python3 context/evidence/OPS-015/checks.py b0eca3d` | `RESULT: PASS`. 출력은 [`checks_output.txt`](checks_output.txt). 절마다의 판정 수가 그 절의 줄과 같다(E: 25 = 0 + 1 + 7 + 6 + 11, 합 105 = 13 + 11 + 38 + 25 + 18). 5.9의 task 열여섯이 5.8의 task 열, ADR-039의 주, task catalog의 문단과 같다. 리뷰 장부: 1차와 2차, 지적 32(1차 26, 2차 6: Codex CLI medium 13·low 5, Claude reviewer medium 1·low 13), 관찰 9. 위 두 script의 결과를 함께 본다 |
+| `python3 scripts/validate_bundle.py` | `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; …`의 한 줄, exit 0 |
+| `mise exec -- make docs-check` | exit 0(`validate_bundle.py` PASS, `scripts/test_pr_audit.py` 66개 OK) |
+| `mise exec -- make check` (`4f1a10d`의 tree에 이 directory의 변경을 얹은 작업 tree에서 한 번. 그 뒤의 변경은 Reference 분석의 한 문장(`959e32d`)과 이 directory뿐이다) | exit 0. web: lint, test 77개 통과(파일 9), build. Go: `go vet`, `go test`(실패 0), build. `validate_bundle.py` PASS, `test_pr_audit.py` 66개 OK, `compose_test.py` 67개 OK, `compose.py check` PASS, `buf`의 generate·format·lint·build, `go test ./api/...` ok |
+| `python3 context/evidence/OPS-012/check_phrases.py` | `PASS: REMAINS 0, lists not in one place 0` |
+| `git diff --check b0eca3d` | 출력 없음 |
+| base와의 차이(`git diff --numstat b0eca3d`) | Reference 분석 383 / 6, ADR-039 62 / 0, 차이 분석 48 / 0, task catalog 3 / 1. ADR-039와 차이 분석에서 지운 줄은 0이다. ADR-039와 차이 분석의 더한 줄 수가 1차 뒤와 같은 것은 같은 줄을 고쳐 적었기 때문이다 |
+| 금지된 경로(`checks.py`의 8) | 바뀐 경로는 "바꾼 파일과 까닭"의 것뿐이다. `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `docs/TRACEABILITY.csv`, `docs/specifications/`, ADR-036, ADR-038, code와 계약, gate 파일에 닿지 않았다. `checks.py`의 금지 경로 목록은 이 회차에 바꾸지 않았다 |
+| 더한 줄 5717개의 개인 정보 검사(첫 표와 같은 꼴들) | 걸린 것 20, 개인 정보는 없다. 첫 표와 같은 스물이다: Reference 저장소의 공개 URL 열다섯, 소유자의 원문에 있는 장비의 기종 이름 다섯. IPv4 꼴, 홈 directory와 임시 작업 경로, e-mail 꼴, 계정·host 이름은 0이다. 더한 줄이 는 것은 훑기의 결과 파일과 목록 둘이 들어서다. E의 source의 저자 표기 줄은 옮기지 않았다 |
 | 마지막 `git status --short` | PR에 적는다 |
 
 하지 않은 것: E를 실행하지 않았고 E의 test를 돌리지 않았다. 공식 문서를 다시 읽지 않았다(P2-002의 일이다). 독립 리뷰는 작성자가 하지 않는다.
@@ -467,6 +557,7 @@ Reference를 넷으로 세거나 A–D로 드는 글을 저장소 전체에서 �
 - 작성 agent가 다시 읽은 것은 판정이 기대는 문장의 자리와 리뷰가 든 파일까지다(Reference 분석 5.2의 셋째 열). 그 밖의 서술이 맞는지는 조사 agent의 읽기에 달려 있다. 다시 읽은 것도 작성자의 읽기다: 독립 reviewer가 본다.
 - provider가 무엇을 내는지는 어느 것도 확인하지 않았다. 공식 문서를 받아 보지 않았다.
 - "판정" 열은 작성 agent가 AEOS의 결정 문서를 읽어 적은 것이다: 독립 reviewer가 그 열을 결정 문서에 대어 보아야 한다.
+- 2차 리뷰 뒤의 훑기에서 문장마다 적은 결과(줄로 받쳐진다, 한정하는 꼴이다, E에 대한 문장이 아니다)는 작성 agent의 판단이다. script는 결과가 적혀 있는지를 볼 뿐이다.
 - backlog 후보 셋은 아직 registry에 없다: 이 PR이 merge되기 전에 적는다. `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`에 OPS-015의 기록이 없다: 조정 agent가 더한다. 이 둘이 끝나기 전에는 Claude reviewer의 L9와 Codex CLI의 M12의 그 부분이 닫힌 것이 아니다.
 - 받은 원문 파일과 조사 기록은 저장소에 없다. 원문은 기록의 `text` 블록이 그 글이고, 조사 기록에서 저장소에 필요한 것은 Reference 분석 5절과 이 README에 있다.
 - 이 README는 자체 검증의 기록이다. 독립 리뷰가 아니다.

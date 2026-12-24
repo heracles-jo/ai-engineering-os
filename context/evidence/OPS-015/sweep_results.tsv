@@ -1,0 +1,911 @@
+# OPS-015: 단정하는 낱말이 든 문장마다의 결과 (sweep.py가 읽는다). id, 결과(S 줄로 받쳐진다, B 한정하는 꼴이다, R 뺐다, N E에 대한 문장이 아니다), 근거나 말
+RA-6d8bd959	N
+RA-a4f55f7d	N
+RA-1ee209a9	N
+RA-d30a152e	N
+RA-6f67ffe9	N
+RA-12430938	N
+RA-368c2e04	N
+RA-f23c52f1	N
+RA-3719da75	N
+RA-7bb10444	N
+RA-908f64b0	N
+RA-9105f108	N
+RA-2f60b743	N
+RA-2c9b4e0a	N
+RA-d9155a3a	N
+RA-40f02376	N
+RA-e851ff27	N
+RA-8009e61d	N
+RA-e7350693	N
+RA-8f034a4c	N
+RA-2a318c06	N
+RA-6b121022	N
+RA-f1764290	N
+RA-47c3adbc	S	clone의 상태를 다시 보았다(HEAD, 바뀐 것 없음, 추적 파일 1249: 증거의 "돌린 검사")
+RA-29d29c5c	S	`server/db.js:10–32`
+RA-929c4020	S	지시 35 §3이 든 경로 13개를 clone에 대었다(있다 13)
+RA-d325f56d	N
+RA-d15283c0	N
+RA-af76b631	N
+RA-3aad915c	N
+RA-f67963c7	N
+RA-5df2c8ff	N
+RA-1480415f	N
+RA-a823d9ce	N
+RA-4478537f	N
+RA-9932d2da	N
+RA-cf026b73	N
+RA-5f85802a	N
+RA-8a0b4a12	N
+RA-fdd3e569	N
+RA-cc87ca4f	N
+RA-db002ce2	N
+RA-82910d75	N
+RA-12479616	N
+RA-4c185ddf	N
+RA-67705b98	S	`scripts/install-hooks.js:88,95,111,131,181,39`
+RA-99382711	S	`scripts/hook-transport.js:54,39,14,26`
+RA-1e909d20	S	`server/routes/hooks.js:210,230`
+RA-497fde7e	S	`server/routes/hooks.js:241,1693,1713,1987,2011`
+RA-19c39334	S	`server/db.js:2141,2108,2174`
+RA-50ea0435	S	`server/lib/codex-ingest.js:1763,1468,1604,1663`
+RA-d140eef2	N
+RA-ba5b7643	S	`server/db.js:196–207`
+RA-a3d5d33f	N
+RA-804e0b84	S	`scripts/install-hooks.js:88–96,125–127`
+RA-eaad2be8	S	`scripts/install-hooks.js:119–121`
+RA-f622fb35	S	`scripts/install-hooks.js:212` `scripts/install-hooks.js:215–216`
+RA-843668a9	S	`scripts/install-hooks.js:219`
+RA-b7a288b3	S	`scripts/install-hooks.js:194–201`
+RA-180fb068	S	`scripts/hook-handler.js:54–57` `scripts/hook-handler.js:12–17,61–63` `scripts/hook-transport.js:84,92`
+RA-80df9357	S	`scripts/hook-transport.js:83,86–90` `hooks.js:1913–1916`
+RA-6f9ae0e4	S	`scripts/hook-handler.js:31–38` `scripts/hook-transport.js:51`
+RA-499badeb	S	`hooks.js:1414–1420`
+RA-23e19409	S	`hooks.js:528–530,537–539` `hooks.js:1414–1420`
+RA-37adf970	B	"주석"
+RA-41788ebe	S	`scripts/install-hooks.js:88–96`(등록하는 여덟의 목록을 끝까지 읽었다)
+RA-ec86a7af	B	"요약"
+RA-f1deb736	S	`hooks.js:991–1006` `scripts/install-hooks.js:89–94`
+RA-72b85950	S	`hooks.js:666–681` `hooks.js:752–767` `hooks.js:190–233`
+RA-a4634e15	S	`hooks.js:684–724` `db.js:2009–2026`
+RA-d67860de	S	`hooks.js:794,812–819` `hooks.js:790–837`
+RA-29f268b1	S	`db.js:1962–1965` `hooks.js:872` `hooks.js:839–895`
+RA-7fa1c21d	S	`hooks.js:897–957` `hooks.js:94–97`
+RA-485791fb	S	`hooks.js:959–989`
+RA-779280c0	S	`hooks.js:959–989`
+RA-e3fc12e3	S	`hooks.js:103–141` `hooks.js:1008–1039`
+RA-24cb258e	S	`hooks.js:103–141` `hooks.js:1008–1039`
+RA-35f9c1d0	S	`hooks.js:623–650`
+RA-a5180d6e	S	`hooks.js:623–650`
+RA-4a25cb7d	S	`hooks.js:623–650`
+RA-53b47fec	S	`server/db.js:163–242`(status의 값)
+RA-74f96400	S	`server/index.js:516–548` `hooks.js:1943–1953`
+RA-f56646df	B	"읽은 범위"
+RA-8ab65f9d	S	`scripts/hook-handler.js` 전체(69줄), `scripts/hook-transport.js` 전체(104줄)
+RA-fac8cd17	S	`db.js:1731–1738` `server/routes/agents.js:17–24,62–68`
+RA-ae87a47f	S	`db.js:1973–1975`
+RA-637cae76	S	`hooks.js:210–224`
+RA-8d044e25	S	`server/__tests__/awaiting-subagent-guard.test.js:112–168`
+RA-92ca574c	S	`server/__tests__/awaiting-subagent-guard.test.js:76–92`
+RA-cb787440	S	`hooks.js:695–701` `db.js:2006–2008`
+RA-6152ac19	S	`hooks.js:726–740` `db.js:2009–2026`
+RA-02c31527	S	`hooks.js:844–846`
+RA-02a087f5	S	`server/__tests__/subagent-attribution.test.js:4–8` `hooks.js:1568–1571` `hooks.js:1572–1624`
+RA-7cd62044	S	`hooks.js:695–701,1568–1571`
+RA-6d612d45	B	"그 함수"
+RA-dad4236b	S	`hooks.js:798–801`
+RA-9adc80ae	S	`server/lib/task-progress.js:947–1032` `server/lib/task-progress.js:1056–1113`
+RA-4d722aab	S	`server/lib/task-progress.js:957–966`
+RA-050ed532	S	`server/lib/workflow-ingest.js:4–5`
+RA-3afeac15	S	`server/lib/workflow-ingest.js:408–417` `server/lib/workflow-ingest.js:481,498`
+RA-6c8e3bdf	S	`server/lib/workflow-ingest.js:533–547`
+RA-ae93d2f1	S	`hooks.js:1713–2139`
+RA-76807711	S	`hooks.js:2047–2064`
+RA-31370e8a	S	`hooks.js:2064`
+RA-2058345a	S	`hooks.js:1653–1659` `hooks.js:1713–1758` `server/lib/transcript-cache.js:540–565`
+RA-997db9ff	S	`hooks.js:1686–1702` `hooks.js:1174–1195` `hooks.js:1198–1224` `hooks.js:1777–1792`
+RA-d8517f11	S	`hooks.js:1686–1702` `hooks.js:1174–1195` `hooks.js:1198–1224` `hooks.js:1777–1792`
+RA-f2655951	S	`hooks.js:1849–1909` `hooks.js:1146–1153`
+RA-13b4ae8c	S	`hooks.js:1849–1909` `hooks.js:1146–1153`
+RA-7adc345d	S	`hooks.js:1661–1672` `hooks.js:1819–1847`
+RA-41120afe	S	`hooks.js:1661–1672` `hooks.js:1819–1847`
+RA-6c902d97	S	`hooks.js:1661–1672` `hooks.js:1819–1847`
+RA-9414319f	S	`hooks.js:1674–1684` `hooks.js:2075–2096` `hooks.js:1674–1680` `server/lib/session-liveness.js:64–118,256–315` `hooks.js:1912–2139`
+RA-68f0be76	S	`hooks.js:2075–2096` `hooks.js:1674–1680`
+RA-84745abf	S	`server/lib/alerts.js:13,52–103,205–305`
+RA-733d268f	S	`server/db.js:163–242`
+RA-53594881	S	`server/lib/session-liveness.js:1–12,60–67`, `hooks.js:2004,2038`
+RA-faadb37a	S	`server/lib/session-liveness.js:1–12,60–67` `hooks.js:2004,2038`
+RA-33e9d603	S	`server/lib/session-liveness.js:1–12,60–67`
+RA-3fe17668	S	`server/lib/session-liveness.js:285–288,310–313` `server/lib/session-liveness.js:86–96`
+RA-8925786c	S	`hooks.js:1536–1543`
+RA-7e66a9d8	N
+RA-a90ca10d	S	`hooks.js:1713–2139`
+RA-956d9584	N
+RA-f2254091	N
+RA-59c014b5	S	`hooks.js:117–134`
+RA-642aadbb	N
+RA-ecfccbea	S	`hooks.js:1141–1196`
+RA-4e65c668	S	`hooks.js:1046–1049`
+RA-b2bf1cb4	S	`server/lib/transcript-cache.js:573–610`
+RA-ea33403f	S	`server/__tests__/usage-dedup.test.js:292–323` `server/__tests__/usage-dedup.test.js:325–349`
+RA-ffa16c91	B	"주석"
+RA-41886f4e	S	`server/lib/transcript-cache.js:576–577`
+RA-5ac29eaa	S	`db.js:2118–2124`
+RA-3dc212e7	S	`db.js:2126–2137`
+RA-62bb8c08	S	`server/websocket.js:37–51`
+RA-b40b4ca1	S	`server/routes/workflows.js:102–112` `server/lib/transcript-cache.js:518–538`
+RA-697bb0fa	B	"읽은 범위"
+RA-bb0246f0	N
+RA-a830bf09	S	`server/routes/run.js:1–18`, `server/lib/run-spawner.js:1–31`
+RA-0d888905	S	`server/routes/run.js:1–18` `server/lib/run-spawner.js:1–31` `server/lib/run-spawner.js:112–140`
+RA-f8cb5c00	S	`server/routes/run.js:104,381–388` `server/lib/run-spawner.js:122`
+RA-7c259f67	S	`server/lib/run-spawner.js:23` `server/routes/run.js:17`
+RA-39522fea	N
+RA-a5e0a4cb	S	`client/src/pages/KanbanBoard.tsx:282–292,366–368,454–463`
+RA-54a10d3a	N
+RA-9fdf0809	B	[요약]의 열이다(확인된 것이 아니다)
+RA-926c4fbe	S	`hooks.js:695–701`
+RA-03407a5b	B	"주석"
+RA-01ffdd15	S	`hooks.js:117–134`
+RA-c9561d82	B	[요약]의 열이다(확인된 것이 아니다)
+RA-f965b1cb	B	[요약]의 열이다(확인된 것이 아니다)
+RA-41736977	B	"주석"
+RA-897eba57	B	[요약]의 열이다(확인된 것이 아니다)
+RA-8b9718dd	B	[요약]의 열이다(확인된 것이 아니다)
+RA-906f5574	S	`hooks.js:794`
+RA-baed21aa	B	[요약]의 열이다(확인된 것이 아니다)
+RA-141849d8	B	"요약"
+RA-a9dace08	S	`server/lib/codex-ingest.js:1459–1568`
+RA-878816be	S	`hooks.js:1444–1465` `server/lib/codex-ingest.js:287–300`
+RA-424944f9	S	`server/lib/codex-ingest.js:670–698` `server/lib/codex-home.js:33–35,63–101`
+RA-2f9407f3	S	`server/lib/codex-ingest.js:1680–1708`
+RA-46bb2493	S	`hooks.js:1930–1931` `hooks.js:1954–1964` `hooks.js:2043–2096`
+RA-8f1af2fd	S	`server/lib/codex-process-overlay.js:1–5`
+RA-fc470851	N
+RA-7fe34277	N
+RA-146de00c	S	`hooks.js:2141–2145`
+RA-7f52550f	S	`hooks.js:1255–1285` `server/lib/codex-ingest.js:1570–1584`
+RA-de99f7cd	S	`hooks.js:536` `db.js:486–491`
+RA-0f2f9756	S	`scripts/hook-handler.js:12–17`
+RA-7a156bcc	S	`scripts/hook-transport.js:54–96` `scripts/hook-handler.js:66–69`
+RA-a1666cec	S	`scripts/hook-handler.js` 전체(69줄), `scripts/hook-transport.js` 전체(104줄)
+RA-c12471fc	N
+RA-0cbe83d2	S	`server/__tests__/usage-dedup.test.js:14–38`
+RA-1f8d9a3e	B	"읽은 범위"
+RA-d3e15420	S	`server/lib/security.js:1–17` `server/index.js:97–100`
+RA-8b2c910b	S	`server/lib/security.js:242–255` `server/index.js:107`
+RA-4344f03c	S	`scripts/hook-transport.js:51`
+RA-9c5dd384	S	`server/lib/security.js:203–217` `hooks.js:2141–2163,2265–2289` `server/index.js:104`
+RA-5cfa7095	S	`server/lib/remote-sync.js:1–28`
+RA-44af4e39	S	5.4 (라)와 (바)의 줄: `hooks.js:1713–2139`, `hooks.js:1046–1057`
+RA-c4404782	N
+RA-3edfa086	S	5.4의 서술과 그 줄이 든 식별자
+RA-58b242f8	S	`server/routes/hooks.js:897–957`
+RA-981d76b9	S	5.4의 서술과 그 줄이 든 식별자
+RA-e4cd3d9c	S	5.4의 서술과 그 줄이 든 식별자
+RA-c9596cf9	S	`server/routes/hooks.js:1849–1909`
+RA-2e9910ea	S	5.4의 서술과 그 줄이 든 식별자
+RA-1e2725af	S	5.4의 서술과 그 줄이 든 식별자
+RA-edc9a9c4	S	5.4의 서술과 그 줄이 든 식별자
+RA-94c4b49e	S	5.4의 서술과 그 줄이 든 식별자
+RA-9ed6b01c	N
+RA-f212e8e6	N
+RA-affe6a67	N
+RA-98109f9b	N
+RA-db5a1ee8	N
+RA-49ea166a	N
+RA-d93ad15a	N
+RA-722fec41	N
+RA-b6b2cd82	N
+RA-ffb0f5fb	N
+RA-a8763dba	N
+RA-bb5ad1f6	N
+RA-496af9ad	N
+RA-654f7ebd	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-48f848c3	N
+RA-a0ca9cfb	N
+RA-d9aac2d3	B	"주석"
+RA-e07e0aaf	B	"주석"
+RA-e72347fe	N
+RA-c38f6d32	N
+RA-b9961087	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-7f17a953	N
+RA-484a05c4	B	"요약"
+RA-aa0b3b06	N
+RA-047a2bf6	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-2ecde3a3	N
+RA-a744bbfc	B	"읽은 범위"
+RA-8f5418e2	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-0c071ac3	N
+RA-8b35e8e6	N
+RA-1f7afbf8	N
+RA-e730399f	N
+RA-30a77b12	S	`hooks.js:1355–1382,2446–2454`(5.4 (바))
+RA-0a0a2f93	N
+RA-2521b605	N
+RA-8501b21f	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-44036a58	N
+RA-b1bbecbe	N
+RA-10387f63	N
+RA-d2c14c10	S	`hooks.js:1849–1909,1146–1153`(5.4 (라))
+RA-c3e8f3d9	N
+RA-7a2a7729	N
+RA-028d1ac0	S	`server/index.js:940–977`
+RA-7e0e7c89	N
+RA-d79f4759	N
+RA-21d21380	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-453a9d0b	N
+RA-a7d3454b	S	`server/lib/session-liveness.js:285–288,310–313,86–96`
+RA-fe96558d	N
+RA-95690134	S	`server/index.js:516–548`, `hooks.js:1943–1953`
+RA-d3eeff36	N
+RA-1e3ebe8e	N
+RA-efbd796b	S	`server/lib/alerts.js:52–103,194–199,284–298`
+RA-4f3c72e1	B	"읽은 범위"
+RA-bad15fb3	N
+RA-9d49c633	N
+RA-dcba404e	N
+RA-dda99042	N
+RA-e56a0541	N
+RA-54b3c298	N
+RA-5cfd54b3	N
+RA-d18d9953	N
+RA-cfb4ab88	N
+RA-2121ea68	N
+RA-ac30f761	N
+RA-083fc2d4	N
+RA-3c55bb31	N
+RA-e29132be	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-4af8172b	N
+RA-d09a92df	N
+RA-e7078746	N
+RA-f6bdfd96	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-a36a6a17	N
+RA-97158c8b	S	`server/lib/security.js:1–17,140–156,219–255`(5.5 "권한과 범위")
+RA-93e2c71e	S	5.5 "권한과 범위": `scripts/hook-transport.js:26–52`, `hooks.js:1414–1420,2265–2289`, `server/lib/security.js:203–217`
+RA-be9e36de	N
+RA-a5589761	N
+RA-4fb9f827	N
+RA-a288a490	S	`server/lib/run-spawner.js:122`, `server/routes/run.js:104,381–388`
+RA-ec894a35	N
+RA-fa2a7e65	N
+RA-c95c05e4	N
+RA-eea1c10d	N
+RA-98763eae	N
+RA-7f56b553	N
+RA-719fc7f2	N
+RA-acbe2d60	N
+RA-02e8eeef	N
+RA-4605f69e	N
+RA-796b8a93	B	"검색"
+RA-6d27c01d	N
+RA-60a92351	B	"보지 못했"
+RA-58ad1fc0	N
+RA-0789409e	N
+RA-814c75cc	N
+RA-7757e2a2	N
+RA-b4226998	N
+RA-fbe8fa79	N
+RA-6e39b4f0	N
+RA-d4239d41	N
+RA-77942308	N
+RA-689e06a6	N
+RA-61423d85	N
+RA-85e12088	N
+RA-3946778b	N
+RA-69a5fd17	N
+RA-d4ac5ee1	N
+RA-70fb0713	N
+RA-38d75043	N
+RA-aeb6dfe2	N
+RA-db274499	N
+RA-69f1d988	N
+RA-8ccbd1c1	N
+RA-c78b25bd	N
+RA-5bd802eb	N
+RA-46960d9f	N
+RA-f22e7134	N
+RA-e1a91eb7	N
+RA-38926d1c	N
+RA-a6c2b2c2	N
+GAP-d1e10fc4	N
+GAP-8b3f1250	N
+GAP-75180f62	N
+GAP-3576bdd5	N
+GAP-df5f4394	N
+GAP-7aee32fd	N
+GAP-d6308b0b	N
+GAP-934c90b3	N
+GAP-903bb3c9	N
+GAP-0be9356b	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698`, `hooks.js:2043–2096`
+GAP-03b89ced	S	Reference 분석 5.5: `server/lib/security.js:1–17,140–156,219–255`
+GAP-a20f3b00	B	"읽은 범위"
+GAP-f2ea82d4	S	Reference 분석 5.6의 줄(참-1, 참-2, 참-3, 참-8, 참-11, 참-12, 참-13)
+GAP-6813e068	S	Reference 분석 5.4 (자)의 1–4
+GAP-bfffb84d	S	`hooks.js:1414–1420`
+GAP-4bcf864e	S	Reference 분석 5.5 "권한과 범위"
+GAP-187a2d7a	N
+GAP-00ea2bfd	N
+GAP-36c0c313	S	`hooks.js:190–233`
+GAP-b0f66e21	N
+GAP-d70bae25	B	"읽은 근거로 말할 수 없다"(Reference 분석 5.4 (바))
+GAP-9cc534eb	S	`db.js:2141–2165`
+GAP-eb449f76	B	"읽은 범위"
+GAP-6f885ce5	N
+GAP-1f8733cb	N
+GAP-777ea611	S	`scripts/hook-handler.js:12–17,61–63`
+GAP-7c3907d9	B	"읽은 범위"
+GAP-9a097126	N
+GAP-02652997	S	`server/db.js:163–242`
+GAP-8723dbad	S	`hooks.js:897–957`
+GAP-259af2c2	B	"읽은 범위"
+GAP-8a8cf8a3	N
+GAP-1cfa3af0	B	"주석"
+GAP-9a4ac79a	S	`hooks.js:1141–1196`
+GAP-703511bb	S	`hooks.js:1686–1702,1777–1792`
+GAP-ae80aa87	S	`hooks.js:1849–1909,1146–1153`, `server/index.js:940–977`
+GAP-3169f461	N
+GAP-d07a2eac	N
+GAP-316071b8	B	"주석"
+GAP-5518e295	S	`server/lib/session-liveness.js:1–12,60–67,285–288`
+GAP-3eb7e9b9	N
+GAP-1f438981	S	`scripts/install-hooks.js:131–138,212–216`
+GAP-7614f8cd	S	`scripts/install-hooks.js:119–121`
+GAP-7fe73d96	N
+GAP-327a291a	N
+GAP-5a4b8b2f	N
+GAP-b22d7aa6	S	`server/routes/run.js:1–18`, `server/lib/run-spawner.js:1–31`
+GAP-bc9d09bb	S	Reference 분석 5.4 (라), (바)
+GAP-67d10c67	S	`server/lib/codex-ingest.js:1459–1568`
+GAP-81fa9bc7	B	5절의 문장에 다섯의 분석을 대어 본 작성자의 읽기다
+GAP-7e642eb1	S	이 목록의 2, `scripts/install-hooks.js:181–226`
+GAP-7f405c31	N
+GAP-f40eb93b	N
+GAP-ad103656	N
+GAP-834415da	N
+ADR-abf136bc	N
+ADR-ae85f69f	N
+ADR-f1904c3f	N
+ADR-8c606493	B	"지금의 분석은 … 찾지 못했다"(검색한 범위의 기록)
+ADR-fa4e5943	N
+ADR-fc2c3c21	N
+ADR-f4c405be	N
+ADR-bc8f110e	N
+ADR-6b6018b4	N
+ADR-acef5ef9	S	Reference 분석 5.5: `server/lib/security.js:1–17,140–156,219–255`
+ADR-208d01b7	S	Reference 분석 5.5: `scripts/hook-transport.js:26–52`, `hooks.js:1414–1420,2265–2289`, `server/lib/security.js:203–217`, `server/lib/remote-sync.js:1–28`
+ADR-2c922154	B	"읽은 범위에 없다"
+ADR-426a3058	N
+ADR-0078bbb9	N
+ADR-a5deea00	N
+ADR-8a6e4bec	N
+ADR-a747ca3b	N
+ADR-656af5c8	N
+ADR-15012e1b	N
+ADR-d2320db9	N
+ADR-60a7dacb	N
+ADR-ebeadde7	N
+ADR-d58d3a94	N
+ADR-859b472d	N
+ADR-2c743b1a	N
+ADR-61e51923	N
+ADR-d64a2544	N
+ADR-b7fc58e0	N
+ADR-302bb1ed	N
+ADR-bacb7abd	N
+ADR-f64ddd49	N
+ADR-c9ae6ea5	N
+ADR-56088f4c	N
+ADR-336934a1	N
+ADR-fb908493	S	`hooks.js:1414–1420,710–720`
+ADR-0bca6ba0	N
+ADR-c69108e0	N
+ADR-5569ad79	N
+ADR-812ddc9a	N
+ADR-2bab175d	N
+ADR-3f5b0d4f	N
+ADR-884d8ec2	N
+ADR-be6ced49	S	이 절의 1(Reference 분석 5.5)
+ADR-d918d882	N
+ADR-aa292e51	N
+ADR-5d6943d1	N
+ADR-037aeddb	N
+ADR-2d03a0aa	N
+ADR-159fe546	N
+ADR-6945a7e3	S	`server/lib/run-spawner.js:122`, `server/routes/run.js:104,381–388`
+ADR-beb70529	N
+ADR-b48b34b6	S	Reference 분석 5.4 (자)의 1: `server/lib/codex-ingest.js:1459–1568`
+ADR-8edc11a0	N
+ADR-cd1d1b1d	N
+ADR-f02f428d	N
+ADR-ed900b3e	N
+ADR-b4df2c08	N
+ADR-c7580d1a	N
+ADR-851aac98	N
+ADR-38c54e16	N
+ADR-42687d31	N
+ADR-5e90cc11	N
+CAT-8e8f0d22	N
+CAT-7fa419ec	N
+CAT-b603b2e6	N
+CAT-7ea5738a	N
+CAT-a539c128	N
+CAT-f71be137	N
+CAT-1ba5e4de	N
+CAT-5388c21c	B	"지금의 분석은 … 찾지 못했다"(검색한 범위의 기록)
+CAT-fe96acfb	N
+CAT-72dbb40f	B	"주석"
+CAT-95338eb1	N
+CAT-2833aad2	N
+EV-f58f63d8	N
+EV-80ab25a0	N
+EV-b4b2ef24	N
+EV-6ac20621	N
+EV-6f75c9c9	N
+EV-762cd733	N
+EV-97b56787	N
+EV-69a5fd17	N
+EV-d6a41a9a	N
+EV-19efbdb0	N
+EV-c1dcb670	N
+EV-bbd33daa	N
+EV-4e19ebe3	N
+EV-9a200340	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-150d7f4c	S	같은 줄의 "다시 읽은 줄": `scripts/install-hooks.js` 1–232
+EV-3b57b28e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-06fdd480	N	읽은 범위의 기록이다
+EV-12bf4c76	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-28801ee1	N	읽은 범위의 기록이다
+EV-3c251d66	N	읽은 범위의 기록이다
+EV-a270f19c	S	같은 줄의 "다시 읽은 줄": `server/db.js` 2095–2175
+EV-b9f52b55	N	읽은 범위의 기록이다
+EV-ae2408ac	N	읽은 범위의 기록이다
+EV-d2ce98da	S	`server/routes/workflows.js:369,401,544,584,675,771,803,831`
+EV-276f198e	S	`server/routes/workflows.js:369,401,544,584,675,771,803,831`
+EV-e1ed577d	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-5bef194e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-2c940b56	S	같은 줄의 "다시 읽은 줄": `scripts/install-hooks.js` 1–232
+EV-32b2874b	S	같은 줄의 "다시 읽은 줄": `scripts/install-hooks.js` 1–232
+EV-43b010f2	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-2107352b	N	읽은 범위의 기록이다
+EV-81dbe771	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-85c431c5	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-ce31403e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-740b21be	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-bc38d99a	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 567–577, 1086–1092, 1146–1153, 1290–1305, 1411–1422
+EV-da7267cd	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-2b7a066f	N	읽은 범위의 기록이다
+EV-3e079b0b	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-2feb1a09	S	Reference 분석 5.4 (가): `hooks.js:536–1434,1487–1499,1532–1543,1549–1565,1597–1623,1635–1650,1784–1789,1874–1906,2098–2134,2544–2551,2676–2690`
+EV-136e1c51	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-bb0c6cd1	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-9a9ebe3b	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-949fd6ab	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-1bfb3710	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-e79ca1e2	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-cbce1673	S	같은 줄의 "다시 읽은 줄": `server/index.js` 500–548, 649–661, 1232–1250; `server/lib/dashboard-runs.js` 110–144; `server/lib/codex-ingest.js` 1657–1755
+EV-a323711f	N	읽은 범위의 기록이다
+EV-e0737850	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-539c4792	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 695–701, 726–740, 839–895
+EV-74508bd6	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-6d40bddc	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-a8265974	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 1146–1153, 1849–1909
+EV-38c0e67c	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-e5d589cf	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-8e7f674d	N	읽은 범위의 기록이다
+EV-4c48ca11	S	같은 줄의 "다시 읽은 줄": `server/lib/session-liveness.js` 전체; `server/routes/hooks.js` 1987–2040
+EV-ef842a95	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-d3273f85	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-bfa14291	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-d2eb43d7	S	Reference 분석 5.4 (나), (마): `hooks.js:117–134`
+EV-d3b8744a	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-2fc24a59	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-19fb88a6	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-365fa93c	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-38b40d28	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 1046–1057, 2436–2462
+EV-6e6b4c41	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 1046–1057, 2436–2462
+EV-d66c841e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-4c4839d6	N	읽은 범위의 기록이다
+EV-9b8024a0	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-c6657714	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-05be5efb	N	읽은 범위의 기록이다
+EV-8af1a779	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-a7bf2e26	N	읽은 범위의 기록이다
+EV-0cce9bd9	S	같은 줄의 "다시 읽은 줄": `server/websocket.js` 전체; `client/src/hooks/useWebSocket.ts` 173–328; `client/src/pages/KanbanBoard.tsx` 330–490
+EV-546ad239	S	같은 줄의 "다시 읽은 줄": `server/websocket.js` 전체; `client/src/hooks/useWebSocket.ts` 173–328; `client/src/pages/KanbanBoard.tsx` 330–490
+EV-8f1d0b4f	S	같은 줄의 "다시 읽은 줄": `server/routes/workflows.js` 95–130, 360–472, 771–863; `server/lib/transcript-cache.js` 510–540
+EV-ab5eeb98	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-ac75e209	B	다시 읽지 않았다: 읽은 깊이의 표시를 두었다
+EV-c91adbfd	S	같은 줄의 "다시 읽은 줄": `client/src/pages/KanbanBoard.tsx` 262–292, 330–490
+EV-bef56992	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-432a5c32	S	같은 줄의 "다시 읽은 줄": `server/__tests__/stats-responsive.test.js` 1–12, `events-responsive.test.js` 1–12; `client/src/pages/Sessions.tsx` 655–680; `client/src/pages/SessionDetail.tsx` 866–876
+EV-4a27753d	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-ec784bfb	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-f3eaa44f	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-bd752795	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-d89ee41e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-2a06a1c9	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-14206f0a	N	읽은 범위의 기록이다
+EV-428853d9	S	Reference 분석 5.4 (다), (아), 5.5: `server/__tests__/awaiting-subagent-guard.test.js:20–55`, `server/__tests__/usage-dedup.test.js:14–38`, `server/lib/task-progress.js:26–30,1070–1085,1095–1111`, `server/lib/workflow-ingest.js:481,498,533–547`, `client/src/pages/Sessions.tsx:348–352,409–418`, `client/src/lib/api.ts:843–853`, `server/lib/source-filter.js:23–46`
+EV-02d213f0	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
+EV-2d65c7fe	N	읽은 범위의 기록이다
+EV-06d6fe0b	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
+EV-0cba511c	S	이 표의 다른 줄이 적은 줄이다: 위의 줄들
+EV-79625722	N
+EV-1ada7b33	N
+EV-52fd5867	N
+EV-89bb88a4	N
+EV-a22801eb	N
+EV-b1771320	S	`hooks.js:1849–1909,1146–1153`
+EV-7106952e	N
+EV-a2b13812	N
+EV-5d292973	N
+EV-6f57e1e5	N
+EV-45f3c95a	N
+EV-22d64c78	N
+EV-50ec856b	N
+EV-6155f7b3	N
+EV-d06667e3	N
+EV-8873a137	N
+EV-10f3cc22	N
+EV-6ff940cb	N
+EV-d234c051	N
+EV-7021d6d2	N
+EV-604adc04	N
+EV-67dbec22	N
+EV-bbc5a8cc	N
+EV-46efe01d	N
+EV-a2a0b52b	N
+EV-79f10bd7	N
+EV-761a009d	N
+EV-d9ca07ea	N
+EV-fc1b46b4	N
+EV-7e30f495	N
+EV-98f1b972	N
+EV-0e1fef74	N
+EV-647e0335	N
+EV-bbaa447a	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-cd8ca823	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-4fc7385d	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-42f1f2ee	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-c9ad6e0a	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-658313a3	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-556b13ac	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-bb13ae12	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-59fc4b7a	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-67d4b4e0	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-409c6caa	N	2차가 지적한 문장을 옮겨 적은 칸이나 그것이 생긴 자리의 기록이다(이 문서의 서술이 아니다)
+EV-2b336f44	N
+EV-7b84d974	N
+EV-75fe8e95	N
+EV-e9259fd6	N
+EV-bec2245a	N
+EV-0a455ef8	N
+EV-61d6726f	N
+EV-ac72a0fa	N
+EV-9727f909	N
+EV-0008b0e7	N
+EV-599ac0cb	N
+EV-6a56322f	N
+EV-4dd7eeae	N
+EV-a9e19a4f	N
+EV-7699eabb	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-6f124421	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-8e48da19	N	고친 자리를 가리키는 칸이다
+EV-159a2374	S	Reference 분석 5.5: `scripts/hook-transport.js:26–52`, `hooks.js:1414–1420,1502–1522,2141–2163,2265–2289`, `server/lib/security.js:203–217`, `server/lib/remote-sync.js:1–28`
+EV-c1cb51de	S	Reference 분석 5.4 (다), (아), 5.5: `server/__tests__/awaiting-subagent-guard.test.js:20–55`, `server/__tests__/usage-dedup.test.js:14–38`, `server/lib/task-progress.js:26–30,1070–1085,1095–1111`, `server/lib/workflow-ingest.js:481,498,533–547`, `client/src/pages/Sessions.tsx:348–352,409–418`, `client/src/lib/api.ts:843–853`, `server/lib/source-filter.js:23–46`
+EV-b0aad44e	N	고친 자리를 가리키는 칸이다
+EV-bef228d2	S	Reference 분석 5.4 (나), (마): `hooks.js:117–134`
+EV-d04047dd	N
+EV-28b3a2bb	N
+EV-51ede116	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-ede01713	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-3ca51099	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-c81eaa21	N
+EV-8d9cbf28	B	"E가 본 것"
+EV-51be080d	N
+EV-4ce21110	N
+EV-e978b7dd	N
+EV-29d3b897	N
+EV-a15548f7	N
+EV-672448c7	N
+EV-aac1137c	N
+EV-5f2da1f6	N
+EV-d67494b0	N
+EV-d694ce54	S	`server/lib/codex-ingest.js:1680–1708`
+EV-364030d8	N
+EV-4e99ff3b	S	`hooks.js:1719–1736,1954–1964,2047–2064`
+EV-9f0398ef	N
+EV-49287fdf	N
+EV-9db26962	N
+EV-d49f1418	N
+EV-ad6e9a68	N
+EV-4a2fa546	N
+EV-e10b9eb5	N
+EV-cd21680e	N
+EV-400e8cf9	N
+EV-6c92e93a	N
+EV-9925a6dc	N
+EV-8adba16a	N
+EV-9d1bd59f	N
+EV-b4322dfd	N
+EV-944be695	N
+EV-b320830a	N
+EV-842a9902	N
+EV-68a95e99	N
+EV-f30a4f52	N
+EV-f823b202	N
+EV-34b964b8	N
+EV-0f283c78	N
+EV-03bb71df	N
+EV-79461604	N
+EV-82169551	N
+EV-70fb0713	N
+EV-e6489b36	N
+EV-aaaa3272	N
+EV-791db7e1	N
+EV-200c3ce5	N
+EV-94c0c3ae	N
+EV-898b0629	N
+EV-d2fb59a5	N
+EV-f4dd2e3e	N
+EV-9fc5bc92	N
+EV-6fafdf61	B	"E의 code와 주석이 그렇게 다룬다는 뜻으로만 적었다"
+EV-d8b0682a	N
+EV-27e5ad04	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-7b2b9f24	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-1ab106c6	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-190f63d0	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-75eb9482	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-3e3db409	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-3948dca5	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-e48d1131	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-f902b94a	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+EV-da7e0c5e	S	Reference 분석 5.6의 참-1·참-2·참-3·참-4·참-8·참-9·참-11·참-13의 줄이 든 파일과 식별자, 5.4의 인용
+EV-623bd7e1	N
+EV-aee94c71	S	`scripts/install-hooks.js:88–96`, `server/routes/run.js:1–18`
+EV-44af4e39	S	`hooks.js:1713–2139`, `hooks.js:1046–1057`
+EV-29a714ef	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-080392e3	N
+EV-a3c4f0ff	N
+EV-caea1cb0	N
+EV-ae703f7c	S	Reference 분석 5.6의 피-1–피-7의 줄이 든 파일과 식별자, 5.4·5.5의 인용
+EV-75f38fc5	N
+EV-3523c161	N
+EV-593cfc46	N
+EV-2a78179c	N
+EV-f191a548	N
+EV-dccb5f20	N
+EV-6dca4029	N
+EV-d885277d	N
+EV-4a4aa052	N
+EV-58966264	N
+EV-a722c42b	N
+EV-5d75835b	N
+EV-54e681ef	N
+EV-9dbb0a0d	S	`hooks.js:1046–1057`, `server/lib/transcript-cache.js:510–615`
+EV-33973118	N
+EV-c08e0155	N
+EV-93d33710	N
+EV-b1be47af	N
+EV-98e13a69	N
+EV-218ffcf5	N
+EV-54c16e20	N
+EV-8ce554e8	N
+EV-dd739a7d	N
+EV-80ea3c8d	N
+EV-4f816fdd	N
+EV-ac816268	N
+EV-41391d46	N
+EV-8abdf16f	N
+EV-9d9a266c	N
+EV-b0c1b960	N
+EV-e466cb7b	N
+EV-0904d32a	N
+EV-35101b61	N
+EV-240e5b3d	N
+EV-9319b733	N
+EV-998ef951	N
+EV-6d926653	N
+EV-86032ea0	N
+EV-8b00d444	N
+EV-ef930913	N
+EV-a58b50e0	N
+EV-47fb2850	N
+EV-45e59899	N
+EV-e7029b52	N
+EV-4b8b1fce	N
+EV-a0928ce9	N
+EV-20c25c94	B	검색한 범위(server와 scripts의 test가 아닌 `.js`)의 결과다
+EV-a9adbad3	N
+EV-4610ad78	N
+EV-c12aac05	N
+EV-96b39f17	N
+EV-500611aa	N
+EV-514ea9ff	N
+EV-32343578	N
+EV-2693a041	N
+EV-ce882a81	N
+EV-247a4355	N
+EV-5696a3a1	N
+EV-680e7e6d	N
+EV-97b1f31a	N
+EV-f6db1e11	N
+EV-5d4e9b6f	N
+EV-2cd1b6a9	N
+EV-52f4003d	N
+EV-465426e1	N
+EV-be18bbae	N
+EV-46102537	N
+EV-009424bc	N
+EV-1b61c19a	N
+EV-3986fef4	N
+EV-48328729	N
+EV-230d47bc	N
+EV-59c2f978	N
+EV-8af93561	N
+EV-1921fcc1	N
+EV-d92cc7d7	N
+EV-a14c25c3	N
+EV-c4c47227	N
+EV-04e21baf	N
+EV-cdce45df	N
+EV-6b7a8b3e	N
+EV-87ba6b1e	N
+EV-25ce9f39	N
+EV-5a8bf21d	N
+EV-760b9d9f	N
+EV-16faccd3	N
+EV-ec596699	N
+RA-ea0d0514	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-4ee5155d	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-1add2519	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-bdb1daba	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-ef855a58	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-f938a26e	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-ed543319	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-ee0eb45a	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-2139acbf	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-2b076fb8	B	고쳐 적었다: 지금의 Reference 분석 5.3의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-8206d908	B	고쳐 적었다: 지금의 Reference 분석 5.3의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-9e466a26	B	고쳐 적었다: 지금의 Reference 분석 5.3의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-ed865d0d	B	고쳐 적었다: 지금의 Reference 분석 5.3의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-81da7d09	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-949ff41c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-aac50d6a	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-ae53d64c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-61986f15	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-68984864	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-12cbfa66	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-0dc90a4c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (가)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1cbc8f42	B	고쳐 적었다: 지금의 Reference 분석 5.4 (나)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-28f3d8c5	B	고쳐 적었다: 지금의 Reference 분석 5.4 (나)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-47332e0a	B	고쳐 적었다: 지금의 Reference 분석 5.4 (나)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-e39ef523	B	고쳐 적었다: 지금의 Reference 분석 5.4 (나)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-f14e3e57	B	고쳐 적었다: 지금의 Reference 분석 5.4 (나)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-712a199f	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-b38e1b75	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-8a5f8c75	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-635b5d3e	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-16fefc4a	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-c61a35ba	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-c9fcfbdf	R	뺐다: 섞이는 비율은 재지 않았다고 적었다(Reference 분석 5.4 (다))
+RA-2c0bfce8	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-699f25a9	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-a8487cb6	B	고쳐 적었다: 지금의 Reference 분석 5.4 (다)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-78db577e	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-e6d7f29b	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-96fdd00b	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-d1e7ac91	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1fe92bc9	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-d20604e9	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-4abf315c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-290ec005	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-96d7b241	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-2a3db2e0	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-9b413db7	B	고쳐 적었다: 지금의 Reference 분석 5.4 (라)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-728fab83	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-e0c99b7f	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-d71e2e3c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-a0d924b8	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-63f1c7ed	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-9e3c5145	B	고쳐 적었다: 지금의 Reference 분석 5.4 (마)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-e57ef1c8	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-7a6267b4	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-a9305069	R	뺐다: 측정, test의 경우, 한계를 따로 적었다(Reference 분석 5.4 (바))
+RA-d9878f9c	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-998ceab6	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-3cb448ae	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-3684891e	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-b30e3cd1	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-04ab62c5	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-b1b76b1d	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1ffe7868	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-481b05b3	B	고쳐 적었다: 지금의 Reference 분석 5.4 (바)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-994fd38b	B	고쳐 적었다: 지금의 Reference 분석 5.4 (사)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-2b5bf4e1	B	고쳐 적었다: 지금의 Reference 분석 5.4 (아)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-368c1c4f	B	고쳐 적었다: 지금의 Reference 분석 5.4 (아)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1193ab65	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-244a222a	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-0b00a5df	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-4c90324d	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-2ac6064a	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-31d428ec	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-9fa86632	B	고쳐 적었다: 지금의 Reference 분석 5.4 (자)의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-fa4cbf40	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-b51740f9	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-30567f8e	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-a8210868	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-ba3e9f99	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-dff09f32	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1762a881	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-8b1fff9e	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-1f27aa70	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-54f0bf34	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-6e0b0cc6	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-4d86fc4a	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-6bedb2e0	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-053c0f35	B	고쳐 적었다: 지금의 Reference 분석 5.5의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-eaf8dcf0	B	고쳐 적었다: 지금의 Reference 분석 5.6의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-c01b412e	B	고쳐 적었다: 지금의 Reference 분석 5.6의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-0f69b85a	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-d54e37bc	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+RA-311da433	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-183d29a5	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-363b9ad2	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-2caa7f43	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-6cd60793	N	이름에 대한 말이다. 고쳐 적었다
+RA-b985ffd9	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-910c4532	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-b04ff8d9	B	고쳐 적었다: 지금의 Reference 분석 5.8의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-4a00cbd1	B	고쳐 적었다: 지금의 Reference 분석 5.9의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-38e97425	B	고쳐 적었다: 지금의 Reference 분석 5.9의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-de45b922	B	고쳐 적었다: 지금의 Reference 분석 5.9의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-9657f7c2	B	고쳐 적었다: 지금의 Reference 분석 5.9의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-3720cdbb	B	고쳐 적었다: 지금의 Reference 분석 5.9의 글(읽은 줄과 범위에 맞춘 꼴)
+RA-7da7d593	N	AEOS의 승인 항목에 대한 문장이다. 고쳐 적었다: 그 길에 걸리는 것은 목록 7의 (ㄴ), 8, 15이고 목록 6은 Discovered 세션의 metadata의 항목이다
+RA-292f3a79	N	읽은 범위의 기록이나 이 문서에 대한 말이다. 고쳐 적었다
+GAP-d5c43ec9	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-b4a8a8c4	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-c3c5afe1	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-3c44a7be	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-b64bfb1c	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-641ff518	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-9902cb7d	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-0ba4e908	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-dd428449	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-c0acb701	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-03a752e1	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-adf8db77	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-817bac5d	N	AEOS의 결정에 대한 문장이다. 고쳐 적었다
+GAP-d3da0207	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-a516fb91	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-4a774fd3	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-26147e4a	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-10ec6502	B	고쳐 적었다: 지금의 차이 분석 6절의 같은 줄(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+GAP-40d6a797	N	읽은 범위의 기록이다. 고쳐 적었다
+ADR-cd86fdd1	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+ADR-73688a80	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+ADR-c2a122f2	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+ADR-6169ed03	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+ADR-a346fb9b	N	명세의 문장을 든 칸이다. 고쳐 적었다
+ADR-30613c07	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+CAT-55e54e6b	B	고쳐 적었다: 지금의 같은 자리의 글(Reference 분석 5절의 고친 서술에 맞춘 꼴)
+EV-d48d93b8	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-743db8e4	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-01327582	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-97db5089	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-1169a2ec	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-5fc5f94f	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-7bc839b2	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-0d2160dd	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-d987b154	N	고쳐 적었다
+EV-3a698534	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-e44f3c5e	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-b0f7ae89	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-de58dc7a	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-dd29e1ef	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-ef6d306b	B	고쳐 적었다: 지금의 README의 같은 자리의 글
+EV-97ad7901	B	고쳐 적었다: 지금의 README의 같은 자리의 글
