@@ -1,6 +1,6 @@
-items 233 | open 189 | closed 44
-related_requirements: with ids 228 | empty with a reason 5
-ids per item: {0: 5, 3: 92, 6: 80, 9: 16, 12: 28, 15: 4, 18: 4, 21: 3, 27: 1}
+items 234 | open 190 | closed 44
+related_requirements: with ids 229 | empty with a reason 5
+ids per item: {0: 5, 3: 92, 6: 80, 9: 16, 12: 29, 15: 4, 18: 4, 21: 3, 27: 1}
 tasks that name items: 26 | items that name a task: 47
 P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval merge | requirements REQ-008,POL-008,AT-008
 P1-003G TODO -> BL-073 NEEDS_APPROVAL High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval decision | requirements REQ-008,POL-008,AT-008

@@ -13,12 +13,13 @@
 | `named_checks.txt` | 지시 23 §2가 이름한 항목마다 `main`에서 돌린 명령과 출력, GitHub의 지금 상태(runner 등록, 공개 여부, `main`의 보호 규칙, ruleset, fork run의 승인 설정), `main` 끝의 CI run. 끝의 "증분 확인" 절은 2026-12-24에 `main` dde676b에서 돌린 것이고, 그 뒤의 절들은 소유자 지시 26 때의 조회와 PR #37이 들어온 뒤(`main` cb37a8b)의 조회다(runner 등록의 수, `main`의 `context/audits/`와 `context/evidence/OPS-007/`의 목록, `main`의 CI run) |
 | `instruction22_reach.py`, `instruction22_reach.txt` | 소유자 지시 22 §2가 backlog마다 적으라고 한 것이 registry의 모든 항목에 있는지(관련 요구사항의 ID는 `docs/TRACEABILITY.csv`에 있는 것인지, 없으면 까닭이 있는지), task와 항목이 서로를 가리키는지 보는 작은 확인과 그 출력. 값이 옳은지는 보지 않는다. 처음에는 P1-003F·G·H만 보았다(그 출력은 `named_checks.txt`의 끝) |
 | `adr_limits_check.py`, `adr_limits_check.txt` | ADR마다 승인이 가리키는 commit과 지금의 `main`에서 한계·위험·미검증의 줄을 **줄의 글 전체로** 견준 것과 그 출력: 같다, 고쳐졌다(같은 번호, 다른 글), 더해졌다, 없어졌다. ref나 파일을 읽지 못하면 종료 code 2로 멈춘다. 보이는 것은 줄의 글이 승인 commit과 같은지까지다: 승인이 그 한계를 덮는지, 고쳐진 글이 뜻을 바꿨는지는 보지 않는다(앞의 판은 줄의 첫 25자만 견주고 git의 실패를 넘겼다: 독립 리뷰 2차의 L5) |
-| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check_before5.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물일곱(R01–R27: 3차에 열여덟, 4차에 R19–R22, 5차에 R23–R27을 더했다. 6차에는 규칙을 더하지 않고 설명을 code가 보는 것에 맞췄다. 7차에는 바꾸지 않았다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력, `_before5.txt`는 5차에서 고치기 전(commit d8727b5의 기록)에 줄과 구절의 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
-| `conservation_check.py`, `conservation_map.json`, `conservation_check_before4.txt`, `conservation_check.txt`, `conservation_table.json` | 보존 대조. A: 후보의 수용 기준이 항목의 `acceptance_criteria`에 글자 그대로 있거나 `source_acceptance`에 실려 있는가. B: 후보의 줄(`members`)이 어느 항목에 있는가(후보의 key로 맞춘다). E: 줄이 여러 항목에 있는 후보마다 구절의 주인이 적혀 있는가(`moved`나 손으로 적은 글). C: 앞의 일곱 상태(최초 감사 8fcc080, 1차 리뷰가 읽은 0788a4f, 2차의 a7925df, 3차의 4bad3f6, 4차의 d8727b5, 5차의 880a61b, 6차의 e6614b6)의 수용 기준의 구절이 지금 어디에 있는가. D: 제목이 바뀐 항목. `_before4.txt`는 4차에서 고치기 전의 출력이다. `conservation_map.json`은 글이 달라져 손으로 적은 자리이고, `conservation_table.json`이 전체 표다 |
+| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check_before5.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물일곱(R01–R27: 3차에 열여덟, 4차에 R19–R22, 5차에 R23–R27을 더했다. 6차에는 규칙을 더하지 않고 설명을 code가 보는 것에 맞췄다. 7차와 그 뒤의 main 병합에서는 바꾸지 않았다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력, `_before5.txt`는 5차에서 고치기 전(commit d8727b5의 기록)에 줄과 구절의 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
+| `conservation_check.py`, `conservation_map.json`, `conservation_check_before4.txt`, `conservation_check.txt`, `conservation_table.json` | 보존 대조. A: 후보의 수용 기준이 항목의 `acceptance_criteria`에 글자 그대로 있거나 `source_acceptance`에 실려 있는가. B: 후보의 줄(`members`)이 어느 항목에 있는가(후보의 key로 맞춘다). E: 줄이 여러 항목에 있는 후보마다 구절의 주인이 적혀 있는가(`moved`나 손으로 적은 글). C: 앞의 여덟 상태(최초 감사 8fcc080, 1차 리뷰가 읽은 0788a4f, 2차의 a7925df, 3차의 4bad3f6, 4차의 d8727b5, 5차의 880a61b, 6차의 e6614b6, 7차의 2f77ec3)의 수용 기준의 구절이 지금 어디에 있는가. D: 제목이 바뀐 항목. `_before4.txt`는 4차에서 고치기 전의 출력이다. `conservation_map.json`은 글이 달라져 손으로 적은 자리이고, `conservation_table.json`이 전체 표다 |
 | `pr_audit_124cfa4.txt` | `scripts/pr-audit.py`(ADR-029 결정 6의 감사 도구)를 `main` 124cfa4에서 읽기 전용으로 돌린 출력. P1-006E의 `main_verified`가 가리킨다(PR #34 `MERGED_INTO_MAIN`). 저장소의 주소는 `<repository>`로 가렸다 |
 | `pr_audit_cb37a8b.txt` | 같은 도구를 PR #37이 들어온 뒤의 `main` cb37a8b에서 읽기 전용으로 돌린 출력(이 branch의 commit 6d17a72에서). PR #37이 `MERGED_INTO_MAIN`(head 53eb69b, merge cb37a8b)임을 보인다: BL-150을 닫은 근거 가운데 하나다. 저장소의 주소와 이 PC의 경로는 가렸다 |
 | `review_findings.json` | 이 변경(PR #48)의 독립 리뷰가 회차마다 낸 지적의 장부: 회차, reviewer, 번호, reviewer가 낸 심각도, 처분(그 reviewer가 닫았다 / 고쳤고 그 reviewer의 확인을 기다린다 / registry 항목으로 등록했다). 판정과 심각도는 reviewer가 낸 그대로다. 규칙 검사의 R22가 읽는다. 보고서의 원문은 저장소에 없다(BL-123) |
 | `ready_inputs_7.txt` | 7차에 READY 항목이 드는 도구와 그 도구가 읽는 입력을 한 번 읽은 출력: 항목·task·도구가 드는 commit이 원격 ref에서 닿는지(`git rev-list --remotes`), 도구와 그 도구가 읽는 파일이 6차 리뷰가 읽은 commit(e6614b6)의 tree에 있는지, P1-006의 렌더링 비교가 읽는 옛 Compose 파일의 blob이 원격에서 닿는지. 검사 script가 아니다: 한 번 돌린 명령의 출력이고 무엇을 볼지는 사람이 읽어 골랐다. 그 명령은 파일 머리에 있다 |
+| `mutation_lists_8.txt` | BL-140이 드는 "앞 round의 변형 119개"의 목록 둘(`context/evidence/P1-004C/mutation_check.txt`, `mutation_check_r4.txt`)을 한 번 센 출력: 104, 15, 겹치는 것 0, 합 119(독립 리뷰 7차의 L28). 검사 script가 아니다. 센 명령은 파일 머리에 있다 |
 | `checks.txt` | 끝내기 전에 돌린 검사의 명령과 종료 code. registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(검증 script의 변경이라 따로 제안했다: ADR-036 적용 세부 9, registry의 BL-181, branch `agent/OPS-009-2`). 그 검사를 이 변경의 두 파일에 한 번 돌린 결과가 이 파일에 있다. 그 검사가 무엇을 거부하는지 보이는 변형 실행(`backlog_check_mutations.py`와 그 출력)은 그 제안의 증거로 옮겼다 |
 
 영역 조사의 분류와 registry의 분류가 다른 곳이 있다. 조사의 분류는 `candidates/`의 `status`에 그대로 남겼고, 달리 정한 까닭은 감사 보고의 "판단이 갈린 것"과 항목의 `note`에 있다.
@@ -278,7 +279,7 @@ reviewer는 이 다섯에 걸리지 않는 어긋남은 backlog로 남겨도 된
 | BL-129 (P1-006A) | `scripts/compose.py`, Compose 파일 | 작업 tree | 있다 |
 | BL-130 (P1-006B) | `context/evidence/P1-006/`의 재는 script 일곱 | 여섯은 작업 tree의 파일(`scripts/compose.py`, `scripts/compose_test.py`, `deploy/compose/compose.yaml`, `cmd/controlplane/browser_tls.go`·`main.go`). `rendering_before_after.py`는 commit `70713f6`의 Compose 파일 | 여섯의 입력은 있다. **`70713f6`은 어느 원격 ref에도 없다**(M19). 제목의 `f418d8e`도 원격에 없으나 읽는 것이 없다(6차에 적었다) |
 | BL-139 (P1-004I) | 복구 훈련(`make restore-test`)과 runbook | 작업 tree | 있다 |
-| BL-140 (P1-004I) | `make test-integration`, `TestBackupRestore`, "앞 round의 변형 119개" | `context/evidence/P1-004C/mutation_check.txt`의 목록 | target과 test, 목록은 있다. **변형 script는 저장소에 없다**(그 출력의 머리말) |
+| BL-140 (P1-004I) | `make test-integration`, `TestBackupRestore`, "앞 round의 변형 119개" | `context/evidence/P1-004C/mutation_check.txt`의 목록(main 병합 뒤의 정정: 목록은 둘이다. 그 파일은 104개만 적고 나머지 15개는 `mutation_check_r4.txt`에 있다: 독립 리뷰 7차의 L28, `mutation_lists_8.txt`) | target과 test, 목록은 있다. **변형 script는 저장소에 없다**(그 출력의 머리말) |
 | BL-141 (P1-004J) | test | 작업 tree | 있다 |
 | BL-182 (P1-004J) | 변형 r8l12c | `context/evidence/P1-004C/move_mutation_check.txt` 13행의 정의 | 있다(한 줄짜리 변형이고 정의가 글로 있다) |
 | BL-198 (P1-003I) | `internal/gatesmoke` | 작업 tree | 있다 |
@@ -291,7 +292,7 @@ reviewer는 이 다섯에 걸리지 않는 어긋남은 backlog로 남겨도 된
 
 M19 말고 더 찾은 것은 셋이다(셋을 넘으면 고치기 전에 총괄 agent에게 알리기로 했고, 넘지 않았다). 셋은 M19와 꼴이 다르다: 무엇을 하는 도구인지가 저장소에 글로 있어, 도구가 없어도 그 일이 무엇인지는 정해져 있다. 그래서 항목을 나누지 않고 사실을 적었다.
 
-- 두 Mac 동기화 측정의 도구: 재는 일은 그 도구가 있는 두 Mac에서 한다. BL-069·BL-070·BL-189가 고치는 일과 test는 그 도구 없이 한다. 도구의 보존을 BL-123의 줄로 등록하고(장비의 주소·이름·경로를 가린 사본을 증거에 넣거나 남아 있지 않다고 적는다) BL-189의 note에 적었다. **그 도구가 지금 남아 있는지는 확인하지 않았다.**
+- 두 Mac 동기화 측정의 도구: 재는 일은 그 도구가 있는 두 Mac에서 한다. BL-069·BL-070·BL-189가 고치는 일과 test는 그 도구 없이 한다. 도구의 보존을 BL-123의 줄로 등록하고(장비의 주소·이름·경로를 가린 사본을 증거에 넣거나 남아 있지 않다고 적는다) BL-189의 note에 적었다. **그 도구가 지금 남아 있는지는 확인하지 않았다.** (main 병합 뒤: 남아 있다는 것이 확인되었다. 아래 "main 병합과 ADR-038 맞춤"의 R7-2.)
 - 변형 script 둘: BL-140과 BL-086의 note에 적었다. 다시 돌린다는 것은 남은 목록으로 변형을 다시 만들어 돌리는 것이고, 원래의 script를 돌린 것이라고 적지 않는다.
 
 이 읽기가 보지 않은 것: READY가 아닌 항목이 드는 도구, 도구가 실행 중에 받는 외부의 것(`suite_in_linux_container.sh`의 공개 container image 둘, release의 tarball), 저장소 밖 장비의 상태. 도구를 실제로 돌려 보지는 않았다(읽었다).
@@ -313,6 +314,100 @@ M19 말고 더 찾은 것은 셋이다(셋을 넘으면 고치기 전에 총괄 
 **검사에서 바꾼 것.** 규칙 검사의 code와 설명은 바꾸지 않았다. e6614b6의 기록에 돌려도 0건이었다. 보존 대조가 견주는 상태에 e6614b6을 더했다(그 한 줄이 이 회차에 검사 script에서 바뀐 전부다).
 
 **총괄 agent의 지시와 달리 한 것.** (1) 렌더링 비교를 BL-230에 더하지 않고 따로 된 항목(BL-232)으로 두었다(지시는 둘 가운데 더 참되게 읽히는 쪽을 고르라고 했다). (2) 더 찾은 셋은 항목을 나누지 않고 사실을 적었다: 정의가 저장소에 글로 있다. task P1-003J의 재측정은 소유자 지시 26이 정한 Critical task의 수용 기준이어서 그 줄을 옮기지 않았다. (3) R6-3은 새 항목이 아니라 BL-181의 줄로 두었다(reviewer가 그 항목의 일과 함께 두라고 적었다). (4) 6차 절의 틀린 두 문장은 지우지 않고 그 자리에 정정을 적었다: 그 절은 6차 리뷰가 읽은 기록이다.
+
+## main 병합과 ADR-038 맞춤
+
+독립 리뷰 7차(둘 다 2f77ec3)는 Codex CLI PASS, 새 문맥의 Claude PASS다. 판정과 지적은 reviewer가 낸 그대로 `review_findings.json`에 있다. 그 사이에 `main`이 움직였다: PR #51(task OPS-012: 소유자 지시 31, ADR-038 — Phase 전환의 사전 조건부 승인)이 05edcbb로 들어왔다. 이 절은 그 `main`을 합친 것, 이 변경이 더한 글을 그 지시에 맞춘 것, 7차의 낮은 지적을 고친 것의 기록이다. 구현한 agent의 기록이고 독립 리뷰가 아니다: 재리뷰가 볼 범위는 이 병합과 이 절이 적는 수정이다.
+
+### 병합 (merge commit 6832df8: 부모는 2f77ec3과 05edcbb)
+
+`git merge origin/main`으로 merge commit을 만들었다(rebase·squash·`-X ours/theirs`를 쓰지 않았다). 공통 조상은 cb37a8b이고 두 쪽이 모두 고친 파일은 아홉이다.
+
+| 파일 | 어떻게 합쳐졌는가 | 남은 것 |
+|---|---|---|
+| AGENTS.md | **충돌.** 이 변경은 "금지 그대로" 줄 위에 "backlog" 항을 더했고, `main`은 그 "금지 그대로" 줄의 끝 문장을 고치고 그 아래에 "Phase 전환" 항을 더했다. 두 수정이 맞닿아 있어 git이 합치지 못했다 | 이 변경의 "backlog" 항(글자 그대로), `main`의 "금지 그대로" 줄과 "Phase 전환" 항(글자 그대로). "금지 그대로" 줄의 옛 끝 문장("정책 변경과 Phase 전환은 사람 승인이다")은 `main`이 고친 것이고 이 변경은 그 줄을 고친 적이 없다(공통 조상과 같았다) |
+| `context/PROJECT_STATUS.md` | **충돌.** 두 쪽이 끝에 날짜가 있는 줄을 더했다 | 이 변경의 OPS-009 줄 넷, 그 뒤에 `main`의 OPS-012 줄(모두 2026-12-24). 이 절의 수정이 그 뒤에 두 줄을 더했다 |
+| `context/ACTIVE_TASKS.yaml` | 저절로 | JSON으로 읽힌다(task 60개). `main`은 task OPS-012를 더하고 P1-GATE의 수용 기준과 note에 날짜가 있는 주를 달았다. 이 변경의 `backlog_ids`와 task들은 그대로다 |
+| `context/HANDOFF.md` | 저절로 | `main`의 "OPS-012 인계" 절과 옛 문장 셋의 주, 이 변경의 "OPS-009 인계" 절 |
+| CLAUDE.md, `docs/ROADMAP.md`, `docs/SELF_DEVELOPMENT_RUNBOOK.md`, `docs/TASK_CATALOG.md`, `prompts/MASTER_PROMPT.md` | 저절로 | 두 쪽의 문장이 모두 있다 |
+
+저절로 합쳐진 일곱 파일은 hunk마다 읽었고, 어느 쪽이 쓴 줄도 결과에서 빠지지 않았다는 것을 줄 단위로 대어 보았다(두 쪽이 공통 조상에 대해 더한 줄이 모두 결과에 있다). 나란히 놓인 문장이 서로 어긋나는 곳은 찾지 못했다: AGENTS.md의 "backlog" 항은 gate에 대해 "필수 gate의 미충족을 backlog로 옮겨 우회하지 않는다"만 적고 "Phase 전환" 항과 같은 쪽이다. 병합 뒤 `git diff origin/main`에 남는 것은 이 변경의 파일뿐이다. 병합한 commit에서 `python3 scripts/validate_bundle.py` PASS, 규칙 검사와 보존 대조 0건이었다.
+
+### 맞춘 것 (소유자 지시 31, ADR-038)
+
+찾은 방법: 이 변경이 `main`에 더하는 줄(`git diff origin/main`의 더한 줄)에 task OPS-012의 조사 낱말(`context/evidence/OPS-012/phrases.json`의 열두 꼴)과 그보다 넓은 낱말("진입 승인", "진입을 … 승인", "Phase의 승인", "사람의 승인", "그 승인")을 대어 보았다. `main`의 문장은 OPS-012가 조사한 것이어서 다시 보지 않았다. 병합한 commit에서 그 task의 점검(`python3 context/evidence/OPS-012/check_phrases.py`)은 남은 문장 11을 냈고 모두 이 변경이 더한 줄이었다(`context/BACKLOG.yaml` 아홉, ADR-036 둘). 고친 뒤에는 0이다(맞는 줄 149: 같은 줄이 ADR-038을 드는 것 70, 허용 목록 79, 남은 것 0. 조건 목록은 한 곳에만 있다).
+
+고치는 방식은 지시 31 §7이다: "필요한 문서만 변경하고 기존 결정의 이력은 보존한다." 그 전의 글이 무엇이었는지를 고친 자리에 남겼다. ADR-036의 결정 1–12(소유자 지시 22·23)는 고치지 않고 날짜가 있는 주만 달았다(고치기 전과 뒤의 "결정" 절이 같다는 것을 생성 script가 확인한다).
+
+| 어디 | 고친 것 | 근거가 되는 소유자의 글 (지시 31) |
+|---|---|---|
+| BL-102 | 묶은 결정 넷 가운데 "조건부 승인이 정책에서 인정되는가"가 정해졌다. **닫지 않고 줄였다**: 제목(넷 → 셋), 설명, 승인이 필요한 까닭, 그 줄의 글과 상태(NEEDS_APPROVAL → SCHEDULED: 남은 것은 gate가 통과할 때의 기록이다), 알려진 제한사항의 줄의 글, 실은 글의 구절 하나의 `replaced`. 항목은 NEEDS_APPROVAL·`decision`·High·P1 그대로다 | §1 "기존 사용자 지시 19 §8의 조건부 승인도 인정하며, BL-102에 해당하는 조건부 승인 정책의 결정을 이번 지시로 확정한다"(원문 31–33행) |
+| BL-015 | 위험과 활성화 조건의 "gate 승인". 검증 script를 고치는 일이라 소유자의 답을 기다린다는 것은 그대로다 | §1 "Gate 결과를 사용자에게 보고한 후 답변을 기다리지 않고", §6 "기존에 명시적 승인을 요구하는 고위험 변경" |
+| BL-028 | 활성화 조건 "P1 gate 승인 때 함께" → gate의 재판정 보고와 함께 묻는다 | §6 "핵심 아키텍처 및 확정 정책의 변경" |
+| BL-076 | 활성화 조건 "P2 진입 승인 뒤" → P2에 들어간 뒤 | §1 |
+| BL-193 | 설명·활성화 조건·승인이 필요한 까닭·`authorization_reading`·`approval_basis`의 범위: "P4 진입은 소유자의 승인 뒤" → P3→P4 전환의 조건이 채워지고 전환 보고서가 나간 뒤. merge 때의 명시 승인은 그대로다 | §5 "추가적인 Phase 승인 요청 없이 P4-000을 진행한다", "아직 결정되지 않은 별도 정책이나 권한까지 이번 Phase 전환 승인으로 승인된 것으로 간주하지 않는다" |
+| BL-202, BL-210 | `authorization_reading`의 "Phase의 승인은 소유자의 것이고 BL-102가 묻는다" → gate의 통과는 독립 reviewer 둘의 판정이고 gate 보고서를 싣는 PR은 보통의 PR로 리뷰와 merge 조건을 지난다 | §1, §6 "Gate 조건의 완화 또는 삭제" |
+| `docs/adr/ADR-036.md` | 주 넷과 관련 문서의 줄: 적용 세부 7(backlog 절이 ADR-038의 조건 11을 채운다. "Low만 남았다는 것은 막지 않는다"와 "필수의 원본은 gate 보고서"를 어떻게 읽는가), "이번에만 해당하는 지시"의 §14 항("Phase 전환이 사람의 승인이라는 것은 그대로다"), 대조표의 POL-029 행, 한계 17 | §4 "필수 Gate와 관계없는 Backlog가 남아 있다는 이유로 다음 Phase 진입을 차단하지 않는다", "필수 Gate 미충족 항목이나 실제 제품 결함을 임의로 Backlog로 변경하여 통과시키지 않는다", §7 |
+| GEMINI.md 4행 | "운영 방식"의 항목 이름에 "Phase 전환"을, 문서에 `docs/adr/ADR-038.md`를 더했다 | §7: 영구 반영할 문서의 목록에 GEMINI.md가 있고(원문 149행) "이번 지시 범위에 해당하는 정책 변경, 관련 문서 변경, 검증 절차 변경 및 해당 PR의 Merge를 명시적으로 승인한다"(166행) |
+| 감사 보고 | 새 절 "main 병합과 ADR-038 맞춤", 4차 절의 표의 세 줄과 5차 절의 한 문장·"등록하지 않은 후보"의 머리 문장·"조사하지 못한 범위"의 한 줄의 주 | §1, §7 |
+| `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/ACTIVE_TASKS.yaml` | OPS-009의 이 회차, OPS-012의 merge와 `main`의 확인, "등록하지 않은 것"의 주 | §7 "PROJECT_STATUS 및 HANDOFF" |
+
+**GEMINI.md는 gate 파일이다.** 이 회차에 gate 파일을 고친 것은 그 한 줄뿐이다. 근거는 소유자 지시 31 §7의 글이고(위 표), task OPS-012가 그 줄을 두 PR 가운데 뒤에 `main`에 들어가는 쪽에 남겼다(PR #51이 `main`에 넣은 `context/HANDOFF.md`의 "남긴 일 (GEMINI.md)": 이 변경이 같은 줄을 고치고 있어서였다). 뒤에 들어가는 쪽이 이 변경이다. 그 "남긴 일"의 글은 HANDOFF에서 지우고 한 일로 적었다. 이 변경이 그 전부터 고치던 gate 파일(AGENTS.md·CLAUDE.md·GEMINI.md·`prompts/`의 backlog에 관한 글)은 소유자 지시 23 §12의 범위이고 이 회차에 바꾸지 않았다.
+
+**"ADR-038이 적용된 뒤"라고 적은 까닭.** ADR-038 "적용 시점"은 두 가지가 모두 있어야 적용된다고 적는다: merge commit에서 `main`의 CI가 성공한 것, 그리고 task OPS-012의 `delivery`에 `merged`와 `main_verified`가 근거와 함께 적힌 것. 앞의 것은 채워졌다(run 51510717117). 뒤의 것은 이 변경이 싣고 있다(아래). 그래서 그 기록이 `main`에 들어간 때부터 적용된다고 적었다.
+
+**찾고 그대로 둔 것.** 소유자 지시의 원문(`context/audits/`의 지시 22·23·26: 고치지 않는다). `candidates/`와 저장한 출력(`*_before*.txt`, `ready_inputs_7.txt`: 그때 읽은 것의 기록). BL-037의 줄 "#30이 열려 있다, 다음은 사람의 승인"(PR의 승인의 이력이고 Phase 전환이 아니다). BL-102의 `deferral_reason`(초안 때의 요약). 감사 보고의 앞 회차 절에 남은 "gate 승인"(그 회차의 기록: 위 표의 자리에만 주를 달았다). 이 README의 앞 절들. **ADR-038의 글**: task OPS-012의 독립 리뷰를 지난 글이라 고치지 않았다. 그 문서는 registry와 ADR-036이 `main`에 없다고 네 곳에 적는다(적용 세부 3의 표의 조건 11 줄, "앞선 지시와의 관계"의 BL-102 항, 한계 9, 한계 12의 BL-023 괄호): 이 변경이 `main`에 들어가면 낡는다. 다음에 그 문서를 고칠 때 맞출 것으로 BL-234와 HANDOFF에 적었다.
+
+**BL-102를 닫지 않은 까닭.** registry 규칙 4는 닫는 근거로 소유자의 글을 요구하고 줄마다 본다. 지시 31 §1의 글이 덮는 것은 "조건부 승인 정책의 결정" 하나다(ADR-038 "앞선 지시와의 관계"도 그렇게 읽었다: "같은 항목에 묶인 다른 결정은 이 지시가 답한 것이 아니다"). 남은 셋에는 소유자의 글이 없다. 답을 받은 줄을 따로 닫힌 항목으로 떼어 내지 않은 까닭: 그 줄에는 아직 할 일이 있다(gate가 통과할 때 `context/ACTIVE_TASKS.yaml`의 `gate`에 통과한 gate·근거·근거가 된 승인을 적는다: ADR-038 적용 세부 6의 (4), 이 항목의 수용 기준). `approval_basis`는 더하지 않았다: 닫는 항목과 `merge` 항목의 근거를 적는 field이고(R17) 이 항목은 닫지 않았다. 소유자의 글의 자리는 설명과 그 줄에 적었다.
+
+**gate 보고서를 고치는 일의 등급(총괄 agent에게 알린 것).** BL-202·BL-210·BL-101·BL-048이 `no`인 것은 "gate 보고서는 판정을 적은 기록이고 gate의 조건이 아니다"라는 총괄 agent의 결정이다(ADR-036 한계 17). ADR-038 뒤에는 그 보고서가 독립 reviewer 둘의 통과와 함께 전환의 근거가 되어 전보다 무겁다. 등급은 바꾸지 않았다(ADR-038 적용 세부 2와 6의 (2)가 gate 보고서를 싣는 PR을 보통의 PR로 다룬다). 한계 17에 주를 달았다.
+
+### 새 항목 하나: BL-234
+
+PR #51의 독립 리뷰 3차(0658bf6)에서 새 문맥의 Claude reviewer가 낸 low 둘 가운데 R1이다(reviewer의 처분: backlog). ADR-038 적용 세부 8은 유효한 전환 뒤의 실패 가운데 "판정한 commit에서 통과했고 뒤의 commit에서 처음 실패한 것"만 분명하게 지금 Phase의 결함으로 다루고, 그렇게 보이지 않는 것은 두 reviewer의 판정까지 무효인 전환의 길로 다룬다. commit이 들이지 않은 까닭으로 깨진 조건(예: 필수 provider를 쓸 수 없게 된 것)이 그 길로 간다. 같은 세부의 (나)가 드는 전환 gate 문서의 규칙은 그 경우를 지금 Phase의 일로 다룬다.
+
+| | |
+|---|---|
+| 분류 | NEEDS_APPROVAL, `decision`, Low, 목표는 관련 module을 바꿀 때(P3 종료 전까지 재평가) |
+| `decision`인 까닭 | 전환 뒤에 다음 Phase의 개발을 어디까지 멈추는가는 소유자에게 알린 열린 결정이다(ADR-038 한계 11). reviewer가 권한 대로 고치면 멈추는 범위가 좁아진다: 그 범위를 agent가 정하지 않는다. 애매하면 더 엄한 쪽이다(ADR-036 적용 세부 3) |
+| 줄 둘 | R1(low), 그리고 ADR-038의 낡은 문장 넷(reviewer의 지적이 아니다: 이 병합에서 찾았다). 낡은 문장은 R1의 답을 기다리지 않는다고 활성화 조건과 수용 기준에 적었다 |
+| 따로 된 `merge` 항목으로 나누지 않은 까닭 | 같은 문서의 같은 변경에서 고칠 것이고, 승인된 gate 절차의 ADR을 고치는 그 PR은 어느 쪽이든 merge 때 명시 승인을 받는다 |
+
+같은 리뷰의 R2(OPS-012의 증거 README의 회차 표가 1차만 적었다)는 그 README에서 고쳤다: 표에 2차와 3차를 더하고 "2차는 아직 없다"는 문장을 고쳤다. 그 파일의 다른 곳과 그 directory의 다른 파일(`allow.json`, `phrases.json`, `canonical.json`, `survey.md`, 저장한 출력)은 건드리지 않았다.
+
+### task OPS-012의 기록
+
+`main`의 task OPS-012는 IN_REVIEW였다. 채운 값(총괄 agent가 준 것이고, `main`의 run과 두 tree는 구현 agent가 적을 때 다시 조회했다):
+
+| field | 값 |
+|---|---|
+| `status` | DONE |
+| `pr` | PR #51, merge되었다 |
+| `ci` | 0658bf6: job 다섯 모두 성공(linux amd64 go/web/docs 3m18s, integration 14m53s, e2e 2m25s, compose 1m10s, macos arm64 go 7m31s) |
+| `review` | 3차(둘 다 0658bf6): Codex CLI PASS(앞의 지적 아홉이 모두 닫힘, 새 지적 없음), 새 문맥의 Claude reviewer PASS(N1–N3 닫힘, 새 low R1·R2: 둘 다 backlog) |
+| `merged` | YES, squash merge commit 05edcbb31975948e310533772c36a297db125845. `main`의 tree가 0658bf6의 tree(c8321628c9ca064382126805590f584b69f44306)와 같다 |
+| `main_verified` | YES, run 51510717117: completed, success(2026-12-24T04:53:20Z). linux amd64의 job 넷은 success이고 macos arm64 (go)는 그 run에서 skipped로 적혀 있다 |
+
+앞 회차의 기록(1차·2차의 판정, d7b2a9f와 7f7089f의 CI)은 그 field 안에 그대로 두었다. `implemented`·`tested`·`approval`은 바꾸지 않았다.
+
+### 7차의 낮은 지적
+
+| 지적 | 고친 것 |
+|---|---|
+| L28 (Codex CLI) | BL-140의 "앞 round의 변형 119개"의 목록은 둘이다: `mutation_check.txt` 104개, `mutation_check_r4.txt` 15개, 겹치지 않는다(`mutation_lists_8.txt`). BL-140의 note와 위 "7차: 고친 결과"의 그 줄에 적었다. `ready_inputs_7.txt`(61·70·74행이 첫 목록만 적는다)는 7차에 읽은 기록이라 고치지 않았다 |
+| R7-1 (새 문맥의 Claude) | registry 규칙 3에 문장을 더했다: 오늘 시작할 수 있다고 적힌 항목이 드는 출처와 그 항목이 드는 도구가 읽는 입력은 작업 tree나 원격의 ref에서 닿아야 한다. 닿지 않는 것을 읽어야 하는 구절과 줄은 그것을 기다리는 항목으로 옮기고, 저장소에 없는 도구를 드는 줄은 그 사실과 그 도구 없이 무엇을 하는지를 note에 적는다. 읽기이고 규칙 검사가 보지 않는다. ADR-036은 이 회차에 어차피 고치고 있어 적용 세부 12 (다)에도 같은 주를 달았다. BL-233에는 더하지 않았다(다른 물음이다) |
+| R7-2 | 두 Mac 동기화 측정의 도구(`bench.py`와 함께 쓰는 script들)가 2026-12-24에 개발 장비에, 저장소 밖에 남아 있다는 것이 확인되었다. **총괄 agent가 확인해 알린 사실이고 구현 agent가 본 것이 아니다.** BL-189의 `start_reading`과 note, BL-123의 그 줄에 적었다. 장비와 경로는 적지 않았다. 저장소와 원격에 없다는 것은 그대로이고 보존은 BL-123의 줄이다 |
+| R7-3 | BL-123의 수용 기준에 옛 Compose 입력이 남아 있지 않은 경우의 갈래를 더했다(그렇게 적히고, 닫을지는 소유자에게 묻는다). 있던 문장은 고치지 않았다 |
+| R5-6 | low로 열려 있다(reviewer가 낸 그대로). 처분은 그대로다 |
+| 관찰 셋 | 장부에 적었다. 고친 것은 없다 |
+
+### 수와 검사 (고친 뒤)
+
+항목 234개(BL-234가 새것), 열린 것 190개(결정 필요 89, `merge` 52, `no` 49). 있던 항목 가운데 글이 바뀐 것 10개(BL-015, BL-028, BL-076, BL-102, BL-123, BL-140, BL-189, BL-193, BL-202, BL-210), 상태·우선순위·목표·승인 필요 여부가 바뀐 것 0개(BL-102 안의 줄 하나의 상태가 바뀌었다). 묶인 줄 1303개. `authorization_reading` 101개(묶인 부분을 적은 것 13개). 규칙 검사 0건(예외 넷 그대로), 보존 대조 0건: 후보 379개 가운데 217개는 실어서, 80개는 글자 그대로 있어서 보존되고 82개는 닫힌 항목의 것이다. 옮겼다고 적은 구절 56(다른 항목으로 26, `main`에서 끝난 것 22, 바뀐 것 8: BL-102의 구절 하나가 늘었다). 줄이 여러 항목에 있는 후보 30쌍. 앞의 여덟 상태의 수용 기준 구절 503개 가운데 457개는 같은 항목에, 3개는 다른 열린 항목에 글자 그대로 있고, 11개는 닫힌 항목의 것이며, 32개는 글이 달라져 손으로 적었다. ADR 한계 줄의 대조는 `main` 05edcbb에 대어 같은 줄 306, 고쳐진 줄 13, 더해진 줄 0이다(`main`이 ADR-029와 ADR-035에 단 주는 한계의 줄을 바꾸지 않았다. `main`은 ADR-018과 ADR-020에도 주를 달았는데 이 대조는 그 둘을 읽지 않는다: script가 승인 commit과 함께 목록에 둔 ADR만 본다). 지시 22의 범위는 그대로다(빠진 것 0).
+
+**검사에서 바꾼 것.** 규칙 검사의 code와 설명은 바꾸지 않았다. 보존 대조가 견주는 상태에 2f77ec3을 더했다(그 한 줄이 이 회차에 검사 script에서 바뀐 전부다). 손으로 적은 표(`conservation_map.json`)는 바꾸지 않았다: 이 회차에 고친 수용 기준은 문장을 더한 것 하나(BL-123)이고 있던 구절은 글자 그대로다. `scripts/`, `.github/`, `policies/`, 헌법, `Makefile`은 건드리지 않았다.
+
+**총괄 agent의 지시와 달리 되었거나 내가 고른 것.** (1) 지시는 충돌이 `context/PROJECT_STATUS.md` 하나라고 보았으나 AGENTS.md도 충돌했다(task OPS-012의 증거 README도 둘이라고 적고 있었다): 두 쪽의 글을 글자 그대로 두었다. (2) BL-102는 닫지 않고 줄였다(지시가 둘 가운데 registry의 규칙에 맞는 쪽을 고르라고 했다). (3) R1은 `decision`으로 등록했다(지시는 backlog 항목으로 등록하라고만 했다). (4) R7-1은 규칙 3과 ADR-036 세부 12 (다) 두 곳에 적었다. (5) `ready_inputs_7.txt`는 고치지 않고 새 출력(`mutation_lists_8.txt`)을 두었다. (6) OPS-012의 증거 README에서 머리의 "재리뷰는 아직 없다"는 고치지 않았다(지시는 표와 그 아래 문장이었다): 고친 문단이 그 사실을 적는다.
 
 ## 이 증거가 보이지 않는 것
 

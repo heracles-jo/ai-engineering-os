@@ -1,9 +1,9 @@
-conservation check of context/BACKLOG.yaml (233 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6
+conservation check of context/BACKLOG.yaml (234 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        217  carried in source_acceptance
         82  closed: the item rests on its verification_evidence
         80  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 55 (to another item 26, done on main 22, replaced 7)
+      clauses recorded as moved inside a carried text: 56 (to another item 26, done on main 22, replaced 8)
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
@@ -36,6 +36,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-025 p0:openapi-examples-missing: "규칙을 다시 켤지 정한다." -> BL-205
       - BL-036 p0:threat-model-planned-controls: "각 위협의 상태가 '구현'이 되고 그 줄에 통과한 test가 적힌다." -> BL-221
       - BL-102 sync_gate:p1-gate-prd-targets-not-measured: "동시 사용자 5·Worker 3 조건(또는 소유자가 정한 줄인 조건)의 p95 둘과 CPU가 증거에 있거나" -> BL-210
+      - BL-102 sync_gate:p1-gate-known-limits-pending-acceptance: "gate 승인 기록이 한계마다 '받아들임' 또는 'backlog 항목'을 적는다." -> replaced
       - BL-047 sync_gate:p1-gate-linux-real-device-smoke: "소유자의 결정이 gate 기록에 있다." -> BL-211
       - BL-102 sync_gate:p1-gate-prd27-combined-idle-memory: "Compose stack(Control Plane, PostgreSQL, 화면)의 합산 idle 메모리가 장비 사양과 함께 증거에 있고 4GB와 비교되어 있다." -> BL-210
       - BL-102 sync_gate:p1-gate-control-plane-rss-second-mac: "두 Mac에서 같은 binary·같은 단계로 시간에 따른 RSS를 재어 차이의 원인(Go runtime, 긴 실행, 장비)을 적는다." -> BL-211
@@ -97,9 +98,9 @@ E  candidates of open items whose member lines are in another item as well: 30 p
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
-C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews): 489 distinct clauses of 192 items
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
         32  hand table
-       443  same item
+       457  same item
         11  the item is closed now
          3  word for word in another open item
       - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main

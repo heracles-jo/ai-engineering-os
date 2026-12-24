@@ -1,4 +1,4 @@
-registry_rules_check: 233 items, 59 tasks
+registry_rules_check: 234 items, 60 tasks
 R01  ok    ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists
       flagged: 0
 R02  ok    an open item has priority, target phase, milestone, activation condition and acceptance criteria; a closed item has verification_evidence and none of those
@@ -331,7 +331,7 @@ R25 statements (start_reading), as the items carry them: 6
       - BL-086 (READY) 두 Mac: 줄이 "실제 두 Mac 재실행: 뒤에 했다"고 적는다: 이미 한 일의 기록이다
       - BL-109 (READY) Windows, 실제 keychain: 한 줄("root로 도는 서버, 다른 git version, 실제 keychain, 실제 두 process, Windows의 openable")이 다섯을 함께 든다: 지금의 장비에서 볼 수 있는 셋(root로 도는 서버, 다른 git version, 실제 두 process)이 이 항목의 일이고, 실제 keychain의 몫은 BL-045에, Windows의 몫은 BL-035에 줄로 더했다
       - BL-114 (READY) 계정: e2e가 쓰는 시험 DB의 사용자 계정이다(test가 만든다): 외부 서비스나 소유자의 계정이 아니다
-      - BL-189 (READY) 두 대, 실제 Mac: 소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다
+      - BL-189 (READY) 두 대, 실제 Mac: 소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다. 재는 도구(bench.py와 함께 쓰는 script들)는 2026-12-24에 개발 장비에, 저장소 밖에 남아 있는 것이 확인되었다(총괄 agent가 확인해 알렸다). 저장소와 원격 ref에는 없고 그 보존은 BL-123의 줄이다
       - BL-189 (READY) 소유자가: 소유자가 이미 한 승인과 정한 것을 인용한 문장이다(지시 26 §2의 12초 방식): 기다리는 답이 아니다
       - BL-189 (READY) 소유자의: 지시 26 §2가 받아들인 것 밖의 경우가 나오면 `decision` 항목으로 올린다는 문장이다: 지금 기다리는 답이 아니다
 R26 readings (authorization_reading), as the items carry them: 101
@@ -474,18 +474,18 @@ R26 readings (authorization_reading), as the items carry them: 101
           실제 provider, 실제 호출: P2의 roadmap task가 요구하는 검증이다: BL-227의 승인 뒤에 한다
           bound to BL-227: provider의 실제 호출로 하는 검증(P2-002–P2-004)
           bound to BL-164: P2-005의 사람 없이 실행하는 자동화 경로
-      - BL-193 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 있다: P4-000은 ADR-020 C3·C6·C8의 답이 먼저다(자체 개발 runbook이 그렇게 적는다): BL-166에 묶었다. P4 진입의 승인은 사람 gate다(활성화 조건)
+      - BL-193 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 있다: P4-000은 ADR-020 C3·C6·C8의 답이 먼저다(자체 개발 runbook이 그렇게 적는다): BL-166에 묶었다. P4 진입은 P3→P4 전환의 조건이 채워진 뒤다(활성화 조건, ADR-038 결정 5. 2026-12-24 전의 글은 "P4 진입의 승인은 사람 gate다"였다: 소유자 지시 31)
           bound to BL-166: P4-000 전부(이 저장소를 관리 대상 project로 등록하는 것)
       - BL-198 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           smoke: package의 이름(internal/gatesmoke)과 그 단계다
       - BL-199 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-202 (no) approved value: 없다: gate 보고서의 사실을 적는 문장 둘을 고친다(PR #48의 리뷰 회차, 다시 잴 목록의 행). 판정을 바꾸지 않는다. gate 보고서(context/gates/P1_GATE.md)는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 두었다: Phase의 승인은 소유자의 것이고 BL-102가 묻는다. 독립 리뷰 4차의 관찰 O2가 이 읽기를 적었고(판정하지 않았다), 총괄 agent가 `no`로 두기로 정했다(2026-12-24, ADR-036 한계 17: gate 보고서는 판정을 적은 기록이고 조건을 정한 글이 아니다. 등록할 때의 판단이며 승인이 아니다) | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
+      - BL-202 (no) approved value: 없다: gate 보고서의 사실을 적는 문장 둘을 고친다(PR #48의 리뷰 회차, 다시 잴 목록의 행). 판정을 바꾸지 않는다. gate 보고서(context/gates/P1_GATE.md)는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 두었다: 2026-12-24 전의 글은 여기에 "Phase의 승인은 소유자의 것이고 BL-102가 묻는다"고 적었다: 소유자 지시 31(ADR-038) 뒤에는 gate의 통과가 gate 보고서를 본 독립 reviewer 둘의 판정이고, gate 보고서를 싣는 PR은 보통의 PR과 같이 독립 리뷰 둘과 merge 조건을 지난다(ADR-038 적용 세부 2·6). 그래서 `no` 그대로다. gate의 조건을 약하게 하거나 빼는 글은 이 항목의 일이 아니다(사용자 승인: ADR-038 결정 6의 8). 독립 리뷰 4차의 관찰 O2가 이 읽기를 적었고(판정하지 않았다), 총괄 agent가 `no`로 두기로 정했다(2026-12-24, ADR-036 한계 17: gate 보고서는 판정을 적은 기록이고 조건을 정한 글이 아니다. 등록할 때의 판단이며 승인이 아니다) | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-203 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-204 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: Compose fixture에서 한다. 되살리는 key(CA·서명·gateway key)는 fixture의 것이다: 운영의 key나 소유자의 keychain이 아니다 | pending decision: 없다: 지금 있는 명령과 role로 가지 못하는 단계(backup용 DB role의 신설, 배포 구성이나 scripts/의 변경)는 이 항목에서 하지 않고 `decision`으로 올린다고 적혀 있다
       - BL-207 (merge) approved value: 있다, 소유자의 글이 든다: 검토 대상 가운데 안정화 시간을 바꾸는 것("변경 패턴별 안정화 시간 최적화", "Adaptive Debounce")은 지시 26 §2가 승인한 12초 대기를 고칠 수 있다. 그 검토와 권장 목표(5–10초)는 같은 지시의 §3이 소유자의 말로 정했다. 바꾼 값은 ADR에 적히고 그 PR은 merge 때 승인을 기다린다(`merge`). 30초 요구사항과 N26·N27의 예외 범위는 바꾸지 않는다고 적혀 있다 | real execution: 있다: 소유자의 Mac 두 대에서 잰다(지금 있는 장비) | pending decision: 없다: 새 외부 library나 서버 계약의 변경이 필요한 대상은 이 항목에서 하지 않고 `decision`으로 올린다고 적혀 있다
           두 대, 실제 Mac: 지금 있는 소유자의 Mac 두 대다
       - BL-208 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-210 (no) approved value: 없다: 다시 잰 값으로 gate 보고서의 Exit Criterion 17과 gate 항목 8의 문장을 고쳐 적는다. 제품의 Compose 정의와 code, PRD의 목표값은 바꾸지 않는다. gate 보고서(context/gates/P1_GATE.md)는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 두었다: Phase의 승인은 소유자의 것이고 BL-102가 묻는다. 독립 리뷰 4차의 관찰 O2가 이 읽기를 적었고(판정하지 않았다), 총괄 agent가 `no`로 두기로 정했다(2026-12-24, ADR-036 한계 17: gate 보고서는 판정을 적은 기록이고 조건을 정한 글이 아니다. 등록할 때의 판단이며 승인이 아니다) | real execution: 있다: 두 Mac과 기준 장비에서 잰다(소유자의 장비, P1 gate의 측정이 돌던 곳). 항목은 P1-003J가 main에서 확인되기를 기다리는 BLOCKED다 | pending decision: 없다: 조건을 줄여 재는 것은 소유자가 그렇게 정한 때뿐이라고 적혀 있다(BL-102). 이 항목은 조건을 줄이지 않고 재며, PRD의 목표값이 gate의 "측정"에 드는지의 답(BL-102)은 판정에 쓰일 뿐 재는 일을 막지 않는다
+      - BL-210 (no) approved value: 없다: 다시 잰 값으로 gate 보고서의 Exit Criterion 17과 gate 항목 8의 문장을 고쳐 적는다. 제품의 Compose 정의와 code, PRD의 목표값은 바꾸지 않는다. gate 보고서(context/gates/P1_GATE.md)는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 두었다: 2026-12-24 전의 글은 여기에 "Phase의 승인은 소유자의 것이고 BL-102가 묻는다"고 적었다: 소유자 지시 31(ADR-038) 뒤에는 gate의 통과가 gate 보고서를 본 독립 reviewer 둘의 판정이고, gate 보고서를 싣는 PR은 보통의 PR과 같이 독립 리뷰 둘과 merge 조건을 지난다(ADR-038 적용 세부 2·6). 그래서 `no` 그대로다. gate의 조건을 약하게 하거나 빼는 글은 이 항목의 일이 아니다(사용자 승인: ADR-038 결정 6의 8). 독립 리뷰 4차의 관찰 O2가 이 읽기를 적었고(판정하지 않았다), 총괄 agent가 `no`로 두기로 정했다(2026-12-24, ADR-036 한계 17: gate 보고서는 판정을 적은 기록이고 조건을 정한 글이 아니다. 등록할 때의 판단이며 승인이 아니다) | real execution: 있다: 두 Mac과 기준 장비에서 잰다(소유자의 장비, P1 gate의 측정이 돌던 곳). 항목은 P1-003J가 main에서 확인되기를 기다리는 BLOCKED다 | pending decision: 없다: 조건을 줄여 재는 것은 소유자가 그렇게 정한 때뿐이라고 적혀 있다(BL-102). 이 항목은 조건을 줄이지 않고 재며, PRD의 목표값이 gate의 "측정"에 드는지의 답(BL-102)은 판정에 쓰일 뿐 재는 일을 막지 않는다
           BL-102: 조건을 줄이는 것과 판정의 읽기는 소유자의 것이라고 적은 것이다: 이 항목은 그 답 없이 잰다
           두 Mac: 재는 장비다: 소유자의 Mac 두 대가 지금 있다
       - BL-212 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
@@ -509,13 +509,13 @@ exceptions used: 4
       - R12 P1-003D: main의 기록이다(DONE, 2026-12-22): 값의 뜻은 N/A이고 첫 낱말만 빠졌다. 이 변경은 다른 task의 기록을 고치지 않는다 [tracked by BL-037]
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
-      items = 233
-      open = 189
+      items = 234
+      open = 190
       PARTIALLY_IMPLEMENTED = 4
       READY = 19
       SCHEDULED = 55
       BLOCKED = 23
-      NEEDS_APPROVAL = 88
+      NEEDS_APPROVAL = 89
       VERIFIED_DONE = 17
       DUPLICATE = 4
       SUPERSEDED = 6
@@ -524,14 +524,14 @@ counts:
       open_Critical = 2
       open_High = 34
       open_Medium = 77
-      open_Low = 70
+      open_Low = 71
       open_Enhancement = 6
-      open_decision = 88
+      open_decision = 89
       open_merge = 52
       open_no = 49
       decision_P1 = 29
       decision_later_phase = 56
-      decision_module = 3
+      decision_module = 4
       open_target_P1 = 49
       open_target_P2 = 74
       open_target_P3 = 23
@@ -539,12 +539,12 @@ counts:
       open_target_P5 = 6
       open_target_P6 = 2
       open_target_P7 = 10
-      open_target_관련 모듈 변경 시 = 15
+      open_target_관련 모듈 변경 시 = 16
       open_with_task = 45
       tasks_linked = 25
-      members = 1301
+      members = 1303
       candidates_registered = 379
-      tasks = 59
+      tasks = 60
 not checked by a program (applied by reading; the reading is in the items):
       - whether the quoted words of an approval cover the item's content (R17 checks only that the words stand where the item says)
       - whether an item is `decision` or `merge` where the content is at the boundary (ADR-036 limit 10)

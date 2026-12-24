@@ -1,0 +1,19 @@
+The two lists of the 119 mutations of P1-004C that BL-140 ("앞 round의 변형 119개") names. Read once on 2026-12-24 (main 05edcbb merged in).
+Not a check: the output of one reading. A mutant line is a line of the form "<name>  <unit|cli|drill>  <what it changes> -- <KILLED|SURVIVED>".
+
+command (python3, from the repository root):
+  import re
+  for fn in ("mutation_check.txt", "mutation_check_r4.txt"):
+      t = open("context/evidence/P1-004C/" + fn, encoding="utf-8").read()
+      names = [m.group(1) for m in re.finditer(r"^(\S+)\s+(unit|cli|drill)\s+.* -- (KILLED|SURVIVED)", t, re.M)]
+      print(fn, len(names), len(set(names)))
+
+context/evidence/P1-004C/mutation_check.txt      mutant lines: 104   distinct names: 104
+context/evidence/P1-004C/mutation_check_r4.txt   mutant lines: 15    distinct names: 15
+names in both lists: 0
+names in either list: 119
+
+Both files say in their heads that the script that made the mutants is not in the repository
+(mutation_check_r4.txt line 13: "The script (mutate4.py) is not in the repository; what each mutant changes is named on its line.";
+line 14: "The 104 mutants of the earlier rounds were not run again at this commit.").
+The seventh round's reading (ready_inputs_7.txt lines 61, 70, 74) named the first list only: that file is the record of that reading and is not rewritten.
