@@ -1,5 +1,5 @@
-끝내기 전에 돌린 검사 (2026-12-24 11:37 KST, 구현 agent). commit ca6a8b9(agent/OPS-009-1: 독립 리뷰 4차 뒤의 5차 수정. main cb37a8b 위다)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일, OPS-009의 delivery(implemented·tested·review), 그리고 감사 보고와 지적 장부(review_findings.json)에서 R4-7의 처분을 적은 문장 하나씩만 바꾼다: 그 commit의 내용에서 규칙 검사·보존 대조·validator·docs-check를 다시 돌려 저장해 둔 출력과 같음을 확인했다.
-앞선 실행의 기록은 이 파일의 앞 판에 있다: commit d8727b5(6d17a72의 내용: 항목 214개, 열린 것 170개), commit 4bad3f6(7102ea5의 내용: 항목 207개, 열린 것 158개), commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
+끝내기 전에 돌린 검사 (2026-12-24 12:40 KST, 구현 agent). commit be6debb(agent/OPS-009-1: 독립 리뷰 5차 뒤의 6차 수정. main cb37a8b 위다)의 내용에서 돌렸다. 이 파일을 더한 commit은 이 파일과 OPS-009의 delivery(implemented·tested·review)만 바꾼다: 그 commit의 내용에서 규칙 검사·보존 대조·validator를 다시 돌려 저장해 둔 출력과 같음을 확인했다. 끝의 확인은 branch의 끝(push된 commit)에서 다시 해 PR에 적는다: 이 파일은 그 commit의 이름을 스스로 적을 수 없다.
+앞선 실행의 기록은 이 파일의 앞 판에 있다: commit 880a61b(ca6a8b9의 내용: 항목 229개, 열린 것 185개), commit d8727b5(6d17a72의 내용: 항목 214개, 열린 것 170개), commit 4bad3f6(7102ea5의 내용: 항목 207개, 열린 것 158개), commit a7925df(3b208fc의 내용: 항목 201개, 열린 것 147개), commit 0788a4f(3061e46의 내용: 항목 181개), commit a355138(main 06ebcd3 위의 내용: 항목 176개).
 저장해 둔 출력(registry_rules_check.txt, conservation_check.txt, conservation_table.json, adr_limits_check.txt, instruction22_reach.txt)은 그 commit에 들어 있고, 아래의 실행은 commit 뒤에 깨끗한 worktree에서 다시 돌려 그 파일들과 글자까지 같음을 확인한 것이다(diff -q: 다섯 모두 차이 없음).
 
 $ python3 scripts/validate_bundle.py   (main의 검사 그대로다: 이 변경은 scripts/를 바꾸지 않는다. registry는 JSON으로 읽히고 겹친 key가 없다는 것까지 본다)
@@ -8,7 +8,7 @@ exit 0
 
 $ mise exec -- make docs-check   (끝의 줄들)
 ----------------------------------------------------------------------
-Ran 66 tests in 57.897s
+Ran 66 tests in 58.179s
 
 OK
 exit 0
@@ -23,10 +23,10 @@ exit 0 (출력 없음)
 $ git diff --stat origin/main..HEAD -- scripts .github policies Makefile docs/PROJECT_CONSTITUTION.md | wc -l
 0   (이 변경은 그 경로를 바꾸지 않는다)
 
-$ git diff --stat d8727b5..HEAD -- AGENTS.md CLAUDE.md GEMINI.md prompts | wc -l
-0   (5차 수정은 gate 파일을 더 고치지 않았다. 이 변경 전체가 그 파일들에 더한 줄은 앞 round의 것 그대로다)
+$ git diff --stat 880a61b..HEAD -- AGENTS.md CLAUDE.md GEMINI.md prompts | wc -l
+0   (6차 수정은 gate 파일을 더 고치지 않았다. 5차도 그랬다: d8727b5..HEAD로 세어도 0이다. 이 변경 전체가 그 파일들에 더한 줄은 앞 round의 것 그대로다)
 
-$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md d8727b5:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+$ git rev-parse origin/main:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md HEAD:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md 880a61b:context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
 세 값이 같다(blob 4efdafc7…). sha256의 앞 16자리: 3de00095bd9d83c2(앞 판의 값과 같다)
 
 $ python3 context/evidence/OPS-009/registry_rules_check.py   (규칙마다의 결과. 전체 출력은 registry_rules_check.txt와 같다)
@@ -60,7 +60,7 @@ R27  ok  a clause recorded as moved to another item (`moved` with `to`) does not
 R19 statements (protected_reading), as the items carry them: 63
 R24 statements (phase_reading), as the items carry them: 17
 R25 statements (start_reading), as the items carry them: 6
-R26 readings (authorization_reading), as the items carry them: 98
+R26 readings (authorization_reading), as the items carry them: 99
 exceptions used: 4
       - R05 BL-073: 소유자가 지시 21·22로 이 일의 task(P1-003G)와 일정(P3의 다중 Worker orchestration 설계 때 시작)을 직접 정했다. 설계의 선택이 소유자의 결정을 기다려 상태는 NEEDS_APPROVAL이다 [tracked by BL-073]
       - R05 BL-155: task OPS-005는 이 registry 전에 있던 제안 task이고 그 수용 기준이 "제안을 ADR로 내고 승인받는다"이다: 개발로 편입한 것이 아니라 이 물음을 소유자에게 내는 task다 [tracked by BL-155]
@@ -68,19 +68,21 @@ exceptions used: 4
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 total flagged: 0
 exit 0
-고치기 전(commit d8727b5의 내용에 commit e1b821d의 검사 R01–R27을 돌린 것)의 출력은 registry_rules_check_before5.txt다: total flagged 275, exit 1
-(R23 127, R26 92, R22 21, R24 20, R25 11, R21 2, R06 1, R19 1). 5차에서 더한 것은 R23–R27이고 R06·R19·R21·R22를 고쳤다. 검사 script는 e1b821d의 것 그대로다(ca6a8b9는 고치지 않았다).
+6차에는 규칙을 더하지도 고치지도 않았다: 설명(R06, R23, R24, R25, R26)과 출력 끝의 "not checked by a program"을 code가 보는 것에 맞췄다. 고치기 전(commit 880a61b의 registry, 29075bd에서 돌렸다)에도 total flagged 0이었다: 6차가 고친 결함은 이 검사가 보는 꼴이 아니다(실제 수용 기준이 옆에 적은 읽기와 어긋나는 것: README "6차").
+5차에서 고치기 전(commit d8727b5의 내용에 commit e1b821d의 검사 R01–R27을 돌린 것)의 출력은 registry_rules_check_before5.txt다: total flagged 275, exit 1
+(R23 127, R26 92, R22 21, R24 20, R25 11, R21 2, R06 1, R19 1). 5차에서 더한 것은 R23–R27이고 R06·R19·R21·R22를 고쳤다.
 4차 전(commit 4bad3f6의 내용, 그때의 검사 R01–R22)의 출력은 registry_rules_check_before4.txt다: total flagged 124. 3차 전(commit a7925df의 내용, 그때의 script)의 출력은 registry_rules_check_before.txt다: total flagged 86.
-R26의 읽기(authorization_reading)는 검사가 아니다: 작성자가 commit ca6a8b9에서 열린 `no` 48개와 `merge` 50개를 구절과 줄마다 한 번 끝까지 읽은 기록이고, R26은 그것이 적혀 있는지와 꼴만 본다(ADR-036 한계 15).
+R26의 읽기(authorization_reading)는 검사가 아니다: 작성자가 5차(commit ca6a8b9)에 열린 `no`와 `merge` 항목을 구절과 줄마다 한 번 끝까지 읽은 기록이고(지금 `no` 48개, `merge` 51개), 6차에 글이 바뀐 항목의 읽기를 다시 했다. R26은 그것이 적혀 있는지와 꼴만 본다(ADR-036 한계 15).
+6차에 한 번 훑은 것(닫힌 줄의 말, 옮긴 쌍, 결정 항목의 갈래, READY 항목의 출처, gate 전체를 요구하는 항목)도 읽기이고 검사가 아니다: 읽은 것과 수는 README의 "6차: 고친 결과"에 있다.
 
 counts:
-      items = 229
-      open = 185
+      items = 231
+      open = 187
       PARTIALLY_IMPLEMENTED = 4
       READY = 19
       SCHEDULED = 54
-      BLOCKED = 21
-      NEEDS_APPROVAL = 87
+      BLOCKED = 22
+      NEEDS_APPROVAL = 88
       VERIFIED_DONE = 17
       DUPLICATE = 4
       SUPERSEDED = 6
@@ -88,17 +90,17 @@ counts:
       REJECTED = 1
       open_Critical = 2
       open_High = 34
-      open_Medium = 76
-      open_Low = 67
+      open_Medium = 77
+      open_Low = 68
       open_Enhancement = 6
-      open_decision = 87
-      open_merge = 50
+      open_decision = 88
+      open_merge = 51
       open_no = 48
       decision_P1 = 29
-      decision_later_phase = 55
+      decision_later_phase = 56
       decision_module = 3
       open_target_P1 = 49
-      open_target_P2 = 70
+      open_target_P2 = 72
       open_target_P3 = 23
       open_target_P4 = 10
       open_target_P5 = 6
@@ -107,37 +109,37 @@ counts:
       open_target_관련 모듈 변경 시 = 15
       open_with_task = 45
       tasks_linked = 25
-      members = 1293
+      members = 1296
       candidates_registered = 379
       tasks = 59
 
 $ python3 context/evidence/OPS-009/conservation_check.py --table <file>   (요약 줄. 전체 출력은 conservation_check.txt, 표는 conservation_table.json과 같다)
-conservation check of context/BACKLOG.yaml (229 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5
+conservation check of context/BACKLOG.yaml (231 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b
 A  candidates of open items and their own acceptance text: 379 rows
        216  carried in source_acceptance
         82  closed: the item rests on its verification_evidence
         81  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 47 (to another item 22, done on main 22, replaced 3)
+      clauses recorded as moved inside a carried text: 53 (to another item 24, done on main 22, replaced 7)
 B  member lines of the candidates, matched by their source: 978 rows
        276  bare id in the item of the candidate
          8  bare id, the only candidate with a member of that id
          1  hand table
        693  qualified
-E  candidates of open items whose member lines are in another item as well: 28 pairs
-C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews): 419 distinct clauses of 175 items
-        29  hand table
-       376  same item
+E  candidates of open items whose member lines are in another item as well: 29 pairs
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews): 467 distinct clauses of 190 items
+        31  hand table
+       422  same item
         11  the item is closed now
          3  word for word in another open item
 D  items whose title changed since the first audit: 54 (old and new titles are in the table)
 flagged: 0
 exit 0
-견주는 상태에 d8727b5(4차 리뷰가 읽은 commit)를 더했다(conservation_check.py의 STATES: ca6a8b9에서). 그 상태를 더해 d8727b5의 기록에 돌렸을 때 걸린 것은 없었다. 4차 전(commit 4bad3f6의 내용)의 출력은 conservation_check_before4.txt다: flagged 14, exit 1 (B 9, E 5).
+견주는 상태에 880a61b(5차 리뷰가 읽은 commit)를 더했다(conservation_check.py의 STATES: be6debb에서. d8727b5는 5차에 더했다). 4차 전(commit 4bad3f6의 내용)의 출력은 conservation_check_before4.txt다: flagged 14, exit 1 (B 9, E 5).
 
 $ python3 context/evidence/OPS-009/instruction22_reach.py   (출력은 instruction22_reach.txt와 같다)
-items 229 | open 185 | closed 44
-related_requirements: with ids 224 | empty with a reason 5
-ids per item: {0: 5, 3: 90, 6: 79, 9: 16, 12: 27, 15: 4, 18: 4, 21: 3, 27: 1}
+items 231 | open 187 | closed 44
+related_requirements: with ids 226 | empty with a reason 5
+ids per item: {0: 5, 3: 91, 6: 80, 9: 16, 12: 27, 15: 4, 18: 4, 21: 3, 27: 1}
 tasks that name items: 26 | items that name a task: 47
 P1-003F TODO -> BL-072 SCHEDULED Medium P2 | P2 종료 전 | approval merge | requirements REQ-008,POL-008,AT-008
 P1-003G TODO -> BL-073 NEEDS_APPROVAL High P3 | P3 종료 전, 그리고 여러 Agent·팀 환경에서 공유 설정의 동시 변경을 본격적으로 운영하기 전 | approval decision | requirements REQ-008,POL-008,AT-008
@@ -159,10 +161,10 @@ exit 2
 ## 제안한 registry 검사를 이 변경의 두 파일에 한 번 돌린 것 (one-off)
 
 registry와 task 목록의 어긋남을 거부하는 검사는 이 변경에 없다(ADR-036 적용 세부 9: 검증 script의 변경이라 따로 소유자의 승인을 기다린다, BL-181).
-commit ca6a8b9의 파일을 임시 directory에 풀고(git archive HEAD), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다(끝은 e1f8cf8 그대로다).
+commit be6debb의 파일을 임시 directory에 풀고(git archive HEAD), scripts/validate_bundle.py만 branch agent/OPS-009-2의 끝(e1f8cf8)의 것으로 바꿔 돌렸다. 그 branch는 건드리지 않았다(끝은 e1f8cf8 그대로다).
 
 $ (임시 directory에서) python3 -I scripts/validate_bundle.py   # agent/OPS-009-2(e1f8cf8)의 scripts/validate_bundle.py
-PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 229 items, 185 open. This validator checks records and runs no product tests.
+PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED. Backlog: 231 items, 187 open. This validator checks records and runs no product tests.
 exit 0
 
 그 검사는 이 변경이 뒤에 적은 규칙(`decision`이면 NEEDS_APPROVAL, related_requirements, 심각도가 섞인 묶음, approval_basis, source_acceptance, protected_reading, READY의 조건, 줄마다의 basis, phase_reading, start_reading, authorization_reading)을 보지 않는다: 그것은 위의 읽기 전용 규칙 검사가 본다. 그 branch를 이 변경의 끝 위에 다시 만들 때 어느 규칙을 gate로 올릴지 정한다.
@@ -170,12 +172,12 @@ exit 0
 ## 읽기 전용 조회 (GitHub의 지금 상태)
 
 $ gh api 'repos/{owner}/{repo}/actions/runners' --jq '.total_count'   → 0
-$ gh pr view 48 --json state,headRefOid,mergeable   → OPEN, head d8727b5, MERGEABLE (5차의 commit 셋은 아직 원격에 없다: 총괄 agent가 push한다)
-$ git rev-parse origin/main   → cb37a8b (4차 수정 때와 같다. 그 CI run과 PR #37의 조회는 named_checks.txt의 끝과 이 파일의 앞 판에 있다)
+$ gh pr view 48 --json state,headRefOid,mergeable   → OPEN, head 880a61b, MERGEABLE (6차의 commit들은 아직 원격에 없다: 총괄 agent가 push한다)
+$ git rev-parse origin/main   → cb37a8b (4차·5차 수정 때와 같다. 그 CI run과 PR #37의 조회는 named_checks.txt의 끝과 이 파일의 앞 판에 있다)
 
 ## 개인 정보와 비밀의 검색
 
-$ git diff origin/main..HEAD 의 더해진 줄(55159줄)에서 home directory 경로, 임시 directory 경로, 계정 이름, e-mail 주소, 장비 이름, ssh 명령의 대상, 저장소 주소의 계정, 비밀 key의 꼴을 찾았다
-개인 장비의 경로·계정·e-mail·host 이름·token: 0건(대소문자 없이 찾으면 걸리는 여섯 줄은 "소문자 /users/<이름>"과 "SSO/users/teams"라는 낱말이다). IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 공개 library 둘뿐이다(후보 기록의 하나, PR #42의 승인 기록이 인용한 의존성 하나). "~/.claude", "~/.codex"는 도구의 설정 directory의 일반 이름이고 개인 경로가 아니다(BL-227과 BL-076의 글).
+$ git diff origin/main..HEAD 의 더해진 줄(56450줄)에서 home directory 경로, 임시 directory 경로, 계정 이름, e-mail 주소, 장비 이름, ssh 명령의 대상, 저장소 주소의 계정, 비밀 key의 꼴을 찾았다
+개인 장비의 경로·계정·e-mail·host 이름·token: 0건(계정 이름과 장비 이름은 대소문자 없이 찾아도 0건이다. 경로의 꼴을 대소문자 없이 찾으면 걸리는 줄은 "소문자 /users/<이름>"과 "SSO/users/teams"라는 낱말이다). IPv4 꼴은 127.0.0.1뿐이다(6번). github.com/ 뒤의 이름은 공개 library 둘뿐이다(후보 기록의 하나, PR #42의 승인 기록이 인용한 의존성 하나). "~/.claude", "~/.codex"는 도구의 설정 directory의 일반 이름이고 개인 경로가 아니다(BL-227과 BL-076의 글).
 
 돌리지 않은 것: 제품 test(make check, make test-integration, e2e). 이 변경은 제품 code를 바꾸지 않는다. CI는 PR의 최신 commit에서 본다.
