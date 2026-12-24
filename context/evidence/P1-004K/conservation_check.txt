@@ -1,11 +1,12 @@
-conservation check of context/BACKLOG.yaml (271 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+conservation check of context/BACKLOG.yaml (272 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
         79  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 65 (to another item 42, done on main 14, replaced 9)
+      clauses recorded as moved inside a carried text: 66 (to another item 43, done on main 14, replaced 9)
       - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
+      - BL-109 audit_trace:p1-004b-unverified: "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다" -> BL-272
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-091 audit_trace:p1-004b-open-lows-docs: "증거 README의 출처" -> BL-268
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
