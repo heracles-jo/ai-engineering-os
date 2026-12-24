@@ -1,0 +1,14 @@
+# 여섯 대상의 cross build와 vet (OPS-013, 2026-12-24)
+# commit: cb37a8b (origin/main)
+# 도구: go version go1.27.5 darwin/arm64 (mise)
+# 대상마다의 명령:
+#   GOOS=<os> GOARCH=<arch> CGO_ENABLED=0 GOFLAGS=-mod=readonly mise exec -- go build ./...
+#   GOOS=<os> GOARCH=<arch> CGO_ENABLED=0 GOFLAGS=-mod=readonly mise exec -- go vet ./...
+# 하지 않은 것: go vet -tags integration, test의 실행(다른 OS의 binary는 이 장비에서 돌지 않는다).
+# 이것이 뜻하는 것: BUILD_VERIFIED(ADR-040 결정 7). 그 대상에서 돈다는 뜻이 아니다.
+darwin/arm64 build_exit=0 vet_exit=0
+darwin/amd64 build_exit=0 vet_exit=0
+linux/amd64 build_exit=0 vet_exit=0
+linux/arm64 build_exit=0 vet_exit=0
+windows/amd64 build_exit=0 vet_exit=0
+windows/arm64 build_exit=0 vet_exit=0
