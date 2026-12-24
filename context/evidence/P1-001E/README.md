@@ -1,6 +1,6 @@
 # P1-001E 검증 · 2026-12-24
 
-BL-056 · POL-004 / AT-004 · base `b0eca3d` · PR #55 `agent/P1-001E-2` · macOS arm64, Go 1.27.5. 조정 agent가 `715eefa`에서 실제 loopback 전체 20회 통과를 기록했다. 그 코드의 `b1f6ae6` 독립 리뷰 1차는 A·B 모두 FAIL이다. 아래 구현자 수정본은 미커밋 상태다. 수정본의 실제 TCP 반복, 최신 CI, 재리뷰와 merge는 남아 있다.
+BL-056 · POL-004 / AT-004 · base `b0eca3d` · PR #55 `agent/P1-001E-2` · macOS arm64, Go 1.27.5. 조정 agent가 `715eefa`에서 실제 loopback 전체 20회 통과를 기록했다. 그 코드의 `b1f6ae6` 독립 리뷰 1차는 A·B 모두 FAIL이다. 1차 뒤의 구현자 수정은 `5b74c5c`로 commit되었고 조정 agent가 그 commit에서 실제 TCP 반복을 돌렸다(아래 "조정 agent의 실행 결과"). 독립 리뷰 2차는 `16339a8`에서 A·B 모두 PASS이고 그 head의 CI는 통과했다(아래 "독립 리뷰 2차와 기록"). 남은 것은 2차 뒤의 기록 commit을 두 reviewer가 다시 보는 것, 그 head의 CI, merge다. (2026-12-25에 기록 작성 agent가 이 단락의 끝 두 문장을 고쳤다. 앞의 글은 구현자가 수정본을 commit하기 전에 쓴 "아래 구현자 수정본은 미커밋 상태다. 수정본의 실제 TCP 반복, 최신 CI, 재리뷰와 merge는 남아 있다."였고 그 뒤에 지난 것이 되었다: 독립 리뷰 2차의 A의 N1, B의 R2-L2.)
 
 ADR-013 한계 25의 짧은 heartbeat·lease가 부하에 민감한 점을 다뤘다. ADR-036 결정 6과 적용 세부 3의 test 보완 범위다. ADR-039의 Reference 기반 구현 정책은 P2부터 적용한다. 변경은 test와 internal/testdb, 이 문서뿐이다. 실제 keychain을 사용하지 않았다. 설정 동기화는 1차 리뷰 뒤 두 test와 fixture를 수정했다. 작업 기록과 registry 갱신은 coordinator가 맡는다.
 
@@ -182,8 +182,8 @@ PR #55 `b1f6ae6a5a0a5aa42aefbf327688233f4c2a47ef`에 대한 독립 리뷰 A와 B
 | A-M1 medium 필수 · B-M2 medium 필수 | heartbeat 후 쓰기 기한 갱신 삭제가 gateway 전체를 통과했다. main의 두 전송은 검출했다. | G/lease_test.go의 가상 시계에 실제 liveController와 deadlineWriter를 연결했다. Hello와 각 heartbeat의 Ack 뒤 누적 설정 횟수를 단언한다. G/server_test.go의 주석과 두 전송의 준비 순서도 수정했다. B가 별도로 찾은 Hello 직후 두 배 lease도 별도 경계로 검사한다. |
 | A-M2 medium 필수 | 유실 사례가 재전송의 정상 Ack까지 거부했다. 실제 1/12회 실패, 당시 원인을 가릴 log가 없다. | W/renewal_test.go에서 발급·절단 stream, Hello의 인증서와 seq, Worker log를 함께 본다. 아래의 취소 실험으로 같은 경로를 만들었다. A의 단일 출력만으로 그때의 중단 지점은 모른다. |
 | A-M3 medium 필수 · B-M1 medium 필수 | B-L24의 수신 관찰이 400 ms에서 100 ms로 짧아졌다. 침묵 없이 늦게 읽으면 10초 뒤 실패한다. | W/renewal_test.go에서 Ack를 읽지 못한 채 갱신 Hello가 오면 새 시도에서 수신을 입증한다. 세 번 모두 놓치면 실패한다. |
-| A-M4 medium 필수 · B-L2 low 기록 필수 | 실제 동시 실행 증거와 설정 동기화 원인 분류가 없다. | 아래에 두 리뷰 실행, 코드 경로, 주입 실험과 test 수정 근거를 기록했다. 조정 agent의 수정 후 TCP 부하 실행은 남았다. |
-| A-L1 low 종료 전 필수 · B-L1 low 기록 필수 | 넘긴 작업이 registry에 연결되어 있지 않다. | 52행의 해당 파일·test와 gate smoke 호출 위치만 명확히 했다. 목록과 registry는 바꾸지 않았다. 조정 agent가 등록한다. |
+| A-M4 medium 필수 · B-L2 low 기록 필수 | 실제 동시 실행 증거와 설정 동기화 원인 분류가 없다. | 아래에 두 리뷰 실행, 코드 경로, 주입 실험과 test 수정 근거를 기록했다. 조정 agent의 수정 후 TCP 부하 실행은 남았다. (2026-12-25의 덧붙임, 기록 작성 agent: 구현자가 쓴 때의 상태다. 그 뒤에 조정 agent가 `5b74c5c`에서 돌렸다: 아래 "독립 리뷰 1차 뒤의 수정을 조정 agent가 돌린 결과". B의 R2-L2) |
+| A-L1 low 종료 전 필수 · B-L1 low 기록 필수 | 넘긴 작업이 registry에 연결되어 있지 않다. | 52행의 해당 파일·test와 gate smoke 호출 위치만 명확히 했다. 목록과 registry는 바꾸지 않았다. 조정 agent가 등록한다. (2026-12-25의 덧붙임, 기록 작성 agent: 등록했다. 자리는 아래 "넘긴 줄과 리뷰의 low를 등록한 자리") |
 | A-L2 low backlog | 목록 밖의 TestRenewalWithASkewedClock이 4/12회 실패했다. 한 번 발급하고 재전송하지 않는다. | **52행 밖 추가 수정**. W/renewal_test.go에서 발급을 직렬화하고 발급 직후 송신 전에 강제로 끊는다. seq 0에 같은 DER을 다시 보내고 replay 확인 뒤 발급된 경우 다음 CSR에도 그 DER을 보낸다. 단 한 번 발급, 실제 교체와 그 인증서·seq 1의 Hello를 요구한다. |
 | A-L3 low backlog · B-L3 low backlog | 재시도·최종 실패에서 관찰값과 Worker log가 빠졌다. | W/renewal_test.go logExchange와 W/worker_test.go TestRunBacksOff에서 시도가 끝날 때마다 관찰 결과를 기록한다. 실패 출력과 `-v`에 각 시도의 Hello 목록·seq, Ack 번호, 메시지 수와 script 오류 또는 시도 수·heartbeat 수신 여부, Worker log가 남는다. |
 | A-L4 low 표현 · B-L4 low backlog | 첫 단락의 통과 상태와 lease·Ack·설정 동기화 행의 주장, B-gap-1의 cache 전제, 로컬 commit과 WSS 주석이 부정확했다. | 위 본문에 시점과 검증 범위를 구분하고 G/wss_test.go에 bufconn을 명시했다. 제품은 재개 cache를 설정하지 않는다. 아래 조정 agent 원문은 그대로 보존했다. |
@@ -210,7 +210,7 @@ PR #55 `b1f6ae6a5a0a5aa42aefbf327688233f4c2a47ef`에 대한 독립 리뷰 A와 B
 - desktop도 승인된 stream에서 List 또는 Await 뒤 List, fetch·검증·적용을 끝내야 한다. 알림이 끊겨도 새 follower가 처음부터 조회한다. pack을 받아 ingest하고 Fetched를 저장하기 **전**에 끊기면 같은 revision의 fetch가 한 번 더 필요하다. 그래서 파일 출현 뒤에 첫 applied 보고까지 본 후 명시적으로 끊도록 했다.
 - M에서 리뷰본 W/config_test.go·helpers_test.go를 임시 overlay로 주고 위 단독 명령의 count=1, TestRunPublishesWhatWasChanged로 실행했다. 첫 Pending 3 보고부터 11초 동안 fakeRegistry.Heartbeat가 취소까지 응답을 보류하자 10.80초에 같은 desktop 대기 실패와 양쪽 상태를 재현했다. 관찰 기한만 30초로 둔 대조 실험은 보류 해제 뒤 33.29초에 전체 통과했다. 30초는 제품이나 제출 test에 넣지 않았다.
 - 별도 실험에서 첫 WorkerPublish의 저장 전과 head 반영 직후 응답 전에 각각 heartbeat를 막고 RPC 취소를 확인한 뒤 풀었다. 각각 16.51초, 14.31초에 통과했다. 최초 변경 한 번 게시, 충돌 중 게시 금지, 해결 뒤 반영도 유지됐다. TestRunFollowsAgainAfterReconnecting은 첫 WorkerPack을 350 ms 잡고 그동안 heartbeat를 막자 리뷰본은 3/3회 fetch 세 번으로 실패했다. 수정본에 같은 지연을 두자 3/3회 통과했다. 실험용 overlay의 파일 매핑 오기를 바로잡고 다시 실행한 결과다.
-- 두 test만 W/helpers_test.go의 별도 lease와 W/config_test.go의 followWithoutHeartbeats를 쓴다. 설정 동기화는 Hello 뒤 시작되며 heartbeat를 기다리지 않는다. 첫 tick 1분, 침묵과 gateway lease 2분이므로 단계별 10초 기한 안에 200 ms 절단이 개입하지 않는다. 다른 test의 기본 lease는 5초 그대로다. 실제 실패 당시의 정확한 syscall·취소 시점, 모든 디스크 오류와 crash, 수정본의 TCP 부하 결과는 미확인이다. BL-057로 넘길 제품 결함을 입증하지 못했다.
+- 두 test만 W/helpers_test.go의 별도 lease와 W/config_test.go의 followWithoutHeartbeats를 쓴다. 설정 동기화는 Hello 뒤 시작되며 heartbeat를 기다리지 않는다. 첫 tick 1분, 침묵과 gateway lease 2분이므로 단계별 10초 기한 안에 200 ms 절단이 개입하지 않는다. 다른 test의 기본 lease는 5초 그대로다. 실제 실패 당시의 정확한 syscall·취소 시점, 모든 디스크 오류와 crash, 수정본의 TCP 부하 결과는 미확인이다. BL-057로 넘길 제품 결함을 입증하지 못했다. (2026-12-25의 덧붙임, 기록 작성 agent: "TCP 부하 결과는 미확인"은 구현자가 쓴 때의 상태다. 그 뒤에 조정 agent가 `5b74c5c`에서 실제 loopback의 부하로 돌렸다: 아래 "독립 리뷰 1차 뒤의 수정을 조정 agent가 돌린 결과". B의 R2-L2)
 
 ### 이번 task가 바꾼 G 7개·W 22개와 fixture의 시간 점검
 
@@ -316,3 +316,58 @@ M의 임시 사본으로 `go test -race -overlay=<JSON> -count=1 -timeout=65s -r
 - `go test -race -count=20 -timeout 90m ./internal/gateway/ ./internal/worker/ ./cmd/worker/ ./internal/testdb/`: ok 712.504s / ok 2104.820s / ok 9.817s / ok 3.029s.
 - `mise exec -- make check`: exit 0. `gofmt -l`: 출력 없음. `go vet`: exit 0. `git diff --check origin/main..HEAD`: exit 0.
 - 한 번씩의 통과는 증명이 아니라는 것은 위에 적은 대로다. 설정 동기화 test의 실패를 "fixture의 시간 문제"로 가른 근거는 구현자의 재현(위 절)이고, 조정 agent가 더한 것은 실제 loopback의 같은 부하에서 다시 나오지 않았다는 것뿐이다.
+
+## 독립 리뷰 2차와 기록 (2026-12-25, 기록 작성 agent가 덧붙인 절)
+
+이 절은 구현자(Codex CLI)도 조정 agent도 reviewer도 아닌 기록 작성 agent(Claude Code의 다른 세션)가 썼다. 독립 리뷰가 아니다. 위의 글 가운데 고친 것은 첫 단락의 끝 두 문장과 날짜를 적은 덧붙임 셋뿐이다: 구현자와 조정 agent가 적은 결과와 reviewer의 판정은 고치지 않았다. reviewer의 보고서는 저장소에 없다: 조정 agent가 전했고 아래는 두 회차의 보고서 넷을 읽고 옮긴 것이다. 지적은 낸 reviewer가 닫는다: 아래의 "한 일"은 작성한 쪽의 주장이고 그 reviewer들이 이 commit을 다시 본 뒤에 정해진다.
+
+### 리뷰 회차
+
+구현이 Codex CLI여서 reviewer는 둘 다 새 문맥의 Claude reviewer다(A, B).
+
+| 회차 | 본 commit | reviewer | 판정 | 낸 지적 |
+|---|---|---|---|---|
+| 1차 | `b1f6ae6` | Claude reviewer A | FAIL | high 0, medium 4(M1–M4), low 5(L1–L5) |
+| 1차 | `b1f6ae6` | Claude reviewer B | FAIL | high 0, medium 2(M1, M2), low 4(L1–L4) |
+| 2차 | `16339a8` | Claude reviewer A | PASS | 자기의 M1–M4를 닫았다. L2, L3을 닫았다. L4는 한 문장을 빼고 닫았다(그 문장이 N1). L5는 적은 대로 닫혔고 등록 하나가 남았다고 적었다. L1은 열려 있다. 새 low 2(N1, N2) |
+| 2차 | `16339a8` | Claude reviewer B | PASS | 자기의 M1, M2를 닫았다. L2, L3을 닫았다. L4는 인용한 문장은 고쳐졌으나 같은 규칙이 새 문장에서 다시 어겨졌다고 적었다(R2-L2). L1은 열려 있다. 새 low 4(R2-L1–R2-L4) |
+
+1차의 지적과 구현자의 조치는 위 "독립 리뷰 1차 뒤의 수정"의 표에 있다. CI: `16339a8`의 run 51584715763 성공(job 다섯: linux amd64 (go, web, docs), (integration), (e2e), (compose), macos arm64 (go)). `b1f6ae6`의 run 51569038668 성공. 이 절을 더한 commit의 run은 조정 agent가 올린 뒤에 돈다.
+
+### 2차 뒤에 열려 있는 지적과 이 commit이 한 일
+
+| reviewer와 지적 | 심각도와 reviewer가 적은 처분 | 이 commit이 한 일 |
+|---|---|---|
+| A의 L1 | low. BL-056을 닫기까지 필요(기록의 일) | 등록 목록 아홉을 registry에 적었다: 아래 표 |
+| B의 L1 | low. merge에 앞서 기록으로 필요 | 등록 목록 1–11과 12를 registry에 적었다: 아래 표 |
+| A의 N1 | low. 기록의 수정(등록 commit과 함께 해도 된다) | 첫 단락의 끝 두 문장을 지금의 상태로 고치고 앞의 글을 그 자리에 옮겨 적었다 |
+| A의 N2 | low. backlog(이 task에서 고칠 것은 없다) | BL-057의 줄로 등록했다 |
+| B의 R2-L1 | low. merge에 앞서 기록으로 필요(이 변경의 결함은 아니다) | BL-057의 줄로 등록했다(A의 등록 목록의 8과 같은 것이다) |
+| B의 R2-L2 | low. 기록(마지막 증거 commit의 한 문장) | 첫 단락과, reviewer가 든 두 자리("TCP 부하 실행은 남았다", "미확인이다")에 날짜를 적은 덧붙임을 더했다. 구현자의 문장은 그대로 두었다 |
+| B의 R2-L3 | low. backlog(사라진 gateway를 알아채는 test의 seam과 함께) | BL-057의 줄로 등록했다 |
+| B의 R2-L4 (a), (b) | low. backlog(main에도 있는 빈틈) | BL-057의 줄 둘로 등록했다((b)는 A의 등록 목록의 9와 같은 것이다) |
+| B의 R2-L4 (c) | low. backlog(제품의 한계) | BL-086의 줄로 등록했다 |
+
+### 넘긴 줄과 리뷰의 low를 등록한 자리
+
+registry는 `context/BACKLOG.yaml`이다. 줄의 이름은 BL-056에 있던 그대로 옮겼다. "목록"은 2차 보고서의 L1이 든 등록 목록의 번호다(A의 §3, B의 §2). 심각도는 reviewer가 낸 그대로다: 모두 low.
+
+| 넘긴 것 | 위 표의 행 또는 자리 | 등록한 항목과 줄 | 목록 |
+|---|---|---|---|
+| `TestAVanishedGatewayIsNoticedOnEitherTransport`의 수신·시계 seam | `timing-dependent-tests / TestAVanishedGatewayIsNoticedOnEitherTransport` | BL-057(task P1-001F)의 같은 이름의 줄. 옮겼다 | A 4, B 1 |
+| `TestOneCodeEnrollsOneWorkerUnderRace`, `TestInitAuthorityIsExclusive` | `timing-dependent-tests / TestOneCodeEnrollsOneWorkerUnderRace, TestInitAuthorityIsExclusive` | 새 항목 BL-271의 같은 이름의 줄. 옮겼다 | A 4, B 2·3 |
+| `serve`의 종료 순서 | `p1-001ab-test-gaps / B-gap-3` | BL-109(task P1-004K)의 같은 이름의 줄. 옮겼다 | A 2, B 4 |
+| cmd/controlplane의 명령 연결의 변형 검사 | `p1-001ab-test-gaps / A-mut` | BL-109의 같은 이름의 줄. 옮겼다 | A 2, B 5 |
+| renewal_integration_test.go 117–118행의 주석 | `p1-001c-open-lows-tests / #47-comment` | BL-109의 같은 이름의 줄. 옮겼다 | A 5, B 6 |
+| `TestServeWaitsForTheCertificateCommands`의 300 ms 창 | `p1001d-time-dependent-tests-false-pass / TestServeWaitsForTheCertificateCommands` | BL-109의 같은 이름의 줄. 옮겼다 | A 3, B 7 |
+| 철자 표의 `ca rotate` | `p1001d-missing-tests / ca rotate 철자` | BL-109의 같은 이름의 줄. 옮겼다 | A 1, B 8 |
+| 00012 rollback 뒤 앞 판 binary로의 폐기 | `p1001d-missing-tests / 앞 판 binary로의 폐기` | BL-271의 같은 이름의 줄. 옮겼다 | A 6, B 9 |
+| gate smoke의 `newLab`이 `testdb.NewContext`로 공유 기한을 넘기는 호출 | 위 "새 제품 결함을 확인하지 못했다"의 단락(internal/gatesmoke/harness_integration_test.go) | BL-271의 줄 `P1-001E 독립 리뷰 2차 / L1의 등록 목록: Claude reviewer B의 10, Claude reviewer A의 7`. 새로 적었다 | A 7, B 10 |
+| `TestANewUpdateIsProgress`, `TestAnnouncementsThatComeAndGo`(helper `alternating`) | 위 "조정 agent의 실행 결과"의 열두 개 동시 실행 | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L1` | A 8, B 11 |
+| `TestTrustChangeEndsTheChannel`이 follower의 잔류를 가리지 못한다 | 위 1차의 표의 A-L5 | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L4 (b)` | A 9, B 12 |
+| 버린 시도가 `t.Log`로만 남는다 | B의 R2-L3 | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L3` | B 12 |
+| Hello 뒤의 쓰기 한도의 값을 보는 test가 없다 | B의 R2-L4 (a) | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L4 (a)` | B 12 |
+| 짧게 끊기기를 되풀이하는 동안 게시가 미뤄진다(제품의 한계) | B의 R2-L4 (c), 위 "설정 동기화 원인 분류" | BL-086(task P1-003I)의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L4 (c)` | B 12 |
+| `streamInterrupted`를 정지 뒤에 읽는다 | A의 N2 | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer A N2` | — |
+
+BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, 그 아래의 줄 42개 가운데 이 task가 한 것이 29개, 하지 않고 까닭을 적은 것이 3개(`TestStagingIsBounded`, 고친 flake 넷, r3e 출력), 경계를 적은 줄이 2개("민감한 곳" 둘), 위 표대로 옮긴 것이 8개다. 옮긴 뒤 BL-056에 남은 줄은 44개다. BL-056은 READY 그대로다: task P1-001E가 DONE이 되는 변경(merge와 main의 확인을 적는 변경)에서 닫는다(registry 규칙 3). 옮긴 몫은 BL-056의 `source_acceptance`에 옮긴 구절의 기록 일곱으로 적었고, 받은 항목의 수용 기준에 그 몫의 문장을 더했다. BL-057, BL-109, BL-271, BL-086은 승인 구분이 `merge`다: 그 일을 하는 PR이 merge 때 명시 승인을 기다린다는 뜻이고 이 PR(#55)의 승인과는 다른 것이다.
