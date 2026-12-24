@@ -3,7 +3,7 @@
 - Task: OPS-012 · branch `agent/OPS-012-1` · base: main `cb37a8b` · 날짜: 2026-12-24
 - 명세: 소유자 지시 31 ([원문](../../audits/2026-12-24_OWNER_INSTRUCTION_31.md)) · 결정: [ADR-038](../../../docs/adr/ADR-038.md)
 - 문서 변경뿐이다. 제품 code, migration, workflow, 검증 script, `Makefile`, 정책 registry, 헌법은 바꾸지 않았다.
-- **이 문서는 구현한 agent(Claude Code)의 기록이다. 독립 리뷰가 아니다.** PR은 #51이다. 독립 리뷰 1차(둘 다 `d7b2a9f`)는 통과가 아니다: Codex CLI FAIL, 새 문맥의 Claude reviewer FAIL(아래 "독립 리뷰"). 고친 commit의 재리뷰는 아직 없다. 판정은 PR과 `context/ACTIVE_TASKS.yaml`의 OPS-012 `delivery`에도 적는다.
+- **이 문서는 구현한 agent(Claude Code)의 기록이다. 독립 리뷰가 아니다.** PR은 #51이다. 독립 리뷰 1차(둘 다 `d7b2a9f`)는 통과가 아니다: Codex CLI FAIL, 새 문맥의 Claude reviewer FAIL(아래 "독립 리뷰"). 2차(둘 다 `7f7089f`)도 통과가 아니다: Codex CLI FAIL(새 medium 1), 새 문맥의 Claude reviewer PASS(low 3). 그 뒤에 고친 commit의 재리뷰는 아직 없다. 판정은 PR과 `context/ACTIVE_TASKS.yaml`의 OPS-012 `delivery`에도 적는다.
 - **P1 gate는 이 변경으로 통과되지 않는다.** P1-GATE는 `BLOCKED` 그대로이고 P2에 들어가지 않았다.
 
 ## 이 directory의 파일
@@ -185,6 +185,22 @@ PR #48이 더하는 글에는 지시 31 전의 규칙을 적은 문장이 있다
 | 적용 시점 | 허락으로 읽힐 수 있었다: 적용 전의 P1→P2 | 고쳤다: 적용 전에는 보고하고 소유자의 답을 기다린다 |
 
 이 표는 구현한 agent가 다시 읽은 결과다. 맞는지는 재리뷰가 본다.
+
+
+### 2차 (둘 다 `7f7089f`를 읽었다. 그 commit의 CI는 job 다섯이 성공했다)
+
+판정은 낸 그대로다. 등급을 바꾸거나 뺀 것은 없다. 아래의 "고친 곳"은 구현 쪽의 기록이고 닫는 것은 그 reviewer다.
+
+| reviewer | 판정 | 1차의 지적 | 새 지적 |
+|---|---|---|---|
+| Codex CLI | FAIL | H1, M1–M6, L1 모두 닫힘 | N1 (medium): `context/HANDOFF.md`의 "언제부터인가" 끝 문장이 적용 뒤에도 답을 기다리는 것으로 읽힌다 |
+| 새 문맥의 Claude reviewer | PASS | M1, M2, L1–L8 닫힘(L5의 마지막 delivery 기록은 merge 전에 남은 일) | N1 (low): 적용 세부 8의 마지막 항이 한계 11보다 넓게 읽힌다(뒤의 commit이 들여온 평범한 실패도 (가)로 다루는 것처럼). N2 (low): Codex N1과 같은 문장. N3 (low): 열린 결정 셋이 통과한 gate 보고서와 함께만 소유자에게 간다 |
+
+| 지적 | 고친 곳 |
+|---|---|
+| Codex N1 (medium), Claude N2 (low) | `context/HANDOFF.md` "언제부터인가"의 끝: reviewer 둘은 적용 전후 모두, 소유자의 답을 기다리는 것은 적용 전까지, 적용 뒤에는 조건이 채워지고 두 reviewer가 통과하면 보고하고 기다리지 않고 시작한다고 나눠 적었다 |
+| Claude N1 (low) | ADR-038 적용 세부 8의 마지막 항: 분명하게 (나)인 것은 판정한 commit에서 통과했고 뒤의 commit에서 처음 실패한 것이 기록으로 보이는 경우뿐이고 그 근거를 적는다. 그렇게 보이지 않는 것은 모두 두 reviewer의 판정까지 (가)로 다룬다(한계 11의 글과 같다). 이 수정은 총괄 agent가 했다 |
+| Claude N3 (low) | 총괄 agent가 2026-12-24에 열린 결정 셋을 소유자에게 알렸다(답은 아직 없다). `context/HANDOFF.md`의 그 항에 적었다 |
 
 ## ADR-035 결정 2의 자체 점검
 
