@@ -19,6 +19,12 @@ source와 맞는지는 이 script가 보지 못한다.
   R  E에 대한 문장이고, 지금의 글에 없다: 뺐거나 고쳐 적었다(셋째 칸이 어떻게
      되었는가다. 앞선 commit의 목록에만 있다)
   N  E에 대한 문장이 아니다(AEOS, 이 문서, 이 작업, 소유자의 지시, 리뷰에 대한 말)
+  P  E에 대한 문장이고, 항을 가리킨다(독립 리뷰 5차 뒤에 더했다): 그 문장을
+     source가 아니라 Reference 분석 5.4·5.5의 번호가 붙은 항(동-n)에 대어
+     보았다는 뜻이다(셋째 칸이 그 번호들). E가 무엇을 하는지를 적는 자리
+     (Reference 분석 5.1–5.5, 5.7)의 밖에 있는 문장에는 S를 쓰지 않는다:
+     checks.py가 그 꼴을 본다. 문장이 그 항보다 세지 않은가는 작성 agent의
+     읽기다.
 
 S는 작성 agent의 읽기이고 검증이 아니다(독립 리뷰 3차 뒤에 적었다): 작성
 agent가 그 문장을 그 줄과 나란히 읽고 맞다고 보았다는 데까지다. 3차 리뷰는
@@ -26,8 +32,11 @@ S로 적힌 문장 둘이 틀렸음을 보였다. 4차 리뷰는 S로 적힌 문
 줄보다 셌거나 넓었고(부르는 줄로 불린 쪽이 하는 일을 적었다, 한 길의 값의
 출처를 여러 길이 쓰는 table의 합에 붙였다) 하나는 근거의 종류가 틀렸음을
 보였다. 4차 뒤에 새로 적은 결과에서 S는 그 문장이 말하는 일을 그 줄이 하는
-것에만 붙였다: 그 구분도 작성 agent의 읽기다. 이 script는 결과가 적혀 있는지를
-볼 뿐이다.
+것에만 붙였다: 그 구분도 작성 agent의 읽기다. 5차 리뷰는 S로 적힌 문장 여덟이
+틀렸거나 문장보다 좁은 줄에 기댔음을 보였다(일이 닿는 대상, 조건, 값이 없을
+때, 앞뒤의 처리 가운데 하나가 틀렸고, 한 자리 밖에서 줄여 다시 적은 글이
+한 자리의 글보다 셌다). 5차 뒤로 S는 E를 적는 한 자리의 문장에만 붙이고 그
+밖의 문장은 P로 항에 댄다. 이 script는 결과가 적혀 있는지를 볼 뿐이다.
 """
 import hashlib
 import os
@@ -168,7 +177,7 @@ def load_results():
             if not raw or raw.startswith("#"):
                 continue
             parts = raw.split("\t")
-            if len(parts) < 2 or parts[1] not in ("S", "B", "R", "N"):
+            if len(parts) < 2 or parts[1] not in ("S", "B", "R", "N", "P"):
                 sys.exit("sweep_results.tsv: 잘못된 줄: %r" % raw[:60])
             if parts[0] in res:
                 sys.exit("sweep_results.tsv: id가 두 번 나온다: %s" % parts[0])
@@ -183,27 +192,28 @@ def main():
     rev = sys.argv[3] if len(sys.argv) > 3 else None
     rows = listing(base, rev)
     res = load_results()
-    counts = {"S": 0, "B": 0, "R": 0, "N": 0, "?": 0}
+    counts = {"S": 0, "B": 0, "R": 0, "N": 0, "P": 0, "?": 0}
     missing = []
     for sid, loc, words, s in rows:
         cls, basis = res.get(sid, ("?", ""))
         counts[cls] += 1
         if cls == "?":
             missing.append((sid, loc))
-        if cls in ("S", "B") and not basis.strip():
+        if cls in ("S", "B", "P") and not basis.strip():
             missing.append((sid, loc + " (근거가 비어 있다)"))
         if mode == "list":
             cut = 60 if cls == "N" else 170
             text = s if len(s) <= cut else s[:cut] + "…"
             print("\t".join([sid, loc, ",".join(words), cls, basis, text]))
     if mode == "check":
-        about_e = counts["S"] + counts["B"] + counts["R"]
+        about_e = counts["S"] + counts["B"] + counts["R"] + counts["P"]
         print("대상: %s" % (rev or "작업 tree"))
         print("뽑은 문장: %d" % len(rows))
         print("E에 대한 문장이 아니다(N): %d" % counts["N"])
         print("E에 대한 문장: %d" % about_e)
         print("  줄로 받쳐진다(S): %d" % counts["S"])
         print("  한정하는 꼴이다(B): %d" % counts["B"])
+        print("  항을 가리킨다(P): %d" % counts["P"])
         print("  지금의 글에 없다(R): %d" % counts["R"])
         print("결과가 적히지 않은 문장: %d" % len(missing))
         for sid, loc in missing[:40]:

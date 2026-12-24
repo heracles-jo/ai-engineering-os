@@ -51,15 +51,15 @@ $ python3 context/evidence/OPS-015/cite_ranges.py
   server/routes/sessions.js: 130-175, 525-540
   server/routes/workflows.js: 95-130, 360-472, 544-560, 544-600, 584-600, 675-726, 675-727, 771-863
   server/websocket.js: 전체
-본 인용(`파일:줄`의 범위 하나하나): 1220
-  docs/architecture/REFERENCE_ANALYSIS.md: 413
+본 인용(`파일:줄`의 범위 하나하나): 1097
+  docs/architecture/REFERENCE_ANALYSIS.md: 455
   docs/architecture/COMMAND_CENTER_GAP.md: 0
   docs/adr/ADR-039.md: 0
   context/evidence/OPS-015/README.md: 2
-  context/evidence/OPS-015/sweep_results.tsv: 522
+  context/evidence/OPS-015/sweep_results.tsv: 354
   context/evidence/OPS-015/branches.tsv: 113
   context/evidence/OPS-015/flows.tsv: 57
-  context/evidence/OPS-015/conclusions.tsv: 113
+  context/evidence/OPS-015/conclusions.tsv: 116
 조사 agent의 열에만 있는 범위에 기대는 인용(실패가 아니다): 0
 5.2의 범위 밖의 인용: 0
 RESULT: PASS

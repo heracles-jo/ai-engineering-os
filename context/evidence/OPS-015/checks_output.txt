@@ -16,32 +16,34 @@
 3. tables of the other documents changed
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
-  context/evidence/OPS-015/README.md: tables 30, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 35, rows with a wrong column count 0
   docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
   docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
   docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
 4. relative links of the documents changed
-  relative links 179, dead 0
+  relative links 195, dead 0
 5. sentences quoted from owner instructions 34 and 35
   quotes 36, not in the recorded text 0, not used in a document 0
 6. tasks named for Reference E
   5.9 table 16, ADR-039 note 16, task catalogue 16: the same
 7. review findings and the statement re-check table
-  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
-  findings 44 [(('Claude (새 문맥)', 'low'), 17), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 8), (('Codex CLI', 'medium'), 18)], observations 16: well formed
-  status the reviewers gave in round 4 to earlier findings: [(('Claude (새 문맥)', 'closed'), 13), (('Claude (새 문맥)', 'open'), 2), (('Codex CLI', 'closed'), 19), (('Codex CLI', 'open'), 2)]
-  author dispositions: [('closed_by_reviewer', 32), ('fixed', 10), ('not_in_this_batch', 2)]
+  rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (5, 'c035415', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
+  findings 51 [(('Claude (새 문맥)', 'low'), 19), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 11), (('Codex CLI', 'medium'), 20)], observations 21: well formed
+  status the reviewers gave in round 5 to earlier findings: [(('Claude (새 문맥)', 'closed'), 16), (('Claude (새 문맥)', 'open'), 2), (('Codex CLI', 'closed'), 22), (('Codex CLI', 'open'), 4)]
+  author dispositions: [('closed_by_reviewer', 38), ('fixed', 11), ('not_in_this_batch', 2)]
   statement rows [78, 36, 36, 4, 2], the summary line says [78, 36, 36, 4, 2]
 8. paths changed since b0eca3d
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md
   context/evidence/OPS-015/README.md
+  context/evidence/OPS-015/b_uses.tsv
   context/evidence/OPS-015/branches.tsv
   context/evidence/OPS-015/checks.py
   context/evidence/OPS-015/checks_output.txt
   context/evidence/OPS-015/cite_ranges.py
   context/evidence/OPS-015/cite_ranges_output.txt
   context/evidence/OPS-015/conclusions.tsv
+  context/evidence/OPS-015/e_statements.tsv
   context/evidence/OPS-015/flows.tsv
   context/evidence/OPS-015/load_bearing.tsv
   context/evidence/OPS-015/review_findings.json
@@ -50,6 +52,7 @@
   context/evidence/OPS-015/sweep_list_6a24eab.tsv
   context/evidence/OPS-015/sweep_list_720a888.tsv
   context/evidence/OPS-015/sweep_list_857d687.tsv
+  context/evidence/OPS-015/sweep_list_c035415.tsv
   context/evidence/OPS-015/sweep_list_final.tsv
   context/evidence/OPS-015/sweep_results.tsv
   docs/TASK_CATALOG.md
@@ -59,9 +62,9 @@
   docs/TASK_CATALOG.md: +3 -1
   docs/adr/ADR-039.md: +62 -0
   docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
-  docs/architecture/REFERENCE_ANALYSIS.md: +410 -6
+  docs/architecture/REFERENCE_ANALYSIS.md: +424 -6
 9. citations and the ranges recorded as read (cite_ranges.py)
-  본 인용(`파일:줄`의 범위 하나하나): 1220
+  본 인용(`파일:줄`의 범위 하나하나): 1097
   5.2의 범위 밖의 인용: 0
   RESULT: PASS
 10. sentences with an absolute word and their recorded results (sweep.py)
@@ -69,35 +72,49 @@
   뽑은 문장: 714
   E에 대한 문장이 아니다(N): 420
   E에 대한 문장: 294
-    줄로 받쳐진다(S): 55
-    한정하는 꼴이다(B): 27
-    지금의 글에 없다(R): 212
+    줄로 받쳐진다(S): 6
+    한정하는 꼴이다(B): 24
+    항을 가리킨다(P): 30
+    지금의 글에 없다(R): 234
   결과가 적히지 않은 문장: 0
   RESULT: PASS
   대상: 6a24eab
   뽑은 문장: 760
   E에 대한 문장이 아니다(N): 500
   E에 대한 문장: 260
-    줄로 받쳐진다(S): 88
-    한정하는 꼴이다(B): 46
-    지금의 글에 없다(R): 126
+    줄로 받쳐진다(S): 9
+    한정하는 꼴이다(B): 37
+    항을 가리킨다(P): 46
+    지금의 글에 없다(R): 168
   결과가 적히지 않은 문장: 0
   RESULT: PASS
   대상: 720a888
   뽑은 문장: 955
   E에 대한 문장이 아니다(N): 611
   E에 대한 문장: 344
-    줄로 받쳐진다(S): 211
-    한정하는 꼴이다(B): 108
-    지금의 글에 없다(R): 25
+    줄로 받쳐진다(S): 105
+    한정하는 꼴이다(B): 92
+    항을 가리킨다(P): 54
+    지금의 글에 없다(R): 93
   결과가 적히지 않은 문장: 0
   RESULT: PASS
-  대상: 작업 tree
+  대상: c035415
   뽑은 문장: 1122
   E에 대한 문장이 아니다(N): 740
   E에 대한 문장: 382
-    줄로 받쳐진다(S): 237
-    한정하는 꼴이다(B): 145
+    줄로 받쳐진다(S): 116
+    한정하는 꼴이다(B): 106
+    항을 가리킨다(P): 55
+    지금의 글에 없다(R): 105
+  결과가 적히지 않은 문장: 0
+  RESULT: PASS
+  대상: 작업 tree
+  뽑은 문장: 1263
+  E에 대한 문장이 아니다(N): 850
+  E에 대한 문장: 413
+    줄로 받쳐진다(S): 146
+    한정하는 꼴이다(B): 146
+    항을 가리킨다(P): 121
     지금의 글에 없다(R): 0
   결과가 적히지 않은 문장: 0
   RESULT: PASS
@@ -114,4 +131,10 @@
   what was done: 그대로 두었다 39, 읽었다 9, 좁혔다 8, 읽고 좁혔다 7, 한정을 되살렸다 6, 항을 되살렸다 1
   of the 23 whose effect lay in lines not read: 읽었다 8, 읽고 좁혔다 7, 좁혔다 8
   fixed words only: yes; the two columns agree: yes; the summary lines say [70, 41, 23, 2, 4, 39, 9, 8, 7, 6, 1] and [23, 8, 7, 8]
+13. the numbered items of 5.4-5.5 and what points to them (after review round 5)
+  items marked in 5.4-5.5: 64, each number once: yes; e_statements.tsv rows 64 (읽은 줄로 답했다 32, 좁혔다 32, 더 읽었다 0), the same numbers and filled columns: yes; the summary line says [64, 32, 32, 0]
+  pointers to an item that does not exist: 0; items the gap analysis names 64, ADR-039 names 20
+  conclusions.tsv: rows naming items 67, naming none 3; what was done after round 5: 가리키는 글로 바꿨다 16, 가리키는 글로 바꾸고 항을 좁혔다 36, 항을 좁혔다 11, 그대로 두었다 7; rows with a wrong word 0; items no conclusion rests on 0; conclusion ids the item table names that do not exist 0; the summary line says [70, 67, 3, 16, 36, 11, 7]
+  working tree list: "backed by lines" outside 5.1-5.5 and 5.7: 0; "points to an item" 121, naming no item or an unknown one 0
+  uses of (b) in section 5: 33; b_uses.tsv rows 33 (읽는 일에 붙였다 22, 표시의 뜻을 적거나 붙이지 않는다고 적은 자리 11; fixed this round 9), numbering, words and quoted text: ok; the summary line says [33, 22, 11, 9]
 RESULT: PASS

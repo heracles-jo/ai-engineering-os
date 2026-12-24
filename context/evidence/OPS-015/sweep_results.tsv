@@ -1,4 +1,4 @@
-# OPS-015: 단정하는 낱말이 든 문장마다의 결과 (sweep.py가 읽는다). id, 결과, 근거나 말. 결과: S 줄로 받쳐진다(작성 agent의 읽기이고 검증이 아니다), B 한정하는 꼴이다, R 지금의 글에 없다(뺐거나 고쳐 적었다), N E에 대한 문장이 아니다
+# OPS-015: 단정하는 낱말이 든 문장마다의 결과 (sweep.py가 읽는다). id, 결과, 근거나 말. 결과: S 줄로 받쳐진다(작성 agent의 읽기이고 검증이 아니다), B 한정하는 꼴이다, R 지금의 글에 없다(뺐거나 고쳐 적었다), N E에 대한 문장이 아니다, P 항을 가리킨다(독립 리뷰 5차 뒤에 더했다: 그 문장을 Reference 분석 5.4·5.5의 번호가 붙은 항에 대어 보았고 셋째 칸이 그 번호다. 한 자리 밖의 문장에는 S를 쓰지 않는다)
 RA-6d8bd959	N
 RA-a4f55f7d	N
 RA-1ee209a9	N
@@ -79,7 +79,7 @@ RA-24cb258e	R	3차 뒤: 고쳐 적어 남겼다
 RA-35f9c1d0	R	3차 뒤: 고쳐 적어 남겼다
 RA-a5180d6e	R	3차 뒤: 고쳐 적어 남겼다
 RA-4a25cb7d	R	3차 뒤: 고쳐 적어 남겼다
-RA-53b47fec	S	`server/db.js:163–242`(status의 값)
+RA-53b47fec	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-a5daecc3
 RA-74f96400	R	3차 뒤: 고쳐 적어 남겼다
 RA-f56646df	R	3차 뒤: 고쳐 적어 남겼다
 RA-8ab65f9d	R	3차 뒤: '더 분석하지 않았다'로 줄였다(연결의 단절과 재연결)
@@ -100,7 +100,7 @@ RA-4d722aab	R	3차 뒤: '더 분석하지 않았다'로 줄였다(task 진행)
 RA-050ed532	R	3차 뒤: 고쳐 적어 남겼다
 RA-3afeac15	R	3차 뒤: '더 분석하지 않았다'로 줄였다(workflow의 label)
 RA-6c8e3bdf	R	3차 뒤: '더 분석하지 않았다'로 줄였다(workflow의 label)
-RA-ae93d2f1	S	`hooks.js:1713–2139`
+RA-ae93d2f1	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-55ad0cc0
 RA-76807711	R	3차 전에는 "줄로 받쳐진다"로 적었다: 틀렸다(Codex CLI의 R3-M1, Claude reviewer의 N4의 (b)). 인용한 줄은 범위 안이었으나 문장을 가르는 줄(session을 만들 때 소유의 표시를 정하는 자리)을 읽지 않고 적은 문장이다. 3차 뒤에 뺐다
 RA-31370e8a	R	3차 뒤: '더 분석하지 않았다'로 줄였다(watchdog의 대상(R3-M1, N4(b)))
 RA-2058345a	R	3차 뒤: 고쳐 적어 남겼다
@@ -115,7 +115,7 @@ RA-9414319f	R	3차 뒤: 고쳐 적어 남겼다(건너뛰는 갈래를 차례로
 RA-68f0be76	R	3차 뒤: 고쳐 적어 남겼다
 RA-84745abf	R	3차 뒤: 고쳐 적어 남겼다
 RA-733d268f	R	3차 뒤: 고쳐 적어 남겼다
-RA-53594881	S	`server/lib/session-liveness.js:1–12,60–67`, `hooks.js:2004,2038`
+RA-53594881	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-d51cc8b9
 RA-faadb37a	R	3차 뒤: 고쳐 적어 남겼다
 RA-33e9d603	R	3차 뒤: 고쳐 적어 남겼다
 RA-3fe17668	R	3차 뒤: 고쳐 적어 남겼다
@@ -156,7 +156,7 @@ RA-897eba57	B	[요약]의 열이다(확인된 것이 아니다)
 RA-8b9718dd	B	[요약]의 열이다(확인된 것이 아니다)
 RA-906f5574	B	[요약]의 말이다(Codex CLI의 R4-L3): 공급자 문서의 요약에서 그 field를 찾지 못했다는 것이고 E의 줄로 받쳐지는 말이 아니다. 문장이 "미확인"이라고 적고, 그 표의 머리가 요약의 열은 확인된 것이 아니라고 적는다. **앞의 결과 "줄로 받쳐진다"는 근거의 종류가 틀렸다**: `hooks.js:794`는 E의 code가 그 field를 읽는다는 것을 받칠 뿐이다
 RA-baed21aa	B	[요약]의 열이다(확인된 것이 아니다)
-RA-141849d8	B	"요약"
+RA-141849d8	R	고쳐 적었다: "E가 (b)로 메운 것 가운데"는 (b)의 좁힌 뜻과 맞지 않았다(Claude reviewer의 N9)
 RA-a9dace08	R	3차 뒤: 고쳐 적어 남겼다(조건을 code의 것으로 적었다(session에 rollout의 경로가 없고 SessionStart가 아니다))
 RA-878816be	R	3차 뒤: 고쳐 적어 남겼다
 RA-424944f9	R	3차 뒤: 고쳐 적어 남겼다
@@ -181,15 +181,15 @@ RA-9c5dd384	R	3차 뒤: 고쳐 적어 남겼다(고쳤다(M4): hook token의 gua
 RA-5cfa7095	R	3차 뒤: 고쳐 적어 남겼다
 RA-44af4e39	R	3차 뒤: 고쳐 적어 남겼다
 RA-c4404782	N
-RA-3edfa086	S	5.4의 서술과 그 줄이 든 식별자
-RA-58b242f8	S	`server/routes/hooks.js:897–957`
-RA-981d76b9	S	5.4의 서술과 그 줄이 든 식별자
-RA-e4cd3d9c	S	5.4의 서술과 그 줄이 든 식별자
-RA-c9596cf9	S	`server/routes/hooks.js:1849–1909`
-RA-2e9910ea	S	5.4의 서술과 그 줄이 든 식별자
-RA-1e2725af	S	5.4의 서술과 그 줄이 든 식별자
-RA-edc9a9c4	S	5.4의 서술과 그 줄이 든 식별자
-RA-94c4b49e	S	5.4의 서술과 그 줄이 든 식별자
+RA-3edfa086	P	동-8, 동-21, 동-22: 생각의 이름이다(한정은 그 항에 있다)
+RA-58b242f8	R	이름을 고쳤다(참-4). 앞의 결과(줄로 받쳐진다)는 틀렸다: 이름이 그 갈래의 예외를 event 전체의 것으로 적었고, 그 앞의 공통 처리가 되살릴 수 있다(Codex CLI의 R5-M2)
+RA-981d76b9	P	동-3, 동-6: 생각의 이름이다("막지 않는다"는 E의 주석의 말이라고 5.8의 그 줄이 적는다)
+RA-e4cd3d9c	P	동-1, 동-2: 생각의 이름이다(한정은 그 항에 있다: container의 거절에는 허용하는 환경 변수의 예외가 있다)
+RA-c9596cf9	P	동-27, 동-28: 생각의 이름이다(한정은 그 항에 있다)
+RA-2e9910ea	P	동-31, 동-34: 생각의 이름이다(한정은 그 항에 있다)
+RA-1e2725af	P	동-44: 생각의 이름이다(component는 이름만 보았다고 그 줄이 적는다)
+RA-edc9a9c4	P	동-5, 동-9: 생각의 이름이다(한정은 그 항에 있다)
+RA-94c4b49e	P	동-58–동-62: 생각의 이름이다(한정은 그 항에 있다)
 RA-9ed6b01c	N
 RA-f212e8e6	N
 RA-affe6a67	N
@@ -203,21 +203,21 @@ RA-ffb0f5fb	N
 RA-a8763dba	N
 RA-bb5ad1f6	N
 RA-496af9ad	N
-RA-654f7ebd	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-654f7ebd	P	동-8, 동-21, 동-22: 생각의 이름이다(한정은 그 항에 있다)
 RA-48f848c3	N
 RA-a0ca9cfb	N
-RA-d9aac2d3	B	"주석"
+RA-d9aac2d3	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-e07e0aaf	B	"주석"
 RA-e72347fe	N
 RA-c38f6d32	N
-RA-b9961087	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-b9961087	R	이름을 고쳤다(참-4). 앞의 결과(줄로 받쳐진다)는 틀렸다: 이름이 그 갈래의 예외를 event 전체의 것으로 적었다(Codex CLI의 R5-M2)
 RA-7f17a953	N
-RA-484a05c4	B	"요약"
+RA-484a05c4	R	글자는 그대로다. 뒤에 "5차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 RA-02feefd6
 RA-aa0b3b06	N
-RA-047a2bf6	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-047a2bf6	P	동-3, 동-6: 생각의 이름이다("막지 않는다"는 E의 주석의 말이라고 그 줄이 적는다)
 RA-2ecde3a3	N
-RA-a744bbfc	B	"읽은 범위"
-RA-8f5418e2	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-a744bbfc	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-8f5418e2	P	동-1, 동-2: 생각의 이름이다(한정은 그 항에 있다: container의 거절에는 허용하는 환경 변수의 예외가 있다)
 RA-0c071ac3	N
 RA-8b35e8e6	N
 RA-1f7afbf8	N
@@ -225,17 +225,17 @@ RA-e730399f	N
 RA-30a77b12	R	3차 뒤에 5.8의 그 줄에서 E에 대한 말을 다시 적은 5.4·5.5에 맞춰 고쳐 적었다
 RA-0a0a2f93	N
 RA-2521b605	N
-RA-8501b21f	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-8501b21f	P	동-27, 동-28: 생각의 이름이다(한정은 그 항에 있다)
 RA-44036a58	N
 RA-b1bbecbe	N
 RA-10387f63	N
-RA-d2c14c10	S	`hooks.js:1849–1909,1146–1153`(5.4 (라))
+RA-d2c14c10	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-c3e8f3d9	N
 RA-7a2a7729	N
-RA-028d1ac0	S	`server/index.js:940–977`
+RA-028d1ac0	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-7e0e7c89	N
 RA-d79f4759	N
-RA-21d21380	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-21d21380	P	동-31, 동-34: 생각의 이름이다(한정은 그 항에 있다)
 RA-453a9d0b	N
 RA-a7d3454b	R	3차 뒤에 5.8의 그 줄에서 E에 대한 말을 다시 적은 5.4·5.5에 맞춰 고쳐 적었다
 RA-fe96558d	N
@@ -243,7 +243,7 @@ RA-95690134	R	고쳐 적었다(결론의 표 V14): "조건 없이 닫는다"를 
 RA-d3eeff36	N
 RA-1e3ebe8e	N
 RA-efbd796b	R	3차 뒤에 5.8의 그 줄에서 E에 대한 말을 다시 적은 5.4·5.5에 맞춰 고쳐 적었다
-RA-4f3c72e1	B	"읽은 범위"
+RA-4f3c72e1	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-bad15fb3	N
 RA-9d49c633	N
 RA-dcba404e	N
@@ -257,13 +257,13 @@ RA-2121ea68	N
 RA-ac30f761	N
 RA-083fc2d4	N
 RA-3c55bb31	N
-RA-e29132be	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-e29132be	P	동-5, 동-9: 생각의 이름이다(한정은 그 항에 있다)
 RA-4af8172b	N
 RA-d09a92df	N
 RA-e7078746	N
-RA-f6bdfd96	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
+RA-f6bdfd96	P	동-58–동-62: 생각의 이름이다(한정은 그 항에 있다)
 RA-a36a6a17	N
-RA-97158c8b	S	`server/lib/security.js:1–17,140–156,219–255`(5.5 "권한과 범위")
+RA-97158c8b	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-93e2c71e	R	3차 뒤에 5.8의 그 줄에서 E에 대한 말을 다시 적은 5.4·5.5에 맞춰 고쳐 적었다
 RA-be9e36de	N
 RA-a5589761	N
@@ -319,48 +319,48 @@ GAP-7aee32fd	N
 GAP-d6308b0b	N
 GAP-934c90b3	N
 GAP-903bb3c9	N
-GAP-0be9356b	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698`, `hooks.js:2043–2096`
-GAP-03b89ced	S	Reference 분석 5.5: `server/lib/security.js:1–17,140–156,219–255`
+GAP-0be9356b	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-03b89ced	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-a20f3b00	R	고쳐 적었다(결론의 표 G01): "실제 값과 추정의 표시"에 본 자리를 적었다. 지금의 줄은 GAP-c836adfa
-GAP-f2ea82d4	S	Reference 분석 5.6의 줄(참-1, 참-2, 참-3, 참-8, 참-11, 참-12, 참-13)
-GAP-6813e068	S	Reference 분석 5.4 (자)의 1–4
-GAP-bfffb84d	S	`hooks.js:1414–1420`
-GAP-4bcf864e	S	Reference 분석 5.5 "권한과 범위"
+GAP-f2ea82d4	B	"이 열은 조사의 의견이고 채택의 기록이 아니다"로 한정한다(같은 칸)
+GAP-6813e068	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-bfffb84d	P	동-5
+GAP-4bcf864e	P	동-58–동-62
 GAP-187a2d7a	N
 GAP-00ea2bfd	N
-GAP-36c0c313	S	`hooks.js:190–233`
+GAP-36c0c313	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-b0f66e21	N
-GAP-d70bae25	B	"읽은 근거로 말할 수 없다"(Reference 분석 5.4 (바))
-GAP-9cc534eb	S	`db.js:2141–2165`
-GAP-eb449f76	B	"읽은 범위"
+GAP-d70bae25	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-9cc534eb	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-eb449f76	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-6f885ce5	N
 GAP-1f8733cb	N
 GAP-777ea611	R	고쳐 적었다(결론의 표 G04): "CLI를 막지 않는다"는 E의 주석의 말이고 읽은 줄이 그것을 보이지 않는다. 앞의 결과 "줄로 받쳐진다"는 handler의 줄에 대한 것이었고 CLI가 기다리는가는 그 줄이 보이지 않는다. 지금의 줄은 GAP-d854dc03
-GAP-7c3907d9	B	"읽은 범위"
+GAP-7c3907d9	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-9a097126	N
-GAP-02652997	S	`server/db.js:163–242`
-GAP-8723dbad	S	`hooks.js:897–957`
+GAP-02652997	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-8723dbad	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-259af2c2	B	"읽은 범위"
 GAP-8a8cf8a3	N
-GAP-1cfa3af0	B	"주석"
-GAP-9a4ac79a	S	`hooks.js:1141–1196`
-GAP-703511bb	S	`hooks.js:1686–1702,1777–1792`
-GAP-ae80aa87	S	`hooks.js:1849–1909,1146–1153`, `server/index.js:940–977`
+GAP-1cfa3af0	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-9a4ac79a	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-703511bb	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-ae80aa87	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-3169f461	N
 GAP-d07a2eac	N
 GAP-316071b8	B	"주석"
-GAP-5518e295	S	`server/lib/session-liveness.js:1–12,60–67,285–288`
+GAP-5518e295	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-3eb7e9b9	N
-GAP-1f438981	S	`scripts/install-hooks.js:131–138,212–216`
-GAP-7614f8cd	S	`scripts/install-hooks.js:119–121`
+GAP-1f438981	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-7614f8cd	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-7fe73d96	N
 GAP-327a291a	N
 GAP-5a4b8b2f	N
-GAP-b22d7aa6	S	`server/routes/run.js:1–18`, `server/lib/run-spawner.js:1–31`
+GAP-b22d7aa6	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-bc9d09bb	R	고쳐 적었다(결론의 표 G11): subagent의 tool 기록은 파일의 목록을 얻는 줄까지 읽었다는 말을 붙였다. 지금의 줄은 GAP-6a4a2f0d
-GAP-67d10c67	S	`server/lib/codex-ingest.js:1459–1568`
+GAP-67d10c67	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-81fa9bc7	B	5절의 문장에 다섯의 분석을 대어 본 작성자의 읽기다
-GAP-7e642eb1	S	이 목록의 2, `scripts/install-hooks.js:181–226`
+GAP-7e642eb1	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 GAP-7f405c31	N
 GAP-f40eb93b	N
 GAP-ad103656	N
@@ -374,9 +374,9 @@ ADR-fc2c3c21	N
 ADR-f4c405be	N
 ADR-bc8f110e	N
 ADR-6b6018b4	N
-ADR-acef5ef9	S	Reference 분석 5.5: `server/lib/security.js:1–17,140–156,219–255`
+ADR-acef5ef9	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-208d01b7	R	3차 뒤에 Reference 분석의 고친 서술에 맞춰 고쳐 적었다
-ADR-2c922154	B	"읽은 범위에 없다"
+ADR-2c922154	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-426a3058	N
 ADR-0078bbb9	N
 ADR-a5deea00	N
@@ -399,7 +399,7 @@ ADR-f64ddd49	N
 ADR-c9ae6ea5	N
 ADR-56088f4c	N
 ADR-336934a1	N
-ADR-fb908493	S	`hooks.js:1414–1420,710–720`
+ADR-fb908493	P	동-5, 동-59, 동-60
 ADR-0bca6ba0	N
 ADR-c69108e0	N
 ADR-5569ad79	N
@@ -407,7 +407,7 @@ ADR-812ddc9a	N
 ADR-2bab175d	N
 ADR-3f5b0d4f	N
 ADR-884d8ec2	N
-ADR-be6ced49	S	이 절의 1(Reference 분석 5.5)
+ADR-be6ced49	P	동-58
 ADR-d918d882	N
 ADR-aa292e51	N
 ADR-5d6943d1	N
@@ -416,7 +416,7 @@ ADR-2d03a0aa	N
 ADR-159fe546	N
 ADR-6945a7e3	R	3차 뒤에 Reference 분석의 고친 서술에 맞춰 고쳐 적었다
 ADR-beb70529	N
-ADR-b48b34b6	S	Reference 분석 5.4 (자)의 1: `server/lib/codex-ingest.js:1459–1568`
+ADR-b48b34b6	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-8edc11a0	N
 ADR-cd1d1b1d	N
 ADR-f02f428d	N
@@ -453,17 +453,17 @@ EV-c1dcb670	N
 EV-bbd33daa	N
 EV-4e19ebe3	N
 EV-9a200340	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
-EV-150d7f4c	S	같은 줄의 "다시 읽은 줄": `scripts/install-hooks.js` 1–232
+EV-150d7f4c	P	동-2
 EV-3b57b28e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-06fdd480	N	읽은 범위의 기록이다
 EV-12bf4c76	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-28801ee1	N	읽은 범위의 기록이다
 EV-3c251d66	N	읽은 범위의 기록이다
-EV-a270f19c	S	같은 줄의 "다시 읽은 줄": `server/db.js` 2095–2175
+EV-a270f19c	P	동-41
 EV-b9f52b55	N	읽은 범위의 기록이다
 EV-ae2408ac	N	읽은 범위의 기록이다
-EV-d2ce98da	S	`server/routes/workflows.js:369,401,544,584,675,771,803,831`
-EV-276f198e	S	`server/routes/workflows.js:369,401,544,584,675,771,803,831`
+EV-d2ce98da	P	동-44(읽은 집계 함수의 이름과 선언 줄은 5.3에 있다고 그 항이 적는다)
+EV-276f198e	P	동-44(읽은 집계 함수의 이름과 선언 줄은 5.3에 있다고 그 항이 적는다)
 EV-e1ed577d	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
 EV-5bef194e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-2c940b56	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
@@ -488,7 +488,7 @@ EV-e79ca1e2	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술�
 EV-cbce1673	R	글자는 그대로다. 뒤에 "3차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 EV-4874b709
 EV-a323711f	N	읽은 범위의 기록이다
 EV-e0737850	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
-EV-539c4792	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 695–701, 726–740, 839–895
+EV-539c4792	P	동-11
 EV-74508bd6	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-6d40bddc	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-a8265974	R	글자는 그대로다. 뒤에 "3차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 EV-ffec17a9
@@ -499,16 +499,16 @@ EV-4c48ca11	R	글자는 그대로다. 뒤에 "3차 뒤"의 말을 이으면서 �
 EV-ef842a95	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-d3273f85	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-bfa14291	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
-EV-d2eb43d7	S	Reference 분석 5.4 (나), (마): `hooks.js:117–134`
+EV-d2eb43d7	P	동-37
 EV-d3b8744a	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-2fc24a59	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-19fb88a6	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-365fa93c	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
-EV-38b40d28	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 1046–1057, 2436–2462
-EV-6e6b4c41	S	같은 줄의 "다시 읽은 줄": `server/routes/hooks.js` 1046–1057, 2436–2462
+EV-38b40d28	P	동-39
+EV-6e6b4c41	P	동-39
 EV-d66c841e	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-4c4839d6	N	읽은 범위의 기록이다
-EV-9b8024a0	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-9b8024a0	P	동-40
 EV-c6657714	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-05be5efb	N	읽은 범위의 기록이다
 EV-8af1a779	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
@@ -532,13 +532,13 @@ EV-428853d9	R	글자는 그대로다. 뒤에 "3차 뒤"의 말을 이으면서 �
 EV-02d213f0	N	04806ee의 서술을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 결과 칸이 고친 것을 적는다
 EV-2d65c7fe	N	읽은 범위의 기록이다
 EV-06d6fe0b	B	1차 뒤에 적은 말이다: 같은 칸의 "2차 뒤"가 그것을 고치거나 한정한다
-EV-0cba511c	S	이 표의 다른 줄이 적은 줄이다: 위의 줄들
+EV-0cba511c	P	동-64
 EV-79625722	N
 EV-1ada7b33	N
 EV-52fd5867	N
 EV-89bb88a4	N
 EV-a22801eb	N
-EV-b1771320	S	`hooks.js:1849–1909,1146–1153`
+EV-b1771320	P	동-28
 EV-7106952e	N
 EV-a2b13812	N
 EV-5d292973	N
@@ -591,18 +591,18 @@ EV-599ac0cb	N
 EV-6a56322f	N
 EV-4dd7eeae	N
 EV-a9e19a4f	N
-EV-7699eabb	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
-EV-6f124421	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-7699eabb	P	동-48(조건은 그 항에 있다: 같은 칸에 5차 뒤의 말을 붙였다)
+EV-6f124421	R	글자는 그대로다. 뒤에 "5차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 EV-38926d1c
 EV-8e48da19	N	고친 자리를 가리키는 칸이다
-EV-159a2374	S	Reference 분석 5.5: `scripts/hook-transport.js:26–52`, `hooks.js:1414–1420,1502–1522,2141–2163,2265–2289`, `server/lib/security.js:203–217`, `server/lib/remote-sync.js:1–28`
+EV-159a2374	P	동-59, 동-60
 EV-c1cb51de	B	2차 때 한 일의 기록이다. 3차 전에는 "줄로 받쳐진다"로 적었다: 그 서술은 인용한 줄보다 넓었다고 두 reviewer가 보였고(Codex CLI의 M9, Claude reviewer의 N4의 (a)) 같은 칸의 "3차 뒤"가 그렇게 적는다
 EV-b0aad44e	N	고친 자리를 가리키는 칸이다
-EV-bef228d2	S	Reference 분석 5.4 (나), (마): `hooks.js:117–134`
+EV-bef228d2	P	동-37
 EV-d04047dd	N
 EV-28b3a2bb	N
-EV-51ede116	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
-EV-ede01713	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
-EV-3ca51099	S	Reference 분석 5.4 (바): `server/lib/token-usage.js:121–132,160–172`, `server/lib/transcript-cache.js:573–610`, `server/__tests__/usage-dedup.test.js:292–349`
+EV-51ede116	P	동-40
+EV-ede01713	P	동-40
+EV-3ca51099	P	동-40
 EV-c81eaa21	N
 EV-8d9cbf28	B	"E가 본 것"
 EV-51be080d	N
@@ -614,7 +614,7 @@ EV-672448c7	N
 EV-aac1137c	N
 EV-5f2da1f6	N
 EV-d67494b0	N
-EV-d694ce54	S	`server/lib/codex-ingest.js:1680–1708`
+EV-d694ce54	P	동-51
 EV-364030d8	N
 EV-4e99ff3b	R	3차 전에는 "줄로 받쳐진다"로 적었다: 틀렸다(Codex CLI의 R3-M1, Claude reviewer의 N4의 (b)). 증거의 "이웃의 확인"의 칸이었고 3차 뒤에 고쳐 적었다
 EV-9f0398ef	N
@@ -654,24 +654,24 @@ EV-f4dd2e3e	N
 EV-9fc5bc92	N
 EV-6fafdf61	B	"E의 code와 주석이 그렇게 다룬다는 뜻으로만 적었다"
 EV-d8b0682a	N
-EV-27e5ad04	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
-EV-7b2b9f24	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-1ab106c6	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-190f63d0	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-75eb9482	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-3e3db409	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-3948dca5	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-e48d1131	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-f902b94a	S	Reference 분석 5.6의 같은 이름의 줄이 든 파일과 식별자, 5.4의 인용
-EV-da7e0c5e	S	Reference 분석 5.6의 참-1·참-2·참-3·참-4·참-8·참-9·참-11·참-13의 줄이 든 파일과 식별자, 5.4의 인용
+EV-27e5ad04	R	고쳐 적었다: (b)를 값에 붙여 쓴 글이었다. 지금의 글은 읽는 일에 붙이고 Codex의 처리는 Reference 분석의 동-48–동-51을 가리킨다
+EV-7b2b9f24	P	동-8, 동-21, 동-22: 생각의 이름이다(한정은 그 항에 있다)
+EV-1ab106c6	R	이름을 고쳤다(참-4). 앞의 결과(줄로 받쳐진다)는 틀렸다: 이름이 그 갈래의 예외를 event 전체의 것으로 적었다(Codex CLI의 R5-M2)
+EV-190f63d0	P	동-3, 동-6: 생각의 이름이다("막지 않는다"는 E의 주석의 말이라고 동-3이 적는다)
+EV-75eb9482	P	동-1, 동-2: 생각의 이름이다(한정은 그 항에 있다)
+EV-3e3db409	P	동-27, 동-28: 생각의 이름이다(한정은 그 항에 있다)
+EV-3948dca5	P	동-31, 동-34: 생각의 이름이다(한정은 그 항에 있다)
+EV-e48d1131	P	동-5, 동-9: 생각의 이름이다(한정은 그 항에 있다)
+EV-f902b94a	P	동-58–동-62: 생각의 이름이다(한정은 그 항에 있다)
+EV-da7e0c5e	P	동-7–동-16, 동-21, 동-22, 동-37, 동-40, 동-41, 동-34, 동-27: 생각의 이름을 든 문장이다(한정은 그 항에 있다)
 EV-623bd7e1	N
-EV-aee94c71	S	`scripts/install-hooks.js:88–96`, `server/routes/run.js:1–18`
-EV-44af4e39	S	`hooks.js:1713–2139`, `hooks.js:1046–1057`
-EV-29a714ef	S	Reference 분석 5.4 (자): `server/lib/codex-ingest.js:1459–1568,287–300,670–698,1680–1708`, `server/lib/codex-home.js:33–35,63–101`, `hooks.js:1444–1465,2043–2096`
+EV-aee94c71	R	가리키는 글로 바꿨다(동-45)
+EV-44af4e39	R	가리키는 글로 바꿨다(동-39의 (1), 동-26, 동-29, 동-23)
+EV-29a714ef	R	가리키는 글로 바꿨다(동-63, 동-48–동-51)
 EV-080392e3	N
 EV-a3c4f0ff	N
 EV-caea1cb0	N
-EV-ae703f7c	S	Reference 분석 5.6의 피-1–피-7의 줄이 든 파일과 식별자, 5.4·5.5의 인용
+EV-ae703f7c	P	동-39, 동-26, 동-49–동-52, 동-14, 동-5, 동-22, 동-58–동-62, 동-53, 동-45: 생각의 이름을 든 문장이다(한정은 그 항에 있다)
 EV-75f38fc5	N
 EV-3523c161	N
 EV-593cfc46	N
@@ -971,7 +971,7 @@ RA-cf55e65c	B	읽지 않았다고 적고, 주석이 적은 것으로 한정한�
 RA-d305567e	S	`scripts/hook-handler.js:46–57`
 RA-ba50f85d	S	`scripts/hook-handler.js:46–57`
 RA-bcf720f4	B	주석이 적은 것으로 한정한다
-RA-bc923df3	S	갈래의 표 B09 [B09: `processEvent`가 event를 넣는 자리 `server/routes/hooks.js:1411–1422`]
+RA-bc923df3	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-5이다
 RA-40d7a92b	S	`server/db.js:196–207`, `hooks.js:1411–1422`
 RA-d3e724f9	B	세 자리가 있다는 데까지 적는다(`hooks.js:1092,1153,1305`). 그 가운데 하나만 (라)에 적는다고 한정한다
 RA-87961a22	B	"더 분석하지 않았다"의 꼴이다
@@ -984,7 +984,7 @@ RA-0b299ca9	S	갈래의 표 B14 [B14: `server/routes/hooks.js:839–895`]
 RA-93b8bbe5	S	갈래의 표 B14 [B14: `server/routes/hooks.js:839–895`]
 RA-6cd3c81d	S	갈래의 표 B14 [B14: `server/routes/hooks.js:839–895`]
 RA-7b6677ad	S	갈래의 표 B15 [B15: `server/routes/hooks.js:897–957`]
-RA-32fc7aca	S	`hooks.js:935–955`
+RA-32fc7aca	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-12이다
 RA-01019b62	B	"E의 주석은 …라고 적는다"
 RA-66179e5a	B	읽지 않았다고 적는다
 RA-e818d47c	S	갈래의 표 B17 [B17: `isBlockingNotification` `server/routes/hooks.js:103–141`, `server/routes/hooks.js:1008–1039`]
@@ -992,12 +992,12 @@ RA-601d6a3a	S	갈래의 표 B17 [B17: `isBlockingNotification` `server/routes/ho
 RA-467f498f	S	갈래의 표 B17 [B17: `isBlockingNotification` `server/routes/hooks.js:103–141`, `server/routes/hooks.js:1008–1039`]
 RA-8651c63c	S	갈래의 표 B17 [B17: `isBlockingNotification` `server/routes/hooks.js:103–141`, `server/routes/hooks.js:1008–1039`]
 RA-11473a54	S	`hooks.js:117–125,1029–1035`
-RA-c591dece	B	"읽은 범위에서 본 것", "다 센 것이 아니다"(`server/index.js:505–514`)
+RA-c591dece	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-18이다
 RA-bbe72a8c	S	`server/index.js:516–548`
 RA-fb9189be	S	`server/index.js:1256–1265`
 RA-1075d45d	B	"더 분석하지 않았다"의 꼴이다
-RA-994ab2d5	S	갈래의 표 B19 [B19: `buildAgentTree` `server/routes/workflows.js:831–855`]
-RA-7477e8e5	S	갈래의 표 B20 [B20: `server/db.js:1734–1738`]
+RA-994ab2d5	R	고쳐 적었다(동-19): tree를 만드는 agent의 목록을 얻는 질의는 읽지 않았다고 적었다(작성 쪽의 읽기가 찾았다)
+RA-7477e8e5	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-f6410d33
 RA-bde61877	S	갈래의 표 B21 [B21: `subagentIsActorNow` `server/routes/hooks.js:230–233`, `clearAwaitingInputRespectingActor` `server/routes/hooks.js:210–224`]
 RA-c3833711	S	갈래의 표 B21 [B21: `subagentIsActorNow` `server/routes/hooks.js:230–233`, `clearAwaitingInputRespectingActor` `server/routes/hooks.js:210–224`]
 RA-4942ee9a	S	흐름과 단언의 표 F03: 단언의 줄을 읽었다. test를 실행하지 않았다 [F03: test가 hook을 보내는 줄 `server/__tests__/awaiting-subagent-guard.test.js:76–92,118,129,142,163` / `server/__tests__/awaiting-subagent-guard.test.js:121–122,132–133,145–150,166–167`]
@@ -1014,8 +1014,8 @@ RA-3357a3f8	B	"더 분석하지 않았다"의 꼴이다
 RA-25b6a56b	B	"더 분석하지 않았다"의 꼴이다
 RA-47bbcb9b	B	"더 분석하지 않았다"의 꼴이다(R3-M1의 자리)
 RA-6459f97b	N
-RA-367f29cc	B	주석이 적은 것으로 한정한다
-RA-12ef140a	S	갈래의 표 B25 [B25: `watchdogTick` `server/routes/hooks.js:1713–1783`, `server/lib/transcript-cache.js:540–565`]
+RA-367f29cc	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-a61c1c39
+RA-12ef140a	R	고쳐 적었다(동-26). 앞의 결과는 문장보다 좁은 줄에 기댔다: 줄이 보이는 것은 cache의 함수가 값을 주지 않으면 건너뛴다는 것이다(작성 쪽의 읽기가 찾았다)
 RA-b8165996	S	갈래의 표 B26 [B26: `isErrorAtTail` `server/routes/hooks.js:1693–1702`와 부르는 다섯 자리]
 RA-7bb70130	S	갈래의 표 B26 [B26: `isErrorAtTail` `server/routes/hooks.js:1693–1702`와 부르는 다섯 자리]
 RA-16c3e9aa	S	갈래의 표 B26, 흐름과 단언의 표 F08: 검색의 결과라고 적는다 [B26: `isErrorAtTail` `server/routes/hooks.js:1693–1702`와 부르는 다섯 자리; F08: `server/routes/hooks.js:975,1184–1195,1208–1224,1784–1792,1896–1906`]
@@ -1026,7 +1026,7 @@ RA-ec5ba221	S	갈래의 표 B26, B27 [B26: `isErrorAtTail` `server/routes/hooks.
 RA-76d33c87	S	갈래의 표 B28 [B28: `computePendingInterrupt` `server/lib/transcript-cache.js:35–39`, `server/routes/hooks.js:1794–1817`, 표지를 알아보는 자리 `server/lib/transcript-cache.js:478–484`]
 RA-9c997c5f	S	`server/lib/transcript-cache.js:203–208,684–689`, `hooks.js:241–263`
 RA-f901d467	S	`hooks.js:1784–1792`
-RA-c03941ad	B	표의 줄의 이름이다: 내용은 그 줄의 방법 칸(B29) [B29: `server/routes/hooks.js:1819–1847`]
+RA-c03941ad	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-e496deb7
 RA-80859853	S	갈래의 표 B29 [B29: `server/routes/hooks.js:1819–1847`]
 RA-883d083a	S	`hooks.js:1819–1847`
 RA-f49ce332	S	갈래의 표 B30 [B30: `livenessReap` `server/routes/hooks.js:2011–2139`, `livenessReapAsync` `server/routes/hooks.js:1987–2009`]
@@ -1045,9 +1045,9 @@ RA-cbb9be99	B	적지 않는다고 밝힌 갈래다(B31) [B31: `probeLiveCwds` `s
 RA-64cfde68	S	갈래의 표 B31 [B31: `probeLiveCwds` `server/lib/session-liveness.js:64–118`, 비동기 판 `server/lib/session-liveness.js:256–315`]
 RA-f56e257d	S	흐름과 단언의 표 F11 [F11: 쓰이는 자리 `server/routes/hooks.js:2032`]
 RA-3136fa70	B	읽은 범위에서 보지 못했다는 꼴이다
-RA-36d4d543	S	`server/index.js:956–977,1080–1082,1137–1140,1155–1177`
+RA-36d4d543	R	고쳐 적었다(동-36): 센 수가 memory에 있다는 것을 더했다
 RA-09a02bdd	B	읽은 범위에서 보지 못했다는 꼴이다
-RA-e5312cc2	S	`hooks.js:1141–1196`
+RA-e5312cc2	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-1ba5cfec
 RA-ef67403e	B	"더 분석하지 않았다"의 꼴이다
 RA-a8b6e43e	N
 RA-219712f9	R	고쳐 적었다(Codex CLI의 R4-M2): 사용량의 값이 들어오는 길을 넷으로 갈라 적었다. 지금의 줄은 RA-a0df740c, RA-19d6cc61
@@ -1063,7 +1063,7 @@ RA-7ccbe5e9	R	고쳐 적었다(Codex CLI의 R4-M1, Claude reviewer의 N6): "이 
 RA-91233264	R	인용한 범위를 넓혔다(178–189를 더 읽었다). 지금의 줄은 RA-9b98c0fd
 RA-a32d3bd7	S	5.3의 `token_usage`의 정의: 그 줄을 다 읽었다
 RA-957ea101	S	갈래의 표 B36 [B36: `broadcast` `server/websocket.js:62–74`]
-RA-39b4dfcc	S	갈래의 표 B36: 그 파일을 끝까지 읽었다. Kanban은 B37 [B36: `broadcast` `server/websocket.js:62–74`; B37: `client/src/pages/KanbanBoard.tsx:354,380,386–402,404–429,471–490`]
+RA-39b4dfcc	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-43이다
 RA-8b3ab85c	S	갈래의 표 B37 [B37: `client/src/pages/KanbanBoard.tsx:354,380,386–402,404–429,471–490`]
 RA-f8e8754a	S	갈래의 표 B38 [B38: `getToolFlowData` `server/routes/workflows.js:369–399`, `getConcurrencyData` `server/routes/workflows.js:675–725`]
 RA-9562b760	S	갈래의 표 B38 [B38: `getToolFlowData` `server/routes/workflows.js:369–399`, `getConcurrencyData` `server/routes/workflows.js:675–725`]
@@ -1075,18 +1075,18 @@ RA-4f80d547	B	"더 분석하지 않았다"의 꼴이다
 RA-a61e01c9	S	`client/src/pages/KanbanBoard.tsx:282–292,366–368,454–463`, `client/src/lib/types.ts:1358–1360`
 RA-3a44162d	B	"더 분석하지 않았다"의 꼴이다
 RA-e0255c54	S	갈래의 표 B14 [B14: `server/routes/hooks.js:839–895`]
-RA-2bd4a8ad	B	5.4 (라)의 취소의 줄과 조용한 경우의 줄을 가리키는 칸이다(`hooks.js:241–263`, `hooks.js:1819–1847`)
+RA-2bd4a8ad	R	고쳐 적었다: (b)를 읽는 일에 붙인 글로 바꿨다(Claude reviewer의 N9와 같은 종류다)
 RA-e977731d	B	주석이 적은 것으로 한정한다
 RA-bae173c8	S	`hooks.js:1472–1500`, `server/lib/codex-ingest.js:825–839`
-RA-2a77bad2	S	갈래의 표 B41 [B41: `applyCodexHookLifecycle` `server/lib/codex-ingest.js:1604–1655`, 기다림과 working으로 두는 함수 `server/lib/codex-ingest.js:866–915`, `persistCodexHookEvents` `server/lib/codex-ingest.js:1468–1568`]
+RA-2a77bad2	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-1e3d1e22
 RA-969ed258	S	`server/lib/codex-ingest.js:1604–1655`
 RA-f70452df	S	갈래의 표 B41 [B41: `applyCodexHookLifecycle` `server/lib/codex-ingest.js:1604–1655`, 기다림과 working으로 두는 함수 `server/lib/codex-ingest.js:866–915`, `persistCodexHookEvents` `server/lib/codex-ingest.js:1468–1568`]
 RA-394cc148	S	갈래의 표 B41 [B41: `applyCodexHookLifecycle` `server/lib/codex-ingest.js:1604–1655`, 기다림과 working으로 두는 함수 `server/lib/codex-ingest.js:866–915`, `persistCodexHookEvents` `server/lib/codex-ingest.js:1468–1568`]
 RA-cf2cb983	S	`server/lib/codex-ingest.js:825–859`, `server/lib/codex-ingest.js:1604–1655`
-RA-5291428b	B	"여기서 더 분석하지 않았다"의 꼴이다(R3-M2의 자리. 읽은 범위에 있는 것은 helper의 정의 `server/lib/codex-ingest.js:1570–1584`까지다)
-RA-a89f2670	S	갈래의 표 B43 [B43: `findCodexTranscriptForSession` `server/lib/codex-ingest.js:292–300`, `server/routes/hooks.js:1444–1465`, `syncCodexStateSessions` `server/lib/codex-ingest.js:763–792`]
+RA-5291428b	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-48이다
+RA-a89f2670	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-c7e4395b
 RA-f4567a40	S	갈래의 표 B43 [B43: `findCodexTranscriptForSession` `server/lib/codex-ingest.js:292–300`, `server/routes/hooks.js:1444–1465`, `syncCodexStateSessions` `server/lib/codex-ingest.js:763–792`]
-RA-44de4590	S	갈래의 표 B44 [B44: `createCodexSession` `server/lib/codex-ingest.js:670–698`]
+RA-44de4590	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-2b9d9caf
 RA-d78f1aab	B	적지 않는다고 밝힌 갈래다(B44) [B44: `createCodexSession` `server/lib/codex-ingest.js:670–698`]
 RA-fbe8419d	S	갈래의 표 B45 [B45: `reconcileCodexSessionLiveness` `server/lib/codex-ingest.js:1663–1755`]
 RA-26d57d11	S	갈래의 표 B45 [B45: `reconcileCodexSessionLiveness` `server/lib/codex-ingest.js:1663–1755`]
@@ -1101,21 +1101,21 @@ RA-0f89aa2f	B	"더 분석하지 않았다"의 꼴이다
 RA-41635940	R	고쳐 적었다(결론의 표 S05): "E는 그 자리를 (b)로 메운다"를 뺐다. 앞의 결과 "줄로 받쳐진다"는 앞 절(다시 보내는 code가 없다)에 대한 것이었고 뒤 절은 5.4 (라)의 표보다 넓었다. 지금의 줄은 RA-a077149a
 RA-2aa47d4f	S	갈래의 표 B31 [B31: `probeLiveCwds` `server/lib/session-liveness.js:64–118`, 비동기 판 `server/lib/session-liveness.js:256–315`]
 RA-70fec02d	R	고쳐 적었다(Codex CLI의 R4-M1, Claude reviewer의 N6). **앞의 결과 "줄로 받쳐진다"는 틀렸다**: "한 자리에서는 같은 bucket에 쓰지 않게 한다"는 인용한 줄(주석과 목록을 넘기는 호출)이 보이는 것보다 셌고, 넘기는 자리는 둘이다. 지금의 줄은 RA-b7829828
-RA-1446a5ba	B	읽은 범위에 없다는 꼴이다
+RA-1446a5ba	R	고쳐 적었다(동-58): "장비별 신원"을 인증된 신원으로 좁혔다(작성 쪽의 읽기가 찾았다)
 RA-08d8c4df	R	고쳐 적었다(결론의 표 S11): loopback의 기본값은 주소를 정하는 함수와 여는 줄을 읽어 적었고, Host 검사와 CORS만 머리말의 말로 남겼다. 지금의 줄은 RA-425e2efa
 RA-7e9d5d05	R	고쳐 적었다: 그 둘의 본문은 읽지 않았다는 말을 붙였다. 지금의 줄은 RA-dd642e93
 RA-1acf8baa	S	갈래의 표 B46, 흐름과 단언의 표 F21 [B46: `tokenGuard` `server/lib/security.js:230–240`, `hookGuard` `server/lib/security.js:248–255`, `remotePushGuard` `server/lib/security.js:203–217`; F21: 거는 자리 `server/index.js:104,107`]
 RA-fad6917b	S	갈래의 표 B06: 첫째는 loopback으로만 간다 [B06: `remoteDashboardUrl` `scripts/hook-transport.js:26–37`, `buildTargets` `scripts/hook-transport.js:39–52`]
-RA-d3ded1ff	S	`scripts/hook-transport.js:51`, `hooks.js:1414–1422`
+RA-d3ded1ff	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-59이다
 RA-725faed4	S	`server/lib/security.js:248–255`
-RA-824d5ade	S	`server/index.js:100`. 뒤의 반은 "E의 머리말은 …라고 적는다"(`server/lib/security.js:11–12`)
-RA-db1adad8	S	갈래의 표 B46, B47, B48 [B46: `tokenGuard` `server/lib/security.js:230–240`, `hookGuard` `server/lib/security.js:248–255`, `remotePushGuard` `server/lib/security.js:203–217`; B47: 묶음의 route `server/routes/hooks.js:2265–2345,2540–2698`; B48: transcript의 route `server/routes/hooks.js:2766–2857`, `syncRemoteTranscript` `server/routes/hooks.js:2716–2764`]
+RA-824d5ade	R	고쳐 적었다(동-60): "모든 요청에"는 읽은 줄보다 넓었다(작성 쪽의 읽기가 찾았다)
+RA-db1adad8	R	글자는 그대로다. 앞에 항의 번호(동-n)를 붙여 id가 달라졌다: 지금의 줄은 RA-7cca3c2f
 RA-6325854d	B	"그 본문은 읽지 않은 범위에 있다", "E의 주석은 …라고 적는다"(`hooks.js:2336–2343`)
 RA-dd6f3cfc	S	흐름과 단언의 표 F21 [F21: 거는 자리 `server/index.js:104,107`]
 RA-f89402e6	R	고쳐 적었다(Claude reviewer의 관찰 O1): 이미 있는 session 행에 저장소 주소를 두는 문장을 부른다는 것을 더했다. 지금의 줄은 RA-e19111e7, RA-7fc9f7df
 RA-87aad565	S	갈래의 표 B48 [B48: transcript의 route `server/routes/hooks.js:2766–2857`, `syncRemoteTranscript` `server/routes/hooks.js:2716–2764`]
 RA-144f14a2	R	고쳐 적었다(Claude reviewer의 관찰 O1): 동기화가 저장된 transcript 경로를 바꾼다는 것과 scan에 목록을 넘기는 둘째 자리를 더했다. 지금의 줄은 RA-32970321
-RA-80c5a09c	S	갈래의 표 B09 [B09: `processEvent`가 event를 넣는 자리 `server/routes/hooks.js:1411–1422`]
+RA-80c5a09c	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-61이다
 RA-547924fc	B	머리말이 적은 것으로 한정한다
 RA-18bc95c0	R	고쳐 적었다(결론의 표 S16): subagent의 tool 기록은 파일의 목록을 얻는 줄까지 읽었다는 말을 붙였다. 지금의 줄은 RA-0ea1234f
 RA-94abc807	N
@@ -1124,11 +1124,11 @@ RA-803ee4fe	N
 RA-c1e0593c	N
 RA-4b3f9c30	R	글자는 그대로다. 뒤의 문장을 고치면서 괄호가 닫혀 id가 달라졌다: 지금의 줄은 RA-440c10d1
 RA-0d4906f4	R	고쳐 적었다(Codex CLI의 R4-M1, Claude reviewer의 N6). **앞의 결과 "줄로 받쳐진다"는 틀렸다**: 인용한 줄은 주석과 목록을 넘기는 호출이고, 겹쳐 쓰지 않게 하는 일은 읽지 않은 scan의 본문이 한다. "한 자리"도 틀렸다(둘이다). 지금의 줄은 RA-c8f97ee3
-RA-52f2379e	S	갈래의 표 B31 [B31: `probeLiveCwds` `server/lib/session-liveness.js:64–118`, 비동기 판 `server/lib/session-liveness.js:256–315`]
-RA-6fe87a19	B	읽은 범위에서 보지 못했다는 꼴이다
+RA-52f2379e	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-6fe87a19	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-58649b27	R	글자는 그대로다. 뒤에 "4차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 RA-9ea67e7b
 RA-77e332d2	R	고쳐 적었다(결론의 표 V24): "hook token으로 가고"를 "받는 쪽은 hook token이 정해져 있을 때만 그 token으로 막고"로. 앞의 결과 "줄로 받쳐진다"는 그 조건을 빠뜨린 문장에 붙어 있었다. 지금의 줄은 RA-b5a01cba
-RA-8ae611f2	S	갈래의 표 B39 [B39: `buildArgv` `server/lib/run-spawner.js:112–140`, `server/routes/run.js:381–388`]
+RA-8ae611f2	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-6bd9261d	N
 RA-86b907a1	N
 RA-9efab497	N
@@ -1145,9 +1145,9 @@ RA-e0cebee5	N
 GAP-07be2a2f	N
 GAP-93b7cb4a	R	고쳐 적었다(결론의 표 G01): hook token이 막는 조건을 적었다. 지금의 줄은 GAP-3567fdb0, GAP-82d20b20
 GAP-912bb288	R	고쳐 적었다(Codex CLI의 R4-M1, Claude reviewer의 N6): "한 자리에서 같은 값에 겹쳐 쓰지 않게 한 것"을 scan이 하는 일과 그 한계로. 지금의 줄은 GAP-35727720
-GAP-7d018449	S	Reference 분석 5.4 (라): `server/lib/session-liveness.js:88–94,285–288,311–313`
+GAP-7d018449	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-c10da94e	R	고쳐 적었다(결론의 표 A01): hook token이 막는 조건과, SSH로 끌어오기가 E의 머리말의 말이라는 것을 적었다. 지금의 줄은 ADR-c587b276
-ADR-3358c749	S	Reference 분석 5.4 (사): `server/lib/run-spawner.js:112–140`, `server/routes/run.js:104,381–388`. 값의 뜻은 "확인하지 않았다"고 한정한다
+ADR-3358c749	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-fcafee2b	N
 EV-3ce9080c	N
 EV-a5446b31	N
@@ -1159,18 +1159,18 @@ EV-416206d3	N
 EV-0c7809b5	N
 EV-4874b709	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
 EV-673c0b86	N
-EV-8b4fe623	S	`hooks.js:1693–1702`(갈래의 표 B26) [B26: `isErrorAtTail` `server/routes/hooks.js:1693–1702`와 부르는 다섯 자리]
+EV-8b4fe623	P	동-27
 EV-ffec17a9	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
 EV-648bdb8d	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
-EV-5b0453c1	S	`server/lib/session-liveness.js:88–94,285–288,311–313`
+EV-5b0453c1	P	동-34
 EV-038fa3b6	N
 EV-6c5250ad	B	"읽은 범위에서 본 것"(Reference 분석 5.4 (바): `hooks.js:1573–1599`)
 EV-34f56990	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
-EV-daa5074c	S	`client/src/pages/KanbanBoard.tsx:438–452`, `client/src/lib/types.ts:1368–1372`(갈래의 표 B50) [B50: `client/src/pages/KanbanBoard.tsx:438–463`, `client/src/lib/types.ts:1358–1372`]
+EV-daa5074c	P	동-47
 EV-ca82db19	N
 EV-f60bf69c	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
 EV-e4da2b81	N
-EV-366a13be	S	Reference 분석 5.5 "권한과 범위": `scripts/hook-transport.js:51`, `hooks.js:1414–1422`
+EV-366a13be	P	동-58, 동-59
 EV-b0af1ed8	N
 EV-56e87358	B	앞선 회차에 적은 말이다: 같은 칸의 "3차 뒤"가 지금의 글을 적는다
 EV-b14307a8	N
@@ -1182,13 +1182,13 @@ EV-8a81db1c	N
 EV-d46cbfff	N
 EV-8287aeb8	N
 EV-05fb9acd	N
-EV-69535fb2	S	`hooks.js:2766–2857`(갈래의 표 B48) [B48: transcript의 route `server/routes/hooks.js:2766–2857`, `syncRemoteTranscript` `server/routes/hooks.js:2716–2764`]
+EV-69535fb2	P	동-61
 EV-dff6abdd	N
 EV-66a354b8	N
 EV-67db232b	N
 EV-680f93ea	B	"저마다 어떻게 걸리는가를 이 문서가 적지 않는다"(Reference 분석 5.4 (라))
 EV-85274650	N
-EV-555720d6	S	`hooks.js:1693–1702`(갈래의 표 B26) [B26: `isErrorAtTail` `server/routes/hooks.js:1693–1702`와 부르는 다섯 자리]
+EV-555720d6	P	동-27
 EV-a3f709a3	N
 EV-f94656bd	N
 EV-f131d22b	N
@@ -1202,10 +1202,10 @@ EV-813cdb98	N
 EV-27822136	N
 EV-f3af7465	B	이 README의 "3차 뒤에 고친 것"에 남아 있는 3차 때의 기록이다. **앞의 결과 "줄로 받쳐진다"를 거둔다**(Codex CLI의 R4-M1, Claude reviewer의 N6): "한 자리에서는 E가 같은 bucket에 겹쳐 쓰지 않게 한다"는 인용한 줄(주석과 목록을 넘기는 호출)이 보이는 것보다 셌고 자리의 수도 틀렸다. 같은 칸의 "4차 뒤"가 그것을 적는다
 EV-5b733a7b	B	"읽은 범위에서"(Reference 분석 5.4 (바): `hooks.js:1355–1382`, `hooks.js:1573–1599`)
-EV-0ec9ce25	S	`server/lib/session-liveness.js:88–94,285–288,311–313`
+EV-0ec9ce25	P	동-34
 EV-f2578ae4	N
 EV-1f2d8685	N
-EV-9c35881a	S	Reference 분석 5.5 "권한과 범위": `server/lib/security.js:230–255`
+EV-9c35881a	P	동-58
 EV-53584af3	B	"확인하지 않았다고 적었다"(`server/lib/run-spawner.js:112–140`)
 EV-24aae470	N
 EV-5647ead7	N
@@ -1243,21 +1243,21 @@ RA-7fba4477	S	`scripts/hook-handler.js:69`
 RA-289ddba2	B	"막지 않는다"를 E의 주석의 말로 적고, 줄이 보이는 것과 확인하지 않은 것을 가른다
 RA-86881c7d	S	`scripts/import-history.js:2890–2899`
 RA-e616c4da	B	읽지 않았다고 적고 E의 머리말의 말로 적는다
-RA-17779793	S	`server/lib/task-progress.js:634–640,656–667`
+RA-17779793	R	고쳐 적었다(동-24). 앞의 결과는 문장보다 좁은 줄에 기댔다: 인용한 줄은 파일의 정보를 얻지 못할 때와 cache를 보이고, 읽다가 난 실패의 갈래는 읽은 범위의 뒤다(Codex CLI의 R5-L2)
 RA-67b61da7	S	`server/lib/alerts.js:205–311`(전체를 읽은 파일이다): 규칙의 갈래마다 넘겨받은 event나 저장된 행을 읽는다
 RA-ffb27a7b	S	`server/lib/alerts.js:237–250`, `db.js:2500–2508`
 RA-911537d7	S	`server/lib/session-liveness.js:64–118`
 RA-cc4ab696	S	`server/lib/session-liveness.js:107–117`
 RA-35a115ed	S	`server/lib/session-liveness.js:293–314`
 RA-a0df740c	B	읽지 않았다고 적고 말하지 않는 것을 밝힌다
-RA-19d6cc61	B	읽은 범위로 말할 수 없다고 적는다
+RA-19d6cc61	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-39이다
 RA-8987bf12	N	이 문서가 쓰는 표시에 대한 말이다
 RA-cccb530f	S	`server/routes/workflows.js:567–579,779–786`, `server/lib/alerts.js:237–250`, `db.js:2500–2508`: 세 질의의 조건은 session을 고르는 것뿐이다
 RA-f3b433ac	B	E의 주석의 말로 적는다("E의 주장이다")
-RA-5b6a226f	S	`hooks.js:1581–1599,2734–2748`
-RA-9d4793ee	S	`scripts/import-history.js:2940–2960`
-RA-d8883f19	B	줄이 보이는 것의 끝을 적고 읽지 않은 함수를 적는다. 목록이 비었을 때의 말은 `scripts/import-history.js:2942–2947`이 받친다
-RA-75570970	B	적지 않는 것을 밝히는 문장이다. 읽은 것 둘은 `db.js:2141–2165`와 `scripts/import-history.js:2940–2960`이다
+RA-5b6a226f	R	고쳐 적었다(동-41). 앞의 결과는 틀렸다: catch는 빈 목록을 넘기는 것이 아니라 그때까지의 목록을 그대로 둔다(Codex CLI의 R4-M1의 열린 부분)
+RA-9d4793ee	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-41이다
+RA-d8883f19	R	고쳐 적었다(동-41). 그 문장은 저장된 model이 없는 경우를 빠뜨렸다: 그때는 model의 이름으로 걸러지는 것이 없다(Codex CLI의 R4-M1의 열린 부분)
+RA-75570970	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-41이다
 RA-9b98c0fd	B	"그 줄만 보았다"로 한정한다
 RA-02c726ca	S	`server/routes/pricing.js:193–205`
 RA-83c97e4f	B	표시를 붙이지 않는다는 말과 "더 분석하지 않았다"의 꼴이다
@@ -1265,33 +1265,33 @@ RA-cc68d9bd	N	이 문서의 분석의 깊이에 대한 말이다
 RA-e0248aff	N	이 문서의 분석의 깊이에 대한 말이다
 RA-57d72546	N	이 문서의 분석의 깊이에 대한 말이다
 RA-8e0975b8	N	이 문서의 분석의 깊이에 대한 말이다
-RA-694c37f2	S	`hooks.js:1532–1543,1572–1624`
+RA-694c37f2	R	고쳐 적었다(동-54): 응답 뒤의 두 일을 하지 않는 경우와 scan의 조건을 더했다
 RA-0e5147b7	N
-RA-86ba6f10	S	`scripts/hook-handler.js:61–63`
-RA-a077149a	B	읽은 두 파일에 그런 code가 없다는 것까지다(`scripts/hook-handler.js`와 `scripts/hook-transport.js`는 전체를 읽은 파일이다): 5.4 (가)가 "읽은 범위에서 보지 못했다"로 적는다
-RA-b7829828	B	읽지 않은 것을 적고 적지 않는 것을 밝힌다
+RA-86ba6f10	R	5차 뒤에 고쳐 적었다: 5.4와 5.5의 그 자리를 줄이 보이는 만큼으로 좁히거나 항의 번호를 가리키는 글로 바꿨다
+RA-a077149a	R	5차 뒤에 고쳐 적었다: 5.4와 5.5의 그 자리를 줄이 보이는 만큼으로 좁히거나 항의 번호를 가리키는 글로 바꿨다
+RA-b7829828	R	5차 뒤에 고쳐 적었다: 5.4와 5.5의 그 자리를 줄이 보이는 만큼으로 좁히거나 항의 번호를 가리키는 글로 바꿨다
 RA-425e2efa	B	E의 머리말의 말로 적는다
-RA-dd642e93	B	거는 줄만 읽었고 본문은 읽지 않았다고 적는다(`server/index.js:97–100`)
+RA-dd642e93	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-58이다
 RA-e19111e7	S	`hooks.js:2265–2345,2540–2698`
-RA-7fc9f7df	B	E의 주석의 말로 적고 그 문장은 읽지 않았다고 적는다. transaction 하나로 쓴다는 것은 `hooks.js:2551–2676`이다
+RA-7fc9f7df	R	고쳐 적었다: 지금의 글은 Reference 분석의 동-61이다
 RA-f32fd477	S	`server/lib/remote-transcript.js:111–145,151–208`
-RA-32970321	S	`hooks.js:2716–2764,2766–2857`: 그 route의 읽은 줄에 조각을 행으로 넣는 문장이 없다
-RA-0ea1234f	B	"E가 본 것"으로 적고 읽은 데까지와 머리말의 말을 가른다
+RA-32970321	R	고쳐 적었다(동-61의 (ㄷ)). 앞의 결과는 틀렸다: 이어지는 글이 동기화가 받은 파일을 읽고 그 경로를 저장한다고 적었는데, 보는 것은 그 session의 main transcript다(Codex CLI의 R5-M1)
+RA-0ea1234f	R	5차 뒤에 고쳐 적었다: 5.4와 5.5의 그 자리를 줄이 보이는 만큼으로 좁히거나 항의 번호를 가리키는 글로 바꿨다
 RA-a47f4f20	N	읽지 않은 범위의 기록이다
 RA-81f26237	N	이 문서에 대한 말이다
 RA-0a75683e	N	이 작업의 기록이다
 RA-059d1754	N	이 작업의 기록이다
 RA-bbac48a3	N	이 작업의 기록이다
-RA-fcd013a3	B	"막지 않는다"를 E의 주석의 말로 적고 확인하지 않은 것을 적는다
-RA-440c10d1	S	5.4 (바)를 다시 적는 문장이다: `hooks.js:1355–1382`, `hooks.js:2551–2676`, `db.js:2141–2165`
-RA-c8f97ee3	B	한계와 읽지 않은 것을 적고 적지 않는 것을 밝힌다
-RA-9e27c998	B	"E에서 읽은 것은"으로 한정한다(`server/routes/pricing.js:193–205`)
-RA-014dc5cd	B	읽지 않았다고 적는다. 뒤는 AEOS의 결정에 대한 말이다
-RA-9ea67e7b	S	갈래의 표 B20, B27, B32 [B20: `server/db.js:1734–1738`; B27: `server/routes/hooks.js:1146–1153,1855–1890`; B32: `server/lib/alerts.js:43–104,111–141,147–169,205–256,262–310`]
-RA-ed867471	B	읽은 것과 머리말의 말과 읽지 않은 것을 가른다
-RA-9b1d6392	B	길마다 읽은 것, 말할 수 없는 것, 읽지 않은 것을 가른다. 첫 길은 `hooks.js:1046–1057,1355–1382`다
-RA-1b0c7797	B	적지 않는 것을 밝히는 문장이다. 두 집계에 대한 말은 `server/routes/workflows.js:369–399,675–725`다
-RA-b5a01cba	S	5.5 "권한과 범위"를 다시 적는 문장이다: `scripts/hook-transport.js:26–52`, `server/lib/security.js:248–255`, `hooks.js:1414–1422`, `db.js:2075–2077`, `hooks.js:2265–2345,2540–2698`
+RA-fcd013a3	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-440c10d1	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-c8f97ee3	R	항의 번호를 가리키는 글로 바꿨다(동-41). 그 문장은 저장된 model이 없는 경우를 빠뜨렸다(Codex CLI의 R4-M1의 열린 부분)
+RA-9e27c998	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-014dc5cd	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-9ea67e7b	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-ed867471	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-9b1d6392	R	항의 번호를 가리키는 글로 바꿨다(동-39, 동-44, 동-25). 이 칸의 앞의 글은 workflow의 수집을 5.4보다 세게 적었다(Codex CLI의 R4-M2의 열린 부분, Claude reviewer의 N8)
+RA-1b0c7797	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
+RA-b5a01cba	R	5차 뒤에 이 칸의 E에 대한 구절을 5.4와 5.5의 항의 번호를 가리키는 글로 바꿨다
 RA-330dd02c	N	이 작업의 기록이다
 RA-754c2794	N	이 작업의 기록이다
 RA-060d5a46	N	이 작업의 기록이다
@@ -1303,14 +1303,14 @@ RA-02621878	N	이 문서가 쓰는 표시에 대한 말이다
 RA-168b04f1	N	이 작업의 기록이다
 RA-b16db82f	N
 GAP-cbd7377d	N	이 작업의 기록이다
-GAP-3567fdb0	S	Reference 분석 5.5 "권한과 범위": `scripts/hook-transport.js:26–52`, `hooks.js:1414–1422`
-GAP-82d20b20	S	`server/lib/security.js:248–255`
-GAP-c836adfa	B	"읽은 범위에서 보지 못한 것"의 꼴이다
-GAP-35727720	B	한계와 읽지 않은 것을 적고 적지 않는 것을 밝힌다
-GAP-2739e5e4	B	길마다 읽은 것, 말할 수 없는 것, 읽지 않은 것을 가른다
-GAP-d854dc03	B	"막지 않는다"를 E의 주석의 말로 적고 확인하지 않은 것을 적는다. 앞은 `scripts/hook-handler.js:46–69`다
-GAP-6a4a2f0d	B	"E가 본 것"으로 적고 읽은 데까지와 머리말의 말을 가른다
-ADR-c587b276	B	끌어오기는 E의 머리말의 말이고 본문은 읽지 않았다고 적는다. 앞의 셋은 Reference 분석 5.5 "권한과 범위"가 인용한 줄이다
+GAP-3567fdb0	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-82d20b20	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-c836adfa	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-35727720	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-2739e5e4	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-d854dc03	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+GAP-6a4a2f0d	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
+ADR-c587b276	R	5차 뒤에 이 자리의 E에 대한 구절을 Reference 분석의 항의 번호를 가리키는 글로 바꿨다
 ADR-194324f6	N	이 문서의 분석의 깊이에 대한 말이다
 ADR-23eb5824	N
 ADR-8ed90ffe	N
@@ -1354,7 +1354,7 @@ EV-d0b61806	N
 EV-f562a1aa	N
 EV-3ecc02aa	N
 EV-6470e5a0	N	4차가 본 글이 E에 대해 한 말을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 끝 칸이 지금의 글을 적는다
-EV-f68390a7	S	`scripts/import-history.js:2940–2960`
+EV-f68390a7	P	동-41
 EV-512beea5	B	적지 않는 것을 밝히는 문장이다
 EV-c5b68c58	N	4차가 본 글이 E에 대해 한 말을 가리키는 칸이다(이 문서의 서술이 아니다): 같은 줄의 끝 칸이 지금의 글을 적는다
 EV-e7add4ab	B	"막지 않는다"를 E의 주석의 말로 적는다. 줄이 보이는 것은 `scripts/hook-handler.js:61–63,69`다
@@ -1367,8 +1367,8 @@ EV-9ed1c86d	N
 EV-e9a076a3	N
 EV-3595b354	N	이 문서가 적지 않는 것에 대한 말이다
 EV-d372e260	B	길마다 읽은 것, 읽지 않은 함수, 말할 수 없는 것을 가른다. 첫 길은 `hooks.js:1046–1057,1355–1382`다
-EV-ae9b4c63	S	갈래의 표 B22 [B22: 5.4 (다) 귀속 `server/routes/hooks.js:655,684–724,733–740,774–779`]
-EV-dc2fdc0a	S	`server/lib/session-liveness.js:107–117,293–314`
+EV-ae9b4c63	R	고쳐 적었다. 앞의 결과(줄로 받쳐진다)는 틀렸다: 다시 적은 글이 갈래의 표 B22가 적는 조건(main이 waiting이고 working subagent가 있을 때)을 잃었다(Codex CLI의 R5-L3)
+EV-dc2fdc0a	R	글자는 그대로다. 뒤에 "5차 뒤"의 말을 이으면서 마침표가 붙어 id가 달라졌다: 지금의 줄은 EV-8e093137
 EV-5dcfd45d	N	이 작업의 기록이다
 EV-06483021	N
 EV-93e75f0a	N
@@ -1417,9 +1417,9 @@ EV-89da71e3	N
 EV-eaa2baaa	N
 EV-69ff694c	N
 EV-7f4eae04	N
-EV-bcd0e2b8	B	길마다 읽은 것, 말할 수 없는 것, 읽지 않은 것을 가른다. 집계의 둘은 `server/routes/workflows.js:567–579,779–786`, 첫 길은 `hooks.js:1046–1057,1355–1382`다
-EV-3550deb8	S	`server/lib/workflow-ingest.js:228–234,430–432,451`
-EV-9146d110	B	머리말의 말과 읽지 않은 것을 가른다(`server/lib/alerts.js:1–6`)
+EV-bcd0e2b8	R	가리키는 글로 바꿨다(동-44, 동-39, 동-25)
+EV-3550deb8	R	가리키는 글로 바꿨다. 앞의 결과(줄로 받쳐진다)는 틀렸다: 근거로 적은 줄은 journal을 읽는 줄과 파일 이름을 모으는 줄이고 inner agent의 파일의 내용을 읽는 줄이 아니다(Claude reviewer의 N8, Codex CLI의 R4-M2의 열린 부분)
+EV-9146d110	R	가리키는 글로 바꿨다(동-32)
 EV-ffd0fefc	N
 EV-c43be19e	N
 EV-91f3a236	N
@@ -1429,6 +1429,143 @@ EV-4165e542	N
 EV-f11f4a06	N
 EV-70d1c6d9	N
 EV-c61c9100	N
+RA-63cd9119	N	이 문서가 4차 뒤에 고친 것에 대한 말이다
+RA-cd5d8c76	N
+RA-5e95cda7	N	이 문서가 고친 것과 읽는 법에 대한 말이다
+RA-d14a11e5	N	이 문서가 고친 것과 읽는 법에 대한 말이다
+RA-9ca09d25	N	이 문서가 고친 것과 읽는 법에 대한 말이다
+RA-99e60833	N	이 문서가 고친 것과 읽는 법에 대한 말이다
+RA-99d51ce6	B	"E의 주석"로 한정한다. 인용: `hooks.js:623–629`
+RA-98f50067	S	`hooks.js:547,558,567–577,593–603,1394–1409`(이어지는 문장이 든 줄)
+RA-49a5c672	B	"읽은 범위에서"로 한정한다. 인용: `hooks.js:547`, `hooks.js:558`, `hooks.js:567–577,593–603`, `hooks.js:1394–1409`
+RA-16e8f010	B	"적지 않는다"로 한정한다
+RA-2f5425ca	S	`hooks.js:630–650`
+RA-c0d9df5c	S	`hooks.js:935–955`
+RA-a5daecc3	S	`server/db.js:163–242`(status의 값)
+RA-ed0daada	B	"적지 않는다"로 한정한다. 인용: `server/index.js:505–514`
+RA-3b02170b	B	"읽지 않았다"로 한정한다. 인용: `server/routes/workflows.js:831–855`, `server/routes/workflows.js:95–126`
+RA-f6410d33	S	갈래의 표 B20 [B20: `server/db.js:1734–1738`]
+RA-ff8e6ab8	S	`server/lib/task-progress.js:634–646,656–667`
+RA-8f81bd31	B	"적지 않는다"로 한정한다
+RA-28af7272	S	`server/lib/workflow-ingest.js:430–432,451`
+RA-bc6383ed	B	"읽지 않았다"로 한정한다. 인용: `server/lib/workflow-ingest.js:465–472`
+RA-55ad0cc0	S	`hooks.js:1713–2139`
+RA-a61c1c39	B	주석이 적은 것으로 한정한다
+RA-b27a8a3c	S	`hooks.js:1753,1758`
+RA-e496deb7	B	표의 줄의 이름이다: 내용은 그 줄의 방법 칸(B29) [B29: `server/routes/hooks.js:1819–1847`]
+RA-0ba25e35	S	`hooks.js:1727`, `hooks.js:1836–1841`, `hooks.js:2094`
+RA-d51cc8b9	S	`server/lib/session-liveness.js:1–12,60–67`, `hooks.js:2004,2038`
+RA-9ab6541f	S	`hooks.js:1931`, `hooks.js:1472–1491`
+RA-2f97525c	N
+RA-1d792106	B	"머리말"로 한정한다. 인용: `server/index.js:946–950,958`
+RA-6f2f8606	B	"검색하지는 않았다"로 한정한다
+RA-1ba5cfec	S	`hooks.js:1141–1196`
+RA-e57f87ac	S	`hooks.js:73–83`. 앞 절(transcript에서 읽은 값을 쓴다)은 이 항의 나머지가 인용한 줄에 기댄다
+RA-411c462f	B	"읽지 않은"로 한정한다
+RA-22683cf7	S	`hooks.js:1581–1599,2734–2748`
+RA-3166c7d7	S	`hooks.js:1581–1596,2736–2747`
+RA-077e5dc6	S	`hooks.js:1572`
+RA-b547885c	S	`scripts/import-history.js:2940–2960`
+RA-f33bd767	S	`scripts/import-history.js:2943–2947,2958`
+RA-69e5e628	B	"읽지 않았다"로 한정한다. 인용: `scripts/import-history.js:819`
+RA-77abb949	B	"적지 않는다"로 한정한다
+RA-8855b0ac	B	"읽은 범위에서"로 한정한다. 인용: `client/src/pages/KanbanBoard.tsx:404–429`
+RA-575449d9	P	동-30
+RA-90e7ebc3	B	"조사의"로 한정한다
+RA-fa1959d8	B	"모두 (b)로 얻는 것은 아니다"로 한정하고 위 표가 적는 것을 가리킨다
+RA-379037c7	B	"읽지 않은"로 한정한다. 인용: `scripts/install-codex-hooks.js:48–53`
+RA-1e3d1e22	S	갈래의 표 B41 [B41: `applyCodexHookLifecycle` `server/lib/codex-ingest.js:1604–1655`, 기다림과 working으로 두는 함수 `server/lib/codex-ingest.js:866–915`, `persistCodexHookEvents` `server/lib/codex-ingest.js:1468–1568`]
+RA-4dc5ab41	B	"분석하지 않았다"로 한정한다. 인용: `server/lib/codex-ingest.js:1570–1584`
+RA-c7e4395b	S	갈래의 표 B43 [B43: `findCodexTranscriptForSession` `server/lib/codex-ingest.js:292–300`, `server/routes/hooks.js:1444–1465`, `syncCodexStateSessions` `server/lib/codex-ingest.js:763–792`]
+RA-2b9d9caf	S	갈래의 표 B44 [B44: `createCodexSession` `server/lib/codex-ingest.js:670–698`]
+RA-e6da92a5	B	"읽은 줄로 말하지 않는다"로 한정한다
+RA-9b29aa07	N	이 문서의 분석의 깊이에 대한 말이다
+RA-4e3a55e1	S	`hooks.js:1532–1534`, `hooks.js:1536–1543`, `hooks.js:1572–1624`
+RA-d9551a90	P	동-3
+RA-26a53cfe	B	"읽은 범위"로 한정한다
+RA-2665e85e	B	"적지 않는다"로 한정한다
+RA-9e30e9a5	B	"읽은 범위"로 한정한다
+RA-35c45afa	S	`server/index.js:97–100`
+RA-8ed5448b	B	"읽은 것은"로 한정한다. 인용: `server/websocket.js:12–22`
+RA-1b09b502	P	동-5
+RA-6fdddd1d	P	동-63
+RA-de39a5fe	S	`scripts/hook-transport.js:51`, `hooks.js:1414–1422`. "이 경우에는"으로 원격 주소를 정하지 않은 경우에 한정한다
+RA-3e720b7b	P	동-5
+RA-05715b9a	B	"머리말"로 한정한다. 인용: `server/index.js:100`, `server/lib/security.js:11–12`
+RA-7cca3c2f	S	갈래의 표 B46, B47, B48 [B46: `tokenGuard` `server/lib/security.js:230–240`, `hookGuard` `server/lib/security.js:248–255`, `remotePushGuard` `server/lib/security.js:203–217`; B47: 묶음의 route `server/routes/hooks.js:2265–2345,2540–2698`; B48: transcript의 route `server/routes/hooks.js:2766–2857`, `syncRemoteTranscript` `server/routes/hooks.js:2716–2764`]
+RA-a99c7793	S	`hooks.js:2553,2576–2579`
+RA-0fe8ffc2	B	"읽지 않았다"로 한정한다. 인용: `hooks.js:2551–2676`
+RA-ff136750	S	`hooks.js:2766–2857`(그 route의 읽은 줄에 조각을 행으로 넣는 문장이 없다), `server/lib/remote-transcript.js:138–144`, `hooks.js:2825,2842–2845`
+RA-75850b55	S	`hooks.js:2716–2764`, `hooks.js:2722`, `db.js:1898`, `hooks.js:2734–2748`
+RA-94522da1	S	`hooks.js:1394–1409`
+RA-eab5afc1	B	"적지 않는다"로 한정한다
+RA-a10a424e	B	"읽은 줄"로 한정한다
+RA-18547a59	P	동-12, 동-15
+RA-b8ed7c01	P	동-12, 동-15: 생각의 이름이다(한정은 그 항에 있다)
+RA-03085954	N
+RA-51304405	N
+RA-58513aad	P	동-15
+RA-3f2cec53	N
+RA-4fdb1fd5	B	"[요약]"로 한정한다
+RA-4a47f538	P	동-12, 동-15: 생각의 이름이다(한정은 그 항에 있다)
+RA-ac890d89	B	"조사의"로 한정한다
+RA-02feefd6	B	"요약"
+RA-715f27d5	P	동-12
+RA-41afebae	P	동-3
+RA-8432d31f	P	동-6
+RA-a4183cb8	P	동-2
+RA-dba3bebf	P	동-41
+RA-ed8c34d2	B	"적지 않는다"로 한정한다
+RA-0c218656	P	동-42
+RA-da13b09f	P	동-42
+RA-45ada986	P	동-28
+RA-7256cec6	P	동-36
+RA-0750d0cb	P	동-34, 동-31
+RA-c67fc95a	P	동-32
+RA-ea753360	P	동-39, 동-44
+RA-490e7760	N
+RA-7acc573f	N
+RA-e96346e5	N
+RA-6efab964	P	동-58, 동-59–동-62
+RA-ec51dda1	P	동-45
+RA-7cdd6615	P	동-34, 동-55
+RA-4a19219c	N	5차의 지적에 대한 말이다
+RA-abd385ce	N
+RA-05f4b1bd	N
+RA-ca4e903c	N	이 문서가 한 일에 대한 말이다
+RA-4e229cad	N
+RA-dfba6b28	P	동-12, 동-15, 동-41, 동-61, 동-24, 동-25, 동-53
+RA-dbc731d3	P	동-5, 동-18, 동-19, 동-64, 동-26, 동-27, 동-33, 동-35, 동-36, 동-37, 동-39, 동-41, 동-43, 동-63, 동-48, 동-54, 동-58, 동-59, 동-60, 동-62
+RA-194fcab9	N
+RA-0f4b0342	N
+GAP-652176b6	N
+GAP-536a2bb4	P	동-58
+GAP-ee8fa28d	P	동-48, 동-49–동-51
+GAP-e527edcc	P	동-40
+GAP-e35c4435	P	동-41
+GAP-d9c1fe4e	B	"읽은 범위에서"로 한정한다
+GAP-8b0331df	P	동-39
+GAP-1c07c4e4	P	동-3
+GAP-e331a538	P	동-6
+GAP-09d345ec	P	동-37
+GAP-f32408ea	P	동-28
+GAP-85e6345f	P	동-45
+GAP-7d3e9482	P	동-39, 동-26, 동-27, 동-29, 동-31, 동-23, 동-24, 동-25
+GAP-b71ccef0	P	동-1, 동-2
+GAP-89c6d395	N
+GAP-8c22f212	P	동-34, 동-55
+ADR-7233a9f8	P	동-58–동-62
+ADR-39c7d39e	P	동-58
+ADR-c6d9f384	P	동-48
+ADR-15df959a	N	이 문서가 5차 뒤에 한 일에 대한 말이다
+EV-9bf1cb9d	P	동-12, 동-15
+EV-c0bb2eeb	P	동-61
+EV-38926d1c	P	동-48, 동-63
+EV-cb71935c	P	동-48–동-51
+EV-58e47015	P	동-61
+EV-cc21bd22	P	동-41
+EV-c6c10138	P	동-22, 동-9(갈래의 표 B22가 적는 조건과 같다)
+EV-8e093137	P	동-34(출력을 쓰는 갈래의 조건은 그 항에 있다: 같은 칸에 5차 뒤의 말을 붙였다)
 EV-33553551	B	5차 리뷰가 읽은 줄보다 세거나 틀렸다고 든 문장을 그대로 옮겨 적은 것이다(Codex CLI R4-M1의 열린 부분). 받쳐지는 문장으로 적은 것이 아니다
 EV-c3ceaeb0	N
 EV-a0a0084e	B	5차 reviewer의 보고서가 적은 것을 옮긴 것이다(Codex CLI R4-M1. 그 절이 그렇게 밝힌다). 작성 agent가 이 절을 쓸 때 다시 읽은 것이 아니다
@@ -1467,3 +1604,83 @@ EV-548226a7	N
 EV-fe3576f1	N
 EV-92598706	N
 EV-598d8e45	N
+EV-de9d7de8	N	이 README에서 바꾼 자리를 드는 칸이다
+EV-3fa48a92	N	까닭을 적은 글과 달라진 것에 대한 말이다
+EV-36c34ef4	N	까닭을 적은 글과 달라진 것에 대한 말이다
+EV-d2f6086f	N	항의 번호가 있는 자리에 대한 말이다
+EV-5a38c818	N	대어 본 범위에 대한 말이다
+EV-3b0ebafa	N	훑기의 수에 대한 말이다
+EV-ff476465	N	훑기의 수에 대한 말이다
+EV-caec4f54	N	표의 칸에 대한 말이다
+EV-9d31e22b	N	표의 칸에 대한 말이다
+EV-55af0a7b	N	표의 답의 성격에 대한 말이다
+EV-d6544185	N	표의 수에 대한 말이다
+EV-60b6e609	N	표의 칸에 대한 말이다
+EV-d2473c10	N	이 회차에 읽은 범위에 대한 말이다
+EV-a3e09f9b	N	이 회차의 인용에 대한 말이다
+EV-f56010e1	N	누가 읽었는가에 대한 말이다
+EV-24c0d62a	N	누가 읽었는가에 대한 말이다
+EV-6ceadc92	N	누가 읽었는가에 대한 말이다
+EV-d357c714	N	표시의 뜻에 대한 말이다
+EV-af966397	N	표시의 뜻에 대한 말이다
+EV-e108d895	N	표의 수에 대한 말이다
+EV-e07e2322	N	표의 수에 대한 말이다
+EV-bdfb4b4b	P	동-22, 동-14
+EV-edd7552e	N	표의 수에 대한 말이다
+EV-3035765c	P	동-41
+EV-1c5cafc3	N	이 문서가 한 일에 대한 말이다(어느 자리가 어느 항을 가리키는가)
+EV-193830d9	P	동-25
+EV-a8721852	N	훑기의 결과에 대한 말이다
+EV-4cf52085	P	동-61
+EV-fee479cf	P	동-61
+EV-133ab85e	P	동-12, 동-15
+EV-324ea8a1	P	동-53
+EV-bda8e3ad	P	동-24
+EV-78a71c0a	P	동-24
+EV-66477a6a	B	"reviewer가 본 것이고 작성 agent는 그 줄을 읽지 않았다"로 한정한다
+EV-e3fc69c0	N	reviewer의 관찰에 대한 말이다
+EV-99161ce9	N	reviewer의 관찰에 대한 말이다
+EV-10d62dee	N	판정과 대응에 대한 말이다
+EV-03bce14c	N	훑기의 결과에 대한 말이다
+EV-efeb7294	N	검사에 대한 말이다
+EV-772b8a2b	N	검사에 대한 말이다
+EV-c82ee11a	N	검사에 대한 말이다
+EV-5449dbaa	N	훑기의 결과에 대한 말이다
+EV-c9fc4bf2	N	훑기의 결과에 대한 말이다
+EV-2e426b1b	N	검사의 수를 적은 문장이다
+EV-1538a942	N	검사의 수에 대한 말이다
+EV-6e5292b0	N	제목이다
+EV-01069f95	N	reviewer가 든 것에 대한 말이다
+EV-f258d9d0	N	방법의 한계에 대한 말이다
+EV-57c80abf	N	방법의 한계에 대한 말이다
+EV-5d31fa6b	N	방법의 한계에 대한 말이다
+EV-b91fa4bb	N	방법의 한계에 대한 말이다
+EV-0ef30ec5	N	방법의 한계에 대한 말이다
+EV-116e38eb	N	방법의 한계에 대한 말이다
+EV-b3d8e85a	N	방법의 한계에 대한 말이다
+EV-5cdc4528	N	방법의 한계에 대한 말이다
+EV-fca36df5	N	방법의 한계에 대한 말이다
+EV-cbef9c03	N	방법의 한계에 대한 말이다
+EV-25b98c87	N	방법의 한계에 대한 말이다
+EV-7947e470	N	방법의 한계에 대한 말이다
+EV-37636f10	N	방법의 한계에 대한 말이다
+EV-f5cbd68c	N	방법의 한계에 대한 말이다
+EV-4ab80046	N	방법의 한계에 대한 말이다
+EV-282afc3d	N	방법의 한계에 대한 말이다
+EV-0f9a0627	N	제목이다
+EV-ab7fd35d	N	이 회차에 고치지 않은 파일에 대한 말이다
+EV-33c5c453	P	동-48–동-51
+EV-d1eb7748	P	동-12, 동-15
+EV-80145f83	P	동-12, 동-15: 생각의 이름이다(한정은 그 항에 있다)
+EV-ebcbc8af	P	동-45
+EV-61d66a07	P	동-39, 동-26, 동-29, 동-23
+EV-ba8f0575	P	동-39, 동-25, 동-44
+EV-ba604b00	P	동-32
+EV-b2aa8cf2	N	돌리지 않은 검사에 대한 말이다
+EV-47893cf6	N	검사의 결과에 대한 말이다
+EV-6a131938	N	검사의 결과에 대한 말이다
+EV-e7c958dc	N	ADR-039의 바뀐 줄에 대한 말이다
+EV-0df95ab7	N	돌리지 않은 검사에 대한 말이다
+EV-b740bdeb	N	방법의 한계에 대한 말이다
+EV-258b9089	N	방법의 한계에 대한 말이다
+EV-26de06b8	N	이 문서가 한 일에 대한 말이다

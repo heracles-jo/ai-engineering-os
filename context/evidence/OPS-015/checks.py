@@ -34,7 +34,7 @@ code. It reads only files of this repository.
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
  10. With a base revision as argument: sweep.py check (beside this
-     file), on the commits review rounds 2, 3 and 4 saw and on the
+     file), on the commits review rounds 2, 3, 4 and 5 saw and on the
      working tree: every listed sentence has a recorded result.
  11. The three tables kept after review round 3. load_bearing.tsv: every
      sentence of sections 5.3-5.5 of the Reference analysis as round 3
@@ -48,18 +48,38 @@ code. It reads only files of this repository.
      that rest on it or says it is not analysed further, and every row
      of the two tables with a "기대는 줄" column fills it.
  12. The table of conclusions kept after review round 4
-     (conclusions.tsv): nine columns, unique ids in five groups (V for
+     (conclusions.tsv): eleven columns (two added after round 5: see
+     13), unique ids in five groups (V for
      the 25 verdict rows of 5.8, S, G, A, K), the two columns with a
      fixed vocabulary hold only those words, the two agree (a conclusion
      whose effect lay in lines not read is not left as it was; a row
      where something was done says what), and the numbers are those of
      the README's two summary lines.
+ 13. After review round 5, what Reference E does is stated in one place
+     (sections 5.1-5.5 and 5.7 of the Reference analysis) and the items
+     of 5.4-5.5 carry numbers (동-n). The numbers run from 1 without a
+     gap and each is marked once; e_statements.tsv has one row per
+     number with every column filled, a method of the fixed vocabulary,
+     and "what was narrowed" exactly where the method is not "answered
+     from the lines read"; every number named in the changed documents
+     and the tables is a marked one; the two columns added to
+     conclusions.tsv hold a known item or "해당 없음" and one of four
+     words; with a base revision as argument, no sentence of the working
+     tree's sweep list outside the one place is recorded as "backed by
+     lines" and every "points to an item" names a marked item;
+     b_uses.tsv has one row per occurrence of the mark (b) in section 5,
+     each quoting text that is in section 5; the numbers are those of
+     the README's three summary lines.
 
-9, 10, 11 and 12 compare documents with documents and with the author's
-recorded results. Like the rest, they never open the clone of Reference
-E: that a row of those tables is right is the author's reading. 12 does
-not test whether the conclusions were picked rightly, whether the two
-questions were answered rightly, or whether the lines named were read.
+9, 10, 11, 12 and 13 compare documents with documents and with the
+author's recorded results. Like the rest, they never open the clone of
+Reference E: that a row of those tables is right is the author's
+reading. 12 does not test whether the conclusions were picked rightly,
+whether the two questions were answered rightly, or whether the lines
+named were read. 13 does not test whether an item's text is right,
+whether the answers to the five questions are right, whether a sentence
+that points to an item says no more than the item, or whether the item
+a conclusion names is the one that carries it.
 
 What it does not check is listed in the README beside this file ("checks.py가
 보지 않는 것"). In short: it never opens the clone of Reference E, so no
@@ -89,6 +109,7 @@ RA = 'docs/architecture/REFERENCE_ANALYSIS.md'
 REVIEWED_ROUND_2 = '857d687'
 REVIEWED_ROUND_3 = '6a24eab'
 REVIEWED_ROUND_4 = '720a888'
+REVIEWED_ROUND_5 = 'c035415'
 CHANGED = [
     'context/audits/2026-12-24_OWNER_INSTRUCTION_34.md',
     'context/audits/2026-12-24_OWNER_INSTRUCTION_35.md',
@@ -399,7 +420,7 @@ if run.returncode:
 
 if len(sys.argv) > 1:
     print('10. sentences with an absolute word and their recorded results (sweep.py)')
-    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, None):
+    for rev in (REVIEWED_ROUND_2, REVIEWED_ROUND_3, REVIEWED_ROUND_4, REVIEWED_ROUND_5, None):
         args = [sys.executable, str(HERE / 'sweep.py'), 'check', sys.argv[1]] + ([rev] if rev else [])
         run = subprocess.run(args, capture_output=True, text=True)
         for line in run.stdout.splitlines():
@@ -520,7 +541,7 @@ if bare or empty or not bullets or not cells:
 print('12. the table of conclusions kept after review round 4')
 READ = ['읽었다', '효과가 읽지 않은 곳에 있었다', '읽지 않았다고 적혀 있었다', '해당 없음']
 DEED = ['그대로 두었다', '읽었다', '좁혔다', '읽고 좁혔다', '한정을 되살렸다', '항을 되살렸다']
-cn = rows_of('conclusions.tsv', 9)
+cn = rows_of('conclusions.tsv', 11)
 ids = [r[0] for r in cn]
 groups = collections.Counter(i[0] for i in ids)
 shape = (len(set(ids)) == len(ids)
@@ -549,6 +570,141 @@ print('  fixed words only: %s; the two columns agree: %s; the summary lines say 
     'yes' if words else 'NO', 'yes' if agree else 'NO', said_c, said_u))
 if not shape or not words or not agree or have_c != said_c or have_u != said_u:
     fail('conclusions.tsv')
+
+print('13. the numbered items of 5.4-5.5 and what points to them (after review round 5)')
+GAP = 'docs/architecture/COMMAND_CENTER_GAP.md'
+ADR = 'docs/adr/ADR-039.md'
+ONE_PLACE = ('5.1', '5.2', '5.3', '5.4', '5.5', '5.7')
+METHOD = ['읽은 줄로 답했다', '좁혔다', '더 읽었다']
+DEED5 = ['가리키는 글로 바꿨다', '가리키는 글로 바꾸고 항을 좁혔다', '항을 좁혔다', '그대로 두었다']
+B_KIND = ['읽는 일에 붙였다', '표시의 뜻을 적거나 붙이지 않는다고 적은 자리']
+NO_ITEM = '해당 없음'
+
+
+def item_numbers(s):
+    """The item numbers a text names: 동-3, 동-7–동-9 (a range counts each)."""
+    out = set()
+    for a, b in re.findall(r'동-(\d+)(?:–동-(\d+))?', s):
+        out.update(range(int(a), int(b or a) + 1))
+    return out
+
+
+sec5 = lines[next(i for i, l in enumerate(lines) if l.startswith('## 5. ')):
+             next(i for i, l in enumerate(lines) if l.startswith('## 부록'))]
+marks = []
+sub = None
+where = {}
+for l in sec5:
+    m = re.match(r'^### (5\.\d)', l)
+    if m:
+        sub = m.group(1)
+    for n in re.findall(r'\*\*\[동-(\d+)\]\*\*', l):
+        marks.append(int(n))
+        where[int(n)] = sub
+es = rows_of('e_statements.tsv', 11)
+es_ids = [r[0] for r in es]
+want_ids = ['동-%d' % n for n in range(1, len(marks) + 1)]
+shape_e = (sorted(marks) == list(range(1, len(marks) + 1))
+           and es_ids == want_ids
+           and all(where[n] in ('5.4', '5.5') for n in marks)
+           and all(c.strip() for r in es for c in r)
+           and all(r[8] in METHOD for r in es)
+           and all((r[8] == METHOD[0]) == (r[9].strip() == '없다') for r in es))
+mk = collections.Counter(r[8] for r in es)
+have_e = [len(es)] + [mk[k] for k in METHOD]
+said_e = said_numbers('**항의 표: ')
+print('  items marked in 5.4-5.5: %d, each number once: %s; e_statements.tsv rows %d (%s), '
+      'the same numbers and filled columns: %s; the summary line says %s' % (
+          len(marks), 'yes' if sorted(marks) == list(range(1, len(marks) + 1)) else 'NO', len(es),
+          ', '.join('%s %d' % (k, mk[k]) for k in METHOD), 'yes' if shape_e else 'NO', said_e))
+if not shape_e or have_e != said_e:
+    fail('e_statements.tsv')
+# every pointer names an item that exists
+known = set(marks)
+unknown = []
+for name, body in ((RA, text), (GAP, read(GAP)), (ADR, read(ADR)),
+                   ('context/evidence/OPS-015/README.md', readme),
+                   ('context/evidence/OPS-015/conclusions.tsv', read('context/evidence/OPS-015/conclusions.tsv')),
+                   ('context/evidence/OPS-015/e_statements.tsv', read('context/evidence/OPS-015/e_statements.tsv')),
+                   ('context/evidence/OPS-015/b_uses.tsv', read('context/evidence/OPS-015/b_uses.tsv'))):
+    for n in sorted(item_numbers(body) - known):
+        unknown.append('%s: 동-%d' % (name, n))
+pointed = {name: len(item_numbers(read(name)) & known) for name in (GAP, ADR)}
+print('  pointers to an item that does not exist: %d; items the gap analysis names %d, ADR-039 names %d' % (
+    len(unknown), pointed[GAP], pointed[ADR]))
+for u in unknown[:20]:
+    print('    ' + u)
+if unknown:
+    fail('pointer to an unknown item')
+# the conclusions rest on items
+dk5 = collections.Counter(r[10] for r in cn)
+with_item = [r for r in cn if r[9].strip() != NO_ITEM]
+bad_c = [r[0] for r in cn if r[10] not in DEED5
+         or (r[9].strip() != NO_ITEM and not item_numbers(r[9]))
+         or (r[9].strip() == NO_ITEM and r[10] != DEED5[3])]
+rested = set()
+for r in with_item:
+    rested |= item_numbers(r[9])
+named_back = set()
+for r in es:
+    named_back |= set(re.findall(r'[VSGAK]\d\d', r[10]))
+have_k = [len(cn), len(with_item), len(cn) - len(with_item)] + [dk5[k] for k in DEED5]
+said_k = said_numbers('**결론이 기대는 항: ')
+print('  conclusions.tsv: rows naming items %d, naming none %d; what was done after round 5: %s; '
+      'rows with a wrong word %d; items no conclusion rests on %d; conclusion ids the item table names that do not exist %d; '
+      'the summary line says %s' % (
+          len(with_item), len(cn) - len(with_item), ', '.join('%s %d' % (k, dk5[k]) for k in DEED5), len(bad_c),
+          len(known - rested), len(named_back - set(ids)), said_k))
+if bad_c or have_k != said_k or named_back - set(ids):
+    fail('conclusions.tsv: items')
+# the sweep: "backed by lines" only inside the one place; "points to an item" names items
+res13 = sweep.load_results()
+ra_sub = {}
+sub = None
+for num, l in enumerate(lines, 1):
+    if l.startswith('## '):
+        sub = None
+    m = re.match(r'^### (5\.\d)', l)
+    if m:
+        sub = m.group(1)
+    ra_sub[num] = sub
+outside = []
+p_rows = p_bad = 0
+if len(sys.argv) > 1:
+    for sid, loc, words, s in sweep.listing(sys.argv[1], None):
+        cls, basis = res13.get(sid, ('?', ''))
+        code, num = loc.split(':')
+        if cls == 'S' and not (code == 'RA' and ra_sub.get(int(num)) in ONE_PLACE):
+            outside.append('%s %s' % (sid, loc))
+        if cls == 'P':
+            p_rows += 1
+            if not item_numbers(basis) or item_numbers(basis) - known:
+                p_bad += 1
+                print('    P without a known item: %s %s' % (sid, loc))
+    print('  working tree list: "backed by lines" outside 5.1-5.5 and 5.7: %d; '
+          '"points to an item" %d, naming no item or an unknown one %d' % (len(outside), p_rows, p_bad))
+    for o in outside[:20]:
+        print('    ' + o)
+    if outside or p_bad:
+        fail('sweep: S outside the one place or P without an item')
+# every use of the mark (b) in section 5 has a row
+bu = rows_of('b_uses.tsv', 7)
+uses = sum(len(re.findall(r'\(b\)', l)) for l in sec5)
+joined = '\n'.join(sec5)
+bk13 = collections.Counter(r[4] for r in bu)
+fixed13 = sum(1 for r in bu if r[6] == '고쳤다')
+shape_b = ([r[0] for r in bu] == [str(i) for i in range(1, len(bu) + 1)]
+           and all(c.strip() for r in bu for c in r)
+           and all(r[4] in B_KIND and r[6] in ('고쳤다', '아니다') for r in bu)
+           and all('(b)' in r[3] and r[3] in joined for r in bu))
+have_bu = [len(bu)] + [bk13[k] for k in B_KIND] + [fixed13]
+said_bu = said_numbers('**(b)의 쓰임: ')
+print('  uses of (b) in section 5: %d; b_uses.tsv rows %d (%s; fixed this round %d), '
+      'numbering, words and quoted text: %s; the summary line says %s' % (
+          uses, len(bu), ', '.join('%s %d' % (k, bk13[k]) for k in B_KIND), fixed13,
+          'ok' if shape_b else 'NO', said_bu))
+if uses != len(bu) or not shape_b or have_bu != said_bu:
+    fail('b_uses.tsv')
 
 print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
 sys.exit(1 if failed else 0)
