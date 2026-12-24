@@ -30,7 +30,8 @@
 | 그 뒤의 commit(이 줄을 담았다) | `137b595`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄, backlog 변경 목록의 N-03 줄의 말 한 곳). 아래 "3차 독립 리뷰 뒤에 돌린 검사". (그 commit은 `a1cb044`다) |
 | `bcf9fd9` | **조정 agent의 merge commit**(작성 agent의 것이 아니다): main `1053caa`(OPS-009, PR #48: ADR-036, AGENTS.md "backlog", `context/BACKLOG.yaml`, OPS-012의 delivery 기록)를 이 branch에 들였다. 조정 agent가 전한 것: 충돌은 `context/PROJECT_STATUS.md`의 끝 하나였고 두 쪽의 줄을 다 두었다 |
 | `d24f563` | 소유자 지시 33의 반영(ADR-039 "Reference 기반 구현 정책", gate 파일의 줄, 지시 33의 기록)과 task OPS-009의 delivery 기록. 아래 "소유자 지시 33" |
-| 그 뒤의 commit(이 줄을 담았다) | `d24f563`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "소유자 지시 33 뒤에 돌린 검사" |
+| `d8ed06e` | `d24f563`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 한 줄). 아래 "소유자 지시 33 뒤에 돌린 검사" |
+| 그 뒤의 commit(이 줄을 담았다) | ADR-039 한계 15가 적은 읽기의 수를 아래 읽기 13과 맞췄다(셋이라고 적었으나 넷이다: 4단계의 비교가 구조상의 판단이라는 것이 빠져 있었다). 그 commit에서 `validate_bundle.py`, `make docs-check`, `check_phrases.py`, `git diff --check`를 다시 돌렸다: 모두 exit 0 |
 
 ## 돌린 명령과 결과
 
