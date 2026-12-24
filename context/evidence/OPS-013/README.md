@@ -143,10 +143,12 @@
 | `git merge-tree --write-tree --name-only HEAD origin/agent/OPS-012-1` (그때의 tip `0658bf6`) | 충돌 하나: `context/PROJECT_STATUS.md`(두 branch가 파일 끝에 줄을 더한다). 그 밖은 자동으로 합쳐진다 |
 | `git merge-tree --write-tree --name-only HEAD origin/agent/OPS-009-1` (tip `e6614b6`) | 충돌 하나: `context/PROJECT_STATUS.md`(같은 이유) |
 | `git merge-tree --write-tree --name-only HEAD origin/main` (`cb37a8b`) | 충돌 없음 |
-| backlog 변경 목록과 registry의 대조 | `origin/agent/OPS-009-1`의 `e6614b6`(231개)과 견주었다. 목록이 가리키는 항목 51개가 모두 그 registry에 있다. 그 가운데 이 작업을 시작할 때의 registry(229개)에도 있던 49개는 제목·상태·우선순위·Phase·승인 구분이 그때와 같다. 나머지 둘은 그 뒤에 생긴 BL-230·BL-231이고 이 목록의 새 항목(N-01–N-24)과 겹치지 않는다 |
+| backlog 변경 목록과 registry의 대조 | `origin/agent/OPS-009-1`의 `e6614b6`(231개)과 견주었다. 목록이 가리키는 항목 51개가 모두 그 registry에 있다. 그 가운데 이 작업을 시작할 때의 registry(229개)에도 있던 49개는 제목·상태·우선순위·Phase·승인 구분이 그때와 같다. 나머지 둘은 그 뒤에 생긴 BL-230·BL-231이고 이 목록의 새 항목(N-01–N-24)과 겹치지 않는다. **그 뒤 그 branch가 `2f77ec3`(233개)으로 움직여 다시 견주었다**: 결과는 같고(49개의 다섯 값이 그대로다), 더해진 BL-232·BL-233은 이 목록과 겹치지 않는다. 목록의 머리와 3절을 `2f77ec3`에 맞춰 고쳤다(이 줄을 담은 commit) |
 | `git status --short` | 출력 없음 |
 
 1차 리뷰 뒤의 commit은 OPS-012 branch가 새로 건드린 줄(개발 방식 전환의 문서들, ADR-020, ADR-029, P1 계획, P5 prompt)이 있는 파일을 하나도 바꾸지 않았다(`git diff 31946b1..0750c9a`에 그 파일들이 없다).
+
+**위 검사 뒤에 main이 움직였다.** OPS-012가 main에 들어와(PR #51) `origin/main`이 `cb37a8b`에서 `05edcbb`가 되었다. 이 branch의 base는 `cb37a8b` 그대로다(작성 agent는 rebase도 main의 merge도 하지 않았다). `409a1e9`에서 다시 본 것: `git merge-tree --write-tree --name-only HEAD origin/main`(`05edcbb`)의 충돌은 하나, `context/PROJECT_STATUS.md`다(main의 OPS-012 줄과 이 branch의 OPS-013 줄이 파일 끝의 같은 자리에 더해졌다: 두 줄을 다 두면 된다). 그 밖의 파일은 자동으로 합쳐지고 합쳐진 `context/ACTIVE_TASKS.yaml`은 JSON으로 읽힌다. `origin/agent/OPS-009-1`(`2f77ec3`)과의 충돌도 그 파일 하나다. main이 움직인 뒤의 diff는 base에서 잰다(`git diff origin/main...HEAD`): 위 표의 수(더한 줄, 지운 줄, gate 파일의 numstat)는 base `cb37a8b`에서 잰 것이다. merge 조건의 "base가 지금의 main"은 아직 아니다: main을 이 branch에 들이는 일과 그 뒤의 CI가 남았다. 소유자 지시 28·29·30의 기록(ADR-039·040의 link 셋)은 이제 main에 있다.
 
 ## 별도 승인 목록의 번호
 
