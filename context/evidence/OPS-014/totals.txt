@@ -30,7 +30,7 @@ open target P6                                   2       1      -1
 open target P7                                  10      15      +5
 open target 관련 모듈 변경 시                          16      17      +1
 open with related_task                          45      44      -1
-member lines                                  1303    1353     +50
+member lines                                  1303    1361     +58
 
 new items: 36
   BL-235  merge    SCHEDULED             High        P2   OS에 기대는 code의 경계가 없다: process·경로·권한·환경·service를 다루는 code가 package마다 흩어

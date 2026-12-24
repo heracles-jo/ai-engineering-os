@@ -639,7 +639,7 @@ counts:
       open_target_관련 모듈 변경 시 = 17
       open_with_task = 44
       tasks_linked = 24
-      members = 1353
+      members = 1361
       candidates_registered = 379
       tasks = 62
 not checked by a program (applied by reading; the reading is in the items):
