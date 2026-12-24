@@ -1,0 +1,65 @@
+a dated observation, not a determination: 6 pull requests open at 2026-12-24T13:30Z, main b0eca3d. "needs explicit approval to merge: no" comes from a path table with known gaps and decides nothing (see the header of the tool).
+
+#50  agent/P1-003J-1  head b5593be  base main  mergeable MERGEABLE (UNSTABLE)  checks: FAILURE 1, SUCCESS 4
+  task: P1-003J. registry on main: BL-069 `merge` (READY), BL-070 `merge` (READY), BL-189 `merge` (READY)
+  changed paths: 41 (4 under context/)
+  needs explicit approval to merge: yes
+    by path: docs/adr/ADR-015.md  (text of an existing ADR)
+    by path: docs/adr/ADR-016.md  (text of an existing ADR)
+    by path: docs/adr/ADR-034.md  (text of an existing ADR)
+    by path: docs/adr/ADR-037.md  (a new ADR)
+    by path: go.mod  (dependency or tool manifest)
+    by class: BL-069 `merge`
+    by class: BL-070 `merge`
+    by class: BL-189 `merge`
+  the body's "승인" section: "### 승인과 high risk 점검 / - diff에 AGENTS.md의 high risk 목록에 드는 경로가 없다(`db/`, 인증·비밀, 의존성, 공개 계약, `.github/`, `scripts/`, `policies/`, `prompts/`, 지침 문서 모두 변경 없음). / - C의 방식과 그 결과(약 5초 → 약 14–15초)는 소유자 지시 26 §2가 승인했다. 승인된 ADR-034·ADR-016·ADR-015의 글을 고친 곳은 이 변경이 바꾸는 동작을 날짜와 함께 덧붙인 것이다. / - 한계 1의 `golang.org/x/sys`는 이 PR에 없다(새 직접 의존성은 승인 대상이다)."
+  approval state: explicit approval required; the section names 지시 26 §2, recorded on main: context/audits/2026-12-24_OWNER_INSTRUCTION_26.md
+  approval state: the section says no explicit approval is needed: that differs from what is derived above
+  approval state: owner records this pull request's branch adds and the section does not name: context/audits/2026-12-24_OWNER_DECISION_27.md, context/audits/2026-12-24_OWNER_DECISION_28.md
+
+#53  agent/OPS-014-1  head a238754  base main  mergeable MERGEABLE (CLEAN)  checks: SUCCESS 5
+  task: OPS-014. registry on main: no item names this task
+  changed paths: 33 (33 under context/)
+  needs explicit approval to merge: no
+    no path of the list, and no item names the task
+  the body's "승인" section: "### 승인 / 이 PR은 `context/`의 기록만 바꾼다. ADR-018의 조건부 merge 대상으로 본다(리뷰 둘 통과와 최신 commit의 CI 성공 뒤). / <url>"
+  approval state: conditional merge (ADR-018): no explicit approval is needed by path or class
+
+#54  agent/OPS-015-1  head 6a24eab  base main  mergeable MERGEABLE (UNSTABLE)  checks: IN_PROGRESS 1, SUCCESS 4
+  task: OPS-015. registry on main: no item names this task
+  changed paths: 17 (13 under context/)
+  needs explicit approval to merge: yes
+    by path: docs/adr/ADR-039.md  (text of an existing ADR)
+  the body's "승인" section: "### 승인 / 지시 35 §7이 이 범위의 문서 반영과 검증 뒤 merge를 승인했다. gate 파일은 바뀌지 않는다. / <url>"
+  approval state: explicit approval required; the section names 지시 35 §7, which main does not yet record (this pull request's branch adds the record: context/audits/2026-12-24_OWNER_INSTRUCTION_35.md)
+  approval state: owner records this pull request's branch adds and the section does not name: context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
+
+#55  agent/P1-001E-2  head 16339a8  base main  mergeable MERGEABLE (CLEAN)  checks: SUCCESS 5
+  task: P1-001E. registry on main: BL-056 `no` (READY)
+  changed paths: 22 (1 under context/)
+  needs explicit approval to merge: no
+    no path of the list, and every item of the task is `no`
+  the body's "승인" section: "### 승인 / registry의 BL-056은 승인 구분 `no`다(test만 바꾸는 경계 안에서). ADR-018의 조건부 merge 대상으로 본다(리뷰 둘 통과와 CI 성공 뒤). registry와 task 기록은 위 "merge 전에 남은 것"대로 이 PR 안에서 merge 전에 고친다. / <url>"
+  approval state: conditional merge (ADR-018): no explicit approval is needed by path or class
+
+#56  agent/P1-004K-1  head c596ccc  base main  mergeable MERGEABLE (CLEAN)  checks: SUCCESS 5
+  task: P1-004K. registry on main: BL-109 `merge` (READY)
+  changed paths: 13 (1 under context/)
+  needs explicit approval to merge: yes
+    by path: docs/adr/ADR-024.md  (text of an existing ADR)
+    by path: internal/controlplane/auth.go  (handling named in the list (word "auth" in the path))
+    by class: BL-109 `merge`
+  the body's "승인" section: "### 승인 / **merge 전에 소유자의 명시 승인이 필요하다**: 승인된 ADR-024의 글에 문단을 더한다(BL-109의 `approval_required: merge`, AGENTS.md의 명시 승인 대상). 리뷰 둘과 CI가 끝나면 승인을 요청한다. / <url>"
+  approval state: explicit approval required; the section names no owner instruction or decision: it says the approval will be asked for ("요청한다"), so it is not yet requested
+
+#57  agent/P1-004J-1  head 90b5ac3  base main  mergeable MERGEABLE (UNSTABLE)  checks: IN_PROGRESS 1, SUCCESS 4
+  task: P1-004J. registry on main: BL-141 `merge` (READY), BL-182 `merge` (READY)
+  changed paths: 7 (1 under context/)
+  needs explicit approval to merge: yes
+    by path: docs/adr/ADR-026.md  (text of an existing ADR)
+    by class: BL-141 `merge`
+    by class: BL-182 `merge`
+  the body's "승인" section: "### 승인 / **merge 전에 소유자의 명시 승인이 필요하다**: 승인된 ADR-026의 글에 문단을 더하고, DB 권한 inventory를 읽는 code를 고친다(BL-141·BL-182의 `approval_required: merge`, AGENTS.md의 명시 승인 대상). 리뷰 둘과 CI가 끝나면 승인을 요청한다. / <url>"
+  approval state: explicit approval required; the section names no owner instruction or decision: it says the approval will be asked for ("요청한다"), so it is not yet requested
+
+pull requests for which (a) or (b) could not be produced: 0

@@ -1,0 +1,28 @@
+[
+ {
+  "item": "BL-151",
+  "clause": "ADR-032에서 agent가 정한 다섯을 소유자가 확인한 기록이 있다",
+  "to": "BL-200",
+  "home_words": "소유자가 확인했다는(또는 되돌렸다는) 기록이 있고"
+ },
+ {
+  "item": "BL-151",
+  "clause": "PR #37(또는 그것을 지금의 main 위로 옮긴 PR)이 충돌 없이 main에 들어가고, 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며, main에 docs/adr/ADR-032.md와 OPS-007의 task 항목이 있다",
+  "to": "BL-151",
+  "home_words": "PR #37이 main에 들어가 있고(cb37a8b) 두 reviewer가 마지막 commit까지 보고 high·medium을 닫았으며 main에 docs/adr/ADR-032.md가 있다",
+  "done": "PR #37이 main에 들어왔다(cb37a8b, 2026-12-24). main에 docs/adr/ADR-032.md와 task OPS-007의 항목이 있다. 그 항목의 기록을 실제에 맞추는 것이 이 항목에 남았다"
+ },
+ {
+  "item": "BL-151",
+  "clause": "job의 제한 시간의 값(그 PR은 10/15/10/15/10분, main은 15/20/15/15/10분)과 ADR-032에서 agent가 정한 나머지 넷은 이 항목의 일이 아니다: BL-200의 답을 따르고, 답이 오기 전에는 그 부분을 merge하지 않는다",
+  "to": "BL-151",
+  "home_words": "ADR-032에서 agent가 정한 다섯(BL-200)은 이 항목의 일이 아니다: 그 물음은 열려 있고 이 항목을 막지 않는다",
+  "replaced": "\"답이 오기 전에는 그 부분을 merge하지 않는다\"를 지웠다: 총괄 agent의 결정이다(2026-12-24). 소유자 지시 26 §1이 그 PR의 merge를 조건과 함께 승인했고 다섯 가운데 넷은 이미 main에서 돌고 있었다: registry가 소유자의 글보다 엄해서 승인된 merge를 막지 않는다. PR #37은 그 답을 기다리지 않고 main에 들어왔다"
+ },
+ {
+  "candidate": "ops:ops007-pr37-open-conflicting-adr032-absent",
+  "item": "BL-200",
+  "home_words": "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는",
+  "why": "묶음의 줄 \"제한 시간\"은 agent가 고른 값이다. 후보의 수용 기준(PR이 main에 들어가고 두 reviewer가 닫으며 ADR-032가 main에 있다)에는 그 값의 구절이 없다: 값의 확인은 소유자만 할 수 있어 이 항목으로 왔다"
+ }
+]
