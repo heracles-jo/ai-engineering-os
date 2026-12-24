@@ -371,3 +371,76 @@ registry는 `context/BACKLOG.yaml`이다. 줄의 이름은 BL-056에 있던 그�
 | `streamInterrupted`를 정지 뒤에 읽는다 | A의 N2 | BL-057의 줄 `P1-001E 독립 리뷰 2차 / Claude reviewer A N2` | — |
 
 BL-056의 줄 52개는 이렇게 가려진다: 묶음의 줄 10개는 남고, 그 아래의 줄 42개 가운데 이 task가 한 것이 29개, 하지 않고 까닭을 적은 것이 3개(`TestStagingIsBounded`, 고친 flake 넷, r3e 출력), 경계를 적은 줄이 2개("민감한 곳" 둘), 위 표대로 옮긴 것이 8개다. 옮긴 뒤 BL-056에 남은 줄은 44개다. BL-056은 READY 그대로다: task P1-001E가 DONE이 되는 변경(merge와 main의 확인을 적는 변경)에서 닫는다(registry 규칙 3). 옮긴 몫은 BL-056의 `source_acceptance`에 옮긴 구절의 기록 일곱으로 적었고, 받은 항목의 수용 기준에 그 몫의 문장을 더했다. BL-057, BL-109, BL-271, BL-086은 승인 구분이 `merge`다: 그 일을 하는 PR이 merge 때 명시 승인을 기다린다는 뜻이고 이 PR(#55)의 승인과는 다른 것이다.
+
+## 독립 리뷰 3차와 그 뒤의 수정 (2026-12-25, 기록 작성 agent가 덧붙인 절)
+
+이 절도 기록 작성 agent(Claude Code)가 썼다. 독립 리뷰가 아니다. 3차의 보고서 셋은 저장소에 없다: 조정 agent가 전했고 아래는 셋을 읽고 옮긴 것이다. 아래의 "한 일"은 작성한 쪽의 주장이고 그 reviewer들이 다시 본 뒤에 정해진다. 지적마다의 처분은 장부 [`review_findings.json`](review_findings.json)에 있다(ADR-036 적용 세부 5).
+
+### 3차에 들어간 까닭과 바꾼 방법 (ADR-035 결정 7, 적용 세부 5)
+
+이 PR의 리뷰는 3차에 들어갔고 아래의 수정은 이 PR의 세 번째 수정이다(1차 뒤의 구현 수정, 2차 뒤의 기록, 3차 뒤의 이 수정). 수정보다 먼저 원인을 적는다. 다음 두 단락은 조정 agent의 말이고 기록 작성 agent가 받아 옮겼다.
+
+원인(조정 agent): 2차 뒤의 기록 commit을 시킨 지시문이 registry의 규칙들은 들었지만 (1) ADR-036 적용 세부 5의 장부를 이름하지 않았고, (2) 옮기는 줄마다 받는 항목의 수용 기준을 원래의 구절과 구절 단위로 견주라고 하지 않았다. 그리고 (3) Claude Code가 쓴 범위의 reviewer를 그 범위를 쓴 쪽이 아니라 PR의 구현자에 맞춰 배정했다: 구현자가 Codex CLI여서 reviewer를 Claude로만 두었고, Claude가 쓴 commit들을 Claude reviewer만 읽었다.
+
+바꾼 방법(조정 agent): 기록 commit의 공통 지시문에 이 셋을 넣었다(장부, 옮긴 줄의 구절 대조, 범위를 쓴 쪽에 따른 reviewer의 배정). 열려 있는 다른 기록 PR(#56–#59)은 merge 전에 장부를 갖추고 Codex CLI의 리뷰를 받는다.
+
+기록 작성 agent의 읽기(조정 agent의 말이 아니다): ADR-035 결정 7의 일곱 원인으로는 (1)과 (2)가 "불명확한 요구사항"에 가장 가깝다(작성을 시킨 글이 요구를 다 싣지 않았고, 작성자인 나도 옮긴 구절의 뒤 절반과 "부하에서도"를 견주지 않고 지나쳤다). (3)은 일곱 가운데 꼭 맞는 것이 없다: reviewer의 배정이 ADR-027 적용 세부 1을 놓친 것이고 그 결과가 "첫 리뷰의 누락"이다. 수정이 만든 새 결함이기도 하다: 옮긴 구절을 느슨하게 적은 것은 2차 뒤의 기록 commit(debce1d)이 만들었다. test의 code에 관한 지적은 3차에 없다.
+
+### 리뷰 기록: commit 범위마다 (ADR-027 적용 세부 7)
+
+도구의 version과 model은 조정 agent가 읽은 값이다(Claude 쪽은 subagent 기록의 model field, Codex 쪽은 실행 log의 머리). 기록 작성 agent는 그 기록을 보지 않았다.
+
+| commit 범위 | 구현한 provider | 첫 reviewer (도구와 model) | 둘째 reviewer | 읽은 commit과 판정 |
+|---|---|---|---|---|
+| 구현: `2ba92fa`, `2532acb`, `9624528`, `242a177`, `38b42a2`, `6b5d95d`, `c1685db`, `715eefa`, 1차 뒤의 수정 `5b74c5c` | Codex CLI | Claude Code의 새 문맥 subagent, 자리 A (model claude-fable-5-2) | Claude Code의 새 문맥 subagent, 자리 B (model claude-fable-5-2) | 1차 `b1f6ae6`: A FAIL, B FAIL. 2차 `16339a8`: A PASS, B PASS |
+| 증거에 덧붙인 `b1f6ae6`, `16339a8`(조정 agent), 기록의 `debce1d`, `11a33c9`(기록 작성 agent) | Claude Code | Codex CLI v0.179.0 (model gpt-6.3-astra, reasoning effort high) | Claude의 자리 A와 자리 B | 3차 `11a33c9`: Codex CLI FAIL, 자리 A PASS, 자리 B PASS |
+| 3차 뒤의 수정: `93b4fcf`와 이 절을 더한 commit(기록 작성 agent) | Claude Code | Codex CLI | Claude의 자리 A와 자리 B | 아직 아무도 보지 않았다 |
+
+- **놓친 것**: 2026-12-25까지 이 PR의 Claude Code가 쓴 범위(`b1f6ae6`, `16339a8`, `debce1d`, `11a33c9`)는 Claude reviewer만 읽었다. ADR-027 적용 세부 1("한 PR에 두 provider의 commit이 섞여 있으면, 범위마다 그 범위를 쓰지 않은 provider가 첫 reviewer다")을 놓친 것이다. `11a33c9`에서의 Codex CLI의 리뷰가 그것을 바로잡은 것이다. 위 "리뷰 회차"의 "구현이 Codex CLI여서 reviewer는 둘 다 새 문맥의 Claude reviewer다"는 표의 첫 행의 범위에만 맞는다.
+- `b1f6ae6`과 `16339a8`은 1차와 2차에 자리 A와 B가 diff의 일부로 읽었다(증거 문서의 절이다). 그것은 같은 provider의 읽기다.
+- main을 합친 commit `cefbac8`은 리뷰의 대상이 아니었다: Codex CLI는 그 commit을 뺐다고 적었고, 자리 A는 그 commit의 기록 파일들이 origin/main의 것과 같다는 것만 확인했다고 적었다.
+- 3차의 자리 A와 자리 B는 그 자리의 앞 회차 보고서를 받은 새 문맥의 reviewer다(두 보고서가 그렇게 적는다).
+
+### 3차의 판정 (셋 다 `11a33c9`)
+
+| reviewer | 본 범위 | 판정 | 앞 회차의 지적 | 새 지적 |
+|---|---|---|---|---|
+| Codex CLI | Claude Code가 쓴 commit 넷 | FAIL | (첫 회차다) | medium 2(M1, M2), low 3(L1–L3) |
+| Claude reviewer, 자리 A | `cefbac8..11a33c9` | PASS | 2차의 L1, N1을 닫았다. N2는 등록된 것으로 닫았다 | low 2(N3, N4), 관찰 |
+| Claude reviewer, 자리 B | `cefbac8..11a33c9` | PASS | 2차의 L1, R2-L2를 닫았다. R2-L1, R2-L3, R2-L4는 등록된 것으로 적었다(일은 registry에 열려 있다) | low 5(N1–N5), 관찰 |
+
+통과가 아니다: Codex CLI의 medium 둘이 열려 있다. head `11a33c9`의 CI run 51635741656은 성공이다(job 다섯). 같은 것을 다르게 매긴 곳은 낸 그대로 둘 다 적는다(무거운 쪽이 정한다).
+
+### 3차의 지적과 이 수정이 한 일
+
+| 지적 (낸 그대로의 심각도) | 한 일 |
+|---|---|
+| Codex CLI M1 (medium) = 자리 B N1 (b) (low) = 자리 A N3 (c) (low): `TestServeWaitsForTheCertificateCommands`의 "부하에서도"가 옮기며 빠졌다 | BL-109의 문장을 "lock을 지우는 변형이 부하에서도 검출된다: 그 test의 부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다"로 고치고 BL-056의 실은 글에 그 문장의 `moved` 기록을 더했다. task P1-004K의 수용 기준을 맞췄다 |
+| 자리 B N1 (a) = 자리 A N3 (a) (low): BL-271 (1)의 까닭을 적고 마치는 갈래 | 뺐다("그렇게 하지 않는 test가 있으면 그 까닭이 적혀 있다"). 원래의 구절에는 그 갈래가 없다 |
+| 자리 B N1 (c) = 자리 A N3 (b) (low): 부하 반복의 구절이 옮긴 test를 따라가지 않았다 | "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다"를 BL-057(사라진 gateway의 test)과 BL-271(enrollment의 경합 test 둘)의 수용 기준에 문장으로 더하고 BL-056에 `moved` 기록 둘을 더했다. task P1-001F의 수용 기준을 맞췄다. BL-056에 남는 줄에는 그 구절이 그대로 걸린다(`replaced`) |
+| Codex CLI M2 (medium) = 자리 B N5 (low): 장부가 없고 두 검사의 출력을 두지 않았다 | [`review_findings.json`](review_findings.json)을 만들었다. 이 수정의 tree에서 낸 [`registry_rules_check.txt`](registry_rules_check.txt)(걸린 것 0)와 [`conservation_check.txt`](conservation_check.txt)(걸린 것 0)를 두었다. "그 출력은 저장소에 두지 않았다"는 문장을 고쳤다 |
+| Codex CLI L1 (low): 첫 reviewer의 model이 기록에 없다 | 위 "리뷰 기록: commit 범위마다"와 task의 `delivery.review` |
+| Codex CLI L2 (low) = 자리 B N4 (low): 시작할 때의 다시 읽기가 note에 없다 | 그 읽기를 2026-12-25에 하고 task P1-001E의 note에 적었다. 시작할 때가 아니라 뒤에 한 것이라고 적었다 |
+| Codex CLI L3 (low) = 자리 B N2 (low): BL-057의 권한 읽기와 감사 보고의 승인 표가 앞의 범위를 적는다 | BL-057의 `authorization_reading`을 지금의 글로 다시 읽어 적었다(답은 그대로 "없다"). 감사 보고의 승인 표의 그 행을 지금의 `approval_reason`으로 맞췄다. BL-109와 BL-086의 읽기는 다시 읽었고 그대로 맞아 고치지 않았다. 구분과 승인의 근거는 그대로다 |
+| 자리 A N4 (low) = 자리 B N3 (low): 감사 보고 49행의 두 수 | registry가 주는 대로 50과 17로 고치고 PR #53부터 main에서 틀려 있었다고 적었다 |
+
+옮긴 줄 여덟의 수용 기준을 BL-056이 지니던 글과 구절마다 견준 것(M1과 같은 종류를 찾으려고 읽었다. 조정 agent의 결정: 옮긴 구절은 BL-056이 지니던 대로 싣고 더 느슨하게 적지 않는다):
+
+| 옮긴 줄 | BL-056이 지니던 글 | 받은 항목의 글 | 결과 |
+|---|---|---|---|
+| `TestAVanishedGatewayIsNoticedOnEitherTransport` | "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고, 부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" | BL-057: seam이 있고 그 test가 두 갈래를 실제 시간의 경합 없이 본다. 그 test의 부하 반복의 출력 | 뒤 절반이 빠져 있었다: 더했다 |
+| `TestOneCodeEnrollsOneWorkerUnderRace`, `TestInitAuthorityIsExclusive` | 같은 글 | BL-271 (1): 경합의 지점을 test가 정해 놓고 본다. 그 두 test의 부하 반복의 출력 | 뒤 절반이 빠져 있었고 없던 갈래가 더해져 있었다: 더하고 뺐다 |
+| `B-gap-3` | "종료 순서 … 에 test가 있고" | BL-109: `serve`의 종료 순서에 test가 있다 | 같다 |
+| `A-mut` | 따로 된 구절이 없다. 수용 기준의 첫 문장(test가 생겼거나 … 하지 않는 까닭) | BL-109: test가 생겼거나 고쳐졌거나 하지 않는 까닭 | 같다 |
+| `#47-comment` | "아래 항목마다 test가 있거나, 두지 않는 까닭이 기록에 있다" | BL-109: 같은 문장 | 같다 |
+| `TestServeWaitsForTheCertificateCommands` | "기다리는 쪽이 lock을 기다리기 시작했다는 사건(hook)으로 동기화하고 고정 창을 없앤다. lock을 지우는 변형이 부하에서도 검출된다." | BL-109: 사건으로 동기화하고 300ms의 고정 창을 없애며, 변형이 부하에서도 검출된다(부하 반복의 출력) | "부하에서도"가 빠져 있었다: 되살렸다 |
+| `ca rotate 철자` | "`ca rotate`가 철자 표에 들어가고" | BL-109: 철자 표에 들어간다 | 같다 |
+| `앞 판 binary로의 폐기` | "나머지 member는 돌릴 수 있는 환경 … 이 생긴 때 그 결과를 증거에 적는다". main의 BL-056의 note는 지금의 장비에서 볼 수 있는 이 줄을 수용 기준의 첫 문장(… 하지 않는 까닭)이 건다고 적었다 | BL-271 (2): 돌린 결과가 증거에 있다. 돌리지 않으면 그 까닭 | BL-056의 note의 읽기와 같다. 구절의 글만 보면 까닭의 갈래가 없다: 고치지 않고 조정 agent에게 보고했다 |
+
+옮긴 구절의 기록(`moved`)은 일곱에서 열이 되었고 열 모두의 `home_words`가 받은 항목의 수용 기준에 글자 그대로 있다(보존 검사가 보고, 따로 읽어서도 확인했다).
+
+위 "넘긴 줄과 리뷰의 low를 등록한 자리"의 끝 단락에 덧붙인다: "이 task가 한 것이 29개" 가운데 둘(`r3-goroutine`, `pkg-stress-1·2·6`)은 test를 더하거나 바꾼 것이 아니라 있는 test를 변형이나 다시 돌리기로 확인한 것이다(이 문서의 표의 그 행이 그렇게 적는다. 3차의 두 Claude reviewer의 관찰). "옮긴 구절의 기록 일곱"은 이 수정 뒤에 열이다.
+
+### 이 수정에서 돌린 것
+
+기록 작성 agent가 2026-12-25에 이 수정의 tree에서 돌렸다: `python3 scripts/validate_bundle.py`, `mise exec -- make docs-check`, `python3 context/evidence/OPS-009/registry_rules_check.py`(출력: [`registry_rules_check.txt`](registry_rules_check.txt)), `python3 context/evidence/OPS-009/conservation_check.py`(출력: [`conservation_check.txt`](conservation_check.txt)), `git diff --check`, registry와 task 목록과 장부의 JSON 읽기와 겹친 key 검사. 결과는 task의 `delivery.tested`에 적었다. 두 검사는 읽기만 하고 gate가 아니다(ADR-036 한계 11): 옮긴 구절의 글이 뜻까지 같은지는 보지 못한다(3차의 M1이 그 예다).

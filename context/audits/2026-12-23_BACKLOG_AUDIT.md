@@ -46,7 +46,7 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 | 별도 사용자 승인이 필요한 항목 | 100 + 65 | 시작하기 전에 결정이 필요한 것 100: 모두 NEEDS_APPROVAL이고 "승인 대기"의 수는 이 하나다(아래의 일괄 요청. 목표 Phase가 P1인 것 31, 뒤 Phase의 것 65, 관련 module을 바꿀 때의 것 4). 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 65 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
-그 밖의 수: 목표 Phase가 P1인 열린 항목 49, "관련 모듈 변경 시" 16. ACCEPTED_LIMITATION 16, REJECTED 1.
+그 밖의 수: 목표 Phase가 P1인 열린 항목 50, "관련 모듈 변경 시" 17. ACCEPTED_LIMITATION 16, REJECTED 1. (2026-12-25에 앞의 두 수를 고쳤다. 49와 16으로 적혀 있었다: PR #53(task OPS-014)이 main에 들어온 때부터 registry는 50과 17이었고(더해진 것은 BL-270과 BL-269다) 이 줄이 따라가지 않았다. 규칙 검사는 이 문장을 견주지 않는다: 그 검사가 찍는 `open_target_P1`과 `open_target_관련 모듈 변경 시`의 값을 옮겼다. PR #55의 독립 리뷰 3차의 Claude reviewer 둘이 찾았다.)
 
 ## 증분 확인 (2026-12-24, `main` dde676b)
 
@@ -843,6 +843,16 @@ task P1-001E(BL-056: Worker·gateway의 test 공백과 시간에 기대는 test,
 
 다른 수(READY 27, PARTIALLY_IMPLEMENTED 3, BLOCKED 22, NEEDS_APPROVAL 100, VERIFIED_DONE 18, 열린 `no` 61, 개발 task를 가리키는 열린 항목 44)는 그대로다. 묶인 줄이 일곱 는 것은 옮긴 여덟이 그대로 여덟이고(BL-056에서 빠지고 세 항목에 더해졌다) 새로 적은 줄이 일곱이기 때문이다(BL-057에 다섯, BL-086에 하나, BL-271에 하나).
 
+### 독립 리뷰 3차 뒤의 수정 (2026-12-25)
+
+3차(셋 다 `11a33c9`): Codex CLI FAIL(medium 2, low 3), Claude reviewer 자리 A PASS(새 low 2), 자리 B PASS(새 low 5). 지적마다의 처분은 장부 [`review_findings.json`](../evidence/P1-001E/review_findings.json)과 [증거 README](../evidence/P1-001E/README.md)의 "독립 리뷰 3차와 그 뒤의 수정"에 있다. registry에서 바뀐 것:
+
+- **옮긴 구절을 BL-056이 지니던 대로 실었다**(Codex CLI M1 medium, 자리 A N3·자리 B N1 low. 조정 agent의 결정: 더 느슨하게 적지 않는다). BL-109의 `TestServeWaitsForTheCertificateCommands`의 문장에 "부하에서도"를 되살렸다. 부하 반복의 구절("부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다")이 옮긴 시간 test를 따라 BL-057과 BL-271의 수용 기준에 들었다. BL-271 (1)에서 까닭을 적고 마치는 갈래를 뺐다. BL-056의 옮긴 구절의 기록은 일곱에서 열이 되었다(더한 셋, `home_words`를 줄인 하나). BL-056에 남는 줄에는 그 구절들이 그대로 걸린다.
+- **BL-057의 `authorization_reading`을 지금의 글로 다시 읽어 적었다**(Codex CLI L3, 자리 B N2). 세 물음의 답은 그대로 "없다"이고 풀이가 더한 seam과 low 다섯을 적는다. 아래 승인 표의 BL-057의 행을 지금의 `approval_reason`으로 맞췄다. **BL-109와 BL-086의 읽기도 다시 읽었다**: 더한 줄과 고친 문장에 세 물음을 대어 보아 답과 풀이의 글이 그대로 맞았고 고치지 않았다. BL-271의 읽기도 고친 수용 기준에 대어 그대로다.
+- **문서 앞쪽 통계 표 아래의 "그 밖의 수" 줄의 두 수를 고쳤다**(자리 A N4, 자리 B N3): 49와 16이 아니라 50과 17이다.
+- 항목의 수, 열린 수, 상태·우선순위·목표·승인 구분의 수, 묶인 줄의 수(1368)는 이 수정으로 바뀌지 않았다. 보존 검사가 세는 옮긴 구절은 62에서 65가 되었다(다른 항목으로 간 것 39에서 42).
+- 두 검사의 출력을 증거에 두었다(ADR-036 적용 세부 9. Codex CLI M2, 자리 B N5): [`registry_rules_check.txt`](../evidence/P1-001E/registry_rules_check.txt)(걸린 것 0), [`conservation_check.txt`](../evidence/P1-001E/conservation_check.txt)(걸린 것 0). 위 "검사"의 첫 줄이 적은 "걸린 것 0"은 2차 뒤의 기록 commit의 것이고 그 출력은 두지 않았었다.
+
 ### 검사 (P1-001E의 기록)
 
 - `context/evidence/OPS-009/registry_rules_check.py`: 걸린 것 0(기록 전, `main`을 합친 commit cefbac8에서도 0: 그 commit의 registry와 task 기록은 `main` e0dfb15의 것과 같다). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표는 고치지 않았다.
@@ -1011,7 +1021,7 @@ task P1-001E(BL-056: Worker·gateway의 test 공백과 시간에 기대는 test,
 | BL-263 | High | SCHEDULED | P2의 단일 run: key 보호가 약하거나 확인되지 않은 Worker에 높은 위험의 run과 위험 등급이 정해지지 않은 run을 보내지 않는다 (ADR-013 결정 6) | 이미 승인된 내용: 승인된 ADR-013 결정 6이 약한 Worker에 높은 위험의 일을 주지 않는 것을 일을 주는 기능이 생기는 때의 몫으로 적었고("승인받는 것" 8이 결정 6을 든다), 소유자가 실행을 P2의 범위로 이름했다(지시 28 §11의 P2 목록 "Execution 및 Cancel") / 닿는 보호 경로: 위험 등급과 key 보호의 계약(인증·권한의 계약: task catalog의 P2-001 줄). 이미 승인된 내용에 들지 않는 것은 이 항목에서 뺐다: 위험 등급을 run의 기록에 두는 새 table(database migration), 위험 등급을 누가 어떤 기준으로 매기는지의 새 정책. 그런 것이 필요하다고 나오면 `decision` 항목으로 따로 올린다 |
 | BL-050 | Medium | SCHEDULED | "약함"으로 보고한 Worker에 높은 위험의 일을 주지 않는 것 (ADR-013 결정 6) | 이미 승인된 내용: 승인된 ADR-013 결정 6이 약한 Worker에 높은 위험의 일을 주지 않는 것을 일을 주는 기능이 생기는 P3의 몫으로 적었다("승인받는 것" 8이 결정 6을 든다) / 닿는 보호 경로: key 보호의 보고를 배정의 조건으로 쓰는 것은 권한의 판단에 닿는다(애매해서 무거운 쪽으로 적었다: ADR-036 적용 세부 3). 인증서를 확인하는 code와 key 보관 방식은 바꾸지 않는다 |
 | BL-053 | Medium | SCHEDULED | WSS 터널이 deprecated인 x/net/http2.Server.ServeConn을 쓴다 (ADR-033 한계 3) | 이미 승인된 내용: 호환성을 유지하는 기능 개선이다(지시 23 §6): 없어질 API를 같은 동작의 것으로 바꾼다 / 닿는 보호 경로: ServeConn이 없어져 대체 방법을 적게 되면 승인된 ADR-033의 글(한계 3)을 고친다(승인된 ADR의 글: PR #28·#32의 선례). version만 올리고 test가 통과하는 경우는 해당 없다 |
-| BL-057 | Medium | READY | Worker·gateway의 작은 결함과 진단: 전송(gRPC·WSS)의 log, `status`의 다음 pin, 갱신이 나지 않은 까닭의 log 수준, gateway handler panic의 … | 이미 승인된 내용: 기존 구현의 결함 수정이다(지시 23 §6): gateway의 log 분류와 진단 문구, Worker가 pin 불일치를 알아보는 방법(글이 아니라 오류의 종류)을 고친다 / 닿는 보호 경로: mTLS gateway의 파일(인증서 처리의 code와 같은 자리)과, Worker가 서버 인증서의 pin을 다루는 code와 같은 자리(describe의 분류). 인증과 신뢰의 판단, 승인된 ADR-013·CONTRACTS의 글은 바꾸지 않는다 |
+| BL-057 | Medium | READY | Worker·gateway의 작은 결함과 진단: 전송(gRPC·WSS)의 log, `status`의 다음 pin, 갱신이 나지 않은 까닭의 log 수준, gateway handler panic의 … | 이미 승인된 내용: 기존 구현의 결함 수정이다(지시 23 §6): gateway의 log 분류와 진단 문구, Worker가 pin 불일치를 알아보는 방법(글이 아니라 오류의 종류)을 고친다. 2026-12-25에 더한 것은 test의 보완이다(지시 23 §6): BL-056에서 온 줄 하나(사라진 gateway를 알아채는 test가 쓸 수신과 시계의 seam)와 task P1-001E의 독립 리뷰가 남긴 low 다섯 / 닿는 보호 경로: mTLS gateway의 파일(인증서 처리의 code와 같은 자리)과, Worker가 서버 인증서의 pin을 다루는 code와 같은 자리(describe의 분류), 그리고 Worker의 접속과 수신의 code(test의 seam을 두는 자리: 인증서와 key를 다루는 code와 같은 package다). 인증과 신뢰의 판단, 승인된 ADR-013·CONTRACTS의 글은 바꾸지 않는다 |
 | BL-058 | Medium | READY | P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기로 한 문장이 ADR-013·011·024에 없다 | 이미 승인된 내용: ADR-031 "승인받는 것" 3·4·12·13이 승인되면 더할 문장을 글자 그대로 적었고 소유자가 PR #38과 함께 승인했다("38 승인. merge 진행해줘."). 나머지는 문서와 기록의 문장을 실제에 맞추는 것이다(지시 23 §6) / 닿는 보호 경로: 승인된 ADR-013·ADR-011의 글과 ADR-024의 글을 고치고, 승인된 ADR-033의 근거 줄(5행)이 ADR-031을 "제안"으로 적은 낱말을 지우고 리뷰 기록 아래 문장(52행)을 맞춘다. 승인된 ADR-031의 글 가운데 묶음의 줄이 든 곳(결정 8의 41행, 한계 15의 152행, 한계 18의 155행, "5차 뒤에 바뀐 설계" 표의 181행, 리뷰 기록의 표 194–216행, "승인받는 것" 8 (나)의 246행)의 낡거나 정밀하지 않은 낱말을 사실에 맞춘다(승인된 ADR의 글: PR #28·#32의 선례). 개발은 시작할 수 있고 그 PR은 리뷰와 CI까지 마친 뒤 merge 때 명시 승인을 기다린다 |
 | BL-072 | Medium | SCHEDULED | N26(ADR-034 한계 12): 크기 상한 가까이에서의 일부 게시 — 무관한 익은 변경이 그 변경이 멈출 때까지 늦어진다 | 이미 승인된 내용: 기존 구현의 결함 수정과 성능 개선이다(지시 23 §6). 소유자가 지시 21로 이 일의 task(P1-003F)와 일정을 정했다 / 닿는 보호 경로: ADR-034 한계 12의 글을 그 결과로 고친다(task P1-003F의 expected_files가 docs/adr/ADR-034.md를 든다. 승인된 범위 안의 결정을 적은 ADR의 글: 무거운 쪽으로 적었다) |
 | BL-080 | Medium | SCHEDULED | 게시는 DB transaction(scope 잠금, membership 잠금)을 잡은 채 git을 실행한다 | 이미 승인된 내용: 성능 및 안정성 개선이다(지시 23 §6) / 닿는 보호 경로: 병목이면 설계를 ADR에 적는다: 승인된 ADR-014의 글(게시와 잠금의 결정)을 고치게 되는 경우. 재기만 하는 부분은 해당 없다 |
