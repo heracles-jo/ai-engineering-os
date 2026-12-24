@@ -162,3 +162,34 @@ python3 context/evidence/P1-005C/run.py
 **하지 않은 것.** 구현자가 남긴 2(실제 브라우저의 cross-origin 확인)와 3(지연·부하의 분포 측정)은 하지 않았다: 이 task가 닫지 않는 구성원이고 registry에 남긴다. Linux에서는 이 PR의 CI가 돈다.
 
 **승인.** 제품 code가 바뀌는 곳은 `internal/tenant`의 두 자리다: idempotency key의 advisory lock과 구성원 변경의 advisory lock을 기다리는 시간에 3초 한도를 둔다(전에는 요청의 기한까지 기다렸다. lock을 얻은 뒤의 transaction은 전과 같이 요청의 context를 따른다). 구성원 변경 경로의 동작이 바뀌고 BL-031이 `approval_required: merge`이므로 이 PR의 merge는 소유자의 명시 승인을 받는다. 3초라는 값은 구현자의 선택이고(ADR-010의 자원 대기 한도를 따랐다고 적었다) 승인된 ADR에 적힌 값이 아니다: 승인을 요청할 때 그 값을 함께 묻는다.
+
+### 독립 리뷰 1차 뒤의 수정에 대한 조정 agent의 실행 결과 (2026-12-25)
+
+구현자가 1차 리뷰 뒤에 고친 것(위 "독립 리뷰 1차 뒤의 수정")을 내용을 바꾸지 않고 commit `ec100ca`로 옮긴 뒤 그 commit에서 돌렸다. 장비는 위와 같다(macOS arm64, go1.27.5, loopback과 Docker). 독립 리뷰가 아니다. 같은 장비에서 다른 task의 통합 test와 race 반복이 함께 돌고 있었다. `$pkgs`는 위와 같다. DB는 pin된 PostgreSQL 18.7 image로 만든 폐기용 container다(127.0.0.1에만 묶었고, 비밀번호는 script 안에서 만들어 출력하지 않았으며, 끝나고 volume과 함께 지웠다).
+
+| 한 것 | 결과 |
+|---|---|
+| `gofmt -l internal/identity internal/tenant internal/authz api` | 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 둘 다 0 |
+| `go test -race -count=20 -timeout 60m $pkgs` | ok: identity 39.5 s, tenant 1.5 s, authz 2.7 s, api 11.2 s |
+| `GOMAXPROCS=1 go test -race -count=10 -timeout 60m $pkgs` | ok: identity 32.8 s, tenant 1.3 s, authz 1.2 s, api 3.4 s |
+| `python3 context/evidence/P1-005C/run.py`(DB 없이) 두 번 | 둘 다 0, 출력이 같다: `historical detected=34 total detected=39`(P0-004 15/15, P1-005A 6/6, P1-005B 13/13, P1-005C 5/5) |
+| `go test -tags integration -count=2 -p 1 ./internal/tenant/...` | ok, 48.7 s |
+| `go test -tags integration -count=1 -p 1 ./internal/identity/...` | ok, 20.3 s |
+| `go test -race -tags integration -count=5 -p 1 -timeout 60m $pkgs` | ok: identity 74.6 s, tenant 133.8 s, authz 1.4 s, api 2.4 s |
+| 구현자가 재지 못한 DB test를 따로 `-v -count=3`으로: `TestCreateProjectKeyTimeout`, `TestIdempotentWaitsPastTenantLimit`, `TestOwnersCannotRemoveEachOtherAtOnce`, `TestTriggerSerialisesOwnerRemoval` | 세 번 모두 PASS(건너뛴 것 없음). 걸린 시간: `TestCreateProjectKeyTimeout` 3.58–3.61 s, `TestIdempotentWaitsPastTenantLimit` 3.17–3.41 s |
+| DB를 준 `python3 context/evidence/P1-005C/run.py` | 0. `historical detected=86 total detected=98`: P0-003 7/7, P0-004 15/15, P1-005A 20/20, P1-005B 44/44, P1-005C 12/12 |
+| `make check` | 0 |
+| `make test-integration`(pin된 PostgreSQL container, 저장소 전체) | 0, package 25개 ok(tenant 11.5 s, identity 7.8 s, configrepo 439.3 s, enrollment 39.4 s, controlplane 241.4 s) |
+| `git diff --check origin/main..HEAD` | 0 |
+
+**읽은 것과 읽지 않은 것.** 변형 98건은 runner의 집계를 읽었다: 변형 하나하나의 실패 줄을 따로 읽지 않았다. 1차의 95건에서 늘어난 셋은 N10–N12다. 새로 생긴 대조군(원문 overlay로 test별 한 번)은 runner가 실패하면 멈추게 되어 있고 이번 실행은 끝까지 갔다. 3초 한도가 실제 DB에서 걸리는 것은 위의 `TestCreateProjectKeyTimeout`이 본다(3.6 s쯤에 돌아왔다). 한도를 넘겨 기다리는 공개 함수의 호출이 첫 결과를 받는 것은 `TestIdempotentWaitsPastTenantLimit`이 본다. 설정의 게시·rollback과 Worker 폐기의 실제 경로(`internal/configrepo`, `internal/enrollment`)에서 3초를 넘겨 기다리는 것을 직접 본 test는 없다: 그 package들의 기존 통합 test가 통과했다는 것까지다.
+
+**조정 agent가 고친 문서(구현자가 "조정자"로 넘긴 것).** `docs/adr/ADR-012.md`: "Idempotency"의 같은 key 항목과 한계 14에 날짜를 단 문장을 더했다(앞의 문장은 지우지 않았다). 적은 것: `createTenant`·`createProject`는 key lock을 길어야 3초 기다리고, 넘으면 HTTP 503 `unavailable`(`retryable: true`)이며 아무것도 하지 않는다(한도가 지난 오류는 `internal/controlplane`의 기본 실패 처리로 간다: `auth.go`의 `fail`의 마지막 갈래). 구성원 변경의 lock도 얻기를 기다리는 데에만 3초다(지금 그것을 부르는 API는 없다). `tenant.Idempotent`를 쓰는 다른 작업(설정의 게시와 rollback, Worker 폐기)에는 이 한도가 없고 ADR-014·016·017의 글 그대로다: 그 세 ADR은 고치지 않았다. 한도가 지난 요청의 연결을 driver가 닫고 pool이 새로 연다는 것은 reviewer B가 1차에서 실행으로 본 것을 옮긴 것이다(B-L2).
+
+**1차의 결정(조정 agent, 2026-12-25).** 두 reviewer의 M1은 같은 것이었다: 첫 구현의 3초 한도가 `tenant.Idempotent`를 거쳐 설정의 게시·rollback과 Worker 폐기에도 걸렸는데 증거와 승인 문단, ADR이 그것을 말하지 않았다. 고르는 길은 둘이었다: (가) 한도를 tenant 자신의 작업에만 두고 공개 함수는 main과 같이 둔다, (나) 다섯 작업 모두에 한도를 두고 ADR-014·016·017까지 고친다. (가)를 골랐다: BL-031의 그 구성원이 말한 것은 ADR-012 한계 14(tenant의 작업)이고, 게시는 key를 잡은 채 scope lock을 기다리고 git을 돌리므로 3초가 정상적인 겹침을 끊을 수 있으며, 다른 세 ADR의 동작을 이 task가 바꿀 근거가 없다. 한도가 없는 대기들은 registry로 넘긴다(아래).
+
+**아직 이 PR에 없는 것(merge 전에 넣는다).** task 기록(P1-005C의 상태와 delivery), BL-026의 상태, BL-031: 구성원 가운데 이 task가 닫은 것과 남는 것(위 "조정자에게 넘기는 기록과 승인"의 첫 줄 그대로: 지적 8·한계 12의 시간차, 실제 브라우저의 cross-origin, 부하·반복 측정, 지적 2, 한계 5의 주기 청소, 한계 6, 한계 10은 남는다), `approval_reason`과 `authorization_reading.approved_value`의 글(B-L8), 추적성 표와 상태 문서, 위 표가 registry로 넘긴 것의 등록(A-L2·B-L1 한도가 지난 것을 가르는 오류, A-L5, A-L7의 나머지, B-L2 연결 비용과 `lock_timeout`, B-L6 runner의 정리, 한도가 없는 대기들). `context/BACKLOG.yaml`을 크게 고치는 PR #53이 main에 들어간 뒤에 넣는다.
+
+**승인(위 "조정 agent의 실행 결과 (2026-12-24)"의 "승인" 문단을 이것이 대신한다).** 이 PR의 merge는 소유자의 명시 승인을 받는다. 까닭은 셋이다. (1) 승인된 ADR-012의 글이 바뀐다(날짜를 단 문장 둘을 더한다). (2) 제품 code가 바뀌는 곳이 `internal/tenant`의 lock 대기다: `createTenant`·`createProject`의 idempotency key lock과 구성원 변경의 lock을 얻기를 기다리는 시간에 3초 한도가 생긴다(전에는 요청의 기한까지 기다렸다). 겹친 두 번째 요청이 3초 뒤 503을 받는다는 것이 client가 보는 변화다. (3) 3초라는 값은 구현이 고른 것이다: ADR-012에 값이 없었고 ADR-010의 3초는 다른 자원의 값이다. 설정의 게시·rollback, Worker 폐기, 그 밖의 lock 대기는 바뀌지 않는다. BL-031이 `approval_required: merge`인 것도 같은 결론이다.
+
