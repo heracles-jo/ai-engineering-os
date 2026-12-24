@@ -1032,7 +1032,7 @@ func TestAStreamThatWasSlowToOpenIsNotOpenedOnAnOldLook(t *testing.T) {
 
 // Run the real route on the test clock. Only the delays deliberately
 // introduced by the store and session and the handler's timers advance it.
-func idleStream(fake *fakeIdentity, ev *fakeEvents, interval time.Duration) string {
+func idleStream(fake *fakeIdentity, ev EventService, interval time.Duration) string {
 	router := NewRouter(Options{Identity: fake, Events: ev, Policy: authz.RolePolicy{}, EventKeepalive: interval})
 	rec := do(router, request{method: http.MethodGet, path: "/v1/events", cookie: &http.Cookie{Name: loopbackCookieName, Value: testToken}})
 	return rec.Body.String()
@@ -1079,28 +1079,51 @@ func TestLooksAreAKeepaliveApartFromWhenTheyBegan(t *testing.T) {
 	})
 }
 
-// The hub closes during the session check owed after a slow read.
-// Its cancellation goroutine need not have run when the check returns.
+// Hold the cancellation watcher at its first Done call. The handler's
+// own check still sees the real hub, even on a machine with many CPUs.
+type delayedWatcher struct {
+	*fakeEvents
+	watching, release chan struct{}
+	first             atomic.Bool
+}
+
+func (ev *delayedWatcher) Done() <-chan struct{} {
+	if ev.first.CompareAndSwap(false, true) {
+		close(ev.watching)
+		<-ev.release
+	}
+	return ev.Hub.Done()
+}
+
 func TestNoKeepaliveAfterHubClosedDuringLook(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		fake := newFakeIdentity()
-		fake.put(testToken, fake.principal(), true)
-		ev := newFakeEvents(fake.principal().TenantID)
-		ev.onRead = func(n int) {
-			if n == 1 {
-				<-time.After(2 * time.Second)
-			}
-		}
-		fake.checked = func(n int64) {
-			if n == 2 {
-				ev.Close()
-			}
-		}
-		body := idleStream(fake, ev, time.Second)
-		if fake.checks.Load() != 2 || !strings.Contains(body, "event: ready\n") || strings.Contains(body, "event: keepalive\n") {
-			t.Fatalf("got %d looks: %s", fake.checks.Load(), body)
-		}
-	})
+	for _, path := range []string{"after read", "timer"} {
+		t.Run(path, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				fake := newFakeIdentity()
+				fake.put(testToken, fake.principal(), true)
+				ev := &delayedWatcher{fakeEvents: newFakeEvents(fake.principal().TenantID),
+					watching: make(chan struct{}), release: make(chan struct{})}
+				defer close(ev.release)
+				ev.onRead = func(n int) {
+					if n == 1 {
+						<-ev.watching
+						if path == "after read" {
+							<-time.After(2 * time.Second)
+						}
+					}
+				}
+				fake.checked = func(n int64) {
+					if n == 2 {
+						ev.Close()
+					}
+				}
+				body := idleStream(fake, ev, time.Second)
+				if fake.checks.Load() != 2 || !strings.Contains(body, "event: ready\n") || strings.Contains(body, "event: keepalive\n") {
+					t.Fatalf("got %d looks: %s", fake.checks.Load(), body)
+				}
+			})
+		})
+	}
 }
 
 // Every look is followed by a message. A look that fell after a read is

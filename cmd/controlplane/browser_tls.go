@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 )
 
@@ -78,16 +78,19 @@ func newProbeCmd() *cobra.Command {
 	}
 }
 
-// browserServer is the listener of the console and the browser API. Every
-// request lives in the requests context, so that what is left when the
-// server has stopped waiting can be given up.
-func browserServer(requests context.Context, addr string, api http.Handler, tlsConfig *tls.Config, logger *slog.Logger) *http.Server {
+// browserServer is the listener of the console and the browser API.
+func browserServer(addr string, api http.Handler, tlsConfig *tls.Config, logger *slog.Logger) *http.Server {
 	return &http.Server{
-		Addr:              addr,
-		Handler:           api,
+		Addr: addr,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/v1/") {
+				controlplane.TrackWriteLimit(w, r, api)
+				return
+			}
+			api.ServeHTTP(w, r)
+		}),
 		TLSConfig:         tlsConfig,
 		ErrorLog:          log.New(browserErrors{logger}, "", 0),
-		BaseContext:       func(net.Listener) context.Context { return requests },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

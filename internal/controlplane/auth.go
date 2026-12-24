@@ -350,10 +350,10 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		traceID, _ := r.Context().Value(traceKey).(string)
 		// A peer going away cancels the request. The server gives its
-		// own shutdown cut a distinct cause (http.ErrServerClosed).
+		// own shutdown cut a distinct cause and marks HTTP/2 write resets.
 		class := telemetry.Class(err)
 		level := slog.LevelError
-		if class == "cancelled" && context.Cause(r.Context()) == context.Canceled {
+		if class == "cancelled" && context.Cause(r.Context()) == context.Canceled && !writeLimitExpired(r.Context()) {
 			level = slog.LevelInfo
 		}
 		h.log.Log(r.Context(), level, "request failed", "traceId", traceID, "errorClass", class)

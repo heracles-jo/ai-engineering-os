@@ -1,6 +1,6 @@
 # P1-004K 증거
 
-2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 미커밋 변경이다. 아래는 작성자의 검증이다. DB 실행, 독립 리뷰, CI, 승인, merge와 main 확인은 남아 있다.
+2026-12-24 · 기준 `b0eca3d` · BL-109 · POL-023·024, AT-023·024. 작업 branch `agent/P1-004K-1`의 구현은 `61512ae`, 조정 agent가 ADR과 검증 결과를 더한 1차 리뷰 대상은 `c596ccc`다. 조정 agent의 DB 실행 결과는 맨 아래에 있다. 독립 리뷰 A·B는 모두 FAIL이다. 이 checkout의 1차 뒤 수정은 아직 commit하지 않았다. 재리뷰·최신 CI·소유자 승인·merge·main 반영과 그 CI는 확인 전이다.
 
 ## 수용 기준과 결정
 
@@ -9,13 +9,7 @@
 - `internal/controlplane/events.go`에서 읽기 뒤에 밀린 keepalive와 timer가 보내는 keepalive 모두 보내기 직전에 hub의 종료 신호를 본다. 이미 시작된 쓰기까지 회수할 수는 없다. 종료 도중 열리는 stream의 첫 ready·resync는 그대로 둔다(ADR-019 결정 8).
 - ADR-024 한계 25와 RECOVERY의 SIGPIPE(13, shell 141)를 유지했다. 끊어진 출력은 버린다. 일반 쓰기 오류의 종료 상태는 1이다.
 
-### 조정자에게 제안하는 ADR-024 문장
-
-`docs/adr/ADR-024.md`의 “리뷰 뒤에 정한 것 (2026-12-21)” 2번 “오류 분류는 고정된 목록이다” 끝에 다음 한 문장을 더한다.
-
-> REST의 기본 실패 처리에서 `request failed`는 `errorClass`가 `cancelled`이고 요청 context의 취소 원인이 `context.Canceled`인 경우(탭 닫기 등)에만 INFO로 남기며, 서버 종료로 끊은 요청(`http.ErrServerClosed`), 기한 초과, 하위 작업만 취소된 경우와 그 밖의 실패는 ERROR로 남긴다.
-
-ADR은 수정하지 않았다. 이 문장을 반영하는 PR은 BL-109의 `approval_required: merge`와 ADR-036 적용 세부 3에 따라 명시 승인이 필요하다. ADR-024 자체의 승인 기록은 BL-088의 몫이다.
+위는 1차 전의 판단이다. 아래 항목별 표의 컴파일만 한 DB 변형 다섯 건은 맨 아래의 조정 agent 실행 기록에서 결과를 보완했다. 요청 context의 일반 취소를 모두 client 쪽으로 본 한계와 ADR-024 교체안은 아래 “독립 리뷰 1차 뒤의 수정”에 적었다.
 
 ## BL-109의 항목별 결과
 
@@ -24,8 +18,8 @@ ADR은 수정하지 않았다. 이 문장을 반영하는 PR은 BL-109의 `appro
 | member | 한 일과 test | 변형과 결과 또는 남긴 까닭 |
 |---|---|---|
 | shutdown-cut-has-no-go-test | C/main.go, C/shutdown_test.go · `TestBrowserShutdownCutsPendingRequests`. 실제 browserServer와 net.Pipe에 GET /v1/events와 본문을 보내지 않은 POST를 각각 건다. handler가 DB처럼 context를 기다리게 하고 반환을 붙든 채 10초에 종료 함수가 돌아오고 요청과 연결이 모두 끝났는지 본다. | 명시적인 cutRequests 제거, srv.Close 제거, 9초로 단축을 각각 두 요청 모두 검출. 실제 pool.Close까지의 process 시간은 재지 않았다. |
-| client-abort-logged-as-error | P/auth.go, P/unverified_log_test.go · `TestRequestFailureLevel`. 실제 events route에서 감싼 취소, 종료, 기한, 살아 있는 요청에서 작업만 취소, 끊김과 겹친 timeout을 가른다. | 수정 전 client가 ERROR여서 실패. INFO를 ERROR로 되돌려 검출. |
-| handoff-request-failed-level-on-cancel | 같은 test에서 수준, 한 줄, traceId, errorClass와 기존 503 unavailable을 확인. 위 ADR 문장 제안. | 원인 검사를 빼면 shutdown과 operation까지 INFO가 되어 검출. |
+| client-abort-logged-as-error | P/auth.go, P/unverified_log_test.go · `TestRequestFailureLevel`. 연결 없이 직접 만든 context와 응답 recorder로 events route를 호출해 감싼 취소, 종료, 기한, 살아 있는 요청에서 작업만 취소, 끊김과 겹친 timeout을 가른다. | 수정 전 client가 ERROR여서 실패. INFO를 ERROR로 되돌려 검출. |
+| handoff-request-failed-level-on-cancel | 같은 test에서 수준, 한 줄, traceId, errorClass와 기존 503 unavailable을 확인. 아래 ADR 문장 교체안 참조. | 원인 검사를 빼면 shutdown과 operation까지 INFO가 되어 검출. |
 | p1-004a-open-lows-event-tests | ADR-019 독립 리뷰 3–6차. 아래 여섯 건. | DB의 두 번째 stream은 실행 대기. |
 | / 3차 low | E/events_test.go · `TestAssignmentPoliciesNameOnlyTheMigrationOwner`. grant에서 먼저 막히는 문제를 피해 00010 원문에서 세 assign 정책의 대상이 CURRENT_USER 하나인지 본다. | 임시 사본에서 events, event_streams, event_epoch의 TO CURRENT_USER를 하나씩 제거해 모두 검출. 실제 DB catalog 검사는 아니다. |
 | / 4차 low | P/events_test.go · `TestAStreamLimitsItsLooksAtTheStore`. 저장소·세션의 5초와 실제 종료 한도를 비교한다. C/shutdown_test.go도 10초를 별도로 확인한다. | 공유 상수를 5초로 단축해 검출. |
@@ -40,21 +34,21 @@ ADR은 수정하지 않았다. 이 문장을 반영하는 PR은 BL-109의 `appro
 | / B-5 | C/main_test.go · `TestServeWithoutTheStoreStartsWithAnOldGit`. 원래 JSON 줄의 필드와 가림을 검사한다. | 정상 code 앞에 거부 원문을 담은 같은 키를 추가해 검출. bind와 DB listener를 제거한 외부 overlay에서 비교했다. |
 | / 한계 25 / B-L14 | C/audit_output_integration_test.go · `TestAuditExportOutputFailures/closed_pipe`. Unix에서 읽는 쪽을 미리 닫고 기존 TestMain으로 main을 별도 process에서 실행해 signal을 검사한다. | 출력 전에 성공으로 돌아오는 변형은 컴파일만. |
 | p1-004b-unverified | 실제 확인과 미검증을 아래에 나눈다. | Compose와 goose CLI 실행 증거는 없다. |
-| / 결정 30 / L-32 | 00011 되돌리기는 위 정적 검사만 했다. | goose CLI가 PATH에 없고 설치·접속·자격증명 사용과 migration 변경은 범위 밖이다. 승인 후 폐기용 DB에서 runbook 순서와 결과를 기록해야 한다. |
+| / 결정 30 / L-32 | 00011 되돌리기는 위 정적 검사만 했다. | goose CLI가 설치되어 있지 않다(`which goose`로 확인). 도구 설치는 범위 밖이다. 폐기용 DB를 쓸 수 있다. |
 | / 한계 10-가 | P/events_integration_test.go · `TestConcurrentWorkerEventsDuringAuditExport`. 실제 등록과 폐기를 다섯 작업에서 실행하고 감사 수 증가, 검증, event 순번과 Worker별 등록→폐기를 본다. | E/events.go에서 WorkerRevoked를 저장하지 않는 변형은 컴파일만. 설정 게시·보고의 동시 실행은 configrepo·Worker 범위여서 남겼다. |
 | / 한계 10-나 | 00011 도중 실패를 주입하지 않았다. | migration과 그 transaction의 검증은 db/migrations 소관이다. task note와 경로 제한에 따라 여기서 migration을 바꾸거나 되돌리지 않았다. |
 | / 한계 10-다 | C/audit_output_integration_test.go · `TestAuditExportOutputFailures/full_disk`. 첫 행 다음에 ENOSPC를 주고 checkpoint 없이 종료 상태 1인지 본다. | 출력 오류를 삼키고 성공으로 처리하는 변형은 컴파일만. 물리 disk를 채우지 않는다. |
-| / 한계 10-라 | 기존 C/audit_integration_test.go의 `TestAuditCommandOnARealDatabase`는 분리된 시험 role을 쓴다. | 실제 배포 role에서 verify·export의 종료 상태는 확인하지 않았다. Compose와 소유자 접속이 필요하다. |
+| / 한계 10-라 | 기존 C/audit_integration_test.go의 `TestAuditCommandOnARealDatabase`는 분리된 시험 role을 쓴다. | Compose가 role과 접속 URL을 만든다. 그 설치에서 두 명령을 실행하지 않았다. 조정 agent가 실행한다. |
 | / 한계 16 / N-4 | 위 `TestConcurrentWorkerEventsDuringAuditExport`에서 head를 읽은 뒤 첫 links 조회 직전에 쓰는 쪽이 모두 commit하게 한다. 앞선 export와 checkpoint·바이트가 같고 다음 검증에서 10행이 늘어야 한다. | REPEATABLE READ를 READ COMMITTED로 바꾼 변형은 컴파일만. 한 번의 경합이며 지속 부하·처리량은 측정하지 않았다. |
-| / 결정 27 / L-23 | 소유자 URL을 넣는 shell 절차는 실행하지 않았다. | 실제 TTY의 echo 전환과 소유자 접속값이 필요한 절차다. 자격증명 사용 금지이며 환경 변수만 주는 test로 그 절차를 입증할 수 없다. |
-| / 한계 1 / L-1·L-2 | 40,000행 초과 backfill 미측정. | 큰 시험 DB와 migration down/up이 필요하다. reviewer의 수치를 자체 측정으로 쓰지 않았다. |
+| / 결정 27 / L-23 | 소유자 URL을 넣는 shell 절차는 실행하지 않았다. | 폐기용 DB로 할 수 있다. 실제 TTY에서 echo를 끄고 되돌리는 절차여서 환경 변수만 주는 test로 입증할 수 없다. |
+| / 한계 1 / L-1·L-2 | 40,000행 초과 backfill 미측정. | 폐기용 DB에서 잴 수 있다. 측정은 이 task 밖인 `db/migrations` 소관이다. |
 | / 한계 18 | pack이 들어오는 순간과 겹치는 게시를 재현하지 않았다. | pack 설치 시점의 제어가 internal/configrepo에 필요하며 그 경로는 변경 범위 밖이다. |
 | / 한계 25 / B-L14 | 위 closed_pipe가 DB와 별도 process를 쓰는 재현 test다. | 컴파일만. 실제 SIGPIPE 관측은 남았다. |
-| / 증거 1–7차 | Apple Git 2.54.0으로 기존 test 두 개를 실행했다. 결과는 아래에 있다. | root는 sudo 금지, 같은 상태 directory를 쓰는 두 process는 Worker 등록 경로다. 실제 keychain은 BL-045, Windows openable은 BL-035에서 다룬다. |
+| / 증거 1–7차 | 다른 git version은 판정 보류다. Apple Git 2.54.0의 두 test가 sandbox에서 실패했다. | host sudo는 허용되지 않았고 root container는 시도하지 않았다. 같은 상태 directory를 쓰는 두 process는 Worker 등록 경로다. 실제 keychain은 BL-045, Windows openable은 BL-035에서 다룬다. |
 | / 결정 35 | revision과 git 줄은 위 B-4·B-5로 확인했다. | 세 번째 줄은 configrepo 소관이다. 세 줄의 운영상 정보 손실은 실제 운영 기록과 담당자의 판단이 필요해 확인하지 않았다. |
 | / A-L7 | 현행 internal/worker/enroll.go에는 oldKeyID == keyID일 때 건너뛰는 조건이 있다. | Worker가 만드는 새 키와 교체 대상의 관계를 검증해야 한다. 변경 허용 경로 밖이며 과거 변형의 생존을 동등성 증명으로 보지 않았다. |
 
-## 실행한 명령과 결과
+## 1차 전 작성자가 실행한 명령과 결과
 
 macOS arm64, `go version go1.27.5 darwin/arm64`. `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`, `GOCACHE`는 checkout 밖 임시 directory다. 아래 `$pkgs`는 `./cmd/controlplane/... ./internal/controlplane/... ./internal/events/...` 세 인자를 줄여 적었다.
 
@@ -100,12 +94,102 @@ done
 
 둘 다 0과 `… missing`이다. 이 sandbox에서 /usr/bin/git만 stderr에 `confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead`를 경고한다. `internal/gitexec/gitexec.go`의 RunHeeding이 stderr 유무를 넘기고 `internal/configrepo/store.go:633–636`의 isCommit이 missing과 경고를 함께 받으면 읽기 실패로 분류한다(ADR-024 결정 7). 제한 없는 host에서도 생기는지는 모른다. 두 package를 고치지 않았다.
 
-## 조정자에게 남은 확인
+## 독립 리뷰 1차 뒤의 수정
 
-1. loopback이 허용된 환경에서 `GOMAXPROCS=1 go test -race -count=20 -timeout 30m $pkgs` 전체를 실행한다. overlay 없이 git 경고와 실제 listener까지 본다.
-2. 시험용 DB가 준비된 환경에서 `go test -race -tags integration -count=1 $pkgs`를 실행한다. 특히 TestEventsOverHTTP, TestConcurrentWorkerEventsDuringAuditExport, TestAuditExportOutputFailures(Unix), 기존 TestAuditCommandOnARealDatabase를 확인하고 위 표의 integration 변형도 각각 확인한다. 이 작업에서는 접속값을 쓰거나 Docker를 실행하지 않았다.
-3. 실제 Compose 설치의 role에서 audit verify·export 종료 상태와 checkpoint를 확인한다. 소유자 URL을 기록하지 않는다. goose 절차는 승인과 폐기 가능한 DB가 있을 때만 별도로 검증한다. 운영 DB에는 적용하지 않는다.
-4. 위 ADR 문장 반영, 미검증 항목의 분리와 전달 상태 기록은 조정자에게 남긴다. 변경을 되돌릴 때는 이 task의 diff만 되돌리면 된다. 데이터나 공개 계약을 바꾸지 않았다.
+2026-12-24 · `c596ccc` · P1-004K / BL-109 · PR #56. A(`P1-004K_claude_a_1.md`) **FAIL**, B(`P1-004K_claude_b_1.md`) **FAIL**. 두 보고서를 모두 읽은 뒤 수정했다. 아래는 작성자의 처리와 자체 검증이다. 각 판정은 해당 reviewer가 다시 본다.
+
+### ADR-024 결정 2 끝의 P1-004K 문단 교체안
+
+> **(2026-12-24에 더한 것, P1-004K·BL-109)** REST의 기본 실패 처리에서 `request failed`는 `errorClass`가 `cancelled`이고 요청 context의 취소 원인이 `context.Canceled`이며 서버의 HTTP/2 쓰기 한도 표시가 없을 때만 INFO로 남긴다. 탭을 닫았다는 사실 자체를 알 수는 없어 이 셋을 요청한 쪽이 끊은 신호로 쓴다. 서버가 종료로 끊은 요청, 기한 초과, 하위 작업만 취소된 경우와 그 밖의 실패는 ERROR로 남긴다. 종료 때는 연결을 닫기 전에 요청 context를 `http.ErrServerClosed`로 취소한다. gateway는 바로 끊고 browser는 10초를 기다린 뒤 남은 요청을 끊는다. HTTP/2에서 응답을 시작하기 전에 browser API의 쓰기 한도(handler 진입부터 기본 30초)나 gateway 등록의 쓰기 한도(30초)가 오면 요청에 먼저 표시하고 stream을 끊는다. 설정 작업이 기한을 옮기면 그 기한을 따르고, event stream은 응답을 시작하면 쓰기마다 제 한도를 쓴다. 오류 분류와 503 `unavailable`의 `traceId`는 그대로다. 응답 전에 쓰기 한도로 끊은 stream에는 503이 닿지 않는다. 종료 때는 연결이 닫히기 전에 응답이 닿을 수도 있다. 버린 대안 (가) 분류와 취소 원인만 본다 — 서버의 HTTP/2 reset도 일반 취소여서 장애가 INFO에 묻힌다. (나) 쓰기 한도보다 먼저 요청 기한을 둔다 — 등록을 일찍 끊고 reset 대신 503을 보낼 수 있으며 일률적으로 걸면 긴 stream도 끊긴다.
+
+### 구현과 영향
+
+- C/main.go의 `runListeners`는 `serve`가 두 서버를 만든 뒤 호출하는 부분이다. 각 listener에 `BaseContext`를 지정한 뒤에만 시작한다. 한 context를 공유하면 gateway를 닫을 때 browser의 유예도 끝나므로 둘을 따로 두었다. gateway 구성 오류는 두 listener를 열기 전에 반환한다. 시작 뒤에 `defer cutRequests(nil)`로 빠지는 길을 없앴다. gateway의 연결 종료와 WSS 정리·drain, browser의 Shutdown 순서는 유지한다. `internal/gateway`는 변경하지 않았다.
+- Go 1.27.5의 `net/http/internal/http2/server.go`에서 쓰기 만료와 peer reset 모두 stream의 context를 일반 취소한다. C/browser_tls.go와 C/main.go는 HTTP/2의 browser API와 gateway 등록에 P/write_limit.go의 `TrackWriteLimit`을 쓴다. browser에서는 handler 진입 때 기존 쓰기 timer를 풀고 그 시점부터 서버의 `WriteTimeout`을 센다. 따라서 stream 생성부터 handler 진입까지의 지연만큼 만료가 늦어질 수 있다. gateway에서는 기존 wrapper가 정한 절대 시각을 그대로 받는다. 따라서 등록 한도를 중복 정의하지 않았다. HTTP/1.1의 쓰기 한도는 context를 취소하지 않으므로 그대로 두었다.
+- 응답 전 timer는 아직 살아 있는 요청에 표시한 뒤 `ResponseController`로 기한을 만료시킨다. 경과 시간만 보면 peer가 떠난 뒤 늦게 돌아온 DB 오류를 잘못 가른다. timer를 교체하거나 응답을 시작하거나 handler에서 돌아갈 때 실행 중인 callback까지 기다린다. 응답 시작부터 남은 쓰기 시간은 다시 net/http가 맡는다. 요청 context에 새 기한은 없다. stream의 확인·읽기·쓰기 한도와 첫 ready·resync도 그대로다.
+- P/auth.go의 `fail`에서만 표시를 읽는다. 두 HTTP/2 한도에서 기다리던 client는 여전히 `INTERNAL_ERROR` reset을 받고 이때의 DB 대역은 `cancelled`다. gateway 종료 때는 등록 대기가 연결을 닫기 전에 풀리므로 빠르면 기존 503 `unavailable`과 traceId가 client에 닿을 수 있고, 늦으면 연결이 먼저 끊긴다. 두 순서를 모두 시험했다. 정상 응답·인증·세션·권한·등록 규칙·오류 분류·감사 쓰기·계약을 바꾸지 않았다. 롤백은 이번 코드와 test diff를 함께 되돌리는 것이다.
+
+### 지적별 처리
+
+| reviewer·ID | 심각도 | 처리와 근거 |
+|---|---|---|
+| A-M1 | medium · 필수 | 두 HTTP/2 쓰기 한도와 두 protocol의 gateway 종료를 ERROR로 구별했다. C/request_level_test.go의 `TestListenerFailureLevel`과 아래 R1 변형. 시작 오류의 일반 취소도 없앴다. |
+| B-M1 | medium · 필수 | 위 세 경로와 양 listener의 peer 끊김을 TLS로 대조했다. 같은 test에서 실제 client 결과도 본다. P/write_limit_test.go로 기한 인계도 검사한다. ADR은 위 교체안을 조정 agent에게 넘긴다. |
+| A-L1 | low | C/shutdown_test.go의 `TestBrowserShutdownCutsPendingRequests`가 `serve`의 `runListeners`를 지난다. m9·m9b 검출. |
+| A-L2 | low | P/events_test.go의 `TestNoKeepaliveAfterHubClosedDuringLook/after_read`가 첫 Done을 호출한 watcher를 붙들고 handler가 닫힌 hub를 직접 보게 했다. m4와 읽기 뒤의 단독 변형 검출. |
+| A-L3 | low · 기록 필수 | 항목별 미실행 사유를 바로잡고 다른 git version은 판정 보류로 고쳤다. 남은 부분별 이관 표는 아래에 있다. |
+| A-L4 | low | backtick 없는 명령 누락과 무해한 수정의 오탐을 아래 표에 남겼다. |
+| A-L5 | low | 운영 문구는 조정 agent 담당이다. 아래 표에 남겼다. |
+| A-L6 | low | 소유자 승인 요청에 ADR과 P/auth.go의 log 수준 변경, 한도·종료 시 client 영향을 함께 명시하도록 조정 agent에게 인계한다. |
+| A-L7 | low | 머리말과 연결 없이 만든 events 요청의 설명을 고쳤다. git 종료 상태는 조정 agent 담당이다. |
+| A-L8 | low | Apple Git 경고 재현 조건과 영향은 아래 표에 남겼다. |
+| B-L1 | low | P/events_test.go의 `TestNoKeepaliveAfterHubClosedDuringLook`에 `timer`를 더했다. `due.C`에서만 검사를 우회한 e2 검출. |
+| B-L2 | low | C/shutdown_test.go는 연결 Close 진입 시, C/request_level_test.go는 gateway listener Close 진입 시 원인을 읽는다. 두 순서 반전과 잘못된 연결을 검출했다. |
+| B-L3 | low | 00010 원문 검사의 한계와 catalog 확인을 아래 표에 남겼다. |
+| B-L4 | low · merge 전 기록 필수 | goose·Compose·root·backfill의 사유를 고쳤다. 미완료 부분의 module과 조건을 아래 표로 분리했다. |
+| B-L5 | low | 두 reviewer가 `cat-file --batch-check`에서 본 값은 종료 0, stderr 0 byte다. 아래 조정 agent 원문의 종료 1은 해당 agent가 정정한다. |
+| B-L6 | low | ADR-019·024의 과거 한계에 날짜별 주석을 붙이는 일은 조정 agent 담당이다. 아래 표에 남겼다. |
+
+### 1차 뒤의 검증
+
+macOS arm64, Go 1.27.5, 앞 절과 같은 offline 설정과 세 package(`$pkgs`). 별도 임시 GOCACHE와 checkout 밖의 변형 파일을 썼다. C/browser_tls_test.go는 helper의 생성자 호출 인자만 맞췄다. 기존 loopback test의 단언은 바꾸지 않았다.
+
+- C/request_level_test.go는 `synctest` 안에서 두 서버의 실제 `ServeTLS`, `http.Transport`, router와 gateway 등록 wrapper를 `net.Pipe`로 연결한다. 인증서와 키는 test가 새로 만든다. `GET /v1/session`의 Authenticate와 `POST /v1/workers/enroll`의 Enroll만 DB처럼 context가 끝나기를 기다린다. 양 listener에서 HTTP/1.1 연결 끊김과 HTTP/2 stream 취소는 INFO이고 두 30초 한도와 종료는 ERROR다. HTTP/2 peer 취소와 기한 만료 뒤 pipe가 열려 있는지도 본다. 실제 브라우저, PostgreSQL, TCP는 쓰지 않았다. C/shutdown_test.go는 같은 기동·종료 경로에서 가상 10초, 본문 전 POST와 stream 진입 중인 GET, 연결이 닫히는 순간을 본다. process가 pool.Close를 끝낼 때까지의 시간은 측정하지 않았다.
+- 초안의 GOMAXPROCS=1 `go test -race -count=20`에서 gateway HTTP/1.1 종료 중 TLS close_notify 쓰기가 버퍼 없는 pipe에서 멈췄다(기본 10분 한도에서 실패, `-count=50 -timeout 20s`로 재현). 종료를 먼저 마치는 경우에는 DB 대역의 반환을 붙들고, 응답이 먼저인 경우에는 listener의 Close 진입에서 client가 응답을 읽을 때까지 기다리게 분리했다. 대기 시간으로 통과를 정하지 않는다.
+- P/write_limit_test.go는 연결 없이 recorder로 events route의 가상 45초와 쓰기별 10초 인계를 본다. 설정 기한 연장은 controller로 재현했다. 실제 TLS stream의 지속 시간을 잰 값은 아니다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l` (이번 Go 파일 9개) | 0, 출력 없음 |
+| `go vet $pkgs`, `go vet -tags integration $pkgs` | 각각 0 |
+| `go build ./...` | 0. 읽기 전용 module cache에 stat 정보를 쓰지 못한다는 경고가 있었다. |
+| `go test -race -tags integration -run '^$' $pkgs` | 0, 컴파일과 시작만 확인 |
+| `go test -race -run '^TestNoLogCallCarriesAnError$' ./internal/telemetry` | 0 |
+| `go test -race -count=20 -timeout 40m -failfast -p 3 $pkgs` | 기본·GOMAXPROCS=1 모두 1. C의 TestServeOpensTheBrowserListenerOverTLSOnly(127.0.0.1), P의 TestEventsNeedASession([::1])에서 bind operation not permitted. E는 양쪽 통과. |
+| `go test -race -count=100 -run 'Test(ListenerFailureLevel\|WriteLimitHandoff\|NoKeepaliveAfterHubClosedDuringLook\|BrowserShutdownCutsPendingRequests\|RequestFailureLevel)$' -timeout 90s ./cmd/controlplane ./internal/controlplane` | 기본·GOMAXPROCS=1 모두 0. 같은 명령을 `-count=20`으로도 양쪽 통과했다. `TestListenerFailureLevel`만 GOMAXPROCS=1에서 120회 더 통과. |
+| `go test -race -count=20 -p 3 -skip "$skip\|^TestServeRefusesAnOldGit$" -timeout 40m $pkgs` | 위의 loopback 29개와 별도로 돌린 git test 한 개를 제외했다. 기본·GOMAXPROCS=1 모두 0. C는 각각 138.267초·291.775초, P는 6.805초·7.490초, E는 21.590초·21.615초. |
+| `go test -race -c -o "$TMPK/commands.test" ./cmd/controlplane` 뒤 C에서 `"$TMPK/commands.test" -test.run=^TestServeRefusesAnOldGit$ -test.count=5 -test.timeout=15m` | 두 설정 각각 4개 process에서 5회씩 20회 모두 0. TMPK는 checkout 밖 임시 directory다. |
+| `git diff --check` | 0 |
+
+각 변형은 `go test -race -count=1 -timeout 25s -overlay=<json> -run <test> <package>`로 확인했다. keepalive는 각 변형을 기본·GOMAXPROCS=1에서 각각 `-count=50`으로 돌렸다. 아래 실패는 모두 단언 실패(종료 1)다.
+
+| test | 변형 | 검출 결과 |
+|---|---|---|
+| TestListenerFailureLevel | R1. fail의 표시 검사를 제거하고 gateway에서 원인을 주지 않고 Close. 한도 처리도 통째로 건너뛰어 net/http가 직접 만료시키는 변형까지 따로 확인 | browser와 등록의 HTTP/2 한도, gateway 종료 HTTP/1.1·HTTP/2 모두 INFO가 되어 실패 |
+| 같은 test | 표시를 false로 고정 / INFO를 ERROR로 고정 | 앞 변형은 두 한도, 뒤 변형은 두 listener의 두 protocol에서 peer 취소 모두 실패 |
+| 같은 test | gateway Close를 cut 앞으로 이동 / 기본 실패의 503을 502로 변경 | 앞 변형은 종료 시 원인, 뒤 변형은 빠른 등록 응답의 상태에서 두 protocol 모두 실패 |
+| TestBrowserShutdownCutsPendingRequests | m9 무동작 cut, m9b Background, B의 m5 Close 먼저, nil 원인 | 각 변형에서 GET·POST 모두 실패. A의 m14가 바꾸던 defer 자체는 구성 순서 변경으로 제거했다. |
+| TestNoKeepaliveAfterHubClosedDuringLook | m4 공통 확인 제거 / 읽기 뒤만 우회 / e2 timer만 우회 | 양 설정에서 m4는 두 경로 각각 50/50, 단독 변형은 해당 경로만 각각 50/50 실패 |
+| TestWriteLimitHandoff | 응답 시작 때 기한 복원 삭제 / 응답 시작 뒤 기한 갱신 무시 | 앞 변형은 stream과 설정, 뒤 변형은 stream에서 실패 |
+
+조정 agent는 loopback 허용 환경에서 위 세 package를 두 설정으로 `go test -race -count=20 -timeout 40m $pkgs`로 다시 돌리고, 새 diff에서 `make check`와 폐기용 DB의 `make test-integration`, 최신 CI와 두 reviewer의 재검토를 확인한다. 1차 전 조정 agent의 통과 기록을 새 diff의 결과로 쓰지 않는다.
+
+### 남은 부분과 이관
+
+아래 표가 맨 아래 조정 agent의 1차 전 “남은 것”을 대체한다. 원래의 기록은 보존했다. 아래의 goose와 Compose 작업에는 소유자의 접속값이 필요하지 않다. 기존 ID가 있는 부분은 해당 항목에 연결한다. 이 checkout에서 registry는 수정하지 않았다.
+
+| 항목 | 남은 부분 | module | 필요한 때 | 이관 |
+|---|---|---|---|---|
+| 결정 30 / L-32 | 미설치인 goose v3.30.2 CLI로 runbook의 00011 되돌리기 명령을 그대로 쳐서 결과 확인 | cmd/controlplane · db/migrations | 도구와 폐기용 DB가 준비될 때 | registry: 조정 agent가 등록 |
+| 한계 10-가 | 설정 게시와 Worker 보고를 감사·event 기록과 동시에 실행 | internal/configrepo · internal/worker | 설정 동시성 검증 때 | registry: 조정 agent가 등록 |
+| 한계 10-나 | 00011 도중 실패를 주입하고 transaction 되돌림 확인 | db/migrations | migration 검증 범위와 필요한 승인이 갖춰질 때 | registry: 조정 agent가 등록 |
+| 한계 10-라 | Compose 설치의 role로 audit verify·export 종료 상태와 checkpoint 확인. 조정 agent가 실행한다 | deploy/compose · cmd/controlplane | 일회용 Compose 설치에서 | registry: 조정 agent가 등록 |
+| 한계 16 / N-4 | 쓰는 쪽이 많은 지속 부하에서 snapshot 일관성과 처리량 측정 | internal/audit | 장시간 동시 export 검증 때 | registry: 조정 agent가 등록 |
+| 결정 27 / L-23 | owner URL 입력 절차와 TTY echo 복구 확인 | docs/runbooks/RECOVERY.md · cmd/controlplane | 실제 TTY와 폐기용 DB가 있을 때 | registry: 조정 agent가 등록 |
+| 한계 1 / L-1·L-2 | 40,000행을 넘는 backfill 시간 측정 | db/migrations | 큰 DB의 00011 적용 시간 산정 때 | registry: 조정 agent가 등록 |
+| 한계 18 | pack 도착과 게시가 겹치는 순서를 재현 | internal/configrepo | pack 설치 시점을 제어할 수 있을 때 | registry: 조정 agent가 등록 |
+| 증거 1–7차 / root | root 서버에서 저장소 권한과 오류 분류 확인. host sudo 금지, root container 미시도 | cmd/controlplane · internal/configrepo | 격리된 root 실행 환경에서 | registry: 조정 agent가 등록 |
+| 증거 1–7차 / 다른 git version | 판정 보류. Apple Git 2.54.0을 sandbox 밖에서 재검증하고 버전 영향 분리 | internal/gitexec · internal/configrepo | 같은 실행 파일로 두 환경을 비교할 때 | registry: 조정 agent가 등록 |
+| 증거 1–7차 / 두 process | 같은 상태 directory를 쓰는 실제 두 process의 경합 확인 | cmd/worker · internal/worker | Worker 등록 경합 시험 때 | registry: 조정 agent가 등록 |
+| 증거 1–7차 / 실제 keychain (BL-045) | 실제 keychain에서 재등록·실패 시 키 정리 확인 | internal/worker | 해당 Mac과 소유자 동의가 있을 때 | registry: 조정 agent가 등록 |
+| 증거 1–7차 / Windows (BL-035) | Windows의 `openable` 동작 확인 | internal/configrepo/store.go | 해당 검증 환경과 선행 조건이 갖춰질 때 | registry: 조정 agent가 등록 |
+| 결정 35 | 옮긴 세 번째 log 줄의 검증과 세 줄에서 잃은 정보에 대한 운영자 판단 | internal/configrepo · internal/controlplane · cmd/controlplane | 운영자가 실제 기록으로 진단 가능성을 검토할 때 | registry: 조정 agent가 등록 |
+| P1-004B / A-L7 | L16-same-key-unguarded 변형의 동등성 검증 | internal/worker/enroll.go | 등록 시 새 키와 교체 대상의 관계 검증 때 | registry: 조정 agent가 등록 |
+| A-L4 (low) | backtick 밖의 DROP TABLE·controlplane migrate 누락, 무해한 코드 표기와 GOOSE_DBSTRING 반복의 오탐 | cmd/controlplane/runbook_test.go | RECOVERY.md의 00011 절차 편집 때 | registry: 조정 agent가 등록 |
+| A-L5 (low) | cancelled 행에 INFO와 ERROR의 운영상 차이를 적기 | docs/runbooks/RECOVERY.md | log 수준 변경 반영 때 | registry: 조정 agent가 등록 |
+| A-L8 (low) | DARWIN_USER_TEMP_DIR 경고가 missing을 store.unreadable로 바꾸는 조건 추적 | internal/gitexec · internal/configrepo | P2 이후 Apple Git을 제한된 sandbox에서 돌릴 때 | registry: 조정 agent가 등록 |
+| B-L3 (low) | 세 _assign 정책의 실제 대상 role을 pg_policies로 확인 | internal/events | 후속 migration이 정책에 닿을 때 | registry: 조정 agent가 등록 |
+| B-L6 (low) | ADR-019의 3–6차 항목과 ADR-024 한계 10·16·25에 날짜와 해결 범위 주석 | docs/adr/ADR-019.md · ADR-024.md | 조정 agent가 이번 결과를 기록할 때 | registry: 조정 agent가 등록 |
 
 ## 조정 agent의 실행 결과 (2026-12-24)
 

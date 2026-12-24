@@ -17,10 +17,17 @@ type pipeListener struct {
 	conn     net.Conn
 	accepted bool
 	closed   chan struct{}
+	onClose  func()
 }
 
 func (l *pipeListener) Addr() net.Addr { return l.conn.LocalAddr() }
-func (l *pipeListener) Close() error   { close(l.closed); return nil }
+func (l *pipeListener) Close() error {
+	if l.onClose != nil {
+		l.onClose()
+	}
+	close(l.closed)
+	return nil
+}
 func (l *pipeListener) Accept() (net.Conn, error) {
 	if !l.accepted {
 		l.accepted = true
@@ -28,6 +35,18 @@ func (l *pipeListener) Accept() (net.Conn, error) {
 	}
 	<-l.closed
 	return nil, net.ErrClosed
+}
+
+// Observe the cause synchronously at Close, before net/http or the
+// handler can react to the closed transport.
+type observedConn struct {
+	net.Conn
+	onClose func()
+}
+
+func (c observedConn) Close() error {
+	c.onClose()
+	return c.Conn.Close()
 }
 
 func TestBrowserShutdownCutsPendingRequests(t *testing.T) {
@@ -43,31 +62,48 @@ func TestBrowserShutdownCutsPendingRequests(t *testing.T) {
 				release := make(chan struct{})
 				api := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 					entered <- r.Context()
-					<-r.Context().Done() // the database wait, before reading any body
+					select {
+					case <-r.Context().Done(): // database wait, before reading any body
+					case <-release:
+						return
+					}
 					ended <- time.Now()
 					<-release // handler return must not be what closes the connection
 				})
-				requests, cut := context.WithCancelCause(context.Background())
-				srv := browserServer(requests, "", api, nil, slog.New(slog.DiscardHandler))
+				ctx, stop := context.WithCancel(context.Background())
+				defer stop()
+				logger := slog.New(slog.DiscardHandler)
+				srv := browserServer("", api, nil, logger)
 				closed := make(chan struct{})
 				srv.ConnState = func(_ net.Conn, state http.ConnState) {
 					if state == http.StateClosed {
 						close(closed)
 					}
 				}
-				go srv.Serve(&pipeListener{conn: server, closed: make(chan struct{})})
+				var req context.Context
+				conn := observedConn{server, func() {
+					if cause := context.Cause(req); cause != http.ErrServerClosed {
+						t.Errorf("cause at connection close: %v", cause)
+					}
+				}}
+				result := make(chan error, 1)
+				go func() {
+					result <- runListeners(ctx, srv, nil, nil, logger, func(errs chan<- error) {
+						go func() { errs <- srv.Serve(&pipeListener{conn: conn, closed: make(chan struct{})}) }()
+					})
+				}()
 				if _, err := io.WriteString(client, headers+"\r\nHost: localhost\r\n\r\n"); err != nil {
 					t.Fatal(err)
 				}
-				req := <-entered
+				req = <-entered
 				start := time.Now()
 				defer func() {
-					cut(nil)
 					client.Close()
 					close(release)
 					<-closed
 				}()
-				if err := shutdownBrowser(srv, cut); !errors.Is(err, context.DeadlineExceeded) {
+				stop()
+				if err := <-result; !errors.Is(err, context.DeadlineExceeded) {
 					t.Fatalf("shutdown: %v", err)
 				}
 				if elapsed := time.Since(start); elapsed != 10*time.Second {
