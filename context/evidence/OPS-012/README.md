@@ -101,9 +101,28 @@ commit마다 깨끗한 worktree에서 실행했다(macOS, 개발 장비). 아래
 | `git status --short` | 빈 출력 |
 | PR #51의 CI (`d7b2a9f`, 총괄 agent가 전한 결과) | job 다섯 모두 성공: linux amd64 go/web/docs 3m46s, integration 12m35s, e2e 2m37s, compose 1m12s, macos arm64 go 7m29s |
 
-### 리뷰 1차를 고친 commit에서
+### 리뷰 1차를 고친 commit `b85af0e`에서
 
-이 절의 표는 그 commit을 만든 뒤에 실행해 다음 commit에서 채운다(자기 자신의 실행 결과를 미리 적지 않는다).
+그 commit의 깨끗한 worktree에서 실행했다. 이 절을 적은 다음 commit은 이 절과 OPS-012의 `delivery`만 바꾼다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, …` (`make check`와 `make docs-check` 안에서) |
+| `mise exec -- make docs-check` | exit 0. `Ran 66 tests … OK` |
+| `mise exec -- make check` | exit 0 (2026-12-24T03:53:24Z–03:55:21Z, Go test는 대부분 cache). web `Tests 77 passed (77)`, Go 실패 없음, docs-check `Ran 66 tests … OK`, compose-check `Ran 67 tests … OK`, contract-check |
+| `python3 -c 'import json;json.load(open("context/ACTIVE_TASKS.yaml"))'` | exit 0 |
+| `git diff --check origin/main..HEAD` | exit 0 |
+| `python3 context/evidence/OPS-012/check_phrases.py -v` | exit 0, `PASS: REMAINS 0, lists not in one place 0` |
+| `python3 context/evidence/OPS-012/check_survey.py` | exit 0, 넓은 검색 248줄 가운데 표에 없는 것 0 |
+| 추가된 줄의 비공개 정보 검사 (`git diff origin/main..HEAD`의 `+` 줄) | 걸린 줄 2, 둘 다 잘못 걸린 것이다: 이 문서에서 그 검사를 설명한 두 행("ssh 명령"이라는 말) |
+| AGENTS.md와 CLAUDE.md가 `d7b2a9f` 뒤에 바뀌었는가 (`git diff d7b2a9f..HEAD --stat -- AGENTS.md CLAUDE.md`) | 바뀌지 않았다. AGENTS.md의 금지 문장은 한 번 그대로 있다 |
+| `git diff origin/main..HEAD --name-only`에 `.github/`, `scripts/`, `Makefile`, `policies/`, `db/`, `internal/`, `cmd/`, `web/`, `api/`, 헌법, `evals/`, `docs/TRACEABILITY.csv`, GEMINI.md가 있는가 | 없다 |
+| ACTIVE_TASKS의 P1-GATE `status`, 맨 위의 `phase` | `BLOCKED`, `P1`. `d7b2a9f` 뒤에 바뀐 기록은 OPS-012와 P1-GATE의 `note`다 |
+| `git status --short` | 빈 출력 |
+| `git merge-tree --write-tree --name-only HEAD origin/agent/OPS-009-1` (PR #48, 그 head는 `e6614b6`) | 충돌은 전과 같이 AGENTS.md와 `context/PROJECT_STATUS.md` 둘이다. 나머지는 저절로 합쳐진다 |
+| `git merge-file`로 `prompts/phases/P5.md`의 끝에 한 줄을 더한 것과의 병합 (base는 main) | 충돌 없음: 고친 23행과 파일 끝 사이에 바뀌지 않은 두 줄이 있다 |
+
+실행하지 않은 것: `make test-integration`, `make test-compose`, e2e(PR의 CI가 돌린다). 다른 열린 branch(OPS-013)와의 병합은 그 branch를 읽지 않아 해 보지 않았다: 이 commit이 `d7b2a9f`에서 바뀌지 않았던 줄 가운데 새로 건드린 것은 `prompts/phases/P5.md` 23행, `docs/DEVELOPMENT_TRANSITION.md` 29행, `docs/adr/ADR-020.md` 21·76행이고, 나머지는 `d7b2a9f`가 이미 고친 줄이나 이 task의 기록이다.
 
 ### 열려 있는 PR #48과의 병합 (읽기만 했다)
 
