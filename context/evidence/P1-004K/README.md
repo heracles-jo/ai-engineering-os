@@ -586,3 +586,15 @@ PR #56의 구현과 독립 리뷰 세 회차는 4–7이 오기 전에 끝났다
 - P1-004M과 항목의 단위로 이어진 자리, BL-048의 재생 e2e의 구절이 그 수정을 기다리는 것(조정 agent. 새 항목의 id는 조정 agent가 준다).
 - `docs/TRACEABILITY.csv`의 P1-004M의 줄: `context/` 밖이어서 이 걸음에서 적지 않았다(그 task의 기록 commit).
 - 두 Claude 자리가 기록의 범위를 다시 보고 자기 지적을 닫는 것, 승인의 요청과 답, merge, main의 확인.
+
+## Codex CLI의 M2 — ADR-024 결정 2와 runbook의 `cancelled` 행 (2026-12-25)
+
+Codex CLI가 Claude가 쓴 범위를 `4044a35`에서 리뷰해 낸 M2(medium)다: ADR-024 결정 2, runbook의 `cancelled` 행, task의 기록이 code보다 세게 적었다. INFO는 요청한 쪽이 끊었다는 추정이지 확인이 아니다. 고친 문장은 **조정 agent가 쓴 것이고 기록 agent가 그대로 넣었다**(한 글자도 고치지 않았다).
+
+- `docs/adr/ADR-024.md` 결정 2의 줄(23행) 끝에 날짜를 단 문장들을 덧붙였다. 그 줄의 앞머리는 `4044a35`의 그 줄과 글자까지 같고, `4044a35`의 그 줄의 앞머리는 승인된 `e0dfb15`의 그 줄과 같다(앞머리 비교). 파일의 다른 줄은 그대로다.
+- `docs/runbooks/RECOVERY.md`의 `cancelled` 행의 셋째 칸을 바꿨다. 앞의 두 칸은 그대로다(`internal/telemetry`의 test가 첫 칸을 분류의 목록과 견준다: 아래).
+- 기록의 문장 가운데 INFO를 요청한 쪽이 끊은 것으로 단정한 곳을 "추정"으로 고치고 ADR-024 결정 2를 가리키게 했다: task P1-004K의 `acceptance_result`의 (2), `delivery.approval`의 (2), BL-109의 `approval_reason`(끝에 덧붙였다)과 감사 보고서의 승인 표의 그 행, 인계의 "바뀌는 동작", 상태의 2026-12-25의 항목. 구현자와 조정 agent가 쓴 앞 절들은 고치지 않았다(위 "독립 리뷰 1차 뒤의 수정"은 이미 "탭을 닫았다는 사실 자체를 알 수는 없어 이 셋을 요청한 쪽이 끊은 신호로 쓴다"고 적는다).
+- **승인을 구하는 것에 더한다**: 소유자에게 승인을 구하는 ADR-024의 글에 이 문장들이 든다(결정 2 끝의 2026-12-25의 덧붙임). runbook의 `cancelled` 행은 이미 그 목록에 있고 지금의 글로 구한다. task의 `delivery.approval`에 적었다. 받은 승인은 없다.
+- 이 문장들을 다른 공급자의 리뷰 뒤에 고친 것은 처음이다.
+
+돌린 것: `mise exec -- go test ./internal/telemetry/... ./cmd/controlplane/... -run 'Runbook|Class|Recovery' -count=1`(runbook의 표와 분류의 목록을 견주는 test가 든다), `python3 scripts/validate_bundle.py`, `mise exec -- make docs-check`, 두 registry 검사, `git diff --check`. 결과는 아래 "Codex CLI의 리뷰와 그 뒤의 수정" 절의 표에 함께 적는다. 이 지적은 Codex CLI가 고친 글을 보고 닫는다: 여기 적은 것은 고쳤다는 주장이다.
