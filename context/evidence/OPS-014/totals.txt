@@ -83,5 +83,5 @@ items whose status, approval class, priority, target or task link changed: 12
   BL-212  status: BLOCKED -> READY
   BL-214  status: BLOCKED -> READY
   BL-225  target_phase: P6 -> P2; target_milestone: P6 종료 전 -> P2 종료 전
-items changed in other fields only (notes, acceptance text, members, dependencies, readings): 53
-  BL-014, BL-017, BL-019, BL-020, BL-022, BL-024, BL-036, BL-038, BL-039, BL-044, BL-045, BL-047, BL-049, BL-051, BL-055, BL-059, BL-060, BL-061, BL-067, BL-071, BL-076, BL-077, BL-084, BL-090, BL-094, BL-096, BL-098, BL-103, BL-110, BL-111, BL-112, BL-116, BL-120, BL-121, BL-122, BL-123, BL-126, BL-131, BL-138, BL-153, BL-163, BL-164, BL-168, BL-175, BL-187, BL-190, BL-192, BL-200, BL-211, BL-213, BL-224, BL-227, BL-231
+items changed in other fields only (notes, acceptance text, members, dependencies, readings): 55
+  BL-011, BL-014, BL-017, BL-019, BL-020, BL-022, BL-024, BL-036, BL-038, BL-039, BL-044, BL-045, BL-047, BL-049, BL-051, BL-055, BL-059, BL-060, BL-061, BL-067, BL-071, BL-076, BL-077, BL-084, BL-090, BL-094, BL-096, BL-098, BL-103, BL-110, BL-111, BL-112, BL-116, BL-120, BL-121, BL-122, BL-123, BL-126, BL-131, BL-138, BL-153, BL-163, BL-164, BL-168, BL-175, BL-187, BL-190, BL-192, BL-194, BL-200, BL-211, BL-213, BL-224, BL-227, BL-231

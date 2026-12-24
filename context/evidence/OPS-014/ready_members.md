@@ -7,7 +7,7 @@ registry 규칙 3: 오늘 시작할 수 있다고 적힌 항목은 구절과 줄
 - **(다) 주인과 main**: 다른 항목이 이미 가진 일이거나 main에서 이미 끝난 것은 아닌가.
 - **결과**: `한다`(셋을 다 지난다), `끝남`(main에서 끝났거나 닫혔다: 다시 하지 않고 확인해 적는다), `다른 항목(…)`(그 항목의 일이다: 이 항목이 하지 않는다고 수용 기준에 적었다), `나눔(…)`(이 변경에서 그 항목으로 옮겼다), `묶음의 머리`(후보의 이름 줄: 그 아래 줄들이 일이다).
 
-읽은 방법: 줄마다 후보 파일(`context/evidence/OPS-009/candidates/*.json`)의 대조(check)가 적은 자리를 지금의 tree에서 다시 열어 보았다. 줄 번호는 2026-12-24의 것이다. 이 표는 손으로 읽은 기록이고 검사가 아니다.
+읽은 방법: 줄마다 후보 파일(`context/evidence/OPS-009/candidates/*.json`)의 대조(check)가 적은 자리를 지금의 tree에서 다시 열어 보았다. 줄 번호는 2026-12-24의 것이다. 이 표는 손으로 읽은 기록이고 검사가 아니다. 독립 리뷰 3차 뒤에 줄 넷의 글을 고쳤다(`A-L10`을 낸 보고서의 이름, `A-L11`과 `A-L12`, BL-156의 지금 상태를 읽는 법): 판정은 같다. 줄만이 아니라 구절, 옮겨 실은 글, 대안, 순서의 문장까지 대어 본 것은 [obligations.md](obligations.md)다.
 
 ## BL-010 — READY, `no`, task OPS-010
 
@@ -115,8 +115,8 @@ P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기
 | `p1-002b-open-lows-docs / 기록 low` — ADR-028 상태 줄이 승인 원문이 PR #27로 들어온다고 적는다 | tree | — | main에서 닫혔다: 그 상태 줄이 든 승인 원문(context/audits/2026-12-21_OWNER_INSTRUCTION_5.md)이 main에 있다. ADR의 상태 줄은 이 항목이 고치지 않는다 | 끝남 |
 | `p1-002b-open-lows-docs / 새로 본 것` — 증거 README:3이 'ADR-028 (제안, 사용자 승인 전)' | tree: context/evidence/P1-002B/README.md 3행 | 예: context/ | BL-037의 줄이다(p1-002c-state-docs-stale / evidence/P1-002B/README.md:3) | 다른 항목(BL-037) |
 | `p1-004b-open-lows-docs` — P1-004B의 열린 low: 문서와 증거 (A-L10, A-L11, A-L12, C-1) | — | — | — | 묶음의 머리 |
-| `p1-004b-open-lows-docs / A-L11` — runbook이 head_missing·commit_missing이 확인해 주는 것을 넘치게 적는다 | tree: docs/runbooks/RECOVERY.md 140행과 internal/configrepo의 그 오류 | 예: docs/runbooks/ | 아니다 | 한다 |
-| `p1-004b-open-lows-docs / A-L12` — 한계 24가 fingerprint runbook의 안전장치를 넘치게 적는다 | tree: docs/adr/ADR-024.md 한계 24와 fingerprint runbook | 예: docs/adr/. approval_reason이 든다 | 아니다 | 한다 |
+| `p1-004b-open-lows-docs / A-L11` — runbook이 head_missing·commit_missing이 확인해 주는 것을 넘치게 적는다 | tree: docs/runbooks/RECOVERY.md 140행과 internal/configrepo의 그 오류(`A-L10`과 같은 보고서의 줄이다: 그 보고서 없이 정할 수 없게 되면 BL-268로 옮긴다고 3차 뒤에 수용 기준에 적었다) | 예: docs/runbooks/ | 아니다 | 한다 |
+| `p1-004b-open-lows-docs / A-L12` — 한계 24가 fingerprint runbook의 안전장치를 넘치게 적는다 | tree: docs/adr/ADR-024.md 한계 24와 fingerprint runbook(`A-L11`과 같다) | 예: docs/adr/. approval_reason이 든다 | 아니다 | 한다 |
 | `p1-004b-open-lows-docs / C-1` — task 기록이 OpenTelemetry를 '승인된 ADR에 없는 새 의존성'이라 적는다 | tree: task P1-004B의 delivery.approval, docs/adr/ADR-009.md, go.mod | 예: context/ | 아니다 | 한다 |
 | `p1-004c-open-lows-docs` — P1-004C 열린 low — 문서(RECOVERY.md, ADR-026, 증거 README) | — | — | — | 묶음의 머리 |
 | `p1-004c-open-lows-docs / N2 (새 문맥 reviewer, 6dd8947..0d001d1, low)` — RECOVERY.md가 'CI와 같이 GOFLAGS=-timeout=20m'이라고 한다 | tree | 예 | main에서 끝났다: PR #37(cb37a8b)이 그 문장을 고쳤다 | 끝남 |
@@ -137,7 +137,7 @@ P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기
 | `p1-006-records-not-covered-by-pr37 / ADR-025 3행` — "제안이다"가 승인·merge 뒤에도 그대로다 | tree | — | main에서 끝났다: PR #49(124cfa4)가 그 머리줄을 고쳤다 | 끝남 |
 | `p1-006-records-not-covered-by-pr37 / AT-002 remaining` — self-hosted CI와 2대 검증 "대기" | tree: evals/CASES.json의 AT-002 | 예 | BL-010의 줄과 같은 문장이다(같은 task): 한 번 고친다 | 한다 |
 | `p1-006-records-not-covered-by-pr37 / AT-028 remaining` — "이 branch의 최신 commit에서 CI의 Linux amd64 실행 확인" | tree: evals/CASES.json의 AT-028 | 예 | BL-010의 줄과 같은 문장이다(같은 task): 한 번 고친다 | 한다 |
-| `p1-004b-open-lows-docs / A-L10` — 증거 README가 일곱째 round 검증의 출처를 틀리게 적었다 | 없다: 어긋남 둘이 무엇인지는 P1-004B 7차의 Codex 보고서에 있고 그 원문은 저장소와 원격의 ref에 없다. 후보의 대조도 "확인하지 못했다" | 예: context/ | 아니다 | 나눔(BL-268) |
+| `p1-004b-open-lows-docs / A-L10` — 증거 README가 일곱째 round 검증의 출처를 틀리게 적었다 | 없다: 어긋남 둘이 무엇인지는 P1-004B의 여덟째 독립 리뷰(리뷰한 commit 076edb9)의 Codex CLI Part A 보고서(파일 이름 P1-004B_fix_codex_7a.md)에 있고 그 원문은 저장소와 원격의 ref에 없다. 후보의 대조도 "확인하지 못했다" | 예: context/ | 아니다 | 나눔(BL-268) |
 | `p1-004c-open-lows-docs / A7 (Codex 8차 Part A, low)` — 한계 26이 fixture의 비밀번호를 틀리게 적는다 | 없다: 무엇이 틀렸다는 것인지는 P1-004C 8차의 Codex 보고서(Part A)에 있고 그 원문은 저장소와 원격의 ref에 없다. 후보의 대조도 "확인하지 못했다" | 승인된 ADR-026 한계 26의 글이다: 앞의 approval_reason에 없었다 | 아니다 | 나눔(BL-268) |
 | `p1-004c-open-lows-docs / A8 (Codex 8차 Part A, low)` — 5단계의 실행 대응에 단서 둘이 필요하다 | 없다: 같은 보고서. 후보의 대조가 "한 줄의 요약으로는 자리를 정할 수 없다"로 적는다 | 예: docs/runbooks/ | 아니다 | 나눔(BL-268) |
 
@@ -157,7 +157,7 @@ P1-001C·D의 열린 low(문서와 기록)와, ADR-031이 승인되면 더하기
 | `ops-task-records-stale-on-main / OPS-007` — 항목 없음 | tree | 예 | main에서 끝났다: 항목은 PR #37로 main에 있고 이 변경이 status를 DONE으로 적었다 | 끝남 |
 | `ops-task-records-stale-on-main / 다른 영역` — P1-002C·P1-004B·P1-004C·P1-006도 main에서 IN_REVIEW·merged NO다 | tree | 예 | main에서 끝났다: P1-002C·P1-004B·P1-004C·P1-006이 DONE, merged YES | 끝남 |
 | `instr1-sec7-doc-reconciliation-unfinished` — 첫 지시 7절의 문서 대조(TASK_CATALOG·TRACEABILITY·ROADMAP)가 끝나지 않았다 | tree: docs/TASK_CATALOG.md, docs/TRACEABILITY.csv(읽기만), docs/ROADMAP.md, 지시 1의 기록 | 예: docs/TASK_CATALOG.md와 docs/ROADMAP.md는 expected_files에 있고(뒤의 것은 2차 뒤에 더했다) 결과는 context/audits/에 적는다 | 아니다 (TASK_CATALOG 3행은 BL-027도 든다: 같은 task) | 한다 |
-| `instr7-8-parallel-dev-state-and-speed-measurement` — 지시 7·8의 한 번 하는 일 가운데 main에 기록이 없는 것: 개발 속도의 측정, 병렬 개발 상태의 인계 기록 | tree: PR마다의 생성·merge 시각과 상태는 context/evidence/OPS-014/pr_records.md에 옮겨 두었다(2차 뒤. 앞에는 GitHub의 PR 기록에만 있었다). 리뷰 회차는 task 기록의 delivery.review | 예: context/ | 아니다 | 한다 |
+| `instr7-8-parallel-dev-state-and-speed-measurement` — 지시 7·8의 한 번 하는 일 가운데 main에 기록이 없는 것: 개발 속도의 측정, 병렬 개발 상태의 인계 기록 | tree와 원격의 ref. 한 번 재는 시간: PR마다의 생성·merge 시각과 상태는 context/evidence/OPS-014/pr_records.md(읽은 때의 사본), 리뷰 회차는 task 기록의 delivery.review. 미병합·승인 대기 PR의 지금 상태: 그 사본이 아니라 origin/main과 원격의 작업 branch마다의 task 기록의 delivery에서 읽는다(3차 뒤에 수용 기준에 적은 읽는 법). delivery가 아직 없는 branch의 줄은 "기록이 아직 없다"로 적는다 | 예: context/ | 아니다 | 한다 |
 | `ops-task-records-stale-on-main / P1-003E (2026-12-24)` — PR #45는 2026-12-23T16:00:54Z에 main에 들어왔는데(dde676b) task 기록은 IN_REVIEW, merged NO, ci·review PENDING이다: merge 뒤 | tree | 예 | main에서 끝났다: P1-003E가 DONE, merged YES(PR #49) | 끝남 |
 
 수: 줄 10개(이 변경이 옮기기 전) — 한다 3, 끝남 6, 묶음의 머리 1.

@@ -3,12 +3,14 @@ A  candidates of open items and their own acceptance text: 379 rows
        210  carried in source_acceptance
         90  closed: the item rests on its verification_evidence
         79  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 50 (to another item 28, done on main 14, replaced 8)
+      clauses recorded as moved inside a carried text: 54 (to another item 31, done on main 14, replaced 9)
       - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
+      - BL-091 audit_trace:p1-004b-open-lows-docs: "증거 README의 출처" -> BL-268
       - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
       - BL-141 backup:p1-004j-inventory-and-checks: "허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고, 허용된 key의 이상한 값이 거부 문장에 나오지 않는다" -> BL-182
+      - BL-091 backup:p1-004c-open-lows-docs: "members의 열린 문장이 지금의 사실과 맞고" -> BL-268
       - BL-037 backup:p1-004c-stale-status-records: "ADR-026의 상태 문장이 2026-12-22의 승인과 merge를 말한다" -> done on main
       - BL-142 backup:test-integration-password-as-docker-arg: "비밀번호가 `-e POSTGRES_PASSWORD`(값 없이 환경에서)나 env 파일로 넘어가고 process 목록에 없다." -> BL-208
       - BL-091 compose:p1-006-records-not-covered-by-pr37: "ADR-025 머리줄에 승인 일자와 근거(지시 9의 3절, PR #34)가 있고" -> done on main
@@ -16,6 +18,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-069 config:adr016-l19-placement-window-exchange-rename: "그대로 두기로 하면 그 결정이 ADR에 있다." -> replaced
       - BL-037 config:p1-002c-state-docs-stale: "ACTIVE_TASKS의 P1-002C가 DONE이고" -> done on main
       - BL-037 config:p1-002c-state-docs-stale: "ADR-030의 상태 줄이 승인과 그 근거를 말한다" -> done on main
+      - BL-091 config:p1-002b-open-lows-docs: "아래 열린 항목이 고쳐져 있다." -> replaced
       - BL-199 ops:ops007-open-lows-gate-files: "PR #37의 마지막 범위를 두 reviewer가 보고 이 low들을 닫는다." -> done on main
       - BL-199 ops:ops007-open-lows-docs: "두 reviewer가 4bc268f(또는 그 뒤 commit)에서 이 low들을 닫았다고 PR에 적힌다." -> done on main
       - BL-199 ops:ops007-docs-stale-selfhosted: "runbook·위협 모델·ADR-004·ADR-022의 상태 줄이 hosted runner의 구성을 적고 ADR-032를 가리킨다." -> done on main
@@ -50,6 +53,7 @@ A  candidates of open items and their own acceptance text: 379 rows
       - BL-226 worker_abc:heartbeat-min-interval-basis: "여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
       - BL-062 worker_d:p1001d-renewal-chain-lifetime-cap: "해당 없음(소유자가 상한 없음을 골랐다)" -> replaced
       - BL-058 worker_d:p1001d-approved-adr-sentences-not-applied: "ADR-031의 상태 줄이 승인(날짜, PR #38, main 8c99c90)이고" -> done on main
+      - BL-058 worker_d:p1001d-open-lows-docs: "아래 줄들이 지금의 설계(분류하지 않고 폐기·재등록)와 기록에 맞게 고쳐지고" -> BL-269
       - BL-056 worker_d:p1001d-flaky-configsync-under-load: "원인(test인지 제품인지)을 적고 고치며" -> BL-057
       - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-045
       - BL-047 worker_d:p1001d-linux-execution-limit-stale: "한계 12가 "Linux는 CI에서 단위·통합 test가 돈다, Windows는 vet만"으로 고쳐지고" -> BL-091
@@ -65,9 +69,9 @@ B  member lines of the candidates, matched by their source: 978 rows
 E  candidates of open items whose member lines are in another item as well: 35 pairs
       - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
       - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
-      - audit_trace:p1-004b-open-lows-docs (BL-091) / BL-268: hand statement
+      - audit_trace:p1-004b-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
       - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
-      - backup:p1-004c-open-lows-docs (BL-091) / BL-268: hand statement
+      - backup:p1-004c-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-182: a clause of the carried text is recorded as moved to BL-182
       - backup:p1-004j-inventory-and-checks (BL-141) / BL-183: a clause of the carried text is recorded as moved to BL-183
       - compose:p1-006-evidence-and-measuring-tool-lows (BL-130) / BL-232: a clause of the carried text is recorded as moved to BL-232
@@ -97,7 +101,7 @@ E  candidates of open items whose member lines are in another item as well: 35 p
       - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
       - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
-      - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: hand statement
+      - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: a clause of the carried text is recorded as moved to BL-269
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
         30  hand table
        451  same item

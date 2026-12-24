@@ -1,6 +1,6 @@
 # OPS-014: OPS-013의 backlog 변경 목록의 반영과 merge된 task의 기록 — 증거
 
-작성한 agent의 기록이다(Claude Code, 2026-12-24). 독립 리뷰가 아니다. 첫 판(`60c235b`)이 독립 리뷰 1차를 받았고 통과가 아니다: 그 판정과 지적, 그 뒤에 고친 것은 "독립 리뷰 1차와 그 뒤의 수정"에 있다. 다른 절은 고친 뒤의 값으로 적었고 첫 판의 값은 그 절과 수의 표에 남겼다. 그 수정(`4ba9c08`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: 되풀이된 원인과 바꾼 방법은 "독립 리뷰 2차와 3차에 들어가는 까닭"에, 지적마다 한 일은 "독립 리뷰 2차 뒤의 수정"에 있다. 1차 뒤에 적은 절("독립 리뷰 1차와 그 뒤의 수정")에서 2차가 틀렸다고 낸 곳은 그 자리에서 고치고 고쳤다고 적었다. branch `agent/OPS-014-1`, base는 main `b0eca3d`(PR #52의 squash merge). 조정 agent가 시킨 일이고 범위는 [task 기록](../../ACTIVE_TASKS.yaml)의 OPS-014의 `acceptance`다((A)–(F)).
+작성한 agent의 기록이다(Claude Code, 2026-12-24). 독립 리뷰가 아니다. 첫 판(`60c235b`)이 독립 리뷰 1차를 받았고 통과가 아니다: 그 판정과 지적, 그 뒤에 고친 것은 "독립 리뷰 1차와 그 뒤의 수정"에 있다. 다른 절은 고친 뒤의 값으로 적었고 첫 판의 값은 그 절과 수의 표에 남겼다. 그 수정(`4ba9c08`)이 독립 리뷰 2차를 받았고 역시 통과가 아니다: 되풀이된 원인과 바꾼 방법은 "독립 리뷰 2차와 3차에 들어가는 까닭"에, 지적마다 한 일은 "독립 리뷰 2차 뒤의 수정"에 있다. 1차 뒤에 적은 절("독립 리뷰 1차와 그 뒤의 수정")에서 2차가 틀렸다고 낸 곳은 그 자리에서 고치고 고쳤다고 적었다. 그 수정(`9e269c5`)이 독립 리뷰 3차를 받았고 통과가 아니다(Codex CLI FAIL, 새 문맥의 Claude reviewer PASS): 3차가 보인 원인과 바꾼 방법은 그 절의 "3차의 결과와 4차에 들어가는 까닭"에, 지적마다 한 일은 "독립 리뷰 3차 뒤의 수정"에 있다. 3차가 틀렸다고 낸 앞 절의 문장도 그 자리에서 고치고 고쳤다고 적었다. branch `agent/OPS-014-1`, base는 main `b0eca3d`(PR #52의 squash merge). 조정 agent가 시킨 일이고 범위는 [task 기록](../../ACTIVE_TASKS.yaml)의 OPS-014의 `acceptance`다((A)–(F)).
 
 바꾼 것은 기록과 registry다: `context/` 아래의 파일뿐이다. 제품 code, gate 파일(AGENTS.md, CLAUDE.md, GEMINI.md, prompts/, policies/, scripts/, .github/, Makefile), ADR(ADR-036, ADR-038, ADR-039 포함), task catalog, 추적표, evals/, P1 gate 보고서는 고치지 않았다. registry를 반영하다가 그 가운데 하나를 고쳐야 하는 것으로 나온 항목은 없었다.
 
@@ -52,8 +52,8 @@ ADR-029 결정 5는 DONE에 `merged`와 `main_verified`의 YES를 요구한다: 
 
 ### 한 일
 
-- 새 항목 33개(BL-235–BL-267). BL-235–BL-266은 목록과 조정 agent가 더한 일(E)의 것이고, 목록의 이름(N-번호)과 id의 대응은 [목록의 머리](../OPS-013/backlog_changes.md)에 있다. BL-267은 목록에 없다: 독립 리뷰 1차 뒤에 BL-123에서 나눴다.
-- 기존 항목 65개를 고쳤다. 상태·승인 구분·우선순위·목표가 바뀐 것은 열둘이다: BL-035, BL-050, BL-151, BL-225와 READY로 다시 가른 여덟. 나머지 53개는 글만 바꿨다(note, 수용 기준에 더한 범위, 줄, 의존, 읽기). 항목마다의 변화: [`totals.txt`](totals.txt). 첫 판에서는 60개, 열다섯, 45개였다.
+- 새 항목 35개(BL-235–BL-269). BL-235–BL-266은 목록과 조정 agent가 더한 일(E)의 것이고, 목록의 이름(N-번호)과 id의 대응은 [목록의 머리](../OPS-013/backlog_changes.md)에 있다. 뒤의 셋은 목록에 없다: BL-267은 독립 리뷰 1차 뒤에 BL-123에서, BL-268과 BL-269는 2차 뒤에 BL-091과 BL-058에서 나눴다. (이 줄은 2차 뒤에도 1차 뒤의 수와 범위를 적고 있었다: 3차의 두 reviewer가 냈고 3차 뒤에 고쳤다.)
+- 기존 항목 67개를 고쳤다. 상태·승인 구분·우선순위·목표가 바뀐 것은 열둘이다: BL-035, BL-050, BL-151, BL-225와 READY로 다시 가른 여덟. 나머지 55개는 글만 바꿨다(note, 수용 기준에 더한 범위, 줄, 의존, 읽기). 항목마다의 변화: [`totals.txt`](totals.txt). 첫 판에서는 60개, 열다섯, 45개였고, 2차 뒤에는 65개, 열둘, 53개였다(3차 뒤에 BL-011과 BL-194의 `dependencies`를 고쳤다).
 - 항목을 지우지 않았다. id를 다시 쓰지 않았다.
 
 ### 목록이 registry의 지금 값보다 가볍게 제안한 넷과 소유자의 글
@@ -107,7 +107,7 @@ BL-010, BL-027, BL-058, BL-091, BL-123, BL-153, BL-156, BL-175, BL-212, BL-214(t
 - 승인 구분과 수용 기준의 뜻은 그대로다. 소유자의 결정을 기다리는 항목이 아니다(BL-123에서 나눈 BL-267만 BL-055의 답에 묶인다).
 - task OPS-010과 OPS-011은 TODO이고 선행 task(OPS-009)는 DONE이다(R06).
 - R25가 READY인 셋에서 낱말을 짚었다(BL-010, BL-058, BL-091): 그 낱말이 환경이나 동의를 기다리는 것이 아니라 기록의 글을 가리킨다는 것을 `start_reading`에 적었다.
-- BL-123을 기다리는 둘(BL-230, BL-232)과 BL-267을 기다리는 넷(BL-084, BL-120, BL-121, BL-122)의 상태는 그대로다.
+- BL-123을 기다리는 셋(BL-230, BL-232, 그리고 2차 뒤에 나눈 BL-268)과 BL-267을 기다리는 넷(BL-084, BL-120, BL-121, BL-122)의 상태는 그대로다.
 
 ### 5차 리뷰의 low 셋 (T1–T3)
 
@@ -214,8 +214,8 @@ Codex CLI는 지적 밖에서 task OPS-014의 delivery가 PR #53과 그 CI를 �
 |---|---|---|---|
 | BL-010 | `evals/CASES.json`의 `remaining` 글 여섯, 이름한 commit 둘 | 닿는다(commit은 원격에, 경로 셋은 tree에) | READY |
 | BL-027 | `api/CONTRACTS.md`와 HANDOFF의 문장, 이름한 commit 둘 | 닿는다(경로 셋) | READY |
-| BL-058 | ADR-013·011·024·031·033, WORKER_RENEWAL 명세, task 기록, 위협 모델, P1-001D의 증거 README, commit 여섯 | 닿는다. 도구가 tree에 없다고 낸 둘(`link/../file/store`, `../link2/../file2/state`)은 파일이 아니라 글 안의 경로 예시다. 줄 하나는 PR #38의 설명을 고치는 일이다(읽을 것은 tree의 P1-001D 증거 README다). code 파일의 주석인 줄 하나는 2차 뒤에 BL-269로 나눴다 | READY |
-| BL-091 | commit 열하나, 증거 README와 ADR, PR #28·#31·#35의 설명(고칠 글이고 읽을 것은 tree의 증거 README다) | 닿는다(commit 모두 원격에, 경로 다섯). 2차 뒤: 읽을 리뷰 보고서가 저장소에 없는 줄 셋은 닿지 않는다. BL-268로 나눴다 | READY(남은 줄) |
+| BL-058 | ADR-013·011·024·031·033, WORKER_RENEWAL 명세, task 기록, 위협 모델, P1-001D의 증거 README, commit 여섯 | 닿는다. 도구가 tree에 없다고 낸 둘(`link/../file/store`, `../link2/../file2/state`)은 파일이 아니라 글 안의 경로 예시다. PR #38의 본문을 든 줄(R8-L4)은 닫힌 줄이고 고칠 대상이 아니다(후보가 닫힘으로 적는다. 3차 뒤에 고쳐 적었다: 앞에는 이 칸이 그 줄을 "PR #38의 설명을 고치는 일"로 적었다). code 파일의 주석인 줄 하나는 2차 뒤에 BL-269로 나눴다 | READY |
+| BL-091 | commit 열하나, 증거 README와 ADR(3차 뒤에 고쳐 적었다: 앞에는 이 칸이 "PR #28·#31·#35의 설명"을 고칠 글로 들었다. 그 번호들은 묶음의 이름에 든 것이고 PR의 설명을 읽거나 고치는 줄은 없다) | 닿는다(commit 모두 원격에, 경로 다섯). 2차 뒤: 읽을 리뷰 보고서가 저장소에 없는 줄 셋은 닿지 않는다. BL-268로 나눴다 | READY(남은 줄) |
 | BL-123 | 리뷰 보고서의 원문, 옛 Compose 입력(commit 70713f6의 blob 88bd429…), 측정 도구 `bench.py` | **닿지 않는다.** 그 commit과 blob은 어느 원격의 ref에도 없고 도구는 tree에 없으며 보고서는 저장소에 없다 | BLOCKED |
 | BL-153 | commit 605fe48을 만든 세션의 기록 | **닿지 않는다.** 그 commit은 어느 원격의 ref에도 없고 세션의 기록은 저장소에 없다 | BLOCKED |
 | BL-156 | task 기록, task catalog, 증거 README의 이름들, commit 일곱, PR의 시각과 상태 | 닿는다. 도구가 낸 `_8.md`와 `refs/pull/N/head`는 파일이 아니라 글 안의 조각이다. PR의 시각과 상태는 git의 ref에 없었다: 2차 뒤에 [`pr_records.md`](pr_records.md)에 옮겨 tree에서 닿게 했다 | READY |
@@ -224,7 +224,7 @@ Codex CLI는 지적 밖에서 task OPS-014의 delivery가 PR #53과 그 CI를 �
 | BL-212 | P1-GATE의 증거 README의 줄, PR #49의 본문의 리뷰 표 | 닿는다(경로 둘). PR #49의 본문은 git의 ref에 없었다: 2차 뒤에 필요한 줄 넷을 [`pr_records.md`](pr_records.md)에 옮겼다 | READY |
 | BL-214 | 증거 README와 task 기록의 문장, PR #48의 본문의 한 문장 | 닿는다(경로 다섯). PR #48의 본문은 git의 ref에 없었다: 2차 뒤에 그 문장을 [`pr_records.md`](pr_records.md)에 옮겼다 | READY |
 | BL-267(BL-123에서 나눈 것) | commit 076edb9, 0e1121b, cef4515, 003687c, 2702c8a | **닿지 않는다.** 올리는 것이 그 항목의 일이고 BL-055의 답(아직 원격에 없는 이력)을 기다린다 | BLOCKED |
-| BL-268(2차 뒤에 BL-091에서 나눈 것) | P1-004B 7차와 P1-004C 8차의 Codex CLI 보고서 | **닿지 않는다.** 보고서는 저장소에 없다(도구는 이름 없는 입력을 보지 못한다: 글이 든 경로 넷은 고칠 문서다). BL-123이 되찾거나 없다고 적는 것을 기다린다 | BLOCKED |
+| BL-268(2차 뒤에 BL-091에서 나눈 것) | P1-004B의 여덟째 독립 리뷰(리뷰한 commit 076edb9)의 Codex CLI Part A 보고서(파일 이름 P1-004B_fix_codex_7a.md), P1-004C의 8차 독립 리뷰(리뷰한 범위 05e7ff8..a31c3e6)의 Codex CLI Part A 보고서(파일 이름은 저장소에 적혀 있지 않다) | **닿지 않는다.** 보고서는 저장소에 없다(도구는 이름 없는 입력을 보지 못한다: 글이 든 경로 넷은 고칠 문서다). BL-123이 되찾거나 없다고 적는 것을 기다린다 | BLOCKED |
 | BL-269(2차 뒤에 BL-058에서 나눈 것) | `internal/enrollment/update_integration_test.go`와 그 주석이 맞춰질 runbook | 닿는다(경로 다섯). 오늘 하지 않는 까닭은 입력이 아니라 범위다: 그 code 파일을 고치는 task가 없다 | SCHEDULED |
 
 1차 뒤에는 이 자리에 "PR의 설명을 읽는 줄은 git의 ref가 아니라 GitHub의 PR 번호로 닿는다. READY를 막는 것으로 읽지 않았다"고 적었다. 그 읽기를 거두었다(독립 리뷰 2차의 Codex CLI M10): 규칙 3과 적용 세부 12 (다)가 적는 것은 작업 tree와 원격의 ref다. 이 표는 항목을 통째로 본 것이고, 줄마다의 판정은 2차 뒤의 [`ready_members.md`](ready_members.md)다.
@@ -237,7 +237,7 @@ base는 origin/main `b0eca3d`다. 방법: 항목의 설명과 수용 기준이 "
 |---|---|---|
 | BL-010 | READY | 그대로 참이다: `evals/CASES.json`에 그 `remaining` 글 여섯이 있다 |
 | BL-027 | READY | 그대로 참이다. 줄 번호 둘이 밀려 있었다(`api/CONTRACTS.md` 192행, HANDOFF의 문장): note에 적었다 |
-| BL-058 | READY | 열려 있다: ADR-013·011·024에 ADR-031이 없고, ADR-031의 리뷰 표는 6차에서 끝나며, ADR-033 5행·52행, WORKER_RENEWAL 명세 7행, task 기록과 HANDOFF의 회차 문장, 위협 모델의 문장, P1-001D의 증거 README, PR #38의 설명이 그 글 그대로다. 8차의 L3이 가리킨 문장은 `context/evidence/P1-001D/README.md` 13행에 있다(`Revoke`에 관한 단정. 후보가 그 자리를 적는다). 1차 뒤에는 "찾지 못했다"고 적었다: 틀렸고 독립 리뷰 2차의 Codex CLI L7이 바로잡았다. 8차의 L4(PR의 문장)는 후보가 닫힘으로 적는다 |
+| BL-058 | READY | 열려 있다: ADR-013·011·024에 ADR-031이 없고, ADR-031의 리뷰 표는 6차에서 끝나며, ADR-033 5행·52행, WORKER_RENEWAL 명세 7행, task 기록과 HANDOFF의 회차 문장, 위협 모델의 문장, P1-001D의 증거 README가 그 글 그대로다(PR #38의 본문은 여기에 들지 않는다: 그것을 든 줄 R8-L4는 닫혔다. 3차 뒤에 고쳐 적었다). 8차의 L3이 가리킨 문장은 `context/evidence/P1-001D/README.md` 13행에 있다(`Revoke`에 관한 단정. 후보가 그 자리를 적는다). 1차 뒤에는 "찾지 못했다"고 적었다: 틀렸고 독립 리뷰 2차의 Codex CLI L7이 바로잡았다. 8차의 L4(PR의 문장)는 후보가 닫힘으로 적는다 |
 | BL-091 | READY | 줄 셋은 main이 이미 채웠다(N2, N1: cb37a8b. `merge low`의 첫 줄). ADR-025의 머리는 PR #49가 채웠다(이미 적혀 있었다). 나머지 가운데 확인한 열린 줄을 note에 적었고, 보지 못한 줄은 그렇게 적었다 |
 | BL-123 | BLOCKED(그대로) | 그대로 참이다: 입력이 저장소에 없다 |
 | BL-153 | BLOCKED(그대로), 좁힘 | **main이 이미 고쳤다**(cb37a8b: task 기록, ADR-027 61행의 표, PR 점검표 32행이 605fe48을 Codex의 구현으로 적는다). 남은 것은 세션의 기록으로 하는 확인이다 |
@@ -448,7 +448,7 @@ BL-123에서 나간 구절(출처 commit을 원격에 둔다)과 BL-267을 이�
 
 ### 앞선 것의 훑기 (2차 뒤)
 
-명령: `python3 context/evidence/OPS-014/predecessors.py`(base는 origin/main `b0eca3d`). 출력: [`predecessors.txt`](predecessors.txt). 고친 것: id 뒤의 경계를 낱말 경계가 아니라 "숫자가 아닌 것"으로(한글이 바로 붙은 `P2-006과`를 찾는다), 읽는 범위를 새 항목에서 base와 견주어 새롭거나 바뀐 항목 모두로(100개: 새 항목 35, 바뀐 항목 65). 도구를 먼저 확인했다: 고친 추출식을 `4ba9c08`의 registry의 그 네 항목의 글에 대면 reviewer가 낸 넷이 모두 나오고, 앞의 식(낱말 경계)으로는 넷 다 나오지 않는다. gate가 아니다: 이름한 것이 선행인지는 손으로 읽었다.
+명령: `python3 context/evidence/OPS-014/predecessors.py`(base는 origin/main `b0eca3d`). 출력: [`predecessors.txt`](predecessors.txt). 고친 것: id 뒤의 경계를 낱말 경계가 아니라 "숫자가 아닌 것"으로(한글이 바로 붙은 `P2-006과`를 찾는다), 읽는 범위를 새 항목에서 base와 견주어 새롭거나 바뀐 항목 모두로(2차 뒤에는 100개였다: 새 항목 35, 바뀐 항목 65. 3차 뒤에는 102개다: 바뀐 항목 67). 도구를 먼저 확인했다: 고친 추출식을 `4ba9c08`의 registry의 그 네 항목의 글에 대면 reviewer가 낸 넷이 모두 나온다. 앞의 도구가 그 넷을 놓친 까닭은 둘이다(3차 뒤에 고쳐 적었다. 앞에는 "앞의 식(낱말 경계)으로는 넷 다 나오지 않는다"고 적었고 틀렸다: 3차의 두 reviewer가 냈다). 셋(BL-035의 P2-006, BL-236의 P2-001, BL-256의 P2-001)은 task id 뒤에 한글이 바로 붙어 낱말 경계에 걸리지 않았고, 하나(BL-045의 BL-236)는 앞의 식으로도 찾지만 앞의 도구가 새 항목(BL-235부터)만 읽어서 빠졌다(BL-035도 그 범위 밖이었다). 그때의 도구를 그때의 registry에 그대로 돌린 것: [`predecessors_old_tool.txt`](predecessors_old_tool.txt). gate가 아니다: 이름한 것이 선행인지는 손으로 읽었다.
 
 선행으로 읽고 `dependencies`에 적은 것:
 
@@ -460,12 +460,12 @@ BL-123에서 나간 구절(출처 commit을 원격에 둔다)과 BL-267을 이�
 | BL-256 | task catalog의 P2-001의 event schema와 구분 | "종류마다 schema와 구분을 정한 뒤 그 표와 함께 묻는다"(M11) |
 | BL-164 | task catalog의 P2-002, P2-003의 실제 검증 결과 | "실제 검증 결과가 나온 때". reviewer가 낸 것이 아니다: 고친 도구가 앞선 항목에서 냈다 |
 
-선행이 아니라고 읽은 것(출력에 남은 123개, 항목 62개):
+선행이 아니라고 읽은 것(2차 뒤의 출력에서 `dependencies`에 없다고 나온 자리 123곳, 항목 62개. 123은 뽑은 이름의 수가 아니라 그 자리의 수다. 3차 뒤의 출력은 120곳, 항목 60개다: BL-061의 P3-001, BL-116의 P2-014·P2-015·P2-005, BL-239의 P2-015가 `dependencies`의 글에 들어왔고 BL-091의 새 문장이 P1-004B와 P1-004C를 출처로 이름한다):
 
 | 꼴 | 항목과 이름한 것 | 읽기 |
 |---|---|---|
 | 자기 task와 채워진 조건 | BL-010, BL-027, BL-058, BL-091, BL-123, BL-153, BL-156, BL-175, BL-180, BL-212, BL-214: OPS-010, OPS-011, OPS-009 | 그 항목을 하는 task와 이미 DONE인 OPS-009다 |
-| 그 항목을 하는 task | BL-014, BL-020, BL-022, BL-036, BL-044, BL-050, BL-061, BL-076, BL-103, BL-116, BL-138, BL-168, BL-190, BL-192, BL-235, BL-237, BL-239, BL-240, BL-244, BL-246, BL-250, BL-253, BL-257, BL-258, BL-262, BL-263: task catalog의 P2–P7의 줄 | 그 task가 시작할 때 이 항목을 한다(1차 뒤의 기준: 일을 하는 task는 선행이 아니다) |
+| 그 항목을 하는 task | BL-014, BL-020, BL-022, BL-036, BL-044, BL-050, BL-061, BL-076, BL-103, BL-116, BL-138, BL-168, BL-190, BL-192, BL-235, BL-237, BL-239, BL-240, BL-244, BL-246, BL-250, BL-253, BL-257, BL-258, BL-262, BL-263: task catalog의 P2–P7의 줄 | 그 task가 시작할 때 이 항목을 한다(1차 뒤의 기준: 일을 하는 task는 선행이 아니다). 3차 뒤: 이 줄의 BL-061은 틀리게 읽은 것이다. 활성화 조건이 "설계안이 먼저다"라고 적는다: P3-001의 설계안을 선행으로 다시 읽어 `dependencies`에 적었다. BL-116과 BL-239의 그 task들은 일을 하는 task 그대로이고, 새 `dependencies`의 글이 범위를 가르며 그 id를 들게 되어 지금의 출력에는 나오지 않는다 |
 | 묻는 때 | BL-017(P1-000처럼), BL-225(P2-013, P6-004), BL-254(P2-012) | 물음을 내는 때나 본보기를 적은 것이다 |
 | 반대 방향 | BL-019·BL-163(P2-004가 이 항목을 기다린다), BL-241·BL-242(BL-245), BL-236(P2-007), BL-045(BL-047, BL-247), BL-260(BL-047), BL-055(BL-267), BL-123(BL-232), BL-224(BL-138의 결정이 이 항목의 한 부분을 묶는다: 이미 `bound`에 있다), BL-084·BL-121·BL-122·BL-123·BL-267(P1-004F·G·H) | 이름한 쪽이 이 항목을 기다린다. 기다리는 쪽의 `dependencies`나 `blocked_on`에 적혀 있다 |
 | 같은 때의 물음 | BL-252(BL-245), BL-259(BL-024) | "한 번에 묻는다"는 순서가 아니다 |
@@ -486,6 +486,98 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 - "A가 B를 기다린다"의 서른한 쌍 가운데 B의 글이 A를 이름하지 않는 것이 열넷이었다. 기다림을 적는 자리는 기다리는 쪽의 `dependencies`다(registry 규칙 3): 한쪽만 적는 것은 어긋남이 아니다. 다만 2차의 지적이 닿은 곳은 기다려지는 쪽에도 누가 기다리는지를 note에 적었다(BL-267, BL-035, BL-236: 여섯 쌍). 남은 여덟은 그대로 두었다: BL-084·BL-120·BL-121·BL-122 → BL-055(BL-267을 거쳐 기다린다: BL-055는 BL-267을 이름한다), BL-116 → BL-024·BL-259, BL-250 → BL-049, BL-260 → BL-251. 이것들의 거꾸로 찾기는 `relations.txt`의 "named by"로 한다. 저장된 출력은 note를 더한 뒤의 것이다.
 - `dependencies`의 글이 DONE인 task를 이름한 것(D의 목록: BL-084, BL-120, BL-121, BL-122, BL-123, BL-175, BL-267, BL-268)은 모두 "그 task의 commit이나 보고서"를 가리키는 말이다. 끝난 task를 기다리는 문장은 없다.
 - task 기록의 `blocked_on`이 registry 항목을 이름한 것은 P1-004F·G·H의 셋이고 그 항목(BL-267)은 열려 있다(BLOCKED).
+
+## 독립 리뷰 3차 뒤의 수정
+
+3차(둘 다 `9e269c5`, 2026-12-24. 조정 agent가 전한 판정과 보고서다): Codex CLI **FAIL**(2차의 M7, L5, L6을 닫았다. M8, M9, M10, M11은 열려 있다고, L7은 일부 열려 있다고 적었다. 새 low 3: L8–L10), 새 문맥의 Claude reviewer **PASS**(2차의 N1–N6을 모두 닫았다. 새 low 3: R3-L1–R3-L3, 관찰 둘: O1, O2). 통과가 아니다. BL-116의 선행에 관한 같은 지적을 Codex CLI는 medium(M11)으로, Claude reviewer는 low(R3-L1)로 냈다: 낸 그대로 둘 다 적고 고르거나 평균하지 않는다. 심각도와 판정, reviewer가 적은 닫는 조건은 [장부](review_findings.json)에 있다. 아래는 작성 agent가 한 일이고 그 reviewer들이 다시 보기 전이다(닫는 것은 그 reviewer다). 원인과 방법은 위 "3차의 결과와 4차에 들어가는 까닭"에 수정보다 먼저 적었다(`46da003`).
+
+### 3차의 지적마다 한 일
+
+| 지적 | reviewer가 적은 것 | 한 일 | 어디 |
+|---|---|---|---|
+| Codex CLI M8 (medium, 열려 있음) | BL-055의 막는 기준이 허락한 대안 (ㄱ)과 어긋나고, BL-267의 줄이 갈래와 상관없이 다섯 commit을 올리라고 적는다 | BL-055의 막는 기준을 둘로 갈랐다: 2026-12-24 뒤에 만든 commit(commit한 날짜로 가른다. 다시 만든 것 포함)에는 그 꼴의 주소가 없다. 그 날까지 만들어진 commit을 올리는 것은 "아직 원격에 없는 이력"의 물음이 정하고, 소유자가 (ㄱ)으로 답한 범위의 commit만 그 답이 기록된 뒤에 올라갈 수 있다. 그것이 그 기준의 단 하나의 예외이고 소유자의 그 답으로만 생긴다. BL-267의 줄을 수용 기준과 같은 갈래 셋으로 적었다. force push를 하지 않는다는 문장은 그대로다 | registry BL-055(수용 기준, note), BL-267(줄, 활성화 조건, 목표, note) |
+| Codex CLI M9 (medium, 열려 있음) | 줄은 옮겨졌는데 후보의 글 "증거 README의 출처"가 BL-091에 남아 있다. 나눈 다른 후보도 남은 줄에 맞춘다 | 옮긴 구절의 기록(`moved`)을 검사가 읽는 꼴로 더했다: BL-091의 "증거 README의 출처" → BL-268, P1-004C의 후보의 글 가운데 A7·A8의 몫 → BL-268, P1-002B의 후보의 "아래 열린 항목이 고쳐져 있다" → 줄마다의 문장. BL-058의 후보의 글 가운데 code 주석(R8-L2)의 몫 → BL-269. 의존성의 표현(C-1)이 BL-091에 남는다고 수용 기준에 적었다. 손으로 적는 표의 말 셋은 뺐다 | registry BL-091, BL-058(`source_acceptance`, 수용 기준, note), `conservation_map.json`, [`obligations.md`](obligations.md) |
+| Codex CLI M10 (medium, 열려 있음) | BL-156의 "HANDOFF의 미병합·승인 대기 PR의 지금 상태"가 읽을 것이 닿지 않는다(사본에 승인 상태가 없고, PR #54와 #55의 branch에는 delivery가 없다) | 나누지 않고 BL-156에 두고 읽는 법을 수용 기준에 적었다(아래 "BL-156의 지금 상태"). 지금 상태를 사본으로 더 옮기지 않았다. 한 번 재는 시간의 표는 그대로다 | registry BL-156(수용 기준, note), [`pr_records.md`](pr_records.md)의 머리, [`ready_members.md`](ready_members.md) |
+| Codex CLI M11 (medium, 열려 있음) = Claude reviewer R3-L1 (low) | BL-116의 글이 "P2-014가 P2-011과 P2-012 뒤"라고 적는데 `dependencies`에 없다 | `dependencies`에 task catalog의 P2-011과 P2-012를 P2-014가 하는 화면의 몫으로 적었다. terminal의 승인을 기다리는 BL-024·BL-259는 그대로 따로다. 같은 규칙을 모든 항목의 모든 칸에 다시 대었다(아래 "모든 칸의 순서 문장") | registry BL-116과 아홉 줄을 더한 항목 여덟, [`ordering_scan.py`](ordering_scan.py), [`ordering_scan.txt`](ordering_scan.txt), [`ordering_scan_read.json`](ordering_scan_read.json) |
+| Codex CLI L7 (low, 일부 열려 있음) | 닿는지의 표가 아직 PR #38의 설명을 고치는 일로 적는다 | 두 표의 BL-058의 줄을 고쳤다. 같은 표의 BL-091의 줄이 PR의 설명을 고칠 글로 든 것도 고쳤다 | 이 README "다시 가른 열하나를 규칙 3의 문장에 대어 본 것", "상태가 바뀐 항목을 지금의 main에 대어 본 것" |
+| Codex CLI L8 (low) | `A-L10`을 낸 리뷰는 P1-004B의 일곱째가 아니라 여덟째다(본 commit 076edb9, 파일 `P1-004B_fix_codex_7a.md`) | 그 리뷰를 이름한 곳마다 회차, 본 commit, 파일 이름을 함께 적었다. P1-004C의 것은 8차, 본 범위 05e7ff8..a31c3e6이고 파일 이름은 저장소에 적혀 있지 않다고 적었다 | registry BL-268, BL-123, BL-091의 note, `ready_members.md`, 감사 보고 "이 뒤에 하는 일", 이 README |
+| Codex CLI L9 (low: reviewer가 이 PR에서 고칠 문서의 수정이라고 적었다) = Claude reviewer R3-L2 (low) | 앞선 판의 수와 말이 남아 있다(READY 30, 열하나가 모두 READY, P1-004F·G·H가 OPS-010을 기다린다, BL-151이 열린 P1 High, 새 항목 33개, BL-123을 기다리는 둘, 줄 다섯) | 낸 곳을 모두 고치고, 이 변경이 손댄 파일 모두에서 앞선 판의 수와 말을 찾았다(아래 "앞선 판의 수와 말") | HANDOFF, 이 README, task OPS-014의 기록, 감사 보고, [`stale_numbers.py`](stale_numbers.py), [`stale_numbers.txt`](stale_numbers.txt) |
+| Codex CLI L10 (low) = Claude reviewer R3-L3 (low) | 앞의 식이 넷을 다 놓쳤다는 문장이 틀렸다. 123은 `dependencies`에 없는 자리의 수다. BL-045의 note에 깨진 구절이 있다 | 그때의 도구를 그때의 registry에 그대로 돌려 적었다. 그 문장과 123의 뜻, BL-045의 note를 고쳤다 | 이 README "앞선 것의 훑기 (2차 뒤)", registry BL-045의 note, [`predecessors_old_tool.txt`](predecessors_old_tool.txt) |
+| Claude reviewer O1 (관찰) | BL-091의 `A-L11`·`A-L12`가 저장소에 없는 보고서에서 왔다. 그 보고서 없이 정할 수 없게 되면 어떻게 하는지가 없다 | 수용 기준에 적었다: 그런 줄이 나오면 지어내서 고치지 않고 BL-268로 옮기며 그 옮김을 registry에 적는다 | registry BL-091(수용 기준), `ready_members.md` |
+| Claude reviewer O2 (관찰) | 다른 항목의 것인 줄 셋이 READY인 항목에 남아 있다. 받아들인다 | 줄은 옮기지 않았다. 그 줄에 걸리는 옮겨 실은 글의 구절에 기록을 더했다(M9와 같은 수정) | registry BL-091, BL-058(`source_acceptance`) |
+| Codex CLI의 19에 대한 주의 | "제안 task 셋"이라는 말을 task와 이어졌다는 증거로 다루지 않는다 | 아래 "조정 agent가 정할 것" 19에 적었고 그 셋의 id를 BL-267의 줄과 note에 적었다 | 이 README, registry BL-267 |
+
+### 항목이 지는 것의 대조 (방법 (a))
+
+[`obligations.md`](obligations.md). 이 변경이 나누었거나 다시 갈랐거나 소유자의 대안에 묶은 항목 열넷(BL-055, BL-267, BL-091, BL-268, BL-058, BL-269, BL-123, BL-156, BL-212, BL-214, BL-116, BL-010, BL-027, BL-180)마다 수용 기준의 문장, 옮겨 실은 글(`source_acceptance`)의 구절, 줄, 소유자에게 열어 둔 대안, 모든 칸의 순서를 적은 말을 한 줄씩 적고 넷을 답했다: 지금 누가 지는가, 닿는 입력으로 그 task의 범위에서 할 수 있는가, 허락된 답마다 성립하는가, 선행이 `dependencies`에 있는가. 글의 열은 registry에서 뽑았고 답의 열은 손으로 읽었다(검사가 아니다).
+
+줄 412개 가운데 이 수정이 바꾼 것은 열셋이다.
+
+| 바뀐 것 | 줄 수 | 무엇 |
+|---|---|---|
+| 지는 쪽이 바뀜 | 3 | 옮겨 실은 글의 구절이 기록 없이 READY인 항목에 남아 있던 것: BL-091의 둘(→ BL-268), BL-058의 하나(→ BL-269) |
+| 지는 쪽을 가름 | 3 | 한 문장이 여러 주인의 일을 함께 지던 것: BL-055의 끝 문장(21개의 범위는 BL-267, 다른 범위는 그 항목), BL-091의 "아래 열린 항목이 고쳐져 있다"(줄마다) |
+| 조건이 붙음 | 4 | BL-055의 막는 기준((ㄱ)의 예외), BL-267의 줄(갈래 셋), BL-091의 `A-L11`·`A-L12`(보고서 없이 정할 수 없는 경우), BL-156의 기록 없는 branch의 줄 |
+| 입력을 정함 | 1 | BL-156의 "지금 상태"를 무엇에서 읽는지 |
+| 선행을 더함 | 2 | BL-116의 P2-011과 P2-012 |
+
+새로 BLOCKED가 된 항목은 없다. 상태, 승인 구분, 우선순위, 목표가 바뀐 항목도 없다. reviewer가 이름한 넷 밖에서 이 대조가 찾은 것:
+
+- **BL-055의 끝 문장**: "P1-004B의 출처 commit에 대해서는 BL-267이 그 답의 갈래대로 끝난다"가 BL-055의 완료를 BL-267의 완료에 걸고 있었다. BL-267은 BL-055의 답을 기다리는 항목이다: 서로 기다리는 꼴이었다. 답을 범위마다 기록하는 것까지가 BL-055의 일이고 그 21개의 범위의 일은 BL-267의 것이라고 갈랐다("BL-267이 이 항목의 답을 기다린다. 거꾸로가 아니다").
+- **BL-267의 "그 commit에서 code를 가져오기 전에"**(활성화 조건, 목표, 그리고 그 문장을 따온 BL-084·BL-120·BL-121·BL-122의 `dependencies`): 소유자가 올리지 않는다고 답하면 그 commit에서 가져올 code가 없다. 답과 상관없이 맞는 말("P1-004F·G·H가 시작하기 전에 한다")로 고쳤다.
+- **BL-091의 P1-002B 후보의 "아래 열린 항목이 고쳐져 있다"**: 그 묶음의 줄 가운데 둘이 다른 항목의 것이다(`3차 low 3`은 BL-082, `새로 본 것`은 BL-037). 구절을 줄마다의 문장으로 바꿨다는 기록을 더했다(Claude reviewer O2가 본 줄들이다).
+
+### BL-156의 지금 상태 (Codex CLI M10)
+
+조정 agent가 길 둘을 주었다: 그 부분을 따로 나누거나, BL-156에 두고 읽는 법을 적는다. 뒤의 것을 골랐다.
+
+- 읽는 법: 미병합·승인 대기 PR의 지금 상태는 사본(`pr_records.md`)에서 읽지 않는다. 입력은 task 기록의 `delivery`(pr, review, approval, merged)다: PR을 올리는 변경과 승인을 묻거나 받은 것을 적는 변경이 그 task의 기록에 적는다(ADR-029). HANDOFF의 그 절은 `origin/main`과 원격의 작업 branch마다 그 branch의 `context/ACTIVE_TASKS.yaml`에서 그 task의 delivery를 읽어, main에 merge로 기록되지 않은 branch마다 한 줄을 적는다(branch, task, PR 번호, review와 approval의 글, 읽은 commit).
+- delivery가 아직 없는 branch: 그 줄은 "PR과 승인 상태의 기록이 아직 없다"로 적고 값을 지어내지 않는다. 그 줄은 그 branch의 변경이 delivery를 적을 때 채워진다. BL-156이 닫히는 것은 그것을 기다리지 않는다.
+- reviewer가 든 두 경우를 그 규칙이 받는다(2026-12-24에 `git fetch origin` 뒤에 본 것): PR #54의 branch에는 그 task의 기록이 없고, PR #55의 branch에는 task P1-001E가 delivery 없이 TODO다. 둘 다 "기록이 아직 없다"의 줄이 된다. PR #50의 branch에는 delivery가 있다.
+- 나누지 않은 까닭: 그 부분이 읽는 것(원격 branch의 task 기록)은 닿는다. 닿지 않는 것은 아직 적히지 않은 값이고, 그것은 BL-156의 task가 기다려서 생기는 것이 아니라 branch마다 그 변경이 적는다. 따로 나눈 항목은 무엇을 기다리는지를 하나로 적을 수 없다(열린 branch마다 다르고 계속 생긴다). 지난 시간의 측정과 같은 문서의 같은 절을 같은 task가 고친다.
+- 고르지 않은 길: 따로 나눈 항목(`no`, SCHEDULED). 조정 agent가 그쪽을 원하면 BL-156의 그 문장과 줄 하나가 옮겨 간다.
+
+### 모든 칸의 순서 문장 (방법 (c), Codex CLI M11)
+
+2차 뒤의 `predecessors.py`는 활성화 조건과 수용 기준만 읽는다. BL-116의 문장은 `authorization_reading`과 note에 있었다. 그 도구는 그대로 두고(2차 뒤의 표와 견줄 수 있게) 모든 칸을 읽는 작은 도구를 따로 두었다.
+
+명령: `python3 context/evidence/OPS-014/ordering_scan.py --all`(base는 origin/main `b0eca3d`). 출력: [`ordering_scan.txt`](ordering_scan.txt). registry의 항목 269개 모두의 모든 글(제목, 설명, note, 줄, 옮겨 실은 글, 읽기 셋, 승인의 까닭, 미루는 까닭, 목표 등)을 문장으로 끊어, `dependencies`가 이름하지 않은 항목 id나 task id가 기다림의 낱말(뒤, 이후, 끝난, 끝나면, 나온, 나오면, 기다, 먼저, 선행, 전에는, 전까지, 결과) 가까이에 있는 문장을 낸다. 낸 자리마다 읽기가 붙는다. 도구가 사실로 찾아 스스로 적는 읽기가 넷이고(그 항목의 task, DONE인 task, 닫힌 항목, note의 날짜 표시의 task id), 나머지는 손으로 읽어 [`ordering_scan_read.json`](ordering_scan_read.json)에 항목·칸·id로 적었다. 읽기가 없는 자리가 있으면 도구가 exit 1로 끝난다. gate가 아니다.
+
+결과: 288곳(항목 115개). 도구가 찾아 적은 것 172곳, 손으로 읽은 것 116곳, 읽기가 없는 것 0. 새롭거나 바뀐 항목만 보면(`--all` 없이) 항목 102개에서 218곳(127, 91, 0)이다.
+
+손으로 읽은 116곳의 읽기: 나누거나 옮기거나 고친 일의 기록 33, 거꾸로(그쪽이 이 항목을 기다린다) 31, 순서를 적은 말이 아님 13, 다른 항목의 기다림이거나 이 항목의 범위 밖으로 뺀 일 10, 기다리지 않는다고 적은 문장 6, BL-192의 기간을 적는 일 6, 이 항목의 일을 하는 task 5, gate의 재판정이나 그 보고의 순서 5, 같은 것을 기다리는 다른 항목 3, BL-267로 나눈 몫 2, 그 밖 2.
+
+선행으로 읽고 `dependencies`에 적은 것(처음 돌렸을 때 낸 자리에서. 지금의 출력에는 `dependencies`에 있어 나오지 않는다):
+
+| 항목 | 더한 선행 | 글이 있던 칸 |
+|---|---|---|
+| BL-116 | task catalog의 P2-011, P2-012(P2-014가 하는 화면에만) | `authorization_reading`, note(M11, R3-L1) |
+| BL-239 | BL-071(Worker의 동기화 directory에 쓰는 부분에만) | `authorization_reading`: 이 항목을 하는 P2-015의 선행 가운데 그 부분의 것 |
+| BL-253 | BL-227(provider의 실제 호출이 드는 실행에만) | `authorization_reading`. 그 부분을 그 답에 묶었다(`bound`): R26이 "그 답 전에는 … 시작하지 않는다"의 문장을 요구했다 |
+| BL-248 | task catalog의 P2-009(설정 동기화의 몫에만) | 설명 |
+| BL-249 | task catalog의 P2-014(정한 기기에서 그 화면을 본 기록에만) | note |
+| BL-256 | task catalog의 P2-012(내용을 싣는 부분에만) | note |
+| BL-061 | task catalog의 P3-001의 설계안 | 활성화 조건("설계안이 먼저다". 2차 뒤의 도구도 냈고 그때는 "그 항목을 하는 task"로 읽었다: 틀렸다) |
+| BL-011 | task catalog의 P4-003, P4-004 | 활성화 조건. 이 변경이 고치지 않았던 항목이다(main의 글) |
+| BL-194 | task catalog의 P2-004 | 활성화 조건과 설명. 이 변경이 고치지 않았던 항목이다(main의 글) |
+
+이 수정에서 새로 쓴 순서의 문장은 쓴 자리에서 규칙 3과 적용 세부 12 (다)에 손으로 대었다: BL-055의 "그 답이 기록된 뒤에 … 올라갈 수 있다"(그 일은 BL-267의 것이고 BL-267의 `dependencies`가 BL-055를 적는다. 다른 범위는 BL-055 자신의 답 뒤의 일이다), BL-156의 "그 줄은 그 branch의 변경이 delivery를 적을 때 채워진다"(그 항목이 기다리지 않는다고 적었다), BL-267의 "P1-004F·G·H가 시작하기 전에 한다"(거꾸로다: 그 task들의 `blocked_on`이 BL-267을 적는다. R25가 본다), BL-091의 "보고서 없이 정할 수 없는 줄은 BL-268로 옮긴다"(옮긴 뒤의 줄은 BL-268의 것이고 BL-268의 `dependencies`가 BL-123을 적는다), 새 `dependencies`의 글(그 자체가 `dependencies`다).
+
+이 도구가 보지 못하는 것: id 없이 적힌 순서("제안 task 셋", "소유자의 답"), 기다림의 낱말이 id에서 45자보다 멀거나 다른 낱말인 문장, 사실이지만 어디에도 적히지 않은 관계, `dependencies`에 있는 이름이 맞는 범위로 적혔는지(`dependencies`의 글 안에 든 id는 이름한 것으로 센다: BL-116의 P2-015와 P2-005가 그렇다), 방향(그쪽이 이 항목을 기다리는 문장도 낸다: 손으로 읽는다).
+
+### 앞선 판의 수와 말 (방법 (b), Codex CLI L9와 Claude reviewer R3-L2)
+
+명령: `python3 context/evidence/OPS-014/stale_numbers.py`(base는 origin/main `b0eca3d`). 출력: [`stale_numbers.txt`](stale_numbers.txt). 이 변경이 base와 다르게 만든 `context/` 아래의 글 파일 모두에서 앞선 판의 수와 수를 세는 말을 찾는다: 항목의 수, 열린 것, READY·BLOCKED·SCHEDULED의 수, 승인 구분과 우선순위와 목표의 수, 묶인 줄의 수, 새 항목과 고친 항목의 수, 훑은 항목과 자리의 수, "열하나를", "줄 다섯을 더하". 찾은 자리마다 판이나 때를 적은 낱말이 가까이에 있는지를 적는다(있음과 없음). 없는 자리는 하나씩 읽어 [`stale_numbers_read.json`](stale_numbers_read.json)에 적었고, 읽기가 없는 자리가 있으면 도구가 exit 1로 끝난다. 있는 자리는 이 수정에서 한 번 읽었다. 결과: 파일 25개에서 58곳. 판이나 때의 낱말이 가까이 있는 것 46곳, 없는 것 12곳, 읽기가 없는 것 0.
+
+고친 곳: HANDOFF 14행의 세 문장(READY의 수, "그 열하나를 READY로 갈랐다", P1-004F·G·H가 기다리는 것)과 열린 P1 High의 목록 둘(BL-151), 이 README의 "한 일"의 두 줄·BL-123을 기다리는 항목·자체 점검, task OPS-014의 `acceptance_result`와 note(손으로 적는 표의 줄 수가 어느 판의 것인지), 감사 보고의 바뀐 항목의 수.
+
+남긴 곳: 판을 견주는 표와 문장(이 README "registry의 수", 감사 보고의 같은 문단), 날짜나 회차가 붙은 note와 절(1차 뒤의 수정을 적은 절의 수는 그때의 것이다), reviewer의 말을 옮긴 장부의 줄, PR #48의 본문을 옮긴 `pr_records.md`의 줄, 다른 일의 "열하나"(OPS-009가 뺀 줄 열하나, 수용 시험의 시나리오 열하나, 다시 가른 열하나라는 절의 제목).
+
+이 도구가 보지 못하는 것: 이 수와 말이 들지 않은 낡은 문장(상태가 바뀐 것을 현재형으로 적은 문장: HANDOFF의 "OPS-010을 기다린다"는 reviewer가 찾았다), 다른 꼴로 적은 수, `context/` 밖의 파일.
+
+### 도구의 확인 (방법 (d), Codex CLI L10과 Claude reviewer R3-L3)
+
+[`predecessors_old_tool.txt`](predecessors_old_tool.txt). `git show 4ba9c08:context/evidence/OPS-014/predecessors.py`를 `4ba9c08`의 registry에 그대로 돌렸다(저장소 밖의 자리에서). 기본 범위(BL-235부터)로는 50줄이 나오고 BL-035와 BL-045를 읽지 않으며, 읽은 BL-236과 BL-256에서 P2-001을 찾지 못한다. 범위를 모든 항목으로 넓히면 BL-045의 BL-236을 찾고(`dependencies`에 없다고 낸다) BL-035의 P2-006은 찾지 못한다. 넷 가운데 셋은 낱말 경계가, 하나는 읽은 범위가 놓쳤다.
 
 ## registry의 수 (반영 전과 뒤)
 
@@ -512,7 +604,9 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 
 1차 뒤와 달라진 것(2차 뒤): 새 항목 둘(BL-268: `merge`, BLOCKED, Low, P2. BL-269: `merge`, SCHEDULED, Low, "관련 모듈 변경 시"). READY의 수는 27 그대로다: 여덟 모두 READY로 남았고 줄 넷이 나갔다(BL-091에서 셋, BL-058에서 하나: 옮긴 줄이라 줄의 수에 더해지지 않는다). 묶인 줄 셋이 늘었다: BL-055에 하나(`unpublished-history-local-address`), BL-123에 둘(되찾을 보고서 둘). 바뀐 기존 항목은 65개 그대로다(2차 뒤에 손댄 기존 항목은 모두 1차 뒤에 이미 바뀐 항목이거나, BL-164처럼 이 변경이 note를 고친 항목이다).
 
-`totals.txt`는 지금의 값이다. 앞선 판의 출력: `git show 60c235b:context/evidence/OPS-014/totals.txt`, `git show 4ba9c08:context/evidence/OPS-014/totals.txt`.
+2차 뒤와 달라진 것(3차 뒤): 표의 수는 하나도 바뀌지 않았다(항목의 수, 상태, 승인 구분, 우선순위, 목표, 묶인 줄: "2차 뒤의 수정"의 열이 지금의 값이다). 바뀐 것은 고친 기존 항목의 수다: 2차 뒤 65개에서 67개로(BL-011, BL-194). 3차 뒤에 글이 바뀐 항목은 스물하나다(`git diff 9e269c5 -- context/BACKLOG.yaml`을 항목으로 센 것).
+
+`totals.txt`는 지금의 값이다. 앞선 판의 출력: `git show 60c235b:context/evidence/OPS-014/totals.txt`, `git show 4ba9c08:context/evidence/OPS-014/totals.txt`, `git show 9e269c5:context/evidence/OPS-014/totals.txt`.
 
 ## registry의 검사
 
@@ -526,6 +620,7 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 - 첫 판이 더한 줄 하나(`splits`): BL-098의 후보 `sync_gate:p1-003d-accepted-limits`의 줄 `windows-stat`이 BL-035에 있다는 것과 그 까닭. 검사 E가 열린 항목의 후보의 줄이 다른 항목에 있으면 그 말을 요구한다.
 - 1차 뒤에 더한 줄 넷: BL-224의 묶음 `ui_events:ui-spec-overview-workers-gaps`의 줄이 BL-116과 BL-138에도 있다는 것(`splits` 둘), 그 묶음의 줄 `/workers update/drain`이 둘로 나뉘었다는 것(`members` 하나), BL-123의 수용 기준에서 나간 구절(출처 commit을 원격에 둔다)이 BL-267에 있다는 것(`clauses` 하나). 검사가 그 말을 요구했고(E, C), 필요 없다고 건 줄은 넣지 않았다.
 - 2차 뒤에 더한 줄 셋(`splits`): BL-091의 후보 둘(`audit_trace:p1-004b-open-lows-docs`, `backup:p1-004c-open-lows-docs`)의 줄이 BL-268에, BL-058의 후보(`worker_d:p1001d-open-lows-docs`)의 줄 하나가 BL-269에 있다는 것과 그 까닭. BL-123에서 BL-267로 간 구절의 줄(`clauses`)에는 그 문장이 BL-267에서 소유자의 답의 한 갈래가 되었다는 것을 적었다(줄 수는 그대로다). 지금의 표: `clauses` 30, `members` 3, `splits` 24.
+- 3차 뒤에 2차 뒤의 셋(`splits`)을 다시 뺐다: 같은 것을 registry의 옮긴 구절의 기록으로 적었다(BL-091의 `source_acceptance`의 `moved` 셋, BL-058의 하나). 검사 E는 후보의 줄이 다른 항목에 있을 때 그 항목으로 간 `moved` 기록이 있으면 손으로 적는 말을 요구하지 않고, 필요 없는 말이 남아 있으면 건다. 이 셋은 이 변경 안에서 더했다가 뺀 것이어서 `main`의 표에는 없었다: 지금의 표는 `main`의 것에 다섯을 더하고 넷을 뺀 것이다.
 - 뺀 줄 넷: BL-151을 닫자 그 항목의 줄 셋(`clauses`)과 그 후보의 줄 하나(`splits`)가 "더는 필요하지 않다"고 걸렸다(검사는 열린 항목만 본다). 뺀 글 그대로: [`conservation_map_removed.json`](conservation_map_removed.json).
 
 검사가 보지 못하는 것: 새 항목과 고친 항목의 `approval_reason`·`approval_basis`의 covers·`protected_reading`·`authorization_reading`·`start_reading`은 작성자의 읽기다(ADR-036 한계 15). 검사는 인용한 글이 그 줄에 있는지와 이름마다 읽기가 있는지를 보고, 그 글이 그 일을 정말 덮는지는 보지 않는다.
@@ -536,7 +631,7 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 
 ## 조정 agent가 정할 것
 
-작성 agent가 정하지 않았거나, 정했지만 읽기에 기댄 것이다. 1–10은 첫 판의 물음이고 조정 agent의 답(1차 뒤)을 함께 적었다. 11–18은 1차 뒤의 수정에서 생긴 것이고 독립 리뷰 2차의 두 reviewer가 하나씩 평가했다(장부의 observations): 그 결과를 줄마다 적었다. 19–27은 2차 뒤의 수정에서 생긴 것이다.
+작성 agent가 정하지 않았거나, 정했지만 읽기에 기댄 것이다. 1–10은 첫 판의 물음이고 조정 agent의 답(1차 뒤)을 함께 적었다. 11–18은 1차 뒤의 수정에서 생긴 것이고 독립 리뷰 2차의 두 reviewer가 하나씩 평가했다(장부의 observations): 그 결과를 줄마다 적었다. 19–27은 2차 뒤의 수정에서 생긴 것이고 3차의 두 reviewer가 하나씩 평가했다: Codex CLI는 26만 "merge 전에 고친다"고 적고 19에 주의를 붙였으며 나머지는 맞다고 적었다. Claude reviewer는 19–25와 27을 받아들이고 26에 작은 수정을 권했다(low, 막지 않는다). 28–35는 3차 뒤의 수정에서 생긴 것이다.
 
 1. **OPS-007의 DONE**: review의 YES는 PR #37 본문의 표에 기댄다(reviewer의 보고서는 저장소에 없다). 답: 그대로 둔다(두 reviewer가 ADR-029 결정 6으로 그 근거를 받아들였다). 출처가 PR 본문이라는 것은 계속 적는다.
 2. **P1 gate 보고서**: Exit Criterion 18과 열린 High의 목록의 BL-151은 이 변경이 고치지 않았다. gate의 재판정 보고가 OPS-007의 DONE과 BL-151의 닫힘을 반영한다.
@@ -556,15 +651,23 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 16. **BL-241을 좁힌 것**: ADR-032 13–14행이 `macos-15-intel`과 공개 저장소의 standard runner가 무료라는 것을 이미 적는다. 남은 확인(Linux arm64의 label, 두 label이 standard runner의 값인지)으로 제목과 설명을 고쳤다. 목록의 N-07의 글보다 좁다.
 17. **main이 이미 채운 줄**: BL-091(줄 셋), BL-156(줄 셋), BL-214((2)), BL-027(줄 번호 둘)에서 main이 이미 한 것을 note와 설명에 적었다. 줄의 상태 값은 고치지 않았다(줄의 schema가 그 값을 첫 감사의 값으로 둔다). OPS-010이 그 줄들을 닫는다. 2차의 평가: 둘 다 원칙은 받아들였고 Codex CLI는 적용이 덜 되었다고 냈다(M9). 2차 뒤에는 끝난 줄을 항목의 수용 기준과 [`ready_members.md`](ready_members.md)에 줄마다 적었다(여덟 항목에서 열일곱 줄).
 18. **새 항목의 선행을 읽은 방법**(M6): 활성화 조건이 이름한 task가 그 항목 자신을 하는 task이면 선행으로 읽지 않았다(아래 표). 그것도 `dependencies`에 적는 쪽을 원하면 열다섯 항목이 바뀐다. 2차의 평가: 둘 다 그 기준을 받아들였고 Codex CLI는 추출과 적용이 덜 되었다고 냈다(M11). 2차 뒤에 그 기준은 그대로 두고 빠진 다섯을 적었다.
-19. **task P1-004F·G·H의 `blocked_on`**: task 기록의 `blocked_on`은 registry 규칙 검사의 R21만 읽는 field이고 `scripts/validate_bundle.py`는 보지 않는다. `depends_on`에는 task의 id만 들어가므로(BL-267은 task가 없다) 그 field에 적었다. task catalog(`docs/TASK_CATALOG.md`)와 P1 계획(`docs/P1_PLAN.md`)은 그 세 task를 이름하지 않는다(`grep`으로 보았다): 맞출 다른 글은 없다.
+19. **task P1-004F·G·H의 `blocked_on`**: task 기록의 `blocked_on`은 registry 규칙 검사의 R21만 읽는 field이고 `scripts/validate_bundle.py`는 보지 않는다. `depends_on`에는 task의 id만 들어가므로(BL-267은 task가 없다) 그 field에 적었다. task catalog(`docs/TASK_CATALOG.md`)와 P1 계획(`docs/P1_PLAN.md`)은 그 세 task를 이름하지 않는다(`grep`으로 보았다): 맞출 다른 글은 없다. 3차의 Codex CLI의 주의: BL-267의 수용 기준이 규칙 검사 R06에 걸린 뒤 끝나지 않은 task의 id를 "제안 task 셋"이라는 말로 바꾼 것을 task와 이어졌다는 증거로 다루면 안 된다. 그렇다: 그 말은 검사를 지나가게 고친 글이고, 그 세 task와의 관계를 지키는 것은 그 말이 아니라 task P1-004F, P1-004G, P1-004H의 기록의 `blocked_on`(R21과 R25가 읽는다)과 그 task들이 푸는 항목 넷(BL-084, BL-120, BL-121, BL-122)의 `dependencies`다. 3차 뒤에 그 셋의 id를 BL-267의 줄과 note에 적었다. 수용 기준에는 적지 않았다: R06은 수용 기준이 든 끝나지 않은 task를 "그 task의 일이거나 그 task를 기다린다"로만 읽는데 여기는 거꾸로이고(그 task들이 이 항목을 기다린다), 검사 script는 이 변경의 범위 밖이다. R06이 수용 기준만 읽는다는 것(줄과 note의 id는 보지 않는다)은 31에 적었다.
 20. **task OPS-010의 기록을 고친 것**: 수용 기준에서 출처 commit의 보존을 뺐고(BL-267), 승인된 ADR의 문장에 관한 구절이 ADR-029와 ADR-024만 이름하던 것을 "BL-091과 BL-058의 approval_reason이 든 자리"로 고쳤으며, `expected_files`에 문서 셋(docs/P0_PLAN.md, docs/P1_PLAN.md, docs/ROADMAP.md)을 더했다. 다른 task의 범위를 이 변경이 넓힌 것이다: BL-027과 BL-156의 줄이 그 문서들의 문장을 고치는데 범위에 없었다. 넓히지 않는 길은 그 줄들을 나누는 것이었다.
 21. **BL-091과 BL-058의 `approval_reason`에 더한 자리**: ADR-028 96행, ADR-026 한계 10, ADR-031의 여섯 곳, ADR-033 52행. 줄은 처음부터 그 글을 고치라고 적고 있었고 approval_reason이 들지 않았다. `merge`는 그대로다. 그 줄들이 "뜻을 바꾸지 않고 사실에 맞춘다"에 드는지는 그 PR의 승인에서 본다: 뜻을 바꿔야 하는 것으로 나오면 고치지 않는다고 수용 기준에 적었다.
 22. **새 항목 BL-268**(`merge`, BLOCKED, Low, P2 "P2 종료 전", task 없음): BL-091에서 나눈 줄 셋. 목표를 P2로 둔 까닭은 BL-123(보고서의 보존)이 끝난 뒤에야 할 수 있고 P1 gate의 조건이 아니기 때문이다(BL-230·BL-232와 같은 꼴). 다른 길: BL-091 전체를 BLOCKED로 되돌린다(줄 서른여섯 가운데 셋 때문에 열아홉을 막게 되어 고르지 않았다).
 23. **새 항목 BL-269**(`merge`, SCHEDULED, Low, "관련 모듈 변경 시", task 없음): BL-058에서 나눈 code 주석 한 줄. `merge`로 적은 것은 무거운 쪽을 고른 것이다: 주석만 고치는 변경이지만 그 파일이 인증서 갱신의 통합 test이고, 애매하면 명시 승인 쪽에 넣는다(AGENTS.md). 가볍게 읽어 `no`로 고치는 것은 조정 agent나 소유자의 일이다.
 24. **BL-164의 선행**: 2차의 reviewer가 낸 것이 아니다. 고친 도구가 이 변경이 note만 고친 앞선 항목에서 같은 꼴을 냈고(활성화 조건 "P2-002와 P2-003의 실제 검증 결과가 나온 때", `dependencies` 비어 있음) 함께 고쳤다. main의 글을 고친 것이다.
 25. **BL-045 ← BL-035**: reviewer가 낸 것은 BL-236이다. 방식의 답만으로는 Windows에서 돌릴 수 없고 그 방식의 구현(BL-035)이 있어야 해서 그것도 적었다. Windows에서 돌리는 부분에만 건 선행이다.
-26. **BL-116에 선행을 더하지 않은 것**(Claude reviewer N4): 읽기만 고쳤다. drain 조작의 요청과 권한은 task catalog의 P2-012의 일이고 화면을 하는 P2-014의 선행은 catalog가 적는다: 18의 기준대로 항목의 `dependencies`에 옮겨 적지 않았다.
-27. **BL-230과 BL-232의 `deferral_reason`**(Claude reviewer N3의 곁말): 그 둘도 출처만 적는다고 reviewer가 적었다. 이 변경이 만든 항목이 아니고 목표를 바꾸지도 않아 고치지 않았다. PR #53의 본문(N6)은 조정 agent가 쓴다.
+26. **BL-116에 선행을 더하지 않은 것**(Claude reviewer N4): 거두었다. 2차 뒤에는 읽기만 고치고 "화면을 하는 P2-014의 선행은 catalog가 적는다: 18의 기준대로 항목의 `dependencies`에 옮겨 적지 않았다"고 적었다. 18의 기준이 말하는 것은 일을 하는 task 자신이고 그 task가 기다리는 것이 아니다: 같은 수정이 "P2-014가 P2-011과 P2-012 뒤"라고 항목의 글에 적었으므로 `dependencies`가 그것을 적어야 한다(ADR-036 적용 세부 12 (다)). 3차의 평가: Codex CLI "merge 전에 고친다"(M11, medium), Claude reviewer "작은 수정을 권한다"(R3-L1, low). 3차 뒤에 P2-011과 P2-012를 P2-014가 하는 화면의 몫으로 적었다.
+27. **BL-230과 BL-232의 `deferral_reason`**(Claude reviewer N3의 곁말): 그 둘도 출처만 적는다고 reviewer가 적었다. 이 변경이 만든 항목이 아니고 목표를 바꾸지도 않아 고치지 않았다. PR #53의 본문(N6)은 조정 agent가 쓴다. 3차: 조정 agent가 본문을 고쳐 썼고 Claude reviewer가 N6을 닫았다.
+28. **BL-156의 지금 상태를 나누지 않고 읽는 법으로 적은 것**(Codex CLI M10): 위 "BL-156의 지금 상태". 조정 agent가 준 길 둘 가운데 작은 쪽으로 골랐다. 따로 나누는 쪽을 원하면 그 문장과 줄 하나가 옮겨 간다.
+29. **훑기가 찾아 `dependencies`에 적은 아홉 줄**(reviewer가 낸 것은 BL-116의 둘이다): BL-239, BL-248, BL-249, BL-253, BL-256, BL-061은 이 변경이 만들거나 고친 항목이다. **BL-011과 BL-194는 이 변경이 고치지 않았던 항목이다**(main의 글의 활성화 조건이 "P4-003·P4-004 뒤", "P2-004의 검증 뒤"라고 적고 `dependencies`에 없었다): 24(BL-164)와 같은 꼴이고 고친 기존 항목의 수가 둘 늘었다. 범위를 넓힌 것이다: 원하지 않으면 그 둘을 되돌리고 backlog의 다음 점검에 남긴다.
+30. **BL-253의 한 부분을 BL-227에 묶은 것**: 그 항목의 읽기가 "provider의 실제 호출이 드는 실행은 BL-227의 답 뒤"라고 적고 있었고 `bound`와 `dependencies`에 없었다. 묶으면서 읽기의 `real_execution`과 `pending_decision`을 "있다"로 고쳤다. 승인된 것으로 적은 것이 아니다: 그 답 전에는 그 부분을 시작하지 않는다는 문장을 더한 것이다.
+31. **task catalog가 적은 선행 가운데 항목의 글이 적지 않은 것은 옮겨 적지 않았다**: 규칙(ADR-036 적용 세부 12 (다))은 항목의 글이 순서를 적으면 `dependencies`가 그것을 적는다는 것이다. catalog의 task 줄의 선행을 그 task가 하는 항목마다 모두 옮겨 적으라는 것으로 읽지 않았다(예: BL-116의 /integrations를 하는 P2-015의 선행 P2-001, terminal attach를 하는 P2-005의 선행 P2-001·P2-006). 그렇게 읽으면 P2–P7의 항목 대부분의 `dependencies`가 catalog의 사본이 된다. 규칙 검사 R06은 수용 기준만 읽는다: 줄과 note에 적은 끝나지 않은 task의 id(BL-267의 P1-004F·G·H)는 보지 않는다. 검사 script는 이 변경의 범위 밖이다.
+32. **BL-055의 막는 기준의 예외를 적은 말**: "소유자가 (ㄱ)으로 답한 범위의 commit만, 그 답이 기록된 뒤에"로 적었다. 대안 (ㄱ)을 권하거나 승인된 것으로 적은 것이 아니다: 답이 없으면 그 날 뒤에 올라간 commit 가운데 그 꼴의 주소가 든 것은 0이어야 한다고 적었다. BL-055의 완료가 BL-267의 완료를 기다리지 않게 한 것도 같은 수정이다(답을 범위마다 기록하는 것까지가 BL-055다).
+33. **BL-267의 "시작하기 전에 한다"**: 앞의 말("그 commit에서 code를 가져오기 전에")은 올리지 않는다는 답에서 뜻이 없었다. 올리지 않는다는 답에서도 그 세 task가 BL-267의 끝을 기다린다는 것은 2차 뒤에 정한 그대로다(그때 BL-267이 그 task들의 기록에서 그 commit을 가리키는 곳을 고친다).
+34. **손으로 적는 표의 말 셋을 뺀 것**: 2차 뒤에 더한 `splits` 셋을 registry의 `moved` 기록으로 바꿨다. 검사 script는 고치지 않았다. BL-091의 P1-004C 후보의 구절과 BL-058의 구절은 일부만 옮겨 간다(남은 줄의 몫은 그 항목에 남는다): 기록에 옮겨 간 곳(`to`)과 바뀐 글(`replaced`)을 함께 적었다(BL-123의 구절에서 쓴 꼴이다).
+35. **새 도구 둘은 gate가 아니다**: `ordering_scan.py`와 `stale_numbers.py`는 읽을 자리를 내는 도구이고, 읽기가 없는 자리가 있을 때만 exit 1이다. 읽기가 맞는지는 보지 않는다. `make check`나 CI에 넣지 않았다(검증 target은 이 변경의 범위 밖이다).
 
 ## 돌린 명령과 결과
 
@@ -672,4 +775,4 @@ BL-047이 이름한 BL-211과 BL-131이 이름한 P1-006D는 글을 다시 열�
 - 소유자의 승인을 넓혀 적지 않았다: PR #52의 승인은 그 merge에 대한 것으로만 적었고, 새 `merge` 항목과 `decision` 항목 어느 것도 승인된 것으로 적지 않았다.
 - reviewer의 판정과 등급을 바꾸거나 빼지 않았다: 5차의 판정과 T1–T3, PR #37 본문의 표(글자 그대로).
 - 저장소에 적지 않은 것: 장비의 주소·host 이름·계정 이름·e-mail 주소·home 경로·작업 자리의 경로, 저장소 소유자 계정이 든 URL(새로 더한 것 없음).
-- 남은 약한 곳: 새 항목 33개와 고친 항목의 읽기(`approval_basis`의 covers, `authorization_reading`, `start_reading`)는 작성자의 읽기다. 상태를 가른 방법과 OPS-009를 기다리던 열하나는 위 "조정 agent가 정할 것"에 있다.
+- 남은 약한 곳: 새 항목 35개와 고친 항목의 읽기(`approval_basis`의 covers, `authorization_reading`, `start_reading`)는 작성자의 읽기다. 상태를 가른 방법과 OPS-009를 기다리던 열하나는 위 "조정 agent가 정할 것"에 있다.

@@ -357,24 +357,6 @@
    "item": "BL-138",
    "home_words": "그 결정이 허락한 범위에서만 `/workers`의 update 조작이 실제 API로 동작한다",
    "why": "묶음의 줄 `/workers update/drain`의 update 조작이다. 제품에 업데이트를 시키는 길은 소유자의 결정 전에는 두지 않는다(ADR-039 \"별도 승인으로 남는 것\" 13, ADR-040 한계 11): 결정이 필요 없는 항목(BL-224)에서 결정을 묻는 항목으로 옮겼다(OPS-014 독립 리뷰 1차의 Codex CLI M4)"
-  },
-  {
-   "candidate": "audit_trace:p1-004b-open-lows-docs",
-   "item": "BL-268",
-   "home_words": "context/evidence/P1-004B/README.md의 일곱째 round 검증의 출처(A-L10: 보고서가 든 어긋남 둘)",
-   "why": "묶음의 줄 `A-L10`이다. 후보의 수용 기준은 BL-091에 남는다(그 글의 \"증거 README의 출처\"가 이 줄의 몫이고 \"의존성의 표현\"은 줄 C-1의 몫이어서 구절로 가르지 않았다). 어긋남 둘이 무엇인지는 저장소에 없는 리뷰 보고서에 있다: 오늘 시작할 수 있는 항목(BL-091)에서 그 보고서를 기다리는 항목으로 옮겼다(OPS-014 독립 리뷰 2차의 Codex CLI M9)"
-  },
-  {
-   "candidate": "backup:p1-004c-open-lows-docs",
-   "item": "BL-268",
-   "home_words": "ADR-026 한계 26이 적은 fixture의 비밀번호(A7), docs/runbooks/RECOVERY.md 5단계의 실행 대응에 더할 단서 둘(A8)",
-   "why": "묶음의 줄 `A7`과 `A8`이다. 후보의 수용 기준(\"members의 열린 문장이 지금의 사실과 맞고 …\")은 BL-091에 남는다. 두 줄은 저장소에 없는 리뷰 보고서를 읽어야 무엇을 고칠지가 정해진다: 그 보고서를 기다리는 항목으로 옮겼다(OPS-014 독립 리뷰 2차의 Codex CLI M9)"
-  },
-  {
-   "candidate": "worker_d:p1001d-open-lows-docs",
-   "item": "BL-269",
-   "home_words": "그 주석 둘이 지금의 runbook(docs/runbooks/WORKER_RENEWAL.md)이 적는 것만 가리킨다",
-   "why": "묶음의 줄 `R8-L2 (code 주석)`이다. 후보의 수용 기준은 BL-058에 남는다. 이 줄은 code 파일의 주석이고 BL-058의 task(OPS-010)는 문서와 기록만 고친다: 그 파일을 다음에 고치는 변경을 기다리는 항목으로 옮겼다(OPS-014 독립 리뷰 2차 뒤의 줄마다의 대조)"
   }
  ]
 }
