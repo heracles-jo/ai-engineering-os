@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
@@ -60,7 +61,7 @@ func sum(data []byte) string {
 func fileDigest(path string, dst io.Writer) (string, error) {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return "", invalid("%s is not a regular file", path)
+		return "", invalid("%s is not a regular file", displayPath(path))
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -86,15 +87,44 @@ func syncPath(path string) error {
 	return syncFile(f)
 }
 
-// A repository name comes from the directory entries of the set. Keep
-// the path recognizable without letting it add lines to a refusal.
+// Keep entry names recognizable without letting them add lines to a refusal.
 func displayPath(rel string) string {
+	if !utf8.ValidString(rel) {
+		return strconv.Quote(rel)
+	}
 	for _, r := range rel {
 		if !strconv.IsPrint(r) {
 			return strconv.Quote(rel)
 		}
 	}
 	return rel
+}
+
+// Like syncFile, a test can stop a particular command without a timer.
+var runGit = gitexec.Git.Run
+
+// Even a permitted key can have a value that git repeats on stderr.
+// Never format the error. Keep the reason gitexec stopped the command.
+func gitStopReason(err error) string {
+	var failed *gitexec.Error
+	switch {
+	case errors.As(err, &failed):
+		return ""
+	case errors.Is(err, gitexec.ErrOutputLimit):
+		return "produced more output than the limit"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timed out"
+	default:
+		return "was interrupted"
+	}
+}
+
+func gitRefusal(err error, rel, check, failure string) error {
+	path := displayPath(rel)
+	if reason := gitStopReason(err); reason != "" {
+		return invalid("%s: git %s %s", path, check, reason)
+	}
+	return invalid("%s%s", path, failure)
 }
 
 // foreign says why an entry below repos/ would leave a repository of the
@@ -230,8 +260,11 @@ func Create(ctx context.Context, root, config, keyRef string, capture Capture, r
 	if version.Commit == "" || version.Commit == "unknown" {
 		return "", errors.New("backup: this controlplane does not know the revision it was built from (build it with make build): a set says what made it")
 	}
-	git, err := g.Run(ctx, gitexec.View{}, nil, "version")
+	git, err := runGit(g, ctx, gitexec.View{}, nil, "version")
 	if err != nil {
+		if reason := gitStopReason(err); reason != "" {
+			return "", fmt.Errorf("backup: git version %s", reason)
+		}
 		return "", errors.New("backup: git version failed")
 	}
 	var pgDump bytes.Buffer
@@ -572,19 +605,17 @@ func check(ctx context.Context, root string, inv Inventory) error {
 		if err = ownConfig(ctx, g, root, rel); err != nil {
 			return err
 		}
-		// Even a permitted key can have a value that git repeats on
-		// stderr. Name the failed check without quoting git.
 		// A replacement makes git read another object where one is
 		// named: here, and in the store that is opened after a restore.
-		replaced, err := g.Run(ctx, v, nil, "for-each-ref", "--count=1", "refs/replace/")
+		replaced, err := runGit(g, ctx, v, nil, "for-each-ref", "--count=1", "refs/replace/")
 		if err != nil {
-			return invalid("%s is not a repository git can read: check its configuration (git for-each-ref failed)", displayPath(rel))
+			return gitRefusal(err, rel, "for-each-ref", " is not a repository git can read: check its configuration (git for-each-ref failed)")
 		}
 		if len(replaced) != 0 {
 			return invalid("%s replaces objects by others (refs/replace): git would not read what the revisions name", displayPath(rel))
 		}
-		if _, err = g.Run(ctx, v, nil, "fsck", "--strict", "--no-progress"); err != nil {
-			return invalid("%s: git fsck --strict failed", displayPath(rel))
+		if _, err = runGit(g, ctx, v, nil, "fsck", "--strict", "--no-progress"); err != nil {
+			return gitRefusal(err, rel, "fsck --strict", ": git fsck --strict failed")
 		}
 	}
 	// By repository: the commits the signed revisions name, one a line.
@@ -625,8 +656,8 @@ func check(ctx context.Context, root string, inv Inventory) error {
 	// every signed commit and of its history must be in the set.
 	for rel, commits := range signed {
 		v := gitexec.View{GitDir: filepath.Join(root, rel)}
-		if _, err = g.Run(ctx, v, strings.NewReader(commits), "rev-list", "--quiet", "--objects", "--stdin"); err != nil {
-			return invalid("%s does not hold every object of the signed revisions: git rev-list failed", rel)
+		if _, err = runGit(g, ctx, v, strings.NewReader(commits), "rev-list", "--quiet", "--objects", "--stdin"); err != nil {
+			return gitRefusal(err, rel, "rev-list", " does not hold every object of the signed revisions: git rev-list failed")
 		}
 	}
 	return nil
@@ -673,9 +704,9 @@ var sealedConfig = map[string]bool{
 // B-M2, 7th review B-M2, 8th review A1, B-M2, R5). Read only the names,
 // outside any repository: git may follow includes at startup (B-L19).
 func ownConfig(ctx context.Context, g gitexec.Git, root, rel string) error {
-	out, err := g.Run(ctx, gitexec.View{}, nil, "config", "--file", filepath.Join(root, rel, "config"), "--no-includes", "--name-only", "--list")
+	out, err := runGit(g, ctx, gitexec.View{}, nil, "config", "--file", filepath.Join(root, rel, "config"), "--no-includes", "--name-only", "--list")
 	if err != nil {
-		return invalid("%s has no configuration git can read", displayPath(rel))
+		return gitRefusal(err, rel, "config", " has no configuration git can read")
 	}
 	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if key != "" && !sealedConfig[strings.ToLower(key)] {

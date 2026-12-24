@@ -16,7 +16,7 @@
 | BL-182 J-4 B-L2 | 같은 SET 권한을 같은 role이 서로 다른 parameter에서 위임한다. 첫 option이 둘째 위임을 풀지 못한다 | `TestGrantOrderAcrossParameters` | `backup.go`의 `inGrantOrder`에서 권한 구분에 `m[2]`만 써서 parameter 이름을 뺌 → 검출 |
 | BL-182 B-L12 | 형식과 파일 목록이 맞는 manifest에서 `Restore`만 boolean `true`로 바꾸고 digest를 다시 계산한다. `Roles`가 줄을 주지 않고 `Verify`도 같은 형식 오류를 내야 한다 | `TestRoleNamesThatNeedQuotes`의 `boolean Restore` | r8l12c, `backup.go`의 `verify`에서 `json.Unmarshal`을 실행하고 오류만 무시 → 두 subtest 모두 검출. 잘린 JSON과 달리 나머지 field가 채워진다 |
 | BL-182 B-L14 | `backup.go`의 `ownConfig` 거부에서 오류 종류와 접두어·경로·고정 문장 전체를 대조한다 | `TestGitSettingNotRepeated`의 봉인·검증 8건 | 문장 끝에 단어 하나 추가 → 8건 모두 검출 |
-| BL-182 B-L15, 새 문맥 9차 관찰 (3) | `backup.go`의 `displayPath`는 제어 문자 등이 있는 상대 경로를 인용하고 줄바꿈을 이스케이프한다. 표시만 바꾸며 파일 접근과 manifest에는 원래 경로를 쓴다 | `TestGitSettingPathOnOneLine`이 실제 줄바꿈이 든 저장소를 봉인할 때와 파일 목록을 맞춘 사본을 검증할 때 문장 전체를 본다 | 인용을 건너뛰고 원래 경로를 출력 → 두 경로에서 검출 |
+| BL-182 B-L15, 새 문맥 9차 관찰 (3) | `90b5ac3`에서는 `backup.go`의 상대 경로만 인용했고 `fileDigest`의 절대 경로와 잘못된 UTF-8을 놓쳤다. 아래 1차 뒤 수정에서 둘 다 고쳤다. OS 오류와 운영자가 준 root의 표시는 남았다 | `TestGitSettingPathOnOneLine`은 설정 문장만 보았다. 이번에 `TestRefusalPaths`·`TestGitFailures`·`TestDisplayPathBytes`로 넓혔다 | 처음에는 인용을 통째로 뺀 변형만 검출했다. 이번의 개별 위치별 결과와 남은 표시 모호성은 아래에 적었다 |
 | BL-182 B-L16 | `backup.go`의 안내 명령에도 `--name-only`를 준다. subsection에 민감한 정보가 있을 수 있어 공유하지 말라고 한다 | `TestGitSettingNotRepeated` | 안내에서만 `--name-only` 삭제 → 검출 |
 | BL-182 B-L19와 J의 B-L19(같은 지적) | `backup.go`의 안내가 저장소 밖에서 절대 경로로 그 파일을 보라고 한다. 시작할 때 include를 읽는 문제를 피한다 | `TestGitSettingNotRepeated` | 위치 안내를 `in that repository`로 되돌림 → 검출 |
 | BL-182 J-5 B-L18 | `backup.go`의 `ownConfig`와 `check`는 실패한 검사를 말하고 Git의 stderr를 싣지 않는다. 허용된 `core.bare`에 boolean이 아닌 표시값을 주면 key 검사를 지나 `for-each-ref`가 실패한다 | `TestGitSettingValueNotRepeated`의 봉인·검증, `TestGitSettingNotRepeated`의 읽을 수 없는 설정 | `for-each-ref`와 `config`의 오류 원문을 각각 다시 출력 → 2개 검출 |
@@ -107,6 +107,113 @@ done
 - `docs/runbooks/RECOVERY.md` 3단계에도 옛 위치 안내와 값이 출력된다는 설명이 남는다. 명령의 `--list` 앞에 `--name-only`를 넣고 위 문장에 맞추는 것은 총괄에게 넘긴다.
 - 범위 밖의 별도 재현. `cmd/controlplane/backup.go`의 `createFailed`에 `Dir`이 줄바꿈을 포함하는 `backup.Incomplete`를 주면 두 분기 모두 `left.Dir`을 그대로 출력해 마지막 정리 안내가 여러 줄이 된다. 예를 들어 새 세트 경로를 두 줄로 하고 directory 생성 뒤 dump가 실패하면 지울 경로를 마지막 줄만으로 알 수 없다. 코드 대조로 확인했고 CLI 실행은 하지 않았다. 주어진 범위에서 이 문장과 실제 경로 값은 바꾸지 않았다.
 - 한계 24(B-M5)는 BL-183에서 소유자의 형식 결정을 기다린다. 빈 default ACL의 존재를 나타내는 줄을 추가하지 않았다. 이전 세트가 거부될 수 있기 때문이다. BL-141·182는 ADR-036 결정 6과 적용 세부 3에 따라 개발에 편입됐고 DB 권한 inventory와 거부 문장을 다루므로 merge 전에 명시 승인이 필요하다. 이 기록은 P1-004C reviewer의 판정이나 독립 승인을 대신하지 않는다.
+
+## 독립 리뷰 1차 뒤의 수정 (2026-12-24)
+
+PR #57의 `90b5ac3`을 본 reviewer A는 **PASS**(low 7, 범위 밖 5), reviewer B는 **PASS**(low 11, 관찰 4)였다. 두 사람 모두 high·medium이 없었다. 두 보고서를 다 읽고 한 번에 고쳤다. 이 판정은 아래 수정 전의 것이다. 수정 뒤의 독립 리뷰와 CI, 명시 승인, merge, main 확인은 남았다. 아래 줄 번호는 따로 적지 않으면 이 수정 뒤의 것이다. 파일은 `internal/backup/` 아래다.
+
+| id | 심각도 또는 원래 구분 | 조치와 근거, 남긴 일 |
+|---|---|---|
+| A-L1 | low | `backup.go:64`의 `fileDigest`도 절대 경로를 인용한다. `TestRefusalPaths`에서 줄바꿈이 든 directory를 주었다. 인용 삭제 → 검출 |
+| A-L2 | low | `backup.go:91`의 `displayPath`가 UTF-8부터 검사한다. `TestDisplayPathBytes`에서 유효성 검사 생략 → 검출 |
+| A-L3 | low | `backup.go`의 `gitStopReason`, `gitRefusal`, `Create`가 중단 사유를 남긴다. `TestGitFailures`에서 아래 5 × 4 변형 검출. context 종료 없이 신호로 끝난 경우와 설정 외의 원인으로 `for-each-ref`가 실패한 경우는 아래 실행 오류의 범위다 |
+| A-L4 | low | left: coordinator — `docs/runbooks/RECOVERY.md` 전체 설치 복구 세트 3단계에 설정 확인 후에만 쓸 명령, 화면에 값이 나올 수 있다는 경고와 중단 때의 조치를 넣는다. 아래 문안 |
+| A-L5 | low | (a) `backup_test.go`의 `TestCreateRefuses`·`TestVerifyRefusesWhatReadsOutsideTheSet`에서 `fsck`·`rev-list` 문장 전체를 본다. `fsck` 경로 앞 오류 삽입 → 검출. (b) `TestRefusalPaths`·`TestGitFailures`에서 symlink, `for-each-ref`, `fsck`, 목록에 없는 파일의 인용을 각각 빼면 검출. (c) 관찰, left: registry — `internal/backup`의 실제 catalog 출력 줄·순서가 바뀌어도 같은 새 코드끼리 비교하면 통과한다. 이전 코드가 읽은 기준 inventory와의 상시 대조가 남았다 |
+| A-L6 | low | left: registry — `internal/backup.ownConfig`의 고정 문장과 `RECOVERY.md` 맨 위 목록·전체 설치 복구 세트의 3번이 겹친다. 어느 절인지 특정하는 변경은 이번에 하지 않았다 |
+| A-L7 | low | left: coordinator — 승인 요청에 승인된 ADR, DB 권한 inventory, 거부 문장의 비밀 처리와 runbook 공유 주의 변경을 적는다. `expected_files`에 runbook을 더하고 task·delivery, BL-141·182, 추적표·상태 문서와 registry를 merge 전에 갱신한다 |
+| A-B1 | 범위 밖 등록 대상(심각도 미지정) | left: registry — `cmd/controlplane`과 `internal/backup`에서 운영자가 준 세트 경로에 줄바꿈·제어 문자가 있으면 정리 안내 마지막 줄과 root 진단이 갈라진다. 아래 위치 참조 |
+| A-B2 | 범위 밖 등록 대상(심각도 미지정) | left: registry — `internal/backup`에서 `repos/`·`keys/` 항목에 줄바꿈·제어 문자가 있고 읽기·쓰기·순회가 실패하면 OS 오류가 그 이름을 그대로 싣는다. 아래 위치 참조 |
+| A-B3 | 범위 밖 등록 대상(심각도 미지정) | left: registry — `inventory.go:262,296,336`에서 DB의 role·객체 이름에 제어 문자가 있으면 표 이름은 그대로, catalog와 role은 공백 외의 제어 문자가 남는다 |
+| A-B4 | 범위 밖 등록 대상(심각도 미지정) | left: registry — `internal/backup` inventory의 `standard_conforming_strings` 기본값이 봉인·대조 때 다르고 식에 역슬래시가 있으면 열·정책 또는 함수·view 정의 지문이 달라져 거부된다. 추가 session 설정은 이번 범위 밖이다. A가 언급한 `lc_monetary`·`xmloption`·`xmlbinary`의 영향은 A가 실측하지 않았다 |
+| A-B5 | 범위 밖 등록 대상(심각도 미지정) | left: registry — `internal/backup`의 `TestGitSettingPathOnOneLine`과 이번 경로 test가 실제 줄바꿈 이름을 만든다. Windows native에서 만들 수 없으므로 기존 shell fixture와 함께 Windows CI 항목에 넣는다 |
+| B-L1 | low | `backup.go:108,122,265`에서 시간 초과·취소·출력 한도를 구별한다. `TestGitFailures`에서 명령마다 세 중단을 각각 일반 실패로 돌린 15개 검출. `ErrInvalid` 대조는 아래 표 |
+| B-L2 | low | `backup.go:64` 인용 삭제 → `TestRefusalPaths` 검출. 위 member 표를 바로잡았다. 후반은 left: registry — `internal/backup`에서 제어 문자가 든 항목의 순회·생성·복사·열기가 실패할 때의 OS 오류는 그대로다 |
+| B-L3 | low | `backup.go:91`에 `utf8.ValidString`을 쓴다. `TestDisplayPathBytes`에서 잘못된 바이트 검사를 빼면 검출 |
+| B-L4 | low | left: registry — `internal/backup.displayPath`에서 실제 줄바꿈이 든 최상위 이름과 인용 부호·역슬래시·n을 문자 그대로 쓴 이름의 표시가 같을 수 있다. 인쇄 가능한 이름의 표시는 그대로다 |
+| B-L5 | low | `backup_test.go`에서 `fsck` 오류를 경로와 검사명 사이에 넣으면 봉인·검증 모두 검출. 설정 문장만 남기고 나머지 인용을 전부 빼면 `TestRefusalPaths`·`TestGitFailures`가 검출. 개별 위치는 아래 표 |
+| B-L6 | low | left: coordinator — ADR-026 한계 25의 “(test)”를 “이전 코드로 봉인한 세트와의 일회성 대조는 P1-004J 증거에 있다. 단위 test는 고정 manifest를 읽는다”로 구체화한다. left: registry — `internal/backup`에서 migration 뒤 실제 catalog 줄·순서의 변경을 잡을 이전 inventory 기준값이 없다 |
+| B-L7 | low | left: coordinator — `RECOVERY.md` 3단계에 `GIT_DIR`, `rev-list`가 받을 서명된 commit과 표준 입력, `fsck`만으로 찾지 못하는 경우와 출력 주의를 넣는다. 아래 문안 |
+| B-L8 | low | left: registry — `inventory.go:58` 부근 session 목록에서 `standard_conforming_strings`를 고정하지 않았다. 접속 기본값이 바뀌면 실제 schema의 `events_type_check`처럼 역슬래시가 든 제약식이 달리 출력돼 같은 DB도 거부된다. 조정자가 등록한다 |
+| B-L9 | low | `inventory_integration_test.go`의 `TestInventoryQuoteAllIdentifiers`가 실패한 단계와 걸러 낸 오류를 보인다. `TestInventoryErrorFilter`에서 원인 삭제·원문 두 곳 복원 → 3개 검출. DB 실행은 조정자에게 넘긴다 |
+| B-L10 | low | left: registry — `cmd/controlplane.createFailed`의 두 `left.Dir`과 `internal/backup`의 root 두 문장. 입력 경로의 줄바꿈이 마지막 줄만 보고 지울 곳을 찾는 절차를 깨뜨린다 |
+| B-L11 | low | left: coordinator — merge 전 `ACTIVE_TASKS.yaml`의 P1-004J 상태와 delivery, BL-141·182의 상태·`related_pr`·`verification_evidence`, 남은 항목의 등록, `HANDOFF.md:122`의 옛 “in that repository” 진행 기록을 갱신한다 |
+| B-N1 | 관찰(결함 아님) | `backup_test.go`의 설정 문장 test 셋은 문장 전체를 대조하고 실패 때 받은 원문을 보이지 않는 선택을 유지했다 |
+| B-N2 | 관찰(결함 아님) | `backup.go`의 stderr 주석을 `gitStopReason` 앞으로 옮겨 `refs/replace` 주석과 갈라졌다 |
+| B-N3 | 관찰(결함 아님) | left: coordinator — ADR-026의 날짜 표시가 같은 문단의 옛 문장보다 앞에 있다. (3)을 고칠 때 옛 문장을 설명하는 날짜 표시를 유지한다 |
+| B-N4 | 관찰(결함 아님) | left: registry — `internal/backup` DB role·표 이름의 제어 문자. `inventory.go:336`의 `abbreviate`는 공백만 접고 `:296`의 표 목록은 그 함수도 거치지 않는다 |
+
+### 어느 오류를 남겼는가
+
+`internal/gitexec/gitexec.go:121–156`에서 `Run`은 `RunHeeding`의 오류를 그대로 준다. 먼저 표준 출력 한도를 넘으면 `gitexec.ErrOutputLimit`이고 `produced more output than the limit`라고 한다. 그다음 context가 끝났으면 명령명이 붙은 `context.DeadlineExceeded`는 `timed out`, `context.Canceled`는 `was interrupted`다. 그 밖의 `cmd.Run` 오류는 모두 `*gitexec.Error`다. 시작 실패, 비정상 종료, context가 끝나지 않은 신호 종료와 입출력 오류도 여기 든다. 이때는 기존 고정 실패 문장을 쓴다. 성공은 `nil`이다. 표준 오류가 길면 잘릴 뿐 출력 한도 오류가 되지 않는다. `ErrNotInstalled`와 경로를 찾는 오류는 `Find`의 것이다. 지금 `Run`에 다른 오류는 없다. 나중에 생길 분류 밖의 오류도 원문을 쓰지 않고 `was interrupted`로 둔다.
+
+`git show origin/main:internal/backup/backup.go`로 `b0eca3d`의 반환식을 확인했다. 표의 세 열은 각각 `errors.Is(err, ErrInvalid)`의 변경 전 → 수정 뒤다. `version`은 세트나 저장소를 보기 전이라 경로가 없다. 나머지는 `invalid`가 검사명과 경로를 담고 `Create`의 `Incomplete`가 그 오류를 감싼다. 중단 자체로 저장소가 손상되었다고 판단할 수 없다.
+
+| 검사 | 기준 줄 | 시간 초과 | 취소 | 출력 한도 |
+|---|---|---|---|---|
+| `version` | 221–223 | 아니오 → 아니오 | 아니오 → 아니오 | 아니오 → 아니오 |
+| `for-each-ref` | 565–567 | 예 → 예 | 예 → 예 | 예 → 예 |
+| `fsck --strict` | 572–573 | 예 → 예 | 예 → 예 | 예 → 예 |
+| `rev-list` | 614–615 | 예 → 예 | 예 → 예 | 예 → 예 |
+| `config` | 663–665 | 예 → 예 | 예 → 예 | 예 → 예 |
+
+`displayPath`는 인쇄할 수 없는 문자나 잘못된 UTF-8이 있으면 `strconv.Quote`로 경로 전체를 감싼다. 잘못된 바이트 하나는 `\x`와 소문자 16진 두 자리로 보인다. 예컨대 a와 b 사이의 바이트 ff는 `"a\xffb"`, 85는 `"a\x85b"`다. 유효한 U+0085는 `"a\u0085b"`이고 유효한 한글과 U+FFFD는 그대로다. 잘못된 바이트는 문자열로 검사했다. 실제 디스크에 그런 파일을 두지는 않았다.
+
+디렉터리 항목에서 온 경로를 거부 문장에 싣는 곳을 다시 보았다. 인용이 빠진 곳은 `fileDigest`였다. 공개 키 파일명은 `publicName`을 지난 64자리 16진수와 `.pub`뿐이다. `backup.go:628`의 키 읽기 실패는 OS 오류를 반환하지 않고 고정 문장을 낸다. 서명된 revision의 저장소 경로는 `Record.Valid`를 지난 UUID 둘로 만든다. 그래서 `rev-list`는 실제 호출에서 UUID 경로로, 공통 `gitRefusal`에서는 줄바꿈이 든 경로로도 검사했다. `cat-file`의 기존 고정 문장과 판정, `inventory.go`, `catalog.sql`, 세트 형식은 바꾸지 않았다.
+
+- left: registry — 운영자가 준 경로는 `cmd/controlplane/backup.go:108,110`(`left.Dir`), `internal/backup/backup.go:283`(`exists already`), `:503`(`is not a directory`)에 그대로 나온다.
+- left: registry — `internal/backup/backup.go`에서 OS 오류를 그대로 돌려주는 경로는 파일 열기·복사(`66–72`), 열기·동기화(`79–87`), `m.add`의 directory·파일 생성과 닫기(`183–196`), 봉인 때의 순회·상대 경로·directory 생성·키 읽기와 쓰기·복사(`324,328,339,345,352,358`), 동기화 순회(`377,381`), 검증 때의 순회·상대 경로·파일 읽기(`528,532,550`), 저장소 목록 읽기(`723,735`)다. 예컨대 읽을 권한이 없는 항목의 `open …: permission denied`는 이스케이프하지 않는다.
+
+### 이번 실행과 변형
+
+macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN=local GOSUMDB=off`로 실행했다. 처음에는 검증 fixture의 directory 권한, 검증 때 두 번째 저장소를 만든 위치, `refs/replace` 검사 전의 `for-each-ref` 실패로 기대한 문장에 닿지 않았다. 0700 하위 directory를 만들고 현재 저장소 옆에 두 번째 저장소를 만들도록 고쳤다. 마지막 경우에는 ref가 있다는 응답을 주었다. 해당 test를 다시 실행해 통과했다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/backup` | exit 0, 출력 없음 |
+| `go vet ./internal/backup/...`, `go vet -tags integration ./internal/backup/...` | 각각 exit 0 |
+| `go build ./...` | exit 0, module stat cache 쓰기 권한 경고 |
+| `go test -race -count=20 ./internal/backup/...` | exit 0, `ok` 204.131초 |
+| `go test -c -tags integration -o "$d/it.test" ./internal/backup` | exit 0, DB test는 컴파일만 했다 |
+| `go test -tags integration -run '^TestInventoryErrorFilter$' ./internal/backup` | exit 0, DB에 접속하지 않는 필터 test |
+| `git diff --check`, `git diff --exit-code -- internal/backup/inventory.go internal/backup/catalog.sql` | 각각 exit 0 |
+
+`TestGitFailures`는 `syncFile` test처럼 한 번에 명령 하나의 반환을 바꾼다. 각 경우 `Create`부터 호출해 문장 전체, `ErrInvalid`, `*gitexec.Error`가 남지 않았는지를 검사한다. 실제로 10분을 기다리거나 큰 출력을 만들지는 않았다. `TestInventoryQuoteAllIdentifiers`는 원문 중 일치하는 고정 사유만 내고 나머지는 원인 오류의 Go 타입만 낸다. 별도 package에서 온 옛 오류에도 같은 필터를 쓴다. 접속 정보, role이나 catalog 줄을 내지 않는다.
+
+변형은 작업 tree 밖의 사본에 하나씩 두고 `go test -count=1 -overlay "$d/$o.json" -run "$pattern" ./internal/backup`으로 실행했다. 필터만 `-tags integration`을 더했다. 아래 **53개 모두** 해당 test에서 실패했다(exit 1). 필터의 원문 복원 한 건은 처음에 쓰지 않는 import 때문에 컴파일이 실패했다. `fmt.Sprint(err)`로 원문을 복원해 컴파일하고 test가 실패한 것만 셌다.
+
+| 변형 | 검출한 test | 결과 |
+|---|---|---|
+| `version`, `config`, `for-each-ref`, `fsck`, `rev-list` 각각에서 deadline만 일반 실패로, 취소만 일반 실패로, 한도만 일반 실패로, 일반 실패에만 git 오류를 다시 출력 | `TestGitFailures`의 각 명령 아래 `deadline`, `cancel`, `limit`, `failed` | 각각 4/4, 합계 20/20 |
+| `gitStopReason`의 시간·취소·한도 문구를 각각 `failed`로, 일반 실패를 `was interrupted`로 | `TestGitFailures`의 다섯 명령 | 4/4 |
+| `displayPath` 한 곳씩 삭제. `backup.go:64,123,145,152,154,156,158,160,333,538,548,555,564,615,733,741` | `TestRefusalPaths`. `:123`은 `TestGitFailures`도 검출 | 16/16 |
+| 설정 안내 `:713`만 인용 삭제 | `TestGitSettingPathOnOneLine` | 1/1 |
+| 설정 안내만 남기고 나머지 모두 인용 삭제(B-L5) | `TestRefusalPaths`, `TestGitFailures` | 1/1 |
+| 공통 함수 대신 `config`, `for-each-ref`, `fsck` 일반 실패에서 각각 원래 경로를 출력 | `TestGitFailures`의 각 `failed` | 3/3 |
+| UTF-8 유효성 검사 생략 | `TestDisplayPathBytes` | 1/1 |
+| `fsck`·`rev-list`에 각각 git 오류를 경로 앞, 경로 뒤 검사명 앞에 삽입 | `TestCreateRefuses`, `TestVerifyRefusesWhatReadsOutsideTheSet` | 4/4 |
+| 필터에서 고정 사유를 지움, 사유가 있는 경우와 없는 경우에 각각 오류 원문 출력 | `TestInventoryErrorFilter` | 3/3 |
+
+이 수에 앞서 살아남은 일곱 개가 든다. A의 다섯은 `fsck` 경로 앞 오류, symlink 인용 삭제(봉인·검증 위치를 각각 검사했다), `for-each-ref`와 `fsck`의 개별 인용 삭제, `is not in the manifest` 인용 삭제다. B의 둘은 `fsck` 경로와 검사명 사이 오류, 설정 안내 외 전부 인용 삭제다. A-L5(c)의 catalog 관찰과 앞 절의 단위 변형 17개 전체를 다시 돌린 것은 아니다.
+
+### 조정자에게 넘기는 문안과 확인
+
+**ADR-026 “세트의 Git 저장소는 세트 안에서 완결된다”의 날짜 단 추가문 (3) 교체안**
+
+(3) `version`, `config`, `for-each-ref`, `fsck`, `rev-list`의 거부 문장에 git이 쓴 말은 싣지 않는다. 허용된 key의 값도 git이 표준 오류에 되풀이할 수 있다(B-L18). 어느 검사에서 멈췄는지와 실행기가 구별한 시간 초과·취소·표준 출력 한도 초과는 고정 문장으로 알린다. 디렉터리 항목에서 온 경로에 인쇄할 수 없는 문자나 잘못된 UTF-8 바이트가 있으면 경로 전체를 따옴표 안에 이스케이프해 한 줄로 쓴다. `fileDigest`의 `is not a regular file`도 같다. 거부 조건과 오류 분류는 그대로다.
+
+**RECOVERY.md “P1-004C · 전체 설치 복구 세트” 3단계에서 “저장소의 경로에”부터 “직접 돌려 본다”까지의 교체안**
+
+거부 문장은 디렉터리 항목에서 온 경로에 인쇄할 수 없는 문자나 잘못된 UTF-8 바이트가 있으면 따옴표 안에 이스케이프해 한 줄로 쓴다(`<경로> is not a regular file` 포함). 아래 `<저장소>`는 그 상대 경로다. 표시한 문자열을 shell 명령으로 실행하지 않는다.
+
+git이 쓴 말은 싣지 않는다. 봉인 전에는 `backup: git version failed`가 나올 수 있다. 저장소 검사에서 `backup: invalid or inconsistent snapshot: ` 뒤에 나오는 문장은 `<저장소> has no configuration git can read`, `<저장소> is not a repository git can read: check its configuration (git for-each-ref failed)`, `<저장소>: git fsck --strict failed`, `<저장소> does not hold every object of the signed revisions: git rev-list failed`다. `for-each-ref`는 `HEAD`나 `objects/`가 없어도 실패한다.
+
+검사가 중단되면 `backup: git version <사유>` 또는 `backup: invalid or inconsistent snapshot: <저장소>: git <검사> <사유>`가 나온다. `<검사>`는 `config`, `for-each-ref`, `fsck --strict`, `rev-list`다. `timed out`이면 호출 기한과 검사 시간(version은 기본 30초, 저장소 검사는 명령마다 10분), `was interrupted`이면 취소 여부, `produced more output than the limit`이면 해당 명령의 표준 출력 크기(기본 한도 32 MiB)를 확인한다. 이 사유만으로 손상을 단정하지 않는다. 원인을 확인한 뒤 아래 정리 절차를 따르고 다시 검사한다.
+
+직접 확인할 때는 표준 출력과 표준 오류에 설정 값이나 비밀이 나올 수 있으므로 화면에서만 보고 기록하거나 나누지 않는다. 저장소 밖에서 `git version`과 위의 `config` 목록을 본다. 목록을 끝까지 읽었고 모든 key가 허용 목록에 들며 외부 저장소를 가리키는 항목도 없을 때만 다음 검사를 한다. `repo`는 해당 저장소의 실제 절대 경로다. `PATH`에 신뢰하는 도구의 directory만 두고 저장소 밖에서 `cd /` 후 `env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 GIT_DIR="$repo" git -c core.hooksPath=/dev/null -c gc.auto=0 for-each-ref --count=1 refs/replace/`로 본다. 실패하거나 대체 ref가 나오면 멈춘다. 같은 명령의 `for-each-ref`부터 끝까지를 `fsck --strict --no-progress` 또는 `rev-list --quiet --objects --stdin`으로 바꿔 해당 검사를 한다.
+
+ref가 닿지 않는 서명된 commit은 `fsck`가 통과해도 객체가 빠질 수 있다. `rev-list`에는 봉인 때 쓰기를 멈춘 DB의 `public.config_revisions`에서 해당 `tenant_id`와 `scope_id`의 서명된 `git_commit` 모두를, 세트 검증 때는 신뢰한 digest와 대조한 manifest의 `Inventory.Revisions`에서 같은 `TenantID`와 `ScopeID`의 서명된 `GitCommit` 모두를 쓴다. 소문자 16진 40자리인 commit 하나씩만 표준 입력에 한 줄씩 주고 입력을 끝낸다. 어느 이력에서 실패하는지 보려면 한 번에 commit 하나씩 검사한다.
+
+**실행을 넘긴 것** — 수정 뒤 `scripts/test-integration.sh -v -run '^TestInventoryQuoteAllIdentifiers$'`, 위 “총괄이 실행할 검사”의 `compare`·`without`·`reorder`를 일회용 DB에서 다시 확인한다. `compare`는 통과하고 `without`은 `the name of this role needs quotes in SQL`, `reorder`는 `the database is not the one that was sealed`가 보여야 한다. `make restore-test`, `make check`, `make test-integration`, 최신 commit의 CI와 두 reviewer의 재검토도 조정자가 확인한다. 아래의 실행 기록은 이번 수정 전의 것이다.
 
 ## 조정 agent의 실행 결과 (2026-12-24)
 
