@@ -1,55 +1,84 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The state of the open pull requests, read the way BL-156's acceptance says (OPS-014, after review round 4).
+"""A dated observation of the open pull requests: what GitHub showed at 2026-12-24T13:30Z (OPS-014).
+
+This file is kept as the record of that observation and of how it was made. It is NOT the procedure of any backlog
+item, and nothing rests on what it classifies. A "no" under "needs explicit approval to merge" is NOT a
+determination that a pull request may merge without the owner's approval: it says only that the path table below
+had no row for the changed paths and that the registry class found through the branch name was `no`. Whether a
+merge needs approval is decided at merge time by holding the real diff against AGENTS.md.
+
+History: after review round 4 this tool was written into BL-156's acceptance as its reading procedure (README,
+decision 37). Review round 5 showed the limits listed below. The procedure was withdrawn (README, decision 38); the
+obligation it served is BL-270's, which waits for the owner's answer and carries what the reviewers require of any
+later reading. The tool was not extended into a classifier. After round 5 only three things changed here: this
+header, the first line of the output, and what is printed when main's owner records could not be read (it used to
+print that main "does not yet record" something it had not read).
 
 usage, from the repository root:
   git fetch origin
-  python3 context/evidence/OPS-014/open_pr_state.py --read FILE    reads GitHub (gh, read-only) and the remote refs, writes FILE
   python3 context/evidence/OPS-014/open_pr_state.py [FILE]         prints the table from FILE
                                                                    (default: open_pr_state_input.json beside this script)
+  python3 context/evidence/OPS-014/open_pr_state.py --read FILE    reads GitHub (gh, read-only) and the remote refs, writes FILE
 
-It is the dry run of a reading procedure, not a gate: nothing runs it, it writes nothing but FILE, and it changes
-nothing on GitHub. `--read` needs the `gh` CLI with the login the user made themselves; it creates no token and
-stores none. FILE holds what was read with nothing private in it: no account names, no URLs, no check or runner
-names (only how many checks ended in which result), and the "승인" section of each body with URLs removed.
+Nothing runs it, it writes nothing but FILE, and it changes nothing on GitHub. `--read` needs the `gh` CLI with the
+login the user made themselves; it creates no token and stores none. FILE holds what was read with nothing private
+in it: no account names, no URLs, no check or runner names (only how many checks ended in which result), and the
+"승인" section of each body with URLs removed (a filtered excerpt, not the body).
 
-The four parts of the procedure (BL-156, README decision 37):
+What the observation read:
  (a) the open pull requests and, for each, head, base, mergeability and check results: from GitHub
-     (`gh pr list --state open --json ...`), not from task records.
- (b) whether merging needs the owner's explicit approval: derived, not looked up. The changed paths
-     (`gh pr diff N --name-only`) are held against AGENTS.md's list of changes that need explicit approval, and the
-     `approval_required` class of the backlog items of the pull request's task is read from the registry on main.
-     Anything this cannot decide is written as needing approval, as AGENTS.md says ("애매하면 여기에 넣는다").
- (c) whether that approval exists: the body's own "승인" section is quoted, the owner instructions and decisions it
-     names are looked up among the owner records on main (context/audits/), and where main does not record what the
-     body names the line says so.
- (d) the `delivery` of a task record is the record of what has happened (merge, main's CI). It is not read here.
+     (`gh pr list --state open --json ...`).
+ (b) a derived value "needs explicit approval": the changed paths (`gh pr diff N --name-only`) held against the path
+     table below, and the `approval_required` class of the backlog items of the task named by the head branch, read
+     from the registry on main.
+ (c) the body's own "승인" section, quoted, and the owner instructions and decisions it names looked up by file name
+     among the owner records on main (context/audits/).
 
-How (b) reads a path. The list is AGENTS.md "조건을 채워도 명시 승인이 필요한 변경"; ADR-036 application
-detail 3 restates it as paths and names the text of an approved ADR among them (AGENTS.md's own sentence
-does not name ADR text: that row below rests on ADR-036):
+The path table. It was written from AGENTS.md "조건을 채워도 명시 승인이 필요한 변경" and ADR-036 application
+detail 3; it is not that list, and it was not held against this repository's files before it was used:
   db/                                                        migrations and data that is hard to take back
   policies/, prompts/, .github/, scripts/, Makefile,
-  AGENTS.md, CLAUDE.md, GEMINI.md, docs/PROJECT_CONSTITUTION.md   the gate itself
+  AGENTS.md, CLAUDE.md, GEMINI.md, docs/PROJECT_CONSTITUTION.md   the gate itself (root files only)
   docs/adr/ADR-*.md that is on the base branch                  text of an existing ADR (whether that ADR is
-                                                                approved is not read: written as needing approval)
-  docs/adr/ADR-*.md that is not on the base branch              a new ADR (ambiguous: written as needing approval)
-  go.mod, go.sum, package.json, lock files, tool-version files  a dependency or tool manifest (new or not is not
-                                                                derivable from the name: needing approval)
-  api/                                                          the public contract (breaking or not: the same)
-  deploy/                                                       a deployment definition (the same)
+                                                                approved is not read)
+  docs/adr/ADR-*.md that is not on the base branch              a new ADR
+  go.mod, go.sum, package.json, package-lock.json, pnpm-lock.yaml, yarn.lock,
+  .mise.toml, .tool-versions, .node-version                     a dependency or tool manifest
+  api/                                                          the public contract
+  deploy/                                                       a deployment definition
   a file under cmd/, internal/ or web/ that is not a test file and whose path has one of the words auth, session,
-  permission, rbac, rls, cert, pki, sign, secret, token, credential, tls, passw, key      handling named in the list
+  permission, rbac, rls, cert, pki, sign, secret, token, credential, tls, passw, key
   a file under cmd/, internal/, web/ that is not a test file, when the task has no item in the registry on main
-                                                                product code without a class (ambiguous)
-A test file (_test.go, .test.ts, .test.tsx, /testdata/) does not change the handling and is not read by the last two.
+A test file (_test.go, .test.ts, .test.tsx, /testdata/) is not read by the last two. A path with no row is "no".
 
-What it does not see: handling of authentication, secrets and the like in a file whose path has none of the words
-(that enters through the class of the task's backlog items, which was read from the content when the item was
-classed); whether a dependency line is new; whether a named instruction or decision covers this change (it finds
-the record, it does not read it against the diff); an approval the body names by an ADR's status line; an approval
-given somewhere the body does not name; pull requests whose branch is not named agent/<task>-<n> (no task, no
-class); what changed on GitHub after FILE was written. The check results are a count at the time of reading.
+Known limits. Two reviewers demonstrated these in round 5 on changed copies of the stored input (the ids are those
+of context/evidence/OPS-014/review_findings.json). None is repaired here.
+  Codex CLI M10   Missing approval evidence still ends in exit 0. An empty "승인" section prints "the section names
+                  no owner instruction or decision" and counts as produced; so does a head whose owner records could
+                  not be read. A failed read of main's owner records is now printed as not read, and still exits 0.
+                  Only an empty list of changed paths changes the exit code. The output does not tell
+                  apart: a source that could not be read, a section that is absent, a statement that approval has not
+                  been asked for, a recorded approval, and a disagreement that needs reconciling.
+  Codex CLI M14   The changed scope is not reconciled with what the task is authorised to change. When every item of
+                  the task is `no`, product code whose path has none of the words is "no": internal/enrollment/ca.go
+                  (certificate authority) and internal/identity/identity.go both come out "no".
+  Claude R5-L1    No row for mise.toml (the pattern matches .mise.toml only; this repository's file is mise.toml),
+                  vacuum-ruleset.yaml, buf.yaml, buf.gen.yaml, web/AGENTS.md, check configuration such as
+                  web/eslint.config.*, configs/, evals/: all "no". A body that says approval is needed over a diff the
+                  table reads as light prints "conditional merge" with no disagreement line (only a body lighter than
+                  the derivation is flagged). The task comes from the head branch name alone; a pull request from
+                  another repository is not told apart.
+  Claude R5-L2    "결정 N" in a body is taken for an owner decision record even where it is an ADR's decision: "ADR-018
+                  결정 5" is reported as a decision main does not record, which is untrue of main. A body that cites an
+                  approval record file (..._OWNER_APPROVAL_PR<n>.md, OWNER_APPROVALS_...) is reported as naming no
+                  instruction or decision. mergeable UNKNOWN with no checks is counted as produced. The repository
+                  read is whichever `gh` picks; it is not checked against origin (scripts/pr-audit.py checks).
+  Codex CLI L14   `--read` lists the pull requests and then asks for the changed paths by number without looking at
+                  the head again: a push in between pairs one revision's head and checks with another's paths.
+  Also not established (Codex CLI's list): whether a named instruction covers the diff (the record is found by its
+  file name, not read); an approval recorded outside the selected section; more than 200 open pull requests; what
+  changed on GitHub after FILE was written. The check results are a count at the time of reading.
 """
 import datetime, json, os, re, subprocess, sys
 
@@ -108,7 +137,7 @@ def read(path):
             'mergeable': p['mergeable'], 'merge_state': p['mergeStateStatus'], 'draft': p['isDraft'],
             'checks': checks, 'files': files, 'task': task, 'registry_items_on_main': by_task.get(task, []),
             'approval_section': approval_section(p.get('body')),
-            'audits_added_by_head': None if head_audits is None else sorted(set(head_audits) - set(data['main_audits'] or [])),
+            'audits_added_by_head': None if head_audits is None or data['main_audits'] is None else sorted(set(head_audits) - set(data['main_audits'])),
         })
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
@@ -145,8 +174,11 @@ def record(kind, n, names):
 
 def table(path):
     d = json.load(open(path, encoding='utf-8'))
-    print('open pull requests: %d. read at %s, main %s. needs-explicit-approval is derived (see the header of the tool).'
+    print('a dated observation, not a determination: %d pull requests open at %s, main %s. "needs explicit approval to merge: no" comes from a path table with known gaps and decides nothing (see the header of the tool).'
           % (len(d['pull_requests']), d['read_at_utc'], d['main']))
+    main_read = d.get('main_audits') is not None
+    if not main_read:
+        print('main\'s owner records (context/audits/ on main) were NOT READ: no line below says what main records or what a branch adds to it.')
     bad = 0
     for p in d['pull_requests']:
         print()
@@ -184,15 +216,16 @@ def table(path):
             for kind, n, sub in named:
                 what = '%s %s%s' % (kind, n, (' §' + sub) if sub else '')
                 on_main = record(kind, n, d['main_audits']); on_head = record(kind, n, p['audits_added_by_head'])
-                if on_main: state.append('explicit approval required; the section names %s, recorded on main: %s' % (what, ', '.join(on_main)))
+                if not main_read: state.append('explicit approval required; the section names %s; main\'s owner records were not read, so whether main records it is not known' % what)
+                elif on_main: state.append('explicit approval required; the section names %s, recorded on main: %s' % (what, ', '.join(on_main)))
                 elif on_head: state.append('explicit approval required; the section names %s, which main does not yet record (this pull request\'s branch adds the record: %s)' % (what, ', '.join(on_head)))
                 else: state.append('explicit approval required; the section names %s, which main does not yet record' % what)
         if need and re.search(r'high risk 목록에 드는 경로가 없다|조건부 merge 대상', sec):
             state.append('the section says no explicit approval is needed: that differs from what is derived above')
         unnamed = [a for a in (p['audits_added_by_head'] or []) if not any(a in record(k, n, [a]) for k, n, _ in named)]
-        if unnamed and need:
+        if unnamed and need and main_read:
             state.append('owner records this pull request\'s branch adds and the section does not name: %s' % ', '.join(unnamed))
-        if p['audits_added_by_head'] is None:
+        if p['audits_added_by_head'] is None and main_read:
             state.append('the head commit is not in this checkout (git fetch origin): the records its branch adds were not read')
         for s in state: print('  approval state: %s' % s)
     print()

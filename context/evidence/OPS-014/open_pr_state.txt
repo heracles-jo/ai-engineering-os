@@ -1,4 +1,4 @@
-open pull requests: 6. read at 2026-12-24T13:30Z, main b0eca3d. needs-explicit-approval is derived (see the header of the tool).
+a dated observation, not a determination: 6 pull requests open at 2026-12-24T13:30Z, main b0eca3d. "needs explicit approval to merge: no" comes from a path table with known gaps and decides nothing (see the header of the tool).
 
 #50  agent/P1-003J-1  head b5593be  base main  mergeable MERGEABLE (UNSTABLE)  checks: FAILURE 1, SUCCESS 4
   task: P1-003J. registry on main: BL-069 `merge` (READY), BL-070 `merge` (READY), BL-189 `merge` (READY)
