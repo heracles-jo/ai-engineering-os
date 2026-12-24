@@ -29,7 +29,7 @@
 | 12 | 외부 CI 검증 | (외부 CI) | 최신 commit의 CI 결과 | 실패 |
 | 13 | 기존 정책에 따른 승인과 merge | 사람 또는 조건부 merge | 누가 승인했는지, merge commit | high risk는 사람 승인 전까지 대기 |
 | 14 | 개발 결과와 실행 이력 기록 | Documentation | context 문서, 추적표, 증거, 인계 | |
-| 15 | 다음 승인된 task | Orchestrator | | Phase의 끝이면 gate의 판정과 보고: [ADR-038](adr/ADR-038.md)의 조건이 모두 채워지면 답을 기다리지 않고 다음 Phase의 첫 task, 아니면 원인을 고쳐 다시 판정(2026-12-24 전에는 "Phase의 끝이면 gate 보고와 사람 승인"이었다). P7 뒤의 release는 사람 승인 |
+| 15 | 다음 승인된 task | Orchestrator | | Phase의 끝이면 gate 보고서와 보고: Orchestrator는 gate를 판정하지 않는다. [ADR-038](adr/ADR-038.md)의 조건이 채워졌는지는 gate 보고서를 독립 reviewer 둘이 보고 판정한다. 둘 다 통과이면 Orchestrator는 결과를 보고하고 답을 기다리지 않고 다음 Phase의 첫 task를 시작하고, 아니면 원인을 고쳐 다시 판정을 받는다(2026-12-24 전에는 "Phase의 끝이면 gate 보고와 사람 승인"이었다). P7 뒤의 release는 사람 승인 |
 
 ## 지키는 것
 

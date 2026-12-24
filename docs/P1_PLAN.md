@@ -57,7 +57,7 @@ P1 gate: 두 PC virtual/real worker smoke; conflicting revisions, secret exclusi
 | 9 | **P1-006** Compose 배포와 공급망 점검 | control·db Compose(화면은 Control Plane이 낸다: D26), `dev-up`/`dev-down`, 설정 기반 배포 검증, SBOM·취약점 스캔을 CI에, Linux 실행 smoke | POL-002 · AT-002, AT-028 | Compose로 기동해 별도 Worker 연결 성공, CI에서 스캔 실행 |
 | 10 | **P1-004C** 백업 manifest와 복구 훈련 | PostgreSQL·Git 백업과 manifest, 격리 환경 복원, hash와 tenant 격리 검증, `restore-test` | POL-025, POL-026 · AT-025, AT-026 | 복원 후 통합 테스트 통과, RPO/RTO 실측 기록 |
 | 11 | **P1-001C** 인증된 WSS fallback | gRPC와 같은 schema·인증·replay·fencing 계약 | POL-004 · AT-004 | 두 전송 방식이 같은 계약 테스트를 통과 (결정 D3) |
-| 12 | **P1 gate 보고** | 위 표의 증거 수집, 두 PC smoke, latency·memory 실측 | POL-029 | 사람 승인(2026-12-24 소유자 지시 31, [ADR-038](adr/ADR-038.md): main에 반영되고 검증된 뒤에는 ADR-038 결정 2의 조건과 gate 보고서의 독립 리뷰 둘의 통과) |
+| 12 | **P1 gate 보고** | 위 표의 증거 수집, 두 PC smoke, latency·memory 실측 | POL-029 | 사람 승인(2026-12-24 소유자 지시 31, [ADR-038](adr/ADR-038.md): main에 반영되고 검증된 뒤에는 ADR-038 결정 2의 열세 조건과 gate 보고서의 독립 리뷰 둘의 통과. 조건 6에서 독립 리뷰 규칙 전의 PR #8–#17을 어떻게 보는가는 ADR-038 적용 세부 3과 한계 12) |
 
 P1에서 끝까지 증명할 수 없는 수용시험도 있다. AT-023의 "승인/중단 UI"와 AT-024의 "실행-판단-평가 연결"은 task 실행이 생기는 P3에서 완성된다. AT-025의 "파생 리빌드"는 파생 저장소가 생기는 P4다. P1에서는 해당 부분을 `PARTIAL`로 기록한다.
 

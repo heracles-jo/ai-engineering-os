@@ -1,6 +1,6 @@
 # Multi-AI 개발 정책
 
-- 근거: [ADR-020](adr/ADR-020.md), POL-006, POL-010, POL-012, POL-016, POL-020, POL-022 · 상태: **아직 적용하지 않는다.** [전환 gate](DEVELOPMENT_TRANSITION.md)를 포함한 P3→P4 전환의 조건([ADR-038](adr/ADR-038.md) 결정 5)이 모두 채워진 뒤, P4-000부터다(소유자의 사전 조건부 승인, 2026-12-24. 그 전에는 "전환 gate와 사용자의 P4 승인 뒤"였다).
+- 근거: [ADR-020](adr/ADR-020.md), POL-006, POL-010, POL-012, POL-016, POL-020, POL-022 · 상태: **아직 적용하지 않는다.** [전환 gate](DEVELOPMENT_TRANSITION.md)를 포함한 P3→P4 전환의 조건([ADR-038](adr/ADR-038.md) 결정 5)이 모두 채워지고 P4-000이 끝난 뒤부터다: P4-000 자체는 전환 전의 방식(AGENTS.md "운영 방식")으로 한다(소유자의 사전 조건부 승인, 2026-12-24. 그 전에는 "전환 gate와 사용자의 P4 승인 뒤, P4-000부터다"였다).
 - 그 전(P0–P3)의 개발 방식은 AGENTS.md의 "운영 방식"과 [ADR-018](adr/ADR-018.md)이다: Claude Code가 구현하고 Codex CLI와 새 문맥의 reviewer가 독립 리뷰한다. Codex가 구현한 변경은 Claude Code와 새 문맥의 reviewer가 독립 리뷰한다([ADR-027](adr/ADR-027.md)). 리뷰를 어떻게 진행하는지(자체 점검, 같은 commit의 reviewer 둘, 결함을 모아 수정, 바뀐 범위의 재리뷰, 반복될 때 하는 일)는 전환 전에도 뒤에도 [ADR-035](adr/ADR-035.md)다.
 
 ## Provider
