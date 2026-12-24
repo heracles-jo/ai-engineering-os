@@ -1703,9 +1703,11 @@ RA-7497a1d1	P	동-61
 RA-309f682d	N	이 문서의 번호의 규칙을 적었다는 기록이다
 RA-03fda276	N	이 문서를 고친 기록이다
 GAP-5faf97ba	P	동-3
+ADR-7f6cd3fc	N	registry의 항목의 상태에 대한 말이다(E가 무엇을 하는지를 적지 않는다)
 CAT-3b3999b8	B	"지금의 분석은 … 찾지 못했다"(검색한 범위의 기록)로 한정하고 Reference 분석 5.9를 가리킨다
 CAT-5054d4da	B	"요약으로만 본 것"과 "E의 code와 주석의 것"으로 한정하고 Reference 분석 5.4 (자)를 가리킨다
 EV-12e6a4f6	N	이 작업의 6차 리뷰와 이 README의 자리에 대한 말이다
+EV-9c949b38	N	main을 합친 일에 대한 말이다
 EV-0551de3e	P	동-22, 동-9(갈래의 표 B22가 적는 조건과 같다: main이 waiting이다, working subagent가 있다, tool이 `Agent`가 아니다)
 EV-a9d68d6e	N	훑기의 수가 무엇의 수인지에 대한 말이다
 EV-a0182cd8	N	훑기의 수에 대한 말이다
@@ -1750,3 +1752,39 @@ EV-315341e0	N	검사에 대한 말이다
 EV-10f136f8	N	절의 제목이다
 EV-152da5d7	N	훑기의 결과를 적은 방법에 대한 말이다
 EV-a32928c5	N	항의 표를 고친 범위에 대한 말이다
+EV-603b1c86	N	reviewer의 지적의 상태에 대한 말이다
+EV-e8cc024b	N	main을 합친 일에 대한 말이다
+EV-faf32395	N	main이 바꾼 파일에 대한 말이다
+EV-5ab90e35	N	registry의 항목에 대한 말이다
+EV-ce5c3ba4	N	registry의 항목의 값이다
+EV-19627575	N	registry의 항목의 목표 Phase에 대한 말이다
+EV-584a0046	N	registry의 항목의 칸에 대한 말이다
+EV-bbd63c75	N	registry의 항목의 글에 대한 말이다(AEOS의 요구사항에 대한 말이다)
+EV-ab4957a4	N	registry의 항목이 무엇인지에 대한 말이다
+EV-80c37a0a	N	registry의 항목의 글이 승인하지 않는 것에 대한 말이다(E가 무엇을 하는지를 적지 않는다)
+EV-612777ec	N	감사 보고를 고친 일에 대한 말이다
+EV-a6f48502	N	task 기록에 대한 말이다
+EV-0433da43	N	검사의 범위에 대한 말이다
+EV-a4c93452	N	검사가 보는 것에 대한 말이다
+EV-d26d8256	N	검사가 보지 않는 것에 대한 말이다
+EV-87599785	N	검사에 주는 base에 대한 말이다
+EV-b7f3ea62	N	검사에 주는 base에 대한 말이다
+EV-0dbd8dc4	N	장부에 대한 말이다
+EV-e93bb223	N	훑기의 결과를 고친 기록이다
+EV-cd4896c2	N	훑기의 결과에 대한 말이다
+EV-81d4e966	N	훑기의 수가 말하지 않는 것을 가리키는 말이다
+EV-f063f564	N	읽은 범위가 달라지지 않았다는 기록이다
+EV-409f87e1	N	인용이 읽은 범위 안이라는 대조의 결과다(인용의 대조가 본다)
+EV-a03ab857	N	이 작업이 문서에서 지운 줄에 대한 말이다
+EV-407aa6e5	N	이 README의 표에 대한 말이다
+EV-410766ef	N	검사를 돌린 tree에 대한 말이다
+EV-890afced	N	돌리지 않은 검사에 대한 말이다
+EV-6a4fd2fa	N	검사의 결과다
+EV-44bfbdb4	N	registry의 검사의 결과다
+EV-6a8535c3	N	registry의 대조의 결과다
+EV-119970c2	N	registry의 대조의 결과다
+EV-f5a37901	N	task 목록의 대조의 결과다
+EV-38cb7c1a	N	검사의 결과다
+EV-0e9b41b8	N	이 작업이 고친 줄에 대한 말이다
+EV-74505363	N	이 작업이 고친 칸에 대한 대조의 결과다
+EV-354ae8d6	N	돌리지 않은 검사에 대한 말이다

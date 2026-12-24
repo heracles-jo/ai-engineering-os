@@ -16,12 +16,12 @@
 3. tables of the other documents changed
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md: tables 0, rows with a wrong column count 0
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md: tables 0, rows with a wrong column count 0
-  context/evidence/OPS-015/README.md: tables 37, rows with a wrong column count 0
+  context/evidence/OPS-015/README.md: tables 40, rows with a wrong column count 0
   docs/TASK_CATALOG.md: tables 1, rows with a wrong column count 0
   docs/adr/ADR-039.md: tables 5, rows with a wrong column count 0
   docs/architecture/COMMAND_CENTER_GAP.md: tables 19, rows with a wrong column count 0
 4. relative links of the documents changed
-  relative links 196, dead 0
+  relative links 201, dead 0
 5. sentences quoted from owner instructions 34 and 35
   quotes 36, not in the recorded text 0, not used in a document 0
 6. tasks named for Reference E
@@ -30,9 +30,14 @@
   rounds [(1, '04806ee', [('Claude (새 문맥)', 'FAIL'), ('Codex CLI', 'FAIL')]), (2, '857d687', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (3, '6a24eab', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (4, '720a888', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (5, 'c035415', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')]), (6, '07d32a6', [('Claude (새 문맥)', 'PASS'), ('Codex CLI', 'FAIL')])]
   findings 59 [(('Claude (새 문맥)', 'low'), 22), (('Claude (새 문맥)', 'medium'), 1), (('Codex CLI', 'low'), 16), (('Codex CLI', 'medium'), 20)], observations 27: well formed
   status the reviewers gave in round 6 to earlier findings: [(('Claude (새 문맥)', 'closed'), 18), (('Claude (새 문맥)', 'open'), 2), (('Codex CLI', 'closed'), 28), (('Codex CLI', 'open'), 3)]
-  author dispositions: [('closed_by_reviewer', 46), ('fixed', 11), ('not_in_this_batch', 2)]
+  author dispositions: [('closed_by_reviewer', 46), ('fixed', 13)]
   statement rows [78, 36, 36, 4, 2], the summary line says [78, 36, 36, 4, 2]
-8. paths changed since b0eca3d
+8. paths changed since e0dfb15
+  context/ACTIVE_TASKS.yaml   (record file)
+  context/BACKLOG.yaml   (record file)
+  context/HANDOFF.md   (record file)
+  context/PROJECT_STATUS.md   (record file)
+  context/audits/2026-12-23_BACKLOG_AUDIT.md   (record file)
   context/audits/2026-12-24_OWNER_INSTRUCTION_34.md
   context/audits/2026-12-24_OWNER_INSTRUCTION_35.md
   context/evidence/OPS-015/README.md
@@ -60,6 +65,11 @@
   docs/adr/ADR-039.md
   docs/architecture/COMMAND_CENTER_GAP.md
   docs/architecture/REFERENCE_ANALYSIS.md
+  context/ACTIVE_TASKS.yaml: +60 -0
+  context/BACKLOG.yaml: +117 -0
+  context/HANDOFF.md: +8 -2
+  context/PROJECT_STATUS.md: +1 -0
+  context/audits/2026-12-23_BACKLOG_AUDIT.md: +64 -9
   docs/TASK_CATALOG.md: +3 -1
   docs/adr/ADR-039.md: +62 -0
   docs/architecture/COMMAND_CENTER_GAP.md: +48 -0
@@ -120,8 +130,8 @@
   결과가 적히지 않은 문장: 0
   RESULT: PASS
   대상: 작업 tree
-  뽑은 문장: 1317
-  E에 대한 문장이 아니다(N): 896
+  뽑은 문장: 1349
+  E에 대한 문장이 아니다(N): 928
   E에 대한 문장: 421
     줄로 받쳐진다(S): 147
     한정하는 꼴이다(B): 146
@@ -148,4 +158,11 @@
   conclusions.tsv: rows naming items 67, naming none 3; what was done after round 5: 가리키는 글로 바꿨다 16, 가리키는 글로 바꾸고 항을 좁혔다 36, 항을 좁혔다 11, 그대로 두었다 7; rows with a wrong word 0; items no conclusion rests on 0; conclusion ids the item table names that do not exist 0; the summary line says [70, 67, 3, 16, 36, 11, 7]
   working tree list: "backed by lines" outside 5.1-5.5 and 5.7: 0; "points to an item" 128, naming no item or an unknown one 0
   uses of (b) in section 5: 33; b_uses.tsv rows 33 (읽는 일에 붙였다 22, 표시의 뜻을 적거나 붙이지 않는다고 적은 자리 11; fixed this round 9), numbering, words and quoted text: ok; the summary line says [33, 22, 11, 9]
+14. the record application (after review round 6)
+  BL-271: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P6
+  BL-272: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P3
+  BL-273: an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target P2
+  items whose source_task is OPS-015: BL-271, BL-272, BL-273
+  task OPS-015: status IN_REVIEW; delivery implemented YES, tested YES, pr YES, ci PENDING, review PENDING, approval YES, merged NO, main_verified NO; the review value names the heads of rounds 1, 2, 3, 4, 5, 6: yes
+  record files that do not name the task: 0; item ids missing from ADR-039, the README or the gap analysis: 0
 RESULT: PASS

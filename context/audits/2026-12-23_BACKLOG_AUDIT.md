@@ -1,6 +1,6 @@
 # backlog 소급 감사 (2026-12-23, OPS-009)
 
-소유자 지시 23([원문](2026-12-23_OWNER_INSTRUCTION_23.md)) §1–§3, §5, §13에 따라 P0부터 지금까지 끝내지 않고 남긴 일을 모아 `main`(06ebcd3)에 대어 본 결과다. 2026-12-24에 PR #45(P1-003E)가 `main`에 들어와(dde676b) 그 merge가 바꾼 사실만 다시 보았고(아래 "증분 확인"), 같은 날 이 변경의 독립 리뷰 둘이 낸 지적에 따라 분류를 다시 보았다(아래 "독립 리뷰 뒤의 재분류"). 그 뒤 P1 gate 보고서의 PR #49가 `main`에 들어와(124cfa4) 그것을 합치고, 둘째 독립 리뷰의 지적을 원인 분석에 따라 고쳤으며, 같은 날 온 소유자 지시 26([원문](2026-12-24_OWNER_INSTRUCTION_26.md))을 반영했다(아래 "3차 수정"). 그 뒤 PR #37(OPS-007의 나머지)이 `main`에 들어와(cb37a8b) 그것을 합치고, 셋째 독립 리뷰의 지적을 다시 한 원인 분석에 따라 고쳤다(아래 "4차 수정"). 넷째 독립 리뷰 뒤에는 판단의 단위를 항목에서 묶음의 줄과 구절로 내려 다시 고쳤다(아래 "5차 수정"). 다섯째 독립 리뷰 뒤에는 기록 옆에 적은 읽기가 아니라 실제로 걸리는 수용 기준 자체를 고쳤다(아래 "6차 수정"). 여섯째 독립 리뷰 뒤에는 READY인 항목이 드는 도구가 읽는 입력까지 읽어, 원격에 없는 입력을 읽는 일 하나를 나눴다(아래 "7차 수정"). 일곱째 독립 리뷰는 두 reviewer 모두 통과였고, 그 사이에 소유자 지시 31(Phase 전환의 사전 조건부 승인, ADR-038)이 PR #51로 `main`에 들어와(05edcbb) 그것을 합치고 수동 전환을 지금의 사실로 적던 문장을 맞췄다(아래 "main 병합과 ADR-038 맞춤"). 그 뒤 PR #52(OPS-013)가 `main`에 들어와(b0eca3d) 그 변경이 낸 backlog 변경 목록을 task OPS-014가 registry에 반영했다(아래 "task OPS-014의 반영"). 이 문서의 표와 수는 그 뒤의 registry에서 낸 것이다(수는 `context/evidence/OPS-009/registry_rules_check.py`가 registry에서 다시 세어 이 문서의 문장과 견준다). 항목의 원본은 [`context/BACKLOG.yaml`](../BACKLOG.yaml)이고 이 문서는 그때의 보고서다: 뒤에 상태가 바뀌면 registry가 맞고 이 문서는 고치지 않는다. 관리 방식은 [ADR-036](../../docs/adr/ADR-036.md)이 정한다.
+소유자 지시 23([원문](2026-12-23_OWNER_INSTRUCTION_23.md)) §1–§3, §5, §13에 따라 P0부터 지금까지 끝내지 않고 남긴 일을 모아 `main`(06ebcd3)에 대어 본 결과다. 2026-12-24에 PR #45(P1-003E)가 `main`에 들어와(dde676b) 그 merge가 바꾼 사실만 다시 보았고(아래 "증분 확인"), 같은 날 이 변경의 독립 리뷰 둘이 낸 지적에 따라 분류를 다시 보았다(아래 "독립 리뷰 뒤의 재분류"). 그 뒤 P1 gate 보고서의 PR #49가 `main`에 들어와(124cfa4) 그것을 합치고, 둘째 독립 리뷰의 지적을 원인 분석에 따라 고쳤으며, 같은 날 온 소유자 지시 26([원문](2026-12-24_OWNER_INSTRUCTION_26.md))을 반영했다(아래 "3차 수정"). 그 뒤 PR #37(OPS-007의 나머지)이 `main`에 들어와(cb37a8b) 그것을 합치고, 셋째 독립 리뷰의 지적을 다시 한 원인 분석에 따라 고쳤다(아래 "4차 수정"). 넷째 독립 리뷰 뒤에는 판단의 단위를 항목에서 묶음의 줄과 구절로 내려 다시 고쳤다(아래 "5차 수정"). 다섯째 독립 리뷰 뒤에는 기록 옆에 적은 읽기가 아니라 실제로 걸리는 수용 기준 자체를 고쳤다(아래 "6차 수정"). 여섯째 독립 리뷰 뒤에는 READY인 항목이 드는 도구가 읽는 입력까지 읽어, 원격에 없는 입력을 읽는 일 하나를 나눴다(아래 "7차 수정"). 일곱째 독립 리뷰는 두 reviewer 모두 통과였고, 그 사이에 소유자 지시 31(Phase 전환의 사전 조건부 승인, ADR-038)이 PR #51로 `main`에 들어와(05edcbb) 그것을 합치고 수동 전환을 지금의 사실로 적던 문장을 맞췄다(아래 "main 병합과 ADR-038 맞춤"). 그 뒤 PR #52(OPS-013)가 `main`에 들어와(b0eca3d) 그 변경이 낸 backlog 변경 목록을 task OPS-014가 registry에 반영했다(아래 "task OPS-014의 반영"). 그 반영(PR #53)이 `main`에 들어온 뒤(e0dfb15), 소유자 지시 35에 따른 Reference E의 분석(task OPS-015)이 낸 backlog 후보 셋을 항목으로 적었다(아래 "task OPS-015의 반영"). 이 문서의 표와 수는 그 뒤의 registry에서 낸 것이다(수는 `context/evidence/OPS-009/registry_rules_check.py`가 registry에서 다시 세어 이 문서의 문장과 견준다). 항목의 원본은 [`context/BACKLOG.yaml`](../BACKLOG.yaml)이고 이 문서는 그때의 보고서다: 뒤에 상태가 바뀌면 registry가 맞고 이 문서는 고치지 않는다. 관리 방식은 [ADR-036](../../docs/adr/ADR-036.md)이 정한다.
 
 이 감사는 작성한 agent의 일이다. 독립 리뷰는 따로 받는다.
 
@@ -35,15 +35,15 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 
 | 항목 | 수 | 무엇을 센 것인가 |
 |---|---|---|
-| 전체 발견 항목 | 270 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를 더했다), 항목 안에 묶인 개별 지적·한계는 1361개다. 후보 9개는 등록하지 않았다(아래) |
+| 전체 발견 항목 | 273 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task OPS-015의 반영이 3개를 더했다), 항목 안에 묶인 개별 지적·한계는 1364개다. 후보 9개는 등록하지 않았다(아래) |
 | 이미 해결된 항목 | 18 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
-| 실제 미해결 항목 | 225 | READY 27, PARTIALLY_IMPLEMENTED 3, SCHEDULED 73, BLOCKED 22, NEEDS_APPROVAL 100. 우선순위: Critical 2, High 41, Medium 89, Low 88, Enhancement 5 |
+| 실제 미해결 항목 | 228 | READY 27, PARTIALLY_IMPLEMENTED 3, SCHEDULED 73, BLOCKED 22, NEEDS_APPROVAL 103. 우선순위: Critical 2, High 41, Medium 89, Low 88, Enhancement 8 |
 | 자동 개발 편입 항목 | 44 | 개발 task를 가리키는 열린 항목. task는 24개다: "제안(승인 전)"에서 바꾼 것 9, 새로 만든 것 9, 이미 있던 것 6(OPS-005, P1-003F, P1-003G, P1-003H, P1-003J, P1-GATE: P1-003J는 총괄 agent가 2026-12-24에 시작했다. OPS-007은 이 수에서 빠졌다: 그 task를 가리키던 BL-151이 task OPS-014의 변경에서 닫혔다). task OPS-014의 반영이 더한 항목은 이 수에 없다: 그 항목들의 task는 task catalog의 P2–P7의 줄이고 아직 `context/ACTIVE_TASKS.yaml`의 개발 task가 아니다(registry 규칙 2). 그 가운데 BL-073은 NEEDS_APPROVAL이다: task P1-003G가 있으나 구현은 설계 승인 뒤다 |
-| P2 개발 예정 항목 | 103 | 열린 항목 가운데 목표 Phase가 P2 |
-| P3 개발 예정 항목 | 23 | 목표 Phase가 P3 |
-| P4 이후 개발 예정 항목 | 32 | P4 10, P5 6, P6 1, P7 15 |
-| 별도 사용자 승인이 필요한 항목 | 100 + 64 | 시작하기 전에 결정이 필요한 것 100: 모두 NEEDS_APPROVAL이고 "승인 대기"의 수는 이 하나다(아래의 일괄 요청. 목표 Phase가 P1인 것 31, 뒤 Phase의 것 65, 관련 module을 바꿀 때의 것 4). 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 64 |
+| P2 개발 예정 항목 | 104 | 열린 항목 가운데 목표 Phase가 P2 |
+| P3 개발 예정 항목 | 24 | 목표 Phase가 P3 |
+| P4 이후 개발 예정 항목 | 33 | P4 10, P5 6, P6 2, P7 15 |
+| 별도 사용자 승인이 필요한 항목 | 103 + 64 | 시작하기 전에 결정이 필요한 것 103: 모두 NEEDS_APPROVAL이고 "승인 대기"의 수는 이 하나다(아래의 일괄 요청. 목표 Phase가 P1인 것 31, 뒤 Phase의 것 68, 관련 module을 바꿀 때의 것 4). 개발은 시작할 수 있고 그 PR의 merge에 명시 승인이 필요한 것 64 |
 | 조사하지 못한 범위 | 11 | 아래 "조사하지 못한 범위"의 열한 가지 |
 
 그 밖의 수: 목표 Phase가 P1인 열린 항목 49, "관련 모듈 변경 시" 16. ACCEPTED_LIMITATION 16, REJECTED 1.
@@ -809,6 +809,55 @@ NEEDS_APPROVAL이 열하나 는 것은 새 `decision` 항목 열둘(BL-236, BL-2
 - 보존 검사가 읽는 손으로 적는 표(`context/evidence/OPS-009/conservation_map.json`)에 줄 다섯을 더했다: BL-098의 후보의 줄 `windows-stat`이 BL-035에 있다는 것과 그 까닭, 그리고 독립 리뷰 1차 뒤에 옮긴 줄의 넷(BL-224의 후보의 줄이 BL-116과 BL-138에 있다는 것, `/workers update/drain`의 줄을 둘로 가른 것, BL-123의 수용 기준의 첫 문장이 BL-267로 간 것). 독립 리뷰 2차 뒤에 셋을 더했다(BL-091의 후보 둘의 줄이 BL-268에, BL-058의 후보의 줄 하나가 BL-269에 있다는 것과 그 까닭). 독립 리뷰 3차 뒤에 그 셋을 뺐다: 같은 것을 registry의 옮긴 구절의 기록(BL-091과 BL-058의 `source_acceptance`의 `moved`)으로 적어 손으로 적는 말이 필요 없게 되었다(지금의 표는 `main`의 것에 다섯을 더하고 넷을 뺀 것이다). BL-123의 그 문장이 BL-267에서 소유자의 답의 한 갈래가 되었다는 것을 같은 표에 적었다. BL-151을 닫으면서 그 항목의 줄 넷이 "더는 필요하지 않다"고 걸려 뺐다(뺀 글 그대로: `context/evidence/OPS-014/conservation_map_removed.json`). 독립 리뷰 5차 뒤에 줄 하나를 더했다: BL-156의 수용 기준의 둘째 문장이 둘로 갈려 앞 절은 그 항목에 남고 뒤 절("HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다")이 BL-270으로 갔다는 것.
 - 검사가 보지 못하는 것: 새 항목과 고친 항목의 `approval_reason`·`approval_basis`·`protected_reading`·`authorization_reading`은 작성자의 읽기다(ADR-036 한계 15). 검사는 인용한 글이 그 줄에 있는지와 이름마다 읽기가 있는지를 보고, 그 글이 그 일을 정말 덮는지는 보지 않는다. 그것은 독립 리뷰가 본다.
 
+## task OPS-015의 반영 (2026-12-25, `main` e0dfb15)
+
+PR #53(OPS-014)이 2026-12-25에 `main`에 들어왔다(e0dfb15). 그 `main`을 합친 뒤, 소유자 지시 35([원문](2026-12-24_OWNER_INSTRUCTION_35.md))에 따라 Reference E(Claude Code Agent Monitor)를 분석한 task OPS-015(PR #54)가 낸 backlog 후보 셋을 ADR-036(결정 6, 적용 세부 3·5)과 registry의 규칙대로 항목으로 적었다. 지시 35 §6: "기존 요구사항을 넘어서는 신규 기능은 기존 Backlog 및 승인 정책에 따라 분류한다." 이 절은 작성한 agent의 일이고 독립 리뷰는 따로 받는다. 앞 절("task OPS-014의 반영")의 표에서 "지금"은 그 반영 때의 수다.
+
+### 무엇을 했는가 (OPS-015)
+
+- **새 항목 셋**(BL-271, BL-272, BL-273). 셋 다 Reference E의 분석에서 나온 것 가운데 하위 요구사항에 없는 기능이다(ADR-039 "Reference E의 추가" 5). 새 제품 요구사항이어서 `decision`이고 상태는 NEEDS_APPROVAL이다: 개발 task를 가리키지 않고, 소유자의 답 전에는 구현을 시작하지 않는다. BL-272에는 webhook으로 밖에 보내는 것(외부 전송)의 물음이 따로 들어 있다.
+- **목표 Phase는 묻는 때의 목표다.** 후보의 기록(`context/evidence/OPS-015/README.md`의 "backlog 후보")은 목표가 소유자의 답에 달렸다고 적고 가장 가까운 자리를 들었다. registry는 열린 항목마다 목표 Phase를 적게 하므로, 그 가까운 자리 가운데 물음을 낼 task가 있는 Phase로 적었다: BL-271은 P6(독립된 Observability 화면을 계획할 때), BL-272는 P3(watchdog의 조치의 정책을 계획할 때), BL-273은 P2(세션의 목록 화면을 계획할 때). 소유자가 다르게 정하면 그때 고친다.
+- **기존 항목은 하나도 고치지 않았다**(merge한 `main`의 registry와 항목마다, 칸마다 견주었다: 달라진 것은 새 항목 셋과 `incremental_checks`의 한 줄뿐이다).
+- **Worker가 provider의 hook을 받는 길은 항목으로 만들지 않았다.** 정해진 것도 승인된 것도 없는 설계의 질문이고, 답이 나는 자리와 그 길에 걸리는 별도 승인은 ADR-039 "Reference E의 추가" 4의 표 아래 문단이 적는다. 새 항목 셋도, BL-077과 BL-227도 그 길을 승인하지 않는다.
+- task OPS-015의 기록을 `context/ACTIVE_TASKS.yaml`에 더했다(IN_REVIEW. `delivery`의 여덟 값). 그 task의 `backlog_ids`는 없다: 새 항목 셋은 소유자의 결정을 기다리는 항목이어서 개발 task를 가리키지 않는다(registry 규칙 7).
+
+### 새 항목 (3)
+
+| ID | 내용 | 승인 | 상태 | 우선순위 | 목표 Phase |
+|---|---|---|---|---|---|
+| BL-271 | Reference E의 분석에서 나온 분석 화면 일곱(tool event 사이의 전이, model의 위임, 오류의 전파, subagent의 … | `decision` | NEEDS_APPROVAL | Enhancement | P6 |
+| BL-272 | Reference E의 분석에서 나온 "사용자가 만드는 알림 규칙과 webhook 전달"은 하위 요구사항에 없다: 제품 요구사항으로 들일지, … | `decision` | NEEDS_APPROVAL | Enhancement | P3 |
+| BL-273 | Reference E의 분석에서 나온 Kanban 꼴의 화면(session이나 agent를 상태의 열로 나누어 보는 board)은 UI 명세의 … | `decision` | NEEDS_APPROVAL | Enhancement | P2 |
+
+### 수의 변화 (e0dfb15 → 지금)
+
+| | 반영 전 (`main` e0dfb15) | 지금 |
+|---|---|---|
+| 전체 | 270 | 273 |
+| 열린 것 | 225 | 228 |
+| READY | 27 | 27 |
+| PARTIALLY_IMPLEMENTED | 3 | 3 |
+| SCHEDULED | 73 | 73 |
+| BLOCKED | 22 | 22 |
+| NEEDS_APPROVAL (= `decision`) | 100 | 103 |
+| 그 가운데 목표 Phase가 P1 / 뒤 Phase / module 변경 때 | 31 / 65 / 4 | 31 / 68 / 4 |
+| 열린 `merge` | 64 | 64 |
+| 열린 `no` | 61 | 61 |
+| VERIFIED_DONE | 18 | 18 |
+| ACCEPTED_LIMITATION | 16 | 16 |
+| REJECTED | 1 | 1 |
+| Critical / High / Medium / Low / Enhancement | 2 / 41 / 89 / 88 / 5 | 2 / 41 / 89 / 88 / 8 |
+| 목표 Phase P1 / P2 / P3 / P4 / P5 / P6 / P7 / module 변경 때 | 50 / 103 / 23 / 10 / 6 / 1 / 15 / 17 | 50 / 104 / 24 / 10 / 6 / 2 / 15 / 17 |
+| 개발 task를 가리키는 열린 항목 | 44 | 44 |
+| 항목 안에 묶인 줄 | 1361 | 1364 |
+
+는 수는 모두 새 항목 셋의 것이다: 전체, 열린 것, NEEDS_APPROVAL, 뒤 Phase의 결정, Enhancement, 묶인 줄이 셋씩 늘었고, 목표 Phase는 P2, P3, P6이 하나씩 늘었다.
+
+### 검사와 검사가 보지 못하는 것 (OPS-015)
+
+- `context/evidence/OPS-009/registry_rules_check.py`: 규칙 스물일곱, 걸린 것 0(`main` e0dfb15에서도 0). `context/evidence/OPS-009/conservation_check.py`: 걸린 것 0. 두 script와 손으로 적는 표(`conservation_map.json`)는 고치지 않았다. 새 flag도 새 예외도 없다. 돌린 명령과 결과: `context/evidence/OPS-015/README.md`의 "돌린 검사와 결과".
+- 검사가 보지 못하는 것: 새 항목의 분류(`decision`), 목표 Phase, `approval_reason`, 관련 요구사항의 ID는 작성자의 읽기다(ADR-036 한계 12, 15). 검사는 칸이 있는지와 값의 꼴, 그리고 이 문서와 HANDOFF와 PROJECT_STATUS의 수가 registry에서 다시 센 수와 같은지를 본다. 그 읽기가 맞는지는 독립 리뷰가 본다.
+
 ## 이름으로 확인한 것 (지시 23 §2)
 
 아래의 상태는 2026-12-23에 `main`(06ebcd3)에서 명령을 돌려 본 것이다("READY → 개발 task"는 그때의 분류다: 지금의 상태는 전체 표와 registry에 있다). N26·N27·N46의 행은 2026-12-24에 `main`(dde676b)에서 다시 보았고, P1-004H와 P1-003D의 후속의 행은 그때 다시 확인해 그대로였다. 명령과 출력은 [`context/evidence/OPS-009/named_checks.txt`](../evidence/OPS-009/named_checks.txt)에 있다.
@@ -839,9 +888,9 @@ NEEDS_APPROVAL이 열하나 는 것은 새 `decision` 항목 열둘(BL-236, BL-2
 
 ## 소유자의 승인이 필요한 것 (일괄)
 
-### 시작하기 전에 결정이 필요한 것 (100)
+### 시작하기 전에 결정이 필요한 것 (103)
 
-권장안은 agent의 의견이다. 답이 오기 전에는 시작하지 않고 개발 task로 편입하지 않는다. 모두 NEEDS_APPROVAL이다(ADR-036 적용 세부 3). 목표 Phase가 P1인 31개는 지금 답할 수 있는 것이고, 나머지 69개는 뒤 Phase의 것(65)과 관련 module을 바꿀 때의 것(4)이다: 지금 답해도 되고, 답이 없으면 그 Phase의 계획을 세울 때 설계안과 함께 다시 모아서 묻는다(그때까지 그 Phase의 task 목록에 넣지 않는다). 받아들인 한계인지를 묻는 22개(BL-003, BL-004, BL-005, BL-040, BL-062, BL-098, BL-104, BL-105, BL-106, BL-125, BL-134, BL-143, BL-154, BL-159, BL-162, BL-169, BL-171, BL-172, BL-173, BL-186, BL-187, BL-215: 3차 수정과 4차 수정에서 다시 연 것을 포함한다)은 BL-088의 물음 하나로 함께 답할 수 있다.
+권장안은 agent의 의견이다. 답이 오기 전에는 시작하지 않고 개발 task로 편입하지 않는다. 모두 NEEDS_APPROVAL이다(ADR-036 적용 세부 3). 목표 Phase가 P1인 31개는 지금 답할 수 있는 것이고, 나머지 72개는 뒤 Phase의 것(68)과 관련 module을 바꿀 때의 것(4)이다: 지금 답해도 되고, 답이 없으면 그 Phase의 계획을 세울 때 설계안과 함께 다시 모아서 묻는다(그때까지 그 Phase의 task 목록에 넣지 않는다). 받아들인 한계인지를 묻는 22개(BL-003, BL-004, BL-005, BL-040, BL-062, BL-098, BL-104, BL-105, BL-106, BL-125, BL-134, BL-143, BL-154, BL-159, BL-162, BL-169, BL-171, BL-172, BL-173, BL-186, BL-187, BL-215: 3차 수정과 4차 수정에서 다시 연 것을 포함한다)은 BL-088의 물음 하나로 함께 답할 수 있다.
 
 | ID | 우선순위 | 목표 Phase | 내용 | 왜 승인이 필요한가 | 권장 |
 |---|---|---|---|---|---|
@@ -919,6 +968,7 @@ NEEDS_APPROVAL이 열하나 는 것은 새 `decision` 항목 열둘(BL-236, BL-2
 | BL-260 | Low | P2 | Synology NAS를 세션 없는 Linux에서의 Worker 검증에 써도 되는지와 맞는지가 열려 있다 | 소유자의 장비를 검증에 쓰는 것은 소유자만 답할 수 있다(BL-184와 같은 꼴). 그 장비에 Worker를 설치해 돌리는 것은 소유자의 장비의 상태를 바꾼다 | VM 단계(BL-251)의 결과를 본 뒤에 묻는다. VM이 세션 없는 Linux의 0600 보관과 등록·접속·설정 적용을 이미 보였으면 NAS에서 더 얻는 것은 amd64의 실장비라는 것뿐이다. 권장은 agent의 의견이다. Phase gate를 막지 않는다(ADR-040 결정 8). 2026-12-24: 등록했다(OPS-014). 목록의 N-11의 (다)다: (가)·(나)(BL-243, 목표 P7)와 목표 Phase가 달라 나눴다. BL-047(P2)이 이 답을 기다린다. 2026-12-24(OPS-014, 독립 리뷰 1차 뒤): 활성화 조건이 앞선 것으로 든 BL-251을 dependencies에 적었다(독립 리뷰 1차의 Codex CLI M6과 그 뒤의 훑기(새 항목 서른둘의 활성화 조건과 수용 기준이 앞선 것으로 이름한 항목·task가 dependencies에 있는가)). 승인 구분과 상태는 그대로다. |
 | BL-077 | Enhancement | P2 | 승인된 실행 파일(Skill·MCP·hook)의 동기화는 승인 절차가 생긴 뒤다 | 새 제품 요구와 보안 정책(실행 파일 승인 절차) | 지금은 정하지 않는다. 승인 절차(실행 파일의 승인)가 생긴 뒤 범위와 승인 흐름을 소유자가 정한다. P2의 adapter는 실행 파일을 옮기지 않는다. 2026-12-24: 상태를 NEEDS_APPROVAL로 고쳤다. 소유자의 결정이 먼저인 항목은 목표 Phase가 뒤여도 개발에 편입되는 상태(SCHEDULED, BLOCKED)로 두지 않는다(ADR-036 적용 세부 3). 언제 묻는지는 목표 Phase와 시작 조건이 말한다. 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 그대로다(목록 3절, ADR-039 "별도 승인으로 남는 것" 8). task catalog의 P2-015는 목록만 보이고 승인 절차는 P2-005가 만든다: 이 항목은 그 절차에 기대는 배포의 결정이고 그 두 task의 선행 조건이 아니다. |
 | BL-112 | Enhancement | P2 | 없는 화면: tenant 만들기, 구성원 관리, 세션 만료 표시, 등록 명령의 gateway 주소 | 새 제품 요구사항, 권한 모델(구성원 관리 API), 공개 계약의 추가 | tenant 만들기와 구성원 관리는 P7-001과 함께, 세션 만료 표시와 등록 명령의 gateway 주소는 P2의 화면 작업 때. 새 화면은 새 제품 요구사항이라 넣을지 소유자가 정한다. 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 목표 Phase는 P2 그대로 두었다(목록 3절). 목록은 이 일을 task catalog의 P7-001(Administration)의 설계 선행으로 이었고, registry는 열리는 조건을 "사용자가 범위와 Phase를 정한 뒤"로 적는다: 소유자가 범위와 Phase를 정하면 그 답대로 고친다. 그 전에 적는 것은 하나다: task catalog의 P2-014는 이 화면(tenant 만들기, 구성원 관리)을 만들지 않는다. |
+| BL-273 | Enhancement | P2 | Reference E의 분석에서 나온 Kanban 꼴의 화면(session이나 agent를 상태의 열로 나누어 보는 board)은 UI 명세의 화면 열아홉에 없다: 기존 화면의 … | 새 화면을 들이는 것은 새 제품 요구사항이다(지시 23 §6, ADR-036 적용 세부 3). UI 명세의 화면 열아홉에 그 꼴의 화면이 없다: 보기 방식으로 둘지 새 화면으로 둘지는 소유자가 정한다 | (가). 세션의 목록 화면을 계획할 때 보기 방식의 하나로 물어, 새 화면을 늘리지 않는다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P2-014, P3-008)이고 세션의 목록 화면이 먼저 생기는 쪽(P2)으로 적었다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). |
 | BL-061 | High | P3 | P3의 Assign·Cancel이 durable update와 stream을 쓰기 전에: stream send마다의 시간 제한, 갱신 인증서 하나로만 검증한 durable … | database migration(worker_control_updates의 꼴)과 공개 계약(worker.proto)의 변경이 든다(지시 23 §6) | 지금은 정하지 않는다. P3의 Assign·Cancel을 설계할 때 그 ADR에 migration과 계약 변경을 적어 승인을 요청한다. 2026-12-24: 승인 필요 여부를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다. 일의 내용에 지시 23 §6이 명시 승인으로 남긴 것이 들어 있으면 목표 Phase와 상관없이 그렇게 적는다(ADR-036 적용 세부 3). 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 그대로다(목록 3절). task catalog의 P3-003의 것이다. P2의 단일 run message는 초안 `Assignment`·`Cancel`을 쓰지 않으므로 이 항목을 P2로 당기지 않았다. 2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P3-001의 설계안을 더했다(독립 리뷰 3차 뒤에 모든 칸의 순서 문장을 훑은 결과): 활성화 조건이 "P3-001에서 … 설계할 때(설계안이 먼저다)"라고 적는데 dependencies가 비어 있었다. 승인 구분과 상태는 그대로다. |
 | BL-073 | High | P3 | N27(ADR-034 한계 15): 여러 PC가 같은 scope에 번갈아 쉬지 않고 게시하면 한 PC의 게시가 받아들여지는 시간에 상한이 없다 | 서버가 게시를 받는 규칙(head 위에서만 받는 것)과 그 계약을 바꾸는 설계가 필요하다. 소유자가 정한 조건이다: "서버 계약 변경이 필요하면 별도 설계 승인 요청"(지시 22 §1, 지시 23 §7) | P3에서 설계안(ADR)을 먼저 내고 그 설계의 승인을 받은 뒤 구현한다. 설계안을 쓰는 일(task P1-003G의 첫 단계)은 승인 전에 할 수 있다. 우선순위 High, 목표 P3, 완료 목표(P3 종료 전, 여러 Agent가 공유 workspace를 운영하기 전)는 소유자가 정한 값 그대로다. 2026-12-24: 승인 필요 여부의 표기를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다(소유자의 문장은 그대로이고 그것을 적는 낱말을 무거운 쪽으로 고친 것이다: ADR-036 적용 세부 3). task P1-003G는 소유자의 지시로 등록된 그대로 있다. |
 | BL-166 | High | P3 | ADR-020 C3·C6·C8: POL-027의 최초 도입 Phase(P5)와 자체 project 등록(P4-000)의 순서, "제한된 self-development"의 해석, 경미한 작업의 리뷰 | 확정 정책(POL-027의 도입 Phase)의 해석 또는 변경이다. / 개발 주체 전환의 조건은 소유자 결정이다(ADR-020). / 확정 정책(POL-029)의 해석이다. / 독립 리뷰와 merge 조건(gate)의 변경 여부다. AGENTS.md는 gate 파일이다. | C3은 P4-000을 POL-029가 허용한 제한된 self-development로 보고 서명은 P5-003에 둔다(지금의 해석). C6은 넓어지는 것이 대상이고 제한(격리, 승인, rollback)은 그대로다(지금의 해석). C8은 merge 조건을 줄이지 않는다(지금의 해석): 줄이려면 ADR-018과 AGENTS.md를 고쳐야 한다. 모두 확정 정책의 해석이다. |
@@ -930,11 +980,13 @@ NEEDS_APPROVAL이 열하나 는 것은 새 `decision` 항목 열둘(BL-236, BL-2
 | BL-195 | Medium | P3 | Worker 하나가 재생 창을 채울 수 있다: gateway에 접속 빈도 제한이 없다 | gateway의 접속 빈도 한도를 새로 정하는 것은 BL-030과 같은 결정이다(보안·인증 정책의 변경) | 지금은 정하지 않는다. BL-030의 ADR에서 gateway의 접속 빈도 한도와 함께 정한다. 2026-12-24: reviewer가 high·medium으로 적은 후보와 low를 한 항목에 묶지 않게 BL-030에서 나눴다(ADR-036 적용 세부 1). |
 | BL-217 | Medium | P3 | P3에 들이는 의존성(ADR-004 표 C: Temporal, NATS, OPA)과 P3 진입 때의 공식 문서 재검증(S13 Temporal versioning) | 새 외부 기술과 의존성의 도입이다(지시 23 §6). 그 Phase에 도입할 것과 exact version, 라이선스를 의존성 ADR로 승인받은 뒤에 들인다 | 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다). |
 | BL-228 | Low | P3 | 승인된 간격의 값을 바꿀지: Worker의 재접속 대기 1초~60초(ADR-013 "승인받는 것" 4)와 원본 PC의 1초 간격의 가벼운 확인(ADR-034 결정 1) | 기존 사용자 결정의 변경이다(지시 23 §6): 승인된 ADR이 승인의 목록과 결정으로 적은 값을 바꾼다 | 측정을 본 뒤 정한다. 지금까지의 측정은 바꿀 까닭을 보이지 않았다(BL-178: 지금 규모에서 문제가 없었다. BL-177: offline은 30초 요구사항의 범위 밖이다). 2026-12-24(5차): BL-177과 BL-178에서 값을 바꾸는 구절을 옮겨 등록했다. 그 둘은 `merge`로 적혀 "줄일지와 목표값을 ADR에 정한다", "간격을 늘리기로 하면 그 규칙이 ADR-034에 있다"를 싣고 있었다: 인용한 승인(성능 및 안정성 개선)은 승인된 값의 변경에 닿지 않는다(독립 리뷰 4차의 M2). 2026-12-24(6차): BL-178의 측정에 마지막 기한이 없었다(독립 리뷰 5차의 L19): 그 항목의 활성화 조건에 "P3의 계획을 세울 때에는 잰다"를 적었다. BL-177의 목표는 P2 종료 전이다. |
+| BL-272 | Enhancement | P3 | Reference E의 분석에서 나온 "사용자가 만드는 알림 규칙과 webhook 전달"은 하위 요구사항에 없다: 제품 요구사항으로 들일지, webhook으로 밖에 보내는 것을 … | 새 제품 요구사항이고(지시 23 §6, ADR-036 적용 세부 3), webhook으로 밖에 보내는 것은 외부 전송이다(AGENTS.md: 외부 전송은 권한·승인 없이 금지). 둘 다 소유자가 정한다 | (1)은 watchdog의 조치의 정책(P3-005)을 계획할 때 필요가 드러나면 묻고, (2)는 따로 물어 답이 있기 전에는 두지 않는다. 알림의 기본 동작(watchdog의 기본 조치, 중복 줄이기)은 이 물음을 기다리지 않는다: 이미 명세에 있다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). |
 | BL-218 | Medium | P4 | P4에 들이는 의존성(ADR-004 표 C: Qdrant, Neo4j, Redis)과 그 라이선스 검토 | 새 외부 기술과 의존성의 도입이다(지시 23 §6). 그 Phase에 도입할 것과 exact version, 라이선스를 의존성 ADR로 승인받은 뒤에 들인다 | 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 허용·거부할 라이선스의 집합은 BL-009가 묻는다: Neo4j의 GPL-3.0은 그 답 안에서 정한다. 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다). |
 | BL-018 | Low | P4 | S3 호환 object store의 선택이 P1 ADR에서 내려지지 않았다 | 새 외부 의존성·기술의 선택 | P4(지식 저장) 계획 때 정한다. 그 전에는 local filesystem을 그대로 쓴다. |
 | BL-127 | Medium | P5 | 보안 명세의 감사 항목 가운데 서명 export, 별도 append credential, 삭제·보존 규정이 없고 배정된 task도 없다 | 인증·세션·권한·RLS·인증서·서명·비밀 처리와 db/migrations: DB role과 grant, 서명 key, 감사 행의 삭제·보존은 모두 명시 승인 대상이다. 새 task를 만드는 것도 계획의 변경이다. | P5(Autonomous SDLC)의 계획 때 task로 정한다 — 목표 Phase는 기록에 없고 감사의 추정이다. 서명 export는 서명 key의 처리, 별도 append credential은 DB 권한 모델, 보존 규정은 정책이다. |
 | BL-138 | Medium | P5 | 공급망 검증의 범위 밖: container image의 OS package, Go toolchain·Node, 출시 서명, 도구 binary의 hash 고정 | 새 도구·의존성과 .github/workflows/·scripts/의 변경, 출시 서명(서명 key의 처리)이다: 명시 승인 대상이다 | P5-003을 시작할 때 범위를 정한다(image의 OS package scan, 출시 서명, 도구 binary의 hash 고정). 새 도구와 서명 key의 처리라 소유자의 결정이 먼저다. 2026-12-24: 상태를 NEEDS_APPROVAL로 고쳤다. 소유자의 결정이 먼저인 항목은 목표 Phase가 뒤여도 개발에 편입되는 상태(SCHEDULED, BLOCKED)로 두지 않는다(ADR-036 적용 세부 3). 언제 묻는지는 목표 Phase와 시작 조건이 말한다. 2026-12-24(OPS-014, 독립 리뷰 1차 뒤): UI 명세의 `/workers` update 조작의 줄을 BL-224에서 옮겨 왔다(독립 리뷰 1차의 Codex CLI M4). 그 조작을 맡을 열린 결정 항목 가운데 가장 가까운 것이 이 항목이다(출시 서명). 업데이트 channel·배포·rollout을 따로 묻는 항목은 만들지 않았다: 조정 agent가 이 변경에서는 ADR-039의 그 목록에 대한 새 항목을 더하지 않기로 했다. 목표는 P5 그대로다: 그 결정이 더 일찍 나오면 그 줄을 그때의 화면 task로 나눈다. |
 | BL-145 | Medium | P5 | 실제 운영 cluster에서의 backup: 운영자 login의 비밀번호 보관·교체와 server log의 보존 기간이 정해지지 않았고, backup role의 신설과 실제 복구는 한 번도 하지 … | security/auth 정책(비밀 처리와 보존 기간의 결정) / production data/deploy와 인증·권한(운영 role의 신설, 운영 database 접속) | 실제 운영 data를 담기 전에 (1) 비밀번호의 보관 장소·교체 주기와 log 보존 기간을 정책으로 정하고 (2) 운영 cluster에서의 첫 backup·복구 훈련을 승인한다. 운영 data와 운영 role의 신설, 보안 정책이다. 목표 Phase(P5)는 기록에 없고 "실제 운영 data 전"을 옮긴 것이다. |
+| BL-271 | Enhancement | P6 | Reference E의 분석에서 나온 분석 화면 일곱(tool event 사이의 전이, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, … | 새 제품 요구사항이다(지시 23 §6, ADR-036 적용 세부 3: 일의 내용에 새 제품 요구사항이 들어 있으면 `decision`). 하위 요구사항과 UI 명세의 화면 열아홉에 없는 화면을 들일지와 그 범위는 소유자가 정한다 | 지금은 들이지 않는다. 독립된 Observability 화면(P6-004)을 계획할 때, 화면마다 그 값이 공식 event만으로 나오는지를 먼저 보고 나오는 것만 물음에 올린다. 목표 Phase는 묻는 때의 목표다: 가장 가까운 자리가 둘(P6-004, P3-008)이고 Reference 분석 5.8의 참-18이 드는 쪽(P6)으로 적었다. 소유자가 일찍 답하거나 다른 Phase로 정하면 그때 고친다. 권장은 agent의 의견이다. 2026-12-25: 등록했다(OPS-015, PR #54). |
 | BL-043 | Medium | P7 | 구성원을 tenant에서 빼면 그 사람의 Worker를 폐기할지 (ADR-011 한계 6, 다시 묻기로 한 결정) | 인증·권한 모델의 결정(소유자가 다시 묻기로 한 것) | 지금은 정하지 않는다. 소유자가 다시 묻기로 한 결정이다. 구성원을 빼는 API를 만드는 task(P7-001의 범위)가 열릴 때 그 task의 설계 질문으로 묻는다. 2026-12-24: 상태를 NEEDS_APPROVAL로 고쳤다. 소유자의 결정이 먼저인 항목은 목표 Phase가 뒤여도 개발에 편입되는 상태(SCHEDULED, BLOCKED)로 두지 않는다(ADR-036 적용 세부 3). 언제 묻는지는 목표 Phase와 시작 조건이 말한다. |
 | BL-219 | Medium | P7 | P7에 들이는 의존성(ADR-004 표 C: ClickHouse, 필요 시)과 P7 진입 때의 공식 문서 재검증(S30 Kubernetes Deployments) | 새 외부 기술과 의존성의 도입이다(지시 23 §6). 그 Phase에 도입할 것과 exact version, 라이선스를 의존성 ADR로 승인받은 뒤에 들인다 | 그 Phase의 진입 task에서 의존성 ADR을 내고 승인받는다(P1-000의 선례). 2026-12-24(5차): BL-017에서 나눴다. 그 항목은 목표가 P2인데 P3·P4·P7에 들이는 의존성을 함께 들고 있었다: P2가 끝날 때까지 채울 수 없는 줄이다(규칙 검사 R24). 2026-12-24(7차): ADR-036 한계 16: 이 결정은 그 저장소나 그 호출을 이름으로 드는 항목에만 `dependencies`로 묶여 있다. 이름으로 들지 않는 그 Phase의 항목이 이 결정 전에 시작되지 않게 하는 것은 그 Phase에 들어갈 때의 backlog 조회(ADR-036 적용 세부 6)와 그 Phase의 첫 task다: 그 Phase의 계획을 세울 때 이 항목을 먼저 본다(독립 리뷰 5차의 low R5-6. reviewer는 지금 고칠 것이 없다고 적었다). |
 | BL-229 | Medium | P7 | backup의 오프사이트 사본을 어디에 둘 것인가: 소유자의 별도 장비(NAS)나 외부 저장소, 그 키의 보관 — 새 외부 서비스나 과금이 드는지는 소유자가 정한다 | 추가 과금이나 외부 서비스 계약, 운영 데이터를 두는 곳의 결정이다(지시 23 §6): 소유자의 장비와 계정에 닿는다 | 개인 설치에서는 소유자의 별도 장비(NAS나 외장 저장소)와 오프라인 키로 시작하고, 외부 서비스는 조직 설치(P7) 때 정한다. 2026-12-24(5차): 등록했다. BL-144는 "새 외부 서비스나 과금이 필요한 부분은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올린 기록이 있다"고 적으면서 그 항목이 없었다: 필요해지면 올린다는 약속은 그 부분이 답을 기다린다는 것을 dependencies로 보이지 못한다. |
@@ -1365,6 +1417,9 @@ SCHEDULED 73개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-268 | P1 | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture 비밀번호(A7), 복구 … | Low | BLOCKED | P2 | merge 때 |
 | BL-269 | P1 | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
 | BL-270 | P1 | HANDOFF의 미병합·승인 대기 PR의 지금 상태(BL-156에서 옮겼다)는 GitHub의 PR 기록을 소유자의 로그인으로 읽어야 적을 수 있다: 오늘 시작할 수 있는 항목이 읽는 것을 정한 글(registry … | Low | NEEDS_APPROVAL | P1 | 결정 필요 |
+| BL-271 | P1 | Reference E의 분석에서 나온 분석 화면 일곱(tool event 사이의 전이, model의 위임, 오류의 전파, subagent의 효과, compaction의 영향, 동시 실행의 평균 … | Enhancement | NEEDS_APPROVAL | P6 | 결정 필요 |
+| BL-272 | P1 | Reference E의 분석에서 나온 "사용자가 만드는 알림 규칙과 webhook 전달"은 하위 요구사항에 없다: 제품 요구사항으로 들일지, webhook으로 밖에 보내는 것을 둘지 | Enhancement | NEEDS_APPROVAL | P3 | 결정 필요 |
+| BL-273 | P1 | Reference E의 분석에서 나온 Kanban 꼴의 화면(session이나 agent를 상태의 열로 나누어 보는 board)은 UI 명세의 화면 열아홉에 없다: 기존 화면의 보기 방식으로 … | Enhancement | NEEDS_APPROVAL | P2 | 결정 필요 |
 
 ## 감사를 어떻게 했는가
 

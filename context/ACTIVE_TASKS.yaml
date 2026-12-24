@@ -947,6 +947,66 @@
       }
     },
     {
+      "id": "OPS-015",
+      "title": "Reference E(Claude Code Agent Monitor)를 다섯째 공식 Reference로 더하고 그 분석을 결정·차이 분석·task catalog에 반영한다 (소유자 지시 35, ADR-039 \"Reference E의 추가\")",
+      "status": "IN_REVIEW",
+      "depends_on": [
+        "OPS-013"
+      ],
+      "policies": [
+        "POL-012",
+        "POL-022",
+        "POL-023",
+        "POL-024",
+        "POL-029"
+      ],
+      "requirements": [
+        "REQ-012",
+        "REQ-022",
+        "REQ-023",
+        "REQ-024",
+        "REQ-029"
+      ],
+      "acceptance_tests": [
+        "AT-012",
+        "AT-022",
+        "AT-023",
+        "AT-024",
+        "AT-029"
+      ],
+      "acceptance": "소유자 지시 35(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md)를 문서로 반영한다. (1) Claude Code Agent Monitor가 다섯째 공식 Reference(E)로 ADR-039에 있고, 분석한 commit과 license가 적혀 있으며, Reference 기반 구현 정책이 E에 그대로 적용된다(조건을 다시 적지 않는다). (2) E의 분석이 docs/architecture/REFERENCE_ANALYSIS.md 5절에 있다: E가 무엇을 하는지의 문장은 읽은 줄(5.2의 범위)에 기대거나 읽지 않았다는 한정을 가지고, 생각마다 판정과 근거와 관련 task가 있다. (3) 차이 분석(docs/architecture/COMMAND_CENTER_GAP.md)과 task catalog가 E가 보태는 것과 E를 볼 task를 적는다. (4) 기존 결정 1–8, \"별도 승인으로 남는 것\"의 목록, 요구사항 id, 추적표, P1의 범위와 gate는 그대로다: ADR-039의 앞의 글은 고치지 않고 줄을 더한다. (5) E의 code를 옮기거나 실행하지 않고, E나 E에서 본 것이 AEOS에 구현되어 있거나 지원된다고 적지 않으며, provider의 동작을 확인된 것으로, 별도 승인 대상을 승인된 것으로 적지 않는다. (6) 요구사항을 넘는 기능은 ADR-036대로 registry에 적는다. (7) 제품 code, .github/, scripts/, Makefile, db/, policies/, prompts/, AGENTS.md·CLAUDE.md·GEMINI.md에 diff가 없다. python3 scripts/validate_bundle.py와 make docs-check 통과",
+      "acceptance_result": "작성자의 주장이다. (1)–(7)을 채웠다고 본다: 근거와 돌린 명령은 context/evidence/OPS-015/README.md. 독립 리뷰는 여섯 회차를 받았고(delivery.review) 통과가 아니다: 6차(07d32a6)에 Codex CLI는 FAIL, 새 문맥의 Claude reviewer는 PASS였다. 6차 뒤의 commit(든 자리의 수정, main을 들인 merge, registry의 항목 셋과 이 기록)은 두 reviewer의 재확인 전이다.",
+      "expected_files": [
+        "docs/architecture/REFERENCE_ANALYSIS.md",
+        "docs/adr/ADR-039.md",
+        "docs/architecture/COMMAND_CENTER_GAP.md",
+        "docs/TASK_CATALOG.md",
+        "context/audits/2026-12-24_OWNER_INSTRUCTION_34.md",
+        "context/audits/2026-12-24_OWNER_INSTRUCTION_35.md",
+        "context/evidence/OPS-015/",
+        "context/BACKLOG.yaml",
+        "context/ACTIVE_TASKS.yaml",
+        "context/HANDOFF.md",
+        "context/PROJECT_STATUS.md",
+        "context/audits/2026-12-23_BACKLOG_AUDIT.md"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-015-1",
+      "base_sha": "b0eca3d",
+      "evidence": "context/evidence/OPS-015/README.md",
+      "note": "문서와 기록만 바꾼다. 제품 code, gate 파일, 정책의 글, 명세는 고치지 않았다. 승인된 ADR-039에는 절 \"Reference E의 추가\"와 날짜가 있는 주를 더했다(b0eca3d에 대어 지운 줄 0): 승인된 ADR의 글에 닿으므로 merge는 명시 승인의 경로이고, 그 승인은 delivery.approval이 적는다. task id는 OPS-014에 이은 운영 task의 다음 번호다. 소유자 지시 34의 원문도 이 branch가 기록했다(점검과 보고의 요청이고 이 task의 일이 아니다). Reference E의 clone은 읽기만 했다: 실행·설치하지 않았고 code를 옮기지 않았다. E가 무엇을 하는지의 기준은 Reference 분석 5.3–5.5의 번호가 붙은 항(동-1–동-64)이고, 다른 문서와 증거는 그 번호를 가리킨다: 번호는 다시 매기지 않는다(그 문서 5.4의 머리). 요구사항을 넘는 기능 셋은 registry의 BL-271(분석 화면 일곱), BL-272(사용자가 만드는 알림 규칙과 webhook 전달), BL-273(Kanban 꼴의 화면)이다: 셋 다 소유자의 결정을 기다리는 항목이어서 이 task의 backlog_ids에 넣지 않았다(registry 규칙 7: 그런 항목은 개발 task를 가리키지 않는다). 번호는 이 branch가 합친 main(e0dfb15)의 다음 번호다: 다른 열린 PR이 먼저 들어와 같은 번호를 쓰면 조정 agent가 옮긴다. Worker가 provider의 hook을 받는 길은 정해진 것도 승인된 것도 없고 backlog 항목으로 만들지 않았다(ADR-039 \"Reference E의 추가\" 4의 표 아래 문단, 증거 README \"backlog 후보\"의 둘째 표). 증거 directory의 검사(checks.py, sweep.py, cite_ranges.py)는 이 task의 증거이고 gate가 아니다: make와 CI가 돌리지 않는다. 독립 리뷰의 지적은 context/evidence/OPS-015/review_findings.json에 적는다. 작성 agent는 push하지 않는다: 조정 agent가 확인하고 올린다. 2026-12-25(독립 리뷰 6차 뒤): 두 reviewer가 든 자리만 고쳤고(dc0b2ba), main e0dfb15(PR #53, OPS-014)를 합쳤으며(cd4df0d: 충돌 없음), registry의 항목 셋과 이 기록, HANDOFF·PROJECT_STATUS·감사 보고의 수를 적었다.",
+      "delivery": {
+        "implemented": "YES branch agent/OPS-015-1의 commit들(증거 README의 commit 표): 소유자 지시 34·35의 원문 기록, Reference 분석 5절, ADR-039 \"Reference E의 추가\", 차이 분석 6절, task catalog의 \"Reference E\" 문단, 증거 directory, 독립 리뷰 1차부터 6차까지의 뒤의 수정, 그리고 6차 뒤에 main e0dfb15를 들인 merge commit cd4df0d와 registry의 항목 셋(BL-271, BL-272, BL-273)·이 기록의 commit",
+        "tested": "YES 문서와 기록의 작업이다. 6차 뒤의 기록의 commit 직전의 tree에서 작성 agent가 2026-12-25에 돌렸다: python3 scripts/validate_bundle.py, mise exec -- make docs-check, context/evidence/OPS-015/checks.py와 cite_ranges.py와 sweep.py check(리뷰가 본 commit 다섯과 tree), context/evidence/OPS-009/registry_rules_check.py와 conservation_check.py(두 script는 고치지 않았다), git diff --check, 두 context 파일의 JSON 읽기(겹친 key 없음), registry의 항목과 칸의 대조(merge한 main에 대어), ADR-039의 지운 줄(b0eca3d에 대어 0), 더한 줄의 개인 정보 검사. mise exec -- make check 전체와 Go의 test는 4차 뒤부터 돌리지 않았다(조정 agent의 지시: 바뀐 것은 문서와 context/ 아래의 기록뿐이다. 전체를 돌린 것은 1차 리뷰 전의 한 번이다). 명령과 exit status와 출력: context/evidence/OPS-015/README.md의 \"돌린 검사와 결과\"와 그 directory의 출력 파일",
+        "pr": "YES PR #54(base main, branch agent/OPS-015-1)가 열려 있다. 조정 agent가 올린다(작성 agent는 push하지 않는다). 독립 리뷰 1차가 본 head는 04806ee, 2차가 본 head는 857d687, 3차가 본 head는 6a24eab, 4차가 본 head는 720a888, 5차가 본 head는 c035415, 6차가 본 head는 07d32a6이다(작성 agent가 2026-12-25에 gh pr view 54로 읽은 head는 07d32a6이고 state는 OPEN이다). 6차 뒤의 commit(dc0b2ba, merge commit cd4df0d, 이 기록의 commit)은 이 글을 쓰는 때에 아직 올라가지 않았다. PR의 본문에 회차와 판정을 적는 것은 조정 agent가 한다",
+        "ci": "PENDING 지금의 head(이 기록의 commit)의 run은 아직 없다: head를 만드는 commit이 자기의 run을 적을 수 없고 조정 agent가 올린 뒤에 돈다. 리뷰가 본 head 여섯의 run은 모두 completed, success다(event pull_request. 작성 agent가 2026-12-25에 gh run list --branch agent/OPS-015-1로 읽었다): 04806ee는 51568181100, 857d687은 51578678087, 6a24eab은 51589324924, 720a888은 51610114383, c035415는 51621676929, 07d32a6은 51634891110. 여섯 run은 지금의 head의 것이 아니다",
+        "review": "PENDING 통과가 아니다. 여섯 회차를 받았고 판정과 심각도는 reviewer가 낸 그대로다(조정 agent가 두 보고서를 전했다. 보고서는 저장소에 없고 장부는 context/evidence/OPS-015/review_findings.json이다: 지적 59, 관찰 27. high로 낸 지적은 없다). 1차(둘 다 04806ee): Codex CLI FAIL(medium 12, low 3), 새 문맥의 Claude reviewer FAIL(medium 1, low 10). 2차(둘 다 857d687): Codex CLI FAIL(새 medium 1, 새 low 2), 새 문맥의 Claude reviewer PASS(새 low 3). 3차(둘 다 6a24eab): Codex CLI FAIL(새 medium 3), 새 문맥의 Claude reviewer PASS(새 low 1). 4차(둘 다 720a888): Codex CLI FAIL(새 medium 2, 새 low 3), 새 문맥의 Claude reviewer PASS(새 low 3). 5차(둘 다 c035415): Codex CLI FAIL(새 medium 2, 새 low 3), 새 문맥의 Claude reviewer PASS(새 low 2). 6차(둘 다 07d32a6): Codex CLI FAIL(R4-M1, R4-M2, R5-M1, R5-M2와 R5-L1, R5-L2를 닫았다. 새 high와 medium은 없다. 1차의 M12(medium)는 registry에 적는 일을 기다려 정해 둔 대로 열려 있고, 판정의 규칙에 따라 그 하나가 전체를 FAIL로 둔다고 적었다. R2-L2(low)도 정해 둔 대로 열려 있고 R5-L3(low)은 일부가 열려 있다. 새 low 5: R6-L1–R6-L5), 새 문맥의 Claude reviewer PASS(N8과 N9를 닫았다. L9와 N3(low)은 정해 둔 대로 열려 있다. 새 low 3: N10–N12. 관찰 여섯: O-f–O-k). 같은 점을 두 reviewer가 다르게 매긴 곳은 장부에 낸 그대로 둘 다 있다: merge는 무거운 쪽이 정한다. 6차의 두 reviewer 모두 분석을 또 한 번 통째로 고치는 회차를 요구하지 않았고, 든 자리의 수정을 이 PR의 기록 commit에 실으라고 적었다. 6차 뒤의 commit(든 자리의 수정 dc0b2ba, merge commit cd4df0d, registry와 이 기록의 commit)은 두 reviewer가 아직 보지 않았다: 그 범위를 다시 본 뒤에 이 값이 정해진다. M12의 registry의 부분, R2-L2, L9, N3이 기다리던 것(registry의 항목 셋, 이 기록, checks.py의 금지 경로 목록)을 그 commit이 담았다: 닫는 것은 그 지적을 낸 reviewer다",
+        "approval": "YES 소유자가 이 지시의 범위에 대해 미리 승인했다. 소유자 지시 35 §7(context/audits/2026-12-24_OWNER_INSTRUCTION_35.md 400–403행): \"이번 지시 범위의 Reference E 추가, 기술 분석, 기존 설계 구체화, 관련 문서 및 Task 반영, Commit, Push, PR 생성과 기존 검증 조건 충족 후 Merge를 명시적으로 승인한다.\" 승인은 그 문장이 든 것까지다. 같은 절(405–407행): \"기존 Q1~Q30 변경, 새로운 외부 의존성 도입, 보안 경계 변경, 신규 과금 및 Breaking Change는 기존 별도 승인 정책을 유지한다.\" 이 변경이 명시 승인의 경로에 닿는 곳은 승인된 ADR-039의 글에 줄을 더한 것 하나이고(b0eca3d에 대어 지운 줄 0), 그 절이 갱신할 문서로 든 목록에 \"ADR-039 관련 Reference 목록\"(383행)과 \"관련 Backlog\"(387행)가 있다. 그 문장의 조건인 \"기존 검증 조건 충족\"(독립 리뷰 둘의 통과와 마지막 commit의 CI)은 이 값이 아니라 review와 ci가 적는다: 아직 채워지지 않았다. 이 승인은 registry의 새 항목 셋(BL-271, BL-272, BL-273)의 내용을 승인하지 않는다: 셋은 소유자의 결정을 기다린다. ADR-039 \"별도 승인으로 남는 것\"의 어느 항목도, Worker가 provider의 hook을 받는 길도 승인하지 않는다. 이 변경이 그 문장의 범위 안이라는 것은 작성자의 읽기다: 조정 agent와 reviewer가 본다",
+        "merged": "NO",
+        "main_verified": "NO"
+      }
+    },
+    {
       "id": "OPS-008",
       "title": "리뷰의 진행: 품질 기준은 그대로 두고 반복을 줄인다 (ADR-035, 소유자 지시 20)",
       "status": "DONE",

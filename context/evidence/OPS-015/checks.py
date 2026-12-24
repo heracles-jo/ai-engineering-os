@@ -29,7 +29,11 @@ code. It reads only files of this repository.
      as closed only where that status is "closed"; the statement re-check table of
      the README has the numbers its summary line says.
   8. With a base revision as argument: the paths changed since it, and
-     whether any of them is a path this task must not touch.
+     whether any of them is a path this task must not touch. Until review
+     round 6 the four record files (the registry, the task list, HANDOFF
+     and PROJECT_STATUS) were on that list, because another change was
+     editing them; the record application after round 6 is in those
+     files, so they are now listed as RECORDS and looked at by 14.
   9. cite_ranges.py (beside this file): no citation of the form
      `file:lines` lies outside the ranges section 5.2 of the Reference
      analysis records as read.
@@ -70,6 +74,19 @@ code. It reads only files of this repository.
      b_uses.tsv has one row per occurrence of the mark (b) in section 5,
      each quoting text that is in section 5; the numbers are those of
      the README's three summary lines.
+ 14. The record application (after review round 6): both record files
+     parse as JSON without a repeated key; the three registry items this
+     task added are there, are the only items whose source_task is
+     OPS-015, and are open questions for the owner (NEEDS_APPROVAL,
+     `decision`, pending, naming no task); the task record OPS-015 is
+     there once, is not DONE while `merged` is not YES, carries the
+     eight delivery values, names no backlog ids, and its review value
+     names the head of every round of the ledger; every record file
+     names the task; ADR-039 and the README name the three items and
+     the gap analysis the two it speaks of. Whether the items are
+     classified rightly, and whether the registry's own rules hold, is
+     not tested here: the second is what
+     context/evidence/OPS-009/registry_rules_check.py reads.
 
 9, 10, 11, 12 and 13 compare documents with documents and with the
 author's recorded results. Like the rest, they never open the clone of
@@ -125,12 +142,20 @@ CHANGED = [
     'docs/architecture/COMMAND_CENTER_GAP.md',
     RA,
 ]
-# Paths this task must not change (the task's instructions).
+# Record files the record application after review round 6 writes to: the
+# three registry items, the task record, the hand-over and status entries and
+# the audit report's section and numbers. They are not among CHANGED: 3, 4 and
+# 5 read the documents of the task, and these files hold other tasks' text.
+RECORDS = [
+    'context/BACKLOG.yaml', 'context/ACTIVE_TASKS.yaml', 'context/HANDOFF.md',
+    'context/PROJECT_STATUS.md', 'context/audits/2026-12-23_BACKLOG_AUDIT.md',
+]
+REGISTRY_ITEMS = ['BL-271', 'BL-272', 'BL-273']
+# Paths this task must not change (the task's instructions). The first four
+# of RECORDS were here until the record application.
 FORBIDDEN = [
     'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'Makefile', 'prompts/', 'policies/',
-    '.github/', 'scripts/', 'context/gates/', 'context/BACKLOG.yaml',
-    'context/ACTIVE_TASKS.yaml', 'context/HANDOFF.md',
-    'context/PROJECT_STATUS.md', 'docs/TRACEABILITY.csv',
+    '.github/', 'scripts/', 'context/gates/', 'docs/TRACEABILITY.csv',
     'docs/PROJECT_CONSTITUTION.md', 'docs/adr/ADR-036.md',
     'docs/adr/ADR-038.md', 'docs/specifications/', 'api/', 'db/', 'cmd/',
     'internal/', 'web/',
@@ -405,11 +430,11 @@ if len(sys.argv) > 1:
         ['git', 'ls-files', '-o', '--exclude-standard'], cwd=str(ROOT)).decode().split()
     for name in sorted(set(names)):
         hit = [f for f in FORBIDDEN if name == f or (f.endswith('/') and name.startswith(f))]
-        print('  %s%s' % (name, '   <- MUST NOT CHANGE' if hit else ''))
+        print('  %s%s' % (name, '   <- MUST NOT CHANGE' if hit else ('   (record file)' if name in RECORDS else '')))
         if hit:
             fail('changed ' + name)
     stat = subprocess.check_output(
-        ['git', 'diff', '--numstat', base, '--'] + [p for p in CHANGED if 'evidence' not in p and 'audits' not in p],
+        ['git', 'diff', '--numstat', base, '--'] + [p for p in CHANGED if 'evidence' not in p and 'audits' not in p] + RECORDS,
         cwd=str(ROOT)).decode().split('\n')
     for line in stat:
         if line:
@@ -712,6 +737,62 @@ print('  uses of (b) in section 5: %d; b_uses.tsv rows %d (%s; fixed this round 
           'ok' if shape_b else 'NO', said_bu))
 if uses != len(bu) or not shape_b or have_bu != said_bu:
     fail('b_uses.tsv')
+
+print('14. the record application (after review round 6)')
+
+
+def load_once(path):
+    def pairs_hook(pairs):
+        names = [k for k, _ in pairs]
+        twice = sorted(set(k for k in names if names.count(k) > 1))
+        if twice:
+            fail('a key twice in %s: %s' % (path, ', '.join(twice)))
+        return dict(pairs)
+    return json.loads(read(path), object_pairs_hook=pairs_hook)
+
+
+registry = load_once('context/BACKLOG.yaml')
+tasklist = load_once('context/ACTIVE_TASKS.yaml')
+by_id = dict((i['id'], i) for i in registry['items'])
+shape_items = True
+for bid in REGISTRY_ITEMS:
+    i = by_id.get(bid)
+    good = bool(i) and (i['source_task'], i['category'], i['priority'], i['status'], i['approval_required'],
+                        i['approval_status'], i['related_task']) == (
+        'OPS-015', 'feature', 'Enhancement', 'NEEDS_APPROVAL', 'decision', 'pending', None)
+    shape_items = shape_items and good
+    print('  %s: %s' % (bid, 'an open question for the owner (NEEDS_APPROVAL, decision, pending, no task), target %s' % i['target_phase']
+                        if good else 'MISSING OR NOT AS RECORDED'))
+of_task = [i['id'] for i in registry['items'] if i.get('source_task') == 'OPS-015']
+print('  items whose source_task is OPS-015: %s' % ', '.join(of_task))
+if not shape_items or of_task != REGISTRY_ITEMS:
+    fail('registry items of OPS-015')
+records = [t for t in tasklist['tasks'] if t['id'] == 'OPS-015']
+EIGHT = ['implemented', 'tested', 'pr', 'ci', 'review', 'approval', 'merged', 'main_verified']
+shape_task = len(records) == 1
+if shape_task:
+    rec = records[0]
+    dl = rec.get('delivery') or {}
+    heads = [r['head'] for r in ledger['rounds']]
+    shape_task = (list(dl.keys()) == EIGHT
+                  and all(re.match(r'^(YES|NO|PENDING|N/A)', dl[k]) for k in EIGHT)
+                  and (rec['status'] != 'DONE' or (dl['merged'].startswith('YES') and dl['main_verified'].startswith('YES')))
+                  and 'backlog_ids' not in rec
+                  and all(h in dl['review'] for h in heads))
+    print('  task OPS-015: status %s; delivery %s; the review value names the heads of rounds %s: %s' % (
+        rec['status'], ', '.join('%s %s' % (k, re.match(r'^(YES|NO|PENDING|N/A)?', dl.get(k, '')).group(0) or '?') for k in EIGHT),
+        ', '.join(str(r['round']) for r in ledger['rounds']), 'yes' if shape_task else 'NO'))
+if not shape_task:
+    fail('task record OPS-015')
+unnamed = [p for p in RECORDS if 'OPS-015' not in read(p)]
+adr_text = read('docs/adr/ADR-039.md')
+gap_text = read('docs/architecture/COMMAND_CENTER_GAP.md')
+not_named = ([b for b in REGISTRY_ITEMS if b not in adr_text] + [b for b in REGISTRY_ITEMS if b not in readme]
+             + [b for b in ('BL-271', 'BL-273') if b not in gap_text])
+print('  record files that do not name the task: %d; item ids missing from ADR-039, the README or the gap analysis: %d' % (
+    len(unnamed), len(not_named)))
+if unnamed or not_named:
+    fail('record files or pointers to the registry items')
 
 print('RESULT:', 'FAIL (%d)' % len(failed) if failed else 'PASS')
 sys.exit(1 if failed else 0)
