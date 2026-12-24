@@ -216,3 +216,47 @@ $ git config --show-origin user.email      (값은 noreply 주소이고 저장�
 10. **BL-055**: registry에 앞선 줄이 있었다는 것. 받아들일지와 옛 branch를 지울지는 소유자의 결정으로 남는다.
 
 ## 돌린 명령과 결과
+
+`32b0ae8`에서 돌렸다(2026-12-24, 작성 agent, 개발 장비 Machine A). 이 절을 적은 commit은 이 README만 바꾼다: 그 뒤에 다시 돌린 것은 아래 표의 마지막 줄이다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0. PASS: 정책 30 / 추적 30 / 수용 시험 30 |
+| `mise exec -- make check` | exit 0. web: test 파일 9, test 77 통과. Go: `ok` 줄 24, 실패 0. docs-check: validate_bundle PASS, `scripts/test_pr_audit.py` 66 OK. compose-check 67 OK와 PASS. contract-check 통과. 끝난 뒤 작업 tree에 바뀐 것 없음 |
+| `git diff --check origin/main..HEAD` | exit 0, 출력 없음 |
+| 두 context 파일의 JSON 읽기(`python3 -c "json.load(...)"`: `context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`) | 둘 다 읽힌다. `conservation_map.json`과 `conservation_map_removed.json`도 읽힌다 |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | exit 0, 걸린 것 0. 출력이 `registry_rules_check.txt`와 같다(`diff`) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | exit 0, 걸린 것 0. 출력이 `conservation_check.txt`와 같다 |
+| `python3 context/evidence/OPS-014/totals.py` | exit 0. 출력이 `totals.txt`와 같다 |
+| `python3 context/evidence/OPS-012/check_phrases.py` | exit 0. PASS: REMAINS 0, 한곳에 있지 않은 목록 0 |
+| 금지 경로: `git diff --name-only origin/main..HEAD`에서 AGENTS.md, CLAUDE.md, GEMINI.md, prompts/, policies/, scripts/, .github/, Makefile, docs/, db/, api/, internal/, cmd/, web/, evals/, context/gates/ | 없다. 바뀐 파일 16개가 모두 `context/` 아래다(`context/gates/`는 아니다) |
+| 더한 줄의 개인 정보 검사(더한 줄 3081개에서 IPv4, home 경로, 임시 directory 경로, e-mail 주소, 계정 이름의 꼴) | 0건 |
+| 바뀐 문서의 상대 link 340개 | 죽은 link 0 |
+| `git status --short` | 출력 없음 |
+| `git log -1 --format=%ae`(commit마다) | noreply 주소로 끝난다. `-c user.email`을 쓰지 않았다 |
+| base | `git fetch origin` 뒤 `origin/main`은 `b0eca3d` 그대로이고 이 branch의 조상이다 |
+
+`make check`는 `1c69130`을 만들기 전에도 한 번 돌렸다(exit 0). 그 실행은 registry의 마지막 수정 전에 시작했으므로 근거로 삼지 않고 위의 실행을 적었다.
+
+`git diff --check`가 처음에는 `totals.txt`의 줄 넷에서 줄 끝의 공백을 냈다(제목을 정한 폭에서 자른 자리). `totals.py`가 자른 뒤의 공백을 떼게 고쳤다(`32b0ae8`): 수는 같다.
+
+## commit
+
+| commit | 내용 |
+|---|---|
+| `1c69130` | registry의 반영, task OPS-013·OPS-007의 delivery와 그 증거, 소유자 승인의 기록, 목록의 머리, HANDOFF·PROJECT_STATUS·감사 보고의 수, 이 directory |
+| `32b0ae8` | `totals.py`와 `totals.txt`: 줄 끝의 공백 |
+| (이 README의 이 두 절을 적은 commit) | 돌린 명령과 결과, commit의 표. commit은 자기 이름을 적을 수 없다: `git log origin/main..agent/OPS-014-1` |
+
+작성 agent는 push하지 않았다.
+
+## 리뷰 전 자체 점검
+
+작성한 agent가 스스로 본 것이고 독립 리뷰가 아니다.
+
+- 조정 agent가 전한 값(merge commit, run 둘, tree, 점검 도구의 줄, PR #36·#37의 상태, commit metadata의 수)을 적기 전에 같은 명령으로 다시 보았다. 다르게 나온 것: registry가 commit의 주소를 "기록하지 않는다"는 것(앞선 줄이 하나 있었다), 지시 12–18의 기록이 "없다"는 것(요지 한 파일이 11–18을 담는다). 둘 다 본 대로 적었다.
+- 직접 보지 못하고 받아 쓴 것은 그렇게 적었다: 소유자의 답(조정 agent가 건넨 글), PR #50의 리뷰 회차, 두 번째 장비의 commit을 다시 만드는 절차, OPS-007의 reviewer 보고서(PR #37 본문의 표로만 보았다).
+- 소유자의 승인을 넓혀 적지 않았다: PR #52의 승인은 그 merge에 대한 것으로만 적었고, 새 `merge` 항목과 `decision` 항목 어느 것도 승인된 것으로 적지 않았다.
+- reviewer의 판정과 등급을 바꾸거나 빼지 않았다: 5차의 판정과 T1–T3, PR #37 본문의 표(글자 그대로).
+- 저장소에 적지 않은 것: 장비의 주소·host 이름·계정 이름·e-mail 주소·home 경로·작업 자리의 경로, 저장소 소유자 계정이 든 URL(새로 더한 것 없음).
+- 남은 약한 곳: 새 항목 32개와 고친 항목의 읽기(`approval_basis`의 covers, `authorization_reading`, `start_reading`)는 작성자의 읽기다. 상태를 가른 방법과 READY로 가른 열하나는 위 "조정 agent가 정할 것"에 있다.
