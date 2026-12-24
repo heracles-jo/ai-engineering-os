@@ -590,8 +590,8 @@ func serve(ctx context.Context, o serveOptions) error {
 	})
 	// Every request of the browser API lives in this context, so that
 	// what is left when the server has stopped waiting can be given up.
-	requests, cutRequests := context.WithCancel(context.Background())
-	defer cutRequests()
+	requests, cutRequests := context.WithCancelCause(context.Background())
+	defer cutRequests(nil)
 	servers := []*http.Server{browserServer(requests, addr, api, browserTLS, logger)}
 	servers[0].RegisterOnShutdown(hub.Close)
 	errCh := make(chan error, 2)
@@ -636,9 +636,20 @@ func serve(ctx context.Context, o serveOptions) error {
 			logger.Warn("worker sessions were left open", "errorClass", telemetry.Class(err))
 		}
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := shutdownBrowser(servers[0], cutRequests); err != nil {
+		return err
+	}
+	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {
+		return failed
+	}
+	logger.Info("control plane stopped")
+	return nil
+}
+
+func shutdownBrowser(srv *http.Server, cutRequests context.CancelCauseFunc) error {
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), controlplane.BrowserShutdownTimeout)
 	defer cancel()
-	if err := servers[0].Shutdown(shutdownCtx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		// What did not end in time is cut off. A request that waits on
 		// the database (a stream of events that is still being let in,
 		// like any other) would keep its database connection, and the
@@ -647,13 +658,9 @@ func serve(ctx context.Context, o serveOptions) error {
 		// notices a closed connection once it has read the request's
 		// body, and a handler that waits has often not read it. So the
 		// context of every request is cancelled as well.
-		cutRequests()
-		_ = servers[0].Close()
+		cutRequests(http.ErrServerClosed)
+		_ = srv.Close()
 		return fmt.Errorf("shutdown: %w", err)
 	}
-	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {
-		return failed
-	}
-	logger.Info("control plane stopped")
 	return nil
 }

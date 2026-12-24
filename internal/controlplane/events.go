@@ -29,6 +29,9 @@ type EventService interface {
 	Done() <-chan struct{}
 }
 
+// BrowserShutdownTimeout bounds the wait for browser requests on shutdown (ADR-019).
+const BrowserShutdownTimeout = 10 * time.Second
+
 const (
 	// defaultEventKeepalive is how often a stream that has nothing to say
 	// says so, looks at its session again and reads the store whether or
@@ -341,6 +344,19 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	// A session check may finish after the hub closed but before its
+	// cancellation goroutine ran. Do not start another keepalive then.
+	keepalive := func() error {
+		select {
+		case <-h.events.Done():
+			return context.Canceled
+		default:
+		}
+		out.Reset()
+		control(&out, "keepalive", at.String(), "{}")
+		return send(out.Bytes())
+	}
+
 	for {
 		// Everything after the cursor, until the store has no more.
 		for {
@@ -398,9 +414,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		if owed {
 			// The look fell after a read, and what was read had
 			// nothing for this reader.
-			out.Reset()
-			control(&out, "keepalive", at.String(), "{}")
-			if err := send(out.Bytes()); err != nil {
+			if err := keepalive(); err != nil {
 				return
 			}
 		}
@@ -416,9 +430,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			if !current() {
 				return
 			}
-			out.Reset()
-			control(&out, "keepalive", at.String(), "{}")
-			if err := send(out.Bytes()); err != nil {
+			if err := keepalive(); err != nil {
 				return
 			}
 		}
